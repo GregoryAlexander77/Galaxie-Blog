@@ -589,7 +589,8 @@ The owner's order is the default, so most people never need the setting. --->
 		{ weekAgo = { value = weekAgo, cfsqltype = "cf_sql_timestamp" } }, { datasource = application.dsn, maxrows = 5 })>
 	<cfloop query="q"><cfset arrayAppend(result.topPosts, { "postId": q.PostId, "title": toString(q.Title), "reads": val(q.ReadCount) })></cfloop>
 
-	<!--- Where people came from this week: search engines, social media, other sites, or straight in (no referrer, or this site).
+	<!--- Where people came from this week: search engines, social media, other sites, or straight in (no referrer, and never from another
+	site that week; going from page to page on this blog doesn't count, 2026-11-11).
 	The same count as the Traffic Sources window's last 7 days (2026-10-25: each person once per type; it was once per referrer address). --->
 	<cfset q = getTrafficSources(days = 7).types>
 	<cfset sources = { "search": q["Search"], "social": q["Social"], "sites": q["Other site"], "direct": q["Straight in"] }>
@@ -611,6 +612,12 @@ The owner's order is the default, so most people never need the setting. --->
 		<cfreturn "">
 	</cfif>
 	<cfreturn host>
+</cffunction>
+
+<cffunction name="isOwnReferrer" access="public" returntype="boolean" output="false"
+		hint="True when the referrer is a page on this blog: the reader went from one page to another, which isn't where they came from (2026-11-11).">
+	<cfargument name="referrer" required="true">
+	<cfreturn len(trim(toString(arguments.referrer ?: ""))) gt 0 and not len(sourceHost(arguments.referrer))>
 </cffunction>
 
 <cffunction name="sourceType" access="public" returntype="string" output="false"
@@ -645,6 +652,13 @@ The owner's order is the default, so most people never need the setting. --->
 	<cfset var key = "">
 	<cfset var post = "">
 	<cfset var q = "">
+	<!--- Straight in (2026-11-11, owner 11-10): a person counts as straight in only when none of their visits in the period came from
+	another site. A reader who came from Google and then opened a second post was counted under Search and Straight in, because
+	the second visit's referrer was this blog. Visits from this blog's own pages are now left out altogether. --->
+	<cfset var outsidePeople = {}>
+	<cfset var directPeople = {}>
+	<cfset var person = "">
+	<cfset var direct = {}>
 	<cfif not oneVisitor and structKeyExists(application, cacheKey) and dateDiff("n", application[cacheKey].made, now()) lt 5>
 		<cfreturn application[cacheKey].data>
 	</cfif>
@@ -663,8 +677,22 @@ The owner's order is the default, so most people never need the setting. --->
 			GROUP BY v.HttpReferrerRef, v.AnonymousUserRef) g
 		LEFT JOIN HttpReferrer h ON h.HttpReferrerId = g.HttpReferrerRef", params, { datasource = application.dsn })>
 	<cfloop query="q">
+		<cfif isOwnReferrer(q.Referrer)><cfcontinue></cfif>
 		<cfset host = sourceHost(q.Referrer)>
 		<cfset key = len(host) ? host : "(straight in)">
+		<cfif len(host)>
+			<cfset outsidePeople[toString(q.Visitor)] = true>
+		<cfelse>
+			<!--- Kept per person, so the straight in row can drop the people who also came from another site. --->
+			<cfset person = toString(q.Visitor)>
+			<cfif not structKeyExists(directPeople, person)>
+				<cfset directPeople[person] = { visits: 0, first: q.FirstVisit, last: q.LastVisit }>
+			</cfif>
+			<cfset directPeople[person].visits = directPeople[person].visits + val(q.Visits)>
+			<cfif dateCompare(q.FirstVisit, directPeople[person].first) lt 0><cfset directPeople[person].first = q.FirstVisit></cfif>
+			<cfif dateCompare(q.LastVisit, directPeople[person].last) gt 0><cfset directPeople[person].last = q.LastVisit></cfif>
+			<cfcontinue>
+		</cfif>
 		<cfif not structKeyExists(sites, key)>
 			<cfset sites[key] = { "site": host, "type": sourceType(host), "people": {}, "visits": 0, "first": q.FirstVisit, "last": q.LastVisit, "address": "", "posts": {} }>
 		</cfif>
@@ -678,6 +706,21 @@ The owner's order is the default, so most people never need the setting. --->
 			<cfif len(host)><cfset site.address = toString(q.Referrer)></cfif>
 		</cfif>
 	</cfloop>
+	<!--- The straight in row: only the people who never came from another site in the period. --->
+	<cfloop collection="#directPeople#" item="person">
+		<cfif not structKeyExists(outsidePeople, person)>
+			<cfset direct = directPeople[person]>
+			<cfif not structKeyExists(sites, "(straight in)")>
+				<cfset sites["(straight in)"] = { "site": "", "type": "Straight in", "people": {}, "visits": 0, "first": direct.first, "last": direct.last, "address": "", "posts": {} }>
+			</cfif>
+			<cfset site = sites["(straight in)"]>
+			<cfset site.visits = site.visits + direct.visits>
+			<cfset site.people[person] = true>
+			<cfset typePeople["Straight in"][person] = true>
+			<cfif dateCompare(direct.first, site.first) lt 0><cfset site.first = direct.first></cfif>
+			<cfif dateCompare(direct.last, site.last) gt 0><cfset site.last = direct.last></cfif>
+		</cfif>
+	</cfloop>
 
 	<!--- Where each site sent people: the post (or the home page) it sent them to most. --->
 	<cfset q = queryExecute("
@@ -688,6 +731,7 @@ The owner's order is the default, so most people never need the setting. --->
 			GROUP BY v.HttpReferrerRef, v.PostRef) g
 		LEFT JOIN HttpReferrer h ON h.HttpReferrerId = g.HttpReferrerRef LEFT JOIN Post p ON p.PostId = g.PostRef", params, { datasource = application.dsn })>
 	<cfloop query="q">
+		<cfif isOwnReferrer(q.Referrer)><cfcontinue></cfif>
 		<cfset host = sourceHost(q.Referrer)>
 		<cfset key = len(host) ? host : "(straight in)">
 		<cfif structKeyExists(sites, key)>
