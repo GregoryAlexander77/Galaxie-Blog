@@ -91,7 +91,7 @@
 	</style>
 
 	<script>
-	// Stripe key test buttons (2026-10-23): one per mode; a line for each check, ticked or crossed.
+	// Stripe key test buttons (2026-10-23): one per mode; a line for each check, checked or crossed.
 	$(document).off("click.stripeKeyTest").on("click.stripeKeyTest", ".stripeKeyTest", function () {
 		var button = $(this), mode = button.attr("data-mode"), result = $("#stripe" + mode + "TestResult");
 		button.prop("disabled", true);
@@ -173,11 +173,11 @@
 					},
 					<!--- The Kendo folder is only needed with the commercial Kendo UI (2026-10-17). Empty means the Kendo Core that
 					comes with the blog (Application.cfc), so it no longer stops Blog Options being saved; with the commercial
-					edition ticked, an empty path would leave the site without Kendo. --->
+					edition checked, an empty path would leave the site without Kendo. --->
 					kendoFolderNeeded:
 					function(input){
 						if (input.is("[id='kendoFolderPath']") && $("#kendoCommercial").is(":checked") && !$.trim(input.val()).length) {
-							input.attr("data-kendoFolderNeeded-msg", "Enter the Kendo folder path: the commercial Kendo UI edition is ticked");
+							input.attr("data-kendoFolderNeeded-msg", "Enter the Kendo folder path: the commercial Kendo UI edition is checked");
 							return false;
 						}
 						return true;
@@ -448,10 +448,10 @@
 	  checkbox instead, same "label row, then content row" stacking convention this file already uses elsewhere
 	  (eg. noImageFallbackMode above). Desktop's wider two-column layout had room for both in one cell, so it's
 	  unchanged. --->
-	  <!--- The copy to Galaxie Blog's developer (2026-11-04, owner): off unless ticked, saved with the error email settings
+	  <!--- The copy to Galaxie Blog's developer (2026-11-04, owner): off unless checked, saved with the error email settings
 	  (saveBlogOptions developerCopy). Requests that look like bots probing for missing files never go to the developer. --->
 	  <cfset developerCopyValue = application.blog.developerCopyOn()>
-	  <cfset developerCopyHint = "Helps find bugs in Galaxie: the error, its address and the stack trace, never form values or visitors' details. Requests from bots looking for pages that don't exist are never sent. Off unless you tick it.">
+	  <cfset developerCopyHint = "Helps find bugs in Galaxie: the error, its address and the stack trace, never form values or visitors' details. Requests from bots looking for pages that don't exist are never sent. Off unless you check it.">
 	  <cfif session.isMobile>
 	  <tr valign="middle">
 		<td class="<cfoutput>#thisContentClass#</cfoutput>" colspan="2">Send Diagnostics?</td>
@@ -1335,7 +1335,7 @@
 		  <tr><td colspan="2" class="#blockClass#"><h4 class="adminBlockHeading">Webhook</h4></td></tr>
 		  <tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
 		  <tr>
-			<td colspan="2" class="#blockClass#">Stripe tells the blog when a payment goes through by sending a signed message to the address below; a booking is only confirmed as paid when one arrives. In your Stripe dashboard, search for <b>webhooks</b> and click <b>+ Add destination</b>. Tick the events checkout.session.completed, checkout.session.async_payment_succeeded, checkout.session.expired and charge.refunded (search for each one) and click Continue, choose <b>Webhook endpoint</b>, and paste this address as the Endpoint URL. On the new destination's page, click <b>Reveal</b> under Signing secret and paste the secret (whsec_...) above. Test and live mode each need their own destination.</td>
+			<td colspan="2" class="#blockClass#">Stripe tells the blog when a payment goes through by sending a signed message to the address below; a booking is only confirmed as paid when one arrives. In your Stripe dashboard, search for <b>webhooks</b> and click <b>+ Add destination</b>. Check the events checkout.session.completed, checkout.session.async_payment_succeeded, checkout.session.expired and charge.refunded (search for each one) and click Continue, choose <b>Webhook endpoint</b>, and paste this address as the Endpoint URL. On the new destination's page, click <b>Reveal</b> under Signing secret and paste the secret (whsec_...) above. Test and live mode each need their own destination.</td>
 		  </tr>
 		  <tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
 		  <tr><td colspan="2" class="#blockClass#">Click it to select it for copying.</td></tr>
@@ -1385,7 +1385,7 @@
 			<td class="#blockClass#"><input type="checkbox" class="k-checkbox" id="memberAccountsEnabled" name="memberAccountsEnabled" value="1"<cfif memberSettings.enabled> checked</cfif>></td>
 		  </tr>
 		  <!--- No blog email address (2026-10-17): sign-in links can't be sent, so member accounts stay hidden from visitors
-		  (Members.cfc isEnabled) - said here, and asked when the box is ticked. --->
+		  (Members.cfc isEnabled) - said here, and asked when the box is checked. --->
 		  <cfif not application.members.canSendEmail()>
 		  <tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
 		  <tr>
@@ -1720,12 +1720,12 @@
 		  </tr>
 		</cfif>
 		  <!--- Ask visitors first (2026-10-31, owner; Privacy.cfc consentNeeded): on by default. The hidden field tells the save that the
-		  box was on the form, so an unticked box (which browsers don't send) switches the banner off. --->
+		  box was on the form, so an unchecked box (which browsers don't send) switches the banner off. --->
 		  <tr>
 			<td colspan="2" class="<cfoutput>#thisContentClass#</cfoutput>" style="padding: 8px 12px;">
 				<input type="hidden" name="analyticsConsentBannerOnForm" value="1">
 				<label><input type="checkbox" class="k-checkbox" name="analyticsConsentBanner" value="1"<cfif application.events.getSetting(0, "analyticsConsentBanner", "1") neq "0"> checked</cfif>> Ask visitors before Google Analytics runs</label>
-				<div class="k-form-hint">A small banner asks each visitor; Google Analytics loads only for those who agree, and a "Privacy choices" link in the footer lets them change their mind. Many countries require this. Untick it only if you have another way of asking.</div>
+				<div class="k-form-hint">A small banner asks each visitor; Google Analytics loads only for those who agree, and a "Privacy choices" link in the footer lets them change their mind. Many countries require this. Uncheck it only if you have another way of asking.</div>
 			</td>
 		  </tr>
 		  <!-- Border -->

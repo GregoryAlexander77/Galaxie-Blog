@@ -169,7 +169,7 @@
 				filterable: true,
 				width: "<cfif session.isMobile>15<cfelse>15</cfif>%"
 			}, {
-				command: [galaxieGridDeleteCommand("theme", ["ThemeName"], "It is switched off (Use Theme is unticked); its settings are kept.")],
+				command: [galaxieGridDeleteCommand("theme", ["ThemeName"], "It is switched off (Use Theme is unchecked); its settings are kept.")],
 				title: "&nbsp;",
 				width: "<cfif session.isMobile>20<cfelse>10</cfif>%"
 			}]

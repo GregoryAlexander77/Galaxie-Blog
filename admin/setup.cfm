@@ -368,10 +368,10 @@ takes the same options and events. --->
 	<div id="stepStarter">
 		<div class="block k-content"><p class="lead">A getting-started post for your home page, so the site doesn't look empty. Visitors see a short welcome; signed in, you also see what's left to set up and what Galaxie can do. It steps aside by itself when you release your first post. Nothing is made until you press Next.</p></div>
 		<div class="block k-alt">
-			<p class="hint" id="starterUpgradedNote" style="display:none;margin-top:0">Your blog already has its posts and pages, so nothing is ticked. Tick anything you would like to add.</p>
+			<p class="hint" id="starterUpgradedNote" style="display:none;margin-top:0">Your blog already has its posts and pages, so nothing is checked. Check anything you would like to add.</p>
 			<div class="choiceList">
 				<label class="choice"><input type="checkbox" id="starterWelcome" checked><div><strong>A getting-started post</strong><span>Your home page until your first post is out. The next step uses it to show the post picture styles.</span></div></label>
-				<!--- The About page and contact form are off in 5.0 (owner, 2026-10-27: to revisit in the next version): unticked and hidden, so
+				<!--- The About page and contact form are off in 5.0 (owner, 2026-10-27: to revisit in the next version): unchecked and hidden, so
 				nothing is made and the Home page screen leaves out the About layouts (aboutAvailable). --->
 				<label class="choice" hidden><input type="checkbox" id="starterAbout"><div><strong>An About page</strong><span>Made from what you wrote about yourself. Needed for an About home page.</span></div></label>
 				<label class="choice" hidden><input type="checkbox" id="starterContact"><div><strong>A contact form</strong><span>At the end of your About page, so visitors can reach you. Their messages come to your email. Change its questions any time in Forms.</span></div></label>
@@ -384,7 +384,7 @@ takes the same options and events. --->
 		<div class="block k-alt"><ul class="summary" id="doneSummary"></ul></div>
 		<div class="block k-content"><p>Nothing here is final. Come back to the Site Wizard any time from the administration page (Settings, then Site Wizard) and change any step, or change each part in its own place: your theme and logo in Look and Layout, your photo and words in User Profile.</p>
 			<p class="hint">Press Done to finish and open your site.</p></div>
-		<!--- Say hello (2026-10-31, owner): two opt-ins, both off until ticked (Setup.cfc sendHello). --->
+		<!--- Say hello (2026-10-31, owner): two opt-ins, both off until checked (Setup.cfc sendHello). --->
 		<div class="block k-alt">
 			<p><label><input type="checkbox" class="k-checkbox" id="doneSayHello"> <b>Say hello</b>: let Galaxie Blog's author know a new blog is running.</label><br>
 			<span class="hint">Sends your site's name and address, the Galaxie version, and ColdFusion or Lucee. It helps decide what to work on next. Nothing else is sent.</span></p>
@@ -900,7 +900,7 @@ $(function () {
 
 	// ---------- screen 6: home page, post pictures, footer (after Starter content since 2026-10-20) ----------
 	function homeLayout() { return $("input[name=homeLayout]:checked").val() || (saved.upgradedBlog ? "keep" : "posts"); }
-	// The About layouts need an About page: one already made, or one ticked on Starter content.
+	// The About layouts need an About page: one already made, or one checked on Starter content.
 	function aboutAvailable() { return !!saved.aboutUrl || $("#starterAbout").is(":checked"); }
 	function syncHomeChoices() {
 		var ok = aboutAvailable();
@@ -937,7 +937,7 @@ $(function () {
 	if (stepsDone().indexOf("home") < 0) { dirty.home = true; }
 	if (stepsDone().indexOf("starter") < 0) {
 		dirty.starter = true;
-		// ...and its posts and pages: nothing ticked to start with.
+		// ...and its posts and pages: nothing checked to start with.
 		if (saved.upgradedBlog) { $("#stepStarter input[type=checkbox]").prop("checked", false); $("#starterUpgradedNote").show(); }
 	}
 	$("#stepStarter").on("change", "input", function () {

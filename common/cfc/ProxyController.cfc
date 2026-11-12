@@ -579,7 +579,7 @@
 		<!--- If there are no errors, proceed. --->
 		<cfif valid>
 			<!--- Remember me (2026-10-22): the comment window fills in the name, email and website from these cookies
-			(includes/windows/addCommentSubscribe.cfm), but nothing ever saved them. Kept for a year; unticking the box forgets them. --->
+			(includes/windows/addCommentSubscribe.cfm), but nothing ever saved them. Kept for a year; unchecking the box forgets them. --->
 			<cftry>
 				<cfif isBoolean(arguments.rememberMe) and arguments.rememberMe>
 					<cfset local.rememberSecure = (cgi.https eq "on" or cgi.server_port_secure eq 1)>
@@ -10014,8 +10014,8 @@
 		<cfargument name="jQueryCDNPath" default="" required="false">
 		<cfargument name="kendoFolderPath" default="" required="false">
 		<cfargument name="googleAnalyticsString" default="" required="false">
-		<cfargument name="analyticsConsentBanner" default="" required="false" hint="Ask visitors before Google Analytics runs (2026-10-31); a ticked box sends 1.">
-		<cfargument name="analyticsConsentBannerOnForm" default="" required="false" hint="1 when the box was on the form, so an unticked box means off.">
+		<cfargument name="analyticsConsentBanner" default="" required="false" hint="Ask visitors before Google Analytics runs (2026-10-31); a checked box sends 1.">
+		<cfargument name="analyticsConsentBannerOnForm" default="" required="false" hint="1 when the box was on the form, so an unchecked box means off.">
 		<cfargument name="addThisApiKey" default="" required="false">
 		<cfargument name="addThisToolboxString" default="" required="false">
 		<cfargument name="bingMapsApiKey" default="" required="false">
@@ -10056,10 +10056,10 @@
 		<cfargument name="clearLiveKeys" default="" required="false">
 		<!--- Member accounts (2026-10-15), see Members.cfc. Only saved when the Member Accounts panel was posted. --->
 		<cfargument name="errorEmailMode" default="" required="false" hint="daily or immediate (2026-10-18, ErrorDigest.cfc)">
-		<cfargument name="developerCopy" default="" required="false" hint="1 when Send a copy to Galaxie Blog's developer is ticked (2026-11-04); a checkbox that isn't ticked isn't sent.">
+		<cfargument name="developerCopy" default="" required="false" hint="1 when Send a copy to Galaxie Blog's developer is checked (2026-11-04); a checkbox that isn't checked isn't sent.">
 		<cfargument name="errorDigestHour" default="2" required="false">
 		<cfargument name="memberSettingsPosted" default="" required="false">
-		<!--- Live Updates (2026-11-07): only saved when its panel was posted; an unticked box isn't sent. --->
+		<!--- Live Updates (2026-11-07): only saved when its panel was posted; an unchecked box isn't sent. --->
 		<cfargument name="liveUpdatesPosted" default="" required="false">
 		<cfargument name="liveUpdates" default="" required="false">
 		<cfargument name="liveUpdatesSeconds" default="30" required="false">
@@ -10291,7 +10291,7 @@
 			<!--- Error emails (2026-10-18): a nightly summary or an email for each new error. --->
 			<cfif len(arguments.errorEmailMode)>
 				<cfset application.blog.getErrorDigest().saveSettings(arguments.errorEmailMode, isNumeric(arguments.errorDigestHour) ? arguments.errorDigestHour : 2)>
-				<!--- The developer copy is saved with the error email settings: they are always sent, so an unticked box (not sent) means off. --->
+				<!--- The developer copy is saved with the error email settings: they are always sent, so an unchecked box (not sent) means off. --->
 				<cfset application.events.setSetting(0, "developerCopy", arguments.developerCopy eq "1" ? "1" : "0")>
 				<cfset structDelete(application, "galaxieDeveloperCopy")>
 			</cfif>
@@ -11621,13 +11621,13 @@
 
 		<cfif application.Udf.isLoggedIn() and isNumeric(arguments.locationOptionId)>
 			<cftry>
-				<!--- A location a booking type still offers can't be deleted (2026-10-14): untick it there, or make it inactive. --->
+				<!--- A location a booking type still offers can't be deleted (2026-10-14): uncheck it there, or make it inactive. --->
 				<cfset local.usedBy = application.bookings.getTypesUsingLocation(val(arguments.locationOptionId))>
 				<cfif arrayLen(local.usedBy)>
-					<cfset response[ "errorMessage" ] = "This location is offered by " & encodeForHtml(arrayToList(local.usedBy, ", ")) & ". Uncheck it in those booking types first, or edit the location and untick Active to stop offering it.">
+					<cfset response[ "errorMessage" ] = "This location is offered by " & encodeForHtml(arrayToList(local.usedBy, ", ")) & ". Uncheck it in those booking types first, or edit the location and uncheck Active to stop offering it.">
 				<!--- ...or an event (2026-10-15). --->
 				<cfelseif application.events.isLocationUsed(val(arguments.locationOptionId))>
-					<cfset response[ "errorMessage" ] = "An event uses this location. Choose another location in that event first, or edit the location and untick Active to stop offering it.">
+					<cfset response[ "errorMessage" ] = "An event uses this location. Choose another location in that event first, or edit the location and uncheck Active to stop offering it.">
 				<cfelse>
 					<cfset response[ "success" ] = application.locations.deleteLocation(val(arguments.locationOptionId))>
 					<cfif not response.success>
@@ -12288,7 +12288,7 @@
 		<cfset secureFunction('EditServerSetting')>
 		<cfif application.Udf.isLoggedIn()>
 			<cfif not hello and not cfblogs>
-				<cfset response[ "message" ] = "Tick Say hello, Add my blog to cfblogs.org, or both, then press Send.">
+				<cfset response[ "message" ] = "Check Say hello, Add my blog to cfblogs.org, or both, then press Send.">
 			<cfelseif cfblogs and not isValid("email", application.BlogDbObj.getBlogEmail() ?: "")>
 				<cfset response[ "message" ] = "To be added to cfblogs.org, enter the Blog Email Address in Blog Settings first: it is how you will hear back.">
 			<cfelseif application.blog.getSetup().sendHello(addToCfblogs = cfblogs)>
@@ -14596,7 +14596,7 @@
 		<cfargument name="social" type="string" default="" required="false">
 		<cfargument name="hasName" type="string" default="true" required="false">
 		<cfargument name="themeName" type="string" default="false" required="false" hint="The logo leaves the site name to the theme (2026-10-26; Setup.cfc saveLogo).">
-		<cfargument name="sayHello" type="string" default="false" required="false" hint="finish: tell Galaxie Blog's author this blog is running (2026-10-31; Setup.cfc sendHello). Only when the owner ticks it.">
+		<cfargument name="sayHello" type="string" default="false" required="false" hint="finish: tell Galaxie Blog's author this blog is running (2026-10-31; Setup.cfc sendHello). Only when the owner checks it.">
 		<cfargument name="addToCfblogs" type="string" default="false" required="false" hint="finish: also ask to be added to cfblogs.org (sends the feed and the owner's email).">
 		<cfargument name="firstName" type="string" default="" required="false">
 		<cfargument name="lastName" type="string" default="" required="false">
@@ -14652,7 +14652,7 @@
 					</cfcase>
 					<cfcase value="finish">
 						<cfset setup.finish()>
-						<!--- Say hello / cfblogs (2026-10-31): only when ticked, and never a reason for Done to fail. --->
+						<!--- Say hello / cfblogs (2026-10-31): only when checked, and never a reason for Done to fail. --->
 						<cfif (isBoolean(arguments.sayHello) and arguments.sayHello) or (isBoolean(arguments.addToCfblogs) and arguments.addToCfblogs)>
 							<cftry><cfset setup.sendHello(addToCfblogs = isBoolean(arguments.addToCfblogs) and arguments.addToCfblogs)><cfcatch type="any"></cfcatch></cftry>
 						</cfif>

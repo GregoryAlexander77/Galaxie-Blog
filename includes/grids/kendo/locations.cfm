@@ -58,7 +58,7 @@
 		$("#<cfoutput>#gridName#</cfoutput>").kendoGrid({
 			dataSource: locationsDs,
 			<!--- Not batch: Delete is sent at once (batch mode queued it until Save - see the comments grid, 2026-10-14). --->
-			editable: { mode: "inline", confirmation: "Delete this location? To stop offering it but keep it for later, edit it and untick Active instead." },
+			editable: { mode: "inline", confirmation: "Delete this location? To stop offering it but keep it for later, edit it and uncheck Active instead." },
 			<cfif session.isMobile>mobile: true,</cfif>
 			height: 500,
 			navigatable: true,

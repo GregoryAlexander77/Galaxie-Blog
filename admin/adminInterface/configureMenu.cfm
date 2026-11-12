@@ -159,7 +159,7 @@ stays automatic. Saved by ProxyController.cfc's saveMenuSettings; drawn by inclu
 	</tr>
 	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
 	<tr>
-		<td colspan="2" class="#blockClass#">Mobile screens have less room, so Categories and the collections menu are combined into one dropdown with this name. Tick the box below to use the one menu on computers too.</td>
+		<td colspan="2" class="#blockClass#">Mobile screens have less room, so Categories and the collections menu are combined into one dropdown with this name. Check the box below to use the one menu on computers too.</td>
 	</tr>
 	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
 	<tr><td colspan="2" class="#blockClass#">Leave blank for "Explore".</td></tr>

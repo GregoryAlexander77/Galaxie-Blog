@@ -104,7 +104,7 @@
 			pageLoading: false,
 			pageSize: 15,
 			pageButtonCount: 5,
-			deleteConfirm: "Delete this booking type? To stop offering it but keep it for later, edit it and untick Active instead.",
+			deleteConfirm: "Delete this booking type? To stop offering it but keep it for later, edit it and uncheck Active instead.",
 			controller: {
 				loadData: function (filter) {
 					return $.ajax({
