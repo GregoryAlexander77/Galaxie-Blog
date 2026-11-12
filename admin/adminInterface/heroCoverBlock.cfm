@@ -6,6 +6,8 @@ Needs getPost (getPostByPostId), RendererObj and kendoTheme. Mock-up: test page 
 <cfsilent>
 <cfset hcPost = getPost[1]>
 <cfset hcPostId = hcPost["PostId"]>
+<!--- "page" on a page, "post" on a post (owner 11-08: a page said "At the top of the post"). --->
+<cfset hcNoun = isBoolean(hcPost["IsPage"] ?: false) and hcPost["IsPage"] ? "page" : "post">
 <!--- What the hero is, and which picture cards and sharing use, from Hero.cfc (2026-11-06, the hero pipeline: this row, the Hero
 window, the cards and sharing all give the same answer). This template only draws it. --->
 <cfset hcHero = application.blog.getHeroes().getAdminHero(hcPost)>
@@ -35,7 +37,7 @@ window, the cards and sharing all give the same answer). This template only draw
 <cfelseif hcHero.kind neq "none">
 	<cfset hcHeroHtml = RendererObj.renderMediaPreview(kendoTheme = kendoTheme, getPost = getPost, renderThumbnail = true, includeCover = false)>
 <cfelse>
-	<cfset hcHeroHtml = '<div class="hcEmpty"><i class="fontAwesomeIcon fas fa-image"></i><span>No hero yet. The post starts with its title.</span></div>'>
+	<cfset hcHeroHtml = '<div class="hcEmpty"><i class="fontAwesomeIcon fas fa-image"></i><span>No hero yet. The ' & hcNoun & ' starts with its title.</span></div>'>
 </cfif>
 
 <!--- The cover side. --->
@@ -98,7 +100,7 @@ window, the cards and sharing all give the same answer). This template only draw
 <div class="heroSummary" style="padding-top: 10px; margin-bottom: 6px;"><cfoutput><cfif session.isMobile>#hcIsFullScene ? "Scene" : "Hero"#: </cfif>#encodeForHtml(hcKindText)# &middot; Cover: #hcCoverState#</cfoutput></div>
 <div class="hcGrid">
 	<div>
-		<div class="k-form-hint" style="display: block;"><cfif hcIsFullScene>Readers start here<cfelse>At the top of the post</cfif></div>
+		<div class="k-form-hint" style="display: block;"><cfif hcIsFullScene>Readers start here<cfelse>At the top of the <cfoutput>#hcNoun#</cfoutput></cfif></div>
 		<div class="hcArt" title="<cfoutput>#hcIsFullScene ? 'Open the scene' : 'Change hero'#</cfoutput>"><cfoutput>#hcHeroHtml#</cfoutput><span class="hcClick" onclick="<cfoutput>#hcHeroAction#</cfoutput>"></span></div>
 		<cfif not hcIsFullScene><button type="button" id="enclosure" class="k-button k-primary normalFontWeight" onclick="<cfoutput>#hcHeroAction#</cfoutput>"><i class="fontAwesomeIcon fas fa-panorama"></i> Change hero</button></cfif>
 	</div>
