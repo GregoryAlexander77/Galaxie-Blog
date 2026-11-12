@@ -907,7 +907,9 @@
 	<!--- Pass the current alias --->
 	<input type="hidden" name="postAlias" id="postAlias" value="<cfoutput>#getPost[1]['PostAlias']#</cfoutput>" />
 	<!--- Pass a form to determine if we can change the title and the link when the title is changed. --->
-	<input type="hidden" name="changeTitleAndLink" id="changeTitleAndLink" value="<cfif getPost[1]['Released']>0<cfelse>1</cfif>" />
+	<!--- Before release the link follows the title, unless the alias was set by hand (2026-11-11, owner hit it 11-08 publishing /roadmap: a
+	custom alias went back to the title's on every save). An alias that isn't the title's own is kept; the Alias window sets this to 0 too. --->
+	<input type="hidden" name="changeTitleAndLink" id="changeTitleAndLink" value="<cfif not getPost[1]['Released'] and (not len(getPost[1]['PostAlias']) or getPost[1]['PostAlias'] eq application.blog.makeAlias(getPost[1]['Title']))>1<cfelse>0</cfif>" />
 	<!--- Pass the imageMediaId for new images or videos that have been uploaded --->
 	<input type="hidden" name="imageMediaId" id="imageMediaId" value="" />
 	<!-- Pass the mediaId for a video -->
