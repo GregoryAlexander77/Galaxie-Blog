@@ -1042,7 +1042,6 @@
 	  </tr>
 	</cfif>
 	<!--- Pages have no user-facing Date Posted / Schedule Release / Sort Date - those are tied to a publish date, which a Page does not have. --->
-	</cfif><!---<cfif not getPost[1]['IsPage']>--->
 	  <!-- Border -->
 	  <tr height="2px">
 		  <td align="left" valign="top" colspan="<cfoutput>#thisColSpan#</cfoutput>" class="<cfoutput>#thisContentClass#</cfoutput>"></td>
@@ -1055,6 +1054,7 @@
 	  <tr height="2px">
 		  <td align="left" valign="top" colspan="2" class="border <cfoutput>#thisContentClass#</cfoutput>"></td>
 	  </tr>
+	</cfif><!---<cfif not getPost[1]['IsPage']> (and its border: a page has no row here, 2026-11-11) --->
 	<cfif not getPost[1]['IsPage']>
 	  <cfif smallScreen>
 	  <tr valign="middle">
@@ -1095,7 +1095,6 @@
 	  </tr>
 	</cfif>
 	<!--- Pages have no user-facing Author field - the dropdown still exists in the DOM/JS for the underlying save, just hidden here. --->
-	</cfif><!---<cfif not getPost[1]['IsPage']>--->
 	  <!-- Border -->
 	  <tr height="2px">
 		  <td align="left" valign="top" colspan="<cfoutput>#thisColSpan#</cfoutput>" class="<cfoutput>#thisContentClass#</cfoutput>"></td>
@@ -1108,6 +1107,7 @@
 	  <tr height="2px">
 		  <td align="left" valign="top" colspan="2" class="border <cfoutput>#thisContentClass#</cfoutput>"></td>
 	  </tr>
+	</cfif><!---<cfif not getPost[1]['IsPage']> (and its border: a page has no row here, 2026-11-11) --->
 	  <!-- Form content -->
   	<cfif smallScreen>
 	  <tr valign="middle">
