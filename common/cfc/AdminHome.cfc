@@ -175,6 +175,86 @@ bookings list or calendar is opened. The owner's own changes aren't counted. ---
 	<cfreturn result>
 </cffunction>
 
+<!--- Up next order (owner 11-08, built 2026-11-11). The admin home's Up next row has three spots; Blog Options (Admin Home) picks what
+goes in each: Create Post, Create Page, Edit Posts (the Posts grid) or a suggestion (getSuggestions, the next one not shown yet).
+The owner's order is the default, so most people never need the setting. --->
+<cffunction name="upNextChoices" access="public" returntype="array" output="false" hint="What a spot can show: [{ key, label }], in the order the dropdowns list them.">
+	<cfreturn [
+		{ key: "addPost", label: "Create Post" },
+		{ key: "Posts", label: "Edit Posts" },
+		{ key: "CreatePage", label: "Create Page" },
+		{ key: "suggestion", label: "Suggestion" }
+	]>
+</cffunction>
+
+<cffunction name="getUpNextOrder" access="public" returntype="array" output="false" hint="The three spots, as keys from upNextChoices(). Anything unexpected in the setting gives the default.">
+	<cfset var defaultOrder = ["addPost", "Posts", "suggestion"]>
+	<cfset var saved = application.events.getSetting(0, "upNextOrder", "")>
+	<cfset var allowed = "addPost,Posts,CreatePage,suggestion">
+	<cfset var item = "">
+	<cfif listLen(saved) neq 3><cfreturn defaultOrder></cfif>
+	<cfloop list="#saved#" index="item">
+		<cfif not listFind(allowed, item)><cfreturn defaultOrder></cfif>
+	</cfloop>
+	<cfreturn listToArray(saved)>
+</cffunction>
+
+<cffunction name="saveUpNextOrder" access="public" returntype="void" output="false" hint="Saves the three spots; anything not a choice is saved as the default for that spot.">
+	<cfargument name="first" type="string" required="true">
+	<cfargument name="second" type="string" required="true">
+	<cfargument name="third" type="string" required="true">
+	<cfset var allowed = "addPost,Posts,CreatePage,suggestion">
+	<cfset var order = [
+		listFind(allowed, arguments.first) ? arguments.first : "addPost",
+		listFind(allowed, arguments.second) ? arguments.second : "Posts",
+		listFind(allowed, arguments.third) ? arguments.third : "suggestion"
+	]>
+	<cfset application.events.setSetting(0, "upNextOrder", arrayToList(order))>
+</cffunction>
+
+<cffunction name="getUpNextTiles" access="public" returntype="array" output="false"
+		hint="The Up next row for this person: three tiles in the chosen order, each { suggestion } or { key } (an icon on the admin home). A spot that can't be filled as chosen (no suggestion left, a card this person can't use, or a card already showing) gets the first standard card not showing yet, so the row stays full.">
+	<cfargument name="suggestions" type="array" required="true" hint="getSuggestions(), most important first.">
+	<cfargument name="iconList" type="string" required="true" hint="The admin home's icons this person may open.">
+	<cfset var tiles = []>
+	<cfset var shown = "">
+	<cfset var next = 0>
+	<cfset var slot = "">
+	<cfset var i = 0>
+	<cfset var key = "">
+	<cfset var suggestedComments = false>
+	<cfloop array="#getUpNextOrder()#" index="slot">
+		<cfif slot eq "suggestion">
+			<cfset next = next + 1>
+			<cfif arrayLen(arguments.suggestions) gte next>
+				<cfset arrayAppend(tiles, { suggestion: arguments.suggestions[next] })>
+				<cfif arguments.suggestions[next].kind eq "comments"><cfset suggestedComments = true></cfif>
+			<cfelse>
+				<cfset arrayAppend(tiles, { fill: true })>
+			</cfif>
+		<cfelseif listFindNoCase(arguments.iconList, slot) and not listFindNoCase(shown, slot)>
+			<cfset arrayAppend(tiles, { key: slot })>
+			<cfset shown = listAppend(shown, slot)>
+		<cfelse>
+			<cfset arrayAppend(tiles, { fill: true })>
+		</cfif>
+	</cfloop>
+	<!--- The empty spots, in place: the standard cards not showing yet, then Comments (unless a suggestion is already about comments). --->
+	<cfloop from="1" to="#arrayLen(tiles)#" index="i">
+		<cfif structKeyExists(tiles[i], "fill")>
+			<cfset tiles[i] = {}>
+			<cfloop list="addPost,Posts,CreatePage,Comments" index="key">
+				<cfif listFindNoCase(arguments.iconList, key) and not listFindNoCase(shown, key) and not (key eq "Comments" and suggestedComments)>
+					<cfset tiles[i] = { key: key }>
+					<cfset shown = listAppend(shown, key)>
+					<cfbreak>
+				</cfif>
+			</cfloop>
+		</cfif>
+	</cfloop>
+	<cfreturn arrayFilter(tiles, function (tile) { return not structIsEmpty(tile); })>
+</cffunction>
+
 <cffunction name="getSuggestions" access="public" returntype="array" output="false"
 		hint="What needs this person now, most important first: [{ kind, label, detail, count, link, signature }]. iconList and linkList are the admin home's own lists of what they may open (and how), so nothing is suggested that they can't do.">
 	<cfargument name="iconList" type="string" required="true">

@@ -523,10 +523,10 @@ was opened at a window from a link (?open=, 2026-10-22): the prompt would cover 
 						<!--- Logs last (owner, 2026-10-20): Up next brings forward new errors and This week the visitors, so it is opened least. --->
 						{ key: "logs", name: "Logs", image: "/images/icons/adminLog.gif", what: "What happened on the site", icons: "ErrorLog,EmailLog,AdminLog,MemberLog,VisitorLog,TrafficSources,reactionLog,SearchQuery" }
 					]>
-					<!--- Up next (owner, 2026-10-20): three tiles - Create Post, then the two things that need this person most now
-					(AdminHome.cfc getSuggestions, most important first), each with an x to hide it until something new happens, which
-					brings up the next one. With fewer than two, the rest are Create Page, Posts and Comments, so Create Page goes when
-					there are two (a page can also be made from Create Post, which has the Post/Page switch at the top). --->
+					<!--- Up next (owner, 2026-10-20): three tiles. What goes in each spot is chosen in Blog Options, Admin Home (2026-11-11,
+					owner): Create Post, Edit Posts, Create Page, or a suggestion (AdminHome.cfc getSuggestions, most important first, each
+					with an x to hide it until something new happens, which brings up the next one). The default is Create Post, Edit Posts,
+					then a suggestion. A spot with nothing to suggest gets a card that isn't showing yet (AdminHome.cfc getUpNextTiles). --->
 					<cfset upNext = []>
 					<cftry>
 						<cfset upNext = application.blog.getAdminHome().getSuggestions(iconList, linkList, listFindNoCase(currentUserCapabilityList, "EditServerSetting") gt 0, listFindNoCase(titleList, "Blog Updates (update needed)") gt 0)>
@@ -535,18 +535,19 @@ was opened at a window from a link (?open=, 2026-10-22): the prompt would cover 
 						<cfcatch type="any"><cfset upNext = []><cfset upNextSignature = ""></cfcatch>
 					</cftry>
 					<cfset upNextIcons= { setup: "SiteSetup", bookings: "Bookings", newBookings: "Bookings", shipOrders: "Orders", comments:"Comments", update: "BlogUpdate", signups: "Forms", errors: "ErrorLog", draft: "Posts", scheduled: "Posts" }>
-					<cfset upNextShown = []>
-					<cfloop array="#upNext#" index="suggestion">
-						<cfif arrayLen(upNextShown) lt 2><cfset arrayAppend(upNextShown, suggestion)></cfif>
-					</cfloop>
-					<cfset upNextKinds = "">
-					<cfloop array="#upNextShown#" index="suggestion"><cfset upNextKinds = listAppend(upNextKinds, suggestion.kind)></cfloop>
-					<cfset upNextFallback = "">
-					<cfloop list="CreatePage,Posts,Comments" index="key">
-						<cfif listLen(upNextFallback) + arrayLen(upNextShown) lt 2 and listFindNoCase(iconList, key) and not (key eq "Comments" and listFind(upNextKinds, "comments"))>
-							<cfset upNextFallback = listAppend(upNextFallback, key)>
-						</cfif>
-					</cfloop>
+					<cfset upNextTiles = []>
+					<cftry>
+						<cfset upNextTiles = application.blog.getAdminHome().getUpNextTiles(upNext, iconList)>
+						<cfcatch type="any"></cfcatch>
+					</cftry>
+					<!--- "All caught up" only when a spot was meant for a suggestion and there was none to show. --->
+					<cfset upNextWantsSuggestion = false>
+					<cfset upNextShowsSuggestion = false>
+					<cftry>
+						<cfset upNextWantsSuggestion = arrayFind(application.blog.getAdminHome().getUpNextOrder(), "suggestion") gt 0>
+						<cfcatch type="any"></cfcatch>
+					</cftry>
+					<cfloop array="#upNextTiles#" index="tile"><cfif structKeyExists(tile, "suggestion")><cfset upNextShowsSuggestion = true></cfif></cfloop>
 					<!--- What needs the owner, for the badges: comments waiting, errors in the last day, new sign-ups and bookings this week.
 					If the counts can't be read, the tiles simply show none. --->
 					<cfset homeStatus = { comments: 0, errors: 0, signUps: 0 }>
@@ -589,16 +590,11 @@ was opened at a window from a link (?open=, 2026-10-22): the prompt would cover 
 					<cfset homeBlock = "k-content">
 					<div class="adminHomeSection adminHomeQuick #homeBlock#" id="adminUpNext" data-signature="#encodeForHtmlAttribute(upNextSignature ?: "")#">
 						<h5 class="adminHomeHeading">Up next</h5>
-						<cfif not arrayLen(upNextShown)><p class="adminHomeCaughtUp">All caught up. Here are some things to do.</p></cfif>
+						<cfif upNextWantsSuggestion and not upNextShowsSuggestion><p class="adminHomeCaughtUp">All caught up. Here are some things to do.</p></cfif>
 						<div class="adminHomeGrid">
-						<cfset i = listFindNoCase(iconList, "addPost")>
-						<cfif i>
-							<a class="adminHomeTile k-content" id="addPost" href="#listGetAt(linkList, i)#">
-								<img src="#application.baseUrl##listGetAt(imageList, i)#" alt="">
-								<span class="adminHomeName">#listGetAt(titleList, i)#</span>
-							</a>
-						</cfif>
-						<cfloop array="#upNextShown#" index="suggestion">
+						<cfloop array="#upNextTiles#" index="tile">
+						<cfif structKeyExists(tile, "suggestion")>
+							<cfset suggestion = tile.suggestion>
 							<cfset i = listFindNoCase(iconList, upNextIcons[suggestion.kind] ?: "")>
 							<div class="adminHomeSuggestWrap">
 								<a class="adminHomeTile adminHomeSuggest k-content" href="#encodeForHtmlAttribute(suggestion.link)#">
@@ -611,13 +607,14 @@ was opened at a window from a link (?open=, 2026-10-22): the prompt would cover 
 								<button type="button" class="adminHomeHide" title="Hide until something new happens" aria-label="Hide #encodeForHtmlAttribute(suggestion.label)#"
 									data-kind="#encodeForHtmlAttribute(suggestion.kind)#" data-signature="#encodeForHtmlAttribute(suggestion.signature)#">&times;</button>
 							</div>
-						</cfloop>
-						<cfloop list="#upNextFallback#" index="key">
-							<cfset i = listFindNoCase(iconList, key)>
+						<cfelse>
+							<cfset i = listFindNoCase(iconList, tile.key)>
+							<!--- The Posts grid is "Edit Posts" here, as in Blog Options (owner, 11-08). --->
 							<a class="adminHomeTile k-content" id="#listGetAt(iconList, i)#" href="#listGetAt(linkList, i)#">
 								<img src="#application.baseUrl##listGetAt(imageList, i)#" alt="">
-								<span class="adminHomeName">#listGetAt(titleList, i)#</span>
+								<span class="adminHomeName">#tile.key eq "Posts" ? "Edit Posts" : listGetAt(titleList, i)#</span>
 							</a>
+						</cfif>
 						</cfloop>
 						</div>
 					</div>

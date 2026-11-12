@@ -597,7 +597,7 @@
 	<br/>
 		
 	<!--- Section order (2026-10-15): set-up first (Kendo, media, email, payments), then optional services, retired ones last.
-	2026-11-11 (owner): Say Hello and cfblogs.org first, so a blog that was updated rather than installed sees it. --->
+	2026-11-11 (owner): Say Hello and cfblogs.org first, so a blog that was updated rather than installed sees it; Admin Home next. --->
 	<ul id="blogOptionsPanelBar">
 	<!---//***********************************************************************************************
 						Say hello (2026-11-04, owner)
@@ -658,6 +658,49 @@
 				}).fail(function () {
 					kendo.ui.ExtAlertDialog.show({ title: "Say hello", message: "It could not be sent. Please try again later.", icon: "k-ext-error", width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>" });
 				}).always(function () { button.prop("disabled", false); });
+			});
+		</script>
+	</div>
+	</div>
+	</li>
+
+	<!---//***********************************************************************************************
+						Admin Home (2026-11-11, owner 11-08)
+	The three spots of the admin home's Up next row. Saved with the rest of Blog Options (saveBlogOptions, upNextPosted);
+	read through AdminHome.cfc getUpNextOrder(). Blog-wide for now; per person would belong in My account.
+	//************************************************************************************************--->
+	<cfset upNextChoices = application.blog.getAdminHome().upNextChoices()>
+	<cfset upNextOrder = application.blog.getAdminHome().getUpNextOrder()>
+	<li>
+		Admin Home
+	<div class="k-content">
+	<div style="padding: 15px;">
+		<input type="hidden" name="upNextPosted" value="1">
+		<cfset blockClass = HtmlUtilsObj.getKendoClass('')>
+		<table id="upNextTable" align="center" class="k-content adminBlocks" width="100%" cellpadding="5" cellspacing="0" style="table-layout: fixed">
+		<colgroup><col style="width: 20%"><col></colgroup>
+		<cfoutput>
+		  <tr>
+			<td colspan="2" class="#blockClass#">The Up next row at the top of the admin home has three cards. Choose what goes in each. A suggestion is the thing that needs you most right now, such as a comment to approve or a draft to finish. When there's nothing to suggest, or you hide it with its x, a card that isn't showing yet takes its place, so the row always has three.</td>
+		  </tr>
+		  <cfloop from="1" to="3" index="upNextSpot">
+		  <tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+		  <tr>
+			<td class="#blockClass#" align="right"><label for="upNextCard#upNextSpot#">#listGetAt("First,Second,Third", upNextSpot)# card:</label></td>
+			<td class="#blockClass#">
+				<select id="upNextCard#upNextSpot#" name="upNextCard#upNextSpot#" class="upNextCard">
+				<cfloop array="#upNextChoices#" index="upNextChoice">
+					<option value="#upNextChoice.key#"<cfif upNextOrder[upNextSpot] eq upNextChoice.key> selected</cfif>>#encodeForHtml(upNextChoice.label)#</option>
+				</cfloop>
+				</select>
+			</td>
+		  </tr>
+		  </cfloop>
+		</cfoutput>
+		</table>
+		<script>
+			$(".upNextCard").each(function () {
+				$(this).kendoDropDownList().data("kendoDropDownList").wrapper.css("width", "<cfoutput>#session.isMobile ? '95%' : '60%'#</cfoutput>");
 			});
 		</script>
 	</div>

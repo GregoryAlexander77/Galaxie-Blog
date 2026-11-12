@@ -10060,6 +10060,11 @@
 		<cfargument name="errorDigestHour" default="2" required="false">
 		<cfargument name="memberSettingsPosted" default="" required="false">
 		<!--- Live Updates (2026-11-07): only saved when its panel was posted; an unchecked box isn't sent. --->
+		<!--- Admin Home (2026-11-11): the three Up next spots, only saved when its panel was posted. --->
+		<cfargument name="upNextPosted" default="" required="false">
+		<cfargument name="upNextCard1" default="" required="false">
+		<cfargument name="upNextCard2" default="" required="false">
+		<cfargument name="upNextCard3" default="" required="false">
 		<cfargument name="liveUpdatesPosted" default="" required="false">
 		<cfargument name="liveUpdates" default="" required="false">
 		<cfargument name="liveUpdatesSeconds" default="30" required="false">
@@ -10277,6 +10282,10 @@
 			<!--- Payments (2026-10-14): validated above. --->
 			<cfif len(arguments.paymentSettingsPosted)>
 				<cfset application.payments.saveSettings(local.paymentData)>
+			</cfif>
+			<!--- Admin Home (2026-11-11): what goes in each Up next spot (AdminHome.cfc checks each choice). --->
+			<cfif len(arguments.upNextPosted)>
+				<cfset application.blog.getAdminHome().saveUpNextOrder(arguments.upNextCard1, arguments.upNextCard2, arguments.upNextCard3)>
 			</cfif>
 			<!--- Live Updates (2026-11-07): on or off, and how often pages check (10 seconds to 10 minutes). --->
 			<cfif len(arguments.liveUpdatesPosted)>
