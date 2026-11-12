@@ -171,6 +171,50 @@
 		</cfif>
 	</cffunction>
 
+	<!--- ?theme= on the home page only (2026-11-12). The Themes menu linked to "?theme=<alias>" with no path in front, so on
+	every page it pointed at that same page with ?theme= added. A scraper on hundreds of home connections took each theme on
+	each page (thousands of addresses) every 8 hours, about 240 at a time, and galaxieblog.org's database dropped connections
+	("Connection is closed", hundreds of errors). robots.txt already says Disallow: /*?theme=; that scraper ignores it.
+	The menu now links to the home page (baseUrl/?theme=). Any other page asked for with ?theme= is sent, with a 301, to the
+	same address without it, before any database work: a visitor who followed an old link still gets the theme (the theme
+	cookie is set here, as getSelectedThemeAlias would), and a bot gets the plain page it already knows.
+	Only GET and HEAD; never a .cfc. --->
+	<cffunction name="moveThemeToHomeOnly" access="private" returntype="void" output="false">
+		<cfset var requestUri = "">
+		<cfset var requestPath = "">
+		<cfset var homePath = "">
+		<cfset var keptPairs = []>
+		<cfset var pair = "">
+		<cfif not structKeyExists(url, "theme") or not listFindNoCase("GET,HEAD", cgi.request_method) or listLast(cgi.script_name, ".") eq "cfc">
+			<cfreturn>
+		</cfif>
+		<!--- The address as the visitor asked for it, before any URL rewrite (same order as redirectToCanonicalHost). --->
+		<cfif structKeyExists(cgi, "http_x_original_url") and len(cgi.http_x_original_url)>
+			<cfset requestUri = cgi.http_x_original_url>
+		<cfelseif structKeyExists(cgi, "request_uri") and len(cgi.request_uri)>
+			<cfset requestUri = cgi.request_uri>
+		<cfelse>
+			<cfset requestUri = cgi.script_name & cgi.path_info>
+		</cfif>
+		<cfset requestPath = listFirst(requestUri, "?")>
+		<!--- The home page: baseUrl, baseUrl/ or baseUrl/index.cfm (baseUrl is "" for a blog at the root, "/blog" in a folder). --->
+		<cfset homePath = reReplaceNoCase(requestPath, "/(index\.cfm)?/?$", "")>
+		<cfif homePath eq (application.baseUrl ?: "")>
+			<cfreturn>
+		</cfif>
+		<!--- Keep the visitor's choice, as getSelectedThemeAlias does (it's only used when no theme is selected). --->
+		<cfif reFind("^[A-Za-z0-9_-]{1,60}$", url.theme)>
+			<cfcookie name="theme" value="#url.theme#">
+		</cfif>
+		<!--- Same address, every other parameter kept. --->
+		<cfloop list="#cgi.query_string#" delimiters="&" index="pair">
+			<cfif lCase(urlDecode(listFirst(pair, "="))) neq "theme">
+				<cfset arrayAppend(keptPairs, pair)>
+			</cfif>
+		</cfloop>
+		<cflocation url="#requestPath##arrayLen(keptPairs) ? '?' & arrayToList(keptPairs, '&') : ''#" statusCode="301" addToken="false">
+	</cffunction>
+
 	<cffunction name="OnRequestStart">
 
 		<!--- Suppresses the raw whitespace this function's own <cfset>/<cfif> plumbing would otherwise emit on
@@ -363,6 +407,8 @@
 		<cfset redirectToCanonicalHost()>
 		<!--- And get the base URL --->
 		<cfset application.baseUrl = getBaseUrl()>
+		<!--- ?theme= belongs on the home page only - see moveThemeToHomeOnly() above OnRequestStart. --->
+		<cfset moveThemeToHomeOnly()>
 		<cfset application.baseTemplatePath = getBaseTemplatePath()>
 		<!--- Set the common component paths --->
 		<cfset application.baseProxyUrl = getBaseProxyUrl()>
