@@ -1640,6 +1640,28 @@
 				Global Error Handling
 	//*****************************************************************************************--->
 						
+	<!--- A plain 404 for a .cfm or .cfc address that doesn't exist (2026-11-11, owner on the Lucee forum, topic 17744). Scanners ask
+	for made-up pages all day (web shells such as ?cmd=... among them); each one used to go through onError as a "missinginclude"
+	error and land in the Error Log, burying the real problems. Now it's a small not-found page and nothing is logged (the web
+	server's own log still has the request). Real addresses never come here: posts are /index.cfm/... and other pages exist.
+	It doesn't touch the database or the session, so a storm of these costs next to nothing. --->
+	<cffunction name="onMissingTemplate" returnType="boolean" output="true">
+		<cfargument name="targetPage" type="string" required="true">
+		<cfset var home = "/">
+		<cftry>
+			<cfif isDefined("application.blogHostUrl") and len(application.blogHostUrl)><cfset home = application.blogHostUrl & "/"></cfif>
+			<cfcatch type="any"></cfcatch>
+		</cftry>
+		<cfheader statuscode="404">
+		<cfcontent type="text/html; charset=utf-8" reset="true"><cfoutput><!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>Page not found</title></head>
+<body style="font-family: sans-serif; margin: 3em auto; max-width: 36em; padding: 0 1em; line-height: 1.5;">
+<h1 style="font-size: 1.5em;">Page not found</h1>
+<p>There's no page at this address. <a href="#encodeForHtmlAttribute(home)#">Go to the home page</a>.</p>
+</body></html></cfoutput>
+		<cfreturn true>
+	</cffunction>
+
 	<cffunction name="onError" returnType="void" output="true">
 		<!--- These arguments are required for this to work --->
 		<cfargument name="exception" type="any" required=true />
