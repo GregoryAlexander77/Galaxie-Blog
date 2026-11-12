@@ -343,17 +343,20 @@ bookings list or calendar is opened. The owner's own changes aren't counted. ---
 	</cfif>
 
 	<!--- 7. A recent draft, and 8. a post going out soon --->
+	<!--- Post dates are in the blog's time zone, so they are compared with the blog's clock, not the server's (a server on UTC
+	made a scheduled post look overdue, so it showed as "Finish your draft"). --->
+	<cfset var blogTime = application.blog.blogNow()>
 	<cfif listFindNoCase(arguments.iconList, "Posts")>
 		<cftry>
 			<cfset q = queryExecute("
 				SELECT PostId, Title, DatePosted, Date FROM Post
 				WHERE BlogRef = :blogId AND (Released = 0 OR Released IS NULL) AND (Remove = 0 OR Remove IS NULL) AND Date >= :monthAgo
 				ORDER BY Date DESC",
-				{ blogId = { value = blogId, cfsqltype = "cf_sql_integer" }, monthAgo = { value = dateAdd("d", -30, now()), cfsqltype = "cf_sql_timestamp" } }, { datasource = application.dsn })>
+				{ blogId = { value = blogId, cfsqltype = "cf_sql_integer" }, monthAgo = { value = dateAdd("d", -30, blogTime), cfsqltype = "cf_sql_timestamp" } }, { datasource = application.dsn })>
 			<cfloop query="q">
-				<cfif isDate(q.DatePosted) and q.DatePosted gt now()>
-					<cfif dateDiff("h", now(), q.DatePosted) lte 72 and not arrayLen(arrayFilter(list, function (x) { return x.kind eq "scheduled"; }))>
-						<cfset arrayAppend(list, { kind: "scheduled", label: "Going out " & (dateDiff("d", now(), q.DatePosted) lt 1 ? "today" : dateFormat(q.DatePosted, "dddd")), detail: left(q.Title, 60),
+				<cfif isDate(q.DatePosted) and q.DatePosted gt blogTime>
+					<cfif dateDiff("h", blogTime, q.DatePosted) lte 72 and not arrayLen(arrayFilter(list, function (x) { return x.kind eq "scheduled"; }))>
+						<cfset arrayAppend(list, { kind: "scheduled", label: "Going out " & (dateDiff("d", blogTime, q.DatePosted) lt 1 ? "today" : dateFormat(q.DatePosted, "dddd")), detail: left(q.Title, 60),
 							count: 0, link: "javascript:createAdminInterfaceWindow(6," & q.PostId & ");", signature: q.PostId & "-" & dateTimeFormat(q.DatePosted, "yyyymmddHHnn") })>
 					</cfif>
 				<cfelseif not arrayLen(arrayFilter(list, function (x) { return x.kind eq "draft"; }))>
