@@ -707,6 +707,57 @@
 	</div>
 	</li>
 
+	<!---//***********************************************************************************************
+						Search Engines (2026-11-11, owner 11-09): IndexNow
+	Saved with the rest of Blog Options (saveBlogOptions, indexNowPosted); see common/cfc/IndexNow.cfc.
+	//************************************************************************************************--->
+	<cfset indexNowObj = application.blog.getIndexNow()>
+	<cfset indexNowOn = indexNowObj.isOn()>
+	<cfset indexNowTestSite = indexNowObj.isTestSite()>
+	<cfset indexNowKeyUrl = "">
+	<cfif indexNowOn>
+		<cftry>
+			<cfset indexNowKeyUrl = indexNowObj.keyFileUrl()>
+			<cfcatch type="any"><cfset indexNowKeyUrl = ""></cfcatch>
+		</cftry>
+	</cfif>
+	<li>
+		Search Engines
+	<div class="k-content">
+	<div style="padding: 15px;">
+		<input type="hidden" name="indexNowPosted" value="1">
+		<cfset blockClass = HtmlUtilsObj.getKendoClass('')>
+		<table id="indexNowTable" align="center" class="k-content adminBlocks" width="100%" cellpadding="5" cellspacing="0" style="table-layout: fixed">
+		<colgroup><col style="width: 20%"><col></colgroup>
+		<cfoutput>
+		  <tr>
+			<td colspan="2" class="#blockClass#">When you release, change or take down a post or page, your blog can tell Bing and the other search engines that use IndexNow (Yandex, Seznam, Naver and more), so they look at it again within minutes instead of on their next visit. Google doesn't use IndexNow; it finds your changes through your sitemap.</td>
+		  </tr>
+		  <tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+		  <tr>
+			<td class="#blockClass#" align="right"><label for="indexNow">IndexNow:</label></td>
+			<td class="#blockClass#"><input type="checkbox" class="k-checkbox" id="indexNow" name="indexNow" value="1"<cfif indexNowOn> checked</cfif>> <label for="indexNow">Tell search engines when my posts and pages change</label></td>
+		  </tr>
+		  <tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+		  <tr>
+			<td colspan="2" class="#blockClass#">
+				<cfif indexNowTestSite>
+					This blog's address (#encodeForHtml(application.blogHostUrl)#) can't be reached from the internet, so nothing is sent from here. It works once the blog is on its own domain.
+				<cfelseif indexNowOn and len(indexNowKeyUrl)>
+					Your blog proves the changes come from it with a key file, made for you: <a href="#encodeForHtmlAttribute(indexNowKeyUrl)#" target="_blank" rel="noopener">#encodeForHtml(indexNowKeyUrl)#</a>. Keep that file where it is. Each change sent is written to the galaxieIndexNow log.
+				<cfelseif indexNowOn>
+					The key file couldn't be written to your blog's folder, so nothing can be sent yet. Check that ColdFusion or Lucee may write files there.
+				<cfelse>
+					When you turn it on, your blog makes a small key file in its folder, which tells the search engines the changes really come from your blog.
+				</cfif>
+			</td>
+		  </tr>
+		</cfoutput>
+		</table>
+	</div>
+	</div>
+	</li>
+
 	<li>
 		Jquery Location and Kendo UI
 	<div class="k-content">

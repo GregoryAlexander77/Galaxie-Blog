@@ -1796,6 +1796,37 @@
 		<cfreturn variables.adminHomeObj>
 	</cffunction>
 
+	<cffunction name="getIndexNow" access="public" returnType="any" output="false" hint="Tells search engines about new and changed posts (common/cfc/IndexNow.cfc, 2026-11-11).">
+		<cfif not structKeyExists(variables, "indexNowObj")>
+			<cflock name="galaxieIndexNowCreate_#application.applicationName#" type="exclusive" timeout="10">
+				<cfif not structKeyExists(variables, "indexNowObj")>
+					<cfset variables.indexNowObj = createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".common.cfc.IndexNow" : "common.cfc.IndexNow")>
+				</cfif>
+			</cflock>
+		</cfif>
+		<cfreturn variables.indexNowObj>
+	</cffunction>
+
+	<!--- IndexNow around a change to a post (2026-11-11): the state before, then the send after. Neither ever stops a save. --->
+	<cffunction name="indexNowBefore" access="private" returnType="struct" output="false">
+		<cfargument name="postId" type="any" required="true">
+		<cftry>
+			<cfif isNumeric(arguments.postId) and getIndexNow().isOn()><cfreturn getIndexNow().snapshot(arguments.postId)></cfif>
+			<cfcatch type="any"></cfcatch>
+		</cftry>
+		<cfreturn { live: false, url: "" }>
+	</cffunction>
+
+	<cffunction name="indexNowAfter" access="private" returnType="void" output="false">
+		<cfargument name="postId" type="any" required="true">
+		<cfargument name="before" type="struct" required="false" default="#{ live: false, url: '' }#">
+		<cfargument name="gone" type="boolean" required="false" default="false">
+		<cftry>
+			<cfif isNumeric(arguments.postId)><cfset getIndexNow().changed(arguments.postId, arguments.before, arguments.gone)></cfif>
+			<cfcatch type="any"></cfcatch>
+		</cftry>
+	</cffunction>
+
 	<cffunction name="getThemeEditor" access="public" returnType="any" output="false" hint="The Themes window's saves and the preview draft (common/cfc/ThemeEditor.cfc, 5.0), created on first use - kept here like getSetup, so a reinit picks up a changed ThemeEditor.cfc.">
 		<cfif not structKeyExists(variables, "themeEditorObj")>
 			<cflock name="galaxieThemeEditorCreate_#application.applicationName#" type="exclusive" timeout="10">
@@ -11883,6 +11914,8 @@
 			
 		<!--- We need to inspect this post to determine if it had been released ( getPostByPostId(postId, showPendingPosts, showRemovedPosts) ). --->
 		<cfset getPost = application.blog.getPostByPostId(arguments.postId,true,true)>
+		<!--- IndexNow (2026-11-11): whether it was live, and where, before this save. --->
+		<cfset var indexNowState = indexNowBefore(arguments.postId)>
 		<!---<cfdump var="#getPost#" label="getPost"><br/>--->
 			
 		<!--- Determine post type. This will be either blogPost or page --->
@@ -12107,6 +12140,8 @@
 		
 		<!--- Clear the cached html of this post (and the pods, cards and feeds that list it) whenever the post is saved. This must also be done when the post is not released: if the post was unreleased or edited, the html that was cached earlier would otherwise keep being shown. --->
 		<cfset flushGalaxieCache(type='post', postId="#arguments.postId#", relatedPostIdList="#previousRelatedPostIdList#")>
+		<!--- Tell the search engines when it's live now, or was live before (2026-11-11). --->
+		<cfset indexNowAfter(arguments.postId, indexNowState)>
 						
 		<cfreturn PostDbObj.getPostId()>
 
@@ -12145,6 +12180,8 @@
 				
 		<!--- Refresh the Galaxie Cache objects --->
 		<cfset flushGalaxieCache(type='post', postId='#arguments.postId#')>
+		<!--- It's live now: tell the search engines (2026-11-11). --->
+		<cfset indexNowAfter(arguments.postId)>
 						
 		<cfreturn PostDbObj.getPostId()>
 
@@ -12169,6 +12206,8 @@
 			<cfreturn response>
 		</cfif>
 
+		<!--- A live post that's scheduled again comes down until then (IndexNow, 2026-11-11). --->
+		<cfset var indexNowState = indexNowBefore(arguments.postId)>
 		<cftransaction>
 			<cfset PostDbObj = entityLoad("Post", { postId = arguments.postId }, "true" )>
 			<cfset PostDbObj.setReleased(false)>
@@ -12194,6 +12233,7 @@
 			interval="once">
 
 		<cfset flushGalaxieCache(type='post', postId="#arguments.postId#")>
+		<cfset indexNowAfter(arguments.postId, indexNowState)>
 
 		<cfset response.success = true>
 		<cfreturn response>
@@ -12332,6 +12372,8 @@
 			<cfset variables.utils.throw("The post, '#arguments.postId#', does not exist.")>
 		</cfif>
 			
+		<!--- The old address, for IndexNow (2026-11-11). --->
+		<cfset var indexNowState = indexNowBefore(arguments.postId)>
 		<cftransaction>
 			<!--- Load the entity. --->
 			<cfset PostDbObj = entityLoad("Post", { PostId = arguments.postId }, "true" )>
@@ -12346,6 +12388,8 @@
 		<!--- The post may be a page, and the navigation menu (the header) and the footer may link to it using the alias. --->
 		<cfset flushGalaxieCacheFiles(application.baseUrl & '/cache/header', 'topMenu')>
 		<cfset flushGalaxieCacheFiles(application.baseUrl & '/cache/footer', 'footer')>
+		<!--- A live post's new address, and its old one (2026-11-11). --->
+		<cfset indexNowAfter(arguments.postId, indexNowState)>
 						
 		<cfreturn PostDbObj.getPostId()>
 
@@ -12357,6 +12401,8 @@
 
 		<!--- Get the posts that are related to this post before the relations are deleted. The cached pages of these posts list this post, so they have to be cleared after the post is deleted. --->
 		<cfset relatedPostIdList = getRelatedPostIdList(arguments.postId)>
+		<!--- Where it was, if it was live, so the search engines can drop it (IndexNow, 2026-11-11). --->
+		<cfset var indexNowState = indexNowBefore(arguments.postId)>
 
 		<cftransaction>
 			
@@ -12476,6 +12522,7 @@
 				
 		<!--- Refresh the Galaxie Cache post objects, including the pages of the posts that were related to this post --->
 		<cfset flushGalaxieCache(type='post', postId='#arguments.postId#', relatedPostIdList='#relatedPostIdList#')>
+		<cfset indexNowAfter(arguments.postId, indexNowState, true)>
 
 	</cffunction>
 				

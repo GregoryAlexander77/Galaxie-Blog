@@ -10061,6 +10061,9 @@
 		<cfargument name="memberSettingsPosted" default="" required="false">
 		<!--- Live Updates (2026-11-07): only saved when its panel was posted; an unchecked box isn't sent. --->
 		<!--- Admin Home (2026-11-11): the three Up next spots, only saved when its panel was posted. --->
+		<!--- Search Engines (2026-11-11): IndexNow on or off; an unchecked box isn't sent. --->
+		<cfargument name="indexNowPosted" default="" required="false">
+		<cfargument name="indexNow" default="" required="false">
 		<cfargument name="upNextPosted" default="" required="false">
 		<cfargument name="upNextCard1" default="" required="false">
 		<cfargument name="upNextCard2" default="" required="false">
@@ -10282,6 +10285,10 @@
 			<!--- Payments (2026-10-14): validated above. --->
 			<cfif len(arguments.paymentSettingsPosted)>
 				<cfset application.payments.saveSettings(local.paymentData)>
+			</cfif>
+			<!--- Search Engines (2026-11-11): IndexNow (turning it on makes the key file). --->
+			<cfif len(arguments.indexNowPosted)>
+				<cfset application.blog.getIndexNow().setOn(arguments.indexNow eq "1")>
 			</cfif>
 			<!--- Admin Home (2026-11-11): what goes in each Up next spot (AdminHome.cfc checks each choice). --->
 			<cfif len(arguments.upNextPosted)>

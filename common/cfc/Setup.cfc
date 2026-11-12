@@ -20,6 +20,8 @@
 	<cfif isUpgradedBlog() or application.events.getSetting(0, "shippedLookApplied", "") eq "1"><cfreturn></cfif>
 	<cfinclude template="../../installer/shippedHeaders.cfm">
 	<cfset application.events.setSetting(0, "shippedLookApplied", "1")>
+	<!--- IndexNow is on for a new blog (2026-11-11, owner 11-09); an updated blog turns it on in Blog Options, Search Engines. --->
+	<cfif application.events.getSetting(0, "indexNow", "") eq ""><cfset application.events.setSetting(0, "indexNow", "1")></cfif>
 	<cfset application.blog.flushGalaxieCache(type = "all")>
 </cffunction>
 
