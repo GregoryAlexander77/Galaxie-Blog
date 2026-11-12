@@ -7014,7 +7014,12 @@
 			</cfif>
 			<cfset summary = arrayToList(summaryParts, ", then ")>
 		</cfif>
-		<cfreturn { "onFrontPage": "no", "message": "Your " & noun & " is live, but it isn't on your homepage, which shows " & summary & ". Do you want to change what your homepage shows?" }>
+		<!--- Say what Yes does (2026-11-11, owner 11-08: Yes opened Configure Homepage and nothing said where the page goes). "open" is what
+		Configure Homepage starts with: the page picked under Featured Pages, or Blog Posts checked. --->
+		<cfif post.getIsPage()>
+			<cfreturn { "onFrontPage": "no", "open": arguments.postId, "message": "Your page is live, but it isn't on your homepage, which shows " & summary & ". Yes opens Configure Homepage with your page picked under Featured Pages; click Save there to add it. Add it to your homepage?" }>
+		</cfif>
+		<cfreturn { "onFrontPage": "no", "open": "blogPosts", "message": "Your post is live, but it isn't on your homepage, which shows " & summary & ". Yes opens Configure Homepage with Blog Posts checked; click Save there to show your latest posts. Show them on your homepage?" }>
 	</cffunction>
 
 	<cffunction name="saveHomepageSettings" access="public" returnType="boolean" output="false"

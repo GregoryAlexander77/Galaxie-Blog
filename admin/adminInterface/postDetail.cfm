@@ -749,9 +749,9 @@
 					if (frontPage.onFrontPage == "yes"){
 						kendo.ui.ExtAlertDialog.show({ title: "Released", message: frontPage.message, icon: "k-ext-information", width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>" });
 					} else {
-						$.when(kendo.ui.ExtYesNoDialog.show({ title: "Released", message: frontPage.message, icon: "k-ext-question", width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>", height: "215px" })
+						$.when(kendo.ui.ExtYesNoDialog.show({ title: "Released", message: frontPage.message, icon: "k-ext-question", width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>", height: "260px" })
 						).done(function (answer) {
-							if (answer['button'] == 'Yes'){ createAdminInterfaceWindow(70); }
+							if (answer['button'] == 'Yes'){ createAdminInterfaceWindow(70, frontPage.open || ""); }
 						});
 					}
 				}

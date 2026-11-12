@@ -4,13 +4,35 @@
 <cfset eligibleCollections = application.blog.getEligiblePageCollectionsForHomepage()>
 <!--- A button that would open an empty list opens the window to add one instead (owner, 10-16). --->
 <cfset homepageCollectionCount = arrayLen(application.blog.getAllPageCollections())>
+<!--- Opened from the "Released" message (2026-11-11, owner 11-08: Yes opened this window and nothing said where the page goes):
+a page's id comes checked under Featured Pages with the page picked, and "blogPosts" comes with Blog Posts checked, ready to Save.
+Only the form starts that way; the summary at the top still says what the homepage shows now. --->
+<cfset formShowPages = homepageSettings.showPages>
+<cfset formPageIdList = homepageSettings.showPages ? homepageSettings.pageIdList : "">
+<cfset formShowBlogPosts = homepageSettings.showBlogPosts>
+<cfset formAddedPageTitle = "">
+<cfset formAddedBlogPosts = false>
+<cfif structKeyExists(URL, "optArgs") and isSimpleValue(URL.optArgs)>
+	<cfif URL.optArgs eq "blogPosts" and not formShowBlogPosts>
+		<cfset formShowBlogPosts = true>
+		<cfset formAddedBlogPosts = true>
+	<cfelseif isNumeric(URL.optArgs) and not listFind(formPageIdList, int(URL.optArgs))>
+		<cfloop array="#allPages#" index="pg">
+			<cfif pg.postId eq int(URL.optArgs)>
+				<cfset formShowPages = true>
+				<cfset formPageIdList = listAppend(formPageIdList, pg.postId)>
+				<cfset formAddedPageTitle = pg.title>
+			</cfif>
+		</cfloop>
+	</cfif>
+</cfif>
 
 <script>
 
 	$(document).ready(function() {
 
 		<!--- A plain <select multiple> bound to a Kendo MultiSelect does NOT preserve click order in its own value() once the user starts selecting/deselecting - it re-renders tags in the underlying dataSource's order instead. Track selection order ourselves via the select/deselect events and use this array (not .value()) when submitting. Seeded from the server-rendered order (homepageSettings.pageIdList/collectionIdList), which is already the saved selection order. --->
-		var pageSelectionOrder = [<cfloop list="#homepageSettings.pageIdList#" index="tid"><cfoutput>"#tid#",</cfoutput></cfloop>];
+		var pageSelectionOrder = [<cfloop list="#formPageIdList#" index="tid"><cfoutput>"#tid#",</cfoutput></cfloop>];
 		var collectionSelectionOrder = [<cfloop list="#homepageSettings.collectionIdList#" index="tid"><cfoutput>"#tid#",</cfoutput></cfloop>];
 
 		<!--- Auto-bound from the <option> tags already rendered on the <select> - same approach as the Page Collections multi-select on the Page editor. noDataTemplate offers a way out when there's nothing to pick yet, same "not found, add it?" pattern used throughout the admin. --->
@@ -161,27 +183,28 @@
   <tr valign="top">
 	<td align="right" class="<cfoutput>#blockClass#</cfoutput>"><label for="homepageShowPages">Featured Pages:</label></td>
 	<td class="<cfoutput>#blockClass#</cfoutput>">
-		<input class="k-checkbox" type="checkbox" id="homepageShowPages" name="homepageShowPages" <cfif homepageSettings.showPages>checked</cfif>>
+		<input class="k-checkbox" type="checkbox" id="homepageShowPages" name="homepageShowPages" <cfif formShowPages>checked</cfif>>
 		<div id="homepagePagePicker" style="margin: 6px 0 0 0;">
 			<!--- The chosen pages first, in their saved order, then the rest (2026-10-18). The MultiSelect shows its tags in the
 			order of the options, so listing them alphabetically showed the picks in a different order from the homepage. --->
 			<cfset orderedPages = []>
-			<cfloop list="#homepageSettings.pageIdList#" index="savedPageId">
+			<cfloop list="#formPageIdList#" index="savedPageId">
 				<cfloop array="#allPages#" index="pg">
 					<cfif pg.postId eq savedPageId><cfset arrayAppend(orderedPages, pg)></cfif>
 				</cfloop>
 			</cfloop>
 			<cfloop array="#allPages#" index="pg">
-				<cfif not listFind(homepageSettings.pageIdList, pg.postId)><cfset arrayAppend(orderedPages, pg)></cfif>
+				<cfif not listFind(formPageIdList, pg.postId)><cfset arrayAppend(orderedPages, pg)></cfif>
 			</cfloop>
+			<cfif len(formAddedPageTitle)><div class="k-form-hint" style="display: block; margin-bottom: 6px;"><cfoutput>#encodeForHtml(formAddedPageTitle)#</cfoutput> is picked below. Click Save to add it.<cfif listLen(formPageIdList) eq 1> On its own, it becomes your whole homepage.</cfif></div></cfif>
 			<select id="homepagePageId" name="homepagePageId" multiple="multiple" style="width: 250px">
 				<cfloop array="#orderedPages#" index="pg">
-					<option value="<cfoutput>#pg.postId#</cfoutput>" <cfif listFind(homepageSettings.pageIdList, pg.postId)>selected</cfif>><cfoutput>#pg.title#</cfoutput></option>
+					<option value="<cfoutput>#pg.postId#</cfoutput>" <cfif listFind(formPageIdList, pg.postId)>selected</cfif>><cfoutput>#pg.title#</cfoutput></option>
 				</cfloop>
 			</select>			
 			<script id="addPageNoData" type="text/x-kendo-tmpl">
 				<div>
-					No pages exist yet.
+					<cfif arrayLen(allPages)>No page matches that.<cfelse>No pages exist yet.</cfif>
 				</div>
 				<br />
 				 <button class="k-button" onclick="createAdminInterfaceWindow(24,'newPage')" ontouchend="createAdminInterfaceWindow(24,'newPage')">Create a page</button>
@@ -216,7 +239,7 @@
 			</select>			
 			<script id="addCollectionNoData" type="text/x-kendo-tmpl">
 				<div>
-					No page collections are ready yet - a collection needs at least 2 pages before it can be featured here.
+					<cfif arrayLen(eligibleCollections)>No collection matches that.<cfelse>No page collections are ready yet - a collection needs at least 2 pages before it can be featured here.</cfif>
 				</div>
 				<br />
 				 <cfif homepageCollectionCount><button class="k-button" onclick="createAdminInterfaceWindow(68)" ontouchend="createAdminInterfaceWindow(68)">Manage Page Collections</button><cfelse><button class="k-button" onclick="createAdminInterfaceWindow(24,'newPageCollection')" ontouchend="createAdminInterfaceWindow(24,'newPageCollection')">Create a Page Collection</button></cfif>
@@ -232,7 +255,7 @@
   <tr valign="top">
 	<td align="right" class="<cfoutput>#blockClass#</cfoutput>"><label for="homepageShowBlogPosts">Blog Posts:</label></td>
 	<td class="<cfoutput>#blockClass#</cfoutput>">
-		<input class="k-checkbox" type="checkbox" id="homepageShowBlogPosts" name="homepageShowBlogPosts" <cfif homepageSettings.showBlogPosts>checked</cfif>>		
+		<input class="k-checkbox" type="checkbox" id="homepageShowBlogPosts" name="homepageShowBlogPosts" <cfif formShowBlogPosts>checked</cfif>><cfif formAddedBlogPosts><span class="k-form-hint"> Checked for you. Click Save to show your latest posts on your homepage.</span></cfif>		
 	</td>
   </tr>
   <tr class="blockSpacer"><td colspan="2" class="<cfoutput>#blockClass#</cfoutput>"></td></tr>
