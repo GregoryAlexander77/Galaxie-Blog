@@ -34,7 +34,9 @@
 		<cfset ensureTable()>
 		<cfset queryExecute("INSERT INTO EmailLog (BlogRef, Sent, ToAddress, Subject, Kind, Status, ErrorMessage) VALUES (:blogId, :sent, :toAddress, :subject, :kind, :status, :errorMessage)", {
 			blogId: { value: application.BlogDbObj.getBlogId(), cfsqltype: "cf_sql_integer" },
-			sent: { value: now(), cfsqltype: "cf_sql_timestamp" },
+			<!--- The blog's time zone (2026-11-11), like the visitor, error and admin logs: now() is the server's clock, which on
+			a server set to UTC showed an email sent at 3:33 PM Pacific as 11:33 PM. --->
+			sent: { value: application.blog.blogNow(), cfsqltype: "cf_sql_timestamp" },
 			toAddress: { value: left(trim(arguments.to), 500), cfsqltype: "cf_sql_varchar" },
 			subject: { value: left(trim(arguments.subject), 300), cfsqltype: "cf_sql_varchar" },
 			kind: { value: left(len(arguments.kind) ? arguments.kind : kindOfCaller(), 60), cfsqltype: "cf_sql_varchar" },
@@ -90,12 +92,12 @@
 
 <!--- Rows older than 90 days go, at most once a day. --->
 <cffunction name="pruneDaily" access="private" returntype="void" output="false">
-	<cfset var today = dateFormat(now(), "yyyy-mm-dd")>
+	<cfset var today = dateFormat(application.blog.blogNow(), "yyyy-mm-dd")>
 	<cfif (variables.prunedOn ?: "") eq today><cfreturn></cfif>
 	<cfset variables.prunedOn = today>
 	<cfset queryExecute("DELETE FROM EmailLog WHERE BlogRef = :blogId AND Sent < :cutoff", {
 		blogId: { value: application.BlogDbObj.getBlogId(), cfsqltype: "cf_sql_integer" },
-		cutoff: { value: dateAdd("d", -variables.keepDays, now()), cfsqltype: "cf_sql_timestamp" } })>
+		cutoff: { value: dateAdd("d", -variables.keepDays, application.blog.blogNow()), cfsqltype: "cf_sql_timestamp" } })>
 </cffunction>
 
 <cffunction name="ensureTable" access="private" returntype="void" output="false" hint="Creates the EmailLog table the first time it's needed, once per application start.">
