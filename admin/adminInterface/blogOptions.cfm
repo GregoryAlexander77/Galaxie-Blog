@@ -596,8 +596,74 @@
 	</div>
 	<br/>
 		
-	<!--- Section order (2026-10-15): set-up first (Kendo, media, email, payments), then optional services, retired ones last. --->
+	<!--- Section order (2026-10-15): set-up first (Kendo, media, email, payments), then optional services, retired ones last.
+	2026-11-11 (owner): Say Hello and cfblogs.org first, so a blog that was updated rather than installed sees it. --->
 	<ul id="blogOptionsPanelBar">
+	<!---//***********************************************************************************************
+						Say hello (2026-11-04, owner)
+	The Site Wizard's two opt-ins, for a blog that is already running: a blog that was updated, not installed, never saw the
+	wizard's last screen. Not part of the form: Send sends at once (ProxyController.cfc sendHelloNow, Setup.cfc sendHello).
+	//************************************************************************************************--->
+	<cfset helloSentOn = application.events.getSetting(0, "helloSentOn", "")>
+	<cfset cfblogsSentOn = application.events.getSetting(0, "cfblogsSentOn", "")>
+	<li>
+		Say Hello and cfblogs.org
+	<div class="k-content">
+	<div style="padding: 15px;">
+		<table align="center" class="k-content adminBlocks" width="100%" cellpadding="2" cellspacing="0">
+		  <cfsilent>
+			<cfset thisContentClass = HtmlUtilsObj.getKendoClass('')>
+			<cfset thisColSpan = "2">
+		  </cfsilent>
+		  <tr height="2px">
+			  <td align="left" valign="top" colspan="<cfoutput>#thisColSpan#</cfoutput>" class="<cfoutput>#thisContentClass#</cfoutput>"></td>
+		  </tr>
+		  <cfsilent><cfset thisContentClass = HtmlUtilsObj.getKendoClass(thisContentClass)></cfsilent>
+		  <tr>
+			<td colspan="2" class="<cfoutput>#thisContentClass#</cfoutput>">
+				<p>Let Galaxie Blog's author know your blog is running, and, if you like, have it added to cfblogs.org, the ColdFusion and Lucee blog aggregator, so your posts reach the CFML community. Nothing is sent until you press Send.</p>
+			</td>
+		  </tr>
+		  <tr height="2px">
+			  <td align="left" valign="top" colspan="<cfoutput>#thisColSpan#</cfoutput>" class="border <cfoutput>#thisContentClass#</cfoutput>"></td>
+		  </tr>
+		  <tr>
+			<td colspan="2" class="<cfoutput>#thisContentClass#</cfoutput>">
+				<p><label><input type="checkbox" class="k-checkbox" id="optionsSayHello"> <b>Say hello</b>: let Galaxie Blog's author know this blog is running.</label><br>
+				<span class="k-form-hint">Sends your site's name and address, the Galaxie version, ColdFusion or Lucee, and the database. It helps decide what to work on next. Nothing else is sent.</span></p>
+				<p><label><input type="checkbox" class="k-checkbox" id="optionsAddToCfblogs"> <b>Add my blog to cfblogs.org</b></label><br>
+				<span class="k-form-hint">Also sends your blog's feed address and the Blog Email Address from <a href="javascript:createAdminInterfaceWindow(39);">Blog Settings</a>, so the author can add it and let you know.</span></p>
+				<p><button type="button" class="k-button" id="optionsSendHello">Send</button></p>
+				<p id="optionsHelloStatus"><cfoutput><cfif len(helloSentOn) and isDate(helloSentOn)>Sent on #dateFormat(helloSentOn, "mmmm d, yyyy")#<cfif len(cfblogsSentOn) and isDate(cfblogsSentOn)>, with the request to be added to cfblogs.org</cfif>.<cfelse>Not sent yet.</cfif></cfoutput></p>
+			</td>
+		  </tr>
+		  <tr height="2px">
+			  <td align="left" valign="top" colspan="<cfoutput>#thisColSpan#</cfoutput>" class="<cfoutput>#thisContentClass#</cfoutput>"></td>
+		  </tr>
+		</table>
+		<script>
+			$("#optionsSendHello").on("click", function () {
+				var button = $(this).prop("disabled", true);
+				$.ajax({
+					type: "post",
+					url: "<cfoutput>#application.baseUrl#</cfoutput>/common/cfc/ProxyController.cfc?method=sendHelloNow",
+					data: { csrfToken: "<cfoutput>#csrfToken#</cfoutput>", sayHello: $("#optionsSayHello").is(":checked"), addToCfblogs: $("#optionsAddToCfblogs").is(":checked") },
+					dataType: "json"
+				}).done(function (result) {
+					if (typeof result === "string") { try { result = JSON.parse(result); } catch (e) { result = { message: result }; } }
+					if (result.success) {
+						$("#optionsHelloStatus").text("Sent on " + result.sentOn + ($("#optionsAddToCfblogs").is(":checked") ? ", with the request to be added to cfblogs.org." : "."));
+					}
+					kendo.ui.ExtAlertDialog.show({ title: "Say hello", message: result.message, icon: result.success ? "k-ext-information" : "k-ext-warning", width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>" });
+				}).fail(function () {
+					kendo.ui.ExtAlertDialog.show({ title: "Say hello", message: "It could not be sent. Please try again later.", icon: "k-ext-error", width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>" });
+				}).always(function () { button.prop("disabled", false); });
+			});
+		</script>
+	</div>
+	</div>
+	</li>
+
 	<li>
 		Jquery Location and Kendo UI
 	<div class="k-content">
@@ -2152,71 +2218,6 @@
 	</div>
 	</li>
 			  
-	<!---//***********************************************************************************************
-						Say hello (2026-11-04, owner)
-	The Site Wizard's two opt-ins, for a blog that is already running: a blog that was updated, not installed, never saw the
-	wizard's last screen. Not part of the form: Send sends at once (ProxyController.cfc sendHelloNow, Setup.cfc sendHello).
-	//************************************************************************************************--->
-	<cfset helloSentOn = application.events.getSetting(0, "helloSentOn", "")>
-	<cfset cfblogsSentOn = application.events.getSetting(0, "cfblogsSentOn", "")>
-	<li>
-		Say Hello and cfblogs.org
-	<div class="k-content">
-	<div style="padding: 15px;">
-		<table align="center" class="k-content adminBlocks" width="100%" cellpadding="2" cellspacing="0">
-		  <cfsilent>
-			<cfset thisContentClass = HtmlUtilsObj.getKendoClass('')>
-			<cfset thisColSpan = "2">
-		  </cfsilent>
-		  <tr height="2px">
-			  <td align="left" valign="top" colspan="<cfoutput>#thisColSpan#</cfoutput>" class="<cfoutput>#thisContentClass#</cfoutput>"></td>
-		  </tr>
-		  <cfsilent><cfset thisContentClass = HtmlUtilsObj.getKendoClass(thisContentClass)></cfsilent>
-		  <tr>
-			<td colspan="2" class="<cfoutput>#thisContentClass#</cfoutput>">
-				<p>Let Galaxie Blog's author know your blog is running, and, if you like, have it added to cfblogs.org, the ColdFusion and Lucee blog aggregator, so your posts reach the CFML community. Nothing is sent until you press Send.</p>
-			</td>
-		  </tr>
-		  <tr height="2px">
-			  <td align="left" valign="top" colspan="<cfoutput>#thisColSpan#</cfoutput>" class="border <cfoutput>#thisContentClass#</cfoutput>"></td>
-		  </tr>
-		  <tr>
-			<td colspan="2" class="<cfoutput>#thisContentClass#</cfoutput>">
-				<p><label><input type="checkbox" class="k-checkbox" id="optionsSayHello"> <b>Say hello</b>: let Galaxie Blog's author know this blog is running.</label><br>
-				<span class="k-form-hint">Sends your site's name and address, the Galaxie version, ColdFusion or Lucee, and the database. It helps decide what to work on next. Nothing else is sent.</span></p>
-				<p><label><input type="checkbox" class="k-checkbox" id="optionsAddToCfblogs"> <b>Add my blog to cfblogs.org</b></label><br>
-				<span class="k-form-hint">Also sends your blog's feed address and the Blog Email Address from <a href="javascript:createAdminInterfaceWindow(39);">Blog Settings</a>, so the author can add it and let you know.</span></p>
-				<p><button type="button" class="k-button" id="optionsSendHello">Send</button></p>
-				<p id="optionsHelloStatus"><cfoutput><cfif len(helloSentOn) and isDate(helloSentOn)>Sent on #dateFormat(helloSentOn, "mmmm d, yyyy")#<cfif len(cfblogsSentOn) and isDate(cfblogsSentOn)>, with the request to be added to cfblogs.org</cfif>.<cfelse>Not sent yet.</cfif></cfoutput></p>
-			</td>
-		  </tr>
-		  <tr height="2px">
-			  <td align="left" valign="top" colspan="<cfoutput>#thisColSpan#</cfoutput>" class="<cfoutput>#thisContentClass#</cfoutput>"></td>
-		  </tr>
-		</table>
-		<script>
-			$("#optionsSendHello").on("click", function () {
-				var button = $(this).prop("disabled", true);
-				$.ajax({
-					type: "post",
-					url: "<cfoutput>#application.baseUrl#</cfoutput>/common/cfc/ProxyController.cfc?method=sendHelloNow",
-					data: { csrfToken: "<cfoutput>#csrfToken#</cfoutput>", sayHello: $("#optionsSayHello").is(":checked"), addToCfblogs: $("#optionsAddToCfblogs").is(":checked") },
-					dataType: "json"
-				}).done(function (result) {
-					if (typeof result === "string") { try { result = JSON.parse(result); } catch (e) { result = { message: result }; } }
-					if (result.success) {
-						$("#optionsHelloStatus").text("Sent on " + result.sentOn + ($("#optionsAddToCfblogs").is(":checked") ? ", with the request to be added to cfblogs.org." : "."));
-					}
-					kendo.ui.ExtAlertDialog.show({ title: "Say hello", message: result.message, icon: result.success ? "k-ext-information" : "k-ext-warning", width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>" });
-				}).fail(function () {
-					kendo.ui.ExtAlertDialog.show({ title: "Say hello", message: "It could not be sent. Please try again later.", icon: "k-ext-error", width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>" });
-				}).always(function () { button.prop("disabled", false); });
-			});
-		</script>
-	</div>
-	</div>
-	</li>
-
 	<!---//***********************************************************************************************
 						Bing Maps
 	//************************************************************************************************--->
