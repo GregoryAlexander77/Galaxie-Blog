@@ -1,0 +1,280 @@
+<!--- Sign-in Options (window 127, 2026-11-13, Sign-in options step 2). Windows sign-in: people IIS has signed in with their Windows
+account are looked up in the directory and get the roles their groups map to (common/cfc/WindowsSignIn.cfc, signin/windows/index.cfm).
+Administrators only, here and in ProxyController.cfc (getSignInOptions, saveSignInOptions, testWindowsSignIn): these settings decide who can
+become an administrator. The directory password is never sent to the page, only whether one is saved. --->
+<cfsilent>
+<cfset signInIsAdministrator = application.Udf.isLoggedIn() and listFindNoCase(session.roles ?: "", "Administrator") gt 0>
+<cfset blockClass = HtmlUtilsObj.getKendoClass('')>
+</cfsilent>
+<cfif not signInIsAdministrator>
+	<cfoutput><table class="k-content adminBlocks" width="100%" cellpadding="5" cellspacing="0" border="0"><tr><td class="#blockClass#">Only an Administrator can change how people sign in.</td></tr></table></cfoutput>
+<cfelse>
+<style>
+	#signInOptionsWindow .k-button .fontAwesomeIcon { margin-right: 6px; }
+	.sioGroupRow { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 6px; }
+	.sioGroupRow .sioGroupName { flex: 1 1 280px; max-width: 60%; }
+	.sioGroupRow .sioRolePick { width: 180px; }
+	.sioEmpty { padding: 4px 0; opacity: .8; }
+	.sioResult { margin-top: 8px; line-height: 1.5; }
+	.sioResult ul { margin: 4px 0 0 18px; padding: 0; }
+</style>
+<cfoutput>
+<form id="signInOptionsForm" action="##" method="post" onsubmit="return false;">
+<table align="center" class="k-content adminBlocks" width="100%" cellpadding="5" cellspacing="0" border="0" style="table-layout: fixed">
+	<colgroup><col style="width: 20%"><col></colgroup>
+	<tr><td colspan="2" class="#blockClass#"><h4 class="adminBlockHeading">Windows sign-in</h4></td></tr>
+	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+	<tr><td colspan="2" class="#blockClass#">
+		People on your Windows network can sign in to the administrative site with their Windows account, without a password. Galaxie looks
+		them up in your directory and gives them the roles their groups are mapped to below. Signing in with a user name and password always
+		keeps working, so a directory problem can't lock you out. The web server needs one setting too: Windows Authentication on the
+		<strong>signin/windows</strong> folder (see the docs).
+	</td></tr>
+	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+	<tr>
+		<td class="#blockClass#" align="right"><label for="sioEnabled">Turn on:</label></td>
+		<td class="#blockClass#"><input type="checkbox" id="sioEnabled" class="k-checkbox"> <label for="sioEnabled">Let people sign in with their Windows account</label></td>
+	</tr>
+	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+	<tr><td colspan="2" class="#blockClass#">The Windows domain people sign in with, the part before the backslash in DOMAIN\user, eg. NETID. Accounts from any other domain are turned away.</td></tr>
+	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+	<tr>
+		<td class="#blockClass#" align="right"><label for="sioDomain">Windows domain:</label></td>
+		<td class="#blockClass#"><input type="text" id="sioDomain" class="k-textbox" maxlength="100" style="width: 50%;" placeholder="eg. NETID"></td>
+	</tr>
+	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+	<tr>
+		<td class="#blockClass#" align="right"><label for="sioGuest">Everyone else:</label></td>
+		<td class="#blockClass#"><input type="checkbox" id="sioGuest" class="k-checkbox"> <label for="sioGuest">Let anyone in the domain sign in as a Guest, even when none of their groups is mapped</label></td>
+	</tr>
+
+	<tr class="blockSpacer"><td colspan="2" class="#blockClass#"></td></tr>
+	<cfset blockClass = HtmlUtilsObj.getKendoClass(blockClass)>
+	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+	<tr><td colspan="2" class="#blockClass#"><h4 class="adminBlockHeading">Directory</h4></td></tr>
+	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+	<tr><td colspan="2" class="#blockClass#">Where Galaxie finds each person's name, email address and groups: your Active Directory or LDAP server.</td></tr>
+	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+	<tr>
+		<td class="#blockClass#" align="right"><label for="sioServer">Server:</label></td>
+		<td class="#blockClass#"><input type="text" id="sioServer" class="k-textbox" maxlength="255" style="width: 95%;" placeholder="eg. dc1.example.org"></td>
+	</tr>
+	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+	<tr>
+		<td class="#blockClass#" align="right"><label for="sioPort">Port:</label></td>
+		<td class="#blockClass#"><input type="text" id="sioPort" class="k-textbox" maxlength="5" style="width: 80px;"> <span class="k-form-hint">636 for secure LDAP, 389 without</span></td>
+	</tr>
+	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+	<tr>
+		<td class="#blockClass#" align="right"><label for="sioSecure">Secure:</label></td>
+		<td class="#blockClass#"><input type="checkbox" id="sioSecure" class="k-checkbox"> <label for="sioSecure">Use secure LDAP (LDAPS). Recommended: without it, the directory password crosses the network unencrypted.</label></td>
+	</tr>
+	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+	<tr><td colspan="2" class="#blockClass#">Where to look for people, eg. DC=example,DC=org. Groups are looked for under the same place unless you give their own.</td></tr>
+	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+	<tr>
+		<td class="#blockClass#" align="right"><label for="sioBaseDn">People under:</label></td>
+		<td class="#blockClass#"><input type="text" id="sioBaseDn" class="k-textbox" maxlength="500" style="width: 95%;" placeholder="eg. DC=example,DC=org"></td>
+	</tr>
+	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+	<tr>
+		<td class="#blockClass#" align="right"><label for="sioGroupBaseDn">Groups under:</label></td>
+		<td class="#blockClass#"><input type="text" id="sioGroupBaseDn" class="k-textbox" maxlength="500" style="width: 95%;" placeholder="Optional, eg. OU=Groups,DC=example,DC=org"></td>
+	</tr>
+	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+	<tr>
+		<td class="#blockClass#" align="right"><label for="sioUserAttribute">User name is:</label></td>
+		<td class="#blockClass#">
+			<select id="sioUserAttribute" style="width: 260px;">
+				<option value="sAMAccountName">sAMAccountName (Active Directory)</option>
+				<option value="uid">uid (OpenLDAP)</option>
+				<option value="userPrincipalName">userPrincipalName</option>
+			</select>
+		</td>
+	</tr>
+	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+	<tr><td colspan="2" class="#blockClass#">The account Galaxie reads the directory with. A read-only service account is best. Leave both empty if your directory can be read without signing in.</td></tr>
+	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+	<tr>
+		<td class="#blockClass#" align="right"><label for="sioBindUser">Read as:</label></td>
+		<td class="#blockClass#"><input type="text" id="sioBindUser" class="k-textbox" maxlength="500" style="width: 95%;" placeholder="eg. CN=galaxie-reader,OU=Service,DC=example,DC=org" autocomplete="off"></td>
+	</tr>
+	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+	<tr>
+		<td class="#blockClass#" align="right"><label for="sioBindPassword">Password:</label></td>
+		<td class="#blockClass#"><input type="password" id="sioBindPassword" class="k-textbox" maxlength="255" style="width: 50%;" autocomplete="new-password"> <span class="k-form-hint" id="sioPasswordHint"></span></td>
+	</tr>
+	<tr class="blockSpacer sioClearRow"><td colspan="2" class="border #blockClass#"></td></tr>
+	<tr class="sioClearRow">
+		<td class="#blockClass#" align="right"></td>
+		<td class="#blockClass#"><input type="checkbox" id="sioClearPassword" class="k-checkbox"> <label for="sioClearPassword">Remove the saved password</label></td>
+	</tr>
+
+	<tr class="blockSpacer"><td colspan="2" class="#blockClass#"></td></tr>
+	<cfset blockClass = HtmlUtilsObj.getKendoClass(blockClass)>
+	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+	<tr><td colspan="2" class="#blockClass#"><h4 class="adminBlockHeading">Groups and roles</h4></td></tr>
+	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+	<tr><td colspan="2" class="#blockClass#">
+		Which directory group gives which role. Type the group's name (eg. Web Editors) or its full name (CN=Web Editors,OU=Groups,DC=example,DC=org).
+		Someone in several mapped groups gets all of their roles. Roles are set again at every sign-in, so taking someone out of a group takes
+		effect the next time they sign in. Galaxie never makes anyone an Administrator unless a group here says so.
+	</td></tr>
+	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+	<tr>
+		<td class="#blockClass#" align="right">Groups:</td>
+		<td class="#blockClass#">
+			<div id="sioGroups"><div class="sioEmpty">Loading...</div></div>
+			<button type="button" id="sioAddGroup" class="k-button normalFontWeight"><i class="fontAwesomeIcon fas fa-plus"></i>Add a group</button>
+		</td>
+	</tr>
+
+	<tr class="blockSpacer"><td colspan="2" class="#blockClass#"></td></tr>
+	<cfset blockClass = HtmlUtilsObj.getKendoClass(blockClass)>
+	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+	<tr><td colspan="2" class="#blockClass#"><h4 class="adminBlockHeading">Test</h4></td></tr>
+	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+	<tr><td colspan="2" class="#blockClass#">Look up one person with the saved settings and see what would happen when they sign in. Nobody is signed in. Save your changes first.</td></tr>
+	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+	<tr>
+		<td class="#blockClass#" align="right"><label for="sioTestUser">User name:</label></td>
+		<td class="#blockClass#">
+			<input type="text" id="sioTestUser" class="k-textbox" maxlength="255" style="width: calc(95% - 110px);" placeholder="eg. jsmith" autocomplete="off">
+			<button type="button" id="sioTest" class="k-button normalFontWeight"><i class="fontAwesomeIcon fas fa-vial"></i>Test</button>
+			<div class="sioResult" id="sioResult"></div>
+		</td>
+	</tr>
+
+	<tr class="blockSpacer"><td colspan="2" class="#blockClass#"></td></tr>
+	<cfset blockClass = HtmlUtilsObj.getKendoClass(blockClass)>
+	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+	<tr>
+		<td class="#blockClass#"></td>
+		<td class="#blockClass#"><button type="button" id="sioSave" class="k-button k-primary normalFontWeight"><i class="fontAwesomeIcon fas fa-save"></i>Save</button></td>
+	</tr>
+</table>
+</form>
+</cfoutput>
+<script>
+(function () {
+	var BASE = "<cfoutput>#application.baseUrl#</cfoutput>";
+	var CSRF = "<cfoutput>#csrfToken#</cfoutput>";
+	var roles = [];
+	function esc(s) { return $("<div/>").text(String(s == null ? "" : s)).html(); }
+	function call(method, data, done) {
+		jQuery.ajax({
+			type: "post", url: BASE + "/common/cfc/ProxyController.cfc?method=" + method, dataType: "json",
+			data: $.extend({ csrfToken: CSRF }, data || {}),
+			success: function (r) {
+				if (typeof r === "string") { try { r = JSON.parse(r); } catch (e) {} }
+				done(r && typeof r === "object" ? r : { success: false, message: "Unexpected answer from the server." });
+			},
+			error: function (jqXHR) { if (jqXHR.status === 403) { createLoginWindow(); } else { done({ success: false, message: "The server could not be reached." }); } }
+		});
+	}
+
+	function addGroupRow(groupName, roleId) {
+		$("#sioGroups .sioEmpty").remove();
+		var row = $('<div class="sioGroupRow"></div>');
+		var name = $('<input type="text" class="k-textbox sioGroupName" maxlength="500" placeholder="Group name" aria-label="Directory group">').val(groupName || "");
+		var pick = $('<select class="sioRolePick" aria-label="Role"></select>');
+		$.each(roles, function (i, r) { pick.append($("<option></option>").val(r.id).text(r.name)); });
+		var remove = $('<button type="button" class="k-button normalFontWeight"><i class="fontAwesomeIcon fas fa-trash-alt"></i>Remove</button>');
+		remove.on("click", function () { row.remove(); if (!$("#sioGroups .sioGroupRow").length) { $("#sioGroups").append('<div class="sioEmpty">No groups yet: nobody can sign in with Windows until a group is mapped (or Guests are let in).</div>'); } });
+		row.append(name, pick, remove);
+		$("#sioGroups").append(row);
+		pick.kendoDropDownList({ value: roleId ? String(roleId) : "" });
+		if (!roleId) {
+			// A new row starts on the lowest role (Guest), never on Administrator.
+			var guest = $.grep(roles, function (r) { return r.name === "Guest"; })[0];
+			if (guest) { pick.data("kendoDropDownList").value(String(guest.id)); }
+		}
+	}
+
+	function load() {
+		call("getSignInOptions", {}, function (r) {
+			if (!r.success) { alert2("Not loaded", r.message || "Please try again."); return; }
+			var d = r.data;
+			roles = d.roles || [];
+			$("#sioEnabled").prop("checked", !!d.windowsEnabled);
+			$("#sioDomain").val(d.windowsDomain || "");
+			$("#sioGuest").prop("checked", !!d.windowsAllowGuest);
+			$("#sioServer").val(d.ldapServer || "");
+			$("#sioPort").val(d.ldapPort || "636");
+			$("#sioSecure").prop("checked", !!d.ldapSecure);
+			$("#sioBaseDn").val(d.ldapBaseDn || "");
+			$("#sioGroupBaseDn").val(d.ldapGroupBaseDn || "");
+			$("#sioUserAttribute").data("kendoDropDownList").value(d.ldapUserAttribute || "sAMAccountName");
+			$("#sioBindUser").val(d.ldapBindUser || "");
+			$("#sioBindPassword").val("").attr("placeholder", d.ldapBindPasswordSaved ? "Saved: leave empty to keep it" : "");
+			$("#sioPasswordHint").text(d.ldapBindPasswordSaved ? "A password is saved." : "No password saved.");
+			$(".sioClearRow").toggle(!!d.ldapBindPasswordSaved);
+			$("#sioClearPassword").prop("checked", false);
+			$("#sioGroups").empty();
+			if (!(d.groupRoles || []).length) { $("#sioGroups").append('<div class="sioEmpty">No groups yet: nobody can sign in with Windows until a group is mapped (or Guests are let in).</div>'); }
+			$.each(d.groupRoles || [], function (i, g) { addGroupRow(g.groupName, g.roleId); });
+		});
+	}
+
+	function collect() {
+		var groupRoles = [];
+		$("#sioGroups .sioGroupRow").each(function () {
+			var name = $.trim($(this).find(".sioGroupName").val() || "");
+			var roleId = $(this).find("select.sioRolePick").data("kendoDropDownList").value();
+			if (name && roleId) { groupRoles.push({ groupName: name, roleId: parseInt(roleId, 10) }); }
+		});
+		return {
+			windowsEnabled: $("#sioEnabled").is(":checked"), windowsDomain: $.trim($("#sioDomain").val()), windowsAllowGuest: $("#sioGuest").is(":checked"),
+			ldapServer: $.trim($("#sioServer").val()), ldapPort: $.trim($("#sioPort").val()), ldapSecure: $("#sioSecure").is(":checked"),
+			ldapBaseDn: $.trim($("#sioBaseDn").val()), ldapGroupBaseDn: $.trim($("#sioGroupBaseDn").val()),
+			ldapUserAttribute: $("#sioUserAttribute").data("kendoDropDownList").value(), ldapBindUser: $.trim($("#sioBindUser").val()),
+			ldapBindPassword: $("#sioBindPassword").val(), clearBindPassword: $("#sioClearPassword").is(":checked"), groupRoles: groupRoles
+		};
+	}
+
+	function save() {
+		var s = collect();
+		if (s.windowsEnabled && (!s.windowsDomain || !s.ldapServer || !s.ldapBaseDn)) {
+			alert2("A few things are missing", "To turn Windows sign-in on, fill in the Windows domain, the directory server and where people are.");
+			return;
+		}
+		var giveAdmin = $.grep(s.groupRoles, function (g) { var r = $.grep(roles, function (x) { return x.id === g.roleId; })[0]; return r && r.name === "Administrator"; });
+		var doSave = function () {
+			$("#sioSave").prop("disabled", true);
+			call("saveSignInOptions", { settings: JSON.stringify(s) }, function (r) {
+				$("#sioSave").prop("disabled", false);
+				if (r.success) { alert2("Saved", "The sign-in settings are saved."); load(); } else { alert2("Not saved", r.message || "Please try again."); }
+			});
+		};
+		if (giveAdmin.length) {
+			galaxieConfirm("Make these groups Administrators?", "Everyone in " + $.map(giveAdmin, function (g) { return g.groupName; }).join(", ") + " will be able to change anything on this blog, including these settings.", doSave);
+		} else {
+			doSave();
+		}
+	}
+
+	function test() {
+		var user = $.trim($("#sioTestUser").val() || "");
+		var box = $("#sioResult");
+		if (!user) { box.html("Type a user name to look up."); return; }
+		box.html("Looking up&hellip;");
+		call("testWindowsSignIn", { userName: user }, function (r) {
+			if (!r.success) { box.html(esc(r.message || "The test couldn't run.")); return; }
+			var d = r.data;
+			if (!d.found) { box.html("<strong>Not found.</strong> " + esc(d.message)); return; }
+			var html = "<strong>Found:</strong> " + esc(d.fullName) + (d.email ? " (" + esc(d.email) + ")" : "");
+			html += "<br><strong>Groups:</strong> " + (d.groups.length ? "<ul>" + $.map(d.groups, function (g) { return "<li>" + esc(g) + "</li>"; }).join("") + "</ul>" : "none found");
+			html += "<br><strong>When they sign in:</strong> " + (d.roles.length ? "they get " + esc(d.roles.join(", ")) + "." : (d.allowedIn ? "they get Guest (none of their groups is mapped)." : "they're turned away: none of their groups is mapped."));
+			box.html(html);
+		});
+	}
+
+	$("#sioUserAttribute").kendoDropDownList();
+	$("#sioAddGroup").on("click", function () { addGroupRow("", null); });
+	$("#sioSave").on("click", save);
+	$("#sioTest").on("click", test);
+	$("#sioTestUser").on("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); test(); } });
+	load();
+})();
+</script>
+</cfif>

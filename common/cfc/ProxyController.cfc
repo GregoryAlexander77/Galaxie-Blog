@@ -15933,5 +15933,92 @@
 		<cfif application.serverProduct eq 'Lucee'><cfreturn response><cfelse><cfreturn serializeJSON(response)></cfif>
 	</cffunction>
 
+	<!---//*****************************************************************************************************
+		Sign-in Options window (127, 2026-11-13, Sign-in options step 2): Windows sign-in settings, groups and roles, and a test.
+		Administrators only: these settings decide who can become an administrator.
+	//******************************************************************************************************--->
+
+	<cffunction name="getWindowsSignIn" access="private" returntype="any" output="false" hint="WindowsSignIn.cfc, made with application.signIn.">
+		<cfif not structKeyExists(application, "signIn")>
+			<cfset application.signIn = createObject("component", "SignIn").init()>
+		</cfif>
+		<cfreturn createObject("component", "WindowsSignIn").init(application.signIn)>
+	</cffunction>
+
+	<cffunction name="isSignInAdministrator" access="private" returntype="boolean" output="false" hint="Signed in, with the Administrator role.">
+		<cfreturn application.Udf.isLoggedIn() and listFindNoCase(session.roles ?: "", "Administrator") gt 0>
+	</cffunction>
+
+	<cffunction name="getSignInOptions" access="remote" returnformat="json" output="false" hint="The Sign-in Options window's settings, without the directory password.">
+		<cfargument name="csrfToken" type="string" default="" required="true">
+		<cfset var response = { "success": false, "message": "" }>
+		<cfif not verifyCsrfToken(arguments.csrfToken)>
+			<cfset response = "Invalid token">
+		<cfelseif not isSignInAdministrator()>
+			<cfheader statuscode="403">
+			<cfset response.message = "Only an Administrator can change how people sign in.">
+		<cfelse>
+			<cftry>
+				<cfset response["data"] = getWindowsSignIn().getSettings()>
+				<!--- The roles a group can map to, for the window's dropdowns. --->
+				<cfset response["data"]["roles"] = []>
+				<cfloop array="#ormExecuteQuery('FROM Role ORDER BY RoleName')#" index="local.role">
+					<cfset arrayAppend(response["data"]["roles"], { "id": local.role.getRoleId(), "name": local.role.getRoleName(), "description": local.role.getDescription() ?: "" })>
+				</cfloop>
+				<cfset response.success = true>
+				<cfcatch type="any">
+					<cfset response.message = "The sign-in settings couldn't be read: " & cfcatch.message>
+				</cfcatch>
+			</cftry>
+		</cfif>
+		<cfif application.serverProduct eq 'Lucee'><cfreturn response><cfelse><cfreturn serializeJSON(response)></cfif>
+	</cffunction>
+
+	<cffunction name="saveSignInOptions" access="remote" returnformat="json" output="false" hint="Saves the Sign-in Options window. settings is JSON: the fields of WindowsSignIn.cfc saveSettings.">
+		<cfargument name="csrfToken" type="string" default="" required="true">
+		<cfargument name="settings" type="string" default="{}" required="true">
+		<cfset var response = { "success": false, "message": "" }>
+		<cfset var s = "">
+		<cfif not verifyCsrfToken(arguments.csrfToken)>
+			<cfset response = "Invalid token">
+		<cfelseif not isSignInAdministrator()>
+			<cfheader statuscode="403">
+			<cfset response.message = "Only an Administrator can change how people sign in.">
+		<cfelseif not isJSON(arguments.settings) or not isStruct(deserializeJSON(arguments.settings))>
+			<cfset response.message = "The settings didn't arrive in the right form.">
+		<cfelse>
+			<cftry>
+				<cfset s = deserializeJSON(arguments.settings)>
+				<cfset getWindowsSignIn().saveSettings(s)>
+				<cfset response.success = true>
+				<cfcatch type="any">
+					<cfset response.message = "The sign-in settings couldn't be saved: " & cfcatch.message>
+				</cfcatch>
+			</cftry>
+		</cfif>
+		<cfif application.serverProduct eq 'Lucee'><cfreturn response><cfelse><cfreturn serializeJSON(response)></cfif>
+	</cffunction>
+
+	<cffunction name="testWindowsSignIn" access="remote" returnformat="json" output="false" hint="Looks up one user name with the saved settings and says what Windows sign-in would do. Signs nobody in.">
+		<cfargument name="csrfToken" type="string" default="" required="true">
+		<cfargument name="userName" type="string" default="" required="true">
+		<cfset var response = { "success": false, "message": "" }>
+		<cfif not verifyCsrfToken(arguments.csrfToken)>
+			<cfset response = "Invalid token">
+		<cfelseif not isSignInAdministrator()>
+			<cfheader statuscode="403">
+			<cfset response.message = "Only an Administrator can change how people sign in.">
+		<cfelse>
+			<cftry>
+				<cfset response["data"] = getWindowsSignIn().testLookup(left(trim(arguments.userName), 255))>
+				<cfset response.success = true>
+				<cfcatch type="any">
+					<cfset response.message = "The test couldn't run: " & cfcatch.message>
+				</cfcatch>
+			</cftry>
+		</cfif>
+		<cfif application.serverProduct eq 'Lucee'><cfreturn response><cfelse><cfreturn serializeJSON(response)></cfif>
+	</cffunction>
+
 </cfcomponent>
 	

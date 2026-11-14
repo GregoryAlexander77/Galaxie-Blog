@@ -1253,6 +1253,12 @@
 				var windowHeight = "<cfif session.isMobile>92%<cfelse>860px</cfif>";
 				var windowWidth = "<cfif session.isMobile>98%<cfelse>940px</cfif>";
 				var windowTitle = "Moving hero";
+			} else if (Id == 127){
+				// Sign-in Options (11-13, owner): Windows sign-in settings. See admin/adminInterface/signInOptions.cfm.
+				var windowName = "signInOptionsWindow";
+				var windowHeight = "<cfif session.isMobile>92%<cfelse>85%</cfif>";
+				var windowWidth = "<cfif session.isMobile>98%<cfelse>65%</cfif>";
+				var windowTitle = "Sign-in Options";
 			} else if (Id == 126){
 				// Reply to a comment (11-07, owner): see admin/adminInterface/commentReply.cfm. Closes when the reply is sent.
 				var windowName = "commentReplyWindow";

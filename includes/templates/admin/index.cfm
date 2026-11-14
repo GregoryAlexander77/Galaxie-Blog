@@ -213,6 +213,14 @@ details). --->
 	<cfset linkList = listAppend(linkList, "javascript:createAdminInterfaceWindow(28);")>
 	<cfset imageList = listAppend(imageList, "/images/icons/users.png")>
 </cfif>
+<!--- Sign-in Options (2026-11-13, owner): Windows sign-in (window 127). Administrators only: it decides who can become one.
+TODO: its own icon; it borrows userProfile.gif for now. --->
+<cfif listFindNoCase(session.roles ?: "", 'Administrator') gt 0>
+	<cfset iconList = listAppend(iconList, 'SignInOptions')>
+	<cfset titleList = listAppend(titleList, 'Sign-in Options')>
+	<cfset linkList = listAppend(linkList, "javascript:createAdminInterfaceWindow(127);")>
+	<cfset imageList = listAppend(imageList, "/images/icons/userProfile.gif")>
+</cfif>
 <!--- The People icon (2026-10-16) was removed 2026-10-17: profiles on the site are part of Members now, which uses its people.gif (owner). --->
 <!--- Members (2026-10-17): everyone who isn't running the blog - accounts, subscribers, bookings, sign-ups, forms and profiles on the site (window 97). Icon: people.gif (owner, 10-17; members.gif is kept in the folder). --->
 <cfif listFindNoCase(currentUserCapabilityList, 'EditUser') gt 0>
@@ -516,7 +524,7 @@ was opened at a window from a link (?open=, 2026-10-22): the prompt would cover 
 						{ key: "posts", name: "Posts and Pages", image: "/images/icons/posts.png", what: "Write and organize", icons: "addPost,Posts,CreatePage,Pages,Comments,Scenes,CreatePageCollection,ConfigurePageCollections,Categories,Tags" },
 						{ key: "look", name: "Look and Layout", image: "/images/icons/themes.png", what: "Themes, fonts, home page and menu", icons: "Themes,Fonts,ConfigureHomepage,ConfigureMenu" },
 						{ key: "forms", name: "Forms, Bookings and Shop", image: "/images/icons/forms.gif", what: "Forms, bookings, events and the shop", icons: "Forms,Bookings,Events,Shop,Orders" },
-						{ key: "people", name: "People", image: "/images/icons/users.png", what: "Users, members and subscribers", icons: "Users,Members,Subscriber,userProfile,BanVisitors,BannedUsers" },
+						{ key: "people", name: "People", image: "/images/icons/users.png", what: "Users, members and subscribers", icons: "Users,SignInOptions,Members,Subscriber,userProfile,BanVisitors,BannedUsers" },
 						{ key: "settings", name: "Settings", image: "/images/icons/settings.gif", what: "Set-up, settings and updates", icons: "SiteSetup,BlogSettings,BlogOptions,BlogUpdate" },
 						<!--- Tools (owner, 2026-10-20): the upkeep that isn't a setting, out of Posts and Settings. --->
 						{ key: "tools", name: "Tools", image: "/images/icons/tools.gif", what: "Import, refresh and other upkeep", icons: "ImportData,RefreshSite,ReloadOrm" },
