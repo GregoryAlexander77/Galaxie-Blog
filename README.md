@@ -47,11 +47,24 @@ The blog uses Hibernate ORM and was designed to support the following databases;
 Create a **new, empty** database for the blog. The installer only installs into an empty database: it checks the datasource that you enter and stops if the database already contains a Galaxie Blog, so that it can never overwrite an existing blog. Use a database name made of letters and numbers (no dots).
 
 4. Create a datasource for the new database in the ColdFusion (or Lucee) administrator, and make sure that it verifies. The installer asks for its name and checks that it exists and connects before going on.
-5. Enable Woff and Woff2 Font Support on the Webserver
-Galaxie Blog uses web fonts for typography and needs web font mime types set up on the web server. Most modern web servers already support these web font mime types, but you may need to set the following mime types need to be set up on some servers. If the server does not support these mime types certain textual elements will not be displayed. 
+- **Adobe ColdFusion: allow Create, Drop and Alter.** Open the datasource, press **Show Advanced Settings**, and under **Allowed SQL** check **Create**, **Drop** and **Alter** (leave the others as they are). Newer ColdFusion versions can leave them off, and then the install stops part way with *Executing the SQL statement is not allowed*, and the blog afterwards shows *This site is being updated*. Galaxie creates a few tables itself, and later updates add and change columns.
+- **Adobe ColdFusion 2025 and MySQL/MariaDB:** ColdFusion 2025 no longer includes the MySQL driver. Download MySQL Connector/J (https://www.adobe.com/go/mysql_connector), put the jar in ColdFusion's `cfusion\lib` folder, and restart ColdFusion before you make the datasource.
+5. Make sure the web server serves WebP pictures and web fonts
+Galaxie Blog uses WebP pictures (the sample logos, theme pictures and the copies it makes of your uploads) and web fonts. The web server needs a mime type for each of these; without one, IIS answers *404.3* and the pictures show as broken and some text doesn't display. Most web servers already have them; older IIS installs may not.
 
+- .webp (use image/webp as the mime type).
 - .woff (use font/woff as the mime type).
 - .woff2 (use font/woff2 as the mime type).
+
+On IIS, add them for the whole server in a PowerShell window opened as administrator (one line at a time; if a line says the entry already exists, that type was already set up):
+
+```powershell
+& "$env:windir\system32\inetsrv\appcmd.exe" set config /section:staticContent /+"[fileExtension='.webp',mimeType='image/webp']"
+& "$env:windir\system32\inetsrv\appcmd.exe" set config /section:staticContent /+"[fileExtension='.woff',mimeType='font/woff']"
+& "$env:windir\system32\inetsrv\appcmd.exe" set config /section:staticContent /+"[fileExtension='.woff2',mimeType='font/woff2']"
+```
+
+Or by hand: IIS Manager, select the server, open **MIME Types**, and **Add** each one.
 
 6. Installing the software
 
