@@ -4098,7 +4098,29 @@
 				</cfif>
 			</cfloop>
 		</cfif>
-		<cfset mediaUrl = 'https://' & application.blogDomain & '/' & emailMediaUrl>
+		<cfset mediaUrl = len(emailMediaUrl) ? 'https://' & application.blogDomain & '/' & emailMediaUrl : "">
+		<!--- 2026-11-13: the email's picture is the post's share picture (Hero.cfc getHero, the same answer as the cards and
+		seoMetaTags.cfm): the hero picture, else the cover, else a picture under a scene. MediaUrl alone was empty for an animated
+		or moving hero, so the email showed a broken picture (https://domain/ with no file) and never the cover. The classic
+		1200x900 crop is used when it's there: it keeps the uploaded format, so older mail clients that can't show WebP still
+		get a picture. The MediaUrl result above stays as the fallback. An address starting with / gets the blog's scheme and host. --->
+		<cftry>
+			<cfset emailHero = application.blog.getHeroes().getHero(getPost[1])>
+			<cfset emailPicture = emailHero.uploadedSharePicture>
+			<cfif len(emailPicture)>
+				<cfset emailCrop = application.blog.getHeroes().getShareCrop(emailPicture, "classic")>
+				<cfif not structIsEmpty(emailCrop) and not (reFindNoCase("\.webp$", emailCrop.url) and not reFindNoCase("\.webp$", emailPicture))>
+					<cfset emailPicture = emailCrop.url>
+				</cfif>
+				<cfif left(emailPicture, 1) eq "/">
+					<cfset emailPicture = reReplaceNoCase(application.blogHostUrl, "^(https?://[^/]+).*$", "\1") & emailPicture>
+				</cfif>
+				<cfif reFindNoCase("^https?://", emailPicture)>
+					<cfset mediaUrl = emailPicture>
+				</cfif>
+			</cfif>
+			<cfcatch type="any"><!--- Keep the MediaUrl picture. ---></cfcatch>
+		</cftry>
 		<cfset emailBody = this.renderBody(getPost[1]["body"], getPost[1]["mediaPath"])>
 		<!--- Leave the table of contents out of the email (2026-10-13). Its links jump to anchors on the web page, which do nothing in an email, and it only pushes the article down. Only parsed when the post has one. --->
 		<cfif findNoCase("mce-toc", emailBody)>
