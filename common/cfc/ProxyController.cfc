@@ -166,32 +166,19 @@
 			<cfreturn serializeJSON(false)>
 		</cfif>
 
-		<cfif application.blog.authenticate(left(trim(form.username),50),left(trim(form.password),50))>
-			<cfset session.userName = trim(username)>
-			<cfset session.key = trim(password)>
-			<!--- Get the current logged in user's Id. Application.cfc's adminRequestStart() (the full-page form
-				login) sets this; this ajax login window is a second, separate login path that must set the
-				same session vars or anything that reads session.userId later - like newPost.cfm's author
-				dropdown default - breaks for any session established through this window instead. --->
-			<cfset session.userId = application.blog.getUserIdByUserName(username)>
-			<!---
-				  This was added because CF's built in security system has no way to determine if a user is logged on.
-				  In the past, I used getAuthUser(), it would return the username if you were logged in, but
-				  it also returns a value if you were authenticated at a web server level (cgi.remote_user).
-				  Here we are checking whether a flag was set to check for a user logon.
-			--->
-			<cfset session.loggedin = true>
-			<!--- Add the blog user's specific roles to the session scope. We just want to get a list of roleNames (note the roleList arg) --->
-			<cfset session.roles = application.blog.getUserBlogRoles(username, 'roleList')>
-			<!--- Set the capabilities. There are one or more capabilities for each role.--->
-			<cfset session.capabilityList = application.blog.getCapabilitiesByRole(session.roles, 'capabilityList')>
-			<!--- Also get the capability id's --->
-			<cfset session.capabilityIdList =  application.blog.getCapabilitiesByRole(session.roles, 'capabilityIdList')>
-			<!--- Generate the session Cross-Site Request Forgery (CSRF) token. This will be validated on the server prior to the login logic for security. --->
-			<!--- The forceNew argument does not work for versions less than 2018, however, CF2021 needs this argument or the token will change every time causing errors. Note: while the forceNew argument was not introduced until 2018, having csrfGenerateToken on the page with a forceNew argument will cause an error with 2016, even if you put it in a catch block or have two logical branches depending upon the version. --->
-			<cfset csrfToken = csrfGenerateToken("admin", false)><!---forceNew=false--->
-			<!--- Drop a cookie. Using the cfcookie tag does not work with dynamic vars in the path. --->
-			<cfset cookie.isAdmin = { value="true", path="#application.baseUrl#", expires=30 }>	
+		<!--- The IP address and browser go to the Admin Log, as they do from the sign-in page (2026-11-13). --->
+		<cfif application.blog.authenticate(left(trim(form.username),50),left(trim(form.password),50), cgi.remote_addr, cgi.http_user_agent)>
+			<!--- The session values, a new session id and the isAdmin cookie (2026-11-13): SignIn.cfc, the same code the
+				sign-in page in Application.cfc uses, so the two can't drift apart again. The page that opened this window asks
+				for its new security token afterwards (getAdminCsrfToken, galaxieSignedBackIn in blogJsContent.cfm). --->
+			<cfif not structKeyExists(application, "signIn")>
+				<!--- Files uploaded without a reinit: the application started before SignIn.cfc existed. --->
+				<cfset application.signIn = createObject("component", "SignIn").init()>
+			</cfif>
+			<cfset application.signIn.startSession(username, "password")>
+			<!--- The session's Cross-Site Request Forgery (CSRF) token, made now so the new session has one. forceNew=false:
+			CF2021 needs it or the token changes every time. --->
+			<cfset csrfToken = csrfGenerateToken("admin", false)>
 		<cfelse>
 			<cfset session.loggedin = false>
 			<!--- Suggested by Shlomy Gantz to slow down brute force attacks (orginal BlogCfc code)--->

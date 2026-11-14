@@ -624,6 +624,12 @@
 		<cfelse>
 			<cfset application.membersComponentPath = "common.cfc.Members">
 		</cfif>
+		<!--- Starting a signed-in administrative session, for every way of signing in (2026-11-13) - see SignIn.cfc. --->
+		<cfif len(application.baseProxyUrl) gt 0>
+			<cfset application.signInComponentPath = application.baseComponentPath & ".common.cfc.SignIn">
+		<cfelse>
+			<cfset application.signInComponentPath = "common.cfc.SignIn">
+		</cfif>
 		<!--- Events: a post with event details, its card, calendar links and RSVP (2026-10-15) - see Events.cfc. --->
 		<cfif len(application.baseProxyUrl) gt 0>
 			<cfset application.eventsComponentPath = application.baseComponentPath & ".common.cfc.Events">
@@ -694,6 +700,7 @@
 		<cfset application.bookings = createObject("component", application.bookingsComponentPath).init()>
 		<cfset application.payments = createObject("component", application.paymentsComponentPath).init()>
 		<cfset application.members = createObject("component", application.membersComponentPath).init()>
+		<cfset application.signIn = createObject("component", application.signInComponentPath).init()>
 		<cfset application.events = createObject("component", application.eventsComponentPath).init()>
 		<!--- The shop (2026-10-20): products, cart, orders and downloads, on top of payments. --->
 		<cfset application.shop = createObject("component", application.shopComponentPath).init()>
@@ -1036,6 +1043,14 @@
 
 	</cffunction>
 
+	<cffunction name="getSignIn" access="private" returnType="any" output="false"
+			hint="application.signIn (SignIn.cfc, 2026-11-13). Made here when the files were uploaded without a reinit, so the application started before SignIn.cfc existed and signing in or out still works.">
+		<cfif not structKeyExists(application, "signIn")>
+			<cfset application.signIn = createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".common.cfc.SignIn" : "common.cfc.SignIn").init()>
+		</cfif>
+		<cfreturn application.signIn>
+	</cffunction>
+
 	<cffunction name="databaseUpdateGate" access="private" returnType="void" output="true"
 			hint="After new files are uploaded over an old version of the blog, some of the data that the site needs does not exist until the database update has been run (the new columns are empty). Below a certain database version the pages would raise errors, including the administrative site that holds the update button. In that case, visitors get a 'this site is being updated' page (status 503) and the administrator is sent to admin/update.cfm, which does not depend on the rest of the administrative site. A database at or above the minimum version keeps working until the administrator runs the update, as before.">
 
@@ -1170,26 +1185,8 @@
 				<!--- Note: there is no way to reconstruct a password. The only thing you can do is to re-create a the same hashed password if you know the existing password and hash key. If you have access to the code, you *can* however add or 1 eq 1 to the following line to log in and change the password. Just change it back after changing it. --->
 				<cfif disableAuth or application.blog.authenticate(left(trim(form.username),255),left(trim(form.password),50), cgi.remote_addr, cgi.http_User_Agent)>
 
-					<cfset session.userName = trim(form.username)>
-					<cfset session.key = trim(form.password)>
-					<!--- Get the current logged in users Id --->
-					<cfset session.userId = application.blog.getUserIdByUserName(form.username)>
-					<!--- 
-						  This was added because CF's built in security system has no way to determine if a user is logged on.
-						  In the past, I used getAuthUser(), it would return the username if you were logged in, but
-						  it also returns a value if you were authenticated at a web server level. (cgi.remote_user)
-						  Therefore, the only say way to check for a user logon is with a flag. 
-					--->  
-					<cfset session.loggedin = true>
-					<!--- Add the blog user's specific roles to the session scope. --->
-					<cfset session.roles = application.blog.getUserBlogRoles(form.username, 'roleList')>
-					<!--- Set the capabilities. There are one or more capabilities for each role.--->
-					<cfset session.capabilityList = application.blog.getCapabilitiesByRole(session.roles, 'capabilityList')>
-					<!--- Also get the capability id's --->
-					<cfset session.capabilityIdList =  application.blog.getCapabilitiesByRole(session.roles, 'capabilityIdList')>
-					<!--- Drop a cookie on this machine to allow administators to preview posts that are not yet released (GA) --->
-					<!--- Using the cfcookie tag does not work with dynamic vars in the path. --->
-					<cfset cookie.isAdmin = { value="true", path="#application.baseUrl#", expires=30 }>
+					<!--- The session values, a new session id and the isAdmin cookie (2026-11-13): SignIn.cfc, shared with the sign-in window. --->
+					<cfset getSignIn().startSession(form.username, "password")>
 
 				<cfelse>
 					<!--- Suggested by Shlomy Gantz to slow down brute force attacks --->
@@ -1198,9 +1195,9 @@
 					
 			</cfif><!---<cfif isDefined("form.userName") and isDefined("form.password") and len(trim(form.username)) and len(trim(form.password))>--->
 
-		<!--- Allow the user to logout --->
+		<!--- Allow the user to logout. All of the administrative session goes, not just the flag (2026-11-13, SignIn.cfc endSession). --->
 		<cfif isDefined("url.logout") and application.Udf.isLoggedIn()>
-			<cfset structDelete(session,"loggedin")>
+			<cfset getSignIn().endSession()>
 		</cfif>
 
 		<!--- If the database is too old for the site to run (see the function), send the administrator to the update page. This has to be done before the login page is shown, as the login page does not run either. --->
