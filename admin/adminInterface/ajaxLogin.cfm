@@ -37,7 +37,7 @@
 	  <tr>
 		<td colspan="2" class="#blockClass#">
 			<button id="loginButton" name="loginButton" class="k-button k-primary" type="button">Submit</button>
-			<cfif loginWindowsOn><span class="k-form-hint">On your organization's network?&nbsp;<a href="#encodeForHtmlAttribute(application.baseUrl & '/signin/windows/')#">Sign in with your Windows account</a>.</span></cfif>
+			<cfif loginWindowsOn><span class="k-form-hint"><span>On your organization's network? <a href="#encodeForHtmlAttribute(application.baseUrl & '/signin/windows/')#">Sign in with your Windows account</a>.</span></span></cfif>
 		</td>
 	  </tr>
 	<!--- Desktop --->
@@ -68,7 +68,7 @@
 	  <tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
 	  <tr>
 		<td class="#blockClass#"></td>
-		<td class="#blockClass#"><span class="k-form-hint">On your organization's network?&nbsp;<a href="#encodeForHtmlAttribute(application.baseUrl & '/signin/windows/')#">Sign in with your Windows account</a>.</span></td>
+		<td class="#blockClass#"><span class="k-form-hint"><span>On your organization's network? <a href="#encodeForHtmlAttribute(application.baseUrl & '/signin/windows/')#">Sign in with your Windows account</a>.</span></span></td>
 	  </tr>
 	  </cfif>
 	</cfif><!---<cfif session.isMobile>--->

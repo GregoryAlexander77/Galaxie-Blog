@@ -57,7 +57,7 @@
 			<cfif loginWindowsOn>
 			<tr>
 				<td></td>
-				<td><span class="k-form-hint">On your organization's network?&nbsp;<a href="<cfoutput>#encodeForHtmlAttribute(application.baseUrl & '/signin/windows/')#</cfoutput>">Sign in with your Windows account</a>.</span></td>
+				<td><span class="k-form-hint"><span>On your organization's network? <a href="<cfoutput>#encodeForHtmlAttribute(application.baseUrl & '/signin/windows/')#</cfoutput>">Sign in with your Windows account</a>.</span></span></td>
 			</tr>
 			<tr>
 				<td class="border" colspan="2"></td>
