@@ -322,7 +322,7 @@ var galaxieMembers = (function($) {
 						'<button type="button" class="k-button galaxieMemberPictureUpload">Upload a picture</button>' +
 						'<button type="button" class="k-button galaxieMemberPictureRemove">Remove</button>' +
 						'<input type="file" class="galaxieMemberPictureFile" accept="image/jpeg,image/png,image/gif,image/webp" hidden></div>' +
-						'<div class="k-form-hint">Shown in the menu when you are signed in. JPG, PNG, GIF or WebP, up to 5 MB; a square one looks best.</div>' +
+						'<div class="k-form-hint">Shown in the menu when you are signed in, and next to comments you post while signed in. JPG, PNG, GIF or WebP, up to 5 MB; a square one looks best.</div>' +
 						'<div class="galaxieMemberPictureStatus" role="status"></div>' +
 					'</div>' +
 					'<div class="galaxieMemberField"><label>Email</label><div class="galaxieMemberEmail"></div></div>' +

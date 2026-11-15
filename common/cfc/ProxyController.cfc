@@ -720,6 +720,10 @@
 						<cfset response[ "errorMessage" ] = "This post isn't taking comments." />
 						<cfif application.serverProduct eq 'Lucee'><cfreturn response><cfelse><cfreturn serializeJSON(response)></cfif>
 					</cfif>
+					<!--- A member signed in with their own email: the comment shows their picture (2026-11-15). Members.cfc checks both. --->
+					<cfif structKeyExists(application, "members")>
+						<cfset application.members.linkComment(commentId, left(arguments.commenterEmail, 150))>
+					</cfif>
 					<!--- A reply that is approved straight away tells the person it answers (2026-10-22); a waiting one does when it's approved. --->
 					<cfif val(arguments.parentCommentId) gt 0>
 						<cftry><cfset application.blog.sendCommentReplyEmail(commentId)><cfcatch type="any"></cfcatch></cftry>

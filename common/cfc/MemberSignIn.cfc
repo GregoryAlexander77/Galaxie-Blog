@@ -293,7 +293,8 @@
 		emailVerified = p.trustsVerifiedEmail and isBoolean(claims.email_verified ?: "") and claims.email_verified,
 		name = personName(claims),
 		remember = attempt.remember,
-		userAgent = arguments.userAgent)>
+		userAgent = arguments.userAgent,
+		pictureUrl = isSimpleValue(claims.picture ?: "") ? (claims.picture ?: "") : "")>
 	<cfset result.success = signedIn.success>
 	<cfset result.message = signedIn.message>
 	<cfreturn result>

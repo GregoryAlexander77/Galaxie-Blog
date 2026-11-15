@@ -203,6 +203,7 @@
 	<cfargument name="name" type="string" required="false" default="">
 	<cfargument name="remember" type="boolean" required="false" default="false">
 	<cfargument name="userAgent" type="string" required="false" default="">
+	<cfargument name="pictureUrl" type="string" required="false" default="" hint="The person's picture at the service, copied once when the account is first linked and they have no picture (2026-11-15).">
 	<!--- Members only: nothing here reads or writes the admin users, roles or sessions. --->
 	<cfset var result = { success: false, message: "" }>
 	<cfset var address = lCase(trim(arguments.email))>
@@ -282,6 +283,11 @@
 			<cfset queryExecute("UPDATE MemberIdentity SET LastUsed = :now WHERE BlogRef = :blogId AND Provider = :provider AND Subject = :subject", params)>
 		</cfif>
 	</cftransaction>
+	<!--- Their picture at the service becomes their picture here, once: only when the account is first linked and they have none.
+	One they uploaded is never replaced, and one they removed doesn't come back at the next sign-in (owner 11-15). --->
+	<cfif isNewLink and len(arguments.pictureUrl) and not len(getPicture(entity.getMemberId()))>
+		<cfset copyAccountPicture(entity.getMemberId(), arguments.pictureUrl, arguments.providerLabel)>
+	</cfif>
 	<cfset startSession(entity)>
 	<cfif arguments.remember>
 		<cfset setRememberCookie(entity.getMemberId(), arguments.userAgent)>
@@ -289,6 +295,56 @@
 	<cfset logSignIn(entity.getMemberId(), arguments.providerLabel)>
 	<cfset result.success = true>
 	<cfreturn result>
+</cffunction>
+
+<cffunction name="copyAccountPicture" access="private" returntype="void" output="false" hint="Copies a member's picture from Google into /images/photo/member/, as if they had uploaded it, so pages never load it from Google. Only Google's picture server, 2 MB at most, and it has to be a picture. A failure is logged and never stops the sign-in.">
+	<cfargument name="memberId" type="numeric" required="true">
+	<cfargument name="pictureUrl" type="string" required="true">
+	<cfargument name="providerLabel" type="string" required="true">
+	<cfset var source = trim(arguments.pictureUrl)>
+	<cfset var answer = {}>
+	<cfset var mime = "">
+	<cfset var extension = "">
+	<cfset var types = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif" }>
+	<cfset var folder = expandPath(application.baseUrl & "/images/photo/member/")>
+	<cfset var tempFile = "">
+	<cfset var fileName = "">
+	<cfset var onWindows = findNoCase("windows", server.os.name) gt 0>
+	<!--- Only Google's own picture server: the address comes from the service, but the blog never fetches anywhere else. --->
+	<cfif not reFindNoCase("^https://[a-z0-9-]+\.googleusercontent\.com/[^\s""'<>]{1,1000}$", source)>
+		<cfreturn>
+	</cfif>
+	<!--- Google sends a small one (=s96-c); ask for the same picture at 256 pixels. --->
+	<cfset source = reReplace(source, "=s[0-9]+-c$", "=s256-c")>
+	<cftry>
+		<cfhttp url="#source#" method="get" getAsBinary="yes" timeout="5" redirect="false" result="answer"></cfhttp>
+		<cfset mime = lCase(trim(listFirst(answer.mimeType ?: "", ";")))>
+		<cfset extension = structKeyExists(types, mime) ? types[mime] : "">
+		<cfif left(answer.statusCode ?: "", 3) neq "200" or not len(extension) or not isBinary(answer.fileContent) or len(answer.fileContent) gt 2 * 1024 * 1024>
+			<cflog file="galaxieMembers" type="warning" text="#arguments.providerLabel# picture not copied: #answer.statusCode ?: ''# #mime#">
+			<cfreturn>
+		</cfif>
+		<cfset tempFile = getTempDirectory() & "member-picture-" & createUUID() & "." & extension>
+		<cfset fileWrite(tempFile, answer.fileContent)>
+		<cfif extension neq "webp" and not isImageFile(tempFile)>
+			<cfset fileDelete(tempFile)>
+			<cflog file="galaxieMembers" type="warning" text="#arguments.providerLabel# picture not copied: not a picture">
+			<cfreturn>
+		</cfif>
+		<!--- The same folder, name and file permissions as a picture the member uploads in My account (ProxyController.cfc memberUploadPicture). --->
+		<cfif not directoryExists(folder)>
+			<cfset directoryCreate(folder)>
+			<cfif not onWindows><cfset fileSetAccessMode(folder, "755")></cfif>
+		</cfif>
+		<cfset fileName = "member-" & lCase(left(hash(createUUID() & rand("SHA1PRNG"), "SHA-256"), 16)) & "." & extension>
+		<cffile action="move" source="#tempFile#" destination="#folder##fileName#">
+		<cfif not onWindows><cfset fileSetAccessMode(folder & fileName, "644")></cfif>
+		<cfset setPicture(arguments.memberId, application.baseUrl & "/images/photo/member/" & fileName)>
+		<cfcatch type="any">
+			<cfif len(tempFile) and fileExists(tempFile)><cftry><cfset fileDelete(tempFile)><cfcatch type="any"></cfcatch></cftry></cfif>
+			<cflog file="galaxieMembers" type="warning" text="#arguments.providerLabel# picture not copied: #cfcatch.message#">
+		</cfcatch>
+	</cftry>
 </cffunction>
 
 <cffunction name="getLinkedAccounts" access="public" returntype="array" output="false" hint="The accounts a member signs in with besides the emailed link: [{ provider, email, created, lastUsed }].">
@@ -731,6 +787,9 @@
 		<!--- Their Google, Microsoft... sign-ins (2026-11-14). --->
 		<cfset ensureIdentityTable()>
 		<cfset queryExecute("DELETE FROM MemberIdentity WHERE BlogRef = :blogId AND MemberRef = :memberId", params)>
+		<!--- Their comments stay, but no longer show their picture (2026-11-15). --->
+		<cfset ensureCommentMemberTable()>
+		<cfset queryExecute("DELETE FROM CommentMember WHERE BlogRef = :blogId AND MemberRef = :memberId", params)>
 		<cfcatch type="any"></cfcatch>
 	</cftry>
 	<cftransaction>
@@ -1056,6 +1115,75 @@
 		postgre: "CREATE TABLE MemberPicture (MemberPictureId SERIAL PRIMARY KEY, BlogRef INT NOT NULL, MemberRef INT NOT NULL, Picture VARCHAR(500) NOT NULL, Updated TIMESTAMP NOT NULL)"
 	})>
 	<cfset variables.pictureTableReady = true>
+</cffunction>
+
+<!--- ********************************************************************************************************************
+	The member's picture on their comments (2026-11-15, owner). A comment shows a member's picture only when that member was
+	signed in when they posted it, with their own email: never matched by the email typed in the form, which anyone can type.
+	The link is its own small table (CommentMember), for the same reason as MemberPicture. Everyone else keeps Gravatar.
+********************************************************************************************************************* --->
+
+<cffunction name="ensureCommentMemberTable" access="private" returntype="void" output="false" hint="Creates the CommentMember table if it isn't there yet, once per application start.">
+	<cfset var updaterPath = "">
+	<cfset var updater = "">
+	<cfif structKeyExists(variables, "commentMemberTableReady")>
+		<cfreturn>
+	</cfif>
+	<cfset updaterPath = len(application.baseProxyUrl) ? application.baseComponentPath & ".common.cfc.DatabaseUpdater" : "common.cfc.DatabaseUpdater">
+	<cfset updater = createObject("component", updaterPath).init(application.rootDirectoryPath, application.blogIniPath)>
+	<cfif not len(application.databaseType ?: "")>
+		<cfset application.databaseType = getProfileString(application.blogIniPath, "default", "databaseType")>
+	</cfif>
+	<cfset updater.createTableIfMissing("CommentMember", {
+		sqlServer: "CREATE TABLE CommentMember (CommentMemberId INT IDENTITY(1,1) NOT NULL PRIMARY KEY, BlogRef INT NOT NULL, CommentRef INT NOT NULL, MemberRef INT NOT NULL, Created DATETIME NOT NULL)",
+		mySql: "CREATE TABLE CommentMember (CommentMemberId INT NOT NULL AUTO_INCREMENT PRIMARY KEY, BlogRef INT NOT NULL, CommentRef INT NOT NULL, MemberRef INT NOT NULL, Created DATETIME NOT NULL) DEFAULT CHARSET=utf8mb4",
+		postgre: "CREATE TABLE CommentMember (CommentMemberId SERIAL PRIMARY KEY, BlogRef INT NOT NULL, CommentRef INT NOT NULL, MemberRef INT NOT NULL, Created TIMESTAMP NOT NULL)"
+	})>
+	<cfset variables.commentMemberTableReady = true>
+</cffunction>
+
+<cffunction name="linkComment" access="public" returntype="void" output="false" hint="Notes that the signed-in member posted this comment, when the email on it is theirs, so it shows their picture. Never breaks posting a comment.">
+	<cfargument name="commentId" type="numeric" required="true">
+	<cfargument name="commenterEmail" type="string" required="true" hint="The email saved on the comment.">
+	<cfset var member = {}>
+	<cftry>
+		<cfset member = getCurrentMember()>
+		<cfif structIsEmpty(member) or arguments.commentId lte 0 or lCase(trim(arguments.commenterEmail)) neq lCase(trim(member.email))>
+			<cfreturn>
+		</cfif>
+		<cfset ensureCommentMemberTable()>
+		<cfset queryExecute("INSERT INTO CommentMember (BlogRef, CommentRef, MemberRef, Created) VALUES (:blogId, :commentId, :memberId, :now)",
+			{ blogId = { value = application.BlogDbObj.getBlogId(), cfsqltype = "cf_sql_integer" }, commentId = { value = arguments.commentId, cfsqltype = "cf_sql_integer" },
+			  memberId = { value = member.memberId, cfsqltype = "cf_sql_integer" }, now = { value = now(), cfsqltype = "cf_sql_timestamp" } })>
+		<cfcatch type="any"><cflog file="galaxieMembers" type="warning" text="A comment couldn't be linked to its member: #cfcatch.message#"></cfcatch>
+	</cftry>
+</cffunction>
+
+<cffunction name="getCommentPictures" access="public" returntype="struct" output="false" hint="{ commentId: picture address } for the comments posted by a signed-in member who has a picture (and isn't blocked). One query for a whole post. An empty struct when there are none or anything goes wrong.">
+	<cfargument name="commentIds" type="array" required="true">
+	<cfset var pictures = {}>
+	<cfset var rows = "">
+	<cfif not arrayLen(arguments.commentIds) or not isEnabled()>
+		<cfreturn pictures>
+	</cfif>
+	<cftry>
+		<cfset ensureCommentMemberTable()>
+		<cfset ensurePictureTable()>
+		<cfset rows = queryExecute("
+			SELECT cm.CommentRef, p.Picture
+			FROM CommentMember cm
+				INNER JOIN MemberPicture p ON p.MemberRef = cm.MemberRef AND p.BlogRef = cm.BlogRef
+				INNER JOIN BlogMember m ON m.MemberId = cm.MemberRef AND m.BlogRef = cm.BlogRef
+			WHERE cm.BlogRef = :blogId AND cm.CommentRef IN (:ids) AND (m.Status IS NULL OR m.Status <> 'blocked')
+			ORDER BY p.MemberPictureId",
+			{ blogId = { value = application.BlogDbObj.getBlogId(), cfsqltype = "cf_sql_integer" }, ids = { value = arrayToList(arguments.commentIds), cfsqltype = "cf_sql_integer", list = true } })>
+		<cfloop query="rows">
+			<cfset pictures[rows.CommentRef] = rows.Picture>
+		</cfloop>
+		<!--- A picture must never break a page. --->
+		<cfcatch type="any"><cfset pictures = {}></cfcatch>
+	</cftry>
+	<cfreturn pictures>
 </cffunction>
 
 <cffunction name="getPicture" access="public" returntype="string" output="false" hint="The web address of a member's picture, or '' when they haven't uploaded one.">
