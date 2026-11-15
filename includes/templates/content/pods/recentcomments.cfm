@@ -284,6 +284,14 @@ Other than setting the thisTemplate var, this logic is identical for most of the
 			</cfif><!---<cfif not getComments.recordCount>--->
 			<!--- Set a loop counter to mimic ColdFusion's currentRow --->
 			<cfparam name="recentCommentLoopCount" default="1">
+			<!--- Members' pictures (2026-11-15): a comment posted by a signed-in member shows their picture instead of Gravatar,
+			as on the post (postComments.cfm). One query for all of them. --->
+			<cfset recentCommentPictures = {}>
+			<cfif structKeyExists(application, "members") and arrayLen(getRecentComments)>
+				<cfset recentCommentIds = []>
+				<cfloop array="#getRecentComments#" index="oneRecentComment"><cfset arrayAppend(recentCommentIds, oneRecentComment["CommentId"])></cfloop>
+				<cfset recentCommentPictures = application.members.getCommentPictures(recentCommentIds)>
+			</cfif>
 			<!--- Loop through the array --->
 			<cfloop from="1" to="#arrayLen(getRecentComments)#" index="i">
 				<cfsilent>
@@ -330,7 +338,11 @@ Other than setting the thisTemplate var, this logic is identical for most of the
 					<!--- Create the comment link
 					See notes above the showComment function on index.cfm template for more information.  --->
 				<cftry>
+					<cfif structKeyExists(recentCommentPictures, commentId)>
+					<img src="#encodeForHtmlAttribute(recentCommentPictures[commentId])#" title="#commenterFullName#" alt="#commenterFullName#'s picture" border="0" class="avatar avatar-64 photo" height="64" width="64" align="left" style="padding: 5px; object-fit: cover;" />
+					<cfelse>
 					<img src="https://www.gravatar.com/avatar/#lcase(hash(lcase(commenterEmail)))#?s=64&amp;r=pg&amp;d=#application.blogHostUrl#/images/defaultAvatar.gif" title="#commenterFullName#'s Gravatar" alt="#commenterFullName#'s Gravatar" border="0" class="avatar avatar-64 photo" height="64" width="64" align="left" style="padding: 5px"  />
+					</cfif>
 					<cfcatch type="any">
 					</cfcatch>
 				</cftry>
