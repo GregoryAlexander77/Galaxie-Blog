@@ -52,7 +52,7 @@ become an administrator. The directory password is never sent to the page, only 
 			<label class="sioModeChoice"><input type="radio" name="sioMode" id="sioModeSimple" value="simple" class="k-radio"> Galaxie decides (simple)
 				<span class="k-form-hint">Give each person their Windows account in Users. They sign in with the role they have there.</span></label>
 			<label class="sioModeChoice"><input type="radio" name="sioMode" id="sioModeDirectory" value="directory" class="k-radio"> Directory groups decide (LDAP or Active Directory)
-				<span class="k-form-hint">For larger places: Galaxie reads each person's groups from your directory and gives the roles mapped below.</span></label>
+				<span class="k-form-hint">For larger places: Galaxie reads each person's groups from your directory and gives the roles mapped below. This is the advanced choice. Setting it up takes a working knowledge of your Active Directory or LDAP server: its address, where people and groups are kept, and an account that can read them. If you're not sure, ask your IT team or choose Galaxie decides.</span></label>
 		</td>
 	</tr>
 	<tr class="blockSpacer sioSimpleOnly"><td colspan="2" class="border #blockClass#"></td></tr>
@@ -190,6 +190,8 @@ become an administrator. The directory password is never sent to the page, only 
 			data: $.extend({ csrfToken: CSRF }, data || {}),
 			success: function (r) {
 				if (typeof r === "string") { try { r = JSON.parse(r); } catch (e) {} }
+				// The token stops matching once the person signs out (the session changes): ask them to sign in again (2026-11-14).
+				if (r === "Invalid token") { alert2("You've been signed out", "Please sign in again, then reopen Sign-in Options."); createLoginWindow(); return; }
 				done(r && typeof r === "object" ? r : { success: false, message: "Unexpected answer from the server." });
 			},
 			error: function (jqXHR) { if (jqXHR.status === 403) { createLoginWindow(); } else { done({ success: false, message: "The server could not be reached." }); } }

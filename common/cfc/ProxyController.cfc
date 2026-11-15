@@ -15980,9 +15980,14 @@
 		<cfset var response = { "success": false, "message": "" }>
 		<cfif not verifyCsrfToken(arguments.csrfToken)>
 			<cfset response = "Invalid token">
-		<cfelseif not isSignInAdministrator()>
+		<cfelseif not application.Udf.isLoggedIn()>
+			<!--- Signed out: a 403, so the window opens the sign-in box. --->
 			<cfheader statuscode="403">
-			<cfset response.message = "Only an Administrator can change how people sign in.">
+			<cfset response.message = "You've been signed out. Please sign in again.">
+		<cfelseif not isSignInAdministrator()>
+			<!--- Signed in without the Administrator role (eg. with Windows as an Editor): say why, rather than a 403 that
+			only opened the sign-in box and looked like nothing happened (2026-11-14). --->
+			<cfset response.message = "Only an Administrator can change how people sign in. Sign in with an Administrator's user name and password, then try again.">
 		<cfelse>
 			<cftry>
 				<cfset response["data"] = getWindowsSignIn().getSettings()>
@@ -16007,9 +16012,14 @@
 		<cfset var s = "">
 		<cfif not verifyCsrfToken(arguments.csrfToken)>
 			<cfset response = "Invalid token">
-		<cfelseif not isSignInAdministrator()>
+		<cfelseif not application.Udf.isLoggedIn()>
+			<!--- Signed out: a 403, so the window opens the sign-in box. --->
 			<cfheader statuscode="403">
-			<cfset response.message = "Only an Administrator can change how people sign in.">
+			<cfset response.message = "You've been signed out. Please sign in again.">
+		<cfelseif not isSignInAdministrator()>
+			<!--- Signed in without the Administrator role (eg. with Windows as an Editor): say why, rather than a 403 that
+			only opened the sign-in box and looked like nothing happened (2026-11-14). --->
+			<cfset response.message = "Only an Administrator can change how people sign in. Sign in with an Administrator's user name and password, then try again.">
 		<cfelseif not isJSON(arguments.settings) or not isStruct(deserializeJSON(arguments.settings))>
 			<cfset response.message = "The settings didn't arrive in the right form.">
 		<cfelse>
@@ -16031,9 +16041,14 @@
 		<cfset var response = { "success": false, "message": "" }>
 		<cfif not verifyCsrfToken(arguments.csrfToken)>
 			<cfset response = "Invalid token">
-		<cfelseif not isSignInAdministrator()>
+		<cfelseif not application.Udf.isLoggedIn()>
+			<!--- Signed out: a 403, so the window opens the sign-in box. --->
 			<cfheader statuscode="403">
-			<cfset response.message = "Only an Administrator can change how people sign in.">
+			<cfset response.message = "You've been signed out. Please sign in again.">
+		<cfelseif not isSignInAdministrator()>
+			<!--- Signed in without the Administrator role (eg. with Windows as an Editor): say why, rather than a 403 that
+			only opened the sign-in box and looked like nothing happened (2026-11-14). --->
+			<cfset response.message = "Only an Administrator can change how people sign in. Sign in with an Administrator's user name and password, then try again.">
 		<cfelse>
 			<cftry>
 				<cfset response["data"] = getWindowsSignIn().testLookup(left(trim(arguments.userName), 255))>
