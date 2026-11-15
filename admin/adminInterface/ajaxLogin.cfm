@@ -2,7 +2,7 @@
 	<cfset loginWindowsOn = false>
 	<cftry>
 		<cfif not structKeyExists(application, "signIn")><cfset application.signIn = createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".common.cfc.SignIn" : "common.cfc.SignIn").init()></cfif>
-		<cfset loginWindowsOn = application.signIn.getSetting("windowsEnabled", "0") eq "1" and len(application.signIn.getSetting("ldapServer"))>
+		<cfset loginWindowsOn = createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".common.cfc.WindowsSignIn" : "common.cfc.WindowsSignIn").init(application.signIn).isEnabled()>
 		<cfcatch type="any"></cfcatch>
 	</cftry>
 	<form id="ajaxLogin" name="ajaxLogin">
@@ -37,7 +37,7 @@
 	  <tr>
 		<td colspan="2" class="#blockClass#">
 			<button id="loginButton" name="loginButton" class="k-button k-primary" type="button">Submit</button>
-			<cfif loginWindowsOn><br><br>On your organization's network? <a href="#encodeForHtmlAttribute(application.baseUrl & '/signin/windows/')#">Sign in with your Windows account</a>.</cfif>
+			<cfif loginWindowsOn><span class="k-form-hint">On your organization's network?&nbsp;<a href="#encodeForHtmlAttribute(application.baseUrl & '/signin/windows/')#">Sign in with your Windows account</a>.</span></cfif>
 		</td>
 	  </tr>
 	<!--- Desktop --->
@@ -68,7 +68,7 @@
 	  <tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
 	  <tr>
 		<td class="#blockClass#"></td>
-		<td class="#blockClass#">On your organization's network? <a href="#encodeForHtmlAttribute(application.baseUrl & '/signin/windows/')#">Sign in with your Windows account</a>.</td>
+		<td class="#blockClass#"><span class="k-form-hint">On your organization's network?&nbsp;<a href="#encodeForHtmlAttribute(application.baseUrl & '/signin/windows/')#">Sign in with your Windows account</a>.</span></td>
 	  </tr>
 	  </cfif>
 	</cfif><!---<cfif session.isMobile>--->

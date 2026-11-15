@@ -13,9 +13,17 @@
 	  never by user name or email: a Windows "gregory" is not the local "gregory" until someone links them.
 	- Password sign-in is untouched, so a broken directory or IIS setting can't lock everyone out.
 
+	Two ways to decide who gets in (windowsMode, 2026-11-14):
+	- simple (the default for a new setup): Galaxie decides. An Administrator gives a user their Windows account in Users
+	  (a UserIdentity row), and that user signs in with the roles they have in Galaxie. Nothing but the domain to set up.
+	  Optionally (windowsAllowRequests) someone who isn't set up yet can ask for access: they type their name and email,
+	  get a user with NO roles, and the blog's email is told. A user with no roles is never signed in.
+	- directory: the person's directory groups decide their roles (everything below about LDAP).
+	A setup saved before the mode existed has a directory server, so it stays in directory mode.
+
 	Settings (SignIn.cfc getSetting, provider windows):
-	windowsEnabled, windowsDomain, windowsAllowGuest, ldapServer, ldapPort, ldapSecure, ldapBaseDn, ldapGroupBaseDn,
-	ldapUserAttribute, ldapBindUser, and the secret ldapBindPassword (SignIn.cfc getSecret).
+	windowsEnabled, windowsDomain, windowsMode, windowsAllowRequests, windowsAllowGuest, ldapServer, ldapPort, ldapSecure,
+	ldapBaseDn, ldapGroupBaseDn, ldapUserAttribute, ldapBindUser, and the secret ldapBindPassword (SignIn.cfc getSecret).
 --->
 
 	<cfset variables.provider = "windows">
@@ -26,14 +34,31 @@
 		<cfreturn this>
 	</cffunction>
 
+	<cffunction name="getMode" access="public" returntype="string" output="false" hint="simple (Galaxie decides) or directory (directory groups decide). A setup saved before the choice existed has a directory server, so it stays directory.">
+		<cfset var mode = variables.signIn.getSetting("windowsMode")>
+		<cfif mode eq "simple" or mode eq "directory">
+			<cfreturn mode>
+		</cfif>
+		<cfreturn len(variables.signIn.getSetting("ldapServer")) ? "directory" : "simple">
+	</cffunction>
+
 	<cffunction name="isEnabled" access="public" returntype="boolean" output="false">
-		<cfreturn variables.signIn.getSetting("windowsEnabled", "0") eq "1" and len(variables.signIn.getSetting("ldapServer"))>
+		<cfif variables.signIn.getSetting("windowsEnabled", "0") neq "1" or not len(trim(variables.signIn.getSetting("windowsDomain")))>
+			<cfreturn false>
+		</cfif>
+		<cfreturn getMode() eq "simple" or len(variables.signIn.getSetting("ldapServer")) gt 0>
+	</cffunction>
+
+	<cffunction name="allowsRequests" access="public" returntype="boolean" output="false" hint="Simple mode only: whether someone who isn't set up yet may ask for access.">
+		<cfreturn getMode() eq "simple" and variables.signIn.getSetting("windowsAllowRequests", "0") eq "1">
 	</cffunction>
 
 	<cffunction name="getSettings" access="public" returntype="struct" output="false" hint="The settings for the admin's Sign-in window. The directory password is never sent back: only whether one is saved.">
 		<cfreturn {
 			"windowsEnabled": variables.signIn.getSetting("windowsEnabled", "0") eq "1",
 			"windowsDomain": variables.signIn.getSetting("windowsDomain"),
+			"windowsMode": getMode(),
+			"windowsAllowRequests": variables.signIn.getSetting("windowsAllowRequests", "0") eq "1",
 			"windowsAllowGuest": variables.signIn.getSetting("windowsAllowGuest", "0") eq "1",
 			"ldapServer": variables.signIn.getSetting("ldapServer"),
 			"ldapPort": variables.signIn.getSetting("ldapPort", "636"),
@@ -56,7 +81,10 @@
 				<cfset variables.signIn.setSetting(name, left(trim(s[name]), 500))>
 			</cfif>
 		</cfloop>
-		<cfloop list="windowsEnabled,windowsAllowGuest,ldapSecure" index="name">
+		<cfif structKeyExists(s, "windowsMode") and (s.windowsMode eq "simple" or s.windowsMode eq "directory")>
+			<cfset variables.signIn.setSetting("windowsMode", s.windowsMode)>
+		</cfif>
+		<cfloop list="windowsEnabled,windowsAllowRequests,windowsAllowGuest,ldapSecure" index="name">
 			<cfif structKeyExists(s, name)>
 				<cfset variables.signIn.setSetting(name, (isBoolean(s[name]) and s[name]) ? "1" : "0")>
 			</cfif>
@@ -92,6 +120,23 @@
 			<cfreturn false>
 		</cfif>
 		<cfreturn arguments.domain eq wanted or listFirst(arguments.domain, ".") eq wanted or arguments.domain eq listFirst(wanted, ".")>
+	</cffunction>
+
+	<cffunction name="accountSubject" access="public" returntype="struct" output="false" hint="Turns a Windows account typed by an administrator (DOMAIN\user or user@domain) into the form it is stored in, the same one a sign-in finds: { ok, subject, message }. Only accounts in the blog's domain are accepted.">
+		<cfargument name="account" type="string" required="true">
+		<cfset var name = parseWindowsName(arguments.account)>
+		<cfif not len(name.user)>
+			<cfreturn { "ok": false, "subject": "", "message": "Type the Windows account as DOMAIN\name, eg. " & uCase(variables.signIn.getSetting("windowsDomain", "NETID")) & "\jsmith." }>
+		</cfif>
+		<cfif not domainMatches(name.domain)>
+			<cfreturn { "ok": false, "subject": "", "message": "The Windows account must be in the domain set in Sign-in Options (" & variables.signIn.getSetting("windowsDomain") & ")." }>
+		</cfif>
+		<cfreturn { "ok": true, "subject": subjectFor(name.user), "message": "" }>
+	</cffunction>
+
+	<cffunction name="subjectFor" access="private" returntype="string" output="false" hint="How a Windows account is stored in UserIdentity: the configured domain, a backslash and the user name, in lower case. Both modes use it, so they find the same link.">
+		<cfargument name="user" type="string" required="true">
+		<cfreturn lCase(trim(variables.signIn.getSetting("windowsDomain")) & "\" & trim(arguments.user))>
 	</cffunction>
 
 	<cffunction name="escapeFilterValue" access="public" returntype="string" output="false" hint="A value made safe to put inside an LDAP search filter (RFC 4515), so a name like *)(uid=* can't change the search.">
@@ -192,9 +237,13 @@
 			<cfset result.message = "Your Windows account (" & name.domain & ") isn't in the domain this blog is set up for.">
 			<cfreturn result>
 		</cfif>
+		<cfif getMode() eq "simple">
+			<cfreturn signInSimple(name.user, arguments.ipAddress, arguments.httpUserAgent)>
+		</cfif>
 		<cfset person = lookupUser(name.user)>
 		<cfif not person.found>
-			<cfset result.message = person.message>
+			<!--- The person signing in gets the plain reason, without the server's address or error (2026-11-14). The admin's Test shows the detail. --->
+			<cfset result.message = find("The directory couldn't be reached", person.message) eq 1 ? "The directory couldn't be reached. Please try again later, or ask the blog's administrator." : person.message>
 			<cfreturn result>
 		</cfif>
 		<cfset roleIds = rolesForGroups(person.groups)>
@@ -213,7 +262,7 @@
 		<!--- The identity is the domain and user name, so the same user name in another domain is a different person. The
 		domain is always the one in the settings (domainMatches checked it above), so TEST\jsmith and jsmith@test.local, the same
 		person written two ways, are one identity. --->
-		<cfset subject = lCase(trim(variables.signIn.getSetting("windowsDomain")) & "\" & name.user)>
+		<cfset subject = subjectFor(name.user)>
 		<cfset userId = variables.signIn.findUserIdByIdentity(variables.provider, subject)>
 		<cfif userId>
 			<cfset user = entityLoadByPK("Users", userId)>
@@ -236,6 +285,117 @@
 		<cfset variables.signIn.startSession(user.getUserName(), variables.provider)>
 		<cfset result.success = true>
 		<cfreturn result>
+	</cffunction>
+
+	<cffunction name="signInSimple" access="private" returntype="struct" output="false" hint="Simple mode: the user an Administrator gave this Windows account signs in with their own Galaxie roles. Returns { success, message, canRequest }: canRequest when nobody has the account and new people may ask for access.">
+		<cfargument name="user" type="string" required="true">
+		<cfargument name="ipAddress" type="string" required="false" default="">
+		<cfargument name="httpUserAgent" type="string" required="false" default="">
+		<cfset var result = { "success": false, "message": "", "canRequest": false }>
+		<cfset var subject = subjectFor(arguments.user)>
+		<cfset var userId = variables.signIn.findUserIdByIdentity(variables.provider, subject)>
+		<cfset var account = "">
+		<cfif not userId>
+			<cfif allowsRequests()>
+				<cfset result.canRequest = true>
+				<cfset result.message = "This is the first time you've signed in here.">
+			<cfelse>
+				<cfset result.message = "Your Windows account isn't set up on this blog. Please ask the blog's administrator.">
+			</cfif>
+			<cfreturn result>
+		</cfif>
+		<cfset account = entityLoadByPK("Users", userId)>
+		<cfif isNull(account) or not account.getActive()>
+			<cfset result.message = "Your Galaxie account has been turned off. Please ask the blog's administrator.">
+			<cfreturn result>
+		</cfif>
+		<!--- No roles: someone who asked for access and is still waiting, or an account nobody finished setting up. --->
+		<cfif not len(application.blog.getUserBlogRoles(account.getUserName(), "roleList"))>
+			<cfset result.message = "Your access is waiting for the blog's administrator. You'll be able to sign in once they've given you a role.">
+			<cfreturn result>
+		</cfif>
+		<cfset variables.signIn.linkIdentity(userId, variables.provider, subject, account.getEmail() ?: "")>
+		<cftransaction>
+			<cfset account.setLastLogin(application.blog.blogNow())>
+			<cfset entitySave(account)>
+		</cftransaction>
+		<cfset application.blog.saveAdminLog(userId, arguments.ipAddress, arguments.httpUserAgent)>
+		<cfset variables.signIn.startSession(account.getUserName(), variables.provider)>
+		<cfset result.success = true>
+		<cfreturn result>
+	</cffunction>
+
+	<cffunction name="requestAccess" access="public" returntype="struct" output="false" hint="Simple mode, when new people may ask: makes a user with NO roles for this Windows account, with the name and email they typed, and tells the blog's email. They can't sign in until an Administrator gives them a role. Returns { success, message }.">
+		<cfargument name="rawName" type="string" required="true" hint="The name IIS passed in (DOMAIN\user), never anything the visitor typed.">
+		<cfargument name="firstName" type="string" required="true">
+		<cfargument name="lastName" type="string" required="true">
+		<cfargument name="email" type="string" required="true">
+		<cfset var result = { "success": false, "message": "" }>
+		<cfset var name = parseWindowsName(arguments.rawName)>
+		<cfset var subject = "">
+		<cfset var userId = 0>
+		<cfset var givenFirst = left(trim(arguments.firstName), 125)>
+		<cfset var givenLast = left(trim(arguments.lastName), 125)>
+		<cfset var givenEmail = left(trim(arguments.email), 255)>
+		<cfif not isEnabled() or not allowsRequests() or not len(name.user) or not domainMatches(name.domain)>
+			<cfset result.message = "Asking for access isn't turned on for this blog.">
+			<cfreturn result>
+		</cfif>
+		<cfif not len(givenFirst) or not len(givenLast) or not isValid("email", givenEmail)>
+			<cfset result.message = "Please fill in your first name, last name and a valid email address.">
+			<cfreturn result>
+		</cfif>
+		<cfset subject = subjectFor(name.user)>
+		<cflock name="galaxieWindowsRequest_#application.applicationName#" type="exclusive" timeout="30">
+			<!--- One request per Windows account: asking again doesn't make another user. --->
+			<cfif variables.signIn.findUserIdByIdentity(variables.provider, subject)>
+				<cfset result.success = true>
+				<cfset result.message = "You've already asked. Your access is waiting for the blog's administrator.">
+				<cfreturn result>
+			</cfif>
+			<cfset userId = variables.signIn.createOutsideUser(name.user, givenFirst & " " & givenLast, givenFirst, givenLast, givenEmail)>
+			<cfset variables.signIn.setUserRoles(userId, [])>
+			<cfset variables.signIn.linkIdentity(userId, variables.provider, subject, givenEmail)>
+		</cflock>
+		<cftry>
+			<cfset emailAccessRequest(subject, givenFirst & " " & givenLast, givenEmail)>
+			<cfcatch type="any">
+				<!--- The request is saved either way; the administrator also sees the new user, with no role, in Users. --->
+			</cfcatch>
+		</cftry>
+		<cfset result.success = true>
+		<cfset result.message = "Thanks. The blog's administrator has been told. You'll be able to sign in once they've given you access.">
+		<cfreturn result>
+	</cffunction>
+
+	<cffunction name="emailAccessRequest" access="private" returntype="void" output="false" hint="Tells the blog's own email address that someone asked for access. Nothing in it grants access: the administrator gives a role in Users.">
+		<cfargument name="subject" type="string" required="true">
+		<cfargument name="fullName" type="string" required="true">
+		<cfargument name="email" type="string" required="true">
+		<cfset var to = trim(application.BlogDbObj.getBlogEmail() ?: "")>
+		<cfset var body = "">
+		<cfset var emailBody = "">
+		<cfif not isValid("email", to)>
+			<cfreturn>
+		</cfif>
+		<cfsavecontent variable="body"><cfoutput>
+			<p>Someone signed in with their Windows account and asked for access to the administrative site.</p>
+			<table cellpadding="5" cellspacing="5" border="0" align="left">
+				<tr><td align="right" valign="top">Windows account:</td><td align="left">#encodeForHtml(uCase(listFirst(arguments.subject, "\")) & "\" & listLast(arguments.subject, "\"))#</td></tr>
+				<tr><td align="right" valign="top">Name they gave:</td><td align="left">#encodeForHtml(arguments.fullName)#</td></tr>
+				<tr><td align="right" valign="top">Email they gave:</td><td align="left">#encodeForHtml(arguments.email)#</td></tr>
+			</table>
+			<p style="clear: both;">To let them in, sign in to the administrative site, open Users, find them and give them a role. They have no role until you do, so they can't get in. To turn them away, delete the user.</p>
+		</cfoutput></cfsavecontent>
+		<cfinvoke component="#createObject('component', application.rendererComponentPath)#" method="renderEmail" returnvariable="emailBody">
+			<cfinvokeargument name="email" value="#to#">
+			<cfinvokeargument name="emailTitle" value="Access requested">
+			<cfinvokeargument name="emailDesc" value="#arguments.fullName# asked for access to #application.BlogDbObj.getBlogTitle()#">
+			<cfinvokeargument name="emailBody" value="#body#">
+			<cfinvokeargument name="callToActionText" value="">
+			<cfinvokeargument name="callToActionLink" value="">
+		</cfinvoke>
+		<cfset createObject("component", application.utilsComponentPath).mail(to = to, subject = "Access requested - #application.BlogDbObj.getBlogTitle()#", body = emailBody)>
 	</cffunction>
 
 	<cffunction name="testLookup" access="public" returntype="struct" output="false" hint="For the admin's Test connection button: looks up one user name and shows what Windows sign-in would do with it, without signing anyone in.">

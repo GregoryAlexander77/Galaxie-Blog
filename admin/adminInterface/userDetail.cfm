@@ -25,6 +25,7 @@
 	<cfparam name="securityAnswer2" default="">
 	<cfparam name="securityAnswer3" default="">
 	<cfparam name="roles" default="">
+	<cfparam name="securityAnswersRequired" default="true">
 	
 	<!--- The URL.otherArgs specifies whether this is an edit, or an insert. When editing, the URL.optArgs should be the User.UserId. --->
 	<!--- Get the current role for this user (if they already exist) --->
@@ -92,6 +93,11 @@
 		<cfset securityAnswer1 = userDetails[1]["SecurityAnswer1"]>
 		<cfset securityAnswer2 = userDetails[1]["SecurityAnswer2"]>
 		<cfset securityAnswer3 = userDetails[1]["SecurityAnswer3"]>
+		<!--- A user made by Windows sign-in (2026-11-14) has no password to recover, so it has no security answers. They aren't
+		required for that user here, or nobody could save them (eg. to give them a role). --->
+		<cfif left(password, 9) eq "!outside:">
+			<cfset securityAnswersRequired = false>
+		</cfif>
 		<!--- Get roles and capabilities --->
 		<!--- Get the list of roles (a user should only be one role at in V2). We can either extract a roleId list, or a role list. Here, we want to get the actual role name (roleList) --->
 		<cfset currentUserRole = application.blog.getUserBlogRoles(userName, 'roleList')>
@@ -103,7 +109,24 @@
 		<cfset currentUserCapabilityIdList = application.blog.getCapabilitiesByRole(currentUserRole, 'capabilityIdList')>
 		<!--- And get the capabily HQL object. Here we need both the id and the name so we are getting the HQL data. --->
 		<cfset currentUserCapabilityObject = application.blog.getCapabilitiesByRole(currentUserRole, 'HQL')>
-			
+
+		<!--- The user's Windows account (Sign-in Options, 2026-11-14): only an Administrator sees or changes it, and only while
+		Windows sign-in is on. It is saved with the rest of the form (ProxyController.cfc saveUser, windowsAccount). --->
+		<cfset showWindowsAccount = false>
+		<cfset windowsAccount = "">
+		<cfif detailAction eq 'update' and listFindNoCase(session.roles ?: "", "Administrator")>
+			<cftry>
+				<cfif not structKeyExists(application, "signIn")><cfset application.signIn = createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".common.cfc.SignIn" : "common.cfc.SignIn").init()></cfif>
+				<cfset showWindowsAccount = createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".common.cfc.WindowsSignIn" : "common.cfc.WindowsSignIn").init(application.signIn).isEnabled()>
+				<cfif showWindowsAccount>
+					<cfset windowsAccount = application.signIn.getUserIdentity(val(userId), "windows")>
+					<!--- Stored as orion\gregory; shown the way people write it, ORION\gregory. --->
+					<cfif len(windowsAccount)><cfset windowsAccount = uCase(listFirst(windowsAccount, "\")) & "\" & listRest(windowsAccount, "\")></cfif>
+				</cfif>
+				<cfcatch type="any"><cfset showWindowsAccount = false></cfcatch>
+			</cftry>
+		</cfif>
+
 		<!---********************* Generic image upload editor *********************--->
 		<!--- Set the common vars for tinymce. ---> 
 		<cfsilent>
@@ -486,7 +509,12 @@
 					<!--- The new role and desc will be sent after the user types in the new role when the default capabilities have been changed. --->
 					newRole: $("#newRole").val(),
 					newRoleDesc: $("#newRoleDesc").val(),
-					capabilities: capabilityDropdown.toString()
+					capabilities: capabilityDropdown.toString(),
+				<cfif showWindowsAccount>
+					<!--- Only sent when the field is shown (an Administrator, Windows sign-in on). --->
+					windowsAccount: $.trim($("#windowsAccount").val()),
+					windowsUserId: <cfoutput>#val(userId)#</cfoutput>,
+				</cfif>
 				</cfif><!---<cfif detailAction eq 'update'>--->
 				},
 				dataType: "json",
@@ -547,7 +575,7 @@
 				<!--- Close the please wait dialog --->
 				kendo.ui.ExtWaitDialog.hide();
 				<!--- Display the errors --->
-				$.when(kendo.ui.ExtAlertDialog.show({ title: "Error saving user", message: response.errorMessage, icon: "k-ext-warning", width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>", height: "325px" }) // or k-ext-error, k-ext-question
+				$.when(kendo.ui.ExtAlertDialog.show({ title: "Error saving user", message: response.errorMessage, icon: "k-ext-warning", width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>", height: "225px" }) // or k-ext-error, k-ext-question
 				).done(function () {
 					<!--- Do nothing --->
 				});
@@ -1220,7 +1248,7 @@
 	   </tr>
 	   <tr>
 		<td class="<cfoutput>#thisContentClass#</cfoutput>" colspan="2">
-			<input type="text" id="securityAnswer1" name="securityAnswer1" value="<cfoutput>#securityAnswer1#</cfoutput>" class="k-textbox" required validationMessage="Name of favorite pet is required" style="width:95%" />
+			<input type="text" id="securityAnswer1" name="securityAnswer1" value="<cfoutput>#securityAnswer1#</cfoutput>" class="k-textbox"<cfif securityAnswersRequired> required</cfif> validationMessage="Name of favorite pet is required" style="width:95%" />
 		</td>
 	  </tr>
 	<cfelse><!---<cfif session.isMobile>--->
@@ -1229,7 +1257,7 @@
 			<label for="securityAnswer1">What is the name of your favorite pet?</label>
 		</td>
 		<td align="left" class="<cfoutput>#thisContentClass#</cfoutput>" height="30px">
-			<input type="text" id="securityAnswer1" name="securityAnswer1" value="<cfoutput>#securityAnswer1#</cfoutput>" class="k-textbox" required validationMessage="Name of favorite pet is required" style="width:66%" /> 
+			<input type="text" id="securityAnswer1" name="securityAnswer1" value="<cfoutput>#securityAnswer1#</cfoutput>" class="k-textbox"<cfif securityAnswersRequired> required</cfif> validationMessage="Name of favorite pet is required" style="width:66%" /> 
 		</td>
 	  </tr>
 	</cfif><!---<cfif session.isMobile>--->
@@ -1254,7 +1282,7 @@
 	   </tr>
 	   <tr>
 		<td class="<cfoutput>#thisContentClass#</cfoutput>" colspan="2">
-			<input id="securityAnswer2" name="securityAnswer2" type="text" value="<cfoutput>#securityAnswer2#</cfoutput>" class="k-textbox" required validationMessage="Name of favorite friend is required" style="width: 95%"/> 
+			<input id="securityAnswer2" name="securityAnswer2" type="text" value="<cfoutput>#securityAnswer2#</cfoutput>" class="k-textbox"<cfif securityAnswersRequired> required</cfif> validationMessage="Name of favorite friend is required" style="width: 95%"/> 
 		</td>
 
 	  </tr>
@@ -1264,7 +1292,7 @@
 			<label for="securityAnswer2">What is the name of your favorite childhood friend?</label>
 		</td>
 		<td align="left" class="<cfoutput>#thisContentClass#</cfoutput>">
-			<input id="securityAnswer2" name="securityAnswer2" type="text" value="<cfoutput>#securityAnswer2#</cfoutput>" class="k-textbox" required validationMessage="Name of favorite friend is required" style="width: 66%"/> 
+			<input id="securityAnswer2" name="securityAnswer2" type="text" value="<cfoutput>#securityAnswer2#</cfoutput>" class="k-textbox"<cfif securityAnswersRequired> required</cfif> validationMessage="Name of favorite friend is required" style="width: 66%"/> 
 		</td>
 	  </tr>
 	</cfif><!---<cfif session.isMobile>--->
@@ -1289,7 +1317,7 @@
 	   </tr>
 	   <tr>
 		<td class="<cfoutput>#thisContentClass#</cfoutput>" colspan="2">
-			<input id="securityAnswer3" name="securityAnswer3" type="text" value="<cfoutput>#securityAnswer3#</cfoutput>" class="k-textbox" required validationMessage="Name of favorite place is required" class="k-texbox" style="width: 95%" />  
+			<input id="securityAnswer3" name="securityAnswer3" type="text" value="<cfoutput>#securityAnswer3#</cfoutput>" class="k-textbox"<cfif securityAnswersRequired> required</cfif> validationMessage="Name of favorite place is required" class="k-texbox" style="width: 95%" />  
 		</td>
 	  </tr>
 	<cfelse><!---<cfif session.isMobile>--->
@@ -1298,7 +1326,7 @@
 			<label for="securityAnswer3">What is your favorite place?</label>
 		</td>
 		<td align="left" class="<cfoutput>#thisContentClass#</cfoutput>">
-			<input id="securityAnswer3" name="securityAnswer3" type="text" value="<cfoutput>#securityAnswer3#</cfoutput>" class="k-textbox" required validationMessage="Name of favorite place is required" class="k-texbox" style="width: 66%" /> 
+			<input id="securityAnswer3" name="securityAnswer3" type="text" value="<cfoutput>#securityAnswer3#</cfoutput>" class="k-textbox"<cfif securityAnswersRequired> required</cfif> validationMessage="Name of favorite place is required" class="k-texbox" style="width: 66%" /> 
 		</td>
 	  </tr>
 	</cfif><!---<cfif session.isMobile>--->
@@ -1347,10 +1375,50 @@
 			<label for="role">Roles</label>
 		</td>
 		<td align="left" class="<cfoutput>#thisContentClass#</cfoutput>">
-			<select id="roleDropdown" name="roleDropdown" required validationMessage="Role is required" style="width: 45%; font-weight: 300;"></select>   
+			<select id="roleDropdown" name="roleDropdown" required validationMessage="Role is required" style="width: 45%; font-weight: 300;"></select>
 		</td>
 	  </tr>
 	</cfif><!---<cfif session.isMobile>--->
+	<cfif showWindowsAccount>
+	  <!--- Windows account (2026-11-14): who signs in as this user with Windows sign-in. --->
+	  <tr height="2px">
+		  <td align="left" valign="top" colspan="2" class="border <cfoutput>#thisContentClass#</cfoutput>"></td>
+	  </tr>
+	  <tr>
+		<td colspan="2" class="<cfoutput>#thisContentClass#</cfoutput>">
+			The Windows account that signs in as this user, eg. DOMAIN\jsmith. Leave it empty if they don't use Windows sign-in.
+		</td>
+	  </tr>
+	  <cfif len(windowsAccount) and not len(currentUserRole)>
+	  <!--- Its own row, so it doesn't crowd the line above (owner 11-14). --->
+	  <tr height="2px">
+		  <td align="left" valign="top" colspan="2" class="border <cfoutput>#thisContentClass#</cfoutput>"></td>
+	  </tr>
+	  <tr>
+		<td colspan="2" class="<cfoutput>#thisContentClass#</cfoutput>">
+			<strong>This person asked for access with Windows.</strong> Give them a role to let them in, or delete the user to turn them away.
+		</td>
+	  </tr>
+	  </cfif>
+	  <tr height="2px">
+		  <td align="left" valign="top" colspan="2" class="border <cfoutput>#thisContentClass#</cfoutput>"></td>
+	  </tr>
+	  <tr valign="middle" height="30px">
+		<cfif session.isMobile>
+		<td class="<cfoutput>#thisContentClass#</cfoutput>" colspan="2">
+			<label for="windowsAccount">Windows account</label><br>
+			<input type="text" id="windowsAccount" name="windowsAccount" value="<cfoutput>#encodeForHtmlAttribute(windowsAccount)#</cfoutput>" maxlength="255" autocomplete="off" class="k-textbox" style="width: 95%">
+		</td>
+		<cfelse>
+		<td align="right" valign="middle" class="<cfoutput>#thisContentClass#</cfoutput>" style="width: 20%">
+			<label for="windowsAccount">Windows account</label>
+		</td>
+		<td align="left" class="<cfoutput>#thisContentClass#</cfoutput>">
+			<input type="text" id="windowsAccount" name="windowsAccount" value="<cfoutput>#encodeForHtmlAttribute(windowsAccount)#</cfoutput>" maxlength="255" autocomplete="off" class="k-textbox" style="width: 45%">
+		</td>
+		</cfif>
+	  </tr>
+	</cfif><!---<cfif showWindowsAccount>--->
 	  <!-- Border -->
 	  <tr height="2px">
 		  <td align="left" valign="top" colspan="<cfoutput>#thisColSpan#</cfoutput>" class="<cfoutput>#thisContentClass#</cfoutput>"></td>

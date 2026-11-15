@@ -6928,6 +6928,11 @@
 		<cfargument name="capabilities" type="any" default="" required="false">
 		<!--- Unused argument needed after CF update in June of 2025 --->
 		<cfargument name="roleId" type="string" required="false">
+		<!--- The user's Windows account (2026-11-14). Only sent by an Administrator's user window while Windows sign-in is on. --->
+		<cfargument name="windowsAccount" type="string" required="false">
+		<cfargument name="windowsUserId" type="string" required="false" default="">
+		<cfset var windowsSubject = "">
+		<cfset var saveWindowsAccount = false>
 			
 		<cfparam name="error" type="boolean" default="false">
 		<cfparam name="errorMessage" type="string" default="">
@@ -7035,6 +7040,24 @@
 				<cfset error = true>
 				<cfset errorMessage = errorMessage & "<li>Capabilities are required</li>">
 			</cfif>
+			<!--- The Windows account: checked before anything is saved, and only an Administrator may change it. --->
+			<cfif action eq 'update' and structKeyExists(arguments, "windowsAccount") and isSignInAdministrator() and val(arguments.windowsUserId)>
+				<cfset saveWindowsAccount = true>
+				<cfif len(trim(arguments.windowsAccount))>
+					<cfset local.account = getWindowsSignIn().accountSubject(trim(arguments.windowsAccount))>
+					<cfif local.account.ok>
+						<cfset windowsSubject = local.account.subject>
+						<cfset local.ownerId = application.signIn.findUserIdByIdentity("windows", windowsSubject)>
+						<cfif local.ownerId and local.ownerId neq val(arguments.windowsUserId)>
+							<cfset error = true>
+							<cfset errorMessage = errorMessage & "<li>" & encodeForHtml(application.signIn.setUserIdentity(val(arguments.windowsUserId), "windows", windowsSubject)) & "</li>">
+						</cfif>
+					<cfelse>
+						<cfset error = true>
+						<cfset errorMessage = errorMessage & "<li>" & encodeForHtml(local.account.message) & "</li>">
+					</cfif>
+				</cfif>
+			</cfif>
 			<!--- This is only required when the user is setting up the blog --->
 			<cfif action eq 'updateProfile' and not len(securityAnswer1)>
 				<cfset error = true>
@@ -7083,6 +7106,9 @@
 						<cfinvokeargument name="capabilities" value="#arguments.capabilities#">
 					</cfif><!---<cfif action neq 'updateProfile'>--->
 				</cfinvoke>
+				<cfif saveWindowsAccount>
+					<cfset application.signIn.setUserIdentity(val(arguments.windowsUserId), "windows", windowsSubject)>
+				</cfif>
 				<!--- Set the success response --->
 				<cfset response[ "success" ] = true />
 			</cfif><!---<cfif not error>--->

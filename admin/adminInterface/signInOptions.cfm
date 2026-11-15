@@ -1,5 +1,6 @@
 <!--- Sign-in Options (window 127, 2026-11-13, Sign-in options step 2). Windows sign-in: people IIS has signed in with their Windows
-account are looked up in the directory and get the roles their groups map to (common/cfc/WindowsSignIn.cfc, signin/windows/index.cfm).
+account get in either as the Galaxie user an Administrator gave that account (Simple, the default, 2026-11-14), or with the roles their
+directory groups map to (Directory groups) (common/cfc/WindowsSignIn.cfc, signin/windows/index.cfm).
 Administrators only, here and in ProxyController.cfc (getSignInOptions, saveSignInOptions, testWindowsSignIn): these settings decide who can
 become an administrator. The directory password is never sent to the page, only whether one is saved. --->
 <cfsilent>
@@ -17,18 +18,20 @@ become an administrator. The directory password is never sent to the page, only 
 	.sioEmpty { padding: 4px 0; opacity: .8; }
 	.sioResult { margin-top: 8px; line-height: 1.5; }
 	.sioResult ul { margin: 4px 0 0 18px; padding: 0; }
+	.sioModeChoice { display: block; margin: 2px 0 8px; }
+	.sioModeChoice .k-form-hint { display: block; margin-left: 24px; }
 </style>
 <cfoutput>
 <form id="signInOptionsForm" action="##" method="post" onsubmit="return false;">
 <table align="center" class="k-content adminBlocks" width="100%" cellpadding="5" cellspacing="0" border="0" style="table-layout: fixed">
 	<colgroup><col style="width: 20%"><col></colgroup>
+	<tbody>
 	<tr><td colspan="2" class="#blockClass#"><h4 class="adminBlockHeading">Windows sign-in</h4></td></tr>
 	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
 	<tr><td colspan="2" class="#blockClass#">
-		People on your Windows network can sign in to the administrative site with their Windows account, without a password. Galaxie looks
-		them up in your directory and gives them the roles their groups are mapped to below. Signing in with a user name and password always
-		keeps working, so a directory problem can't lock you out. The web server needs one setting too: Windows Authentication on the
-		<strong>signin/windows</strong> folder (see the docs).
+		People on your Windows network can sign in to the administrative site with their Windows account, without a password. Signing in
+		with a user name and password always keeps working, so a Windows problem can't lock you out. The web server needs one setting too:
+		Windows Authentication on the <strong>signin/windows</strong> folder (see the docs).
 	</td></tr>
 	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
 	<tr>
@@ -44,9 +47,26 @@ become an administrator. The directory password is never sent to the page, only 
 	</tr>
 	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
 	<tr>
+		<td class="#blockClass#" align="right" valign="top">Who gets in:</td>
+		<td class="#blockClass#">
+			<label class="sioModeChoice"><input type="radio" name="sioMode" id="sioModeSimple" value="simple" class="k-radio"> Galaxie decides (simple)
+				<span class="k-form-hint">Give each person their Windows account in Users. They sign in with the role they have there.</span></label>
+			<label class="sioModeChoice"><input type="radio" name="sioMode" id="sioModeDirectory" value="directory" class="k-radio"> Directory groups decide (LDAP or Active Directory)
+				<span class="k-form-hint">For larger places: Galaxie reads each person's groups from your directory and gives the roles mapped below.</span></label>
+		</td>
+	</tr>
+	<tr class="blockSpacer sioSimpleOnly"><td colspan="2" class="border #blockClass#"></td></tr>
+	<tr class="sioSimpleOnly">
+		<td class="#blockClass#" align="right"><label for="sioRequests">New people:</label></td>
+		<td class="#blockClass#"><input type="checkbox" id="sioRequests" class="k-checkbox"> <label for="sioRequests">Let people who aren't set up yet ask for access. They type their name and email the first time, the blog's email is told, and they get in once you give them a role in Users.</label></td>
+	</tr>
+	<tr class="blockSpacer sioDirectoryOnly"><td colspan="2" class="border #blockClass#"></td></tr>
+	<tr class="sioDirectoryOnly">
 		<td class="#blockClass#" align="right"><label for="sioGuest">Everyone else:</label></td>
 		<td class="#blockClass#"><input type="checkbox" id="sioGuest" class="k-checkbox"> <label for="sioGuest">Let anyone in the domain sign in as a Guest, even when none of their groups is mapped</label></td>
 	</tr>
+	</tbody>
+	<tbody class="sioDirectoryOnly">
 
 	<tr class="blockSpacer"><td colspan="2" class="#blockClass#"></td></tr>
 	<cfset blockClass = HtmlUtilsObj.getKendoClass(blockClass)>
@@ -144,6 +164,8 @@ become an administrator. The directory password is never sent to the page, only 
 			<div class="sioResult" id="sioResult"></div>
 		</td>
 	</tr>
+	</tbody>
+	<tbody>
 
 	<tr class="blockSpacer"><td colspan="2" class="#blockClass#"></td></tr>
 	<cfset blockClass = HtmlUtilsObj.getKendoClass(blockClass)>
@@ -152,6 +174,7 @@ become an administrator. The directory password is never sent to the page, only 
 		<td class="#blockClass#"></td>
 		<td class="#blockClass#"><button type="button" id="sioSave" class="k-button k-primary normalFontWeight"><i class="fontAwesomeIcon fas fa-save"></i>Save</button></td>
 	</tr>
+	</tbody>
 </table>
 </form>
 </cfoutput>
@@ -199,6 +222,9 @@ become an administrator. The directory password is never sent to the page, only 
 			$("#sioEnabled").prop("checked", !!d.windowsEnabled);
 			$("#sioDomain").val(d.windowsDomain || "");
 			$("#sioGuest").prop("checked", !!d.windowsAllowGuest);
+			$(d.windowsMode === "directory" ? "#sioModeDirectory" : "#sioModeSimple").prop("checked", true);
+			$("#sioRequests").prop("checked", !!d.windowsAllowRequests);
+			showMode();
 			$("#sioServer").val(d.ldapServer || "");
 			$("#sioPort").val(d.ldapPort || "636");
 			$("#sioSecure").prop("checked", !!d.ldapSecure);
@@ -225,6 +251,7 @@ become an administrator. The directory password is never sent to the page, only 
 		});
 		return {
 			windowsEnabled: $("#sioEnabled").is(":checked"), windowsDomain: $.trim($("#sioDomain").val()), windowsAllowGuest: $("#sioGuest").is(":checked"),
+			windowsMode: mode(), windowsAllowRequests: $("#sioRequests").is(":checked"),
 			ldapServer: $.trim($("#sioServer").val()), ldapPort: $.trim($("#sioPort").val()), ldapSecure: $("#sioSecure").is(":checked"),
 			ldapBaseDn: $.trim($("#sioBaseDn").val()), ldapGroupBaseDn: $.trim($("#sioGroupBaseDn").val()),
 			ldapUserAttribute: $("#sioUserAttribute").data("kendoDropDownList").value(), ldapBindUser: $.trim($("#sioBindUser").val()),
@@ -234,16 +261,21 @@ become an administrator. The directory password is never sent to the page, only 
 
 	function save() {
 		var s = collect();
-		if (s.windowsEnabled && (!s.windowsDomain || !s.ldapServer || !s.ldapBaseDn)) {
-			alert2("A few things are missing", "To turn Windows sign-in on, fill in the Windows domain, the directory server and where people are.");
+		if (s.windowsEnabled && !s.windowsDomain) {
+			alert2("The domain is missing", "To turn Windows sign-in on, fill in the Windows domain.");
 			return;
 		}
-		var giveAdmin = $.grep(s.groupRoles, function (g) { var r = $.grep(roles, function (x) { return x.id === g.roleId; })[0]; return r && r.name === "Administrator"; });
+		if (s.windowsEnabled && s.windowsMode === "directory" && (!s.ldapServer || !s.ldapBaseDn)) {
+			alert2("A few things are missing", "For directory groups, fill in the directory server and where people are. Or choose Galaxie decides (simple).");
+			return;
+		}
+		var giveAdmin = s.windowsMode !== "directory" ? [] : $.grep(s.groupRoles, function (g) { var r = $.grep(roles, function (x) { return x.id === g.roleId; })[0]; return r && r.name === "Administrator"; });
 		var doSave = function () {
 			$("#sioSave").prop("disabled", true);
 			call("saveSignInOptions", { settings: JSON.stringify(s) }, function (r) {
 				$("#sioSave").prop("disabled", false);
-				if (r.success) { alert2("Saved", "The sign-in settings are saved."); load(); } else { alert2("Not saved", r.message || "Please try again."); }
+				// Saved: close the window like the other admin windows do (owner 11-14).
+				if (r.success) { try { $("#signInOptionsWindow").data("kendoWindow").close(); } catch (error) { load(); } } else { alert2("Not saved", r.message || "Please try again."); }
 			});
 		};
 		if (giveAdmin.length) {
@@ -251,6 +283,14 @@ become an administrator. The directory password is never sent to the page, only 
 		} else {
 			doSave();
 		}
+	}
+
+	function mode() { return $("#sioModeDirectory").is(":checked") ? "directory" : "simple"; }
+	// Only the chosen way's settings show; the other way's are kept, so switching back loses nothing.
+	function showMode() {
+		var directory = mode() === "directory";
+		$(".sioDirectoryOnly").toggle(directory);
+		$(".sioSimpleOnly").toggle(!directory);
 	}
 
 	function test() {
@@ -272,6 +312,7 @@ become an administrator. The directory password is never sent to the page, only 
 	$("#sioUserAttribute").kendoDropDownList();
 	$("#sioAddGroup").on("click", function () { addGroupRow("", null); });
 	$("#sioSave").on("click", save);
+	$("input[name=sioMode]").on("change", showMode);
 	$("#sioTest").on("click", test);
 	$("#sioTestUser").on("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); test(); } });
 	load();

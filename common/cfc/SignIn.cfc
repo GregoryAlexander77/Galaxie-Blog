@@ -137,6 +137,43 @@
 		</cfif>
 	</cffunction>
 
+	<cffunction name="getUserIdentity" access="public" returntype="string" output="false" hint="The outside account (subject) linked to this user for one provider, eg. orion\gregory for windows, or an empty string.">
+		<cfargument name="userId" type="numeric" required="true">
+		<cfargument name="provider" type="string" required="true">
+		<cfset var row = "">
+		<cfset ensureTables()>
+		<cfset row = queryExecute("SELECT Subject FROM UserIdentity WHERE BlogRef = :blogId AND Provider = :provider AND UserRef = :userId ORDER BY UserIdentityId",
+			{ blogId = { value = blogId(), cfsqltype = "cf_sql_integer" }, provider = { value = arguments.provider, cfsqltype = "cf_sql_varchar" }, userId = { value = arguments.userId, cfsqltype = "cf_sql_integer" } })>
+		<cfreturn row.recordCount ? row.Subject[1] : "">
+	</cffunction>
+
+	<cffunction name="setUserIdentity" access="public" returntype="string" output="false" hint="Gives a user this outside account (an Administrator typing a Windows account in Users), replacing the one they had; an empty subject removes it. An account already linked to someone else is refused. Returns an empty string when done, or why not.">
+		<cfargument name="userId" type="numeric" required="true">
+		<cfargument name="provider" type="string" required="true">
+		<cfargument name="subject" type="string" required="true" hint="Already in its stored form (WindowsSignIn.cfc accountSubject).">
+		<cfset var params = { blogId = { value = blogId(), cfsqltype = "cf_sql_integer" }, provider = { value = arguments.provider, cfsqltype = "cf_sql_varchar" }, userId = { value = arguments.userId, cfsqltype = "cf_sql_integer" } }>
+		<cfset var otherId = 0>
+		<cfset var other = "">
+		<cfset ensureTables()>
+		<cfif len(arguments.subject)>
+			<cfset otherId = findUserIdByIdentity(arguments.provider, arguments.subject)>
+			<cfif otherId eq arguments.userId>
+				<cfreturn "">
+			</cfif>
+			<cfif otherId>
+				<cfset other = entityLoadByPK("Users", otherId)>
+				<cfreturn "That Windows account already belongs to " & (isNull(other) ? "another user" : other.getFullName() & " (" & other.getUserName() & ")") & ". Remove it there first.">
+			</cfif>
+		</cfif>
+		<cftransaction>
+			<cfset queryExecute("DELETE FROM UserIdentity WHERE BlogRef = :blogId AND Provider = :provider AND UserRef = :userId", params)>
+			<cfif len(arguments.subject)>
+				<cfset linkIdentity(arguments.userId, arguments.provider, arguments.subject)>
+			</cfif>
+		</cftransaction>
+		<cfreturn "">
+	</cffunction>
+
 	<cffunction name="getGroupRoles" access="public" returntype="array" output="false" hint="The group-to-role mappings for one provider: [{ groupName, roleId, roleName }], in the order they were saved.">
 		<cfargument name="provider" type="string" required="true">
 		<cfset var rows = "">

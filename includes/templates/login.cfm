@@ -51,13 +51,13 @@
 			<cfset loginWindowsOn = false>
 			<cftry>
 				<cfif not structKeyExists(application, "signIn")><cfset application.signIn = createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".common.cfc.SignIn" : "common.cfc.SignIn").init()></cfif>
-				<cfset loginWindowsOn = application.signIn.getSetting("windowsEnabled", "0") eq "1" and len(application.signIn.getSetting("ldapServer"))>
+				<cfset loginWindowsOn = createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".common.cfc.WindowsSignIn" : "common.cfc.WindowsSignIn").init(application.signIn).isEnabled()>
 				<cfcatch type="any"></cfcatch>
 			</cftry>
 			<cfif loginWindowsOn>
 			<tr>
 				<td></td>
-				<td>On your organization's network? <a href="<cfoutput>#encodeForHtmlAttribute(application.baseUrl & '/signin/windows/')#</cfoutput>">Sign in with your Windows account</a>.</td>
+				<td><span class="k-form-hint">On your organization's network?&nbsp;<a href="<cfoutput>#encodeForHtmlAttribute(application.baseUrl & '/signin/windows/')#</cfoutput>">Sign in with your Windows account</a>.</span></td>
 			</tr>
 			<tr>
 				<td class="border" colspan="2"></td>
