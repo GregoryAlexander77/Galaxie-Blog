@@ -1503,6 +1503,14 @@
 			}).fail(function (jqXHR) { if (jqXHR.status === 403) { createLoginWindow(); } });
 		}
 
+		// A message box for the admin windows (2026-11-14). Sign-in Options, Comment Reply and Trusted Commenters called alert2,
+		// but it was only defined inside the Scene wizard, so their messages ("Saved", "Not saved", "The domain is missing"...)
+		// never showed and the button seemed to do nothing. The title and message are plain text.
+		function alert2(title, message) {
+			var text = function (s) { return $('<div/>').text(s || '').html(); };
+			$.when(kendo.ui.ExtAlertDialog.show({ title: text(title), message: text(message), icon: "k-ext-warning", width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>" }));
+		}
+
 		// Asks before anything is deleted or removed (owner 11-02: every Delete or Remove asks first). onYes runs only when Yes
 		// is pressed. The title and message are plain text.
 		function galaxieConfirm(title, message, onYes) {
