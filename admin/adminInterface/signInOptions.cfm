@@ -423,6 +423,8 @@ createAdminInterfaceWindow(127, 'google') opens at a panel: the key is the panel
 	// The members' services, each with its own panel: sio<Name>Enabled, ClientId, Secret, ClearSecret, Redirect (2026-11-15).
 	var SERVICES = [{ key: "google", name: "Google" }, { key: "microsoft", name: "Microsoft" }, { key: "github", name: "GitHub" }];
 	var secretSaved = {};
+	// The client IDs as they were loaded, to tell when new keys were just put in (2026-11-15).
+	var savedClientId = {};
 	// The groups already saved as Administrator: saving again doesn't ask about them (owner 11-15).
 	var savedAdminGroups = [];
 	function isAdministratorRole(roleId) { var r = $.grep(roles, function (x) { return x.id === roleId; })[0]; return !!r && r.name === "Administrator"; }
@@ -490,6 +492,8 @@ createAdminInterfaceWindow(127, 'google') opens at a panel: the key is the panel
 				var one = (d.members || {})[svc.key] || {};
 				var id = "#sio" + svc.name;
 				secretSaved[svc.key] = !!one.secretSaved;
+				savedClientId[svc.key] = one.clientId || "";
+				offNote(svc);
 				$(id + "Enabled").prop("checked", !!one.enabled);
 				$(id + "ClientId").val(one.clientId || "");
 				$(id + "Secret").val("").attr("placeholder", one.secretSaved ? "Saved: leave empty to keep it" : "");
@@ -536,6 +540,16 @@ createAdminInterfaceWindow(127, 'google') opens at a panel: the key is the panel
 		all.microsoft.tenant = accounts === "one" ? $.trim($("#sioMicrosoftTenant").val()) : accounts;
 		return all;
 	}
+	// Keys saved but Turn on not checked: say so next to Turn on, so it isn't missed (owner 11-15). Gone once it's checked.
+	function offNote(svc) {
+		var box = $("#sio" + svc.name + "Enabled");
+		var note = box.closest("td").find(".sioOffNote");
+		if (!note.length) { note = $('<div class="sioOffNote" style="margin-top: 6px;"></div>').appendTo(box.closest("td")); }
+		var keysSaved = !!savedClientId[svc.key] && !!secretSaved[svc.key];
+		note.html("<strong>Not on yet.</strong> The client ID and secret are saved, but members won't see the " + svc.name + " button until you check Turn on and click Save.")
+			.toggle(keysSaved && !box.is(":checked"));
+	}
+
 	function showTenant() { $("#sioMicrosoftTenantRow").toggle($("#sioMicrosoftAccounts").data("kendoDropDownList").value() === "one"); }
 
 	function save() {
@@ -564,6 +578,31 @@ createAdminInterfaceWindow(127, 'google') opens at a panel: the key is the panel
 			alert2("The organization is missing", "For One organization only, fill in the organization's domain (eg. uw.edu) or its tenant ID.");
 			return;
 		}
+		// Keys just put in for a service that isn't turned on: ask whether to turn it on (owner 11-15). Only when the client ID or
+		// secret was typed in this time, so a service turned off on purpose isn't asked about at every save.
+		var notOn = $.grep(SERVICES, function (svc) {
+			var m = s.members[svc.key];
+			var hasKeys = m.clientId && (m.clientSecret || (secretSaved[svc.key] && !m.clearSecret));
+			var keysAreNew = m.clientSecret || m.clientId !== savedClientId[svc.key];
+			return !m.enabled && hasKeys && keysAreNew;
+		});
+		if (notOn.length) {
+			var several = notOn.length > 1;
+			var names = $.map(notOn, function (svc) { return svc.name; });
+			var named = several ? names.slice(0, -1).join(", ") + " and " + names[names.length - 1] : names[0];
+			galaxieConfirm(several ? "Turn these on?" : "Turn " + named + " on?",
+				"You've added the client ID and secret for " + named + ", but Turn on isn't checked, so members won't see " + (several ? "their buttons" : "its button") + " yet. Turn " + (several ? "them" : "it") + " on now? No saves the keys and leaves " + (several ? "them" : "it") + " off.",
+				function () {
+					$.each(notOn, function (i, svc) { s.members[svc.key].enabled = true; $("#sio" + svc.name + "Enabled").prop("checked", true); });
+					saveChecked(s);
+				}, null, function () { saveChecked(s); });
+			return;
+		}
+		saveChecked(s);
+	}
+
+	// The rest of Save, once the settings are checked (and the turn-on question, if any, answered).
+	function saveChecked(s) {
 		// Ask only about a group that is newly given the Administrator role, not one saved before.
 		var giveAdmin = s.windowsMode !== "directory" ? [] : $.grep(s.groupRoles, function (g) { return isAdministratorRole(g.roleId) && $.inArray(g.groupName.toLowerCase(), savedAdminGroups) === -1; });
 		var doSave = function () {
@@ -645,6 +684,7 @@ createAdminInterfaceWindow(127, 'google') opens at a panel: the key is the panel
 	<cfif reFind("^[A-Za-z]+$", url.optArgs ?: "")>openPanel(<cfoutput>#serializeJSON(lCase(url.optArgs))#</cfoutput>);</cfif>
 	$("#sioUserAttribute").kendoDropDownList();
 	$("#sioMicrosoftAccounts").kendoDropDownList({ change: showTenant });
+	$.each(SERVICES, function (i, svc) { $("#sio" + svc.name + "Enabled").on("change", function () { offNote(svc); }); });
 	$("#sioAddGroup").on("click", function () { addGroupRow("", null); });
 	$("#sioSave").on("click", save);
 	$("input[name=sioMode]").on("change", showMode);
