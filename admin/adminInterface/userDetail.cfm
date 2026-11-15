@@ -103,6 +103,11 @@
 		<cfset currentUserRole = application.blog.getUserBlogRoles(userName, 'roleList')>
 		<!--- And get the current user role Id (setting the dropdown values require the id) --->
 		<cfset currentUserRoleId = application.blog.getUserBlogRoles(userName, 'roleIdList')>
+		<!--- A user with no role yet (eg. someone who asked for access with Windows) gets Guest's id back from roleIdList. Show
+		"Choose a role" instead, so an Administrator picks one on purpose rather than saving Guest by accident (owner 11-14). --->
+		<cfif not len(currentUserRole)>
+			<cfset currentUserRoleId = "">
+		</cfif>
 		<!--- Return a list of capabilities. We need this to determine whether to show the log button that displays all of the user logins (by looking at the editUser capability) --->
 		<cfset currentUserCapabilityList = application.blog.getCapabilitiesByRole(currentUserRole, 'capabilityList')>
 		<!--- Get a list of the users capability id's. capabilityIdList is an argument to return a list of capability id's --->
@@ -206,7 +211,7 @@
 
 		<!--- Create the top level dropdown --->
 		var roleDropdown = $("#roleDropdown").kendoDropDownList({
-			optionLabel: "Select...",
+			optionLabel: "Choose a role",
 			autoBind: false,
 			dataTextField: "RoleName",
 			dataValueField: "RoleId",
@@ -216,7 +221,7 @@
 			change: onRoleChange
 		}).data("kendoDropDownList");
 
-	<cfif isDefined("currentUserRoleId")>
+	<cfif isDefined("currentUserRoleId") and len(currentUserRoleId)>
 		<!--- Set default value by the value (this is used when the container is populated via the datasource). --->
 		var roleDropdown = $("#roleDropdown").data("kendoDropDownList");
 		roleDropdown.value(<cfoutput>#currentUserRoleId#</cfoutput>);
