@@ -2,15 +2,15 @@
 account get in either as the Galaxie user an Administrator gave that account (Simple, the default, 2026-11-14), or with the roles their
 directory groups map to (Directory groups) (common/cfc/WindowsSignIn.cfc, signin/windows/index.cfm).
 Members: sign in with Google (2026-11-15, common/cfc/MemberSignIn.cfc, signin/google/index.cfm). Members only, never the admin site.
+An accordion like Blog Options (owner 11-15): one panel per way in, Windows last.
 Administrators only, here and in ProxyController.cfc (getSignInOptions, saveSignInOptions, testWindowsSignIn): these settings decide who can
 become an administrator and who can make a member account. Passwords and client secrets are never sent to the page, only whether one is saved.
 
-Each section is its own tbody.sioSection, one color for the whole section (owner 11-14). Which sections show depends on the mode, so
+In the Windows panel, each section is its own tbody.sioSection, one color for the whole section (owner 11-14). Which sections show depends on the mode, so
 recolor() sets the colors again whenever the mode changes. The last row of each section is the old-color spacer. --->
 <cfsilent>
 <cfset signInIsAdministrator = application.Udf.isLoggedIn() and listFindNoCase(session.roles ?: "", "Administrator") gt 0>
 <cfset blockClass = HtmlUtilsObj.getKendoClass('')>
-<cfset firstSectionClass = blockClass>
 <cfset membersOn = false>
 <cftry>
 	<cfset membersOn = application.members.isEnabled()>
@@ -29,14 +29,100 @@ recolor() sets the colors again whenever the mode changes. The last row of each 
 	.sioResult { margin-top: 8px; line-height: 1.5; }
 	.sioResult ul { margin: 4px 0 0 18px; padding: 0; }
 	.sioModeChoice { display: block; margin: 2px 0 8px; }
+	/* Default and LDAP apart, with a thin line between them (owner 11-15). The line is gray at part strength, so it suits light and dark themes. */
+	.sioModeChoice + .sioModeChoice { border-top: 1px solid rgba(128,128,128,0.65); margin-top: 12px; padding-top: 12px; }
 	.sioModeChoice .k-form-hint { display: block; margin-left: 24px; }
+	/* The accordion looks like Blog Options': flat, no lines around the panels; the setting dividers come back. */
+	#sioPanelBar, #sioPanelBar .k-item, #sioPanelBar .k-link, #sioPanelBar .k-header, #sioPanelBar .k-content, #sioPanelBar .k-panelbar-content,
+	#sioPanelBar .k-panelbar-content-wrapper, #sioPanelBar .k-panelbar-item, #sioPanelBar .k-panelbar-link, #sioPanelBar .k-group,
+	#sioPanelBar > .k-item > *, #sioPanelBar > .k-item > * > * { border: none !important; box-shadow: none !important; background-image: none !important; }
+	#sioPanelBar td.border { border-top: 1px solid #ddd !important; }
+	/* Kendo's panel bar takes the padding off anything with k-content, our white cells too: give them what the k-alt cells get. */
+	#sioPanelBar tr:not(.blockSpacer) > td.k-content { padding: 5px 10px; }
 </style>
 <cfoutput>
 <form id="signInOptionsForm" action="##" method="post" onsubmit="return false;">
+<cfset blockClass = HtmlUtilsObj.getKendoClass('')>
 <table align="center" class="k-content adminBlocks" width="100%" cellpadding="5" cellspacing="0" border="0" style="table-layout: fixed">
+	<tr><td class="#blockClass#">Choose other ways people can sign in. Signing in with a user name and password, and members' emailed links, always work.</td></tr>
+</table>
+<br>
+
+<!--- One panel per way in, like Blog Options (owner 11-15). Members' services first; Windows last, as few blogs are on an intranet.
+createAdminInterfaceWindow(127, 'google') opens at a panel: the key is the panel's data-key. --->
+<ul id="sioPanelBar">
+
+	<!---//***********************************************************************************************
+						Google sign-in for members (2026-11-15)
+	//************************************************************************************************--->
+	<li data-key="google">
+		Google Sign-in for Members
+	<div class="k-content">
+	<div style="padding: 15px;">
+	<cfset blockClass = HtmlUtilsObj.getKendoClass('')>
+	<table align="center" class="k-content adminBlocks" width="100%" cellpadding="5" cellspacing="0" border="0" style="table-layout: fixed">
+	<colgroup><col style="width: 20%"><col></colgroup>
+	<tr><td colspan="2" class="#blockClass#">
+		Members can sign in with their Google account, as well as with the emailed link. This is only for members on the site: it never
+		signs anyone in to the administrative site. Your live site has to use https://.<cfif not membersOn><br><br>Member accounts are off,
+		so nobody sees this button yet. Turn them on in <a href="javascript:createAdminInterfaceWindow(38, 'memberAccounts');">Blog Options &gt; Member Accounts</a>.</cfif>
+	</td></tr>
+	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+	<tr><td colspan="2" class="#blockClass#">
+		In the <a href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noopener">Google Cloud Console</a>, go to
+		APIs &amp; Services &gt; Credentials and create an OAuth client ID for a web application. Google asks you to fill in the consent
+		screen first: the blog's name and your email address. Paste the return address below into Authorized redirect URIs. Google then
+		shows you the client ID and the client secret.
+	</td></tr>
+	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+	<tr>
+		<td class="#blockClass#" align="right"><label for="sioGoogleEnabled">Turn on:</label></td>
+		<td class="#blockClass#"><input type="checkbox" id="sioGoogleEnabled" class="k-checkbox"> <label for="sioGoogleEnabled">Show a Continue with Google button in the member sign-in box</label></td>
+	</tr>
+	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+	<tr>
+		<td class="#blockClass#" align="right"><label for="sioGoogleClientId">Client ID:</label></td>
+		<td class="#blockClass#"><input type="text" id="sioGoogleClientId" class="k-textbox" maxlength="255" style="width: 95%;" placeholder="eg. 1234-abcd.apps.googleusercontent.com" autocomplete="off"></td>
+	</tr>
+	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+	<tr>
+		<td class="#blockClass#" align="right"><label for="sioGoogleSecret">Client secret:</label></td>
+		<td class="#blockClass#"><input type="password" id="sioGoogleSecret" class="k-textbox" maxlength="500" style="width: 50%;" autocomplete="new-password"> <span class="k-form-hint" id="sioGoogleSecretHint"></span></td>
+	</tr>
+	<tr class="blockSpacer sioGoogleClearRow"><td colspan="2" class="border #blockClass#"></td></tr>
+	<tr class="sioGoogleClearRow">
+		<td class="#blockClass#" align="right"></td>
+		<td class="#blockClass#"><input type="checkbox" id="sioGoogleClearSecret" class="k-checkbox"> <label for="sioGoogleClearSecret">Remove the saved client secret</label></td>
+	</tr>
+	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+	<tr>
+		<td class="#blockClass#" align="right"><label for="sioGoogleRedirect">Return address:</label></td>
+		<td class="#blockClass#">
+			<input type="text" id="sioGoogleRedirect" class="k-textbox" readonly style="width: calc(95% - 110px);">
+			<button type="button" class="k-button normalFontWeight sioCopy" data-copy="##sioGoogleRedirect"><i class="fontAwesomeIcon fas fa-copy"></i>Copy</button>
+		</td>
+	</tr>
+	</table>
+	</div>
+	</div>
+	</li>
+
+	<!---//***********************************************************************************************
+						Windows sign-in for intranets (2026-11-13). Last: few blogs are on an intranet (owner 11-15).
+	Each section is its own tbody.sioSection; recolor() alternates the ones that show in the chosen mode.
+	//************************************************************************************************--->
+	<li data-key="windows">
+		Windows Sign-in for Intranets
+	<div class="k-content">
+	<div style="padding: 15px;">
+	<blockquote class="k-notification-info"><p><strong>For intranets only.</strong> Windows sign-in works when the blog runs on IIS on your
+		organization's own network, and people are signed in to Windows there (a work or school domain).</p></blockquote>
+	<cfset blockClass = HtmlUtilsObj.getKendoClass('')>
+	<cfset firstSectionClass = blockClass>
+	<table id="sioWindowsTable" align="center" class="k-content adminBlocks" width="100%" cellpadding="5" cellspacing="0" border="0" style="table-layout: fixed">
 	<colgroup><col style="width: 20%"><col></colgroup>
 	<tbody class="sioSection">
-	<tr><td colspan="2" class="#blockClass#"><h4 class="adminBlockHeading">Windows sign-in</h4></td></tr>
+	<tr><td colspan="2" class="#blockClass#"><h4 class="adminBlockHeading">Turn it on</h4></td></tr>
 	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
 	<tr><td colspan="2" class="#blockClass#">
 		People on your Windows network can sign in to the administrative site with their Windows account, without a password. Signing in
@@ -49,7 +135,7 @@ recolor() sets the colors again whenever the mode changes. The last row of each 
 		<td class="#blockClass#"><input type="checkbox" id="sioEnabled" class="k-checkbox"> <label for="sioEnabled">Let people sign in with their Windows account</label></td>
 	</tr>
 	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
-	<tr><td colspan="2" class="#blockClass#">The Windows domain people sign in with, the part before the backslash in DOMAIN\user, eg. NETID. Accounts from any other domain are turned away.</td></tr>
+	<tr><td colspan="2" class="#blockClass#">Your organization's Windows domain: the name before the user name when people sign in to Windows (DOMAIN\jsmith). People from any other domain are turned away.</td></tr>
 	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
 	<tr>
 		<td class="#blockClass#" align="right"><label for="sioDomain">Windows domain:</label></td>
@@ -64,12 +150,12 @@ recolor() sets the colors again whenever the mode changes. The last row of each 
 	<tr><td colspan="2" class="#blockClass#"><h4 class="adminBlockHeading">Who gets in</h4></td></tr>
 	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
 	<tr>
-		<td class="#blockClass#" align="right" valign="top">Who decides:</td>
+		<td class="#blockClass#" align="right" valign="top">Roles come from:</td>
 		<td class="#blockClass#">
-			<label class="sioModeChoice"><input type="radio" name="sioMode" id="sioModeSimple" value="simple" class="k-radio"> Galaxie decides (simple)
+			<label class="sioModeChoice"><input type="radio" name="sioMode" id="sioModeSimple" value="simple" class="k-radio"> <strong>Default (simple)</strong><br>
 				<span class="k-form-hint">Give each person their Windows account in Users. They sign in with the role they have there.</span></label>
-			<label class="sioModeChoice"><input type="radio" name="sioMode" id="sioModeDirectory" value="directory" class="k-radio"> Directory groups decide (LDAP or Active Directory)
-				<span class="k-form-hint">For larger places: Galaxie reads each person's groups from your directory and gives the roles mapped below. This is the advanced choice. Setting it up takes a working knowledge of your Active Directory or LDAP server: its address, where people and groups are kept, and an account that can read them. If you're not sure, ask your IT team or choose Galaxie decides.</span></label>
+			<label class="sioModeChoice"><input type="radio" name="sioMode" id="sioModeDirectory" value="directory" class="k-radio"> <strong>LDAP or Active Directory</strong><br>
+				<span class="k-form-hint">Each person's role comes from their groups in your directory, using the groups you map below. Setting it up takes a working knowledge of your Active Directory or LDAP server: its address, where people and groups are kept, and an account that can read them. If you're not sure, ask your IT team or choose Default (simple).</span></label>
 		</td>
 	</tr>
 	<tr class="blockSpacer sioSimpleOnly"><td colspan="2" class="border #blockClass#"></td></tr>
@@ -79,7 +165,7 @@ recolor() sets the colors again whenever the mode changes. The last row of each 
 	</tr>
 	<tr class="blockSpacer sioDirectoryOnly"><td colspan="2" class="border #blockClass#"></td></tr>
 	<tr class="sioDirectoryOnly">
-		<td class="#blockClass#" align="right"><label for="sioGuest">Everyone else:</label></td>
+		<td class="#blockClass#" align="right"></td>
 		<td class="#blockClass#"><input type="checkbox" id="sioGuest" class="k-checkbox"> <label for="sioGuest">Let anyone in the domain sign in as a Guest, even when none of their groups is mapped</label></td>
 	</tr>
 	<tr class="blockSpacer"><td colspan="2" class="#blockClass#"></td></tr>
@@ -187,72 +273,20 @@ recolor() sets the colors again whenever the mode changes. The last row of each 
 	</tr>
 	<tr class="blockSpacer"><td colspan="2" class="#blockClass#"></td></tr>
 	</tbody>
+	</table>
+	</div>
+	</div>
+	</li>
+</ul>
 
-	<!--- Members: sign in with an account they already have (2026-11-15). Microsoft and GitHub come next, each its own section. --->
-	<cfset blockClass = HtmlUtilsObj.getKendoClass(blockClass)>
-	<tbody class="sioSection">
-	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
-	<tr><td colspan="2" class="#blockClass#"><h4 class="adminBlockHeading">Members: sign in with another account</h4></td></tr>
-	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
-	<tr><td colspan="2" class="#blockClass#">
-		Members can sign in with an account they already have, as well as with the emailed link. This is only for members: it never signs
-		anyone in to the administrative site. Each service needs this blog registered with it once. It's free, and it gives you a client ID
-		and a client secret to paste in here. Your live site has to use https://.<cfif not membersOn><br><br>Member accounts are off, so nobody
-		sees these buttons yet. Turn them on in <a href="javascript:createAdminInterfaceWindow(38, 'memberAccounts');">Blog Options &gt; Member Accounts</a>.</cfif>
-	</td></tr>
-	<tr class="blockSpacer"><td colspan="2" class="#blockClass#"></td></tr>
-	</tbody>
-
-	<cfset blockClass = HtmlUtilsObj.getKendoClass(blockClass)>
-	<tbody class="sioSection">
-	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
-	<tr><td colspan="2" class="#blockClass#"><h4 class="adminBlockHeading">Google</h4></td></tr>
-	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
-	<tr><td colspan="2" class="#blockClass#">
-		In the <a href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noopener">Google Cloud Console</a>, go to
-		APIs &amp; Services &gt; Credentials and create an OAuth client ID for a web application. Google asks you to fill in the consent
-		screen first: the blog's name and your email address. Paste the return address below into Authorized redirect URIs. Google then
-		shows you the client ID and the client secret.
-	</td></tr>
-	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
-	<tr>
-		<td class="#blockClass#" align="right"><label for="sioGoogleEnabled">Turn on:</label></td>
-		<td class="#blockClass#"><input type="checkbox" id="sioGoogleEnabled" class="k-checkbox"> <label for="sioGoogleEnabled">Show a Continue with Google button in the member sign-in box</label></td>
-	</tr>
-	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
-	<tr>
-		<td class="#blockClass#" align="right"><label for="sioGoogleClientId">Client ID:</label></td>
-		<td class="#blockClass#"><input type="text" id="sioGoogleClientId" class="k-textbox" maxlength="255" style="width: 95%;" placeholder="eg. 1234-abcd.apps.googleusercontent.com" autocomplete="off"></td>
-	</tr>
-	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
-	<tr>
-		<td class="#blockClass#" align="right"><label for="sioGoogleSecret">Client secret:</label></td>
-		<td class="#blockClass#"><input type="password" id="sioGoogleSecret" class="k-textbox" maxlength="500" style="width: 50%;" autocomplete="new-password"> <span class="k-form-hint" id="sioGoogleSecretHint"></span></td>
-	</tr>
-	<tr class="blockSpacer sioGoogleClearRow"><td colspan="2" class="border #blockClass#"></td></tr>
-	<tr class="sioGoogleClearRow">
-		<td class="#blockClass#" align="right"></td>
-		<td class="#blockClass#"><input type="checkbox" id="sioGoogleClearSecret" class="k-checkbox"> <label for="sioGoogleClearSecret">Remove the saved client secret</label></td>
-	</tr>
-	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
-	<tr>
-		<td class="#blockClass#" align="right"><label for="sioGoogleRedirect">Return address:</label></td>
-		<td class="#blockClass#">
-			<input type="text" id="sioGoogleRedirect" class="k-textbox" readonly style="width: calc(95% - 110px);">
-			<button type="button" class="k-button normalFontWeight sioCopy" data-copy="##sioGoogleRedirect"><i class="fontAwesomeIcon fas fa-copy"></i>Copy</button>
-		</td>
-	</tr>
-	<tr class="blockSpacer"><td colspan="2" class="#blockClass#"></td></tr>
-	</tbody>
-
-	<cfset blockClass = HtmlUtilsObj.getKendoClass(blockClass)>
-	<tbody class="sioSection">
-	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+<br>
+<cfset blockClass = HtmlUtilsObj.getKendoClass('')>
+<table align="center" class="k-content adminBlocks" width="100%" cellpadding="5" cellspacing="0" border="0" style="table-layout: fixed">
+	<colgroup><col style="width: 20%"><col></colgroup>
 	<tr>
 		<td class="#blockClass#"></td>
 		<td class="#blockClass#"><button type="button" id="sioSave" class="k-button k-primary normalFontWeight"><i class="fontAwesomeIcon fas fa-save"></i>Save</button></td>
 	</tr>
-	</tbody>
 </table>
 </form>
 </cfoutput>
@@ -263,6 +297,9 @@ recolor() sets the colors again whenever the mode changes. The last row of each 
 	var FIRST_COLOR = "<cfoutput>#firstSectionClass#</cfoutput>";
 	var roles = [];
 	var googleSecretSaved = false;
+	// The groups already saved as Administrator: saving again doesn't ask about them (owner 11-15).
+	var savedAdminGroups = [];
+	function isAdministratorRole(roleId) { var r = $.grep(roles, function (x) { return x.id === roleId; })[0]; return !!r && r.name === "Administrator"; }
 	function esc(s) { return $("<div/>").text(String(s == null ? "" : s)).html(); }
 	function call(method, data, done) {
 		jQuery.ajax({
@@ -321,6 +358,7 @@ recolor() sets the colors again whenever the mode changes. The last row of each 
 			$("#sioGroups").empty();
 			if (!(d.groupRoles || []).length) { $("#sioGroups").append('<div class="sioEmpty">No groups yet: nobody can sign in with Windows until a group is mapped (or Guests are let in).</div>'); }
 			$.each(d.groupRoles || [], function (i, g) { addGroupRow(g.groupName, g.roleId); });
+			savedAdminGroups = $.map($.grep(d.groupRoles || [], function (g) { return isAdministratorRole(g.roleId); }), function (g) { return g.groupName.toLowerCase(); });
 			// Members: Google.
 			var google = (d.members || {}).google || {};
 			googleSecretSaved = !!google.secretSaved;
@@ -358,19 +396,23 @@ recolor() sets the colors again whenever the mode changes. The last row of each 
 	function save() {
 		var s = collect();
 		if (s.windowsEnabled && !s.windowsDomain) {
+			openPanel("windows");
 			alert2("The domain is missing", "To turn Windows sign-in on, fill in the Windows domain.");
 			return;
 		}
 		if (s.windowsEnabled && s.windowsMode === "directory" && (!s.ldapServer || !s.ldapBaseDn)) {
-			alert2("A few things are missing", "For directory groups, fill in the directory server and where people are. Or choose Galaxie decides (simple).");
+			openPanel("windows");
+			alert2("A few things are missing", "For LDAP or Active Directory, fill in the directory server and where people are. Or choose Default (simple).");
 			return;
 		}
 		var g = s.members.google;
 		if (g.enabled && (!g.clientId || !(g.clientSecret || (googleSecretSaved && !g.clearSecret)))) {
+			openPanel("google");
 			alert2("A few things are missing", "To turn on Continue with Google, fill in the client ID and the client secret Google gave you.");
 			return;
 		}
-		var giveAdmin = s.windowsMode !== "directory" ? [] : $.grep(s.groupRoles, function (g) { var r = $.grep(roles, function (x) { return x.id === g.roleId; })[0]; return r && r.name === "Administrator"; });
+		// Ask only about a group that is newly given the Administrator role, not one saved before.
+		var giveAdmin = s.windowsMode !== "directory" ? [] : $.grep(s.groupRoles, function (g) { return isAdministratorRole(g.roleId) && $.inArray(g.groupName.toLowerCase(), savedAdminGroups) === -1; });
 		var doSave = function () {
 			$("#sioSave").prop("disabled", true);
 			call("saveSignInOptions", { settings: JSON.stringify(s) }, function (r) {
@@ -380,10 +422,23 @@ recolor() sets the colors again whenever the mode changes. The last row of each 
 			});
 		};
 		if (giveAdmin.length) {
-			galaxieConfirm("Make these groups Administrators?", "Everyone in " + $.map(giveAdmin, function (g) { return g.groupName; }).join(", ") + " will be able to change anything on this blog, including these settings.", doSave);
+			var names = $.map(giveAdmin, function (g) { return g.groupName; });
+			var several = names.length > 1;
+			var named = several ? names.slice(0, -1).join(", ") + " and " + names[names.length - 1] : names[0];
+			galaxieConfirm(several ? "Give these groups the Administrator role?" : "Give this group the Administrator role?",
+				"Everyone in the " + named + " directory group" + (several ? "s" : "") + " will be able to sign in with Windows with full administrative rights, and change anything on the blog. To pick another role, click No.", doSave, "250px", function () { pickRoleFor(giveAdmin[0].groupName); });
 		} else {
 			doSave();
 		}
+	}
+
+	// No on "Give this group the Administrator role?": scroll to the group's row and open its role picker (owner 11-15).
+	function pickRoleFor(groupName) {
+		var row = $("#sioGroups .sioGroupRow").filter(function () { return $.trim($(this).find(".sioGroupName").val() || "").toLowerCase() === groupName.toLowerCase(); }).first();
+		if (!row.length) { return; }
+		openPanel("windows");
+		row[0].scrollIntoView({ block: "center" });
+		setTimeout(function () { var pick = row.find("select.sioRolePick").data("kendoDropDownList"); if (pick) { pick.focus(); pick.open(); } }, 300);
 	}
 
 	function mode() { return $("#sioModeDirectory").is(":checked") ? "directory" : "simple"; }
@@ -397,7 +452,7 @@ recolor() sets the colors again whenever the mode changes. The last row of each 
 	// One color per section, the sections taking turns, counting only the ones that show in this mode (owner 11-14).
 	function recolor(directory) {
 		var color = "";
-		$("#signInOptionsForm tbody.sioSection").not(directory ? ".sioSimpleOnly" : ".sioDirectoryOnly").each(function () {
+		$("#sioWindowsTable tbody.sioSection").not(directory ? ".sioSimpleOnly" : ".sioDirectoryOnly").each(function () {
 			color = !color ? FIRST_COLOR : (color === "k-alt" ? "k-content" : "k-alt");
 			$(this).find("td").removeClass("k-content k-alt").addClass(color);
 		});
@@ -429,6 +484,12 @@ recolor() sets the colors again whenever the mode changes. The last row of each 
 		else { try { if (document.execCommand("copy")) { done(); } } catch (error) {} }
 	}
 
+	$("#sioPanelBar").kendoPanelBar({ expandMode: "multiple" });
+	function openPanel(key) {
+		var item = $("#sioPanelBar > li[data-key='" + key + "']");
+		if (item.length) { $("#sioPanelBar").data("kendoPanelBar").expand(item, false); }
+	}
+	<cfif reFind("^[A-Za-z]+$", url.optArgs ?: "")>openPanel(<cfoutput>#serializeJSON(lCase(url.optArgs))#</cfoutput>);</cfif>
 	$("#sioUserAttribute").kendoDropDownList();
 	$("#sioAddGroup").on("click", function () { addGroupRow("", null); });
 	$("#sioSave").on("click", save);

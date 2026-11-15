@@ -217,7 +217,7 @@ details). --->
 Icon: signUp.gif (owner, 11-14). --->
 <cfif listFindNoCase(session.roles ?: "", 'Administrator') gt 0>
 	<cfset iconList = listAppend(iconList, 'SignInOptions')>
-	<cfset titleList = listAppend(titleList, 'Sign-in Options')>
+	<cfset titleList = listAppend(titleList, 'Sign-in Options (Optional)')>
 	<cfset linkList = listAppend(linkList, "javascript:createAdminInterfaceWindow(127);")>
 	<cfset imageList = listAppend(imageList, "/images/icons/signUp.gif")>
 </cfif>

@@ -1254,11 +1254,11 @@
 				var windowWidth = "<cfif session.isMobile>98%<cfelse>940px</cfif>";
 				var windowTitle = "Moving hero";
 			} else if (Id == 127){
-				// Sign-in Options (11-13, owner): Windows sign-in settings. See admin/adminInterface/signInOptions.cfm.
+				// Sign-in Options (11-13, owner): Google sign-in for members and Windows sign-in; "(Optional)" in the title (owner 11-15). See admin/adminInterface/signInOptions.cfm.
 				var windowName = "signInOptionsWindow";
 				var windowHeight = "<cfif session.isMobile>92%<cfelse>85%</cfif>";
 				var windowWidth = "<cfif session.isMobile>98%<cfelse>65%</cfif>";
-				var windowTitle = "Sign-in Options";
+				var windowTitle = "Sign-in Options (Optional)";
 			} else if (Id == 126){
 				// Reply to a comment (11-07, owner): see admin/adminInterface/commentReply.cfm. Closes when the reply is sent.
 				var windowName = "commentReplyWindow";
@@ -1513,10 +1513,13 @@
 
 		// Asks before anything is deleted or removed (owner 11-02: every Delete or Remove asks first). onYes runs only when Yes
 		// is pressed. The title and message are plain text.
-		function galaxieConfirm(title, message, onYes) {
+		function galaxieConfirm(title, message, onYes, height, onNo) {
 			var text = function (s) { return $('<div/>').text(s || '').html(); };
-			$.when(kendo.ui.ExtYesNoDialog.show({ title: text(title), message: text(message), icon: "k-ext-question", width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>" })).done(function (answer) {
-				if (answer && answer['button'] === 'Yes') { onYes(); }
+			// height is optional (eg. "250px"), for a longer message; onNo is optional too (2026-11-15).
+			var options = { title: text(title), message: text(message), icon: "k-ext-question", width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>" };
+			if (height) { options.height = height; }
+			$.when(kendo.ui.ExtYesNoDialog.show(options)).done(function (answer) {
+				if (answer && answer['button'] === 'Yes') { onYes(); } else if (typeof onNo === "function") { onNo(); }
 			});
 		}
 

@@ -1541,6 +1541,11 @@
 		  </tr>
 		  <tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
 		  <tr>
+			<!--- Sign-in Options opens for Administrators only (2026-11-15). --->
+			<td colspan="2" class="#blockClass#">Members can also sign in with their Google account.<cfif listFindNoCase(session.roles ?: "", "Administrator")> Set it up in <a href="javascript:createAdminInterfaceWindow(127, 'google');">Sign-in Options</a>.<cfelse> An Administrator can set it up in Sign-in Options.</cfif></td>
+		  </tr>
+		  <tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+		  <tr>
 			<td class="#blockClass#" align="right"><label for="memberAccountsEnabled">Member accounts:</label></td>
 			<td class="#blockClass#"><input type="checkbox" class="k-checkbox" id="memberAccountsEnabled" name="memberAccountsEnabled" value="1"<cfif memberSettings.enabled> checked</cfif>></td>
 		  </tr>
