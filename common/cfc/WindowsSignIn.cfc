@@ -400,6 +400,11 @@
 
 	<cffunction name="testLookup" access="public" returntype="struct" output="false" hint="For the admin's Test connection button: looks up one user name and shows what Windows sign-in would do with it, without signing anyone in.">
 		<cfargument name="userName" type="string" required="true">
+		<!--- Nothing to test against yet: say so, rather than Adobe ColdFusion's "Attribute validation error for CFLDAP" (2026-11-14). --->
+		<cfif not len(trim(variables.signIn.getSetting("ldapServer"))) or not len(trim(variables.signIn.getSetting("ldapBaseDn")))>
+			<cfreturn { "found": false, "message": "The directory server and where people are haven't been saved yet. Fill them in, click Save, then test again. The test uses the saved settings.",
+				"fullName": "", "email": "", "groups": [], "roles": [], "allowedIn": false, "notSetUp": true }>
+		</cfif>
 		<cfset var person = lookupUser(arguments.userName)>
 		<cfset var roleIds = person.found ? rolesForGroups(person.groups) : []>
 		<cfset var roleNames = []>

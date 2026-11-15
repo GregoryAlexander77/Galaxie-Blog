@@ -303,6 +303,7 @@ become an administrator. The directory password is never sent to the page, only 
 		call("testWindowsSignIn", { userName: user }, function (r) {
 			if (!r.success) { box.html(esc(r.message || "The test couldn't run.")); return; }
 			var d = r.data;
+			if (d.notSetUp) { box.html(esc(d.message)); return; }
 			if (!d.found) { box.html("<strong>Not found.</strong> " + esc(d.message)); return; }
 			var html = "<strong>Found:</strong> " + esc(d.fullName) + (d.email ? " (" + esc(d.email) + ")" : "");
 			html += "<br><strong>Groups:</strong> " + (d.groups.length ? "<ul>" + $.map(d.groups, function (g) { return "<li>" + esc(g) + "</li>"; }).join("") + "</ul>" : "none found");
