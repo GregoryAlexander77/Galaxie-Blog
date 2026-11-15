@@ -47,6 +47,22 @@
 			<tr>
 				<td class="border" colspan="2"></td>
 			</tr>
+			<!--- Windows sign-in (2026-11-14): the same link as the pop-up sign-in (admin/adminInterface/ajaxLogin.cfm), when it is turned on in Sign-in Options. --->
+			<cfset loginWindowsOn = false>
+			<cftry>
+				<cfif not structKeyExists(application, "signIn")><cfset application.signIn = createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".common.cfc.SignIn" : "common.cfc.SignIn").init()></cfif>
+				<cfset loginWindowsOn = application.signIn.getSetting("windowsEnabled", "0") eq "1" and len(application.signIn.getSetting("ldapServer"))>
+				<cfcatch type="any"></cfcatch>
+			</cftry>
+			<cfif loginWindowsOn>
+			<tr>
+				<td></td>
+				<td>On your organization's network? <a href="<cfoutput>#encodeForHtmlAttribute(application.baseUrl & '/signin/windows/')#</cfoutput>">Sign in with your Windows account</a>.</td>
+			</tr>
+			<tr>
+				<td class="border" colspan="2"></td>
+			</tr>
+			</cfif>
 		</table>
 		</form>
 

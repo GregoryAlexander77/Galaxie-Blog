@@ -211,9 +211,13 @@
 			<cfset userName = left(reReplace(lCase(trim(arguments.preferredUserName)), "[^a-z0-9._@-]", "", "all"), 240)>
 			<cfif not len(userName)><cfset userName = "user"></cfif>
 			<cfset local.base = userName>
-			<cfloop condition="arrayLen(ormExecuteQuery('FROM Users WHERE UserName = :name', { name = userName }))">
+			<!--- The lookup is done outside the loop's condition: Adobe ColdFusion evaluates a condition as a string and fails on a
+			query with a struct inside it (NullPointerException, found on ORION 2026-11-14); Lucee doesn't mind. --->
+			<cfset local.taken = arrayLen(ormExecuteQuery("FROM Users WHERE UserName = :name", { name = userName })) gt 0>
+			<cfloop condition="local.taken">
 				<cfset n++>
 				<cfset userName = local.base & n>
+				<cfset local.taken = arrayLen(ormExecuteQuery("FROM Users WHERE UserName = :name", { name = userName })) gt 0>
 			</cfloop>
 			<cftransaction>
 				<cfset user = entityNew("Users")>
