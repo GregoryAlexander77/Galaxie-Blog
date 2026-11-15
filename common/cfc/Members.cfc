@@ -185,6 +185,8 @@
 	<cfif arguments.remember>
 		<cfset setRememberCookie(entity.getMemberId(), arguments.userAgent)>
 	</cfif>
+	<!--- A Microsoft (etc.) account waiting for this link: clicking it proved the address, so link the account now (2026-11-15). --->
+	<cfset linkWaitingAccount(hashToken(arguments.token), entity.getMemberId(), address)>
 	<!--- The sign-in log (2026-10-17, owner), like the admin log for admin users. --->
 	<cfset logSignIn(entity.getMemberId(), "Email link")>
 	<cfset result.success = true>
@@ -204,8 +206,12 @@
 	<cfargument name="remember" type="boolean" required="false" default="false">
 	<cfargument name="userAgent" type="string" required="false" default="">
 	<cfargument name="pictureUrl" type="string" required="false" default="" hint="The person's picture at the service, copied once when the account is first linked and they have no picture (2026-11-15).">
+	<cfargument name="confirmByEmail" type="boolean" required="false" default="false" hint="For a service whose email isn't trusted (Microsoft): the first time, email a one-time link to the address instead of refusing (2026-11-15).">
+	<cfargument name="returnUrl" type="string" required="false" default="" hint="Where the emailed link brings them back to.">
+	<cfargument name="ipAddress" type="string" required="false" default="" hint="For the limit on emailed links.">
 	<!--- Members only: nothing here reads or writes the admin users, roles or sessions. --->
-	<cfset var result = { success: false, message: "" }>
+	<cfset var result = { success: false, pending: false, message: "" }>
+	<cfset var alreadyLinked = false>
 	<cfset var address = lCase(trim(arguments.email))>
 	<cfset var params = { blogId = { value = application.BlogDbObj.getBlogId(), cfsqltype = "cf_sql_integer" }, provider = { value = lCase(arguments.provider), cfsqltype = "cf_sql_varchar" }, subject = { value = arguments.subject, cfsqltype = "cf_sql_varchar" } }>
 	<cfset var linked = "">
@@ -221,6 +227,15 @@
 		<cfreturn result>
 	</cfif>
 	<cfset ensureIdentityTable()>
+	<!--- A service whose email isn't trusted (Microsoft), signing in for the first time: the address is proved with an emailed
+	link before anything is linked or made (requestAccountLink). Once linked, it signs straight in. --->
+	<cfif arguments.confirmByEmail and not arguments.emailVerified>
+		<cfset linked = queryExecute("SELECT MemberRef FROM MemberIdentity WHERE BlogRef = :blogId AND Provider = :provider AND Subject = :subject", params)>
+		<cfset alreadyLinked = linked.recordCount and not isNull(entityLoadByPK("BlogMember", javacast("int", linked.MemberRef)))>
+		<cfif not alreadyLinked and len(address) and len(address) lte 255 and isValid("email", address)>
+			<cfreturn requestAccountLink(arguments.provider, arguments.providerLabel, arguments.subject, address, arguments.returnUrl, arguments.ipAddress, arguments.name)>
+		</cfif>
+	</cfif>
 	<cftransaction>
 		<cfset linked = queryExecute("SELECT MemberRef FROM MemberIdentity WHERE BlogRef = :blogId AND Provider = :provider AND Subject = :subject", params)>
 		<cfif linked.recordCount>
@@ -297,7 +312,142 @@
 	<cfreturn result>
 </cffunction>
 
-<cffunction name="copyAccountPicture" access="private" returntype="void" output="false" hint="Copies a member's picture from Google into /images/photo/member/, as if they had uploaded it, so pages never load it from Google. Only Google's picture server, 2 MB at most, and it has to be a picture. A failure is logged and never stops the sign-in.">
+<!--- ********************************************************************************************************************
+	Confirm by email (2026-11-15): Microsoft doesn't promise that an account's email belongs to the person, so the first time a
+	Microsoft account signs in, the blog emails a normal one-time sign-in link to that address. The account waits in
+	MemberIdentityWaiting, keyed by that link. Using the link (completeSignIn) proves the address and links the account; an
+	unused link links nothing and is forgotten after a day.
+********************************************************************************************************************* --->
+
+<cffunction name="ensureWaitingTable" access="private" returntype="void" output="false" hint="Creates the MemberIdentityWaiting table if it isn't there yet, once per application start.">
+	<cfset var updaterPath = "">
+	<cfset var updater = "">
+	<cfif structKeyExists(variables, "waitingTableReady")>
+		<cfreturn>
+	</cfif>
+	<cfset updaterPath = len(application.baseProxyUrl) ? application.baseComponentPath & ".common.cfc.DatabaseUpdater" : "common.cfc.DatabaseUpdater">
+	<cfset updater = createObject("component", updaterPath).init(application.rootDirectoryPath, application.blogIniPath)>
+	<cfif not len(application.databaseType ?: "")>
+		<cfset application.databaseType = getProfileString(application.blogIniPath, "default", "databaseType")>
+	</cfif>
+	<cfset updater.createTableIfMissing("MemberIdentityWaiting", {
+		sqlServer: "CREATE TABLE MemberIdentityWaiting (MemberIdentityWaitingId INT IDENTITY(1,1) NOT NULL PRIMARY KEY, BlogRef INT NOT NULL, TokenHash NVARCHAR(64) NOT NULL, Provider NVARCHAR(30) NOT NULL, Subject NVARCHAR(255) NOT NULL, Email NVARCHAR(255) NOT NULL, Name NVARCHAR(125) NULL, Created DATETIME NOT NULL)",
+		mySql: "CREATE TABLE MemberIdentityWaiting (MemberIdentityWaitingId INT NOT NULL AUTO_INCREMENT PRIMARY KEY, BlogRef INT NOT NULL, TokenHash VARCHAR(64) NOT NULL, Provider VARCHAR(30) NOT NULL, Subject VARCHAR(255) NOT NULL, Email VARCHAR(255) NOT NULL, Name VARCHAR(125) NULL, Created DATETIME NOT NULL) DEFAULT CHARSET=utf8mb4",
+		postgre: "CREATE TABLE MemberIdentityWaiting (MemberIdentityWaitingId SERIAL PRIMARY KEY, BlogRef INT NOT NULL, TokenHash VARCHAR(64) NOT NULL, Provider VARCHAR(30) NOT NULL, Subject VARCHAR(255) NOT NULL, Email VARCHAR(255) NOT NULL, Name VARCHAR(125) NULL, Created TIMESTAMP NOT NULL)"
+	})>
+	<cfset variables.waitingTableReady = true>
+</cffunction>
+
+<cffunction name="requestAccountLink" access="private" returntype="struct" output="false" hint="Emails a one-time link to the address a service gave, to prove it before the account is linked. Returns { success: false, pending: true, message }: nobody is signed in yet.">
+	<cfargument name="provider" type="string" required="true">
+	<cfargument name="providerLabel" type="string" required="true">
+	<cfargument name="subject" type="string" required="true">
+	<cfargument name="email" type="string" required="true" hint="Lower case, already checked to look like an address.">
+	<cfargument name="returnUrl" type="string" required="false" default="">
+	<cfargument name="ipAddress" type="string" required="false" default="">
+	<cfargument name="name" type="string" required="false" default="" hint="Their name at the service, for a new member.">
+	<cfset var result = { success: false, pending: true, message: "To finish signing in with #arguments.providerLabel#, click the link we've just emailed to #arguments.email#. You only need to do this once. The link works once, for #variables.linkMinutes# minutes." }>
+	<cfset var member = findMemberByEmail(arguments.email)>
+	<cfset var token = "">
+	<cfset var entity = "">
+	<!--- A blocked member gets the same reply and no email, as with the emailed sign-in link. --->
+	<cfif isStruct(member) and member.status eq "blocked">
+		<cfreturn result>
+	</cfif>
+	<cfif not allowRequest(arguments.email, arguments.ipAddress)>
+		<cfreturn { success: false, pending: false, message: "Too many sign-in emails were asked for. Please wait a few minutes and try again." }>
+	</cfif>
+	<cfset ensureWaitingTable()>
+	<cfset token = newToken()>
+	<cftransaction>
+		<cfset removeOldLoginTokens()>
+		<cfset queryExecute("DELETE FROM MemberIdentityWaiting WHERE BlogRef = :blogId AND Created < :cutoff",
+			{ blogId = { value = application.BlogDbObj.getBlogId(), cfsqltype = "cf_sql_integer" }, cutoff = { value = dateAdd("d", -1, now()), cfsqltype = "cf_sql_timestamp" } })>
+		<cfset entity = entityNew("MemberLoginToken")>
+		<cfset entity.setBlogRef(javacast("int", application.BlogDbObj.getBlogId()))>
+		<cfset entity.setTokenHash(hashToken(token))>
+		<cfset entity.setEmail(arguments.email)>
+		<cfset entity.setPurpose("signIn")>
+		<cfset entity.setExpires(dateAdd("n", variables.linkMinutes, now()))>
+		<cfset entity.setUsed(false)>
+		<cfset entity.setRequestIp(left(arguments.ipAddress, 64))>
+		<cfset entity.setCreated(now())>
+		<cfset entitySave(entity)>
+		<cfset queryExecute("INSERT INTO MemberIdentityWaiting (BlogRef, TokenHash, Provider, Subject, Email, Name, Created) VALUES (:blogId, :tokenHash, :provider, :subject, :email, :name, :now)",
+			{ blogId = { value = application.BlogDbObj.getBlogId(), cfsqltype = "cf_sql_integer" }, tokenHash = { value = hashToken(token), cfsqltype = "cf_sql_varchar" },
+			  provider = { value = lCase(arguments.provider), cfsqltype = "cf_sql_varchar" }, subject = { value = arguments.subject, cfsqltype = "cf_sql_varchar" },
+			  email = { value = arguments.email, cfsqltype = "cf_sql_varchar" }, name = { value = left(arguments.name, 125), cfsqltype = "cf_sql_varchar" },
+			  now = { value = now(), cfsqltype = "cf_sql_timestamp" } })>
+	</cftransaction>
+	<cftry>
+		<cfset sendAccountLinkEmail(arguments.email, signInLink(token, arguments.returnUrl), arguments.providerLabel)>
+		<cfcatch type="any">
+			<cflog file="galaxieMembers" type="error" text="The #arguments.providerLabel# confirm email couldn't be sent: #cfcatch.message#">
+			<cfreturn { success: false, pending: false, message: "The email couldn't be sent. Please try again later, or use the emailed link." }>
+		</cfcatch>
+	</cftry>
+	<cfreturn result>
+</cffunction>
+
+<cffunction name="sendAccountLinkEmail" access="private" returntype="void" output="false">
+	<cfargument name="to" type="string" required="true">
+	<cfargument name="link" type="string" required="true">
+	<cfargument name="providerLabel" type="string" required="true">
+	<cfset var renderer = createObject("component", application.rendererComponentPath)>
+	<cfset var utils = createObject("component", application.utilsComponentPath)>
+	<cfset var blogTitle = application.BlogDbObj.getBlogTitle()>
+	<cfset var emailBody = renderer.renderEmail(
+		email = arguments.to,
+		emailTitle = "Finish signing in to " & blogTitle,
+		emailDesc = "Click the button to finish signing in with #arguments.providerLabel#. You only need to do this once. The link works once, for #variables.linkMinutes# minutes.",
+		emailBody = "<p>If you didn't try to sign in with #encodeForHtml(arguments.providerLabel)#, you can ignore this email; nothing changes until the link is used.</p>",
+		callToActionText = "Finish signing in",
+		callToActionLink = arguments.link
+	)>
+	<cfset utils.mail(to = arguments.to, subject = "Finish signing in to " & blogTitle, body = emailBody, cc = "")>
+</cffunction>
+
+<cffunction name="linkWaitingAccount" access="private" returntype="void" output="false" hint="After an emailed link is used: links the account that was waiting for it, if any. Never stops the sign-in.">
+	<cfargument name="tokenHash" type="string" required="true">
+	<cfargument name="memberId" type="numeric" required="true">
+	<cfargument name="email" type="string" required="true" hint="The address the link was sent to.">
+	<cfset var waiting = "">
+	<cfset var params = {}>
+	<cftry>
+		<cfset ensureWaitingTable()>
+		<cfset ensureIdentityTable()>
+		<cfset params = { blogId = { value = application.BlogDbObj.getBlogId(), cfsqltype = "cf_sql_integer" }, tokenHash = { value = arguments.tokenHash, cfsqltype = "cf_sql_varchar" } }>
+		<cfset waiting = queryExecute("SELECT Provider, Subject, Email, Name FROM MemberIdentityWaiting WHERE BlogRef = :blogId AND TokenHash = :tokenHash", params)>
+		<cfif not waiting.recordCount>
+			<cfreturn>
+		</cfif>
+		<cfset queryExecute("DELETE FROM MemberIdentityWaiting WHERE BlogRef = :blogId AND TokenHash = :tokenHash", params)>
+		<cfif lCase(waiting.Email) neq lCase(arguments.email)>
+			<cfreturn>
+		</cfif>
+		<cfset params.provider = { value = waiting.Provider, cfsqltype = "cf_sql_varchar" }>
+		<cfset params.subject = { value = waiting.Subject, cfsqltype = "cf_sql_varchar" }>
+		<cfset params.memberId = { value = arguments.memberId, cfsqltype = "cf_sql_integer" }>
+		<cfset params.email = { value = waiting.Email, cfsqltype = "cf_sql_varchar" }>
+		<cfset params.now = { value = now(), cfsqltype = "cf_sql_timestamp" }>
+		<!--- Already linked (eg. the link was asked for twice): the first one stands. --->
+		<cfif not queryExecute("SELECT MemberIdentityId FROM MemberIdentity WHERE BlogRef = :blogId AND Provider = :provider AND Subject = :subject", params).recordCount>
+			<cfset queryExecute("INSERT INTO MemberIdentity (BlogRef, MemberRef, Provider, Subject, Email, Created, LastUsed) VALUES (:blogId, :memberId, :provider, :subject, :email, :now, :now)", params)>
+		</cfif>
+		<!--- A new member gets their name from the service, as a sign-in that didn't need the email does. --->
+		<cfif len(trim(waiting.Name ?: ""))>
+			<cfset local.member = entityLoadByPK("BlogMember", javacast("int", arguments.memberId))>
+			<cfif not isNull(local.member) and not len(valueOrEmpty(local.member.getName()))>
+				<cfset local.member.setName(left(trim(waiting.Name), 125))>
+				<cfset entitySave(local.member)>
+				<cfset ormFlush()>
+			</cfif>
+		</cfif>
+		<cfcatch type="any"><cflog file="galaxieMembers" type="warning" text="A waiting account couldn't be linked: #cfcatch.message#"></cfcatch>
+	</cftry>
+</cffunction>
+
+<cffunction name="copyAccountPicture" access="private" returntype="void" output="false" hint="Copies a member's picture from Google or GitHub into /images/photo/member/, as if they had uploaded it, so pages never load it from them. Only their picture servers, 2 MB at most, and it has to be a picture. A failure is logged and never stops the sign-in.">
 	<cfargument name="memberId" type="numeric" required="true">
 	<cfargument name="pictureUrl" type="string" required="true">
 	<cfargument name="providerLabel" type="string" required="true">
@@ -310,12 +460,18 @@
 	<cfset var tempFile = "">
 	<cfset var fileName = "">
 	<cfset var onWindows = findNoCase("windows", server.os.name) gt 0>
-	<!--- Only Google's own picture server: the address comes from the service, but the blog never fetches anywhere else. --->
-	<cfif not reFindNoCase("^https://[a-z0-9-]+\.googleusercontent\.com/[^\s""'<>]{1,1000}$", source)>
+	<!--- Only Google's and GitHub's own picture servers: the address comes from the service, but the blog never fetches anywhere else. --->
+	<cfif not reFindNoCase("^https://([a-z0-9-]+\.googleusercontent\.com|avatars\.githubusercontent\.com)/[^\s""'<>]{1,1000}$", source)>
 		<cfreturn>
 	</cfif>
-	<!--- Google sends a small one (=s96-c); ask for the same picture at 256 pixels. --->
-	<cfset source = reReplace(source, "=s[0-9]+-c$", "=s256-c")>
+	<!--- Ask for the same picture at 256 pixels: Google sends a small one (=s96-c), GitHub takes s=256. --->
+	<cfif findNoCase("githubusercontent", source)>
+		<cfset source = reReplace(source, "([?&])s=[0-9]+", "\1", "all")>
+		<cfset source = reReplace(source, "[?&]$", "")>
+		<cfset source = source & (find("?", source) ? "&" : "?") & "s=256">
+	<cfelse>
+		<cfset source = reReplace(source, "=s[0-9]+-c$", "=s256-c")>
+	</cfif>
 	<cftry>
 		<cfhttp url="#source#" method="get" getAsBinary="yes" timeout="5" redirect="false" result="answer"></cfhttp>
 		<cfset mime = lCase(trim(listFirst(answer.mimeType ?: "", ";")))>

@@ -108,6 +108,130 @@ createAdminInterfaceWindow(127, 'google') opens at a panel: the key is the panel
 	</li>
 
 	<!---//***********************************************************************************************
+						Microsoft sign-in for members (2026-11-15)
+	//************************************************************************************************--->
+	<li data-key="microsoft">
+		Microsoft Sign-in for Members
+	<div class="k-content">
+	<div style="padding: 15px;">
+	<cfset blockClass = HtmlUtilsObj.getKendoClass('')>
+	<table align="center" class="k-content adminBlocks" width="100%" cellpadding="5" cellspacing="0" border="0" style="table-layout: fixed">
+	<colgroup><col style="width: 20%"><col></colgroup>
+	<tr><td colspan="2" class="#blockClass#">
+		Members can sign in with their Microsoft account (Outlook, Hotmail, or a work or school account), as well as with the emailed
+		link. This is only for members on the site: it never signs anyone in to the administrative site. Microsoft doesn't promise that
+		an account's email address belongs to the person, so the first time someone signs in with Microsoft, the blog emails them a link
+		to confirm their address. After that, Microsoft signs them straight in. Your live site has to use https://.<cfif not membersOn><br><br>Member accounts are off,
+		so nobody sees this button yet. Turn them on in <a href="javascript:createAdminInterfaceWindow(38, 'memberAccounts');">Blog Options &gt; Member Accounts</a>.</cfif>
+	</td></tr>
+	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+	<tr><td colspan="2" class="#blockClass#">
+		In the <a href="https://entra.microsoft.com/" target="_blank" rel="noopener">Microsoft Entra admin center</a>, go to App
+		registrations and choose New registration. For Supported account types, choose the same accounts as in Accounts below. Under
+		Redirect URI, choose Web and paste the return address below. Once it's made, copy its Application (client) ID, then make a client
+		secret under Certificates &amp; secrets and copy its Value.
+	</td></tr>
+	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+	<tr>
+		<td class="#blockClass#" align="right"><label for="sioMicrosoftEnabled">Turn on:</label></td>
+		<td class="#blockClass#"><input type="checkbox" id="sioMicrosoftEnabled" class="k-checkbox"> <label for="sioMicrosoftEnabled">Show a Continue with Microsoft button in the member sign-in box</label></td>
+	</tr>
+	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+	<tr>
+		<td class="#blockClass#" align="right"><label for="sioMicrosoftClientId">Client ID:</label></td>
+		<td class="#blockClass#"><input type="text" id="sioMicrosoftClientId" class="k-textbox" maxlength="255" style="width: 95%;" placeholder="eg. 1b2c3d4e-0000-1111-2222-333344445555" autocomplete="off"></td>
+	</tr>
+	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+	<tr>
+		<td class="#blockClass#" align="right"><label for="sioMicrosoftSecret">Client secret:</label></td>
+		<td class="#blockClass#"><input type="password" id="sioMicrosoftSecret" class="k-textbox" maxlength="500" style="width: 50%;" autocomplete="new-password"> <span class="k-form-hint" id="sioMicrosoftSecretHint"></span></td>
+	</tr>
+	<tr class="blockSpacer sioMicrosoftClearRow"><td colspan="2" class="border #blockClass#"></td></tr>
+	<tr class="sioMicrosoftClearRow">
+		<td class="#blockClass#" align="right"></td>
+		<td class="#blockClass#"><input type="checkbox" id="sioMicrosoftClearSecret" class="k-checkbox"> <label for="sioMicrosoftClearSecret">Remove the saved client secret</label></td>
+	</tr>
+	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+	<tr>
+		<td class="#blockClass#" align="right" valign="top"><label for="sioMicrosoftAccounts">Accounts:</label></td>
+		<td class="#blockClass#">
+			<select id="sioMicrosoftAccounts" style="width: 320px;">
+				<option value="common">Personal, work and school accounts</option>
+				<option value="consumers">Personal accounts only (Outlook, Hotmail)</option>
+				<option value="organizations">Work and school accounts only</option>
+				<option value="one">One organization only</option>
+			</select>
+			<div id="sioMicrosoftTenantRow" style="margin-top: 8px;"><input type="text" id="sioMicrosoftTenant" class="k-textbox" maxlength="100" style="width: 320px;" placeholder="Its domain, eg. uw.edu, or its tenant ID" autocomplete="off"></div>
+		</td>
+	</tr>
+	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+	<tr>
+		<td class="#blockClass#" align="right"><label for="sioMicrosoftRedirect">Return address:</label></td>
+		<td class="#blockClass#">
+			<input type="text" id="sioMicrosoftRedirect" class="k-textbox" readonly style="width: calc(95% - 110px);">
+			<button type="button" class="k-button normalFontWeight sioCopy" data-copy="##sioMicrosoftRedirect"><i class="fontAwesomeIcon fas fa-copy"></i>Copy</button>
+		</td>
+	</tr>
+	</table>
+	</div>
+	</div>
+	</li>
+
+	<!---//***********************************************************************************************
+						GitHub sign-in for members (2026-11-15)
+	//************************************************************************************************--->
+	<li data-key="github">
+		GitHub Sign-in for Members
+	<div class="k-content">
+	<div style="padding: 15px;">
+	<cfset blockClass = HtmlUtilsObj.getKendoClass('')>
+	<table align="center" class="k-content adminBlocks" width="100%" cellpadding="5" cellspacing="0" border="0" style="table-layout: fixed">
+	<colgroup><col style="width: 20%"><col></colgroup>
+	<tr><td colspan="2" class="#blockClass#">
+		Members can sign in with their GitHub account, as well as with the emailed link. This is only for members on the site: it never
+		signs anyone in to the administrative site. It suits a blog about programming. Your live site has to use https://.<cfif not membersOn><br><br>Member accounts are off,
+		so nobody sees this button yet. Turn them on in <a href="javascript:createAdminInterfaceWindow(38, 'memberAccounts');">Blog Options &gt; Member Accounts</a>.</cfif>
+	</td></tr>
+	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+	<tr><td colspan="2" class="#blockClass#">
+		On GitHub, go to <a href="https://github.com/settings/developers" target="_blank" rel="noopener">Settings &gt; Developer settings &gt;
+		OAuth Apps</a> and choose New OAuth App. Fill in the blog's name and address, and paste the return address below into
+		Authorization callback URL. Then copy the Client ID, choose Generate a new client secret, and copy the secret.
+	</td></tr>
+	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+	<tr>
+		<td class="#blockClass#" align="right"><label for="sioGitHubEnabled">Turn on:</label></td>
+		<td class="#blockClass#"><input type="checkbox" id="sioGitHubEnabled" class="k-checkbox"> <label for="sioGitHubEnabled">Show a Continue with GitHub button in the member sign-in box</label></td>
+	</tr>
+	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+	<tr>
+		<td class="#blockClass#" align="right"><label for="sioGitHubClientId">Client ID:</label></td>
+		<td class="#blockClass#"><input type="text" id="sioGitHubClientId" class="k-textbox" maxlength="255" style="width: 95%;" placeholder="eg. Ov23liAbCdEfGhIjKlMn" autocomplete="off"></td>
+	</tr>
+	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+	<tr>
+		<td class="#blockClass#" align="right"><label for="sioGitHubSecret">Client secret:</label></td>
+		<td class="#blockClass#"><input type="password" id="sioGitHubSecret" class="k-textbox" maxlength="500" style="width: 50%;" autocomplete="new-password"> <span class="k-form-hint" id="sioGitHubSecretHint"></span></td>
+	</tr>
+	<tr class="blockSpacer sioGitHubClearRow"><td colspan="2" class="border #blockClass#"></td></tr>
+	<tr class="sioGitHubClearRow">
+		<td class="#blockClass#" align="right"></td>
+		<td class="#blockClass#"><input type="checkbox" id="sioGitHubClearSecret" class="k-checkbox"> <label for="sioGitHubClearSecret">Remove the saved client secret</label></td>
+	</tr>
+	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+	<tr>
+		<td class="#blockClass#" align="right"><label for="sioGitHubRedirect">Return address:</label></td>
+		<td class="#blockClass#">
+			<input type="text" id="sioGitHubRedirect" class="k-textbox" readonly style="width: calc(95% - 110px);">
+			<button type="button" class="k-button normalFontWeight sioCopy" data-copy="##sioGitHubRedirect"><i class="fontAwesomeIcon fas fa-copy"></i>Copy</button>
+		</td>
+	</tr>
+	</table>
+	</div>
+	</div>
+	</li>
+
+	<!---//***********************************************************************************************
 						Windows sign-in for intranets (2026-11-13). Last: few blogs are on an intranet (owner 11-15).
 	Each section is its own tbody.sioSection; recolor() alternates the ones that show in the chosen mode.
 	//************************************************************************************************--->
@@ -296,7 +420,9 @@ createAdminInterfaceWindow(127, 'google') opens at a panel: the key is the panel
 	var CSRF = "<cfoutput>#csrfToken#</cfoutput>";
 	var FIRST_COLOR = "<cfoutput>#firstSectionClass#</cfoutput>";
 	var roles = [];
-	var googleSecretSaved = false;
+	// The members' services, each with its own panel: sio<Name>Enabled, ClientId, Secret, ClearSecret, Redirect (2026-11-15).
+	var SERVICES = [{ key: "google", name: "Google" }, { key: "microsoft", name: "Microsoft" }, { key: "github", name: "GitHub" }];
+	var secretSaved = {};
 	// The groups already saved as Administrator: saving again doesn't ask about them (owner 11-15).
 	var savedAdminGroups = [];
 	function isAdministratorRole(roleId) { var r = $.grep(roles, function (x) { return x.id === roleId; })[0]; return !!r && r.name === "Administrator"; }
@@ -359,16 +485,25 @@ createAdminInterfaceWindow(127, 'google') opens at a panel: the key is the panel
 			if (!(d.groupRoles || []).length) { $("#sioGroups").append('<div class="sioEmpty">No groups yet: nobody can sign in with Windows until a group is mapped (or Guests are let in).</div>'); }
 			$.each(d.groupRoles || [], function (i, g) { addGroupRow(g.groupName, g.roleId); });
 			savedAdminGroups = $.map($.grep(d.groupRoles || [], function (g) { return isAdministratorRole(g.roleId); }), function (g) { return g.groupName.toLowerCase(); });
-			// Members: Google.
-			var google = (d.members || {}).google || {};
-			googleSecretSaved = !!google.secretSaved;
-			$("#sioGoogleEnabled").prop("checked", !!google.enabled);
-			$("#sioGoogleClientId").val(google.clientId || "");
-			$("#sioGoogleSecret").val("").attr("placeholder", googleSecretSaved ? "Saved: leave empty to keep it" : "");
-			$("#sioGoogleSecretHint").text(googleSecretSaved ? "A client secret is saved." : "No client secret saved.");
-			$(".sioGoogleClearRow").toggle(googleSecretSaved);
-			$("#sioGoogleClearSecret").prop("checked", false);
-			$("#sioGoogleRedirect").val(google.redirectUri || "");
+			// Members: Google, Microsoft and GitHub.
+			$.each(SERVICES, function (i, svc) {
+				var one = (d.members || {})[svc.key] || {};
+				var id = "#sio" + svc.name;
+				secretSaved[svc.key] = !!one.secretSaved;
+				$(id + "Enabled").prop("checked", !!one.enabled);
+				$(id + "ClientId").val(one.clientId || "");
+				$(id + "Secret").val("").attr("placeholder", one.secretSaved ? "Saved: leave empty to keep it" : "");
+				$(id + "SecretHint").text(one.secretSaved ? "A client secret is saved." : "No client secret saved.");
+				$(".sio" + svc.name + "ClearRow").toggle(!!one.secretSaved);
+				$(id + "ClearSecret").prop("checked", false);
+				$(id + "Redirect").val(one.redirectUri || "");
+			});
+			// Microsoft's accounts: common, consumers, organizations, or one organization's domain or id.
+			var tenant = ((d.members || {}).microsoft || {}).tenant || "common";
+			var shared = $.inArray(tenant, ["common", "consumers", "organizations"]) > -1;
+			$("#sioMicrosoftAccounts").data("kendoDropDownList").value(shared ? tenant : "one");
+			$("#sioMicrosoftTenant").val(shared ? "" : tenant);
+			showTenant();
 		});
 	}
 
@@ -386,12 +521,22 @@ createAdminInterfaceWindow(127, 'google') opens at a panel: the key is the panel
 			ldapBaseDn: $.trim($("#sioBaseDn").val()), ldapGroupBaseDn: $.trim($("#sioGroupBaseDn").val()),
 			ldapUserAttribute: $("#sioUserAttribute").data("kendoDropDownList").value(), ldapBindUser: $.trim($("#sioBindUser").val()),
 			ldapBindPassword: $("#sioBindPassword").val(), clearBindPassword: $("#sioClearPassword").is(":checked"), groupRoles: groupRoles,
-			members: {
-				google: { enabled: $("#sioGoogleEnabled").is(":checked"), clientId: $.trim($("#sioGoogleClientId").val()),
-					clientSecret: $.trim($("#sioGoogleSecret").val()), clearSecret: $("#sioGoogleClearSecret").is(":checked") }
-			}
+			members: members()
 		};
 	}
+
+	function members() {
+		var all = {};
+		$.each(SERVICES, function (i, svc) {
+			var id = "#sio" + svc.name;
+			all[svc.key] = { enabled: $(id + "Enabled").is(":checked"), clientId: $.trim($(id + "ClientId").val()),
+				clientSecret: $.trim($(id + "Secret").val()), clearSecret: $(id + "ClearSecret").is(":checked") };
+		});
+		var accounts = $("#sioMicrosoftAccounts").data("kendoDropDownList").value();
+		all.microsoft.tenant = accounts === "one" ? $.trim($("#sioMicrosoftTenant").val()) : accounts;
+		return all;
+	}
+	function showTenant() { $("#sioMicrosoftTenantRow").toggle($("#sioMicrosoftAccounts").data("kendoDropDownList").value() === "one"); }
 
 	function save() {
 		var s = collect();
@@ -405,10 +550,18 @@ createAdminInterfaceWindow(127, 'google') opens at a panel: the key is the panel
 			alert2("A few things are missing", "For LDAP or Active Directory, fill in the directory server and where people are. Or choose Default (simple).");
 			return;
 		}
-		var g = s.members.google;
-		if (g.enabled && (!g.clientId || !(g.clientSecret || (googleSecretSaved && !g.clearSecret)))) {
-			openPanel("google");
-			alert2("A few things are missing", "To turn on Continue with Google, fill in the client ID and the client secret Google gave you.");
+		var missing = $.grep(SERVICES, function (svc) {
+			var m = s.members[svc.key];
+			return m.enabled && (!m.clientId || !(m.clientSecret || (secretSaved[svc.key] && !m.clearSecret)));
+		})[0];
+		if (missing) {
+			openPanel(missing.key);
+			alert2("A few things are missing", "To turn on Continue with " + missing.name + ", fill in the client ID and the client secret " + missing.name + " gave you.");
+			return;
+		}
+		if (!s.members.microsoft.tenant) {
+			openPanel("microsoft");
+			alert2("The organization is missing", "For One organization only, fill in the organization's domain (eg. uw.edu) or its tenant ID.");
 			return;
 		}
 		// Ask only about a group that is newly given the Administrator role, not one saved before.
@@ -491,6 +644,7 @@ createAdminInterfaceWindow(127, 'google') opens at a panel: the key is the panel
 	}
 	<cfif reFind("^[A-Za-z]+$", url.optArgs ?: "")>openPanel(<cfoutput>#serializeJSON(lCase(url.optArgs))#</cfoutput>);</cfif>
 	$("#sioUserAttribute").kendoDropDownList();
+	$("#sioMicrosoftAccounts").kendoDropDownList({ change: showTenant });
 	$("#sioAddGroup").on("click", function () { addGroupRow("", null); });
 	$("#sioSave").on("click", save);
 	$("input[name=sioMode]").on("change", showMode);

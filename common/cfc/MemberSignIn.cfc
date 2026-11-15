@@ -1,4 +1,4 @@
-<cfcomponent displayName="MemberSignIn" output="false" hint="Members sign in with an account they already have: Google, Microsoft, or another OpenID Connect service (2026-11-14). Members only: never the admin site. The member itself is found or made by Members.cfc signInWithAccount.">
+<cfcomponent displayName="MemberSignIn" output="false" hint="Members sign in with an account they already have: Google, Microsoft, GitHub, or another OpenID Connect service (2026-11-14). Members only: never the admin site. The member itself is found or made by Members.cfc signInWithAccount.">
 
 <!---
 	How a sign-in goes (OpenID Connect, authorization code flow):
@@ -21,6 +21,13 @@
 	Settings live in SignInSetting through application.signIn (the client secret encrypted with setSecret):
 	member<Provider>Enabled, member<Provider>ClientId, member<Provider>ClientSecret, memberMicrosoftTenant,
 	memberOidcLabel, memberOidcDiscovery.
+
+	GitHub (2026-11-15) isn't OpenID Connect: it is plain OAuth (protocol "oauth2"). The same state and PKCE go with it, but there
+	is no ID token: the access token is used once, server to server, to ask GitHub's API who the person is (their numeric id is
+	the subject) and which of their emails GitHub has verified.
+
+	Microsoft's email isn't trusted, so the first time a Microsoft account would link to an email, Members.cfc emails a one-time
+	link to that address instead (requestAccountLink): clicking it proves the address and links the account.
 --->
 
 <cffunction name="init" access="public" returntype="any" output="false">
@@ -32,16 +39,16 @@
 ********************************************************************************************************************* --->
 
 <cffunction name="providerIds" access="public" returntype="string" output="false" hint="Every service, in the order the buttons show.">
-	<cfreturn "google,microsoft,oidc">
+	<cfreturn "google,microsoft,github,oidc">
 </cffunction>
 
-<cffunction name="getProvider" access="public" returntype="struct" output="false" hint="{ id, label, settingName, discoveryUrl, scope, trustsVerifiedEmail } for google, microsoft or oidc; an empty struct for anything else.">
+<cffunction name="getProvider" access="public" returntype="struct" output="false" hint="{ id, label, settingName, protocol (oidc or oauth2), discoveryUrl (oidc) or authorizeUrl and tokenUrl (oauth2), scope, trustsVerifiedEmail } for google, microsoft, github or oidc; an empty struct for anything else.">
 	<cfargument name="providerId" type="string" required="true">
 	<cfset var si = signInService()>
 	<cfset var tenant = "">
 	<cfswitch expression="#lCase(arguments.providerId)#">
 		<cfcase value="google">
-			<cfreturn { "id": "google", "label": "Google", "settingName": "Google",
+			<cfreturn { "id": "google", "label": "Google", "settingName": "Google", "protocol": "oidc",
 				"discoveryUrl": "https://accounts.google.com/.well-known/openid-configuration",
 				"scope": "openid email profile", "trustsVerifiedEmail": true }>
 		</cfcase>
@@ -51,13 +58,19 @@
 			<cfif not reFind("^[A-Za-z0-9.-]{1,100}$", tenant)>
 				<cfset tenant = "common">
 			</cfif>
-			<cfreturn { "id": "microsoft", "label": "Microsoft", "settingName": "Microsoft",
+			<cfreturn { "id": "microsoft", "label": "Microsoft", "settingName": "Microsoft", "protocol": "oidc",
 				"discoveryUrl": "https://login.microsoftonline.com/" & tenant & "/v2.0/.well-known/openid-configuration",
 				"scope": "openid email profile", "trustsVerifiedEmail": false }>
 		</cfcase>
+		<cfcase value="github">
+			<!--- GitHub marks each email as verified or not, and its word is trusted. --->
+			<cfreturn { "id": "github", "label": "GitHub", "settingName": "Github", "protocol": "oauth2", "discoveryUrl": "",
+				"authorizeUrl": "https://github.com/login/oauth/authorize", "tokenUrl": "https://github.com/login/oauth/access_token",
+				"scope": "read:user user:email", "trustsVerifiedEmail": true }>
+		</cfcase>
 		<cfcase value="oidc">
 			<!--- Another OpenID Connect service (Okta, Auth0, Keycloak...). Its email_verified is trusted: the blog owner chose it. --->
-			<cfreturn { "id": "oidc", "label": len(trim(si.getSetting("memberOidcLabel"))) ? trim(si.getSetting("memberOidcLabel")) : "another account", "settingName": "Oidc",
+			<cfreturn { "id": "oidc", "label": len(trim(si.getSetting("memberOidcLabel"))) ? trim(si.getSetting("memberOidcLabel")) : "another account", "settingName": "Oidc", "protocol": "oidc",
 				"discoveryUrl": trim(si.getSetting("memberOidcDiscovery")),
 				"scope": "openid email profile", "trustsVerifiedEmail": true }>
 		</cfcase>
@@ -80,7 +93,7 @@
 		<cfreturn si.getSetting("member" & p.settingName & "Enabled", "0") eq "1"
 			and len(trim(si.getSetting("member" & p.settingName & "ClientId")))
 			and len(si.getSecret("member" & p.settingName & "ClientSecret"))
-			and reFind("^https?://", p.discoveryUrl)>
+			and (p.protocol eq "oauth2" or reFind("^https?://", p.discoveryUrl))>
 		<cfcatch type="any">
 			<cfreturn false>
 		</cfcatch>
@@ -209,7 +222,7 @@
 		<cfset result.message = "Signing in with that account isn't available on this site.">
 		<cfreturn result>
 	</cfif>
-	<cfset doc = getDiscovery(p)>
+	<cfset doc = p.protocol eq "oauth2" ? { "authorization_endpoint": p.authorizeUrl } : getDiscovery(p)>
 	<cfif not len(doc.authorization_endpoint ?: "")>
 		<cfset result.message = p.label & " can't be reached right now. Please try again later, or use the emailed link.">
 		<cfreturn result>
@@ -224,10 +237,10 @@
 		& "&redirect_uri=" & encodeForURL(redirectUri(p.id))
 		& "&scope=" & encodeForURL(p.scope)
 		& "&state=" & state
-		& "&nonce=" & nonce
+		& (p.protocol eq "oidc" ? "&nonce=" & nonce : "")
 		& "&code_challenge=" & pkceChallenge(verifier)
 		& "&code_challenge_method=S256"
-		& "&prompt=select_account">
+		& (p.protocol eq "oidc" ? "&prompt=select_account" : "")>
 	<cfset result.success = true>
 	<cfset result.url = target>
 	<cfreturn result>
@@ -241,8 +254,10 @@
 	<cfargument name="providerId" type="string" required="true">
 	<cfargument name="answer" type="struct" required="true" hint="The url scope of the return trip: code and state, or error.">
 	<cfargument name="userAgent" type="string" required="false" default="">
+	<cfargument name="ipAddress" type="string" required="false" default="" hint="For the limit on emailed links (Microsoft's confirm step).">
 	<cfset var p = getProvider(arguments.providerId)>
-	<cfset var result = { "success": false, "message": "", "returnUrl": application.blogHostUrl & "/" }>
+	<cfset var result = { "success": false, "pending": false, "message": "", "returnUrl": application.blogHostUrl & "/" }>
+	<cfset var person = {}>
 	<cfset var attempt = {}>
 	<cfset var doc = "">
 	<cfset var tokens = "">
@@ -272,30 +287,61 @@
 		<cfset result.message = failed>
 		<cfreturn result>
 	</cfif>
-	<cfset doc = getDiscovery(p)>
-	<cfset tokens = redeemCode(p, doc, arguments.answer.code, attempt.verifier)>
-	<cfif not len(tokens.id_token ?: "")>
-		<cfset result.message = failed>
-		<cfreturn result>
+	<cfif p.protocol eq "oauth2">
+		<!--- GitHub: no ID token; the access token asks its API who the person is, once. --->
+		<cfset tokens = redeemCode(p, { "token_endpoint": p.tokenUrl }, arguments.answer.code, attempt.verifier)>
+		<cfif not len(tokens.access_token ?: "")>
+			<cfif len(tokens.error ?: "")><cflog file="galaxieMembers" type="warning" text="#p.label# refused the sign-in code: #tokens.error# #tokens.error_description ?: ''#"></cfif>
+			<cfset result.message = failed>
+			<cfreturn result>
+		</cfif>
+		<cfset person = githubPerson(tokens.access_token)>
+	<cfelse>
+		<cfset doc = getDiscovery(p)>
+		<cfset tokens = redeemCode(p, doc, arguments.answer.code, attempt.verifier)>
+		<cfif not len(tokens.id_token ?: "")>
+			<cfset result.message = failed>
+			<cfreturn result>
+		</cfif>
+		<cfset claims = readIdToken(tokens.id_token)>
+		<cfset check = checkClaims(p, doc, claims, attempt.nonce)>
+		<cfif len(check)>
+			<cflog file="galaxieMembers" type="warning" text="#p.label# sign-in refused: #check#">
+			<cfset result.message = failed>
+			<cfreturn result>
+		</cfif>
+		<cfset person = {
+			"subject": claims.sub,
+			"email": isSimpleValue(claims.email ?: "") ? (claims.email ?: "") : "",
+			"emailVerified": p.trustsVerifiedEmail and isBoolean(claims.email_verified ?: "") and claims.email_verified,
+			"name": personName(claims),
+			"picture": isSimpleValue(claims.picture ?: "") ? (claims.picture ?: "") : ""
+		}>
+		<!--- Some Microsoft work or school accounts have no email claim: their sign-in name is usually their address. It is only
+		used after the emailed link proves it. --->
+		<cfif p.id eq "microsoft" and not len(person.email) and isValid("email", claims.preferred_username ?: "")>
+			<cfset person.email = claims.preferred_username>
+		</cfif>
 	</cfif>
-	<cfset claims = readIdToken(tokens.id_token)>
-	<cfset check = checkClaims(p, doc, claims, attempt.nonce)>
-	<cfif len(check)>
-		<cflog file="galaxieMembers" type="warning" text="#p.label# sign-in refused: #check#">
+	<cfif structIsEmpty(person) or not len(person.subject ?: "")>
 		<cfset result.message = failed>
 		<cfreturn result>
 	</cfif>
 	<cfset signedIn = application.members.signInWithAccount(
 		provider = p.id,
 		providerLabel = p.label,
-		subject = claims.sub,
-		email = claims.email ?: "",
-		emailVerified = p.trustsVerifiedEmail and isBoolean(claims.email_verified ?: "") and claims.email_verified,
-		name = personName(claims),
+		subject = person.subject,
+		email = person.email,
+		emailVerified = person.emailVerified,
+		name = person.name,
 		remember = attempt.remember,
 		userAgent = arguments.userAgent,
-		pictureUrl = isSimpleValue(claims.picture ?: "") ? (claims.picture ?: "") : "")>
+		pictureUrl = person.picture,
+		confirmByEmail = not p.trustsVerifiedEmail,
+		returnUrl = attempt.returnUrl,
+		ipAddress = arguments.ipAddress)>
 	<cfset result.success = signedIn.success>
+	<cfset result.pending = signedIn.pending ?: false>
 	<cfset result.message = signedIn.message>
 	<cfreturn result>
 </cffunction>
@@ -434,6 +480,52 @@
 		<cfreturn "wrong nonce">
 	</cfif>
 	<cfreturn "">
+</cffunction>
+
+<cffunction name="githubPerson" access="private" returntype="struct" output="false" hint="Who signed in with GitHub, from its API: { subject, email, emailVerified, name, picture }. The email is their primary one, and verified only when GitHub says so. An empty struct when GitHub can't be asked.">
+	<cfargument name="accessToken" type="string" required="true">
+	<cfset var user = "">
+	<cfset var emails = "">
+	<cfset var one = "">
+	<cfset var person = { "subject": "", "email": "", "emailVerified": false, "name": "", "picture": "" }>
+	<cftry>
+		<!--- GitHub's API asks every caller to name itself (User-Agent): a plain product name, nothing about the blog. --->
+		<cfhttp url="https://api.github.com/user" method="get" timeout="10" result="user" redirect="false">
+			<cfhttpparam type="header" name="Authorization" value="Bearer #arguments.accessToken#">
+			<cfhttpparam type="header" name="Accept" value="application/vnd.github+json">
+			<cfhttpparam type="header" name="User-Agent" value="Galaxie-Blog">
+		</cfhttp>
+		<cfif left(user.statusCode, 3) neq "200" or not isJSON(user.fileContent)>
+			<cflog file="galaxieMembers" type="warning" text="GitHub didn't say who signed in (#user.statusCode#).">
+			<cfreturn {}>
+		</cfif>
+		<cfset user = deserializeJSON(user.fileContent)>
+		<cfif not isStruct(user) or not isNumeric(user.id ?: "")>
+			<cfreturn {}>
+		</cfif>
+		<cfset person.subject = toString(user.id)>
+		<cfset person.name = left(reReplace(trim(isSimpleValue(user.name ?: "") and len(user.name ?: "") ? user.name : (user.login ?: "")), "[
+<>]", "", "all"), 125)>
+		<cfset person.picture = isSimpleValue(user.avatar_url ?: "") ? (user.avatar_url ?: "") : "">
+		<cfhttp url="https://api.github.com/user/emails" method="get" timeout="10" result="emails" redirect="false">
+			<cfhttpparam type="header" name="Authorization" value="Bearer #arguments.accessToken#">
+			<cfhttpparam type="header" name="Accept" value="application/vnd.github+json">
+			<cfhttpparam type="header" name="User-Agent" value="Galaxie-Blog">
+		</cfhttp>
+		<cfif left(emails.statusCode, 3) eq "200" and isJSON(emails.fileContent) and isArray(deserializeJSON(emails.fileContent))>
+			<cfloop array="#deserializeJSON(emails.fileContent)#" index="one">
+				<cfif isStruct(one) and isBoolean(one.primary ?: "") and one.primary>
+					<cfset person.email = one.email ?: "">
+					<cfset person.emailVerified = isBoolean(one.verified ?: "") and one.verified>
+				</cfif>
+			</cfloop>
+		</cfif>
+		<cfreturn person>
+		<cfcatch type="any">
+			<cflog file="galaxieMembers" type="warning" text="GitHub couldn't be reached to finish a sign-in: #cfcatch.message#">
+			<cfreturn {}>
+		</cfcatch>
+	</cftry>
 </cffunction>
 
 <cffunction name="personName" access="private" returntype="string" output="false" hint="The person's name from the token, or an empty string.">
