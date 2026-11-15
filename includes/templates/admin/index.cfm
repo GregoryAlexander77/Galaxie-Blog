@@ -214,12 +214,12 @@ details). --->
 	<cfset imageList = listAppend(imageList, "/images/icons/users.png")>
 </cfif>
 <!--- Sign-in Options (2026-11-13, owner): Windows sign-in (window 127). Administrators only: it decides who can become one.
-TODO: its own icon; it borrows userProfile.gif for now. --->
+Icon: signUp.gif (owner, 11-14). --->
 <cfif listFindNoCase(session.roles ?: "", 'Administrator') gt 0>
 	<cfset iconList = listAppend(iconList, 'SignInOptions')>
 	<cfset titleList = listAppend(titleList, 'Sign-in Options')>
 	<cfset linkList = listAppend(linkList, "javascript:createAdminInterfaceWindow(127);")>
-	<cfset imageList = listAppend(imageList, "/images/icons/userProfile.gif")>
+	<cfset imageList = listAppend(imageList, "/images/icons/signUp.gif")>
 </cfif>
 <!--- The People icon (2026-10-16) was removed 2026-10-17: profiles on the site are part of Members now, which uses its people.gif (owner). --->
 <!--- Members (2026-10-17): everyone who isn't running the blog - accounts, subscribers, bookings, sign-ups, forms and profiles on the site (window 97). Icon: people.gif (owner, 10-17; members.gif is kept in the folder). --->
