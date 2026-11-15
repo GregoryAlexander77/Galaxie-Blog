@@ -193,6 +193,120 @@
 	<cfreturn result>
 </cffunction>
 
+<cffunction name="signInWithAccount" access="public" returntype="struct" output="false"
+		hint="Signs a member in with an account they already have (Google, Microsoft...), after MemberSignIn.cfc has checked the service's answer. Finds them by that account, or links it to the member with the same verified email, or makes a new member. Returns { success, message }.">
+	<cfargument name="provider" type="string" required="true" hint="google, microsoft, oidc">
+	<cfargument name="providerLabel" type="string" required="true" hint="For the sign-in log and messages, eg. Google.">
+	<cfargument name="subject" type="string" required="true" hint="The service's own id for the person (sub).">
+	<cfargument name="email" type="string" required="false" default="">
+	<cfargument name="emailVerified" type="boolean" required="false" default="false" hint="Only true when the service is trusted to have checked the email.">
+	<cfargument name="name" type="string" required="false" default="">
+	<cfargument name="remember" type="boolean" required="false" default="false">
+	<cfargument name="userAgent" type="string" required="false" default="">
+	<!--- Members only: nothing here reads or writes the admin users, roles or sessions. --->
+	<cfset var result = { success: false, message: "" }>
+	<cfset var address = lCase(trim(arguments.email))>
+	<cfset var params = { blogId = { value = application.BlogDbObj.getBlogId(), cfsqltype = "cf_sql_integer" }, provider = { value = lCase(arguments.provider), cfsqltype = "cf_sql_varchar" }, subject = { value = arguments.subject, cfsqltype = "cf_sql_varchar" } }>
+	<cfset var linked = "">
+	<cfset var found = []>
+	<cfset var entity = "">
+	<cfset var isNewLink = false>
+	<cfif not isEnabled()>
+		<cfset result.message = "Member accounts aren't available on this site.">
+		<cfreturn result>
+	</cfif>
+	<cfif not len(arguments.subject) or len(arguments.subject) gt 255>
+		<cfset result.message = arguments.providerLabel & " didn't sign you in. Please try again, or use the emailed link.">
+		<cfreturn result>
+	</cfif>
+	<cfset ensureIdentityTable()>
+	<cftransaction>
+		<cfset linked = queryExecute("SELECT MemberRef FROM MemberIdentity WHERE BlogRef = :blogId AND Provider = :provider AND Subject = :subject", params)>
+		<cfif linked.recordCount>
+			<!--- Signed in with this account before: it's theirs, whatever its email is now. --->
+			<cfset entity = entityLoadByPK("BlogMember", javacast("int", linked.MemberRef))>
+			<cfif isNull(entity)>
+				<!--- The member was deleted some other way: forget the link and treat this as a first sign-in. --->
+				<cfset queryExecute("DELETE FROM MemberIdentity WHERE BlogRef = :blogId AND Provider = :provider AND Subject = :subject", params)>
+				<cfset entity = "">
+			</cfif>
+		</cfif>
+		<cfif not isObject(entity)>
+			<cfif not len(address) or len(address) gt 255 or not isValid("email", address)>
+				<cftransaction action="rollback"/>
+				<cfset result.message = arguments.providerLabel & " didn't share an email address with this site, so it can't be used to sign in here. Please use the emailed link.">
+				<cfreturn result>
+			</cfif>
+			<!--- An email nobody checked could be anyone's: it neither makes a member nor links to one. --->
+			<cfif not arguments.emailVerified>
+				<cftransaction action="rollback"/>
+				<cfset result.message = arguments.providerLabel & " couldn't confirm that " & address & " is your email address, so it can't be used to sign in here yet. Please use the emailed link.">
+				<cfreturn result>
+			</cfif>
+			<cfset found = ormExecuteQuery("FROM BlogMember WHERE BlogRef = :blogId AND Email = :email", { blogId = javacast("int", application.BlogDbObj.getBlogId()), email = address })>
+			<cfif arrayLen(found)>
+				<cfset entity = found[1]>
+			<cfelse>
+				<cfset entity = entityNew("BlogMember")>
+				<cfset entity.setBlogRef(javacast("int", application.BlogDbObj.getBlogId()))>
+				<cfset entity.setEmail(address)>
+				<cfset entity.setName(left(arguments.name, 125))>
+				<cfset entity.setPhone("")>
+				<cfset entity.setTimeZone("")>
+				<cfset entity.setStatus("active")>
+				<cfset entity.setCreated(now())>
+			</cfif>
+			<cfset isNewLink = true>
+		</cfif>
+		<cfif valueOrEmpty(entity.getStatus()) eq "blocked">
+			<cftransaction action="rollback"/>
+			<cfset result.message = "This account can't be used. Please contact the site's owner.">
+			<cfreturn result>
+		</cfif>
+		<cfif isNewLink>
+			<!--- The service checked the email, as clicking the emailed link would. --->
+			<cfset entity.setEmailVerified(true)>
+		</cfif>
+		<cfif not len(valueOrEmpty(entity.getName())) and len(arguments.name)>
+			<cfset entity.setName(left(arguments.name, 125))>
+		</cfif>
+		<cfset entity.setLastSeen(now())>
+		<cfset entitySave(entity)>
+		<cfset ormFlush()>
+		<cfset params.memberId = { value = entity.getMemberId(), cfsqltype = "cf_sql_integer" }>
+		<cfset params.email = { value = left(address, 255), cfsqltype = "cf_sql_varchar" }>
+		<cfset params.now = { value = now(), cfsqltype = "cf_sql_timestamp" }>
+		<cfif isNewLink>
+			<cfset queryExecute("INSERT INTO MemberIdentity (BlogRef, MemberRef, Provider, Subject, Email, Created, LastUsed) VALUES (:blogId, :memberId, :provider, :subject, :email, :now, :now)", params)>
+		<cfelse>
+			<cfset queryExecute("UPDATE MemberIdentity SET LastUsed = :now WHERE BlogRef = :blogId AND Provider = :provider AND Subject = :subject", params)>
+		</cfif>
+	</cftransaction>
+	<cfset startSession(entity)>
+	<cfif arguments.remember>
+		<cfset setRememberCookie(entity.getMemberId(), arguments.userAgent)>
+	</cfif>
+	<cfset logSignIn(entity.getMemberId(), arguments.providerLabel)>
+	<cfset result.success = true>
+	<cfreturn result>
+</cffunction>
+
+<cffunction name="getLinkedAccounts" access="public" returntype="array" output="false" hint="The accounts a member signs in with besides the emailed link: [{ provider, email, created, lastUsed }].">
+	<cfargument name="memberId" type="numeric" required="true">
+	<cfset var rows = "">
+	<cfset var accounts = []>
+	<cftry>
+		<cfset ensureIdentityTable()>
+		<cfset rows = queryExecute("SELECT Provider, Email, Created, LastUsed FROM MemberIdentity WHERE BlogRef = :blogId AND MemberRef = :memberId ORDER BY Created",
+			{ blogId = { value = application.BlogDbObj.getBlogId(), cfsqltype = "cf_sql_integer" }, memberId = { value = arguments.memberId, cfsqltype = "cf_sql_integer" } })>
+		<cfloop query="rows">
+			<cfset arrayAppend(accounts, { provider: rows.Provider, email: rows.Email, created: rows.Created, lastUsed: rows.LastUsed })>
+		</cfloop>
+		<cfcatch type="any"></cfcatch>
+	</cftry>
+	<cfreturn accounts>
+</cffunction>
+
 <!--- ********************************************************************************************************************
 	The signed-in member
 ********************************************************************************************************************* --->
@@ -614,6 +728,9 @@
 		<!--- Off the Trusted Commenters list (2026-11-07). --->
 		<cfset ensureTrustedTable()>
 		<cfset queryExecute("DELETE FROM TrustedCommenter WHERE BlogRef = :blogId AND MemberRef = :memberId", params)>
+		<!--- Their Google, Microsoft... sign-ins (2026-11-14). --->
+		<cfset ensureIdentityTable()>
+		<cfset queryExecute("DELETE FROM MemberIdentity WHERE BlogRef = :blogId AND MemberRef = :memberId", params)>
 		<cfcatch type="any"></cfcatch>
 	</cftry>
 	<cftransaction>
@@ -901,6 +1018,25 @@
 	admin. Kept in its own small table (MemberPicture, made the first time it's needed) rather than a new BlogMember column:
 	ORM only adds columns when the whole application restarts, and BlogMember is read on every page.
 ********************************************************************************************************************* --->
+
+<cffunction name="ensureIdentityTable" access="private" returntype="void" output="false" hint="Creates the MemberIdentity table if it isn't there yet: the Google, Microsoft... accounts members sign in with (2026-11-14). Separate from UserIdentity, which is for admin users.">
+	<cfset var updaterPath = "">
+	<cfset var updater = "">
+	<cfif structKeyExists(variables, "identityTableReady")>
+		<cfreturn>
+	</cfif>
+	<cfset updaterPath = len(application.baseProxyUrl) ? application.baseComponentPath & ".common.cfc.DatabaseUpdater" : "common.cfc.DatabaseUpdater">
+	<cfset updater = createObject("component", updaterPath).init(application.rootDirectoryPath, application.blogIniPath)>
+	<cfif not len(application.databaseType ?: "")>
+		<cfset application.databaseType = getProfileString(application.blogIniPath, "default", "databaseType")>
+	</cfif>
+	<cfset updater.createTableIfMissing("MemberIdentity", {
+		sqlServer: "CREATE TABLE MemberIdentity (MemberIdentityId INT IDENTITY(1,1) NOT NULL PRIMARY KEY, BlogRef INT NOT NULL, MemberRef INT NOT NULL, Provider NVARCHAR(30) NOT NULL, Subject NVARCHAR(255) NOT NULL, Email NVARCHAR(255) NULL, Created DATETIME NOT NULL, LastUsed DATETIME NULL, CONSTRAINT UQ_MemberIdentity UNIQUE (BlogRef, Provider, Subject))",
+		mySql: "CREATE TABLE MemberIdentity (MemberIdentityId INT NOT NULL AUTO_INCREMENT PRIMARY KEY, BlogRef INT NOT NULL, MemberRef INT NOT NULL, Provider VARCHAR(30) NOT NULL, Subject VARCHAR(255) NOT NULL, Email VARCHAR(255) NULL, Created DATETIME NOT NULL, LastUsed DATETIME NULL, UNIQUE KEY UQ_MemberIdentity (BlogRef, Provider, Subject)) DEFAULT CHARSET=utf8mb4",
+		postgre: "CREATE TABLE MemberIdentity (MemberIdentityId SERIAL PRIMARY KEY, BlogRef INT NOT NULL, MemberRef INT NOT NULL, Provider VARCHAR(30) NOT NULL, Subject VARCHAR(255) NOT NULL, Email VARCHAR(255) NULL, Created TIMESTAMP NOT NULL, LastUsed TIMESTAMP NULL, CONSTRAINT UQ_MemberIdentity UNIQUE (BlogRef, Provider, Subject))"
+	})>
+	<cfset variables.identityTableReady = true>
+</cffunction>
 
 <cffunction name="ensurePictureTable" access="private" returntype="void" output="false" hint="Creates the MemberPicture table if it isn't there yet (DatabaseUpdater.createTableIfMissing), once per application start.">
 	<cfset var updaterPath = "">

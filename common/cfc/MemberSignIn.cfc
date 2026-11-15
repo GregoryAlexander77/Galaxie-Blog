@@ -1,0 +1,419 @@
+<cfcomponent displayName="MemberSignIn" output="false" hint="Members sign in with an account they already have: Google, Microsoft, or another OpenID Connect service (2026-11-14). Members only: never the admin site. The member itself is found or made by Members.cfc signInWithAccount.">
+
+<!---
+	How a sign-in goes (OpenID Connect, authorization code flow):
+
+	1. startUrl(): three random values go into the session: state (the answer must come back to the browser that asked), nonce
+	   (ties the answer to this one sign-in) and a PKCE code verifier (a stolen code is useless without it). The person is sent
+	   to the service's sign-in page.
+	2. The service sends them back to /signin/<provider>/ with a one-time code.
+	3. finish(): checks the state, trades the code for the person's details by calling the service directly, server to server,
+	   with the blog's client secret, then checks those details: who sent them (iss), that they are for this blog (aud), that
+	   they haven't expired (exp) and the nonce.
+
+	The ID token comes straight from the service's token address over HTTPS, so its signature isn't checked: OpenID Connect
+	Core 3.1.3.7 allows TLS to stand in for it in this flow. That keeps key handling (different on Adobe and Lucee) out.
+
+	Members are linked by the service's own id for the person (sub), never by email after the first time. An email only links
+	to an existing member when the service says it has verified it, and the service is trusted to say so (Microsoft isn't:
+	some Microsoft accounts carry an email nobody checked - the "nOAuth" problem).
+
+	Settings live in SignInSetting through application.signIn (the client secret encrypted with setSecret):
+	member<Provider>Enabled, member<Provider>ClientId, member<Provider>ClientSecret, memberMicrosoftTenant,
+	memberOidcLabel, memberOidcDiscovery.
+--->
+
+<cffunction name="init" access="public" returntype="any" output="false">
+	<cfreturn this>
+</cffunction>
+
+<!--- ********************************************************************************************************************
+	The services
+********************************************************************************************************************* --->
+
+<cffunction name="providerIds" access="public" returntype="string" output="false" hint="Every service, in the order the buttons show.">
+	<cfreturn "google,microsoft,oidc">
+</cffunction>
+
+<cffunction name="getProvider" access="public" returntype="struct" output="false" hint="{ id, label, settingName, discoveryUrl, scope, trustsVerifiedEmail } for google, microsoft or oidc; an empty struct for anything else.">
+	<cfargument name="providerId" type="string" required="true">
+	<cfset var si = signInService()>
+	<cfset var tenant = "">
+	<cfswitch expression="#lCase(arguments.providerId)#">
+		<cfcase value="google">
+			<cfreturn { "id": "google", "label": "Google", "settingName": "Google",
+				"discoveryUrl": "https://accounts.google.com/.well-known/openid-configuration",
+				"scope": "openid email profile", "trustsVerifiedEmail": true }>
+		</cfcase>
+		<cfcase value="microsoft">
+			<!--- common = personal and work or school accounts; organizations = work or school only; or one organization's id or domain. --->
+			<cfset tenant = trim(si.getSetting("memberMicrosoftTenant", "common"))>
+			<cfif not reFind("^[A-Za-z0-9.-]{1,100}$", tenant)>
+				<cfset tenant = "common">
+			</cfif>
+			<cfreturn { "id": "microsoft", "label": "Microsoft", "settingName": "Microsoft",
+				"discoveryUrl": "https://login.microsoftonline.com/" & tenant & "/v2.0/.well-known/openid-configuration",
+				"scope": "openid email profile", "trustsVerifiedEmail": false }>
+		</cfcase>
+		<cfcase value="oidc">
+			<!--- Another OpenID Connect service (Okta, Auth0, Keycloak...). Its email_verified is trusted: the blog owner chose it. --->
+			<cfreturn { "id": "oidc", "label": len(trim(si.getSetting("memberOidcLabel"))) ? trim(si.getSetting("memberOidcLabel")) : "another account", "settingName": "Oidc",
+				"discoveryUrl": trim(si.getSetting("memberOidcDiscovery")),
+				"scope": "openid email profile", "trustsVerifiedEmail": true }>
+		</cfcase>
+	</cfswitch>
+	<cfreturn {}>
+</cffunction>
+
+<cffunction name="isOn" access="public" returntype="boolean" output="false" hint="Whether members can sign in with this service: member accounts on, the service turned on, and its client id and secret saved.">
+	<cfargument name="providerId" type="string" required="true">
+	<cfset var p = getProvider(arguments.providerId)>
+	<cfset var si = "">
+	<cfif structIsEmpty(p)>
+		<cfreturn false>
+	</cfif>
+	<cftry>
+		<cfif not application.members.isEnabled()>
+			<cfreturn false>
+		</cfif>
+		<cfset si = signInService()>
+		<cfreturn si.getSetting("member" & p.settingName & "Enabled", "0") eq "1"
+			and len(trim(si.getSetting("member" & p.settingName & "ClientId")))
+			and len(si.getSecret("member" & p.settingName & "ClientSecret"))
+			and reFind("^https?://", p.discoveryUrl)>
+		<cfcatch type="any">
+			<cfreturn false>
+		</cfcatch>
+	</cftry>
+</cffunction>
+
+<cffunction name="getButtons" access="public" returntype="array" output="false" hint="[{ id, label, startUrl }] for the services that are on, for the member sign-in box.">
+	<cfset var buttons = []>
+	<cfset var id = "">
+	<cfloop list="#providerIds()#" index="id">
+		<cfif isOn(id)>
+			<cfset arrayAppend(buttons, { "id": id, "label": getProvider(id).label, "startUrl": application.baseUrl & "/signin/" & id & "/?start=1" })>
+		</cfif>
+	</cfloop>
+	<cfreturn buttons>
+</cffunction>
+
+<cffunction name="redirectUri" access="public" returntype="string" output="false" hint="The address the service sends people back to. Registered with the service, so it must never change with the request.">
+	<cfargument name="providerId" type="string" required="true">
+	<cfreturn application.blogHostUrl & "/signin/" & lCase(arguments.providerId) & "/">
+</cffunction>
+
+<!--- ********************************************************************************************************************
+	Step 1: send the person to the service
+********************************************************************************************************************* --->
+
+<cffunction name="startUrl" access="public" returntype="struct" output="false" hint="{ success, url, message }: where to send the person to sign in.">
+	<cfargument name="providerId" type="string" required="true">
+	<cfargument name="returnUrl" type="string" required="false" default="">
+	<cfargument name="remember" type="boolean" required="false" default="false">
+	<cfset var result = { "success": false, "url": "", "message": "" }>
+	<cfset var p = getProvider(arguments.providerId)>
+	<cfset var doc = "">
+	<cfset var state = "">
+	<cfset var nonce = "">
+	<cfset var verifier = "">
+	<cfset var target = "">
+	<cfif not isOn(arguments.providerId)>
+		<cfset result.message = "Signing in with that account isn't available on this site.">
+		<cfreturn result>
+	</cfif>
+	<cfset doc = getDiscovery(p)>
+	<cfif not len(doc.authorization_endpoint ?: "")>
+		<cfset result.message = p.label & " can't be reached right now. Please try again later, or use the emailed link.">
+		<cfreturn result>
+	</cfif>
+	<cfset state = newToken()>
+	<cfset nonce = newToken()>
+	<cfset verifier = newToken() & newToken()>
+	<cfset rememberAttempt(state, { "provider": p.id, "nonce": nonce, "verifier": verifier, "returnUrl": safeReturnUrl(arguments.returnUrl), "remember": arguments.remember, "created": now() })>
+	<cfset target = doc.authorization_endpoint & (find("?", doc.authorization_endpoint) ? "&" : "?")
+		& "response_type=code"
+		& "&client_id=" & encodeForURL(trim(signInService().getSetting("member" & p.settingName & "ClientId")))
+		& "&redirect_uri=" & encodeForURL(redirectUri(p.id))
+		& "&scope=" & encodeForURL(p.scope)
+		& "&state=" & state
+		& "&nonce=" & nonce
+		& "&code_challenge=" & pkceChallenge(verifier)
+		& "&code_challenge_method=S256"
+		& "&prompt=select_account">
+	<cfset result.success = true>
+	<cfset result.url = target>
+	<cfreturn result>
+</cffunction>
+
+<!--- ********************************************************************************************************************
+	Step 2: the service sends them back
+********************************************************************************************************************* --->
+
+<cffunction name="finish" access="public" returntype="struct" output="false" hint="Checks the service's answer and signs the member in. { success, message, returnUrl }.">
+	<cfargument name="providerId" type="string" required="true">
+	<cfargument name="answer" type="struct" required="true" hint="The url scope of the return trip: code and state, or error.">
+	<cfargument name="userAgent" type="string" required="false" default="">
+	<cfset var p = getProvider(arguments.providerId)>
+	<cfset var result = { "success": false, "message": "", "returnUrl": application.blogHostUrl & "/" }>
+	<cfset var attempt = {}>
+	<cfset var doc = "">
+	<cfset var tokens = "">
+	<cfset var claims = "">
+	<cfset var check = "">
+	<cfset var signedIn = "">
+	<cfset var failed = "">
+	<cfif structIsEmpty(p)>
+		<cfset result.message = "Signing in with that account isn't available on this site.">
+		<cfreturn result>
+	</cfif>
+	<cfset failed = p.label & " didn't sign you in. Please try again, or use the emailed link.">
+	<cfset attempt = takeAttempt(arguments.answer.state ?: "")>
+	<cfif not structIsEmpty(attempt)>
+		<cfset result.returnUrl = attempt.returnUrl>
+	</cfif>
+	<cfif len(arguments.answer.error ?: "")>
+		<cfset result.message = arguments.answer.error eq "access_denied" ? "You chose not to sign in with " & p.label & "." : failed>
+		<cfreturn result>
+	</cfif>
+	<!--- The state must be one this browser asked for, for this service, in the last 10 minutes, and is good once. --->
+	<cfif structIsEmpty(attempt) or attempt.provider neq p.id or dateDiff("n", attempt.created, now()) gt 10>
+		<cfset result.message = "That sign-in had expired. Please try again.">
+		<cfreturn result>
+	</cfif>
+	<cfif not isOn(p.id) or not reFind("^[A-Za-z0-9._~/+=-]{1,2000}$", arguments.answer.code ?: "")>
+		<cfset result.message = failed>
+		<cfreturn result>
+	</cfif>
+	<cfset doc = getDiscovery(p)>
+	<cfset tokens = redeemCode(p, doc, arguments.answer.code, attempt.verifier)>
+	<cfif not len(tokens.id_token ?: "")>
+		<cfset result.message = failed>
+		<cfreturn result>
+	</cfif>
+	<cfset claims = readIdToken(tokens.id_token)>
+	<cfset check = checkClaims(p, doc, claims, attempt.nonce)>
+	<cfif len(check)>
+		<cflog file="galaxieMembers" type="warning" text="#p.label# sign-in refused: #check#">
+		<cfset result.message = failed>
+		<cfreturn result>
+	</cfif>
+	<cfset signedIn = application.members.signInWithAccount(
+		provider = p.id,
+		providerLabel = p.label,
+		subject = claims.sub,
+		email = claims.email ?: "",
+		emailVerified = p.trustsVerifiedEmail and isBoolean(claims.email_verified ?: "") and claims.email_verified,
+		name = personName(claims),
+		remember = attempt.remember,
+		userAgent = arguments.userAgent)>
+	<cfset result.success = signedIn.success>
+	<cfset result.message = signedIn.message>
+	<cfreturn result>
+</cffunction>
+
+<!--- ********************************************************************************************************************
+	The pieces
+********************************************************************************************************************* --->
+
+<cffunction name="getDiscovery" access="private" returntype="struct" output="false" hint="The service's OpenID configuration (its addresses and issuer), kept for an hour. An empty struct when it can't be read.">
+	<cfargument name="provider" type="struct" required="true">
+	<cfset var key = hash(arguments.provider.discoveryUrl, "SHA-256")>
+	<cfset var http = "">
+	<cfset var doc = "">
+	<cfif not structKeyExists(application, "memberSignInDiscovery")>
+		<cfset application.memberSignInDiscovery = {}>
+	</cfif>
+	<cfif structKeyExists(application.memberSignInDiscovery, key) and dateDiff("n", application.memberSignInDiscovery[key].fetched, now()) lt 60>
+		<cfreturn application.memberSignInDiscovery[key].doc>
+	</cfif>
+	<cftry>
+		<cfhttp url="#arguments.provider.discoveryUrl#" method="get" timeout="10" result="http" redirect="false"></cfhttp>
+		<cfif left(http.statusCode, 3) neq "200" or not isJSON(http.fileContent)>
+			<cflog file="galaxieMembers" type="warning" text="#arguments.provider.label# configuration couldn't be read (#http.statusCode#).">
+			<cfreturn {}>
+		</cfif>
+		<cfset doc = deserializeJSON(http.fileContent)>
+		<cfif not isStruct(doc) or not len(doc.authorization_endpoint ?: "") or not len(doc.token_endpoint ?: "") or not len(doc.issuer ?: "")>
+			<cfreturn {}>
+		</cfif>
+		<cfset application.memberSignInDiscovery[key] = { "doc": doc, "fetched": now() }>
+		<cfreturn doc>
+		<cfcatch type="any">
+			<cflog file="galaxieMembers" type="warning" text="#arguments.provider.label# configuration couldn't be read: #cfcatch.message#">
+			<cfreturn {}>
+		</cfcatch>
+	</cftry>
+</cffunction>
+
+<cffunction name="redeemCode" access="private" returntype="struct" output="false" hint="Trades the one-time code for the tokens, server to server. An empty struct when the service says no.">
+	<cfargument name="provider" type="struct" required="true">
+	<cfargument name="doc" type="struct" required="true">
+	<cfargument name="code" type="string" required="true">
+	<cfargument name="verifier" type="string" required="true">
+	<cfset var si = signInService()>
+	<cfset var http = "">
+	<cfset var answer = "">
+	<cfif not len(arguments.doc.token_endpoint ?: "")>
+		<cfreturn {}>
+	</cfif>
+	<cftry>
+		<cfhttp url="#arguments.doc.token_endpoint#" method="post" timeout="15" result="http" redirect="false">
+			<cfhttpparam type="header" name="Accept" value="application/json">
+			<cfhttpparam type="formfield" name="grant_type" value="authorization_code">
+			<cfhttpparam type="formfield" name="code" value="#arguments.code#">
+			<cfhttpparam type="formfield" name="redirect_uri" value="#redirectUri(arguments.provider.id)#">
+			<cfhttpparam type="formfield" name="client_id" value="#trim(si.getSetting('member' & arguments.provider.settingName & 'ClientId'))#">
+			<cfhttpparam type="formfield" name="client_secret" value="#si.getSecret('member' & arguments.provider.settingName & 'ClientSecret')#">
+			<cfhttpparam type="formfield" name="code_verifier" value="#arguments.verifier#">
+		</cfhttp>
+		<cfif left(http.statusCode, 3) neq "200" or not isJSON(http.fileContent)>
+			<!--- The service's own error code helps the blog owner (eg. invalid_client = the secret is wrong); never the secret. --->
+			<cfset answer = isJSON(http.fileContent) ? deserializeJSON(http.fileContent) : {}>
+			<cflog file="galaxieMembers" type="warning" text="#arguments.provider.label# refused the sign-in code (#http.statusCode#): #isStruct(answer) ? (answer.error ?: '') & ' ' & (answer.error_description ?: '') : ''#">
+			<cfreturn {}>
+		</cfif>
+		<cfset answer = deserializeJSON(http.fileContent)>
+		<cfreturn isStruct(answer) ? answer : {}>
+		<cfcatch type="any">
+			<cflog file="galaxieMembers" type="warning" text="#arguments.provider.label# couldn't be reached to finish a sign-in: #cfcatch.message#">
+			<cfreturn {}>
+		</cfcatch>
+	</cftry>
+</cffunction>
+
+<cffunction name="readIdToken" access="private" returntype="struct" output="false" hint="The claims in an ID token (the middle part of the JWT). An empty struct when it isn't one.">
+	<cfargument name="idToken" type="string" required="true">
+	<cfset var part = "">
+	<cfset var claims = "">
+	<cfif listLen(arguments.idToken, ".") neq 3>
+		<cfreturn {}>
+	</cfif>
+	<cftry>
+		<cfset part = replace(replace(listGetAt(arguments.idToken, 2, "."), "-", "+", "all"), "_", "/", "all")>
+		<cfset part = part & repeatString("=", (4 - len(part) mod 4) mod 4)>
+		<cfset claims = deserializeJSON(charsetEncode(binaryDecode(part, "base64"), "utf-8"))>
+		<cfreturn isStruct(claims) ? claims : {}>
+		<cfcatch type="any">
+			<cfreturn {}>
+		</cfcatch>
+	</cftry>
+</cffunction>
+
+<cffunction name="checkClaims" access="private" returntype="string" output="false" hint="Why the ID token can't be used, or an empty string when it's fine.">
+	<cfargument name="provider" type="struct" required="true">
+	<cfargument name="doc" type="struct" required="true">
+	<cfargument name="claims" type="struct" required="true">
+	<cfargument name="nonce" type="string" required="true">
+	<cfset var c = arguments.claims>
+	<cfset var issuer = arguments.doc.issuer ?: "">
+	<cfset var clientId = trim(signInService().getSetting("member" & arguments.provider.settingName & "ClientId"))>
+	<cfset var audiences = []>
+	<cfset var nowSeconds = int(createObject("java", "java.lang.System").currentTimeMillis() / 1000)>
+	<cfif structIsEmpty(c) or not len(c.sub ?: "") or len(c.sub) gt 255>
+		<cfreturn "no subject">
+	</cfif>
+	<!--- Microsoft's shared addresses (common, organizations) name the issuer with a {tenantid} placeholder: it is the person's
+	own organization, which the token carries as tid. --->
+	<cfif find("{tenantid}", issuer)>
+		<cfif not reFind("^[0-9a-fA-F-]{36}$", c.tid ?: "")>
+			<cfreturn "no tenant">
+		</cfif>
+		<cfset issuer = replace(issuer, "{tenantid}", c.tid)>
+	</cfif>
+	<cfif (c.iss ?: "") neq issuer>
+		<cfreturn "wrong issuer (#c.iss ?: ''#)">
+	</cfif>
+	<cfif isArray(c.aud ?: "")>
+		<cfset audiences = c.aud>
+	<cfelse>
+		<cfset audiences = [c.aud ?: ""]>
+	</cfif>
+	<cfif not arrayFind(audiences, clientId)>
+		<cfreturn "not for this blog">
+	</cfif>
+	<cfif arrayLen(audiences) gt 1 and (c.azp ?: "") neq clientId>
+		<cfreturn "wrong authorized party">
+	</cfif>
+	<!--- Five minutes either way for clocks that are a little off. --->
+	<cfif not isNumeric(c.exp ?: "") or c.exp lt nowSeconds - 300>
+		<cfreturn "expired">
+	</cfif>
+	<cfif isNumeric(c.iat ?: "") and c.iat gt nowSeconds + 300>
+		<cfreturn "issued in the future">
+	</cfif>
+	<cfif (c.nonce ?: "") neq arguments.nonce>
+		<cfreturn "wrong nonce">
+	</cfif>
+	<cfreturn "">
+</cffunction>
+
+<cffunction name="personName" access="private" returntype="string" output="false" hint="The person's name from the token, or an empty string.">
+	<cfargument name="claims" type="struct" required="true">
+	<cfset var name = trim(arguments.claims.name ?: "")>
+	<cfif not len(name)>
+		<cfset name = trim((arguments.claims.given_name ?: "") & " " & (arguments.claims.family_name ?: ""))>
+	</cfif>
+	<cfreturn left(reReplace(name, "[\r\n<>]", "", "all"), 125)>
+</cffunction>
+
+<cffunction name="safeReturnUrl" access="private" returntype="string" output="false" hint="The page to come back to: only a page on this blog, else the home page.">
+	<cfargument name="returnUrl" type="string" required="true">
+	<cfset var target = listFirst(trim(arguments.returnUrl), "##")>
+	<cfif not len(target) or left(target, len(application.blogHostUrl) + 1) neq application.blogHostUrl & "/" or reFind("[\r\n<>""]", target)>
+		<cfreturn application.blogHostUrl & "/">
+	</cfif>
+	<cfreturn target>
+</cffunction>
+
+<cffunction name="rememberAttempt" access="private" returntype="void" output="false" hint="Keeps a sign-in attempt in the session by its state. At most five at once; anything older than 10 minutes goes.">
+	<cfargument name="state" type="string" required="true">
+	<cfargument name="attempt" type="struct" required="true">
+	<cfset var key = "">
+	<cfif not structKeyExists(session, "memberSignInAttempts") or not isStruct(session.memberSignInAttempts)>
+		<cfset session.memberSignInAttempts = {}>
+	</cfif>
+	<cfloop collection="#session.memberSignInAttempts#" item="key">
+		<cfif dateDiff("n", session.memberSignInAttempts[key].created, now()) gt 10>
+			<cfset structDelete(session.memberSignInAttempts, key)>
+		</cfif>
+	</cfloop>
+	<cfif structCount(session.memberSignInAttempts) gte 5>
+		<cfset session.memberSignInAttempts = {}>
+	</cfif>
+	<cfset session.memberSignInAttempts[arguments.state] = arguments.attempt>
+</cffunction>
+
+<cffunction name="takeAttempt" access="private" returntype="struct" output="false" hint="The attempt for this state, removed so it can't be used again. An empty struct when there is none.">
+	<cfargument name="state" type="string" required="true">
+	<cfset var attempt = {}>
+	<cfif not reFind("^[a-f0-9]{64}$", arguments.state) or not structKeyExists(session, "memberSignInAttempts") or not isStruct(session.memberSignInAttempts)
+		or not structKeyExists(session.memberSignInAttempts, arguments.state)>
+		<cfreturn {}>
+	</cfif>
+	<cfset attempt = session.memberSignInAttempts[arguments.state]>
+	<cfset structDelete(session.memberSignInAttempts, arguments.state)>
+	<cfreturn attempt>
+</cffunction>
+
+<cffunction name="pkceChallenge" access="private" returntype="string" output="false" hint="The PKCE S256 challenge: base64url of the SHA-256 of the verifier, without padding.">
+	<cfargument name="verifier" type="string" required="true">
+	<cfset var digest = binaryEncode(binaryDecode(hash(arguments.verifier, "SHA-256", "US-ASCII"), "hex"), "base64")>
+	<cfreturn replace(replace(replace(digest, "+", "-", "all"), "/", "_", "all"), "=", "", "all")>
+</cffunction>
+
+<cffunction name="newToken" access="private" returntype="string" output="false" hint="64 hex characters (256 bits) from the platform's secure random generator.">
+	<cfset var random = createObject("java", "java.security.SecureRandom").init()>
+	<cfset var raw = javacast("byte[]", listToArray(repeatString("0,", 32)))>
+	<cfset random.nextBytes(raw)>
+	<cfreturn lCase(binaryEncode(raw, "hex"))>
+</cffunction>
+
+<cffunction name="signInService" access="private" returntype="any" output="false" hint="application.signIn (SignIn.cfc): the settings and encrypted secrets.">
+	<cfif not structKeyExists(application, "signIn")>
+		<cfset application.signIn = createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".common.cfc.SignIn" : "common.cfc.SignIn").init()>
+	</cfif>
+	<cfreturn application.signIn>
+</cffunction>
+
+</cfcomponent>
