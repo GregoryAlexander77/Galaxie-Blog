@@ -45,9 +45,16 @@ become an administrator. The directory password is never sent to the page, only 
 		<td class="#blockClass#" align="right"><label for="sioDomain">Windows domain:</label></td>
 		<td class="#blockClass#"><input type="text" id="sioDomain" class="k-textbox" maxlength="100" style="width: 50%;" placeholder="eg. NETID"></td>
 	</tr>
+	<!--- Who gets in is its own section, so the window isn't one color in Galaxie decides mode (owner 11-14: one color per section). --->
+	<tr class="blockSpacer"><td colspan="2" class="#blockClass#"></td></tr>
+	<cfset blockClass = HtmlUtilsObj.getKendoClass(blockClass)>
+	<!--- Save comes right after this section when the directory sections are hidden. --->
+	<cfset whoGetsInClass = blockClass>
+	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+	<tr><td colspan="2" class="#blockClass#"><h4 class="adminBlockHeading">Who gets in</h4></td></tr>
 	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
 	<tr>
-		<td class="#blockClass#" align="right" valign="top">Who gets in:</td>
+		<td class="#blockClass#" align="right" valign="top">Who decides:</td>
 		<td class="#blockClass#">
 			<label class="sioModeChoice"><input type="radio" name="sioMode" id="sioModeSimple" value="simple" class="k-radio"> Galaxie decides (simple)
 				<span class="k-form-hint">Give each person their Windows account in Users. They sign in with the role they have there.</span></label>
@@ -167,10 +174,14 @@ become an administrator. The directory password is never sent to the page, only 
 	</tbody>
 	<tbody>
 
-	<tr class="blockSpacer"><td colspan="2" class="#blockClass#"></td></tr>
-	<cfset blockClass = HtmlUtilsObj.getKendoClass(blockClass)>
-	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
-	<tr>
+	<!--- Save's color depends on which section is above it: Test (Directory groups) or Who gets in (Galaxie decides). showMode()
+	sets it from these two; the old-color spacer takes the section above's color. --->
+	<cfset saveDirectoryClass = HtmlUtilsObj.getKendoClass(blockClass)>
+	<cfset saveSimpleClass = HtmlUtilsObj.getKendoClass(whoGetsInClass)>
+	<tr class="blockSpacer" id="sioSaveTop" data-simple="#whoGetsInClass#" data-directory="#blockClass#"><td colspan="2" class="#whoGetsInClass#"></td></tr>
+	<cfset blockClass = saveSimpleClass>
+	<tr class="blockSpacer sioSaveBlock" data-simple="#saveSimpleClass#" data-directory="#saveDirectoryClass#"><td colspan="2" class="border #blockClass#"></td></tr>
+	<tr class="sioSaveBlock" data-simple="#saveSimpleClass#" data-directory="#saveDirectoryClass#">
 		<td class="#blockClass#"></td>
 		<td class="#blockClass#"><button type="button" id="sioSave" class="k-button k-primary normalFontWeight"><i class="fontAwesomeIcon fas fa-save"></i>Save</button></td>
 	</tr>
@@ -293,6 +304,10 @@ become an administrator. The directory password is never sent to the page, only 
 		var directory = mode() === "directory";
 		$(".sioDirectoryOnly").toggle(directory);
 		$(".sioSimpleOnly").toggle(!directory);
+		// Save's block takes the other color from the section right above it, which depends on the mode.
+		$("#sioSaveTop, .sioSaveBlock").each(function () {
+			$(this).children("td").removeClass("k-content k-alt").addClass($(this).data(directory ? "directory" : "simple"));
+		});
 	}
 
 	function test() {
