@@ -12012,6 +12012,14 @@
 				<cfset response[ "signedIn" ] = true>
 				<cfset response[ "member" ] = memberForBrowser(member)>
 				<cfset response[ "csrf" ] = application.members.getCsrfToken()>
+			<cfelse>
+				<!--- The Continue with Google (etc.) buttons for the sign-in box: only the services that are on (2026-11-15). --->
+				<cftry>
+					<cfset response[ "accounts" ] = createObject("component", "MemberSignIn").init().getButtons()>
+					<cfcatch type="any">
+						<cfset response[ "accounts" ] = []>
+					</cfcatch>
+				</cftry>
 			</cfif>
 		</cfif>
 		<cfheader name="Cache-Control" value="no-store">
@@ -15991,6 +15999,8 @@
 		<cfelse>
 			<cftry>
 				<cfset response["data"] = getWindowsSignIn().getSettings()>
+				<!--- Members: sign in with Google and the like (2026-11-15). Secrets are never sent, only whether one is saved. --->
+				<cfset response["data"]["members"] = createObject("component", "MemberSignIn").init().getSettings()>
 				<!--- The roles a group can map to, for the window's dropdowns. --->
 				<cfset response["data"]["roles"] = []>
 				<cfloop array="#ormExecuteQuery('FROM Role ORDER BY RoleName')#" index="local.role">
@@ -16025,8 +16035,17 @@
 		<cfelse>
 			<cftry>
 				<cfset s = deserializeJSON(arguments.settings)>
-				<cfset getWindowsSignIn().saveSettings(s)>
-				<cfset response.success = true>
+				<!--- The members' services are checked first: when one is wrong, nothing is saved and the window says why. --->
+				<cfset local.membersProblem = "">
+				<cfif structKeyExists(s, "members") and isStruct(s.members)>
+					<cfset local.membersProblem = createObject("component", "MemberSignIn").init().saveSettings(s.members)>
+				</cfif>
+				<cfif len(local.membersProblem)>
+					<cfset response.message = local.membersProblem>
+				<cfelse>
+					<cfset getWindowsSignIn().saveSettings(s)>
+					<cfset response.success = true>
+				</cfif>
 				<cfcatch type="any">
 					<cfset response.message = "The sign-in settings couldn't be saved: " & cfcatch.message>
 				</cfcatch>

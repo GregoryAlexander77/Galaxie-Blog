@@ -104,6 +104,93 @@
 </cffunction>
 
 <!--- ********************************************************************************************************************
+	The settings, for the Sign-in Options window (admin/adminInterface/signInOptions.cfm, Administrators only)
+********************************************************************************************************************* --->
+
+<cffunction name="getSettings" access="public" returntype="struct" output="false" hint="{ membersOn, google: { enabled, clientId, secretSaved, redirectUri }, microsoft: {... tenant}, oidc: {... label, discovery} }. Secrets are never sent back: only whether one is saved.">
+	<cfset var si = signInService()>
+	<cfset var result = { "membersOn": false }>
+	<cfset var id = "">
+	<cfset var p = {}>
+	<cftry>
+		<cfset result.membersOn = application.members.isEnabled()>
+		<cfcatch type="any"></cfcatch>
+	</cftry>
+	<cfloop list="#providerIds()#" index="id">
+		<cfset p = getProvider(id)>
+		<cfset result[id] = {
+			"enabled": si.getSetting("member" & p.settingName & "Enabled", "0") eq "1",
+			"clientId": si.getSetting("member" & p.settingName & "ClientId"),
+			"secretSaved": len(si.getSecret("member" & p.settingName & "ClientSecret")) gt 0,
+			"redirectUri": redirectUri(id)
+		}>
+	</cfloop>
+	<cfset result.microsoft["tenant"] = si.getSetting("memberMicrosoftTenant", "common")>
+	<cfset result.oidc["label"] = si.getSetting("memberOidcLabel")>
+	<cfset result.oidc["discovery"] = si.getSetting("memberOidcDiscovery")>
+	<cfreturn result>
+</cffunction>
+
+<cffunction name="saveSettings" access="public" returntype="string" output="false" hint="Saves the services in settings (only the ones it has: { google: { enabled, clientId, clientSecret, clearSecret }, ... }). An empty clientSecret keeps the saved one. Returns an empty string when saved, or why not (nothing is saved then).">
+	<cfargument name="settings" type="struct" required="true">
+	<cfset var si = signInService()>
+	<cfset var id = "">
+	<cfset var p = {}>
+	<cfset var s = {}>
+	<cfset var clientId = "">
+	<cfset var secretWillBeSaved = false>
+	<!--- Check everything first, so a bad value never leaves half the settings saved. --->
+	<cfloop list="#providerIds()#" index="id">
+		<cfif structKeyExists(arguments.settings, id) and isStruct(arguments.settings[id])>
+			<cfset p = getProvider(id)>
+			<cfset s = arguments.settings[id]>
+			<cfset clientId = trim(s.clientId ?: "")>
+			<cfif len(clientId) and not reFind("^[\x21-\x7E]{1,255}$", clientId)>
+				<cfreturn "The " & p.label & " client ID doesn't look right: copy it again from " & p.label & ", without spaces.">
+			</cfif>
+			<cfif len(s.clientSecret ?: "") gt 500>
+				<cfreturn "The " & p.label & " client secret is too long: copy it again from " & p.label & ".">
+			</cfif>
+			<cfif isBoolean(s.enabled ?: "") and s.enabled>
+				<cfset secretWillBeSaved = len(s.clientSecret ?: "") or (not (isBoolean(s.clearSecret ?: "") and s.clearSecret) and len(si.getSecret("member" & p.settingName & "ClientSecret")))>
+				<cfif not len(clientId) or not secretWillBeSaved>
+					<cfreturn "To turn on " & p.label & ", fill in its client ID and client secret.">
+				</cfif>
+			</cfif>
+			<cfif id eq "microsoft" and structKeyExists(s, "tenant") and not reFind("^[A-Za-z0-9.-]{1,100}$", trim(s.tenant))>
+				<cfreturn "The Microsoft organization should be its domain (eg. uw.edu) or its tenant ID.">
+			</cfif>
+			<cfif id eq "oidc" and len(trim(s.discovery ?: "")) and not reFind("^https?://[^\s]{1,490}$", trim(s.discovery))>
+				<cfreturn "The discovery address should start with https://.">
+			</cfif>
+		</cfif>
+	</cfloop>
+	<cfloop list="#providerIds()#" index="id">
+		<cfif structKeyExists(arguments.settings, id) and isStruct(arguments.settings[id])>
+			<cfset p = getProvider(id)>
+			<cfset s = arguments.settings[id]>
+			<cfset si.setSetting("member" & p.settingName & "Enabled", (isBoolean(s.enabled ?: "") and s.enabled) ? "1" : "0")>
+			<cfset si.setSetting("member" & p.settingName & "ClientId", trim(s.clientId ?: ""))>
+			<cfif isBoolean(s.clearSecret ?: "") and s.clearSecret and not len(s.clientSecret ?: "")>
+				<cfset si.setSecret("member" & p.settingName & "ClientSecret", "")>
+			<cfelseif len(s.clientSecret ?: "")>
+				<cfset si.setSecret("member" & p.settingName & "ClientSecret", trim(s.clientSecret))>
+			</cfif>
+			<cfif id eq "microsoft" and structKeyExists(s, "tenant")>
+				<cfset si.setSetting("memberMicrosoftTenant", trim(s.tenant))>
+			</cfif>
+			<cfif id eq "oidc">
+				<cfif structKeyExists(s, "label")><cfset si.setSetting("memberOidcLabel", left(trim(s.label), 50))></cfif>
+				<cfif structKeyExists(s, "discovery")><cfset si.setSetting("memberOidcDiscovery", trim(s.discovery))></cfif>
+			</cfif>
+		</cfif>
+	</cfloop>
+	<!--- A changed address (Microsoft organization, discovery) is read again on the next sign-in. --->
+	<cfset application.memberSignInDiscovery = {}>
+	<cfreturn "">
+</cffunction>
+
+<!--- ********************************************************************************************************************
 	Step 1: send the person to the service
 ********************************************************************************************************************* --->
 

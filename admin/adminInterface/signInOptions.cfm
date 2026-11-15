@@ -1,11 +1,21 @@
 <!--- Sign-in Options (window 127, 2026-11-13, Sign-in options step 2). Windows sign-in: people IIS has signed in with their Windows
 account get in either as the Galaxie user an Administrator gave that account (Simple, the default, 2026-11-14), or with the roles their
 directory groups map to (Directory groups) (common/cfc/WindowsSignIn.cfc, signin/windows/index.cfm).
+Members: sign in with Google (2026-11-15, common/cfc/MemberSignIn.cfc, signin/google/index.cfm). Members only, never the admin site.
 Administrators only, here and in ProxyController.cfc (getSignInOptions, saveSignInOptions, testWindowsSignIn): these settings decide who can
-become an administrator. The directory password is never sent to the page, only whether one is saved. --->
+become an administrator and who can make a member account. Passwords and client secrets are never sent to the page, only whether one is saved.
+
+Each section is its own tbody.sioSection, one color for the whole section (owner 11-14). Which sections show depends on the mode, so
+recolor() sets the colors again whenever the mode changes. The last row of each section is the old-color spacer. --->
 <cfsilent>
 <cfset signInIsAdministrator = application.Udf.isLoggedIn() and listFindNoCase(session.roles ?: "", "Administrator") gt 0>
 <cfset blockClass = HtmlUtilsObj.getKendoClass('')>
+<cfset firstSectionClass = blockClass>
+<cfset membersOn = false>
+<cftry>
+	<cfset membersOn = application.members.isEnabled()>
+	<cfcatch type="any"></cfcatch>
+</cftry>
 </cfsilent>
 <cfif not signInIsAdministrator>
 	<cfoutput><table class="k-content adminBlocks" width="100%" cellpadding="5" cellspacing="0" border="0"><tr><td class="#blockClass#">Only an Administrator can change how people sign in.</td></tr></table></cfoutput>
@@ -25,7 +35,7 @@ become an administrator. The directory password is never sent to the page, only 
 <form id="signInOptionsForm" action="##" method="post" onsubmit="return false;">
 <table align="center" class="k-content adminBlocks" width="100%" cellpadding="5" cellspacing="0" border="0" style="table-layout: fixed">
 	<colgroup><col style="width: 20%"><col></colgroup>
-	<tbody>
+	<tbody class="sioSection">
 	<tr><td colspan="2" class="#blockClass#"><h4 class="adminBlockHeading">Windows sign-in</h4></td></tr>
 	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
 	<tr><td colspan="2" class="#blockClass#">
@@ -45,11 +55,11 @@ become an administrator. The directory password is never sent to the page, only 
 		<td class="#blockClass#" align="right"><label for="sioDomain">Windows domain:</label></td>
 		<td class="#blockClass#"><input type="text" id="sioDomain" class="k-textbox" maxlength="100" style="width: 50%;" placeholder="eg. NETID"></td>
 	</tr>
-	<!--- Who gets in is its own section, so the window isn't one color in Galaxie decides mode (owner 11-14: one color per section). --->
 	<tr class="blockSpacer"><td colspan="2" class="#blockClass#"></td></tr>
+	</tbody>
+
 	<cfset blockClass = HtmlUtilsObj.getKendoClass(blockClass)>
-	<!--- Save comes right after this section when the directory sections are hidden. --->
-	<cfset whoGetsInClass = blockClass>
+	<tbody class="sioSection">
 	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
 	<tr><td colspan="2" class="#blockClass#"><h4 class="adminBlockHeading">Who gets in</h4></td></tr>
 	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
@@ -72,11 +82,11 @@ become an administrator. The directory password is never sent to the page, only 
 		<td class="#blockClass#" align="right"><label for="sioGuest">Everyone else:</label></td>
 		<td class="#blockClass#"><input type="checkbox" id="sioGuest" class="k-checkbox"> <label for="sioGuest">Let anyone in the domain sign in as a Guest, even when none of their groups is mapped</label></td>
 	</tr>
-	</tbody>
-	<tbody class="sioDirectoryOnly">
-
 	<tr class="blockSpacer"><td colspan="2" class="#blockClass#"></td></tr>
+	</tbody>
+
 	<cfset blockClass = HtmlUtilsObj.getKendoClass(blockClass)>
+	<tbody class="sioSection sioDirectoryOnly">
 	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
 	<tr><td colspan="2" class="#blockClass#"><h4 class="adminBlockHeading">Directory</h4></td></tr>
 	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
@@ -136,9 +146,11 @@ become an administrator. The directory password is never sent to the page, only 
 		<td class="#blockClass#" align="right"></td>
 		<td class="#blockClass#"><input type="checkbox" id="sioClearPassword" class="k-checkbox"> <label for="sioClearPassword">Remove the saved password</label></td>
 	</tr>
-
 	<tr class="blockSpacer"><td colspan="2" class="#blockClass#"></td></tr>
+	</tbody>
+
 	<cfset blockClass = HtmlUtilsObj.getKendoClass(blockClass)>
+	<tbody class="sioSection sioDirectoryOnly">
 	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
 	<tr><td colspan="2" class="#blockClass#"><h4 class="adminBlockHeading">Groups and roles</h4></td></tr>
 	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
@@ -155,9 +167,11 @@ become an administrator. The directory password is never sent to the page, only 
 			<button type="button" id="sioAddGroup" class="k-button normalFontWeight"><i class="fontAwesomeIcon fas fa-plus"></i>Add a group</button>
 		</td>
 	</tr>
-
 	<tr class="blockSpacer"><td colspan="2" class="#blockClass#"></td></tr>
+	</tbody>
+
 	<cfset blockClass = HtmlUtilsObj.getKendoClass(blockClass)>
+	<tbody class="sioSection sioDirectoryOnly">
 	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
 	<tr><td colspan="2" class="#blockClass#"><h4 class="adminBlockHeading">Test</h4></td></tr>
 	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
@@ -171,17 +185,70 @@ become an administrator. The directory password is never sent to the page, only 
 			<div class="sioResult" id="sioResult"></div>
 		</td>
 	</tr>
+	<tr class="blockSpacer"><td colspan="2" class="#blockClass#"></td></tr>
 	</tbody>
-	<tbody>
 
-	<!--- Save's color depends on which section is above it: Test (Directory groups) or Who gets in (Galaxie decides). showMode()
-	sets it from these two; the old-color spacer takes the section above's color. --->
-	<cfset saveDirectoryClass = HtmlUtilsObj.getKendoClass(blockClass)>
-	<cfset saveSimpleClass = HtmlUtilsObj.getKendoClass(whoGetsInClass)>
-	<tr class="blockSpacer" id="sioSaveTop" data-simple="#whoGetsInClass#" data-directory="#blockClass#"><td colspan="2" class="#whoGetsInClass#"></td></tr>
-	<cfset blockClass = saveSimpleClass>
-	<tr class="blockSpacer sioSaveBlock" data-simple="#saveSimpleClass#" data-directory="#saveDirectoryClass#"><td colspan="2" class="border #blockClass#"></td></tr>
-	<tr class="sioSaveBlock" data-simple="#saveSimpleClass#" data-directory="#saveDirectoryClass#">
+	<!--- Members: sign in with an account they already have (2026-11-15). Microsoft and GitHub come next, each its own section. --->
+	<cfset blockClass = HtmlUtilsObj.getKendoClass(blockClass)>
+	<tbody class="sioSection">
+	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+	<tr><td colspan="2" class="#blockClass#"><h4 class="adminBlockHeading">Members: sign in with another account</h4></td></tr>
+	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+	<tr><td colspan="2" class="#blockClass#">
+		Members can sign in with an account they already have, as well as with the emailed link. This is only for members: it never signs
+		anyone in to the administrative site. Each service needs this blog registered with it once. It's free, and it gives you a client ID
+		and a client secret to paste in here. Your live site has to use https://.<cfif not membersOn><br><br>Member accounts are off, so nobody
+		sees these buttons yet. Turn them on in <a href="javascript:createAdminInterfaceWindow(38, 'memberAccounts');">Blog Options &gt; Member Accounts</a>.</cfif>
+	</td></tr>
+	<tr class="blockSpacer"><td colspan="2" class="#blockClass#"></td></tr>
+	</tbody>
+
+	<cfset blockClass = HtmlUtilsObj.getKendoClass(blockClass)>
+	<tbody class="sioSection">
+	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+	<tr><td colspan="2" class="#blockClass#"><h4 class="adminBlockHeading">Google</h4></td></tr>
+	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+	<tr><td colspan="2" class="#blockClass#">
+		In the <a href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noopener">Google Cloud Console</a>, go to
+		APIs &amp; Services &gt; Credentials and create an OAuth client ID for a web application. Google asks you to fill in the consent
+		screen first: the blog's name and your email address. Paste the return address below into Authorized redirect URIs. Google then
+		shows you the client ID and the client secret.
+	</td></tr>
+	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+	<tr>
+		<td class="#blockClass#" align="right"><label for="sioGoogleEnabled">Turn on:</label></td>
+		<td class="#blockClass#"><input type="checkbox" id="sioGoogleEnabled" class="k-checkbox"> <label for="sioGoogleEnabled">Show a Continue with Google button in the member sign-in box</label></td>
+	</tr>
+	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+	<tr>
+		<td class="#blockClass#" align="right"><label for="sioGoogleClientId">Client ID:</label></td>
+		<td class="#blockClass#"><input type="text" id="sioGoogleClientId" class="k-textbox" maxlength="255" style="width: 95%;" placeholder="eg. 1234-abcd.apps.googleusercontent.com" autocomplete="off"></td>
+	</tr>
+	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+	<tr>
+		<td class="#blockClass#" align="right"><label for="sioGoogleSecret">Client secret:</label></td>
+		<td class="#blockClass#"><input type="password" id="sioGoogleSecret" class="k-textbox" maxlength="500" style="width: 50%;" autocomplete="new-password"> <span class="k-form-hint" id="sioGoogleSecretHint"></span></td>
+	</tr>
+	<tr class="blockSpacer sioGoogleClearRow"><td colspan="2" class="border #blockClass#"></td></tr>
+	<tr class="sioGoogleClearRow">
+		<td class="#blockClass#" align="right"></td>
+		<td class="#blockClass#"><input type="checkbox" id="sioGoogleClearSecret" class="k-checkbox"> <label for="sioGoogleClearSecret">Remove the saved client secret</label></td>
+	</tr>
+	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+	<tr>
+		<td class="#blockClass#" align="right"><label for="sioGoogleRedirect">Return address:</label></td>
+		<td class="#blockClass#">
+			<input type="text" id="sioGoogleRedirect" class="k-textbox" readonly style="width: calc(95% - 110px);">
+			<button type="button" class="k-button normalFontWeight sioCopy" data-copy="##sioGoogleRedirect"><i class="fontAwesomeIcon fas fa-copy"></i>Copy</button>
+		</td>
+	</tr>
+	<tr class="blockSpacer"><td colspan="2" class="#blockClass#"></td></tr>
+	</tbody>
+
+	<cfset blockClass = HtmlUtilsObj.getKendoClass(blockClass)>
+	<tbody class="sioSection">
+	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+	<tr>
 		<td class="#blockClass#"></td>
 		<td class="#blockClass#"><button type="button" id="sioSave" class="k-button k-primary normalFontWeight"><i class="fontAwesomeIcon fas fa-save"></i>Save</button></td>
 	</tr>
@@ -193,7 +260,9 @@ become an administrator. The directory password is never sent to the page, only 
 (function () {
 	var BASE = "<cfoutput>#application.baseUrl#</cfoutput>";
 	var CSRF = "<cfoutput>#csrfToken#</cfoutput>";
+	var FIRST_COLOR = "<cfoutput>#firstSectionClass#</cfoutput>";
 	var roles = [];
+	var googleSecretSaved = false;
 	function esc(s) { return $("<div/>").text(String(s == null ? "" : s)).html(); }
 	function call(method, data, done) {
 		jQuery.ajax({
@@ -252,6 +321,16 @@ become an administrator. The directory password is never sent to the page, only 
 			$("#sioGroups").empty();
 			if (!(d.groupRoles || []).length) { $("#sioGroups").append('<div class="sioEmpty">No groups yet: nobody can sign in with Windows until a group is mapped (or Guests are let in).</div>'); }
 			$.each(d.groupRoles || [], function (i, g) { addGroupRow(g.groupName, g.roleId); });
+			// Members: Google.
+			var google = (d.members || {}).google || {};
+			googleSecretSaved = !!google.secretSaved;
+			$("#sioGoogleEnabled").prop("checked", !!google.enabled);
+			$("#sioGoogleClientId").val(google.clientId || "");
+			$("#sioGoogleSecret").val("").attr("placeholder", googleSecretSaved ? "Saved: leave empty to keep it" : "");
+			$("#sioGoogleSecretHint").text(googleSecretSaved ? "A client secret is saved." : "No client secret saved.");
+			$(".sioGoogleClearRow").toggle(googleSecretSaved);
+			$("#sioGoogleClearSecret").prop("checked", false);
+			$("#sioGoogleRedirect").val(google.redirectUri || "");
 		});
 	}
 
@@ -268,7 +347,11 @@ become an administrator. The directory password is never sent to the page, only 
 			ldapServer: $.trim($("#sioServer").val()), ldapPort: $.trim($("#sioPort").val()), ldapSecure: $("#sioSecure").is(":checked"),
 			ldapBaseDn: $.trim($("#sioBaseDn").val()), ldapGroupBaseDn: $.trim($("#sioGroupBaseDn").val()),
 			ldapUserAttribute: $("#sioUserAttribute").data("kendoDropDownList").value(), ldapBindUser: $.trim($("#sioBindUser").val()),
-			ldapBindPassword: $("#sioBindPassword").val(), clearBindPassword: $("#sioClearPassword").is(":checked"), groupRoles: groupRoles
+			ldapBindPassword: $("#sioBindPassword").val(), clearBindPassword: $("#sioClearPassword").is(":checked"), groupRoles: groupRoles,
+			members: {
+				google: { enabled: $("#sioGoogleEnabled").is(":checked"), clientId: $.trim($("#sioGoogleClientId").val()),
+					clientSecret: $.trim($("#sioGoogleSecret").val()), clearSecret: $("#sioGoogleClearSecret").is(":checked") }
+			}
 		};
 	}
 
@@ -280,6 +363,11 @@ become an administrator. The directory password is never sent to the page, only 
 		}
 		if (s.windowsEnabled && s.windowsMode === "directory" && (!s.ldapServer || !s.ldapBaseDn)) {
 			alert2("A few things are missing", "For directory groups, fill in the directory server and where people are. Or choose Galaxie decides (simple).");
+			return;
+		}
+		var g = s.members.google;
+		if (g.enabled && (!g.clientId || !(g.clientSecret || (googleSecretSaved && !g.clearSecret)))) {
+			alert2("A few things are missing", "To turn on Continue with Google, fill in the client ID and the client secret Google gave you.");
 			return;
 		}
 		var giveAdmin = s.windowsMode !== "directory" ? [] : $.grep(s.groupRoles, function (g) { var r = $.grep(roles, function (x) { return x.id === g.roleId; })[0]; return r && r.name === "Administrator"; });
@@ -304,9 +392,14 @@ become an administrator. The directory password is never sent to the page, only 
 		var directory = mode() === "directory";
 		$(".sioDirectoryOnly").toggle(directory);
 		$(".sioSimpleOnly").toggle(!directory);
-		// Save's block takes the other color from the section right above it, which depends on the mode.
-		$("#sioSaveTop, .sioSaveBlock").each(function () {
-			$(this).children("td").removeClass("k-content k-alt").addClass($(this).data(directory ? "directory" : "simple"));
+		recolor(directory);
+	}
+	// One color per section, the sections taking turns, counting only the ones that show in this mode (owner 11-14).
+	function recolor(directory) {
+		var color = "";
+		$("#signInOptionsForm tbody.sioSection").not(directory ? ".sioSimpleOnly" : ".sioDirectoryOnly").each(function () {
+			color = !color ? FIRST_COLOR : (color === "k-alt" ? "k-content" : "k-alt");
+			$(this).find("td").removeClass("k-content k-alt").addClass(color);
 		});
 	}
 
@@ -327,12 +420,22 @@ become an administrator. The directory password is never sent to the page, only 
 		});
 	}
 
+	// Copy a return address. The field is selected too, so it can be copied by hand where the clipboard isn't allowed (plain http).
+	function copy(button) {
+		var field = $($(button).data("copy"));
+		field.trigger("focus").trigger("select");
+		var done = function () { var b = $(button); b.find("span.sioCopied").remove(); b.append('<span class="sioCopied">: copied</span>'); setTimeout(function () { b.find("span.sioCopied").remove(); }, 2000); };
+		if (navigator.clipboard && window.isSecureContext) { navigator.clipboard.writeText(field.val()).then(done, function () {}); }
+		else { try { if (document.execCommand("copy")) { done(); } } catch (error) {} }
+	}
+
 	$("#sioUserAttribute").kendoDropDownList();
 	$("#sioAddGroup").on("click", function () { addGroupRow("", null); });
 	$("#sioSave").on("click", save);
 	$("input[name=sioMode]").on("change", showMode);
 	$("#sioTest").on("click", test);
 	$("#sioTestUser").on("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); test(); } });
+	$("#signInOptionsForm .sioCopy").on("click", function () { copy(this); });
 	load();
 })();
 </script>
