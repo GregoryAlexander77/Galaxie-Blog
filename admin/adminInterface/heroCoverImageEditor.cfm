@@ -150,26 +150,16 @@ are off, and Edit picture on the ribbon opens the real picture in the Upload Ima
 			<li>A picture: the hero picture is used everywhere, so the cover isn't needed.</li>
 		</ul>
 		<div class="k-form-hint">Click the picture to crop, rotate or flip it.</div>
+		<!--- A still of the hero (2026-11-16, owner: just a button under the text, no preview). --->
+		<cfif len(coverStillJson)>
+		<div style="margin-top: 10px;">
+			<button id="hcStillButton" class="k-button normalFontWeight" type="button"><i class="fontAwesomeIcon fas fa-camera-retro" style="margin-right: 6px;"></i>Use a still of the hero</button>
+			<span class="k-form-hint" id="hcStillStatus" style="margin-left: 8px;"></span>
+		</div>
+		<div class="k-form-hint" id="hcStillHint">Makes the cover from the hero, without its words, and shows it below.</div>
+		</cfif>
 	</td>
   </tr>
-  <cfif len(coverStillJson)>
-  <cfsilent>
-  <cfset thisContentClass = HtmlUtilsObj.getKendoClass(thisContentClass)>
-  </cfsilent>
-  <tr height="2px">
-	  <td align="left" valign="top" colspan="2" class="border <cfoutput>#thisContentClass#</cfoutput>"></td>
-  </tr>
-  <!--- A still of the hero (2026-11-16, owner). --->
-  <tr valign="top">
-	<td align="right" class="<cfoutput>#thisContentClass#</cfoutput>" style="width: 20%; padding-top: 10px;">Still of the hero</td>
-	<td align="left" class="<cfoutput>#thisContentClass#</cfoutput>" style="padding: 10px 6px;">
-		<div class="hcStillStage"><iframe id="hcStillFrame" title="The hero" src="<cfoutput>#application.baseUrl#</cfoutput>/admin/scenePreview.cfm"></iframe></div>
-		<button id="hcStillButton" class="k-button normalFontWeight" type="button" style="margin: 8px 0 4px 0;"><i class="fontAwesomeIcon fas fa-camera-retro" style="margin-right: 6px;"></i>Use a still of the hero</button>
-		<div class="k-form-hint" id="hcStillStatus"></div>
-		<div class="k-form-hint" id="hcStillHint">Makes the cover from the hero as the preview shows it, without its words.</div>
-	</td>
-  </tr>
-  </cfif>
   <cfsilent>
   <cfset thisContentClass = HtmlUtilsObj.getKendoClass(thisContentClass)>
   </cfsilent>
@@ -204,10 +194,6 @@ are off, and Edit picture on the ribbon opens the real picture in the Upload Ima
 </form>
 
 <cfif len(coverStillJson)>
-<style>
-	#heroCoverImageWindow .hcStillStage { width: 100%; max-width: 480px; aspect-ratio: 16 / 9; background: #222; border-radius: 4px; overflow: hidden; }
-	#heroCoverImageWindow .hcStillStage iframe { border: 0; width: 100%; height: 100%; display: block; }
-</style>
 <script src="<cfoutput>#application.baseUrl#/common/js/galaxieHeroStill.js?v=#dateTimeFormat(getFileInfo(expandPath(application.baseUrl & '/common/js/galaxieHeroStill.js')).lastModified, 'yyyymmddHHnnss')#</cfoutput>"></script>
 <script>
 (function () {
@@ -217,27 +203,59 @@ are off, and Edit picture on the ribbon opens the real picture in the Upload Ima
 	var HERO_KINDS = { layeredHero: 1, photoHero: 1, vantaHero: 1, gradientHero: 1, videoHero: 1 };
 	var scene = <cfoutput>#replace(replace(coverStillJson, "</", "<\/", "all"), "<!--", "<\!--", "all")#</cfoutput>;
 	var hero = scene && scene.sections && scene.sections[0] && HERO_KINDS[scene.sections[0].kind] ? scene.sections[0] : null;
+	var LIVE = hero && (hero.kind === "vantaHero" || hero.kind === "videoHero");
 	function withBase(v) { return String(v || "").split("{baseUrl}").join(BASE); }
 	if (!hero) { $("#hcStillButton").prop("disabled", true); $("#hcStillHint").text("This hero can't be made into a still. Upload a picture instead."); return; }
-	<!--- An animation or a video is copied as it is at that moment. --->
-	if (hero.kind === "vantaHero" || hero.kind === "videoHero") { $("#hcStillHint").text("Makes the cover from the hero as the preview shows it when you press the button, without its words. Wait for a moment you like."); }
-	<!--- The preview shows the hero only: the scene's first section, with the scene's settings. --->
-	var only = $.extend({}, scene, { sections: [hero] });
-	$("#hcStillFrame").on("load", function () {
-		<!--- Only the hero shows here: no scrolling inside the preview. --->
-		try { this.contentWindow.document.documentElement.style.overflow = "hidden"; } catch (e) {}
-		this.contentWindow.postMessage({ type: "galaxieScenePreview", json: JSON.stringify(only), fontCss: "" }, window.location.origin);
-	});
+	if (LIVE) { $("#hcStillHint").text("Makes the cover from the hero a few seconds into its motion, without its words, and shows it below. Press it again for a different moment."); }
+
+	<!--- An animation or a video has to play to be copied: it plays out of sight, in the Scene editor's preview page, sized like a
+	wide screen, and the still is taken once it has been moving for a moment. Pictures and colors need none of this. --->
+	function liveFrame() {
+		return new Promise(function (resolve, reject) {
+			var frame = $('<iframe title="" aria-hidden="true" tabindex="-1"></iframe>')
+				.css({ position: "absolute", left: "-10000px", top: "0", width: "1280px", height: "720px", border: "0" })
+				.attr("src", BASE + "/admin/scenePreview.cfm").appendTo("body");
+			var tries = 0;
+			frame.on("load", function () {
+				var w = this.contentWindow;
+				try { w.document.documentElement.style.overflow = "hidden"; } catch (e) {}
+				w.postMessage({ type: "galaxieScenePreview", json: JSON.stringify($.extend({}, scene, { sections: [hero] })), fontCss: "" }, window.location.origin);
+				var timer = setInterval(function () {
+					tries++;
+					var doc = w.document, playing = false;
+					$(doc).find("*").each(function () { if (this._vanta && this._vanta.renderer) { playing = true; return false; } });
+					if (!playing) { $(doc).find("video").each(function () { if (this.readyState >= 2) { playing = true; return false; } }); }
+					if (playing) { clearInterval(timer); setTimeout(function () { resolve(frame); }, 1500); }
+					else if (tries > 40) { clearInterval(timer); frame.remove(); reject(new Error("The hero didn't start playing.")); }
+				}, 250);
+			});
+		});
+	}
+
 	$("#hcStillButton").on("click", function () {
 		var button = $(this).prop("disabled", true);
+		var frame = null;
 		$("#hcStillStatus").text("Making the picture...");
-		galaxieHeroStill.make(hero, { resolve: withBase, frame: document.getElementById("hcStillFrame") }).then(function (blob) {
+		(LIVE ? liveFrame() : Promise.resolve(null)).then(function (f) {
+			frame = f;
+			return galaxieHeroStill.make(hero, { resolve: withBase, frame: f ? f[0] : null });
+		}).then(function (blob) {
+			if (frame) { frame.remove(); frame = null; }
 			return galaxieHeroStill.saveAsCover({ base: BASE, csrf: CSRF, postId: POST_ID, blob: blob, name: scene.name || "hero" });
 		}).then(function () {
-			$("#hcStillStatus").text("Cover saved.");
-			<!--- The same as Submit after an upload: refresh what shows the cover, then close. --->
-			onHeroCoverImageSubmit();
+			return jQuery.getJSON(BASE + "/admin/loadPreview.cfm", { previewId: 4, optArgs: POST_ID });
+		}).then(function (r) {
+			<!--- The new cover in the picture box, so it can be seen (and cropped) before Submit closes the window. --->
+			var url = (r && r.coverUrl) || "";
+			var editor = window.tinymce && tinymce.get($("#heroCoverImageWindow textarea").first().attr("id"));
+			if (url && editor) { editor.setContent('<img src="' + $("<div/>").text(url).html() + '?v=' + Date.now() + '" class="entryImage" alt="">'); }
+			$("#hcStillStatus").text("Cover saved. Press Submit when you're done.");
+			try { reloadEnclosureThumbnailPreview(POST_ID); } catch (e) {}
+			if (typeof window.galaxieRefreshHeroEditorPreview === "function") { window.galaxieRefreshHeroEditorPreview(); }
+			$(document).trigger("galaxieHeroCoverSaved");
+			button.prop("disabled", false);
 		}, function (err) {
+			if (frame) { frame.remove(); }
 			button.prop("disabled", false);
 			if (err && err.status === 403) { createLoginWindow(); return; }
 			$("#hcStillStatus").text("");
