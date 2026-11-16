@@ -93,6 +93,29 @@ starts when something on the page shows comments (common/js/galaxieLiveComments.
 		galaxieLiveComments.start("<cfoutput>#application.baseUrl#</cfoutput>");
 	});
 </script>
+<cfif application.Udf.isLoggedIn()>
+<!--- Admin notifications (2026-11-16, owner): a new comment, someone following a post's comments, or a new subscriber, on every
+page a signed-in admin has open. They come on the admin:activity channel (blog.cfc adminActivity), which only admins can read. --->
+<script>
+	document.addEventListener("DOMContentLoaded", function () {
+		if (!window.galaxiePulse) { return; }
+		galaxiePulse.subscribe("admin:activity", function (events, info) {
+			if (info.reset || typeof window.galaxieNotify !== "function") { return; }
+			events.slice(-5).forEach(function (e) {
+				var on = e.postTitle ? " “" + e.postTitle + "”" : "";
+				if (e.kind === "comment") {
+					galaxieNotify(e.approved ? "New comment" : "New comment to approve",
+						(e.name || "Someone") + " commented on" + on + "." + (e.approved ? "" : " It's waiting for your approval."), "info");
+				} else if (e.kind === "follow") {
+					galaxieNotify("New follower", (e.name || e.email || "Someone") + " will get the new comments on" + on + ".", "info");
+				} else if (e.kind === "subscriber") {
+					galaxieNotify("New subscriber", (e.email || "Someone") + " subscribed to " + (on ? on.substring(1) : "the blog") + ".", "info");
+				}
+			});
+		});
+	});
+</script>
+</cfif>
 </cfif>
 
 <!--- Member accounts (2026-10-15): "Sign in" in the menu, and the page an emailed sign-in link opens. Only when the owner has turned them on in Blog Options. See common/js/members.js. --->

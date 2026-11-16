@@ -1947,6 +1947,17 @@
 		<cfreturn application.galaxiePulse>
 	</cffunction>
 
+	<cffunction name="adminActivity" access="private" returnType="void" output="false"
+			hint="Tells signed-in admins about something a visitor just did (2026-11-16, owner: new comments and subscribers): a change on the admin:activity live-update channel, which their open pages show as a notification (includes/templates/tailEndScripts.cfm). Not for what an admin does themselves. Never stops the caller.">
+		<cfargument name="data" type="struct" required="true">
+		<cftry>
+			<cfif not application.Udf.isLoggedIn()>
+				<cfset getPulse().touch("admin:activity", arguments.data)>
+			</cfif>
+			<cfcatch type="any"></cfcatch>
+		</cftry>
+	</cffunction>
+
 	<cffunction name="getLiveUpdates" access="public" returnType="struct" output="false" hint="The Live Updates settings in Blog Options (2026-11-07): { on, seconds } - whether pages check for changes (new comments now, notifications later), and how often. On, every 30 seconds, unless changed. Read once and kept in application.galaxieLiveUpdates; Blog Options clears it when saved.">
 		<cfset var settings = "">
 		<cfif structKeyExists(application, "galaxieLiveUpdates")>
@@ -9213,6 +9224,9 @@
 
 				<!--- Return the commentId --->
 				<cfset returnValue = CommentDbObj.getCommentId()>
+				<!--- Admin notifications (2026-11-16, owner): a new comment, or someone following a post's comments. --->
+				<cfset adminActivity({ "kind": arguments.subscribeOnly ? "follow" : "comment", "postTitle": PostRefDbObj.getTitle(),
+					"name": left(trim(arguments.name), 80), "email": arguments.subscribeOnly ? left(trim(arguments.email), 120) : "", "approved": approved eq 1 })>
 
 			<cfelse>
 				<!---Return the existing commentId --->
@@ -9511,6 +9525,9 @@
 				<!--- And save it. --->
 				<cfset EntitySave(SubscriberDbObj)>
 			</cftransaction>
+			<!--- Admin notifications (2026-11-16, owner): a new subscriber, to the blog or to one post. --->
+			<cfset adminActivity({ "kind": "subscriber", "email": left(trim(arguments.email), 120),
+				"postTitle": len(arguments.postId) and isDefined("PostDbObj") ? PostDbObj.getTitle() : "" })>
 
 		</cfif><!---<cfif arrayLen(isSubscribedToAll)>--->
 
