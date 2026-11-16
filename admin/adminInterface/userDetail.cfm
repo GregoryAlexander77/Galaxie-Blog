@@ -1777,7 +1777,7 @@
 						the checkboxes have no name, so the user form's Submit never sends them. See common/cfc/NotificationSettings.cfc.
 	//************************************************************************************************--->
 	<cfif detailAction neq 'insert' and userName eq session.userName>
-	<cfset notifyKinds = createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".common.cfc.NotificationSettings" : "common.cfc.NotificationSettings").init().getForUser(val(URL.optArgs))>
+	<cfset notifyKinds = createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".common.cfc.NotificationSettings" : "common.cfc.NotificationSettings").init().getForUser(val(URL.optArgs), session.capabilityList ?: "", session.roles ?: "")>
 	<cfset notifyClass = HtmlUtilsObj.getKendoClass('')>
 	<li id="notificationsPanel">
 		Notifications

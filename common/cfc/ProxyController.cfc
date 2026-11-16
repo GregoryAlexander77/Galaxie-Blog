@@ -300,7 +300,7 @@
 			<cfset userId = val(application.blog.getUserIdByUserName(session.userName))>
 			<cfif userId gt 0>
 				<cftry>
-					<cfset createObject("component", "NotificationSettings").init().save(userId, reReplace(left(arguments.onKeys, 500), "[^A-Za-z,]", "", "all"))>
+					<cfset createObject("component", "NotificationSettings").init().save(userId, reReplace(left(arguments.onKeys, 500), "[^A-Za-z,]", "", "all"), session.capabilityList ?: "", session.roles ?: "")>
 					<cfset result = { "success": true, "message": "" }>
 					<cfcatch type="any">
 						<cfset result.message = "Your notification settings could not be saved.">

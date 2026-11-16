@@ -97,10 +97,10 @@ starts when something on the page shows comments (common/js/galaxieLiveComments.
 <!--- Admin notifications (2026-11-16, owner): a new comment, someone following a post's comments, a new subscriber, a post emailed to
 the subscribers, or one of the blog's posts new on cfblogs.org, on every
 page a signed-in admin has open. They come on the admin:activity channel (blog.cfc adminActivity), which only admins can read. --->
-<!--- The kinds this admin turned off in their User Profile (Notifications panel, common/cfc/NotificationSettings.cfc) are skipped. --->
+<!--- The kinds this admin turned off in their User Profile (Notifications panel), and the ones their role doesn't open, are skipped (common/cfc/NotificationSettings.cfc). --->
 <cfset notifyOff = []>
 <cftry>
-	<cfset notifyOff = createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".common.cfc.NotificationSettings" : "common.cfc.NotificationSettings").init().getOff(val(application.blog.getUserIdByUserName(session.userName ?: "")))>
+	<cfset notifyOff = createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".common.cfc.NotificationSettings" : "common.cfc.NotificationSettings").init().getSkipped(val(application.blog.getUserIdByUserName(session.userName ?: "")), session.capabilityList ?: "", session.roles ?: "")>
 	<cfcatch type="any"></cfcatch>
 </cftry>
 <script>
