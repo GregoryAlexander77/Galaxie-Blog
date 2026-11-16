@@ -29,7 +29,10 @@
 	</cfif>
 	<cfset message = started.message>
 <cfelseif structKeyExists(url, "code") or structKeyExists(url, "error")>
+	<!--- Off while finishing: Microsoft's first sign-in sends an email, and with it on the email template's HTML is dropped (2026-11-15). --->
+	<cfsetting enablecfoutputonly="false">
 	<cfset finished = memberSignIn.finish(provider.id, url, cgi.http_user_agent, cgi.remote_addr)>
+	<cfsetting enablecfoutputonly="true">
 	<cfset returnUrl = finished.returnUrl>
 	<cfif finished.success>
 		<cflocation url="#finished.returnUrl#" addToken="false">
@@ -37,6 +40,11 @@
 	<cfset message = finished.message>
 	<!--- Microsoft's first sign-in: a link was emailed to prove the address (Members.cfc requestAccountLink). --->
 	<cfset pending = finished.pending ?: false>
+	<!--- Back to their page, where members.js shows "Check your email" in a window (owner 11-15). It's after the # so it never reaches the server. --->
+	<cfif pending>
+		<cfset checkEmailUrl = listFirst(finished.returnUrl, chr(35)) & chr(35) & "memberCheckEmail=" & provider.id>
+		<cflocation url="#checkEmailUrl#" addToken="false">
+	</cfif>
 <cfelse>
 	<cflocation url="#application.blogHostUrl#/" addToken="false">
 </cfif>

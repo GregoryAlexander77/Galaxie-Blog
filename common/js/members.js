@@ -731,6 +731,19 @@ var galaxieMembers = (function($) {
 			updateMenus();
 			$(document).trigger("galaxieMemberChanged", [state]);
 			if (token) { completeSignIn(token[1]); return; }
+			// The first Microsoft sign-in: a link was emailed to prove the address (memberAccountSignIn.cfm, owner 11-15).
+			var checkEmail = /^#memberCheckEmail=([a-z]+)$/.exec(window.location.hash);
+			if (checkEmail) {
+				if (window.history && window.history.replaceState) { window.history.replaceState(null, "", currentPage()); }
+				var service = { microsoft: "Microsoft", google: "Google", github: "GitHub" }[checkEmail[1]];
+				var done = $('<button type="button" class="k-button k-primary">OK</button>');
+				var checkWindow = openWindow("Check your email", $("<div></div>")
+					.append("<p>We've just emailed you a link to finish signing in" + (service ? " with " + service : "") + ". Click it and you're in. You only need to do this once.</p>")
+					.append("<p>The link works once, for 15 minutes. If it doesn't come, look in your spam folder.</p>")
+					.append($('<div class="galaxieMemberButtons"></div>').append(done)), 460);
+				done.on("click", function() { checkWindow.close(); });
+				return;
+			}
 			// "Create your account" from a booking or sign-up confirmation email (Members.cfc invitationHtml, 2026-10-17): the
 			// sign-in window with their address filled in. It's after the # so it never reaches the server; cleared at once.
 			var join = /^#memberJoin=(.+)$/.exec(window.location.hash);

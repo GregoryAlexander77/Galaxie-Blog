@@ -275,6 +275,10 @@
 		<cfset result.returnUrl = attempt.returnUrl>
 	</cfif>
 	<cfif len(arguments.answer.error ?: "")>
+		<!--- The service's own reason goes to the log for the blog owner (eg. a return address that doesn't match). --->
+		<cfif arguments.answer.error neq "access_denied">
+			<cflog file="galaxieMembers" type="warning" text="#p.label# sent back an error: #left(reReplace(arguments.answer.error & ' ' & (arguments.answer.error_description ?: ''), '[\r\n]', ' ', 'all'), 400)#">
+		</cfif>
 		<cfset result.message = arguments.answer.error eq "access_denied" ? "You chose not to sign in with " & p.label & "." : failed>
 		<cfreturn result>
 	</cfif>
@@ -283,7 +287,15 @@
 		<cfset result.message = "That sign-in had expired. Please try again.">
 		<cfreturn result>
 	</cfif>
-	<cfif not isOn(p.id) or not reFind("^[A-Za-z0-9._~/+=-]{1,2000}$", arguments.answer.code ?: "")>
+	<!--- Any printable characters: Microsoft's codes for personal accounts have ! * and $ in them (2026-11-15). The code only goes
+	back to the service, as an encoded form field. --->
+	<cfif not isOn(p.id)>
+		<cflog file="galaxieMembers" type="warning" text="#p.label# sign-in refused: the service isn't turned on.">
+		<cfset result.message = failed>
+		<cfreturn result>
+	</cfif>
+	<cfif not reFind("^[!-~]{1,4000}$", arguments.answer.code ?: "")>
+		<cflog file="galaxieMembers" type="warning" text="#p.label# sign-in refused: the code it sent back isn't one Galaxie can use (#len(arguments.answer.code ?: '')# characters).">
 		<cfset result.message = failed>
 		<cfreturn result>
 	</cfif>
