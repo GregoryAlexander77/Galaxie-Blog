@@ -52,6 +52,14 @@
 <!--- A signed-in administrator (2026-10-28): the person icon in the top menu opens a small menu - Administration and Log out -
 instead of going straight to the administrative site. Added here, outside the cached menu (navigationMenu.cfm). --->
 <cfif application.Udf.isLoggedIn()>
+<!--- Notifications (2026-11-16, owner): galaxieNotify(title, message, type), for signed-in administrators only for now. See common/js/galaxieNotify.js. --->
+<!--- The same type as the scripts around it, so it waits for jQuery and Kendo like they do. --->
+<cftry>
+	<cfset galaxieNotifyJsVersion = dateTimeFormat(getFileInfo(expandPath(application.baseUrl & "/common/js/galaxieNotify.js")).lastModified, "yyyymmddHHnnss")>
+	<cfcatch type="any"><cfset galaxieNotifyJsVersion = application.blog.getVersion()></cfcatch>
+</cftry>
+<script type="<cfoutput>#scriptTypeString#</cfoutput>" src="<cfoutput>#application.baseUrl#/common/js/galaxieNotify.js?v=#encodeForUrl(galaxieNotifyJsVersion)#</cfoutput>"></script>
+<script type="<cfoutput>#scriptTypeString#</cfoutput>">galaxieNotify.init({ baseUrl: "<cfoutput>#jsStringFormat(application.baseUrl)#</cfoutput>" });</script>
 <script type="<cfoutput>#scriptTypeString#</cfoutput>">
 	$(function () {
 		$("li.galaxieAdminMenuItem").each(function () {
