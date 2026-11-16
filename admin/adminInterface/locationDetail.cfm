@@ -70,7 +70,7 @@ which checks everything again on the server and keeps only the details for the c
 						<!--- Open location dropdowns (booking hours) add the new location; the one whose New Location button opened this selects it. --->
 						$(document).trigger("galaxieLocationSaved", [{ locationOptionId: response.locationOptionId, label: locationData.label }]);
 						try { $("#bookingsWindow").data("kendoWindow").refresh(); } catch (error) {}
-						$.when(kendo.ui.ExtAlertDialog.show({ title: "Saved", message: "The location was saved.", icon: "k-ext-information" })).done(function() {
+						galaxieSaved("The location was saved.", function() {
 							$('#locationDetailWindow').kendoWindow('destroy');
 							<!--- The Locations list closes too (owner, 10-16): saving finishes the job. --->
 							try { $('#locationsWindow').kendoWindow('destroy'); } catch (error) {}

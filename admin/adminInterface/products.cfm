@@ -30,7 +30,7 @@ not a grid: a small shop has a handful of products. --->
 					kendo.ui.ExtWaitDialog.hide();
 					if (typeof response === "string") { try { response = JSON.parse(response); } catch (e) {} }
 					if (response && response.success) {
-						$.when(kendo.ui.ExtAlertDialog.show({ title: "Saved", message: "The shop settings were saved.", icon: "k-ext-information" }));
+						galaxieSaved("The shop settings were saved.");
 					} else {
 						$.when(kendo.ui.ExtAlertDialog.show({ title: "Could not save", message: (response && response.errorMessage) || "The settings could not be saved.", icon: "k-ext-warning", width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>" }));
 					}
@@ -67,7 +67,7 @@ not a grid: a small shop has a handful of products. --->
 					kendo.ui.ExtWaitDialog.hide();
 					if (typeof response === "string") { try { response = JSON.parse(response); } catch (e) {} }
 					if (response && response.success) {
-						$.when(kendo.ui.ExtAlertDialog.show({ title: "Saved", message: "The labels were saved.", icon: "k-ext-information" }));
+						galaxieSaved("The labels were saved.");
 					} else {
 						$.when(kendo.ui.ExtAlertDialog.show({ title: "Could not save", message: (response && response.errorMessage) || "The labels could not be saved.", icon: "k-ext-warning", width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>" }));
 					}

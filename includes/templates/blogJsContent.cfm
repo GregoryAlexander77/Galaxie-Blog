@@ -1512,6 +1512,15 @@
 			$.when(kendo.ui.ExtAlertDialog.show({ title: text(title), message: text(message), icon: "k-ext-warning", width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>" }));
 		}
 
+		// "Saved" (2026-11-16, owner): a notification that goes away by itself (common/js/galaxieNotify.js) instead of a box that needs
+		// OK, and then whatever came after OK (closing the window...) happens straight away. The old box if notifications aren't
+		// loaded. The message is plain text.
+		function galaxieSaved(message, then) {
+			var after = function () { if (typeof then === "function") { then(); } };
+			if (typeof window.galaxieNotify === "function") { galaxieNotify("Saved", message, "success"); after(); return; }
+			$.when(kendo.ui.ExtAlertDialog.show({ title: "Saved", message: $('<div/>').text(message || '').html(), icon: "k-ext-information" })).done(after);
+		}
+
 		// Asks before anything is deleted or removed (owner 11-02: every Delete or Remove asks first). onYes runs only when Yes
 		// is pressed. The title and message are plain text.
 		function galaxieConfirm(title, message, onYes, height, onNo) {

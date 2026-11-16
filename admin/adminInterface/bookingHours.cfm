@@ -168,7 +168,7 @@ and deleteAvailabilityException -> application.bookings (common/cfc/Bookings.cfc
 					kendo.ui.ExtWaitDialog.hide();
 					if (JSON.parse(response.success) == true) {
 						hoursByLocation[currentLocation] = { own: own, days: own ? days : (hoursByLocation["0"].days || hoursByLocation["0"].DAYS) };
-						$.when(kendo.ui.ExtAlertDialog.show({ title: "Saved", message: "Your hours were saved.", icon: "k-ext-information" }));
+						galaxieSaved("Your hours were saved.");
 					} else {
 						$.when(kendo.ui.ExtAlertDialog.show({ title: "Could not save", message: response.errorMessage, icon: "k-ext-warning", width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>" }));
 					}

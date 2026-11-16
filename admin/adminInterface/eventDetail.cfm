@@ -229,7 +229,7 @@ person:user:5 / person:guest:3 in OrganizerUrl ("guest" is only the internal nam
 							});
 						});
 					} else if (response && response.success) {
-						$.when(kendo.ui.ExtAlertDialog.show({ title: "Saved", message: "The event was saved. It shows on the post now.", icon: "k-ext-information" })).done(function() {
+						galaxieSaved("The event was saved. It shows on the post now.", function() {
 							try { $("#eventDetailWindow").data("kendoWindow").close(); } catch (error) {}
 						});
 					} else {

@@ -101,7 +101,7 @@ again. The picture goes to /images/shop/ (uploadShopProductImage); a download's 
 						try { refreshProductsWindow(); } catch (error) {}
 						<!--- A new download product stays open, saved, so its file can be added. --->
 						var needsFile = productData.kind === "digital" && productId === 0;
-						$.when(kendo.ui.ExtAlertDialog.show({ title: "Saved", message: needsFile ? "The product was saved. Now upload the file buyers will download." : "The product was saved.", icon: "k-ext-information" })).done(function() {
+						galaxieSaved(needsFile ? "The product was saved. Now upload the file buyers will download." : "The product was saved.", function() {
 							$('#productDetailWindow').kendoWindow('destroy');
 							if (needsFile) { createAdminInterfaceWindow(112, response.productId); }
 						});

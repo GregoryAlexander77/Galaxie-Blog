@@ -598,8 +598,7 @@
 				messages.push('User-Agent ' + (nowUserAgentBanned ? 'banned' : 'unbanned'));
 			}
 
-			$.when(kendo.ui.ExtAlertDialog.show({ title: "Saved", message: messages.join(' and ') + '.', icon: "k-ext-information", width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>" })
-				).done(function () {
+			galaxieSaved(messages.join(' and ') + '.', function () {
 				<!--- Close this window --->
 				$('#anonymousUserWindow').kendoWindow('destroy');
 			});

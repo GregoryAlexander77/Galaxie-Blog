@@ -179,7 +179,7 @@ its refund window are in the Price section (2026-10-15). --->
 						try { refreshBookingTypesWindow(); } catch (error) {}
 						try { refreshInsertBookingWindow(response.bookingTypeId); } catch (error) {}
 						try { $("#bookingsWindow").data("kendoWindow").refresh(); } catch (error) {}
-						$.when(kendo.ui.ExtAlertDialog.show({ title: "Saved", message: "The booking type was saved.", icon: "k-ext-information" })).done(function() {
+						galaxieSaved("The booking type was saved.", function() {
 							$('#bookingTypeDetailWindow').kendoWindow('destroy');
 						});
 					} else {

@@ -95,7 +95,7 @@ $(document).ready(function () {
 				if (response && response.success) {
 					var sc = sceneByAlias(alias);
 					if (typeof galaxieHeroSummaryRefresh === "function") { galaxieHeroSummaryRefresh(); }
-					$.when(kendo.ui.ExtAlertDialog.show({ title: "Saved", message: sc ? "The post shows " + $("<div/>").text(sc.name).html() + " at the top of its page." : "The scene was removed. The post shows its picture and text as usual.", icon: "k-ext-information" })).done(function () {
+					galaxieSaved(sc ? "The post shows " + sc.name + " at the top of its page." : "The scene was removed. The post shows its picture and text as usual.", function () {
 						$("#postSceneWindow").kendoWindow("destroy");
 					});
 				} else {

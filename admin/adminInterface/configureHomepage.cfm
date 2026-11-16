@@ -120,7 +120,7 @@ Only the form starts that way; the summary at the top still says what the homepa
 				success: function(response) {
 					kendo.ui.ExtWaitDialog.hide();
 					if (JSON.parse(response.success) == true) {
-						$.when(kendo.ui.ExtAlertDialog.show({ title: "Saved", message: "The homepage setting was saved.", icon: "k-ext-information" })).done(function() {
+						galaxieSaved("The homepage setting was saved.", function() {
 							$('#configureHomepageWindow').kendoWindow('destroy');
 						});
 					} else {

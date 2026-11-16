@@ -69,7 +69,7 @@ java.util.HashMap, where dot notation is unreliable (see the case-sensitivity ar
 				dataType: "json",
 				success: function(response) {
 					if (JSON.parse(response.success) == true) {
-						$.when(kendo.ui.ExtAlertDialog.show({ title: "Saved", message: "The order was saved.", icon: "k-ext-information" }));
+						galaxieSaved("The order was saved.");
 					} else {
 						$.when(kendo.ui.ExtAlertDialog.show({ title: "Could not save the order", message: response.errorMessage, icon: "k-ext-warning" }));
 					}

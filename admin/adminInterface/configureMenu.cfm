@@ -89,7 +89,7 @@ stays automatic. Saved by ProxyController.cfc's saveMenuSettings; drawn by inclu
 				success: function(response) {
 					kendo.ui.ExtWaitDialog.hide();
 					if (JSON.parse(response.success) == true) {
-						$.when(kendo.ui.ExtAlertDialog.show({ title: "Saved", message: "The menu was saved. Reload a page to see it.", icon: "k-ext-information" })).done(function() {
+						galaxieSaved("The menu was saved. Reload a page to see it.", function() {
 							$('#configureMenuWindow').kendoWindow('destroy');
 						});
 					} else {
