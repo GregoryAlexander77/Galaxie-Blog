@@ -2048,6 +2048,8 @@ $(document).ready(function () {
 	}
 
 	select(-1);
-	if (sceneId === 0) { showGallery(); }
+	<!--- A new scene starts in the gallery. Not a new moving hero picture (11-16, owner: New moving hero picture opened a blank window):
+	it has no SceneId either, but it starts from its own empty picture and the window has no gallery. --->
+	if (sceneId === 0 && PICTURE_ID === 0) { showGallery(); }
 });
 </script>
