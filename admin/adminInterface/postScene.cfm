@@ -1,8 +1,9 @@
 <!--- A post's Scene (window 108, 2026-10-19, Galaxie 5), opened with the Scene button in the post editor:
 createAdminInterfaceWindow(108, postId). Picks the scene shown at the top of the post's own page; Remove the scene (only when the
 post has one, owner 2026-10-20) takes it off. Saving changes only
-the <galaxieScene> line of the post's header (Scenes.cfc setPostScene, through ProxyController.cfc setPostScene). New scene and
-Edit open the Scene editor (107); when it saves, this window reloads with that scene picked. --->
+the <galaxieScene> line of the post's header (Scenes.cfc setPostScene, through ProxyController.cfc setPostScene). At the top, Make a
+new scene (the Scene wizard, 121) or Use a scene you've made (the cards and Save) (2026-11-16, owner). Edit this scene opens the Scene
+editor (107); when it saves, this window reloads with that scene picked. --->
 <cfset postSceneId = val(URL.optArgs)>
 <cfset postSceneScenes = application.blog.getScenes()>
 <cfset postSceneCurrent = postSceneScenes.getPostScene(postSceneId)>
@@ -43,11 +44,24 @@ $(document).ready(function () {
 			card.on("click", function () { picked = sc.alias; render(); });
 			cards.append(card);
 		});
-		$("#postSceneEdit").toggle(!!sceneByAlias(picked));
+		$("#postSceneEdit").toggle(!!sceneByAlias(picked) && mode() === "existing");
 		<!--- Save waits for a pick; Remove shows only when the post has a scene now. A moving hero uses the same header line, but it isn't a scene to remove here (2026-11-08). --->
 		$("#postSceneSave").prop("disabled", !sceneByAlias(picked)).toggleClass("k-state-disabled", !sceneByAlias(picked));
 		$("#postSceneRemove").toggle(!!current && !/^post-hero-[0-9]+$/i.test(current));
 	}
+
+	<!--- New or existing (2026-11-16, owner: "pick a scene" had no Next, and New scene was a small button at the bottom). Making a new
+	scene only shows the wizard button; using one you've made shows the cards and Save. --->
+	function mode() { return $("input[name=postSceneMode]:checked").val(); }
+	function showMode() {
+		var existing = mode() === "existing";
+		$(".postSceneExisting").toggle(existing);
+		$(".postSceneNewBlock").toggle(!existing);
+		$("#postSceneSave").toggle(existing);
+		$("#postSceneNew").toggle(!existing);
+		render();
+	}
+	$("input[name=postSceneMode]").on("change", showMode);
 
 	function reloadWithPick(alias) {
 		window.galaxiePostScenePick = alias;
@@ -93,13 +107,14 @@ $(document).ready(function () {
 		});
 	}
 
-	render();
+	showMode();
 });
 </script>
 
 <!--- The same width, wide enough for the longest, so Save stands out (owner, 2026-11-08). --->
 <style>
 	#postSceneButtons .k-button { box-sizing: border-box; width: 190px; max-width: 100%; margin: 0 6px 6px 0; }
+	#postSceneButtons #postSceneNew { width: auto; min-width: 190px; }
 </style>
 
 <cfset blockClass = HtmlUtilsObj.getKendoClass('')>
@@ -109,13 +124,23 @@ $(document).ready(function () {
 	<tr class="blockSpacer"><td class="#blockClass#"></td></tr>
 	<cfset blockClass = HtmlUtilsObj.getKendoClass(blockClass)>
 	<tr class="blockSpacer"><td class="border #blockClass#"></td></tr>
-	<tr><td class="#blockClass#"><h4 class="adminBlockHeading">Pick a scene</h4></td></tr>
-	<tr class="blockSpacer"><td class="border #blockClass#"></td></tr>
+	<!--- New or existing (2026-11-16, owner), like the Layout choice in Edit Post. It opens on the scenes you've made when there are
+	any (or the post has one), else on making a new one. --->
+	<cfset postSceneStartExisting = postSceneList.recordCount gt 0>
 	<tr>
 		<td class="#blockClass#">
-		<cfif not postSceneList.recordCount>
-			<div>You haven't made a scene yet. Click New scene to make one from a ready-made scene; it is picked here when you save it.</div>
-		</cfif>
+			<label class="postTypeChoice" style="display: block; margin-bottom: 4px;"><input class="k-radio" type="radio" name="postSceneMode" value="new" <cfif not postSceneStartExisting>checked</cfif> /> <b>Make a new scene:</b> step by step, with a look, your words, the motion and a cover</label>
+			<label class="postTypeChoice" style="display: block;"><input class="k-radio" type="radio" name="postSceneMode" value="existing" <cfif postSceneStartExisting>checked</cfif> <cfif not postSceneList.recordCount>disabled</cfif> /> <b>Use a scene you've made:</b> <cfif postSceneList.recordCount>pick one below<cfelse>you haven't made one yet</cfif></label>
+		</td>
+	</tr>
+	<tr class="blockSpacer"><td class="border #blockClass#"></td></tr>
+	<tr class="postSceneNewBlock">
+		<td class="#blockClass#">The Scene wizard makes the scene, puts it at the top of this post and, at the end, can make the post's cover from it.</td>
+	</tr>
+	<tr class="postSceneExisting"><td class="#blockClass#"><h4 class="adminBlockHeading">Pick a scene</h4></td></tr>
+	<tr class="blockSpacer postSceneExisting"><td class="border #blockClass#"></td></tr>
+	<tr class="postSceneExisting">
+		<td class="#blockClass#">
 			<div id="postSceneCards" class="sceneCards"></div>
 		</td>
 	</tr>
@@ -124,7 +149,7 @@ $(document).ready(function () {
 		<td class="#blockClass#">
 			<div id="postSceneButtons">
 			<button id="postSceneSave" type="button" class="k-button k-primary">Save</button>
-			<button id="postSceneNew" type="button" class="k-button">New scene</button>
+			<button id="postSceneNew" type="button" class="k-button k-primary">Start the Scene wizard</button>
 			<button id="postSceneEdit" type="button" class="k-button" style="display: none;">Edit this scene</button>
 			<button id="postSceneRemove" type="button" class="k-button" style="display: none;">Remove the scene</button>
 			</div>
