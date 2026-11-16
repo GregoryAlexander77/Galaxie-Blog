@@ -44,13 +44,60 @@ recolor() sets the colors again whenever the mode changes. The last row of each 
 <form id="signInOptionsForm" action="##" method="post" onsubmit="return false;">
 <cfset blockClass = HtmlUtilsObj.getKendoClass('')>
 <table align="center" class="k-content adminBlocks" width="100%" cellpadding="5" cellspacing="0" border="0" style="table-layout: fixed">
-	<tr><td class="#blockClass#">Choose other ways people can sign in. Signing in with a user name and password, and members' emailed links, always work.</td></tr>
+	<tr><td class="#blockClass#">Set up two-step sign-in for the admin site, and choose other ways people can sign in. Signing in with a user name and password, and members' emailed links, always work.</td></tr>
 </table>
 <br>
 
-<!--- One panel per way in, like Blog Options (owner 11-15). Members' services first; Windows last, as few blogs are on an intranet.
+<!--- One panel per way in, like Blog Options (owner 11-15). Two-step sign-in first (owner 11-16), then the members' services; Windows last, as few blogs are on an intranet.
 createAdminInterfaceWindow(127, 'google') opens at a panel: the key is the panel's data-key. --->
 <ul id="sioPanelBar">
+	<!---//***********************************************************************************************
+						Two-step sign-in for the admin site (2026-11-16, common/cfc/TwoStep.cfc)
+	//************************************************************************************************--->
+	<li data-key="twostep">
+		Two-step Sign-in for the Admin Site
+	<div class="k-content">
+	<div style="padding: 15px;">
+	<cfset blockClass = HtmlUtilsObj.getKendoClass('')>
+	<table align="center" class="k-content adminBlocks" width="100%" cellpadding="5" cellspacing="0" border="0" style="table-layout: fixed">
+	<colgroup><col style="width: 20%"><col></colgroup>
+	<tr><td colspan="2" class="#blockClass#">
+		With two-step sign-in, signing in to the administrative site also asks for a 6-digit code from an authenticator app on the
+		person's phone, so a stolen or guessed password isn't enough. Each person sets it up in their own
+		<a href="javascript:createAdminInterfaceWindow(7);">User Profile</a>. It's for people who sign in with a user name and password:
+		Windows sign-in and members don't use it.
+	</td></tr>
+	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+	<tr>
+		<td class="#blockClass#" align="right"><label for="sioTwoStepRequire">Require it for:</label></td>
+		<td class="#blockClass#">
+			<select id="sioTwoStepRequire" style="width: 330px;">
+				<option value="nobody">Nobody: each person chooses</option>
+				<option value="administrators">Administrators</option>
+				<option value="everyone">Everyone who signs in with a password</option>
+			</select>
+			<div class="k-form-hint" style="margin-top: 6px;">Anyone it's required for who hasn't set it up is walked through it right after their
+				password, the next time they sign in. They can't turn it off while it's required.</div>
+		</td>
+	</tr>
+	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+	<tr>
+		<td class="#blockClass#" align="right"><label for="sioTwoStepDays">Remember a device:</label></td>
+		<td class="#blockClass#">
+			<select id="sioTwoStepDays" style="width: 330px;">
+				<option value="0">Never: always ask for the code</option>
+				<option value="7">For 7 days</option>
+				<option value="30">For 30 days</option>
+				<option value="90">For 90 days</option>
+			</select>
+			<div class="k-form-hint" style="margin-top: 6px;">How long "Don't ask again on this device" lasts. The password is still asked for
+				every time.</div>
+		</td>
+	</tr>
+	</table>
+	</div>
+	</div>
+	</li>
 
 	<!---//***********************************************************************************************
 						Google sign-in for members (2026-11-15)
@@ -582,6 +629,10 @@ createAdminInterfaceWindow(127, 'google') opens at a panel: the key is the panel
 			$("#sioOidcDiscovery").val(oidc.discovery || "");
 			labelHint();
 			offNote(SERVICES[3]);
+			// Two-step sign-in for the admin site (2026-11-16).
+			var twoStep = d.twoStep || {};
+			$("#sioTwoStepRequire").data("kendoDropDownList").value(twoStep.require || "nobody");
+			$("#sioTwoStepDays").data("kendoDropDownList").value(String(twoStep.deviceDays == null ? 30 : twoStep.deviceDays));
 		});
 	}
 
@@ -599,7 +650,8 @@ createAdminInterfaceWindow(127, 'google') opens at a panel: the key is the panel
 			ldapBaseDn: $.trim($("#sioBaseDn").val()), ldapGroupBaseDn: $.trim($("#sioGroupBaseDn").val()),
 			ldapUserAttribute: $("#sioUserAttribute").data("kendoDropDownList").value(), ldapBindUser: $.trim($("#sioBindUser").val()),
 			ldapBindPassword: $("#sioBindPassword").val(), clearBindPassword: $("#sioClearPassword").is(":checked"), groupRoles: groupRoles,
-			members: members()
+			members: members(),
+			twoStep: { require: $("#sioTwoStepRequire").data("kendoDropDownList").value(), deviceDays: $("#sioTwoStepDays").data("kendoDropDownList").value() }
 		};
 	}
 
@@ -769,6 +821,8 @@ createAdminInterfaceWindow(127, 'google') opens at a panel: the key is the panel
 	}
 	<cfif reFind("^[A-Za-z]+$", url.optArgs ?: "")>openPanel(<cfoutput>#serializeJSON(lCase(url.optArgs))#</cfoutput>);</cfif>
 	$("#sioUserAttribute").kendoDropDownList();
+	$("#sioTwoStepRequire").kendoDropDownList();
+	$("#sioTwoStepDays").kendoDropDownList();
 	$("#sioMicrosoftAccounts").kendoDropDownList({ change: showTenant });
 	$.each(SERVICES, function (i, svc) { $("#sio" + svc.name + "Enabled").on("change", function () { offNote(svc); }); });
 	$("#sioOidcLabel").on("input", function () { labelHint(); offNote(SERVICES[3]); });

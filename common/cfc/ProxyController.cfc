@@ -181,6 +181,11 @@
 				<cfset twoStepObj().startPending(username, "password")>
 				<cfreturn serializeJSON("code")>
 			</cfif>
+			<!--- Required (Sign-in Options) but not set up yet: that's done on the sign-in page, which has room for the QR code. --->
+			<cfif twoStepObj().needsSetup(username)>
+				<cfset session.loggedin = false>
+				<cfreturn serializeJSON("setup")>
+			</cfif>
 			<cfset application.signIn.startSession(username, "password")>
 			<!--- The session's Cross-Site Request Forgery (CSRF) token, made now so the new session has one. forceNew=false:
 			CF2021 needs it or the token changes every time. --->
@@ -230,7 +235,7 @@
 		<cfargument name="csrfToken" required="false" default="">
 		<cfset var result = { "success": false }>
 		<cfif application.Udf.isLoggedIn() and verifyCsrfToken(arguments.csrfToken)>
-			<cfset result = twoStepObj().getStatus(val(application.blog.getUserIdByUserName(session.userName)))>
+			<cfset result = twoStepObj().getStatus(val(application.blog.getUserIdByUserName(session.userName)), session.userName)>
 			<cfset result["success"] = true>
 		</cfif>
 		<cfif application.serverProduct eq 'Lucee'><cfreturn result><cfelse><cfreturn serializeJSON(result)></cfif>
@@ -16130,6 +16135,8 @@
 				<cfset response["data"] = getWindowsSignIn().getSettings()>
 				<!--- Members: sign in with Google and the like (2026-11-15). Secrets are never sent, only whether one is saved. --->
 				<cfset response["data"]["members"] = createObject("component", "MemberSignIn").init().getSettings()>
+				<!--- Two-step sign-in for the admin site (2026-11-16): who has to use it, and how long a device is remembered. --->
+				<cfset response["data"]["twoStep"] = twoStepObj().getSettings()>
 				<!--- The roles a group can map to, for the window's dropdowns. --->
 				<cfset response["data"]["roles"] = []>
 				<cfloop array="#ormExecuteQuery('FROM Role ORDER BY RoleName')#" index="local.role">
@@ -16166,7 +16173,11 @@
 				<cfset s = deserializeJSON(arguments.settings)>
 				<!--- The members' services are checked first: when one is wrong, nothing is saved and the window says why. --->
 				<cfset local.membersProblem = "">
-				<cfif structKeyExists(s, "members") and isStruct(s.members)>
+				<!--- Two-step sign-in's settings (2026-11-16): checked, and saved only when right. --->
+				<cfif structKeyExists(s, "twoStep") and isStruct(s.twoStep)>
+					<cfset local.membersProblem = twoStepObj().saveSettings(s.twoStep)>
+				</cfif>
+				<cfif not len(local.membersProblem) and structKeyExists(s, "members") and isStruct(s.members)>
 					<cfset local.membersProblem = createObject("component", "MemberSignIn").init().saveSettings(s.members)>
 				</cfif>
 				<cfif len(local.membersProblem)>

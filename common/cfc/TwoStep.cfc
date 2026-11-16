@@ -11,14 +11,70 @@
 	<cfset variables.base32Alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567">
 	<!--- Recovery codes (step 2): how many, made when it's turned on. Each is 10 digits and works once. --->
 	<cfset variables.recoveryCount = 10>
-	<!--- "Don't ask again on this device": how long a browser is remembered, and its cookie. --->
-	<cfset variables.deviceDays = 30>
+	<!--- "Don't ask again on this device": the cookie. How long is a setting (step 3, Sign-in Options), 30 days unless changed. --->
 	<cfset variables.deviceCookie = "galaxieTwoStepDevice">
+	<cfset variables.deviceDayChoices = "0,7,30,90">
+	<cfset variables.requireChoices = "nobody,administrators,everyone">
 
 	<cffunction name="init" access="public" returntype="TwoStep" output="false">
-		<cfargument name="signIn" type="any" required="true" hint="SignIn.cfc: its key encrypts the secrets, and it starts the session.">
+		<cfargument name="signIn" type="any" required="true" hint="SignIn.cfc: its key encrypts the secrets, keeps the settings, and starts the session.">
 		<cfset variables.signIn = arguments.signIn>
 		<cfreturn this>
+	</cffunction>
+
+	<!--- ****************************************************************************************************************
+		Settings (step 3: Sign-in Options, Two-step Sign-in for the Admin Site). Kept in SignInSetting with the other sign-in settings.
+	***************************************************************************************************************** --->
+
+	<cffunction name="getSettings" access="public" returntype="struct" output="false" hint="{ require: nobody|administrators|everyone, deviceDays: 0|7|30|90 }">
+		<cfset var require = variables.signIn.getSetting("twoStepRequire", "nobody")>
+		<cfreturn { "require": listFind(variables.requireChoices, require) ? require : "nobody", "deviceDays": deviceDays() }>
+	</cffunction>
+
+	<cffunction name="saveSettings" access="public" returntype="string" output="false" hint="Saves { require, deviceDays }. Returns an empty string when saved, or why not.">
+		<cfargument name="settings" type="struct" required="true">
+		<cfset var require = lCase(trim(arguments.settings.require ?: "nobody"))>
+		<cfset var days = trim(arguments.settings.deviceDays ?: "30")>
+		<cfif not listFind(variables.requireChoices, require)>
+			<cfreturn "Choose who has to use two-step sign-in.">
+		</cfif>
+		<cfif not listFind(variables.deviceDayChoices, days)>
+			<cfreturn "Choose how long a device is remembered.">
+		</cfif>
+		<cfif require neq getSettings().require>
+			<cflog file="galaxieSignIn" type="information" text="Two-step sign-in required for: #require# (was #getSettings().require#), set by #session.userName ?: ''#.">
+		</cfif>
+		<cfset variables.signIn.setSetting("twoStepRequire", require)>
+		<cfset variables.signIn.setSetting("twoStepDeviceDays", days)>
+		<cfreturn "">
+	</cffunction>
+
+	<cffunction name="deviceDays" access="public" returntype="numeric" output="false" hint="How long Don't ask again on this device lasts; 0 means it isn't offered.">
+		<cfset var days = variables.signIn.getSetting("twoStepDeviceDays", "30")>
+		<cfreturn listFind(variables.deviceDayChoices, days) ? val(days) : 30>
+	</cffunction>
+
+	<cffunction name="isRequired" access="public" returntype="boolean" output="false" hint="Whether the blog requires two-step sign-in for this user (Sign-in Options).">
+		<cfargument name="userName" type="string" required="true">
+		<cfset var require = getSettings().require>
+		<cfif require eq "everyone">
+			<cfreturn true>
+		</cfif>
+		<cfif require eq "administrators">
+			<cfreturn listFindNoCase(application.blog.getUserBlogRoles(trim(arguments.userName), 'roleList'), "Administrator") gt 0>
+		</cfif>
+		<cfreturn false>
+	</cffunction>
+
+	<cffunction name="needsSetup" access="public" returntype="boolean" output="false" hint="After a right password: required but not set up yet, so they're walked through it before the admin site opens. Never stops a sign-in if the check itself fails.">
+		<cfargument name="userName" type="string" required="true">
+		<cftry>
+			<cfreturn isRequired(arguments.userName) and not isOn(val(application.blog.getUserIdByUserName(trim(arguments.userName))))>
+			<cfcatch type="any">
+				<cflog file="galaxieSignIn" type="error" text="Two-step required check failed: #cfcatch.message#">
+				<cfreturn false>
+			</cfcatch>
+		</cftry>
 	</cffunction>
 
 	<!--- ****************************************************************************************************************
@@ -30,14 +86,16 @@
 		<cfreturn getRow(arguments.userId).recordCount gt 0>
 	</cffunction>
 
-	<cffunction name="getStatus" access="public" returntype="struct" output="false" hint="{ on, since, recoveryLeft, devices } for the user window.">
+	<cffunction name="getStatus" access="public" returntype="struct" output="false" hint="{ on, since, recoveryLeft, devices, required, deviceDays } for the user window.">
 		<cfargument name="userId" type="numeric" required="true">
+		<cfargument name="userName" type="string" required="false" default="" hint="For required: the blog may require it for this user">
 		<cfset var row = getRow(arguments.userId)>
-		<cfset var status = { "on": row.recordCount gt 0, "since": row.recordCount and isDate(row.Created) ? dateFormat(row.Created, "mmmm d, yyyy") : "", "recoveryLeft": 0, "devices": 0 }>
+		<cfset var status = { "on": row.recordCount gt 0, "since": row.recordCount and isDate(row.Created) ? dateFormat(row.Created, "mmmm d, yyyy") : "", "recoveryLeft": 0, "devices": 0,
+			"required": len(arguments.userName) ? isRequired(arguments.userName) : false, "deviceDays": deviceDays() }>
 		<cfif status.on>
 			<cfset status.recoveryLeft = val(queryExecute("SELECT COUNT(*) AS Total FROM UserRecoveryCode WHERE BlogRef = :blogId AND UserRef = :userId AND Used IS NULL", keys(arguments.userId)).Total)>
-			<cfset status.devices = val(queryExecute("SELECT COUNT(*) AS Total FROM UserTrustedDevice WHERE BlogRef = :blogId AND UserRef = :userId AND Expires > :now",
-				withKeys(arguments.userId, { now = { value = now(), cfsqltype = "cf_sql_timestamp" } })).Total)>
+			<cfset status.devices = deviceDays() eq 0 ? 0 : val(queryExecute("SELECT COUNT(*) AS Total FROM UserTrustedDevice WHERE BlogRef = :blogId AND UserRef = :userId AND Expires > :now AND Created > :since",
+				withKeys(arguments.userId, { now = { value = now(), cfsqltype = "cf_sql_timestamp" }, since = { value = dateAdd("d", -deviceDays(), now()), cfsqltype = "cf_sql_timestamp" } })).Total)>
 		</cfif>
 		<cfreturn status>
 	</cffunction>
@@ -55,16 +113,38 @@
 		<cfif isOn(userId)>
 			<cfreturn { "success": false, "message": "Two-step sign-in is already on." }>
 		</cfif>
-		<!--- 160 random bits, as the standard suggests: two AES keys from the server's secure random source. --->
-		<cfset secret = base32Encode(left(binaryEncode(binaryDecode(generateSecretKey("AES"), "base64"), "hex") & binaryEncode(binaryDecode(generateSecretKey("AES"), "base64"), "hex"), 40))>
+		<cfset secret = newSecret()>
 		<cfset session.twoStepSetup = { userId: userId, secret: secret, expires: dateAdd("n", 30, now()) }>
-		<cfreturn {
-			"success": true,
-			<!--- Groups of four, easier to type into an app by hand. --->
-			"key": trim(reReplace(secret, "(.{4})", "\1 ", "all")),
-			"uri": "otpauth://totp/" & encodeForUrl(application.BlogDbObj.getBlogTitle() & ":" & session.userName) & "?secret=" & secret & "&issuer=" & encodeForUrl(application.BlogDbObj.getBlogTitle()) & "&digits=" & variables.digits & "&period=" & variables.stepSeconds,
-			"message": ""
-		}>
+		<cfreturn { "success": true, "key": groupedKey(secret), "uri": setupUri(secret, session.userName), "message": "" }>
+	</cffunction>
+
+	<cffunction name="newSecret" access="private" returntype="string" output="false" hint="160 random bits in base32, as the standard suggests: from the server's secure random source.">
+		<cfreturn base32Encode(left(binaryEncode(binaryDecode(generateSecretKey("AES"), "base64"), "hex") & binaryEncode(binaryDecode(generateSecretKey("AES"), "base64"), "hex"), 40))>
+	</cffunction>
+
+	<cffunction name="groupedKey" access="private" returntype="string" output="false" hint="Groups of four, easier to type into an app by hand.">
+		<cfargument name="secret" type="string" required="true">
+		<cfreturn trim(reReplace(arguments.secret, "(.{4})", "\1 ", "all"))>
+	</cffunction>
+
+	<cffunction name="setupUri" access="private" returntype="string" output="false" hint="What the QR code holds: the otpauth:// address authenticator apps read.">
+		<cfargument name="secret" type="string" required="true">
+		<cfargument name="userName" type="string" required="true">
+		<cfreturn "otpauth://totp/" & encodeForUrl(application.BlogDbObj.getBlogTitle() & ":" & arguments.userName) & "?secret=" & arguments.secret & "&issuer=" & encodeForUrl(application.BlogDbObj.getBlogTitle()) & "&digits=" & variables.digits & "&period=" & variables.stepSeconds>
+	</cffunction>
+
+	<cffunction name="saveSecret" access="private" returntype="void" output="false" hint="Turns it on for a user: the secret (encrypted), with the step that proved it so that code can't be used again.">
+		<cfargument name="userId" type="numeric" required="true">
+		<cfargument name="secret" type="string" required="true">
+		<cfargument name="step" type="numeric" required="true">
+		<cfset ensureTables()>
+		<cfset queryExecute("DELETE FROM UserTwoStep WHERE BlogRef = :blogId AND UserRef = :userId", keys(arguments.userId))>
+		<cfset queryExecute("INSERT INTO UserTwoStep (BlogRef, UserRef, Secret, Created, LastUsedStep, WrongCount) VALUES (:blogId, :userId, :secret, :now, :step, 0)",
+			withKeys(arguments.userId, {
+				secret = { value = variables.signIn.encryptText(arguments.secret), cfsqltype = "cf_sql_varchar" },
+				now = { value = now(), cfsqltype = "cf_sql_timestamp" },
+				step = { value = arguments.step, cfsqltype = "cf_sql_bigint" } }))>
+		<cfset forgetDevicesFor(arguments.userId)>
 	</cffunction>
 
 	<cffunction name="confirmSetup" access="public" returntype="struct" output="false" hint="The first code from their app: turns two-step sign-in on. { success, message }.">
@@ -82,15 +162,8 @@
 		<cfif step eq 0>
 			<cfreturn { "success": false, "message": "That code doesn't match. Check your authenticator app shows this blog, and type the code it shows now." }>
 		</cfif>
-		<cfset ensureTables()>
-		<cfset queryExecute("DELETE FROM UserTwoStep WHERE BlogRef = :blogId AND UserRef = :userId", keys(userId))>
-		<cfset queryExecute("INSERT INTO UserTwoStep (BlogRef, UserRef, Secret, Created, LastUsedStep, WrongCount) VALUES (:blogId, :userId, :secret, :now, :step, 0)",
-			withKeys(userId, {
-				secret = { value = variables.signIn.encryptText(setup.secret), cfsqltype = "cf_sql_varchar" },
-				now = { value = now(), cfsqltype = "cf_sql_timestamp" },
-				step = { value = step, cfsqltype = "cf_sql_bigint" } }))>
+		<cfset saveSecret(userId, setup.secret, step)>
 		<cfset structDelete(session, "twoStepSetup")>
-		<cfset forgetDevicesFor(userId)>
 		<cflog file="galaxieSignIn" type="information" text="Two-step sign-in turned on by #session.userName#.">
 		<cfreturn { "success": true, "message": "", "recoveryCodes": makeRecoveryCodes(userId) }>
 	</cffunction>
@@ -101,6 +174,9 @@
 		<cfset var checked = {}>
 		<cfif userId lte 0>
 			<cfreturn { "success": false, "message": "Please sign in again." }>
+		</cfif>
+		<cfif isRequired(session.userName)>
+			<cfreturn { "success": false, "message": "The blog requires two-step sign-in for you, so it can't be turned off. An Administrator can change that in Sign-in Options." }>
 		</cfif>
 		<cfset checked = checkCode(userId, arguments.code)>
 		<cfif not checked.success>
@@ -173,14 +249,78 @@
 	<cffunction name="startPending" access="public" returntype="void" output="false" hint="The password was right: hold the person at the code step. Nothing in the admin site opens until the code is right.">
 		<cfargument name="userName" type="string" required="true">
 		<cfargument name="method" type="string" required="false" default="password">
+		<cfargument name="setup" type="boolean" required="false" default="false" hint="Required but not set up yet: they set it up now (stage setup, then codes) instead of typing a code (stage code).">
 		<!--- Not signed in, whatever the session held before. --->
 		<cfset session.loggedin = false>
 		<cfset session.twoStepPending = {
 			userName: trim(arguments.userName),
 			userId: val(application.blog.getUserIdByUserName(trim(arguments.userName))),
 			method: arguments.method,
-			expires: dateAdd("n", variables.pendingMinutes, now())
+			stage: arguments.setup ? "setup" : "code",
+			secret: arguments.setup ? newSecret() : "",
+			wrong: 0,
+			recoveryCodes: [],
+			<!--- Setting it up takes longer than typing a code: finding the app, scanning, saving the codes. --->
+			expires: dateAdd("n", arguments.setup ? 20 : variables.pendingMinutes, now())
 		}>
+	</cffunction>
+
+	<cffunction name="pendingStage" access="public" returntype="string" output="false" hint="code, setup or codes; empty when nothing is pending.">
+		<cfif not isPending()>
+			<cfreturn "">
+		</cfif>
+		<cfreturn session.twoStepPending.stage ?: "code">
+	</cffunction>
+
+	<cffunction name="getPendingSetup" access="public" returntype="struct" output="false" hint="For the sign-in page's setup stage: { key, uri }, or empty values when not at that stage.">
+		<cfif pendingStage() neq "setup">
+			<cfreturn { "key": "", "uri": "" }>
+		</cfif>
+		<cfreturn { "key": groupedKey(session.twoStepPending.secret), "uri": setupUri(session.twoStepPending.secret, session.twoStepPending.userName) }>
+	</cffunction>
+
+	<cffunction name="getPendingRecoveryCodes" access="public" returntype="array" output="false" hint="For the sign-in page's codes stage: the new recovery codes, shown once.">
+		<cfreturn pendingStage() eq "codes" ? session.twoStepPending.recoveryCodes : []>
+	</cffunction>
+
+	<cffunction name="finishPendingSetup" access="public" returntype="struct" output="false" hint="The required setup at sign-in: the first code from their app turns it on and makes their recovery codes (stage codes). Not signed in yet. { success, message }.">
+		<cfargument name="code" type="string" required="true">
+		<cfset var pending = {}>
+		<cfset var step = 0>
+		<cfif pendingStage() neq "setup">
+			<cfreturn { "success": false, "message": "That took too long. Please sign in again." }>
+		</cfif>
+		<cfset pending = session.twoStepPending>
+		<cfset step = matchingStep(pending.secret, arguments.code, 0)>
+		<cfif step eq 0>
+			<!--- No row yet to count wrong codes in: the session counts them, and 5 start the sign-in over. --->
+			<cfset pending.wrong = val(pending.wrong) + 1>
+			<cfif pending.wrong gte variables.maxWrong>
+				<cfset cancelPending()>
+				<cfreturn { "success": false, "message": "Too many wrong codes. Please sign in again." }>
+			</cfif>
+			<cfreturn { "success": false, "message": "That code doesn't match. Check your authenticator app shows this blog, and type the code it shows now." }>
+		</cfif>
+		<cfset saveSecret(pending.userId, pending.secret, step)>
+		<cfset pending.secret = "">
+		<cfset pending.recoveryCodes = makeRecoveryCodes(pending.userId)>
+		<cfset pending.stage = "codes">
+		<cfset pending.expires = dateAdd("n", 20, now())>
+		<cflog file="galaxieSignIn" type="information" text="Two-step sign-in set up at sign-in by #pending.userName# (required by the blog).">
+		<cfreturn { "success": true, "message": "" }>
+	</cffunction>
+
+	<cffunction name="finishPendingCodes" access="public" returntype="struct" output="false" hint="The required setup's last step: they've seen their recovery codes, so sign them in. { success, message }.">
+		<cfset var pending = {}>
+		<cfif pendingStage() neq "codes">
+			<cfreturn { "success": false, "message": "That took too long. Please sign in again." }>
+		</cfif>
+		<cfset pending = session.twoStepPending>
+		<cfset cancelPending()>
+		<cfset variables.signIn.startSession(pending.userName, pending.method)>
+		<cfset session.twoStepPassed = true>
+		<cflog file="galaxieSignIn" type="information" text="#pending.userName# signed in after setting up two-step sign-in.">
+		<cfreturn { "success": true, "message": "" }>
 	</cffunction>
 
 	<cffunction name="isPending" access="public" returntype="boolean" output="false" hint="Whether this session is at the code step (and it hasn't run out).">
@@ -203,7 +343,7 @@
 		<cfargument name="remember" type="boolean" required="false" default="false" hint="Don't ask again on this device">
 		<cfset var pending = {}>
 		<cfset var checked = {}>
-		<cfif not isPending()>
+		<cfif pendingStage() neq "code">
 			<cfreturn { "success": false, "message": "That took too long. Please sign in again." }>
 		</cfif>
 		<cfset pending = session.twoStepPending>
@@ -215,10 +355,12 @@
 		<cfset cancelPending()>
 		<cfset variables.signIn.startSession(pending.userName, pending.method)>
 		<cfset session.twoStepPassed = true>
+		<!--- Days 0 (Sign-in Options): the box isn't shown, and a remember sent anyway is ignored. --->
+		<cfset arguments.remember = arguments.remember and deviceDays() gt 0>
 		<cfif arguments.remember>
 			<cfset rememberDevice(pending.userId)>
 		</cfif>
-		<cflog file="galaxieSignIn" type="information" text="#pending.userName# signed in with a two-step code#structKeyExists(checked, 'recovery') ? ' (a recovery code)' : ''##arguments.remember ? ', this device remembered for ' & variables.deviceDays & ' days' : ''#.">
+		<cflog file="galaxieSignIn" type="information" text="#pending.userName# signed in with a two-step code#structKeyExists(checked, 'recovery') ? ' (a recovery code)' : ''##arguments.remember ? ', this device remembered for ' & deviceDays() & ' days' : ''#.">
 		<cfreturn { "success": true, "message": "" }>
 	</cffunction>
 
@@ -382,21 +524,23 @@
 				tokenHash = { value = deviceHash(token), cfsqltype = "cf_sql_varchar" },
 				browser = { value = left(cgi.http_user_agent, 255), cfsqltype = "cf_sql_varchar" },
 				now = { value = now(), cfsqltype = "cf_sql_timestamp" },
-				expires = { value = dateAdd("d", variables.deviceDays, now()), cfsqltype = "cf_sql_timestamp" } }))>
-		<cfset cookie[variables.deviceCookie] = { value = token, path = application.baseUrl & "/", expires = variables.deviceDays, httpOnly = true, secure = isHttps() }>
+				expires = { value = dateAdd("d", deviceDays(), now()), cfsqltype = "cf_sql_timestamp" } }))>
+		<cfset cookie[variables.deviceCookie] = { value = token, path = application.baseUrl & "/", expires = deviceDays(), httpOnly = true, secure = isHttps() }>
 	</cffunction>
 
 	<cffunction name="isRememberedDevice" access="private" returntype="boolean" output="false" hint="Whether this browser's cookie is one of this user's remembered devices and hasn't run out.">
 		<cfargument name="userId" type="numeric" required="true">
 		<cfset var token = structKeyExists(cookie, variables.deviceCookie) ? cookie[variables.deviceCookie] : "">
 		<cfset var found = "">
-		<cfif not reFind("^[0-9a-f]{64}$", token)>
+		<cfif not reFind("^[0-9a-f]{64}$", token) or deviceDays() eq 0>
 			<cfreturn false>
 		</cfif>
-		<cfset found = queryExecute("SELECT UserTrustedDeviceId FROM UserTrustedDevice WHERE BlogRef = :blogId AND UserRef = :userId AND TokenHash = :tokenHash AND Expires > :now",
+		<!--- Remembered since no longer than the setting's days, too: shortening it in Sign-in Options takes effect at once. --->
+		<cfset found = queryExecute("SELECT UserTrustedDeviceId FROM UserTrustedDevice WHERE BlogRef = :blogId AND UserRef = :userId AND TokenHash = :tokenHash AND Expires > :now AND Created > :since",
 			withKeys(arguments.userId, {
 				tokenHash = { value = deviceHash(token), cfsqltype = "cf_sql_varchar" },
-				now = { value = now(), cfsqltype = "cf_sql_timestamp" } }))>
+				now = { value = now(), cfsqltype = "cf_sql_timestamp" },
+				since = { value = dateAdd("d", -deviceDays(), now()), cfsqltype = "cf_sql_timestamp" } }))>
 		<cfif not found.recordCount>
 			<cfreturn false>
 		</cfif>

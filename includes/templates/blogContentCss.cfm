@@ -1234,6 +1234,8 @@
 		table.adminBlocks .k-form-hint, table.k-content .k-form-hint { display: block; font-size: inherit; margin-top: 4px; }
 		<!--- A short hint beside a small field stays on its line; anything longer gets its own row above the field. --->
 		table.adminBlocks span.k-form-hint, table.k-content span.k-form-hint { display: inline; margin: 0 0 0 8px; }
+		<!--- The "Sign in with your Windows account" link under Submit is a little smaller than the form, 14px (owner, 11-16). --->
+		table.k-content .k-form-hint.windowsSignInHint { font-size: 14px; }
 	<cfif session.isMobile>
 		<!--- Mobile: one column. The fixed 20% label column (colgroup + table-layout: fixed) that lines labels up on a wide
 		screen would squeeze everything into that narrow column here, so it's switched off and every cell takes the full width. --->

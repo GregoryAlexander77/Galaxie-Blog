@@ -1197,6 +1197,9 @@
 					(includes/templates/login.cfm shows it). TwoStep.cfc signs them in once the code is right. --->
 					<cfif not disableAuth and getTwoStep().needsCode(form.username)>
 						<cfset getTwoStep().startPending(form.username, "password")>
+					<cfelseif not disableAuth and getTwoStep().needsSetup(form.username)>
+						<!--- Required by the blog (Sign-in Options) but not set up yet: they set it up now, before the admin site opens. --->
+						<cfset getTwoStep().startPending(form.username, "password", true)>
 					<cfelse>
 						<!--- The session values, a new session id and the isAdmin cookie (2026-11-13): SignIn.cfc, shared with the sign-in window. --->
 						<cfset getSignIn().startSession(form.username, "password")>
@@ -1212,6 +1215,15 @@
 			<!--- Two-step sign-in's code step (2026-11-15): the code form on the sign-in page posts twoStepCode, or twoStepCancel to start over. --->
 			<cfif isDefined("form.twoStepCancel")>
 				<cfset getTwoStep().cancelPending()>
+			<cfelseif isDefined("form.twoStepSetupCode") and len(trim(form.twoStepSetupCode)) and not application.Udf.isLoggedIn()>
+				<!--- The required setup: the first code from their app. Then the page shows their recovery codes. --->
+				<cfset request.twoStepResult = getTwoStep().finishPendingSetup(left(trim(form.twoStepSetupCode), 20))>
+				<cfif not request.twoStepResult.success>
+					<cfset createObject("java", "java.lang.Thread").sleep(500)>
+				</cfif>
+			<cfelseif isDefined("form.twoStepContinue") and not application.Udf.isLoggedIn()>
+				<!--- They've saved their recovery codes: signed in. --->
+				<cfset request.twoStepResult = getTwoStep().finishPendingCodes()>
 			<cfelseif isDefined("form.twoStepCode") and len(trim(form.twoStepCode)) and not application.Udf.isLoggedIn()>
 				<cfset request.twoStepResult = getTwoStep().finishPending(left(trim(form.twoStepCode), 20), isDefined("form.twoStepRemember"))>
 				<cfif not request.twoStepResult.success>
