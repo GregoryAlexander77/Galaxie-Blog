@@ -47,6 +47,7 @@ Each release comes with a small update download of only the files that changed (
 - A "Backing up your blog" docs page
 - A demo site
 - Being considered: a scheduled task check. The administrative site shows when each of the blog's scheduled tasks last ran, and emails you when one is late (ColdFusion's October 2026 update stopped many scheduled tasks without an error)
+- Later, low priority: more than one language. First the blog's own wording (buttons, menus and emails), then posts in other languages, each with its own address so search engines find it
 
 ## Open questions
 
