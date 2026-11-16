@@ -1609,6 +1609,14 @@
 			<cfcatch type="any"></cfcatch>
 		</cftry>
 
+		<!--- Admin notifications (2026-11-16, owner): counted here, every time, so repeats are counted too; bot probes are left out. --->
+		<cftry>
+			<cfif not isBotErrorSafe(arguments.errorMessage, arguments.errorType)>
+				<cfset noteErrorForAdmins(errorSignature, arguments.errorMessage)>
+			</cfif>
+			<cfcatch type="any"></cfcatch>
+		</cftry>
+
 		<!--- A known error is done here. The email is only for new errors. --->
 		<cfif not isNewError>
 			<cfreturn 1>
@@ -1752,6 +1760,43 @@
 			</cftry>
 		</cfif>
 		<cfreturn application.galaxieDeveloperCopy>
+	</cffunction>
+
+	<!--- Error notifications for admins (2026-11-16, owner): errors come in floods (bots crawling every theme...), so they're counted in
+	memory and told at most once every 5 minutes: how many, how many different ones, and the newest. The first one is told at once;
+	ones that come during the 5 minutes are told when they're up (flushErrorNotice, from the Live Updates check), so none is left
+	waiting for a next error. --->
+	<cffunction name="noteErrorForAdmins" access="private" returnType="void" output="false">
+		<cfargument name="signature" type="string" required="true">
+		<cfargument name="message" type="string" required="true">
+		<cflock name="galaxieBlog.errorNotice" type="exclusive" timeout="2" throwontimeout="false">
+			<cfif not structKeyExists(application, "galaxieErrorNotice")>
+				<cfset application.galaxieErrorNotice = { count: 0, kinds: {}, latest: "", lastTold: dateAdd("n", -10, now()) }>
+			</cfif>
+			<cfset application.galaxieErrorNotice.count = application.galaxieErrorNotice.count + 1>
+			<cfset application.galaxieErrorNotice.kinds[arguments.signature] = true>
+			<cfset application.galaxieErrorNotice.latest = left(reReplace(arguments.message, "\s+", " ", "all"), 200)>
+		</cflock>
+		<cfset flushErrorNotice()>
+	</cffunction>
+
+	<cffunction name="flushErrorNotice" access="public" returnType="void" output="false"
+			hint="Tells admins about the errors counted since the last notice, when there are any and 5 minutes have passed (noteErrorForAdmins). Called on each error and by the Live Updates check (common/services/pulse.cfm). Cheap when there's nothing to tell.">
+		<cfset var notice = {}>
+		<cfif not structKeyExists(application, "galaxieErrorNotice") or application.galaxieErrorNotice.count eq 0
+			or dateDiff("s", application.galaxieErrorNotice.lastTold, now()) lt 300>
+			<cfreturn>
+		</cfif>
+		<cflock name="galaxieBlog.errorNotice" type="exclusive" timeout="2" throwontimeout="false">
+			<cfif application.galaxieErrorNotice.count gt 0 and dateDiff("s", application.galaxieErrorNotice.lastTold, now()) ge 300>
+				<cfset notice = { "kind": "errors", "count": application.galaxieErrorNotice.count,
+					"kinds": structCount(application.galaxieErrorNotice.kinds), "latest": application.galaxieErrorNotice.latest }>
+				<cfset application.galaxieErrorNotice = { count: 0, kinds: {}, latest: "", lastTold: now() }>
+			</cfif>
+		</cflock>
+		<cfif not structIsEmpty(notice)>
+			<cfset adminActivity(notice, true)>
+		</cfif>
 	</cffunction>
 
 	<cffunction name="isBotErrorSafe" access="private" returnType="boolean" output="false" hint="ErrorDigest.cfc isBotError, and true (treat it as a bot: no copy to the developer) if the error summary kept in memory is an older copy without it.">

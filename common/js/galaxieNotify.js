@@ -2,9 +2,10 @@
 	Notifications (2026-11-16, owner): a message box that slides in at the top right and stacks downward, like the ones on
 	gregoryalexander.com's home page. Loaded for signed-in administrators only for now (includes/templates/tailEndScripts.cfm).
 
-	galaxieNotify(title, message, type)
+	galaxieNotify(title, message, type, options)
 		type: "info" or "success" (the normal look), "warning" or "error" (the problem look). Title and message are plain text.
-		Normal ones go away after 8 seconds; warnings and errors stay until they're clicked. Any of them closes on a click.
+		Normal ones go away after 8 seconds; warnings and errors stay until they're clicked, unless options.seconds says how long.
+		Any of them closes on a click.
 
 	The look (owner, 11-16, after comparing the Kendo themes on Docker):
 	- Normal: the owner's GA shape (rounded corners, a line under the title) in the theme's primary color, the one on its Save
@@ -89,16 +90,19 @@
 		return loading;
 	}
 
-	function notify(title, message, type) {
+	function notify(title, message, type, options) {
 		type = String(type || "info").toLowerCase();
+		options = options || {};
 		var problem = type === "warning" || type === "error";
+		// options.seconds: how long it stays (the error notices fade after 15, owner 11-16). Without it, a problem stays until clicked.
+		var seconds = options.seconds ? Number(options.seconds) : (problem ? 0 : settings.normalSeconds);
 		var cls = type === "warning" ? "galaxieNoteWarning" : (type === "error" ? "galaxieNoteError" : "galaxieNoteNormal");
 		return ready().then(function () {
 			// A problem stays until it's clicked; a normal one goes after a few seconds.
 			widget.one("show", function (e) {
 				var shown = $(e.element);
-				if (!problem) {
-					setTimeout(function () { shown.fadeOut(300, function () { shown.remove(); }); }, settings.normalSeconds * 1000);
+				if (seconds > 0) {
+					setTimeout(function () { shown.fadeOut(300, function () { shown.remove(); }); }, seconds * 1000);
 				}
 			});
 			widget.show({ title: String(title || ""), message: String(message || ""), cls: cls }, "galaxie");

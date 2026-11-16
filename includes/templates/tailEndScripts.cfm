@@ -115,6 +115,12 @@ page a signed-in admin has open. They come on the admin:activity channel (blog.c
 					galaxieNotify("Post emailed", on.substring(1) + " was emailed to " + e.count + (e.count == 1 ? " subscriber." : " subscribers."), "info");
 				} else if (e.kind === "cfblogs") {
 					galaxieNotify("On cfblogs", "Your post" + on + " is on cfblogs.org.", "info");
+				} else if (e.kind === "errors") {
+					// Errors fade too (owner): 15 seconds, a little longer than the rest.
+					var n = Number(e.count) || 1, kinds = Number(e.kinds) || 1;
+					galaxieNotify(n === 1 ? "An error" : n + " errors",
+						(n > 1 && kinds === 1 ? "The same error " + n + " times: " : (n > 1 ? kinds + " different errors. The newest: " : "")) + (e.latest || "") + " See the Error Log.",
+						"error", { seconds: 15 });
 				}
 			});
 		});
