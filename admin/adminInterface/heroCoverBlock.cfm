@@ -66,12 +66,14 @@ window, the cards and sharing all give the same answer). This template only draw
 </cfsilent>
 <style>
 	<!--- Two columns even when only the hero shows, so the hero keeps the same size with or without a cover. --->
-	.hcGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; max-width: 900px; }
-	<!--- The two previews line up even when one caption wraps to more lines (11-05, owner): each caption takes the spare height
-	and sits on its picture. --->
-	.hcGrid > div { display: flex; flex-direction: column; align-items: flex-start; }
-	.hcGrid > div > .k-form-hint { flex: 1 0 auto; display: flex !important; align-items: flex-end; }
-	.hcGrid > div > .hcArt { align-self: stretch; }
+	.hcGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: auto; column-gap: 16px; max-width: 900px; }
+	<!--- The two previews line up (11-05, owner; 11-16): caption, picture and button are three shared rows across both columns, so a
+	caption that wraps, or a button only one side has (a scene's cover), no longer pushes one picture lower than the other. Each
+	caption sits on its picture. --->
+	.hcGrid > div { display: grid; grid-row: span 3; grid-template-rows: subgrid; justify-items: start; }
+	.hcGrid > div > .k-form-hint { align-self: end; }
+	.hcGrid > div > .hcArt { justify-self: stretch; }
+	.hcGrid > div > .k-button { align-self: start; }
 	@media (max-width: 560px) { .hcGrid { grid-template-columns: 1fr; } }
 	.hcArt { position: relative; aspect-ratio: 16 / 9; overflow: hidden; border-radius: 4px; cursor: pointer; }
 	<!--- Every preview fills the same 16:9 box (the gradient and animation previews come with a fixed 235x130 size). --->
