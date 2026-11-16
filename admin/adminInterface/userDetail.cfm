@@ -1780,7 +1780,7 @@
 	<cfset notifyKinds = createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".common.cfc.NotificationSettings" : "common.cfc.NotificationSettings").init().getForUser(val(URL.optArgs), session.capabilityList ?: "", session.roles ?: "")>
 	<cfset notifyClass = HtmlUtilsObj.getKendoClass('')>
 	<li id="notificationsPanel">
-		Notifications
+		Notification Preferences
 	<div class="k-content">
 	<div style="padding: 15px;">
 	<table align="center" class="k-content adminBlocks" width="100%" cellpadding="5" cellspacing="0" border="0">
