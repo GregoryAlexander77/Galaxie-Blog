@@ -170,7 +170,9 @@ ProxyController.cfc's setMemberStatus, adminDeleteMember and adminExportPersonDa
 		<td class="#blockClass#" align="right">What they've done:</td>
 		<td class="#blockClass#">#encodeForHtml(arrayToList(detailPerson.labels, ", "))#<cfif detailPerson.isUser><br>Also a user: they also sign in to run the blog (<a href="javascript:createAdminInterfaceWindow(28);">Users</a>).</cfif></td>
 	</tr>
-	<cfset detailLabels = detailHasAccount ? "Name,Phone,Time zone,Joined,Last seen,Kept signed in,Status,Trusted commenter" : "Name,Phone">
+	<cfset detailLabels = detailHasAccount ? "Name,Phone,Time zone,Joined,Last seen,Signs in with,Kept signed in,Status,Trusted commenter" : "Name,Phone">
+	<!--- Signs in with (2026-11-15): their Google, Microsoft... accounts, besides the emailed link everyone has. --->
+	<cfset detailLinked = detailHasAccount ? application.members.getLinkedAccounts(detailMember.memberId) : []>
 	<cfset detailTrusted = detailHasAccount ? application.members.isTrustedCommenter(detailMember.memberId) : false>
 	<cfloop list="#detailLabels#" index="thisLabel">
 		<cfswitch expression="#thisLabel#">
@@ -179,6 +181,7 @@ ProxyController.cfc's setMemberStatus, adminDeleteMember and adminExportPersonDa
 			<cfcase value="Time zone"><cfset thisValue = replace(detailMember.timeZone, "_", " ", "all")></cfcase>
 			<cfcase value="Joined"><cfset thisValue = isDate(detailMember.created) ? dateFormat(detailMember.created, "mmmm d, yyyy") : ""></cfcase>
 			<cfcase value="Last seen"><cfset thisValue = isDate(detailMember.lastSeen) ? dateFormat(detailMember.lastSeen, "mmmm d, yyyy") & " " & timeFormat(detailMember.lastSeen, "h:mm tt") : ""></cfcase>
+			<cfcase value="Signs in with"><cfset thisValue = "Emailed link"><cfloop array="#detailLinked#" index="thisLinked"><cfset thisValue &= ", " & thisLinked.label></cfloop></cfcase>
 			<cfcase value="Kept signed in"><cfset thisValue = detailDevices eq 0 ? "No devices" : detailDevices & " device" & (detailDevices eq 1 ? "" : "s")></cfcase>
 			<cfcase value="Status"><cfset thisValue = detailMember.status eq "blocked" ? "Blocked" : "Active"></cfcase>
 			<cfcase value="Trusted commenter"><cfset thisValue = detailTrusted ? "Yes: their comments appear straight away while they're signed in" : "No"></cfcase>

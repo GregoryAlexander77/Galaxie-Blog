@@ -503,22 +503,6 @@
 	</cftry>
 </cffunction>
 
-<cffunction name="getLinkedAccounts" access="public" returntype="array" output="false" hint="The accounts a member signs in with besides the emailed link: [{ provider, email, created, lastUsed }].">
-	<cfargument name="memberId" type="numeric" required="true">
-	<cfset var rows = "">
-	<cfset var accounts = []>
-	<cftry>
-		<cfset ensureIdentityTable()>
-		<cfset rows = queryExecute("SELECT Provider, Email, Created, LastUsed FROM MemberIdentity WHERE BlogRef = :blogId AND MemberRef = :memberId ORDER BY Created",
-			{ blogId = { value = application.BlogDbObj.getBlogId(), cfsqltype = "cf_sql_integer" }, memberId = { value = arguments.memberId, cfsqltype = "cf_sql_integer" } })>
-		<cfloop query="rows">
-			<cfset arrayAppend(accounts, { provider: rows.Provider, email: rows.Email, created: rows.Created, lastUsed: rows.LastUsed })>
-		</cfloop>
-		<cfcatch type="any"></cfcatch>
-	</cftry>
-	<cfreturn accounts>
-</cffunction>
-
 <!--- ********************************************************************************************************************
 	The signed-in member
 ********************************************************************************************************************* --->
@@ -771,6 +755,54 @@
 </cffunction>
 
 <!--- ********************************************************************************************************************
+	Signed in with (2026-11-15): the Google, Microsoft, GitHub... accounts linked to a member, shown on My account (where the
+	member can unlink one), in the Members window and in Download my data.
+********************************************************************************************************************* --->
+
+<cffunction name="getLinkedAccounts" access="public" returntype="array" output="false" hint="[{ provider, label, email, linked, lastUsed }], oldest first. An empty array when there are none, or the table isn't there yet.">
+	<cfargument name="memberId" type="numeric" required="true">
+	<cfset var result = []>
+	<cfset var rows = "">
+	<cfset var signIn = "">
+	<cfset var p = {}>
+	<cftry>
+		<cfset ensureIdentityTable()>
+		<cfset rows = queryExecute("SELECT Provider, Email, Created, LastUsed FROM MemberIdentity WHERE BlogRef = :blogId AND MemberRef = :memberId ORDER BY Created",
+			{ blogId = { value = application.BlogDbObj.getBlogId(), cfsqltype = "cf_sql_integer" }, memberId = { value = arguments.memberId, cfsqltype = "cf_sql_integer" } })>
+		<cfif rows.recordCount>
+			<cfset signIn = createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".common.cfc.MemberSignIn" : "common.cfc.MemberSignIn").init()>
+		</cfif>
+		<cfloop query="rows">
+			<cfset p = signIn.getProvider(rows.Provider)>
+			<cfset arrayAppend(result, {
+				"provider": rows.Provider,
+				"label": structIsEmpty(p) ? rows.Provider : p.label,
+				"email": rows.Email,
+				"linked": isDate(rows.Created) ? dateTimeFormat(rows.Created, "yyyy-mm-dd HH:nn") : "",
+				"lastUsed": isDate(rows.LastUsed) ? dateTimeFormat(rows.LastUsed, "yyyy-mm-dd HH:nn") : ""
+			})>
+		</cfloop>
+		<cfcatch type="any"><cflog file="galaxieMembers" type="warning" text="Linked accounts couldn't be read: #cfcatch.message#"></cfcatch>
+	</cftry>
+	<cfreturn result>
+</cffunction>
+
+<cffunction name="unlinkAccount" access="public" returntype="boolean" output="false" hint="The signed-in member unlinks one of their accounts (eg. microsoft). They can still sign in with the emailed link, or link it again by signing in with it.">
+	<cfargument name="provider" type="string" required="true">
+	<cfset var member = getCurrentMember()>
+	<cfif structIsEmpty(member) or not reFind("^[a-z]{1,20}$", arguments.provider)>
+		<cfreturn false>
+	</cfif>
+	<cfset ensureIdentityTable()>
+	<cfset queryExecute("DELETE FROM MemberIdentity WHERE BlogRef = :blogId AND MemberRef = :memberId AND Provider = :provider", {
+		blogId = { value = application.BlogDbObj.getBlogId(), cfsqltype = "cf_sql_integer" },
+		memberId = { value = member.memberId, cfsqltype = "cf_sql_integer" },
+		provider = { value = arguments.provider, cfsqltype = "cf_sql_varchar" } })>
+	<cflog file="galaxieMembers" type="information" text="Member #member.memberId# unlinked their #arguments.provider# account.">
+	<cfreturn true>
+</cffunction>
+
+<!--- ********************************************************************************************************************
 	Download my data and Delete my account (2026-10-15)
 ********************************************************************************************************************* --->
 
@@ -788,7 +820,9 @@
 			"joined": isDate(arguments.member.created) ? dateTimeFormat(arguments.member.created, "yyyy-mm-dd HH:nn") : "",
 			"lastSeen": isDate(arguments.member.lastSeen) ? dateTimeFormat(arguments.member.lastSeen, "yyyy-mm-dd HH:nn") : ""
 		},
-		"bookings": [], "signUps": [], "subscriptions": getAccountSubscriptions(arguments.member), "comments": [], "signedInDevices": [], "signIns": []
+		"bookings": [], "signUps": [], "subscriptions": getAccountSubscriptions(arguments.member), "comments": [], "signedInDevices": [], "signIns": [],
+		<!--- The Google, Microsoft... accounts they sign in with (2026-11-15). --->
+		"signsInWith": structKeyExists(arguments.member, "memberId") ? getLinkedAccounts(arguments.member.memberId) : []
 	}>
 	<cfset var rows = "">
 	<cfset var b = {}>

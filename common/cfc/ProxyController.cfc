@@ -12104,11 +12104,23 @@
 					"signups": application.members.getAccountSignups(member),
 					"subscriptions": application.members.getAccountSubscriptions(member),
 					<!--- Shop orders (2026-10-21): paid orders and the download links that still work. --->
-					"orders": structKeyExists(application, "shop") ? application.shop.getMemberOrders(member) : []
+					"orders": structKeyExists(application, "shop") ? application.shop.getMemberOrders(member) : [],
+					<!--- Signed in with (2026-11-15): the Google, Microsoft... accounts they can unlink. --->
+					"linkedAccounts": application.members.getLinkedAccounts(member.memberId)
 				}>
 			</cfif>
 		</cfif>
 		<cfheader name="Cache-Control" value="no-store">
+		<cfif application.serverProduct eq 'Lucee'><cfreturn response><cfelse><cfreturn serializeJSON(response)></cfif>
+	</cffunction>
+
+	<cffunction name="memberUnlinkAccount" access="remote" returnformat="json" output="false" hint="My account (2026-11-15): the signed-in member unlinks one of the accounts they sign in with (google, microsoft, github, oidc).">
+		<cfargument name="csrf" type="string" required="false" default="">
+		<cfargument name="provider" type="string" required="false" default="">
+		<cfset var response = { "success": false }>
+		<cfif cgi.request_method eq "POST" and application.members.checkCsrfToken(arguments.csrf)>
+			<cfset response[ "success" ] = application.members.unlinkAccount(lCase(trim(arguments.provider)))>
+		</cfif>
 		<cfif application.serverProduct eq 'Lucee'><cfreturn response><cfelse><cfreturn serializeJSON(response)></cfif>
 	</cffunction>
 

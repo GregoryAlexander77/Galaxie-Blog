@@ -68,10 +68,18 @@ var galaxieMembers = (function($) {
 		return $.ajax({ type: "post", url: proxyUrl + "?method=" + method, data: data || {}, dataType: "json", cache: false });
 	}
 
-	// Asks first (owner 11-02). galaxieConfirm is in blogJsContent.cfm; the browser's own box if it isn't there.
+	// Asks first (owner 11-02). galaxieConfirm is in blogJsContent.cfm; a Kendo window of our own if it isn't there.
 	function galaxieMembersAsk(title, message, onYes) {
 		if (typeof window.galaxieConfirm === "function") { window.galaxieConfirm(title, message, onYes); }
-		else if (window.confirm(title + " " + message)) { onYes(); }
+		else {
+			// Public pages don't load galaxieConfirm: a small Kendo window like the rest of My account (owner 11-15), not the browser's box.
+			var yes = $('<button type="button" class="k-button k-primary">Yes</button>');
+			var no = $('<button type="button" class="k-button">No</button>');
+			var ask = openWindow(title, $("<div></div>").append($("<p></p>").text(message)).append($('<div class="galaxieMemberButtons"></div>').append(yes, no)), 420);
+			yes.on("click", function() { ask.close(); onYes(); });
+			no.on("click", function() { ask.close(); });
+			yes.trigger("focus");
+		}
 	}
 	function esc(text) { return $("<div/>").text(text == null ? "" : String(text)).html(); }
 
@@ -328,7 +336,7 @@ var galaxieMembers = (function($) {
 				// Shop orders (2026-10-21): shown only to members who have bought something.
 				'<div class="galaxieBlock galaxieMemberSection galaxieMemberOrders" hidden><h4>Your orders</h4><div class="galaxieMemberList"></div></div>' +
 				'<div class="galaxieBlock galaxieMemberSection galaxieMemberSignups" hidden><h4>Your sign-ups</h4><div class="galaxieMemberList">Loading...</div></div>' +
-				'<div class="galaxieBlock galaxieMemberSection galaxieMemberEmails"><h4>Emails</h4><div class="galaxieMemberList">Loading...</div></div>' +
+				'<div class="galaxieBlock galaxieMemberSection galaxieMemberEmails"><h4>Subscriptions</h4><div class="galaxieMemberList">Loading...</div></div>' +
 				'<form novalidate class="galaxieBlock galaxieMemberSection galaxieMemberDetails"><h4>Your details</h4>' +
 					'<div class="galaxieMemberField"><label>Picture</label>' +
 						'<div class="galaxieMemberPictureRow"><span class="galaxieMemberAvatar galaxieMemberAvatarLarge" aria-hidden="true"></span>' +
@@ -344,6 +352,11 @@ var galaxieMembers = (function($) {
 					'<div class="galaxieMemberField"><label for="galaxieMemberTimeZone">Time zone</label><div class="k-form-hint">Booking times are shown in this time zone.</div><input id="galaxieMemberTimeZone"></div>' +
 					'<div class="galaxieMemberButtons"><button type="submit" class="k-button k-primary">Save my details</button> <span class="galaxieMemberSaved" role="status"></span></div>' +
 				'</form>' +
+				// Signed in with (2026-11-15): their Google, Microsoft... accounts, each with Unlink. Shown only when they have one.
+				'<div class="galaxieBlock galaxieMemberSection galaxieMemberLinked" hidden><h4>Signed in with</h4>' +
+					'<div class="k-form-hint">You can sign in with these as well as with an emailed link. Unlinking one deletes nothing: the emailed link still works, and signing in with it again links it again.</div>' +
+					'<div class="galaxieMemberList"></div>' +
+				'</div>' +
 				'<div class="galaxieBlock galaxieMemberSection"><h4>Your data</h4>' +
 					'<div class="k-form-hint">Download a copy of everything this site keeps about you, or delete your account.</div>' +
 					'<div class="galaxieMemberButtons"><button type="button" class="k-button galaxieMemberDownload">Download my data</button><button type="button" class="k-button galaxieMemberDelete">Delete my account</button></div>' +
@@ -455,11 +468,44 @@ var galaxieMembers = (function($) {
 			renderBookings(content.find(".galaxieMemberBookings .galaxieMemberList"), response.bookings || [], content, dialog);
 			renderOrders(content.find(".galaxieMemberOrders"), response.orders || []);
 			renderSignups(content.find(".galaxieMemberSignups .galaxieMemberList"), response.signups || []);
+			renderLinked(content, response.linkedAccounts || []);
 			stripeBlocks(content);
 			renderEmails(content.find(".galaxieMemberEmails .galaxieMemberList"), response.subscriptions || {}, content, dialog);
 			dialog.center();
 		}).fail(function() {
 			content.find(".galaxieMemberList").text("Your account couldn't be loaded. Please try again.");
+		});
+	}
+
+	// Signed in with (2026-11-15): one line per linked account, with Unlink (asks first).
+	function renderLinked(content, accounts) {
+		var section = content.find(".galaxieMemberLinked");
+		var box = section.find(".galaxieMemberList").empty();
+		section.prop("hidden", !accounts.length);
+		var months = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+		$.each(accounts, function(i, account) {
+			var d = /^(\d{4})-(\d{2})-(\d{2})/.exec(account.linked || "");
+			var when = d ? months[parseInt(d[2], 10) - 1] + " " + parseInt(d[3], 10) + ", " + d[1] : "";
+			var row = $('<div class="galaxieMemberItem"></div>');
+			row.append($("<strong></strong>").text(account.label));
+			if (account.email) { row.append(document.createTextNode(" (" + account.email + ")")); }
+			if (when) { row.append($('<div class="k-form-hint"></div>').text("Linked " + when)); }
+			var unlink = $('<button type="button" class="k-button">Unlink</button>');
+			row.append($('<div class="galaxieMemberButtons"></div>').append(unlink));
+			unlink.on("click", function() {
+				galaxieMembersAsk("Unlink " + account.label + "?", "It's taken off your account. The emailed link still works, and if you use Continue with " + account.label + " again, it's linked again.", function() {
+					unlink.prop("disabled", true);
+					post("memberUnlinkAccount", { csrf: state.csrf, provider: account.provider }).done(function(response) {
+						if (response && response.success) {
+							renderLinked(content, $.grep(accounts, function(a) { return a.provider !== account.provider; }));
+							stripeBlocks(content);
+						} else {
+							unlink.prop("disabled", false);
+						}
+					}).fail(function() { unlink.prop("disabled", false); });
+				});
+			});
+			box.append(row);
 		});
 	}
 
