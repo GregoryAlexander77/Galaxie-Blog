@@ -94,7 +94,8 @@ starts when something on the page shows comments (common/js/galaxieLiveComments.
 	});
 </script>
 <cfif application.Udf.isLoggedIn()>
-<!--- Admin notifications (2026-11-16, owner): a new comment, someone following a post's comments, or a new subscriber, on every
+<!--- Admin notifications (2026-11-16, owner): a new comment, someone following a post's comments, a new subscriber, a post emailed to
+the subscribers, or one of the blog's posts new on cfblogs.org, on every
 page a signed-in admin has open. They come on the admin:activity channel (blog.cfc adminActivity), which only admins can read. --->
 <script>
 	document.addEventListener("DOMContentLoaded", function () {
@@ -110,6 +111,10 @@ page a signed-in admin has open. They come on the admin:activity channel (blog.c
 					galaxieNotify("New follower", (e.name || e.email || "Someone") + " will get the new comments on" + on + ".", "info");
 				} else if (e.kind === "subscriber") {
 					galaxieNotify("New subscriber", (e.email || "Someone") + " subscribed to " + (on ? on.substring(1) : "the blog") + ".", "info");
+				} else if (e.kind === "postEmail") {
+					galaxieNotify("Post emailed", on.substring(1) + " was emailed to " + e.count + (e.count == 1 ? " subscriber." : " subscribers."), "info");
+				} else if (e.kind === "cfblogs") {
+					galaxieNotify("On cfblogs", "Your post" + on + " is on cfblogs.org.", "info");
 				}
 			});
 		});

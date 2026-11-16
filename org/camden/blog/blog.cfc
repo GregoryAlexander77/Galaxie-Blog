@@ -1947,11 +1947,12 @@
 		<cfreturn application.galaxiePulse>
 	</cffunction>
 
-	<cffunction name="adminActivity" access="private" returnType="void" output="false"
+	<cffunction name="adminActivity" access="public" returnType="void" output="false"
 			hint="Tells signed-in admins about something a visitor just did (2026-11-16, owner: new comments and subscribers): a change on the admin:activity live-update channel, which their open pages show as a notification (includes/templates/tailEndScripts.cfm). Not for what an admin does themselves. Never stops the caller.">
 		<cfargument name="data" type="struct" required="true">
+		<cfargument name="evenForAdmins" type="boolean" required="false" default="false" hint="Also when an admin did it (a post's email: they want to know it went out).">
 		<cftry>
-			<cfif not application.Udf.isLoggedIn()>
+			<cfif arguments.evenForAdmins or not application.Udf.isLoggedIn()>
 				<cfset getPulse().touch("admin:activity", arguments.data)>
 			</cfif>
 			<cfcatch type="any"></cfcatch>
@@ -4065,6 +4066,10 @@
 			</cfquery>
 				
 			<cfset response[ "sentEmail" ] = true />
+			<!--- Admin notifications (2026-11-16, owner): the post went out to the subscribers (not a copy to one address). --->
+			<cfif not len(arguments.individualEmailAddress)>
+				<cfset adminActivity({ "kind": "postEmail", "postTitle": getPost[1]["Title"], "count": arrayLen(getSubscribers) }, true)>
+			</cfif>
 				
 		</cfif><!---<cfif arguments.byPassErrors or not error>--->
 				
