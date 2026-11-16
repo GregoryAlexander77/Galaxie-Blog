@@ -100,6 +100,11 @@ optArgs (11-07, owner: scenes go into posts from the post's side, so the wizard 
 	.swDemoText > div { line-height: 1.25; }
 	.swDemoText b { font-size: 20px; }
 	.swDemoText span.swDemoLine { font-size: 12px; display: inline-block; margin-top: 4px; }
+	<!--- Step 4, the cover: the same look as the Moving hero wizard's. --->
+	.swCoverArt { aspect-ratio: 16 / 9; max-width: 480px; border-radius: 6px; overflow: hidden; border: 2px dashed rgba(128,128,128,.5); display: flex; align-items: center; justify-content: center; text-align: center; padding: 10px; box-sizing: border-box; margin-bottom: 10px; }
+	.swCoverArt img { width: 100%; height: 100%; object-fit: cover; }
+	.swCoverArt.swHas { border-style: solid; padding: 0; }
+	.swCoverButtons { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
 	.swDone { padding: 20px 6px; }
 	.swDone h3 { margin-top: 0; }
 	.swDone .k-button { margin: 4px 8px 4px 0; }
@@ -171,10 +176,23 @@ optArgs (11-07, owner: scenes go into posts from the post's side, so the wizard 
 			</select>
 		</div>
 	</div>
+	<!--- Step 4, the cover (owner 11-16: the Moving hero wizard's "Use a still" here too). Only when the scene is for a post. --->
+	<div id="swStep4">
+		<p class="swIntro">Facebook, X, Google and the post cards on your front page show a still picture. They can't show a scene. This step is optional: press Finish to skip it.</p>
+		<div id="swCoverArt" class="swCoverArt"></div>
+		<div id="swCoverNote"></div>
+		<div class="swCoverButtons">
+			<button type="button" class="k-button normalFontWeight" id="swCoverUpload"><i class="fontAwesomeIcon fas fa-camera-retro"></i>Upload a picture...</button>
+			<button type="button" class="k-button normalFontWeight" id="swCoverStill"><i class="fontAwesomeIcon fas fa-image"></i>Use a still of this scene</button>
+		</div>
+		<div class="k-form-hint" id="swCoverStatus"></div>
+		<div class="k-form-hint" id="swCoverStillHint"></div>
+	</div>
 </div>
 </cfoutput>
 
 <script src="<cfoutput>#application.baseUrl#</cfoutput>/common/js/galaxieWizard.js"></script>
+<script src="<cfoutput>#application.baseUrl#/common/js/galaxieHeroStill.js?v=#dateTimeFormat(getFileInfo(expandPath(application.baseUrl & '/common/js/galaxieHeroStill.js')).lastModified, 'yyyymmddHHnnss')#</cfoutput>"></script>
 <script>
 (function () {
 	var BASE = "<cfoutput>#application.baseUrl#</cfoutput>";
@@ -447,6 +465,53 @@ optArgs (11-07, owner: scenes go into posts from the post's side, so the wizard 
 	$("#swMotion").kendoDropDownList({ change: function () { motion.gradient = this.value(); applyMotion(); sendPreview(); } });
 	$("#swSpeed").kendoDropDownList({ change: function () { motion.speed = this.value(); applyMotion(); sendPreview(); } });
 
+	<!--- ---------- Step 4, the cover (11-16): only for a scene going on a post, like the Moving hero wizard's Cover step. The post
+	already exists, so the cover is saved to it straight away, before Finish. --->
+	var HAS_COVER_STEP = MODE === "new" && FOR_POST > 0;
+	var cover = "";
+	function heroSection() { var h = scene && scene.sections && scene.sections[0]; return h && HERO[h.kind] ? h : null; }
+	function drawCover() {
+		var artBox = $("#swCoverArt").removeClass("swHas").empty();
+		if (cover) {
+			artBox.addClass("swHas").append($('<img alt="">').attr("src", cover));
+			$("#swCoverNote").html("<p>This post has a cover picture. Cards and sharing use it.</p>");
+			$("#swCoverUpload").html('<i class="fontAwesomeIcon fas fa-camera-retro"></i>Change the cover...');
+		} else {
+			artBox.append("<span>No cover yet</span>");
+			$("#swCoverNote").html('<blockquote class="k-notification-warning" style="margin: 0; padding: 8px 10px;">Without a cover, a shared link shows your no-picture choice from Blog Options.</blockquote>');
+			$("#swCoverUpload").html('<i class="fontAwesomeIcon fas fa-camera-retro"></i>Upload a picture...');
+		}
+		var h = heroSection();
+		$("#swCoverStill").toggle(!!h);
+		<!--- An animation or a video is copied from the live preview as it is at that moment. --->
+		$("#swCoverStillHint").text(h && (h.kind === "vantaHero" || h.kind === "videoHero") ? "The still is taken from the live preview as it is when you press the button, so wait for the moment you like." : "");
+	}
+	function loadCover() {
+		jQuery.getJSON(BASE + "/admin/loadPreview.cfm", { previewId: 4, optArgs: FOR_POST }, function (r) { cover = (r && r.coverUrl) || ""; drawCover(); });
+	}
+	<!--- The cover window (80) saved: read the post's cover again. --->
+	$(document).off("galaxieHeroCoverSaved.sw").on("galaxieHeroCoverSaved.sw", function () {
+		if (!HAS_COVER_STEP) { return; }
+		jQuery.getJSON(BASE + "/admin/loadPreview.cfm", { previewId: 4, optArgs: FOR_POST }, function (r) { cover = (r && r.coverUrl) || ""; drawCover(); $("#swCoverStatus").text(cover ? "Cover saved." : ""); });
+	});
+	$("#swCoverUpload").on("click", function () { createAdminInterfaceWindow(80, FOR_POST); });
+	$("#swCoverStill").on("click", function () {
+		var h = heroSection(); if (!h) { return; }
+		var button = $(this).prop("disabled", true);
+		$("#swCoverStatus").text("Making the picture...");
+		galaxieHeroStill.make(h, { resolve: withBase, frame: document.getElementById("swPreviewFrame") }).then(function (blob) {
+			return galaxieHeroStill.saveAsCover({ base: BASE, csrf: CSRF, postId: FOR_POST, blob: blob, name: chosenKey || "scene" });
+		}).then(function () {
+			$(document).trigger("galaxieHeroCoverSaved");
+			try { reloadEnclosureThumbnailPreview(FOR_POST); } catch (e) {}
+			try { if (typeof galaxieHeroSummaryRefresh === "function") { galaxieHeroSummaryRefresh(); } } catch (e) {}
+		}, function (err) {
+			if (err && err.status === 403) { createLoginWindow(); return; }
+			$("#swCoverStatus").text("");
+			alert2("The still wasn't made", (err && err.message && !err.status ? err.message : "The picture could not be saved as the cover.") + " You can upload a picture instead.");
+		}).then(function () { button.prop("disabled", false); });
+	});
+
 	<!--- ---------- Finish: forms, then the scene, then the post. --->
 	function aliasFrom(text) { return String(text || "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").substr(0, 60); }
 	function finish() {
@@ -516,17 +581,22 @@ optArgs (11-07, owner: scenes go into posts from the post's side, so the wizard 
 	}
 	function closeWindow() { var w = win.data("kendoWindow"); if (w) { w.close(); } }
 
+	var steps = [
+		{ title: "Look", content: $("#swStep1"), buttons: ["next"] },
+		{ title: "Words", content: $("#swStep2"), buttons: ["previous", "next"] },
+		{ title: "Motion", content: $("#swStep3"), buttons: ["previous", { name: "done", text: "Finish" }] }
+	];
+	if (HAS_COVER_STEP) {
+		steps[2].buttons = ["previous", "next"];
+		steps.push({ title: "Cover", content: $("#swStep4"), buttons: ["previous", { name: "done", text: "Finish" }] });
+	}
 	var wizard = $("#sceneWizard").galaxieWizard({
-		steps: [
-			{ title: "Look", content: $("#swStep1"), buttons: ["next"] },
-			{ title: "Words", content: $("#swStep2"), buttons: ["previous", "next"] },
-			{ title: "Motion", content: $("#swStep3"), buttons: ["previous", { name: "done", text: "Finish" }] }
-		],
+		steps: steps,
 		stepper: { linear: false },
 		select: function (e) { if (e.step.options.index > 0 && !scene) { e.preventDefault(); alert2("Pick a look first", "Choose one of the looks to start from."); } },
 		activate: function (e) {
 			var i = e.step.options.index;
-			if (i === 1) { drawSections(); } else if (i === 2) { drawMotion(); }
+			if (i === 1) { drawSections(); } else if (i === 2) { drawMotion(); } else if (i === 3) { drawCover(); loadCover(); }
 			if (i !== 2) { stopDemo(); }
 		},
 		done: function (e) { if (e && e.preventDefault) { e.preventDefault(); } finish(); }

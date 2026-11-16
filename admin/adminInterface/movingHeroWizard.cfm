@@ -254,6 +254,7 @@ common/js/galaxieWizard.js, as the Site Wizard does. optArgs is the postId. --->
 </cfoutput>
 
 <script src="<cfoutput>#application.baseUrl#</cfoutput>/common/js/galaxieWizard.js"></script>
+<script src="<cfoutput>#application.baseUrl#/common/js/galaxieHeroStill.js?v=#dateTimeFormat(getFileInfo(expandPath(application.baseUrl & '/common/js/galaxieHeroStill.js')).lastModified, 'yyyymmddHHnnss')#</cfoutput>"></script>
 <script>
 (function () {
 	var BASE = "<cfoutput>#application.baseUrl#</cfoutput>";
@@ -479,28 +480,14 @@ common/js/galaxieWizard.js, as the Site Wizard does. optArgs is the postId. --->
 		jQuery.getJSON(BASE + "/admin/loadPreview.cfm", { previewId: 4, optArgs: postId }, function (r) { cover = (r && r.coverUrl) || ""; drawCover(); $("#mhwCoverStatus").text(cover ? "Cover saved." : ""); });
 	});
 	$("#mhwCoverUpload").on("click", function () { createAdminInterfaceWindow(80, postId); });
-	// A still of the chosen picture: its layers drawn on one 1600x900 canvas the way the post shows them (centered, covering the box),
-	// then sent as the cover through the cover window's own upload.
+	// A still of the chosen picture: its layers drawn on one 1600x900 picture the way the post shows them (centered, covering the box),
+	// then sent as the cover through the cover window's own upload. Shared with the Scene wizard (common/js/galaxieHeroStill.js, 11-16).
 	$("#mhwCoverStill").on("click", function () {
 		var s = starterByKey(chosen); if (!s) { return; }
 		var button = $(this).prop("disabled", true);
 		$("#mhwCoverStatus").text("Making the picture...");
-		var canvas = document.createElement("canvas"); canvas.width = 1600; canvas.height = 900;
-		var ctx = canvas.getContext("2d");
-		var loads = $.map(s.layers, function (l) {
-			return new Promise(function (resolve, reject) { var img = new Image(); img.onload = function () { resolve(img); }; img.onerror = reject; img.src = withBase(l.src); });
-		});
-		Promise.all(loads).then(function (imgs) {
-			$.each(imgs, function (i, img) {
-				var w = img.naturalWidth || 1600, h = img.naturalHeight || 900, k = Math.max(1600 / w, 900 / h);
-				ctx.drawImage(img, (1600 - w * k) / 2, (900 - h * k) / 2, w * k, h * k);
-			});
-			return new Promise(function (resolve) { canvas.toBlob(resolve, "image/jpeg", 0.9); });
-		}).then(function (blob) {
-			var form = new FormData();
-			form.append("file", blob, (chosen || "moving-hero") + "-cover.jpg");
-			return jQuery.ajax({ type: "post", url: BASE + "/common/cfc/ProxyController.cfc?method=uploadImage&mediaProcessType=heroCoverImage&mediaType=image&postId=" + postId + "&selectorId=heroCoverImageEditor&csrfToken=" + encodeURIComponent(CSRF),
-				data: form, processData: false, contentType: false });
+		galaxieHeroStill.make({ kind: "layeredHero", layers: s.layers }, { resolve: withBase }).then(function (blob) {
+			return galaxieHeroStill.saveAsCover({ base: BASE, csrf: CSRF, postId: postId, blob: blob, name: chosen || "moving-hero" });
 		}).then(function () {
 			$(document).trigger("galaxieHeroCoverSaved");
 			try { reloadEnclosureThumbnailPreview(postId); } catch (e) {}
