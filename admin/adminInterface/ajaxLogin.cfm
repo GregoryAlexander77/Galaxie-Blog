@@ -73,6 +73,29 @@
 	  </cfif>
 	</cfif><!---<cfif session.isMobile>--->
 	</table>
+	<!--- Two-step sign-in (2026-11-15, common/cfc/TwoStep.cfc): shown instead of the table above once the password is right. --->
+	<cfset blockClass = HtmlUtilsObj.getKendoClass('')>
+	<table id="twoStepTable" align="center" class="k-content adminBlocks" width="100%" cellpadding="5" cellspacing="0" border="0" style="table-layout: fixed; display: none;">
+	<colgroup><col style="width: 20%"><col></colgroup>
+	  <tr>
+		<td colspan="2" class="#blockClass#">Open the authenticator app on your phone and type in the 6-digit code it shows for this blog.</td>
+	  </tr>
+	  <tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+	  <tr>
+		<td class="#blockClass#" align="right"><label for="twoStepCode">Code:</label></td>
+		<td class="#blockClass#">
+			<input type="text" id="twoStepCode" name="twoStepCode" value="" class="k-textbox" style="width: 150px; letter-spacing: 2px;" inputmode="numeric" autocomplete="one-time-code" maxlength="10" />
+			<div id="twoStepMessage" style="margin-top: 6px; font-weight: bold;"></div>
+		</td>
+	  </tr>
+	  <tr class="blockSpacer"><td colspan="2" class="#blockClass#"></td></tr>
+	  <cfset blockClass = HtmlUtilsObj.getKendoClass(blockClass)>
+	  <tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+	  <tr>
+		<td class="#blockClass#"></td>
+		<td class="#blockClass#"><button id="twoStepButton" class="k-button k-primary" type="button">Sign in</button></td>
+	  </tr>
+	</table>
 	</cfoutput>
 	</form>
 	
@@ -148,7 +171,48 @@
 			});
 		};
 		
+		<!--- Two-step sign-in (2026-11-15): the code step, in the same window. --->
+		function showCodeStep() {
+			$("#ajaxLogin > table").first().hide();
+			$("#twoStepTable").show();
+			$("#twoStepCode").val("").focus();
+		}
+		function backToPassword(message) {
+			$("#twoStepTable").hide();
+			$("#ajaxLogin > table").first().show();
+			$("#password").val("");
+			if (message) { $.when(kendo.ui.ExtAlertDialog.show({ title: "Please sign in again", message: message, width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>", icon: "k-ext-warning" })); }
+		}
+		function postCode() {
+			var code = $.trim($("#twoStepCode").val());
+			if (!code) { $("#twoStepMessage").text("Type in the code from your authenticator app."); return; }
+			$("#twoStepButton").prop("disabled", true);
+			jQuery.ajax({
+				type: "post", url: "<cfoutput>#application.baseUrl#</cfoutput>/common/cfc/ProxyController.cfc?method=ajaxTwoStepCode",
+				data: { csrfToken: $("#csrfToken").val(), code: code }, dataType: "json",
+				success: function (r) {
+					$("#twoStepButton").prop("disabled", false);
+					if (typeof r === "string") { try { r = JSON.parse(r); } catch (e) { r = {}; } }
+					if (r && r.success) {
+						jQuery('#loginWindow').kendoWindow('destroy');
+						if (typeof window.galaxieSignedBackIn === "function") { window.galaxieSignedBackIn(); }
+					} else if (r && r.signInAgain) {
+						backToPassword(r.message);
+					} else {
+						$("#twoStepMessage").text((r && r.message) || "That code doesn't match.");
+						$("#twoStepCode").val("").focus();
+					}
+				},
+				error: function () { $("#twoStepButton").prop("disabled", false); $("#twoStepMessage").text("The server could not be reached. Please try again."); }
+			});
+		}
+		<!--- Bound once, however many times the sign-in window opens. --->
+		$(document).off(".twoStep").on("click.twoStep", "#twoStepButton", function (e) { e.preventDefault(); postCode(); })
+			.on("keydown.twoStep", "#twoStepCode", function (e) { if (e.key === "Enter") { e.preventDefault(); postCode(); } });
+
 		function credentailsResponse(response){
+			<!--- The password was right and two-step sign-in is on: ask for the code. --->
+			if (JSON.parse(response) === "code") { showCodeStep(); return; }
 			<!--- Are the credentials correct? --->
 			if (JSON.parse(response) == true){
 				<!--- Close the login window --->

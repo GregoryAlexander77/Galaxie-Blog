@@ -175,6 +175,12 @@
 				<!--- Files uploaded without a reinit: the application started before SignIn.cfc existed. --->
 				<cfset application.signIn = createObject("component", "SignIn").init()>
 			</cfif>
+			<!--- Two-step sign-in (2026-11-15): with it on, the right password only leads to the code step. The window
+			asks for the code and sends it to ajaxTwoStepCode. --->
+			<cfif twoStepObj().needsCode(username)>
+				<cfset twoStepObj().startPending(username, "password")>
+				<cfreturn serializeJSON("code")>
+			</cfif>
 			<cfset application.signIn.startSession(username, "password")>
 			<!--- The session's Cross-Site Request Forgery (CSRF) token, made now so the new session has one. forceNew=false:
 			CF2021 needs it or the token changes every time. --->
@@ -188,6 +194,77 @@
 		<cfreturn serializeJSON(session.loggedin)>	
 	</cffunction>
 	
+	<!--- ****************************************************************************************************************
+		Two-step sign-in (2026-11-15): common/cfc/TwoStep.cfc
+	***************************************************************************************************************** --->
+
+	<cffunction name="twoStepObj" access="private" returntype="any" output="false" hint="TwoStep.cfc, with an application.signIn that has encryptText (made again when the files were uploaded without a reinit).">
+		<cfif not structKeyExists(application, "signIn") or not structKeyExists(application.signIn, "encryptText")>
+			<cfset application.signIn = createObject("component", "SignIn").init()>
+		</cfif>
+		<cfreturn createObject("component", "TwoStep").init(application.signIn)>
+	</cffunction>
+
+	<cffunction name="ajaxTwoStepCode" access="remote" returnformat="json" output="false" hint="The sign-in window's code step: the right code signs them in. { success, message, signInAgain }.">
+		<cfargument name="csrfToken" required="false" default="">
+		<cfargument name="code" required="false" default="">
+		<cfset var result = {}>
+		<cfif not verifyCsrfToken(arguments.csrfToken)>
+			<cfset result = { "success": false, "message": "Please sign in again.", "signInAgain": true }>
+		<cfelse>
+			<cfset result = twoStepObj().finishPending(left(trim(arguments.code), 20))>
+			<cfif result.success>
+				<!--- The new session's token, as after a password sign-in. --->
+				<cfset csrfGenerateToken("admin", false)>
+			<cfelse>
+				<cfset createObject("java", "java.lang.Thread").sleep(500)>
+			</cfif>
+			<!--- Ran out of time or paused: the window goes back to the user name and password. --->
+			<cfset result["signInAgain"] = not result.success and not twoStepObj().isPending()>
+		</cfif>
+		<cfif application.serverProduct eq 'Lucee'><cfreturn result><cfelse><cfreturn serializeJSON(result)></cfif>
+	</cffunction>
+
+	<cffunction name="twoStepStatus" access="remote" returnformat="json" output="false" hint="The user window: whether the signed-in user has two-step sign-in on. { success, on, since }.">
+		<cfargument name="csrfToken" required="false" default="">
+		<cfset var result = { "success": false }>
+		<cfif application.Udf.isLoggedIn() and verifyCsrfToken(arguments.csrfToken)>
+			<cfset result = twoStepObj().getStatus(val(application.blog.getUserIdByUserName(session.userName)))>
+			<cfset result["success"] = true>
+		</cfif>
+		<cfif application.serverProduct eq 'Lucee'><cfreturn result><cfelse><cfreturn serializeJSON(result)></cfif>
+	</cffunction>
+
+	<cffunction name="twoStepBegin" access="remote" returnformat="json" output="false" hint="The user window: a new secret for the signed-in user's app (QR code and key). { success, key, uri, message }.">
+		<cfargument name="csrfToken" required="false" default="">
+		<cfset var result = { "success": false, "message": "Please sign in again." }>
+		<cfif cgi.request_method eq "POST" and application.Udf.isLoggedIn() and verifyCsrfToken(arguments.csrfToken)>
+			<cfset result = twoStepObj().beginSetup()>
+		</cfif>
+		<cfheader name="Cache-Control" value="no-store">
+		<cfif application.serverProduct eq 'Lucee'><cfreturn result><cfelse><cfreturn serializeJSON(result)></cfif>
+	</cffunction>
+
+	<cffunction name="twoStepConfirm" access="remote" returnformat="json" output="false" hint="The user window: the first code from the app turns it on. { success, message }.">
+		<cfargument name="csrfToken" required="false" default="">
+		<cfargument name="code" required="false" default="">
+		<cfset var result = { "success": false, "message": "Please sign in again." }>
+		<cfif cgi.request_method eq "POST" and application.Udf.isLoggedIn() and verifyCsrfToken(arguments.csrfToken)>
+			<cfset result = twoStepObj().confirmSetup(left(trim(arguments.code), 20))>
+		</cfif>
+		<cfif application.serverProduct eq 'Lucee'><cfreturn result><cfelse><cfreturn serializeJSON(result)></cfif>
+	</cffunction>
+
+	<cffunction name="twoStepTurnOff" access="remote" returnformat="json" output="false" hint="The user window: turns it off, with a code from the app. { success, message }.">
+		<cfargument name="csrfToken" required="false" default="">
+		<cfargument name="code" required="false" default="">
+		<cfset var result = { "success": false, "message": "Please sign in again." }>
+		<cfif cgi.request_method eq "POST" and application.Udf.isLoggedIn() and verifyCsrfToken(arguments.csrfToken)>
+			<cfset result = twoStepObj().turnOff(left(trim(arguments.code), 20))>
+		</cfif>
+		<cfif application.serverProduct eq 'Lucee'><cfreturn result><cfelse><cfreturn serializeJSON(result)></cfif>
+	</cffunction>
+
 	<cffunction name="getAdminCsrfToken" access="remote" returnformat="json" output="false"
 			hint="The signed-in session's security token (2026-10-31): a page that was open when the session ended asks for it after signing back in through the sign-in window, and uses it in place of its old one (blogJsContent.cfm galaxieSignedBackIn). Only for someone signed in; another site can't read the answer.">
 		<cfset var response = { "token": "" }>

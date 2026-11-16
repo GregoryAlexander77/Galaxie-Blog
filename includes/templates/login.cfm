@@ -21,12 +21,47 @@
 			<!--- Check to see if an enclosure image was made (while on the create or edit post page). --->
 			<cfif field is "enclosure" and len(trim(form.enclosure))>
 				<input type="hidden" name="enclosureerror" value="true">
-			<cfelseif not listFindNoCase("username,password", field) and isSimpleValue(form[field])>
+			<cfelseif not listFindNoCase("username,password,twoStepCode,twoStepCancel,login", field) and isSimpleValue(form[field])>
 				<input type="hidden" name="<cfoutput>#field#</cfoutput>" value="<cfoutput>#encodeForHTMLAttribute(form[field])#</cfoutput>">
 			</cfif>
 		</cfloop>
 
+		<!--- Two-step sign-in (2026-11-15, common/cfc/TwoStep.cfc): the password was right, now the code from their app. --->
+		<cfset loginCodeStep = structKeyExists(session, "twoStepPending") and isStruct(session.twoStepPending) and dateCompare(now(), session.twoStepPending.expires) lt 0>
+		<cfset loginCodeMessage = (structKeyExists(request, "twoStepResult") and not request.twoStepResult.success) ? request.twoStepResult.message : "">
+		<cfif loginCodeStep>
 		<table class="k-content" width="100%" cellpadding="3" cellspacing="0">
+			<tr>
+				<td></td>
+				<td align="left">Open the authenticator app on your phone and type in the 6-digit code it shows for this blog.</td>
+			</tr>
+			<cfif len(loginCodeMessage)>
+			<tr>
+				<td></td>
+				<td align="left"><strong><cfoutput>#encodeForHtml(loginCodeMessage)#</cfoutput></strong></td>
+			</tr>
+			</cfif>
+			<tr height="30px">
+				<td align="right" width="30%"><label for="twoStepCode">Code:</label></td>
+				<td align="left" width="*"><input id="twoStepCode" name="twoStepCode" class="k-textbox" style="width: 150px; letter-spacing: 2px;" inputmode="numeric" autocomplete="one-time-code" maxlength="10" required autofocus /></td>
+			</tr>
+			<tr>
+				<td class="border" colspan="2"></td>
+			</tr>
+			<tr>
+				<td></td>
+				<td><input type="submit" id="login" name="login" value="Sign in" class="k-button k-primary" style="width: <cfif session.isMobile>115px<cfelse>85px</cfif>" />
+					<input type="submit" name="twoStepCancel" value="Start over" class="k-button" formnovalidate /></td>
+			</tr>
+		</table>
+		<cfelse>
+		<table class="k-content" width="100%" cellpadding="3" cellspacing="0">
+			<cfif len(loginCodeMessage)>
+			<tr>
+				<td></td>
+				<td align="left"><strong><cfoutput>#encodeForHtml(loginCodeMessage)#</cfoutput></strong></td>
+			</tr>
+			</cfif>
 			<tr height="30px">
 				<td align="right" width="30%"><label for="userName">User Name:</label></td>
 				<td align="left"  width="*"><input id="userName" name="userName" class="k-textbox" style="width:<cfif session.isMobile>85%<cfelse>350px;</cfif>" autocomplete="username" required data-required-msg="Enter User Name." /></td>
@@ -64,6 +99,7 @@
 			</tr>
 			</cfif>
 		</table>
+		</cfif><!---<cfif loginCodeStep>--->
 		</form>
 
 	</p><!---<p class="bottomContent">--->

@@ -43,7 +43,8 @@
 
 	<cffunction name="endSession" access="public" returntype="void" output="false"
 			hint="Sign the administrative user out (?logout=1). Before 2026-11-13 only session.loggedin was removed, so the user name, roles and capabilities stayed in the session until it timed out. Now every administrative value goes, the isAdmin cookie is expired and the session gets a new id. A member's own sign-in (session.galaxieMember, Members.cfc) is left alone: it's a separate account.">
-		<cfloop list="loggedin,userName,userId,roles,capabilityList,capabilityIdList,signInMethod,key" index="local.name">
+		<!--- twoStep*: two-step sign-in's code step, setup and "passed" flag (TwoStep.cfc, 2026-11-15). --->
+		<cfloop list="loggedin,userName,userId,roles,capabilityList,capabilityIdList,signInMethod,key,twoStepPending,twoStepSetup,twoStepPassed" index="local.name">
 			<cfset structDelete(session, local.name)>
 		</cfloop>
 		<cfset cookie.isAdmin = { value="", path="#application.baseUrl#", expires="now" }>
@@ -281,6 +282,24 @@
 			</cftransaction>
 		</cflock>
 		<cfreturn user.getUserId()>
+	</cffunction>
+
+	<cffunction name="encryptText" access="public" returntype="string" output="false" hint="Encrypts a value with the same key as the secret settings (2026-11-15: two-step sign-in secrets). An empty string stays empty.">
+		<cfargument name="value" type="string" required="true">
+		<cfreturn len(arguments.value) ? "enc1:" & encrypt(arguments.value, getEncryptionKey(), "AES/CBC/PKCS5Padding", "Base64") : "">
+	</cffunction>
+
+	<cffunction name="decryptText" access="public" returntype="string" output="false" hint="The plain value from encryptText, or an empty string when it can't be read (blog.ini.cfm was replaced).">
+		<cfargument name="stored" type="string" required="true">
+		<cfif left(arguments.stored, 5) neq "enc1:">
+			<cfreturn "">
+		</cfif>
+		<cftry>
+			<cfreturn decrypt(mid(arguments.stored, 6, len(arguments.stored)), getEncryptionKey(), "AES/CBC/PKCS5Padding", "Base64")>
+			<cfcatch type="any">
+				<cfreturn "">
+			</cfcatch>
+		</cftry>
 	</cffunction>
 
 	<cffunction name="blogId" access="private" returntype="numeric" output="false">

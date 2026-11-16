@@ -1051,6 +1051,14 @@
 		<cfreturn application.signIn>
 	</cffunction>
 
+	<cffunction name="getTwoStep" access="private" returnType="any" output="false"
+			hint="TwoStep.cfc (two-step sign-in, 2026-11-15), made per request. An application.signIn from before encryptText existed (files uploaded without a reinit) is made again.">
+		<cfif not structKeyExists(getSignIn(), "encryptText")>
+			<cfset application.signIn = createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".common.cfc.SignIn" : "common.cfc.SignIn").init()>
+		</cfif>
+		<cfreturn createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".common.cfc.TwoStep" : "common.cfc.TwoStep").init(application.signIn)>
+	</cffunction>
+
 	<cffunction name="databaseUpdateGate" access="private" returnType="void" output="true"
 			hint="After new files are uploaded over an old version of the blog, some of the data that the site needs does not exist until the database update has been run (the new columns are empty). Below a certain database version the pages would raise errors, including the administrative site that holds the update button. In that case, visitors get a 'this site is being updated' page (status 503) and the administrator is sent to admin/update.cfm, which does not depend on the rest of the administrative site. A database at or above the minimum version keeps working until the administrator runs the update, as before.">
 
@@ -1185,8 +1193,14 @@
 				<!--- Note: there is no way to reconstruct a password. The only thing you can do is to re-create a the same hashed password if you know the existing password and hash key. If you have access to the code, you *can* however add or 1 eq 1 to the following line to log in and change the password. Just change it back after changing it. --->
 				<cfif disableAuth or application.blog.authenticate(left(trim(form.username),255),left(trim(form.password),50), cgi.remote_addr, cgi.http_User_Agent)>
 
-					<!--- The session values, a new session id and the isAdmin cookie (2026-11-13): SignIn.cfc, shared with the sign-in window. --->
-					<cfset getSignIn().startSession(form.username, "password")>
+					<!--- Two-step sign-in (2026-11-15): with it on, the right password only leads to the code step
+					(includes/templates/login.cfm shows it). TwoStep.cfc signs them in once the code is right. --->
+					<cfif not disableAuth and getTwoStep().needsCode(form.username)>
+						<cfset getTwoStep().startPending(form.username, "password")>
+					<cfelse>
+						<!--- The session values, a new session id and the isAdmin cookie (2026-11-13): SignIn.cfc, shared with the sign-in window. --->
+						<cfset getSignIn().startSession(form.username, "password")>
+					</cfif>
 
 				<cfelse>
 					<!--- Suggested by Shlomy Gantz to slow down brute force attacks --->
@@ -1194,6 +1208,16 @@
 				</cfif>
 					
 			</cfif><!---<cfif isDefined("form.userName") and isDefined("form.password") and len(trim(form.username)) and len(trim(form.password))>--->
+
+			<!--- Two-step sign-in's code step (2026-11-15): the code form on the sign-in page posts twoStepCode, or twoStepCancel to start over. --->
+			<cfif isDefined("form.twoStepCancel")>
+				<cfset getTwoStep().cancelPending()>
+			<cfelseif isDefined("form.twoStepCode") and len(trim(form.twoStepCode)) and not application.Udf.isLoggedIn()>
+				<cfset request.twoStepResult = getTwoStep().finishPending(left(trim(form.twoStepCode), 20))>
+				<cfif not request.twoStepResult.success>
+					<cfset createObject("java", "java.lang.Thread").sleep(500)>
+				</cfif>
+			</cfif>
 
 		<!--- Allow the user to logout. All of the administrative session goes, not just the flag (2026-11-13, SignIn.cfc endSession). --->
 		<cfif isDefined("url.logout") and application.Udf.isLoggedIn()>

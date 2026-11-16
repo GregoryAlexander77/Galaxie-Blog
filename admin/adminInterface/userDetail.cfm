@@ -1469,7 +1469,140 @@
 	</div>
 	</div>
 	</li>
-	</cfif><!---<cfif detailAction eq 'update'>--->	
+	</cfif><!---<cfif detailAction eq 'update'>--->
+	<!---//***********************************************************************************************
+						Two-step sign-in (2026-11-15, common/cfc/TwoStep.cfc)
+	Only on your own user, and only for a user who signs in with a password (not one made by Windows sign-in).
+	The inputs have no name, so the user form's Submit never sends them.
+	//************************************************************************************************--->
+	<cfif detailAction neq 'insert' and userName eq session.userName and left(password, 9) neq "!outside:">
+	<li id="twoStepPanel">
+		Two-step Sign-in
+	<div class="k-content">
+	<div style="padding: 15px;">
+	<cfset twoStepClass = HtmlUtilsObj.getKendoClass('')>
+	<cfoutput>
+	<table align="center" class="k-content adminBlocks" width="100%" cellpadding="5" cellspacing="0" border="0" style="table-layout: fixed">
+	<colgroup><col style="width: 20%"><col></colgroup>
+	  <tr><td colspan="2" class="#twoStepClass#">
+		After your password, two-step sign-in also asks for a 6-digit code from an authenticator app on your phone, so a stolen or guessed
+		password isn't enough to get in. Any authenticator app works, such as Google Authenticator, Microsoft Authenticator or 1Password.
+	  </td></tr>
+	  <!--- A break and dividers around the status so it stands out. --->
+	  <tr><td colspan="2" class="#twoStepClass#" style="height: 12px;"></td></tr>
+	  <tr class="blockSpacer"><td colspan="2" class="border #twoStepClass#"></td></tr>
+	  <tr>
+		<td class="#twoStepClass#" align="right">Status:</td>
+		<td class="#twoStepClass#"><span id="twoStepState">Loading...</span>
+			<button type="button" id="twoStepStart" class="k-button k-primary" style="display: none; margin-left: 10px;">Set up two-step sign-in</button>
+			<button type="button" id="twoStepShowOff" class="k-button" style="display: none; margin-left: 10px;">Turn off</button>
+		</td>
+	  </tr>
+	  <tr class="blockSpacer"><td colspan="2" class="border #twoStepClass#"></td></tr>
+	  <tr><td colspan="2" class="#twoStepClass#" style="height: 12px;"></td></tr>
+	  <tr class="twoStepSetupRow" style="display: none;">
+		<td class="#twoStepClass#" align="right" valign="top">1.</td>
+		<td class="#twoStepClass#">
+			On your authenticator app, add an account, then scan this code from inside the app.
+			Don't use your phone's camera: it may open a different app, such as a password manager.
+			<div><div id="twoStepQr" style="background: ##fff; display: inline-block; padding: 8px; margin: 8px 0; line-height: 0;"></div></div>
+			<div>Can't scan it? Type in this key instead: <strong id="twoStepKey" style="letter-spacing: 1px;"></strong></div>
+		</td>
+	  </tr>
+	  <tr class="blockSpacer twoStepSetupRow" style="display: none;"><td colspan="2" class="border #twoStepClass#"></td></tr>
+	  <tr class="twoStepSetupRow" style="display: none;">
+		<td class="#twoStepClass#" align="right">2.</td>
+		<td class="#twoStepClass#">
+			Type in the 6-digit code your authenticator app shows:
+			<input type="text" id="twoStepSetupCode" class="k-textbox" style="width: 120px; letter-spacing: 2px;" inputmode="numeric" autocomplete="one-time-code" maxlength="10">
+			<button type="button" id="twoStepTurnOn" class="k-button k-primary">Turn on</button>
+			<div id="twoStepSetupMessage" style="margin-top: 6px; font-weight: bold;"></div>
+		</td>
+	  </tr>
+	  <tr class="twoStepOffRow" style="display: none;">
+		<td class="#twoStepClass#" align="right"></td>
+		<td class="#twoStepClass#">
+			To turn it off, type in the code your authenticator app shows now:
+			<input type="text" id="twoStepOffCode" class="k-textbox" style="width: 120px; letter-spacing: 2px;" inputmode="numeric" autocomplete="one-time-code" maxlength="10">
+			<button type="button" id="twoStepTurnOff" class="k-button">Turn off</button>
+			<div id="twoStepOffMessage" style="margin-top: 6px; font-weight: bold;"></div>
+		</td>
+	  </tr>
+	</table>
+	</cfoutput>
+	<script>
+	$(function () {
+		var url = "<cfoutput>#application.baseUrl#</cfoutput>/common/cfc/ProxyController.cfc?method=";
+		var token = "<cfoutput>#csrfToken#</cfoutput>";
+		function call(method, data, done) {
+			jQuery.ajax({ type: "post", url: url + method, data: $.extend({ csrfToken: token }, data || {}), dataType: "json",
+				success: function (r) { if (typeof r === "string") { try { r = JSON.parse(r); } catch (e) { r = {}; } } done(r || {}); },
+				error: function (jqXHR) { if (jqXHR.status === 403) { createLoginWindow(); } else { done({ success: false, message: "The server could not be reached. Please try again." }); } } });
+		}
+		function show(status) {
+			$(".twoStepSetupRow, .twoStepOffRow").hide();
+			$("#twoStepState").html(status.on ? "<strong>On</strong>" + (status.since ? " since " + $("<div/>").text(status.since).html() : "") + "." : "Off.");
+			$("#twoStepStart").toggle(!status.on);
+			$("#twoStepShowOff").toggle(!!status.on);
+		}
+		function load() { call("twoStepStatus", {}, function (r) { if (r.success) { show(r); } else { $("#twoStepState").text("Couldn't be loaded."); } }); }
+		load();
+
+		$("#twoStepStart").on("click", function () {
+			var button = $(this).prop("disabled", true);
+			call("twoStepBegin", {}, function (r) {
+				button.prop("disabled", false);
+				if (!r.success) { alert2("Not set up", r.message || "Please try again."); return; }
+				// The QR code is drawn here in the browser: the key never goes to an outside service.
+				$.ajax({ url: "<cfoutput>#application.baseUrl#</cfoutput>/common/libs/qrcode-generator/qrcode.js", dataType: "script", cache: true }).done(function () {
+					var qr = qrcode(0, "M");
+					qr.addData(r.uri);
+					qr.make();
+					$("#twoStepQr").html(qr.createSvgTag({ cellSize: 4, margin: 2 }));
+				});
+				$("#twoStepKey").text(r.key);
+				$("#twoStepSetupMessage").text("");
+				$("#twoStepStart").hide();
+				$(".twoStepSetupRow").show();
+				$("#twoStepSetupCode").val("").focus();
+			});
+		});
+		function turnOn() {
+			var code = $.trim($("#twoStepSetupCode").val());
+			if (!code) { $("#twoStepSetupMessage").text("Type in the code from your authenticator app."); return; }
+			$("#twoStepTurnOn").prop("disabled", true);
+			call("twoStepConfirm", { code: code }, function (r) {
+				$("#twoStepTurnOn").prop("disabled", false);
+				if (!r.success) { $("#twoStepSetupMessage").text(r.message || "Please try again."); return; }
+				$("#twoStepQr").empty(); $("#twoStepKey").text(""); $("#twoStepSetupMessage").text("");
+				alert2("Two-step sign-in is on", "From now on, signing in to the admin site asks for a code from your authenticator app after your password.");
+				load();
+			});
+		}
+		$("#twoStepTurnOn").on("click", turnOn);
+
+		$("#twoStepShowOff").on("click", function () { $(".twoStepOffRow").show(); $("#twoStepOffMessage").text(""); $("#twoStepOffCode").val("").focus(); });
+		function turnOff() {
+			var code = $.trim($("#twoStepOffCode").val());
+			if (!code) { $("#twoStepOffMessage").text("Type in the code from your authenticator app."); return; }
+			$("#twoStepTurnOff").prop("disabled", true);
+			call("twoStepTurnOff", { code: code }, function (r) {
+				$("#twoStepTurnOff").prop("disabled", false);
+				if (!r.success) { $("#twoStepOffMessage").text(r.message || "Please try again."); return; }
+				alert2("Two-step sign-in is off", "Signing in to the admin site asks only for your password again. You can remove this blog from your authenticator app.");
+				load();
+			});
+		}
+		$("#twoStepTurnOff").on("click", turnOff);
+		// Enter in a code box does its button, never the user form.
+		$("#twoStepSetupCode").on("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); turnOn(); } });
+		$("#twoStepOffCode").on("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); turnOff(); } });
+	});
+	</script>
+	</div>
+	</div>
+	</li>
+	</cfif>
 	<!---//***********************************************************************************************
 						User Logs
 	//************************************************************************************************--->
