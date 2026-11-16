@@ -133,15 +133,18 @@ $(document).ready(function () {
 			<label class="postTypeChoice" style="display: block;"><input class="k-radio" type="radio" name="postSceneMode" value="new" <cfif not postSceneStartExisting>checked</cfif> /> <b>Make a new scene:</b> step by step, with a look, your words, the motion and a cover</label>
 		</td>
 	</tr>
-	<tr class="blockSpacer"><td class="border #blockClass#"></td></tr>
+	<!--- Between blocks: a spacer in this block's color, then the line in the next block's color (blogContentCss.cfm, adminBlocks). --->
+	<tr class="blockSpacer"><td class="#blockClass#"></td></tr>
 	<cfset blockClass = HtmlUtilsObj.getKendoClass(blockClass)>
+	<tr class="blockSpacer"><td class="border #blockClass#"></td></tr>
 	<tr>
 		<td class="#blockClass#">
 			<label class="postTypeChoice" style="display: block;"><input class="k-radio" type="radio" name="postSceneMode" value="existing" <cfif postSceneStartExisting>checked</cfif> <cfif not postSceneList.recordCount>disabled</cfif> /> <b>Use a scene you've made:</b> <cfif postSceneList.recordCount>pick one below<cfelse>you haven't made one yet</cfif></label>
 		</td>
 	</tr>
-	<tr class="blockSpacer"><td class="border #blockClass#"></td></tr>
+	<tr class="blockSpacer"><td class="#blockClass#"></td></tr>
 	<cfset blockClass = HtmlUtilsObj.getKendoClass(blockClass)>
+	<tr class="blockSpacer"><td class="border #blockClass#"></td></tr>
 	<tr class="postSceneNewBlock">
 		<td class="#blockClass#">The Scene wizard makes the scene, puts it at the top of this post and, at the end, can make the post's cover from it.</td>
 	</tr>
