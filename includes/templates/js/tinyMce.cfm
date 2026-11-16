@@ -362,16 +362,32 @@
 			],
 			toolbar: '<cfoutput>#toolbarString#</cfoutput>',
 			<!--- Callouts (2026-10-22, owner): Styles > Callouts wraps the selected paragraphs in a quote block with a Kendo color class, drawn
-			softly by blogContentCss.cfm. Added to TinyMCE's own styles, not in place of them. --->
+			softly by blogContentCss.cfm. Right after Headings (2026-11-16, owner), so TinyMCE's own groups are listed here too, as TinyMCE 5
+			has them, instead of merged after them. --->
 			style_formats: [
+				{ title: 'Headings', items: [
+					{ title: 'Heading 1', format: 'h1' }, { title: 'Heading 2', format: 'h2' }, { title: 'Heading 3', format: 'h3' },
+					{ title: 'Heading 4', format: 'h4' }, { title: 'Heading 5', format: 'h5' }, { title: 'Heading 6', format: 'h6' }
+				] },
 				{ title: 'Callouts', items: [
 					{ title: 'Callout: Info', block: 'blockquote', classes: 'k-notification-info', wrapper: true, preview: false },
 					{ title: 'Callout: Tip', block: 'blockquote', classes: 'k-notification-success', wrapper: true, preview: false },
 					{ title: 'Callout: Warning', block: 'blockquote', classes: 'k-notification-warning', wrapper: true, preview: false },
 					{ title: 'Callout: Important', block: 'blockquote', classes: 'k-notification-error', wrapper: true, preview: false }
+				] },
+				{ title: 'Inline', items: [
+					{ title: 'Bold', format: 'bold' }, { title: 'Italic', format: 'italic' }, { title: 'Underline', format: 'underline' },
+					{ title: 'Strikethrough', format: 'strikethrough' }, { title: 'Superscript', format: 'superscript' }, { title: 'Subscript', format: 'subscript' },
+					{ title: 'Code', format: 'code' }
+				] },
+				{ title: 'Blocks', items: [
+					{ title: 'Paragraph', format: 'p' }, { title: 'Blockquote', format: 'blockquote' }, { title: 'Div', format: 'div' }, { title: 'Pre', format: 'pre' }
+				] },
+				{ title: 'Align', items: [
+					{ title: 'Left', format: 'alignleft' }, { title: 'Center', format: 'aligncenter' }, { title: 'Right', format: 'alignright' }, { title: 'Justify', format: 'alignjustify' }
 				] }
 			],
-			style_formats_merge: true,
+			style_formats_merge: false,
 			media_live_embeds: true,
 			<!--- Load our custom fonts --->
 			font_formats: "<cfloop from="1" to="#arrayLen(getThemeAndWebSafeFonts)#" index="i"><cfoutput>#getThemeAndWebSafeFonts[i]['Font']#=<cfif len(getThemeAndWebSafeFonts[i]['WebSafeFallback'])>#lCase(getThemeAndWebSafeFonts[i]['WebSafeFallback'])#<cfelse>#lCase(getThemeAndWebSafeFonts[i]['Font'])#</cfif>;</cfoutput></cfloop>",
