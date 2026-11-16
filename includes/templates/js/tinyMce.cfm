@@ -320,7 +320,7 @@
 				edit: { title: 'Edit', items: 'undo redo | cut copy paste | selectall | searchreplace' },
 				view: { title: 'View', items: 'code | visualaid visualchars visualblocks | spellchecker | preview fullscreen' },
 				<!--- Same order as the toolbar buttons (owner, 10-16): link, pictures, video and art, maps, interactive, writing extras, small bits, page structure. --->
-				insert: { title: 'Insert', items: 'link | image fancyBoxGallery carousel insertScene | media gradient heroAnimation | map mapRouting | webForm booking product customWindow | codesample inserttable template | hr emoticons charmap | toc anchor pagebreak nonbreaking insertdatetime' },
+				insert: { title: 'Insert', items: 'link | image fancyBoxGallery carousel insertScene | media gradient heroAnimation | map mapRouting | webForm booking product customWindow | codesample callout inserttable template | hr emoticons charmap | toc anchor pagebreak nonbreaking insertdatetime' },
 				format: { title: 'Format', items: 'bold italic underline strikethrough superscript subscript codeformat | formats blockformats fontformats fontsizes align lineheight | forecolor backcolor | removeformat' },
 				table: { title: 'Table', items: 'inserttable | cell row column | tableprops deletetable' }
 			},
@@ -387,6 +387,39 @@
 			custom_elements: 'more',
 			<!--- autosave_interval: "240s", Set the content and add certain events --->
 			setup: function (editor) {
+				<!--- Insert, Callout (2026-11-16, owner: he looked for the callouts under Insert). The same four as Format, Formats, Callouts
+				(style_formats below) and the same look: selected text is wrapped in one; with nothing selected, a new one goes in at the
+				cursor with its placeholder text selected, ready to type over. A menu item only, no toolbar button (owner). --->
+				var galaxieCallouts = [
+					{ key: 'info', text: 'Info', cls: 'k-notification-info' },
+					{ key: 'tip', text: 'Tip', cls: 'k-notification-success' },
+					{ key: 'warning', text: 'Warning', cls: 'k-notification-warning' },
+					{ key: 'important', text: 'Important', cls: 'k-notification-error' }
+				];
+				editor.on('init', function () {
+					galaxieCallouts.forEach(function (c) { editor.formatter.register('galaxieCallout_' + c.key, { block: 'blockquote', classes: c.cls, wrapper: true }); });
+				});
+				editor.ui.registry.addIcon('callout', '<svg><span data-fa-symbol="callout" class="fontAwesomeIcon far fa-message">&nbsp;</span></svg>');
+				editor.ui.registry.addNestedMenuItem('callout', {
+					icon: 'callout',
+					text: 'Callout',
+					getSubmenuItems: function () {
+						return galaxieCallouts.map(function (c) {
+							return { type: 'menuitem', text: c.text, onAction: function () {
+								var selected = editor.selection.getContent({ format: 'text' });
+								if (!editor.selection.isCollapsed() && selected.replace(/\s+/g, '').length) {
+									editor.formatter.apply('galaxieCallout_' + c.key);
+									return;
+								}
+								editor.undoManager.transact(function () {
+									editor.insertContent('<blockquote class="' + c.cls + '"><p id="galaxieNewCallout">Type your note here.</p></blockquote>');
+									var p = editor.dom.get('galaxieNewCallout');
+									if (p) { editor.dom.setAttrib(p, 'id', null); editor.selection.select(p, true); }
+								});
+							} };
+						});
+					}
+				});
 				<!--- Load the intial content --->
 				editor.on('init', function (e) {
 					<!--- Note: the content is JSON-encoded before being embedded here (rather than dropped into a backtick template literal) so that a stored `${...}` sequence in the content can't be evaluated as a live JS expression the moment this script runs - a raw backtick literal is vulnerable to that regardless of the script-tag comment-wrapping below. We are also sanitizing the scripts by putting HTML comments around any script tag found before inserting it into the editor. --->
