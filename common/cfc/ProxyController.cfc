@@ -738,7 +738,8 @@
 							<tr>
 								<td>
 									<div id="avatar" style="text-align: center;margin:30px 0 0 0; padding:20px 0 20px 0; width: 100%; height: 100%;">
-										<img src="http://www.gravatar.com/avatar/#lcase(hash(lcase(commenterEmail)))#?s=64&amp;r=pg&amp;d=#application.blogHostUrl#/images/defaultAvatar.gif" id="avatar_image" border="0" title="#arguments.commenterName#'s Gravatar" align="left" style="width:80px; height:80px; padding:5px; background:white; border:1px solid ##e4e8af; border-radius: 50%; -moz-border-radius: 50%; -webkit-border-radius: 50%;" />
+										<!--- The picture shown next to the comment on the site: a signed-in member's own, else their Gravatar (2026-11-15). --->
+										<img src="#encodeForHtmlAttribute(structKeyExists(application, 'members') ? application.members.getCommentEmailPicture(commentId, commenterEmail) : 'https://www.gravatar.com/avatar/' & lcase(hash(lcase(commenterEmail))) & '?s=64&r=pg')#" id="avatar_image" border="0" title="#encodeForHtmlAttribute(arguments.commenterName)#" alt="" align="left" style="width:80px; height:80px; object-fit: cover; padding:5px; background:white; border:1px solid ##e4e8af; border-radius: 50%; -moz-border-radius: 50%; -webkit-border-radius: 50%;" />
 										<cfif len(arguments.commenterWebSite)><a href="#arguments.commenterWebSite#"></cfif>#arguments.commenterName#<cfif len(arguments.commenterWebSite)></a></cfif>
 									</div>
 								</td>

@@ -1376,6 +1376,21 @@
 	<cfreturn pictures>
 </cffunction>
 
+<cffunction name="getCommentEmailPicture" access="public" returntype="string" output="false" hint="For the new-comment emails (2026-11-15): the full address of the picture shown next to this comment on the site. The member's own picture when a signed-in member posted it, else their Gravatar.">
+	<cfargument name="commentId" type="numeric" required="true">
+	<cfargument name="email" type="string" required="true">
+	<cfset var pictures = {}>
+	<cftry>
+		<cfset pictures = getCommentPictures([arguments.commentId])>
+		<cfcatch type="any"><cfset pictures = {}></cfcatch>
+	</cftry>
+	<cfif structKeyExists(pictures, arguments.commentId) and len(pictures[arguments.commentId])>
+		<!--- Saved as /images/photo/member/...: an email needs the whole address. --->
+		<cfreturn left(pictures[arguments.commentId], 1) eq "/" ? application.blogHostUrl & pictures[arguments.commentId] : pictures[arguments.commentId]>
+	</cfif>
+	<cfreturn "https://www.gravatar.com/avatar/" & lCase(hash(lCase(trim(arguments.email)))) & "?s=64&r=pg&d=" & encodeForUrl(application.blogHostUrl & "/images/defaultAvatar.gif")>
+</cffunction>
+
 <cffunction name="getPicture" access="public" returntype="string" output="false" hint="The web address of a member's picture, or '' when they haven't uploaded one.">
 	<cfargument name="memberId" type="numeric" required="true">
 	<cfset var rows = "">
