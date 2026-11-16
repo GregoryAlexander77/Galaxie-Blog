@@ -12134,6 +12134,11 @@
 				<cfset response[ "signedIn" ] = true>
 				<cfset response[ "member" ] = memberForBrowser(member)>
 				<cfset response[ "csrf" ] = application.members.getCsrfToken()>
+				<!--- Once, right after a sign-in with Google, Microsoft... (Members.cfc signInWithAccount, 2026-11-16): members.js shows it. --->
+				<cfif structKeyExists(session, "galaxieMemberWelcome")>
+					<cfset structDelete(session, "galaxieMemberWelcome")>
+					<cfset response[ "welcome" ] = true>
+				</cfif>
 			<cfelse>
 				<!--- The Continue with Google (etc.) buttons for the sign-in box: only the services that are on (2026-11-15). --->
 				<cftry>

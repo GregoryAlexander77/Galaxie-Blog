@@ -304,6 +304,9 @@
 		<cfset copyAccountPicture(entity.getMemberId(), arguments.pictureUrl, arguments.providerLabel)>
 	</cfif>
 	<cfset startSession(entity)>
+	<!--- "You're signed in" on the page they come back to (2026-11-16, owner): memberStatus says it once. Not for a device that was
+	kept signed in (readRememberCookie): only when they've just signed in. The emailed link's page says it itself (members.js). --->
+	<cfset session.galaxieMemberWelcome = true>
 	<cfif arguments.remember>
 		<cfset setRememberCookie(entity.getMemberId(), arguments.userAgent)>
 	</cfif>
@@ -1788,6 +1791,7 @@
 
 <cffunction name="endSession" access="private" returntype="void" output="false">
 	<cfset structDelete(session, "galaxieMember")>
+	<cfset structDelete(session, "galaxieMemberWelcome")>
 	<cfset structDelete(session, "galaxieMemberCsrf")>
 </cffunction>
 

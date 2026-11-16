@@ -289,6 +289,7 @@ var galaxieMembers = (function($) {
 						$(document).trigger("galaxieMemberChanged", [state]);
 						dialog.close();
 						if (!state.member.name) { openAccount("You're signed in. Add your name so it can be filled in for you."); }
+						else { welcome(); }
 					} else {
 						content.empty().append($('<p class="galaxieMemberMessage"></p>').text((response && response.message) || "This sign-in link can't be used."))
 							.append($('<div class="galaxieMemberButtons"><button type="button" class="k-button k-primary">Email me a new link</button></div>'));
@@ -762,6 +763,21 @@ var galaxieMembers = (function($) {
 		if (changed && changed.signedIn) { prefill(document.body); }
 	});
 
+	// ------------------------------------------------------------------------------------------------------- welcome
+
+	// "You're signed in as ..." (2026-11-16, owner): a notification (common/js/galaxieNotify.js), fetched only when there's one to
+	// show, so other visitors never load it. Only for a sign-in that just happened, never for a device kept signed in.
+	function loadNotify() {
+		if (typeof window.galaxieNotify === "function") { return $.Deferred().resolve().promise(); }
+		return $.ajax({ url: baseUrl + "/common/js/galaxieNotify.js", dataType: "script", cache: true }).then(function() {
+			window.galaxieNotify.init({ baseUrl: baseUrl });
+		});
+	}
+	function welcome() {
+		if (!state.member || !state.member.name) { return; }
+		loadNotify().then(function() { window.galaxieNotify("You're signed in", "Signed in as " + state.member.name + ".", "success"); });
+	}
+
 	// ------------------------------------------------------------------------------------------------------- start
 
 	function init(options) {
@@ -776,6 +792,8 @@ var galaxieMembers = (function($) {
 			state = { enabled: true, signedIn: response.signedIn === true, member: response.member || {}, csrf: response.csrf || "", accounts: response.accounts || [] };
 			updateMenus();
 			$(document).trigger("galaxieMemberChanged", [state]);
+			// Just back from signing in with Google, Microsoft... (once; ProxyController.cfc memberStatus, 2026-11-16).
+			if (response.welcome && state.signedIn) { welcome(); }
 			if (token) { completeSignIn(token[1]); return; }
 			// The first Microsoft sign-in: a link was emailed to prove the address (memberAccountSignIn.cfm, owner 11-15).
 			var checkEmail = /^#memberCheckEmail=([a-z]+)$/.exec(window.location.hash);
