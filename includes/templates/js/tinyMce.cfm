@@ -320,7 +320,7 @@
 				edit: { title: 'Edit', items: 'undo redo | cut copy paste | selectall | searchreplace' },
 				view: { title: 'View', items: 'code | visualaid visualchars visualblocks | spellchecker | preview fullscreen' },
 				<!--- Same order as the toolbar buttons (owner, 10-16): link, pictures, video and art, maps, interactive, writing extras, small bits, page structure. --->
-				insert: { title: 'Insert', items: 'link | image fancyBoxGallery carousel insertScene | media gradient heroAnimation | map mapRouting | webForm booking product customWindow | codesample callout inserttable template | hr emoticons charmap | toc anchor pagebreak nonbreaking insertdatetime' },
+				insert: { title: 'Insert', items: 'link | image fancyBoxGallery carousel insertScene | media gradient heroAnimation | map mapRouting | webForm booking product customWindow | codesample inserttable callout template | hr emoticons charmap | toc anchor pagebreak nonbreaking insertdatetime' },
 				format: { title: 'Format', items: 'bold italic underline strikethrough superscript subscript codeformat | formats blockformats fontformats fontsizes align lineheight | forecolor backcolor | removeformat' },
 				table: { title: 'Table', items: 'inserttable | cell row column | tableprops deletetable' }
 			},
