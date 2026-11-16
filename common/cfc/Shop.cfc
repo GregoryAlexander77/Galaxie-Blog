@@ -670,6 +670,14 @@
 	</cflock>
 	<cfset sendOrderEmails(arguments.shopOrderId)>
 	<cfset clearAdminCounts()>
+	<!--- Admin notifications (2026-11-16, owner): a paid order - who, how many items, the total. Never stops the order. --->
+	<cftry>
+		<cfset local.itemCount = 0>
+		<cfloop array="#items#" index="item"><cfset local.itemCount = local.itemCount + val(item.getQuantity())></cfloop>
+		<cfset application.blog.adminActivity({ "kind": "order", "name": left(valueOrEmpty(order.getName()), 80), "count": local.itemCount,
+			"total": application.payments.formatMoney(val(valueOrEmpty(order.getTotal())), valueOrEmpty(order.getCurrency())) })>
+		<cfcatch type="any"></cfcatch>
+	</cftry>
 	<cfreturn true>
 </cffunction>
 

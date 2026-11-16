@@ -751,6 +751,7 @@
 	<cfargument name="values" type="struct" required="true">
 	<cfargument name="postId" required="false" default="0">
 	<cfargument name="rsvp" type="struct" required="false" default="#{}#" hint="For an event RSVP (Events.cfc): { eventId, partySize, locationOptionId, amountTotal }. It is then saved as confirmed, with a token for its cancel link - or, when amountTotal is more than 0, held while the person pays (the payment webhook confirms it).">
+	<cfargument name="tellAdmins" type="boolean" required="false" default="true" hint="False for a booking's questions: the booking is told itself (Bookings.cfc).">
 	<cfset var submission = "">
 	<cfset var field = "">
 	<cfset var email = "">
@@ -797,7 +798,33 @@
 		<cfset submission.setDate(now())>
 		<cfset entitySave(submission)>
 	</cftransaction>
+	<!--- Admin notifications (2026-11-16, owner): a form sent, or an event sign-up (one held for payment is told when it's paid). --->
+	<cfif arguments.tellAdmins and submission.getStatus() neq "held">
+		<cfif structKeyExists(arguments.rsvp, "eventId")>
+			<cfset tellAdminsSignup(arguments.rsvp.eventId, name, val(arguments.rsvp.partySize ?: 1))>
+		<cfelse>
+			<cftry>
+				<cfset application.blog.adminActivity({ "kind": "form", "name": left(name, 80), "what": left(arguments.webForm.title ?: "", 120) })>
+				<cfcatch type="any"></cfcatch>
+			</cftry>
+		</cfif>
+	</cfif>
 	<cfreturn submission.getWebFormSubmissionId()>
+</cffunction>
+
+<cffunction name="tellAdminsSignup" access="public" returntype="void" output="false"
+		hint="An event sign-up as an admin notification (blog.cfc adminActivity, 2026-11-16): who, how many, and the event's post title. Never stops the sign-up.">
+	<cfargument name="eventId" type="numeric" required="true">
+	<cfargument name="name" type="string" required="false" default="">
+	<cfargument name="partySize" type="numeric" required="false" default="1">
+	<cfset var post = "">
+	<cftry>
+		<cfset post = queryExecute("SELECT p.Title FROM BlogEvent e JOIN Post p ON p.PostId = e.PostRef WHERE e.EventId = :id",
+			{ id = { value = arguments.eventId, cfsqltype = "cf_sql_integer" } })>
+		<cfset application.blog.adminActivity({ "kind": "signup", "name": left(arguments.name, 80), "count": max(1, arguments.partySize),
+			"postTitle": post.recordCount ? post.Title : "" })>
+		<cfcatch type="any"></cfcatch>
+	</cftry>
 </cffunction>
 
 <cffunction name="getSubmissions" access="public" returntype="array" output="false"

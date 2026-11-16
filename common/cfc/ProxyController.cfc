@@ -291,6 +291,26 @@
 		<cfif application.serverProduct eq 'Lucee'><cfreturn result><cfelse><cfreturn serializeJSON(result)></cfif>
 	</cffunction>
 
+	<cffunction name="saveNotificationSettings" access="remote" returnformat="json" output="false" hint="The user's own User Profile, Notifications panel (2026-11-16): which notifications they want. onKeys is a comma list of the kinds that are on. { success, message }.">
+		<cfargument name="csrfToken" required="false" default="">
+		<cfargument name="onKeys" required="false" default="">
+		<cfset var result = { "success": false, "message": "Please sign in again." }>
+		<cfset var userId = 0>
+		<cfif cgi.request_method eq "POST" and application.Udf.isLoggedIn() and verifyCsrfToken(arguments.csrfToken)>
+			<cfset userId = val(application.blog.getUserIdByUserName(session.userName))>
+			<cfif userId gt 0>
+				<cftry>
+					<cfset createObject("component", "NotificationSettings").init().save(userId, reReplace(left(arguments.onKeys, 500), "[^A-Za-z,]", "", "all"))>
+					<cfset result = { "success": true, "message": "" }>
+					<cfcatch type="any">
+						<cfset result.message = "Your notification settings could not be saved.">
+					</cfcatch>
+				</cftry>
+			</cfif>
+		</cfif>
+		<cfif application.serverProduct eq 'Lucee'><cfreturn result><cfelse><cfreturn serializeJSON(result)></cfif>
+	</cffunction>
+
 	<cffunction name="twoStepAdminTurnOff" access="remote" returnformat="json" output="false" hint="Another user's window: an Administrator turns off that user's two-step sign-in (a lost phone). { success, message }.">
 		<cfargument name="csrfToken" required="false" default="">
 		<cfargument name="userId" required="false" default="0">

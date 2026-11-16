@@ -1772,6 +1772,58 @@
 	</li>
 	</cfif><!---<cfif detailAction eq 'update'>--->
 	<!---//***********************************************************************************************
+						Notifications (2026-11-16, owner): which notifications this person wants. Their own profile only:
+						each person decides for themselves. Saved by its own button (ProxyController.cfc saveNotificationSettings);
+						the checkboxes have no name, so the user form's Submit never sends them. See common/cfc/NotificationSettings.cfc.
+	//************************************************************************************************--->
+	<cfif detailAction neq 'insert' and userName eq session.userName>
+	<cfset notifyKinds = createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".common.cfc.NotificationSettings" : "common.cfc.NotificationSettings").init().getForUser(val(URL.optArgs))>
+	<cfset notifyClass = HtmlUtilsObj.getKendoClass('')>
+	<li id="notificationsPanel">
+		Notifications
+	<div class="k-content">
+	<div style="padding: 15px;">
+	<table align="center" class="k-content adminBlocks" width="100%" cellpadding="5" cellspacing="0" border="0">
+		<tr><td class="<cfoutput>#notifyClass#</cfoutput>">Messages that pop up at the top right of the page while you're signed in, then fade away. Uncheck the ones you don't want.</td></tr>
+		<tr class="blockSpacer"><td class="<cfoutput>#notifyClass#</cfoutput>"></td></tr>
+		<cfset notifyClass = HtmlUtilsObj.getKendoClass(notifyClass)>
+		<tr class="blockSpacer"><td class="border <cfoutput>#notifyClass#</cfoutput>"></td></tr>
+		<tr>
+			<td class="<cfoutput>#notifyClass#</cfoutput>">
+				<cfloop array="#notifyKinds#" index="notifyKind">
+				<label style="display: block; padding: 3px 0 3px 14px;"><input type="checkbox" class="k-checkbox notifyKind" value="<cfoutput>#encodeForHtmlAttribute(notifyKind.key)#</cfoutput>"<cfif notifyKind.on> checked</cfif>> <cfoutput>#encodeForHtml(notifyKind.label)#</cfoutput></label>
+				</cfloop>
+			</td>
+		</tr>
+		<tr class="blockSpacer"><td class="border <cfoutput>#notifyClass#</cfoutput>"></td></tr>
+		<tr>
+			<td class="<cfoutput>#notifyClass#</cfoutput>">
+				<button type="button" class="k-button k-primary" id="notifySave" style="box-sizing: border-box; width: 190px;">Save notifications</button>
+				<div class="k-form-hint">They take effect on the next page you open.</div>
+			</td>
+		</tr>
+	</table>
+	<!--- Inside the panel's content: directly in the panel list, Kendo's PanelBar made the script a panel of its own, shown as text. --->
+	<script>
+		$("#notifySave").on("click", function () {
+			var button = $(this).prop("disabled", true);
+			var on = $(".notifyKind:checked").map(function () { return this.value; }).get().join(",");
+			jQuery.ajax({ type: "post", url: "<cfoutput>#application.baseUrl#</cfoutput>/common/cfc/ProxyController.cfc?method=saveNotificationSettings", dataType: "json",
+				data: { csrfToken: "<cfoutput>#csrfToken#</cfoutput>", onKeys: on } })
+				.done(function (r) {
+					if (typeof r === "string") { try { r = JSON.parse(r); } catch (e) {} }
+					if (r && r.success) { galaxieSaved("Your notification choices were saved."); }
+					else { alert2("Not saved", (r && r.message) || "Your notification settings could not be saved."); }
+				})
+				.fail(function (jqXHR) { if (jqXHR.status === 403) { createLoginWindow(); } else { alert2("Not saved", "Your notification settings could not be saved."); } })
+				.always(function () { button.prop("disabled", false); });
+		});
+	</script>
+	</div>
+	</div>
+	</li>
+	</cfif>
+	<!---//***********************************************************************************************
 						User Logs
 	//************************************************************************************************--->
    <!--- User log in history --->

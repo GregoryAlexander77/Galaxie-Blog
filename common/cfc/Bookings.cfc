@@ -808,7 +808,7 @@
 	<cfset plan = getPaymentPlan(t, amount)>
 	<!--- The intake answers are kept as a submission of the type's form, so they show under Forms > Submissions too. --->
 	<cfif t.webFormId gt 0 and not structIsEmpty(arguments.intakeValues)>
-		<cfset submissionId = application.webForms.saveSubmission(application.webForms.getForm(webFormId = t.webFormId), arguments.intakeValues, arguments.postId)>
+		<cfset submissionId = application.webForms.saveSubmission(application.webForms.getForm(webFormId = t.webFormId), arguments.intakeValues, arguments.postId, {}, false)>
 	</cfif>
 	<cftransaction>
 		<cfset entity = entityNew("Booking")>
@@ -861,7 +861,25 @@
 	<cfset result.paymentPurpose = plan.purpose>
 	<cfset result.amountDueNow = plan.dueNow>
 	<cfset result.manageToken = entity.getManageToken()>
+	<!--- Admin notifications (2026-11-16, owner): a new booking. One held for payment is told when the payment confirms it. --->
+	<cfif entity.getStatus() neq "held">
+		<cfset tellAdmins(entity, t)>
+	</cfif>
 	<cfreturn result>
+</cffunction>
+
+<cffunction name="tellAdmins" access="private" returntype="void" output="false"
+		hint="A new booking as an admin notification (blog.cfc adminActivity, 2026-11-16): who, which type, when, and whether it waits for approval. Never stops the booking.">
+	<cfargument name="entity" type="any" required="true">
+	<cfargument name="bookingType" type="struct" required="true">
+	<cfset var when = "">
+	<cftry>
+		<cfset when = valueOrEmpty(arguments.entity.getStartLocal())>
+		<cfif isDate(when)><cfset when = dateFormat(when, "mmm d") & ", " & timeFormat(when, "h:mm tt")></cfif>
+		<cfset application.blog.adminActivity({ "kind": "booking", "name": left(valueOrEmpty(arguments.entity.getName()), 80),
+			"what": left(arguments.bookingType.name ?: "", 120), "when": when, "pending": arguments.entity.getStatus() eq "pending" })>
+		<cfcatch type="any"></cfcatch>
+	</cftry>
 </cffunction>
 
 <!--- ********************************************************************************************************************
@@ -1014,6 +1032,10 @@
 		<cfset result.changed = true>
 		<cfset result.status = entity.getStatus()>
 	</cflock>
+	<!--- Admin notifications: a booking held for payment is now booked. --->
+	<cfif result.changed>
+		<cfset tellAdmins(entity, structIsEmpty(t) ? { name: "" } : t)>
+	</cfif>
 	<cfreturn result>
 </cffunction>
 

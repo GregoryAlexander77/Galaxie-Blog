@@ -97,12 +97,19 @@ starts when something on the page shows comments (common/js/galaxieLiveComments.
 <!--- Admin notifications (2026-11-16, owner): a new comment, someone following a post's comments, a new subscriber, a post emailed to
 the subscribers, or one of the blog's posts new on cfblogs.org, on every
 page a signed-in admin has open. They come on the admin:activity channel (blog.cfc adminActivity), which only admins can read. --->
+<!--- The kinds this admin turned off in their User Profile (Notifications panel, common/cfc/NotificationSettings.cfc) are skipped. --->
+<cfset notifyOff = []>
+<cftry>
+	<cfset notifyOff = createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".common.cfc.NotificationSettings" : "common.cfc.NotificationSettings").init().getOff(val(application.blog.getUserIdByUserName(session.userName ?: "")))>
+	<cfcatch type="any"></cfcatch>
+</cftry>
 <script>
 	document.addEventListener("DOMContentLoaded", function () {
 		if (!window.galaxiePulse) { return; }
+		var off = <cfoutput>#serializeJSON(notifyOff)#</cfoutput>;
 		galaxiePulse.subscribe("admin:activity", function (events, info) {
 			if (info.reset || typeof window.galaxieNotify !== "function") { return; }
-			events.slice(-5).forEach(function (e) {
+			events.filter(function (e) { return off.indexOf(e.kind) < 0; }).slice(-5).forEach(function (e) {
 				var on = e.postTitle ? " “" + e.postTitle + "”" : "";
 				if (e.kind === "comment") {
 					galaxieNotify(e.approved ? "New comment" : "New comment to approve",
@@ -115,6 +122,15 @@ page a signed-in admin has open. They come on the admin:activity channel (blog.c
 					galaxieNotify("Post emailed", on.substring(1) + " was emailed to " + e.count + (e.count == 1 ? " subscriber." : " subscribers."), "info");
 				} else if (e.kind === "cfblogs") {
 					galaxieNotify("On cfblogs", "Your post" + on + " is on cfblogs.org.", "info");
+				} else if (e.kind === "booking") {
+					galaxieNotify(e.pending ? "New booking to approve" : "New booking",
+						(e.name || "Someone") + " booked " + (e.what || "a time") + (e.when ? " for " + e.when : "") + "." + (e.pending ? " It's waiting for your approval." : ""), "info");
+				} else if (e.kind === "signup") {
+					galaxieNotify("Event sign-up", (e.name || "Someone") + " signed up for" + on + (Number(e.count) > 1 ? ", for " + e.count + " people." : "."), "info");
+				} else if (e.kind === "order") {
+					galaxieNotify("New order", (e.name || "Someone") + " ordered " + e.count + (Number(e.count) === 1 ? " item" : " items") + (e.total ? ", " + e.total : "") + ".", "info");
+				} else if (e.kind === "form") {
+					galaxieNotify("Form message", "A new message" + (e.what ? " from the " + e.what + " form" : "") + (e.name ? " from " + e.name : "") + ".", "info");
 				} else if (e.kind === "errors") {
 					// Errors fade too (owner): 15 seconds, a little longer than the rest.
 					var n = Number(e.count) || 1, kinds = Number(e.kinds) || 1;

@@ -627,6 +627,14 @@
 				{ id = { value = arguments.submissionId, cfsqltype = "cf_sql_integer" }, paid = { value = val(arguments.amountPaid), cfsqltype = "cf_sql_decimal", scale = 2 } })>
 		</cfif>
 	</cftransaction>
+	<!--- Admin notifications (2026-11-16): a sign-up held for payment is now confirmed. --->
+	<cfif done>
+		<cftry>
+			<cfset local.row = queryExecute("SELECT EventRef, Name, PartySize FROM WebFormSubmission WHERE WebFormSubmissionId = :id", { id = { value = arguments.submissionId, cfsqltype = "cf_sql_integer" } })>
+			<cfset application.webForms.tellAdminsSignup(val(local.row.EventRef), local.row.Name ?: "", val(local.row.PartySize))>
+			<cfcatch type="any"></cfcatch>
+		</cftry>
+	</cfif>
 	<cfreturn done>
 </cffunction>
 
