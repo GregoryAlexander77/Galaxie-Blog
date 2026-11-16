@@ -69,7 +69,10 @@ $(document).ready(function () {
 	}
 	<!--- The Scene editor announces each save; this window then lists that scene and picks it. --->
 	$(document).off("galaxieSceneSaved.postScene").on("galaxieSceneSaved.postScene", function (event, saved) {
-		if ($("#postSceneWindow").length) { reloadWithPick(saved && saved.alias ? saved.alias : picked); }
+		if (!$("#postSceneWindow").length) { return; }
+		<!--- The Scene wizard made a scene for this post and is putting it on the post (owner, 11-16): nothing is left to do here. --->
+		if (saved && saved.forPostId && saved.forPostId === postId) { $("#postSceneWindow").kendoWindow("destroy"); return; }
+		reloadWithPick(saved && saved.alias ? saved.alias : picked);
 	});
 
 	<!--- A new scene starts in the Scene wizard (11-06, owner), made for this post. --->

@@ -549,7 +549,8 @@ optArgs (11-07, owner: scenes go into posts from the post's side, so the wizard 
 					if (!(r && r.success)) { failed(); alert2("Could not save", (r && r.errorMessage) || "The scene could not be saved."); return; }
 					var sceneId = r.sceneId;
 					try { refreshScenesWindow(); } catch (e) {}
-					$(document).trigger("galaxieSceneSaved", [{ sceneId: sceneId, alias: alias }]);
+					<!--- forPostId (11-16): the post it's going on, so that post's Scene window can close (postScene.cfm). --->
+					$(document).trigger("galaxieSceneSaved", [{ sceneId: sceneId, alias: alias, forPostId: MODE === "new" ? post.id : 0 }]);
 					if (MODE === "insert") {
 						if (typeof window.galaxieInsertSceneChosen === "function") { window.galaxieInsertSceneChosen(alias, scene.name); }
 						closeWindow(); return;
