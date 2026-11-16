@@ -9327,6 +9327,52 @@
 		</cftry>
 	</cffunction>
 				
+	<cffunction name="tellMembersAboutComment" access="public" returnType="void" output="false"
+			hint="Member notifications for a comment that is now on the page (2026-11-16, owner): the person it replies to (a reply), the members following the post (a new comment), and, when an admin just approved it, the person who wrote it. Each member once, never about their own comment. Members.cfc tellMember checks they are a member. Never stops the caller.">
+		<cfargument name="commentId" type="numeric" required="true">
+		<cfargument name="justApproved" type="boolean" required="false" default="false" hint="An admin just approved it: its writer is told.">
+		<cfset var c = "">
+		<cfset var told = {}>
+		<cfset var writerEmail = "">
+		<cfset var writerName = "">
+		<cfset var postTitle = "">
+		<cfset var parent = "">
+		<cfset var email = "">
+		<cfset var subscribers = []>
+		<cfset var i = 0>
+		<cftry>
+			<cfif not structKeyExists(application, "members") or not application.members.isEnabled()><cfreturn></cfif>
+			<cfset c = entityLoadByPK("Comment", arguments.commentId)>
+			<cfif isNull(c) or not (c.getApproved() eq true)><cfreturn></cfif>
+			<cfset writerEmail = isNull(c.getCommenterRef()) ? "" : lCase(trim(c.getCommenterRef().getEmail() ?: ""))>
+			<cfset writerName = isNull(c.getCommenterRef()) ? "" : left(trim(c.getCommenterRef().getFullName() ?: ""), 80)>
+			<cfset postTitle = c.getPostRef().getTitle()>
+			<cfif len(writerEmail)><cfset told[writerEmail] = true></cfif>
+			<cfif arguments.justApproved and len(writerEmail)>
+				<cfset application.members.tellMember(writerEmail, { "kind": "approved", "postTitle": postTitle })>
+			</cfif>
+			<cfif not isNull(c.getParentCommentRef()) and val(c.getParentCommentRef()) gt 0>
+				<cfset parent = entityLoadByPK("Comment", val(c.getParentCommentRef()))>
+				<cfif not isNull(parent) and not isNull(parent.getCommenterRef())>
+					<cfset email = lCase(trim(parent.getCommenterRef().getEmail() ?: ""))>
+					<cfif len(email) and not structKeyExists(told, email)>
+						<cfset told[email] = true>
+						<cfset application.members.tellMember(email, { "kind": "reply", "name": writerName, "postTitle": postTitle })>
+					</cfif>
+				</cfif>
+			</cfif>
+			<cfset subscribers = getSubscriber(postId = c.getPostRef().getPostId(), verifiedOnly = true)>
+			<cfloop from="1" to="#arrayLen(subscribers)#" index="i">
+				<cfset email = lCase(trim(subscribers[i]["SubscriberEmail"] ?: ""))>
+				<cfif len(email) and not structKeyExists(told, email)>
+					<cfset told[email] = true>
+					<cfset application.members.tellMember(email, { "kind": "newComment", "name": writerName, "postTitle": postTitle })>
+				</cfif>
+			</cfloop>
+			<cfcatch type="any"></cfcatch>
+		</cftry>
+	</cffunction>
+
 	<cffunction name="getProperties" access="public" returnType="struct" output="false">
 		<cfreturn duplicate(instance)>
 	</cffunction>

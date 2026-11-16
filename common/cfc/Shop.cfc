@@ -814,6 +814,10 @@
 	</cftransaction>
 	<cfif arguments.shipped and not wasShipped and arguments.tellBuyer>
 		<cfset sendShippedEmail(arguments.shopOrderId)>
+		<!--- Member notifications (2026-11-16): the buyer, if they are a member. --->
+		<cfif structKeyExists(application, "members")>
+			<cfset application.members.tellMember(valueOrEmpty(o.getEmail()), { "kind": "orderShipped" })>
+		</cfif>
 	</cfif>
 	<cfset clearAdminCounts()>
 	<cfreturn { success: true, message: "" }>

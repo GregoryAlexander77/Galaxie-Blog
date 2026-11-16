@@ -778,6 +778,33 @@ var galaxieMembers = (function($) {
 		loadNotify().then(function() { window.galaxieNotify("You're signed in", "Signed in as " + state.member.name + ".", "success"); });
 	}
 
+	// Member notifications on their own channel (member:<id>, ProxyController memberStatus; Pulse.cfc lets only them read it).
+	var listening = false;
+	function listen(channel) {
+		if (listening) { return; }
+		var start = function() {
+			if (listening || !window.galaxiePulse) { return; }
+			listening = true;
+			window.galaxiePulse.subscribe(channel, function(events, info) {
+				if (info.reset) { return; }
+				events.slice(-5).forEach(function(e) {
+					var on = e.postTitle ? " \u201c" + e.postTitle + "\u201d" : "";
+					var who = e.name || "Someone";
+					var note = null;
+					if (e.kind === "reply") { note = ["New reply", who + " replied to your comment on" + on + "."]; }
+					else if (e.kind === "newComment") { note = ["New comment", who + " commented on" + on + "."]; }
+					else if (e.kind === "approved") { note = ["Comment approved", "Your comment on" + on + " is on the page now."]; }
+					else if (e.kind === "bookingApproved") { note = ["Booking approved", "Your " + (e.what || "booking") + (e.when ? " on " + e.when : "") + " was approved."]; }
+					else if (e.kind === "orderShipped") { note = ["Order shipped", "Your order is on its way."]; }
+					if (note) { loadNotify().then(function() { window.galaxieNotify(note[0], note[1], "success"); }); }
+				});
+			});
+		};
+		start();
+		// The poller loads with the page's other scripts; it may not be there yet.
+		if (!listening) { window.addEventListener("load", start); }
+	}
+
 	// ------------------------------------------------------------------------------------------------------- start
 
 	function init(options) {
@@ -794,6 +821,9 @@ var galaxieMembers = (function($) {
 			$(document).trigger("galaxieMemberChanged", [state]);
 			// Just back from signing in with Google, Microsoft... (once; ProxyController.cfc memberStatus, 2026-11-16).
 			if (response.welcome && state.signedIn) { welcome(); }
+			// Their own notifications (2026-11-16, owner): replies, new comments on posts they follow, their comment approved, their
+			// booking approved, their order shipped. Only while Live Updates is on (the page then has galaxiePulse).
+			if (state.signedIn && response.channel) { listen(String(response.channel)); }
 			if (token) { completeSignIn(token[1]); return; }
 			// The first Microsoft sign-in: a link was emailed to prove the address (memberAccountSignIn.cfm, owner 11-15).
 			var checkEmail = /^#memberCheckEmail=([a-z]+)$/.exec(window.location.hash);

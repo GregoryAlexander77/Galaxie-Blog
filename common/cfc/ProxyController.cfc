@@ -865,6 +865,8 @@
 					<cfif val(arguments.parentCommentId) gt 0>
 						<cftry><cfset application.blog.sendCommentReplyEmail(commentId)><cfcatch type="any"></cfcatch></cftry>
 					</cfif>
+					<!--- Member notifications (2026-11-16): the person it replies to and the members following the post, if it is on the page now. --->
+					<cfset application.blog.tellMembersAboutComment(val(commentId))>
 							
 					<!--- ******** Render email to blog owner and potentially to the post subscribers informing them of a new comment ******** --->
 
@@ -1748,6 +1750,8 @@
 		<!--- A reply just approved tells the person it answers (2026-10-22). --->
 		<cfif isBoolean(arguments.approved) and arguments.approved and not local.wasApproved>
 			<cftry><cfset application.blog.sendCommentReplyEmail(val(arguments.commentId))><cfcatch type="any"></cfcatch></cftry>
+			<!--- Member notifications (2026-11-16): its writer (approved), the person it replies to, and the post's followers. --->
+			<cfset application.blog.tellMembersAboutComment(val(arguments.commentId), true)>
 		</cfif>
 				
 		<!--- Email the post subscribers if the comment was approved --->
@@ -2271,6 +2275,7 @@
 		<!--- Comments just approved: tell the person a reply answers, and email the post's subscribers. --->
 		<cfloop array="#local.justApproved#" index="local.approvedId">
 			<cftry><cfset application.blog.sendCommentReplyEmail(local.approvedId)><cfcatch type="any"></cfcatch></cftry>
+			<cfset application.blog.tellMembersAboutComment(local.approvedId, true)>
 			<cftry>
 				<cfset local.getComment = application.blog.getComment(commentId = local.approvedId)>
 				<cfif arrayLen(local.getComment)>
@@ -12154,6 +12159,8 @@
 				<cfset response[ "signedIn" ] = true>
 				<cfset response[ "member" ] = memberForBrowser(member)>
 				<cfset response[ "csrf" ] = application.members.getCsrfToken()>
+				<!--- Their own notifications channel (2026-11-16): members.js listens on it while Live Updates is on. Only they can read it (Pulse.cfc). --->
+				<cfset response[ "channel" ] = "member:" & member.memberId>
 				<!--- Once, right after a sign-in with Google, Microsoft... (Members.cfc signInWithAccount, 2026-11-16): members.js shows it. --->
 				<cfif structKeyExists(session, "galaxieMemberWelcome")>
 					<cfset structDelete(session, "galaxieMemberWelcome")>
@@ -13852,6 +13859,12 @@
 				</cflock>
 				<cfif response.success and arguments.status eq "confirmed" and b.status eq "pending">
 					<cfset application.bookings.sendBookingEmails(b.bookingId, "approved")>
+					<!--- Member notifications (2026-11-16): the person who booked, if they are a member. --->
+					<cfif structKeyExists(application, "members")>
+						<cfset local.when = b.startLocal>
+						<cfif isDate(local.when)><cfset local.when = dateFormat(local.when, "mmm d") & ", " & timeFormat(local.when, "h:mm tt")></cfif>
+						<cfset application.members.tellMember(b.email, { "kind": "bookingApproved", "what": isStruct(b.bookingType) ? (b.bookingType.name ?: "") : toString(b.bookingType), "when": local.when })>
+					</cfif>
 				<cfelseif response.success and arguments.status eq "cancelled" and listFind("confirmed,pending", b.status)>
 					<cfif arguments.refund eq "true">
 						<cfset local.refund = application.payments.refundBooking(b.bookingId)>

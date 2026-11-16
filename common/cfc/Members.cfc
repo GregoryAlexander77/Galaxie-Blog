@@ -1809,6 +1809,21 @@
 	}>
 </cffunction>
 
+<cffunction name="tellMember" access="public" returntype="void" output="false"
+		hint="A notification for the member with this email, if there is one (2026-11-16, owner): a change on their own live-update channel, member:<id>, which only they can read (Pulse.cfc canRead) and which their open pages show (members.js). Never for a blocked member; never stops the caller.">
+	<cfargument name="email" type="string" required="true">
+	<cfargument name="data" type="struct" required="true">
+	<cfset var member = "">
+	<cftry>
+		<cfif not isEnabled() or not isValid("email", trim(arguments.email))><cfreturn></cfif>
+		<cfset member = findMemberByEmail(arguments.email)>
+		<cfif isStruct(member) and (member.status ?: "active") neq "blocked">
+			<cfset application.blog.getPulse().touch("member:" & member.memberId, arguments.data)>
+		</cfif>
+		<cfcatch type="any"></cfcatch>
+	</cftry>
+</cffunction>
+
 <cffunction name="findMemberByEmail" access="private" returntype="any" output="false" hint="The member struct for an address, or an empty string.">
 	<cfargument name="email" type="string" required="true">
 	<cfset var found = ormExecuteQuery("FROM BlogMember WHERE BlogRef = :blogId AND Email = :email", { blogId = javacast("int", application.BlogDbObj.getBlogId()), email = lCase(trim(arguments.email)) })>
