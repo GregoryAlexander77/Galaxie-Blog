@@ -176,6 +176,9 @@
 			<cfif id eq "oidc" and len(trim(s.discovery ?: "")) and not reFind("^https?://[^\s]{1,490}$", trim(s.discovery))>
 				<cfreturn "The discovery address should start with https://.">
 			</cfif>
+			<cfif id eq "oidc" and isBoolean(s.enabled ?: "") and s.enabled and not len(trim(s.discovery ?: si.getSetting("memberOidcDiscovery")))>
+				<cfreturn "To turn on " & p.label & ", fill in its discovery address.">
+			</cfif>
 		</cfif>
 	</cfloop>
 	<cfloop list="#providerIds()#" index="id">

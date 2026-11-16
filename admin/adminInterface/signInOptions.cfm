@@ -232,6 +232,71 @@ createAdminInterfaceWindow(127, 'google') opens at a panel: the key is the panel
 	</li>
 
 	<!---//***********************************************************************************************
+						Another OpenID Connect service for members: Okta, Auth0, Keycloak... (2026-11-15)
+	//************************************************************************************************--->
+	<li data-key="oidc">
+		Other Sign-in Service for Members
+	<div class="k-content">
+	<div style="padding: 15px;">
+	<cfset blockClass = HtmlUtilsObj.getKendoClass('')>
+	<table align="center" class="k-content adminBlocks" width="100%" cellpadding="5" cellspacing="0" border="0" style="table-layout: fixed">
+	<colgroup><col style="width: 20%"><col></colgroup>
+	<tr><td colspan="2" class="#blockClass#">
+		Members can sign in with another service that uses OpenID Connect, such as Okta, Auth0, Keycloak or your organization's own, as
+		well as with the emailed link. This is only for members on the site: it never signs anyone in to the administrative site. The blog
+		trusts the email address this service says is verified, so only use a service you trust. Your live site has to use https://.<cfif not membersOn><br><br>Member accounts are off,
+		so nobody sees this button yet. Turn them on in <a href="javascript:createAdminInterfaceWindow(38, 'memberAccounts');">Blog Options &gt; Member Accounts</a>.</cfif>
+	</td></tr>
+	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+	<tr><td colspan="2" class="#blockClass#">
+		In the service, create a client (some call it an application) for a web app that signs people in with a code. Paste the return
+		address below into its redirect URI. Then copy its client ID, its client secret, and its discovery address: the address that ends
+		in /.well-known/openid-configuration.
+	</td></tr>
+	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+	<tr>
+		<td class="#blockClass#" align="right"><label for="sioOidcEnabled">Turn on:</label></td>
+		<td class="#blockClass#"><input type="checkbox" id="sioOidcEnabled" class="k-checkbox"> <label for="sioOidcEnabled">Show its button in the member sign-in box</label></td>
+	</tr>
+	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+	<tr>
+		<td class="#blockClass#" align="right"><label for="sioOidcLabel">Button name:</label></td>
+		<td class="#blockClass#"><input type="text" id="sioOidcLabel" class="k-textbox" maxlength="50" style="width: 320px;" placeholder="eg. Acme" autocomplete="off"> <span class="k-form-hint" id="sioOidcLabelHint"></span></td>
+	</tr>
+	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+	<tr>
+		<td class="#blockClass#" align="right"><label for="sioOidcDiscovery">Discovery address:</label></td>
+		<td class="#blockClass#"><input type="text" id="sioOidcDiscovery" class="k-textbox" maxlength="490" style="width: 95%;" placeholder="eg. https://acme.okta.com/.well-known/openid-configuration" autocomplete="off"></td>
+	</tr>
+	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+	<tr>
+		<td class="#blockClass#" align="right"><label for="sioOidcClientId">Client ID:</label></td>
+		<td class="#blockClass#"><input type="text" id="sioOidcClientId" class="k-textbox" maxlength="255" style="width: 95%;" autocomplete="off"></td>
+	</tr>
+	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+	<tr>
+		<td class="#blockClass#" align="right"><label for="sioOidcSecret">Client secret:</label></td>
+		<td class="#blockClass#"><input type="password" id="sioOidcSecret" class="k-textbox" maxlength="500" style="width: 50%;" autocomplete="new-password"> <span class="k-form-hint" id="sioOidcSecretHint"></span></td>
+	</tr>
+	<tr class="blockSpacer sioOidcClearRow"><td colspan="2" class="border #blockClass#"></td></tr>
+	<tr class="sioOidcClearRow">
+		<td class="#blockClass#" align="right"></td>
+		<td class="#blockClass#"><input type="checkbox" id="sioOidcClearSecret" class="k-checkbox"> <label for="sioOidcClearSecret">Remove the saved client secret</label></td>
+	</tr>
+	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+	<tr>
+		<td class="#blockClass#" align="right"><label for="sioOidcRedirect">Return address:</label></td>
+		<td class="#blockClass#">
+			<input type="text" id="sioOidcRedirect" class="k-textbox" readonly style="width: calc(95% - 110px);">
+			<button type="button" class="k-button normalFontWeight sioCopy" data-copy="##sioOidcRedirect"><i class="fontAwesomeIcon fas fa-copy"></i>Copy</button>
+		</td>
+	</tr>
+	</table>
+	</div>
+	</div>
+	</li>
+
+	<!---//***********************************************************************************************
 						Windows sign-in for intranets (2026-11-13). Last: few blogs are on an intranet (owner 11-15).
 	Each section is its own tbody.sioSection; recolor() alternates the ones that show in the chosen mode.
 	//************************************************************************************************--->
@@ -421,7 +486,10 @@ createAdminInterfaceWindow(127, 'google') opens at a panel: the key is the panel
 	var FIRST_COLOR = "<cfoutput>#firstSectionClass#</cfoutput>";
 	var roles = [];
 	// The members' services, each with its own panel: sio<Name>Enabled, ClientId, Secret, ClearSecret, Redirect (2026-11-15).
-	var SERVICES = [{ key: "google", name: "Google" }, { key: "microsoft", name: "Microsoft" }, { key: "github", name: "GitHub" }];
+	var SERVICES = [{ key: "google", name: "Google" }, { key: "microsoft", name: "Microsoft" }, { key: "github", name: "GitHub" }, { key: "oidc", name: "Oidc" }];
+	// The name people see: the other service (Okta, Keycloak...) goes by its Button name.
+	function title(svc) { return svc.key !== "oidc" ? svc.name : ($.trim($("#sioOidcLabel").val()) || "the other service"); }
+	function labelHint() { var t = $.trim($("#sioOidcLabel").val()); $("#sioOidcLabelHint").text("The button says Continue with " + (t || "another account") + "."); }
 	var secretSaved = {};
 	// The client IDs as they were loaded, to tell when new keys were just put in (2026-11-15).
 	var savedClientId = {};
@@ -508,6 +576,12 @@ createAdminInterfaceWindow(127, 'google') opens at a panel: the key is the panel
 			$("#sioMicrosoftAccounts").data("kendoDropDownList").value(shared ? tenant : "one");
 			$("#sioMicrosoftTenant").val(shared ? "" : tenant);
 			showTenant();
+			// The other service: its button name and discovery address.
+			var oidc = (d.members || {}).oidc || {};
+			$("#sioOidcLabel").val(oidc.label || "");
+			$("#sioOidcDiscovery").val(oidc.discovery || "");
+			labelHint();
+			offNote(SERVICES[3]);
 		});
 	}
 
@@ -538,6 +612,8 @@ createAdminInterfaceWindow(127, 'google') opens at a panel: the key is the panel
 		});
 		var accounts = $("#sioMicrosoftAccounts").data("kendoDropDownList").value();
 		all.microsoft.tenant = accounts === "one" ? $.trim($("#sioMicrosoftTenant").val()) : accounts;
+		all.oidc.label = $.trim($("#sioOidcLabel").val());
+		all.oidc.discovery = $.trim($("#sioOidcDiscovery").val());
 		return all;
 	}
 	// Keys saved but Turn on not checked: say so next to Turn on, so it isn't missed (owner 11-15). Gone once it's checked.
@@ -546,7 +622,7 @@ createAdminInterfaceWindow(127, 'google') opens at a panel: the key is the panel
 		var note = box.closest("td").find(".sioOffNote");
 		if (!note.length) { note = $('<div class="sioOffNote" style="margin-top: 6px;"></div>').appendTo(box.closest("td")); }
 		var keysSaved = !!savedClientId[svc.key] && !!secretSaved[svc.key];
-		note.html("<strong>Not on yet.</strong> The client ID and secret are saved, but members won't see the " + svc.name + " button until you check Turn on and click Save.")
+		note.html("<strong>Not on yet.</strong> The client ID and secret are saved, but members won't see the " + title(svc) + " button until you check Turn on and click Save.")
 			.toggle(keysSaved && !box.is(":checked"));
 	}
 
@@ -570,7 +646,17 @@ createAdminInterfaceWindow(127, 'google') opens at a panel: the key is the panel
 		})[0];
 		if (missing) {
 			openPanel(missing.key);
-			alert2("A few things are missing", "To turn on Continue with " + missing.name + ", fill in the client ID and the client secret " + missing.name + " gave you.");
+			alert2("A few things are missing", "To turn on " + (missing.key === "oidc" ? title(missing) : "Continue with " + missing.name) + ", fill in the client ID and the client secret " + title(missing) + " gave you.");
+			return;
+		}
+		if (s.members.oidc.enabled && !s.members.oidc.discovery) {
+			openPanel("oidc");
+			alert2("The discovery address is missing", "To turn on " + title(SERVICES[3]) + ", fill in its discovery address: the address that ends in /.well-known/openid-configuration.");
+			return;
+		}
+		if (s.members.oidc.discovery && !/^https?:\/\/\S+$/.test(s.members.oidc.discovery)) {
+			openPanel("oidc");
+			alert2("The discovery address doesn't look right", "It should start with https:// and end in /.well-known/openid-configuration.");
 			return;
 		}
 		if (!s.members.microsoft.tenant) {
@@ -588,7 +674,7 @@ createAdminInterfaceWindow(127, 'google') opens at a panel: the key is the panel
 		});
 		if (notOn.length) {
 			var several = notOn.length > 1;
-			var names = $.map(notOn, function (svc) { return svc.name; });
+			var names = $.map(notOn, function (svc) { return title(svc); });
 			var named = several ? names.slice(0, -1).join(", ") + " and " + names[names.length - 1] : names[0];
 			galaxieConfirm(several ? "Turn these on?" : "Turn " + named + " on?",
 				"You've added the client ID and secret for " + named + ", but Turn on isn't checked, so members won't see " + (several ? "their buttons" : "its button") + " yet. Turn " + (several ? "them" : "it") + " on now? No saves the keys and leaves " + (several ? "them" : "it") + " off.",
@@ -685,6 +771,7 @@ createAdminInterfaceWindow(127, 'google') opens at a panel: the key is the panel
 	$("#sioUserAttribute").kendoDropDownList();
 	$("#sioMicrosoftAccounts").kendoDropDownList({ change: showTenant });
 	$.each(SERVICES, function (i, svc) { $("#sio" + svc.name + "Enabled").on("change", function () { offNote(svc); }); });
+	$("#sioOidcLabel").on("input", function () { labelHint(); offNote(SERVICES[3]); });
 	$("#sioAddGroup").on("click", function () { addGroupRow("", null); });
 	$("#sioSave").on("click", save);
 	$("input[name=sioMode]").on("change", showMode);
