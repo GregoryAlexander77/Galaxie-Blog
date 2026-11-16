@@ -130,7 +130,7 @@ $(document).ready(function () {
 	<!--- Each choice in its own row, alternating, with a line between (owner, 11-16). --->
 	<tr>
 		<td class="#blockClass#">
-			<label class="postTypeChoice" style="display: block;"><input class="k-radio" type="radio" name="postSceneMode" value="new" <cfif not postSceneStartExisting>checked</cfif> /> <b>Make a new scene:</b> step by step, with a look, your words, the motion and a cover</label>
+			<label class="postTypeChoice" style="display: block; padding-left: 14px;"><input class="k-radio" type="radio" name="postSceneMode" value="new" <cfif not postSceneStartExisting>checked</cfif> /> <b>Make a new scene:</b> step by step, with a look, your words, the motion and a cover</label>
 		</td>
 	</tr>
 	<!--- Between blocks: a spacer in this block's color, then the line in the next block's color (blogContentCss.cfm, adminBlocks). --->
@@ -139,7 +139,7 @@ $(document).ready(function () {
 	<tr class="blockSpacer"><td class="border #blockClass#"></td></tr>
 	<tr>
 		<td class="#blockClass#">
-			<label class="postTypeChoice" style="display: block;"><input class="k-radio" type="radio" name="postSceneMode" value="existing" <cfif postSceneStartExisting>checked</cfif> <cfif not postSceneList.recordCount>disabled</cfif> /> <b>Use a scene you've made:</b> <cfif postSceneList.recordCount>pick one below<cfelse>you haven't made one yet</cfif></label>
+			<label class="postTypeChoice" style="display: block; padding-left: 14px;"><input class="k-radio" type="radio" name="postSceneMode" value="existing" <cfif postSceneStartExisting>checked</cfif> <cfif not postSceneList.recordCount>disabled</cfif> /> <b>Use a scene you've made:</b> <cfif postSceneList.recordCount>pick one below<cfelse>you haven't made one yet</cfif></label>
 		</td>
 	</tr>
 	<tr class="blockSpacer"><td class="#blockClass#"></td></tr>
