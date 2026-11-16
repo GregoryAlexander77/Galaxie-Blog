@@ -150,16 +150,26 @@ are off, and Edit picture on the ribbon opens the real picture in the Upload Ima
 			<li>A picture: the hero picture is used everywhere, so the cover isn't needed.</li>
 		</ul>
 		<div class="k-form-hint">Click the picture to crop, rotate or flip it.</div>
-		<!--- A still of the hero (2026-11-16, owner: just a button under the text, no preview). --->
-		<cfif len(coverStillJson)>
-		<div style="margin-top: 10px;">
+	</td>
+  </tr>
+  <!--- A still of the hero (2026-11-16, owner): a button under the text, no preview, between dividers. --->
+  <cfif len(coverStillJson)>
+  <cfsilent>
+  <cfset thisContentClass = HtmlUtilsObj.getKendoClass(thisContentClass)>
+  </cfsilent>
+  <tr height="2px">
+	  <td align="left" valign="top" colspan="2" class="border <cfoutput>#thisContentClass#</cfoutput>"></td>
+  </tr>
+  <tr valign="middle">
+	<td colspan="2" class="<cfoutput>#thisContentClass#</cfoutput>" style="padding: 10px 12px;">
+		<div>
 			<button id="hcStillButton" class="k-button normalFontWeight" type="button"><i class="fontAwesomeIcon fas fa-camera-retro" style="margin-right: 6px;"></i>Use a still of the hero</button>
 			<span class="k-form-hint" id="hcStillStatus" style="margin-left: 8px;"></span>
 		</div>
 		<div class="k-form-hint" id="hcStillHint">Makes the cover from the hero, without its words, and shows it below.</div>
-		</cfif>
 	</td>
   </tr>
+  </cfif>
   <cfsilent>
   <cfset thisContentClass = HtmlUtilsObj.getKendoClass(thisContentClass)>
   </cfsilent>
