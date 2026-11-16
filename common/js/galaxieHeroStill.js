@@ -142,9 +142,16 @@
 		return fail("This hero can't be made into a picture. Upload one instead.");
 	}
 
+	// The file name has the post and the time in it (11-16): the upload replaces a file of the same name, so two posts using the same
+	// look (or the same post twice) would otherwise share one file, and a new still would change another post's cover.
+	function fileName(name, postId) {
+		var base = String(name || "hero").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").substr(0, 40) || "hero";
+		return base + "-post-" + parseInt(postId, 10) + "-cover-" + Date.now().toString(36) + ".jpg";
+	}
+
 	function saveAsCover(o) {
 		var form = new FormData();
-		form.append("file", o.blob, (o.name || "hero") + "-cover.jpg");
+		form.append("file", o.blob, fileName(o.name, o.postId));
 		return $.ajax({
 			type: "post",
 			url: o.base + "/common/cfc/ProxyController.cfc?method=uploadImage&mediaProcessType=heroCoverImage&mediaType=image&postId=" + o.postId +

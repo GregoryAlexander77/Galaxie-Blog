@@ -26,6 +26,21 @@ upload already has. The slider itself moved to the top of the Upload Image windo
 <!--- Render the image HTML string --->
 <cfset mediaHtml = RendererObj.renderEnclosureImage(mediaUrl)>
 
+<!--- A still of the hero as the cover (2026-11-16, owner): for a scene, a moving hero, a gradient or an animation, the hero as scene
+data, so a small live preview can show it and common/js/galaxieHeroStill.js can make the picture from it. A scene is read as it is;
+a gradient or an animation is turned into a one-section scene the way the post page does it (Renderer.getPostHeroSceneJson). --->
+<cfset coverStillJson = "">
+<cftry>
+	<cfset coverHero = application.blog.getHeroes().getAdminHero(getPost[1])>
+	<cfif listFind("scene,movingHero", coverHero.kind) and len(coverHero.sceneAlias)>
+		<cfset coverStillJson = application.blog.getScenes().getSceneJson(coverHero.sceneAlias, false)>
+	<cfelseif listFind("gradient,animation", coverHero.kind)>
+		<cfset coverStillJson = RendererObj.getPostHeroSceneJson(getPost, 1, coverHero.kind, "held")>
+	</cfif>
+	<cfif not isJSON(coverStillJson)><cfset coverStillJson = ""></cfif>
+	<cfcatch type="any"><cfset coverStillJson = ""></cfcatch>
+</cftry>
+
 <style>
 	.mce-ico.mce-i-fa {
 		display: inline-block;
@@ -137,6 +152,24 @@ are off, and Edit picture on the ribbon opens the real picture in the Upload Ima
 		<div class="k-form-hint">Click the picture to crop, rotate or flip it.</div>
 	</td>
   </tr>
+  <cfif len(coverStillJson)>
+  <cfsilent>
+  <cfset thisContentClass = HtmlUtilsObj.getKendoClass(thisContentClass)>
+  </cfsilent>
+  <tr height="2px">
+	  <td align="left" valign="top" colspan="2" class="border <cfoutput>#thisContentClass#</cfoutput>"></td>
+  </tr>
+  <!--- A still of the hero (2026-11-16, owner). --->
+  <tr valign="top">
+	<td align="right" class="<cfoutput>#thisContentClass#</cfoutput>" style="width: 20%; padding-top: 10px;">Still of the hero</td>
+	<td align="left" class="<cfoutput>#thisContentClass#</cfoutput>" style="padding: 10px 6px;">
+		<div class="hcStillStage"><iframe id="hcStillFrame" title="The hero" src="<cfoutput>#application.baseUrl#</cfoutput>/admin/scenePreview.cfm"></iframe></div>
+		<button id="hcStillButton" class="k-button normalFontWeight" type="button" style="margin: 8px 0 4px 0;"><i class="fontAwesomeIcon fas fa-camera-retro" style="margin-right: 6px;"></i>Use a still of the hero</button>
+		<div class="k-form-hint" id="hcStillStatus"></div>
+		<div class="k-form-hint" id="hcStillHint">Makes the cover from the hero as the preview shows it, without its words.</div>
+	</td>
+  </tr>
+  </cfif>
   <cfsilent>
   <cfset thisContentClass = HtmlUtilsObj.getKendoClass(thisContentClass)>
   </cfsilent>
@@ -169,3 +202,48 @@ are off, and Edit picture on the ribbon opens the real picture in the Upload Ima
   </tr>
 </table>
 </form>
+
+<cfif len(coverStillJson)>
+<style>
+	#heroCoverImageWindow .hcStillStage { width: 100%; max-width: 480px; aspect-ratio: 16 / 9; background: #222; border-radius: 4px; overflow: hidden; }
+	#heroCoverImageWindow .hcStillStage iframe { border: 0; width: 100%; height: 100%; display: block; }
+</style>
+<script src="<cfoutput>#application.baseUrl#/common/js/galaxieHeroStill.js?v=#dateTimeFormat(getFileInfo(expandPath(application.baseUrl & '/common/js/galaxieHeroStill.js')).lastModified, 'yyyymmddHHnnss')#</cfoutput>"></script>
+<script>
+(function () {
+	var BASE = "<cfoutput>#application.baseUrl#</cfoutput>";
+	var CSRF = "<cfoutput>#csrfToken#</cfoutput>";
+	var POST_ID = <cfoutput>#val(URL.optArgs)#</cfoutput>;
+	var HERO_KINDS = { layeredHero: 1, photoHero: 1, vantaHero: 1, gradientHero: 1, videoHero: 1 };
+	var scene = <cfoutput>#replace(replace(coverStillJson, "</", "<\/", "all"), "<!--", "<\!--", "all")#</cfoutput>;
+	var hero = scene && scene.sections && scene.sections[0] && HERO_KINDS[scene.sections[0].kind] ? scene.sections[0] : null;
+	function withBase(v) { return String(v || "").split("{baseUrl}").join(BASE); }
+	if (!hero) { $("#hcStillButton").prop("disabled", true); $("#hcStillHint").text("This hero can't be made into a still. Upload a picture instead."); return; }
+	<!--- An animation or a video is copied as it is at that moment. --->
+	if (hero.kind === "vantaHero" || hero.kind === "videoHero") { $("#hcStillHint").text("Makes the cover from the hero as the preview shows it when you press the button, without its words. Wait for a moment you like."); }
+	<!--- The preview shows the hero only: the scene's first section, with the scene's settings. --->
+	var only = $.extend({}, scene, { sections: [hero] });
+	$("#hcStillFrame").on("load", function () {
+		<!--- Only the hero shows here: no scrolling inside the preview. --->
+		try { this.contentWindow.document.documentElement.style.overflow = "hidden"; } catch (e) {}
+		this.contentWindow.postMessage({ type: "galaxieScenePreview", json: JSON.stringify(only), fontCss: "" }, window.location.origin);
+	});
+	$("#hcStillButton").on("click", function () {
+		var button = $(this).prop("disabled", true);
+		$("#hcStillStatus").text("Making the picture...");
+		galaxieHeroStill.make(hero, { resolve: withBase, frame: document.getElementById("hcStillFrame") }).then(function (blob) {
+			return galaxieHeroStill.saveAsCover({ base: BASE, csrf: CSRF, postId: POST_ID, blob: blob, name: scene.name || "hero" });
+		}).then(function () {
+			$("#hcStillStatus").text("Cover saved.");
+			<!--- The same as Submit after an upload: refresh what shows the cover, then close. --->
+			onHeroCoverImageSubmit();
+		}, function (err) {
+			button.prop("disabled", false);
+			if (err && err.status === 403) { createLoginWindow(); return; }
+			$("#hcStillStatus").text("");
+			kendo.ui.ExtAlertDialog.show({ title: "The still wasn't made", message: $("<div/>").text((err && err.message && !err.status ? err.message : "The picture could not be saved as the cover.") + " You can upload a picture instead.").html(), icon: "k-ext-warning", width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>" });
+		});
+	});
+})();
+</script>
+</cfif>
