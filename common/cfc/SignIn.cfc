@@ -302,6 +302,11 @@
 		</cftry>
 	</cffunction>
 
+	<cffunction name="keyedHash" access="public" returntype="string" output="false" hint="A one-way keyed hash (HMAC-SHA256) with the same key (2026-11-15: two-step recovery codes and remembered devices). A copy of the database alone can't test guesses against it.">
+		<cfargument name="value" type="string" required="true">
+		<cfreturn lCase(hmac(arguments.value, getEncryptionKey(), "HmacSHA256", "utf-8"))>
+	</cffunction>
+
 	<cffunction name="blogId" access="private" returntype="numeric" output="false">
 		<cfreturn application.BlogDbObj.getBlogId()>
 	</cffunction>

@@ -1052,8 +1052,8 @@
 	</cffunction>
 
 	<cffunction name="getTwoStep" access="private" returnType="any" output="false"
-			hint="TwoStep.cfc (two-step sign-in, 2026-11-15), made per request. An application.signIn from before encryptText existed (files uploaded without a reinit) is made again.">
-		<cfif not structKeyExists(getSignIn(), "encryptText")>
+			hint="TwoStep.cfc (two-step sign-in, 2026-11-15), made per request. An application.signIn from before encryptText or keyedHash existed (files uploaded without a reinit) is made again.">
+		<cfif not structKeyExists(getSignIn(), "encryptText") or not structKeyExists(getSignIn(), "keyedHash")>
 			<cfset application.signIn = createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".common.cfc.SignIn" : "common.cfc.SignIn").init()>
 		</cfif>
 		<cfreturn createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".common.cfc.TwoStep" : "common.cfc.TwoStep").init(application.signIn)>
@@ -1213,7 +1213,7 @@
 			<cfif isDefined("form.twoStepCancel")>
 				<cfset getTwoStep().cancelPending()>
 			<cfelseif isDefined("form.twoStepCode") and len(trim(form.twoStepCode)) and not application.Udf.isLoggedIn()>
-				<cfset request.twoStepResult = getTwoStep().finishPending(left(trim(form.twoStepCode), 20))>
+				<cfset request.twoStepResult = getTwoStep().finishPending(left(trim(form.twoStepCode), 20), isDefined("form.twoStepRemember"))>
 				<cfif not request.twoStepResult.success>
 					<cfset createObject("java", "java.lang.Thread").sleep(500)>
 				</cfif>

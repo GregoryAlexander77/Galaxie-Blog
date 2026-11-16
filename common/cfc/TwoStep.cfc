@@ -9,6 +9,11 @@
 	<!--- How long the code step waits after the password. --->
 	<cfset variables.pendingMinutes = 5>
 	<cfset variables.base32Alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567">
+	<!--- Recovery codes (step 2): how many, made when it's turned on. Each is 10 digits and works once. --->
+	<cfset variables.recoveryCount = 10>
+	<!--- "Don't ask again on this device": how long a browser is remembered, and its cookie. --->
+	<cfset variables.deviceDays = 30>
+	<cfset variables.deviceCookie = "galaxieTwoStepDevice">
 
 	<cffunction name="init" access="public" returntype="TwoStep" output="false">
 		<cfargument name="signIn" type="any" required="true" hint="SignIn.cfc: its key encrypts the secrets, and it starts the session.">
@@ -25,10 +30,16 @@
 		<cfreturn getRow(arguments.userId).recordCount gt 0>
 	</cffunction>
 
-	<cffunction name="getStatus" access="public" returntype="struct" output="false" hint="{ on, since } for the user window.">
+	<cffunction name="getStatus" access="public" returntype="struct" output="false" hint="{ on, since, recoveryLeft, devices } for the user window.">
 		<cfargument name="userId" type="numeric" required="true">
 		<cfset var row = getRow(arguments.userId)>
-		<cfreturn { "on": row.recordCount gt 0, "since": row.recordCount and isDate(row.Created) ? dateFormat(row.Created, "mmmm d, yyyy") : "" }>
+		<cfset var status = { "on": row.recordCount gt 0, "since": row.recordCount and isDate(row.Created) ? dateFormat(row.Created, "mmmm d, yyyy") : "", "recoveryLeft": 0, "devices": 0 }>
+		<cfif status.on>
+			<cfset status.recoveryLeft = val(queryExecute("SELECT COUNT(*) AS Total FROM UserRecoveryCode WHERE BlogRef = :blogId AND UserRef = :userId AND Used IS NULL", keys(arguments.userId)).Total)>
+			<cfset status.devices = val(queryExecute("SELECT COUNT(*) AS Total FROM UserTrustedDevice WHERE BlogRef = :blogId AND UserRef = :userId AND Expires > :now",
+				withKeys(arguments.userId, { now = { value = now(), cfsqltype = "cf_sql_timestamp" } })).Total)>
+		</cfif>
+		<cfreturn status>
 	</cffunction>
 
 	<!--- ****************************************************************************************************************
@@ -79,8 +90,9 @@
 				now = { value = now(), cfsqltype = "cf_sql_timestamp" },
 				step = { value = step, cfsqltype = "cf_sql_bigint" } }))>
 		<cfset structDelete(session, "twoStepSetup")>
+		<cfset forgetDevicesFor(userId)>
 		<cflog file="galaxieSignIn" type="information" text="Two-step sign-in turned on by #session.userName#.">
-		<cfreturn { "success": true, "message": "" }>
+		<cfreturn { "success": true, "message": "", "recoveryCodes": makeRecoveryCodes(userId) }>
 	</cffunction>
 
 	<cffunction name="turnOff" access="public" returntype="struct" output="false" hint="The signed-in user turns it off, with a code from their app. { success, message }.">
@@ -94,8 +106,50 @@
 		<cfif not checked.success>
 			<cfreturn checked>
 		</cfif>
-		<cfset queryExecute("DELETE FROM UserTwoStep WHERE BlogRef = :blogId AND UserRef = :userId", keys(userId))>
+		<cfset removeAll(userId)>
 		<cflog file="galaxieSignIn" type="information" text="Two-step sign-in turned off by #session.userName#.">
+		<cfreturn { "success": true, "message": "" }>
+	</cffunction>
+
+	<cffunction name="adminTurnOff" access="public" returntype="struct" output="false" hint="An Administrator turns it off for someone else (a lost phone and no recovery codes). The caller checks the Administrator role. Not for their own user: that takes a code. { success, message }.">
+		<cfargument name="userId" type="numeric" required="true">
+		<cfset var own = currentUserId()>
+		<cfif own lte 0>
+			<cfreturn { "success": false, "message": "Please sign in again." }>
+		</cfif>
+		<cfif arguments.userId eq own>
+			<cfreturn { "success": false, "message": "To turn off your own two-step sign-in, use your User Profile: it asks for a code." }>
+		</cfif>
+		<cfif not isOn(arguments.userId)>
+			<cfreturn { "success": false, "message": "Two-step sign-in is already off for this user." }>
+		</cfif>
+		<cfset removeAll(arguments.userId)>
+		<cflog file="galaxieSignIn" type="warning" text="Two-step sign-in turned off for user #arguments.userId# by #session.userName# (Administrator).">
+		<cfreturn { "success": true, "message": "" }>
+	</cffunction>
+
+	<cffunction name="newRecoveryCodes" access="public" returntype="struct" output="false" hint="The signed-in user replaces their recovery codes, with a code from their app (or a recovery code). The old ones stop working. { success, message, recoveryCodes }.">
+		<cfargument name="code" type="string" required="true">
+		<cfset var userId = currentUserId()>
+		<cfset var checked = {}>
+		<cfif userId lte 0>
+			<cfreturn { "success": false, "message": "Please sign in again." }>
+		</cfif>
+		<cfset checked = checkCode(userId, arguments.code)>
+		<cfif not checked.success>
+			<cfreturn checked>
+		</cfif>
+		<cflog file="galaxieSignIn" type="information" text="New two-step recovery codes made by #session.userName#.">
+		<cfreturn { "success": true, "message": "", "recoveryCodes": makeRecoveryCodes(userId) }>
+	</cffunction>
+
+	<cffunction name="forgetDevices" access="public" returntype="struct" output="false" hint="The signed-in user: every remembered device asks for a code again. { success, message }.">
+		<cfset var userId = currentUserId()>
+		<cfif userId lte 0>
+			<cfreturn { "success": false, "message": "Please sign in again." }>
+		</cfif>
+		<cfset forgetDevicesFor(userId)>
+		<cflog file="galaxieSignIn" type="information" text="Remembered devices forgotten by #session.userName#.">
 		<cfreturn { "success": true, "message": "" }>
 	</cffunction>
 
@@ -106,7 +160,9 @@
 	<cffunction name="needsCode" access="public" returntype="boolean" output="false" hint="After a right password: whether this user also needs a code. Never stops a sign-in if the check itself fails.">
 		<cfargument name="userName" type="string" required="true">
 		<cftry>
-			<cfreturn isOn(val(application.blog.getUserIdByUserName(trim(arguments.userName))))>
+			<cfset local.userId = val(application.blog.getUserIdByUserName(trim(arguments.userName)))>
+			<!--- A browser they asked to remember skips the code (the password was still right). --->
+			<cfreturn isOn(local.userId) and not isRememberedDevice(local.userId)>
 			<cfcatch type="any">
 				<cflog file="galaxieSignIn" type="error" text="Two-step check failed: #cfcatch.message#">
 				<cfreturn false>
@@ -144,6 +200,7 @@
 
 	<cffunction name="finishPending" access="public" returntype="struct" output="false" hint="The code step: the right code signs them in (SignIn.cfc startSession). { success, message }.">
 		<cfargument name="code" type="string" required="true">
+		<cfargument name="remember" type="boolean" required="false" default="false" hint="Don't ask again on this device">
 		<cfset var pending = {}>
 		<cfset var checked = {}>
 		<cfif not isPending()>
@@ -158,6 +215,10 @@
 		<cfset cancelPending()>
 		<cfset variables.signIn.startSession(pending.userName, pending.method)>
 		<cfset session.twoStepPassed = true>
+		<cfif arguments.remember>
+			<cfset rememberDevice(pending.userId)>
+		</cfif>
+		<cflog file="galaxieSignIn" type="information" text="#pending.userName# signed in with a two-step code#structKeyExists(checked, 'recovery') ? ' (a recovery code)' : ''##arguments.remember ? ', this device remembered for ' & variables.deviceDays & ' days' : ''#.">
 		<cfreturn { "success": true, "message": "" }>
 	</cffunction>
 
@@ -183,11 +244,19 @@
 			<cflog file="galaxieSignIn" type="error" text="Two-step secret for user #arguments.userId# can't be read (was blog.ini.cfm replaced?).">
 			<cfreturn { "success": false, "paused": false, "message": "The code can't be checked on this server. Ask an administrator for help." }>
 		</cfif>
-		<cfset step = matchingStep(secret, arguments.code, val(row.LastUsedStep))>
-		<cfif step gt 0>
-			<cfset queryExecute("UPDATE UserTwoStep SET LastUsedStep = :step, WrongCount = 0, PausedUntil = NULL WHERE BlogRef = :blogId AND UserRef = :userId",
-				withKeys(arguments.userId, { step = { value = step, cfsqltype = "cf_sql_bigint" } }))>
-			<cfreturn { "success": true, "paused": false, "message": "" }>
+		<!--- 10 digits: a recovery code, which works once. Otherwise a code from the app. --->
+		<cfif len(reReplace(arguments.code, "[^0-9]", "", "all")) eq 10>
+			<cfif useRecoveryCode(arguments.userId, reReplace(arguments.code, "[^0-9]", "", "all"))>
+				<cfset queryExecute("UPDATE UserTwoStep SET WrongCount = 0, PausedUntil = NULL WHERE BlogRef = :blogId AND UserRef = :userId", keys(arguments.userId))>
+				<cfreturn { "success": true, "paused": false, "recovery": true, "message": "" }>
+			</cfif>
+		<cfelse>
+			<cfset step = matchingStep(secret, arguments.code, val(row.LastUsedStep))>
+			<cfif step gt 0>
+				<cfset queryExecute("UPDATE UserTwoStep SET LastUsedStep = :step, WrongCount = 0, PausedUntil = NULL WHERE BlogRef = :blogId AND UserRef = :userId",
+					withKeys(arguments.userId, { step = { value = step, cfsqltype = "cf_sql_bigint" } }))>
+				<cfreturn { "success": true, "paused": false, "message": "" }>
+			</cfif>
 		</cfif>
 		<cfset wrong = val(row.WrongCount) + 1>
 		<cfif wrong gte variables.maxWrong>
@@ -261,6 +330,106 @@
 	</cffunction>
 
 	<!--- ****************************************************************************************************************
+		Recovery codes and remembered devices (step 2). Both are kept only as keyed hashes (SignIn.cfc keyedHash).
+	***************************************************************************************************************** --->
+
+	<cffunction name="makeRecoveryCodes" access="private" returntype="array" output="false" hint="Replaces the user's recovery codes with new ones and returns them as shown to the user (12345-67890). They're never shown again.">
+		<cfargument name="userId" type="numeric" required="true">
+		<cfset var random = createObject("java", "java.security.SecureRandom").init()>
+		<cfset var codes = []>
+		<cfset var digits = "">
+		<cfset var i = 0>
+		<cfset queryExecute("DELETE FROM UserRecoveryCode WHERE BlogRef = :blogId AND UserRef = :userId", keys(arguments.userId))>
+		<cfloop from="1" to="#variables.recoveryCount#" index="i">
+			<cfset digits = numberFormat(random.nextInt(javacast("int", 100000)), "00000") & numberFormat(random.nextInt(javacast("int", 100000)), "00000")>
+			<cfset queryExecute("INSERT INTO UserRecoveryCode (BlogRef, UserRef, CodeHash, Created) VALUES (:blogId, :userId, :codeHash, :now)",
+				withKeys(arguments.userId, {
+					codeHash = { value = recoveryHash(arguments.userId, digits), cfsqltype = "cf_sql_varchar" },
+					now = { value = now(), cfsqltype = "cf_sql_timestamp" } }))>
+			<cfset arrayAppend(codes, left(digits, 5) & "-" & right(digits, 5))>
+		</cfloop>
+		<cfreturn codes>
+	</cffunction>
+
+	<cffunction name="useRecoveryCode" access="private" returntype="boolean" output="false" hint="Uses up one recovery code, if it's one of theirs and not used yet.">
+		<cfargument name="userId" type="numeric" required="true">
+		<cfargument name="digits" type="string" required="true">
+		<cfset var found = queryExecute("SELECT UserRecoveryCodeId FROM UserRecoveryCode WHERE BlogRef = :blogId AND UserRef = :userId AND CodeHash = :codeHash AND Used IS NULL",
+			withKeys(arguments.userId, { codeHash = { value = recoveryHash(arguments.userId, arguments.digits), cfsqltype = "cf_sql_varchar" } }))>
+		<cfset var remaining = 0>
+		<cfif not found.recordCount>
+			<cfreturn false>
+		</cfif>
+		<cfset queryExecute("UPDATE UserRecoveryCode SET Used = :now WHERE UserRecoveryCodeId = :id",
+			{ now = { value = now(), cfsqltype = "cf_sql_timestamp" }, id = { value = found.UserRecoveryCodeId, cfsqltype = "cf_sql_integer" } })>
+		<cfset remaining = val(queryExecute("SELECT COUNT(*) AS Total FROM UserRecoveryCode WHERE BlogRef = :blogId AND UserRef = :userId AND Used IS NULL", keys(arguments.userId)).Total)>
+		<cflog file="galaxieSignIn" type="warning" text="Two-step recovery code used: user #arguments.userId#, #remaining# left, #cgi.remote_addr#.">
+		<cfreturn true>
+	</cffunction>
+
+	<cffunction name="recoveryHash" access="private" returntype="string" output="false">
+		<cfargument name="userId" type="numeric" required="true">
+		<cfargument name="digits" type="string" required="true">
+		<cfreturn variables.signIn.keyedHash("recovery:" & application.BlogDbObj.getBlogId() & ":" & arguments.userId & ":" & arguments.digits)>
+	</cffunction>
+
+	<cffunction name="rememberDevice" access="private" returntype="void" output="false" hint="Don't ask again on this device: a random token in a cookie, its hash in UserTrustedDevice. The path ends in a slash: baseUrl is empty for a blog at the root, and a cookie with no path only goes back to the folder that set it.">
+		<cfargument name="userId" type="numeric" required="true">
+		<!--- 256 random bits as 64 hex characters (an AES key is 128 bits on Adobe and 256 on Lucee, so two, cut to 64). --->
+		<cfset var token = left(lCase(binaryEncode(binaryDecode(generateSecretKey("AES"), "base64"), "hex") & binaryEncode(binaryDecode(generateSecretKey("AES"), "base64"), "hex")), 64)>
+		<cfset queryExecute("INSERT INTO UserTrustedDevice (BlogRef, UserRef, TokenHash, Browser, Created, LastUsed, Expires) VALUES (:blogId, :userId, :tokenHash, :browser, :now, :now, :expires)",
+			withKeys(arguments.userId, {
+				tokenHash = { value = deviceHash(token), cfsqltype = "cf_sql_varchar" },
+				browser = { value = left(cgi.http_user_agent, 255), cfsqltype = "cf_sql_varchar" },
+				now = { value = now(), cfsqltype = "cf_sql_timestamp" },
+				expires = { value = dateAdd("d", variables.deviceDays, now()), cfsqltype = "cf_sql_timestamp" } }))>
+		<cfset cookie[variables.deviceCookie] = { value = token, path = application.baseUrl & "/", expires = variables.deviceDays, httpOnly = true, secure = isHttps() }>
+	</cffunction>
+
+	<cffunction name="isRememberedDevice" access="private" returntype="boolean" output="false" hint="Whether this browser's cookie is one of this user's remembered devices and hasn't run out.">
+		<cfargument name="userId" type="numeric" required="true">
+		<cfset var token = structKeyExists(cookie, variables.deviceCookie) ? cookie[variables.deviceCookie] : "">
+		<cfset var found = "">
+		<cfif not reFind("^[0-9a-f]{64}$", token)>
+			<cfreturn false>
+		</cfif>
+		<cfset found = queryExecute("SELECT UserTrustedDeviceId FROM UserTrustedDevice WHERE BlogRef = :blogId AND UserRef = :userId AND TokenHash = :tokenHash AND Expires > :now",
+			withKeys(arguments.userId, {
+				tokenHash = { value = deviceHash(token), cfsqltype = "cf_sql_varchar" },
+				now = { value = now(), cfsqltype = "cf_sql_timestamp" } }))>
+		<cfif not found.recordCount>
+			<cfreturn false>
+		</cfif>
+		<cfset queryExecute("UPDATE UserTrustedDevice SET LastUsed = :now WHERE UserTrustedDeviceId = :id",
+			{ now = { value = now(), cfsqltype = "cf_sql_timestamp" }, id = { value = found.UserTrustedDeviceId, cfsqltype = "cf_sql_integer" } })>
+		<cfreturn true>
+	</cffunction>
+
+	<cffunction name="deviceHash" access="private" returntype="string" output="false">
+		<cfargument name="token" type="string" required="true">
+		<cfreturn variables.signIn.keyedHash("device:" & application.BlogDbObj.getBlogId() & ":" & arguments.token)>
+	</cffunction>
+
+	<cffunction name="forgetDevicesFor" access="private" returntype="void" output="false" hint="Every remembered device of this user asks for a code again, and this browser's cookie goes.">
+		<cfargument name="userId" type="numeric" required="true">
+		<cfset queryExecute("DELETE FROM UserTrustedDevice WHERE BlogRef = :blogId AND UserRef = :userId", keys(arguments.userId))>
+		<cfif structKeyExists(cookie, variables.deviceCookie)>
+			<cfset cookie[variables.deviceCookie] = { value = "", path = application.baseUrl & "/", expires = "now" }>
+		</cfif>
+	</cffunction>
+
+	<cffunction name="removeAll" access="private" returntype="void" output="false" hint="Turns it off: the secret, the recovery codes and the remembered devices.">
+		<cfargument name="userId" type="numeric" required="true">
+		<cfset queryExecute("DELETE FROM UserTwoStep WHERE BlogRef = :blogId AND UserRef = :userId", keys(arguments.userId))>
+		<cfset queryExecute("DELETE FROM UserRecoveryCode WHERE BlogRef = :blogId AND UserRef = :userId", keys(arguments.userId))>
+		<cfset queryExecute("DELETE FROM UserTrustedDevice WHERE BlogRef = :blogId AND UserRef = :userId", keys(arguments.userId))>
+	</cffunction>
+
+	<cffunction name="isHttps" access="private" returntype="boolean" output="false">
+		<cfreturn cgi.https eq "on" or cgi.server_port_secure eq 1 or (structKeyExists(cgi, "http_x_forwarded_proto") and cgi.http_x_forwarded_proto eq "https")>
+	</cffunction>
+
+	<!--- ****************************************************************************************************************
 		The pieces
 	***************************************************************************************************************** --->
 
@@ -324,11 +493,12 @@
 
 	<cffunction name="ensureTables" access="private" returntype="void" output="false" hint="Creates UserTwoStep the first time it's needed, once per application start.">
 		<cfset var updater = "">
-		<cfif structKeyExists(application, "twoStepTablesReady")>
+		<!--- _2: step 2's tables, so a blog that already made UserTwoStep makes them too without a restart. --->
+		<cfif structKeyExists(application, "twoStepTablesReady_2")>
 			<cfreturn>
 		</cfif>
 		<cflock name="galaxieTwoStepTables_#application.applicationName#" type="exclusive" timeout="30">
-			<cfif not structKeyExists(application, "twoStepTablesReady")>
+			<cfif not structKeyExists(application, "twoStepTablesReady_2")>
 				<cfset updater = createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".common.cfc.DatabaseUpdater" : "common.cfc.DatabaseUpdater").init(application.rootDirectoryPath, application.blogIniPath)>
 				<cfif not len(application.databaseType ?: "")>
 					<cfset application.databaseType = getProfileString(application.blogIniPath, "default", "databaseType")>
@@ -338,7 +508,17 @@
 					mySql: "CREATE TABLE UserTwoStep (UserTwoStepId INT NOT NULL AUTO_INCREMENT PRIMARY KEY, BlogRef INT NOT NULL, UserRef INT NOT NULL, Secret VARCHAR(500) NOT NULL, Created DATETIME NOT NULL, LastUsedStep BIGINT NULL, WrongCount INT NULL, PausedUntil DATETIME NULL) DEFAULT CHARSET=utf8mb4",
 					postgre: "CREATE TABLE UserTwoStep (UserTwoStepId SERIAL PRIMARY KEY, BlogRef INT NOT NULL, UserRef INT NOT NULL, Secret VARCHAR(500) NOT NULL, Created TIMESTAMP NOT NULL, LastUsedStep BIGINT NULL, WrongCount INT NULL, PausedUntil TIMESTAMP NULL)"
 				})>
-				<cfset application.twoStepTablesReady = true>
+				<cfset updater.createTableIfMissing("UserRecoveryCode", {
+					sqlServer: "CREATE TABLE UserRecoveryCode (UserRecoveryCodeId INT IDENTITY(1,1) NOT NULL PRIMARY KEY, BlogRef INT NOT NULL, UserRef INT NOT NULL, CodeHash NVARCHAR(128) NOT NULL, Created DATETIME NOT NULL, Used DATETIME NULL)",
+					mySql: "CREATE TABLE UserRecoveryCode (UserRecoveryCodeId INT NOT NULL AUTO_INCREMENT PRIMARY KEY, BlogRef INT NOT NULL, UserRef INT NOT NULL, CodeHash VARCHAR(128) NOT NULL, Created DATETIME NOT NULL, Used DATETIME NULL) DEFAULT CHARSET=utf8mb4",
+					postgre: "CREATE TABLE UserRecoveryCode (UserRecoveryCodeId SERIAL PRIMARY KEY, BlogRef INT NOT NULL, UserRef INT NOT NULL, CodeHash VARCHAR(128) NOT NULL, Created TIMESTAMP NOT NULL, Used TIMESTAMP NULL)"
+				})>
+				<cfset updater.createTableIfMissing("UserTrustedDevice", {
+					sqlServer: "CREATE TABLE UserTrustedDevice (UserTrustedDeviceId INT IDENTITY(1,1) NOT NULL PRIMARY KEY, BlogRef INT NOT NULL, UserRef INT NOT NULL, TokenHash NVARCHAR(128) NOT NULL, Browser NVARCHAR(255) NULL, Created DATETIME NOT NULL, LastUsed DATETIME NULL, Expires DATETIME NOT NULL)",
+					mySql: "CREATE TABLE UserTrustedDevice (UserTrustedDeviceId INT NOT NULL AUTO_INCREMENT PRIMARY KEY, BlogRef INT NOT NULL, UserRef INT NOT NULL, TokenHash VARCHAR(128) NOT NULL, Browser VARCHAR(255) NULL, Created DATETIME NOT NULL, LastUsed DATETIME NULL, Expires DATETIME NOT NULL) DEFAULT CHARSET=utf8mb4",
+					postgre: "CREATE TABLE UserTrustedDevice (UserTrustedDeviceId SERIAL PRIMARY KEY, BlogRef INT NOT NULL, UserRef INT NOT NULL, TokenHash VARCHAR(128) NOT NULL, Browser VARCHAR(255) NULL, Created TIMESTAMP NOT NULL, LastUsed TIMESTAMP NULL, Expires TIMESTAMP NOT NULL)"
+				})>
+				<cfset application.twoStepTablesReady_2 = true>
 			</cfif>
 		</cflock>
 	</cffunction>

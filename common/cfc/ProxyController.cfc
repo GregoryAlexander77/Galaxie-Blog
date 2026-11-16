@@ -199,7 +199,7 @@
 	***************************************************************************************************************** --->
 
 	<cffunction name="twoStepObj" access="private" returntype="any" output="false" hint="TwoStep.cfc, with an application.signIn that has encryptText (made again when the files were uploaded without a reinit).">
-		<cfif not structKeyExists(application, "signIn") or not structKeyExists(application.signIn, "encryptText")>
+		<cfif not structKeyExists(application, "signIn") or not structKeyExists(application.signIn, "encryptText") or not structKeyExists(application.signIn, "keyedHash")>
 			<cfset application.signIn = createObject("component", "SignIn").init()>
 		</cfif>
 		<cfreturn createObject("component", "TwoStep").init(application.signIn)>
@@ -208,11 +208,12 @@
 	<cffunction name="ajaxTwoStepCode" access="remote" returnformat="json" output="false" hint="The sign-in window's code step: the right code signs them in. { success, message, signInAgain }.">
 		<cfargument name="csrfToken" required="false" default="">
 		<cfargument name="code" required="false" default="">
+		<cfargument name="remember" required="false" default="false" hint="Don't ask again on this device">
 		<cfset var result = {}>
 		<cfif not verifyCsrfToken(arguments.csrfToken)>
 			<cfset result = { "success": false, "message": "Please sign in again.", "signInAgain": true }>
 		<cfelse>
-			<cfset result = twoStepObj().finishPending(left(trim(arguments.code), 20))>
+			<cfset result = twoStepObj().finishPending(left(trim(arguments.code), 20), isBoolean(arguments.remember) and arguments.remember)>
 			<cfif result.success>
 				<!--- The new session's token, as after a password sign-in. --->
 				<cfset csrfGenerateToken("admin", false)>
@@ -261,6 +262,40 @@
 		<cfset var result = { "success": false, "message": "Please sign in again." }>
 		<cfif cgi.request_method eq "POST" and application.Udf.isLoggedIn() and verifyCsrfToken(arguments.csrfToken)>
 			<cfset result = twoStepObj().turnOff(left(trim(arguments.code), 20))>
+		</cfif>
+		<cfif application.serverProduct eq 'Lucee'><cfreturn result><cfelse><cfreturn serializeJSON(result)></cfif>
+	</cffunction>
+
+	<cffunction name="twoStepNewRecoveryCodes" access="remote" returnformat="json" output="false" hint="The user window: new recovery codes, with a code from the app. { success, message, recoveryCodes }.">
+		<cfargument name="csrfToken" required="false" default="">
+		<cfargument name="code" required="false" default="">
+		<cfset var result = { "success": false, "message": "Please sign in again." }>
+		<cfif cgi.request_method eq "POST" and application.Udf.isLoggedIn() and verifyCsrfToken(arguments.csrfToken)>
+			<cfset result = twoStepObj().newRecoveryCodes(left(trim(arguments.code), 20))>
+		</cfif>
+		<cfheader name="Cache-Control" value="no-store">
+		<cfif application.serverProduct eq 'Lucee'><cfreturn result><cfelse><cfreturn serializeJSON(result)></cfif>
+	</cffunction>
+
+	<cffunction name="twoStepForgetDevices" access="remote" returnformat="json" output="false" hint="The user window: every remembered device asks for a code again. { success, message }.">
+		<cfargument name="csrfToken" required="false" default="">
+		<cfset var result = { "success": false, "message": "Please sign in again." }>
+		<cfif cgi.request_method eq "POST" and application.Udf.isLoggedIn() and verifyCsrfToken(arguments.csrfToken)>
+			<cfset result = twoStepObj().forgetDevices()>
+		</cfif>
+		<cfif application.serverProduct eq 'Lucee'><cfreturn result><cfelse><cfreturn serializeJSON(result)></cfif>
+	</cffunction>
+
+	<cffunction name="twoStepAdminTurnOff" access="remote" returnformat="json" output="false" hint="Another user's window: an Administrator turns off that user's two-step sign-in (a lost phone). { success, message }.">
+		<cfargument name="csrfToken" required="false" default="">
+		<cfargument name="userId" required="false" default="0">
+		<cfset var result = { "success": false, "message": "Please sign in again." }>
+		<cfif cgi.request_method eq "POST" and application.Udf.isLoggedIn() and verifyCsrfToken(arguments.csrfToken)>
+			<cfif isSignInAdministrator()>
+				<cfset result = twoStepObj().adminTurnOff(val(arguments.userId))>
+			<cfelse>
+				<cfset result.message = "Only an Administrator can turn off someone else's two-step sign-in.">
+			</cfif>
 		</cfif>
 		<cfif application.serverProduct eq 'Lucee'><cfreturn result><cfelse><cfreturn serializeJSON(result)></cfif>
 	</cffunction>

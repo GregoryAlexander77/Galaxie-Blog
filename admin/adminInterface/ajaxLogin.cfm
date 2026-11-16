@@ -78,13 +78,15 @@
 	<table id="twoStepTable" align="center" class="k-content adminBlocks" width="100%" cellpadding="5" cellspacing="0" border="0" style="table-layout: fixed; display: none;">
 	<colgroup><col style="width: 20%"><col></colgroup>
 	  <tr>
-		<td colspan="2" class="#blockClass#">Open the authenticator app on your phone and type in the 6-digit code it shows for this blog.</td>
+		<td colspan="2" class="#blockClass#">Open the authenticator app on your phone and type in the 6-digit code it shows for this blog.
+			Lost your phone? Type in one of your recovery codes instead.</td>
 	  </tr>
 	  <tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
 	  <tr>
 		<td class="#blockClass#" align="right"><label for="twoStepCode">Code:</label></td>
 		<td class="#blockClass#">
-			<input type="text" id="twoStepCode" name="twoStepCode" value="" class="k-textbox" style="width: 150px; letter-spacing: 2px;" inputmode="numeric" autocomplete="one-time-code" maxlength="10" />
+			<input type="text" id="twoStepCode" name="twoStepCode" value="" class="k-textbox" style="width: 150px; letter-spacing: 2px;" inputmode="numeric" autocomplete="one-time-code" maxlength="12" />
+			<div style="margin-top: 6px;"><label><input type="checkbox" id="twoStepRemember" /> Don't ask again on this device for 30 days</label></div>
 			<div id="twoStepMessage" style="margin-top: 6px; font-weight: bold;"></div>
 		</td>
 	  </tr>
@@ -189,7 +191,7 @@
 			$("#twoStepButton").prop("disabled", true);
 			jQuery.ajax({
 				type: "post", url: "<cfoutput>#application.baseUrl#</cfoutput>/common/cfc/ProxyController.cfc?method=ajaxTwoStepCode",
-				data: { csrfToken: $("#csrfToken").val(), code: code }, dataType: "json",
+				data: { csrfToken: $("#csrfToken").val(), code: code, remember: $("#twoStepRemember").is(":checked") }, dataType: "json",
 				success: function (r) {
 					$("#twoStepButton").prop("disabled", false);
 					if (typeof r === "string") { try { r = JSON.parse(r); } catch (e) { r = {}; } }
