@@ -88,7 +88,9 @@ starts when something on the page shows comments (common/js/galaxieLiveComments.
 </cfif>
 
 <!--- Member accounts (2026-10-15): "Sign in" in the menu, and the page an emailed sign-in link opens. Only when the owner has turned them on in Blog Options. See common/js/members.js. --->
-<cfif structKeyExists(application, "members") and application.members.isEnabled()>
+<!--- Not on the admin pages (owner 11-16): members can't use the admin site, and a member signing in from its sign-in page came
+back to that page, signed in as a member with their picture in the menu. --->
+<cfif structKeyExists(application, "members") and application.members.isEnabled() and left(cgi.script_name, len(application.baseUrl & "/admin/")) neq application.baseUrl & "/admin/">
 <script type="<cfoutput>#scriptTypeString#</cfoutput>">
 	galaxieLoader.members(function() {
 		galaxieMembers.init({ baseUrl: '<cfoutput>#application.baseUrl#</cfoutput>', blogTitle: <cfoutput>#serializeJson(application.BlogDbObj.getBlogTitle())#</cfoutput> });

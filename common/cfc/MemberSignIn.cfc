@@ -552,10 +552,12 @@
 	<cfreturn left(reReplace(name, "[\r\n<>]", "", "all"), 125)>
 </cffunction>
 
-<cffunction name="safeReturnUrl" access="private" returntype="string" output="false" hint="The page to come back to: only a page on this blog, else the home page.">
+<cffunction name="safeReturnUrl" access="private" returntype="string" output="false" hint="The page to come back to: only a page on this blog, and not the admin site, else the home page.">
 	<cfargument name="returnUrl" type="string" required="true">
 	<cfset var target = listFirst(trim(arguments.returnUrl), "##")>
-	<cfif not len(target) or left(target, len(application.blogHostUrl) + 1) neq application.blogHostUrl & "/" or reFind("[\r\n<>""]", target)>
+	<!--- Not the admin site (owner 11-16): a member coming back to its sign-in page looked like they'd been sent to the admin. --->
+	<cfif not len(target) or left(target, len(application.blogHostUrl) + 1) neq application.blogHostUrl & "/" or reFind("[\r\n<>""]", target)
+		or reFindNoCase("^/admin([/?]|$)", mid(target, len(application.blogHostUrl) + 1, len(target)))>
 		<cfreturn application.blogHostUrl & "/">
 	</cfif>
 	<cfreturn target>

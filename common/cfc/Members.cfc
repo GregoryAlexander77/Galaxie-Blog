@@ -1818,7 +1818,9 @@
 	<cfset var base = application.blogHostUrl & "/">
 	<cfset var target = trim(arguments.returnUrl)>
 	<!--- Only a page on this blog; anything else (or nothing) goes to the home page. --->
-	<cfif not len(target) or left(target, len(application.blogHostUrl)) neq application.blogHostUrl or reFind("[\r\n<>""]", target)>
+	<!--- Not the admin site either (owner 11-16): members can't use it. --->
+	<cfif not len(target) or left(target, len(application.blogHostUrl)) neq application.blogHostUrl or reFind("[\r\n<>""]", target)
+		or reFindNoCase("^/admin([/?##]|$)", mid(target, len(application.blogHostUrl) + 1, len(target)))>
 		<cfset target = base>
 	</cfif>
 	<!--- Drop an old sign-in or booking-return parameter, and anything after a ##. --->
