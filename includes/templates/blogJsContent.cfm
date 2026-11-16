@@ -696,7 +696,8 @@
 				// This window handles user and profile updates as well as adding new users. If the otherArgs is 'addUser', we will insert data. Otherwise, the optArgs should be the numeric User.UserId.
 				if (otherArgs == 'addUser'){
 					var windowTitle = "Add User";
-				} else if (otherArgs == 'editProfile'){
+				// No user id (createAdminInterfaceWindow(7), the User Profile icon and links): it's the person's own profile (owner 11-16).
+				} else if (otherArgs == 'editProfile' || optArgs === undefined || optArgs === null || optArgs === '' || isNaN(optArgs)){
 					var windowTitle = "User Profile";
 				} else {
 				 	var windowTitle = "Edit User";
