@@ -71,7 +71,7 @@ createAdminInterfaceWindow(127, 'google') opens at a panel: the key is the panel
 	<tr>
 		<td class="#blockClass#" align="right"><label for="sioTwoStepRequire">Require it for:</label></td>
 		<td class="#blockClass#">
-			<select id="sioTwoStepRequire" style="width: 330px;">
+			<select id="sioTwoStepRequire" style="width: 85%;">
 				<option value="nobody">Nobody: each person chooses</option>
 				<option value="administrators">Administrators</option>
 				<option value="everyone">Everyone who signs in with a password</option>
@@ -84,7 +84,7 @@ createAdminInterfaceWindow(127, 'google') opens at a panel: the key is the panel
 	<tr>
 		<td class="#blockClass#" align="right"><label for="sioTwoStepDays">Remember a device:</label></td>
 		<td class="#blockClass#">
-			<select id="sioTwoStepDays" style="width: 330px;">
+			<select id="sioTwoStepDays" style="width: 85%;">
 				<option value="0">Never: always ask for the code</option>
 				<option value="7">For 7 days</option>
 				<option value="30">For 30 days</option>
