@@ -1274,6 +1274,14 @@ window (enclosureImageEditor.cfm galaxieOpenMovingHero). --->
 	<cfinclude template="../../admin/adminInterface/postHeroStyle.cfm">
 </cfcase>
 
+<!--- 128 Notification Log (2026-11-16, owner: useful when debugging): every notification sent in the last 90 days (NotificationLog.cfc). Read-only. --->
+<cfcase value=128>
+	<cfif application.kendoCommercial>
+		<cfinclude template="../grids/kendo/notificationLog.cfm">
+	<cfelse>
+		<cfinclude template="../grids/jsGrid/notificationLog.cfm">
+	</cfif>
+</cfcase>
 <!--- 118 Email Log (2026-10-31, owner): what the blog sent in the last 90 days (EmailLog.cfc). Read-only. --->
 <cfcase value=118>
 	<cfif application.kendoCommercial>

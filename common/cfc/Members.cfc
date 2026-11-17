@@ -182,6 +182,8 @@
 		<cfset entitySave(entity)>
 	</cftransaction>
 	<cfset startSession(entity)>
+	<!--- members.js says "You're signed in" on the page the emailed link opens: the Notification Log (2026-11-16). --->
+	<cftry><cfset application.blog.getNotificationLog().addForMember(valueOrEmpty(entity.getName()), valueOrEmpty(entity.getEmail()), { "kind": "signedIn" })><cfcatch type="any"></cfcatch></cftry>
 	<cfif arguments.remember>
 		<cfset setRememberCookie(entity.getMemberId(), arguments.userAgent)>
 	</cfif>
@@ -307,6 +309,7 @@
 	<!--- "You're signed in" on the page they come back to (2026-11-16, owner): memberStatus says it once. Not for a device that was
 	kept signed in (readRememberCookie): only when they've just signed in. The emailed link's page says it itself (members.js). --->
 	<cfset session.galaxieMemberWelcome = true>
+	<cftry><cfset application.blog.getNotificationLog().addForMember(valueOrEmpty(entity.getName()), valueOrEmpty(entity.getEmail()), { "kind": "signedIn" })><cfcatch type="any"></cfcatch></cftry>
 	<cfif arguments.remember>
 		<cfset setRememberCookie(entity.getMemberId(), arguments.userAgent)>
 	</cfif>
@@ -1819,6 +1822,8 @@
 		<cfset member = findMemberByEmail(arguments.email)>
 		<cfif isStruct(member) and (member.status ?: "active") neq "blocked">
 			<cfset application.blog.getPulse().touch("member:" & member.memberId, arguments.data)>
+			<!--- The Notification Log (window 128, 2026-11-16, owner). --->
+			<cfset application.blog.getNotificationLog().addForMember(member.name ?: "", member.email ?: "", arguments.data)>
 		</cfif>
 		<cfcatch type="any"></cfcatch>
 	</cftry>

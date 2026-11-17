@@ -1999,6 +1999,8 @@
 		<cftry>
 			<cfif arguments.evenForAdmins or not application.Udf.isLoggedIn()>
 				<cfset getPulse().touch("admin:activity", arguments.data)>
+				<!--- The Notification Log (window 128, 2026-11-16, owner). --->
+				<cfset getNotificationLog().addForAdmins(arguments.data)>
 			</cfif>
 			<cfcatch type="any"></cfcatch>
 		</cftry>
@@ -2029,6 +2031,17 @@
 			</cflock>
 		</cfif>
 		<cfreturn variables.emailLogObj>
+	</cffunction>
+
+	<cffunction name="getNotificationLog" access="public" returnType="any" output="false" hint="The notification log (common/cfc/NotificationLog.cfc, 2026-11-16): every notification sent, written by adminActivity and Members.cfc. Created on first use and kept for the life of the application.">
+		<cfif not structKeyExists(variables, "notificationLogObj")>
+			<cflock name="galaxieNotificationLogCreate_#application.applicationName#" type="exclusive" timeout="10">
+				<cfif not structKeyExists(variables, "notificationLogObj")>
+					<cfset variables.notificationLogObj = createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".common.cfc.NotificationLog" : "common.cfc.NotificationLog")>
+				</cfif>
+			</cflock>
+		</cfif>
+		<cfreturn variables.notificationLogObj>
 	</cffunction>
 
 	<cffunction name="getAdminNotes" access="public" returnType="any" output="false" hint="Private admin notes on posts, products, orders and the like (common/cfc/AdminNotes.cfc, 2026-10-22), created on first use, like getScenes.">

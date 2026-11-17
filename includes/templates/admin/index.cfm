@@ -287,6 +287,14 @@ The icon is a placeholder (a copy of settings.gif) until the owner makes one. --
 	<cfset linkList = listAppend(linkList, "javascript:createAdminInterfaceWindow(118);")>
 	<cfset imageList = listAppend(imageList, "/images/icons/emailLog.gif")>
 </cfif>
+<!--- Notification Log (2026-11-16, owner): every notification sent, for debugging. The same rights as the Email Log (EditUser).
+Icon: userLog.gif for now, until the owner picks one. --->
+<cfif listFindNoCase(currentUserCapabilityList, 'EditUser') gt 0>
+	<cfset iconList = listAppend(iconList, 'NotificationLog')>
+	<cfset titleList = listAppend(titleList, 'Notification Log')>
+	<cfset linkList = listAppend(linkList, "javascript:createAdminInterfaceWindow(128);")>
+	<cfset imageList = listAppend(imageList, "/images/icons/userLog.gif")>
+</cfif>
 <cfif listFindNoCase(currentUserCapabilityList, 'EditUser') gt 0>
 	<!--- Ban Visitors by IP address or HTTP User-Agent string --->
 	<cfset iconList = listAppend(iconList, 'BanVisitors')>
@@ -529,7 +537,7 @@ was opened at a window from a link (?open=, 2026-10-22): the prompt would cover 
 						<!--- Tools (owner, 2026-10-20): the upkeep that isn't a setting, out of Posts and Settings. --->
 						{ key: "tools", name: "Tools", image: "/images/icons/tools.gif", what: "Import, refresh and other upkeep", icons: "ImportData,RefreshSite,ReloadOrm" },
 						<!--- Logs last (owner, 2026-10-20): Up next brings forward new errors and This week the visitors, so it is opened least. --->
-						{ key: "logs", name: "Logs", image: "/images/icons/adminLog.gif", what: "What happened on the site", icons: "ErrorLog,EmailLog,AdminLog,MemberLog,VisitorLog,TrafficSources,reactionLog,SearchQuery" }
+						{ key: "logs", name: "Logs", image: "/images/icons/adminLog.gif", what: "What happened on the site", icons: "ErrorLog,EmailLog,NotificationLog,AdminLog,MemberLog,VisitorLog,TrafficSources,reactionLog,SearchQuery" }
 					]>
 					<!--- Up next (owner, 2026-10-20): three tiles. What goes in each spot is chosen in Blog Options, Admin Home (2026-11-11,
 					owner): Create Post, Edit Posts, Create Page, or a suggestion (AdminHome.cfc getSuggestions, most important first, each

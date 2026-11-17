@@ -4650,6 +4650,50 @@
 		], "Email Log"), "email-log-" & dateFormat(now(), "yyyy-mm-dd") & ".xlsx")>
 	</cffunction>
 
+	<cffunction name="getNotificationLogForGrid" access="remote" returnformat="json" output="false"
+			hint="The Notification Log window (128, 2026-11-16, owner): every notification sent in the last 90 days, newest first (NotificationLog.cfc). The grids filter and sort it in the browser. jsGrid gets { data: [...] }, Kendo the array.">
+		<cfargument name="csrfToken" default="" required="true">
+		<cfargument name="gridType" required="false" default="kendo">
+		<cfset var rows = []>
+		<cfset var row = "">
+		<cfset var response = "">
+		<cfif (not isdefined("arguments.csrfToken")) or (not verifyCsrfToken(arguments.csrfToken))>
+			<cfset response = "Invalid token">
+			<cfif application.serverProduct eq 'Lucee'><cfreturn response><cfelse><cfreturn serializeJSON(response)></cfif>
+		</cfif>
+		<!--- The same rights as the Email Log: the rows hold subscribers', commenters' and members' names and addresses. --->
+		<cfset secureFunction('EditUser')>
+		<cfset rows = application.blog.getNotificationLog().getRows()>
+		<cfloop array="#rows#" index="row">
+			<cfset row["Sent"] = dateTimeFormat(row["Sent"], "yyyy-mm-dd'T'HH:nn:ss")>
+		</cfloop>
+		<cfset response = arguments.gridType eq "jsGrid" ? { "data": rows } : rows>
+		<cfif application.serverProduct eq 'Lucee'><cfreturn response><cfelse><cfreturn serializeJSON(response)></cfif>
+	</cffunction>
+
+	<cffunction name="exportNotificationLog" access="remote" returnformat="plain" output="false"
+			hint="The Notification Log as an Excel file (2026-11-16, owner): the same rows as the window. ExcelExport.cfc.">
+		<cfargument name="csrfToken" default="" required="true">
+		<cfset var exporter = "">
+		<cfif (not isdefined("arguments.csrfToken")) or (not verifyCsrfToken(arguments.csrfToken))>
+			<cfheader statuscode="403">
+			<cfreturn "Invalid token">
+		</cfif>
+		<cfset secureFunction('EditUser')>
+		<cfset exporter = createObject("component", "ExcelExport")>
+		<cfset exporter.send(exporter.build(application.blog.getNotificationLog().getRows(), [
+			{ field: "Sent", title: "Sent", type: "date" },
+			{ field: "Audience", title: "For", width: 10 },
+			{ field: "SentTo", title: "Sent to", width: 36 },
+			{ field: "Kind", title: "Kind", width: 18 },
+			{ field: "Title", title: "Title", width: 26 },
+			{ field: "Message", title: "Message", width: 70 },
+			{ field: "Cause", title: "Caused by", width: 24 },
+			{ field: "Status", title: "Status", width: 40 },
+			{ field: "Page", title: "Page", width: 40 }
+		], "Notification Log"), "notification-log-" & dateFormat(now(), "yyyy-mm-dd") & ".xlsx")>
+	</cffunction>
+
 	<cffunction name="exportVisitorLog" access="remote" returnformat="plain" output="false"
 			hint="The Visitor Log as an Excel file (2026-10-31, owner): the newest 10,000 visits, within the same limits as the grid it is opened from (a visitor, an IP address, a post, people this week, or visits from one site). Takes either grid's names for them. ExcelExport.cfc.">
 		<cfargument name="csrfToken" default="" required="true">

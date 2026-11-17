@@ -1246,6 +1246,12 @@
 				var windowHeight = "<cfif session.isMobile>90%<cfelse>75%</cfif>";
 				var windowWidth = "<cfif session.isMobile>95%<cfelse>75%</cfif>";
 				var windowTitle = "Email Log";
+			} else if (Id == 128){
+				// Notification Log (2026-11-16, owner): every notification sent, for debugging. See includes/grids/*/notificationLog.cfm.
+				var windowName = "notificationLogWindow";
+				var windowHeight = "<cfif session.isMobile>90%<cfelse>75%</cfif>";
+				var windowWidth = "<cfif session.isMobile>95%<cfelse>80%</cfif>";
+				var windowTitle = "Notification Log";
 			} else if (Id == 119){
 				// Moving hero wizard (11-04, owner: the Hero window's moving hero section was long and confusing): picture, heading,
 				// style and an optional cover, one step at a time. optArgs is the postId. See admin/adminInterface/movingHeroWizard.cfm.
