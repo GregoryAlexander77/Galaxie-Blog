@@ -350,7 +350,8 @@ Other than setting the thisTemplate var, this logic is identical for most of the
 					<!--- Who wrote it and when (11-06, owner), in Kendo's subtitle style (owner; k-form-hint takes the table's text size here, see blogContentCss). A plain date, not "2 hours ago": this pod is cached,
 					and a relative time would go stale. The year shows once it isn't this year. --->
 					<span class="recentCommentByline k-card-subtitle" style="display: block;"><cfif len(commenterFullName)>#commenterFullName#</cfif><cfif isDate(commentDatePosted)><cfif len(commenterFullName)> &middot; </cfif><time datetime="#dateFormat(commentDatePosted, 'yyyy-mm-dd')#">#dateFormat(commentDatePosted, year(commentDatePosted) eq year(now()) ? 'mmm d' : 'mmm d, yyyy')#</time></cfif></span>
-					<span style="display: block; padding-bottom: 10px; color:<cfif darkTheme>whitesmoke<cfelse>black</cfif>">#formattedComment#</span>
+					<!--- The theme's own text color (2026-11-16, owner): it was set to black (or whitesmoke on a dark theme) here. --->
+					<span style="display: block; padding-bottom: 10px;">#formattedComment#</span>
 				</td>
 			</tr>
 			</cfoutput>
