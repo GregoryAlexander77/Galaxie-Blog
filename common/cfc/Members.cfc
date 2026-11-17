@@ -1391,7 +1391,7 @@
 		<!--- Saved as /images/photo/member/...: an email needs the whole address. --->
 		<cfreturn left(pictures[arguments.commentId], 1) eq "/" ? application.blogHostUrl & pictures[arguments.commentId] : pictures[arguments.commentId]>
 	</cfif>
-	<cfreturn "https://www.gravatar.com/avatar/" & lCase(hash(lCase(trim(arguments.email)))) & "?s=64&r=pg&d=" & encodeForUrl(application.blogHostUrl & "/images/defaultAvatar.gif")>
+	<cfreturn application.Udf.gravatarUrl(arguments.email)>
 </cffunction>
 
 <cffunction name="getPicture" access="public" returntype="string" output="false" hint="The web address of a member's picture, or '' when they haven't uploaded one.">

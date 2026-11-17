@@ -71,7 +71,7 @@ replies one level deep. Needs: postId, postLink (the post's address) and allowCo
 												<cfif structKeyExists(commentPictures, commentId)>
 												<img src="#encodeForHtmlAttribute(commentPictures[commentId])#" title="#commenterFullName#" alt="#commenterFullName#'s picture" border="0" class="avatar avatar-64 photo" height="64" width="64" align="left" style="padding: 5px; object-fit: cover;" />
 												<cfelse>
-												<img src="https://www.gravatar.com/avatar/#lcase(hash(lcase(commenterEmail)))#?s=64&amp;r=pg&amp;d=#application.blogHostUrl#/images/defaultAvatar.gif" title="#commenterFullName#'s Gravatar" alt="#commenterFullName#'s Gravatar" border="0" class="avatar avatar-64 photo" height="64" width="64" align="left" style="padding: 5px"  />
+												<img src="#encodeForHtmlAttribute(application.Udf.gravatarUrl(commenterEmail))#" title="#commenterFullName#'s Gravatar" alt="#commenterFullName#'s Gravatar" border="0" class="avatar avatar-64 photo" height="64" width="64" align="left" style="padding: 5px"  />
 												</cfif>
 												#application.Udf.formatComment(comment)#
 												<!--- The comment's footer (2026-11-16, owner): reactions on the left, Reply on the right. The counts and the visitor's own

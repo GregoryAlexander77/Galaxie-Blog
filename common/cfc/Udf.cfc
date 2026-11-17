@@ -536,4 +536,15 @@
 		<cfreturn '<a href="' & arguments.href & '" rel="nofollow ugc noopener" target="_blank">' & arguments.text & '</a>'>
 	</cffunction>
 
+	<cffunction name="gravatarUrl" access="public" returntype="string" output="false"
+			hint="A commenter's Gravatar picture (2026-11-16): their own when they have one, else a stand-in. On a public site the stand-in is the blog's /images/defaultAvatar.gif. On a local or private address (localhost, 127.x, 10.x, 192.168.x, 172.16-31.x, .local, .test) it's Gravatar's own person icon: Gravatar fetches the stand-in through a WordPress image service that can't reach a private site, so it showed as a broken picture. Not encoded for html; encode it where it's written.">
+		<cfargument name="email" type="string" required="true">
+		<cfargument name="size" type="numeric" required="false" default="64">
+		<cfset var host = lCase(listFirst(reReplaceNoCase(application.blogHostUrl ?: "", "^https?://", ""), "/:"))>
+		<cfset var isPrivate = host eq "localhost" or reFind("^127\.", host) or reFind("^10\.", host) or reFind("^192\.168\.", host)
+			or reFind("^172\.(1[6-9]|2[0-9]|3[01])\.", host) or reFind("\.(localhost|local|test)$", host) or host eq "::1" or not len(host)>
+		<cfreturn "https://www.gravatar.com/avatar/" & lCase(hash(lCase(trim(arguments.email)))) & "?s=" & int(arguments.size) & "&r=pg&d="
+			& (isPrivate ? "mp" : encodeForUrl(application.blogHostUrl & "/images/defaultAvatar.gif"))>
+	</cffunction>
+
 </cfcomponent>			
