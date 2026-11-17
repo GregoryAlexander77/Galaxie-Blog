@@ -55,6 +55,8 @@
 					var newCount = 0;
 					if (box) {
 						box.innerHTML = answer.html;
+						// The new html has no reaction counts yet (2026-11-16).
+						if (window.galaxieCommentReactions) { window.galaxieCommentReactions.load(box); }
 						Array.prototype.forEach.call(box.querySelectorAll('tr[id^="c"]'), function (tr) {
 							if (before[tr.id]) { return; }
 							newCount++;

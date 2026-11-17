@@ -1205,7 +1205,13 @@
 		<!--- Comment replies (2026-10-22, owner): indented under the comment they answer, with a line down the left, and a Reply link
 		under every comment. --->
 		td.galaxieCommentReply { padding-left: 52px !important; border-left: 3px solid <cfif darkTheme>rgba(255,255,255,0.2)<cfelse>#c8c8c8</cfif>; }
-		.galaxieCommentReplyLink { clear: both; margin: 10px 0 2px 0; text-align: right; }
+		<!--- The comment's footer (2026-11-16): reactions on the left, Reply on the right. Small round buttons in the theme's colors;
+		the visitor's own choice uses the theme's primary color (k-primary). --->
+		.galaxieCommentFooter { clear: both; display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 10px 0 2px 0; }
+		.galaxieCommentReactions { display: inline-flex; align-items: center; gap: 4px; }
+		.galaxieCommentReactions .galaxieReact { width: 28px; height: 28px; min-width: 0; padding: 0; border-radius: 50%; font-size: 13px; line-height: 1; }
+		.galaxieCommentReactions .galaxieReactCount { min-width: 18px; margin-right: 8px; font-size: 13px; }
+		.galaxieCommentFooter .galaxieCommentReplyLink { margin-left: auto; }
 		<!--- Callouts in posts (2026-10-22, owner): a quote block with one of Kendo's k-notification-info / -success / -warning / -error
 		classes (the editor's Styles > Callouts) keeps the theme's color as a faint wash and a strong left stripe, with the page's own
 		text color instead of Kendo's white-on-color. --->

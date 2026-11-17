@@ -1353,6 +1353,36 @@
 				
 	</cffunction>
 			
+	<!--- Comment reactions (2026-11-16, owner): thumbs up and down on comments. See common/cfc/CommentReactions.cfc. --->
+	<cffunction name="getCommentReactions" access="remote" returnformat="json" output="false"
+			hint="Every comment of a post that has reactions: { commentId: { up, down, mine } }. Asked once per post after the page loads (the comment html is cached).">
+		<cfargument name="postId" required="false" default="0">
+		<cfset var response = {}>
+		<cftry>
+			<cfif isNumeric(arguments.postId)>
+				<cfset response = createObject("component", "CommentReactions").init().getForPost(val(arguments.postId), getReactionVisitorId())>
+			</cfif>
+			<cfcatch type="any"><cfset response = {}></cfcatch>
+		</cftry>
+		<cfheader name="Cache-Control" value="no-store">
+		<cfif application.serverProduct eq 'Lucee'><cfreturn response><cfelse><cfreturn serializeJSON(response)></cfif>
+	</cffunction>
+
+	<cffunction name="saveCommentReaction" access="remote" returnformat="json" output="false"
+			hint="A visitor's thumbs up (vote=1) or down (vote=-1) on a comment; the same again takes it back. POST only; the visitor comes from the gauid cookie. { success, up, down, mine }.">
+		<cfargument name="commentId" required="false" default="0">
+		<cfargument name="vote" required="false" default="0">
+		<cfset var response = { "success": false, "up": 0, "down": 0, "mine": 0 }>
+		<cfset var visitorId = getReactionVisitorId()>
+		<cftry>
+			<cfif cgi.request_method eq "POST" and len(visitorId) and isNumeric(arguments.commentId) and listFind("1,-1", arguments.vote)>
+				<cfset response = createObject("component", "CommentReactions").init().vote(val(arguments.commentId), val(visitorId), val(arguments.vote))>
+			</cfif>
+			<cfcatch type="any"></cfcatch>
+		</cftry>
+		<cfif application.serverProduct eq 'Lucee'><cfreturn response><cfelse><cfreturn serializeJSON(response)></cfif>
+	</cffunction>
+
 	<!---****************************************************************************************************
 		Subscriber Grid
 	******************************************************************************************************--->

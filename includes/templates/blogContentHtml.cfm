@@ -956,6 +956,11 @@
 									<cfinclude template="content/postComments.cfm">
 							</div><!---<div id="comment#CommentId#" class="widget k-content" style="display:none;">--->
 							</cfmodule><!--- End Cache Comment --->
+							<!--- Comment reactions (2026-11-16): the counts and the visitor's own choice, filled in after the page loads. Outside the cache. --->
+							<cfif not structKeyExists(application, "commentReactionsJsVersion")>
+								<cftry><cfset application.commentReactionsJsVersion = dateTimeFormat(getFileInfo(expandPath(application.baseUrl & "/common/js/galaxieCommentReactions.js")).lastModified, "yyyymmddHHnnss")><cfcatch type="any"><cfset application.commentReactionsJsVersion = application.blog.getVersion()></cfcatch></cftry>
+							</cfif>
+							<script src="#application.baseUrl#/common/js/galaxieCommentReactions.js?v=#encodeForUrl(application.commentReactionsJsVersion)#" data-url="#encodeForHtmlAttribute(application.proxyControllerUrl)#" defer></script>
 						</cfif><!---<cfif application.includeDisqus>--->
 						</cfif><!---<cfif showCommentInterface>--->
 						</span><!---<span class="innerContentContainer">--->
