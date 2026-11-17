@@ -13,10 +13,22 @@
 		var pod = document.querySelector(".galaxieRecentComments");
 		if (!counts.length && !pod) { return; }   // nothing on this page shows comments
 
+		// A comment that came in while the page was open (owner, 11-16): a soft wash of the theme's primary color (the one on its Save
+		// buttons) with a stripe on the left, and a "New" badge in that color. It stays until the page is reloaded: a fading yellow
+		// didn't fade in a tab that was in the background, and fixed colors don't suit every theme.
+		var probe = document.createElement("button");
+		probe.className = "k-button k-primary";
+		probe.setAttribute("aria-hidden", "true");
+		probe.style.cssText = "position:absolute;left:-9999px;top:0";
+		document.body.appendChild(probe);
+		var primaryCs = window.getComputedStyle(probe);
+		var primary = primaryCs.backgroundColor, onPrimary = primaryCs.color;
+		document.body.removeChild(probe);
+		var rgb = (primary.match(/[\d.]+/g) || ["25", "132", "200"]).slice(0, 3).join(",");
 		var style = document.createElement("style");
-		style.textContent = "@keyframes galaxieCommentNewFade { from { background-color: rgba(255, 196, 0, .35); } to { background-color: transparent; } }"
-			+ " tr.galaxieCommentNew > td { animation: galaxieCommentNewFade 6s ease-out; }"
-			+ " .galaxieCommentNewBadge { display: inline-block; margin-left: 8px; padding: 0 7px; border-radius: 9px; font-size: 75%; font-weight: bold; background: #e8a400; color: #fff; vertical-align: middle; }";
+		style.textContent = " tr.galaxieCommentNew > td { background-color: rgba(" + rgb + ", .12) !important; }"
+			+ " tr.galaxieCommentNew > td:first-child { box-shadow: inset 4px 0 0 rgb(" + rgb + "); }"
+			+ " .galaxieCommentNewBadge { display: inline-block; margin-left: 8px; padding: 0 7px; border-radius: 9px; font-size: 75%; font-weight: bold; background: " + primary + "; color: " + onPrimary + "; vertical-align: middle; }";
 		document.head.appendChild(style);
 
 		function postIdsOnPage() {

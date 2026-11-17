@@ -84,8 +84,14 @@ instead of going straight to the administrative site. Added here, outside the ca
 starts when something on the page shows comments (common/js/galaxieLiveComments.js). --->
 <cfset liveUpdateSettings = application.blog.getLiveUpdates()>
 <cfif liveUpdateSettings.on and not application.includeDisqus>
-<script src="<cfoutput>#application.baseUrl#</cfoutput>/common/js/galaxiePulse.js" defer></script>
-<script src="<cfoutput>#application.baseUrl#</cfoutput>/common/js/galaxieLiveComments.js" defer></script>
+<!--- With the files' dates (2026-11-16), so a browser picks up a changed copy instead of the one it kept. --->
+<cftry>
+	<cfset liveJsVersion = dateTimeFormat(getFileInfo(expandPath(application.baseUrl & "/common/js/galaxieLiveComments.js")).lastModified, "yyyymmddHHnnss")
+		& dateTimeFormat(getFileInfo(expandPath(application.baseUrl & "/common/js/galaxiePulse.js")).lastModified, "HHnnss")>
+	<cfcatch type="any"><cfset liveJsVersion = application.blog.getVersion()></cfcatch>
+</cftry>
+<script src="<cfoutput>#application.baseUrl#/common/js/galaxiePulse.js?v=#encodeForUrl(liveJsVersion)#</cfoutput>" defer></script>
+<script src="<cfoutput>#application.baseUrl#/common/js/galaxieLiveComments.js?v=#encodeForUrl(liveJsVersion)#</cfoutput>" defer></script>
 <script>
 	document.addEventListener("DOMContentLoaded", function () {
 		if (!window.galaxiePulse || !window.galaxieLiveComments) { return; }
