@@ -603,8 +603,13 @@ TinyMce styles
 		Blog CFC Import
 //**************************************************************************************************--->
 			
+<!--- 41 Import and Export (2026-11-17, owner): backups and Galaxie Blog packages (BlogPackage.cfc). --->
 <cfcase value=41>
-	<cfinclude template="../../admin/adminInterface/blogCfcImport.cfm">  
+	<cfinclude template="../../admin/adminInterface/importExport.cfm">
+</cfcase>
+<!--- 129 The older BlogCFC import (WDDX files), until the BlogCFC import is in the Import and Export window. --->
+<cfcase value=129>
+	<cfinclude template="../../admin/adminInterface/blogCfcImport.cfm">
 </cfcase>
 			  
 <!--- //************************************************************************************************

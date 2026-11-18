@@ -4694,6 +4694,98 @@
 		], "Notification Log"), "notification-log-" & dateFormat(now(), "yyyy-mm-dd") & ".xlsx")>
 	</cffunction>
 
+	<!--- //***********************************************************************************************
+		Import and Export (window 41, 2026-11-17, owner): Galaxie Blog packages for backups, moving a blog, and importing
+		from other blog software. See common/cfc/BlogPackage.cfc. Only for people who can change server settings.
+	//************************************************************************************************--->
+
+	<cffunction name="exportBlogPackage" access="remote" returnformat="plain" output="false"
+			hint="Downloads this blog's content as a Galaxie Blog package (a zip).">
+		<cfargument name="csrfToken" default="" required="true">
+		<cfset var made = "">
+		<cfif (not isdefined("arguments.csrfToken")) or (not verifyCsrfToken(arguments.csrfToken))>
+			<cfheader statuscode="403">
+			<cfreturn "Invalid token">
+		</cfif>
+		<cfset secureFunction('EditServerSetting')>
+		<cfsetting requesttimeout="900">
+		<cfset made = createObject("component", "BlogPackage").init().exportPackage()>
+		<cfheader name="Content-Disposition" value='attachment; filename="#made.fileName#"'>
+		<cfcontent type="application/zip" file="#made.path#" deletefile="true">
+	</cffunction>
+
+	<cffunction name="openBlogPackage" access="remote" returnformat="json" output="false"
+			hint="Takes an uploaded package and shows what's in it: { success, jobId, preview, errorMessage }. Nothing is imported yet.">
+		<cfargument name="csrfToken" default="" required="true">
+		<!--- The uploaded file's form field. Declared so strict argument checking accepts it; cffile reads it from the form. --->
+		<cfargument name="package" required="false" default="">
+		<cfset var response = { "success": false, "errorMessage": "", "jobId": "", "preview": {} }>
+		<cfset var uploaded = "">
+		<cfset var opened = "">
+		<cfif (not isdefined("arguments.csrfToken")) or (not verifyCsrfToken(arguments.csrfToken))>
+			<cfset response = "Invalid token">
+			<cfif application.serverProduct eq 'Lucee'><cfreturn response><cfelse><cfreturn serializeJSON(response)></cfif>
+		</cfif>
+		<cfset secureFunction('EditServerSetting')>
+		<cfsetting requesttimeout="600">
+		<cftry>
+			<cffile action="upload" fileField="package" destination="#getTempDirectory()#" nameConflict="makeUnique" result="uploaded">
+			<cfif lCase(uploaded.serverFileExt) neq "zip">
+				<cfset response[ "errorMessage" ] = "Please choose the .zip file of a Galaxie Blog package.">
+			<cfelse>
+				<cfset opened = createObject("component", "BlogPackage").init().openPackage(uploaded.serverDirectory & "/" & uploaded.serverFile)>
+				<cfset response[ "success" ] = true>
+				<cfset response[ "jobId" ] = opened.jobId>
+				<cfset response[ "preview" ] = opened.preview>
+			</cfif>
+			<cfcatch type="GalaxiePackage"><cfset response[ "errorMessage" ] = cfcatch.message></cfcatch>
+			<cfcatch type="any"><cfset response[ "errorMessage" ] = "The package could not be read: " & cfcatch.message></cfcatch>
+		</cftry>
+		<cfif isStruct(uploaded) and fileExists(uploaded.serverDirectory & "/" & uploaded.serverFile)>
+			<cftry><cffile action="delete" file="#uploaded.serverDirectory#/#uploaded.serverFile#"><cfcatch type="any"></cfcatch></cftry>
+		</cfif>
+		<cfif application.serverProduct eq 'Lucee'><cfreturn response><cfelse><cfreturn serializeJSON(response)></cfif>
+	</cffunction>
+
+	<cffunction name="importBlogPackageStep" access="remote" returnformat="json" output="false"
+			hint="Imports the next part of an opened package. The window calls it until finished is true: { success, finished, stepLabel, percent, counts, notes, errorMessage }.">
+		<cfargument name="csrfToken" default="" required="true">
+		<cfargument name="jobId" type="string" required="true">
+		<cfset var response = { "success": false, "errorMessage": "" }>
+		<cfif (not isdefined("arguments.csrfToken")) or (not verifyCsrfToken(arguments.csrfToken))>
+			<cfset response = "Invalid token">
+			<cfif application.serverProduct eq 'Lucee'><cfreturn response><cfelse><cfreturn serializeJSON(response)></cfif>
+		</cfif>
+		<cfset secureFunction('EditServerSetting')>
+		<cftry>
+			<cfset response = createObject("component", "BlogPackage").init().importStep(arguments.jobId)>
+			<cfset response[ "success" ] = true>
+			<cfset response[ "errorMessage" ] = "">
+			<cfcatch type="GalaxiePackage"><cfset response[ "errorMessage" ] = cfcatch.message></cfcatch>
+			<cfcatch type="any">
+				<cfset response[ "errorMessage" ] = "The import stopped: " & cfcatch.message & (len(cfcatch.detail) ? " " & cfcatch.detail : "") & " Press Import again to carry on from here.">
+			</cfcatch>
+		</cftry>
+		<cfif application.serverProduct eq 'Lucee'><cfreturn response><cfelse><cfreturn serializeJSON(response)></cfif>
+	</cffunction>
+
+	<cffunction name="discardBlogPackage" access="remote" returnformat="json" output="false" hint="Throws away an opened package that wasn't imported.">
+		<cfargument name="csrfToken" default="" required="true">
+		<cfargument name="jobId" type="string" required="true">
+		<cfset var response = { "success": false }>
+		<cfif (not isdefined("arguments.csrfToken")) or (not verifyCsrfToken(arguments.csrfToken))>
+			<cfset response = "Invalid token">
+			<cfif application.serverProduct eq 'Lucee'><cfreturn response><cfelse><cfreturn serializeJSON(response)></cfif>
+		</cfif>
+		<cfset secureFunction('EditServerSetting')>
+		<cftry>
+			<cfset createObject("component", "BlogPackage").init().discard(arguments.jobId)>
+			<cfset response[ "success" ] = true>
+			<cfcatch type="any"></cfcatch>
+		</cftry>
+		<cfif application.serverProduct eq 'Lucee'><cfreturn response><cfelse><cfreturn serializeJSON(response)></cfif>
+	</cffunction>
+
 	<cffunction name="exportVisitorLog" access="remote" returnformat="plain" output="false"
 			hint="The Visitor Log as an Excel file (2026-10-31, owner): the newest 10,000 visits, within the same limits as the grid it is opened from (a visitor, an IP address, a post, people this week, or visits from one site). Takes either grid's names for them. ExcelExport.cfc.">
 		<cfargument name="csrfToken" default="" required="true">

@@ -875,10 +875,17 @@
 				var windowWidth = "<cfif session.isMobile>95%<cfelse>45%</cfif>";
 				var windowTitle = "Checking for Blog Updates";
 			} else if (Id == 41){
+				// Import and Export (2026-11-17, owner): backups and Galaxie Blog packages. See admin/adminInterface/importExport.cfm.
 				var windowName = "dataImportWindow";
+				var windowHeight = "<cfif session.isMobile>90%<cfelse>70%</cfif>";
+				var windowWidth = "<cfif session.isMobile>95%<cfelse>55%</cfif>";
+				var windowTitle = "Import and Export";
+			} else if (Id == 129){
+				// The older BlogCFC import (WDDX files), until BlogCFC is in Import and Export.
+				var windowName = "blogCfcImportWindow";
 				var windowHeight = "65%";
 				var windowWidth = "<cfif session.isMobile>95%<cfelse>45%</cfif>";
-				var windowTitle = "BlogCFC/Galaxie Blog Data Import";
+				var windowTitle = "BlogCFC Import (older)";
 			} else if (Id == 42){
 				var windowName = "postHeaderWindow";
 				var windowHeight = "65%";

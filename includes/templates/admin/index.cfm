@@ -347,7 +347,7 @@ Icon: userLog.gif for now, until the owner picks one. --->
 </cfif>
 <cfif listFindNoCase(currentUserCapabilityList, 'EditServerSetting') gt 0>
 	<cfset iconList = listAppend(iconList, 'ImportData')>
-	<cfset titleList = listAppend(titleList, 'Import Data')>
+	<cfset titleList = listAppend(titleList, 'Import and Export')>
 	<cfset linkList = listAppend(linkList, "javascript:createAdminInterfaceWindow(41);")>
 	<cfset imageList = listAppend(imageList, "/images/icons/import.png")>
 </cfif>
