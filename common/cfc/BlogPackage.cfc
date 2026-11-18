@@ -28,7 +28,8 @@
 <cfset variables.maxDownloadBytes = 25 * 1024 * 1024>
 <!--- Only these files are ever written into enclosures/ from a package: pictures, video, sound and documents. Never code. --->
 <cfset variables.allowedExtensions = "jpg,jpeg,png,gif,webp,avif,svg,bmp,ico,mp4,webm,ogg,ogv,mp3,wav,m4a,vtt,pdf,txt,zip">
-<cfset variables.steps = ["categories", "tags", "media", "files", "downloads", "posts", "links", "commenters", "comments", "parents", "finish"]>
+<!--- Pictures are copied and downloaded before the picture records and posts are written, so a picture that couldn't be downloaded keeps its old address in them. --->
+<cfset variables.steps = ["categories", "tags", "files", "downloads", "media", "posts", "links", "commenters", "comments", "parents", "finish"]>
 
 <!--- The table columns that are references or ids: never copied as plain fields. --->
 <cfset variables.skipColumns = {
@@ -368,7 +369,7 @@
 		</cfcase>
 
 		<cfcase value="media">
-			<cfset fields = untokenizeAll(item.fields ?: {})>
+			<cfset fields = untokenizeAll(item.fields ?: {}, arguments.state.failedDownloads ?: {})>
 			<cfif len(fields.MediaPath ?: "")>
 				<cfset fields["MediaPath"] = localEnclosurePath(fields.MediaPath)>
 			</cfif>
@@ -393,7 +394,7 @@
 		</cfcase>
 
 		<cfcase value="posts">
-			<cfset fields = untokenizeAll(item.fields ?: {})>
+			<cfset fields = untokenizeAll(item.fields ?: {}, arguments.state.failedDownloads ?: {})>
 			<cfset id = findId("Post", "PostId", "PostUuid", item.key)>
 			<cfset fields["PostUuid"] = len(fields.PostUuid ?: "") ? fields.PostUuid : uuidFromKey(item.key)>
 			<cfif not len(fields.PostAlias ?: "")><cfset fields["PostAlias"] = application.blog.makeAlias(fields.Title ?: "post")></cfif>
@@ -442,7 +443,7 @@
 				<cfset note(arguments.state, "A comment was skipped: its post isn't in the package.")>
 				<cfreturn>
 			</cfif>
-			<cfset fields = untokenizeAll(item.fields ?: {})>
+			<cfset fields = untokenizeAll(item.fields ?: {}, arguments.state.failedDownloads ?: {})>
 			<cfset id = findId("Comment", "CommentId", "CommentUuid", item.key)>
 			<cfset fields["CommentUuid"] = len(fields.CommentUuid ?: "") ? fields.CommentUuid : uuidFromKey(item.key)>
 			<cfset refs = { "BlogRef": blogId, "PostRef": maps.posts[item.postKey] }>
@@ -704,10 +705,18 @@
 
 <cffunction name="untokenizeAll" access="private" returntype="struct" output="false">
 	<cfargument name="fields" type="struct" required="true">
+	<cfargument name="failed" type="struct" required="false" hint="Pictures that couldn't be downloaded: { 'wix/name.jpg': 'https://old/address' }.">
 	<cfset var out = duplicate(arguments.fields)>
+	<cfset var failedPictures = arguments.failed ?: {}>
 	<cfset var k = "">
+	<cfset var rel = "">
 	<cfset var target = (application.baseUrl ?: "") & "/enclosures/">
 	<cfloop collection="#out#" item="k">
+		<cfif isSimpleValue(out[k]) and find(variables.enclosureToken, out[k])>
+			<cfloop collection="#failedPictures#" item="rel">
+				<cfset out[k] = replace(out[k], variables.enclosureToken & rel, failedPictures[rel], "all")>
+			</cfloop>
+		</cfif>
 		<cfif isSimpleValue(out[k]) and find(variables.enclosureToken, out[k])>
 			<cfset out[k] = replace(out[k], variables.enclosureToken, target, "all")>
 		</cfif>
@@ -802,23 +811,35 @@
 		<cfreturn>
 	</cfif>
 	<cfset target = enclosureFolder() & "/" & mid(arguments.item.rel, len("enclosures/") + 1, len(arguments.item.rel))>
-	<cfif fileExists(target)><cfreturn></cfif>
+	<cfif fileExists(target)><cfset arguments.state["downloaded"] = val(arguments.state.downloaded ?: 0) + 1><cfreturn></cfif>
 	<cftry>
 		<cfhttp url="#arguments.item.url#" method="get" getasbinary="yes" timeout="30" redirect="true" result="got" useragent="Galaxie Blog import">
 		<cfif left(got.statusCode, 3) neq "200" or not isBinary(got.fileContent)>
-			<cfset note(arguments.state, "Some pictures couldn't be downloaded from the old site (eg. " & arguments.item.url & ": " & got.statusCode & ").")>
+			<cfset downloadFailed(arguments.state, arguments.item, got.statusCode)>
 			<cfreturn>
 		</cfif>
 		<cfif arrayLen(got.fileContent) gt variables.maxDownloadBytes>
-			<cfset note(arguments.state, "Pictures larger than 25 MB were left on the old site.")>
+			<cfset downloadFailed(arguments.state, arguments.item, "larger than 25 MB")>
 			<cfreturn>
 		</cfif>
 		<cfif not directoryExists(getDirectoryFromPath(target))><cfdirectory action="create" directory="#getDirectoryFromPath(target)#" recurse="true"></cfif>
 		<cffile action="write" file="#target#" output="#got.fileContent#">
+		<cfset arguments.state["downloaded"] = val(arguments.state.downloaded ?: 0) + 1>
 		<cfcatch type="any">
-			<cfset note(arguments.state, "Some pictures couldn't be downloaded from the old site: " & cfcatch.message)>
+			<cfset downloadFailed(arguments.state, arguments.item, cfcatch.message)>
 		</cfcatch>
 	</cftry>
+</cffunction>
+
+<cffunction name="downloadFailed" access="private" returntype="void" output="false" hint="A picture that couldn't be copied: the posts keep its address on the old site (untokenizeAll), and the summary says so once.">
+	<cfargument name="state" type="struct" required="true">
+	<cfargument name="item" type="struct" required="true">
+	<cfargument name="why" type="string" required="true">
+	<cfif not isStruct(arguments.state.failedDownloads ?: "")><cfset arguments.state["failedDownloads"] = {}></cfif>
+	<cfset arguments.state.failedDownloads[mid(arguments.item.rel, len("enclosures/") + 1, len(arguments.item.rel))] = arguments.item.url>
+	<cfif structCount(arguments.state.failedDownloads) eq 1>
+		<cfset note(arguments.state, "Some pictures couldn't be copied from the old site (eg. " & arguments.item.url & ": " & arguments.why & "). Those posts still show them from the old site, while it's up.")>
+	</cfif>
 </cffunction>
 
 <!--- //***********************************************************************************************
@@ -928,7 +949,7 @@
 		"percent": arguments.state.finished ? 100 : (total ? min(99, int(done * 100 / total)) : 99),
 		"counts": {
 			"posts": structCount(arguments.state.maps.posts), "categories": structCount(arguments.state.maps.categories), "tags": structCount(arguments.state.maps.tags),
-			"comments": structCount(arguments.state.maps.comments), "pictures": javacast("int", val(arguments.state.done.files ?: 0) + val(arguments.state.done.downloads ?: 0))
+			"comments": structCount(arguments.state.maps.comments), "pictures": javacast("int", val(arguments.state.done.files ?: 0) + val(arguments.state.downloaded ?: 0))
 		},
 		"notes": arguments.state.notes
 	}>

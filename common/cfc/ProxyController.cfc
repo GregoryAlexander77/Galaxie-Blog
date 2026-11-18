@@ -4813,6 +4813,35 @@
 		<cfif application.serverProduct eq 'Lucee'><cfreturn response><cfelse><cfreturn serializeJSON(response)></cfif>
 	</cffunction>
 
+	<cffunction name="readWix" access="remote" returnformat="json" output="false"
+			hint="Reads a Wix blog through Wix's API (importers/WixImporter.cfc) into an import and shows what's in it: { success, jobId, preview, errorMessage }. The API key is used for this call only and never saved or logged.">
+		<cfargument name="csrfToken" default="" required="true">
+		<cfargument name="apiKey" type="string" required="true">
+		<cfargument name="siteId" type="string" required="true">
+		<cfargument name="downloadPictures" required="false" default="true">
+		<cfset var response = { "success": false, "errorMessage": "", "jobId": "", "preview": {} }>
+		<cfset var opened = "">
+		<cfif (not isdefined("arguments.csrfToken")) or (not verifyCsrfToken(arguments.csrfToken))>
+			<cfset response = "Invalid token">
+			<cfif application.serverProduct eq 'Lucee'><cfreturn response><cfelse><cfreturn serializeJSON(response)></cfif>
+		</cfif>
+		<cfset secureFunction('EditServerSetting')>
+		<cfsetting requesttimeout="600">
+		<cfif not len(trim(arguments.apiKey)) or len(arguments.apiKey) gt 5000>
+			<cfset response[ "errorMessage" ] = "Paste the API key you made in Wix's API Keys Manager.">
+		<cfelse>
+			<cftry>
+				<cfset opened = createObject("component", "importers.WixImporter").init().build(trim(arguments.apiKey), trim(arguments.siteId), isBoolean(arguments.downloadPictures) and arguments.downloadPictures)>
+				<cfset response[ "success" ] = true>
+				<cfset response[ "jobId" ] = opened.jobId>
+				<cfset response[ "preview" ] = opened.preview>
+				<cfcatch type="GalaxiePackage"><cfset response[ "errorMessage" ] = cfcatch.message></cfcatch>
+				<cfcatch type="any"><cfset response[ "errorMessage" ] = "Wix could not be read: " & cfcatch.message></cfcatch>
+			</cftry>
+		</cfif>
+		<cfif application.serverProduct eq 'Lucee'><cfreturn response><cfelse><cfreturn serializeJSON(response)></cfif>
+	</cffunction>
+
 	<cffunction name="importBlogPackageStep" access="remote" returnformat="json" output="false"
 			hint="Imports the next part of an opened package. The window calls it until finished is true: { success, finished, stepLabel, percent, counts, notes, errorMessage }.">
 		<cfargument name="csrfToken" default="" required="true">
