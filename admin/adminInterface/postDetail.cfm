@@ -10,6 +10,15 @@
 		<cfinvokeargument name="showPendingPosts" value="true">
 		<cfinvokeargument name="showRemovedPosts" value="true">		
 	</cfinvoke>
+	<!--- Autosave (2026-11-18, owner; common/cfc/PostAutosave.cfc): this person's crash copy of the post, if one was left behind. The
+	browser keeps its own copy too; the script at the end of this file offers the newer of the two when it differs from the post. --->
+	<cfset postAutosaveUserId = val(application.blog.getUserIdByUserName(session.userName))>
+	<cftry>
+		<cfset postAutosave = application.blog.getPostAutosave().get(val(getPost[1]['PostId']), postAutosaveUserId)>
+		<cfcatch type="any"><cfset postAutosave = {}></cfcatch>
+	</cftry>
+	<!--- Base64, so nothing in the text (a </script>, quotes) can break the page it is written into. --->
+	<cfset postAutosaveB64 = structIsEmpty(postAutosave) ? "" : toBase64(charsetDecode(serializeJSON({ "title": postAutosave.title, "description": postAutosave.description, "body": postAutosave.body, "clientStamp": postAutosave.clientStamp }), "utf-8"))>
 	<!--- Is this post an event? Event is a Post Type beside Blog Post and Page (2026-10-16): an event is a blog post with event
 	details (admin/adminInterface/eventDetail.cfm, window 99). The type radios below show it, with a summary and Event details. --->
 	<cfset postEvent = arrayLen(getPost) ? application.events.getEvent(getPost[1]['PostId']) : {}>
@@ -741,6 +750,8 @@
 					<!--- Do nothing --->
 				}
 			</cfif>
+				<!--- Saved: the autosave copies are no longer needed (2026-11-18). --->
+				if (window.galaxiePostAutosaveDone) { window.galaxiePostAutosaveDone(); }
 				<!--- Close the window --->
 				jQuery('#postDetailWindow').kendoWindow('destroy');
 				<!--- Just released (2026-10-21, owner): say whether it's on the homepage, and offer Configure Homepage when it isn't. --->
@@ -820,6 +831,7 @@
 				}
 			</cfif>
 				<!--- Close the window --->
+				if (window.galaxiePostAutosaveDone) { window.galaxiePostAutosaveDone(); }
 				jQuery('#postDetailWindow').kendoWindow('destroy');
 			} else {
 				<!--- Alert the user that the process has failed. --->
@@ -904,6 +916,8 @@
 	<!--- Admin layout (2026-10-15): every other admin window uses a 20% label column; the post editor keeps 10% on purpose, so TinyMCE stays wide. --->
 <form id="postDetails" data-role="validator">
 	<input type="hidden" name="postId" id="postId" value="<cfoutput>#getPost[1]['PostId']#</cfoutput>" />
+	<!--- Autosave (2026-11-18): shown when changes that weren't saved were left behind (script at the end of this file). --->
+	<div id="postAutosaveBar" style="display: none; margin: 0 0 10px 0;"><blockquote class="k-notification-info"><p id="postAutosaveText"></p></blockquote></div>
 	<!--- Pass the current alias --->
 	<input type="hidden" name="postAlias" id="postAlias" value="<cfoutput>#getPost[1]['PostAlias']#</cfoutput>" />
 	<!--- Pass a form to determine if we can change the title and the link when the title is changed. --->
@@ -1950,4 +1964,143 @@ opens it again. Leaving Event takes the event details off the post after asking 
 
 		refreshEventRow();
 	});
+</script>
+
+<!--- Autosave (2026-11-18, owner). A crash copy of the title, description and the editor's content, never a revision and never the live
+post. Two copies: in the browser (localStorage) two seconds after typing stops, and on the server (ProxyController autosavePost,
+PostAutosave.cfc) every 30 seconds when it changed, when this window closes, and when the browser tab closes. Save and Delete throw both
+away. When the window opens with a copy that differs from the post, the bar at the top offers to restore it or throw it away. Not
+TinyMCE's autosave plugin: that keeps one copy per page address and editor, and every Edit Post window is on /admin/ with the same
+editor, so all posts shared one copy; it also only kept the editor's content. --->
+<script>
+(function () {
+	var postId = <cfoutput>#val(getPost[1]['PostId'])#</cfoutput>;
+	var selector = "<cfoutput>#selectorName#</cfoutput>";
+	var csrf = "<cfoutput>#csrfToken#</cfoutput>";
+	var proxy = "<cfoutput>#application.baseUrl#</cfoutput>/common/cfc/ProxyController.cfc";
+	var storeKey = "galaxieAutosave:" + location.host + "<cfoutput>#application.baseUrl#</cfoutput>:" + postId + ":<cfoutput>#postAutosaveUserId#</cfoutput>";
+	var fromServer = null;
+	<cfif len(postAutosaveB64)>try { fromServer = JSON.parse(decodeURIComponent(escape(atob("<cfoutput>#postAutosaveB64#</cfoutput>")))); } catch (e) {}</cfif>
+	var baseline = null, lastLocal = "", lastServer = "", finished = false, serverTimer = null, localTimer = null;
+
+	function readLocal() { try { var s = localStorage.getItem(storeKey); return s ? JSON.parse(s) : null; } catch (e) { return null; } }
+	function writeLocal(c) { try { localStorage.setItem(storeKey, JSON.stringify(c)); } catch (e) {} }
+	function clearLocal() { try { localStorage.removeItem(storeKey); } catch (e) {} }
+	function editor() { return window.tinymce ? tinymce.get(selector) : null; }
+	function current() { var ed = editor(); return { title: $("#title").val() || "", description: $("#description").val() || "", body: ed ? ed.getContent() : "" }; }
+	function sig(c) { return c ? (c.title || "") + "\u0001" + (c.description || "") + "\u0001" + (c.body || "") : ""; }
+	function alive() { return !finished && $("#postDetails").length && $("#postId").val() == postId; }
+	function discardServer() {
+		lastServer = "";
+		$.ajax({ type: "post", url: proxy + "?method=discardPostAutosave", data: { csrfToken: csrf, postId: postId }, dataType: "json" });
+	}
+
+	<!--- The browser copy: only while the post differs from what was loaded. --->
+	function saveLocalNow() {
+		if (!alive() || !baseline) { return; }
+		var c = current(), s = sig(c);
+		if (s === sig(baseline)) {
+			if (lastLocal) { clearLocal(); lastLocal = ""; }
+			if (lastServer) { discardServer(); }
+			return;
+		}
+		if (s === lastLocal) { return; }
+		lastLocal = s;
+		c.clientStamp = Date.now();
+		writeLocal(c);
+	}
+	function changed() { clearTimeout(localTimer); localTimer = setTimeout(saveLocalNow, 2000); }
+
+	<!--- The server copy: the browser copy, when it changed since the last one sent. beacon: the tab is closing. --->
+	function saveServer(beacon) {
+		if (!alive() || !baseline) { return; }
+		clearTimeout(localTimer);
+		saveLocalNow();
+		var c = readLocal();
+		if (!c || !lastLocal) { return; }
+		var s = sig(c);
+		if (s === lastServer) { return; }
+		var data = { csrfToken: csrf, postId: postId, title: bypassScriptProtection(c.title), description: bypassScriptProtection(c.description), body: bypassScriptProtection(c.body), clientStamp: c.clientStamp };
+		if (beacon && navigator.sendBeacon) {
+			var f = new FormData();
+			for (var k in data) { f.append(k, data[k]); }
+			navigator.sendBeacon(proxy + "?method=autosavePost", f);
+			lastServer = s;
+			return;
+		}
+		<!--- Signed out (403): the browser copy is still there, and the next try sends it. --->
+		$.ajax({ type: "post", url: proxy + "?method=autosavePost", data: data, dataType: "json" }).done(function () { lastServer = s; });
+	}
+
+	function stop() {
+		clearInterval(serverTimer);
+		clearTimeout(localTimer);
+		$(window).off("beforeunload.galaxieAutosave");
+	}
+	<!--- Saved or deleted: both copies go. --->
+	window.galaxiePostAutosaveDone = function () {
+		finished = true;
+		stop();
+		clearLocal();
+	};
+
+	function whenText(stamp) {
+		var d = new Date(stamp || Date.now());
+		return d.toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+	}
+	function showBar(c) {
+		$("#postAutosaveText").empty()
+			.append(document.createTextNode("You have changes from " + whenText(c.clientStamp) + " that weren't saved. "))
+			.append($('<a href="javascript:void(0);">Restore them</a>').on("click", function () { restore(c); }))
+			.append(document.createTextNode(" or "))
+			.append($('<a href="javascript:void(0);">throw them away</a>').on("click", throwAway))
+			.append(document.createTextNode("."));
+		$("#postAutosaveBar").show();
+	}
+	function restore(c) {
+		var ed = editor();
+		if (ed) { ed.setContent(c.body || ""); }
+		$("#title").val(c.title || "");
+		$("#description").val(c.description || "");
+		lastLocal = sig(c);
+		writeLocal({ title: c.title, description: c.description, body: c.body, clientStamp: c.clientStamp || Date.now() });
+		$("#postAutosaveText").text("Restored. Press Save to keep them.");
+	}
+	function throwAway() {
+		clearLocal();
+		lastLocal = "";
+		discardServer();
+		$("#postAutosaveBar").hide();
+	}
+
+	function start() {
+		if (!alive()) { return; }
+		baseline = current();
+		<!--- The newer of the two copies, if it differs from the post. --->
+		var local = readLocal();
+		var found = (local && fromServer) ? ((local.clientStamp || 0) >= (fromServer.clientStamp || 0) ? local : fromServer) : (local || fromServer);
+		if (fromServer) { lastServer = sig(fromServer); }
+		if (found && sig(found) !== sig(baseline)) {
+			showBar(found);
+		} else if (found) {
+			clearLocal();
+			if (fromServer) { discardServer(); }
+		}
+		var ed = editor();
+		ed.on("input change undo redo keyup ExecCommand SetContent", changed);
+		$("#title, #description").off(".galaxieAutosave").on("input.galaxieAutosave change.galaxieAutosave", changed);
+		serverTimer = setInterval(function () { if (!$("#postDetails").length) { stop(); return; } saveServer(false); }, 30000);
+		var win = $("#postDetailWindow").data("kendoWindow");
+		if (win) { win.bind("close", function () { saveServer(false); stop(); }); }
+		$(window).off("beforeunload.galaxieAutosave").on("beforeunload.galaxieAutosave", function () { saveServer(true); });
+	}
+
+	<!--- Wait for the editor to load the post. --->
+	var tries = 0;
+	var wait = setInterval(function () {
+		var ed = editor();
+		if (ed && ed.initialized) { clearInterval(wait); setTimeout(start, 500); }
+		else if (++tries > 150 || !$("#postDetails").length) { clearInterval(wait); }
+	}, 200);
+})();
 </script>

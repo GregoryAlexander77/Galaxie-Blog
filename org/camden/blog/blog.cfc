@@ -1847,6 +1847,17 @@
 		<cfreturn isNull(isProd) or not isBoolean(isProd) or isProd>
 	</cffunction>
 
+	<cffunction name="getPostAutosave" access="public" returnType="any" output="false" hint="Edit Post's autosave, a crash copy that is never a revision (common/cfc/PostAutosave.cfc, 2026-11-18).">
+		<cfif not structKeyExists(variables, "postAutosaveObj")>
+			<cflock name="galaxiePostAutosaveCreate_#application.applicationName#" type="exclusive" timeout="10">
+				<cfif not structKeyExists(variables, "postAutosaveObj")>
+					<cfset variables.postAutosaveObj = createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".common.cfc.PostAutosave" : "common.cfc.PostAutosave")>
+				</cfif>
+			</cflock>
+		</cfif>
+		<cfreturn variables.postAutosaveObj>
+	</cffunction>
+
 	<cffunction name="getIndexNow" access="public" returnType="any" output="false" hint="Tells search engines about new and changed posts (common/cfc/IndexNow.cfc, 2026-11-11).">
 		<cfif not structKeyExists(variables, "indexNowObj")>
 			<cflock name="galaxieIndexNowCreate_#application.applicationName#" type="exclusive" timeout="10">
@@ -12551,6 +12562,12 @@
 	<cffunction name="deletePost" access="public" returnType="void" output="false"
 			hint="Replaces the deleteEntry function">
 		<cfargument name="postId" type="numeric" required="true">
+
+		<!--- Everyone's autosave of it goes too (2026-11-18). --->
+		<cftry>
+			<cfset getPostAutosave().discardPost(arguments.postId)>
+			<cfcatch type="any"><cflog file="galaxieBlogErrors" type="warning" text="Post #arguments.postId# deleted, but its autosaves were not: #cfcatch.message#"></cfcatch>
+		</cftry>
 
 		<!--- Get the posts that are related to this post before the relations are deleted. The cached pages of these posts list this post, so they have to be cleared after the post is deleted. --->
 		<cfset relatedPostIdList = getRelatedPostIdList(arguments.postId)>

@@ -5781,6 +5781,11 @@
 				<cfset response[ "success" ] = true />
 				<!--- And send the new or updated postId --->
 				<cfset response[ "postId" ] = postId />
+				<!--- Saved, so this person's autosave of it is no longer needed (2026-11-18, PostAutosave.cfc). --->
+				<cftry>
+					<cfset application.blog.getPostAutosave().discard(val(postId), val(application.blog.getUserIdByUserName(session.userName)))>
+					<cfcatch type="any"></cfcatch>
+				</cftry>
 				<!--- Whether it's on the homepage now (2026-10-21): the editor says so when a post or page is first released. --->
 				<cftry>
 					<cfset response[ "frontPage" ] = application.blog.getFrontPageStatus(val(postId)) />
@@ -12741,6 +12746,50 @@
 		<cfif application.Udf.isLoggedIn()>
 			<cfset result = application.blog.getErrorDigest().send(dateTimeFormat(dateAdd("h", -24, application.blog.blogNow()), "yyyy-mm-dd HH:nn:ss"))>
 			<cfset response = { "errors": result.errors, "distinct": result.distinct, "sent": result.sent }>
+		</cfif>
+		<cfif application.serverProduct eq 'Lucee'><cfreturn response><cfelse><cfreturn serializeJSON(response)></cfif>
+	</cffunction>
+
+	<cffunction name="autosavePost" access="remote" returnformat="json" output="false"
+			hint="Edit Post's autosave (2026-11-18, owner): keeps a crash copy of the title, description and editor content. Never a revision and never the live post (PostAutosave.cfc). Returns { success }.">
+		<cfargument name="csrfToken" type="string" default="" required="true">
+		<cfargument name="postId" type="string" default="" required="false">
+		<cfargument name="title" type="string" default="" required="false">
+		<cfargument name="description" type="string" default="" required="false">
+		<cfargument name="body" type="string" default="" required="false" hint="Packed in the browser (bypassScriptProtection).">
+		<cfargument name="clientStamp" type="string" default="0" required="false">
+		<cfset var response = { "success": false }>
+		<cfif (not isdefined("arguments.csrfToken")) or (not verifyCsrfToken(arguments.csrfToken))>
+			<cfset response = "Invalid token">
+			<cfif application.serverProduct eq 'Lucee'><cfreturn response><cfelse><cfreturn serializeJSON(response)></cfif>
+		</cfif>
+		<cfset secureFunction('EditPost,ReleasePost')>
+		<cfif application.Udf.isLoggedIn() and val(arguments.postId)>
+			<cfset application.blog.getPostAutosave().save(
+				postId = val(arguments.postId),
+				userId = val(application.blog.getUserIdByUserName(session.userName)),
+				title = application.Udf.unpackFromBrowser(arguments.title),
+				description = application.Udf.unpackFromBrowser(arguments.description),
+				body = application.Udf.unpackFromBrowser(arguments.body),
+				clientStamp = isNumeric(arguments.clientStamp) ? arguments.clientStamp : 0)>
+			<cfset response[ "success" ] = true>
+		</cfif>
+		<cfif application.serverProduct eq 'Lucee'><cfreturn response><cfelse><cfreturn serializeJSON(response)></cfif>
+	</cffunction>
+
+	<cffunction name="discardPostAutosave" access="remote" returnformat="json" output="false"
+			hint="Edit Post's Discard (2026-11-18): deletes this person's autosave of a post. Returns { success }.">
+		<cfargument name="csrfToken" type="string" default="" required="true">
+		<cfargument name="postId" type="string" default="" required="false">
+		<cfset var response = { "success": false }>
+		<cfif (not isdefined("arguments.csrfToken")) or (not verifyCsrfToken(arguments.csrfToken))>
+			<cfset response = "Invalid token">
+			<cfif application.serverProduct eq 'Lucee'><cfreturn response><cfelse><cfreturn serializeJSON(response)></cfif>
+		</cfif>
+		<cfset secureFunction('EditPost,ReleasePost')>
+		<cfif application.Udf.isLoggedIn() and val(arguments.postId)>
+			<cfset application.blog.getPostAutosave().discard(val(arguments.postId), val(application.blog.getUserIdByUserName(session.userName)))>
+			<cfset response[ "success" ] = true>
 		</cfif>
 		<cfif application.serverProduct eq 'Lucee'><cfreturn response><cfelse><cfreturn serializeJSON(response)></cfif>
 	</cffunction>
