@@ -2072,9 +2072,9 @@ editor, so all posts shared one copy; it also only kept the editor's content. --
 	function showBar(c) {
 		$("#postAutosaveText").empty()
 			.append(document.createTextNode("You have changes from " + whenText(c.clientStamp) + " that weren't saved. "))
-			.append($('<a href="javascript:void(0);">Restore them</a>').on("click", function () { restore(c); }))
+			.append($('<a href="javascript:void(0);" style="white-space: nowrap;">Restore them</a>').on("click", function () { restore(c); }))
 			.append(document.createTextNode(" or "))
-			.append($('<a href="javascript:void(0);">throw them away</a>').on("click", throwAway))
+			.append($('<a href="javascript:void(0);" style="white-space: nowrap;">throw them away</a>').on("click", throwAway))
 			.append(document.createTextNode("."));
 		$("#postAutosaveBar").show();
 	}
