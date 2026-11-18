@@ -1,7 +1,8 @@
-<!--- Import and Export (window 41, 2026-11-17, owner): back up the blog's content as a Galaxie Blog package (a .zip), and import a
-package - a backup, a blog moved from another server, or (next) one made from WordPress, BlogCFC or another blog. The work is in
-common/cfc/BlogPackage.cfc; ProxyController.cfc exportBlogPackage, openBlogPackage, importBlogPackageStep, discardBlogPackage.
-Replaces the BlogCFC-only window; that one is still window 129 until the new BlogCFC import is here. --->
+<!--- Import and Export (window 41, 2026-11-17, owner): back up the blog's content as a Galaxie Blog package (a .zip), and import -
+a package (a backup, or a blog moved from another server) or another blog's content (BlogCFC now, WordPress next). Every source
+becomes the same package, shown in the Ready to import section before anything is saved. The work is in
+common/cfc/BlogPackage.cfc and common/cfc/importers/; ProxyController.cfc exportBlogPackage, openBlogPackage, readBlogCfc,
+importBlogPackageStep, discardBlogPackage. The older two-step BlogCFC import is window 129. --->
 <cfset blockClass = HtmlUtilsObj.getKendoClass('')>
 <cfset exportUrl = application.baseUrl & "/common/cfc/ProxyController.cfc?method=exportBlogPackage&csrfToken=" & encodeForUrl(csrfToken)>
 <cfoutput>
@@ -24,21 +25,65 @@ Replaces the BlogCFC-only window; that one is still window 129 until the new Blo
 	<tr class="blockSpacer"><td colspan="2" class="#blockClass#"></td></tr>
 	<cfset blockClass = HtmlUtilsObj.getKendoClass(blockClass)>
 	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
-	<tr><td colspan="2" class="#blockClass#"><h4 class="adminBlockHeading">Import</h4></td></tr>
+	<tr><td colspan="2" class="#blockClass#"><h4 class="adminBlockHeading">Import a Galaxie Blog package</h4></td></tr>
 	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
-	<tr><td colspan="2" class="#blockClass#">Choose a Galaxie Blog package (.zip): a backup from above, or one from another Galaxie Blog. You'll see what's in it before anything is saved. Importing the same package again updates what it brought in the first time; it doesn't make copies. Posts keep their addresses, and a post whose author has no user here is put under your name.</td></tr>
+	<tr><td colspan="2" class="#blockClass#">Choose a package (.zip): a backup from above, or one from another Galaxie Blog. You'll see what's in it before anything is saved.</td></tr>
 	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
 	<tr>
 		<td class="#blockClass#" align="right">Package:</td>
 		<td class="#blockClass#">
 			<input type="file" id="packageFile" accept=".zip,application/zip" style="display: none;">
-			<button type="button" id="packageChoose" class="k-button k-primary">Choose a package</button>
+			<button type="button" id="packageChoose" class="k-button k-primary sourceButton">Choose a package</button>
 			<span id="packageStatus" class="k-form-hint"></span>
 		</td>
 	</tr>
+
+	<tr class="blockSpacer"><td colspan="2" class="#blockClass#"></td></tr>
+	<cfset blockClass = HtmlUtilsObj.getKendoClass(blockClass)>
+	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+	<tr><td colspan="2" class="#blockClass#"><h4 class="adminBlockHeading">Import from BlogCFC</h4></td></tr>
+	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+	<tr><td colspan="2" class="#blockClass#">Brings in a BlogCFC blog's entries, pages, categories, related entries and comments, straight from its database. First add the BlogCFC database as a datasource in the ColdFusion or Lucee Administrator, then type its name here. Importing again updates what came in before, including entries brought in with the older BlogCFC import.</td></tr>
+	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+	<tr>
+		<td class="#blockClass#" align="right"><label for="blogCfcDsn">Datasource:</label></td>
+		<td class="#blockClass#"><input type="text" id="blogCfcDsn" class="k-textbox" maxlength="100" placeholder="eg. blogcfc" style="width: 50%;"></td>
+	</tr>
+	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+	<tr><td colspan="2" class="#blockClass#">Optional: only when one BlogCFC database holds more than one blog. Type the blog's name as BlogCFC knows it (eg. Default).</td></tr>
+	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+	<tr>
+		<td class="#blockClass#" align="right"><label for="blogCfcBlog">Blog:</label></td>
+		<td class="#blockClass#"><input type="text" id="blogCfcBlog" class="k-textbox" maxlength="50" style="width: 50%;"></td>
+	</tr>
+	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+	<tr><td colspan="2" class="#blockClass#">Optional: the old blog's enclosures folder on this server, for the pictures attached to entries (eg. C:\inetpub\wwwroot\oldblog\enclosures). Copy it to this server first if the old blog is somewhere else.</td></tr>
+	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+	<tr>
+		<td class="#blockClass#" align="right"><label for="blogCfcFolder">Pictures folder:</label></td>
+		<td class="#blockClass#"><input type="text" id="blogCfcFolder" class="k-textbox" maxlength="400" style="width: 95%;"></td>
+	</tr>
+	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+	<tr>
+		<td class="#blockClass#"></td>
+		<td class="#blockClass#">
+			<button type="button" id="blogCfcRead" class="k-button k-primary sourceButton">Read BlogCFC</button>
+			<span id="blogCfcStatus" class="k-form-hint"></span>
+		</td>
+	</tr>
+	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+	<tr><td colspan="2" class="#blockClass#"><span class="k-form-hint">WordPress is next. The <a href="javascript:createAdminInterfaceWindow(129);">older BlogCFC import</a> is still here for now.</span></td></tr>
+
+	<!--- Ready to import: the same for every source. Shown once a package or a blog has been read. --->
+	<tr class="blockSpacer packageSectionRow" style="display: none;"><td colspan="2" class="#blockClass#"></td></tr>
+	<cfset blockClass = HtmlUtilsObj.getKendoClass(blockClass)>
+	<tr class="blockSpacer packageSectionRow" style="display: none;"><td colspan="2" class="border #blockClass#"></td></tr>
+	<tr class="packageSectionRow" style="display: none;"><td colspan="2" class="#blockClass#"><h4 class="adminBlockHeading">Import</h4></td></tr>
+	<tr class="blockSpacer packagePreviewRow" style="display: none;"><td colspan="2" class="border #blockClass#"></td></tr>
+	<tr class="packagePreviewRow" style="display: none;"><td colspan="2" class="#blockClass#">Nothing has been saved yet. Importing again later updates what this brings in; it doesn't make copies. Posts keep their addresses, and a post whose author has no user here is put under your name.</td></tr>
 	<tr class="blockSpacer packagePreviewRow" style="display: none;"><td colspan="2" class="border #blockClass#"></td></tr>
 	<tr class="packagePreviewRow" style="display: none;">
-		<td class="#blockClass#" align="right">In it:</td>
+		<td class="#blockClass#" align="right">Found:</td>
 		<td class="#blockClass#" id="packagePreview"></td>
 	</tr>
 	<tr class="blockSpacer packagePreviewRow" style="display: none;"><td colspan="2" class="border #blockClass#"></td></tr>
@@ -58,13 +103,6 @@ Replaces the BlogCFC-only window; that one is still window 129 until the new Blo
 			<div id="packageProgressText" class="k-form-hint"></div>
 		</td>
 	</tr>
-
-	<tr class="blockSpacer"><td colspan="2" class="#blockClass#"></td></tr>
-	<cfset blockClass = HtmlUtilsObj.getKendoClass(blockClass)>
-	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
-	<tr><td colspan="2" class="#blockClass#"><h4 class="adminBlockHeading">Other blog software</h4></td></tr>
-	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
-	<tr><td colspan="2" class="#blockClass#">Importing from WordPress and BlogCFC is coming to this window, using the same package. Until then, the <a href="javascript:createAdminInterfaceWindow(129);">older BlogCFC import</a> still works.</td></tr>
 </table>
 </cfoutput>
 
@@ -79,6 +117,7 @@ Replaces the BlogCFC-only window; that one is still window 129 until the new Blo
 			$.when(kendo.ui.ExtAlertDialog.show({ title: title, message: $("<div/>").text(message || "").html(), icon: "k-ext-warning", width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>" }));
 		}
 		function plural(n, one, many) { return n + " " + (n === 1 ? one : many); }
+		function busy(on) { $(".sourceButton, #packageImport, #packageCancel").prop("disabled", on); }
 
 		<!--- The download is a plain link; say it's being made, since a big blog takes a moment before the browser shows it. --->
 		$("#packageExportLink").on("click", function() {
@@ -86,49 +125,85 @@ Replaces the BlogCFC-only window; that one is still window 129 until the new Blo
 			setTimeout(function() { $("#packageExportStatus").text(""); }, 20000);
 		});
 
+		<!--- What a source holds, in the Ready to import section. --->
+		function showPreview(r, statusSelector, label) {
+			jobId = r.jobId;
+			var p = r.preview || {}, src = p.source || {};
+			var lines = [];
+			if (src.type === "galaxie") {
+				lines.push((src.title ? "From " + src.title : "A package") + (p.created ? ", made " + new Date(p.created).toLocaleString([], { dateStyle: "long", timeStyle: "short" }) : "") + (p.galaxieVersion ? " with Galaxie Blog " + p.galaxieVersion : "") + ".");
+			} else {
+				lines.push("From " + (src.type === "blogcfc" ? "BlogCFC" : src.type) + (src.title ? ": " + src.title : "") + ".");
+			}
+			lines.push(plural(p.posts || 0, "post", "posts") + ", " + plural(p.pages || 0, "page", "pages") + ", " + plural(p.categories || 0, "category", "categories") + ", " + plural(p.tags || 0, "tag", "tags") + ", " + plural(p.comments || 0, "comment", "comments") + " and " + plural(p.pictures || 0, "picture", "pictures") + ".");
+			if (p.postsAlreadyHere) { lines.push(plural(p.postsAlreadyHere, "post or page is", "posts and pages are") + " already on this blog and will be updated."); }
+			$("#packagePreview").empty();
+			$.each(lines, function(i, line) { $("#packagePreview").append($("<div/>").text(line)); });
+			$(".packageProgressRow").hide();
+			$("#packageProgress").css("width", "0");
+			$("#packageProgressText").empty();
+			$("#packageStatus, #blogCfcStatus").text("");
+			$(statusSelector).text(label);
+			$(".packageSectionRow, .packagePreviewRow").show();
+		}
+
+		<!--- A package file --->
 		$("#packageChoose").on("click", function() { $("#packageFile").click(); });
 		$("#packageFile").on("change", function() {
 			var file = this.files[0];
 			this.value = "";
 			if (!file) { return; }
 			discard();
-			$(".packagePreviewRow, .packageProgressRow").hide();
+			$(".packageSectionRow, .packagePreviewRow, .packageProgressRow").hide();
 			var data = new FormData();
 			data.append("csrfToken", token);
 			data.append("package", file);
 			$("#packageStatus").text("Reading " + file.name + "...");
-			$("#packageChoose").prop("disabled", true);
+			busy(true);
 			$.ajax({ type: "post", url: proxy + "?method=openBlogPackage", data: data, processData: false, contentType: false, dataType: "json" })
 				.done(function(r) {
 					r = asObject(r);
 					if (!r.success) { $("#packageStatus").text(""); problem("This package can't be imported", r.errorMessage); return; }
-					jobId = r.jobId;
-					var p = r.preview || {}, src = p.source || {};
-					var lines = [];
-					lines.push((src.title ? "From " + src.title : "A package") + (p.created ? ", made " + new Date(p.created).toLocaleString([], { dateStyle: "long", timeStyle: "short" }) : "") + (p.galaxieVersion ? " with Galaxie Blog " + p.galaxieVersion : "") + ".");
-					lines.push(plural(p.posts || 0, "post", "posts") + ", " + plural(p.pages || 0, "page", "pages") + ", " + plural(p.categories || 0, "category", "categories") + ", " + plural(p.tags || 0, "tag", "tags") + ", " + plural(p.comments || 0, "comment", "comments") + " and " + plural(p.pictures || 0, "picture", "pictures") + ".");
-					if (p.postsAlreadyHere) { lines.push(plural(p.postsAlreadyHere, "post or page is", "posts and pages are") + " already on this blog and will be updated from the package."); }
-					$("#packagePreview").empty();
-					$.each(lines, function(i, line) { $("#packagePreview").append($("<div/>").text(line)); });
-					$("#packageStatus").text(file.name);
-					$(".packagePreviewRow").show();
+					showPreview(r, "#packageStatus", file.name);
 				})
 				.fail(function(jqXHR, textStatus, error) {
 					$("#packageStatus").text("");
 					if (jqXHR.status === 403) { createLoginWindow(); } else { problem("The package could not be uploaded", error || "The server could not be reached. A very large file may be over the server's upload limit."); }
 				})
-				.always(function() { $("#packageChoose").prop("disabled", false); });
+				.always(function() { busy(false); });
+		});
+
+		<!--- BlogCFC, from its datasource --->
+		$("#blogCfcRead").on("click", function() {
+			var dsn = $.trim($("#blogCfcDsn").val());
+			if (!dsn) { problem("Which datasource?", "Type the name of the BlogCFC database's datasource, as it is in the ColdFusion or Lucee Administrator."); return; }
+			discard();
+			$(".packageSectionRow, .packagePreviewRow, .packageProgressRow").hide();
+			$("#blogCfcStatus").text("Reading BlogCFC...");
+			busy(true);
+			$.ajax({ type: "post", url: proxy + "?method=readBlogCfc", dataType: "json",
+				data: { csrfToken: token, dsn: dsn, blogName: $.trim($("#blogCfcBlog").val()), enclosureFolder: $.trim($("#blogCfcFolder").val()) } })
+				.done(function(r) {
+					r = asObject(r);
+					if (!r.success) { $("#blogCfcStatus").text(""); problem("BlogCFC can't be imported", r.errorMessage); return; }
+					showPreview(r, "#blogCfcStatus", "Read.");
+				})
+				.fail(function(jqXHR, textStatus, error) {
+					$("#blogCfcStatus").text("");
+					if (jqXHR.status === 403) { createLoginWindow(); } else { problem("BlogCFC could not be read", error || "The server could not be reached."); }
+				})
+				.always(function() { busy(false); });
 		});
 
 		$("#packageCancel").on("click", function() {
 			discard();
-			$(".packagePreviewRow").hide();
-			$("#packageStatus").text("");
+			$(".packageSectionRow, .packagePreviewRow, .packageProgressRow").hide();
+			$("#packageStatus, #blogCfcStatus").text("");
 		});
 
 		$("#packageImport").on("click", function() {
 			if (!jobId) { return; }
-			$("#packageImport, #packageCancel, #packageChoose").prop("disabled", true);
+			busy(true);
 			$(".packageProgressRow").show();
 			step();
 		});
@@ -139,7 +214,7 @@ Replaces the BlogCFC-only window; that one is still window 129 until the new Blo
 				.done(function(r) {
 					r = asObject(r);
 					if (!r.success) {
-						$("#packageImport, #packageCancel, #packageChoose").prop("disabled", false);
+						busy(false);
 						problem("The import stopped", r.errorMessage);
 						return;
 					}
@@ -148,7 +223,7 @@ Replaces the BlogCFC-only window; that one is still window 129 until the new Blo
 					if (r.finished) { finished(r); } else { step(); }
 				})
 				.fail(function(jqXHR, textStatus, error) {
-					$("#packageImport, #packageCancel, #packageChoose").prop("disabled", false);
+					busy(false);
 					if (jqXHR.status === 403) { createLoginWindow(); } else { problem("The import stopped", (error || "The server could not be reached.") + " Press Import to carry on from where it stopped."); }
 				});
 		}
@@ -159,11 +234,11 @@ Replaces the BlogCFC-only window; that one is still window 129 until the new Blo
 			$("#packageProgressText").empty().append($("<div/>").text(text));
 			$.each(r.notes || [], function(i, n) { $("#packageProgressText").append($("<div/>").text(n)); });
 			$(".packagePreviewRow").hide();
-			$("#packageStatus").text("");
-			$("#packageChoose").prop("disabled", false);
-			$("#packageImport, #packageCancel").prop("disabled", false);
+			$(".packageProgressRow").show();
+			$("#packageStatus, #blogCfcStatus").text("");
+			busy(false);
 			jobId = "";
-			if (typeof galaxieSaved === "function") { galaxieSaved("The package was imported."); }
+			if (typeof galaxieSaved === "function") { galaxieSaved("The import is done."); }
 		}
 
 		function discard() {

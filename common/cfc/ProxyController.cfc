@@ -4747,6 +4747,38 @@
 		<cfif application.serverProduct eq 'Lucee'><cfreturn response><cfelse><cfreturn serializeJSON(response)></cfif>
 	</cffunction>
 
+	<cffunction name="readBlogCfc" access="remote" returnformat="json" output="false"
+			hint="Reads a BlogCFC blog from its datasource into an import (importers/BlogCfcImporter.cfc) and shows what's in it: { success, jobId, preview, errorMessage }. Nothing is imported yet.">
+		<cfargument name="csrfToken" default="" required="true">
+		<cfargument name="dsn" type="string" required="true">
+		<cfargument name="blogName" type="string" required="false" default="">
+		<cfargument name="enclosureFolder" type="string" required="false" default="">
+		<cfset var response = { "success": false, "errorMessage": "", "jobId": "", "preview": {} }>
+		<cfset var opened = "">
+		<cfset var folder = trim(arguments.enclosureFolder)>
+		<cfif (not isdefined("arguments.csrfToken")) or (not verifyCsrfToken(arguments.csrfToken))>
+			<cfset response = "Invalid token">
+			<cfif application.serverProduct eq 'Lucee'><cfreturn response><cfelse><cfreturn serializeJSON(response)></cfif>
+		</cfif>
+		<cfset secureFunction('EditServerSetting')>
+		<cfsetting requesttimeout="600">
+		<cfif not reFind("^[A-Za-z0-9_.\- ]{1,100}$", trim(arguments.dsn))>
+			<cfset response[ "errorMessage" ] = "Type the datasource's name as it is in the ColdFusion or Lucee Administrator.">
+		<cfelseif len(folder) and not directoryExists(folder)>
+			<cfset response[ "errorMessage" ] = "There's no folder at " & folder & " on this server.">
+		<cfelse>
+			<cftry>
+				<cfset opened = createObject("component", "importers.BlogCfcImporter").init().build(trim(arguments.dsn), left(trim(arguments.blogName), 50), reReplace(replace(folder, "\", "/", "all"), "/$", ""))>
+				<cfset response[ "success" ] = true>
+				<cfset response[ "jobId" ] = opened.jobId>
+				<cfset response[ "preview" ] = opened.preview>
+				<cfcatch type="GalaxiePackage"><cfset response[ "errorMessage" ] = cfcatch.message></cfcatch>
+				<cfcatch type="any"><cfset response[ "errorMessage" ] = "BlogCFC could not be read: " & cfcatch.message></cfcatch>
+			</cftry>
+		</cfif>
+		<cfif application.serverProduct eq 'Lucee'><cfreturn response><cfelse><cfreturn serializeJSON(response)></cfif>
+	</cffunction>
+
 	<cffunction name="importBlogPackageStep" access="remote" returnformat="json" output="false"
 			hint="Imports the next part of an opened package. The window calls it until finished is true: { success, finished, stepLabel, percent, counts, notes, errorMessage }.">
 		<cfargument name="csrfToken" default="" required="true">

@@ -243,8 +243,9 @@
 	<cfset var work = jobFolder(id)>
 	<cfif not directoryExists(work & "/files")><cfdirectory action="create" directory="#work#/files" recurse="true"></cfif>
 	<cffile action="write" file="#work#/content.json" output="#serializeJSON(arguments.pkg)#" charset="utf-8">
+	<!--- The importer's own notes (eg. pictures it couldn't find) start the summary. --->
 	<cfset saveState(id, { "step": 1, "index": 1, "maps": { "categories": {}, "tags": {}, "media": {}, "posts": {}, "commenters": {}, "comments": {}, "authors": {} },
-		"done": {}, "notes": [], "started": dateTimeFormat(now(), "yyyy-mm-dd'T'HH:nn:ss"), "finished": false })>
+		"done": {}, "notes": isArray(arguments.pkg.notes ?: "") ? arguments.pkg.notes : [], "started": dateTimeFormat(now(), "yyyy-mm-dd'T'HH:nn:ss"), "finished": false })>
 	<cfreturn { jobId: id, preview: previewOf(readPackage(id)) }>
 </cffunction>
 
@@ -484,15 +485,35 @@
 			<cfset params["v" & p] = intParam(arguments.refs[name])>
 		</cfif>
 	</cfloop>
+	<!--- Galaxie's own default for every column the package leaves out (eg. "" for PostHeader), as a save through the post editor
+	would give it: Galaxie's pages expect those columns to have a value, and Lucee stops on a missing one. --->
+	<cfset var defaults = entityDefaults(arguments.table)>
 	<cfif arguments.id>
-		<cfif arrayLen(names)>
-			<cfset var sets = []>
-			<cfloop from="1" to="#arrayLen(names)#" index="p"><cfset arrayAppend(sets, names[p] & " = :v" & p)></cfloop>
+		<cfset var sets = []>
+		<cfset var n = 0>
+		<cfloop from="1" to="#arrayLen(names)#" index="n"><cfset arrayAppend(sets, names[n] & " = :v" & n)></cfloop>
+		<!--- An existing row keeps what it has; only an empty (NULL) column gets the default. --->
+		<cfset n = 0>
+		<cfloop collection="#defaults#" item="name">
+			<cfif structKeyExists(cols, name) and not arrayFindNoCase(names, cols[name].name) and not listFindNoCase(skip, name) and name neq arguments.idColumn>
+				<cfset n++>
+				<cfset arrayAppend(sets, cols[name].name & " = COALESCE(" & cols[name].name & ", :d" & n & ")")>
+				<cfset params["d" & n] = typedParam(defaults[name], cols[name])>
+			</cfif>
+		</cfloop>
+		<cfif arrayLen(sets)>
 			<cfset params["rowId"] = intParam(arguments.id)>
 			<cfset queryExecute("UPDATE " & arguments.table & " SET " & arrayToList(sets, ", ") & " WHERE " & arguments.idColumn & " = :rowId", params)>
 		</cfif>
 		<cfreturn arguments.id>
 	</cfif>
+	<cfloop collection="#defaults#" item="name">
+		<cfif structKeyExists(cols, name) and not arrayFindNoCase(names, cols[name].name) and not listFindNoCase(skip, name) and name neq arguments.idColumn>
+			<cfset p++>
+			<cfset arrayAppend(names, cols[name].name)>
+			<cfset params["v" & p] = typedParam(defaults[name], cols[name])>
+		</cfif>
+	</cfloop>
 	<cfset var marks = []>
 	<cfloop from="1" to="#arrayLen(names)#" index="p"><cfset arrayAppend(marks, ":v" & p)></cfloop>
 	<cfset queryExecute("INSERT INTO " & arguments.table & " (" & arrayToList(names, ", ") & ") VALUES (" & arrayToList(marks, ", ") & ")", params, { result: "result" })>
@@ -833,6 +854,26 @@
 	</cfloop>
 	<cfset request.galaxiePackageColumns[arguments.table] = cols>
 	<cfreturn cols>
+</cffunction>
+
+<cffunction name="entityDefaults" access="private" returntype="struct" output="false" hint="The default of each column Galaxie's ORM entity for this table gives one (common/cfc/db/galaxieDb/<Table>.cfc), once per request.">
+	<cfargument name="table" type="string" required="true">
+	<cfset var defaults = {}>
+	<cfset var prop = "">
+	<cfset var meta = "">
+	<cfif not structKeyExists(request, "galaxiePackageDefaults")><cfset request.galaxiePackageDefaults = {}></cfif>
+	<cfif structKeyExists(request.galaxiePackageDefaults, arguments.table)><cfreturn request.galaxiePackageDefaults[arguments.table]></cfif>
+	<cftry>
+		<cfset meta = getComponentMetadata((len(application.baseProxyUrl) ? application.baseComponentPath & "." : "") & "common.cfc.db.galaxieDb." & arguments.table)>
+		<cfloop array="#meta.properties ?: []#" index="prop">
+			<cfif structKeyExists(prop, "default") and not structKeyExists(prop, "fieldtype")>
+				<cfset defaults[prop.name] = prop.default>
+			</cfif>
+		</cfloop>
+		<cfcatch type="any"></cfcatch>
+	</cftry>
+	<cfset request.galaxiePackageDefaults[arguments.table] = defaults>
+	<cfreturn defaults>
 </cffunction>
 
 <cffunction name="rowFields" access="private" returntype="struct" output="false" hint="One query row's own columns (not ids or references), with dates as text and empty values left out.">
