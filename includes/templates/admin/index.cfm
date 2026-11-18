@@ -288,12 +288,12 @@ The icon is a placeholder (a copy of settings.gif) until the owner makes one. --
 	<cfset imageList = listAppend(imageList, "/images/icons/emailLog.gif")>
 </cfif>
 <!--- Notification Log (2026-11-16, owner): every notification sent, for debugging. The same rights as the Email Log (EditUser).
-Icon: userLog.gif for now, until the owner picks one. --->
+Icon: notificationLog.gif (owner, 11-18). --->
 <cfif listFindNoCase(currentUserCapabilityList, 'EditUser') gt 0>
 	<cfset iconList = listAppend(iconList, 'NotificationLog')>
 	<cfset titleList = listAppend(titleList, 'Notification Log')>
 	<cfset linkList = listAppend(linkList, "javascript:createAdminInterfaceWindow(128);")>
-	<cfset imageList = listAppend(imageList, "/images/icons/userLog.gif")>
+	<cfset imageList = listAppend(imageList, "/images/icons/notificationLog.gif")>
 </cfif>
 <cfif listFindNoCase(currentUserCapabilityList, 'EditUser') gt 0>
 	<!--- Ban Visitors by IP address or HTTP User-Agent string --->
