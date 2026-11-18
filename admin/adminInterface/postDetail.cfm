@@ -19,8 +19,18 @@
 	</cftry>
 	<!--- Revision history (2026-11-18, PostRevisions.cfc): how many copies are kept, for the link under the editor. --->
 	<cfset postRevisionCount = application.blog.getPostRevisions().count(val(getPost[1]['PostId']))>
-	<!--- Base64, so nothing in the text (a </script>, quotes) can break the page it is written into. --->
-	<cfset postAutosaveB64 = structIsEmpty(postAutosave) ? "" : toBase64(charsetDecode(serializeJSON({ "title": postAutosave.title, "description": postAutosave.description, "body": postAutosave.body, "clientStamp": postAutosave.clientStamp }), "utf-8"))>
+	<!--- Base64, so nothing in the text (a </script>, quotes) can break the page it is written into. An autosave that can't be read never
+	stops the post from opening (2026-11-19): it's left out, and what came back is logged. --->
+	<cfset postAutosaveB64 = "">
+	<cftry>
+		<cfif isStruct(postAutosave) and structKeyExists(postAutosave, "body")>
+			<cfset postAutosaveB64 = toBase64(charsetDecode(serializeJSON({ "title": postAutosave.title ?: "", "description": postAutosave.description ?: "", "body": postAutosave.body ?: "", "clientStamp": postAutosave.clientStamp ?: 0 }), "utf-8"))>
+		</cfif>
+		<cfcatch type="any">
+			<cflog file="galaxieBlogErrors" type="warning" text="Edit Post #getPost[1]['PostId']#: the autosave was left out (#cfcatch.message#); it had: #isStruct(postAutosave) ? structKeyList(postAutosave) : 'not a struct'#">
+			<cfset postAutosaveB64 = "">
+		</cfcatch>
+	</cftry>
 	<!--- Is this post an event? Event is a Post Type beside Blog Post and Page (2026-10-16): an event is a blog post with event
 	details (admin/adminInterface/eventDetail.cfm, window 99). The type radios below show it, with a summary and Event details. --->
 	<cfset postEvent = arrayLen(getPost) ? application.events.getEvent(getPost[1]['PostId']) : {}>

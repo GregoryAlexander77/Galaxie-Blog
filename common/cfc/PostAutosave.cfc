@@ -70,8 +70,15 @@
 	<cfset ensureTable()>
 	<cfset q = queryExecute("SELECT Title, Description, Body, ClientStamp, Date FROM PostAutosave WHERE BlogRef = :blogId AND PostRef = :postId AND UserRef = :userId",
 		keys(arguments.postId, arguments.userId), { datasource: application.dsn })>
-	<cfif not q.recordCount><cfreturn {}></cfif>
-	<cfreturn { title: q.Title & "", description: q.Description & "", body: q.Body & "", clientStamp: val(q.ClientStamp), date: q.Date }>
+	<cfset var out = {}>
+	<cfif not q.recordCount><cfreturn out></cfif>
+	<!--- Every key, always, with text for a NULL (2026-11-19: Edit Post on GA failed with "Element TITLE is undefined in POSTAUTOSAVE"). --->
+	<cfset out["title"] = isNull(q["Title"][1]) ? "" : toString(q["Title"][1])>
+	<cfset out["description"] = isNull(q["Description"][1]) ? "" : toString(q["Description"][1])>
+	<cfset out["body"] = isNull(q["Body"][1]) ? "" : toString(q["Body"][1])>
+	<cfset out["clientStamp"] = isNull(q["ClientStamp"][1]) ? 0 : val(q["ClientStamp"][1])>
+	<cfset out["date"] = isNull(q["Date"][1]) ? "" : q["Date"][1]>
+	<cfreturn out>
 </cffunction>
 
 <cffunction name="discard" access="public" returntype="void" output="false" hint="Deletes this person's autosave of a post (Save or Discard in Edit Post).">
