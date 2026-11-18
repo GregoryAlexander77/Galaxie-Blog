@@ -72,7 +72,30 @@ importBlogPackageStep, discardBlogPackage. The older two-step BlogCFC import is 
 		</td>
 	</tr>
 	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
-	<tr><td colspan="2" class="#blockClass#"><span class="k-form-hint">WordPress is next. The <a href="javascript:createAdminInterfaceWindow(129);">older BlogCFC import</a> is still here for now.</span></td></tr>
+	<tr><td colspan="2" class="#blockClass#"><span class="k-form-hint">The <a href="javascript:createAdminInterfaceWindow(129);">older BlogCFC import</a> is still here for now.</span></td></tr>
+
+	<tr class="blockSpacer"><td colspan="2" class="#blockClass#"></td></tr>
+	<cfset blockClass = HtmlUtilsObj.getKendoClass(blockClass)>
+	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+	<tr><td colspan="2" class="#blockClass#"><h4 class="adminBlockHeading">Import from WordPress</h4></td></tr>
+	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+	<tr><td colspan="2" class="#blockClass#">In your WordPress admin, open Tools, then Export, choose All content and download the export file. Choose that .xml file here. It brings in your posts, pages, categories, tags, authors and comments. Old WordPress links to your posts are sent to their new addresses here, when this blog is on the same domain.</td></tr>
+	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+	<tr>
+		<td class="#blockClass#" align="right">Pictures:</td>
+		<td class="#blockClass#"><label><input type="checkbox" id="wordPressPictures" class="k-checkbox" checked> Copy the pictures from the old site to this blog</label></td>
+	</tr>
+	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+	<tr><td colspan="2" class="#blockClass#"><span class="k-form-hint">The old site has to be up while you import, so the pictures can be copied. Leave this unchecked to keep using them where they are.</span></td></tr>
+	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+	<tr>
+		<td class="#blockClass#" align="right">Export file:</td>
+		<td class="#blockClass#">
+			<input type="file" id="wordPressFile" accept=".xml,text/xml,application/xml" style="display: none;">
+			<button type="button" id="wordPressChoose" class="k-button k-primary sourceButton">Choose the WordPress file</button>
+			<span id="wordPressStatus" class="k-form-hint"></span>
+		</td>
+	</tr>
 
 	<!--- Ready to import: the same for every source. Shown once a package or a blog has been read. --->
 	<tr class="blockSpacer packageSectionRow" style="display: none;"><td colspan="2" class="#blockClass#"></td></tr>
@@ -133,7 +156,7 @@ importBlogPackageStep, discardBlogPackage. The older two-step BlogCFC import is 
 			if (src.type === "galaxie") {
 				lines.push((src.title ? "From " + src.title : "A package") + (p.created ? ", made " + new Date(p.created).toLocaleString([], { dateStyle: "long", timeStyle: "short" }) : "") + (p.galaxieVersion ? " with Galaxie Blog " + p.galaxieVersion : "") + ".");
 			} else {
-				lines.push("From " + (src.type === "blogcfc" ? "BlogCFC" : src.type) + (src.title ? ": " + src.title : "") + ".");
+				lines.push("From " + ({ blogcfc: "BlogCFC", wordpress: "WordPress" }[src.type] || src.type) + (src.title ? ": " + src.title : "") + (src.url ? " (" + src.url + ")" : "") + ".");
 			}
 			lines.push(plural(p.posts || 0, "post", "posts") + ", " + plural(p.pages || 0, "page", "pages") + ", " + plural(p.categories || 0, "category", "categories") + ", " + plural(p.tags || 0, "tag", "tags") + ", " + plural(p.comments || 0, "comment", "comments") + " and " + plural(p.pictures || 0, "picture", "pictures") + ".");
 			if (p.postsAlreadyHere) { lines.push(plural(p.postsAlreadyHere, "post or page is", "posts and pages are") + " already on this blog and will be updated."); }
@@ -142,7 +165,7 @@ importBlogPackageStep, discardBlogPackage. The older two-step BlogCFC import is 
 			$(".packageProgressRow").hide();
 			$("#packageProgress").css("width", "0");
 			$("#packageProgressText").empty();
-			$("#packageStatus, #blogCfcStatus").text("");
+			$("#packageStatus, #blogCfcStatus, #wordPressStatus").text("");
 			$(statusSelector).text(label);
 			$(".packageSectionRow, .packagePreviewRow").show();
 		}
@@ -173,6 +196,33 @@ importBlogPackageStep, discardBlogPackage. The older two-step BlogCFC import is 
 				.always(function() { busy(false); });
 		});
 
+		<!--- WordPress, from its export file --->
+		$("#wordPressChoose").on("click", function() { $("#wordPressFile").click(); });
+		$("#wordPressFile").on("change", function() {
+			var file = this.files[0];
+			this.value = "";
+			if (!file) { return; }
+			discard();
+			$(".packageSectionRow, .packagePreviewRow, .packageProgressRow").hide();
+			var data = new FormData();
+			data.append("csrfToken", token);
+			data.append("wordpress", file);
+			data.append("downloadPictures", $("#wordPressPictures").is(":checked") ? "true" : "false");
+			$("#wordPressStatus").text("Reading " + file.name + "...");
+			busy(true);
+			$.ajax({ type: "post", url: proxy + "?method=readWordPress", data: data, processData: false, contentType: false, dataType: "json" })
+				.done(function(r) {
+					r = asObject(r);
+					if (!r.success) { $("#wordPressStatus").text(""); problem("This file can't be imported", r.errorMessage); return; }
+					showPreview(r, "#wordPressStatus", file.name);
+				})
+				.fail(function(jqXHR, textStatus, error) {
+					$("#wordPressStatus").text("");
+					if (jqXHR.status === 403) { createLoginWindow(); } else { problem("The file could not be uploaded", error || "The server could not be reached."); }
+				})
+				.always(function() { busy(false); });
+		});
+
 		<!--- BlogCFC, from its datasource --->
 		$("#blogCfcRead").on("click", function() {
 			var dsn = $.trim($("#blogCfcDsn").val());
@@ -198,7 +248,7 @@ importBlogPackageStep, discardBlogPackage. The older two-step BlogCFC import is 
 		$("#packageCancel").on("click", function() {
 			discard();
 			$(".packageSectionRow, .packagePreviewRow, .packageProgressRow").hide();
-			$("#packageStatus, #blogCfcStatus").text("");
+			$("#packageStatus, #blogCfcStatus, #wordPressStatus").text("");
 		});
 
 		$("#packageImport").on("click", function() {
@@ -235,7 +285,7 @@ importBlogPackageStep, discardBlogPackage. The older two-step BlogCFC import is 
 			$.each(r.notes || [], function(i, n) { $("#packageProgressText").append($("<div/>").text(n)); });
 			$(".packagePreviewRow").hide();
 			$(".packageProgressRow").show();
-			$("#packageStatus, #blogCfcStatus").text("");
+			$("#packageStatus, #blogCfcStatus, #wordPressStatus").text("");
 			busy(false);
 			jobId = "";
 			if (typeof galaxieSaved === "function") { galaxieSaved("The import is done."); }

@@ -215,6 +215,56 @@
 		<cflocation url="#requestPath##arrayLen(keptPairs) ? '?' & arrayToList(keptPairs, '&') : ''#" statusCode="301" addToken="false">
 	</cffunction>
 
+	<!--- Old addresses (2026-11-17, owner: importing from WordPress and other blogs). An imported post keeps its address from the old
+	blog in the PostOldUrl table (common/cfc/BlogPackage.cfc saveOldUrls); a visit to that address gets a 301 to the post's address
+	here, so old links and search results keep working. The addresses are read once into application.galaxieOldUrls (an import
+	clears it); a blog that never imported any has an empty list and nothing more is done. Only GET and HEAD, never the admin. --->
+	<cffunction name="moveOldAddress" access="private" returntype="void" output="false">
+		<cfset var q = "">
+		<cfset var requestUri = "">
+		<cfset var key = "">
+		<cfset var target = "">
+		<cfif not listFindNoCase("GET,HEAD", cgi.request_method) or listLast(cgi.script_name, ".") eq "cfc" or not structKeyExists(application, "blog")>
+			<cfreturn>
+		</cfif>
+		<cfif not structKeyExists(application, "galaxieOldUrls")>
+			<cfset application.galaxieOldUrls = {}>
+			<cftry>
+				<cfset q = queryExecute("SELECT OldPath, PostRef FROM PostOldUrl WHERE BlogRef = :blogId", { blogId: { value: application.BlogDbObj.getBlogId(), cfsqltype: "cf_sql_integer" } })>
+				<cfloop query="q"><cfset application.galaxieOldUrls[q.OldPath] = q.PostRef></cfloop>
+				<!--- No table yet: no imported addresses. --->
+				<cfcatch type="any"></cfcatch>
+			</cftry>
+		</cfif>
+		<cfif structIsEmpty(application.galaxieOldUrls)><cfreturn></cfif>
+		<!--- The address as the visitor asked for it, before any URL rewrite (as moveThemeToHomeOnly reads it). --->
+		<cfif structKeyExists(cgi, "http_x_original_url") and len(cgi.http_x_original_url)>
+			<cfset requestUri = cgi.http_x_original_url>
+		<cfelseif structKeyExists(cgi, "request_uri") and len(cgi.request_uri)>
+			<cfset requestUri = cgi.request_uri>
+		<cfelse>
+			<cfset requestUri = cgi.script_name & cgi.path_info>
+		</cfif>
+		<!--- Some servers leave the query string out of REQUEST_URI; WordPress's ?p= links need it. --->
+		<cfif not find("?", requestUri) and len(cgi.query_string)>
+			<cfset requestUri = requestUri & "?" & cgi.query_string>
+		</cfif>
+		<cfif findNoCase("/admin/", requestUri)><cfreturn></cfif>
+		<cfif not structKeyExists(application, "galaxiePackageHelper")>
+			<cfset application.galaxiePackageHelper = createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".common.cfc.BlogPackage" : "common.cfc.BlogPackage").init()>
+		</cfif>
+		<cfset key = application.galaxiePackageHelper.normalizeOldPath(requestUri)>
+		<cfif not len(key) or not structKeyExists(application.galaxieOldUrls, key)><cfreturn></cfif>
+		<cftry>
+			<cfset target = application.blog.getPostUrlByPostId(application.galaxieOldUrls[key])>
+			<cfcatch type="any"><cfreturn></cfcatch>
+		</cftry>
+		<!--- Never back to the same address. --->
+		<cfif len(target) and application.galaxiePackageHelper.normalizeOldPath(target) neq key>
+			<cflocation url="#target#" statuscode="301" addtoken="false">
+		</cfif>
+	</cffunction>
+
 	<cffunction name="OnRequestStart">
 
 		<!--- Suppresses the raw whitespace this function's own <cfset>/<cfif> plumbing would otherwise emit on
@@ -961,6 +1011,9 @@
 			
 		<!--- If the database is too old for the site to run (see the function), visitors get a 'being updated' page until the database is updated. This is done last, after every application setting has been read, as the administrative site (which the administrator is sent to) and the error handler need those settings. --->
 		<cfset databaseUpdateGate()>
+
+		<!--- A post's address on the blog it was imported from (WordPress and others) sends visitors to its new address. --->
+		<cfset moveOldAddress()>
 
 		<!--- Closing half of the pair at the top of this function - restore normal output before the real
 		(non-admin) page template takes over, which relies on plain HTML output throughout. --->
@@ -1727,6 +1780,13 @@
 	<cffunction name="onMissingTemplate" returnType="boolean" output="true">
 		<cfargument name="targetPage" type="string" required="true">
 		<cfset var home = "/">
+		<!--- An imported post's old address (eg. WordPress's /2019/05/18/my-post/) comes here on servers that send unknown paths
+		to a missing template rather than to index.cfm: send it on to the post (2026-11-17). Costs nothing on a blog that never
+		imported any. --->
+		<cftry>
+			<cfset moveOldAddress()>
+			<cfcatch type="any"></cfcatch>
+		</cftry>
 		<cftry>
 			<cfif isDefined("application.blogHostUrl") and len(application.blogHostUrl)><cfset home = application.blogHostUrl & "/"></cfif>
 			<cfcatch type="any"></cfcatch>

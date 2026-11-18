@@ -4779,6 +4779,40 @@
 		<cfif application.serverProduct eq 'Lucee'><cfreturn response><cfelse><cfreturn serializeJSON(response)></cfif>
 	</cffunction>
 
+	<cffunction name="readWordPress" access="remote" returnformat="json" output="false"
+			hint="Reads an uploaded WordPress export file (importers/WordPressImporter.cfc) into an import and shows what's in it: { success, jobId, preview, errorMessage }. Nothing is imported yet.">
+		<cfargument name="csrfToken" default="" required="true">
+		<!--- The uploaded file's form field. Declared so strict argument checking accepts it; cffile reads it from the form. --->
+		<cfargument name="wordpress" required="false" default="">
+		<cfargument name="downloadPictures" required="false" default="true">
+		<cfset var response = { "success": false, "errorMessage": "", "jobId": "", "preview": {} }>
+		<cfset var uploaded = "">
+		<cfset var opened = "">
+		<cfif (not isdefined("arguments.csrfToken")) or (not verifyCsrfToken(arguments.csrfToken))>
+			<cfset response = "Invalid token">
+			<cfif application.serverProduct eq 'Lucee'><cfreturn response><cfelse><cfreturn serializeJSON(response)></cfif>
+		</cfif>
+		<cfset secureFunction('EditServerSetting')>
+		<cfsetting requesttimeout="600">
+		<cftry>
+			<cffile action="upload" fileField="wordpress" destination="#getTempDirectory()#" nameConflict="makeUnique" result="uploaded">
+			<cfif lCase(uploaded.serverFileExt) neq "xml">
+				<cfset response[ "errorMessage" ] = "Please choose the .xml file WordPress made (Tools > Export > All content).">
+			<cfelse>
+				<cfset opened = createObject("component", "importers.WordPressImporter").init().build(uploaded.serverDirectory & "/" & uploaded.serverFile, isBoolean(arguments.downloadPictures) and arguments.downloadPictures)>
+				<cfset response[ "success" ] = true>
+				<cfset response[ "jobId" ] = opened.jobId>
+				<cfset response[ "preview" ] = opened.preview>
+			</cfif>
+			<cfcatch type="GalaxiePackage"><cfset response[ "errorMessage" ] = cfcatch.message></cfcatch>
+			<cfcatch type="any"><cfset response[ "errorMessage" ] = "The WordPress file could not be read: " & cfcatch.message></cfcatch>
+		</cftry>
+		<cfif isStruct(uploaded) and fileExists(uploaded.serverDirectory & "/" & uploaded.serverFile)>
+			<cftry><cffile action="delete" file="#uploaded.serverDirectory#/#uploaded.serverFile#"><cfcatch type="any"></cfcatch></cftry>
+		</cfif>
+		<cfif application.serverProduct eq 'Lucee'><cfreturn response><cfelse><cfreturn serializeJSON(response)></cfif>
+	</cffunction>
+
 	<cffunction name="importBlogPackageStep" access="remote" returnformat="json" output="false"
 			hint="Imports the next part of an opened package. The window calls it until finished is true: { success, finished, stepLabel, percent, counts, notes, errorMessage }.">
 		<cfargument name="csrfToken" default="" required="true">

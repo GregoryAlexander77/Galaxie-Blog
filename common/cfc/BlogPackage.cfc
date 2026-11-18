@@ -23,10 +23,12 @@
 <cfset variables.formatVersion = 1>
 <cfset variables.enclosureToken = "{{galaxie-enclosures}}/">
 <!--- Rows per import request: small enough to finish well inside a request timeout. --->
-<cfset variables.batch = { categories: 200, tags: 200, media: 100, files: 40, posts: 20, links: 50, commenters: 200, comments: 200, parents: 500 }>
+<cfset variables.batch = { categories: 200, tags: 200, media: 100, files: 40, downloads: 5, posts: 20, links: 50, commenters: 200, comments: 200, parents: 500 }>
+<!--- A picture downloaded from the old site (downloads step) may be at most this big. --->
+<cfset variables.maxDownloadBytes = 25 * 1024 * 1024>
 <!--- Only these files are ever written into enclosures/ from a package: pictures, video, sound and documents. Never code. --->
 <cfset variables.allowedExtensions = "jpg,jpeg,png,gif,webp,avif,svg,bmp,ico,mp4,webm,ogg,ogv,mp3,wav,m4a,vtt,pdf,txt,zip">
-<cfset variables.steps = ["categories", "tags", "media", "files", "posts", "links", "commenters", "comments", "parents", "finish"]>
+<cfset variables.steps = ["categories", "tags", "media", "files", "downloads", "posts", "links", "commenters", "comments", "parents", "finish"]>
 
 <!--- The table columns that are references or ids: never copied as plain fields. --->
 <cfset variables.skipColumns = {
@@ -115,6 +117,14 @@
 	<cfloop query="linkQ">
 		<cfif structKeyExists(postKeys, linkQ.PostRef) and structKeyExists(postKeys, linkQ.RelatedPostRef)><cfset arrayAppend(byPost[postKeys[linkQ.PostRef]].related, postKeys[linkQ.RelatedPostRef])></cfif>
 	</cfloop>
+	<!--- Old addresses (imported from WordPress or another blog) travel with their post, so a backup keeps the redirects. --->
+	<cftry>
+		<cfset linkQ = queryExecute("SELECT o.PostRef, o.OldPath FROM PostOldUrl o WHERE o.BlogRef = :blogId", { blogId: intParam(blogId) })>
+		<cfloop query="linkQ">
+			<cfif structKeyExists(postKeys, linkQ.PostRef)><cfset arrayAppend(byPost[postKeys[linkQ.PostRef]].oldUrls, linkQ.OldPath)></cfif>
+		</cfloop>
+		<cfcatch type="any"></cfcatch>
+	</cftry>
 	<cfset linkQ = queryExecute("SELECT m.PostRef, m.MediaRef FROM PostMedia m INNER JOIN Post p ON p.PostId = m.PostRef WHERE p.BlogRef = :blogId", { blogId: intParam(blogId) })>
 	<cfloop query="linkQ">
 		<cfif structKeyExists(postKeys, linkQ.PostRef) and val(linkQ.MediaRef)>
@@ -272,6 +282,7 @@
 	<cfset var started = getTickCount()>
 	<!--- The authors travel with the state while it runs, for authorId(); saveState leaves them out. --->
 	<cfset state["authors"] = pkg.authors>
+	<cfset state["allowedHosts"] = isArray(pkg.source.downloadHosts ?: "") ? pkg.source.downloadHosts : []>
 	<cfif state.finished><cfreturn progressOf(state, pkg)></cfif>
 	<cfsetting requesttimeout="300">
 	<!--- Several small batches per request while there's time: fewer round trips, still well inside the timeout. --->
@@ -377,6 +388,10 @@
 			<cfset copyPackageFile(arguments.jobId, item, arguments.state)>
 		</cfcase>
 
+		<cfcase value="downloads">
+			<cfset downloadFile(item, arguments.state)>
+		</cfcase>
+
 		<cfcase value="posts">
 			<cfset fields = untokenizeAll(item.fields ?: {})>
 			<cfset id = findId("Post", "PostId", "PostUuid", item.key)>
@@ -404,6 +419,9 @@
 			<cfset relink("PostTagLookup", "TagRef", id, item.tags ?: [], maps.tags)>
 			<cfset relink("RelatedPost", "RelatedPostRef", id, item.related ?: [], maps.posts)>
 			<cfset relink("PostMedia", "MediaRef", id, item.assets ?: [], maps.media)>
+			<cfif isArray(item.oldUrls ?: "") and arrayLen(item.oldUrls)>
+				<cfset saveOldUrls(id, item.oldUrls)>
+			</cfif>
 		</cfcase>
 
 		<cfcase value="commenters">
@@ -451,6 +469,9 @@
 <cffunction name="finishImport" access="private" returntype="void" output="false" hint="After the last row: the cached pages are cleared so the imported posts show.">
 	<cfargument name="state" type="struct" required="true">
 	<cftry><cfcache action="flush"></cfcache><cfcatch type="any"></cfcatch></cftry>
+	<!--- The old addresses are read again on the next request (Application.cfc moveOldAddress). --->
+	<cfset structDelete(application, "galaxieOldUrls")>
+	<cfset structDelete(application, "galaxiePackageHelper")>
 	<cfset arguments.state["ended"] = dateTimeFormat(now(), "yyyy-mm-dd'T'HH:nn:ss")>
 </cffunction>
 
@@ -710,6 +731,97 @@
 </cffunction>
 
 <!--- //***********************************************************************************************
+	Old addresses: an imported post's address on the old blog sends visitors (and search engines) to its new one
+//************************************************************************************************--->
+
+<cffunction name="normalizeOldPath" access="public" returntype="string" output="false" hint="How an old address is stored and looked up: the path from the site's root, lower case, without the last slash; only a ?p= or ?page_id= number is kept from the query string (WordPress's plain links). Empty when there's nothing to keep.">
+	<cfargument name="address" type="string" required="true" hint="A full address or a path, with or without a query string.">
+	<cfset var a = trim(arguments.address)>
+	<cfset var path = "">
+	<cfset var query = "">
+	<cfset var keep = []>
+	<cfset a = reReplaceNoCase(a, "^https?://[^/]+", "")>
+	<cfset path = listFirst(a & " ", "?##")>
+	<cfset path = trim(path)>
+	<cfif find("?", a)>
+		<cfset query = listFirst(listRest(a, "?") & " ", "##")>
+		<cfset keep = reMatchNoCase("(^|&)(p|page_id)=[0-9]+", trim(query))>
+	</cfif>
+	<!--- A server may hand a folder-style address over as .../index.cfm; old addresses never end that way. --->
+	<cfset path = reReplaceNoCase(path, "/index\.cfm$", "")>
+	<cfset path = lCase(reReplace(urlDecode(path), "/+$", ""))>
+	<cfif arrayLen(keep)>
+		<cfreturn path & "?" & lCase(reReplace(keep[1], "^&", ""))>
+	</cfif>
+	<cfreturn len(path) ? path : "">
+</cffunction>
+
+<cffunction name="saveOldUrls" access="private" returntype="void" output="false">
+	<cfargument name="postId" type="numeric" required="true">
+	<cfargument name="addresses" type="array" required="true">
+	<cfset var a = "">
+	<cfset var path = "">
+	<cfset ensureOldUrlTable()>
+	<cfloop array="#arguments.addresses#" index="a">
+		<cfset path = left(normalizeOldPath(a), 500)>
+		<cfif len(path) and not scalar("SELECT COUNT(*) AS v FROM PostOldUrl WHERE BlogRef = :blogId AND OldPath = :path", { blogId: intParam(application.BlogDbObj.getBlogId()), path: textParam(path) })>
+			<cfset queryExecute("INSERT INTO PostOldUrl (BlogRef, PostRef, OldPath, Date) VALUES (:blogId, :postId, :path, :d)",
+				{ blogId: intParam(application.BlogDbObj.getBlogId()), postId: intParam(arguments.postId), path: textParam(path), d: { value: now(), cfsqltype: "cf_sql_timestamp" } })>
+		</cfif>
+	</cfloop>
+</cffunction>
+
+<cffunction name="ensureOldUrlTable" access="private" returntype="void" output="false" hint="Makes the PostOldUrl table the first time it's needed.">
+	<cfset var updater = "">
+	<cfif structKeyExists(variables, "oldUrlTableReady")><cfreturn></cfif>
+	<cfset updater = createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".common.cfc.DatabaseUpdater" : "common.cfc.DatabaseUpdater").init(application.rootDirectoryPath, application.blogIniPath)>
+	<cfif not len(application.databaseType ?: "")>
+		<cfset application.databaseType = getProfileString(application.blogIniPath, "default", "databaseType")>
+	</cfif>
+	<cfset updater.createTableIfMissing("PostOldUrl", {
+		sqlServer: "CREATE TABLE PostOldUrl (PostOldUrlId INT IDENTITY(1,1) NOT NULL PRIMARY KEY, BlogRef INT NOT NULL, PostRef INT NOT NULL, OldPath NVARCHAR(500) NOT NULL, Date DATETIME NULL)",
+		mySql: "CREATE TABLE PostOldUrl (PostOldUrlId INT NOT NULL AUTO_INCREMENT PRIMARY KEY, BlogRef INT NOT NULL, PostRef INT NOT NULL, OldPath VARCHAR(500) NOT NULL, Date DATETIME NULL, INDEX (OldPath(190))) DEFAULT CHARSET=utf8mb4",
+		postgre: "CREATE TABLE PostOldUrl (PostOldUrlId SERIAL PRIMARY KEY, BlogRef INT NOT NULL, PostRef INT NOT NULL, OldPath VARCHAR(500) NOT NULL, Date TIMESTAMP NULL)"
+	})>
+	<cfset variables.oldUrlTableReady = true>
+</cffunction>
+
+<!--- //***********************************************************************************************
+	Pictures from the old site
+//************************************************************************************************--->
+
+<cffunction name="downloadFile" access="private" returntype="void" output="false" hint="Downloads one picture the posts use from the old site into enclosures/. Only from the hosts the importer named (the old site), only pictures and documents, at most 25 MB; one that's already here is kept.">
+	<cfargument name="item" type="struct" required="true" hint="{ url, rel }">
+	<cfargument name="state" type="struct" required="true">
+	<cfset var target = "">
+	<cfset var got = "">
+	<cfset var host = lCase(reReplaceNoCase(arguments.item.url ?: "", "^https?://([^/:]+).*$", "\1"))>
+	<cfif not reFindNoCase("^https?://", arguments.item.url ?: "") or not isSafeEnclosurePath(arguments.item.rel ?: "")><cfreturn></cfif>
+	<cfif not arrayFindNoCase(arguments.state.allowedHosts ?: [], host)>
+		<cfset note(arguments.state, "Pictures on other sites (eg. " & host & ") were left where they are.")>
+		<cfreturn>
+	</cfif>
+	<cfset target = enclosureFolder() & "/" & mid(arguments.item.rel, len("enclosures/") + 1, len(arguments.item.rel))>
+	<cfif fileExists(target)><cfreturn></cfif>
+	<cftry>
+		<cfhttp url="#arguments.item.url#" method="get" getasbinary="yes" timeout="30" redirect="true" result="got" useragent="Galaxie Blog import">
+		<cfif left(got.statusCode, 3) neq "200" or not isBinary(got.fileContent)>
+			<cfset note(arguments.state, "Some pictures couldn't be downloaded from the old site (eg. " & arguments.item.url & ": " & got.statusCode & ").")>
+			<cfreturn>
+		</cfif>
+		<cfif arrayLen(got.fileContent) gt variables.maxDownloadBytes>
+			<cfset note(arguments.state, "Pictures larger than 25 MB were left on the old site.")>
+			<cfreturn>
+		</cfif>
+		<cfif not directoryExists(getDirectoryFromPath(target))><cfdirectory action="create" directory="#getDirectoryFromPath(target)#" recurse="true"></cfif>
+		<cffile action="write" file="#target#" output="#got.fileContent#">
+		<cfcatch type="any">
+			<cfset note(arguments.state, "Some pictures couldn't be downloaded from the old site: " & cfcatch.message)>
+		</cfcatch>
+	</cftry>
+</cffunction>
+
+<!--- //***********************************************************************************************
 	Package, state, preview
 //************************************************************************************************--->
 
@@ -731,7 +843,7 @@
 	<cfif val(pkg.formatVersion ?: 0) gt variables.formatVersion>
 		<cfthrow type="GalaxiePackage" message="This package was made by a newer Galaxie Blog (#encodeForHtml(pkg.galaxieVersion ?: '')#). Please update this blog first.">
 	</cfif>
-	<cfloop list="authors,categories,tags,media,posts,commenters,comments,files" index="local.part">
+	<cfloop list="authors,categories,tags,media,posts,commenters,comments,files,remoteFiles" index="local.part">
 		<cfif not isArray(pkg[local.part] ?: "")><cfset pkg[local.part] = []></cfif>
 	</cfloop>
 	<cfreturn pkg>
@@ -750,6 +862,7 @@
 	<cfargument name="state" type="struct" required="true">
 	<cfset var copy = duplicate(arguments.state)>
 	<cfset structDelete(copy, "authors")>
+	<cfset structDelete(copy, "allowedHosts")>
 	<cffile action="write" file="#jobFolder(arguments.jobId)#/state.json" output="#serializeJSON(copy)#" charset="utf-8">
 </cffunction>
 
@@ -760,6 +873,7 @@
 	<cfset var item = "">
 	<cfswitch expression="#arguments.step#">
 		<cfcase value="links"><cfreturn arguments.pkg.posts></cfcase>
+		<cfcase value="downloads"><cfreturn arguments.pkg.remoteFiles></cfcase>
 		<cfcase value="parents">
 			<cfloop array="#arguments.pkg.categories#" index="item"><cfif len(item.parentKey ?: "")><cfset arrayAppend(parents, item)></cfif></cfloop>
 			<cfloop array="#arguments.pkg.comments#" index="item"><cfif len(item.parentKey ?: "")><cfset arrayAppend(parents, item)></cfif></cfloop>
@@ -789,7 +903,7 @@
 		"categories": javacast("int", arrayLen(p.categories)),
 		"tags": javacast("int", arrayLen(p.tags)),
 		"comments": javacast("int", arrayLen(p.comments)),
-		"pictures": javacast("int", arrayLen(p.files)),
+		"pictures": javacast("int", arrayLen(p.files) + arrayLen(p.remoteFiles)),
 		"authors": javacast("int", arrayLen(p.authors))
 	}>
 </cffunction>
@@ -800,7 +914,7 @@
 	<cfset var total = 0>
 	<cfset var done = 0>
 	<cfset var s = "">
-	<cfset var labels = { "categories": "Categories", "tags": "Tags", "media": "Picture records", "files": "Pictures", "posts": "Posts and pages",
+	<cfset var labels = { "categories": "Categories", "tags": "Tags", "media": "Picture records", "files": "Pictures", "downloads": "Pictures from the old site", "posts": "Posts and pages",
 		"links": "Categories, tags and related posts", "commenters": "Commenters", "comments": "Comments", "parents": "Replies", "finish": "Finishing" }>
 	<cfloop array="#variables.steps#" index="s">
 		<cfif s neq "finish">
@@ -814,7 +928,7 @@
 		"percent": arguments.state.finished ? 100 : (total ? min(99, int(done * 100 / total)) : 99),
 		"counts": {
 			"posts": structCount(arguments.state.maps.posts), "categories": structCount(arguments.state.maps.categories), "tags": structCount(arguments.state.maps.tags),
-			"comments": structCount(arguments.state.maps.comments), "pictures": javacast("int", val(arguments.state.done.files ?: 0))
+			"comments": structCount(arguments.state.maps.comments), "pictures": javacast("int", val(arguments.state.done.files ?: 0) + val(arguments.state.done.downloads ?: 0))
 		},
 		"notes": arguments.state.notes
 	}>
