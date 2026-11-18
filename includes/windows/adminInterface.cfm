@@ -1246,6 +1246,10 @@ window (enclosureImageEditor.cfm galaxieOpenMovingHero). --->
 <cfcase value=119>
 	<cfinclude template="../../admin/adminInterface/movingHeroWizard.cfm">
 </cfcase>
+<!--- 130 Revision history (11-18, owner): the copies kept each time a post or page was saved. optArgs = postId. --->
+<cfcase value=130>
+	<cfinclude template="../../admin/adminInterface/postRevisions.cfm">
+</cfcase>
 <!--- 127 Sign-in Options (11-13, owner): Windows sign-in, its directory, and which groups give which roles. Administrators only. --->
 <cfcase value=127>
 	<cfinclude template="../../admin/adminInterface/signInOptions.cfm">

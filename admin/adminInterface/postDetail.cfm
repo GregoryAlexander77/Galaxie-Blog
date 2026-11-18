@@ -17,6 +17,8 @@
 		<cfset postAutosave = application.blog.getPostAutosave().get(val(getPost[1]['PostId']), postAutosaveUserId)>
 		<cfcatch type="any"><cfset postAutosave = {}></cfcatch>
 	</cftry>
+	<!--- Revision history (2026-11-18, PostRevisions.cfc): how many copies are kept, for the link under the editor. --->
+	<cfset postRevisionCount = application.blog.getPostRevisions().count(val(getPost[1]['PostId']))>
 	<!--- Base64, so nothing in the text (a </script>, quotes) can break the page it is written into. --->
 	<cfset postAutosaveB64 = structIsEmpty(postAutosave) ? "" : toBase64(charsetDecode(serializeJSON({ "title": postAutosave.title, "description": postAutosave.description, "body": postAutosave.body, "clientStamp": postAutosave.clientStamp }), "utf-8"))>
 	<!--- Is this post an event? Event is a Post Type beside Blog Post and Page (2026-10-16): an event is a blog post with event
@@ -708,7 +710,8 @@
 					imageMediaId: $("#imageMediaId").val(),
 					videoMediaId: $("#videoMediaId").val(),
 					videoMediaId: $("#mapId").val(),
-					emailSubscriber: sendEmail
+					emailSubscriber: sendEmail,
+					restoredFrom: $("#restoredFrom").val()
 				},
 				dataType: "json",
 				success: postDetailsResult, // calls the result function.
@@ -916,6 +919,8 @@
 	<!--- Admin layout (2026-10-15): every other admin window uses a 20% label column; the post editor keeps 10% on purpose, so TinyMCE stays wide. --->
 <form id="postDetails" data-role="validator">
 	<input type="hidden" name="postId" id="postId" value="<cfoutput>#getPost[1]['PostId']#</cfoutput>" />
+	<!--- Set when Restore in the Revision history window put an older copy in the editor (2026-11-18): that save is kept as Restored. --->
+	<input type="hidden" name="restoredFrom" id="restoredFrom" value="" />
 	<!--- Autosave (2026-11-18): shown when changes that weren't saved were left behind (script at the end of this file). --->
 	<div id="postAutosaveBar" style="display: none; margin: 0 0 10px 0;"><blockquote class="k-notification-info"><p id="postAutosaveText"></p></blockquote></div>
 	<!--- Pass the current alias --->
@@ -1370,6 +1375,7 @@
 		<td class="<cfoutput>#thisContentClass#</cfoutput>" colspan="2">
 			<div id="postLayoutNote" class="k-form-hint" style="<cfif postSceneIsFull>display: block;<cfelse>display: none;</cfif> margin-bottom: 6px;">This appears after the scene. Leave it empty if the scene is the whole <cfif getPost[1]['IsPage']>page<cfelse>post</cfif>.</div>
 			<input type="text" id="<cfoutput>#selectorName#</cfoutput>" name="<cfoutput>#selectorName#</cfoutput>" />
+			<div class="k-form-hint" style="margin-top: 6px;">Each save is kept in the <a href="javascript:createAdminInterfaceWindow(130, <cfoutput>#val(getPost[1]['PostId'])#</cfoutput>);">Revision history</a> (<span class="postRevisionCount"><cfoutput>#postRevisionCount#</cfoutput></span>).</div>
 		</td>
 	  </tr>
 	<cfelse><!---<cfif smallScreen>--->
@@ -1383,7 +1389,8 @@
 		</td>
 		<td align="left" class="<cfoutput>#thisContentClass#</cfoutput>"> 
 		<div id="postLayoutNote" class="k-form-hint" style="<cfif postSceneIsFull>display: block;<cfelse>display: none;</cfif> margin-bottom: 6px;">This appears after the scene. Leave it empty if the scene is the whole <cfif getPost[1]['IsPage']>page<cfelse>post</cfif>.</div>
-		<input type="text" id="<cfoutput>#selectorName#</cfoutput>" name="<cfoutput>#selectorName#</cfoutput>" />   
+		<input type="text" id="<cfoutput>#selectorName#</cfoutput>" name="<cfoutput>#selectorName#</cfoutput>" />
+			<div class="k-form-hint" style="margin-top: 6px;">Each save is kept in the <a href="javascript:createAdminInterfaceWindow(130, <cfoutput>#val(getPost[1]['PostId'])#</cfoutput>);">Revision history</a> (<span class="postRevisionCount"><cfoutput>#postRevisionCount#</cfoutput></span>).</div>
 		</td>
 	  </tr>
 	</cfif>
@@ -2095,6 +2102,21 @@ editor, so all posts shared one copy; it also only kept the editor's content. --
 		$("#postAutosaveBar").hide();
 	}
 
+	<!--- Revision history's Restore (2026-11-18, window 130): an older copy's title, description and text go in the editor, unsaved. --->
+	window.galaxiePostHasUnsavedChanges = function () { return !!baseline && alive() && sig(current()) !== sig(baseline); };
+	window.galaxieRestoreRevision = function (r) {
+		var ed = editor();
+		if (!ed || !alive()) { return; }
+		ed.setContent(r.body || "");
+		$("#title").val(r.title || "");
+		$("#description").val(r.description || "");
+		$("#restoredFrom").val(r.when || "1");
+		$("#postAutosaveText").text("The copy from " + r.when + " is in the editor. Press Submit to keep it; until then nothing has changed.");
+		$("#postAutosaveBar").show();
+		changed();
+		setStatus("Restored, not saved yet");
+	};
+
 	function start() {
 		if (!alive()) { return; }
 		baseline = current();
@@ -2115,6 +2137,13 @@ editor, so all posts shared one copy; it also only kept the editor's content. --
 		var win = $("#postDetailWindow").data("kendoWindow");
 		if (win) { win.bind("close", function () { saveServer(false); stop(); }); }
 		$(window).off("beforeunload.galaxieAutosave").on("beforeunload.galaxieAutosave", function () { saveServer(true); });
+		<!--- Restore was pressed while this window was closed: put that copy in now. --->
+		if (window.galaxiePendingRevision && window.galaxiePendingRevision.postId == postId) {
+			var pending = window.galaxiePendingRevision.data;
+			window.galaxiePendingRevision = null;
+			$("#postAutosaveBar").hide();
+			window.galaxieRestoreRevision(pending);
+		}
 	}
 
 	<!--- Wait for the editor to load the post. --->

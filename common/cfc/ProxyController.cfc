@@ -5658,6 +5658,7 @@
 		<cfargument name="redirectUrl" type="string" required="false" default="">
 		<cfargument name="redirectType" type="string" required="false" default="">
 		<cfargument name="emailSubscriber" required="no" default="true" hint="Determines whether to email the subscribers">
+		<cfargument name="restoredFrom" default="" required="false" hint="Set when the text came from the Revision history window's Restore (2026-11-18): the revision is kept as Restored.">
 			
 		<cfparam name="error" type="boolean" default="false">
 		<cfparam name="errorMessage" type="string" default="">
@@ -5742,6 +5743,8 @@
 			<cfif not error>
 					
 				<!--- Save the data --->
+				<!--- Revision history (2026-11-18): a post with no revisions yet is kept as it was before this save, as Original. --->
+				<cfset application.blog.getPostRevisions().keepOriginal(val(arguments.postId))>
 				<cfinvoke component="#application.blog#" method="savePost" returnvariable="postId">
 					<cfif len(arguments.postId)>
 						<cfinvokeargument name="postId" value="#arguments.postId#">
@@ -5786,6 +5789,8 @@
 					<cfset application.blog.getPostAutosave().discard(val(postId), val(application.blog.getUserIdByUserName(session.userName)))>
 					<cfcatch type="any"></cfcatch>
 				</cftry>
+				<!--- Revision history (2026-11-18, PostRevisions.cfc): the post as it is after this save. --->
+				<cfset application.blog.getPostRevisions().record(val(postId), val(application.blog.getUserIdByUserName(session.userName)), len(arguments.restoredFrom) ? "Restored" : "")>
 				<!--- Whether it's on the homepage now (2026-10-21): the editor says so when a post or page is first released. --->
 				<cftry>
 					<cfset response[ "frontPage" ] = application.blog.getFrontPageStatus(val(postId)) />
@@ -5855,6 +5860,7 @@
 			<cfif not error>
 					
 				<!--- Save the data --->
+				<cfset application.blog.getPostRevisions().keepOriginal(val(arguments.postId))>
 				<cfinvoke component="#application.blog#" method="savePostHeader" returnvariable="postId">
 					<cfinvokeargument name="postId" value="#arguments.postId#">
 					<cfinvokeargument name="postHeader" value="#postHeader#">
@@ -5862,6 +5868,8 @@
 				
 				<!--- Set the success response --->
 				<cfset response[ "success" ] = true />
+				<!--- Revision history (2026-11-18). --->
+				<cfset application.blog.getPostRevisions().record(val(postId), val(application.blog.getUserIdByUserName(session.userName)))>
 				<!--- And send the new or updated postId --->
 				<cfset response[ "postId" ] = postId />
 			</cfif><!---<cfif not error>--->
@@ -5926,6 +5934,7 @@
 			<cfif not error>
 					
 				<!--- Save the data --->
+				<cfset application.blog.getPostRevisions().keepOriginal(val(arguments.postId))>
 				<cfinvoke component="#application.blog#" method="savePostCss" returnvariable="postId">
 					<cfinvokeargument name="postId" value="#arguments.postId#">
 					<cfinvokeargument name="postCss" value="#application.Udf.unpackFromBrowser(arguments.postCss)#">
@@ -5933,6 +5942,8 @@
 				
 				<!--- Set the success response --->
 				<cfset response[ "success" ] = true />
+				<!--- Revision history (2026-11-18). --->
+				<cfset application.blog.getPostRevisions().record(val(postId), val(application.blog.getUserIdByUserName(session.userName)))>
 				<!--- And send the new or updated postId --->
 				<cfset response[ "postId" ] = postId />
 			</cfif><!---<cfif not error>--->
@@ -5997,6 +6008,7 @@
 			<cfif not error>
 					
 				<!--- Save the data --->
+				<cfset application.blog.getPostRevisions().keepOriginal(val(arguments.postId))>
 				<cfinvoke component="#application.blog#" method="savePostJavaScript" returnvariable="postId">
 					<cfinvokeargument name="postId" value="#arguments.postId#">
 					<cfinvokeargument name="postJavaScript" value="#postJavaScript#">
@@ -6004,6 +6016,8 @@
 				
 				<!--- Set the success response --->
 				<cfset response[ "success" ] = true />
+				<!--- Revision history (2026-11-18). --->
+				<cfset application.blog.getPostRevisions().record(val(postId), val(application.blog.getUserIdByUserName(session.userName)))>
 				<!--- And send the new or updated postId --->
 				<cfset response[ "postId" ] = postId />
 			</cfif><!---<cfif not error>--->
@@ -12746,6 +12760,37 @@
 		<cfif application.Udf.isLoggedIn()>
 			<cfset result = application.blog.getErrorDigest().send(dateTimeFormat(dateAdd("h", -24, application.blog.blogNow()), "yyyy-mm-dd HH:nn:ss"))>
 			<cfset response = { "errors": result.errors, "distinct": result.distinct, "sent": result.sent }>
+		</cfif>
+		<cfif application.serverProduct eq 'Lucee'><cfreturn response><cfelse><cfreturn serializeJSON(response)></cfif>
+	</cffunction>
+
+	<cffunction name="getPostRevision" access="remote" returnformat="json" output="false"
+			hint="The Revision history window's View and Restore (2026-11-18, PostRevisions.cfc): one revision of a post, its text ready for the editor. Returns { success, kind, when, title, description, alias, body, header, css, javaScript, categories, tags, released }.">
+		<cfargument name="csrfToken" type="string" default="" required="true">
+		<cfargument name="postId" type="string" default="" required="false">
+		<cfargument name="revisionId" type="string" default="" required="false">
+		<cfset var response = { "success": false }>
+		<cfset var rev = {}>
+		<cfset var body = "">
+		<cfif (not isdefined("arguments.csrfToken")) or (not verifyCsrfToken(arguments.csrfToken))>
+			<cfset response = "Invalid token">
+			<cfif application.serverProduct eq 'Lucee'><cfreturn response><cfelse><cfreturn serializeJSON(response)></cfif>
+		</cfif>
+		<cfset secureFunction('EditPost,ReleasePost')>
+		<cfif application.Udf.isLoggedIn() and val(arguments.postId) and val(arguments.revisionId)>
+			<cfset rev = application.blog.getPostRevisions().get(val(arguments.postId), val(arguments.revisionId))>
+			<cfif not structIsEmpty(rev)>
+				<!--- The same as Edit Post does with a post's text when it opens (postDetail.cfm). --->
+				<cfset body = rev.columns.Body ?: "">
+				<cfif len(rev.columns.MoreBody ?: "")><cfset body = body & '<more/> ' & rev.columns.MoreBody></cfif>
+				<cfset body = RendererObj.renderCodeForPrism(RendererObj.renderScriptsToTinyMce(body))>
+				<cfset response = {
+					"success": true, "kind": rev.kind,
+					"when": dateFormat(rev.date, "mmm d, yyyy") & " " & timeFormat(rev.date, "h:mm tt"),
+					"title": rev.columns.Title ?: "", "description": rev.columns.Description ?: "", "alias": rev.columns.PostAlias ?: "",
+					"body": body, "header": rev.columns.PostHeader ?: "", "css": rev.columns.CSS ?: "", "javaScript": rev.columns.JavaScript ?: "",
+					"categories": rev.categories, "tags": rev.tags, "released": rev.columns.Released ?: "" }>
+			</cfif>
 		</cfif>
 		<cfif application.serverProduct eq 'Lucee'><cfreturn response><cfelse><cfreturn serializeJSON(response)></cfif>
 	</cffunction>

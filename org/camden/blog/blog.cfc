@@ -1847,6 +1847,17 @@
 		<cfreturn isNull(isProd) or not isBoolean(isProd) or isProd>
 	</cffunction>
 
+	<cffunction name="getPostRevisions" access="public" returnType="any" output="false" hint="Revision history for posts and pages (common/cfc/PostRevisions.cfc, 2026-11-18).">
+		<cfif not structKeyExists(variables, "postRevisionsObj")>
+			<cflock name="galaxiePostRevisionsCreate_#application.applicationName#" type="exclusive" timeout="10">
+				<cfif not structKeyExists(variables, "postRevisionsObj")>
+					<cfset variables.postRevisionsObj = createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".common.cfc.PostRevisions" : "common.cfc.PostRevisions")>
+				</cfif>
+			</cflock>
+		</cfif>
+		<cfreturn variables.postRevisionsObj>
+	</cffunction>
+
 	<cffunction name="getPostAutosave" access="public" returnType="any" output="false" hint="Edit Post's autosave, a crash copy that is never a revision (common/cfc/PostAutosave.cfc, 2026-11-18).">
 		<cfif not structKeyExists(variables, "postAutosaveObj")>
 			<cflock name="galaxiePostAutosaveCreate_#application.applicationName#" type="exclusive" timeout="10">
