@@ -60,7 +60,8 @@
 		$("<style id=\"galaxieNotifyStyles\"></style>").text(
 			"#galaxieNotifyArea { position: fixed; top: 20px; right: 20px; z-index: 30000; width: 320px; max-width: calc(100% - 40px); display: flex; flex-direction: column; gap: 10px; pointer-events: none; }" +
 			"#galaxieNotifyArea .k-notification { background: transparent; border: 0; padding: 0; margin: 0; pointer-events: auto; cursor: pointer; }" +
-			".galaxieNote { border-radius: 10px; font-size: 10pt; white-space: normal; text-align: left; box-shadow: " + colors.shadow + "; }" +
+			// A long word with no spaces (a file path, an address) breaks onto the next line instead of running off the box (owner, 11-17).
+			".galaxieNote { border-radius: 10px; font-size: 10pt; white-space: normal; text-align: left; box-shadow: " + colors.shadow + "; overflow-wrap: anywhere; word-break: break-word; max-width: 100%; box-sizing: border-box; }" +
 			".galaxieNote h3 { font-size: 1em; font-weight: bold; margin: 0; padding: 10px 12px 6px; border-bottom: 1px solid currentColor; color: inherit; }" +
 			".galaxieNote p { margin: 0; padding: 8px 12px 12px; line-height: 1.5; color: inherit; }" +
 			rule("galaxieNoteNormal", colors.normal) + rule("galaxieNoteWarning", PROBLEM.warning) + rule("galaxieNoteError", PROBLEM.error) +
