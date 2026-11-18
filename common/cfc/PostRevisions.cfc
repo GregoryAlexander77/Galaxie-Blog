@@ -10,6 +10,10 @@
 	- The newest 50 per post are kept (setting revisionsToKeep).
 	- The Revision history window (130, admin/adminInterface/postRevisions.cfm) lists them; View shows one; Restore puts its title,
 	  description and text back in Edit Post, unsaved, so pressing Submit is what keeps it.
+	- Deleted posts (step 4, 2026-11-18): deleting a post keeps a last copy, kind Deleted, with a one-post Galaxie Blog package of it
+	  (BlogPackage buildPackage: the post, its comments, categories, tags and pictures' rows). The Deleted posts and pages window (131)
+	  lists the ones deleted in the last 30 days; Bring back imports that package, so the post returns with the same address, its
+	  comments, categories and tags, and its revision history moves to it. After 30 days a deleted post's copies are removed.
 	The PostRevision table is made the first time it's needed (DatabaseUpdater createTableIfMissing, like PostOldUrl).
 --->
 
@@ -103,7 +107,9 @@
 <cffunction name="record" access="public" returntype="void" output="false" hint="After a save: keeps the post as it is now, unless nothing changed since the newest revision. Never stops a save.">
 	<cfargument name="postId" type="numeric" required="true">
 	<cfargument name="userId" type="numeric" required="true">
-	<cfargument name="kind" type="string" required="false" default="" hint="Original, Restored, or empty: Saved, or Released when this save released it.">
+	<cfargument name="kind" type="string" required="false" default="" hint="Original, Restored, Deleted, Brought back, or empty: Saved, or Released when this save released it.">
+	<cfargument name="force" type="boolean" required="false" default="false" hint="Keep it even when nothing changed (Deleted, Brought back).">
+	<cfargument name="extra" type="struct" required="false" default="#structNew()#" hint="Added to the copy (Deleted: the package).">
 	<cfset var snap = "">
 	<cfset var h = "">
 	<cfset var last = "">
@@ -117,7 +123,8 @@
 			<cfif structIsEmpty(snap)><cfreturn></cfif>
 			<cfset h = fingerprint(snap)>
 			<cfset last = newest(arguments.postId)>
-			<cfif last.recordCount and last.ContentHash eq h><cfreturn></cfif>
+			<cfif last.recordCount and last.ContentHash eq h and not arguments.force><cfreturn></cfif>
+			<cfset structAppend(snap, arguments.extra, true)>
 			<cfif not len(kindNow)>
 				<cfset kindNow = "Saved">
 				<cfif last.recordCount>
@@ -135,7 +142,7 @@
 					snap: { value: serializeJSON(snap), cfsqltype: "cf_sql_longvarchar" },
 					h: { value: h, cfsqltype: "cf_sql_varchar" },
 					d: { value: now(), cfsqltype: "cf_sql_timestamp" } }, { datasource: application.dsn })>
-			<!--- Only the newest ones are kept. --->
+			<!--- Only the newest ones are kept (a Deleted copy is always the newest, so it stays). --->
 			<cfset ids = queryExecute("SELECT PostRevisionId FROM PostRevision WHERE BlogRef = :blogId AND PostRef = :postId ORDER BY PostRevisionId DESC",
 				{ blogId: intParam(blogId()), postId: intParam(arguments.postId) }, { datasource: application.dsn })>
 			<cfif ids.recordCount gt keepCount()>
@@ -190,6 +197,123 @@
 	<cfif not q.recordCount><cfreturn {}></cfif>
 	<cftry><cfset snap = deserializeJSON(q.Snapshot)><cfcatch type="any"><cfreturn {}></cfcatch></cftry>
 	<cfreturn { id: q.PostRevisionId, kind: q.Kind & "", date: q.Date, columns: snap.columns ?: {}, categories: snap.categories ?: [], tags: snap.tags ?: [] }>
+</cffunction>
+
+<!--- //***********************************************************************************************
+	Deleted posts and pages (step 4)
+//************************************************************************************************--->
+
+<cffunction name="keepDays" access="public" returntype="numeric" output="false" hint="How long a deleted post can be brought back (30 days).">
+	<cfreturn 30>
+</cffunction>
+
+<cffunction name="keepDeleted" access="public" returntype="void" output="false" hint="Before a post is deleted (blog.cfc deletePost): its last copy, with a one-post package to bring it back from. Never stops a delete.">
+	<cfargument name="postId" type="numeric" required="true">
+	<cfargument name="userId" type="numeric" required="true">
+	<cfset var built = "">
+	<cftry>
+		<cfset ensureTable()>
+		<cfset built = createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".common.cfc.BlogPackage" : "common.cfc.BlogPackage").init().buildPackage(arguments.postId)>
+		<cfif arrayLen(built.pkg.posts)>
+			<cfset record(arguments.postId, arguments.userId, "Deleted", true, { "package": built.pkg })>
+		</cfif>
+		<cfset purgeDeleted()>
+		<cfcatch type="any"><cflog file="galaxieBlogErrors" type="warning" text="Post #arguments.postId#: the copy kept before deleting it was not made: #cfcatch.message#"></cfcatch>
+	</cftry>
+</cffunction>
+
+<cffunction name="deletedIds" access="private" returntype="query" output="false" hint="Deleted posts: the PostRef and newest Deleted copy of each post that's no longer there.">
+	<cfreturn queryExecute("SELECT r.PostRef, MAX(r.PostRevisionId) AS RevisionId, MAX(r.Date) AS DeletedOn FROM PostRevision r
+		WHERE r.BlogRef = :blogId AND r.Kind = 'Deleted' AND NOT EXISTS (SELECT 1 FROM Post p WHERE p.PostId = r.PostRef)
+		GROUP BY r.PostRef", { blogId: intParam(blogId()) }, { datasource: application.dsn })>
+</cffunction>
+
+<cffunction name="purgeDeleted" access="public" returntype="void" output="false" hint="Removes every copy of posts deleted more than keepDays() ago.">
+	<cfset var q = "">
+	<cfset var old = []>
+	<cftry>
+		<cfset ensureTable()>
+		<cfset q = deletedIds()>
+		<cfloop query="q">
+			<cfif isDate(q.DeletedOn) and dateDiff("d", q.DeletedOn, now()) gt keepDays()><cfset arrayAppend(old, val(q.PostRef))></cfif>
+		</cfloop>
+		<cfif arrayLen(old)>
+			<cfset queryExecute("DELETE FROM PostRevision WHERE BlogRef = :blogId AND PostRef IN (" & arrayToList(old) & ")", { blogId: intParam(blogId()) }, { datasource: application.dsn })>
+		</cfif>
+		<cfcatch type="any"></cfcatch>
+	</cftry>
+</cffunction>
+
+<cffunction name="deletedList" access="public" returntype="array" output="false" hint="Posts and pages deleted in the last keepDays() days, newest first: [{ postId, title, isPage, deletedOn, who, daysLeft }].">
+	<cfset var q = "">
+	<cfset var r = "">
+	<cfset var out = []>
+	<cfset var snap = {}>
+	<cfset ensureTable()>
+	<cfset purgeDeleted()>
+	<cfset q = deletedIds()>
+	<cfloop query="q">
+		<cfset r = queryExecute("SELECT r.Title, r.Snapshot, r.Date, u.FullName, u.DisplayName, u.UserName FROM PostRevision r LEFT OUTER JOIN Users u ON u.UserId = r.UserRef WHERE r.PostRevisionId = :id",
+			{ id: intParam(q.RevisionId) }, { datasource: application.dsn })>
+		<cfif r.recordCount>
+			<cftry><cfset snap = deserializeJSON(r.Snapshot)><cfcatch type="any"><cfset snap = { columns: {} }></cfcatch></cftry>
+			<cfset arrayAppend(out, { postId: val(q.PostRef), title: r.Title & "", deletedOn: r.Date,
+				isPage: isBoolean(snap.columns.IsPage ?: "") and snap.columns.IsPage,
+				who: len(trim(r.DisplayName & "")) ? trim(r.DisplayName) : (len(trim(r.FullName & "")) ? trim(r.FullName) : trim(r.UserName & "")),
+				daysLeft: max(0, keepDays() - dateDiff("d", r.Date, now())) })>
+		</cfif>
+	</cfloop>
+	<cfset arraySort(out, function (a, b) { return dateCompare(b.deletedOn, a.deletedOn); })>
+	<cfreturn out>
+</cffunction>
+
+<cffunction name="isDeleted" access="public" returntype="boolean" output="false" hint="The post is gone and its Deleted copy is still kept.">
+	<cfargument name="postId" type="numeric" required="true">
+	<cfset ensureTable()>
+	<cfreturn queryExecute("SELECT COUNT(*) AS N FROM PostRevision r WHERE r.BlogRef = :blogId AND r.PostRef = :postId AND r.Kind = 'Deleted' AND NOT EXISTS (SELECT 1 FROM Post p WHERE p.PostId = r.PostRef)",
+		{ blogId: intParam(blogId()), postId: intParam(arguments.postId) }, { datasource: application.dsn }).N gt 0>
+</cffunction>
+
+<cffunction name="bringBack" access="public" returntype="struct" output="false" hint="Brings a deleted post back from its Deleted copy: { success, postId, message }.">
+	<cfargument name="postId" type="numeric" required="true" hint="The deleted post's old id.">
+	<cfargument name="userId" type="numeric" required="true">
+	<cfset var q = "">
+	<cfset var snap = {}>
+	<cfset var bp = "">
+	<cfset var job = "">
+	<cfset var progress = {}>
+	<cfset var i = 0>
+	<cfset var newId = 0>
+	<cfset ensureTable()>
+	<cfif not isDeleted(arguments.postId)>
+		<cfreturn { success: false, postId: 0, message: "That post isn't in the deleted list any more." }>
+	</cfif>
+	<cfset q = queryExecute("SELECT Snapshot FROM PostRevision WHERE BlogRef = :blogId AND PostRef = :postId AND Kind = 'Deleted' ORDER BY PostRevisionId DESC",
+		{ blogId: intParam(blogId()), postId: intParam(arguments.postId) }, { datasource: application.dsn, maxrows: 1 })>
+	<cftry><cfset snap = deserializeJSON(q.Snapshot)><cfcatch type="any"><cfset snap = {}></cfcatch></cftry>
+	<cfif not isStruct(snap.package ?: "") or not arrayLen(snap.package.posts ?: [])>
+		<cfreturn { success: false, postId: 0, message: "The copy kept when it was deleted can't be read." }>
+	</cfif>
+	<cflock name="galaxiePostBringBack_#application.applicationName#_#arguments.postId#" type="exclusive" timeout="120">
+		<!--- The same import as Import and Export uses, for this one post: it comes back with its address, comments, categories and tags. --->
+		<cfset bp = createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".common.cfc.BlogPackage" : "common.cfc.BlogPackage").init()>
+		<cfset job = bp.openContent(snap.package)>
+		<cfloop from="1" to="100" index="i">
+			<cfset progress = bp.importStep(job.jobId)>
+			<cfif progress.finished ?: false><cfbreak></cfif>
+		</cfloop>
+		<cftry><cfset bp.discard(job.jobId)><cfcatch type="any"></cfcatch></cftry>
+		<cfset newId = val(queryExecute("SELECT PostId FROM Post WHERE BlogRef = :blogId AND PostUuid = :uuid",
+			{ blogId: intParam(blogId()), uuid: { value: snap.columns.PostUuid ?: "", cfsqltype: "cf_sql_varchar" } }, { datasource: application.dsn, maxrows: 1 }).PostId)>
+		<cfif not newId>
+			<cfreturn { success: false, postId: 0, message: "It couldn't be brought back." }>
+		</cfif>
+		<!--- Its history comes with it. --->
+		<cfset queryExecute("UPDATE PostRevision SET PostRef = :newId WHERE BlogRef = :blogId AND PostRef = :oldId",
+			{ newId: intParam(newId), blogId: intParam(blogId()), oldId: intParam(arguments.postId) }, { datasource: application.dsn })>
+		<cfset record(newId, arguments.userId, "Brought back", true)>
+	</cflock>
+	<cfreturn { success: true, postId: newId, message: "" }>
 </cffunction>
 
 </cfcomponent>

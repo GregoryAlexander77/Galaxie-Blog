@@ -781,7 +781,7 @@
 	<cfif postRemoved>	
 		// Asks first (owner 11-02): this deletes the post for good.
 		function deletePost(){
-			galaxieConfirm("Delete this post for good?", "It can't be brought back<cfif len(postRedirectUrl)>, and its redirect is deleted too</cfif>.", deletePostNow);
+			galaxieConfirm("Delete this <cfoutput>#getPost[1]['IsPage'] ? "page" : "post"#</cfoutput>?", "You can bring it back for 30 days from Deleted posts and pages<cfif len(postRedirectUrl)>, but its redirect is deleted</cfif>.", deletePostNow);
 		}
 		function deletePostNow(){
 
@@ -1375,7 +1375,7 @@
 		<td class="<cfoutput>#thisContentClass#</cfoutput>" colspan="2">
 			<div id="postLayoutNote" class="k-form-hint" style="<cfif postSceneIsFull>display: block;<cfelse>display: none;</cfif> margin-bottom: 6px;">This appears after the scene. Leave it empty if the scene is the whole <cfif getPost[1]['IsPage']>page<cfelse>post</cfif>.</div>
 			<input type="text" id="<cfoutput>#selectorName#</cfoutput>" name="<cfoutput>#selectorName#</cfoutput>" />
-			<div class="k-form-hint" style="margin-top: 6px;">Each save is kept in the <a href="javascript:createAdminInterfaceWindow(130, <cfoutput>#val(getPost[1]['PostId'])#</cfoutput>);">Revision history</a> (<span class="postRevisionCount"><cfoutput>#postRevisionCount#</cfoutput></span>).</div>
+			<div class="k-form-hint" style="margin-top: 6px;">Each save is kept in the <a href="javascript:createAdminInterfaceWindow(130, <cfoutput>#val(getPost[1]['PostId'])#</cfoutput>);">Revision history</a> (<span class="postRevisionCount"><cfoutput>#postRevisionCount#</cfoutput></span>). <a href="<cfoutput>#application.baseUrl#/common/cfc/ProxyController.cfc?method=exportPostPackage&postId=#val(getPost[1]['PostId'])#&csrfToken=#encodeForUrl(csrfToken)#</cfoutput>">Download this <cfoutput>#getPost[1]['IsPage'] ? "page" : "post"#</cfoutput></a> as a Galaxie Blog package.</div>
 		</td>
 	  </tr>
 	<cfelse><!---<cfif smallScreen>--->
@@ -1390,7 +1390,7 @@
 		<td align="left" class="<cfoutput>#thisContentClass#</cfoutput>"> 
 		<div id="postLayoutNote" class="k-form-hint" style="<cfif postSceneIsFull>display: block;<cfelse>display: none;</cfif> margin-bottom: 6px;">This appears after the scene. Leave it empty if the scene is the whole <cfif getPost[1]['IsPage']>page<cfelse>post</cfif>.</div>
 		<input type="text" id="<cfoutput>#selectorName#</cfoutput>" name="<cfoutput>#selectorName#</cfoutput>" />
-			<div class="k-form-hint" style="margin-top: 6px;">Each save is kept in the <a href="javascript:createAdminInterfaceWindow(130, <cfoutput>#val(getPost[1]['PostId'])#</cfoutput>);">Revision history</a> (<span class="postRevisionCount"><cfoutput>#postRevisionCount#</cfoutput></span>).</div>
+			<div class="k-form-hint" style="margin-top: 6px;">Each save is kept in the <a href="javascript:createAdminInterfaceWindow(130, <cfoutput>#val(getPost[1]['PostId'])#</cfoutput>);">Revision history</a> (<span class="postRevisionCount"><cfoutput>#postRevisionCount#</cfoutput></span>). <a href="<cfoutput>#application.baseUrl#/common/cfc/ProxyController.cfc?method=exportPostPackage&postId=#val(getPost[1]['PostId'])#&csrfToken=#encodeForUrl(csrfToken)#</cfoutput>">Download this <cfoutput>#getPost[1]['IsPage'] ? "page" : "post"#</cfoutput></a> as a Galaxie Blog package.</div>
 		</td>
 	  </tr>
 	</cfif>

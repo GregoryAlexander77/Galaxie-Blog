@@ -12795,6 +12795,50 @@
 		<cfif application.serverProduct eq 'Lucee'><cfreturn response><cfelse><cfreturn serializeJSON(response)></cfif>
 	</cffunction>
 
+	<cffunction name="bringBackPost" access="remote" returnformat="json" output="false"
+			hint="Deleted posts and pages (window 131, 2026-11-18): brings a deleted post back from the copy kept when it was deleted (PostRevisions.cfc bringBack). Returns { success, postId, message }.">
+		<cfargument name="csrfToken" type="string" default="" required="true">
+		<cfargument name="postId" type="string" default="" required="false" hint="The deleted post's old id.">
+		<cfset var response = { "success": false, "postId": 0, "message": "" }>
+		<cfset var r = {}>
+		<cfif (not isdefined("arguments.csrfToken")) or (not verifyCsrfToken(arguments.csrfToken))>
+			<cfset response = "Invalid token">
+			<cfif application.serverProduct eq 'Lucee'><cfreturn response><cfelse><cfreturn serializeJSON(response)></cfif>
+		</cfif>
+		<cfset secureFunction('EditPost,ReleasePost')>
+		<cfif application.Udf.isLoggedIn() and val(arguments.postId)>
+			<cfsetting requesttimeout="300">
+			<cftry>
+				<cfset r = application.blog.getPostRevisions().bringBack(val(arguments.postId), val(application.blog.getUserIdByUserName(session.userName)))>
+				<cfset response = { "success": r.success, "postId": r.postId, "message": r.message }>
+				<cfcatch type="any">
+					<cfset response[ "message" ] = "It couldn't be brought back: " & cfcatch.message>
+				</cfcatch>
+			</cftry>
+		</cfif>
+		<cfif application.serverProduct eq 'Lucee'><cfreturn response><cfelse><cfreturn serializeJSON(response)></cfif>
+	</cffunction>
+
+	<cffunction name="exportPostPackage" access="remote" returnformat="plain" output="false"
+			hint="Edit Post's Download (2026-11-18): one post or page as a Galaxie Blog package (a zip): its text, comments, categories, tags and pictures. Import and Export brings it in on any Galaxie blog.">
+		<cfargument name="csrfToken" default="" required="true">
+		<cfargument name="postId" type="string" default="" required="false">
+		<cfset var made = "">
+		<cfif (not isdefined("arguments.csrfToken")) or (not verifyCsrfToken(arguments.csrfToken))>
+			<cfheader statuscode="403">
+			<cfreturn "Invalid token">
+		</cfif>
+		<cfset secureFunction('EditPost,ReleasePost')>
+		<cfif not application.Udf.isLoggedIn() or not val(arguments.postId)>
+			<cfheader statuscode="403">
+			<cfreturn "Not signed in">
+		</cfif>
+		<cfsetting requesttimeout="300">
+		<cfset made = createObject("component", "BlogPackage").init().exportPackage(val(arguments.postId))>
+		<cfheader name="Content-Disposition" value='attachment; filename="#made.fileName#"'>
+		<cfcontent type="application/zip" file="#made.path#" deletefile="true">
+	</cffunction>
+
 	<cffunction name="autosavePost" access="remote" returnformat="json" output="false"
 			hint="Edit Post's autosave (2026-11-18, owner): keeps a crash copy of the title, description and editor content. Never a revision and never the live post (PostAutosave.cfc). Returns { success }.">
 		<cfargument name="csrfToken" type="string" default="" required="true">

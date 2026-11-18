@@ -8,9 +8,12 @@ be compared (common/js/galaxieDiff.js). --->
 <cfset prPostId = val(URL.optArgs ?: 0)>
 <cfset prAllowed = structKeyExists(session, "capabilityList") and (listFindNoCase(session.capabilityList, "EditPost") or listFindNoCase(session.capabilityList, "ReleasePost"))>
 <cfset prPost = prPostId ? application.blog.getPostByPostId(prPostId, true, true) : []>
-<cfset prList = prAllowed and arrayLen(prPost) ? application.blog.getPostRevisions().list(prPostId) : []>
+<!--- A deleted post's history too (2026-11-18), from Deleted posts and pages: no Restore, and Bring back instead. --->
+<cfset prDeleted = prAllowed and not arrayLen(prPost) and prPostId and application.blog.getPostRevisions().isDeleted(prPostId)>
+<cfset prList = prAllowed and (arrayLen(prPost) or prDeleted) ? application.blog.getPostRevisions().list(prPostId) : []>
 <cfset prBlockClass = HtmlUtilsObj.getKendoClass('')>
 <cfset prNoun = arrayLen(prPost) and prPost[1]['IsPage'] ? "page" : "post">
+<cfset prTitle = arrayLen(prPost) ? prPost[1]['Title'] : (arrayLen(prList) ? prList[1].title : "")>
 </cfsilent>
 <style>
 	#postRevisionsTable td { vertical-align: top; }
@@ -25,13 +28,18 @@ be compared (common/js/galaxieDiff.js). --->
 <cfoutput>
 <cfif not prAllowed>
 	<table class="k-content adminBlocks" width="100%" cellpadding="5" cellspacing="0"><tr><td class="#prBlockClass#">You can't see the revision history of posts. Ask an administrator for the Edit Post permission.</td></tr></table>
-<cfelseif not arrayLen(prPost)>
+<cfelseif not arrayLen(prPost) and not prDeleted>
 	<table class="k-content adminBlocks" width="100%" cellpadding="5" cellspacing="0"><tr><td class="#prBlockClass#">That #prNoun# no longer exists.</td></tr></table>
 <cfelse>
 	<table class="k-content adminBlocks" width="100%" cellpadding="5" cellspacing="0">
 		<tr><td class="#prBlockClass#">
-			Each time <b>#encodeForHtml(prPost[1]['Title'])#</b> is saved, a copy is kept here, newest first (the newest #application.blog.getPostRevisions().keepCount()#).
+			<cfif prDeleted>
+			<b>#encodeForHtml(prTitle)#</b> was deleted. Its copies are kept for #application.blog.getPostRevisions().keepDays()# days after that.
+			<a href="javascript:void(0);" onclick="createAdminInterfaceWindow(131);">Deleted posts and pages</a> can bring it back.
+			<cfelse>
+			Each time <b>#encodeForHtml(prTitle)#</b> is saved, a copy is kept here, newest first (the newest #application.blog.getPostRevisions().keepCount()#).
 			<b>Restore</b> puts a copy's title, description and text back in Edit Post without saving it: press Submit there to keep it.
+			</cfif>
 			Autosaves aren't kept here.
 			<cfif arrayLen(prList) gt 1><br><b>Changes</b> shows what a save changed. To compare any two copies, check them, then <a href="javascript:void(0);" onclick="prCompareChecked();">compare the two checked</a>.</cfif>
 		</td></tr>
@@ -53,11 +61,11 @@ be compared (common/js/galaxieDiff.js). --->
 			<tr<cfif i eq 1> class="prCurrent" title="The #prNoun# as it is now"</cfif>>
 				<td class="#prBlockClass#"><input type="checkbox" class="k-checkbox prPick" value="#r.id#" data-index="#i#" aria-label="Compare this copy"></td>
 				<td class="#prBlockClass#" style="white-space: nowrap;">#dateFormat(r.date, year(r.date) eq year(now()) ? "mmm d" : "mmm d, yyyy")#, #timeFormat(r.date, "h:mm tt")#</td>
-				<td class="#prBlockClass#"><cfif r.kind eq "Original">As it was before revision history<cfelse>#encodeForHtml(r.kind)#</cfif><cfif i eq 1> (now)</cfif></td>
+				<td class="#prBlockClass#"><cfif r.kind eq "Original">As it was before revision history<cfelse>#encodeForHtml(r.kind)#</cfif><cfif i eq 1 and not prDeleted> (now)</cfif></td>
 				<td class="#prBlockClass#">#len(r.who) ? encodeForHtml(r.who) : "-"#</td>
 				<td class="#prBlockClass#">#numberFormat(r.words)#</td>
 				<td class="#prBlockClass# prActions">
-					<a href="javascript:void(0);" onclick="prView(#r.id#);">View</a><cfif i lt arrayLen(prList)><a href="javascript:void(0);" onclick="prChanges(#r.id#, #prList[i + 1].id#);">Changes</a></cfif><cfif i gt 1><a href="javascript:void(0);" onclick="prRestore(#r.id#);">Restore</a></cfif>
+					<a href="javascript:void(0);" onclick="prView(#r.id#);">View</a><cfif i lt arrayLen(prList)><a href="javascript:void(0);" onclick="prChanges(#r.id#, #prList[i + 1].id#);">Changes</a></cfif><cfif i gt 1 and not prDeleted><a href="javascript:void(0);" onclick="prRestore(#r.id#);">Restore</a></cfif>
 				</td>
 			</tr>
 		</cfloop>

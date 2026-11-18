@@ -12574,6 +12574,9 @@
 			hint="Replaces the deleteEntry function">
 		<cfargument name="postId" type="numeric" required="true">
 
+		<!--- A last copy, so it can be brought back for 30 days (Deleted posts and pages, 2026-11-18, PostRevisions.cfc). --->
+		<cfset getPostRevisions().keepDeleted(arguments.postId, isDefined("session.userName") ? val(getUserIdByUserName(session.userName)) : 0)>
+
 		<!--- Everyone's autosave of it goes too (2026-11-18). --->
 		<cftry>
 			<cfset getPostAutosave().discardPost(arguments.postId)>

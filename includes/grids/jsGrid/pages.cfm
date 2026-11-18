@@ -167,7 +167,7 @@ New Errors in June 2025: CF update 14 tightened down strict argument matching an
 			pageLoading: false,
 			pageSize: 15,
 			pageButtonCount: 5,
-			deleteConfirm: "Do you really want to delete this post?",
+			deleteConfirm: "Delete this page? You can bring it back for 30 days from Deleted posts and pages.",
 			controller: {
 				loadData: function (filter) {
 					console.log(filter);

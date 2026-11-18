@@ -1246,6 +1246,10 @@ window (enclosureImageEditor.cfm galaxieOpenMovingHero). --->
 <cfcase value=119>
 	<cfinclude template="../../admin/adminInterface/movingHeroWizard.cfm">
 </cfcase>
+<!--- 131 Deleted posts and pages (11-18, owner): deleted in the last 30 days, with Bring back. --->
+<cfcase value=131>
+	<cfinclude template="../../admin/adminInterface/deletedPosts.cfm">
+</cfcase>
 <!--- 130 Revision history (11-18, owner): the copies kept each time a post or page was saved. optArgs = postId. --->
 <cfcase value=130>
 	<cfinclude template="../../admin/adminInterface/postRevisions.cfm">

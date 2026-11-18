@@ -49,7 +49,8 @@
 	Export: this blog's content as a package
 //************************************************************************************************--->
 
-<cffunction name="exportPackage" access="public" returntype="struct" output="false" hint="Writes this blog's content to a zip in the server's temp folder. Returns { path, fileName, counts }. The caller sends it and deletes it.">
+<cffunction name="buildPackage" access="public" returntype="struct" output="false" hint="This blog's content as a package struct, without writing anything: { pkg, files } (files: the enclosures/ paths the content mentions). postId: only that post or page (Download this post, and the copy kept when a post is deleted, 2026-11-18).">
+	<cfargument name="postId" type="numeric" required="false" default="0">
 	<cfset var pkg = { "format": "galaxie-blog-package", "formatVersion": variables.formatVersion, "galaxieVersion": application.blog.getVersion(),
 		"created": dateTimeFormat(application.blog.blogNow(), "yyyy-mm-dd'T'HH:nn:ss"),
 		"source": { "type": "galaxie", "title": application.BlogDbObj.getBlogTitle(), "url": application.blogHostUrl } }>
@@ -58,10 +59,6 @@
 	<cfset var row = "">
 	<cfset var item = "">
 	<cfset var files = {}>
-	<cfset var work = getTempDirectory() & "galaxie-export-" & createUUID()>
-	<cfset var zipPath = "">
-	<cfset var rel = "">
-	<cfset var fileName = "galaxie-" & reReplace(lCase(application.BlogDbObj.getBlogTitle()), "[^a-z0-9]+", "-", "all") & "-" & dateFormat(application.blog.blogNow(), "yyyy-mm-dd") & ".zip">
 	<cfset var linkQ = "">
 
 	<!--- Authors: everyone who wrote a post or a comment as a user. Never passwords or anything that signs in. --->
@@ -90,7 +87,9 @@
 
 	<!--- Posts and pages --->
 	<cfset pkg["posts"] = []>
-	<cfset var posts = queryExecute("SELECT * FROM Post WHERE BlogRef = :blogId ORDER BY PostId", { blogId: intParam(blogId) })>
+	<cfset var posts = arguments.postId
+		? queryExecute("SELECT * FROM Post WHERE BlogRef = :blogId AND PostId = :postId", { blogId: intParam(blogId), postId: intParam(arguments.postId) })
+		: queryExecute("SELECT * FROM Post WHERE BlogRef = :blogId ORDER BY PostId", { blogId: intParam(blogId) })>
 	<cfset var postKeys = {}>
 	<cfloop query="posts">
 		<cfset postKeys[posts.PostId] = keyFor(posts.PostUuid, "post:" & posts.PostId)>
@@ -134,6 +133,27 @@
 		</cfif>
 	</cfloop>
 
+	<!--- One post: only the authors, categories (with their parents) and tags it uses. --->
+	<cfif arguments.postId>
+		<cfset local.usedCats = {}>
+		<cfset local.usedTags = {}>
+		<cfloop array="#pkg.posts#" index="item">
+			<cfloop array="#item.categories#" index="local.k"><cfset local.usedCats[local.k] = true></cfloop>
+			<cfloop array="#item.tags#" index="local.k"><cfset local.usedTags[local.k] = true></cfloop>
+		</cfloop>
+		<cfset local.catByKey = {}>
+		<cfloop array="#pkg.categories#" index="item"><cfset local.catByKey[item.key] = item></cfloop>
+		<cfloop collection="#duplicate(local.usedCats)#" item="local.k">
+			<cfset local.walk = local.k>
+			<cfloop condition="structKeyExists(local.catByKey, local.walk) and len(local.catByKey[local.walk].parentKey) and not structKeyExists(local.usedCats, local.catByKey[local.walk].parentKey)">
+				<cfset local.walk = local.catByKey[local.walk].parentKey>
+				<cfset local.usedCats[local.walk] = true>
+			</cfloop>
+		</cfloop>
+		<cfset pkg.categories = arrayFilter(pkg.categories, function (x) { return structKeyExists(usedCats, x.key); })>
+		<cfset pkg.tags = arrayFilter(pkg.tags, function (x) { return structKeyExists(usedTags, x.key); })>
+	</cfif>
+
 	<!--- The pictures the posts point at --->
 	<cfset pkg["media"] = []>
 	<cfif structCount(mediaIds)>
@@ -169,6 +189,14 @@
 		</cfloop>
 	</cfif>
 
+	<cfif arguments.postId>
+		<cfset local.usedAuthors = {}>
+		<cfloop list="posts,comments" index="local.part">
+			<cfloop array="#pkg[local.part]#" index="item"><cfif len(item.authorKey ?: "")><cfset local.usedAuthors[item.authorKey] = true></cfif></cfloop>
+		</cfloop>
+		<cfset pkg.authors = arrayFilter(pkg.authors, function (x) { return structKeyExists(usedAuthors, x.key); })>
+	</cfif>
+
 	<!--- Every picture under enclosures/ that a post, page, picture row or comment mentions. --->
 	<cfloop list="posts,media,comments" index="local.part">
 		<cfloop array="#pkg[local.part]#" index="item">
@@ -180,6 +208,21 @@
 		</cfloop>
 	</cfloop>
 	<cfset pkg["files"] = listToArray(listSort(structKeyList(files, chr(10)), "textnocase", "asc", chr(10)), chr(10))>
+	<cfreturn { pkg: pkg, files: files }>
+</cffunction>
+
+<cffunction name="exportPackage" access="public" returntype="struct" output="false" hint="Writes this blog's content to a zip in the server's temp folder. Returns { path, fileName, counts }. The caller sends it and the zip is deleted. postId: only that post or page (2026-11-18).">
+	<cfargument name="postId" type="numeric" required="false" default="0">
+	<cfset var built = buildPackage(arguments.postId)>
+	<cfset var pkg = built.pkg>
+	<cfset var work = getTempDirectory() & "galaxie-export-" & createUUID()>
+	<cfset var zipPath = "">
+	<cfset var rel = "">
+	<cfset var fileName = "galaxie-" & reReplace(lCase(application.BlogDbObj.getBlogTitle()), "[^a-z0-9]+", "-", "all") & "-" & dateFormat(application.blog.blogNow(), "yyyy-mm-dd") & ".zip">
+	<cfif arguments.postId and arrayLen(pkg.posts)>
+		<cfset local.isPage = structKeyExists(pkg.posts[1].fields, "IsPage") and isBoolean(pkg.posts[1].fields.IsPage) and pkg.posts[1].fields.IsPage>
+		<cfset fileName = "galaxie-" & (local.isPage ? "page" : "post") & "-" & left(reReplace(lCase(pkg.posts[1].fields.PostAlias ?: "post"), "[^a-z0-9]+", "-", "all"), 80) & "-" & dateFormat(application.blog.blogNow(), "yyyy-mm-dd") & ".zip">
+	</cfif>
 
 	<!--- Write it --->
 	<cfdirectory action="create" directory="#work#/files/enclosures" recurse="true">
