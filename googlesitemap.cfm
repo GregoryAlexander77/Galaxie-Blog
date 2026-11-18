@@ -11,7 +11,7 @@ Original code: <cfset getPosts = application.blog.getPost(params, false, false, 
 --->
 <!--- A development site (Blog Settings, Is Production unchecked; 2026-11-18) gets an empty sitemap, so search engines aren't
 handed a list of a test site's addresses. --->
-<cfset isProductionSite = application.blog.getIndexNow().isProduction()>
+<cfset isProductionSite = application.blog.isProductionSite()>
 <cfset getPosts = []>
 <cfif isProductionSite>
 <cfinvoke component="#application.blog#" method="getPost" returnvariable="getPosts">

@@ -12761,6 +12761,8 @@
 		<cfif application.Udf.isLoggedIn()>
 			<cfif not hello and not cfblogs>
 				<cfset response[ "message" ] = "Check Say hello, Add my blog to cfblogs.org, or both, then press Send.">
+			<cfelseif not application.blog.isProductionSite()>
+				<cfset response[ "message" ] = "This is set up as a development site, so nothing was sent. Check Is Production in Blog Settings first, when this is the blog people will read.">
 			<cfelseif cfblogs and not isValid("email", application.BlogDbObj.getBlogEmail() ?: "")>
 				<cfset response[ "message" ] = "To be added to cfblogs.org, enter the Blog Email Address in Blog Settings first: it is how you will hear back.">
 			<cfelseif application.blog.getSetup().sendHello(addToCfblogs = cfblogs)>

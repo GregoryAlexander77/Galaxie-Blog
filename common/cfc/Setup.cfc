@@ -724,6 +724,10 @@
 	<cfset var engine = application.serverProduct & " " & (server.coldfusion.productVersion ?: "")>
 	<cfset var result = {}>
 	<cfif application.serverProduct eq "Lucee" and structKeyExists(server, "lucee")><cfset engine = "Lucee " & server.lucee.version></cfif>
+	<!--- Not from a development site (Is Production unchecked, 2026-11-18): it isn't a blog people can read yet. --->
+	<cfif not application.blog.isProductionSite() and arguments.toUrl eq "https://galaxieblog.org/common/services/newBlogHello.cfm">
+		<cfreturn false>
+	</cfif>
 	<cftry>
 		<cfhttp url="#arguments.toUrl#" method="post" timeout="5" result="result" redirect="true">
 			<cfhttpparam type="formfield" name="siteName" value="#application.BlogDbObj.getBlogTitle()#">

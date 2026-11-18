@@ -46,7 +46,8 @@
 </cfif>
 </cfsilent>
 <!--- Don't show the Google Analytics script on the admin page or if the string does not exist in the database. Note: there can be many gtag measurement Ids, we are going to grab the first one for the script and loop through all of them in the config line at the bottom of the script --->
-<cfif pageId neq 2 and len(application.googleAnalyticsString)>
+<!--- Not on a development site (Is Production unchecked, 2026-11-18), so test visits don't count. --->
+<cfif pageId neq 2 and len(application.googleAnalyticsString) and application.blog.isProductionSite()>
 <!--- Ask first (2026-10-31, owner; Privacy.cfc consentNeeded): unless the owner switched the banner off in Blog Options, Google
 Analytics is not loaded until the visitor agrees. The choice is kept in their browser; "Privacy choices" in the footer asks again. --->
 <cftry><cfset analyticsConsent = application.blog.getPrivacy().consentNeeded()><cfcatch type="any"><cfset analyticsConsent = true></cfcatch></cftry>

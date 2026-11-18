@@ -1841,6 +1841,12 @@
 		<cfreturn variables.adminHomeObj>
 	</cffunction>
 
+	<cffunction name="isProductionSite" access="public" returnType="boolean" output="false"
+			hint="Blog Settings, Is Production (2026-11-18). Unchecked means a development site: no IndexNow, empty feeds and sitemap, no Google Analytics, no hello to galaxieblog.org, and a post's email goes only to the blog's own address.">
+		<cfset var isProd = application.BlogDbObj.getIsProd()>
+		<cfreturn isNull(isProd) or not isBoolean(isProd) or isProd>
+	</cffunction>
+
 	<cffunction name="getIndexNow" access="public" returnType="any" output="false" hint="Tells search engines about new and changed posts (common/cfc/IndexNow.cfc, 2026-11-11).">
 		<cfif not structKeyExists(variables, "indexNowObj")>
 			<cflock name="galaxieIndexNowCreate_#application.applicationName#" type="exclusive" timeout="10">
@@ -4100,6 +4106,22 @@
 					subject="#blogTitle# / #getPost[1]['Title']#",
 					body=emailBody)>
 					
+			<cfelseif not isProductionSite()>
+				<!--- A development site (Is Production unchecked, 2026-11-18) may have a copy of the live blog's subscribers, so the
+				post goes only to the blog's own email address, marked as a test. --->
+				<cfif isValid("email", application.BlogDbObj.getBlogEmail() ?: "")>
+					<cfinvoke component="#RendererObj#" method="renderPostEmailToSubscribers" returnvariable="emailBody">
+						<cfinvokeargument name="postId" value="#arguments.postId#">
+						<cfinvokeargument name="email" value="#application.BlogDbObj.getBlogEmail()#">
+						<cfinvokeargument name="token" value="">
+					</cfinvoke>
+					<cfset utils.mail(
+						to=application.BlogDbObj.getBlogEmail(),
+						subject="[Development site, not sent to subscribers] #blogTitle# / #getPost[1]['Title']#",
+						body=emailBody)>
+				</cfif>
+				<cfset response[ "developmentSite" ] = true />
+				<cfset getSubscribers = []>
 			<cfelse><!---<cfif len(individualEmailAddress)>--->
 				<!--- Loop through the subscribers --->
 				<cfloop from="1" to="#arrayLen(getSubscribers)#" index="i">
@@ -4130,7 +4152,7 @@
 				
 			<cfset response[ "sentEmail" ] = true />
 			<!--- Admin notifications (2026-11-16, owner): the post went out to the subscribers (not a copy to one address). --->
-			<cfif not len(arguments.individualEmailAddress)>
+			<cfif not len(arguments.individualEmailAddress) and isProductionSite()>
 				<cfset adminActivity({ "kind": "postEmail", "postTitle": getPost[1]["Title"], "count": arrayLen(getSubscribers) }, true)>
 			</cfif>
 				

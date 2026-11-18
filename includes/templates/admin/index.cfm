@@ -550,7 +550,7 @@ was opened at a window from a link (?open=, 2026-10-22): the prompt would cover 
 						<cfset upNextSignature = application.blog.getAdminHome().rememberSignature(upNext, iconList, linkList, listFindNoCase(currentUserCapabilityList, "EditServerSetting") gt 0, listFindNoCase(titleList, "Blog Updates (update needed)") gt 0)>
 						<cfcatch type="any"><cfset upNext = []><cfset upNextSignature = ""></cfcatch>
 					</cftry>
-					<cfset upNextIcons= { setup: "SiteSetup", bookings: "Bookings", newBookings: "Bookings", shipOrders: "Orders", comments:"Comments", update: "BlogUpdate", signups: "Forms", errors: "ErrorLog", draft: "Posts", scheduled: "Posts" }>
+					<cfset upNextIcons= { setup: "SiteSetup", devSite: "BlogSettings", bookings: "Bookings", newBookings: "Bookings", shipOrders: "Orders", comments:"Comments", update: "BlogUpdate", signups: "Forms", errors: "ErrorLog", draft: "Posts", scheduled: "Posts" }>
 					<cfset upNextTiles = []>
 					<cftry>
 						<cfset upNextTiles = application.blog.getAdminHome().getUpNextTiles(upNext, iconList)>

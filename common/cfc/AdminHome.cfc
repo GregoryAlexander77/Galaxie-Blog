@@ -290,6 +290,13 @@ The owner's order is the default, so most people never need the setting. --->
 		</cftry>
 	</cfif>
 
+	<!--- 1b. A development site (Blog Settings, Is Production unchecked; 2026-11-18): easy to forget at launch, and the blog stays
+	out of the search engines until it's checked. The x hides it on a site that really is for testing. --->
+	<cfif listFindNoCase(arguments.iconList, "BlogSettings") and not application.blog.isProductionSite()>
+		<cfset arrayAppend(list, { kind: "devSite", label: "This is a development site", detail: "Search engines won't list it. Check Is Production when it goes live",
+			count: 0, link: linkOf("BlogSettings"), signature: "devSite" })>
+	</cfif>
+
 	<!--- 2. Bookings waiting for the owner's OK --->
 	<cfif listFindNoCase(arguments.iconList, "Bookings")>
 		<cftry>
@@ -450,7 +457,7 @@ The owner's order is the default, so most people never need the setting. --->
 
 	<!--- In the owner's order; an error that keeps happening first. --->
 	<cfset arraySort(list, function (a, b) {
-		var order = "setup,bookings,newBookings,shipOrders,comments,update,signups,errors,draft,scheduled";
+		var order = "setup,devSite,bookings,newBookings,shipOrders,comments,update,signups,errors,draft,scheduled";
 		var rankA = (a.kind eq "errors" and a.signature contains "broken") ? 0 : listFind(order, a.kind);
 		var rankB = (b.kind eq "errors" and b.signature contains "broken") ? 0 : listFind(order, b.kind);
 		return rankA lt rankB ? -1 : (rankA gt rankB ? 1 : 0);

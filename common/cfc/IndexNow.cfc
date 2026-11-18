@@ -23,8 +23,7 @@
 </cffunction>
 
 <cffunction name="isProduction" access="public" returntype="boolean" output="false" hint="Blog Settings, Is Production (2026-11-18): a development site never tells the search engines anything.">
-	<cfset var isProd = application.BlogDbObj.getIsProd()>
-	<cfreturn isNull(isProd) or not isBoolean(isProd) or isProd>
+	<cfreturn application.blog.isProductionSite()>
 </cffunction>
 
 <cffunction name="setOn" access="public" returntype="void" output="false">
