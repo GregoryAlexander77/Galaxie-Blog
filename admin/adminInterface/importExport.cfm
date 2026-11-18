@@ -125,6 +125,37 @@ importBlogPackageStep, discardBlogPackage. The older two-step BlogCFC import is 
 		</td>
 	</tr>
 
+	<!--- Import from a feed (2026-11-19, owner): any blog's RSS or Atom feed, mostly for filling test sites (importers/FeedImporter.cfc). --->
+	<tr class="blockSpacer"><td colspan="2" class="#blockClass#"></td></tr>
+	<cfset blockClass = HtmlUtilsObj.getKendoClass(blockClass)>
+	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+	<tr><td colspan="2" class="#blockClass#"><h4 class="adminBlockHeading">Import from a feed</h4></td></tr>
+	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+	<tr><td colspan="2" class="#blockClass#">Almost every blog has an RSS or Atom feed, so this works with blogs that have no export file, and it's a quick way to fill a test site with real posts. Paste the feed's address: on WordPress it's the blog's address followed by <code>/feed/</code>, on Galaxie Blog <code>/rss.cfm</code>. Posts come in with their title, date, author, categories and text. A feed doesn't carry comments, drafts or pages, and some blogs only put a summary of each post in it. Importing the same feed again updates the posts instead of copying them. The posts keep no redirect from their old addresses, since they still belong to the blog they came from.</td></tr>
+	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+	<tr>
+		<td class="#blockClass#" align="right"><label for="feedUrl">Feed address:</label></td>
+		<td class="#blockClass#"><input type="url" id="feedUrl" class="k-textbox" maxlength="2000" placeholder="eg. https://example.com/feed/" style="width: 95%;" autocomplete="off" spellcheck="false"></td>
+	</tr>
+	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+	<tr>
+		<td class="#blockClass#" align="right">Older posts:</td>
+		<td class="#blockClass#"><label><input type="checkbox" id="feedAllPages" class="k-checkbox" checked> Go back through older posts where the feed allows it (WordPress, Galaxie Blog, and Atom feeds with a next page)</label></td>
+	</tr>
+	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+	<tr>
+		<td class="#blockClass#" align="right">Pictures:</td>
+		<td class="#blockClass#"><label><input type="checkbox" id="feedPictures" class="k-checkbox" checked> Copy the pictures on that blog's site to this blog</label></td>
+	</tr>
+	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+	<tr>
+		<td class="#blockClass#"></td>
+		<td class="#blockClass#">
+			<button type="button" id="feedRead" class="k-button k-primary sourceButton">Read the feed</button>
+			<span id="feedStatus" class="k-form-hint"></span>
+		</td>
+	</tr>
+
 	<!--- Ready to import: the same for every source. Shown once a package or a blog has been read. --->
 	<tr class="blockSpacer packageSectionRow" style="display: none;"><td colspan="2" class="#blockClass#"></td></tr>
 	<cfset blockClass = HtmlUtilsObj.getKendoClass(blockClass)>
@@ -184,7 +215,7 @@ importBlogPackageStep, discardBlogPackage. The older two-step BlogCFC import is 
 			if (src.type === "galaxie") {
 				lines.push((src.title ? "From " + src.title : "A package") + (p.created ? ", made " + new Date(p.created).toLocaleString([], { dateStyle: "long", timeStyle: "short" }) : "") + (p.galaxieVersion ? " with Galaxie Blog " + p.galaxieVersion : "") + ".");
 			} else {
-				lines.push("From " + ({ blogcfc: "BlogCFC", wordpress: "WordPress", wix: "Wix" }[src.type] || src.type) + (src.title ? ": " + src.title : "") + (src.url ? " (" + src.url + ")" : "") + ".");
+				lines.push("From " + ({ blogcfc: "BlogCFC", wordpress: "WordPress", wix: "Wix", feed: "a feed" }[src.type] || src.type) + (src.title ? ": " + src.title : "") + (src.url ? " (" + src.url + ")" : "") + ".");
 			}
 			lines.push(plural(p.posts || 0, "post", "posts") + ", " + plural(p.pages || 0, "page", "pages") + ", " + plural(p.categories || 0, "category", "categories") + ", " + plural(p.tags || 0, "tag", "tags") + ", " + plural(p.comments || 0, "comment", "comments") + " and " + plural(p.pictures || 0, "picture", "pictures") + ".");
 			if (p.postsAlreadyHere) { lines.push(plural(p.postsAlreadyHere, "post or page is", "posts and pages are") + " already on this blog and will be updated."); }
@@ -193,7 +224,7 @@ importBlogPackageStep, discardBlogPackage. The older two-step BlogCFC import is 
 			$(".packageProgressRow").hide();
 			$("#packageProgress").css("width", "0");
 			$("#packageProgressText").empty();
-			$("#packageStatus, #blogCfcStatus, #wordPressStatus, #wixStatus").text("");
+			$("#packageStatus, #blogCfcStatus, #wordPressStatus, #wixStatus, #feedStatus").text("");
 			$(statusSelector).text(label);
 			$(".packageSectionRow, .packagePreviewRow").show();
 		}
@@ -251,6 +282,28 @@ importBlogPackageStep, discardBlogPackage. The older two-step BlogCFC import is 
 				.always(function() { busy(false); });
 		});
 
+		<!--- A blog's RSS or Atom feed (2026-11-19) --->
+		$("#feedRead").on("click", function() {
+			var address = $.trim($("#feedUrl").val());
+			if (!/^https?:\/\/\S+/i.test(address)) { problem("The feed's address", "Paste the feed's whole address, starting with https://. For example https://example.com/feed/."); return; }
+			discard();
+			$(".packageSectionRow, .packagePreviewRow, .packageProgressRow").hide();
+			$("#feedStatus").text($("#feedAllPages").is(":checked") ? "Reading the feed and its older pages. A big blog can take a few minutes..." : "Reading the feed...");
+			busy(true);
+			$.ajax({ type: "post", url: proxy + "?method=readFeed", dataType: "json", timeout: 600000,
+				data: { csrfToken: token, feedUrl: address, downloadPictures: $("#feedPictures").is(":checked") ? "true" : "false", allPages: $("#feedAllPages").is(":checked") ? "true" : "false" } })
+				.done(function(r) {
+					r = asObject(r);
+					if (!r.success) { $("#feedStatus").text(""); problem("The feed can't be imported", r.errorMessage); return; }
+					showPreview(r, "#feedStatus", "Read.");
+				})
+				.fail(function(jqXHR, textStatus, error) {
+					$("#feedStatus").text("");
+					if (jqXHR.status === 403) { createLoginWindow(); } else { problem("The feed could not be read", error || "The server could not be reached."); }
+				})
+				.always(function() { busy(false); });
+		});
+
 		<!--- Wix, through its API with the site owner's key --->
 		$("#wixRead").on("click", function() {
 			var key = $.trim($("#wixKey").val()), site = $.trim($("#wixSite").val());
@@ -300,7 +353,7 @@ importBlogPackageStep, discardBlogPackage. The older two-step BlogCFC import is 
 		$("#packageCancel").on("click", function() {
 			discard();
 			$(".packageSectionRow, .packagePreviewRow, .packageProgressRow").hide();
-			$("#packageStatus, #blogCfcStatus, #wordPressStatus, #wixStatus").text("");
+			$("#packageStatus, #blogCfcStatus, #wordPressStatus, #wixStatus, #feedStatus").text("");
 		});
 
 		$("#packageImport").on("click", function() {
@@ -337,7 +390,7 @@ importBlogPackageStep, discardBlogPackage. The older two-step BlogCFC import is 
 			$.each(r.notes || [], function(i, n) { $("#packageProgressText").append($("<div/>").text(n)); });
 			$(".packagePreviewRow").hide();
 			$(".packageProgressRow").show();
-			$("#packageStatus, #blogCfcStatus, #wordPressStatus, #wixStatus").text("");
+			$("#packageStatus, #blogCfcStatus, #wordPressStatus, #wixStatus, #feedStatus").text("");
 			busy(false);
 			jobId = "";
 			if (typeof galaxieSaved === "function") { galaxieSaved("The import is done."); }

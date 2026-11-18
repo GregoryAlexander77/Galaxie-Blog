@@ -4846,6 +4846,36 @@
 		<cfif application.serverProduct eq 'Lucee'><cfreturn response><cfelse><cfreturn serializeJSON(response)></cfif>
 	</cffunction>
 
+	<cffunction name="readFeed" access="remote" returnformat="json" output="false"
+			hint="Import from a feed (2026-11-19): reads a blog's RSS or Atom feed, and its older pages where the feed allows it (importers/FeedImporter.cfc), into an import and shows what's in it: { success, jobId, preview, errorMessage }.">
+		<cfargument name="csrfToken" default="" required="true">
+		<cfargument name="feedUrl" type="string" required="true">
+		<cfargument name="downloadPictures" required="false" default="true">
+		<cfargument name="allPages" required="false" default="true">
+		<cfset var response = { "success": false, "errorMessage": "", "jobId": "", "preview": {} }>
+		<cfset var opened = "">
+		<cfif (not isdefined("arguments.csrfToken")) or (not verifyCsrfToken(arguments.csrfToken))>
+			<cfset response = "Invalid token">
+			<cfif application.serverProduct eq 'Lucee'><cfreturn response><cfelse><cfreturn serializeJSON(response)></cfif>
+		</cfif>
+		<cfset secureFunction('EditServerSetting')>
+		<cfsetting requesttimeout="600">
+		<cfif not len(trim(arguments.feedUrl)) or len(arguments.feedUrl) gt 2000>
+			<cfset response[ "errorMessage" ] = "Paste the address of the blog's feed.">
+		<cfelse>
+			<cftry>
+				<cfset opened = createObject("component", "importers.FeedImporter").init().build(trim(arguments.feedUrl),
+					isBoolean(arguments.downloadPictures) and arguments.downloadPictures, isBoolean(arguments.allPages) and arguments.allPages)>
+				<cfset response[ "success" ] = true>
+				<cfset response[ "jobId" ] = opened.jobId>
+				<cfset response[ "preview" ] = opened.preview>
+				<cfcatch type="GalaxiePackage"><cfset response[ "errorMessage" ] = cfcatch.message></cfcatch>
+				<cfcatch type="any"><cfset response[ "errorMessage" ] = "The feed could not be read: " & cfcatch.message></cfcatch>
+			</cftry>
+		</cfif>
+		<cfif application.serverProduct eq 'Lucee'><cfreturn response><cfelse><cfreturn serializeJSON(response)></cfif>
+	</cffunction>
+
 	<cffunction name="importBlogPackageStep" access="remote" returnformat="json" output="false"
 			hint="Imports the next part of an opened package. The window calls it until finished is true: { success, finished, stepLabel, percent, counts, notes, errorMessage }.">
 		<cfargument name="csrfToken" default="" required="true">

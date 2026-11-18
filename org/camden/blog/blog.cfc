@@ -15596,6 +15596,14 @@
 		RSS
 	//******************************************************************************************--->
 
+	<cffunction name="feedHtml" access="private" returnType="string" output="false" hint="A post's HTML for a full feed (2026-11-19): its text and the rest after a <more/>, with addresses from the site's root made whole so they work anywhere.">
+		<cfargument name="body" type="string" required="true">
+		<cfargument name="moreBody" type="string" required="false" default="">
+		<cfset var html = arguments.body & (len(trim(arguments.moreBody)) ? "<more/>" & arguments.moreBody : "")>
+		<cfset var origin = reReplaceNoCase(application.blogHostUrl, "^(https?://[^/]+).*$", "\1")>
+		<cfreturn reReplaceNoCase(html, "(\s(src|href|poster)\s*=\s*[""'])/(?!/)", "\1" & origin & "/", "all")>
+	</cffunction>
+
 	<cffunction name="generateRSS" access="public" returnType="string" output="true"
 			hint="Generates RSSa 2 feeds. This was updated and validated in Galaxie Blog 3.0">
 		<cfargument name="mode" type="string" required="false" default="short" hint="If mode=short, show EXCERPT chars of entries. Otherwise, show all. Note: don't confuse this with the URL.mode for posts. This particular argument only applies to the RSS feed.">
@@ -15732,7 +15740,7 @@
 		<cfsavecontent variable="header">
 			<cfoutput><?xml version="1.0" encoding="utf-8"?>
 
-			<rss version="2.0" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns##" xmlns:cc="http://web.resource.org/cc/" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd">
+			<rss version="2.0" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns##" xmlns:cc="http://web.resource.org/cc/" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd" xmlns:content="http://purl.org/rss/1.0/modules/content/">
 
 			<channel>
 			<title>#xmlFormat(instance.blogTitle)##xmlFormat(arguments.additionalTitle)#</title>
@@ -15766,12 +15774,14 @@
 			<cfset description = getPost[i]["Description"]>
 			<!--- A form placed in the post can't work in a feed reader: it becomes "Fill in the form "Title" on the website" (2026-10-13, WebForms.cfc). --->
 			<cfif structKeyExists(application, "webForms")>
-				<cfset body = StringUtilsObj.getTextFromBody(application.webForms.addPlacementLinks(application.webForms.replacePlaceholders(getPost[i]["Body"], makeLink(postId)), postId, makeLink(postId)))>
-				<cfset moreBody = StringUtilsObj.getTextFromBody(application.webForms.replacePlaceholders(getPost[i]["MoreBody"], makeLink(postId)))>
+				<cfset local.htmlBody = application.webForms.addPlacementLinks(application.webForms.replacePlaceholders(getPost[i]["Body"], makeLink(postId)), postId, makeLink(postId))>
+				<cfset local.htmlMore = application.webForms.replacePlaceholders(getPost[i]["MoreBody"], makeLink(postId))>
 			<cfelse>
-				<cfset body = StringUtilsObj.getTextFromBody(getPost[i]["Body"])>
-				<cfset moreBody = StringUtilsObj.getTextFromBody(getPost[i]["MoreBody"])>
+				<cfset local.htmlBody = getPost[i]["Body"]>
+				<cfset local.htmlMore = getPost[i]["MoreBody"]>
 			</cfif>
+			<cfset body = StringUtilsObj.getTextFromBody(local.htmlBody)>
+			<cfset moreBody = StringUtilsObj.getTextFromBody(local.htmlMore)>
 			<cfset datePosted = getPost[i]["DatePosted"]>
 			<!--- We need to remove the 'index.cfm' string when a rewrite rule is in place. --->
 			<cfif application.serverRewriteRuleInPlace>
@@ -15802,6 +15812,9 @@
 				<title>#xmlFormat(title)#</title>
 				<link>#xmlLink#</link>
 				<description>#xmlFormat(thisDesc)#</description>
+				<!--- The whole post as HTML, for mode=full only (2026-11-19): what feed readers show in full and what another blog's feed
+				import brings in (FeedImporter.cfc). A <more/> marks where the rest of the post starts. --->
+				<cfif arguments.mode neq "short"><content:encoded><![CDATA[#replace(feedHtml(local.htmlBody, local.htmlMore), "]]>", "]]]]><![CDATA[>", "all")#]]></content:encoded></cfif>
 			<cfset getCategoriesArray = application.blog.getCategoriesByPostId(postId)>
 			<!--- Note: this reuses the post loop's i. Nothing below reads getPost[i], so it does no harm, but use another name if that changes. --->
 			<cfloop from="1" to="#arrayLen(getCategoriesArray)#" index="i">
@@ -15963,7 +15976,7 @@
 		<updated>#postDate#</updated>
 		<author><name>#xmlFormat(thisPost["FullName"])#</name></author>
 		<cfloop array="#postCategories#" item="thisCategory"><category term="#xmlFormat(thisCategory["Category"])#"/>
-		</cfloop><cfif arguments.mode is "short"><summary type="text">#xmlFormat(text)#</summary><cfelse><content type="text">#xmlFormat(text)#</content></cfif>
+		</cfloop><cfif arguments.mode is "short"><summary type="text">#xmlFormat(text)#</summary><cfelse><summary type="text">#xmlFormat(text)#</summary><content type="html">#xmlFormat(feedHtml(atomBody, atomMoreBody))#</content></cfif>
 		<cfif len(thisPost["MediaPath"])><cfset enclosureType = len(thisPost["MimeType"]) ? thisPost["MimeType"] : "image/jpeg"><link rel="enclosure" type="#xmlFormat(enclosureType)#"<cfif isNumeric(thisPost["MediaSize"])> length="#thisPost["MediaSize"]#"</cfif> href="#xmlFormat(feedHostUrl & '/enclosures/' & getFileFromPath(thisPost["MediaPath"]))#"/></cfif>
 	</entry></cfoutput>
 		</cfloop>
