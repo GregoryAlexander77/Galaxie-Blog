@@ -338,3 +338,21 @@ galaxieLoader.vantaEngine() while still dev-only/unmigrated. --->
 </cfif>
 <!--- The site's custom code for the end of the page (Themes window, Custom code), set in pageSettings.cfm. --->
 <cfif includeCustomCode and len(trim(tailEndScripts))><cfoutput>#tailEndScripts#</cfoutput></cfif>
+<!--- A first visit (2026-11-19, visitorTracking.cfm): the server saved nothing for a visitor without the gauid cookie. The browser
+records the visit now that the page has loaded (ProxyController.cfc recordFirstVisit), which also sets the cookie. Bots that don't
+run JavaScript never send it, so they leave no visitor rows. Written per request, outside the page cache. --->
+<cfif structKeyExists(request, "galaxieFirstVisit")>
+<script>
+	(function () {
+		try {
+			var data = new URLSearchParams();
+			data.append("postId", "<cfoutput>#val(request.galaxieFirstVisit.postId)#</cfoutput>");
+			data.append("home", "<cfoutput>#request.galaxieFirstVisit.home ? 'true' : 'false'#</cfoutput>");
+			data.append("referrer", document.referrer || "");
+			data.append("screenWidth", String(window.screen ? screen.width : ""));
+			data.append("screenHeight", String(window.screen ? screen.height : ""));
+			fetch("<cfoutput>#application.baseUrl#</cfoutput>/common/cfc/ProxyController.cfc?method=recordFirstVisit", { method: "POST", body: data, credentials: "same-origin", keepalive: true });
+		} catch (e) {}
+	})();
+</script>
+</cfif>

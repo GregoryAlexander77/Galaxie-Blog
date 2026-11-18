@@ -1278,6 +1278,63 @@
 		<cfreturn "">
 	</cffunction>
 
+	<cffunction name="recordFirstVisit" access="remote" returnformat="json" output="false"
+			hint="A first visit, sent by the visitor's browser once the page has loaded (2026-11-19, includes/templates/core/visitorTracking.cfm and tailEndScripts.cfm): saves the visitor, sets the gauid cookie and logs the visit. A request without the cookie writes nothing on the server any more, so bots that don't run JavaScript leave no rows. Returns { recorded }.">
+		<cfargument name="postId" required="false" default="0">
+		<cfargument name="home" required="false" default="false">
+		<cfargument name="referrer" required="false" default="" hint="document.referrer: where the visitor came from.">
+		<cfargument name="screenWidth" required="false" default="">
+		<cfargument name="screenHeight" required="false" default="">
+		<cfset var response = { "recorded": false }>
+		<cfset var ip = application.blog.getIpAddress()>
+		<cfset var AnonymousUserDbObj = "">
+		<cfset var anonymousUserId = "">
+		<cfset var referrerId = 0>
+		<cfset var referrerUrl = left(trim(arguments.referrer), 500)>
+		<!--- The same checks a page view makes (visitorTracking.cfm): logging on, not timed out or banned, and only once (no cookie yet). --->
+		<cfif not application.logVisitors or application.blog.isOff("visitorTracking") or structKeyExists(cookie, "gauid") or not len(ip)>
+			<cfif application.serverProduct eq 'Lucee'><cfreturn response><cfelse><cfreturn serializeJSON(response)></cfif>
+		</cfif>
+		<cfif not application.blog.isOff("banCheck")>
+			<cfif application.blog.isTemporarilyTimedOut(ip) or application.blog.isVisitorBanned(ipAddress=ip, httpUserAgent=CGI.Http_User_Agent)
+				or (not application.blog.isOff("autoBan") and application.blog.autoBanBadBot(CGI.Http_User_Agent))>
+				<cfif application.serverProduct eq 'Lucee'><cfreturn response><cfelse><cfreturn serializeJSON(response)></cfif>
+			</cfif>
+		</cfif>
+		<cftry>
+			<cfinvoke component="#application.blog#" method="saveAnonymousUser" returnVariable="AnonymousUserDbObj">
+				<cfinvokeargument name="ipAddress" value="#ip#">
+				<cfinvokeargument name="httpUserAgent" value="#CGI.Http_User_Agent#">
+				<cfinvokeargument name="screenWidth" value="#isNumeric(arguments.screenWidth) ? int(arguments.screenWidth) : 9999#">
+				<cfinvokeargument name="screenHeight" value="#isNumeric(arguments.screenHeight) ? int(arguments.screenHeight) : 9999#">
+			</cfinvoke>
+			<cfif isObject(AnonymousUserDbObj) and len(AnonymousUserDbObj.getAnonymousUserId() ?: "")>
+				<cfset anonymousUserId = AnonymousUserDbObj.getAnonymousUserId()>
+				<cfcookie expires="NEVER" name="gauid" value="#anonymousUserId#">
+			</cfif>
+			<!--- Where the visitor came from: the page's own referrer, sent by the browser (this request's referrer is the page itself). --->
+			<cfif len(referrerUrl) and reFindNoCase("^https?://", referrerUrl)>
+				<cfinvoke component="#application.blog#" method="saveHttpReferrer" returnVariable="referrerId">
+					<cfinvokeargument name="HttpReferrer" value="#referrerUrl#">
+				</cfinvoke>
+			</cfif>
+			<!--- knownReferrerId is always passed, so saveVisitorLog never falls back to this request's referrer (the page). --->
+			<cfinvoke component="#application.blog#" method="saveVisitorLog" returnVariable="local.visitorLogId">
+				<cfif len(anonymousUserId)><cfinvokeargument name="anonymousUserId" value="#anonymousUserId#"></cfif>
+				<cfif application.blog.getUsersId()><cfinvokeargument name="userId" value="#application.blog.getUsersId()#"></cfif>
+				<cfinvokeargument name="knownReferrerId" value="#val(referrerId)#">
+				<cfif val(referrerId)><cfinvokeargument name="httpReferrer" value="#referrerUrl#"></cfif>
+				<cfinvokeargument name="visitingHomePage" value="#isBoolean(arguments.home) and arguments.home#">
+				<cfif isNumeric(arguments.postId) and arguments.postId gt 0><cfinvokeargument name="postId" value="#int(arguments.postId)#"></cfif>
+			</cfinvoke>
+			<cfset response[ "recorded" ] = len(anonymousUserId) gt 0>
+			<cfcatch type="any">
+				<cflog file="galaxieBlogErrors" type="warning" text="recordFirstVisit: #cfcatch.message#">
+			</cfcatch>
+		</cftry>
+		<cfif application.serverProduct eq 'Lucee'><cfreturn response><cfelse><cfreturn serializeJSON(response)></cfif>
+	</cffunction>
+
 	<cffunction name="getPostReactionState" access="remote" returnformat="json" output="false"
 			hint="Returns the total likes and dislikes of a post and how the current visitor voted. This is requested by the post page after it loads, as the post html is cached and can't contain anything that is specific to the visitor.">
 		<!--- Not required (2026-11-19): a bot calling this with no post got an error each time (33 on GA in a day); now it gets zeros. --->

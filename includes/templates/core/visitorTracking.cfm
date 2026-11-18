@@ -42,82 +42,68 @@
 	<!--- Visitor Logging off (Blog Options) = nothing about the visit is saved: no visitor, referrer or visit rows (owner, 2026-10-28). --->
 	<cfif (pageTypeId eq 1 or pageTypeId eq 9 or pageTypeId eq 20 or pageTypeId eq 21 or pageTypeId eq 22 or pageTypeId eq 23 or pageTypeId eq 24 or pageTypeId eq 25) and application.logVisitors and not application.blog.isOff("visitorTracking")>
 
+		<!--- A first visit (no gauid cookie yet) is recorded by the visitor's browser, not here (2026-11-19, owner). Bots don't keep
+		cookies, so every bot request used to create a new visitor, a referrer and a visit row; on galaxieblog.org a burst of them left
+		the database unable to answer. Now a request without the cookie writes nothing: tailEndScripts.cfm adds a small script that, once
+		the page has loaded, asks ProxyController.cfc recordFirstVisit to save the visitor, set the cookie and log this visit. Scanners,
+		curl and most scrapers don't run JavaScript, so they leave nothing behind. Visitors who have the cookie are logged here as before. --->
 		<cfif not structKeyExists(cookie, "gauid")>
-			<!--- Get client properties. These cookies only exist when an admin user has logged on and are used to set the interfaces depending upon the screen size --->
+			<cfset request.galaxieFirstVisit = {
+				"home": (application.siteUrl contains application.blog.currentRequestUri()),
+				"postId": (postFound and getPageMode() eq "post") ? getPost[1]["PostId"] : 0 }>
+		<cfelse>
+				<cfset anonymousUserId = cookie.gauid>
+				<!--- A signed-in member (2026-10-17): the admin's visitor screens show them by picture and name (Members.cfc linkVisitor). --->
+				<cfif structKeyExists(session, "galaxieMember") and structKeyExists(application, "members") and not application.blog.isOff("memberLink")>
+					<cfset application.members.linkVisitor(anonymousUserId)>
+				</cfif>
+				<!--- Load the anonymousUser entity --->
+				<cfset AnonymousUserDbObj = entityLoadByPk("AnonymousUser", anonymousUserId)>
+
+
+			<!--- Save the HTTP Referrer if passed. --->
+			<cfif len(application.blog.getIpAddress()) and len(CGI.Http_Referer)>
+				<cfinvoke component="#application.blog#" method="saveHttpReferrer" returnVariable="httpReferrerId">
+					<cfinvokeargument name="HttpReferrer" value="#CGI.Http_Referer#">
+				</cfinvoke>
+			</cfif><!---<cfif len(CGI.Http_Referer)>--->
+			
+			<!--- Determine if the visitor is on the home page --->
+			<cfif application.siteUrl contains application.blog.currentRequestUri()>
+				<cfset isHomePage = true>
+			<cfelse>
+				<cfset isHomePage = false>
+			</cfif>
+
+			<!--- If the user is looking at a post, pass in the post object --->
+			<cfif postFound and getPageMode() eq 'post'>
+				<cfset postId = getPost[1]["PostId"]>
+			</cfif>
+
+			<!--- Finally, log the visitor. On rare occasions, this causes an error with Lucee so put it in a try block --->			
 			<cftry>
-				<cfset screenHeight = cookie['screenHeight']>
-				<cfset screenWidth = cookie['screenWidth']>
+				<cfinvoke component="#application.blog#" method="saveVisitorLog" returnVariable="visitorLog">
+					<cfif isDefined("AnonymousUserDbObj") and len(AnonymousUserDbObj.getAnonymousUserId() ?: '')>
+						<cfinvokeargument name="anonymousUserId" value="#AnonymousUserDbObj.getAnonymousUserId()#">
+					</cfif>
+					<cfif application.blog.getUsersId()>
+						<cfinvokeargument name="userId" value="#application.blog.getUsersId()#">
+					</cfif>
+					<!--- Pass in the HTTP Referrer Object if it exists --->
+					<!--- Already saved above: not looked up a second time (2026-10-27). A direct visit has none: 0. --->
+					<cfinvokeargument name="knownReferrerId" value="#isDefined('httpReferrerId') ? val(httpReferrerId) : 0#">
+					<cfif len(application.blog.getIpAddress()) and isDefined("httpReferrerId") and httpReferrerId gt 0>
+						<cfinvokeargument name="httpReferrer" value="#CGI.Http_Referer#">
+					</cfif>
+					<cfinvokeargument name="visitingHomePage" value="#isHomePage#">
+					<cfif postFound and getPageMode() eq 'post'>
+						<cfinvokeargument name="postId" value="#postId#">
+					</cfif>
+				
+				</cfinvoke>
 				<cfcatch type="any">
-					<cfset screenHeight = 9999>
-					<cfset screenWidth = 9999>	   
+					Error saving visitor log
 				</cfcatch>
 			</cftry>
-
-			<!--- Save the annonymous user. This will return an anonymous user object --->
-			<cfinvoke component="#application.blog#" method="saveAnonymousUser" returnVariable="AnonymousUserDbObj">
-				<cfinvokeargument name="ipAddress" value="#application.blog.getIpAddress()#">
-				<cfinvokeargument name="httpUserAgent" value="#CGI.Http_User_Agent#">
-				<cfinvokeargument name="screenWidth" value="#screenWidth#">
-				<cfinvokeargument name="screenHeight" value="#screenHeight#">
-			</cfinvoke>
-			<!--- Note: this may not be defined if there is a lock error with the transaction --->
-			<cfif isDefined("AnonymousUserDbObj") and len(AnonymousUserDbObj.getAnonymousUserId() ?: '')>
-				<cfset anonymousUserId = AnonymousUserDbObj.getAnonymousUserId()>
-				<!--- Drop a cookie with the Galaxie Anonymous User Id --->
-				<cfcookie expires="NEVER" name="gauid" value="#anonymousUserId#">
-			</cfif><!---<cfif isDefined("AnonymousUserDbObj")>--->
-		<cfelse><!---<cfif not structKeyExists(cookie, "gauid")>--->
-			<cfset anonymousUserId = cookie.gauid>
-			<!--- A signed-in member (2026-10-17): the admin's visitor screens show them by picture and name (Members.cfc linkVisitor). --->
-			<cfif structKeyExists(session, "galaxieMember") and structKeyExists(application, "members") and not application.blog.isOff("memberLink")>
-				<cfset application.members.linkVisitor(anonymousUserId)>
-			</cfif>
-			<!--- Load the anonymousUser entity --->
-			<cfset AnonymousUserDbObj = entityLoadByPk("AnonymousUser", anonymousUserId)>
 		</cfif><!---<cfif not structKeyExists(cookie, "gauid")>--->
-
-		<!--- Save the HTTP Referrer if passed. --->
-		<cfif len(application.blog.getIpAddress()) and len(CGI.Http_Referer)>
-			<cfinvoke component="#application.blog#" method="saveHttpReferrer" returnVariable="httpReferrerId">
-				<cfinvokeargument name="HttpReferrer" value="#CGI.Http_Referer#">
-			</cfinvoke>
-		</cfif><!---<cfif len(CGI.Http_Referer)>--->
-			
-		<!--- Determine if the visitor is on the home page --->
-		<cfif application.siteUrl contains application.blog.currentRequestUri()>
-			<cfset isHomePage = true>
-		<cfelse>
-			<cfset isHomePage = false>
-		</cfif>
-
-		<!--- If the user is looking at a post, pass in the post object --->
-		<cfif postFound and getPageMode() eq 'post'>
-			<cfset postId = getPost[1]["PostId"]>
-		</cfif>
-
-		<!--- Finally, log the visitor. On rare occasions, this causes an error with Lucee so put it in a try block --->			
-		<cftry>
-			<cfinvoke component="#application.blog#" method="saveVisitorLog" returnVariable="visitorLog">
-				<cfif isDefined("AnonymousUserDbObj") and len(AnonymousUserDbObj.getAnonymousUserId() ?: '')>
-					<cfinvokeargument name="anonymousUserId" value="#AnonymousUserDbObj.getAnonymousUserId()#">
-				</cfif>
-				<cfif application.blog.getUsersId()>
-					<cfinvokeargument name="userId" value="#application.blog.getUsersId()#">
-				</cfif>
-				<!--- Pass in the HTTP Referrer Object if it exists --->
-				<!--- Already saved above: not looked up a second time (2026-10-27). A direct visit has none: 0. --->
-				<cfinvokeargument name="knownReferrerId" value="#isDefined('httpReferrerId') ? val(httpReferrerId) : 0#">
-				<cfif len(application.blog.getIpAddress()) and isDefined("httpReferrerId") and httpReferrerId gt 0>
-					<cfinvokeargument name="httpReferrer" value="#CGI.Http_Referer#">
-				</cfif>
-				<cfinvokeargument name="visitingHomePage" value="#isHomePage#">
-				<cfif postFound and getPageMode() eq 'post'>
-					<cfinvokeargument name="postId" value="#postId#">
-				</cfif>
-				
-			</cfinvoke>
-			<cfcatch type="any">
-				Error saving visitor log
-			</cfcatch>
-		</cftry>
 	</cfif><!---<cfif pageTypeId eq 1>--->
