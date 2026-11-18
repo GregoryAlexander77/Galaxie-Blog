@@ -738,7 +738,16 @@
 		  <tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
 		  <tr>
 			<td class="#blockClass#" align="right"><label for="indexNow">IndexNow:</label></td>
-			<td class="#blockClass#"><input type="checkbox" class="k-checkbox" id="indexNow" name="indexNow" value="1"<cfif indexNowOn and not indexNowNotProd> checked</cfif><cfif indexNowNotProd> disabled</cfif>> <label for="indexNow">Tell search engines when my posts and pages change</label></td>
+			<td class="#blockClass#"><span id="indexNowChoice"<cfif indexNowNotProd> style="cursor:not-allowed"</cfif>><input type="checkbox" class="k-checkbox" id="indexNow" name="indexNow" value="1"<cfif indexNowOn and not indexNowNotProd> checked</cfif><cfif indexNowNotProd> disabled style="pointer-events:none"</cfif>> <label for="indexNow"<cfif indexNowNotProd> style="pointer-events:none"</cfif>>Tell search engines when my posts and pages change</label></span>
+				<cfif indexNowNotProd>
+				<!--- The box is greyed out on a development site, so a click on it says why (2026-11-18). --->
+				<script>
+					$("##indexNowChoice").off("click").on("click", function () {
+						kendo.ui.ExtAlertDialog.show({ title: "Turn on Is Production first", message: "This blog is set up as a development site, and a development site doesn't tell the search engines about its posts. To use IndexNow, check Is Production in Blog Settings, save, and then turn IndexNow on here.", icon: "k-ext-information", width: "#application.kendoExtendedUiWindowWidth#" });
+					});
+				</script>
+				</cfif>
+			</td>
 		  </tr>
 		  <tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
 		  <tr>
