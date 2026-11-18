@@ -2000,7 +2000,7 @@ editor, so all posts shared one copy; it also only kept the editor's content. --
 		if (!alive() || !baseline) { return; }
 		var c = current(), s = sig(c);
 		if (s === sig(baseline)) {
-			if (lastLocal) { clearLocal(); lastLocal = ""; }
+			if (lastLocal) { clearLocal(); lastLocal = ""; setStatus(""); }
 			if (lastServer) { discardServer(); }
 			return;
 		}
@@ -2008,8 +2008,23 @@ editor, so all posts shared one copy; it also only kept the editor's content. --
 		lastLocal = s;
 		c.clientStamp = Date.now();
 		writeLocal(c);
+		setStatus("Autosaved " + timeText());
 	}
 	function changed() { clearTimeout(localTimer); localTimer = setTimeout(saveLocalNow, 2000); }
+
+	<!--- The autosave note (owner, 2026-11-18): small grey text in the window's title bar, which is always in view, after the title. --->
+	function setStatus(text) {
+		var win = $("#postDetailWindow").data("kendoWindow");
+		if (!win) { return; }
+		var bar = win.wrapper.find(".k-window-titlebar").first(), note = bar.find(".galaxieAutosaveNote");
+		if (!text) { note.remove(); return; }
+		if (!note.length) {
+			note = $('<span class="galaxieAutosaveNote" style="font-weight: normal; font-size: 0.8em; opacity: 0.75; margin-left: 12px; white-space: nowrap;"></span>');
+			bar.find(".k-window-title").first().after(note);
+		}
+		note.stop(true, true).hide().text(text).fadeIn(400);
+	}
+	function timeText() { return new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }); }
 
 	<!--- The server copy: the browser copy, when it changed since the last one sent. beacon: the tab is closing. --->
 	function saveServer(beacon) {
@@ -2029,7 +2044,13 @@ editor, so all posts shared one copy; it also only kept the editor's content. --
 			return;
 		}
 		<!--- Signed out (403): the browser copy is still there, and the next try sends it. --->
-		$.ajax({ type: "post", url: proxy + "?method=autosavePost", data: data, dataType: "json" }).done(function () { lastServer = s; });
+		$.ajax({ type: "post", url: proxy + "?method=autosavePost", data: data, dataType: "json" })
+			.done(function (r) {
+				if (typeof r === "string") { try { r = JSON.parse(r); } catch (e) {} }
+				if (r && r.success) { lastServer = s; setStatus("Autosaved " + timeText()); }
+				else { setStatus("Autosaved in this browser only " + timeText()); }
+			})
+			.fail(function () { setStatus("Autosaved in this browser only " + timeText()); });
 	}
 
 	function stop() {
@@ -2065,6 +2086,7 @@ editor, so all posts shared one copy; it also only kept the editor's content. --
 		lastLocal = sig(c);
 		writeLocal({ title: c.title, description: c.description, body: c.body, clientStamp: c.clientStamp || Date.now() });
 		$("#postAutosaveText").text("Restored. Press Save to keep them.");
+		setStatus("Restored, not saved yet");
 	}
 	function throwAway() {
 		clearLocal();
