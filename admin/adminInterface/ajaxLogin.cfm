@@ -92,7 +92,8 @@
 	  <tr>
 		<td class="#blockClass#" align="right"><label for="twoStepCode">Code:</label></td>
 		<td class="#blockClass#">
-			<input type="text" id="twoStepCode" name="twoStepCode" value="" class="k-textbox" style="width: 150px; letter-spacing: 2px;" inputmode="numeric" autocomplete="one-time-code" maxlength="12" />
+			<!--- No name (2026-11-17): the password step sends this whole form to ajaxLogin, and Adobe ColdFusion refused the extra field. The code is sent on its own by postCode(). --->
+			<input type="text" id="twoStepCode" value="" class="k-textbox" style="width: 150px; letter-spacing: 2px;" inputmode="numeric" autocomplete="one-time-code" maxlength="12" />
 			<cfif ajaxDeviceDays gt 0><div style="margin-top: 6px;"><label><input type="checkbox" id="twoStepRemember" /> Don't ask again on this device for #ajaxDeviceDays# days</label></div></cfif>
 			<div id="twoStepMessage" style="margin-top: 6px; font-weight: bold;"></div>
 		</td>

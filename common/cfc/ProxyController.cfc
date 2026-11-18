@@ -154,6 +154,10 @@
 		<cfargument name="csrfToken" required="yes" default="" hint="Pass in the csrfToken">
 		<cfargument name="userName" required="yes" default="" hint="Pass in the userName">
 		<cfargument name="password" required="yes" default="" hint="Pass in the password">
+		<!--- Not used here (2026-11-17): the two-step code is checked by ajaxTwoStepCode. A sign-in window opened before the fix sent its
+		code box with the password, and Adobe ColdFusion refuses an argument a remote function doesn't declare ("Function ajaxLogin
+		does not support twostepcode as an argument"), so every sign-in from that window failed on Adobe ColdFusion. --->
+		<cfargument name="twoStepCode" required="no" default="" hint="Ignored.">
 
 		<!--- Verify the csrf token before attempting to authenticate. This was previously declared as a
 			required argument but never actually checked, which meant a forged cross-site request could
