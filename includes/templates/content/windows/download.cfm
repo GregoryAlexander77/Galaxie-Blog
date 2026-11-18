@@ -52,7 +52,7 @@ Note: the following logic should not be cached as each theme may return a differ
 		<li>Galaxie Blog can be downloaded from the <a title="Galaxie Blog Git Hub Repository" href="https://github.com/gregoryalexander77/Galaxie-Blog" target="_blank" rel="noopener">Galaxie Blog Git Hub Repository</a>.</li>
 	</ol>
 		
-	<button type="button" class="k-button k-primary" style="<cfoutput>#kendoButtonStyle#</cfoutput>">
+	<button type="button" class="k-button k-primary" style="<cfoutput>#kendoButtonStyle#</cfoutput> width:auto; white-space:nowrap;">
 		<i class="fab fa-github" style="color:whitesmoke"></i>&nbsp;&nbsp;<a href="https://github.com/GregoryAlexander77/Galaxie-Blog" style="color:whitesmoke">Github Project</a>
 	</button>
 
