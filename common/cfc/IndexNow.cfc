@@ -22,8 +22,15 @@
 	<cfreturn application.events.getSetting(0, "indexNow", "0") eq "1">
 </cffunction>
 
+<cffunction name="isProduction" access="public" returntype="boolean" output="false" hint="Blog Settings, Is Production (2026-11-18): a development site never tells the search engines anything.">
+	<cfset var isProd = application.BlogDbObj.getIsProd()>
+	<cfreturn isNull(isProd) or not isBoolean(isProd) or isProd>
+</cffunction>
+
 <cffunction name="setOn" access="public" returntype="void" output="false">
 	<cfargument name="on" type="boolean" required="true">
+	<!--- Not on a development site (Blog Settings, Is Production unchecked). --->
+	<cfif arguments.on and not isProduction()><cfset arguments.on = false></cfif>
 	<cfset application.events.setSetting(0, "indexNow", arguments.on ? "1" : "0")>
 	<cfif arguments.on>
 		<cftry>
@@ -116,6 +123,10 @@
 	<cfset var fresh = []>
 	<cfset var address = "">
 	<cfset var host = "">
+	<cfif not isProduction() and arguments.endpoint eq "https://api.indexnow.org/indexnow">
+		<cflog file="galaxieIndexNow" type="information" text="not sent (not a production site, see Blog Settings): #arrayToList(arguments.urls, ' ')#">
+		<cfreturn>
+	</cfif>
 	<cfif isTestSite() and arguments.endpoint eq "https://api.indexnow.org/indexnow">
 		<cflog file="galaxieIndexNow" type="information" text="not sent (test site, the search engines can't reach it): #arrayToList(arguments.urls, ' ')#">
 		<cfreturn>

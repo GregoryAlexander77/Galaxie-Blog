@@ -11004,6 +11004,10 @@
 			singleton at a fresh copy immediately after a successful save so it's never stale for any other
 			request. --->
 			<cfset application.BlogDbObj = entityLoadByPK("Blog", arguments.blogId)>
+			<!--- A development site doesn't tell the search engines anything (2026-11-18): IndexNow goes off with Is Production. --->
+			<cfif not isProd>
+				<cfset application.blog.getIndexNow().setOn(false)>
+			</cfif>
 
 			<cfreturn BlogDbObj.getBlogId()>
 

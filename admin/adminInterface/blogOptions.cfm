@@ -714,6 +714,8 @@
 	<cfset indexNowObj = application.blog.getIndexNow()>
 	<cfset indexNowOn = indexNowObj.isOn()>
 	<cfset indexNowTestSite = indexNowObj.isTestSite()>
+	<!--- Is Production unchecked in Blog Settings (2026-11-18): IndexNow stays off and the box can't be checked. --->
+	<cfset indexNowNotProd = not indexNowObj.isProduction()>
 	<cfset indexNowKeyUrl = "">
 	<cfif indexNowOn>
 		<cftry>
@@ -736,12 +738,14 @@
 		  <tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
 		  <tr>
 			<td class="#blockClass#" align="right"><label for="indexNow">IndexNow:</label></td>
-			<td class="#blockClass#"><input type="checkbox" class="k-checkbox" id="indexNow" name="indexNow" value="1"<cfif indexNowOn> checked</cfif>> <label for="indexNow">Tell search engines when my posts and pages change</label></td>
+			<td class="#blockClass#"><input type="checkbox" class="k-checkbox" id="indexNow" name="indexNow" value="1"<cfif indexNowOn and not indexNowNotProd> checked</cfif><cfif indexNowNotProd> disabled</cfif>> <label for="indexNow">Tell search engines when my posts and pages change</label></td>
 		  </tr>
 		  <tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
 		  <tr>
 			<td colspan="2" class="#blockClass#">
-				<cfif indexNowTestSite>
+				<cfif indexNowNotProd>
+					This is set up as a development site (Is Production isn't checked in <a href="javascript:createAdminInterfaceWindow(39);">Blog Settings</a>), so IndexNow is off. Check Is Production there first, then turn IndexNow on here.
+				<cfelseif indexNowTestSite>
 					This blog's address (#encodeForHtml(application.blogHostUrl)#) can't be reached from the internet, so nothing is sent from here. It works once the blog is on its own domain.
 				<cfelseif indexNowOn and len(indexNowKeyUrl)>
 					Your blog proves the changes come from it with a key file, made for you: <a href="#encodeForHtmlAttribute(indexNowKeyUrl)#" target="_blank" rel="noopener">#encodeForHtml(indexNowKeyUrl)#</a>. Keep that file where it is. Each change sent is written to the galaxieIndexNow log.

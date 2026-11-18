@@ -49,6 +49,8 @@
 	<cfset blogVersionName = application.BlogDbObj.getBlogVersionName()>
 	<cfset isProd = application.BlogDbObj.getIsProd()>
 	<cfset blogInstalled = application.BlogDbObj.getBlogInstalled()>
+	<!--- Unchecking Is Production also turns IndexNow off when this is saved (2026-11-18). --->
+	<cfset indexNowOn = application.blog.getIndexNow().isOn()>
 	
 	</cfsilent>	
 	<style>
@@ -95,6 +97,12 @@
 				result.empty().append($('<blockquote class="k-notification-error"></blockquote>').append($("<p></p>").text("The test could not run (" + (jqXHR.statusText || "no answer") + ").")));
 			})
 			.always(function () { button.prop("disabled", false); });
+	});
+
+	// Is Production (2026-11-18): a development site doesn't tell the search engines anything, so IndexNow goes off with it.
+	$(document).off("change.isProd").on("change.isProd", "#isProd", function () {
+		if (this.checked || !<cfoutput>#indexNowOn ? "true" : "false"#</cfoutput>) { return; }
+		kendo.ui.ExtAlertDialog.show({ title: "IndexNow will be turned off too", message: "A development site doesn't tell the search engines about its posts, so saving this also turns off IndexNow in Blog Options, Search Engines. When this becomes the live site, check Is Production again and turn IndexNow back on there.", icon: "k-ext-information", width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>" });
 	});
 
 		
