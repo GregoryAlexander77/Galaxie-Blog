@@ -250,6 +250,48 @@
 	/index.cfm/wp-config.php.txt, /index.cfm/secrets/anthropic.json - and each one used to go through the whole page, database and
 	all, and under a burst the database dropped connections. No Galaxie address has a dot after index.cfm (aliases are letters,
 	digits and dashes), so such a request gets the plain not-found page at once, before any database work. --->
+	<!--- Junk in the query string (2026-11-19, owner). Scanners send things like ?postId=86' or ?mode=month+AND+1=2. Each one
+	used to be a full page build (every different address misses the page cache), and on galaxieblog.org a burst of them on 11-18
+	(sitios-scanner, 32 requests) left the database unable to answer and timed pages out. Galaxie only ever uses these parameters with
+	simple values, so anything else gets a plain 400 here, before any database work. The admin is left alone. Empty values pass. --->
+	<cffunction name="rejectBadInput" access="private" returntype="void" output="true">
+		<cfset var name = "">
+		<cfset var value = "">
+		<cfset var bad = "">
+		<!--- Numbers (catid, category and tag: a list of them). --->
+		<cfset var numberParams = "postId,month,year,day,page,categoryId,tagId">
+		<cfset var numberListParams = "catid">
+		<!--- Plain words. --->
+		<cfset var wordParams = "mode,mode2">
+		<!--- Names and aliases: anything but quotes, brackets, <, >, =, ;, spaces and backslashes. postedby is left out: an author
+		may be O'Brien. --->
+		<cfset var nameParams = "theme,entry,alias,category,tag">
+		<cfset var booleanParams = "thumbnail,kcard">
+		<cfif isAdminRequest()><cfreturn></cfif>
+		<cfloop collection="#url#" item="name">
+			<cfset value = isSimpleValue(url[name]) ? trim(url[name]) : "x'">
+			<cfif not len(value)><cfcontinue></cfif>
+			<cfif listFindNoCase(numberParams, name) and not reFind("^[0-9]{1,10}$", value)>
+				<cfset bad = name>
+			<cfelseif listFindNoCase(numberListParams, name) and not reFind("^[0-9]{1,10}(,[0-9]{1,10})*$", value)>
+				<cfset bad = name>
+			<cfelseif listFindNoCase(wordParams, name) and not reFind("^[A-Za-z]{1,20}$", value)>
+				<cfset bad = name>
+			<!--- Plain checks for the backslash and white space: Adobe ColdFusion's regex rejects \s and \\ inside brackets. --->
+			<cfelseif listFindNoCase(nameParams, name) and (reFind("['""<>()=;]", value) or find(chr(92), value) or reFind("[ #chr(9)##chr(10)##chr(13)#]", value))>
+				<cfset bad = name>
+			<cfelseif listFindNoCase(booleanParams, name) and not listFindNoCase("true,false,yes,no,1,0", value)>
+				<cfset bad = name>
+			</cfif>
+			<cfif len(bad)><cfbreak></cfif>
+		</cfloop>
+		<cfif not len(bad)><cfreturn></cfif>
+		<!--- statuscode only: Adobe ColdFusion 2025 doesn't take statustext here. --->
+		<cfheader statuscode="400">
+		<cfcontent type="text/plain; charset=utf-8" reset="true"><cfoutput>Bad request.</cfoutput>
+		<cfabort>
+	</cffunction>
+
 	<cffunction name="stopFileProbes" access="private" returntype="void" output="true">
 		<!--- Only what comes after the page: behind a rewrite rule (IIS), path_info can carry the page itself, eg.
 		/blog/index.cfm/2026/11/16/my-post, so the ".cfm/" part is taken off first, as index.cfm does. --->
@@ -328,6 +370,9 @@
 			<cfset outputSuppressionEnabled = session.outputSuppressionEnabled>
 		</cfif>
 		<cfsetting enablecfoutputonly="#outputSuppressionEnabled#">
+
+		<!--- Junk in the query string gets a 400 before anything else runs (2026-11-19) - see rejectBadInput() above. --->
+		<cfset rejectBadInput()>
 
 		<!--- Requests for templates in the /admin/ folder are handled by the admin logic (logon, session flags, etc.) instead of the site logic below. --->
 		<cfif isAdminRequest()>

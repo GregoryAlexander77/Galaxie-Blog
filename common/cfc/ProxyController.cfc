@@ -1280,7 +1280,8 @@
 
 	<cffunction name="getPostReactionState" access="remote" returnformat="json" output="false"
 			hint="Returns the total likes and dislikes of a post and how the current visitor voted. This is requested by the post page after it loads, as the post html is cached and can't contain anything that is specific to the visitor.">
-		<cfargument name="postId" required="true">
+		<!--- Not required (2026-11-19): a bot calling this with no post got an error each time (33 on GA in a day); now it gets zeros. --->
+		<cfargument name="postId" required="false" default="">
 
 		<cfset var response = { "likes": 0, "dislikes": 0, "myVote": "" }>
 		<cfset var visitorId = "">
@@ -1313,7 +1314,8 @@
 
 	<cffunction name="saveReaction" access="remote" returnformat="json" output="false"
 			hint="Saves a user reaction (like/dislike). The visitor is identified by the gauid cookie and not by the anonymousUserId argument, which is only accepted for the pages that were cached before this change (the post html is cached, and the id in it belongs to whoever viewed the post first).">
-		<cfargument name="postId" required="true">
+		<!--- Not required (2026-11-19), as getPostReactionState: a call with no post saves nothing. --->
+		<cfargument name="postId" required="false" default="">
 		<cfargument name="anonymousUserId" required="false" default="" hint="Ignored. The visitor comes from the gauid cookie.">
 		<cfargument name="selectedId" default="" />
 
