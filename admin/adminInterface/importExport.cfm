@@ -53,7 +53,8 @@ Replaces the BlogCFC-only window; that one is still window 129 until the new Blo
 	<tr class="packageProgressRow" style="display: none;">
 		<td class="#blockClass#" align="right">Progress:</td>
 		<td class="#blockClass#">
-			<div id="packageProgress" style="width: 95%;"></div>
+			<!--- A plain bar in the theme's highlight color (Kendo's progress bar isn't in the libraries the admin loads). --->
+			<div style="width: 95%; height: 14px; border: 1px solid rgba(128,128,128,.5); border-radius: 7px; overflow: hidden;"><div id="packageProgress" class="k-state-selected" style="width: 0; height: 100%;"></div></div>
 			<div id="packageProgressText" class="k-form-hint"></div>
 		</td>
 	</tr>
@@ -84,8 +85,6 @@ Replaces the BlogCFC-only window; that one is still window 129 until the new Blo
 			$("#packageExportStatus").text("Making your backup. Your browser will ask where to save it.");
 			setTimeout(function() { $("#packageExportStatus").text(""); }, 20000);
 		});
-
-		$("#packageProgress").kendoProgressBar({ type: "percent", value: 0, animation: false });
 
 		$("#packageChoose").on("click", function() { $("#packageFile").click(); });
 		$("#packageFile").on("change", function() {
@@ -144,7 +143,7 @@ Replaces the BlogCFC-only window; that one is still window 129 until the new Blo
 						problem("The import stopped", r.errorMessage);
 						return;
 					}
-					$("#packageProgress").data("kendoProgressBar").value(r.percent || 0);
+					$("#packageProgress").css("width", (r.percent || 0) + "%");
 					$("#packageProgressText").text(r.finished ? "" : r.stepLabel + "...");
 					if (r.finished) { finished(r); } else { step(); }
 				})
