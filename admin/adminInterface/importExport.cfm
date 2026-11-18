@@ -2,7 +2,7 @@
 a package (a backup, or a blog moved from another server) or another blog's content (BlogCFC now, WordPress next). Every source
 becomes the same package, shown in the Ready to import section before anything is saved. The work is in
 common/cfc/BlogPackage.cfc and common/cfc/importers/; ProxyController.cfc exportBlogPackage, openBlogPackage, readBlogCfc,
-importBlogPackageStep, discardBlogPackage. The older two-step BlogCFC import is window 129. --->
+importBlogPackageStep, discardBlogPackage. The older two-step BlogCFC import is still window 129, no longer linked here (owner, 2026-11-18). --->
 <cfset blockClass = HtmlUtilsObj.getKendoClass('')>
 <cfset exportUrl = application.baseUrl & "/common/cfc/ProxyController.cfc?method=exportBlogPackage&csrfToken=" & encodeForUrl(csrfToken)>
 <cfoutput>
@@ -71,8 +71,6 @@ importBlogPackageStep, discardBlogPackage. The older two-step BlogCFC import is 
 			<span id="blogCfcStatus" class="k-form-hint"></span>
 		</td>
 	</tr>
-	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
-	<tr><td colspan="2" class="#blockClass#"><span class="k-form-hint">The <a href="javascript:createAdminInterfaceWindow(129);">older BlogCFC import</a> is still here for now.</span></td></tr>
 
 	<tr class="blockSpacer"><td colspan="2" class="#blockClass#"></td></tr>
 	<cfset blockClass = HtmlUtilsObj.getKendoClass(blockClass)>
