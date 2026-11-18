@@ -15601,7 +15601,12 @@
 		<cfargument name="moreBody" type="string" required="false" default="">
 		<cfset var html = arguments.body & (len(trim(arguments.moreBody)) ? "<more/>" & arguments.moreBody : "")>
 		<cfset var origin = reReplaceNoCase(application.blogHostUrl, "^(https?://[^/]+).*$", "\1")>
-		<cfreturn reReplaceNoCase(html, "(\s(src|href|poster)\s*=\s*[""'])/(?!/)", "\1" & origin & "/", "all")>
+		<cfreturn xmlSafe(reReplaceNoCase(html, "(\s(src|href|poster)\s*=\s*[""'])/(?!/)", "\1" & origin & "/", "all"))>
+	</cffunction>
+
+	<cffunction name="xmlSafe" access="private" returnType="string" output="false" hint="Text without the characters XML doesn't allow (2026-11-19): control characters other than tab and line breaks, and U+FFFE/U+FFFF. One backspace in an old GA post (a \b in a pasted Windows path) made the full feed unreadable.">
+		<cfargument name="text" type="string" required="true">
+		<cfreturn javaCast("string", arguments.text).replaceAll("[\x00-\x08\x0B\x0C\x0E-\x1F￾￿]", "")>
 	</cffunction>
 
 	<cffunction name="generateRSS" access="public" returnType="string" output="true"
@@ -15857,7 +15862,7 @@
 				<!--- Leave the text as it was rather than break the feed. --->
 			</cfcatch>
 		</cftry>
-		<cfreturn replace(plainText, chr(160), " ", "all")>
+		<cfreturn xmlSafe(replace(plainText, chr(160), " ", "all"))>
 	</cffunction>
 
 	<cffunction name="generateAtom" access="public" returnType="string" output="false"

@@ -85,7 +85,12 @@ so feed readers and aggregators don't pick up a test site's posts. No post has t
 	<!---</cfmodule>--->
 </cfsavecontent> 
 
-<cfset variables.lastModified = XMLSearch ( XMLParse ( variables.feedXML ), '//item[1]/pubDate' ) />
+<!--- Reading the newest date back must never stop the feed (2026-11-19: a post with a character XML doesn't allow made this
+fail with an error page; atom.cfm already does this inside its cftry). --->
+<cftry>
+	<cfset variables.lastModified = XMLSearch ( XMLParse ( variables.feedXML ), '//item[1]/pubDate' ) />
+	<cfcatch type="any"><cfset variables.lastModified = []></cfcatch>
+</cftry>
 <cfif arrayLen(variables.lastModified) is 0>
 	<cfset variables.lastModified = "">
 <cfelse>
