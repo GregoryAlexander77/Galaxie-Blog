@@ -3854,6 +3854,8 @@
 			WHERE
 				DatePosted >= <cfqueryparam value="#dtMonth#" cfsqltype="cf_sql_timestamp">
 				AND DatePosted <= <cfqueryparam value="#dtEndOfMonth#" cfsqltype="cf_sql_timestamp">
+				<!--- Posts only, not pages (2026-11-17): see getArchives. --->
+				AND (IsPage = <cfqueryparam value="0" cfsqltype="cf_sql_bit"> OR IsPage IS NULL)
 		</cfquery>
 
 		<!--- Prepare the list. --->
@@ -3896,6 +3898,9 @@
 			WHERE 0=0
 				AND Released = 1
 				AND Remove = 0
+				<!--- Posts only (2026-11-17, owner): pages are Post rows too, and counting them made Monthly Archives say 70 posts in a
+				month that was mostly new docs pages. The month's list (getPost) already leaves pages out, so now the counts match it. --->
+				AND (IsPage = <cfqueryparam value="0" cfsqltype="cf_sql_bit"> OR IsPage IS NULL)
 				AND YEAR(DatePosted) >= #fromYear#
 				AND BlogRef = #application.BlogDbObj.getBlogId()#
 			GROUP BY 
@@ -17083,6 +17088,8 @@
 			WHERE 0=0
 				AND Released = <cfqueryparam value="1">
 				AND Post.Remove <> <cfqueryparam value="1" cfsqltype="cf_sql_bit">
+				<!--- Posts only, not pages (2026-11-17, owner): the calendar marked the days docs pages were made. See getArchives. --->
+				AND (Post.IsPage = <cfqueryparam value="0" cfsqltype="cf_sql_bit"> OR Post.IsPage IS NULL)
 				AND BlogRef = #application.BlogDbObj.getBlogId()#
 		</cfquery>
 
