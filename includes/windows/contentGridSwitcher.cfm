@@ -23,10 +23,6 @@ Include with currentGridWindowId set to 5, 57 or 68. --->
 	<button type="button" class="k-button<cfif thisGrid.id eq currentGridWindowId> k-state-active</cfif>"<cfif thisGrid.id eq currentGridWindowId> aria-pressed="true"<cfelse> onclick="switchContentGrid(#thisGrid.id#, '#currentGridWindowName#');"</cfif>>#thisGrid.label#</button>
 </cfloop></cfoutput>
 </div>
-<!--- Deleted posts and pages (2026-11-18): on the Blog Posts and Pages windows. --->
-<cfif currentGridWindowId neq 68>
-	<span style="margin-left: 14px; white-space: nowrap;">Deleted one by mistake? See <a href="javascript:createAdminInterfaceWindow(131);">Deleted posts and pages</a>.</span>
-</cfif>
 <br/><br/>
 <script>
 	<!--- Opens the other grid first, then closes this one (closing destroys the window - see createAdminInterfaceWindow),

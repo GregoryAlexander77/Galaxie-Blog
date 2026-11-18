@@ -15,7 +15,7 @@
 <head><cfoutput>
 	<script type="text/javascript" src="#application.baseUrl#/common/libs/dayjs/dayjs.min.js"></script>
 	</cfoutput>
-	<p><cfif not session.isMobile>All columns are sortable and searchable/filterable. Blog Posts have a date and are placed on the main blog page. To release a blog post, check the Released checkbox and click Save on the toolbar.</cfif> Click on a post's title or body to view its details.</p>
+	<p><cfif not session.isMobile>All columns are sortable and searchable/filterable. Blog Posts have a date and are placed on the main blog page. To release a blog post, check the Released checkbox and click Save on the toolbar.</cfif> Click on a post's title or body to view its details. Delete here takes a post off your site; to show it again, open it and uncheck Remove. A post deleted for good from its details can be brought back for 30 days from <a href="javascript:createAdminInterfaceWindow(131);">Deleted posts and pages</a>.</p>
 	<button id="newPostBtn" class="k-button k-primary" type="button" onclick="createAdminInterfaceWindow(24,'newPost');">Create New Post</button>
 </head>
 
@@ -179,7 +179,7 @@
 				filterable: true,
 				width: "<cfif session.isMobile>15<cfelse>7</cfif>%"
 			}, {
-				command: [galaxieGridDeleteCommand("post", ["Title"], "It is taken off your site.")],
+				command: [galaxieGridDeleteCommand("post", ["Title"], "It is taken off your site. To show it again, open it and uncheck Remove.")],
 				title: "&nbsp;",
 				width: "<cfif session.isMobile>15<cfelse>7</cfif>%"
 			}]

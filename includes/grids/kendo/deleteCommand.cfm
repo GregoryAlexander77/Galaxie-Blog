@@ -20,7 +20,7 @@ label names the kind of row; fields lists the columns to name the row by (the fi
 					$.each(fields || [], function (i, field) { if (!name && item[field] !== undefined && item[field] !== null && String(item[field]).length) { name = String(item[field]); } });
 					if (name.length > 80) { name = name.slice(0, 80) + "..."; }
 					var message = (name ? "Delete &ldquo;" + $("<div/>").text(name).html() + "&rdquo;?" : "Delete this " + label + "?") + " " + (note || "This can't be undone.");
-					$.when(kendo.ui.ExtYesNoDialog.show({ title: "Delete " + label + "?", message: message, icon: "k-ext-warning", width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>" }))
+					$.when(kendo.ui.ExtYesNoDialog.show({ title: "Delete " + label + "?", message: message, icon: "k-ext-warning", width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>", height: "270px" }))
 						.done(function (answer) {
 							if (answer && answer.button === "Yes") {
 								grid.dataSource.remove(item);

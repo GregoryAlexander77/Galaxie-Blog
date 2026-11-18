@@ -19,7 +19,7 @@ New Errors in June 2025: CF update 14 tightened down strict argument matching an
 	<script type="text/javascript" src="#application.baseUrl#/common/libs/dayjs/dayjs.min.js"></script>
 	</cfoutput><!--- Font Awesome: the admin page already loads 6.7.2 (head.cfm), and 6 still answers to the 4.x name "FontAwesome" used by the buttons below, so the old 4.7 link from stackpath.bootstrapcdn.com is gone (2026-11-11). --->
 	
-	<p>To search, enter the search term on top of the column and click the search link at the right of the page. <cfif not session.isMobile>All columns are sortable and most are searchable. Blog Posts have a date and are placed on the main blog page. To release a blog post, click on the released checkbox and click on the update checkmark on the right of the page.</cfif> There are extensive post details available by clicking on the post links.</p>
+	<p>To search, enter the search term on top of the column and click the search link at the right of the page. <cfif not session.isMobile>All columns are sortable and most are searchable. Blog Posts have a date and are placed on the main blog page. To release a blog post, click on the released checkbox and click on the update checkmark on the right of the page.</cfif> There are extensive post details available by clicking on the post links. Delete here takes a post off your site; to show it again, open it and uncheck Remove. A post deleted for good from its details can be brought back for 30 days from <a href="javascript:createAdminInterfaceWindow(131);">Deleted posts and pages</a>.</p>
 	
 	<style>
 		body {
@@ -164,7 +164,7 @@ New Errors in June 2025: CF update 14 tightened down strict argument matching an
 			pageLoading: false,
 			pageSize: 15,
 			pageButtonCount: 5,
-			deleteConfirm: "Delete this post? You can bring it back for 30 days from Deleted posts and pages.",
+			deleteConfirm: "Take this post off your site? To show it again, open it and uncheck Remove.",
 			controller: {
 				loadData: function (filter) {
 					console.log(filter);
