@@ -765,6 +765,15 @@
 				</cfif>
 			</td>
 		  </tr>
+		  <!--- Posts in the feed (2026-11-19, owner): how many posts rss.cfm and atom.cfm send at a time. --->
+		  <tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+		  <tr>
+			<td colspan="2" class="#blockClass#">Your <a href="#application.blogHostUrl#/rss.cfm" target="_blank" rel="noopener">RSS</a> and <a href="#application.blogHostUrl#/atom.cfm" target="_blank" rel="noopener">Atom</a> feeds send your newest posts, this many at a time (at most 50). Feed readers and other blogs can ask for older ones with <code>?page=2</code>, <code>?page=3</code> and so on.</td>
+		  </tr>
+		  <tr>
+			<td class="#blockClass#" align="right"><label for="feedPostCount">Posts in the feed:</label></td>
+			<td class="#blockClass#"><input type="number" id="feedPostCount" name="feedPostCount" min="1" max="50" step="1" value="#application.blog.getFeedPostCount()#" class="k-textbox" style="width: 90px;"></td>
+		  </tr>
 		</cfoutput>
 		</table>
 	</div>

@@ -10508,6 +10508,7 @@
 		<!--- Search Engines (2026-11-11): IndexNow on or off; an unchecked box isn't sent. --->
 		<cfargument name="indexNowPosted" default="" required="false">
 		<cfargument name="indexNow" default="" required="false">
+		<cfargument name="feedPostCount" default="" required="false">
 		<cfargument name="upNextPosted" default="" required="false">
 		<cfargument name="upNextCard1" default="" required="false">
 		<cfargument name="upNextCard2" default="" required="false">
@@ -10733,6 +10734,8 @@
 			<!--- Search Engines (2026-11-11): IndexNow (turning it on makes the key file). --->
 			<cfif len(arguments.indexNowPosted)>
 				<cfset application.blog.getIndexNow().setOn(arguments.indexNow eq "1")>
+				<!--- Posts in the feed (2026-11-19), in the same section. --->
+				<cfif isNumeric(arguments.feedPostCount)><cfset application.blog.setFeedPostCount(arguments.feedPostCount)></cfif>
 			</cfif>
 			<!--- Admin Home (2026-11-11): what goes in each Up next spot (AdminHome.cfc checks each choice). --->
 			<cfif len(arguments.upNextPosted)>

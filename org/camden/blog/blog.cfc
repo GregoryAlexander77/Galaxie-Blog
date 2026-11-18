@@ -1847,6 +1847,17 @@
 		<cfreturn isNull(isProd) or not isBoolean(isProd) or isProd>
 	</cffunction>
 
+	<cffunction name="getFeedPostCount" access="public" returnType="numeric" output="false" hint="How many posts the RSS and Atom feeds send (Blog Options, Search Engines, 2026-11-19): 15 unless changed, at most 50.">
+		<cfset var n = val(application.events.getSetting(0, "feedPostCount", "15"))>
+		<cfreturn n lt 1 ? 15 : min(n, 50)>
+	</cffunction>
+
+	<cffunction name="setFeedPostCount" access="public" returnType="void" output="false">
+		<cfargument name="count" type="any" required="true">
+		<cfset var n = val(arguments.count)>
+		<cfset application.events.setSetting(0, "feedPostCount", n lt 1 ? "15" : toString(min(n, 50)))>
+	</cffunction>
+
 	<cffunction name="getPostRevisions" access="public" returnType="any" output="false" hint="Revision history for posts and pages (common/cfc/PostRevisions.cfc, 2026-11-18).">
 		<cfif not structKeyExists(variables, "postRevisionsObj")>
 			<cflock name="galaxiePostRevisionsCreate_#application.applicationName#" type="exclusive" timeout="10">
@@ -15647,9 +15658,11 @@
 		<cfif not len(blogTimeZoneId)><cfset blogTimeZoneId = getServerJavaTimeZone().getID()></cfif>
 
 		<!--- Right now, we force this in. Useful to limit throughput of RSS feed. I may remove this later. --->
-		<cfif (structKeyExists(arguments.params,"maxEntries") and arguments.params.maxEntries gt 15) or not structKeyExists(arguments.params,"maxEntries")>
-			<cfset arguments.params.maxEntries = 15>
+		<!--- How many: the Blog Options setting (2026-11-19, 15 unless changed), never more than 50. rss.cfm passes it, with ?page=. --->
+		<cfif not structKeyExists(arguments.params,"maxEntries") or not val(arguments.params.maxEntries)>
+			<cfset arguments.params.maxEntries = getFeedPostCount()>
 		</cfif>
+		<cfset arguments.params.maxEntries = min(val(arguments.params.maxEntries), 50)>
 		<!--- Allow the feed to be queried by the category alias. This is a new feature added in version GB 3.57. Note: this must use the categoryId, not the category name! This may be a list. --->
 		<cfif structKeyExists(url, 'category') and trim(url.category) neq "">
 			<cfset arguments.params.byCat = URL.category>
@@ -15867,9 +15880,11 @@
 		<cfset blogTimeZoneId = getBlogTimeZoneId()>
 		<cfif not len(blogTimeZoneId)><cfset blogTimeZoneId = getServerJavaTimeZone().getID()></cfif>
 
-		<cfif not structKeyExists(arguments.params, "maxEntries") or arguments.params.maxEntries gt 15>
-			<cfset arguments.params.maxEntries = 15>
+		<!--- Same as generateRSS (2026-11-19): the Blog Options setting, never more than 50. --->
+		<cfif not structKeyExists(arguments.params, "maxEntries") or not val(arguments.params.maxEntries)>
+			<cfset arguments.params.maxEntries = getFeedPostCount()>
 		</cfif>
+		<cfset arguments.params.maxEntries = min(val(arguments.params.maxEntries), 50)>
 		<!--- ?category= and ?tag= work on this feed too, same as rss.cfm. --->
 		<cfif structKeyExists(url, "category") and trim(url.category) neq "">
 			<cfset arguments.params.byCat = url.category>

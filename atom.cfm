@@ -41,6 +41,14 @@
 	</cfif>
 </cfif>
 
+<!--- Paging (2026-11-19): ?page=2 is the next set of posts, so a feed reader or another blog's feed import can go back through all of
+them. How many in a set is Blog Options' "Posts in the feed" (15 unless changed). --->
+<cfset feedPage = (structKeyExists(url, "page") and isNumeric(url.page)) ? min(max(int(url.page), 1), 1000) : 1>
+<cfset params.maxEntries = application.blog.getFeedPostCount()>
+<cfif feedPage gt 1>
+	<cfset params.startRow = (feedPage - 1) * params.maxEntries>
+</cfif>
+
 <!--- A development site (Blog Settings, Is Production unchecked; 2026-11-18) shows an empty feed: the blog's title and no posts,
 so feed readers and aggregators don't pick up a test site's posts. No post has the id 0. --->
 <cfif not application.blog.isProductionSite()>
