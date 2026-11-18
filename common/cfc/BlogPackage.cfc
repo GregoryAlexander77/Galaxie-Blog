@@ -332,9 +332,11 @@
 		<cfcase value="categories">
 			<cfset fields = item.fields ?: {}>
 			<cfset id = findId("Category", "CategoryId", "CategoryUuid", item.key)>
-			<!--- A category with the same alias is the same category (moving a blog into one that already has "ColdFusion"). --->
+			<!--- A category with the same alias is the same category (moving a blog into one that already has "ColdFusion"): the
+			package's posts go in it, and it stays as this blog has it. --->
 			<cfif not id and len(fields.CategoryAlias ?: "")>
-				<cfset id = scalar("SELECT CategoryId AS v FROM Category WHERE BlogRef = :blogId AND CategoryAlias = :alias", { blogId: intParam(blogId), alias: textParam(fields.CategoryAlias) })>
+				<cfset id = scalar("SELECT MIN(CategoryId) AS v FROM Category WHERE BlogRef = :blogId AND CategoryAlias = :alias", { blogId: intParam(blogId), alias: textParam(fields.CategoryAlias) })>
+				<cfif id><cfset maps.categories[item.key] = id><cfreturn></cfif>
 			</cfif>
 			<cfset fields["CategoryUuid"] = len(fields.CategoryUuid ?: "") ? fields.CategoryUuid : uuidFromKey(item.key)>
 			<cfset id = writeRow("Category", "CategoryId", id, fields, { "BlogRef": blogId })>
@@ -345,7 +347,8 @@
 			<cfset fields = item.fields ?: {}>
 			<cfset id = findId("Tag", "TagId", "TagUuid", item.key)>
 			<cfif not id and len(fields.TagAlias ?: "")>
-				<cfset id = scalar("SELECT TagId AS v FROM Tag WHERE BlogRef = :blogId AND TagAlias = :alias", { blogId: intParam(blogId), alias: textParam(fields.TagAlias) })>
+				<cfset id = scalar("SELECT MIN(TagId) AS v FROM Tag WHERE BlogRef = :blogId AND TagAlias = :alias", { blogId: intParam(blogId), alias: textParam(fields.TagAlias) })>
+				<cfif id><cfset maps.tags[item.key] = id><cfreturn></cfif>
 			</cfif>
 			<cfset fields["TagUuid"] = len(fields.TagUuid ?: "") ? fields.TagUuid : uuidFromKey(item.key)>
 			<cfset id = writeRow("Tag", "TagId", id, fields, { "BlogRef": blogId })>
