@@ -215,6 +215,53 @@
 		<cflocation url="#requestPath##arrayLen(keptPairs) ? '?' & arrayToList(keptPairs, '&') : ''#" statusCode="301" addToken="false">
 	</cffunction>
 
+	<!--- ?mode=month on the home page only (2026-11-17, galaxieblog Error Log 213, 347 hits). The Monthly Archives pod linked to
+	"?mode=month&month=..&year=.." with no path in front - the same missing slash as the Themes menu above - so on every page it
+	pointed at that page with the month added, and crawlers fetched every page for every month (each one database work). The pod
+	now links to the home page. A month archive asked for on any other page is sent, with a 301, to the home page's month archive,
+	before any database work. Only GET and HEAD; never a .cfc. --->
+	<cffunction name="moveMonthArchiveToHome" access="private" returntype="void" output="false">
+		<cfset var requestUri = "">
+		<cfset var requestPath = "">
+		<cfset var homePath = "">
+		<cfif not structKeyExists(url, "mode") or url.mode neq "month" or not listFindNoCase("GET,HEAD", cgi.request_method) or listLast(cgi.script_name, ".") eq "cfc">
+			<cfreturn>
+		</cfif>
+		<cfif structKeyExists(cgi, "http_x_original_url") and len(cgi.http_x_original_url)>
+			<cfset requestUri = cgi.http_x_original_url>
+		<cfelseif structKeyExists(cgi, "request_uri") and len(cgi.request_uri)>
+			<cfset requestUri = cgi.request_uri>
+		<cfelse>
+			<cfset requestUri = cgi.script_name & cgi.path_info>
+		</cfif>
+		<cfset requestPath = listFirst(requestUri, "?")>
+		<cfset homePath = reReplaceNoCase(requestPath, "/(index\.cfm)?/?$", "")>
+		<cfif homePath eq (application.baseUrl ?: "")>
+			<cfreturn>
+		</cfif>
+		<cfif isValid("integer", url.month ?: "") and isValid("integer", url.year ?: "") and url.month gte 1 and url.month lte 12 and url.year gte 1990 and url.year lte 2200>
+			<cflocation url="#(application.baseUrl ?: '')#/?mode=month&month=#int(url.month)#&year=#int(url.year)#" statusCode="301" addToken="false">
+		</cfif>
+		<!--- A month that isn't one: the page on its own. --->
+		<cflocation url="#requestPath#" statusCode="301" addToken="false">
+	</cffunction>
+
+	<!--- File probes (2026-11-17, galaxieblog Error Log 201/202/216). Scanners ask for files through index.cfm - /index.cfm/.msmtprc,
+	/index.cfm/wp-config.php.txt, /index.cfm/secrets/anthropic.json - and each one used to go through the whole page, database and
+	all, and under a burst the database dropped connections. No Galaxie address has a dot after index.cfm (aliases are letters,
+	digits and dashes), so such a request gets the plain not-found page at once, before any database work. --->
+	<cffunction name="stopFileProbes" access="private" returntype="void" output="true">
+		<!--- Only what comes after the page: behind a rewrite rule (IIS), path_info can carry the page itself, eg.
+		/blog/index.cfm/2026/11/16/my-post, so the ".cfm/" part is taken off first, as index.cfm does. --->
+		<cfset var afterPage = reReplaceNoCase(reReplaceNoCase(trim(cgi.path_info), ".+\.cfm/? *", ""), "^/+", "")>
+		<!--- An author's page is built from their name (postedby/J._R._Smith), which may have a dot: never stopped here. --->
+		<cfif listLast(cgi.script_name, "/") neq "index.cfm" or not find(".", afterPage) or reFindNoCase("^postedby/", afterPage)>
+			<cfreturn>
+		</cfif>
+		<cfset onMissingTemplate(cgi.script_name & cgi.path_info)>
+		<cfabort>
+	</cffunction>
+
 	<!--- Old addresses (2026-11-17, owner: importing from WordPress and other blogs). An imported post keeps its address from the old
 	blog in the PostOldUrl table (common/cfc/BlogPackage.cfc saveOldUrls); a visit to that address gets a 301 to the post's address
 	here, so old links and search results keep working. The addresses are read once into application.galaxieOldUrls (an import
@@ -459,6 +506,9 @@
 		<cfset application.baseUrl = getBaseUrl()>
 		<!--- ?theme= belongs on the home page only - see moveThemeToHomeOnly() above OnRequestStart. --->
 		<cfset moveThemeToHomeOnly()>
+		<!--- A month archive belongs on the home page, and file probes through index.cfm stop here - see the functions above OnRequestStart. --->
+		<cfset moveMonthArchiveToHome()>
+		<cfset stopFileProbes()>
 		<cfset application.baseTemplatePath = getBaseTemplatePath()>
 		<!--- Set the common component paths --->
 		<cfset application.baseProxyUrl = getBaseProxyUrl()>
