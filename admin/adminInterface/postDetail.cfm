@@ -922,7 +922,7 @@
 	<!--- Set when Restore in the Revision history window put an older copy in the editor (2026-11-18): that save is kept as Restored. --->
 	<input type="hidden" name="restoredFrom" id="restoredFrom" value="" />
 	<!--- Autosave (2026-11-18): shown when changes that weren't saved were left behind (script at the end of this file). --->
-	<div id="postAutosaveBar" style="display: none; margin: 0 0 10px 0;"><blockquote class="k-notification-info"><p id="postAutosaveText"></p></blockquote></div>
+	<div id="postAutosaveBar" style="display: none; margin: 0 0 10px 0;"><blockquote class="k-notification-info"><p id="postAutosaveText"></p></blockquote><div id="postAutosaveCompare" style="display: none; margin-top: 8px;"></div></div>
 	<!--- Pass the current alias --->
 	<input type="hidden" name="postAlias" id="postAlias" value="<cfoutput>#getPost[1]['PostAlias']#</cfoutput>" />
 	<!--- Pass a form to determine if we can change the title and the link when the title is changed. --->
@@ -1979,6 +1979,7 @@ PostAutosave.cfc) every 30 seconds when it changed, when this window closes, and
 away. When the window opens with a copy that differs from the post, the bar at the top offers to restore it or throw it away. Not
 TinyMCE's autosave plugin: that keeps one copy per page address and editor, and every Edit Post window is on /admin/ with the same
 editor, so all posts shared one copy; it also only kept the editor's content. --->
+<script src="<cfoutput>#application.baseUrl#</cfoutput>/common/js/galaxieDiff.js?v=20261118"></script>
 <script>
 (function () {
 	var postId = <cfoutput>#val(getPost[1]['PostId'])#</cfoutput>;
@@ -2080,12 +2081,19 @@ editor, so all posts shared one copy; it also only kept the editor's content. --
 		$("#postAutosaveText").empty()
 			.append(document.createTextNode("You have changes from " + whenText(c.clientStamp) + " that weren't saved. "))
 			.append($('<a href="javascript:void(0);" style="white-space: nowrap;">Restore them</a>').on("click", function () { restore(c); }))
-			.append(document.createTextNode(" or "))
+			.append(document.createTextNode(", "))
 			.append($('<a href="javascript:void(0);" style="white-space: nowrap;">throw them away</a>').on("click", throwAway))
+			.append(document.createTextNode(", or "))
+			.append($('<a href="javascript:void(0);" style="white-space: nowrap;">see what changed</a>').on("click", function () {
+				var box = $("#postAutosaveCompare");
+				if (box.is(":visible")) { box.hide(); return; }
+				galaxieDiff.show(box, baseline, c, "the saved " + (<cfoutput>#getPost[1]['IsPage'] ? "true" : "false"#</cfoutput> ? "page" : "post"), "your changes from " + whenText(c.clientStamp));
+			}))
 			.append(document.createTextNode("."));
 		$("#postAutosaveBar").show();
 	}
 	function restore(c) {
+		$("#postAutosaveCompare").hide();
 		var ed = editor();
 		if (ed) { ed.setContent(c.body || ""); }
 		$("#title").val(c.title || "");
@@ -2096,6 +2104,7 @@ editor, so all posts shared one copy; it also only kept the editor's content. --
 		setStatus("Restored, not saved yet");
 	}
 	function throwAway() {
+		$("#postAutosaveCompare").hide();
 		clearLocal();
 		lastLocal = "";
 		discardServer();
