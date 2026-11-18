@@ -52,6 +52,12 @@
 	</cfif>
 </cfif>
 
+<!--- A development site (Blog Settings, Is Production unchecked; 2026-11-18) shows an empty feed: the blog's title and no posts,
+so feed readers and aggregators don't pick up a test site's posts. No post has the id 0. --->
+<cfif not application.blog.getIndexNow().isProduction()>
+	<cfset params = { releasedonly: true, byEntry: 0 }>
+</cfif>
+
 <!--- Only cache if not isdefined mode 2 --->
 <!--- In other words, cache just the main view --->
 <!--- Therefore, our cache name needs to just care about mode and version --->

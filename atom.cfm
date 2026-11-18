@@ -41,6 +41,12 @@
 	</cfif>
 </cfif>
 
+<!--- A development site (Blog Settings, Is Production unchecked; 2026-11-18) shows an empty feed: the blog's title and no posts,
+so feed readers and aggregators don't pick up a test site's posts. No post has the id 0. --->
+<cfif not application.blog.getIndexNow().isProduction()>
+	<cfset params = { releasedonly: true, byEntry: 0 }>
+</cfif>
+
 <!--- The feed's own address, for Atom's rel="self" link and the feed id. --->
 <cfset selfUrl = replaceNoCase(application.blogHostUrl, "/index.cfm", "") & "/atom.cfm" & (len(cgi.query_string) ? "?" & cgi.query_string : "")>
 
