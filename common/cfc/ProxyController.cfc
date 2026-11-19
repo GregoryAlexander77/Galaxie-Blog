@@ -12661,7 +12661,9 @@
 					<!--- Shop orders (2026-10-21): paid orders and the download links that still work. --->
 					"orders": structKeyExists(application, "shop") ? application.shop.getMemberOrders(member) : [],
 					<!--- Signed in with (2026-11-15): the Google, Microsoft... accounts they can unlink. --->
-					"linkedAccounts": application.members.getLinkedAccounts(member.memberId)
+					"linkedAccounts": application.members.getLinkedAccounts(member.memberId),
+					<!--- Passkeys (2026-11-19, members-only step 9): the ones they added, each with Remove. --->
+					"passkeys": application.members.passkeys().listFor("member", member.memberId)
 				}>
 			</cfif>
 		</cfif>
@@ -13227,6 +13229,70 @@
 		<cfset var response = { "success": false, "message": "" }>
 		<cfif memberGroupsAdminCheck(arguments.csrfToken) and isNumeric(arguments.rowId)>
 			<cfset response.success = application.memberGroups.removeMembership(val(arguments.rowId))>
+		</cfif>
+		<cfif application.serverProduct eq 'Lucee'><cfreturn response><cfelse><cfreturn serializeJSON(response)></cfif>
+	</cffunction>
+
+	<!--- Passkeys for members (2026-11-19, owner, members-only step 9): Passkeys.cfc does the checks. --->
+	<cffunction name="memberPasskeyOptions" access="remote" returnformat="json" output="false" hint="What the browser needs to add a passkey (register: signed in) or to sign in with one (signin).">
+		<cfargument name="purpose" type="string" required="false" default="signin">
+		<cfargument name="csrf" type="string" required="false" default="">
+		<cfset var response = { "success": false, "message": "" }>
+		<cfset var member = {}>
+		<cftry>
+			<cfif cgi.request_method eq "POST" and structKeyExists(application, "members") and application.members.isEnabled()>
+				<cfif arguments.purpose eq "register">
+					<cfset member = application.members.getCurrentMember()>
+					<cfif not structIsEmpty(member) and application.members.checkCsrfToken(arguments.csrf)>
+						<cfset response = { "success": true, "options": application.members.passkeys().registrationOptions("member", member.memberId, member.email, len(member.name) ? member.name : member.email) }>
+					</cfif>
+				<cfelse>
+					<cfset response = { "success": true, "options": application.members.passkeys().signInOptions("member") }>
+				</cfif>
+			</cfif>
+			<cfcatch type="any"><cfset response = { "success": false, "message": cfcatch.message }></cfcatch>
+		</cftry>
+		<cfheader name="Cache-Control" value="no-store">
+		<cfif application.serverProduct eq 'Lucee'><cfreturn response><cfelse><cfreturn serializeJSON(response)></cfif>
+	</cffunction>
+
+	<cffunction name="memberPasskeyRegister" access="remote" returnformat="json" output="false" hint="Keeps a passkey the signed-in member just made.">
+		<cfargument name="csrf" type="string" required="false" default="">
+		<cfargument name="credential" type="string" required="false" default="{}" hint="JSON: id, clientDataJSON, authenticatorData, publicKey, publicKeyAlgorithm (base64url).">
+		<cfset var response = { "success": false, "message": "Please sign in again." }>
+		<cfset var member = {}>
+		<cfif cgi.request_method eq "POST" and structKeyExists(application, "members") and application.members.checkCsrfToken(arguments.csrf)>
+			<cfset member = application.members.getCurrentMember()>
+			<cfif not structIsEmpty(member) and isJSON(arguments.credential) and isStruct(deserializeJSON(arguments.credential))>
+				<cfset local.registered = application.members.passkeys().register("member", member.memberId, deserializeJSON(arguments.credential), application.members.passkeys().nameFromUserAgent(cgi.http_user_agent))>
+				<!--- Quoted keys, so the browser gets success and message in lower case. --->
+				<cfset response = { "success": local.registered.success, "message": local.registered.message }>
+			</cfif>
+		</cfif>
+		<cfif application.serverProduct eq 'Lucee'><cfreturn response><cfelse><cfreturn serializeJSON(response)></cfif>
+	</cffunction>
+
+	<cffunction name="memberPasskeySignIn" access="remote" returnformat="json" output="false" hint="Signs a member in with a passkey.">
+		<cfargument name="credential" type="string" required="false" default="{}" hint="JSON: id, clientDataJSON, authenticatorData, signature (base64url).">
+		<cfargument name="remember" required="false" default="false">
+		<cfset var response = { "success": false, "message": "That passkey couldn't sign you in." }>
+		<cfif cgi.request_method eq "POST" and structKeyExists(application, "members") and isJSON(arguments.credential) and isStruct(deserializeJSON(arguments.credential))>
+			<cfset local.signedIn = application.members.signInWithPasskey(deserializeJSON(arguments.credential), isBoolean(arguments.remember) and arguments.remember, cgi.http_user_agent)>
+			<cfset response = { "success": local.signedIn.success, "message": local.signedIn.message }>
+		</cfif>
+		<cfif application.serverProduct eq 'Lucee'><cfreturn response><cfelse><cfreturn serializeJSON(response)></cfif>
+	</cffunction>
+
+	<cffunction name="memberPasskeyRemove" access="remote" returnformat="json" output="false" hint="Removes one of the signed-in member's passkeys.">
+		<cfargument name="csrf" type="string" required="false" default="">
+		<cfargument name="passkeyId" required="false" default="0">
+		<cfset var response = { "success": false }>
+		<cfset var member = {}>
+		<cfif cgi.request_method eq "POST" and structKeyExists(application, "members") and application.members.checkCsrfToken(arguments.csrf) and isNumeric(arguments.passkeyId)>
+			<cfset member = application.members.getCurrentMember()>
+			<cfif not structIsEmpty(member)>
+				<cfset response.success = application.members.passkeys().remove("member", member.memberId, val(arguments.passkeyId))>
+			</cfif>
 		</cfif>
 		<cfif application.serverProduct eq 'Lucee'><cfreturn response><cfelse><cfreturn serializeJSON(response)></cfif>
 	</cffunction>

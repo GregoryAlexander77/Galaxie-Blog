@@ -225,6 +225,72 @@ var galaxieMembers = (function($) {
 		return box;
 	}
 
+	// Passkeys (2026-11-19, members-only step 9): fingerprint, face or phone unlock. The server (Passkeys.cfc) checks everything;
+	// here the browser's bytes go to and from base64url. Shown only where the browser can do it.
+	function passkeysSupported() {
+		return !!(window.PublicKeyCredential && navigator.credentials && navigator.credentials.create);
+	}
+	function fromB64url(value) {
+		var s = String(value).replace(/-/g, "+").replace(/_/g, "/");
+		while (s.length % 4) { s += "="; }
+		var bin = atob(s), bytes = new Uint8Array(bin.length);
+		for (var i = 0; i < bin.length; i++) { bytes[i] = bin.charCodeAt(i); }
+		return bytes.buffer;
+	}
+	function toB64url(buffer) {
+		var bytes = new Uint8Array(buffer), bin = "";
+		for (var i = 0; i < bytes.length; i++) { bin += String.fromCharCode(bytes[i]); }
+		return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+	}
+	function passkeyProblem(error) {
+		if (error && error.name === "NotAllowedError") { return "The passkey wasn't used (it was cancelled, or took too long)."; }
+		if (error && error.name === "InvalidStateError") { return "This device already has a passkey for your account."; }
+		return "The passkey didn't work on this device. You can still sign in with an emailed link.";
+	}
+	function signInWithPasskey(content) {
+		var message = content.find(".galaxieMemberMessage");
+		post("memberPasskeyOptions", { purpose: "signin" }).done(function(response) {
+			if (!response || !response.success) { message.text((response && response.message) || "Passkeys can't be used right now."); return; }
+			var o = response.options;
+			navigator.credentials.get({ publicKey: { challenge: fromB64url(o.challenge), rpId: o.rpId, timeout: o.timeout, userVerification: "preferred" } })
+				.then(function(cred) {
+					var remember = content.find(".galaxieMemberAccountRemember");
+					return post("memberPasskeySignIn", { remember: remember.length ? remember.is(":checked") : true, credential: JSON.stringify({
+						id: cred.id, clientDataJSON: toB64url(cred.response.clientDataJSON), authenticatorData: toB64url(cred.response.authenticatorData), signature: toB64url(cred.response.signature)
+					}) });
+				})
+				.then(function(result) {
+					if (result && result.success) { window.location.reload(); }
+					else { message.text((result && result.message) || "That passkey couldn't sign you in."); }
+				}, function(error) { message.text(passkeyProblem(error)); });
+		}).fail(function() { message.text("Something went wrong. Please try again."); });
+	}
+	function addPasskey(content, dialog) {
+		var hint = content.find(".galaxieMemberPasskeyHint");
+		post("memberPasskeyOptions", { purpose: "register", csrf: state.csrf }).done(function(response) {
+			if (!response || !response.success) { hint.text((response && response.message) || "Please sign in again."); return; }
+			var o = response.options;
+			navigator.credentials.create({ publicKey: {
+				challenge: fromB64url(o.challenge), rp: o.rp,
+				user: { id: fromB64url(o.user.id), name: o.user.name, displayName: o.user.displayName },
+				pubKeyCredParams: [ { type: "public-key", alg: -7 }, { type: "public-key", alg: -257 } ],
+				authenticatorSelection: { residentKey: "required", requireResidentKey: true, userVerification: "preferred" },
+				excludeCredentials: $.map(o.excludeCredentials || [], function(id) { return { type: "public-key", id: fromB64url(id) }; }),
+				timeout: o.timeout, attestation: "none"
+			} }).then(function(cred) {
+				var r = cred.response;
+				if (!r.getPublicKey || !r.getAuthenticatorData || !r.getPublicKeyAlgorithm) { hint.text("This browser is too old to add a passkey here. Please update it."); return; }
+				return post("memberPasskeyRegister", { csrf: state.csrf, credential: JSON.stringify({
+					id: cred.id, clientDataJSON: toB64url(r.clientDataJSON), authenticatorData: toB64url(r.getAuthenticatorData()),
+					publicKey: toB64url(r.getPublicKey()), publicKeyAlgorithm: r.getPublicKeyAlgorithm()
+				}) }).then(function(result) {
+					if (result && result.success) { loadAccount(content, dialog); }
+					else { hint.text((result && result.message) || "The passkey couldn't be added."); }
+				});
+			}, function(error) { hint.text(passkeyProblem(error)); });
+		});
+	}
+
 	function openSignIn(message, email) {
 		var content = $(
 			'<form novalidate>' +
@@ -239,6 +305,12 @@ var galaxieMembers = (function($) {
 		content.find(".galaxieMemberMessage").text(message || "Sign in to see your bookings and sign-ups, and have your details filled in for you.");
 		var accounts = accountButtons();
 		if (accounts) { content.find(".galaxieMemberMessage").after(accounts); }
+		// Sign in with a passkey (step 9): first, as it's the quickest for someone who has added one.
+		if (passkeysSupported()) {
+			var passkeyBox = $('<div class="galaxieMemberButtons"><button type="button" class="k-button galaxieMemberPasskeySignIn">Sign in with a passkey</button></div>');
+			content.find(".galaxieMemberMessage").after(passkeyBox);
+			passkeyBox.find("button").on("click", function() { signInWithPasskey(content); });
+		}
 		var dialog = openWindow("Sign in to " + blogTitle, content);
 		if (email) { content.find("#galaxieMemberEmail").val(email); }
 		content.find(email ? "button[type=submit]" : "#galaxieMemberEmail").focus();
@@ -354,6 +426,12 @@ var galaxieMembers = (function($) {
 					'<div class="galaxieMemberButtons"><button type="submit" class="k-button k-primary">Save my details</button> <span class="galaxieMemberSaved" role="status"></span></div>' +
 				'</form>' +
 				// Signed in with (2026-11-15): their Google, Microsoft... accounts, each with Unlink. Shown only when they have one.
+				// Passkeys (step 9): shown only where the browser can make one.
+				'<div class="galaxieBlock galaxieMemberSection galaxieMemberPasskeys" hidden><h4>Passkeys</h4>' +
+					'<div class="k-form-hint galaxieMemberPasskeyHint">Sign in with your fingerprint, face or phone instead of waiting for an email. The emailed link still works.</div>' +
+					'<div class="galaxieMemberList"></div>' +
+					'<div class="galaxieMemberButtons"><button type="button" class="k-button galaxieMemberAddPasskey">Add a passkey</button></div>' +
+				'</div>' +
 				'<div class="galaxieBlock galaxieMemberSection galaxieMemberLinked" hidden><h4>Signed in with</h4>' +
 					'<div class="k-form-hint">You can sign in with these as well as with an emailed link. Unlinking one deletes nothing: the emailed link still works, and signing in with it again links it again.</div>' +
 					'<div class="galaxieMemberList"></div>' +
@@ -470,12 +548,40 @@ var galaxieMembers = (function($) {
 			renderOrders(content.find(".galaxieMemberOrders"), response.orders || []);
 			renderSignups(content.find(".galaxieMemberSignups .galaxieMemberList"), response.signups || []);
 			renderLinked(content, response.linkedAccounts || []);
+			renderPasskeys(content, dialog, response.passkeys || []);
 			stripeBlocks(content);
 			renderEmails(content.find(".galaxieMemberEmails .galaxieMemberList"), response.subscriptions || {}, content, dialog);
 			dialog.center();
 		}).fail(function() {
 			content.find(".galaxieMemberList").text("Your account couldn't be loaded. Please try again.");
 		});
+	}
+
+	// Passkeys (step 9): one line per passkey, with Remove (asks first), and Add a passkey.
+	function renderPasskeys(content, dialog, keys) {
+		var section = content.find(".galaxieMemberPasskeys");
+		if (!passkeysSupported()) { section.prop("hidden", true); return; }
+		section.prop("hidden", false);
+		var box = section.find(".galaxieMemberList").empty();
+		var months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+		var day = function(d) { var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(d || ""); return m ? months[parseInt(m[2], 10) - 1] + " " + parseInt(m[3], 10) + ", " + m[1] : ""; };
+		$.each(keys, function(i, key) {
+			var row = $('<div class="galaxieMemberItem"></div>');
+			row.append($("<strong></strong>").text(key.name || "Passkey"));
+			row.append($('<div class="k-form-hint"></div>').text("Added " + day(key.created) + (key.lastUsed ? ", last used " + day(key.lastUsed) : "")));
+			var remove = $('<button type="button" class="k-button">Remove</button>');
+			row.append($('<div class="galaxieMemberButtons"></div>').append(remove));
+			remove.on("click", function() {
+				galaxieMembersAsk("Remove this passkey?", "You won't be able to sign in with it any more. Remove it from the device's own passkeys too. The emailed link still works.", function() {
+					remove.prop("disabled", true);
+					post("memberPasskeyRemove", { csrf: state.csrf, passkeyId: key.passkeyId }).done(function(response) {
+						if (response && response.success) { loadAccount(content, dialog); } else { remove.prop("disabled", false); }
+					}).fail(function() { remove.prop("disabled", false); });
+				});
+			});
+			box.append(row);
+		});
+		section.find(".galaxieMemberAddPasskey").off("click").on("click", function() { addPasskey(content, dialog); });
 	}
 
 	// Signed in with (2026-11-15): one line per linked account, with Unlink (asks first).

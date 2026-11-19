@@ -649,6 +649,60 @@
 	<cfreturn details>
 </cffunction>
 
+<!--- ********************************************************************************************************************
+	Passkeys (2026-11-19, owner, members-only step 9): fingerprint, face or phone unlock instead of the emailed link. The checks are
+	in Passkeys.cfc; this signs the member in the same way the other ways do. The emailed link always still works.
+********************************************************************************************************************* --->
+<cffunction name="passkeys" access="public" returntype="any" output="false">
+	<cfif not structKeyExists(variables, "passkeyService")>
+		<cfset variables.passkeyService = createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".common.cfc.Passkeys" : "common.cfc.Passkeys").init()>
+	</cfif>
+	<cfreturn variables.passkeyService>
+</cffunction>
+
+<cffunction name="signInWithPasskey" access="public" returntype="struct" output="false" hint="Signs a member in with a passkey. data: what members.js sends (Passkeys.cfc verifySignIn). { success, message }">
+	<cfargument name="data" type="struct" required="true">
+	<cfargument name="remember" type="boolean" required="false" default="false">
+	<cfargument name="userAgent" type="string" required="false" default="">
+	<cfset var result = { success: false, message: "" }>
+	<cfset var checked = "">
+	<cfset var entity = "">
+	<cfif not isEnabled()>
+		<cfset result.message = "Member accounts aren't turned on.">
+		<cfreturn result>
+	</cfif>
+	<cfset checked = passkeys().verifySignIn("member", arguments.data)>
+	<cfif not checked.success>
+		<cfset result.message = checked.message>
+		<cfreturn result>
+	</cfif>
+	<cftransaction>
+		<cfset entity = ormExecuteQuery("FROM BlogMember WHERE MemberId = :id AND BlogRef = :blogId", { id = javacast("int", checked.ownerId), blogId = javacast("int", application.BlogDbObj.getBlogId()) }, true)>
+		<cfif isNull(entity) or valueOrEmpty(entity.getStatus()) eq "blocked">
+			<cftransaction action="rollback"/>
+			<cfset result.message = "This account can't be used. Please contact the site's owner.">
+			<cfreturn result>
+		</cfif>
+		<cfset entity.setLastSeen(now())>
+		<cfset entitySave(entity)>
+	</cftransaction>
+	<cfset startSession(entity)>
+	<cfif arguments.remember><cfset setRememberCookie(entity.getMemberId(), arguments.userAgent)></cfif>
+	<cfset logSignIn(entity.getMemberId(), "Passkey")>
+	<cftry>
+		<cfset saveDetails(entity.getMemberId(), "Passkey", { "signInMethod": "Passkey" })>
+		<cfif structKeyExists(application, "memberGroups")>
+			<cfset application.memberGroups.applyRules(entity.getMemberId())>
+			<cfset application.memberGroups.syncBookingGroups(valueOrEmpty(entity.getEmail()))>
+		</cfif>
+		<cfcatch type="any"></cfcatch>
+	</cftry>
+	<cfset session.galaxieMemberWelcome = true>
+	<cftry><cfset application.blog.getNotificationLog().addForMember(valueOrEmpty(entity.getName()), valueOrEmpty(entity.getEmail()), { "kind": "signedIn" })><cfcatch type="any"></cfcatch></cftry>
+	<cfset result.success = true>
+	<cfreturn result>
+</cffunction>
+
 <cffunction name="getActiveMemberEmails" access="public" returntype="struct" output="false"
 		hint="The email addresses of this blog's active members, lowercase, as the keys of a struct (2026-11-19): who may get a members-only post by email. Blocked members are left out.">
 	<cfset var rows = ormExecuteQuery("SELECT Email FROM BlogMember WHERE BlogRef = :blogId AND Status = 'active'", { blogId = javacast("int", application.BlogDbObj.getBlogId()) })>
@@ -1205,6 +1259,8 @@
 		<cfset queryExecute("DELETE FROM MemberIdentity WHERE BlogRef = :blogId AND MemberRef = :memberId", params)>
 		<!--- Member details (2026-11-19). The table may not be there yet on a blog where nobody has signed in since. --->
 		<cftry><cfset queryExecute("DELETE FROM MemberDetail WHERE BlogRef = :blogId AND MemberRef = :memberId", params)><cfcatch type="database"></cfcatch></cftry>
+		<!--- Their passkeys (2026-11-19, step 9). --->
+		<cfset passkeys().removeAllFor("member", arguments.memberId)>
 		<!--- Out of every group (2026-11-19, step 3). --->
 		<cfif structKeyExists(application, "memberGroups")><cfset application.memberGroups.removeMemberEverywhere(arguments.memberId)></cfif>
 		<!--- Their comments stay, but no longer show their picture (2026-11-15). --->
