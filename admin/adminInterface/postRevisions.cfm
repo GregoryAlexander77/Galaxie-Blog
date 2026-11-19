@@ -25,6 +25,9 @@ be compared (common/js/galaxieDiff.js). --->
 	@media (min-width: 768px) { #postRevisionsTable td, #postRevisionsTable th { white-space: nowrap; } }
 	#postRevisionsTable .prActions a { white-space: nowrap; margin-right: 12px; }
 	#postRevisionsTable tr.prCurrent td { font-weight: bold; }
+	.prIntroList { margin: 6px 0 0 0; padding-left: 22px; }
+	.prIntroList:empty { display: none; }
+	.prIntroList li { margin-bottom: 3px; }
 	#prView { margin-top: 12px; display: none; }
 	#prView iframe { width: 100%; height: 360px; border: 1px solid rgba(128,128,128,.4); background: #fff; }
 	#prCompare { margin-top: 12px; display: none; }
@@ -45,10 +48,12 @@ be compared (common/js/galaxieDiff.js). --->
 			<cfelse>
 			Each time <b>#encodeForHtml(prTitle)#</b> is saved, a copy is kept here, newest first (the newest #application.blog.getPostRevisions().keepCount()#).
 			<b>Restore</b> puts a copy's title, description and text back in Edit Post without saving it: press Submit there to keep it.
-			<a href="#application.baseUrl#/common/cfc/ProxyController.cfc?method=exportPostPackage&postId=#prPostId#&csrfToken=#encodeForUrl(csrfToken)#">Download this #prNoun#</a> as a Galaxie Blog package (a .zip) to keep a copy or move it to another Galaxie blog with Import and Export.
 			</cfif>
 			Autosaves aren't kept here.
-			<cfif arrayLen(prList) gt 1><br><b>Changes</b> shows what a save changed. To compare any two copies, check them, then <a href="javascript:void(0);" onclick="prCompareChecked();">compare the two checked</a>.</cfif>
+			<ul class="prIntroList">
+				<cfif arrayLen(prList) gt 1><li><b>Changes</b> shows what a save changed. To compare any two copies, check them, then <a href="javascript:void(0);" onclick="prCompareChecked();">compare the two checked</a>.</li></cfif>
+				<cfif not prDeleted><li><a href="#application.baseUrl#/common/cfc/ProxyController.cfc?method=exportPostPackage&postId=#prPostId#&csrfToken=#encodeForUrl(csrfToken)#">Download this #prNoun#</a> as a Galaxie Blog package (a .zip) to keep a copy or move it to another Galaxie blog with Import and Export.</li></cfif>
+			</ul>
 		</td></tr>
 	</table>
 	<cfif not arrayLen(prList)>
