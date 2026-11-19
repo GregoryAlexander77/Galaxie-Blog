@@ -45,7 +45,7 @@ Each release comes with a small update download of only the files that changed (
 - Two-factor sign-in for the administrative site
 - Shorter IP addresses in the visitor log (an option, off by default)
 - Where your visitors come from: country and city in the Visitors window, and a country breakdown in Traffic Sources. Looked up on your own server from the free DB-IP Lite database, so no visitor's address is sent anywhere and pages don't slow down
-- Later, optional: watch for visitors you care about. Pick locations, IP addresses or referring sites, and get a notification in the administrative site when a visit comes from one, or follow them on a live graph. Off unless you turn it on
+- Later, optional: watch for visitors you care about. Pick locations (a country, state or city), IP addresses or referring sites, for as long as you choose, such as the next two hours, and get a notification in the administrative site when a visit comes from one, or follow them on a live graph. Off unless you turn it on
 - A "Backing up your blog" docs page
 - A demo site
 - Being considered: a scheduled task check. The administrative site shows when each of the blog's scheduled tasks last ran, and emails you when one is late (ColdFusion's October 2026 update stopped many scheduled tasks without an error)
