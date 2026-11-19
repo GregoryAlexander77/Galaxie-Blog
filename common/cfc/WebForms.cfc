@@ -1264,7 +1264,7 @@
 				<cfset listed = listed + 1>
 			</cfif>
 		</cfloop>
-		<cfset html.append('<p class="galaxieWebFormListSummary"><b>' & numberFormat(rows.recordCount) & (rows.recordCount eq 1 ? ' person has' : ' people have') & ' signed' & (arguments.webForm.sendAccess eq "members" ? ', each one signed in with their own account' : '') & '.</b>' & (listed ? ' ' & numberFormat(listed) & ' asked to be listed by name.' : '') & '</p>')>
+		<cfset html.append('<p class="galaxieWebFormListSummary"><b>' & numberFormat(rows.recordCount) & (rows.recordCount eq 1 ? ' person has' : ' people have') & ' signed' & (arguments.webForm.sendAccess eq "members" ? (rows.recordCount eq 1 ? ', signed in with their own account' : ', each one signed in with their own account') : '') & '.</b>' & (listed ? ' ' & numberFormat(listed) & ' asked to be listed by name.' : '') & '</p>')>
 		<cfif not listed>
 			<cfreturn html.toString()>
 		</cfif>
