@@ -186,6 +186,7 @@
 	<cftry>
 		<cfset saveDetails(entity.getMemberId(), "Emailed link", { "email": valueOrEmpty(entity.getEmail()), "emailConfirmed": "yes", "signInMethod": "Emailed link" })>
 		<cfif structKeyExists(application, "memberGroups")><cfset application.memberGroups.applyRules(entity.getMemberId())></cfif>
+		<cfif structKeyExists(application, "memberGroups")><cfset application.memberGroups.syncBookingGroups(valueOrEmpty(entity.getEmail()))></cfif>
 		<cfcatch type="any"><cflog file="galaxieMembers" type="warning" text="Member details weren't saved: #cfcatch.message#"></cfcatch>
 	</cftry>
 	<!--- members.js says "You're signed in" on the page the emailed link opens: the Notification Log (2026-11-16). --->
@@ -322,6 +323,8 @@
 		<cfset saveDetails(entity.getMemberId(), arguments.providerLabel, local.signInDetails)>
 		<!--- Group rules (step 4): in or out of each group by what they just said. --->
 		<cfif structKeyExists(application, "memberGroups")><cfset application.memberGroups.applyRules(entity.getMemberId())></cfif>
+		<!--- And the groups their bookings and event sign-ups give (step 7): someone who booked before they had an account gets them now. --->
+		<cfif structKeyExists(application, "memberGroups")><cfset application.memberGroups.syncBookingGroups(valueOrEmpty(entity.getEmail()))></cfif>
 		<cfcatch type="any"><cflog file="galaxieMembers" type="warning" text="Member details weren't saved: #cfcatch.message#"></cfcatch>
 	</cftry>
 	<!--- "You're signed in" on the page they come back to (2026-11-16, owner): memberStatus says it once. Not for a device that was

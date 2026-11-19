@@ -879,6 +879,8 @@
 		selects it at once, so make sure it is there. Adds it only when missing. --->
 		<cftry>
 			<cfset application.databaseUpdater.ensureColumns("Post", [ { name: "ReadAccess", length: 255 } ])>
+			<!--- And the member group a booking type gives (step 7). --->
+			<cfset application.databaseUpdater.ensureColumns("BookingType", [ { name: "MemberGroupAccess", length: 50 } ])>
 			<cfcatch type="any"></cfcatch>
 		</cftry>
 		<cfset application.signIn = createObject("component", application.signInComponentPath).init()>

@@ -292,10 +292,13 @@
 <cffunction name="deleteEvent" access="public" returntype="boolean" output="false" hint="Takes the event off a post (the post itself stays).">
 	<cfargument name="postId" type="numeric" required="true">
 	<cfset var params = { blogId = { value = application.BlogDbObj.getBlogId(), cfsqltype = "cf_sql_integer" }, postId = { value = arguments.postId, cfsqltype = "cf_sql_integer" } }>
+	<!--- Who was signed up, so the member group it gave can go once the event is gone (step 7). --->
+	<cfset local.eventGone = getEvent(arguments.postId)>
 	<cftransaction>
 		<cfset queryExecute("DELETE FROM LocationOptionLookup WHERE PostRef = :postId AND BookingTypeRef = 0", params)>
 		<cfset queryExecute("DELETE FROM BlogEvent WHERE BlogRef = :blogId AND PostRef = :postId", params)>
 	</cftransaction>
+	<cfif val(local.eventGone.eventId ?: 0)><cfset syncEventMemberGroups(local.eventGone.eventId)></cfif>
 	<cfreturn true>
 </cffunction>
 
@@ -635,6 +638,8 @@
 			<cfcatch type="any"></cfcatch>
 		</cftry>
 	</cfif>
+	<!--- Paid: the sign-up now counts for its event's member group (step 7). --->
+	<cfif done><cftry><cfset syncMemberGroups(getRsvp(submissionId = arguments.submissionId).email ?: "")><cfcatch type="any"></cfcatch></cftry></cfif>
 	<cfreturn done>
 </cffunction>
 
@@ -765,6 +770,8 @@
 				{ id = { value = arguments.submissionId, cfsqltype = "cf_sql_integer" }, now = { value = now(), cfsqltype = "cf_sql_timestamp" } })>
 		</cfif>
 	</cftransaction>
+	<!--- Cancelled: the member group it gave goes, unless something else still gives it (step 7). --->
+	<cfif done><cftry><cfset syncMemberGroups(getRsvp(submissionId = arguments.submissionId).email ?: "")><cfcatch type="any"></cfcatch></cftry></cfif>
 	<cfreturn done>
 </cffunction>
 
@@ -1728,6 +1735,24 @@ each shows that location, name or Sign up button, so editing one of them has to 
 		postId = { value = arguments.postId, cfsqltype = "cf_sql_integer" },
 		name = { value = arguments.name, cfsqltype = "cf_sql_varchar" }
 	})>
+</cffunction>
+
+<cffunction name="syncMemberGroups" access="public" returntype="void" output="false" hint="The member groups this person's sign-ups give (MemberGroups.cfc syncBookingGroups, step 7).">
+	<cfargument name="email" type="string" required="true">
+	<cfif structKeyExists(application, "memberGroups")>
+		<cftry><cfset application.memberGroups.syncBookingGroups(arguments.email)><cfcatch type="any"></cfcatch></cftry>
+	</cfif>
+</cffunction>
+
+<cffunction name="syncEventMemberGroups" access="public" returntype="void" output="false" hint="Everyone signed up for an event, after its member group changed or it was taken off its post (step 7).">
+	<cfargument name="eventId" type="numeric" required="true">
+	<cfset var rows = "">
+	<cfif not structKeyExists(application, "memberGroups")><cfreturn></cfif>
+	<cftry>
+		<cfset rows = queryExecute("SELECT DISTINCT Email FROM WebFormSubmission WHERE EventRef = :eventId", { eventId = { value = arguments.eventId, cfsqltype = "cf_sql_integer" } })>
+		<cfset application.memberGroups.syncEmails(listToArray(valueList(rows.Email, chr(9)), chr(9)))>
+		<cfcatch type="any"></cfcatch>
+	</cftry>
 </cffunction>
 
 <cffunction name="getSetting" access="public" returntype="string" output="false" hint="One of an event's own settings (BlogEventSetting), or the default.">

@@ -442,6 +442,137 @@
 </cffunction>
 
 <!--- ********************************************************************************************************************
+	Bookings and event sign-ups (2026-11-19, owner, members-only step 7). A booking type or an event can give a member group, for no
+	end, until it ends, or for some days after it ends ("4|always", "4|end", "4|days:30"; BookingType.MemberGroupAccess and the event's
+	memberGroupAccess setting). syncBookingGroups works out, for one email address, every group that person's bookings and sign-ups
+	give now, and makes their "booking" rows match: added, updated (the latest end wins) or taken out. Called whenever a booking or
+	sign-up is made, paid, approved, cancelled or moved, at every sign-in, and when a booking type's or event's group changes.
+
+	Nobody gets an account for it (the owner's rule, 2026-10-17: invite, don't create accounts behind people's backs): the
+	booking and sign-up emails already invite them, and the first time they sign in, the sync gives them the group.
+********************************************************************************************************************* --->
+<cffunction name="parseGroupAccess" access="public" returntype="struct" output="false" hint="{ groupId, until (always, end or days:N) } from 4|end. groupId 0 when there's none.">
+	<cfargument name="value" type="string" required="true">
+	<cfset var groupId = val(listFirst(arguments.value & "|", "|"))>
+	<cfset var until = listLen(arguments.value, "|") gt 1 ? listGetAt(arguments.value, 2, "|") : "always">
+	<cfif not reFind("^(always|end|days:[0-9]{1,4})$", until)><cfset until = "always"></cfif>
+	<cfreturn { groupId: groupId, until: until }>
+</cffunction>
+
+<cffunction name="groupAccessValue" access="public" returntype="string" output="false" hint="The stored value for a group and how long: 4|end. Empty for no group, or a group that isn't there.">
+	<cfargument name="groupId" type="any" required="true">
+	<cfargument name="until" type="string" required="false" default="always">
+	<cfset var thisGroup = "">
+	<cfif not isNumeric(arguments.groupId) or val(arguments.groupId) lte 0><cfreturn ""></cfif>
+	<cfloop array="#getGroups()#" index="thisGroup">
+		<cfif thisGroup.groupId eq val(arguments.groupId)>
+			<cfreturn val(arguments.groupId) & "|" & parseGroupAccess("0|" & arguments.until).until>
+		</cfif>
+	</cfloop>
+	<cfreturn "">
+</cffunction>
+
+<cffunction name="accessUntil" access="private" returntype="any" output="false" hint="When access from something that ends at endLocal (yyyy-mm-dd HH:mm) runs out: a date, or empty for no end.">
+	<cfargument name="until" type="string" required="true">
+	<cfargument name="endLocal" type="string" required="true">
+	<cfset var ends = "">
+	<cfif arguments.until eq "always"><cfreturn ""></cfif>
+	<cftry>
+		<cfset ends = parseDateTime(left(trim(arguments.endLocal), 10) & " " & (len(trim(arguments.endLocal)) gt 10 ? mid(trim(arguments.endLocal), 12, 5) : "23:59"))>
+		<cfcatch type="any"><cfreturn ""></cfcatch>
+	</cftry>
+	<cfif arguments.until eq "end"><cfreturn ends></cfif>
+	<cfreturn dateAdd("d", val(listLast(arguments.until, ":")), ends)>
+</cffunction>
+
+<cffunction name="syncBookingGroups" access="public" returntype="void" output="false"
+		hint="Makes one person's 'booking' group rows match what their bookings and event sign-ups give now (see above). Nothing happens when the email isn't a member's.">
+	<cfargument name="email" type="string" required="true">
+	<cfset var address = lCase(trim(arguments.email))>
+	<cfset var member = "">
+	<cfset var want = {}>
+	<cfset var rows = "">
+	<cfset var access = "">
+	<cfset var until = "">
+	<cfset var groupId = "">
+	<cfset var have = "">
+	<cfif not isValid("email", address)><cfreturn></cfif>
+	<cftry>
+		<cfset ensureTables()>
+		<cfset member = queryExecute("SELECT MemberId FROM BlogMember WHERE BlogRef = :blogId AND LOWER(Email) = :email", { blogId: blogParam(), email: { value: address, cfsqltype: "cf_sql_varchar" } })>
+		<cfif not member.recordCount><cfreturn></cfif>
+		<cfset member = member.MemberId>
+
+		<!--- Bookings that count: confirmed, and the ones that have happened (completed, no-show). Not held, pending, expired or cancelled. --->
+		<cftry>
+			<cfset rows = queryExecute("SELECT b.EndLocal, bt.Name, bt.MemberGroupAccess FROM Booking b JOIN BookingType bt ON bt.BookingTypeId = b.BookingTypeRef
+				WHERE b.BlogRef = :blogId AND LOWER(b.Email) = :email AND b.Status IN ('confirmed', 'completed', 'noShow') AND bt.MemberGroupAccess IS NOT NULL AND bt.MemberGroupAccess <> ''",
+				{ blogId: blogParam(), email: { value: address, cfsqltype: "cf_sql_varchar" } })>
+			<cfloop query="rows">
+				<cfset access = parseGroupAccess(rows.MemberGroupAccess)>
+				<cfif access.groupId><cfset noteWant(want, access.groupId, accessUntil(access.until, rows.EndLocal ?: ""), "booked: " & rows.Name)></cfif>
+			</cfloop>
+			<cfcatch type="database"><!--- No booking tables yet, or the column isn't there yet. ---></cfcatch>
+		</cftry>
+
+		<!--- Event sign-ups that count: confirmed. --->
+		<cftry>
+			<cfset rows = queryExecute("SELECT e.PostRef, e.StartLocal, e.EndLocal, p.Title FROM WebFormSubmission s JOIN BlogEvent e ON e.EventId = s.EventRef JOIN Post p ON p.PostId = e.PostRef
+				WHERE s.EventRef > 0 AND LOWER(s.Email) = :email AND s.Status = 'confirmed' AND e.BlogRef = :blogId",
+				{ blogId: blogParam(), email: { value: address, cfsqltype: "cf_sql_varchar" } })>
+			<cfloop query="rows">
+				<cfif structKeyExists(application, "events")>
+					<cfset access = parseGroupAccess(application.events.getSetting(rows.PostRef, "memberGroupAccess"))>
+					<cfif access.groupId><cfset noteWant(want, access.groupId, accessUntil(access.until, len(rows.EndLocal ?: "") ? rows.EndLocal : (rows.StartLocal ?: "")), "signed up: " & rows.Title)></cfif>
+				</cfif>
+			</cfloop>
+			<cfcatch type="database"></cfcatch>
+		</cftry>
+
+		<!--- Make the rows match. --->
+		<cfloop collection="#want#" item="groupId">
+			<cfset addMember(groupId = groupId, memberId = member, source = "booking", sourceDetail = left(want[groupId].detail, 255), until = want[groupId].until)>
+		</cfloop>
+		<cfset have = queryExecute("SELECT MemberGroupMemberId, GroupRef FROM MemberGroupMember WHERE BlogRef = :blogId AND MemberRef = :memberId AND Source = 'booking'",
+			{ blogId: blogParam(), memberId: { value: member, cfsqltype: "cf_sql_integer" } })>
+		<cfloop query="have">
+			<cfif not structKeyExists(want, have.GroupRef)><cfset removeMembership(have.MemberGroupMemberId)></cfif>
+		</cfloop>
+		<cfset structDelete(request, "galaxieMemberGroupIds" & member)>
+		<cfcatch type="any"><cflog file="galaxieMembers" type="warning" text="Groups from bookings weren't updated: #cfcatch.message#"></cfcatch>
+	</cftry>
+</cffunction>
+
+<cffunction name="noteWant" access="private" returntype="void" output="false" hint="Keeps the longest access per group: no end beats any date, a later date beats an earlier one.">
+	<cfargument name="want" type="struct" required="true">
+	<cfargument name="groupId" type="numeric" required="true">
+	<cfargument name="until" type="any" required="true">
+	<cfargument name="detail" type="string" required="true">
+	<cfset var current = "">
+	<cfif not structKeyExists(arguments.want, arguments.groupId)>
+		<cfset arguments.want[arguments.groupId] = { until: arguments.until, detail: arguments.detail }>
+		<cfreturn>
+	</cfif>
+	<cfset current = arguments.want[arguments.groupId]>
+	<cfif not isDate(current.until)><cfreturn></cfif>
+	<cfif not isDate(arguments.until) or dateCompare(arguments.until, current.until) gt 0>
+		<cfset arguments.want[arguments.groupId] = { until: arguments.until, detail: arguments.detail }>
+	</cfif>
+</cffunction>
+
+<cffunction name="syncEmails" access="public" returntype="void" output="false" hint="syncBookingGroups for each address in a query column or array, once each.">
+	<cfargument name="emails" type="array" required="true">
+	<cfset var seen = {}>
+	<cfset var e = "">
+	<cfloop array="#arguments.emails#" index="e">
+		<cfif isSimpleValue(e) and len(trim(e)) and not structKeyExists(seen, lCase(trim(e)))>
+			<cfset seen[lCase(trim(e))] = true>
+			<cfset syncBookingGroups(e)>
+		</cfif>
+	</cfloop>
+</cffunction>
+
+<!--- ********************************************************************************************************************
 	ReadAccess values
 ********************************************************************************************************************* --->
 <cffunction name="groupIdsFromAccess" access="public" returntype="string" output="false" hint="The group ids in a ReadAccess of groups:,1,4, as a list (1,4). Empty for anything else.">

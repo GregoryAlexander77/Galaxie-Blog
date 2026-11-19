@@ -149,6 +149,8 @@ its refund window are in the Price section (2026-10-15). --->
 				depositIsPercent: $("#bookingTypeDepositUnit").val() === "percent",
 				balanceCollection: $("input[name=bookingTypeBalance]:checked").val() || "inPerson",
 				refundHours: $("#bookingTypeRefundHours").val() || 0,
+				memberGroupId: $("#bookingTypeMemberGroup").val() || 0,
+				memberGroupUntil: $("#bookingTypeMemberGroupUntil").val() || "always",
 				locationIds: $("input.bookingTypeLocation:checked").map(function() { return parseInt(this.value, 10); }).get(),
 				webFormId: $("#bookingTypeWebForm").data("kendoDropDownList").value(),
 				minNoticeHours: $("#bookingTypeMinNotice").val() || 0,
@@ -371,6 +373,25 @@ its refund window are in the Price section (2026-10-15). --->
 	</tr>
 	<tr class="blockSpacer bookingTypePaidRow bookingTypeOnlineRow"><td colspan="2" class="border #blockClass#"></td></tr>
 	<tr class="bookingTypePaidRow bookingTypeOnlineRow"><td colspan="2" class="#blockClass#">0 = no automatic refunds. You can always refund from the booking in Bookings.</td></tr>
+	<!--- Member group (2026-11-19, members-only step 7): who books it goes into this group (MemberGroups.cfc syncBookingGroups). --->
+	<cfset bookingTypeGroupAccess = structKeyExists(application, "memberGroups") ? application.memberGroups.parseGroupAccess(bookingType.memberGroupAccess ?: "") : { groupId: 0, until: "always" }>
+	<cfset bookingTypeGroups = structKeyExists(application, "memberGroups") ? application.memberGroups.getGroups() : []>
+	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+	<tr>
+		<td class="#blockClass#" align="right"><label for="bookingTypeMemberGroup">Member group:</label></td>
+		<td class="#blockClass#">
+			<select id="bookingTypeMemberGroup" style="width: 260px;">
+				<option value="0">None</option>
+				<cfloop array="#bookingTypeGroups#" index="bookingTypeGroup"><option value="#bookingTypeGroup.groupId#"<cfif bookingTypeGroup.groupId eq bookingTypeGroupAccess.groupId> selected</cfif>>#encodeForHtml(bookingTypeGroup.name)#</option></cfloop>
+			</select>
+			<select id="bookingTypeMemberGroupUntil" style="width: 220px;">
+				<option value="always"<cfif bookingTypeGroupAccess.until eq "always"> selected</cfif>>No end</option>
+				<option value="end"<cfif bookingTypeGroupAccess.until eq "end"> selected</cfif>>Until the booking ends</option>
+				<cfloop list="7,30,90,365" index="bookingTypeDays"><option value="days:#bookingTypeDays#"<cfif bookingTypeGroupAccess.until eq "days:" & bookingTypeDays> selected</cfif>>#bookingTypeDays# days after it ends</option></cfloop>
+			</select>
+			<div class="k-form-hint" style="display: block;">Pages and posts limited to the group open for them while it lasts. Someone without an account gets it the first time they sign in: the confirmation email invites them. <a href="javascript:createAdminInterfaceWindow(132);">Member Groups</a></div>
+		</td>
+	</tr>
 	<tr class="blockSpacer bookingTypePaidRow bookingTypeOnlineRow"><td colspan="2" class="border #blockClass#"></td></tr>
 	<tr class="bookingTypePaidRow bookingTypeOnlineRow">
 		<td class="#blockClass#" align="right"><label for="bookingTypeRefundHours">Refunds:</label></td>

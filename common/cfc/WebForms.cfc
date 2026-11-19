@@ -809,6 +809,10 @@
 			</cftry>
 		</cfif>
 	</cfif>
+	<!--- An event sign-up confirmed at once (free) gives its event's member group now (step 7). A paid one waits for the payment. --->
+	<cfif not structIsEmpty(arguments.rsvp) and structKeyExists(application, "events")>
+		<cfset application.events.syncMemberGroups(submission.getEmail() ?: "")>
+	</cfif>
 	<cfreturn submission.getWebFormSubmissionId()>
 </cffunction>
 

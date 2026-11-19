@@ -196,7 +196,9 @@ person:user:5 / person:guest:3 in OrganizerUrl ("guest" is only the internal nam
 				rsvpClosesDate: dateText("#eventRsvpClosesDate"),
 				rsvpClosesTime: timeText("#eventRsvpClosesTime"),
 				price: $.trim($("#eventPrice").val() || ""),
-				refundHours: $.trim($("#eventRefundHours").val() || "")
+				refundHours: $.trim($("#eventRefundHours").val() || ""),
+				memberGroupId: $("#eventMemberGroup").val() || 0,
+				memberGroupUntil: $("#eventMemberGroupUntil").val() || "always"
 			};
 			$.when(kendo.ui.ExtWaitDialog.show({ title: "Please wait...", message: "Saving the event.", icon: "k-ext-information", width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>" }));
 			jQuery.ajax({
@@ -430,6 +432,25 @@ person:user:5 / person:guest:3 in OrganizerUrl ("guest" is only the internal nam
 	<tr>
 		<td class="#blockClass#" align="right"><label for="eventPrice">Price:</label></td>
 		<td class="#blockClass#"><input type="text" id="eventPrice" class="k-textbox" inputmode="decimal" maxlength="10" value="#theEvent.price gt 0 ? numberFormat(theEvent.price, '0.00') : ''#" style="width: 120px;"<cfif not eventPaymentsReady and theEvent.price lte 0> disabled</cfif>><span class="k-form-hint">per person, in #encodeForHtml(application.payments.getCurrency())#</span></td>
+	</tr>
+	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+	<!--- Member group (2026-11-19, members-only step 7): who signs up goes into this group (MemberGroups.cfc syncBookingGroups). --->
+	<cfset eventGroupAccess = structKeyExists(application, "memberGroups") ? application.memberGroups.parseGroupAccess(application.events.getSetting(eventPostId, "memberGroupAccess")) : { groupId: 0, until: "always" }>
+	<cfset eventGroups = structKeyExists(application, "memberGroups") ? application.memberGroups.getGroups() : []>
+	<tr>
+		<td class="#blockClass#" align="right"><label for="eventMemberGroup">Member group:</label></td>
+		<td class="#blockClass#">
+			<select id="eventMemberGroup" style="width: 260px;">
+				<option value="0">None</option>
+				<cfloop array="#eventGroups#" index="eventGroup"><option value="#eventGroup.groupId#"<cfif eventGroup.groupId eq eventGroupAccess.groupId> selected</cfif>>#encodeForHtml(eventGroup.name)#</option></cfloop>
+			</select>
+			<select id="eventMemberGroupUntil" style="width: 220px;">
+				<option value="always"<cfif eventGroupAccess.until eq "always"> selected</cfif>>No end</option>
+				<option value="end"<cfif eventGroupAccess.until eq "end"> selected</cfif>>Until the event ends</option>
+				<cfloop list="7,30,90,365" index="eventDays"><option value="days:#eventDays#"<cfif eventGroupAccess.until eq "days:" & eventDays> selected</cfif>>#eventDays# days after it ends</option></cfloop>
+			</select>
+			<div class="k-form-hint" style="display: block;">Pages and posts limited to the group open for them while it lasts. Someone without an account gets it the first time they sign in: the confirmation email invites them. <a href="javascript:createAdminInterfaceWindow(132);">Member Groups</a></div>
+		</td>
 	</tr>
 	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
 	<tr>

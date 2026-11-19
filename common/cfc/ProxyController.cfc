@@ -13466,6 +13466,9 @@
 		<cfargument name="rsvpClosesTime" type="string" required="false" default="">
 		<cfargument name="price" type="string" required="false" default="" hint="Per person; empty or 0 = free.">
 		<cfargument name="refundHours" type="string" required="false" default="24">
+		<!--- The member group signing up gives (2026-11-19, members-only step 7). --->
+		<cfargument name="memberGroupId" required="false" default="0">
+		<cfargument name="memberGroupUntil" type="string" required="false" default="always">
 		<cfset var result = {}>
 		<cfset var response = { "success": false, "errors": [] }>
 		<cfif (not isdefined("arguments.csrfToken")) or (not verifyCsrfToken(arguments.csrfToken))>
@@ -13490,6 +13493,15 @@
 			</cfif>
 			<!--- The post shows the event, so its cached page has to be made again. --->
 			<cfif result.success>
+				<!--- Its member group (step 7): everyone signed up gets the new one, and loses the old, when it changes. --->
+				<cfif structKeyExists(application, "memberGroups")>
+					<cfset local.groupBefore = application.events.getSetting(val(arguments.postId), "memberGroupAccess")>
+					<cfset local.groupNow = application.memberGroups.groupAccessValue(arguments.memberGroupId, arguments.memberGroupUntil)>
+					<cfif local.groupNow neq local.groupBefore>
+						<cfset application.events.setSetting(val(arguments.postId), "memberGroupAccess", local.groupNow)>
+						<cfset application.events.syncEventMemberGroups(val(application.events.getEvent(val(arguments.postId)).eventId ?: 0))>
+					</cfif>
+				</cfif>
 				<cfset application.blog.flushGalaxieCache(type = "post", postId = val(arguments.postId))>
 				<!--- And the Upcoming Events pod and the Events page. --->
 				<cfset application.events.flushListings()>
