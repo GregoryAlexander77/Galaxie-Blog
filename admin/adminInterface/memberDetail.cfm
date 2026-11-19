@@ -193,6 +193,27 @@ ProxyController.cfc's setMemberStatus, adminDeleteMember and adminExportPersonDa
 	</tr>
 	</cfloop>
 
+	<!--- Member details (2026-11-19, members-only step 2): what their sign-ins said about them, each with where it came from and when.
+	Refreshed at every sign-in; group rules will read them (Members.cfc getDetails). --->
+	<cfif detailHasAccount>
+	<cftry><cfset detailSignInDetails = application.members.getDetails(detailMember.memberId)><cfcatch type="any"><cfset detailSignInDetails = []></cfcatch></cftry>
+	<tr class="blockSpacer"><td colspan="2" class="#blockClass#"></td></tr>
+	<cfset blockClass = HtmlUtilsObj.getKendoClass(blockClass)>
+	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+	<tr><td colspan="2" class="#blockClass#"><h4 class="adminBlockHeading">Member details</h4></td></tr>
+	<cfif not arrayLen(detailSignInDetails)>
+	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+	<tr><td colspan="2" class="#blockClass#">None yet: they're filled in the next time this member signs in.</td></tr>
+	<cfelse>
+	<cfloop array="#detailSignInDetails#" index="thisDetail">
+	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+	<tr>
+		<td class="#blockClass#" align="right">#encodeForHtml(thisDetail.label)#:</td>
+		<td class="#blockClass#">#encodeForHtml(thisDetail.value)# <span class="k-form-hint" style="display: inline;">(#encodeForHtml(thisDetail.source)#<cfif isDate(thisDetail.updated)>, #dateFormat(thisDetail.updated, "mmm d")#</cfif>)</span></td>
+	</tr>
+	</cfloop>
+	</cfif>
+	</cfif>
 	<tr class="blockSpacer"><td colspan="2" class="#blockClass#"></td></tr>
 	<cfset blockClass = HtmlUtilsObj.getKendoClass(blockClass)>
 	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>

@@ -332,6 +332,7 @@
 			"name": personName(claims),
 			"picture": isSimpleValue(claims.picture ?: "") ? (claims.picture ?: "") : ""
 		}>
+		<cfset person.details = memberDetailsFromClaims(p.id, claims)>
 		<!--- Some Microsoft work or school accounts have no email claim: their sign-in name is usually their address. It is only
 		used after the emailed link proves it. --->
 		<cfif p.id eq "microsoft" and not len(person.email) and isValid("email", claims.preferred_username ?: "")>
@@ -354,11 +355,43 @@
 		pictureUrl = person.picture,
 		confirmByEmail = not p.trustsVerifiedEmail,
 		returnUrl = attempt.returnUrl,
-		ipAddress = arguments.ipAddress)>
+		ipAddress = arguments.ipAddress,
+		details = person.details ?: {})>
 	<cfset result.success = signedIn.success>
 	<cfset result.pending = signedIn.pending ?: false>
 	<cfset result.message = signedIn.message>
 	<cfreturn result>
+</cffunction>
+
+<cffunction name="memberDetailsFromClaims" access="private" returntype="struct" output="false"
+		hint="Member details from an ID token (2026-11-19, members-only step 2): first and last name, user name, organization (Microsoft's tenant ID, a Google Workspace domain), roles and groups. Lists become comma lists; anything that isn't text or a list of text is left out.">
+	<cfargument name="providerId" type="string" required="true">
+	<cfargument name="claims" type="struct" required="true">
+	<cfset var c = arguments.claims>
+	<cfset var details = {}>
+	<cfset var textOf = function (value) {
+		if (isNull(value)) { return ""; }
+		if (isSimpleValue(value)) { return trim(toString(value)); }
+		if (isArray(value)) { return arrayToList(arrayFilter(value, function (v) { return !isNull(v) && isSimpleValue(v); }), ", "); }
+		return "";
+	}>
+	<cfset details["firstName"] = textOf(c.given_name ?: "")>
+	<cfset details["lastName"] = textOf(c.family_name ?: "")>
+	<cfset details["username"] = textOf(c.preferred_username ?: "")>
+	<cfif arguments.providerId eq "microsoft">
+		<!--- The organization's tenant ID. Personal Microsoft accounts all share one (9188040d-...), so it says "personal account". --->
+		<cfset details["organization"] = textOf(c.tid ?: "") eq "9188040d-6c67-4c5b-b112-36a304b66dad" ? "Personal Microsoft account" : textOf(c.tid ?: "")>
+	<cfelseif arguments.providerId eq "google">
+		<!--- Only Google Workspace accounts have hd, the company's domain, confirmed by Google. --->
+		<cfset details["organization"] = textOf(c.hd ?: "")>
+	</cfif>
+	<!--- Roles: Entra app roles (roles), Keycloak realm roles (realm_access.roles). Groups: Entra and Keycloak (groups). --->
+	<cfset details["roles"] = textOf(c.roles ?: "")>
+	<cfif not len(details["roles"]) and isStruct(c.realm_access ?: "")>
+		<cfset details["roles"] = textOf(c.realm_access.roles ?: "")>
+	</cfif>
+	<cfset details["groups"] = textOf(c.groups ?: "")>
+	<cfreturn details>
 </cffunction>
 
 <!--- ********************************************************************************************************************
@@ -522,6 +555,8 @@
 		<cfset person.name = left(reReplace(trim(isSimpleValue(user.name ?: "") and len(user.name ?: "") ? user.name : (user.login ?: "")), "[
 <>]", "", "all"), 125)>
 		<cfset person.picture = isSimpleValue(user.avatar_url ?: "") ? (user.avatar_url ?: "") : "">
+		<!--- Member details (2026-11-19): their GitHub user name. Organizations and teams need another permission (step 4). --->
+		<cfset person.details = { "username": isSimpleValue(user.login ?: "") ? (user.login ?: "") : "" }>
 		<cfhttp url="https://api.github.com/user/emails" method="get" timeout="10" result="emails" redirect="false">
 			<cfhttpparam type="header" name="Authorization" value="Bearer #arguments.accessToken#">
 			<cfhttpparam type="header" name="Accept" value="application/vnd.github+json">

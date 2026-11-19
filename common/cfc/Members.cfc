@@ -182,6 +182,11 @@
 		<cfset entitySave(entity)>
 	</cftransaction>
 	<cfset startSession(entity)>
+	<!--- Member details (2026-11-19): the emailed link proves the address. --->
+	<cftry>
+		<cfset saveDetails(entity.getMemberId(), "Emailed link", { "email": valueOrEmpty(entity.getEmail()), "emailConfirmed": "yes", "signInMethod": "Emailed link" })>
+		<cfcatch type="any"><cflog file="galaxieMembers" type="warning" text="Member details weren't saved: #cfcatch.message#"></cfcatch>
+	</cftry>
 	<!--- members.js says "You're signed in" on the page the emailed link opens: the Notification Log (2026-11-16). --->
 	<cftry><cfset application.blog.getNotificationLog().addForMember(valueOrEmpty(entity.getName()), valueOrEmpty(entity.getEmail()), { "kind": "signedIn" })><cfcatch type="any"></cfcatch></cftry>
 	<cfif arguments.remember>
@@ -211,6 +216,7 @@
 	<cfargument name="confirmByEmail" type="boolean" required="false" default="false" hint="For a service whose email isn't trusted (Microsoft): the first time, email a one-time link to the address instead of refusing (2026-11-15).">
 	<cfargument name="returnUrl" type="string" required="false" default="" hint="Where the emailed link brings them back to.">
 	<cfargument name="ipAddress" type="string" required="false" default="" hint="For the limit on emailed links.">
+	<cfargument name="details" type="struct" required="false" default="#{}#" hint="What the service said about the person (2026-11-19, member details): firstName, lastName, organization, roles, groups, username. saveDetails keeps only the details it knows.">
 	<!--- Members only: nothing here reads or writes the admin users, roles or sessions. --->
 	<cfset var result = { success: false, pending: false, message: "" }>
 	<cfset var alreadyLinked = false>
@@ -306,6 +312,15 @@
 		<cfset copyAccountPicture(entity.getMemberId(), arguments.pictureUrl, arguments.providerLabel)>
 	</cfif>
 	<cfset startSession(entity)>
+	<!--- Member details (2026-11-19): what the service said this time, so they're never older than the last sign-in. --->
+	<cftry>
+		<cfset local.signInDetails = duplicate(arguments.details)>
+		<cfset local.signInDetails["email"] = valueOrEmpty(entity.getEmail())>
+		<cfset local.signInDetails["emailConfirmed"] = entity.getEmailVerified() eq true ? "yes" : "no">
+		<cfset local.signInDetails["signInMethod"] = arguments.providerLabel>
+		<cfset saveDetails(entity.getMemberId(), arguments.providerLabel, local.signInDetails)>
+		<cfcatch type="any"><cflog file="galaxieMembers" type="warning" text="Member details weren't saved: #cfcatch.message#"></cfcatch>
+	</cftry>
 	<!--- "You're signed in" on the page they come back to (2026-11-16, owner): memberStatus says it once. Not for a device that was
 	kept signed in (readRememberCookie): only when they've just signed in. The emailed link's page says it itself (members.js). --->
 	<cfset session.galaxieMemberWelcome = true>
@@ -532,6 +547,95 @@
 		<cfreturn {}>
 	</cfif>
 	<cfreturn member>
+</cffunction>
+
+<!--- ********************************************************************************************************************
+	Member details (2026-11-19, owner, members-only step 2): one list per member that every sign-in fills in, each detail with where
+	it came from and when. Group rules (step 4) and personal pages (step 6) read from it. Only the details named in detailLabels() are
+	kept; sign-in tokens never are. "Download my data" includes them and deleting the account removes them.
+********************************************************************************************************************* --->
+<cffunction name="detailLabels" access="public" returntype="struct" output="false" hint="The details Galaxie keeps, in order, with their names for people.">
+	<cfreturn [
+		"firstName": "First name",
+		"lastName": "Last name",
+		"email": "Email",
+		"emailConfirmed": "Email confirmed",
+		"signInMethod": "Signed in with",
+		"username": "User name",
+		"organization": "Organization",
+		"roles": "Roles",
+		"groups": "Groups"
+	]>
+</cffunction>
+
+<cffunction name="ensureDetailTable" access="private" returntype="void" output="false" hint="Creates the MemberDetail table the first time it's needed.">
+	<cfset var updater = "">
+	<cfif structKeyExists(variables, "detailTableReady")>
+		<cfreturn>
+	</cfif>
+	<cfset updater = createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".common.cfc.DatabaseUpdater" : "common.cfc.DatabaseUpdater").init(application.rootDirectoryPath, application.blogIniPath)>
+	<cfif not len(application.databaseType ?: "")>
+		<cfset application.databaseType = getProfileString(application.blogIniPath, "default", "databaseType")>
+	</cfif>
+	<cfset updater.createTableIfMissing("MemberDetail", {
+		sqlServer: "CREATE TABLE MemberDetail (MemberDetailId INT IDENTITY(1,1) NOT NULL PRIMARY KEY, BlogRef INT NOT NULL, MemberRef INT NOT NULL, DetailName NVARCHAR(64) NOT NULL, DetailValue NVARCHAR(2000) NULL, Source NVARCHAR(60) NULL, Updated DATETIME NULL)",
+		mySql: "CREATE TABLE MemberDetail (MemberDetailId INT NOT NULL AUTO_INCREMENT PRIMARY KEY, BlogRef INT NOT NULL, MemberRef INT NOT NULL, DetailName VARCHAR(64) NOT NULL, DetailValue VARCHAR(2000) NULL, Source VARCHAR(60) NULL, Updated DATETIME NULL, INDEX (MemberRef)) DEFAULT CHARSET=utf8mb4",
+		postgre: "CREATE TABLE MemberDetail (MemberDetailId SERIAL PRIMARY KEY, BlogRef INT NOT NULL, MemberRef INT NOT NULL, DetailName VARCHAR(64) NOT NULL, DetailValue VARCHAR(2000) NULL, Source VARCHAR(60) NULL, Updated TIMESTAMP NULL)"
+	})>
+	<cfset variables.detailTableReady = true>
+</cffunction>
+
+<cffunction name="saveDetails" access="public" returntype="void" output="false"
+		hint="Keeps what a sign-in said about a member: each known, non-empty detail replaces the one before, with its source and the time. A detail the service didn't send this time stays as it was.">
+	<cfargument name="memberId" type="numeric" required="true">
+	<cfargument name="source" type="string" required="true" hint="Where it came from, eg. Google, Microsoft, Emailed link.">
+	<cfargument name="details" type="struct" required="true">
+	<cfset var labels = detailLabels()>
+	<cfset var name = "">
+	<cfset var value = "">
+	<cfset var params = "">
+	<cfset ensureDetailTable()>
+	<cfloop collection="#labels#" item="name">
+		<cfif structKeyExists(arguments.details, name) and isSimpleValue(arguments.details[name])>
+			<cfset value = trim(reReplace(toString(arguments.details[name]), "[[:cntrl:]]", " ", "all"))>
+			<cfif len(value)>
+				<cfset params = {
+					blogId: { value: application.BlogDbObj.getBlogId(), cfsqltype: "cf_sql_integer" },
+					memberId: { value: arguments.memberId, cfsqltype: "cf_sql_integer" },
+					name: { value: name, cfsqltype: "cf_sql_varchar" },
+					value: { value: left(value, 2000), cfsqltype: "cf_sql_varchar" },
+					source: { value: left(arguments.source, 60), cfsqltype: "cf_sql_varchar" },
+					now: { value: now(), cfsqltype: "cf_sql_timestamp" }
+				}>
+				<cftransaction>
+					<cfset queryExecute("DELETE FROM MemberDetail WHERE BlogRef = :blogId AND MemberRef = :memberId AND DetailName = :name", params)>
+					<cfset queryExecute("INSERT INTO MemberDetail (BlogRef, MemberRef, DetailName, DetailValue, Source, Updated) VALUES (:blogId, :memberId, :name, :value, :source, :now)", params)>
+				</cftransaction>
+			</cfif>
+		</cfif>
+	</cfloop>
+</cffunction>
+
+<cffunction name="getDetails" access="public" returntype="array" output="false"
+		hint="A member's details in the order of detailLabels(): [{ name, label, value, source, updated }]. Empty when there are none yet.">
+	<cfargument name="memberId" type="numeric" required="true">
+	<cfset var labels = detailLabels()>
+	<cfset var rows = "">
+	<cfset var byName = {}>
+	<cfset var name = "">
+	<cfset var details = []>
+	<cfset ensureDetailTable()>
+	<cfset rows = queryExecute("SELECT DetailName, DetailValue, Source, Updated FROM MemberDetail WHERE BlogRef = :blogId AND MemberRef = :memberId",
+		{ blogId: { value: application.BlogDbObj.getBlogId(), cfsqltype: "cf_sql_integer" }, memberId: { value: arguments.memberId, cfsqltype: "cf_sql_integer" } })>
+	<cfloop query="rows">
+		<cfset byName[rows.DetailName] = { value: rows.DetailValue ?: "", source: rows.Source ?: "", updated: rows.Updated }>
+	</cfloop>
+	<cfloop collection="#labels#" item="name">
+		<cfif structKeyExists(byName, name)>
+			<cfset arrayAppend(details, { name: name, label: labels[name], value: byName[name].value, source: byName[name].source, updated: byName[name].updated })>
+		</cfif>
+	</cfloop>
+	<cfreturn details>
 </cffunction>
 
 <cffunction name="getActiveMemberEmails" access="public" returntype="struct" output="false"
@@ -865,8 +969,18 @@
 		},
 		"bookings": [], "signUps": [], "subscriptions": getAccountSubscriptions(arguments.member), "comments": [], "signedInDevices": [], "signIns": [],
 		<!--- The Google, Microsoft... accounts they sign in with (2026-11-15). --->
-		"signsInWith": structKeyExists(arguments.member, "memberId") ? getLinkedAccounts(arguments.member.memberId) : []
+		"signsInWith": structKeyExists(arguments.member, "memberId") ? getLinkedAccounts(arguments.member.memberId) : [],
+		<!--- Member details (2026-11-19): what their sign-ins said about them, with where each came from. --->
+		"details": []
 	}>
+	<cfif structKeyExists(arguments.member, "memberId")>
+		<cftry>
+			<cfloop array="#getDetails(arguments.member.memberId)#" index="local.oneDetail">
+				<cfset arrayAppend(data.details, { "detail": local.oneDetail.label, "value": local.oneDetail.value, "from": local.oneDetail.source, "updated": isDate(local.oneDetail.updated) ? dateTimeFormat(local.oneDetail.updated, "yyyy-mm-dd HH:nn") : "" })>
+			</cfloop>
+			<cfcatch type="any"></cfcatch>
+		</cftry>
+	</cfif>
 	<cfset var rows = "">
 	<cfset var b = {}>
 	<cfset var answers = []>
@@ -1020,6 +1134,8 @@
 		<!--- Their Google, Microsoft... sign-ins (2026-11-14). --->
 		<cfset ensureIdentityTable()>
 		<cfset queryExecute("DELETE FROM MemberIdentity WHERE BlogRef = :blogId AND MemberRef = :memberId", params)>
+		<!--- Member details (2026-11-19). The table may not be there yet on a blog where nobody has signed in since. --->
+		<cftry><cfset queryExecute("DELETE FROM MemberDetail WHERE BlogRef = :blogId AND MemberRef = :memberId", params)><cfcatch type="database"></cfcatch></cftry>
 		<!--- Their comments stay, but no longer show their picture (2026-11-15). --->
 		<cfset ensureCommentMemberTable()>
 		<cfset queryExecute("DELETE FROM CommentMember WHERE BlogRef = :blogId AND MemberRef = :memberId", params)>
