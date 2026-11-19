@@ -1099,12 +1099,15 @@
 			<button type="button" id="twoStepShowOff" class="k-button" style="display: none; margin-left: 10px;">Turn off</button>
 		</td>
 	  </tr>
+	  <!--- Status, recovery codes and remembered devices alternate colors (white first) with a line between them (owner 11-19). --->
+	  <tr class="blockSpacer twoStepOnRow" style="display: none;"><td colspan="2" class="border #twoStepClass#"></td></tr>
 	  <tr class="twoStepOnRow" style="display: none;">
-		<td class="#twoStepClass#" align="right">Recovery codes:</td>
-		<td class="#twoStepClass#"><span id="twoStepRecoveryLeft"></span>
+		<td class="k-alt" align="right">Recovery codes:</td>
+		<td class="k-alt"><span id="twoStepRecoveryLeft"></span>
 			<button type="button" id="twoStepShowNewCodes" class="k-button" style="margin-left: 10px;">Make new recovery codes</button>
 		</td>
 	  </tr>
+	  <tr class="blockSpacer twoStepOnRow" style="display: none;"><td colspan="2" class="border #twoStepClass#"></td></tr>
 	  <tr class="twoStepOnRow" style="display: none;">
 		<td class="#twoStepClass#" align="right">Remembered devices:</td>
 		<td class="#twoStepClass#"><span id="twoStepDevices"></span>
