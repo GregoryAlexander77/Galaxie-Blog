@@ -202,13 +202,13 @@ createAdminInterfaceWindow(127, 'google') opens at a panel: the key is the panel
 	<tr>
 		<td class="#blockClass#" align="right" valign="top"><label for="sioMicrosoftAccounts">Accounts:</label></td>
 		<td class="#blockClass#">
-			<select id="sioMicrosoftAccounts" style="width: 320px;">
+			<select id="sioMicrosoftAccounts" style="width: 100%; max-width: 400px;">
 				<option value="common">Personal, work and school accounts</option>
 				<option value="consumers">Personal accounts only (Outlook, Hotmail)</option>
 				<option value="organizations">Work and school accounts only</option>
 				<option value="one">One organization only</option>
 			</select>
-			<div id="sioMicrosoftTenantRow" style="margin-top: 8px;"><input type="text" id="sioMicrosoftTenant" class="k-textbox" maxlength="100" style="width: 320px;" placeholder="Its domain, eg. uw.edu, or its tenant ID" autocomplete="off"></div>
+			<div id="sioMicrosoftTenantRow" style="margin-top: 8px;"><input type="text" id="sioMicrosoftTenant" class="k-textbox" maxlength="100" style="width: 100%; max-width: 400px;" placeholder="Its domain, eg. uw.edu, or its tenant ID" autocomplete="off"></div>
 		</td>
 	</tr>
 	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
@@ -733,7 +733,7 @@ createAdminInterfaceWindow(127, 'google') opens at a panel: the key is the panel
 				function () {
 					$.each(notOn, function (i, svc) { s.members[svc.key].enabled = true; $("#sio" + svc.name + "Enabled").prop("checked", true); });
 					saveChecked(s);
-				}, null, function () { saveChecked(s); });
+				}, "260px", function () { saveChecked(s); });
 			return;
 		}
 		saveChecked(s);
@@ -823,7 +823,7 @@ createAdminInterfaceWindow(127, 'google') opens at a panel: the key is the panel
 	$("#sioUserAttribute").kendoDropDownList();
 	$("#sioTwoStepRequire").kendoDropDownList();
 	$("#sioTwoStepDays").kendoDropDownList();
-	$("#sioMicrosoftAccounts").kendoDropDownList({ change: showTenant });
+	$("#sioMicrosoftAccounts").kendoDropDownList({ change: showTenant, autoWidth: true });
 	$.each(SERVICES, function (i, svc) { $("#sio" + svc.name + "Enabled").on("change", function () { offNote(svc); }); });
 	$("#sioOidcLabel").on("input", function () { labelHint(); offNote(SERVICES[3]); });
 	$("#sioAddGroup").on("click", function () { addGroupRow("", null); });
