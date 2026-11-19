@@ -108,6 +108,13 @@
 			<cfset arrayAppend(buttons, { "id": id, "label": getProvider(id).label, "startUrl": application.baseUrl & "/signin/" & id & "/?start=1" })>
 		</cfif>
 	</cfloop>
+	<!--- Windows, for people in the domain (2026-11-19, members-only step 5): IIS signs them in, so it's a plain link. --->
+	<cftry>
+		<cfif createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".common.cfc.WindowsSignIn" : "common.cfc.WindowsSignIn").init(signInService()).isMembersOn()>
+			<cfset arrayAppend(buttons, { "id": "windows", "label": "Windows", "startUrl": application.baseUrl & "/signin/windows/member.cfm?start=1" })>
+		</cfif>
+		<cfcatch type="any"></cfcatch>
+	</cftry>
 	<cfreturn buttons>
 </cffunction>
 

@@ -404,6 +404,19 @@ createAdminInterfaceWindow(127, 'google') opens at a panel: the key is the panel
 		<td class="#blockClass#" align="right"></td>
 		<td class="#blockClass#"><input type="checkbox" id="sioGuest" class="k-checkbox"> <label for="sioGuest">Let anyone in the domain sign in as a Guest, even when none of their groups is mapped</label></td>
 	</tr>
+	<!--- Domain users as members, and intranet mode (2026-11-19, members-only step 5): WindowsSignIn.cfc signInMember, Application.cfc intranetGate. --->
+	<tr class="blockSpacer sioDirectoryOnly"><td colspan="2" class="border #blockClass#"></td></tr>
+	<tr class="sioDirectoryOnly">
+		<td class="#blockClass#" align="right"><label for="sioMembers">Readers:</label></td>
+		<td class="#blockClass#"><input type="checkbox" id="sioMembers" class="k-checkbox"> <label for="sioMembers">Let people in the domain sign in to the site as members, to read what's for members</label>
+			<div class="k-form-hint" style="display: block;">They never get the administrative site. Their directory groups, department, job title and office become member details, so <a href="javascript:createAdminInterfaceWindow(132);">Member Groups</a> rules can use them (eg. Groups includes HR-Staff). Needs member accounts turned on in Blog Options.</div></td>
+	</tr>
+	<tr class="blockSpacer sioDirectoryOnly"><td colspan="2" class="border #blockClass#"></td></tr>
+	<tr class="sioDirectoryOnly">
+		<td class="#blockClass#" align="right"><label for="sioIntranet">Intranet:</label></td>
+		<td class="#blockClass#"><input type="checkbox" id="sioIntranet" class="k-checkbox"> <label for="sioIntranet">The whole site is only for people who are signed in</label>
+			<div class="k-form-hint" style="display: block;">Visitors are sent to Windows sign-in, which signs in people on a PC in the domain without asking, then back to the page they wanted. Feeds and pages are closed to everyone else. Your own sign-in to the administrative site still works. Needs Readers above.</div></td>
+	</tr>
 	<tr class="blockSpacer"><td colspan="2" class="#blockClass#"></td></tr>
 	</tbody>
 
@@ -584,6 +597,8 @@ createAdminInterfaceWindow(127, 'google') opens at a panel: the key is the panel
 			$("#sioEnabled").prop("checked", !!d.windowsEnabled);
 			$("#sioDomain").val(d.windowsDomain || "");
 			$("#sioGuest").prop("checked", !!d.windowsAllowGuest);
+			$("#sioMembers").prop("checked", !!d.windowsMembers);
+			$("#sioIntranet").prop("checked", !!d.windowsIntranet);
 			$(d.windowsMode === "directory" ? "#sioModeDirectory" : "#sioModeSimple").prop("checked", true);
 			$("#sioRequests").prop("checked", !!d.windowsAllowRequests);
 			showMode();
@@ -644,7 +659,7 @@ createAdminInterfaceWindow(127, 'google') opens at a panel: the key is the panel
 			if (name && roleId) { groupRoles.push({ groupName: name, roleId: parseInt(roleId, 10) }); }
 		});
 		return {
-			windowsEnabled: $("#sioEnabled").is(":checked"), windowsDomain: $.trim($("#sioDomain").val()), windowsAllowGuest: $("#sioGuest").is(":checked"),
+			windowsEnabled: $("#sioEnabled").is(":checked"), windowsDomain: $.trim($("#sioDomain").val()), windowsAllowGuest: $("#sioGuest").is(":checked"), windowsMembers: $("#sioMembers").is(":checked"), windowsIntranet: $("#sioIntranet").is(":checked"),
 			windowsMode: mode(), windowsAllowRequests: $("#sioRequests").is(":checked"),
 			ldapServer: $.trim($("#sioServer").val()), ldapPort: $.trim($("#sioPort").val()), ldapSecure: $("#sioSecure").is(":checked"),
 			ldapBaseDn: $.trim($("#sioBaseDn").val()), ldapGroupBaseDn: $.trim($("#sioGroupBaseDn").val()),

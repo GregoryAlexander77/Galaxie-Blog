@@ -60,6 +60,8 @@
 			"windowsMode": getMode(),
 			"windowsAllowRequests": variables.signIn.getSetting("windowsAllowRequests", "0") eq "1",
 			"windowsAllowGuest": variables.signIn.getSetting("windowsAllowGuest", "0") eq "1",
+			"windowsMembers": variables.signIn.getSetting("windowsMembers", "0") eq "1",
+			"windowsIntranet": variables.signIn.getSetting("windowsIntranet", "0") eq "1",
 			"ldapServer": variables.signIn.getSetting("ldapServer"),
 			"ldapPort": variables.signIn.getSetting("ldapPort", "636"),
 			"ldapSecure": variables.signIn.getSetting("ldapSecure", "1") eq "1",
@@ -84,7 +86,7 @@
 		<cfif structKeyExists(s, "windowsMode") and (s.windowsMode eq "simple" or s.windowsMode eq "directory")>
 			<cfset variables.signIn.setSetting("windowsMode", s.windowsMode)>
 		</cfif>
-		<cfloop list="windowsEnabled,windowsAllowRequests,windowsAllowGuest,ldapSecure" index="name">
+		<cfloop list="windowsEnabled,windowsAllowRequests,windowsAllowGuest,windowsMembers,windowsIntranet,ldapSecure" index="name">
 			<cfif structKeyExists(s, name)>
 				<cfset variables.signIn.setSetting(name, (isBoolean(s[name]) and s[name]) ? "1" : "0")>
 			</cfif>
@@ -151,7 +153,7 @@
 
 	<cffunction name="lookupUser" access="public" returntype="struct" output="false" hint="Finds a user name in the directory. Returns { found, message, dn, fullName, firstName, lastName, email, groups (DNs) }.">
 		<cfargument name="userName" type="string" required="true">
-		<cfset var result = { "found": false, "message": "", "dn": "", "fullName": "", "firstName": "", "lastName": "", "email": "", "groups": [] }>
+		<cfset var result = { "found": false, "message": "", "dn": "", "fullName": "", "firstName": "", "lastName": "", "email": "", "groups": [], "department": "", "title": "", "office": "" }>
 		<cfset var attribute = variables.signIn.getSetting("ldapUserAttribute", "sAMAccountName")>
 		<cfset var entry = "">
 		<cfif not len(trim(arguments.userName))>
@@ -164,7 +166,7 @@
 			<cfreturn result>
 		</cfif>
 		<cftry>
-			<cfset entry = runQuery(variables.signIn.getSetting("ldapBaseDn"), "(" & attribute & "=" & escapeFilterValue(trim(arguments.userName)) & ")", "dn,cn,displayName,givenName,sn,mail,memberOf")>
+			<cfset entry = runQuery(variables.signIn.getSetting("ldapBaseDn"), "(" & attribute & "=" & escapeFilterValue(trim(arguments.userName)) & ")", "dn,cn,displayName,givenName,sn,mail,memberOf,department,title,physicalDeliveryOfficeName")>
 			<cfcatch type="any">
 				<cfset result.message = "The directory couldn't be reached or refused the search: " & cfcatch.message>
 				<cfreturn result>
@@ -180,6 +182,10 @@
 		<cfset result.lastName = listFirst(entry.sn ?: "", "|")>
 		<cfset result.fullName = len(entry.displayName ?: "") ? listFirst(entry.displayName, "|") : listFirst(entry.cn ?: "", "|")>
 		<cfset result.email = listFirst(entry.mail ?: "", "|")>
+		<!--- Member details for group rules (2026-11-19, members-only step 5). --->
+		<cfset result.department = listFirst(entry.department ?: "", "|")>
+		<cfset result.title = listFirst(entry.title ?: "", "|")>
+		<cfset result.office = listFirst(entry.physicalDeliveryOfficeName ?: "", "|")>
 		<!--- Both ways, combined: memberOf where the directory fills it in (Active Directory always does; OpenLDAP only with
 		its overlay, and then only for some group types), plus a search of the groups that list the person. --->
 		<cfset result.groups = len(entry.memberOf ?: "") ? listToArray(entry.memberOf, "|") : []>
@@ -284,6 +290,92 @@
 		<cfset application.blog.saveAdminLog(userId, arguments.ipAddress, arguments.httpUserAgent)>
 		<cfset variables.signIn.startSession(user.getUserName(), variables.provider)>
 		<cfset result.success = true>
+		<cfreturn result>
+	</cffunction>
+
+	<!--- ****************************************************************************************************************
+		Domain users as members (2026-11-19, owner, members-only step 5): readers on the site, never admin users. Their directory
+		groups (by name), department, job title and office become member details, so group rules can use them. Needs the
+		directory settings (LDAP or Active Directory) for their email address and groups, and member accounts turned on.
+	***************************************************************************************************************** --->
+	<cffunction name="isMembersOn" access="public" returntype="boolean" output="false" hint="Whether people in the domain can sign in to the site as members.">
+		<cfreturn isEnabled() and getMode() eq "directory" and variables.signIn.getSetting("windowsMembers", "0") eq "1">
+	</cffunction>
+
+	<cffunction name="isIntranet" access="public" returntype="boolean" output="false" hint="Whether the whole site is only for signed-in people (Application.cfc intranetGate).">
+		<cfreturn isMembersOn() and variables.signIn.getSetting("windowsIntranet", "0") eq "1">
+	</cffunction>
+
+	<cffunction name="groupNames" access="public" returntype="string" output="false" hint="Directory groups by name: CN=HR-Staff,OU=Groups,... becomes HR-Staff. A comma list.">
+		<cfargument name="groups" type="array" required="true">
+		<cfset var names = []>
+		<cfset var dn = "">
+		<cfset var cn = "">
+		<cfloop array="#arguments.groups#" index="dn">
+			<cfset cn = reReplaceNoCase(listFirst(dn, ","), "^\s*cn=", "")>
+			<cfif len(trim(cn)) and not arrayFindNoCase(names, trim(cn))><cfset arrayAppend(names, trim(cn))></cfif>
+		</cfloop>
+		<cfreturn arrayToList(names, ", ")>
+	</cffunction>
+
+	<cffunction name="signInMember" access="public" returntype="struct" output="false"
+			hint="Signs in someone IIS signed in with their Windows account as a member of the site (a reader). Returns { success, message }.">
+		<cfargument name="rawName" type="string" required="true">
+		<cfargument name="ipAddress" type="string" required="false" default="">
+		<cfargument name="httpUserAgent" type="string" required="false" default="">
+		<cfset var result = { "success": false, "message": "" }>
+		<cfset var name = parseWindowsName(arguments.rawName)>
+		<cfset var person = "">
+		<cfset var email = "">
+		<cfset var signedIn = "">
+		<cfif not isMembersOn()>
+			<cfset result.message = "Signing in to the site with Windows isn't turned on.">
+			<cfreturn result>
+		</cfif>
+		<cfif not structKeyExists(application, "members") or not application.members.isEnabled()>
+			<cfset result.message = "Member accounts aren't turned on for this site.">
+			<cfreturn result>
+		</cfif>
+		<cfif not len(name.user)>
+			<cfset result.message = "The web server didn't pass on a Windows account. Windows Authentication may not be turned on for this folder.">
+			<cfreturn result>
+		</cfif>
+		<cfif not domainMatches(name.domain)>
+			<cfset result.message = "Your Windows account (" & name.domain & ") isn't in the domain this site is set up for.">
+			<cfreturn result>
+		</cfif>
+		<cfset person = lookupUser(name.user)>
+		<cfif not person.found>
+			<cfset result.message = find("The directory couldn't be reached", person.message) eq 1 ? "The directory couldn't be reached. Please try again later, or ask the site's administrator." : person.message>
+			<cfreturn result>
+		</cfif>
+		<!--- The directory's email address, which the domain vouches for. Without one, the account's own address when the domain is a
+		DNS name (jsmith@corp.example.com); a member can't be made without an address. --->
+		<cfset email = trim(person.email)>
+		<cfif not isValid("email", email) and find(".", variables.signIn.getSetting("windowsDomain")) and isValid("email", name.user & "@" & lCase(variables.signIn.getSetting("windowsDomain")))>
+			<cfset email = name.user & "@" & lCase(variables.signIn.getSetting("windowsDomain"))>
+		</cfif>
+		<cfif not isValid("email", email)>
+			<cfset result.message = "Your directory entry has no email address, so you can't be signed in to the site. Please ask the site's administrator.">
+			<cfreturn result>
+		</cfif>
+		<cfset signedIn = application.members.signInWithAccount(
+			provider = "windows",
+			providerLabel = "Windows",
+			subject = subjectFor(name.user),
+			email = email,
+			emailVerified = true,
+			name = person.fullName,
+			remember = false,
+			userAgent = arguments.httpUserAgent,
+			ipAddress = arguments.ipAddress,
+			details = {
+				"firstName": person.firstName, "lastName": person.lastName, "username": name.user,
+				"organization": variables.signIn.getSetting("windowsDomain"), "groups": groupNames(person.groups),
+				"department": person.department, "jobTitle": person.title, "office": person.office
+			})>
+		<cfset result.success = signedIn.success>
+		<cfset result.message = signedIn.message>
 		<cfreturn result>
 	</cffunction>
 

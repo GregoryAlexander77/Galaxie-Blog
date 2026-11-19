@@ -308,6 +308,34 @@
 	blog in the PostOldUrl table (common/cfc/BlogPackage.cfc saveOldUrls); a visit to that address gets a 301 to the post's address
 	here, so old links and search results keep working. The addresses are read once into application.galaxieOldUrls (an import
 	clears it); a blog that never imported any has an empty list and nothing more is done. Only GET and HEAD, never the admin. --->
+	<cffunction name="intranetGate" access="private" returntype="void" output="false"
+			hint="Intranet mode (2026-11-19, owner, members-only step 5; Sign-in Options, Windows): a visitor who isn't signed in as a member or an admin user is sent to Windows sign-in, which IIS answers without asking on a PC in the domain, and comes back to the page they asked for. The admin site, the sign-in pages, the scheduled services and the components stay reachable: they do their own checks.">
+		<cfset var path = "">
+		<cfset var base = application.baseUrl ?: "">
+		<cftry>
+			<cfif not structKeyExists(application, "signIn") or application.signIn.getSetting("windowsIntranet", "0") neq "1">
+				<cfreturn>
+			</cfif>
+			<cfif not createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".common.cfc.WindowsSignIn" : "common.cfc.WindowsSignIn").init(application.signIn).isIntranet()>
+				<cfreturn>
+			</cfif>
+			<cfset path = cgi.script_name>
+			<cfif len(base) and left(path, len(base)) eq base><cfset path = mid(path, len(base) + 1, len(path))></cfif>
+			<cfloop list="/admin/,/signin/,/common/services/,/common/cfc/,/installer/" index="local.open">
+				<cfif left(path, len(local.open)) eq local.open><cfreturn></cfif>
+			</cfloop>
+			<cfif structKeyExists(session, "loggedIn") and isBoolean(session.loggedIn) and session.loggedIn><cfreturn></cfif>
+			<cfif structKeyExists(application, "members") and not structIsEmpty(application.members.getCurrentMember())><cfreturn></cfif>
+			<cfcatch type="any">
+				<!--- Anything unexpected while checking: let the page decide (members-only posts still check for themselves). --->
+				<cfreturn>
+			</cfcatch>
+		</cftry>
+		<!--- Back to the very page: a post's address goes on after index.cfm (path_info), which IIS sometimes repeats in full. --->
+		<cfset local.back = cgi.script_name & ((len(cgi.path_info) and cgi.path_info neq cgi.script_name) ? cgi.path_info : "") & (len(cgi.query_string) ? "?" & cgi.query_string : "")>
+		<cflocation url="#base#/signin/windows/member.cfm?returnUrl=#encodeForUrl(local.back)#" addToken="false">
+	</cffunction>
+
 	<cffunction name="moveOldAddress" access="private" returntype="void" output="false">
 		<cfset var q = "">
 		<cfset var requestUri = "">
@@ -1117,6 +1145,9 @@
 
 		<!--- A post's address on the blog it was imported from (WordPress and others) sends visitors to its new address. --->
 		<cfset moveOldAddress()>
+
+		<!--- Intranet mode (2026-11-19, members-only step 5): the whole site only for signed-in people. --->
+		<cfset intranetGate()>
 
 		<!--- Closing half of the pair at the top of this function - restore normal output before the real
 		(non-admin) page template takes over, which relies on plain HTML output throughout. --->
