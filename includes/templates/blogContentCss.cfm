@@ -611,6 +611,33 @@
 		  p.cardBylineWithPicture .authorBy, p.cardBylineWithPicture .cardBylineDot { display: inline; }
 		}
 
+		/* A post card's author at the bottom (2026-11-19, owner, like the Ortus blog): a short line, then a bigger picture with the name
+		and the date under it. Renderer.cfc renderCardFooter. Phones keep the picture here: there's room for it at the bottom. */
+		.cardFooter { padding: 0 16px 14px; margin-top: auto; }
+		.cardFooter hr.cardFooterLine { margin: 4px 0 12px; }
+		.cardFooter p.cardByline { margin: 0 !important; font-size: 14px !important; opacity: 1 !important; }
+		.cardFooter img.authorPicture.authorPictureCard { width: 40px; height: 40px; margin: 0 12px 0 0; }
+		.cardFooter .cardBylineName { font-size: 15px; }
+		.cardFooter .cardBylineText time { font-size: 13px; opacity: .75; }
+		@media (max-width: 767px) {
+		  .cardFooter a.authorPictureLink, .cardFooter img.authorPicture { display: inline-block; }
+		  .cardFooter p.cardBylineWithPicture, .cardFooter p.cardBylineWithPicture .cardBylineText { display: flex; }
+		  .cardFooter p.cardBylineWithPicture .authorBy, .cardFooter p.cardBylineWithPicture .cardBylineDot { display: none; }
+		}
+		/* The whole card opens the post, and it rises and grows a little under the mouse (2026-11-19, owner). Only where there's a
+		mouse; with reduced motion asked for, just the shadow. The Popular strip only rises: it scrolls sideways, so growing would be cut off. */
+		.k-card.galaxieCard { position: relative; transition: transform .25s ease, box-shadow .25s ease; }
+		@media (hover: hover) {
+		  .k-card.galaxieCard { cursor: pointer; }
+		  .k-card.galaxieCard:hover { transform: translateY(-6px) scale(1.03); box-shadow: 0 12px 28px rgba(0, 0, 0, .22); z-index: 2; }
+		  .k-card-deck-scrollwrap .k-card.galaxieCard:hover { transform: translateY(-4px); }
+		}
+		@media (prefers-reduced-motion: reduce) {
+		  .k-card.galaxieCard, .k-card.galaxieCard:hover { transform: none !important; transition: box-shadow .25s ease; }
+		}
+		/* Room above and below the Popular strip's cards for the rise and the shadow. The deck has a -20px bottom margin (it hides the sideways scroll bar), so 28px leaves about 8px below the cards. */
+		.k-card-deck-scrollwrap .k-card-deck { padding-top: 8px; padding-bottom: 28px; }
+
 		.blogPost p.postAuthor {
 		  <!--- background: transparent url(images/post-info.png) no-repeat left top; --->
 		  margin: 0 0 0 <cfif session.isMobile>43<cfelse>0</cfif>px;

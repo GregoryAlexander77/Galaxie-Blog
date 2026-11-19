@@ -135,16 +135,18 @@
 							
 						</cfsilent>
 							<!--- Note: this is using the k-card-deck image --->
-							<div class="k-card k-card-type-rich<cfif promotedPost>highlightedWidget</cfif>" style="width: <cfoutput>#popularPostCardWidthStyle#</cfoutput>;">
+							<cfset cardFooterHtml = RendererObj.renderCardFooter(RendererObj.renderCardByline(getPosts[i]))>
+							<div class="k-card k-card-type-rich galaxieCard<cfif promotedPost> highlightedWidget</cfif>" style="width: <cfoutput>#popularPostCardWidthStyle#</cfoutput>;"<cfoutput>#RendererObj.cardClickAttributes(postUrl)#</cfoutput>>
 								<a href="<cfoutput>#postUrl#</cfoutput>"><cfif cardEventOverlay><div class="galaxieEventOnPicture"></cfif><cfif len(cardMediaHtml)><cfoutput>#cardMediaHtml#</cfoutput><cfelseif not suppressCardImage><div class="img-hover-zoom img-hover-brightzoom"><img class="fade lazied shown k-card-scroll-image" data-type="image" data-src="<cfoutput>#cardImage#</cfoutput>" alt="<cfoutput>#title#</cfoutput>" data-lazied="IMG" src="<cfoutput>#cardImage#</cfoutput>"></div></cfif><cfif cardEventOverlay><cfoutput>#application.events.renderSheetOverlayHtml(cardEvent)#</cfoutput></div></cfif></a>
 								<div class="k-card-body">
 									<!-- The font should be 14pt for this compact widget. No extra margins are necessary for the popular posts -->
 									<h2 class="k-card-title" style="font-size: 14pt;"><cfif promotedPost>&nbsp;<i class="fa fa-bullhorn" aria-hidden="true" title="Announcement"></i>&nbsp;&nbsp;</cfif><a href="<cfoutput>#postUrl#</cfoutput>" aria-label="<cfoutput>#title#</cfoutput>"><cfoutput>#title#</cfoutput></a></h4>
-									<!--- Author and published date (2026-11-01, owner), Renderer.cfc renderCardByline. --->
-									<cfoutput>#RendererObj.renderCardByline(getPosts[i])#</cfoutput>
+									<!--- The author and date are at the bottom of the card now (2026-11-19, owner): cardFooterHtml below. --->
 									<cfif not structIsEmpty(cardEvent)><cfoutput>#application.events.renderCardStripHtml(ev=cardEvent, compact=true, hasTile=cardEventTile or cardEventOverlay)#</cfoutput></cfif>
 								</div>
-							<cfif postScrollWidgetType eq 'popularPosts'><!--- Only show the read more button for popular posts. --->
+							<cfif len(cardFooterHtml)>
+								<cfoutput>#cardFooterHtml#</cfoutput>
+							<cfelseif postScrollWidgetType eq 'popularPosts'><!--- Only show the read more button for popular posts. --->
 								<div class="k-card-actions k-card-actions-stretched k-card-actions-vertical">
 									<span class="k-card-action">
 										<span class="k-button k-primary" onClick="window.open('<cfoutput>#postUrl#</cfoutput>', '_self')">Read More...</span>

@@ -1292,7 +1292,7 @@
 			<cfset arrayAppend(parts, '<a href="' & encodeForHtmlAttribute(application.blog.makeUserLink(fullName)) & '" class="k-content">' & encodeForHtml(shownName) & '</a>')>
 		</cfif>
 		<cfif not isPage and isDate(posted)>
-			<cfset arrayAppend(parts, '<time datetime="' & dateFormat(posted, "yyyy-mm-dd") & '">' & dateFormat(posted, "mmm d, yyyy") & '</time>')>
+			<cfset arrayAppend(parts, '<time datetime="' & dateFormat(posted, "yyyy-mm-dd") & '">' & dateFormat(posted, "mmmm d, yyyy") & '</time>')>
 		</cfif>
 		<cfif not arrayLen(parts)><cfreturn ""></cfif>
 		<!--- With the picture (11-07, owner: "I would rather control the wrap"): the name and the date stacked beside it, two lines that
@@ -1304,6 +1304,20 @@
 				& (arrayLen(parts) gt 1 ? '<span class="cardBylineDot"> &middot; </span>' & parts[2] : '') & '</span></p>'>
 		</cfif>
 		<cfreturn '<p class="cardByline" style="margin: 0 0 8px; font-size: 13px; opacity: .8;">' & (len(fullName) ? 'by ' : '') & arrayToList(parts, " &middot; ") & '</p>'>
+	</cffunction>
+
+	<cffunction name="renderCardFooter" access="public" output="false" returntype="string"
+			hint="The bottom of a post card (2026-11-19, owner, like the Ortus blog): a short line, then the author's picture with the name and the date under it. Takes renderCardByline's html; empty (a page, or no author and no date) gives nothing, and the card keeps its button.">
+		<cfargument name="bylineHtml" type="string" required="true">
+		<cfif not len(trim(arguments.bylineHtml))><cfreturn ""></cfif>
+		<cfreturn '<div class="cardFooter"><hr class="k-card-separator cardFooterLine" />' & arguments.bylineHtml & '</div>'>
+	</cffunction>
+
+	<cffunction name="cardClickAttributes" access="public" output="false" returntype="string"
+			hint="The whole card opens the post (2026-11-19, owner): the attributes for a .k-card. A click on a link, a button, a video, a map or a carousel's controls inside the card still does its own thing.">
+		<cfargument name="url" type="string" required="true">
+		<cfif not len(arguments.url)><cfreturn ""></cfif>
+		<cfreturn ' data-href="' & encodeForHtmlAttribute(arguments.url) & '" onclick="if (!event.target.closest(''a, button, input, select, textarea, label, iframe, video, .k-button, .swiper-button-next, .swiper-button-prev, .swiper-pagination'')) { window.location.href = this.getAttribute(''data-href''); }"'>
 	</cffunction>
 
 	<cffunction name="renderCardMedia" access="public" output="false" returntype="struct"
