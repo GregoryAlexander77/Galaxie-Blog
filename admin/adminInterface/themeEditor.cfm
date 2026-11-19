@@ -105,8 +105,6 @@ owner sees is exactly what visitors will see once saved. The old screen (window 
 		<button type="button" class="k-button themeEditorTab" data-view="branding">Branding</button>
 		<button type="button" class="k-button themeEditorTab" data-view="content">Content</button>
 		<button type="button" class="k-button themeEditorTab" data-view="code">Custom code</button>
-		<span style="flex: 1 1 auto;"></span>
-		<a href="##" id="themeEditorClassic" title="Every setting, in the old Themes screen">All settings (classic screen)</a>
 	</div>
 
 	<!--- Themes --->
@@ -247,7 +245,6 @@ $(function () {
 		if (name === "customize" && !current) { startCustomize((inUse() || THEMES[0]).ThemeId); }
 	}
 	$(".themeEditorTab").on("click", function () { showView($(this).data("view")); });
-	$("#themeEditorClassic").on("click", function (e) { e.preventDefault(); createAdminInterfaceWindow(29); });
 
 	// ---------- Themes ----------
 	function drawGallery() {
