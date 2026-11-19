@@ -91,7 +91,7 @@
 		//**************************************************************************************************************
 		</cfsilent>
 		<cfif isDefined("URL.confirmSubscription") and isDefined("URL.token")>
-		confirmSubscription('<cfoutput>#URL.token#</cfoutput>');
+		confirmSubscription('<cfoutput>#encodeForJavaScript(URL.token)#</cfoutput>');
 		</cfif>
 		<cfsilent>
 		//**************************************************************************************************************
@@ -99,7 +99,6 @@
 		//**************************************************************************************************************
 		<cfif isDefined("URL.unsubscribe")>
 			<cfset openUnsubscribeForm = true>
-			// alert(<cfoutput>#URL.email#</cfoutput>)
 		<cfelse>
 			<cfset openUnsubscribeForm = false>
 		</cfif>
@@ -2143,7 +2142,7 @@
 				if (response['button'] == 'Yes'){// remember that js is case sensitive.
 					
 					// Get the token via the URL.
-					var token = <cfoutput>'#url.token#'</cfoutput>;
+					var token = <cfoutput>'#encodeForJavaScript(URL.token ?: "")#'</cfoutput>;
 					
 					// Submit form via AJAX.
 					$.ajax({
@@ -2202,9 +2201,9 @@
 				if (response['button'] == 'Yes'){// remember that js is case sensitive.
 					
 					// Get the email address and token via the URL.
-					var email = <cfoutput>'#url.email#'</cfoutput>;
-					var token = <cfoutput>'#url.token#'</cfoutput>;
-					<cfif isDefined("URL.commentId")>commentId: <cfoutput>#URL.commentId#</cfoutput></cfif>;
+					var email = <cfoutput>'#encodeForJavaScript(URL.email ?: "")#'</cfoutput>;
+					var token = <cfoutput>'#encodeForJavaScript(URL.token ?: "")#'</cfoutput>;
+					<cfif isDefined("URL.commentId")>commentId: <cfoutput>#val(URL.commentId)#</cfoutput></cfif>;
 					// alert(email);
 					
 					// Submit form via AJAX.
