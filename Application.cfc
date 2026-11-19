@@ -883,6 +883,8 @@
 			<cfset application.databaseUpdater.ensureColumns("BookingType", [ { name: "MemberGroupAccess", length: 50 } ])>
 			<!--- And a product (step 8). --->
 			<cfset application.databaseUpdater.ensureColumns("Product", [ { name: "MemberGroupAccess", length: 50 } ])>
+			<!--- And a form that needs a sign-in (2026-11-19). --->
+			<cfset application.databaseUpdater.ensureColumns("WebForm", [ { name: "SendAccess", length: 20 } ])>
 			<cfcatch type="any"></cfcatch>
 		</cftry>
 		<cfset application.signIn = createObject("component", application.signInComponentPath).init()>

@@ -17,7 +17,7 @@ the submissions already received - stay matched to it when the label changes. --
 		webFormId: 0, title: webFormStarter.title, alias: "", description: webFormStarter.description, buttonLabel: webFormStarter.buttonLabel,
 		confirmationMessage: webFormStarter.confirmationMessage, confirmationUrl: "", notifyEmails: "",
 		offerSubscribe: webFormStarter.offerSubscribe, requireCaptcha: application.useCaptcha, active: true,
-		publicList: webFormStarter.publicList, showOnMode: webFormStarter.showOnMode, showOnPosts: [],
+		publicList: webFormStarter.publicList, showOnMode: webFormStarter.showOnMode, sendAccess: "", showOnPosts: [],
 		fields: webFormStarter.fields
 	}>
 	<!--- A new form built from the Insert Form window (86) starts with the title typed in its search (otherArgs), whichever template is picked. --->
@@ -315,6 +315,7 @@ the submissions already received - stay matched to it when the label changes. --
 				requireCaptcha: $("#webFormRequireCaptcha").is(":checked"),
 				active: $("#webFormActive").is(":checked"),
 				publicList: $("#webFormPublicList").is(":checked"),
+				sendAccess: $("#webFormSendAccess").is(":checked") ? "members" : "",
 				showOnPostIds: $("#webFormShowOn").data("kendoMultiSelect").value(),
 				showOnMode: $("#webFormShowOnMode").data("kendoDropDownList").value(),
 				fields: fields
@@ -465,6 +466,14 @@ the submissions already received - stay matched to it when the label changes. --
 	<tr>
 		<td class="#blockClass#" align="right"><label for="webFormPublicList">Show sign-ups publicly:</label></td>
 		<td class="#blockClass#"><input type="checkbox" class="k-checkbox" id="webFormPublicList"<cfif webForm.publicList> checked</cfif>></td>
+	</tr>
+	<!--- Who can send it (2026-11-19, owner, for petitions). --->
+	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+	<tr><td colspan="2" class="#blockClass#">On: people sign in before they can send it, with their email address or an account like Google or Microsoft (no password), and their account's email address is used. With "Show sign-ups publicly" on, each person can send it only once, and the list says everyone signed in.<cfif not (structKeyExists(application, "members") and application.members.isEnabled())> <b>Member accounts are off on this blog, so a form with this on isn't shown.</b></cfif></td></tr>
+	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+	<tr>
+		<td class="#blockClass#" align="right"><label for="webFormSendAccess">Only signed-in people can send it:</label></td>
+		<td class="#blockClass#"><input type="checkbox" class="k-checkbox" id="webFormSendAccess"<cfif (webForm.sendAccess ?: "") eq "members"> checked</cfif>></td>
 	</tr>
 	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
 	<tr><td colspan="2" class="#blockClass#">The posts and pages this form appears on, below their text. Type to search; if the page doesn't exist yet, you can create it here as a draft. You can also place the form anywhere in a post with the editor's Insert &gt; Form.</td></tr>
