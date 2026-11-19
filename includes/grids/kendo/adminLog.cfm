@@ -14,7 +14,7 @@
 <head><cfoutput>
 	<script type="text/javascript" src="#application.baseUrl#/common/libs/dayjs/dayjs.min.js"></script>
 	</cfoutput>
-	<p>All columns are sortable and searchable/filterable. Note: to conserve resources, this query only returns the last 10000 rows of data. However, all of the data inside the retention period specified in the blog options interface is intact in the AdminLog table in the database if you need to perform further manual analysis.</p>
+	<p>Every sign-in to the admin site, newest first: who signed in, from which IP address and browser, and when. They're kept for as long as Blog Options &gt; Logging says (one year unless you change it); this window shows the newest 10,000, and the rest are still in the database. All columns can be sorted and filtered.</p>
 </head>
 
 <body>

@@ -28,7 +28,7 @@ The arguments are: createAdminInterfaceWindow(62[,ipAddressId]) (createAdminInte
 	</cfoutput><!--- Font Awesome: the admin page already loads 6.7.2 (head.cfm), and 6 still answers to the 4.x name "FontAwesome" used by the buttons below, so the old 4.7 link from stackpath.bootstrapcdn.com is gone (2026-11-11). --->
 	
 	<cfif len(pageTitle)><h2><cfoutput>#pageTitle#</cfoutput></h2></cfif>
-	<p>All columns are sortable and most are searchable. To search, enter the search term on top of the column and click the search link at the right of the page. You can also remove votes by clicking the edit icon, selecting the vote that you wish to remove, and click on the update checkmark on the right of the page.</p>
+	<p>Every like and dislike visitors gave your posts, newest first, with the post and the visitor's IP address. To remove a vote you don't trust, such as a run of them from one IP address, click the edit icon on its row, select the vote and click the checkmark on the right. To search, type above a column and press the search button on the right.</p>
 	
 	<style>
 		body {

@@ -11,7 +11,7 @@
 	<script type="text/javascript" src="#application.baseUrl#/common/libs/dayjs/dayjs.min.js"></script>
 	</cfoutput><!--- Font Awesome: the admin page already loads 6.7.2 (head.cfm), and 6 still answers to the 4.x name "FontAwesome" used by the buttons below, so the old 4.7 link from stackpath.bootstrapcdn.com is gone (2026-11-11). --->
 	
-	<p>All columns are sortable and searchable. To search, enter the search term on top of the column and click the search link at the right of the page.</p>
+	<p>Every time <cfoutput>#encodeForHTML(URL.optArgs)#</cfoutput> signed in to the admin site, newest first, with the IP address and browser. To search, type above a column and press the search button on the right.</p>
 	
 	<style>
 		body {

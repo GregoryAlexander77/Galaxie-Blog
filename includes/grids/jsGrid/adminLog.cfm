@@ -12,7 +12,7 @@
 	<script type="text/javascript" src="#application.baseUrl#/common/libs/dayjs/dayjs.min.js"></script>
 	</cfoutput><!--- Font Awesome: the admin page already loads 6.7.2 (head.cfm), and 6 still answers to the 4.x name "FontAwesome" used by the buttons below, so the old 4.7 link from stackpath.bootstrapcdn.com is gone (2026-11-11). --->
 	
-	<p>All columns are sortable and searchable. To search, enter the search term on top of the column and click the search link at the right of the page. Note: to conserve resources, this query only returns the last 10000 rows of data. However, all of data inside the retention period specified in the blog options interface is intact in the AdminLog table in the database if you need to perform further manual analsis.</p>
+	<p>Every sign-in to the admin site, newest first: who signed in, from which IP address and browser, and when. They're kept for as long as Blog Options &gt; Logging says (one year unless you change it); this window shows the newest 10,000, and the rest are still in the database. To search, type above a column and press the search button on the right.</p>
 	
 	<style>
 		body {
