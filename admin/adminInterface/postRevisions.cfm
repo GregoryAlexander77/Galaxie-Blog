@@ -103,7 +103,6 @@ be compared (common/js/galaxieDiff.js). --->
 	<cfif not prDeleted>
 	<div id="prDownload"><i class="fa-solid fa-floppy-disk"></i>&nbsp;<a href="#application.baseUrl#/common/cfc/ProxyController.cfc?method=exportPostPackage&postId=#prPostId#&csrfToken=#encodeForUrl(csrfToken)#">Download this #prNoun#</a> as a Galaxie Blog package (a .zip) to keep a copy or move it to another Galaxie blog with Import and Export.</div>
 	</cfif>
-	<p class="k-form-hint" style="margin-top: 8px; padding-left: 5px;">Autosaves aren't kept here.</p>
 </cfif>
 </cfoutput>
 <script src="<cfoutput>#application.baseUrl#</cfoutput>/common/js/galaxieDiff.js?v=20261118"></script>
