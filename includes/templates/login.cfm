@@ -39,6 +39,16 @@
 			<cfcatch type="any"></cfcatch>
 		</cftry>
 		<cfset loginCodeStep = loginStage eq "code">
+		<!--- Passkeys (2026-11-19, step 9): the code step can take a passkey instead of a code; someone with only a passkey gets no code box. --->
+		<cfset loginHasCode = true>
+		<cfset loginHasPasskey = false>
+		<cfif loginCodeStep>
+			<cftry>
+				<cfset loginHasCode = loginTwoStep.pendingHasCode()>
+				<cfset loginHasPasskey = loginTwoStep.pendingHasPasskey()>
+				<cfcatch type="any"><cfset loginHasCode = true></cfcatch>
+			</cftry>
+		</cfif>
 		<cfset loginCodeMessage = (structKeyExists(request, "twoStepResult") and not request.twoStepResult.success) ? request.twoStepResult.message : "">
 		<cfif loginStage eq "setup">
 		<cfset loginSetup = loginTwoStep.getPendingSetup()>
@@ -134,19 +144,28 @@
 		<table class="k-content" width="100%" cellpadding="3" cellspacing="0">
 			<tr>
 				<td></td>
-				<td align="left">Open the authenticator app on your phone and type in the 6-digit code it shows for this blog.
-					Lost your phone? Type in one of your recovery codes instead.</td>
+				<td align="left"><cfif loginHasCode>Open the authenticator app on your phone and type in the 6-digit code it shows for this blog.
+					Lost your phone? Type in one of your recovery codes instead.<cfif loginHasPasskey> Or use your passkey.</cfif><cfelse>Use your passkey: your fingerprint, face, PIN or phone unlock.</cfif></td>
 			</tr>
+			<cfif loginHasPasskey>
+			<tr>
+				<td></td>
+				<td align="left"><button type="button" id="twoStepPasskey" class="k-button<cfif not loginHasCode> k-primary</cfif>"><cfif loginHasCode>Use a passkey instead<cfelse>Use your passkey</cfif></button>
+					<div id="twoStepPasskeyMessage" style="margin-top: 6px;"></div></td>
+			</tr>
+			</cfif>
 			<cfif len(loginCodeMessage)>
 			<tr>
 				<td></td>
 				<td align="left"><strong><cfoutput>#encodeForHtml(loginCodeMessage)#</cfoutput></strong></td>
 			</tr>
 			</cfif>
+			<cfif loginHasCode>
 			<tr height="30px">
 				<td align="right" width="30%"><label for="twoStepCode">Code:</label></td>
 				<td align="left" width="*"><input id="twoStepCode" name="twoStepCode" class="k-textbox" style="width: 150px; letter-spacing: 2px;" inputmode="numeric" autocomplete="one-time-code" maxlength="12" required autofocus /></td>
 			</tr>
+			</cfif>
 			<cfif loginDeviceDays gt 0>
 			<tr>
 				<td></td>
@@ -158,10 +177,42 @@
 			</tr>
 			<tr>
 				<td></td>
-				<td><input type="submit" id="login" name="login" value="Sign in" class="k-button k-primary" style="width: <cfif session.isMobile>115px<cfelse>85px</cfif>" />
+				<td><cfif loginHasCode><input type="submit" id="login" name="login" value="Sign in" class="k-button k-primary" style="width: <cfif session.isMobile>115px<cfelse>85px</cfif>" /></cfif>
 					<input type="submit" name="twoStepCancel" value="Start over" class="k-button" formnovalidate /></td>
 			</tr>
 		</table>
+		<cfif loginHasPasskey>
+		<script>
+			(function () {
+				var button = document.getElementById("twoStepPasskey");
+				var note = document.getElementById("twoStepPasskeyMessage");
+				var proxy = "<cfoutput>#application.baseUrl#</cfoutput>/common/cfc/ProxyController.cfc?method=";
+				function fromB64url(v) { var s = String(v).replace(/-/g, "+").replace(/_/g, "/"); while (s.length % 4) { s += "="; } var b = atob(s), a = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) { a[i] = b.charCodeAt(i); } return a.buffer; }
+				function toB64url(buf) { var a = new Uint8Array(buf), b = ""; for (var i = 0; i < a.length; i++) { b += String.fromCharCode(a[i]); } return btoa(b).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); }
+				function post(method, data) { return fetch(proxy + method, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams(data) }).then(function (r) { return r.json(); }); }
+				if (!window.PublicKeyCredential) { button.disabled = true; note.textContent = "This browser can't use passkeys."; return; }
+				button.addEventListener("click", function () {
+					button.disabled = true; note.textContent = "";
+					post("adminPasskeyPendingOptions", {}).then(function (r) {
+						if (!r || !r.success) { throw new Error((r && r.message) || "That took too long. Please sign in again."); }
+						var o = r.options;
+						return navigator.credentials.get({ publicKey: { challenge: fromB64url(o.challenge), rpId: o.rpId, timeout: o.timeout, userVerification: "preferred",
+							allowCredentials: (o.allowCredentials || []).map(function (id) { return { type: "public-key", id: fromB64url(id) }; }) } });
+					}).then(function (cred) {
+						var remember = document.querySelector("input[name=twoStepRemember]");
+						return post("adminPasskeyPendingFinish", { remember: remember && remember.checked ? "true" : "false", credential: JSON.stringify({
+							id: cred.id, clientDataJSON: toB64url(cred.response.clientDataJSON), authenticatorData: toB64url(cred.response.authenticatorData), signature: toB64url(cred.response.signature) }) });
+					}).then(function (r) {
+						if (r && r.success) { window.location.href = "<cfoutput>#application.baseUrl#</cfoutput>/admin/"; return; }
+						note.textContent = (r && r.message) || "That passkey couldn't sign you in."; button.disabled = false;
+					}).catch(function (e) {
+						note.textContent = e && e.name === "NotAllowedError" ? "The passkey wasn't used (it was cancelled, or took too long)." : ((e && e.message) || "The passkey didn't work.");
+						button.disabled = false;
+					});
+				});
+			})();
+		</script>
+		</cfif>
 		<cfelse>
 		<table class="k-content" width="100%" cellpadding="3" cellspacing="0">
 			<cfif len(loginCodeMessage)>

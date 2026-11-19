@@ -1114,6 +1114,15 @@
 			<button type="button" id="twoStepForget" class="k-button" style="display: none; margin-left: 10px;">Forget them</button>
 		</td>
 	  </tr>
+	  <!--- Passkeys (2026-11-19, members-only step 9): a second step instead of a code, with or without the app. Always shown. --->
+	  <tr class="blockSpacer"><td colspan="2" class="border #twoStepClass#"></td></tr>
+	  <tr>
+		<td class="k-alt" align="right" valign="top">Passkeys:</td>
+		<td class="k-alt"><div id="twoStepPasskeyList"></div>
+			<button type="button" id="twoStepAddPasskey" class="k-button" style="margin-top: 6px;">Add a passkey</button>
+			<div id="twoStepPasskeyNote" class="k-form-hint" style="display: block;">After your password, use your fingerprint, face, PIN or phone instead of typing a code. Your password is always still asked for.</div>
+		</td>
+	  </tr>
 	  <tr class="blockSpacer"><td colspan="2" class="border #twoStepClass#"></td></tr>
 	  <tr><td colspan="2" class="#twoStepClass#" style="height: 12px;"></td></tr>
 	  <tr class="twoStepSetupRow" style="display: none;">
@@ -1174,7 +1183,9 @@
 		function show(status) {
 			$(".twoStepSetupRow, .twoStepCheckRow").hide();
 			// Required by the blog (Sign-in Options, 2026-11-16): it can't be turned off here.
-			$("#twoStepState").html((status.on ? "<strong>On</strong>" + (status.since ? " since " + $("<div/>").text(status.since).html() : "") + "." : "Off.")
+			var passkeys = status.passkeys || [];
+			renderPasskeys(passkeys);
+			$("#twoStepState").html((status.on ? "<strong>On</strong>" + (status.since ? " since " + $("<div/>").text(status.since).html() : "") + "." : (passkeys.length ? "<strong>On</strong> with a passkey." : "Off."))
 				+ (status.required ? " The blog requires it for you." : ""));
 			$("#twoStepStart").toggle(!status.on);
 			$("#twoStepShowOff").toggle(!!status.on && !status.required);
@@ -1191,6 +1202,53 @@
 			$("#twoStepDevices").closest("tr").toggle(!!status.on && days > 0);
 		}
 		function load() { call("twoStepStatus", {}, function (r) { if (r.success) { show(r); } else { $("#twoStepState").text("Couldn't be loaded."); } }); }
+
+		// Passkeys (step 9).
+		function fromB64url(v) { var s = String(v).replace(/-/g, "+").replace(/_/g, "/"); while (s.length % 4) { s += "="; } var b = atob(s), a = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) { a[i] = b.charCodeAt(i); } return a.buffer; }
+		function toB64url(buf) { var a = new Uint8Array(buf), b = ""; for (var i = 0; i < a.length; i++) { b += String.fromCharCode(a[i]); } return btoa(b).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); }
+		function renderPasskeys(keys) {
+			var list = $("#twoStepPasskeyList").empty();
+			if (!keys.length) { list.text("None yet."); }
+			$.each(keys, function (i, k) {
+				var row = $('<div style="margin-bottom: 4px;"></div>');
+				row.append($("<strong></strong>").text(k.name || "Passkey"));
+				row.append(document.createTextNode(" (added " + (k.created || "") + (k.lastUsed ? ", last used " + k.lastUsed : "") + ") "));
+				var remove = $('<button type="button" class="k-button" style="margin-left: 6px;">Remove</button>');
+				remove.on("click", function () {
+					$.when(kendo.ui.ExtYesNoDialog.show({ title: "Remove this passkey?", message: "You won't be able to sign in with it any more. Remove it from the device's own passkeys too.", icon: "k-ext-question", width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>" })).done(function (answer) {
+						if (answer.button === "Yes") { call("adminPasskeyRemove", { passkeyId: k.passkeyId }, function () { load(); }); }
+					});
+				});
+				list.append(row.append(remove));
+			});
+			if (!window.PublicKeyCredential) { $("#twoStepAddPasskey").prop("disabled", true); $("#twoStepPasskeyNote").text("This browser can't make passkeys."); }
+		}
+		$("#twoStepAddPasskey").on("click", function () {
+			var button = $(this).prop("disabled", true);
+			var note = $("#twoStepPasskeyNote");
+			call("adminPasskeyOptions", {}, function (r) {
+				if (!r.success) { note.text(r.message || "Please sign in again."); button.prop("disabled", false); return; }
+				var o = r.options;
+				navigator.credentials.create({ publicKey: {
+					challenge: fromB64url(o.challenge), rp: o.rp, user: { id: fromB64url(o.user.id), name: o.user.name, displayName: o.user.displayName },
+					pubKeyCredParams: [ { type: "public-key", alg: -7 }, { type: "public-key", alg: -257 } ],
+					authenticatorSelection: { residentKey: "preferred", userVerification: "preferred" },
+					excludeCredentials: $.map(o.excludeCredentials || [], function (id) { return { type: "public-key", id: fromB64url(id) }; }),
+					timeout: o.timeout, attestation: "none" } })
+				.then(function (cred) {
+					var res = cred.response;
+					if (!res.getPublicKey || !res.getAuthenticatorData || !res.getPublicKeyAlgorithm) { note.text("This browser is too old to add a passkey. Please update it."); button.prop("disabled", false); return; }
+					call("adminPasskeyRegister", { credential: JSON.stringify({ id: cred.id, clientDataJSON: toB64url(res.clientDataJSON), authenticatorData: toB64url(res.getAuthenticatorData()),
+						publicKey: toB64url(res.getPublicKey()), publicKeyAlgorithm: res.getPublicKeyAlgorithm() }) }, function (r2) {
+						button.prop("disabled", false);
+						if (r2.success) { load(); } else { note.text(r2.message || "The passkey couldn't be added."); }
+					});
+				}, function (e) {
+					note.text(e && e.name === "NotAllowedError" ? "The passkey wasn't made (it was cancelled, or took too long)." : (e && e.name === "InvalidStateError" ? "This device already has a passkey for you." : "The passkey didn't work on this device."));
+					button.prop("disabled", false);
+				});
+			});
+		});
 		load();
 
 		function showCodes(codes) {

@@ -315,6 +315,76 @@
 		<cfif application.serverProduct eq 'Lucee'><cfreturn result><cfelse><cfreturn serializeJSON(result)></cfif>
 	</cffunction>
 
+	<!--- Admin passkeys (2026-11-19, owner, members-only step 9): a second step instead of a code (TwoStep.cfc, Passkeys.cfc). --->
+	<cffunction name="adminPasskeyPendingOptions" access="remote" returnformat="json" output="false" hint="The sign-in code step: what the browser needs to use this person's passkey.">
+		<cfset var result = { "success": false, "message": "That took too long. Please sign in again." }>
+		<cfif cgi.request_method eq "POST">
+			<cftry>
+				<cfset local.options = twoStepObj().pendingPasskeyOptions()>
+				<cfif not structIsEmpty(local.options)><cfset result = { "success": true, "options": local.options }></cfif>
+				<cfcatch type="any"><cfset result = { "success": false, "message": cfcatch.message }></cfcatch>
+			</cftry>
+		</cfif>
+		<cfheader name="Cache-Control" value="no-store">
+		<cfif application.serverProduct eq 'Lucee'><cfreturn result><cfelse><cfreturn serializeJSON(result)></cfif>
+	</cffunction>
+
+	<cffunction name="adminPasskeyPendingFinish" access="remote" returnformat="json" output="false" hint="The sign-in code step with a passkey: signs the admin in.">
+		<cfargument name="credential" type="string" required="false" default="{}">
+		<cfargument name="remember" required="false" default="false">
+		<cfset var result = { "success": false, "message": "That passkey couldn't sign you in." }>
+		<cfif cgi.request_method eq "POST" and isJSON(arguments.credential) and isStruct(deserializeJSON(arguments.credential))>
+			<cfset local.done = twoStepObj().finishPendingWithPasskey(deserializeJSON(arguments.credential), isBoolean(arguments.remember) and arguments.remember)>
+			<cfset result = { "success": local.done.success, "message": local.done.message }>
+		</cfif>
+		<cfif application.serverProduct eq 'Lucee'><cfreturn result><cfelse><cfreturn serializeJSON(result)></cfif>
+	</cffunction>
+
+	<cffunction name="adminPasskeyOptions" access="remote" returnformat="json" output="false" hint="The user window: what the browser needs to add a passkey for the signed-in user.">
+		<cfargument name="csrfToken" required="false" default="">
+		<cfset var result = { "success": false, "message": "Please sign in again." }>
+		<cfif cgi.request_method eq "POST" and application.Udf.isLoggedIn() and verifyCsrfToken(arguments.csrfToken)>
+			<cfset local.userId = val(application.blog.getUserIdByUserName(session.userName))>
+			<cfif local.userId gt 0>
+				<cftry>
+					<cfset result = { "success": true, "options": twoStepObj().passkeyService().registrationOptions("user", local.userId, session.userName, session.userName) }>
+					<cfcatch type="any"><cfset result = { "success": false, "message": cfcatch.message }></cfcatch>
+				</cftry>
+			</cfif>
+		</cfif>
+		<cfheader name="Cache-Control" value="no-store">
+		<cfif application.serverProduct eq 'Lucee'><cfreturn result><cfelse><cfreturn serializeJSON(result)></cfif>
+	</cffunction>
+
+	<cffunction name="adminPasskeyRegister" access="remote" returnformat="json" output="false" hint="The user window: keeps the passkey the signed-in user just made.">
+		<cfargument name="csrfToken" required="false" default="">
+		<cfargument name="credential" type="string" required="false" default="{}">
+		<cfset var result = { "success": false, "message": "Please sign in again." }>
+		<cfif cgi.request_method eq "POST" and application.Udf.isLoggedIn() and verifyCsrfToken(arguments.csrfToken) and isJSON(arguments.credential) and isStruct(deserializeJSON(arguments.credential))>
+			<cfset local.userId = val(application.blog.getUserIdByUserName(session.userName))>
+			<cfif local.userId gt 0>
+				<cfset local.saved = twoStepObj().passkeyService().register("user", local.userId, deserializeJSON(arguments.credential), twoStepObj().passkeyService().nameFromUserAgent(cgi.http_user_agent))>
+				<cfset result = { "success": local.saved.success, "message": local.saved.message }>
+				<cfif local.saved.success><cflog file="galaxieSignIn" type="information" text="#session.userName# added a passkey."></cfif>
+			</cfif>
+		</cfif>
+		<cfif application.serverProduct eq 'Lucee'><cfreturn result><cfelse><cfreturn serializeJSON(result)></cfif>
+	</cffunction>
+
+	<cffunction name="adminPasskeyRemove" access="remote" returnformat="json" output="false" hint="The user window: removes one of the signed-in user's passkeys.">
+		<cfargument name="csrfToken" required="false" default="">
+		<cfargument name="passkeyId" required="false" default="0">
+		<cfset var result = { "success": false, "message": "Please sign in again." }>
+		<cfif cgi.request_method eq "POST" and application.Udf.isLoggedIn() and verifyCsrfToken(arguments.csrfToken) and isNumeric(arguments.passkeyId)>
+			<cfset local.userId = val(application.blog.getUserIdByUserName(session.userName))>
+			<cfif local.userId gt 0>
+				<cfset result = { "success": twoStepObj().passkeyService().remove("user", local.userId, val(arguments.passkeyId)), "message": "" }>
+				<cflog file="galaxieSignIn" type="information" text="#session.userName# removed a passkey.">
+			</cfif>
+		</cfif>
+		<cfif application.serverProduct eq 'Lucee'><cfreturn result><cfelse><cfreturn serializeJSON(result)></cfif>
+	</cffunction>
+
 	<cffunction name="twoStepAdminTurnOff" access="remote" returnformat="json" output="false" hint="Another user's window: an Administrator turns off that user's two-step sign-in (a lost phone). { success, message }.">
 		<cfargument name="csrfToken" required="false" default="">
 		<cfargument name="userId" required="false" default="0">

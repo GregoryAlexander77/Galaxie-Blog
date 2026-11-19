@@ -208,7 +208,8 @@
 ********************************************************************************************************************* --->
 <cffunction name="signInOptions" access="public" returntype="struct" output="false" hint="What navigator.credentials.get needs. No list of passkeys: the device offers the ones it has for this site.">
 	<cfargument name="kind" type="string" required="true">
-	<cfreturn { "challenge": newChallenge("signin", arguments.kind), "rpId": siteParts().rpId, "timeout": 120000 }>
+	<cfargument name="allowIds" type="array" required="false" default="#[]#" hint="Only these passkeys (the admin code step: the person whose password was right).">
+	<cfreturn { "challenge": newChallenge("signin", arguments.kind), "rpId": siteParts().rpId, "timeout": 120000, "allowCredentials": arguments.allowIds }>
 </cffunction>
 
 <cffunction name="verifySignIn" access="public" returntype="struct" output="false"

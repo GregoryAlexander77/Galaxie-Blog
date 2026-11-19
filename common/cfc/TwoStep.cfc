@@ -69,7 +69,9 @@
 	<cffunction name="needsSetup" access="public" returntype="boolean" output="false" hint="After a right password: required but not set up yet, so they're walked through it before the admin site opens. Never stops a sign-in if the check itself fails.">
 		<cfargument name="userName" type="string" required="true">
 		<cftry>
-			<cfreturn isRequired(arguments.userName) and not isOn(val(application.blog.getUserIdByUserName(trim(arguments.userName))))>
+			<!--- A passkey counts as two-step sign-in (2026-11-19, step 9): no app needed as well. --->
+			<cfset local.setupUserId = val(application.blog.getUserIdByUserName(trim(arguments.userName)))>
+			<cfreturn isRequired(arguments.userName) and not (isOn(local.setupUserId) or hasPasskeys(local.setupUserId))>
 			<cfcatch type="any">
 				<cflog file="galaxieSignIn" type="error" text="Two-step required check failed: #cfcatch.message#">
 				<cfreturn false>
@@ -97,7 +99,75 @@
 			<cfset status.devices = deviceDays() eq 0 ? 0 : val(queryExecute("SELECT COUNT(*) AS Total FROM UserTrustedDevice WHERE BlogRef = :blogId AND UserRef = :userId AND Expires > :now AND Created > :since",
 				withKeys(arguments.userId, { now = { value = now(), cfsqltype = "cf_sql_timestamp" }, since = { value = dateAdd("d", -deviceDays(), now()), cfsqltype = "cf_sql_timestamp" } })).Total)>
 		</cfif>
+		<!--- Their passkeys (2026-11-19, step 9): a second step instead of a code. --->
+		<cftry><cfset status[ "passkeys" ] = passkeyService().listFor("user", arguments.userId)><cfcatch type="any"><cfset status[ "passkeys" ] = []></cfcatch></cftry>
 		<cfreturn status>
+	</cffunction>
+
+	<!--- ****************************************************************************************************************
+		Passkeys as the second step (2026-11-19, owner, members-only step 9). After the right password, the code step offers
+		"Use a passkey instead": only a passkey of the person whose password was right is accepted (Passkeys.cfc does the checks),
+		and wrong tries count with wrong codes. The password is always still asked for. An admin can have passkeys, an
+		authenticator app, or both; recovery codes and remembered devices work as before.
+	***************************************************************************************************************** --->
+	<cffunction name="passkeyService" access="public" returntype="any" output="false">
+		<cfif not structKeyExists(variables, "passkeyObj")>
+			<cfset variables.passkeyObj = createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".common.cfc.Passkeys" : "common.cfc.Passkeys").init()>
+		</cfif>
+		<cfreturn variables.passkeyObj>
+	</cffunction>
+
+	<cffunction name="hasPasskeys" access="public" returntype="boolean" output="false">
+		<cfargument name="userId" type="numeric" required="true">
+		<cftry>
+			<cfreturn arguments.userId gt 0 and arrayLen(passkeyService().listFor("user", arguments.userId)) gt 0>
+			<cfcatch type="any"><cfreturn false></cfcatch>
+		</cftry>
+	</cffunction>
+
+	<cffunction name="pendingHasCode" access="public" returntype="boolean" output="false" hint="At the code step: whether this person has an authenticator app (so the code box is shown).">
+		<cfreturn pendingStage() eq "code" and isOn(session.twoStepPending.userId)>
+	</cffunction>
+
+	<cffunction name="pendingHasPasskey" access="public" returntype="boolean" output="false" hint="At the code step: whether this person has a passkey.">
+		<cfreturn pendingStage() eq "code" and hasPasskeys(session.twoStepPending.userId)>
+	</cffunction>
+
+	<cffunction name="pendingPasskeyOptions" access="public" returntype="struct" output="false" hint="At the code step: what the browser needs, limited to this person's passkeys. Empty when there's none.">
+		<cfset var ids = []>
+		<cfset var k = "">
+		<cfif not pendingHasPasskey()><cfreturn {}></cfif>
+		<cfloop array="#passkeyService().listFor('user', session.twoStepPending.userId)#" index="k"><cfset arrayAppend(ids, k.credentialId)></cfloop>
+		<cfreturn passkeyService().signInOptions("user", ids)>
+	</cffunction>
+
+	<cffunction name="finishPendingWithPasskey" access="public" returntype="struct" output="false" hint="The code step with a passkey instead of a code. { success, message }">
+		<cfargument name="data" type="struct" required="true">
+		<cfargument name="remember" type="boolean" required="false" default="false">
+		<cfset var pending = {}>
+		<cfset var checked = {}>
+		<cfif pendingStage() neq "code">
+			<cfreturn { "success": false, "message": "That took too long. Please sign in again." }>
+		</cfif>
+		<cfset pending = session.twoStepPending>
+		<cfset checked = passkeyService().verifySignIn("user", arguments.data)>
+		<!--- Only a passkey of the person whose password was right. --->
+		<cfif not checked.success or checked.ownerId neq pending.userId>
+			<cfset session.twoStepPending.wrong = val(pending.wrong) + 1>
+			<cfif session.twoStepPending.wrong gte 5>
+				<cfset cancelPending()>
+				<cflog file="galaxieSignIn" type="warning" text="#pending.userName#: 5 wrong second steps (passkey); sign-in started over.">
+				<cfreturn { "success": false, "message": "Too many tries. Please sign in again." }>
+			</cfif>
+			<cfreturn { "success": false, "message": checked.success ? "That passkey isn't one of yours." : checked.message }>
+		</cfif>
+		<cfset cancelPending()>
+		<cfset variables.signIn.startSession(pending.userName, pending.method)>
+		<cfset session.twoStepPassed = true>
+		<cfset arguments.remember = arguments.remember and deviceDays() gt 0>
+		<cfif arguments.remember><cfset rememberDevice(pending.userId)></cfif>
+		<cflog file="galaxieSignIn" type="information" text="#pending.userName# signed in with a passkey#arguments.remember ? ', this browser remembered' : ''#.">
+		<cfreturn { "success": true, "message": "" }>
 	</cffunction>
 
 	<!--- ****************************************************************************************************************
@@ -196,10 +266,12 @@
 		<cfif arguments.userId eq own>
 			<cfreturn { "success": false, "message": "To turn off your own two-step sign-in, use your User Profile: it asks for a code." }>
 		</cfif>
-		<cfif not isOn(arguments.userId)>
+		<cfif not isOn(arguments.userId) and not hasPasskeys(arguments.userId)>
 			<cfreturn { "success": false, "message": "Two-step sign-in is already off for this user." }>
 		</cfif>
 		<cfset removeAll(arguments.userId)>
+		<!--- A lost phone or laptop: their passkeys go too (step 9). --->
+		<cfset passkeyService().removeAllFor("user", arguments.userId)>
 		<cflog file="galaxieSignIn" type="warning" text="Two-step sign-in turned off for user #arguments.userId# by #session.userName# (Administrator).">
 		<cfreturn { "success": true, "message": "" }>
 	</cffunction>
@@ -238,7 +310,7 @@
 		<cftry>
 			<cfset local.userId = val(application.blog.getUserIdByUserName(trim(arguments.userName)))>
 			<!--- A browser they asked to remember skips the code (the password was still right). --->
-			<cfreturn isOn(local.userId) and not isRememberedDevice(local.userId)>
+			<cfreturn (isOn(local.userId) or hasPasskeys(local.userId)) and not isRememberedDevice(local.userId)>
 			<cfcatch type="any">
 				<cflog file="galaxieSignIn" type="error" text="Two-step check failed: #cfcatch.message#">
 				<cfreturn false>
