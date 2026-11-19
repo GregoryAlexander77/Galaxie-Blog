@@ -25,7 +25,7 @@ be compared (common/js/galaxieDiff.js). --->
 	@media (min-width: 768px) { #postRevisionsTable td, #postRevisionsTable th { white-space: nowrap; } }
 	#postRevisionsTable .prActions a { white-space: nowrap; margin-right: 12px; }
 	#postRevisionsTable tr.prCurrent td { font-weight: bold; }
-	#prDownload { margin-top: 14px; padding: 8px 5px; border-top: 1px solid rgba(128,128,128,.3); border-bottom: 1px solid rgba(128,128,128,.3); }
+	#prDownload { margin-top: 34px; padding: 8px 5px; border-top: 1px solid rgba(128,128,128,.3); border-bottom: 1px solid rgba(128,128,128,.3); }
 	#prView { margin-top: 12px; display: none; }
 	#prView iframe { width: 100%; height: 360px; border: 1px solid rgba(128,128,128,.4); background: #fff; }
 	#prCompare { margin-top: 12px; display: none; }
