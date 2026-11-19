@@ -86,7 +86,9 @@ again. The picture goes to /images/shop/ (uploadShopProductImage); a download's 
 				shippingPrice: $.trim($("#productShipping").val()),
 				trackStock: $("#productTrackStock").is(":checked"),
 				stock: $("#productStock").val(),
-				active: $("#productActive").is(":checked")
+				active: $("#productActive").is(":checked"),
+				memberGroupId: $("#productMemberGroup").val() || 0,
+				memberGroupUntil: $("#productMemberGroupUntil").val() || "always"
 			};
 			if (!productData.name.length) { alertBox("Please check the product", "Give the product a name."); return; }
 			$.when(kendo.ui.ExtWaitDialog.show({ title: "Please wait...", message: "Saving the product.", width: dialogWidth, icon: "k-ext-information" }));
@@ -178,6 +180,24 @@ again. The picture goes to /images/shop/ (uploadShopProductImage); a download's 
 	<tr class="productShippingRow">
 		<td class="#blockClass#" align="right"><label for="productShipping">Shipping:</label></td>
 		<td class="#blockClass#"><input type="text" id="productShipping" class="k-textbox" inputmode="decimal" placeholder="Free" value="#len(shopProduct.shippingPrice) and val(shopProduct.shippingPrice) gt 0 ? numberFormat(shopProduct.shippingPrice, '0.00') : ''#" style="width: 120px;"></td>
+	</tr>
+	<!--- Member group (2026-11-19, members-only step 8): who buys this goes into the group (MemberGroups.cfc syncBookingGroups). --->
+	<cfset productGroupAccess = structKeyExists(application, "memberGroups") ? application.memberGroups.parseGroupAccess(shopProduct.memberGroupAccess ?: "") : { groupId: 0, until: "always" }>
+	<cfset productGroups = structKeyExists(application, "memberGroups") ? application.memberGroups.getGroups() : []>
+	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+	<tr>
+		<td class="#blockClass#" align="right"><label for="productMemberGroup">Member group:</label></td>
+		<td class="#blockClass#">
+			<select id="productMemberGroup" style="width: 260px;">
+				<option value="0">None</option>
+				<cfloop array="#productGroups#" index="productGroup"><option value="#productGroup.groupId#"<cfif productGroup.groupId eq productGroupAccess.groupId> selected</cfif>>#encodeForHtml(productGroup.name)#</option></cfloop>
+			</select>
+			<select id="productMemberGroupUntil" style="width: 220px;">
+				<option value="always"<cfif productGroupAccess.until neq "days:30" and productGroupAccess.until neq "days:90" and productGroupAccess.until neq "days:365"> selected</cfif>>No end</option>
+				<cfloop list="30,90,365" index="productDays"><option value="days:#productDays#"<cfif productGroupAccess.until eq "days:" & productDays> selected</cfif>>#productDays# days after buying</option></cfloop>
+			</select>
+			<div class="k-form-hint" style="display: block;">Pages and posts limited to the group open for the buyer while it lasts, and close again if the order is refunded. Someone without an account gets it the first time they sign in. <a href="javascript:createAdminInterfaceWindow(132);">Member Groups</a></div>
+		</td>
 	</tr>
 	<tr class="blockSpacer"><td colspan="2" class="#blockClass#"></td></tr>
 

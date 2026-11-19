@@ -486,7 +486,7 @@
 </cffunction>
 
 <cffunction name="syncBookingGroups" access="public" returntype="void" output="false"
-		hint="Makes one person's 'booking' group rows match what their bookings and event sign-ups give now (see above). Nothing happens when the email isn't a member's.">
+		hint="Makes one person's 'booking' and 'purchase' group rows match what their bookings, event sign-ups and shop orders give now (see above). Nothing happens when the email isn't a member's.">
 	<cfargument name="email" type="string" required="true">
 	<cfset var address = lCase(trim(arguments.email))>
 	<cfset var member = "">
@@ -529,7 +529,32 @@
 			<cfcatch type="database"></cfcatch>
 		</cftry>
 
-		<!--- Make the rows match. --->
+		<!--- Purchases (step 8) that count: paid, shipped, and partly refunded (often only the shipping). Not pending, cancelled,
+		expired or refunded. Their own "purchase" rows, so a refund never touches what a booking gives. The time runs from the purchase. --->
+		<cfset local.wantPurchase = {}>
+		<cftry>
+			<cfset rows = queryExecute("SELECT o.PaidAt, o.Created, p.Name, p.MemberGroupAccess FROM ShopOrder o JOIN ShopOrderItem i ON i.ShopOrderRef = o.ShopOrderId JOIN Product p ON p.ProductId = i.ProductRef
+				WHERE o.BlogRef = :blogId AND LOWER(o.Email) = :email AND o.Status IN ('paid', 'shipped', 'partlyRefunded') AND p.MemberGroupAccess IS NOT NULL AND p.MemberGroupAccess <> ''",
+				{ blogId: blogParam(), email: { value: address, cfsqltype: "cf_sql_varchar" } })>
+			<cfloop query="rows">
+				<cfset access = parseGroupAccess(rows.MemberGroupAccess)>
+				<cfif access.groupId>
+					<cfset local.bought = isDate(rows.PaidAt) ? rows.PaidAt : (isDate(rows.Created) ? rows.Created : now())>
+					<cfset noteWant(local.wantPurchase, access.groupId, left(access.until, 5) eq "days:" ? dateAdd("d", val(listLast(access.until, ":")), local.bought) : "", "bought: " & rows.Name)>
+				</cfif>
+			</cfloop>
+			<cfcatch type="database"><!--- No shop tables yet, or the column isn't there yet. ---></cfcatch>
+		</cftry>
+		<cfloop collection="#local.wantPurchase#" item="groupId">
+			<cfset addMember(groupId = groupId, memberId = member, source = "purchase", sourceDetail = left(local.wantPurchase[groupId].detail, 255), until = local.wantPurchase[groupId].until)>
+		</cfloop>
+		<cfset have = queryExecute("SELECT MemberGroupMemberId, GroupRef FROM MemberGroupMember WHERE BlogRef = :blogId AND MemberRef = :memberId AND Source = 'purchase'",
+			{ blogId: blogParam(), memberId: { value: member, cfsqltype: "cf_sql_integer" } })>
+		<cfloop query="have">
+			<cfif not structKeyExists(local.wantPurchase, have.GroupRef)><cfset removeMembership(have.MemberGroupMemberId)></cfif>
+		</cfloop>
+
+		<!--- Make the booking rows match. --->
 		<cfloop collection="#want#" item="groupId">
 			<cfset addMember(groupId = groupId, memberId = member, source = "booking", sourceDetail = left(want[groupId].detail, 255), until = want[groupId].until)>
 		</cfloop>

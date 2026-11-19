@@ -191,9 +191,18 @@
 		<cfset e.setTrackStock(isTrue(d.trackStock ?: false))>
 		<cfset e.setStock(javacast("int", max(0, int(val(d.stock ?: 0)))))>
 		<cfset e.setActive(isTrue(d.active ?: true))>
+		<!--- The member group buying it gives (step 8): only a group that's there; a product has no end, so no "until it ends". --->
+		<cfset local.groupAccessBefore = valueOrEmpty(e.getMemberGroupAccess())>
+		<cfset e.setMemberGroupAccess(structKeyExists(application, "memberGroups") ? application.memberGroups.groupAccessValue(d.memberGroupId ?: 0, (d.memberGroupUntil ?: "always") eq "end" ? "always" : (d.memberGroupUntil ?: "always")) : "")>
 		<cfset e.setDate(now())>
 		<cfset entitySave(e)>
 	</cftransaction>
+	<!--- Its group changed: everyone who bought it gets the new one, and loses the old. --->
+	<cfif valueOrEmpty(e.getMemberGroupAccess()) neq local.groupAccessBefore and structKeyExists(application, "memberGroups")>
+		<cfset local.buyers = queryExecute("SELECT DISTINCT o.Email FROM ShopOrder o JOIN ShopOrderItem i ON i.ShopOrderRef = o.ShopOrderId WHERE o.BlogRef = :blogId AND i.ProductRef = :productId",
+			{ blogId = { value = blogId(), cfsqltype = "cf_sql_integer" }, productId = { value = e.getProductId(), cfsqltype = "cf_sql_integer" } })>
+		<cfset application.memberGroups.syncEmails(listToArray(valueList(local.buyers.Email, chr(9)), chr(9)))>
+	</cfif>
 	<cfset result.success = true>
 	<cfset result.productId = e.getProductId()>
 	<cfreturn result>
@@ -678,6 +687,10 @@
 			"total": application.payments.formatMoney(val(valueOrEmpty(order.getTotal())), valueOrEmpty(order.getCurrency())) })>
 		<cfcatch type="any"></cfcatch>
 	</cftry>
+	<!--- Paid: the member groups its products give (step 8). --->
+	<cfif structKeyExists(application, "memberGroups")>
+		<cftry><cfset application.memberGroups.syncBookingGroups(valueOrEmpty(order.getEmail()))><cfcatch type="any"></cfcatch></cftry>
+	</cfif>
 	<cfreturn true>
 </cffunction>
 
@@ -1241,7 +1254,8 @@
 		soldOut: trackStock and stock lte 0,
 		hasFile: len(valueOrEmpty(arguments.e.getFileName())) gt 0,
 		fileDisplayName: valueOrEmpty(arguments.e.getFileDisplayName()),
-		active: isTrue(arguments.e.getActive(), true)
+		active: isTrue(arguments.e.getActive(), true),
+		memberGroupAccess: valueOrEmpty(arguments.e.getMemberGroupAccess())
 	}>
 </cffunction>
 
@@ -1274,6 +1288,10 @@
 		<cfset entitySave(o)>
 	</cftransaction>
 	<cfset clearAdminCounts()>
+	<!--- Cancelled, expired or refunded: the member group it gave goes, unless something else still gives it (step 8). --->
+	<cfif structKeyExists(application, "memberGroups")>
+		<cftry><cfset application.memberGroups.syncBookingGroups(valueOrEmpty(o.getEmail()))><cfcatch type="any"></cfcatch></cftry>
+	</cfif>
 </cffunction>
 
 <cffunction name="deleteStoredFile" access="private" returntype="void" output="false">
