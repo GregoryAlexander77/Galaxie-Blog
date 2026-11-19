@@ -890,7 +890,7 @@
 				// Revision history of a post or page (2026-11-18, owner): admin/adminInterface/postRevisions.cfm. optArgs = postId.
 				var windowName = "postRevisionsWindow";
 				var windowHeight = "<cfif session.isMobile>90%<cfelse>80%</cfif>";
-				var windowWidth = "<cfif session.isMobile>95%<cfelse>60%</cfif>";
+				var windowWidth = "<cfif session.isMobile>95%<cfelse>80%</cfif>";
 				var windowTitle = "Revision history";
 			} else if (Id == 129){
 				// The older BlogCFC import (WDDX files), until BlogCFC is in Import and Export.

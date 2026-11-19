@@ -16,7 +16,13 @@ be compared (common/js/galaxieDiff.js). --->
 <cfset prTitle = arrayLen(prPost) ? prPost[1]['Title'] : (arrayLen(prList) ? prList[1].title : "")>
 </cfsilent>
 <style>
-	#postRevisionsTable td { vertical-align: top; }
+	#postRevisionsTable td, #postRevisionsTable th { vertical-align: top; border-bottom: 1px solid rgba(128,128,128,.3); }
+	<!--- The checkbox column only as wide as the checkbox; the actions column takes what's left, so the others sit together. --->
+	#postRevisionsTable .prPickCell { width: 1%; padding-right: 2px; }
+	#postRevisionsTable .prActions { width: 100%; }
+	#postRevisionsTable td:not(.prActions):not(.prPickCell), #postRevisionsTable th { padding-right: 18px; }
+	<!--- On a wider screen each copy is one line; on a phone the columns may wrap. --->
+	@media (min-width: 768px) { #postRevisionsTable td, #postRevisionsTable th { white-space: nowrap; } }
 	#postRevisionsTable .prActions a { white-space: nowrap; margin-right: 12px; }
 	#postRevisionsTable tr.prCurrent td { font-weight: bold; }
 	#prView { margin-top: 12px; display: none; }
@@ -39,6 +45,7 @@ be compared (common/js/galaxieDiff.js). --->
 			<cfelse>
 			Each time <b>#encodeForHtml(prTitle)#</b> is saved, a copy is kept here, newest first (the newest #application.blog.getPostRevisions().keepCount()#).
 			<b>Restore</b> puts a copy's title, description and text back in Edit Post without saving it: press Submit there to keep it.
+			<a href="#application.baseUrl#/common/cfc/ProxyController.cfc?method=exportPostPackage&postId=#prPostId#&csrfToken=#encodeForUrl(csrfToken)#">Download this #prNoun#</a> as a Galaxie Blog package (a .zip) to keep a copy or move it to another Galaxie blog with Import and Export.
 			</cfif>
 			Autosaves aren't kept here.
 			<cfif arrayLen(prList) gt 1><br><b>Changes</b> shows what a save changed. To compare any two copies, check them, then <a href="javascript:void(0);" onclick="prCompareChecked();">compare the two checked</a>.</cfif>
@@ -49,22 +56,25 @@ be compared (common/js/galaxieDiff.js). --->
 	<cfelse>
 	<table id="postRevisionsTable" class="k-content adminBlocks" width="100%" cellpadding="5" cellspacing="0">
 		<tr>
-			<th class="#prBlockClass#" align="left"></th>
+			<th class="#prBlockClass# prPickCell" align="left"></th>
 			<th class="#prBlockClass#" align="left">Saved</th>
 			<th class="#prBlockClass#" align="left">What</th>
 			<th class="#prBlockClass#" align="left">Who</th>
 			<th class="#prBlockClass#" align="left">Words</th>
-			<th class="#prBlockClass#" align="left"></th>
+			<th class="#prBlockClass# prActions" align="left"></th>
 		</tr>
+		<!--- Alternating rows, white (k-content) first. --->
+		<cfset prRowClass = "">
 		<cfloop from="1" to="#arrayLen(prList)#" index="i">
 			<cfset r = prList[i]>
+			<cfset prRowClass = HtmlUtilsObj.getKendoClass(prRowClass)>
 			<tr<cfif i eq 1> class="prCurrent" title="The #prNoun# as it is now"</cfif>>
-				<td class="#prBlockClass#"><input type="checkbox" class="k-checkbox prPick" value="#r.id#" data-index="#i#" aria-label="Compare this copy"></td>
-				<td class="#prBlockClass#" style="white-space: nowrap;">#dateFormat(r.date, year(r.date) eq year(now()) ? "mmm d" : "mmm d, yyyy")#, #timeFormat(r.date, "h:mm tt")#</td>
-				<td class="#prBlockClass#"><cfif r.kind eq "Original">As it was before revision history<cfelse>#encodeForHtml(r.kind)#</cfif><cfif i eq 1 and not prDeleted> (now)</cfif></td>
-				<td class="#prBlockClass#">#len(r.who) ? encodeForHtml(r.who) : "-"#</td>
-				<td class="#prBlockClass#">#numberFormat(r.words)#</td>
-				<td class="#prBlockClass# prActions">
+				<td class="#prRowClass# prPickCell"><input type="checkbox" class="k-checkbox prPick" value="#r.id#" data-index="#i#" aria-label="Compare this copy"></td>
+				<td class="#prRowClass#" style="white-space: nowrap;">#dateFormat(r.date, year(r.date) eq year(now()) ? "mmm d" : "mmm d, yyyy")#, #timeFormat(r.date, "h:mm tt")#</td>
+				<td class="#prRowClass#"><cfif r.kind eq "Original">As it was before revision history<cfelse>#encodeForHtml(r.kind)#</cfif><cfif i eq 1 and not prDeleted> (now)</cfif></td>
+				<td class="#prRowClass#">#len(r.who) ? encodeForHtml(r.who) : "-"#</td>
+				<td class="#prRowClass#">#numberFormat(r.words)#</td>
+				<td class="#prRowClass# prActions">
 					<a href="javascript:void(0);" onclick="prView(#r.id#);">View</a><cfif i lt arrayLen(prList)><a href="javascript:void(0);" onclick="prChanges(#r.id#, #prList[i + 1].id#);">Changes</a></cfif><cfif i gt 1 and not prDeleted><a href="javascript:void(0);" onclick="prRestore(#r.id#);">Restore</a></cfif>
 				</td>
 			</tr>
