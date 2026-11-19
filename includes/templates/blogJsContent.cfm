@@ -1532,9 +1532,20 @@
 		// A message box for the admin windows (2026-11-14). Sign-in Options, Comment Reply and Trusted Commenters called alert2,
 		// but it was only defined inside the Scene wizard, so their messages ("Saved", "Not saved", "The domain is missing"...)
 		// never showed and the button seemed to do nothing. The title and message are plain text.
-		function alert2(title, message) {
+		// A taller box for a longer message (2026-11-19, owner): the dialog's own height cut off three lines and hid them behind a scroll bar.
+		// Roughly 60 characters fit on a line; the box grows with the lines, within reason. An explicit height still wins.
+		function galaxieDialogHeight(message, height) {
+			if (height) { return height; }
+			var lines = Math.ceil(String(message || "").length / 60);
+			return lines <= 2 ? "" : Math.min(180 + lines * 26, 420) + "px";
+		}
+
+		function alert2(title, message, height) {
 			var text = function (s) { return $('<div/>').text(s || '').html(); };
-			$.when(kendo.ui.ExtAlertDialog.show({ title: text(title), message: text(message), icon: "k-ext-warning", width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>" }));
+			var options = { title: text(title), message: text(message), icon: "k-ext-warning", width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>" };
+			var h = galaxieDialogHeight(message, height);
+			if (h) { options.height = h; }
+			$.when(kendo.ui.ExtAlertDialog.show(options));
 		}
 
 		// "Saved" (2026-11-16, owner): a notification that goes away by itself (common/js/galaxieNotify.js) instead of a box that needs
@@ -1552,7 +1563,8 @@
 			var text = function (s) { return $('<div/>').text(s || '').html(); };
 			// height is optional (eg. "250px"), for a longer message; onNo is optional too (2026-11-15).
 			var options = { title: text(title), message: text(message), icon: "k-ext-question", width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>" };
-			if (height) { options.height = height; }
+			var h = galaxieDialogHeight(message, height);
+			if (h) { options.height = h; }
 			$.when(kendo.ui.ExtYesNoDialog.show(options)).done(function (answer) {
 				if (answer && answer['button'] === 'Yes') { onYes(); } else if (typeof onNo === "function") { onNo(); }
 			});
