@@ -52,6 +52,27 @@
 	<cfreturn left(hash(arrayToList(parts, chr(10)), "MD5"), 12)>
 </cffunction>
 
+<cffunction name="goingOutDay" access="private" returntype="string" output="false" hint="today, tomorrow or the weekday a scheduled post goes out, by calendar date in the blog's time zone (dateDiff counted 24 hours, so an evening before a morning post said today, owner 2026-11-18).">
+	<cfargument name="postDate" type="date" required="true">
+	<cfargument name="blogTime" type="date" required="true">
+	<cfset var days = dateDiff("d", createDate(year(arguments.blogTime), month(arguments.blogTime), day(arguments.blogTime)), createDate(year(arguments.postDate), month(arguments.postDate), day(arguments.postDate)))>
+	<cfif days lte 0><cfreturn "today"></cfif>
+	<cfif days eq 1><cfreturn "tomorrow"></cfif>
+	<cfreturn dateFormat(arguments.postDate, "dddd")>
+</cffunction>
+
+<cffunction name="shortText" access="private" returntype="string" output="false" hint="Text cut to at most maxLength characters at the end of a word, with an ellipsis when it was cut (an Up next card cut a title mid-word, owner 2026-11-18).">
+	<cfargument name="text" type="string" required="true">
+	<cfargument name="maxLength" type="numeric" required="true">
+	<cfset var cut = trim(arguments.text)>
+	<cfif len(cut) lte arguments.maxLength><cfreturn cut></cfif>
+	<cfset cut = left(cut, arguments.maxLength)>
+	<cfif reFind(" [^ ]*$", cut) gt arguments.maxLength / 2>
+		<cfset cut = left(cut, reFind(" [^ ]*$", cut) - 1)>
+	</cfif>
+	<cfreturn reReplace(cut, "[ ,.:;!?-]+$", "") & chr(8230)>
+</cffunction>
+
 <cffunction name="rememberSignature" access="public" returntype="string" output="false" hint="Called by the admin home as it draws Up next: keeps the lists it used and the fingerprint of what it drew, and returns the fingerprint.">
 	<cfargument name="suggestions" type="array" required="true">
 	<cfargument name="iconList" type="string" required="true">
@@ -337,7 +358,7 @@ The owner's order is the default, so most people never need the setting. --->
 					<cfif local.changedCount>
 						<cfset local.detail = "And " & local.changedCount & " changed by the client">
 					<cfelseif q.recordCount eq 1>
-						<cfset local.detail = left(q.Name, 30) & ", " & bookingWhen(q.StartLocal)>
+						<cfset local.detail = shortText(q.Name, 30) & ", " & bookingWhen(q.StartLocal)>
 					<cfelse>
 						<cfset local.detail = "Since you last looked">
 					</cfif>
@@ -400,7 +421,7 @@ The owner's order is the default, so most people never need the setting. --->
 				<cfset item = { total: 0, newest: 0 }>
 				<cfloop query="q"><cfset item.total = item.total + val(q.N)><cfset item.newest = max(item.newest, val(q.Newest))></cfloop>
 				<cfset arrayAppend(list, { kind: "signups", label: item.total eq 1 ? "One new contact" : item.total & " new contacts",
-					detail: q.recordCount eq 1 ? left(q.Title, 50) & ", this week" : "In " & q.recordCount & " forms, this week",
+					detail: q.recordCount eq 1 ? shortText(q.Title, 50) & ", this week" : "In " & q.recordCount & " forms, this week",
 					count: item.total, link: q.recordCount eq 1 ? "javascript:createAdminInterfaceWindow(85, " & q.WebFormId & ");" : linkOf("Forms"),
 					signature: item.total & "-" & item.newest })>
 			</cfif>
@@ -443,11 +464,11 @@ The owner's order is the default, so most people never need the setting. --->
 			<cfloop query="q">
 				<cfif isDate(q.DatePosted) and q.DatePosted gt blogTime>
 					<cfif dateDiff("h", blogTime, q.DatePosted) lte 72 and not arrayLen(arrayFilter(list, function (x) { return x.kind eq "scheduled"; }))>
-						<cfset arrayAppend(list, { kind: "scheduled", label: "Going out " & (dateDiff("d", blogTime, q.DatePosted) lt 1 ? "today" : dateFormat(q.DatePosted, "dddd")), detail: left(q.Title, 60),
+						<cfset arrayAppend(list, { kind: "scheduled", label: "Going out " & goingOutDay(q.DatePosted, blogTime), detail: shortText(q.Title, 60),
 							count: 0, link: "javascript:createAdminInterfaceWindow(6," & q.PostId & ");", signature: q.PostId & "-" & dateTimeFormat(q.DatePosted, "yyyymmddHHnn") })>
 					</cfif>
 				<cfelseif not arrayLen(arrayFilter(list, function (x) { return x.kind eq "draft"; }))>
-					<cfset arrayAppend(list, { kind: "draft", label: "Finish your draft", detail: left(q.Title, 60),
+					<cfset arrayAppend(list, { kind: "draft", label: "Finish your draft", detail: shortText(q.Title, 60),
 						count: 0, link: "javascript:createAdminInterfaceWindow(6," & q.PostId & ");", signature: "draft" & q.PostId })>
 				</cfif>
 			</cfloop>
