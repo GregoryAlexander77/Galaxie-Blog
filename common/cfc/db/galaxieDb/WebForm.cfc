@@ -20,6 +20,9 @@
 	form, formAndList or list; the two with a list need PublicList. NULL on rows from before these columns = off / form. --->
 	<cfproperty name="PublicList" ormtype="boolean" default="false">
 	<cfproperty name="ShowOnMode" ormtype="string" length="20" default="form">
+	<!--- Who can send it (2026-11-19, owner, for petitions): empty = anyone; members = only a signed-in member, whose account's
+	email address is used. With PublicList on, each member can send it once. --->
+	<cfproperty name="SendAccess" ormtype="string" length="20" default="">
 	<cfproperty name="Created" ormtype="timestamp">
 	<cfproperty name="Date" ormtype="timestamp">
 

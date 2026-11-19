@@ -156,6 +156,17 @@ var galaxieWebForms = (function($) {
 				placeholder.empty().attr("hidden", "hidden");
 				return;
 			}
+			// A form that needs a sign-in (2026-11-19): why, and a Sign in button. Once they've signed in, the form loads again.
+			if (response.signIn === true) {
+				var signInBox = $('<div class="galaxieWebFormSignIn"></div>').append($("<p></p>").text(response.message || "Please sign in first."));
+				var signInButton = $('<button type="button" class="k-button k-primary">Sign in</button>');
+				signInButton.on("click", function() {
+					galaxieLoader.members(function() { galaxieMembers.openSignIn(); });
+				});
+				placeholder.empty().removeAttr("hidden").append(signInBox.append(signInButton));
+				$(document).one("galaxieMemberChanged", function() { loadForm(placeholder); });
+				return;
+			}
 			// An event whose sign-ups aren't open: only why (full, closed, postponed).
 			if (response.closed === true) {
 				placeholder.empty().removeAttr("hidden").append($('<p class="galaxieEventRsvpClosed"></p>').append($("<strong></strong>").text(response.message || "Sign-ups are closed.")));
@@ -171,6 +182,16 @@ var galaxieWebForms = (function($) {
 			}
 			var form = placeholder.find("form.galaxieWebFormForm");
 			form.data("token", response.token);
+			// Signed in (a form that needs it): their name to start with, and their account's email address, which can't be changed.
+			if (response.signedInAs) {
+				form.prepend($('<p class="galaxieWebFormSignedInAs"></p>').text("Signed in as " + response.signedInAs + "."));
+			}
+			$.each(response.prefill || {}, function(name, value) {
+				form.find(":input").filter(function() { return this.name === name; }).each(function() { if (!$(this).val()) { $(this).val(value); } });
+			});
+			$.each(response.lockedFields || [], function(i, name) {
+				form.find(":input").filter(function() { return this.name === name; }).prop("readonly", true);
+			});
 			setUpWidgets(form);
 			if (response.captcha === true) { loadCaptcha(form); }
 			form.on("submit", function(e) {

@@ -15713,7 +15713,9 @@
 		<cfargument name="alias" type="string" required="false" default="">
 		<cfargument name="eventPostId" required="false" default="0">
 
-		<cfset var response = { "success": false, "html": "", "token": "", "captcha": false, "message": "", "closed": false, "placesText": "", "priceText": "" }>
+		<cfset var response = { "success": false, "html": "", "token": "", "captcha": false, "message": "", "closed": false, "placesText": "", "priceText": "", "signIn": false, "signedInAs": "", "prefill": {}, "lockedFields": [] }>
+		<cfset var formMember = {}>
+		<cfset var memberValues = {}>
 		<cfset var rsvpEvent = {}>
 		<cfset var rsvpState = {}>
 		<cfset var extraHtml = "">
@@ -15733,12 +15735,25 @@
 				<cfset response[ "priceText" ] = rsvpState.priceText>
 			</cfif>
 		</cfif>
-		<cfif structIsEmpty(webForm) or not webForm.active>
+		<!--- A form that needs a sign-in (2026-11-19): who is signed in. With member accounts off nobody can be, so it isn't shown. --->
+		<cfif not structIsEmpty(webForm) and webForm.sendAccess eq "members" and structKeyExists(application, "members") and application.members.isEnabled()>
+			<cfset formMember = application.members.getCurrentMember()>
+		</cfif>
+		<cfif structIsEmpty(webForm) or not webForm.active or (webForm.sendAccess eq "members" and not (structKeyExists(application, "members") and application.members.isEnabled()))>
 			<cfset response[ "message" ] = "This form is not available.">
 		<cfelseif not structIsEmpty(rsvpState) and not rsvpState.open>
 			<cfset response[ "success" ] = true>
 			<cfset response[ "closed" ] = true>
 			<cfset response[ "message" ] = rsvpState.message>
+		<cfelseif webForm.sendAccess eq "members" and structIsEmpty(formMember)>
+			<cfset response[ "success" ] = true>
+			<cfset response[ "signIn" ] = true>
+			<cfset response[ "message" ] = "Please sign in first. No password needed: use your email address or an account you already have, like Google or Microsoft.">
+		<cfelseif webForm.sendAccess eq "members" and webForm.publicList and isDate(application.webForms.getMemberSentDate(webForm, formMember.email))>
+			<!--- One each: they already sent it. --->
+			<cfset response[ "success" ] = true>
+			<cfset response[ "closed" ] = true>
+			<cfset response[ "message" ] = "You've already sent this with " & formMember.email & ". " & webForm.confirmationMessage>
 		<cfelse>
 			<cfif not structIsEmpty(rsvpState)>
 				<cfset extraHtml = application.events.renderRsvpExtrasHtml(rsvpEvent, rsvpState, "webForm" & webForm.webFormId & "_")>
@@ -15764,6 +15779,12 @@
 			<cfset response[ "html" ] = application.webForms.renderFormHtml(webForm, showCaptcha, application.webForms.getChoiceCounts(webForm), extraHtml)>
 			<cfset response[ "token" ] = token>
 			<cfset response[ "captcha" ] = showCaptcha>
+			<cfif not structIsEmpty(formMember)>
+				<cfset memberValues = application.webForms.getMemberValues(webForm, formMember)>
+				<cfset response[ "signedInAs" ] = formMember.email>
+				<cfset response[ "prefill" ] = memberValues.prefill>
+				<cfset response[ "lockedFields" ] = memberValues.locked>
+			</cfif>
 		</cfif>
 
 		<cfif application.serverProduct eq 'Lucee'><cfreturn response><cfelse><cfreturn serializeJSON(response)></cfif>
@@ -15815,10 +15836,23 @@
 		<cfset var checked = "">
 		<cfset var submissionId = 0>
 		<cfset var key = "">
+		<cfset var formMember = {}>
+		<cfset var memberDuplicate = "">
 
 		<cfif structIsEmpty(webForm) or not webForm.active>
 			<cfset response[ "message" ] = "This form is not available any more.">
 			<cfif application.serverProduct eq 'Lucee'><cfreturn response><cfelse><cfreturn serializeJSON(response)></cfif>
+		</cfif>
+		<!--- A form that needs a sign-in (2026-11-19): checked here too, as hiding the form stops no one. --->
+		<cfif webForm.sendAccess eq "members">
+			<cfif structKeyExists(application, "members") and application.members.isEnabled()>
+				<cfset formMember = application.members.getCurrentMember()>
+			</cfif>
+			<cfif structIsEmpty(formMember)>
+				<cfset response[ "message" ] = "Please sign in first, then send the form again.">
+				<cfset response[ "signIn" ] = true>
+				<cfif application.serverProduct eq 'Lucee'><cfreturn response><cfelse><cfreturn serializeJSON(response)></cfif>
+			</cfif>
 		</cfif>
 		<!--- An RSVP: the event has to use this form. --->
 		<cfif isValid("integer", arguments.eventPostId) and arguments.eventPostId gt 0>
@@ -15888,7 +15922,18 @@
 		<!--- Checked and stored inside one lock per form, so the choice limits (WebForms.cfc) are counted and taken together: two
 		people can't both get the last spot. Forms without limits don't read the submissions, so the lock costs them nothing. --->
 		<cflock name="galaxieWebForm_#webForm.webFormId#" type="exclusive" timeout="20">
+			<!--- Signed in: their account's email address, whatever was typed. --->
+			<cfif not structIsEmpty(formMember)>
+				<cfloop array="#application.webForms.getMemberValues(webForm, formMember).locked#" index="key">
+					<cfset sent[key] = formMember.email>
+				</cfloop>
+			</cfif>
 			<cfset checked = application.webForms.validateSubmission(webForm, sent, application.webForms.getChoiceCounts(webForm))>
+			<!--- And with a public list, once each (inside the lock, so two tabs can't both get in). --->
+			<cfif checked.valid and not structIsEmpty(formMember) and webForm.publicList and isDate(application.webForms.getMemberSentDate(webForm, formMember.email))>
+				<cfset checked.valid = false>
+				<cfset memberDuplicate = "You've already sent this with " & formMember.email & ".">
+			</cfif>
 			<!--- An RSVP: the person's email is needed (confirmation, cancel link, duplicates), then open, party size, how they'll attend and the places left are checked here, inside the lock, right before saving. --->
 			<cfif not structIsEmpty(rsvpEvent)>
 				<cfloop array="#webForm.fields#" index="key">
@@ -15915,7 +15960,7 @@
 		</cflock>
 		<cfif not checked.valid>
 			<cfset response[ "errors" ] = checked.errors>
-			<cfset response[ "message" ] = structIsEmpty(checked.errors) and not structIsEmpty(rsvpChecked) and len(rsvpChecked.message) ? rsvpChecked.message : "Please check the highlighted fields.">
+			<cfset response[ "message" ] = len(memberDuplicate) ? memberDuplicate : (structIsEmpty(checked.errors) and not structIsEmpty(rsvpChecked) and len(rsvpChecked.message) ? rsvpChecked.message : "Please check the highlighted fields.")>
 			<cfif not structIsEmpty(rsvpEvent)><cfset response[ "placesText" ] = application.events.placesText(application.events.getRsvpState(rsvpEvent))></cfif>
 			<cfif application.serverProduct eq 'Lucee'><cfreturn response><cfelse><cfreturn serializeJSON(response)></cfif>
 		</cfif>
