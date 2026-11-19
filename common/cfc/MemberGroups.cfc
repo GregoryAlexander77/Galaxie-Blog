@@ -111,6 +111,9 @@
 	<cfset var params = { blogId: blogParam(), groupId: { value: arguments.groupId, cfsqltype: "cf_sql_integer" } }>
 	<cfset ensureTables()>
 	<cfset queryExecute("DELETE FROM MemberGroupMember WHERE BlogRef = :blogId AND GroupRef = :groupId", params)>
+	<cfset ensureRuleTable()>
+	<cfset queryExecute("DELETE FROM MemberGroupRule WHERE BlogRef = :blogId AND GroupRef = :groupId", params)>
+	<cfset structDelete(request, "galaxieGroupRules")>
 	<cfset queryExecute("DELETE FROM MemberGroup WHERE BlogRef = :blogId AND MemberGroupId = :groupId", params)>
 	<cfreturn { success: true, posts: getPostsForGroup(arguments.groupId) }>
 </cffunction>
@@ -238,6 +241,204 @@
 		<cfif len(trim(rows.Email ?: ""))><cfset emails[lCase(trim(rows.Email))] = true></cfif>
 	</cfloop>
 	<cfreturn emails>
+</cffunction>
+
+<!--- ********************************************************************************************************************
+	Group rules (2026-11-19, owner, members-only step 4). A rule belongs to a group: one or more conditions on member details, all of
+	which must hold ("Organization is example.com" and "Roles includes Readers"). At every sign-in (Members.cfc, after the details
+	are saved) applyRules puts the member in each group one of its rules matches, as a "rule" row, and takes them out of the groups
+	whose rules no longer match. Rows added by hand, bookings or purchases are never touched by rules.
+
+	Operators: is (the whole value, any case), includes (one item of a comma list, eg. Roles or Groups), endsWith, contains.
+	An email is only trusted once confirmed: a condition on Email never matches while Email confirmed isn't yes, because anyone can
+	make a personal Microsoft account with any address.
+********************************************************************************************************************* --->
+<cffunction name="ensureRuleTable" access="private" returntype="void" output="false">
+	<cfset var updater = "">
+	<cfif structKeyExists(variables, "ruleTableReady")>
+		<cfreturn>
+	</cfif>
+	<cfset ensureTables()>
+	<cfset updater = createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".common.cfc.DatabaseUpdater" : "common.cfc.DatabaseUpdater").init(application.rootDirectoryPath, application.blogIniPath)>
+	<cfset updater.createTableIfMissing("MemberGroupRule", {
+		sqlServer: "CREATE TABLE MemberGroupRule (MemberGroupRuleId INT IDENTITY(1,1) NOT NULL PRIMARY KEY, BlogRef INT NOT NULL, GroupRef INT NOT NULL, Conditions NVARCHAR(4000) NOT NULL, Created DATETIME NULL)",
+		mySql: "CREATE TABLE MemberGroupRule (MemberGroupRuleId INT NOT NULL AUTO_INCREMENT PRIMARY KEY, BlogRef INT NOT NULL, GroupRef INT NOT NULL, Conditions VARCHAR(4000) NOT NULL, Created DATETIME NULL, INDEX (GroupRef)) DEFAULT CHARSET=utf8mb4",
+		postgre: "CREATE TABLE MemberGroupRule (MemberGroupRuleId SERIAL PRIMARY KEY, BlogRef INT NOT NULL, GroupRef INT NOT NULL, Conditions VARCHAR(4000) NOT NULL, Created TIMESTAMP NULL)"
+	})>
+	<cfset variables.ruleTableReady = true>
+</cffunction>
+
+<cffunction name="ruleOperators" access="public" returntype="struct" output="false" hint="The comparisons a condition can use, in order, with their words.">
+	<cfreturn [ "is": "is", "includes": "includes", "endsWith": "ends with", "contains": "contains" ]>
+</cffunction>
+
+<cffunction name="getRules" access="public" returntype="array" output="false" hint="Every rule, or one group's: [{ ruleId, groupId, conditions: [{ detail, operator, value }], text }]. Cached for the request.">
+	<cfargument name="groupId" type="numeric" required="false" default="0">
+	<cfset var rows = "">
+	<cfset var rules = []>
+	<cfset var conditions = "">
+	<cfif not structKeyExists(request, "galaxieGroupRules")>
+		<cfset ensureRuleTable()>
+		<cfset request.galaxieGroupRules = []>
+		<cfset rows = queryExecute("SELECT MemberGroupRuleId, GroupRef, Conditions FROM MemberGroupRule WHERE BlogRef = :blogId ORDER BY MemberGroupRuleId", { blogId: blogParam() })>
+		<cfloop query="rows">
+			<cftry>
+				<cfset conditions = deserializeJSON(rows.Conditions)>
+				<cfif isArray(conditions) and arrayLen(conditions)>
+					<cfset arrayAppend(request.galaxieGroupRules, { ruleId: rows.MemberGroupRuleId, groupId: rows.GroupRef, conditions: conditions, text: ruleText(conditions) })>
+				</cfif>
+				<cfcatch type="any"></cfcatch>
+			</cftry>
+		</cfloop>
+	</cfif>
+	<cfif arguments.groupId eq 0><cfreturn request.galaxieGroupRules></cfif>
+	<cfloop array="#request.galaxieGroupRules#" index="local.oneRule">
+		<cfif local.oneRule.groupId eq arguments.groupId><cfset arrayAppend(rules, local.oneRule)></cfif>
+	</cfloop>
+	<cfreturn rules>
+</cffunction>
+
+<cffunction name="ruleText" access="public" returntype="string" output="false" hint="A rule in words: Organization is example.com and Roles includes Readers.">
+	<cfargument name="conditions" type="array" required="true">
+	<cfset var labels = application.members.detailLabels()>
+	<cfset var operators = ruleOperators()>
+	<cfset var parts = []>
+	<cfset var c = "">
+	<cfloop array="#arguments.conditions#" index="c">
+		<cfset arrayAppend(parts, (labels[c.detail] ?: c.detail) & " " & (operators[c.operator] ?: c.operator) & " " & c.value)>
+	</cfloop>
+	<cfreturn arrayToList(parts, " and ")>
+</cffunction>
+
+<cffunction name="cleanConditions" access="public" returntype="array" output="false" hint="Only conditions on known details with known operators and a value; the rest are dropped.">
+	<cfargument name="conditions" type="any" required="true">
+	<cfset var labels = application.members.detailLabels()>
+	<cfset var operators = ruleOperators()>
+	<cfset var clean = []>
+	<cfset var c = "">
+	<cfif not isArray(arguments.conditions)><cfreturn clean></cfif>
+	<cfloop array="#arguments.conditions#" index="c">
+		<cfif isStruct(c) and structKeyExists(labels, c.detail ?: "") and structKeyExists(operators, c.operator ?: "") and isSimpleValue(c.value ?: "") and len(trim(c.value ?: ""))>
+			<cfset arrayAppend(clean, { detail: c.detail, operator: c.operator, value: left(trim(c.value), 255) })>
+		</cfif>
+	</cfloop>
+	<cfreturn clean>
+</cffunction>
+
+<cffunction name="saveRule" access="public" returntype="struct" output="false" hint="Adds a rule to a group, then checks every member against the rules. { success, message }">
+	<cfargument name="groupId" type="numeric" required="true">
+	<cfargument name="conditions" type="any" required="true">
+	<cfset var clean = cleanConditions(arguments.conditions)>
+	<cfset ensureRuleTable()>
+	<cfif not arrayLen(clean)>
+		<cfreturn { success: false, message: "Fill in at least one condition: a detail, how to compare it, and a value." }>
+	</cfif>
+	<cfif not queryExecute("SELECT MemberGroupId FROM MemberGroup WHERE BlogRef = :blogId AND MemberGroupId = :groupId", { blogId: blogParam(), groupId: { value: arguments.groupId, cfsqltype: "cf_sql_integer" } }).recordCount>
+		<cfreturn { success: false, message: "That group isn't there any more." }>
+	</cfif>
+	<cfset queryExecute("INSERT INTO MemberGroupRule (BlogRef, GroupRef, Conditions, Created) VALUES (:blogId, :groupId, :conditions, :now)",
+		{ blogId: blogParam(), groupId: { value: arguments.groupId, cfsqltype: "cf_sql_integer" }, conditions: { value: serializeJSON(clean), cfsqltype: "cf_sql_varchar" }, now: { value: now(), cfsqltype: "cf_sql_timestamp" } })>
+	<cfset structDelete(request, "galaxieGroupRules")>
+	<cfset applyRulesToAll()>
+	<cfreturn { success: true, message: "" }>
+</cffunction>
+
+<cffunction name="deleteRule" access="public" returntype="boolean" output="false" hint="Deletes a rule, then checks every member again: people it alone put in the group come out.">
+	<cfargument name="ruleId" type="numeric" required="true">
+	<cfset ensureRuleTable()>
+	<cfset queryExecute("DELETE FROM MemberGroupRule WHERE BlogRef = :blogId AND MemberGroupRuleId = :ruleId", { blogId: blogParam(), ruleId: { value: arguments.ruleId, cfsqltype: "cf_sql_integer" } })>
+	<cfset structDelete(request, "galaxieGroupRules")>
+	<cfset applyRulesToAll()>
+	<cfreturn true>
+</cffunction>
+
+<cffunction name="rulesUse" access="public" returntype="boolean" output="false" hint="Whether any rule looks at one of these details: the sign-in asks the service for them only then (eg. GitHub organizations).">
+	<cfargument name="detailList" type="string" required="true">
+	<cfset var thisRule = "">
+	<cfset var c = "">
+	<cftry>
+		<cfloop array="#getRules()#" index="thisRule">
+			<cfloop array="#thisRule.conditions#" index="c">
+				<cfif listFindNoCase(arguments.detailList, c.detail)><cfreturn true></cfif>
+			</cfloop>
+		</cfloop>
+		<cfcatch type="any"></cfcatch>
+	</cftry>
+	<cfreturn false>
+</cffunction>
+
+<cffunction name="conditionMatches" access="public" returntype="boolean" output="false">
+	<cfargument name="condition" type="struct" required="true">
+	<cfargument name="details" type="struct" required="true" hint="name -> value">
+	<cfset var have = trim(arguments.details[arguments.condition.detail] ?: "")>
+	<cfset var want = trim(arguments.condition.value)>
+	<cfset var item = "">
+	<cfif not len(have)><cfreturn false></cfif>
+	<!--- An email counts only once it's confirmed. --->
+	<cfif arguments.condition.detail eq "email" and (arguments.details.emailConfirmed ?: "") neq "yes"><cfreturn false></cfif>
+	<cfswitch expression="#arguments.condition.operator#">
+		<cfcase value="is"><cfreturn compareNoCase(have, want) eq 0></cfcase>
+		<cfcase value="endsWith"><cfreturn len(have) gte len(want) and compareNoCase(right(have, len(want)), want) eq 0></cfcase>
+		<cfcase value="contains"><cfreturn findNoCase(want, have) gt 0></cfcase>
+		<cfcase value="includes">
+			<cfloop list="#have#" index="item">
+				<cfif compareNoCase(trim(item), want) eq 0><cfreturn true></cfif>
+			</cfloop>
+			<cfreturn false>
+		</cfcase>
+	</cfswitch>
+	<cfreturn false>
+</cffunction>
+
+<cffunction name="applyRules" access="public" returntype="void" output="false"
+		hint="Puts a member in, or takes them out of, each group that has rules, from their member details now. Only rule rows change.">
+	<cfargument name="memberId" type="numeric" required="true">
+	<cfset var rules = getRules()>
+	<cfset var details = {}>
+	<cfset var d = "">
+	<cfset var matched = {}>
+	<cfset var groupsWithRules = {}>
+	<cfset var thisRule = "">
+	<cfset var c = "">
+	<cfset var all = true>
+	<cfset var groupId = "">
+	<cfif not arrayLen(rules)>
+		<!--- No rules: nobody should be in a group by a rule any more. --->
+		<cfset queryExecute("DELETE FROM MemberGroupMember WHERE BlogRef = :blogId AND MemberRef = :memberId AND Source = 'rule'", { blogId: blogParam(), memberId: { value: arguments.memberId, cfsqltype: "cf_sql_integer" } })>
+		<cfreturn>
+	</cfif>
+	<cfloop array="#application.members.getDetails(arguments.memberId)#" index="d">
+		<cfset details[d.name] = d.value>
+	</cfloop>
+	<cfloop array="#rules#" index="thisRule">
+		<cfset groupsWithRules[thisRule.groupId] = true>
+		<cfset all = true>
+		<cfloop array="#thisRule.conditions#" index="c">
+			<cfif not conditionMatches(c, details)><cfset all = false><cfbreak></cfif>
+		</cfloop>
+		<cfif all and not structKeyExists(matched, thisRule.groupId)><cfset matched[thisRule.groupId] = thisRule.text></cfif>
+	</cfloop>
+	<cfloop collection="#groupsWithRules#" item="groupId">
+		<cfif structKeyExists(matched, groupId)>
+			<cfset addMember(groupId = groupId, memberId = arguments.memberId, source = "rule", sourceDetail = left(matched[groupId], 255))>
+		<cfelse>
+			<cfset queryExecute("DELETE FROM MemberGroupMember WHERE BlogRef = :blogId AND GroupRef = :groupId AND MemberRef = :memberId AND Source = 'rule'",
+				{ blogId: blogParam(), groupId: { value: groupId, cfsqltype: "cf_sql_integer" }, memberId: { value: arguments.memberId, cfsqltype: "cf_sql_integer" } })>
+		</cfif>
+	</cfloop>
+	<!--- A group whose rules were all deleted: its rule rows go too. --->
+	<cfset queryExecute("DELETE FROM MemberGroupMember WHERE BlogRef = :blogId AND MemberRef = :memberId AND Source = 'rule'" & (structCount(groupsWithRules) ? " AND GroupRef NOT IN (" & structKeyList(groupsWithRules) & ")" : ""),
+		{ blogId: blogParam(), memberId: { value: arguments.memberId, cfsqltype: "cf_sql_integer" } })>
+	<cfset structDelete(request, "galaxieMemberGroupIds" & arguments.memberId)>
+</cffunction>
+
+<cffunction name="applyRulesToAll" access="public" returntype="numeric" output="false" hint="applyRules for every member, after a rule changes. Returns how many members were checked.">
+	<cfset var members = application.members.getMembersForAdmin()>
+	<cfset var m = "">
+	<cfloop array="#members#" index="m">
+		<cftry><cfset applyRules(m.memberId)><cfcatch type="any"></cfcatch></cftry>
+	</cfloop>
+	<cfreturn arrayLen(members)>
 </cffunction>
 
 <!--- ********************************************************************************************************************

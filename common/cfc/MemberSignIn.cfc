@@ -60,13 +60,13 @@
 			</cfif>
 			<cfreturn { "id": "microsoft", "label": "Microsoft", "settingName": "Microsoft", "protocol": "oidc",
 				"discoveryUrl": "https://login.microsoftonline.com/" & tenant & "/v2.0/.well-known/openid-configuration",
-				"scope": "openid email profile", "trustsVerifiedEmail": false }>
+				"scope": "openid email profile" & (rulesUse("department,jobTitle,office") ? " User.Read" : ""), "trustsVerifiedEmail": false }>
 		</cfcase>
 		<cfcase value="github">
 			<!--- GitHub marks each email as verified or not, and its word is trusted. --->
 			<cfreturn { "id": "github", "label": "GitHub", "settingName": "Github", "protocol": "oauth2", "discoveryUrl": "",
 				"authorizeUrl": "https://github.com/login/oauth/authorize", "tokenUrl": "https://github.com/login/oauth/access_token",
-				"scope": "read:user user:email", "trustsVerifiedEmail": true }>
+				"scope": "read:user user:email" & (rulesUse("githubOrgs,githubTeams") ? " read:org" : ""), "trustsVerifiedEmail": true }>
 		</cfcase>
 		<cfcase value="oidc">
 			<!--- Another OpenID Connect service (Okta, Auth0, Keycloak...). Its email_verified is trusted: the blog owner chose it. --->
@@ -311,6 +311,10 @@
 			<cfreturn result>
 		</cfif>
 		<cfset person = githubPerson(tokens.access_token)>
+		<!--- Organizations and teams (step 4): only asked for when a group rule looks at them. --->
+		<cfif not structIsEmpty(person) and rulesUse("githubOrgs,githubTeams")>
+			<cfset structAppend(person.details, githubMemberships(tokens.access_token), true)>
+		</cfif>
 	<cfelse>
 		<cfset doc = getDiscovery(p)>
 		<cfset tokens = redeemCode(p, doc, arguments.answer.code, attempt.verifier)>
@@ -333,6 +337,10 @@
 			"picture": isSimpleValue(claims.picture ?: "") ? (claims.picture ?: "") : ""
 		}>
 		<cfset person.details = memberDetailsFromClaims(p.id, claims)>
+		<!--- Department, job title and office (step 4): from Microsoft Graph, only when a group rule looks at them. --->
+		<cfif p.id eq "microsoft" and len(tokens.access_token ?: "") and rulesUse("department,jobTitle,office")>
+			<cfset structAppend(person.details, microsoftProfile(tokens.access_token), true)>
+		</cfif>
 		<!--- Some Microsoft work or school accounts have no email claim: their sign-in name is usually their address. It is only
 		used after the emailed link proves it. --->
 		<cfif p.id eq "microsoft" and not len(person.email) and isValid("email", claims.preferred_username ?: "")>
@@ -361,6 +369,66 @@
 	<cfset result.pending = signedIn.pending ?: false>
 	<cfset result.message = signedIn.message>
 	<cfreturn result>
+</cffunction>
+
+<cffunction name="rulesUse" access="private" returntype="boolean" output="false" hint="Whether a group rule looks at one of these details (step 4).">
+	<cfargument name="detailList" type="string" required="true">
+	<cfreturn structKeyExists(application, "memberGroups") and application.memberGroups.rulesUse(arguments.detailList)>
+</cffunction>
+
+<cffunction name="githubMemberships" access="private" returntype="struct" output="false" hint="{ githubOrgs, githubTeams (org/team) } from GitHub's API. Empty on any trouble: the sign-in goes on without them.">
+	<cfargument name="accessToken" type="string" required="true">
+	<cfset var found = { "githubOrgs": "", "githubTeams": "" }>
+	<cfset var answer = "">
+	<cfset var list = []>
+	<cfset var item = "">
+	<cftry>
+		<cfhttp url="https://api.github.com/user/orgs?per_page=100" method="get" timeout="10" result="answer" redirect="false">
+			<cfhttpparam type="header" name="Authorization" value="Bearer #arguments.accessToken#">
+			<cfhttpparam type="header" name="Accept" value="application/vnd.github+json">
+			<cfhttpparam type="header" name="User-Agent" value="Galaxie-Blog">
+		</cfhttp>
+		<cfif left(answer.statusCode, 3) eq "200" and isJSON(answer.fileContent)>
+			<cfloop array="#deserializeJSON(answer.fileContent)#" index="item">
+				<cfif isStruct(item) and isSimpleValue(item.login ?: "")><cfset arrayAppend(list, item.login)></cfif>
+			</cfloop>
+			<cfset found.githubOrgs = arrayToList(list, ", ")>
+		</cfif>
+		<cfset list = []>
+		<cfhttp url="https://api.github.com/user/teams?per_page=100" method="get" timeout="10" result="answer" redirect="false">
+			<cfhttpparam type="header" name="Authorization" value="Bearer #arguments.accessToken#">
+			<cfhttpparam type="header" name="Accept" value="application/vnd.github+json">
+			<cfhttpparam type="header" name="User-Agent" value="Galaxie-Blog">
+		</cfhttp>
+		<cfif left(answer.statusCode, 3) eq "200" and isJSON(answer.fileContent)>
+			<cfloop array="#deserializeJSON(answer.fileContent)#" index="item">
+				<cfif isStruct(item) and isSimpleValue(item.slug ?: "") and isStruct(item.organization ?: "")><cfset arrayAppend(list, (item.organization.login ?: "") & "/" & item.slug)></cfif>
+			</cfloop>
+			<cfset found.githubTeams = arrayToList(list, ", ")>
+		</cfif>
+		<cfcatch type="any"><cflog file="galaxieMembers" type="warning" text="GitHub organizations couldn't be read: #cfcatch.message#"></cfcatch>
+	</cftry>
+	<cfreturn found>
+</cffunction>
+
+<cffunction name="microsoftProfile" access="private" returntype="struct" output="false" hint="{ department, jobTitle, office } from Microsoft Graph /me. Empty on any trouble (a personal account has none).">
+	<cfargument name="accessToken" type="string" required="true">
+	<cfset var found = { "department": "", "jobTitle": "", "office": "" }>
+	<cfset var answer = "">
+	<cfset var me = "">
+	<cftry>
+		<cfhttp url="https://graph.microsoft.com/v1.0/me?$select=department,jobTitle,officeLocation" method="get" timeout="10" result="answer" redirect="false">
+			<cfhttpparam type="header" name="Authorization" value="Bearer #arguments.accessToken#">
+		</cfhttp>
+		<cfif left(answer.statusCode, 3) eq "200" and isJSON(answer.fileContent)>
+			<cfset me = deserializeJSON(answer.fileContent)>
+			<cfset found.department = isSimpleValue(me.department ?: "") ? (me.department ?: "") : "">
+			<cfset found.jobTitle = isSimpleValue(me.jobTitle ?: "") ? (me.jobTitle ?: "") : "">
+			<cfset found.office = isSimpleValue(me.officeLocation ?: "") ? (me.officeLocation ?: "") : "">
+		</cfif>
+		<cfcatch type="any"><cflog file="galaxieMembers" type="warning" text="The Microsoft profile couldn't be read: #cfcatch.message#"></cfcatch>
+	</cftry>
+	<cfreturn found>
 </cffunction>
 
 <cffunction name="memberDetailsFromClaims" access="private" returntype="struct" output="false"

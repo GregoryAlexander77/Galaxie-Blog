@@ -13185,6 +13185,28 @@
 		<cfif application.serverProduct eq 'Lucee'><cfreturn response><cfelse><cfreturn serializeJSON(response)></cfif>
 	</cffunction>
 
+	<cffunction name="saveGroupRule" access="remote" returnformat="json" output="false" hint="Adds a rule to a member group (step 4), then checks every member against the rules.">
+		<cfargument name="csrfToken" type="string" required="false" default="">
+		<cfargument name="groupId" required="false" default="0">
+		<cfargument name="conditions" type="string" required="false" default="[]" hint="JSON: [{ detail, operator, value }].">
+		<cfset var response = { "success": false, "message": "" }>
+		<cfif memberGroupsAdminCheck(arguments.csrfToken) and isNumeric(arguments.groupId)>
+			<cfset local.saved = application.memberGroups.saveRule(val(arguments.groupId), isJSON(arguments.conditions) ? deserializeJSON(arguments.conditions) : [])>
+			<cfset response = { "success": local.saved.success, "message": local.saved.message }>
+		</cfif>
+		<cfif application.serverProduct eq 'Lucee'><cfreturn response><cfelse><cfreturn serializeJSON(response)></cfif>
+	</cffunction>
+
+	<cffunction name="deleteGroupRule" access="remote" returnformat="json" output="false" hint="Deletes a group rule (step 4); people it alone put in the group come out.">
+		<cfargument name="csrfToken" type="string" required="false" default="">
+		<cfargument name="ruleId" required="false" default="0">
+		<cfset var response = { "success": false, "message": "" }>
+		<cfif memberGroupsAdminCheck(arguments.csrfToken) and isNumeric(arguments.ruleId)>
+			<cfset response.success = application.memberGroups.deleteRule(val(arguments.ruleId))>
+		</cfif>
+		<cfif application.serverProduct eq 'Lucee'><cfreturn response><cfelse><cfreturn serializeJSON(response)></cfif>
+	</cffunction>
+
 	<cffunction name="removeGroupMembership" access="remote" returnformat="json" output="false" hint="Takes out one way a member is in a group.">
 		<cfargument name="csrfToken" type="string" required="false" default="">
 		<cfargument name="rowId" required="false" default="0">

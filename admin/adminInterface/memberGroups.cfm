@@ -6,6 +6,9 @@ deleteMemberGroup, addMemberToGroup and removeGroupMembership (EditUser). --->
 <cfset groupsList = application.memberGroups.getGroups()>
 <cfset groupsAllMembers = application.members.getMembersForAdmin()>
 <cfset groupsSourceWords = { "hand": "Added by hand", "rule": "By a rule", "booking": "Booked", "purchase": "Bought", "subscription": "Subscribed" }>
+<!--- Group rules (step 4): the details a condition can look at, and how it compares them. --->
+<cfset groupsDetailLabels = application.members.detailLabels()>
+<cfset groupsOperators = application.memberGroups.ruleOperators()>
 <cfset blockClass = HtmlUtilsObj.getKendoClass('')>
 </cfsilent>
 <style>
@@ -13,12 +16,16 @@ deleteMemberGroup, addMemberToGroup and removeGroupMembership (EditUser). --->
 	#memberGroupsTable .mgPeople tr:last-child td { border-bottom: none; }
 	#memberGroupsTable .mgAddRow { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; }
 	#memberGroupsTable .mgRunOut { opacity: .6; }
+	#memberGroupsTable .mgRules { margin-top: 14px; padding-top: 10px; border-top: 1px solid rgba(128,128,128,.3); }
+	#memberGroupsTable .mgRuleRow { display: flex; align-items: center; gap: 8px; padding: 4px 0; }
+	#memberGroupsTable .mgCondition { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 6px; }
 </style>
 <cfoutput>
 <table id="memberGroupsTable" align="center" class="k-content adminBlocks" width="100%" cellpadding="5" cellspacing="0" border="0" style="table-layout: fixed">
 	<tr><td class="#blockClass#">
 		Groups decide who can read a post or page limited to them: in Edit Post, set <b>Who can read this</b> to <b>Members in a group</b>.
-		Add members to a group here. A member is in a group while any of the ways they got in is current; a blocked member can't read anything until you unblock them.
+		Add members to a group here, or give the group rules: a member whose sign-in matches a rule is put in at once, and taken out when they no longer match.
+		A member is in a group while any of the ways they got in is current; a blocked member can't read anything until you unblock them.
 	</td></tr>
 	<tr class="blockSpacer"><td class="#blockClass#"></td></tr>
 	<cfset blockClass = HtmlUtilsObj.getKendoClass(blockClass)>
@@ -80,6 +87,29 @@ deleteMemberGroup, addMemberToGroup and removeGroupMembership (EditUser). --->
 			<input class="mgUntil" data-group="#thisGroup.groupId#" style="width: 170px;" placeholder="Until (optional)">
 			<button type="button" class="k-button mgAddMember" data-group="#thisGroup.groupId#">Add</button>
 		</div>
+		<!--- Rules (step 4). --->
+		<cfset thisGroupRules = application.memberGroups.getRules(thisGroup.groupId)>
+		<div class="mgRules">
+			<b>Rules</b>
+			<cfif arrayLen(thisGroupRules)>
+				<cfloop array="#thisGroupRules#" index="thisRule">
+				<div class="mgRuleRow"><span style="flex: 1 1 auto;">#encodeForHtml(thisRule.text)#</span><button type="button" class="k-button mgDeleteRule" data-rule="#thisRule.ruleId#" data-text="#encodeForHtmlAttribute(thisRule.text)#">Delete</button></div>
+				</cfloop>
+			<cfelse>
+				<div class="k-form-hint" style="display: block;">No rules: only the people added here are in it.</div>
+			</cfif>
+			<div class="mgRuleBuilder" data-group="#thisGroup.groupId#">
+				<div class="mgCondition">
+					<select class="mgDetail" style="width: 200px;"><cfloop collection="#groupsDetailLabels#" item="thisDetail"><option value="#thisDetail#">#encodeForHtml(groupsDetailLabels[thisDetail])#</option></cfloop></select>
+					<select class="mgOperator" style="width: 130px;"><cfloop collection="#groupsOperators#" item="thisOperator"><option value="#thisOperator#">#encodeForHtml(groupsOperators[thisOperator])#</option></cfloop></select>
+					<input type="text" class="k-textbox mgValue" maxlength="255" style="width: 220px;" placeholder="eg. example.com or Readers">
+				</div>
+				<div class="mgAddRow">
+					<button type="button" class="k-button mgAndCondition">+ and</button>
+					<button type="button" class="k-button mgAddRule" data-group="#thisGroup.groupId#">Add rule</button>
+				</div>
+			</div>
+		</div>
 	</td></tr>
 	</cfloop>
 </table>
@@ -99,6 +129,29 @@ deleteMemberGroup, addMemberToGroup and removeGroupMembership (EditUser). --->
 		};
 		$("#memberGroupsTable .mgMemberPick").kendoDropDownList({ filter: "contains" });
 		$("#memberGroupsTable .mgUntil").kendoDatePicker();
+		<!--- Rule conditions (step 4): a copy of the first row for each "+ and", made before Kendo dresses the dropdowns. --->
+		var conditionTemplate = $("#memberGroupsTable .mgCondition").first().clone();
+		var dressCondition = function (row) { row.find(".mgDetail, .mgOperator").kendoDropDownList(); };
+		$("#memberGroupsTable .mgCondition").each(function () { dressCondition($(this)); });
+		$("#memberGroupsTable").on("click", ".mgAndCondition", function () {
+			var row = conditionTemplate.clone();
+			$(this).closest(".mgRuleBuilder").find(".mgCondition").last().after(row);
+			dressCondition(row);
+		});
+		$("#memberGroupsTable").on("click", ".mgAddRule", function () {
+			var conditions = [];
+			$(this).closest(".mgRuleBuilder").find(".mgCondition").each(function () {
+				var row = $(this);
+				conditions.push({ detail: row.find("select.mgDetail").val(), operator: row.find("select.mgOperator").val(), value: $.trim(row.find(".mgValue").val()) });
+			});
+			send("saveGroupRule", { groupId: $(this).data("group"), conditions: JSON.stringify(conditions) });
+		});
+		$("#memberGroupsTable").on("click", ".mgDeleteRule", function () {
+			var b = $(this);
+			$.when(kendo.ui.ExtYesNoDialog.show({ title: "Delete rule?", message: "Delete the rule " + b.data("text") + "? People it alone put in this group come out.", icon: "k-ext-question", width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>" })).done(function (answer) {
+				if (answer.button === "Yes") { send("deleteGroupRule", { ruleId: b.data("rule") }); }
+			});
+		});
 		$("#mgAddGroup").on("click", function () {
 			send("saveMemberGroup", { groupId: 0, name: $("#mgNewName").val(), description: $("#mgNewDescription").val() });
 		});

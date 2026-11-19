@@ -185,6 +185,7 @@
 	<!--- Member details (2026-11-19): the emailed link proves the address. --->
 	<cftry>
 		<cfset saveDetails(entity.getMemberId(), "Emailed link", { "email": valueOrEmpty(entity.getEmail()), "emailConfirmed": "yes", "signInMethod": "Emailed link" })>
+		<cfif structKeyExists(application, "memberGroups")><cfset application.memberGroups.applyRules(entity.getMemberId())></cfif>
 		<cfcatch type="any"><cflog file="galaxieMembers" type="warning" text="Member details weren't saved: #cfcatch.message#"></cfcatch>
 	</cftry>
 	<!--- members.js says "You're signed in" on the page the emailed link opens: the Notification Log (2026-11-16). --->
@@ -319,6 +320,8 @@
 		<cfset local.signInDetails["emailConfirmed"] = entity.getEmailVerified() eq true ? "yes" : "no">
 		<cfset local.signInDetails["signInMethod"] = arguments.providerLabel>
 		<cfset saveDetails(entity.getMemberId(), arguments.providerLabel, local.signInDetails)>
+		<!--- Group rules (step 4): in or out of each group by what they just said. --->
+		<cfif structKeyExists(application, "memberGroups")><cfset application.memberGroups.applyRules(entity.getMemberId())></cfif>
 		<cfcatch type="any"><cflog file="galaxieMembers" type="warning" text="Member details weren't saved: #cfcatch.message#"></cfcatch>
 	</cftry>
 	<!--- "You're signed in" on the page they come back to (2026-11-16, owner): memberStatus says it once. Not for a device that was
@@ -564,7 +567,12 @@
 		"username": "User name",
 		"organization": "Organization",
 		"roles": "Roles",
-		"groups": "Groups"
+		"groups": "Groups",
+		"department": "Department",
+		"jobTitle": "Job title",
+		"office": "Office",
+		"githubOrgs": "GitHub organizations",
+		"githubTeams": "GitHub teams"
 	]>
 </cffunction>
 
