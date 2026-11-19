@@ -77,7 +77,7 @@
 	<cfargument name="event" type="struct" required="true">
 	<cfset var e = arguments.event>
 	<cfset var kind = toString(e.kind ?: "")>
-	<cfset var on = len(toString(e.postTitle ?: "")) ? " “" & e.postTitle & "”" : "">
+	<cfset var on = len(toString(e.postTitle ?: "")) ? " " & chr(8220) & e.postTitle & chr(8221) : "">
 	<cfset var who = len(toString(e.name ?: "")) ? e.name : "Someone">
 	<cfset var n = 0>
 	<cfset var kinds = 0>
@@ -128,7 +128,7 @@
 	<cfargument name="event" type="struct" required="true">
 	<cfargument name="memberName" type="string" required="true">
 	<cfset var e = arguments.event>
-	<cfset var on = len(toString(e.postTitle ?: "")) ? " “" & e.postTitle & "”" : "">
+	<cfset var on = len(toString(e.postTitle ?: "")) ? " " & chr(8220) & e.postTitle & chr(8221) : "">
 	<cfset var who = len(toString(e.name ?: "")) ? e.name : "Someone">
 	<cfswitch expression="#toString(e.kind ?: '')#">
 		<cfcase value="reply"><cfreturn ["New reply", who & " replied to your comment on" & on & "."]></cfcase>

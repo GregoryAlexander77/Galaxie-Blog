@@ -116,7 +116,7 @@ page a signed-in admin has open. They come on the admin:activity channel (blog.c
 		galaxiePulse.subscribe("admin:activity", function (events, info) {
 			if (info.reset || typeof window.galaxieNotify !== "function") { return; }
 			events.filter(function (e) { return off.indexOf(e.kind) < 0; }).slice(-5).forEach(function (e) {
-				var on = e.postTitle ? " “" + e.postTitle + "”" : "";
+				var on = e.postTitle ? " " + String.fromCharCode(8220) + e.postTitle + String.fromCharCode(8221) : ""; // Curly quotes by number: the server may not read this file as UTF-8.
 				if (e.kind === "comment") {
 					galaxieNotify(e.approved ? "New comment" : "New comment to approve",
 						(e.name || "Someone") + " commented on" + on + "." + (e.approved ? "" : " It's waiting for your approval."), "info");
