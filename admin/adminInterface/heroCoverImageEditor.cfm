@@ -166,7 +166,11 @@ are off, and Edit picture on the ribbon opens the real picture in the Upload Ima
 			<button id="hcStillButton" class="k-button normalFontWeight" type="button"><i class="fontAwesomeIcon fas fa-camera-retro" style="margin-right: 6px;"></i>Use a still of the hero</button>
 			<span class="k-form-hint" id="hcStillStatus" style="margin-left: 8px;"></span>
 		</div>
-		<div class="k-form-hint" id="hcStillHint">Makes the cover from the hero, without its words, and shows it below.</div>
+		<!--- The hero's words on the still (2026-11-18, owner): off by default, since Facebook, X and the cards show the title too. --->
+		<div style="margin-top: 8px;">
+			<input class="k-checkbox" type="checkbox" id="hcStillWords"><label class="k-checkbox-label" for="hcStillWords">Put the hero's words on the picture</label>
+		</div>
+		<div class="k-form-hint" id="hcStillHint">Makes the cover from the hero and shows it below. Facebook, X and the post cards show the title next to the cover, so leave the words off unless you want them twice.</div>
 	</td>
   </tr>
   </cfif>
@@ -210,13 +214,14 @@ are off, and Edit picture on the ribbon opens the real picture in the Upload Ima
 	var BASE = "<cfoutput>#application.baseUrl#</cfoutput>";
 	var CSRF = "<cfoutput>#csrfToken#</cfoutput>";
 	var POST_ID = <cfoutput>#val(URL.optArgs)#</cfoutput>;
+	var POST_TITLE = "<cfoutput>#encodeForJavaScript(getPost[1]["Title"] ?: "")#</cfoutput>";
 	var HERO_KINDS = { layeredHero: 1, photoHero: 1, vantaHero: 1, gradientHero: 1, videoHero: 1 };
 	var scene = <cfoutput>#replace(replace(coverStillJson, "</", "<\/", "all"), "<!--", "<\!--", "all")#</cfoutput>;
 	var hero = scene && scene.sections && scene.sections[0] && HERO_KINDS[scene.sections[0].kind] ? scene.sections[0] : null;
 	var LIVE = hero && (hero.kind === "vantaHero" || hero.kind === "videoHero");
 	function withBase(v) { return String(v || "").split("{baseUrl}").join(BASE); }
 	if (!hero) { $("#hcStillButton").prop("disabled", true); $("#hcStillHint").text("This hero can't be made into a still. Upload a picture instead."); return; }
-	if (LIVE) { $("#hcStillHint").text("Makes the cover from the hero a few seconds into its motion, without its words, and shows it below. Press it again for a different moment."); }
+	if (LIVE) { $("#hcStillHint").text("Makes the cover from the hero a few seconds into its motion and shows it below. Press it again for a different moment. Facebook, X and the post cards show the title next to the cover, so leave the words off unless you want them twice."); }
 
 	<!--- An animation or a video has to play to be copied: it plays out of sight, in the Scene editor's preview page, sized like a
 	wide screen, and the still is taken once it has been moving for a moment. Pictures and colors need none of this. --->
@@ -248,7 +253,7 @@ are off, and Edit picture on the ribbon opens the real picture in the Upload Ima
 		$("#hcStillStatus").text("Making the picture...");
 		(LIVE ? liveFrame() : Promise.resolve(null)).then(function (f) {
 			frame = f;
-			return galaxieHeroStill.make(hero, { resolve: withBase, frame: f ? f[0] : null });
+			return galaxieHeroStill.make(hero, { resolve: withBase, frame: f ? f[0] : null, words: $("#hcStillWords").is(":checked"), title: POST_TITLE });
 		}).then(function (blob) {
 			if (frame) { frame.remove(); frame = null; }
 			return galaxieHeroStill.saveAsCover({ base: BASE, csrf: CSRF, postId: POST_ID, blob: blob, name: scene.name || "hero" });

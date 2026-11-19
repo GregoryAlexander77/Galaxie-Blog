@@ -10,6 +10,8 @@
 		vantaHero     the animation as it is in the live preview at that moment (options.frame: the preview's iframe)
 		videoHero     the video's frame showing in the live preview (options.frame)
 	options.resolve(src) turns a stored address ({baseUrl}/...) into one the browser can load.
+	options.words (2026-11-18): true puts the hero's words (its heading and second line) on the picture; options.title is the heading
+	to use when the hero has no words of its own.
 	A failed still rejects with an Error whose message can be shown to the owner as it is.
 
 	galaxieHeroStill.saveAsCover({ base, csrf, postId, blob, name }) sends it through the Hero Cover Image window's own upload, so it is
@@ -112,32 +114,98 @@
 		});
 	}
 
+	// The hero's words on the picture (owner, 2026-11-18: a still had no words, so the post's title wasn't on its cover). Only when
+	// asked for (options.words), since Facebook, X and the post cards already show the title next to the picture. The heading, and its
+	// second line smaller under it, centered, in the hero's own text color, font and shadow, each wrapped to at most three lines.
+	function wrapLines(ctx, text, maxWidth) {
+		var words = String(text).split(/\s+/), lines = [], line = "";
+		$.each(words, function (i, w) {
+			if (!w) { return; }
+			var test = line ? line + " " + w : w;
+			if (line && ctx.measureText(test).width > maxWidth) { lines.push(line); line = w; } else { line = test; }
+		});
+		if (line) { lines.push(line); }
+		return lines;
+	}
+	function fitText(ctx, text, family, weight, startSize, minSize, maxWidth, maxLines) {
+		var size = startSize, lines = [];
+		for (; size >= minSize; size -= 4) {
+			ctx.font = weight + " " + size + "px " + family;
+			lines = wrapLines(ctx, text, maxWidth);
+			var widest = 0;
+			$.each(lines, function (i, l) { widest = Math.max(widest, ctx.measureText(l).width); });
+			if (lines.length <= maxLines && widest <= maxWidth) { break; }
+		}
+		return { size: Math.max(size, minSize), lines: lines };
+	}
+	function loadFont(family) {
+		if (!family || !document.fonts || !document.fonts.load) { return Promise.resolve(); }
+		var wait = new Promise(function (resolve) { setTimeout(resolve, 2500); });
+		return Promise.race([document.fonts.load("bold 64px " + family).catch(function () {}), wait]);
+	}
+	function drawWords(ctx, hero, fallbackTitle) {
+		var heading = $.trim(hero.heading || "") || $.trim(fallbackTitle || "");
+		var subText = $.trim($("<div/>").html(hero.html || "").text());
+		if (!heading && !subText) { return Promise.resolve(); }
+		var family = hero.headingFont || "Roboto, 'Segoe UI', Arial, sans-serif";
+		var color = /^#[0-9a-f]{3,8}$/i.test(hero.textColour || "") ? hero.textColour : "#ffffff";
+		var shadow = hero.shadow || "soft";
+		var shadowColor = /^#[0-9a-f]{6}$/i.test(hero.shadowColour || "") ? hero.shadowColour : "#000000";
+		var glowColor = hero.glow && /^#[0-9a-f]{6}$/i.test(hero.glow.colour || "") ? hero.glow.colour : color;
+		return loadFont(hero.headingFont).then(function () {
+			var maxWidth = W * 0.82;
+			var head = heading ? fitText(ctx, heading, family, "bold", 96, 44, maxWidth, 3) : { size: 0, lines: [] };
+			var sub = subText ? fitText(ctx, subText, family, "normal", Math.max(28, Math.round((head.size || 64) / 2)), 24, maxWidth, 3) : { size: 0, lines: [] };
+			var headLine = head.size * 1.18, subLine = sub.size * 1.3;
+			var gap = head.lines.length && sub.lines.length ? head.size * 0.45 : 0;
+			var y = (H - (head.lines.length * headLine + gap + sub.lines.length * subLine)) / 2;
+			ctx.save();
+			ctx.textAlign = "center"; ctx.textBaseline = "top"; ctx.fillStyle = color;
+			if (shadow !== "none") {
+				ctx.shadowColor = shadow === "glow" ? glowColor : shadowColor;
+				ctx.shadowBlur = shadow === "strong" ? 18 : shadow === "glow" ? 28 : 10;
+				ctx.shadowOffsetX = shadow === "glow" ? 0 : 2;
+				ctx.shadowOffsetY = shadow === "glow" ? 0 : 3;
+			}
+			ctx.font = "bold " + head.size + "px " + family;
+			$.each(head.lines, function (i, l) { ctx.fillText(l, W / 2, y); y += headLine; });
+			y += gap;
+			ctx.font = "normal " + sub.size + "px " + family;
+			$.each(sub.lines, function (i, l) { ctx.fillText(l, W / 2, y); y += subLine; });
+			ctx.restore();
+		});
+	}
+
 	function make(hero, options) {
 		options = options || {};
 		var resolve = options.resolve || function (v) { return v; };
 		var canvas = document.createElement("canvas"); canvas.width = W; canvas.height = H;
 		var ctx = canvas.getContext("2d");
 		var kind = hero && hero.kind;
+		// options.words: put the hero's words on it; options.title: the words to use when the hero has none of its own.
+		function finish() {
+			return options.words ? drawWords(ctx, hero, options.title).then(function () { return toBlob(canvas); }) : toBlob(canvas);
+		}
 
 		if (kind === "layeredHero") {
 			if (!hero.layers || !hero.layers.length) { return fail("This picture has no layers."); }
 			return Promise.all($.map(hero.layers, function (l) { return loadImage(resolve(l.src)); })).then(function (imgs) {
 				$.each(imgs, function (i, img) { drawCovering(ctx, img, img.naturalWidth, img.naturalHeight); });
-				return toBlob(canvas);
+				return finish();
 			});
 		}
 		if (kind === "photoHero") {
 			if (!hero.image) { return fail("Upload the picture at the top first."); }
-			return loadImage(resolve(hero.image)).then(function (img) { drawCovering(ctx, img, img.naturalWidth, img.naturalHeight); return toBlob(canvas); });
+			return loadImage(resolve(hero.image)).then(function (img) { drawCovering(ctx, img, img.naturalWidth, img.naturalHeight); return finish(); });
 		}
 		if (kind === "gradientHero") {
-			return drawGradient(ctx, hero.gradient) ? toBlob(canvas) : fail("These colors couldn't be drawn as a picture.");
+			return drawGradient(ctx, hero.gradient) ? finish() : fail("These colors couldn't be drawn as a picture.");
 		}
 		if (kind === "vantaHero") {
-			return drawVanta(ctx, options.frame) ? toBlob(canvas) : fail("The animation isn't playing in the preview. Scroll the preview back to the top and wait for it to start, then try again.");
+			return drawVanta(ctx, options.frame) ? finish() : fail("The animation isn't playing in the preview. Scroll the preview back to the top and wait for it to start, then try again.");
 		}
 		if (kind === "videoHero") {
-			return drawVideo(ctx, options.frame) ? toBlob(canvas) : fail("The video isn't showing in the preview yet. Scroll the preview back to the top and wait for it to play, then try again.");
+			return drawVideo(ctx, options.frame) ? finish() : fail("The video isn't showing in the preview yet. Scroll the preview back to the top and wait for it to play, then try again.");
 		}
 		return fail("This hero can't be made into a picture. Upload one instead.");
 	}
