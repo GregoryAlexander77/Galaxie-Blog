@@ -126,6 +126,8 @@ page a signed-in admin has open. They come on the admin:activity channel (blog.c
 					galaxieNotify("New subscriber", (e.email || "Someone") + " subscribed to " + (on ? on.substring(1) : "the blog") + ".", "info");
 				} else if (e.kind === "postEmail") {
 					galaxieNotify("Post emailed", on.substring(1) + " was emailed to " + e.count + (e.count == 1 ? " subscriber." : " subscribers."), "info");
+				} else if (e.kind === "accessRequest") {
+					galaxieNotify("Access requested", (e.name || e.email || "A member") + " asked to read" + on + ". Add them in Member Groups.", "info");
 				} else if (e.kind === "cfblogs") {
 					galaxieNotify("On cfblogs", "Your post" + on + " is on cfblogs.org.", "info");
 				} else if (e.kind === "booking") {

@@ -1247,6 +1247,10 @@ window (enclosureImageEditor.cfm galaxieOpenMovingHero). --->
 	<cfinclude template="../../admin/adminInterface/movingHeroWizard.cfm">
 </cfcase>
 <!--- 131 Deleted posts and pages (11-18, owner): deleted in the last 30 days, with Bring back. --->
+<!--- 132 Member Groups (2026-11-19, owner, members-only step 3): the groups a post or page can be limited to, and who is in them. --->
+<cfcase value=132>
+	<cfinclude template="../../admin/adminInterface/memberGroups.cfm">
+</cfcase>
 <cfcase value=131>
 	<cfinclude template="../../admin/adminInterface/deletedPosts.cfm">
 </cfcase>

@@ -5873,7 +5873,7 @@
 					<cfinvokeargument name="allowComment" value="#arguments.allowComment#">
 					<cfinvokeargument name="promote" value="#arguments.promote#">
 					<cfinvokeargument name="displayOnRss" value="#arguments.displayOnRss#">
-					<cfinvokeargument name="readAccess" value="#arguments.readAccess eq '(unchanged)' ? '(unchanged)' : (len(trim(arguments.readAccess)) ? 'members' : '')#">
+					<cfinvokeargument name="readAccess" value="#arguments.readAccess eq '(unchanged)' ? '(unchanged)' : (structKeyExists(application, 'members') ? application.members.normalizeReadAccess(arguments.readAccess) : (len(trim(arguments.readAccess)) ? 'members' : ''))#">
 					<cfinvokeargument name="remove" value="#arguments.remove#">
 					<cfinvokeargument name="redirectUrl" value="#arguments.redirectUrl#">
 					<cfinvokeargument name="redirectType" value="#arguments.redirectType#">
@@ -13122,6 +13122,103 @@
 					"lastSeen": isDate(member.lastSeen) ? dateTimeFormat(member.lastSeen, "yyyy-mm-dd HH:nn") : ""
 				})>
 			</cfloop>
+		</cfif>
+		<cfif application.serverProduct eq 'Lucee'><cfreturn response><cfelse><cfreturn serializeJSON(response)></cfif>
+	</cffunction>
+
+	<!--- Member Groups (window 132, 2026-11-19, members-only step 3): admin actions. EditUser, as for blocking a member. --->
+	<cffunction name="memberGroupsAdminCheck" access="private" returntype="boolean" output="false">
+		<cfargument name="csrfToken" type="string" required="true">
+		<cfif not verifyCsrfToken(arguments.csrfToken)><cfreturn false></cfif>
+		<cfset secureFunction('EditUser')>
+		<cfreturn application.Udf.isLoggedIn() and structKeyExists(application, "memberGroups")>
+	</cffunction>
+
+	<cffunction name="flushGroupPosts" access="private" returntype="void" output="false" hint="The cached pages of the posts limited to a group: their members card names it.">
+		<cfargument name="posts" type="array" required="true">
+		<cfset var thisPost = "">
+		<cfloop array="#arguments.posts#" index="thisPost">
+			<cftry><cfset application.blog.flushGalaxieCache(type = "post", postId = thisPost.postId)><cfcatch type="any"></cfcatch></cftry>
+		</cfloop>
+	</cffunction>
+
+	<cffunction name="saveMemberGroup" access="remote" returnformat="json" output="false" hint="Adds a member group (groupId 0) or renames one.">
+		<cfargument name="csrfToken" type="string" required="false" default="">
+		<cfargument name="groupId" required="false" default="0">
+		<cfargument name="name" type="string" required="false" default="">
+		<cfargument name="description" type="string" required="false" default="">
+		<cfset var response = { "success": false, "message": "" }>
+		<cfif memberGroupsAdminCheck(arguments.csrfToken) and isNumeric(arguments.groupId)>
+			<cfset local.saved = application.memberGroups.saveGroup(val(arguments.groupId), arguments.name, arguments.description)>
+			<cfset response = { "success": local.saved.success, "message": local.saved.message, "groupId": local.saved.groupId }>
+			<cfif local.saved.success and val(arguments.groupId) gt 0>
+				<cfset flushGroupPosts(application.memberGroups.getPostsForGroup(val(arguments.groupId)))>
+			</cfif>
+		</cfif>
+		<cfif application.serverProduct eq 'Lucee'><cfreturn response><cfelse><cfreturn serializeJSON(response)></cfif>
+	</cffunction>
+
+	<cffunction name="deleteMemberGroup" access="remote" returnformat="json" output="false" hint="Deletes a member group and who was in it.">
+		<cfargument name="csrfToken" type="string" required="false" default="">
+		<cfargument name="groupId" required="false" default="0">
+		<cfset var response = { "success": false, "message": "" }>
+		<cfif memberGroupsAdminCheck(arguments.csrfToken) and isNumeric(arguments.groupId)>
+			<cfset local.deleted = application.memberGroups.deleteGroup(val(arguments.groupId))>
+			<cfset flushGroupPosts(local.deleted.posts)>
+			<cfset response.success = true>
+		</cfif>
+		<cfif application.serverProduct eq 'Lucee'><cfreturn response><cfelse><cfreturn serializeJSON(response)></cfif>
+	</cffunction>
+
+	<cffunction name="addMemberToGroup" access="remote" returnformat="json" output="false" hint="Puts a member in a group by hand, with an optional end date.">
+		<cfargument name="csrfToken" type="string" required="false" default="">
+		<cfargument name="groupId" required="false" default="0">
+		<cfargument name="memberId" required="false" default="0">
+		<cfargument name="until" type="string" required="false" default="">
+		<cfset var response = { "success": false, "message": "" }>
+		<cfif memberGroupsAdminCheck(arguments.csrfToken) and isNumeric(arguments.groupId) and isNumeric(arguments.memberId)>
+			<cfset local.until = reFind("^\d{4}-\d{2}-\d{2}$", arguments.until) ? parseDateTime(arguments.until & " 23:59:59") : "">
+			<cfset local.added = application.memberGroups.addMember(groupId = val(arguments.groupId), memberId = val(arguments.memberId), source = "hand",
+				sourceDetail = "by " & (session.userName ?: "an admin"), until = local.until)>
+			<cfset response = { "success": local.added.success, "message": local.added.message }>
+		</cfif>
+		<cfif application.serverProduct eq 'Lucee'><cfreturn response><cfelse><cfreturn serializeJSON(response)></cfif>
+	</cffunction>
+
+	<cffunction name="removeGroupMembership" access="remote" returnformat="json" output="false" hint="Takes out one way a member is in a group.">
+		<cfargument name="csrfToken" type="string" required="false" default="">
+		<cfargument name="rowId" required="false" default="0">
+		<cfset var response = { "success": false, "message": "" }>
+		<cfif memberGroupsAdminCheck(arguments.csrfToken) and isNumeric(arguments.rowId)>
+			<cfset response.success = application.memberGroups.removeMembership(val(arguments.rowId))>
+		</cfif>
+		<cfif application.serverProduct eq 'Lucee'><cfreturn response><cfelse><cfreturn serializeJSON(response)></cfif>
+	</cffunction>
+
+	<cffunction name="requestPostAccess" access="remote" returnformat="json" output="false"
+			hint="Ask for access (2026-11-19, members-only step 3): a signed-in member who can't read a group's post tells the admins (Notification Log, kind accessRequest). Once per post per visit.">
+		<cfargument name="postId" required="false" default="0">
+		<cfargument name="csrf" type="string" required="false" default="">
+		<cfset var response = { "success": false, "message": "" }>
+		<cfset var member = {}>
+		<cfset var post = []>
+		<cfif cgi.request_method eq "POST" and isNumeric(arguments.postId) and structKeyExists(application, "members") and application.members.checkCsrfToken(arguments.csrf)>
+			<cfset member = application.members.getCurrentMember()>
+			<cfif structIsEmpty(member)>
+				<cfset response.message = "Please sign in first.">
+			<cfelse>
+				<cfset post = application.blog.getPostByPostId(val(arguments.postId), false, false)>
+				<cfif arrayLen(post) and len(trim(post[1]["ReadAccess"] ?: "")) and not application.members.canReadPost(post[1]["ReadAccess"])>
+					<cfparam name="session.galaxieAccessRequests" default="#{}#">
+					<cfif not structKeyExists(session.galaxieAccessRequests, val(arguments.postId))>
+						<cfset session.galaxieAccessRequests[val(arguments.postId)] = now()>
+						<cfset application.blog.adminActivity({ "kind": "accessRequest", "postTitle": post[1]["Title"], "name": member.name ?: "", "email": member.email ?: "" })>
+					</cfif>
+					<cfset response.success = true>
+				<cfelse>
+					<cfset response.message = "There's nothing to ask for here.">
+				</cfif>
+			</cfif>
 		</cfif>
 		<cfif application.serverProduct eq 'Lucee'><cfreturn response><cfelse><cfreturn serializeJSON(response)></cfif>
 	</cffunction>

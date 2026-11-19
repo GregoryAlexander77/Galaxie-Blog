@@ -352,7 +352,9 @@
 				<cfset animationEligible = (getPageMode() eq 'post' and not session.isMobile)>
 				<!--- getPost[i] (2026-11-19): was getPost[1], which gave every post in a listing of full posts the first post's cache file.
 				A members-only post has two copies, the whole post and the teaser (+full / +teaser), so a visitor only ever gets the one they may read. --->
-				<cfset postAccessSuffix = len(postReadAccess) ? (postLocked ? '+teaser' : '+full') : ''>
+				<!--- A signed-in member who still can't read it (a group post, step 3) gets Ask for access instead of Sign in: a third copy. --->
+				<cfset postMemberSignedIn = postLocked and structKeyExists(application, "members") and not structIsEmpty(application.members.getCurrentMember())>
+				<cfset postAccessSuffix = len(postReadAccess) ? (postLocked ? (postMemberSignedIn ? '+teaserMember' : '+teaser') : '+full') : ''>
 				<cfif session.isMobile>
 					<cfset cacheName = 'postId=' & getPost[i]["PostId"] & '+themeId=' & themeId & '+mobile' & postAccessSuffix>
 				<cfelse>
@@ -516,7 +518,7 @@
 								<!--- With a hero, the card moves to just below it (2026-10-16). --->
 								<cfif getPageMode() eq 'post' and structKeyExists(application, "events")>#application.events.renderCard(postId = postId, title = title, postUrl = postLink, heroKind = (request.galaxieHeroKind ?: ""))#</cfif>
 								<!--- A members-only post the visitor can't read: the teaser fading out, then the members card (2026-11-19). --->
-								<cfif postLocked><div class="galaxieTeaser">#post#</div>#RendererObj.renderMembersOnlyCard(postIsPage)#<cfelse>#post#</cfif>
+								<cfif postLocked><div class="galaxieTeaser">#post#</div>#RendererObj.renderMembersOnlyCard(isPage = postIsPage, readAccess = postReadAccess, postId = postId, signedIn = postMemberSignedIn)#<cfelse>#post#</cfif>
 								<!--- A booking page (2026-10-17): the booking form under the page's text (Bookings.cfc renderPageWidgetHtml). --->
 								<!--- Not when the text already has a booking placed with Insert > Booking (2026-10-17), so it's never shown twice. --->
 								<cfif not postLocked and getPageMode() eq 'post' and structKeyExists(application, "bookings") and not reFindNoCase('class="galaxieBooking["[:space:]]', post)>#application.bookings.renderPageWidgetHtml(postId)#</cfif>

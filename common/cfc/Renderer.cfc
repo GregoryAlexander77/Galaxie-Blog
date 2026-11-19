@@ -732,8 +732,14 @@
 	<cffunction name="renderMembersOnlyCard" returntype="string" output="false"
 			hint="The card under a members-only post's teaser (Kendo k-card, so every theme styles it), with Sign in to keep reading. The page reloads once the visitor has signed in (members.js triggers galaxieMemberChanged). Inside the cached teaser page, so nothing in it is about the visitor.">
 		<cfargument name="isPage" type="boolean" required="false" default="false">
+		<cfargument name="readAccess" type="string" required="false" default="members" hint="The post's ReadAccess: members, or groups:,1,4, (step 3).">
+		<cfargument name="postId" type="numeric" required="false" default="0" hint="For Ask for access.">
+		<cfargument name="signedIn" type="boolean" required="false" default="false" hint="A signed-in member who isn't in the post's groups: Ask for access instead of Sign in. Cached as its own copy (+teaserMember).">
 		<cfset var noun = arguments.isPage ? "page" : "post">
 		<cfset var canSignIn = structKeyExists(application, "members") and application.members.isEnabled()>
+		<cfset var groupIds = structKeyExists(application, "memberGroups") ? application.memberGroups.groupIdsFromAccess(arguments.readAccess) : "">
+		<cfset var groupNames = len(groupIds) ? application.memberGroups.getGroupNames(groupIds) : "">
+		<cfset var forWhom = len(groupNames) ? groupNames : "members">
 		<cfset var html = "">
 		<cfsavecontent variable="html"><cfoutput>
 <style>
@@ -747,8 +753,11 @@
 <div class="k-card galaxieMembersOnly">
 	<div class="k-card-body">
 		<i class="fa-solid fa-lock galaxieMembersOnlyLock" aria-hidden="true"></i>
-		<h3>The rest of this #noun# is for members</h3>
-		<cfif canSignIn>
+		<h3>The rest of this #noun# is for #encodeForHtml(forWhom)#</h3>
+		<cfif arguments.signedIn and len(groupIds)>
+		<p class="galaxieMembersOnlyText">You're signed in, but you aren't in <cfif listLen(groupIds) gt 1>those groups<cfelse>that group</cfif> yet.</p>
+		<button type="button" class="k-button k-primary galaxieMembersOnlyAsk" data-post="#int(arguments.postId)#">Ask for access</button>
+		<cfelseif canSignIn>
 		<p>Sign in with your email address or an account you already have. No password needed.</p>
 		<button type="button" class="k-button k-primary galaxieMembersOnlySignIn">Sign in to keep reading</button>
 		<cfelse>
@@ -764,6 +773,21 @@
 		});
 		<!--- Signed in (an emailed link, or the window): show the whole #noun#. Google, Microsoft and the others come back to the page signed in. --->
 		$(document).on("galaxieMemberChanged", function (e, state) { if (state && state.signedIn) { window.location.reload(); } });
+		<!--- Ask for access (step 3): tells the site's admins, who can add them in Member Groups. --->
+		$(document).on("click", ".galaxieMembersOnlyAsk", function () {
+			var button = $(this).prop("disabled", true);
+			var card = button.closest(".galaxieMembersOnly");
+			galaxieLoader.members(function () {
+				galaxieMembers.whenKnown(function (state) {
+					$.ajax({ type: "post", url: "#application.proxyControllerUrl#?method=requestPostAccess", data: { postId: button.data("post"), csrf: state.csrf || "" }, dataType: "json" })
+						.done(function (r) {
+							card.find(".galaxieMembersOnlyText").text(r && r.success ? "Your request was sent. You'll be able to read it once you're added." : ((r && r.message) || "Your request couldn't be sent. Please try again later."));
+							if (r && r.success) { button.remove(); } else { button.prop("disabled", false); }
+						})
+						.fail(function () { card.find(".galaxieMembersOnlyText").text("Your request couldn't be sent. Please try again later."); button.prop("disabled", false); });
+				});
+			});
+		});
 	})();
 </script>
 </cfif>

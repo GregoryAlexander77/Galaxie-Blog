@@ -9,6 +9,7 @@
 		{ key: "subscriber", label: "New subscribers", needs: "EditSubscriber" },
 		{ key: "postEmail", label: "A post was emailed to the subscribers", needs: "AddPost,EditPost,ReleasePost" },
 		{ key: "cfblogs", label: "A post of yours is on cfblogs.org", needs: "AddPost,EditPost,ReleasePost" },
+		{ key: "accessRequest", label: "A member asks to read a group's post", needs: "EditUser" },
 		{ key: "booking", label: "New bookings", needs: "EditServerSetting" },
 		{ key: "signup", label: "Event sign-ups", needs: "EditPost" },
 		{ key: "order", label: "Shop orders", needs: "EditServerSetting" },

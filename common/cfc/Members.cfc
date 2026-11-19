@@ -672,7 +672,45 @@
 	<cfif access eq "members">
 		<cfreturn not structIsEmpty(getCurrentMember())>
 	</cfif>
+	<!--- Members in a group (2026-11-19, step 3): groups:,1,4, - a signed-in member who is in any of them now. --->
+	<cfif left(access, 7) eq "groups:" and structKeyExists(application, "memberGroups")>
+		<cfset local.member = getCurrentMember()>
+		<cfif structIsEmpty(local.member)><cfreturn false></cfif>
+		<cfset local.postGroups = application.memberGroups.groupIdsFromAccess(access)>
+		<cfloop list="#application.memberGroups.getCurrentGroupIds(local.member.memberId)#" index="local.thisGroup">
+			<cfif listFind(local.postGroups, local.thisGroup)><cfreturn true></cfif>
+		</cfloop>
+	</cfif>
 	<cfreturn false>
+</cffunction>
+
+<cffunction name="normalizeReadAccess" access="public" returntype="string" output="false"
+		hint="The ReadAccess to save for what Edit Post sent (2026-11-19): empty (everyone), members, or groups:,1,4, with only real groups. Anything else, or groups with none left, is saved as members, so a mistake never opens a post.">
+	<cfargument name="value" type="string" required="true">
+	<cfset var v = trim(arguments.value)>
+	<cfif not len(v)><cfreturn ""></cfif>
+	<cfif left(v, 7) eq "groups:" and structKeyExists(application, "memberGroups")>
+		<cfset local.access = application.memberGroups.accessForGroups(application.memberGroups.groupIdsFromAccess(v))>
+		<cfreturn len(local.access) ? local.access : "members">
+	</cfif>
+	<cfreturn "members">
+</cffunction>
+
+<cffunction name="searchAccess" access="public" returntype="struct" output="false"
+		hint="Which members-only posts this visitor may find by the words of their text (2026-11-19): { all (admin), members (signed in), groupIds }. getPostFromWhere.cfm builds its search condition from it.">
+	<cfset var access = { all: false, members: false, groupIds: "" }>
+	<cfif structKeyExists(session, "loggedIn") and isBoolean(session.loggedIn) and session.loggedIn>
+		<cfset access.all = true>
+		<cfreturn access>
+	</cfif>
+	<cfset local.member = getCurrentMember()>
+	<cfif not structIsEmpty(local.member)>
+		<cfset access.members = true>
+		<cfif structKeyExists(application, "memberGroups")>
+			<cfset access.groupIds = application.memberGroups.getCurrentGroupIds(local.member.memberId)>
+		</cfif>
+	</cfif>
+	<cfreturn access>
 </cffunction>
 
 <cffunction name="getMember" access="public" returntype="struct" output="false" hint="{ memberId, email, name, phone, timeZone, status, created, lastSeen } or an empty struct.">
@@ -1136,6 +1174,8 @@
 		<cfset queryExecute("DELETE FROM MemberIdentity WHERE BlogRef = :blogId AND MemberRef = :memberId", params)>
 		<!--- Member details (2026-11-19). The table may not be there yet on a blog where nobody has signed in since. --->
 		<cftry><cfset queryExecute("DELETE FROM MemberDetail WHERE BlogRef = :blogId AND MemberRef = :memberId", params)><cfcatch type="database"></cfcatch></cftry>
+		<!--- Out of every group (2026-11-19, step 3). --->
+		<cfif structKeyExists(application, "memberGroups")><cfset application.memberGroups.removeMemberEverywhere(arguments.memberId)></cfif>
 		<!--- Their comments stay, but no longer show their picture (2026-11-15). --->
 		<cfset ensureCommentMemberTable()>
 		<cfset queryExecute("DELETE FROM CommentMember WHERE BlogRef = :blogId AND MemberRef = :memberId", params)>

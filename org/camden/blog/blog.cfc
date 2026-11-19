@@ -4126,7 +4126,16 @@
 			<!--- A members-only post (2026-11-19, owner) goes only to subscribers who can read it: their email address belongs to an active
 			member. Everyone else gets nothing, not a teaser. --->
 			<cfif len(trim(getPost[1]["ReadAccess"] ?: ""))>
-				<cfset local.memberEmails = structKeyExists(application, "members") ? application.members.getActiveMemberEmails() : {}>
+				<cfset local.postGroupIds = structKeyExists(application, "memberGroups") ? application.memberGroups.groupIdsFromAccess(getPost[1]["ReadAccess"]) : "">
+				<cfif len(local.postGroupIds)>
+					<!--- Members in a group (step 3): only the members in those groups now. --->
+					<cfset local.memberEmails = application.memberGroups.getMemberEmailsInGroups(local.postGroupIds)>
+				<cfelseif trim(getPost[1]["ReadAccess"]) eq "members">
+					<cfset local.memberEmails = structKeyExists(application, "members") ? application.members.getActiveMemberEmails() : {}>
+				<cfelse>
+					<!--- A value this version doesn't know (or a group that's gone): nobody, never everyone. --->
+					<cfset local.memberEmails = {}>
+				</cfif>
 				<cfset getSubscribers = arrayFilter(getSubscribers, function (subscriber) { return structKeyExists(memberEmails, lCase(trim(subscriber["SubscriberEmail"] ?: ""))); })>
 				<cfset response[ "membersOnly" ] = true />
 			</cfif>
@@ -11921,11 +11930,11 @@
 					<cfset logSearch(arguments.params.searchTerms)>
 				</cfif>
 				<!--- A members-only post (2026-11-19) is found by the words of its text only by someone who can read it; anyone else finds it by its title. --->
-				<cfset local.searchCanReadMembersOnly = structKeyExists(application, "members") and application.members.canReadPost("members")>
+				<cfset local.searchAccess = structKeyExists(application, "members") ? application.members.searchAccess() : { all: false, members: false, groupIds: "" }>
 				AND (
 						Post.Title LIKE <cfqueryparam value="%#arguments.params.searchTerms#%" cfsqltype="cf_sql_varchar">
 						OR (
-							<cfif not local.searchCanReadMembersOnly>(Post.ReadAccess IS NULL OR Post.ReadAccess = '') AND </cfif>
+							<cfif not local.searchAccess.all>(Post.ReadAccess IS NULL OR Post.ReadAccess = ''<cfif local.searchAccess.members> OR Post.ReadAccess = 'members'<cfloop list="#local.searchAccess.groupIds#" index="local.searchGroupId"> OR Post.ReadAccess LIKE '%,#int(local.searchGroupId)#,%'</cfloop></cfif>) AND </cfif>
 							(Post.Body LIKE <cfqueryparam value="%#arguments.params.searchTerms#%" cfsqltype="cf_sql_varchar">
 							OR Post.MoreBody LIKE <cfqueryparam value="%#arguments.params.searchTerms#%" cfsqltype="cf_sql_varchar">)
 						)

@@ -96,6 +96,9 @@
 			<cfset n = val(e.count ?: 0)>
 			<cfreturn ["Post emailed", (len(on) ? mid(on, 2, len(on)) : "A post") & " was emailed to " & n & (n eq 1 ? " subscriber." : " subscribers.")]>
 		</cfcase>
+		<cfcase value="accessRequest">
+			<cfreturn ["Access requested", (len(toString(e.name ?: "")) ? e.name : (len(toString(e.email ?: "")) ? e.email : "A member")) & " asked to read" & on & ". Add them in Member Groups."]>
+		</cfcase>
 		<cfcase value="cfblogs">
 			<cfreturn ["On cfblogs", "Your post" & on & " is on cfblogs.org."]>
 		</cfcase>
@@ -146,7 +149,7 @@
 	<cfset var labels = { "comment": "Comment", "follow": "Follower", "subscriber": "Subscriber", "postEmail": "Post emailed", "cfblogs": "cfblogs",
 		"booking": "Booking", "signup": "Event sign-up", "order": "Order", "form": "Form message", "errors": "Errors",
 		"reply": "Reply", "newComment": "New comment", "approved": "Comment approved", "bookingApproved": "Booking approved",
-		"orderShipped": "Order shipped", "signedIn": "Signed in" }>
+		"orderShipped": "Order shipped", "signedIn": "Signed in", "accessRequest": "Access requested" }>
 	<cfreturn structKeyExists(labels, arguments.kind) ? labels[arguments.kind] : arguments.kind>
 </cffunction>
 

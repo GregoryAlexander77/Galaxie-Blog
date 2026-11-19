@@ -718,7 +718,8 @@
 					promote: $('#promote').is(':checked'), // checkbox boolean value.
 					<!--- Only present in the DOM for a Post, same as promote above - jQuery on a missing selector safely returns false rather than throwing. --->
 					displayOnRss: $('#displayOnRss').is(':checked'), // checkbox boolean value.
-					readAccess: $('#readAccess').val() || '', // Who can read this (2026-11-19): '' = everyone, members.
+					// Who can read this (2026-11-19): '' = everyone, members, or groups:,1,4, (step 3; checked again on the server).
+					readAccess: $('#readAccess').val() === 'groups' ? 'groups:,' + ($('#readAccessGroups').val() || []).join(',') + ',' : ($('#readAccess').val() || ''),
 					remove: $('#remove').is(':checked'), // checkbox boolean value.
 					redirectUrl: $("#redirectUrl").val(),
 					redirectType: $("#redirectType").val(),
@@ -1585,6 +1586,10 @@
 	<cfsilent>
 	<cfset readAccess = structKeyExists(getPost[1], "ReadAccess") ? trim(getPost[1]["ReadAccess"]) : "">
 	<cfset readAccessMembersOn = structKeyExists(application, "members") and application.members.isEnabled()>
+	<!--- Members in a group (step 3): the groups, and the ones this post is limited to. --->
+	<cfset readAccessGroups = structKeyExists(application, "memberGroups") ? application.memberGroups.getGroups() : []>
+	<cfset readAccessGroupIds = structKeyExists(application, "memberGroups") ? application.memberGroups.groupIdsFromAccess(readAccess) : "">
+	<cfset readAccessChoice = len(readAccessGroupIds) ? "groups" : (len(readAccess) ? "members" : "")>
 	</cfsilent>
 	<tr height="2px">
 		<td align="left" valign="top" colspan="<cfoutput>#thisColSpan#</cfoutput>" class="<cfoutput>#thisContentClass#</cfoutput>"></td>
@@ -1595,12 +1600,28 @@
 	</tr>
 	<cfsavecontent variable="readAccessField"><cfoutput>
 		<select id="readAccess" style="width: 95%">
-			<option value=""<cfif not len(readAccess)> selected</cfif>>Everyone</option>
-			<option value="members"<cfif len(readAccess)> selected</cfif>>Signed-in members</option>
+			<option value=""<cfif readAccessChoice eq ""> selected</cfif>>Everyone</option>
+			<option value="members"<cfif readAccessChoice eq "members"> selected</cfif>>Signed-in members</option>
+			<option value="groups"<cfif readAccessChoice eq "groups"> selected</cfif>>Members in a group</option>
 		</select>
+		<div id="readAccessGroupsRow" style="margin-top: 8px;<cfif readAccessChoice neq "groups"> display: none;</cfif>">
+			<cfif arrayLen(readAccessGroups)>
+			<select id="readAccessGroups" multiple="multiple" style="width: 95%" data-placeholder="Pick one or more groups">
+				<cfloop array="#readAccessGroups#" index="readAccessGroup">
+				<option value="#readAccessGroup.groupId#"<cfif listFind(readAccessGroupIds, readAccessGroup.groupId)> selected</cfif>>#encodeForHtml(readAccessGroup.name)#</option>
+				</cfloop>
+			</select>
+			<div class="k-form-hint" style="display: block;">Signed-in members in any of these groups can read it. Saved with no group picked, it's for all signed-in members.</div>
+			<cfelse>
+			<div class="k-form-hint" style="display: block;">There are no groups yet. Make one in <a href="javascript:createAdminInterfaceWindow(132);">Member Groups</a>, then come back.</div>
+			</cfif>
+		</div>
 		<div class="k-form-hint" style="display: block;">Visitors who can't read it see the opening, up to the more break (or the first two paragraphs), and a card asking them to sign in. The rest is never sent to their browser.</div>
 		<cfif not readAccessMembersOn><div class="k-form-hint" style="display: block;">Member accounts are off, so only you and the other admin users could read it. Turn them on in <a href="javascript:createAdminInterfaceWindow(38, 'memberAccounts');">Blog Options</a>.</div></cfif>
-		<script>$("##readAccess").kendoDropDownList();</script>
+		<script>
+			$("##readAccess").kendoDropDownList({ change: function () { $("##readAccessGroupsRow").toggle(this.value() === "groups"); } });
+			if ($("##readAccessGroups").length) { $("##readAccessGroups").kendoMultiSelect({ autoClose: false }); }
+		</script>
 	</cfoutput></cfsavecontent>
 	<cfif smallScreen>
 	  <tr valign="middle">

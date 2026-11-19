@@ -102,8 +102,8 @@
 	<!--- SEO Stuff (I will break this into it's own table in a future version) --->
 	<cfproperty name="NoIndex" ormtype="boolean" default="false">
 	<cfproperty name="DisplayOnRss" ormtype="boolean" default="true">
-	<!--- Who can read the post (2026-11-19, owner, members-only content step 1): empty = everyone, "members" = signed-in members. Members.cfc canReadPost. --->
-	<cfproperty name="ReadAccess" ormtype="string" length="20" default="">
+	<!--- Who can read the post (2026-11-19, owner, members-only content step 1): empty = everyone, "members" = signed-in members, "groups:,1,4," = members in those groups (step 3). Members.cfc canReadPost. --->
+	<cfproperty name="ReadAccess" ormtype="string" length="255" default="">
 	<cfproperty name="CanonicalURL" ormtype="string" length="1000" default="">
 	<!--- Long text column. The type of this column is different for each database, so Application.cfc rewrites it to match the database that the blog was installed on (see /common/cfc/DatabaseOrmTypes.cfc). This file is shipped set up for SQL Server. --->
 	<cfproperty name="JsonLd" ormtype="string" sqltype="varchar(max)" default="">

@@ -845,10 +845,12 @@
 		<cfset application.bookings = createObject("component", application.bookingsComponentPath).init()>
 		<cfset application.payments = createObject("component", application.paymentsComponentPath).init()>
 		<cfset application.members = createObject("component", application.membersComponentPath).init()>
+		<!--- Member groups (2026-11-19, members-only step 3): who may read a post limited to groups. --->
+		<cfset application.memberGroups = createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".common.cfc.MemberGroups" : "common.cfc.MemberGroups").init()>
 		<!--- Who can read a post (2026-11-19, members-only step 1): ORM adds Post.ReadAccess when it starts with the new entity, but getPost
 		selects it at once, so make sure it is there. Adds it only when missing. --->
 		<cftry>
-			<cfset application.databaseUpdater.ensureColumns("Post", [ { name: "ReadAccess", length: 20 } ])>
+			<cfset application.databaseUpdater.ensureColumns("Post", [ { name: "ReadAccess", length: 255 } ])>
 			<cfcatch type="any"></cfcatch>
 		</cftry>
 		<cfset application.signIn = createObject("component", application.signInComponentPath).init()>

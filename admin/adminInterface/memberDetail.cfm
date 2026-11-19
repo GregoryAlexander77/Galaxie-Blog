@@ -214,6 +214,27 @@ ProxyController.cfc's setMemberStatus, adminDeleteMember and adminExportPersonDa
 	</cfloop>
 	</cfif>
 	</cfif>
+	<!--- Groups (2026-11-19, members-only step 3): each way they're in a group, with how and until when. Changed in Member Groups. --->
+	<cfif detailHasAccount and structKeyExists(application, "memberGroups")>
+	<cftry><cfset detailGroups = application.memberGroups.getMemberGroups(detailMember.memberId)><cfcatch type="any"><cfset detailGroups = []></cfcatch></cftry>
+	<tr class="blockSpacer"><td colspan="2" class="#blockClass#"></td></tr>
+	<cfset blockClass = HtmlUtilsObj.getKendoClass(blockClass)>
+	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+	<tr><td colspan="2" class="#blockClass#"><h4 class="adminBlockHeading">Groups</h4></td></tr>
+	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+	<cfif not arrayLen(detailGroups)>
+	<tr><td colspan="2" class="#blockClass#">Not in any group. Add them in <a href="javascript:createAdminInterfaceWindow(132);">Member Groups</a>.</td></tr>
+	<cfelse>
+	<cfloop array="#detailGroups#" index="thisMembership">
+	<tr>
+		<td class="#blockClass#" align="right">#encodeForHtml(thisMembership.groupName)#:</td>
+		<td class="#blockClass#"><cfswitch expression="#thisMembership.source#"><cfcase value="hand">Added by hand</cfcase><cfcase value="rule">By a rule</cfcase><cfcase value="booking">Booked</cfcase><cfcase value="purchase">Bought</cfcase><cfcase value="subscription">Subscribed</cfcase><cfdefaultcase>#encodeForHtml(thisMembership.source)#</cfdefaultcase></cfswitch><cfif len(thisMembership.sourceDetail)> #encodeForHtml(thisMembership.sourceDetail)#</cfif><cfif isDate(thisMembership.until)>, <cfif thisMembership.current>until<cfelse>ran out</cfif> #dateFormat(thisMembership.until, "mmm d, yyyy")#</cfif></td>
+	</tr>
+	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+	</cfloop>
+	<tr><td colspan="2" class="#blockClass#">Change them in <a href="javascript:createAdminInterfaceWindow(132);">Member Groups</a>.</td></tr>
+	</cfif>
+	</cfif>
 	<tr class="blockSpacer"><td colspan="2" class="#blockClass#"></td></tr>
 	<cfset blockClass = HtmlUtilsObj.getKendoClass(blockClass)>
 	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>

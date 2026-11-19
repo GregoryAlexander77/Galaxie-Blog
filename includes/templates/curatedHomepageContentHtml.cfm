@@ -49,7 +49,7 @@ homepage, handled in index.cfm.) --->
 			<h2>#encodeForHtml(curatedIntroPost[1]["Title"])#</h2>
 			<cfif curatedIntroLocked><div class="galaxieTeaser"></cfif>
 			#CuratedIntroRenderer.renderBody(curatedIntroBody, structKeyExists(curatedIntroPost[1], "MediaPath") and not isNull(curatedIntroPost[1]["MediaPath"]) ? curatedIntroPost[1]["MediaPath"] : "", "post")#
-			<cfif curatedIntroLocked></div>#CuratedIntroRenderer.renderMembersOnlyCard(true)#</cfif>
+			<cfif curatedIntroLocked></div>#CuratedIntroRenderer.renderMembersOnlyCard(isPage = true, readAccess = curatedIntroAccess, postId = val(curatedIntroPost[1]["PostId"]), signedIn = structKeyExists(application, "members") and not structIsEmpty(application.members.getCurrentMember()))#</cfif>
 		</section>
 		</cfoutput>
 	</cfif>
