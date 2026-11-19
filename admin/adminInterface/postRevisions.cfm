@@ -47,7 +47,7 @@ be compared (common/js/galaxieDiff.js). --->
 			<cfelse>
 			Each time <b>#encodeForHtml(prTitle)#</b> is saved, a copy is kept here, newest first (the newest #application.blog.getPostRevisions().keepCount()#).<br>
 			Autosaves aren't kept here.<br>
-			<b>Restore</b> puts a copy's title, description and text back in Edit Post without saving it. Press Submit there to keep it.<br>
+			<b>Restore</b> puts a copy's title, description and text back in Edit Post without saving it. To keep it, press Submit at the bottom of Edit Post.<br>
 			</cfif>
 			<cfif arrayLen(prList) gt 1>
 			<b>Changes</b> shows what that save changed.<br>
