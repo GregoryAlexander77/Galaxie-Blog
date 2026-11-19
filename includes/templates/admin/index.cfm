@@ -347,7 +347,7 @@ Icon: notificationLog.gif (owner, 11-18). --->
 </cfif>
 <cfif listFindNoCase(currentUserCapabilityList, 'EditServerSetting') gt 0>
 	<cfset iconList = listAppend(iconList, 'ImportData')>
-	<cfset titleList = listAppend(titleList, 'Import and Export')>
+	<cfset titleList = listAppend(titleList, 'Backup&##44; Import and Export')><!--- &##44;: a comma would split the list (see above). --->
 	<cfset linkList = listAppend(linkList, "javascript:createAdminInterfaceWindow(41);")>
 	<cfset imageList = listAppend(imageList, "/images/icons/import.png")>
 </cfif>

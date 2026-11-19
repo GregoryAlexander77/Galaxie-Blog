@@ -101,7 +101,7 @@ be compared (common/js/galaxieDiff.js). --->
 	</div>
 	<!--- At the very bottom, between two lines (owner 11-19). --->
 	<cfif not prDeleted>
-	<div id="prDownload"><i class="fa-solid fa-floppy-disk"></i>&nbsp;<a href="#application.baseUrl#/common/cfc/ProxyController.cfc?method=exportPostPackage&postId=#prPostId#&csrfToken=#encodeForUrl(csrfToken)#">Download this #prNoun#</a> as a Galaxie Blog package (a .zip) to keep a copy or move it to another Galaxie blog with Import and Export.</div>
+	<div id="prDownload"><i class="fa-solid fa-floppy-disk"></i>&nbsp;<a href="#application.baseUrl#/common/cfc/ProxyController.cfc?method=exportPostPackage&postId=#prPostId#&csrfToken=#encodeForUrl(csrfToken)#">Download this #prNoun#</a> as a Galaxie Blog package (a .zip) to keep a copy or move it to another Galaxie blog with Backup, Import and Export.</div>
 	</cfif>
 </cfif>
 </cfoutput>

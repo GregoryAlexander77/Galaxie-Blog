@@ -879,7 +879,7 @@
 				var windowName = "dataImportWindow";
 				var windowHeight = "<cfif session.isMobile>90%<cfelse>70%</cfif>";
 				var windowWidth = "<cfif session.isMobile>95%<cfelse>55%</cfif>";
-				var windowTitle = "Import and Export";
+				var windowTitle = "Backup, Import and Export";
 			} else if (Id == 131){
 				// Deleted posts and pages (2026-11-18, owner): admin/adminInterface/deletedPosts.cfm.
 				var windowName = "deletedPostsWindow";
