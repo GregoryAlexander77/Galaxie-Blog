@@ -1398,7 +1398,7 @@
 		<td class="<cfoutput>#thisContentClass#</cfoutput>" colspan="2">
 			<div id="postLayoutNote" class="k-form-hint" style="<cfif postSceneIsFull>display: block;<cfelse>display: none;</cfif> margin-bottom: 6px;">This appears after the scene. Leave it empty if the scene is the whole <cfif getPost[1]['IsPage']>page<cfelse>post</cfif>.</div>
 			<input type="text" id="<cfoutput>#selectorName#</cfoutput>" name="<cfoutput>#selectorName#</cfoutput>" />
-			<div class="k-form-hint" style="margin-top: 6px;"><i class="fa-solid fa-code-compare"></i>&nbsp;<a href="javascript:createAdminInterfaceWindow(130, <cfoutput>#val(getPost[1]['PostId'])#</cfoutput>);">Revision History</a> (<span class="postRevisionCount"><cfoutput>#postRevisionCount#</cfoutput></span>)</div>
+			<div class="k-form-hint" style="margin-top: 6px; font-size: 12px;"><i class="fa-solid fa-code-compare"></i>&nbsp;<a href="javascript:createAdminInterfaceWindow(130, <cfoutput>#val(getPost[1]['PostId'])#</cfoutput>);">Revision History</a> (<span class="postRevisionCount"><cfoutput>#postRevisionCount#</cfoutput></span>)</div>
 		</td>
 	  </tr>
 	<cfelse><!---<cfif smallScreen>--->
@@ -1413,7 +1413,7 @@
 		<td align="left" class="<cfoutput>#thisContentClass#</cfoutput>"> 
 		<div id="postLayoutNote" class="k-form-hint" style="<cfif postSceneIsFull>display: block;<cfelse>display: none;</cfif> margin-bottom: 6px;">This appears after the scene. Leave it empty if the scene is the whole <cfif getPost[1]['IsPage']>page<cfelse>post</cfif>.</div>
 		<input type="text" id="<cfoutput>#selectorName#</cfoutput>" name="<cfoutput>#selectorName#</cfoutput>" />
-			<div class="k-form-hint" style="margin-top: 6px;"><i class="fa-solid fa-code-compare"></i>&nbsp;<a href="javascript:createAdminInterfaceWindow(130, <cfoutput>#val(getPost[1]['PostId'])#</cfoutput>);">Revision History</a> (<span class="postRevisionCount"><cfoutput>#postRevisionCount#</cfoutput></span>)</div>
+			<div class="k-form-hint" style="margin-top: 6px; font-size: 12px;"><i class="fa-solid fa-code-compare"></i>&nbsp;<a href="javascript:createAdminInterfaceWindow(130, <cfoutput>#val(getPost[1]['PostId'])#</cfoutput>);">Revision History</a> (<span class="postRevisionCount"><cfoutput>#postRevisionCount#</cfoutput></span>)</div>
 		</td>
 	  </tr>
 	</cfif>
