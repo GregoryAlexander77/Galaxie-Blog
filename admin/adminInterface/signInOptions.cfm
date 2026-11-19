@@ -202,13 +202,13 @@ createAdminInterfaceWindow(127, 'google') opens at a panel: the key is the panel
 	<tr>
 		<td class="#blockClass#" align="right" valign="top"><label for="sioMicrosoftAccounts">Accounts:</label></td>
 		<td class="#blockClass#">
-			<select id="sioMicrosoftAccounts" style="width: 100%; max-width: 400px;">
+			<select id="sioMicrosoftAccounts" style="width: 85%;">
 				<option value="common">Personal, work and school accounts</option>
 				<option value="consumers">Personal accounts only (Outlook, Hotmail)</option>
 				<option value="organizations">Work and school accounts only</option>
 				<option value="one">One organization only</option>
 			</select>
-			<div id="sioMicrosoftTenantRow" style="margin-top: 8px;"><input type="text" id="sioMicrosoftTenant" class="k-textbox" maxlength="100" style="width: 100%; max-width: 400px;" placeholder="Its domain, eg. uw.edu, or its tenant ID" autocomplete="off"></div>
+			<div id="sioMicrosoftTenantRow" style="margin-top: 8px;"><input type="text" id="sioMicrosoftTenant" class="k-textbox" maxlength="100" style="width: 85%;" placeholder="Its domain, eg. uw.edu, or its tenant ID" autocomplete="off"></div>
 		</td>
 	</tr>
 	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
