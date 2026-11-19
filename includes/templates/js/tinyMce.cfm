@@ -255,6 +255,8 @@
 			content_css: ["<cfoutput>#application.baseUrl#</cfoutput>/includes/templates/blogContentCss.cfm?standalone=true",
 			"<cfoutput>#editorKendoLocation##trim(getTheme[1]['KendoCommonCssFileLocation'])#</cfoutput>",
 			"<cfoutput>#editorKendoLocation##trim(getTheme[1]['KendoThemeCssFileLocation'])#</cfoutput>",
+			<!--- Tabs (2026-11-19): in the editor each tab shows under its title, one after the other, inside a dashed box. --->
+			"<cfoutput>#application.baseUrl#</cfoutput>/common/css/galaxieTabs.css",
 			<!--- Include font awesome --->
 			"https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css"],
 		<cfelse>
@@ -320,7 +322,7 @@
 				edit: { title: 'Edit', items: 'undo redo | cut copy paste | selectall | searchreplace' },
 				view: { title: 'View', items: 'code | visualaid visualchars visualblocks | spellchecker | preview fullscreen' },
 				<!--- Same order as the toolbar buttons (owner, 10-16): link, pictures, video and art, maps, interactive, writing extras, small bits, page structure. --->
-				insert: { title: 'Insert', items: 'link | image fancyBoxGallery carousel insertScene | media gradient heroAnimation | map mapRouting | webForm booking product customWindow | codesample inserttable callout template | hr emoticons charmap | toc anchor pagebreak nonbreaking insertdatetime' },
+				insert: { title: 'Insert', items: 'link | image fancyBoxGallery carousel insertScene | media gradient heroAnimation | map mapRouting | webForm booking product customWindow | codesample galaxieTabs inserttable callout template | hr emoticons charmap | toc anchor pagebreak nonbreaking insertdatetime' },
 				format: { title: 'Format', items: 'bold italic underline strikethrough superscript subscript codeformat | formats blockformats fontformats fontsizes align lineheight | forecolor backcolor | removeformat' },
 				table: { title: 'Table', items: 'inserttable | cell row column | tableprops deletetable' }
 			},
@@ -434,6 +436,62 @@
 								});
 							} };
 						});
+					}
+				});
+				<!--- Insert, Tabs (2026-11-19, owner): tabs in a post (common/js/galaxieTabs.js). Script and Tags puts two code blocks in
+				a CFML group, so a reader's choice switches every CFML example on the page. Each tab's title is the bold line at its top: type
+				over it to rename the tab. Inside a tab set, Add a tab and Remove this tab. A menu item only, like Callout. --->
+				var galaxieTabsHtml = function (group, tabs) {
+					return '<div class="galaxieTabs"' + (group ? ' data-group="' + group + '"' : '') + '>' + tabs.map(function (t) {
+						return '<div class="galaxieTab"><p class="galaxieTabTitle"><strong>' + t.title + '</strong></p>' + t.body + '</div>';
+					}).join('') + '</div><p>&nbsp;</p>';
+				};
+				var galaxieTabText = function (n) { return '<p>Type the content of tab ' + n + ' here.</p>'; };
+				var galaxieTabsInsert = function (html) {
+					editor.undoManager.transact(function () { editor.insertContent(html); });
+				};
+				var galaxieTabAt = function () {
+					return editor.dom.getParent(editor.selection.getNode(), 'div.galaxieTab');
+				};
+				editor.ui.registry.addIcon('galaxieTabs', '<svg><span data-fa-symbol="galaxieTabs" class="fontAwesomeIcon far fa-folder">&nbsp;</span></svg>');
+				editor.ui.registry.addNestedMenuItem('galaxieTabs', {
+					icon: 'galaxieTabs',
+					text: 'Tabs',
+					getSubmenuItems: function () {
+						var items = [
+							{ type: 'menuitem', text: 'Script and Tags (CFML code)', onAction: function () {
+								galaxieTabsInsert(galaxieTabsHtml('cfml', [
+									{ title: 'Script', body: '<pre class="language-cfscript"><code>// The CFScript version goes here.</code></pre>' },
+									{ title: 'Tags', body: '<pre class="language-markup"><code>&lt;!--- The tag version goes here. ---&gt;</code></pre>' }
+								]));
+							} },
+							{ type: 'menuitem', text: 'Two tabs', onAction: function () {
+								galaxieTabsInsert(galaxieTabsHtml('', [{ title: 'Tab 1', body: galaxieTabText(1) }, { title: 'Tab 2', body: galaxieTabText(2) }]));
+							} },
+							{ type: 'menuitem', text: 'Three tabs', onAction: function () {
+								galaxieTabsInsert(galaxieTabsHtml('', [{ title: 'Tab 1', body: galaxieTabText(1) }, { title: 'Tab 2', body: galaxieTabText(2) }, { title: 'Tab 3', body: galaxieTabText(3) }]));
+							} }
+						];
+						var tab = galaxieTabAt();
+						if (tab) {
+							items.push({ type: 'separator' });
+							items.push({ type: 'menuitem', text: 'Add a tab after this one', onAction: function () {
+								editor.undoManager.transact(function () {
+									var added = editor.dom.create('div', { 'class': 'galaxieTab' }, '<p class="galaxieTabTitle"><strong>New tab</strong></p><p>Type the content of the new tab here.</p>');
+									editor.dom.insertAfter(added, tab);
+									editor.selection.select(added.firstChild.firstChild, true);
+								});
+							} });
+							items.push({ type: 'menuitem', text: 'Remove this tab', onAction: function () {
+								editor.undoManager.transact(function () {
+									var set = tab.parentNode;
+									editor.dom.remove(tab);
+									<!--- The last tab gone: the empty tab set goes too. --->
+									if (!editor.dom.select('div.galaxieTab', set).length) { editor.dom.remove(set); }
+								});
+							} });
+						}
+						return items;
 					}
 				});
 				<!--- Load the intial content --->
