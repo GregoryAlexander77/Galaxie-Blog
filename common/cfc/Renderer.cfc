@@ -4139,7 +4139,7 @@
 		</cfif>
 		<cfset callToActionText = "View on Web">
 		<cfset callToActionLink = "#emailTitleLink#">
-		<cfset unSubscribeLink = "#application.blogHostUrl#/?unsubscribe&email=#arguments.email#&amp;token=#arguments.token#">
+		<cfset unSubscribeLink = "#application.blogHostUrl#/?unsubscribe&email=#encodeForUrl(arguments.email)#&amp;token=#encodeForUrl(arguments.token)#">
 
 		<!--- Invoke the render email function --->
 		<cfinvoke component="#this#" method="renderEmail" returnvariable="emailBody">
@@ -4224,7 +4224,8 @@
 		</cfif>
 			
 		<cfif not len(arguments.unsubscribeLink)>
-			<cfset unsubscribeLink = application.blogHostUrl & "/?unsubscribe&email=& " & commenterEmail & "&token=" & getSubscriber[1]["SubscriberToken"]>
+			<!--- Was "email=& " + the address (2026-11-19), so the address never arrived and the link couldn't unsubscribe anyone. Encoded, as an address can hold a +. --->
+			<cfset unsubscribeLink = application.blogHostUrl & "/?unsubscribe&email=" & encodeForUrl(commenterEmail) & "&token=" & encodeForUrl(getSubscriber[1]["SubscriberToken"])>
 		<cfelse>
 			<cfset unsubscribeLink = arguments.unsubscribeLink>
 		</cfif>

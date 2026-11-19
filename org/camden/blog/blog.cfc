@@ -4125,12 +4125,21 @@
 			</cfinvoke>
 
 			<cfif len(arguments.individualEmailAddress)>
+				<!--- That subscriber's own token, for their unsubscribe link (2026-11-19). --->
+				<cfset local.individualToken = "">
+				<cfloop array="#getSubscribers#" index="local.oneSubscriber">
+					<cfif compareNoCase(trim(local.oneSubscriber['SubscriberEmail'] ?: ''), trim(arguments.individualEmailAddress)) eq 0>
+						<cfset local.individualToken = local.oneSubscriber['SubscriberToken']>
+						<cfbreak>
+					</cfif>
+				</cfloop>
 				<!--- Get the subscriber detail  --->
 				<!--- Render the email --->
 				<cfinvoke component="#RendererObj#" method="renderPostEmailToSubscribers" returnvariable="emailBody">
 					<cfinvokeargument name="postId" value="#arguments.postId#">
 					<cfinvokeargument name="email" value="#arguments.individualEmailAddress#">
-					<cfinvokeargument name="token" value="#getSubscribers[1]['SubscriberToken']#">
+					<!--- That subscriber's own token (2026-11-19): it was the first subscriber's, so the unsubscribe link in the email was theirs. --->
+					<cfinvokeargument name="token" value="#local.individualToken#">
 				</cfinvoke>
 
 				<!--- Email it --->
@@ -4164,7 +4173,8 @@
 					<cfinvoke component="#RendererObj#" method="renderPostEmailToSubscribers" returnvariable="emailBody">
 						<cfinvokeargument name="postId" value="#arguments.postId#">
 						<cfinvokeargument name="email" value="#getSubscribers[i]['SubscriberEmail']#">
-						<cfinvokeargument name="token" value="#getSubscribers[1]['SubscriberToken']#">
+						<!--- Each subscriber's own token (2026-11-19): it was the first subscriber's for everyone, so every unsubscribe link in the email unsubscribed that one person. --->
+						<cfinvokeargument name="token" value="#getSubscribers[i]['SubscriberToken']#">
 					</cfinvoke>
 
 					<!--- Email it --->
