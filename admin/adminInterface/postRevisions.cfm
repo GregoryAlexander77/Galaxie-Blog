@@ -26,6 +26,9 @@ be compared (common/js/galaxieDiff.js). --->
 	#postRevisionsTable .prActions a { white-space: nowrap; margin-right: 12px; }
 	#postRevisionsTable tr.prCurrent td { font-weight: bold; }
 	#prDownload { margin-top: 34px; padding: 8px 5px; border-top: 1px solid rgba(128,128,128,.3); border-bottom: 1px solid rgba(128,128,128,.3); }
+	<!--- A blank line above the list, where the Autosaves line was. --->
+	.prIntroList { margin: 1.2em 0 0.6em 0; padding-left: 22px; }
+	.prIntroList li { margin-bottom: 3px; }
 	#prView { margin-top: 12px; display: none; }
 	#prView iframe { width: 100%; height: 360px; border: 1px solid rgba(128,128,128,.4); background: #fff; }
 	#prCompare { margin-top: 12px; display: none; }
@@ -40,17 +43,21 @@ be compared (common/js/galaxieDiff.js). --->
 <cfelse>
 	<table class="k-content adminBlocks" width="100%" cellpadding="5" cellspacing="0">
 		<tr><td class="#prBlockClass#">
-			<!--- One line for each thing to know (owner 11-19). --->
+			<!--- The intro, a blank line, then a list of what each link does (owner 11-19). --->
 			<cfif prDeleted>
 			<b>#encodeForHtml(prTitle)#</b> was deleted. Its copies are kept for #application.blog.getPostRevisions().keepDays()# days after that.<br>
-			<a href="javascript:void(0);" onclick="createAdminInterfaceWindow(131);">Deleted posts and pages</a> can bring it back.<br>
+			<a href="javascript:void(0);" onclick="createAdminInterfaceWindow(131);">Deleted posts and pages</a> can bring it back.
 			<cfelse>
-			Each time <b>#encodeForHtml(prTitle)#</b> is saved, a copy is kept here, newest first (the newest #application.blog.getPostRevisions().keepCount()#).<br>
-			<b>Restore</b> puts a copy's title, description and text back in the post editor and closes this window. Nothing is saved yet: click Submit in the post editor to keep it.<br>
+			Each time <b>#encodeForHtml(prTitle)#</b> is saved, a copy is kept here, newest first (the newest #application.blog.getPostRevisions().keepCount()#).
 			</cfif>
-			<cfif arrayLen(prList) gt 1>
-			<b>Changes</b> shows what that save changed.<br>
-			To compare any two copies, check them, then <a href="javascript:void(0);" onclick="prCompareChecked();">compare the two checked</a>.
+			<cfif not prDeleted or arrayLen(prList) gt 1>
+			<ul class="prIntroList">
+				<cfif not prDeleted><li><b>Restore</b> puts a copy's title, description and text back in the post editor and closes this window. Nothing is saved yet: click Submit in the post editor to keep it.</li></cfif>
+				<cfif arrayLen(prList) gt 1>
+				<li><b>Changes</b> shows what that save changed.</li>
+				<li>To compare any two copies, check them, then <a href="javascript:void(0);" onclick="prCompareChecked();">compare the two checked</a>.</li>
+				</cfif>
+			</ul>
 			</cfif>
 		</td></tr>
 	</table>
