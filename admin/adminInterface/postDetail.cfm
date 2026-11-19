@@ -252,26 +252,39 @@
 			}
 			
 			<!--- Check and recommend dates when the date is changed or the post has just been released. --->
-			function checkAndRecommendDates(selectedDate) {				
+			function checkAndRecommendDates(selectedDate, fromReleased) {
 				<!--- Check to see if the selected date is greater than today --->
 				if (selectedDate > todaysDate){
-					$.when(kendo.ui.ExtYesNoDialog.show({ 
-							title: "Release post in the future?",
-							message: "You are posting at a later date in the future. If you continue and submit this post, it will be scheduled to be automatically published on your selected date in the future. Do you want to continue?",
+					<!--- A date ahead schedules the post: it stays unreleased, and a task releases it (and emails the subscribers) at
+					that time. The buttons say what each choice does (2026-11-18, owner): before, "No" quietly changed the date to now,
+					so the post went out at once on Submit. From the Released checkbox: keep it scheduled (Released is unchecked
+					again, as a scheduled post is) or release it now (the date becomes now). From the date: schedule it, or use now. --->
+					var when = kendo.toString(selectedDate, "dddd, MMM d 'at' h:mm tt");
+					var keepLabel = fromReleased ? "Keep scheduled" : "Schedule it";
+					var nowLabel = fromReleased ? "Release now" : "Use the current date";
+					var datesDeferred = new $.Deferred();
+					function closeDatesDialog(button) { $("#extYesNoDialog").data("kendoExtDialog").close(); datesDeferred.resolve({ button: button }); }
+					kendo.ui.ExtYesNoDialog.show({
+						title: fromReleased ? "This post is scheduled" : "Schedule this post?",
+						message: fromReleased
+							? "It's set to go out on its own on " + when + ", and your subscribers will be emailed then. Keep it scheduled, or release it now? Release now changes its date to now, and it goes out when you press Submit."
+							: "With this date, the post goes out on its own on " + when + ", and your subscribers will be emailed then. It's scheduled when you press Submit.",
 						icon: "k-ext-info",
-						width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>", 
-						height: "275px"
-						})
-					).done(function (response) { // If the user clicked 'yes'
-						if (response['button'] == 'Yes'){// remember that js is case sensitive.
-							<!--- Do nothing --->
-						} else {
+						width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>",
+						height: "260px",
+						buttons: [{ name: keepLabel, click: function () { closeDatesDialog("keep"); } }, { name: nowLabel, click: function () { closeDatesDialog("now"); } }]
+					});
+					<!--- The dialog's buttons are 100px wide, too narrow for these labels. --->
+					$("#extYesNoDialog").parent().find(".k-ext-dialog-buttons .k-button").css({ width: "auto", padding: "4px 14px" });
+					datesDeferred.done(function (response) {
+						if (response.button == "now"){
 							<!--- Change the date to now --->
-							$("#datePosted").kendoDateTimePicker({
-								value: new Date(Date.now())
-							});
+							$("#datePosted").data("kendoDateTimePicker").value(new Date());
+						} else if (fromReleased) {
+							<!--- Keep it scheduled: a scheduled post isn't released until its time comes. --->
+							$("#released").prop("checked", false);
 						}
-					});//).done(function (response)..
+					});
 				<!--- Is the selected date less than today's date? --->
 				} else if (selectedDate < todaysDate){
 					<!--- Suggest changing the post date --->
@@ -315,8 +328,8 @@
 			<!--- Also check the dates when the released button is clicked - guarded since a Page has the Released checkbox but no #datePosted widget to read. --->
 			$('#released').click(function(){
 				if($(this).is(':checked') && $("#datePosted").data("kendoDateTimePicker")){
-					var selectedDate = kendo.toString($("#datePosted").data("kendoDateTimePicker").value());
-					checkAndRecommendDates(selectedDate);
+					var selectedDate = $("#datePosted").data("kendoDateTimePicker").value();
+					checkAndRecommendDates(selectedDate, true);
 				}
 			});
 			
