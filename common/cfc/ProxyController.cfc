@@ -12549,6 +12549,20 @@
 			<cfif not structIsEmpty(member)>
 				<cfset response[ "signedIn" ] = true>
 				<cfset response[ "member" ] = memberForBrowser(member)>
+				<!--- Their own details for "Insert member detail" (step 6): members.js puts them in the page as text. Only these. --->
+				<cfset response[ "details" ] = { "name": member.name ?: "", "email": member.email ?: "" }>
+				<cftry>
+					<cfloop array="#application.members.getDetails(member.memberId)#" index="local.oneDetail">
+						<cfif listFindNoCase("firstName,lastName,organization,department,jobTitle,office", local.oneDetail.name)>
+							<cfset response.details[local.oneDetail.name] = local.oneDetail.value>
+						</cfif>
+					</cfloop>
+					<cfcatch type="any"></cfcatch>
+				</cftry>
+				<!--- A first name from the profile when no sign-in gave one. --->
+				<cfif not len(response.details.firstName ?: "") and len(trim(member.name ?: ""))>
+					<cfset response.details[ "firstName" ] = listFirst(trim(member.name), " ")>
+				</cfif>
 				<cfset response[ "csrf" ] = application.members.getCsrfToken()>
 				<!--- Their own notifications channel (2026-11-16): members.js listens on it while Live Updates is on. Only they can read it (Pulse.cfc). --->
 				<cfset response[ "channel" ] = "member:" & member.memberId>

@@ -88,6 +88,10 @@ There <cfif arrayLen(results) eq 1>was one result<cfelse>were #arrayLen(results)
 		<cfset body = results[i]["Body"]>
 		<!--- A members-only post (2026-11-19): the excerpt comes from its teaser for anyone who can't read it, and its title gets a lock. --->
 		<cfset resultReadAccess = trim(results[i]["ReadAccess"] ?: "")>
+		<!--- "Show only to" blocks (step 6): not in the excerpt for someone who can't see them. --->
+		<cfif findNoCase("galaxieShowTo", body)>
+			<cfset body = createObject("component", application.rendererComponentPath).filterShowTo(body, structKeyExists(application, "members") ? application.members.searchAccess() : { all: false, members: false, groupIds: "" })>
+		</cfif>
 		<cfif len(resultReadAccess) and not (structKeyExists(application, "members") and application.members.canReadPost(resultReadAccess))>
 			<cfset body = createObject("component", application.rendererComponentPath).getTeaserHtml(body, results[i]["MoreBody"] ?: "")>
 		</cfif>

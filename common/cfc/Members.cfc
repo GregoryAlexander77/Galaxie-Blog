@@ -704,6 +704,26 @@
 	<cfreturn "members">
 </cffunction>
 
+<cffunction name="publicAccess" access="public" returntype="struct" output="false" hint="The access of someone who isn't signed in (feeds, subscriber emails): no members-only blocks.">
+	<cfreturn { all: false, members: false, groupIds: "" }>
+</cffunction>
+
+<cffunction name="canSeeShowTo" access="public" returntype="boolean" output="false"
+		hint="Whether a 'Show only to' block (2026-11-19, members-only step 6) is for this visitor. show: members, guests (not signed in) or groups:,1,4,. access: searchAccess() or publicAccess(). Admin users see every block, so they can check them; anything unknown is hidden.">
+	<cfargument name="show" type="string" required="true">
+	<cfargument name="access" type="struct" required="true">
+	<cfset var s = trim(arguments.show)>
+	<cfif arguments.access.all><cfreturn true></cfif>
+	<cfif s eq "members"><cfreturn arguments.access.members></cfif>
+	<cfif s eq "guests"><cfreturn not arguments.access.members></cfif>
+	<cfif left(s, 7) eq "groups:" and arguments.access.members and structKeyExists(application, "memberGroups")>
+		<cfloop list="#application.memberGroups.groupIdsFromAccess(s)#" index="local.g">
+			<cfif listFind(arguments.access.groupIds, local.g)><cfreturn true></cfif>
+		</cfloop>
+	</cfif>
+	<cfreturn false>
+</cffunction>
+
 <cffunction name="searchAccess" access="public" returntype="struct" output="false"
 		hint="Which members-only posts this visitor may find by the words of their text (2026-11-19): { all (admin), members (signed in), groupIds }. getPostFromWhere.cfm builds its search condition from it.">
 	<cfset var access = { all: false, members: false, groupIds: "" }>

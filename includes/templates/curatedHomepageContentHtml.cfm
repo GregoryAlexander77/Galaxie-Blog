@@ -43,6 +43,11 @@ homepage, handled in index.cfm.) --->
 		<cfset curatedIntroAccess = trim(curatedIntroPost[1]["ReadAccess"] ?: "")>
 		<cfset curatedIntroLocked = len(curatedIntroAccess) and not (structKeyExists(application, "members") and application.members.canReadPost(curatedIntroAccess))>
 		<cfset curatedIntroBody = curatedIntroLocked ? CuratedIntroRenderer.getTeaserHtml(curatedIntroPost[1]["Body"], curatedIntroPost[1]["MoreBody"] ?: "") : curatedIntroPost[1]["Body"]>
+		<!--- "Show only to" blocks (step 6). --->
+		<cfif CuratedIntroRenderer.hasShowTo(curatedIntroBody)>
+			<cfset curatedIntroBody = CuratedIntroRenderer.filterShowTo(curatedIntroBody, structKeyExists(application, "members") ? application.members.searchAccess() : { all: false, members: false, groupIds: "" })>
+			<cfheader name="Cache-Control" value="private, no-store">
+		</cfif>
 		<cfif len(curatedIntroAccess)><cfheader name="Cache-Control" value="private, no-store"></cfif>
 		<cfoutput>
 		<section class="curatedIntro postContent" style="padding: 10px 20px 20px;">

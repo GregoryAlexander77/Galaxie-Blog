@@ -15825,6 +15825,9 @@
 				<cfset local.htmlBody = getPost[i]["Body"]>
 				<cfset local.htmlMore = getPost[i]["MoreBody"]>
 			</cfif>
+			<!--- "Show only to" blocks (step 6): a feed reader isn't signed in. --->
+			<cfset local.htmlBody = RendererObj.filterShowTo(local.htmlBody, { all: false, members: false, groupIds: "" })>
+			<cfset local.htmlMore = RendererObj.filterShowTo(local.htmlMore, { all: false, members: false, groupIds: "" })>
 			<!--- A members-only post (2026-11-19): the teaser and a link, never the rest. Feed readers and cfblogs.org aren't signed in. --->
 			<cfif len(trim(getPost[i]["ReadAccess"] ?: ""))>
 				<cfset local.htmlBody = RendererObj.getTeaserHtml(local.htmlBody, local.htmlMore) & '<p><em>The rest of this post is for members: <a href="' & encodeForHtmlAttribute(makeLink(postId)) & '">read it on the site</a>.</em></p>'>
@@ -16005,6 +16008,9 @@
 				<cfset atomBody = application.webForms.addPlacementLinks(application.webForms.replacePlaceholders(atomBody, postLink), thisPost["PostId"], postLink)>
 				<cfset atomMoreBody = application.webForms.replacePlaceholders(atomMoreBody, postLink)>
 			</cfif>
+			<!--- "Show only to" blocks (step 6), as in generateRSS. --->
+			<cfset atomBody = RendererObj.filterShowTo(atomBody, { all: false, members: false, groupIds: "" })>
+			<cfset atomMoreBody = RendererObj.filterShowTo(atomMoreBody, { all: false, members: false, groupIds: "" })>
 			<!--- A members-only post (2026-11-19): the teaser and a link, never the rest, as in generateRSS. --->
 			<cfif len(trim(thisPost["ReadAccess"] ?: ""))>
 				<cfset atomBody = RendererObj.getTeaserHtml(atomBody, atomMoreBody) & '<p><em>The rest of this post is for members: <a href="' & encodeForHtmlAttribute(postLink) & '">read it on the site</a>.</em></p>'>

@@ -807,6 +807,19 @@ var galaxieMembers = (function($) {
 
 	// ------------------------------------------------------------------------------------------------------- start
 
+	// "Insert member detail" in a post (2026-11-19, members-only step 6): <span class="galaxieMemberDetail" data-detail="firstName">friend</span>.
+	// The words the writer typed are what everyone else sees (and what feeds and emails show); a signed-in member sees their own
+	// detail instead, put in as text so nothing in it can run. The page stays one cached copy for everyone.
+	function fillMemberDetails() {
+		$(".galaxieMemberDetail[data-detail]").each(function() {
+			var el = $(this);
+			if (el.data("galaxieFallback") === undefined) { el.data("galaxieFallback", el.text()); }
+			var value = state.signedIn && state.details ? state.details[el.attr("data-detail")] : "";
+			el.text(value ? String(value) : el.data("galaxieFallback"));
+		});
+	}
+	$(document).on("galaxieMemberChanged", function(e, changed) { if (changed && !changed.signedIn) { fillMemberDetails(); } });
+
 	function init(options) {
 		baseUrl = options.baseUrl;
 		proxyUrl = options.baseUrl + "/common/cfc/ProxyController.cfc";
@@ -818,6 +831,8 @@ var galaxieMembers = (function($) {
 			watchForFields();
 			state = { enabled: true, signedIn: response.signedIn === true, member: response.member || {}, csrf: response.csrf || "", accounts: response.accounts || [] };
 			updateMenus();
+			state.details = response.details || {};
+			fillMemberDetails();
 			$(document).trigger("galaxieMemberChanged", [state]);
 			// Just back from signing in with Google, Microsoft... (once; ProxyController.cfc memberStatus, 2026-11-16).
 			if (response.welcome && state.signedIn) { welcome(); }

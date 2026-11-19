@@ -258,6 +258,19 @@
 				<!--- Members-only posts (2026-11-19, owner, step 1): a visitor who can't read this post gets the teaser (the text before the more
 				break, or its first two paragraphs) and the members card, and never the rest: the server leaves it out of the page. A copy of
 				the row, so nothing shared is changed. Members.cfc canReadPost, Renderer.cfc getTeaserHtml and renderMembersOnlyCard. --->
+				<!--- "Show only to" blocks (step 6): taken out for this visitor before anything else reads the text; the cache name says which
+				blocks they see (postShowToKey). --->
+				<cfset postShowToKey = "">
+				<cfif RendererObj.hasShowTo(getPost[i]["Body"] & getPost[i]["MoreBody"])>
+					<cfset postShowAccess = structKeyExists(application, "members") ? application.members.searchAccess() : { all: false, members: false, groupIds: "" }>
+					<cfset postShowToKey = RendererObj.showToKey(getPost[i]["Body"] & getPost[i]["MoreBody"], postShowAccess)>
+					<cfset getPost[i] = duplicate(getPost[i])>
+					<cfset getPost[i]["Body"] = RendererObj.filterShowTo(getPost[i]["Body"], postShowAccess)>
+					<cfset getPost[i]["MoreBody"] = RendererObj.filterShowTo(getPost[i]["MoreBody"], postShowAccess)>
+					<cfset body = getPost[i]["Body"]>
+					<cfset moreBody = getPost[i]["MoreBody"]>
+					<cfheader name="Cache-Control" value="private, no-store">
+				</cfif>
 				<cfset postReadAccess = trim(structKeyExists(getPost[i], "ReadAccess") ? getPost[i]["ReadAccess"] : "")>
 				<cfset postLocked = len(postReadAccess) and not (structKeyExists(application, "members") and application.members.canReadPost(postReadAccess))>
 				<cfif postLocked>
@@ -354,7 +367,7 @@
 				A members-only post has two copies, the whole post and the teaser (+full / +teaser), so a visitor only ever gets the one they may read. --->
 				<!--- A signed-in member who still can't read it (a group post, step 3) gets Ask for access instead of Sign in: a third copy. --->
 				<cfset postMemberSignedIn = postLocked and structKeyExists(application, "members") and not structIsEmpty(application.members.getCurrentMember())>
-				<cfset postAccessSuffix = len(postReadAccess) ? (postLocked ? (postMemberSignedIn ? '+teaserMember' : '+teaser') : '+full') : ''>
+				<cfset postAccessSuffix = (len(postReadAccess) ? (postLocked ? (postMemberSignedIn ? '+teaserMember' : '+teaser') : '+full') : '') & postShowToKey>
 				<cfif session.isMobile>
 					<cfset cacheName = 'postId=' & getPost[i]["PostId"] & '+themeId=' & themeId & '+mobile' & postAccessSuffix>
 				<cfelse>

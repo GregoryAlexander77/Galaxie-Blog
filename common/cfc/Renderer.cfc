@@ -684,6 +684,56 @@
 			
 	<!--- Members-only posts (2026-11-19, owner, step 1). A visitor who can't read a post (Members.cfc canReadPost) gets the teaser and the
 	members card instead of its text. The rest of the text never goes to the browser: the server leaves it out. --->
+	<!--- "Show only to" blocks (2026-11-19, owner, members-only step 6): <div class="galaxieShowTo" data-show="members|guests|groups:,1,4,">.
+	The server takes out the blocks a visitor isn't meant to see before the page is built, so they never reach the browser. --->
+	<cffunction name="hasShowTo" returntype="boolean" output="false">
+		<cfargument name="html" type="string" required="true">
+		<cfreturn findNoCase("galaxieShowTo", arguments.html) gt 0>
+	</cffunction>
+
+	<cffunction name="filterShowTo" returntype="string" output="false"
+			hint="The html without the 'Show only to' blocks this visitor can't see (Members.cfc canSeeShowTo). The blocks they can see stay, so a theme can style them. On any trouble every such block goes, never the other way.">
+		<cfargument name="html" type="string" required="true">
+		<cfargument name="access" type="struct" required="true" hint="Members.cfc searchAccess() or publicAccess().">
+		<cfset var doc = "">
+		<cfset var blocks = "">
+		<cfset var n = 0>
+		<cfif not hasShowTo(arguments.html)><cfreturn arguments.html></cfif>
+		<cftry>
+			<cfset doc = createObject("java", "org.jsoup.Jsoup").parseBodyFragment(arguments.html)>
+			<cfset doc.outputSettings().prettyPrint(false)>
+			<cfset blocks = doc.select(".galaxieShowTo")>
+			<cfloop from="#blocks.size() - 1#" to="0" index="n" step="-1">
+				<cfif not (structKeyExists(application, "members") and application.members.canSeeShowTo(blocks.get(n).attr("data-show"), arguments.access))>
+					<cfset blocks.get(n).remove()>
+				</cfif>
+			</cfloop>
+			<cfreturn reReplaceNoCase(doc.body().html(), "</cf[a-z]+>", "", "all")>
+			<cfcatch type="any">
+				<cfreturn reReplaceNoCase(arguments.html, "<(div|span)[^>]*galaxieShowTo[^>]*>.*?</\1>", "", "all")>
+			</cfcatch>
+		</cftry>
+	</cffunction>
+
+	<cffunction name="showToKey" returntype="string" output="false"
+			hint="Which of a post's 'Show only to' blocks this visitor sees, as a short part of its cache name (eg. +show10), so each mix of audiences is cached on its own. Empty when the post has none.">
+		<cfargument name="html" type="string" required="true">
+		<cfargument name="access" type="struct" required="true">
+		<cfset var shows = []>
+		<cfset var bits = "">
+		<cfset var s = "">
+		<cfif not hasShowTo(arguments.html)><cfreturn ""></cfif>
+		<cfloop array="#reMatchNoCase('data-show="[^"]*"', arguments.html)#" index="s">
+			<cfset s = reReplaceNoCase(s, '^data-show="|"$', "", "all")>
+			<cfif not arrayFind(shows, s)><cfset arrayAppend(shows, s)></cfif>
+		</cfloop>
+		<cfset arraySort(shows, "text")>
+		<cfloop array="#shows#" index="s">
+			<cfset bits &= (structKeyExists(application, "members") and application.members.canSeeShowTo(s, arguments.access)) ? "1" : "0">
+		</cfloop>
+		<cfreturn "+show" & bits>
+	</cffunction>
+
 	<cffunction name="getTeaserHtml" returntype="string" output="false"
 			hint="The part of a members-only post that everyone can read: the text before its more break, or, with no break, up to the end of its second paragraph. Whole elements only, so no tag is left open. A post written as one wrapped block falls back to the first 400 characters of its text.">
 		<cfargument name="body" type="string" required="true">
@@ -4234,7 +4284,13 @@
 			</cfif>
 			<cfcatch type="any"><!--- Keep the MediaUrl picture. ---></cfcatch>
 		</cftry>
-		<cfset emailBody = this.renderBody(getPost[1]["body"], getPost[1]["mediaPath"])>
+		<!--- "Show only to" blocks (step 6): as the people it goes to see them. A public post goes to everyone, so as someone signed out;
+		a members-only post only to members (and a group's post to that group's members), so as one of them. --->
+		<cfset local.emailAccess = { all: false, members: false, groupIds: "" }>
+		<cfif len(trim(getPost[1]["ReadAccess"] ?: ""))>
+			<cfset local.emailAccess = { all: false, members: true, groupIds: structKeyExists(application, "memberGroups") ? application.memberGroups.groupIdsFromAccess(getPost[1]["ReadAccess"]) : "" }>
+		</cfif>
+		<cfset emailBody = this.renderBody(filterShowTo(getPost[1]["body"], local.emailAccess), getPost[1]["mediaPath"])>
 		<!--- Leave the table of contents out of the email (2026-10-13). Its links jump to anchors on the web page, which do nothing in an email, and it only pushes the article down. Only parsed when the post has one. --->
 		<cfif findNoCase("mce-toc", emailBody)>
 			<cfinvoke component="#application.jsoupComponentPath#" method="removeElementsFromFragment" returnvariable="emailBody">

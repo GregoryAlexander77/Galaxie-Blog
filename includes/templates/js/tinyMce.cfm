@@ -320,7 +320,7 @@
 				edit: { title: 'Edit', items: 'undo redo | cut copy paste | selectall | searchreplace' },
 				view: { title: 'View', items: 'code | visualaid visualchars visualblocks | spellchecker | preview fullscreen' },
 				<!--- Same order as the toolbar buttons (owner, 10-16): link, pictures, video and art, maps, interactive, writing extras, small bits, page structure. --->
-				insert: { title: 'Insert', items: 'link | image fancyBoxGallery carousel insertScene | media gradient heroAnimation | map mapRouting | webForm booking product customWindow | codesample inserttable callout template | hr emoticons charmap | toc anchor pagebreak nonbreaking insertdatetime' },
+				insert: { title: 'Insert', items: 'link | image fancyBoxGallery carousel insertScene | media gradient heroAnimation | map mapRouting | webForm booking product customWindow | codesample inserttable callout galaxieMemberDetail galaxieShowTo template | hr emoticons charmap | toc anchor pagebreak nonbreaking insertdatetime' },
 				format: { title: 'Format', items: 'bold italic underline strikethrough superscript subscript codeformat | formats blockformats fontformats fontsizes align lineheight | forecolor backcolor | removeformat' },
 				table: { title: 'Table', items: 'inserttable | cell row column | tableprops deletetable' }
 			},
@@ -434,6 +434,101 @@
 								});
 							} };
 						});
+					}
+				});
+				<!--- Personal pages (2026-11-19, owner, members-only step 6). Insert, Member detail: a signed-in member sees their own first
+				name (etc.) there, everyone else the words typed here (common/js/members.js fills it in the browser). Insert, Show only to: a
+				block only some people see; the server leaves it out for everyone else (Renderer.cfc filterShowTo). Menu items only. --->
+				var galaxieDetailChoices = [
+					{ key: 'firstName', text: 'First name', fallback: 'friend' },
+					{ key: 'lastName', text: 'Last name', fallback: '' },
+					{ key: 'name', text: 'Full name', fallback: 'friend' },
+					{ key: 'email', text: 'Email', fallback: 'your email' },
+					{ key: 'organization', text: 'Organization', fallback: 'your organization' },
+					{ key: 'department', text: 'Department', fallback: 'your department' },
+					{ key: 'jobTitle', text: 'Job title', fallback: '' },
+					{ key: 'office', text: 'Office', fallback: '' }
+				];
+				<cfset editorMemberGroups = []><cfif structKeyExists(application, "memberGroups")><cftry><cfloop array="#application.memberGroups.getGroups()#" index="editorGroup"><cfset arrayAppend(editorMemberGroups, { "id": editorGroup.groupId, "name": editorGroup.name })></cfloop><cfcatch type="any"></cfcatch></cftry></cfif>
+				var galaxieMemberGroupsForEditor = <cfoutput>#serializeJSON(editorMemberGroups)#</cfoutput>;
+				editor.on('init', function () {
+					editor.dom.addStyle(
+						'.galaxieShowTo { border: 1px dashed rgb(201, 138, 0); padding: 4px 10px; margin: 8px 0; }' +
+						'.galaxieShowTo::before { content: "Only for: " attr(data-show-label); display: block; font-size: 11px; color: rgb(160, 96, 0); }' +
+						'.galaxieMemberDetail { border-bottom: 1px dotted rgb(136, 136, 136); background: rgba(255, 200, 0, .15); }'
+					);
+				});
+				editor.ui.registry.addIcon('galaxieMemberDetail', '<svg><span data-fa-symbol="galaxieMemberDetail" class="fontAwesomeIcon far fa-id-card">&nbsp;</span></svg>');
+				editor.ui.registry.addNestedMenuItem('galaxieMemberDetail', {
+					icon: 'galaxieMemberDetail',
+					text: 'Member detail',
+					getSubmenuItems: function () {
+						return galaxieDetailChoices.map(function (d) {
+							return { type: 'menuitem', text: d.text, onAction: function () {
+								editor.windowManager.open({
+									title: 'Member detail: ' + d.text,
+									body: { type: 'panel', items: [
+										{ type: 'htmlpanel', html: '<p>A signed-in member sees their own ' + d.text.toLowerCase() + ' here. Everyone else, and feeds and emails, see:</p>' },
+										{ type: 'input', name: 'fallback', label: 'Shown to everyone else' }
+									] },
+									initialData: { fallback: d.fallback },
+									buttons: [ { type: 'cancel', text: 'Cancel' }, { type: 'submit', text: 'Insert', primary: true } ],
+									onSubmit: function (api) {
+										var fallback = api.getData().fallback || '';
+										editor.insertContent('<span class="galaxieMemberDetail" data-detail="' + d.key + '">' + editor.dom.encode(fallback || ' ') + '</span>&nbsp;');
+										api.close();
+									}
+								});
+							} };
+						});
+					}
+				});
+				var galaxieShowToAt = function () { return editor.dom.getParent(editor.selection.getNode(), 'div.galaxieShowTo'); };
+				var galaxieWrapShowTo = function (show, label) {
+					editor.undoManager.transact(function () {
+						var inside = galaxieShowToAt();
+						if (inside) {
+							editor.dom.setAttribs(inside, { 'data-show': show, 'data-show-label': label });
+							return;
+						}
+						var selected = editor.selection.isCollapsed() ? '' : editor.selection.getContent();
+						var html = '<div class="galaxieShowTo" data-show="' + editor.dom.encode(show) + '" data-show-label="' + editor.dom.encode(label) + '">' +
+							(selected && selected.replace(/\s|&nbsp;/g, '').length ? selected : '<p>Only these readers see this. Type it here.</p>') + '</div>';
+						if (selected) { editor.selection.setContent(html); } else { editor.insertContent(html + '<p>&nbsp;</p>'); }
+					});
+				};
+				editor.ui.registry.addIcon('galaxieShowTo', '<svg><span data-fa-symbol="galaxieShowTo" class="fontAwesomeIcon far fa-eye-slash">&nbsp;</span></svg>');
+				editor.ui.registry.addNestedMenuItem('galaxieShowTo', {
+					icon: 'galaxieShowTo',
+					text: 'Show only to',
+					getSubmenuItems: function () {
+						var items = [
+							{ type: 'menuitem', text: 'Signed-in members', onAction: function () { galaxieWrapShowTo('members', 'signed-in members'); } },
+							{ type: 'menuitem', text: "People who aren't signed in", onAction: function () { galaxieWrapShowTo('guests', "people who aren't signed in"); } }
+						];
+						if (galaxieMemberGroupsForEditor.length) {
+							items.push({ type: 'menuitem', text: 'Members in a group...', onAction: function () {
+								editor.windowManager.open({
+									title: 'Show only to members in a group',
+									body: { type: 'panel', items: galaxieMemberGroupsForEditor.map(function (g) { return { type: 'checkbox', name: 'g' + g.id, label: g.name }; }) },
+									buttons: [ { type: 'cancel', text: 'Cancel' }, { type: 'submit', text: 'OK', primary: true } ],
+									onSubmit: function (api) {
+										var data = api.getData();
+										var picked = galaxieMemberGroupsForEditor.filter(function (g) { return data['g' + g.id]; });
+										if (!picked.length) { api.close(); return; }
+										galaxieWrapShowTo('groups:,' + picked.map(function (g) { return g.id; }).join(',') + ',', picked.map(function (g) { return g.name; }).join(', '));
+										api.close();
+									}
+								});
+							} });
+						}
+						if (galaxieShowToAt()) {
+							items.push({ type: 'separator' });
+							items.push({ type: 'menuitem', text: 'Show to everyone again', onAction: function () {
+								editor.undoManager.transact(function () { editor.dom.remove(galaxieShowToAt(), true); });
+							} });
+						}
+						return items;
 					}
 				});
 				<!--- Load the intial content --->
