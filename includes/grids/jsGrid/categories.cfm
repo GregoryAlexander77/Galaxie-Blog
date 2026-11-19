@@ -12,6 +12,7 @@
 	<script type="text/javascript" src="#application.baseUrl#/common/libs/dayjs/dayjs.min.js"></script>
 	</cfoutput><!--- Font Awesome: the admin page already loads 6.7.2 (head.cfm), and 6 still answers to the 4.x name "FontAwesome" used by the buttons below, so the old 4.7 link from stackpath.bootstrapcdn.com is gone (2026-11-11). --->
 	
+	<p>Categories are the main subjects of your blog, such as News or Tutorials. A post can be in one or more, and each category gets its own page of its posts, listed in the site's menu and archives. Keep them few and broad.</p>
 	<p>All columns are sortable and most are searchable. To search, enter the search term on top of the column and click the search link at the right of the page. To change a category, click on a row, enter text, and click on the update checkmark on the right of the page.</p>
 	
 	<style>

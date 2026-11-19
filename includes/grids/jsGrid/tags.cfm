@@ -12,6 +12,7 @@
 	<script type="text/javascript" src="#application.baseUrl#/common/libs/dayjs/dayjs.min.js"></script>
 	</cfoutput><!--- Font Awesome: the admin page already loads 6.7.2 (head.cfm), and 6 still answers to the 4.x name "FontAwesome" used by the buttons below, so the old 4.7 link from stackpath.bootstrapcdn.com is gone (2026-11-11). --->
 	
+	<p>Tags are smaller labels for what a post mentions, such as a product or a person. A post can have as many as you like, and each tag gets its own page of the posts that use it. Use categories for the big subjects and tags for the details.</p>
 	<p>All columns are sortable and most are searchable. To search, enter the search term on top of the column and click the search link at the right of the page. To change a tag, click on a row, enter text, and click on the update checkmark on the right of the page.</p>
 	
 	<style>

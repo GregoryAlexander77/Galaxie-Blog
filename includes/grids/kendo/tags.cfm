@@ -10,6 +10,7 @@
 <head><cfoutput>
 	<script type="text/javascript" src="#application.baseUrl#/common/libs/dayjs/dayjs.min.js"></script>
 	</cfoutput>
+	<p>Tags are smaller labels for what a post mentions, such as a product or a person. A post can have as many as you like, and each tag gets its own page of the posts that use it. Use categories for the big subjects and tags for the details.</p>
 	<p>All columns are sortable and searchable/filterable. To change a tag, edit the Tag or Alias cell and click Save on the toolbar.</p>
 	<button id="newTagBtn" class="k-button k-primary" type="button" onclick="createAdminInterfaceWindow(49);">Create New Tag</button>
 </head>
