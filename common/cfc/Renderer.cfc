@@ -1123,26 +1123,27 @@
 		<cfparam name="thumbnailHtml" default="">
 	
 		<!---*********************     Handle media thumbnail      *********************--->
+		<!--- Every column is read with ?: "" (2026-11-19): a post read with HQL "new Map" leaves out the columns that are null, so a post with no carousel had no EnclosureCarouselId key at all and the page errored. --->
 		<!--- There are two references to the media, a path and a URL. The previous versions of BlogCfc did not use the URL so we need to check if the mediaUrl is present and extract it from the path if it does not exist. --->
-		<cfset mediaId = getPost[1]["MediaId"]>
-		<cfset mediaUrl = getPost[1]["MediaUrl"]>
-		<cfset thumbnailUrl = getPost[1]["MediaThumbnailUrl"]>
-		<cfset mediaPath = getPost[1]["MediaPath"]>
-		<cfset mediaType = getPost[1]["MediaType"]>
+		<cfset mediaId = (getPost[1]["MediaId"] ?: "")>
+		<cfset mediaUrl = (getPost[1]["MediaUrl"] ?: "")>
+		<cfset thumbnailUrl = (getPost[1]["MediaThumbnailUrl"] ?: "")>
+		<cfset mediaPath = (getPost[1]["MediaPath"] ?: "")>
+		<cfset mediaType = (getPost[1]["MediaType"] ?: "")>
 		<!--- Note: for external links, the mime type will not be available (YouTube and other media sources don't always have a easilly read extension) --->
-		<cfset mimeType = getPost[1]["MimeType"]>
+		<cfset mimeType = (getPost[1]["MimeType"] ?: "")>
 		<cfif not len(mediaUrl)>
 			<!--- We are only getting the path and not the entire URL --->
 			<cfset mediaUrl = application.blog.getEnclosureUrlFromMediaPath(mediaPath, true)>
 		</cfif>
 		<!--- Optional video stuff --->
-		<cfset providerVideoId = getPost[1]["ProviderVideoId"]>
-		<cfset mediaVideoCoverUrl = getPost[1]["MediaVideoCoverUrl"]>
-		<cfset mediaVideoVttFileUrl = getPost[1]["MediaVideoVttFileUrl"]>
+		<cfset providerVideoId = (getPost[1]["ProviderVideoId"] ?: "")>
+		<cfset mediaVideoCoverUrl = (getPost[1]["MediaVideoCoverUrl"] ?: "")>
+		<cfset mediaVideoVttFileUrl = (getPost[1]["MediaVideoVttFileUrl"] ?: "")>
 		<!--- Maps --->
-		<cfset enclosureMapId = getPost[1]["EnclosureMapId"]>
+		<cfset enclosureMapId = (getPost[1]["EnclosureMapId"] ?: "")>
 		<!--- Carousel --->
-		<cfset enclosureCarouselId = getPost[1]["EnclosureCarouselId"]>
+		<cfset enclosureCarouselId = (getPost[1]["EnclosureCarouselId"] ?: "")>
 
 		<cfif len(mediaUrl)>
 			<!--- We don't  always have a mime type. External links for example don't  always have a readable extension --->
@@ -1190,10 +1191,10 @@
 		<!---******************    Handle the Hero Gradient  ******************--->
 		<!--- Only when nothing else above already produced something (Image/Video/Map/Carousel all take priority,
 		same as PageCollection's own hero render chain) - see gradientEditor.cfm/Post.cfc's HeroGradient. --->
-		<cfif thumbnailHtml eq '' and len(getPost[1]["HeroGradient"])>
+		<cfif thumbnailHtml eq '' and len((getPost[1]["HeroGradient"] ?: ""))>
 			<!--- With the whole heading (11-03, owner: the previews had no shadow), the same choices the post page uses. --->
-			<cfset thumbnailHtml = this.renderHeroGradientHtml(heroGradient = getPost[1]["HeroGradient"], heroOverlayText = getPost[1]["HeroOverlayText"], heroOverlayTextColor = getPost[1]["HeroOverlayTextColor"],
-				heroOverlayFont = getPost[1]["HeroOverlayFont"], heroOverlayFontSize = getPost[1]["HeroOverlayFontSize"], heroOverlaySubText = getPost[1]["HeroOverlaySubText"] ?: "",
+			<cfset thumbnailHtml = this.renderHeroGradientHtml(heroGradient = (getPost[1]["HeroGradient"] ?: ""), heroOverlayText = (getPost[1]["HeroOverlayText"] ?: ""), heroOverlayTextColor = (getPost[1]["HeroOverlayTextColor"] ?: ""),
+				heroOverlayFont = (getPost[1]["HeroOverlayFont"] ?: ""), heroOverlayFontSize = (getPost[1]["HeroOverlayFontSize"] ?: ""), heroOverlaySubText = getPost[1]["HeroOverlaySubText"] ?: "",
 				heroOverlayFontSizePhone = getPost[1]["HeroOverlayFontSizePhone"] ?: "", heroOverlayShadow = getPost[1]["HeroOverlayShadow"] ?: "", heroOverlayShadowColor = getPost[1]["HeroOverlayShadowColor"] ?: "",
 				heroOverlayGlowColor = getPost[1]["HeroOverlayGlowColor"] ?: "", heroOverlayGlowOpacity = getPost[1]["HeroOverlayGlowOpacity"] ?: "", heroOverlayGlowSoftness = getPost[1]["HeroOverlayGlowSoftness"] ?: "")>
 		</cfif>
@@ -1208,8 +1209,8 @@
 		SDKs. Fixed pixel size (not a responsive 100%) for the same reason renderHeroGradientHtml()'s own
 		cardMode=false case is - this sits in postDetail.cfm's <td>, which does not reliably bound a
 		percentage-sized child. 2026-10-03: renamed from preview/vanta.cfm while still dev-only/unmigrated. --->
-		<cfif thumbnailHtml eq '' and len(getPost[1]["HeroAnimationEffect"])>
-			<cfset thumbnailHtml = '<iframe data-type="animation" data-id="' & getPost[1]["PostId"] & '" src="' & application.baseUrl & '/preview/heroAnimation.cfm?postId=' & getPost[1]["PostId"] & '" width="235" height="130" style="border:0;" scrolling="no"></iframe>'>
+		<cfif thumbnailHtml eq '' and len((getPost[1]["HeroAnimationEffect"] ?: ""))>
+			<cfset thumbnailHtml = '<iframe data-type="animation" data-id="' & (getPost[1]["PostId"] ?: "") & '" src="' & application.baseUrl & '/preview/heroAnimation.cfm?postId=' & (getPost[1]["PostId"] ?: "") & '" width="235" height="130" style="border:0;" scrolling="no"></iframe>'>
 		</cfif>
 
 		<!---******************    Handle the Hero Cover Image  ******************--->
@@ -1220,8 +1221,8 @@
 		11-02 (owner: the Edit Post window showed only the cover of a post whose hero is an animation): this is the admin's preview of
 		the post's hero (postDetail.cfm, loadPreview.cfm only - no card uses it), so the gradient or animation above comes first and the
 		cover shows only when there is no other hero. The cover has its own window, and the cards and sharing still use it. --->
-		<cfif arguments.includeCover and thumbnailHtml eq '' and len(getPost[1]["HeroCoverImageUrl"])>
-			<cfset thumbnailHtml = this.renderEnclosureImage(mediaUrl=getPost[1]["HeroCoverImageUrl"])>
+		<cfif arguments.includeCover and thumbnailHtml eq '' and len((getPost[1]["HeroCoverImageUrl"] ?: ""))>
+			<cfset thumbnailHtml = this.renderEnclosureImage(mediaUrl=(getPost[1]["HeroCoverImageUrl"] ?: ""))>
 		</cfif>
 
 		<!--- Insert an circular image with a line to indicate that the media does not exist for this post. --->
@@ -1683,18 +1684,19 @@
 			<cfreturn "">
 		</cfif>
 		<cfset heroRow = heroData[1]>
+		<!--- Read with ?: "" (2026-11-19): a null column is left out of an HQL map, so a missing key means empty. --->
 
-		<cfif len(heroRow["EnclosureCarouselId"])>
-			<cfset heroHtml = this.renderCarousel(heroRow["EnclosureCarouselId"], arguments.cardMode)>
-		<cfelseif len(heroRow["EnclosureMapId"])>
+		<cfif len((heroRow["EnclosureCarouselId"] ?: ""))>
+			<cfset heroHtml = this.renderCarousel((heroRow["EnclosureCarouselId"] ?: ""), arguments.cardMode)>
+		<cfelseif len((heroRow["EnclosureMapId"] ?: ""))>
 			<cfif arguments.cardMode>
 				<!--- renderMapPreview(mapId, thumbnail, renderKCardMediaClass, renderMediumCard, showSidebar) - same call as popularPosts.cfm's map cards. --->
-				<cfset heroHtml = this.renderMapPreview(heroRow["EnclosureMapId"], true, true, false, arguments.showSidebar)>
+				<cfset heroHtml = this.renderMapPreview((heroRow["EnclosureMapId"] ?: ""), true, true, false, arguments.showSidebar)>
 			<cfelse>
-				<cfset heroHtml = this.renderMap(kendoTheme=application.blog.getSelectedKendoTheme(), getMap=application.blog.getMapByMapId(heroRow["EnclosureMapId"]), enclosureMapIdList=heroRow["EnclosureMapId"])>
+				<cfset heroHtml = this.renderMap(kendoTheme=application.blog.getSelectedKendoTheme(), getMap=application.blog.getMapByMapId((heroRow["EnclosureMapId"] ?: "")), enclosureMapIdList=(heroRow["EnclosureMapId"] ?: ""))>
 			</cfif>
-		<cfelseif left(heroRow["MediaType"], 5) eq 'Video' and len(heroRow["MediaUrl"])>
-			<cfset heroHtml = this.renderEnclosureVideoPreview(postId="", pageCollectionId=arguments.pageCollectionId, mediaUrl=heroRow["MediaUrl"], mediaId=heroRow["MediaId"], providerVideoId=heroRow["ProviderVideoId"], posterUrl=heroRow["MediaVideoCoverUrl"], videoCaptionsUrl=heroRow["MediaVideoVttFileUrl"], renderThumbnail=arguments.cardMode, renderKCardMediaClass=arguments.cardMode, showSidebar=arguments.showSidebar)>
+		<cfelseif left((heroRow["MediaType"] ?: ""), 5) eq 'Video' and len((heroRow["MediaUrl"] ?: ""))>
+			<cfset heroHtml = this.renderEnclosureVideoPreview(postId="", pageCollectionId=arguments.pageCollectionId, mediaUrl=(heroRow["MediaUrl"] ?: ""), mediaId=(heroRow["MediaId"] ?: ""), providerVideoId=(heroRow["ProviderVideoId"] ?: ""), posterUrl=(heroRow["MediaVideoCoverUrl"] ?: ""), videoCaptionsUrl=(heroRow["MediaVideoVttFileUrl"] ?: ""), renderThumbnail=arguments.cardMode, renderKCardMediaClass=arguments.cardMode, showSidebar=arguments.showSidebar)>
 		<cfelse>
 			<!--- The gradient lives on the PageCollection entity itself, not on the enclosure relationships above. --->
 			<cfset pageCollectionDbObj = entityLoadByPK("PageCollection", arguments.pageCollectionId)>
