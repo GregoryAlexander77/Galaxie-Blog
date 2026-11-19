@@ -7,10 +7,10 @@
 		Normal ones go away after 8 seconds; warnings and errors stay until they're clicked, unless options.seconds says how long.
 		Any of them closes on a click.
 
-	The look (owner, 11-16, after comparing the Kendo themes on Docker):
-	- Normal: the owner's GA shape (rounded corners, a line under the title) in the theme's primary color, the one on its Save
-	  buttons, with the theme's own button text color. It's darkened 20% when that text is light, kept (or lightened) when the text
-	  is dark, and pushed further until the text reads well (a contrast of 4.5).
+	The look (owner, 11-16, after comparing the Kendo themes on Docker; colors 11-19):
+	- The owner's GA shape: rounded corners, a line under the title.
+	- Normal (info, success): one blue with white text on every theme (owner 11-19). It was the theme's primary color, but on an
+	  orange theme that came out close to the error red, and red is only for errors.
 	- Warnings: the black theme's yellow with dark text; errors: the black theme's red with white text, on every theme, so a problem
 	  looks the same everywhere.
 	- On a dark page, every box gets a thin light outline and a deeper shadow, so it lifts off the page.
@@ -21,6 +21,7 @@
 	var settings = { baseUrl: "", normalSeconds: 8 };
 	var colors = null, widget = null, loading = null;
 
+	var NORMAL = { box: [0, 102, 204], text: [255, 255, 255] }; // Kendo Default's info blue (#06c).
 	var PROBLEM = {
 		warning: { box: [255, 180, 0], text: [33, 33, 33] },
 		error: { box: [206, 62, 60], text: [255, 255, 255] }
@@ -35,22 +36,13 @@
 	function mix(rgb, toward, amount) { return rgb.map(function (v, i) { return v + (toward[i] - v) * amount; }); }
 	function css(rgb) { return "rgb(" + rgb.map(Math.round).join(",") + ")"; }
 
-	// The theme's primary color and page color, measured once from a hidden button and the page.
+	// The page color, measured once, for the shadow on a dark page.
 	function measure() {
-		var probe = $('<button type="button" class="k-button k-primary" aria-hidden="true" tabindex="-1">x</button>')
-			.css({ position: "absolute", left: "-9999px", top: "0" }).appendTo("body");
-		var cs = window.getComputedStyle(probe[0]);
-		var primary = parse(cs.backgroundColor), text = parse(cs.color);
-		probe.remove();
 		var pageColor = window.getComputedStyle($(".k-content").first()[0] || document.body).backgroundColor;
 		var page = /rgba\(0, 0, 0, 0\)|transparent/.test(pageColor) ? [255, 255, 255] : parse(pageColor);
-
-		var textIsLight = lum(text) > 0.5;
-		var box = textIsLight ? mix(primary, [0, 0, 0], 0.2) : primary.slice();
-		for (var i = 0; i < 20 && contrast(text, box) < 4.5; i++) { box = mix(box, textIsLight ? [0, 0, 0] : [255, 255, 255], 0.06); }
 		var darkPage = lum(page) < 0.2;
 		return {
-			normal: { box: box, text: text },
+			normal: NORMAL,
 			shadow: darkPage ? "0 0 0 1px rgba(255,255,255,.35), 0 6px 18px rgba(0,0,0,.6)" : "0 4px 14px rgba(0,0,0,.18)"
 		};
 	}

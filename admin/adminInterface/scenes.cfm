@@ -172,8 +172,11 @@ here, so it can't be turned into a scrolling scene or end up on another post. --
 			<h4 class="adminBlockHeading">Your moving hero pictures</h4>
 			<table width="100%" cellpadding="4" cellspacing="0" border="0" style="margin-bottom: 14px;">
 				<tbody>
+				<!--- Alternating rows, white (k-content) first (owner 11-19). --->
+				<cfset sceneRowClass = "">
 				<cfloop array="#heroPictures#" index="thisPicture">
-					<tr>
+					<cfset sceneRowClass = HtmlUtilsObj.getKendoClass(sceneRowClass)>
+					<tr class="#sceneRowClass#">
 						<td style="border-top: 1px solid ##ddd;">#encodeForHtml(thisPicture.name)#</td>
 						<td style="border-top: 1px solid ##ddd;" align="right" nowrap="nowrap">
 							<button type="button" class="k-button" onclick="createAdminInterfaceWindow(107, 'heroPicture:#thisPicture.templateId#');">Edit</button>
@@ -193,12 +196,14 @@ here, so it can't be turned into a scrolling scene or end up on another post. --
 				<thead><tr><th align="left">Moving hero</th><th align="left">On</th><th align="left">Status</th><th></th></tr></thead>
 				</cfif>
 				<tbody>
+				<cfset sceneRowClass = "">
 				<cfloop query="heroList">
+					<cfset sceneRowClass = HtmlUtilsObj.getKendoClass(sceneRowClass)>
 					<cfset thisHeroPostId = val(listLast(heroList.Alias, "-"))>
 					<cfset thisHeroOn = structKeyExists(heroPostTitles, thisHeroPostId) ? heroPostTitles[thisHeroPostId] : "A post that was deleted">
 					<!--- The picture's name, without the post's title in brackets that the list's On column shows. --->
 					<cfset thisHeroName = reReplace(heroList.Name, "\s*\(.*\)$", "")>
-					<tr>
+					<tr class="#sceneRowClass#">
 						<td style="border-top: 1px solid ##ddd;">#encodeForHtml(thisHeroName)#<cfif session.isMobile><br>On #encodeForHtml(thisHeroOn)#</cfif></td>
 						<cfif not session.isMobile><td style="border-top: 1px solid ##ddd;">#encodeForHtml(thisHeroOn)#</td></cfif>
 						<td style="border-top: 1px solid ##ddd;">#heroList.Active eq 1 ? "Active" : "Inactive"#</td>
@@ -233,14 +238,16 @@ here, so it can't be turned into a scrolling scene or end up on another post. --
 				</thead>
 				</cfif>
 				<tbody>
+				<cfset sceneRowClass = "">
 				<cfloop query="sceneList">
+					<cfset sceneRowClass = HtmlUtilsObj.getKendoClass(sceneRowClass)>
 					<cfset thisUsedBy = arrayLen(application.blog.getScenes().getPostIdsUsing(sceneList.Alias))>
 					<cfset thisUsedText = thisUsedBy eq 0 ? "No posts yet" : thisUsedBy & (thisUsedBy eq 1 ? " post" : " posts")>
 					<cfset thisStatus = sceneList.Active eq 1 ? "Active" : "Inactive">
 					<cfset thisJsName = encodeForJavaScript(sceneList.Name)>
 					<cfif session.isMobile>
-					<tr>
-						<td style="border-top: 1px solid ##ddd; padding: 8px 0;">
+					<tr class="#sceneRowClass#">
+						<td style="border-top: 1px solid ##ddd; padding: 8px 4px;">
 							<a href="javascript:createAdminInterfaceWindow(107, #sceneList.SceneId#);">#encodeForHtml(sceneList.Name)#</a><br>
 							#encodeForHtml(sceneList.Alias)#. #thisUsedText#. #thisStatus#<br>
 							<button type="button" class="k-button" onclick="createAdminInterfaceWindow(107, #sceneList.SceneId#);">Edit</button>
@@ -248,7 +255,7 @@ here, so it can't be turned into a scrolling scene or end up on another post. --
 						</td>
 					</tr>
 					<cfelse>
-					<tr>
+					<tr class="#sceneRowClass#">
 						<td style="border-top: 1px solid ##ddd;"><a href="javascript:createAdminInterfaceWindow(107, #sceneList.SceneId#);">#encodeForHtml(sceneList.Name)#</a></td>
 						<td style="border-top: 1px solid ##ddd;">#encodeForHtml(sceneList.Alias)#</td>
 						<td style="border-top: 1px solid ##ddd;">#thisUsedText#</td>
