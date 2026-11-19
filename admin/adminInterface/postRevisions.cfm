@@ -46,7 +46,6 @@ be compared (common/js/galaxieDiff.js). --->
 			<a href="javascript:void(0);" onclick="createAdminInterfaceWindow(131);">Deleted posts and pages</a> can bring it back.<br>
 			<cfelse>
 			Each time <b>#encodeForHtml(prTitle)#</b> is saved, a copy is kept here, newest first (the newest #application.blog.getPostRevisions().keepCount()#).<br>
-			Autosaves aren't kept here.<br>
 			<b>Restore</b> puts a copy's title, description and text back in the post editor and closes this window. Nothing is saved yet: click Submit in the post editor to keep it.<br>
 			</cfif>
 			<cfif arrayLen(prList) gt 1>
@@ -97,6 +96,7 @@ be compared (common/js/galaxieDiff.js). --->
 	<cfif not prDeleted>
 	<div id="prDownload"><i class="fa-solid fa-floppy-disk"></i>&nbsp;<a href="#application.baseUrl#/common/cfc/ProxyController.cfc?method=exportPostPackage&postId=#prPostId#&csrfToken=#encodeForUrl(csrfToken)#">Download this #prNoun#</a> as a Galaxie Blog package (a .zip) to keep a copy or move it to another Galaxie blog with Import and Export.</div>
 	</cfif>
+	<p class="k-form-hint" style="margin-top: 8px; padding-left: 5px;">Autosaves aren't kept here.</p>
 </cfif>
 </cfoutput>
 <script src="<cfoutput>#application.baseUrl#</cfoutput>/common/js/galaxieDiff.js?v=20261118"></script>
