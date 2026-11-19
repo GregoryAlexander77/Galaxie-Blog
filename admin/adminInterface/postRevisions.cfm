@@ -25,9 +25,7 @@ be compared (common/js/galaxieDiff.js). --->
 	@media (min-width: 768px) { #postRevisionsTable td, #postRevisionsTable th { white-space: nowrap; } }
 	#postRevisionsTable .prActions a { white-space: nowrap; margin-right: 12px; }
 	#postRevisionsTable tr.prCurrent td { font-weight: bold; }
-	.prIntroList { margin: 6px 0 0 0; padding-left: 22px; }
-	.prIntroList:empty { display: none; }
-	.prIntroList li { margin-bottom: 3px; }
+	#prDownload { margin-top: 14px; padding: 8px 5px; border-top: 1px solid rgba(128,128,128,.3); border-bottom: 1px solid rgba(128,128,128,.3); }
 	#prView { margin-top: 12px; display: none; }
 	#prView iframe { width: 100%; height: 360px; border: 1px solid rgba(128,128,128,.4); background: #fff; }
 	#prCompare { margin-top: 12px; display: none; }
@@ -42,18 +40,19 @@ be compared (common/js/galaxieDiff.js). --->
 <cfelse>
 	<table class="k-content adminBlocks" width="100%" cellpadding="5" cellspacing="0">
 		<tr><td class="#prBlockClass#">
+			<!--- One line for each thing to know (owner 11-19). --->
 			<cfif prDeleted>
-			<b>#encodeForHtml(prTitle)#</b> was deleted. Its copies are kept for #application.blog.getPostRevisions().keepDays()# days after that.
-			<a href="javascript:void(0);" onclick="createAdminInterfaceWindow(131);">Deleted posts and pages</a> can bring it back.
+			<b>#encodeForHtml(prTitle)#</b> was deleted. Its copies are kept for #application.blog.getPostRevisions().keepDays()# days after that.<br>
+			<a href="javascript:void(0);" onclick="createAdminInterfaceWindow(131);">Deleted posts and pages</a> can bring it back.<br>
 			<cfelse>
-			Each time <b>#encodeForHtml(prTitle)#</b> is saved, a copy is kept here, newest first (the newest #application.blog.getPostRevisions().keepCount()#).
-			<b>Restore</b> puts a copy's title, description and text back in Edit Post without saving it: press Submit there to keep it.
+			Each time <b>#encodeForHtml(prTitle)#</b> is saved, a copy is kept here, newest first (the newest #application.blog.getPostRevisions().keepCount()#).<br>
+			Autosaves aren't kept here.<br>
+			<b>Restore</b> puts a copy's title, description and text back in Edit Post without saving it. Press Submit there to keep it.<br>
 			</cfif>
-			Autosaves aren't kept here.
-			<ul class="prIntroList">
-				<cfif arrayLen(prList) gt 1><li><b>Changes</b> shows what a save changed. To compare any two copies, check them, then <a href="javascript:void(0);" onclick="prCompareChecked();">compare the two checked</a>.</li></cfif>
-				<cfif not prDeleted><li><a href="#application.baseUrl#/common/cfc/ProxyController.cfc?method=exportPostPackage&postId=#prPostId#&csrfToken=#encodeForUrl(csrfToken)#">Download this #prNoun#</a> as a Galaxie Blog package (a .zip) to keep a copy or move it to another Galaxie blog with Import and Export.</li></cfif>
-			</ul>
+			<cfif arrayLen(prList) gt 1>
+			<b>Changes</b> shows what that save changed.<br>
+			To compare any two copies, check them, then <a href="javascript:void(0);" onclick="prCompareChecked();">compare the two checked</a>.
+			</cfif>
 		</td></tr>
 	</table>
 	<cfif not arrayLen(prList)>
@@ -94,6 +93,10 @@ be compared (common/js/galaxieDiff.js). --->
 		<iframe id="prViewFrame" sandbox="" title="The text of this copy"></iframe>
 		<div id="prViewExtras"></div>
 	</div>
+	<!--- At the very bottom, between two lines (owner 11-19). --->
+	<cfif not prDeleted>
+	<div id="prDownload"><i class="fa-solid fa-floppy-disk"></i>&nbsp;<a href="#application.baseUrl#/common/cfc/ProxyController.cfc?method=exportPostPackage&postId=#prPostId#&csrfToken=#encodeForUrl(csrfToken)#">Download this #prNoun#</a> as a Galaxie Blog package (a .zip) to keep a copy or move it to another Galaxie blog with Import and Export.</div>
+	</cfif>
 </cfif>
 </cfoutput>
 <script src="<cfoutput>#application.baseUrl#</cfoutput>/common/js/galaxieDiff.js?v=20261118"></script>
