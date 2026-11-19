@@ -1503,15 +1503,18 @@
 	<table align="center" class="k-content adminBlocks" width="100%" cellpadding="5" cellspacing="0" border="0">
 		<tr><td class="<cfoutput>#notifyClass#</cfoutput>">Messages that pop up at the top right of the page while you're signed in, then fade away. Uncheck the ones you don't want.</td></tr>
 		<tr class="blockSpacer"><td class="<cfoutput>#notifyClass#</cfoutput>"></td></tr>
+		<!--- One row per kind, alternating colors (white first) with a line between rows (owner 11-19). --->
+		<cfset notifyClass = "">
+		<cfloop array="#notifyKinds#" index="notifyKind">
 		<cfset notifyClass = HtmlUtilsObj.getKendoClass(notifyClass)>
 		<tr class="blockSpacer"><td class="border <cfoutput>#notifyClass#</cfoutput>"></td></tr>
 		<tr>
 			<td class="<cfoutput>#notifyClass#</cfoutput>">
-				<cfloop array="#notifyKinds#" index="notifyKind">
-				<label style="display: block; padding: 3px 0 3px 14px;"><input type="checkbox" class="k-checkbox notifyKind" value="<cfoutput>#encodeForHtmlAttribute(notifyKind.key)#</cfoutput>"<cfif notifyKind.on> checked</cfif>> <cfoutput>#encodeForHtml(notifyKind.label)#</cfoutput></label>
-				</cfloop>
+				<label style="display: block; padding: 2px 0 2px 14px;"><input type="checkbox" class="k-checkbox notifyKind" value="<cfoutput>#encodeForHtmlAttribute(notifyKind.key)#</cfoutput>"<cfif notifyKind.on> checked</cfif>> <cfoutput>#encodeForHtml(notifyKind.label)#</cfoutput></label>
 			</td>
 		</tr>
+		</cfloop>
+		<cfset notifyClass = HtmlUtilsObj.getKendoClass(notifyClass)>
 		<tr class="blockSpacer"><td class="border <cfoutput>#notifyClass#</cfoutput>"></td></tr>
 		<tr>
 			<td class="<cfoutput>#notifyClass#</cfoutput>">
