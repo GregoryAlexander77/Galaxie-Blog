@@ -143,7 +143,11 @@ paging, sorting and its own search. --->
 				<cfinclude template="../../includes/grids/jsGrid/members.cfm">
 			</cfif>
 		<cfelse>
-			<table width="100%" cellpadding="4" cellspacing="0" border="0">
+			<!--- A line under each row and the header (owner 11-19), like Revision history. --->
+			<style>
+				##memberList td, ##memberList th { border-bottom: 1px solid rgba(128,128,128,.3); padding-top: 6px; padding-bottom: 6px; }
+			</style>
+			<table id="memberList" width="100%" cellpadding="4" cellspacing="0" border="0">
 				<cfif not session.isMobile>
 				<thead>
 					<tr>
@@ -164,7 +168,7 @@ paging, sorting and its own search. --->
 					<cfif session.isMobile>
 					<!--- Mobile: each person as a small card, so nothing runs off the screen. --->
 					<tr class="memberRow" data-filters="#thisPerson.filterKeys#">
-						<td style="border-top: 1px solid ##ddd; padding: 8px 0;">
+						<td style="padding: 8px 4px;">
 							#personName#<br>
 							<a href="mailto:#encodeForHtmlAttribute(thisPerson.email)#">#encodeForHtml(thisPerson.email)#</a><cfif len(thisPerson.phone)><br>#encodeForHtml(thisPerson.phone)#</cfif><br>
 							<span class="memberStatusText">#encodeForHtml(personLabels)#</span><cfif thisPerson.isUser><br>Also a user</cfif><br>
