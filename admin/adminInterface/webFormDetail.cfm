@@ -74,6 +74,7 @@ the submissions already received - stay matched to it when the label changes. --
 			row.find(".webFormFieldLimitWrap").toggle(isChoice);
 			<!--- "Show in the public sign-up list": only with the form's privacy switch on, and never for email or phone. --->
 			row.find(".webFormFieldPublicWrap").toggle($("#webFormPublicList").is(":checked") && privateTypes.indexOf(type) < 0);
+			row.find(".webFormFieldOptInHint").toggle(isConsent);
 			renderChoiceLimits(row);
 		}
 		var privateTypes = ["email", "phone"];
@@ -129,7 +130,7 @@ the submissions already received - stay matched to it when the label changes. --
 			limitWrap.append('<div class="k-form-hint">Visitors see how many spots are left, and a full choice can\'t be picked. Deleting a submission frees its spot.</div>');
 			more.append(limitWrap);
 			var showPublic = (field.showPublic === true || field.SHOWPUBLIC === true || field.showPublic === "true");
-			more.append($('<div class="webFormFieldPublicWrap"></div>').append($('<label><input type="checkbox" class="k-checkbox webFormFieldShowPublic"> Show in the public sign-up list</label>').find("input").prop("checked", showPublic).end()));
+			more.append($('<div class="webFormFieldPublicWrap"></div>').append($('<label><input type="checkbox" class="k-checkbox webFormFieldShowPublic"> Show in the public sign-up list</label>').find("input").prop("checked", showPublic).end()).append('<div class="k-form-hint webFormFieldOptInHint" style="display: none;">On a box that isn\'t required, this lists only the people who check it. Everyone who sends the form is still counted.</div>'));
 			more.append($('<label>Help text (optional):</label>')).append($('<input type="text" class="k-textbox webFormFieldHelpText" maxlength="500" style="width: 95%;">').val(field.helpText || field.HELPTEXT || ""));
 			main.append(more);
 			row.append(main);
