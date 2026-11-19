@@ -168,7 +168,7 @@
 						<cfif cardEventOverlay><cfoutput>#application.events.renderSheetOverlayHtml(cardEvent)#</cfoutput></div></cfif>
 					</a>
 					<hr class="k-card-separator" />
-					<h2 class="k-card-title" style="font-size: 14pt; margin: 10px 0px;"><cfif promotedPost>&nbsp;<i class="fa fa-bullhorn" aria-hidden="true" style="font-size: 14pt" title="Announcement"></i>&nbsp;&nbsp;</cfif><a href="<cfoutput>#postUrl#</cfoutput>" aria-label="<cfoutput>#title#</cfoutput>"><cfoutput>#title#</cfoutput></a></h2>
+					<h2 class="k-card-title" style="font-size: 14pt; margin: 10px 0px;"><cfif promotedPost>&nbsp;<i class="fa fa-bullhorn" aria-hidden="true" style="font-size: 14pt" title="Announcement"></i>&nbsp;&nbsp;</cfif><a href="<cfoutput>#postUrl#</cfoutput>" aria-label="<cfoutput>#title#</cfoutput>"><cfoutput>#title#</cfoutput></a><cfif len(trim(getPost[i]["ReadAccess"] ?: ""))><i class="fa-solid fa-lock" title="For members" aria-label="For members" style="font-size: .75em; opacity: .7; margin-left: 6px;"></i></cfif></h2>
 					<!--- Author and published date (2026-11-01, owner), Renderer.cfc renderCardByline. --->
 					<cfoutput>#RendererObj.renderCardByline(getPost[i])#</cfoutput>
 					<hr class="k-card-separator" />

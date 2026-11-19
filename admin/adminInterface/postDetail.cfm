@@ -718,6 +718,7 @@
 					promote: $('#promote').is(':checked'), // checkbox boolean value.
 					<!--- Only present in the DOM for a Post, same as promote above - jQuery on a missing selector safely returns false rather than throwing. --->
 					displayOnRss: $('#displayOnRss').is(':checked'), // checkbox boolean value.
+					readAccess: $('#readAccess').val() || '', // Who can read this (2026-11-19): '' = everyone, members.
 					remove: $('#remove').is(':checked'), // checkbox boolean value.
 					redirectUrl: $("#redirectUrl").val(),
 					redirectType: $("#redirectType").val(),
@@ -1579,6 +1580,41 @@
 			</table>
 		</td>
 	  </tr>			
+	<!--- Who can read this (2026-11-19, owner, members-only step 1): everyone, or signed-in members. Visitors who can't read it see the
+	opening and a card asking them to sign in (Renderer.cfc renderMembersOnlyCard). Posts and pages. --->
+	<cfsilent>
+	<cfset readAccess = structKeyExists(getPost[1], "ReadAccess") ? trim(getPost[1]["ReadAccess"]) : "">
+	<cfset readAccessMembersOn = structKeyExists(application, "members") and application.members.isEnabled()>
+	</cfsilent>
+	<tr height="2px">
+		<td align="left" valign="top" colspan="<cfoutput>#thisColSpan#</cfoutput>" class="<cfoutput>#thisContentClass#</cfoutput>"></td>
+	</tr>
+	<cfsilent><cfset thisContentClass = HtmlUtilsObj.getKendoClass(thisContentClass)></cfsilent>
+	<tr height="2px">
+		<td align="left" valign="top" colspan="2" class="border <cfoutput>#thisContentClass#</cfoutput>"></td>
+	</tr>
+	<cfsavecontent variable="readAccessField"><cfoutput>
+		<select id="readAccess" style="width: 95%">
+			<option value=""<cfif not len(readAccess)> selected</cfif>>Everyone</option>
+			<option value="members"<cfif len(readAccess)> selected</cfif>>Signed-in members</option>
+		</select>
+		<div class="k-form-hint" style="display: block;">Visitors who can't read it see the opening, up to the more break (or the first two paragraphs), and a card asking them to sign in. The rest is never sent to their browser.</div>
+		<cfif not readAccessMembersOn><div class="k-form-hint" style="display: block;">Member accounts are off, so only you and the other admin users could read it. Turn them on in <a href="javascript:createAdminInterfaceWindow(38, 'memberAccounts');">Blog Options</a>.</div></cfif>
+		<script>$("##readAccess").kendoDropDownList();</script>
+	</cfoutput></cfsavecontent>
+	<cfif smallScreen>
+	  <tr valign="middle">
+		<td class="<cfoutput>#thisContentClass#</cfoutput>" colspan="2"><label for="readAccess">Who can read this:</label></td>
+	  </tr>
+	  <tr>
+		<td class="<cfoutput>#thisContentClass#</cfoutput>" colspan="2"><cfoutput>#readAccessField#</cfoutput></td>
+	  </tr>
+	<cfelse>
+	  <tr valign="middle" height="35">
+		<td align="right" valign="middle" class="<cfoutput>#thisContentClass#</cfoutput>" style="width: 10%"><label for="readAccess">Who can read this:</label></td>
+		<td align="left" class="<cfoutput>#thisContentClass#</cfoutput>"><cfoutput>#readAccessField#</cfoutput></td>
+	  </tr>
+	</cfif>
 	<!--- Border + Categories together (Post only) - a Page uses Page Collections exclusively, not both, to avoid reintroducing the tangled category-based membership the redesign replaced. --->
 	<cfif not getPost[1]['IsPage']>
 	  <!-- Border -->

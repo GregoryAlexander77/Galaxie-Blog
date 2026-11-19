@@ -63,10 +63,15 @@
 				<cfif not structKeyExists(arguments.params, "don'tlogsearch")>
 					<cfset logSearch(arguments.params.searchTerms)>
 				</cfif>
+				<!--- A members-only post (2026-11-19) is found by the words of its text only by someone who can read it; anyone else finds it by its title. --->
+				<cfset local.searchCanReadMembersOnly = structKeyExists(application, "members") and application.members.canReadPost("members")>
 				AND (
 						Post.Title LIKE <cfqueryparam value="%#arguments.params.searchTerms#%" cfsqltype="cf_sql_varchar">
-						OR Post.Body LIKE <cfqueryparam value="%#arguments.params.searchTerms#%" cfsqltype="cf_sql_varchar">
-						OR Post.MoreBody LIKE <cfqueryparam value="%#arguments.params.searchTerms#%" cfsqltype="cf_sql_varchar">
+						OR (
+							<cfif not local.searchCanReadMembersOnly>(Post.ReadAccess IS NULL OR Post.ReadAccess = '') AND </cfif>
+							(Post.Body LIKE <cfqueryparam value="%#arguments.params.searchTerms#%" cfsqltype="cf_sql_varchar">
+							OR Post.MoreBody LIKE <cfqueryparam value="%#arguments.params.searchTerms#%" cfsqltype="cf_sql_varchar">)
+						)
 					)
 			</cfif>
 			<!--- By entry passes a single postId in the URL --->

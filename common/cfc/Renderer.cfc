@@ -682,6 +682,95 @@
 		
 	</cffunction>
 			
+	<!--- Members-only posts (2026-11-19, owner, step 1). A visitor who can't read a post (Members.cfc canReadPost) gets the teaser and the
+	members card instead of its text. The rest of the text never goes to the browser: the server leaves it out. --->
+	<cffunction name="getTeaserHtml" returntype="string" output="false"
+			hint="The part of a members-only post that everyone can read: the text before its more break, or, with no break, up to the end of its second paragraph. Whole elements only, so no tag is left open. A post written as one wrapped block falls back to the first 400 characters of its text.">
+		<cfargument name="body" type="string" required="true">
+		<cfargument name="moreBody" type="string" required="false" default="">
+		<cfset var doc = "">
+		<cfset var children = "">
+		<cfset var child = "">
+		<cfset var kept = 0>
+		<cfset var paragraphs = 0>
+		<cfset var n = 0>
+		<cfset var text = "">
+		<cfif len(trim(arguments.moreBody))>
+			<cfreturn arguments.body>
+		</cfif>
+		<cftry>
+			<cfset doc = createObject("java", "org.jsoup.Jsoup").parseBodyFragment(arguments.body)>
+			<cfset doc.outputSettings().prettyPrint(false)>
+			<cfset children = doc.body().children()>
+			<cfloop from="0" to="#children.size() - 1#" index="n">
+				<cfset child = children.get(n)>
+				<cfif paragraphs gte 2>
+					<cfbreak>
+				</cfif>
+				<cfset kept = n + 1>
+				<cfset paragraphs = paragraphs + (child.tagName() eq "p" ? 1 : child.select("p").size())>
+			</cfloop>
+			<!--- One big block holding the whole post: cutting after it would give everything away. --->
+			<cfif paragraphs gt 4 or (kept eq 1 and children.size() eq 1 and child.select("p").size() gt 2)>
+				<cfset text = trim(doc.body().text())>
+				<cfreturn "<p>" & encodeForHtml(len(text) gt 400 ? left(text, 400) & "..." : text) & "</p>">
+			</cfif>
+			<cfloop from="#children.size() - 1#" to="#kept#" index="n" step="-1">
+				<cfset children.get(n).remove()>
+			</cfloop>
+			<!--- jsoup closes ColdFusion tags written in code samples (eg. a </cfset> after <cfset ...>): take those out again. --->
+			<cfreturn reReplaceNoCase(doc.body().html(), "</cf[a-z]+>", "", "all")>
+			<cfcatch type="any">
+				<!--- Anything unexpected: the plain words only, never the whole post. --->
+				<cfset text = trim(reReplace(arguments.body, "<[^>]*>", " ", "all"))>
+				<cfset text = trim(reReplace(text, "\s+", " ", "all"))>
+				<cfreturn "<p>" & encodeForHtml(len(text) gt 400 ? left(text, 400) & "..." : text) & "</p>">
+			</cfcatch>
+		</cftry>
+	</cffunction>
+
+	<cffunction name="renderMembersOnlyCard" returntype="string" output="false"
+			hint="The card under a members-only post's teaser (Kendo k-card, so every theme styles it), with Sign in to keep reading. The page reloads once the visitor has signed in (members.js triggers galaxieMemberChanged). Inside the cached teaser page, so nothing in it is about the visitor.">
+		<cfargument name="isPage" type="boolean" required="false" default="false">
+		<cfset var noun = arguments.isPage ? "page" : "post">
+		<cfset var canSignIn = structKeyExists(application, "members") and application.members.isEnabled()>
+		<cfset var html = "">
+		<cfsavecontent variable="html"><cfoutput>
+<style>
+	.galaxieTeaser { -webkit-mask-image: linear-gradient(to bottom, ##000 calc(100% - 140px), transparent); mask-image: linear-gradient(to bottom, ##000 calc(100% - 140px), transparent); }
+	.galaxieMembersOnly { margin: 8px 0 24px; text-align: center; }
+	.galaxieMembersOnly .k-card-body { padding: 24px 20px; }
+	.galaxieMembersOnly .galaxieMembersOnlyLock { font-size: 1.6em; opacity: .7; }
+	.galaxieMembersOnly h3 { margin: .4em 0 .3em; font-size: 1.25em; }
+	.galaxieMembersOnly p { margin: 0 0 1em; }
+</style>
+<div class="k-card galaxieMembersOnly">
+	<div class="k-card-body">
+		<i class="fa-solid fa-lock galaxieMembersOnlyLock" aria-hidden="true"></i>
+		<h3>The rest of this #noun# is for members</h3>
+		<cfif canSignIn>
+		<p>Sign in with your email address or an account you already have. No password needed.</p>
+		<button type="button" class="k-button k-primary galaxieMembersOnlySignIn">Sign in to keep reading</button>
+		<cfelse>
+		<p>Signing in isn't available on this site right now.</p>
+		</cfif>
+	</div>
+</div>
+<cfif canSignIn>
+<script>
+	(function () {
+		$(document).on("click", ".galaxieMembersOnlySignIn", function () {
+			galaxieLoader.members(function () { galaxieMembers.openSignIn("Sign in to read the rest of this #noun#."); });
+		});
+		<!--- Signed in (an emailed link, or the window): show the whole #noun#. Google, Microsoft and the others come back to the page signed in. --->
+		$(document).on("galaxieMemberChanged", function (e, state) { if (state && state.signedIn) { window.location.reload(); } });
+	})();
+</script>
+</cfif>
+</cfoutput></cfsavecontent>
+		<cfreturn html>
+	</cffunction>
+
 	<cffunction name="renderBody" returntype="string" output="false"
 			hint="Renders the the body of the post">
 		<cfargument name="body" type="any" required="yes" hint="This takes the body column from the post and injects textblocks if they exist. Note: this does not handle more tag logic. That is done in the blogContentHtml template.">

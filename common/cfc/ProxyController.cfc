@@ -621,6 +621,15 @@
 		<cfset response[ "errorMessage" ] = "" />
 		<cfset response[ "dbSuccess" ] = true />
 		<cfset response[ "dbErrorMessage" ] = "" />
+		<!--- A members-only post (2026-11-19): only someone who can read it can comment on it. The page hides the form; this is the check
+		that counts. Subscribing to the blog (the other use of this function) is open to everyone. --->
+		<cfif arguments.uiInterface eq "addComment" and structKeyExists(application, "members") and not application.members.canReadPostId(arguments.postId)>
+			<cfset response[ "success" ] = false />
+			<cfset response[ "valid" ] = false />
+			<cfset response[ "validComment" ] = false />
+			<cfset response[ "errorMessage" ] = "This post is for members. Sign in to comment on it." />
+			<cfif application.serverProduct eq 'Lucee'><cfreturn response><cfelse><cfreturn serializeJSON(response)></cfif>
+		</cfif>
 		<!--- Commenter responses --->
 		<cfset commenterName = trim(arguments.commenterName)>
 		<cfset commenterEmail = trim(arguments.commenterEmail)>
@@ -5743,6 +5752,7 @@
 		<cfargument name="allowComment" type="boolean" default="true" required="no">
 		<cfargument name="promote" type="boolean" default="false" required="no">
 		<cfargument name="displayOnRss" type="boolean" default="true" required="no">
+		<cfargument name="readAccess" type="string" default="(unchanged)" required="no" hint="Who can read it (2026-11-19, members-only step 1): empty = everyone, members = signed-in members. Anything else is saved as members, so a mistake never opens a post; left out, the post keeps what it has.">
 		<cfargument name="remove" type="boolean" default="false" required="no">
 		<cfargument name="redirectUrl" type="string" required="false" default="">
 		<cfargument name="redirectType" type="string" required="false" default="">
@@ -5863,6 +5873,7 @@
 					<cfinvokeargument name="allowComment" value="#arguments.allowComment#">
 					<cfinvokeargument name="promote" value="#arguments.promote#">
 					<cfinvokeargument name="displayOnRss" value="#arguments.displayOnRss#">
+					<cfinvokeargument name="readAccess" value="#arguments.readAccess eq '(unchanged)' ? '(unchanged)' : (len(trim(arguments.readAccess)) ? 'members' : '')#">
 					<cfinvokeargument name="remove" value="#arguments.remove#">
 					<cfinvokeargument name="redirectUrl" value="#arguments.redirectUrl#">
 					<cfinvokeargument name="redirectType" value="#arguments.redirectType#">

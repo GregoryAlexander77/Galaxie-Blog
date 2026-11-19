@@ -67,7 +67,7 @@ and "eventOverlayHtml": the event's calendar page, centred over the card's pictu
 								<cfif len(cardGridOverlay)><cfoutput>#cardGridOverlay#</cfoutput></div></cfif>
 							</a>
 							<hr class="k-card-separator" />
-							<h3 class="k-card-title" style="font-size: 14pt; margin: 10px 0px;"><cfif cardGridItemPromoted>&nbsp;<i class="fa fa-bullhorn" aria-hidden="true" style="font-size: 14pt" title="Announcement"></i>&nbsp;&nbsp;</cfif><a href="<cfoutput>#cardGridOneItem.linkUrl#</cfoutput>" aria-label="<cfoutput>#cardGridOneItem.title#</cfoutput>"><cfoutput>#cardGridOneItem.title#</cfoutput></a></h3>
+							<h3 class="k-card-title" style="font-size: 14pt; margin: 10px 0px;"><cfif cardGridItemPromoted>&nbsp;<i class="fa fa-bullhorn" aria-hidden="true" style="font-size: 14pt" title="Announcement"></i>&nbsp;&nbsp;</cfif><a href="<cfoutput>#cardGridOneItem.linkUrl#</cfoutput>" aria-label="<cfoutput>#cardGridOneItem.title#</cfoutput>"><cfoutput>#cardGridOneItem.title#</cfoutput></a><cfif cardGridOneItem.membersOnly ?: false><i class="fa-solid fa-lock" title="For members" aria-label="For members" style="font-size: .75em; opacity: .7; margin-left: 6px;"></i></cfif></h3>
 							<cfif structKeyExists(cardGridOneItem, "bylineHtml") and len(cardGridOneItem.bylineHtml)><cfoutput>#cardGridOneItem.bylineHtml#</cfoutput></cfif>
 							<cfif structKeyExists(cardGridOneItem, "eventHtml") and len(cardGridOneItem.eventHtml)><cfoutput>#cardGridOneItem.eventHtml#</cfoutput></cfif>
 							<cfif len(cardGridOneItem.description)>

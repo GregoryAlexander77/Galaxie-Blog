@@ -4123,6 +4123,13 @@
 			<cfinvoke component="#application.blog#" method="getSubscriber" returnVariable="getSubscribers">
 				<cfinvokeargument name="verifiedOnly" value="false">
 			</cfinvoke>
+			<!--- A members-only post (2026-11-19, owner) goes only to subscribers who can read it: their email address belongs to an active
+			member. Everyone else gets nothing, not a teaser. --->
+			<cfif len(trim(getPost[1]["ReadAccess"] ?: ""))>
+				<cfset local.memberEmails = structKeyExists(application, "members") ? application.members.getActiveMemberEmails() : {}>
+				<cfset getSubscribers = arrayFilter(getSubscribers, function (subscriber) { return structKeyExists(memberEmails, lCase(trim(subscriber["SubscriberEmail"] ?: ""))); })>
+				<cfset response[ "membersOnly" ] = true />
+			</cfif>
 
 			<cfif len(arguments.individualEmailAddress)>
 				<!--- Get the subscriber detail  --->
@@ -9877,6 +9884,8 @@
 				AND Comment.Remove = <cfqueryparam value="0" cfsqltype="cf_sql_bit">
 				<!--- Released posts only, and no spam or hidden comments (2026-10-14). --->
 				AND Post.Released = <cfqueryparam value="1" cfsqltype="cf_sql_bit">
+				<!--- Not the comments on a members-only post (2026-11-19): the pod is cached and shown to everyone. --->
+				AND (Post.ReadAccess IS NULL OR Post.ReadAccess = '')
 				AND Comment.Spam <> <cfqueryparam value="1" cfsqltype="cf_sql_bit">
 				AND Comment.Hide <> <cfqueryparam value="1" cfsqltype="cf_sql_bit">
 				<!--- Not comments waiting for approval (2026-10-22). --->
@@ -11445,6 +11454,7 @@
 				Post.NumViews/(month(current_date())-month(DatePosted)+12*(year(current_date())-year(DatePosted))+1) as ViewsPerDay, 
 				Post.Mailed as Mailed,
 				Post.Released as Released,
+				COALESCE(Post.ReadAccess, '') as ReadAccess,
 				Post.BlogSortDate as BlogSortDate,
 				Post.DatePosted as DatePosted, 
 				Post.Date as Date
@@ -11725,6 +11735,8 @@
 					<cfset PostStruct["ViewsPerDay"] = Data[i]["ViewsPerDay"]>
 					<cfset PostStruct["Mailed"] = Data[i]["Mailed"]>
 					<cfset PostStruct["Released"] = Data[i]["Released"]>
+					<!--- Who can read it (2026-11-19, members-only step 1): empty = everyone. --->
+					<cfset PostStruct["ReadAccess"] = Data[i]["ReadAccess"]>
 					<!--- Note: we are now getting the proper time when we are inserting the records instead of manipulating the data after it is in the database. --->
 					<cfset PostStruct["BlogSortDate"] = Data[i]["BlogSortDate"]>
 					<cfset PostStruct["DatePosted"] = Data[i]["DatePosted"]>
@@ -11898,10 +11910,15 @@
 				<cfif not structKeyExists(arguments.params, "don'tlogsearch")>
 					<cfset logSearch(arguments.params.searchTerms)>
 				</cfif>
+				<!--- A members-only post (2026-11-19) is found by the words of its text only by someone who can read it; anyone else finds it by its title. --->
+				<cfset local.searchCanReadMembersOnly = structKeyExists(application, "members") and application.members.canReadPost("members")>
 				AND (
 						Post.Title LIKE <cfqueryparam value="%#arguments.params.searchTerms#%" cfsqltype="cf_sql_varchar">
-						OR Post.Body LIKE <cfqueryparam value="%#arguments.params.searchTerms#%" cfsqltype="cf_sql_varchar">
-						OR Post.MoreBody LIKE <cfqueryparam value="%#arguments.params.searchTerms#%" cfsqltype="cf_sql_varchar">
+						OR (
+							<cfif not local.searchCanReadMembersOnly>(Post.ReadAccess IS NULL OR Post.ReadAccess = '') AND </cfif>
+							(Post.Body LIKE <cfqueryparam value="%#arguments.params.searchTerms#%" cfsqltype="cf_sql_varchar">
+							OR Post.MoreBody LIKE <cfqueryparam value="%#arguments.params.searchTerms#%" cfsqltype="cf_sql_varchar">)
+						)
 					)
 			</cfif>
 			<cfif structKeyExists(arguments.params,"byEntry")>
@@ -12084,6 +12101,7 @@
 		<cfargument name="released" type="boolean" required="false" default="true">
 		<cfargument name="promote" type="boolean" required="false" default="false">
 		<cfargument name="displayOnRss" type="boolean" required="false" default="true">
+		<cfargument name="readAccess" type="string" required="false" default="(unchanged)" hint="Who can read it (2026-11-19): empty = everyone, members = signed-in members. Left out, the post keeps what it has, so other callers never open or close a post by accident.">
 		<cfargument name="remove" type="boolean" required="false" default="false">
 		<cfargument name="redirectUrl" type="string" required="false" default="">
 		<cfargument name="redirectType" type="string" required="false" default="">
@@ -12203,6 +12221,9 @@
 			<cfset PostDbObj.setAllowComment(arguments.allowcomment)>
 			<cfset PostDbObj.setPromote(arguments.promote)>
 			<cfset PostDbObj.setDisplayOnRss(arguments.displayOnRss)>
+			<cfif arguments.readAccess neq "(unchanged)">
+				<cfset PostDbObj.setReadAccess(arguments.readAccess)>
+			</cfif>
 			<cfset PostDbObj.setRemove(arguments.remove)>
 			<cfset PostDbObj.setRedirectUrl(arguments.redirectUrl)>
 			<cfif len(arguments.redirectUrl) and len(arguments.redirectType)>
@@ -15785,6 +15806,11 @@
 				<cfset local.htmlBody = getPost[i]["Body"]>
 				<cfset local.htmlMore = getPost[i]["MoreBody"]>
 			</cfif>
+			<!--- A members-only post (2026-11-19): the teaser and a link, never the rest. Feed readers and cfblogs.org aren't signed in. --->
+			<cfif len(trim(getPost[i]["ReadAccess"] ?: ""))>
+				<cfset local.htmlBody = RendererObj.getTeaserHtml(local.htmlBody, local.htmlMore) & '<p><em>The rest of this post is for members: <a href="' & encodeForHtmlAttribute(makeLink(postId)) & '">read it on the site</a>.</em></p>'>
+				<cfset local.htmlMore = "">
+			</cfif>
 			<cfset body = StringUtilsObj.getTextFromBody(local.htmlBody)>
 			<cfset moreBody = StringUtilsObj.getTextFromBody(local.htmlMore)>
 			<cfset datePosted = getPost[i]["DatePosted"]>
@@ -15959,6 +15985,11 @@
 			<cfif structKeyExists(application, "webForms")>
 				<cfset atomBody = application.webForms.addPlacementLinks(application.webForms.replacePlaceholders(atomBody, postLink), thisPost["PostId"], postLink)>
 				<cfset atomMoreBody = application.webForms.replacePlaceholders(atomMoreBody, postLink)>
+			</cfif>
+			<!--- A members-only post (2026-11-19): the teaser and a link, never the rest, as in generateRSS. --->
+			<cfif len(trim(thisPost["ReadAccess"] ?: ""))>
+				<cfset atomBody = RendererObj.getTeaserHtml(atomBody, atomMoreBody) & '<p><em>The rest of this post is for members: <a href="' & encodeForHtmlAttribute(postLink) & '">read it on the site</a>.</em></p>'>
+				<cfset atomMoreBody = "">
 			</cfif>
 			<cfset body = StringUtilsObj.getTextFromBody(atomBody)>
 			<!--- Same text rules as generateRSS: the post's description if it has one, otherwise an excerpt (short) or the whole post (full). --->

@@ -29,7 +29,8 @@
 		<cfset postId = int(URL.postId)>
 		<!--- Released, not removed: getPostByPostId(postId, showPendingPosts, showRemovedPosts). --->
 		<cfset livePost = application.blog.getPostByPostId(postId, false, false)>
-		<cfif arrayLen(livePost)>
+		<!--- A members-only post (2026-11-19): its comments only for someone who can read it. --->
+		<cfif arrayLen(livePost) and (not len(trim(livePost[1]["ReadAccess"] ?: "")) or (structKeyExists(application, "members") and application.members.canReadPost(livePost[1]["ReadAccess"])))>
 			<cfset allowComment = not structKeyExists(livePost[1], "AllowComment") or livePost[1]["AllowComment"] eq true>
 			<cfset postLink = application.blog.makeLink(postId)>
 			<cfif application.serverRewriteRuleInPlace><cfset postLink = replaceNoCase(postLink, "/index.cfm", "")></cfif>

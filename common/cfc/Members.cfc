@@ -534,6 +534,43 @@
 	<cfreturn member>
 </cffunction>
 
+<cffunction name="getActiveMemberEmails" access="public" returntype="struct" output="false"
+		hint="The email addresses of this blog's active members, lowercase, as the keys of a struct (2026-11-19): who may get a members-only post by email. Blocked members are left out.">
+	<cfset var rows = ormExecuteQuery("SELECT Email FROM BlogMember WHERE BlogRef = :blogId AND Status = 'active'", { blogId = javacast("int", application.BlogDbObj.getBlogId()) })>
+	<cfset var emails = {}>
+	<cfset var thisEmail = "">
+	<cfloop array="#rows#" index="thisEmail">
+		<cfif len(trim(thisEmail ?: ""))><cfset emails[lCase(trim(thisEmail))] = true></cfif>
+	</cfloop>
+	<cfreturn emails>
+</cffunction>
+
+<cffunction name="canReadPostId" access="public" returntype="boolean" output="false"
+		hint="canReadPost for a post by its id (2026-11-19): reads its ReadAccess. A post that isn't there counts as readable, so callers keep their own not-found handling.">
+	<cfargument name="postId" type="any" required="true">
+	<cfset var rows = "">
+	<cfif not isNumeric(arguments.postId)><cfreturn true></cfif>
+	<cfset rows = ormExecuteQuery("SELECT ReadAccess FROM Post WHERE PostId = :postId", { postId = javacast("int", arguments.postId) })>
+	<cfif not arrayLen(rows) or isNull(rows[1])><cfreturn true></cfif>
+	<cfreturn canReadPost(rows[1])>
+</cffunction>
+
+<cffunction name="canReadPost" access="public" returntype="boolean" output="false"
+		hint="Whether this visitor can read a post with this ReadAccess (2026-11-19, owner, members-only step 1): empty = everyone; 'members' = a signed-in member. Signed-in admin users can read everything. Anything this doesn't know is closed, so a value from a newer version never opens a post.">
+	<cfargument name="readAccess" type="string" required="true">
+	<cfset var access = trim(arguments.readAccess)>
+	<cfif not len(access)>
+		<cfreturn true>
+	</cfif>
+	<cfif structKeyExists(session, "loggedIn") and isBoolean(session.loggedIn) and session.loggedIn>
+		<cfreturn true>
+	</cfif>
+	<cfif access eq "members">
+		<cfreturn not structIsEmpty(getCurrentMember())>
+	</cfif>
+	<cfreturn false>
+</cffunction>
+
 <cffunction name="getMember" access="public" returntype="struct" output="false" hint="{ memberId, email, name, phone, timeZone, status, created, lastSeen } or an empty struct.">
 	<cfargument name="memberId" type="numeric" required="true">
 	<cfset var found = ormExecuteQuery("FROM BlogMember WHERE BlogRef = :blogId AND MemberId = :id", { blogId = javacast("int", application.BlogDbObj.getBlogId()), id = javacast("int", arguments.memberId) })>
