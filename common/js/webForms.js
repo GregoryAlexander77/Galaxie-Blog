@@ -110,6 +110,7 @@ var galaxieWebForms = (function($) {
 		var rows = table.find("tbody tr");
 		var count = placeholder.find(".galaxieWebFormListCount");
 		var total = rows.length;
+		var allText = count.text();
 		function stripe() {
 			table.find("tbody tr").filter(function() { return this.style.display !== "none"; }).each(function(i) { $(this).toggleClass("galaxieWebFormListAlt", i % 2 === 1); });
 		}
@@ -122,7 +123,7 @@ var galaxieWebForms = (function($) {
 				$(this).toggle(match);
 				if (match) { shown++; }
 			});
-			count.text(text.length ? shown + " of " + total : total + (total === 1 ? " sign-up" : " sign-ups"));
+			count.text(text.length ? shown + " of " + total : allText);
 			stripe();
 		});
 		// Click a heading to sort by it; click again to reverse. Numbers sort as numbers.
