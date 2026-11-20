@@ -87,6 +87,7 @@
 				command: [{
 					name: "openBooking",
 					text: "Open",
+					attr: 'title="See this booking: approve, cancel or add notes"',
 					click: function(e) {
 						e.preventDefault();
 						var item = this.dataItem($(e.currentTarget).closest("tr"));

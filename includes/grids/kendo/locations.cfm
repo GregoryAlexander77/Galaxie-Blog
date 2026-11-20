@@ -90,12 +90,13 @@
 				command: [{
 					name: "editLocation",
 					text: "Edit",
+					attr: 'title="Change this location"',
 					click: function(e) {
 						e.preventDefault();
 						var item = this.dataItem($(e.currentTarget).closest("tr"));
 						createAdminInterfaceWindow(89, item.LocationOptionId);
 					}
-				}, "destroy"],
+				}, { name: "destroy", attr: 'title="Delete this location"' }],
 				title: "&nbsp;",
 				width: "<cfif session.isMobile>30<cfelse>17</cfif>%"
 			}]

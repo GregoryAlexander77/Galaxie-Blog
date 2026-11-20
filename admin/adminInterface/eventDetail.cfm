@@ -338,7 +338,7 @@ person:user:5 / person:guest:3 in OrganizerUrl ("guest" is only the internal nam
 			</span>
 			<cfif not eventShownLocations><span id="eventNoLocations">No locations yet.</span></cfif>
 			<!--- With no locations yet, the button opens a new location straight away (owner, 10-16); a location saved there joins the list, checked. --->
-			<button type="button" class="k-button" onclick="createAdminInterfaceWindow(#arrayLen(eventLocations) ? 88 : '89, 0'#);" style="margin-top: 6px;">Set up locations</button>
+			<button type="button" class="k-button" onclick="createAdminInterfaceWindow(#arrayLen(eventLocations) ? 88 : '89, 0'#);" title="Add or change the places where you meet" style="margin-top: 6px;">Set up locations</button>
 		</td>
 	</tr>
 
@@ -405,7 +405,7 @@ person:user:5 / person:guest:3 in OrganizerUrl ("guest" is only the internal nam
 			</select>
 			<!--- The blog's own sign-up form (owner, 10-16): made the first time (Events.cfc getSignupFormId), chosen here, and opened so
 			it can be changed. Forms lists every form. --->
-			<button type="button" class="k-button" onclick="eventUseSignupForm();">Set up forms</button>
+			<button type="button" class="k-button" onclick="eventUseSignupForm();" title="Use the blog's sign-up form and open it to change">Set up forms</button>
 			<a href="javascript:createAdminInterfaceWindow(83);">All forms</a>
 		</td>
 	</tr>
@@ -474,7 +474,7 @@ person:user:5 / person:guest:3 in OrganizerUrl ("guest" is only the internal nam
 	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
 	<tr>
 		<td class="#blockClass#"></td>
-		<td class="#blockClass#"><button type="button" class="k-button k-primary" id="eventSubmit">Save event</button><cfif not isNewEvent> <button type="button" class="k-button" id="eventDelete">Remove event</button></cfif></td>
+		<td class="#blockClass#"><button type="button" class="k-button k-primary" id="eventSubmit">Save event</button><cfif not isNewEvent> <button type="button" class="k-button" id="eventDelete" title="Take the event details off; the post stays">Remove event</button></cfif></td>
 	</tr>
 	<!--- Notes (2026-10-22): a private note on this, at the bottom of the window. --->
 	<cfset notesKind = "event"><cfset notesItemId = (isNewEvent ? 0 : eventPostId)><cfinclude template="adminNotes.cfm">
@@ -486,5 +486,5 @@ person:user:5 / person:guest:3 in OrganizerUrl ("guest" is only the internal nam
 	# var value = galaxieTypedText(instance); #
 	<div># if (value.length) { #Form not found. Do you want to build '#: value #'?# } else { #There are no forms yet.# } #</div>
 	<br />
-	<button type="button" class="k-button" onclick="galaxieAddRequest('eventRsvpForm'); createAdminInterfaceWindow(84, 0, #= kendo.htmlEncode(JSON.stringify(encodeURIComponent(value))) #)">Build Form</button>
+	<button type="button" class="k-button" onclick="galaxieAddRequest('eventRsvpForm'); createAdminInterfaceWindow(84, 0, #= kendo.htmlEncode(JSON.stringify(encodeURIComponent(value))) #)" title="Make a new form with this name">Build Form</button>
 </script>

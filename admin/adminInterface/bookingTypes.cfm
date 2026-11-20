@@ -16,7 +16,7 @@ type editor (window 91). The work is done by application.bookings (common/cfc/Bo
 <cfif not arrayLen(application.locations.getLocations())>
 	<p><b>Set up a location first</b> (<a href="javascript:createAdminInterfaceWindow(89, 0);">add a location</a>): every booking type says where or how you meet.</p>
 </cfif>
-<p><button type="button" class="k-button k-primary" onclick="createAdminInterfaceWindow(91, 0);">New booking type</button></p>
+<p><button type="button" class="k-button k-primary" onclick="createAdminInterfaceWindow(91, 0);" title="Add something people can book">New booking type</button></p>
 
 <cfif application.kendoCommercial>
 	<cfinclude template="../../includes/grids/kendo/bookingTypes.cfm">

@@ -236,7 +236,7 @@ its refund window are in the Price section (2026-10-15). --->
 			<img id="bookingTypeImagePreview" src="#encodeForHtmlAttribute(bookingType.imageUrl)#" alt="" style="width: 120px; height: 120px; object-fit: cover; border-radius: 6px; vertical-align: middle;<cfif not len(bookingType.imageUrl)> display: none;</cfif>">
 			<input type="file" id="bookingTypeImageInput" accept="image/jpeg,image/png,image/webp,image/gif" style="display: none;">
 			<button type="button" id="bookingTypeImageButton" class="k-button k-primary">Upload picture</button>
-			<button type="button" id="bookingTypeImageRemove" class="k-button"<cfif not len(bookingType.imageUrl)> style="display: none;"</cfif>>Remove</button>
+			<button type="button" id="bookingTypeImageRemove" class="k-button" title="Take the picture off this booking type"<cfif not len(bookingType.imageUrl)> style="display: none;"</cfif>>Remove</button>
 			<span id="bookingTypeImageStatus" class="k-form-hint"></span>
 		</td>
 	</tr>
@@ -479,7 +479,7 @@ its refund window are in the Price section (2026-10-15). --->
 	# if (value.length) { #
 		<div>Category not found. Do you want to add '#: value #'?</div>
 		<br />
-		<button type="button" class="k-button" onclick="galaxieAddComboText('bookingTypeCategory')">Add Category</button>
+		<button type="button" class="k-button" onclick="galaxieAddComboText('bookingTypeCategory')" title="Add what you typed as a new category">Add Category</button>
 	# } else { #
 		<div>There are no categories yet. Type one to add it.</div>
 	# } #
@@ -488,7 +488,7 @@ its refund window are in the Price section (2026-10-15). --->
 	# var value = galaxieTypedText(instance); #
 	<div># if (value.length) { #Form not found. Do you want to build '#: value #'?# } else { #There are no forms yet.# } #</div>
 	<br />
-	<button type="button" class="k-button" onclick="galaxieAddRequest('bookingTypeWebForm'); createAdminInterfaceWindow(84, 0, #= kendo.htmlEncode(JSON.stringify(encodeURIComponent(value))) #)">Build Form</button>
+	<button type="button" class="k-button" onclick="galaxieAddRequest('bookingTypeWebForm'); createAdminInterfaceWindow(84, 0, #= kendo.htmlEncode(JSON.stringify(encodeURIComponent(value))) #)" title="Make a new form with this name">Build Form</button>
 </script>
 <script>
 	// Opens the chosen intake form in the form editor (window 84), where its questions (fields) are added or changed.

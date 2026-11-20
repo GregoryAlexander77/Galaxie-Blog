@@ -29,42 +29,42 @@ See doc/aiDraftArticles/eventsAndFormsDesign.cfm, Part 3. --->
 	<cfset blockClass = HtmlUtilsObj.getKendoClass(blockClass)>
 	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
 	<tr>
-		<td class="#blockClass#"><button type="button" class="k-button k-primary" style="width: 100%;" onclick="createAdminInterfaceWindow(94, 'upcoming');">Bookings</button></td>
+		<td class="#blockClass#"><button type="button" class="k-button k-primary" style="width: 100%;" onclick="createAdminInterfaceWindow(94, 'upcoming');" title="Approve, cancel and keep notes on bookings">Bookings</button></td>
 		<td class="#blockClass#">The bookings clients have made: approve, cancel, and keep notes. (#arrayLen(bookingUpcoming)# upcoming<cfif bookingPendingCount>, #bookingPendingCount# waiting for your approval</cfif>)</td>
 	</tr>
 	<tr class="blockSpacer"><td colspan="2" class="#blockClass#"></td></tr>
 	<cfset blockClass = HtmlUtilsObj.getKendoClass(blockClass)>
 	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
 	<tr>
-		<td class="#blockClass#"><button type="button" class="k-button k-primary" style="width: 100%;" onclick="createAdminInterfaceWindow(96);">Calendar</button></td>
+		<td class="#blockClass#"><button type="button" class="k-button k-primary" style="width: 100%;" onclick="createAdminInterfaceWindow(96);" title="See your bookings by month, week or day">Calendar</button></td>
 		<td class="#blockClass#">Your bookings on a calendar: by month, week or day.</td>
 	</tr>
 	<tr class="blockSpacer"><td colspan="2" class="#blockClass#"></td></tr>
 	<cfset blockClass = HtmlUtilsObj.getKendoClass(blockClass)>
 	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
 	<tr>
-		<td class="#blockClass#"><button type="button" class="k-button k-primary" style="width: 100%;" onclick="createAdminInterfaceWindow(24, 'newBooking');">New booking page</button></td>
+		<td class="#blockClass#"><button type="button" class="k-button k-primary" style="width: 100%;" onclick="createAdminInterfaceWindow(24, 'newBooking');" title="Make a page where visitors book">New booking page</button></td>
 		<td class="#blockClass#">Where visitors book: a page with your text and the booking form. It stays up, isn't dated and isn't in your RSS feed.<cfif arrayLen(bookingPages)><cfloop array="#bookingPages#" index="thisBookingPage"><br/><a href="#encodeForHtmlAttribute(thisBookingPage.url)#" target="_blank" rel="noopener">#encodeForHtml(thisBookingPage.title)#</a> (#encodeForHtml(thisBookingPage.label)#<cfif not thisBookingPage.released>, not released</cfif>) <a href="javascript:createAdminInterfaceWindow(6, #thisBookingPage.postId#);">Edit</a></cfloop><cfelse> (none yet)</cfif></td>
 	</tr>
 	<tr class="blockSpacer"><td colspan="2" class="#blockClass#"></td></tr>
 	<cfset blockClass = HtmlUtilsObj.getKendoClass(blockClass)>
 	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
 	<tr>
-		<td class="#blockClass#"><button type="button" class="k-button k-primary" style="width: 100%;" onclick="createAdminInterfaceWindow(#bookingTypeCount ? 90 : '91, 0'#);">Booking types</button></td>
+		<td class="#blockClass#"><button type="button" class="k-button k-primary" style="width: 100%;" onclick="createAdminInterfaceWindow(#bookingTypeCount ? 90 : '91, 0'#);" title="What people can book: length, price and rules">Booking types</button></td>
 		<td class="#blockClass#">What can be booked: its length, price, where it happens, and the rules for booking it. (#bookingTypeCount# set up)</td>
 	</tr>
 	<tr class="blockSpacer"><td colspan="2" class="#blockClass#"></td></tr>
 	<cfset blockClass = HtmlUtilsObj.getKendoClass(blockClass)>
 	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
 	<tr>
-		<td class="#blockClass#"><button type="button" class="k-button k-primary" style="width: 100%;" onclick="createAdminInterfaceWindow(#bookingLocationCount ? 88 : '89, 0'#);">Locations</button></td>
+		<td class="#blockClass#"><button type="button" class="k-button k-primary" style="width: 100%;" onclick="createAdminInterfaceWindow(#bookingLocationCount ? 88 : '89, 0'#);" title="Where you meet: in person, online or by phone">Locations</button></td>
 		<td class="#blockClass#">Where you meet: in person, online or by phone. A booking type can offer several, and the client chooses. (#bookingLocationCount# set up)</td>
 	</tr>
 	<tr class="blockSpacer"><td colspan="2" class="#blockClass#"></td></tr>
 	<cfset blockClass = HtmlUtilsObj.getKendoClass(blockClass)>
 	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
 	<tr>
-		<td class="#blockClass#"><button type="button" class="k-button k-primary" style="width: 100%;" onclick="createAdminInterfaceWindow(92);">Hours</button></td>
+		<td class="#blockClass#"><button type="button" class="k-button k-primary" style="width: 100%;" onclick="createAdminInterfaceWindow(92);" title="When you take bookings each week, and your days off">Hours</button></td>
 		<td class="#blockClass#">When you're available each week, per location if you like, and your days off. <cfif len(bookingTimeZone)>Times are in your blog's time zone, #encodeForHtml(replace(bookingTimeZone, "_", " ", "all"))# (<a href="javascript:createAdminInterfaceWindow(39);">Blog Settings</a>).<cfelse>Set your time zone in <a href="javascript:createAdminInterfaceWindow(39);">Blog Settings</a> first.</cfif></td>
 	</tr>
 	<tr class="blockSpacer"><td colspan="2" class="#blockClass#"></td></tr>
@@ -86,7 +86,7 @@ See doc/aiDraftArticles/eventsAndFormsDesign.cfm, Part 3. --->
 	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
 	<tr>
 		<td class="#blockClass#"></td>
-		<td class="#blockClass#"><button type="button" class="k-button" id="bookingFeedNew">Make a new address</button> <span id="bookingFeedStatus" role="status"></span></td>
+		<td class="#blockClass#"><button type="button" class="k-button" id="bookingFeedNew" title="Replace the address; the old one stops working">Make a new address</button> <span id="bookingFeedStatus" role="status"></span></td>
 	</tr>
 </table>
 </cfoutput>

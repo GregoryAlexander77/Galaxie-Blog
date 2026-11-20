@@ -121,14 +121,14 @@ Saved by ProxyController.cfc's setBookingStatus and saveBookingNotes. --->
 		<td class="#blockClass#" align="right">Actions:</td>
 		<td class="#blockClass#">
 			<cfif theBooking.status eq "pending">
-				<button type="button" class="k-button k-primary" id="bookingApprove">Approve</button>
+				<button type="button" class="k-button k-primary" id="bookingApprove" title="Confirm the booking and email the client">Approve</button>
 			</cfif>
 			<cfif listFind("pending,confirmed", theBooking.status) and not bookingIsPast>
-				<button type="button" class="k-button" id="bookingCancel">Cancel booking</button>
+				<button type="button" class="k-button" id="bookingCancel" title="Write an optional note, then cancel and email the client">Cancel booking</button>
 			</cfif>
 			<cfif listFind("confirmed,completed,noShow", theBooking.status) and bookingIsPast>
-				<button type="button" class="k-button" id="bookingCompleted"<cfif theBooking.status eq "completed"> disabled</cfif>>Mark completed</button>
-				<button type="button" class="k-button" id="bookingNoShow"<cfif theBooking.status eq "noShow"> disabled</cfif>>Mark no-show</button>
+				<button type="button" class="k-button" id="bookingCompleted" title="Record that the session took place; no email is sent"<cfif theBooking.status eq "completed"> disabled</cfif>>Mark completed</button>
+				<button type="button" class="k-button" id="bookingNoShow" title="Record that the client did not come; no email is sent"<cfif theBooking.status eq "noShow"> disabled</cfif>>Mark no-show</button>
 			</cfif>			
 		</td>
 	</tr>
@@ -172,7 +172,7 @@ Saved by ProxyController.cfc's setBookingStatus and saveBookingNotes. --->
 		<td class="#blockClass#" align="right">Still to pay:</td>
 		<td class="#blockClass#">
 			#application.payments.formatMoney(theBooking.balanceDue, theBooking.currency)#
-			<button type="button" class="k-button" id="bookingBalancePaid">Mark the rest as paid</button>			
+			<button type="button" class="k-button" id="bookingBalancePaid" title="Record that the rest was paid at the session">Mark the rest as paid</button>			
 		</td>
 	</tr>
 	</cfif>
@@ -189,7 +189,7 @@ Saved by ProxyController.cfc's setBookingStatus and saveBookingNotes. --->
 		<td class="#blockClass#" align="right"><label for="bookingRefundAmount">Refund:</label></td>
 		<td class="#blockClass#">
 			<input type="number" id="bookingRefundAmount" class="k-textbox" min="0.01" max="#bookingPaymentTotals.refundable#" step="0.01" value="#numberFormat(bookingPaymentTotals.refundable, '0.00')#" style="width: 110px;">
-			<button type="button" class="k-button" id="bookingRefund">Refund</button> <span id="bookingRefundStatus" role="status"></span>
+			<button type="button" class="k-button" id="bookingRefund" title="Send this amount back to the client's card through Stripe">Refund</button> <span id="bookingRefundStatus" role="status"></span>
 			<span class="k-form-hint">Up to #application.payments.formatMoney(bookingPaymentTotals.refundable, theBooking.currency)#.</span>
 		</td>
 	</tr>

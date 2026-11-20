@@ -96,12 +96,13 @@
 				command: [{
 					name: "editBookingType",
 					text: "Edit",
+					attr: 'title="Change this booking type"',
 					click: function(e) {
 						e.preventDefault();
 						var item = this.dataItem($(e.currentTarget).closest("tr"));
 						createAdminInterfaceWindow(91, item.BookingTypeId);
 					}
-				}, "destroy"],
+				}, { name: "destroy", attr: 'title="Delete this booking type"' }],
 				title: "&nbsp;",
 				width: "<cfif session.isMobile>30<cfelse>17</cfif>%"
 			}]

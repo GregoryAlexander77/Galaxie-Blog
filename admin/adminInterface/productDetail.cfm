@@ -212,7 +212,7 @@ again. The picture goes to /images/shop/ (uploadShopProductImage); a download's 
 			<img id="productImagePreview" src="#encodeForHtmlAttribute(shopProduct.imageUrl)#" alt="" style="width: 120px; height: 120px; object-fit: cover; border-radius: 6px; vertical-align: middle;<cfif not len(shopProduct.imageUrl)> display: none;</cfif>">
 			<input type="file" id="productImageInput" accept="image/jpeg,image/png,image/webp,image/gif" style="display: none;">
 			<button type="button" id="productImageButton" class="k-button k-primary">Upload picture</button>
-			<button type="button" id="productImageRemove" class="k-button"<cfif not len(shopProduct.imageUrl)> style="display: none;"</cfif>>Remove</button>
+			<button type="button" id="productImageRemove" class="k-button" title="Take the picture off this product"<cfif not len(shopProduct.imageUrl)> style="display: none;"</cfif>>Remove</button>
 			<span id="productImageStatus" class="k-form-hint"></span>
 		</td>
 	</tr>
@@ -227,7 +227,7 @@ again. The picture goes to /images/shop/ (uploadShopProductImage); a download's 
 		<cfelse>
 			<span id="productFileName">#shopProduct.hasFile ? encodeForHtml(shopProduct.fileDisplayName) : "No file yet"#</span>
 			<input type="file" id="productFileInput" style="display: none;">
-			<button type="button" id="productFileButton" class="k-button k-primary">#shopProduct.hasFile ? "Replace the file" : "Upload the file"#</button>
+			<button type="button" id="productFileButton" class="k-button k-primary" title="The file buyers download after they pay">#shopProduct.hasFile ? "Replace the file" : "Upload the file"#</button>
 			<span id="productFileStatus" class="k-form-hint"></span>
 		</cfif>
 		</td>
@@ -256,7 +256,7 @@ again. The picture goes to /images/shop/ (uploadShopProductImage); a download's 
 		<td class="#blockClass#"></td>
 		<td class="#blockClass#">
 			<button id="productSubmit" type="button" class="k-button k-primary">Save</button>
-			<cfif not isNewProduct><button id="productDelete" type="button" class="k-button">Delete</button></cfif>
+			<cfif not isNewProduct><button id="productDelete" type="button" class="k-button" title="Delete it, or hide it if it has orders">Delete</button></cfif>
 		</td>
 	</tr>
 	<!--- Notes (2026-10-22): a private note on this, at the bottom of the window. --->

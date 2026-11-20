@@ -81,5 +81,5 @@ The booking type editor calls refreshInsertBookingWindow after the save, which r
 	# var value = galaxieTypedText(instance); #
 	<div># if (value.length) { #Booking type not found. Do you want to add '#: value #'?# } else { #There are no booking types yet.# } #</div>
 	<br />
-	<button type="button" class="k-button" onclick="createAdminInterfaceWindow(91, 0, #= kendo.htmlEncode(JSON.stringify(value)) #)">Add Booking Type</button>
+	<button type="button" class="k-button" onclick="createAdminInterfaceWindow(91, 0, #= kendo.htmlEncode(JSON.stringify(value)) #)" title="Make a new booking type with this name">Add Booking Type</button>
 </script>

@@ -72,7 +72,7 @@ post and click Event in the editor. See common/cfc/Events.cfc. --->
 							<a href="javascript:createAdminInterfaceWindow(99, #thisEvent.postId#);">#encodeForHtml(thisEvent.title)#</a><br>
 							#encodeForHtml(thisEvent.whenText)#<br>
 							#thisStatus#. #thisSignups#<br>
-							<button type="button" class="k-button" onclick="createAdminInterfaceWindow(99, #thisEvent.postId#);">Open</button><cfif thisEvent.hasRsvp> <button type="button" class="k-button" onclick="createAdminInterfaceWindow(100, #thisEvent.postId#);">Sign-ups</button></cfif>
+							<button type="button" class="k-button" onclick="createAdminInterfaceWindow(99, #thisEvent.postId#);" title="When and where the event is, and who can sign up">Open</button><cfif thisEvent.hasRsvp> <button type="button" class="k-button" onclick="createAdminInterfaceWindow(100, #thisEvent.postId#);" title="See who signed up">Sign-ups</button></cfif>
 						</td>
 					</tr>
 					<cfelse>
@@ -81,7 +81,7 @@ post and click Event in the editor. See common/cfc/Events.cfc. --->
 						<td style="border-top: 1px solid ##ddd;">#encodeForHtml(thisEvent.whenText)#</td>
 						<td style="border-top: 1px solid ##ddd;">#thisStatus#</td>
 						<td style="border-top: 1px solid ##ddd;">#thisSignups#</td>
-						<td style="border-top: 1px solid ##ddd;" align="right" nowrap="nowrap"><button type="button" class="k-button" onclick="createAdminInterfaceWindow(99, #thisEvent.postId#);">Open</button><cfif thisEvent.hasRsvp> <button type="button" class="k-button" onclick="createAdminInterfaceWindow(100, #thisEvent.postId#);">Sign-ups</button></cfif></td>
+						<td style="border-top: 1px solid ##ddd;" align="right" nowrap="nowrap"><button type="button" class="k-button" onclick="createAdminInterfaceWindow(99, #thisEvent.postId#);" title="When and where the event is, and who can sign up">Open</button><cfif thisEvent.hasRsvp> <button type="button" class="k-button" onclick="createAdminInterfaceWindow(100, #thisEvent.postId#);" title="See who signed up">Sign-ups</button></cfif></td>
 					</tr>
 					</cfif>
 				</cfloop>

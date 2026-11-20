@@ -125,7 +125,7 @@ that left without paying (Not paid). See common/cfc/Events.cfc. --->
 	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
 	<tr>
 		<td class="#blockClass#"></td>
-		<td class="#blockClass#"><a class="k-button" href="#application.baseUrl#/common/cfc/ProxyController.cfc?method=exportEventRsvps&amp;postId=#rsvpPostId#&amp;csrfToken=#encodeForUrl(csrfToken)#">Export to CSV</a> <button type="button" class="k-button" onclick="createAdminInterfaceWindow(99, #rsvpPostId#);">Event settings</button><cfif rsvpConfirmed gt 0> <button type="button" class="k-button" id="eventRsvpCancelAll" data-question="#encodeForHtmlAttribute('Cancel all ' & rsvpConfirmed & (rsvpConfirmed eq 1 ? ' sign-up' : ' sign-ups') & '? Everyone is emailed that their place is cancelled' & (rsvpEvent.status eq 'cancelled' ? ' because the event is cancelled' : '') & (rsvpPaidTotal gt 0 ? ', and what they paid online is refunded in full' : '') & '. This can''t be undone.')#">Cancel all<cfif rsvpPaidTotal gt 0> and refund</cfif></button></cfif></td>
+		<td class="#blockClass#"><a class="k-button" href="#application.baseUrl#/common/cfc/ProxyController.cfc?method=exportEventRsvps&amp;postId=#rsvpPostId#&amp;csrfToken=#encodeForUrl(csrfToken)#" title="Download the sign-ups as a spreadsheet file">Export to CSV</a> <button type="button" class="k-button" onclick="createAdminInterfaceWindow(99, #rsvpPostId#);" title="When and where the event is, and who can sign up">Event settings</button><cfif rsvpConfirmed gt 0> <button type="button" class="k-button" id="eventRsvpCancelAll" title="Cancel every sign-up and email each person" data-question="#encodeForHtmlAttribute('Cancel all ' & rsvpConfirmed & (rsvpConfirmed eq 1 ? ' sign-up' : ' sign-ups') & '? Everyone is emailed that their place is cancelled' & (rsvpEvent.status eq 'cancelled' ? ' because the event is cancelled' : '') & (rsvpPaidTotal gt 0 ? ', and what they paid online is refunded in full' : '') & '. This can''t be undone.')#">Cancel all<cfif rsvpPaidTotal gt 0> and refund</cfif></button></cfif></td>
 	</tr>
 
 	<tr class="blockSpacer"><td colspan="2" class="#blockClass#"></td></tr>
@@ -171,7 +171,7 @@ that left without paying (Not paid). See common/cfc/Events.cfc. --->
 							#encodeForHtml(thisRsvp.email)#<br>
 							#thisRsvp.partySize# <cfif thisRsvp.partySize eq 1>person<cfelse>people</cfif><cfif len(thisRsvp.locationLabel)>, #encodeForHtml(thisRsvp.locationLabel)#</cfif><br>
 							Signed up #isDate(thisRsvp.created) ? dateFormat(thisRsvp.created, "mmm d, yyyy") : ""#. #thisStatus#<cfif len(thisPaid)>. Paid #encodeForHtml(thisPaid)#</cfif>
-							<cfif thisRsvp.status eq "confirmed"><br><button type="button" class="k-button eventRsvpCancel" data-id="#thisRsvp.submissionId#">Cancel RSVP</button></cfif>
+							<cfif thisRsvp.status eq "confirmed"><br><button type="button" class="k-button eventRsvpCancel" title="Cancel this sign-up, free the places and email them" data-id="#thisRsvp.submissionId#">Cancel RSVP</button></cfif>
 						</td>
 					</tr>
 					<cfelse>
@@ -183,7 +183,7 @@ that left without paying (Not paid). See common/cfc/Events.cfc. --->
 						<td style="border-top: 1px solid ##ddd;">#isDate(thisRsvp.created) ? dateFormat(thisRsvp.created, "mmm d, yyyy") : ""#</td>
 						<cfif rsvpIsPaid><td style="border-top: 1px solid ##ddd;">#encodeForHtml(thisPaid)#</td></cfif>
 						<td style="border-top: 1px solid ##ddd;">#thisStatus#</td>
-						<td style="border-top: 1px solid ##ddd;" align="right"><cfif thisRsvp.status eq "confirmed"><button type="button" class="k-button eventRsvpCancel" data-id="#thisRsvp.submissionId#">Cancel RSVP</button></cfif></td>
+						<td style="border-top: 1px solid ##ddd;" align="right"><cfif thisRsvp.status eq "confirmed"><button type="button" class="k-button eventRsvpCancel" title="Cancel this sign-up, free the places and email them" data-id="#thisRsvp.submissionId#">Cancel RSVP</button></cfif></td>
 					</tr>
 					</cfif>
 				</cfloop>

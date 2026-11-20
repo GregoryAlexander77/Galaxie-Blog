@@ -114,10 +114,10 @@
 		<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
 		<tr><td colspan="2" class="#blockClass#">Marking the order shipped emails the buyer.</td></tr>
 		<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
-		<tr><td class="#blockClass#"></td><td class="#blockClass#"><button type="button" id="shopOrderShipped" class="k-button k-primary">Mark as shipped</button></td></tr>
+		<tr><td class="#blockClass#"></td><td class="#blockClass#"><button type="button" id="shopOrderShipped" class="k-button k-primary" title="Mark it shipped and email the buyer">Mark as shipped</button></td></tr>
 		<cfelseif orderCanUnship>
 		<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
-		<tr><td class="#blockClass#"></td><td class="#blockClass#"><button type="button" id="shopOrderNotShipped" class="k-button">Not shipped after all</button></td></tr>
+		<tr><td class="#blockClass#"></td><td class="#blockClass#"><button type="button" id="shopOrderNotShipped" class="k-button" title="Put the order back on the list to ship">Not shipped after all</button></td></tr>
 		</cfif>
 		<cfif shopOrder.refundable gt 0>
 		<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
@@ -125,7 +125,7 @@
 		<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
 		<tr>
 			<td class="#blockClass#" align="right"><label for="shopOrderRefundAmount">Refund:</label></td>
-			<td class="#blockClass#"><input type="text" id="shopOrderRefundAmount" class="k-textbox" inputmode="decimal" value="#numberFormat(shopOrder.refundable, '0.00')#" style="width: 120px;"> <button type="button" id="shopOrderRefund" class="k-button">Refund</button></td>
+			<td class="#blockClass#"><input type="text" id="shopOrderRefundAmount" class="k-textbox" inputmode="decimal" value="#numberFormat(shopOrder.refundable, '0.00')#" style="width: 120px;"> <button type="button" id="shopOrderRefund" class="k-button" title="Send this amount back to the buyer's card through Stripe">Refund</button></td>
 		</tr>
 		</cfif>
 	</cfif>

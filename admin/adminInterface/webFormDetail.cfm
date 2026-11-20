@@ -138,9 +138,9 @@ the submissions already received - stay matched to it when the label changes. --
 			var required = (field.required === true || field.REQUIRED === true || field.required === "true" || field.REQUIRED === "true");
 			row.append($('<td align="center"></td>').append($('<input type="checkbox" class="k-checkbox webFormFieldRequired" aria-label="Required">').prop("checked", required)));
 			row.append($('<td nowrap="nowrap"></td>')
-				.append('<button type="button" class="k-button webFormFieldUp" aria-label="Move up"><span class="k-icon k-i-arrow-60-up"></span></button> ')
-				.append('<button type="button" class="k-button webFormFieldDown" aria-label="Move down"><span class="k-icon k-i-arrow-60-down"></span></button> ')
-				.append('<button type="button" class="k-button webFormFieldRemove" aria-label="Remove"><span class="k-icon k-i-close"></span></button>'));
+				.append('<button type="button" class="k-button webFormFieldUp" aria-label="Move up" title="Move this field up"><span class="k-icon k-i-arrow-60-up"></span></button> ')
+				.append('<button type="button" class="k-button webFormFieldDown" aria-label="Move down" title="Move this field down"><span class="k-icon k-i-arrow-60-down"></span></button> ')
+				.append('<button type="button" class="k-button webFormFieldRemove" aria-label="Remove" title="Take this field out"><span class="k-icon k-i-close"></span></button>'));
 			return row;
 		}
 
@@ -539,5 +539,5 @@ Author dropdown on a new post. Outside cfoutput, as Kendo's #: # template marks 
 		# } #
 	</div>
 	<br />
-	<button type="button" class="k-button" onclick="createPageForWebForm()">Create Page</button>
+	<button type="button" class="k-button" onclick="createPageForWebForm()" title="Make a draft page with this name to show the form">Create Page</button>
 </script>
