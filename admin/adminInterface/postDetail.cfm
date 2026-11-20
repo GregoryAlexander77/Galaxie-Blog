@@ -1341,7 +1341,7 @@
 		  <td align="left" valign="top" colspan="2" class="border <cfoutput>#thisContentClass#</cfoutput>"></td>
 	  </tr>  
 	<!--- Visibility (owner 2026-11-20): who can read this post lives in its own small window, opened by the Visibility button in
-	the Settings row. Most posts are for everyone, so it stays out of the way; the button shows a lock when a post isn't. The
+	the Misc. row, after Preview. Most posts are for everyone, so it stays out of the way; the button shows a closed lock when a post isn't, an open one when it is. The
 	choice is saved with the post, like every other field here (the save reads readAccess and readAccessGroups). --->
 	<cfsilent>
 	<cfset readAccess = structKeyExists(getPost[1], "ReadAccess") ? trim(getPost[1]["ReadAccess"]) : "">
@@ -1375,20 +1375,19 @@
 		<p style="margin-bottom: 0;"><button type="button" class="k-button k-primary" onclick="$('##readAccessWindow').data('kendoWindow').close();">Done</button></p>
 	</cfoutput></cfsavecontent>
 	<cfset visibilityTip = "Who can read this post: everyone, signed-in members, or members in some groups">
-	<cfsavecontent variable="visibilityButton"><cfoutput><button id="visibilityButton" class="k-button normalFontWeight" type="button" style="width: 125px" onClick="openVisibilityWindow();" data-galaxie-tip="#visibilityTip#" aria-label="Visibility. #visibilityTip#"><i class="fas fa-lock galaxieVisibilityLock"<cfif readAccessChoice eq ""> style="display: none;"</cfif>></i> Visibility</button><div id="readAccessWindow" style="display: none;">#readAccessField#</div></cfoutput></cfsavecontent>
+	<cfsavecontent variable="visibilityButton"><cfoutput><button id="visibilityButton" class="k-button normalFontWeight" type="button" style="width: 125px" onClick="openVisibilityWindow();" data-galaxie-tip="#visibilityTip#" aria-label="Visibility. #visibilityTip#"><i class="fas <cfif readAccessChoice eq "">fa-lock-open<cfelse>fa-lock</cfif> galaxieVisibilityLock"></i> Visibility</button><div id="readAccessWindow" style="display: none;">#readAccessField#</div></cfoutput></cfsavecontent>
 	<!-- Form content -->
 	<cfif smallScreen>
 	  <tr valign="middle">
 		<td class="<cfoutput>#thisContentClass#</cfoutput>" colspan="2">
 			<i class="far fa-edit"></i> 
-			<label for="post">Settings:</label>
+			<label for="post">CSS and Scripts:</label>
 		</td>
 	   </tr>
 	   <tr>
 		<td class="<cfoutput>#thisContentClass#</cfoutput>" colspan="2">
 			<button id="jsonLd" class="k-button normalFontWeight" type="button" style="width: 175px" onClick="createAdminInterfaceWindow(46,<cfoutput>#getPost[1]['PostId']#</cfoutput>)" data-galaxie-tip="CSS for this post only">CSS</button>
 			<button id="changeAlias" class="k-button normalFontWeight" type="button" style="width: 175px" onClick="createAdminInterfaceWindow(47,<cfoutput>#getPost[1]['PostId']#</cfoutput>)" data-galaxie-tip="JavaScript for this post only">JavaScript</button>
-			<cfoutput>#replace(visibilityButton, "width: 125px", "width: 175px")#</cfoutput>
 			<!--- Scene and Hero text moved into the Hero editor's ribbon and menus (2026-10-20). --->
 		</td>
 	  </tr>
@@ -1396,7 +1395,7 @@
 	  <tr valign="middle" height="35">
 		<td align="right" valign="middle" class="<cfoutput>#thisContentClass#</cfoutput>" style="width: 10%">
 			<i class="far fa-edit"></i> 
-			<label for="post">Settings:</label>
+			<label for="post">CSS and Scripts:</label>
 		</td>
 		<td align="center" class="<cfoutput>#thisContentClass#</cfoutput>">
 			<!--- Inner table --->
@@ -1415,9 +1414,6 @@
 					<td width="20%">
 						<button id="javascriptButton" class="k-button normalFontWeight" type="button" style="width: 125px" onClick="createAdminInterfaceWindow(47,<cfoutput>#getPost[1]['PostId']#</cfoutput>)" data-galaxie-tip="JavaScript for this post only">JavaScript</button>
 					</td>
-					<td width="20%">
-						<cfoutput>#visibilityButton#</cfoutput>
-					</td>
 				</tr>
 			</table>
 		</td>
@@ -1432,7 +1428,7 @@
 		$("#readAccessWindow").kendoWindow({
 			title: "Visibility", modal: true, visible: false, resizable: false, actions: ["Close"],
 			width: <cfif smallScreen>"90%"<cfelse>"520px"</cfif>,
-			close: function () { $(".galaxieVisibilityLock").toggle(($("#readAccess").val() || "") !== ""); }
+			close: function () { var locked = ($("#readAccess").val() || "") !== ""; $(".galaxieVisibilityLock").toggleClass("fa-lock", locked).toggleClass("fa-lock-open", !locked); }
 		});
 		function openVisibilityWindow() { $("#readAccessWindow").data("kendoWindow").center().open(); }
 
@@ -1516,6 +1512,7 @@
 		<td class="<cfoutput>#thisContentClass#</cfoutput>" colspan="2">
 			<button id="jsonLd" class="k-button normalFontWeight" type="button" style="width: 175px" onClick="createAdminInterfaceWindow(15,<cfoutput>#getPost[1]['PostId']#</cfoutput>)">JSON-LD (SEO)</button>
 			<button id="changeAlias" class="k-button normalFontWeight" type="button" style="width: 175px" onClick="createAdminInterfaceWindow(23,<cfoutput>#getPost[1]['PostId']#</cfoutput>)">Change Alias</button>
+			<cfoutput>#replace(visibilityButton, "width: 125px", "width: 175px")#</cfoutput>
 		</td>
 	  </tr>
 	<cfelse><!---<cfif smallScreen>--->
@@ -1536,14 +1533,15 @@
 						<button id="postPreview" class="k-button normalFontWeight" type="button" style="width: 165px" onClick="window.open('<cfoutput>#postUrl#</cfoutput>?showPendingPosts');">Preview</button>
 					</td>
 					<td width="20%" align="left">
+						<cfoutput>#replace(visibilityButton, "width: 125px", "width: 165px")#</cfoutput>
+					</td>
+					<td width="20%" align="left">
 						<button id="setTheme" class="k-button normalFontWeight" type="button" style="width: 165px" onClick="createAdminInterfaceWindow(44,<cfoutput>#getPost[1]['PostId']#</cfoutput>)">Set Theme</button>
 					</td>
 					<td width="20%" align="left">
 						<button id="jsonLd" class="k-button normalFontWeight" type="button" style="width: 165px" onClick="createAdminInterfaceWindow(15,<cfoutput>#getPost[1]['PostId']#</cfoutput>)">JSON-LD (SEO)</button>
 					</td>
-					<td width="20%" align="left">
-						<!--- The Event button moved up: Event is a Post Type now, with Event details beside it (2026-10-16). --->
-					</td>
+					<!--- The Event button moved up: Event is a Post Type now, with Event details beside it (2026-10-16). Its cell went to Visibility (2026-11-20). --->
 					<td width="20%" align="left">
 <!--- Schedule Release moved up next to the Date Posted picker, see the Date Posted row near the top of the form. --->
 					</td>
