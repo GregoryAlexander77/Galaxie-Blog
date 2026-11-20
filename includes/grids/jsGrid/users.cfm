@@ -151,7 +151,8 @@
 			width: "100%",
 			filtering: true,
 			editing: true,
-			inserting: true,
+			<!--- No add row (2026-11-20): it was never wired up (it posted to a placeholder address). Create New User makes users. --->
+			inserting: false,
 			sorting: true,
 			paging: true,
 			autoload: true,

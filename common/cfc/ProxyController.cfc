@@ -1679,7 +1679,7 @@
 	</cffunction>
 				
 	<cffunction name="deleteSubscriberViaKendoGrid" access="remote" returnformat="json" output="false" 
-			hint="Returns a json array to populate the comments grid.">
+			hint="Deletes subscribers from the Kendo grid, one row at a time through deleteSubscriberViaJsGrid.">
 		<cfargument name="csrfToken" required="yes" default="" hint="Pass in the csrfToken">
 		<!--- Note: when using the Kendo grid, the incoming string arguments will be like so:
 		models: [{"Hide":false,"PostUuid":"23B17AD3-B14A-1408-C282B3B6C49B0AC0","Comment":"test 3","UserName":null,"Approved":true,"Promote":false,"Subscribe":false,"Remove":false,"CommenterWebsite":"http://www.gregoryalexander.com","PostTitle":"test","PostId":13,"DatePosted":"August, 25 2020 23:44:00","Spam":false,"CommentId":32,"CommentUuid":"9F051589-CF87-E1AF-D2505B6B468293C4","CommenterFullName":"Gregory Alexander","CommenterEmail":"gregoryalexander77@gmail.com","Moderated":false,"PostAlias":"test"}]  --->
@@ -1702,7 +1702,7 @@
 		</cfif>
 			
 		<!--- Secure this function. This will abort the page and set a 403 status code if the user is not logged in --->
-		<cfset secureFunction('EditComment,EditPost,ReleasePost')>
+		<cfset secureFunction('EditSubscriber')>
 
 		<!--- Remove the models in the string ---> 
 		<cfset thisStr = replaceNoCase(models, 'models=', '', 'one')>
@@ -1726,7 +1726,7 @@
 	</cffunction>
 				
 	<cffunction name="deleteSubscriberViaJsGrid" access="remote" returnformat="json" output="false" 
-			hint="Deletes a comment via the jsGrid.">
+			hint="Deletes a subscriber via the jsGrid.">
 		<cfargument name="csrfToken" required="yes" default="" hint="Pass in the csrfToken">
 		<cfargument name="subscriberId" hint="Pass in the subscriberId" required="yes">
 			
@@ -3061,7 +3061,7 @@
 	</cffunction>
 				
 	<cffunction name="deleteThemeViaKendoGrid" access="remote" returnformat="json" output="false" 
-			hint="Returns a json array to populate the comments grid.">
+			hint="Switches themes off from the Kendo grid, one row at a time through deleteThemeViaJsGrid.">
 		<cfargument name="csrfToken" required="yes" default="" hint="Pass in the csrfToken">
 		<!--- Note: when using the Kendo grid, the incoming string arguments will be like so:
 		models: [{"Hide":false,"PostUuid":"23B17AD3-B14A-1408-C282B3B6C49B0AC0","Comment":"test 3","UserName":null,"Approved":true,"Promote":false,"Subscribe":false,"Remove":false,"CommenterWebsite":"http://www.gregoryalexander.com","PostTitle":"test","PostId":13,"DatePosted":"August, 25 2020 23:44:00","Spam":false,"CommentId":32,"CommentUuid":"9F051589-CF87-E1AF-D2505B6B468293C4","CommenterFullName":"Gregory Alexander","CommenterEmail":"gregoryalexander77@gmail.com","Moderated":false,"PostAlias":"test"}]  --->
@@ -3086,7 +3086,7 @@
 		</cfif>
 			
 		<!--- Secure this function. This will abort the page and set a 403 status code if the user is not logged in --->
-		<cfset secureFunction('EditComment,EditPost,ReleasePost')>
+		<cfset secureFunction('EditTheme')>
 
 		<!--- Remove the models in the string ---> 
 		<cfset thisStr = replaceNoCase(models, 'models=', '', 'one')>
@@ -3120,7 +3120,7 @@
 	</cffunction>
 				
 	<cffunction name="deleteThemeViaJsGrid" access="remote" returnformat="json" output="false" 
-			hint="Deletes a comment via the jsGrid.">
+			hint="Switches a theme off (Use Theme unchecked); its settings are kept.">
 		<cfargument name="csrfToken" required="yes" default="" hint="Pass in the csrfToken">
 		<cfargument name="themeId" hint="Pass in the themeSettingId" required="yes">
 			

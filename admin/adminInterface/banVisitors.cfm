@@ -176,7 +176,7 @@
 	<td align="left" class="<cfoutput>#thisContentClass#</cfoutput>">
 		<button id="banVisitorsSubmit" name="banVisitorsSubmit" class="k-button k-primary" type="button" title="Block every visitor with this IP address or browser">Ban</button>
 		<button id="banVisitorsUnbanSubmit" name="banVisitorsUnbanSubmit" class="k-button k-alt" type="button" title="Let visitors with this IP address or browser back in">Unban</button>
-		<button id="viewBannedUsers" name="viewBannedUsers" class="k-button k-alt" type="button" title="See every banned visitor" onClick="javascript:createAdminInterfaceWindow(67);">View Banned Users</button>
+		<button id="viewBannedUsers" name="viewBannedUsers" class="k-button k-alt" type="button" title="See every ban: IP addresses, browsers and users" onClick="javascript:createAdminInterfaceWindow(67);">View Banned Users</button>
 	</td>
   </tr>
 </table>

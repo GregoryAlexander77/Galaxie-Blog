@@ -1919,7 +1919,7 @@
 	   </tr>
 	   <tr>
 		<td class="<cfoutput>#thisContentClass#</cfoutput>" colspan="2">
-			<button id="logonHistory" class="k-button normalFontWeight" type="button" style="width: 175px" onClick="javascript:createAdminInterfaceWindow(58, '<cfoutput>#fullName#</cfoutput>');">Login History</button>
+			<button id="logonHistory" class="k-button normalFontWeight" type="button" style="width: 175px" onClick="javascript:createAdminInterfaceWindow(58, '<cfoutput>#fullName#</cfoutput>');" title="When this user signed in, and from where">Sign-in History</button>
 		</td>
 	  </tr>
 	<cfelse><!---<cfif session.isMobile>--->
@@ -1929,7 +1929,7 @@
 			<label>Logs</label>
 		</td>
 		<td valign="bottom" align="left" class="<cfoutput>#thisContentClass#</cfoutput>">
-			<button id="logonHistory" class="k-button normalFontWeight" type="button" style="width: 175px" onClick="javascript:createAdminInterfaceWindow(58, '<cfoutput>#fullName#</cfoutput>');">Login History</button>
+			<button id="logonHistory" class="k-button normalFontWeight" type="button" style="width: 175px" onClick="javascript:createAdminInterfaceWindow(58, '<cfoutput>#fullName#</cfoutput>');" title="When this user signed in, and from where">Sign-in History</button>
 		</td>
 	  </tr>
 	</cfif><!---<cfif session.isMobile>--->
