@@ -35,7 +35,7 @@
 	}
 </script>
 <script type="text/x-kendo-template" id="titleTemplate">
-	<a href="javascript:createAdminInterfaceWindow(6, #: PostId #);">#: Title #</a>
+	<a href="javascript:createAdminInterfaceWindow(6, #: PostId #);">#: Title #</a># if (data.ReadAccess) { # <i class="fas fa-lock galaxieGridLock" title="#: data.ReadAccess === 'members' ? 'Only signed-in members can read this' : 'Only members in some groups can read this' #" aria-label="#: data.ReadAccess === 'members' ? 'Only signed-in members can read this' : 'Only members in some groups can read this' #"></i># } #
 </script>
 <cfif not session.isMobile>
 <cfsilent><!--- The preview is plain text (see postBodyPreview above), so it is encoded with #: #. ---></cfsilent>

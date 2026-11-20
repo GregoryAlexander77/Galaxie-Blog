@@ -11138,6 +11138,8 @@
 				Post.NumViews/(month(current_date())-month(DatePosted)+12*(year(current_date())-year(DatePosted))+1) as ViewsPerDay, 
 				Post.Mailed as Mailed,
 				Post.Released as Released,
+				<!--- Who can read it (2026-11-20): the lock in the Blog Posts and Pages grids. --->
+				COALESCE(Post.ReadAccess, '') as ReadAccess,
 				Post.BlogSortDate as BlogSortDate,
 				Post.DatePosted as DatePosted, 
 				Post.Date as Date)
