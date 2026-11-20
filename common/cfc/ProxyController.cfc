@@ -6148,7 +6148,7 @@
 		<cfargument name="readAccess" type="string" default="" required="false">
 
 		<cfset var response = { "success": false, "errorMessage": "" }>
-		<cfset var readAccess = "">
+		<cfset var savedAccess = "">
 
 		<cfif not verifyCsrfToken(arguments.csrfToken)>
 			<cfreturn application.serverProduct eq 'Lucee' ? "Invalid token" : serializeJSON("Invalid token")>
@@ -6157,10 +6157,10 @@
 		<cfset secureFunction('EditPost,ReleasePost')>
 
 		<cfif application.Udf.isLoggedIn() and isNumeric(arguments.postId)>
-			<cfset readAccess = structKeyExists(application, 'members') ? application.members.normalizeReadAccess(arguments.readAccess) : (len(trim(arguments.readAccess)) ? 'members' : '')>
-			<cfset application.blog.savePostReadAccess(val(arguments.postId), readAccess)>
+			<cfset savedAccess = structKeyExists(application, 'members') ? application.members.normalizeReadAccess(arguments.readAccess) : (len(trim(arguments.readAccess)) ? 'members' : '')>
+			<cfset application.blog.savePostReadAccess(val(arguments.postId), savedAccess)>
 			<cfset response["success"] = true>
-			<cfset response["readAccess"] = readAccess>
+			<cfset response["readAccess"] = savedAccess>
 		<cfelse>
 			<cfset response["errorMessage"] = "<ul><li>Not logged on</li></ul>">
 		</cfif>
