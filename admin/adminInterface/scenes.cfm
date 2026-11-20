@@ -155,9 +155,9 @@ here, so it can't be turned into a scrolling scene or end up on another post. --
 			<label><input type="radio" name="sceneKind" value="scrolling" class="k-radio" checked> Scrolling scenes (#sceneList.recordCount#)</label>
 			<label><input type="radio" name="sceneKind" value="hero" class="k-radio"> Moving heroes (#heroList.recordCount#)</label>
 		</div>
-		<div class="sceneKindScrolling"><button type="button" class="k-button k-primary" onclick="createAdminInterfaceWindow(121, 0);">New scrolling scene</button></div>
+		<div class="sceneKindScrolling"><button type="button" class="k-button k-primary" onclick="createAdminInterfaceWindow(121, 0);" title="A scene that plays as readers scroll down, made with the Scene wizard">New scrolling scene</button></div>
 		<div class="sceneKindHero" style="display: none;">
-			<button type="button" class="k-button k-primary" onclick="createAdminInterfaceWindow(107, 'newHeroPicture');">New moving hero picture</button>
+			<button type="button" class="k-button k-primary" onclick="createAdminInterfaceWindow(107, 'newHeroPicture');" title="Your own layered picture for moving heroes">New moving hero picture</button>
 			<div class="k-form-hint">Your own layered picture, offered in every post's Moving hero window. To put a moving hero on a post, open the post's Hero window and choose Moving hero.</div>
 		</div>
 	</td></tr>

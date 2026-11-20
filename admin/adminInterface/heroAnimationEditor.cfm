@@ -190,7 +190,7 @@ cfdefaultcase for an unrecognized theme name, so this never comes back empty. --
 						Hero text:
 					</td>
 					<td colspan="3">
-						<button type="button" class="k-button normalFontWeight" onclick="createAdminInterfaceWindow(109, <cfoutput>#val(URL.optArgs)#</cfoutput>);"><i class="fontAwesomeIcon fas fa-heading" style="margin-right: 4px;"></i> Hero text...</button>
+						<button type="button" class="k-button normalFontWeight" onclick="createAdminInterfaceWindow(109, <cfoutput>#val(URL.optArgs)#</cfoutput>);" title="The heading and words shown over the hero"><i class="fontAwesomeIcon fas fa-heading" style="margin-right: 4px;"></i> Hero text...</button>
 						<span style="margin-left: 8px; display: inline-block; max-width: 60%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: middle;" id="animationHeroTextSummary" title="<cfoutput>#encodeForHtmlAttribute(existingOverlayText)#</cfoutput>"><cfoutput>#len(existingOverlayText) ? encodeForHtml(existingOverlayText) : "None"#</cfoutput></span>
 					</td>
 				</tr>

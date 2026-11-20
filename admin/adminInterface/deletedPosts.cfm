@@ -39,7 +39,7 @@ window (130) for it. Opened from the Blog Posts and Pages windows. --->
 				<td class="#dpBlockClass#">#len(d.who) ? encodeForHtml(d.who) : "-"#</td>
 				<td class="#dpBlockClass#">#d.daysLeft#</td>
 				<td class="#dpBlockClass# dpActions">
-					<a href="javascript:void(0);" onclick="dpBringBack(#d.postId#, this);">Bring back</a><a href="javascript:void(0);" onclick="createAdminInterfaceWindow(130, #d.postId#);">History</a>
+					<a href="javascript:void(0);" onclick="dpBringBack(#d.postId#, this);" title="Put it back where it was, with the same address">Bring back</a><a href="javascript:void(0);" onclick="createAdminInterfaceWindow(130, #d.postId#);" title="The copies kept each time it was saved">History</a>
 				</td>
 			</tr>
 		</cfloop>

@@ -104,7 +104,7 @@ window, the cards and sharing all give the same answer). This template only draw
 	<div>
 		<div class="k-form-hint" style="display: block;"><cfif hcIsFullScene>Readers start here<cfelse>At the top of the <cfoutput>#hcNoun#</cfoutput></cfif></div>
 		<div class="hcArt" title="<cfoutput>#hcIsFullScene ? 'Open the scene' : 'Change hero'#</cfoutput>"><cfoutput>#hcHeroHtml#</cfoutput><span class="hcClick" onclick="<cfoutput>#hcHeroAction#</cfoutput>"></span></div>
-		<cfif not hcIsFullScene><button type="button" id="enclosure" class="k-button k-primary normalFontWeight" onclick="<cfoutput>#hcHeroAction#</cfoutput>"><i class="fontAwesomeIcon fas fa-panorama"></i> Change hero</button></cfif>
+		<cfif not hcIsFullScene><button type="button" id="enclosure" class="k-button k-primary normalFontWeight" onclick="<cfoutput>#hcHeroAction#</cfoutput>" title="Pick what shows at the top: a picture, video, map and more"><i class="fontAwesomeIcon fas fa-panorama"></i> Change hero</button></cfif>
 	</div>
 	<!--- The Cover card only once a cover is made (owner 11-03): the reminder after a hero save asks for one when cards and sharing
 	need it, and the Hero editor's Cover Image button adds one any time. --->
@@ -112,7 +112,7 @@ window, the cards and sharing all give the same answer). This template only draw
 	<div>
 		<div class="k-form-hint" style="display: block;"><cfif hcCoverUnused>The cover, not used now<cfelseif hcHero.cardShowsMedia>The cover, for Facebook, X and Pinterest. Cards show the <cfoutput>#hcHero.mediaKind#</cfoutput>.<cfelse>The cover, on cards, Facebook, X and Pinterest</cfif></div>
 		<div class="hcArt" title="<cfoutput>#hcCoverButton#</cfoutput>"><cfoutput>#hcCoverHtml#</cfoutput><span class="hcClick" onclick="<cfoutput>#hcCoverAction#</cfoutput>"></span></div>
-		<button type="button" class="k-button normalFontWeight" onclick="<cfoutput>#hcCoverAction#</cfoutput>"><i class="fontAwesomeIcon fas fa-camera-retro"></i> <cfoutput>#hcCoverButton#</cfoutput></button>
+		<button type="button" class="k-button normalFontWeight" onclick="<cfoutput>#hcCoverAction#</cfoutput>" title="The picture used on cards and when shared on Facebook, X and Pinterest"><i class="fontAwesomeIcon fas fa-camera-retro"></i> <cfoutput>#hcCoverButton#</cfoutput></button>
 	</div>
 	</cfif>
 </div>
@@ -120,10 +120,10 @@ window, the cards and sharing all give the same answer). This template only draw
 from, its cover is added here too. --->
 <cfif hcIsFullScene>
 <div class="hcSceneRow">
-	<button type="button" id="enclosure" class="k-button k-primary normalFontWeight hcSceneButton" onclick="<cfoutput>#hcHeroAction#</cfoutput>"><i class="fontAwesomeIcon fas fa-layer-group"></i> Open the scene</button>
-	<button type="button" class="k-button normalFontWeight hcSceneButton" onclick="createAdminInterfaceWindow(108, <cfoutput>#hcPostId#</cfoutput>)">Choose another</button>
-	<button type="button" class="k-button normalFontWeight hcSceneButton" onclick="galaxieTakeSceneOff()">Take it off</button>
-	<cfif not len(hcCoverUrl)><button type="button" class="k-button normalFontWeight hcSceneButton" onclick="<cfoutput>#hcCoverAction#</cfoutput>"><i class="fontAwesomeIcon fas fa-camera-retro"></i> Add a cover</button></cfif>
+	<button type="button" id="enclosure" class="k-button k-primary normalFontWeight hcSceneButton" onclick="<cfoutput>#hcHeroAction#</cfoutput>" title="Change this scene in the scene editor"><i class="fontAwesomeIcon fas fa-layer-group"></i> Open the scene</button>
+	<button type="button" class="k-button normalFontWeight hcSceneButton" onclick="createAdminInterfaceWindow(108, <cfoutput>#hcPostId#</cfoutput>)" title="Pick a different scene">Choose another</button>
+	<button type="button" class="k-button normalFontWeight hcSceneButton" onclick="galaxieTakeSceneOff()" title="Take the scene off this post">Take it off</button>
+	<cfif not len(hcCoverUrl)><button type="button" class="k-button normalFontWeight hcSceneButton" onclick="<cfoutput>#hcCoverAction#</cfoutput>" title="The picture used on cards and when shared on Facebook, X and Pinterest"><i class="fontAwesomeIcon fas fa-camera-retro"></i> Add a cover</button></cfif>
 </div>
 </cfif>
 <!--- Layout (2026-11-08): this row is the one place that knows, so each time it's drawn it sets the Layout buttons, its label and the note

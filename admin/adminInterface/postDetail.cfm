@@ -1062,7 +1062,7 @@
 		<td class="<cfoutput>#thisContentClass#</cfoutput>" colspan="2">
 			<input id="datePosted" name="datePosted" value="<cfoutput>#dateTimeFormat(getPost[1]['DatePosted'], "medium")#</cfoutput>" style="width: 58%" />
 				<!--- Moved here from the Misc section at the bottom of the form, right next to the date picker where it's more visible, and sized small to fit alongside it on mobile too. --->
-				<button id="scheduleRelease" class="k-button normalFontWeight" type="button" style="width: 36%; min-width: 78px;" onClick="createAdminInterfaceWindow(69,<cfoutput>#getPost[1]['PostId']#</cfoutput>)">Schedule</button>
+				<button id="scheduleRelease" class="k-button normalFontWeight" type="button" style="width: 36%; min-width: 78px;" onClick="createAdminInterfaceWindow(69,<cfoutput>#getPost[1]['PostId']#</cfoutput>)" title="Pick a date and time for it to go live">Schedule</button>
 		</td>
 	  </tr>
 	<cfelse><!---<cfif smallScreen>--->
@@ -1079,8 +1079,8 @@
 					</td>
 					<td width="60%">
 						<!--- Moved here from the Misc section at the bottom of the form, right next to Sort Date where it's more visible. Placed first/ahead of Sort Date since it's expected to be used more often. --->
-						<button id="scheduleRelease" class="k-button normalFontWeight" type="button" style="width: 100px" onClick="createAdminInterfaceWindow(69,<cfoutput>#getPost[1]['PostId']#</cfoutput>)">Schedule</button>
-						<button id="sortDate" class="k-button normalFontWeight" type="button" style="width: 115px; margin-left: 4px;" onClick="createAdminInterfaceWindow(43,<cfoutput>#getPost[1]['PostId']#</cfoutput>)">Sort Date</button>
+						<button id="scheduleRelease" class="k-button normalFontWeight" type="button" style="width: 100px" onClick="createAdminInterfaceWindow(69,<cfoutput>#getPost[1]['PostId']#</cfoutput>)" title="Pick a date and time for it to go live">Schedule</button>
+						<button id="sortDate" class="k-button normalFontWeight" type="button" style="width: 115px; margin-left: 4px;" onClick="createAdminInterfaceWindow(43,<cfoutput>#getPost[1]['PostId']#</cfoutput>)" title="Change where it falls in the order of posts, not its date">Sort Date</button>
 					</td>
 				</tr>
 			</table>
@@ -1554,13 +1554,13 @@
 							isPage=getPost[1]["IsPage"], 
 							postAlias=getPost[1]["PostAlias"], 
 							datePosted=getPost[1]["DatePosted"])>
-						<button id="postPreview" class="k-button normalFontWeight" type="button" style="width: 165px" onClick="window.open('<cfoutput>#postUrl#</cfoutput>?showPendingPosts');">Preview</button>
+						<button id="postPreview" class="k-button normalFontWeight" type="button" style="width: 165px" onClick="window.open('<cfoutput>#postUrl#</cfoutput>?showPendingPosts');" title="See it as visitors will, in a new tab">Preview</button>
 					</td>
 					<td width="20%" align="left">
 						<cfoutput>#replace(visibilityButton, "width: 125px", "width: 165px")#</cfoutput>
 					</td>
 					<td width="20%" align="left">
-						<button id="setTheme" class="k-button normalFontWeight" type="button" style="width: 165px" onClick="createAdminInterfaceWindow(44,<cfoutput>#getPost[1]['PostId']#</cfoutput>)">Set Theme</button>
+						<button id="setTheme" class="k-button normalFontWeight" type="button" style="width: 165px" onClick="createAdminInterfaceWindow(44,<cfoutput>#getPost[1]['PostId']#</cfoutput>)" title="Give it a theme of its own, apart from the blog's">Set Theme</button>
 					</td>
 					<!--- JSON-LD (SEO) moved up to Custom Code, and Alias beside the Title (owner 2026-11-20). --->
 					<td width="20%" align="left"></td>
@@ -1709,7 +1709,7 @@
 					Category not found. Do you want to add new category - '#: value #' ?
 				</div>
 				<br />
-				 <button class="k-button" onclick="createAdminInterfaceWindow(12,#= kendo.htmlEncode(JSON.stringify(value)) #)" ontouchend="createAdminInterfaceWindow(12,#= kendo.htmlEncode(JSON.stringify(value)) #)">Add new item</button>
+				 <button class="k-button" onclick="createAdminInterfaceWindow(12,#= kendo.htmlEncode(JSON.stringify(value)) #)" ontouchend="createAdminInterfaceWindow(12,#= kendo.htmlEncode(JSON.stringify(value)) #)" title="Make a new category with this name">Add new item</button>
 			</script>
 		</td>
 	  </tr>
@@ -1729,7 +1729,7 @@
 					Category not found. Do you want to add new category - '#: value #' ?
 				</div>
 				<br />
-				 <button class="k-button" onclick="createAdminInterfaceWindow(12,#= kendo.htmlEncode(JSON.stringify(value)) #)" ontouchend="createAdminInterfaceWindow(12,#= kendo.htmlEncode(JSON.stringify(value)) #)">Add new item</button>
+				 <button class="k-button" onclick="createAdminInterfaceWindow(12,#= kendo.htmlEncode(JSON.stringify(value)) #)" ontouchend="createAdminInterfaceWindow(12,#= kendo.htmlEncode(JSON.stringify(value)) #)" title="Make a new category with this name">Add new item</button>
 			</script>
 		</td>
 	  </tr>
@@ -1769,7 +1769,7 @@
 					Tag not found. Do you want to add new tag - '#: value #' ?
 				</div>
 				<br />
-				 <button class="k-button" onclick="createAdminInterfaceWindow(49,#= kendo.htmlEncode(JSON.stringify(value)) #)" ontouchend="createAdminInterfaceWindow(49,#= kendo.htmlEncode(JSON.stringify(value)) #)">Add new item</button>
+				 <button class="k-button" onclick="createAdminInterfaceWindow(49,#= kendo.htmlEncode(JSON.stringify(value)) #)" ontouchend="createAdminInterfaceWindow(49,#= kendo.htmlEncode(JSON.stringify(value)) #)" title="Make a new tag with this name">Add new item</button>
 			</script>    
 		</td>
 	  </tr>
@@ -1789,7 +1789,7 @@
 					Tag not found. Do you want to add new tag - '#: value #' ?
 				</div>
 				<br />
-				 <button class="k-button" onclick="createAdminInterfaceWindow(49,#= kendo.htmlEncode(JSON.stringify(value)) #)" ontouchend="createAdminInterfaceWindow(49,#= kendo.htmlEncode(JSON.stringify(value)) #)">Add new item</button>
+				 <button class="k-button" onclick="createAdminInterfaceWindow(49,#= kendo.htmlEncode(JSON.stringify(value)) #)" ontouchend="createAdminInterfaceWindow(49,#= kendo.htmlEncode(JSON.stringify(value)) #)" title="Make a new tag with this name">Add new item</button>
 			</script> 
 		</td>
 	  </tr>

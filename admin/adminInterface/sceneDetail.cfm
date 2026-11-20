@@ -380,8 +380,8 @@ belongs to scrolling scenes (more sections, showing it on another post, saving i
 		<div id="sceneEditorPreview" class="#altClass#">
 			<div id="scenePreviewBar">
 				<span>
-					<button type="button" class="k-button scenePreviewSize" data-size="desktop" aria-pressed="true">Desktop</button>
-					<button type="button" class="k-button scenePreviewSize" data-size="phone" aria-pressed="false">Mobile</button>
+					<button type="button" class="k-button scenePreviewSize" data-size="desktop" aria-pressed="true" title="Preview at computer width">Desktop</button>
+					<button type="button" class="k-button scenePreviewSize" data-size="phone" aria-pressed="false" title="Preview at phone width">Mobile</button>
 				</span>
 				<button type="button" class="k-button" id="sceneExplodedOpen" style="display: none;" title="The layers fanned out, back to front, in a window of their own. Click one to pick it.">Exploded view</button>
 				<span id="sceneHoldWrap" style="display: none;" title="Keeps the preview at one point of the hero's scroll, so you can watch a change in place.">
@@ -804,7 +804,7 @@ $(document).ready(function () {
 				box.append(pick);
 			});
 			if (window.EyeDropper) {
-				box.append($('<button type="button" class="k-button" style="margin-top: 6px;">Pick from the screen</button>').on("click", function () {
+				box.append($('<button type="button" class="k-button" style="margin-top: 6px;" title="Pick a color from anywhere on your screen">Pick from the screen</button>').on("click", function () {
 					close();
 					new window.EyeDropper().open().then(function (result) { apply(result.sRGBHex); }).catch(function () { <!--- cancelled ---> });
 				}), $('<span class="k-form-hint"> any color you can see, the preview included</span>'));
@@ -986,7 +986,7 @@ $(document).ready(function () {
 		if (field.type === "colour") {
 			<!--- Kendo's color picker, with transparency unless the field takes plain colors only. None takes the color away. --->
 			input = $('<input>').attr("id", id);
-			var none = $('<button type="button" class="k-button">None</button>');
+			var none = $('<button type="button" class="k-button" title="Take the color away">None</button>');
 			var suggest = $('<button type="button" class="k-button" title="Colors from the pictures of this section and the sections next to it">Suggest</button>');
 			var row = $('<div class="sceneRow"></div>').append(input, none, suggest);
 			wrap.append(row);
@@ -1096,7 +1096,7 @@ $(document).ready(function () {
 		var value = getValue(field.key);
 		box.empty();
 		if (!value) {
-			box.append($('<button type="button" class="k-button">Use a gradient</button>').on("click", function () {
+			box.append($('<button type="button" class="k-button" title="Colors that blend into each other instead of one color">Use a gradient</button>').on("click", function () {
 				var from = getValue("colour") || scene.pageColour || "#392630";
 				setValue(field.key, "linear-gradient(180deg, " + from + " 0%, #1d1218 100%)");
 				buildGradient(box, field);
@@ -1110,7 +1110,7 @@ $(document).ready(function () {
 		var angle = $('<input type="number" class="k-textbox" min="0" max="360" step="5" style="width: 80px; flex: 0 0 80px;">').attr("aria-label", "Gradient angle in degrees");
 		var band = $('<input>');
 		var css = $('<input type="text" class="k-textbox">').attr("aria-label", "Gradient as CSS").val(value);
-		var off = $('<button type="button" class="k-button">No gradient</button>');
+		var off = $('<button type="button" class="k-button" title="Take the gradient away">No gradient</button>');
 		box.append(bar,
 			$('<div class="sceneRow"></div>').append($('<span>Shape</span>'), $('<span style="flex: 1 1 auto;"></span>').append(shape), $('<span>Angle</span>'), angle),
 			$('<div class="sceneRow"></div>').append($('<span>Band color</span>'), band),
@@ -1249,9 +1249,9 @@ $(document).ready(function () {
 		$.each(scene.sections, function (i, section) {
 			var it = $('<div class="sceneSectionItem"></div>').toggleClass("selected", selected === i).attr("data-index", i);
 			var tools = $('<span class="sceneSectionTools"></span>');
-			if (i > 0) { tools.append($('<button type="button" class="k-button" aria-label="Move up"><span class="k-icon k-i-arrow-60-up"></span></button>').on("click", function (e) { e.stopPropagation(); move(i, -1); })); }
-			if (i < scene.sections.length - 1) { tools.append($('<button type="button" class="k-button" aria-label="Move down"><span class="k-icon k-i-arrow-60-down"></span></button>').on("click", function (e) { e.stopPropagation(); move(i, 1); })); }
-			tools.append($('<button type="button" class="k-button" aria-label="Remove"><span class="k-icon k-i-close"></span></button>').on("click", function (e) { e.stopPropagation(); remove(i); }));
+			if (i > 0) { tools.append($('<button type="button" class="k-button" title="Move up" aria-label="Move up"><span class="k-icon k-i-arrow-60-up"></span></button>').on("click", function (e) { e.stopPropagation(); move(i, -1); })); }
+			if (i < scene.sections.length - 1) { tools.append($('<button type="button" class="k-button" title="Move down" aria-label="Move down"><span class="k-icon k-i-arrow-60-down"></span></button>').on("click", function (e) { e.stopPropagation(); move(i, 1); })); }
+			tools.append($('<button type="button" class="k-button" title="Remove this section" aria-label="Remove"><span class="k-icon k-i-close"></span></button>').on("click", function (e) { e.stopPropagation(); remove(i); }));
 			it.append(tools);
 			it.append($('<span class="sceneSectionKind"></span>').text((i + 1) + ". " + kindLabel(section.kind)));
 			it.append($('<span class="sceneSectionHeading"></span>').text(section.heading || "No heading"));
@@ -1629,9 +1629,9 @@ $(document).ready(function () {
 			heading.on("input", function () { slide.heading = $(this).val(); if (!slide.heading) { delete slide.heading; } schedulePreview(); });
 			caption.on("input", function () { slide.caption = $(this).val(); if (!slide.caption) { delete slide.caption; } schedulePreview(); });
 			var tools = $('<div style="display: flex; flex-direction: column; gap: 2px;"></div>');
-			if (i > 0) { tools.append($('<button type="button" class="k-button" aria-label="Move up"><span class="k-icon k-i-arrow-60-up"></span></button>').on("click", function () { slides.splice(i - 1, 0, slides.splice(i, 1)[0]); schedulePreview(); renderSettings(); })); }
-			if (i < slides.length - 1) { tools.append($('<button type="button" class="k-button" aria-label="Move down"><span class="k-icon k-i-arrow-60-down"></span></button>').on("click", function () { slides.splice(i + 1, 0, slides.splice(i, 1)[0]); schedulePreview(); renderSettings(); })); }
-			tools.append($('<button type="button" class="k-button" aria-label="Remove slide"><span class="k-icon k-i-close"></span></button>').on("click", function () { galaxieConfirm("Remove this slide?", "It comes out of the scene when you save. Reset brings it back before then.", function () { slides.splice(i, 1); schedulePreview(); renderSettings(); }); }));
+			if (i > 0) { tools.append($('<button type="button" class="k-button" title="Move up" aria-label="Move up"><span class="k-icon k-i-arrow-60-up"></span></button>').on("click", function () { slides.splice(i - 1, 0, slides.splice(i, 1)[0]); schedulePreview(); renderSettings(); })); }
+			if (i < slides.length - 1) { tools.append($('<button type="button" class="k-button" title="Move down" aria-label="Move down"><span class="k-icon k-i-arrow-60-down"></span></button>').on("click", function () { slides.splice(i + 1, 0, slides.splice(i, 1)[0]); schedulePreview(); renderSettings(); })); }
+			tools.append($('<button type="button" class="k-button" title="Remove this slide" aria-label="Remove slide"><span class="k-icon k-i-close"></span></button>').on("click", function () { galaxieConfirm("Remove this slide?", "It comes out of the scene when you save. Reset brings it back before then.", function () { slides.splice(i, 1); schedulePreview(); renderSettings(); }); }));
 			row.append(thumb, fields.append(heading, caption), tools);
 			list.append(row);
 		});
@@ -1667,9 +1667,9 @@ $(document).ready(function () {
 			var name = $('<span class="sceneLayerName"></span>').text((i + 1) + ". " + fileName(layer.src)).attr("title", layer.src);
 			var warn = $('<div class="k-form-hint sceneLayerWarn"></div>').hide();
 			var tools = $('<span class="sceneLayerTools"></span>');
-			if (i > 0) { tools.append($('<button type="button" class="k-button" aria-label="Move back"><span class="k-icon k-i-arrow-60-up"></span></button>').on("click", function (e) { e.stopPropagation(); var l = layers.splice(i, 1)[0]; layers.splice(i - 1, 0, l); selectedLayer = i - 1; layersChanged(true); })); }
-			if (i < layers.length - 1) { tools.append($('<button type="button" class="k-button" aria-label="Move forward"><span class="k-icon k-i-arrow-60-down"></span></button>').on("click", function (e) { e.stopPropagation(); var l = layers.splice(i, 1)[0]; layers.splice(i + 1, 0, l); selectedLayer = i + 1; layersChanged(true); })); }
-			tools.append($('<button type="button" class="k-button" aria-label="Remove layer"><span class="k-icon k-i-close"></span></button>').on("click", function (e) { e.stopPropagation(); galaxieConfirm("Remove the layer " + fileName(layer.src) + "?", "It comes out of the scene when you save. Reset brings it back before then.", function () { layers.splice(i, 1); selectedLayer = Math.min(selectedLayer, layers.length - 1); layersChanged(true); }); }));
+			if (i > 0) { tools.append($('<button type="button" class="k-button" title="Move this layer back" aria-label="Move back"><span class="k-icon k-i-arrow-60-up"></span></button>').on("click", function (e) { e.stopPropagation(); var l = layers.splice(i, 1)[0]; layers.splice(i - 1, 0, l); selectedLayer = i - 1; layersChanged(true); })); }
+			if (i < layers.length - 1) { tools.append($('<button type="button" class="k-button" title="Move this layer forward" aria-label="Move forward"><span class="k-icon k-i-arrow-60-down"></span></button>').on("click", function (e) { e.stopPropagation(); var l = layers.splice(i, 1)[0]; layers.splice(i + 1, 0, l); selectedLayer = i + 1; layersChanged(true); })); }
+			tools.append($('<button type="button" class="k-button" title="Remove this layer" aria-label="Remove layer"><span class="k-icon k-i-close"></span></button>').on("click", function (e) { e.stopPropagation(); galaxieConfirm("Remove the layer " + fileName(layer.src) + "?", "It comes out of the scene when you save. Reset brings it back before then.", function () { layers.splice(i, 1); selectedLayer = Math.min(selectedLayer, layers.length - 1); layersChanged(true); }); }));
 			var depth = $('<input type="range" class="sceneLayerDepth" min="0" max="1000" step="10">').attr("aria-label", "Depth of " + fileName(layer.src)).val(layer.depth === undefined ? (i + 1) * 100 : layer.depth);
 			var depthValue = $('<span class="sceneLayerDepthValue"></span>').text(depth.val());
 			depth.on("input", function () {
@@ -1697,7 +1697,7 @@ $(document).ready(function () {
 		var status = $('<div class="k-form-hint"></div>');
 		var file = $('<input type="file" multiple accept="image/png,image/webp" style="display: none;">').attr("aria-label", "Add layers");
 		var add = $('<button type="button" class="k-button k-primary">Add layers</button>').on("click", function () { file.trigger("click"); });
-		var even = $('<button type="button" class="k-button">Even out depths</button>').toggle(layers.length > 1)
+		var even = $('<button type="button" class="k-button" title="Space the layer depths evenly, back to front">Even out depths</button>').toggle(layers.length > 1)
 			.on("click", function () { evenDepths(layers); layersChanged(true); });
 		<!--- Several pictures at once, in back-to-front order by file name (1.png, 2.png ... 10.png). --->
 		file.on("change", function () {

@@ -224,8 +224,8 @@ just store a name. --->
 	</tr>
 	<tr>
 		<td>
-			<button id="gradientPasteButton" class="k-button normalFontWeight" type="button" onclick="javascript:createAdminInterfaceWindow(78,0);">Paste Custom Gradient</button>
-			<button id="gradientClearButton" class="k-button normalFontWeight" type="button" onclick="javascript:clearCustomGradient();">Clear</button>
+			<button id="gradientPasteButton" class="k-button normalFontWeight" type="button" onclick="javascript:createAdminInterfaceWindow(78,0);" title="Paste CSS for a gradient made somewhere else">Paste Custom Gradient</button>
+			<button id="gradientClearButton" class="k-button normalFontWeight" type="button" onclick="javascript:clearCustomGradient();" title="Clear the pasted gradient and build one here instead">Clear</button>
 			<span id="gradientCustomModeNotice" style="display:none; margin-left: 10px; font-style: italic;">Using a pasted gradient - the stop editor above is disabled. Click Clear to build one instead.</span>
 		</td>
 	</tr>
@@ -247,7 +247,7 @@ just store a name. --->
 				<tr>
 					<td class="#blockClass#" align="right">Hero text:</td>
 					<td class="#blockClass#">
-						<button type="button" class="k-button normalFontWeight" onclick="createAdminInterfaceWindow(109, #val(URL.optArgs)#);"><i class="fontAwesomeIcon fas fa-heading" style="margin-right: 4px;"></i> Hero text...</button>
+						<button type="button" class="k-button normalFontWeight" onclick="createAdminInterfaceWindow(109, #val(URL.optArgs)#);" title="The heading and words shown over the hero"><i class="fontAwesomeIcon fas fa-heading" style="margin-right: 4px;"></i> Hero text...</button>
 						<span style="margin-left: 8px; display: inline-block; max-width: 60%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: middle;" id="gradientHeroTextSummary" title="#encodeForHtmlAttribute(existingOverlayText)#">#len(existingOverlayText) ? encodeForHtml(existingOverlayText) : "None"#</span>
 					</td>
 				</tr>
@@ -308,9 +308,9 @@ just store a name. --->
 					<td class="#blockClass#">
 						<div class="gradientChoices" id="gradientMotion" role="radiogroup" aria-label="Motion">
 							<button type="button" class="k-button normalFontWeight" data-value=""><i class="fontAwesomeIcon fas fa-pause"></i> None</button>
-							<button type="button" class="k-button normalFontWeight" data-value="drift"><i class="fontAwesomeIcon fas fa-wind"></i> Slow drift</button>
-							<button type="button" class="k-button normalFontWeight" data-value="shift"><i class="fontAwesomeIcon fas fa-palette"></i> Color shift</button>
-							<button type="button" class="k-button normalFontWeight" data-value="breathe"><i class="fontAwesomeIcon fas fa-lungs"></i> Breathe</button>
+							<button type="button" class="k-button normalFontWeight" data-value="drift" title="The colors slowly wander"><i class="fontAwesomeIcon fas fa-wind"></i> Slow drift</button>
+							<button type="button" class="k-button normalFontWeight" data-value="shift" title="The colors slowly change"><i class="fontAwesomeIcon fas fa-palette"></i> Color shift</button>
+							<button type="button" class="k-button normalFontWeight" data-value="breathe" title="The gradient gently grows and shrinks"><i class="fontAwesomeIcon fas fa-lungs"></i> Breathe</button>
 						</div>
 						<div class="k-form-hint" style="display: block;">Moves on the post's own page. The cards and the cover stay still, and so does the post for visitors who asked their device for less motion.</div>
 					</td>

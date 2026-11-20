@@ -103,7 +103,7 @@ Make it an ordinary page takes the products off (removeShopPage). --->
 	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
 	<tr>
 		<td class="#blockClass#"></td>
-		<td class="#blockClass#"><button type="button" class="k-button k-primary" id="shopPageSave">Save</button><cfif len(shopPageOffer)> <button type="button" class="k-button" id="shopPageRemove">Make it an ordinary page</button></cfif></td>
+		<td class="#blockClass#"><button type="button" class="k-button k-primary" id="shopPageSave">Save</button><cfif len(shopPageOffer)> <button type="button" class="k-button" id="shopPageRemove" title="Stop selling from this page">Make it an ordinary page</button></cfif></td>
 	</tr>
 </table>
 </cfoutput>

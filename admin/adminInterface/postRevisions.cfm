@@ -85,7 +85,7 @@ be compared (common/js/galaxieDiff.js). --->
 				<td class="#prRowClass#">#len(r.who) ? encodeForHtml(r.who) : "-"#</td>
 				<td class="#prRowClass#">#numberFormat(r.words)#</td>
 				<td class="#prRowClass# prActions">
-					<a href="javascript:void(0);" onclick="prView(#r.id#);">View</a><cfif i lt arrayLen(prList)><a href="javascript:void(0);" onclick="prChanges(#r.id#, #prList[i + 1].id#);">Changes</a></cfif><cfif i gt 1 and not prDeleted><a href="javascript:void(0);" onclick="prRestore(#r.id#);">Restore</a></cfif>
+					<a href="javascript:void(0);" onclick="prView(#r.id#);" title="See this copy as it was">View</a><cfif i lt arrayLen(prList)><a href="javascript:void(0);" onclick="prChanges(#r.id#, #prList[i + 1].id#);" title="What changed from the copy before it">Changes</a></cfif><cfif i gt 1 and not prDeleted><a href="javascript:void(0);" onclick="prRestore(#r.id#);" title="Bring this copy back as the current one">Restore</a></cfif>
 				</td>
 			</tr>
 		</cfloop>

@@ -163,7 +163,7 @@ $(document).ready(function () {
 		<td class="#blockClass#">
 			<div id="postSceneButtons">
 			<button id="postSceneSave" type="button" class="k-button k-primary">Save</button>
-			<button id="postSceneNew" type="button" class="k-button k-primary">Start the Scene wizard</button>
+			<button id="postSceneNew" type="button" class="k-button k-primary" title="Make a new scene, one step at a time">Start the Scene wizard</button>
 			<button id="postSceneEdit" type="button" class="k-button" style="display: none;">Edit this scene</button>
 			<button id="postSceneRemove" type="button" class="k-button" style="display: none;">Remove the scene</button>
 			</div>

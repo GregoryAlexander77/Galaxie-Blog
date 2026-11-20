@@ -730,16 +730,16 @@
 	  </tr>
 	  <tr valign="middle">
 		<td align="left" class="pcMediaButtons <cfoutput>#thisContentClass#</cfoutput>" colspan="2" style="padding: 0px 12px 12px;">
-			<button type="button" class="k-button normalFontWeight" onclick="javascript:createAdminInterfaceWindow(3,<cfoutput>#URL.optArgs#</cfoutput>,'carousel');"><i class="fontAwesomeIcon fas fa-images"></i> Carousel</button>
-			<button type="button" class="k-button normalFontWeight" onclick="javascript:createAdminInterfaceWindow(19,<cfoutput>#URL.optArgs#,'#selectorId#','#enclosureMapId#'</cfoutput>);"><i class="fontAwesomeIcon fas fa-map-location-dot"></i> Map</button>
-			<button type="button" class="k-button normalFontWeight" onclick="javascript:createAdminInterfaceWindow(20,<cfoutput>#URL.optArgs#,'#selectorId#'</cfoutput>);"><i class="fontAwesomeIcon fas fa-route"></i> Map Routing</button>
+			<button type="button" class="k-button normalFontWeight" onclick="javascript:createAdminInterfaceWindow(3,<cfoutput>#URL.optArgs#</cfoutput>,'carousel');" title="Pictures that change one after another"><i class="fontAwesomeIcon fas fa-images"></i> Carousel</button>
+			<button type="button" class="k-button normalFontWeight" onclick="javascript:createAdminInterfaceWindow(19,<cfoutput>#URL.optArgs#,'#selectorId#','#enclosureMapId#'</cfoutput>);" title="A map of a place"><i class="fontAwesomeIcon fas fa-map-location-dot"></i> Map</button>
+			<button type="button" class="k-button normalFontWeight" onclick="javascript:createAdminInterfaceWindow(20,<cfoutput>#URL.optArgs#,'#selectorId#'</cfoutput>);" title="A map with a route between places"><i class="fontAwesomeIcon fas fa-route"></i> Map Routing</button>
 			<!--- window.currentEnclosureEntityType (set 'pageCollection' above) flows into window 14's own content
 			URL automatically via createAdminInterfaceWindow()'s entityType param - see uppyVideoUpload.cfm. --->
-			<button type="button" class="k-button normalFontWeight" onclick="javascript:createAdminInterfaceWindow(14,<cfoutput>#URL.optArgs#</cfoutput>);"><i class="fontAwesomeIcon fas fa-video"></i> Video</button>
+			<button type="button" class="k-button normalFontWeight" onclick="javascript:createAdminInterfaceWindow(14,<cfoutput>#URL.optArgs#</cfoutput>);" title="Upload a video for the top of the collection"><i class="fontAwesomeIcon fas fa-video"></i> Video</button>
 			<!--- window.currentEnclosureEntityType (set 'pageCollection' above) flows into window 77's own content
 			URL automatically, same as window 14 above - see gradientEditor.cfm. --->
-			<button type="button" class="k-button normalFontWeight" onclick="javascript:createAdminInterfaceWindow(77,<cfoutput>#URL.optArgs#</cfoutput>);"><i class="fontAwesomeIcon fas fa-swatchbook"></i> Gradient</button>
-			<button type="button" class="k-button normalFontWeight" onclick="javascript:galaxieConfirm('Remove the picture?', 'It comes off the hero of this collection.', function () { removeMediaEnclosure(); $('#enclosurePreview').html('<img src=&quot;<cfoutput>#application.baseUrl#</cfoutput>/images/icons/noMedia.png&quot; alt=&quot;&quot;>'); });"><i class="fontAwesomeIcon fas fa-trash-can"></i> Remove</button>
+			<button type="button" class="k-button normalFontWeight" onclick="javascript:createAdminInterfaceWindow(77,<cfoutput>#URL.optArgs#</cfoutput>);" title="Colors that blend into each other instead of a picture"><i class="fontAwesomeIcon fas fa-swatchbook"></i> Gradient</button>
+			<button type="button" class="k-button normalFontWeight" onclick="javascript:galaxieConfirm('Remove the picture?', 'It comes off the hero of this collection.', function () { removeMediaEnclosure(); $('#enclosurePreview').html('<img src=&quot;<cfoutput>#application.baseUrl#</cfoutput>/images/icons/noMedia.png&quot; alt=&quot;&quot;>'); });" title="Take the picture off the top of the collection"><i class="fontAwesomeIcon fas fa-trash-can"></i> Remove</button>
 		</td>
 	  </tr>
 	  <cfelse>
@@ -956,7 +956,7 @@
 		  <tr valign="middle">
 			<td align="left" class="<cfoutput>#thisContentClass#</cfoutput>" colspan="2" style="padding: 6px 12px 12px;">
 				<input type="file" id="webpSwapFile" accept="image/webp" style="display: none;">
-				<button type="button" id="webpSwapButton" class="k-button normalFontWeight">Swap in WebP Version</button>
+				<button type="button" id="webpSwapButton" class="k-button normalFontWeight" title="Upload a smaller WebP copy of this picture so it loads faster">Swap in WebP Version</button>
 				<span id="webpSwapResult" style="margin-left: 10px;"></span>
 			</td>
 		  </tr>

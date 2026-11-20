@@ -118,7 +118,7 @@ common/js/galaxieWizard.js, as the Site Wizard does. optArgs is the postId. --->
 		<!--- New moving hero picture (11-07, owner), left of Remove: the advanced editor's new-picture mode (sceneDetail.cfm newHeroPicture).
 		When it is saved, this window reloads with the new picture picked (galaxieHeroPictureSaved). --->
 		<div class="mhwButtons">
-			<button type="button" class="k-button normalFontWeight" id="mhwNewPicture"><i class="fontAwesomeIcon fas fa-plus"></i> New moving hero picture</button>
+			<button type="button" class="k-button normalFontWeight" id="mhwNewPicture" title="Your own layered picture for moving heroes"><i class="fontAwesomeIcon fas fa-plus"></i> New moving hero picture</button>
 			<cfif mhwState.active>
 			<button type="button" class="k-button normalFontWeight" id="mhwRemove"><i class="fontAwesomeIcon fas fa-trash-can"></i> Remove the moving hero</button>
 			</cfif>
@@ -242,8 +242,8 @@ common/js/galaxieWizard.js, as the Site Wizard does. optArgs is the postId. --->
 			<div>
 				<div id="mhwCoverNote"></div>
 				<div class="mhwButtons">
-					<button type="button" class="k-button normalFontWeight" id="mhwCoverUpload"><i class="fontAwesomeIcon fas fa-camera-retro"></i> Upload a picture...</button>
-					<button type="button" class="k-button normalFontWeight" id="mhwCoverStill"><i class="fontAwesomeIcon fas fa-image"></i> Use a still of this picture</button>
+					<button type="button" class="k-button normalFontWeight" id="mhwCoverUpload" title="Upload the picture used on cards and when shared"><i class="fontAwesomeIcon fas fa-camera-retro"></i> Upload a picture...</button>
+					<button type="button" class="k-button normalFontWeight" id="mhwCoverStill" title="Make the cover from a frame of the moving hero"><i class="fontAwesomeIcon fas fa-image"></i> Use a still of this picture</button>
 				</div>
 				<div class="k-form-hint" id="mhwCoverStatus"></div>
 				<div class="k-form-hint">You can add or change the cover later with the camera on the Hero window's toolbar.</div>

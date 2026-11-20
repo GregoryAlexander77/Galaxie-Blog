@@ -164,7 +164,7 @@
 			</tr>
 			<tr>
 				<td class="<cfoutput>#thisContentClass#</cfoutput>">
-					<button id="createRoute" class="k-button k-primary" type="button" onclick="getWaypoints()">Complete</button>
+					<button id="createRoute" class="k-button k-primary" type="button" onclick="getWaypoints()" title="Save the route with these stops">Complete</button>
 				</td>
 			</tr>
 		</table>

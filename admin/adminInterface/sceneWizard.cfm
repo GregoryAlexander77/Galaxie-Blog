@@ -133,10 +133,10 @@ optArgs (11-07, owner: scenes go into posts from the post's side, so the wizard 
 		<div id="swSections"></div>
 		<div class="swAdd">
 			<span>Add a section:</span>
-			<button type="button" class="k-button normalFontWeight" data-add="text"><i class="fontAwesomeIcon fas fa-align-left"></i>Text</button>
-			<button type="button" class="k-button normalFontWeight" data-add="imageSlide"><i class="fontAwesomeIcon fas fa-image"></i>Picture</button>
-			<button type="button" class="k-button normalFontWeight" data-add="form"><i class="fontAwesomeIcon fab fa-wpforms"></i>Form</button>
-			<button type="button" class="k-button normalFontWeight" data-add="map" id="swAddMap"><i class="fontAwesomeIcon fas fa-map-location-dot"></i>Map</button>
+			<button type="button" class="k-button normalFontWeight" data-add="text" title="Add a section of words"><i class="fontAwesomeIcon fas fa-align-left"></i>Text</button>
+			<button type="button" class="k-button normalFontWeight" data-add="imageSlide" title="Add a section with a picture"><i class="fontAwesomeIcon fas fa-image"></i>Picture</button>
+			<button type="button" class="k-button normalFontWeight" data-add="form" title="Add a section with a form readers fill in"><i class="fontAwesomeIcon fab fa-wpforms"></i>Form</button>
+			<button type="button" class="k-button normalFontWeight" data-add="map" id="swAddMap" title="Add a section with a map"><i class="fontAwesomeIcon fas fa-map-location-dot"></i>Map</button>
 		</div>
 		<p class="k-form-hint" id="swNoMaps" style="display: none;">A Map section shows a map made in a post's editor (Insert, Map). Make one there first.</p>
 	</div>
@@ -182,8 +182,8 @@ optArgs (11-07, owner: scenes go into posts from the post's side, so the wizard 
 		<div id="swCoverArt" class="swCoverArt"></div>
 		<div id="swCoverNote"></div>
 		<div class="swCoverButtons">
-			<button type="button" class="k-button normalFontWeight" id="swCoverUpload"><i class="fontAwesomeIcon fas fa-camera-retro"></i>Upload a picture...</button>
-			<button type="button" class="k-button normalFontWeight" id="swCoverStill"><i class="fontAwesomeIcon fas fa-image"></i>Use a still of this scene</button>
+			<button type="button" class="k-button normalFontWeight" id="swCoverUpload" title="Upload the picture used on cards and when shared"><i class="fontAwesomeIcon fas fa-camera-retro"></i>Upload a picture...</button>
+			<button type="button" class="k-button normalFontWeight" id="swCoverStill" title="Make the cover from a frame of the scene"><i class="fontAwesomeIcon fas fa-image"></i>Use a still of this scene</button>
 		</div>
 		<div class="k-form-hint" id="swCoverStatus"></div>
 		<div class="k-form-hint" id="swCoverStillHint"></div>
@@ -575,7 +575,7 @@ optArgs (11-07, owner: scenes go into posts from the post's side, so the wizard 
 		var box = $('<div class="swDone"></div>');
 		box.append($("<h3></h3>").html('<i class="fontAwesomeIcon fas fa-check" style="color:#37b400"></i> ' + (post ? "Your scene is on &ldquo;" + esc(post.title.replace(/^Page: /, "")) + "&rdquo;" : "Your scene is saved")));
 		box.append($("<p></p>").text(post ? "Visitors see it at the top of that " + (/^Page: /.test(post.title) ? "page" : "post") + "." : "To show it, open a post or page in its editor and choose Insert, Scene."));
-		if (post && post.url) { box.append($('<a class="k-button k-primary" target="_blank" rel="noopener"><i class="fontAwesomeIcon fas fa-arrow-up-right-from-square"></i>View it</a>').attr("href", post.url + (post.url.indexOf("?") < 0 ? "?" : "&") + "showPendingPosts")); }
+		if (post && post.url) { box.append($('<a class="k-button k-primary" target="_blank" rel="noopener" title="Open it in a new tab"><i class="fontAwesomeIcon fas fa-arrow-up-right-from-square"></i>View it</a>').attr("href", post.url + (post.url.indexOf("?") < 0 ? "?" : "&") + "showPendingPosts")); }
 		box.append($('<button type="button" class="k-button"><i class="fontAwesomeIcon fas fa-sliders"></i>Fine-tune in the advanced editor</button>').on("click", function () { closeWindow(); createAdminInterfaceWindow(107, sceneId); }));
 		box.append($('<button type="button" class="k-button">Close</button>').on("click", closeWindow));
 		$("#sceneWizard").empty().append(box);

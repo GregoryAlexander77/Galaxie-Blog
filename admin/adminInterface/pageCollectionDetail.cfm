@@ -214,7 +214,7 @@ java.util.HashMap, where dot notation is unreliable (see the case-sensitivity ar
 						<img src="#application.baseUrl#/images/icons/noMedia.png" alt="">
 					</cfif>
 				</div>
-				<button id="pcHeroImage-#pageCollectionId#" class="k-button normalFontWeight" type="button" onclick="javascript:createAdminInterfaceWindow(13,#pageCollectionId#,'pageCollection');">Hero Image Editor</button>				
+				<button id="pcHeroImage-#pageCollectionId#" class="k-button normalFontWeight" type="button" onclick="javascript:createAdminInterfaceWindow(13,#pageCollectionId#,'pageCollection');" title="Pick what shows at the top of the collection">Hero Image Editor</button>				
 			</td>
 		</tr>
 
@@ -273,11 +273,11 @@ java.util.HashMap, where dot notation is unreliable (see the case-sensitivity ar
 				<td class="#blockClass#">
 					<ul class="pcMembers k-content" id="pcMembers-#pageCollectionId#">
 						<cfloop array="#pcMembers#" index="m">
-							<li data-postid="#m.postId#"><span class="pcMemberTitle">&##9776; #m.title#</span><button type="button" class="k-button pcGoMember">Go</button></li>
+							<li data-postid="#m.postId#"><span class="pcMemberTitle">&##9776; #m.title#</span><button type="button" class="k-button pcGoMember" title="Open this page">Go</button></li>
 						</cfloop>
 					</ul>					
 					<div class="pcButtonRow">
-						<button id="pcSaveOrder-#pageCollectionId#" class="k-button normalFontWeight" type="button">Save Order</button>
+						<button id="pcSaveOrder-#pageCollectionId#" class="k-button normalFontWeight" type="button" title="Save the order you dragged the pages into">Save Order</button>
 						<button id="pcAddPages-#pageCollectionId#" class="k-button normalFontWeight" type="button">Add Pages</button>
 					</div>
 				</td>

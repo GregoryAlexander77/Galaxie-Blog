@@ -163,7 +163,7 @@ are off, and Edit picture on the ribbon opens the real picture in the Upload Ima
   <tr valign="middle">
 	<td colspan="2" class="<cfoutput>#thisContentClass#</cfoutput>" style="padding: 10px 12px;">
 		<div>
-			<button id="hcStillButton" class="k-button normalFontWeight" type="button"><i class="fontAwesomeIcon fas fa-camera-retro" style="margin-right: 6px;"></i>Use a still of the hero</button>
+			<button id="hcStillButton" class="k-button normalFontWeight" type="button" title="Make the cover from a frame of the hero"><i class="fontAwesomeIcon fas fa-camera-retro" style="margin-right: 6px;"></i>Use a still of the hero</button>
 			<span class="k-form-hint" id="hcStillStatus" style="margin-left: 8px;"></span>
 		</div>
 		<!--- The hero's words on the still (2026-11-18, owner): off by default, since Facebook, X and the cards show the title too. --->

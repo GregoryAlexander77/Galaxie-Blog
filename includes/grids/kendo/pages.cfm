@@ -156,7 +156,7 @@
 				filterable: true,
 				width: "<cfif session.isMobile>15<cfelse>7</cfif>%"
 			}, {
-				command: [galaxieGridDeleteCommand("page", ["Title"], "It is taken off your site. To show it again, open it and uncheck Remove.")],
+				command: [$.extend(galaxieGridDeleteCommand("page", ["Title"], "It is taken off your site. To show it again, open it and uncheck Remove."), { attr: 'title="Take this page off your site"' })],
 				title: "&nbsp;",
 				width: "<cfif session.isMobile>15<cfelse>7</cfif>%"
 			}]
