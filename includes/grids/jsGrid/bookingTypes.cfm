@@ -103,7 +103,7 @@
 			pageLoading: false,
 			pageSize: 15,
 			pageButtonCount: 5,
-			deleteConfirm: "Delete this booking type? To stop offering it but keep it for later, edit it and uncheck Active instead.",
+			deleteConfirm: "Delete this booking type? If people have booked it, it is switched off instead, so their bookings keep it.",
 			controller: {
 				loadData: function (filter) {
 					return $.ajax({
@@ -141,6 +141,10 @@
 					}).then(function(response) {
 						if (!response.success) {
 							$.when(kendo.ui.ExtAlertDialog.show({ title: "Could not delete", message: response.errorMessage, icon: "k-ext-warning" }));
+						} else if (response.switchedOff) {
+							<!--- Booked, so switched off instead (2026-11-20): say so, and reload so the row comes back showing it's off. --->
+							galaxieNotify("Switched off instead", "People have booked this type, so it was switched off instead of deleted. Their bookings keep it, and you can switch it back on with Active.", "info");
+							setTimeout(function () { $("#<cfoutput>#gridName#</cfoutput>").jsGrid("loadData"); }, 50);
 						}
 					}).fail(function (jqXHR, textStatus, error) {
 						if (jqXHR.status === 403) { createLoginWindow(); }
@@ -211,7 +215,7 @@
 			searchModeButtonTooltip: "Show the search row",
 			insertModeButtonTooltip: "Show the row for adding a new booking type",
 			editButtonTooltip: "Change this row here in the grid",
-			deleteButtonTooltip: "Delete this booking type",
+			deleteButtonTooltip: "Delete it, or switch it off if people have booked it",
 			searchButtonTooltip: "Search for what you typed in the search row",
 			clearFilterButtonTooltip: "Clear the search and show everything",
 			insertButtonTooltip: "Add this new booking type",

@@ -13888,7 +13888,7 @@
 	</cffunction>
 
 	<cffunction name="getEventSignupForm" access="remote" returnformat="json" output="false"
-			hint="The blog's own event sign-up form, made the first time it's asked for (Events.cfc getSignupFormId), for the event window's Set up forms button (2026-10-16). Returns { success, webFormId, title }.">
+			hint="The blog's own event sign-up form, made the first time it's asked for (Events.cfc getSignupFormId), for the event window's Use the sign-up form button (2026-10-16). Returns { success, webFormId, title }.">
 		<cfargument name="csrfToken" type="string" default="" required="true">
 		<cfset var response = { "success": false, "webFormId": 0, "title": "" }>
 		<cfset var signupForm = {}>
@@ -14846,7 +14846,10 @@
 
 		<cfif application.Udf.isLoggedIn() and isNumeric(arguments.bookingTypeId)>
 			<cftry>
-				<cfset response[ "success" ] = application.bookings.deleteBookingType(val(arguments.bookingTypeId))>
+				<!--- "deleted", or "off" when people booked it (switched off instead, so their bookings keep it; 2026-11-20). --->
+				<cfset local.deleteResult = application.bookings.deleteBookingType(val(arguments.bookingTypeId))>
+				<cfset response[ "success" ] = len(local.deleteResult) gt 0>
+				<cfset response[ "switchedOff" ] = local.deleteResult eq "off">
 				<cfif not response.success>
 					<cfset response[ "errorMessage" ] = "That booking type no longer exists.">
 				</cfif>

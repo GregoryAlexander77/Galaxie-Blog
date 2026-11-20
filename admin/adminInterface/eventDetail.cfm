@@ -52,7 +52,7 @@ person:user:5 / person:guest:3 in OrganizerUrl ("guest" is only the internal nam
 <cfset arrayPrepend(eventZones, "UTC")>
 
 <script>
-	<!--- Set up forms (owner, 10-16): the blog's own sign-up form, made the first time - chosen for this event, then opened so it can be changed. --->
+	<!--- Use the sign-up form (was "Set up forms", owner 10-16; renamed 11-20): the blog's own sign-up form, made the first time - chosen for this event, then opened so it can be changed. --->
 	function eventUseSignupForm() {
 		jQuery.ajax({
 			type: "post",
@@ -405,7 +405,7 @@ person:user:5 / person:guest:3 in OrganizerUrl ("guest" is only the internal nam
 			</select>
 			<!--- The blog's own sign-up form (owner, 10-16): made the first time (Events.cfc getSignupFormId), chosen here, and opened so
 			it can be changed. Forms lists every form. --->
-			<button type="button" class="k-button" onclick="eventUseSignupForm();" title="Use the blog's sign-up form and open it to change">Set up forms</button>
+			<button type="button" class="k-button" onclick="eventUseSignupForm();" title="Pick the blog's sign-up form for this event and open it to change">Use the sign-up form</button>
 			<a href="javascript:createAdminInterfaceWindow(83);">All forms</a>
 		</td>
 	</tr>

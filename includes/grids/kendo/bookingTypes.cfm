@@ -36,6 +36,14 @@
 					}
 				}
 			},
+			<!--- Booked, so switched off instead (2026-11-20): say so, and read again so the row comes back showing it's off. --->
+			requestEnd: function (e) {
+				if (e.type === "destroy" && e.response && e.response.switchedOff) {
+					galaxieNotify("Switched off instead", "People have booked this type, so it was switched off instead of deleted. Their bookings keep it, and you can switch it back on with Active.", "info");
+					var ds = this;
+					setTimeout(function () { ds.read(); }, 50);
+				}
+			},
 			cache: false,
 			batch: false,
 			pageSize: <cfif session.isMobile>7<cfelse>15</cfif>,
@@ -60,7 +68,7 @@
 		$("#<cfoutput>#gridName#</cfoutput>").kendoGrid({
 			dataSource: bookingTypesDs,
 			<!--- Not batch: Delete is sent at once (batch mode queued it until Save - see the comments grid, 2026-10-14). --->
-			editable: { mode: "inline", confirmation: "Delete this booking type? To stop offering it but keep it for later, edit it and uncheck Active instead." },
+			editable: { mode: "inline", confirmation: "Delete this booking type? If people have booked it, it is switched off instead, so their bookings keep it." },
 			<cfif session.isMobile>mobile: true,</cfif>
 			height: 500,
 			navigatable: true,
@@ -102,7 +110,7 @@
 						var item = this.dataItem($(e.currentTarget).closest("tr"));
 						createAdminInterfaceWindow(91, item.BookingTypeId);
 					}
-				}, { name: "destroy", attr: 'title="Delete this booking type"' }],
+				}, { name: "destroy", attr: 'title="Delete it, or switch it off if people have booked it"' }],
 				title: "&nbsp;",
 				width: "<cfif session.isMobile>30<cfelse>17</cfif>%"
 			}]

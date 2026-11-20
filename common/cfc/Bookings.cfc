@@ -247,12 +247,21 @@
 	<cfreturn result>
 </cffunction>
 
-<cffunction name="deleteBookingType" access="public" returntype="boolean" output="false"
-		hint="Deletes a booking type and its location choices. (Once bookings exist - the next step - a type with bookings is turned off instead, so their history is kept.)">
+<cffunction name="deleteBookingType" access="public" returntype="string" output="false"
+		hint="Deletes a booking type and its location choices, and returns ""deleted"". A type that people booked is switched off instead (Active unchecked, 2026-11-20, owner) and returns ""off"": bookings point at their type by number, so deleting it would leave them with no type. Returns """" when there's no such type.">
 	<cfargument name="bookingTypeId" type="numeric" required="true">
 	<cfset var found = ormExecuteQuery("FROM BookingType WHERE BookingTypeId = :id AND BlogRef = :blogId", { id = javacast("int", arguments.bookingTypeId), blogId = javacast("int", application.BlogDbObj.getBlogId()) })>
+	<cfset var booked = "">
 	<cfif not arrayLen(found)>
-		<cfreturn false>
+		<cfreturn "">
+	</cfif>
+	<cfset booked = queryExecute("SELECT COUNT(*) AS Total FROM Booking WHERE BlogRef = :blogId AND BookingTypeRef = :typeId",
+		{ blogId = { value = application.BlogDbObj.getBlogId(), cfsqltype = "cf_sql_integer" }, typeId = { value = arguments.bookingTypeId, cfsqltype = "cf_sql_integer" } })>
+	<cfif val(booked.Total)>
+		<cfset found[1].setActive(false)>
+		<cfset entitySave(found[1])>
+		<cfset ormFlush()>
+		<cfreturn "off">
 	</cfif>
 	<cftransaction>
 		<cfquery name="local.deleteLookups" dbtype="hql">
@@ -260,7 +269,7 @@
 		</cfquery>
 		<cfset entityDelete(found[1])>
 	</cftransaction>
-	<cfreturn true>
+	<cfreturn "deleted">
 </cffunction>
 
 <cffunction name="getTypesUsingLocation" access="public" returntype="array" output="false"
