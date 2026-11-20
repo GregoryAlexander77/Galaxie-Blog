@@ -1341,8 +1341,8 @@
 		  <td align="left" valign="top" colspan="2" class="border <cfoutput>#thisContentClass#</cfoutput>"></td>
 	  </tr>  
 	<!--- Visibility (owner 2026-11-20): who can read this post lives in its own small window, opened by the Visibility button in
-	the Misc. row, after Preview. Most posts are for everyone, so it stays out of the way; the button shows a closed lock when a post isn't, an open one when it is. The
-	choice is saved with the post, like every other field here (the save reads readAccess and readAccessGroups). --->
+	the Misc. row, after Preview. Most posts are for everyone, so it stays out of the way; the button shows a closed lock when a post isn't, an open one when it is. Its
+	Submit saves the choice right away (savePostReadAccess); submitting the post sends it again (the save reads readAccess and readAccessGroups). --->
 	<cfsilent>
 	<cfset readAccess = structKeyExists(getPost[1], "ReadAccess") ? trim(getPost[1]["ReadAccess"]) : "">
 	<cfset readAccessMembersOn = structKeyExists(application, "members") and application.members.isEnabled()>
@@ -1372,7 +1372,7 @@
 		</div>
 		<div class="k-form-hint" style="display: block;">Visitors who can't read it see the opening, up to the more break (or the first two paragraphs), and a card asking them to sign in. The rest is never sent to their browser.</div>
 		<cfif not readAccessMembersOn><div class="k-form-hint" style="display: block;">Member accounts are off, so only you and the other admin users could read it. Turn them on in <a href="javascript:createAdminInterfaceWindow(38, 'memberAccounts');">Blog Options</a>.</div></cfif>
-		<p style="margin-bottom: 0;"><button type="button" class="k-button k-primary" onclick="$('##readAccessWindow').data('kendoWindow').close();">Submit</button></p>
+		<p style="margin-bottom: 0;"><button type="button" class="k-button k-primary" onclick="saveVisibility();">Submit</button></p>
 	</cfoutput></cfsavecontent>
 	<cfset visibilityTip = "Who can read this post: everyone, signed-in members, or members in some groups">
 	<cfsavecontent variable="visibilityButton"><cfoutput><button id="visibilityButton" class="k-button normalFontWeight" type="button" style="width: 125px" onClick="openVisibilityWindow();" data-galaxie-tip="#visibilityTip#" aria-label="Visibility. #visibilityTip#"><i class="fas <cfif readAccessChoice eq "">fa-lock-open<cfelse>fa-lock</cfif> galaxieVisibilityLock"></i> Visibility</button><div id="readAccessWindow" style="display: none;">#readAccessField#</div></cfoutput></cfsavecontent>
@@ -1431,6 +1431,31 @@
 			close: function () { var locked = ($("#readAccess").val() || "") !== ""; $(".galaxieVisibilityLock").toggleClass("fa-lock", locked).toggleClass("fa-lock-open", !locked); }
 		});
 		function openVisibilityWindow() { $("#readAccessWindow").data("kendoWindow").center().open(); }
+		// Submit saves who can read it right away (owner 2026-11-20), like the CSS and JavaScript windows. Submitting the
+		// post sends the same value again, so the two never disagree.
+		function saveVisibility() {
+			var access = $('#readAccess').val() === 'groups' ? 'groups:,' + ($('#readAccessGroups').val() || []).join(',') + ',' : ($('#readAccess').val() || '');
+			// The lock changes as soon as Submit is clicked (owner 2026-11-20); it goes back if the save fails.
+			var icon = $(".galaxieVisibilityLock"), wasLocked = icon.hasClass("fa-lock"), locked = access !== '';
+			var setLock = function (on) { icon.toggleClass("fa-lock", on).toggleClass("fa-lock-open", !on); };
+			setLock(locked);
+			jQuery.ajax({
+				type: 'post',
+				url: '<cfoutput>#application.baseUrl#</cfoutput>/common/cfc/ProxyController.cfc?method=savePostReadAccess&csrfToken=<cfoutput>#csrfToken#</cfoutput>',
+				data: { postId: <cfoutput>#val(getPost[1]['PostId'])#</cfoutput>, readAccess: access },
+				dataType: 'json'
+			}).done(function (response) {
+				if (response && response.success) {
+					$("#readAccessWindow").data("kendoWindow").close();
+				} else {
+					setLock(wasLocked);
+					kendo.ui.ExtAlertDialog.show({ title: "Visibility wasn't saved", message: (response && response.errorMessage) ? response.errorMessage : "Please try again.", icon: "k-ext-error", width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>" });
+				}
+			}).fail(function (jqXHR, textStatus, error) {
+				setLock(wasLocked);
+				kendo.ui.ExtAlertDialog.show({ title: "Visibility wasn't saved", message: error || textStatus, icon: "k-ext-error", width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>" });
+			});
+		}
 
 		// Hover tips on the buttons, the same look as the editor's toolbar tips.
 		$(document).off(".galaxieTip").on("mouseenter.galaxieTip", "[data-galaxie-tip]", function () {

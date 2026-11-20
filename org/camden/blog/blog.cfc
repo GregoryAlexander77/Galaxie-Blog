@@ -12561,6 +12561,27 @@
 
 	</cffunction>
 			
+	<cffunction name="savePostReadAccess" access="public" returnType="numeric" output="false"
+			hint="Saves who can read a post (2026-11-20, the Visibility window in Edit Post): empty = everyone, members, or groups:,1,4,. The caller normalizes the value. Clears the post's cached html, since a cached page could otherwise keep showing the whole post to everyone.">
+		<cfargument name="postId" type="numeric" required="true">
+		<cfargument name="readAccess" type="string" required="false" default="">
+
+		<cfif not postExists(arguments.postId)>
+			<cfset variables.utils.throw("The post, '#arguments.postId#', does not exist.")>
+		</cfif>
+
+		<cftransaction>
+			<cfset local.PostDbObj = entityLoad("Post", { postId = arguments.postId }, "true" )>
+			<cfset local.PostDbObj.setReadAccess(arguments.readAccess)>
+			<cfset local.PostDbObj.setDate(blogNow())>
+			<cfset EntitySave(local.PostDbObj)>
+		</cftransaction>
+
+		<cfset flushGalaxieCache(type='post', postId='#arguments.postId#')>
+
+		<cfreturn local.PostDbObj.getPostId()>
+	</cffunction>
+
 	<!--- **********************************************************************************************
 		Populate the Post Javascript. 
 	*************************************************************************************************--->
