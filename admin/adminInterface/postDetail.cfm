@@ -1372,7 +1372,7 @@
 		</div>
 		<div class="k-form-hint" style="display: block;">Visitors who can't read it see the opening, up to the more break (or the first two paragraphs), and a card asking them to sign in. The rest is never sent to their browser.</div>
 		<cfif not readAccessMembersOn><div class="k-form-hint" style="display: block;">Member accounts are off, so only you and the other admin users could read it. Turn them on in <a href="javascript:createAdminInterfaceWindow(38, 'memberAccounts');">Blog Options</a>.</div></cfif>
-		<p style="margin-bottom: 0;"><button type="button" class="k-button k-primary" onclick="$('##readAccessWindow').data('kendoWindow').close();">Done</button></p>
+		<p style="margin-bottom: 0;"><button type="button" class="k-button k-primary" onclick="$('##readAccessWindow').data('kendoWindow').close();">Submit</button></p>
 	</cfoutput></cfsavecontent>
 	<cfset visibilityTip = "Who can read this post: everyone, signed-in members, or members in some groups">
 	<cfsavecontent variable="visibilityButton"><cfoutput><button id="visibilityButton" class="k-button normalFontWeight" type="button" style="width: 125px" onClick="openVisibilityWindow();" data-galaxie-tip="#visibilityTip#" aria-label="Visibility. #visibilityTip#"><i class="fas <cfif readAccessChoice eq "">fa-lock-open<cfelse>fa-lock</cfif> galaxieVisibilityLock"></i> Visibility</button><div id="readAccessWindow" style="display: none;">#readAccessField#</div></cfoutput></cfsavecontent>
