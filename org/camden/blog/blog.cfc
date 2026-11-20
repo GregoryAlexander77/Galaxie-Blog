@@ -3867,7 +3867,21 @@
 		<!--- change spaces to - --->
 		<cfset arguments.title = replace(arguments.title," ","-","all")>
 
-		<cfreturn lCase(arguments.title)>
+		<cfreturn fitAlias(lCase(arguments.title))>
+	</cffunction>
+
+	<cffunction name="fitAlias" access="public" returnType="string" output="false"
+			hint="An address (alias) cut to fit its column (2026-11-20): a long title made a post address longer than PostAlias's 100 characters, and the save failed with an error page. Cuts at the last dash that fits, so no word is broken.">
+		<cfargument name="alias" type="string" required="true">
+		<cfargument name="maxLength" type="numeric" required="false" default="100">
+		<cfset var cut = arguments.alias>
+		<cfif len(cut) gt arguments.maxLength>
+			<cfset cut = left(cut, arguments.maxLength)>
+			<cfif mid(arguments.alias, arguments.maxLength + 1, 1) neq "-" and find("-", cut)>
+				<cfset cut = reReplace(cut, "-[^-]*$", "")>
+			</cfif>
+		</cfif>
+		<cfreturn reReplace(cut, "-+$", "")>
 	</cffunction>
 				
 	<!--- //************************************************************************************************************
@@ -12082,7 +12096,7 @@
 				<cfset PostDbObj.setUserRef(UserDbObj)>
 				<cfset PostDbObj.setIsBlogPost(isBlogPost)>
 				<cfset PostDbObj.setIsPage(isPage)>
-				<cfset PostDbObj.setPostAlias(postAlias)>
+				<cfset PostDbObj.setPostAlias(fitAlias(postAlias))>
 				<cfset PostDbObj.setTitle(arguments.title)>
 				<cfset PostDbObj.setDescription(arguments.description)>
 				<!--- The blog sort date here is the same as the date posted --->
@@ -12229,7 +12243,7 @@
 			</cfif>
 			<cfset PostDbObj.setUserRef(UserDbObj)>
 			<cfset PostDbObj.setThemeRef(arguments.themeId)>
-			<cfset PostDbObj.setPostAlias(postAlias)>
+			<cfset PostDbObj.setPostAlias(fitAlias(postAlias))>
 			<!--- Apostrophe's can't be in the title --->
 			<cfset PostDbObj.setTitle(replaceNoCase(arguments.title,"'","","all"))>
 			<cfset PostDbObj.setDescription(arguments.description)>
@@ -12626,7 +12640,7 @@
 		<cftransaction>
 			<!--- Load the entity. --->
 			<cfset PostDbObj = entityLoad("Post", { PostId = arguments.postId }, "true" )>
-			<cfset PostDbObj.setPostAlias(arguments.postAlias)>
+			<cfset PostDbObj.setPostAlias(fitAlias(arguments.postAlias))>
 			<cfset PostDbObj.setDate(blogNow())>		
 			<!--- Save the Post. --->
 			<cfset EntitySave(PostDbObj)>
