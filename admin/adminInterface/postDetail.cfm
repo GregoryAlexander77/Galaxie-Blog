@@ -1367,8 +1367,10 @@
 		<cfif not readAccessMembersOn><div class="k-form-hint" style="display: block;">Member accounts are off, so only you and the other admin users could read it. Turn them on in <a href="javascript:createAdminInterfaceWindow(38, 'memberAccounts');">Blog Options</a>.</div></cfif>
 		<p style="margin-bottom: 0;"><button type="button" class="k-button k-primary" onclick="saveVisibility();">Submit</button></p>
 	</cfoutput></cfsavecontent>
-	<cfset visibilityTip = "Who can read this post: everyone, signed-in members, or members in some groups">
-	<cfsavecontent variable="visibilityButton"><cfoutput><button id="visibilityButton" class="k-button normalFontWeight" type="button" style="width: 125px" onClick="openVisibilityWindow();" data-galaxie-tip="#visibilityTip#" aria-label="Visibility. #visibilityTip#"><i class="fas <cfif readAccessChoice eq "">fa-lock-open<cfelse>fa-lock</cfif> galaxieVisibilityLock"></i> Visibility</button><div id="readAccessWindow" style="display: none;">#readAccessField#</div></cfoutput></cfsavecontent>
+	<!--- The button (owner 2026-11-20): plain when everyone can read the post; a closed lock and an amber dot in its corner when
+	not. The tip says the current setting, so it never depends on the color alone. --->
+	<cfset visibilityTip = readAccessChoice eq "" ? "Everyone can read this post" : (readAccessChoice eq "members" ? "Only signed-in members can read this" : "Only members in some groups can read this")>
+	<cfsavecontent variable="visibilityButton"><cfoutput><button id="visibilityButton" class="k-button normalFontWeight" type="button" style="width: 125px; position: relative; overflow: visible;" onClick="openVisibilityWindow();" data-galaxie-tip="#visibilityTip#" aria-label="Visibility. #visibilityTip#"><i class="fas fa-lock galaxieVisibilityLock"<cfif readAccessChoice eq ""> style="display: none;"</cfif>></i>Visibility<span class="galaxieVisibilityDot" aria-hidden="true"<cfif readAccessChoice eq ""> style="display: none;"</cfif>></span></button><div id="readAccessWindow" style="display: none;">#readAccessField#</div></cfoutput></cfsavecontent>
 	<!-- Form content -->
 	<cfif smallScreen>
 	  <tr valign="middle">
@@ -1422,17 +1424,34 @@
 		$("#readAccessWindow").kendoWindow({
 			title: "Visibility", modal: true, visible: false, resizable: false, actions: ["Close"],
 			width: <cfif smallScreen>"90%"<cfelse>"520px"</cfif>,
-			close: function () { var locked = ($("#readAccess").val() || "") !== ""; $(".galaxieVisibilityLock").toggleClass("fa-lock", locked).toggleClass("fa-lock-open", !locked); }
+			// Closed without Submit: the choice goes back to what's saved, so the window and the button never disagree.
+			close: function () {
+				if (window.visibilitySaved || !window.visibilityBefore) { return; }
+				$("#readAccess").data("kendoDropDownList").value(window.visibilityBefore.choice);
+				$("#readAccessGroupsRow").toggle(window.visibilityBefore.choice === "groups");
+				if ($("#readAccessGroups").data("kendoMultiSelect")) { $("#readAccessGroups").data("kendoMultiSelect").value(window.visibilityBefore.groups); }
+			}
 		});
-		function openVisibilityWindow() { $("#readAccessWindow").data("kendoWindow").center().open(); }
+		function openVisibilityWindow() {
+			window.visibilitySaved = false;
+			window.visibilityBefore = { choice: $("#readAccess").val() || "", groups: $("#readAccessGroups").val() || [] };
+			$("#readAccessWindow").data("kendoWindow").center().open();
+		}
+		// The button shows the setting: '' (everyone), members, or groups:,1,4,.
+		function showVisibility(access) {
+			var restricted = access !== '';
+			var tip = !restricted ? "Everyone can read this post" : (access === "members" ? "Only signed-in members can read this" : "Only members in some groups can read this");
+			$(".galaxieVisibilityLock, .galaxieVisibilityDot").toggle(restricted);
+			$("#visibilityButton").attr("data-galaxie-tip", tip).attr("aria-label", "Visibility. " + tip);
+		}
 		// Submit saves who can read it right away (owner 2026-11-20), like the CSS and JavaScript windows. Submitting the
 		// post sends the same value again, so the two never disagree.
 		function saveVisibility() {
 			var access = $('#readAccess').val() === 'groups' ? 'groups:,' + ($('#readAccessGroups').val() || []).join(',') + ',' : ($('#readAccess').val() || '');
-			// The lock changes as soon as Submit is clicked (owner 2026-11-20); it goes back if the save fails.
-			var icon = $(".galaxieVisibilityLock"), wasLocked = icon.hasClass("fa-lock"), locked = access !== '';
-			var setLock = function (on) { icon.toggleClass("fa-lock", on).toggleClass("fa-lock-open", !on); };
-			setLock(locked);
+			// The button changes as soon as Submit is clicked (owner 2026-11-20); it goes back if the save fails.
+			var before = window.visibilityBefore ? window.visibilityBefore.choice : '';
+			var beforeAccess = before === 'groups' ? 'groups:' : before;
+			showVisibility(access);
 			jQuery.ajax({
 				type: 'post',
 				url: '<cfoutput>#application.baseUrl#</cfoutput>/common/cfc/ProxyController.cfc?method=savePostReadAccess&csrfToken=<cfoutput>#csrfToken#</cfoutput>',
@@ -1440,13 +1459,16 @@
 				dataType: 'json'
 			}).done(function (response) {
 				if (response && response.success) {
+					// What the server kept (a group choice with no group picked is saved as members).
+					if (typeof response.readAccess === 'string') { showVisibility(response.readAccess); }
+					window.visibilitySaved = true;
 					$("#readAccessWindow").data("kendoWindow").close();
 				} else {
-					setLock(wasLocked);
+					showVisibility(beforeAccess);
 					kendo.ui.ExtAlertDialog.show({ title: "Visibility wasn't saved", message: (response && response.errorMessage) ? response.errorMessage : "Please try again.", icon: "k-ext-error", width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>" });
 				}
 			}).fail(function (jqXHR, textStatus, error) {
-				setLock(wasLocked);
+				showVisibility(beforeAccess);
 				kendo.ui.ExtAlertDialog.show({ title: "Visibility wasn't saved", message: error || textStatus, icon: "k-ext-error", width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>" });
 			});
 		}
@@ -1470,6 +1492,7 @@
 	<style>
 		.galaxieTip { position: absolute; z-index: 2147483000; max-width: 280px; background-color: #222f3e; border-radius: 3px; box-shadow: 0 2px 4px rgba(34,47,62,.3); color: rgba(255,255,255,.75); font-size: 14px; font-weight: 400; line-height: 1.3; padding: 4px 8px; pointer-events: none; }
 		.galaxieVisibilityLock { margin-right: 7px; }
+		.galaxieVisibilityDot { position: absolute; top: -5px; right: -5px; width: 12px; height: 12px; border-radius: 50%; background-color: #f0a020; border: 2px solid #ffffff; box-shadow: 0 0 0 1px rgba(0,0,0,.2); pointer-events: none; }
 	</style>
 	<!-- Form content -->
 	<!-- ****************************************** TinyMce Editor ****************************************** -->
