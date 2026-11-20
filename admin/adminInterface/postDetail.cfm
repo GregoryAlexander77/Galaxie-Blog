@@ -1163,7 +1163,7 @@
 	   </tr>
 	   <tr>
 		<td class="<cfoutput>#thisContentClass#</cfoutput>" colspan="2">
-			<input type="text" id="title" name="title" value="<cfoutput>#getPost[1]['Title']#</cfoutput>" class="k-textbox" style="width: 95%" onChange="javascript:checkTitle();" />
+			<input type="text" id="title" name="title" value="<cfoutput>#getPost[1]['Title']#</cfoutput>" class="k-textbox" style="width: calc(95% - 80px)" onChange="javascript:checkTitle();" /><button id="changeAlias" class="k-button normalFontWeight" type="button" style="margin-left: 4px;" onClick="createAdminInterfaceWindow(23,<cfoutput>#getPost[1]['PostId']#</cfoutput>)" data-galaxie-tip="The last part of the post's address (its link)">Alias</button>
 		</td>
 	  </tr>
 	<cfelse><!---<cfif smallScreen>--->
@@ -1172,7 +1172,7 @@
 		<label for="post">Title:</label>
 		</td>
 		<td align="left" class="<cfoutput>#thisContentClass#</cfoutput>">
-			<input type="text" id="title" name="title" value="<cfoutput>#getPost[1]['Title']#</cfoutput>" class="k-textbox" style="width: 66%" onChange="javascript:checkTitle();" />
+			<input type="text" id="title" name="title" value="<cfoutput>#getPost[1]['Title']#</cfoutput>" class="k-textbox" style="width: 66%" onChange="javascript:checkTitle();" /><button id="changeAlias" class="k-button normalFontWeight" type="button" style="margin-left: 4px;" onClick="createAdminInterfaceWindow(23,<cfoutput>#getPost[1]['PostId']#</cfoutput>)" data-galaxie-tip="The last part of the post's address (its link)">Alias</button>
 		</td>
 	  </tr>
 	</cfif>
@@ -1215,8 +1215,7 @@
 	   </tr>
 	   <tr>
 		<td class="<cfoutput>#thisContentClass#</cfoutput>" colspan="2">
-			<textarea id="description" name="description" maxlength="1250" class="k-textbox" style="width:95%"><cfoutput>#getPost[1]['Description']#</cfoutput></textarea>
-			<div class="k-form-hint">A short summary for search engines and social media.</div>
+			<textarea id="description" name="description" maxlength="1250" class="k-textbox" style="width:95%" placeholder="A short summary for search engines and social media."><cfoutput>#getPost[1]['Description']#</cfoutput></textarea>
 		</td>
 	  </tr>
 	<cfelse><!---<cfif smallScreen>--->
@@ -1225,9 +1224,7 @@
 			<label for="description">Description:</label>
 		</td>
 		<td align="left" class="<cfoutput>#thisContentClass#</cfoutput>">
-			<textarea id="description" name="description" maxlength="1250" class="k-textbox" style="width: 66%"><cfoutput>#getPost[1]['Description']#</cfoutput></textarea>
-			<!--- Under the box, lined up with it, like the other hints (owner 2026-11-20; it was a full-width row above). --->
-			<div class="k-form-hint">A short summary for search engines and social media.</div>
+			<textarea id="description" name="description" maxlength="1250" class="k-textbox" style="width: 66%" placeholder="A short summary for search engines and social media."><cfoutput>#getPost[1]['Description']#</cfoutput></textarea>
 		</td>
 	  </tr>
 	</cfif>
@@ -1377,13 +1374,14 @@
 	  <tr valign="middle">
 		<td class="<cfoutput>#thisContentClass#</cfoutput>" colspan="2">
 			<i class="far fa-edit"></i> 
-			<label for="post">CSS and Scripts:</label>
+			<label for="post">Custom Code:</label>
 		</td>
 	   </tr>
 	   <tr>
 		<td class="<cfoutput>#thisContentClass#</cfoutput>" colspan="2">
 			<button id="jsonLd" class="k-button normalFontWeight" type="button" style="width: 175px" onClick="createAdminInterfaceWindow(46,<cfoutput>#getPost[1]['PostId']#</cfoutput>)" data-galaxie-tip="CSS for this post only">CSS</button>
 			<button id="changeAlias" class="k-button normalFontWeight" type="button" style="width: 175px" onClick="createAdminInterfaceWindow(47,<cfoutput>#getPost[1]['PostId']#</cfoutput>)" data-galaxie-tip="JavaScript for this post only">JavaScript</button>
+			<button id="jsonLdTop" class="k-button normalFontWeight" type="button" style="width: 175px" onClick="createAdminInterfaceWindow(15,<cfoutput>#getPost[1]['PostId']#</cfoutput>)" data-galaxie-tip="Structured data that helps search engines understand this post">JSON-LD (SEO)</button>
 			<!--- Scene and Hero text moved into the Hero editor's ribbon and menus (2026-10-20). --->
 		</td>
 	  </tr>
@@ -1391,15 +1389,12 @@
 	  <tr valign="middle" height="35">
 		<td align="right" valign="middle" class="<cfoutput>#thisContentClass#</cfoutput>" style="width: 10%">
 			<i class="far fa-edit"></i> 
-			<label for="post">CSS and Scripts:</label>
+			<label for="post">Custom Code:</label>
 		</td>
 		<td align="center" class="<cfoutput>#thisContentClass#</cfoutput>">
 			<!--- Inner table --->
 			<table align="center" class="<cfoutput>#thisContentClass#</cfoutput>" width="100%" cellpadding="5" cellspacing="0">
 				<tr>
-					<td width="20%">
-						<button id="changeAlias" class="k-button normalFontWeight" type="button" style="width: 165px" onClick="createAdminInterfaceWindow(23,<cfoutput>#getPost[1]['PostId']#</cfoutput>)" data-galaxie-tip="The last part of the post's address (its link)">Alias</button>
-					</td>
 					<td width="20%">
 						<button id="postHeader" class="k-button normalFontWeight" type="button" style="width: 165px" onClick="createAdminInterfaceWindow(42,<cfoutput>#getPost[1]['PostId']#</cfoutput>)" data-galaxie-tip="Optional code for this post: scripts, styles, includes and Galaxie Blog directives">Post Header</button>
 					</td>
@@ -1409,6 +1404,9 @@
 					</td>
 					<td width="20%">
 						<button id="javascriptButton" class="k-button normalFontWeight" type="button" style="width: 125px" onClick="createAdminInterfaceWindow(47,<cfoutput>#getPost[1]['PostId']#</cfoutput>)" data-galaxie-tip="JavaScript for this post only">JavaScript</button>
+					</td>
+					<td width="20%">
+						<button id="jsonLd" class="k-button normalFontWeight" type="button" style="width: 165px" onClick="createAdminInterfaceWindow(15,<cfoutput>#getPost[1]['PostId']#</cfoutput>)" data-galaxie-tip="Structured data that helps search engines understand this post">JSON-LD (SEO)</button>
 					</td>
 				</tr>
 			</table>
@@ -1531,8 +1529,6 @@
 	   </tr>
 	   <tr>
 		<td class="<cfoutput>#thisContentClass#</cfoutput>" colspan="2">
-			<button id="jsonLd" class="k-button normalFontWeight" type="button" style="width: 175px" onClick="createAdminInterfaceWindow(15,<cfoutput>#getPost[1]['PostId']#</cfoutput>)">JSON-LD (SEO)</button>
-			<button id="changeAlias" class="k-button normalFontWeight" type="button" style="width: 175px" onClick="createAdminInterfaceWindow(23,<cfoutput>#getPost[1]['PostId']#</cfoutput>)">Change Alias</button>
 			<cfoutput>#replace(visibilityButton, "width: 125px", "width: 175px")#</cfoutput>
 		</td>
 	  </tr>
@@ -1559,9 +1555,8 @@
 					<td width="20%" align="left">
 						<button id="setTheme" class="k-button normalFontWeight" type="button" style="width: 165px" onClick="createAdminInterfaceWindow(44,<cfoutput>#getPost[1]['PostId']#</cfoutput>)">Set Theme</button>
 					</td>
-					<td width="20%" align="left">
-						<button id="jsonLd" class="k-button normalFontWeight" type="button" style="width: 165px" onClick="createAdminInterfaceWindow(15,<cfoutput>#getPost[1]['PostId']#</cfoutput>)">JSON-LD (SEO)</button>
-					</td>
+					<!--- JSON-LD (SEO) moved up to Custom Code, and Alias beside the Title (owner 2026-11-20). --->
+					<td width="20%" align="left"></td>
 					<!--- The Event button moved up: Event is a Post Type now, with Event details beside it (2026-10-16). Its cell went to Visibility (2026-11-20). --->
 					<td width="20%" align="left">
 <!--- Schedule Release moved up next to the Date Posted picker, see the Date Posted row near the top of the form. --->
