@@ -157,6 +157,7 @@
 				command: [{
 					name: "destroy",
 					text: "",
+					attr: 'title="Delete this reaction" aria-label="Delete this reaction"',
 					click: function(e) {
 						e.preventDefault();
 						var row = $(e.target).closest("tr");

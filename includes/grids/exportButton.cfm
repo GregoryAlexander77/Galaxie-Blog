@@ -3,5 +3,5 @@ The grid sets exportUrl first: its ProxyController export method (exportErrorLog
 exportComments) with the grid's own limits and the csrfToken. A download, so it is a plain link. ExcelExport.cfc writes the file. --->
 <cfparam name="exportUrl" default="">
 <cfif len(exportUrl)>
-<p class="gridExport"><a class="k-button" href="<cfoutput>#exportUrl#</cfoutput>" download><i class="fas fa-file-excel"></i>&nbsp; Export to Excel</a></p>
+<p class="gridExport"><a class="k-button" href="<cfoutput>#exportUrl#</cfoutput>" download title="Download these rows as a spreadsheet file"><i class="fas fa-file-excel"></i>&nbsp; Export to Excel</a></p>
 </cfif>

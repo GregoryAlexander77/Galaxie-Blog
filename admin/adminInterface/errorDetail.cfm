@@ -702,7 +702,7 @@
 		<td align="right" class="<cfoutput>#thisContentClass#</cfoutput>" style="width: 20%"></td>
 		<td align="left" class="<cfoutput>#thisContentClass#</cfoutput>">
 			<button id="errorDetailSubmit" name="errorDetailSubmit" class="k-button k-primary" type="button">Submit</button>
-			<button id="errorDetailDelete" name="errorDetailDelete" class="k-button" type="button">Delete</button>
+			<button id="errorDetailDelete" name="errorDetailDelete" class="k-button" type="button" title="Delete this error from the log; asks first">Delete</button>
 		</td>
 	  </tr>
 	</table>

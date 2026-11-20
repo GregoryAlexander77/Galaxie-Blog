@@ -420,14 +420,14 @@
 	   <tr>
 		<td class="<cfoutput>#thisContentClass#</cfoutput>" colspan="2">
 			<cfoutput>
-			<button id="pagesVisited" name="pagesVisited" class="k-button k-alt" type="button" onClick="javascript:createAdminInterfaceWindow(64,0,#ipAddressId#)">Visitor Logs</button><!---javascript:createAdminInterfaceWindow(48,0,#ipAddressId#)">--->
+			<button id="pagesVisited" name="pagesVisited" class="k-button k-alt" type="button" title="Every visit from this visitor's IP address" onClick="javascript:createAdminInterfaceWindow(64,0,#ipAddressId#)">Visitor Logs</button><!---javascript:createAdminInterfaceWindow(48,0,#ipAddressId#)">--->
 			<cfif arrayLen(getReactions)>
-				<button id="ratingLog" name="ratingLog" class="k-button k-alt" type="button" onClick="javascript:createAdminInterfaceWindow(62,#ipAddressId#)">Reactions</button>
+				<button id="ratingLog" name="ratingLog" class="k-button k-alt" type="button" title="Likes and dislikes from this visitor's IP address" onClick="javascript:createAdminInterfaceWindow(62,#ipAddressId#)">Reactions</button>
 			</cfif>
 			<cfif arrayLen(getErrorLog)>
-				<button id="errorLog" name="errorLog" class="k-button k-alt" type="button" onClick="javascript:createAdminInterfaceWindow(59,#ipAddressId#)">Error Logs</button>
+				<button id="errorLog" name="errorLog" class="k-button k-alt" type="button" title="Errors from this visitor's IP address" onClick="javascript:createAdminInterfaceWindow(59,#ipAddressId#)">Error Logs</button>
 			</cfif>
-			<button id="trafficSourcesButton" name="trafficSourcesButton" class="k-button k-alt" type="button" onClick="javascript:showVisitorTrafficSources(this, #anonymousUserId#)">Traffic Sources</button>
+			<button id="trafficSourcesButton" name="trafficSourcesButton" class="k-button k-alt" type="button" title="Show or hide the sites this visitor came from" onClick="javascript:showVisitorTrafficSources(this, #anonymousUserId#)">Traffic Sources</button>
 			</cfoutput>
 			<!--- Traffic Sources (2026-10-25, owner): the sites this visitor came from (AdminHome.cfc getTrafficSources), shown here. --->
 			<div class="visitorTrafficSources" style="display: none; margin-top: 8px;"></div>
@@ -439,17 +439,17 @@
 		</td>
 		<td align="left" class="<cfoutput>#thisContentClass#</cfoutput>">
 			<cfoutput>
-			<button id="pagesVisited" name="pagesVisited" class="k-button k-alt" type="button" onClick="javascript:createAdminInterfaceWindow(64,0,#ipAddressId#)">Visitor Logs</button><!---javascript:createAdminInterfaceWindow(48,0,#ipAddressId#)">--->
+			<button id="pagesVisited" name="pagesVisited" class="k-button k-alt" type="button" title="Every visit from this visitor's IP address" onClick="javascript:createAdminInterfaceWindow(64,0,#ipAddressId#)">Visitor Logs</button><!---javascript:createAdminInterfaceWindow(48,0,#ipAddressId#)">--->
 			<cfif arrayLen(getReactions)>
-				<button id="ratingLog" name="ratingLog" class="k-button k-alt" type="button" onClick="javascript:createAdminInterfaceWindow(65,#ipAddressId#)">Reactions</button>
+				<button id="ratingLog" name="ratingLog" class="k-button k-alt" type="button" title="Likes and dislikes from this visitor's IP address" onClick="javascript:createAdminInterfaceWindow(65,#ipAddressId#)">Reactions</button>
 			</cfif>
 			<cfif arrayLen(getErrorLog)>
-				<button id="errorLog" name="errorLog" class="k-button k-alt" type="button" onClick="javascript:createAdminInterfaceWindow(59,#ipAddressId#)">Error Logs</button>
+				<button id="errorLog" name="errorLog" class="k-button k-alt" type="button" title="Errors from this visitor's IP address" onClick="javascript:createAdminInterfaceWindow(59,#ipAddressId#)">Error Logs</button>
 			</cfif>
 			<cfif arrayLen(getSubscribers)>
-				<button id="subscribedPages" name="subscribedPages" class="k-button k-alt" type="button" onClick="javascript:createAdminInterfaceWindow(26,#ipAddressId#)">Subscribed Pages</button>
+				<button id="subscribedPages" name="subscribedPages" class="k-button k-alt" type="button" title="Subscriptions made from this visitor's IP address" onClick="javascript:createAdminInterfaceWindow(26,#ipAddressId#)">Subscribed Pages</button>
 			</cfif>
-			<button id="trafficSourcesButton" name="trafficSourcesButton" class="k-button k-alt" type="button" onClick="javascript:showVisitorTrafficSources(this, #anonymousUserId#)">Traffic Sources</button>
+			<button id="trafficSourcesButton" name="trafficSourcesButton" class="k-button k-alt" type="button" title="Show or hide the sites this visitor came from" onClick="javascript:showVisitorTrafficSources(this, #anonymousUserId#)">Traffic Sources</button>
 			</cfoutput>
 			<!--- Traffic Sources (2026-10-25, owner): the sites this visitor came from (AdminHome.cfc getTrafficSources), shown here. --->
 			<div class="visitorTrafficSources" style="display: none; margin-top: 8px;"></div>

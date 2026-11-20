@@ -15,7 +15,7 @@ importBlogPackageStep, discardBlogPackage. The older two-step BlogCFC import is 
 	<tr>
 		<td class="#blockClass#" align="right">Backup:</td>
 		<td class="#blockClass#">
-			<a id="packageExportLink" class="k-button k-primary" href="#exportUrl#" download><i class="fas fa-file-archive"></i>&nbsp; Download a backup</a>
+			<a id="packageExportLink" class="k-button k-primary" href="#exportUrl#" download title="Download your posts, pages, comments and pictures as one .zip file"><i class="fas fa-file-archive"></i>&nbsp; Download a backup</a>
 			<span id="packageExportStatus" class="k-form-hint"></span>
 		</td>
 	</tr>
@@ -33,7 +33,7 @@ importBlogPackageStep, discardBlogPackage. The older two-step BlogCFC import is 
 		<td class="#blockClass#" align="right">Package:</td>
 		<td class="#blockClass#">
 			<input type="file" id="packageFile" accept=".zip,application/zip" style="display: none;">
-			<button type="button" id="packageChoose" class="k-button k-primary sourceButton">Choose a package</button>
+			<button type="button" id="packageChoose" class="k-button k-primary sourceButton" title="Pick a .zip package to see what it holds; nothing is saved yet">Choose a package</button>
 			<span id="packageStatus" class="k-form-hint"></span>
 		</td>
 	</tr>
@@ -67,7 +67,7 @@ importBlogPackageStep, discardBlogPackage. The older two-step BlogCFC import is 
 	<tr>
 		<td class="#blockClass#"></td>
 		<td class="#blockClass#">
-			<button type="button" id="blogCfcRead" class="k-button k-primary sourceButton">Read BlogCFC</button>
+			<button type="button" id="blogCfcRead" class="k-button k-primary sourceButton" title="Read the BlogCFC database to see what it holds; nothing is saved yet">Read BlogCFC</button>
 			<span id="blogCfcStatus" class="k-form-hint"></span>
 		</td>
 	</tr>
@@ -90,7 +90,7 @@ importBlogPackageStep, discardBlogPackage. The older two-step BlogCFC import is 
 		<td class="#blockClass#" align="right">Export file:</td>
 		<td class="#blockClass#">
 			<input type="file" id="wordPressFile" accept=".xml,text/xml,application/xml" style="display: none;">
-			<button type="button" id="wordPressChoose" class="k-button k-primary sourceButton">Choose the WordPress file</button>
+			<button type="button" id="wordPressChoose" class="k-button k-primary sourceButton" title="Pick the WordPress export file (.xml); nothing is saved yet">Choose the WordPress file</button>
 			<span id="wordPressStatus" class="k-form-hint"></span>
 		</td>
 	</tr>
@@ -120,7 +120,7 @@ importBlogPackageStep, discardBlogPackage. The older two-step BlogCFC import is 
 	<tr>
 		<td class="#blockClass#"></td>
 		<td class="#blockClass#">
-			<button type="button" id="wixRead" class="k-button k-primary sourceButton">Read Wix</button>
+			<button type="button" id="wixRead" class="k-button k-primary sourceButton" title="Read your Wix posts to see what comes over; nothing is saved yet">Read Wix</button>
 			<span id="wixStatus" class="k-form-hint"></span>
 		</td>
 	</tr>
@@ -151,7 +151,7 @@ importBlogPackageStep, discardBlogPackage. The older two-step BlogCFC import is 
 	<tr>
 		<td class="#blockClass#"></td>
 		<td class="#blockClass#">
-			<button type="button" id="feedRead" class="k-button k-primary sourceButton">Read the feed</button>
+			<button type="button" id="feedRead" class="k-button k-primary sourceButton" title="Read the posts in the feed; nothing is saved yet">Read the feed</button>
 			<span id="feedStatus" class="k-form-hint"></span>
 		</td>
 	</tr>
@@ -172,7 +172,7 @@ importBlogPackageStep, discardBlogPackage. The older two-step BlogCFC import is 
 	<tr class="packagePreviewRow" style="display: none;">
 		<td class="#blockClass#"></td>
 		<td class="#blockClass#">
-			<button type="button" id="packageImport" class="k-button k-primary">Import</button>
+			<button type="button" id="packageImport" class="k-button k-primary" title="Save what was found to this blog; updates what came in before">Import</button>
 			<button type="button" id="packageCancel" class="k-button">Cancel</button>
 		</td>
 	</tr>

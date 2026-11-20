@@ -539,6 +539,8 @@ was opened at a window from a link (?open=, 2026-10-22): the prompt would cover 
 						<!--- Logs last (owner, 2026-10-20): Up next brings forward new errors and This week the visitors, so it is opened least. --->
 						{ key: "logs", name: "Logs", image: "/images/icons/adminLog.gif", what: "What happened on the site", icons: "ErrorLog,EmailLog,NotificationLog,AdminLog,MemberLog,VisitorLog,TrafficSources,reactionLog,SearchQuery" }
 					]>
+					<!--- Hover popups on the group pages' icons whose names are upkeep terms (owner, 2026-11-20): plain title attributes. --->
+					<cfset homeIconHints = { ImportData: "Download a backup, or bring in posts from another blog", RefreshSite: "Reload the settings and clear stored pages so changes show", ReloadOrm: "Reload how the blog reads its database; useful after an update" }>
 					<!--- Up next (owner, 2026-10-20): three tiles. What goes in each spot is chosen in Blog Options, Admin Home (2026-11-11,
 					owner): Create Post, Edit Posts, Create Page, or a suggestion (AdminHome.cfc getSuggestions, most important first, each
 					with an x to hide it until something new happens, which brings up the next one). The default is Create Post, Edit Posts,
@@ -704,7 +706,8 @@ was opened at a window from a link (?open=, 2026-10-22): the prompt would cover 
 					<cfloop list="#group.icons#" index="key">
 						<cfset i = listFindNoCase(iconList, key)>
 						<cfif i>
-						<a class="adminHomeTile adminHomeIcon k-content" id="#listGetAt(iconList, i)#" href="#listGetAt(linkList, i)#">
+						<cfset iconHint = structKeyExists(homeIconHints, key) ? homeIconHints[key] : "">
+						<a class="adminHomeTile adminHomeIcon k-content" id="#listGetAt(iconList, i)#" href="#listGetAt(linkList, i)#"<cfif len(iconHint)> title="#iconHint#"</cfif>>
 							<img src="#application.baseUrl##listGetAt(imageList, i)#" alt="">
 							<span class="adminHomeName">#listGetAt(titleList, i)#</span>
 							<cfif key eq "Comments" and homeStatus.comments><span class="adminHomeBadge">#homeStatus.comments#</span></cfif>

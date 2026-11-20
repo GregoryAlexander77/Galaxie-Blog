@@ -141,7 +141,7 @@
 				width: "<cfif session.isMobile>30<cfelse>15</cfif>%",
 				template: "#= dayjs(Date).format('MM/DD/YYYY h:mm A') #"
 			}, {
-				command: [galaxieGridDeleteCommand("error", ["ErrorMessage"])],
+				command: [$.extend(galaxieGridDeleteCommand("error", ["ErrorMessage"]), { attr: 'title="Delete this error from the log"' })],
 				title: "&nbsp;",
 				width: "<cfif session.isMobile>20<cfelse>8</cfif>%"
 			}]
