@@ -173,7 +173,7 @@
 			pageLoading: false,
 			pageSize: 15,
 			pageButtonCount: 5,
-			deleteConfirm: "Do you really want to delete this theme?",
+			deleteConfirm: "Switch this theme off? Its settings are kept, and you can switch it back on with Use Theme.",
 			<!--- There can only be one selected theme. The server deselects the other themes when one is selected, so reload the grid to show the others unchecked. --->
 			onItemUpdated: function(args) {
 				if (args.item.SelectedTheme) {
@@ -391,7 +391,7 @@
 			searchModeButtonTooltip: "Show the search row",
 			insertModeButtonTooltip: "Show the row for adding a new theme",
 			editButtonTooltip: "Change this row here in the grid",
-			deleteButtonTooltip: "Delete this theme",
+			deleteButtonTooltip: "Switch this theme off; its settings are kept",
 			searchButtonTooltip: "Search for what you typed in the search row",
 			clearFilterButtonTooltip: "Clear the search and show everything",
 			insertButtonTooltip: "Add this new theme",
