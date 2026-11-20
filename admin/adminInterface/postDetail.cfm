@@ -1220,18 +1220,14 @@
 		</td>
 	  </tr>
 	<cfelse><!---<cfif smallScreen>--->
-	  <tr>
-	  	<td colspan="2" class="<cfoutput>#thisContentClass#</cfoutput>">A short summary for search engines and social media.</td>
-	  </tr>
-	  <tr height="2px">
-	  	<td align="left" valign="top" colspan="2" class="border <cfoutput>#thisContentClass#</cfoutput>"></td>
-	  </tr>
 	  <tr valign="middle" height="35">
 		<td align="right" valign="middle" class="<cfoutput>#thisContentClass#</cfoutput>" style="width: 10%">
 			<label for="description">Description:</label>
 		</td>
 		<td align="left" class="<cfoutput>#thisContentClass#</cfoutput>">
-			<textarea id="description" name="description" maxlength="1250" class="k-textbox" style="width: 66%"><cfoutput>#getPost[1]['Description']#</cfoutput></textarea>			
+			<textarea id="description" name="description" maxlength="1250" class="k-textbox" style="width: 66%"><cfoutput>#getPost[1]['Description']#</cfoutput></textarea>
+			<!--- Under the box, lined up with it, like the other hints (owner 2026-11-20; it was a full-width row above). --->
+			<div class="k-form-hint">A short summary for search engines and social media.</div>
 		</td>
 	  </tr>
 	</cfif>
