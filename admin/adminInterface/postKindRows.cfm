@@ -46,7 +46,7 @@ postIsShop, postEventWhen, postBookingLabel, postShopLabel, postSceneIsFull, get
 	<cfif pkSmall>
 	<tr class="#pkRows[pkIndex].rowClass#"><td class="#thisContentClass#" colspan="2"><h4 class="adminBlockHeading">#pkRows[pkIndex].label#</h4> #pkRows[pkIndex].html#</td></tr>
 	<cfelse>
-	<tr valign="middle" height="35" class="#pkRows[pkIndex].rowClass#"><td align="right" valign="middle" class="#thisContentClass#" style="width: 10%"><h4 class="adminBlockHeading">#pkRows[pkIndex].label#</h4></td><td class="#thisContentClass#">#pkRows[pkIndex].html#</td></tr>
+	<tr valign="middle" height="35" class="#pkRows[pkIndex].rowClass#"><td align="right" valign="middle" class="#thisContentClass#" style="width: 15%"><h4 class="adminBlockHeading">#pkRows[pkIndex].label#</h4></td><td class="#thisContentClass#">#pkRows[pkIndex].html#</td></tr>
 	</cfif>
 	</cfoutput>
 </cfloop>
