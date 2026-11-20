@@ -458,18 +458,12 @@
 			</td>
 		  </tr>
 		<cfelse><!---<cfif session.isMobile>--->
-		  <!--- A line above Title, like Description's (owner, 2026-10-17). --->
-		  <tr>
-		  	<td colspan="2" class="<cfoutput>#thisContentClass#</cfoutput>">The name of your post or page, shown as its heading. Its web address is made from it.</td>
-		  </tr>
-		  <tr height="2px">
-		  	<td align="left" valign="top" colspan="2" class="border <cfoutput>#thisContentClass#</cfoutput>"></td>
-		  </tr>
 		  <tr valign="middle" height="35">
 			<td align="right" valign="middle" class="<cfoutput>#thisContentClass#</cfoutput>" style="width: 15%">
 			<h4 class="adminBlockHeading"><label for="post">Title:</label></h4>
 			</td>
 			<td align="left" class="<cfoutput>#thisContentClass#</cfoutput>">
+				<div style="margin-bottom: 6px;">The name of your post or page, shown as its heading. Its web address is made from it.</div>
 				<input type="text" id="title" name="title" value="" class="k-textbox" style="width: <cfif session.isMobile>95<cfelse>66</cfif>%" />
 			</td>
 		  </tr>
@@ -501,17 +495,12 @@
 			</td>
 		  </tr>
 		<cfelse><!---<cfif session.isMobile>--->
-		  <tr>
-		  	<td colspan="2" class="<cfoutput>#thisContentClass#</cfoutput>">A short summary for search engines and social media.</td>
-		  </tr>
-		  <tr height="2px">
-		  	<td align="left" valign="top" colspan="2" class="border <cfoutput>#thisContentClass#</cfoutput>"></td>
-		  </tr>
 		  <tr valign="middle" height="35">
 			<td align="right" valign="middle" class="<cfoutput>#thisContentClass#</cfoutput>" style="width: 15%">
 			<h4 class="adminBlockHeading"><label for="post">Description:</label></h4>
 			</td>
 			<td align="left" class="<cfoutput>#thisContentClass#</cfoutput>">
+				<div style="margin-bottom: 6px;">A short summary for search engines and social media.</div>
 				<textarea id="description" name="description" maxlength="1250" class="k-textbox" style="width: <cfif session.isMobile>95<cfelse>66</cfif>%"></textarea>				
 			</td>
 		  </tr>
@@ -537,17 +526,12 @@
 			</td>
 		  </tr>
 		<cfelse>
-		  <tr class="field-heroImage">
-		  	<td colspan="2" class="<cfoutput>#thisContentClass#</cfoutput>">Makes this collection a cross-link to another site. Leave blank for a normal collection.</td>
-		  </tr>
-		  <tr height="2px" class="field-heroImage">
-		  	<td align="left" valign="top" colspan="2" class="border <cfoutput>#thisContentClass#</cfoutput>"></td>
-		  </tr>
 		  <tr valign="middle" height="35" class="field-heroImage">
 			<td align="right" valign="middle" class="<cfoutput>#thisContentClass#</cfoutput>" style="width: 15%">
 			<h4 class="adminBlockHeading"><label for="externalUrl">External URL (optional):</label></h4>
 			</td>
 			<td align="left" class="<cfoutput>#thisContentClass#</cfoutput>">
+				<div style="margin-bottom: 6px;">Makes this collection a cross-link to another site. Leave blank for a normal collection.</div>
 				<input type="text" id="externalUrl" name="externalUrl" value="" placeholder="https://example.com" class="k-textbox" style="width: 95%" />				
 			</td>
 		  </tr>
