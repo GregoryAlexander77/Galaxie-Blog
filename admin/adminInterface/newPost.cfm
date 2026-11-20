@@ -453,7 +453,7 @@
 		   </tr>
 		   <tr>
 			<td class="<cfoutput>#thisContentClass#</cfoutput>" colspan="2">
-				<input type="text" id="title" name="title" value="" placeholder="The name of your post or page, shown as its heading. Its web address is made from it." class="k-textbox" style="width: <cfif session.isMobile>95<cfelse>66</cfif>%" /> 
+				<input type="text" id="title" name="title" value="" placeholder="The heading of your post or page" class="k-textbox" style="width: <cfif session.isMobile>95<cfelse>66</cfif>%" /> 
 			</td>
 		  </tr>
 		<cfelse><!---<cfif session.isMobile>--->
@@ -462,7 +462,7 @@
 			<h4 class="adminBlockHeading"><label for="post">Title:</label></h4>
 			</td>
 			<td align="left" class="<cfoutput>#thisContentClass#</cfoutput>">
-				<input type="text" id="title" name="title" value="" placeholder="The name of your post or page, shown as its heading. Its web address is made from it." class="k-textbox" style="width: <cfif session.isMobile>95<cfelse>66</cfif>%" />
+				<input type="text" id="title" name="title" value="" placeholder="The heading of your post or page" class="k-textbox" style="width: <cfif session.isMobile>95<cfelse>66</cfif>%" />
 			</td>
 		  </tr>
 		</cfif><!---<cfif session.isMobile>--->

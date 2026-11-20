@@ -1163,7 +1163,7 @@
 	   </tr>
 	   <tr>
 		<td class="<cfoutput>#thisContentClass#</cfoutput>" colspan="2">
-			<input type="text" id="title" name="title" value="<cfoutput>#getPost[1]['Title']#</cfoutput>" placeholder="The name of your post or page, shown as its heading. Its web address is made from it." class="k-textbox" style="width: calc(95% - 80px)" onChange="javascript:checkTitle();" /><button id="changeAlias" class="k-button normalFontWeight" type="button" style="margin-left: 4px;" onClick="createAdminInterfaceWindow(23,<cfoutput>#getPost[1]['PostId']#</cfoutput>)" data-galaxie-tip="The last part of the post's address (its link)">Alias</button>
+			<input type="text" id="title" name="title" value="<cfoutput>#getPost[1]['Title']#</cfoutput>" placeholder="The heading of your post or page" class="k-textbox" style="width: calc(95% - 80px)" onChange="javascript:checkTitle();" /><button id="changeAlias" class="k-button normalFontWeight" type="button" style="margin-left: 4px;" onClick="createAdminInterfaceWindow(23,<cfoutput>#getPost[1]['PostId']#</cfoutput>)" data-galaxie-tip="The last part of the post's address (its link)">Alias</button>
 		</td>
 	  </tr>
 	<cfelse><!---<cfif smallScreen>--->
@@ -1172,7 +1172,7 @@
 		<label for="post">Title:</label>
 		</td>
 		<td align="left" class="<cfoutput>#thisContentClass#</cfoutput>">
-			<input type="text" id="title" name="title" value="<cfoutput>#getPost[1]['Title']#</cfoutput>" placeholder="The name of your post or page, shown as its heading. Its web address is made from it." class="k-textbox" style="width: 66%" onChange="javascript:checkTitle();" /><button id="changeAlias" class="k-button normalFontWeight" type="button" style="margin-left: 4px;" onClick="createAdminInterfaceWindow(23,<cfoutput>#getPost[1]['PostId']#</cfoutput>)" data-galaxie-tip="The last part of the post's address (its link)">Alias</button>
+			<input type="text" id="title" name="title" value="<cfoutput>#getPost[1]['Title']#</cfoutput>" placeholder="The heading of your post or page" class="k-textbox" style="width: 66%" onChange="javascript:checkTitle();" /><button id="changeAlias" class="k-button normalFontWeight" type="button" style="margin-left: 4px;" onClick="createAdminInterfaceWindow(23,<cfoutput>#getPost[1]['PostId']#</cfoutput>)" data-galaxie-tip="The last part of the post's address (its link)">Alias</button>
 		</td>
 	  </tr>
 	</cfif>
