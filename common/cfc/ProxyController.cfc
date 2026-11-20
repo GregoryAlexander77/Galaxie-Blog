@@ -5244,7 +5244,7 @@
 			</cfquery>
 			<cfcatch type="any">
 				<!--- Say so (2026-11-20): it used to do nothing, so the row vanished from the grid even when it was still in the log. --->
-				<cfheader statuscode="500" statustext="The error log entry could not be deleted">
+				<cfheader statuscode="500">
 				<cfreturn "The error log entry could not be deleted: " & cfcatch.message>
 			</cfcatch>
 		</cftry>
@@ -5313,7 +5313,7 @@
 				</cfquery>
 				<cfcatch type="any">
 					<!--- Say so (2026-11-20): it used to do nothing, so the row vanished from the grid even when it was still in the log. --->
-					<cfheader statuscode="500" statustext="The error log entry could not be deleted">
+					<cfheader statuscode="500">
 					<cfreturn "The error log entry could not be deleted: " & cfcatch.message>
 				</cfcatch>
 			</cftry>
