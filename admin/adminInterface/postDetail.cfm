@@ -1318,9 +1318,9 @@
 		</td>
 	  </tr>
 	<cfelse>
-	  <tr valign="top">
+	  <tr valign="middle">
 		<!--- Plain with a colon, like the labels around it; in both Create and Edit Post only Blog post and Page are bold (owner, 2026-11-08). --->
-		<td align="right" valign="top" class="<cfoutput>#thisContentClass#</cfoutput>" style="width: 20%; padding-top: 6px;">
+		<td align="right" valign="middle" class="<cfoutput>#thisContentClass#</cfoutput>" style="width: 20%;">
 			<h4 class="adminBlockHeading"><label id="heroRowLabel"><cfif postSceneIsFull>Scene:<cfelse>Hero:</cfif></label></h4>
 		</td>
 		<td align="left" class="<cfoutput>#thisContentClass#</cfoutput>">
