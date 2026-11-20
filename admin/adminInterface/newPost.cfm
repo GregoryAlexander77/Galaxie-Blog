@@ -374,7 +374,7 @@
 		  </tr>
 		<cfelse><!---<cfif session.isMobile>--->
 		  <tr class="field-dateAuthor">
-			<td align="right" class="<cfoutput>#thisContentClass#</cfoutput>" style="width: 20%"> 
+			<td align="right" class="<cfoutput>#thisContentClass#</cfoutput>" style="width: 15%"> 
 			<h4 class="adminBlockHeading"><label for="post">Date Posted:</label></h4>
 			</td>
 			<td class="<cfoutput>#thisContentClass#</cfoutput>">
@@ -416,7 +416,7 @@
 		  </tr>
 		<cfelse><!---<cfif session.isMobile>--->
 		  <tr valign="middle" height="35" class="field-dateAuthor">
-			<td align="right" valign="middle" class="<cfoutput>#thisContentClass#</cfoutput>" style="width: 20%">
+			<td align="right" valign="middle" class="<cfoutput>#thisContentClass#</cfoutput>" style="width: 15%">
 			<h4 class="adminBlockHeading"><label for="post">Author:</label></h4>
 			</td>
 			<td align="left" class="<cfoutput>#thisContentClass#</cfoutput>">
@@ -466,7 +466,7 @@
 		  	<td align="left" valign="top" colspan="2" class="border <cfoutput>#thisContentClass#</cfoutput>"></td>
 		  </tr>
 		  <tr valign="middle" height="35">
-			<td align="right" valign="middle" class="<cfoutput>#thisContentClass#</cfoutput>" style="width: 20%">
+			<td align="right" valign="middle" class="<cfoutput>#thisContentClass#</cfoutput>" style="width: 15%">
 			<h4 class="adminBlockHeading"><label for="post">Title:</label></h4>
 			</td>
 			<td align="left" class="<cfoutput>#thisContentClass#</cfoutput>">
@@ -508,7 +508,7 @@
 		  	<td align="left" valign="top" colspan="2" class="border <cfoutput>#thisContentClass#</cfoutput>"></td>
 		  </tr>
 		  <tr valign="middle" height="35">
-			<td align="right" valign="middle" class="<cfoutput>#thisContentClass#</cfoutput>" style="width: 20%">
+			<td align="right" valign="middle" class="<cfoutput>#thisContentClass#</cfoutput>" style="width: 15%">
 			<h4 class="adminBlockHeading"><label for="post">Description:</label></h4>
 			</td>
 			<td align="left" class="<cfoutput>#thisContentClass#</cfoutput>">
@@ -544,7 +544,7 @@
 		  	<td align="left" valign="top" colspan="2" class="border <cfoutput>#thisContentClass#</cfoutput>"></td>
 		  </tr>
 		  <tr valign="middle" height="35" class="field-heroImage">
-			<td align="right" valign="middle" class="<cfoutput>#thisContentClass#</cfoutput>" style="width: 20%">
+			<td align="right" valign="middle" class="<cfoutput>#thisContentClass#</cfoutput>" style="width: 15%">
 			<h4 class="adminBlockHeading"><label for="externalUrl">External URL (optional):</label></h4>
 			</td>
 			<td align="left" class="<cfoutput>#thisContentClass#</cfoutput>">
@@ -568,7 +568,7 @@
 		  <!--- Layout ends with its own border, so Next follows it directly (2026-11-09). --->
 	  	  <!-- Form content -->
 		  <tr valign="middle">
-			<td height="25" valign="bottom" align="right" class="<cfoutput>#thisContentClass#</cfoutput>" style="width: 20%">&nbsp;</td>
+			<td height="25" valign="bottom" align="right" class="<cfoutput>#thisContentClass#</cfoutput>" style="width: 15%">&nbsp;</td>
 			<td height="25" valign="bottom" align="left" class="<cfoutput>#thisContentClass#</cfoutput>">
 				<button id="newPostSubmit" name="newPostSubmit" class="k-button k-primary" type="button">Next</button>
 			</td>
