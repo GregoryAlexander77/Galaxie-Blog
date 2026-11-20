@@ -453,8 +453,7 @@
 		   </tr>
 		   <tr>
 			<td class="<cfoutput>#thisContentClass#</cfoutput>" colspan="2">
-				<input type="text" id="title" name="title" value="" class="k-textbox" style="width: <cfif session.isMobile>95<cfelse>66</cfif>%" /> 
-				<div class="k-form-hint">The name of your post or page, shown as its heading. Its web address is made from it.</div>
+				<input type="text" id="title" name="title" value="" placeholder="The name of your post or page, shown as its heading. Its web address is made from it." class="k-textbox" style="width: <cfif session.isMobile>95<cfelse>66</cfif>%" /> 
 			</td>
 		  </tr>
 		<cfelse><!---<cfif session.isMobile>--->
@@ -463,8 +462,7 @@
 			<h4 class="adminBlockHeading"><label for="post">Title:</label></h4>
 			</td>
 			<td align="left" class="<cfoutput>#thisContentClass#</cfoutput>">
-				<div style="margin-bottom: 6px;">The name of your post or page, shown as its heading. Its web address is made from it.</div>
-				<input type="text" id="title" name="title" value="" class="k-textbox" style="width: <cfif session.isMobile>95<cfelse>66</cfif>%" />
+				<input type="text" id="title" name="title" value="" placeholder="The name of your post or page, shown as its heading. Its web address is made from it." class="k-textbox" style="width: <cfif session.isMobile>95<cfelse>66</cfif>%" />
 			</td>
 		  </tr>
 		</cfif><!---<cfif session.isMobile>--->
@@ -490,8 +488,7 @@
 		  </tr>
 		  <tr>
 			<td class="<cfoutput>#thisContentClass#</cfoutput>" colspan="2">
-				<textarea id="description" name="description" maxlength="1250" class="k-textbox" style="width: <cfif session.isMobile>95<cfelse>66</cfif>%"></textarea>
-				<div class="k-form-hint">A short summary for search engines and social media.</div>
+				<textarea id="description" name="description" maxlength="1250" placeholder="A short summary for search engines and social media." class="k-textbox" style="width: <cfif session.isMobile>95<cfelse>66</cfif>%"></textarea>
 			</td>
 		  </tr>
 		<cfelse><!---<cfif session.isMobile>--->
@@ -500,8 +497,7 @@
 			<h4 class="adminBlockHeading"><label for="post">Description:</label></h4>
 			</td>
 			<td align="left" class="<cfoutput>#thisContentClass#</cfoutput>">
-				<div style="margin-bottom: 6px;">A short summary for search engines and social media.</div>
-				<textarea id="description" name="description" maxlength="1250" class="k-textbox" style="width: <cfif session.isMobile>95<cfelse>66</cfif>%"></textarea>				
+				<textarea id="description" name="description" maxlength="1250" placeholder="A short summary for search engines and social media." class="k-textbox" style="width: <cfif session.isMobile>95<cfelse>66</cfif>%"></textarea>				
 			</td>
 		  </tr>
 		</cfif><!---<cfif session.isMobile>--->
