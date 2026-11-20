@@ -1615,7 +1615,7 @@
 						make $('#displayOnRss').is(':checked') always read false and silently turn RSS off on every
 						save made from a phone. --->
 						<input class="k-checkbox" id="displayOnRss" name="displayOnRss" type="checkbox" <cfif displayOnRss>checked</cfif> class="normalFontWeight">
-						<label for="displayOnRss">Include in RSS Feed</label>
+						<label for="displayOnRss">Include in Feed</label>
 					</td>
 					<td width="20%" align="left">
 						<cfsilent>
