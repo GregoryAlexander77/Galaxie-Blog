@@ -1340,18 +1340,55 @@
 	  <tr height="2px">
 		  <td align="left" valign="top" colspan="2" class="border <cfoutput>#thisContentClass#</cfoutput>"></td>
 	  </tr>  
+	<!--- Visibility (owner 2026-11-20): who can read this post lives in its own small window, opened by the Visibility button in
+	the Settings row. Most posts are for everyone, so it stays out of the way; the button shows a lock when a post isn't. The
+	choice is saved with the post, like every other field here (the save reads readAccess and readAccessGroups). --->
+	<cfsilent>
+	<cfset readAccess = structKeyExists(getPost[1], "ReadAccess") ? trim(getPost[1]["ReadAccess"]) : "">
+	<cfset readAccessMembersOn = structKeyExists(application, "members") and application.members.isEnabled()>
+	<!--- Members in a group (step 3): the groups, and the ones this post is limited to. --->
+	<cfset readAccessGroups = structKeyExists(application, "memberGroups") ? application.memberGroups.getGroups() : []>
+	<cfset readAccessGroupIds = structKeyExists(application, "memberGroups") ? application.memberGroups.groupIdsFromAccess(readAccess) : "">
+	<cfset readAccessChoice = len(readAccessGroupIds) ? "groups" : (len(readAccess) ? "members" : "")>
+	</cfsilent>
+	<cfsavecontent variable="readAccessField"><cfoutput>
+		<p style="margin-top: 0;"><label for="readAccess">Who can read this?</label></p>
+		<select id="readAccess" style="width: 95%">
+			<option value=""<cfif readAccessChoice eq ""> selected</cfif>>Everyone</option>
+			<option value="members"<cfif readAccessChoice eq "members"> selected</cfif>>Signed-in members</option>
+			<option value="groups"<cfif readAccessChoice eq "groups"> selected</cfif>>Members in a group</option>
+		</select>
+		<div id="readAccessGroupsRow" style="margin-top: 8px;<cfif readAccessChoice neq "groups"> display: none;</cfif>">
+			<cfif arrayLen(readAccessGroups)>
+			<select id="readAccessGroups" multiple="multiple" style="width: 95%" data-placeholder="Pick one or more groups">
+				<cfloop array="#readAccessGroups#" index="readAccessGroup">
+				<option value="#readAccessGroup.groupId#"<cfif listFind(readAccessGroupIds, readAccessGroup.groupId)> selected</cfif>>#encodeForHtml(readAccessGroup.name)#</option>
+				</cfloop>
+			</select>
+			<div class="k-form-hint" style="display: block;">Signed-in members in any of these groups can read it. Saved with no group picked, it's for all signed-in members.</div>
+			<cfelse>
+			<div class="k-form-hint" style="display: block;">There are no groups yet. Make one in <a href="javascript:createAdminInterfaceWindow(132);">Member Groups</a>, then come back.</div>
+			</cfif>
+		</div>
+		<div class="k-form-hint" style="display: block;">Visitors who can't read it see the opening, up to the more break (or the first two paragraphs), and a card asking them to sign in. The rest is never sent to their browser.</div>
+		<cfif not readAccessMembersOn><div class="k-form-hint" style="display: block;">Member accounts are off, so only you and the other admin users could read it. Turn them on in <a href="javascript:createAdminInterfaceWindow(38, 'memberAccounts');">Blog Options</a>.</div></cfif>
+		<p style="margin-bottom: 0;"><button type="button" class="k-button k-primary" onclick="$('##readAccessWindow').data('kendoWindow').close();">Done</button></p>
+	</cfoutput></cfsavecontent>
+	<cfset visibilityTip = "Who can read this post: everyone, signed-in members, or members in some groups">
+	<cfsavecontent variable="visibilityButton"><cfoutput><button id="visibilityButton" class="k-button normalFontWeight" type="button" style="width: 125px" onClick="openVisibilityWindow();" data-galaxie-tip="#visibilityTip#" aria-label="Visibility. #visibilityTip#"><i class="fas fa-lock galaxieVisibilityLock"<cfif readAccessChoice eq ""> style="display: none;"</cfif>></i> Visibility</button><div id="readAccessWindow" style="display: none;">#readAccessField#</div></cfoutput></cfsavecontent>
 	<!-- Form content -->
 	<cfif smallScreen>
 	  <tr valign="middle">
 		<td class="<cfoutput>#thisContentClass#</cfoutput>" colspan="2">
 			<i class="far fa-edit"></i> 
-			<label for="post">CSS and Scripts:</label>
+			<label for="post">Settings:</label>
 		</td>
 	   </tr>
 	   <tr>
 		<td class="<cfoutput>#thisContentClass#</cfoutput>" colspan="2">
-			<button id="jsonLd" class="k-button normalFontWeight" type="button" style="width: 175px" onClick="createAdminInterfaceWindow(46,<cfoutput>#getPost[1]['PostId']#</cfoutput>)">CSS</button>
-			<button id="changeAlias" class="k-button normalFontWeight" type="button" style="width: 175px" onClick="createAdminInterfaceWindow(47,<cfoutput>#getPost[1]['PostId']#</cfoutput>)">JavaScript</button>
+			<button id="jsonLd" class="k-button normalFontWeight" type="button" style="width: 175px" onClick="createAdminInterfaceWindow(46,<cfoutput>#getPost[1]['PostId']#</cfoutput>)" data-galaxie-tip="CSS for this post only">CSS</button>
+			<button id="changeAlias" class="k-button normalFontWeight" type="button" style="width: 175px" onClick="createAdminInterfaceWindow(47,<cfoutput>#getPost[1]['PostId']#</cfoutput>)" data-galaxie-tip="JavaScript for this post only">JavaScript</button>
+			<cfoutput>#replace(visibilityButton, "width: 125px", "width: 175px")#</cfoutput>
 			<!--- Scene and Hero text moved into the Hero editor's ribbon and menus (2026-10-20). --->
 		</td>
 	  </tr>
@@ -1359,30 +1396,66 @@
 	  <tr valign="middle" height="35">
 		<td align="right" valign="middle" class="<cfoutput>#thisContentClass#</cfoutput>" style="width: 10%">
 			<i class="far fa-edit"></i> 
-			<label for="post">CSS and Scripts:</label>
+			<label for="post">Settings:</label>
 		</td>
 		<td align="center" class="<cfoutput>#thisContentClass#</cfoutput>">
 			<!--- Inner table --->
 			<table align="center" class="<cfoutput>#thisContentClass#</cfoutput>" width="100%" cellpadding="5" cellspacing="0">
 				<tr>
 					<td width="20%">
-						<button id="changeAlias" class="k-button normalFontWeight" type="button" style="width: 165px" onClick="createAdminInterfaceWindow(23,<cfoutput>#getPost[1]['PostId']#</cfoutput>)">Alias</button>
+						<button id="changeAlias" class="k-button normalFontWeight" type="button" style="width: 165px" onClick="createAdminInterfaceWindow(23,<cfoutput>#getPost[1]['PostId']#</cfoutput>)" data-galaxie-tip="The last part of the post's address (its link)">Alias</button>
 					</td>
 					<td width="20%">
-						<button id="postHeader" class="k-button normalFontWeight" type="button" style="width: 165px" onClick="createAdminInterfaceWindow(42,<cfoutput>#getPost[1]['PostId']#</cfoutput>)">Post Header</button>
+						<button id="postHeader" class="k-button normalFontWeight" type="button" style="width: 165px" onClick="createAdminInterfaceWindow(42,<cfoutput>#getPost[1]['PostId']#</cfoutput>)" data-galaxie-tip="Optional code for this post: scripts, styles, includes and Galaxie Blog directives">Post Header</button>
 					</td>
 					<!--- Scene and Hero text moved into the Hero editor's ribbon and menus (2026-10-20). --->
 					<td width="20%">
-						<button id="cssButton" class="k-button normalFontWeight" type="button" style="width: 125px" onClick="createAdminInterfaceWindow(46,<cfoutput>#getPost[1]['PostId']#</cfoutput>)">CSS</button>
+						<button id="cssButton" class="k-button normalFontWeight" type="button" style="width: 125px" onClick="createAdminInterfaceWindow(46,<cfoutput>#getPost[1]['PostId']#</cfoutput>)" data-galaxie-tip="CSS for this post only">CSS</button>
 					</td>
 					<td width="20%">
-						<button id="javascriptButton" class="k-button normalFontWeight" type="button" style="width: 125px" onClick="createAdminInterfaceWindow(47,<cfoutput>#getPost[1]['PostId']#</cfoutput>)">JavaScript</button>
+						<button id="javascriptButton" class="k-button normalFontWeight" type="button" style="width: 125px" onClick="createAdminInterfaceWindow(47,<cfoutput>#getPost[1]['PostId']#</cfoutput>)" data-galaxie-tip="JavaScript for this post only">JavaScript</button>
+					</td>
+					<td width="20%">
+						<cfoutput>#visibilityButton#</cfoutput>
 					</td>
 				</tr>
 			</table>
 		</td>
 	  </tr>
 	</cfif>
+	<script>
+		// Visibility window (owner 2026-11-20). Kendo moves a window to the end of the page, so one left over from an earlier
+		// Edit Post is destroyed first; otherwise its readAccess field would be the one the save reads.
+		$(".k-window-content#readAccessWindow").each(function () { var w = $(this).data("kendoWindow"); if (w) { w.destroy(); } });
+		$("#readAccess").kendoDropDownList({ change: function () { $("#readAccessGroupsRow").toggle(this.value() === "groups"); } });
+		if ($("#readAccessGroups").length) { $("#readAccessGroups").kendoMultiSelect({ autoClose: false }); }
+		$("#readAccessWindow").kendoWindow({
+			title: "Visibility", modal: true, visible: false, resizable: false, actions: ["Close"],
+			width: <cfif smallScreen>"90%"<cfelse>"520px"</cfif>,
+			close: function () { $(".galaxieVisibilityLock").toggle(($("#readAccess").val() || "") !== ""); }
+		});
+		function openVisibilityWindow() { $("#readAccessWindow").data("kendoWindow").center().open(); }
+
+		// Hover tips on the buttons, the same look as the editor's toolbar tips.
+		$(document).off(".galaxieTip").on("mouseenter.galaxieTip", "[data-galaxie-tip]", function () {
+			var btn = $(this);
+			clearTimeout(window.galaxieTipTimer);
+			window.galaxieTipTimer = setTimeout(function () {
+				$(".galaxieTip").remove();
+				var tip = $('<div class="galaxieTip" role="tooltip"></div>').text(btn.attr("data-galaxie-tip")).appendTo("body");
+				var o = btn.offset();
+				var left = Math.max(4, Math.min(o.left + btn.outerWidth() / 2 - tip.outerWidth() / 2, $(window).width() - tip.outerWidth() - 4));
+				tip.css({ top: o.top + btn.outerHeight() + 6, left: left });
+			}, 300);
+		}).on("mouseleave.galaxieTip click.galaxieTip", "[data-galaxie-tip]", function () {
+			clearTimeout(window.galaxieTipTimer);
+			$(".galaxieTip").remove();
+		});
+	</script>
+	<style>
+		.galaxieTip { position: absolute; z-index: 2147483000; max-width: 280px; background-color: #222f3e; border-radius: 3px; box-shadow: 0 2px 4px rgba(34,47,62,.3); color: rgba(255,255,255,.75); font-size: 14px; font-weight: 400; line-height: 1.3; padding: 4px 8px; pointer-events: none; }
+		.galaxieVisibilityLock { margin-right: 4px; }
+	</style>
 	<!-- Form content -->
 	<!-- ****************************************** TinyMce Editor ****************************************** -->
 	<cfif smallScreen>
@@ -1581,61 +1654,7 @@
 			</table>
 		</td>
 	  </tr>			
-	<!--- Who can read this (2026-11-19, owner, members-only step 1): everyone, or signed-in members. Visitors who can't read it see the
-	opening and a card asking them to sign in (Renderer.cfc renderMembersOnlyCard). Posts and pages. --->
-	<cfsilent>
-	<cfset readAccess = structKeyExists(getPost[1], "ReadAccess") ? trim(getPost[1]["ReadAccess"]) : "">
-	<cfset readAccessMembersOn = structKeyExists(application, "members") and application.members.isEnabled()>
-	<!--- Members in a group (step 3): the groups, and the ones this post is limited to. --->
-	<cfset readAccessGroups = structKeyExists(application, "memberGroups") ? application.memberGroups.getGroups() : []>
-	<cfset readAccessGroupIds = structKeyExists(application, "memberGroups") ? application.memberGroups.groupIdsFromAccess(readAccess) : "">
-	<cfset readAccessChoice = len(readAccessGroupIds) ? "groups" : (len(readAccess) ? "members" : "")>
-	</cfsilent>
-	<tr height="2px">
-		<td align="left" valign="top" colspan="<cfoutput>#thisColSpan#</cfoutput>" class="<cfoutput>#thisContentClass#</cfoutput>"></td>
-	</tr>
-	<cfsilent><cfset thisContentClass = HtmlUtilsObj.getKendoClass(thisContentClass)></cfsilent>
-	<tr height="2px">
-		<td align="left" valign="top" colspan="2" class="border <cfoutput>#thisContentClass#</cfoutput>"></td>
-	</tr>
-	<cfsavecontent variable="readAccessField"><cfoutput>
-		<select id="readAccess" style="width: 95%">
-			<option value=""<cfif readAccessChoice eq ""> selected</cfif>>Everyone</option>
-			<option value="members"<cfif readAccessChoice eq "members"> selected</cfif>>Signed-in members</option>
-			<option value="groups"<cfif readAccessChoice eq "groups"> selected</cfif>>Members in a group</option>
-		</select>
-		<div id="readAccessGroupsRow" style="margin-top: 8px;<cfif readAccessChoice neq "groups"> display: none;</cfif>">
-			<cfif arrayLen(readAccessGroups)>
-			<select id="readAccessGroups" multiple="multiple" style="width: 95%" data-placeholder="Pick one or more groups">
-				<cfloop array="#readAccessGroups#" index="readAccessGroup">
-				<option value="#readAccessGroup.groupId#"<cfif listFind(readAccessGroupIds, readAccessGroup.groupId)> selected</cfif>>#encodeForHtml(readAccessGroup.name)#</option>
-				</cfloop>
-			</select>
-			<div class="k-form-hint" style="display: block;">Signed-in members in any of these groups can read it. Saved with no group picked, it's for all signed-in members.</div>
-			<cfelse>
-			<div class="k-form-hint" style="display: block;">There are no groups yet. Make one in <a href="javascript:createAdminInterfaceWindow(132);">Member Groups</a>, then come back.</div>
-			</cfif>
-		</div>
-		<div class="k-form-hint" style="display: block;">Visitors who can't read it see the opening, up to the more break (or the first two paragraphs), and a card asking them to sign in. The rest is never sent to their browser.</div>
-		<cfif not readAccessMembersOn><div class="k-form-hint" style="display: block;">Member accounts are off, so only you and the other admin users could read it. Turn them on in <a href="javascript:createAdminInterfaceWindow(38, 'memberAccounts');">Blog Options</a>.</div></cfif>
-		<script>
-			$("##readAccess").kendoDropDownList({ change: function () { $("##readAccessGroupsRow").toggle(this.value() === "groups"); } });
-			if ($("##readAccessGroups").length) { $("##readAccessGroups").kendoMultiSelect({ autoClose: false }); }
-		</script>
-	</cfoutput></cfsavecontent>
-	<cfif smallScreen>
-	  <tr valign="middle">
-		<td class="<cfoutput>#thisContentClass#</cfoutput>" colspan="2"><label for="readAccess">Who can read this:</label></td>
-	  </tr>
-	  <tr>
-		<td class="<cfoutput>#thisContentClass#</cfoutput>" colspan="2"><cfoutput>#readAccessField#</cfoutput></td>
-	  </tr>
-	<cfelse>
-	  <tr valign="middle" height="35">
-		<td align="right" valign="middle" class="<cfoutput>#thisContentClass#</cfoutput>" style="width: 10%"><label for="readAccess">Who can read this:</label></td>
-		<td align="left" class="<cfoutput>#thisContentClass#</cfoutput>"><cfoutput>#readAccessField#</cfoutput></td>
-	  </tr>
-	</cfif>
+	<!--- Who can read this moved into the Visibility window (button in the Settings row above the editor, owner 2026-11-20). --->
 	<!--- Border + Categories together (Post only) - a Page uses Page Collections exclusively, not both, to avoid reintroducing the tangled category-based membership the redesign replaced. --->
 	<cfif not getPost[1]['IsPage']>
 	  <!-- Border -->
