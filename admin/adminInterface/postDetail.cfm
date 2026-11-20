@@ -1163,7 +1163,7 @@
 	   </tr>
 	   <tr>
 		<td class="<cfoutput>#thisContentClass#</cfoutput>" colspan="2">
-			<input type="text" id="title" name="title" value="<cfoutput>#getPost[1]['Title']#</cfoutput>" placeholder="The heading of your post or page" class="k-textbox" style="width: calc(95% - 80px)" onChange="javascript:checkTitle();" /><button id="changeAlias" class="k-button normalFontWeight" type="button" style="margin-left: 4px;" onClick="createAdminInterfaceWindow(23,<cfoutput>#getPost[1]['PostId']#</cfoutput>)" data-galaxie-tip="The last part of the post's address (its link)">Alias</button>
+			<input type="text" id="title" name="title" value="<cfoutput>#getPost[1]['Title']#</cfoutput>" placeholder="The heading of your post or page" class="k-textbox" style="width: calc(95% - 80px)" onChange="javascript:checkTitle();" /><button id="changeAlias" class="k-button normalFontWeight" type="button" style="margin-left: 4px;" onClick="createAdminInterfaceWindow(23,<cfoutput>#getPost[1]['PostId']#</cfoutput>)" title="The last part of the post's address (its link)">Alias</button>
 		</td>
 	  </tr>
 	<cfelse><!---<cfif smallScreen>--->
@@ -1172,7 +1172,7 @@
 		<label for="post">Title:</label>
 		</td>
 		<td align="left" class="<cfoutput>#thisContentClass#</cfoutput>">
-			<input type="text" id="title" name="title" value="<cfoutput>#getPost[1]['Title']#</cfoutput>" placeholder="The heading of your post or page" class="k-textbox" style="width: 66%" onChange="javascript:checkTitle();" /><button id="changeAlias" class="k-button normalFontWeight" type="button" style="margin-left: 4px;" onClick="createAdminInterfaceWindow(23,<cfoutput>#getPost[1]['PostId']#</cfoutput>)" data-galaxie-tip="The last part of the post's address (its link)">Alias</button>
+			<input type="text" id="title" name="title" value="<cfoutput>#getPost[1]['Title']#</cfoutput>" placeholder="The heading of your post or page" class="k-textbox" style="width: 66%" onChange="javascript:checkTitle();" /><button id="changeAlias" class="k-button normalFontWeight" type="button" style="margin-left: 4px;" onClick="createAdminInterfaceWindow(23,<cfoutput>#getPost[1]['PostId']#</cfoutput>)" title="The last part of the post's address (its link)">Alias</button>
 		</td>
 	  </tr>
 	</cfif>
@@ -1370,7 +1370,7 @@
 	<!--- The button (owner 2026-11-20): plain when everyone can read the post; a closed lock and an amber dot in its corner when
 	not. The tip says the current setting, so it never depends on the color alone. --->
 	<cfset visibilityTip = readAccessChoice eq "" ? "Everyone can read this post" : (readAccessChoice eq "members" ? "Only signed-in members can read this" : "Only members in some groups can read this")>
-	<cfsavecontent variable="visibilityButton"><cfoutput><button id="visibilityButton" class="k-button normalFontWeight" type="button" style="width: 125px; position: relative; overflow: visible;" onClick="openVisibilityWindow();" data-galaxie-tip="#visibilityTip#" aria-label="Visibility. #visibilityTip#"><i class="fas fa-lock galaxieVisibilityLock"<cfif readAccessChoice eq ""> style="display: none;"</cfif>></i>Visibility<span class="galaxieVisibilityDot" aria-hidden="true"<cfif readAccessChoice eq ""> style="display: none;"</cfif>></span></button><div id="readAccessWindow" style="display: none;">#readAccessField#</div></cfoutput></cfsavecontent>
+	<cfsavecontent variable="visibilityButton"><cfoutput><button id="visibilityButton" class="k-button normalFontWeight" type="button" style="width: 125px; position: relative; overflow: visible;" onClick="openVisibilityWindow();" title="#visibilityTip#" aria-label="Visibility. #visibilityTip#"><i class="fas fa-lock galaxieVisibilityLock"<cfif readAccessChoice eq ""> style="display: none;"</cfif>></i>Visibility<span class="galaxieVisibilityDot" aria-hidden="true"<cfif readAccessChoice eq ""> style="display: none;"</cfif>></span></button><div id="readAccessWindow" style="display: none;">#readAccessField#</div></cfoutput></cfsavecontent>
 	<!-- Form content -->
 	<cfif smallScreen>
 	  <tr valign="middle">
@@ -1381,9 +1381,9 @@
 	   </tr>
 	   <tr>
 		<td class="<cfoutput>#thisContentClass#</cfoutput>" colspan="2">
-			<button id="jsonLd" class="k-button normalFontWeight" type="button" style="width: 175px" onClick="createAdminInterfaceWindow(46,<cfoutput>#getPost[1]['PostId']#</cfoutput>)" data-galaxie-tip="CSS for this post only">CSS</button>
-			<button id="changeAlias" class="k-button normalFontWeight" type="button" style="width: 175px" onClick="createAdminInterfaceWindow(47,<cfoutput>#getPost[1]['PostId']#</cfoutput>)" data-galaxie-tip="JavaScript for this post only">JavaScript</button>
-			<button id="jsonLdTop" class="k-button normalFontWeight" type="button" style="width: 175px" onClick="createAdminInterfaceWindow(15,<cfoutput>#getPost[1]['PostId']#</cfoutput>)" data-galaxie-tip="Structured data that helps search engines understand this post">JSON-LD (SEO)</button>
+			<button id="jsonLd" class="k-button normalFontWeight" type="button" style="width: 175px" onClick="createAdminInterfaceWindow(46,<cfoutput>#getPost[1]['PostId']#</cfoutput>)" title="CSS for this post only">CSS</button>
+			<button id="changeAlias" class="k-button normalFontWeight" type="button" style="width: 175px" onClick="createAdminInterfaceWindow(47,<cfoutput>#getPost[1]['PostId']#</cfoutput>)" title="JavaScript for this post only">JavaScript</button>
+			<button id="jsonLdTop" class="k-button normalFontWeight" type="button" style="width: 175px" onClick="createAdminInterfaceWindow(15,<cfoutput>#getPost[1]['PostId']#</cfoutput>)" title="Structured data that helps search engines understand this post">JSON-LD (SEO)</button>
 			<!--- Scene and Hero text moved into the Hero editor's ribbon and menus (2026-10-20). --->
 		</td>
 	  </tr>
@@ -1398,17 +1398,17 @@
 			<table align="center" class="<cfoutput>#thisContentClass#</cfoutput>" width="100%" cellpadding="5" cellspacing="0">
 				<tr>
 					<td width="20%">
-						<button id="postHeader" class="k-button normalFontWeight" type="button" style="width: 165px" onClick="createAdminInterfaceWindow(42,<cfoutput>#getPost[1]['PostId']#</cfoutput>)" data-galaxie-tip="Optional code for this post: scripts, styles, includes and Galaxie Blog directives">Post Header</button>
+						<button id="postHeader" class="k-button normalFontWeight" type="button" style="width: 165px" onClick="createAdminInterfaceWindow(42,<cfoutput>#getPost[1]['PostId']#</cfoutput>)" title="Optional code for this post: scripts, styles, includes and Galaxie Blog directives">Post Header</button>
 					</td>
 					<!--- Scene and Hero text moved into the Hero editor's ribbon and menus (2026-10-20). --->
 					<td width="20%">
-						<button id="cssButton" class="k-button normalFontWeight" type="button" style="width: 125px" onClick="createAdminInterfaceWindow(46,<cfoutput>#getPost[1]['PostId']#</cfoutput>)" data-galaxie-tip="CSS for this post only">CSS</button>
+						<button id="cssButton" class="k-button normalFontWeight" type="button" style="width: 125px" onClick="createAdminInterfaceWindow(46,<cfoutput>#getPost[1]['PostId']#</cfoutput>)" title="CSS for this post only">CSS</button>
 					</td>
 					<td width="20%">
-						<button id="javascriptButton" class="k-button normalFontWeight" type="button" style="width: 125px" onClick="createAdminInterfaceWindow(47,<cfoutput>#getPost[1]['PostId']#</cfoutput>)" data-galaxie-tip="JavaScript for this post only">JavaScript</button>
+						<button id="javascriptButton" class="k-button normalFontWeight" type="button" style="width: 125px" onClick="createAdminInterfaceWindow(47,<cfoutput>#getPost[1]['PostId']#</cfoutput>)" title="JavaScript for this post only">JavaScript</button>
 					</td>
 					<td width="20%">
-						<button id="jsonLd" class="k-button normalFontWeight" type="button" style="width: 165px" onClick="createAdminInterfaceWindow(15,<cfoutput>#getPost[1]['PostId']#</cfoutput>)" data-galaxie-tip="Structured data that helps search engines understand this post">JSON-LD (SEO)</button>
+						<button id="jsonLd" class="k-button normalFontWeight" type="button" style="width: 165px" onClick="createAdminInterfaceWindow(15,<cfoutput>#getPost[1]['PostId']#</cfoutput>)" title="Structured data that helps search engines understand this post">JSON-LD (SEO)</button>
 					</td>
 				</tr>
 			</table>
@@ -1442,7 +1442,7 @@
 			var restricted = access !== '';
 			var tip = !restricted ? "Everyone can read this post" : (access === "members" ? "Only signed-in members can read this" : "Only members in some groups can read this");
 			$(".galaxieVisibilityLock, .galaxieVisibilityDot").toggle(restricted);
-			$("#visibilityButton").attr("data-galaxie-tip", tip).attr("aria-label", "Visibility. " + tip);
+			$("#visibilityButton").attr("title", tip).attr("aria-label", "Visibility. " + tip);
 		}
 		// Submit saves who can read it right away (owner 2026-11-20), like the CSS and JavaScript windows. Submitting the
 		// post sends the same value again, so the two never disagree.
@@ -1473,24 +1473,8 @@
 			});
 		}
 
-		// Hover tips on the buttons, the same look as the editor's toolbar tips.
-		$(document).off(".galaxieTip").on("mouseenter.galaxieTip", "[data-galaxie-tip]", function () {
-			var btn = $(this);
-			clearTimeout(window.galaxieTipTimer);
-			window.galaxieTipTimer = setTimeout(function () {
-				$(".galaxieTip").remove();
-				var tip = $('<div class="galaxieTip" role="tooltip"></div>').text(btn.attr("data-galaxie-tip")).appendTo("body");
-				var o = btn.offset();
-				var left = Math.max(4, Math.min(o.left + btn.outerWidth() / 2 - tip.outerWidth() / 2, $(window).width() - tip.outerWidth() - 4));
-				tip.css({ top: o.top + btn.outerHeight() + 6, left: left });
-			}, 300);
-		}).on("mouseleave.galaxieTip click.galaxieTip", "[data-galaxie-tip]", function () {
-			clearTimeout(window.galaxieTipTimer);
-			$(".galaxieTip").remove();
-		});
 	</script>
 	<style>
-		.galaxieTip { position: absolute; z-index: 2147483000; max-width: 280px; background-color: #222f3e; border-radius: 3px; box-shadow: 0 2px 4px rgba(34,47,62,.3); color: rgba(255,255,255,.75); font-size: 14px; font-weight: 400; line-height: 1.3; padding: 4px 8px; pointer-events: none; }
 		.galaxieVisibilityLock { margin-right: 7px; }
 		.galaxieVisibilityDot { position: absolute; top: -5px; right: -5px; width: 12px; height: 12px; border-radius: 50%; background-color: #f0a020; border: 2px solid #ffffff; box-shadow: 0 0 0 1px rgba(0,0,0,.2); pointer-events: none; }
 	</style>
