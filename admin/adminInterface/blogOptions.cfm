@@ -515,7 +515,7 @@
 					<option value="#errorHour#"<cfif errorHour eq errorDigestHourValue> selected</cfif>>#timeFormat(createTime(errorHour, 0, 0), "h tt")#</option>
 				</cfloop>
 			</select>
-			<button type="button" class="k-button" id="sendErrorSummaryNow" style="margin-left: 8px;">Send a summary now</button>
+			<button type="button" class="k-button" id="sendErrorSummaryNow" style="margin-left: 8px;" title="Email the errors from the last 24 hours now">Send a summary now</button>
 		</div>
 		<script>
 			$("##errorEmailMode").kendoDropDownList({
@@ -633,7 +633,7 @@
 				<span class="k-form-hint">Sends your site's name and address, the Galaxie version, ColdFusion or Lucee, and the database. It helps decide what to work on next. Nothing else is sent.</span></p>
 				<p><label><input type="checkbox" class="k-checkbox" id="optionsAddToCfblogs"> <b>Add my blog to cfblogs.org</b></label><br>
 				<span class="k-form-hint">Also sends your blog's feed address and the Blog Email Address from <a href="javascript:createAdminInterfaceWindow(39);">Blog Settings</a>, so the author can add it and let you know.</span></p>
-				<p><button type="button" class="k-button" id="optionsSendHello">Send</button></p>
+				<p><button type="button" class="k-button" id="optionsSendHello" title="Send what you checked above to Galaxie Blog's author">Send</button></p>
 				<p id="optionsHelloStatus"><cfoutput><cfif len(helloSentOn) and isDate(helloSentOn)>Sent on #dateFormat(helloSentOn, "mmmm d, yyyy")#<cfif len(cfblogsSentOn) and isDate(cfblogsSentOn)>, with the request to be added to cfblogs.org</cfif>.<cfelse>Not sent yet.</cfif></cfoutput></p>
 			</td>
 		  </tr>
@@ -1122,14 +1122,14 @@
 				<!--- Only meaningful once No-Image Fallback is actually set to Pool - shown/hidden by the dropdown's
 				own change handler above, matching its initial state here so there's no flash of the wrong state on load. --->
 				<div id="manageHeroImagePoolWrapper" style="margin-top: 8px;<cfif noImageFallbackMode neq 'pool'> display: none;</cfif>">
-					<button type="button" class="k-button k-primary" onclick="createAdminInterfaceWindow(73)" ontouchend="createAdminInterfaceWindow(73)">Manage Hero Image Pool</button>
+					<button type="button" class="k-button k-primary" onclick="createAdminInterfaceWindow(73)" ontouchend="createAdminInterfaceWindow(73)" title="Pick the photos used for posts without a picture">Manage Hero Image Pool</button>
 				</div>
 				<!--- Same shown-once-relevant pattern as the pool button above, just for 'animation'. Sets
 				window.currentEnclosureEntityType='blogOption' right before opening window 79 so
 				heroAnimationEditor.cfm/saveBlogOptionAnimation save the SITE-WIDE default (BlogOption.AnimationEffect/AnimationOptions),
 				not a per-post override - see heroAnimationEditor.cfm's own file-header comment on the two contexts. --->
 				<div id="configureAnimationDefaultsWrapper" style="margin-top: 8px;<cfif noImageFallbackMode neq 'animation'> display: none;</cfif>">
-					<button type="button" class="k-button k-primary" onclick="window.currentEnclosureEntityType='blogOption';createAdminInterfaceWindow(79,<cfoutput>#blogOptionId#</cfoutput>);" ontouchend="window.currentEnclosureEntityType='blogOption';createAdminInterfaceWindow(79,<cfoutput>#blogOptionId#</cfoutput>);">Configure Animation Defaults</button>
+					<button type="button" class="k-button k-primary" onclick="window.currentEnclosureEntityType='blogOption';createAdminInterfaceWindow(79,<cfoutput>#blogOptionId#</cfoutput>);" ontouchend="window.currentEnclosureEntityType='blogOption';createAdminInterfaceWindow(79,<cfoutput>#blogOptionId#</cfoutput>);" title="Set the moving background for posts without a picture">Configure Animation Defaults</button>
 				</div>
 			</td>
 		  </tr>
@@ -1163,14 +1163,14 @@
 				<!--- Only meaningful once No-Image Fallback is actually set to Pool - shown/hidden by the dropdown's
 				own change handler above, matching its initial state here so there's no flash of the wrong state on load. --->
 				<div id="manageHeroImagePoolWrapper" style="margin-top: 8px;<cfif noImageFallbackMode neq 'pool'> display: none;</cfif>">
-					<button type="button" class="k-button k-primary" onclick="createAdminInterfaceWindow(73)" ontouchend="createAdminInterfaceWindow(73)">Manage Hero Image Pool</button>
+					<button type="button" class="k-button k-primary" onclick="createAdminInterfaceWindow(73)" ontouchend="createAdminInterfaceWindow(73)" title="Pick the photos used for posts without a picture">Manage Hero Image Pool</button>
 				</div>
 				<!--- Same shown-once-relevant pattern as the pool button above, just for 'animation'. Sets
 				window.currentEnclosureEntityType='blogOption' right before opening window 79 so
 				heroAnimationEditor.cfm/saveBlogOptionAnimation save the SITE-WIDE default (BlogOption.AnimationEffect/AnimationOptions),
 				not a per-post override - see heroAnimationEditor.cfm's own file-header comment on the two contexts. --->
 				<div id="configureAnimationDefaultsWrapper" style="margin-top: 8px;<cfif noImageFallbackMode neq 'animation'> display: none;</cfif>">
-					<button type="button" class="k-button k-primary" onclick="window.currentEnclosureEntityType='blogOption';createAdminInterfaceWindow(79,<cfoutput>#blogOptionId#</cfoutput>);" ontouchend="window.currentEnclosureEntityType='blogOption';createAdminInterfaceWindow(79,<cfoutput>#blogOptionId#</cfoutput>);">Configure Animation Defaults</button>
+					<button type="button" class="k-button k-primary" onclick="window.currentEnclosureEntityType='blogOption';createAdminInterfaceWindow(79,<cfoutput>#blogOptionId#</cfoutput>);" ontouchend="window.currentEnclosureEntityType='blogOption';createAdminInterfaceWindow(79,<cfoutput>#blogOptionId#</cfoutput>);" title="Set the moving background for posts without a picture">Configure Animation Defaults</button>
 				</div>
 			</td>
 		  </tr>
@@ -1193,9 +1193,9 @@
 				<div class="k-form-hint" style="display: block;">Each post keeps its own colors and shape. Mixed changes the picture of some posts that use one now.</div>
 				<div class="fallbackArtChoices" data-field="fallbackArtMotion" role="radiogroup" aria-label="Motion" style="margin-top: 8px;">
 					<button type="button" class="k-button normalFontWeight" data-value=""><i class="fontAwesomeIcon fas fa-pause"></i>Still</button>
-					<button type="button" class="k-button normalFontWeight" data-value="drift"><i class="fontAwesomeIcon fas fa-wind"></i>Slow drift</button>
-					<button type="button" class="k-button normalFontWeight" data-value="shift"><i class="fontAwesomeIcon fas fa-palette"></i>Color shift</button>
-					<button type="button" class="k-button normalFontWeight" data-value="breathe"><i class="fontAwesomeIcon fas fa-lungs"></i>Breathe</button>
+					<button type="button" class="k-button normalFontWeight" data-value="drift" title="The colors slowly wander"><i class="fontAwesomeIcon fas fa-wind"></i>Slow drift</button>
+					<button type="button" class="k-button normalFontWeight" data-value="shift" title="The colors slowly change"><i class="fontAwesomeIcon fas fa-palette"></i>Color shift</button>
+					<button type="button" class="k-button normalFontWeight" data-value="breathe" title="The picture gently grows and shrinks"><i class="fontAwesomeIcon fas fa-lungs"></i>Breathe</button>
 				</div>
 				<div class="fallbackArtChoices" id="fallbackArtSpeedRow" data-field="fallbackArtSpeed" role="radiogroup" aria-label="Speed" style="margin-top: 6px;<cfif not len(fallbackArtMotion)> display: none;</cfif>">
 					<button type="button" class="k-button normalFontWeight" data-value="slow"><i class="fontAwesomeIcon fas fa-feather"></i>Slow</button>
@@ -1497,7 +1497,7 @@
 		  <tr>
 			<td class="#blockClass#" align="right"></td>
 			<td class="#blockClass#">
-				<button type="button" class="k-button stripeKeyTest" data-mode="#paymentMode#">Test the #lCase(paymentMode)# keys</button> <span class="k-form-hint">Checks the keys and the webhook with Stripe. Nothing is changed.</span>
+				<button type="button" class="k-button stripeKeyTest" data-mode="#paymentMode#" title="Ask Stripe whether the keys and webhook above work">Test the #lCase(paymentMode)# keys</button> <span class="k-form-hint">Checks the keys and the webhook with Stripe. Nothing is changed.</span>
 				<div id="stripe#paymentMode#TestResult"></div>
 			</td>
 		  </tr>

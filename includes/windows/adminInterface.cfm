@@ -11,7 +11,7 @@
 	<cfset invitedUserMatch = ormExecuteQuery("SELECT u.UserId FROM Users u WHERE u.UserName = :userName AND u.Password = :inviteKey AND u.Active = :active", { userName = trim(URL.optArgs), inviteKey = trim(URL.otherArgs1), active = true })>
 	<cfset adminWindowAllowed = arrayLen(invitedUserMatch) gt 0>
 </cfif>
-<cfif adminWindowAllowed and listFind("38,39", URL.adminInterfaceId) and not (structKeyExists(session, "capabilityList") and listFindNoCase(session.capabilityList, "EditServerSetting"))>
+<cfif adminWindowAllowed and listFind("38,39,40", URL.adminInterfaceId) and not (structKeyExists(session, "capabilityList") and listFindNoCase(session.capabilityList, "EditServerSetting"))>
 	<cfset adminWindowAllowed = false>
 </cfif>
 <cfif not adminWindowAllowed>

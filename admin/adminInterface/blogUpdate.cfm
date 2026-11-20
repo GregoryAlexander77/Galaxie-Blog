@@ -54,7 +54,7 @@
 				<p>There are no data changes in this update. The database only needs to be marked with the new version.</p>
 			</cfif>
 			<p>As with any update, please make a backup of your database first. Your posts, settings and users are not changed by the update, and it is safe to run more than once.</p>
-			<p><button type="button" id="runDatabaseUpdateButton" class="k-button k-primary">Update Galaxie Blog's database</button></p>
+			<p><button type="button" id="runDatabaseUpdateButton" class="k-button k-primary" title="Bring the database up to the version of the files; asks first">Update Galaxie Blog's database</button></p>
 			</div><!---<div id="databaseUpdateIntro">--->
 			<div id="databaseUpdateResult"></div>
 		</cfif>

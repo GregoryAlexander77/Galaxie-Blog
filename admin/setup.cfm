@@ -534,7 +534,7 @@ $(function () {
 		var bar = $("#previewSwitch").empty();
 		if (views.length > 1) {
 			views.forEach(function (v) {
-				bar.append($('<button type="button"></button>').attr("aria-pressed", v[0] === pick ? "true" : "false").text(v[1]).on("click", function () {
+				bar.append($('<button type="button"></button>').attr("aria-pressed", v[0] === pick ? "true" : "false").attr("title", "Show this in the live preview").text(v[1]).on("click", function () {
 					previewView = v[0]; bar.children().attr("aria-pressed", "false"); $(this).attr("aria-pressed", "true"); loadPreview();
 				}));
 			});
@@ -913,12 +913,12 @@ $(function () {
 	$("#homeChoices").on("change", "input", function () { dirty.home = true; previewView = "home"; previewForStep(5); });
 	$("#homeChoices").on("click", ".needsAbout", function (e) { e.preventDefault(); wizard.select(4); });
 	state.heroStyle = saved.heroStyle || "classic";
-	[["classic", "Classic (inside the post)", '<i style="left:12%;top:30%;width:76%;height:38%"></i><u style="left:12%;top:12%;width:50%"></u><u class="soft" style="left:12%;top:78%;width:70%"></u>'],
-	 ["held", "Tall, held", '<i style="left:0;top:0;width:100%;height:100%"></i><u class="light" style="left:28%;top:46%;width:44%"></u>'],
-	 ["band", "Tall band (scrolls away)", '<i style="left:0;top:0;width:100%;height:64%"></i><u class="light" style="left:8%;top:48%;width:40%"></u><u class="soft" style="left:8%;top:80%;width:70%"></u>'],
-	 ["magazine", "Magazine (large heading, low left)", '<i style="left:0;top:0;width:100%;height:100%"></i><u class="light" style="left:8%;top:60%;width:55%;height:7px"></u><u class="light" style="left:8%;top:76%;width:40%;height:7px"></u>']
+	[["classic", "Classic (inside the post)", '<i style="left:12%;top:30%;width:76%;height:38%"></i><u style="left:12%;top:12%;width:50%"></u><u class="soft" style="left:12%;top:78%;width:70%"></u>', "The picture sits inside the post, under the title"],
+	 ["held", "Tall, held", '<i style="left:0;top:0;width:100%;height:100%"></i><u class="light" style="left:28%;top:46%;width:44%"></u>', "A tall picture that stays put as the post slides over it"],
+	 ["band", "Tall band (scrolls away)", '<i style="left:0;top:0;width:100%;height:64%"></i><u class="light" style="left:8%;top:48%;width:40%"></u><u class="soft" style="left:8%;top:80%;width:70%"></u>', "A tall picture across the top, with the title on it"],
+	 ["magazine", "Magazine (large heading, low left)", '<i style="left:0;top:0;width:100%;height:100%"></i><u class="light" style="left:8%;top:60%;width:55%;height:7px"></u><u class="light" style="left:8%;top:76%;width:40%;height:7px"></u>', "Tall, like a magazine cover, with a large heading"]
 	].forEach(function (h) {
-		var card = $('<button type="button" class="heroCard"></button>').attr("aria-pressed", h[0] === state.heroStyle ? "true" : "false")
+		var card = $('<button type="button" class="heroCard"></button>').attr("aria-pressed", h[0] === state.heroStyle ? "true" : "false").attr("title", h[3])
 			.append('<span class="art">' + h[2] + '</span>', $('<span class="lbl"></span>').text(h[1]));
 		card.on("click", function () {
 			state.heroStyle = h[0]; dirty.home = true;

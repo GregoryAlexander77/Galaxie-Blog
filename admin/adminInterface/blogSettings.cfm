@@ -1084,7 +1084,7 @@
 		<!--- Test button (2026-10-23, owner): tries the values typed above before they are saved (ProxyController.cfc testDatabaseSettings). --->
 		  <tr>
 			<td colspan="<cfoutput>#thisColSpan#</cfoutput>" class="<cfoutput>#thisContentClass#</cfoutput>" style="padding: 8px 12px;">
-				<button type="button" class="k-button settingsTest" data-test="database">Test the database connection</button> <span class="k-form-hint">Uses the values above, before you save.</span>
+				<button type="button" class="k-button settingsTest" data-test="database" title="Check that the blog can reach its database with these values">Test the database connection</button> <span class="k-form-hint">Uses the values above, before you save.</span>
 				<div class="settingsTestResult" id="databaseTestResult"></div>
 			</td>
 		  </tr>
@@ -1344,7 +1344,7 @@
 		<!--- Test button (2026-10-23, owner): tries the values typed above before they are saved (ProxyController.cfc testMailSettings). --->
 		  <tr>
 			<td colspan="<cfoutput>#thisColSpan#</cfoutput>" class="<cfoutput>#thisContentClass#</cfoutput>" style="padding: 8px 12px;">
-				<button type="button" class="k-button settingsTest" data-test="mail">Send a test email</button> <span class="k-form-hint">Sends a short email to the Blog Email Address with the values above, before you save.</span>
+				<button type="button" class="k-button settingsTest" data-test="mail" title="Email the Blog Email Address using the values above">Send a test email</button> <span class="k-form-hint">Sends a short email to the Blog Email Address with the values above, before you save.</span>
 				<div class="settingsTestResult" id="mailTestResult"></div>
 			</td>
 		  </tr>
