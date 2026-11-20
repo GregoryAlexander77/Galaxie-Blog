@@ -1373,7 +1373,7 @@
 	<cfif smallScreen>
 	  <tr valign="middle">
 		<td class="<cfoutput>#thisContentClass#</cfoutput>" colspan="2">
-			<i class="far fa-edit"></i> 
+			<i class="fas fa-code"></i> 
 			<label for="post">Custom Code:</label>
 		</td>
 	   </tr>
@@ -1388,7 +1388,7 @@
 	<cfelse><!---<cfif smallScreen>--->
 	  <tr valign="middle" height="35">
 		<td align="right" valign="middle" class="<cfoutput>#thisContentClass#</cfoutput>" style="width: 10%">
-			<i class="far fa-edit"></i> 
+			<i class="fas fa-code"></i> 
 			<label for="post">Custom Code:</label>
 		</td>
 		<td align="center" class="<cfoutput>#thisContentClass#</cfoutput>">
@@ -1523,7 +1523,7 @@
 	<cfif smallScreen><!--- i.e. mobile devices --->
 	  <tr valign="middle">
 		<td class="<cfoutput>#thisContentClass#</cfoutput>" colspan="2">
-			<i class="far fa-edit"></i>
+			<i class="far fa-eye"></i>
 			<label for="post">Display:</label>
 		</td>
 	   </tr>
@@ -1535,7 +1535,7 @@
 	<cfelse><!---<cfif smallScreen>--->
 	  <tr valign="middle" height="35">
 		<td align="right" valign="middle" class="<cfoutput>#thisContentClass#</cfoutput>" style="width: 10%">
-			<i class="far fa-edit"></i> 
+			<i class="far fa-eye"></i> 
 			<label for="post">Display:</label>
 		</td>
 		<td align="center" class="<cfoutput>#thisContentClass#</cfoutput>">
