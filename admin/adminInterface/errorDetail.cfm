@@ -725,9 +725,10 @@
 			errorDetailDelete.on('click', function(e){
 				e.preventDefault();
 
-				if (confirm('Are you sure you want to delete this error log entry?')) {
-					deleteErrorDetail();
-				}
+				<!--- Galaxie's own Yes/No dialog, like the grids (2026-11-20; it was the browser's confirm box). --->
+				$.when(kendo.ui.ExtYesNoDialog.show({ title: "Delete this error?", message: "Delete this error log entry? This can't be undone.", icon: "k-ext-question", width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>" })).done(function (answer) {
+					if (answer['button'] === 'Yes') { deleteErrorDetail(); }
+				});
 			});
 		});//...document.ready
 
@@ -777,7 +778,7 @@
 					createLoginWindow(); 
 				} else {//...if (jqXHR.status === 403) { 
 					<!--- The full response is: jqXHR.responseText, but we just want to extract the error. --->
-					$.when(kendo.ui.ExtAlertDialog.show({ title: "Error while consuming the saveFont function", message: error, icon: "k-ext-error", width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>" }) // or k-ext-error, k-ext-information, k-ext-question, k-ext-warning.  You can also specify height.
+					$.when(kendo.ui.ExtAlertDialog.show({ title: "Error while consuming the saveErrorLog function", message: error, icon: "k-ext-error", width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>" }) // or k-ext-error, k-ext-information, k-ext-question, k-ext-warning.  You can also specify height.
 						).done(function () {
 					<!--- Do nothing --->
 					});		

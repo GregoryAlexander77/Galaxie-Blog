@@ -1,3 +1,5 @@
+<!--- Reaction Log (2026-11-20): the Delete button only shows to people the server lets delete (EditComment, EditPost, ReleasePost), so nobody gets a button that fails. --->
+<cfset canDeleteReactions = structKeyExists(session, "capabilityList") and (listFindNoCase(session.capabilityList, "EditComment") or listFindNoCase(session.capabilityList, "EditPost") or listFindNoCase(session.capabilityList, "ReleasePost")) ? "true" : "false">
 <!doctype html>
 <cfsilent>
 <cfset gridName = "ratingGrid">
@@ -141,7 +143,7 @@ The arguments are: createAdminInterfaceWindow(62[,ipAddressId]) (createAdminInte
 			autoload: true,
 			pageSize: 15,
 			pageButtonCount: 5,
-			deleteConfirm: "Do you really want to delete this vote?",
+			deleteConfirm: "Do you really want to delete this reaction?",
 			controller: {
 				loadData: function (filter) {
 					console.log(filter);
@@ -328,7 +330,7 @@ The arguments are: createAdminInterfaceWindow(62[,ipAddressId]) (createAdminInte
 				cancelEditButtonTooltip: "Throw away the changes to this row",
 
 				editButton: <cfoutput>#showEditButton#</cfoutput>,
-				deleteButton: true,
+				deleteButton: <cfoutput>#canDeleteReactions#</cfoutput>,
 				clearFilterButton: true,
 				modeSwitchButton: true,
 

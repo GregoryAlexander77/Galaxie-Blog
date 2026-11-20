@@ -14,7 +14,7 @@ limits go as fixed* names, since the grid's filters send the plain column names.
 	<cfset pageTitle = "Visitor Statistics by User" & URL.optArgs>
 </cfif>
 <!--- Append the IpAddressId --->
-<cfif structKeyExists(URL, "otherArgs")  and isNumeric(URL.optArgs) and URL.otherArgs gt 0>
+<cfif structKeyExists(URL, "otherArgs") and isNumeric(URL.otherArgs) and URL.otherArgs gt 0>
 	<cfset getUrl = getUrl & '&fixedIpAddressId=' & URL.otherArgs>
 	<cfset pageTitle = "Visitor Statistics By IP">
 </cfif>

@@ -481,7 +481,11 @@
 
 		<!--- Reload the ORM schema. Note: forcing this to load on every page load will create ORM related errors when including the mapPreview.cfm template. The error is 'Orm not configured...' most likely due to the ORMReload statement interfering with the ORM initialization. ' --->
 		<!--- Security: URL.init/URL.reinit resets app-level vars and flushes all caches. Since this has real side effects, only allow it to be triggered via the URL when an administrator is already logged in (application.Udf.isLoggedIn() checks session.loggedin, the same session flag set by ProxyController.cfc's ajaxLogin() on successful admin login) - OR when we're in the middle of installing the blog (not getInstalled()), since the 7 part initial installer (installer/initial/step7Post.cfm) redirects here with ?init=1&install=true before any admin account exists to log into - OR when reinstallIni/reinstallDb are true (the developer-only flags declared at the top of this component, manually flipped by someone who already has file system access, used to force a re-run of the installer/data population). An anonymous request carrying ?init=1/?reinit=1 outside of these cases is silently ignored - no error, no indication the param was seen. --->
-		<cfif (isDefined("URL.init") or isDefined("URL.reinit")) and ((structKeyExists(application, "Udf") and application.Udf.isLoggedIn()) or reinstallIni or reinstallDb or not getInstalled())>
+		<!--- 2026-11-20: reloading by address is for administrators who may change server settings (EditServerSetting), the
+		same people the Refresh Site and Reload ORM icons are shown to. Any other admin user, or a page that tricks their
+		browser into loading the address, can't reload the site. --->
+		<cfset local.canReloadByUrl = (structKeyExists(application, "Udf") and application.Udf.isLoggedIn()) and structKeyExists(session, "capabilityList") and listFindNoCase(session.capabilityList, "EditServerSetting")>
+		<cfif (isDefined("URL.init") or isDefined("URL.reinit")) and (local.canReloadByUrl or reinstallIni or reinstallDb or not getInstalled())>
 
 			<!--- Reset the main app vars --->
 			<cfset getRootDirectoryPath(true)>
@@ -554,7 +558,7 @@
 				
 		<!--- Reload ORM --->
 		<!--- Security: ORMReload() is expensive and briefly disrupts every in-flight request against the ORM. Only allow ?reloadOrm=1 to trigger it when an administrator is already logged in (same application.Udf.isLoggedIn() check as above), OR when we're mid-install / a developer-forced reinstall is in progress (same reinstallIni/reinstallDb/not getInstalled() bypass used for URL.init/URL.reinit above) - the installer needs to be able to force an ORM reload before any admin account exists. An anonymous request carrying the param outside of these cases is silently ignored. --->
-		<cfif isDefined("URL.reloadOrm") and ((structKeyExists(application, "Udf") and application.Udf.isLoggedIn()) or reinstallIni or reinstallDb or not getInstalled())>
+		<cfif isDefined("URL.reloadOrm") and (local.canReloadByUrl or reinstallIni or reinstallDb or not getInstalled())>
 			<!--- 2026-10-13: set the long text columns for this database first (see applyDatabaseOrmTypes) - it otherwise runs only when the application starts, so a newly uploaded entity kept varchar(max) and its table was not created on MySQL/MariaDB. --->
 			<cfset structDelete(application, "ormTypesAppliedFor")>
 			<cfset applyDatabaseOrmTypes()>
@@ -562,7 +566,7 @@
 		</cfif>
 
 		<!--- Security: applicationStop() tears down the entire application for every visitor, forcing a full re-init on the next request. Only allow ?appStop=1 to trigger it when an administrator is already logged in (same application.Udf.isLoggedIn() check as above). Unlike URL.init/URL.reinit/URL.reloadOrm, this is not given an installer bypass, since nothing in the install flow ever sends this param. An anonymous request carrying the param is silently ignored. --->
-		<cfif isDefined("URL.appStop") and application.Udf.isLoggedIn()>
+		<cfif isDefined("URL.appStop") and local.canReloadByUrl>
 			<!--- Stop the application --->
 			<cfset applicationStop()/>
 			<!--- Redirect to the home page and the application should start again --->

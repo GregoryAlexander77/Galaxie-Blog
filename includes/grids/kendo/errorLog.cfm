@@ -1,3 +1,5 @@
+<!--- Error Log (2026-11-20): the Delete button only shows to people the server lets delete (ReleasePost), so nobody gets a button that fails. --->
+<cfset canDeleteErrors = structKeyExists(session, "capabilityList") and (listFindNoCase(session.capabilityList, "ReleasePost")) ? "true" : "false">
 <!doctype html>
 <cfsilent>
 <!--- Kendo Grid version of ../jsGrid/errorLog.cfm. Every field is read only (the jsGrid twin
@@ -66,6 +68,13 @@
 						return { models: kendo.stringify([options]) };
 					}
 				}
+			},
+			<!--- A delete that failed (2026-11-20): say so, and read the list again so the row comes back. --->
+			error: function (e) {
+				if (e.xhr && e.xhr.status === 403) { createLoginWindow(); return; }
+				kendo.ui.ExtAlertDialog.show({ title: "Error deleting error log entry", message: "The error log entry could not be deleted.", icon: "k-ext-error", width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>" });
+				var ds = this;
+				setTimeout(function () { ds.read(); }, 50);
 			},
 			cache: false,
 			pageSize: <cfif session.isMobile>7<cfelse>15</cfif>,
@@ -142,6 +151,7 @@
 				template: "#= dayjs(Date).format('MM/DD/YYYY h:mm A') #"
 			}, {
 				command: [$.extend(galaxieGridDeleteCommand("error", ["ErrorMessage"]), { attr: 'title="Delete this error from the log"' })],
+				hidden: <cfoutput>#canDeleteErrors eq "true" ? "false" : "true"#</cfoutput>,
 				title: "&nbsp;",
 				width: "<cfif session.isMobile>20<cfelse>8</cfif>%"
 			}]

@@ -1,3 +1,5 @@
+<!--- Reaction Log (2026-11-20): the Delete button only shows to people the server lets delete (EditComment, EditPost, ReleasePost), so nobody gets a button that fails. --->
+<cfset canDeleteReactions = structKeyExists(session, "capabilityList") and (listFindNoCase(session.capabilityList, "EditComment") or listFindNoCase(session.capabilityList, "EditPost") or listFindNoCase(session.capabilityList, "ReleasePost")) ? "true" : "false">
 <!doctype html>
 <cfsilent>
 <!--- Kendo Grid version of ../jsGrid/rating.cfm -- votes/reactions grid. Read only except for a
@@ -44,7 +46,7 @@
 
 <script>
 	function deleteReaction(postRatingId) {
-		$.when(kendo.ui.ExtYesNoDialog.show({ title: "Confirm Delete", message: "Do you really want to delete this vote?", icon: "k-ext-question", width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>" })
+		$.when(kendo.ui.ExtYesNoDialog.show({ title: "Confirm Delete", message: "Do you really want to delete this reaction?", icon: "k-ext-question", width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>" })
 		).done(function(response) {
 			if (response['button'] == 'Yes') {
 				$.ajax({
@@ -165,6 +167,7 @@
 						deleteReaction(item.PostRatingId);
 					}
 				}],
+				hidden: <cfoutput>#canDeleteReactions eq "true" ? "false" : "true"#</cfoutput>,
 				title: "&nbsp;",
 				width: "<cfif session.isMobile>10<cfelse>5</cfif>%"
 			}]

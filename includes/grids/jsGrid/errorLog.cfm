@@ -4,7 +4,8 @@
 <!--- Don't show the edit button in the grid --->
 <cfset showEditButton = false>
 <!--- Show the delete button in the grid --->
-<cfset showDeleteButton = true>
+<!--- Error Log (2026-11-20): the Delete button only shows to people the server lets delete (ReleasePost), so nobody gets a button that fails. --->
+<cfset showDeleteButton = structKeyExists(session, "capabilityList") and (listFindNoCase(session.capabilityList, "ReleasePost")) ? "true" : "false">
 <!---
 You can view this in a couple of ways. Typically, the grid displays all records, you can limit it to the ipAddressId by passing in the optional ipAddressId.
 The arguments are: createAdminInterfaceWindow(59[,ipAddressId]) (createAdminInterfaceWindow(Id, optArgs, otherArgs, otherArgs1)

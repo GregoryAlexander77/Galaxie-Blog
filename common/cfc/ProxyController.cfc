@@ -5243,7 +5243,9 @@
 				WHERE ErrorLogId = <cfqueryparam value="#arguments.errorLogId#" cfsqltype="cf_sql_integer">
 			</cfquery>
 			<cfcatch type="any">
-				<!--- Do nothing --->
+				<!--- Say so (2026-11-20): it used to do nothing, so the row vanished from the grid even when it was still in the log. --->
+				<cfheader statuscode="500" statustext="The error log entry could not be deleted">
+				<cfreturn "The error log entry could not be deleted: " & cfcatch.message>
 			</cfcatch>
 		</cftry>
 
@@ -5310,7 +5312,9 @@
 					WHERE ErrorLogId = <cfqueryparam value="#thisErrorLogId#" cfsqltype="cf_sql_integer">
 				</cfquery>
 				<cfcatch type="any">
-					<!--- Do nothing --->
+					<!--- Say so (2026-11-20): it used to do nothing, so the row vanished from the grid even when it was still in the log. --->
+					<cfheader statuscode="500" statustext="The error log entry could not be deleted">
+					<cfreturn "The error log entry could not be deleted: " & cfcatch.message>
 				</cfcatch>
 			</cftry>
 		</cfloop>
@@ -7800,7 +7804,7 @@
 		<!--- Secure this function. Any logged in user may refresh the site -- this matches the Refresh
 			Site icon's existing visibility, which (unlike most other admin icons) has never been
 			restricted to a specific capability. --->
-		<cfset secureFunction('EditProfile')>
+		<cfset secureFunction('EditServerSetting')>
 
 		<cfset response[ "success" ] = true />
 
@@ -7838,7 +7842,7 @@
 
 		<!--- Secure this function. Any logged in user may reload the ORM objects, matching the same
 			(deliberately unrestricted) visibility as Refresh Site. --->
-		<cfset secureFunction('EditProfile')>
+		<cfset secureFunction('EditServerSetting')>
 
 		<cfset response[ "success" ] = true />
 

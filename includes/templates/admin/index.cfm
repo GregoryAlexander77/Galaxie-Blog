@@ -367,6 +367,9 @@ Icon: notificationLog.gif (owner, 11-18). --->
 	can show a small Kendo confirmation window instead -- the refreshSite() function (defined below)
 	makes an AJAX request back to this same "?reinit=1" URL param, which Application.cfc's
 	onRequestStart still processes exactly as before, and then reports success/failure. --->
+<!--- Refresh Site and Reload ORM (2026-11-20): only for administrators who may change server settings; Application.cfc
+	allows the reload only for them. --->
+<cfif listFindNoCase(currentUserCapabilityList, 'EditServerSetting') gt 0>
 <cfset iconList = listAppend(iconList, 'RefreshSite')>
 <cfset titleList = listAppend(titleList, 'Refresh Site')>
 <cfset linkList = listAppend(linkList, "javascript:refreshSite();")>
@@ -379,6 +382,7 @@ Icon: notificationLog.gif (owner, 11-18). --->
 <cfset titleList = listAppend(titleList, 'Reload ORM Objects')>
 <cfset linkList = listAppend(linkList, "javascript:reloadOrmObjects();")>
 <cfset imageList = listAppend(imageList, "/images/icons/refreshOrm.gif")>
+</cfif>
 
 <!--- Get any new recent comments and prompt the user if they want to review them. --->
 <cfset recentCommentCount = application.blog.getRecentCommentCount()>
