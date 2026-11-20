@@ -1095,8 +1095,8 @@
 	  <tr>
 		<td class="#twoStepClass#" align="right">Status:</td>
 		<td class="#twoStepClass#"><span id="twoStepState">Loading...</span>
-			<button type="button" id="twoStepStart" class="k-button k-primary" style="display: none; margin-left: 10px;">Set up two-step sign-in</button>
-			<button type="button" id="twoStepShowOff" class="k-button" style="display: none; margin-left: 10px;">Turn off</button>
+			<button type="button" id="twoStepStart" class="k-button k-primary" title="Ask for a code from your phone after your password" style="display: none; margin-left: 10px;">Set up two-step sign-in</button>
+			<button type="button" id="twoStepShowOff" class="k-button" title="Turn off two-step sign-in; it asks for a code first" style="display: none; margin-left: 10px;">Turn off</button>
 		</td>
 	  </tr>
 	  <!--- Status, recovery codes and remembered devices alternate colors (white first) with a line between them (owner 11-19). --->
@@ -1104,14 +1104,14 @@
 	  <tr class="twoStepOnRow" style="display: none;">
 		<td class="k-alt" align="right">Recovery codes:</td>
 		<td class="k-alt"><span id="twoStepRecoveryLeft"></span>
-			<button type="button" id="twoStepShowNewCodes" class="k-button" style="margin-left: 10px;">Make new recovery codes</button>
+			<button type="button" id="twoStepShowNewCodes" class="k-button" title="Make new codes; the old ones stop working" style="margin-left: 10px;">Make new recovery codes</button>
 		</td>
 	  </tr>
 	  <tr class="blockSpacer twoStepOnRow" style="display: none;"><td colspan="2" class="border #twoStepClass#"></td></tr>
 	  <tr class="twoStepOnRow" style="display: none;">
 		<td class="#twoStepClass#" align="right">Remembered devices:</td>
 		<td class="#twoStepClass#"><span id="twoStepDevices"></span>
-			<button type="button" id="twoStepForget" class="k-button" style="display: none; margin-left: 10px;">Forget them</button>
+			<button type="button" id="twoStepForget" class="k-button" title="Make every remembered browser ask for a code again" style="display: none; margin-left: 10px;">Forget them</button>
 		</td>
 	  </tr>
 	  <!--- Passkeys (2026-11-19, members-only step 9): a second step instead of a code, with or without the app. Always shown. --->
@@ -1119,7 +1119,7 @@
 	  <tr>
 		<td class="k-alt" align="right" valign="top">Passkeys:</td>
 		<td class="k-alt"><div id="twoStepPasskeyList"></div>
-			<button type="button" id="twoStepAddPasskey" class="k-button" style="margin-top: 6px;">Add a passkey</button>
+			<button type="button" id="twoStepAddPasskey" class="k-button" title="Use your fingerprint, face, PIN or phone instead of a code" style="margin-top: 6px;">Add a passkey</button>
 			<div id="twoStepPasskeyNote" class="k-form-hint" style="display: block;">After your password, use your fingerprint, face, PIN or phone instead of typing a code. Your password is always still asked for.</div>
 		</td>
 	  </tr>
@@ -1140,7 +1140,7 @@
 		<td class="#twoStepClass#">
 			Type in the 6-digit code your authenticator app shows:
 			<input type="text" id="twoStepSetupCode" class="k-textbox" style="width: 120px; letter-spacing: 2px;" inputmode="numeric" autocomplete="one-time-code" maxlength="10">
-			<button type="button" id="twoStepTurnOn" class="k-button k-primary">Turn on</button>
+			<button type="button" id="twoStepTurnOn" class="k-button k-primary" title="Check the code and turn on two-step sign-in">Turn on</button>
 			<div id="twoStepSetupMessage" style="margin-top: 6px; font-weight: bold;"></div>
 		</td>
 	  </tr>
@@ -1152,8 +1152,8 @@
 			authenticator app. Keep them somewhere safe away from your phone, such as a password manager or a printed copy.
 			They won't be shown again.
 			<div id="twoStepCodeList" style="font-family: monospace; font-size: 1.1em; letter-spacing: 1px; margin: 10px 0; display: grid; grid-template-columns: repeat(2, max-content); column-gap: 40px; row-gap: 4px;"></div>
-			<button type="button" id="twoStepCopyCodes" class="k-button">Copy</button>
-			<button type="button" id="twoStepCodesSaved" class="k-button k-primary" style="margin-left: 10px;">I've saved them</button>
+			<button type="button" id="twoStepCopyCodes" class="k-button" title="Copy the recovery codes">Copy</button>
+			<button type="button" id="twoStepCodesSaved" class="k-button k-primary" title="Hide the codes; they are not shown again" style="margin-left: 10px;">I've saved them</button>
 			<span id="twoStepCopyMessage" style="margin-left: 10px;"></span>
 		</td>
 	  </tr>
@@ -1213,7 +1213,7 @@
 				var row = $('<div style="margin-bottom: 4px;"></div>');
 				row.append($("<strong></strong>").text(k.name || "Passkey"));
 				row.append(document.createTextNode(" (added " + (k.created || "") + (k.lastUsed ? ", last used " + k.lastUsed : "") + ") "));
-				var remove = $('<button type="button" class="k-button" style="margin-left: 6px;">Remove</button>');
+				var remove = $('<button type="button" class="k-button" title="Remove this passkey; it can no longer sign you in" style="margin-left: 6px;">Remove</button>');
 				remove.on("click", function () {
 					$.when(kendo.ui.ExtYesNoDialog.show({ title: "Remove this passkey?", message: "You won't be able to sign in with it any more. Remove it from the device's own passkeys too.", icon: "k-ext-question", width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>" })).done(function (answer) {
 						if (answer.button === "Yes") { call("adminPasskeyRemove", { passkeyId: k.passkeyId }, function () { load(); }); }
@@ -1392,7 +1392,7 @@
 		<td class="#twoStepClass#" align="right">Status:</td>
 		<td class="#twoStepClass#"><span id="twoStepOtherState"><cfif structKeyExists(twoStepOther, "failed")>Couldn't be loaded.<cfelseif twoStepOther.on><strong>On</strong><cfif len(twoStepOther.since)> since #encodeForHtml(twoStepOther.since)#</cfif>.<cfelse>Off.</cfif><cfif twoStepOther.required ?: false> The blog requires it for #encodeForHtml(userName)#.</cfif></span>
 			<cfif twoStepOther.on and twoStepIsAdmin>
-			<button type="button" id="twoStepAdminOff" class="k-button" style="margin-left: 10px;">Turn off for this user</button>
+			<button type="button" id="twoStepAdminOff" class="k-button" title="Turn off their two-step sign-in, such as after a lost phone" style="margin-left: 10px;">Turn off for this user</button>
 			</cfif>
 		</td>
 	  </tr>

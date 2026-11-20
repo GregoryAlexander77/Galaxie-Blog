@@ -57,7 +57,7 @@ deleteMemberGroup, addMemberToGroup and removeGroupMembership (EditUser). --->
 		&nbsp;#thisGroup.members# member#thisGroup.members eq 1 ? "" : "s"#
 		<span style="float: right;">
 			<button type="button" class="k-button mgRename" data-group="#thisGroup.groupId#" data-name="#encodeForHtmlAttribute(thisGroup.name)#" data-description="#encodeForHtmlAttribute(thisGroup.description)#">Rename</button>
-			<button type="button" class="k-button mgDelete" data-group="#thisGroup.groupId#" data-name="#encodeForHtmlAttribute(thisGroup.name)#">Delete</button>
+			<button type="button" class="k-button mgDelete" title="Delete this group; its members lose what it gave them" data-group="#thisGroup.groupId#" data-name="#encodeForHtmlAttribute(thisGroup.name)#">Delete</button>
 		</span>
 		<cfif len(thisGroup.description)><div class="k-form-hint" style="display: block;">#encodeForHtml(thisGroup.description)#</div></cfif>
 	</td></tr>
@@ -70,7 +70,7 @@ deleteMemberGroup, addMemberToGroup and removeGroupMembership (EditUser). --->
 				<td>#len(thisPerson.name) ? encodeForHtml(thisPerson.name) & "<br>" : ""#<span class="k-form-hint" style="display: inline;">#encodeForHtml(thisPerson.email)#</span><cfif thisPerson.status eq "blocked"> (blocked)</cfif></td>
 				<td>#encodeForHtml(groupsSourceWords[thisPerson.source] ?: thisPerson.source)#<cfif len(thisPerson.sourceDetail)>: #encodeForHtml(thisPerson.sourceDetail)#</cfif><cfif isDate(thisPerson.added)><br><span class="k-form-hint" style="display: inline;">#dateFormat(thisPerson.added, "mmm d, yyyy")#</span></cfif></td>
 				<td><cfif isDate(thisPerson.until)><cfif thisPerson.current>Until<cfelse>Ran out</cfif> #dateFormat(thisPerson.until, "mmm d, yyyy")#<cfelse>No end</cfif></td>
-				<td align="right" nowrap="nowrap"><button type="button" class="k-button mgRemove" data-row="#thisPerson.rowId#" data-name="#encodeForHtmlAttribute(len(thisPerson.name) ? thisPerson.name : thisPerson.email)#">Remove</button></td>
+				<td align="right" nowrap="nowrap"><button type="button" class="k-button mgRemove" title="Take this person out of this group" data-row="#thisPerson.rowId#" data-name="#encodeForHtmlAttribute(len(thisPerson.name) ? thisPerson.name : thisPerson.email)#">Remove</button></td>
 			</tr>
 			</cfloop>
 		</table>
@@ -85,7 +85,7 @@ deleteMemberGroup, addMemberToGroup and removeGroupMembership (EditUser). --->
 				</cfloop>
 			</select>
 			<input class="mgUntil" data-group="#thisGroup.groupId#" style="width: 170px;" placeholder="Until (optional)">
-			<button type="button" class="k-button mgAddMember" data-group="#thisGroup.groupId#">Add</button>
+			<button type="button" class="k-button mgAddMember" title="Add the chosen member to this group" data-group="#thisGroup.groupId#">Add</button>
 		</div>
 		<!--- Rules (step 4). --->
 		<cfset thisGroupRules = application.memberGroups.getRules(thisGroup.groupId)>
@@ -93,7 +93,7 @@ deleteMemberGroup, addMemberToGroup and removeGroupMembership (EditUser). --->
 			<b>Rules</b>
 			<cfif arrayLen(thisGroupRules)>
 				<cfloop array="#thisGroupRules#" index="thisRule">
-				<div class="mgRuleRow"><span style="flex: 1 1 auto;">#encodeForHtml(thisRule.text)#</span><button type="button" class="k-button mgDeleteRule" data-rule="#thisRule.ruleId#" data-text="#encodeForHtmlAttribute(thisRule.text)#">Delete</button></div>
+				<div class="mgRuleRow"><span style="flex: 1 1 auto;">#encodeForHtml(thisRule.text)#</span><button type="button" class="k-button mgDeleteRule" title="Delete this rule; people only it put in come out" data-rule="#thisRule.ruleId#" data-text="#encodeForHtmlAttribute(thisRule.text)#">Delete</button></div>
 				</cfloop>
 			<cfelse>
 				<div class="k-form-hint" style="display: block;">No rules: only the people added here are in it.</div>
@@ -105,8 +105,8 @@ deleteMemberGroup, addMemberToGroup and removeGroupMembership (EditUser). --->
 					<input type="text" class="k-textbox mgValue" maxlength="255" style="width: 220px;" placeholder="eg. example.com or Readers">
 				</div>
 				<div class="mgAddRow">
-					<button type="button" class="k-button mgAndCondition">+ and</button>
-					<button type="button" class="k-button mgAddRule" data-group="#thisGroup.groupId#">Add rule</button>
+					<button type="button" class="k-button mgAndCondition" title="Add another condition; members must match all of them">+ and</button>
+					<button type="button" class="k-button mgAddRule" title="Add this rule; members who match it are in the group" data-group="#thisGroup.groupId#">Add rule</button>
 				</div>
 			</div>
 		</div>

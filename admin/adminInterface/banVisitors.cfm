@@ -174,9 +174,9 @@
   <tr valign="middle" height="30px">
 	<td align="right" class="<cfoutput>#thisContentClass#</cfoutput>" style="width: 20%"></td>
 	<td align="left" class="<cfoutput>#thisContentClass#</cfoutput>">
-		<button id="banVisitorsSubmit" name="banVisitorsSubmit" class="k-button k-primary" type="button">Ban</button>
-		<button id="banVisitorsUnbanSubmit" name="banVisitorsUnbanSubmit" class="k-button k-alt" type="button">Unban</button>
-		<button id="viewBannedUsers" name="viewBannedUsers" class="k-button k-alt" type="button" onClick="javascript:createAdminInterfaceWindow(67);">View Banned Users</button>
+		<button id="banVisitorsSubmit" name="banVisitorsSubmit" class="k-button k-primary" type="button" title="Block every visitor with this IP address or browser">Ban</button>
+		<button id="banVisitorsUnbanSubmit" name="banVisitorsUnbanSubmit" class="k-button k-alt" type="button" title="Let visitors with this IP address or browser back in">Unban</button>
+		<button id="viewBannedUsers" name="viewBannedUsers" class="k-button k-alt" type="button" title="See every banned visitor" onClick="javascript:createAdminInterfaceWindow(67);">View Banned Users</button>
 	</td>
   </tr>
 </table>

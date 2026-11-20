@@ -146,7 +146,7 @@ createAdminInterfaceWindow(127, 'google') opens at a panel: the key is the panel
 		<td class="#blockClass#" align="right"><label for="sioGoogleRedirect">Return address:</label></td>
 		<td class="#blockClass#">
 			<input type="text" id="sioGoogleRedirect" class="k-textbox" readonly style="width: calc(95% - 110px);">
-			<button type="button" class="k-button normalFontWeight sioCopy" data-copy="##sioGoogleRedirect"><i class="fontAwesomeIcon fas fa-copy"></i>Copy</button>
+			<button type="button" class="k-button normalFontWeight sioCopy" title="Copy the return address to paste into Google" data-copy="##sioGoogleRedirect"><i class="fontAwesomeIcon fas fa-copy"></i>Copy</button>
 		</td>
 	</tr>
 	</table>
@@ -216,7 +216,7 @@ createAdminInterfaceWindow(127, 'google') opens at a panel: the key is the panel
 		<td class="#blockClass#" align="right"><label for="sioMicrosoftRedirect">Return address:</label></td>
 		<td class="#blockClass#">
 			<input type="text" id="sioMicrosoftRedirect" class="k-textbox" readonly style="width: calc(95% - 110px);">
-			<button type="button" class="k-button normalFontWeight sioCopy" data-copy="##sioMicrosoftRedirect"><i class="fontAwesomeIcon fas fa-copy"></i>Copy</button>
+			<button type="button" class="k-button normalFontWeight sioCopy" title="Copy the return address to paste into Microsoft" data-copy="##sioMicrosoftRedirect"><i class="fontAwesomeIcon fas fa-copy"></i>Copy</button>
 		</td>
 	</tr>
 	</table>
@@ -270,7 +270,7 @@ createAdminInterfaceWindow(127, 'google') opens at a panel: the key is the panel
 		<td class="#blockClass#" align="right"><label for="sioGitHubRedirect">Return address:</label></td>
 		<td class="#blockClass#">
 			<input type="text" id="sioGitHubRedirect" class="k-textbox" readonly style="width: calc(95% - 110px);">
-			<button type="button" class="k-button normalFontWeight sioCopy" data-copy="##sioGitHubRedirect"><i class="fontAwesomeIcon fas fa-copy"></i>Copy</button>
+			<button type="button" class="k-button normalFontWeight sioCopy" title="Copy the return address to paste into GitHub" data-copy="##sioGitHubRedirect"><i class="fontAwesomeIcon fas fa-copy"></i>Copy</button>
 		</td>
 	</tr>
 	</table>
@@ -335,7 +335,7 @@ createAdminInterfaceWindow(127, 'google') opens at a panel: the key is the panel
 		<td class="#blockClass#" align="right"><label for="sioOidcRedirect">Return address:</label></td>
 		<td class="#blockClass#">
 			<input type="text" id="sioOidcRedirect" class="k-textbox" readonly style="width: calc(95% - 110px);">
-			<button type="button" class="k-button normalFontWeight sioCopy" data-copy="##sioOidcRedirect"><i class="fontAwesomeIcon fas fa-copy"></i>Copy</button>
+			<button type="button" class="k-button normalFontWeight sioCopy" title="Copy the return address to paste into the service" data-copy="##sioOidcRedirect"><i class="fontAwesomeIcon fas fa-copy"></i>Copy</button>
 		</td>
 	</tr>
 	</table>
@@ -499,7 +499,7 @@ createAdminInterfaceWindow(127, 'google') opens at a panel: the key is the panel
 		<td class="#blockClass#" align="right">Groups:</td>
 		<td class="#blockClass#">
 			<div id="sioGroups"><div class="sioEmpty">Loading...</div></div>
-			<button type="button" id="sioAddGroup" class="k-button normalFontWeight"><i class="fontAwesomeIcon fas fa-plus"></i>Add a group</button>
+			<button type="button" id="sioAddGroup" class="k-button normalFontWeight" title="Choose a directory group and the role its people get"><i class="fontAwesomeIcon fas fa-plus"></i>Add a group</button>
 		</td>
 	</tr>
 	<tr class="blockSpacer"><td colspan="2" class="#blockClass#"></td></tr>
@@ -516,7 +516,7 @@ createAdminInterfaceWindow(127, 'google') opens at a panel: the key is the panel
 		<td class="#blockClass#" align="right"><label for="sioTestUser">User name:</label></td>
 		<td class="#blockClass#">
 			<input type="text" id="sioTestUser" class="k-textbox" maxlength="255" style="width: calc(95% - 110px);" placeholder="eg. jsmith" autocomplete="off">
-			<button type="button" id="sioTest" class="k-button normalFontWeight"><i class="fontAwesomeIcon fas fa-vial"></i>Test</button>
+			<button type="button" id="sioTest" class="k-button normalFontWeight" title="See what would happen when this person signs in"><i class="fontAwesomeIcon fas fa-vial"></i>Test</button>
 			<div class="sioResult" id="sioResult"></div>
 		</td>
 	</tr>
@@ -577,7 +577,7 @@ createAdminInterfaceWindow(127, 'google') opens at a panel: the key is the panel
 		var name = $('<input type="text" class="k-textbox sioGroupName" maxlength="500" placeholder="Group name" aria-label="Directory group">').val(groupName || "");
 		var pick = $('<select class="sioRolePick" aria-label="Role"></select>');
 		$.each(roles, function (i, r) { pick.append($("<option></option>").val(r.id).text(r.name)); });
-		var remove = $('<button type="button" class="k-button normalFontWeight"><i class="fontAwesomeIcon fas fa-trash-alt"></i>Remove</button>');
+		var remove = $('<button type="button" class="k-button normalFontWeight" title="Take this group off the list; Save to keep the change"><i class="fontAwesomeIcon fas fa-trash-alt"></i>Remove</button>');
 		remove.on("click", function () { row.remove(); if (!$("#sioGroups .sioGroupRow").length) { $("#sioGroups").append('<div class="sioEmpty">No groups yet: nobody can sign in with Windows until a group is mapped (or Guests are let in).</div>'); } });
 		row.append(name, pick, remove);
 		$("#sioGroups").append(row);

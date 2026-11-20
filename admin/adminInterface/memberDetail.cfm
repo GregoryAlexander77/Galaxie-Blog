@@ -162,7 +162,7 @@ ProxyController.cfc's setMemberStatus, adminDeleteMember and adminExportPersonDa
 	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
 	<tr>
 		<td class="#blockClass#" align="right">Picture:</td>
-		<td class="#blockClass#"><img src="#encodeForHtmlAttribute(detailPerson.picture)#" alt="" width="60" height="60" style="border-radius: 50%; object-fit: cover; vertical-align: middle;"> <button type="button" class="k-button" id="memberDetailRemovePicture">Remove picture</button></td>
+		<td class="#blockClass#"><img src="#encodeForHtmlAttribute(detailPerson.picture)#" alt="" width="60" height="60" style="border-radius: 50%; object-fit: cover; vertical-align: middle;"> <button type="button" class="k-button" id="memberDetailRemovePicture" title="Their initials show instead; they can upload another">Remove picture</button></td>
 	</tr>
 	</cfif>
 	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
@@ -258,7 +258,7 @@ ProxyController.cfc's setMemberStatus, adminDeleteMember and adminExportPersonDa
 	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
 	<tr>
 		<td class="#blockClass#"></td>
-		<td class="#blockClass#"><button type="button" class="k-button" id="memberDetailProfile" data-card="#structIsEmpty(detailProfile) ? 0 : detailProfile.id#" data-name="#encodeForHtmlAttribute(detailPerson.name)#" data-email="#encodeForHtmlAttribute(detailPerson.email)#"><cfif structIsEmpty(detailProfile)>Show on the site<cfelse>Edit their profile</cfif></button></td>
+		<td class="#blockClass#"><button type="button" class="k-button" id="memberDetailProfile" title="The profile visitors see on the site, such as for an event host" data-card="#structIsEmpty(detailProfile) ? 0 : detailProfile.id#" data-name="#encodeForHtmlAttribute(detailPerson.name)#" data-email="#encodeForHtmlAttribute(detailPerson.email)#"><cfif structIsEmpty(detailProfile)>Show on the site<cfelse>Edit their profile</cfif></button></td>
 	</tr>
 
 	<tr class="blockSpacer"><td colspan="2" class="#blockClass#"></td></tr>
@@ -276,7 +276,7 @@ ProxyController.cfc's setMemberStatus, adminDeleteMember and adminExportPersonDa
 				<tr>
 					<td>#encodeForHtml(thisBooking.when)#<br>#encodeForHtml(thisBooking.typeName)#<cfif len(thisBooking.location)>, #encodeForHtml(thisBooking.location)#</cfif></td>
 					<td width="25%">#encodeForHtml(thisBooking.statusText)#<cfif len(thisBooking.paid)><br>Paid #encodeForHtml(thisBooking.paid)#</cfif><cfif len(thisBooking.stillToPay)><br>Still to pay #encodeForHtml(thisBooking.stillToPay)#</cfif></td>
-					<td width="12%" align="right"><button type="button" class="k-button" onclick="createAdminInterfaceWindow(95, #thisBooking.bookingId#);">Open</button></td>
+					<td width="12%" align="right"><button type="button" class="k-button" title="Open this booking" onclick="createAdminInterfaceWindow(95, #thisBooking.bookingId#);">Open</button></td>
 				</tr>
 				</cfloop>
 			</table>
@@ -326,7 +326,7 @@ ProxyController.cfc's setMemberStatus, adminDeleteMember and adminExportPersonDa
 	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
 	<tr>
 		<td class="#blockClass#"></td>
-		<td class="#blockClass#"><button type="button" class="k-button" id="memberDetailDownload">Download their data</button></td>
+		<td class="#blockClass#"><button type="button" class="k-button" id="memberDetailDownload" title="Save a file of everything the blog keeps about them">Download their data</button></td>
 	</tr>
 
 	<tr class="blockSpacer"><td colspan="2" class="#blockClass#"></td></tr>
@@ -341,7 +341,7 @@ ProxyController.cfc's setMemberStatus, adminDeleteMember and adminExportPersonDa
 	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
 	<tr>
 		<td class="#blockClass#"></td>
-		<td class="#blockClass#"><button type="button" class="k-button" id="memberDetailStatus" data-status="#detailMember.status eq 'blocked' ? 'active' : 'blocked'#">#detailMember.status eq "blocked" ? "Unblock" : "Block"#</button> <button type="button" class="k-button" onclick="createAdminInterfaceWindow(105, #detailMember.memberId#);">Sign-ins</button></td>
+		<td class="#blockClass#"><button type="button" class="k-button" id="memberDetailStatus" title="#detailMember.status eq 'blocked' ? 'Let them sign in again' : 'Sign them out everywhere and stop them signing in'#" data-status="#detailMember.status eq 'blocked' ? 'active' : 'blocked'#">#detailMember.status eq "blocked" ? "Unblock" : "Block"#</button> <button type="button" class="k-button" title="See every time they signed in" onclick="createAdminInterfaceWindow(105, #detailMember.memberId#);">Sign-ins</button></td>
 	</tr>
 	</cfif>
 
@@ -361,7 +361,7 @@ ProxyController.cfc's setMemberStatus, adminDeleteMember and adminExportPersonDa
 	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
 	<tr>
 		<td class="#blockClass#"></td>
-		<td class="#blockClass#"><button type="button" class="k-button" id="memberDetailDelete">Delete everything</button></td>
+		<td class="#blockClass#"><button type="button" class="k-button" id="memberDetailDelete" title="Delete their account, subscriptions and profile for good">Delete everything</button></td>
 	</tr>
 </table>
 </cfoutput>

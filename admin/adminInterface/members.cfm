@@ -116,7 +116,7 @@ paging, sorting and its own search. --->
 	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
 	<tr>
 		<td class="#blockClass#"></td>
-		<td class="#blockClass#"><button type="button" class="k-button" onclick="createAdminInterfaceWindow(103, 0);">Add person</button> <button type="button" class="k-button" onclick="createAdminInterfaceWindow(105, 0);">Sign-ins</button><span class="k-form-hint">Someone to show on the site who hasn't booked or signed up, eg. a presenter who hosts an event.</span></td>
+		<td class="#blockClass#"><button type="button" class="k-button" onclick="createAdminInterfaceWindow(103, 0);">Add person</button> <button type="button" class="k-button" title="See every time a member signed in" onclick="createAdminInterfaceWindow(105, 0);">Sign-ins</button><span class="k-form-hint">Someone to show on the site who hasn't booked or signed up, eg. a presenter who hosts an event.</span></td>
 	</tr>
 	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
 	<tr>
@@ -173,7 +173,7 @@ paging, sorting and its own search. --->
 							<a href="mailto:#encodeForHtmlAttribute(thisPerson.email)#">#encodeForHtml(thisPerson.email)#</a><cfif len(thisPerson.phone)><br>#encodeForHtml(thisPerson.phone)#</cfif><br>
 							<span class="memberStatusText">#encodeForHtml(personLabels)#</span><cfif thisPerson.isUser><br>Also a user</cfif><br>
 							<cfif len(personLast)>#personLast#<br></cfif>
-							<button type="button" class="k-button memberOpenButton" data-email="#encodeForHtmlAttribute(thisPerson.email)#">Open</button><cfif thisPerson.isMember> <button type="button" class="k-button memberStatusButton" data-id="#thisPerson.memberId#" data-status="#thisPerson.memberStatus eq 'blocked' ? 'active' : 'blocked'#">#thisPerson.memberStatus eq "blocked" ? "Unblock" : "Block"#</button></cfif>
+							<button type="button" class="k-button memberOpenButton" title="See everything about this person" data-email="#encodeForHtmlAttribute(thisPerson.email)#">Open</button><cfif thisPerson.isMember> <button type="button" class="k-button memberStatusButton" title="Blocked members cannot sign in until you unblock them" data-id="#thisPerson.memberId#" data-status="#thisPerson.memberStatus eq 'blocked' ? 'active' : 'blocked'#">#thisPerson.memberStatus eq "blocked" ? "Unblock" : "Block"#</button></cfif>
 						</td>
 					</tr>
 					<cfelse>
@@ -182,7 +182,7 @@ paging, sorting and its own search. --->
 						<td valign="top"><span class="memberStatusText">#encodeForHtml(personLabels)#</span><cfif thisPerson.isUser><br>Also a user</cfif></td>
 						<td valign="top">#personLast#</td>
 						<td valign="top">#personSince#</td>
-						<td valign="top" align="right" nowrap="nowrap"><button type="button" class="k-button memberOpenButton" data-email="#encodeForHtmlAttribute(thisPerson.email)#">Open</button><cfif thisPerson.isMember> <button type="button" class="k-button memberStatusButton" data-id="#thisPerson.memberId#" data-status="#thisPerson.memberStatus eq 'blocked' ? 'active' : 'blocked'#">#thisPerson.memberStatus eq "blocked" ? "Unblock" : "Block"#</button></cfif></td>
+						<td valign="top" align="right" nowrap="nowrap"><button type="button" class="k-button memberOpenButton" title="See everything about this person" data-email="#encodeForHtmlAttribute(thisPerson.email)#">Open</button><cfif thisPerson.isMember> <button type="button" class="k-button memberStatusButton" title="Blocked members cannot sign in until you unblock them" data-id="#thisPerson.memberId#" data-status="#thisPerson.memberStatus eq 'blocked' ? 'active' : 'blocked'#">#thisPerson.memberStatus eq "blocked" ? "Unblock" : "Block"#</button></cfif></td>
 					</tr>
 					</cfif>
 				</cfloop>
