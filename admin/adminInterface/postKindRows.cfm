@@ -28,7 +28,7 @@ postIsShop, postEventWhen, postBookingLabel, postShopLabel, postSceneIsFull, get
 <cfsavecontent variable="pkLayoutHtml"><cfoutput>
 	<!--- Not in Create Post (owner 2026-11-20). --->
 	<cfif not pkCreate><div class="k-form-hint" style="display: block; margin-bottom: 6px;">How this is arranged. Most posts use Standard.</div></cfif>
-	<label class="postTypeChoice" style="display: block; margin-bottom: 4px;"><input class="k-radio" type="radio" name="postLayout" value="standard" <cfif pkLayout neq "scene">checked</cfif> /> <b>Standard:</b> a hero at the top, then your text</label>
+	<label class="postTypeChoice" style="display: block; margin-bottom: 10px;"><input class="k-radio" type="radio" name="postLayout" value="standard" <cfif pkLayout neq "scene">checked</cfif> /> <b>Standard:</b> a hero at the top, then your text</label>
 	<label class="postTypeChoice" style="display: block;"><input class="k-radio" type="radio" name="postLayout" value="scene" <cfif pkLayout eq "scene">checked</cfif> /> <b>Scrolling scene:</b> a full-page story that rises in as readers scroll</label>
 </cfoutput></cfsavecontent>
 <cfif pkPart eq "layout">
