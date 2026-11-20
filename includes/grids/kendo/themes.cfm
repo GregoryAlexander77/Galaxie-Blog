@@ -20,7 +20,7 @@
 	</cfoutput>
 	<cfif themeGridType eq 'themeProperty'>
 		<p>All columns are sortable and searchable/filterable. To make a theme your default, check the Selected Theme checkbox and click Save on the toolbar. Click a theme name to view its properties.</p>
-		<button id="newThemeBtn" class="k-button k-primary" type="button" onclick="createAdminInterfaceWindow(37,'newTheme');">Create New Theme</button>
+		<button id="newThemeBtn" class="k-button k-primary" type="button" title="Start a new theme as a copy of one you have" onclick="createAdminInterfaceWindow(37,'newTheme');">Create New Theme</button>
 	<cfelseif themeGridType eq 'contentTemplate'>
 		<p>Each content template can have one or more themes. This allows you to create customized pages for a blog post or category.</p>
 	</cfif>
@@ -169,7 +169,7 @@
 				filterable: true,
 				width: "<cfif session.isMobile>15<cfelse>15</cfif>%"
 			}, {
-				command: [galaxieGridDeleteCommand("theme", ["ThemeName"], "It is switched off (Use Theme is unchecked); its settings are kept.")],
+				command: [$.extend(galaxieGridDeleteCommand("theme", ["ThemeName"], "It is switched off (Use Theme is unchecked); its settings are kept."), { attr: 'title="Switch this theme off; its settings are kept"' })],
 				title: "&nbsp;",
 				width: "<cfif session.isMobile>20<cfelse>10</cfif>%"
 			}]

@@ -92,7 +92,7 @@
 	  <tr valign="middle" height="30px">
 		<td align="left" width="75%" class="<cfoutput>#thisContentClass#</cfoutput>">
 			<cfif themeGridType eq 'themeProperty'>
-				<button id="newTheme" name="newTheme" class="k-button k-primary" type="button" onClick="createAdminInterfaceWindow(37, 'newTheme');">Create New Theme</button>
+				<button id="newTheme" name="newTheme" class="k-button k-primary" type="button" title="Start a new theme as a copy of one you have" onClick="createAdminInterfaceWindow(37, 'newTheme');">Create New Theme</button>
 			<cfelseif themeGridType eq 'contentTemplate'>
 				<b>Please select a theme to continue.</b>
 			</cfif>
@@ -388,15 +388,15 @@
 			updateButtonClass: "jsgrid-update-button",
 			cancelEditButtonClass: "jsgrid-cancel-edit-button",
 
-			searchModeButtonTooltip: "Switch to searching",
-			insertModeButtonTooltip: "Switch to inserting",
-			editButtonTooltip: "Edit",
-			deleteButtonTooltip: "Delete",
-			searchButtonTooltip: "Search",
-			clearFilterButtonTooltip: "Clear filter",
-			insertButtonTooltip: "Insert",
-			updateButtonTooltip: "Update",
-			cancelEditButtonTooltip: "Cancel edit",
+			searchModeButtonTooltip: "Show the search row",
+			insertModeButtonTooltip: "Show the row for adding a new theme",
+			editButtonTooltip: "Change this row here in the grid",
+			deleteButtonTooltip: "Delete this theme",
+			searchButtonTooltip: "Search for what you typed in the search row",
+			clearFilterButtonTooltip: "Clear the search and show everything",
+			insertButtonTooltip: "Add this new theme",
+			updateButtonTooltip: "Save the changes to this row",
+			cancelEditButtonTooltip: "Throw away the changes to this row",
 
 			editButton: <cfoutput>#showEditButton#</cfoutput>,
 			deleteButton: true,

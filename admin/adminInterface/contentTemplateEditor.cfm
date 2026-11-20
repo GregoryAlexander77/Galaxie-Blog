@@ -382,7 +382,7 @@
 		<td valign="bottom" align="left" class="<cfoutput>#thisContentClass#</cfoutput>">
 			<button id="saveContentSubmitButton" name="saveContentSubmitButton" class="k-button k-primary" type="button">Submit</button>
 			&nbsp;
-			<button id="discardContentButton" name="discardContentButton" class="k-button" type="button" onclick="revertBackToOriginalCode('<cfoutput>#URL.otherArgs#</cfoutput>')">Discard Changes</button>
+			<button id="discardContentButton" name="discardContentButton" class="k-button" type="button" title="Go back to the built-in code; your own changes are lost" onclick="revertBackToOriginalCode('<cfoutput>#URL.otherArgs#</cfoutput>')">Discard Changes</button>
 		</td>
 	  </tr>
 	</table>

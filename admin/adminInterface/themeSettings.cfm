@@ -721,7 +721,7 @@
 				<!--- Hidden input to store the code from the code editor --->
 				<input type="hidden" name="customHeaderHtmlCode" id="customHeaderHtmlCode" value=""/>
 				<!-- Editor -->
-				<button id="customScriptButton" name="customScriptButton" class="k-button k-primary" type="button" onClick="javascript:createAdminInterfaceWindow(52,<cfoutput>#themeId#</cfoutput>, 'customHeaderHtml',false)">Edit</button>
+				<button id="customScriptButton" name="customScriptButton" class="k-button k-primary" type="button" title="Open the code editor for your own header code" onClick="javascript:createAdminInterfaceWindow(52,<cfoutput>#themeId#</cfoutput>, 'customHeaderHtml',false)">Edit</button>
 			</td>
 		  </tr>
 		<cfelse><!---<cfif session.isMobile>--->
@@ -734,7 +734,7 @@
 				<input type="hidden" name="customHeaderHtmlCode" id="customHeaderHtmlCode" value=""/>
 				<!--- Link to tinyMce editor: createAdminInterfaceWindow(52,themeId,'template',isMobile) --->
 				<!-- Editor -->
-				<button id="customScriptButton" name="customScriptButton" class="k-button k-primary" type="button" onClick="javascript:createAdminInterfaceWindow(52,<cfoutput>#themeId#</cfoutput>, 'customHeaderHtml',false)">Edit</button>
+				<button id="customScriptButton" name="customScriptButton" class="k-button k-primary" type="button" title="Open the code editor for your own header code" onClick="javascript:createAdminInterfaceWindow(52,<cfoutput>#themeId#</cfoutput>, 'customHeaderHtml',false)">Edit</button>
 			</td>
 		  </tr>
 		</cfif>
@@ -814,7 +814,7 @@
 		   </tr>
 		   <tr>
 			<td class="<cfoutput>#thisContentClass#</cfoutput>" colspan="2">				
-				<button id="uploadFavIcon" class="k-button k-primary" type="button" onclick="createAdminInterfaceWindow(36, 'favIconUploader')">Upload FavIcon files</button> 
+				<button id="uploadFavIcon" class="k-button k-primary" type="button" title="The small icons shown in browser tabs and bookmarks" onclick="createAdminInterfaceWindow(36, 'favIconUploader')">Upload FavIcon files</button> 
 			</td>
 		  </tr>
 		<cfelse><!---<cfif session.isMobile>--->
@@ -823,7 +823,7 @@
 				<label for="saveFavIcon">Upload Favorite Icons</label>
 			</td>
 			<td class="<cfoutput>#thisContentClass#</cfoutput>">				
-				<button id="uploadFavIcon" class="k-button k-primary" type="button" onclick="createAdminInterfaceWindow(36, 'favIconUploader')">Upload FavIcon files</button>  
+				<button id="uploadFavIcon" class="k-button k-primary" type="button" title="The small icons shown in browser tabs and bookmarks" onclick="createAdminInterfaceWindow(36, 'favIconUploader')">Upload FavIcon files</button>  
 			</td>
 		  </tr>
 		</cfif>	
@@ -849,7 +849,7 @@
 				<!--- Hidden input to store the code from the code editor --->
 				<input type="hidden" name="favIconHtmlCode" id="favIconHtmlCode" value=""/>
 				<!-- Editor -->
-				<button id="favIconButton" name="favIconButton" class="k-button k-primary" type="button" onClick="javascript:createAdminInterfaceWindow(52,<cfoutput>#themeId#</cfoutput>, 'favIconHtml',false)">Edit</button>
+				<button id="favIconButton" name="favIconButton" class="k-button k-primary" type="button" title="Open the code editor for the browser icon tags" onClick="javascript:createAdminInterfaceWindow(52,<cfoutput>#themeId#</cfoutput>, 'favIconHtml',false)">Edit</button>
 			</td>
 		  </tr>
 		<cfelse><!---<cfif session.isMobile>--->
@@ -862,7 +862,7 @@
 				<input type="hidden" name="favIconHtmlCode" id="favIconHtmlCode" value=""/>
 				<!--- Link to tinyMce editor: createAdminInterfaceWindow(52,themeId,'template',isMobile) --->
 				<!-- Editor -->
-				<button id="favIconButton" name="favIconButton" class="k-button k-primary" type="button" onClick="javascript:createAdminInterfaceWindow(52,<cfoutput>#themeId#</cfoutput>, 'favIconHtml',false)">Edit</button>
+				<button id="favIconButton" name="favIconButton" class="k-button k-primary" type="button" title="Open the code editor for the browser icon tags" onClick="javascript:createAdminInterfaceWindow(52,<cfoutput>#themeId#</cfoutput>, 'favIconHtml',false)">Edit</button>
 			</td>
 		  </tr>
 		</cfif>
@@ -935,7 +935,7 @@
 						Font not found. Do you want to add '#: instance.filterInput.val() #'?
 					</div>
 					<br />
-					<button class="k-button" onclick="createAdminInterfaceWindow(31, #= kendo.htmlEncode(JSON.stringify(instance.filterInput.val())) #, 'addFont')">Add Font</button>
+					<button class="k-button" title="Upload a font file for it" onclick="createAdminInterfaceWindow(31, #= kendo.htmlEncode(JSON.stringify(instance.filterInput.val())) #, 'addFont')">Add Font</button>
 				</script> 
 			</td>
 		  </tr>
@@ -952,7 +952,7 @@
 						Font not found. Do you want to add '#: instance.filterInput.val() #'?
 					</div>
 					<br />
-					<button class="k-button" onclick="createAdminInterfaceWindow(31, #= kendo.htmlEncode(JSON.stringify(instance.filterInput.val())) #, 'addFont')">Add Font</button>
+					<button class="k-button" title="Upload a font file for it" onclick="createAdminInterfaceWindow(31, #= kendo.htmlEncode(JSON.stringify(instance.filterInput.val())) #, 'addFont')">Add Font</button>
 				</script>  
 			</td>
 		  </tr>
@@ -1047,7 +1047,7 @@
 						Font not found. Do you want to add '#: instance.filterInput.val() #'?
 					</div>
 					<br />
-					<button class="k-button" onclick="createAdminInterfaceWindow(31, #= kendo.htmlEncode(JSON.stringify(instance.filterInput.val())) #, 'addFont')">Add Font</button>
+					<button class="k-button" title="Upload a font file for it" onclick="createAdminInterfaceWindow(31, #= kendo.htmlEncode(JSON.stringify(instance.filterInput.val())) #, 'addFont')">Add Font</button>
 				</script>  
 			</td>
 		  </tr>
@@ -1064,7 +1064,7 @@
 						Font not found. Do you want to add '#: instance.filterInput.val() #'?
 					</div>
 					<br />
-					<button class="k-button" onclick="createAdminInterfaceWindow(31, #= kendo.htmlEncode(JSON.stringify(instance.filterInput.val())) #, 'addFont')">Add Font</button>
+					<button class="k-button" title="Upload a font file for it" onclick="createAdminInterfaceWindow(31, #= kendo.htmlEncode(JSON.stringify(instance.filterInput.val())) #, 'addFont')">Add Font</button>
 				</script>  
 			</td>
 		  </tr>
@@ -1095,7 +1095,7 @@
 						Font not found. Do you want to add '#: instance.filterInput.val() #'?
 					</div>
 					<br />
-					<button class="k-button" onclick="createAdminInterfaceWindow(31, #= kendo.htmlEncode(JSON.stringify(instance.filterInput.val())) #, 'addFont')">Add Font</button>
+					<button class="k-button" title="Upload a font file for it" onclick="createAdminInterfaceWindow(31, #= kendo.htmlEncode(JSON.stringify(instance.filterInput.val())) #, 'addFont')">Add Font</button>
 				</script> 
 			</td>
 		  </tr>
@@ -1112,7 +1112,7 @@
 						Font not found. Do you want to add '#: instance.filterInput.val() #'?
 					</div>
 					<br />
-					<button class="k-button" onclick="createAdminInterfaceWindow(31, #= kendo.htmlEncode(JSON.stringify(instance.filterInput.val())) #, 'addFont')">Add Font</button>
+					<button class="k-button" title="Upload a font file for it" onclick="createAdminInterfaceWindow(31, #= kendo.htmlEncode(JSON.stringify(instance.filterInput.val())) #, 'addFont')">Add Font</button>
 				</script>  
 			</td>
 		  </tr>
@@ -2483,7 +2483,7 @@
 			<td class="<cfoutput>#thisContentClass#</cfoutput>" colspan="2">
 				<!-- Editor -->
 				<!--- Link to tinyMce editor: createAdminInterfaceWindow(53,themeId,'template',isMobile) --->
-				<button id="<cfoutput>#contentTemplateStr#</cfoutput>DesktopButton" name="<cfoutput>#contentTemplateStr#</cfoutput>DesktopButton" class="k-button k-primary" type="button" onClick="createAdminInterfaceWindow(53,<cfoutput>#themeId#</cfoutput>,'<cfoutput>#contentTemplateStr#</cfoutput>Desktop',false);">Edit</button>
+				<button id="<cfoutput>#contentTemplateStr#</cfoutput>DesktopButton" name="<cfoutput>#contentTemplateStr#</cfoutput>DesktopButton" class="k-button k-primary" type="button" title="Change what this part shows on computers" onClick="createAdminInterfaceWindow(53,<cfoutput>#themeId#</cfoutput>,'<cfoutput>#contentTemplateStr#</cfoutput>Desktop',false);">Edit</button>
 			</td>
 		  </tr>
 		<cfelse><!---<cfif session.isMobile>--->
@@ -2494,7 +2494,7 @@
 			<td class="<cfoutput>#thisContentClass#</cfoutput>">
 				<!-- Editor -->
 				<!--- Link to tinyMce editor: createAdminInterfaceWindow(53,themeId,'template',isMobile) --->
-				<button id="<cfoutput>#contentTemplateStr#</cfoutput>DesktopButton" name="<cfoutput>#contentTemplateStr#</cfoutput>DesktopButton" class="k-button k-primary" type="button" onClick="createAdminInterfaceWindow(53,<cfoutput>#themeId#</cfoutput>,'<cfoutput>#contentTemplateStr#</cfoutput>Desktop',false);">Edit</button>
+				<button id="<cfoutput>#contentTemplateStr#</cfoutput>DesktopButton" name="<cfoutput>#contentTemplateStr#</cfoutput>DesktopButton" class="k-button k-primary" type="button" title="Change what this part shows on computers" onClick="createAdminInterfaceWindow(53,<cfoutput>#themeId#</cfoutput>,'<cfoutput>#contentTemplateStr#</cfoutput>Desktop',false);">Edit</button>
 			</td>
 		  </tr>
 		</cfif>
@@ -2519,7 +2519,7 @@
 			<td class="<cfoutput>#thisContentClass#</cfoutput>" colspan="2">
 				<!-- Editor -->
 				<!--- Link to tinyMce editor: createAdminInterfaceWindow(53,themeId,'template',isMobile) --->
-				<button id="<cfoutput>#contentTemplateStr#</cfoutput>DesktopButton" name="<cfoutput>#contentTemplateStr#</cfoutput>MobileButton" class="k-button k-primary" type="button" onClick="createAdminInterfaceWindow(53,<cfoutput>#themeId#</cfoutput>,'<cfoutput>#contentTemplateStr#</cfoutput>Mobile',true);">Edit</button>
+				<button id="<cfoutput>#contentTemplateStr#</cfoutput>DesktopButton" name="<cfoutput>#contentTemplateStr#</cfoutput>MobileButton" class="k-button k-primary" type="button" title="Change what this part shows on phones" onClick="createAdminInterfaceWindow(53,<cfoutput>#themeId#</cfoutput>,'<cfoutput>#contentTemplateStr#</cfoutput>Mobile',true);">Edit</button>
 			</td>
 		  </tr>
 		<cfelse><!---<cfif session.isMobile>--->
@@ -2530,7 +2530,7 @@
 			<td class="<cfoutput>#thisContentClass#</cfoutput>">
 				<!-- Editor -->
 				<!--- Link to tinyMce editor: createAdminInterfaceWindow(53,themeId,'template',isMobile) --->
-				<button id="<cfoutput>#contentTemplateStr#</cfoutput>MobileButton" name="<cfoutput>#contentTemplateStr#</cfoutput>MobileButton" class="k-button k-primary" type="button" onClick="createAdminInterfaceWindow(53,<cfoutput>#themeId#</cfoutput>,'<cfoutput>#contentTemplateStr#</cfoutput>Mobile',true);">Edit</button>
+				<button id="<cfoutput>#contentTemplateStr#</cfoutput>MobileButton" name="<cfoutput>#contentTemplateStr#</cfoutput>MobileButton" class="k-button k-primary" type="button" title="Change what this part shows on phones" onClick="createAdminInterfaceWindow(53,<cfoutput>#themeId#</cfoutput>,'<cfoutput>#contentTemplateStr#</cfoutput>Mobile',true);">Edit</button>
 			</td>
 		  </tr>
 		</cfif> 
@@ -2641,7 +2641,7 @@
 			<td class="<cfoutput>#thisContentClass#</cfoutput>" colspan="2">
 				<!-- Editor -->
 				<!--- Link to tinyMce editor: createAdminInterfaceWindow(53,themeId,'template',isMobile) --->
-				<button id="<cfoutput>#contentTemplateStr#</cfoutput>DesktopButton" name="<cfoutput>#contentTemplateStr#</cfoutput>DesktopButton" class="k-button k-primary" type="button" onClick="createAdminInterfaceWindow(53,<cfoutput>#themeId#</cfoutput>,'<cfoutput>#contentTemplateStr#</cfoutput>Desktop',false);">Edit</button>
+				<button id="<cfoutput>#contentTemplateStr#</cfoutput>DesktopButton" name="<cfoutput>#contentTemplateStr#</cfoutput>DesktopButton" class="k-button k-primary" type="button" title="Change what this part shows on computers" onClick="createAdminInterfaceWindow(53,<cfoutput>#themeId#</cfoutput>,'<cfoutput>#contentTemplateStr#</cfoutput>Desktop',false);">Edit</button>
 			</td>
 		  </tr>
 		<cfelse><!---<cfif session.isMobile>--->
@@ -2652,7 +2652,7 @@
 			<td class="<cfoutput>#thisContentClass#</cfoutput>">
 				<!-- Editor -->
 				<!--- Link to tinyMce editor: createAdminInterfaceWindow(53,themeId,'template',isMobile) --->
-				<button id="<cfoutput>#contentTemplateStr#</cfoutput>DesktopButton" name="<cfoutput>#contentTemplateStr#</cfoutput>DesktopButton" class="k-button k-primary" type="button" onClick="createAdminInterfaceWindow(53,<cfoutput>#themeId#</cfoutput>,'<cfoutput>#contentTemplateStr#</cfoutput>Desktop',false);">Edit</button>
+				<button id="<cfoutput>#contentTemplateStr#</cfoutput>DesktopButton" name="<cfoutput>#contentTemplateStr#</cfoutput>DesktopButton" class="k-button k-primary" type="button" title="Change what this part shows on computers" onClick="createAdminInterfaceWindow(53,<cfoutput>#themeId#</cfoutput>,'<cfoutput>#contentTemplateStr#</cfoutput>Desktop',false);">Edit</button>
 			</td>
 		  </tr>
 		</cfif>
@@ -2677,7 +2677,7 @@
 			<td class="<cfoutput>#thisContentClass#</cfoutput>" colspan="2">
 				<!-- Editor -->
 				<!--- Link to tinyMce editor: createAdminInterfaceWindow(53,themeId,'template',isMobile) --->
-				<button id="<cfoutput>#contentTemplateStr#</cfoutput>MobileButton" name="<cfoutput>#contentTemplateStr#</cfoutput>MobileButton" class="k-button k-primary" type="button" onClick="createAdminInterfaceWindow(53,<cfoutput>#themeId#</cfoutput>,'<cfoutput>#contentTemplateStr#</cfoutput>Mobile',true);">Edit</button>
+				<button id="<cfoutput>#contentTemplateStr#</cfoutput>MobileButton" name="<cfoutput>#contentTemplateStr#</cfoutput>MobileButton" class="k-button k-primary" type="button" title="Change what this part shows on phones" onClick="createAdminInterfaceWindow(53,<cfoutput>#themeId#</cfoutput>,'<cfoutput>#contentTemplateStr#</cfoutput>Mobile',true);">Edit</button>
 			</td>
 		  </tr>
 		<cfelse><!---<cfif session.isMobile>--->
@@ -2688,7 +2688,7 @@
 			<td class="<cfoutput>#thisContentClass#</cfoutput>">
 				<!-- Editor -->
 				<!--- Link to tinyMce editor: createAdminInterfaceWindow(53,themeId,'template',isMobile) --->
-				<button id="<cfoutput>#contentTemplateStr#</cfoutput>MobileButton" name="<cfoutput>#contentTemplateStr#</cfoutput>MobileButton" class="k-button k-primary" type="button" onClick="createAdminInterfaceWindow(53,<cfoutput>#themeId#</cfoutput>,'<cfoutput>#contentTemplateStr#</cfoutput>Mobile',true);">Edit</button>
+				<button id="<cfoutput>#contentTemplateStr#</cfoutput>MobileButton" name="<cfoutput>#contentTemplateStr#</cfoutput>MobileButton" class="k-button k-primary" type="button" title="Change what this part shows on phones" onClick="createAdminInterfaceWindow(53,<cfoutput>#themeId#</cfoutput>,'<cfoutput>#contentTemplateStr#</cfoutput>Mobile',true);">Edit</button>
 			</td>
 		  </tr>
 		</cfif><!---<cfif session.isMobile>--->
@@ -2789,7 +2789,7 @@
 			<td class="<cfoutput>#thisContentClass#</cfoutput>" colspan="2">
 				<!-- Editor -->
 				<!--- Link to tinyMce editor: createAdminInterfaceWindow(53,themeId,'template',isMobile) --->
-				<button id="<cfoutput>#contentTemplateStr#</cfoutput>DesktopButton" name="<cfoutput>#contentTemplateStr#</cfoutput>DesktopButton" class="k-button k-primary" type="button" onClick="createAdminInterfaceWindow(53,<cfoutput>#themeId#</cfoutput>,'<cfoutput>#contentTemplateStr#</cfoutput>Desktop',false);">Edit</button>
+				<button id="<cfoutput>#contentTemplateStr#</cfoutput>DesktopButton" name="<cfoutput>#contentTemplateStr#</cfoutput>DesktopButton" class="k-button k-primary" type="button" title="Change what this part shows on computers" onClick="createAdminInterfaceWindow(53,<cfoutput>#themeId#</cfoutput>,'<cfoutput>#contentTemplateStr#</cfoutput>Desktop',false);">Edit</button>
 			</td>
 		  </tr>
 		<cfelse><!---<cfif session.isMobile>--->
@@ -2800,7 +2800,7 @@
 			<td class="<cfoutput>#thisContentClass#</cfoutput>">
 				<!-- Editor -->
 				<!--- Link to tinyMce editor: createAdminInterfaceWindow(53,themeId,'template',isMobile) --->
-				<button id="<cfoutput>#contentTemplateStr#</cfoutput>DesktopButton" name="<cfoutput>#contentTemplateStr#</cfoutput>DesktopButton" class="k-button k-primary" type="button" onClick="createAdminInterfaceWindow(53,<cfoutput>#themeId#</cfoutput>,'<cfoutput>#contentTemplateStr#</cfoutput>Desktop',false);">Edit</button>
+				<button id="<cfoutput>#contentTemplateStr#</cfoutput>DesktopButton" name="<cfoutput>#contentTemplateStr#</cfoutput>DesktopButton" class="k-button k-primary" type="button" title="Change what this part shows on computers" onClick="createAdminInterfaceWindow(53,<cfoutput>#themeId#</cfoutput>,'<cfoutput>#contentTemplateStr#</cfoutput>Desktop',false);">Edit</button>
 			</td>
 		  </tr>
 		</cfif>
@@ -2825,7 +2825,7 @@
 			<td class="<cfoutput>#thisContentClass#</cfoutput>" colspan="2">
 				<!-- Editor -->
 				<!--- Link to tinyMce editor: createAdminInterfaceWindow(53,themeId,'template',isMobile) --->
-				<button id="<cfoutput>#contentTemplateStr#</cfoutput>DesktopButton" name="<cfoutput>#contentTemplateStr#</cfoutput>MobileButton" class="k-button k-primary" type="button" onClick="createAdminInterfaceWindow(53,<cfoutput>#themeId#</cfoutput>,'<cfoutput>#contentTemplateStr#</cfoutput>Mobile',true);">Edit</button>
+				<button id="<cfoutput>#contentTemplateStr#</cfoutput>DesktopButton" name="<cfoutput>#contentTemplateStr#</cfoutput>MobileButton" class="k-button k-primary" type="button" title="Change what this part shows on phones" onClick="createAdminInterfaceWindow(53,<cfoutput>#themeId#</cfoutput>,'<cfoutput>#contentTemplateStr#</cfoutput>Mobile',true);">Edit</button>
 			</td>
 
 		  </tr>
@@ -2837,7 +2837,7 @@
 			<td class="<cfoutput>#thisContentClass#</cfoutput>">
 				<!-- Editor -->
 				<!--- Link to tinyMce editor: createAdminInterfaceWindow(53,themeId,'template',isMobile) --->
-				<button id="<cfoutput>#contentTemplateStr#</cfoutput>MobileButton" name="<cfoutput>#contentTemplateStr#</cfoutput>MobileButton" class="k-button k-primary" type="button" onClick="createAdminInterfaceWindow(53,<cfoutput>#themeId#</cfoutput>,'<cfoutput>#contentTemplateStr#</cfoutput>Mobile',true);">Edit</button>
+				<button id="<cfoutput>#contentTemplateStr#</cfoutput>MobileButton" name="<cfoutput>#contentTemplateStr#</cfoutput>MobileButton" class="k-button k-primary" type="button" title="Change what this part shows on phones" onClick="createAdminInterfaceWindow(53,<cfoutput>#themeId#</cfoutput>,'<cfoutput>#contentTemplateStr#</cfoutput>Mobile',true);">Edit</button>
 			</td>
 		  </tr>
 		</cfif><!---<cfif session.isMobile>--->
@@ -2942,7 +2942,7 @@
 			<td class="<cfoutput>#thisContentClass#</cfoutput>" colspan="2">
 				<!-- Editor -->
 				<!--- Link to tinyMce editor: createAdminInterfaceWindow(53,themeId,'template',isMobile) --->
-				<button id="<cfoutput>#contentTemplateStr#</cfoutput>DesktopButton" name="<cfoutput>#contentTemplateStr#</cfoutput>DesktopButton" class="k-button k-primary" type="button" onClick="createAdminInterfaceWindow(53,<cfoutput>#themeId#</cfoutput>,'<cfoutput>#contentTemplateStr#</cfoutput>Desktop',false);">Edit</button>
+				<button id="<cfoutput>#contentTemplateStr#</cfoutput>DesktopButton" name="<cfoutput>#contentTemplateStr#</cfoutput>DesktopButton" class="k-button k-primary" type="button" title="Change what this part shows on computers" onClick="createAdminInterfaceWindow(53,<cfoutput>#themeId#</cfoutput>,'<cfoutput>#contentTemplateStr#</cfoutput>Desktop',false);">Edit</button>
 			</td>
 		  </tr>
 		<cfelse><!---<cfif session.isMobile>--->
@@ -2953,7 +2953,7 @@
 			<td class="<cfoutput>#thisContentClass#</cfoutput>">
 				<!-- Editor -->
 				<!--- Link to tinyMce editor: createAdminInterfaceWindow(53,themeId,'template',isMobile) --->
-				<button id="<cfoutput>#contentTemplateStr#</cfoutput>DesktopButton" name="<cfoutput>#contentTemplateStr#</cfoutput>DesktopButton" class="k-button k-primary" type="button" onClick="createAdminInterfaceWindow(53,<cfoutput>#themeId#</cfoutput>,'<cfoutput>#contentTemplateStr#</cfoutput>Desktop',false);">Edit</button>
+				<button id="<cfoutput>#contentTemplateStr#</cfoutput>DesktopButton" name="<cfoutput>#contentTemplateStr#</cfoutput>DesktopButton" class="k-button k-primary" type="button" title="Change what this part shows on computers" onClick="createAdminInterfaceWindow(53,<cfoutput>#themeId#</cfoutput>,'<cfoutput>#contentTemplateStr#</cfoutput>Desktop',false);">Edit</button>
 			</td>
 		  </tr>
 		</cfif><!---<cfif session.isMobile>--->
@@ -2978,7 +2978,7 @@
 			<td class="<cfoutput>#thisContentClass#</cfoutput>" colspan="2">
 				<!-- Editor -->
 				<!--- Link to tinyMce editor: createAdminInterfaceWindow(53,themeId,'template',isMobile) --->
-				<button id="<cfoutput>#contentTemplateStr#</cfoutput>DesktopButton" name="<cfoutput>#contentTemplateStr#</cfoutput>MobileButton" class="k-button k-primary" type="button" onClick="createAdminInterfaceWindow(53,<cfoutput>#themeId#</cfoutput>,'<cfoutput>#contentTemplateStr#</cfoutput>Mobile',true);">Edit</button>
+				<button id="<cfoutput>#contentTemplateStr#</cfoutput>DesktopButton" name="<cfoutput>#contentTemplateStr#</cfoutput>MobileButton" class="k-button k-primary" type="button" title="Change what this part shows on phones" onClick="createAdminInterfaceWindow(53,<cfoutput>#themeId#</cfoutput>,'<cfoutput>#contentTemplateStr#</cfoutput>Mobile',true);">Edit</button>
 			</td>
 
 		  </tr>
@@ -2990,7 +2990,7 @@
 			<td class="<cfoutput>#thisContentClass#</cfoutput>">
 				<!-- Editor -->
 				<!--- Link to tinyMce editor: createAdminInterfaceWindow(53,themeId,'template',isMobile) --->
-				<button id="<cfoutput>#contentTemplateStr#</cfoutput>MobileButton" name="<cfoutput>#contentTemplateStr#</cfoutput>MobileButton" class="k-button k-primary" type="button" onClick="createAdminInterfaceWindow(53,<cfoutput>#themeId#</cfoutput>,'<cfoutput>#contentTemplateStr#</cfoutput>Mobile',true);">Edit</button>
+				<button id="<cfoutput>#contentTemplateStr#</cfoutput>MobileButton" name="<cfoutput>#contentTemplateStr#</cfoutput>MobileButton" class="k-button k-primary" type="button" title="Change what this part shows on phones" onClick="createAdminInterfaceWindow(53,<cfoutput>#themeId#</cfoutput>,'<cfoutput>#contentTemplateStr#</cfoutput>Mobile',true);">Edit</button>
 			</td>
 		  </tr>
 		</cfif> 
@@ -3100,7 +3100,7 @@
 			<td class="<cfoutput>#thisContentClass#</cfoutput>" colspan="2">
 				<!-- Editor -->
 				<!--- Link to tinyMce editor: createAdminInterfaceWindow(53,themeId,'template',isMobile) --->
-				<button id="<cfoutput>#contentTemplateStr#</cfoutput>DesktopButton" name="<cfoutput>#contentTemplateStr#</cfoutput>DesktopButton" class="k-button k-primary" type="button" onClick="createAdminInterfaceWindow(53,<cfoutput>#themeId#</cfoutput>,'<cfoutput>#contentTemplateStr#</cfoutput>Desktop',false);">Edit</button>
+				<button id="<cfoutput>#contentTemplateStr#</cfoutput>DesktopButton" name="<cfoutput>#contentTemplateStr#</cfoutput>DesktopButton" class="k-button k-primary" type="button" title="Change what this part shows on computers" onClick="createAdminInterfaceWindow(53,<cfoutput>#themeId#</cfoutput>,'<cfoutput>#contentTemplateStr#</cfoutput>Desktop',false);">Edit</button>
 			</td>
 		  </tr>
 		<cfelse><!---<cfif session.isMobile>--->
@@ -3111,7 +3111,7 @@
 			<td class="<cfoutput>#thisContentClass#</cfoutput>">
 				<!-- Editor -->
 				<!--- Link to tinyMce editor: createAdminInterfaceWindow(53,themeId,'template',isMobile) --->
-				<button id="<cfoutput>#contentTemplateStr#</cfoutput>DesktopButton" name="<cfoutput>#contentTemplateStr#</cfoutput>DesktopButton" class="k-button k-primary" type="button" onClick="createAdminInterfaceWindow(53,<cfoutput>#themeId#</cfoutput>,'<cfoutput>#contentTemplateStr#</cfoutput>Desktop',false);">Edit</button>
+				<button id="<cfoutput>#contentTemplateStr#</cfoutput>DesktopButton" name="<cfoutput>#contentTemplateStr#</cfoutput>DesktopButton" class="k-button k-primary" type="button" title="Change what this part shows on computers" onClick="createAdminInterfaceWindow(53,<cfoutput>#themeId#</cfoutput>,'<cfoutput>#contentTemplateStr#</cfoutput>Desktop',false);">Edit</button>
 			</td>
 		  </tr>
 		</cfif>
@@ -3136,7 +3136,7 @@
 			<td class="<cfoutput>#thisContentClass#</cfoutput>" colspan="2">
 				<!-- Editor -->
 				<!--- Link to tinyMce editor: createAdminInterfaceWindow(53,themeId,'template',isMobile) --->
-				<button id="<cfoutput>#contentTemplateStr#</cfoutput>DesktopButton" name="<cfoutput>#contentTemplateStr#</cfoutput>MobileButton" class="k-button k-primary" type="button" onClick="createAdminInterfaceWindow(53,<cfoutput>#themeId#</cfoutput>,'<cfoutput>#contentTemplateStr#</cfoutput>Mobile',true);">Edit</button>
+				<button id="<cfoutput>#contentTemplateStr#</cfoutput>DesktopButton" name="<cfoutput>#contentTemplateStr#</cfoutput>MobileButton" class="k-button k-primary" type="button" title="Change what this part shows on phones" onClick="createAdminInterfaceWindow(53,<cfoutput>#themeId#</cfoutput>,'<cfoutput>#contentTemplateStr#</cfoutput>Mobile',true);">Edit</button>
 			</td>
 		  </tr>
 		<cfelse><!---<cfif session.isMobile>--->
@@ -3147,7 +3147,7 @@
 			<td class="<cfoutput>#thisContentClass#</cfoutput>">
 				<!-- Editor -->
 				<!--- Link to tinyMce editor: createAdminInterfaceWindow(53,themeId,'template',isMobile) --->
-				<button id="<cfoutput>#contentTemplateStr#</cfoutput>MobileButton" name="<cfoutput>#contentTemplateStr#</cfoutput>MobileButton" class="k-button k-primary" type="button" onClick="createAdminInterfaceWindow(53,<cfoutput>#themeId#</cfoutput>,'<cfoutput>#contentTemplateStr#</cfoutput>Mobile',true);">Edit</button>
+				<button id="<cfoutput>#contentTemplateStr#</cfoutput>MobileButton" name="<cfoutput>#contentTemplateStr#</cfoutput>MobileButton" class="k-button k-primary" type="button" title="Change what this part shows on phones" onClick="createAdminInterfaceWindow(53,<cfoutput>#themeId#</cfoutput>,'<cfoutput>#contentTemplateStr#</cfoutput>Mobile',true);">Edit</button>
 			</td>
 		  </tr>
 		  <!-- Border -->
@@ -3252,7 +3252,7 @@
 			<td class="<cfoutput>#thisContentClass#</cfoutput>" colspan="2">
 				<!-- Editor -->
 				<!--- Link to tinyMce editor: createAdminInterfaceWindow(53,themeId,'template',isMobile) --->
-				<button id="<cfoutput>#contentTemplateStr#</cfoutput>DesktopButton" name="<cfoutput>#contentTemplateStr#</cfoutput>DesktopButton" class="k-button k-primary" type="button" onClick="createAdminInterfaceWindow(53,<cfoutput>#themeId#</cfoutput>,'<cfoutput>#contentTemplateStr#</cfoutput>Desktop',false);">Edit</button>
+				<button id="<cfoutput>#contentTemplateStr#</cfoutput>DesktopButton" name="<cfoutput>#contentTemplateStr#</cfoutput>DesktopButton" class="k-button k-primary" type="button" title="Change what this part shows on computers" onClick="createAdminInterfaceWindow(53,<cfoutput>#themeId#</cfoutput>,'<cfoutput>#contentTemplateStr#</cfoutput>Desktop',false);">Edit</button>
 				
 			</td>
 		  </tr>
@@ -3264,7 +3264,7 @@
 			<td class="<cfoutput>#thisContentClass#</cfoutput>">
 				<!-- Editor -->
 				<!--- Link to tinyMce editor: createAdminInterfaceWindow(53,themeId,'template',isMobile) --->
-				<button id="<cfoutput>#contentTemplateStr#</cfoutput>DesktopButton" name="<cfoutput>#contentTemplateStr#</cfoutput>DesktopButton" class="k-button k-primary" type="button" onClick="createAdminInterfaceWindow(53,<cfoutput>#themeId#</cfoutput>,'<cfoutput>#contentTemplateStr#</cfoutput>Desktop',false);">Edit</button>
+				<button id="<cfoutput>#contentTemplateStr#</cfoutput>DesktopButton" name="<cfoutput>#contentTemplateStr#</cfoutput>DesktopButton" class="k-button k-primary" type="button" title="Change what this part shows on computers" onClick="createAdminInterfaceWindow(53,<cfoutput>#themeId#</cfoutput>,'<cfoutput>#contentTemplateStr#</cfoutput>Desktop',false);">Edit</button>
 			</td>
 		  </tr>
 		</cfif>
@@ -3289,7 +3289,7 @@
 			<td class="<cfoutput>#thisContentClass#</cfoutput>" colspan="2">
 				<!-- Editor -->
 				<!--- Link to tinyMce editor: createAdminInterfaceWindow(53,themeId,'template',isMobile) --->
-				<button id="<cfoutput>#contentTemplateStr#</cfoutput>DesktopButton" name="<cfoutput>#contentTemplateStr#</cfoutput>MobileButton" class="k-button k-primary" type="button" onClick="createAdminInterfaceWindow(53,<cfoutput>#themeId#</cfoutput>,'<cfoutput>#contentTemplateStr#</cfoutput>Mobile',true);">Edit</button>
+				<button id="<cfoutput>#contentTemplateStr#</cfoutput>DesktopButton" name="<cfoutput>#contentTemplateStr#</cfoutput>MobileButton" class="k-button k-primary" type="button" title="Change what this part shows on phones" onClick="createAdminInterfaceWindow(53,<cfoutput>#themeId#</cfoutput>,'<cfoutput>#contentTemplateStr#</cfoutput>Mobile',true);">Edit</button>
 			</td>
 
 		  </tr>
@@ -3301,7 +3301,7 @@
 			<td class="<cfoutput>#thisContentClass#</cfoutput>">
 				<!-- Editor -->
 				<!--- Link to tinyMce editor: createAdminInterfaceWindow(53,themeId,'template',isMobile) --->
-				<button id="<cfoutput>#contentTemplateStr#</cfoutput>MobileButton" name="<cfoutput>#contentTemplateStr#</cfoutput>MobileButton" class="k-button k-primary" type="button" onClick="createAdminInterfaceWindow(53,<cfoutput>#themeId#</cfoutput>,'<cfoutput>#contentTemplateStr#</cfoutput>Mobile',true);">Edit</button>
+				<button id="<cfoutput>#contentTemplateStr#</cfoutput>MobileButton" name="<cfoutput>#contentTemplateStr#</cfoutput>MobileButton" class="k-button k-primary" type="button" title="Change what this part shows on phones" onClick="createAdminInterfaceWindow(53,<cfoutput>#themeId#</cfoutput>,'<cfoutput>#contentTemplateStr#</cfoutput>Mobile',true);">Edit</button>
 			</td>
 		  </tr>
 		</cfif> 
@@ -3402,7 +3402,7 @@
 			<td class="<cfoutput>#thisContentClass#</cfoutput>" colspan="2">
 				<!-- Editor -->
 				<!--- Link to tinyMce editor: createAdminInterfaceWindow(53,themeId,'template',isMobile) --->
-				<button id="<cfoutput>#contentTemplateStr#</cfoutput>DesktopButton" name="<cfoutput>#contentTemplateStr#</cfoutput>DesktopButton" class="k-button k-primary" type="button" onClick="createAdminInterfaceWindow(53,<cfoutput>#themeId#</cfoutput>,'<cfoutput>#contentTemplateStr#</cfoutput>Desktop',false);">Edit</button>
+				<button id="<cfoutput>#contentTemplateStr#</cfoutput>DesktopButton" name="<cfoutput>#contentTemplateStr#</cfoutput>DesktopButton" class="k-button k-primary" type="button" title="Change what this part shows on computers" onClick="createAdminInterfaceWindow(53,<cfoutput>#themeId#</cfoutput>,'<cfoutput>#contentTemplateStr#</cfoutput>Desktop',false);">Edit</button>
 			</td>
 		  </tr>
 		<cfelse><!---<cfif session.isMobile>--->
@@ -3413,7 +3413,7 @@
 			<td class="<cfoutput>#thisContentClass#</cfoutput>">
 				<!-- Editor -->
 				<!--- Link to tinyMce editor: createAdminInterfaceWindow(53,themeId,'template',isMobile) --->
-				<button id="<cfoutput>#contentTemplateStr#</cfoutput>DesktopButton" name="<cfoutput>#contentTemplateStr#</cfoutput>DesktopButton" class="k-button k-primary" type="button" onClick="createAdminInterfaceWindow(53,<cfoutput>#themeId#</cfoutput>,'<cfoutput>#contentTemplateStr#</cfoutput>Desktop',false);">Edit</button>
+				<button id="<cfoutput>#contentTemplateStr#</cfoutput>DesktopButton" name="<cfoutput>#contentTemplateStr#</cfoutput>DesktopButton" class="k-button k-primary" type="button" title="Change what this part shows on computers" onClick="createAdminInterfaceWindow(53,<cfoutput>#themeId#</cfoutput>,'<cfoutput>#contentTemplateStr#</cfoutput>Desktop',false);">Edit</button>
 			</td>
 		  </tr>
 		</cfif>
@@ -3438,7 +3438,7 @@
 			<td class="<cfoutput>#thisContentClass#</cfoutput>" colspan="2">
 				<!-- Editor -->
 				<!--- Link to tinyMce editor: createAdminInterfaceWindow(53,themeId,'template',isMobile) --->
-				<button id="<cfoutput>#contentTemplateStr#</cfoutput>DesktopButton" name="<cfoutput>#contentTemplateStr#</cfoutput>MobileButton" class="k-button k-primary" type="button" onClick="createAdminInterfaceWindow(53,<cfoutput>#themeId#</cfoutput>,'<cfoutput>#contentTemplateStr#</cfoutput>Mobile',true);">Edit</button>
+				<button id="<cfoutput>#contentTemplateStr#</cfoutput>DesktopButton" name="<cfoutput>#contentTemplateStr#</cfoutput>MobileButton" class="k-button k-primary" type="button" title="Change what this part shows on phones" onClick="createAdminInterfaceWindow(53,<cfoutput>#themeId#</cfoutput>,'<cfoutput>#contentTemplateStr#</cfoutput>Mobile',true);">Edit</button>
 			</td>
 		  </tr>
 		<cfelse><!---<cfif session.isMobile>--->
@@ -3449,7 +3449,7 @@
 			<td class="<cfoutput>#thisContentClass#</cfoutput>">
 				<!-- Editor -->
 				<!--- Link to tinyMce editor: createAdminInterfaceWindow(53,themeId,'template',isMobile) --->
-				<button id="<cfoutput>#contentTemplateStr#</cfoutput>MobileButton" name="<cfoutput>#contentTemplateStr#</cfoutput>MobileButton" class="k-button k-primary" type="button" onClick="createAdminInterfaceWindow(53,<cfoutput>#themeId#</cfoutput>,'<cfoutput>#contentTemplateStr#</cfoutput>Mobile',true);">Edit</button>
+				<button id="<cfoutput>#contentTemplateStr#</cfoutput>MobileButton" name="<cfoutput>#contentTemplateStr#</cfoutput>MobileButton" class="k-button k-primary" type="button" title="Change what this part shows on phones" onClick="createAdminInterfaceWindow(53,<cfoutput>#themeId#</cfoutput>,'<cfoutput>#contentTemplateStr#</cfoutput>Mobile',true);">Edit</button>
 			</td>
 		  </tr>
 		</cfif> 
@@ -3551,7 +3551,7 @@
 			<td class="<cfoutput>#thisContentClass#</cfoutput>" colspan="2">
 				<!-- Editor -->
 				<!--- Link to tinyMce editor: createAdminInterfaceWindow(53,themeId,'template',isMobile) --->
-				<button id="<cfoutput>#contentTemplateStr#</cfoutput>DesktopButton" name="<cfoutput>#contentTemplateStr#</cfoutput>DesktopButton" class="k-button k-primary" type="button" onClick="createAdminInterfaceWindow(53,<cfoutput>#themeId#</cfoutput>,'<cfoutput>#contentTemplateStr#</cfoutput>Desktop',false);">Edit</button>
+				<button id="<cfoutput>#contentTemplateStr#</cfoutput>DesktopButton" name="<cfoutput>#contentTemplateStr#</cfoutput>DesktopButton" class="k-button k-primary" type="button" title="Change what this part shows on computers" onClick="createAdminInterfaceWindow(53,<cfoutput>#themeId#</cfoutput>,'<cfoutput>#contentTemplateStr#</cfoutput>Desktop',false);">Edit</button>
 			</td>
 		  </tr>
 		<cfelse><!---<cfif session.isMobile>--->
@@ -3562,7 +3562,7 @@
 			<td class="<cfoutput>#thisContentClass#</cfoutput>">
 				<!-- Editor -->
 				<!--- Link to tinyMce editor: createAdminInterfaceWindow(53,themeId,'template',isMobile) --->
-				<button id="<cfoutput>#contentTemplateStr#</cfoutput>DesktopButton" name="<cfoutput>#contentTemplateStr#</cfoutput>DesktopButton" class="k-button k-primary" type="button" onClick="createAdminInterfaceWindow(53,<cfoutput>#themeId#</cfoutput>,'<cfoutput>#contentTemplateStr#</cfoutput>Desktop',false);">Edit</button>
+				<button id="<cfoutput>#contentTemplateStr#</cfoutput>DesktopButton" name="<cfoutput>#contentTemplateStr#</cfoutput>DesktopButton" class="k-button k-primary" type="button" title="Change what this part shows on computers" onClick="createAdminInterfaceWindow(53,<cfoutput>#themeId#</cfoutput>,'<cfoutput>#contentTemplateStr#</cfoutput>Desktop',false);">Edit</button>
 			</td>
 		  </tr>
 		</cfif>
@@ -3587,7 +3587,7 @@
 			<td class="<cfoutput>#thisContentClass#</cfoutput>" colspan="2">
 				<!-- Editor -->
 				<!--- Link to tinyMce editor: createAdminInterfaceWindow(53,themeId,'template',isMobile) --->
-				<button id="<cfoutput>#contentTemplateStr#</cfoutput>DesktopButton" name="<cfoutput>#contentTemplateStr#</cfoutput>MobileButton" class="k-button k-primary" type="button" onClick="createAdminInterfaceWindow(53,<cfoutput>#themeId#</cfoutput>,'<cfoutput>#contentTemplateStr#</cfoutput>Mobile',true);">Edit</button>
+				<button id="<cfoutput>#contentTemplateStr#</cfoutput>DesktopButton" name="<cfoutput>#contentTemplateStr#</cfoutput>MobileButton" class="k-button k-primary" type="button" title="Change what this part shows on phones" onClick="createAdminInterfaceWindow(53,<cfoutput>#themeId#</cfoutput>,'<cfoutput>#contentTemplateStr#</cfoutput>Mobile',true);">Edit</button>
 			</td>
 		  </tr>
 		<cfelse><!---<cfif session.isMobile>--->
@@ -3598,7 +3598,7 @@
 			<td class="<cfoutput>#thisContentClass#</cfoutput>">
 				<!-- Editor -->
 				<!--- Link to tinyMce editor: createAdminInterfaceWindow(53,themeId,'template',isMobile) --->
-				<button id="<cfoutput>#contentTemplateStr#</cfoutput>MobileButton" name="<cfoutput>#contentTemplateStr#</cfoutput>MobileButton" class="k-button k-primary" type="button" onClick="createAdminInterfaceWindow(53,<cfoutput>#themeId#</cfoutput>,'<cfoutput>#contentTemplateStr#</cfoutput>Mobile',true);">Edit</button>
+				<button id="<cfoutput>#contentTemplateStr#</cfoutput>MobileButton" name="<cfoutput>#contentTemplateStr#</cfoutput>MobileButton" class="k-button k-primary" type="button" title="Change what this part shows on phones" onClick="createAdminInterfaceWindow(53,<cfoutput>#themeId#</cfoutput>,'<cfoutput>#contentTemplateStr#</cfoutput>Mobile',true);">Edit</button>
 			</td>
 		  </tr>
 		</cfif> 
@@ -3701,7 +3701,7 @@
 			<td class="<cfoutput>#thisContentClass#</cfoutput>" colspan="2">
 				<!-- Editor -->
 				<!--- Link to tinyMce editor: createAdminInterfaceWindow(53,themeId,'template',isMobile) --->
-				<button id="<cfoutput>#contentTemplateStr#</cfoutput>DesktopButton" name="<cfoutput>#contentTemplateStr#</cfoutput>DesktopButton" class="k-button k-primary" type="button" onClick="createAdminInterfaceWindow(53,<cfoutput>#themeId#</cfoutput>,'<cfoutput>#contentTemplateStr#</cfoutput>Desktop',false);">Edit</button>
+				<button id="<cfoutput>#contentTemplateStr#</cfoutput>DesktopButton" name="<cfoutput>#contentTemplateStr#</cfoutput>DesktopButton" class="k-button k-primary" type="button" title="Change what this part shows on computers" onClick="createAdminInterfaceWindow(53,<cfoutput>#themeId#</cfoutput>,'<cfoutput>#contentTemplateStr#</cfoutput>Desktop',false);">Edit</button>
 			</td>
 		  </tr>
 		<cfelse><!---<cfif session.isMobile>--->
@@ -3712,7 +3712,7 @@
 			<td class="<cfoutput>#thisContentClass#</cfoutput>">
 				<!-- Editor -->
 				<!--- Link to tinyMce editor: createAdminInterfaceWindow(53,themeId,'template',isMobile) --->
-				<button id="<cfoutput>#contentTemplateStr#</cfoutput>DesktopButton" name="<cfoutput>#contentTemplateStr#</cfoutput>DesktopButton" class="k-button k-primary" type="button" onClick="createAdminInterfaceWindow(53,<cfoutput>#themeId#</cfoutput>,'<cfoutput>#contentTemplateStr#</cfoutput>Desktop',false);">Edit</button>
+				<button id="<cfoutput>#contentTemplateStr#</cfoutput>DesktopButton" name="<cfoutput>#contentTemplateStr#</cfoutput>DesktopButton" class="k-button k-primary" type="button" title="Change what this part shows on computers" onClick="createAdminInterfaceWindow(53,<cfoutput>#themeId#</cfoutput>,'<cfoutput>#contentTemplateStr#</cfoutput>Desktop',false);">Edit</button>
 			</td>
 		  </tr>
 		</cfif>
@@ -3737,7 +3737,7 @@
 			<td class="<cfoutput>#thisContentClass#</cfoutput>" colspan="2">
 				<!-- Editor -->
 				<!--- Link to tinyMce editor: createAdminInterfaceWindow(53,themeId,'template',isMobile) --->
-				<button id="<cfoutput>#contentTemplateStr#</cfoutput>DesktopButton" name="<cfoutput>#contentTemplateStr#</cfoutput>MobileButton" class="k-button k-primary" type="button" onClick="createAdminInterfaceWindow(53,<cfoutput>#themeId#</cfoutput>,'<cfoutput>#contentTemplateStr#</cfoutput>Mobile',true);">Edit</button>
+				<button id="<cfoutput>#contentTemplateStr#</cfoutput>DesktopButton" name="<cfoutput>#contentTemplateStr#</cfoutput>MobileButton" class="k-button k-primary" type="button" title="Change what this part shows on phones" onClick="createAdminInterfaceWindow(53,<cfoutput>#themeId#</cfoutput>,'<cfoutput>#contentTemplateStr#</cfoutput>Mobile',true);">Edit</button>
 			</td>
 
 		  </tr>
@@ -3749,7 +3749,7 @@
 			<td class="<cfoutput>#thisContentClass#</cfoutput>">
 				<!-- Editor -->
 				<!--- Link to tinyMce editor: createAdminInterfaceWindow(53,themeId,'template',isMobile) --->
-				<button id="<cfoutput>#contentTemplateStr#</cfoutput>MobileButton" name="<cfoutput>#contentTemplateStr#</cfoutput>MobileButton" class="k-button k-primary" type="button" onClick="createAdminInterfaceWindow(53,<cfoutput>#themeId#</cfoutput>,'<cfoutput>#contentTemplateStr#</cfoutput>Mobile',true);">Edit</button>
+				<button id="<cfoutput>#contentTemplateStr#</cfoutput>MobileButton" name="<cfoutput>#contentTemplateStr#</cfoutput>MobileButton" class="k-button k-primary" type="button" title="Change what this part shows on phones" onClick="createAdminInterfaceWindow(53,<cfoutput>#themeId#</cfoutput>,'<cfoutput>#contentTemplateStr#</cfoutput>Mobile',true);">Edit</button>
 			</td>
 		  </tr>
 		</cfif> 
@@ -3850,7 +3850,7 @@
 			<td class="<cfoutput>#thisContentClass#</cfoutput>" colspan="2">
 				<!-- Editor -->
 				<!--- Link to tinyMce editor: createAdminInterfaceWindow(53,themeId,'template',isMobile) --->
-				<button id="<cfoutput>#contentTemplateStr#</cfoutput>DesktopButton" name="<cfoutput>#contentTemplateStr#</cfoutput>DesktopButton" class="k-button k-primary" type="button" onClick="createAdminInterfaceWindow(53,<cfoutput>#themeId#</cfoutput>,'<cfoutput>#contentTemplateStr#</cfoutput>Desktop',false);">Edit</button>
+				<button id="<cfoutput>#contentTemplateStr#</cfoutput>DesktopButton" name="<cfoutput>#contentTemplateStr#</cfoutput>DesktopButton" class="k-button k-primary" type="button" title="Change what this part shows on computers" onClick="createAdminInterfaceWindow(53,<cfoutput>#themeId#</cfoutput>,'<cfoutput>#contentTemplateStr#</cfoutput>Desktop',false);">Edit</button>
 			</td>
 		  </tr>
 		<cfelse><!---<cfif session.isMobile>--->
@@ -3861,7 +3861,7 @@
 			<td class="<cfoutput>#thisContentClass#</cfoutput>">
 				<!-- Editor -->
 				<!--- Link to tinyMce editor: createAdminInterfaceWindow(53,themeId,'template',isMobile) --->
-				<button id="<cfoutput>#contentTemplateStr#</cfoutput>DesktopButton" name="<cfoutput>#contentTemplateStr#</cfoutput>DesktopButton" class="k-button k-primary" type="button" onClick="createAdminInterfaceWindow(53,<cfoutput>#themeId#</cfoutput>,'<cfoutput>#contentTemplateStr#</cfoutput>Desktop',false);">Edit</button>
+				<button id="<cfoutput>#contentTemplateStr#</cfoutput>DesktopButton" name="<cfoutput>#contentTemplateStr#</cfoutput>DesktopButton" class="k-button k-primary" type="button" title="Change what this part shows on computers" onClick="createAdminInterfaceWindow(53,<cfoutput>#themeId#</cfoutput>,'<cfoutput>#contentTemplateStr#</cfoutput>Desktop',false);">Edit</button>
 			</td>
 		  </tr>
 		</cfif>
@@ -3886,7 +3886,7 @@
 			<td class="<cfoutput>#thisContentClass#</cfoutput>" colspan="2">
 				<!-- Editor -->
 				<!--- Link to tinyMce editor: createAdminInterfaceWindow(53,themeId,'template',isMobile) --->
-				<button id="<cfoutput>#contentTemplateStr#</cfoutput>DesktopButton" name="<cfoutput>#contentTemplateStr#</cfoutput>MobileButton" class="k-button k-primary" type="button" onClick="createAdminInterfaceWindow(53,<cfoutput>#themeId#</cfoutput>,'<cfoutput>#contentTemplateStr#</cfoutput>Mobile',true);">Edit</button>
+				<button id="<cfoutput>#contentTemplateStr#</cfoutput>DesktopButton" name="<cfoutput>#contentTemplateStr#</cfoutput>MobileButton" class="k-button k-primary" type="button" title="Change what this part shows on phones" onClick="createAdminInterfaceWindow(53,<cfoutput>#themeId#</cfoutput>,'<cfoutput>#contentTemplateStr#</cfoutput>Mobile',true);">Edit</button>
 			</td>
 
 		  </tr>
@@ -3898,7 +3898,7 @@
 			<td class="<cfoutput>#thisContentClass#</cfoutput>">
 				<!-- Editor -->
 				<!--- Link to tinyMce editor: createAdminInterfaceWindow(53,themeId,'template',isMobile) --->
-				<button id="<cfoutput>#contentTemplateStr#</cfoutput>MobileButton" name="<cfoutput>#contentTemplateStr#</cfoutput>MobileButton" class="k-button k-primary" type="button" onClick="createAdminInterfaceWindow(53,<cfoutput>#themeId#</cfoutput>,'<cfoutput>#contentTemplateStr#</cfoutput>Mobile',true);">Edit</button>
+				<button id="<cfoutput>#contentTemplateStr#</cfoutput>MobileButton" name="<cfoutput>#contentTemplateStr#</cfoutput>MobileButton" class="k-button k-primary" type="button" title="Change what this part shows on phones" onClick="createAdminInterfaceWindow(53,<cfoutput>#themeId#</cfoutput>,'<cfoutput>#contentTemplateStr#</cfoutput>Mobile',true);">Edit</button>
 			</td>
 		  </tr>
 		</cfif> 
@@ -4001,7 +4001,7 @@
 			<td class="<cfoutput>#thisContentClass#</cfoutput>" colspan="2">
 				<!-- Editor -->
 				<!--- Link to tinyMce editor: createAdminInterfaceWindow(53,themeId,'template',isMobile) --->
-				<button id="<cfoutput>#contentTemplateStr#</cfoutput>DesktopButton" name="<cfoutput>#contentTemplateStr#</cfoutput>DesktopButton" class="k-button k-primary" type="button" onClick="createAdminInterfaceWindow(53,<cfoutput>#themeId#</cfoutput>,'<cfoutput>#contentTemplateStr#</cfoutput>Desktop',false);">Edit</button>
+				<button id="<cfoutput>#contentTemplateStr#</cfoutput>DesktopButton" name="<cfoutput>#contentTemplateStr#</cfoutput>DesktopButton" class="k-button k-primary" type="button" title="Change what this part shows on computers" onClick="createAdminInterfaceWindow(53,<cfoutput>#themeId#</cfoutput>,'<cfoutput>#contentTemplateStr#</cfoutput>Desktop',false);">Edit</button>
 			</td>
 		  </tr>
 		<cfelse><!---<cfif session.isMobile>--->
@@ -4012,7 +4012,7 @@
 			<td class="<cfoutput>#thisContentClass#</cfoutput>">
 				<!-- Editor -->
 				<!--- Link to tinyMce editor: createAdminInterfaceWindow(53,themeId,'template',isMobile) --->
-				<button id="<cfoutput>#contentTemplateStr#</cfoutput>DesktopButton" name="<cfoutput>#contentTemplateStr#</cfoutput>DesktopButton" class="k-button k-primary" type="button" onClick="createAdminInterfaceWindow(53,<cfoutput>#themeId#</cfoutput>,'<cfoutput>#contentTemplateStr#</cfoutput>Desktop',false);">Edit</button>
+				<button id="<cfoutput>#contentTemplateStr#</cfoutput>DesktopButton" name="<cfoutput>#contentTemplateStr#</cfoutput>DesktopButton" class="k-button k-primary" type="button" title="Change what this part shows on computers" onClick="createAdminInterfaceWindow(53,<cfoutput>#themeId#</cfoutput>,'<cfoutput>#contentTemplateStr#</cfoutput>Desktop',false);">Edit</button>
 			</td>
 		  </tr>
 		</cfif>
@@ -4037,7 +4037,7 @@
 			<td class="<cfoutput>#thisContentClass#</cfoutput>" colspan="2">
 				<!-- Editor -->
 				<!--- Link to tinyMce editor: createAdminInterfaceWindow(53,themeId,'template',isMobile) --->
-				<button id="<cfoutput>#contentTemplateStr#</cfoutput>DesktopButton" name="<cfoutput>#contentTemplateStr#</cfoutput>MobileButton" class="k-button k-primary" type="button" onClick="createAdminInterfaceWindow(53,<cfoutput>#themeId#</cfoutput>,'<cfoutput>#contentTemplateStr#</cfoutput>Mobile',true);">Edit</button>
+				<button id="<cfoutput>#contentTemplateStr#</cfoutput>DesktopButton" name="<cfoutput>#contentTemplateStr#</cfoutput>MobileButton" class="k-button k-primary" type="button" title="Change what this part shows on phones" onClick="createAdminInterfaceWindow(53,<cfoutput>#themeId#</cfoutput>,'<cfoutput>#contentTemplateStr#</cfoutput>Mobile',true);">Edit</button>
 			</td>
 		  </tr>
 		<cfelse><!---<cfif session.isMobile>--->
@@ -4048,7 +4048,7 @@
 			<td class="<cfoutput>#thisContentClass#</cfoutput>">
 				<!-- Editor -->
 				<!--- Link to tinyMce editor: createAdminInterfaceWindow(53,themeId,'template',isMobile) --->
-				<button id="<cfoutput>#contentTemplateStr#</cfoutput>MobileButton" name="<cfoutput>#contentTemplateStr#</cfoutput>MobileButton" class="k-button k-primary" type="button" onClick="createAdminInterfaceWindow(53,<cfoutput>#themeId#</cfoutput>,'<cfoutput>#contentTemplateStr#</cfoutput>Mobile',true);">Edit</button>
+				<button id="<cfoutput>#contentTemplateStr#</cfoutput>MobileButton" name="<cfoutput>#contentTemplateStr#</cfoutput>MobileButton" class="k-button k-primary" type="button" title="Change what this part shows on phones" onClick="createAdminInterfaceWindow(53,<cfoutput>#themeId#</cfoutput>,'<cfoutput>#contentTemplateStr#</cfoutput>Mobile',true);">Edit</button>
 			</td>
 		  </tr>
 		</cfif> 
@@ -4384,7 +4384,7 @@
 			<td class="<cfoutput>#thisContentClass#</cfoutput>" colspan="2">
 				<!-- Editor -->
 				<!--- Link to tinyMce editor: createAdminInterfaceWindow(53,themeId,'template',isMobile) --->
-				<button id="<cfoutput>#contentTemplateStr#</cfoutput>DesktopButton" name="<cfoutput>#contentTemplateStr#</cfoutput>DesktopButton" class="k-button k-primary" type="button" onClick="createAdminInterfaceWindow(53,<cfoutput>#themeId#</cfoutput>,'<cfoutput>#contentTemplateStr#</cfoutput>Desktop',false);">Edit</button>
+				<button id="<cfoutput>#contentTemplateStr#</cfoutput>DesktopButton" name="<cfoutput>#contentTemplateStr#</cfoutput>DesktopButton" class="k-button k-primary" type="button" title="Change what this part shows on computers" onClick="createAdminInterfaceWindow(53,<cfoutput>#themeId#</cfoutput>,'<cfoutput>#contentTemplateStr#</cfoutput>Desktop',false);">Edit</button>
 				
 			</td>
 		  </tr>
@@ -4396,7 +4396,7 @@
 			<td class="<cfoutput>#thisContentClass#</cfoutput>">
 				<!-- Editor -->
 				<!--- Link to tinyMce editor: createAdminInterfaceWindow(53,themeId,'template',isMobile) --->
-				<button id="<cfoutput>#contentTemplateStr#</cfoutput>DesktopButton" name="<cfoutput>#contentTemplateStr#</cfoutput>DesktopButton" class="k-button k-primary" type="button" onClick="createAdminInterfaceWindow(53,<cfoutput>#themeId#</cfoutput>,'<cfoutput>#contentTemplateStr#</cfoutput>Desktop',false);">Edit</button>
+				<button id="<cfoutput>#contentTemplateStr#</cfoutput>DesktopButton" name="<cfoutput>#contentTemplateStr#</cfoutput>DesktopButton" class="k-button k-primary" type="button" title="Change what this part shows on computers" onClick="createAdminInterfaceWindow(53,<cfoutput>#themeId#</cfoutput>,'<cfoutput>#contentTemplateStr#</cfoutput>Desktop',false);">Edit</button>
 			</td>
 		  </tr>
 		</cfif>
@@ -4421,7 +4421,7 @@
 			<td class="<cfoutput>#thisContentClass#</cfoutput>" colspan="2">
 				<!-- Editor -->
 				<!--- Link to tinyMce editor: createAdminInterfaceWindow(53,themeId,'template',isMobile) --->
-				<button id="<cfoutput>#contentTemplateStr#</cfoutput>DesktopButton" name="<cfoutput>#contentTemplateStr#</cfoutput>MobileButton" class="k-button k-primary" type="button" onClick="createAdminInterfaceWindow(53,<cfoutput>#themeId#</cfoutput>,'<cfoutput>#contentTemplateStr#</cfoutput>Mobile',true);">Edit</button>
+				<button id="<cfoutput>#contentTemplateStr#</cfoutput>DesktopButton" name="<cfoutput>#contentTemplateStr#</cfoutput>MobileButton" class="k-button k-primary" type="button" title="Change what this part shows on phones" onClick="createAdminInterfaceWindow(53,<cfoutput>#themeId#</cfoutput>,'<cfoutput>#contentTemplateStr#</cfoutput>Mobile',true);">Edit</button>
 			</td>
 		  </tr>
 		<cfelse><!---<cfif session.isMobile>--->
@@ -4432,7 +4432,7 @@
 			<td class="<cfoutput>#thisContentClass#</cfoutput>">
 				<!-- Editor -->
 				<!--- Link to tinyMce editor: createAdminInterfaceWindow(53,themeId,'template',isMobile) --->
-				<button id="<cfoutput>#contentTemplateStr#</cfoutput>MobileButton" name="<cfoutput>#contentTemplateStr#</cfoutput>MobileButton" class="k-button k-primary" type="button" onClick="createAdminInterfaceWindow(53,<cfoutput>#themeId#</cfoutput>,'<cfoutput>#contentTemplateStr#</cfoutput>Mobile',true);">Edit</button>
+				<button id="<cfoutput>#contentTemplateStr#</cfoutput>MobileButton" name="<cfoutput>#contentTemplateStr#</cfoutput>MobileButton" class="k-button k-primary" type="button" title="Change what this part shows on phones" onClick="createAdminInterfaceWindow(53,<cfoutput>#themeId#</cfoutput>,'<cfoutput>#contentTemplateStr#</cfoutput>Mobile',true);">Edit</button>
 			</td>
 		  </tr>
 		</cfif> 
@@ -4490,7 +4490,7 @@
 				<!--- Hidden input to store the code from the code editor --->
 				<input type="hidden" name="customFooterHtmlCode" id="customFooterHtmlCode" value=""/>
 				<!-- Editor -->
-				<button id="customFooterHtmlButton" name="customFooterHtmlButton" class="k-button k-primary" type="button" onClick="javascript:createAdminInterfaceWindow(52,<cfoutput>#themeId#</cfoutput>, 'customFooterHtml',false)">Edit</button>
+				<button id="customFooterHtmlButton" name="customFooterHtmlButton" class="k-button k-primary" type="button" title="Open the code editor for your own footer code" onClick="javascript:createAdminInterfaceWindow(52,<cfoutput>#themeId#</cfoutput>, 'customFooterHtml',false)">Edit</button>
 			</td>
 		  </tr>
 		<cfelse><!---<cfif session.isMobile>--->
@@ -4503,7 +4503,7 @@
 				<input type="hidden" name="customFooterHtmlCode" id="customFooterHtmlCode" value=""/>
 				<!--- Link to tinyMce editor: createAdminInterfaceWindow(52,themeId,'template',isMobile) --->
 				<!-- Editor -->
-				<button id="customFooterHtmlButton" name="customFooterHtmlButton" class="k-button k-primary" type="button" onClick="javascript:createAdminInterfaceWindow(52,<cfoutput>#themeId#</cfoutput>, 'customFooterHtml',false)">Edit</button>
+				<button id="customFooterHtmlButton" name="customFooterHtmlButton" class="k-button k-primary" type="button" title="Open the code editor for your own footer code" onClick="javascript:createAdminInterfaceWindow(52,<cfoutput>#themeId#</cfoutput>, 'customFooterHtml',false)">Edit</button>
 			</td>
 		  </tr>
 		</cfif>

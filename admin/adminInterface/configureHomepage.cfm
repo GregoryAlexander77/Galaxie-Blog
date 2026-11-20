@@ -242,7 +242,7 @@ Only the form starts that way; the summary at the top still says what the homepa
 					<cfif arrayLen(eligibleCollections)>No collection matches that.<cfelse>No page collections are ready yet - a collection needs at least 2 pages before it can be featured here.</cfif>
 				</div>
 				<br />
-				 <cfif homepageCollectionCount><button class="k-button" onclick="createAdminInterfaceWindow(68)" ontouchend="createAdminInterfaceWindow(68)">Manage Page Collections</button><cfelse><button class="k-button" onclick="createAdminInterfaceWindow(24,'newPageCollection')" ontouchend="createAdminInterfaceWindow(24,'newPageCollection')">Create a Page Collection</button></cfif>
+				 <cfif homepageCollectionCount><button class="k-button" title="Add, change or reorder your page collections" onclick="createAdminInterfaceWindow(68)" ontouchend="createAdminInterfaceWindow(68)">Manage Page Collections</button><cfelse><button class="k-button" title="A set of pages shown together, such as a series" onclick="createAdminInterfaceWindow(24,'newPageCollection')" ontouchend="createAdminInterfaceWindow(24,'newPageCollection')">Create a Page Collection</button></cfif>
 			</script>
 		</div>
 	</td>

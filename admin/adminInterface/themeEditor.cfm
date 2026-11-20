@@ -100,11 +100,11 @@ owner sees is exactly what visitors will see once saved. The old screen (window 
 <cfoutput>
 <div id="themeEditor">
 	<div id="themeEditorTabs" class="#blockClass#" role="tablist">
-		<button type="button" class="k-button themeEditorTab" data-view="themes">Themes</button>
-		<button type="button" class="k-button themeEditorTab" data-view="customize">Customize</button>
-		<button type="button" class="k-button themeEditorTab" data-view="branding">Branding</button>
-		<button type="button" class="k-button themeEditorTab" data-view="content">Content</button>
-		<button type="button" class="k-button themeEditorTab" data-view="code">Custom code</button>
+		<button type="button" class="k-button themeEditorTab" data-view="themes" title="Pick the theme your site uses">Themes</button>
+		<button type="button" class="k-button themeEditorTab" data-view="customize" title="Change a theme's layout, fonts, colors and pictures">Customize</button>
+		<button type="button" class="k-button themeEditorTab" data-view="branding" title="Your logo and pictures, the same in every theme">Branding</button>
+		<button type="button" class="k-button themeEditorTab" data-view="content" title="Show, hide or edit the About, footer, menu and sidebar boxes">Content</button>
+		<button type="button" class="k-button themeEditorTab" data-view="code" title="Your own code on every page, for advanced use">Custom code</button>
 	</div>
 
 	<!--- Themes --->
@@ -259,8 +259,8 @@ $(function () {
 			var picture = GalaxieThemeCards.picture($.extend({}, t, { Dark: !!(kendoTheme && kendoTheme.dark) }), { siteName: SITE_NAME, baseUrl: BASE });
 			if (isUsed) { picture.append('<span class="themeCardPill">In use</span>'); }
 			var buttons = $('<div class="themeCardButtons"></div>');
-			buttons.append($('<button type="button" class="k-button"></button>').text(isUsed ? "In use" : "Use this theme").prop("disabled", !!isUsed).on("click", function () { useTheme(t); }));
-			buttons.append($('<button type="button" class="k-button">Customize</button>').on("click", function () { startCustomize(t.ThemeId); showView("customize"); }));
+			buttons.append($('<button type="button" class="k-button"></button>').text(isUsed ? "In use" : "Use this theme").attr("title", isUsed ? "Your site uses this theme" : "Switch your site to this theme").prop("disabled", !!isUsed).on("click", function () { useTheme(t); }));
+			buttons.append($('<button type="button" class="k-button" title="Change the layout, fonts, colors and pictures of this theme">Customize</button>').on("click", function () { startCustomize(t.ThemeId); showView("customize"); }));
 			var fonts = $('<div class="themeCardFonts k-form-hint"></div>').append(GalaxieThemeCards.fontsLine(t));
 			card.append(picture, $('<div class="themeCardText"></div>').append($("<b></b>").text(t.ThemeName), fonts, buttons));
 			box.append(card);
@@ -453,7 +453,7 @@ $(function () {
 				}, function () { $("#themeLookLoading").text("Updating the preview...").hide(); });
 			});
 		});
-		var upload = $('<button type="button" class="k-button k-primary" style="margin-top: 6px;">Upload your own...</button>').on("click", function () { file.trigger("click"); });
+		var upload = $('<button type="button" class="k-button k-primary" style="margin-top: 6px;" title="Use a picture from your computer">Upload your own...</button>').on("click", function () { file.trigger("click"); });
 		return $("<div></div>").append(box, file, upload);
 	}
 
@@ -561,15 +561,15 @@ $(function () {
 				readFile(this, function (dataUrl) { saveBrand(b, dataUrl); });
 			});
 			var buttons = $('<div class="brandCardButtons"></div>').append(file,
-				$('<button type="button" class="k-button">Change</button>').on("click", function () { file.trigger("click"); }));
-			if (value) { buttons.append($('<button type="button" class="k-button">Remove</button>').on("click", function () { galaxieConfirm("Remove the " + b[2].toLowerCase() + "?", "It comes off every theme.", function () { saveBrand(b, ""); }); })); }
+				$('<button type="button" class="k-button" title="Pick a new picture from your computer">Change</button>').on("click", function () { file.trigger("click"); }));
+			if (value) { buttons.append($('<button type="button" class="k-button" title="Take it off every theme">Remove</button>').on("click", function () { galaxieConfirm("Remove the " + b[2].toLowerCase() + "?", "It comes off every theme.", function () { saveBrand(b, ""); }); })); }
 			if (b[0] === "logo") { buttons.append($('<button type="button" class="k-button" title="The Site Wizard\'s logo maker">Make one from my site name</button>').on("click", function () { window.location.href = BASE + "/admin/setup.cfm"; })); }
 			box.append($('<div class="brandCard"></div>').append(art, $('<div class="brandCardTitle"></div>').text(b[2]), $("<div></div>").text(b[3]), buttons));
 		});
 		var iconFile = $('<div class="brandCard"></div>').append($('<div class="brandCardArt"></div>').append($('<img alt="" style="width: 48px; height: 48px;">').attr("src", BASE + "/favicon.ico").on("error", function () { $(this).replaceWith('<span class="k-form-hint">None</span>'); })),
 			$('<div class="brandCardTitle">Browser icon (favicon)</div>'), $("<div></div>").text("The small icon in the browser tab. Upload the files a favicon maker gives you, then add its tags on the Custom code tab."),
-			$('<div class="brandCardButtons"></div>').append($('<button type="button" class="k-button">Upload icon files</button>').on("click", function () { createAdminInterfaceWindow(36, 'favIconUploader'); }),
-				$('<button type="button" class="k-button">Icon tags</button>').on("click", function () { showView("code"); $("#codeFavicon").trigger("focus"); })));
+			$('<div class="brandCardButtons"></div>').append($('<button type="button" class="k-button" title="Upload the files a favicon maker gave you">Upload icon files</button>').on("click", function () { createAdminInterfaceWindow(36, 'favIconUploader'); }),
+				$('<button type="button" class="k-button" title="Paste the icon tags on the Custom code tab">Icon tags</button>').on("click", function () { showView("code"); $("#codeFavicon").trigger("focus"); })));
 		box.append(iconFile);
 	}
 	function saveBrand(b, dataUrl) {
@@ -606,8 +606,8 @@ $(function () {
 			});
 			var buttons = $('<div class="brandCardButtons" style="align-items: center;"></div>').append(shown, $('<label class="k-checkbox-label"></label>').attr("for", id).text(" Show"));
 			if (c.name !== "blogPostCalendarPod") {
-				buttons.append($('<button type="button" class="k-button">Edit</button>').on("click", function () { createAdminInterfaceWindow(53, themeForEdit, c.name + 'Desktop', false); }));
-				buttons.append($('<button type="button" class="k-button">Mobile version</button>').on("click", function () { createAdminInterfaceWindow(53, themeForEdit, c.name + 'Mobile', true); }));
+				buttons.append($('<button type="button" class="k-button" title="Change its text in the theme in use">Edit</button>').on("click", function () { createAdminInterfaceWindow(53, themeForEdit, c.name + 'Desktop', false); }));
+				buttons.append($('<button type="button" class="k-button" title="Change the text shown on phones">Mobile version</button>').on("click", function () { createAdminInterfaceWindow(53, themeForEdit, c.name + 'Mobile', true); }));
 			}
 			box.append(card.append(buttons));
 		});
