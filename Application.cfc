@@ -268,7 +268,14 @@
 		<cfset var nameParams = "theme,entry,alias,category,tag">
 		<cfset var booleanParams = "thumbnail,kcard">
 		<cfif isAdminRequest()><cfreturn></cfif>
+		<!--- A component's method (2026-11-19, scanners on GA's demo/WorldCountries.cfc sent getStates'[0] and SQL): a method name
+		is a plain name, so anything else is turned away here instead of ending up in the error log as "method not found". --->
+		<cfif (structKeyExists(url, "method") and (not isSimpleValue(url.method) or (len(url.method) and not reFind("^[A-Za-z_][A-Za-z0-9_]{0,99}$", url.method))))
+			or (structKeyExists(form, "method") and (not isSimpleValue(form.method) or (len(form.method) and not reFind("^[A-Za-z_][A-Za-z0-9_]{0,99}$", form.method))))>
+			<cfset bad = "method">
+		</cfif>
 		<cfloop collection="#url#" item="name">
+			<cfif len(bad)><cfbreak></cfif>
 			<cfset value = isSimpleValue(url[name]) ? trim(url[name]) : "x'">
 			<cfif not len(value)><cfcontinue></cfif>
 			<cfif listFindNoCase(numberParams, name) and not reFind("^[0-9]{1,10}$", value)>
