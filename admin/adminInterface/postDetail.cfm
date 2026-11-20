@@ -1469,7 +1469,7 @@
 	</script>
 	<style>
 		.galaxieTip { position: absolute; z-index: 2147483000; max-width: 280px; background-color: #222f3e; border-radius: 3px; box-shadow: 0 2px 4px rgba(34,47,62,.3); color: rgba(255,255,255,.75); font-size: 14px; font-weight: 400; line-height: 1.3; padding: 4px 8px; pointer-events: none; }
-		.galaxieVisibilityLock { margin-right: 4px; }
+		.galaxieVisibilityLock { margin-right: 7px; }
 	</style>
 	<!-- Form content -->
 	<!-- ****************************************** TinyMce Editor ****************************************** -->
@@ -1524,7 +1524,7 @@
 	  <tr valign="middle">
 		<td class="<cfoutput>#thisContentClass#</cfoutput>" colspan="2">
 			<i class="far fa-edit"></i>
-			<label for="post">Misc.:</label>
+			<label for="post">Display:</label>
 		</td>
 	   </tr>
 	   <tr>
@@ -1536,7 +1536,7 @@
 	  <tr valign="middle" height="35">
 		<td align="right" valign="middle" class="<cfoutput>#thisContentClass#</cfoutput>" style="width: 10%">
 			<i class="far fa-edit"></i> 
-			<label for="post">Misc.:</label>
+			<label for="post">Display:</label>
 		</td>
 		<td align="center" class="<cfoutput>#thisContentClass#</cfoutput>">
 			<!--- Inner table --->
