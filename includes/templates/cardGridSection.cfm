@@ -46,7 +46,9 @@ and "eventOverlayHtml": the event's calendar page, centred over the card's pictu
 				<cfif cardGridItemIndex lte arrayLen(cardGridItems)>
 					<cfset cardGridOneItem = cardGridItems[cardGridItemIndex]>
 					<cfset cardGridItemPromoted = structKeyExists(cardGridOneItem, "promoted") and cardGridOneItem.promoted>
-					<div class="k-card<cfif cardGridItemPromoted> highlightedWidget</cfif>" style="width: <cfoutput>#cardGridCardWidth#</cfoutput>%;">
+					<!--- The author and date at the bottom of the card (2026-11-19, owner), and the whole card opens it. --->
+					<cfset cardGridFooterHtml = structKeyExists(cardGridOneItem, "bylineHtml") ? RendererObj.renderCardFooter(cardGridOneItem.bylineHtml) : "">
+					<div class="k-card galaxieCard<cfif cardGridItemPromoted> highlightedWidget</cfif>" style="width: <cfoutput>#cardGridCardWidth#</cfoutput>%;"<cfoutput>#RendererObj.cardClickAttributes(cardGridOneItem.linkUrl)#</cfoutput>>
 						<div class="k-card-body">
 							<a href="<cfoutput>#cardGridOneItem.linkUrl#</cfoutput>" aria-label="<cfoutput>#cardGridOneItem.title#</cfoutput>">
 								<cfset cardGridOverlay = structKeyExists(cardGridOneItem, "eventOverlayHtml") ? cardGridOneItem.eventOverlayHtml : "">
@@ -68,16 +70,19 @@ and "eventOverlayHtml": the event's calendar page, centred over the card's pictu
 							</a>
 							<hr class="k-card-separator" />
 							<h3 class="k-card-title" style="font-size: 14pt; margin: 10px 0px;"><cfif cardGridItemPromoted>&nbsp;<i class="fa fa-bullhorn" aria-hidden="true" style="font-size: 14pt" title="Announcement"></i>&nbsp;&nbsp;</cfif><a href="<cfoutput>#cardGridOneItem.linkUrl#</cfoutput>" aria-label="<cfoutput>#cardGridOneItem.title#</cfoutput>"><cfoutput>#cardGridOneItem.title#</cfoutput></a><cfif cardGridOneItem.membersOnly ?: false><i class="fa-solid fa-lock" title="For members" aria-label="For members" style="font-size: .75em; opacity: .7; margin-left: 6px;"></i></cfif></h3>
-							<cfif structKeyExists(cardGridOneItem, "bylineHtml") and len(cardGridOneItem.bylineHtml)><cfoutput>#cardGridOneItem.bylineHtml#</cfoutput></cfif>
 							<cfif structKeyExists(cardGridOneItem, "eventHtml") and len(cardGridOneItem.eventHtml)><cfoutput>#cardGridOneItem.eventHtml#</cfoutput></cfif>
 							<cfif len(cardGridOneItem.description)>
-								<hr class="k-card-separator" />
+								<cfif not len(cardGridFooterHtml)><hr class="k-card-separator" /></cfif>
 								<span class="blog-content"><cfoutput>#cardGridOneItem.description#</cfoutput></span>
 							</cfif>
 						</div>
+						<cfif len(cardGridFooterHtml)>
+						<cfoutput>#cardGridFooterHtml#</cfoutput>
+						<cfelse>
 						<span class="k-card-action">
 							<span class="k-button k-primary" onClick="window.open('<cfoutput>#cardGridOneItem.linkUrl#</cfoutput>')"><cfoutput>#cardGridButtonText#</cfoutput></span>
 						</span>
+						</cfif>
 					</div>
 				</cfif>
 			</cfloop>
