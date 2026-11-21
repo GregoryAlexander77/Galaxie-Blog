@@ -1,5 +1,5 @@
-<cfcomponent displayname="timezone" hint="various timezone functions not included in mx: version 2.1 jul-2005 Paul Hastings (paul@sustainbleGIS.com)" output="No">
-	<!---
+component displayname="timezone" hint="various timezone functions not included in mx: version 2.1 jul-2005 Paul Hastings (paul@sustainbleGIS.com)" output="No" {
+	/*
 	author:	paul hastings <paul@sustainableGIS.com>
 	date:	11-sep-2003
 	revisions:
@@ -78,276 +78,232 @@
 			- getStandardTimeZoneDesc returns the description for a timezone from the internal structure. PUBLIC.
 			- loadStandardTimeZones loads the internal structure of "standard" timezones. PRIVATE. 
 			- addStandardTimeZone used by loadStandardTimeZones to add entries to internal structure. PRIVATE.
- 	--->
+			2026-11-21: converted from tags to script (no change in what it does).
+ 	*/
+	// the time zone object itself
+	variables.tzObj = createObject("java","java.util.TimeZone");
+	// list of all available timezone ids
+	variables.tzList = listsort(arrayToList(variables.tzObj.getAvailableIDs()), "textnocase");
+	// default timezone on the server
+	variables.mytz = variables.tzObj.getDefault().getID();
+	// load structure of standard time zones
+	variables.standardTimeZones = loadStandardTimeZones();
+	// set default time zone for instance of object, initialize to server TZ but can override
+	variables.defaultTimeZoneId = variables.mytz;
 
-	<!--- the time zone object itself --->
-	<cfset variables.tzObj = createObject("java","java.util.TimeZone")>
-	<!--- list of all available timezone ids --->
-	<cfset variables.tzList = listsort(arrayToList(variables.tzObj.getAvailableIDs()), "textnocase")>
-	<!--- default timezone on the server --->
-	<cfset variables.mytz = variables.tzObj.getDefault().getID()>
-	<!--- load structure of standard time zones --->
-	<cfset variables.standardTimeZones = loadStandardTimeZones()>
-	<!--- set default time zone for instance of object, initialize to server TZ but can override --->
-	<cfset variables.defaultTimeZoneId = variables.mytz>
+	// init
+	public Any function init() output="false" {
+		return this;
+	}
 
-	<!--- init --->
-	<cffunction name="init" output="false" access="public" returntype="Any">
-		<cfreturn this>
-	</cffunction>
+	// isValidTZ
+	public boolean function isValidTZ(tz="#variables.mytz#") output="false"
+			hint="validates if a given timezone is in list of timezones available on this server" {
+		return IIF(listFindNoCase(variables.tzList,arguments.tz), true, false);
+	}
 
-	<!--- isValidTZ --->
-	<cffunction name="isValidTZ" output="false" returntype="boolean" access="public"
-			hint="validates if a given timezone is in list of timezones available on this server">
-		<cfargument name="tz" required="false" default="#variables.mytz#">
-		<cfreturn IIF(listFindNoCase(variables.tzList,arguments.tz), true, false)>
-	</cffunction>
+	// isDST
+	public boolean function isDST(date dateToTest="#now()#", required tz="#variables.mytz#") output="false"
+			hint="determines if a given date in a given timezone is in DST" {
+		return variables.tzObj.getTimeZone(arguments.tz).inDaylightTime(arguments.dateTotest);
+	}
 
-	<!--- isDST --->
-	<cffunction name="isDST" output="false" returntype="boolean" access="public"
-			hint="determines if a given date in a given timezone is in DST">
-		<cfargument name="dateToTest" required="false" type="date" default="#now()#">
-		<cfargument name="tz" required="true" default="#variables.mytz#">
-		<cfreturn variables.tzObj.getTimeZone(arguments.tz).inDaylightTime(arguments.dateTotest)>
-	</cffunction>
+	// getAvailableTZ
+	public array function getAvailableTZ() output="false"
+			hint="returns a list of timezones available on this server" {
+		return listToArray(variables.tzList);
+	}
 
-	<!--- getAvailableTZ --->
-	<cffunction name="getAvailableTZ" output="false" returntype="array" access="public"
-			hint="returns a list of timezones available on this server">
-		<cfreturn listToArray(variables.tzList)>
-	</cffunction>
+	// getTZByOffset
+	public array function getTZByOffset(required numeric thisOffset) output="false"
+			hint="returns a list of timezones available on this server for a given raw offset" {
+		var rawOffset = javacast("long", arguments.thisOffset * 3600000);
+		return variables.tzObj.getAvailableIDs(rawOffset);
+	}
 
-	<!--- getTZByOffset --->
-	<cffunction name="getTZByOffset" output="false" returntype="array" access="public"
-			hint="returns a list of timezones available on this server for a given raw offset">
-		<cfargument name="thisOffset" required="true" type="numeric">
-		<cfset var rawOffset = javacast("long", arguments.thisOffset * 3600000)>
-		<cfreturn variables.tzObj.getAvailableIDs(rawOffset)>
-	</cffunction>
+	// usesDST
+	public boolean function usesDST(tz="#variables.mytz#") output="false"
+			hint="determines if a given timezone uses DST" {
+		return variables.tzObj.getTimeZone(arguments.tz).useDaylightTime();
+	}
 
-	<!--- usesDST --->
-	<cffunction name="usesDST" output="false" returntype="boolean" access="public"
-			hint="determines if a given timezone uses DST">
-		<cfargument name="tz" required="false" default="#variables.mytz#">
-		<cfreturn variables.tzObj.getTimeZone(arguments.tz).useDaylightTime()>
-	</cffunction>
+	// getRawOffset
+	public numeric function getRawOffset(tz="#variables.mytz#") output="false"
+			hint="returns rawoffset in hours" {
+		return variables.tzObj.getTimeZone(arguments.tz).getRawOffset() / 3600000;
+	}
 
-	<!--- getRawOffset --->
-	<cffunction name="getRawOffset" output="false" access="public" returntype="numeric"
-			hint="returns rawoffset in hours">
-		<cfargument name="tz" required="false" default="#variables.mytz#">
-		<cfreturn variables.tzObj.getTimeZone(arguments.tz).getRawOffset() / 3600000>
-	</cffunction>
-
-	<!--- getTZOffset --->
-	<!---
+	// getTZOffset
+	/*
 	Corrected by John Thwaites 08/29/2010 to return offest to nearest millisecond
 	to correct the midnight problem
-	--->
-	<cffunction name="getTZOffset" output="false" access="public" returntype="numeric"
-			hint="returns offset in hours">
-		<cfargument name="thisDate" required="no" type="date" default="#now()#">
-		<cfargument name="tz" required="false" default="#variables.mytz#">
-	
-		<cfreturn getTZOffsetBase(arguments.thisDate, arguments.tz)/3600000>
-	</cffunction>
+	*/
+	public numeric function getTZOffset(date thisDate="#now()#", tz="#variables.mytz#") output="false"
+			hint="returns offset in hours" {
 
-	<!--- returns base offset in milliseconds --->
-	<!---
+		return getTZOffsetBase(arguments.thisDate, arguments.tz)/3600000;
+	}
+
+	// returns base offset in milliseconds
+	/*
 	Added by John Thwaites 08/29/2010 to correct midnight problem
-	--->
-	<cffunction name="getTZOffsetBase" output="No" access="private" returntype="numeric">  
-		<cfargument name="thisDate" required="no" type="date" default="#now()#">
-		<cfargument name="tz" required="no" default="#tzObj.getDefault().getID()#">
-		<cfscript>
+	*/
+	private numeric function getTZOffsetBase(date thisDate="#now()#", tz="#tzObj.getDefault().getID()#") output="No" {
 		var timezone=tzObj.getTimeZone(arguments.tz);
 		var tYear=javacast("int",Year(arguments.thisDate));
 		var tMonth=javacast("int",month(arguments.thisDate)-1); //java months are 0 based
 		var tDay=javacast("int",Day(thisDate));
 		var tDOW=javacast("int",DayOfWeek(thisDate));	//day of week
 		var tMS=javacast("int",((Hour(thisDate)*3600000)+Minute(thisDate)*60000+Second(thisDate)*1000));	//milliseconds in the day
-		</cfscript>
 
-		<cfreturn timezone.getOffset(1,tYear,tMonth,tDay,tDOW,tMS)>
-	</cffunction>
+		return timezone.getOffset(1,tYear,tMonth,tDay,tDOW,tMS);
+	}
 
-	<!--- getDST --->
-	<cffunction name="getDST" output="false" access="public" returntype="numeric"
-			hint="returns DST savings in hours">
-		<cfargument name="tz" required="false" default="#variables.mytz#">
-		<cfreturn variables.tzObj.getTimeZone(arguments.tz).getDSTSavings() / 3600000>
-	</cffunction>
+	// getDST
+	public numeric function getDST(tz="#variables.mytz#") output="false"
+			hint="returns DST savings in hours" {
+		return variables.tzObj.getTimeZone(arguments.tz).getDSTSavings() / 3600000;
+	}
 
-	<!--- castToUTC --->
-	<!---
+	// castToUTC
+	/*
 	Corrected by John Thwaites 08/29/2010 to return offest to nearest millisecond
 	to correct the midnight problem
-	--->
-	<cffunction name="castToUTC" output="false" access="public" returntype="date"
-			hint="returns UTC from given date in given TZ, takes DST into account">
-		<cfargument name="thisDate" required="yes" type="date">
-		<cfargument name="tz" required="false" default="#variables.mytz#">
+	*/
+	public date function castToUTC(required date thisDate, tz="#variables.mytz#") output="false"
+			hint="returns UTC from given date in given TZ, takes DST into account" {
 
-		<cfset var thisOffset=(getTZOffsetBase(arguments.thisDate, arguments.tz)/1000)*-1.00>
-		<cfreturn dateAdd("s",thisOffset,arguments.thisDate)>
-	</cffunction>
+		var thisOffset=(getTZOffsetBase(arguments.thisDate, arguments.tz)/1000)*-1.00;
+		return dateAdd("s",thisOffset,arguments.thisDate);
+	}
 
-	<!--- castFromUTC --->
-	<!---
+	// castFromUTC
+	/*
 	Corrected by John Thwaites 08/29/2010 to return offest to nearest millisecond
 	to correct the midnight problem
-	--->
-	<cffunction name="castFromUTC" output="false" access="public" returntype="date"
-			hint="returns date in given TZ from given UTC date, takes DST into account">
-		<cfargument name="thisDate" required="yes" type="date">
-		<cfargument name="tz" required="false" default="#variables.mytz#">
+	*/
+	public date function castFromUTC(required date thisDate, tz="#variables.mytz#") output="false"
+			hint="returns date in given TZ from given UTC date, takes DST into account" {
 
-		<cfset var thisOffset=getTZOffsetBase(arguments.thisDate, arguments.tz)/1000>
-		<cfreturn dateAdd("s",thisOffset,arguments.thisDate)>
-	</cffunction>
+		var thisOffset=getTZOffsetBase(arguments.thisDate, arguments.tz)/1000;
+		return dateAdd("s",thisOffset,arguments.thisDate);
+	}
 
-	<!--- castToServer --->
-	<cffunction name="castToServer" output="false" access="public" returntype="date"
-			hint="returns server date in given TZ from given UTC date, takes DST into account">
-		<cfargument name="thisDate" required="yes" type="date">
-		<cfargument name="tz" required="false" default="#variables.mytz#">
-		<cfreturn dateConvert("utc2Local",castToUTC(arguments.thisDate, arguments.tz))>
-	</cffunction>
+	// castToServer
+	public date function castToServer(required date thisDate, tz="#variables.mytz#") output="false"
+			hint="returns server date in given TZ from given UTC date, takes DST into account" {
+		return dateConvert("utc2Local",castToUTC(arguments.thisDate, arguments.tz));
+	}
 
-	<!--- castFromServer --->
-	<cffunction name="castFromServer" output="false" access="public" returntype="date"
-			hint="returns date in given TZ from given server date, takes DST into account">
-		<cfargument name="thisDate" required="yes" type="date">
-		<cfargument name="tz" required="false" default="#variables.mytz#">
-		<cfreturn castFromUTC(dateConvert("local2UTC",arguments.thisDate),arguments.tz)>
-	</cffunction>
+	// castFromServer
+	public date function castFromServer(required date thisDate, tz="#variables.mytz#") output="false"
+			hint="returns date in given TZ from given server date, takes DST into account" {
+		return castFromUTC(dateConvert("local2UTC",arguments.thisDate),arguments.tz);
+	}
 
-	<!--- getServerTZ --->
-	<cffunction name="getServerTZ" output="false" access="public" returntype="string"
-			hint="returns server TZ (long)">
-		<cfreturn variables.tzObj.getDefault().getDisplayName(true, variables.tzObj.LONG)>
-	</cffunction>
+	// getServerTZ
+	public string function getServerTZ() output="false"
+			hint="returns server TZ (long)" {
+		return variables.tzObj.getDefault().getDisplayName(true, variables.tzObj.LONG);
+	}
 
-	<!--- getServerTZShort --->
-	<cffunction name="getServerTZShort" output="false" access="public" returntype="string"
-			hint="returns server TZ (short). contributed by dan switzer: dswitzer@pengoworks.com">
-		<cfreturn variables.tzObj.getDefault().getDisplayName(true, variables.tzObj.SHORT)>
-	</cffunction>
+	// getServerTZShort
+	public string function getServerTZShort() output="false"
+			hint="returns server TZ (short). contributed by dan switzer: dswitzer@pengoworks.com" {
+		return variables.tzObj.getDefault().getDisplayName(true, variables.tzObj.SHORT);
+	}
 
-	<!--- getServerId --->
-	<cffunction name="getServerId" output="false" access="public" returntype="any"
-			hint="returns the server timezone id. contributed by dan switzer: dswitzer@pengoworks.com">
-		<cfreturn variables.mytz>
-	</cffunction>
-		
-	<!--- convertTZ --->
-	<cffunction name="convertTZ" output="No" access="public" returntype="numeric"
-			hint="converts time from one TZ to another. Contributed by john thwaites: johnthwaites@logicdepot.com">
-		<cfargument name="thisDate" required="no" type="date" default="#now()#">
-		<cfargument name="fromTZ" required="no" default="#tzObj.getDefault().getID()#">
-		<cfargument name="toTZ" required="no" default="#tzObj.getDefault().getID()#">
-			
-		<cfset var utcDate = dateAdd("s",(getTZOffsetBase(arguments.thisDate, arguments.fromTZ)/1000)*-1.00,arguments.thisDate)>
-			
-		<cfreturn dateAdd("s",getTZOffsetBase(utcDate, arguments.toTZ)/1000,utcDate)>
-	</cffunction>
+	// getServerId
+	public any function getServerId() output="false"
+			hint="returns the server timezone id. contributed by dan switzer: dswitzer@pengoworks.com" {
+		return variables.mytz;
+	}
 
-	<!--- getTimeZone --->
-	<cffunction name="getTimeZone" output="false" access="public" returntype="any"
-			hint="returns the timezone detail. contributed by john thwaites: johnthwaites@logicdepot.com">
-		<cfargument name="tz" required="false" default="#variables.mytz#">
-		<cfargument name="today" required="false" default="#now()#">
+	// convertTZ
+	public numeric function convertTZ(date thisDate="#now()#", fromTZ="#tzObj.getDefault().getID()#", toTZ="#tzObj.getDefault().getID()#") output="No"
+			hint="converts time from one TZ to another. Contributed by john thwaites: johnthwaites@logicdepot.com" {
 
-		<cfscript>
+		var utcDate = dateAdd("s",(getTZOffsetBase(arguments.thisDate, arguments.fromTZ)/1000)*-1.00,arguments.thisDate);
+
+		return dateAdd("s",getTZOffsetBase(utcDate, arguments.toTZ)/1000,utcDate);
+	}
+
+	// getTimeZone
+	public any function getTimeZone(tz="#variables.mytz#", today="#now()#") output="false"
+			hint="returns the timezone detail. contributed by john thwaites: johnthwaites@logicdepot.com" {
+
 		var tmptz = variables.tzObj.getTimeZone(arguments.tz);
 		var stThisTZ = structnew();
-		
+
 		stThisTZ.id = arguments.tz;
-		
+
 		// Get the display name
-		
+
 		stThisTZ.shortName = tmptz.getDisplayName(tmptz.inDaylightTime(arguments.today), variables.tzObj.SHORT);
 		stThisTZ.longName = tmptz.getDisplayName(tmptz.inDaylightTime(arguments.today), variables.tzObj.LONG);
 		stThisTZ.readableName = tmptz.getDisplayName();
-				 
-		
+
+
 		// Get the number of hours from GMT
 		stThisTZ.rawOffset = tmptz.getRawOffset();
 		stThisTZ.offset = getTZOffset(arguments.today, arguments.tz);
 		stThisTZ.offsetMinutes = abs(getTZOffset(arguments.today, arguments.tz)) /3600000 % 60;
-				 
+
 		// Does the time zone have a daylight savings time period?
 		stThisTZ.hasDST = tmptz.useDaylightTime();
-				 
-		
+
+
 		// Is the time zone currently in a daylight savings time?
 		stThisTZ.inDST = tmptz.inDaylightTime(arguments.today);
-		</cfscript>
 
-		<cfreturn duplicate(stThisTZ)>
-	</cffunction>
+		return duplicate(stThisTZ);
+	}
 
-	<!--- getDefaultTimeZoneId --->
-	<cffunction name="getDefaultTimeZoneId" access="public" returntype="String"
-			hint="returns default timezoneid. contributed by john thwaites: johnthwaites@logicdepot.com">  
-		<cfscript>
-		return variables.defaultTimeZoneId;	
-		</cfscript>
-	</cffunction>
+	// getDefaultTimeZoneId
+	public String function getDefaultTimeZoneId()
+			hint="returns default timezoneid. contributed by john thwaites: johnthwaites@logicdepot.com" {
+		return variables.defaultTimeZoneId;
+	}
 
-	<!--- getTimeZoneShortName --->
-	<cffunction name="getTimeZoneShortName" access="public" returntype="String"
-			hint="returns short name of TZ. contributed by john thwaites: johnthwaites@logicdepot.com">  
-		<cfargument name="aDate" type="date" required="false" default="#now()#">
-		<cfargument name="aTzId" type="string" required="false" default="#variables.StandardTimezones.DefaultId#">
-		<cfscript>
+	// getTimeZoneShortName
+	public String function getTimeZoneShortName(date aDate="#now()#", string aTzId="#variables.StandardTimezones.DefaultId#")
+			hint="returns short name of TZ. contributed by john thwaites: johnthwaites@logicdepot.com" {
 		var tmptz = variables.tzObj.getTimeZone(aTzId);
 
 		return tmptz.getDisplayName(tmptz.inDaylightTime(aDate), variables.tzObj.SHORT);
-		</cfscript>
-	</cffunction>
+	}
 
-	<!--- getCurrentTime --->
-	<cffunction name="getCurrentTime" access="public" returntype="String"
-			hint="returns current time in specified TZ. contributed by john thwaites: johnthwaites@logicdepot.com">  
-		<cfargument name="aTzId" type="string" required="false" default="#defaultTimeZoneId#">
-		<cfscript>
+	// getCurrentTime
+	public String function getCurrentTime(string aTzId="#defaultTimeZoneId#")
+			hint="returns current time in specified TZ. contributed by john thwaites: johnthwaites@logicdepot.com" {
 		var tmptz = variables.tzObj.getTimeZone(aTzId);
 
 		return convertTZ(now(), variables.defaultTimeZoneId, aTzId);
-		</cfscript>
-	</cffunction>
+	}
 
-	<!--- setDefaultTimeZone --->
-	<cffunction name="setDefaultTimeZone" access="public" returntype="String"
-			hint="overrides the default TZ. contributed by john thwaites: johnthwaites@logicdepot.com">  
-		<cfargument name="aTzId" type="string" required="true">
-		<cfset variables.defaultTimeZoneId = aTzId>
-	</cffunction>
+	// setDefaultTimeZone
+	public String function setDefaultTimeZone(required string aTzId)
+			hint="overrides the default TZ. contributed by john thwaites: johnthwaites@logicdepot.com" {
+		variables.defaultTimeZoneId = aTzId;
+	}
 
-	<!--- getStandardTimeZoneList --->
-	<cffunction name="getStandardTimeZoneList" access="public" returntype="String"
-			hint="returns a list of standard TZ id's. contributed by john thwaites: johnthwaites@logicdepot.com">  
-		<cfscript>
-		return variables.standardTimeZones.List;	
-		</cfscript>
-	</cffunction>
+	// getStandardTimeZoneList
+	public String function getStandardTimeZoneList()
+			hint="returns a list of standard TZ id's. contributed by john thwaites: johnthwaites@logicdepot.com" {
+		return variables.standardTimeZones.List;
+	}
 
-	<!--- getStandardTimeZoneDesc --->
-	<cffunction name="getStandardTimeZoneDesc" access="public" returntype="String"
-			hint="reurns description of a standard TZ. contributed by john thwaites: johnthwaites@logicdepot.com">  
-		<cfargument name="aTzId" type="string" required="false" default="#variables.StandardTimezones.DefaultId#">
-		<cfscript>
+	// getStandardTimeZoneDesc
+	public String function getStandardTimeZoneDesc(string aTzId="#variables.StandardTimezones.DefaultId#")
+			hint="reurns description of a standard TZ. contributed by john thwaites: johnthwaites@logicdepot.com" {
 		if (structKeyExists(variables.standardTimeZones.Entry, aTzId))
 			return variables.standardTimeZones.Entry[aTzId].Description;
-		else	
+		else
 			return "Unknown TimeZone";
-		</cfscript>
-	</cffunction>
+	}
 
-	<!--- loadStandardTimeZones --->
-	<cffunction name="loadStandardTimeZones" access="private" returntype="Struct">
-		<cfscript>
+	// loadStandardTimeZones
+	private Struct function loadStandardTimeZones() {
 		var vsTZ = structNew();
 		vsTZ.Entry = structNew();
 		vsTZ.List = "";
@@ -435,21 +391,16 @@
 		addStandardTimeZone(vsTZ, "Etc/GMT-14", "GMT +14:00");
 	
 		return duplicate(vsTZ);
-		</cfscript>
-	</cffunction>
-		
-	<!--- addStandardTimeZone --->
-	<cffunction name="addStandardTimeZone" access="private">
-		<cfargument name="aTZStruct" type="struct" required="true">
-		<cfargument name="aTZ" type="string" required="true">
-		<cfargument name="aTZDesc" type="string" required="true">
-		
-		<cfscript>
+	}
+
+	// addStandardTimeZone
+	private function addStandardTimeZone(required struct aTZStruct, required string aTZ, required string aTZDesc) {
+
 		aTZStruct.Entry[aTZ] = structNew();
 		aTZStruct.Entry[aTZ].Description = aTZDesc;
-		
+
 		aTZStruct.List = ListAppend(aTZStruct.List, aTZ);
-	
+
 		if (isValidTZ(aTZ))
 		{
 			// Gregory modified this from 'getTimeZone(aTZ)' to 'variables.tzObj.getTimeZone(aTZ)'
@@ -459,7 +410,6 @@
 		{
 			application.functions.general.throw("Timezone Id '#aTZ#' invalid;", 100010);
 		}
-		</cfscript>
-	</cffunction>
+	}
 
-</cfcomponent>
+}
