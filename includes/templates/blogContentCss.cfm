@@ -627,6 +627,8 @@
 		/* The whole card opens the post, and it rises and grows a little under the mouse (2026-11-19, owner). Only where there's a
 		mouse; with reduced motion asked for, just the shadow. The Popular strip only rises: it scrolls sideways, so growing would be cut off. */
 		.k-card.galaxieCard { position: relative; transition: transform .25s ease, box-shadow .25s ease; }
+		/* The raised card's z-index stays inside its own row of cards, so the menu that sticks to the top when scrolling stays over it (11-20). */
+		:has(> .k-card.galaxieCard) { isolation: isolate; }
 		@media (hover: hover) {
 		  .k-card.galaxieCard { cursor: pointer; }
 		  .k-card.galaxieCard:hover { transform: translateY(-6px) scale(1.03); box-shadow: 0 12px 28px rgba(0, 0, 0, .22); z-index: 2; }
