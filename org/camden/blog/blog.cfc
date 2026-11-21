@@ -12454,6 +12454,8 @@
 			<cfset PostDbObj = entityLoad("Post", { postId = arguments.postId }, "true" )>
 			<cfset PostDbObj.setReleased(false)>
 			<cfset PostDbObj.setDatePosted(arguments.releaseDateTime)>
+			<!--- The sort date follows (2026-11-20, owner): scheduled posts line up in the order they go out. --->
+			<cfset PostDbObj.setBlogSortDate(arguments.releaseDateTime)>
 			<cfset EntitySave(PostDbObj)>
 		</cftransaction>
 
