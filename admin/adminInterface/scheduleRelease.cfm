@@ -40,6 +40,11 @@
 				success: function(response) {
 					kendo.ui.ExtWaitDialog.hide();
 					if (JSON.parse(response.success) == true) {
+						<!--- Edit Post, if it's open, shows the new date (2026-11-20, owner): it kept the old one, so pressing Submit there
+						afterwards put the old date back. The post isn't released until then, so Released is unchecked too. --->
+						var editDate = $("#datePosted").data("kendoDateTimePicker");
+						if (editDate) { editDate.value(releaseDateTime); }
+						if ($("#released").length) { $("#released").prop("checked", false); }
 						$.when(kendo.ui.ExtAlertDialog.show({ title: "Scheduled", message: "The post will release itself automatically at that date and time.", icon: "k-ext-information" })).done(function() {
 							$('#scheduleReleaseWindow').kendoWindow('destroy');
 						});
