@@ -1486,7 +1486,7 @@
 			These are written to avoid using the file system again when the variables are already set. Use the reset argument to read the properties from the file.
 	//*****************************************************************************************--->
 			
-	<cffunction name="getServerProduct" access="remote" returnType="string"
+	<cffunction name="getServerProduct" access="public" returnType="string"
 			hint="Determines whether the server is using ACF or Lucee. Will return ColdFusion or Lucee">
 		<cfargument name="reset" default="false">
 		
@@ -1501,7 +1501,7 @@
 		
 	</cffunction>
 			
-	<cffunction name="getRootDirectoryPath" access="remote" returnType="string"
+	<cffunction name="getRootDirectoryPath" access="public" returnType="string"
 			hint="Get the site's root path. This returns the full path of the root directory. This does not have any dependencies.">
 		<cfargument name="reset" type="boolean" default="false" required="false" hint="Set to true to read reset the root path.">
 		
@@ -1529,7 +1529,7 @@
 		</cftry>
 	</cffunction>
 
-	<cffunction name="getBlogIniPath" access="remote" returnType="string"
+	<cffunction name="getBlogIniPath" access="public" returnType="string"
 			hint="Get the path to the ini file which stores our constant variables">
 		<cfargument name="reset" type="boolean" default="false" required="false" hint="Set to true to read reset the path.">
 		
@@ -1544,7 +1544,7 @@
 		
 	</cffunction>
 				
-	<cffunction name="getSiteUrl" access="remote" returnType="string"
+	<cffunction name="getSiteUrl" access="public" returnType="string"
 			hint="Get the site's URL. The site URL is the full URL, with the http or https prefix and index.cfm, typed into the form when installing the blog and is also on the blog settings page and looks like so: https://www.gregoryalexander.com/blog/index.cfm">
 		<cfargument name="reset" type="boolean" default="false" required="false" hint="Set to true to read reset the site url.">
 		
@@ -1571,7 +1571,7 @@
 		
 	</cffunction>
 			
-	<cffunction name="getBlogOwner" access="remote" returnType="string" hint="This gets the user name of the person who installed the blog. It is used to gather the bio">
+	<cffunction name="getBlogOwner" access="public" returnType="string" hint="This gets the user name of the person who installed the blog. It is used to gather the bio">
 		<cfargument name="reset" type="boolean" default="false" required="false" hint="Set to true to read reset this var.">
 		
 		<!--- Return the current application.DSN if it exists. --->
@@ -1594,7 +1594,7 @@
 		
 	</cffunction>
 		
-	<cffunction name="getBaseUrl" access="remote" returnType="string"
+	<cffunction name="getBaseUrl" access="public" returnType="string"
 			hint="The baseUrl is the URL minus the domain and the script name. It should look something like this '/galaxieBlog'. It must not have the final forward slash at the end. This is used to set the path on nearly everything in the site and it uses the function above to get the base URL. We are using the parseUri function below and getting the relative struct key.">
 		<cfargument name="reset" type="boolean" default="false" required="false" hint="Set to true to read reset the base url.">
 		
@@ -1612,7 +1612,7 @@
 		
 	</cffunction>
 				
-	<cffunction name="getDsn" access="remote" returnType="string">
+	<cffunction name="getDsn" access="public" returnType="string">
 		<cfargument name="reset" type="boolean" default="false" required="false" hint="Set to true to read reset this var.">
 		
 		<!--- Return the current application.DSN if it exists. --->
@@ -1633,7 +1633,7 @@
 		
 	</cffunction>
 			
-	<cffunction name="getDatabaseType" access="remote" returnType="string">
+	<cffunction name="getDatabaseType" access="public" returnType="string">
 		<cfargument name="reset" type="boolean" default="false" required="false" hint="Set to true to read reset this var.">
 		
 		<!--- Return the current application.data base type if it exists. --->
@@ -1657,7 +1657,7 @@
 		
 	</cffunction>
 			
-	<cffunction name="getInstalled" access="remote" returnType="string">
+	<cffunction name="getInstalled" access="public" returnType="string">
 		<cfargument name="reset" type="boolean" default="false" required="false" hint="Set to true to read reset this var.">
 		
 		<!--- Return the current application.installed if it exists. --->
@@ -1683,7 +1683,7 @@
 		
 	</cffunction>
 			
-	<cffunction name="getBaseProxyUrl" access="remote" returnType="string"
+	<cffunction name="getBaseProxyUrl" access="public" returnType="string"
 			hint="Get the path to the ini file which stores our constant variables">
 		<cfargument name="reset" type="boolean" default="false" required="false" hint="Set to true to read reset this var.">
 		
@@ -1700,7 +1700,7 @@
 		
 	</cffunction>
 			
-	<cffunction name="getBaseComponentPath" access="remote" returnType="string"
+	<cffunction name="getBaseComponentPath" access="public" returnType="string"
 			hint="Get the base component path">
 		<cfargument name="reset" type="boolean" default="true" required="false" hint="Set to true to read reset this var.">
 		
