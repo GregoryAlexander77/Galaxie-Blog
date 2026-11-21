@@ -1,13 +1,15 @@
-<cfcomponent displayname="DatabaseOrmTypes" output="false" hint="Sets the long text column types in the ORM entities to the type that the chosen database uses.">
+component displayname="DatabaseOrmTypes" output="false" hint="Sets the long text column types in the ORM entities to the type that the chosen database uses." {
 
-	<!---
+	/*
 	Every database vendor names its 'long text' column type differently (varchar(max), longtext, clob, long...), and seven of the ORM entities have long text columns (the post body, comments, etc.). Instead of having the person installing the blog copy a different set of files over the entities for their database, Application.cfc calls the apply function below, which rewrites the type on those columns to match the databaseType that the installer saved in the ini file. The entities are shipped set up for SQL Server, so nothing is changed on a SQL Server installation.
 
 	Note: the entities must stay in the same folder, ColdFusion resolves the relationships between entities (cfc="Post") using the folder of the entity that has the relationship.
-	--->
 
-	<!--- The long text properties in each entity. --->
-	<cfset variables.longTextProperties = {
+	2026-11-21: converted from tags to script (no change in what it does).
+	*/
+
+	// The long text properties in each entity.
+	variables.longTextProperties = {
 		"Comment": ["Comment"],
 		"Container": ["ContainerContent"],
 		"ContentOutput": ["ContentOutput", "ContentOutputMobile"],
@@ -17,10 +19,10 @@
 		"Product": ["Description"],
 		"Users": ["Biography"],
 		"WebFormSubmission": ["ValuesJson"]
-	}>
+	};
 
-	<!--- How each database declares a long text column. --->
-	<cfset variables.flavors = {
+	// How each database declares a long text column.
+	variables.flavors = {
 		"sqlServer": { ormtype: "string", sqltype: "varchar(max)" },
 		"mySql": { ormtype: "text", sqltype: "longtext" },
 		"postgre": { ormtype: "text", sqltype: "" },
@@ -28,10 +30,10 @@
 		"db2": { ormtype: "string", sqltype: "varchar(32764)" },
 		"apacheDerby": { ormtype: "clob", sqltype: "" },
 		"sybase": { ormtype: "long", sqltype: "" }
-	}>
+	};
 
-	<!--- Individual columns that do not follow their database's usual type. --->
-	<cfset variables.overrides = {
+	// Individual columns that do not follow their database's usual type.
+	variables.overrides = {
 		"mySql": {
 			"ContentOutput.ContentOutput": { ormtype: "string", sqltype: "longtext" },
 			"ContentOutput.ContentOutputMobile": { ormtype: "string", sqltype: "longtext" },
@@ -40,10 +42,10 @@
 		"sybase": {
 			"ErrorLog.Stacktrace": { ormtype: "text", sqltype: "" }
 		}
-	}>
+	};
 
-	<!--- Every value that the installer (or an older installer) may have saved as the databaseType, in lower case, and the flavor that it maps to. --->
-	<cfset variables.aliases = {
+	// Every value that the installer (or an older installer) may have saved as the databaseType, in lower case, and the flavor that it maps to.
+	variables.aliases = {
 		"sqlserver": "sqlServer",
 		"mysql": "mySql",
 		"mariadb": "mySql",
@@ -55,98 +57,92 @@
 		"sybase": "sybase",
 		"apachederby": "apacheDerby",
 		"derby": "apacheDerby"
-	}>
+	};
 
-	<cffunction name="getFlavorName" access="public" returnType="string" output="false"
-			hint="Returns the name of the flavor (sqlServer, mySql, postgre, oracle, db2, apacheDerby or sybase) for the databaseType that the installer saved, or an empty string if the database type is not one that we know.">
-		<cfargument name="databaseType" type="string" required="true">
+	public string function getFlavorName(required string databaseType) output="false"
+			hint="Returns the name of the flavor (sqlServer, mySql, postgre, oracle, db2, apacheDerby or sybase) for the databaseType that the installer saved, or an empty string if the database type is not one that we know." {
 
-		<cfset var key = lcase(trim(arguments.databaseType))>
+		var key = lcase(trim(arguments.databaseType));
 
-		<cfif structKeyExists(variables.aliases, key)>
-			<cfreturn variables.aliases[key]>
-		</cfif>
+		if (structKeyExists(variables.aliases, key)) {
+			return variables.aliases[key];
+		}
 
-		<cfreturn "">
+		return "";
 
-	</cffunction>
+	}
 
-	<cffunction name="getTypeAttributes" access="public" returnType="string" output="false"
-			hint="Returns the ormtype and sqltype attributes, as they should be written in the cfproperty tag, of a long text property for a database.">
-		<cfargument name="flavorName" type="string" required="true">
-		<cfargument name="entityName" type="string" required="true">
-		<cfargument name="propertyName" type="string" required="true">
+	public string function getTypeAttributes(required string flavorName, required string entityName, required string propertyName) output="false"
+			hint="Returns the ormtype and sqltype attributes, as they should be written in the cfproperty tag, of a long text property for a database." {
 
-		<cfset var flavor = variables.flavors[arguments.flavorName]>
-		<cfset var overrideKey = arguments.entityName & "." & arguments.propertyName>
-		<cfset var typeAttributes = "">
+		var flavor = variables.flavors[arguments.flavorName];
+		var overrideKey = arguments.entityName & "." & arguments.propertyName;
+		var typeAttributes = "";
 
-		<!--- Use the database's usual type unless this specific column has an override. --->
-		<cfif structKeyExists(variables.overrides, arguments.flavorName) and structKeyExists(variables.overrides[arguments.flavorName], overrideKey)>
-			<cfset flavor = variables.overrides[arguments.flavorName][overrideKey]>
-		</cfif>
+		// Use the database's usual type unless this specific column has an override.
+		if (structKeyExists(variables.overrides, arguments.flavorName) and structKeyExists(variables.overrides[arguments.flavorName], overrideKey)) {
+			flavor = variables.overrides[arguments.flavorName][overrideKey];
+		}
 
-		<cfset typeAttributes = 'ormtype="' & flavor.ormtype & '"'>
-		<cfif len(flavor.sqltype)>
-			<cfset typeAttributes = typeAttributes & ' sqltype="' & flavor.sqltype & '"'>
-		</cfif>
+		typeAttributes = 'ormtype="' & flavor.ormtype & '"';
+		if (len(flavor.sqltype)) {
+			typeAttributes = typeAttributes & ' sqltype="' & flavor.sqltype & '"';
+		}
 
-		<cfreturn typeAttributes>
+		return typeAttributes;
 
-	</cffunction>
+	}
 
-	<cffunction name="apply" access="public" returnType="array" output="false"
-			hint="Changes the long text properties in the entities that are in the entityDirectory to the types that the database uses. Files are only written when something needs to change. Returns an array of the names of the files that were changed.">
-		<cfargument name="databaseType" type="string" required="true" hint="The databaseType that the installer saved in the ini file.">
-		<cfargument name="entityDirectory" type="string" required="true" hint="The full path of the directory that holds the ORM entities. It must end with a slash.">
+	public array function apply(required string databaseType hint="The databaseType that the installer saved in the ini file.", required string entityDirectory hint="The full path of the directory that holds the ORM entities. It must end with a slash.") output="false"
+			hint="Changes the long text properties in the entities that are in the entityDirectory to the types that the database uses. Files are only written when something needs to change. Returns an array of the names of the files that were changed." {
 
-		<cfset var changedFiles = []>
-		<cfset var flavorName = getFlavorName(arguments.databaseType)>
-		<cfset var entityName = "">
-		<cfset var propertyName = "">
-		<cfset var filePath = "">
-		<cfset var original = "">
-		<cfset var updated = "">
-		<cfset var propertyPattern = "">
+		var changedFiles = [];
+		var flavorName = getFlavorName(arguments.databaseType);
+		var entityName = "";
+		var propertyName = "";
+		var filePath = "";
+		var original = "";
+		var updated = "";
+		var propertyPattern = "";
 
-		<!--- Leave the entities alone if we don't know the database. --->
-		<cfif not len(flavorName)>
-			<cfreturn changedFiles>
-		</cfif>
+		// Leave the entities alone if we don't know the database.
+		if (not len(flavorName)) {
+			return changedFiles;
+		}
 
-		<cfloop collection="#variables.longTextProperties#" item="entityName">
+		for (entityName in variables.longTextProperties) {
 
-			<cfset filePath = arguments.entityDirectory & entityName & ".cfc">
-			<cffile action="read" file="#filePath#" variable="original" charset="utf-8">
-			<cfset updated = original>
+			filePath = arguments.entityDirectory & entityName & ".cfc";
+			cffile(action = "read", file = filePath, variable = "original", charset = "utf-8");
+			updated = original;
 
-			<cfloop array="#variables.longTextProperties[entityName]#" index="propertyName">
+			for (propertyName in variables.longTextProperties[entityName]) {
 
-				<!--- The property tag starts with the name, followed by the ormtype and an optional sqltype. --->
-				<cfset propertyPattern = '(<cfproperty\s+name="#propertyName#"\s+)ormtype="[^"]*"(\s+sqltype="[^"]*")?'>
+				// The property tag starts with the name, followed by the ormtype and an optional sqltype.
+				// (The pattern is split after "<" because Lucee reads "<cf" inside a script string as the start of a tag.)
+				propertyPattern = '(<' & 'cfproperty\s+name="#propertyName#"\s+)ormtype="[^"]*"(\s+sqltype="[^"]*")?';
 
-				<cfif not reFind(propertyPattern, updated)>
-					<cfthrow type="GalaxieBlog.DatabaseOrmTypes" message="The #entityName#.#propertyName# property could not be found in #filePath#. The cfproperty tag must start with the name, ormtype and (optionally) sqltype attributes, in that order.">
-				</cfif>
+				if (not reFind(propertyPattern, updated)) {
+					throw(type = "GalaxieBlog.DatabaseOrmTypes", message = "The #entityName#.#propertyName# property could not be found in #filePath#. The cfproperty tag must start with the name, ormtype and (optionally) sqltype attributes, in that order.");
+				}
 
-				<cfset updated = reReplace(updated, propertyPattern, "\1" & getTypeAttributes(flavorName, entityName, propertyName), "one")>
+				updated = reReplace(updated, propertyPattern, "\1" & getTypeAttributes(flavorName, entityName, propertyName), "one");
 
-			</cfloop>
+			}
 
-			<cfif compare(original, updated) neq 0>
-				<cftry>
-					<cffile action="write" file="#filePath#" output="#updated#" charset="utf-8" addNewLine="false">
-					<cfcatch type="any">
-						<cfthrow type="GalaxieBlog.DatabaseOrmTypes" message="Galaxie Blog needs to change the long text columns in #filePath# to work with your #flavorName# database, but the file could not be updated (#cfcatch.message#). Give the account that runs ColdFusion or Lucee permission to write to the #arguments.entityDirectory# folder.">
-					</cfcatch>
-				</cftry>
-				<cfset arrayAppend(changedFiles, entityName & ".cfc")>
-			</cfif>
+			if (compare(original, updated) neq 0) {
+				try {
+					cffile(action = "write", file = filePath, output = updated, charset = "utf-8", addNewLine = false);
+				} catch (any cfcatch) {
+					throw(type = "GalaxieBlog.DatabaseOrmTypes", message = "Galaxie Blog needs to change the long text columns in #filePath# to work with your #flavorName# database, but the file could not be updated (#cfcatch.message#). Give the account that runs ColdFusion or Lucee permission to write to the #arguments.entityDirectory# folder.");
+				}
+				arrayAppend(changedFiles, entityName & ".cfc");
+			}
 
-		</cfloop>
+		}
 
-		<cfreturn changedFiles>
+		return changedFiles;
 
-	</cffunction>
+	}
 
-</cfcomponent>
+}
