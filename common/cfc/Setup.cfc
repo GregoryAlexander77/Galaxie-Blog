@@ -293,7 +293,7 @@
 	</cftry>
 	<!--- The type from the first bytes: PNG, JPG, GIF, WebP; SVG is text, so it is taken from the label. --->
 	<cfif arrayLen(bytes) gte 12>
-		<cfset head = binaryEncode(createObject("java", "java.util.Arrays").copyOfRange(bytes, 0, 12), "hex")>
+		<cfset head = binaryEncode(createObject("java", "java.util.Arrays").copyOfRange(bytes, javacast("int", 0), javacast("int", 12)), "hex")>
 	</cfif>
 	<cfif left(head, 16) eq "89504E470D0A1A0A">
 		<cfset ext = "png">
