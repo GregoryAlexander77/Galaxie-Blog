@@ -1,9 +1,9 @@
 component displayname="Udf" hint="Common functions" name="Udf" {
 	// 2026-11-21: converted from tags to script (no change in what it does).
 
-	/******************************************************************************************************
-		Security (note: this looks like it can be removed)
-	******************************************************************************************************/
+	// ******************************************************************************************************
+	//	Security (note: this looks like it can be removed)
+	// ******************************************************************************************************
 
 		/* Moved session scope vars to the top of the page.
 		Set a session var to indicate whether the user is an admin user.*/
