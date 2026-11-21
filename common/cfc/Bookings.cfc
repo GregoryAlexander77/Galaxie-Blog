@@ -1,77 +1,69 @@
-<cfcomponent displayName="Bookings" output="false" hint="Appointments visitors book with the blog owner (2026-10-14): booking types, the owner's weekly hours and days off - and, in the next steps, the bookings themselves. Created once as application.bookings in Application.cfc. Entities: BookingType, LocationOptionLookup, AvailabilityRule and AvailabilityException (common/cfc/db/galaxieDb); locations are in Locations.cfc. See doc/aiDraftArticles/eventsAndFormsDesign.cfm, Part 3.">
+component displayName="Bookings" output="false" hint="Appointments visitors book with the blog owner (2026-10-14): booking types, the owner's weekly hours and days off - and, in the next steps, the bookings themselves. Created once as application.bookings in Application.cfc. Entities: BookingType, LocationOptionLookup, AvailabilityRule and AvailabilityException (common/cfc/db/galaxieDb); locations are in Locations.cfc. See doc/aiDraftArticles/eventsAndFormsDesign.cfm, Part 3." {
 
-<!---
-	Every write is inside a cftransaction: the application sets ormsettings.flushAtRequestEnd = false, so an entity change made
-	outside a transaction (without ormFlush) would never reach the database.
+// 2026-11-21: converted from tags to script (no change in what it does).
+//
+// Every write is inside a cftransaction: the application sets ormsettings.flushAtRequestEnd = false, so an entity change made
+// outside a transaction (without ormFlush) would never reach the database.
+//
+// Times: the owner's hours are wall-clock times ("09:00") in the blog's time zone (Blog Settings, blog.cfc's getBlogTimeZoneId),
+// and days off are "yyyy-mm-dd" strings in that zone. Nothing stores a number of hours, so daylight saving changes never move them.
 
-	Times: the owner's hours are wall-clock times ("09:00") in the blog's time zone (Blog Settings, blog.cfc's getBlogTimeZoneId),
-	and days off are "yyyy-mm-dd" strings in that zone. Nothing stores a number of hours, so daylight saving changes never move them.
---->
+public any function init() output="false" {
+	// Minutes a time is held while the visitor pays (Stripe's shortest checkout is 30 minutes).
+	variables.holdMinutes = 31;
+	variables.dayNames = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+	return this;
+}
 
-<cffunction name="init" access="public" returntype="any" output="false">
-	<!--- Minutes a time is held while the visitor pays (Stripe's shortest checkout is 30 minutes). --->
-	<cfset variables.holdMinutes = 31>
-	<cfset variables.dayNames = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]>
-	<cfreturn this>
-</cffunction>
+public array function getDayNames() output="false" {
+	return duplicate(variables.dayNames);
+}
 
-<cffunction name="getDayNames" access="public" returntype="array" output="false">
-	<cfreturn duplicate(variables.dayNames)>
-</cffunction>
+//  ********************************************************************************************************************
+// 	Booking types
+// *********************************************************************************************************************
 
-<!--- ********************************************************************************************************************
-	Booking types
-********************************************************************************************************************* --->
+public array function getBookingTypes(boolean activeOnly="false") output="false" hint="This blog's booking types by category, order and name, each as getBookingType() returns it." {
+	var types = [];
+	var entity = "";
+	var found = ormExecuteQuery("FROM BookingType WHERE BlogRef = :blogId ORDER BY Category, SortOrder, Name", { blogId = javacast("int", application.BlogDbObj.getBlogId()) });
+	for (entity in found) {
+		if (not arguments.activeOnly or isTrue(entity.getActive(), true)) {
+			arrayAppend(types, toStruct(entity));
+		}
+	}
+	return types;
+}
 
-<cffunction name="getBookingTypes" access="public" returntype="array" output="false"
-		hint="This blog's booking types by category, order and name, each as getBookingType() returns it.">
-	<cfargument name="activeOnly" type="boolean" required="false" default="false">
-	<cfset var types = []>
-	<cfset var entity = "">
-	<cfset var found = ormExecuteQuery("FROM BookingType WHERE BlogRef = :blogId ORDER BY Category, SortOrder, Name", { blogId = javacast("int", application.BlogDbObj.getBlogId()) })>
-	<cfloop array="#found#" index="entity">
-		<cfif not arguments.activeOnly or isTrue(entity.getActive(), true)>
-			<cfset arrayAppend(types, toStruct(entity))>
-		</cfif>
-	</cfloop>
-	<cfreturn types>
-</cffunction>
+public struct function getBookingType(bookingTypeId="", string alias="") output="false" hint="One booking type of this blog, by id or alias, with its location ids in order. Empty struct when there is none." {
+	var found = [];
+	if (isNumeric(arguments.bookingTypeId) and arguments.bookingTypeId gt 0) {
+		found = ormExecuteQuery("FROM BookingType WHERE BookingTypeId = :id AND BlogRef = :blogId", { id = javacast("int", arguments.bookingTypeId), blogId = javacast("int", application.BlogDbObj.getBlogId()) });
+	} else if (len(trim(arguments.alias))) {
+		found = ormExecuteQuery("FROM BookingType WHERE Alias = :alias AND BlogRef = :blogId", { alias = trim(arguments.alias), blogId = javacast("int", application.BlogDbObj.getBlogId()) });
+	}
+	return arrayLen(found) ? toStruct(found[1]) : {};
+}
 
-<cffunction name="getBookingType" access="public" returntype="struct" output="false"
-		hint="One booking type of this blog, by id or alias, with its location ids in order. Empty struct when there is none.">
-	<cfargument name="bookingTypeId" required="false" default="">
-	<cfargument name="alias" type="string" required="false" default="">
-	<cfset var found = []>
-	<cfif isNumeric(arguments.bookingTypeId) and arguments.bookingTypeId gt 0>
-		<cfset found = ormExecuteQuery("FROM BookingType WHERE BookingTypeId = :id AND BlogRef = :blogId", { id = javacast("int", arguments.bookingTypeId), blogId = javacast("int", application.BlogDbObj.getBlogId()) })>
-	<cfelseif len(trim(arguments.alias))>
-		<cfset found = ormExecuteQuery("FROM BookingType WHERE Alias = :alias AND BlogRef = :blogId", { alias = trim(arguments.alias), blogId = javacast("int", application.BlogDbObj.getBlogId()) })>
-	</cfif>
-	<cfreturn arrayLen(found) ? toStruct(found[1]) : {}>
-</cffunction>
+public array function getCategories() output="false" hint="The categories already used by this blog's booking types, for the editor's list." {
+	var categories = [];
+	var rows = queryExecute("SELECT DISTINCT Category FROM BookingType WHERE BlogRef = :blogId AND Category IS NOT NULL AND Category <> '' ORDER BY Category",
+		{ blogId = { value = application.BlogDbObj.getBlogId(), cfsqltype = "cf_sql_integer" } });
+	cfloop(query="rows") {
+		arrayAppend(categories, rows.Category);
+	}
+	return categories;
+}
 
-<cffunction name="getCategories" access="public" returntype="array" output="false"
-		hint="The categories already used by this blog's booking types, for the editor's list.">
-	<cfset var categories = []>
-	<cfset var rows = queryExecute("SELECT DISTINCT Category FROM BookingType WHERE BlogRef = :blogId AND Category IS NOT NULL AND Category <> '' ORDER BY Category",
-		{ blogId = { value = application.BlogDbObj.getBlogId(), cfsqltype = "cf_sql_integer" } })>
-	<cfloop query="rows">
-		<cfset arrayAppend(categories, rows.Category)>
-	</cfloop>
-	<cfreturn categories>
-</cffunction>
+private void function syncMemberGroups(required string email) output="false" hint="The member groups this person's bookings give (MemberGroups.cfc syncBookingGroups, step 7)." {
+	if (structKeyExists(application, "memberGroups")) {
+		try {application.memberGroups.syncBookingGroups(arguments.email);} catch (any cfcatch) {}
+	}
+}
 
-<cffunction name="syncMemberGroups" access="private" returntype="void" output="false" hint="The member groups this person's bookings give (MemberGroups.cfc syncBookingGroups, step 7).">
-	<cfargument name="email" type="string" required="true">
-	<cfif structKeyExists(application, "memberGroups")>
-		<cftry><cfset application.memberGroups.syncBookingGroups(arguments.email)><cfcatch type="any"></cfcatch></cftry>
-	</cfif>
-</cffunction>
-
-<cffunction name="toStruct" access="private" returntype="struct" output="false">
-	<cfargument name="entity" required="true">
-	<cfset var e = arguments.entity>
-	<cfset var bookingType = {
+private struct function toStruct(required entity) output="false" {
+	var e = arguments.entity;
+	var bookingType = {
 		bookingTypeId: e.getBookingTypeId(),
 		name: valueOrEmpty(e.getName()),
 		alias: valueOrEmpty(e.getAlias()),
@@ -101,323 +93,307 @@
 		active: isTrue(e.getActive(), true),
 		sortOrder: intOr(e.getSortOrder(), 0),
 		locationIds: []
-	}>
-	<cfset var rows = queryExecute("SELECT LocationOptionRef FROM LocationOptionLookup WHERE BookingTypeRef = :id ORDER BY SortOrder, LocationOptionLookupId",
-		{ id = { value = bookingType.bookingTypeId, cfsqltype = "cf_sql_integer" } })>
-	<cfloop query="rows">
-		<cfset arrayAppend(bookingType.locationIds, rows.LocationOptionRef)>
-	</cfloop>
-	<cfreturn bookingType>
-</cffunction>
+	};
+	var rows = queryExecute("SELECT LocationOptionRef FROM LocationOptionLookup WHERE BookingTypeRef = :id ORDER BY SortOrder, LocationOptionLookupId",
+		{ id = { value = bookingType.bookingTypeId, cfsqltype = "cf_sql_integer" } });
+	cfloop(query="rows") {
+		arrayAppend(bookingType.locationIds, rows.LocationOptionRef);
+	}
+	return bookingType;
+}
 
-<cffunction name="saveBookingType" access="public" returntype="struct" output="false"
-		hint="Creates or updates a booking type and the locations it offers. Returns { success, bookingTypeId, errors[] }; nothing is saved when something is wrong.">
-	<cfargument name="data" type="struct" required="true">
-	<cfset var result = { success: false, bookingTypeId: 0, errors: [] }>
-	<cfset var d = arguments.data>
-	<cfset var name = left(trim(structKeyExists(d, "name") ? d.name : ""), 125)>
-	<cfset var isNew = not (structKeyExists(d, "bookingTypeId") and isNumeric(d.bookingTypeId) and d.bookingTypeId gt 0)>
-	<cfset var duration = wholeNumber(d, "durationMinutes", 60)>
-	<cfset var startInterval = wholeNumber(d, "startIntervalMinutes", 30)>
-	<cfset var bookingMode = structKeyExists(d, "bookingMode") and d.bookingMode eq "group" ? "group" : "oneOnOne">
-	<cfset var groupSize = bookingMode eq "group" ? wholeNumber(d, "groupSize", 2) : 1>
-	<cfset var price = structKeyExists(d, "price") and isNumeric(d.price) ? round(d.price * 100) / 100 : 0>
-	<cfset var locationIds = []>
-	<cfset var activeLocationIds = {}>
-	<cfset var thisLocation = "">
-	<cfset var locationId = "">
-	<cfset var webFormId = wholeNumber(d, "webFormId", 0)>
-	<cfset var entity = "">
-	<cfset var existing = []>
-	<cfset var lookup = "">
-	<cfset var position = 0>
+public struct function saveBookingType(required struct data) output="false" hint="Creates or updates a booking type and the locations it offers. Returns { success, bookingTypeId, errors[] }; nothing is saved when something is wrong." {
+	var result = { success: false, bookingTypeId: 0, errors: [] };
+	var d = arguments.data;
+	var name = left(trim(structKeyExists(d, "name") ? d.name : ""), 125);
+	var isNew = not (structKeyExists(d, "bookingTypeId") and isNumeric(d.bookingTypeId) and d.bookingTypeId gt 0);
+	var duration = wholeNumber(d, "durationMinutes", 60);
+	var startInterval = wholeNumber(d, "startIntervalMinutes", 30);
+	var bookingMode = structKeyExists(d, "bookingMode") and d.bookingMode eq "group" ? "group" : "oneOnOne";
+	var groupSize = bookingMode eq "group" ? wholeNumber(d, "groupSize", 2) : 1;
+	var price = structKeyExists(d, "price") and isNumeric(d.price) ? round(d.price * 100) / 100 : 0;
+	var locationIds = [];
+	var activeLocationIds = {};
+	var thisLocation = "";
+	var locationId = "";
+	var webFormId = wholeNumber(d, "webFormId", 0);
+	var entity = "";
+	var existing = [];
+	var lookup = "";
+	var position = 0;
 
-	<!--- Only this blog's locations are kept. --->
-	<cfloop array="#application.locations.getLocations()#" index="thisLocation">
-		<cfset activeLocationIds[thisLocation.locationOptionId] = true>
-	</cfloop>
-	<cfif structKeyExists(d, "locationIds") and isArray(d.locationIds)>
-		<cfloop array="#d.locationIds#" index="locationId">
-			<cfif isNumeric(locationId) and structKeyExists(activeLocationIds, int(locationId)) and not arrayFind(locationIds, int(locationId))>
-				<cfset arrayAppend(locationIds, int(locationId))>
-			</cfif>
-		</cfloop>
-	</cfif>
+	// Only this blog's locations are kept.
+	for (thisLocation in application.locations.getLocations()) {
+		activeLocationIds[thisLocation.locationOptionId] = true;
+	}
+	if (structKeyExists(d, "locationIds") and isArray(d.locationIds)) {
+		for (locationId in d.locationIds) {
+			if (isNumeric(locationId) and structKeyExists(activeLocationIds, int(locationId)) and not arrayFind(locationIds, int(locationId))) {
+				arrayAppend(locationIds, int(locationId));
+			}
+		}
+	}
 
-	<!--- Check everything first. --->
-	<cfif not len(name)><cfset arrayAppend(result.errors, "The booking type needs a name.")></cfif>
-	<cfif duration lt 5 or duration gt 1440><cfset arrayAppend(result.errors, "The length must be between 5 minutes and 24 hours.")></cfif>
-	<cfif not listFind("0,5,10,15,20,30,45,60,90,120", startInterval)><cfset arrayAppend(result.errors, "Choose how often start times are offered.")></cfif>
-	<cfif bookingMode eq "group" and (groupSize lt 2 or groupSize gt 1000)><cfset arrayAppend(result.errors, "A group needs room for 2 to 1000 people.")></cfif>
-	<cfif price lt 0><cfset arrayAppend(result.errors, "The price can't be negative.")></cfif>
-	<!--- How it's paid (2026-10-15): full or deposit online when booking (Stripe), or at the session. Free types are "free". --->
-	<cfset local.paymentOption = price gt 0 and structKeyExists(d, "paymentOption") and listFind("full,deposit,atSession", d.paymentOption) ? d.paymentOption : (price gt 0 ? "full" : "free")>
-	<cfset local.depositIsPercent = structKeyExists(d, "depositIsPercent") and isBoolean(d.depositIsPercent) and d.depositIsPercent>
-	<cfset local.depositAmount = structKeyExists(d, "depositAmount") and isNumeric(d.depositAmount) ? round(d.depositAmount * 100) / 100 : 0>
-	<cfset local.balanceCollection = structKeyExists(d, "balanceCollection") and d.balanceCollection eq "online" ? "online" : "inPerson">
-	<cfset local.refundHours = min(wholeNumber(d, "refundHours", 24), 8760)>
-	<cfif local.paymentOption eq "deposit">
-		<cfif local.depositAmount lte 0>
-			<cfset arrayAppend(result.errors, "Enter the deposit.")>
-		<cfelseif local.depositIsPercent and local.depositAmount gte 100>
-			<cfset arrayAppend(result.errors, "A deposit is less than 100% - choose ""Paid online in full"" instead.")>
-		<cfelseif not local.depositIsPercent and local.depositAmount gte price>
-			<cfset arrayAppend(result.errors, "The deposit must be less than the price - or choose ""Paid online in full"".")>
-		</cfif>
-	</cfif>
-	<cfif not arrayLen(locationIds)><cfset arrayAppend(result.errors, "Choose at least one location - where or how you meet.")></cfif>
-	<cfif webFormId gt 0 and structIsEmpty(application.webForms.getForm(webFormId = webFormId))><cfset arrayAppend(result.errors, "That intake form no longer exists.")></cfif>
-	<cfif not isNew>
-		<cfset existing = ormExecuteQuery("FROM BookingType WHERE BookingTypeId = :id AND BlogRef = :blogId", { id = javacast("int", d.bookingTypeId), blogId = javacast("int", application.BlogDbObj.getBlogId()) })>
-		<cfif not arrayLen(existing)><cfset arrayAppend(result.errors, "That booking type no longer exists.")></cfif>
-	</cfif>
-	<cfif arrayLen(result.errors)>
-		<cfreturn result>
-	</cfif>
+	// Check everything first.
+	if (not len(name)) {arrayAppend(result.errors, "The booking type needs a name.");}
+	if (duration lt 5 or duration gt 1440) {arrayAppend(result.errors, "The length must be between 5 minutes and 24 hours.");}
+	if (not listFind("0,5,10,15,20,30,45,60,90,120", startInterval)) {arrayAppend(result.errors, "Choose how often start times are offered.");}
+	if (bookingMode eq "group" and (groupSize lt 2 or groupSize gt 1000)) {arrayAppend(result.errors, "A group needs room for 2 to 1000 people.");}
+	if (price lt 0) {arrayAppend(result.errors, "The price can't be negative.");}
+	// How it's paid (2026-10-15): full or deposit online when booking (Stripe), or at the session. Free types are "free".
+	local.paymentOption = price gt 0 and structKeyExists(d, "paymentOption") and listFind("full,deposit,atSession", d.paymentOption) ? d.paymentOption : (price gt 0 ? "full" : "free");
+	local.depositIsPercent = structKeyExists(d, "depositIsPercent") and isBoolean(d.depositIsPercent) and d.depositIsPercent;
+	local.depositAmount = structKeyExists(d, "depositAmount") and isNumeric(d.depositAmount) ? round(d.depositAmount * 100) / 100 : 0;
+	local.balanceCollection = structKeyExists(d, "balanceCollection") and d.balanceCollection eq "online" ? "online" : "inPerson";
+	local.refundHours = min(wholeNumber(d, "refundHours", 24), 8760);
+	if (local.paymentOption eq "deposit") {
+		if (local.depositAmount lte 0) {
+			arrayAppend(result.errors, "Enter the deposit.");
+		} else if (local.depositIsPercent and local.depositAmount gte 100) {
+			arrayAppend(result.errors, "A deposit is less than 100% - choose ""Paid online in full"" instead.");
+		} else if (not local.depositIsPercent and local.depositAmount gte price) {
+			arrayAppend(result.errors, "The deposit must be less than the price - or choose ""Paid online in full"".");
+		}
+	}
+	if (not arrayLen(locationIds)) {arrayAppend(result.errors, "Choose at least one location - where or how you meet.");}
+	if (webFormId gt 0 and structIsEmpty(application.webForms.getForm(webFormId = webFormId))) {arrayAppend(result.errors, "That intake form no longer exists.");}
+	if (not isNew) {
+		existing = ormExecuteQuery("FROM BookingType WHERE BookingTypeId = :id AND BlogRef = :blogId", { id = javacast("int", d.bookingTypeId), blogId = javacast("int", application.BlogDbObj.getBlogId()) });
+		if (not arrayLen(existing)) {arrayAppend(result.errors, "That booking type no longer exists.");}
+	}
+	if (arrayLen(result.errors)) {
+		return result;
+	}
 
-	<cftransaction>
-		<cfif isNew>
-			<cfset entity = entityNew("BookingType")>
-			<cfset entity.setBlogRef(application.BlogDbObj.getBlogId())>
-			<!--- The alias is made once, from the name, and stays when the name changes, so posts that use it keep working. --->
-			<cfset entity.setAlias(makeUniqueAlias(name))>
-			<cfset entity.setCreated(now())>
-		<cfelse>
-			<cfset entity = existing[1]>
-		</cfif>
-		<cfset entity.setName(name)>
-		<cfset entity.setCategory(left(trim(structKeyExists(d, "category") ? d.category : ""), 100))>
-		<cfset entity.setDescription(left(trim(replace(structKeyExists(d, "description") ? d.description : "", chr(13), "", "all")), 4000))>
-		<!--- The picture: only one uploaded to this blog's /images/bookings/ (uploadShopProductImage with folder bookings), or none. --->
-		<cfset entity.setImageUrl(structKeyExists(d, "imageUrl") and isSimpleValue(d.imageUrl) and reFind("^" & application.baseUrl & "/images/bookings/[a-z0-9]+\.(jpg|jpeg|png|webp|gif)$", d.imageUrl) ? d.imageUrl : "")>
-		<cfset entity.setDurationMinutes(duration)>
-		<cfset entity.setStartIntervalMinutes(startInterval)>
-		<cfset entity.setBufferBeforeMinutes(min(wholeNumber(d, "bufferBeforeMinutes", 0), 480))>
-		<cfset entity.setBufferAfterMinutes(min(wholeNumber(d, "bufferAfterMinutes", 0), 480))>
-		<cfset entity.setBookingMode(bookingMode)>
-		<cfset entity.setGroupSize(groupSize)>
-		<cfset entity.setPrice(javacast("bigdecimal", price))>
-		<cfset entity.setPricingUnit(bookingMode eq "group" and structKeyExists(d, "pricingUnit") and d.pricingUnit eq "perPerson" ? "perPerson" : "perBooking")>
-		<cfset entity.setPaymentOption(local.paymentOption)>
-		<cfset entity.setDepositAmount(javacast("bigdecimal", local.paymentOption eq "deposit" ? local.depositAmount : 0))>
-		<cfset entity.setDepositIsPercent(local.paymentOption eq "deposit" and local.depositIsPercent)>
-		<cfset entity.setBalanceCollection(local.balanceCollection)>
-		<cfset entity.setRefundHours(local.refundHours)>
-		<cfset entity.setWebFormRef(webFormId)>
-		<cfset entity.setMinNoticeHours(min(wholeNumber(d, "minNoticeHours", 24), 8760))>
-		<cfset entity.setMaxDaysAhead(max(1, min(wholeNumber(d, "maxDaysAhead", 60), 730)))>
-		<cfset entity.setDailyLimit(min(wholeNumber(d, "dailyLimit", 0), 1000))>
-		<cfset entity.setRequiresApproval(isTrue(structKeyExists(d, "requiresApproval") ? d.requiresApproval : false))>
-		<cfset entity.setReminderHours(min(wholeNumber(d, "reminderHours", 24), 336))>
-		<cfset entity.setActive(isTrue(structKeyExists(d, "active") ? d.active : true, true))>
-		<cfset entity.setSortOrder(wholeNumber(d, "sortOrder", 0))>
-		<!--- The member group booking it gives (step 7): only a group that's there. --->
-		<cfset local.groupAccessBefore = valueOrEmpty(entity.getMemberGroupAccess())>
-		<cfset entity.setMemberGroupAccess(structKeyExists(application, "memberGroups") ? application.memberGroups.groupAccessValue(d.memberGroupId ?: 0, d.memberGroupUntil ?: "always") : "")>
-		<cfset entity.setDate(now())>
-		<cfset entitySave(entity)>
+	transaction {
+		if (isNew) {
+			entity = entityNew("BookingType");
+			entity.setBlogRef(application.BlogDbObj.getBlogId());
+			// The alias is made once, from the name, and stays when the name changes, so posts that use it keep working.
+			entity.setAlias(makeUniqueAlias(name));
+			entity.setCreated(now());
+		} else {
+			entity = existing[1];
+		}
+		entity.setName(name);
+		entity.setCategory(left(trim(structKeyExists(d, "category") ? d.category : ""), 100));
+		entity.setDescription(left(trim(replace(structKeyExists(d, "description") ? d.description : "", chr(13), "", "all")), 4000));
+		// The picture: only one uploaded to this blog's /images/bookings/ (uploadShopProductImage with folder bookings), or none.
+		entity.setImageUrl(structKeyExists(d, "imageUrl") and isSimpleValue(d.imageUrl) and reFind("^" & application.baseUrl & "/images/bookings/[a-z0-9]+\.(jpg|jpeg|png|webp|gif)$", d.imageUrl) ? d.imageUrl : "");
+		entity.setDurationMinutes(duration);
+		entity.setStartIntervalMinutes(startInterval);
+		entity.setBufferBeforeMinutes(min(wholeNumber(d, "bufferBeforeMinutes", 0), 480));
+		entity.setBufferAfterMinutes(min(wholeNumber(d, "bufferAfterMinutes", 0), 480));
+		entity.setBookingMode(bookingMode);
+		entity.setGroupSize(groupSize);
+		entity.setPrice(javacast("bigdecimal", price));
+		entity.setPricingUnit(bookingMode eq "group" and structKeyExists(d, "pricingUnit") and d.pricingUnit eq "perPerson" ? "perPerson" : "perBooking");
+		entity.setPaymentOption(local.paymentOption);
+		entity.setDepositAmount(javacast("bigdecimal", local.paymentOption eq "deposit" ? local.depositAmount : 0));
+		entity.setDepositIsPercent(local.paymentOption eq "deposit" and local.depositIsPercent);
+		entity.setBalanceCollection(local.balanceCollection);
+		entity.setRefundHours(local.refundHours);
+		entity.setWebFormRef(webFormId);
+		entity.setMinNoticeHours(min(wholeNumber(d, "minNoticeHours", 24), 8760));
+		entity.setMaxDaysAhead(max(1, min(wholeNumber(d, "maxDaysAhead", 60), 730)));
+		entity.setDailyLimit(min(wholeNumber(d, "dailyLimit", 0), 1000));
+		entity.setRequiresApproval(isTrue(structKeyExists(d, "requiresApproval") ? d.requiresApproval : false));
+		entity.setReminderHours(min(wholeNumber(d, "reminderHours", 24), 336));
+		entity.setActive(isTrue(structKeyExists(d, "active") ? d.active : true, true));
+		entity.setSortOrder(wholeNumber(d, "sortOrder", 0));
+		// The member group booking it gives (step 7): only a group that's there.
+		local.groupAccessBefore = valueOrEmpty(entity.getMemberGroupAccess());
+		entity.setMemberGroupAccess(structKeyExists(application, "memberGroups") ? application.memberGroups.groupAccessValue(d.memberGroupId ?: 0, d.memberGroupUntil ?: "always") : "");
+		entity.setDate(now());
+		entitySave(entity);
 
-		<!--- The locations it offers, in the order given. --->
-		<cfquery name="local.deleteLookups" dbtype="hql">
-			DELETE FROM LocationOptionLookup WHERE BookingTypeRef = <cfqueryparam value="#entity.getBookingTypeId()#" cfsqltype="cf_sql_integer">
-		</cfquery>
-		<cfloop array="#locationIds#" index="locationId">
-			<cfset position = position + 1>
-			<cfset lookup = entityNew("LocationOptionLookup")>
-			<cfset lookup.setLocationOptionRef(locationId)>
-			<cfset lookup.setBookingTypeRef(entity.getBookingTypeId())>
-			<cfset lookup.setPostRef(0)>
-			<cfset lookup.setSortOrder(position)>
-			<cfset lookup.setDate(now())>
-			<cfset entitySave(lookup)>
-		</cfloop>
-	</cftransaction>
+		// The locations it offers, in the order given.
+		local.deleteLookups = ormExecuteQuery("
+			DELETE FROM LocationOptionLookup WHERE BookingTypeRef = :bookingTypeId
+		", { bookingTypeId = javacast("int", entity.getBookingTypeId()) });
+		for (locationId in locationIds) {
+			position = position + 1;
+			lookup = entityNew("LocationOptionLookup");
+			lookup.setLocationOptionRef(locationId);
+			lookup.setBookingTypeRef(entity.getBookingTypeId());
+			lookup.setPostRef(0);
+			lookup.setSortOrder(position);
+			lookup.setDate(now());
+			entitySave(lookup);
+		}
+	}
 
-	<cfif entity.getReminderHours() gt 0>
-		<cfset ensureReminderTask()>
-	</cfif>
-	<!--- Its group changed: everyone who booked it gets the new one, and loses the old. --->
-	<cfif valueOrEmpty(entity.getMemberGroupAccess()) neq (local.groupAccessBefore ?: "") and structKeyExists(application, "memberGroups")>
-		<cfset local.typeEmails = queryExecute("SELECT DISTINCT Email FROM Booking WHERE BlogRef = :blogId AND BookingTypeRef = :typeId",
-			{ blogId = { value = application.BlogDbObj.getBlogId(), cfsqltype = "cf_sql_integer" }, typeId = { value = entity.getBookingTypeId(), cfsqltype = "cf_sql_integer" } })>
-		<cfset application.memberGroups.syncEmails(listToArray(valueList(local.typeEmails.Email, chr(9)), chr(9)))>
-	</cfif>
-	<cfset result.success = true>
-	<cfset result.bookingTypeId = entity.getBookingTypeId()>
-	<cfreturn result>
-</cffunction>
+	if (entity.getReminderHours() gt 0) {
+		ensureReminderTask();
+	}
+	// Its group changed: everyone who booked it gets the new one, and loses the old.
+	if (valueOrEmpty(entity.getMemberGroupAccess()) neq (local.groupAccessBefore ?: "") and structKeyExists(application, "memberGroups")) {
+		local.typeEmails = queryExecute("SELECT DISTINCT Email FROM Booking WHERE BlogRef = :blogId AND BookingTypeRef = :typeId",
+			{ blogId = { value = application.BlogDbObj.getBlogId(), cfsqltype = "cf_sql_integer" }, typeId = { value = entity.getBookingTypeId(), cfsqltype = "cf_sql_integer" } });
+		application.memberGroups.syncEmails(listToArray(valueList(local.typeEmails.Email, chr(9)), chr(9)));
+	}
+	result.success = true;
+	result.bookingTypeId = entity.getBookingTypeId();
+	return result;
+}
 
-<cffunction name="deleteBookingType" access="public" returntype="string" output="false"
-		hint="Deletes a booking type and its location choices, and returns ""deleted"". A type that people booked is switched off instead (Active unchecked, 2026-11-20, owner) and returns ""off"": bookings point at their type by number, so deleting it would leave them with no type. Returns """" when there's no such type.">
-	<cfargument name="bookingTypeId" type="numeric" required="true">
-	<cfset var found = ormExecuteQuery("FROM BookingType WHERE BookingTypeId = :id AND BlogRef = :blogId", { id = javacast("int", arguments.bookingTypeId), blogId = javacast("int", application.BlogDbObj.getBlogId()) })>
-	<cfset var booked = "">
-	<cfif not arrayLen(found)>
-		<cfreturn "">
-	</cfif>
-	<cfset booked = queryExecute("SELECT COUNT(*) AS Total FROM Booking WHERE BlogRef = :blogId AND BookingTypeRef = :typeId",
-		{ blogId = { value = application.BlogDbObj.getBlogId(), cfsqltype = "cf_sql_integer" }, typeId = { value = arguments.bookingTypeId, cfsqltype = "cf_sql_integer" } })>
-	<cfif val(booked.Total)>
-		<cfset found[1].setActive(false)>
-		<cfset entitySave(found[1])>
-		<cfset ormFlush()>
-		<cfreturn "off">
-	</cfif>
-	<cftransaction>
-		<cfquery name="local.deleteLookups" dbtype="hql">
-			DELETE FROM LocationOptionLookup WHERE BookingTypeRef = <cfqueryparam value="#arguments.bookingTypeId#" cfsqltype="cf_sql_integer">
-		</cfquery>
-		<cfset entityDelete(found[1])>
-	</cftransaction>
-	<cfreturn "deleted">
-</cffunction>
+public string function deleteBookingType(required numeric bookingTypeId) output="false" hint="Deletes a booking type and its location choices, and returns ""deleted"". A type that people booked is switched off instead (Active unchecked, 2026-11-20, owner) and returns ""off"": bookings point at their type by number, so deleting it would leave them with no type. Returns """" when there's no such type." {
+	var found = ormExecuteQuery("FROM BookingType WHERE BookingTypeId = :id AND BlogRef = :blogId", { id = javacast("int", arguments.bookingTypeId), blogId = javacast("int", application.BlogDbObj.getBlogId()) });
+	var booked = "";
+	if (not arrayLen(found)) {
+		return "";
+	}
+	booked = queryExecute("SELECT COUNT(*) AS Total FROM Booking WHERE BlogRef = :blogId AND BookingTypeRef = :typeId",
+		{ blogId = { value = application.BlogDbObj.getBlogId(), cfsqltype = "cf_sql_integer" }, typeId = { value = arguments.bookingTypeId, cfsqltype = "cf_sql_integer" } });
+	if (val(booked.Total)) {
+		found[1].setActive(false);
+		entitySave(found[1]);
+		ormFlush();
+		return "off";
+	}
+	transaction {
+		local.deleteLookups = ormExecuteQuery("
+			DELETE FROM LocationOptionLookup WHERE BookingTypeRef = :bookingTypeId
+		", { bookingTypeId = javacast("int", arguments.bookingTypeId) });
+		entityDelete(found[1]);
+	}
+	return "deleted";
+}
 
-<cffunction name="getTypesUsingLocation" access="public" returntype="array" output="false"
-		hint="The names of the booking types that offer a location - a location in use can't be deleted (it can be made inactive).">
-	<cfargument name="locationOptionId" type="numeric" required="true">
-	<cfset var names = []>
-	<cfset var rows = queryExecute("
+public array function getTypesUsingLocation(required numeric locationOptionId) output="false" hint="The names of the booking types that offer a location - a location in use can't be deleted (it can be made inactive)." {
+	var names = [];
+	var rows = queryExecute("
 		SELECT t.Name FROM LocationOptionLookup l INNER JOIN BookingType t ON t.BookingTypeId = l.BookingTypeRef
 		WHERE l.LocationOptionRef = :id AND t.BlogRef = :blogId ORDER BY t.Name
-	", { id = { value = arguments.locationOptionId, cfsqltype = "cf_sql_integer" }, blogId = { value = application.BlogDbObj.getBlogId(), cfsqltype = "cf_sql_integer" } })>
-	<cfloop query="rows">
-		<cfset arrayAppend(names, rows.Name)>
-	</cfloop>
-	<cfreturn names>
-</cffunction>
+	", { id = { value = arguments.locationOptionId, cfsqltype = "cf_sql_integer" }, blogId = { value = application.BlogDbObj.getBlogId(), cfsqltype = "cf_sql_integer" } });
+	cfloop(query="rows") {
+		arrayAppend(names, rows.Name);
+	}
+	return names;
+}
 
-<!--- ********************************************************************************************************************
-	The owner's hours
-********************************************************************************************************************* --->
+//  ********************************************************************************************************************
+// 	The owner's hours
+// *********************************************************************************************************************
 
-<cffunction name="getHours" access="public" returntype="struct" output="false"
-		hint="The weekly hours for the general schedule (locationOptionId 0) or one location: { own: has its own hours, days: [ 7 arrays of { start, end } ], Sunday first }. A location without its own hours shows the general hours, with own = false.">
-	<cfargument name="locationOptionId" type="numeric" required="false" default="0">
-	<cfset var hours = { own: false, days: [[], [], [], [], [], [], []] }>
-	<cfset var rows = readRules(arguments.locationOptionId)>
-	<cfif arguments.locationOptionId gt 0 and rows.recordCount>
-		<cfset hours.own = true>
-	<cfelseif arguments.locationOptionId gt 0>
-		<cfset rows = readRules(0)>
-	</cfif>
-	<cfloop query="rows">
-		<cfif rows.DayOfWeek gte 1 and rows.DayOfWeek lte 7>
-			<cfset arrayAppend(hours.days[rows.DayOfWeek], { "start": rows.StartTime, "end": rows.EndTime })>
-		</cfif>
-	</cfloop>
-	<cfreturn hours>
-</cffunction>
+public struct function getHours(numeric locationOptionId="0") output="false" hint="The weekly hours for the general schedule (locationOptionId 0) or one location: { own: has its own hours, days: [ 7 arrays of { start, end } ], Sunday first }. A location without its own hours shows the general hours, with own = false." {
+	var hours = { own: false, days: [[], [], [], [], [], [], []] };
+	var rows = readRules(arguments.locationOptionId);
+	if (arguments.locationOptionId gt 0 and rows.recordCount) {
+		hours.own = true;
+	} else if (arguments.locationOptionId gt 0) {
+		rows = readRules(0);
+	}
+	cfloop(query="rows") {
+		if (rows.DayOfWeek gte 1 and rows.DayOfWeek lte 7) {
+			arrayAppend(hours.days[rows.DayOfWeek], { "start": rows.StartTime, "end": rows.EndTime });
+		}
+	}
+	return hours;
+}
 
-<cffunction name="readRules" access="private" returntype="query" output="false">
-	<cfargument name="locationOptionId" type="numeric" required="true">
-	<cfreturn queryExecute("
+private query function readRules(required numeric locationOptionId) output="false" {
+	return queryExecute("
 		SELECT DayOfWeek, StartTime, EndTime FROM AvailabilityRule
 		WHERE BlogRef = :blogId AND LocationOptionRef = :locationId AND BookingTypeRef = 0
 		ORDER BY DayOfWeek, StartTime
-	", { blogId = { value = application.BlogDbObj.getBlogId(), cfsqltype = "cf_sql_integer" }, locationId = { value = arguments.locationOptionId, cfsqltype = "cf_sql_integer" } })>
-</cffunction>
+	", { blogId = { value = application.BlogDbObj.getBlogId(), cfsqltype = "cf_sql_integer" }, locationId = { value = arguments.locationOptionId, cfsqltype = "cf_sql_integer" } });
+}
 
-<cffunction name="saveHours" access="public" returntype="struct" output="false"
-		hint="Replaces the weekly hours of the general schedule (0) or one location. own = false for a location removes its own hours, so it follows the general ones again. Returns { success, errors[] }.">
-	<cfargument name="locationOptionId" type="numeric" required="true">
-	<cfargument name="own" type="boolean" required="true">
-	<cfargument name="days" type="array" required="true" hint="7 arrays (Sunday first) of { start, end } in HH:mm.">
-	<cfset var result = { success: false, errors: [] }>
-	<cfset var ranges = []>
-	<cfset var day = 0>
-	<cfset var range = "">
-	<cfset var previousEnd = "">
-	<cfset var rule = "">
+public struct function saveHours(required numeric locationOptionId, required boolean own, required array days hint="7 arrays (Sunday first) of { start, end } in HH:mm.") output="false" hint="Replaces the weekly hours of the general schedule (0) or one location. own = false for a location removes its own hours, so it follows the general ones again. Returns { success, errors[] }." {
+	var result = { success: false, errors: [] };
+	var ranges = [];
+	var day = 0;
+	var range = "";
+	var previousEnd = "";
+	var rule = "";
 
-	<cfif arguments.locationOptionId gt 0 and structIsEmpty(application.locations.getLocation(arguments.locationOptionId))>
-		<cfset arrayAppend(result.errors, "That location no longer exists.")>
-		<cfreturn result>
-	</cfif>
-	<!--- Check every range: valid times, start before end, and no overlaps within a day. --->
-	<cfif arguments.own or arguments.locationOptionId eq 0>
-		<cfloop from="1" to="7" index="day">
-			<cfset previousEnd = "">
-			<cfset ranges = arrayLen(arguments.days) gte day and isArray(arguments.days[day]) ? arguments.days[day] : []>
-			<cfset ranges = sortRanges(ranges)>
-			<cfloop array="#ranges#" index="range">
-				<cfif not isTime24(range.start) or not isTime24(range.end)>
-					<cfset arrayAppend(result.errors, variables.dayNames[day] & ": enter times like 09:00 or 17:30.")>
-				<cfelseif range.end lte range.start>
-					<cfset arrayAppend(result.errors, variables.dayNames[day] & ": " & range.start & " to " & range.end & " ends before it starts.")>
-				<cfelseif len(previousEnd) and range.start lt previousEnd>
-					<cfset arrayAppend(result.errors, variables.dayNames[day] & ": the times overlap.")>
-				</cfif>
-				<cfset previousEnd = range.end>
-			</cfloop>
-			<cfset arguments.days[day] = ranges>
-		</cfloop>
-	</cfif>
-	<cfif arrayLen(result.errors)>
-		<cfreturn result>
-	</cfif>
+	if (arguments.locationOptionId gt 0 and structIsEmpty(application.locations.getLocation(arguments.locationOptionId))) {
+		arrayAppend(result.errors, "That location no longer exists.");
+		return result;
+	}
+	// Check every range: valid times, start before end, and no overlaps within a day.
+	if (arguments.own or arguments.locationOptionId eq 0) {
+		for (day = 1; day <= 7; day++) {
+			previousEnd = "";
+			ranges = arrayLen(arguments.days) gte day and isArray(arguments.days[day]) ? arguments.days[day] : [];
+			ranges = sortRanges(ranges);
+			for (range in ranges) {
+				if (not isTime24(range.start) or not isTime24(range.end)) {
+					arrayAppend(result.errors, variables.dayNames[day] & ": enter times like 09:00 or 17:30.");
+				} else if (range.end lte range.start) {
+					arrayAppend(result.errors, variables.dayNames[day] & ": " & range.start & " to " & range.end & " ends before it starts.");
+				} else if (len(previousEnd) and range.start lt previousEnd) {
+					arrayAppend(result.errors, variables.dayNames[day] & ": the times overlap.");
+				}
+				previousEnd = range.end;
+			}
+			arguments.days[day] = ranges;
+		}
+	}
+	if (arrayLen(result.errors)) {
+		return result;
+	}
 
-	<cftransaction>
-		<cfquery name="local.deleteRules" dbtype="hql">
+	transaction {
+		local.deleteRules = ormExecuteQuery("
 			DELETE FROM AvailabilityRule
-			WHERE BlogRef = <cfqueryparam value="#application.BlogDbObj.getBlogId()#" cfsqltype="cf_sql_integer">
-			AND LocationOptionRef = <cfqueryparam value="#arguments.locationOptionId#" cfsqltype="cf_sql_integer">
+			WHERE BlogRef = :blogId
+			AND LocationOptionRef = :locationOptionId
 			AND BookingTypeRef = 0
-		</cfquery>
-		<cfif arguments.own or arguments.locationOptionId eq 0>
-			<cfloop from="1" to="7" index="day">
-				<cfloop array="#arguments.days[day]#" index="range">
-					<cfset rule = entityNew("AvailabilityRule")>
-					<cfset rule.setBlogRef(application.BlogDbObj.getBlogId())>
-					<cfset rule.setBookingTypeRef(0)>
-					<cfset rule.setLocationOptionRef(arguments.locationOptionId)>
-					<cfset rule.setDayOfWeek(day)>
-					<cfset rule.setStartTime(range.start)>
-					<cfset rule.setEndTime(range.end)>
-					<cfset rule.setDate(now())>
-					<cfset entitySave(rule)>
-				</cfloop>
-			</cfloop>
-		</cfif>
-	</cftransaction>
-	<cfset result.success = true>
-	<cfreturn result>
-</cffunction>
+		", { blogId = javacast("int", application.BlogDbObj.getBlogId()), locationOptionId = javacast("int", arguments.locationOptionId) });
+		if (arguments.own or arguments.locationOptionId eq 0) {
+			for (day = 1; day <= 7; day++) {
+				for (range in arguments.days[day]) {
+					rule = entityNew("AvailabilityRule");
+					rule.setBlogRef(application.BlogDbObj.getBlogId());
+					rule.setBookingTypeRef(0);
+					rule.setLocationOptionRef(arguments.locationOptionId);
+					rule.setDayOfWeek(day);
+					rule.setStartTime(range.start);
+					rule.setEndTime(range.end);
+					rule.setDate(now());
+					entitySave(rule);
+				}
+			}
+		}
+	}
+	result.success = true;
+	return result;
+}
 
-<cffunction name="sortRanges" access="private" returntype="array" output="false"
-		hint="The well-formed { start, end } ranges of one day, earliest first.">
-	<cfargument name="ranges" type="array" required="true">
-	<cfset var keys = []>
-	<cfset var kept = []>
-	<cfset var range = "">
-	<cfset var key = "">
-	<!--- "HH:mm|HH:mm" sorts as text in time order. --->
-	<cfloop array="#arguments.ranges#" index="range">
-		<cfif isStruct(range) and structKeyExists(range, "start") and structKeyExists(range, "end") and isSimpleValue(range.start) and isSimpleValue(range.end)>
-			<cfset arrayAppend(keys, trim(range.start) & "|" & trim(range.end))>
-		</cfif>
-	</cfloop>
-	<cfset arraySort(keys, "text")>
-	<cfloop array="#keys#" index="key">
-		<cfset arrayAppend(kept, { "start": listFirst(key, "|"), "end": listLast(key, "|") })>
-	</cfloop>
-	<cfreturn kept>
-</cffunction>
+private array function sortRanges(required array ranges) output="false" hint="The well-formed { start, end } ranges of one day, earliest first." {
+	var keys = [];
+	var kept = [];
+	var range = "";
+	var key = "";
+	// "HH:mm|HH:mm" sorts as text in time order.
+	for (range in arguments.ranges) {
+		if (isStruct(range) and structKeyExists(range, "start") and structKeyExists(range, "end") and isSimpleValue(range.start) and isSimpleValue(range.end)) {
+			arrayAppend(keys, trim(range.start) & "|" & trim(range.end));
+		}
+	}
+	arraySort(keys, "text");
+	for (key in keys) {
+		arrayAppend(kept, { "start": listFirst(key, "|"), "end": listLast(key, "|") });
+	}
+	return kept;
+}
 
-<!--- ********************************************************************************************************************
-	Days off and changed hours
-********************************************************************************************************************* --->
+//  ********************************************************************************************************************
+// 	Days off and changed hours
+// *********************************************************************************************************************
 
-<cffunction name="getExceptions" access="public" returntype="array" output="false"
-		hint="Days off and days with different hours, from today on (in the blog's time zone), earliest first: [{ availabilityExceptionId, date, locationOptionId, closed, start, end, note }].">
-	<cfset var exceptions = []>
-	<cfset var rows = queryExecute("
+public array function getExceptions() output="false" hint="Days off and days with different hours, from today on (in the blog's time zone), earliest first: [{ availabilityExceptionId, date, locationOptionId, closed, start, end, note }]." {
+	var exceptions = [];
+	var rows = queryExecute("
 		SELECT AvailabilityExceptionId, ExceptionDate, LocationOptionRef, Closed, Kind, StartTime, EndTime, Note
 		FROM AvailabilityException
 		WHERE BlogRef = :blogId AND ExceptionDate >= :today
 		ORDER BY ExceptionDate, LocationOptionRef
-	", { blogId = { value = application.BlogDbObj.getBlogId(), cfsqltype = "cf_sql_integer" }, today = { value = dateFormat(application.blog.blogNow(), "yyyy-mm-dd"), cfsqltype = "cf_sql_varchar" } })>
-	<cfloop query="rows">
-		<cfset arrayAppend(exceptions, {
+	", { blogId = { value = application.BlogDbObj.getBlogId(), cfsqltype = "cf_sql_integer" }, today = { value = dateFormat(application.blog.blogNow(), "yyyy-mm-dd"), cfsqltype = "cf_sql_varchar" } });
+	cfloop(query="rows") {
+		arrayAppend(exceptions, {
 			"availabilityExceptionId": rows.AvailabilityExceptionId,
 			"date": rows.ExceptionDate,
 			"locationOptionId": val(rows.LocationOptionRef),
@@ -426,127 +402,120 @@
 			"start": valueOrEmpty(rows.StartTime),
 			"end": valueOrEmpty(rows.EndTime),
 			"note": valueOrEmpty(rows.Note)
-		})>
-	</cfloop>
-	<cfreturn exceptions>
-</cffunction>
+		});
+	}
+	return exceptions;
+}
 
-<cffunction name="saveException" access="public" returntype="struct" output="false"
-		hint="Adds a day off or a day with different hours. Returns { success, errors[] }.">
-	<cfargument name="data" type="struct" required="true" hint="date (yyyy-mm-dd), locationOptionId (0 = all), closed, start, end, note.">
-	<cfset var result = { success: false, errors: [] }>
-	<cfset var d = arguments.data>
-	<cfset var exceptionDate = structKeyExists(d, "date") ? trim(d.date) : "">
-	<cfset var closed = isTrue(structKeyExists(d, "closed") ? d.closed : true, true)>
-	<!--- closed, hours or busy (2026-10-15); older callers only send closed. --->
-	<cfset var kind = structKeyExists(d, "kind") and listFind("closed,hours,busy", d.kind) ? d.kind : (closed ? "closed" : "hours")>
-	<cfset var startTime = structKeyExists(d, "start") ? trim(d.start) : "">
-	<cfset var endTime = structKeyExists(d, "end") ? trim(d.end) : "">
-	<cfset var locationOptionId = wholeNumber(d, "locationOptionId", 0)>
-	<cfset var entity = "">
-	<cfif not reFind("^\d{4}-\d{2}-\d{2}$", exceptionDate) or not isDate(exceptionDate)>
-		<cfset arrayAppend(result.errors, "Choose the date.")>
-	<cfelseif exceptionDate lt dateFormat(application.blog.blogNow(), "yyyy-mm-dd")>
-		<cfset arrayAppend(result.errors, "That date has already passed.")>
-	</cfif>
-	<cfset closed = kind eq "closed">
-	<cfif not closed and (not isTime24(startTime) or not isTime24(endTime) or endTime lte startTime)>
-		<cfset arrayAppend(result.errors, kind eq "busy" ? "Enter when you're busy, like 14:00 to 16:00." : "Enter the hours for that day, like 09:00 to 12:00.")>
-	</cfif>
-	<cfif locationOptionId gt 0 and structIsEmpty(application.locations.getLocation(locationOptionId))>
-		<cfset arrayAppend(result.errors, "That location no longer exists.")>
-	</cfif>
-	<cfif arrayLen(result.errors)>
-		<cfreturn result>
-	</cfif>
-	<cftransaction>
-		<cfset entity = entityNew("AvailabilityException")>
-		<cfset entity.setBlogRef(application.BlogDbObj.getBlogId())>
-		<cfset entity.setBookingTypeRef(0)>
-		<cfset entity.setLocationOptionRef(locationOptionId)>
-		<cfset entity.setExceptionDate(exceptionDate)>
-		<cfset entity.setClosed(closed)>
-		<cfset entity.setKind(kind)>
-		<cfset entity.setStartTime(closed ? "" : startTime)>
-		<cfset entity.setEndTime(closed ? "" : endTime)>
-		<cfset entity.setNote(left(trim(structKeyExists(d, "note") ? d.note : ""), 255))>
-		<cfset entity.setDate(now())>
-		<cfset entitySave(entity)>
-	</cftransaction>
-	<cfset result.success = true>
-	<cfreturn result>
-</cffunction>
+public struct function saveException(required struct data hint="date (yyyy-mm-dd), locationOptionId (0 = all), closed, start, end, note.") output="false" hint="Adds a day off or a day with different hours. Returns { success, errors[] }." {
+	var result = { success: false, errors: [] };
+	var d = arguments.data;
+	var exceptionDate = structKeyExists(d, "date") ? trim(d.date) : "";
+	var closed = isTrue(structKeyExists(d, "closed") ? d.closed : true, true);
+	// closed, hours or busy (2026-10-15); older callers only send closed.
+	var kind = structKeyExists(d, "kind") and listFind("closed,hours,busy", d.kind) ? d.kind : (closed ? "closed" : "hours");
+	var startTime = structKeyExists(d, "start") ? trim(d.start) : "";
+	var endTime = structKeyExists(d, "end") ? trim(d.end) : "";
+	var locationOptionId = wholeNumber(d, "locationOptionId", 0);
+	var entity = "";
+	if (not reFind("^\d{4}-\d{2}-\d{2}$", exceptionDate) or not isDate(exceptionDate)) {
+		arrayAppend(result.errors, "Choose the date.");
+	} else if (exceptionDate lt dateFormat(application.blog.blogNow(), "yyyy-mm-dd")) {
+		arrayAppend(result.errors, "That date has already passed.");
+	}
+	closed = kind eq "closed";
+	if (not closed and (not isTime24(startTime) or not isTime24(endTime) or endTime lte startTime)) {
+		arrayAppend(result.errors, kind eq "busy" ? "Enter when you're busy, like 14:00 to 16:00." : "Enter the hours for that day, like 09:00 to 12:00.");
+	}
+	if (locationOptionId gt 0 and structIsEmpty(application.locations.getLocation(locationOptionId))) {
+		arrayAppend(result.errors, "That location no longer exists.");
+	}
+	if (arrayLen(result.errors)) {
+		return result;
+	}
+	transaction {
+		entity = entityNew("AvailabilityException");
+		entity.setBlogRef(application.BlogDbObj.getBlogId());
+		entity.setBookingTypeRef(0);
+		entity.setLocationOptionRef(locationOptionId);
+		entity.setExceptionDate(exceptionDate);
+		entity.setClosed(closed);
+		entity.setKind(kind);
+		entity.setStartTime(closed ? "" : startTime);
+		entity.setEndTime(closed ? "" : endTime);
+		entity.setNote(left(trim(structKeyExists(d, "note") ? d.note : ""), 255));
+		entity.setDate(now());
+		entitySave(entity);
+	}
+	result.success = true;
+	return result;
+}
 
-<cffunction name="deleteException" access="public" returntype="boolean" output="false">
-	<cfargument name="availabilityExceptionId" type="numeric" required="true">
-	<cfset var found = ormExecuteQuery("FROM AvailabilityException WHERE AvailabilityExceptionId = :id AND BlogRef = :blogId", { id = javacast("int", arguments.availabilityExceptionId), blogId = javacast("int", application.BlogDbObj.getBlogId()) })>
-	<cfif not arrayLen(found)>
-		<cfreturn false>
-	</cfif>
-	<cftransaction>
-		<cfset entityDelete(found[1])>
-	</cftransaction>
-	<cfreturn true>
-</cffunction>
+public boolean function deleteException(required numeric availabilityExceptionId) output="false" {
+	var found = ormExecuteQuery("FROM AvailabilityException WHERE AvailabilityExceptionId = :id AND BlogRef = :blogId", { id = javacast("int", arguments.availabilityExceptionId), blogId = javacast("int", application.BlogDbObj.getBlogId()) });
+	if (not arrayLen(found)) {
+		return false;
+	}
+	transaction {
+		entityDelete(found[1]);
+	}
+	return true;
+}
 
-<cffunction name="deleteLocationSchedule" access="public" returntype="void" output="false"
-		hint="Removes a location's own hours and days off, when the location is deleted.">
-	<cfargument name="locationOptionId" type="numeric" required="true">
-	<cftransaction>
-		<cfquery name="local.deleteRules" dbtype="hql">
-			DELETE FROM AvailabilityRule WHERE LocationOptionRef = <cfqueryparam value="#arguments.locationOptionId#" cfsqltype="cf_sql_integer">
-			AND BlogRef = <cfqueryparam value="#application.BlogDbObj.getBlogId()#" cfsqltype="cf_sql_integer">
-		</cfquery>
-		<cfquery name="local.deleteExceptions" dbtype="hql">
-			DELETE FROM AvailabilityException WHERE LocationOptionRef = <cfqueryparam value="#arguments.locationOptionId#" cfsqltype="cf_sql_integer">
-			AND BlogRef = <cfqueryparam value="#application.BlogDbObj.getBlogId()#" cfsqltype="cf_sql_integer">
-		</cfquery>
-	</cftransaction>
-</cffunction>
+public void function deleteLocationSchedule(required numeric locationOptionId) output="false" hint="Removes a location's own hours and days off, when the location is deleted." {
+	transaction {
+		local.deleteRules = ormExecuteQuery("
+			DELETE FROM AvailabilityRule WHERE LocationOptionRef = :locationOptionId
+			AND BlogRef = :blogId
+		", { locationOptionId = javacast("int", arguments.locationOptionId), blogId = javacast("int", application.BlogDbObj.getBlogId()) });
+		local.deleteExceptions = ormExecuteQuery("
+			DELETE FROM AvailabilityException WHERE LocationOptionRef = :locationOptionId
+			AND BlogRef = :blogId
+		", { locationOptionId = javacast("int", arguments.locationOptionId), blogId = javacast("int", application.BlogDbObj.getBlogId()) });
+	}
+}
 
-<!--- ********************************************************************************************************************
-	What visitors see: the booking types, the free times, and booking one (2026-10-14)
+//  ********************************************************************************************************************
+// 	What visitors see: the booking types, the free times, and booking one (2026-10-14)
+//
+// 	How free times are worked out (getSlots), all in the blog's time zone, in minutes from midnight:
+// 	1. The day's hours: a day off (for every location, or this one) closes it; a day with different hours replaces the weekly
+// 	   hours (this location's change first, then one for every location); otherwise the location's own weekly hours, or the
+// 	   general ones.
+// 	2. Start times every StartIntervalMinutes from the start of each range (or back to back), where the whole booking fits.
+// 	3. Not sooner than MinNoticeHours from now, nor more than MaxDaysAhead days away; no more than DailyLimit of this type a day.
+// 	4. Not overlapping another booking - of any type, at any location, since the owner is one person - each with its gaps
+// 	   before and after. A group type shares its own session: the places left are GroupSize less the people already booked.
+// 	A place held for payment counts until its hold expires (the Stripe step).
+// *********************************************************************************************************************
 
-	How free times are worked out (getSlots), all in the blog's time zone, in minutes from midnight:
-	1. The day's hours: a day off (for every location, or this one) closes it; a day with different hours replaces the weekly
-	   hours (this location's change first, then one for every location); otherwise the location's own weekly hours, or the
-	   general ones.
-	2. Start times every StartIntervalMinutes from the start of each range (or back to back), where the whole booking fits.
-	3. Not sooner than MinNoticeHours from now, nor more than MaxDaysAhead days away; no more than DailyLimit of this type a day.
-	4. Not overlapping another booking - of any type, at any location, since the owner is one person - each with its gaps
-	   before and after. A group type shares its own session: the places left are GroupSize less the people already booked.
-	A place held for payment counts until its hold expires (the Stripe step).
-********************************************************************************************************************* --->
-
-<cffunction name="getPublicTypes" access="public" returntype="array" output="false"
-		hint="The active booking types (all, the one with this alias, or one category as category:Name) with their active locations, as visitors see them. Nothing private is included. Types without an active location are left out.">
-	<cfargument name="alias" type="string" required="false" default="">
-	<!--- One category (2026-10-17, booking pages): category:Name. --->
-	<cfset var wantCategory = left(arguments.alias, 9) eq "category:" ? mid(arguments.alias, 10, 200) : "">
-	<cfset var types = []>
-	<cfset var bookingType = "">
-	<cfset var locations = {}>
-	<cfset var thisLocation = "">
-	<cfset var locationId = "">
-	<cfset var offered = []>
-	<cfloop array="#application.locations.getLocations(activeOnly = true)#" index="thisLocation">
-		<cfset locations[thisLocation.locationOptionId] = thisLocation>
-	</cfloop>
-	<cfloop array="#getBookingTypes(activeOnly = true)#" index="bookingType">
-		<cfif len(wantCategory) ? bookingType.category eq wantCategory : (not len(arguments.alias) or bookingType.alias eq arguments.alias)>
-			<cfset offered = []>
-			<cfloop array="#bookingType.locationIds#" index="locationId">
-				<cfif structKeyExists(locations, locationId)>
-					<cfset arrayAppend(offered, {
+public array function getPublicTypes(string alias="") output="false" hint="The active booking types (all, the one with this alias, or one category as category:Name) with their active locations, as visitors see them. Nothing private is included. Types without an active location are left out." {
+	// One category (2026-10-17, booking pages): category:Name.
+	var wantCategory = left(arguments.alias, 9) eq "category:" ? mid(arguments.alias, 10, 200) : "";
+	var types = [];
+	var bookingType = "";
+	var locations = {};
+	var thisLocation = "";
+	var locationId = "";
+	var offered = [];
+	for (thisLocation in application.locations.getLocations(activeOnly = true)) {
+		locations[thisLocation.locationOptionId] = thisLocation;
+	}
+	for (bookingType in getBookingTypes(activeOnly = true)) {
+		if (len(wantCategory) ? bookingType.category eq wantCategory : (not len(arguments.alias) or bookingType.alias eq arguments.alias)) {
+			offered = [];
+			for (locationId in bookingType.locationIds) {
+				if (structKeyExists(locations, locationId)) {
+					arrayAppend(offered, {
 						"locationOptionId": locationId,
 						"label": locations[locationId].label,
 						"kind": locations[locationId].kind,
 						"needsPhone": locations[locationId].kind eq "phone" and locations[locationId].phoneDirection eq "weCall"
-					})>
-				</cfif>
-			</cfloop>
-			<cfif arrayLen(offered)>
-				<cfset arrayAppend(types, {
+					});
+				}
+			}
+			if (arrayLen(offered)) {
+				arrayAppend(types, {
 					"alias": bookingType.alias,
 					"name": bookingType.name,
 					"category": bookingType.category,
@@ -562,196 +531,173 @@
 					"groupSize": bookingType.groupSize,
 					"locations": offered,
 					"hasQuestions": bookingType.webFormId gt 0
-				})>
-			</cfif>
-		</cfif>
-	</cfloop>
-	<cfreturn types>
-</cffunction>
+				});
+			}
+		}
+	}
+	return types;
+}
 
-<cffunction name="getSlots" access="public" returntype="array" output="false"
-		hint="The times a booking type can be booked at a location between two dates (inclusive, 'yyyy-mm-dd' in the blog's time zone): [{ local: 'yyyy-mm-dd HH:mm', utc: ISO 8601, spotsLeft }], earliest first. See the notes above.">
-	<cfargument name="bookingType" type="struct" required="true" hint="As getBookingType() returns it.">
-	<cfargument name="locationOptionId" type="numeric" required="true">
-	<cfargument name="fromDate" type="string" required="true">
-	<cfargument name="toDate" type="string" required="true">
-	<cfargument name="excludeBookingId" type="numeric" required="false" default="0" hint="A booking to leave out, so it can be moved (rescheduling).">
-	<cfset var t = arguments.bookingType>
-	<cfset var slots = []>
-	<cfset var zoneId = application.blog.getBlogTimeZoneId()>
-	<cfset var blogNow = application.blog.blogNow()>
-	<cfset var earliest = dateTimeFormat(dateAdd("n", t.minNoticeHours * 60, blogNow), "yyyy-mm-dd HH:nn")>
-	<cfset var lastDate = dateFormat(dateAdd("d", t.maxDaysAhead, blogNow), "yyyy-mm-dd")>
-	<cfset var fromText = arguments.fromDate>
-	<cfset var toText = arguments.toDate lt lastDate ? arguments.toDate : lastDate>
-	<cfset var weekly = getHours(arguments.locationOptionId).days>
-	<cfset var exceptions = getExceptionsBetween(fromText, toText)>
-	<cfset var booked = getActiveBookingsBetween(fromText, toText, arguments.excludeBookingId)>
-	<cfset var currentDay = "">
-	<cfset var dateText = "">
-	<cfset var ranges = []>
-	<cfset var range = "">
-	<cfset var step = t.startIntervalMinutes gt 0 ? t.startIntervalMinutes : t.durationMinutes>
-	<cfset var start = 0>
-	<cfset var finish = 0>
-	<cfset var localText = "">
-	<cfset var b = "">
-	<cfset var conflict = false>
-	<cfset var seatsTaken = 0>
-	<cfset var typeCountToday = 0>
-	<cfset var capacity = t.bookingMode eq "group" ? t.groupSize : 1>
+public array function getSlots(required struct bookingType hint="As getBookingType() returns it.", required numeric locationOptionId, required string fromDate, required string toDate, numeric excludeBookingId="0" hint="A booking to leave out, so it can be moved (rescheduling).") output="false" hint="The times a booking type can be booked at a location between two dates (inclusive, 'yyyy-mm-dd' in the blog's time zone): [{ local: 'yyyy-mm-dd HH:mm', utc: ISO 8601, spotsLeft }], earliest first. See the notes above." {
+	var t = arguments.bookingType;
+	var slots = [];
+	var zoneId = application.blog.getBlogTimeZoneId();
+	var blogNow = application.blog.blogNow();
+	var earliest = dateTimeFormat(dateAdd("n", t.minNoticeHours * 60, blogNow), "yyyy-mm-dd HH:nn");
+	var lastDate = dateFormat(dateAdd("d", t.maxDaysAhead, blogNow), "yyyy-mm-dd");
+	var fromText = arguments.fromDate;
+	var toText = arguments.toDate lt lastDate ? arguments.toDate : lastDate;
+	var weekly = getHours(arguments.locationOptionId).days;
+	var exceptions = getExceptionsBetween(fromText, toText);
+	var booked = getActiveBookingsBetween(fromText, toText, arguments.excludeBookingId);
+	var currentDay = "";
+	var dateText = "";
+	var ranges = [];
+	var range = "";
+	var step = t.startIntervalMinutes gt 0 ? t.startIntervalMinutes : t.durationMinutes;
+	var start = 0;
+	var finish = 0;
+	var localText = "";
+	var b = "";
+	var conflict = false;
+	var seatsTaken = 0;
+	var typeCountToday = 0;
+	var capacity = t.bookingMode eq "group" ? t.groupSize : 1;
 
-	<cfif not len(zoneId) or not isValidDate(fromText) or not isValidDate(toText) or toText lt fromText>
-		<cfreturn slots>
-	</cfif>
-	<!--- Never more than 62 days in one call. --->
-	<cfif dateDiff("d", parseDate(fromText), parseDate(toText)) gt 62>
-		<cfset toText = dateFormat(dateAdd("d", 62, parseDate(fromText)), "yyyy-mm-dd")>
-	</cfif>
+	if (not len(zoneId) or not isValidDate(fromText) or not isValidDate(toText) or toText lt fromText) {
+		return slots;
+	}
+	// Never more than 62 days in one call.
+	if (dateDiff("d", parseDate(fromText), parseDate(toText)) gt 62) {
+		toText = dateFormat(dateAdd("d", 62, parseDate(fromText)), "yyyy-mm-dd");
+	}
 
-	<cfset currentDay = parseDate(fromText)>
-	<cfloop condition="dateFormat(currentDay, 'yyyy-mm-dd') lte toText">
-		<cfset dateText = dateFormat(currentDay, "yyyy-mm-dd")>
-		<cfset ranges = getDayRanges(dateText, dayOfWeek(currentDay), arguments.locationOptionId, weekly, exceptions)>
-		<!--- The daily limit for this type. --->
-		<cfset typeCountToday = 0>
-		<cfloop array="#booked#" index="b">
-			<cfif left(b.startLocal, 10) eq dateText and b.bookingTypeId eq t.bookingTypeId>
-				<cfset typeCountToday = typeCountToday + 1>
-			</cfif>
-		</cfloop>
-		<cfif t.dailyLimit gt 0 and typeCountToday gte t.dailyLimit>
-			<cfset ranges = []>
-		</cfif>
-		<cfloop array="#ranges#" index="range">
-			<cfset start = range.start>
-			<cfloop condition="start + t.durationMinutes lte range.end">
-				<cfset finish = start + t.durationMinutes>
-				<cfset localText = dateText & " " & minutesToTime(start)>
-				<cfif localText gte earliest>
-					<cfset conflict = false>
-					<cfset seatsTaken = 0>
-					<cfloop array="#booked#" index="b">
-						<cfif left(b.startLocal, 10) eq dateText>
-							<cfif t.bookingMode eq "group" and b.bookingTypeId eq t.bookingTypeId and b.locationOptionId eq arguments.locationOptionId and b.startMinutes eq start>
-								<!--- The same group session: share its places. --->
-								<cfset seatsTaken = seatsTaken + b.partySize>
-							<cfelseif (start - t.bufferBeforeMinutes) lt (b.endMinutes + b.bufferAfterMinutes) and (b.startMinutes - b.bufferBeforeMinutes) lt (finish + t.bufferAfterMinutes)>
-								<cfset conflict = true>
-								<cfbreak>
-							</cfif>
-						</cfif>
-					</cfloop>
-					<cfif not conflict and seatsTaken lt capacity>
-						<cfset arrayAppend(slots, { "local": localText, "utc": toUtc(dateText, start, zoneId), "spotsLeft": capacity - seatsTaken })>
-					</cfif>
-				</cfif>
-				<cfset start = start + step>
-			</cfloop>
-		</cfloop>
-		<cfset currentDay = dateAdd("d", 1, currentDay)>
-	</cfloop>
-	<cfreturn slots>
-</cffunction>
+	currentDay = parseDate(fromText);
+	while (dateFormat(currentDay, 'yyyy-mm-dd') lte toText) {
+		dateText = dateFormat(currentDay, "yyyy-mm-dd");
+		ranges = getDayRanges(dateText, dayOfWeek(currentDay), arguments.locationOptionId, weekly, exceptions);
+		// The daily limit for this type.
+		typeCountToday = 0;
+		for (b in booked) {
+			if (left(b.startLocal, 10) eq dateText and b.bookingTypeId eq t.bookingTypeId) {
+				typeCountToday = typeCountToday + 1;
+			}
+		}
+		if (t.dailyLimit gt 0 and typeCountToday gte t.dailyLimit) {
+			ranges = [];
+		}
+		for (range in ranges) {
+			start = range.start;
+			while (start + t.durationMinutes lte range.end) {
+				finish = start + t.durationMinutes;
+				localText = dateText & " " & minutesToTime(start);
+				if (localText gte earliest) {
+					conflict = false;
+					seatsTaken = 0;
+					for (b in booked) {
+						if (left(b.startLocal, 10) eq dateText) {
+							if (t.bookingMode eq "group" and b.bookingTypeId eq t.bookingTypeId and b.locationOptionId eq arguments.locationOptionId and b.startMinutes eq start) {
+								// The same group session: share its places.
+								seatsTaken = seatsTaken + b.partySize;
+							} else if ((start - t.bufferBeforeMinutes) lt (b.endMinutes + b.bufferAfterMinutes) and (b.startMinutes - b.bufferBeforeMinutes) lt (finish + t.bufferAfterMinutes)) {
+								conflict = true;
+								break;
+							}
+						}
+					}
+					if (not conflict and seatsTaken lt capacity) {
+						arrayAppend(slots, { "local": localText, "utc": toUtc(dateText, start, zoneId), "spotsLeft": capacity - seatsTaken });
+					}
+				}
+				start = start + step;
+			}
+		}
+		currentDay = dateAdd("d", 1, currentDay);
+	}
+	return slots;
+}
 
-<cffunction name="getDayRanges" access="private" returntype="array" output="false"
-		hint="One day's open ranges for a location, in minutes from midnight, after days off and changed hours: [{ start, end }].">
-	<cfargument name="dateText" type="string" required="true">
-	<cfargument name="dayOfWeek" type="numeric" required="true">
-	<cfargument name="locationOptionId" type="numeric" required="true">
-	<cfargument name="weekly" type="array" required="true">
-	<cfargument name="exceptions" type="array" required="true">
-	<cfset var ranges = []>
-	<cfset var e = "">
-	<cfset var forLocation = "">
-	<cfset var forAll = "">
-	<cfset var range = "">
-	<cfset var busy = []>
-	<cfloop array="#arguments.exceptions#" index="e">
-		<cfif e.date eq arguments.dateText and (e.locationOptionId eq 0 or e.locationOptionId eq arguments.locationOptionId)>
-			<cfif e.closed>
-				<cfreturn []>
-			</cfif>
-			<cfif structKeyExists(e, "kind") and e.kind eq "busy">
-				<cfset arrayAppend(busy, { start: timeToMinutes(e.start), end: timeToMinutes(e.end) })>
-				<cfcontinue>
-			</cfif>
-			<cfif e.locationOptionId eq arguments.locationOptionId><cfset forLocation = e><cfelse><cfset forAll = e></cfif>
-		</cfif>
-	</cfloop>
-	<cfif isStruct(forLocation)>
-		<cfset ranges = [{ start: timeToMinutes(forLocation.start), end: timeToMinutes(forLocation.end) }]>
-	<cfelseif isStruct(forAll)>
-		<cfset ranges = [{ start: timeToMinutes(forAll.start), end: timeToMinutes(forAll.end) }]>
-	<cfelse>
-		<cfloop array="#arguments.weekly[arguments.dayOfWeek]#" index="range">
-			<cfset arrayAppend(ranges, { start: timeToMinutes(range.start), end: timeToMinutes(range.end) })>
-		</cfloop>
-	</cfif>
-	<cfreturn removeBusyTimes(ranges, busy)>
-</cffunction>
+private array function getDayRanges(required string dateText, required numeric dayOfWeek, required numeric locationOptionId, required array weekly, required array exceptions) output="false" hint="One day's open ranges for a location, in minutes from midnight, after days off and changed hours: [{ start, end }]." {
+	var ranges = [];
+	var e = "";
+	var forLocation = "";
+	var forAll = "";
+	var range = "";
+	var busy = [];
+	for (e in arguments.exceptions) {
+		if (e.date eq arguments.dateText and (e.locationOptionId eq 0 or e.locationOptionId eq arguments.locationOptionId)) {
+			if (e.closed) {
+				return [];
+			}
+			if (structKeyExists(e, "kind") and e.kind eq "busy") {
+				arrayAppend(busy, { start: timeToMinutes(e.start), end: timeToMinutes(e.end) });
+				continue;
+			}
+			if (e.locationOptionId eq arguments.locationOptionId) {forLocation = e;} else {forAll = e;}
+		}
+	}
+	if (isStruct(forLocation)) {
+		ranges = [{ start: timeToMinutes(forLocation.start), end: timeToMinutes(forLocation.end) }];
+	} else if (isStruct(forAll)) {
+		ranges = [{ start: timeToMinutes(forAll.start), end: timeToMinutes(forAll.end) }];
+	} else {
+		for (range in arguments.weekly[arguments.dayOfWeek]) {
+			arrayAppend(ranges, { start: timeToMinutes(range.start), end: timeToMinutes(range.end) });
+		}
+	}
+	return removeBusyTimes(ranges, busy);
+}
 
-<cffunction name="removeBusyTimes" access="private" returntype="array" output="false"
-		hint="Open ranges with the busy ones cut out (2026-10-15), eg. 9-17 less 14-16 is 9-14 and 16-17. Minutes from midnight.">
-	<cfargument name="ranges" type="array" required="true">
-	<cfargument name="busy" type="array" required="true">
-	<cfset var open = arguments.ranges>
-	<cfset var cut = "">
-	<cfset var range = "">
-	<cfset var pieces = []>
-	<cfloop array="#arguments.busy#" index="cut">
-		<cfset pieces = []>
-		<cfloop array="#open#" index="range">
-			<cfif cut.end lte range.start or cut.start gte range.end>
-				<cfset arrayAppend(pieces, range)>
-			<cfelse>
-				<cfif cut.start gt range.start><cfset arrayAppend(pieces, { start: range.start, end: cut.start })></cfif>
-				<cfif cut.end lt range.end><cfset arrayAppend(pieces, { start: cut.end, end: range.end })></cfif>
-			</cfif>
-		</cfloop>
-		<cfset open = pieces>
-	</cfloop>
-	<cfreturn open>
-</cffunction>
+private array function removeBusyTimes(required array ranges, required array busy) output="false" hint="Open ranges with the busy ones cut out (2026-10-15), eg. 9-17 less 14-16 is 9-14 and 16-17. Minutes from midnight." {
+	var open = arguments.ranges;
+	var cut = "";
+	var range = "";
+	var pieces = [];
+	for (cut in arguments.busy) {
+		pieces = [];
+		for (range in open) {
+			if (cut.end lte range.start or cut.start gte range.end) {
+				arrayAppend(pieces, range);
+			} else {
+				if (cut.start gt range.start) {arrayAppend(pieces, { start: range.start, end: cut.start });}
+				if (cut.end lt range.end) {arrayAppend(pieces, { start: cut.end, end: range.end });}
+			}
+		}
+		open = pieces;
+	}
+	return open;
+}
 
-<cffunction name="exceptionKind" access="private" returntype="string" output="false" hint="closed, hours or busy; older rows have no Kind and follow Closed.">
-	<cfargument name="kind" required="false" default="">
-	<cfargument name="closed" required="false" default="true">
-	<cfif listFind("closed,hours,busy", valueOrEmpty(arguments.kind))>
-		<cfreturn arguments.kind>
-	</cfif>
-	<cfreturn isTrue(arguments.closed, true) ? "closed" : "hours">
-</cffunction>
+private string function exceptionKind(kind="", closed="true") output="false" hint="closed, hours or busy; older rows have no Kind and follow Closed." {
+	if (listFind("closed,hours,busy", valueOrEmpty(arguments.kind))) {
+		return arguments.kind;
+	}
+	return isTrue(arguments.closed, true) ? "closed" : "hours";
+}
 
-<cffunction name="getExceptionsBetween" access="private" returntype="array" output="false">
-	<cfargument name="fromDate" type="string" required="true">
-	<cfargument name="toDate" type="string" required="true">
-	<cfset var exceptions = []>
-	<cfset var rows = queryExecute("
+private array function getExceptionsBetween(required string fromDate, required string toDate) output="false" {
+	var exceptions = [];
+	var rows = queryExecute("
 		SELECT ExceptionDate, LocationOptionRef, Closed, Kind, StartTime, EndTime FROM AvailabilityException
 		WHERE BlogRef = :blogId AND ExceptionDate >= :fromDate AND ExceptionDate <= :toDate
-	", { blogId = { value = application.BlogDbObj.getBlogId(), cfsqltype = "cf_sql_integer" }, fromDate = { value = arguments.fromDate, cfsqltype = "cf_sql_varchar" }, toDate = { value = arguments.toDate, cfsqltype = "cf_sql_varchar" } })>
-	<cfloop query="rows">
-		<cfset arrayAppend(exceptions, { date: rows.ExceptionDate, locationOptionId: val(rows.LocationOptionRef), closed: isTrue(rows.Closed, true), kind: exceptionKind(rows.Kind, rows.Closed), start: valueOrEmpty(rows.StartTime), end: valueOrEmpty(rows.EndTime) })>
-	</cfloop>
-	<cfreturn exceptions>
-</cffunction>
+	", { blogId = { value = application.BlogDbObj.getBlogId(), cfsqltype = "cf_sql_integer" }, fromDate = { value = arguments.fromDate, cfsqltype = "cf_sql_varchar" }, toDate = { value = arguments.toDate, cfsqltype = "cf_sql_varchar" } });
+	cfloop(query="rows") {
+		arrayAppend(exceptions, { date: rows.ExceptionDate, locationOptionId: val(rows.LocationOptionRef), closed: isTrue(rows.Closed, true), kind: exceptionKind(rows.Kind, rows.Closed), start: valueOrEmpty(rows.StartTime), end: valueOrEmpty(rows.EndTime) });
+	}
+	return exceptions;
+}
 
-<cffunction name="getActiveBookingsBetween" access="private" returntype="array" output="false"
-		hint="The bookings that take up time between two dates: confirmed, waiting for approval, or held for payment until the hold expires.">
-	<cfargument name="fromDate" type="string" required="true">
-	<cfargument name="toDate" type="string" required="true">
-	<cfargument name="excludeBookingId" type="numeric" required="false" default="0">
-	<cfset var booked = []>
-	<cfset var rows = queryExecute("
+private array function getActiveBookingsBetween(required string fromDate, required string toDate, numeric excludeBookingId="0") output="false" hint="The bookings that take up time between two dates: confirmed, waiting for approval, or held for payment until the hold expires." {
+	var booked = [];
+	var rows = queryExecute("
 		SELECT BookingId, BookingTypeRef, LocationOptionRef, StartLocal, EndLocal, PartySize, BufferBeforeMinutes, BufferAfterMinutes, Status, HoldExpiresAt
 		FROM Booking
 		WHERE BlogRef = :blogId AND StartLocal >= :fromLocal AND StartLocal <= :toLocal AND Status IN ('confirmed', 'pending', 'held')
-	", { blogId = { value = application.BlogDbObj.getBlogId(), cfsqltype = "cf_sql_integer" }, fromLocal = { value = arguments.fromDate & " 00:00", cfsqltype = "cf_sql_varchar" }, toLocal = { value = arguments.toDate & " 23:59", cfsqltype = "cf_sql_varchar" } })>
-	<cfloop query="rows">
-		<!--- A hold for payment that has run out no longer counts. --->
-		<cfif not (isDate(rows.HoldExpiresAt) and rows.HoldExpiresAt lt now()) and rows.BookingId neq arguments.excludeBookingId>
-			<cfset arrayAppend(booked, {
+	", { blogId = { value = application.BlogDbObj.getBlogId(), cfsqltype = "cf_sql_integer" }, fromLocal = { value = arguments.fromDate & " 00:00", cfsqltype = "cf_sql_varchar" }, toLocal = { value = arguments.toDate & " 23:59", cfsqltype = "cf_sql_varchar" } });
+	cfloop(query="rows") {
+		// A hold for payment that has run out no longer counts.
+		if (not (isDate(rows.HoldExpiresAt) and rows.HoldExpiresAt lt now()) and rows.BookingId neq arguments.excludeBookingId) {
+			arrayAppend(booked, {
 				bookingTypeId: val(rows.BookingTypeRef),
 				locationOptionId: val(rows.LocationOptionRef),
 				startLocal: rows.StartLocal,
@@ -760,361 +706,321 @@
 				partySize: max(val(rows.PartySize), 1),
 				bufferBeforeMinutes: val(rows.BufferBeforeMinutes),
 				bufferAfterMinutes: val(rows.BufferAfterMinutes)
-			})>
-		</cfif>
-	</cfloop>
-	<cfreturn booked>
-</cffunction>
+			});
+		}
+	}
+	return booked;
+}
 
-<cffunction name="createBooking" access="public" returntype="struct" output="false"
-		hint="Books a time, after checking it is still free. The caller holds a lock around this (ProxyController's submitBooking), so two visitors can't take the same time. Returns { success, errors: { field: message }, message, bookingId, status }.">
-	<cfargument name="bookingType" type="struct" required="true" hint="As getBookingType() returns it.">
-	<cfargument name="locationOptionId" type="numeric" required="true">
-	<cfargument name="startLocal" type="string" required="true" hint="yyyy-mm-dd HH:mm in the blog's time zone.">
-	<cfargument name="partySize" type="numeric" required="true">
-	<cfargument name="name" type="string" required="true">
-	<cfargument name="email" type="string" required="true">
-	<cfargument name="phone" type="string" required="true">
-	<cfargument name="visitorTimeZone" type="string" required="false" default="">
-	<cfargument name="intakeValues" type="struct" required="false" default="#{}#" hint="Checked answers (WebForms.validateSubmission's values), when the type asks questions.">
-	<cfargument name="postId" type="numeric" required="false" default="0">
-	<cfset var t = arguments.bookingType>
-	<cfset var result = { success: false, errors: {}, message: "", bookingId: 0, status: "" }>
-	<cfset var meetLocation = application.locations.getLocation(arguments.locationOptionId)>
-	<cfset var slots = []>
-	<cfset var slot = "">
-	<cfset var found = "">
-	<cfset var party = t.bookingMode eq "group" ? max(int(arguments.partySize), 1) : 1>
-	<cfset var startMinutes = 0>
-	<cfset var amount = 0>
-	<cfset var submissionId = 0>
-	<cfset var entity = "">
-	<cfset var zoneId = application.blog.getBlogTimeZoneId()>
-	<cfset var plan = "">
+public struct function createBooking(required struct bookingType hint="As getBookingType() returns it.", required numeric locationOptionId, required string startLocal hint="yyyy-mm-dd HH:mm in the blog's time zone.", required numeric partySize, required string name, required string email, required string phone, string visitorTimeZone="", struct intakeValues={} hint="Checked answers (WebForms.validateSubmission's values), when the type asks questions.", numeric postId="0") output="false" hint="Books a time, after checking it is still free. The caller holds a lock around this (ProxyController's submitBooking), so two visitors can't take the same time. Returns { success, errors: { field: message }, message, bookingId, status }." {
+	var t = arguments.bookingType;
+	var result = { success: false, errors: {}, message: "", bookingId: 0, status: "" };
+	var meetLocation = application.locations.getLocation(arguments.locationOptionId);
+	var slots = [];
+	var slot = "";
+	var found = "";
+	var party = t.bookingMode eq "group" ? max(int(arguments.partySize), 1) : 1;
+	var startMinutes = 0;
+	var amount = 0;
+	var submissionId = 0;
+	var entity = "";
+	var zoneId = application.blog.getBlogTimeZoneId();
+	var plan = "";
 
-	<cfif not arrayFind(t.locationIds, arguments.locationOptionId) or structIsEmpty(meetLocation) or not meetLocation.active>
-		<cfset result.message = "Please choose where to meet again.">
-		<cfreturn result>
-	</cfif>
-	<cfif not reFind("^\d{4}-\d{2}-\d{2} ([01]\d|2[0-3]):[0-5]\d$", arguments.startLocal)>
-		<cfset result.message = "Please choose a time again.">
-		<cfreturn result>
-	</cfif>
-	<cfif not len(trim(arguments.name))><cfset result.errors["name"] = "Please enter your name."></cfif>
-	<cfif not isValid("email", trim(arguments.email))><cfset result.errors["email"] = "Please enter a valid email address."></cfif>
-	<cfif meetLocation.kind eq "phone" and meetLocation.phoneDirection eq "weCall" and not reFind("^[0-9+().\-\s]{5,50}$", trim(arguments.phone))>
-		<cfset result.errors["phone"] = "Please enter the number to call you on.">
-	<cfelseif len(trim(arguments.phone)) and not reFind("^[0-9+().\-\s]{5,50}$", trim(arguments.phone))>
-		<cfset result.errors["phone"] = "Please enter a phone number.">
-	</cfif>
-	<cfif t.bookingMode eq "group" and (party lt 1 or party gt t.groupSize)>
-		<cfset result.errors["partySize"] = "Please choose how many people.">
-	</cfif>
-	<cfif not structIsEmpty(result.errors)>
-		<cfreturn result>
-	</cfif>
+	if (not arrayFind(t.locationIds, arguments.locationOptionId) or structIsEmpty(meetLocation) or not meetLocation.active) {
+		result.message = "Please choose where to meet again.";
+		return result;
+	}
+	if (not reFind("^\d{4}-\d{2}-\d{2} ([01]\d|2[0-3]):[0-5]\d$", arguments.startLocal)) {
+		result.message = "Please choose a time again.";
+		return result;
+	}
+	if (not len(trim(arguments.name))) {result.errors["name"] = "Please enter your name.";}
+	if (not isValid("email", trim(arguments.email))) {result.errors["email"] = "Please enter a valid email address.";}
+	if (meetLocation.kind eq "phone" and meetLocation.phoneDirection eq "weCall" and not reFind("^[0-9+().\-\s]{5,50}$", trim(arguments.phone))) {
+		result.errors["phone"] = "Please enter the number to call you on.";
+	} else if (len(trim(arguments.phone)) and not reFind("^[0-9+().\-\s]{5,50}$", trim(arguments.phone))) {
+		result.errors["phone"] = "Please enter a phone number.";
+	}
+	if (t.bookingMode eq "group" and (party lt 1 or party gt t.groupSize)) {
+		result.errors["partySize"] = "Please choose how many people.";
+	}
+	if (not structIsEmpty(result.errors)) {
+		return result;
+	}
 
-	<!--- Is the time still free, with room for everyone? --->
-	<cfset slots = getSlots(t, arguments.locationOptionId, left(arguments.startLocal, 10), left(arguments.startLocal, 10))>
-	<cfloop array="#slots#" index="slot">
-		<cfif slot.local eq arguments.startLocal><cfset found = slot><cfbreak></cfif>
-	</cfloop>
-	<cfif not isStruct(found)>
-		<cfset result.message = "Sorry, that time was just taken. Please choose another.">
-		<cfreturn result>
-	</cfif>
-	<cfif found.spotsLeft lt party>
-		<cfset result.message = "Sorry, there " & (found.spotsLeft eq 1 ? "is only 1 place" : "are only " & found.spotsLeft & " places") & " left at that time.">
-		<cfreturn result>
-	</cfif>
+	// Is the time still free, with room for everyone?
+	slots = getSlots(t, arguments.locationOptionId, left(arguments.startLocal, 10), left(arguments.startLocal, 10));
+	for (slot in slots) {
+		if (slot.local eq arguments.startLocal) {found = slot;break;}
+	}
+	if (not isStruct(found)) {
+		result.message = "Sorry, that time was just taken. Please choose another.";
+		return result;
+	}
+	if (found.spotsLeft lt party) {
+		result.message = "Sorry, there " & (found.spotsLeft eq 1 ? "is only 1 place" : "are only " & found.spotsLeft & " places") & " left at that time.";
+		return result;
+	}
 
-	<cfset startMinutes = timeToMinutes(right(arguments.startLocal, 5))>
-	<cfset amount = t.price * (t.pricingUnit eq "perPerson" ? party : 1)>
-	<!--- Paid online (2026-10-15): the time is held while the visitor pays on Stripe, and confirmed by the payment webhook. --->
-	<cfset plan = getPaymentPlan(t, amount)>
-	<!--- The intake answers are kept as a submission of the type's form, so they show under Forms > Submissions too. --->
-	<cfif t.webFormId gt 0 and not structIsEmpty(arguments.intakeValues)>
-		<cfset submissionId = application.webForms.saveSubmission(application.webForms.getForm(webFormId = t.webFormId), arguments.intakeValues, arguments.postId, {}, false)>
-	</cfif>
-	<cftransaction>
-		<cfset entity = entityNew("Booking")>
-		<cfset entity.setBlogRef(application.BlogDbObj.getBlogId())>
-		<cfset entity.setBookingTypeRef(t.bookingTypeId)>
-		<cfset entity.setLocationOptionRef(arguments.locationOptionId)>
-		<cfset entity.setStartLocal(arguments.startLocal)>
-		<cfset entity.setEndLocal(left(arguments.startLocal, 10) & " " & minutesToTime(min(startMinutes + t.durationMinutes, 1439)))>
-		<cfset entity.setTimeZone(zoneId)>
-		<cfset entity.setStartUtc(found.utc)>
-		<cfset entity.setVisitorTimeZone(left(reReplace(arguments.visitorTimeZone, "[^A-Za-z0-9_/+\-]", "", "all"), 64))>
-		<cfset entity.setBufferBeforeMinutes(t.bufferBeforeMinutes)>
-		<cfset entity.setBufferAfterMinutes(t.bufferAfterMinutes)>
-		<cfset entity.setPartySize(party)>
-		<cfset entity.setName(left(trim(arguments.name), 255))>
-		<cfset entity.setEmail(left(trim(arguments.email), 255))>
-		<cfset entity.setPhone(left(trim(arguments.phone), 50))>
-		<cfset entity.setWebFormSubmissionRef(submissionId)>
-		<cfif plan.online>
-			<!--- Held for the visitor while they pay; released if no payment arrives (see expireHeldBooking). --->
-			<cfset entity.setStatus("held")>
-			<cfset entity.setPaymentStatus("pending")>
-			<cfset entity.setPaymentChoice(plan.purpose)>
-			<cfset entity.setHoldExpiresAt(dateAdd("n", variables.holdMinutes + 3, now()))>
-		<cfelse>
-			<cfset entity.setStatus(t.requiresApproval ? "pending" : "confirmed")>
-			<!--- No online payment: a price is paid outside the blog. --->
-			<cfset entity.setPaymentStatus("none")>
-			<cfset entity.setPaymentChoice(amount gt 0 ? "full" : "")>
-		</cfif>
-		<cfset entity.setAmountTotal(javacast("bigdecimal", amount))>
-		<cfset entity.setAmountPaid(javacast("bigdecimal", 0))>
-		<cfset entity.setBalanceDue(javacast("bigdecimal", amount))>
-		<cfset entity.setCurrency(application.payments.getCurrency())>
-		<cfset entity.setManageToken(lCase(hash(createUUID() & rand("SHA1PRNG") & getTickCount(), "SHA-256")))>
-		<cfset entity.setNotes("")>
-		<cfset entity.setPostRef(arguments.postId)>
-		<cfset entity.setReminderSent(false)>
-		<cfset entity.setCreated(now())>
-		<cfset entity.setDate(now())>
-		<cfset entitySave(entity)>
-	</cftransaction>
-	<cfif t.reminderHours gt 0>
-		<cfset ensureReminderTask()>
-	</cfif>
-	<cfset result.success = true>
-	<cfset result.bookingId = entity.getBookingId()>
-	<cfset result.status = entity.getStatus()>
-	<cfset result.paymentRequired = plan.online>
-	<cfset result.paymentPurpose = plan.purpose>
-	<cfset result.amountDueNow = plan.dueNow>
-	<cfset result.manageToken = entity.getManageToken()>
-	<!--- Admin notifications (2026-11-16, owner): a new booking. One held for payment is told when the payment confirms it. --->
-	<cfif entity.getStatus() neq "held">
-		<cfset tellAdmins(entity, t)>
-	</cfif>
-	<!--- A booking confirmed at once (no approval, not paid online) gives its member group now (step 7). --->
-	<cfif result.success ?: false><cfset syncMemberGroups(arguments.email)></cfif>
-	<cfreturn result>
-</cffunction>
+	startMinutes = timeToMinutes(right(arguments.startLocal, 5));
+	amount = t.price * (t.pricingUnit eq "perPerson" ? party : 1);
+	// Paid online (2026-10-15): the time is held while the visitor pays on Stripe, and confirmed by the payment webhook.
+	plan = getPaymentPlan(t, amount);
+	// The intake answers are kept as a submission of the type's form, so they show under Forms > Submissions too.
+	if (t.webFormId gt 0 and not structIsEmpty(arguments.intakeValues)) {
+		submissionId = application.webForms.saveSubmission(application.webForms.getForm(webFormId = t.webFormId), arguments.intakeValues, arguments.postId, {}, false);
+	}
+	transaction {
+		entity = entityNew("Booking");
+		entity.setBlogRef(application.BlogDbObj.getBlogId());
+		entity.setBookingTypeRef(t.bookingTypeId);
+		entity.setLocationOptionRef(arguments.locationOptionId);
+		entity.setStartLocal(arguments.startLocal);
+		entity.setEndLocal(left(arguments.startLocal, 10) & " " & minutesToTime(min(startMinutes + t.durationMinutes, 1439)));
+		entity.setTimeZone(zoneId);
+		entity.setStartUtc(found.utc);
+		entity.setVisitorTimeZone(left(reReplace(arguments.visitorTimeZone, "[^A-Za-z0-9_/+\-]", "", "all"), 64));
+		entity.setBufferBeforeMinutes(t.bufferBeforeMinutes);
+		entity.setBufferAfterMinutes(t.bufferAfterMinutes);
+		entity.setPartySize(party);
+		entity.setName(left(trim(arguments.name), 255));
+		entity.setEmail(left(trim(arguments.email), 255));
+		entity.setPhone(left(trim(arguments.phone), 50));
+		entity.setWebFormSubmissionRef(submissionId);
+		if (plan.online) {
+			// Held for the visitor while they pay; released if no payment arrives (see expireHeldBooking).
+			entity.setStatus("held");
+			entity.setPaymentStatus("pending");
+			entity.setPaymentChoice(plan.purpose);
+			entity.setHoldExpiresAt(dateAdd("n", variables.holdMinutes + 3, now()));
+		} else {
+			entity.setStatus(t.requiresApproval ? "pending" : "confirmed");
+			// No online payment: a price is paid outside the blog.
+			entity.setPaymentStatus("none");
+			entity.setPaymentChoice(amount gt 0 ? "full" : "");
+		}
+		entity.setAmountTotal(javacast("bigdecimal", amount));
+		entity.setAmountPaid(javacast("bigdecimal", 0));
+		entity.setBalanceDue(javacast("bigdecimal", amount));
+		entity.setCurrency(application.payments.getCurrency());
+		entity.setManageToken(lCase(hash(createUUID() & rand("SHA1PRNG") & getTickCount(), "SHA-256")));
+		entity.setNotes("");
+		entity.setPostRef(arguments.postId);
+		entity.setReminderSent(false);
+		entity.setCreated(now());
+		entity.setDate(now());
+		entitySave(entity);
+	}
+	if (t.reminderHours gt 0) {
+		ensureReminderTask();
+	}
+	result.success = true;
+	result.bookingId = entity.getBookingId();
+	result.status = entity.getStatus();
+	result.paymentRequired = plan.online;
+	result.paymentPurpose = plan.purpose;
+	result.amountDueNow = plan.dueNow;
+	result.manageToken = entity.getManageToken();
+	// Admin notifications (2026-11-16, owner): a new booking. One held for payment is told when the payment confirms it.
+	if (entity.getStatus() neq "held") {
+		tellAdmins(entity, t);
+	}
+	// A booking confirmed at once (no approval, not paid online) gives its member group now (step 7).
+	if (result.success ?: false) {syncMemberGroups(arguments.email);}
+	return result;
+}
 
-<cffunction name="tellAdmins" access="private" returntype="void" output="false"
-		hint="A new booking as an admin notification (blog.cfc adminActivity, 2026-11-16): who, which type, when, and whether it waits for approval. Never stops the booking.">
-	<cfargument name="entity" type="any" required="true">
-	<cfargument name="bookingType" type="struct" required="true">
-	<cfset var when = "">
-	<cftry>
-		<cfset when = valueOrEmpty(arguments.entity.getStartLocal())>
-		<cfif isDate(when)><cfset when = dateFormat(when, "mmm d") & ", " & timeFormat(when, "h:mm tt")></cfif>
-		<cfset application.blog.adminActivity({ "kind": "booking", "name": left(valueOrEmpty(arguments.entity.getName()), 80),
-			"what": left(arguments.bookingType.name ?: "", 120), "when": when, "pending": arguments.entity.getStatus() eq "pending" })>
-		<cfcatch type="any"></cfcatch>
-	</cftry>
-</cffunction>
+private void function tellAdmins(required any entity, required struct bookingType) output="false" hint="A new booking as an admin notification (blog.cfc adminActivity, 2026-11-16): who, which type, when, and whether it waits for approval. Never stops the booking." {
+	var when = "";
+	try {
+		when = valueOrEmpty(arguments.entity.getStartLocal());
+		if (isDate(when)) {when = dateFormat(when, "mmm d") & ", " & timeFormat(when, "h:mm tt");}
+		application.blog.adminActivity({ "kind": "booking", "name": left(valueOrEmpty(arguments.entity.getName()), 80),
+			"what": left(arguments.bookingType.name ?: "", 120), "when": when, "pending": arguments.entity.getStatus() eq "pending" });
+	} catch (any cfcatch) {}
+}
 
-<!--- ********************************************************************************************************************
-	Paying online (2026-10-15). A priced booking type is paid on Stripe when Blog Options > Payments has the keys for the
-	current mode; otherwise the price is shown and paid outside the blog, as before.
-********************************************************************************************************************* --->
+//  ********************************************************************************************************************
+// 	Paying online (2026-10-15). A priced booking type is paid on Stripe when Blog Options > Payments has the keys for the
+// 	current mode; otherwise the price is shown and paid outside the blog, as before.
+// *********************************************************************************************************************
 
-<cffunction name="getPaymentPlan" access="public" returntype="struct" output="false"
-		hint="What a booking costs now: { online, purpose (full or deposit), dueNow }. online is false for free types, or when Stripe isn't set up.">
-	<cfargument name="bookingType" type="struct" required="true">
-	<cfargument name="amount" required="true" hint="The full price for this booking.">
-	<cfset var t = arguments.bookingType>
-	<cfset var plan = { online: false, purpose: "", dueNow: 0 }>
-	<cfset var deposit = 0>
-	<cfif val(arguments.amount) lte 0 or not listFind("full,deposit,visitorChooses", t.paymentOption) or not application.payments.getStatus().ready>
-		<cfreturn plan>
-	</cfif>
-	<cfset plan.online = true>
-	<cfset plan.purpose = "full">
-	<cfset plan.dueNow = val(arguments.amount)>
-	<cfif t.paymentOption eq "deposit">
-		<cfset deposit = t.depositIsPercent ? round(val(arguments.amount) * t.depositAmount) / 100 : t.depositAmount>
-		<cfif deposit gt 0 and deposit lt val(arguments.amount)>
-			<cfset plan.purpose = "deposit">
-			<cfset plan.dueNow = deposit>
-		</cfif>
-	</cfif>
-	<cfreturn plan>
-</cffunction>
+public struct function getPaymentPlan(required struct bookingType, required any amount hint="The full price for this booking.") output="false" hint="What a booking costs now: { online, purpose (full or deposit), dueNow }. online is false for free types, or when Stripe isn't set up." {
+	var t = arguments.bookingType;
+	var plan = { online: false, purpose: "", dueNow: 0 };
+	var deposit = 0;
+	if (val(arguments.amount) lte 0 or not listFind("full,deposit,visitorChooses", t.paymentOption) or not application.payments.getStatus().ready) {
+		return plan;
+	}
+	plan.online = true;
+	plan.purpose = "full";
+	plan.dueNow = val(arguments.amount);
+	if (t.paymentOption eq "deposit") {
+		deposit = t.depositIsPercent ? round(val(arguments.amount) * t.depositAmount) / 100 : t.depositAmount;
+		if (deposit gt 0 and deposit lt val(arguments.amount)) {
+			plan.purpose = "deposit";
+			plan.dueNow = deposit;
+		}
+	}
+	return plan;
+}
 
-<cffunction name="getRefundOnCancel" access="public" returntype="numeric" output="false"
-		hint="What a client gets back if they cancel now: everything paid online when it's at least the type's RefundHours before the start, otherwise 0.">
-	<cfargument name="booking" type="struct" required="true">
-	<cfset var b = arguments.booking>
-	<cfset var totals = "">
-	<cfset var startInstant = "">
-	<cfif structIsEmpty(b.bookingType) or b.bookingType.refundHours lte 0 or not len(b.startUtc)>
-		<cfreturn 0>
-	</cfif>
-	<cfset totals = application.payments.getPaymentTotals(b.bookingId)>
-	<cfif totals.refundable lte 0>
-		<cfreturn 0>
-	</cfif>
-	<cftry>
-		<cfset startInstant = createObject("java", "java.time.Instant").parse(b.startUtc)>
-		<cfif startInstant.minusSeconds(javacast("long", b.bookingType.refundHours * 3600)).isBefore(createObject("java", "java.time.Instant").now())>
-			<cfreturn 0>
-		</cfif>
-		<cfcatch type="any"><cfreturn 0></cfcatch>
-	</cftry>
-	<cfreturn totals.refundable>
-</cffunction>
+public numeric function getRefundOnCancel(required struct booking) output="false" hint="What a client gets back if they cancel now: everything paid online when it's at least the type's RefundHours before the start, otherwise 0." {
+	var b = arguments.booking;
+	var totals = "";
+	var startInstant = "";
+	if (structIsEmpty(b.bookingType) or b.bookingType.refundHours lte 0 or not len(b.startUtc)) {
+		return 0;
+	}
+	totals = application.payments.getPaymentTotals(b.bookingId);
+	if (totals.refundable lte 0) {
+		return 0;
+	}
+	try {
+		startInstant = createObject("java", "java.time.Instant").parse(b.startUtc);
+		if (startInstant.minusSeconds(javacast("long", b.bookingType.refundHours * 3600)).isBefore(createObject("java", "java.time.Instant").now())) {
+			return 0;
+		}
+	} catch (any cfcatch) {return 0;}
+	return totals.refundable;
+}
 
-<cffunction name="refreshPaymentStatus" access="public" returntype="void" output="false"
-		hint="Sets a booking's PaymentStatus from its payments after a refund: refunded or partlyRefunded.">
-	<cfargument name="bookingId" type="numeric" required="true">
-	<cfset var totals = application.payments.getPaymentTotals(arguments.bookingId)>
-	<cfset var entity = entityLoadByPK("Booking", javacast("int", arguments.bookingId))>
-	<cfif isNull(entity) or totals.refunded lte 0>
-		<cfreturn>
-	</cfif>
-	<cftransaction>
-		<cfset entity.setPaymentStatus(totals.refunded gte totals.paid ? "refunded" : "partlyRefunded")>
-		<cfset entity.setDate(now())>
-		<cfset entitySave(entity)>
-	</cftransaction>
-</cffunction>
+public void function refreshPaymentStatus(required numeric bookingId) output="false" hint="Sets a booking's PaymentStatus from its payments after a refund: refunded or partlyRefunded." {
+	var totals = application.payments.getPaymentTotals(arguments.bookingId);
+	var entity = entityLoadByPK("Booking", javacast("int", arguments.bookingId));
+	if (isNull(entity) or totals.refunded lte 0) {
+		return;
+	}
+	transaction {
+		entity.setPaymentStatus(totals.refunded gte totals.paid ? "refunded" : "partlyRefunded");
+		entity.setDate(now());
+		entitySave(entity);
+	}
+}
 
-<cffunction name="canPayBalanceOnline" access="public" returntype="boolean" output="false"
-		hint="Whether the client can pay what's left online: a deposit booking, confirmed, its type set to collect the rest online, and Stripe set up.">
-	<cfargument name="booking" type="struct" required="true">
-	<cfset var b = arguments.booking>
-	<cfreturn b.balanceDue gt 0 and b.paymentStatus eq "depositPaid" and b.status eq "confirmed"
-		and not structIsEmpty(b.bookingType) and b.bookingType.balanceCollection eq "online" and application.payments.getStatus().ready>
-</cffunction>
+public boolean function canPayBalanceOnline(required struct booking) output="false" hint="Whether the client can pay what's left online: a deposit booking, confirmed, its type set to collect the rest online, and Stripe set up." {
+	var b = arguments.booking;
+	return b.balanceDue gt 0 and b.paymentStatus eq "depositPaid" and b.status eq "confirmed"
+		and not structIsEmpty(b.bookingType) and b.bookingType.balanceCollection eq "online" and application.payments.getStatus().ready;
+}
 
-<cffunction name="getPayBalanceUrl" access="public" returntype="string" output="false"
-		hint="The client's link to pay what's left (it opens Stripe's payment page for the balance).">
-	<cfargument name="booking" type="struct" required="true">
-	<cfreturn application.blogHostUrl & "/?payBalance=" & arguments.booking.manageToken>
-</cffunction>
+public string function getPayBalanceUrl(required struct booking) output="false" hint="The client's link to pay what's left (it opens Stripe's payment page for the balance)." {
+	return application.blogHostUrl & "/?payBalance=" & arguments.booking.manageToken;
+}
 
-<cffunction name="applyBalancePayment" access="public" returntype="boolean" output="false"
-		hint="Records what's left as paid: online (a verified webhook) or in person (the owner). Returns true when there was something owing.">
-	<cfargument name="bookingId" type="numeric" required="true">
-	<cfargument name="amount" required="false" default="0" hint="0 = whatever is still owed.">
-	<cfset var entity = entityLoadByPK("Booking", javacast("int", arguments.bookingId))>
-	<cfset var owed = 0>
-	<cfset var paid = 0>
-	<cfif isNull(entity) or valueOrEmpty(entity.getBlogRef()) neq application.BlogDbObj.getBlogId()>
-		<cfreturn false>
-	</cfif>
-	<cfset owed = val(valueOrEmpty(entity.getBalanceDue()))>
-	<cfif owed lte 0>
-		<cfreturn false>
-	</cfif>
-	<cfset paid = val(arguments.amount) gt 0 ? min(val(arguments.amount), owed) : owed>
-	<cftransaction>
-		<cfset entity.setAmountPaid(javacast("bigdecimal", val(valueOrEmpty(entity.getAmountPaid())) + paid))>
-		<cfset entity.setBalanceDue(javacast("bigdecimal", round((owed - paid) * 100) / 100))>
-		<cfif owed - paid lte 0>
-			<cfset entity.setPaymentStatus("paid")>
-		</cfif>
-		<cfset entity.setDate(now())>
-		<cfset entitySave(entity)>
-	</cftransaction>
-	<cfreturn true>
-</cffunction>
+public boolean function applyBalancePayment(required numeric bookingId, any amount="0" hint="0 = whatever is still owed.") output="false" hint="Records what's left as paid: online (a verified webhook) or in person (the owner). Returns true when there was something owing." {
+	var entity = entityLoadByPK("Booking", javacast("int", arguments.bookingId));
+	var owed = 0;
+	var paid = 0;
+	if (isNull(entity) or valueOrEmpty(entity.getBlogRef()) neq application.BlogDbObj.getBlogId()) {
+		return false;
+	}
+	owed = val(valueOrEmpty(entity.getBalanceDue()));
+	if (owed lte 0) {
+		return false;
+	}
+	paid = val(arguments.amount) gt 0 ? min(val(arguments.amount), owed) : owed;
+	transaction {
+		entity.setAmountPaid(javacast("bigdecimal", val(valueOrEmpty(entity.getAmountPaid())) + paid));
+		entity.setBalanceDue(javacast("bigdecimal", round((owed - paid) * 100) / 100));
+		if (owed - paid lte 0) {
+			entity.setPaymentStatus("paid");
+		}
+		entity.setDate(now());
+		entitySave(entity);
+	}
+	return true;
+}
 
-<cffunction name="getPaymentNote" access="public" returntype="string" output="false"
-		hint="What clients read next to the price: eg. '$25.00 deposit when booking' or 'Paid at the session'. Empty for full online payment and free types.">
-	<cfargument name="bookingType" type="struct" required="true">
-	<cfset var plan = getPaymentPlan(arguments.bookingType, arguments.bookingType.price)>
-	<cfif plan.online and plan.purpose eq "deposit">
-		<cfreturn application.payments.formatMoney(plan.dueNow) & " deposit when booking">
-	</cfif>
-	<cfif arguments.bookingType.price gt 0 and not plan.online>
-		<cfreturn "Paid at the session">
-	</cfif>
-	<cfreturn "">
-</cffunction>
+public string function getPaymentNote(required struct bookingType) output="false" hint="What clients read next to the price: eg. '$25.00 deposit when booking' or 'Paid at the session'. Empty for full online payment and free types." {
+	var plan = getPaymentPlan(arguments.bookingType, arguments.bookingType.price);
+	if (plan.online and plan.purpose eq "deposit") {
+		return application.payments.formatMoney(plan.dueNow) & " deposit when booking";
+	}
+	if (arguments.bookingType.price gt 0 and not plan.online) {
+		return "Paid at the session";
+	}
+	return "";
+}
 
-<cffunction name="confirmPaidBooking" access="public" returntype="struct" output="false"
-		hint="Called for a verified payment webhook: confirms a held booking (or sends it for approval). Returns { changed, status }. A booking that isn't held is left alone, so a repeated webhook does nothing.">
-	<cfargument name="bookingId" type="numeric" required="true">
-	<cfargument name="amountPaid" required="true">
-	<cfset var result = { changed: false, status: "" }>
-	<cfset var entity = "">
-	<cfset var t = "">
-	<cfset var paid = 0>
-	<cflock name="galaxieBookings_#application.BlogDbObj.getBlogId()#" type="exclusive" timeout="20">
-		<cfset entity = entityLoadByPK("Booking", javacast("int", arguments.bookingId))>
-		<cfif isNull(entity) or valueOrEmpty(entity.getBlogRef()) neq application.BlogDbObj.getBlogId()>
-			<cfreturn result>
-		</cfif>
-		<cfset result.status = valueOrEmpty(entity.getStatus())>
-		<cfif not listFind("held,expired", result.status)>
-			<cfreturn result>
-		</cfif>
-		<cfset t = getBookingType(bookingTypeId = val(entity.getBookingTypeRef()))>
-		<cfset paid = val(arguments.amountPaid)>
-		<cftransaction>
-			<cfset entity.setStatus(not structIsEmpty(t) and t.requiresApproval ? "pending" : "confirmed")>
-			<cfset entity.setPaymentStatus(entity.getPaymentChoice() eq "deposit" ? "depositPaid" : "paid")>
-			<cfset entity.setAmountPaid(javacast("bigdecimal", paid))>
-			<cfset entity.setBalanceDue(javacast("bigdecimal", max(val(valueOrEmpty(entity.getAmountTotal())) - paid, 0)))>
-			<cfset entity.setDate(now())>
-			<cfset entitySave(entity)>
-		</cftransaction>
-		<cfset result.changed = true>
-		<cfset result.status = entity.getStatus()>
-	</cflock>
-	<!--- Admin notifications: a booking held for payment is now booked. --->
-	<cfif result.changed>
-		<cfset tellAdmins(entity, structIsEmpty(t) ? { name: "" } : t)>
-	</cfif>
-	<!--- Paid online: now it counts for its member group (step 7). --->
-	<cfif result.success ?: false>
-		<cftry><cfset syncMemberGroups(getBooking(arguments.bookingId).email)><cfcatch type="any"></cfcatch></cftry>
-	</cfif>
-	<cfreturn result>
-</cffunction>
+public struct function confirmPaidBooking(required numeric bookingId, required amountPaid) output="false" hint="Called for a verified payment webhook: confirms a held booking (or sends it for approval). Returns { changed, status }. A booking that isn't held is left alone, so a repeated webhook does nothing." {
+	var result = { changed: false, status: "" };
+	var entity = "";
+	var t = "";
+	var paid = 0;
+	lock name="galaxieBookings_#application.BlogDbObj.getBlogId()#" type="exclusive" timeout="20" {
+		entity = entityLoadByPK("Booking", javacast("int", arguments.bookingId));
+		if (isNull(entity) or valueOrEmpty(entity.getBlogRef()) neq application.BlogDbObj.getBlogId()) {
+			return result;
+		}
+		result.status = valueOrEmpty(entity.getStatus());
+		if (not listFind("held,expired", result.status)) {
+			return result;
+		}
+		t = getBookingType(bookingTypeId = val(entity.getBookingTypeRef()));
+		paid = val(arguments.amountPaid);
+		transaction {
+			entity.setStatus(not structIsEmpty(t) and t.requiresApproval ? "pending" : "confirmed");
+			entity.setPaymentStatus(entity.getPaymentChoice() eq "deposit" ? "depositPaid" : "paid");
+			entity.setAmountPaid(javacast("bigdecimal", paid));
+			entity.setBalanceDue(javacast("bigdecimal", max(val(valueOrEmpty(entity.getAmountTotal())) - paid, 0)));
+			entity.setDate(now());
+			entitySave(entity);
+		}
+		result.changed = true;
+		result.status = entity.getStatus();
+	}
+	// Admin notifications: a booking held for payment is now booked.
+	if (result.changed) {
+		tellAdmins(entity, structIsEmpty(t) ? { name: "" } : t);
+	}
+	// Paid online: now it counts for its member group (step 7).
+	if (result.success ?: false) {
+		try {syncMemberGroups(getBooking(arguments.bookingId).email);} catch (any cfcatch) {}
+	}
+	return result;
+}
 
-<cffunction name="expireHeldBooking" access="public" returntype="boolean" output="false"
-		hint="Releases a booking that was held for payment (the visitor went back, or the checkout expired). Returns true when it was held.">
-	<cfargument name="bookingId" type="numeric" required="true">
-	<cfset var entity = entityLoadByPK("Booking", javacast("int", arguments.bookingId))>
-	<cfif isNull(entity) or valueOrEmpty(entity.getStatus()) neq "held" or valueOrEmpty(entity.getBlogRef()) neq application.BlogDbObj.getBlogId()>
-		<cfreturn false>
-	</cfif>
-	<cftransaction>
-		<cfset entity.setStatus("expired")>
-		<cfset entity.setPaymentStatus("expired")>
-		<cfset entity.setDate(now())>
-		<cfset entitySave(entity)>
-	</cftransaction>
-	<cfreturn true>
-</cffunction>
+public boolean function expireHeldBooking(required numeric bookingId) output="false" hint="Releases a booking that was held for payment (the visitor went back, or the checkout expired). Returns true when it was held." {
+	var entity = entityLoadByPK("Booking", javacast("int", arguments.bookingId));
+	if (isNull(entity) or valueOrEmpty(entity.getStatus()) neq "held" or valueOrEmpty(entity.getBlogRef()) neq application.BlogDbObj.getBlogId()) {
+		return false;
+	}
+	transaction {
+		entity.setStatus("expired");
+		entity.setPaymentStatus("expired");
+		entity.setDate(now());
+		entitySave(entity);
+	}
+	return true;
+}
 
-<!--- ********************************************************************************************************************
-	Managing bookings (2026-10-14): reading them for the admin list and the visitor's own page, changing their status,
-	moving them, and the emails. The visitor's link ("Cancel or change this booking") is the blog's address with
-	?manageBooking=<ManageToken>; common/js/bookings.js shows their booking there.
-********************************************************************************************************************* --->
+//  ********************************************************************************************************************
+// 	Managing bookings (2026-10-14): reading them for the admin list and the visitor's own page, changing their status,
+// 	moving them, and the emails. The visitor's link ("Cancel or change this booking") is the blog's address with
+// 	?manageBooking=<ManageToken>; common/js/bookings.js shows their booking there.
+// *********************************************************************************************************************
 
-<cffunction name="getBooking" access="public" returntype="struct" output="false"
-		hint="One booking of this blog, by id or by its manage token, with its type, location and intake answers. Empty struct when there is none.">
-	<cfargument name="bookingId" required="false" default="0">
-	<cfargument name="manageToken" type="string" required="false" default="">
-	<cfset var found = []>
-	<cfset var e = "">
-	<cfset var b = {}>
-	<cfset var answers = []>
-	<cfset var webForm = "">
-	<cfset var values = {}>
-	<cfset var field = "">
-	<cfset var submission = "">
-	<cfif isNumeric(arguments.bookingId) and arguments.bookingId gt 0>
-		<cfset found = ormExecuteQuery("FROM Booking WHERE BookingId = :id AND BlogRef = :blogId", { id = javacast("int", arguments.bookingId), blogId = javacast("int", application.BlogDbObj.getBlogId()) })>
-	<cfelseif reFind("^[a-f0-9]{64}$", arguments.manageToken)>
-		<cfset found = ormExecuteQuery("FROM Booking WHERE ManageToken = :token AND BlogRef = :blogId", { token = arguments.manageToken, blogId = javacast("int", application.BlogDbObj.getBlogId()) })>
-	</cfif>
-	<cfif not arrayLen(found)>
-		<cfreturn b>
-	</cfif>
-	<cfset e = found[1]>
-	<cfset b = {
+public struct function getBooking(bookingId="0", string manageToken="") output="false" hint="One booking of this blog, by id or by its manage token, with its type, location and intake answers. Empty struct when there is none." {
+	var found = [];
+	var e = "";
+	var b = {};
+	var answers = [];
+	var webForm = "";
+	var values = {};
+	var field = "";
+	var submission = "";
+	if (isNumeric(arguments.bookingId) and arguments.bookingId gt 0) {
+		found = ormExecuteQuery("FROM Booking WHERE BookingId = :id AND BlogRef = :blogId", { id = javacast("int", arguments.bookingId), blogId = javacast("int", application.BlogDbObj.getBlogId()) });
+	} else if (reFind("^[a-f0-9]{64}$", arguments.manageToken)) {
+		found = ormExecuteQuery("FROM Booking WHERE ManageToken = :token AND BlogRef = :blogId", { token = arguments.manageToken, blogId = javacast("int", application.BlogDbObj.getBlogId()) });
+	}
+	if (not arrayLen(found)) {
+		return b;
+	}
+	e = found[1];
+	b = {
 		bookingId: e.getBookingId(),
 		bookingTypeId: intOr(e.getBookingTypeRef(), 0),
 		locationOptionId: intOr(e.getLocationOptionRef(), 0),
@@ -1143,39 +1049,35 @@
 		bookingType: getBookingType(bookingTypeId = intOr(e.getBookingTypeRef(), 0)),
 		location: application.locations.getLocation(intOr(e.getLocationOptionRef(), 0)),
 		answers: []
-	}>
-	<!--- The intake answers, under their questions, in the form's order. --->
-	<cfif intOr(e.getWebFormSubmissionRef(), 0) gt 0 and not structIsEmpty(b.bookingType) and b.bookingType.webFormId gt 0>
-		<cfset submission = queryExecute("SELECT ValuesJson FROM WebFormSubmission WHERE WebFormSubmissionId = :id", { id = { value = e.getWebFormSubmissionRef(), cfsqltype = "cf_sql_integer" } })>
-		<cfset webForm = application.webForms.getForm(webFormId = b.bookingType.webFormId)>
-		<cfif submission.recordCount and not structIsEmpty(webForm)>
-			<cftry>
-				<cfset values = deserializeJSON(submission.ValuesJson)>
-				<cfcatch type="any"><cfset values = {}></cfcatch>
-			</cftry>
-			<cfloop array="#webForm.fields#" index="field">
-				<cfif isStruct(values) and structKeyExists(values, field.fieldName) and isSimpleValue(values[field.fieldName]) and len(values[field.fieldName])>
-					<cfset arrayAppend(b.answers, { "label": field.label, "value": values[field.fieldName] })>
-				</cfif>
-			</cfloop>
-		</cfif>
-	</cfif>
-	<cfreturn b>
-</cffunction>
+	};
+	// The intake answers, under their questions, in the form's order.
+	if (intOr(e.getWebFormSubmissionRef(), 0) gt 0 and not structIsEmpty(b.bookingType) and b.bookingType.webFormId gt 0) {
+		submission = queryExecute("SELECT ValuesJson FROM WebFormSubmission WHERE WebFormSubmissionId = :id", { id = { value = e.getWebFormSubmissionRef(), cfsqltype = "cf_sql_integer" } });
+		webForm = application.webForms.getForm(webFormId = b.bookingType.webFormId);
+		if (submission.recordCount and not structIsEmpty(webForm)) {
+			try {
+				values = deserializeJSON(submission.ValuesJson);
+			} catch (any cfcatch) {values = {};}
+			for (field in webForm.fields) {
+				if (isStruct(values) and structKeyExists(values, field.fieldName) and isSimpleValue(values[field.fieldName]) and len(values[field.fieldName])) {
+					arrayAppend(b.answers, { "label": field.label, "value": values[field.fieldName] });
+				}
+			}
+		}
+	}
+	return b;
+}
 
-<cffunction name="getBookingsForCalendar" access="public" returntype="array" output="false"
-		hint="The bookings that take up time between two dates, for the admin calendar (2026-10-15): [{ bookingId, startLocal, endLocal, time, name, typeName, locationLabel, status }].">
-	<cfargument name="fromDate" type="string" required="true" hint="yyyy-mm-dd">
-	<cfargument name="toDate" type="string" required="true" hint="yyyy-mm-dd">
-	<cfset var list = []>
-	<cfset var rows = queryExecute("SELECT b.BookingId, b.StartLocal, b.EndLocal, b.Name, b.Status, t.Name AS TypeName, l.Label AS LocationLabel
+public array function getBookingsForCalendar(required string fromDate hint="yyyy-mm-dd", required string toDate hint="yyyy-mm-dd") output="false" hint="The bookings that take up time between two dates, for the admin calendar (2026-10-15): [{ bookingId, startLocal, endLocal, time, name, typeName, locationLabel, status }]." {
+	var list = [];
+	var rows = queryExecute("SELECT b.BookingId, b.StartLocal, b.EndLocal, b.Name, b.Status, t.Name AS TypeName, l.Label AS LocationLabel
 		FROM Booking b LEFT JOIN BookingType t ON t.BookingTypeId = b.BookingTypeRef LEFT JOIN LocationOption l ON l.LocationOptionId = b.LocationOptionRef
 		WHERE b.BlogRef = :blogId AND b.StartLocal >= :fromLocal AND b.StartLocal <= :toLocal AND b.Status IN ('confirmed', 'pending', 'held', 'completed', 'noShow')
 			AND NOT (b.Status = 'held' AND b.HoldExpiresAt < :now)
 		ORDER BY b.StartLocal",
-		{ now = { value = now(), cfsqltype = "cf_sql_timestamp" }, blogId = { value = application.BlogDbObj.getBlogId(), cfsqltype = "cf_sql_integer" }, fromLocal = { value = arguments.fromDate & " 00:00", cfsqltype = "cf_sql_varchar" }, toLocal = { value = arguments.toDate & " 23:59", cfsqltype = "cf_sql_varchar" } })>
-	<cfloop query="rows">
-		<cfset arrayAppend(list, {
+		{ now = { value = now(), cfsqltype = "cf_sql_timestamp" }, blogId = { value = application.BlogDbObj.getBlogId(), cfsqltype = "cf_sql_integer" }, fromLocal = { value = arguments.fromDate & " 00:00", cfsqltype = "cf_sql_varchar" }, toLocal = { value = arguments.toDate & " 23:59", cfsqltype = "cf_sql_varchar" } });
+	cfloop(query="rows") {
+		arrayAppend(list, {
 			"bookingId": rows.BookingId,
 			"startLocal": rows.StartLocal,
 			"endLocal": rows.EndLocal,
@@ -1184,749 +1086,654 @@
 			"typeName": valueOrEmpty(rows.TypeName),
 			"locationLabel": valueOrEmpty(rows.LocationLabel),
 			"status": valueOrEmpty(rows.Status)
-		})>
-	</cfloop>
-	<cfreturn list>
-</cffunction>
+		});
+	}
+	return list;
+}
 
-<cffunction name="getBookingsForList" access="public" returntype="array" output="false"
-		hint="This blog's bookings for the admin list: upcoming (from today, earliest first), past (latest first) or all.">
-	<cfargument name="range" type="string" required="false" default="upcoming">
-	<cfset var list = []>
-	<cfset var today = dateFormat(application.blog.blogNow(), "yyyy-mm-dd") & " 00:00">
-	<cfset var sql = "SELECT b.BookingId, b.StartLocal, b.EndLocal, b.Name, b.Email, b.Phone, b.PartySize, b.Status, b.AmountTotal, b.BalanceDue, t.Name AS TypeName, l.Label AS LocationLabel
+public array function getBookingsForList(string range="upcoming") output="false" hint="This blog's bookings for the admin list: upcoming (from today, earliest first), past (latest first) or all." {
+	var list = [];
+	var today = dateFormat(application.blog.blogNow(), "yyyy-mm-dd") & " 00:00";
+	var sql = "SELECT b.BookingId, b.StartLocal, b.EndLocal, b.Name, b.Email, b.Phone, b.PartySize, b.Status, b.AmountTotal, b.BalanceDue, t.Name AS TypeName, l.Label AS LocationLabel
 		FROM Booking b LEFT JOIN BookingType t ON t.BookingTypeId = b.BookingTypeRef LEFT JOIN LocationOption l ON l.LocationOptionId = b.LocationOptionRef
-		WHERE b.BlogRef = :blogId">
-	<cfset var rows = "">
-	<cfif arguments.range eq "past">
-		<cfset sql = sql & " AND b.StartLocal < :today ORDER BY b.StartLocal DESC">
-	<cfelseif arguments.range eq "all">
-		<cfset sql = sql & " AND (b.StartLocal >= :today OR b.StartLocal < :today) ORDER BY b.StartLocal DESC">
-	<cfelse>
-		<cfset sql = sql & " AND b.StartLocal >= :today ORDER BY b.StartLocal">
-	</cfif>
-	<cfset rows = queryExecute(sql, { blogId = { value = application.BlogDbObj.getBlogId(), cfsqltype = "cf_sql_integer" }, today = { value = today, cfsqltype = "cf_sql_varchar" } })>
-	<cfloop query="rows">
-		<cfset arrayAppend(list, {
+		WHERE b.BlogRef = :blogId";
+	var rows = "";
+	if (arguments.range eq "past") {
+		sql = sql & " AND b.StartLocal < :today ORDER BY b.StartLocal DESC";
+	} else if (arguments.range eq "all") {
+		sql = sql & " AND (b.StartLocal >= :today OR b.StartLocal < :today) ORDER BY b.StartLocal DESC";
+	} else {
+		sql = sql & " AND b.StartLocal >= :today ORDER BY b.StartLocal";
+	}
+	rows = queryExecute(sql, { blogId = { value = application.BlogDbObj.getBlogId(), cfsqltype = "cf_sql_integer" }, today = { value = today, cfsqltype = "cf_sql_varchar" } });
+	cfloop(query="rows") {
+		arrayAppend(list, {
 			bookingId: rows.BookingId, startLocal: rows.StartLocal, endLocal: rows.EndLocal, name: rows.Name, email: rows.Email,
 			phone: valueOrEmpty(rows.Phone), partySize: val(rows.PartySize), status: rows.Status,
 			amountTotal: val(rows.AmountTotal), balanceDue: val(rows.BalanceDue),
 			typeName: valueOrEmpty(rows.TypeName), locationLabel: valueOrEmpty(rows.LocationLabel)
-		})>
-	</cfloop>
-	<cfreturn list>
-</cffunction>
+		});
+	}
+	return list;
+}
 
-<cffunction name="setStatus" access="public" returntype="boolean" output="false"
-		hint="Changes a booking's status: confirmed (approve), cancelled, completed or noShow. A cancelled booking frees its time.">
-	<cfargument name="bookingId" type="numeric" required="true">
-	<cfargument name="status" type="string" required="true">
-	<cfset var found = ormExecuteQuery("FROM Booking WHERE BookingId = :id AND BlogRef = :blogId", { id = javacast("int", arguments.bookingId), blogId = javacast("int", application.BlogDbObj.getBlogId()) })>
-	<cfif not arrayLen(found) or not listFind("confirmed,cancelled,completed,noShow", arguments.status)>
-		<cfreturn false>
-	</cfif>
-	<cftransaction>
-		<cfset found[1].setStatus(arguments.status)>
-		<cfset found[1].setDate(now())>
-		<cfset entitySave(found[1])>
-	</cftransaction>
-	<!--- Approved, cancelled, completed: the member groups it gives follow (step 7). --->
-	<cfset syncMemberGroups(valueOrEmpty(found[1].getEmail()))>
-	<cfreturn true>
-</cffunction>
+public boolean function setStatus(required numeric bookingId, required string status) output="false" hint="Changes a booking's status: confirmed (approve), cancelled, completed or noShow. A cancelled booking frees its time." {
+	var found = ormExecuteQuery("FROM Booking WHERE BookingId = :id AND BlogRef = :blogId", { id = javacast("int", arguments.bookingId), blogId = javacast("int", application.BlogDbObj.getBlogId()) });
+	if (not arrayLen(found) or not listFind("confirmed,cancelled,completed,noShow", arguments.status)) {
+		return false;
+	}
+	transaction {
+		found[1].setStatus(arguments.status);
+		found[1].setDate(now());
+		entitySave(found[1]);
+	}
+	// Approved, cancelled, completed: the member groups it gives follow (step 7).
+	syncMemberGroups(valueOrEmpty(found[1].getEmail()));
+	return true;
+}
 
-<cffunction name="saveNotes" access="public" returntype="boolean" output="false" hint="The owner's private notes on a booking.">
-	<cfargument name="bookingId" type="numeric" required="true">
-	<cfargument name="notes" type="string" required="true">
-	<cfset var found = ormExecuteQuery("FROM Booking WHERE BookingId = :id AND BlogRef = :blogId", { id = javacast("int", arguments.bookingId), blogId = javacast("int", application.BlogDbObj.getBlogId()) })>
-	<cfif not arrayLen(found)>
-		<cfreturn false>
-	</cfif>
-	<cftransaction>
-		<cfset found[1].setNotes(left(trim(replace(arguments.notes, chr(13), "", "all")), 2000))>
-		<cfset entitySave(found[1])>
-	</cftransaction>
-	<cfreturn true>
-</cffunction>
+public boolean function saveNotes(required numeric bookingId, required string notes) output="false" hint="The owner's private notes on a booking." {
+	var found = ormExecuteQuery("FROM Booking WHERE BookingId = :id AND BlogRef = :blogId", { id = javacast("int", arguments.bookingId), blogId = javacast("int", application.BlogDbObj.getBlogId()) });
+	if (not arrayLen(found)) {
+		return false;
+	}
+	transaction {
+		found[1].setNotes(left(trim(replace(arguments.notes, chr(13), "", "all")), 2000));
+		entitySave(found[1]);
+	}
+	return true;
+}
 
-<cffunction name="canChange" access="public" returntype="boolean" output="false"
-		hint="Whether the visitor can still cancel or move a booking: it is confirmed or waiting for approval, and hasn't started.">
-	<cfargument name="booking" type="struct" required="true">
-	<cfreturn listFind("confirmed,pending", arguments.booking.status) and arguments.booking.startLocal gt dateTimeFormat(application.blog.blogNow(), "yyyy-mm-dd HH:nn")>
-</cffunction>
+public boolean function canChange(required struct booking) output="false" hint="Whether the visitor can still cancel or move a booking: it is confirmed or waiting for approval, and hasn't started." {
+	return listFind("confirmed,pending", arguments.booking.status) and arguments.booking.startLocal gt dateTimeFormat(application.blog.blogNow(), "yyyy-mm-dd HH:nn");
+}
 
-<cffunction name="rescheduleBooking" access="public" returntype="struct" output="false"
-		hint="Moves a booking to another free time of the same type and way to meet. The caller holds the bookings lock. Returns { success, message }.">
-	<cfargument name="bookingId" type="numeric" required="true">
-	<cfargument name="startLocal" type="string" required="true">
-	<cfset var result = { success: false, message: "" }>
-	<cfset var b = getBooking(bookingId = arguments.bookingId)>
-	<cfset var slot = "">
-	<cfset var found = "">
-	<cfset var entity = "">
-	<cfset var startMinutes = 0>
-	<cfif structIsEmpty(b) or structIsEmpty(b.bookingType) or not canChange(b)>
-		<cfset result.message = "This booking can't be changed any more.">
-		<cfreturn result>
-	</cfif>
-	<cfif not reFind("^\d{4}-\d{2}-\d{2} ([01]\d|2[0-3]):[0-5]\d$", arguments.startLocal)>
-		<cfset result.message = "Please choose a time again.">
-		<cfreturn result>
-	</cfif>
-	<cfloop array="#getSlots(b.bookingType, b.locationOptionId, left(arguments.startLocal, 10), left(arguments.startLocal, 10), b.bookingId)#" index="slot">
-		<cfif slot.local eq arguments.startLocal><cfset found = slot><cfbreak></cfif>
-	</cfloop>
-	<cfif not isStruct(found) or found.spotsLeft lt b.partySize>
-		<cfset result.message = "Sorry, that time was just taken. Please choose another.">
-		<cfreturn result>
-	</cfif>
-	<cfset startMinutes = timeToMinutes(right(arguments.startLocal, 5))>
-	<cftransaction>
-		<cfset entity = entityLoadByPK("Booking", b.bookingId)>
-		<cfset entity.setStartLocal(arguments.startLocal)>
-		<cfset entity.setEndLocal(left(arguments.startLocal, 10) & " " & minutesToTime(min(startMinutes + b.bookingType.durationMinutes, 1439)))>
-		<cfset entity.setStartUtc(found.utc)>
-		<cfset entity.setTimeZone(application.blog.getBlogTimeZoneId())>
-		<cfset entity.setReminderSent(false)>
-		<cfset entity.setDate(now())>
-		<cfset entitySave(entity)>
-	</cftransaction>
-	<cfset result.success = true>
-	<!--- Moved: access that runs to its end moves with it (step 7). --->
-	<cfif result.success ?: false>
-		<cftry><cfset syncMemberGroups(getBooking(arguments.bookingId).email)><cfcatch type="any"></cfcatch></cftry>
-	</cfif>
-	<cfreturn result>
-</cffunction>
+public struct function rescheduleBooking(required numeric bookingId, required string startLocal) output="false" hint="Moves a booking to another free time of the same type and way to meet. The caller holds the bookings lock. Returns { success, message }." {
+	var result = { success: false, message: "" };
+	var b = getBooking(bookingId = arguments.bookingId);
+	var slot = "";
+	var found = "";
+	var entity = "";
+	var startMinutes = 0;
+	if (structIsEmpty(b) or structIsEmpty(b.bookingType) or not canChange(b)) {
+		result.message = "This booking can't be changed any more.";
+		return result;
+	}
+	if (not reFind("^\d{4}-\d{2}-\d{2} ([01]\d|2[0-3]):[0-5]\d$", arguments.startLocal)) {
+		result.message = "Please choose a time again.";
+		return result;
+	}
+	for (slot in getSlots(b.bookingType, b.locationOptionId, left(arguments.startLocal, 10), left(arguments.startLocal, 10), b.bookingId)) {
+		if (slot.local eq arguments.startLocal) {found = slot;break;}
+	}
+	if (not isStruct(found) or found.spotsLeft lt b.partySize) {
+		result.message = "Sorry, that time was just taken. Please choose another.";
+		return result;
+	}
+	startMinutes = timeToMinutes(right(arguments.startLocal, 5));
+	transaction {
+		entity = entityLoadByPK("Booking", b.bookingId);
+		entity.setStartLocal(arguments.startLocal);
+		entity.setEndLocal(left(arguments.startLocal, 10) & " " & minutesToTime(min(startMinutes + b.bookingType.durationMinutes, 1439)));
+		entity.setStartUtc(found.utc);
+		entity.setTimeZone(application.blog.getBlogTimeZoneId());
+		entity.setReminderSent(false);
+		entity.setDate(now());
+		entitySave(entity);
+	}
+	result.success = true;
+	// Moved: access that runs to its end moves with it (step 7).
+	if (result.success ?: false) {
+		try {syncMemberGroups(getBooking(arguments.bookingId).email);} catch (any cfcatch) {}
+	}
+	return result;
+}
 
-<!--- ********************************************************************************************************************
-	Emails (2026-10-14). The visitor sees times in their own time zone (the one they booked in), the owner in the blog's.
-********************************************************************************************************************* --->
+//  ********************************************************************************************************************
+// 	Emails (2026-10-14). The visitor sees times in their own time zone (the one they booked in), the owner in the blog's.
+// *********************************************************************************************************************
 
-<cffunction name="sendBookingEmails" access="public" returntype="void" output="false"
-		hint="Sends the emails for something that happened to a booking. event: booked, approved, cancelledByVisitor, cancelledByOwner, rescheduled or reminder. Mail errors are logged, never shown to the visitor.">
-	<cfargument name="bookingId" type="numeric" required="true">
-	<cfargument name="event" type="string" required="true">
-	<cfargument name="ownerMessage" type="string" required="false" default="" hint="A note from the owner to the visitor, eg. why it was cancelled.">
-	<cfset var b = getBooking(bookingId = arguments.bookingId)>
-	<cfset var ownerAddress = application.BlogDbObj.getBlogEmail()>
-	<cfset var blogTitle = application.BlogDbObj.getBlogTitle()>
-	<cfset var typeName = "">
-	<cfset var visitorSubject = "">
-	<cfset var visitorIntro = "">
-	<cfset var ownerSubject = "">
-	<cfset var ownerIntro = "">
-	<cfset var showManageLink = false>
-	<!--- A calendar (.ics) file (2026-10-15): "add", "cancel" or none, for each side. --->
-	<cfset var visitorCalendar = "">
-	<cfset var ownerCalendar = "">
-	<cfif structIsEmpty(b)>
-		<cfreturn>
-	</cfif>
-	<cfset typeName = structIsEmpty(b.bookingType) ? "Booking" : b.bookingType.name>
-	<cfswitch expression="#arguments.event#">
-		<cfcase value="booked">
-			<cfif b.status eq "pending">
-				<cfset visitorSubject = "Booking request received: " & typeName>
-				<cfset visitorIntro = "Thank you - your request is in, and the time is held for you. You'll get another email once it's confirmed.">
-				<cfset ownerSubject = "Booking request to approve: " & typeName & " with " & b.name>
-				<cfset ownerIntro = "A new booking is waiting for your approval. Approve or cancel it under Bookings in the admin site.">
-			<cfelse>
-				<cfset visitorSubject = "Booking confirmed: " & typeName>
-				<cfset visitorIntro = "You're booked. Here are the details.">
-				<cfset ownerSubject = "New booking: " & typeName & " with " & b.name>
-				<cfset ownerIntro = "You have a new booking.">
-			</cfif>
-			<cfset showManageLink = true>
-			<cfset visitorCalendar = "add">
-			<cfset ownerCalendar = "add">
-		</cfcase>
-		<cfcase value="approved">
-			<cfset visitorSubject = "Booking confirmed: " & typeName>
-			<cfset visitorIntro = "Good news - your booking is confirmed.">
-			<cfset showManageLink = true>
-			<cfset visitorCalendar = "add">
-		</cfcase>
-		<cfcase value="cancelledByVisitor">
-			<cfset visitorSubject = "Booking cancelled: " & typeName>
-			<cfset visitorIntro = "Your booking is cancelled. You're welcome to book another time.">
-			<cfset ownerSubject = "Booking cancelled: " & typeName & " with " & b.name>
-			<cfset ownerIntro = b.name & " cancelled this booking. The time is free again.">
-			<cfset visitorCalendar = "cancel">
-			<cfset ownerCalendar = "cancel">
-		</cfcase>
-		<cfcase value="cancelledByOwner">
-			<cfset visitorSubject = "Booking cancelled: " & typeName>
-			<cfset visitorIntro = "Unfortunately this booking has been cancelled.">
-			<cfset visitorCalendar = "cancel">
-		</cfcase>
-		<cfcase value="rescheduled">
-			<cfset visitorSubject = "Booking moved: " & typeName>
-			<cfset visitorIntro = "Your booking has been moved to the new time below.">
-			<cfset ownerSubject = "Booking moved: " & typeName & " with " & b.name>
-			<cfset ownerIntro = b.name & " moved this booking to the time below.">
-			<cfset showManageLink = true>
-			<cfset visitorCalendar = "add">
-			<cfset ownerCalendar = "add">
-		</cfcase>
-		<cfcase value="balancePaid">
-			<cfset visitorSubject = "Paid in full: " & typeName>
-			<cfset visitorIntro = "Thank you - your booking is now paid in full.">
-			<cfset ownerSubject = "Paid in full: " & typeName & " with " & b.name>
-			<cfset ownerIntro = b.name & " paid the rest online.">
-			<cfset showManageLink = true>
-		</cfcase>
-		<cfcase value="reminder">
-			<cfset visitorSubject = "Reminder: " & typeName>
-			<cfset visitorIntro = "A reminder of your booking.">
-			<cfset showManageLink = true>
-		</cfcase>
-		<cfdefaultcase>
-			<cfreturn>
-		</cfdefaultcase>
-	</cfswitch>
-	<!--- Each email on its own, so a problem with the visitor's address never stops the owner hearing about the booking. --->
-	<cftry>
-		<cfif len(visitorSubject) and isValid("email", b.email)>
-			<!--- New and approved bookings invite them to create an account (Members.cfc invitationHtml, 2026-10-17). --->
-			<cfset sendOneEmail(b.email, visitorSubject & " - " & blogTitle, visitorSubject, visitorIntro, bookingDetailsHtml(b, false, arguments.ownerMessage) & (showManageLink and canPayBalanceOnline(b) ? '<p style="clear: both;"><a href="' & encodeForHtmlAttribute(getPayBalanceUrl(b)) & '">Pay the rest online (' & encodeForHtml(application.payments.formatMoney(b.balanceDue, b.currency)) & ')</a></p>' : "") & (listFind("booked,approved", arguments.event) and structKeyExists(application, "members") ? application.members.invitationHtml(b.email) : ""), showManageLink ? getManageUrl(b) : "", false, len(visitorCalendar) ? buildIcs(b, false, visitorCalendar eq "cancel") : "")>
-		</cfif>
-		<cfcatch type="any">
-			<cflog file="galaxieBlogErrors" type="error" text="Booking #arguments.bookingId# (#arguments.event#): the email to the visitor could not be sent: #cfcatch.message#">
-		</cfcatch>
-	</cftry>
-	<cftry>
-		<cfif len(ownerSubject) and isValid("email", ownerAddress)>
-			<cfset sendOneEmail(ownerAddress, ownerSubject, ownerSubject, ownerIntro, bookingDetailsHtml(b, true, ""), "", true, len(ownerCalendar) ? buildIcs(b, true, ownerCalendar eq "cancel") : "")>
-		</cfif>
-		<cfcatch type="any">
-			<cflog file="galaxieBlogErrors" type="error" text="Booking #arguments.bookingId# (#arguments.event#): the email to the owner could not be sent: #cfcatch.message#">
-		</cfcatch>
-	</cftry>
-</cffunction>
+public void function sendBookingEmails(required numeric bookingId, required string event, string ownerMessage="" hint="A note from the owner to the visitor, eg. why it was cancelled.") output="false" hint="Sends the emails for something that happened to a booking. event: booked, approved, cancelledByVisitor, cancelledByOwner, rescheduled or reminder. Mail errors are logged, never shown to the visitor." {
+	var b = getBooking(bookingId = arguments.bookingId);
+	var ownerAddress = application.BlogDbObj.getBlogEmail();
+	var blogTitle = application.BlogDbObj.getBlogTitle();
+	var typeName = "";
+	var visitorSubject = "";
+	var visitorIntro = "";
+	var ownerSubject = "";
+	var ownerIntro = "";
+	var showManageLink = false;
+	// A calendar (.ics) file (2026-10-15): "add", "cancel" or none, for each side.
+	var visitorCalendar = "";
+	var ownerCalendar = "";
+	if (structIsEmpty(b)) {
+		return;
+	}
+	typeName = structIsEmpty(b.bookingType) ? "Booking" : b.bookingType.name;
+	switch (arguments.event) {
+		case "booked":
+			if (b.status eq "pending") {
+				visitorSubject = "Booking request received: " & typeName;
+				visitorIntro = "Thank you - your request is in, and the time is held for you. You'll get another email once it's confirmed.";
+				ownerSubject = "Booking request to approve: " & typeName & " with " & b.name;
+				ownerIntro = "A new booking is waiting for your approval. Approve or cancel it under Bookings in the admin site.";
+			} else {
+				visitorSubject = "Booking confirmed: " & typeName;
+				visitorIntro = "You're booked. Here are the details.";
+				ownerSubject = "New booking: " & typeName & " with " & b.name;
+				ownerIntro = "You have a new booking.";
+			}
+			showManageLink = true;
+			visitorCalendar = "add";
+			ownerCalendar = "add";
+		break;
+		case "approved":
+			visitorSubject = "Booking confirmed: " & typeName;
+			visitorIntro = "Good news - your booking is confirmed.";
+			showManageLink = true;
+			visitorCalendar = "add";
+		break;
+		case "cancelledByVisitor":
+			visitorSubject = "Booking cancelled: " & typeName;
+			visitorIntro = "Your booking is cancelled. You're welcome to book another time.";
+			ownerSubject = "Booking cancelled: " & typeName & " with " & b.name;
+			ownerIntro = b.name & " cancelled this booking. The time is free again.";
+			visitorCalendar = "cancel";
+			ownerCalendar = "cancel";
+		break;
+		case "cancelledByOwner":
+			visitorSubject = "Booking cancelled: " & typeName;
+			visitorIntro = "Unfortunately this booking has been cancelled.";
+			visitorCalendar = "cancel";
+		break;
+		case "rescheduled":
+			visitorSubject = "Booking moved: " & typeName;
+			visitorIntro = "Your booking has been moved to the new time below.";
+			ownerSubject = "Booking moved: " & typeName & " with " & b.name;
+			ownerIntro = b.name & " moved this booking to the time below.";
+			showManageLink = true;
+			visitorCalendar = "add";
+			ownerCalendar = "add";
+		break;
+		case "balancePaid":
+			visitorSubject = "Paid in full: " & typeName;
+			visitorIntro = "Thank you - your booking is now paid in full.";
+			ownerSubject = "Paid in full: " & typeName & " with " & b.name;
+			ownerIntro = b.name & " paid the rest online.";
+			showManageLink = true;
+		break;
+		case "reminder":
+			visitorSubject = "Reminder: " & typeName;
+			visitorIntro = "A reminder of your booking.";
+			showManageLink = true;
+		break;
+		default:
+			return;
+	}
+	// Each email on its own, so a problem with the visitor's address never stops the owner hearing about the booking.
+	try {
+		if (len(visitorSubject) and isValid("email", b.email)) {
+			// New and approved bookings invite them to create an account (Members.cfc invitationHtml, 2026-10-17).
+			sendOneEmail(b.email, visitorSubject & " - " & blogTitle, visitorSubject, visitorIntro, bookingDetailsHtml(b, false, arguments.ownerMessage) & (showManageLink and canPayBalanceOnline(b) ? '<p style="clear: both;"><a href="' & encodeForHtmlAttribute(getPayBalanceUrl(b)) & '">Pay the rest online (' & encodeForHtml(application.payments.formatMoney(b.balanceDue, b.currency)) & ')</a></p>' : "") & (listFind("booked,approved", arguments.event) and structKeyExists(application, "members") ? application.members.invitationHtml(b.email) : ""), showManageLink ? getManageUrl(b) : "", false, len(visitorCalendar) ? buildIcs(b, false, visitorCalendar eq "cancel") : "");
+		}
+	} catch (any cfcatch) {
+		cflog(file="galaxieBlogErrors", type="error", text="Booking #arguments.bookingId# (#arguments.event#): the email to the visitor could not be sent: #cfcatch.message#");
+	}
+	try {
+		if (len(ownerSubject) and isValid("email", ownerAddress)) {
+			sendOneEmail(ownerAddress, ownerSubject, ownerSubject, ownerIntro, bookingDetailsHtml(b, true, ""), "", true, len(ownerCalendar) ? buildIcs(b, true, ownerCalendar eq "cancel") : "");
+		}
+	} catch (any cfcatch) {
+		cflog(file="galaxieBlogErrors", type="error", text="Booking #arguments.bookingId# (#arguments.event#): the email to the owner could not be sent: #cfcatch.message#");
+	}
+}
 
-<cffunction name="sendOneEmail" access="private" returntype="void" output="false">
-	<cfargument name="to" type="string" required="true">
-	<cfargument name="subject" type="string" required="true">
-	<cfargument name="title" type="string" required="true">
-	<cfargument name="intro" type="string" required="true">
-	<cfargument name="detailsHtml" type="string" required="true">
-	<cfargument name="manageUrl" type="string" required="true">
-	<cfargument name="toOwner" type="boolean" required="true">
-	<cfargument name="icsContent" type="string" required="false" default="">
-	<cfset var renderer = createObject("component", application.rendererComponentPath)>
-	<cfset var utils = createObject("component", application.utilsComponentPath)>
-	<cfset var emailBody = renderer.renderEmail(
+private void function sendOneEmail(required string to, required string subject, required string title, required string intro, required string detailsHtml, required string manageUrl, required boolean toOwner, string icsContent="") output="false" {
+	var renderer = createObject("component", application.rendererComponentPath);
+	var utils = createObject("component", application.utilsComponentPath);
+	var emailBody = renderer.renderEmail(
 		email = arguments.to,
 		emailTitle = arguments.title,
 		emailDesc = arguments.intro,
 		emailBody = arguments.detailsHtml,
 		callToActionText = len(arguments.manageUrl) ? "Cancel or change this booking" : "",
 		callToActionLink = arguments.manageUrl
-	)>
-	<!--- Not copied to the blog's CC address: a visitor's email is theirs, and the owner gets their own notice. --->
-	<cfset utils.mail(to = arguments.to, subject = arguments.subject, body = emailBody, cc = "", attachmentName = len(arguments.icsContent) ? "booking.ics" : "", attachmentContent = arguments.icsContent, attachmentType = "text/calendar; charset=utf-8")>
-</cffunction>
+	);
+	// Not copied to the blog's CC address: a visitor's email is theirs, and the owner gets their own notice.
+	utils.mail(to = arguments.to, subject = arguments.subject, body = emailBody, cc = "", attachmentName = len(arguments.icsContent) ? "booking.ics" : "", attachmentContent = arguments.icsContent, attachmentType = "text/calendar; charset=utf-8");
+}
 
-<cffunction name="buildIcs" access="public" returntype="string" output="false"
-		hint="A booking as an iCalendar (.ics) file (2026-10-15). The UID stays the same for the booking, and SEQUENCE grows each time, so a moved or cancelled booking updates the calendar entry already there instead of adding another.">
-	<cfargument name="booking" type="struct" required="true">
-	<cfargument name="forOwner" type="boolean" required="false" default="false">
-	<cfargument name="cancelled" type="boolean" required="false" default="false">
-	<cfset var event = buildIcsEvent(arguments.booking, arguments.forOwner, arguments.cancelled)>
-	<cfif not arrayLen(event)>
-		<cfreturn "">
-	</cfif>
-	<cfreturn icsCalendar(event, "")>
-</cffunction>
+public string function buildIcs(required struct booking, boolean forOwner="false", boolean cancelled="false") output="false" hint="A booking as an iCalendar (.ics) file (2026-10-15). The UID stays the same for the booking, and SEQUENCE grows each time, so a moved or cancelled booking updates the calendar entry already there instead of adding another." {
+	var event = buildIcsEvent(arguments.booking, arguments.forOwner, arguments.cancelled);
+	if (not arrayLen(event)) {
+		return "";
+	}
+	return icsCalendar(event, "");
+}
 
-<cffunction name="icsCalendar" access="private" returntype="string" output="false" hint="VEVENT lines wrapped in a VCALENDAR, folded, with CRLF line ends.">
-	<cfargument name="eventLines" type="array" required="true">
-	<cfargument name="calendarName" type="string" required="true">
-	<cfset var CRLF = chr(13) & chr(10)>
-	<cfset var lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Galaxie Blog//Bookings//EN", "CALSCALE:GREGORIAN", "METHOD:PUBLISH"]>
-	<cfset var line = "">
-	<cfset var result = "">
-	<cfif len(arguments.calendarName)>
-		<cfset arrayAppend(lines, "X-WR-CALNAME:" & icsText(arguments.calendarName))>
-		<!--- Ask calendar apps to check again every hour (many check less often anyway). --->
-		<cfset arrayAppend(lines, "REFRESH-INTERVAL;VALUE=DURATION:PT1H")>
-		<cfset arrayAppend(lines, "X-PUBLISHED-TTL:PT1H")>
-	</cfif>
-	<cfloop array="#arguments.eventLines#" index="line"><cfset arrayAppend(lines, line)></cfloop>
-	<cfset arrayAppend(lines, "END:VCALENDAR")>
-	<cfloop array="#lines#" index="line">
-		<cfset result = result & icsFold(line) & CRLF>
-	</cfloop>
-	<cfreturn result>
-</cffunction>
+private string function icsCalendar(required array eventLines, required string calendarName) output="false" hint="VEVENT lines wrapped in a VCALENDAR, folded, with CRLF line ends." {
+	var CRLF = chr(13) & chr(10);
+	var lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Galaxie Blog//Bookings//EN", "CALSCALE:GREGORIAN", "METHOD:PUBLISH"];
+	var line = "";
+	var result = "";
+	if (len(arguments.calendarName)) {
+		arrayAppend(lines, "X-WR-CALNAME:" & icsText(arguments.calendarName));
+		// Ask calendar apps to check again every hour (many check less often anyway).
+		arrayAppend(lines, "REFRESH-INTERVAL;VALUE=DURATION:PT1H");
+		arrayAppend(lines, "X-PUBLISHED-TTL:PT1H");
+	}
+	for (line in arguments.eventLines) {arrayAppend(lines, line);}
+	arrayAppend(lines, "END:VCALENDAR");
+	for (line in lines) {
+		result = result & icsFold(line) & CRLF;
+	}
+	return result;
+}
 
-<!--- ********************************************************************************************************************
-	The private bookings feed (2026-10-15): a secret calendar address the owner subscribes to in Google Calendar, Outlook or
-	Apple Calendar (common/services/bookingsFeed.cfm?key=...). The key is kept in blog.ini.cfm ([bookings] feedKey); making a
-	new one stops the old address working.
-********************************************************************************************************************* --->
+//  ********************************************************************************************************************
+// 	The private bookings feed (2026-10-15): a secret calendar address the owner subscribes to in Google Calendar, Outlook or
+// 	Apple Calendar (common/services/bookingsFeed.cfm?key=...). The key is kept in blog.ini.cfm ([bookings] feedKey); making a
+// 	new one stops the old address working.
+// *********************************************************************************************************************
 
-<cffunction name="getFeedKey" access="public" returntype="string" output="false" hint="The feed's secret key, made on first use.">
-	<cfset var key = getProfileString(application.blogIniPath, "bookings", "feedKey")>
-	<cfif not reFind("^[a-f0-9]{64}$", key)>
-		<cfset key = newFeedKey()>
-	</cfif>
-	<cfreturn key>
-</cffunction>
+public string function getFeedKey() output="false" hint="The feed's secret key, made on first use." {
+	var key = getProfileString(application.blogIniPath, "bookings", "feedKey");
+	if (not reFind("^[a-f0-9]{64}$", key)) {
+		key = newFeedKey();
+	}
+	return key;
+}
 
-<cffunction name="newFeedKey" access="public" returntype="string" output="false" hint="Makes a new secret key; the old feed address stops working.">
-	<cfset var key = lCase(hash(createUUID() & rand("SHA1PRNG") & getTickCount(), "SHA-256"))>
-	<cfset setProfileString(application.blogIniPath, "bookings", "feedKey", key)>
-	<cfif getProfileString(application.blogIniPath, "bookings", "feedKey") neq key>
-		<cfthrow message="The feed address couldn't be saved: blog.ini.cfm can't be written.">
-	</cfif>
-	<cfreturn key>
-</cffunction>
+public string function newFeedKey() output="false" hint="Makes a new secret key; the old feed address stops working." {
+	var key = lCase(hash(createUUID() & rand("SHA1PRNG") & getTickCount(), "SHA-256"));
+	setProfileString(application.blogIniPath, "bookings", "feedKey", key);
+	if (getProfileString(application.blogIniPath, "bookings", "feedKey") neq key) {
+		throw(message="The feed address couldn't be saved: blog.ini.cfm can't be written.");
+	}
+	return key;
+}
 
-<cffunction name="getFeedUrl" access="public" returntype="string" output="false">
-	<cfreturn application.blogHostUrl & "/common/services/bookingsFeed.cfm?key=" & getFeedKey()>
-</cffunction>
+public string function getFeedUrl() output="false" {
+	return application.blogHostUrl & "/common/services/bookingsFeed.cfm?key=" & getFeedKey();
+}
 
-<cffunction name="buildFeed" access="public" returntype="string" output="false"
-		hint="The owner's bookings as one calendar: from 30 days ago on, confirmed ones and (as tentative) ones waiting for approval.">
-	<cfset var events = []>
-	<cfset var line = "">
-	<cfset var b = "">
-	<cfset var since = dateFormat(dateAdd("d", -30, application.blog.blogNow()), "yyyy-mm-dd") & " 00:00">
-	<cfset var rows = queryExecute("SELECT BookingId FROM Booking WHERE BlogRef = :blogId AND StartLocal >= :since AND Status IN ('confirmed', 'pending', 'completed', 'noShow') ORDER BY StartLocal",
-		{ blogId = { value = application.BlogDbObj.getBlogId(), cfsqltype = "cf_sql_integer" }, since = { value = since, cfsqltype = "cf_sql_varchar" } })>
-	<cfloop query="rows">
-		<cfset b = getBooking(bookingId = rows.BookingId)>
-		<cfif not structIsEmpty(b)>
-			<cfloop array="#buildIcsEvent(b, true, false)#" index="line"><cfset arrayAppend(events, line)></cfloop>
-		</cfif>
-	</cfloop>
-	<cfreturn icsCalendar(events, "Bookings - " & application.BlogDbObj.getBlogTitle())>
-</cffunction>
+public string function buildFeed() output="false" hint="The owner's bookings as one calendar: from 30 days ago on, confirmed ones and (as tentative) ones waiting for approval." {
+	var events = [];
+	var line = "";
+	var b = "";
+	var since = dateFormat(dateAdd("d", -30, application.blog.blogNow()), "yyyy-mm-dd") & " 00:00";
+	var rows = queryExecute("SELECT BookingId FROM Booking WHERE BlogRef = :blogId AND StartLocal >= :since AND Status IN ('confirmed', 'pending', 'completed', 'noShow') ORDER BY StartLocal",
+		{ blogId = { value = application.BlogDbObj.getBlogId(), cfsqltype = "cf_sql_integer" }, since = { value = since, cfsqltype = "cf_sql_varchar" } });
+	cfloop(query="rows") {
+		b = getBooking(bookingId = rows.BookingId);
+		if (not structIsEmpty(b)) {
+			for (line in buildIcsEvent(b, true, false)) {arrayAppend(events, line);}
+		}
+	}
+	return icsCalendar(events, "Bookings - " & application.BlogDbObj.getBlogTitle());
+}
 
-<cffunction name="buildIcsEvent" access="public" returntype="array" output="false"
-		hint="One booking as iCalendar VEVENT lines (2026-10-15), for an email's .ics file or the bookings feed. The UID stays the same for the booking, and SEQUENCE grows each time, so a moved or cancelled booking updates the calendar entry already there instead of adding another.">
-	<cfargument name="booking" type="struct" required="true">
-	<cfargument name="forOwner" type="boolean" required="false" default="false">
-	<cfargument name="cancelled" type="boolean" required="false" default="false">
-	<cfset var b = arguments.booking>
-	<cfset var utcFormat = createObject("java", "java.time.format.DateTimeFormatter").ofPattern("yyyyMMdd'T'HHmmss'Z'").withZone(createObject("java", "java.time.ZoneOffset").UTC)>
-	<cfset var startInstant = "">
-	<cfset var minutes = structIsEmpty(b.bookingType) ? 60 : b.bookingType.durationMinutes>
-	<cfset var typeName = structIsEmpty(b.bookingType) ? "Booking" : b.bookingType.name>
-	<cfset var place = "">
-	<cfset var details = []>
-	<cfset var lines = []>
-	<cftry>
-		<cfset startInstant = createObject("java", "java.time.Instant").parse(b.startUtc)>
-		<cfcatch type="any"><cfreturn []></cfcatch>
-	</cftry>
-	<cfif not structIsEmpty(b.location)>
-		<cfif b.location.kind eq "online">
-			<cfset place = b.location.onlineLinkMode eq "fixed" and len(b.location.onlineUrl) ? b.location.onlineUrl : b.location.label>
-		<cfelseif b.location.kind eq "phone">
-			<cfset place = b.location.label & (b.location.phoneDirection eq "youCall" and len(b.location.phoneNumber) ? " - " & b.location.phoneNumber : "")>
-		<cfelse>
-			<cfset place = trim(b.location.venueName & (len(b.location.venueName) and len(b.location.address) ? ", " : "") & reReplace(b.location.address, "[\r\n]+", ", ", "all"))>
-			<cfif not len(place)><cfset place = b.location.label></cfif>
-		</cfif>
-		<cfif len(b.location.instructions)><cfset arrayAppend(details, b.location.instructions)></cfif>
-	</cfif>
-	<cfif arguments.forOwner>
-		<cfset arrayAppend(details, "Client: " & b.name & " <" & b.email & ">" & (len(b.phone) ? ", " & b.phone : ""))>
-		<cfif b.partySize gt 1><cfset arrayAppend(details, "People: " & b.partySize)></cfif>
-	<cfelse>
-		<cfset arrayAppend(details, "Cancel or change this booking: " & getManageUrl(b))>
-	</cfif>
-	<cfset arrayAppend(lines, "BEGIN:VEVENT")>
-	<cfset arrayAppend(lines, "UID:booking-" & b.bookingId & "-" & application.BlogDbObj.getBlogId() & "@" & reReplace(application.blogHostUrl, "^https?://([^/:]+).*$", "\1"))>
-	<!--- Seconds since 2020 always grow, so each email's copy replaces the one before. --->
-	<cfset arrayAppend(lines, "SEQUENCE:" & int(dateDiff("s", createDateTime(2020, 1, 1, 0, 0, 0), now())))>
-	<cfset arrayAppend(lines, "DTSTAMP:" & utcFormat.format(createObject("java", "java.time.Instant").now()))>
-	<cfset arrayAppend(lines, "DTSTART:" & utcFormat.format(startInstant))>
-	<cfset arrayAppend(lines, "DTEND:" & utcFormat.format(startInstant.plusSeconds(javacast("long", minutes * 60))))>
-	<cfset arrayAppend(lines, "SUMMARY:" & icsText(arguments.forOwner ? typeName & " - " & b.name : typeName & " - " & application.BlogDbObj.getBlogTitle()))>
-	<cfif len(place)><cfset arrayAppend(lines, "LOCATION:" & icsText(place))></cfif>
-	<cfif arrayLen(details)><cfset arrayAppend(lines, "DESCRIPTION:" & icsText(arrayToList(details, chr(10))))></cfif>
-	<cfset arrayAppend(lines, "STATUS:" & (arguments.cancelled ? "CANCELLED" : (b.status eq "pending" ? "TENTATIVE" : "CONFIRMED")))>
-	<cfset arrayAppend(lines, "END:VEVENT")>
-	<cfreturn lines>
-</cffunction>
+public array function buildIcsEvent(required struct booking, boolean forOwner="false", boolean cancelled="false") output="false" hint="One booking as iCalendar VEVENT lines (2026-10-15), for an email's .ics file or the bookings feed. The UID stays the same for the booking, and SEQUENCE grows each time, so a moved or cancelled booking updates the calendar entry already there instead of adding another." {
+	var b = arguments.booking;
+	var utcFormat = createObject("java", "java.time.format.DateTimeFormatter").ofPattern("yyyyMMdd'T'HHmmss'Z'").withZone(createObject("java", "java.time.ZoneOffset").UTC);
+	var startInstant = "";
+	var minutes = structIsEmpty(b.bookingType) ? 60 : b.bookingType.durationMinutes;
+	var typeName = structIsEmpty(b.bookingType) ? "Booking" : b.bookingType.name;
+	var place = "";
+	var details = [];
+	var lines = [];
+	try {
+		startInstant = createObject("java", "java.time.Instant").parse(b.startUtc);
+	} catch (any cfcatch) {return [];}
+	if (not structIsEmpty(b.location)) {
+		if (b.location.kind eq "online") {
+			place = b.location.onlineLinkMode eq "fixed" and len(b.location.onlineUrl) ? b.location.onlineUrl : b.location.label;
+		} else if (b.location.kind eq "phone") {
+			place = b.location.label & (b.location.phoneDirection eq "youCall" and len(b.location.phoneNumber) ? " - " & b.location.phoneNumber : "");
+		} else {
+			place = trim(b.location.venueName & (len(b.location.venueName) and len(b.location.address) ? ", " : "") & reReplace(b.location.address, "[\r\n]+", ", ", "all"));
+			if (not len(place)) {place = b.location.label;}
+		}
+		if (len(b.location.instructions)) {arrayAppend(details, b.location.instructions);}
+	}
+	if (arguments.forOwner) {
+		arrayAppend(details, "Client: " & b.name & " <" & b.email & ">" & (len(b.phone) ? ", " & b.phone : ""));
+		if (b.partySize gt 1) {arrayAppend(details, "People: " & b.partySize);}
+	} else {
+		arrayAppend(details, "Cancel or change this booking: " & getManageUrl(b));
+	}
+	arrayAppend(lines, "BEGIN:VEVENT");
+	arrayAppend(lines, "UID:booking-" & b.bookingId & "-" & application.BlogDbObj.getBlogId() & "@" & reReplace(application.blogHostUrl, "^https?://([^/:]+).*$", "\1"));
+	// Seconds since 2020 always grow, so each email's copy replaces the one before.
+	arrayAppend(lines, "SEQUENCE:" & int(dateDiff("s", createDateTime(2020, 1, 1, 0, 0, 0), now())));
+	arrayAppend(lines, "DTSTAMP:" & utcFormat.format(createObject("java", "java.time.Instant").now()));
+	arrayAppend(lines, "DTSTART:" & utcFormat.format(startInstant));
+	arrayAppend(lines, "DTEND:" & utcFormat.format(startInstant.plusSeconds(javacast("long", minutes * 60))));
+	arrayAppend(lines, "SUMMARY:" & icsText(arguments.forOwner ? typeName & " - " & b.name : typeName & " - " & application.BlogDbObj.getBlogTitle()));
+	if (len(place)) {arrayAppend(lines, "LOCATION:" & icsText(place));}
+	if (arrayLen(details)) {arrayAppend(lines, "DESCRIPTION:" & icsText(arrayToList(details, chr(10))));}
+	arrayAppend(lines, "STATUS:" & (arguments.cancelled ? "CANCELLED" : (b.status eq "pending" ? "TENTATIVE" : "CONFIRMED")));
+	arrayAppend(lines, "END:VEVENT");
+	return lines;
+}
 
-<cffunction name="icsText" access="private" returntype="string" output="false" hint="Text escaped for an iCalendar value.">
-	<cfargument name="text" type="string" required="true">
-	<cfset var s = replace(arguments.text, "\", "\\", "all")>
-	<cfset s = replace(s, ";", "\;", "all")>
-	<cfset s = replace(s, ",", "\,", "all")>
-	<cfset s = replace(replace(replace(s, chr(13) & chr(10), chr(10), "all"), chr(13), chr(10), "all"), chr(10), "\n", "all")>
-	<cfreturn s>
-</cffunction>
+private string function icsText(required string text) output="false" hint="Text escaped for an iCalendar value." {
+	var s = replace(arguments.text, "\", "\\", "all");
+	s = replace(s, ";", "\;", "all");
+	s = replace(s, ",", "\,", "all");
+	s = replace(replace(replace(s, chr(13) & chr(10), chr(10), "all"), chr(13), chr(10), "all"), chr(10), "\n", "all");
+	return s;
+}
 
-<cffunction name="icsFold" access="private" returntype="string" output="false" hint="An iCalendar line folded at 74 characters (lines continue with a space).">
-	<cfargument name="line" type="string" required="true">
-	<cfset var folded = "">
-	<cfset var rest = arguments.line>
-	<cfloop condition="len(rest) gt 74">
-		<cfset folded = folded & left(rest, 74) & chr(13) & chr(10) & " ">
-		<cfset rest = mid(rest, 75, len(rest))>
-	</cfloop>
-	<cfreturn folded & rest>
-</cffunction>
+private string function icsFold(required string line) output="false" hint="An iCalendar line folded at 74 characters (lines continue with a space)." {
+	var folded = "";
+	var rest = arguments.line;
+	while (len(rest) gt 74) {
+		folded = folded & left(rest, 74) & chr(13) & chr(10) & " ";
+		rest = mid(rest, 75, len(rest));
+	}
+	return folded & rest;
+}
 
-<cffunction name="getManageUrl" access="public" returntype="string" output="false"
-		hint="The visitor's private link to their booking, where they can cancel or move it.">
-	<cfargument name="booking" type="struct" required="true">
-	<cfreturn application.blogHostUrl & "/?manageBooking=" & arguments.booking.manageToken>
-</cffunction>
+public string function getManageUrl(required struct booking) output="false" hint="The visitor's private link to their booking, where they can cancel or move it." {
+	return application.blogHostUrl & "/?manageBooking=" & arguments.booking.manageToken;
+}
 
-<cffunction name="bookingDetailsHtml" access="public" returntype="string" output="false"
-		hint="The details of a booking as HTML for an email or the admin: what, when, where (with the location's details for the visitor), and for the owner the client's details and answers. Every value is encoded here.">
-	<cfargument name="booking" type="struct" required="true">
-	<cfargument name="forOwner" type="boolean" required="true">
-	<cfargument name="message" type="string" required="false" default="">
-	<cfset var b = arguments.booking>
-	<cfset var zone = arguments.forOwner or not len(b.visitorTimeZone) ? b.timeZone : b.visitorTimeZone>
-	<cfset var html = "">
-	<cfset var answer = "">
-	<cfset var statusText = { "pending": "Waiting for approval", "confirmed": "Confirmed", "cancelled": "Cancelled", "completed": "Completed", "noShow": "No-show", "held": "Waiting for payment", "expired": "Not paid - time released" }>
-	<cfif len(trim(arguments.message))>
-		<cfset html = html & "<p>" & encodeLines(arguments.message) & "</p>">
-	</cfif>
-	<cfset html = html & '<table cellpadding="5" cellspacing="5" border="0" align="left">'>
-	<cfset html = html & detailRow("What", structIsEmpty(b.bookingType) ? "Booking" : b.bookingType.name & " (" & b.bookingType.durationMinutes & " minutes)")>
-	<cfset html = html & detailRow("When", formatInZone(b.startUtc, zone))>
-	<cfif arguments.forOwner and len(b.visitorTimeZone) and b.visitorTimeZone neq b.timeZone>
-		<cfset html = html & detailRow("Their time", formatInZone(b.startUtc, b.visitorTimeZone))>
-	</cfif>
-	<cfset html = html & detailRow("Where", structIsEmpty(b.location) ? "" : b.location.label)>
-	<cfif b.partySize gt 1><cfset html = html & detailRow("People", b.partySize)></cfif>
-	<cfif b.amountTotal gt 0><cfset html = html & detailRow("Price", application.payments.formatMoney(b.amountTotal, b.currency))></cfif>
-	<cfif b.amountPaid gt 0>
-		<cfset html = html & detailRow("Paid", application.payments.formatMoney(b.amountPaid, b.currency))>
-		<cfif b.balanceDue gt 0 and not listFind("cancelled,expired", b.status)><cfset html = html & detailRow("Still to pay", application.payments.formatMoney(b.balanceDue, b.currency))></cfif>
-		<cfif b.amountRefunded gt 0><cfset html = html & detailRow("Refunded", application.payments.formatMoney(b.amountRefunded, b.currency))></cfif>
-	</cfif>
-	<cfset html = html & detailRow("Status", structKeyExists(statusText, b.status) ? statusText[b.status] : b.status)>
-	<cfif arguments.forOwner>
-		<cfset html = html & detailRow("Name", b.name)>
-		<cfset html = html & detailRow("Email", b.email)>
-		<cfif len(b.phone)><cfset html = html & detailRow("Phone", b.phone)></cfif>
-		<cfloop array="#b.answers#" index="answer">
-			<cfset html = html & detailRow(answer.label, answer.value)>
-		</cfloop>
-	</cfif>
-	<cfset html = html & "</table>">
-	<!--- The visitor gets the details for their way to meet: the address and a map link, the meeting link, or the phone arrangement. --->
-	<cfif not arguments.forOwner and not structIsEmpty(b.location) and listFind("confirmed,pending", b.status)>
-		<cfset html = html & '<div style="clear: both;"></div>' & application.locations.getDetailsHtml(b.location)>
-	</cfif>
-	<cfreturn html>
-</cffunction>
+public string function bookingDetailsHtml(required struct booking, required boolean forOwner, string message="") output="false" hint="The details of a booking as HTML for an email or the admin: what, when, where (with the location's details for the visitor), and for the owner the client's details and answers. Every value is encoded here." {
+	var b = arguments.booking;
+	var zone = arguments.forOwner or not len(b.visitorTimeZone) ? b.timeZone : b.visitorTimeZone;
+	var html = "";
+	var answer = "";
+	var statusText = { "pending": "Waiting for approval", "confirmed": "Confirmed", "cancelled": "Cancelled", "completed": "Completed", "noShow": "No-show", "held": "Waiting for payment", "expired": "Not paid - time released" };
+	if (len(trim(arguments.message))) {
+		html = html & "<p>" & encodeLines(arguments.message) & "</p>";
+	}
+	html = html & '<table cellpadding="5" cellspacing="5" border="0" align="left">';
+	html = html & detailRow("What", structIsEmpty(b.bookingType) ? "Booking" : b.bookingType.name & " (" & b.bookingType.durationMinutes & " minutes)");
+	html = html & detailRow("When", formatInZone(b.startUtc, zone));
+	if (arguments.forOwner and len(b.visitorTimeZone) and b.visitorTimeZone neq b.timeZone) {
+		html = html & detailRow("Their time", formatInZone(b.startUtc, b.visitorTimeZone));
+	}
+	html = html & detailRow("Where", structIsEmpty(b.location) ? "" : b.location.label);
+	if (b.partySize gt 1) {html = html & detailRow("People", b.partySize);}
+	if (b.amountTotal gt 0) {html = html & detailRow("Price", application.payments.formatMoney(b.amountTotal, b.currency));}
+	if (b.amountPaid gt 0) {
+		html = html & detailRow("Paid", application.payments.formatMoney(b.amountPaid, b.currency));
+		if (b.balanceDue gt 0 and not listFind("cancelled,expired", b.status)) {html = html & detailRow("Still to pay", application.payments.formatMoney(b.balanceDue, b.currency));}
+		if (b.amountRefunded gt 0) {html = html & detailRow("Refunded", application.payments.formatMoney(b.amountRefunded, b.currency));}
+	}
+	html = html & detailRow("Status", structKeyExists(statusText, b.status) ? statusText[b.status] : b.status);
+	if (arguments.forOwner) {
+		html = html & detailRow("Name", b.name);
+		html = html & detailRow("Email", b.email);
+		if (len(b.phone)) {html = html & detailRow("Phone", b.phone);}
+		for (answer in b.answers) {
+			html = html & detailRow(answer.label, answer.value);
+		}
+	}
+	html = html & "</table>";
+	// The visitor gets the details for their way to meet: the address and a map link, the meeting link, or the phone arrangement.
+	if (not arguments.forOwner and not structIsEmpty(b.location) and listFind("confirmed,pending", b.status)) {
+		html = html & '<div style="clear: both;"></div>' & application.locations.getDetailsHtml(b.location);
+	}
+	return html;
+}
 
-<cffunction name="detailRow" access="private" returntype="string" output="false">
-	<cfargument name="label" type="string" required="true">
-	<cfargument name="value" type="string" required="true">
-	<cfreturn '<tr><td align="right" valign="top">' & encodeForHtml(arguments.label) & ':</td><td align="left">' & encodeLines(arguments.value) & '</td></tr>'>
-</cffunction>
+private string function detailRow(required string label, required string value) output="false" {
+	return '<tr><td align="right" valign="top">' & encodeForHtml(arguments.label) & ':</td><td align="left">' & encodeLines(arguments.value) & '</td></tr>';
+}
 
-<cffunction name="formatInZone" access="public" returntype="string" output="false"
-		hint="A UTC instant (ISO 8601) as eg. 'Tuesday, October 20, 2026 at 10:00 AM (America/Los_Angeles)'.">
-	<cfargument name="utc" type="string" required="true">
-	<cfargument name="zoneId" type="string" required="true">
-	<cfset var formatter = "">
-	<cftry>
-		<cfset formatter = createObject("java", "java.time.format.DateTimeFormatter").ofPattern("EEEE, MMMM d, yyyy 'at' h:mm a", createObject("java", "java.util.Locale").ENGLISH)>
-		<cfreturn createObject("java", "java.time.Instant").parse(arguments.utc).atZone(createObject("java", "java.time.ZoneId").of(arguments.zoneId)).format(formatter) & " (" & replace(arguments.zoneId, "_", " ", "all") & ")">
-		<cfcatch type="any">
-			<cfreturn arguments.utc>
-		</cfcatch>
-	</cftry>
-</cffunction>
+public string function formatInZone(required string utc, required string zoneId) output="false" hint="A UTC instant (ISO 8601) as eg. 'Tuesday, October 20, 2026 at 10:00 AM (America/Los_Angeles)'." {
+	var formatter = "";
+	try {
+		formatter = createObject("java", "java.time.format.DateTimeFormatter").ofPattern("EEEE, MMMM d, yyyy 'at' h:mm a", createObject("java", "java.util.Locale").ENGLISH);
+		return createObject("java", "java.time.Instant").parse(arguments.utc).atZone(createObject("java", "java.time.ZoneId").of(arguments.zoneId)).format(formatter) & " (" & replace(arguments.zoneId, "_", " ", "all") & ")";
+	} catch (any cfcatch) {
+		return arguments.utc;
+	}
+}
 
-<cffunction name="encodeLines" access="private" returntype="string" output="false"
-		hint="Encodes text for HTML and keeps its line breaks (Adobe ColdFusion's encodeForHtml makes a newline &##xa;, Lucee's leaves it).">
-	<cfargument name="text" type="string" required="true">
-	<cfreturn replace(replaceNoCase(encodeForHtml(replace(arguments.text, chr(13), "", "all")), "&##xa;", chr(10), "all"), chr(10), "<br/>", "all")>
-</cffunction>
+private string function encodeLines(required string text) output="false" hint="Encodes text for HTML and keeps its line breaks (Adobe ColdFusion's encodeForHtml makes a newline &##xa;, Lucee's leaves it)." {
+	return replace(replaceNoCase(encodeForHtml(replace(arguments.text, chr(13), "", "all")), "&##xa;", chr(10), "all"), chr(10), "<br/>", "all");
+}
 
-<!--- ********************************************************************************************************************
-	Reminders (2026-10-14): one recurring task per blog (cfschedule, like scheduled posts) calls
-	/common/services/bookingReminders.cfm every 15 minutes, which sends the reminders that are due.
-********************************************************************************************************************* --->
+//  ********************************************************************************************************************
+// 	Reminders (2026-10-14): one recurring task per blog (cfschedule, like scheduled posts) calls
+// 	/common/services/bookingReminders.cfm every 15 minutes, which sends the reminders that are due.
+// *********************************************************************************************************************
 
-<cffunction name="sendDueReminders" access="public" returntype="numeric" output="false"
-		hint="Emails a reminder for each confirmed booking whose reminder time (its type's ReminderHours before the start) has come and hasn't passed the start. Returns how many were sent.">
-	<cfset var sent = 0>
-	<cfset var nowInstant = createObject("java", "java.time.Instant").now()>
-	<cfset var rows = queryExecute("
+public numeric function sendDueReminders() output="false" hint="Emails a reminder for each confirmed booking whose reminder time (its type's ReminderHours before the start) has come and hasn't passed the start. Returns how many were sent." {
+	var sent = 0;
+	var nowInstant = createObject("java", "java.time.Instant").now();
+	var rows = queryExecute("
 		SELECT b.BookingId, b.StartUtc, t.ReminderHours FROM Booking b INNER JOIN BookingType t ON t.BookingTypeId = b.BookingTypeRef
 		WHERE b.BlogRef = :blogId AND b.Status = 'confirmed' AND (b.ReminderSent IS NULL OR b.ReminderSent = 0) AND t.ReminderHours > 0
-	", { blogId = { value = application.BlogDbObj.getBlogId(), cfsqltype = "cf_sql_integer" } })>
-	<cfset var startInstant = "">
-	<cfset var entity = "">
-	<cfset var stale = queryExecute("SELECT BookingId FROM Booking WHERE BlogRef = :blogId AND Status = 'held' AND HoldExpiresAt < :now", { blogId = { value = application.BlogDbObj.getBlogId(), cfsqltype = "cf_sql_integer" }, now = { value = now(), cfsqltype = "cf_sql_timestamp" } })>
-	<!--- Holds for payment that ran out (2026-10-15). They already stopped counting as taken; this records it. --->
-	<cfloop query="stale">
-		<cfset expireHeldBooking(stale.BookingId)>
-	</cfloop>
-	<cfloop query="rows">
-		<cftry>
-			<cfset startInstant = createObject("java", "java.time.Instant").parse(rows.StartUtc)>
-			<cfif startInstant.isAfter(nowInstant) and not startInstant.minusSeconds(javacast("long", rows.ReminderHours * 3600)).isAfter(nowInstant)>
-				<!--- Marked first, so a slow mail server can't make the next run send it twice. --->
-				<cftransaction>
-					<cfset entity = entityLoadByPK("Booking", rows.BookingId)>
-					<cfset entity.setReminderSent(true)>
-					<cfset entitySave(entity)>
-				</cftransaction>
-				<cfset sendBookingEmails(rows.BookingId, "reminder")>
-				<cfset sent = sent + 1>
-			</cfif>
-			<cfcatch type="any">
-				<cflog file="galaxieBlogErrors" type="error" text="Booking reminder #rows.BookingId#: #cfcatch.message#">
-			</cfcatch>
-		</cftry>
-	</cfloop>
-	<cfreturn sent>
-</cffunction>
+	", { blogId = { value = application.BlogDbObj.getBlogId(), cfsqltype = "cf_sql_integer" } });
+	var startInstant = "";
+	var entity = "";
+	var stale = queryExecute("SELECT BookingId FROM Booking WHERE BlogRef = :blogId AND Status = 'held' AND HoldExpiresAt < :now", { blogId = { value = application.BlogDbObj.getBlogId(), cfsqltype = "cf_sql_integer" }, now = { value = now(), cfsqltype = "cf_sql_timestamp" } });
+	// Holds for payment that ran out (2026-10-15). They already stopped counting as taken; this records it.
+	cfloop(query="stale") {
+		expireHeldBooking(stale.BookingId);
+	}
+	cfloop(query="rows") {
+		try {
+			startInstant = createObject("java", "java.time.Instant").parse(rows.StartUtc);
+			if (startInstant.isAfter(nowInstant) and not startInstant.minusSeconds(javacast("long", rows.ReminderHours * 3600)).isAfter(nowInstant)) {
+				// Marked first, so a slow mail server can't make the next run send it twice.
+				transaction {
+					entity = entityLoadByPK("Booking", rows.BookingId);
+					entity.setReminderSent(true);
+					entitySave(entity);
+				}
+				sendBookingEmails(rows.BookingId, "reminder");
+				sent = sent + 1;
+			}
+		} catch (any cfcatch) {
+			cflog(file="galaxieBlogErrors", type="error", text="Booking reminder #rows.BookingId#: #cfcatch.message#");
+		}
+	}
+	return sent;
+}
 
-<cffunction name="getReminderTaskName" access="public" returntype="string" output="false">
-	<cfreturn "galaxieBookingReminders" & application.BlogDbObj.getBlogId()>
-</cffunction>
+public string function getReminderTaskName() output="false" {
+	return "galaxieBookingReminders" & application.BlogDbObj.getBlogId();
+}
 
-<cffunction name="ensureReminderTask" access="public" returntype="void" output="false"
-		hint="Creates the recurring reminder task if this server doesn't have it yet. Called when booking types are saved and bookings are made; costs one task listing.">
-	<cfset var tasks = "">
-	<cfset var name = getReminderTaskName()>
-	<cftry>
-		<cfschedule action="list" result="tasks">
-		<cfquery name="local.existing" dbtype="query">
-			SELECT Task FROM tasks WHERE Task = <cfqueryparam value="#name#" cfsqltype="cf_sql_varchar">
-		</cfquery>
-		<cfif not local.existing.recordCount>
-			<cfschedule action="update"
-				task="#name#"
-				operation="HTTPRequest"
-				startDate="#dateFormat(now())#"
-				startTime="#timeFormat(now())#"
-				url="#application.blogHostUrl#/common/services/bookingReminders.cfm"
-				interval="900">
-		</cfif>
-		<cfcatch type="any">
-			<cflog file="galaxieBlogErrors" type="error" text="The booking reminder task could not be created: #cfcatch.message#">
-		</cfcatch>
-	</cftry>
-</cffunction>
+public void function ensureReminderTask() output="false" hint="Creates the recurring reminder task if this server doesn't have it yet. Called when booking types are saved and bookings are made; costs one task listing." {
+	var tasks = "";
+	var name = getReminderTaskName();
+	try {
+		cfschedule(action="list", result="tasks");
+		local.existing = queryExecute("
+			SELECT Task FROM tasks WHERE Task = :name
+		", { name = { value = name, cfsqltype = "cf_sql_varchar" } }, { dbtype = "query" });
+		if (not local.existing.recordCount) {
+			cfschedule(action="update", task=name, operation="HTTPRequest", startDate=dateFormat(now()), startTime=timeFormat(now()), url="#application.blogHostUrl#/common/services/bookingReminders.cfm", interval="900");
+		}
+	} catch (any cfcatch) {
+		cflog(file="galaxieBlogErrors", type="error", text="The booking reminder task could not be created: #cfcatch.message#");
+	}
+}
 
-<cffunction name="toUtc" access="public" returntype="string" output="false"
-		hint="A wall-clock time on a date in a time zone, as an ISO 8601 UTC instant (java.time handles daylight saving; a time skipped by the clocks going forward moves to the next valid time).">
-	<cfargument name="dateText" type="string" required="true">
-	<cfargument name="minutes" type="numeric" required="true">
-	<cfargument name="zoneId" type="string" required="true">
-	<cfset var localDateTime = createObject("java", "java.time.LocalDateTime").parse(arguments.dateText & "T" & minutesToTime(arguments.minutes))>
-	<cfreturn localDateTime.atZone(createObject("java", "java.time.ZoneId").of(arguments.zoneId)).toInstant().toString()>
-</cffunction>
+public string function toUtc(required string dateText, required numeric minutes, required string zoneId) output="false" hint="A wall-clock time on a date in a time zone, as an ISO 8601 UTC instant (java.time handles daylight saving; a time skipped by the clocks going forward moves to the next valid time)." {
+	var localDateTime = createObject("java", "java.time.LocalDateTime").parse(arguments.dateText & "T" & minutesToTime(arguments.minutes));
+	return localDateTime.atZone(createObject("java", "java.time.ZoneId").of(arguments.zoneId)).toInstant().toString();
+}
 
-<cffunction name="timeToMinutes" access="private" returntype="numeric" output="false">
-	<cfargument name="value" type="string" required="true" hint="HH:mm">
-	<cfif not reFind("^\d{1,2}:\d{2}$", arguments.value)><cfreturn 0></cfif>
-	<cfreturn val(listFirst(arguments.value, ":")) * 60 + val(listLast(arguments.value, ":"))>
-</cffunction>
+private numeric function timeToMinutes(required string value hint="HH:mm") output="false" {
+	if (not reFind("^\d{1,2}:\d{2}$", arguments.value)) {return 0;}
+	return val(listFirst(arguments.value, ":")) * 60 + val(listLast(arguments.value, ":"));
+}
 
-<cffunction name="minutesToTime" access="private" returntype="string" output="false">
-	<cfargument name="minutes" type="numeric" required="true">
-	<cfreturn numberFormat(int(arguments.minutes / 60), "00") & ":" & numberFormat(arguments.minutes mod 60, "00")>
-</cffunction>
+private string function minutesToTime(required numeric minutes) output="false" {
+	return numberFormat(int(arguments.minutes / 60), "00") & ":" & numberFormat(arguments.minutes mod 60, "00");
+}
 
-<cffunction name="parseDate" access="private" returntype="date" output="false" hint="'yyyy-mm-dd' as a date, without any time zone.">
-	<cfargument name="value" type="string" required="true">
-	<cfreturn createDate(val(listGetAt(arguments.value, 1, "-")), val(listGetAt(arguments.value, 2, "-")), val(listGetAt(arguments.value, 3, "-")))>
-</cffunction>
+private date function parseDate(required string value) output="false" hint="'yyyy-mm-dd' as a date, without any time zone." {
+	return createDate(val(listGetAt(arguments.value, 1, "-")), val(listGetAt(arguments.value, 2, "-")), val(listGetAt(arguments.value, 3, "-")));
+}
 
-<cffunction name="isValidDate" access="private" returntype="boolean" output="false">
-	<cfargument name="value" type="string" required="true">
-	<cfreturn reFind("^\d{4}-\d{2}-\d{2}$", arguments.value) and isDate(arguments.value)>
-</cffunction>
+private boolean function isValidDate(required string value) output="false" {
+	return reFind("^\d{4}-\d{2}-\d{2}$", arguments.value) and isDate(arguments.value);
+}
 
-<!--- ********************************************************************************************************************
-	Helpers
-********************************************************************************************************************* --->
+//  ********************************************************************************************************************
+// 	Helpers
+// *********************************************************************************************************************
 
-<cffunction name="makeUniqueAlias" access="private" returntype="string" output="false"
-		hint="A URL-safe alias from the name, unique among this blog's booking types (eg. consultation, consultation-2).">
-	<cfargument name="name" type="string" required="true">
-	<cfset var base = left(reReplace(reReplace(lCase(trim(arguments.name)), "[^a-z0-9]+", "-", "all"), "^-+|-+$", "", "all"), 90)>
-	<cfset var alias = "">
-	<cfset var suffix = 1>
-	<cfif not len(base)><cfset base = "booking"></cfif>
-	<cfset alias = base>
-	<cfloop condition="aliasIsTaken(alias)">
-		<cfset suffix = suffix + 1>
-		<cfset alias = base & "-" & suffix>
-	</cfloop>
-	<cfreturn alias>
-</cffunction>
+private string function makeUniqueAlias(required string name) output="false" hint="A URL-safe alias from the name, unique among this blog's booking types (eg. consultation, consultation-2)." {
+	var base = left(reReplace(reReplace(lCase(trim(arguments.name)), "[^a-z0-9]+", "-", "all"), "^-+|-+$", "", "all"), 90);
+	var alias = "";
+	var suffix = 1;
+	if (not len(base)) {base = "booking";}
+	alias = base;
+	while (aliasIsTaken(alias)) {
+		suffix = suffix + 1;
+		alias = base & "-" & suffix;
+	}
+	return alias;
+}
 
-<cffunction name="aliasIsTaken" access="private" returntype="boolean" output="false">
-	<cfargument name="alias" type="string" required="true">
-	<cfreturn arrayLen(ormExecuteQuery("FROM BookingType WHERE Alias = :alias AND BlogRef = :blogId", { alias = arguments.alias, blogId = javacast("int", application.BlogDbObj.getBlogId()) })) gt 0>
-</cffunction>
+private boolean function aliasIsTaken(required string alias) output="false" {
+	return arrayLen(ormExecuteQuery("FROM BookingType WHERE Alias = :alias AND BlogRef = :blogId", { alias = arguments.alias, blogId = javacast("int", application.BlogDbObj.getBlogId()) })) gt 0;
+}
 
-<cffunction name="isTime24" access="private" returntype="boolean" output="false" hint="HH:mm, 00:00 to 24:00.">
-	<cfargument name="value" type="string" required="true">
-	<cfreturn reFind("^([01]\d|2[0-3]):[0-5]\d$", arguments.value) or arguments.value eq "24:00">
-</cffunction>
+private boolean function isTime24(required string value) output="false" hint="HH:mm, 00:00 to 24:00." {
+	return reFind("^([01]\d|2[0-3]):[0-5]\d$", arguments.value) or arguments.value eq "24:00";
+}
 
-<cffunction name="wholeNumber" access="private" returntype="numeric" output="false"
-		hint="A whole number of at least 0 from the data, or the default.">
-	<cfargument name="data" type="struct" required="true">
-	<cfargument name="key" type="string" required="true">
-	<cfargument name="defaultValue" type="numeric" required="true">
-	<cfif structKeyExists(arguments.data, arguments.key) and isNumeric(arguments.data[arguments.key]) and arguments.data[arguments.key] gte 0>
-		<cfreturn int(arguments.data[arguments.key])>
-	</cfif>
-	<cfreturn arguments.defaultValue>
-</cffunction>
+private numeric function wholeNumber(required struct data, required string key, required numeric defaultValue) output="false" hint="A whole number of at least 0 from the data, or the default." {
+	if (structKeyExists(arguments.data, arguments.key) and isNumeric(arguments.data[arguments.key]) and arguments.data[arguments.key] gte 0) {
+		return int(arguments.data[arguments.key]);
+	}
+	return arguments.defaultValue;
+}
 
-<cffunction name="intOr" access="private" returntype="numeric" output="false">
-	<cfargument name="value" required="false">
-	<cfargument name="defaultValue" type="numeric" required="true">
-	<cfif isNull(arguments.value) or not isNumeric(arguments.value)>
-		<cfreturn arguments.defaultValue>
-	</cfif>
-	<cfreturn int(arguments.value)>
-</cffunction>
+private numeric function intOr(value, required numeric defaultValue) output="false" {
+	if (isNull(arguments.value) or not isNumeric(arguments.value)) {
+		return arguments.defaultValue;
+	}
+	return int(arguments.value);
+}
 
-<cffunction name="valueOrEmpty" access="private" returntype="string" output="false">
-	<cfargument name="value" required="false">
-	<cfif isNull(arguments.value)>
-		<cfreturn "">
-	</cfif>
-	<cfreturn arguments.value>
-</cffunction>
+private string function valueOrEmpty(value) output="false" {
+	if (isNull(arguments.value)) {
+		return "";
+	}
+	return arguments.value;
+}
 
-<cffunction name="isTrue" access="private" returntype="boolean" output="false">
-	<cfargument name="value" required="false">
-	<cfargument name="defaultValue" type="boolean" required="false" default="false">
-	<cfif isNull(arguments.value) or not isBoolean(arguments.value)>
-		<cfreturn arguments.defaultValue>
-	</cfif>
-	<cfreturn arguments.value>
-</cffunction>
+private boolean function isTrue(value, boolean defaultValue="false") output="false" {
+	if (isNull(arguments.value) or not isBoolean(arguments.value)) {
+		return arguments.defaultValue;
+	}
+	return arguments.value;
+}
 
-<!--- ********************************************************************************************************************
-	Booking pages (2026-10-17, owner): a booking is a page subtype, not a post - a booking stays available, so it belongs on a
-	page (on the menu, no date, not in the RSS feed), as on Squarespace (a Scheduling block on a page). A booking page is a Page
-	with an offer: every booking type (*), one category (category:Name) or one booking type (its alias). The page's text shows
-	first, then the booking widget (common/js/bookings.js). The offer is the page's own setting 'bookingOffer' in
-	BlogEventSetting (Events.cfc getSetting / setSetting). Made from New post > Booking, or a page's Post Type in the post
-	editor; set up in the Booking page window (104, admin/adminInterface/bookingPageDetail.cfm). Blog posts can't hold a
-	booking widget; ordinary pages still can, through the editor's Insert Booking.
-********************************************************************************************************************* --->
+//  ********************************************************************************************************************
+// 	Booking pages (2026-10-17, owner): a booking is a page subtype, not a post - a booking stays available, so it belongs on a
+// 	page (on the menu, no date, not in the RSS feed), as on Squarespace (a Scheduling block on a page). A booking page is a Page
+// 	with an offer: every booking type (*), one category (category:Name) or one booking type (its alias). The page's text shows
+// 	first, then the booking widget (common/js/bookings.js). The offer is the page's own setting 'bookingOffer' in
+// 	BlogEventSetting (Events.cfc getSetting / setSetting). Made from New post > Booking, or a page's Post Type in the post
+// 	editor; set up in the Booking page window (104, admin/adminInterface/bookingPageDetail.cfm). Blog posts can't hold a
+// 	booking widget; ordinary pages still can, through the editor's Insert Booking.
+// *********************************************************************************************************************
 
-<cffunction name="getPageOffer" access="public" returntype="string" output="false" hint="What a booking page offers (*, category:Name or a booking type's alias), or '' when the page isn't a booking page.">
-	<cfargument name="postId" type="numeric" required="true">
-	<cfreturn application.events.getSetting(arguments.postId, "bookingOffer", "")>
-</cffunction>
+public string function getPageOffer(required numeric postId) output="false" hint="What a booking page offers (*, category:Name or a booking type's alias), or '' when the page isn't a booking page." {
+	return application.events.getSetting(arguments.postId, "bookingOffer", "");
+}
 
-<cffunction name="setPageOffer" access="public" returntype="struct" output="false" hint="Makes a page a booking page, or changes what it offers. Returns { success, errors[] }.">
-	<cfargument name="postId" type="numeric" required="true">
-	<cfargument name="offer" type="string" required="true">
-	<cfset var result = { success: false, errors: [] }>
-	<cfset var cleanOffer = trim(arguments.offer)>
-	<cfif not isValidOffer(cleanOffer)>
-		<cfset arrayAppend(result.errors, "Choose what the page offers.")>
-		<cfreturn result>
-	</cfif>
-	<cfset application.events.setSetting(arguments.postId, "bookingOffer", cleanOffer)>
-	<cfset result.success = true>
-	<cfreturn result>
-</cffunction>
+public struct function setPageOffer(required numeric postId, required string offer) output="false" hint="Makes a page a booking page, or changes what it offers. Returns { success, errors[] }." {
+	var result = { success: false, errors: [] };
+	var cleanOffer = trim(arguments.offer);
+	if (not isValidOffer(cleanOffer)) {
+		arrayAppend(result.errors, "Choose what the page offers.");
+		return result;
+	}
+	application.events.setSetting(arguments.postId, "bookingOffer", cleanOffer);
+	result.success = true;
+	return result;
+}
 
-<cffunction name="removePage" access="public" returntype="void" output="false" hint="Makes a booking page an ordinary page again (its text stays).">
-	<cfargument name="postId" type="numeric" required="true">
-	<cfset application.events.deleteSetting(arguments.postId, "bookingOffer")>
-</cffunction>
+public void function removePage(required numeric postId) output="false" hint="Makes a booking page an ordinary page again (its text stays)." {
+	application.events.deleteSetting(arguments.postId, "bookingOffer");
+}
 
-<cffunction name="isValidOffer" access="private" returntype="boolean" output="false">
-	<cfargument name="offer" type="string" required="true">
-	<cfset var choice = "">
-	<cfloop array="#getOfferChoices()#" index="choice">
-		<cfif choice.value eq arguments.offer><cfreturn true></cfif>
-	</cfloop>
-	<cfreturn false>
-</cffunction>
+private boolean function isValidOffer(required string offer) output="false" {
+	var choice = "";
+	for (choice in getOfferChoices()) {
+		if (choice.value eq arguments.offer) {return true;}
+	}
+	return false;
+}
 
-<cffunction name="getOfferChoices" access="public" returntype="array" output="false" hint="What a booking page can offer, for the Booking page window: every booking type, each category, each active booking type. [{ value, text }]">
-	<cfset var choices = [ { "value": "*", "text": "All booking types (visitors choose)" } ]>
-	<cfset var categories = []>
-	<cfset var bookingType = "">
-	<cfset var activeTypes = getBookingTypes(activeOnly = true)>
-	<cfloop array="#activeTypes#" index="bookingType">
-		<cfif len(bookingType.category) and not arrayFindNoCase(categories, bookingType.category)>
-			<cfset arrayAppend(categories, bookingType.category)>
-		</cfif>
-	</cfloop>
-	<cfloop array="#categories#" index="local.category">
-		<cfset arrayAppend(choices, { "value": "category:" & local.category, "text": "Category: " & local.category })>
-	</cfloop>
-	<cfloop array="#activeTypes#" index="bookingType">
-		<cfset arrayAppend(choices, { "value": bookingType.alias, "text": (len(bookingType.category) ? bookingType.category & ": " : "") & bookingType.name })>
-	</cfloop>
-	<cfreturn choices>
-</cffunction>
+public array function getOfferChoices() output="false" hint="What a booking page can offer, for the Booking page window: every booking type, each category, each active booking type. [{ value, text }]" {
+	var choices = [ { "value": "*", "text": "All booking types (visitors choose)" } ];
+	var categories = [];
+	var bookingType = "";
+	var activeTypes = getBookingTypes(activeOnly = true);
+	for (bookingType in activeTypes) {
+		if (len(bookingType.category) and not arrayFindNoCase(categories, bookingType.category)) {
+			arrayAppend(categories, bookingType.category);
+		}
+	}
+	for (local.category in categories) {
+		arrayAppend(choices, { "value": "category:" & local.category, "text": "Category: " & local.category });
+	}
+	for (bookingType in activeTypes) {
+		arrayAppend(choices, { "value": bookingType.alias, "text": (len(bookingType.category) ? bookingType.category & ": " : "") & bookingType.name });
+	}
+	return choices;
+}
 
-<cffunction name="offerLabel" access="public" returntype="string" output="false" hint="A booking page's offer in words, eg. 'All booking types', 'Category: Pets', 'Pets: Pets at the office'.">
-	<cfargument name="offer" type="string" required="true">
-	<cfset var choice = "">
-	<cfif arguments.offer eq "*"><cfreturn "All booking types"></cfif>
-	<cfloop array="#getOfferChoices()#" index="choice">
-		<cfif choice.value eq arguments.offer><cfreturn choice.text></cfif>
-	</cfloop>
-	<cfreturn len(arguments.offer) ? "A booking type that isn't active any more" : "">
-</cffunction>
+public string function offerLabel(required string offer) output="false" hint="A booking page's offer in words, eg. 'All booking types', 'Category: Pets', 'Pets: Pets at the office'." {
+	var choice = "";
+	if (arguments.offer eq "*") {return "All booking types";}
+	for (choice in getOfferChoices()) {
+		if (choice.value eq arguments.offer) {return choice.text;}
+	}
+	return len(arguments.offer) ? "A booking type that isn't active any more" : "";
+}
 
-<cffunction name="getBookingPages" access="public" returntype="array" output="false" hint="This blog's booking pages, for the Bookings window: [{ postId, title, url, released, offer, label }].">
-	<cfset var pages = []>
-	<cfset var rows = "">
-	<cftry>
-		<cfset rows = queryExecute("
+public array function getBookingPages() output="false" hint="This blog's booking pages, for the Bookings window: [{ postId, title, url, released, offer, label }]." {
+	var pages = [];
+	var rows = "";
+	try {
+		rows = queryExecute("
 			SELECT s.PostRef, s.SettingValue, p.Title, p.PostAlias, p.DatePosted, p.Released
 			FROM BlogEventSetting s INNER JOIN Post p ON p.PostId = s.PostRef
 			WHERE s.BlogRef = :blogId AND s.SettingName = 'bookingOffer' AND p.Remove = 0
-			ORDER BY p.Title", { blogId = { value = application.BlogDbObj.getBlogId(), cfsqltype = "cf_sql_integer" } })>
-		<cfcatch type="any">
-			<!--- No settings table yet (it is made the first time a setting is saved): no booking pages. --->
-			<cfreturn pages>
-		</cfcatch>
-	</cftry>
-	<cfloop query="rows">
-		<cfif len(rows.SettingValue)>
-			<cfset arrayAppend(pages, {
+			ORDER BY p.Title", { blogId = { value = application.BlogDbObj.getBlogId(), cfsqltype = "cf_sql_integer" } });
+	} catch (any cfcatch) {
+		// No settings table yet (it is made the first time a setting is saved): no booking pages.
+		return pages;
+	}
+	cfloop(query="rows") {
+		if (len(rows.SettingValue)) {
+			arrayAppend(pages, {
 				postId: rows.PostRef,
 				title: rows.Title,
 				url: application.blog.makeLink(isPage = true, postAlias = rows.PostAlias, datePosted = rows.DatePosted),
 				released: isBoolean(rows.Released) and rows.Released,
 				offer: rows.SettingValue,
 				label: offerLabel(rows.SettingValue)
-			})>
-		</cfif>
-	</cfloop>
-	<cfreturn pages>
-</cffunction>
+			});
+		}
+	}
+	return pages;
+}
 
-<cffunction name="renderPageWidgetHtml" access="public" returntype="string" output="false" hint="The booking widget under a booking page's text, or '' for any other page. common/js/bookings.js fills it in.">
-	<cfargument name="postId" type="numeric" required="true">
-	<cfset var offer = "">
-	<cftry>
-		<cfset offer = getPageOffer(arguments.postId)>
-		<cfcatch type="any"><cfreturn ""></cfcatch>
-	</cftry>
-	<cfif not len(offer)>
-		<cfreturn "">
-	</cfif>
-	<cfreturn '<div class="galaxieBooking galaxieBookingPage" data-booking="' & encodeForHtmlAttribute(offer) & '"></div>'>
-</cffunction>
+public string function renderPageWidgetHtml(required numeric postId) output="false" hint="The booking widget under a booking page's text, or '' for any other page. common/js/bookings.js fills it in." {
+	var offer = "";
+	try {
+		offer = getPageOffer(arguments.postId);
+	} catch (any cfcatch) {return "";}
+	if (not len(offer)) {
+		return "";
+	}
+	return '<div class="galaxieBooking galaxieBookingPage" data-booking="' & encodeForHtmlAttribute(offer) & '"></div>';
+}
 
-</cfcomponent>
+}
