@@ -1640,7 +1640,19 @@
 						<label for="allowComment">Allow Comments</label>
 					</td>
 				<cfif not getPost[1]['IsPage']>
-					<!--- RSS/Promote only apply to a blog post, not a Page. RSS is placed before Promote per feedback. --->
+					<!--- RSS/Promote only apply to a blog post, not a Page. Promote comes before Include in Feed (owner, 2026-11-20; it was the other way round). --->
+					<td width="20%" align="left">
+						<cfsilent>
+						<!--- This field may not be defined (it may be null in the database) --->
+						<cfif structKeyExists(getPost[1], "Promoted" )>
+							<cfset promote = getPost[1]["Promoted"]>
+						<cfelse>
+							<cfset promote = 0>
+						</cfif>
+						</cfsilent>
+						<input class="k-checkbox" id="promote" name="promote" type="checkbox" <cfif promote>checked</cfif> class="normalFontWeight">
+						<label for="promote">Promote</label>
+					</td>
 					<td width="20%" align="left" <cfif smallScreen>style="display:none;"</cfif>>
 						<cfsilent>
 							<!--- This field may not be defined (it may be null in the database) --->
@@ -1656,18 +1668,6 @@
 						save made from a phone. --->
 						<input class="k-checkbox" id="displayOnRss" name="displayOnRss" type="checkbox" <cfif displayOnRss>checked</cfif> class="normalFontWeight">
 						<label for="displayOnRss">Include in Feed</label>
-					</td>
-					<td width="20%" align="left">
-						<cfsilent>
-						<!--- This field may not be defined (it may be null in the database) --->
-						<cfif structKeyExists(getPost[1], "Promoted" )>
-							<cfset promote = getPost[1]["Promoted"]>
-						<cfelse>
-							<cfset promote = 0>
-						</cfif>
-						</cfsilent>
-						<input class="k-checkbox" id="promote" name="promote" type="checkbox" <cfif promote>checked</cfif> class="normalFontWeight">
-						<label for="promote">Promote</label>
 					</td>
 				</cfif><!---<cfif not getPost[1]['IsPage']>--->
 					<td width="20%" align="left">
