@@ -11149,7 +11149,7 @@
 				MimeType.MimeType as MimeType,
 				Post.AllowComment as AllowComment,
 				Post.NumViews as NumViews,
-				Post.NumViews/(month(current_date())-month(DatePosted)+12*(year(current_date())-year(DatePosted))+1) as ViewsPerDay, 
+				Post.NumViews/(CASE WHEN (month(current_date())-month(DatePosted)+12*(year(current_date())-year(DatePosted))+1) < 1 THEN 1 ELSE (month(current_date())-month(DatePosted)+12*(year(current_date())-year(DatePosted))+1) END) as ViewsPerDay, 
 				Post.Mailed as Mailed,
 				Post.Released as Released,
 				<!--- Who can read it (2026-11-20): the lock in the Blog Posts and Pages grids. --->
@@ -11486,7 +11486,7 @@
 				Post.AllowComment as AllowComment,
 				Post.Promote as Promote,
 				Post.NumViews as NumViews,
-				Post.NumViews/(month(current_date())-month(DatePosted)+12*(year(current_date())-year(DatePosted))+1) as ViewsPerDay, 
+				Post.NumViews/(CASE WHEN (month(current_date())-month(DatePosted)+12*(year(current_date())-year(DatePosted))+1) < 1 THEN 1 ELSE (month(current_date())-month(DatePosted)+12*(year(current_date())-year(DatePosted))+1) END) as ViewsPerDay, 
 				Post.Mailed as Mailed,
 				Post.Released as Released,
 				COALESCE(Post.ReadAccess, '') as ReadAccess,
