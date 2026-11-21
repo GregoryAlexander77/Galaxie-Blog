@@ -45,7 +45,10 @@
 						var editDate = $("#datePosted").data("kendoDateTimePicker");
 						if (editDate) { editDate.value(releaseDateTime); }
 						if ($("#released").length) { $("#released").prop("checked", false); }
-						$.when(kendo.ui.ExtAlertDialog.show({ title: "Scheduled", message: "The post will release itself automatically at that date and time.", icon: "k-ext-information" })).done(function() {
+						<!--- Promoted too (2026-11-20, owner): say it goes to the top when it's released. --->
+						var scheduledMessage = "The post will release itself automatically at that date and time.";
+						if ($("#promote").is(":checked")) { scheduledMessage += " Promote is checked, so it will be pinned at the top of your home page as an announcement when it goes out, and it stays there until you uncheck Promote."; }
+						$.when(kendo.ui.ExtAlertDialog.show({ title: "Scheduled", message: scheduledMessage, icon: "k-ext-information" })).done(function() {
 							$('#scheduleReleaseWindow').kendoWindow('destroy');
 						});
 					} else {

@@ -780,8 +780,17 @@
 			</cfif>
 				<!--- Saved: the autosave copies are no longer needed (2026-11-18). --->
 				if (window.galaxiePostAutosaveDone) { window.galaxiePostAutosaveDone(); }
+				<!--- Promoted and scheduled (2026-11-20, owner): say it goes to the top when it's released. Read before the window closes. --->
+				var promotedWhen = null;
+				if ($('#promote').is(':checked') && !$('#released').is(':checked') && $("#datePosted").data("kendoDateTimePicker")) {
+					var whenOut = $("#datePosted").data("kendoDateTimePicker").value();
+					if (whenOut && whenOut > new Date()) { promotedWhen = whenOut; }
+				}
 				<!--- Close the window --->
 				jQuery('#postDetailWindow').kendoWindow('destroy');
+				if (promotedWhen) {
+					kendo.ui.ExtAlertDialog.show({ title: "Promoted when it goes out", message: "This post goes out " + kendo.toString(promotedWhen, "dddd, MMMM d 'at' h:mm tt") + ". Promote is checked, so it will be pinned at the top of your home page as an announcement, and it stays there until you uncheck Promote.", icon: "k-ext-information", width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>" });
+				}
 				<!--- Just released (2026-10-21, owner): say whether it's on the homepage, and offer Configure Homepage when it isn't. --->
 				var frontPage = response.frontPage || {};
 				if (!postDetailReleasedAtLoad && frontPage.message){
@@ -1430,6 +1439,14 @@
 				$("#readAccess").data("kendoDropDownList").value(window.visibilityBefore.choice);
 				$("#readAccessGroupsRow").toggle(window.visibilityBefore.choice === "groups");
 				if ($("#readAccessGroups").data("kendoMultiSelect")) { $("#readAccessGroups").data("kendoMultiSelect").value(window.visibilityBefore.groups); }
+			}
+		});
+		// Promote on a post that isn't out yet (2026-11-20, owner): say it goes to the top when it's released.
+		$(document).off("change.galaxiePromote").on("change.galaxiePromote", "#promote", function () {
+			if (!this.checked || $("#released").is(":checked") || !$("#datePosted").data("kendoDateTimePicker")) { return; }
+			var whenOut = $("#datePosted").data("kendoDateTimePicker").value();
+			if (whenOut && whenOut > new Date()) {
+				kendo.ui.ExtAlertDialog.show({ title: "Promoted when it goes out", message: "This post goes out " + kendo.toString(whenOut, "dddd, MMMM d 'at' h:mm tt") + ". With Promote checked, it will be pinned at the top of your home page as an announcement when it's released, and it stays there until you uncheck Promote.", icon: "k-ext-information", width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>" });
 			}
 		});
 		function openVisibilityWindow() {
