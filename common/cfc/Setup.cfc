@@ -330,7 +330,7 @@ private struct function decodeDataUrl(required string dataUrl, string what="The 
 	}
 	// The type from the first bytes: PNG, JPG, GIF, WebP; SVG is text, so it is taken from the label.
 	if (arrayLen(bytes) gte 12) {
-		head = binaryEncode(createObject("java", "java.util.Arrays").copyOfRange(bytes, 0, 12), "hex");
+		head = binaryEncode(createObject("java", "java.util.Arrays").copyOfRange(bytes, javacast("int", 0), javacast("int", 12)), "hex");
 	}
 	if (left(head, 16) eq "89504E470D0A1A0A") {
 		ext = "png";
