@@ -385,7 +385,7 @@
 		<cfargument name="themeId" type="string" required="false" default="">
 		<cfargument name="includeAllLabel" type="string" required="false" default="false">
 			
-		<cfparam name="themeIdList" default="">
+		<cfparam name="local.themeIdList" default="">
 
 		<cfinvoke component="#application.blog#" method="getPageContent" returnvariable="pageContent">
 			<cfinvokeargument name="pageId" value="#arguments.pageId#">
@@ -641,7 +641,7 @@
 		<cfargument name="revertMobile" type="string" required="false" default="false">
 		<cfargument name="active" type="string" required="false" default="true">
 			
-		<cfparam name="status" default="Not Processed">
+		<cfparam name="local.status" default="Not Processed">
 			
 		<!--- We are always going to update the template with the active argument. Users have the ability to disable the controls --->
 		<cftransaction>
@@ -3912,7 +3912,7 @@
 		</cfquery>
 
 		<!--- Prepare the list. --->
-		<cfparam name="daysThatHavePosts" default="" type="string">
+		<cfparam name="local.daysThatHavePosts" default="" type="string">
 		<!--- Loop through the data --->
 		<cfloop from="1" to="#arrayLen(Data)#" index="i">
 			<cfif i lt arrayLen(Data)>
@@ -4091,8 +4091,8 @@
 		<cfargument name="byPassErrors" type="boolean" required="false" default="false">
 		<cfargument name="individualEmailAddress" type="string" required="false" default="" hint="Used to send the post to an individual email address. This is optional and designed for future use">
 			
-		<cfparam name="error" default="false">
-		<cfparam name="errorMessage" default="">
+		<cfparam name="local.error" default="false">
+		<cfparam name="local.errorMessage" default="">
 			
 		<cfset response = {} />
 			
@@ -4817,7 +4817,7 @@
 	<cffunction name="getThemeList" access="public" returntype="string" output="false" 
 			hint="Returns a list of themes. Used to validate if the theme is unique when creating a new theme.">
 		
-		<cfparam name="themeList" default="">
+		<cfparam name="local.themeList" default="">
 		<cfset var Data = []> 
 			
 		<cfquery name="Data" dbtype="hql">
@@ -7333,7 +7333,7 @@
 		</cfquery>
 		
 		<cfif arguments.listType eq 'categoryIdList'>
-			<cfparam name="categoryIdList" default="">
+			<cfparam name="local.categoryIdList" default="">
 			<cfif arrayLen(Data)>
 				<!--- Loop through the array and get the roles --->
 				<cfloop from="1" to="#arrayLen(Data)#" index="i">
@@ -7348,7 +7348,7 @@
 			<cfreturn categoryIdList>
 				
 		<cfelseif listType eq 'categoryList'>
-			<cfparam name="categoryList" default="">
+			<cfparam name="local.categoryList" default="">
 			<cfif arrayLen(Data)>
 				<!--- Loop through the array and get the roles --->
 				<cfloop from="1" to="#arrayLen(Data)#" index="i">
@@ -7363,7 +7363,7 @@
 			<cfreturn categoryList>
 				
 		<cfelseif arguments.listType eq 'categoryAliasList'>
-			<cfparam name="categoryAliasList" default="">
+			<cfparam name="local.categoryAliasList" default="">
 			<cfif arrayLen(Data)>
 				<!--- Loop through the array and get the roles --->
 				<cfloop from="1" to="#arrayLen(Data)#" index="i">
@@ -7779,9 +7779,9 @@
 		<cfargument name="categoryIdList" type="string" required="true">
 			
 		<!--- Paramaterize the arguments since these are entities and can't use cfqueryparam. --->
-		<cfparam name="thisPostId" default="#arguments.postId#" type="integer" maxlength="9">
-		<cfparam name="thisCategoryIdList" default="#arguments.categoryIdList#" type="string" maxlength="35">
-		<cfparam name="thisBlogId" default="#application.BlogDbObj.getBlogId()#" type="integer" maxlength="9">
+		<cfparam name="local.thisPostId" default="#arguments.postId#" type="integer" maxlength="9">
+		<cfparam name="local.thisCategoryIdList" default="#arguments.categoryIdList#" type="string" maxlength="35">
+		<cfparam name="local.thisBlogId" default="#application.BlogDbObj.getBlogId()#" type="integer" maxlength="9">
 	
 		<!--- Debugging carriage. Set output to true when debugging. You will have json errors when debugging due to the extra white space --->
 		<cfset debug = 0>
@@ -8074,7 +8074,7 @@
 		</cfquery>
 		
 		<cfif arguments.listType eq 'tagIdList'>
-			<cfparam name="tagIdList" default="">
+			<cfparam name="local.tagIdList" default="">
 			<cfif arrayLen(Data)>
 				<!--- Loop through the array and get the roles --->
 				<cfloop from="1" to="#arrayLen(Data)#" index="i">
@@ -8089,7 +8089,7 @@
 			<cfreturn tagIdList>
 				
 		<cfelseif listType eq 'tagList'>
-			<cfparam name="tagList" default="">
+			<cfparam name="local.tagList" default="">
 			<cfif arrayLen(Data)>
 				<!--- Loop through the array and get the roles --->
 				<cfloop from="1" to="#arrayLen(Data)#" index="i">
@@ -8104,7 +8104,7 @@
 			<cfreturn tagList>
 				
 		<cfelseif arguments.listType eq 'tagAliasList'>
-			<cfparam name="tagAliasList" default="">
+			<cfparam name="local.tagAliasList" default="">
 			<cfif arrayLen(Data)>
 				<!--- Loop through the array and get the roles --->
 				<cfloop from="1" to="#arrayLen(Data)#" index="i">
@@ -8658,9 +8658,9 @@
 		<cfargument name="tagIdList" type="string" required="true">
 			
 		<!--- Paramaterize the arguments since these are entities and can't use cfqueryparam. --->
-		<cfparam name="thisPostId" default="#arguments.postId#" type="integer" maxlength="9">
-		<cfparam name="thisTagIdList" default="#arguments.tagIdList#" type="string" maxlength="35">
-		<cfparam name="thisBlogId" default="#application.BlogDbObj.getBlogId()#" type="integer" maxlength="9">
+		<cfparam name="local.thisPostId" default="#arguments.postId#" type="integer" maxlength="9">
+		<cfparam name="local.thisTagIdList" default="#arguments.tagIdList#" type="string" maxlength="35">
+		<cfparam name="local.thisBlogId" default="#application.BlogDbObj.getBlogId()#" type="integer" maxlength="9">
 	
 		<!---Debugging carriage--->
 		<cfset debug = 0>
@@ -9530,7 +9530,7 @@
 	<cffunction name="getSubscriberEmailList" access="public" returnType="string" output="false"
 			hint="Returns a list of all people subscribed to the blog.">
 		
-		<cfparam name="subscriberEmailList" default="" type="string">
+		<cfparam name="local.subscriberEmailList" default="" type="string">
 			
 		<!--- Get the data.--->
 		<cfinvoke method="getSubscriber" returnVariable="Data">
@@ -9784,7 +9784,7 @@
 			hint="Confirms a user's subscription to the blog. This should also confirm any post subscriptions.">
 		<cfargument name="token" type="uuid" required="true">
 			
-		<cfparam name="subscribed" default="false" type="boolean">
+		<cfparam name="local.subscribed" default="false" type="boolean">
 
 		<cfif isValid("UUID", arguments.token)> 
 			<!--- Get the email address from the token --->
@@ -10158,7 +10158,7 @@
 			hint="Gets the current reactions (like or dislike)">
 		<cfargument name="postId" type="numeric" required="false" default="">
 			
-		<cfparam name="likes" type="numeric" default="0">
+		<cfparam name="local.likes" type="numeric" default="0">
 			
 		<!--- This is a bit redundant, but validate that the postId is numeric. Using cfqueryparams with primary keys causes an error when using ORM --->
 		<cfif not isNumeric(arguments.postId)>
@@ -10189,7 +10189,7 @@
 			hint="Gets the current reactions (like or dislike)">
 		<cfargument name="postId" type="numeric" required="false" default="">
 			
-		<cfparam name="dislikes" type="numeric" default="0">
+		<cfparam name="local.dislikes" type="numeric" default="0">
 			
 		<!--- This is a bit redundant, but validate that the postId is numeric. Using cfqueryparams with primary keys causes an error when using ORM --->
 		<cfif not isNumeric(arguments.postId)>
@@ -10329,7 +10329,7 @@
 		<cfargument name="anonymousUserId" type="numeric" required="true">
 		<cfargument name="selectedId" type="string" required="true">
 			
-		<cfparam name="returnValue" default="0">
+		<cfparam name="local.returnValue" default="0">
  			
 		<!--- Load the post and anonymous user objects --->
 		<cfset PostDbObj = entityLoad("Post", trim(arguments.postId), "true" )>
@@ -10651,7 +10651,7 @@
 		</cfquery>
 		
 		<cfif arguments.listType eq 'postIdList'>
-			<cfparam name="postIdList" default="">
+			<cfparam name="local.postIdList" default="">
 			<cfif arrayLen(Data)>
 				<!--- Loop through the array --->
 				<cfloop from="1" to="#arrayLen(Data)#" index="i">
@@ -10666,7 +10666,7 @@
 			<cfreturn postIdList>
 				
 		<cfelseif listType eq 'postTitleList'>
-			<cfparam name="postTitleList" default="">
+			<cfparam name="local.postTitleList" default="">
 			<cfif arrayLen(Data)>
 				<!--- Loop through the array --->
 				<cfloop from="1" to="#arrayLen(Data)#" index="i">
@@ -10681,7 +10681,7 @@
 			<cfreturn postTitleList>
 				
 		<cfelseif arguments.listType eq 'postAliasList'>
-			<cfparam name="postAliasList" default="">
+			<cfparam name="local.postAliasList" default="">
 			<cfif arrayLen(Data)>
 				<!--- Loop through the array --->
 				<cfloop from="1" to="#arrayLen(Data)#" index="i">
@@ -11213,8 +11213,8 @@
 			hint="Creates a structure of any more blocks found in the post content">
 		<cfargument name="postContent" type="string" required="yes">
 			
-		<cfparam name="error" default="">
-		<cfparam name="moreBody" default="">
+		<cfparam name="local.error" default="">
+		<cfparam name="local.moreBody" default="">
 			
 		<cfset moreStr = "<more/>">
 		<cfset moreStart = findNoCase(moreStr,arguments.postContent)>
@@ -12848,8 +12848,8 @@
 		<cfargument name="postId" default="" required="yes">
 		
 		<!--- Error params --->
-		<cfparam name="error" default="false" type="boolean">
-		<cfparam name="errorMessage" default="" type="string">
+		<cfparam name="local.error" default="false" type="boolean">
+		<cfparam name="local.errorMessage" default="" type="string">
 			
 		<cfset debug = false>
 			
@@ -13525,7 +13525,7 @@
 			hint="Extract the media URL for a given mediaId">
 		<cfargument name="mediaId" type="numeric" required="true">
 			
-		<cfparam name="mediaUrl" default="">
+		<cfparam name="local.mediaUrl" default="">
 			
 		<cfquery name="Data" dbtype="hql">
 			SELECT new Map (
@@ -13549,7 +13549,7 @@
 			hint="Extract the mediaId by the media URL. This is used to determine if we have media in our system prior to playing it using the galaxiePlayer.cfm template. We need to make sure that we are only playing videos that we have in the media table, otherwise, bad actors can use the videoUrl to host bad stuff, like porn.">
 		<cfargument name="mediaUrl" type="string" required="true">
 			
-		<cfparam name="mediaId" default="">
+		<cfparam name="local.mediaId" default="">
 			
 		<cfquery name="Data" dbtype="hql">
 			SELECT new Map (
@@ -14455,9 +14455,9 @@
 		<!--- I put in a debugging carriage as the logic was getting obnoxious. Set output to true when debugging. --->
 		<cfset debug = 0>
 		<!--- Create a list of current posts found in the database. --->
-		<cfparam name="currentRelatedPosts" type="string" default="">
+		<cfparam name="local.currentRelatedPosts" type="string" default="">
 		<!--- Create a var to hold the records that need to be deleted. --->
-		<cfparam name="deleteRelatedPostList" type="string" default=""> 
+		<cfparam name="local.deleteRelatedPostList" type="string" default=""> 
 		
 		<!--- Load the Post entity for the given postId. We will need this later to perform inserts --->
 		<cfset PostDbObj = entityLoadByPk("Post", arguments.postId)>
@@ -14536,7 +14536,7 @@
 		<cfloop list="#arguments.relatedPosts#" index="relatedPost">
 			
 			<!--- Note: the relatedPost can't be paramaritized using a cfqueryparam here so I am setting a cfparam instead. --->
-			<cfparam name="relatedPost" type="integer" default="#relatedPost#">
+			<cfparam name="local.relatedPost" type="integer" default="#relatedPost#">
 				
 			<cfif debug>
 				listFind(currentRelatedPosts, relatedPost): <cfoutput>#listFind(currentRelatedPosts, relatedPost)#</cfoutput><br/>
@@ -14906,7 +14906,7 @@
 			
 		<!--- Get all user names for validation. We will use client side logic (and server side) to ensure that the assigned roles are unique. --->
 		<cfset currentUserNames = getUsers()>
-		<cfparam name="currentUserNameList" default="">
+		<cfparam name="local.currentUserNameList" default="">
 
 		<cfif arrayLen(currentUserNames)>
 			<!--- Loop through the array and get the user names --->
@@ -15380,7 +15380,7 @@
 		
 		<!--- Get all blog roles for validation. We will use client side logic (and server side) to ensure that the assigned roles are unique. --->
 		<cfset currentBlogRoles = getBlogRoles()>
-		<cfparam name="currentBlogRolesList" default="">
+		<cfparam name="local.currentBlogRolesList" default="">
 
 		<cfif arrayLen(currentBlogRoles)>
 			<!--- Loop through the array and get the user names --->
