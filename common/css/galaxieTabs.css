@@ -1,0 +1,31 @@
+/* Galaxie Tabs (2026-11-19, owner). See common/js/galaxieTabs.js. The colors come from the theme's own Kendo tab strip styles. */
+
+/* Before the script runs (and wherever it doesn't, such as a printout): each tab one after the other under its title. */
+.galaxieTabs { margin: 1em 0 1.5em; }
+.galaxieTabs:not(.galaxieTabsReady) > .galaxieTab { margin-bottom: 1em; }
+.galaxieTabs .galaxieTabTitle { margin: 0 0 .4em; }
+
+/* Built: a tab row, then the chosen tab. The title is in the tab row now, so not repeated in the tab. */
+.galaxieTabs.galaxieTabsReady { display: block; padding: 0; border-width: 0; background: none; }
+.galaxieTabs.galaxieTabsReady > .galaxieTabsList { display: flex; flex-wrap: wrap; margin: 0; padding: 0; list-style: none; }
+.galaxieTabs.galaxieTabsReady > .galaxieTabsList > .k-item { cursor: pointer; list-style: none; }
+.galaxieTabs.galaxieTabsReady > .galaxieTabsList > .k-item > .k-link { display: block; padding: .5em 1em; }
+.galaxieTabs.galaxieTabsReady > .galaxieTab { padding: 1em; margin: 0; }
+/* The theme hides every .k-content of a tab strip and leaves showing the chosen one to Kendo's script; ours does it here. */
+.galaxieTabs.galaxieTabsReady > .galaxieTab:not([hidden]) { display: block; }
+.galaxieTabs.galaxieTabsReady > .galaxieTab[hidden] { display: none !important; }
+.galaxieTabs.galaxieTabsReady > .galaxieTab > .galaxieTabTitle { display: none; }
+/* Code fills its tab: no doubled-up space around a code block that is the tab's only content. */
+.galaxieTabs.galaxieTabsReady > .galaxieTab > pre:first-of-type, .galaxieTabs.galaxieTabsReady > .galaxieTab > .code-toolbar:first-of-type > pre { margin-top: 0; }
+.galaxieTabs.galaxieTabsReady > .galaxieTab > pre:last-child, .galaxieTabs.galaxieTabsReady > .galaxieTab > .code-toolbar:last-child > pre { margin-bottom: 0; }
+.galaxieTabs .k-item:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
+
+@media print {
+	.galaxieTabs.galaxieTabsReady > .galaxieTabsList { display: none; }
+	.galaxieTabs.galaxieTabsReady > .galaxieTab[hidden] { display: block !important; }
+	.galaxieTabs.galaxieTabsReady > .galaxieTab > .galaxieTabTitle { display: block; }
+}
+
+/* In the post editor (TinyMCE's body is .mce-content-body): a dashed box around the tab set and a line between its tabs. */
+.mce-content-body .galaxieTabs { border: 1px dashed rgba(128, 128, 128, .7); padding: 8px 12px; }
+.mce-content-body .galaxieTab + .galaxieTab { border-top: 1px dashed rgba(128, 128, 128, .5); padding-top: 8px; }

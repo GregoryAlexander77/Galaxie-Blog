@@ -484,6 +484,18 @@ var galaxieLoader = (function() {
 				getScript('#application.baseUrl#/common/libs/plyr/plyr.min.js').done(ready);
 			}, callback);
 		},
+		<!--- Tabs in a post or page (2026-11-19, owner) - see common/js/galaxieTabs.js. Only on pages that have them (tailEndScripts.cfm).
+		The address carries the file's date, like webForms.js below, so an upload is fetched again. --->
+		<cftry>
+			<cfset application.galaxieTabsVersion = dateTimeFormat(getFileInfo(expandPath(application.baseUrl & "/common/js/galaxieTabs.js")).lastModified, "yyyymmddHHnnss") & dateTimeFormat(getFileInfo(expandPath(application.baseUrl & "/common/css/galaxieTabs.css")).lastModified, "HHnnss")>
+			<cfcatch type="any"><cfset application.galaxieTabsVersion = application.blog.getVersion()></cfcatch>
+		</cftry>
+		tabs: function(callback) {
+			whenReady('tabs', function(ready) {
+				addCss('#application.baseUrl#/common/css/galaxieTabs.css?v=#encodeForUrl(application.galaxieTabsVersion)#');
+				getScript('#application.baseUrl#/common/js/galaxieTabs.js?v=#encodeForUrl(application.galaxieTabsVersion)#').done(ready);
+			}, callback);
+		},
 		<!--- Forms placed in posts (2026-10-13) - see common/js/webForms.js. getScript lets the browser cache it, and unlike the
 		libraries above its name doesn't change with each version, so its address carries the file's date: a new upload is
 		fetched after the next restart (?reinit=1), which every update does. --->
