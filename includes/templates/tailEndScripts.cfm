@@ -21,6 +21,13 @@
 	}
 </script>
 
+<!-- Tabs in a post or page (2026-11-19) are only downloaded when the page has some. See common/js/galaxieTabs.js. -->
+<script type="<cfoutput>#scriptTypeString#</cfoutput>">
+	if ($('.galaxieTabs').length) {
+		galaxieLoader.tabs(function() { galaxieTabs.init(); });
+	}
+</script>
+
 <!-- Forms placed in a post or page (2026-10-13) are only downloaded when the page has one. See common/js/webForms.js. -->
 <script type="<cfoutput>#scriptTypeString#</cfoutput>">
 	if ($('.galaxieWebForm[data-webform], .galaxieWebFormList[data-webform]').length) {
