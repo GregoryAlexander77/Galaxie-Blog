@@ -1,4 +1,4 @@
-<cfcomponent displayName="Blog" output="true" hint="Galaxie Blog's main cfc. Handles database and other system functions. Originally written by Raymond Camden">
+<cfcomponent displayName="Galaxie" output="true" hint="Galaxie Blog's main cfc. Handles database and other system functions. Originally written by Raymond Camden">
 
 	<!--- Load utils imediately. --->
 	<cfset variables.utils = createObject("component", "utils")>

@@ -737,12 +737,12 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 		//	Common ORM Db objects to get various blog settings.
 		//****************************************************************************************
 
-		// Pointer to the Raymond's blog cfc.
-		application.blogCfcUrl = getBaseUrl() & '/org/camden/blog/blog.cfc';
+		// Pointer to Galaxie.cfc, the blog's main component (it was blog.cfc, from Raymond Camden's BlogCFC).
+		application.blogCfcUrl = getBaseUrl() & '/org/camden/blog/Galaxie.cfc';
 		if (len(application.baseProxyUrl) gt 0) {
-			application.blogComponentPath = application.baseComponentPath & ".org.camden.blog.blog";
+			application.blogComponentPath = application.baseComponentPath & ".org.camden.blog.Galaxie";
 		} else {
-			application.blogComponentPath = "org.camden.blog.blog";
+			application.blogComponentPath = "org.camden.blog.Galaxie";
 		}
 
 		// Proxy controller
