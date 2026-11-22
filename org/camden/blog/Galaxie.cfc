@@ -40,7 +40,7 @@
 	<cfset variables.instance = "">
 
 	<!--- Note: when adding a new element in the settings page, you must put it here if it is usign Raymond's logic in blog.cfc. If you don't , you will get a 'xx is not a valid property.' error thrown from the utils.cfc, the new property has not been added to this list. --->
-	<cffunction name="init" access="public" returnType="blog" output="false"
+	<cffunction name="init" access="public" returnType="Galaxie" output="false"
 		hint="Initialize the blog engine">
 
 		<cfargument name="name" type="string" required="false" default="default" hint="Blog name, defaults to default in blog.ini">
