@@ -6,19 +6,19 @@
 	
     <!--- 
 	convertCfQuery2JsonStruct is used for telerik and other jQuery grids. The output is like so:
-    {"data":[{"supplieremail":"elizabeth.novick@medtronic.com ","supplieraddress2":"Jacksonville, FL 32216","supplierid":6536,"suppliertyperef":1,"supplierphone":"(415) 518-9505","supplieraddress1":"6743 Southpoint Drive North","suppliername":"Elizabeth Novick","applicationref":"","date":"November, 20 2014 13:33:35","contractor":"Medtronic (for Visualase Products)","isactive":1}]}  
+    {"data":[{"email":"pat@example.com","city":"Springfield","id":42,"typeref":1,"phone":"(555) 010-0000","address":"100 Main Street","name":"Pat Example","date":"2014-11-20 13:33:35.947","company":"Example Company","isactive":1}]}  
 	
 	And toJson returns data like so:
-	[{"supplieremail":"elizabeth.novick@medtronic.com ","supplieraddress2":"Jacksonville, FL 32216","supplierid":6536,"suppliertyperef":1,"supplierphone":"(415) 518-9505","supplieraddress1":"6743 Southpoint Drive North","suppliername":"Elizabeth Novick","applicationref":"","date":"2014-11-20 13:33:35.947","contractor":"Medtronic (for Visualase Products)","isactive":1}] 
+	[{"email":"pat@example.com","city":"Springfield","id":42,"typeref":1,"phone":"(555) 010-0000","address":"100 Main Street","name":"Pat Example","date":"2014-11-20 13:33:35.947","company":"Example Company","isactive":1}] 
 	 
 	When using the convertCfQuery2JsonStruct method on the search.cfm page:
-	{"data":[{"supplieremail":"eliz@test.com ","supplieraddress2":"Jacksonville, FL 98000","supplierid":6536,"suppliertyperef":1,"supplierphone":"(415) 999-9999","supplieraddress1":"6743 North Dr.","suppliername":"Fred Astair","applicationref":"","date":"November, 20 2014 13:33:35","contractor":"Xray Tech","isactive":1}]} 
+	{"data":[{"email":"pat@example.com","city":"Springfield","id":42,"typeref":1,"phone":"(555) 010-0000","address":"100 Main Street","name":"Pat Example","date":"November, 20 2014 13:33:35","company":"Example Company","isactive":1}]} 
 	
 	Here is an example of how to get the data from the server:
 	// Get the notifications from the server
 	jQuery.ajax({
 		type: 'post', 
-		url: '/cssweb/applications/contracts/ajaxCalls.cfc?method=getNotification',
+		url: '/example/ajaxCalls.cfc?method=getNotification',
 		data: { // method and the arguments
 			method: "getNotification",
 			dateTime: "hello"
@@ -31,7 +31,7 @@
 		}
 	});
 	
-	An individual item can be found like so: alert(result.data[0]['suppliername']); 
+	An individual item can be found like so: alert(result.data[0]['name']); 
 	
 	Or using a simple loop with the column name of the feild like so:
 	for(var i=0; i < result.data.length; i++){
