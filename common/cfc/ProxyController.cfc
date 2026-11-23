@@ -119,7 +119,9 @@
 			hint="Verifies the capabilities for a given function">
 		<cfargument name="authorizedCapabilities" required="yes" default="" hint="What are capabilities required to execute this function?">
 			
-		<cfparam name="capabilityAuth" default="false" type="boolean">
+		<!--- Its own variables (2026-11-22). --->
+		<cfset var capabilityAuth = false>
+		<cfset var capability = "">
 
 		<!--- All users may edit their own profile -- but ONLY when EditProfile is the sole
 			capability being requested. When EditProfile is bundled with other capabilities
@@ -130,8 +132,8 @@
 			<cfset capabilityAuth = true>
 		<cfelse>
 			<!--- The authorizedCapabilities is either a string or a ColdFusion list --->
-			<cfloop list="#arguments.authorizedCapabilities#" index="i">
-				<cfif findNoCase(i, session.capabilityList)>
+			<cfloop list="#arguments.authorizedCapabilities#" index="capability">
+				<cfif structKeyExists(session, "capabilityList") and listFindNoCase(session.capabilityList, trim(capability))>
 					<cfset capabilityAuth = true>
 				</cfif>
 			</cfloop>
