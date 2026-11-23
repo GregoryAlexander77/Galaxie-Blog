@@ -1,8 +1,8 @@
 	<!--- Get the post ( getPostByPostId(postId, showPendingPosts, showRemovedPosts) ) --->
-	<cfset getPost = application.blog.getPostByPostId(URL.optArgs,true,true)>
+	<cfset getPost = application.blog.posts.getPostByPostId(URL.optArgs,true,true)>
 	
 	<!--- Get a list of titles and aliases for validation purposes --->
-	<cfset postAliasList = application.blog.getPostList('postAliasList')>
+	<cfset postAliasList = application.blog.posts.getPostList('postAliasList')>
 		
 	<script>
 		

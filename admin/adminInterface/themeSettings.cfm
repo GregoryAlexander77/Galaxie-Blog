@@ -3,7 +3,7 @@
 	<!--- Instantiate the default content object to get the preview --->
 	<cfobject component="#application.defaultContentObjPath#" name="DefaultContentObj">
 	<!--- Get the theme --->
-	<cfset getTheme = application.blog.getTheme(themeId=URL.optArgs)>
+	<cfset getTheme = application.blog.themes.getTheme(themeId=URL.optArgs)>
 	<!---<cfdump var="#getTheme#">--->
 		
 	<cfset themeId = getTheme[1]["ThemeId"]>
@@ -115,7 +115,7 @@
 	</cfif>
 	<cfset customFooterApplyAcrossThemes = getTheme[1]["TailEndScriptsApplyAcrossThemes"]>
 		
-	<cfset getFonts = application.blog.getFont()>
+	<cfset getFonts = application.blog.themes.getFont()>
 		
 	<!--- Load the fonts for the dropdowns --->
 	<style>
@@ -129,7 +129,7 @@
 	</style>
 		
 	<!--- Get a list of themes for validation purposes --->
-	<cfset themeList = application.blog.getThemeList()>
+	<cfset themeList = application.blog.themes.getThemeList()>
 	<!---<cfdump var="#themeList#">--->
 		
 	<script>
@@ -2397,7 +2397,7 @@
 		<cfset useEnableButton = true>
 			
 		<!--- Is the template active? This determines if the enabled checkbox is checked --->
-		<cfinvoke component="#application.blog#" method="isContentTemplateActive" returnvariable="contentTemplateIsActive">
+		<cfinvoke component="#application.blog.themes#" method="isContentTemplateActive" returnvariable="contentTemplateIsActive">
 			<cfinvokeargument name="contentTemplate" value="#contentTemplateStr#">
 		</cfinvoke>
 		
@@ -2556,7 +2556,7 @@
 		<!--- You need to enter the description manually --->	
 			
 		<!--- Is the template active? This determines if the enabled checkbox is checked --->
-		<cfinvoke component="#application.blog#" method="isContentTemplateActive" returnvariable="contentTemplateIsActive">
+		<cfinvoke component="#application.blog.themes#" method="isContentTemplateActive" returnvariable="contentTemplateIsActive">
 			<cfinvokeargument name="contentTemplate" value="#contentTemplateStr#">
 		</cfinvoke>
 			
@@ -2706,7 +2706,7 @@
 		<!--- You need to enter the description manually --->
 			
 		<!--- Is the template active? This determines if the enabled checkbox is checked --->
-		<cfinvoke component="#application.blog#" method="isContentTemplateActive" returnvariable="contentTemplateIsActive">
+		<cfinvoke component="#application.blog.themes#" method="isContentTemplateActive" returnvariable="contentTemplateIsActive">
 			<cfinvokeargument name="contentTemplate" value="#contentTemplateStr#">
 		</cfinvoke>
 	
@@ -2855,7 +2855,7 @@
 		<!--- You need to enter the description manually --->
 			
 		<!--- Is the template active? This determines if the enabled checkbox is checked --->
-		<cfinvoke component="#application.blog#" method="isContentTemplateActive" returnvariable="contentTemplateIsActive">
+		<cfinvoke component="#application.blog.themes#" method="isContentTemplateActive" returnvariable="contentTemplateIsActive">
 			<cfinvokeargument name="contentTemplate" value="#contentTemplateStr#">
 		</cfinvoke>
 
@@ -3015,7 +3015,7 @@
 		<!--- You need to enter the description manually --->
 			
 		<!--- Is the template active? This determines if the enabled checkbox is checked --->
-		<cfinvoke component="#application.blog#" method="isContentTemplateActive" returnvariable="contentTemplateIsActive">
+		<cfinvoke component="#application.blog.themes#" method="isContentTemplateActive" returnvariable="contentTemplateIsActive">
 			<cfinvokeargument name="contentTemplate" value="#contentTemplateStr#">
 		</cfinvoke>
 		
@@ -3169,7 +3169,7 @@
 			<!--- You need to enter the description manually --->
 				
 			<!--- Is the template active? This determines if the enabled checkbox is checked --->
-			<cfinvoke component="#application.blog#" method="isContentTemplateActive" returnvariable="contentTemplateIsActive">
+			<cfinvoke component="#application.blog.themes#" method="isContentTemplateActive" returnvariable="contentTemplateIsActive">
 				<cfinvokeargument name="contentTemplate" value="#contentTemplateStr#">
 			</cfinvoke>
 
@@ -3319,7 +3319,7 @@
 			<!--- You need to enter the description manually --->
 				
 			<!--- Is the template active? This determines if the enabled checkbox is checked --->
-			<cfinvoke component="#application.blog#" method="isContentTemplateActive" returnvariable="contentTemplateIsActive">
+			<cfinvoke component="#application.blog.themes#" method="isContentTemplateActive" returnvariable="contentTemplateIsActive">
 				<cfinvokeargument name="contentTemplate" value="#contentTemplateStr#">
 			</cfinvoke>
 
@@ -3468,7 +3468,7 @@
 			<!--- You need to enter the description manually --->
 				
 			<!--- Is the template active? This determines if the enabled checkbox is checked --->
-			<cfinvoke component="#application.blog#" method="isContentTemplateActive" returnvariable="contentTemplateIsActive">
+			<cfinvoke component="#application.blog.themes#" method="isContentTemplateActive" returnvariable="contentTemplateIsActive">
 				<cfinvokeargument name="contentTemplate" value="#contentTemplateStr#">
 			</cfinvoke>
 
@@ -3617,7 +3617,7 @@
 			<!--- You need to enter the description manually --->
 				
 			<!--- Is the template active? This determines if the enabled checkbox is checked --->
-			<cfinvoke component="#application.blog#" method="isContentTemplateActive" returnvariable="contentTemplateIsActive">
+			<cfinvoke component="#application.blog.themes#" method="isContentTemplateActive" returnvariable="contentTemplateIsActive">
 				<cfinvokeargument name="contentTemplate" value="#contentTemplateStr#">
 			</cfinvoke>
 
@@ -3767,7 +3767,7 @@
 			<!--- You need to enter the description manually --->
 				
 			<!--- Is the template active? This determines if the enabled checkbox is checked --->
-			<cfinvoke component="#application.blog#" method="isContentTemplateActive" returnvariable="contentTemplateIsActive">
+			<cfinvoke component="#application.blog.themes#" method="isContentTemplateActive" returnvariable="contentTemplateIsActive">
 				<cfinvokeargument name="contentTemplate" value="#contentTemplateStr#">
 			</cfinvoke>
 
@@ -3917,7 +3917,7 @@
 			<!--- You need to enter the description manually --->
 				
 			<!--- Is the template active? This determines if the enabled checkbox is checked --->
-			<cfinvoke component="#application.blog#" method="isContentTemplateActive" returnvariable="contentTemplateIsActive">
+			<cfinvoke component="#application.blog.themes#" method="isContentTemplateActive" returnvariable="contentTemplateIsActive">
 				<cfinvokeargument name="contentTemplate" value="#contentTemplateStr#">
 			</cfinvoke>
 
@@ -4067,7 +4067,7 @@
 			<!--- You need to enter the description manually --->
 				
 			<!--- Is the template active? This determines if the enabled checkbox is checked --->
-			<cfinvoke component="#application.blog#" method="isContentTemplateActive" returnvariable="contentTemplateIsActive">
+			<cfinvoke component="#application.blog.themes#" method="isContentTemplateActive" returnvariable="contentTemplateIsActive">
 				<cfinvokeargument name="contentTemplate" value="#contentTemplateStr#">
 			</cfinvoke>
 
@@ -4145,7 +4145,7 @@
 			<!--- You need to enter the description manually --->
 				
 			<!--- Is the template active? This determines if the enabled checkbox is checked --->
-			<cfinvoke component="#application.blog#" method="isContentTemplateActive" returnvariable="contentTemplateIsActive">
+			<cfinvoke component="#application.blog.themes#" method="isContentTemplateActive" returnvariable="contentTemplateIsActive">
 				<cfinvokeargument name="contentTemplate" value="#contentTemplateStr#">
 			</cfinvoke>
 
@@ -4302,7 +4302,7 @@
 		<!--- You need to enter the description manually --->
 			
 		<!--- Is the template active? This determines if the enabled checkbox is checked --->
-		<cfinvoke component="#application.blog#" method="isContentTemplateActive" returnvariable="contentTemplateIsActive">
+		<cfinvoke component="#application.blog.themes#" method="isContentTemplateActive" returnvariable="contentTemplateIsActive">
 			<cfinvokeargument name="contentTemplate" value="#contentTemplateStr#">
 		</cfinvoke>
 			

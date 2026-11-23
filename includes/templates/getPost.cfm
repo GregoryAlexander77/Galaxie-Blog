@@ -22,9 +22,9 @@ count here. --->
 	Collection's member count is already known directly from the list itself, so there's no need to query for it. --->
 	<cfset postCount = listLen(params.byPostIdList)>
 <cfelseif isPlainBlogListing and pageTypeId neq 9>
-	<cfset postCount = application.blog.getBlogPostCount()>
+	<cfset postCount = application.blog.posts.getBlogPostCount()>
 <cfelse>
-	<cfset postCount = application.blog.getPostCount(params, false, true)>
+	<cfset postCount = application.blog.posts.getPostCount(params, false, true)>
 </cfif>
 <cfif structKeyExists(request, "galaxieTimeIt") and request.galaxieTimeIt><cfset request.galaxieMarks &= "postCount=" & (getTickCount() - request.galaxieT0) & " "></cfif>
 <!--- Allow the admin to preview if the showPendingPosts URL var is present and if we are looking at a single entry. This is needed as we don't want to accidently cache the main blog page (with multiple posts) when previewing the page --->
@@ -44,17 +44,17 @@ count here. --->
 <cfif pageTypeId eq 9 and isDefined("postId")>
 	<!--- Custom pages --->
 	<!--- Get the individual post ( getPostByPostId(postId, showPendingPosts, showRemovedPosts) ) --->
-	<cfset getPost = application.blog.getPostByPostId(postId,(showPendingPosts or application.Udf.isLoggedIn()),false)>
+	<cfset getPost = application.blog.posts.getPostByPostId(postId,(showPendingPosts or application.Udf.isLoggedIn()),false)>
 <cfelse>
 	<!--- Get the posts ( getPost(params, showPendingPosts, showRemovedPosts, showJsonLd, showPromoteAtTopOfQuery) ) 
-	<cfset getPost = application.blog.getPost(params, showPendingPosts, false, true, true)>
+	<cfset getPost = application.blog.posts.getPost(params, showPendingPosts, false, true, true)>
 	--->
 	<!--- 
 	Get the posts 
 	Original code: ( getPost(params, showPendingPosts, showRemovedPosts, showJsonLd, showPromoteAtTopOfQuery) ) 
-	<cfset getPost = application.blog.getPost(params, showPendingPosts, false, true, true)>
+	<cfset getPost = application.blog.posts.getPost(params, showPendingPosts, false, true, true)>
 	--->
-	<cfinvoke component="#application.blog#" method="getPost" returnvariable="getPost">
+	<cfinvoke component="#application.blog.posts#" method="getPost" returnvariable="getPost">
 		<cfinvokeargument name="params" value="#params#">
 		<!--- Show blog posts and pages --->
 		<cfinvokeargument name="showPages" value="true">
@@ -119,7 +119,7 @@ count here. --->
 	<cfelse><!---<cfif postFound>--->
 		<cftry>
 			<!--- Get the potential URL redirect when the post is inactive. We are using the alias here as it is in the params struct and we don't have other identifying information. --->
-			<cfset getPostRedirect = application.blog.getPostRedirect(params.byAlias)>
+			<cfset getPostRedirect = application.blog.posts.getPostRedirect(params.byAlias)>
 			<cfif arrayLen(getPostRedirect)>
 				<!--- See if there is a redirect --->
 				<cfset redirectUrl = getPostRedirect[1]["RedirectUrl"]>

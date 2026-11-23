@@ -26,7 +26,7 @@
 				<cfset additionalTitle = "">
 				<cfset categoryLoopCount = "1">
 				<cfloop index="thisCategoryId" list="#URL.categoryId#">
-					<cfset getTitle = application.blog.getCategory(thisCategoryId)>
+					<cfset getTitle = application.blog.categories.getCategory(thisCategoryId)>
 					<cfset additionalTitle = additionalTitle & ": " & getTitle[1]['Category']>
 					<cfset categoryLoopCount = categoryLoopCount + 1>
 				</cfloop>
@@ -57,7 +57,7 @@
 
 				<!--- Get all of the keywords that may be enclosed in the post header. --->
 				<cfif len(getPost[1]["PostHeader"])>
-					<cfset xmlKeywords = application.blog.inspectPostContentForXmlKeywords(getPost[1]["PostHeader"])>
+					<cfset xmlKeywords = application.blog.posts.inspectPostContentForXmlKeywords(getPost[1]["PostHeader"])>
 				<cfelse>
 					<cfset xmlKeywords = "">
 				</cfif>
@@ -140,13 +140,13 @@
 			<!--- Galaxie Blog Directive to change the Kendo library for a post. This is handy in order to use the much smaller Kendo Core library for the main site but still be able to include the professional Kendo version (if you have a license) to occassionally handle more advanced stuff, like Kendo grids --->
 			<cfif findNoCase("kendoCommercial", xmlKeywords) gt 0>
 				<!--- An explicit per-post directive always wins over the automatic detection below. --->
-				<cfset thisKendoCommercial = application.blog.getXmlKeywordValue(getPost[1]["PostHeader"], 'kendoCommercial')>
+				<cfset thisKendoCommercial = application.blog.posts.getXmlKeywordValue(getPost[1]["PostHeader"], 'kendoCommercial')>
 			<cfelseif pageTypeId neq 2><!--- Always (owner, 2026-10-28): public pages use Kendo Core unless a post needs a Professional widget. --->
 				<!--- No explicit directive on this post, and the blog owner wants public-facing pages to default to Kendo Core, only pulling in the larger Kendo Professional download when this specific post actually needs it (eg. it embeds a Kendo Grid). Never applies to admin pages (pageTypeId 2), which always use the site-wide kendoCommercial setting. --->
-				<cfset thisKendoCommercial = application.blog.postNeedsKendoCommercial(getPost[1]["Body"], getPost[1]["MoreBody"])>
+				<cfset thisKendoCommercial = application.blog.posts.postNeedsKendoCommercial(getPost[1]["Body"], getPost[1]["MoreBody"])>
 			</cfif>
 			<cfif findNoCase("kendoSourceLocation", xmlKeywords) gt 0> 
-				<cfset thisKendoSourceLocation = application.blog.getXmlKeywordValue(getPost[1]["PostHeader"], 'kendoSourceLocation')>
+				<cfset thisKendoSourceLocation = application.blog.posts.getXmlKeywordValue(getPost[1]["PostHeader"], 'kendoSourceLocation')>
 			</cfif>
 
 			<!--- Galaxie Blog Directives to handle SEO Meta tags. getXmlOverride() (includes/helpers/page.cfm) uses the keyword's XML value when present, otherwise keeps the value already computed above, so each of these collapses to one line. --->

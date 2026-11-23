@@ -3,7 +3,7 @@ details button, New post > Booking, and the Bookings window. A booking page is a
 widget, offering every booking type, one category or one booking type (models/Bookings.cfc, Booking pages). Saved straight
 away by ProxyController.cfc's saveBookingPage; Make it an ordinary page takes the widget off (removeBookingPage). --->
 <cfset bookingPagePostId = val(URL.optArgs)>
-<cfset bookingPagePost = application.blog.getPostByPostId(postId = bookingPagePostId, showPendingPosts = true, showRemovedPosts = true)>
+<cfset bookingPagePost = application.blog.posts.getPostByPostId(postId = bookingPagePostId, showPendingPosts = true, showRemovedPosts = true)>
 <cfset bookingPageOffer = application.bookings.getPageOffer(bookingPagePostId)>
 <cfset bookingPageChoices = application.bookings.getOfferChoices()>
 <cfset bookingPageTypeCount = arrayLen(application.bookings.getBookingTypes(activeOnly = true))>

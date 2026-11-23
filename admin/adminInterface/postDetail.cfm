@@ -2,8 +2,8 @@
 	<cfobject component="#application.rendererComponentPath#" name="RendererObj">
 	
 	<!--- Get the post ( ( getPostByPostId(postId, showPendingPosts, showRemovedPosts) ) ) 
-	<cfset getPost = application.blog.getPostByPostId(URL.optArgs,true,true)>--->
-	<cfinvoke component="#application.blog#" method="getPostByPostId" returnvariable="getPost">
+	<cfset getPost = application.blog.posts.getPostByPostId(URL.optArgs,true,true)>--->
+	<cfinvoke component="#application.blog.posts#" method="getPostByPostId" returnvariable="getPost">
 		<cfinvokeargument name="postId" value="#URL.optArgs#">
 		<cfinvokeargument name="showPages" value="true">
 		<cfinvokeargument name="showBlogPosts" value="true">
@@ -12,7 +12,7 @@
 	</cfinvoke>
 	<!--- Autosave (2026-11-18, owner; models/PostAutosave.cfc): this person's crash copy of the post, if one was left behind. The
 	browser keeps its own copy too; the script at the end of this file offers the newer of the two when it differs from the post. --->
-	<cfset postAutosaveUserId = val(application.blog.getUserIdByUserName(session.userName))>
+	<cfset postAutosaveUserId = val(application.blog.users.getUserIdByUserName(session.userName))>
 	<cftry>
 		<cfset postAutosave = application.blog.getPostAutosave().get(val(getPost[1]['PostId']), postAutosaveUserId)>
 		<cfcatch type="any"><cfset postAutosave = {}></cfcatch>
@@ -125,13 +125,13 @@
 	
 	<!--- Drop down queries --->
 	<!--- Get all of the selected categories. We need this to display the current categories in the dropdown menu --->
-	<cfset getSelectedCategories = application.blog.getCategoriesForPost(URL.optArgs)>
-	<cfset getSelectedTags = application.blog.getTagsForPost(URL.optArgs)>
-	<cfset getRelatedPosts = application.blog.getRelatedPosts(postId=URL.optArgs)>
+	<cfset getSelectedCategories = application.blog.categories.getCategoriesForPost(URL.optArgs)>
+	<cfset getSelectedTags = application.blog.tags.getTagsForPost(URL.optArgs)>
+	<cfset getRelatedPosts = application.blog.posts.getRelatedPosts(postId=URL.optArgs)>
 	<!---Related Posts: <cfdump var="#getRelatedPosts#">--->
 	<!--- Page Collections - which Collection(s) this Page belongs to, plus every Collection that exists to populate the multi-select. Only relevant for a Page, not a Post. --->
-	<cfset getSelectedPageCollections = application.blog.getPageCollectionsForPost(URL.optArgs)>
-	<cfset getAllPageCollectionsForDropdown = application.blog.getAllPageCollections()>
+	<cfset getSelectedPageCollections = application.blog.pageCollections.getPageCollectionsForPost(URL.optArgs)>
+	<cfset getAllPageCollectionsForDropdown = application.blog.pageCollections.getAllPageCollections()>
 		
 	<!--- Create a list of categories --->
 	<cfset thisSelectedCategoryIdList = "">

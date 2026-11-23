@@ -22,7 +22,7 @@
 	ever active on a post at a time (see savePostHeroGradient()/savePostHeroAnimation() in
 	org/camden/blog/blog.cfc), so whichever one is
 	currently picked owns these three columns. HeroOverlayFont is a font NAME (matches a Font.Font value from
-	application.blog.getThemeFonts()), not a file path - the actual @font-face CSS comes from
+	application.blog.themes.getThemeFonts()), not a file path - the actual @font-face CSS comes from
 	includes/templates/font.cfm, same font-serving mechanism tinyMce.cfm's own font picker already uses. --->
 	<cfproperty name="HeroGradient" ormtype="string" length="1000" default="">
 	<cfproperty name="HeroOverlayText" ormtype="string" length="500" default="">

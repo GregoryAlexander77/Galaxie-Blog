@@ -16,11 +16,11 @@
 		<cfobject component="#application.rendererComponentPath#" name="RendererObj">
 
 		<!--- Get the post. The last argument should also show posts that are removed. --->
-		<cfset getPost = application.blog.getPostByPostId(URL.optArgs,true)>
+		<cfset getPost = application.blog.posts.getPostByPostId(URL.optArgs,true)>
 		<!---<cfdump var="#getPost#">--->
 
 		<!--- Get the current blog theme --->
-		<cfset kendoTheme = application.blog.getSelectedKendoTheme()>
+		<cfset kendoTheme = application.blog.themes.getSelectedKendoTheme()>
 
 		<!--- Render the thumnbail HTML. Pass in the getPost obj and if you want to render the thumbnail --->
 		<cfset thumbnailHtml = RendererObj.renderMediaPreview(kendoTheme, getPost, true)>

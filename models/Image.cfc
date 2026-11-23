@@ -786,7 +786,7 @@ public string function horizontalCrop(required any imagePath hint="Provide the f
 public string function generateHeroArt(required numeric postId) output="false"
 		hint="Deterministic per-post gradient SVG for BlogOption.NoImageFallbackMode='generated' (and as the graceful fallback for 'pool' mode when the pool carousel has no items yet). Seeded off postId alone, never the title, so the art never changes when a post is edited. Generated once and written to disk as a static .svg - every call after the first is just a fileExists() check, not a re-generation." {
 
-	var kendoTheme = application.blog.getSelectedKendoTheme();
+	var kendoTheme = application.blog.themes.getSelectedKendoTheme();
 	var destination = expandPath("#application.baseUrl#/images/heroArt");
 	/* 2026-10-01: the theme name is part of the cache filename (not just the postId) specifically so
 	switching the site's Kendo theme naturally produces fresh on-theme art for every post instead of silently
@@ -812,7 +812,7 @@ public string function generateHeroArt(required numeric postId) output="false"
 	off the theme's own accentColor (java.awt.Color's RGBtoHSB/HSBtoRGB, confirmed live via
 	TestUtility.cfc's testComplementaryColors()), paired with its computed complement, so generated art now
 	actually matches whichever theme is selected instead of a generic palette. */
-	var rotatedColors = application.blog.getRotatedThemeColors(kendoTheme=kendoTheme, count=8);
+	var rotatedColors = application.blog.themes.getRotatedThemeColors(kendoTheme=kendoTheme, count=8);
 
 	if (fileExists(filePath)) {
 		return publicUrl;
@@ -839,7 +839,7 @@ public string function generateHeroArt(required numeric postId) output="false"
 		vividHue = vividHue - int(vividHue);
 		baseHue = right("000000" & formatBaseN(bitAnd(javaColor.HSBtoRGB(javaCast("float", vividHue), javaCast("float", 0.6), javaCast("float", 0.75)), 16777215), 16), 6);
 	}
-	colorPair = ["##" & baseHue, "##" & application.blog.getComplementaryColor(baseHue)];
+	colorPair = ["##" & baseHue, "##" & application.blog.themes.getComplementaryColor(baseHue)];
 	angle = (arguments.postId mod 8) * 45;
 
 	/* 2026-10-01: gradientTransform="rotate(angle)" on the default objectBoundingBox gradient space

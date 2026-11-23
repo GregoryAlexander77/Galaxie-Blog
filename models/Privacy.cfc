@@ -30,9 +30,9 @@ component displayName="Privacy" output="false" hint="Privacy (5.0.x, 2026-10-31,
 				if (arrayLen(existing)) {
 					id = existing[1];
 				} else {
-					id = application.blog.insertNewPost(postType = "page", author = arguments.authorId, title = "Privacy",
+					id = application.blog.posts.insertNewPost(postType = "page", author = arguments.authorId, title = "Privacy",
 						description = "How " & application.BlogDbObj.getBlogTitle() & " handles your information.");
-					application.blog.savePost(postId = id, postType = "page", author = arguments.authorId, title = "Privacy",
+					application.blog.posts.savePost(postId = id, postType = "page", author = arguments.authorId, title = "Privacy",
 						description = "How " & application.BlogDbObj.getBlogTitle() & " handles your information.", post = templateHtml(), released = true, emailSubscriber = false);
 					// savePost releases only for someone allowed to release posts; the privacy page is always out.
 					local.privacyPost = entityLoadByPK("Post", id);

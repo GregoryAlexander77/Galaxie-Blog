@@ -4,9 +4,9 @@
 	<div id="fixedNavHeader">
 		<cfsilent>
 		<!--- Get the parent categories --->
-		<cfset parentCategories = application.blog.getCategories(parentCategory=1)>
+		<cfset parentCategories = application.blog.categories.getCategories(parentCategory=1)>
 		<!--- Get the themes. This is a HQL array --->
-		<cfset themeNames = application.blog.getThemeNames()>
+		<cfset themeNames = application.blog.themes.getThemeNames()>
 		<!--- Parent link logic- if the parent site is specified in the admin site, link it to the logo. Otherwise, use the blog site. --->
 		<cfif len(application.parentSiteLink)>
 			<cfset logoLink = application.parentSiteLink>

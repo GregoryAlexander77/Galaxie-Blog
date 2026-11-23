@@ -106,9 +106,9 @@ remote function getDefaultContentPreview(
 					We need to set a numeric value to determine what div is calling the toggleSideBarPanel javascript menu as our "javascript:toggleSideBarPanel('divName'); statement is failing with a single qouted string. Send 1 for topManu, and 2 for the fixedNavMenu.
 					*/
 				// Get the parent categories
-				parentCategories = application.blog.getCategories(parentCategory=1);
+				parentCategories = application.blog.categories.getCategories(parentCategory=1);
 				// Get the themes. This is a HQL array
-				themeNames = application.blog.getThemeNames();
+				themeNames = application.blog.themes.getThemeNames();
 				// We are not going to cache this template. There would be no gain due to the number of conditional blocks requred.
 				// Optional header composite zone
 			}
@@ -176,9 +176,9 @@ remote function getDefaultContentPreview(
 		param name="menuDivName" default="";
 		param name="layerNumber" default="";
 		// Get the parent categories
-		parentCategories = application.blog.getCategories(parentCategory=1);
+		parentCategories = application.blog.categories.getCategories(parentCategory=1);
 		// Get the themes. This is a HQL array
-		themeNames = application.blog.getThemeNames();
+		themeNames = application.blog.themes.getThemeNames();
 		savecontent variable="contentPreview" {
 			// Include the content template for the navigation script
 			// Note: the first menu option should not have spaces if you want the menu to be aligned with the blog text.
@@ -308,7 +308,7 @@ remote function getDefaultContentPreview(
 			
 			*/
 		// Get the author from the user table
-		authorData = application.blog.getUser(userId=session.userId, includeSecurityCredentials=false);
+		authorData = application.blog.users.getUser(userId=session.userId, includeSecurityCredentials=false);
 		savecontent variable="contentPreview" {
 			// Only when there is a picture (2026-11-08, owner): with none, this drew a broken image with its alt text cut off by the round frame.
 			writeOutput('
@@ -616,7 +616,7 @@ remote function getDefaultContentPreview(
 		}
 	} else if (findNoCase('recentPostsPod', arguments.contentTemplate)) {
 		// Get the new recent posts
-		recentPosts = application.blog.getRecentPosts();
+		recentPosts = application.blog.posts.getRecentPosts();
 		savecontent variable="contentPreview" {
 			writeOutput('
 			
@@ -715,7 +715,7 @@ remote function getDefaultContentPreview(
 		lenComment = "200";
 		if (not application.includeDisqus) {
 			// We will use the revised commenting interface that was built into Galaxie Blog
-			getRecentComments = application.blog.getRecentComments(numComments);
+			getRecentComments = application.blog.comments.getRecentComments(numComments);
 		}
 		// (cfif application.includeDisqus)
 		// Set the name of the element that will contain the recent disqus comments.
@@ -885,7 +885,7 @@ remote function getDefaultContentPreview(
 			writeOutput('
 				
 				');
-			categories = application.blog.getCategories(parentCategory=1);
+			categories = application.blog.categories.getCategories(parentCategory=1);
 			writeOutput('
 	
 				<table align="center" class="k-content fixedPodTable" width="100%" cellpadding="0" cellspacing="0">
@@ -975,7 +975,7 @@ remote function getDefaultContentPreview(
 					
 				
 				');
-			getMonthlyArchives = application.blog.getArchives(archiveYears=5);
+			getMonthlyArchives = application.blog.posts.getArchives(archiveYears=5);
 			writeOutput('
 
 				<table align="center" class="k-content fixedPodTable" width="100%" cellpadding="0" cellspacing="0">

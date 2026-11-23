@@ -5,13 +5,13 @@
 	Notes on css files: I typically use internal stylesheets as I have access to variables in a .cfm page that uses them. If I externalize the css files, I lose the ability to easilly use ColdFusion dynamic variables. --->
 		
 	<!--- Get the fonts that need to be loaded from the db --->
-	<cfinvoke component="#application.blog#" method="getThemeFonts" returnvariable="getSelfHostedFonts">
+	<cfinvoke component="#application.blog.themes#" method="getThemeFonts" returnvariable="getSelfHostedFonts">
 		<cfinvokeargument name="themeId" value="#themeId#">
 		<cfinvokeargument name="selfHosted" value="1">
 	</cfinvoke>
 		
 	<!--- Future use 
-	<cfinvoke component="#application.blog#" method="getFont" returnvariable="getGoogleFonts">
+	<cfinvoke component="#application.blog.themes#" method="getFont" returnvariable="getGoogleFonts">
 		<cfinvokeargument name="googleFont" value="true">
 		<cfinvokeargument name="SelfHosted" value="false">
 		<cfinvokeargument name="webSafe" value="false">

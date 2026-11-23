@@ -16,22 +16,22 @@
 <cfset theme = getTheme[1]["Theme"]>
 <cfset selectedTheme = getTheme[1]["SelectedTheme"]>
 <!--- Get Kendo Theme color properties --->
-<cfset accentColor = application.blog.getPrimaryColorsByTheme(kendoTheme:kendoTheme,setting:'accentColor')>
-<cfset baseColor = application.blog.getPrimaryColorsByTheme(kendoTheme:kendoTheme,setting:'baseColor')>
-<cfset headerBgColor = application.blog.getPrimaryColorsByTheme(kendoTheme:kendoTheme,setting:'headerBgColor')>	
-<cfset headerTextColor = application.blog.getPrimaryColorsByTheme(kendoTheme:kendoTheme,setting:'headerTextColor')>
-<cfset hoverBgColor = application.blog.getPrimaryColorsByTheme(kendoTheme:kendoTheme,setting:'hoverBgColor')>
+<cfset accentColor = application.blog.themes.getPrimaryColorsByTheme(kendoTheme:kendoTheme,setting:'accentColor')>
+<cfset baseColor = application.blog.themes.getPrimaryColorsByTheme(kendoTheme:kendoTheme,setting:'baseColor')>
+<cfset headerBgColor = application.blog.themes.getPrimaryColorsByTheme(kendoTheme:kendoTheme,setting:'headerBgColor')>	
+<cfset headerTextColor = application.blog.themes.getPrimaryColorsByTheme(kendoTheme:kendoTheme,setting:'headerTextColor')>
+<cfset hoverBgColor = application.blog.themes.getPrimaryColorsByTheme(kendoTheme:kendoTheme,setting:'hoverBgColor')>
 <!--- This is the separater color on the standard breadcrumb --->
-<cfset hoverBorderColor = application.blog.getPrimaryColorsByTheme(kendoTheme:kendoTheme,setting:'hoverBorderColor')>	
-<cfset textColor = application.blog.getPrimaryColorsByTheme(kendoTheme:kendoTheme,setting:'textColor')>	
-<cfset selectedTextColor = application.blog.getPrimaryColorsByTheme(kendoTheme:kendoTheme,setting:'selectedTextColor')>	
-<cfset contentBorderColor = application.blog.getPrimaryColorsByTheme(kendoTheme:kendoTheme,setting:'contentBorderColor')>	
-<cfset contentBgColor = application.blog.getPrimaryColorsByTheme(kendoTheme:kendoTheme,setting:'contentBgColor')>
-<cfset alternateBgColor = application.blog.getPrimaryColorsByTheme(kendoTheme:kendoTheme,setting:'alternateBgColor')>	
-<cfset errorColor = application.blog.getPrimaryColorsByTheme(kendoTheme:kendoTheme,setting:'error')>
-<cfset warningColor = application.blog.getPrimaryColorsByTheme(kendoTheme:kendoTheme,setting:'warning')>
-<cfset successColor = application.blog.getPrimaryColorsByTheme(kendoTheme:kendoTheme,setting:'success')>
-<cfset infoColor = application.blog.getPrimaryColorsByTheme(kendoTheme:kendoTheme,setting:'info')>
+<cfset hoverBorderColor = application.blog.themes.getPrimaryColorsByTheme(kendoTheme:kendoTheme,setting:'hoverBorderColor')>	
+<cfset textColor = application.blog.themes.getPrimaryColorsByTheme(kendoTheme:kendoTheme,setting:'textColor')>	
+<cfset selectedTextColor = application.blog.themes.getPrimaryColorsByTheme(kendoTheme:kendoTheme,setting:'selectedTextColor')>	
+<cfset contentBorderColor = application.blog.themes.getPrimaryColorsByTheme(kendoTheme:kendoTheme,setting:'contentBorderColor')>	
+<cfset contentBgColor = application.blog.themes.getPrimaryColorsByTheme(kendoTheme:kendoTheme,setting:'contentBgColor')>
+<cfset alternateBgColor = application.blog.themes.getPrimaryColorsByTheme(kendoTheme:kendoTheme,setting:'alternateBgColor')>	
+<cfset errorColor = application.blog.themes.getPrimaryColorsByTheme(kendoTheme:kendoTheme,setting:'error')>
+<cfset warningColor = application.blog.themes.getPrimaryColorsByTheme(kendoTheme:kendoTheme,setting:'warning')>
+<cfset successColor = application.blog.themes.getPrimaryColorsByTheme(kendoTheme:kendoTheme,setting:'success')>
+<cfset infoColor = application.blog.themes.getPrimaryColorsByTheme(kendoTheme:kendoTheme,setting:'info')>
 	
 <!--- Logic to determine what side the padding should occur when the alignBlogMenuWithBlogContent argument is true. --->
 <!--- Don't set any padding unless the stretchHeaderAcrossPage is true. Otherwise the header will be scrunched up in the center of the page. --->

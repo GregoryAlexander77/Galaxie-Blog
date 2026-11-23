@@ -141,7 +141,7 @@ private void function markDone(required string step) output="false" {
 }
 
 private any function getOwner() output="false" hint="The blog owner's Users entity, or null: the same person the Bio window shows (blog.cfc getBlogOwner - the owner named in galaxie.ini.cfm, or the first user when it names none)." {
-	var owners = application.blog.getBlogOwner();
+	var owners = application.blog.users.getBlogOwner();
 	if (arrayLen(owners) and val(owners[1]["UserId"] ?: 0)) {
 		return entityLoadByPK("Users", owners[1]["UserId"]);
 	}
@@ -211,7 +211,7 @@ public void function saveLook(required string themeAlias) output="false" hint="S
 		fail("That theme isn't available.");
 	}
 	// blog.saveTheme clears every other theme's selection first, and clears the theme cache.
-	application.blog.saveTheme(themeId = themeRows[1], selectedTheme = "1");
+	application.blog.themes.saveTheme(themeId = themeRows[1], selectedTheme = "1");
 	markDone("look");
 	application.blog.flushGalaxieCache(type = "all");
 }
@@ -434,7 +434,7 @@ public void function saveAbout(
 	// The About window: the owner's own words, signed with their name, for every theme and both layouts.
 	if (len(trim(arguments.aboutSite))) {
 		aboutHtml = '<div class="k-content">' & paragraphs(arguments.aboutSite) & '<p>' & encodeForHtml(fullName) & '</p></div>';
-		application.blog.saveContentOutput(contentTemplate = "aboutWindow", themeId = "", contentOutputDesktop = aboutHtml, contentOutputMobile = aboutHtml);
+		application.blog.themes.saveContentOutput(contentTemplate = "aboutWindow", themeId = "", contentOutputDesktop = aboutHtml, contentOutputMobile = aboutHtml);
 	}
 	markDone("about");
 	application.blog.flushGalaxieCache(type = "all");
@@ -472,8 +472,8 @@ public void function saveFooter(required string style) output="false"
 	/* 5.0 (owner, 2026-10-27): no links in the footer - no About page or Contact yet (to revisit next version) - so Simple is the
 	standard footer, the same as "none": the logo and the version line, like gregoryalexander.com and galaxieblog.org. */
 	if (arguments.style eq "none" or arguments.style eq "simple") {
-		application.blog.saveContentOutput(contentTemplate = "compositeFooter", themeId = "", revertDesktop = "true");
-		application.blog.saveContentOutput(contentTemplate = "compositeFooter", themeId = "", revertMobile = "true");
+		application.blog.themes.saveContentOutput(contentTemplate = "compositeFooter", themeId = "", revertDesktop = "true");
+		application.blog.themes.saveContentOutput(contentTemplate = "compositeFooter", themeId = "", revertMobile = "true");
 		application.events.setSetting(0, "setupFooterHash", "");
 		application.blog.flushGalaxieCache(type = "all");
 		return;
@@ -502,7 +502,7 @@ public void function saveFooter(required string style) output="false"
 		html = html & '<p>' & arrayToList(parts, ' &middot; ') & '</p>';
 	}
 	html = html & '</div>';
-	application.blog.saveContentOutput(contentTemplate = "compositeFooter", themeId = "", contentOutputDesktop = html, contentOutputMobile = html, active = "true");
+	application.blog.themes.saveContentOutput(contentTemplate = "compositeFooter", themeId = "", contentOutputDesktop = html, contentOutputMobile = html, active = "true");
 	// Remember exactly what was written, so a later run can tell this footer from one the owner changed.
 	application.events.setSetting(0, "setupFooterHash", hash(html));
 	application.blog.flushGalaxieCache(type = "all");
@@ -631,7 +631,7 @@ public numeric function gettingStartedPostId() output="false" hint="The getting-
 					/* A site built from pages (2026-10-28): once Configure Homepage shows pages or collections, those are the home page.
 					Not shown then, but kept: it comes back if the home page goes back to the post list before a post is out. */
 					try {
-						var homeSettings = application.blog.getHomepageSettings();
+						var homeSettings = application.blog.pageCollections.getHomepageSettings();
 						if ((homeSettings.showPages and listLen(homeSettings.pageIdList)) or homeSettings.showCollections) {
 							id = 0;
 						}
@@ -774,14 +774,14 @@ private numeric function makePost(
 	if (arrayLen(existing)) {
 		postId = existing[1][1];
 	} else {
-		postId = application.blog.insertNewPost(postType = arguments.postType, author = arguments.authorId, title = arguments.title, description = arguments.description);
+		postId = application.blog.posts.insertNewPost(postType = arguments.postType, author = arguments.authorId, title = arguments.title, description = arguments.description);
 	}
 	// {editLink} in the text (2026-10-20): a link that opens this post in the editor (the admin home opens ?editPost=).
 	// savePost reads the author without declaring it as an argument, so it is passed by name.
-	application.blog.savePost(postId = postId, postType = arguments.postType, author = arguments.authorId, title = arguments.title, description = arguments.description,
+	application.blog.posts.savePost(postId = postId, postType = arguments.postType, author = arguments.authorId, title = arguments.title, description = arguments.description,
 		post = replace(arguments.body, "{editLink}", application.baseUrl & "/admin/?editPost=" & postId, "all"), released = true, emailSubscriber = false);
 	if (len(arguments.gradient)) {
-		application.blog.savePostHeroGradient(postId = postId, heroGradient = arguments.gradient);
+		application.blog.posts.savePostHeroGradient(postId = postId, heroGradient = arguments.gradient);
 		application.blog.flushGalaxieCache(type = "post", postId = postId);
 	}
 	return postId;
@@ -796,10 +796,10 @@ public void function finish() output="false" hint="Applies the home page layout 
 	var layout = optionObj.getSetupHomeLayout() ?: "";
 	var about = ormExecuteQuery("SELECT PostId FROM Post WHERE Title = 'About' AND IsPage = :isPage AND Remove = :removed ORDER BY PostId", { isPage = true, removed = false });
 	if (listFind("about,featured", layout) and arrayLen(about)) {
-		application.blog.saveHomepageSettings(showPages = true, pageIdList = about[1], showCollections = false,
+		application.blog.pageCollections.saveHomepageSettings(showPages = true, pageIdList = about[1], showCollections = false,
 			collectionIdList = "", showBlogPosts = layout eq "featured");
 	} else if (layout eq "posts") {
-		application.blog.saveHomepageSettings(showPages = false, pageIdList = "", showCollections = false,
+		application.blog.pageCollections.saveHomepageSettings(showPages = false, pageIdList = "", showCollections = false,
 			collectionIdList = "", showBlogPosts = true);
 	}
 	// "keep" (2026-10-24) changes nothing: an updated blog's own home page settings stay.

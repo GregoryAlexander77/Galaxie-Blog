@@ -4,7 +4,7 @@ Cached as one unit (galaxieCache) since nothing after this file reads pageCollec
 <cfset pageCollectionDetailCacheKey = "pageCollectionDetail" & homepageCollectionId>
 <cfmodule template="#application.baseUrl#/includes/helpers/galaxieCache.cfm" cachename="#pageCollectionDetailCacheKey#" scope="html" file="#application.baseUrl#/cache/pageCollections/#pageCollectionDetailCacheKey#.cfm" timeout="#(24*3600)#" debug="false" disabled="#application.disableCache#">
 <cfset pageCollection = entityLoadByPK("PageCollection", homepageCollectionId)>
-<cfset pcMembers = application.blog.getPageCollectionMembers(homepageCollectionId)>
+<cfset pcMembers = application.blog.pageCollections.getPageCollectionMembers(homepageCollectionId)>
 
 <cfif isObject(pageCollection)>
 <!--- id must be "blogContent", not "contentInnerContainer" - that's the id blogContentHtml.cfm's own wrapper uses, and it's the one with display:table-cell in blogContentCss.cfm, which is what makes it sit beside #sidebar (also table-cell) as CSS-generated anonymous table siblings inside <main>. Without it, this div falls out of that layout and the sidebar drops below instead of beside it. --->

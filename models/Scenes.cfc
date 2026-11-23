@@ -577,7 +577,7 @@ public string function usePostHeroParallax(
 	var size = 0;
 	var held = listFind("edge,sharp,fade", arguments.ending) gt 0;
 	// The title and picture as the post page has them (the picture is in the media table, not on Post).
-	var posts = application.blog.getPostByPostId(arguments.postId, true, true);
+	var posts = application.blog.posts.getPostByPostId(arguments.postId, true, true);
 	var post = arrayLen(posts) ? posts[1] : {};
 	var section = {};
 	var source = "";
@@ -628,7 +628,7 @@ public string function usePostHeroParallax(
 	/* The heading's look. getFont matches a name with LIKE, so only an exact match counts; headingFontId makes the scene load the
 	font's file wherever it shows (getFontFaceCss). */
 	if (len(trim(arguments.font))) {
-		fontRows = application.blog.getFont(font = trim(arguments.font));
+		fontRows = application.blog.themes.getFont(font = trim(arguments.font));
 		for (fontRow in fontRows) {
 			if (fontRow["Font"] eq trim(arguments.font)) {
 				section["headingFont"] = '"' & replace(fontRow["Font"], '"', '', 'all') & '", sans-serif';
@@ -691,12 +691,12 @@ public string function getFontFaceCss(required string sceneJson) output="false"
 	for (m in named) {
 		fontName = reReplace(m, '^.*:\s*"\\"([^"\\]+)\\"$', "\1");
 		// getFont matches a name with LIKE, so only an exact match counts.
-		for (candidate in application.blog.getFont(font = fontName)) {
+		for (candidate in application.blog.themes.getFont(font = fontName)) {
 			if (candidate["Font"] eq fontName) { ids[candidate["FontId"]] = true; }
 		}
 	}
 	cfloop(collection=ids, item="m") {
-		font = application.blog.getFont(fontId = m);
+		font = application.blog.themes.getFont(fontId = m);
 		// getFont's rows are case-sensitive maps on Adobe ColdFusion (HQL "new Map"), so the keys are written exactly.
 		if (arrayLen(font) and len(font[1]["FileName"] ?: "") and not (isBoolean(font[1]["WebSafeFont"] ?: "") and font[1]["WebSafeFont"])) {
 			// The same family name as the public pages' own @font-face rules (includes/templates/font.cfm).

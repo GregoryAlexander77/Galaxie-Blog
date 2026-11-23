@@ -1,5 +1,5 @@
 	<!--- Get the comment --->
-	<cfset getComment = application.blog.getComment(URL.optArgs)>
+	<cfset getComment = application.blog.comments.getComment(URL.optArgs)>
 	<!---<cfdump var="#getComment#">--->		
 	
 	<!---********************* Comment Detail editor *********************--->

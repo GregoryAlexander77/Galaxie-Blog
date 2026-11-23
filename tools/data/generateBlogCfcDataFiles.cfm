@@ -47,7 +47,7 @@ Categories
 
 	<cfoutput query="getBlogCfcCategories">
 		<!--- Save the category. This function will not insert duplicate categories. --->
-		<cfinvoke component="#application.blog#" method="saveCategory" returnvariable="categoryId">
+		<cfinvoke component="#application.blog.categories#" method="saveCategory" returnvariable="categoryId">
 			<cfinvokeargument name="category" value="#categoryname#">
 		</cfinvoke>
 	</cfoutput>
@@ -92,7 +92,7 @@ Posts
 		<cfset body = replaceNoCase('</postData> ', body)>
 
 		<!--- Invoke the insertNewPost function. This will return the new postId --->
-		<cfinvoke component="#application.blog#" method="insertNewPost" returnvariable="postId">
+		<cfinvoke component="#application.blog.posts#" method="insertNewPost" returnvariable="postId">
 			<cfinvokeargument name="author" value="1">
 			<cfinvokeargument name="title" value="#title#">
 			<cfinvokeargument name="description" value="#left(body, 125)#">
@@ -114,7 +114,7 @@ Posts
 		</cfif>
 
 		<!--- See if the media already exists. This will return a numeric value of the mediaId. If it does not exist, it will return a 0 --->
-		<cfinvoke component="#application.blog#" method="getPostEnclosureMediaIdByUrl" returnvariable="mediaId">
+		<cfinvoke component="#application.blog.media#" method="getPostEnclosureMediaIdByUrl" returnvariable="mediaId">
 			<cfinvokeargument name="postId" value="#postId#">
 			<cfinvokeargument name="mediaUrl" value="#newImageUrl##imageName#">
 		</cfinvoke>
@@ -124,7 +124,7 @@ Posts
 
 		<cfif mediaId gt 0 and len(imageName)>
 			<!--- update the record. --->
-			<cfinvoke component="#application.blog#" method="updateMediaRecord" returnvariable="mediaId">
+			<cfinvoke component="#application.blog.media#" method="updateMediaRecord" returnvariable="mediaId">
 				<cfinvokeargument name="mediaId" value="#mediaId#" />
 				<cfinvokeargument name="postId" value="#postId#" />
 				<cfinvokeargument name="mediaPath" value="#newImagePath##imageName#" />
@@ -138,7 +138,7 @@ Posts
 			</cfinvoke>
 		<cfelse><!---<cfif mediaId gt 0>--->
 			<!--- Insert the record to the database. --->
-			<cfinvoke component="#application.blog#" method="insertMediaRecord" returnvariable="mediaId">
+			<cfinvoke component="#application.blog.media#" method="insertMediaRecord" returnvariable="mediaId">
 				<cfinvokeargument name="postId" value="#postId#" />
 				<cfinvokeargument name="mediaPath" value="#newImagePath##imageName#" />
 				<cfinvokeargument name="mediaUrl" value="#newImageUrl##imageName#" />
@@ -152,7 +152,7 @@ Posts
 		</cfif><!---<cfif mediaId gt 0>--->
 
 		<!--- Update the post with the rest of the post data. --->
-		<cfinvoke component="#application.blog#" method="savePost" returnvariable="postId">
+		<cfinvoke component="#application.blog.posts#" method="savePost" returnvariable="postId">
 			<cfinvokeargument name="postId" value="#postId#">
 			<cfinvokeargument name="author" value="1">
 			<cfinvokeargument name="title" value="#title#">
@@ -197,18 +197,18 @@ Post Categories
 			<!--- Get the BlogCfc post title --->
 			<cfset postTitle = getBlogCfcPostTitleById(entryidfk)>
 			<!--- Get the Galaxie postId by the title. This returns an array. --->
-			<cfset getPost = application.blog.getPosts(title=postTitle)>
+			<cfset getPost = application.blog.posts.getPosts(title=postTitle)>
 
 			<!--- Get the category title --->
 			<cfset blogCfcCategoryTitle = getBlogCfcCategoryById(categoryidfk)>
 			<!--- Note: this will either update or insert the category and returns the categoryId --->
-			<cfset categoryId = application.blog.saveCategory(category=blogCfcCategoryTitle)>
+			<cfset categoryId = application.blog.categories.saveCategory(category=blogCfcCategoryTitle)>
 
 			<cfif debug>
 				getPost[1]["PostId"]: #getPost[1]["PostId"]# categoryId: #categoryId#<br/>
 			</cfif>
 			<!--- Assign the category to the post --->
-			<cfset assignCategoryToPost = application.blog.assignCategory(postId=getPost[1]["PostId"], categoryId=categoryId)>	
+			<cfset assignCategoryToPost = application.blog.categories.assignCategory(postId=getPost[1]["PostId"], categoryId=categoryId)>	
 		<cfcatch type="any">
 			<cfif debug>This post is not defined.<br/></cfif>
 		</cfcatch>
@@ -244,11 +244,11 @@ Related Entries
 		<!--- Get the related post title --->
 		<cfset blogCfcRelatedPostTitle = getBlogCfcPostTitleById(relatedid)>
 		<!--- Get the postId --->
-		<cfset getPostId = application.blog.getPosts(title=blogCfcPostTitle)>
+		<cfset getPostId = application.blog.posts.getPosts(title=blogCfcPostTitle)>
 		<!--- And the related postId --->
-		<cfset getRelatedPostId = application.blog.getPosts(title=blogCfcRelatedPostTitle)>
+		<cfset getRelatedPostId = application.blog.posts.getPosts(title=blogCfcRelatedPostTitle)>
 		<!--- Save the related posts --->
-		<cfset relatedPosts = application.blog.saveRelatedPosts(getPostId[1]["PostId"], getRelatedPostId[1]["PostId"]) />
+		<cfset relatedPosts = application.blog.posts.saveRelatedPosts(getPostId[1]["PostId"], getRelatedPostId[1]["PostId"]) />
 
 	</cfoutput>
 </cfif>		
@@ -278,18 +278,18 @@ Comments
 		<!--- Get the post title --->
 		<cfset blogCfcPostTitle = getBlogCfcPostTitleById(entryidfk)>
 		<!--- Get the postId --->
-		<cfset getPostId = application.blog.getPosts(title=blogCfcPostTitle)>
+		<cfset getPostId = application.blog.posts.getPosts(title=blogCfcPostTitle)>
 
 		<cfif arrayLen(getPostId)>
 			<!--- See if the comment exists. This gets the comment to the millisecond. --->
-			<cfset getComment = application.blog.getCommentByDate(datePosted=posted)>
+			<cfset getComment = application.blog.comments.getCommentByDate(datePosted=posted)>
 			comment: #comment# blogCfcPostTitle: #blogCfcPostTitle# postId: #getPostId[1]["PostId"]# posted: #posted#<br/>
 			<cfdump var="#getComment#" label="getComment">
 
 			<cfif not arrayLen(getComment) and len(comment)>
 				Inserting comment<br/>
 				<!--- Save the comment --->
-				<cfinvoke component="#application.blog#" method="addComment" returnvariable="addComment">
+				<cfinvoke component="#application.blog.comments#" method="addComment" returnvariable="addComment">
 					<cfinvokeargument name="postId" value="#getPostId[1]['PostId']#">
 					<cfinvokeargument name="name" value="#name#">
 					<cfinvokeargument name="email" value="#email#">
@@ -335,7 +335,7 @@ Subscribers
 
 	<cfoutput query="getBlogCfcSubscribers">
 		<!--- Add the subscribers. --->
-		<cfset addSubscriber = application.blog.addSubscriber(email=#email#)>
+		<cfset addSubscriber = application.blog.comments.addSubscriber(email=#email#)>
 		<!---email: #email# addSubscriber: #addSubscriber#<br/>--->
 	</cfoutput>
 

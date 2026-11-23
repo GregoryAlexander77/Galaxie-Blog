@@ -2,7 +2,7 @@
 	<cfobject component="#application.rendererComponentPath#" name="RendererObj">
 	
 	<!--- Get the post ( getPostByPostId(postId, showPendingPosts, showRemovedPosts) ). --->
-	<cfset getPost = application.blog.getPostByPostId(URL.optArgs,true,true)>
+	<cfset getPost = application.blog.posts.getPostByPostId(URL.optArgs,true,true)>
 	<!--- Get the current URL redirect --->
 	<cfset redirectUrl = getPost[1]["RedirectUrl"]>
 	<!--- Get the themes. This is a HQL array --->

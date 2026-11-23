@@ -402,19 +402,19 @@ component displayname="Renderer" hint="Functions to render client side code." na
 			}	
 
 			// Now inspect they xml keywords for directives.
-			xmlKeywords = application.blog.inspectPostContentForXmlKeywords(postHeader);
+			xmlKeywords = application.blog.posts.inspectPostContentForXmlKeywords(postHeader);
 			// &lt;cfoutput>xmlKeywords: #xmlKeywords#&lt;/cfoutput>
 				
 			// Cfinclude. This takes precedent above the enclosure and post. If an include was made, no other post content will be displayed
 			if (findNoCase("cfincludeTemplate", xmlKeywords) gt 0) {
 				// Inject the include. Note: there is no enclosure or body here.
-				cfincludePath = application.blog.getXmlKeywordValue(postHeader, 'cfincludeTemplate');
+				cfincludePath = application.blog.posts.getXmlKeywordValue(postHeader, 'cfincludeTemplate');
 				post = injectCfinclude(cfincludePath);
 
 			/* A Galaxie 5 scene (2026-10-19): the scene is the post's hero, the post's own text follows. Only on the post's own
 			page - a listing shows the post's normal picture, so a listing can never mix GSAP 3 with the 2019 templates' TweenMax 2. */
 			} else if (findNoCase("galaxieScene", xmlKeywords) gt 0 and arguments.isSinglePostPage) {
-				post = renderScene(application.blog.getXmlKeywordValue(postHeader, 'galaxieScene'), getPost[currentRow]["PostId"])
+				post = renderScene(application.blog.posts.getXmlKeywordValue(postHeader, 'galaxieScene'), getPost[currentRow]["PostId"])
 					& renderCssAndScript(css, javaScript) & renderBody(body);
 
 			} else { // &lt;cfif findNoCase("cfincludeTemplate", xmlKeywords) gt 0>
@@ -422,39 +422,39 @@ component displayname="Renderer" hint="Functions to render client side code." na
 				/* Handle video directives. */				
 				// Determine if there are video related directives
 				if (findNoCase("youTubeUrl", xmlKeywords) gt 0) { 
-					youTubeUrl = application.blog.getXmlKeywordValue(postHeader, 'youTubeUrl');
+					youTubeUrl = application.blog.posts.getXmlKeywordValue(postHeader, 'youTubeUrl');
 					videoDirective = true;
 				}
 				if (findNoCase("vimeoVideoId", xmlKeywords) gt 0) { 
-					vimeoVideoId = application.blog.getXmlKeywordValue(postHeader, 'vimeoVideoId');
+					vimeoVideoId = application.blog.posts.getXmlKeywordValue(postHeader, 'vimeoVideoId');
 					videoDirective = true;
 				}
 				if (findNoCase("videoType", xmlKeywords) gt 0) { 
-					videoType = application.blog.getXmlKeywordValue(postHeader, 'videoType');
+					videoType = application.blog.posts.getXmlKeywordValue(postHeader, 'videoType');
 					videoDirective = true;
 				}
 				if (findNoCase("videoPosterImageUrl", xmlKeywords) gt 0) { 
-					videoPosterImageUrl = application.blog.getXmlKeywordValue(postHeader, 'videoPosterImageUrl');
+					videoPosterImageUrl = application.blog.posts.getXmlKeywordValue(postHeader, 'videoPosterImageUrl');
 					videoDirective = true;
 				}	
 				if (findNoCase("smallVideoSourceUrl", xmlKeywords) gt 0) { 
-					smallVideoSourceUrl = application.blog.getXmlKeywordValue(postHeader, 'smallVideoSourceUrl');
+					smallVideoSourceUrl = application.blog.posts.getXmlKeywordValue(postHeader, 'smallVideoSourceUrl');
 					videoDirective = true;
 				}
 				if (findNoCase("mediumVideoSourceUrl", xmlKeywords) gt 0) { 
-					mediumVideoSourceUrl = application.blog.getXmlKeywordValue(postHeader, 'mediumVideoSourceUrl');
+					mediumVideoSourceUrl = application.blog.posts.getXmlKeywordValue(postHeader, 'mediumVideoSourceUrl');
 					videoDirective = true;
 				}
 				if (findNoCase("largeVideoSourceUrl", xmlKeywords) gt 0) { 
-					largeVideoSourceUrl = application.blog.getXmlKeywordValue(postHeader, 'largeVideoSourceUrl');
+					largeVideoSourceUrl = application.blog.posts.getXmlKeywordValue(postHeader, 'largeVideoSourceUrl');
 					videoDirective = true;
 				}
 				if (findNoCase("videoCaptionsUrl", xmlKeywords) gt 0) { 
-					videoCaptionsUrl = application.blog.getXmlKeywordValue(postHeader, 'videoCaptionsUrl');
+					videoCaptionsUrl = application.blog.posts.getXmlKeywordValue(postHeader, 'videoCaptionsUrl');
 					videoDirective = true;
 				}
 				if (findNoCase("videoCrossOrigin", xmlKeywords) gt 0) { 
-					videoCrossOrigin = application.blog.getXmlKeywordValue(postHeader, 'videoCrossOrigin');
+					videoCrossOrigin = application.blog.posts.getXmlKeywordValue(postHeader, 'videoCrossOrigin');
 					videoDirective = true;
 				}
 					
@@ -951,7 +951,7 @@ component displayname="Renderer" hint="Functions to render client side code." na
 		mimeType = getPost[currentRow]["MimeType"];
 		if (not len(mediaUrl)) {
 			// We are only getting the path and not the entire URL
-			mediaUrl = application.blog.getEnclosureUrlFromMediaPath(mediaPath, true);
+			mediaUrl = application.blog.media.getEnclosureUrlFromMediaPath(mediaPath, true);
 		}
 		// Optional video stuff
 		providerVideoId = getPost[currentRow]["ProviderVideoId"];
@@ -971,7 +971,7 @@ component displayname="Renderer" hint="Functions to render client side code." na
 		if (len(enclosureMapId)) {
 			
 			// Get the map data
-			getMap = application.blog.getMapByMapId(enclosureMapId);
+			getMap = application.blog.media.getMapByMapId(enclosureMapId);
 				
 			// If there are multiple maps when looking at the blog on a mobile device, render the maps in an iframe.
 			if (session.isMobile and currentRow gt 1) {
@@ -1194,7 +1194,7 @@ component displayname="Renderer" hint="Functions to render client side code." na
 		mimeType = (getPost[1]["MimeType"] ?: "");
 		if (not len(mediaUrl)) {
 			// We are only getting the path and not the entire URL
-			mediaUrl = application.blog.getEnclosureUrlFromMediaPath(mediaPath, true);
+			mediaUrl = application.blog.media.getEnclosureUrlFromMediaPath(mediaPath, true);
 		}
 		// Optional video stuff
 		providerVideoId = (getPost[1]["ProviderVideoId"] ?: "");
@@ -1489,7 +1489,7 @@ component displayname="Renderer" hint="Functions to render client side code." na
 		if (not len(arguments.fontName)) {
 			return "";
 		}
-		fontRows = application.blog.getFont(font=arguments.fontName);
+		fontRows = application.blog.themes.getFont(font=arguments.fontName);
 		if (not isArray(fontRows) or not arrayLen(fontRows) or not len(fontRows[1]["FileName"])) {
 			return "";
 		}
@@ -1517,7 +1517,7 @@ component displayname="Renderer" hint="Functions to render client side code." na
 			if (len(picture)) {
 				if (not structKeyExists(request, "galaxieBlogOwnerName")) {
 					try {
-						local.owner = application.blog.getBlogOwner();
+						local.owner = application.blog.users.getBlogOwner();
 						request.galaxieBlogOwnerName = arrayLen(local.owner) ? (local.owner[1]["FullName"] ?: "") : "";
 					} catch (any cfcatch) { request.galaxieBlogOwnerName = ""; }
 				}
@@ -1576,7 +1576,7 @@ component displayname="Renderer" hint="Functions to render client side code." na
 		// A video, map or carousel card shows the media itself (Hero.cfc rule 5).
 		if (hero.cardShowsMedia and hero.mediaKind eq "video" and hero.headerVideo) {
 			// A video typed into the post's header (older posts): the smallest file, else YouTube, else Vimeo.
-			keywords = application.blog.getXmlKeywordStruct(value("PostHeader"));
+			keywords = application.blog.posts.getXmlKeywordStruct(value("PostHeader"));
 			if (len(keywords.smallVideoSourceUrl)) { videoUrl = keywords.smallVideoSourceUrl;
 			} else if (len(keywords.mediumVideoSourceUrl)) { videoUrl = keywords.mediumVideoSourceUrl;
 			} else if (len(keywords.largeVideoSourceUrl)) { videoUrl = keywords.largeVideoSourceUrl;
@@ -1640,7 +1640,7 @@ component displayname="Renderer" hint="Functions to render client side code." na
 		required string heroGradient,
 		string heroOverlayText="",
 		string heroOverlayTextColor="",
-		string heroOverlayFont="" hint="A font NAME matching a Font.Font value (see application.blog.getThemeFonts()), not a file path - 2026-10-01. Empty is fine and falls through to whatever font-family the surrounding CSS already specifies, same as every post before this existed.",
+		string heroOverlayFont="" hint="A font NAME matching a Font.Font value (see application.blog.themes.getThemeFonts()), not a file path - 2026-10-01. Empty is fine and falls through to whatever font-family the surrounding CSS already specifies, same as every post before this existed.",
 		string heroOverlayFontSize="" hint="Pixel size, digits only (eg. '26') - 2026-10-03. Empty keeps the original fixed 16px every post before this existed already rendered at, so no pre-existing post changes size just from this argument existing.",
 		string heroOverlaySubText="" hint="5.0: the second line under the heading.",
 		string heroOverlayFontSizePhone="" hint="5.0: the heading size on phones, digits only; empty scales the heading down.",
@@ -1763,7 +1763,7 @@ component displayname="Renderer" hint="Functions to render client side code." na
 		boolean cardMode="false" hint="True for the collection cards, false for the full-width hero at the top of the collection's own page.",
 		boolean showSidebar="false" hint="Only used in card mode - picks the card size of the map/video thumbnails, same as the post cards."
 	) output="false" hint="Renders a Page Collection's carousel, map, video or gradient hero for the public pages (the collection's own page and the collection cards). Same priority order as admin/loadPreview.cfm's previewId=2. Returns an empty string when the hero is a plain image (HeroImageUrl) or there is no hero at all - the calling template renders those itself, as it did before. renderEnclosure() can't be used here since it also reads Post-only fields (PostId, HeroAnimationEffect, EnclosureMapCount, etc.)." {
-		var heroData = application.blog.getPageCollectionByPageCollectionId(arguments.pageCollectionId);
+		var heroData = application.blog.pageCollections.getPageCollectionByPageCollectionId(arguments.pageCollectionId);
 		var heroRow = "";
 		var pageCollectionDbObj = "";
 		var heroHtml = "";
@@ -1780,7 +1780,7 @@ component displayname="Renderer" hint="Functions to render client side code." na
 				// renderMapPreview(mapId, thumbnail, renderKCardMediaClass, renderMediumCard, showSidebar) - same call as popularPosts.cfm's map cards.
 				heroHtml = this.renderMapPreview((heroRow["EnclosureMapId"] ?: ""), true, true, false, arguments.showSidebar);
 			} else {
-				heroHtml = this.renderMap(kendoTheme=application.blog.getSelectedKendoTheme(), getMap=application.blog.getMapByMapId((heroRow["EnclosureMapId"] ?: "")), enclosureMapIdList=(heroRow["EnclosureMapId"] ?: ""));
+				heroHtml = this.renderMap(kendoTheme=application.blog.themes.getSelectedKendoTheme(), getMap=application.blog.media.getMapByMapId((heroRow["EnclosureMapId"] ?: "")), enclosureMapIdList=(heroRow["EnclosureMapId"] ?: ""));
 			}
 		} else if (left((heroRow["MediaType"] ?: ""), 5) eq 'Video' and len((heroRow["MediaUrl"] ?: ""))) {
 			heroHtml = this.renderEnclosureVideoPreview(postId="", pageCollectionId=arguments.pageCollectionId, mediaUrl=(heroRow["MediaUrl"] ?: ""), mediaId=(heroRow["MediaId"] ?: ""), providerVideoId=(heroRow["ProviderVideoId"] ?: ""), posterUrl=(heroRow["MediaVideoCoverUrl"] ?: ""), videoCaptionsUrl=(heroRow["MediaVideoVttFileUrl"] ?: ""), renderThumbnail=arguments.cardMode, renderKCardMediaClass=arguments.cardMode, showSidebar=arguments.showSidebar);
@@ -1870,9 +1870,9 @@ component displayname="Renderer" hint="Functions to render client side code." na
 		}
 
 		if (fallbackMode eq "pool") {
-			poolCarouselId = application.blog.getHeroImagePoolCarouselId();
+			poolCarouselId = application.blog.media.getHeroImagePoolCarouselId();
 			if (len(poolCarouselId)) {
-				getPoolItems = application.blog.getCarousel(poolCarouselId);
+				getPoolItems = application.blog.media.getCarousel(poolCarouselId);
 			}
 			if (len(poolCarouselId) and arrayLen(getPoolItems)) {
 				poolDisplayMode = application.BlogOptionDbObj.getHeroPoolDisplayMode();
@@ -1987,7 +1987,7 @@ component displayname="Renderer" hint="Functions to render client side code." na
 		mediaPath = getPost[currentRow]["MediaPath"];
 		if (not len(mediaUrl)) {
 			// We are only getting the path and not the entire URL
-			mediaUrl = application.blog.getEnclosureUrlFromMediaPath(mediaPath, true);
+			mediaUrl = application.blog.media.getEnclosureUrlFromMediaPath(mediaPath, true);
 		}
 		mediaType = getPost[currentRow]["MediaType"];
 		// Optional video stuff
@@ -2290,7 +2290,7 @@ component displayname="Renderer" hint="Functions to render client side code." na
 		isGridCard = arguments.card and not len(arguments.height);
 
 		// Get the theme in order to get the font properties
-		themeAlias = application.blog.getSelectedThemeAlias();
+		themeAlias = application.blog.themes.getSelectedThemeAlias();
 			
 		// Preset carousel height when not sent in
 		if (not len(arguments.height)) {
@@ -2318,7 +2318,7 @@ component displayname="Renderer" hint="Functions to render client side code." na
 			WHERE Theme.ThemeAlias = :themeAlias
 		", {themeAlias: javaCast("string", themeAlias)});
 		// Get the theme related font info
-		getBlogNameFont = application.blog.getFont(fontId=getTheme[1]["BlogNameFontRef"]);
+		getBlogNameFont = application.blog.themes.getFont(fontId=getTheme[1]["BlogNameFontRef"]);
 
 		if (arrayLen(getBlogNameFont)) {
 			blogNameFont = getBlogNameFont[1]["Font"];
@@ -2331,10 +2331,10 @@ component displayname="Renderer" hint="Functions to render client side code." na
 		// Set the Kendo Theme
 		kendoTheme = getTheme[1]["KendoTheme"];
 			
-		alternateBgColor = application.blog.getPrimaryColorsByTheme(kendoTheme:kendoTheme,setting:'alternateBgColor');
+		alternateBgColor = application.blog.themes.getPrimaryColorsByTheme(kendoTheme:kendoTheme,setting:'alternateBgColor');
 			
 		// Get the data
-		getCarousel = application.blog.getCarousel(arguments.carouselId, arguments.itemIdList);
+		getCarousel = application.blog.media.getCarousel(arguments.carouselId, arguments.itemIdList);
 			
 		// Don't proceed if there is no data
 		if (arrayLen(getCarousel)) {
@@ -2814,7 +2814,7 @@ component displayname="Renderer" hint="Functions to render client side code." na
 			for (thisMapId in listToArray(enclosureMapIdList)) {
 
 				// Get the map data for the current map in the list
-				getThisMap = application.blog.getMapByMapId(thisMapId);
+				getThisMap = application.blog.media.getMapByMapId(thisMapId);
 
 				if (arrayLen(getThisMap)) {
 					thisMapProvider = getThisMap[1]["MapProvider"];
@@ -3128,7 +3128,7 @@ component displayname="Renderer" hint="Functions to render client side code." na
 		*/
 		
 		// Get the accent color of the selected theme. We will use this to color the map to match the theme.
-		accentColor = application.blog.getPrimaryColorsByTheme(kendoTheme:kendoTheme,setting:'accentColor');
+		accentColor = application.blog.themes.getPrimaryColorsByTheme(kendoTheme:kendoTheme,setting:'accentColor');
 			
 		if (arguments.mapType eq 'static') {
 			savecontent variable="staticMapHtml" {
@@ -3218,7 +3218,7 @@ component displayname="Renderer" hint="Functions to render client side code." na
 
 		} else if (arguments.mapType eq 'route') {
 			// Get route data
-			Data = application.blog.getMapRoutesByMapId(arguments.mapId);
+			Data = application.blog.media.getMapRoutesByMapId(arguments.mapId);
 			/* &lt;cfdump var="#Data#"> */ 
 
 			// Create a list of waypoints. We need this list to populate the datasource
@@ -3380,7 +3380,7 @@ component displayname="Renderer" hint="Functions to render client side code." na
 			
 		// There are two different types of maps- static and route.
 		// Get the map data to determine if this is a static or route map
-		getMap = application.blog.getMapByMapId(mapId);
+		getMap = application.blog.media.getMapByMapId(mapId);
 		// See if the map has routes and set the map type property
 		hasMapRoutes = getMap[1]["HasMapRoutes"];
 		if (hasMapRoutes) {
@@ -3484,9 +3484,9 @@ component displayname="Renderer" hint="Functions to render client side code." na
 
 		try {
 			if (arguments.mapType eq 'route') {
-				mapData = application.blog.getMapRoutesByMapId(arguments.mapId);
+				mapData = application.blog.media.getMapRoutesByMapId(arguments.mapId);
 			} else {
-				mapData = application.blog.getMapByMapId(arguments.mapId);
+				mapData = application.blog.media.getMapByMapId(arguments.mapId);
 			}
 
 			if (not arrayLen(mapData)) {
@@ -4021,7 +4021,7 @@ component displayname="Renderer" hint="Functions to render client side code." na
 		maxWidth = "720";
 
 		// Get the theme in order to get the font properties
-		themeAlias = application.blog.getSelectedThemeAlias();
+		themeAlias = application.blog.themes.getSelectedThemeAlias();
 
 		getTheme = ormExecuteQuery("
 			SELECT new Map (
@@ -4046,7 +4046,7 @@ component displayname="Renderer" hint="Functions to render client side code." na
 		kendoTheme = getTheme[1]["KendoTheme"];
 
 		/* Leaving here for future: Get the blog name font. This is not used yet but it is here for future use (when email clients finally start supporting fonts) 
-		&lt;cfset getBlogNameFont = application.blog.getFont(fontId=getTheme[1]["BlogNameFontId"])>
+		&lt;cfset getBlogNameFont = application.blog.themes.getFont(fontId=getTheme[1]["BlogNameFontId"])>
 		&lt;cfif arrayLen(getBlogNameFont)>
 			&lt;cfset blogNameFont = getBlogNameFont[1]["Font"]>
 			&lt;cfset blogNameFontType = getBlogNameFont[1]["FontType"]>
@@ -4057,7 +4057,7 @@ component displayname="Renderer" hint="Functions to render client side code." na
 		*/
 
 		// Get the logo for the selected theme
-		logoPath = application.blog.getLogoPathByTheme();
+		logoPath = application.blog.themes.getLogoPathByTheme();
 		// Left padding
 		logoPaddingLeft = getTheme[1]["LogoPaddingLeft"];
 		// Left, center or right
@@ -4075,7 +4075,7 @@ component displayname="Renderer" hint="Functions to render client side code." na
 		// ... the headerBackgroundImage (not used yet)
 		headerBackgroundImage = getTheme[1]["HeaderBackgroundImage"];
 		// ... and finally the primary button color
-		primaryButtonColor = application.blog.getPrimaryColorsByTheme(kendoTheme:kendoTheme,setting:'accentColor');
+		primaryButtonColor = application.blog.themes.getPrimaryColorsByTheme(kendoTheme:kendoTheme,setting:'accentColor');
 		// The headerBackgroundColor may not be set for several themes. When this is the case, use the primaryButtonColor instead
 		if (!len(headerBackgroundColor)) {
 			headerBackgroundColor = primaryButtonColor;
@@ -4532,7 +4532,7 @@ component displayname="Renderer" hint="Functions to render client side code." na
 	) output="false" hint="Renders and sends out an email to the subscriber when a new post is made. Pass in the postId." {
 			
 		// Get the post ( getPostByPostId(postId, showPendingPosts, showRemovedPosts) )
-		getPost = application.blog.getPostByPostId(arguments.postId,false,false);
+		getPost = application.blog.posts.getPostByPostId(arguments.postId,false,false);
 			
 		// Get the suscriber info from the HQL result
 		email = arguments.email;
@@ -4642,9 +4642,9 @@ component displayname="Renderer" hint="Functions to render client side code." na
 	) output="false" hint="Renders email that will be sent to the post subscribers when a comment is made or approved." {
 			
 		// Get the comment. The comment table will have the postId
-		getComment = application.blog.getComment(commentId=commentId);
+		getComment = application.blog.comments.getComment(commentId=commentId);
 		// Get the subsriber, in particular the commenterToken to buid the unsubscribe link
-		getSubscriber = application.blog.getSubscriber(subscriberEmail=getComment[1]["CommenterEmail"], postId=getComment[1]["PostId"]);
+		getSubscriber = application.blog.comments.getSubscriber(subscriberEmail=getComment[1]["CommenterEmail"], postId=getComment[1]["PostId"]);
 			
 		// Set the values
 		if (not len(arguments.postId)) {
@@ -4807,7 +4807,7 @@ component displayname="Renderer" hint="Functions to render client side code." na
 		ld["publisher"] = structNew("ordered");
 		ld["publisher"]["@type"] = "Organization";
 		ld["publisher"]["name"] = application.BlogDbObj.getBlogTitle();
-		logo = application.blog.getLogoPathByTheme(kendoTheme = trim(application.blog.getSelectedKendoTheme()));
+		logo = application.blog.themes.getLogoPathByTheme(kendoTheme = trim(application.blog.themes.getSelectedKendoTheme()));
 		if (len(logo)) {
 			ld["publisher"]["logo"] = structNew("ordered");
 			ld["publisher"]["logo"]["@type"] = "ImageObject";

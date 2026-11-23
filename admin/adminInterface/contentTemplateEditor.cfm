@@ -48,7 +48,7 @@
 	
 	<!--- These vars are used by the tiny mce editor included below --->
 	<!--- Get the current content if it exists --->
-	<cfinvoke component="#application.blog#" method="getContentOutputByContentTemplate" returnvariable="getOutputContent">
+	<cfinvoke component="#application.blog.themes#" method="getContentOutputByContentTemplate" returnvariable="getOutputContent">
 		<cfinvokeargument name="pageId" value="2"><!--- Note: pageId 1 is the landing blog page, 2 is a blog post --->
 		<cfinvokeargument name="contentTemplate" value="#contentTemplateName#">
 		<cfinvokeargument name="device" value="#device#">
@@ -109,7 +109,7 @@
 	<cfinclude template="#application.baseUrl#/includes/templates/js/tinyMce.cfm">
 		
 	<!--- Get the theme and themeId as a JSON string to populate the theme dropdown. --->
-	<cfset themeDropdownValue = application.blog.getContentOutputThemesAsJson(pageId=2, contentTemplate='#contentTemplateName#', includeAllLabel=true)>
+	<cfset themeDropdownValue = application.blog.themes.getContentOutputThemesAsJson(pageId=2, contentTemplate='#contentTemplateName#', includeAllLabel=true)>
 		
 	<script>
 		

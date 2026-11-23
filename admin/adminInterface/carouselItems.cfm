@@ -1,6 +1,6 @@
 	<!---  Replace the underscore with a comma so that we can use it in the query below. --->
 	<cfset mediaIdList = replaceNoCase(URL.otherArgs, '_', ',', 'all')>
-	<cfset primaryColor = application.blog.getPrimaryColorsByTheme(kendoTheme:kendoTheme,setting:'accentColor')>
+	<cfset primaryColor = application.blog.themes.getPrimaryColorsByTheme(kendoTheme:kendoTheme,setting:'accentColor')>
 	<cfset fontId = getTheme[1]["BlogNameFontId"]>
 	
 	<!--- Get the data from the db --->

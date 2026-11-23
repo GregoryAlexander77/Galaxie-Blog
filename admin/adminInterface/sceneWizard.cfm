@@ -37,10 +37,10 @@ optArgs (11-07, owner: scenes go into posts from the post's side, so the wizard 
 <cfset swPhoto = "">
 <cfif swForPostId gt 0>
 	<cftry>
-		<cfset swPostRow = application.blog.getPostByPostId(swForPostId, true, true)>
+		<cfset swPostRow = application.blog.posts.getPostByPostId(swForPostId, true, true)>
 		<cfif arrayLen(swPostRow)>
 			<cfset swPhoto = swPostRow[1]["MediaUrl"] ?: "">
-			<cfif not len(swPhoto) and len(swPostRow[1]["MediaPath"] ?: "")><cfset swPhoto = application.blog.getEnclosureUrlFromMediaPath(swPostRow[1]["MediaPath"], true)></cfif>
+			<cfif not len(swPhoto) and len(swPostRow[1]["MediaPath"] ?: "")><cfset swPhoto = application.blog.media.getEnclosureUrlFromMediaPath(swPostRow[1]["MediaPath"], true)></cfif>
 			<cfif len(swPhoto) and not listFindNoCase("Image", swPostRow[1]["MediaType"] ?: "Image")><cfset swPhoto = ""></cfif>
 		</cfif>
 		<cfcatch type="any"><cfset swPhoto = ""></cfcatch>

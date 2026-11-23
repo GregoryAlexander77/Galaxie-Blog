@@ -10,14 +10,14 @@
 	</style>
 		
 	<!--- Get the post. Here we aer passing the postId, true to get removed posts, and true to get the ld-json body ( getPostByPostId(postId, showPendingPosts, showRemovedPosts) ). --->
-	<cfset getPost = application.blog.getPostByPostId(URL.optArgs,true,true)>
+	<cfset getPost = application.blog.posts.getPostByPostId(URL.optArgs,true,true)>
 	<!---<cfdump var="#getPost#">--->
 		
 	<cfif len(getPost[1]["JsonLd"])>
 		<!--- Get the current LD JSON --->
 		<cfset jsonLd = getPost[1]["JsonLd"]>
 		<!--- Clean it up... --->
-		<cfset jsonLd = application.blog.cleanJsonLd(jsonLd)>
+		<cfset jsonLd = application.blog.posts.cleanJsonLd(jsonLd)>
 	<cfelse>
 		<!--- Render the LD JSON --->
 		<cfobject component="#application.rendererComponentPath#" name="RendererObj">

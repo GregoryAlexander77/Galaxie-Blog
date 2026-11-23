@@ -3,8 +3,8 @@
 HeroCarouselImageCount images, deterministically drawn from this pool by PostId. This screen is a standalone
 grid + upload button, not a form with a Save button - every add/delete is its own immediate save, and the
 window content is refreshed from the server after each one rather than patched client-side. --->
-<cfset poolCarouselId = application.blog.getHeroImagePoolCarouselId()>
-<cfset poolItems = len(poolCarouselId) ? application.blog.getCarousel(poolCarouselId) : []>
+<cfset poolCarouselId = application.blog.media.getHeroImagePoolCarouselId()>
+<cfset poolItems = len(poolCarouselId) ? application.blog.media.getCarousel(poolCarouselId) : []>
 <!--- Kept in sync with ProxyController.cfc's addHeroImagePoolItem, which is the actual enforcement point -
 this is just what lets the button disable itself instead of waiting on a server round trip to say no. --->
 <cfset maxHeroImagePoolItems = 75>

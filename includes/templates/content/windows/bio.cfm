@@ -7,7 +7,7 @@ Note: the following logic should not be cached as each theme may return a differ
 <!--- Reset our display content output var --->
 <cfset displayContentOutputData = false>
 <!--- This template drives the navigation menu and is a unordered HTML list. This template uses the getContentOutputData function to determine the content. It will display custom content that is in the database or use the default code below if no custom code exists  --->
-<cfinvoke component="#application.blog#" method="getContentOutputData" returnvariable="contentOutputData">
+<cfinvoke component="#application.blog.themes#" method="getContentOutputData" returnvariable="contentOutputData">
 	<cfinvokeargument name="contentTemplate" value="#thisTemplate#">
 	<cfinvokeargument name="isMobile" value="#session.isMobile#">
 	<cfif isDefined("URL.optArgs") and len(URL.optArgs)>
@@ -27,7 +27,7 @@ Note: the following logic should not be cached as each theme may return a differ
 	<cfoutput>#contentOutputData#</cfoutput>
 <cfelse>
 	<!--- Get the user information for the person who installed the blog. If you want a different user, change the galaxie.ini.cfm file and reinit the blog using the following URL arg: ?reinit=1 --->
-	<cfset authorData = application.blog.getBlogOwner()>
+	<cfset authorData = application.blog.users.getBlogOwner()>
 	<table align="center" class="k-content" width="100%" cellpadding="5" cellspacing="5" border="0">
 		<tr>
 			<td width="150">

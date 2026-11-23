@@ -15,11 +15,11 @@
 		<cfobject component="#application.rendererComponentPath#" name="RendererObj">
 
 		<!--- Get the post ( getPostByPostId(postId, showPendingPosts, showRemovedPosts) ) --->
-		<cfset getPost = application.blog.getPostByPostId(URL.optArgs,true,true)>
+		<cfset getPost = application.blog.posts.getPostByPostId(URL.optArgs,true,true)>
 		<!---<cfdump var="#getPost#">--->
 
 		<!--- Get the current blog theme --->
-		<cfset kendoTheme = application.blog.getSelectedKendoTheme()>
+		<cfset kendoTheme = application.blog.themes.getSelectedKendoTheme()>
 
 		<!--- The Edit Post window's hero and cover block (11-02), the same template postDetail.cfm shows first. --->
 		<cfsetting enablecfoutputonly="false">
@@ -37,7 +37,7 @@
 
 		<!--- Carousel/Map/Video ids and the raw MediaUrl/MediaType live on the Enclosure ORM relationship, not on
 		the plain HeroImageUrl field - see getPageCollectionByPageCollectionId()'s own hint. --->
-		<cfset heroEnclosureData = application.blog.getPageCollectionByPageCollectionId(thisPageCollectionId)>
+		<cfset heroEnclosureData = application.blog.pageCollections.getPageCollectionByPageCollectionId(thisPageCollectionId)>
 		<!--- Bracket notation with exact case throughout below - a Lucee HQL "SELECT new Map(...)" result is a raw
 		java.util.HashMap, where dot notation is unreliable (see the case-sensitivity article this project already
 		wrote up). --->
@@ -48,7 +48,7 @@
 
 		<!--- The plain HeroImageUrl field only - kept as the one source of truth for the plain-image case, same as
 		pageCollectionDetail.cfm's own initial render. --->
-		<cfset allCollectionsForPreview = application.blog.getAllPageCollections()>
+		<cfset allCollectionsForPreview = application.blog.pageCollections.getAllPageCollections()>
 		<cfset thisCollectionForPreview = "">
 		<cfloop array="#allCollectionsForPreview#" index="c">
 			<cfif c.pageCollectionId eq thisPageCollectionId>
@@ -82,14 +82,14 @@
 		cover, the same as enclosureImageEditor.cfm shows when it opens. Called by galaxieRefreshHeroEditorPreview() after the moving
 		hero or the cover is saved. URL.optArgs is the postId. --->
 		<cfobject component="#application.rendererComponentPath#" name="RendererObj">
-		<cfset getPost = application.blog.getPostByPostId(val(URL.optArgs),true,true)>
+		<cfset getPost = application.blog.posts.getPostByPostId(val(URL.optArgs),true,true)>
 		<cfif arrayLen(getPost)>
 			<cfoutput>#RendererObj.renderHeroEditorFallback(getPost)#</cfoutput>
 		</cfif>
 	</cfcase>
 	<cfcase value="6">
 		<!--- The Hero window's Hero text row (11-05): the heading and its window. URL.optArgs is the postId. --->
-		<cfset getPost = application.blog.getPostByPostId(val(URL.optArgs),true,true)>
+		<cfset getPost = application.blog.posts.getPostByPostId(val(URL.optArgs),true,true)>
 		<cfif arrayLen(getPost)>
 			<cfsetting enablecfoutputonly="false">
 			<cfinclude template="adminInterface/heroTextLine.cfm">
@@ -98,7 +98,7 @@
 	</cfcase>
 	<cfcase value="5">
 		<!--- The Hero window's line under the preview (11-04): what the hero is, and the cover. URL.optArgs is the postId. --->
-		<cfset getPost = application.blog.getPostByPostId(val(URL.optArgs),true,true)>
+		<cfset getPost = application.blog.posts.getPostByPostId(val(URL.optArgs),true,true)>
 		<cfif arrayLen(getPost)>
 			<cfsetting enablecfoutputonly="false">
 			<cfinclude template="adminInterface/heroStatusLine.cfm">
@@ -108,7 +108,7 @@
 	<cfcase value="4">
 		<!--- The post's cover picture, as JSON (11-04): the Moving hero wizard's cover step reads it again after the cover window saves.
 		URL.optArgs is the postId. --->
-		<cfset getPost = application.blog.getPostByPostId(val(URL.optArgs),true,true)>
+		<cfset getPost = application.blog.posts.getPostByPostId(val(URL.optArgs),true,true)>
 		<cfcontent type="application/json" reset="true">
 		<cfoutput>#serializeJSON({ "coverUrl": arrayLen(getPost) ? (getPost[1]["HeroCoverImageUrl"] ?: "") : "" })#</cfoutput>
 	</cfcase>

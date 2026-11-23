@@ -44,7 +44,7 @@
 
 		<!--- Left as a plain cfif (not collapsed into getXmlOverride): unlike the fields above, videoCrossOrigin has no cfparam default, so it's meant to stay undefined when no XML keyword is present. Routing it through getXmlOverride would always define it (as "" when absent), which could change isDefined("videoCrossOrigin") checks elsewhere. --->
 		<cfif findNoCase("videoCrossOrigin", xmlKeywords) gt 0> 
-			<cfset videoCrossOrigin = application.blog.getXmlKeywordValue(getPost[1]["PostHeader"], 'videoCrossOrigin')>
+			<cfset videoCrossOrigin = application.blog.posts.getXmlKeywordValue(getPost[1]["PostHeader"], 'videoCrossOrigin')>
 		</cfif>
 
 		<!--- Create the video meta tags --->

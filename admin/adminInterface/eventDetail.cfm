@@ -5,9 +5,9 @@ a form people fill in on the event card, an optional capacity in people, "how ma
 sign-ups opens window 100. Paid sign-ups (a price per person, paid through Stripe when signing up, refunded when cancelled early
 enough) need Payments set up in Blog Options. See models/Events.cfc. --->
 <cfset eventPostId = val(URL.optArgs)>
-<cfset eventPost = application.blog.getPostByPostId(postId = eventPostId, showPendingPosts = true, showRemovedPosts = true)>
+<cfset eventPost = application.blog.posts.getPostByPostId(postId = eventPostId, showPendingPosts = true, showRemovedPosts = true)>
 <!--- The blog owner is the default organizer (owner, 10-16): someone else may write the post for them. Falls back to the post's author. --->
-<cfset eventOwnerUserId = len(application.blogOwner ?: "") ? application.blog.getUserIdByUserName(application.blogOwner) : 0>
+<cfset eventOwnerUserId = len(application.blogOwner ?: "") ? application.blog.users.getUserIdByUserName(application.blogOwner) : 0>
 <cfset eventDefaultOrganizerRef = eventOwnerUserId gt 0 ? "user:" & eventOwnerUserId : (arrayLen(eventPost) and val(eventPost[1]["UserId"]) ? "user:" & eventPost[1]["UserId"] : "")>
 <cfset theEvent = application.events.getEvent(eventPostId)>
 <cfset isNewEvent = structIsEmpty(theEvent)>

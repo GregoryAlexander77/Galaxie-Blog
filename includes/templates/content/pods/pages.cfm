@@ -16,7 +16,7 @@
 				<cfoutput>#contentOutputData#</cfoutput>
 			<cfelse>
 				<cfsilent>
-					<cfset getVisibleCollections = application.blog.getEligiblePageCollectionsForHomepage()>
+					<cfset getVisibleCollections = application.blog.pageCollections.getEligiblePageCollectionsForHomepage()>
 				</cfsilent>
 				<cfif arrayLen(getVisibleCollections)>
 				<table align="center" class="k-content fixedPodTableWithWrap" width="100%" cellpadding="7" cellspacing="0">

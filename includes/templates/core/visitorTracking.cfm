@@ -27,13 +27,13 @@
 	<cfif (pageTypeId eq 1 or pageTypeId eq 9 or pageTypeId eq 20 or pageTypeId eq 21 or pageTypeId eq 22 or pageTypeId eq 23 or pageTypeId eq 24 or pageTypeId eq 25) and not application.blog.isOff("banCheck")>
 
 		<!--- Block a visitor under a temporary timeout first. Temporary timeouts are applied automatically by blog.cfc's recordDatabaseLockError (called from Application.cfc's onError) when the same IP causes a burst of org.hibernate.exception.LockAcquisitionException database lock errors - typically a bot hammering the site. isTemporarilyTimedOut() is a pure in-memory struct lookup (see Application.cfc's OnRequestStart), so checking it here, ahead of the DB-backed isVisitorBanned() check below, blocks that IP's subsequent requests without spending a single extra query on a database that may already be under strain. --->
-		<cfif application.blog.isTemporarilyTimedOut(application.blog.getIpAddress())>
+		<cfif application.blog.visitors.isTemporarilyTimedOut(application.blog.getIpAddress())>
 			<cfheader statuscode="429">
 			<cfcontent type="text/html" reset="true">Too many requests. Please try again later.<cfabort>
 		</cfif>
 
 		<!--- Block banned visitors before doing any further tracking or rendering. Banning is managed via the Ban Visitors admin interface (createAdminInterfaceWindow(66)), which can ban by IP address or by HTTP User-Agent string. This check is done directly against the IpAddress/HttpUserAgent tables (not the AnonymousUser combination), so it also catches a banned IP or User-Agent the very first time it is seen. autoBanBadBot() (blog.cfc, alongside the other ban functions) runs second - via short-circuit evaluation it is skipped entirely once isVisitorBanned() is already true - and checks the User-Agent against getBadBots()'s known bad bot/scraper list, automatically banning (and blocking) it with no admin action required. --->
-		<cfif application.blog.isVisitorBanned(ipAddress=application.blog.getIpAddress(), httpUserAgent=CGI.Http_User_Agent) or (not application.blog.isOff("autoBan") and application.blog.autoBanBadBot(CGI.Http_User_Agent))>
+		<cfif application.blog.visitors.isVisitorBanned(ipAddress=application.blog.getIpAddress(), httpUserAgent=CGI.Http_User_Agent) or (not application.blog.isOff("autoBan") and application.blog.visitors.autoBanBadBot(CGI.Http_User_Agent))>
 			<cfheader statuscode="403">
 			<cfcontent type="text/html" reset="true">You have been blocked from accessing this site.<cfabort>
 		</cfif>
@@ -63,7 +63,7 @@
 
 			<!--- Save the HTTP Referrer if passed. --->
 			<cfif len(application.blog.getIpAddress()) and len(CGI.Http_Referer)>
-				<cfinvoke component="#application.blog#" method="saveHttpReferrer" returnVariable="httpReferrerId">
+				<cfinvoke component="#application.blog.visitors#" method="saveHttpReferrer" returnVariable="httpReferrerId">
 					<cfinvokeargument name="HttpReferrer" value="#CGI.Http_Referer#">
 				</cfinvoke>
 			</cfif><!---<cfif len(CGI.Http_Referer)>--->
@@ -82,12 +82,12 @@
 
 			<!--- Finally, log the visitor. On rare occasions, this causes an error with Lucee so put it in a try block --->			
 			<cftry>
-				<cfinvoke component="#application.blog#" method="saveVisitorLog" returnVariable="visitorLog">
+				<cfinvoke component="#application.blog.visitors#" method="saveVisitorLog" returnVariable="visitorLog">
 					<cfif isDefined("AnonymousUserDbObj") and len(AnonymousUserDbObj.getAnonymousUserId() ?: '')>
 						<cfinvokeargument name="anonymousUserId" value="#AnonymousUserDbObj.getAnonymousUserId()#">
 					</cfif>
-					<cfif application.blog.getUsersId()>
-						<cfinvokeargument name="userId" value="#application.blog.getUsersId()#">
+					<cfif application.blog.users.getUsersId()>
+						<cfinvokeargument name="userId" value="#application.blog.users.getUsersId()#">
 					</cfif>
 					<!--- Pass in the HTTP Referrer Object if it exists --->
 					<!--- Already saved above: not looked up a second time (2026-10-27). A direct visit has none: 0. --->

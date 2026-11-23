@@ -81,7 +81,7 @@ component displayName="ThemeEditor" output="false" hint="The Themes window's sav
 		var data = "";
 		var themeObj = "";
 		for (themeId in rows) {
-			data = application.blog.getTheme(themeId = themeId);
+			data = application.blog.themes.getTheme(themeId = themeId);
 			if (arrayLen(data)) {
 				themeObj = entityLoadByPK("Theme", themeId);
 				data[1]["ThemeAlias"] = themeObj.getThemeAlias();
@@ -267,7 +267,7 @@ component displayName="ThemeEditor" output="false" hint="The Themes window's sav
 						}
 						break;
 					case "font":
-						if (isNumeric(value) and arrayLen(application.blog.getFont(fontId = value))) {
+						if (isNumeric(value) and arrayLen(application.blog.themes.getFont(fontId = value))) {
 							clean[key] = int(value);
 						}
 						break;
@@ -402,21 +402,21 @@ component displayName="ThemeEditor" output="false" hint="The Themes window's sav
 		}
 		// The names and types that come with an id.
 		if (structKeyExists(draft, "FontId")) {
-			font = application.blog.getFont(fontId = draft.FontId);
+			font = application.blog.themes.getFont(fontId = draft.FontId);
 			if (arrayLen(font)) {
 				row["Font"] = font[1]["Font"];
 				row["FontType"] = font[1]["FontType"];
 			}
 		}
 		if (structKeyExists(draft, "MenuFontId")) {
-			font = application.blog.getFont(fontId = draft.MenuFontId);
+			font = application.blog.themes.getFont(fontId = draft.MenuFontId);
 			if (arrayLen(font)) {
 				row["MenuFont"] = font[1]["Font"];
 				row["MenuFontType"] = font[1]["FontType"];
 			}
 		}
 		if (structKeyExists(draft, "BlogNameFontId")) {
-			font = application.blog.getFont(fontId = draft.BlogNameFontId);
+			font = application.blog.themes.getFont(fontId = draft.BlogNameFontId);
 			if (arrayLen(font)) {
 				row["BlogNameFont"] = font[1]["Font"];
 				row["BlogNameFontType"] = font[1]["FontType"];

@@ -141,7 +141,7 @@ component displayName="NotificationLog" output="false" hint="The notification lo
 
 	private string function statusFor(required string problem) output="false" hint="Whether anyone could see it: only pages open at the time show a notification, and only with Live Updates on." {
 		var live = { on: true };
-		try { live = application.blog.getLiveUpdates(); } catch (any cfcatch) {}
+		try { live = application.blog.visitors.getLiveUpdates(); } catch (any cfcatch) {}
 		if (not (live.on ?: true)) { return "Not shown: Live Updates is off (Blog Options)"; }
 		if (len(arguments.problem)) { return "Not shown: " & arguments.problem; }
 		return "Sent to open pages";
@@ -175,13 +175,13 @@ component displayName="NotificationLog" output="false" hint="The notification lo
 		q = queryExecute("SELECT UserId, UserName, FullName, DisplayName FROM Users WHERE BlogRef = :blogId AND Active = :yes ORDER BY UserId",
 			{ blogId: { value: application.BlogDbObj.getBlogId(), cfsqltype: "cf_sql_integer" }, yes: { value: 1, cfsqltype: "cf_sql_bit" } });
 		cfloop(query="q") {
-			roles = application.blog.getUserBlogRoles(q.UserName, "roleList");
+			roles = application.blog.users.getUserBlogRoles(q.UserName, "roleList");
 			if (len(roles)) {
 				arrayAppend(list, {
 					userId: q.UserId,
 					name: len(trim(q.DisplayName)) ? trim(q.DisplayName) : (len(trim(q.FullName)) ? trim(q.FullName) : q.UserName),
 					roles: roles,
-					capabilities: application.blog.getCapabilitiesByRole(roles, "capabilityList")
+					capabilities: application.blog.users.getCapabilitiesByRole(roles, "capabilityList")
 				});
 			}
 		}

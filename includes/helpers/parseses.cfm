@@ -36,7 +36,7 @@ function parseMySES() {
 	if (theLen is 1) {
 		urlVars = replace(urlVars, "/","");
 		// See if the page exists
-		if (application.blog.pageExists(postAlias=urlVars)){
+		if (application.blog.posts.pageExists(postAlias=urlVars)){
 			r.pageName = urlVars;	
 		} else {
 			// We assume that it's a category
@@ -90,7 +90,7 @@ function parseMySES() {
 
 	<cfif len(trim(sesInfo.categoryName)) and len(trim(sesInfo.categoryName)) lte 50>
 		<!--- Set the URL mode, get the categoryId and save it. --->
-		<cfset getCategory = application.blog.getCategory(CategoryAlias=sesInfo.categoryName)>
+		<cfset getCategory = application.blog.categories.getCategory(CategoryAlias=sesInfo.categoryName)>
 		<cfif arrayLen(getCategory) and len(getCategory[1]["CategoryId"])>
 			<cfset url.mode = "category">
 			<cfset url.categoryId = getCategory[1]["CategoryId"]>
@@ -101,7 +101,7 @@ function parseMySES() {
 <cfelseif structKeyExists(sesInfo, "tagName")>
 	
 	<!--- Set the URL mode, get the tagId and save it. --->
-	<cfset getTag = application.blog.getTag(TagAlias=sesInfo.tagName)>
+	<cfset getTag = application.blog.tags.getTag(TagAlias=sesInfo.tagName)>
 	<cfif arrayLen(getTag) and len(getTag[1]["TagId"])>
 		<cfset url.mode = "tag">
 		<cfset url.tagId = getTag[1]["TagId"]>
@@ -112,7 +112,7 @@ function parseMySES() {
 
 	<cfif len(trim(sesInfo.postedby)) and len(trim(sesInfo.postedby)) lte 50>
 		<!--- Set the mode and user name --->
-		<cfset username = application.blog.getUserByName(sesInfo.postedby)>
+		<cfset username = application.blog.users.getUserByName(sesInfo.postedby)>
 		<cfif len(username)>
 			<cfset url.mode = "postedby">
 			<cfset URL.authorName = sesInfo.postedby>

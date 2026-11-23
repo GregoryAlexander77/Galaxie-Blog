@@ -1,6 +1,6 @@
 	<cfsilent>
 		<!--- Get the data from the db --->
-		<cfset getErrorLog = application.blog.getErrorLog(errorLogId=URL.optArgs)>
+		<cfset getErrorLog = application.blog.visitors.getErrorLog(errorLogId=URL.optArgs)>
 	</cfsilent>
 	<!---<cfdump var="#getErrorLog#">--->
 

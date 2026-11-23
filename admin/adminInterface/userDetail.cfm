@@ -35,7 +35,7 @@
 		<cfset detailAction = "update">
 	<cfelse>
 		<!--- The user is opening up their own profile and there is no userId present. session.userId is never set anywhere at login, only session.userName is, so look the id up from that instead of reading an id that does not exist. --->
-		<cfset ownProfileLookup = application.blog.getUser(userName=session.userName)>
+		<cfset ownProfileLookup = application.blog.users.getUser(userName=session.userName)>
 		<cfif arrayLen(ownProfileLookup)>
 			<cfset URL.optArgs = ownProfileLookup[1]["UserId"]>
 		</cfif>
@@ -44,13 +44,13 @@
 	<!---<cfoutput>detailAction: #detailAction#</cfoutput>--->
 		
 	<!--- Get all user names for validation. We will use client side logic (and server side) to ensure that the assigned roles are unique. --->
-	<cfset currentUserNameList = application.blog.getCurrentUserNameList()>
+	<cfset currentUserNameList = application.blog.users.getCurrentUserNameList()>
 	
 	<!--- Get the data for this user (if they already exist) --->
 	<cfif detailAction neq 'insert'>
 		
 		<!--- Get and extract user information. This is an array containing one element --->
-		<cfset userDetails = application.blog.getUser(userId=URL.optArgs)>
+		<cfset userDetails = application.blog.users.getUser(userId=URL.optArgs)>
 		<!---<cfdump var="#userDetails#">--->
 			
 		<!--- Set a variable for the userDetails query in order to test for null values --->
@@ -100,20 +100,20 @@
 		</cfif>
 		<!--- Get roles and capabilities --->
 		<!--- Get the list of roles (a user should only be one role at in V2). We can either extract a roleId list, or a role list. Here, we want to get the actual role name (roleList) --->
-		<cfset currentUserRole = application.blog.getUserBlogRoles(userName, 'roleList')>
+		<cfset currentUserRole = application.blog.users.getUserBlogRoles(userName, 'roleList')>
 		<!--- And get the current user role Id (setting the dropdown values require the id) --->
-		<cfset currentUserRoleId = application.blog.getUserBlogRoles(userName, 'roleIdList')>
+		<cfset currentUserRoleId = application.blog.users.getUserBlogRoles(userName, 'roleIdList')>
 		<!--- A user with no role yet (eg. someone who asked for access with Windows) gets Guest's id back from roleIdList. Show
 		"Choose a role" instead, so an Administrator picks one on purpose rather than saving Guest by accident (owner 11-14). --->
 		<cfif not len(currentUserRole)>
 			<cfset currentUserRoleId = "">
 		</cfif>
 		<!--- Return a list of capabilities. We need this to determine whether to show the log button that displays all of the user logins (by looking at the editUser capability) --->
-		<cfset currentUserCapabilityList = application.blog.getCapabilitiesByRole(currentUserRole, 'capabilityList')>
+		<cfset currentUserCapabilityList = application.blog.users.getCapabilitiesByRole(currentUserRole, 'capabilityList')>
 		<!--- Get a list of the users capability id's. capabilityIdList is an argument to return a list of capability id's --->
-		<cfset currentUserCapabilityIdList = application.blog.getCapabilitiesByRole(currentUserRole, 'capabilityIdList')>
+		<cfset currentUserCapabilityIdList = application.blog.users.getCapabilitiesByRole(currentUserRole, 'capabilityIdList')>
 		<!--- And get the capabily HQL object. Here we need both the id and the name so we are getting the HQL data. --->
-		<cfset currentUserCapabilityObject = application.blog.getCapabilitiesByRole(currentUserRole, 'HQL')>
+		<cfset currentUserCapabilityObject = application.blog.users.getCapabilitiesByRole(currentUserRole, 'HQL')>
 
 		<!--- The user's Windows account (Sign-in Options, 2026-11-14): only an Administrator sees or changes it, and only while
 		Windows sign-in is on. It is saved with the rest of the form (ProxyController.cfc saveUser, windowsAccount). --->

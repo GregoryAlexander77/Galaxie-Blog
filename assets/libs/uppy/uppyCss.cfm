@@ -1,5 +1,5 @@
 <!--- Get the primary accent color to highlight the submit button --->
-<cfset accentColor = application.blog.getPrimaryColorsByTheme(kendoTheme:kendoTheme,setting:'accentColor')>
+<cfset accentColor = application.blog.themes.getPrimaryColorsByTheme(kendoTheme:kendoTheme,setting:'accentColor')>
 <style>
 @charset "UTF-8";
 .uppy-Root {

@@ -278,7 +278,7 @@
 		<!--- The csrftoken logic will not work here as the user is not always logged in. --->
 		
 		<!--- Build the token.--->
-		<cfinvoke component="#application.blog#" method="addSubscriber" returnVariable="token">
+		<cfinvoke component="#application.blog.comments#" method="addSubscriber" returnVariable="token">
 			<cfinvokeargument name="email" value="#arguments.email#">
 		</cfinvoke>
 

@@ -95,7 +95,7 @@ otherwise the caller-supplied fallback (already computed by the caller) is used.
 	<cfargument name="keywordName" type="string" required="true">
 	<cfargument name="fallback" type="string" default="">
 	<cfif findNoCase(arguments.keywordName, arguments.xmlKeywords) gt 0>
-		<cfreturn application.blog.getXmlKeywordValue(arguments.postHeader, arguments.keywordName)>
+		<cfreturn application.blog.posts.getXmlKeywordValue(arguments.postHeader, arguments.keywordName)>
 	</cfif>
 	<cfreturn arguments.fallback>
 </cffunction>

@@ -7,7 +7,7 @@ Note: the following logic should not be cached as each theme may return a differ
 <!--- Reset our display content output var --->
 <cfset displayContentOutputData = false>
 <!--- This template drives the navigation menu and is a unordered HTML list. This template uses the getContentOutputData function to determine the content. It will display custom content that is in the database or use the default code below if no custom code exists  --->
-<cfinvoke component="#application.blog#" method="getContentOutputData" returnvariable="contentOutputData">
+<cfinvoke component="#application.blog.themes#" method="getContentOutputData" returnvariable="contentOutputData">
 	<cfinvokeargument name="contentTemplate" value="#thisTemplate#">
 	<cfinvokeargument name="isMobile" value="#session.isMobile#">
 	<cfif isDefined("URL.optArgs") and len(URL.optArgs)>
@@ -41,9 +41,9 @@ Note: the following logic should not be cached as each theme may return a differ
 									Show in Menu - see blog.cfc's getMenuLinks/getMenuLabels/getMenuCollections and the admin site's Configure
 									Menu window. Replaces the hard-coded "Docs" menu (every collection whose alias started with "docs-") and the
 									hard-coded links between gregoryalexander.com and galaxieblog.org, which are now ordinary Menu links. --->
-									<cfset menuLinks = application.blog.getMenuLinks()>
-									<cfset menuLabels = application.blog.getMenuLabels()>
-									<cfset menuCollections = application.blog.getMenuCollections()>
+									<cfset menuLinks = application.blog.pageCollections.getMenuLinks()>
+									<cfset menuLabels = application.blog.pageCollections.getMenuLabels()>
+									<cfset menuCollections = application.blog.pageCollections.getMenuCollections()>
 									<cfset menuCategories = []>
 									<cfloop from="1" to="#arrayLen(parentCategories)#" index="i">
 										<cftry>

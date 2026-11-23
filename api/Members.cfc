@@ -483,12 +483,12 @@
 			<cfif structIsEmpty(member)>
 				<cfset response.message = "Please sign in first.">
 			<cfelse>
-				<cfset post = application.blog.getPostByPostId(val(arguments.postId), false, false)>
+				<cfset post = application.blog.posts.getPostByPostId(val(arguments.postId), false, false)>
 				<cfif arrayLen(post) and len(trim(post[1]["ReadAccess"] ?: "")) and not application.members.canReadPost(post[1]["ReadAccess"])>
 					<cfparam name="session.galaxieAccessRequests" default="#{}#">
 					<cfif not structKeyExists(session.galaxieAccessRequests, val(arguments.postId))>
 						<cfset session.galaxieAccessRequests[val(arguments.postId)] = now()>
-						<cfset application.blog.adminActivity({ "kind": "accessRequest", "postTitle": post[1]["Title"], "name": member.name ?: "", "email": member.email ?: "" })>
+						<cfset application.blog.visitors.adminActivity({ "kind": "accessRequest", "postTitle": post[1]["Title"], "name": member.name ?: "", "email": member.email ?: "" })>
 					</cfif>
 					<cfset response.success = true>
 				<cfelse>

@@ -13,7 +13,7 @@ Blog Posts row budget: the Featured Pages/Collections rows above eat into a fixe
 whole page-1 view, so Blog Posts shows fewer rows the more space Featured content already took, always leaving at
 least 1 row and never showing more than 5 (the plain default when nothing else is on). See the row-count comments
 inline below for the exact table this implements. --->
-<cfset curatedHomepageSettings = application.blog.getHomepageSettings()>
+<cfset curatedHomepageSettings = application.blog.pageCollections.getHomepageSettings()>
 
 <!--- Same column logic as cardGridSection.cfm's own internal computation - needed here too so the row-count math
 (below) agrees with how each section will actually render. --->
@@ -24,7 +24,7 @@ file (see the closing block below) - the Popular Blogs/All Blogs sections themse
 galaxieCache blocks further down, so their own item arrays aren't reliably available out here on a cache hit. This
 is the same count getBlogPostCount() already provides for the pager math later in this file, just called once,
 early, independent of caching. --->
-<cfset totalBlogPostCountForEmptyCheck = curatedHomepageSettings.showBlogPosts ? application.blog.getBlogPostCount() : 0>
+<cfset totalBlogPostCountForEmptyCheck = curatedHomepageSettings.showBlogPosts ? application.blog.posts.getBlogPostCount() : 0>
 
 <!--- id must be "blogContent", not "contentInnerContainer" - see pageCollectionContentHtml.cfm's own comment on why: it
 is the id with display:table-cell in blogContentCss.cfm, which is what makes it sit beside #sidebar (also table-cell)
@@ -36,7 +36,7 @@ mechanism working (it needs exactly one #blogContent sibling next to #sidebar). 
 introduction at the top, then the sections below. (With two or more pages they are cards, as before; one page alone is the whole
 homepage, handled in index.cfm.) --->
 <cfif curatedHomepageSettings.showPages and listLen(curatedHomepageSettings.pageIdList) eq 1>
-	<cfset curatedIntroPost = application.blog.getPostByPostId(val(curatedHomepageSettings.pageIdList), true, false)>
+	<cfset curatedIntroPost = application.blog.posts.getPostByPostId(val(curatedHomepageSettings.pageIdList), true, false)>
 	<cfif arrayLen(curatedIntroPost)>
 		<cfobject component="#application.rendererComponentPath#" name="CuratedIntroRenderer">
 		<!--- A members-only page (2026-11-19): its teaser and the members card for anyone who can't read it. --->
@@ -89,7 +89,7 @@ homepage, handled in index.cfm.) --->
 
 <cfset featuredCollectionsRowCount = 0>
 <cfif curatedHomepageSettings.showCollections and len(curatedHomepageSettings.collectionIdList)>
-	<cfset allCollectionsForCurated = application.blog.getAllPageCollections()>
+	<cfset allCollectionsForCurated = application.blog.pageCollections.getAllPageCollections()>
 	<cfset featuredCollectionsItems = []>
 	<!--- For each collection's carousel/map/video/gradient hero (mediaHtml below) - the RendererObj further down this file is created after this section. --->
 	<cfobject component="#application.rendererComponentPath#" name="RendererObj">
@@ -125,7 +125,7 @@ homepage, handled in index.cfm.) --->
 	together. --->
 	<cfobject component="#application.rendererComponentPath#" name="RendererObj">
 	<!--- Only once the blog has enough posts, and not when switched off (2026-10-31, blog.cfc showPopularPostsStrip). --->
-	<cfif application.blog.showPopularPostsStrip()>
+	<cfif application.blog.posts.showPopularPostsStrip()>
 	<div id="hero">
 		<cfsilent>
 			<cfif session.isMobile>
@@ -145,7 +145,7 @@ homepage, handled in index.cfm.) --->
 		own distinct file), but it shared its server-scope cache-metadata bookkeeping (timeout/hit count) with the
 		unrelated topMenu cache. Now uses cacheKey, like it was clearly meant to. --->
 		<cfmodule template="#application.baseUrl#/includes/helpers/galaxieCache.cfm" cachename="#cacheKey#" scope="html" file="#application.baseUrl#/cache/cards/#cacheKey#.cfm" timeout="#(24*3600)#" debug="false" disabled="#application.disableCache#">
-			<cfinvoke component="#application.blog#" method="getPost" returnvariable="getPosts">
+			<cfinvoke component="#application.blog.posts#" method="getPost" returnvariable="getPosts">
 				<cfinvokeargument name="showPopularPosts" value="true">
 				<cfinvokeargument name="showPages" value="false">
 				<cfinvokeargument name="showBlogPosts" value="true">
@@ -194,7 +194,7 @@ homepage, handled in index.cfm.) --->
 	<cfset blogPostsParams = {}>
 	<cfset blogPostsParams.maxEntries = preliminaryBlogRows * homepageNumColumns>
 	<cfset blogPostsParams.startRow = 1>
-	<cfinvoke component="#application.blog#" method="getPost" returnvariable="recentBlogPostsForHomepage">
+	<cfinvoke component="#application.blog.posts#" method="getPost" returnvariable="recentBlogPostsForHomepage">
 		<cfinvokeargument name="params" value="#blogPostsParams#">
 		<cfinvokeargument name="showPages" value="false">
 		<cfinvokeargument name="showBlogPosts" value="true">
@@ -260,7 +260,7 @@ homepage, handled in index.cfm.) --->
 		start from finalBlogPageSize (this page's own, possibly-dynamic size) instead of assuming every page
 		including page 1 is the standard application.maxEntries. Every generated link carries "fps" so
 		blogContentHtml.cfm (which renders page 2+, see index.cfm) keeps computing correct offsets for page 3+. --->
-		<cfset totalBlogPostCount = application.blog.getBlogPostCount()>
+		<cfset totalBlogPostCount = application.blog.posts.getBlogPostCount()>
 		<!--- Page 2+ of this section shows a flat 15 posts (see blogContentHtml.cfm's pageTypeId 24 maxEntries and
 		index.cfm's matching over-fetch), not application.maxEntries - so this pager has to step by the same 15.
 		Stepping by application.maxEntries (9) here offered more pages than really exist and pointed page 3+ at

@@ -3,7 +3,7 @@
 	<!-- Note: this editor is meant to be generic and used for various purposes. It passes the URL variables (otherArgs, optArgs and optArgs1) to the server. --->
 	<!--- 
 	Example usage. See codeMirrorEditor.cfm for detailed comments 
-	<cfset getPost = application.blog.getPostByPostId(URL.optArgs,true,true)>
+	<cfset getPost = application.blog.posts.getPostByPostId(URL.optArgs,true,true)>
 	<cfset editorName = "postCss">
 	<cfset windowInterfaceName = "postCssWindow">
 	<cfset windowTitle = "Post CSS Window">

@@ -277,10 +277,10 @@
 			<cfelseif arguments.uiInterface eq 'subscribe'>
 				
 				<!--- Add the subscriber and assign them to a post. This will add the user to the subscriber table and set the PostRef. We don't  need to do anything else or email anything when a user subscribes to a post. Note: this will return the new subscriber token --->
-				<cfset subscribeToPostAndReturnToken = application.blog.addSubscriber(arguments.commenterEmail, arguments.postId)>
+				<cfset subscribeToPostAndReturnToken = application.blog.comments.addSubscriber(arguments.commenterEmail, arguments.postId)>
 					
 				<!--- See if the user has confirmed a prior subscription (there are subscriptions to the blog as well as individual posts) --->
-				<cfset hasSubscriberBeenVerified = application.blog.hasSubscriberBeenVerified(arguments.commenterEmail)>
+				<cfset hasSubscriberBeenVerified = application.blog.comments.hasSubscriberBeenVerified(arguments.commenterEmail)>
 					
 				<cfif not hasSubscriberBeenVerified>
 					
@@ -337,7 +337,7 @@
 				</cfif>
 				<cfset response[ "autoApproved" ] = isTrustedComment />
 				<cftry>
-					<cfinvoke component="#application.blog#" method="addComment" returnVariable="commentId">
+					<cfinvoke component="#application.blog.comments#" method="addComment" returnVariable="commentId">
 						<cfinvokeargument name="postId" value="#arguments.postId#">
 						<cfinvokeargument name="name" value="#left(arguments.commenterName, 255)#">
 						<cfinvokeargument name="email" value="#left(arguments.commenterEmail,150)#">
@@ -364,10 +364,10 @@
 					</cfif>
 					<!--- A reply that is approved straight away tells the person it answers (2026-10-22); a waiting one does when it's approved. --->
 					<cfif val(arguments.parentCommentId) gt 0>
-						<cftry><cfset application.blog.sendCommentReplyEmail(commentId)><cfcatch type="any"></cfcatch></cftry>
+						<cftry><cfset application.blog.comments.sendCommentReplyEmail(commentId)><cfcatch type="any"></cfcatch></cftry>
 					</cfif>
 					<!--- Member notifications (2026-11-16): the person it replies to and the members following the post, if it is on the page now. --->
-					<cfset application.blog.tellMembersAboutComment(val(commentId))>
+					<cfset application.blog.comments.tellMembersAboutComment(val(commentId))>
 							
 					<!--- ******** Render email to blog owner and potentially to the post subscribers informing them of a new comment ******** --->
 
@@ -424,7 +424,7 @@
 					<cfif not application.BlogOptionDbObj.getBlogModerated() or application.Udf.isLoggedIn() or isTrustedComment>
 						
 						<!--- Get all post subscribers --->
-						<cfset postSubscribers = application.blog.getSubscriber(postId=arguments.postId, verifiedOnly=true)>
+						<cfset postSubscribers = application.blog.comments.getSubscriber(postId=arguments.postId, verifiedOnly=true)>
 							
 						<cfif arrayLen(postSubscribers)>
 							
@@ -500,7 +500,7 @@
 			
 		<!--- Confirm the subscription --->
 		<cfif len(arguments.email) and len(arguments.token)>
-			<cfinvoke component="#application.blog#" method="confirmSubscription" returnVariable="confirmSubscription">
+			<cfinvoke component="#application.blog.comments#" method="confirmSubscription" returnVariable="confirmSubscription">
 				<cfinvokeargument name="email" value="#arguments.email#">
 				<cfinvokeargument name="token" value="#arguments.token#">
 			</cfinvoke>
@@ -539,7 +539,7 @@
 			
 		<!--- Confirm the subscription --->
 		<cfif len(arguments.token)>
-			<cfinvoke component="#application.blog#" method="confirmSubscriptionViaToken" returnVariable="confirmSubscription">
+			<cfinvoke component="#application.blog.comments#" method="confirmSubscriptionViaToken" returnVariable="confirmSubscription">
 				<cfinvokeargument name="token" value="#arguments.token#">
 			</cfinvoke>
 			<cfif confirmSubscription>
@@ -583,7 +583,7 @@
 		
 		<!--- Unsubscribe from a post.--->
 		<cfif len(arguments.postId)>
-			<cfinvoke component="#application.blog#" method="unSubscribeFromPost" returnVariable="unSubscribeFromPost">
+			<cfinvoke component="#application.blog.comments#" method="unSubscribeFromPost" returnVariable="unSubscribeFromPost">
 				<cfinvokeargument name="postId" value="#arguments.postId#">
 				<cfinvokeargument name="email" value="#arguments.email#">
 			</cfinvoke>
@@ -592,7 +592,7 @@
 			
 		<!--- Unsubscribe from the blog --->
 		<cfif len(arguments.email) and len(arguments.token)>
-			<cfinvoke component="#application.blog#" method="removeSubscriber" returnVariable="unsubscribeBlog">
+			<cfinvoke component="#application.blog.comments#" method="removeSubscriber" returnVariable="unsubscribeBlog">
 				<cfinvokeargument name="email" value="#arguments.email#">
 				<cfinvokeargument name="token" value="#arguments.token#">
 			</cfinvoke>
@@ -658,7 +658,7 @@
 		<!--- Secure this function. This will set a 403 status code and abort the page if the user is not logged in --->
 		<cfset secureFunction('AssetEditor,EditComment,EditPost,ReleasePost')>
 			
-		<cfinvoke component="#application.blog#" method="getReactions" returnvariable="Data">
+		<cfinvoke component="#application.blog.comments#" method="getReactions" returnvariable="Data">
 			<!--- Note: the following options are used on the open source jsGrid. The Kendo commercial grid has client side filtering and these are not used. --->
 			<cfif arguments.anonymousUserId neq ''>
 				<cfinvokeargument name="anonymousUserId" value="#arguments.anonymousUserId#"/>
@@ -785,12 +785,12 @@
 		<cfset var myVotes = "">
 
 		<cfif isNumeric(arguments.postId)>
-			<cfset response["likes"] = application.blog.getPostLikeCount(arguments.postId)>
-			<cfset response["dislikes"] = application.blog.getPostDislikeCount(arguments.postId)>
+			<cfset response["likes"] = application.blog.comments.getPostLikeCount(arguments.postId)>
+			<cfset response["dislikes"] = application.blog.comments.getPostDislikeCount(arguments.postId)>
 			<!--- How did this visitor vote? myVotes returns a list separated by an underscore (likes_dislikes) --->
 			<cfset visitorId = getReactionVisitorId()>
 			<cfif len(visitorId)>
-				<cfset myVotes = application.blog.myVotes(arguments.postId, visitorId)>
+				<cfset myVotes = application.blog.comments.myVotes(arguments.postId, visitorId)>
 				<cfif listGetAt(myVotes, 1, "_") gt 0>
 					<cfset response["myVote"] = "like">
 				<cfelseif listGetAt(myVotes, 2, "_") gt 0>
@@ -824,7 +824,7 @@
 
 		<!--- Save the vote if we know who is voting. --->
 		<cfif len(visitorId) and isNumeric(arguments.postId) and listFindNoCase("like,dislike", arguments.selectedId)>
-			<cfinvoke component="#application.blog#" method="saveReaction" returnvariable="success">
+			<cfinvoke component="#application.blog.comments#" method="saveReaction" returnvariable="success">
 				<cfinvokeargument name="postId" value="#arguments.postId#">
 				<cfinvokeargument name="anonymousUserId" value="#visitorId#">
 				<cfinvokeargument name="selectedId" value="#arguments.selectedId#">
@@ -929,7 +929,7 @@
 		<cfset secureFunction('EditSubscriber')>
 			
 		<!--- Get the categories, don't  use the cached values. --->
-		<cfinvoke component="#application.blog#" method="getSubscriber" returnvariable="Data">
+		<cfinvoke component="#application.blog.comments#" method="getSubscriber" returnvariable="Data">
 			<cfinvokeargument name="ipAddressId" value="#arguments.ipAddressId#">
 			<cfinvokeargument name="subscriberName" value="#arguments.subscriberName#">
 			<cfinvokeargument name="subscriberEmail" value="#arguments.SubscriberEmail#">
@@ -980,10 +980,10 @@
 		<cfparam name="errorMessage" type="string" default="">
 			
 		<!--- See if the subscriber email and token exists before proceeding. --->
-		<cfinvoke component="#application.blog#" method="getSubscriber" returnvariable="getSubscriberEmail">
+		<cfinvoke component="#application.blog.comments#" method="getSubscriber" returnvariable="getSubscriberEmail">
 			<cfinvokeargument name="subscriberEmail" value="#arguments.subscriberEmail#">
 		</cfinvoke>
-		<cfinvoke component="#application.blog#" method="getSubscriber" returnvariable="getSubscriberToken">
+		<cfinvoke component="#application.blog.comments#" method="getSubscriber" returnvariable="getSubscriberToken">
 			<cfinvokeargument name="subscriberToken" value="#arguments.subscriberToken#">
 		</cfinvoke>
 			
@@ -1185,7 +1185,7 @@
 		<!--- Secure this function. This will set a 403 status code and abort the page if the user is not logged in --->
 		<cfset secureFunction('AssetEditor,EditComment,EditPost,ReleasePost')>
 			
-		<cfinvoke component="#application.blog#" method="getComments" returnvariable="Data">
+		<cfinvoke component="#application.blog.comments#" method="getComments" returnvariable="Data">
 			<!--- Get either the new comments (where approved is either 0 or null) or all comments depending upon the comment type URL arg. --->
 			<cfif arguments.commentType eq 'recentComments'>
 				<!--- Get recent comments --->
@@ -1282,9 +1282,9 @@
 		<cftry><cfset application.blog.flushGalaxieCache(type = "comment", postId = CommentDbObj.getPostRef().getPostId())><cfcatch type="any"></cfcatch></cftry>
 		<!--- A reply just approved tells the person it answers (2026-10-22). --->
 		<cfif isBoolean(arguments.approved) and arguments.approved and not local.wasApproved>
-			<cftry><cfset application.blog.sendCommentReplyEmail(val(arguments.commentId))><cfcatch type="any"></cfcatch></cftry>
+			<cftry><cfset application.blog.comments.sendCommentReplyEmail(val(arguments.commentId))><cfcatch type="any"></cfcatch></cftry>
 			<!--- Member notifications (2026-11-16): its writer (approved), the person it replies to, and the post's followers. --->
-			<cfset application.blog.tellMembersAboutComment(val(arguments.commentId), true)>
+			<cfset application.blog.comments.tellMembersAboutComment(val(arguments.commentId), true)>
 		</cfif>
 				
 		<!--- Email the post subscribers if the comment was approved --->
@@ -1293,9 +1293,9 @@
 			<!--- Get the commentId from the entity --->
 			<cfset commentId = arguments.commentId>
 			<!--- Get the comment. The comment table will have the postId --->
-			<cfset getComment = application.blog.getComment(commentId=commentId)>
+			<cfset getComment = application.blog.comments.getComment(commentId=commentId)>
 			<!--- Get all post subscribers --->
-			<cfset getPostSubscribers = application.blog.getSubscriber(postId=getComment[1]["PostId"], verifiedOnly=true)>
+			<cfset getPostSubscribers = application.blog.comments.getSubscriber(postId=getComment[1]["PostId"], verifiedOnly=true)>
 
 			<!--- Loop through the post subscribers --->
 			<cfloop from="1" to="#arrayLen(getPostSubscribers)#" index="i">
@@ -1540,7 +1540,7 @@
 						
 				<cfif not error>
 					<!--- Update the comment --->
-					<cfinvoke component="#application.blog#" method="saveComment">
+					<cfinvoke component="#application.blog.comments#" method="saveComment">
 						<cfinvokeargument name="commentId" value="#arguments.commentId#">
 						<cfinvokeargument name="name" value="#arguments.commenter#">
 						<cfinvokeargument name="email" value="#arguments.commenterEmail#">
@@ -1611,7 +1611,7 @@
 				
 		<cfset secureFunction('ReleasePost')>
 			
-		<cfinvoke component="#application.blog#" method="sendPostEmailToSubscribers" returnvariable="emailSent">
+		<cfinvoke component="#application.blog.posts#" method="sendPostEmailToSubscribers" returnvariable="emailSent">
 			<cfinvokeargument name="postId" value="#arguments.postId#"/>
 		</cfinvoke>
 			
@@ -1679,12 +1679,12 @@
 
 		<!--- Comments just approved: tell the person a reply answers, and email the post's subscribers. --->
 		<cfloop array="#local.justApproved#" index="local.approvedId">
-			<cftry><cfset application.blog.sendCommentReplyEmail(local.approvedId)><cfcatch type="any"></cfcatch></cftry>
-			<cfset application.blog.tellMembersAboutComment(local.approvedId, true)>
+			<cftry><cfset application.blog.comments.sendCommentReplyEmail(local.approvedId)><cfcatch type="any"></cfcatch></cftry>
+			<cfset application.blog.comments.tellMembersAboutComment(local.approvedId, true)>
 			<cftry>
-				<cfset local.getComment = application.blog.getComment(commentId = local.approvedId)>
+				<cfset local.getComment = application.blog.comments.getComment(commentId = local.approvedId)>
 				<cfif arrayLen(local.getComment)>
-					<cfset local.subscribers = application.blog.getSubscriber(postId = local.getComment[1]["PostId"], verifiedOnly = true)>
+					<cfset local.subscribers = application.blog.comments.getSubscriber(postId = local.getComment[1]["PostId"], verifiedOnly = true)>
 					<cfloop array="#local.subscribers#" index="local.subscriber">
 						<cfinvoke component="#RendererObj#" method="renderCommentEmailToPostSubscribers" returnvariable="local.postSubscriberEmail">
 							<cfinvokeargument name="commentId" value="#local.approvedId#">
@@ -1714,7 +1714,7 @@
 			<cfreturn "Invalid token">
 		</cfif>
 		<cfset secureFunction('EditSubscriber')>
-		<cfinvoke component="#application.blog#" method="getSubscriber" returnvariable="rows">
+		<cfinvoke component="#application.blog.comments#" method="getSubscriber" returnvariable="rows">
 			<cfinvokeargument name="ipAddressId" value="#arguments.ipAddressId#">
 			<cfinvokeargument name="verifiedOnly" value="false">
 			<cfinvokeargument name="subscribeAll" value="true">
@@ -1741,7 +1741,7 @@
 			<cfreturn "Invalid token">
 		</cfif>
 		<cfset secureFunction('AssetEditor,EditComment,EditPost,ReleasePost')>
-		<cfinvoke component="#application.blog#" method="getComments" returnvariable="rows">
+		<cfinvoke component="#application.blog.comments#" method="getComments" returnvariable="rows">
 			<cfif arguments.commentType eq 'recentComments'>
 				<cfinvokeargument name="new" value="1"/>
 			</cfif>
@@ -1792,7 +1792,7 @@
 			<cfset response[ "message" ] = "Write your reply first.">
 			<cfif application.serverProduct eq 'Lucee'><cfreturn response><cfelse><cfreturn serializeJSON(response)></cfif>
 		</cfif>
-		<cfset parent = application.blog.getComment(val(arguments.commentId))>
+		<cfset parent = application.blog.comments.getComment(val(arguments.commentId))>
 		<cfif not arrayLen(parent)>
 			<cfset response[ "message" ] = "That comment no longer exists.">
 			<cfif application.serverProduct eq 'Lucee'><cfreturn response><cfelse><cfreturn serializeJSON(response)></cfif>

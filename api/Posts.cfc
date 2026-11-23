@@ -14,7 +14,7 @@
 		<cfargument name="_" required="no" default="" hint="This is required when there is an error on the server when Kendo UI automatically appends a '_' with a string to the URL when calling a remote method. This behavior is typical with the Kendo dropdowns, but it causes a bug that this solves with CF 2023 update 14.">
 			
 		<!--- Get the categories, don't use the cached values. --->
-		<cfset Data = application.blog.getCategories(false)>
+		<cfset Data = application.blog.categories.getCategories(false)>
 		
 		<!--- Return the data as a json object. --->
 		<cfinvoke component="#jsonArray#" method="convertHqlQuery2JsonStruct" returnvariable="jsonString">
@@ -60,7 +60,7 @@
 		<cfset secureFunction('AssetEditor,EditComment,EditPost,ReleasePost')>
 			
 		<!--- Get the categories, don't use the cached values. --->
-		<cfset Data = application.blog.getTags(false)>
+		<cfset Data = application.blog.tags.getTags(false)>
 		
 		<!--- Return the data as a json object. --->
 		<cfinvoke component="#jsonArray#" method="convertHqlQuery2JsonStruct" returnvariable="jsonString">
@@ -108,7 +108,7 @@
 		<cfset secureFunction('AssetEditor,EditComment,EditPost,ReleasePost')>
 			
 		<!--- Get the related posts, don't  use the cached values. --->
-		<cfset Data = application.blog.getRelatedPosts(postId=arguments.postId)>
+		<cfset Data = application.blog.posts.getRelatedPosts(postId=arguments.postId)>
 		
 		<!--- Return the data as a json object. --->
 		<cfinvoke component="#jsonArray#" method="convertHqlQuery2JsonStruct" returnvariable="jsonString">
@@ -152,7 +152,7 @@
 		<cfset secureFunction('AssetEditor,EditComment,EditPost,ReleasePost')>
 			
 		<!--- Get the related posts, even ones that are not yet released --->
-		<cfset Data = application.blog.getPostsTitleAndId(released=false)>
+		<cfset Data = application.blog.posts.getPostsTitleAndId(released=false)>
 		
 		<!--- Return the data as a json object. --->
 		<cfinvoke component="#jsonArray#" method="convertHqlQuery2JsonStruct" returnvariable="jsonString">
@@ -213,7 +213,7 @@
 		<!--- Secure this function. This will abort the page and set a 403 status code if the user is not logged in --->
 		<cfset secureFunction('AddPost,EditPost,ReleasePost')>	
 			
-		<cfinvoke component="#application.blog#" method="getPosts" returnvariable="Data">
+		<cfinvoke component="#application.blog.posts#" method="getPosts" returnvariable="Data">
 			<!--- Note: the following options are used on the open source jsGrid. The Kendo commercial grid has client side filtering and these are not used. --->			
 			<!--- We always want to show removed posts on this grid --->
 			<cfinvokeargument name="showRemovedPosts" value="true"/>
@@ -339,10 +339,10 @@
 			<!--- Send email if the post was just released. --->
 			<cfif arguments.released and arguments.emailSubscriber>
 				<!--- Determine if this is eligible for emailing. --->
-				<cfset promptToEmailToSubscribers = application.blog.promptToEmailToSubscribers(postId=arguments.postId)>
+				<cfset promptToEmailToSubscribers = application.blog.posts.promptToEmailToSubscribers(postId=arguments.postId)>
 				<cfif promptToEmailToSubscribers and application.blog.getReleasedPostEmailMode() eq "auto">
 					<!--- Blog Options, Subscriber Email is set to send automatically (2026-10-12): email it now instead of asking. --->
-					<cfset application.blog.sendPostEmailToSubscribers(postId=arguments.postId)>
+					<cfset application.blog.posts.sendPostEmailToSubscribers(postId=arguments.postId)>
 					<cfset response[ "emailSent" ] = true />
 				<cfelseif promptToEmailToSubscribers>
 					<!--- Send a response indicating that the client should raise a yes/no dialog and ask if the subscribers should be emeiled. --->
@@ -412,10 +412,10 @@
 		<!--- Send email if the post was just released. --->
 		<cfif arguments.released and emailSubscriber>
 			<!--- Determine if this is eligible for emailing. --->
-			<cfset promptToEmailToSubscribers = application.blog.promptToEmailToSubscribers(postId=arguments.postId)>
+			<cfset promptToEmailToSubscribers = application.blog.posts.promptToEmailToSubscribers(postId=arguments.postId)>
 			<cfif promptToEmailToSubscribers and application.blog.getReleasedPostEmailMode() eq "auto">
 				<!--- Blog Options, Subscriber Email is set to send automatically (2026-10-12): email it now instead of asking. --->
-				<cfset application.blog.sendPostEmailToSubscribers(postId=arguments.postId)>
+				<cfset application.blog.posts.sendPostEmailToSubscribers(postId=arguments.postId)>
 				<cfset response[ "emailSent" ] = true />
 			<cfelseif promptToEmailToSubscribers>
 				<!--- Send a response indicating that the client should raise a yes/no dialog and ask if the subscribers should be emeiled. --->
@@ -497,7 +497,7 @@
 				<!--- Save it --->
 				<cfset EntitySave(PostDbObj)>
 				<!--- Clear the blog's cached post listings and pages, the same way the post editor's own save and delete do. The cfcache flush below does not clear them. --->
-				<cfset application.blog.flushGalaxieCache(type='post', postId='#postId#', relatedPostIdList='#application.blog.getRelatedPostIdList(postId)#')>
+				<cfset application.blog.flushGalaxieCache(type='post', postId='#postId#', relatedPostIdList='#application.blog.posts.getRelatedPostIdList(postId)#')>
 
 			</cfloop>
 
@@ -634,7 +634,7 @@
 				<cfset errorMessage = errorMessage & "<li>Description is required</li>">
 			</cfif>
 			<!--- See if the title exists --->
-			<cfset postTitle = application.blog.getPostTitle(arguments.title)>
+			<cfset postTitle = application.blog.posts.getPostTitle(arguments.title)>
 				
 			<cfif len(postTitle)>
 				<cfset error = true>
@@ -644,7 +644,7 @@
 			<cfif not error>
 					
 				<!--- Save the data --->
-				<cfinvoke component="#application.blog#" method="insertNewPost" returnvariable="postId">
+				<cfinvoke component="#application.blog.posts#" method="insertNewPost" returnvariable="postId">
 					<cfinvokeargument name="postType" value="#arguments.postType#">
 					<cfinvokeargument name="datePosted" value="#arguments.datePosted#">
 					<cfinvokeargument name="timePosted" value="#arguments.timePosted#">
@@ -769,7 +769,7 @@
 				<cfset errorMessage = errorMessage & "<li>Description is required</li>">
 			</cfif>
 			<!--- Get the post header to determine if we should display an error if there is not a post. A post may not be available when there is a cfinclude in the post header ( getPostByPostId(postId, showPendingPosts, showRemovedPosts) ) . --->
-			<cfset getPost = application.blog.getPostByPostId(arguments.postId,true,true)>
+			<cfset getPost = application.blog.posts.getPostByPostId(arguments.postId,true,true)>
 			<cfset postHeader = getPost[1]["PostHeader"]>
 			<!--- Raise an error if the post content is not sent and there is no cfinclude in the post header column --->
 			<cfif not len(arguments.post) and not len(postHeader)>
@@ -799,7 +799,7 @@
 				<!--- Save the data --->
 				<!--- Revision history (2026-11-18): a post with no revisions yet is kept as it was before this save, as Original. --->
 				<cfset application.blog.getPostRevisions().keepOriginal(val(arguments.postId))>
-				<cfinvoke component="#application.blog#" method="savePost" returnvariable="postId">
+				<cfinvoke component="#application.blog.posts#" method="savePost" returnvariable="postId">
 					<cfif len(arguments.postId)>
 						<cfinvokeargument name="postId" value="#arguments.postId#">
 					</cfif>
@@ -841,14 +841,14 @@
 				<cfset response[ "postId" ] = postId />
 				<!--- Saved, so this person's autosave of it is no longer needed (2026-11-18, PostAutosave.cfc). --->
 				<cftry>
-					<cfset application.blog.getPostAutosave().discard(val(postId), val(application.blog.getUserIdByUserName(session.userName)))>
+					<cfset application.blog.getPostAutosave().discard(val(postId), val(application.blog.users.getUserIdByUserName(session.userName)))>
 					<cfcatch type="any"></cfcatch>
 				</cftry>
 				<!--- Revision history (2026-11-18, PostRevisions.cfc): the post as it is after this save. --->
-				<cfset application.blog.getPostRevisions().record(val(postId), val(application.blog.getUserIdByUserName(session.userName)), len(arguments.restoredFrom) ? "Restored" : "")>
+				<cfset application.blog.getPostRevisions().record(val(postId), val(application.blog.users.getUserIdByUserName(session.userName)), len(arguments.restoredFrom) ? "Restored" : "")>
 				<!--- Whether it's on the homepage now (2026-10-21): the editor says so when a post or page is first released. --->
 				<cftry>
-					<cfset response[ "frontPage" ] = application.blog.getFrontPageStatus(val(postId)) />
+					<cfset response[ "frontPage" ] = application.blog.pageCollections.getFrontPageStatus(val(postId)) />
 					<cfcatch type="any"><cfset response[ "frontPage" ] = {} /></cfcatch>
 				</cftry>
 			</cfif><!---<cfif not error>--->
@@ -916,7 +916,7 @@
 					
 				<!--- Save the data --->
 				<cfset application.blog.getPostRevisions().keepOriginal(val(arguments.postId))>
-				<cfinvoke component="#application.blog#" method="savePostHeader" returnvariable="postId">
+				<cfinvoke component="#application.blog.posts#" method="savePostHeader" returnvariable="postId">
 					<cfinvokeargument name="postId" value="#arguments.postId#">
 					<cfinvokeargument name="postHeader" value="#postHeader#">
 				</cfinvoke>
@@ -924,7 +924,7 @@
 				<!--- Set the success response --->
 				<cfset response[ "success" ] = true />
 				<!--- Revision history (2026-11-18). --->
-				<cfset application.blog.getPostRevisions().record(val(postId), val(application.blog.getUserIdByUserName(session.userName)))>
+				<cfset application.blog.getPostRevisions().record(val(postId), val(application.blog.users.getUserIdByUserName(session.userName)))>
 				<!--- And send the new or updated postId --->
 				<cfset response[ "postId" ] = postId />
 			</cfif><!---<cfif not error>--->
@@ -990,7 +990,7 @@
 					
 				<!--- Save the data --->
 				<cfset application.blog.getPostRevisions().keepOriginal(val(arguments.postId))>
-				<cfinvoke component="#application.blog#" method="savePostCss" returnvariable="postId">
+				<cfinvoke component="#application.blog.posts#" method="savePostCss" returnvariable="postId">
 					<cfinvokeargument name="postId" value="#arguments.postId#">
 					<cfinvokeargument name="postCss" value="#application.Udf.unpackFromBrowser(arguments.postCss)#">
 				</cfinvoke>
@@ -998,7 +998,7 @@
 				<!--- Set the success response --->
 				<cfset response[ "success" ] = true />
 				<!--- Revision history (2026-11-18). --->
-				<cfset application.blog.getPostRevisions().record(val(postId), val(application.blog.getUserIdByUserName(session.userName)))>
+				<cfset application.blog.getPostRevisions().record(val(postId), val(application.blog.users.getUserIdByUserName(session.userName)))>
 				<!--- And send the new or updated postId --->
 				<cfset response[ "postId" ] = postId />
 			</cfif><!---<cfif not error>--->
@@ -1039,7 +1039,7 @@
 
 		<cfif application.Udf.isLoggedIn() and isNumeric(arguments.postId)>
 			<cfset savedAccess = structKeyExists(application, 'members') ? application.members.normalizeReadAccess(arguments.readAccess) : (len(trim(arguments.readAccess)) ? 'members' : '')>
-			<cfset application.blog.savePostReadAccess(val(arguments.postId), savedAccess)>
+			<cfset application.blog.posts.savePostReadAccess(val(arguments.postId), savedAccess)>
 			<cfset response["success"] = true>
 			<cfset response["readAccess"] = savedAccess>
 		<cfelse>
@@ -1091,7 +1091,7 @@
 					
 				<!--- Save the data --->
 				<cfset application.blog.getPostRevisions().keepOriginal(val(arguments.postId))>
-				<cfinvoke component="#application.blog#" method="savePostJavaScript" returnvariable="postId">
+				<cfinvoke component="#application.blog.posts#" method="savePostJavaScript" returnvariable="postId">
 					<cfinvokeargument name="postId" value="#arguments.postId#">
 					<cfinvokeargument name="postJavaScript" value="#postJavaScript#">
 				</cfinvoke>
@@ -1099,7 +1099,7 @@
 				<!--- Set the success response --->
 				<cfset response[ "success" ] = true />
 				<!--- Revision history (2026-11-18). --->
-				<cfset application.blog.getPostRevisions().record(val(postId), val(application.blog.getUserIdByUserName(session.userName)))>
+				<cfset application.blog.getPostRevisions().record(val(postId), val(application.blog.users.getUserIdByUserName(session.userName)))>
 				<!--- And send the new or updated postId --->
 				<cfset response[ "postId" ] = postId />
 			</cfif><!---<cfif not error>--->
@@ -1167,7 +1167,7 @@
 				<cfset errorMessage = errorMessage & "<li>Alias is required</li>">
 			</cfif>
 					
-			<cfset currentPostAlias = application.blog.getPostAlias(arguments.postAlias)>
+			<cfset currentPostAlias = application.blog.posts.getPostAlias(arguments.postAlias)>
 				
 			<cfif len(currentPostAlias)>
 				<cfset error = true>
@@ -1177,7 +1177,7 @@
 			<cfif not error>
 					
 				<!--- Save the data --->
-				<cfinvoke component="#application.blog#" method="savePostAlias" returnvariable="postId">
+				<cfinvoke component="#application.blog.posts#" method="savePostAlias" returnvariable="postId">
 					<cfinvokeargument name="postId" value="#arguments.postId#">
 					<cfinvokeargument name="postAlias" value="#arguments.postAlias#">
 				</cfinvoke>
@@ -1246,7 +1246,7 @@
 		<cfif application.Udf.isLoggedIn()>
 					
 			<!--- Delete it --->
-			<cfinvoke component="#application.blog#" method="deletePost" returnvariable="postId">
+			<cfinvoke component="#application.blog.posts#" method="deletePost" returnvariable="postId">
 				<cfinvokeargument name="postId" value="#arguments.postId#">
 			</cfinvoke>
 
@@ -1311,7 +1311,7 @@
 		<!--- Secure this function. This will abort the page and set a 403 status code if the user is not logged in --->
 		<cfset secureFunction('EditCategory,AddPost,EditPost,ReleasePost')>	
 			
-		<cfinvoke component="#application.blog#" method="getCategoriesForGrid" returnvariable="Data">
+		<cfinvoke component="#application.blog.categories#" method="getCategoriesForGrid" returnvariable="Data">
 			<!--- Note: the following options are used on the open source jsGrid. The Kendo commercial grid has client side filtering and these are not used. --->			
 			<cfif arguments.category neq ''>
 				<cfinvokeargument name="category" value="#arguments.category#"/>
@@ -1370,11 +1370,11 @@
 		</cfif>
 			
 		<!--- See if the category and category alias already exist before proceeding. --->
-		<cfinvoke component="#application.blog#" method="getCategory" returnvariable="getCategory">
+		<cfinvoke component="#application.blog.categories#" method="getCategory" returnvariable="getCategory">
 			<cfinvokeargument name="parentCategoryId" value="#arguments.parentCategoryId#">
 			<cfinvokeargument name="category" value="#arguments.category#">
 		</cfinvoke>
-		<cfinvoke component="#application.blog#" method="getCategory" returnvariable="getCategoryAlias">
+		<cfinvoke component="#application.blog.categories#" method="getCategory" returnvariable="getCategoryAlias">
 			<cfinvokeargument name="parentCategoryId" value="#arguments.parentCategoryId#">
 			<cfinvokeargument name="categoryAlias" value="#arguments.categoryAlias#">
 		</cfinvoke>
@@ -1583,7 +1583,7 @@
 				<cfset errorMessage = errorMessage & "<li>Category is required</li>">
 			</cfif>
 			<!--- See if the category exists. There is an sipmlified categoryExists function in blog.cfc, however, we want to use this one as we are querying by the parent category. This will return a HQL array --->
-			<cfinvoke component="#application.blog#" method="getCategory" returnvariable="categoryExists">
+			<cfinvoke component="#application.blog.categories#" method="getCategory" returnvariable="categoryExists">
 				<cfinvokeargument name="parentCategoryId" value="#arguments.parentCategoryId#">
 				<cfinvokeargument name="category" value="#arguments.category#">
 			</cfinvoke>
@@ -1594,7 +1594,7 @@
 			</cfif>
 			<!--- And finally check the category alias --->
 			<cfif len(arguments.categoryAlias)>
-				<cfinvoke component="#application.blog#" method="getCategory" returnvariable="categoryAliasExists">
+				<cfinvoke component="#application.blog.categories#" method="getCategory" returnvariable="categoryAliasExists">
 					<cfinvokeargument name="parentCategoryId" value="#arguments.parentCategoryId#">
 					<cfinvokeargument name="categoryAlias" value="#arguments.categoryAlias#">
 				</cfinvoke>
@@ -1607,7 +1607,7 @@
 			
 			<cfif not error>
 				<!--- Insert or update the comment and return the categoryId. --->
-				<cfinvoke component="#application.blog#" method="saveCategory" returnvariable="categoryId">
+				<cfinvoke component="#application.blog.categories#" method="saveCategory" returnvariable="categoryId">
 					<cfinvokeargument name="parentCategoryId" value="#arguments.parentCategoryId#">
 					<cfinvokeargument name="category" value="#arguments.category#">
 					<cfinvokeargument name="categoryAlias" value="#arguments.categoryAlias#">
@@ -1674,7 +1674,7 @@
 		<!--- Secure this function. This will abort the page and set a 403 status code if the user is not logged in --->
 		<cfset secureFunction('EditCategory,AddPost,EditPost,ReleasePost')>	
 			
-		<cfinvoke component="#application.blog#" method="getTagsForGrid" returnvariable="Data">
+		<cfinvoke component="#application.blog.tags#" method="getTagsForGrid" returnvariable="Data">
 			<!--- Note: the following options are used on the open source jsGrid. The Kendo commercial grid has client side filtering and these are not used. --->			
 			<cfif arguments.tag neq ''>
 				<cfinvokeargument name="tag" value="#arguments.tag#"/>
@@ -1729,10 +1729,10 @@
 		</cfif>
 			
 		<!--- See if the tag and tag alias already exist before proceeding. --->
-		<cfinvoke component="#application.blog#" method="getTag" returnvariable="getTag">
+		<cfinvoke component="#application.blog.tags#" method="getTag" returnvariable="getTag">
 			<cfinvokeargument name="tag" value="#arguments.tag#">
 		</cfinvoke>
-		<cfinvoke component="#application.blog#" method="getTag" returnvariable="getTagAlias">
+		<cfinvoke component="#application.blog.tags#" method="getTag" returnvariable="getTagAlias">
 			<cfinvokeargument name="tagAlias" value="#arguments.tagAlias#">
 		</cfinvoke>
 			
@@ -1936,7 +1936,7 @@
 				<cfset errorMessage = errorMessage & "<li>Tag is required</li>">
 			</cfif>
 			<!--- See if the tag exists. This will return a HQL array --->
-			<cfinvoke component="#application.blog#" method="getTag" returnvariable="tagExists">
+			<cfinvoke component="#application.blog.tags#" method="getTag" returnvariable="tagExists">
 				<cfinvokeargument name="tag" value="#arguments.tag#">
 			</cfinvoke>
 			<!--- Raise an error if the tag exists --->
@@ -1946,7 +1946,7 @@
 			</cfif>
 			<!--- And finally check the tag alias --->
 			<cfif len(arguments.tagAlias)>
-				<cfinvoke component="#application.blog#" method="getTag" returnvariable="tagAliasExists">
+				<cfinvoke component="#application.blog.tags#" method="getTag" returnvariable="tagAliasExists">
 					<cfinvokeargument name="tagAlias" value="#arguments.tagAlias#">
 				</cfinvoke>
 				<!--- Raise an error if the tag exists --->
@@ -1958,7 +1958,7 @@
 			
 			<cfif not error>
 				<!--- Insert or update the comment and return the tagId. --->
-				<cfinvoke component="#application.blog#" method="saveTag" returnvariable="tagId">
+				<cfinvoke component="#application.blog.tags#" method="saveTag" returnvariable="tagId">
 					<cfinvokeargument name="tag" value="#arguments.tag#">
 					<cfinvokeargument name="tagAlias" value="#arguments.tagAlias#">
 				</cfinvoke>
@@ -2023,7 +2023,7 @@
 					<cfif isDefined("arguments.heroImageUrl")>
 						<cfset saveArgs.heroImageUrl = arguments.heroImageUrl>
 					</cfif>
-					<cfset newId = application.blog.savePageCollection(argumentCollection=saveArgs)>
+					<cfset newId = application.blog.pageCollections.savePageCollection(argumentCollection=saveArgs)>
 					<cfset response[ "success" ] = true />
 					<cfset response[ "pageCollectionId" ] = newId />
 					<cfcatch type="any">
@@ -2066,7 +2066,7 @@
 
 		<cfif application.Udf.isLoggedIn()>
 			<cftry>
-				<cfset application.blog.savePageCollectionHeroGradient(pageCollectionId=val(arguments.pageCollectionId), heroGradient=arguments.heroGradient, heroOverlayText=arguments.heroOverlayText, heroOverlayTextColor=arguments.heroOverlayTextColor)>
+				<cfset application.blog.pageCollections.savePageCollectionHeroGradient(pageCollectionId=val(arguments.pageCollectionId), heroGradient=arguments.heroGradient, heroOverlayText=arguments.heroOverlayText, heroOverlayTextColor=arguments.heroOverlayTextColor)>
 				<cfset response[ "success" ] = true />
 				<cfcatch type="any">
 					<cfset response[ "errorMessage" ] = cfcatch.message>
@@ -2109,7 +2109,7 @@
 
 		<cfif application.Udf.isLoggedIn()>
 			<cftry>
-				<cfset application.blog.savePostHeroGradient(postId=val(arguments.postId), heroGradient=arguments.heroGradient, keepHeroText=not structKeyExists(form, "heroOverlayText"), heroOverlayText=arguments.heroOverlayText, heroOverlayTextColor=arguments.heroOverlayTextColor, heroOverlayFont=arguments.heroOverlayFont, heroOverlayFontSize=arguments.heroOverlayFontSize)>
+				<cfset application.blog.posts.savePostHeroGradient(postId=val(arguments.postId), heroGradient=arguments.heroGradient, keepHeroText=not structKeyExists(form, "heroOverlayText"), heroOverlayText=arguments.heroOverlayText, heroOverlayTextColor=arguments.heroOverlayTextColor, heroOverlayFont=arguments.heroOverlayFont, heroOverlayFontSize=arguments.heroOverlayFontSize)>
 				<cfset response[ "success" ] = true />
 				<cfcatch type="any">
 					<cfset response[ "errorMessage" ] = cfcatch.message>
@@ -2153,7 +2153,7 @@
 
 		<cfif application.Udf.isLoggedIn()>
 			<cftry>
-				<cfset application.blog.savePostHeroAnimation(postId=val(arguments.postId), animationEffect=arguments.animationEffect, animationOptions=arguments.animationOptions, keepHeroText=not structKeyExists(form, "heroOverlayText"), heroOverlayText=arguments.heroOverlayText, heroOverlayTextColor=arguments.heroOverlayTextColor, heroOverlayFont=arguments.heroOverlayFont, heroOverlayFontSize=arguments.heroOverlayFontSize)>
+				<cfset application.blog.posts.savePostHeroAnimation(postId=val(arguments.postId), animationEffect=arguments.animationEffect, animationOptions=arguments.animationOptions, keepHeroText=not structKeyExists(form, "heroOverlayText"), heroOverlayText=arguments.heroOverlayText, heroOverlayTextColor=arguments.heroOverlayTextColor, heroOverlayFont=arguments.heroOverlayFont, heroOverlayFontSize=arguments.heroOverlayFontSize)>
 				<cfset response[ "success" ] = true />
 				<cfcatch type="any">
 					<cfset response[ "errorMessage" ] = cfcatch.message>
@@ -2190,7 +2190,7 @@
 		<cfset secureFunction('EditPost,ReleasePost')>
 
 		<cfif application.Udf.isLoggedIn()>
-			<cfset response[ "success" ] = application.blog.deletePageCollection(val(arguments.pageCollectionId)) />
+			<cfset response[ "success" ] = application.blog.pageCollections.deletePageCollection(val(arguments.pageCollectionId)) />
 		</cfif>
 
 		<cfif application.serverProduct eq 'Lucee'>
@@ -2223,7 +2223,7 @@
 		<cfset secureFunction('AddPost,EditPost')>
 
 		<cfif application.Udf.isLoggedIn()>
-			<cfset response[ "success" ] = application.blog.setPageCollectionsForPost(val(arguments.postId), arguments.pageCollectionIdList) />
+			<cfset response[ "success" ] = application.blog.pageCollections.setPageCollectionsForPost(val(arguments.postId), arguments.pageCollectionIdList) />
 		</cfif>
 
 		<cfif application.serverProduct eq 'Lucee'>
@@ -2259,7 +2259,7 @@
 			<cfif not len(arguments.postIdList)>
 				<cfset response[ "errorMessage" ] = "Choose at least one page." />
 			<cfelse>
-				<cfset response[ "success" ] = application.blog.addPagesToPageCollection(val(arguments.pageCollectionId), arguments.postIdList) />
+				<cfset response[ "success" ] = application.blog.pageCollections.addPagesToPageCollection(val(arguments.pageCollectionId), arguments.postIdList) />
 			</cfif>
 		</cfif>
 
@@ -2293,7 +2293,7 @@
 		<cfset secureFunction('EditPost,ReleasePost')>
 
 		<cfif application.Udf.isLoggedIn()>
-			<cfset response[ "success" ] = application.blog.savePageCollectionMemberOrder(val(arguments.pageCollectionId), arguments.postIdOrderedList) />
+			<cfset response[ "success" ] = application.blog.pageCollections.savePageCollectionMemberOrder(val(arguments.pageCollectionId), arguments.postIdOrderedList) />
 		</cfif>
 
 		<cfif application.serverProduct eq 'Lucee'>
@@ -2326,7 +2326,7 @@
 		<cfset secureFunction('EditPost,ReleasePost')>
 
 		<cfif application.Udf.isLoggedIn()>
-			<cfset response[ "success" ] = application.blog.savePageCollectionTheme(val(arguments.pageCollectionId), val(arguments.themeRef)) />
+			<cfset response[ "success" ] = application.blog.themes.savePageCollectionTheme(val(arguments.pageCollectionId), val(arguments.themeRef)) />
 		</cfif>
 
 		<cfif application.serverProduct eq 'Lucee'>
@@ -2362,7 +2362,7 @@
 		<cfset secureFunction('EditPost,ReleasePost')>
 
 		<cfif application.Udf.isLoggedIn()>
-			<cfset saveOk = application.blog.saveHomepageSettings(
+			<cfset saveOk = application.blog.pageCollections.saveHomepageSettings(
 				showPages=arguments.homepageShowPages,
 				pageIdList=arguments.homepagePageIdList,
 				showCollections=arguments.homepageShowCollections,
@@ -2417,7 +2417,7 @@
 				<cfif structKeyExists(application, "events")>
 					<cfset application.events.setSetting(0, "menuCombined", isBoolean(arguments.combineMenus) and arguments.combineMenus ? "1" : "0")>
 				</cfif>
-				<cfset saveResult = application.blog.saveMenuSettings(links=menuLinks, collectionsMenuLabel=arguments.collectionsMenuLabel, mobileMenuLabel=arguments.mobileMenuLabel)>
+				<cfset saveResult = application.blog.pageCollections.saveMenuSettings(links=menuLinks, collectionsMenuLabel=arguments.collectionsMenuLabel, mobileMenuLabel=arguments.mobileMenuLabel)>
 				<cfset response[ "success" ] = saveResult.success />
 				<cfset response[ "errorMessage" ] = saveResult.errorMessage />
 				<cfcatch type="any">
@@ -2514,7 +2514,7 @@
 		<cfif application.Udf.isLoggedIn() and val(arguments.postId)>
 			<cfsetting requesttimeout="300">
 			<cftry>
-				<cfset r = application.blog.getPostRevisions().bringBack(val(arguments.postId), val(application.blog.getUserIdByUserName(session.userName)))>
+				<cfset r = application.blog.getPostRevisions().bringBack(val(arguments.postId), val(application.blog.users.getUserIdByUserName(session.userName)))>
 				<cfset response = { "success": r.success, "postId": r.postId, "message": r.message }>
 				<cfcatch type="any">
 					<cfset response[ "message" ] = "It couldn't be brought back: " & cfcatch.message>
@@ -2561,7 +2561,7 @@
 		<cfif application.Udf.isLoggedIn() and val(arguments.postId)>
 			<cfset application.blog.getPostAutosave().save(
 				postId = val(arguments.postId),
-				userId = val(application.blog.getUserIdByUserName(session.userName)),
+				userId = val(application.blog.users.getUserIdByUserName(session.userName)),
 				title = application.Udf.unpackFromBrowser(arguments.title),
 				description = application.Udf.unpackFromBrowser(arguments.description),
 				body = application.Udf.unpackFromBrowser(arguments.body),
@@ -2582,7 +2582,7 @@
 		</cfif>
 		<cfset secureFunction('EditPost,ReleasePost')>
 		<cfif application.Udf.isLoggedIn() and val(arguments.postId)>
-			<cfset application.blog.getPostAutosave().discard(val(arguments.postId), val(application.blog.getUserIdByUserName(session.userName)))>
+			<cfset application.blog.getPostAutosave().discard(val(arguments.postId), val(application.blog.users.getUserIdByUserName(session.userName)))>
 			<cfset response[ "success" ] = true>
 		</cfif>
 		<cfif application.serverProduct eq 'Lucee'><cfreturn response><cfelse><cfreturn serializeJSON(response)></cfif>
@@ -2678,7 +2678,7 @@
 		</cfif>
 		<cfset secureFunction('EditPost,ReleasePost')>
 		<cfif application.Udf.isLoggedIn() and isNumeric(arguments.postId)>
-			<cfset heroPost = application.blog.getPostByPostId(val(arguments.postId), true, true)>
+			<cfset heroPost = application.blog.posts.getPostByPostId(val(arguments.postId), true, true)>
 			<cfif arrayLen(heroPost)>
 				<cfset row = heroPost[1]>
 				<cfset response[ "html" ] = createObject("component", application.rendererComponentPath).getHeroTextHtml(text = row["HeroOverlayText"] ?: "",
@@ -2708,7 +2708,7 @@
 		<cfset secureFunction('EditPost,ReleasePost')>
 		<cfif application.Udf.isLoggedIn() and isNumeric(arguments.postId) and val(arguments.postId) gt 0>
 			<cftry>
-				<cfset rows = application.blog.getPostByPostId(val(arguments.postId), true, true)>
+				<cfset rows = application.blog.posts.getPostByPostId(val(arguments.postId), true, true)>
 				<cfif arrayLen(rows)>
 					<cfset post = rows[1]>
 					<!--- From Hero.cfc (2026-11-06, the hero pipeline). Nothing to share but the theme's logo: remind. The hero is a picture and
@@ -2750,7 +2750,7 @@
 					<cfset sceneList = application.blog.getScenes().listScenes()>
 					<cfloop query="sceneList"><cfif sceneList.Alias eq sceneAlias><cfset sceneName = sceneList.Name></cfif></cfloop>
 				</cfif>
-				<cfset heroPost = application.blog.getPostByPostId(val(arguments.postId), true, true)>
+				<cfset heroPost = application.blog.posts.getPostByPostId(val(arguments.postId), true, true)>
 				<cfif arrayLen(heroPost) and structKeyExists(heroPost[1], "HeroOverlayText") and not isNull(heroPost[1]["HeroOverlayText"])>
 					<cfset heroText = trim(reReplace(toString(heroPost[1]["HeroOverlayText"]), "<[^>]*>", "", "all"))>
 				</cfif>
@@ -2838,7 +2838,7 @@
 					window) is true when anything came off, so the Hero window's preview is redrawn. --->
 					<cftransaction>
 						<cfset heroPost = entityLoad("Post", { postId = val(arguments.postId) }, true)>
-						<cfif not isNull(heroPost) and application.blog.applyLastHeroWins(heroPost, "movingHero")>
+						<cfif not isNull(heroPost) and application.blog.posts.applyLastHeroWins(heroPost, "movingHero")>
 							<cfset entitySave(heroPost)>
 							<cfset response[ "clearedVideo" ] = true>
 						</cfif>
@@ -2871,7 +2871,7 @@
 		<cfset secureFunction('EditPost,ReleasePost')>
 		<cfif application.Udf.isLoggedIn() and isNumeric(arguments.postId) and val(arguments.postId) gt 0>
 			<cftry>
-				<cfset rows = application.blog.getPostByPostId(val(arguments.postId), true, true)>
+				<cfset rows = application.blog.posts.getPostByPostId(val(arguments.postId), true, true)>
 				<cfif arrayLen(rows)>
 					<cfset post = rows[1]>
 					<!--- The hero's picture only when the hero is a picture (Hero.cfc, 2026-11-06). --->
@@ -2898,7 +2898,7 @@
 		<cfset secureFunction('EditPost,ReleasePost')>
 		<cfif application.Udf.isLoggedIn() and isValid("integer", arguments.postId) and val(arguments.postId) gt 0>
 			<cftry>
-				<cfset application.blog.savePostHeroCoverImage(postId = val(arguments.postId), heroCoverImageUrl = "")>
+				<cfset application.blog.posts.savePostHeroCoverImage(postId = val(arguments.postId), heroCoverImageUrl = "")>
 				<cfset application.blog.flushGalaxieCache(type = "post", postId = val(arguments.postId))>
 				<cfset response[ "success" ] = true>
 				<cfcatch type="any">
@@ -2990,7 +2990,7 @@
 				glowSoftness = isNumeric(arguments.glowSoftness) ? toString(min(max(int(arguments.glowSoftness), 4), 60)) : ""
 			}>
 			<cftry>
-				<cfset application.blog.savePostHeroText(val(arguments.postId), heroText)>
+				<cfset application.blog.posts.savePostHeroText(val(arguments.postId), heroText)>
 				<cfset response[ "success" ] = true>
 				<cfcatch type="any">
 					<cfset response[ "errorMessage" ] = cfcatch.type eq "GalaxieBlog.HeroText" ? cfcatch.message : "The hero text could not be saved: " & cfcatch.message>
@@ -3014,7 +3014,7 @@
 		<cfset secureFunction('EditPost,ReleasePost')>
 		<cfif application.Udf.isLoggedIn() and isNumeric(arguments.postId)>
 			<cftry>
-				<cfset application.blog.savePostHeroStyle(val(arguments.postId), listFind("classic,held,band,magazine,parallax", arguments.heroStyle) ? arguments.heroStyle : "")>
+				<cfset application.blog.posts.savePostHeroStyle(val(arguments.postId), listFind("classic,held,band,magazine,parallax", arguments.heroStyle) ? arguments.heroStyle : "")>
 				<cfset response[ "success" ] = true>
 				<cfcatch type="any">
 					<cfset response[ "errorMessage" ] = cfcatch.type eq "GalaxieBlog.HeroText" ? cfcatch.message : "The hero style could not be saved: " & cfcatch.message>
@@ -3037,7 +3037,7 @@
 		<cfset secureFunction('EditPost,ReleasePost')>
 		<cfif application.Udf.isLoggedIn() and isNumeric(arguments.postId)>
 			<cftry>
-				<cfset application.blog.savePostHeroTextMotion(val(arguments.postId), listFind("slideIn,slideInStay,slideInOut,words,letters,still", arguments.textMotion) ? arguments.textMotion : "")>
+				<cfset application.blog.posts.savePostHeroTextMotion(val(arguments.postId), listFind("slideIn,slideInStay,slideInOut,words,letters,still", arguments.textMotion) ? arguments.textMotion : "")>
 				<cfset response[ "success" ] = true>
 				<cfcatch type="any">
 					<cfset response[ "errorMessage" ] = cfcatch.type eq "GalaxieBlog.HeroText" ? cfcatch.message : "How the heading moves could not be saved: " & cfcatch.message>
@@ -3183,7 +3183,7 @@
 		<cfset secureFunction('EditPost,ReleasePost')>
 
 		<cfif application.Udf.isLoggedIn()>
-			<cfset info = application.blog.getAndDismissPendingDissolveNotices()>
+			<cfset info = application.blog.pageCollections.getAndDismissPendingDissolveNotices()>
 		<cfelse>
 			<cfset info = {hasNotice=false, message=""}>
 		</cfif>
@@ -3217,7 +3217,7 @@
 
 		<cfset secureFunction('AddPost,EditPost,ReleasePost')>
 
-		<cfset Data = application.blog.getPageCollectionsForGrid()>
+		<cfset Data = application.blog.pageCollections.getPageCollectionsForGrid()>
 
 		<cfinvoke component="#jsonArray#" method="convertHqlQuery2JsonStruct" returnvariable="jsonString">
 			<cfinvokeargument name="hqlQueryObj" value="#Data#">
@@ -3257,7 +3257,7 @@
 		<cfset secureFunction('AddPost,EditPost,ReleasePost')>
 
 		<cfif application.Udf.isLoggedIn()>
-			<cfset info = application.blog.getScheduledReleaseInfo(arguments.postId)>
+			<cfset info = application.blog.posts.getScheduledReleaseInfo(arguments.postId)>
 		<cfelse>
 			<cfset info = {scheduled=false, startDate="", startTime=""}>
 		</cfif>
@@ -3296,7 +3296,7 @@
 				<cfset releaseDateTime = createDateTime(
 					year(arguments.releaseDate), month(arguments.releaseDate), day(arguments.releaseDate),
 					listFirst(arguments.releaseTime, ":"), listGetAt(arguments.releaseTime, 2, ":"), 0)>
-				<cfset scheduleResult = application.blog.scheduleRelease(postId=arguments.postId, releaseDateTime=releaseDateTime)>
+				<cfset scheduleResult = application.blog.posts.scheduleRelease(postId=arguments.postId, releaseDateTime=releaseDateTime)>
 				<cfset response[ "success" ] = scheduleResult.success />
 				<cfset response[ "errorMessage" ] = scheduleResult.errorMessage />
 				<cfcatch type="any">
@@ -3336,7 +3336,7 @@
 		<cfset secureFunction('AddPost,EditPost,ReleasePost')>
 
 		<cfif application.Udf.isLoggedIn()>
-			<cfset response[ "success" ] = application.blog.cancelScheduledRelease(arguments.postId) />
+			<cfset response[ "success" ] = application.blog.posts.cancelScheduledRelease(arguments.postId) />
 		<cfelse>
 			<cfset response[ "errorMessage" ] = "<ul><li>Not logged on</li></ul>" />
 		</cfif>

@@ -68,10 +68,10 @@ fell back to its default. The post's own theme when it has one, as on the post's
 <cftry>
 	<cfset previewTheme = []>
 	<cfif isDefined("editingPost") and isObject(editingPost) and val(editingPost.getThemeRef() ?: 0) gt 0>
-		<cfset previewTheme = application.blog.getTheme(themeId = val(editingPost.getThemeRef()))>
+		<cfset previewTheme = application.blog.themes.getTheme(themeId = val(editingPost.getThemeRef()))>
 	</cfif>
 	<cfif not arrayLen(previewTheme)>
-		<cfset previewTheme = application.blog.getTheme(themeAlias = trim(application.blog.getSelectedThemeAlias()))>
+		<cfset previewTheme = application.blog.themes.getTheme(themeAlias = trim(application.blog.themes.getSelectedThemeAlias()))>
 	</cfif>
 	<cfif arrayLen(previewTheme)>
 		<cfset previewThemeFont = previewTheme[1]["Font"] ?: "">

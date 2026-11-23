@@ -36,7 +36,7 @@
 						Download 
 					**********************************************************************************************************--->
 					<!--- Is the template active? --->
-					<cfinvoke component="#application.blog#" method="isContentTemplateActive" returnvariable="isActive">
+					<cfinvoke component="#application.blog.themes#" method="isContentTemplateActive" returnvariable="isActive">
 						<cfinvokeargument name="contentTemplate" value="downloadPod">
 					</cfinvoke>
 
@@ -62,7 +62,7 @@
 						Subscribe 
 					**********************************************************************************************************--->
 					<!--- Is the template active? --->
-					<cfinvoke component="#application.blog#" method="isContentTemplateActive" returnvariable="isActive">
+					<cfinvoke component="#application.blog.themes#" method="isContentTemplateActive" returnvariable="isActive">
 						<cfinvokeargument name="contentTemplate" value="subscribePod">
 					</cfinvoke>
 				</cfsilent>
@@ -86,7 +86,7 @@
 					<cfset isActive = false>
 					<cfif structKeyExists(application, "events") and not application.blog.isOff("eventsPod")>
 						<cfset application.events.ensurePodTemplate()>
-						<cfinvoke component="#application.blog#" method="isContentTemplateActive" returnvariable="isActive">
+						<cfinvoke component="#application.blog.themes#" method="isContentTemplateActive" returnvariable="isActive">
 							<cfinvokeargument name="contentTemplate" value="upcomingEventsPod">
 						</cfinvoke>
 					</cfif>
@@ -114,7 +114,7 @@
 						CFBlogs.org Feed 
 					**********************************************************************************************************--->
 					<!--- Is the template active? --->
-					<cfinvoke component="#application.blog#" method="isContentTemplateActive" returnvariable="isActive">
+					<cfinvoke component="#application.blog.themes#" method="isContentTemplateActive" returnvariable="isActive">
 						<cfinvokeargument name="contentTemplate" value="cfBlogsFeedPod">
 					</cfinvoke>
 
@@ -140,7 +140,7 @@
 						We will not display this pod if it there is no custom content or if there are no pages.
 					**********************************************************************************************************--->
 					<!--- Is the template active? --->
-					<cfinvoke component="#application.blog#" method="isContentTemplateActive" returnvariable="isActive">
+					<cfinvoke component="#application.blog.themes#" method="isContentTemplateActive" returnvariable="isActive">
 						<cfinvokeargument name="contentTemplate" value="pagePod">
 					</cfinvoke>
 						
@@ -152,7 +152,7 @@
 					<!--- Reset our display content output var --->
 					<cfset displayContentOutputData = false>
 					<!--- This template drives the navigation menu and is a unordered HTML list. This template uses the getContentOutputData function to determine the content. It will display custom content that is in the database or use the default code below if no custom code exists  --->
-					<cfinvoke component="#application.blog#" method="getContentOutputData" returnvariable="contentOutputData">
+					<cfinvoke component="#application.blog.themes#" method="getContentOutputData" returnvariable="contentOutputData">
 						<cfinvokeargument name="contentTemplate" value="#thisTemplate#">
 						<cfinvokeargument name="isMobile" value="#session.isMobile#">
 						<cfif isDefined("URL.optArgs") and len(URL.optArgs)>
@@ -166,7 +166,7 @@
 					<!--- ********* End content template logic *********--->
 
 					<!--- Pages are organized into Page Collections now, not Categories (see [[front-page-page-groups-design-rethink]]) - this pod lists every visible (2+ member) Collection, same as Configure Homepage's own picker and the /collections page. --->
-					<cfset getPages = application.blog.getEligiblePageCollectionsForHomepage()>
+					<cfset getPages = application.blog.pageCollections.getEligiblePageCollectionsForHomepage()>
 
 					<!--- Cache notes: We're saving this indefinately to the file system and will be updated if the blog owner changes the content. We need to differentiate between the dark theme and light themes in the key. --->
 					<cfif session.isMobile>
@@ -198,10 +198,10 @@
 						alphabetically - this list is always short (only ever what's on the homepage), so echoing the
 						admin's own chosen order is more useful than re-sorting a handful of items by name.
 					**********************************************************************************************************--->
-					<cfinvoke component="#application.blog#" method="isContentTemplateActive" returnvariable="isActive">
+					<cfinvoke component="#application.blog.themes#" method="isContentTemplateActive" returnvariable="isActive">
 						<cfinvokeargument name="contentTemplate" value="homepagePagesPod">
 					</cfinvoke>
-					<cfset homepageSettingsForPod = application.blog.getHomepageSettings()>
+					<cfset homepageSettingsForPod = application.blog.pageCollections.getHomepageSettings()>
 					<cfset homepagePagesForPod = []>
 					<!--- Only the 2+-pages case - exactly 1 page is the single-page-takeover override (pageTypeId=9), which IS the homepage itself, not a pod pointing at it. --->
 					<cfif homepageSettingsForPod.showPages and listLen(homepageSettingsForPod.pageIdList) gt 1>
@@ -238,7 +238,7 @@
 						Recent posts
 					**********************************************************************************************************--->
 					<!--- Is the template active? --->
-					<cfinvoke component="#application.blog#" method="isContentTemplateActive" returnvariable="isActive">
+					<cfinvoke component="#application.blog.themes#" method="isContentTemplateActive" returnvariable="isActive">
 						<cfinvokeargument name="contentTemplate" value="recentPostsPod">
 					</cfinvoke>
 
@@ -268,7 +268,7 @@
 						Recent comments
 					**********************************************************************************************************--->
 					<!--- Is the template active? --->
-					<cfinvoke component="#application.blog#" method="isContentTemplateActive" returnvariable="isActive">
+					<cfinvoke component="#application.blog.themes#" method="isContentTemplateActive" returnvariable="isActive">
 						<cfinvokeargument name="contentTemplate" value="recentCommentsPod">
 					</cfinvoke>
 						
@@ -304,7 +304,7 @@
 						Categories
 					**********************************************************************************************************--->
 					<!--- Is the template active? --->
-					<cfinvoke component="#application.blog#" method="isContentTemplateActive" returnvariable="isActive">
+					<cfinvoke component="#application.blog.themes#" method="isContentTemplateActive" returnvariable="isActive">
 						<cfinvokeargument name="contentTemplate" value="categoriesPod">
 					</cfinvoke>
 
@@ -330,7 +330,7 @@
 						Monthly archives
 					**********************************************************************************************************--->
 					<!--- Is the template active? --->
-					<cfinvoke component="#application.blog#" method="isContentTemplateActive" returnvariable="isActive">
+					<cfinvoke component="#application.blog.themes#" method="isContentTemplateActive" returnvariable="isActive">
 						<cfinvokeargument name="contentTemplate" value="monthlyArchivesPod">
 					</cfinvoke>
 

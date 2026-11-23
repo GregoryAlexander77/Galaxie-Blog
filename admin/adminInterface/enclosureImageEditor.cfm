@@ -163,10 +163,10 @@
 	does for every Enclosure*/MediaX field, so everything below this point needs no further branching. --->
 	<cfset isPageCollectionEnclosure = (isDefined("URL.otherArgs") and URL.otherArgs eq 'pageCollection')>
 	<cfif isPageCollectionEnclosure>
-		<cfset getPost = application.blog.getPageCollectionByPageCollectionId(URL.optArgs)>
+		<cfset getPost = application.blog.pageCollections.getPageCollectionByPageCollectionId(URL.optArgs)>
 	<cfelse>
 		<!--- Get the post ( getPostByPostId(postId, showPendingPosts, showRemovedPosts) ) --->
-		<cfset getPost = application.blog.getPostByPostId(URL.optArgs,true,true)>
+		<cfset getPost = application.blog.posts.getPostByPostId(URL.optArgs,true,true)>
 	</cfif>
 	<!--- <cfdump var="#getPost#"> --->
 
@@ -202,7 +202,7 @@
 	<cfset mimeType = getPost[1]["MimeType"]>
 	<cfif not len(mediaUrl)>
 		<!--- We are only getting the path and not the entire URL --->
-		<cfset mediaUrl = application.blog.getEnclosureUrlFromMediaPath(mediaPath, true)>
+		<cfset mediaUrl = application.blog.media.getEnclosureUrlFromMediaPath(mediaPath, true)>
 	</cfif>
 	<!--- Carousel --->
 	<cfset enclosureCarouselId = getPost[1]["EnclosureCarouselId"]>

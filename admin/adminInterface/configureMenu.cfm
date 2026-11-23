@@ -3,13 +3,13 @@ controls without replacing the whole menu: their own links in the Menu dropdown 
 of the collections menu, and the name of the single dropdown that combines Categories and Collections on mobile. Which
 collections appear is set per collection (Show in the top menu, in the Page Collection editor). Everything else in the menu
 stays automatic. Saved by ProxyController.cfc's saveMenuSettings; drawn by includes/templates/content/header/navigationMenu.cfm. --->
-<cfset menuLinks = application.blog.getMenuLinks()>
-<cfset menuLabels = application.blog.getMenuLabels()>
-<cfset menuCollectionsForHint = application.blog.getMenuCollections()>
+<cfset menuLinks = application.blog.pageCollections.getMenuLinks()>
+<cfset menuLabels = application.blog.pageCollections.getMenuLabels()>
+<cfset menuCollectionsForHint = application.blog.pageCollections.getMenuCollections()>
 <!--- The saved labels themselves (blank means "use the default"), so the boxes show what was typed, not the default. --->
 <cfset savedCollectionsLabel = isNull(application.BlogOptionDbObj.getCollectionsMenuLabel()) ? "" : application.BlogOptionDbObj.getCollectionsMenuLabel()>
 <cfset savedMobileLabel = isNull(application.BlogOptionDbObj.getMobileMenuLabel()) ? "" : application.BlogOptionDbObj.getMobileMenuLabel()>
-<cfset savedCombined = application.blog.getMenuLabels().combined>
+<cfset savedCombined = application.blog.pageCollections.getMenuLabels().combined>
 
 <script>
 	$(document).ready(function() {

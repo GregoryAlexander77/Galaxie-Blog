@@ -65,7 +65,7 @@ that address and can't be changed here. --->
 	
 <cfif isDefined("URL.Id") and URL.id neq ''>
 	<!--- Get the individual post ( getPostByPostId(postId, showPendingPosts, showRemovedPosts) )--->
-	<cfset getPost = application.blog.getPostByPostId(URL.Id,false,false)>
+	<cfset getPost = application.blog.posts.getPostByPostId(URL.Id,false,false)>
 		
 	<!--- Set the values that we will need. Note: there should only be one element in the getPost array. --->
 	<cfset postId = getPost[1]["PostId"]>
@@ -416,7 +416,7 @@ This section has been completely redesigned by Gregory --->
 	<cfset replyToComment = {}>
 	<cfif URL.uiElement eq 'addComment' and structKeyExists(URL, "replyTo") and isNumeric(URL.replyTo) and URL.replyTo gt 0>
 		<cftry>
-			<cfset replyLookup = application.blog.getComments(commentId = URL.replyTo, publicOnly = true)>
+			<cfset replyLookup = application.blog.comments.getComments(commentId = URL.replyTo, publicOnly = true)>
 			<cfif arrayLen(replyLookup) and replyLookup[1]["PostId"] eq postId><cfset replyToComment = replyLookup[1]></cfif>
 			<cfcatch type="any"></cfcatch>
 		</cftry>

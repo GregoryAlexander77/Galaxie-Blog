@@ -39,7 +39,7 @@ own unrelated 26px, so a fresh post's slider position matches what it'll actuall
 <cfset existingOverlayFontSize = "16">
 
 <cfif isPageCollectionEnclosure and len(URL.optArgs)>
-	<cfset allCollectionsForGradientEdit = application.blog.getAllPageCollections()>
+	<cfset allCollectionsForGradientEdit = application.blog.pageCollections.getAllPageCollections()>
 	<cfloop array="#allCollectionsForGradientEdit#" index="thisGradientCollection">
 		<cfif thisGradientCollection.pageCollectionId eq val(URL.optArgs)>
 			<cfif len(thisGradientCollection.heroGradient)>
@@ -73,12 +73,12 @@ this change is fixing) - only the new font field gets real restoration here. ---
 	</cfif>
 </cfif>
 
-<!--- Theme-scoped font list (only certain fonts are valid per theme) - same application.blog.getThemeFonts()
+<!--- Theme-scoped font list (only certain fonts are valid per theme) - same application.blog.themes.getThemeFonts()
 call tinyMce.cfm's own font picker already uses. themeId is already in scope here, set by
 includes/windows/adminInterface.cfm before dispatching to this window. font.cfm emits the matching
 @font-face CSS for self-hosted fonts of this theme so the live preview can actually render the choice, not
 just store a name. --->
-<cfinvoke component="#application.blog#" method="getThemeFonts" returnvariable="gradientThemeFonts">
+<cfinvoke component="#application.blog.themes#" method="getThemeFonts" returnvariable="gradientThemeFonts">
 	<cfinvokeargument name="themeId" value="#themeId#">
 	<cfinvokeargument name="selfHosted" value="1">
 	<cfinvokeargument name="includeWebSafeFonts" value="1">

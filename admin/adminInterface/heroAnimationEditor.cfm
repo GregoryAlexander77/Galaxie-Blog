@@ -85,12 +85,12 @@ the real rendered size. --->
 	</cfif>
 </cfif>
 
-<!--- Theme-scoped font list, same application.blog.getThemeFonts() call gradientEditor.cfm and tinyMce.cfm's own
+<!--- Theme-scoped font list, same application.blog.themes.getThemeFonts() call gradientEditor.cfm and tinyMce.cfm's own
 font picker already use. themeId is already in scope here (includes/windows/adminInterface.cfm). font.cfm emits
 the matching @font-face CSS so the preview can actually render the choice. Post-only, same as the fields
 themselves - no point fetching this for the BlogOption context since those rows won't render. --->
 <cfif not isBlogOptionContext>
-	<cfinvoke component="#application.blog#" method="getThemeFonts" returnvariable="animationThemeFonts">
+	<cfinvoke component="#application.blog.themes#" method="getThemeFonts" returnvariable="animationThemeFonts">
 		<cfinvokeargument name="themeId" value="#themeId#">
 		<cfinvokeargument name="selfHosted" value="1">
 		<cfinvokeargument name="includeWebSafeFonts" value="1">
@@ -112,7 +112,7 @@ https://www.gregoryalexander.com/blog/2024/1/16/extracting-kendo-theme-color-pro
 already in scope here, set by includes/windows/adminInterface.cfm before dispatching to this window. Still
 just a seed value for Pickr's setColor() below - fully editable, not locked to the theme. Has a real
 cfdefaultcase for an unrecognized theme name, so this never comes back empty. --->
-<cfset themeAccentColor = "##" & application.blog.getPrimaryColorsByTheme(kendoTheme:kendoTheme, setting:'accentColor')>
+<cfset themeAccentColor = "##" & application.blog.themes.getPrimaryColorsByTheme(kendoTheme:kendoTheme, setting:'accentColor')>
 
 <cfoutput>
 <script>

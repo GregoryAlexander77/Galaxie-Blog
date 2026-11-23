@@ -142,7 +142,7 @@ dropdown shows it in its own face, the way the public pages name it (includes/te
 <cfset sceneFontFaceCss = "">
 <cfset sceneFontExt = application.serverSupportsWoff2 ? "woff2" : "woff">
 <!--- getFont's rows are case-sensitive maps on Adobe ColdFusion (HQL "new Map"), so the keys are written exactly. --->
-<cfloop array="#application.blog.getFont()#" index="thisFont">
+<cfloop array="#application.blog.themes.getFont()#" index="thisFont">
 	<cfset thisFileName = thisFont["FileName"] ?: "">
 	<cfset thisWebSafe = isBoolean(thisFont["WebSafeFont"] ?: "") and thisFont["WebSafeFont"]>
 	<cfset arrayAppend(sceneFonts, { "id": thisFont["FontId"], "name": thisFont["Font"], "fileName": thisFileName, "webSafe": thisWebSafe, "type": thisFont["FontType"] ?: "" })>

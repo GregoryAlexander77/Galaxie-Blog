@@ -4,22 +4,22 @@
 	drag-reorderable member list, Save Order and Delete. Split out into its own window once the flat list became a
 	real grid, since a grid's search/filter/sort columns don't have room for this much per-row detail. --->
 <cfset pageCollectionId = val(URL.optArgs)>
-<cfset allCollectionsForDetail = application.blog.getAllPageCollections()>
+<cfset allCollectionsForDetail = application.blog.pageCollections.getAllPageCollections()>
 <cfset thisCollection = "">
 <cfloop array="#allCollectionsForDetail#" index="c">
 	<cfif c.pageCollectionId eq pageCollectionId>
 		<cfset thisCollection = c>
 	</cfif>
 </cfloop>
-<cfset themeNames = application.blog.getThemeNames()>
-<cfset pcMembers = application.blog.getPageCollectionMembers(pageCollectionId)>
+<cfset themeNames = application.blog.themes.getThemeNames()>
+<cfset pcMembers = application.blog.pageCollections.getPageCollectionMembers(pageCollectionId)>
 
 <!--- getAllPageCollections() above only carries the plain HeroImageUrl field - a carousel/map hero needs its
 own ids, which only getPageCollectionByPageCollectionId() (the Enclosure ORM relationship) returns. Both are
 fetched so the hero preview below can show whichever media type is actually set, same as enclosureImageEditor.cfm
 already does for the editor window itself. --->
 <cfobject component="#application.rendererComponentPath#" name="RendererObj">
-<cfset heroEnclosureData = application.blog.getPageCollectionByPageCollectionId(pageCollectionId)>
+<cfset heroEnclosureData = application.blog.pageCollections.getPageCollectionByPageCollectionId(pageCollectionId)>
 <!--- Bracket notation with exact case throughout below - a Lucee HQL "SELECT new Map(...)" result is a raw
 java.util.HashMap, where dot notation is unreliable (see the case-sensitivity article this project already wrote up). --->
 <cfset heroEnclosureMapId = arrayLen(heroEnclosureData) ? heroEnclosureData[1]["EnclosureMapId"] : "">

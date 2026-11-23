@@ -44,7 +44,7 @@ public struct function getHero(required struct post) output="false"
 	// The media's address.
 	hero.mediaUrl = value("MediaUrl");
 	if (not len(hero.mediaUrl) and len(value("MediaPath"))) {
-		hero.mediaUrl = application.blog.getEnclosureUrlFromMediaPath(value("MediaPath"), true);
+		hero.mediaUrl = application.blog.media.getEnclosureUrlFromMediaPath(value("MediaPath"), true);
 	}
 	hero.thumbnailUrl = value("MediaThumbnailUrl");
 	hero.videoCoverUrl = value("MediaVideoCoverUrl");
@@ -62,7 +62,7 @@ public struct function getHero(required struct post) output="false"
 			if (findNoCase(key, header)) { hero.headerVideo = true; break; }
 		}
 		if (findNoCase("facebookImageUrlMetaData", header)) {
-			hero.headerSharePicture = trim(application.blog.getXmlKeywordValue(header, "facebookImageUrlMetaData"));
+			hero.headerSharePicture = trim(application.blog.posts.getXmlKeywordValue(header, "facebookImageUrlMetaData"));
 		}
 	}
 

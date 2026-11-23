@@ -10,10 +10,10 @@
 	<cfif isSceneMap>
 		<cfset getPost = [{ "EnclosureMapId": val(URL.optArgs) gt 0 ? val(URL.optArgs) : "" }]>
 	<cfelseif isPageCollectionEnclosure>
-		<cfset getPost = application.blog.getPageCollectionByPageCollectionId(URL.optArgs)>
+		<cfset getPost = application.blog.pageCollections.getPageCollectionByPageCollectionId(URL.optArgs)>
 	<cfelse>
 		<!--- Get the post ( getPostByPostId(postId, showPendingPosts, showRemovedPosts) ) --->
-		<cfset getPost = application.blog.getPostByPostId(URL.optArgs,true,true)>
+		<cfset getPost = application.blog.posts.getPostByPostId(URL.optArgs,true,true)>
 	</cfif>
 	<!---<cfdump var="#getPost#">--->
 	<!--- Get the mapId if already present. --->
@@ -21,7 +21,7 @@
 	
 	<!--- Get static map data --->
 	<cfif isDefined("mapId") and len(mapId)>
-		<cfset getMap = application.blog.getMapByMapId(mapId)>
+		<cfset getMap = application.blog.media.getMapByMapId(mapId)>
 	<cfelse>
 		<cfset getMap = []>
 	</cfif>

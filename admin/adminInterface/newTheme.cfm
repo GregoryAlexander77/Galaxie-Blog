@@ -1,6 +1,6 @@
 	<cfsilent>
 		<!--- Get all themes for validation. We will use client side logic (and server side) to ensure that the new theme is unique. --->
-		<cfset themeList = application.blog.getThemeList()>
+		<cfset themeList = application.blog.themes.getThemeList()>
 	</cfsilent>
 	<script>
 		

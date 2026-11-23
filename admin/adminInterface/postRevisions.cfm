@@ -7,7 +7,7 @@ be compared (assets/js/galaxieDiff.js). --->
 <cfsilent>
 <cfset prPostId = val(URL.optArgs ?: 0)>
 <cfset prAllowed = structKeyExists(session, "capabilityList") and (listFindNoCase(session.capabilityList, "EditPost") or listFindNoCase(session.capabilityList, "ReleasePost"))>
-<cfset prPost = prPostId ? application.blog.getPostByPostId(prPostId, true, true) : []>
+<cfset prPost = prPostId ? application.blog.posts.getPostByPostId(prPostId, true, true) : []>
 <!--- A deleted post's history too (2026-11-18), from Deleted posts and pages: no Restore, and Bring back instead. --->
 <cfset prDeleted = prAllowed and not arrayLen(prPost) and prPostId and application.blog.getPostRevisions().isDeleted(prPostId)>
 <cfset prList = prAllowed and (arrayLen(prPost) or prDeleted) ? application.blog.getPostRevisions().list(prPostId) : []>

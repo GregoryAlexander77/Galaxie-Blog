@@ -49,7 +49,7 @@
 		shared its server-scope cache-metadata bookkeeping (timeout/hit count) with that unrelated cache. Now uses
 		cacheKey, like it was clearly meant to. --->
 		<cfmodule template="#application.baseUrl#/includes/helpers/galaxieCache.cfm" cachename="#cacheKey#" scope="html" file="#application.baseUrl#/cache/cards/#cacheKey#.cfm" timeout="#(24*3600)#" debug="false" disabled="#application.disableCache#">
-			<cfinvoke component="#application.blog#" method="getPost" returnvariable="getPosts">
+			<cfinvoke component="#application.blog.posts#" method="getPost" returnvariable="getPosts">
 				<cfinvokeargument name="showPopularPosts" value="true">
 				<cfinvokeargument name="showPages" value="false">
 				<cfinvokeargument name="showBlogPosts" value="true">
@@ -116,7 +116,7 @@
 				<cfset condensedCardViewLabel = isObject(labelCollection) ? labelCollection.getTitle() : "Pages">
 			<cfelseif getPageMode() eq 'category'>
 				<!--- Get the category name and desc. --->
-				<cfset getCategory = application.blog.getCategory(categoryId=URL.categoryId)>
+				<cfset getCategory = application.blog.categories.getCategory(categoryId=URL.categoryId)>
 				<cfset condensedCardViewLabel = getCategory[1]["Category"] & " related posts">
 			<cfelseif getPageMode() eq 'postedBy'>
 				<cfset condensedCardViewLabel = "Posts by " & replace(URL.authorName, "_", " ", "all")>
@@ -163,7 +163,7 @@
 			</cfif>
 			<cfif getPageMode() eq 'category' and not session.isMobile>
 				<!--- Get the all of the parent categories. Unlike the rest of the blog, this returns a regular ColdFusion query object as it was easy to create within the function to return all of the parent categories. --->
-				<cfset getParentCategories = application.blog.getParentCategoryQuery(URL.categoryId)>
+				<cfset getParentCategories = application.blog.categories.getParentCategoryQuery(URL.categoryId)>
 				<!--- Category Breadcrumb Navigation --->
 				<div class="k-content" style="padding:5px; width: 100%;">
 				<nav>
@@ -236,7 +236,7 @@
 				<cfif len(authorPicture)>
 					<cfif not structKeyExists(request, "galaxieBlogOwnerName")>
 						<cftry>
-							<cfset blogOwnerRows = application.blog.getBlogOwner()>
+							<cfset blogOwnerRows = application.blog.users.getBlogOwner()>
 							<cfset request.galaxieBlogOwnerName = arrayLen(blogOwnerRows) ? (blogOwnerRows[1]["FullName"] ?: "") : "">
 							<cfcatch type="any"><cfset request.galaxieBlogOwnerName = ""></cfcatch>
 						</cftry>
@@ -310,7 +310,7 @@
 				</cfif>
 
 				<!--- Get the categories for this post. --->
-				<cfset getCategories = application.blog.getCategoriesByPostId(getPost[i]["PostId"])>
+				<cfset getCategories = application.blog.categories.getCategoriesByPostId(getPost[i]["PostId"])>
 				<!--- Parent categories first (2026-10-15), so the breadcrumb and its structured data read eg. Tech > Uppy instead of
 				Uppy > Tech, and getCategories[1] below really is the top level; categories on the same level keep their order. A
 				simple insertion sort on CategorySubLevel, which is stable (arraySort isn't guaranteed to be). Its own loop
@@ -332,10 +332,10 @@
 					<cfset parentCategory = ""/>
 				</cfif>
 				<!--- Get the tags for this post. --->
-				<cfset getTags = application.blog.getTagsByPostId(postId)>
+				<cfset getTags = application.blog.tags.getTagsByPostId(postId)>
 
 				<!--- Get the comment count for this post. --->
-				<cfset commentCount = application.blog.getCommentCountByPostId(postId)>
+				<cfset commentCount = application.blog.comments.getCommentCountByPostId(postId)>
 				<!--- Get the post link. The makeLink function will be used within the makeLink function for server side rewrite rules --->
 				<!--- Create the link --->
 				<cfset postLink = application.blog.makeLink(
@@ -402,7 +402,7 @@
 				<cfsilent>
 				<cfset crumbList = [ { name: parentLabel, url: parentLink } ]>
 				<cfif isPageMode()>
-					<cfloop array="#application.blog.getPageCollectionsForPost(postId)#" index="crumbCollection">
+					<cfloop array="#application.blog.pageCollections.getPageCollectionsForPost(postId)#" index="crumbCollection">
 						<cfset arrayAppend(crumbList, { name: crumbCollection.title, url: application.blog.makeCollectionLink(crumbCollection.pageCollectionId) })>
 					</cfloop>
 				<cfelseif parentSite>
@@ -484,7 +484,7 @@
 												<li><a href="<cfoutput>#parentLink#</cfoutput>" aria-label="Home"><i class="fas fa-house" style="alignment-baseline:middle;"></i></a></li>
 											<!--- Page Collection crumbs: a page that belongs to a Collection shows it, the same way a post shows its categories. --->
 <cfif isPageMode()>
-	<cfset pageCollectionCrumbs = application.blog.getPageCollectionsForPost(postId)>
+	<cfset pageCollectionCrumbs = application.blog.pageCollections.getPageCollectionsForPost(postId)>
 	<cfloop from="1" to="#arrayLen(pageCollectionCrumbs)#" index="pcIndex">
 		<li><a href="<cfoutput>#application.blog.makeCollectionLink(pageCollectionCrumbs[pcIndex].pageCollectionId)#</cfoutput>" aria-label="<cfoutput>#pageCollectionCrumbs[pcIndex].title#</cfoutput>" class="k-content"><cfoutput>#pageCollectionCrumbs[pcIndex].title#</cfoutput></a></li>
 	</cfloop>
@@ -725,7 +725,7 @@
 								Related entries
 							**********************************************************************************************--->
 							</cfsilent>
-							<cfset getRelatedPosts = application.blog.getRelatedPosts(postId=postId) />	
+							<cfset getRelatedPosts = application.blog.posts.getRelatedPosts(postId=postId) />	
 							<!---<cfdump var="#getRelatedPosts#">--->
 							<cfif arrayLen(getRelatedPosts)>
 								<cfset postIdList = ""/>
@@ -733,7 +733,7 @@
 									<cfset postIdList = listAppend(postIdList, getRelatedPosts[i]["PostId"])>
 								</cfloop>
 
-								<cfinvoke component="#application.blog#" method="getPost" returnvariable="getPosts">
+								<cfinvoke component="#application.blog.posts#" method="getPost" returnvariable="getPosts">
 									<!--- Show both layers and pages --->
 									<cfinvokeargument name="showPages" value="true">
 									<cfinvokeargument name="showBlogPosts" value="true">
@@ -759,14 +759,14 @@
 							**********************************************************************************************--->
 							</cfsilent>
 							<cfif postIsPage>
-								<cfset getRelatedPages = application.blog.getRelatedPagesByCollection(postId=postId) />
+								<cfset getRelatedPages = application.blog.pageCollections.getRelatedPagesByCollection(postId=postId) />
 								<cfif arrayLen(getRelatedPages)>
 									<cfset postIdList = ""/>
 									<cfloop from="1" to="#arrayLen(getRelatedPages)#" index="i">
 										<cfset postIdList = listAppend(postIdList, getRelatedPages[i]["PostId"])>
 									</cfloop>
 
-									<cfinvoke component="#application.blog#" method="getPost" returnvariable="getPosts">
+									<cfinvoke component="#application.blog.posts#" method="getPost" returnvariable="getPosts">
 										<!--- Show both layers and pages --->
 										<cfinvokeargument name="showPages" value="true">
 										<cfinvokeargument name="showBlogPosts" value="true">
@@ -817,9 +817,9 @@
 							<!--- Log that the post has been read --->
 							<cftry>
 								<cfif isDefined("AnonymousUserDbObj")>
-									<cfset logPostRead = application.blog.logPostRead(postId=postId,AnonymousUserDbObj=AnonymousUserDbObj)>
+									<cfset logPostRead = application.blog.posts.logPostRead(postId=postId,AnonymousUserDbObj=AnonymousUserDbObj)>
 								<cfelse>
-									<cfset logPostRead = application.blog.logPostRead(postId=postId)>
+									<cfset logPostRead = application.blog.posts.logPostRead(postId=postId)>
 								</cfif>
 								<cfcatch type="any">
 									<!--- Do nothing --->
@@ -830,7 +830,7 @@
 							Author Bio
 						**********************************************************************************************--->
 						<!--- Get the author from the user table --->
-						<cfset authorData = application.blog.getUser(userId=userId, includeSecurityCredentials=false)>
+						<cfset authorData = application.blog.users.getUser(userId=userId, includeSecurityCredentials=false)>
 
 						<!--- Set the cache name --->
 						<cfif session.isMobile>
@@ -1112,7 +1112,7 @@
 			<!--- Only show visitors if the user agent is reading a post or visiting the home page (index.cfm) --->
 			<cfif isHomePage or structKeyExists(URL,"postId")>
 				<cfsilent>
-				<cfinvoke component="#application.blog#" method="getVisitorLog" returnvariable="getVisitorDbObj">
+				<cfinvoke component="#application.blog.visitors#" method="getVisitorLog" returnvariable="getVisitorDbObj">
 					<cfif structKeyExists(URL,"postId")>
 						<cfinvokeargument name="postId" value="#URL.postId#">
 					<cfelse>

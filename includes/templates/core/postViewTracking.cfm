@@ -45,7 +45,7 @@
 						<cfset session.viewedpages[postId] = 1>
 						<!--- Not for bots (2026-10-24, owner): most keep no session, so every crawl counted as a view. --->
 						<cfif not application.blog.isBot()>
-							<cfset application.blog.logView(postId)>
+							<cfset application.blog.visitors.logView(postId)>
 						</cfif>
 					</cfif>
 				</cfif><!---<cfif arrayLen(getPost)>--->
@@ -60,7 +60,7 @@
 		<cfif getPageMode() eq 'blog' and URL.startRow lte 1 and arrayLen(getPost) gte 9
 				and not (isDefined("pageTypeId") and (pageTypeId eq 20 or pageTypeId eq 21))>
 			<!--- Off switch (2026-10-27, blog.cfc isOff), and only once the blog has enough posts (2026-10-31, Blog Options). --->
-			<cfset showPopularPosts = application.blog.showPopularPostsStrip()>
+			<cfset showPopularPosts = application.blog.posts.showPopularPostsStrip()>
 		</cfif>
 				
 		<!---<cfoutput>getPageMode(): #getPageMode()#</cfoutput>--->

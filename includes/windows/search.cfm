@@ -29,7 +29,7 @@
 <!--- Trim our search field. --->
 <cfset form.search = left(encodeForHTML(trim(form.search)),255)>
 <!--- Get the categories --->
-<cfset getCategories = application.blog.getCategories()>
+<cfset getCategories = application.blog.categories.getCategories()>
 
 <!--- Set the parameters for our query.--->
 <cfset params = structNew()>

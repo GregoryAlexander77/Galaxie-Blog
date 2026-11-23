@@ -14,7 +14,7 @@
 
 	<!--- Get the current content by the mediaId if available ( getPostByPostId(postId, showPendingPosts, showRemovedPosts) ). Not meaningful for a Page Collection - it has no TinyMCE content to pre-fill, see below. --->
 	<cfif not isPageCollectionEnclosure and len(URL.optArgs)>
-		<cfset getPost = application.blog.getPostByPostId(URL.optArgs,true,true)>
+		<cfset getPost = application.blog.posts.getPostByPostId(URL.optArgs,true,true)>
 	<!---<cfdump var="#getPost#"> --->
 
 		<!---*********************     Handle media      *********************--->
@@ -30,7 +30,7 @@
 	</cfif>
 		
 	<!--- Not used yet- Get the kendo primay button color in order to reset the uppy actionBtn--upload color --->
-	<cfset primaryButtonColor = application.blog.getPrimaryColorsByTheme(kendoTheme:kendoTheme,setting:'accentColor')>
+	<cfset primaryButtonColor = application.blog.themes.getPrimaryColorsByTheme(kendoTheme:kendoTheme,setting:'accentColor')>
 	</cfsilent>
 	<!---<cfoutput>primaryButtonColor: #primaryButtonColor#</cfoutput>--->
     <div id="videoUpload"></div>

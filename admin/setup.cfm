@@ -8,7 +8,7 @@ GitHub. It now runs on the free Kendo UI Core that Galaxie includes, with Galaxi
 takes the same options and events. --->
 <cfsetting showdebugoutput="false">
 <cfcontent type="text/html; charset=utf-8">
-<cfset canSetup = application.blog.isCapabilityAuthorized(session.capabilityList ?: "", "EditServerSetting")>
+<cfset canSetup = application.blog.users.isCapabilityAuthorized(session.capabilityList ?: "", "EditServerSetting")>
 <cfset csrfToken = csrfGenerateToken("admin", false)>
 <cfset setupState = application.blog.getSetup().getState()>
 <cfset rendererObj = createObject("component", application.rendererComponentPath)>
@@ -33,7 +33,7 @@ takes the same options and events. --->
 ]>
 <cfset fontExt = application.serverSupportsWoff2 ? "woff2" : "woff">
 <cfset fontFiles = {}>
-<cfloop array="#application.blog.getFont()#" index="f">
+<cfloop array="#application.blog.themes.getFont()#" index="f">
 	<cfif len(f["FileName"] ?: "")><cfset fontFiles[f["Font"]] = application.baseUrl & "/assets/fonts/" & f["FileName"] & "." & fontExt></cfif>
 </cfloop>
 <cfset fontFaces = "">

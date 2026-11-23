@@ -858,7 +858,7 @@ public array function getAccountSignups(required struct member) output="false" h
 			"event": eventInfo,
 			"formTitle": rows.FormTitle,
 			"postTitle": isNull(rows.PostTitle) ? "" : rows.PostTitle,
-			"postUrl": val(rows.PostRef) gt 0 and len(rows.PostTitle) ? application.blog.getPostUrlByPostId(rows.PostRef) : "",
+			"postUrl": val(rows.PostRef) gt 0 and len(rows.PostTitle) ? application.blog.posts.getPostUrlByPostId(rows.PostRef) : "",
 			"date": isDate(rows.Created) ? dateFormat(rows.Created, "mmmm d, yyyy") : ""
 		});
 	}
@@ -887,7 +887,7 @@ public struct function getAccountSubscriptions(required struct member) output="f
 		}
 	}
 	cfloop(query="followed") {
-		arrayAppend(result.posts, { "postId": followed.PostId, "title": followed.Title, "url": application.blog.getPostUrlByPostId(followed.PostId) });
+		arrayAppend(result.posts, { "postId": followed.PostId, "title": followed.Title, "url": application.blog.posts.getPostUrlByPostId(followed.PostId) });
 	}
 	return result;
 }

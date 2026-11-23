@@ -32,7 +32,7 @@
 			<cfset categoryId = listGetAt(url.catid, x)>
 			<cfset params.byCat = listAppend(params.byCat, categoryId)>
 			<cftry>
-				<cfset additionalTitle = additionalTitle & " - " & application.blog.getCategory(categoryId)[1]["CategoryName"]>
+				<cfset additionalTitle = additionalTitle & " - " & application.blog.categories.getCategory(categoryId)[1]["CategoryName"]>
 				<cfcatch></cfcatch>
 			</cftry>
 		</cfloop>
@@ -59,7 +59,7 @@ so feed readers and aggregators don't pick up a test site's posts. No post has t
 <cfset selfUrl = replaceNoCase(application.blogHostUrl, "/index.cfm", "") & "/atom.cfm" & (len(cgi.query_string) ? "?" & cgi.query_string : "")>
 
 <cftry>
-	<cfset feedXML = application.blog.generateAtom(mode=mode, params=params, additionalTitle=additionalTitle, selfUrl=selfUrl)>
+	<cfset feedXML = application.blog.feeds.generateAtom(mode=mode, params=params, additionalTitle=additionalTitle, selfUrl=selfUrl)>
 
 	<!--- Let feed readers skip downloading an unchanged feed: the ETag changes whenever the newest entry's date does. --->
 	<cfset newestUpdated = XMLSearch(XMLParse(feedXML), "/*[local-name()='feed']/*[local-name()='updated']")>

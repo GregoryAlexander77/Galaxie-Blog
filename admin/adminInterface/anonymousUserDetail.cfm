@@ -1,8 +1,8 @@
 	<cfsilent>
 		<!--- Get the data from the db --->
-		<cfset getAnnonymousUser = application.blog.getAnonymousUser(anonymousUserId=URL.optArgs)><!--- getVisitorLog--->
-		<cfset getVisitedPosts = application.blog.getVisitedPosts(anonymousUserId=URL.optArgs)>
-		<cfset getSubscribers = application.blog.getSubscriber(anonymousUserId=URL.optArgs)>
+		<cfset getAnnonymousUser = application.blog.visitors.getAnonymousUser(anonymousUserId=URL.optArgs)><!--- getVisitorLog--->
+		<cfset getVisitedPosts = application.blog.visitors.getVisitedPosts(anonymousUserId=URL.optArgs)>
+		<cfset getSubscribers = application.blog.comments.getSubscriber(anonymousUserId=URL.optArgs)>
 		<!--- A signed-in member (2026-10-17, owner): their picture and name, opening their page in Members (Members.cfc getVisitorMembers). --->
 		<cfset visitorMembers = structKeyExists(application, "members") ? application.members.getVisitorMembers(URL.optArgs) : {}>
 		<cfset visitorMember = structKeyExists(visitorMembers, val(URL.optArgs)) ? visitorMembers[val(URL.optArgs)] : {}>
@@ -47,9 +47,9 @@
 			<cfset isBanned = ipBanned or userAgentBanned>
 				
 			<!--- See if the IP exists in the error log. If there are any records we will show the error log button at the bottom of the page --->
-			<cfset getErrorLog = application.blog.getErrorLog(ipAddress=ipAddress)>
+			<cfset getErrorLog = application.blog.visitors.getErrorLog(ipAddress=ipAddress)>
 			<!--- Do the same thing for reactions --->
-			<cfset getReactions = application.blog.getReactions(ipAddress=ipAddress)>
+			<cfset getReactions = application.blog.comments.getReactions(ipAddress=ipAddress)>
 			
 		</cfif>
 				

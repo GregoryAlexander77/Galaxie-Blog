@@ -15,7 +15,7 @@ upload already has. The slider itself moved to the top of the Upload Image windo
 <!--- Instantiate the Render.cfc. This will be used to build the HTML for the image if HeroCoverImageUrl is present. --->
 <cfobject component="#application.rendererComponentPath#" name="RendererObj">
 <!--- Get the post ( getPostByPostId(postId, showPendingPosts, showRemovedPosts) ) --->
-<cfset getPost = application.blog.getPostByPostId(URL.optArgs,true,true)>
+<cfset getPost = application.blog.posts.getPostByPostId(URL.optArgs,true,true)>
 
 <cfif len(getPost[1]["HeroCoverImageUrl"])>
 	<cfset mediaUrl = getPost[1]["HeroCoverImageUrl"]>

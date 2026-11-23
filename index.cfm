@@ -44,7 +44,7 @@ request that finished the install has this flag (Application.cfc), so every othe
 	// slash untouched, which would otherwise make urlAfterIndexCfm never match a single-segment alias below.
 	urlAfterIndexCfm = reReplaceNoCase(urlAfterIndexCfm, '^/+', '');
 	if (len(urlAfterIndexCfm) eq 0 and isDefined("application.blog")) {
-		homepageSettings = application.blog.getHomepageSettings();
+		homepageSettings = application.blog.pageCollections.getHomepageSettings();
 		// One page ALONE is the whole homepage; one page with blog posts (or collections) is an introduction above them, on the
 		// curated homepage below (2026-10-20: Site Wizard's "Your About page, then your latest posts" used to show only the page).
 		if (homepageSettings.showPages and listLen(homepageSettings.pageIdList) eq 1 and not homepageSettings.showBlogPosts and not homepageSettings.showCollections) {
@@ -96,7 +96,7 @@ request that finished the install has this flag (Application.cfc), so every othe
 	if (len(urlAfterIndexCfm) and not find("/", urlAfterIndexCfm) and isDefined("application.blog") and not livePageOwnsAlias) {
 		// A real Page's own alias always wins over a same-named Collection alias, same precedence as
 		// parseses.cfm already gives a page over a category for a single-segment URL.
-		matchedPageCollectionId = application.blog.getPageCollectionByAlias(urlAfterIndexCfm);
+		matchedPageCollectionId = application.blog.pageCollections.getPageCollectionByAlias(urlAfterIndexCfm);
 		if (matchedPageCollectionId gt 0) {
 			// A cross-link Collection (ExternalUrl set) isn't really an internal listing - redirect straight to its
 			// external destination rather than rendering its (1+) member pages as cards. See
@@ -125,7 +125,7 @@ request that finished the install has this flag (Application.cfc), so every othe
 	// stored SortOrder. That's handed to getPost.cfm below via params.byPostIdList (see that file and
 	// blog.cfc's getPost()'s existing postIdList argument - already used by the Related Posts widget).
 	if (pageTypeId eq 20) {
-		homepageCollectionMembers = application.blog.getPageCollectionMembers(homepageCollectionId);
+		homepageCollectionMembers = application.blog.pageCollections.getPageCollectionMembers(homepageCollectionId);
 		homepageCollectionPostIdList = "";
 		for (member in homepageCollectionMembers) {
 			homepageCollectionPostIdList = listAppend(homepageCollectionPostIdList, member.postId);

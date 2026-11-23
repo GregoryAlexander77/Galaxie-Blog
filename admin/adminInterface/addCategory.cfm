@@ -12,9 +12,9 @@
 		<cfset categoryAlias = "">
 	</cfif>
 	<!--- Get a list of category names and aliases for validation purposes --->
-	<cfset categoryList = application.blog.getCategoryList('categoryList')>
+	<cfset categoryList = application.blog.categories.getCategoryList('categoryList')>
 	<!--- Get a list of the aliases --->
-	<cfset categoryAliasList = application.blog.getCategoryList('categoryAliasList')>
+	<cfset categoryAliasList = application.blog.categories.getCategoryList('categoryAliasList')>
 		
 	<script>
 		

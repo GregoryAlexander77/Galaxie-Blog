@@ -1,6 +1,6 @@
 	<cfsilent>
 		<!--- Get the data from the db --->
-		<cfset getFont = application.blog.getFont(fontId=URL.optArgs)>
+		<cfset getFont = application.blog.themes.getFont(fontId=URL.optArgs)>
 	</cfsilent>
 	<!---
 	Debugging:<br/>

@@ -8,7 +8,7 @@ owner sees is exactly what visitors will see once saved. The old screen (window 
 <cfset editorThemes = themeEditorObj.getThemeList()>
 <cfset editorContent = themeEditorObj.getContentList()>
 <cfset editorCode = themeEditorObj.getCustomCode()>
-<cfset editorFonts = application.blog.getFont()>
+<cfset editorFonts = application.blog.themes.getFont()>
 <cfquery name="editorKendoThemes" datasource="#application.dsn#">
 	SELECT KendoThemeId, KendoTheme, DarkTheme FROM KendoTheme ORDER BY KendoTheme
 </cfquery>

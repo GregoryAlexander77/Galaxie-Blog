@@ -89,7 +89,7 @@ instead of going straight to the administrative site. Added here, outside the ca
 
 <!--- Live updates (2026-11-07, Blog Options > Live Updates): new comments appear on the page as they come in. The poller only
 starts when something on the page shows comments (assets/js/galaxieLiveComments.js). --->
-<cfset liveUpdateSettings = application.blog.getLiveUpdates()>
+<cfset liveUpdateSettings = application.blog.visitors.getLiveUpdates()>
 <cfif liveUpdateSettings.on and not application.includeDisqus>
 <!--- With the files' dates (2026-11-16), so a browser picks up a changed copy instead of the one it kept. --->
 <cftry>
@@ -113,7 +113,7 @@ page a signed-in admin has open. They come on the admin:activity channel (blog.c
 <!--- The kinds this admin turned off in their User Profile (Notifications panel), and the ones their role doesn't open, are skipped (models/NotificationSettings.cfc). --->
 <cfset notifyOff = []>
 <cftry>
-	<cfset notifyOff = createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".models.NotificationSettings" : "models.NotificationSettings").init().getSkipped(val(application.blog.getUserIdByUserName(session.userName ?: "")), session.capabilityList ?: "", session.roles ?: "")>
+	<cfset notifyOff = createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".models.NotificationSettings" : "models.NotificationSettings").init().getSkipped(val(application.blog.users.getUserIdByUserName(session.userName ?: "")), session.capabilityList ?: "", session.roles ?: "")>
 	<cfcatch type="any"></cfcatch>
 </cftry>
 <script>

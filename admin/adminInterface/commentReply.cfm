@@ -4,7 +4,7 @@ detail window, with the comment's id in optArgs. The reply is posted as the sign
 appears straight away, and the person it answers gets the reply email. A waiting comment can be approved in the same step: a reply
 under a comment visitors can't see would answer nothing on the page. --->
 <cfsilent>
-<cfset crComment = isNumeric(URL.optArgs ?: "") ? application.blog.getComment(val(URL.optArgs)) : []>
+<cfset crComment = isNumeric(URL.optArgs ?: "") ? application.blog.comments.getComment(val(URL.optArgs)) : []>
 <cfset crBlockClass = HtmlUtilsObj.getKendoClass('')>
 <cfset crName = "">
 <cfset crEmail = "">

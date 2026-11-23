@@ -781,7 +781,7 @@ public numeric function saveSubmission(required struct webForm, required struct 
 			tellAdminsSignup(arguments.rsvp.eventId, name, val(arguments.rsvp.partySize ?: 1));
 		} else {
 			try {
-				application.blog.adminActivity({ "kind": "form", "name": left(name, 80), "what": left(arguments.webForm.title ?: "", 120) });
+				application.blog.visitors.adminActivity({ "kind": "form", "name": left(name, 80), "what": left(arguments.webForm.title ?: "", 120) });
 			} catch (any cfcatch) {}
 		}
 	}
@@ -797,7 +797,7 @@ public void function tellAdminsSignup(required numeric eventId, string name="", 
 	try {
 		post = queryExecute("SELECT p.Title FROM BlogEvent e JOIN Post p ON p.PostId = e.PostRef WHERE e.EventId = :id",
 			{ id = { value = arguments.eventId, cfsqltype = "cf_sql_integer" } });
-		application.blog.adminActivity({ "kind": "signup", "name": left(arguments.name, 80), "count": max(1, arguments.partySize),
+		application.blog.visitors.adminActivity({ "kind": "signup", "name": left(arguments.name, 80), "count": max(1, arguments.partySize),
 			"postTitle": post.recordCount ? post.Title : "" });
 	} catch (any cfcatch) {}
 }

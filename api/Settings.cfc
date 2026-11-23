@@ -590,7 +590,7 @@
 		<cfif application.Udf.isLoggedIn()>
 			
 			<!--- Update the Json Ld --->
-			<cfinvoke component="#application.blog#" method="saveJsonLd" returnvariable="success">
+			<cfinvoke component="#application.blog.posts#" method="saveJsonLd" returnvariable="success">
 				<cfinvokeargument name="postId" value="#arguments.postId#">
 				<cfinvokeargument name="jsonLd" value="#arguments.jsonLd#">
 			</cfinvoke>
@@ -1315,7 +1315,7 @@
 
 		<cfif application.Udf.isLoggedIn()>
 			<cftry>
-				<cfset application.blog.saveBlogOptionAnimation(blogOptionId=val(arguments.blogOptionId), animationEffect=arguments.animationEffect, animationOptions=arguments.animationOptions)>
+				<cfset application.blog.posts.saveBlogOptionAnimation(blogOptionId=val(arguments.blogOptionId), animationEffect=arguments.animationEffect, animationOptions=arguments.animationOptions)>
 				<cfset response[ "success" ] = true />
 				<cfcatch type="any">
 					<cfset response[ "errorMessage" ] = cfcatch.message>

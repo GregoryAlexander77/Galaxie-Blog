@@ -17,7 +17,7 @@ case (blog.cfc) for invalidation - covers any Page Collection change and any Con
 <cfif len(homepageCollectionIdList)>
 	<!--- pageTypeId=22: the admin explicitly curated this exact set on Configure Homepage - "Featured" fits. --->
 	<cfset collectionListHeading = "Featured Collections">
-	<cfset allCollectionsForHomepage = application.blog.getAllPageCollections()>
+	<cfset allCollectionsForHomepage = application.blog.pageCollections.getAllPageCollections()>
 	<cfloop list="#homepageCollectionIdList#" index="oneHomepageCollectionId">
 		<cfloop array="#allCollectionsForHomepage#" index="oneCollectionRow">
 			<cfif oneCollectionRow.pageCollectionId eq oneHomepageCollectionId>
@@ -29,7 +29,7 @@ case (blog.cfc) for invalidation - covers any Page Collection change and any Con
 	<!--- pageTypeId=23: the fixed /collections "browse all" page - this is EVERY visible Collection, not a curated
 	pick, so "Featured" would be misleading here. --->
 	<cfset collectionListHeading = "Collections">
-	<cfset orderedHomepageCollections = application.blog.getEligiblePageCollectionsForHomepage()>
+	<cfset orderedHomepageCollections = application.blog.pageCollections.getEligiblePageCollectionsForHomepage()>
 </cfif>
 
 <cfobject component="#application.rendererComponentPath#" name="RendererObj">

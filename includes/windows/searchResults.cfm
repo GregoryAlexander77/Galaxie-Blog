@@ -16,7 +16,7 @@
 
 <cfset searchTerm = left(encodeForHTML(trim(URL.searchTerm)),255)>
 
-<cfset cats = application.blog.getCategories()>
+<cfset cats = application.blog.categories.getCategories()>
 
 <!--- Create the params necessary for the getEntries cfc method.--->
 <cfset params = structNew()>
@@ -36,9 +36,9 @@
 	<!--- 
 	Get the posts 
 	Original code: ( getPost(params, showPendingPosts, showRemovedPosts, showJsonLd, showPromoteAtTopOfQuery) ) 
-	<cfset results = application.blog.getPost(params,false,false,false,false)>
+	<cfset results = application.blog.posts.getPost(params,false,false,false,false)>
 	--->
-	<cfinvoke component="#application.blog#" method="getPost" returnvariable="results">
+	<cfinvoke component="#application.blog.posts#" method="getPost" returnvariable="results">
 		<cfinvokeargument name="params" value="#params#">
 		<!--- Show all posts --->
 		<cfinvokeargument name="showPages" value="true">

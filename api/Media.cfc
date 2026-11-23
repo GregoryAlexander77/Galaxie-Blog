@@ -408,7 +408,7 @@
 										<!--- Set the enclosureCarousel --->
 										<cfset PostDbObj.setEnclosureCarousel(CarouselDbObj)>
 										<!--- Last hero wins (blog.cfc applyLastHeroWins): a carousel takes the place of every other hero. --->
-										<cfset application.blog.applyLastHeroWins(PostDbObj, "carousel")>
+										<cfset application.blog.posts.applyLastHeroWins(PostDbObj, "carousel")>
 
 										<!--- Save it. We're not going to set the date. --->
 										<cfset EntitySave(PostDbObj)>
@@ -504,10 +504,10 @@
 
 		<cfset secureFunction('AssetEditor,EditComment,EditPost,ReleasePost')>
 
-		<cfset var poolCarouselId = application.blog.getHeroImagePoolCarouselId()>
+		<cfset var poolCarouselId = application.blog.media.getHeroImagePoolCarouselId()>
 		<cfset var getPoolItems = []>
 		<cfif len(poolCarouselId)>
-			<cfset getPoolItems = application.blog.getCarousel(poolCarouselId)>
+			<cfset getPoolItems = application.blog.media.getCarousel(poolCarouselId)>
 		</cfif>
 
 		<cfif application.serverProduct eq 'Lucee'>
@@ -536,7 +536,7 @@
 
 		<cfset secureFunction('AssetEditor,EditComment,EditPost,ReleasePost')>
 
-		<cfset var poolCarouselId = application.blog.getHeroImagePoolCarouselId()>
+		<cfset var poolCarouselId = application.blog.media.getHeroImagePoolCarouselId()>
 		<cfset var poolCarousel = "">
 		<cfset var getFont = "">
 		<cfset var defaultFont = "">
@@ -550,7 +550,7 @@
 		<cfset var maxHeroImagePoolItems = 75>
 
 		<cfif len(poolCarouselId)>
-			<cfset currentPoolItems = application.blog.getCarousel(poolCarouselId)>
+			<cfset currentPoolItems = application.blog.media.getCarousel(poolCarouselId)>
 			<cfif arrayLen(currentPoolItems) gte maxHeroImagePoolItems>
 				<cfset thisResponse["success"] = false>
 				<cfset thisResponse["errorMessage"] = "The hero image pool is capped at #maxHeroImagePoolItems# images. Remove one before adding another.">
@@ -638,7 +638,7 @@
 
 		<cfset secureFunction('AssetEditor,EditComment,EditPost,ReleasePost')>
 
-		<cfset var poolCarouselId = application.blog.getHeroImagePoolCarouselId()>
+		<cfset var poolCarouselId = application.blog.media.getHeroImagePoolCarouselId()>
 		<cfset var thisItem = "">
 		<cfset var thisResponse = {}>
 
@@ -1208,7 +1208,7 @@
 					base URL (as Theme Settings' own save does); with it, a blog in a folder showed /blog/blog/images/... --->
 					<cfif arguments.mediaProcessType contains 'Background' or arguments.mediaProcessType eq 'footerImage'
 							or listFindNoCase("logoImage,logoImageMobile,defaultLogoImageForSocialMediaShare", arguments.mediaProcessType)>
-						<cfinvoke component="#application.blog#" method="saveTheme" returnvariable="themeId">
+						<cfinvoke component="#application.blog.themes#" method="saveTheme" returnvariable="themeId">
 							<cfinvokeargument name="themeId" value="#arguments.themeId#" />
 							<cfinvokeargument name="#arguments.mediaProcessType#" value="#StringUtilsObj.setThemeFilePath(imageUrl)#" />
 						</cfinvoke>
@@ -1216,16 +1216,16 @@
 					<cfelseif arguments.mediaProcessType eq 'mediaVideoCoverUrl'>
 						
 						<!--- Get the mediaId for this enclosure. --->
-						<cfset mediaId = application.blog.getEnclosureMediaIdByPostId(arguments.postId)>
+						<cfset mediaId = application.blog.media.getEnclosureMediaIdByPostId(arguments.postId)>
 							
-						<cfinvoke component="#application.blog#" method="updateMediaRecord" returnvariable="mediaId">
+						<cfinvoke component="#application.blog.media#" method="updateMediaRecord" returnvariable="mediaId">
 							<cfinvokeargument name="mediaId" value="#mediaId#" />
 							<cfinvokeargument name="mediaVideoCoverUrl" value="#imageUrl#" />
 						</cfinvoke>
 							
 					<cfelseif arguments.mediaProcessType eq 'profilePicture'>
 
-						<cfinvoke component="#application.blog#" method="saveUserProfileImage">
+						<cfinvoke component="#application.blog.users#" method="saveUserProfileImage">
 							<cfinvokeargument name="userId" value="#arguments.userId#" />
 							<cfinvokeargument name="profilePicture" value="#imageUrl#" />
 						</cfinvoke>
@@ -1233,7 +1233,7 @@
 					<!--- B1b) Page Collection hero image - a plain field on the PageCollection entity, same shape as the theme-background case above. --->
 					<cfelseif arguments.mediaProcessType eq 'pageCollectionHero'>
 
-						<cfinvoke component="#application.blog#" method="savePageCollectionHeroImage">
+						<cfinvoke component="#application.blog.pageCollections#" method="savePageCollectionHeroImage">
 							<cfinvokeargument name="pageCollectionId" value="#arguments.pageCollectionId#" />
 							<cfinvokeargument name="heroImageUrl" value="#imageUrl#" />
 						</cfinvoke>
@@ -1244,7 +1244,7 @@
 					existing Media row to attach a cover to. --->
 					<cfelseif arguments.mediaProcessType eq 'heroCoverImage'>
 
-						<cfinvoke component="#application.blog#" method="savePostHeroCoverImage">
+						<cfinvoke component="#application.blog.posts#" method="savePostHeroCoverImage">
 							<cfinvokeargument name="postId" value="#arguments.postId#" />
 							<cfinvokeargument name="heroCoverImageUrl" value="#imageUrl#" />
 						</cfinvoke>
@@ -1256,7 +1256,7 @@
 						<cflock type="exclusive" timeout="15">
 							<cfif imageExists>
 								<!--- Update the record in the database --->
-								<cfinvoke component="#application.blog#" method="updateMediaRecord" returnvariable="mediaId">
+								<cfinvoke component="#application.blog.media#" method="updateMediaRecord" returnvariable="mediaId">
 									<cfif len(arguments.postId)>
 										<cfinvokeargument name="postId" value="#arguments.postId#" />
 									</cfif>
@@ -1287,7 +1287,7 @@
 								</cfinvoke>
 							<cfelse><!---<cfif imageExists>--->
 								<!--- Insert the record to the database. --->
-								<cfinvoke component="#application.blog#" method="insertMediaRecord" returnvariable="mediaId">
+								<cfinvoke component="#application.blog.media#" method="insertMediaRecord" returnvariable="mediaId">
 									<cfif len(arguments.postId)>
 										<cfinvokeargument name="postId" value="#arguments.postId#" />
 									</cfif>
@@ -1323,7 +1323,7 @@
 						image uploaded here never shows up anywhere, since HeroImageUrl is a separate field that
 						nothing else in this branch touches. --->
 						<cfif len(arguments.pageCollectionId)>
-							<cfinvoke component="#application.blog#" method="savePageCollectionHeroImage">
+							<cfinvoke component="#application.blog.pageCollections#" method="savePageCollectionHeroImage">
 								<cfinvokeargument name="pageCollectionId" value="#arguments.pageCollectionId#" />
 								<cfinvokeargument name="heroImageUrl" value="#imageUrl#" />
 							</cfinvoke>
@@ -1555,12 +1555,12 @@
 						
 					<!--- See if the enclosure record already exists --->
 					<cfif len(arguments.postId)>
-						<cfinvoke component="#application.blog#" method="getPostEnclosureMediaIdByUrl" returnvariable="mediaId">
+						<cfinvoke component="#application.blog.media#" method="getPostEnclosureMediaIdByUrl" returnvariable="mediaId">
 							<cfinvokeargument name="postId" value="#arguments.postId#">
 							<cfinvokeargument name="mediaUrl" value="#videoUrl#">
 						</cfinvoke>
 					<cfelseif len(arguments.pageCollectionId)>
-						<cfinvoke component="#application.blog#" method="getPageCollectionEnclosureMediaIdByUrl" returnvariable="mediaId">
+						<cfinvoke component="#application.blog.media#" method="getPageCollectionEnclosureMediaIdByUrl" returnvariable="mediaId">
 							<cfinvokeargument name="pageCollectionId" value="#arguments.pageCollectionId#">
 							<cfinvokeargument name="mediaUrl" value="#videoUrl#">
 						</cfinvoke>
@@ -1573,7 +1573,7 @@
 
 					<!--- Insert the record to the database. --->
 					<cfif mediaId eq 0>
-						<cfinvoke component="#application.blog#" method="insertMediaRecord" returnvariable="mediaId">
+						<cfinvoke component="#application.blog.media#" method="insertMediaRecord" returnvariable="mediaId">
 							<cfif len(arguments.postId)>
 								<cfinvokeargument name="postId" value="#arguments.postId#" />
 							</cfif>
@@ -1602,7 +1602,7 @@
 						<cfset debugTraceLocal("uploadVideo:insertMediaRecord:done", {newMediaId: mediaId, postId: arguments.postId})>
 					<cfelse>
 						<!--- Update the existing record --->
-						<cfinvoke component="#application.blog#" method="updateMediaRecord" returnvariable="mediaId">
+						<cfinvoke component="#application.blog.media#" method="updateMediaRecord" returnvariable="mediaId">
 							<cfinvokeargument name="mediaId" value="#mediaId#" />
 							<cfif len(arguments.postId)>
 								<cfinvokeargument name="postId" value="#arguments.postId#" />
@@ -1712,12 +1712,12 @@
 			
 			<!--- If the mediaId was not passed in, and we are dealing with a post (or a page collection), see if the record already exists --->
 			<cfif not len(arguments.mediaId) and len(arguments.postId)>
-				<cfinvoke component="#application.blog#" method="getPostEnclosureMediaIdByUrl" returnvariable="arguments.mediaId">
+				<cfinvoke component="#application.blog.media#" method="getPostEnclosureMediaIdByUrl" returnvariable="arguments.mediaId">
 					<cfinvokeargument name="postId" value="#arguments.postId#">
 					<cfinvokeargument name="mediaUrl" value="#arguments.externalUrl#">
 				</cfinvoke>
 			<cfelseif not len(arguments.mediaId) and len(arguments.pageCollectionId)>
-				<cfinvoke component="#application.blog#" method="getPageCollectionEnclosureMediaIdByUrl" returnvariable="arguments.mediaId">
+				<cfinvoke component="#application.blog.media#" method="getPageCollectionEnclosureMediaIdByUrl" returnvariable="arguments.mediaId">
 					<cfinvokeargument name="pageCollectionId" value="#arguments.pageCollectionId#">
 					<cfinvokeargument name="mediaUrl" value="#arguments.externalUrl#">
 				</cfinvoke>
@@ -1740,19 +1740,19 @@
 			<cfif arguments.selectorId neq "" and arguments.selectorId eq 'imageUploadEditor'>
 				<!--- Handle the profile picture and update the user table. --->
 				<cfif imageType eq 'profilePicture'>
-					<cfinvoke component="#application.blog#" method="saveUserProfileImage" returnvariable="userId">
+					<cfinvoke component="#application.blog.users#" method="saveUserProfileImage" returnvariable="userId">
 						<cfinvokeargument name="userId" value="#arguments.userId#" />
 						<cfinvokeargument name="profilePicture" value="#arguments.externalUrl#" />
 					</cfinvoke>
 				<!--- Page Collection hero image - a plain field on the PageCollection entity, same shape as the theme case below. --->
 				<cfelseif imageType eq 'pageCollectionHero'>
-					<cfinvoke component="#application.blog#" method="savePageCollectionHeroImage">
+					<cfinvoke component="#application.blog.pageCollections#" method="savePageCollectionHeroImage">
 						<cfinvokeargument name="pageCollectionId" value="#arguments.pageCollectionId#" />
 						<cfinvokeargument name="heroImageUrl" value="#arguments.externalUrl#" />
 					</cfinvoke>
 				<!--- All of the other images used by the imageUploadEditor are theme oriented --->
 				<cfelse><!---<cfif imageType eq 'profilePicture'>--->
-					<cfinvoke component="#application.blog#" method="saveThemeSettingImage" returnvariable="themeId">
+					<cfinvoke component="#application.blog.themes#" method="saveThemeSettingImage" returnvariable="themeId">
 						<cfinvokeargument name="themeId" value="#arguments.themeId#" />
 						<cfinvokeargument name="imageType" value="#arguments.imageType#" />
 						<cfinvokeargument name="externalURL" value="#arguments.externalUrl#" />
@@ -1763,10 +1763,10 @@
 			<cfelseif arguments.selectorId neq "" and arguments.selectorId eq 'videoCoverEditor'>
 				<!--- Get the mediaId for this enclosure. --->
 				<cfif not len(arguments.mediaId)>
-					<cfset arguments.mediaId = application.blog.getEnclosureMediaIdByPostId(arguments.postId)>
+					<cfset arguments.mediaId = application.blog.media.getEnclosureMediaIdByPostId(arguments.postId)>
 				</cfif>
 					
-				<cfinvoke component="#application.blog#" method="updateMediaRecord" returnvariable="mediaId">
+				<cfinvoke component="#application.blog.media#" method="updateMediaRecord" returnvariable="mediaId">
 					<cfinvokeargument name="postId" value="#arguments.postId#" />
 					<cfinvokeargument name="mediaId" value="#arguments.mediaId#" />
 					<cfinvokeargument name="mediaVideoCoverUrl" value="#arguments.externalUrl#" />
@@ -1777,7 +1777,7 @@
 				
 				<!--- Get the mediaType by the provider argument. This will return either 'Video - YouTube URL' or 'Video - Vimeo URL' at this time --->
 				<cfif len(arguments.videoProvider)>
-					<cfinvoke component="#application.blog#" method="getMediaTypeByVideoProvider" returnvariable="mediaTypeStrId">
+					<cfinvoke component="#application.blog.media#" method="getMediaTypeByVideoProvider" returnvariable="mediaTypeStrId">
 						<cfinvokeargument name="provider" value="#arguments.videoProvider#">
 					</cfinvoke>
 				<cfelse>
@@ -1788,7 +1788,7 @@
 				<cfif len(arguments.mediaId)>
 					
 					<!--- Get the URL if available from the media table --->
-					<cfset mediaUrl = application.blog.getMediaUrlByMediaId(arguments.mediaId)>
+					<cfset mediaUrl = application.blog.media.getMediaUrlByMediaId(arguments.mediaId)>
 						
 					<cfif debug>
 						Debugging:<br/>
@@ -1825,7 +1825,7 @@
 				<cfelse><!---<cfif len(arguments.mediaId)>--->
 					
 					<!--- See if the media record exists via the externalUrl. This only occurs when the mediaId is not passed. --->
-					<cfset arguments.mediaId = application.blog.getMediaIdByMediaUrl(arguments.externalUrl)>
+					<cfset arguments.mediaId = application.blog.media.getMediaIdByMediaUrl(arguments.externalUrl)>
 					
 					<cfif len(arguments.mediaId)>
 						<!--- Update the record --->
@@ -1850,7 +1850,7 @@
 				<cfif insertMediaTable>
 					
 					<!--- Insert the record to the database. --->
-					<cfinvoke component="#application.blog#" method="insertMediaRecord" returnvariable="mediaId">
+					<cfinvoke component="#application.blog.media#" method="insertMediaRecord" returnvariable="mediaId">
 						<cfif len(arguments.postId)>
 							<cfinvokeargument name="postId" value="#arguments.postId#" />
 						</cfif>
@@ -1882,7 +1882,7 @@
 
 					<cfif updateMediaTable>
 						<!--- Update the record to the database. --->
-						<cfinvoke component="#application.blog#" method="updateMediaRecord" returnvariable="mediaId">
+						<cfinvoke component="#application.blog.media#" method="updateMediaRecord" returnvariable="mediaId">
 							<cfif len(arguments.postId)>
 								<cfinvokeargument name="postId" value="#arguments.postId#" />
 							</cfif>
@@ -1914,7 +1914,7 @@
 				<!--- Same HeroImageUrl sync as uploadImage's equivalent branch, for the external-URL (paste a link)
 				version of this same upload. --->
 				<cfif len(arguments.pageCollectionId) and arguments.mediaType eq 'image'>
-					<cfinvoke component="#application.blog#" method="savePageCollectionHeroImage">
+					<cfinvoke component="#application.blog.pageCollections#" method="savePageCollectionHeroImage">
 						<cfinvokeargument name="pageCollectionId" value="#arguments.pageCollectionId#" />
 						<cfinvokeargument name="heroImageUrl" value="#externalUrl#" />
 					</cfinvoke>
@@ -2103,12 +2103,12 @@
 					<!--- Get the full path and the name of the file --->
 					<cfset fileUrl = application.baseUrl & "/enclosures/videos/" & file.serverFile>
 					<!--- Get the mediaId for this enclosure. --->
-					<cfset mediaId = application.blog.getEnclosureMediaIdByPostId(arguments.postId)>
+					<cfset mediaId = application.blog.media.getEnclosureMediaIdByPostId(arguments.postId)>
 					<!--- Read the file. We will pass back the WebVtt file contents back to the editor --->
 					<cffile action="read" file="#expandPath(fileUrl)#" variable="fileContent">
 						
 					<!--- Update the MediaVideoVttFileUrl column in the media table with the location --->
-					<cfinvoke component="#application.blog#" method="updateMediaRecord" returnvariable="updateMedia">
+					<cfinvoke component="#application.blog.media#" method="updateMediaRecord" returnvariable="updateMedia">
 						<cfinvokeargument name="mediaId" value="#mediaId#">
 						<cfinvokeargument name="mediaVideoVttFileUrl" value="#fileUrl#">
 					</cfinvoke>
@@ -2251,7 +2251,7 @@
 			
 			<cftry>
 			
-				<cfinvoke component="#application.blog#" method="saveMap" returnvariable="mapId">
+				<cfinvoke component="#application.blog.media#" method="saveMap" returnvariable="mapId">
 					<cfinvokeargument name="postId" value="#arguments.postId#">
 					<cfinvokeargument name="pageCollectionId" value="#arguments.pageCollectionId#">
 					<cfinvokeargument name="mapId" value="#arguments.mapId#">
@@ -2344,7 +2344,7 @@
 			<!--- There is only one provider as of June 2025. Bing Maps retired... --->
 			<cfif arguments.provider eq 'Azure Maps'> 
 
-				<cfinvoke component="#application.blog#" method="saveMapRoute" returnvariable="mapId">
+				<cfinvoke component="#application.blog.media#" method="saveMapRoute" returnvariable="mapId">
 					<cfinvokeargument name="mapId" value="#arguments.mapId#">
 					<cfinvokeargument name="mapRouteId" value="#arguments.mapRouteId#">
 					<cfinvokeargument name="postId" value="#arguments.postId#">

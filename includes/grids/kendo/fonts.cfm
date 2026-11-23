@@ -25,7 +25,7 @@
 		</cfif>
 	</cfloop>
 	<cfset familyCount = structCount(fontFamilies)>
-	<cfset webSafeFontCount = arrayLen(application.blog.getFont(webSafeFont=true))>
+	<cfset webSafeFontCount = arrayLen(application.blog.themes.getFont(webSafeFont=true))>
 </cfsilent>
 <p><strong>Fonts folder:</strong> <cfoutput>#fontFileCount#</cfoutput> font files, <cfoutput>#familyCount#</cfoutput> font families. <strong>Web-safe fonts:</strong> <cfoutput>#webSafeFontCount#</cfoutput> (no file stored). <strong>Total fonts:</strong> <cfoutput>#familyCount + webSafeFontCount#</cfoutput>.</p>
 </head>

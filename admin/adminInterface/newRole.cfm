@@ -1,5 +1,5 @@
 	<!--- Get the list of roleIds (a user should only be one role at in V2). We can either extract a roleId list, or a role list. Here, we want to get the actual role name (roleList) --->
-	<cfset currentRolesList = application.blog.getBlogRolesList()>
+	<cfset currentRolesList = application.blog.users.getBlogRolesList()>
 		
 	<script>
 		// !!! Note on the validators, all forms need a name attribute, otherwise the positioning of the messages will not work. --->

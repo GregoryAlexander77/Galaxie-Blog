@@ -82,7 +82,7 @@
 		<!--- Secure this function. This will set a 403 status code and abort the page if the user is not logged in --->
 		<cfset secureFunction('EditTheme')>
 			
-		<cfinvoke component="#application.blog#" method="getThemes" returnvariable="Data">
+		<cfinvoke component="#application.blog.themes#" method="getThemes" returnvariable="Data">
 			<!--- Note: the following options are used on the open source jsGrid. The Kendo commercial grid has client side filtering and these are not used. --->
 			<cfif arguments.themeName neq ''>
 				<cfinvokeargument name="themeName" value="#arguments.themeName#"/>
@@ -239,12 +239,12 @@
 		<cfset secureFunction('EditTheme')>
 			
 		<!--- Get the theme that we will copy the data from --->
-		<cfset Data = application.blog.getTheme(themeId=arguments.themeId)>
+		<cfset Data = application.blog.themes.getTheme(themeId=arguments.themeId)>
 	
 		<!--- This should only loop once. I am putting this in a loop as this logic is also intended to also be used to populate the initial database.--->
 		<cfloop from="1" to="#arrayLen(Data)#" index="i">  
 
-			<cfinvoke component="#application.blog#" method="saveTheme" returnvariable="newThemeId">
+			<cfinvoke component="#application.blog.themes#" method="saveTheme" returnvariable="newThemeId">
 				<cfinvokeargument name="kendoThemeId" value="#Data[i]['KendoThemeId']#">
 				<cfinvokeargument name="theme" value="#arguments.themeName#">
 				<cfinvokeargument name="useTheme" value="#Data[i]['UseTheme']#">
@@ -464,7 +464,7 @@
 			<cfloop list="#arguments.selectedContentThemes#" index="thisThemeId">
 				
 				<!--- Save it --->
-				<cfinvoke component="#application.blog#" method="saveContentOutput" returnvariable="contentTemplateId">
+				<cfinvoke component="#application.blog.themes#" method="saveContentOutput" returnvariable="contentTemplateId">
 					<cfinvokeargument name="contentTemplate" value="#arguments.contentTemplate#">
 					<!--- Pass in the themeId, if it is 0 we wil not use it. --->
 					<cfif thisThemeId is not 0>
@@ -528,7 +528,7 @@
 		<cfargument name="_" required="no" default="" hint="This is required when there is an error on the server when Kendo UI automatically appends a '_' with a string to the URL when calling a remote method. This behavior is typical with the Kendo dropdowns, but it causes a bug that this solves with CF 2023 update 14.">
 			
 		<!--- Get the theme name and id. --->
-		<cfinvoke component="#application.blog#" method="getThemeNameAndId" returnvariable="Data">
+		<cfinvoke component="#application.blog.themes#" method="getThemeNameAndId" returnvariable="Data">
 			<cfinvokeargument name="themeId" value="#arguments.themeId#">
 			<cfinvokeargument name="themeIdList" value="#arguments.themeIdList#">
 			<cfinvokeargument name="themeIdNotInList" value="#arguments.themeIdNotInList#">
@@ -557,7 +557,7 @@
 		<cfargument name="_" required="no" default="" hint="This is required when there is an error on the server when Kendo UI automatically appends a '_' with a string to the URL when calling a remote method. This behavior is typical with the Kendo dropdowns, but it causes a bug that this solves with CF 2023 update 14.">
 			
 		<!--- Get all of the kendo themes. --->
-		<cfset Data = application.blog.getKendoThemes()> 
+		<cfset Data = application.blog.themes.getKendoThemes()> 
 		
 		<!--- Return the data as a json object. --->
 		<cfinvoke component="#jsonArray#" method="convertHqlQuery2JsonStruct" returnvariable="jsonString">
@@ -586,11 +586,11 @@
 			
 		<!--- Get the fonts, don't  use the cached values. --->
 		<cfif arguments.webSafeFont>
-			<cfset Data = application.blog.getFont(webSafeFont=true)>
+			<cfset Data = application.blog.themes.getFont(webSafeFont=true)>
 		<cfelseif arguments.themeFont>
-			<cfset Data = application.blog.getThemeFonts(themeId=arguments.themeId)>
+			<cfset Data = application.blog.themes.getThemeFonts(themeId=arguments.themeId)>
 		<cfelse>
-			<cfset Data = application.blog.getFont()>
+			<cfset Data = application.blog.themes.getFont()>
 		</cfif>
 		
 		<!--- Return the data as a json object. --->
@@ -648,7 +648,7 @@
 		<!--- Secure this function. This will set a 403 status code and abort the page if the user is not logged in --->
 		<cfset secureFunction('EditTheme')>
 			
-		<cfinvoke component="#application.blog#" method="getFont" returnvariable="Data">
+		<cfinvoke component="#application.blog.themes#" method="getFont" returnvariable="Data">
 			<!--- Note: the following options are used on the open source jsGrid. The Kendo commercial grid has client side filtering and these are not used. --->
 			<cfif arguments.font neq ''>
 				<cfinvokeargument name="font" value="#arguments.font#"/>
@@ -730,7 +730,7 @@
 			<!--- Secure this function. This will abort the page and set a 403 status code if the user is not logged in --->
 			<cfset secureFunction('editTheme')>
 
-			<cfinvoke component="#application.blog#" method="saveFont" returnvariable="fontId">
+			<cfinvoke component="#application.blog.themes#" method="saveFont" returnvariable="fontId">
 				<cfinvokeargument name="fontId" value="#arguments.fontId#">
 				<cfinvokeargument name="fontWeight" value="#arguments.fontWeight#">
 				<cfinvokeargument name="fontType" value="#arguments.fontType#">
@@ -943,13 +943,13 @@
 					</cfquery>
 
 					<cfif arrayLen(Data)>
-						<cfinvoke component="#application.blog#" method="updateFontRecordAfterUpload" returnvariable="fontId">
+						<cfinvoke component="#application.blog.themes#" method="updateFontRecordAfterUpload" returnvariable="fontId">
 							<cfinvokeargument name="fontId" value="#Data[1]['FontId']#">
 							<cfinvokeargument name="woff" value="#woff#">
 							<cfinvokeargument name="woff2" value="#woff2#">
 						</cfinvoke>
 					<cfelse>
-						<cfinvoke component="#application.blog#" method="insertFontRecord" returnvariable="fontId">
+						<cfinvoke component="#application.blog.themes#" method="insertFontRecord" returnvariable="fontId">
 							<cfinvokeargument name="fileName" value="#fileName#">
 							<cfinvokeargument name="woff" value="#woff#">
 							<cfinvokeargument name="woff2" value="#woff2#">
@@ -1070,7 +1070,7 @@
 				
 				<!--- Save the font --->
 				<!---<cftry>--->
-					<cfinvoke component="#application.blog#" method="saveFont" returnvariable="fontId">
+					<cfinvoke component="#application.blog.themes#" method="saveFont" returnvariable="fontId">
 						<cfinvokeargument name="fontId" value="#fontId#">
 						<!--- Optional args --->
 						<cfinvokeargument name="fileName" value="#fileName#">
@@ -1152,7 +1152,7 @@
 			<!--- Put this in a catch block --->
 			<cftry>
 				
-				<cfinvoke component="#application.blog#" method="saveFont" returnvariable="fontId">
+				<cfinvoke component="#application.blog.themes#" method="saveFont" returnvariable="fontId">
 					<cfinvokeargument name="fontId" value="#arguments.fontId#">
 					<!--- Optional args --->
 					<cfinvokeargument name="fileName" value="#arguments.fileName#">

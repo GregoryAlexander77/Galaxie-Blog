@@ -51,9 +51,9 @@ Check to see we are calling this to preview or display a video within a post. If
 	key that doesn't exist. --->
 	<cfset isPageCollectionVideo = structKeyExists(URL, "pageCollectionId")>
 	<cfif isPageCollectionVideo>
-		<cfset getPost = application.blog.getPageCollectionByPageCollectionId(val(URL.pageCollectionId))>
+		<cfset getPost = application.blog.pageCollections.getPageCollectionByPageCollectionId(val(URL.pageCollectionId))>
 	<cfelse>
-		<cfset getPost = application.blog.getPostByPostId(URL.postId,true,true)>
+		<cfset getPost = application.blog.posts.getPostByPostId(URL.postId,true,true)>
 	</cfif>
 	<cfif isDebug>
 		<cfdump var="#getPost#">
@@ -71,7 +71,7 @@ Check to see we are calling this to preview or display a video within a post. If
 			<cfset auth = true>
 		<cfelse>
 			<!--- See if the media is in the media table. --->
-			<cfset getMediaByUrl = application.blog.getMediaIdByMediaUrl(URL.videoUrl)>
+			<cfset getMediaByUrl = application.blog.media.getMediaIdByMediaUrl(URL.videoUrl)>
 			<cfif isDebug>
 				<cfdump var="#getMediaByUrl#">
 			</cfif>
@@ -104,9 +104,9 @@ Check to see we are calling this to preview or display a video within a post. If
 	
 <!--- Get the current blog theme if it was not passed in --->
 <cfif URL.kendoTheme eq ''>
-	<cfset selectedThemeAlias = trim(application.blog.getSelectedThemeAlias())>
+	<cfset selectedThemeAlias = trim(application.blog.themes.getSelectedThemeAlias())>
 	<!--- Get the Theme data for this theme. --->
-	<cfset getTheme = application.blog.getTheme(themeAlias=selectedThemeAlias)>	
+	<cfset getTheme = application.blog.themes.getTheme(themeAlias=selectedThemeAlias)>	
 	<!--- Get the Kendo theme --->
 	<cfset kendoTheme = getTheme[1]["KendoTheme"]>
 </cfif>
@@ -126,7 +126,7 @@ We need to inspect the URL to determine the provider, ie youtube, vimeo or a loc
 	
 <!--- If the mediaId exists, get the URL to the video from the database --->
 <cfif URL.mediaId neq "">
-	<cfset videoUrl = application.blog.getMediaUrlByMediaId(URL.mediaId)>
+	<cfset videoUrl = application.blog.media.getMediaUrlByMediaId(URL.mediaId)>
 	<cfset provider = "local">
 <cfelse><!---<cfif URL.mediaId neq "">--->
 	<!--- Determine the provider (YouTube or Vimeo) --->
@@ -146,14 +146,14 @@ We need to inspect the URL to determine the provider, ie youtube, vimeo or a loc
 <cfif provider eq 'YouTube'>
 	<cfif not len(URL.providerVideoId)>
 		<!--- Get the YouTubeId --->
-		<cfset providerVideoId = application.blog.getYouTubeVideoId(URL.videoUrl)>
+		<cfset providerVideoId = application.blog.media.getYouTubeVideoId(URL.videoUrl)>
 	<cfelse>
 		<cfset providerVideoId = URL.providerVideoId>
 	</cfif>
 <cfelseif provider eq 'Vimeo'>
 	<cfif not len(URL.providerVideoId)>
 		<!--- Get the Vimeo ID --->
-		<cfset providerVideoId = application.blog.getVimeoVideoId(URL.videoUrl)>
+		<cfset providerVideoId = application.blog.media.getVimeoVideoId(URL.videoUrl)>
 	<cfelse>
 		<cfset providerVideoId = URL.providerVideoId>
 	</cfif>

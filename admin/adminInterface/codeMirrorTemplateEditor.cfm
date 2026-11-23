@@ -3,7 +3,7 @@
 	<cfset editorHeight = "420">
 	<cfset fileLines = "">
 	<!--- Get the theme --->
-	<cfset getTheme = application.blog.getTheme(URL.optArgs)>	
+	<cfset getTheme = application.blog.themes.getTheme(URL.optArgs)>	
 	
 	<!--- Some of the interfaces have no preview --->
 	<cfparam name="showPreviewButton" default="true">

@@ -7,7 +7,7 @@ Note: the following logic should not be cached as each theme may return a differ
 <!--- Reset our display content output var --->
 <cfset displayContentOutputData = false>
 <!--- This template drives the navigation menu and is a unordered HTML list. This template uses the getContentOutputData function to determine the content. It will display custom content that is in the database or use the default code below if no custom code exists  --->
-<cfinvoke component="#application.blog#" method="getContentOutputData" returnvariable="contentOutputData">
+<cfinvoke component="#application.blog.themes#" method="getContentOutputData" returnvariable="contentOutputData">
 	<cfinvokeargument name="contentTemplate" value="#thisTemplate#">
 	<cfinvokeargument name="isMobile" value="#session.isMobile#">
 	<cfif isDefined("URL.optArgs") and len(URL.optArgs)>

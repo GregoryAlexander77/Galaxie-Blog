@@ -7,7 +7,7 @@
 	</cfif>
 		
 	<!--- Not used yet- Get the kendo primay button color in order to reset the uppy actionBtn--upload color --->
-	<cfset primaryButtonColor = application.blog.getPrimaryColorsByTheme(kendoTheme:kendoTheme,setting:'accentColor')>
+	<cfset primaryButtonColor = application.blog.themes.getPrimaryColorsByTheme(kendoTheme:kendoTheme,setting:'accentColor')>
 	<!--- Set the selectorId so that we know what interface this request is coming from --->
 	<cfset selectorId = "font">
 	</cfsilent>

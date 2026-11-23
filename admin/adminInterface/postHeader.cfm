@@ -2,7 +2,7 @@
 	<!---<cfdump var="#URL#">--->
 		
 	<!--- Get the post. The last argument should also show posts that are removed ( getPostByPostId(postId, showPendingPosts, showRemovedPosts) ). --->
-	<cfset getPost = application.blog.getPostByPostId(URL.optArgs,true,true)>
+	<cfset getPost = application.blog.posts.getPostByPostId(URL.optArgs,true,true)>
 	<!---<cfdump var="#getPost#">--->
 	<!--- Get the content  --->
 	<cfset contentVar = getPost[1]["PostHeader"]>

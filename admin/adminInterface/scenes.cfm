@@ -7,7 +7,7 @@ through ProxyController.cfc. See doc/aiDraftArticles/parallaxScenesDesign.cfm. -
 per post). Radio buttons above the list pick which kind it shows. A moving hero is changed in its post's Moving hero window, never
 here, so it can't be turned into a scrolling scene or end up on another post. --->
 <cftry>
-	<cfset sceneThemeRows = application.blog.getTheme(themeAlias = trim(application.blog.getSelectedThemeAlias()))>
+	<cfset sceneThemeRows = application.blog.themes.getTheme(themeAlias = trim(application.blog.themes.getSelectedThemeAlias()))>
 	<cfset sceneThemeId = arrayLen(sceneThemeRows) ? val(sceneThemeRows[1]["ThemeId"]) : 0>
 	<cfcatch type="any"><cfset sceneThemeId = 0></cfcatch>
 </cftry>

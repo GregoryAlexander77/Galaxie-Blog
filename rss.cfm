@@ -43,7 +43,7 @@
 			<cfset categoryId = listGetAt(url.catid, x)>
 			<cfset params.byCat = listAppend(params.byCat, categoryId)>
 			<cftry>
-				<cfset additionalTitle = additionalTitle & " - " & application.blog.getCategory(categoryId)[1]["CategoryName"]>
+				<cfset additionalTitle = additionalTitle & " - " & application.blog.categories.getCategory(categoryId)[1]["CategoryName"]>
 				<cfcatch></cfcatch>
 			</cftry>
 		</cfloop>
@@ -80,7 +80,7 @@ so feed readers and aggregators don't pick up a test site's posts. No post has t
 <cfsavecontent variable="variables.feedXML">
 	<!---<cfmodule template="#application.baseUrl#/includes/helpers/galaxieCache.cfm" cachename="#cachename#" scope="html" file="#application.baseUrl#/cache/rss/#cacheName#.cfm" timeout="#application.timeout#" disabled="#disabled#">--->
 		<cfoutput>
-			#application.blog.generateRSS(mode=mode,params=params,version=version,additionalTitle=additionalTitle)#
+			#application.blog.feeds.generateRSS(mode=mode,params=params,version=version,additionalTitle=additionalTitle)#
 		</cfoutput>
 	<!---</cfmodule>--->
 </cfsavecontent> 

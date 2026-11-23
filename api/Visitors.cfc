@@ -19,13 +19,13 @@
 			<cfif application.serverProduct eq 'Lucee'><cfreturn response><cfelse><cfreturn serializeJSON(response)></cfif>
 		</cfif>
 		<cfif not application.blog.isOff("banCheck")>
-			<cfif application.blog.isTemporarilyTimedOut(ip) or application.blog.isVisitorBanned(ipAddress=ip, httpUserAgent=CGI.Http_User_Agent)
-				or (not application.blog.isOff("autoBan") and application.blog.autoBanBadBot(CGI.Http_User_Agent))>
+			<cfif application.blog.visitors.isTemporarilyTimedOut(ip) or application.blog.visitors.isVisitorBanned(ipAddress=ip, httpUserAgent=CGI.Http_User_Agent)
+				or (not application.blog.isOff("autoBan") and application.blog.visitors.autoBanBadBot(CGI.Http_User_Agent))>
 				<cfif application.serverProduct eq 'Lucee'><cfreturn response><cfelse><cfreturn serializeJSON(response)></cfif>
 			</cfif>
 		</cfif>
 		<cftry>
-			<cfinvoke component="#application.blog#" method="saveAnonymousUser" returnVariable="AnonymousUserDbObj">
+			<cfinvoke component="#application.blog.visitors#" method="saveAnonymousUser" returnVariable="AnonymousUserDbObj">
 				<cfinvokeargument name="ipAddress" value="#ip#">
 				<cfinvokeargument name="httpUserAgent" value="#CGI.Http_User_Agent#">
 				<cfinvokeargument name="screenWidth" value="#isNumeric(arguments.screenWidth) ? int(arguments.screenWidth) : 9999#">
@@ -37,14 +37,14 @@
 			</cfif>
 			<!--- Where the visitor came from: the page's own referrer, sent by the browser (this request's referrer is the page itself). --->
 			<cfif len(referrerUrl) and reFindNoCase("^https?://", referrerUrl)>
-				<cfinvoke component="#application.blog#" method="saveHttpReferrer" returnVariable="referrerId">
+				<cfinvoke component="#application.blog.visitors#" method="saveHttpReferrer" returnVariable="referrerId">
 					<cfinvokeargument name="HttpReferrer" value="#referrerUrl#">
 				</cfinvoke>
 			</cfif>
 			<!--- knownReferrerId is always passed, so saveVisitorLog never falls back to this request's referrer (the page). --->
-			<cfinvoke component="#application.blog#" method="saveVisitorLog" returnVariable="local.visitorLogId">
+			<cfinvoke component="#application.blog.visitors#" method="saveVisitorLog" returnVariable="local.visitorLogId">
 				<cfif len(anonymousUserId)><cfinvokeargument name="anonymousUserId" value="#anonymousUserId#"></cfif>
-				<cfif application.blog.getUsersId()><cfinvokeargument name="userId" value="#application.blog.getUsersId()#"></cfif>
+				<cfif application.blog.users.getUsersId()><cfinvokeargument name="userId" value="#application.blog.users.getUsersId()#"></cfif>
 				<cfinvokeargument name="knownReferrerId" value="#val(referrerId)#">
 				<cfif val(referrerId)><cfinvokeargument name="httpReferrer" value="#referrerUrl#"></cfif>
 				<cfinvokeargument name="visitingHomePage" value="#isBoolean(arguments.home) and arguments.home#">
@@ -95,7 +95,7 @@
 		<!--- Secure this function. This will abort the page and set a 403 status code if the user is not logged in --->
 		<cfset secureFunction('EditUser')>			
 			
-		<cfinvoke component="#application.blog#" method="getUserLoginHistory" returnvariable="Data">
+		<cfinvoke component="#application.blog.users#" method="getUserLoginHistory" returnvariable="Data">
 			<cfinvokeargument name="userName" value="#arguments.userName#"/>
 			<!--- Note: the following options are used on the open source jsGrid. The Kendo commercial grid has client side filtering and these are not used. --->			
 			<cfif arguments.ipAddress neq ''>
@@ -176,7 +176,7 @@
 		<!--- Secure this function. This will abort the page and set a 403 status code if the user is not logged in --->
 		<cfset secureFunction('EditUser')>			
 			
-		<cfinvoke component="#application.blog#" method="getAdminLog" returnvariable="Data">			
+		<cfinvoke component="#application.blog.visitors#" method="getAdminLog" returnvariable="Data">			
 			<!--- Note: the following options are used on the open source jsGrid. The Kendo commercial grid has client side filtering and these are not used. --->	
 			<cfif arguments.fullName neq ''>
 				<cfinvokeargument name="fullName" value="#arguments.fullName#"/>
@@ -247,7 +247,7 @@
 		<cfset requestBody = toString(getHttpRequestData().content)>
 		<cfif isJSON(requestBody)><cfset body = deserializeJSON(requestBody)></cfif>
 		<cfif not isStruct(body)><cfset body = {}></cfif>
-		<cfset page = application.blog.getVisitorLogPage(
+		<cfset page = application.blog.visitors.getVisitorLogPage(
 			skip = isNumeric(body.skip ?: "") ? body.skip : 0,
 			take = isNumeric(body.take ?: "") ? body.take : 100,
 			sort = isArray(body.sort ?: "") ? body.sort : [],
@@ -350,7 +350,7 @@
 		<cfif isBoolean(arguments.isBot)><cfset arrayAppend(filters, { field: "IsBot", operator: "eq", value: arguments.isBot })></cfif>
 		<cfif isDate(arguments.dateVisited)><cfset arrayAppend(filters, { field: "Date", operator: "eq", value: arguments.dateVisited })></cfif>
 		<cfif len(trim(arguments.httpReferrer))><cfset arrayAppend(filters, { field: "HttpReferrer", operator: "contains", value: trim(arguments.httpReferrer) })></cfif>
-		<cfset page = application.blog.getVisitorLogPage(
+		<cfset page = application.blog.visitors.getVisitorLogPage(
 			skip = (pageNumber - 1) * size,
 			take = size,
 			sort = len(sortName) ? [ { field: sortName, dir: arguments.sortOrder eq "desc" ? "desc" : "asc" } ] : [],
@@ -432,7 +432,7 @@
 		<!--- Secure this function. This will abort the page and set a 403 status code if the user is not logged in --->
 		<cfset secureFunction('EditUser')>			
 			
-		<cfinvoke component="#application.blog#" method="getVisitorLog" returnvariable="Data">			
+		<cfinvoke component="#application.blog.visitors#" method="getVisitorLog" returnvariable="Data">			
 			<!--- Note: the following options are used on the open source jsGrid. The Kendo commercial grid has client side filtering and these are not used. --->	
 			<cfif arguments.anonymousUserId neq ''>
 				<cfinvokeargument name="anonymousUserId" value="#arguments.anonymousUserId#"/>
@@ -568,7 +568,7 @@
 		<!--- Secure this function. This will abort the page and set a 403 status code if the user is not logged in --->
 		<cfset secureFunction('EditUser')>		
 			
-		<cfinvoke component="#application.blog#" method="getErrorLog" returnvariable="Data">			
+		<cfinvoke component="#application.blog.visitors#" method="getErrorLog" returnvariable="Data">			
 			<!--- Note: the following options are used on the open source jsGrid. The Kendo commercial grid has client side filtering and these are not used. --->	
 			<cfif arguments.errorLogId neq ''>
 				<cfinvokeargument name="errorLogId" value="#arguments.errorLogId#"/>
@@ -656,9 +656,9 @@
 		<!--- The same rights as the Error Log grid. --->
 		<cfset secureFunction('EditUser')>
 		<cfif len(arguments.ipAddressId) and isNumeric(arguments.ipAddressId)>
-			<cfset rows = application.blog.getErrorLog(ipAddressId = arguments.ipAddressId)>
+			<cfset rows = application.blog.visitors.getErrorLog(ipAddressId = arguments.ipAddressId)>
 		<cfelse>
-			<cfset rows = application.blog.getErrorLog()>
+			<cfset rows = application.blog.visitors.getErrorLog()>
 		</cfif>
 		<!--- The stack trace is left out: it is long, and in the error's own window. --->
 		<cfset columns = [
@@ -702,7 +702,7 @@
 			<cfreturn "Invalid token">
 		</cfif>
 		<cfset secureFunction('EditUser')>
-		<cfset page = application.blog.getVisitorLogPage(
+		<cfset page = application.blog.visitors.getVisitorLogPage(
 			skip = 0,
 			take = 10000,
 			maxTake = 10000,
@@ -927,7 +927,7 @@
 		<!--- Secure this function. This will abort the page and set a 403 status code if the user is not logged in --->
 		<cfset secureFunction('EditUser')>
 
-		<cfinvoke component="#application.blog#" method="getDistinctIpAddresses" returnvariable="Data">
+		<cfinvoke component="#application.blog.visitors#" method="getDistinctIpAddresses" returnvariable="Data">
 		</cfinvoke>
 
 		<cfif application.serverProduct eq 'Lucee'>
@@ -962,7 +962,7 @@
 		<!--- Secure this function. This will abort the page and set a 403 status code if the user is not logged in --->
 		<cfset secureFunction('EditUser')>
 
-		<cfinvoke component="#application.blog#" method="getDistinctHttpUserAgents" returnvariable="Data">
+		<cfinvoke component="#application.blog.visitors#" method="getDistinctHttpUserAgents" returnvariable="Data">
 		</cfinvoke>
 
 		<cfif application.serverProduct eq 'Lucee'>
@@ -1019,7 +1019,7 @@
 
 		<cfif arguments.banType eq 'userAgent'>
 			<cfif arrayLen(banArray)>
-				<cfinvoke component="#application.blog#" method="setHttpUserAgentBan" returnvariable="banSuccess">
+				<cfinvoke component="#application.blog.visitors#" method="setHttpUserAgentBan" returnvariable="banSuccess">
 					<cfinvokeargument name="httpUserAgents" value="#banArray#">
 					<cfinvokeargument name="banned" value="true">
 					<cfinvokeargument name="note" value="#arguments.note#">
@@ -1027,7 +1027,7 @@
 				<cfset success = success and banSuccess>
 			</cfif>
 			<cfif arrayLen(unbanArray)>
-				<cfinvoke component="#application.blog#" method="setHttpUserAgentBan" returnvariable="unbanSuccess">
+				<cfinvoke component="#application.blog.visitors#" method="setHttpUserAgentBan" returnvariable="unbanSuccess">
 					<cfinvokeargument name="httpUserAgents" value="#unbanArray#">
 					<cfinvokeargument name="banned" value="false">
 					<cfinvokeargument name="note" value="">
@@ -1036,7 +1036,7 @@
 			</cfif>
 		<cfelse>
 			<cfif arrayLen(banArray)>
-				<cfinvoke component="#application.blog#" method="setIpAddressBan" returnvariable="banSuccess">
+				<cfinvoke component="#application.blog.visitors#" method="setIpAddressBan" returnvariable="banSuccess">
 					<cfinvokeargument name="ipAddresses" value="#banArray#">
 					<cfinvokeargument name="banned" value="true">
 					<cfinvokeargument name="note" value="#arguments.note#">
@@ -1044,7 +1044,7 @@
 				<cfset success = success and banSuccess>
 			</cfif>
 			<cfif arrayLen(unbanArray)>
-				<cfinvoke component="#application.blog#" method="setIpAddressBan" returnvariable="unbanSuccess">
+				<cfinvoke component="#application.blog.visitors#" method="setIpAddressBan" returnvariable="unbanSuccess">
 					<cfinvokeargument name="ipAddresses" value="#unbanArray#">
 					<cfinvokeargument name="banned" value="false">
 					<cfinvokeargument name="note" value="">
@@ -1102,7 +1102,7 @@
 		<!--- Secure this function. This will abort the page and set a 403 status code if the user is not logged in --->
 		<cfset secureFunction('EditUser')>
 
-		<cfinvoke component="#application.blog#" method="getBannedAnonymousUsers" returnvariable="Data">
+		<cfinvoke component="#application.blog.visitors#" method="getBannedAnonymousUsers" returnvariable="Data">
 			<!--- Note: the following options are used on the open source jsGrid. The Kendo commercial grid has client side filtering and these are not used. --->
 			<cfif arguments.AnonymousUserId neq ''>
 				<cfinvokeargument name="anonymousUserId" value="#arguments.AnonymousUserId#"/>
@@ -1200,7 +1200,7 @@
 		<!--- Secure this function. This will abort the page and set a 403 status code if the user is not logged in --->
 		<cfset secureFunction('EditUser')>		
 			
-		<cfinvoke component="#application.blog#" method="getSearchQuery" returnvariable="Data">			
+		<cfinvoke component="#application.blog.visitors#" method="getSearchQuery" returnvariable="Data">			
 			<!--- Note: the following options are used on the open source jsGrid. The Kendo commercial grid has client side filtering and these are not used. --->	
 			<cfif arguments.searchQueryId neq ''>
 				<cfinvokeargument name="searchQueryId" value="#arguments.searchQueryId#"/>

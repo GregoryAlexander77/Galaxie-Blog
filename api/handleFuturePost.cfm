@@ -24,7 +24,7 @@ This is used to send future emails out using a scheduled task when the user save
 
 <cfif futurePostIsDue>
 	<!--- Email and release the post --->
-	<cfinvoke component="#application.blog#" method="releaseFuturePosts" returnvariable="emailSent">
+	<cfinvoke component="#application.blog.posts#" method="releaseFuturePosts" returnvariable="emailSent">
 		<cfinvokeargument name="postId" value="#URL.postId#">
 		<cfinvokeargument name="bypassErrors" value="true">
 	</cfinvoke>

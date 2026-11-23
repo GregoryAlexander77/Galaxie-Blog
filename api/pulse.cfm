@@ -10,7 +10,7 @@
 --->
 <cfset pulseAnswer = { "on": false }>
 <cftry>
-	<cfset pulseSettings = application.blog.getLiveUpdates()>
+	<cfset pulseSettings = application.blog.visitors.getLiveUpdates()>
 	<cfif pulseSettings.on>
 		<cfset pulseSince = {}>
 		<!--- At most 10 channels, each name letters, digits, colons, dashes and underscores. --->
@@ -22,7 +22,7 @@
 			</cfif>
 		</cfloop>
 		<!--- Errors counted during the last 5 minutes are told to admins now, rather than at the next error (blog.cfc, 2026-11-16). --->
-		<cfif structKeyExists(pulseSince, "admin:activity")><cftry><cfset application.blog.flushErrorNotice()><cfcatch type="any"></cfcatch></cftry></cfif>
+		<cfif structKeyExists(pulseSince, "admin:activity")><cftry><cfset application.blog.visitors.flushErrorNotice()><cfcatch type="any"></cfcatch></cftry></cfif>
 		<cfset pulseAnswer = { "on": true, "seconds": pulseSettings.seconds, "channels": application.blog.getPulse().read(pulseSince) }>
 	</cfif>
 	<cfcatch type="any">

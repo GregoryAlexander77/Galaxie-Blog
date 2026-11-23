@@ -10,11 +10,11 @@
 <cfset liveAnswer = { "success": false }>
 <cftry>
 	<!--- The same in-memory ban check pages use. --->
-	<cfif application.blog.isVisitorBanned(ipAddress = application.blog.getIpAddress(), httpUserAgent = CGI.Http_User_Agent)>
+	<cfif application.blog.visitors.isVisitorBanned(ipAddress = application.blog.getIpAddress(), httpUserAgent = CGI.Http_User_Agent)>
 		<cfheader statuscode="403">
 		<cfcontent reset="true" type="application/json; charset=utf-8"><cfoutput>{"success":false}</cfoutput><cfabort>
 	</cfif>
-	<cfif not application.blog.getLiveUpdates().on>
+	<cfif not application.blog.visitors.getLiveUpdates().on>
 		<cfthrow message="Live updates are off.">
 	</cfif>
 	<cfif (URL.part ?: "") eq "recentComments">
@@ -28,7 +28,7 @@
 	<cfelseif isValid("integer", URL.postId ?: "") and URL.postId gt 0>
 		<cfset postId = int(URL.postId)>
 		<!--- Released, not removed: getPostByPostId(postId, showPendingPosts, showRemovedPosts). --->
-		<cfset livePost = application.blog.getPostByPostId(postId, false, false)>
+		<cfset livePost = application.blog.posts.getPostByPostId(postId, false, false)>
 		<!--- A members-only post (2026-11-19): its comments only for someone who can read it. --->
 		<cfif arrayLen(livePost) and (not len(trim(livePost[1]["ReadAccess"] ?: "")) or (structKeyExists(application, "members") and application.members.canReadPost(livePost[1]["ReadAccess"])))>
 			<cfset allowComment = not structKeyExists(livePost[1], "AllowComment") or livePost[1]["AllowComment"] eq true>

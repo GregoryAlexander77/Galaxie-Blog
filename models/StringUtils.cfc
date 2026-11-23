@@ -130,7 +130,7 @@
 		--->
 			
 		<!--- Get the content --->
-		<cfset xmlKeywordContent = application.blog.getXmlKeywordValue(arguments.str, arguments.xmlDirective)>
+		<cfset xmlKeywordContent = application.blog.posts.getXmlKeywordValue(arguments.str, arguments.xmlDirective)>
 			
 		<cfset strippedContent = arguments.str>
 			

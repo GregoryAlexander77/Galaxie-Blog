@@ -1,7 +1,7 @@
 	<!--- Instantiate the Render.cfc. This will be used to build the HTML for the image if the MediaUrl is present in the database. --->
 	<cfobject component="#application.rendererComponentPath#" name="RendererObj">
 	<!--- Get the post ( getPostByPostId(postId, showPendingPosts, showRemovedPosts) ) --->
-	<cfset getPost = application.blog.getPostByPostId(URL.optArgs,true,true)>
+	<cfset getPost = application.blog.posts.getPostByPostId(URL.optArgs,true,true)>
 	<!---<cfdump var="#getPost#">--->
 		
 	<!--- When the map already contains routes the location does not show up when submitting the form. This flag will turn off the existing directions so that the user has to fill out the form again. --->
@@ -10,7 +10,7 @@
 	<!--- Get the current routes if available --->
 	<cfset enclosureMapId = getPost[1]["EnclosureMapId"]>
 	<cfif len(enclosureMapId)>
-		<cfset Data = application.blog.getMapRoutesByMapId(enclosureMapId)>
+		<cfset Data = application.blog.media.getMapRoutesByMapId(enclosureMapId)>
 	</cfif>
 	
 	<script type='text/javascript'>

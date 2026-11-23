@@ -278,7 +278,7 @@ component displayName="WindowsSignIn" output="false" hint="Windows sign-in (2026
 			user.setLastLogin(application.blog.blogNow());
 			entitySave(user);
 		}
-		application.blog.saveAdminLog(userId, arguments.ipAddress, arguments.httpUserAgent);
+		application.blog.visitors.saveAdminLog(userId, arguments.ipAddress, arguments.httpUserAgent);
 		variables.signIn.startSession(user.getUserName(), variables.provider);
 		result.success = true;
 		return result;
@@ -396,7 +396,7 @@ component displayName="WindowsSignIn" output="false" hint="Windows sign-in (2026
 			return result;
 		}
 		// No roles: someone who asked for access and is still waiting, or an account nobody finished setting up.
-		if (not len(application.blog.getUserBlogRoles(account.getUserName(), "roleList"))) {
+		if (not len(application.blog.users.getUserBlogRoles(account.getUserName(), "roleList"))) {
 			result.message = "Your access is waiting for the blog's administrator. You'll be able to sign in once they've given you a role.";
 			return result;
 		}
@@ -405,7 +405,7 @@ component displayName="WindowsSignIn" output="false" hint="Windows sign-in (2026
 			account.setLastLogin(application.blog.blogNow());
 			entitySave(account);
 		}
-		application.blog.saveAdminLog(userId, arguments.ipAddress, arguments.httpUserAgent);
+		application.blog.visitors.saveAdminLog(userId, arguments.ipAddress, arguments.httpUserAgent);
 		variables.signIn.startSession(account.getUserName(), variables.provider);
 		result.success = true;
 		return result;

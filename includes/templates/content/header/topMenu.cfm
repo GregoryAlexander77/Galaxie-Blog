@@ -20,9 +20,9 @@
 							</cfif>
 								
 							<!--- Get the parent categories --->
-							<cfset parentCategories = application.blog.getCategories(parentCategory=1)>
+							<cfset parentCategories = application.blog.categories.getCategories(parentCategory=1)>
 							<!--- Get the themes. This is a HQL array --->
-							<cfset themeNames = application.blog.getThemeNames()>
+							<cfset themeNames = application.blog.themes.getThemeNames()>
 							<!--- Note: do not cache this template. There would be no gain due to the number of conditional blocks requred.--->
 							</cfsilent>
 							<nav>

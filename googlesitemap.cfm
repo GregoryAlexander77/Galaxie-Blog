@@ -7,14 +7,14 @@
 <cfset params.maxEntries = 99999>
 
 <!--- Get the posts ( getPost(params, showPendingPosts, showRemovedPosts, showJsonLd, showPromoteAtTopOfQuery) ). 
-Original code: <cfset getPosts = application.blog.getPost(params, false, false, false, false)>
+Original code: <cfset getPosts = application.blog.posts.getPost(params, false, false, false, false)>
 --->
 <!--- A development site (Blog Settings, Is Production unchecked; 2026-11-18) gets an empty sitemap, so search engines aren't
 handed a list of a test site's addresses. --->
 <cfset isProductionSite = application.blog.isProductionSite()>
 <cfset getPosts = []>
 <cfif isProductionSite>
-<cfinvoke component="#application.blog#" method="getPost" returnvariable="getPosts">
+<cfinvoke component="#application.blog.posts#" method="getPost" returnvariable="getPosts">
 	<cfinvokeargument name="params" value="#params#">
 	<!--- Show both blog posts and pages --->
 	<cfinvokeargument name="showPages" value="true">

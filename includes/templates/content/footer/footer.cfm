@@ -7,7 +7,7 @@ Note: the following logic should not be cached as each theme may return a differ
 <!--- Reset our display content output var --->
 <cfset displayContentOutputData = false>
 <!--- The footer's content comes from the Composite Footer content template (Themes in the administrative site). If the blog owner hasn't saved one, the neutral default below is used. --->
-<cfinvoke component="#application.blog#" method="getContentOutputData" returnvariable="contentOutputData">
+<cfinvoke component="#application.blog.themes#" method="getContentOutputData" returnvariable="contentOutputData">
 	<cfinvokeargument name="contentTemplate" value="#thisTemplate#">
 	<cfinvokeargument name="isMobile" value="#session.isMobile#">
 	<cfif isDefined("URL.optArgs") and len(URL.optArgs)>
@@ -16,7 +16,7 @@ Note: the following logic should not be cached as each theme may return a differ
 </cfinvoke>
 <!--- Phones read the mobile version of the footer only. An owner who saved just the desktop footer would otherwise see the default footer on phones, so fall back to the desktop footer. --->
 <cfif session.isMobile and not len(trim(contentOutputData))>
-	<cfinvoke component="#application.blog#" method="getContentOutputData" returnvariable="contentOutputData">
+	<cfinvoke component="#application.blog.themes#" method="getContentOutputData" returnvariable="contentOutputData">
 		<cfinvokeargument name="contentTemplate" value="#thisTemplate#">
 		<cfinvokeargument name="isMobile" value="false">
 	</cfinvoke>

@@ -7,7 +7,7 @@ replies one level deep. Needs: postId, postLink (the post's address) and allowCo
 									 <cftry>
 									 <!--- Get the comments and loop through them. --->
 									 <!--- Only approved comments (2026-10-22): comments waiting for approval were shown to everyone. --->
-									 <cfset comments = application.blog.getComments(postId = postId, publicOnly = true)>
+									 <cfset comments = application.blog.comments.getComments(postId = postId, publicOnly = true)>
 									 <cfsilent>
 									 <!--- Replies (2026-10-22, owner): one level deep, under the comment that started the thread, oldest first. The
 									 comments come newest first; a reply whose comment isn't shown is listed on its own. --->

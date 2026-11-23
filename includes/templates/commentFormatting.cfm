@@ -10,7 +10,7 @@ old TinyMCE comment plugin, removed as insecure, didn't do.
 If TinyMCE can't be loaded, the plain comment box stays, and Markdown typed in it still works. --->
 <cfsilent>
 <cfif not isDefined("kendoTheme") or not isDefined("darkTheme")>
-	<cfset commentTheme = application.blog.getTheme(themeAlias = trim(application.blog.getSelectedThemeAlias()))>
+	<cfset commentTheme = application.blog.themes.getTheme(themeAlias = trim(application.blog.themes.getSelectedThemeAlias()))>
 	<cfset kendoTheme = commentTheme[1]["KendoTheme"]>
 	<cfset darkTheme = commentTheme[1]["DarkTheme"]>
 </cfif>

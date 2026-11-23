@@ -319,7 +319,7 @@ a hero cover image, or one typed into a directive) gets the blog's scheme and ho
 								<cfset kendoPostText = kendoPostText & " " & getPost[1][kendoPostColumn]>
 							</cfif>
 						</cfloop>
-						<cfif application.blog.postNeedsFullKendoCore(kendoPostText)>
+						<cfif application.blog.posts.postNeedsFullKendoCore(kendoPostText)>
 							<cfset kendoJsFile = "kendo.ui.core.min">
 						</cfif>
 					</cfif>

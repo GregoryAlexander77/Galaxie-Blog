@@ -1,5 +1,5 @@
 	<!--- Get a list of emails for validation purposes --->
-	<cfset subscriberEmailList = application.blog.getSubscriberEmailList()>
+	<cfset subscriberEmailList = application.blog.comments.getSubscriberEmailList()>
 		
 	<script>
 		

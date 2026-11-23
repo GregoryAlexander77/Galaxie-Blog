@@ -539,7 +539,7 @@
 
 <!--- Live updates (2026-11-07): the grid reloads itself when a comment comes in or changes (assets/js/galaxiePulse.js), except
 while it has changes that aren't saved yet. Stops listening when the window closes. --->
-<cfset gridLiveUpdates = application.blog.getLiveUpdates()>
+<cfset gridLiveUpdates = application.blog.visitors.getLiveUpdates()>
 <cfif gridLiveUpdates.on>
 <script>
 	(function () {

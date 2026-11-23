@@ -1,18 +1,18 @@
 <!--- Add Pages to Collection - a quick-add multiselect opened from Configure Page Collections' "open Pages" link (window id 71), so the admin can pick pages for a Collection in one step instead of visiting the full Pages grid and opening each page's own editor one at a time. Additive only - see blog.cfc's addPagesToPageCollection, which never touches a Page's other Collection memberships (unlike setPageCollectionsForPost on the Page editor, which replaces a Page's whole membership list wholesale). --->
 <cfset pageCollectionId = val(URL.optArgs)>
-<cfset allCollections = application.blog.getAllPageCollections()>
+<cfset allCollections = application.blog.pageCollections.getAllPageCollections()>
 <cfset thisCollectionTitle = "this collection">
 <cfloop array="#allCollections#" index="c">
 	<cfif c.pageCollectionId eq pageCollectionId>
 		<cfset thisCollectionTitle = c.title>
 	</cfif>
 </cfloop>
-<cfset currentMembers = application.blog.getPageCollectionMembers(pageCollectionId)>
+<cfset currentMembers = application.blog.pageCollections.getPageCollectionMembers(pageCollectionId)>
 <cfset currentMemberIdList = "">
 <cfloop array="#currentMembers#" index="m">
 	<cfset currentMemberIdList = listAppend(currentMemberIdList, m.postId)>
 </cfloop>
-<cfset allPages = application.blog.getPagesForDropdown()>
+<cfset allPages = application.blog.pageCollections.getPagesForDropdown()>
 <cfset eligiblePages = []>
 <cfloop array="#allPages#" index="p">
 	<cfif not listFind(currentMemberIdList, p.postId)>

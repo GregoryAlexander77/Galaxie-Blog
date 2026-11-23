@@ -20,7 +20,7 @@ view, so the engine's phone settings apply as they would on a phone. In the admi
 <!--- The theme's fonts (2026-10-21, owner): the preview shows the scene in the header and body fonts of the theme the blog uses,
 as the site does (blogContentCss.cfm sets the same two variables there). --->
 <cftry>
-	<cfset previewTheme = application.blog.getTheme(themeAlias = application.blog.getSelectedThemeAlias())>
+	<cfset previewTheme = application.blog.themes.getTheme(themeAlias = application.blog.themes.getSelectedThemeAlias())>
 	<cfif arrayLen(previewTheme)>
 		<cfset previewRenderer = createObject("component", application.rendererComponentPath)>
 		<!--- Large headings in the theme's Text font, the text in its Menu font (owner, 2026-10-21). --->

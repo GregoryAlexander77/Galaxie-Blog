@@ -358,14 +358,14 @@
 		<cfif application.Udf.isLoggedIn()>
 			<cfif not len(pageTitle)>
 				<cfset response[ "errorMessage" ] = "Type the page's title first.">
-			<cfelseif len(application.blog.getPostTitle(pageTitle))>
+			<cfelseif len(application.blog.posts.getPostTitle(pageTitle))>
 				<cfset response[ "errorMessage" ] = "A post or page with that title already exists. Choose it from the list instead.">
 			<cfelse>
 				<cftry>
 					<!--- A new post is a draft (not released) until the owner releases it, so nobody sees an empty page. --->
-					<cfset response[ "postId" ] = application.blog.insertNewPost(
+					<cfset response[ "postId" ] = application.blog.posts.insertNewPost(
 						postType = "page",
-						author = application.blog.getUserIdByUserName(session.userName),
+						author = application.blog.users.getUserIdByUserName(session.userName),
 						title = pageTitle,
 						description = pageTitle)>
 					<cfset response[ "title" ] = pageTitle>

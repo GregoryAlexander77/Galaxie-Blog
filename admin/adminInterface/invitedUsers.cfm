@@ -15,7 +15,7 @@
 	<cfif structKeyExists(URL, "optArgs")>
 		
 		<!--- Get and extract user information. The optArgs should contain the user name. --->
-		<cfset userDetails = application.blog.getUser(URL.optArgs)>
+		<cfset userDetails = application.blog.users.getUser(URL.optArgs)>
 		<!---<cfdump var="#userDetails#">--->
 		<!--- Extract the details. The values may not be present when importing the blog from BlogCfc or the previous version of GalaxieBlog for the first time --->
 		<cfset userName = userDetails[1]["UserName"]>

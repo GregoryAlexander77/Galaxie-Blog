@@ -8,7 +8,7 @@ Other than setting the thisTemplate var, this logic is identical for most of the
 <!--- Reset our display content output var --->
 <cfset displayContentOutputData = false>
 <!--- This template drives the navigation menu and is a unordered HTML list. This template uses the getContentOutputData function to determine the content. It will display custom content that is in the database or use the default code below if no custom code exists  --->
-<cfinvoke component="#application.blog#" method="getContentOutputData" returnvariable="contentOutputData">
+<cfinvoke component="#application.blog.themes#" method="getContentOutputData" returnvariable="contentOutputData">
 	<cfinvokeargument name="contentTemplate" value="#thisTemplate#">
 	<cfinvokeargument name="isMobile" value="#session.isMobile#">
 	<cfif isDefined("URL.optArgs") and len(URL.optArgs)>
@@ -75,7 +75,7 @@ Other than setting the thisTemplate var, this logic is identical for most of the
 								<cfif structKeyExists(application.cfblogsFeed, "ownSeen")>
 									<cfloop collection="#ownNow#" item="feedLink">
 										<cfif not structKeyExists(application.cfblogsFeed.ownSeen, feedLink)>
-											<cfset application.blog.adminActivity({ "kind": "cfblogs", "postTitle": left(ownNow[feedLink], 200) }, true)>
+											<cfset application.blog.visitors.adminActivity({ "kind": "cfblogs", "postTitle": left(ownNow[feedLink], 200) }, true)>
 										</cfif>
 									</cfloop>
 									<cfset structAppend(application.cfblogsFeed.ownSeen, ownNow, true)>

@@ -62,7 +62,7 @@ component displayName="TwoStep" output="false" hint="Two-step sign-in for the ad
 			return true;
 		}
 		if (require eq "administrators") {
-			return listFindNoCase(application.blog.getUserBlogRoles(trim(arguments.userName), 'roleList'), "Administrator") gt 0;
+			return listFindNoCase(application.blog.users.getUserBlogRoles(trim(arguments.userName), 'roleList'), "Administrator") gt 0;
 		}
 		return false;
 	}
@@ -70,7 +70,7 @@ component displayName="TwoStep" output="false" hint="Two-step sign-in for the ad
 	public boolean function needsSetup(required string userName) output="false" hint="After a right password: required but not set up yet, so they're walked through it before the admin site opens. Never stops a sign-in if the check itself fails." {
 		try {
 			// A passkey counts as two-step sign-in (2026-11-19, step 9): no app needed as well.
-			local.setupUserId = val(application.blog.getUserIdByUserName(trim(arguments.userName)));
+			local.setupUserId = val(application.blog.users.getUserIdByUserName(trim(arguments.userName)));
 			return isRequired(arguments.userName) and not (isOn(local.setupUserId) or hasPasskeys(local.setupUserId));
 		} catch (any cfcatch) {
 			cflog(file="galaxieSignIn", type="error", text="Two-step required check failed: #cfcatch.message#");
@@ -289,7 +289,7 @@ component displayName="TwoStep" output="false" hint="Two-step sign-in for the ad
 
 	public boolean function needsCode(required string userName) output="false" hint="After a right password: whether this user also needs a code. Never stops a sign-in if the check itself fails." {
 		try {
-			local.userId = val(application.blog.getUserIdByUserName(trim(arguments.userName)));
+			local.userId = val(application.blog.users.getUserIdByUserName(trim(arguments.userName)));
 			// A browser they asked to remember skips the code (the password was still right).
 			return (isOn(local.userId) or hasPasskeys(local.userId)) and not isRememberedDevice(local.userId);
 		} catch (any cfcatch) {
@@ -303,7 +303,7 @@ component displayName="TwoStep" output="false" hint="Two-step sign-in for the ad
 		session.loggedin = false;
 		session.twoStepPending = {
 			userName: trim(arguments.userName),
-			userId: val(application.blog.getUserIdByUserName(trim(arguments.userName))),
+			userId: val(application.blog.users.getUserIdByUserName(trim(arguments.userName))),
 			method: arguments.method,
 			stage: arguments.setup ? "setup" : "code",
 			secret: arguments.setup ? newSecret() : "",
@@ -639,7 +639,7 @@ component displayName="TwoStep" output="false" hint="Two-step sign-in for the ad
 		if (not application.Udf.isLoggedIn() or not len(session.userName ?: "")) {
 			return 0;
 		}
-		return val(application.blog.getUserIdByUserName(session.userName));
+		return val(application.blog.users.getUserIdByUserName(session.userName));
 	}
 
 	private query function getRow(required numeric userId) output="false" {

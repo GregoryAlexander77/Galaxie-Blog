@@ -30,14 +30,14 @@ component displayName="SignIn" output="false" hint="Starts a signed-in administr
 		structDelete(session, "key");
 
 		session.userName = trim(arguments.userName);
-		session.userId = application.blog.getUserIdByUserName(session.userName);
+		session.userId = application.blog.users.getUserIdByUserName(session.userName);
 		// Galaxie's own flag: getAuthUser() can't be used, because it also returns a name when the web server signed the person in (cgi.remote_user).
 		session.loggedin = true;
 		session.signInMethod = arguments.method;
 		// The user's roles (role names), and the capabilities that come with them.
-		session.roles = application.blog.getUserBlogRoles(session.userName, 'roleList');
-		session.capabilityList = application.blog.getCapabilitiesByRole(session.roles, 'capabilityList');
-		session.capabilityIdList = application.blog.getCapabilitiesByRole(session.roles, 'capabilityIdList');
+		session.roles = application.blog.users.getUserBlogRoles(session.userName, 'roleList');
+		session.capabilityList = application.blog.users.getCapabilitiesByRole(session.roles, 'capabilityList');
+		session.capabilityIdList = application.blog.users.getCapabilitiesByRole(session.roles, 'capabilityIdList');
 		// Lets an administrator preview posts that are not released yet. The cfcookie tag doesn't take a dynamic path.
 		cookie.isAdmin = { value="true", path="#application.baseUrl#", expires=30 };
 	}

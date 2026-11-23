@@ -7,7 +7,7 @@
 		<cfset var result = { "success": false, "message": "Please sign in again." }>
 		<cfset var userId = 0>
 		<cfif cgi.request_method eq "POST" and application.Udf.isLoggedIn() and verifyCsrfToken(arguments.csrfToken)>
-			<cfset userId = val(application.blog.getUserIdByUserName(session.userName))>
+			<cfset userId = val(application.blog.users.getUserIdByUserName(session.userName))>
 			<cfif userId gt 0>
 				<cftry>
 					<cfset createObject("component", application.modelsComponentPath & ".NotificationSettings").init().save(userId, reReplace(left(arguments.onKeys, 500), "[^A-Za-z,]", "", "all"), session.capabilityList ?: "", session.roles ?: "")>
@@ -117,7 +117,7 @@
 		<!--- Secure this function. This will abort the page and set a 403 status code if the user is not logged in --->
 		<cfset secureFunction('EditUser')>
 			
-		<cfset Data = application.blog.getBlogRoles()>
+		<cfset Data = application.blog.users.getBlogRoles()>
 			
 		<!--- Return the data as a json object. --->
 		<cfinvoke component="#jsonArray#" method="convertHqlQuery2JsonStruct" returnvariable="jsonString">
@@ -226,7 +226,7 @@
 		<!--- Secure this function. This will abort the page and set a 403 status code if the user is not logged in --->
 		<cfset secureFunction('EditUser')>	
 			
-		<cfinvoke component="#application.blog#" method="getUsers" returnvariable="Data">
+		<cfinvoke component="#application.blog.users#" method="getUsers" returnvariable="Data">
 			<!--- Note: the following options are used on the open source jsGrid. The Kendo commercial grid has client side filtering and these are not used. --->			
 			<cfif arguments.userName neq ''>
 				<cfinvokeargument name="userName" value="#arguments.userName#"/>
@@ -291,7 +291,7 @@
 		</cfif>
 				
 		<!--- See if the email already exists before proceeding. --->
-		<cfinvoke component="#application.blog#" method="getUser" returnvariable="getUserEmail">
+		<cfinvoke component="#application.blog.users#" method="getUser" returnvariable="getUserEmail">
 			<cfinvokeargument name="email" value="#arguments.email#">
 		</cfinvoke>
 			
@@ -621,7 +621,7 @@
 					
 			<cfif not error>
 				<!--- Update the comment --->
-				<cfinvoke component="#application.blog#" method="saveUser">
+				<cfinvoke component="#application.blog.users#" method="saveUser">
 					<cfinvokeargument name="action" value="#arguments.action#">
 					<cfinvokeargument name="currentUser" value="#session.userName#">
 					<cfinvokeargument name="firstName" value="#arguments.firstName#">

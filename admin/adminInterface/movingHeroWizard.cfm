@@ -7,7 +7,7 @@ Scenes.cfc usePostHeroParallax, alias post-hero-{postId}), then the Hero window'
 assets/js/galaxieWizard.js, as the Site Wizard does. optArgs is the postId. --->
 <cfsilent>
 <cfset mhwPostId = val(URL.optArgs)>
-<cfset mhwPosts = application.blog.getPostByPostId(mhwPostId, true, true)>
+<cfset mhwPosts = application.blog.posts.getPostByPostId(mhwPostId, true, true)>
 <cfif arrayLen(mhwPosts)>
 	<cfset mhwPost = mhwPosts[1]>
 	<cfset mhwScenes = application.blog.getScenes()>
@@ -46,7 +46,7 @@ assets/js/galaxieWizard.js, as the Site Wizard does. optArgs is the postId. --->
 		<cfset mhwOtherName = mhwState.sceneId gt 0 ? (mhwScenes.getScene(mhwState.sceneId).name ?: mhwState.otherScene) : mhwState.otherScene>
 	</cfif>
 	<!--- The blog's fonts for the Font list and the preview, the same as the Hero text window. --->
-	<cfset mhwFonts = application.blog.getFont()>
+	<cfset mhwFonts = application.blog.themes.getFont()>
 	<cfset mhwFontCss = "">
 	<cfset mhwFontExt = application.serverSupportsWoff2 ? "woff2" : "woff">
 	<cfloop array="#mhwFonts#" index="mhwFont">

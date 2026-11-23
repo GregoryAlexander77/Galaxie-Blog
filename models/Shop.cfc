@@ -638,7 +638,7 @@ public boolean function confirmPaidOrder(required numeric shopOrderId, struct ch
 	try {
 		local.itemCount = 0;
 		for (item in items) {local.itemCount = local.itemCount + val(item.getQuantity());}
-		application.blog.adminActivity({ "kind": "order", "name": left(valueOrEmpty(order.getName()), 80), "count": local.itemCount,
+		application.blog.visitors.adminActivity({ "kind": "order", "name": left(valueOrEmpty(order.getName()), 80), "count": local.itemCount,
 			"total": application.payments.formatMoney(val(valueOrEmpty(order.getTotal())), valueOrEmpty(order.getCurrency())) });
 	} catch (any cfcatch) {}
 	// Paid: the member groups its products give (step 8).

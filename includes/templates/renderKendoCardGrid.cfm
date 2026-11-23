@@ -116,7 +116,7 @@
 	<cfset userLink = application.blog.makeUserLink(getPost[i]["FullName"])>
 		
 	<!--- Get the categories for this post. --->
-	<cfset getCategories = application.blog.getCategoriesByPostId(getPost[i]["PostId"])>
+	<cfset getCategories = application.blog.categories.getCategoriesByPostId(getPost[i]["PostId"])>
 	<!--- Get the top level category in the hiearchy --->
 	<cfif arrayLen(getCategories) and structKeyExists(getCategories[1], "Category")>
 		<cfset parentCategory = getCategories[1]["Category"]>

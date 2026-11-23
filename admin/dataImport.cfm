@@ -1,10 +1,10 @@
 <!--- Save the categories --->
-<cfinvoke component="#application.blog#" method="saveCategory" returnvariable="categoryId">
+<cfinvoke component="#application.blog.categories#" method="saveCategory" returnvariable="categoryId">
 	<cfinvokeargument name="category" value="Category">
 </cfinvoke>
 
 <!--- Invoke the insertNewPost function. This will return the new postId --->
-<cfinvoke component="#application.blog#" method="insertNewPost" returnvariable="postId">
+<cfinvoke component="#application.blog.posts#" method="insertNewPost" returnvariable="postId">
 	<cfinvokeargument name="author" value="1">
 	<cfinvokeargument name="title" value="Test import post">
 	<cfinvokeargument name="description" value="Test of the national broadcast system">
@@ -21,7 +21,7 @@
 </cfinvoke>
 		
 <!--- Save the post. This returns the mediaId --->
-<cfinvoke component="#application.blog#" method="savePost" returnvariable="postId">
+<cfinvoke component="#application.blog.posts#" method="savePost" returnvariable="postId">
 	<cfinvokeargument name="postId" value="#postId#">
 	<cfinvokeargument name="post" value="blah blah blah">
 	<cfinvokeargument name="mediaId" value="#mediaId#">

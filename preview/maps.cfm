@@ -11,7 +11,7 @@
 	
 <cfset azureMapsKey = application.azureMapsApiKey>
 <!--- Get the accent color of the selected theme. We will use this to color the map to match the theme. --->
-<cfset accentColor = application.blog.getPrimaryColorsByTheme(kendoTheme:trim(application.blog.getSelectedKendoTheme()),setting:'accentColor')>
+<cfset accentColor = application.blog.themes.getPrimaryColorsByTheme(kendoTheme:trim(application.blog.themes.getSelectedKendoTheme()),setting:'accentColor')>
 <!--- Manually set the zoom. These maps are quite small and need to zoom out a bit --->
 <cfset previewZoomLevel = 7>
 	
@@ -21,10 +21,10 @@
 <cfif len(URL.mapId) and isNumeric(URL.mapId)>
 	<cfif URL.mapType eq 'route'>
 		<!--- Get route data --->
-		<cfset Data = application.blog.getMapRoutesByMapId(URL.mapId)>
+		<cfset Data = application.blog.media.getMapRoutesByMapId(URL.mapId)>
 	<cfelse>
 		<!--- Get static map data --->
-		<cfset Data = application.blog.getMapByMapId(URL.mapId)>
+		<cfset Data = application.blog.media.getMapByMapId(URL.mapId)>
 	</cfif>
 	<!---<cfdump var="#Data#">--->
 	<cfset mapProvider = Data[1]['MapProvider']>
@@ -33,14 +33,14 @@
 <!--- Instantiate the Render.cfc. This will be used to create video and map thumbnails --->
 <cfobject component="#application.rendererComponentPath#" name="RendererObj">
 <!--- Get the selected theme --->
-<cfset kendoTheme = application.blog.getSelectedKendoTheme()>
+<cfset kendoTheme = application.blog.themes.getSelectedKendoTheme()>
 			
 </cfsilent>
 <cfif mapProvider eq 'Azure Maps'>
 	<cfif URL.mapType eq 'route'>
 		<cfsilent>
 			<!--- Get route data --->
-			<cfset Data = application.blog.getMapRoutesByMapId(#URL.mapId#)>
+			<cfset Data = application.blog.media.getMapRoutesByMapId(#URL.mapId#)>
 			<!---<cfdump var="#Data#">---> 
 
 			<!--- Create a list of waypoints. We need this list to populate the datasource  --->
@@ -193,7 +193,7 @@
 		<cfsilent>
 			<cfparam name="URL.mapId" default="22">
 
-			<cfset getMap = application.blog.getMapByMapId(URL.mapId)>
+			<cfset getMap = application.blog.media.getMapByMapId(URL.mapId)>
 
 			<!--- Set the vars. --->
 			<cfset mapId = getMap[1]["MapId"]>

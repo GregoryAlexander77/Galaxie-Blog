@@ -56,8 +56,8 @@ remote void function dumpPostHero(required numeric postId) output="yes" {
 	writeOutput("HeroCoverImageUrl: [#post.getHeroCoverImageUrl()#]<br>");
 	// Also call the real getPost() path, isolating whether the problem is inside that function vs.
 	// somewhere downstream of it (renderMediaPreview/postDetail.cfm).
-	var viaGetPost = application.blog.getPost(postIdList=arguments.postId, showPendingPosts=true, showRemovedPosts=true);
-	writeOutput("<br>--- Via application.blog.getPost(postIdList=#arguments.postId#) ---<br>");
+	var viaGetPost = application.blog.posts.getPost(postIdList=arguments.postId, showPendingPosts=true, showRemovedPosts=true);
+	writeOutput("<br>--- Via application.blog.posts.getPost(postIdList=#arguments.postId#) ---<br>");
 	writeOutput("arrayLen: [#arrayLen(viaGetPost)#]<br>");
 	if (arrayLen(viaGetPost)) {
 		writeOutput("HeroGradient: [#viaGetPost[1]['HeroGradient']#]<br>");
@@ -81,7 +81,7 @@ remote void function dumpPostHero(required numeric postId) output="yes" {
 // user expects to see highlighted actually has the flag set, without guessing a postId first.
 remote void function dumpPromotedPosts() output="yes" {
 	requireEditSiteAccess();
-	var getPromoted = application.blog.getPost(showPromoteAtTopOfQuery=true, params={maxEntries: 500, startRow: 1});
+	var getPromoted = application.blog.posts.getPost(showPromoteAtTopOfQuery=true, params={maxEntries: 500, startRow: 1});
 	writeOutput("arrayLen: [#arrayLen(getPromoted)#]<br><br>");
 	for (i = 1; i <= arrayLen(getPromoted); i++) {
 		var hasPromotedKey = structKeyExists(getPromoted[i], "Promoted");
@@ -113,7 +113,7 @@ remote void function setPostPromoted(required numeric postId, required boolean p
 // empty without needing to go through the admin upload UI.
 remote void function clearHeroCoverImage(required numeric postId) output="yes" {
 	requireEditSiteAccess();
-	application.blog.savePostHeroCoverImage(postId=arguments.postId, heroCoverImageUrl="");
+	application.blog.posts.savePostHeroCoverImage(postId=arguments.postId, heroCoverImageUrl="");
 	writeOutput("postId=#arguments.postId# HeroCoverImageUrl cleared");
 }
 
@@ -123,14 +123,14 @@ remote void function clearHeroCoverImage(required numeric postId) output="yes" {
 // Image.cfc's generateHeroArt()/generateAnimationDefault().
 remote void function testComplementaryColors() output="yes" {
 	requireEditSiteAccess();
-	var kendoTheme = application.blog.getSelectedKendoTheme();
-	var accentColor = application.blog.getPrimaryColorsByTheme(kendoTheme=kendoTheme, setting="accentColor");
-	var complement = application.blog.getComplementaryColor(accentColor);
-	var rotated = application.blog.getRotatedThemeColors(kendoTheme=kendoTheme, count=8);
+	var kendoTheme = application.blog.themes.getSelectedKendoTheme();
+	var accentColor = application.blog.themes.getPrimaryColorsByTheme(kendoTheme=kendoTheme, setting="accentColor");
+	var complement = application.blog.themes.getComplementaryColor(accentColor);
+	var rotated = application.blog.themes.getRotatedThemeColors(kendoTheme=kendoTheme, count=8);
 	writeOutput("kendoTheme: [#kendoTheme#]<br>");
 	writeOutput("accentColor: [###accentColor#]<br>");
 	writeOutput("complement of accentColor: [###complement#]<br>");
-	writeOutput("complement of complement (should round-trip back to accentColor): [###application.blog.getComplementaryColor(complement)#]<br>");
+	writeOutput("complement of complement (should round-trip back to accentColor): [###application.blog.themes.getComplementaryColor(complement)#]<br>");
 	writeOutput("<br>");
 	writeOutput("getRotatedThemeColors(count=8):<br>");
 	for (i = 1; i <= arrayLen(rotated); i++) {
@@ -533,7 +533,7 @@ remote string function verifyPaginationCoverage(
 	fullParams = duplicate(baseParams);
 	fullParams.maxEntries = 99999;
 	fullParams.startRow = 1;
-	fullList = application.blog.getPost(
+	fullList = application.blog.posts.getPost(
 		params = fullParams,
 		showPages = arguments.showPages,
 		showBlogPosts = arguments.showBlogPosts,
@@ -561,7 +561,7 @@ remote string function verifyPaginationCoverage(
 		}
 		pageParams.startRow = startRow;
 		pageParams.maxEntries = thisMax;
-		pageResults = application.blog.getPost(
+		pageResults = application.blog.posts.getPost(
 			params = pageParams,
 			showPages = arguments.showPages,
 			showBlogPosts = arguments.showBlogPosts,
@@ -875,7 +875,7 @@ remote void function importPostsFromRss(string feedUrl="https://www.gregoryalexa
 				// Find-or-create each category, collect the resulting ids
 				categoryIdList = "";
 				for (oneCategoryName in oneItem.categories) {
-					oneCategoryId = application.blog.saveCategory(category=oneCategoryName);
+					oneCategoryId = application.blog.categories.saveCategory(category=oneCategoryName);
 					categoryIdList = listAppend(categoryIdList, oneCategoryId);
 				}
 
@@ -899,7 +899,7 @@ remote void function importPostsFromRss(string feedUrl="https://www.gregoryalexa
 				cleanPubDate = reReplace(cleanPubDate, "\s(GMT|UTC)$", "");
 				postDateTime = parseDateTime(cleanPubDate);
 
-				newPostId = application.blog.insertNewPost(
+				newPostId = application.blog.posts.insertNewPost(
 					postType = "blogPost",
 					author = 1,
 					title = oneItem.title,
@@ -939,7 +939,7 @@ remote void function importPostsFromRss(string feedUrl="https://www.gregoryalexa
 						} catch (any cfcatch) {
 							// Thumbnail generation failed - proceed with the full-size enclosure only.
 						}
-						newMediaId = application.blog.insertMediaRecord(
+						newMediaId = application.blog.media.insertMediaRecord(
 							mediaPath = localEnclosurePath,
 							mediaUrl = application.baseUrl & "/enclosures/" & imageFileName,
 							mediaThumbnailUrl = thumbnailUrl,
@@ -955,7 +955,7 @@ remote void function importPostsFromRss(string feedUrl="https://www.gregoryalexa
 				// Now save the rest: full body, categories, and the mediaId if one was set up above.
 				// datePosted/timePosted must be passed again here too - savePost() defaults to blogNow() when
 				// they're omitted, which would silently overwrite the real historical date insertNewPost() just set.
-				application.blog.savePost(
+				application.blog.posts.savePost(
 					postId = newPostId,
 					author = 1,
 					title = oneItem.title,
@@ -984,7 +984,7 @@ remote void function importPostsFromRss(string feedUrl="https://www.gregoryalexa
 		writeOutput("#oneLine#<br>");
 	}
 	writeOutput("<hr>");
-	writeOutput("Total blog post count now: #application.blog.getBlogPostCount()#");
+	writeOutput("Total blog post count now: #application.blog.posts.getBlogPostCount()#");
 }
 
 // *************************************************************************************************************
@@ -1018,7 +1018,7 @@ remote void function importDocsContent(boolean confirm="false") output="yes" {
 	var cur = "";
 
 	// Collections
-	for (existing in application.blog.getAllPageCollections()) {
+	for (existing in application.blog.pageCollections.getAllPageCollections()) {
 		if (len(existing["collectionAlias"])) {
 			aliasToId[existing["collectionAlias"]] = existing["pageCollectionId"];
 		}
@@ -1029,7 +1029,7 @@ remote void function importDocsContent(boolean confirm="false") output="yes" {
 		} else {
 			arrayAppend(log, "create collection: " & col.alias);
 			if (arguments.confirm) {
-				newId = application.blog.savePageCollection(title = col.title, description = col.description);
+				newId = application.blog.pageCollections.savePageCollection(title = col.title, description = col.description);
 				pcObj = entityLoadByPK("PageCollection", newId);
 				pcObj.setCollectionAlias(col.alias);
 				entitySave(pcObj);
@@ -1052,14 +1052,14 @@ remote void function importDocsContent(boolean confirm="false") output="yes" {
 			if (arguments.confirm and structKeyExists(aliasToId, col.alias)) {
 				if (postId eq 0) {
 					// insertNewPost returns the id of any existing post with the same title, which would overwrite a live blog post (this happened with "Promoting a Post"). Create under the unique docs alias instead; savePost below sets the real title.
-					postId = application.blog.insertNewPost(postType = "page", author = 1, title = page.postAlias, description = page.description);
+					postId = application.blog.posts.insertNewPost(postType = "page", author = 1, title = page.postAlias, description = page.description);
 					// insertNewPost builds the alias from the title. Set the docs alias (docs- prefixed) so it can't collide with an existing post that has the same title-based alias.
 					newPostObj = entityLoadByPK("Post", postId);
 					newPostObj.setPostAlias(page.postAlias);
 					entitySave(newPostObj);
 					ormFlush();
 				}
-				application.blog.savePost(
+				application.blog.posts.savePost(
 					postId = postId,
 					author = 1,
 					postType = "page",
@@ -1070,7 +1070,7 @@ remote void function importDocsContent(boolean confirm="false") output="yes" {
 					emailSubscriber = false,
 					pageCollectionIdList = aliasToId[col.alias]
 				);
-				application.blog.setPageCollectionsForPost(postId = postId, pageCollectionIdList = aliasToId[col.alias]);
+				application.blog.pageCollections.setPageCollectionsForPost(postId = postId, pageCollectionIdList = aliasToId[col.alias]);
 			}
 		}
 	}
@@ -1081,10 +1081,10 @@ remote void function importDocsContent(boolean confirm="false") output="yes" {
 			arrayAppend(ids, aliasToId[col]);
 		}
 	}
-	cur = application.blog.getHomepageSettings();
+	cur = application.blog.pageCollections.getHomepageSettings();
 	arrayAppend(log, "homepage collections: " & arrayToList(ids));
 	if (arguments.confirm) {
-		application.blog.saveHomepageSettings(
+		application.blog.pageCollections.saveHomepageSettings(
 			showPages = cur.showPages,
 			pageIdList = cur.pageIdList,
 			showCollections = docs.homepageShowCollections,
@@ -1397,9 +1397,9 @@ remote void function inspectContentOutput(string contentTemplate="compositeFoote
 	var templates = queryExecute("SELECT ContentTemplateId, ContentTemplateName, Active FROM ContentTemplate WHERE ContentTemplateName = :n", { n: arguments.contentTemplate }, ds);
 	var links = queryExecute("SELECT PageRef, ContentTemplateRef FROM PageContentTemplate WHERE ContentTemplateRef IN (SELECT ContentTemplateId FROM ContentTemplate WHERE ContentTemplateName = :n)", { n: arguments.contentTemplate }, ds);
 	var outputs = queryExecute("SELECT ContentOutputId, ContentTemplateRef, PageRef, ThemeRef, Active, [Date], LEN(ContentOutput) AS DesktopLength, LEN(ContentOutputMobile) AS MobileLength, SUBSTRING(ContentOutput, 1, 120) AS DesktopStart FROM ContentOutput WHERE ContentTemplateRef IN (SELECT ContentTemplateId FROM ContentTemplate WHERE ContentTemplateName = :n) ORDER BY ContentOutputId", { n: arguments.contentTemplate }, ds);
-	var viaOrm = application.blog.getContentOutputByContentTemplate(pageId=2, contentTemplate=arguments.contentTemplate);
-	var desktop = application.blog.getContentOutputData(contentTemplate=arguments.contentTemplate, isMobile=false);
-	var mobile = application.blog.getContentOutputData(contentTemplate=arguments.contentTemplate, isMobile=true);
+	var viaOrm = application.blog.themes.getContentOutputByContentTemplate(pageId=2, contentTemplate=arguments.contentTemplate);
+	var desktop = application.blog.themes.getContentOutputData(contentTemplate=arguments.contentTemplate, isMobile=false);
+	var mobile = application.blog.themes.getContentOutputData(contentTemplate=arguments.contentTemplate, isMobile=true);
 	var i = "";
 	writeOutput("<h2>" & encodeForHtml(arguments.contentTemplate) & "</h2>");
 	writeOutput("<p><b>ContentTemplate rows:</b> ");
@@ -1633,7 +1633,7 @@ remote void function exportDocsContent(boolean view="false") output="yes" {
 		]);
 	}
 
-	settings = application.blog.getHomepageSettings();
+	settings = application.blog.pageCollections.getHomepageSettings();
 	for (collectionId in listToArray(settings.collectionIdList)) {
 		if (structKeyExists(aliasById, collectionId)) { arrayAppend(homepageAliases, aliasById[collectionId]); }
 	}
@@ -1828,12 +1828,12 @@ remote void function applyDocsEdits(boolean confirm="false") output="yes" {
 		if (arguments.confirm) {
 			// The same steps as importDocsContent: create it under its unique alias (insertNewPost returns the id of any
 			// existing post with the same title, which would overwrite it), set the alias, then save the real content.
-			newPostId = application.blog.insertNewPost(postType = "page", author = 1, title = newPage.POSTALIAS, description = newPage.DESCRIPTION);
+			newPostId = application.blog.posts.insertNewPost(postType = "page", author = 1, title = newPage.POSTALIAS, description = newPage.DESCRIPTION);
 			newPostObj = entityLoadByPK("Post", newPostId);
 			newPostObj.setPostAlias(newPage.POSTALIAS);
 			entitySave(newPostObj);
 			ormFlush();
-			application.blog.savePost(
+			application.blog.posts.savePost(
 				postId = newPostId,
 				author = 1,
 				postType = "page",
@@ -1844,7 +1844,7 @@ remote void function applyDocsEdits(boolean confirm="false") output="yes" {
 				emailSubscriber = false,
 				pageCollectionIdList = collectionList[1].getPageCollectionId()
 			);
-			application.blog.setPageCollectionsForPost(postId = newPostId, pageCollectionIdList = collectionList[1].getPageCollectionId());
+			application.blog.pageCollections.setPageCollectionsForPost(postId = newPostId, pageCollectionIdList = collectionList[1].getPageCollectionId());
 		}
 		created = created + 1;
 	}

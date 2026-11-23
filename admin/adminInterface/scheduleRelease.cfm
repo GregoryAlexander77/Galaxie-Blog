@@ -1,7 +1,7 @@
 <!--- Schedule Release window, opened from the "Schedule Release" button in the post editor's Misc section (createAdminInterfaceWindow(69, postId)). Manages the same automatic future-post mechanism savePost() already creates when Date Posted is set to a future date (see blog.cfc, the "Handle future posts" block in savePost(), and releaseFuturePosts()); this window just gives it a dedicated, visible place instead of only working as a side effect of changing Date Posted. --->
 <cfset postId = URL.optArgs>
-<cfset getPost = application.blog.getPostByPostId(postId, true, true)>
-<cfset scheduleInfo = application.blog.getScheduledReleaseInfo(postId)>
+<cfset getPost = application.blog.posts.getPostByPostId(postId, true, true)>
+<cfset scheduleInfo = application.blog.posts.getScheduledReleaseInfo(postId)>
 <cfset alreadyReleased = arrayLen(getPost) and getPost[1]["Released"]>
 
 <script>

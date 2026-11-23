@@ -19,7 +19,7 @@ Other than setting the thisTemplate var, this logic is identical for most of the
 <!--- Reset our display content output var --->
 <cfset displayContentOutputData = false>
 <!--- This template drives the navigation menu and is a unordered HTML list. This template uses the getContentOutputData function to determine the content. It will display custom content that is in the database or use the default code below if no custom code exists  --->
-<cfinvoke component="#application.blog#" method="getContentOutputData" returnvariable="contentOutputData">
+<cfinvoke component="#application.blog.themes#" method="getContentOutputData" returnvariable="contentOutputData">
 	<cfinvokeargument name="contentTemplate" value="#thisTemplate#">
 	<cfinvokeargument name="isMobile" value="#session.isMobile#">
 	<cfif isDefined("URL.optArgs") and len(URL.optArgs)>
@@ -33,7 +33,7 @@ Other than setting the thisTemplate var, this logic is identical for most of the
 <!--- ********* End content template logic *********--->
 
 <!--- get the last 5 years by default. If you want all months/years, remove the param --->
-<cfset getMonthlyArchives = application.blog.getArchives(archiveYears=5)>
+<cfset getMonthlyArchives = application.blog.posts.getArchives(archiveYears=5)>
 
 </cfsilent>
 <cfif displayContentOutputData>

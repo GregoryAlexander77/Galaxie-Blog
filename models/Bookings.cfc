@@ -836,7 +836,7 @@ private void function tellAdmins(required any entity, required struct bookingTyp
 	try {
 		when = valueOrEmpty(arguments.entity.getStartLocal());
 		if (isDate(when)) {when = dateFormat(when, "mmm d") & ", " & timeFormat(when, "h:mm tt");}
-		application.blog.adminActivity({ "kind": "booking", "name": left(valueOrEmpty(arguments.entity.getName()), 80),
+		application.blog.visitors.adminActivity({ "kind": "booking", "name": left(valueOrEmpty(arguments.entity.getName()), 80),
 			"what": left(arguments.bookingType.name ?: "", 120), "when": when, "pending": arguments.entity.getStatus() eq "pending" });
 	} catch (any cfcatch) {}
 }

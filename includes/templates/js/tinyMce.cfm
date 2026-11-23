@@ -76,14 +76,14 @@
 	<cfobject component="#application.rendererComponentPath#" name="RendererObj">
 		
 	<!--- Get all of the fonts that are used for this theme and include all of the web safe fonts --->
-	<cfinvoke component="#application.blog#" method="getThemeFonts" returnvariable="getThemeAndWebSafeFonts">
+	<cfinvoke component="#application.blog.themes#" method="getThemeFonts" returnvariable="getThemeAndWebSafeFonts">
 		<cfinvokeargument name="themeId" value="#themeId#">
 		<cfinvokeargument name="selfHosted" value="1">
 		<cfinvokeargument name="includeWebSafeFonts" value="1">
 	</cfinvoke>
 			
 	<!--- Just get the self hosted fonts. --->
-	<cfinvoke component="#application.blog#" method="getThemeFonts" returnvariable="getSelfHostedFonts">
+	<cfinvoke component="#application.blog.themes#" method="getThemeFonts" returnvariable="getSelfHostedFonts">
 		<cfinvokeargument name="themeId" value="#themeId#">
 		<cfinvokeargument name="selfHosted" value="1">
 		<cfinvokeargument name="includeWebSafeFonts" value="0">

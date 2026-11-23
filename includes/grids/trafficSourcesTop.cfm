@@ -7,7 +7,7 @@ createAdminInterfaceWindow(117, days); days is 7, 30, 90 or 0 (everything in the
 <cfset trafficUrl = application.baseUrl & "/api/Visitors.cfc?method=getTrafficSources&csrfToken=" & csrfToken>
 <!--- The theme's primary color, as the admin home's Where they came from card draws it. --->
 <cftry>
-	<cfset trafficAccent = application.blog.getPrimaryColorsByTheme(kendoTheme: kendoTheme, setting: "accentColor")>
+	<cfset trafficAccent = application.blog.themes.getPrimaryColorsByTheme(kendoTheme: kendoTheme, setting: "accentColor")>
 	<cfcatch type="any"><cfset trafficAccent = ""></cfcatch>
 </cftry>
 <cfif not reFindNoCase("^##?[0-9a-f]{3,8}$|^rgba?\(", trim(trafficAccent))><cfset trafficAccent = "##0969da"></cfif>

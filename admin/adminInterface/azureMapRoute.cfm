@@ -1,7 +1,7 @@
 	<!---<cfdump var="#URL#">--->
 	<cfset azureMapsKey = application.azureMapsApiKey>
 	<!--- Get the accent color of the selected theme. We will use this to color the map to match the theme. --->
-	<cfset accentColor = application.blog.getPrimaryColorsByTheme(kendoTheme:'default',setting:'accentColor')>
+	<cfset accentColor = application.blog.themes.getPrimaryColorsByTheme(kendoTheme:'default',setting:'accentColor')>
 	<!--- Instantiate the Render.cfc. This will be used to build the HTML for the image if the MediaUrl is present in the database. --->
 	<cfobject component="#application.rendererComponentPath#" name="RendererObj">
 	<!--- Same Page-Collection-vs-Post switch as enclosureImageEditor.cfm - see its comment. --->
@@ -12,10 +12,10 @@
 	<cfif isSceneMap>
 		<cfset getPost = [{ "EnclosureMapId": val(URL.optArgs) gt 0 ? val(URL.optArgs) : "" }]>
 	<cfelseif isPageCollectionEnclosure>
-		<cfset getPost = application.blog.getPageCollectionByPageCollectionId(URL.optArgs)>
+		<cfset getPost = application.blog.pageCollections.getPageCollectionByPageCollectionId(URL.optArgs)>
 	<cfelse>
 		<!--- Get the post ( getPostByPostId(postId, showPendingPosts, showRemovedPosts) ) --->
-		<cfset getPost = application.blog.getPostByPostId(URL.optArgs,true,true)>
+		<cfset getPost = application.blog.posts.getPostByPostId(URL.optArgs,true,true)>
 	</cfif>
 	<!---<cfdump var="#getPost#">--->
 		
@@ -27,7 +27,7 @@
 	<cfset enclosureMapId = getPost[1]["EnclosureMapId"]>
 	<cfset mapRouteId = 0>
 	<cfif len(enclosureMapId)>
-		<cfset Data = application.blog.getMapRoutesByMapId(enclosureMapId)>
+		<cfset Data = application.blog.media.getMapRoutesByMapId(enclosureMapId)>
 		<!--- A static map is also an EnclosureMapId but has no route rows yet - eg. turning a static map into a route.
 		Data[1] then doesn't exist ("Key [1] doesn't exist"), so only read it when there is a route; otherwise this
 		starts a new route (mapRouteId 0), same as a post with no map at all. --->

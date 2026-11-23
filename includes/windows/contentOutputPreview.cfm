@@ -8,9 +8,9 @@
 <cfset debug = 0>
 
 <!--- Get the current theme --->
-<cfset selectedThemeAlias= trim(application.blog.getSelectedThemeAlias())>
+<cfset selectedThemeAlias= trim(application.blog.themes.getSelectedThemeAlias())>
 <!--- Get the Theme data for this theme. --->
-<cfset getTheme = application.blog.getTheme(themeAlias=selectedThemeAlias)>
+<cfset getTheme = application.blog.themes.getTheme(themeAlias=selectedThemeAlias)>
 <!--- Get the Kendo theme. --->
 <cfset kendoTheme = getTheme[1]["KendoTheme"]>
 <!--- Also set the selectedTheme var for the menu. This should always be false here --->

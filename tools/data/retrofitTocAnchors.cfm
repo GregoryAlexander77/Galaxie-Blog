@@ -209,7 +209,7 @@
 				<tr>
 					<td>
 						###candidate['PostId']#: <strong>#candidate['Title']#</strong><br/>
-						<a href="#application.blog.getPostUrlByPostId(candidate['PostId'])#" target="_blank" rel="noopener noreferrer">view post</a>
+						<a href="#application.blog.posts.getPostUrlByPostId(candidate['PostId'])#" target="_blank" rel="noopener noreferrer">view post</a>
 					</td>
 					<td>
 						<cfif arrayLen(rewriteResult.changes) eq 0>

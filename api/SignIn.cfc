@@ -14,7 +14,7 @@
 
 		<!--- Verify the csrf token before attempting to authenticate. This was previously declared as a
 			required argument but never actually checked, which meant a forged cross-site request could
-			reach application.blog.authenticate() without ever having loaded the login form and obtained a
+			reach application.blog.users.authenticate() without ever having loaded the login form and obtained a
 			valid, session-bound token. The adminInterface.cfm window already generates this token via
 			csrfGenerateToken("admin", false) before the login form is rendered, so a legitimate login
 			always has one to send. --->
@@ -24,7 +24,7 @@
 		</cfif>
 
 		<!--- The IP address and browser go to the Admin Log, as they do from the sign-in page (2026-11-13). --->
-		<cfif application.blog.authenticate(left(trim(form.username),50),left(trim(form.password),50), cgi.remote_addr, cgi.http_user_agent)>
+		<cfif application.blog.users.authenticate(left(trim(form.username),50),left(trim(form.password),50), cgi.remote_addr, cgi.http_user_agent)>
 			<!--- The session values, a new session id and the isAdmin cookie (2026-11-13): SignIn.cfc, the same code the
 				sign-in page in Application.cfc uses, so the two can't drift apart again. The page that opened this window asks
 				for its new security token afterwards (getAdminCsrfToken, galaxieSignedBackIn in blogJsContent.cfm). --->
@@ -92,7 +92,7 @@
 		<cfargument name="csrfToken" required="false" default="">
 		<cfset var result = { "success": false }>
 		<cfif application.Udf.isLoggedIn() and verifyCsrfToken(arguments.csrfToken)>
-			<cfset result = twoStepObj().getStatus(val(application.blog.getUserIdByUserName(session.userName)), session.userName)>
+			<cfset result = twoStepObj().getStatus(val(application.blog.users.getUserIdByUserName(session.userName)), session.userName)>
 			<cfset result["success"] = true>
 		</cfif>
 		<cfif application.serverProduct eq 'Lucee'><cfreturn result><cfelse><cfreturn serializeJSON(result)></cfif>
@@ -177,7 +177,7 @@
 		<cfargument name="csrfToken" required="false" default="">
 		<cfset var result = { "success": false, "message": "Please sign in again." }>
 		<cfif cgi.request_method eq "POST" and application.Udf.isLoggedIn() and verifyCsrfToken(arguments.csrfToken)>
-			<cfset local.userId = val(application.blog.getUserIdByUserName(session.userName))>
+			<cfset local.userId = val(application.blog.users.getUserIdByUserName(session.userName))>
 			<cfif local.userId gt 0>
 				<cftry>
 					<cfset result = { "success": true, "options": twoStepObj().passkeyService().registrationOptions("user", local.userId, session.userName, session.userName) }>
@@ -194,7 +194,7 @@
 		<cfargument name="credential" type="string" required="false" default="{}">
 		<cfset var result = { "success": false, "message": "Please sign in again." }>
 		<cfif cgi.request_method eq "POST" and application.Udf.isLoggedIn() and verifyCsrfToken(arguments.csrfToken) and isJSON(arguments.credential) and isStruct(deserializeJSON(arguments.credential))>
-			<cfset local.userId = val(application.blog.getUserIdByUserName(session.userName))>
+			<cfset local.userId = val(application.blog.users.getUserIdByUserName(session.userName))>
 			<cfif local.userId gt 0>
 				<cfset local.saved = twoStepObj().passkeyService().register("user", local.userId, deserializeJSON(arguments.credential), twoStepObj().passkeyService().nameFromUserAgent(cgi.http_user_agent))>
 				<cfset result = { "success": local.saved.success, "message": local.saved.message }>
@@ -209,7 +209,7 @@
 		<cfargument name="passkeyId" required="false" default="0">
 		<cfset var result = { "success": false, "message": "Please sign in again." }>
 		<cfif cgi.request_method eq "POST" and application.Udf.isLoggedIn() and verifyCsrfToken(arguments.csrfToken) and isNumeric(arguments.passkeyId)>
-			<cfset local.userId = val(application.blog.getUserIdByUserName(session.userName))>
+			<cfset local.userId = val(application.blog.users.getUserIdByUserName(session.userName))>
 			<cfif local.userId gt 0>
 				<cfset result = { "success": twoStepObj().passkeyService().remove("user", local.userId, val(arguments.passkeyId)), "message": "" }>
 				<cflog file="galaxieSignIn" type="information" text="#session.userName# removed a passkey.">

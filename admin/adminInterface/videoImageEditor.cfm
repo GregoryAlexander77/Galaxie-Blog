@@ -1,7 +1,7 @@
 	<!--- Instantiate the Render.cfc. This will be used to build the HTML for the image if the MediaUrl is present in the database. --->
 	<cfobject component="#application.rendererComponentPath#" name="RendererObj">
 	<!--- Get the post ( getPostByPostId(postId, showPendingPosts, showRemovedPosts) )--->
-	<cfset getPost = application.blog.getPostByPostId(URL.optArgs,true,true)>
+	<cfset getPost = application.blog.posts.getPostByPostId(URL.optArgs,true,true)>
 	<!---<cfdump var="#getPost#">--->
 		
 	<!--- Get the current video cover URL --->

@@ -13,7 +13,7 @@
 	<cfset eventDetails = application.events.getEvent(url.postId)>
 	<cfcatch type="any"><cfset eventDetails = {}></cfcatch>
 </cftry>
-<cfset eventPost = structIsEmpty(eventDetails) ? [] : application.blog.getPostByPostId(url.postId)>
+<cfset eventPost = structIsEmpty(eventDetails) ? [] : application.blog.posts.getPostByPostId(url.postId)>
 <cfif structIsEmpty(eventDetails) or not isArray(eventPost) or not arrayLen(eventPost)>
 	<cfheader statuscode="404">
 	<cfcontent reset="true"><cfabort>

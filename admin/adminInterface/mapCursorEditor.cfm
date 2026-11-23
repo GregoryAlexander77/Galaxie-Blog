@@ -2,13 +2,13 @@
 	<cfobject component="#application.rendererComponentPath#" name="RendererObj">
 	
 	<!--- Get the post ( getPostByPostId(postId, showPendingPosts, showRemovedPosts) ) --->
-	<cfset getPost = application.blog.getPostByPostId(URL.optArgs, true, true)>
+	<cfset getPost = application.blog.posts.getPostByPostId(URL.optArgs, true, true)>
 	<!---<cfdump var="#getPost#">--->
 	<!--- Get the mapId if present. --->
 	<cfset mapId = getPost[1]["EnclosureMapId"]>
 	<cfif len(mapId)>
 		<!--- Get the map --->
-		<cfset getMap = application.blog.getMapByMapId(mapId)>
+		<cfset getMap = application.blog.media.getMapByMapId(mapId)>
 		<!--- Get the current video cover URL --->
 		<cfif len(getMap[1]["CustomMarkerUrl"])>
 			<cfset imageUrl = getMap[1]["CustomMarkerUrl"]>

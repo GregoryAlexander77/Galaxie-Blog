@@ -1,9 +1,9 @@
 <!--- Configure Homepage window - a stand-alone, narrow icon/window rather than a Blog Options panel (see doc/pageCollectionsDesign for the design). Shows the current homepage state in plain language, plus three INDEPENDENT, additive toggles, stacked in a fixed order when live: Featured Pages, then Featured Collections, then recent Blog Posts. EXCEPTION: Pages on with exactly one page selected makes that Page's own full content the entire homepage instead of a card - see index.cfm's pageTypeId 9 vs 24 split. --->
-<cfset homepageSettings = application.blog.getHomepageSettings()>
-<cfset allPages = application.blog.getPagesForDropdown()>
-<cfset eligibleCollections = application.blog.getEligiblePageCollectionsForHomepage()>
+<cfset homepageSettings = application.blog.pageCollections.getHomepageSettings()>
+<cfset allPages = application.blog.pageCollections.getPagesForDropdown()>
+<cfset eligibleCollections = application.blog.pageCollections.getEligiblePageCollectionsForHomepage()>
 <!--- A button that would open an empty list opens the window to add one instead (owner, 10-16). --->
-<cfset homepageCollectionCount = arrayLen(application.blog.getAllPageCollections())>
+<cfset homepageCollectionCount = arrayLen(application.blog.pageCollections.getAllPageCollections())>
 <!--- Opened from the "Released" message (2026-11-11, owner 11-08: Yes opened this window and nothing said where the page goes):
 a page's id comes checked under Featured Pages with the page picked, and "blogPosts" comes with Blog Posts checked, ready to Save.
 Only the form starts that way; the summary at the top still says what the homepage shows now. --->

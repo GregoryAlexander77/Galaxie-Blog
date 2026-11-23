@@ -11,9 +11,9 @@
 		<cfset tagAlias = "">
 	</cfif>
 	<!--- Get a list of tag names and aliases for validation purposes --->
-	<cfset tagList = application.blog.getTagList('tagList')>
+	<cfset tagList = application.blog.tags.getTagList('tagList')>
 	<!--- And get a list of the aliases --->
-	<cfset tagAliasList = application.blog.getTagList('tagAliasList')>
+	<cfset tagAliasList = application.blog.tags.getTagList('tagAliasList')>
 		
 	<script>
 		

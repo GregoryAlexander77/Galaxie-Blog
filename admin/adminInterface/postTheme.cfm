@@ -2,11 +2,11 @@
 	<cfobject component="#application.rendererComponentPath#" name="RendererObj">
 	
 	<!--- Get the post ( getPostByPostId(postId, showPendingPosts, showRemovedPosts) ). --->
-	<cfset getPost = application.blog.getPostByPostId(URL.optArgs,true,true)>
+	<cfset getPost = application.blog.posts.getPostByPostId(URL.optArgs,true,true)>
 	<!--- Get the current theme --->
 	<cfset postThemeId = getPost[1]["ThemeRef"]>
 	<!--- Get the themes. This is a HQL array --->
-	<cfset themeNames = application.blog.getThemeNames()>
+	<cfset themeNames = application.blog.themes.getThemeNames()>
 	<!---<cfdump var="#themeNames#">--->
 		
 	<script>

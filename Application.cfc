@@ -400,7 +400,7 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 		key = application.galaxiePackageHelper.normalizeOldPath(requestUri);
 		if (not len(key) or not structKeyExists(application.galaxieOldUrls, key)) { return; }
 		try {
-			target = application.blog.getPostUrlByPostId(application.galaxieOldUrls[key]);
+			target = application.blog.posts.getPostUrlByPostId(application.galaxieOldUrls[key]);
 		} catch (any cfcatch) { return; }
 		// Never back to the same address.
 		if (len(target) and application.galaxiePackageHelper.normalizeOldPath(target) neq key) {
@@ -1478,7 +1478,7 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 			if (isDefined("form.userName") and isDefined("form.password") and len(trim(form.username)) and len(trim(form.password))) {
 
 				// Note: there is no way to reconstruct a password. The only thing you can do is to re-create a the same hashed password if you know the existing password and hash key. If you have access to the code, you *can* however add or 1 eq 1 to the following line to log in and change the password. Just change it back after changing it.
-				if (variables.disableAuth or application.blog.authenticate(left(trim(form.username),255),left(trim(form.password),50), cgi.remote_addr, cgi.http_User_Agent)) {
+				if (variables.disableAuth or application.blog.users.authenticate(left(trim(form.username),255),left(trim(form.password),50), cgi.remote_addr, cgi.http_User_Agent)) {
 
 					// Two-step sign-in (2026-11-15): with it on, the right password only leads to the code step
 					// (includes/templates/login.cfm shows it). TwoStep.cfc signs them in once the code is right.
@@ -2104,7 +2104,7 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 			ipAddress = application.blog.getIpAddress();
 
 			// Bot/lock-storm throttling, step 1: if this IP is already in a temporary timeout (see recordDatabaseLockError below), stop here - no saveErrorLog call, so no DB write and no email. This is deliberately the very first thing onError does, ahead of even the disable/showOnlyCFErrors branching below, since the whole point is to stop doing extra work (including extra DB round trips) for a visitor whose requests are already causing DB lock errors. Checked again, independently, in visitorTracking.cfm ahead of the normal isVisitorBanned() check, so a timed-out IP is actually blocked from loading pages at all rather than merely having its errors go unlogged.
-			if (len(ipAddress) and application.blog.isTemporarilyTimedOut(ipAddress)) {
+			if (len(ipAddress) and application.blog.visitors.isTemporarilyTimedOut(ipAddress)) {
 				cfheader(statuscode="429");
 				cfcontent(type="text/html", reset="true");
 				writeOutput("Too many requests. Please try again later.");
@@ -2137,7 +2137,7 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 				// Only set here, as before: the "save all errors" branch below needs it (that branch is never used, showOnlyCFErrors is always true).
 				var justAppliedTimeout = false;
 				if (isLockAcquisitionError and len(ipAddress)) {
-					justAppliedTimeout = application.blog.recordDatabaseLockError(ipAddress);
+					justAppliedTimeout = application.blog.visitors.recordDatabaseLockError(ipAddress);
 				}
 
 			} // if (errorUrl contains '.cfm' or errorUrl contains '.cfc')
@@ -2170,7 +2170,7 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 					if (errorUrl contains '.cfm' or errorUrl contains '.cfc') {
 						// Save the error to the database and send an email if this is a new error.
 						// (2026-11-21: errorMessage was passed twice, with the same value; script allows it once.)
-						result = application.blog.saveErrorLog(
+						result = application.blog.visitors.saveErrorLog(
 							errorUrl = errorUrl,
 							errorEvent = errorEvent,
 							errorType = errorType,
@@ -2184,7 +2184,7 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 					} // if (errorUrl contains '.cfm' or errorUrl contains '.cfc')
 				} else {
 					// Save all errors to the database and send an email if this is a new error.
-					result = application.blog.saveErrorLog(
+					result = application.blog.visitors.saveErrorLog(
 						errorUrl = errorUrl,
 						errorEvent = errorEvent,
 						errorType = errorType,

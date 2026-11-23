@@ -101,7 +101,7 @@
 						<cfset datePosted = getPosts[i]["DatePosted"]> 
 						
 						<!--- Get the categories for this post. --->
-						<cfset getCategories = application.blog.getCategoriesByPostId(getPosts[i]["PostId"])>
+						<cfset getCategories = application.blog.categories.getCategoriesByPostId(getPosts[i]["PostId"])>
 						<!--- Get the top level category in the hiearchy. This will cause an error if the post has no category --->
 						<cftry>
 							<cfset parentCategory = getCategories[1]["Category"]>

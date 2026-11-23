@@ -506,7 +506,7 @@ public string function placesText(required struct state) output="false" hint="eg
 }
 
 public struct function getPostInfo(required numeric postId) output="false" hint="{ title, url } of the event's post (pending and removed posts too)." {
-	var post = application.blog.getPostByPostId(postId = arguments.postId, showPendingPosts = true, showRemovedPosts = true);
+	var post = application.blog.posts.getPostByPostId(postId = arguments.postId, showPendingPosts = true, showRemovedPosts = true);
 	if (not isArray(post) or not arrayLen(post)) {
 		return { title: "", url: application.blogHostUrl };
 	}

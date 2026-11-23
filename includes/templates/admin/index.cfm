@@ -19,7 +19,7 @@ at most once a day, one at a time, in the background. --->
 			<cfset application.logCleanupStarted = now()>
 			<cfthread name="galaxieLogCleanup#getTickCount()#" action="run">
 				<cftry>
-					<cfset application.blog.cleanUpLogs()>
+					<cfset application.blog.visitors.cleanUpLogs()>
 					<cfcatch type="any"><cflog file="galaxieBlogErrors" type="warning" text="cleanUpLogs failed: #cfcatch.message#"></cfcatch>
 				</cftry>
 			</cfthread>
@@ -29,9 +29,9 @@ at most once a day, one at a time, in the background. --->
 	
 <!--- Get roles and capabilities. This is used to determine what to display depending upon the permissions --->
 <!--- Get the list of roles (a user should only be one role at in V2). We can either extract a roleId list, or a role list. Here, we want to get the actual role name (roleList) --->
-<cfset currentUserRole = application.blog.getUserBlogRoles(session.userName, 'roleList')>
+<cfset currentUserRole = application.blog.users.getUserBlogRoles(session.userName, 'roleList')>
 <!--- Return a list of capabilities. We need this to determine whether to show the log button that displays all of the user logins (by looking at the editUser capability) --->
-<cfset currentUserCapabilityList = application.blog.getCapabilitiesByRole(currentUserRole, 'capabilityList')>
+<cfset currentUserCapabilityList = application.blog.users.getCapabilitiesByRole(currentUserRole, 'capabilityList')>
 <!--- The privacy page (2026-10-31, Privacy.cfc): made once, the first time someone who may change the site's pages opens the admin
 home. A failure here never stops the admin home. --->
 <cfif listFindNoCase(currentUserCapabilityList, 'EditPage') or listFindNoCase(currentUserCapabilityList, 'EditPost') or listFindNoCase(currentUserCapabilityList, 'EditServerSetting')>
@@ -385,7 +385,7 @@ Icon: notificationLog.gif (owner, 11-18). --->
 </cfif>
 
 <!--- Get any new recent comments and prompt the user if they want to review them. --->
-<cfset recentCommentCount = application.blog.getRecentCommentCount()>
+<cfset recentCommentCount = application.blog.comments.getRecentCommentCount()>
 </cfsilent>
 <!--- Refresh Site / Reload ORM Objects. Both follow the same shape: show a "please wait" window,
 	make an AJAX call to a ProxyController function whose URL also carries the same reinit/reloadOrm
@@ -863,7 +863,7 @@ was opened at a window from a link (?open=, 2026-10-22): the prompt would cover 
 		<!--- The Kendo theme's primary color (owner, 10-20), as its primary buttons use it (blog.cfc getPrimaryColorsByTheme): the
 		edge of an Up next suggestion, the new-this-week note on the groups, and the This week line and bars. Blue if it can't be read. --->
 		<cftry>
-			<cfset homeAccent = application.blog.getPrimaryColorsByTheme(kendoTheme: kendoTheme, setting: "accentColor")>
+			<cfset homeAccent = application.blog.themes.getPrimaryColorsByTheme(kendoTheme: kendoTheme, setting: "accentColor")>
 			<cfcatch type="any"><cfset homeAccent = ""></cfcatch>
 		</cftry>
 		<cfif not reFindNoCase("^##?[0-9a-f]{3,8}$|^rgba?\(", trim(homeAccent))><cfset homeAccent = "##0969da"></cfif>

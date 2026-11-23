@@ -3,7 +3,7 @@ animated hero, with its color, font, sizes and a shadow or glow. Opened with the
 createAdminInterfaceWindow(109, postId). Saved by ProxyController.cfc savePostHeroText -> blog.cfc savePostHeroText. The same
 text shows in both post hero styles (Blog Options: classic or scene). Carousels have their own text (carousel window); maps
 and videos have none. --->
-<cfset heroTextPost = application.blog.getPostByPostId(val(URL.optArgs), true, true)>
+<cfset heroTextPost = application.blog.posts.getPostByPostId(val(URL.optArgs), true, true)>
 <cfif not arrayLen(heroTextPost)>
 	<p>This post no longer exists.</p>
 	<cfexit>
@@ -15,7 +15,7 @@ media, so a scene above it doesn't count here. --->
 <cfset heroKind = heroTextHero.mediaKind eq "picture" ? "image" : heroTextHero.mediaKind>
 <!--- The preview's background: the post's own picture or gradient, or a plain dark one. --->
 <cfset previewBackground = heroKind eq "image" ? "url('" & encodeForCss(heroTextHero.heroPictureUrl) & "') center / cover" : (heroKind eq "gradient" ? p["HeroGradient"] : "linear-gradient(135deg, ##1d4350 0%, ##392630 100%)")>
-<cfset heroFonts = application.blog.getFont()>
+<cfset heroFonts = application.blog.themes.getFont()>
 <cfset heroFontCss = "">
 <cfset heroFontExt = application.serverSupportsWoff2 ? "woff2" : "woff">
 <cfloop array="#heroFonts#" index="thisFont">
