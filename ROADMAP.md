@@ -51,6 +51,10 @@ Each release comes with a small update download of only the files that changed (
 - Being considered: a scheduled task check. The administrative site shows when each of the blog's scheduled tasks last ran, and emails you when one is late (ColdFusion's October 2026 update stopped many scheduled tasks without an error)
 - Later, low priority: more than one language. First the blog's own wording (buttons, menus and emails), then posts in other languages, each with its own address so search engines find it
 
+## Tools for CFML developers
+
+- **A tag and script converter for CFML, as its own project.** It converts components from tags to cfscript, or back to tags, with a choice for queries (`cfquery` tags or `queryExecute()`) and for ORM queries (HQL in `cfquery` or `ormExecuteQuery()`). Every converted file is checked on both Adobe ColdFusion and Lucee: each function and argument is compared with the original, and a file that doesn't match isn't written. It grows out of the tools used to move Galaxie's components to cfscript.
+
 ## Open questions
 
 How queries are written (tags or `queryExecute()`), the ORM on BoxLang, the theme tokens, how a built page is stored, and plugin trust. Input is welcome in [GitHub issues](https://github.com/GregoryAlexander77/Galaxie-Blog/issues).
