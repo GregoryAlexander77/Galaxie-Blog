@@ -3358,7 +3358,7 @@
 				<cfcase value="compositeFooter">
 					<!--- Delete the footer html files in the cache folder. The filter should catch both mobile and desktop cache files if they exist --->
 					<cfset thisDirectory = application.baseUrl & '/cache/footer'>
-					<!--- The footer cache files are named by buildCacheKey (includes/core/page.cfm): footerThemeId={themeId}[Mobile].cfm. This filter was 'footerHtml=' from before the key became theme-aware, so saving the Composite Footer never cleared the cached footer (found 2026-10-11 on gregoryalexander.com). A footer saved for all themes (no ThemeRef) shows on every theme, so clear every theme's footer. --->
+					<!--- The footer cache files are named by buildCacheKey (includes/helpers/page.cfm): footerThemeId={themeId}[Mobile].cfm. This filter was 'footerHtml=' from before the key became theme-aware, so saving the Composite Footer never cleared the cached footer (found 2026-10-11 on gregoryalexander.com). A footer saved for all themes (no ThemeRef) shows on every theme, so clear every theme's footer. --->
 					<cfset thisFileNameOrFilter = 'footerThemeId='>
 					<!--- Delete the files --->
 					<cfset flushGalaxieCacheFiles(thisDirectory,thisFileNameOrFilter)>

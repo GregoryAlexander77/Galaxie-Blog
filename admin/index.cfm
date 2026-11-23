@@ -36,10 +36,10 @@ customPageTemplate: path allows to use a custom template using a hardcoded cfinc
 //********************************************************************************************************************--->
 
 <!--- This template gets the number of forward slashes in a year and determines what is being sent by the positions of the elements in the URL. --->
-<cfmodule template="#application.baseUrl#/includes/core/parseses.cfm" /> 
+<cfmodule template="#application.baseUrl#/includes/helpers/parseses.cfm" /> 
 	
 <!--- Raymond's module to inspect the URL to determine what to pass to the getPost method. Get mode also deterines the start and end row determined by what type of page this is (blog or post for example). This works in conjunction with parses.cfm above. I may rewrite this in a future version. --->
-<cfmodule template="#application.baseUrl#/includes/core/getmode.cfm" r_params="params"/>
+<cfmodule template="#application.baseUrl#/includes/helpers/getmode.cfm" r_params="params"/>
 <!---<cfdump var="#params#" label="params">--->
 	
 <!--- //******************************************************************************************************************
@@ -54,7 +54,7 @@ customPageTemplate: path allows to use a custom template using a hardcoded cfinc
 //********************************************************************************************************************--->
 
 <!--- Include the functions that are used in the UI --->
-<cfinclude template="#application.baseUrl#/includes/core/page.cfm">
+<cfinclude template="#application.baseUrl#/includes/helpers/page.cfm">
 	
 <!--- //******************************************************************************************************************
 			Get the page properties
@@ -114,7 +114,7 @@ customPageTemplate: path allows to use a custom template using a hardcoded cfinc
 </cfif>
 <!--- galaxieCache will read content between the cfmodule tags (or a normal tag) and save the content to the file system. This can't be in a cfsilent block --->
 </cfsilent>
-<cfmodule template="#application.baseUrl#/includes/core/galaxieCache.cfm" cachename="#cachename#" scope="html" file="#application.baseUrl#/cache/fonts/#cacheName#.cfm" debug="false" disabled="#disableCache#">
+<cfmodule template="#application.baseUrl#/includes/helpers/galaxieCache.cfm" cachename="#cachename#" scope="html" file="#application.baseUrl#/cache/fonts/#cacheName#.cfm" debug="false" disabled="#disableCache#">
 <cfinclude template="#application.baseUrl#/includes/templates/font.cfm" />
 </cfmodule>
 
@@ -148,7 +148,7 @@ customPageTemplate: path allows to use a custom template using a hardcoded cfinc
 	<tr>
 	 <td>
 		<!--- Note: this needs to be an independent layer for the blog menu to keep the z-index intact in order to float over the top of the rest of the layers, such as the footer. !!! We need to use the themeId as each theme uses different background images in the menu --->
-		<cfmodule template="#application.baseUrl#/includes/core/galaxieCache.cfm" cachename="#cachename#" scope="html" file="#application.baseUrl#/cache/header/#cacheName#.cfm" debug="false" disabled="#disableCache#">
+		<cfmodule template="#application.baseUrl#/includes/helpers/galaxieCache.cfm" cachename="#cachename#" scope="html" file="#application.baseUrl#/cache/header/#cacheName#.cfm" debug="false" disabled="#disableCache#">
 			<cfinclude template="#application.baseUrl#/includes/templates/topMenuHtml.cfm" />
 		</cfmodule>
 	 </td>
@@ -160,7 +160,7 @@ customPageTemplate: path allows to use a custom template using a hardcoded cfinc
 	</cfsilent>
 <cfelse><!---<cfif not stretchHeaderAcrossPage>--->
 	<!--- Note: this needs to be an independent layer for the blog menu to keep the z-index intact in order to float over the top of the rest of the layers, such as the footer. !!! We need to use the themeId as each theme uses different background images in the menu --->
-<cfmodule template="#application.baseUrl#/includes/core/galaxieCache.cfm" cachename="#cachename#" scope="html" file="#application.baseUrl#/cache/header/#cacheName#.cfm" debug="false" disabled="#disableCache#">
+<cfmodule template="#application.baseUrl#/includes/helpers/galaxieCache.cfm" cachename="#cachename#" scope="html" file="#application.baseUrl#/cache/header/#cacheName#.cfm" debug="false" disabled="#disableCache#">
 	<cfinclude template="#application.baseUrl#/includes/templates/topMenuHtml.cfm" />
 </cfmodule>
 	
@@ -200,7 +200,7 @@ customPageTemplate: path allows to use a custom template using a hardcoded cfinc
 			<div id='contentInnerContainer' class="k-content"><!--- This must be a content container class --->
 				<cfif pageTypeId eq 2><!--- Admin pages --->
 					<!-- Dynamic content loaded via jQuery and Ajax. -->
-					<cfinclude template="#application.baseUrl##getTemplatePathByPageName(pageName)#" /><!--- The getTemplatePathByPageName is in /includes/core/page.cfm --->
+					<cfinclude template="#application.baseUrl##getTemplatePathByPageName(pageName)#" /><!--- The getTemplatePathByPageName is in /includes/helpers/page.cfm --->
 				</cfif>
 			</div><!--<div id='contentInnerContainer' class="k-content">-->
 		</cfif><!---<cfif pageTypeId eq 1>--->
@@ -278,7 +278,7 @@ customPageTemplate: path allows to use a custom template using a hardcoded cfinc
 	<!--- Note: this needs to be an independent layer for the blog menu to keep the z-index intact in order to float over the top of the rest of the layers, such as the footer. This needs to refresh every 30 minutes. Notes: this is refreshed every 30 minutes. Caching is also applied to some of the individual pod templates --->
 	<!-- Side Bar Panel -->
 	</cfsilent>			
-	<cfmodule template="#application.baseUrl#/includes/core/galaxieCache.cfm" cachename="#cachename#" scope="application" timeout="#(60*30)#" disabled="#disableCache#">
+	<cfmodule template="#application.baseUrl#/includes/helpers/galaxieCache.cfm" cachename="#cachename#" scope="application" timeout="#(60*30)#" disabled="#disableCache#">
 	<cfinclude template="#application.baseUrl#/includes/templates/sideBarPanel.cfm" />
 	</cfmodule>
 </cfif><!---<cfif pageTypeId gt 1>--->
@@ -295,7 +295,7 @@ customPageTemplate: path allows to use a custom template using a hardcoded cfinc
 </cfif>
 </cfsilent>
 <!--- galaxieCache will read content between the cfmodule tags (or a normal tag) and save the content to the file system. This can't be in a cfsilent block --->
-<cfmodule template="#application.baseUrl#/includes/core/galaxieCache.cfm" cachename="#cachename#" scope="html" file="#application.baseUrl#/cache/footer/#cacheName#.cfm" debug="false" disabled="#disableCache#">
+<cfmodule template="#application.baseUrl#/includes/helpers/galaxieCache.cfm" cachename="#cachename#" scope="html" file="#application.baseUrl#/cache/footer/#cacheName#.cfm" debug="false" disabled="#disableCache#">
 	<cfinclude template="#application.baseUrl#/includes/templates/content/footer/footer.cfm" />
 </cfmodule>  
 <cfsilent>

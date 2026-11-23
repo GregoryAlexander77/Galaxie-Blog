@@ -5,7 +5,7 @@
 	<cfset standAlone = true>
 	<cfset pageTypeId = 1><!--- Blog --->
 	<!--- Include the page functions in standalone mode --->
-	<cfinclude template="../../includes/core/page.cfm">	
+	<cfinclude template="../../includes/helpers/page.cfm">	
 	<!--- Now include the pageSettings template that uses the functions in the page template --->
 	<cfinclude template="pageSettings.cfm">	
 <cfelse>

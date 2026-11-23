@@ -2,7 +2,7 @@
 
 Cached as one unit (galaxieCache) since nothing after this file reads pageCollection/pcMembers - safe to skip the entity load + member query entirely on a cache hit. Theme/device-agnostic per the comment above, so the cache key is just the collection id, shared across every theme/device. See flushGalaxieCache's "pageCollection" case (blog.cfc) for invalidation - covers any edit, membership change, or delete. --->
 <cfset pageCollectionDetailCacheKey = "pageCollectionDetail" & homepageCollectionId>
-<cfmodule template="#application.baseUrl#/includes/core/galaxieCache.cfm" cachename="#pageCollectionDetailCacheKey#" scope="html" file="#application.baseUrl#/cache/pageCollections/#pageCollectionDetailCacheKey#.cfm" timeout="#(24*3600)#" debug="false" disabled="#application.disableCache#">
+<cfmodule template="#application.baseUrl#/includes/helpers/galaxieCache.cfm" cachename="#pageCollectionDetailCacheKey#" scope="html" file="#application.baseUrl#/cache/pageCollections/#pageCollectionDetailCacheKey#.cfm" timeout="#(24*3600)#" debug="false" disabled="#application.disableCache#">
 <cfset pageCollection = entityLoadByPK("PageCollection", homepageCollectionId)>
 <cfset pcMembers = application.blog.getPageCollectionMembers(homepageCollectionId)>
 

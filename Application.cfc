@@ -567,7 +567,7 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 			try {
 				// Note: each Kendo Theme has a cache. There are too many caches to try to flush so we are going to flush them all.
 				// Clear everything from the scopecache library
-				cfmodule(template="#getBaseUrl()#/includes/core/scopecache.cfm", scope="application", clearall="true");
+				cfmodule(template="#getBaseUrl()#/includes/helpers/scopecache.cfm", scope="application", clearall="true");
 				// Clear CF Caching
 				cfcache(action="flush");
 			} catch (any cfcatch) {

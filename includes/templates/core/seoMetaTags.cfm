@@ -149,7 +149,7 @@
 				<cfset thisKendoSourceLocation = application.blog.getXmlKeywordValue(getPost[1]["PostHeader"], 'kendoSourceLocation')>
 			</cfif>
 
-			<!--- Galaxie Blog Directives to handle SEO Meta tags. getXmlOverride() (includes/core/page.cfm) uses the keyword's XML value when present, otherwise keeps the value already computed above, so each of these collapses to one line. --->
+			<!--- Galaxie Blog Directives to handle SEO Meta tags. getXmlOverride() (includes/helpers/page.cfm) uses the keyword's XML value when present, otherwise keeps the value already computed above, so each of these collapses to one line. --->
 			<cfset titleMetaTagValue = getXmlOverride(xmlKeywords, getPost[1]["PostHeader"], "titleMetaTag", titleMetaTagValue)>
 			<cfset descriptionMetaTagValue = getXmlOverride(xmlKeywords, getPost[1]["PostHeader"], "descMetaTag", descriptionMetaTagValue)>
 			<!--- Check to see if there is a social media description in the post body --->

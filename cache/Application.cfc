@@ -1,4 +1,4 @@
-component output="false" hint="The cache folder holds generated page fragments that the blog reads itself (includes/core/galaxieCache.cfm). They are never requested directly (2026-10-14)." {
+component output="false" hint="The cache folder holds generated page fragments that the blog reads itself (includes/helpers/galaxieCache.cfm). They are never requested directly (2026-10-14)." {
 	// 2026-11-21: converted from tags to script (no change in what it does).
 	this.name = "galaxieCacheFolder";
 	this.sessionManagement = false;

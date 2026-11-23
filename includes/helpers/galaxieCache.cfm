@@ -38,7 +38,7 @@
 	When the tag is processed, we output the data at the start of tag execution and create the structure upon completion of template execution.
 
 	Example usage with cfmodule:
-	<cfmodule template="../../includes/core/galaxieCache.cfm" scope="application" cachename="#cacheName#" timeout="#(60*60)#" disabled="#application.disableCache#">
+	<cfmodule template="../../includes/helpers/galaxieCache.cfm" scope="application" cachename="#cacheName#" timeout="#(60*60)#" disabled="#application.disableCache#">
 		...Code...
 	</cfmodule>
 --->

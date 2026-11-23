@@ -144,7 +144,7 @@ homepage, handled in index.cfm.) --->
 		the one that's actually theme/mobile-aware for this widget). It still worked (each cache still wrote to its
 		own distinct file), but it shared its server-scope cache-metadata bookkeeping (timeout/hit count) with the
 		unrelated topMenu cache. Now uses cacheKey, like it was clearly meant to. --->
-		<cfmodule template="#application.baseUrl#/includes/core/galaxieCache.cfm" cachename="#cacheKey#" scope="html" file="#application.baseUrl#/cache/cards/#cacheKey#.cfm" timeout="#(24*3600)#" debug="false" disabled="#application.disableCache#">
+		<cfmodule template="#application.baseUrl#/includes/helpers/galaxieCache.cfm" cachename="#cacheKey#" scope="html" file="#application.baseUrl#/cache/cards/#cacheKey#.cfm" timeout="#(24*3600)#" debug="false" disabled="#application.disableCache#">
 			<cfinvoke component="#application.blog#" method="getPost" returnvariable="getPosts">
 				<cfinvokeargument name="showPopularPosts" value="true">
 				<cfinvokeargument name="showPages" value="false">
@@ -182,7 +182,7 @@ homepage, handled in index.cfm.) --->
 	invalidation - it flushes this on any Page Collection change and on Configure Homepage saves, since either can
 	change the row budget above. --->
 	<cfset blogPostsCacheKey = buildCacheKey("curatedBlogPosts", themeId)>
-	<cfmodule template="#application.baseUrl#/includes/core/galaxieCache.cfm" cachename="#blogPostsCacheKey#" scope="html" file="#application.baseUrl#/cache/cards/#blogPostsCacheKey#.cfm" timeout="#(24*3600)#" debug="false" disabled="#application.disableCache#">
+	<cfmodule template="#application.baseUrl#/includes/helpers/galaxieCache.cfm" cachename="#blogPostsCacheKey#" scope="html" file="#application.baseUrl#/cache/cards/#blogPostsCacheKey#.cfm" timeout="#(24*3600)#" debug="false" disabled="#application.disableCache#">
 	<cfset combinedFeaturedRows = featuredPagesRowCount + featuredCollectionsRowCount>
 	<cfset preliminaryBlogRows = max(minBlogRowsForThreePosts, min(5, 7 - combinedFeaturedRows))>
 

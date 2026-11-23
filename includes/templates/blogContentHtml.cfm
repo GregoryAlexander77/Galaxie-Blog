@@ -48,7 +48,7 @@
 		cacheKey computed just above - it still worked (each cache still wrote to its own distinct file), but it
 		shared its server-scope cache-metadata bookkeeping (timeout/hit count) with that unrelated cache. Now uses
 		cacheKey, like it was clearly meant to. --->
-		<cfmodule template="#application.baseUrl#/includes/core/galaxieCache.cfm" cachename="#cacheKey#" scope="html" file="#application.baseUrl#/cache/cards/#cacheKey#.cfm" timeout="#(24*3600)#" debug="false" disabled="#application.disableCache#">
+		<cfmodule template="#application.baseUrl#/includes/helpers/galaxieCache.cfm" cachename="#cacheKey#" scope="html" file="#application.baseUrl#/cache/cards/#cacheKey#.cfm" timeout="#(24*3600)#" debug="false" disabled="#application.disableCache#">
 			<cfinvoke component="#application.blog#" method="getPost" returnvariable="getPosts">
 				<cfinvokeargument name="showPopularPosts" value="true">
 				<cfinvokeargument name="showPages" value="false">
@@ -375,7 +375,7 @@
 				</cfif>
 				<!--- galaxieCache will read content between the cfmodule tags (or a normal tag) and save the content to the file system. This can't be in a cfsilent block --->
 				</cfsilent>
-				<cfmodule template="#application.baseUrl#/includes/core/galaxieCache.cfm" cachename="#cachename#" scope="html" file="#application.baseUrl#/cache/posts/#cacheName#.cfm" debug="false" disabled="#disableCache#">
+				<cfmodule template="#application.baseUrl#/includes/helpers/galaxieCache.cfm" cachename="#cachename#" scope="html" file="#application.baseUrl#/cache/posts/#cacheName#.cfm" debug="false" disabled="#disableCache#">
 				<cfsilent>		
 				<!--- For desktop clients, handle multiple maps on a page. If there are multiple maps, we need to create a script that will load all of the maps at the top of the page. If we are using a mobile device and there are multiple maps- we will use an iframe to display the map. --->
 				<cfif not session.isMobile and i eq 1 and listLen(enclosureMapIdList) gt 1>
@@ -841,7 +841,7 @@
 						<!--- galaxieCache will read content between the cfmodule tags (or a normal tag) and save the content to the file system. This can't be in a cfsilent block --->
 						</cfsilent>
 						<cfif not postIsBookingPage>
-						<cfmodule template="#application.baseUrl#/includes/core/galaxieCache.cfm" cachename="#cachename#" scope="html" file="#application.baseUrl#/cache/bio/#cacheName#.cfm" debug="false" disabled="#disableCache#">
+						<cfmodule template="#application.baseUrl#/includes/helpers/galaxieCache.cfm" cachename="#cachename#" scope="html" file="#application.baseUrl#/cache/bio/#cacheName#.cfm" debug="false" disabled="#disableCache#">
 						<cfoutput>
 						<!---<cfdump var="#authorData#">--->
 						<!--- Guard against an empty authorData: getUser() can come back with no row (for example, a userId that does not resolve the way it usually does when a post is reached through the pageTypeId=9 custom-page path rather than its own URL), and authorData[1] would otherwise raise an error here. --->
@@ -987,7 +987,7 @@
 								</cfif> 
 								<!--- galaxieCache will read content between the cfmodule tags (or a normal tag) and save the content to the file system. This can't be in a cfsilent block --->
 								</cfsilent>
-								<cfmodule template="#application.baseUrl#/includes/core/galaxieCache.cfm" cachename="#cachename#" scope="html" file="#application.baseUrl#/cache/comments/#cacheName#.cfm" debug="false" disabled="#disableCache#">
+								<cfmodule template="#application.baseUrl#/includes/helpers/galaxieCache.cfm" cachename="#cachename#" scope="html" file="#application.baseUrl#/cache/comments/#cacheName#.cfm" debug="false" disabled="#disableCache#">
 								<!-- Comments that are shown when the user clicks on the arrow button to open the container. -->
 								<div id="comment#postId#" class="widget k-content" style="display:none;"> 
 									<cfinclude template="content/postComments.cfm">
