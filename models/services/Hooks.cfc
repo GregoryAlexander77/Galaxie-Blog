@@ -10,7 +10,7 @@
 
 	Announcing:
 		variables.blog.hooks.announce("post.published", { postId: 12 });
-	Listening (a closure, or a component and the name of one of its functions):
+	Listening (a closure, or a component and the name of one of its functions; the name "*" gets every event):
 		application.blog.hooks.listen("post.published", function (event) { ... });
 		application.blog.hooks.listen("post.published", someComponent, "onPostPublished");
 
@@ -63,12 +63,18 @@ component displayName="Hooks" output="false" hint="The blog's events: services a
 		var ran = 0;
 		var copy = [];
 		var listeners = registry();
-		if (not structKeyExists(listeners, key) or not arrayLen(listeners[key])) {
+		var hasOwn = structKeyExists(listeners, key) and arrayLen(listeners[key]);
+		var hasAll = structKeyExists(listeners, "*") and arrayLen(listeners["*"]);
+		if (not hasOwn and not hasAll) {
 			return 0;
 		}
 		event = { "name": key, "data": duplicate(arguments.data), "occurred": dateTimeFormat(dateConvert("local2utc", now()), "yyyy-mm-dd'T'HH:nn:ss'Z'") };
 		lock name="galaxieHooks_#application.applicationName#" type="readonly" timeout="5" {
-			copy = duplicate(listeners[key], false);
+			// This event's own listeners, then the ones that get every event ("*", eg. webhooks).
+			copy = hasOwn ? duplicate(listeners[key], false) : [];
+			if (hasAll) {
+				arrayAppend(copy, listeners["*"], true);
+			}
 		}
 		for (listener in copy) {
 			try {
@@ -110,6 +116,8 @@ component displayName="Hooks" output="false" hint="The blog's events: services a
 				structDelete(registry(), lcase(trim(arguments.name)));
 			} else {
 				application.galaxieHookListeners = {};
+				// Webhooks.cfc adds its listener again on the next request.
+				structDelete(application, "galaxieWebhooksListening");
 			}
 		}
 	}

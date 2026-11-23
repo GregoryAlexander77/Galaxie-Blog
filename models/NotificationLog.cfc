@@ -89,6 +89,8 @@ component displayName="NotificationLog" output="false" hint="The notification lo
 				return ["Post emailed", (len(on) ? mid(on, 2, len(on)) : "A post") & " was emailed to " & n & (n eq 1 ? " subscriber." : " subscribers.")];
 			case "accessRequest":
 				return ["Access requested", (len(toString(e.name ?: "")) ? e.name : (len(toString(e.email ?: "")) ? e.email : "A member")) & " asked to read" & on & ". Add them in Member Groups."];
+			case "webhookFailing":
+				return ["A webhook isn't getting through", "The webhook " & chr(8220) & (e.name ?: "") & chr(8221) & " to " & (e.host ?: "another service") & " has failed for a day. See Integrations."];
 			case "cfblogs":
 				return ["On cfblogs", "Your post" & on & " is on cfblogs.org."];
 			case "booking":
@@ -130,7 +132,7 @@ component displayName="NotificationLog" output="false" hint="The notification lo
 		var labels = { "comment": "Comment", "follow": "Follower", "subscriber": "Subscriber", "postEmail": "Post emailed", "cfblogs": "cfblogs",
 			"booking": "Booking", "signup": "Event sign-up", "order": "Order", "form": "Form message", "errors": "Errors",
 			"reply": "Reply", "newComment": "New comment", "approved": "Comment approved", "bookingApproved": "Booking approved",
-			"orderShipped": "Order shipped", "signedIn": "Signed in", "accessRequest": "Access requested" };
+			"orderShipped": "Order shipped", "signedIn": "Signed in", "accessRequest": "Access requested", "webhookFailing": "Webhook failing" };
 		return structKeyExists(labels, arguments.kind) ? labels[arguments.kind] : arguments.kind;
 	}
 

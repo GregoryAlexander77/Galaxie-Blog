@@ -125,6 +125,9 @@
 		application.blog.posts, application.blog.comments and so on. --->
 		<!--- The events (2026-11-22, Hooks.cfc): first, so every service can announce. --->
 		<cfset this.hooks = createObject("component", application.modelsComponentPath & ".services.Hooks").init(this)>
+		<!--- Outgoing webhooks (2026-11-22): listen to every event, once per start of the blog. --->
+		<cfset this.webhooks = createObject("component", application.modelsComponentPath & ".services.Webhooks").init()>
+		<cftry><cfset this.webhooks.ensureListening(this.hooks)><cfcatch type="any"></cfcatch></cftry>
 		<cfset this.posts = createObject("component", application.modelsComponentPath & ".services.Posts").init(this)>
 		<cfset this.comments = createObject("component", application.modelsComponentPath & ".services.Comments").init(this)>
 		<cfset this.categories = createObject("component", application.modelsComponentPath & ".services.Categories").init(this)>

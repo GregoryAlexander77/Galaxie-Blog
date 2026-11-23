@@ -1,6 +1,9 @@
-<!--- description: The new folder layout: Galaxie's own components are in models/ and api/, the settings file is in config/, and the pictures, scripts, styles and fonts that the browser loads are in assets/ (they were in common/). Files you added to the old folders, such as a licensed Kendo or fonts you uploaded, are moved to assets/, the old addresses saved in your posts and settings are changed to the new ones, and the old copies are removed. --->
+<!--- description: Outgoing webhooks (the Webhook and WebhookDelivery tables), and the new folder layout: Galaxie's own components are in models/ and api/, the settings file is in config/, and the pictures, scripts, styles and fonts that the browser loads are in assets/ (they were in common/). Files you added to the old folders, such as a licensed Kendo or fonts you uploaded, are moved to assets/, the old addresses saved in your posts and settings are changed to the new ones, and the old copies are removed. --->
 <!--- RELEASE: rename this file to the version number (eg. 5.1.cfm) when the version is set. The updater only runs files named
 	by a version number, so this one doesn't run until then (2026-11-22). --->
+
+<!--- 0. The tables for outgoing webhooks (2026-11-22, Integrations window). ORM normally makes them when the blog restarts after the upload. --->
+<cfset ensureOrmTables("Webhook,WebhookDelivery")>
 
 <!--- 1. Files the blog added to the old static folders go to assets/ first, so removing the old folders can't lose them. --->
 <cfloop list="js,css,fonts,images,libs" item="folderName">

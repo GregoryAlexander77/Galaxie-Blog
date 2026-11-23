@@ -1,0 +1,71 @@
+/*
+	Integrations (2026-11-22): what the Integrations window (window 133) calls. Outgoing webhooks for now; API tokens come next
+	(public API design step 3). Every function needs a signed-in user who may change server settings (EditServerSetting) and the
+	window's token. The answers are JSON made here (returnformat plain), so they look the same on Lucee and Adobe ColdFusion.
+	The work is in models/services/Webhooks.cfc (application.blog.webhooks).
+*/
+component displayName="Integrations" extends="ApiBase" output="false" hint="Outgoing webhooks (2026-11-22): what the Integrations window calls. Called by the browser." {
+
+	private boolean function allowed(required string csrfToken) output="false" {
+		secureFunction("EditServerSetting");
+		return len(arguments.csrfToken) and verifyCsrfToken(arguments.csrfToken);
+	}
+
+	private string function answer(required struct response) output="false" {
+		return serializeJSON(arguments.response);
+	}
+
+	private string function refused() output="false" {
+		return answer({ "success": false, "message": "Your session ran out. Sign in again and try once more." });
+	}
+
+	remote string function getWebhooks(string csrfToken = "") returnformat="plain" output="false" hint="Every webhook (no secrets) and the events they can ask for." {
+		if (not allowed(arguments.csrfToken)) {
+			return refused();
+		}
+		return answer({ "success": true, "webhooks": application.blog.webhooks.getWebhooks(), "events": application.blog.webhooks.getEventList() });
+	}
+
+	remote string function saveWebhook(string csrfToken = "", numeric webhookId = 0, string name = "", string url = "", string events = "*", boolean active = true) returnformat="plain" output="false" hint="Adds or changes a webhook. A new one answers with its secret, once." {
+		if (not allowed(arguments.csrfToken)) {
+			return refused();
+		}
+		return answer(application.blog.webhooks.saveWebhook(webhookId = arguments.webhookId, name = arguments.name, url = arguments.url, events = arguments.events, active = arguments.active));
+	}
+
+	remote string function newWebhookSecret(string csrfToken = "", numeric webhookId = 0) returnformat="plain" output="false" hint="A new secret for a webhook (shown once); the old one stops working." {
+		if (not allowed(arguments.csrfToken)) {
+			return refused();
+		}
+		return answer(application.blog.webhooks.newSecret(arguments.webhookId));
+	}
+
+	remote string function deleteWebhook(string csrfToken = "", numeric webhookId = 0) returnformat="plain" output="false" hint="Removes a webhook and its delivery log." {
+		if (not allowed(arguments.csrfToken)) {
+			return refused();
+		}
+		return answer({ "success": application.blog.webhooks.deleteWebhook(arguments.webhookId) });
+	}
+
+	remote string function getWebhookDeliveries(string csrfToken = "", numeric webhookId = 0) returnformat="plain" output="false" hint="The last 50 deliveries of a webhook." {
+		if (not allowed(arguments.csrfToken)) {
+			return refused();
+		}
+		return answer({ "success": true, "deliveries": application.blog.webhooks.getDeliveries(arguments.webhookId) });
+	}
+
+	remote string function sendWebhookTest(string csrfToken = "", numeric webhookId = 0) returnformat="plain" output="false" hint="Sends a webhook.test event to one webhook now." {
+		if (not allowed(arguments.csrfToken)) {
+			return refused();
+		}
+		return answer(application.blog.webhooks.sendTest(arguments.webhookId));
+	}
+
+	remote string function sendWebhookAgain(string csrfToken = "", numeric deliveryId = 0) returnformat="plain" output="false" hint="Sends one delivery again now." {
+		if (not allowed(arguments.csrfToken)) {
+			return refused();
+		}
+		return answer(application.blog.webhooks.sendAgain(arguments.deliveryId));
+	}
+
+}
