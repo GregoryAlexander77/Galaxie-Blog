@@ -548,6 +548,8 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 			application.iniFile = expandPath(getBlogIniPath());
 			// The off switches (blog.cfc isOff) are read again from galaxie.ini.cfm.
 			structDelete(application, "galaxieSwitchesOff");
+			// Make Galaxie.cfc and the other components again on this request (2026-11-23: they are made once per start).
+			structDelete(application, "galaxieServicesBuilt");
 			// Set the common component paths
 			application.baseProxyUrl = getBaseProxyUrl(true);
 			application.baseComponentPath = getBaseComponentPath(true);
@@ -949,38 +951,24 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 			}
 		}
 
-		/* Notes: the blogname reference here is really important to the underlying logic in this application. Raymond coded this. I assumed that this was just a label, or something else inconsequential. its not. It actually is the first line in the galaxie.ini.cfm file that sets the configuration for the entire application. Unless there is something that I missed, it is essential that you leave this alone.  I am not sure why you should ever edit this, it will break the blog.
-		Raymond's comment: "Edit this line if you are not using a default blog", but I am not sure why and when this would ever apply.
-		*/
-		blogname = "Default";
-		// load and init blog
-		application.blog = createObject("component","#application.blogComponentPath#").init(blogname);
-		// load the UDF component
-		application.Udf = createObject("component","#application.udfComponentPath#");
-		// Brings the database up to date after uploading a new version (see DatabaseUpdater.cfc).
-		application.databaseUpdater = createObject("component", application.databaseUpdaterComponentPath).init(this.rootDirectoryPath, getBlogIniPath());
-		application.webForms = createObject("component", application.webFormsComponentPath).init();
-		application.locations = createObject("component", application.locationsComponentPath).init();
-		application.bookings = createObject("component", application.bookingsComponentPath).init();
-		application.payments = createObject("component", application.paymentsComponentPath).init();
-		application.members = createObject("component", application.membersComponentPath).init();
-		// Member groups (2026-11-19, members-only step 3): who may read a post limited to groups.
-		application.memberGroups = createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".models.MemberGroups" : "models.MemberGroups").init();
-		// Who can read a post (2026-11-19, members-only step 1): ORM adds Post.ReadAccess when it starts with the new entity, but getPost
-		// selects it at once, so make sure it is there. Adds it only when missing.
-		try {
-			application.databaseUpdater.ensureColumns("Post", [ { name: "ReadAccess", length: 255 } ]);
-			// And the member group a booking type gives (step 7).
-			application.databaseUpdater.ensureColumns("BookingType", [ { name: "MemberGroupAccess", length: 50 } ]);
-			// And a product (step 8).
-			application.databaseUpdater.ensureColumns("Product", [ { name: "MemberGroupAccess", length: 50 } ]);
-			// And a form that needs a sign-in (2026-11-19).
-			application.databaseUpdater.ensureColumns("WebForm", [ { name: "SendAccess", length: 20 } ]);
-		} catch (any cfcatch) {}
-		application.signIn = createObject("component", application.signInComponentPath).init();
-		application.events = createObject("component", application.eventsComponentPath).init();
-		// The shop (2026-10-20): products, cart, orders and downloads, on top of payments.
-		application.shop = createObject("component", application.shopComponentPath).init();
+		/* Galaxie.cfc and the other components are made ONCE per start of the blog (2026-11-23), not on every request: making
+		them (and checking four columns in the database) on every page view cost time on every request, and two visitors at once
+		could each replace the other's copy halfway through. A reinit (?init, ?reinit, ?reloadOrm) or a restart makes them again.
+		The blog's settings are read again on every request (refreshInstanceData below), so a change in Blog Options or Blog
+		Settings still shows on the next page. */
+		if (not structKeyExists(application, "galaxieServicesBuilt") or not structKeyExists(application, "blog")) {
+			buildServices(blogname = "Default");
+		} else {
+			// The same objects as the last request: only the settings from the Blog and BlogOption rows loaded above.
+			try {
+				application.blog.refreshInstanceData();
+			} catch (any refreshError) {
+				/* The objects in memory are from older code: new files were uploaded and the blog hasn't been reinitialised yet.
+				Make them again now instead of showing an error on every page until someone does. */
+				structDelete(application, "galaxieServicesBuilt");
+				buildServices(blogname = "Default");
+			}
+		}
 
 		//****************************************************************************************
 		//		Initialize the application and set core application vars.
@@ -991,6 +979,47 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 			session.viewedpages = structNew();
 		}
 
+	}
+
+	private void function buildServices(required string blogname) {
+		// Galaxie.cfc and the other components, made once per start of the blog (2026-11-23, see createServices).
+		lock name="galaxieBuildServices_#application.applicationName#" type="exclusive" timeout="60" {
+			if (not structKeyExists(application, "galaxieServicesBuilt") or not structKeyExists(application, "blog")) {
+				/* Notes: the blogname reference here is really important to the underlying logic in this application. Raymond coded this. I assumed that this was just a label, or something else inconsequential. its not. It actually is the first line in the galaxie.ini.cfm file that sets the configuration for the entire application. Unless there is something that I missed, it is essential that you leave this alone.  I am not sure why you should ever edit this, it will break the blog.
+				Raymond's comment: "Edit this line if you are not using a default blog", but I am not sure why and when this would ever apply.
+				*/
+				blogname = "Default";
+				// load and init blog
+				application.blog = createObject("component","#application.blogComponentPath#").init(blogname);
+				// load the UDF component
+				application.Udf = createObject("component","#application.udfComponentPath#");
+				// Brings the database up to date after uploading a new version (see DatabaseUpdater.cfc).
+				application.databaseUpdater = createObject("component", application.databaseUpdaterComponentPath).init(this.rootDirectoryPath, getBlogIniPath());
+				application.webForms = createObject("component", application.webFormsComponentPath).init();
+				application.locations = createObject("component", application.locationsComponentPath).init();
+				application.bookings = createObject("component", application.bookingsComponentPath).init();
+				application.payments = createObject("component", application.paymentsComponentPath).init();
+				application.members = createObject("component", application.membersComponentPath).init();
+				// Member groups (2026-11-19, members-only step 3): who may read a post limited to groups.
+				application.memberGroups = createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".models.MemberGroups" : "models.MemberGroups").init();
+				// Who can read a post (2026-11-19, members-only step 1): ORM adds Post.ReadAccess when it starts with the new entity, but getPost
+				// selects it at once, so make sure it is there. Adds it only when missing.
+				try {
+					application.databaseUpdater.ensureColumns("Post", [ { name: "ReadAccess", length: 255 } ]);
+					// And the member group a booking type gives (step 7).
+					application.databaseUpdater.ensureColumns("BookingType", [ { name: "MemberGroupAccess", length: 50 } ]);
+					// And a product (step 8).
+					application.databaseUpdater.ensureColumns("Product", [ { name: "MemberGroupAccess", length: 50 } ]);
+					// And a form that needs a sign-in (2026-11-19).
+					application.databaseUpdater.ensureColumns("WebForm", [ { name: "SendAccess", length: 20 } ]);
+				} catch (any cfcatch) {}
+				application.signIn = createObject("component", application.signInComponentPath).init();
+				application.events = createObject("component", application.eventsComponentPath).init();
+				// The shop (2026-10-20): products, cart, orders and downloads, on top of payments.
+				application.shop = createObject("component", application.shopComponentPath).init();
+				application.galaxieServicesBuilt = now();
+			}
+		}
 	}
 
 	private void function loadBlogSettings() {

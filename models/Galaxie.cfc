@@ -62,55 +62,8 @@
 			<cfset instance.dsn = variables.utils.configParam(variables.cfgFile,arguments.name,"dsn")>
 			<cfset instance.username = variables.utils.configParam(variables.cfgFile,arguments.name,"username")>
 			<cfset instance.password = variables.utils.configParam(variables.cfgFile,arguments.name,"password")>
-			<cfset instance.ownerEmail = application.BlogDbObj.getBlogEmail()>
-			<cfset instance.ccEmail = application.BlogDbObj.getCcEmailAddress()>
-			<cfset instance.blogUrl = application.BlogDbObj.getblogUrl()>
-			<!--- Settings. --->
-			<cfset instance.parentSiteName = application.BlogDbObj.getBlogParentSiteName()>
-			<cfset instance.parentSiteLink = application.BlogDbObj.getBlogParentSiteUrl()>	
-			<cfset instance.blogTitle = application.BlogDbObj.getBlogTitle()>
-			<cfset instance.blogDescription = application.BlogDbObj.getBlogDescription()>
-			<cfset instance.blogDBType = application.BlogDbObj.getBlogDatabaseType()>
-			<cfset instance.locale = application.BlogDbObj.getBlogLocale()>
-			<!--- I am depracating this. --->
-			<cfset instance.commentsFrom = "">
-			<cfset instance.failTo = application.BlogDbObj.getBlogEmailFailToAddress()>
-			<cfset instance.mailServer = application.BlogDbObj.getBlogMailServer()>
-			<cfset instance.mailusername = application.BlogDbObj.getBlogMailServerUserName()>
-			<cfset instance.mailpassword = application.BlogDbObj.getBlogMailServerPassword()>
-			<!--- Depracated. --->
-			<cfset instance.pingurls = "">
-			<cfset instance.blogTimeZone = application.BlogDbObj.getBlogTimeZone()>
-			<cfset instance.offset = application.BlogDbObj.getBlogServerTimeZoneOffset()>
-			<!--- Depracated. --->
-			<cfset instance.trackbackspamlist = "">
-			<cfset instance.blogkeywords = application.BlogDbObj.getBlogMetaKeywords()>
-			<!--- Blog option settings --->
-			<cfset instance.maxentries = application.BlogOptionDbObj.getEntriesPerBlogPage()>
-			<cfset instance.moderate = application.BlogOptionDbObj.getBlogModerated()>
-			<cfset instance.usecaptcha = application.BlogOptionDbObj.getUseCaptcha()>
-			<cfset instance.allowgravatars = application.BlogOptionDbObj.getAllowGravatar()>
-			<!--- Static settings --->	
-			<cfset instance.usecfp = false>
-			<cfset instance.filebrowse = true>
-			<cfset instance.settings = true>
-			<!--- The following settings are depracated. --->
-			<cfset instance.imageroot = "">
-			<cfset instance.itunesSubtitle = "">
-			<cfset instance.itunesSummary = "">
-			<cfset instance.itunesKeywords = "">
-			<cfset instance.itunesAuthor = "">
-			<cfset instance.itunesImage = "">
-			<cfset instance.itunesExplicit = "">
-			<cfset instance.usetweetbacks = false>
-			<!--- Authentication --->
-			<cfset instance.installed = application.BlogDbObj.getBlogInstalled()>
-			<cfset instance.saltalgorithm = application.BlogDbObj.getSaltAlgorithm()>
-			<cfset instance.saltkeysize = application.BlogDbObj.getSaltAlgorithmSize()>
-			<cfset instance.hashalgorithm = application.BlogDbObj.getHashAlgorithm()>
-			<cfset instance.encryptionPhrase = application.BlogDbObj.getServiceKeyEncryptionPhrase()>
-			<!--- AddThis is now depracated  --->
-			<cfset instance.addThisApiKey = application.BlogOptionDbObj.getAddThisApiKey()>	
+			<!--- The values from the Blog and BlogOption rows (2026-11-23): their own function, so each request can refresh them without making a new Galaxie.cfc. --->
+			<cfset refreshInstanceData()>
 		</cfif>
 
 		<!--- Name the blog --->
@@ -522,6 +475,11 @@
 		<cfset var postIdsToFlush = "">
 		<cfset var thisDirectory = "">
 		<cfset var thisFileNameOrFilter = "">
+
+		<!--- The lookups kept in memory (2026-11-23): addresses of categories, tags and page collections, the time zone, and which posts
+		exist. Galaxie.cfc is made once per start of the blog now, so these last until something changes; every save that changes them
+		clears the page cache through here, and so a reinit. --->
+		<cfset clearMemoryCaches()>
 
 		<!--- Flush all of the html cache files. This is used by the Refresh Site button (?reinit=1). These are all of the folders that galaxieCache saves html files to. Each file is rebuilt the next time it is needed. --->
 		<cfif arguments.type eq 'all'>
@@ -2711,6 +2669,68 @@
 
 		<cfreturn result>
 	</cffunction>
+	<cffunction name="refreshInstanceData" access="public" returnType="void" output="false" hint="Reads the blog's settings from application.BlogDbObj and application.BlogOptionDbObj into the instance struct, in place, so the services that hold it see the change (2026-11-23). Application.cfc calls it on every public request; Galaxie.cfc and its services are made once per start of the blog.">
+		<cfif not structKeyExists(variables, "instance") or not isStruct(variables.instance)><cfset variables.instance = structNew()></cfif>
+		<cfset variables.instance.ownerEmail = application.BlogDbObj.getBlogEmail()>
+		<cfset variables.instance.ccEmail = application.BlogDbObj.getCcEmailAddress()>
+		<cfset variables.instance.blogUrl = application.BlogDbObj.getblogUrl()>
+		<!--- Settings. --->
+		<cfset variables.instance.parentSiteName = application.BlogDbObj.getBlogParentSiteName()>
+		<cfset variables.instance.parentSiteLink = application.BlogDbObj.getBlogParentSiteUrl()>	
+		<cfset variables.instance.blogTitle = application.BlogDbObj.getBlogTitle()>
+		<cfset variables.instance.blogDescription = application.BlogDbObj.getBlogDescription()>
+		<cfset variables.instance.blogDBType = application.BlogDbObj.getBlogDatabaseType()>
+		<cfset variables.instance.locale = application.BlogDbObj.getBlogLocale()>
+		<!--- I am depracating this. --->
+		<cfset variables.instance.commentsFrom = "">
+		<cfset variables.instance.failTo = application.BlogDbObj.getBlogEmailFailToAddress()>
+		<cfset variables.instance.mailServer = application.BlogDbObj.getBlogMailServer()>
+		<cfset variables.instance.mailusername = application.BlogDbObj.getBlogMailServerUserName()>
+		<cfset variables.instance.mailpassword = application.BlogDbObj.getBlogMailServerPassword()>
+		<!--- Depracated. --->
+		<cfset variables.instance.pingurls = "">
+		<cfset variables.instance.blogTimeZone = application.BlogDbObj.getBlogTimeZone()>
+		<cfset variables.instance.offset = application.BlogDbObj.getBlogServerTimeZoneOffset()>
+		<!--- Depracated. --->
+		<cfset variables.instance.trackbackspamlist = "">
+		<cfset variables.instance.blogkeywords = application.BlogDbObj.getBlogMetaKeywords()>
+		<!--- Blog option settings --->
+		<cfset variables.instance.maxentries = application.BlogOptionDbObj.getEntriesPerBlogPage()>
+		<cfset variables.instance.moderate = application.BlogOptionDbObj.getBlogModerated()>
+		<cfset variables.instance.usecaptcha = application.BlogOptionDbObj.getUseCaptcha()>
+		<cfset variables.instance.allowgravatars = application.BlogOptionDbObj.getAllowGravatar()>
+		<!--- Static settings --->	
+		<cfset variables.instance.usecfp = false>
+		<cfset variables.instance.filebrowse = true>
+		<cfset variables.instance.settings = true>
+		<!--- The following settings are depracated. --->
+		<cfset variables.instance.imageroot = "">
+		<cfset variables.instance.itunesSubtitle = "">
+		<cfset variables.instance.itunesSummary = "">
+		<cfset variables.instance.itunesKeywords = "">
+		<cfset variables.instance.itunesAuthor = "">
+		<cfset variables.instance.itunesImage = "">
+		<cfset variables.instance.itunesExplicit = "">
+		<cfset variables.instance.usetweetbacks = false>
+		<!--- Authentication --->
+		<cfset variables.instance.installed = application.BlogDbObj.getBlogInstalled()>
+		<cfset variables.instance.saltalgorithm = application.BlogDbObj.getSaltAlgorithm()>
+		<cfset variables.instance.saltkeysize = application.BlogDbObj.getSaltAlgorithmSize()>
+		<cfset variables.instance.hashalgorithm = application.BlogDbObj.getHashAlgorithm()>
+		<cfset variables.instance.encryptionPhrase = application.BlogDbObj.getServiceKeyEncryptionPhrase()>
+		<!--- AddThis is now depracated  --->
+		<cfset variables.instance.addThisApiKey = application.BlogOptionDbObj.getAddThisApiKey()>	
+		<cfif not len(variables.instance.failTo ?: "")><cfset variables.instance.failTo = variables.instance.ownerEmail></cfif>
+	</cffunction>
+
+	<cffunction name="clearMemoryCaches" access="public" returnType="void" output="false" hint="Forgets the lookups kept in memory (2026-11-23): category, tag and collection addresses, the time zone and which posts exist.">
+		<cfset structDelete(variables, "catAliasCache")>
+		<cfset structDelete(variables, "tagAliasCache")>
+		<cfset structDelete(variables, "collectionAliasCache")>
+		<cfset structDelete(variables, "blogTimeZoneIdCache")>
+		<cftry><cfif structKeyExists(this, "posts")><cfset this.posts.clearMemoryCaches()></cfif><cfcatch type="any"></cfcatch></cftry>
+	</cffunction>
+
 	<cffunction name="getInstanceData" access="public" returntype="struct" output="false" hint="The blog's settings read in init (the same struct, not a copy), for the services in models/services (2026-11-22).">
 		<cfreturn variables.instance>
 	</cffunction>

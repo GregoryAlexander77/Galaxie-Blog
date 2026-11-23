@@ -2130,6 +2130,10 @@
 		<cfreturn kept.count gte minPosts>
 	</cffunction>
 
+	<cffunction name="clearMemoryCaches" access="public" returntype="void" output="false" hint="Forgets which posts exist (postExists), kept in memory between requests (2026-11-23).">
+		<cfset structDelete(variables, "existsCache")>
+	</cffunction>
+
 	<cffunction name="postLiveState" access="private" returntype="struct" output="false" hint="Whether a post is live now (released, not removed, its date has come), for the events (2026-11-22).">
 		<cfargument name="postId" type="any" required="true">
 		<cfset var state = { live: false, isPage: false }>
