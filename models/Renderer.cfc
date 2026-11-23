@@ -4642,9 +4642,10 @@ component displayname="Renderer" hint="Functions to render client side code." na
 	) output="false" hint="Renders email that will be sent to the post subscribers when a comment is made or approved." {
 			
 		// Get the comment. The comment table will have the postId
-		getComment = application.blog.comments.getComment(commentId=commentId);
-		// Get the subsriber, in particular the commenterToken to buid the unsubscribe link
-		getSubscriber = application.blog.comments.getSubscriber(subscriberEmail=getComment[1]["CommenterEmail"], postId=getComment[1]["PostId"]);
+		var getComment = application.blog.comments.getComment(commentId=commentId);
+		// The subscriber this email goes to, for their own unsubscribe link (2026-11-22: it looked up the commenter instead, so the link
+		// would have unsubscribed the commenter, and when the commenter wasn't subscribed the email stopped with an error).
+		var getSubscriber = application.blog.comments.getSubscriber(subscriberEmail=arguments.emailTo, postId=getComment[1]["PostId"]);
 			
 		// Set the values
 		if (not len(arguments.postId)) {
@@ -4672,7 +4673,7 @@ component displayname="Renderer" hint="Functions to render client side code." na
 		}
 			
 		if (not len(arguments.comments)) {
-			comments = getComment[1]["PostTitle"];
+			comments = getComment[1]["Comment"]; // 2026-11-22: was the post title
 		} else {
 			comments =arguments.comments;	
 		}
@@ -4691,7 +4692,11 @@ component displayname="Renderer" hint="Functions to render client side code." na
 			
 		if (not len(arguments.unsubscribeLink)) {
 			// Was "email=& " + the address (2026-11-19), so the address never arrived and the link couldn't unsubscribe anyone. Encoded, as an address can hold a +.
-			unsubscribeLink = application.blogHostUrl & "/?unsubscribe&email=" & encodeForUrl(commenterEmail) & "&token=" & encodeForUrl(getSubscriber[1]["SubscriberToken"]);
+			if (arrayLen(getSubscriber)) {
+				unsubscribeLink = application.blogHostUrl & "/?unsubscribe&email=" & encodeForUrl(arguments.emailTo) & "&token=" & encodeForUrl(getSubscriber[1]["SubscriberToken"]);
+			} else {
+				unsubscribeLink = callToActionLink;
+			}
 		} else {
 			unsubscribeLink = arguments.unsubscribeLink;
 		}

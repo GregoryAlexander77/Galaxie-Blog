@@ -1172,15 +1172,9 @@
 					<cfset CommenterDbObj =  entityNew("Commenter")>
 				</cfif>
 					
-				<!--- Get the user information stored in the visitor log information if possible. This should include the users IP and the client user agent string --->
-				<cfset getAnonymousUser = application.blog.visitors.getAnonymousUser(ipAddress=application.blog.getIpAddress(),httpUserAgent=CGI.Http_User_Agent)>
-				<!--- Load the db object --->
-				<cfset AnonymousUserDbObj = entityLoadByPK("AnonymousUser", getAnonymousUser[1]["AnonymousUserId"])>
-					
-				<!--- Use the set methods in the object to insert or update the record. --->
-				<cfif isDefined("AnonymousUserDbObj")>
-					<cfset CommenterDbObj.setAnonymousUserRef(AnonymousUserDbObj)>
-				</cfif>
+				<!--- 2026-11-22: this looked up a visitor record here and set it on the commenter with setAnonymousUserRef. The Commenter
+				entity has no such property, and the record it found was the admin's own (this request), not the commenter's, so saving a
+				visitor's comment in the comment window always stopped with an error. The commenter's IP address and browser are saved below. --->
 				<cfset CommenterDbObj.setFullName(arguments.name)>
 				<cfset CommenterDbObj.setEmail(arguments.email)>
 				<cfset CommenterDbObj.setWebsite(arguments.website)>
@@ -1216,6 +1210,8 @@
 			</cfif>
 			<cfset CommentDbObj.setSubscribe(arguments.subscribe)>
 			<cfset CommentDbObj.setModerated(arguments.moderated)>
+			<!--- Whether it was approved before this save (2026-11-22), so the post's subscribers are only emailed when it is just approved. --->
+			<cfset local.wasApproved = not isNull(CommentDbObj.getApproved()) and isBoolean(CommentDbObj.getApproved()) and CommentDbObj.getApproved()>
 			<cfset CommentDbObj.setApproved(arguments.approved)>
 			<cfset CommentDbObj.setSpam(arguments.spam)>		
 			<cfset CommentDbObj.setRemove(arguments.remove)>
@@ -1236,37 +1232,46 @@
 			Email the post subscribers
 			*************************************************************************************************--->
 				
-			<!--- Email the post subscribers if the comment was approved --->
-			<cfif arguments.approved>
+			<!--- Email the post subscribers when the comment was just approved (2026-11-22: not on every save of an approved comment, as the
+			comment grid's approve does). --->
+			<cfif arguments.approved and not local.wasApproved>
 
+				<!--- 2026-11-22: an email that can't be made or sent doesn't undo the save (this runs inside the transaction). --->
+				<cftry>
 				<!--- Get the commentId from the entity --->
-				<cfset commentId = CommentDbObj.getCommentId()>
+				<cfset local.savedCommentId = CommentDbObj.getCommentId()>
 				<!--- Get the comment. The comment table will have the postId --->
-				<cfset getComment = application.blog.comments.getComment(commentId=commentId)>
+				<cfset local.savedComment = getComment(commentId=local.savedCommentId)>
 				<!--- Get all post subscribers --->
-				<cfset getPostSubscribers = application.blog.getSubscribers(postId=getComment[1]["PostId"], verifiedOnly=true)>
+				<!--- 2026-11-22: getSubscriber; this called getSubscribers, which doesn't exist, so approving a comment in the comment window
+				saved it but then stopped with an error and the subscribers were never emailed. --->
+				<cfset local.getPostSubscribers = getSubscriber(postId=local.savedComment[1]["PostId"], verifiedOnly=true)>
 
 				<!--- Loop through the post subscribers --->
-				<cfloop from="1" to="#arrayLen(getPostSubscribers)#" index="i">
+				<cfloop from="1" to="#arrayLen(local.getPostSubscribers)#" index="local.i">
 
 					<!--- Set the recipient --->
 					<!--- 2026-10-14: [i], not [1] - it sent every email to the first subscriber and none to the others. --->
-					<cfset emailTo = getPostSubscribers[i]["SubscriberEmail"]>
+					<cfset local.emailTo = local.getPostSubscribers[local.i]["SubscriberEmail"]>
 
 					<!--- Render the email --->
-					<cfinvoke component="#RendererObj#" method="renderCommentEmailToPostSubscribers" returnvariable="postSubscriberEmail">
-						<cfinvokeargument name="commentId" value="#commentId#">
-						<cfinvokeargument name="emailTo" value="#emailTo#">
+					<cfinvoke component="#RendererObj#" method="renderCommentEmailToPostSubscribers" returnvariable="local.postSubscriberEmail">
+						<cfinvokeargument name="commentId" value="#local.savedCommentId#">
+						<cfinvokeargument name="emailTo" value="#local.emailTo#">
 					</cfinvoke>
 
 					<!--- Email the rendered content to the post subscribers --->
 					<cfset UtilsObj.mail(
-						to=#emailTo#,
+						to=#local.emailTo#,
 						subject="Message sent via #application.BlogDbObj.getBlogTitle()#",
-						body=postSubscriberEmail)>
+						body=local.postSubscriberEmail)>
 
 				</cfloop>
 
+				<cfcatch type="any">
+					<cflog file="galaxieBlogErrors" type="error" text="saveComment: the email to the post's subscribers for comment #arguments.commentId# was not sent: #cfcatch.message#">
+				</cfcatch>
+				</cftry>
 			</cfif><!---<cfif arguments.approved>--->
 				
 			<!--- **********************************************************************************************
@@ -1293,7 +1298,7 @@
 		
 		<!--- Refresh the galaxie cache --->
 		<cfif arguments.approved>
-			<cfset variables.blog.flushGalaxieCache(type='comment', postId='#getComment[1]["PostId"]#')>
+			<cfset variables.blog.flushGalaxieCache(type='comment', postId=CommentDbObj.getPostRef().getPostId())>
 		</cfif>
 
 		<cfreturn serializeJson(arguments.commentId)>
