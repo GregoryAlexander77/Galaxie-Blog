@@ -34,8 +34,9 @@ component displayName="ProxyController" extends="ApiBase" output="false" hint="T
 		} else if (returnFormat eq "wddx") {
 			cfwddx(action="cfml2wddx", input=result, output="local.packet");
 			writeOutput(local.packet);
-		} else if (isSimpleValue(result)) {
-			// Text a function made itself (most of them serialize their own answer) goes out as it is, as ColdFusion and Lucee do.
+		} else if (isSimpleValue(result) and not structKeyExists(server, "lucee")) {
+			// Adobe ColdFusion sends text a function made itself (most of them serialize their own answer) as it is;
+			// Lucee encodes it as a JSON string, so on Lucee it goes through serializeJSON below like everything else.
 			writeOutput(result);
 		} else {
 			cfcontent(type="application/json; charset=utf-8");
