@@ -225,7 +225,7 @@
 
 			jQuery.ajax({
 				type: 'post',
-				url: '<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=' + proxyMethod + '&csrfToken=<cfoutput>#csrfToken#</cfoutput>',
+				url: '<cfoutput>#application.baseUrl#</cfoutput>/api/Visitors.cfc?method=' + proxyMethod + '&csrfToken=<cfoutput>#csrfToken#</cfoutput>',
 				dataType: "json",
 				success: function(response) {
 
@@ -335,7 +335,7 @@
 		function postBanChange(mode, banValues, unbanValues, action){
 			jQuery.ajax({
 				type: 'post',
-				url: '<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=saveAnonymousUserBan&csrfToken=<cfoutput>#csrfToken#</cfoutput>',
+				url: '<cfoutput>#application.baseUrl#</cfoutput>/api/Visitors.cfc?method=saveAnonymousUserBan&csrfToken=<cfoutput>#csrfToken#</cfoutput>',
 				data: {
 					csrfToken: $('#csrfToken').val(),
 					banType: mode,

@@ -31,7 +31,7 @@
 		memberSignInsDs = new kendo.data.DataSource({
 			transport: {
 				read: {
-					url: "<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=getMemberSignInsForGrid&gridType=kendo&memberId=<cfoutput>#signInsMemberId#</cfoutput>&csrfToken=<cfoutput>#csrfToken#</cfoutput>",
+					url: "<cfoutput>#application.baseUrl#</cfoutput>/api/Members.cfc?method=getMemberSignInsForGrid&gridType=kendo&memberId=<cfoutput>#signInsMemberId#</cfoutput>&csrfToken=<cfoutput>#csrfToken#</cfoutput>",
 					dataType: "json",
 					method: "post"
 				},

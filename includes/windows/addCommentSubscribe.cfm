@@ -158,7 +158,7 @@ This section has been completely redesigned by Gregory --->
 			captchaTextObj: captchaTextDs = new kendo.data.DataSource({
 			  transport: {
 				read:  {
-					url: "<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=getCaptchaAsJson", // the cfc component which processes the query and returns a json string. 
+					url: "<cfoutput>#application.baseUrl#</cfoutput>/api/Comments.cfc?method=getCaptchaAsJson", // the cfc component which processes the query and returns a json string. 
 					dataType: "json", // Use json if the template is on the current server. If not, use jsonp for cross domain reads.
 					method: "post" // Note: when the method is set to "get", the query will be cached by default. This is not ideal. 
 				},//..read
@@ -282,7 +282,7 @@ This section has been completely redesigned by Gregory --->
 				if (element.val() != getCapthchaValidatedValue()){
 					<!--- Post to the server side method that will validate the captcha text. --->
 					$.ajax({
-						url: "<cfoutput>#application.proxyControllerUrl#</cfoutput>?method=validateCaptcha",
+						url: "<cfoutput>#application.apiUrl#</cfoutput>/Comments.cfc?method=validateCaptcha",
 						dataType: 'json', // Use json for same domain posts. Use jsonp for crossdomain. 
 						data: { 
 							<!--- Send in the arguments. --->

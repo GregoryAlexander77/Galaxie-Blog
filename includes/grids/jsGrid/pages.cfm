@@ -173,7 +173,7 @@ New Errors in June 2025: CF update 14 tightened down strict argument matching an
 					console.log(filter);
 					return $.ajax({
 						type: "GET",
-						url: "<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=getPostsForGrid&gridType=jsGrid&showPages=<cfoutput>#showPages#</cfoutput>&showBlogPosts=<cfoutput>#showBlogPosts#</cfoutput>&csrfToken=<cfoutput>#csrfToken#</cfoutput>",
+						url: "<cfoutput>#application.baseUrl#</cfoutput>/api/Posts.cfc?method=getPostsForGrid&gridType=jsGrid&showPages=<cfoutput>#showPages#</cfoutput>&showBlogPosts=<cfoutput>#showBlogPosts#</cfoutput>&csrfToken=<cfoutput>#csrfToken#</cfoutput>",
 						data: filter,
 						dataType: "json"
 					<!--- Note: you can't simply use the xhr done, complete or success methods here. If you do, the 'please wait' dialog will stay up indefinately as jsGrid does not think that the ajax is done. Instead, we must use a promise, ie the 'then' statement like we are doing here. --->
@@ -202,7 +202,7 @@ New Errors in June 2025: CF update 14 tightened down strict argument matching an
 				updateItem: function(value, item) {
 					return $.ajax({
 						type: "post",
-						url: "<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=updatePostViaJsGrid",
+						url: "<cfoutput>#application.baseUrl#</cfoutput>/api/Posts.cfc?method=updatePostViaJsGrid",
 						<!--- Pass the needed data. The only thing editable in this grid is the released checkbox --->
 						data: {
 							<!--- Note: the PostId is not in the grid, but it is within the data that is passed to the grid. Anything coming from the json string that is used to load data is available. --->
@@ -235,7 +235,7 @@ New Errors in June 2025: CF update 14 tightened down strict argument matching an
 				deleteItem: function(value, item) {
 					return $.ajax({
 						type: "post",
-						url: "<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=removePostViaJsGrid",
+						url: "<cfoutput>#application.baseUrl#</cfoutput>/api/Posts.cfc?method=removePostViaJsGrid",
 						<!--- Pass the needed data. --->
 						data: {
 							<!--- Pass the Post to the cfc on the back end. Note: the postId is not in the grid, but it is within the data that is passed to the grid. Anything coming from the json string that is used to load data is available. --->

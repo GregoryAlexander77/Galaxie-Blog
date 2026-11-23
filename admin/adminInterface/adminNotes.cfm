@@ -42,7 +42,7 @@ Before including it, set:
 $(function () {
 	var domId = "<cfoutput>#jsStringFormat(notesDomId)#</cfoutput>", kind = "<cfoutput>#jsStringFormat(notesKind)#</cfoutput>", itemId = <cfoutput>#notesItemId#</cfoutput>;
 	var box = $("#" + domId), status = $("#" + domId + "Status"), saved = box.val(), timer = null;
-	var proxy = "<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=";
+	var proxy = "<cfoutput>#application.baseUrl#</cfoutput>/api/Posts.cfc?method=";
 	function parse(response) { if (typeof response === "string") { try { response = JSON.parse(response); } catch (e) {} } return response; }
 	function changed(r) { return r.updated ? "Last changed " + r.updated + (r.updatedBy ? " by " + r.updatedBy : "") + "." : ""; }
 	function save() {

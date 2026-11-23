@@ -495,7 +495,7 @@
 			if (list.is(":visible")) { list.hide(); return; }
 			var text = function (value) { return $("<div/>").text(value === null || value === undefined ? "" : String(value)).html(); };
 			list.html("Loading...").show();
-			$.getJSON("<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=getTrafficSources&csrfToken=<cfoutput>#csrfToken#</cfoutput>&days=0&anonymousUserId=" + anonymousUserId).done(function (result) {
+			$.getJSON("<cfoutput>#application.baseUrl#</cfoutput>/api/Visitors.cfc?method=getTrafficSources&csrfToken=<cfoutput>#csrfToken#</cfoutput>&days=0&anonymousUserId=" + anonymousUserId).done(function (result) {
 				// Adobe ColdFusion sends the answer as a JSON string inside JSON (the ProxyController pattern); Lucee sends it as is.
 				if (typeof result === "string") { try { result = JSON.parse(result); } catch (e) { result = {}; } }
 				var rows = result.rows || [];
@@ -561,7 +561,7 @@
 		function saveIpOrUserAgentBan(banType, value, banned, note){
 			return jQuery.ajax({
 				type: 'post',
-				url: '<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=saveAnonymousUserBan&csrfToken=<cfoutput>#csrfToken#</cfoutput>',
+				url: '<cfoutput>#application.baseUrl#</cfoutput>/api/Visitors.cfc?method=saveAnonymousUserBan&csrfToken=<cfoutput>#csrfToken#</cfoutput>',
 				data: {
 					csrfToken: $('#csrfToken').val(),
 					banType: banType,

@@ -8,7 +8,7 @@
 	casing) applies to Kendo template field access as well. --->
 <cfset gridName = "bannedUsersGrid">
 <cfparam name="pageTitle" default="Banned Users" type="string">
-<cfset getUrl = application.baseUrl & '/api/ProxyController.cfc?method=getBannedUsersForGrid&gridType=kendo&csrfToken=' & csrfToken>
+<cfset getUrl = application.baseUrl & '/api/Visitors.cfc?method=getBannedUsersForGrid&gridType=kendo&csrfToken=' & csrfToken>
 </cfsilent>
 <html>
 <head><cfoutput>

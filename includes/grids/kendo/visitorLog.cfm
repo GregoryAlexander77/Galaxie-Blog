@@ -7,7 +7,7 @@
 <cfset gridName = "visitorLogGrid">
 <!--- A virtual grid (2026-10-23, owner): rows are fetched a page at a time as you scroll, sorted and filtered on the server
 (ProxyController.cfc getVisitorLogForVirtualGrid, blog.cfc getVisitorLogPage). --->
-<cfset getUrl = application.baseUrl & '/api/ProxyController.cfc?method=getVisitorLogForVirtualGrid'>
+<cfset getUrl = application.baseUrl & '/api/Visitors.cfc?method=getVisitorLogForVirtualGrid'>
 <cfparam name="pageTitle" default="" type="string">
 
 <cfif structKeyExists(URL, "optArgs") and isNumeric(URL.optArgs) and URL.optArgs gt 0>

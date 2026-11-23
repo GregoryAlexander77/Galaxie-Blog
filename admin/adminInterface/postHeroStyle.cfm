@@ -55,7 +55,7 @@ has its own look, so the cards don't show for one. optArgs is the postId. --->
 					$("#postHeroTextMotionSaved").text("Saving...");
 					jQuery.ajax({
 						type: "post",
-						url: "<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=savePostHeroTextMotion",
+						url: "<cfoutput>#application.baseUrl#</cfoutput>/api/Posts.cfc?method=savePostHeroTextMotion",
 						data: { csrfToken: "<cfoutput>#csrfToken#</cfoutput>", postId: <cfoutput>#val(URL.optArgs)#</cfoutput>, textMotion: this.value() },
 						dataType: "json",
 						success: function (response) {
@@ -89,7 +89,7 @@ has its own look, so the cards don't show for one. optArgs is the postId. --->
 				$("#postHeroStyleSaved").text("Saving...");
 				jQuery.ajax({
 					type: "post",
-					url: "<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=savePostHeroStyle",
+					url: "<cfoutput>#application.baseUrl#</cfoutput>/api/Posts.cfc?method=savePostHeroStyle",
 					data: { csrfToken: "<cfoutput>#csrfToken#</cfoutput>", postId: <cfoutput>#val(URL.optArgs)#</cfoutput>, heroStyle: $(this).val() },
 					dataType: "json",
 					success: function (response) {

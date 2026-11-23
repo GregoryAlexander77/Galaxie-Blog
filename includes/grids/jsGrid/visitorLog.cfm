@@ -5,7 +5,7 @@
 <!--- Note: this grid has various arguments, the usage is return createAdminInterfaceWindow(63, anonymousUserId,IpAddressId,postId) send in by the URL. The vars are: createCustomInterfaceWindow(Id, optArgs, otherArgs, otherArgs1) You can send in a 0 for one of the arguments if you don't want to filter by one of the criteria. We will construct the URL sent to the server dyncamically --->
 <!--- 2026-10-24 (owner): one page at a time from the server (getVisitorLogForJsGrid), not up to 5000 rows at once. The window's own
 limits go as fixed* names, since the grid's filters send the plain column names. --->
-<cfset getUrl = application.baseUrl & '/api/ProxyController.cfc?method=getVisitorLogForJsGrid'>
+<cfset getUrl = application.baseUrl & '/api/Visitors.cfc?method=getVisitorLogForJsGrid'>
 <cfparam name="pageTitle" default="" type="string">
 
 <!--- Construct the URL --->

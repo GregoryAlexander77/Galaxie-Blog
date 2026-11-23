@@ -75,7 +75,7 @@ placed as it is without the form editor. Each time one is placed it is made as a
 			}
 			jQuery.ajax({
 				type: "post",
-				url: "<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=useReadyMadeForm",
+				url: "<cfoutput>#application.baseUrl#</cfoutput>/api/Forms.cfc?method=useReadyMadeForm",
 				data: { csrfToken: "<cfoutput>#csrfToken#</cfoutput>", key: item.readyMade, usedFor: $.trim($("#title").val() || "") },
 				dataType: "json",
 				success: function(response) {

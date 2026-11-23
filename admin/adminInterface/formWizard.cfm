@@ -203,7 +203,7 @@ optArgs is 0; otherArgs is a title typed in Insert Form's search, or empty. --->
 		};
 		var buttons = $("#formWizard .gw-buttons .k-button").prop("disabled", true);
 		jQuery.ajax({
-			type: "post", url: BASE + "/api/ProxyController.cfc?method=saveWebForm", dataType: "json",
+			type: "post", url: BASE + "/api/Forms.cfc?method=saveWebForm", dataType: "json",
 			data: { csrfToken: CSRF, formJson: JSON.stringify(data) },
 			success: function (r) {
 				if (typeof r === "string") { try { r = JSON.parse(r); } catch (e) {} }

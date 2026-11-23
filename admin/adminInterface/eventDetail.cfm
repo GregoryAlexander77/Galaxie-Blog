@@ -56,7 +56,7 @@ person:user:5 / person:guest:3 in OrganizerUrl ("guest" is only the internal nam
 	function eventUseSignupForm() {
 		jQuery.ajax({
 			type: "post",
-			url: "<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=getEventSignupForm",
+			url: "<cfoutput>#application.baseUrl#</cfoutput>/api/Events.cfc?method=getEventSignupForm",
 			data: { csrfToken: "<cfoutput>#csrfToken#</cfoutput>" },
 			dataType: "json",
 			success: function(result) {
@@ -203,7 +203,7 @@ person:user:5 / person:guest:3 in OrganizerUrl ("guest" is only the internal nam
 			$.when(kendo.ui.ExtWaitDialog.show({ title: "Please wait...", message: "Saving the event.", icon: "k-ext-information", width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>" }));
 			jQuery.ajax({
 				type: "post",
-				url: "<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=saveEvent",
+				url: "<cfoutput>#application.baseUrl#</cfoutput>/api/Events.cfc?method=saveEvent",
 				data: data,
 				dataType: "json",
 				success: function(response) {
@@ -218,7 +218,7 @@ person:user:5 / person:guest:3 in OrganizerUrl ("guest" is only the internal nam
 							$.when(kendo.ui.ExtWaitDialog.show({ title: "Please wait...", message: "Cancelling the sign-ups and making the refunds.", icon: "k-ext-information", width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>" }));
 							jQuery.ajax({
 								type: "post",
-								url: "<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=adminCancelAllRsvps",
+								url: "<cfoutput>#application.baseUrl#</cfoutput>/api/Events.cfc?method=adminCancelAllRsvps",
 								data: { csrfToken: "<cfoutput>#csrfToken#</cfoutput>", postId: <cfoutput>#eventPostId#</cfoutput> },
 								dataType: "json",
 								success: function(result) {
@@ -250,7 +250,7 @@ person:user:5 / person:guest:3 in OrganizerUrl ("guest" is only the internal nam
 				if (!answer['button'] || answer['button'] !== 'Yes') { return; }
 				jQuery.ajax({
 					type: "post",
-					url: "<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=deleteEvent",
+					url: "<cfoutput>#application.baseUrl#</cfoutput>/api/Events.cfc?method=deleteEvent",
 					data: { csrfToken: "<cfoutput>#csrfToken#</cfoutput>", postId: <cfoutput>#eventPostId#</cfoutput> },
 					dataType: "json",
 					success: function(response) {

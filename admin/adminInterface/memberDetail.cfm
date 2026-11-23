@@ -46,7 +46,7 @@ ProxyController.cfc's setMemberStatus, adminDeleteMember and adminExportPersonDa
 				if (!answer['button'] || answer['button'] !== 'Yes') { return; }
 				jQuery.ajax({
 					type: "post",
-					url: "<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=setMemberStatus",
+					url: "<cfoutput>#application.baseUrl#</cfoutput>/api/Members.cfc?method=setMemberStatus",
 					data: { csrfToken: "<cfoutput>#csrfToken#</cfoutput>", memberId: <cfoutput>#detailMember.memberId#</cfoutput>, status: status },
 					dataType: "json",
 					success: function(response) {
@@ -67,7 +67,7 @@ ProxyController.cfc's setMemberStatus, adminDeleteMember and adminExportPersonDa
 			var body = new URLSearchParams();
 			body.append("csrfToken", "<cfoutput>#csrfToken#</cfoutput>");
 			body.append("email", "<cfoutput>#encodeForJavaScript(detailPerson.email)#</cfoutput>");
-			fetch("<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=adminExportPersonData", { method: "POST", body: body, credentials: "same-origin", cache: "no-store" })
+			fetch("<cfoutput>#application.baseUrl#</cfoutput>/api/Members.cfc?method=adminExportPersonData", { method: "POST", body: body, credentials: "same-origin", cache: "no-store" })
 				.then(function(response) {
 					if (response.status === 403) { createLoginWindow(); throw new Error("signed out"); }
 					if (!response.ok) { throw new Error("status " + response.status); }
@@ -107,7 +107,7 @@ ProxyController.cfc's setMemberStatus, adminDeleteMember and adminExportPersonDa
 				if (!answer['button'] || answer['button'] !== 'Yes') { return; }
 				jQuery.ajax({
 					type: "post",
-					url: "<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=adminRemoveMemberPicture",
+					url: "<cfoutput>#application.baseUrl#</cfoutput>/api/Members.cfc?method=adminRemoveMemberPicture",
 					data: { csrfToken: "<cfoutput>#csrfToken#</cfoutput>", memberId: <cfoutput>#detailMember.memberId#</cfoutput> },
 					dataType: "json",
 					success: function(response) {
@@ -125,7 +125,7 @@ ProxyController.cfc's setMemberStatus, adminDeleteMember and adminExportPersonDa
 				if (!answer['button'] || answer['button'] !== 'Yes') { return; }
 				jQuery.ajax({
 					type: "post",
-					url: "<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=adminDeletePerson",
+					url: "<cfoutput>#application.baseUrl#</cfoutput>/api/Members.cfc?method=adminDeletePerson",
 					data: { csrfToken: "<cfoutput>#csrfToken#</cfoutput>", email: "<cfoutput>#encodeForJavaScript(detailPerson.email)#</cfoutput>" },
 					dataType: "json",
 					success: function(response) {

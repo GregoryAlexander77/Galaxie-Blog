@@ -338,7 +338,7 @@ optArgs (11-07, owner: scenes go into posts from the post's side, so the wizard 
 		var data = new FormData(); data.append("csrfToken", CSRF); data.append("file", file);
 		status.text("Uploading " + file.name + "...");
 		jQuery.ajax({
-			type: "post", url: BASE + "/api/ProxyController.cfc?method=uploadSceneImage", data: data, processData: false, contentType: false, dataType: "json",
+			type: "post", url: BASE + "/api/Posts.cfc?method=uploadSceneImage", data: data, processData: false, contentType: false, dataType: "json",
 			success: function (r) {
 				status.text("");
 				if (typeof r === "string") { try { r = JSON.parse(r); } catch (e) {} }
@@ -530,7 +530,7 @@ optArgs (11-07, owner: scenes go into posts from the post's side, so the wizard 
 			var s = waiting.shift();
 			if (!s) { save(); return; }
 			jQuery.ajax({
-				type: "post", url: BASE + "/api/ProxyController.cfc?method=useReadyMadeForm", dataType: "json",
+				type: "post", url: BASE + "/api/Forms.cfc?method=useReadyMadeForm", dataType: "json",
 				data: { csrfToken: CSRF, key: s.pendingReadyMade, usedFor: post.id ? post.title.replace(/^Page: /, "") : lookName },
 				success: function (r) {
 					if (typeof r === "string") { try { r = JSON.parse(r); } catch (e) {} }
@@ -542,7 +542,7 @@ optArgs (11-07, owner: scenes go into posts from the post's side, so the wizard 
 		};
 		var save = function () {
 			jQuery.ajax({
-				type: "post", url: BASE + "/api/ProxyController.cfc?method=saveScene", dataType: "json",
+				type: "post", url: BASE + "/api/Posts.cfc?method=saveScene", dataType: "json",
 				data: { csrfToken: CSRF, sceneId: 0, alias: alias, active: true, sceneJson: JSON.stringify(scene) },
 				success: function (r) {
 					if (typeof r === "string") { try { r = JSON.parse(r); } catch (e) {} }
@@ -557,7 +557,7 @@ optArgs (11-07, owner: scenes go into posts from the post's side, so the wizard 
 					}
 					if (MODE !== "new" || !post.id) { done(sceneId, null); return; }
 					jQuery.ajax({
-						type: "post", url: BASE + "/api/ProxyController.cfc?method=setPostScene", dataType: "json",
+						type: "post", url: BASE + "/api/Posts.cfc?method=setPostScene", dataType: "json",
 						data: { csrfToken: CSRF, postId: post.id, alias: alias },
 						success: function (r2) {
 							if (typeof r2 === "string") { try { r2 = JSON.parse(r2); } catch (e) {} }

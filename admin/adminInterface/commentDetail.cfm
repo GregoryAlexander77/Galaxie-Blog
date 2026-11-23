@@ -9,7 +9,7 @@
 	<cfset selectorId = "commentEditor">
 	<cfset editorHeight = "300">
 	<!--- This string is used by the tiny mce editor to handle image uploads --->
-	<cfset imageHandlerUrl = application.baseUrl & "/api/ProxyController.cfc?method=uploadImage&mediaProcessType=comment&mediaType=image&postId=" & getComment[1]['PostId'] & "&commentId=" & URL.optArgs & "&selectorId=" & selectorId & "&csrfToken=" & csrfToken>
+	<cfset imageHandlerUrl = application.baseUrl & "/api/Media.cfc?method=uploadImage&mediaProcessType=comment&mediaType=image&postId=" & getComment[1]['PostId'] & "&commentId=" & URL.optArgs & "&selectorId=" & selectorId & "&csrfToken=" & csrfToken>
 	<cfset contentVar = getComment[1]["Comment"]>
 	<cfset imageMediaIdField = "imageMediaId">
 	<cfset imageClass = "entryImage">
@@ -454,7 +454,7 @@
 			
 			jQuery.ajax({
 				type: 'post', 
-				url: '<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=saveComment',
+				url: '<cfoutput>#application.baseUrl#</cfoutput>/api/Comments.cfc?method=saveComment',
 				data: { // arguments
 					<!--- We are going to map the extact same arguments, in order, of the method in the cfc here. Notes: we can also use 'data: $("#deptDetails").serialize()' or use the stringify method to pass it as an array of values. --->
 					csrfToken: '<cfoutput>#csrfToken#</cfoutput>',

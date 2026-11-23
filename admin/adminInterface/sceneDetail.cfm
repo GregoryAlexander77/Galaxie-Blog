@@ -164,7 +164,7 @@ chose "this server only" (Scenes window settings). --->
 <!--- The rich text editor for a section's text: the blog's shared TinyMCE setup, without the menu bar (tinyMce.cfm, case sceneTextEditor). --->
 <cfset selectorId = "sceneTextEditor">
 <cfset editorHeight = "240">
-<cfset imageHandlerUrl = application.baseUrl & "/api/ProxyController.cfc?method=uploadSceneImage&csrfToken=" & csrfToken>
+<cfset imageHandlerUrl = application.baseUrl & "/api/Posts.cfc?method=uploadSceneImage&csrfToken=" & csrfToken>
 <cfset contentVar = "">
 <cfset imageMediaIdField = "mediaId">
 <cfset imageClass = "entryImage">
@@ -680,7 +680,7 @@ $(document).ready(function () {
 		status.text("Uploading " + file.name + "...");
 		jQuery.ajax({
 			type: "post",
-			url: BASE_URL + "/api/ProxyController.cfc?method=uploadSceneImage",
+			url: BASE_URL + "/api/Posts.cfc?method=uploadSceneImage",
 			data: data, processData: false, contentType: false, dataType: "json",
 			success: function (response) {
 				status.text("");
@@ -1389,7 +1389,7 @@ $(document).ready(function () {
 	function sceneLabel() { return $.trim(scene.name || $("#sceneAlias").val() || "") ? $.trim(scene.name || $("#sceneAlias").val()) + " scene" : "scene"; }
 	function makeReadyForm(key, done, failed) {
 		jQuery.ajax({
-			type: "post", url: BASE_URL + "/api/ProxyController.cfc?method=useReadyMadeForm",
+			type: "post", url: BASE_URL + "/api/Forms.cfc?method=useReadyMadeForm",
 			data: { csrfToken: CSRF, key: key, usedFor: sceneLabel() }, dataType: "json",
 			success: function (response) {
 				if (typeof response === "string") { try { response = JSON.parse(response); } catch (e) {} }
@@ -1417,7 +1417,7 @@ $(document).ready(function () {
 			if (panel.is(":visible")) { panel.hide(); return; }
 			panel.show().text("Loading the form...");
 			jQuery.ajax({
-				type: "post", url: BASE_URL + "/api/ProxyController.cfc?method=getWebFormQuickEdit",
+				type: "post", url: BASE_URL + "/api/Forms.cfc?method=getWebFormQuickEdit",
 				data: { csrfToken: CSRF, webFormId: f.id }, dataType: "json",
 				success: function (response) {
 					if (typeof response === "string") { try { response = JSON.parse(response); } catch (e) {} }
@@ -1458,7 +1458,7 @@ $(document).ready(function () {
 			if (!fields.length) { status.text("A form needs at least one question."); return; }
 			save.prop("disabled", true); status.text("Saving...");
 			jQuery.ajax({
-				type: "post", url: BASE_URL + "/api/ProxyController.cfc?method=saveWebFormQuickEdit",
+				type: "post", url: BASE_URL + "/api/Forms.cfc?method=saveWebFormQuickEdit",
 				data: { csrfToken: CSRF, webFormId: f.id, description: words.val(), buttonLabel: button.val(), notifyEmails: emails.val(), fieldsJson: JSON.stringify(fields) }, dataType: "json",
 				success: function (response) {
 					save.prop("disabled", false);
@@ -1538,7 +1538,7 @@ $(document).ready(function () {
 		$.when(kendo.ui.ExtYesNoDialog.show({ title: "Remove " + $("<div/>").text(st.name).html() + "?", message: "It will no longer be offered in the gallery. Scenes already made from it stay as they are.", icon: "k-ext-question", width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>" })).done(function (answer) {
 			if (answer['button'] !== 'Yes') { return; }
 			jQuery.ajax({
-				type: "post", url: BASE_URL + "/api/ProxyController.cfc?method=deleteSceneTemplate",
+				type: "post", url: BASE_URL + "/api/Posts.cfc?method=deleteSceneTemplate",
 				data: { csrfToken: CSRF, templateId: st.json.templateId }, dataType: "json",
 				success: function (response) {
 					if (typeof response === "string") { try { response = JSON.parse(response); } catch (e) {} }
@@ -1568,7 +1568,7 @@ $(document).ready(function () {
 			if (!$.trim(name.val()).length) { alertBox("Please check", "The ready-made scene needs a name."); return; }
 			saveIt.prop("disabled", true);
 			jQuery.ajax({
-				type: "post", url: BASE_URL + "/api/ProxyController.cfc?method=saveSceneTemplate",
+				type: "post", url: BASE_URL + "/api/Posts.cfc?method=saveSceneTemplate",
 				data: { csrfToken: CSRF, name: $.trim(name.val()), description: $.trim(description.val()), sceneJson: JSON.stringify(scene) }, dataType: "json",
 				success: function (response) {
 					saveIt.prop("disabled", false);
@@ -1914,7 +1914,7 @@ $(document).ready(function () {
 	function showOn(link, alias, done) {
 		if (alias && sceneId === 0) { alertBox("Save the scene first", "A scene shows on a post or page once it has been saved.", "k-ext-information"); return; }
 		jQuery.ajax({
-			type: "post", url: BASE_URL + "/api/ProxyController.cfc?method=setPostScene", dataType: "json",
+			type: "post", url: BASE_URL + "/api/Posts.cfc?method=setPostScene", dataType: "json",
 			data: { csrfToken: CSRF, postId: link.id, alias: alias },
 			success: function (response) {
 				if (typeof response === "string") { try { response = JSON.parse(response); } catch (e) {} }
@@ -1985,7 +1985,7 @@ $(document).ready(function () {
 		scene.settings = scene.settings || {}; scene.settings.movingHeroPicture = true; scene.settings.type = "heroParallax";
 		$("#sceneSave").prop("disabled", true); $("#sceneSaved").text("Saving...");
 		jQuery.ajax({
-			type: "post", url: "<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=saveSceneTemplate", dataType: "json",
+			type: "post", url: "<cfoutput>#application.baseUrl#</cfoutput>/api/Posts.cfc?method=saveSceneTemplate", dataType: "json",
 			data: { csrfToken: "<cfoutput>#csrfToken#</cfoutput>", name: scene.name, description: "", sceneJson: JSON.stringify(scene), templateId: PICTURE_ID > 0 ? PICTURE_ID : 0 },
 			success: function (r) {
 				$("#sceneSave").prop("disabled", false);
@@ -2008,7 +2008,7 @@ $(document).ready(function () {
 		var alias = $.trim($("#sceneAlias").val());
 		jQuery.ajax({
 			type: "post",
-			url: "<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=saveScene",
+			url: "<cfoutput>#application.baseUrl#</cfoutput>/api/Posts.cfc?method=saveScene",
 			data: { csrfToken: "<cfoutput>#csrfToken#</cfoutput>", sceneId: sceneId, alias: alias, active: $("#sceneActive").is(":checked"), sceneJson: JSON.stringify(scene) },
 			dataType: "json",
 			success: function (response) {

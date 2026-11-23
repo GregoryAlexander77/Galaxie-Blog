@@ -86,7 +86,7 @@ $(document).ready(function () {
 		$("#postSceneSave, #postSceneRemove").prop("disabled", true);
 		jQuery.ajax({
 			type: "post",
-			url: baseUrl + "/api/ProxyController.cfc?method=setPostScene",
+			url: baseUrl + "/api/Posts.cfc?method=setPostScene",
 			data: { csrfToken: "<cfoutput>#csrfToken#</cfoutput>", postId: postId, alias: alias },
 			dataType: "json",
 			success: function (response) {

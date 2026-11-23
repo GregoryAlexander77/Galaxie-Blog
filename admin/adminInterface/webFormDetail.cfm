@@ -242,7 +242,7 @@ the submissions already received - stay matched to it when the label changes. --
 			if (!title.length) { return; }
 			jQuery.ajax({
 				type: 'post',
-				url: '<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=createPageForWebForm',
+				url: '<cfoutput>#application.baseUrl#</cfoutput>/api/Forms.cfc?method=createPageForWebForm',
 				data: { csrfToken: '<cfoutput>#csrfToken#</cfoutput>', title: title },
 				dataType: "json",
 				success: function(response) {
@@ -324,7 +324,7 @@ the submissions already received - stay matched to it when the label changes. --
 			$.when(kendo.ui.ExtWaitDialog.show({ title: "Please wait...", message: "Saving the form.", width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>", icon: "k-ext-information" }));
 			jQuery.ajax({
 				type: 'post',
-				url: '<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=saveWebForm',
+				url: '<cfoutput>#application.baseUrl#</cfoutput>/api/Forms.cfc?method=saveWebForm',
 				data: { csrfToken: '<cfoutput>#csrfToken#</cfoutput>', formJson: JSON.stringify(formData) },
 				dataType: "json",
 				success: function(response) {

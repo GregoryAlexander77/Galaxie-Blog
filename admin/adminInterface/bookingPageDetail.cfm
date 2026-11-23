@@ -26,7 +26,7 @@ away by ProxyController.cfc's saveBookingPage; Make it an ordinary page takes th
 		$("#bookingPageSave").on("click", function() {
 			jQuery.ajax({
 				type: "post",
-				url: "<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=saveBookingPage",
+				url: "<cfoutput>#application.baseUrl#</cfoutput>/api/Bookings.cfc?method=saveBookingPage",
 				data: { csrfToken: "<cfoutput>#csrfToken#</cfoutput>", postId: <cfoutput>#bookingPagePostId#</cfoutput>, offer: offerList.value() },
 				dataType: "json",
 				success: function(response) {
@@ -47,7 +47,7 @@ away by ProxyController.cfc's saveBookingPage; Make it an ordinary page takes th
 				if (answer['button'] !== 'Yes') { return; }
 				jQuery.ajax({
 					type: "post",
-					url: "<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=removeBookingPage",
+					url: "<cfoutput>#application.baseUrl#</cfoutput>/api/Bookings.cfc?method=removeBookingPage",
 					data: { csrfToken: "<cfoutput>#csrfToken#</cfoutput>", postId: <cfoutput>#bookingPagePostId#</cfoutput> },
 					dataType: "json",
 					success: function(response) {

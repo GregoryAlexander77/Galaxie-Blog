@@ -3,7 +3,7 @@
 <!--- Kendo Grid version of ../jsGrid/userHistory.cfm -- read only login history for a single user
 	(username passed in via URL.optArgs from createAdminInterfaceWindow(10, username)). --->
 <cfset gridName = "userHistoryGrid">
-<cfset getUrl = application.baseUrl & '/api/ProxyController.cfc?method=getUserHistoryForGrid&gridType=kendo&username=' & urlEncodedFormat(URL.optArgs) & '&csrfToken=' & csrfToken>
+<cfset getUrl = application.baseUrl & '/api/Visitors.cfc?method=getUserHistoryForGrid&gridType=kendo&username=' & urlEncodedFormat(URL.optArgs) & '&csrfToken=' & csrfToken>
 </cfsilent>
 <html>
 <head><cfoutput>

@@ -109,7 +109,7 @@
 					}
 				}
 
-				fetch("#encodeForJavaScript(blogBaseUrl)#/api/ProxyController.cfc?method=runDatabaseUpdate", {
+				fetch("#encodeForJavaScript(blogBaseUrl)#/api/Settings.cfc?method=runDatabaseUpdate", {
 					method: "POST",
 					credentials: "same-origin",
 					headers: { "Content-Type": "application/x-www-form-urlencoded" },

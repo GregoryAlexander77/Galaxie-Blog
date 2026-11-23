@@ -7,8 +7,8 @@ browser (ProxyController getNotificationLogForGrid, NotificationLog.cfc). Made f
 <cfset showEditButton = false>
 <cfset showDeleteButton = false>
 <cfparam name="pageTitle" default="" type="string">
-<cfset getUrl = application.baseUrl & '/api/ProxyController.cfc?method=getNotificationLogForGrid&gridType=jsGrid&csrfToken=' & csrfToken>
-<cfset exportUrl = application.baseUrl & '/api/ProxyController.cfc?method=exportNotificationLog&csrfToken=' & csrfToken>
+<cfset getUrl = application.baseUrl & '/api/Settings.cfc?method=getNotificationLogForGrid&gridType=jsGrid&csrfToken=' & csrfToken>
+<cfset exportUrl = application.baseUrl & '/api/Settings.cfc?method=exportNotificationLog&csrfToken=' & csrfToken>
 </cfsilent>
 <html>
 <head><cfoutput>

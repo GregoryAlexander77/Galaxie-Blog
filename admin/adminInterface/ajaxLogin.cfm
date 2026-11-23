@@ -162,7 +162,7 @@
 		function postCredentials(){
 			jQuery.ajax({
 				type: 'post', 
-				url: '<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=ajaxLogin',
+				url: '<cfoutput>#application.baseUrl#</cfoutput>/api/SignIn.cfc?method=ajaxLogin',
 				<!--- Serialize the ajaxLogin form. The csrfToken is in the form. --->
 				data: $('#ajaxLogin').serialize(),
 				dataType: "json",
@@ -198,7 +198,7 @@
 			if (!code) { $("#twoStepMessage").text("Type in the code from your authenticator app."); return; }
 			$("#twoStepButton").prop("disabled", true);
 			jQuery.ajax({
-				type: "post", url: "<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=ajaxTwoStepCode",
+				type: "post", url: "<cfoutput>#application.baseUrl#</cfoutput>/api/SignIn.cfc?method=ajaxTwoStepCode",
 				data: { csrfToken: $("#csrfToken").val(), code: code, remember: $("#twoStepRemember").length > 0 && $("#twoStepRemember").is(":checked") }, dataType: "json",
 				success: function (r) {
 					$("#twoStepButton").prop("disabled", false);

@@ -60,7 +60,7 @@ which checks everything again on the server and keeps only the details for the c
 			$.when(kendo.ui.ExtWaitDialog.show({ title: "Please wait...", message: "Saving the location.", width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>", icon: "k-ext-information" }));
 			jQuery.ajax({
 				type: 'post',
-				url: '<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=saveLocation',
+				url: '<cfoutput>#application.baseUrl#</cfoutput>/api/Bookings.cfc?method=saveLocation',
 				data: { csrfToken: '<cfoutput>#csrfToken#</cfoutput>', locationJson: JSON.stringify(locationData) },
 				dataType: "json",
 				success: function(response) {

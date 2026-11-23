@@ -70,7 +70,7 @@ Note: the following flush line is broke with CF2023
 If I place the tinymce scripts here, the setContent method does not work and the editors are not kept in memory. Nor can I get the content of the editor. This is also the case if the scripts are included here and on the index.cfm page. If I don't  place them here and keep the script in the head of the index page, the editors are preserved in memory, I can get the content and use the setContent method as well- but the editors disappear after the first use. --->
 </cfsilent>
 <cfif debug>
-	<cfinvoke component="#application.proxyControllerComponentPath#" method="verifyCsrfToken" returnvariable="validCsrf">
+	<cfinvoke component="#application.apiComponentPath#.SignIn" method="verifyCsrfToken" returnvariable="validCsrf">
 		<cfinvokeargument name="csrfToken" value="#csrfToken#">	
 	</cfinvoke>
 	Debugging:<br/>

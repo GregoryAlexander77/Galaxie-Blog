@@ -59,7 +59,7 @@ a gradient or an animation is turned into a one-section scene the way the post p
 		if (<cfoutput>#len(mediaUrl) ? "true" : "false"#</cfoutput> && coverEditor && !$(coverEditor.getBody()).find("img").length && !onHeroCoverImageSubmit.removing) {
 			galaxieConfirm("Remove the cover?", "Cards and sharing will use the hero picture if the post has one, or your theme's logo.", function () {
 				onHeroCoverImageSubmit.removing = true;
-				jQuery.ajax({ type: "post", url: "<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=removeHeroCoverImage", dataType: "json",
+				jQuery.ajax({ type: "post", url: "<cfoutput>#application.baseUrl#</cfoutput>/api/Posts.cfc?method=removeHeroCoverImage", dataType: "json",
 					data: { csrfToken: "<cfoutput>#csrfToken#</cfoutput>", postId: <cfoutput>#val(URL.optArgs)#</cfoutput> } })
 					.always(function () { onHeroCoverImageSubmit(); onHeroCoverImageSubmit.removing = false; });
 			});
@@ -81,7 +81,7 @@ a gradient or an animation is turned into a one-section scene the way the post p
 	success, onHeroCoverImageSubmit refreshes what shows the cover and closes this window. --->
 	function onHeroCoverImageRemove(){
 		galaxieConfirm("Remove the cover?", "Cards and sharing will use the hero picture if the post has one, or your theme's logo.", function () {
-			jQuery.ajax({ type: "post", url: "<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=removeHeroCoverImage", dataType: "json",
+			jQuery.ajax({ type: "post", url: "<cfoutput>#application.baseUrl#</cfoutput>/api/Posts.cfc?method=removeHeroCoverImage", dataType: "json",
 				data: { csrfToken: "<cfoutput>#csrfToken#</cfoutput>", postId: <cfoutput>#val(URL.optArgs)#</cfoutput> } })
 				.done(function (response) {
 					if (typeof response === "string") { try { response = JSON.parse(response); } catch (e) {} }
@@ -110,7 +110,7 @@ a gradient or an animation is turned into a one-section scene the way the post p
 	<cfset editorHeight = "650">
 </cfif>
 <!--- This string is used by the tiny mce editor to handle image uploads --->
-<cfset imageHandlerUrl = application.baseUrl & "/api/ProxyController.cfc?method=uploadImage&mediaProcessType=heroCoverImage&mediaType=image&postId=" & URL.optArgs & "&selectorId=" & selectorId & "&csrfToken=" & csrfToken>
+<cfset imageHandlerUrl = application.baseUrl & "/api/Media.cfc?method=uploadImage&mediaProcessType=heroCoverImage&mediaType=image&postId=" & URL.optArgs & "&selectorId=" & selectorId & "&csrfToken=" & csrfToken>
 <cfset contentVar = mediaHtml>
 <cfset imageMediaIdField = "imageMediaId">
 <cfset imageClass = "entryImage">

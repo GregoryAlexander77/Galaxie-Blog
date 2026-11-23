@@ -1501,7 +1501,7 @@
 			var say = function (title, message) { $.when(kendo.ui.ExtAlertDialog.show({ title: title, message: message, icon: "k-ext-information", width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>" })); };
 			jQuery.ajax({
 				type: "post", dataType: "json",
-				url: "<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=getHeroPictures",
+				url: "<cfoutput>#application.baseUrl#</cfoutput>/api/Posts.cfc?method=getHeroPictures",
 				data: { csrfToken: csrfToken, postId: postId }
 			}).done(function (result) {
 				if (typeof result === "string") { try { result = JSON.parse(result); } catch (e) { result = {}; } }
@@ -1583,7 +1583,7 @@
 			if (!(postId > 0)) { return; }
 			jQuery.ajax({
 				type: "post",
-				url: "<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=getCoverImageReminder",
+				url: "<cfoutput>#application.baseUrl#</cfoutput>/api/Posts.cfc?method=getCoverImageReminder",
 				data: { csrfToken: csrfToken, postId: postId },
 				dataType: "json",
 				success: function (result) {
@@ -1600,7 +1600,7 @@
 							if (!answer || answer['button'] !== 'Yes') { return; }
 							jQuery.ajax({
 								type: "post",
-								url: "<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=removeHeroCoverImage",
+								url: "<cfoutput>#application.baseUrl#</cfoutput>/api/Posts.cfc?method=removeHeroCoverImage",
 								data: { csrfToken: csrfToken, postId: postId },
 								dataType: "json"
 							}).always(function () {
@@ -1879,7 +1879,7 @@
 			$.ajax(
 				{
 					type: "get",
-					url: "<cfoutput>#application.proxyControllerUrl#</cfoutput>?method=validateCaptcha",
+					url: "<cfoutput>#application.apiUrl#</cfoutput>/Comments.cfc?method=validateCaptcha",
 					data: {
 						captchaText: captchaText,
 						captchaHash: captchaHash
@@ -1934,7 +1934,7 @@
 			$.ajax({
 				type: 'post', 
 				// This posts to the proxy controller as it needs to have session vars and performs client side operations.
-				url: "<cfoutput>#application.proxyControllerUrl#</cfoutput>?method=postCommentSubscribe",
+				url: "<cfoutput>#application.apiUrl#</cfoutput>/Comments.cfc?method=postCommentSubscribe",
 				data: {
 					postId: postId,
 					uiInterface: uiInterface,
@@ -2101,7 +2101,7 @@
 			$.ajax({
 				type: 'post', 
 				// This posts to the proxy controller as it needs to have session vars and performs client side operations.
-				url: "<cfoutput>#application.proxyControllerUrl#</cfoutput>?method=subscribe",
+				url: "<cfoutput>#application.apiUrl#</cfoutput>/Comments.cfc?method=subscribe",
 				data: {
 					email: email
 				},//..data: {
@@ -2154,7 +2154,7 @@
 					$.ajax({
 						type: 'post', 
 						// This posts to the proxy controller as it needs to have session vars and performs client side operations.
-						url: "<cfoutput>#application.proxyControllerUrl#</cfoutput>?method=confirmSubscriptionViaToken",
+						url: "<cfoutput>#application.apiUrl#</cfoutput>/Comments.cfc?method=confirmSubscriptionViaToken",
 						data: {
 							token: token
 						},//..data: {
@@ -2216,7 +2216,7 @@
 					$.ajax({
 						type: 'post', 
 						// This posts to the proxy controller as it needs to have session vars and performs client side operations.
-						url: "<cfoutput>#application.proxyControllerUrl#</cfoutput>?method=unsubscribe",
+						url: "<cfoutput>#application.apiUrl#</cfoutput>/Comments.cfc?method=unsubscribe",
 						data: {
 							email: email,
 							token: token
@@ -2763,7 +2763,7 @@
 			});
 			// Called by the sign-in window (admin/adminInterface/ajaxLogin.cfm) once the password is accepted.
 			window.galaxieSignedBackIn = function () {
-				jQuery.ajax({ type: "post", url: "<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=getAdminCsrfToken", dataType: "json" })
+				jQuery.ajax({ type: "post", url: "<cfoutput>#application.baseUrl#</cfoutput>/api/SignIn.cfc?method=getAdminCsrfToken", dataType: "json" })
 					.done(function (r) {
 						if (typeof r === "string") { try { r = JSON.parse(r); } catch (e) { r = null; } }
 						if (r && r.token) {

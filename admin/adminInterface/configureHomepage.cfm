@@ -107,7 +107,7 @@ Only the form starts that way; the summary at the top still says what the homepa
 
 			jQuery.ajax({
 				type: 'post',
-				url: '<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=saveHomepageSettings',
+				url: '<cfoutput>#application.baseUrl#</cfoutput>/api/Posts.cfc?method=saveHomepageSettings',
 				data: {
 					csrfToken: '<cfoutput>#csrfToken#</cfoutput>',
 					homepageShowPages: showPages,

@@ -10,7 +10,7 @@
 	used elsewhere in this app rather than jsGrid's deleteConfirm option. --->
 <cfset gridName = "ratingGrid">
 <cfparam name="pageTitle" default="" type="string">
-<cfset getUrl = application.baseUrl & '/api/ProxyController.cfc?method=getReactionsForGrid&gridType=kendo'>
+<cfset getUrl = application.baseUrl & '/api/Comments.cfc?method=getReactionsForGrid&gridType=kendo'>
 <cfif structKeyExists(URL, "optArgs") and isNumeric(URL.optArgs) and URL.optArgs gt 0>
 	<cfset getUrl = getUrl & '&ipAddressId=' & URL.optArgs>
 	<cfset pageTitle = "Reactions By IP">
@@ -51,7 +51,7 @@
 			if (response['button'] == 'Yes') {
 				$.ajax({
 					type: "post",
-					url: "<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=deleteReactionViaJsGrid&csrfToken=<cfoutput>#csrfToken#</cfoutput>",
+					url: "<cfoutput>#application.baseUrl#</cfoutput>/api/Comments.cfc?method=deleteReactionViaJsGrid&csrfToken=<cfoutput>#csrfToken#</cfoutput>",
 					data: { postRatingId: postRatingId },
 					dataType: "json",
 					cache: false

@@ -132,7 +132,7 @@
 					formData.append("file", file);
 
 					$.ajax({
-						url: '<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=replaceEnclosureWithWebp&postId=<cfoutput>#URL.optArgs#</cfoutput>&csrfToken=<cfoutput>#csrfToken#</cfoutput>',
+						url: '<cfoutput>#application.baseUrl#</cfoutput>/api/Media.cfc?method=replaceEnclosureWithWebp&postId=<cfoutput>#URL.optArgs#</cfoutput>&csrfToken=<cfoutput>#csrfToken#</cfoutput>',
 						type: 'POST',
 						data: formData,
 						processData: false,
@@ -272,9 +272,9 @@
 	</cfif>
 	<!--- This string is used by the tiny mce editor to handle images uploads --->
 	<cfif isPageCollectionEnclosure>
-		<cfset imageHandlerUrl = application.baseUrl & "/api/ProxyController.cfc?method=uploadImage&mediaProcessType=enclosure&mediaType=image&pageCollectionId=" & URL.optArgs & "&selectorId=" & selectorId & "&csrfToken=" & csrfToken>
+		<cfset imageHandlerUrl = application.baseUrl & "/api/Media.cfc?method=uploadImage&mediaProcessType=enclosure&mediaType=image&pageCollectionId=" & URL.optArgs & "&selectorId=" & selectorId & "&csrfToken=" & csrfToken>
 	<cfelse>
-		<cfset imageHandlerUrl = application.baseUrl & "/api/ProxyController.cfc?method=uploadImage&mediaProcessType=enclosure&mediaType=image&postId=" & URL.optArgs & "&selectorId=" & selectorId & "&csrfToken=" & csrfToken>
+		<cfset imageHandlerUrl = application.baseUrl & "/api/Media.cfc?method=uploadImage&mediaProcessType=enclosure&mediaType=image&postId=" & URL.optArgs & "&selectorId=" & selectorId & "&csrfToken=" & csrfToken>
 	</cfif>
 	<cfset contentVar = mediaHtml>
 	<cfset imageMediaIdField = "mediaId">
@@ -456,7 +456,7 @@
 			<!--- alert('saveExternalUrl invoked'); --->
 			jQuery.ajax({
 				type: 'post', 
-				url: '<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=saveExternalMediaEnclosure&template=enclosureImageEditor',
+				url: '<cfoutput>#application.baseUrl#</cfoutput>/api/Media.cfc?method=saveExternalMediaEnclosure&template=enclosureImageEditor',
 				dataType: "json",
 				data: { // arguments
 					csrfToken: '<cfoutput>#csrfToken#</cfoutput>',
@@ -506,7 +506,7 @@
 			galaxieConfirm("Remove the hero?", "This takes the hero off the post: its picture, video, carousel, map, gradient, animation or moving hero. Nothing is deleted from your media library, and the cover and hero text stay.", function () {
 				jQuery.ajax({
 					type: 'post',
-					url: '<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=removePostHero',
+					url: '<cfoutput>#application.baseUrl#</cfoutput>/api/Posts.cfc?method=removePostHero',
 					dataType: "json",
 					data: { csrfToken: '<cfoutput>#csrfToken#</cfoutput>', postId: <cfoutput>#URL.optArgs#</cfoutput> }
 				}).done(function (response) {
@@ -551,7 +551,7 @@
 		function removeMediaEnclosure(){
 			jQuery.ajax({
 				type: 'post',
-				url: '<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=removeMediaEnclosure&template=enclosureImageEditor',
+				url: '<cfoutput>#application.baseUrl#</cfoutput>/api/Media.cfc?method=removeMediaEnclosure&template=enclosureImageEditor',
 				dataType: "json",
 				data: { // arguments
 					csrfToken: '<cfoutput>#csrfToken#</cfoutput>',
@@ -809,7 +809,7 @@
 						if (text) { text.style.zoom = Math.max(0.35, Math.min(1, r.width / 1100)); }
 					}
 					function load(editor) {
-						jQuery.ajax({ type: "post", url: "<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=getHeroTextPreview", dataType: "json",
+						jQuery.ajax({ type: "post", url: "<cfoutput>#application.baseUrl#</cfoutput>/api/Posts.cfc?method=getHeroTextPreview", dataType: "json",
 							data: { csrfToken: "<cfoutput>#csrfToken#</cfoutput>", postId: postId } })
 							.done(function (response) {
 								if (typeof response === "string") { try { response = JSON.parse(response); } catch (e) {} }

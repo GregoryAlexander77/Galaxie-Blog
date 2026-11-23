@@ -193,7 +193,7 @@ $(document).ready(function () {
 		$("#heroTextSave").prop("disabled", true);
 		jQuery.ajax({
 			type: "post",
-			url: "<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=savePostHeroText",
+			url: "<cfoutput>#application.baseUrl#</cfoutput>/api/Posts.cfc?method=savePostHeroText",
 			data: {
 				csrfToken: "<cfoutput>#csrfToken#</cfoutput>", postId: <cfoutput>#val(URL.optArgs)#</cfoutput>,
 				heading: $.trim($("#heroTextHeading").val()), subText: $.trim($("#heroTextSub").val()),

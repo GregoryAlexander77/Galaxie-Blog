@@ -34,7 +34,7 @@ downloads the paid orders as CSV (ProxyController.cfc's exportShopOrders). A pla
 				<option value="toShip"<cfif ordersView eq "toShip"> selected</cfif>>To ship</option>
 				<option value="all"<cfif ordersView eq "all"> selected</cfif>>All, including unpaid</option>
 			</select>
-			<a class="k-button" href="#application.baseUrl#/api/ProxyController.cfc?method=exportShopOrders&amp;csrfToken=#encodeForUrl(csrfToken)#" title="Download the orders as a spreadsheet file">Export to CSV</a>
+			<a class="k-button" href="#application.baseUrl#/api/Shop.cfc?method=exportShopOrders&amp;csrfToken=#encodeForUrl(csrfToken)#" title="Download the orders as a spreadsheet file">Export to CSV</a>
 		</td>
 	</tr>
 	<tr class="blockSpacer"><td colspan="2" class="#blockClass#"></td></tr>

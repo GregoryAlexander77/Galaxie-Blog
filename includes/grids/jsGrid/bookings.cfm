@@ -108,7 +108,7 @@
 				loadData: function (filter) {
 					return $.ajax({
 						type: "GET",
-						url: "<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=getBookingsForGrid&gridType=jsGrid&range=<cfoutput>#bookingsRange#</cfoutput>&csrfToken=<cfoutput>#csrfToken#</cfoutput>",
+						url: "<cfoutput>#application.baseUrl#</cfoutput>/api/Bookings.cfc?method=getBookingsForGrid&gridType=jsGrid&range=<cfoutput>#bookingsRange#</cfoutput>&csrfToken=<cfoutput>#csrfToken#</cfoutput>",
 						data: filter,
 						dataType: "json"
 					}).then(function(result) {

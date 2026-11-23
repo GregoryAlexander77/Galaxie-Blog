@@ -142,7 +142,7 @@
 			<cfset editorHeight = "425">
 		</cfif>
 		<!--- This string is used by the tiny mce editor to handle image uploads --->
-		<cfset imageHandlerUrl = application.baseUrl & "/api/ProxyController.cfc?method=uploadImage&mediaProcessType=userBio&mediaType=image&selectorId=" & selectorId & "&userId=" & URL.optArgs & "&csrfToken=" & csrfToken> 
+		<cfset imageHandlerUrl = application.baseUrl & "/api/Media.cfc?method=uploadImage&mediaProcessType=userBio&mediaType=image&selectorId=" & selectorId & "&userId=" & URL.optArgs & "&csrfToken=" & csrfToken> 
 		<cfset contentVar = biography>
 		<cfset imageMediaIdField = "mediaId">
 		<cfset imageClass = "entryImage">
@@ -201,7 +201,7 @@
 					type: "GET", //Note: for large payloads coming from the server, use the get method. The post method may fail as it is less efficient.
 					<!--- Note: since this template is in a different directory, we can't specify the cfc template without the full path name. --->
 					url: function() { // The cfc component which processes the query and returns a json string. 
-						return "<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=getRolesForDropdown&csrfToken=<cfoutput>#csrfToken#</cfoutput>"; 
+						return "<cfoutput>#application.baseUrl#</cfoutput>/api/Users.cfc?method=getRolesForDropdown&csrfToken=<cfoutput>#csrfToken#</cfoutput>"; 
 					}, 
 					dataType: "json",
 					contentType: "application/json; charset=utf-8" // Note: when posting json via the request body to a coldfusion page, we must use this content type or we will get a 'IllegalArgumentException' on the ColdFusion processing page.
@@ -291,7 +291,7 @@
 					cache: false,
 					<!--- Note: since this template is in a different directory, we can't specify the cfc template without the full path name. --->
 					url: function() { // The cfc component which processes the query and returns a json string. 
-						return "<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=getCapabilitiesForDropdown&csrfToken=<cfoutput>#csrfToken#</cfoutput>"
+						return "<cfoutput>#application.baseUrl#</cfoutput>/api/Users.cfc?method=getCapabilitiesForDropdown&csrfToken=<cfoutput>#csrfToken#</cfoutput>"
 						+ "&role=" + roleDropdown.text(); 
 					}, 
 					dataType: "json",
@@ -476,7 +476,7 @@
 								  
 			jQuery.ajax({
 				type: 'post', 
-				url: '<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=saveUser',
+				url: '<cfoutput>#application.baseUrl#</cfoutput>/api/Users.cfc?method=saveUser',
 				data: { // arguments
 					<!--- We are going to map the extact same arguments, in order, of the method in the cfc here. Notes: we can also use 'data: $("#userDetails").serialize()' or use the stringify method to pass it as an array of values. --->
 					csrfToken: '<cfoutput>#csrfToken#</cfoutput>',
@@ -1171,7 +1171,7 @@
 	</cfoutput>
 	<script>
 	$(function () {
-		var url = "<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=";
+		var url = "<cfoutput>#application.baseUrl#</cfoutput>/api/SignIn.cfc?method=";
 		var token = "<cfoutput>#csrfToken#</cfoutput>";
 		var checkAction = "";
 		var shownCodes = [];
@@ -1409,7 +1409,7 @@
 				icon: "k-ext-question", width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>" })).done(function (answer) {
 				if (answer['button'] !== 'Yes') { return; }
 				button.prop("disabled", true);
-				jQuery.ajax({ type: "post", url: "<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=twoStepAdminTurnOff",
+				jQuery.ajax({ type: "post", url: "<cfoutput>#application.baseUrl#</cfoutput>/api/SignIn.cfc?method=twoStepAdminTurnOff",
 					data: { csrfToken: "<cfoutput>#csrfToken#</cfoutput>", userId: "<cfoutput>#val(URL.optArgs)#</cfoutput>" }, dataType: "json",
 					success: function (r) {
 						if (typeof r === "string") { try { r = JSON.parse(r); } catch (e) { r = {}; } }
@@ -1586,7 +1586,7 @@
 		$("#notifySave").on("click", function () {
 			var button = $(this).prop("disabled", true);
 			var on = $(".notifyKind:checked").map(function () { return this.value; }).get().join(",");
-			jQuery.ajax({ type: "post", url: "<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=saveNotificationSettings", dataType: "json",
+			jQuery.ajax({ type: "post", url: "<cfoutput>#application.baseUrl#</cfoutput>/api/Users.cfc?method=saveNotificationSettings", dataType: "json",
 				data: { csrfToken: "<cfoutput>#csrfToken#</cfoutput>", onKeys: on } })
 				.done(function (r) {
 					if (typeof r === "string") { try { r = JSON.parse(r); } catch (e) {} }

@@ -186,7 +186,7 @@
 			(function () {
 				var button = document.getElementById("twoStepPasskey");
 				var note = document.getElementById("twoStepPasskeyMessage");
-				var proxy = "<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=";
+				var proxy = "<cfoutput>#application.baseUrl#</cfoutput>/api/SignIn.cfc?method=";
 				function fromB64url(v) { var s = String(v).replace(/-/g, "+").replace(/_/g, "/"); while (s.length % 4) { s += "="; } var b = atob(s), a = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) { a[i] = b.charCodeAt(i); } return a.buffer; }
 				function toB64url(buf) { var a = new Uint8Array(buf), b = ""; for (var i = 0; i < a.length; i++) { b += String.fromCharCode(a[i]); } return btoa(b).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); }
 				function post(method, data) { return fetch(proxy + method, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams(data) }).then(function (r) { return r.json(); }); }

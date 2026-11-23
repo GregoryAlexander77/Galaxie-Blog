@@ -96,7 +96,7 @@ See doc/aiDraftArticles/eventsAndFormsDesign.cfm, Part 3. --->
 			if (!answer['button'] || answer['button'] !== 'Yes') { return; }
 			jQuery.ajax({
 				type: 'post',
-				url: '<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=newBookingsFeedAddress',
+				url: '<cfoutput>#application.baseUrl#</cfoutput>/api/Bookings.cfc?method=newBookingsFeedAddress',
 				data: { csrfToken: '<cfoutput>#csrfToken#</cfoutput>' },
 				dataType: "json",
 				success: function(response) {

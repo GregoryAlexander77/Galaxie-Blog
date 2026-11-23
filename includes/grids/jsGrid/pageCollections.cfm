@@ -109,7 +109,7 @@
 		<!--- One-time dissolve notice, shown when the admin next opens this grid (see doc/pageCollectionsDesign - "pops up only once", batched if more than one is pending). Moved here from the old configurePageCollections.cfm since this grid is now the first stop for Page Collections. --->
 		jQuery.ajax({
 			type: 'post',
-			url: '<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=getAndDismissPendingDissolveNotices',
+			url: '<cfoutput>#application.baseUrl#</cfoutput>/api/Posts.cfc?method=getAndDismissPendingDissolveNotices',
 			data: { csrfToken: '<cfoutput>#csrfToken#</cfoutput>' },
 			dataType: "json",
 			success: function(response) {
@@ -152,7 +152,7 @@
 				loadData: function (filter) {
 					return $.ajax({
 						type: "GET",
-						url: "<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=getPageCollectionsForGrid&gridType=jsGrid&csrfToken=<cfoutput>#csrfToken#</cfoutput>",
+						url: "<cfoutput>#application.baseUrl#</cfoutput>/api/Posts.cfc?method=getPageCollectionsForGrid&gridType=jsGrid&csrfToken=<cfoutput>#csrfToken#</cfoutput>",
 						data: filter,
 						dataType: "json"
 					}).then(function(result) {
@@ -173,7 +173,7 @@
 				deleteItem: function(value, item) {
 					return $.ajax({
 						type: "post",
-						url: "<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=deletePageCollection",
+						url: "<cfoutput>#application.baseUrl#</cfoutput>/api/Posts.cfc?method=deletePageCollection",
 						data: {
 							csrfToken: $("#csrfToken").val(),
 							pageCollectionId: value.PageCollectionId

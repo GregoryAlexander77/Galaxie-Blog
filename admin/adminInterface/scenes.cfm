@@ -91,7 +91,7 @@ here, so it can't be turned into a scrolling scene or end up on another post. --
 	function saveSceneLibrarySource() {
 		jQuery.ajax({
 			type: "post",
-			url: "<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=saveSceneSettings",
+			url: "<cfoutput>#application.baseUrl#</cfoutput>/api/Posts.cfc?method=saveSceneSettings",
 			data: { csrfToken: "<cfoutput>#csrfToken#</cfoutput>", librarySource: $("input[name=sceneLibrarySource]:checked").val() },
 			dataType: "json",
 			success: function(response) {
@@ -106,7 +106,7 @@ here, so it can't be turned into a scrolling scene or end up on another post. --
 	function deleteHeroPicture(templateId, name) {
 		galaxieConfirm("Delete " + $("<div/>").text(name).html() + "?", "It will no longer be offered in the Moving hero window. Posts that use it keep their own copy.", function () {
 			jQuery.ajax({
-				type: "post", url: "<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=deleteSceneTemplate", dataType: "json",
+				type: "post", url: "<cfoutput>#application.baseUrl#</cfoutput>/api/Posts.cfc?method=deleteSceneTemplate", dataType: "json",
 				data: { csrfToken: "<cfoutput>#csrfToken#</cfoutput>", templateId: templateId },
 				success: function (r) { if (typeof r === "string") { try { r = JSON.parse(r); } catch (e) {} } if (r && r.success) { refreshScenesWindow(); } else { $.when(kendo.ui.ExtAlertDialog.show({ title: "Could not delete", message: (r && r.errorMessage) || "", icon: "k-ext-warning", width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>" })); } },
 				error: function (jqXHR) { if (jqXHR.status === 403) { createLoginWindow(); } }
@@ -122,7 +122,7 @@ here, so it can't be turned into a scrolling scene or end up on another post. --
 			if (answer['button'] !== 'Yes') { return; }
 			jQuery.ajax({
 				type: "post",
-				url: "<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=deleteScene",
+				url: "<cfoutput>#application.baseUrl#</cfoutput>/api/Posts.cfc?method=deleteScene",
 				data: { csrfToken: "<cfoutput>#csrfToken#</cfoutput>", sceneId: sceneId },
 				dataType: "json",
 				success: function(response) {

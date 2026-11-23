@@ -559,7 +559,7 @@ createAdminInterfaceWindow(127, 'google') opens at a panel: the key is the panel
 	function esc(s) { return $("<div/>").text(String(s == null ? "" : s)).html(); }
 	function call(method, data, done) {
 		jQuery.ajax({
-			type: "post", url: BASE + "/api/ProxyController.cfc?method=" + method, dataType: "json",
+			type: "post", url: BASE + "/api/SignIn.cfc?method=" + method, dataType: "json",
 			data: $.extend({ csrfToken: CSRF }, data || {}),
 			success: function (r) {
 				if (typeof r === "string") { try { r = JSON.parse(r); } catch (e) {} }

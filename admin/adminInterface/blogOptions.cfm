@@ -96,7 +96,7 @@
 		var button = $(this), mode = button.attr("data-mode"), result = $("#stripe" + mode + "TestResult");
 		button.prop("disabled", true);
 		result.html('<blockquote class="k-notification-info"><p>Asking Stripe...</p></blockquote>');
-		jQuery.ajax({ type: "post", url: "<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=testStripeKeys", dataType: "json", timeout: 60000,
+		jQuery.ajax({ type: "post", url: "<cfoutput>#application.baseUrl#</cfoutput>/api/Settings.cfc?method=testStripeKeys", dataType: "json", timeout: 60000,
 			data: { csrfToken: "<cfoutput>#csrfToken#</cfoutput>", mode: mode.toLowerCase(), publishableKey: $("#stripe" + mode + "PublishableKey").val(), secretKey: $("#stripe" + mode + "SecretKey").val() } })
 			.done(function (response) {
 				if (typeof response === "string") { try { response = JSON.parse(response); } catch (e) {} }
@@ -231,7 +231,7 @@
 
 			jQuery.ajax({
 				type: 'post', 
-				url: '<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=saveBlogOptions&csrfToken=<cfoutput>#csrfToken#</cfoutput>',
+				url: '<cfoutput>#application.baseUrl#</cfoutput>/api/Settings.cfc?method=saveBlogOptions&csrfToken=<cfoutput>#csrfToken#</cfoutput>',
 				<!--- Serialize the form. The csrfToken is in the form. --->
 				data: $('#optionsForm').serialize(),
 				dataType: "json",
@@ -526,7 +526,7 @@
 				var button = $(this).prop("disabled", true);
 				$.ajax({
 					type: "post",
-					url: "#application.baseUrl#/api/ProxyController.cfc?method=sendErrorSummaryNow",
+					url: "#application.baseUrl#/api/Visitors.cfc?method=sendErrorSummaryNow",
 					data: { csrfToken: "#csrfToken#" },
 					dataType: "json"
 				}).done(function(result) {
@@ -646,7 +646,7 @@
 				var button = $(this).prop("disabled", true);
 				$.ajax({
 					type: "post",
-					url: "<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=sendHelloNow",
+					url: "<cfoutput>#application.baseUrl#</cfoutput>/api/Settings.cfc?method=sendHelloNow",
 					data: { csrfToken: "<cfoutput>#csrfToken#</cfoutput>", sayHello: $("#optionsSayHello").is(":checked"), addToCfblogs: $("#optionsAddToCfblogs").is(":checked") },
 					dataType: "json"
 				}).done(function (result) {
@@ -2312,7 +2312,7 @@
 					function saveGsapLibrarySource() {
 						jQuery.ajax({
 							type: "post",
-							url: "<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=saveSceneSettings",
+							url: "<cfoutput>#application.baseUrl#</cfoutput>/api/Posts.cfc?method=saveSceneSettings",
 							data: { csrfToken: "<cfoutput>#csrfToken#</cfoutput>", librarySource: $("input[name=gsapLibrarySource]:checked").val() },
 							dataType: "json",
 							success: function (response) {

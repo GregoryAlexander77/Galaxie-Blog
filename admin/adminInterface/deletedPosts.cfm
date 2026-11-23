@@ -52,7 +52,7 @@ window (130) for it. Opened from the Blog Posts and Pages windows. --->
 		var title = $(link).closest("tr").find("td").first().text();
 		galaxieConfirm("Bring it back?", "“" + title + "” goes back where it was, with the same address, comments, categories and tags. If it was removed (hidden from visitors) before it was deleted, it stays hidden until you uncheck Remove in Edit Post.", function () {
 			$(link).closest("td").text("Bringing it back…");
-			$.ajax({ type: "post", url: "<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=bringBackPost",
+			$.ajax({ type: "post", url: "<cfoutput>#application.baseUrl#</cfoutput>/api/Posts.cfc?method=bringBackPost",
 				data: { csrfToken: "<cfoutput>#csrfToken#</cfoutput>", postId: postId }, dataType: "json" })
 				.done(function (r) {
 					if (typeof r === "string") { try { r = JSON.parse(r); } catch (e) {} }

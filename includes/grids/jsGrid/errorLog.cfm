@@ -11,7 +11,7 @@ You can view this in a couple of ways. Typically, the grid displays all records,
 The arguments are: createAdminInterfaceWindow(59[,ipAddressId]) (createAdminInterfaceWindow(Id, optArgs, otherArgs, otherArgs1)
 --->
 <cfparam name="pageTitle" default="" type="string">
-<cfset getUrl = application.baseUrl & '/api/ProxyController.cfc?method=getErrorLogForGrid&gridType=jsGrid'>
+<cfset getUrl = application.baseUrl & '/api/Visitors.cfc?method=getErrorLogForGrid&gridType=jsGrid'>
 <!--- Append the IpAddressId --->
 <cfif structKeyExists(URL, "optArgs")  and isNumeric(URL.optArgs) and URL.optArgs gt 0>
 	<cfset getUrl = getUrl & '&ipAddressId=' & URL.optArgs>
@@ -20,7 +20,7 @@ The arguments are: createAdminInterfaceWindow(59[,ipAddressId]) (createAdminInte
 <!--- Finally, attach the csrfToken --->
 <cfset getUrl = getUrl & '&csrfToken=' & csrfToken>
 <!--- Export to Excel (5.0.x, 2026-10-31, owner): the same rows as the grid, as an .xlsx file (ProxyController exportErrorLog). --->
-<cfset exportUrl = application.baseUrl & '/api/ProxyController.cfc?method=exportErrorLog&csrfToken=' & csrfToken>
+<cfset exportUrl = application.baseUrl & '/api/Visitors.cfc?method=exportErrorLog&csrfToken=' & csrfToken>
 <cfif structKeyExists(URL, "optArgs") and isNumeric(URL.optArgs) and URL.optArgs gt 0>
 	<cfset exportUrl = exportUrl & '&ipAddressId=' & URL.optArgs>
 </cfif>
@@ -179,7 +179,7 @@ The arguments are: createAdminInterfaceWindow(59[,ipAddressId]) (createAdminInte
 				deleteItem: function(item) {
 					return $.ajax({
 						type: "post",
-						url: "<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=deleteErrorLogViaJsGrid",
+						url: "<cfoutput>#application.baseUrl#</cfoutput>/api/Visitors.cfc?method=deleteErrorLogViaJsGrid",
 						<!--- Pass the errorLogId to the cfc on the back end. --->
 						data: {
 							csrfToken: <cfoutput>'#csrfToken#'</cfoutput>,

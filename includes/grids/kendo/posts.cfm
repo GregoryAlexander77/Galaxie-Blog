@@ -52,17 +52,17 @@
 		postsDs = new kendo.data.DataSource({
 			transport: {
 				read: {
-					url: "<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=getPostsForGrid&gridType=kendo&showPages=<cfoutput>#showPages#</cfoutput>&showBlogPosts=<cfoutput>#showBlogPosts#</cfoutput>&csrfToken=<cfoutput>#csrfToken#</cfoutput>",
+					url: "<cfoutput>#application.baseUrl#</cfoutput>/api/Posts.cfc?method=getPostsForGrid&gridType=kendo&showPages=<cfoutput>#showPages#</cfoutput>&showBlogPosts=<cfoutput>#showBlogPosts#</cfoutput>&csrfToken=<cfoutput>#csrfToken#</cfoutput>",
 					dataType: "json",
 					method: "post"
 				},
 				update: {
-					url: "<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=updatePostViaKendoGrid&csrfToken=<cfoutput>#csrfToken#</cfoutput>",
+					url: "<cfoutput>#application.baseUrl#</cfoutput>/api/Posts.cfc?method=updatePostViaKendoGrid&csrfToken=<cfoutput>#csrfToken#</cfoutput>",
 					dataType: "json",
 					method: "post"
 				},
 				destroy: {
-					url: "<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=removePostViaKendoGrid&csrfToken=<cfoutput>#csrfToken#</cfoutput>",
+					url: "<cfoutput>#application.baseUrl#</cfoutput>/api/Posts.cfc?method=removePostViaKendoGrid&csrfToken=<cfoutput>#csrfToken#</cfoutput>",
 					dataType: "json",
 					method: "post"
 				},
@@ -190,7 +190,7 @@
 	function sendEmailToSubscribers(postId) {
 		$.ajax({
 			type: 'post',
-			url: "<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=sendPostEmailToSubscribers",
+			url: "<cfoutput>#application.baseUrl#</cfoutput>/api/Comments.cfc?method=sendPostEmailToSubscribers",
 			dataType: "json",
 			data: {
 				csrfToken: "<cfoutput>#csrfToken#</cfoutput>",

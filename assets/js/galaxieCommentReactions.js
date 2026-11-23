@@ -4,7 +4,7 @@
 	loads: one request per post (ProxyController getCommentReactions). A click saves it (saveCommentReaction); clicking the same
 	one again takes it back. The visitor's own choice shows in the theme's primary color (k-primary).
 	Loaded with the post's comments (blogContentHtml.cfm); galaxieLiveComments.js calls load() again after it refreshes the list.
-	The address of ProxyController comes from this script tag's data-url.
+	The address of api/Comments.cfc comes from this script tag's data-url.
 */
 (function () {
 	"use strict";

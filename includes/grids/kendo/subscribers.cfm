@@ -7,7 +7,7 @@
 	as createAdminInterfaceWindow(26, ipAddressId). --->
 <cfset gridName = "subscribersGrid">
 <cfparam name="pageTitle" default="" type="string">
-<cfset getUrl = application.baseUrl & '/api/ProxyController.cfc?method=getSubscribersForGrid&gridType=kendo&verifiedOnly=false'>
+<cfset getUrl = application.baseUrl & '/api/Comments.cfc?method=getSubscribersForGrid&gridType=kendo&verifiedOnly=false'>
 <cfif structKeyExists(URL, "optArgs") and isNumeric(URL.optArgs) and URL.optArgs gt 0>
 	<cfset getUrl = getUrl & '&ipAddressId=' & URL.optArgs>
 	<cfset pageTitle = "Subscribers By IP">
@@ -42,12 +42,12 @@
 					method: "post"
 				},
 				update: {
-					url: "<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=updateSubscriberViaJsGrid",
+					url: "<cfoutput>#application.baseUrl#</cfoutput>/api/Comments.cfc?method=updateSubscriberViaJsGrid",
 					dataType: "json",
 					method: "post"
 				},
 				destroy: {
-					url: "<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=deleteSubscriberViaKendoGrid&csrfToken=<cfoutput>#csrfToken#</cfoutput>",
+					url: "<cfoutput>#application.baseUrl#</cfoutput>/api/Comments.cfc?method=deleteSubscriberViaKendoGrid&csrfToken=<cfoutput>#csrfToken#</cfoutput>",
 					dataType: "json",
 					method: "post"
 				},

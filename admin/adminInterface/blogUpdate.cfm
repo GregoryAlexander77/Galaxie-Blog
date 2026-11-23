@@ -78,7 +78,7 @@
 					$.ajax({
 						type: 'post',
 						<!--- This posts to the proxy controller as it needs to have session vars. --->
-						url: "<cfoutput>#application.proxyControllerUrl#</cfoutput>?method=runDatabaseUpdate",
+						url: "<cfoutput>#application.apiUrl#</cfoutput>/Settings.cfc?method=runDatabaseUpdate",
 						data: { csrfToken: '<cfoutput>#csrfToken#</cfoutput>' },
 						dataType: "json",
 						cache: false

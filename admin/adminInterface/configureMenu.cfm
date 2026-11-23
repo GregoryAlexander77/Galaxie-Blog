@@ -77,7 +77,7 @@ stays automatic. Saved by ProxyController.cfc's saveMenuSettings; drawn by inclu
 
 			jQuery.ajax({
 				type: 'post',
-				url: '<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=saveMenuSettings',
+				url: '<cfoutput>#application.baseUrl#</cfoutput>/api/Posts.cfc?method=saveMenuSettings',
 				data: {
 					csrfToken: '<cfoutput>#csrfToken#</cfoutput>',
 					linksJson: JSON.stringify(links),

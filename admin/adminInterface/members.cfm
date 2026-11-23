@@ -88,7 +88,7 @@ paging, sorting and its own search. --->
 				if (answer.button !== "Yes") { return; }
 				jQuery.ajax({
 					type: "post",
-					url: "<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=setMemberStatus",
+					url: "<cfoutput>#application.baseUrl#</cfoutput>/api/Members.cfc?method=setMemberStatus",
 					data: { csrfToken: "<cfoutput>#csrfToken#</cfoutput>", memberId: memberId, status: status },
 					dataType: "json",
 					success: function(response) {

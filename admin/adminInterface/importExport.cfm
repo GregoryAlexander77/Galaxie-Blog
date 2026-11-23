@@ -4,7 +4,7 @@ becomes the same package, shown in the Ready to import section before anything i
 models/BlogPackage.cfc and models/importers/; ProxyController.cfc exportBlogPackage, openBlogPackage, readBlogCfc,
 importBlogPackageStep, discardBlogPackage. The older two-step BlogCFC import is still window 129, no longer linked here (owner, 2026-11-18). --->
 <cfset blockClass = HtmlUtilsObj.getKendoClass('')>
-<cfset exportUrl = application.baseUrl & "/api/ProxyController.cfc?method=exportBlogPackage&csrfToken=" & encodeForUrl(csrfToken)>
+<cfset exportUrl = application.baseUrl & "/api/Settings.cfc?method=exportBlogPackage&csrfToken=" & encodeForUrl(csrfToken)>
 <cfoutput>
 <table align="center" class="k-content adminBlocks" width="100%" cellpadding="5" cellspacing="0" border="0" style="table-layout: fixed">
 	<colgroup><col style="width: 20%"><col></colgroup>
@@ -190,7 +190,7 @@ importBlogPackageStep, discardBlogPackage. The older two-step BlogCFC import is 
 
 <script>
 	$(document).ready(function() {
-		var proxy = "<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc";
+		var proxy = "<cfoutput>#application.baseUrl#</cfoutput>/api/Settings.cfc";
 		var token = "<cfoutput>#jsStringFormat(csrfToken)#</cfoutput>";
 		var jobId = "";
 

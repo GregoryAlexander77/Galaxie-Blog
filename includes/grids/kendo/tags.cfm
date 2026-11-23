@@ -27,17 +27,17 @@
 		tagsDs = new kendo.data.DataSource({
 			transport: {
 				read: {
-					url: "<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=getTagsForGrid&gridType=kendo&csrfToken=<cfoutput>#csrfToken#</cfoutput>",
+					url: "<cfoutput>#application.baseUrl#</cfoutput>/api/Posts.cfc?method=getTagsForGrid&gridType=kendo&csrfToken=<cfoutput>#csrfToken#</cfoutput>",
 					dataType: "json",
 					method: "post"
 				},
 				update: {
-					url: "<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=updateTagViaJsGrid",
+					url: "<cfoutput>#application.baseUrl#</cfoutput>/api/Posts.cfc?method=updateTagViaJsGrid",
 					dataType: "json",
 					method: "post"
 				},
 				destroy: {
-					url: "<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=deleteTagViaKendoGrid&csrfToken=<cfoutput>#csrfToken#</cfoutput>",
+					url: "<cfoutput>#application.baseUrl#</cfoutput>/api/Posts.cfc?method=deleteTagViaKendoGrid&csrfToken=<cfoutput>#csrfToken#</cfoutput>",
 					dataType: "json",
 					method: "post"
 				},

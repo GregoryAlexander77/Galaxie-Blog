@@ -108,7 +108,7 @@
 				loadData: function (filter) {
 					return $.ajax({
 						type: "GET",
-						url: "<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=getWebFormSubmissionsForGrid&gridType=jsGrid&webFormId=<cfoutput>#webFormId#</cfoutput>&csrfToken=<cfoutput>#csrfToken#</cfoutput>",
+						url: "<cfoutput>#application.baseUrl#</cfoutput>/api/Forms.cfc?method=getWebFormSubmissionsForGrid&gridType=jsGrid&webFormId=<cfoutput>#webFormId#</cfoutput>&csrfToken=<cfoutput>#csrfToken#</cfoutput>",
 						dataType: "json"
 					}).then(function(result) {
 						if (!result){
@@ -131,7 +131,7 @@
 				deleteItem: function(value) {
 					return $.ajax({
 						type: "post",
-						url: "<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=deleteWebFormSubmission",
+						url: "<cfoutput>#application.baseUrl#</cfoutput>/api/Forms.cfc?method=deleteWebFormSubmission",
 						data: { csrfToken: $("#csrfToken").val(), webFormSubmissionId: value.WebFormSubmissionId },
 						dataType: "json",
 						cache: false

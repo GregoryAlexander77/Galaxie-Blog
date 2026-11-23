@@ -12,7 +12,7 @@
 	<cfset mediaProcessType = "enclosure">// either enclosure (which can be an image or video), gallery, post, or comment.
 	<cfset selectorName = "post" & second(now())>
 	<cfset eidtorHeight = "300">
-	<cfset imageHandlerUrl = "../../api/ProxyController.cfc?method=uploadImage&mediaProcessType=enclosure&postId=" & getPost[1]["PostId"]>
+	<cfset imageHandlerUrl = "../../api/Media.cfc?method=uploadImage&mediaProcessType=enclosure&postId=" & getPost[1]["PostId"]>
 	<cfset contentVar = getPost[1]["Body"]>
 	<cfset imageMediaIdField = "imageMediaId">
 	<cfset imageClass = "entryImage">
@@ -1177,7 +1177,7 @@
 						if (editor.dom.select(".galaxieWebFormPreview", box).length) { return; }
 						var alias = box.getAttribute("data-webform") || "";
 						if (!alias) { return; }
-						$.ajax({ type: "post", url: "<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=getWebFormForPage", data: { alias: alias }, dataType: "json", cache: false })
+						$.ajax({ type: "post", url: "<cfoutput>#application.baseUrl#</cfoutput>/api/Forms.cfc?method=getWebFormForPage", data: { alias: alias }, dataType: "json", cache: false })
 							.done(function(response) {
 								if (editor.dom.select(".galaxieWebFormPreview", box).length) { return; }
 								var html = '<div class="galaxieWebFormPreviewLabel">Form: how visitors see it</div>' +
@@ -1257,7 +1257,7 @@
 							editor.dom.add(box, "div", { "class": "galaxieBookingPreview", "data-mce-bogus": "all", "contenteditable": "false" }, galaxieBookingPreviewHtml(types, alias));
 						};
 						if (galaxieBookingPreviewTypes[alias]) { show(galaxieBookingPreviewTypes[alias]); return; }
-						$.ajax({ type: "post", url: "<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=getBookingWidget", data: { alias: alias }, dataType: "json", cache: false })
+						$.ajax({ type: "post", url: "<cfoutput>#application.baseUrl#</cfoutput>/api/Bookings.cfc?method=getBookingWidget", data: { alias: alias }, dataType: "json", cache: false })
 							.done(function(response) {
 								galaxieBookingPreviewTypes[alias] = response && response.success === true ? response.types : [];
 								show(galaxieBookingPreviewTypes[alias]);
@@ -1335,7 +1335,7 @@
 							editor.dom.add(box, "div", { "class": "galaxieProductPreview", "data-mce-bogus": "all", "contenteditable": "false" }, galaxieProductPreviewHtml(products, alias));
 						};
 						if (galaxieProductPreviewCache[alias]) { show(galaxieProductPreviewCache[alias]); return; }
-						$.ajax({ type: "post", url: "<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=getShopProducts", data: { aliases: alias }, dataType: "json", cache: false })
+						$.ajax({ type: "post", url: "<cfoutput>#application.baseUrl#</cfoutput>/api/Shop.cfc?method=getShopProducts", data: { aliases: alias }, dataType: "json", cache: false })
 							.done(function(response) {
 								galaxieProductPreviewCache[alias] = response && response.success === true ? response.products : [];
 								show(galaxieProductPreviewCache[alias]);
@@ -1538,7 +1538,7 @@
 			convert_urls: true,
 			<!--- What is the URL on the server side that will save this image? This URL will return a json string indicating the full path of the image. --->
 			<!--- images_upload_url does not set a header on mobile devices. This causes an 'tinymce image upload failed due to a xhr transport error. Code 0' error when using an iPhone. When using mobile, we need to use a custom function that is used with the images_upload_handler argument instead. --->
-			<!--- images_upload_url: 'https://gregorysblog.org/api/ProxyController.cfc?method=uploadImage', --->
+			<!--- images_upload_url: 'https://gregorysblog.org/api/Media.cfc?method=uploadImage', --->
 			images_upload_handler: imageUploadHandler,
 			<!--- The Hero and Cover windows: a picture pasted or dropped into the editor isn't uploaded (and so made the hero) by itself
 			(2026-11-06, explicit saves); pictures come in through the Image dialog or its Upload window. --->
@@ -1555,7 +1555,7 @@
 				<!--- Upload post related media --->
 				jQuery.ajax({
 					type: 'post', 
-					url: '<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=saveExternalMediaEnclosure&template=tinyMce',
+					url: '<cfoutput>#application.baseUrl#</cfoutput>/api/Media.cfc?method=saveExternalMediaEnclosure&template=tinyMce',
 					data: { // arguments
 						csrfToken: '<cfoutput>#csrfToken#</cfoutput>',
 						<!--- Pass the mediaId saved in the mediaId hidden form if it is available --->

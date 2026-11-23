@@ -101,7 +101,7 @@ be compared (assets/js/galaxieDiff.js). --->
 	</div>
 	<!--- At the very bottom, between two lines (owner 11-19). --->
 	<cfif not prDeleted>
-	<div id="prDownload"><i class="fa-solid fa-floppy-disk"></i>&nbsp;<a href="#application.baseUrl#/api/ProxyController.cfc?method=exportPostPackage&postId=#prPostId#&csrfToken=#encodeForUrl(csrfToken)#">Download this #prNoun#</a> as a Galaxie Blog package (a .zip) to keep a copy or move it to another Galaxie blog with Backup, Import and Export.</div>
+	<div id="prDownload"><i class="fa-solid fa-floppy-disk"></i>&nbsp;<a href="#application.baseUrl#/api/Posts.cfc?method=exportPostPackage&postId=#prPostId#&csrfToken=#encodeForUrl(csrfToken)#">Download this #prNoun#</a> as a Galaxie Blog package (a .zip) to keep a copy or move it to another Galaxie blog with Backup, Import and Export.</div>
 	</cfif>
 </cfif>
 </cfoutput>
@@ -110,7 +110,7 @@ be compared (assets/js/galaxieDiff.js). --->
 	var prPostId = <cfoutput>#prPostId#</cfoutput>;
 	var prCsrf = "<cfoutput>#csrfToken#</cfoutput>";
 	function prGet(revisionId, then) {
-		$.ajax({ type: "post", url: "<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=getPostRevision",
+		$.ajax({ type: "post", url: "<cfoutput>#application.baseUrl#</cfoutput>/api/Posts.cfc?method=getPostRevision",
 			data: { csrfToken: prCsrf, postId: prPostId, revisionId: revisionId }, dataType: "json" })
 			.done(function (r) {
 				if (typeof r === "string") { try { r = JSON.parse(r); } catch (e) {} }

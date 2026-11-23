@@ -889,7 +889,7 @@ component displayname="Renderer" hint="Functions to render client side code." na
 			var card = button.closest(".galaxieMembersOnly");
 			galaxieLoader.members(function () {
 				galaxieMembers.whenKnown(function (state) {
-					$.ajax({ type: "post", url: "' & application.proxyControllerUrl & '?method=requestPostAccess", data: { postId: button.data("post"), csrf: state.csrf || "" }, dataType: "json" })
+					$.ajax({ type: "post", url: "' & application.apiUrl & '/Members.cfc?method=requestPostAccess", data: { postId: button.data("post"), csrf: state.csrf || "" }, dataType: "json" })
 						.done(function (r) {
 							card.find(".galaxieMembersOnlyText").text(r && r.success ? "Your request was sent. You''ll be able to read it once you''re added." : ((r && r.message) || "Your request couldn''t be sent. Please try again later."));
 							if (r && r.success) { button.remove(); } else { button.prop("disabled", false); }

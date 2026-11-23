@@ -13,7 +13,7 @@
 </cfinvoke>
 		
 <!--- Save the enclosure image if it exists. This returns the mediaId --->
-<cfinvoke component="#application.proxyControllerComponentPath#" method="saveExternalMediaEnclosure" returnvariable="mediaId">
+<cfinvoke component="#application.apiComponentPath#.Media" method="saveExternalMediaEnclosure" returnvariable="mediaId">
 	<cfinvokeargument name="csrfToken" value="1">
 	<cfinvokeargument name="externalUrl" value="/galaxieBlog/enclosures/foo.png">
 	<cfinvokeargument name="postId" value="#postId#">

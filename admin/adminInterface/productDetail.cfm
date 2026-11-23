@@ -15,7 +15,7 @@ again. The picture goes to /images/shop/ (uploadShopProductImage); a download's 
 	$(document).ready(function() {
 		var productId = <cfoutput>#shopProduct.productId#</cfoutput>;
 		var csrf = '<cfoutput>#csrfToken#</cfoutput>';
-		var proxy = '<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc';
+		var proxy = '<cfoutput>#application.baseUrl#</cfoutput>/api/Shop.cfc';
 		var dialogWidth = "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>";
 		function alertBox(title, message, icon) {
 			$.when(kendo.ui.ExtAlertDialog.show({ title: title, message: message, icon: icon || "k-ext-warning", width: dialogWidth }));

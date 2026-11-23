@@ -99,7 +99,7 @@ var galaxieBookings = (function($) {
 	}
 
 	function init(options) {
-		proxyUrl = ((options && options.baseUrl) || "") + "/api/ProxyController.cfc";
+		proxyUrl = ((options && options.baseUrl) || "") + "/api";
 		addStyles();
 		$(".galaxieBooking[data-booking]").each(function() {
 			var box = $(this);
@@ -110,7 +110,7 @@ var galaxieBookings = (function($) {
 	}
 
 	function load(box) {
-		$.ajax({ type: "post", url: proxyUrl + "?method=getBookingWidget", data: { alias: box.attr("data-booking") }, dataType: "json", cache: false })
+		$.ajax({ type: "post", url: proxyUrl + "/Bookings.cfc?method=getBookingWidget", data: { alias: box.attr("data-booking") }, dataType: "json", cache: false })
 			.done(function(response) {
 				if (!response || response.success !== true || !response.types.length) {
 					box.empty().attr("hidden", "hidden");
@@ -285,7 +285,7 @@ var galaxieBookings = (function($) {
 			if (state.fetched[key]) { return; }
 			state.fetched[key] = true;
 			(state.fetchSlots ? state.fetchSlots(dateText(first), dateText(last)) : $.ajax({
-				type: "post", url: proxyUrl + "?method=getBookingSlots", dataType: "json", cache: false,
+				type: "post", url: proxyUrl + "/Bookings.cfc?method=getBookingSlots", dataType: "json", cache: false,
 				data: { alias: state.type.alias, locationOptionId: state.location.locationOptionId, fromDate: dateText(first), toDate: dateText(last) }
 			})).done(function(response) {
 				if (response && response.success) {
@@ -345,7 +345,7 @@ var galaxieBookings = (function($) {
 		}
 		var questions = $('<div class="galaxieBookingQuestions"></div>').appendTo(form);
 		if (state.type.hasQuestions) {
-			$.ajax({ type: "post", url: proxyUrl + "?method=getBookingQuestions", data: { alias: state.type.alias }, dataType: "json", cache: false })
+			$.ajax({ type: "post", url: proxyUrl + "/Bookings.cfc?method=getBookingQuestions", data: { alias: state.type.alias }, dataType: "json", cache: false })
 				.done(function(response) {
 					if (response && response.html) {
 						questions.html(response.html);
@@ -369,7 +369,7 @@ var galaxieBookings = (function($) {
 	}
 
 	function loadCaptcha(form) {
-		$.ajax({ type: "post", url: proxyUrl + "?method=getCaptchaAsJson", dataType: "json", cache: false }).done(function(response) {
+		$.ajax({ type: "post", url: proxyUrl + "/Comments.cfc?method=getCaptchaAsJson", dataType: "json", cache: false }).done(function(response) {
 			var row = $.isArray(response) ? response[0] : response;
 			var url = row && (row.captchaImageUrl || row.CAPTCHAIMAGEURL);
 			if (url) {
@@ -415,7 +415,7 @@ var galaxieBookings = (function($) {
 		}
 		var button = form.find("button[type=submit]").prop("disabled", true);
 		$.ajax({
-			type: "post", url: proxyUrl + "?method=submitBooking", dataType: "json", cache: false,
+			type: "post", url: proxyUrl + "/Bookings.cfc?method=submitBooking", dataType: "json", cache: false,
 			data: {
 				alias: state.type.alias,
 				locationOptionId: state.location.locationOptionId,
@@ -485,11 +485,11 @@ var galaxieBookings = (function($) {
 	// The visitor's own booking, from the "Cancel or change this booking" link in their emails (?manageBooking=<token>), in a
 	// window over whatever page the link opens. The token is their key; the server checks everything.
 	function manage(token, options) {
-		proxyUrl = ((options && options.baseUrl) || "") + "/api/ProxyController.cfc";
+		proxyUrl = ((options && options.baseUrl) || "") + "/api";
 		addStyles();
 		var box = $('<div class="galaxieBookingManage"></div>').appendTo("body");
 		var dialog = box.kendoWindow({ title: "Your booking", modal: true, width: Math.min(640, $(window).width() - 30), visible: false, close: function() { this.destroy(); } }).data("kendoWindow");
-		$.ajax({ type: "post", url: proxyUrl + "?method=getManagedBooking", data: { token: token }, dataType: "json", cache: false })
+		$.ajax({ type: "post", url: proxyUrl + "/Bookings.cfc?method=getManagedBooking", data: { token: token }, dataType: "json", cache: false })
 			.done(function(booking) {
 				if (!booking || booking.success !== true) {
 					box.html("<p>We couldn't find this booking. The link may be incomplete - please use the link in your most recent email.</p>");
@@ -520,14 +520,14 @@ var galaxieBookings = (function($) {
 				type: { alias: booking.alias, isGroup: false }, location: { locationOptionId: booking.locationOptionId },
 				slots: {}, fetched: {}, slot: null,
 				fetchSlots: function(fromDate, toDate) {
-					return $.ajax({ type: "post", url: proxyUrl + "?method=getManagedBookingSlots", data: { token: token, fromDate: fromDate, toDate: toDate }, dataType: "json", cache: false });
+					return $.ajax({ type: "post", url: proxyUrl + "/Bookings.cfc?method=getManagedBookingSlots", data: { token: token, fromDate: fromDate, toDate: toDate }, dataType: "json", cache: false });
 				},
 				onPick: function(slot) {
 					var confirmBox = state.whenBox.find(".galaxieBookingDetails").empty();
 					confirmBox.append($("<p></p>").html("Move to <b>" + escapeHtml(formatWhen(slot.utc, state.zone)) + "</b>?"));
 					$('<button type="button" class="k-button k-primary">Yes, move my booking</button>').appendTo(confirmBox).on("click", function() {
 						var button = $(this).prop("disabled", true);
-						$.ajax({ type: "post", url: proxyUrl + "?method=rescheduleManagedBooking", data: { token: token, startLocal: slot.local }, dataType: "json", cache: false })
+						$.ajax({ type: "post", url: proxyUrl + "/Bookings.cfc?method=rescheduleManagedBooking", data: { token: token, startLocal: slot.local }, dataType: "json", cache: false })
 							.done(function(response) {
 								if (response && response.success) {
 									booking.startUtc = response.startUtc;
@@ -552,7 +552,7 @@ var galaxieBookings = (function($) {
 				return;
 			}
 			button.prop("disabled", true);
-			$.ajax({ type: "post", url: proxyUrl + "?method=cancelManagedBooking", data: { token: token }, dataType: "json", cache: false })
+			$.ajax({ type: "post", url: proxyUrl + "/Bookings.cfc?method=cancelManagedBooking", data: { token: token }, dataType: "json", cache: false })
 				.done(function(response) {
 					if (response && response.success) {
 						booking.status = "cancelled";
@@ -572,7 +572,7 @@ var galaxieBookings = (function($) {
 	// booking, usually within seconds, so this waits a little for it. ?bookingCancelled=<token> when they went back without
 	// paying: the held time is released at once.
 	function checkoutReturn(params, options) {
-		proxyUrl = ((options && options.baseUrl) || "") + "/api/ProxyController.cfc";
+		proxyUrl = ((options && options.baseUrl) || "") + "/api";
 		addStyles();
 		if (window.history && window.history.replaceState) {
 			window.history.replaceState(null, "", window.location.pathname + window.location.hash);
@@ -580,7 +580,7 @@ var galaxieBookings = (function($) {
 		var box = $('<div class="galaxieBookingManage" role="status" aria-live="polite"></div>').appendTo("body");
 		var dialog = box.kendoWindow({ title: "Your booking", modal: true, width: Math.min(560, $(window).width() - 30), visible: false, close: function() { this.destroy(); } }).data("kendoWindow");
 		if (params.cancelled) {
-			$.ajax({ type: "post", url: proxyUrl + "?method=cancelBookingCheckout", data: { token: params.cancelled }, dataType: "json", cache: false })
+			$.ajax({ type: "post", url: proxyUrl + "/Bookings.cfc?method=cancelBookingCheckout", data: { token: params.cancelled }, dataType: "json", cache: false })
 				.always(function() {
 					box.html("<h3>Payment cancelled</h3><p>The time wasn't booked, so it's free again. You're welcome to choose a time whenever you're ready.</p>");
 					dialog.center().open();
@@ -592,7 +592,7 @@ var galaxieBookings = (function($) {
 		var tries = 0;
 		(function check() {
 			tries++;
-			$.ajax({ type: "post", url: proxyUrl + "?method=getBookingCheckoutResult", data: { sessionId: params.session }, dataType: "json", cache: false })
+			$.ajax({ type: "post", url: proxyUrl + "/Bookings.cfc?method=getBookingCheckoutResult", data: { sessionId: params.session }, dataType: "json", cache: false })
 				.done(function(result) {
 					if (result && result.success && result.paid) {
 						var zone = browserTimeZone();
@@ -628,7 +628,7 @@ var galaxieBookings = (function($) {
 
 	// The "Pay the rest online" link in a client's email (?payBalance=<token>, 2026-10-15): straight on to Stripe's payment page.
 	function payBalance(token, options) {
-		proxyUrl = ((options && options.baseUrl) || "") + "/api/ProxyController.cfc";
+		proxyUrl = ((options && options.baseUrl) || "") + "/api";
 		addStyles();
 		if (window.history && window.history.replaceState) {
 			window.history.replaceState(null, "", window.location.pathname + window.location.hash);
@@ -636,7 +636,7 @@ var galaxieBookings = (function($) {
 		var box = $('<div class="galaxieBookingManage" role="status" aria-live="polite"><p>Taking you to the secure payment page...</p></div>').appendTo("body");
 		var dialog = box.kendoWindow({ title: "Your booking", modal: true, width: Math.min(560, $(window).width() - 30), visible: false, close: function() { this.destroy(); } }).data("kendoWindow");
 		dialog.center().open();
-		$.ajax({ type: "post", url: proxyUrl + "?method=startBalanceCheckout", data: { token: token }, dataType: "json", cache: false })
+		$.ajax({ type: "post", url: proxyUrl + "/Bookings.cfc?method=startBalanceCheckout", data: { token: token }, dataType: "json", cache: false })
 			.done(function(response) {
 				if (response && response.success && response.checkoutUrl) {
 					window.location.href = response.checkoutUrl;

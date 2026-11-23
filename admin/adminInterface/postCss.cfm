@@ -14,7 +14,7 @@
 	<cfset windowTitle = "Post CSS">
 	<cfset description = 'You may apply custom CSS to a particular post that will over-ride ColdFusion#chr(39)#s built in Global Script Protection. Do not include the opending and ending style tag, the blog will do this for you. If you choose to create your own CSS, make sure that the CSS is not impacting other blog posts on the blog landing page. You may also want to <a href="https://jigsaw.w3.org/css-validator/validator">validate</a> your CSS.'>
 	<!--- Set the processing URL, typically a cfc --->
-	<cfset postUrl = application.baseUrl & "/api/ProxyController.cfc?method=savePostCss&csrfToken=" & csrfToken>
+	<cfset postUrl = application.baseUrl & "/api/Posts.cfc?method=savePostCss&csrfToken=" & csrfToken>
 	<!--- What is the post function name? --->
 	<cfset postFunctionName = "PostCss">
 	<!--- The server expects a code variable used to append the code to. This is the name of the argument that the server expects to digest the code. --->

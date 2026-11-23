@@ -76,7 +76,7 @@ var galaxieShop = (function($) {
 	}
 
 	function setProxy(options) {
-		proxyUrl = ((options && options.baseUrl) || "") + "/api/ProxyController.cfc";
+		proxyUrl = ((options && options.baseUrl) || "") + "/api/Shop.cfc";
 	}
 
 	// The cart, as [{ alias, quantity }]. Private windows and blocked storage simply give an empty cart.

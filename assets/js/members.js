@@ -65,7 +65,7 @@ var galaxieMembers = (function($) {
 	}
 
 	function post(method, data) {
-		return $.ajax({ type: "post", url: proxyUrl + "?method=" + method, data: data || {}, dataType: "json", cache: false });
+		return $.ajax({ type: "post", url: proxyUrl + "/Members.cfc?method=" + method, data: data || {}, dataType: "json", cache: false });
 	}
 
 	// Asks first (owner 11-02). galaxieConfirm is in blogJsContent.cfm; a Kendo window of our own if it isn't there.
@@ -498,7 +498,7 @@ var galaxieMembers = (function($) {
 			body.append("csrf", state.csrf);
 			body.append("memberPicture", file);
 			status.text("Uploading...");
-			$.ajax({ type: "post", url: proxyUrl + "?method=memberUploadPicture", data: body, processData: false, contentType: false, dataType: "json", cache: false })
+			$.ajax({ type: "post", url: proxyUrl + "/Members.cfc?method=memberUploadPicture", data: body, processData: false, contentType: false, dataType: "json", cache: false })
 				.done(function(response) {
 					if (response && response.success) {
 						state.member.picture = response.url;
@@ -668,7 +668,7 @@ var galaxieMembers = (function($) {
 		button.prop("disabled", true);
 		var body = new URLSearchParams();
 		body.append("csrf", state.csrf);
-		fetch(proxyUrl + "?method=memberExportData", { method: "POST", body: body, credentials: "same-origin", cache: "no-store" })
+		fetch(proxyUrl + "/Members.cfc?method=memberExportData", { method: "POST", body: body, credentials: "same-origin", cache: "no-store" })
 			.then(function(response) {
 				if (!response.ok) { throw new Error("status " + response.status); }
 				var name = /filename="([^"]+)"/.exec(response.headers.get("Content-Disposition") || "");
@@ -786,7 +786,7 @@ var galaxieMembers = (function($) {
 					});
 					var cancelPlace = function(button, status) {
 						button.prop("disabled", true);
-						$.ajax({ type: "post", url: proxyUrl + "?method=cancelManagedRsvp", data: { token: s.event.token }, dataType: "json", cache: false })
+						$.ajax({ type: "post", url: proxyUrl + "/Events.cfc?method=cancelManagedRsvp", data: { token: s.event.token }, dataType: "json", cache: false })
 							.done(function(response) {
 								if (response && response.success === true) { button.remove(); status.text("Your place is cancelled."); }
 								else { button.prop("disabled", false); status.text((response && response.message) || "Your place could not be cancelled."); }
@@ -928,7 +928,7 @@ var galaxieMembers = (function($) {
 
 	function init(options) {
 		baseUrl = options.baseUrl;
-		proxyUrl = options.baseUrl + "/api/ProxyController.cfc";
+		proxyUrl = options.baseUrl + "/api";
 		blogTitle = options.blogTitle || "this site";
 		addStyles();
 		var token = /[?&]memberSignIn=([a-f0-9]{64})/.exec(window.location.search);

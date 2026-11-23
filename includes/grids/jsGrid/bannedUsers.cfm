@@ -3,7 +3,7 @@
 <cfset gridName = "bannedUsersGrid">
 <cfset showEditButton = false>
 <!--- Note: shows every anonymous visitor (AnonymousUser) whose IP address or HTTP User-Agent is currently banned via the Ban Visitors admin interface (createAdminInterfaceWindow(66)). Invoked via createAdminInterfaceWindow(67). See blog.cfc's getBannedAnonymousUsers and ProxyController.getBannedUsersForGrid. --->
-<cfset getUrl = application.baseUrl & '/api/ProxyController.cfc?method=getBannedUsersForGrid&gridType=jsGrid'>
+<cfset getUrl = application.baseUrl & '/api/Visitors.cfc?method=getBannedUsersForGrid&gridType=jsGrid'>
 <cfparam name="pageTitle" default="Banned Users" type="string">
 
 <!--- Attach the csrfToken --->

@@ -61,7 +61,7 @@ var galaxieWebForms = (function($) {
 
 	function init(options) {
 		baseUrl = (options && options.baseUrl) || "";
-		proxyUrl = baseUrl + "/api/ProxyController.cfc";
+		proxyUrl = baseUrl + "/api";
 		addStyles();
 		$(".galaxieWebForm[data-webform]").each(function() {
 			var placeholder = $(this);
@@ -82,7 +82,7 @@ var galaxieWebForms = (function($) {
 	function loadList(placeholder) {
 		$.ajax({
 			type: "post",
-			url: proxyUrl + "?method=getWebFormListForPage",
+			url: proxyUrl + "/Forms.cfc?method=getWebFormListForPage",
 			data: { alias: placeholder.attr("data-webform") },
 			dataType: "json",
 			cache: false
@@ -146,7 +146,7 @@ var galaxieWebForms = (function($) {
 	function loadForm(placeholder) {
 		$.ajax({
 			type: "post",
-			url: proxyUrl + "?method=getWebFormForPage",
+			url: proxyUrl + "/Forms.cfc?method=getWebFormForPage",
 			data: { alias: placeholder.attr("data-webform"), eventPostId: placeholder.attr("data-event-post") || 0 },
 			dataType: "json",
 			cache: false
@@ -240,7 +240,7 @@ var galaxieWebForms = (function($) {
 	function loadCaptcha(form) {
 		$.ajax({
 			type: "post",
-			url: proxyUrl + "?method=getCaptchaAsJson",
+			url: proxyUrl + "/Comments.cfc?method=getCaptchaAsJson",
 			dataType: "json",
 			cache: false
 		}).done(function(response) {
@@ -296,7 +296,7 @@ var galaxieWebForms = (function($) {
 		button.prop("disabled", true);
 		$.ajax({
 			type: "post",
-			url: proxyUrl + "?method=submitWebForm",
+			url: proxyUrl + "/Forms.cfc?method=submitWebForm",
 			data: {
 				alias: form.attr("data-alias"),
 				token: form.data("token"),
@@ -350,10 +350,10 @@ var galaxieWebForms = (function($) {
 	// The cancel link in an RSVP confirmation email: shows the sign-up and a button to cancel it, in a window over the page.
 	function manageRsvp(token, options) {
 		baseUrl = (options && options.baseUrl) || baseUrl;
-		proxyUrl = baseUrl + "/api/ProxyController.cfc";
+		proxyUrl = baseUrl + "/api";
 		var box = $('<div class="galaxieRsvpManage"></div>').appendTo("body");
 		var dialog = box.kendoWindow({ title: "Your place", modal: true, width: Math.min(560, $(window).width() - 30), visible: false, close: function() { this.destroy(); } }).data("kendoWindow");
-		$.ajax({ type: "post", url: proxyUrl + "?method=getManagedRsvp", data: { token: token }, dataType: "json", cache: false })
+		$.ajax({ type: "post", url: proxyUrl + "/Events.cfc?method=getManagedRsvp", data: { token: token }, dataType: "json", cache: false })
 			.done(function(rsvp) {
 				if (!rsvp || rsvp.success !== true) {
 					box.append($("<p></p>").text("We couldn't find this sign-up. The link may be incomplete - please use the link in your confirmation email."));
@@ -380,7 +380,7 @@ var galaxieWebForms = (function($) {
 						});
 						var cancelPlace = function(button) {
 							button.prop("disabled", true);
-							$.ajax({ type: "post", url: proxyUrl + "?method=cancelManagedRsvp", data: { token: token }, dataType: "json", cache: false })
+							$.ajax({ type: "post", url: proxyUrl + "/Events.cfc?method=cancelManagedRsvp", data: { token: token }, dataType: "json", cache: false })
 								.done(function(response) {
 									if (response && response.success === true) {
 										button.remove();
@@ -409,14 +409,14 @@ var galaxieWebForms = (function($) {
 	// Back from Stripe's payment page for a paid event. The verified webhook confirms the place; this only waits for it.
 	function rsvpCheckoutReturn(params, options) {
 		baseUrl = (options && options.baseUrl) || baseUrl;
-		proxyUrl = baseUrl + "/api/ProxyController.cfc";
+		proxyUrl = baseUrl + "/api";
 		if (window.history && window.history.replaceState) {
 			window.history.replaceState(null, "", window.location.pathname + window.location.hash);
 		}
 		var box = $('<div class="galaxieRsvpManage" role="status" aria-live="polite"></div>').appendTo("body");
 		var dialog = box.kendoWindow({ title: "Your place", modal: true, width: Math.min(560, $(window).width() - 30), visible: false, close: function() { this.destroy(); } }).data("kendoWindow");
 		if (params.cancelled) {
-			$.ajax({ type: "post", url: proxyUrl + "?method=cancelRsvpCheckout", data: { token: params.cancelled }, dataType: "json", cache: false })
+			$.ajax({ type: "post", url: proxyUrl + "/Events.cfc?method=cancelRsvpCheckout", data: { token: params.cancelled }, dataType: "json", cache: false })
 				.always(function() {
 					reloadEventForms();
 					box.empty().append($("<h4></h4>").text("Payment cancelled")).append($("<p></p>").text("You weren't signed up and nothing was charged, so the places are free again. You're welcome to sign up whenever you're ready."));
@@ -429,7 +429,7 @@ var galaxieWebForms = (function($) {
 		var tries = 0;
 		(function check() {
 			tries++;
-			$.ajax({ type: "post", url: proxyUrl + "?method=getRsvpCheckoutResult", data: { sessionId: params.session }, dataType: "json", cache: false })
+			$.ajax({ type: "post", url: proxyUrl + "/Events.cfc?method=getRsvpCheckoutResult", data: { sessionId: params.session }, dataType: "json", cache: false })
 				.done(function(result) {
 					if (result && result.success && result.paid) {
 						box.empty();

@@ -68,7 +68,7 @@
 <body>
 	
 <!--- Container for the grid --->
-<cfset exportUrl = application.baseUrl & '/api/ProxyController.cfc?method=exportComments&csrfToken=' & csrfToken>
+<cfset exportUrl = application.baseUrl & '/api/Comments.cfc?method=exportComments&csrfToken=' & csrfToken>
 <cfinclude template="../exportButton.cfm">
 <div id="<cfoutput>#gridName#</cfoutput>"></div>
 
@@ -133,7 +133,7 @@
 					console.log(filter);
 					return $.ajax({
 						type: "GET",
-						url: "<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=getCommentsForGrid&gridType=jsGrid&csrfToken=<cfoutput>#csrfToken#</cfoutput>",
+						url: "<cfoutput>#application.baseUrl#</cfoutput>/api/Comments.cfc?method=getCommentsForGrid&gridType=jsGrid&csrfToken=<cfoutput>#csrfToken#</cfoutput>",
 						data: filter,
 						dataType: "json"
 					<!--- Note: you can't simply use the xhr done, complete or success methods here. If you do, the 'please wait' dialog will stay up indefinately as jsGrid does not think that the ajax is done. Instead, we must use a promise, ie the 'then' statement like we are doing here. --->
@@ -157,7 +157,7 @@
 					<!--- alert(mydump(value));//"Approved" => "true" --->
 					return $.ajax({
 						type: "post",
-						url: "<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=updateCommentViaJsGrid&csrfToken=<cfoutput>#csrfToken#</cfoutput>",
+						url: "<cfoutput>#application.baseUrl#</cfoutput>/api/Comments.cfc?method=updateCommentViaJsGrid&csrfToken=<cfoutput>#csrfToken#</cfoutput>",
 						<!--- Pass the needed data. Here we need to see if the comment was approved, and pass the postId to update the database on the back end. --->
 						data: {
 							<!--- Note: the PostId is not in the grid, but it is within the data that is passed to the grid. Anything coming from the json string that is used to load data is available. --->
@@ -188,7 +188,7 @@
 				deleteItem: function(value, item) {
 					return $.ajax({
 						type: "post",
-						url: "<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=deleteCommentViaJsGrid&csrfToken=<cfoutput>#csrfToken#</cfoutput>",
+						url: "<cfoutput>#application.baseUrl#</cfoutput>/api/Comments.cfc?method=deleteCommentViaJsGrid&csrfToken=<cfoutput>#csrfToken#</cfoutput>",
 						<!--- Pass the needed data. Here we need to see if the comment was approved, and pass the postId to update the database on the back end. --->
 						data: {
 							<!--- Pass the commentId to the cfc on the back end. Note: the commentId is not in the grid, but it is within the data that is passed to the grid. Anything coming from the json string that is used to load data is available. --->

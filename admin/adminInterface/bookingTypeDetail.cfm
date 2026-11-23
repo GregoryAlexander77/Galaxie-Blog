@@ -103,7 +103,7 @@ its refund window are in the Price section (2026-10-15). --->
 			data.append("file", file);
 			$("#bookingTypeImageStatus").text("Uploading " + file.name + "...");
 			jQuery.ajax({
-				type: "post", url: "<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=uploadShopProductImage",
+				type: "post", url: "<cfoutput>#application.baseUrl#</cfoutput>/api/Shop.cfc?method=uploadShopProductImage",
 				data: data, processData: false, contentType: false, dataType: "json",
 				success: function(response) {
 					$("#bookingTypeImageStatus").text("");
@@ -172,7 +172,7 @@ its refund window are in the Price section (2026-10-15). --->
 			$.when(kendo.ui.ExtWaitDialog.show({ title: "Please wait...", message: "Saving the booking type.", width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>", icon: "k-ext-information" }));
 			jQuery.ajax({
 				type: 'post',
-				url: '<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=saveBookingType',
+				url: '<cfoutput>#application.baseUrl#</cfoutput>/api/Bookings.cfc?method=saveBookingType',
 				data: { csrfToken: '<cfoutput>#csrfToken#</cfoutput>', bookingTypeJson: JSON.stringify(typeData) },
 				dataType: "json",
 				success: function(response) {

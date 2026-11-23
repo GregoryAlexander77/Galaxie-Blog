@@ -753,6 +753,10 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 		// Append the base URL with the proxyController. if there is a base url. If the site is installed in the root directory, we don't  want to append a dot to the proxyControllerComponentPath.
 		// Set the URL to the new proxy controller. The ProxyController is used to pass data to the blog.cfc and is extensively used in Ajax operations.
 		application.proxyControllerUrl = getBaseUrl() & '/api/ProxyController.cfc';
+		// The api folder (2026-11-22): what the browser calls is one component per area in it (Posts.cfc, Comments.cfc ...).
+		application.apiUrl = getBaseUrl() & '/api';
+		application.apiComponentPath = (len(application.baseProxyUrl) gt 0 ? application.baseComponentPath & "." : "") & "api";
+		structDelete(application, "apiMethodMap");
 		if (len(application.baseProxyUrl) gt 0) {
 			application.proxyControllerComponentPath = application.baseComponentPath & ".api.ProxyController";
 		} else {

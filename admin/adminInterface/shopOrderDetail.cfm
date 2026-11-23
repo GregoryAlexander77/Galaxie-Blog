@@ -9,7 +9,7 @@
 <script>
 	$(document).ready(function() {
 		var csrf = '<cfoutput>#csrfToken#</cfoutput>';
-		var proxy = '<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc';
+		var proxy = '<cfoutput>#application.baseUrl#</cfoutput>/api/Shop.cfc';
 		var shopOrderId = <cfoutput>#shopOrder.shopOrderId#</cfoutput>;
 		var dialogWidth = "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>";
 		function alertBox(title, message, icon) {

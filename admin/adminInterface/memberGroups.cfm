@@ -116,7 +116,7 @@ deleteMemberGroup, addMemberToGroup and removeGroupMembership (EditUser). --->
 </cfoutput>
 <script>
 	(function () {
-		var proxy = "<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=";
+		var proxy = "<cfoutput>#application.baseUrl#</cfoutput>/api/Members.cfc?method=";
 		var token = "<cfoutput>#csrfToken#</cfoutput>";
 		var win = function () { return $("#memberGroupsWindow").data("kendoWindow"); };
 		var say = function (title, message) { $.when(kendo.ui.ExtAlertDialog.show({ title: title, message: message, icon: "k-ext-warning", width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>" })); };

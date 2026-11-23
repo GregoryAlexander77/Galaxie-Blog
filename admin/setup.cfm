@@ -952,7 +952,7 @@ $(function () {
 	// ---------- saving ----------
 	function save(step, data) {
 		return new Promise(function (resolve, reject) {
-			$.ajax({ type: "post", url: baseUrl + "/api/ProxyController.cfc?method=saveSetup", dataType: "json",
+			$.ajax({ type: "post", url: baseUrl + "/api/Settings.cfc?method=saveSetup", dataType: "json",
 				data: $.extend({ csrfToken: csrfToken, step: step }, data) })
 				.done(function (r) {
 					if (typeof r === "string") { try { r = JSON.parse(r); } catch (e) {} }

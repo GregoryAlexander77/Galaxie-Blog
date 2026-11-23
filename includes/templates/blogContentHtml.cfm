@@ -608,7 +608,7 @@
 										function loadReactions() {
 											$.ajax({
 												type: 'post',
-												url: "<cfoutput>#application.proxyControllerUrl#</cfoutput>?method=getPostReactionState",
+												url: "<cfoutput>#application.apiUrl#</cfoutput>/Comments.cfc?method=getPostReactionState",
 												data: { postId: '<cfoutput>#postId#</cfoutput>' },
 												dataType: "json",
 												cache: false
@@ -629,7 +629,7 @@
 											$.ajax({
 												type: 'post',
 												<!--- This posts to the proxy controller as it needs to have session vars. The server knows who is voting from the gauid cookie. --->
-												url: "<cfoutput>#application.proxyControllerUrl#</cfoutput>?method=saveReaction",
+												url: "<cfoutput>#application.apiUrl#</cfoutput>/Comments.cfc?method=saveReaction",
 												data: {
 													postId: '<cfoutput>#postId#</cfoutput>',
 													selectedId: choice
@@ -997,7 +997,7 @@
 							<cfif not structKeyExists(application, "commentReactionsJsVersion")>
 								<cftry><cfset application.commentReactionsJsVersion = dateTimeFormat(getFileInfo(expandPath(application.baseUrl & "/assets/js/galaxieCommentReactions.js")).lastModified, "yyyymmddHHnnss")><cfcatch type="any"><cfset application.commentReactionsJsVersion = application.blog.getVersion()></cfcatch></cftry>
 							</cfif>
-							<script src="#application.baseUrl#/assets/js/galaxieCommentReactions.js?v=#encodeForUrl(application.commentReactionsJsVersion)#" data-url="#encodeForHtmlAttribute(application.proxyControllerUrl)#" defer></script>
+							<script src="#application.baseUrl#/assets/js/galaxieCommentReactions.js?v=#encodeForUrl(application.commentReactionsJsVersion)#" data-url="#encodeForHtmlAttribute(application.apiUrl & "/Comments.cfc")#" defer></script>
 						</cfif><!---<cfif application.includeDisqus>--->
 						</cfif><!---<cfif showCommentInterface>--->
 						</span><!---<span class="innerContentContainer">--->

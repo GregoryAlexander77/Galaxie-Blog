@@ -94,7 +94,7 @@
 		<cfelse>
 			<cfset toolbarString = "insertfile undo redo | styleselect | bold italic | alignleft aligncenter alignright alignjustify | bullist numlist outdent indent | link | image editimage fancyBoxGallery | media | map mapRouting | customWindow | hr emoticons">
 		</cfif>
-		<cfset imageHandlerUrl = "#application.baseUrl#/api/ProxyController.cfc?method=uploadImage&mediaProcessType=" & URL.otherArgs & "&csrfToken=" & csrfToken>
+		<cfset imageHandlerUrl = "#application.baseUrl#/api/Media.cfc?method=uploadImage&mediaProcessType=" & URL.otherArgs & "&csrfToken=" & csrfToken>
 		<cfset imageMediaIdField = "imageMediaId">
 		<cfset imageClass = "entryImage">
 		<!--- We want to include common CSS --->
@@ -126,7 +126,7 @@
 			<!--- Send the data to the service controller. --->
 			jQuery.ajax({
 				type: 'post', 
-				url: '<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=saveContentTemplate',
+				url: '<cfoutput>#application.baseUrl#</cfoutput>/api/Themes.cfc?method=saveContentTemplate',
 				dataType: "json",
 				success: saveContentTemplateResult(action), // calls the result function.
 				data: { // arguments
@@ -291,7 +291,7 @@
 						cache: false,
 						<!--- Note: since this template is in a different directory, we can't specify the cfc template without the full path name. --->
 						url: function() { // The cfc component which processes the query and returns a json string. 
-							return "<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=getThemesForDropdown&includeAllThemes=true&includeAllLabel=true&csrfToken=<cfoutput>#csrfToken#</cfoutput>"; 
+							return "<cfoutput>#application.baseUrl#</cfoutput>/api/Themes.cfc?method=getThemesForDropdown&includeAllThemes=true&includeAllLabel=true&csrfToken=<cfoutput>#csrfToken#</cfoutput>"; 
 						}, 
 						dataType: "json",
 						contentType: "application/json; charset=utf-8", // Note: when posting json via the request body to a coldfusion page, we must use this content type or we will get a 'IllegalArgumentException' on the ColdFusion processing page.

@@ -161,7 +161,7 @@ and deleteAvailabilityException -> application.bookings (models/Bookings.cfc), w
 			$.when(kendo.ui.ExtWaitDialog.show({ title: "Please wait...", message: "Saving your hours.", width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>", icon: "k-ext-information" }));
 			jQuery.ajax({
 				type: 'post',
-				url: '<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=saveBookingHours',
+				url: '<cfoutput>#application.baseUrl#</cfoutput>/api/Bookings.cfc?method=saveBookingHours',
 				data: { csrfToken: '<cfoutput>#csrfToken#</cfoutput>', locationOptionId: currentLocation, own: own, daysJson: JSON.stringify(days) },
 				dataType: "json",
 				success: function(response) {
@@ -213,7 +213,7 @@ and deleteAvailabilityException -> application.bookings (models/Bookings.cfc), w
 			var closed = kind == "closed";
 			var start = $("#exceptionStart").data("kendoTimePicker").value();
 			var end = $("#exceptionEnd").data("kendoTimePicker").value();
-			sendException('<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=saveAvailabilityException', {
+			sendException('<cfoutput>#application.baseUrl#</cfoutput>/api/Bookings.cfc?method=saveAvailabilityException', {
 				csrfToken: '<cfoutput>#csrfToken#</cfoutput>',
 				exceptionJson: JSON.stringify({
 					date: kendo.toString($("#exceptionDate").data("kendoDatePicker").value(), "yyyy-MM-dd") || "",
@@ -229,7 +229,7 @@ and deleteAvailabilityException -> application.bookings (models/Bookings.cfc), w
 		<!--- Both ask first (owner 11-02). --->
 		$("#hoursExceptions").on("click", ".exceptionRemove", function() {
 			var id = $(this).attr("data-id");
-			galaxieConfirm("Remove this date?", "The usual hours apply on that day again.", function () { sendException('<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=deleteAvailabilityException', {
+			galaxieConfirm("Remove this date?", "The usual hours apply on that day again.", function () { sendException('<cfoutput>#application.baseUrl#</cfoutput>/api/Bookings.cfc?method=deleteAvailabilityException', {
 				csrfToken: '<cfoutput>#csrfToken#</cfoutput>',
 				availabilityExceptionId: id
 			}); });

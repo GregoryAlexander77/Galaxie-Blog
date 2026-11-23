@@ -27,7 +27,7 @@ that left without paying (Not paid). See models/Events.cfc. --->
 				$.when(kendo.ui.ExtWaitDialog.show({ title: "Please wait...", message: "Cancelling the sign-ups and making the refunds.", icon: "k-ext-information", width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>" }));
 				jQuery.ajax({
 					type: "post",
-					url: "<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=adminCancelAllRsvps",
+					url: "<cfoutput>#application.baseUrl#</cfoutput>/api/Events.cfc?method=adminCancelAllRsvps",
 					data: { csrfToken: "<cfoutput>#csrfToken#</cfoutput>", postId: <cfoutput>#rsvpPostId#</cfoutput> },
 					dataType: "json",
 					success: function(response) {
@@ -50,7 +50,7 @@ that left without paying (Not paid). See models/Events.cfc. --->
 				if (answer.button !== "Yes") { return; }
 				jQuery.ajax({
 					type: "post",
-					url: "<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=adminCancelRsvp",
+					url: "<cfoutput>#application.baseUrl#</cfoutput>/api/Events.cfc?method=adminCancelRsvp",
 					data: { csrfToken: "<cfoutput>#csrfToken#</cfoutput>", submissionId: button.attr("data-id") },
 					dataType: "json",
 					success: function(response) {
@@ -74,7 +74,7 @@ that left without paying (Not paid). See models/Events.cfc. --->
 			$.when(kendo.ui.ExtWaitDialog.show({ title: "Please wait...", message: "Adding the sign-up.", icon: "k-ext-information", width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>" }));
 			jQuery.ajax({
 				type: "post",
-				url: "<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=adminAddRsvp",
+				url: "<cfoutput>#application.baseUrl#</cfoutput>/api/Events.cfc?method=adminAddRsvp",
 				data: {
 					csrfToken: "<cfoutput>#csrfToken#</cfoutput>",
 					postId: <cfoutput>#rsvpPostId#</cfoutput>,
@@ -125,7 +125,7 @@ that left without paying (Not paid). See models/Events.cfc. --->
 	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
 	<tr>
 		<td class="#blockClass#"></td>
-		<td class="#blockClass#"><a class="k-button" href="#application.baseUrl#/api/ProxyController.cfc?method=exportEventRsvps&amp;postId=#rsvpPostId#&amp;csrfToken=#encodeForUrl(csrfToken)#" title="Download the sign-ups as a spreadsheet file">Export to CSV</a> <button type="button" class="k-button" onclick="createAdminInterfaceWindow(99, #rsvpPostId#);" title="When and where the event is, and who can sign up">Event settings</button><cfif rsvpConfirmed gt 0> <button type="button" class="k-button" id="eventRsvpCancelAll" title="Cancel every sign-up and email each person" data-question="#encodeForHtmlAttribute('Cancel all ' & rsvpConfirmed & (rsvpConfirmed eq 1 ? ' sign-up' : ' sign-ups') & '? Everyone is emailed that their place is cancelled' & (rsvpEvent.status eq 'cancelled' ? ' because the event is cancelled' : '') & (rsvpPaidTotal gt 0 ? ', and what they paid online is refunded in full' : '') & '. This can''t be undone.')#">Cancel all<cfif rsvpPaidTotal gt 0> and refund</cfif></button></cfif></td>
+		<td class="#blockClass#"><a class="k-button" href="#application.baseUrl#/api/Events.cfc?method=exportEventRsvps&amp;postId=#rsvpPostId#&amp;csrfToken=#encodeForUrl(csrfToken)#" title="Download the sign-ups as a spreadsheet file">Export to CSV</a> <button type="button" class="k-button" onclick="createAdminInterfaceWindow(99, #rsvpPostId#);" title="When and where the event is, and who can sign up">Event settings</button><cfif rsvpConfirmed gt 0> <button type="button" class="k-button" id="eventRsvpCancelAll" title="Cancel every sign-up and email each person" data-question="#encodeForHtmlAttribute('Cancel all ' & rsvpConfirmed & (rsvpConfirmed eq 1 ? ' sign-up' : ' sign-ups') & '? Everyone is emailed that their place is cancelled' & (rsvpEvent.status eq 'cancelled' ? ' because the event is cancelled' : '') & (rsvpPaidTotal gt 0 ? ', and what they paid online is refunded in full' : '') & '. This can''t be undone.')#">Cancel all<cfif rsvpPaidTotal gt 0> and refund</cfif></button></cfif></td>
 	</tr>
 
 	<tr class="blockSpacer"><td colspan="2" class="#blockClass#"></td></tr>

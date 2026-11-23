@@ -74,12 +74,12 @@ Their address is never shown. URL.person is a card reference, 'user:5' or 'guest
 		var person = <cfoutput>#serializeJson(personCard.ref)#</cfoutput>;
 		var personName = <cfoutput>#serializeJson(personCard.name)#</cfoutput>;
 		var useCaptcha = <cfoutput>#personCaptcha ? "true" : "false"#</cfoutput>;
-		var proxyUrl = "<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc";
+		var proxyUrl = "<cfoutput>#application.baseUrl#</cfoutput>/api";
 
 		<!--- The captcha picture (getCaptchaAsJson, as for the contact form). The word is checked on the server. --->
 		window.personLoadCaptcha = function() {
 			if (!useCaptcha) { return; }
-			jQuery.ajax({ type: "post", url: proxyUrl + "?method=getCaptchaAsJson", dataType: "json" }).done(function(data) {
+			jQuery.ajax({ type: "post", url: proxyUrl + "/Comments.cfc?method=getCaptchaAsJson", dataType: "json" }).done(function(data) {
 				var rows = $.isArray(data) ? data : (data && $.isArray(data.data) ? data.data : [data]);
 				var row = rows[0] || {};
 				var imageUrl = "";
@@ -106,7 +106,7 @@ Their address is never shown. URL.person is a card reference, 'user:5' or 'guest
 			status("Sending...");
 			jQuery.ajax({
 				type: "post",
-				url: proxyUrl + "?method=sendPersonMessage",
+				url: proxyUrl + "/Members.cfc?method=sendPersonMessage",
 				data: { person: person, fromName: fromName, fromEmail: fromEmail, message: message, captchaText: useCaptcha ? $.trim($("#personCaptchaText").val()) : "" },
 				dataType: "json"
 			}).done(function(response) {

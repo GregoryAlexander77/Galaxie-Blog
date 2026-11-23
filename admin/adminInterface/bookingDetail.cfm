@@ -18,7 +18,7 @@ Saved by ProxyController.cfc's setBookingStatus and saveBookingNotes. --->
 			$.when(kendo.ui.ExtWaitDialog.show({ title: "Please wait...", message: "Saving.", width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>", icon: "k-ext-information" }));
 			jQuery.ajax({
 				type: 'post',
-				url: '<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=setBookingStatus',
+				url: '<cfoutput>#application.baseUrl#</cfoutput>/api/Bookings.cfc?method=setBookingStatus',
 				data: { csrfToken: '<cfoutput>#csrfToken#</cfoutput>', bookingId: <cfoutput>#theBooking.bookingId#</cfoutput>, status: status, message: message || "", refund: refund ? "true" : "" },
 				dataType: "json",
 				success: function(response) {
@@ -47,7 +47,7 @@ Saved by ProxyController.cfc's setBookingStatus and saveBookingNotes. --->
 		$("#bookingBalancePaid").on("click", function() {
 			jQuery.ajax({
 				type: 'post',
-				url: '<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=markBookingBalancePaid',
+				url: '<cfoutput>#application.baseUrl#</cfoutput>/api/Bookings.cfc?method=markBookingBalancePaid',
 				data: { csrfToken: '<cfoutput>#csrfToken#</cfoutput>', bookingId: <cfoutput>#theBooking.bookingId#</cfoutput> },
 				dataType: "json",
 				success: function(response) {
@@ -69,7 +69,7 @@ Saved by ProxyController.cfc's setBookingStatus and saveBookingNotes. --->
 				$.when(kendo.ui.ExtWaitDialog.show({ title: "Please wait...", message: "Refunding.", width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>", icon: "k-ext-information" }));
 				jQuery.ajax({
 					type: 'post',
-					url: '<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=refundBookingPayment',
+					url: '<cfoutput>#application.baseUrl#</cfoutput>/api/Bookings.cfc?method=refundBookingPayment',
 					data: { csrfToken: '<cfoutput>#csrfToken#</cfoutput>', bookingId: <cfoutput>#theBooking.bookingId#</cfoutput>, amount: amount },
 					dataType: "json",
 					success: function(response) {
@@ -92,7 +92,7 @@ Saved by ProxyController.cfc's setBookingStatus and saveBookingNotes. --->
 		$("#bookingNotesSave").on("click", function() {
 			jQuery.ajax({
 				type: 'post',
-				url: '<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=saveBookingNotes',
+				url: '<cfoutput>#application.baseUrl#</cfoutput>/api/Bookings.cfc?method=saveBookingNotes',
 				data: { csrfToken: '<cfoutput>#csrfToken#</cfoutput>', bookingId: <cfoutput>#theBooking.bookingId#</cfoutput>, notes: $("#bookingNotes").val() },
 				dataType: "json",
 				success: function(response) {

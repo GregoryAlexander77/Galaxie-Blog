@@ -108,7 +108,7 @@
 				loadData: function (filter) {
 					return $.ajax({
 						type: "GET",
-						url: "<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=getLocationsForGrid&gridType=jsGrid&csrfToken=<cfoutput>#csrfToken#</cfoutput>",
+						url: "<cfoutput>#application.baseUrl#</cfoutput>/api/Bookings.cfc?method=getLocationsForGrid&gridType=jsGrid&csrfToken=<cfoutput>#csrfToken#</cfoutput>",
 						data: filter,
 						dataType: "json"
 					}).then(function(result) {
@@ -134,7 +134,7 @@
 				deleteItem: function(value) {
 					return $.ajax({
 						type: "post",
-						url: "<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=deleteLocation",
+						url: "<cfoutput>#application.baseUrl#</cfoutput>/api/Bookings.cfc?method=deleteLocation",
 						data: { csrfToken: $("#csrfToken").val(), locationOptionId: value.LocationOptionId },
 						dataType: "json",
 						cache: false

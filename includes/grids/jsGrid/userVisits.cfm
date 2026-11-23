@@ -4,7 +4,7 @@
 <cfset showEditButton = false>
 <!--- Note: this grid is identical to the visitors grid and captures the visits of an individual user. It needs to be a separate template as having a common template opens up and erases the original template and I need to have this open as a second window. The optArgs (2nd argument in the list) is the IP address, and the otherArgs is the optional anonymousUserId (createCustomInterfaceWindow(Id, optArgs, otherArgs, otherArgs1) You can send in a 0 for one of the arguments if you don't want to filter by one of the criteria. We will construct the URL sent to the server dyncamically --->
 <!--- 2026-10-24 (owner): one page at a time from the server (getVisitorLogForJsGrid), as in visitorLog.cfm. --->
-<cfset getUrl = application.baseUrl & '/api/ProxyController.cfc?method=getVisitorLogForJsGrid'>
+<cfset getUrl = application.baseUrl & '/api/Visitors.cfc?method=getVisitorLogForJsGrid'>
 <cfparam name="pageTitle" default="" type="string">
 
 <!--- Construct the URL --->

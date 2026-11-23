@@ -36,7 +36,7 @@
 			quality: 0.8 // for the resulting image, 0.8 is a sensible default
 		})
 		<!--- Use XHR and send the media to the server for processing --->
-		.use(Uppy.XHRUpload, { endpoint: '<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=uploadFile&mediaProcessType=enclosure&fileType=webVttFile&postId=<cfoutput>#URL.optArgs#</cfoutput>&mediaId=' + mediaId + '&csrfToken=<cfoutput>#csrfToken#</cfoutput>'})
+		.use(Uppy.XHRUpload, { endpoint: '<cfoutput>#application.baseUrl#</cfoutput>/api/Media.cfc?method=uploadFile&mediaProcessType=enclosure&fileType=webVttFile&postId=<cfoutput>#URL.optArgs#</cfoutput>&mediaId=' + mediaId + '&csrfToken=<cfoutput>#csrfToken#</cfoutput>'})
 		
 		.on('upload-success', (file, response) => {
 			<!--- The server is returning location and mediaId in a json object. We need to extract these. alert(response.status) // HTTP status code alert(response.body.location) // The full path of the file that was just uploaded to the server alert(response.body.mediaId) // The MediaId value saved to the Media table in the database. alert(response.body.fileContent) // The content of the webvtt file --->

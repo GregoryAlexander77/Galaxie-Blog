@@ -360,7 +360,7 @@ run JavaScript never send it, so they leave no visitor rows. Written per request
 			data.append("referrer", document.referrer || "");
 			data.append("screenWidth", String(window.screen ? screen.width : ""));
 			data.append("screenHeight", String(window.screen ? screen.height : ""));
-			fetch("<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=recordFirstVisit", { method: "POST", body: data, credentials: "same-origin", keepalive: true });
+			fetch("<cfoutput>#application.baseUrl#</cfoutput>/api/Visitors.cfc?method=recordFirstVisit", { method: "POST", body: data, credentials: "same-origin", keepalive: true });
 		} catch (e) {}
 	})();
 </script>

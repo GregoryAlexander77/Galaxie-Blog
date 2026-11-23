@@ -4,8 +4,8 @@
 Read-only; Kendo filters and sorts in the browser (ProxyController getEmailLogForGrid, EmailLog.cfc). --->
 <cfset gridName = "emailLogGrid">
 <cfparam name="pageTitle" default="" type="string">
-<cfset getUrl = application.baseUrl & '/api/ProxyController.cfc?method=getEmailLogForGrid&gridType=kendo&csrfToken=' & csrfToken>
-<cfset exportUrl = application.baseUrl & '/api/ProxyController.cfc?method=exportEmailLog&csrfToken=' & csrfToken>
+<cfset getUrl = application.baseUrl & '/api/Settings.cfc?method=getEmailLogForGrid&gridType=kendo&csrfToken=' & csrfToken>
+<cfset exportUrl = application.baseUrl & '/api/Settings.cfc?method=exportEmailLog&csrfToken=' & csrfToken>
 </cfsilent>
 <html>
 <head><cfoutput>

@@ -28,7 +28,7 @@ Make it an ordinary page takes the products off (removeShopPage). --->
 			}
 			jQuery.ajax({
 				type: "post",
-				url: "<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=saveShopPage",
+				url: "<cfoutput>#application.baseUrl#</cfoutput>/api/Shop.cfc?method=saveShopPage",
 				data: { csrfToken: "<cfoutput>#csrfToken#</cfoutput>", postId: <cfoutput>#shopPagePostId#</cfoutput>, offer: offer },
 				dataType: "json",
 				success: function(response) {
@@ -51,7 +51,7 @@ Make it an ordinary page takes the products off (removeShopPage). --->
 				if (answer['button'] !== 'Yes') { return; }
 				jQuery.ajax({
 					type: "post",
-					url: "<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=removeShopPage",
+					url: "<cfoutput>#application.baseUrl#</cfoutput>/api/Shop.cfc?method=removeShopPage",
 					data: { csrfToken: "<cfoutput>#csrfToken#</cfoutput>", postId: <cfoutput>#shopPagePostId#</cfoutput> },
 					dataType: "json",
 					success: function(response) {

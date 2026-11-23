@@ -36,7 +36,7 @@ java.util.HashMap, where dot notation is unreliable (see the case-sensitivity ar
 		$("#pcTheme-<cfoutput>#pageCollectionId#</cfoutput>").kendoDropDownList({}).data("kendoDropDownList").bind("change", function(e) {
 			jQuery.ajax({
 				type: 'post',
-				url: '<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=savePageCollectionTheme',
+				url: '<cfoutput>#application.baseUrl#</cfoutput>/api/Posts.cfc?method=savePageCollectionTheme',
 				data: { csrfToken: '<cfoutput>#csrfToken#</cfoutput>', pageCollectionId: <cfoutput>#pageCollectionId#</cfoutput>, themeRef: this.value() },
 				dataType: "json",
 				success: function(response) {
@@ -64,7 +64,7 @@ java.util.HashMap, where dot notation is unreliable (see the case-sensitivity ar
 			var orderedIds = $("#pcMembers-<cfoutput>#pageCollectionId#</cfoutput> li").map(function() { return $(this).data("postid"); }).get().join(",");
 			jQuery.ajax({
 				type: 'post',
-				url: '<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=savePageCollectionMemberOrder',
+				url: '<cfoutput>#application.baseUrl#</cfoutput>/api/Posts.cfc?method=savePageCollectionMemberOrder',
 				data: { csrfToken: '<cfoutput>#csrfToken#</cfoutput>', pageCollectionId: <cfoutput>#pageCollectionId#</cfoutput>, postIdOrderedList: orderedIds },
 				dataType: "json",
 				success: function(response) {
@@ -85,7 +85,7 @@ java.util.HashMap, where dot notation is unreliable (see the case-sensitivity ar
 			e.preventDefault();
 			jQuery.ajax({
 				type: 'post',
-				url: '<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=savePageCollection',
+				url: '<cfoutput>#application.baseUrl#</cfoutput>/api/Posts.cfc?method=savePageCollection',
 				data: {
 					csrfToken: '<cfoutput>#csrfToken#</cfoutput>',
 					pageCollectionId: <cfoutput>#pageCollectionId#</cfoutput>,
@@ -126,7 +126,7 @@ java.util.HashMap, where dot notation is unreliable (see the case-sensitivity ar
 				if (response['button'] == 'Yes') {
 					jQuery.ajax({
 						type: 'post',
-						url: '<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=deletePageCollection',
+						url: '<cfoutput>#application.baseUrl#</cfoutput>/api/Posts.cfc?method=deletePageCollection',
 						data: { csrfToken: '<cfoutput>#csrfToken#</cfoutput>', pageCollectionId: <cfoutput>#pageCollectionId#</cfoutput> },
 						dataType: "json",
 						success: function(response) {

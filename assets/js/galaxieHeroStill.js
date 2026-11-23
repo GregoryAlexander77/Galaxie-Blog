@@ -222,7 +222,7 @@
 		form.append("file", o.blob, fileName(o.name, o.postId));
 		return $.ajax({
 			type: "post",
-			url: o.base + "/api/ProxyController.cfc?method=uploadImage&mediaProcessType=heroCoverImage&mediaType=image&postId=" + o.postId +
+			url: o.base + "/api/Media.cfc?method=uploadImage&mediaProcessType=heroCoverImage&mediaType=image&postId=" + o.postId +
 				"&selectorId=heroCoverImageEditor&csrfToken=" + encodeURIComponent(o.csrf),
 			data: form, processData: false, contentType: false
 		});

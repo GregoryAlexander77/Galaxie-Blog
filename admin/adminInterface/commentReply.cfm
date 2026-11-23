@@ -74,7 +74,7 @@ under a comment visitors can't see would answer nothing on the page. --->
 		if (!text) { alert2("Write your reply first", "The reply is empty."); return; }
 		var button = $(this).prop("disabled", true);
 		jQuery.ajax({
-			type: "post", url: "<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=adminReplyToComment", dataType: "json",
+			type: "post", url: "<cfoutput>#application.baseUrl#</cfoutput>/api/Comments.cfc?method=adminReplyToComment", dataType: "json",
 			data: { csrfToken: "<cfoutput>#csrfToken#</cfoutput>", commentId: <cfoutput>#val(crRow["CommentId"])#</cfoutput>,
 				comments: bypassScriptProtection(text), approveComment: $("#crApprove").length ? $("#crApprove").is(":checked") : false },
 			success: function (r) {

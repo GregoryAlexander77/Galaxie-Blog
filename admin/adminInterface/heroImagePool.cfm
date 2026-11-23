@@ -78,7 +78,7 @@ this is just what lets the button disable itself instead of waiting on a server 
 				formData.append("file", file);
 
 				$.ajax({
-					url: '<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=uploadImage&mediaProcessType=post&csrfToken=<cfoutput>#csrfToken#</cfoutput>',
+					url: '<cfoutput>#application.baseUrl#</cfoutput>/api/Media.cfc?method=uploadImage&mediaProcessType=post&csrfToken=<cfoutput>#csrfToken#</cfoutput>',
 					type: 'POST',
 					data: formData,
 					processData: false,
@@ -90,7 +90,7 @@ this is just what lets the button disable itself instead of waiting on a server 
 							return;
 						}
 						$.ajax({
-							url: '<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=addHeroImagePoolItem&csrfToken=<cfoutput>#csrfToken#</cfoutput>&mediaId=' + uploadResp.mediaId,
+							url: '<cfoutput>#application.baseUrl#</cfoutput>/api/Media.cfc?method=addHeroImagePoolItem&csrfToken=<cfoutput>#csrfToken#</cfoutput>&mediaId=' + uploadResp.mediaId,
 							type: 'POST',
 							dataType: 'json',
 							success: function(response) {
@@ -123,7 +123,7 @@ this is just what lets the button disable itself instead of waiting on a server 
 		function removeHeroPoolItem(carouselItemId) {
 			$("#heroImagePoolStatus").text("Removing...");
 			$.ajax({
-				url: '<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=deleteHeroImagePoolItem&csrfToken=<cfoutput>#csrfToken#</cfoutput>&carouselItemId=' + carouselItemId,
+				url: '<cfoutput>#application.baseUrl#</cfoutput>/api/Media.cfc?method=deleteHeroImagePoolItem&csrfToken=<cfoutput>#csrfToken#</cfoutput>&carouselItemId=' + carouselItemId,
 				type: 'POST',
 				dataType: 'json',
 				success: function() {

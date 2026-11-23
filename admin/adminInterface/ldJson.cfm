@@ -22,7 +22,7 @@
 	<cfset windowTitle = "Post JSON-LD">
 	<cfset description = 'LD-JSON is used by the search engines to better understand the structure of your web page. Galaxie Blog automatically generates compressed LD-JSON for your blog postings. You may edit this LD Json here.'>
 	<!--- Set the processing URL, typically a cfc --->
-	<cfset postUrl = application.baseUrl & "/api/ProxyController.cfc?method=saveJsonLd&csrfToken=" & csrfToken>
+	<cfset postUrl = application.baseUrl & "/api/Settings.cfc?method=saveJsonLd&csrfToken=" & csrfToken>
 	<!--- What is the post function name? --->
 	<cfset postFunctionName = "SaveJSONLd">
 	<!--- The server expects a code variable used to append the code to. This is the name of the argument that the server expects to digest the code. --->

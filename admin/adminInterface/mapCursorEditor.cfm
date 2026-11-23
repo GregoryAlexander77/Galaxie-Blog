@@ -52,7 +52,7 @@
 		<cfset editorHeight = "650">
 	</cfif>
 	<!--- This string is used by the tiny mce editor to handle image uploads --->
-	<cfset imageHandlerUrl = application.baseUrl & "/api/ProxyController.cfc?method=uploadImage&mediaProcessType=mapCursor&mediaType=image&mapId=" & mapId & "&selectorId=" & selectorId & "&csrfToken=" & csrfToken>
+	<cfset imageHandlerUrl = application.baseUrl & "/api/Media.cfc?method=uploadImage&mediaProcessType=mapCursor&mediaType=image&mapId=" & mapId & "&selectorId=" & selectorId & "&csrfToken=" & csrfToken>
 	<cfset contentVar = imageHtml>
 	<cfset imageMediaIdField = "mapCursorUrl">
 	<cfset imageClass = "entryImage">

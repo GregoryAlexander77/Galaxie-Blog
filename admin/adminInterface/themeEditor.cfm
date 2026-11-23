@@ -214,7 +214,7 @@ $(function () {
 	function say(title, message, icon) { return $.when(kendo.ui.ExtAlertDialog.show({ title: title, message: message, icon: icon || "k-ext-information", width: ALERT_WIDTH })); }
 	function post(action, data, done, fail) {
 		jQuery.ajax({
-			type: "post", url: BASE + "/api/ProxyController.cfc?method=saveThemeEditor",
+			type: "post", url: BASE + "/api/Themes.cfc?method=saveThemeEditor",
 			data: $.extend({ csrfToken: CSRF, action: action }, data), dataType: "json",
 			success: function (response) {
 				if (typeof response === "string") { try { response = JSON.parse(response); } catch (e) {} }
