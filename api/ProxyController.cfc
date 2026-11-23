@@ -34,6 +34,9 @@ component displayName="ProxyController" extends="ApiBase" output="false" hint="T
 		} else if (returnFormat eq "wddx") {
 			cfwddx(action="cfml2wddx", input=result, output="local.packet");
 			writeOutput(local.packet);
+		} else if (isSimpleValue(result)) {
+			// Text a function made itself (most of them serialize their own answer) goes out as it is, as ColdFusion and Lucee do.
+			writeOutput(result);
 		} else {
 			cfcontent(type="application/json; charset=utf-8");
 			writeOutput(serializeJSON(result, structKeyExists(url, "queryFormat") and url.queryFormat eq "column"));
