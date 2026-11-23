@@ -86,6 +86,8 @@
 		<cftry><cfset this.publicApi.ensureListening(this.hooks)><cfcatch type="any"></cfcatch></cftry>
 		<!--- Plugins (2026-11-23): loaded by ensureListeners, which Application.cfc calls once application.blog is in place. --->
 		<cfset this.plugins = createObject("component", application.modelsComponentPath & ".services.Plugins").init()>
+		<!--- Share buttons under posts (2026-11-23): models/services/Sharing.cfc. --->
+		<cfset this.sharing = createObject("component", application.modelsComponentPath & ".services.Sharing").init()>
 		<cfset this.posts = createObject("component", application.modelsComponentPath & ".services.Posts").init(this)>
 		<cfset this.comments = createObject("component", application.modelsComponentPath & ".services.Comments").init(this)>
 		<cfset this.categories = createObject("component", application.modelsComponentPath & ".services.Categories").init(this)>

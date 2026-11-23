@@ -657,6 +657,11 @@ component displayName="Settings" extends="ApiBase" output="false" hint="Blog opt
 		any liveUpdatesPosted = "",
 		any liveUpdates = "",
 		any liveUpdatesSeconds = "30",
+		any sharePosted = "",
+		any sharePosts = "",
+		any sharePages = "",
+		any shareNetworks = "",
+		any shareXHandle = "",
 		any memberAccountsEnabled = "",
 		any memberRememberDays = "30"
 	) output="false" returnformat="json"
@@ -889,6 +894,10 @@ component displayName="Settings" extends="ApiBase" output="false" hint="Blog opt
 				application.events.setSetting(0, "liveUpdates", arguments.liveUpdates eq "1" ? "1" : "0");
 				application.events.setSetting(0, "liveUpdatesSeconds", isNumeric(arguments.liveUpdatesSeconds) ? max(10, min(600, int(arguments.liveUpdatesSeconds))) : 30);
 				structDelete(application, "galaxieLiveUpdates");
+			}
+			// Sharing (2026-11-23): the share buttons under posts (Sharing.cfc cleans each value).
+			if (len(arguments.sharePosted)) {
+				application.blog.sharing.saveSettings(arguments.sharePosts eq "1", arguments.sharePages eq "1", arguments.shareNetworks, arguments.shareXHandle);
 			}
 			// Member accounts (2026-10-15): validated above.
 			if (len(arguments.memberSettingsPosted)) {

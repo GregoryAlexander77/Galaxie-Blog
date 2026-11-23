@@ -1646,6 +1646,62 @@
 	</li>
 			
 	<!---//***********************************************************************************************
+						Sharing
+	//************************************************************************************************--->
+	<!--- Share buttons (2026-11-23, owner): under each post, and on pages when chosen. Saved with the rest of Blog Options
+	(saveBlogOptions, sharePosted); models/services/Sharing.cfc. --->
+	<cfset shareSettings = application.blog.sharing.getSettings()>
+	<li>
+		Sharing
+	<div class="k-content">
+	<div style="padding: 15px;">
+		<input type="hidden" name="sharePosted" value="1">
+		<cfset blockClass = HtmlUtilsObj.getKendoClass('')>
+		<table id="sharingTable" align="center" class="k-content adminBlocks" width="100%" cellpadding="5" cellspacing="0" style="table-layout: fixed">
+		<colgroup><col style="width: 20%"><col></colgroup>
+		<cfoutput>
+		  <tr>
+			<td colspan="2" class="#blockClass#">Buttons under each post that let readers share it. They are plain links to each site's own share page: nothing from Facebook, X or the others is loaded on your pages, and nothing about your readers is sent anywhere until they click. The picture and words the post shows on those sites come from its title, description and cover picture.</td>
+		  </tr>
+		  <tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+		  <tr>
+			<td class="#blockClass#" align="right">Show them:</td>
+			<td class="#blockClass#">
+				<input type="checkbox" class="k-checkbox" id="sharePosts" name="sharePosts" value="1"<cfif shareSettings.posts> checked</cfif>> <label for="sharePosts">Under posts</label><br>
+				<input type="checkbox" class="k-checkbox" id="sharePages" name="sharePages" value="1"<cfif shareSettings.pages> checked</cfif>> <label for="sharePages">On pages too</label> <span class="k-form-hint">(never on booking or shop pages)</span>
+			</td>
+		  </tr>
+		  <cfset blockClass = HtmlUtilsObj.getKendoClass(blockClass)>
+		  <tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+		  <tr>
+			<td colspan="2" class="#blockClass#">The buttons, in this order. Instagram has no way to take a link from a web page: on a phone its button opens the phone's own share menu, where Instagram is; on a computer it copies the link. Mastodon asks the reader for their server once. More opens the phone's own share menu, and shows only on devices that have one.</td>
+		  </tr>
+		  <tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+		  <tr>
+			<td class="#blockClass#" align="right" valign="top">Buttons:</td>
+			<td class="#blockClass#">
+				<cfloop array="#application.blog.sharing.getNetworkChoices()#" index="shareChoice">
+					<span style="display: inline-block; min-width: 150px; margin: 3px 0;"><input type="checkbox" class="k-checkbox" id="share_#shareChoice.key#" name="shareNetworks" value="#shareChoice.key#"<cfif shareChoice.on> checked</cfif>> <label for="share_#shareChoice.key#"><i class="#shareChoice.icon#" aria-hidden="true" style="width: 18px; text-align: center;"></i> #encodeForHtml(shareChoice.label)#</label></span>
+				</cfloop>
+			</td>
+		  </tr>
+		  <cfset blockClass = HtmlUtilsObj.getKendoClass(blockClass)>
+		  <tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+		  <tr>
+			<td colspan="2" class="#blockClass#">Your X user name, if you have one. A share on X then ends with "via @yourname", and X knows the post is from your account.</td>
+		  </tr>
+		  <tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+		  <tr>
+			<td class="#blockClass#" align="right"><label for="shareXHandle">X user name:</label></td>
+			<td class="#blockClass#">@<input type="text" id="shareXHandle" name="shareXHandle" class="k-textbox" maxlength="16" value="#encodeForHtmlAttribute(shareSettings.xHandle)#" style="width: 200px;"></td>
+		  </tr>
+		</cfoutput>
+		</table>
+	</div>
+	</div>
+	</li>
+
+	<!---//***********************************************************************************************
 						Logging
 	//************************************************************************************************--->
 	<li>

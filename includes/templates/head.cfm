@@ -148,7 +148,11 @@ Analytics is not loaded until the visitor agrees. The choice is kept in their br
 <link rel="canonical" href="#canonicalUrl#" />
 <!-- Twitter meta tags. -->			
 <meta name="twitter:card" content="#twitterCardType#">
-<meta name="twitter:site" content="@#canonicalUrl#">
+<!--- twitter:site is the blog's X user name (Blog Options, Sharing; 2026-11-23). It used to hold "@" and the page's address, which X
+ignores at best. Left out when no user name is set. --->
+<cfif structKeyExists(application.blog, "sharing") and len(application.blog.sharing.getXHandle())>
+<meta name="twitter:site" content="@#application.blog.sharing.getXHandle()#">
+</cfif>
 <cfsilent>
 <!--- og:image and twitter:image must be full addresses (2026-10-16): a picture stored as /blog/enclosures/... (a post's own picture,
 a hero cover image, or one typed into a directive) gets the blog's scheme and host in front. --->
