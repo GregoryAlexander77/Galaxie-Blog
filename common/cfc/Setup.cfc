@@ -140,7 +140,7 @@ private void function markDone(required string step) output="false" {
 	application.BlogOptionDbObj = entityLoadByPK("BlogOption", optionObj.getBlogOptionId());
 }
 
-private any function getOwner() output="false" hint="The blog owner's Users entity, or null: the same person the Bio window shows (blog.cfc getBlogOwner - the owner named in blog.ini.cfm, or the first user when it names none)." {
+private any function getOwner() output="false" hint="The blog owner's Users entity, or null: the same person the Bio window shows (blog.cfc getBlogOwner - the owner named in galaxie.ini.cfm, or the first user when it names none)." {
 	var owners = application.blog.getBlogOwner();
 	if (arrayLen(owners) and val(owners[1]["UserId"] ?: 0)) {
 		return entityLoadByPK("Users", owners[1]["UserId"]);

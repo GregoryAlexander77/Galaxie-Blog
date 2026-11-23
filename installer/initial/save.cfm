@@ -1,7 +1,7 @@
 <!---
 	The installer's saves (5.0, 2026-10-20): the wizard (index.cfm) sends each step here and gets JSON back. It does what the old
 	step pages did - step3SaveSiteInfo.cfm, step5SaveDatabase.cfm and step7Post.cfm - each value kept in the session (so the
-	wizard can show it again) and written to blog.ini.cfm, which the blog reads when it installs itself.
+	wizard can show it again) and written to galaxie.ini.cfm, which the blog reads when it installs itself.
 
 	step=site      blogUrl, blogTitle
 	step=database  dsn, databaseType - only a datasource that exists, connects and has no blog in it (dsnCheck.cfm)
@@ -9,7 +9,7 @@
 	               securityAnswer1-3. Checks the site and database steps again, then returns installUrl: the blog's
 	               index.cfm?init=1&install=true, which builds the database and runs ../insertData.cfm (it needs a new request,
 	               so that ORM starts with the datasource just saved). insertData.cfm empties the password and answers from
-	               blog.ini.cfm once the administrator is saved.
+	               galaxie.ini.cfm once the administrator is saved.
 	Returns { success, message, field, installUrl }; field names the input a message is about.
 --->
 <cfsetting showdebugoutput="false">
@@ -23,7 +23,7 @@
 	<cfreturn structKeyExists(form, arguments.name) ? left(trim(form[arguments.name]), arguments.maxLength) : "">
 </cffunction>
 
-<cffunction name="saveValue" returntype="void" output="false" hint="Keeps a value in the session and in blog.ini.cfm.">
+<cffunction name="saveValue" returntype="void" output="false" hint="Keeps a value in the session and in galaxie.ini.cfm.">
 	<cfargument name="name" type="string" required="true">
 	<cfargument name="value" type="string" required="true">
 	<cfset session[arguments.name] = arguments.value>
@@ -100,7 +100,7 @@
 			<cfloop collection="#values#" item="name">
 				<cfset saveValue(name, values[name])>
 			</cfloop>
-			<!--- For the install only: insertData.cfm hashes it into the administrator and then empties it from blog.ini.cfm. --->
+			<!--- For the install only: insertData.cfm hashes it into the administrator and then empties it from galaxie.ini.cfm. --->
 			<cfset setProfileString(application.iniFile, "default", "password", password)>
 			<cfset response.success = true>
 			<cfset response.installUrl = "../../index.cfm?init=1&install=true">

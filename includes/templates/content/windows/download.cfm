@@ -99,7 +99,7 @@ Note: the following logic should not be cached as each theme may return a differ
 		</li>
 		<li>Create the Blogs ColdFusion DSN.
 			<ol>
-				<li>The installer asks for the name of the DSN and saves it in the blog.ini.cfm file, on ColdFusion and on <strong>Lucee</strong>. The DSN can have any name, but it must exist in the ColdFusion or Lucee administrator before you run the installer. Each blog should have its own DSN and database if more than one blog is installed on a server.</li>
+				<li>The installer asks for the name of the DSN and saves it in the galaxie.ini.cfm file, on ColdFusion and on <strong>Lucee</strong>. The DSN can have any name, but it must exist in the ColdFusion or Lucee administrator before you run the installer. Each blog should have its own DSN and database if more than one blog is installed on a server.</li>
 				<li>As a precaution, set the maximum connections setting to&nbsp; a value that is less than the database max connections if you're using&nbsp; <strong>Lucee </strong>and one of the flavors of MySql</li>
 			</ol>
 		</li>

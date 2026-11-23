@@ -1418,7 +1418,7 @@
 		<cfif paymentSettings.secretsUnreadable>
 		  <tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
 		  <tr>
-			<td class="#blockClass#" colspan="2"><b>Your saved Stripe secrets can't be read any more</b> (blog.ini.cfm, which holds the key they were saved with, was replaced). Enter them again below.</td>
+			<td class="#blockClass#" colspan="2"><b>Your saved Stripe secrets can't be read any more</b> (galaxie.ini.cfm, which holds the key they were saved with, was replaced). Enter them again below.</td>
 		  </tr>
 		</cfif>
 		  <tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>

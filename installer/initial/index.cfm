@@ -8,10 +8,10 @@
 	refused (dsnCheck.cfm), so an existing blog can never be written over. Install then opens the blog's index.cfm?init=1&install=true,
 	which builds the database, runs ../insertData.cfm and sends the new owner on to the Site Wizard.
 
-	What was entered before (the session, or blog.ini.cfm) is filled in again, so a reload or a return keeps it.
+	What was entered before (the session, or galaxie.ini.cfm) is filled in again, so a reload or a return keeps it.
 --->
 <cfsetting showdebugoutput="false">
-<cffunction name="remembered" returntype="string" output="false" hint="A value from this install: the session first, then blog.ini.cfm.">
+<cffunction name="remembered" returntype="string" output="false" hint="A value from this install: the session first, then galaxie.ini.cfm.">
 	<cfargument name="name" type="string" required="true">
 	<cfargument name="default" type="string" required="false" default="">
 	<cfset var fromIni = "">

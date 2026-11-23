@@ -7,12 +7,23 @@
 
 	<cffunction name="OnRequestStart"> 
 
-		<!--- To get to the blog ini file, we are first going to get the current base path in the browser which should be something like 'whatverFolderOrRoot/installer/'. After getting the base path, we are going to remove the '/installer' portion of the string and point to the ini file in 'org/camden/blog/blog.ini.cfm'. The final string should be something like whatverFolderOrRoot/installer/org/camden/blog/blog.ini.cfm --->
+		<!--- To get to the settings file, we are first going to get the current base path in the browser, which should be something like 'whateverFolderOrRoot/installer/initial/'. After removing the '/installer/initial' portion of the string, we point to the settings file in 'config/galaxie.ini.cfm' (2026-11-22: it was org/camden/blog/blog.ini.cfm). --->
 		<cfset thisBasePath = getBasePath()>
 		<!--- Get the base site URL by removing the /installer/initial folder from the baseUrl --->
 		<cfset sitePath = replaceNoCase(thisBasePath, '/installer/initial', '', 'all')>
-		<!--- Append '/org/camden/blog/blog.ini.cfm' to the sitePath to get the proper path to the ini file. --->
-		<cfset blogIniPath = sitePath & 'org/camden/blog/blog.ini.cfm'>
+		<cfset blogIniPath = sitePath & 'config/galaxie.ini.cfm'>
+		<!--- The download doesn't ship the settings file. Make it the way the blog's Application.cfc does (iniFilePath): a copy of an older version's org/camden/blog/blog.ini.cfm, or of config/galaxie.ini.example.cfm. --->
+		<cfif not fileExists(expandPath(blogIniPath)) and fileExists(expandPath(sitePath & 'config/galaxie.ini.example.cfm'))>
+			<cflock name="galaxieIniFile_#hash(expandPath(sitePath))#" type="exclusive" timeout="10">
+				<cfif not fileExists(expandPath(blogIniPath))>
+					<cfif fileExists(expandPath(sitePath & 'org/camden/blog/blog.ini.cfm'))>
+						<cffile action="copy" source="#expandPath(sitePath & 'org/camden/blog/blog.ini.cfm')#" destination="#expandPath(blogIniPath)#">
+					<cfelse>
+						<cffile action="copy" source="#expandPath(sitePath & 'config/galaxie.ini.example.cfm')#" destination="#expandPath(blogIniPath)#">
+					</cfif>
+				</cfif>
+			</cflock>
+		</cfif>
 			
 		<!--- Abort if the blog is already installed. The settings file is read from its full path on disk (2026-10-20). --->
 		<cfset blogInstalled = fileExists(expandPath(blogIniPath)) ? getProfileString(expandPath(blogIniPath), "default", "installed") : "">
@@ -21,7 +32,7 @@
 			<p>This blog is already installed. 
 			If you manually set the application.reinstallIni variable, set it back to false in the Application.cfc in the root directory to false to continue.
 			
-			Alternatively, you may reinstall the blog again by uploading a new /org/camden/blog/blog.ini.cfm file from the GitHub repo or set the installed argument to to an empty string.
+			Alternatively, you may install the blog again by deleting config/galaxie.ini.cfm (it is made again from config/galaxie.ini.example.cfm), or by setting installed= to nothing in it.
 			</p>
 			<cfabort>
 		</cfif>

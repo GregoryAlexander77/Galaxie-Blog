@@ -253,7 +253,7 @@ component displayName="ErrorDigest" output="false" hint="Error emails (2026-10-1
 		required string title,
 		required string body,
 		boolean toDeveloper=true hint="false: the owner only (a summary of nothing but bot probes)."
-	) output="false" hint="Same recipients as the single error emails: the blog's email, and developerEmail from blog.ini.cfm when the owner ticked Send a copy to Galaxie Blog's developer (Blog Options, 2026-11-04)." {
+	) output="false" hint="Same recipients as the single error emails: the blog's email, and developerEmail from galaxie.ini.cfm when the owner ticked Send a copy to Galaxie Blog's developer (Blog Options, 2026-11-04)." {
 		var recipients = "";
 		var blogEmail = trim(application.BlogDbObj.getBlogEmail());
 		var emailBody = "";

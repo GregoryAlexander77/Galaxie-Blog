@@ -94,7 +94,7 @@ component displayName="SignIn" output="false" hint="Starts a signed-in administr
 		structDelete(variables, "settings");
 	}
 
-	public string function getSecret(required string name) output="false" hint="A secret setting (such as the directory password) in plain text, or an empty string when there is none or it can't be read (blog.ini.cfm was replaced)." {
+	public string function getSecret(required string name) output="false" hint="A secret setting (such as the directory password) in plain text, or an empty string when there is none or it can't be read (galaxie.ini.cfm was replaced)." {
 		var stored = getSetting(arguments.name);
 		if (left(stored, 5) neq "enc1:") {
 			return "";
@@ -106,7 +106,7 @@ component displayName="SignIn" output="false" hint="Starts a signed-in administr
 		}
 	}
 
-	public void function setSecret(required string name, required string value) output="false" hint="Saves a secret setting encrypted, with a key kept in blog.ini.cfm (not the database), so a copy of the database alone can't read it." {
+	public void function setSecret(required string name, required string value) output="false" hint="Saves a secret setting encrypted, with a key kept in galaxie.ini.cfm (not the database), so a copy of the database alone can't read it." {
 		setSetting(arguments.name, len(arguments.value) ? "enc1:" & encrypt(arguments.value, getEncryptionKey(), "AES/CBC/PKCS5Padding", "Base64") : "");
 	}
 
@@ -282,7 +282,7 @@ component displayName="SignIn" output="false" hint="Starts a signed-in administr
 		return len(arguments.value) ? "enc1:" & encrypt(arguments.value, getEncryptionKey(), "AES/CBC/PKCS5Padding", "Base64") : "";
 	}
 
-	public string function decryptText(required string stored) output="false" hint="The plain value from encryptText, or an empty string when it can't be read (blog.ini.cfm was replaced)." {
+	public string function decryptText(required string stored) output="false" hint="The plain value from encryptText, or an empty string when it can't be read (galaxie.ini.cfm was replaced)." {
 		if (left(arguments.stored, 5) neq "enc1:") {
 			return "";
 		}
@@ -301,7 +301,7 @@ component displayName="SignIn" output="false" hint="Starts a signed-in administr
 		return application.BlogDbObj.getBlogId();
 	}
 
-	private string function getEncryptionKey() output="false" hint="The key for secret settings, kept in blog.ini.cfm ([signIn] encryptionKey). Made the first time it's needed." {
+	private string function getEncryptionKey() output="false" hint="The key for secret settings, kept in galaxie.ini.cfm ([signIn] encryptionKey). Made the first time it's needed." {
 		var key = "";
 		if (structKeyExists(variables, "encryptionKey") and len(variables.encryptionKey)) {
 			return variables.encryptionKey;
@@ -312,7 +312,7 @@ component displayName="SignIn" output="false" hint="Starts a signed-in administr
 			setProfileString(application.blogIniPath, "signIn", "encryptionKey", key);
 			// Read back: never encrypt with a key that didn't reach the file.
 			if (getProfileString(application.blogIniPath, "signIn", "encryptionKey") neq key) {
-				throw(message="The sign-in settings couldn't be saved: blog.ini.cfm can't be written.");
+				throw(message="The sign-in settings couldn't be saved: galaxie.ini.cfm can't be written.");
 			}
 		}
 		variables.encryptionKey = key;

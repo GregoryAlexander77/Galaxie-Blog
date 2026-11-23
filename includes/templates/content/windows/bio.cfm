@@ -26,7 +26,7 @@ Note: the following logic should not be cached as each theme may return a differ
 	<!--- Include the content template for the navigation script --->
 	<cfoutput>#contentOutputData#</cfoutput>
 <cfelse>
-	<!--- Get the user information for the person who installed the blog. If you want a different user, change the blog.ini.cfm file and reinit the blog using the following URL arg: ?reinit=1 --->
+	<!--- Get the user information for the person who installed the blog. If you want a different user, change the galaxie.ini.cfm file and reinit the blog using the following URL arg: ?reinit=1 --->
 	<cfset authorData = application.blog.getBlogOwner()>
 	<table align="center" class="k-content" width="100%" cellpadding="5" cellspacing="5" border="0">
 		<tr>

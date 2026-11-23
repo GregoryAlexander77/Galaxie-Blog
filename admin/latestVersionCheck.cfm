@@ -92,7 +92,7 @@
 	<cfif arrayLen(missedReleases)>
 		<cfoutput>
 			<p class="k-block k-error-colored">Your Galaxie Blog installation is out of date. You are running version #encodeForHTML(installedVersion)# and the latest release is <b>#encodeForHTML(latest.number)#</b><cfif isDate(latest.date)>, which was released on #dateFormat(latest.date, 'long')#</cfif>.</p>
-			<p class="k-block k-warning-colored">When updating the files, be sure not to overwrite your '/org/camden/blog/blog.ini.cfm' file! Doing so will reset your blog's settings and start the installer again.<br/>
+			<p class="k-block k-warning-colored">When updating the files, be sure not to overwrite your '/config/galaxie.ini.cfm' file! Doing so will reset your blog's settings and start the installer again.<br/>
 			As with any software update, please back up the codebase and the database first.</p>
 
 			<cfloop array="#missedReleases#" index="release">

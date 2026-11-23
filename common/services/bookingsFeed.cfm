@@ -1,7 +1,7 @@
 <cfsetting enablecfoutputonly="true" showdebugoutput="false">
 <!---
 	The owner's private bookings feed (2026-10-15): an iCalendar feed that Google Calendar, Outlook or Apple Calendar subscribes to.
-	The address carries a long secret key (Bookings.cfc getFeedKey, kept in blog.ini.cfm); without the right key there is
+	The address carries a long secret key (Bookings.cfc getFeedKey, kept in galaxie.ini.cfm); without the right key there is
 	nothing here. The address and a "make a new address" button are in the Bookings window (admin/adminInterface/bookings.cfm).
 --->
 <cfparam name="url.key" default="">

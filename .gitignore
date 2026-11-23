@@ -1,2 +1,5 @@
 # Docker settings with passwords (copy .env.example to .env); never committed.
 .env
+
+# The blog's own settings, made from config/galaxie.ini.example.cfm on the first start; never committed or shipped.
+config/galaxie.ini.cfm

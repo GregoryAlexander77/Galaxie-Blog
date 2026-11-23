@@ -131,7 +131,7 @@ Galaxie Blog 5.0 is about how your blog looks and moves.
 - **A new administrative home page** with Up next and this week's visitors, a Themes window with a live preview, one-step Delete in the grids, test buttons for the mail, database and Stripe settings, and private notes.
 - **Comment replies,** a Remember me that works, and visitors see only approved comments.
 - **Faster and lighter:** the home page reads its posts in two quick steps, the visitor logs get the indexes they need, the cfblogs.org feed is read in the background, the visitor log is tidied once a day instead of on every visit to the administrative site, and the Visitors grid loads one page at a time. Public pages always use the lighter Kendo Core, even when you're signed in.
-- **When a page gets slow:** `?galaxieTimings=1` shows where a page spends its time, and single features can be switched off in `blog.ini.cfm` while you look into it.
+- **When a page gets slow:** `?galaxieTimings=1` shows where a page spends its time, and single features can be switched off in `galaxie.ini.cfm` while you look into it.
 
 The full list is in the [Release Notes: 5.0](https://galaxieblog.org/release-notes-50).
 
@@ -157,7 +157,7 @@ The full list is in the [Release Notes: 4.9](https://galaxieblog.org/release-not
 - **Uploads with Uppy**, including galleries and carousels; large images are resized when they are uploaded, and WebP copies and social media sharing images are created.
 - **An Atom feed** (`/atom.cfm`) next to RSS, **scheduled releases**, canonical tags, and accessibility improvements.
 - **A neutral default footer.** Your own footer lives in *Themes, Composite Footer*.
-- **A safer installer.** It checks the datasource, will not install into a database that already holds a blog, inserts its starter data only once, and removes the password from `blog.ini.cfm` when it is done.
+- **A safer installer.** It checks the datasource, will not install into a database that already holds a blog, inserts its starter data only once, and removes the password from `galaxie.ini.cfm` when it is done.
 - Many fixes for Lucee and for MySQL/MariaDB.
 
 Updating an existing blog? See [UPGRADING.md](UPGRADING.md).

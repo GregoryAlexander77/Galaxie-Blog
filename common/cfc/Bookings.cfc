@@ -1332,7 +1332,7 @@ private string function icsCalendar(required array eventLines, required string c
 
 //  ********************************************************************************************************************
 // 	The private bookings feed (2026-10-15): a secret calendar address the owner subscribes to in Google Calendar, Outlook or
-// 	Apple Calendar (common/services/bookingsFeed.cfm?key=...). The key is kept in blog.ini.cfm ([bookings] feedKey); making a
+// 	Apple Calendar (common/services/bookingsFeed.cfm?key=...). The key is kept in galaxie.ini.cfm ([bookings] feedKey); making a
 // 	new one stops the old address working.
 // *********************************************************************************************************************
 
@@ -1348,7 +1348,7 @@ public string function newFeedKey() output="false" hint="Makes a new secret key;
 	var key = lCase(hash(createUUID() & rand("SHA1PRNG") & getTickCount(), "SHA-256"));
 	setProfileString(application.blogIniPath, "bookings", "feedKey", key);
 	if (getProfileString(application.blogIniPath, "bookings", "feedKey") neq key) {
-		throw(message="The feed address couldn't be saved: blog.ini.cfm can't be written.");
+		throw(message="The feed address couldn't be saved: galaxie.ini.cfm can't be written.");
 	}
 	return key;
 }

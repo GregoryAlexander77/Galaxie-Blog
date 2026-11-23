@@ -12,7 +12,7 @@ RUN chmod 755 /usr/local/bin/galaxie-start.sh /usr/local/bin/galaxie-update
 
 # The blog itself, kept in the image as it was released. .dockerignore leaves out Git, .env and the Docker files.
 # The blog runs from /var/www, a volume: start.sh copies these files there the first time, and galaxie-update copies
-# them again after an update. The volume keeps uploads, the cache and blog.ini.cfm when the image is rebuilt.
+# them again after an update. The volume keeps uploads, the cache and galaxie.ini.cfm when the image is rebuilt.
 COPY . /opt/galaxie/
 
 # The docker folder came along with the files; its settings file is already in place above.

@@ -56,7 +56,7 @@ services:
       TZ: ${TZ:-America/Los_Angeles}
     volumes:
       # The whole blog folder lives in a volume, filled from the image the first time. Uploads, the cache and the
-      # blog.ini.cfm the installer writes are kept when the container is rebuilt or restarted. Updating: galaxie-update (DOCKER.md).
+      # galaxie.ini.cfm the installer writes are kept when the container is rebuilt or restarted. Updating: galaxie-update (DOCKER.md).
       - blog-files:/var/www
 
 volumes:

@@ -1,7 +1,7 @@
 <cfcomponent displayName="Galaxie" output="true" hint="Galaxie Blog's main cfc. Handles database and other system functions. Originally written by Raymond Camden">
 
 	<!--- Load utils imediately. --->
-	<cfset variables.utils = createObject("component", "utils")>
+	<cfset variables.utils = createObject("component", application.utilsComponentPath)>
 	<!--- Roles --->
 	<cfset variables.roles = structNew()>
 	<!--- Instantiate the Render.cfc to render stuff. This may fail when initally installing the blog with Lucee --->
@@ -31,7 +31,8 @@
 	<cfset variables.isColdFusionMX8 = server.coldfusion.productname is "ColdFusion Server" and cfversion gte 8>
 
 	<!--- cfg file --->
-	<cfset variables.cfgFile = "#getDirectoryFromPath(getCurrentTemplatePath())#/blog.ini.cfm">
+	<!--- 2026-11-22: config/galaxie.ini.cfm (it was blog.ini.cfm, next to this file in org/camden/blog). --->
+	<cfset variables.cfgFile = application.blogIniPath>
 
 	<!--- used for rendering --->
 	<cfset variables.renderMethods = structNew()>
@@ -43,7 +44,7 @@
 	<cffunction name="init" access="public" returnType="Galaxie" output="false"
 		hint="Initialize the blog engine">
 
-		<cfargument name="name" type="string" required="false" default="default" hint="Blog name, defaults to default in blog.ini">
+		<cfargument name="name" type="string" required="false" default="default" hint="Blog name, defaults to default in galaxie.ini.cfm">
 		<cfargument name="instanceData" type="struct" required="false" hint="Allows you to specify BlogCFC info at runtime.">
 
 		<cfset var renderDir = "">
@@ -1713,7 +1714,7 @@
 				</cfoutput>
 			</cfsavecontent>
 
-			<!--- The recipients: the blog owner, and the developer address (blog.ini.cfm developerEmail) only when the owner has ticked
+			<!--- The recipients: the blog owner, and the developer address (galaxie.ini.cfm developerEmail) only when the owner has ticked
 			"Send a copy to Galaxie Blog's developer" in Blog Options (2026-11-04, off unless ticked), and never for a request that looks
 			like a bot probing for files that don't exist (ErrorDigest.cfc isBotError). Empty addresses are left out. --->
 			<cfset errorMessageRecipients = "">
@@ -2787,7 +2788,7 @@
 		<cfreturn false>
 	</cffunction>
 
-	<cffunction name="isOff" access="public" returnType="boolean" output="false" hint="Off switches for the newer page features, to find a slow one by turning them off one at a time (owner, 2026-10-27). blog.ini.cfm, [default] section: switchesOff=feedPod,popularPosts (any of: feedPod, eventsPod, visitorTracking, banCheck, autoBan, errorDigest, memberLink, popularPosts, recentReads, postViews, cardEvents). Read once; ?reinit=1 reads it again. Everything is on when the line is missing.">
+	<cffunction name="isOff" access="public" returnType="boolean" output="false" hint="Off switches for the newer page features, to find a slow one by turning them off one at a time (owner, 2026-10-27). galaxie.ini.cfm, [default] section: switchesOff=feedPod,popularPosts (any of: feedPod, eventsPod, visitorTracking, banCheck, autoBan, errorDigest, memberLink, popularPosts, recentReads, postViews, cardEvents). Read once; ?reinit=1 reads it again. Everything is on when the line is missing.">
 		<cfargument name="feature" type="string" required="true">
 		<cfset var off = {}>
 		<cfset var item = "">
@@ -5973,7 +5974,7 @@
 	</cffunction>
 			
 	<cffunction name="getCategories" access="public" returnType="array" output="false" 
-			hint="Returns a query containing all of the categories as well as their count for a specified blog. This is uses in the search.cfm, searchResults.cfm, ProxyController.cfc, adminInterface.cfm xmlrpc.cfm and blogContentHtml.cfm templates">
+			hint="Returns a query containing all of the categories as well as their count for a specified blog. This is uses in the search.cfm, searchResults.cfm, ProxyController.cfc, adminInterface.cfm and blogContentHtml.cfm templates">
 		
 		<cfargument name="parentCategory" type="boolean" default="false" required="false">
 		<cfargument name="childCategory" type="boolean" default="false" required="false">
@@ -6147,7 +6148,7 @@
 	</cffunction>
 
 	<cffunction name="getCategoriesForPost" access="public" returnType="array" output="false" 
-			hint="Returns a array containing all of the categories for a specific blog entry. Used in the adminInterface.cfm and xmlrpc.cfm templates">
+			hint="Returns a array containing all of the categories for a specific blog entry. Used in the adminInterface.cfm template">
 		<cfargument name="postId" type="numeric" required="true">
 			
 		<cfset var Data = "[]">
@@ -8160,7 +8161,7 @@
 	</cffunction>
 			
 	<cffunction name="getTags" access="public" returnType="array" output="false" 
-			hint="Returns a query containing all of the tags as well as their count for a specified blog. This is uses in the search.cfm, searchResults.cfm, ProxyController.cfc, adminInterface.cfm xmlrpc.cfm and blogContentHtml.cfm templates">
+			hint="Returns a query containing all of the tags as well as their count for a specified blog. This is uses in the search.cfm, searchResults.cfm, ProxyController.cfc, adminInterface.cfm and blogContentHtml.cfm templates">
 		<cfset var getTags = []>
 		<cfset var getTotal = "">
 
@@ -8320,7 +8321,7 @@
 	</cffunction>
 
 	<cffunction name="getTagsForPost" access="public" returnType="array" output="false" 
-			hint="Returns a array containing all of the categories for a specific blog entry. Used in the adminInterface.cfm and xmlrpc.cfm templates">
+			hint="Returns a array containing all of the categories for a specific blog entry. Used in the adminInterface.cfm template">
 		<cfargument name="postId" type="numeric" required="true">
 		<cfset var Data = "[]">
 
@@ -11415,8 +11416,8 @@
 		<cfif twoStep>
 			<cfquery name="pageIds" dbtype="hql" ormoptions="#listOptions#">
 				SELECT Post.PostId
-				<cfinclude template="getPostFromWhere.cfm">
-				<cfinclude template="getPostOrderBy.cfm">
+				<cfinclude template="services/getPostFromWhere.cfm">
+				<cfinclude template="services/getPostOrderBy.cfm">
 			</cfquery>
 			<cfset listOptions = {}>
 		</cfif>
@@ -11494,11 +11495,11 @@
 				Post.DatePosted as DatePosted, 
 				Post.Date as Date
 			)
-			<cfinclude template="getPostFromWhere.cfm">
+			<cfinclude template="services/getPostFromWhere.cfm">
 			<cfif twoStep>
 				AND Post.PostId IN (<cfqueryparam value="#arrayToList(pageIds)#" cfsqltype="cf_sql_integer" list="yes">)
 			</cfif>
-			<cfinclude template="getPostOrderBy.cfm">
+			<cfinclude template="services/getPostOrderBy.cfm">
 		</cfquery>
 		</cfif>	
 		<!---<cfdump var="#Data#">--->

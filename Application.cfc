@@ -476,12 +476,12 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 
 	private void function setUpErrorThrottle() {
 
-		// Errors are emailed to the blog owner (the email address in the blog settings) when Send Diagnostics is checked in the blog options. A copy also goes to the developer of Galaxie Blog, to help to find bugs, but only when the owner ticks Send a copy to Galaxie Blog's developer in Blog Options (2026-11-04; off unless ticked, and never for bot probes - blog.cfc developerCopyOn). Only the error, its address and the stack trace are sent, no form values. To send the copy to somebody else, or to not send it, put developerEmail=name@example.com (or developerEmail= with nothing after it) in blog.ini.cfm. The file is only read when the application starts or is reinitialized.
+		// Errors are emailed to the blog owner (the email address in the blog settings) when Send Diagnostics is checked in the blog options. A copy also goes to the developer of Galaxie Blog, to help to find bugs, but only when the owner ticks Send a copy to Galaxie Blog's developer in Blog Options (2026-11-04; off unless ticked, and never for bot probes - blog.cfc developerCopyOn). Only the error, its address and the stack trace are sent, no form values. To send the copy to somebody else, or to not send it, put developerEmail=name@example.com (or developerEmail= with nothing after it) in galaxie.ini.cfm. The file is only read when the application starts or is reinitialized.
 		if (not structKeyExists(application, "developerEmailAddress") or isDefined("URL.init") or isDefined("URL.reinit")) {
 			application.developerEmailAddress = "gregoryalexander77@gmail.com";
 			try {
 				// getProfileString returns an empty string for a key that is not there and for a key without a value, so look for the key.
-				if (listFindNoCase(getProfileSections(this.rootDirectoryPath & "org/camden/blog/blog.ini.cfm")["default"], "developerEmail")) {
+				if (listFindNoCase(getProfileSections(iniFilePath())["default"], "developerEmail")) {
 					application.developerEmailAddress = getIniValue("developerEmail");
 				}
 			} catch (any cfcatch) {}
@@ -546,7 +546,7 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 			application.installed = getInstalled(true);
 			// Ini file. Lucee change from application.blogIniPath to getIniPath()
 			application.iniFile = expandPath(getBlogIniPath());
-			// The off switches (blog.cfc isOff) are read again from blog.ini.cfm.
+			// The off switches (blog.cfc isOff) are read again from galaxie.ini.cfm.
 			structDelete(application, "galaxieSwitchesOff");
 			// Set the common component paths
 			application.baseProxyUrl = getBaseProxyUrl(true);
@@ -627,7 +627,7 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 
 		// Set the base template path without the /index.cfm. This should something like 'D:\home\gregoryalexander.com\wwwroot\galaxieBlog\'. This function is optimized for performance and you can use 'getRootDirectoryPath(true)' to reset the path
 		application.rootDirectoryPath = getRootDirectoryPath();
-		// Get the path to the ini file. This should something like D:\home\gregoryalexander.com\wwwroot\galaxieBlog\org\camden\blog\blog.ini.cfm We need to get to the site URL and dsn properties stored in the file.
+		// Get the path to the ini file. This should something like D:\home\gregoryalexander.com\wwwroot\galaxieBlog\config\galaxie.ini.cfm We need to get to the site URL and dsn properties stored in the file.
 		application.blogIniPath = getBlogIniPath();
 		// Set the ini file path as a var
 		application.iniFile = expandPath(application.blogIniPath);
@@ -712,9 +712,9 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 				writeOutput("The initial install has been completed. Trying to insert data by including the installer/insertData.cfm template<br/>");
 			}
 			// A brand new install starts out at the version of the files that were just installed. See the end of applicationInit().
-			// Only one request may insert the starter data. The installer's last step can be followed by more than one request at nearly the same time (the browser, or other requests from the new home page), and each of them used to run insertData.cfm before the first had marked the blog as installed. Two runs at once added duplicate rows ("more than one row with the given identifier") and, after insertData.cfm started rewriting blog.ini.cfm, a second run read the file while it was being rewritten and saved the administrator with a blank user name (found in the 4.8 install test, 2026-10-12). The second request now waits here and, once the first has finished, finds the blog installed and skips the starter data.
+			// Only one request may insert the starter data. The installer's last step can be followed by more than one request at nearly the same time (the browser, or other requests from the new home page), and each of them used to run insertData.cfm before the first had marked the blog as installed. Two runs at once added duplicate rows ("more than one row with the given identifier") and, after insertData.cfm started rewriting galaxie.ini.cfm, a second run read the file while it was being rewritten and saved the administrator with a blank user name (found in the 4.8 install test, 2026-10-12). The second request now waits here and, once the first has finished, finds the blog installed and skips the starter data.
 			lock name="galaxieBlogInsertData_#this.name#" type="exclusive" timeout="300" {
-				// Checked in this order: the flag set below by the request that inserted the data (in memory, so it can't be stale), then blog.ini.cfm. The ini file is read with the same path that insertData.cfm writes it with - ColdFusion caches ini files by the path used to open them, and a check through the expanded path (application.iniFile) still read installed=false after insertData.cfm had written true through application.blogIniPath.
+				// Checked in this order: the flag set below by the request that inserted the data (in memory, so it can't be stale), then galaxie.ini.cfm. The ini file is read with the same path that insertData.cfm writes it with - ColdFusion caches ini files by the path used to open them, and a check through the expanded path (application.iniFile) still read installed=false after insertData.cfm had written true through application.blogIniPath.
 				installedNow = getProfileString(application.blogIniPath, "default", "installed");
 				if (variables.reinstallDb or not ((structKeyExists(application, "starterDataInserted") and application.starterDataInserted) or (isBoolean(installedNow) and installedNow))) {
 					request.blogJustInstalled = true;
@@ -737,12 +737,12 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 		//	Common ORM Db objects to get various blog settings.
 		//****************************************************************************************
 
-		// Pointer to Galaxie.cfc, the blog's main component (it was blog.cfc, from Raymond Camden's BlogCFC).
-		application.blogCfcUrl = getBaseUrl() & '/org/camden/blog/Galaxie.cfc';
+		// Pointer to Galaxie.cfc, the blog's main component (2026-11-22: it was org/camden/blog/blog.cfc, from Raymond Camden's BlogCFC).
+		application.blogCfcUrl = getBaseUrl() & '/common/cfc/Galaxie.cfc';
 		if (len(application.baseProxyUrl) gt 0) {
-			application.blogComponentPath = application.baseComponentPath & ".org.camden.blog.Galaxie";
+			application.blogComponentPath = application.baseComponentPath & ".common.cfc.Galaxie";
 		} else {
-			application.blogComponentPath = "org.camden.blog.Galaxie";
+			application.blogComponentPath = "common.cfc.Galaxie";
 		}
 
 		// Proxy controller
@@ -785,9 +785,9 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 
 		// The Utils component is used to send out mail and other utility functions.
 		if (len(application.baseProxyUrl) gt 0) {
-			application.utilsComponentPath = application.baseComponentPath & ".org.camden.blog.utils";
+			application.utilsComponentPath = application.baseComponentPath & ".common.cfc.Utils";
 		} else {
-			application.utilsComponentPath = "org.camden.blog.utils";
+			application.utilsComponentPath = "common.cfc.Utils";
 		}
 
 		// The StringUtils component is used to peform string formatting, such as an enhanced trim funtion.
@@ -922,7 +922,7 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 
 		// Load the Blog Db object (there is only one record in this version)
 		application.BlogDbObj = entityLoadByPK("Blog", 1);
-		// The Blog row is normally id 1, but SQL Server and MySQL use up ids on failed or rolled back inserts, so a blog whose first install attempt failed can end up with a different id. Use the first row instead. If there is no Blog row at all while blog.ini.cfm says the blog is installed (for example the datasource was pointed at a new, empty database after an earlier install attempt), mark the blog as not installed and start the request again so that the starter data is inserted. Without this, the blog failed in blog.cfc's init with 'Element BLOGDBOBJ is undefined' and could not recover without editing blog.ini.cfm and restarting the application (found in the 4.8 install test, 2026-10-11).
+		// The Blog row is normally id 1, but SQL Server and MySQL use up ids on failed or rolled back inserts, so a blog whose first install attempt failed can end up with a different id. Use the first row instead. If there is no Blog row at all while galaxie.ini.cfm says the blog is installed (for example the datasource was pointed at a new, empty database after an earlier install attempt), mark the blog as not installed and start the request again so that the starter data is inserted. Without this, the blog failed in blog.cfc's init with 'Element BLOGDBOBJ is undefined' and could not recover without editing galaxie.ini.cfm and restarting the application (found in the 4.8 install test, 2026-10-11).
 		if (isNull(application.BlogDbObj)) {
 			firstBlogRows = entityLoad("Blog", {}, "BlogId asc", {maxresults=1});
 			if (arrayLen(firstBlogRows)) {
@@ -942,7 +942,7 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 			}
 		}
 
-		/* Notes: the blogname reference here is really important to the underlying logic in this application. Raymond coded this. I assumed that this was just a label, or something else inconsequential. its not. It actually is the first line in the blog.ini.cfm file that sets the configuration for the entire application. Unless there is something that I missed, it is essential that you leave this alone.  I am not sure why you should ever edit this, it will break the blog.
+		/* Notes: the blogname reference here is really important to the underlying logic in this application. Raymond coded this. I assumed that this was just a label, or something else inconsequential. its not. It actually is the first line in the galaxie.ini.cfm file that sets the configuration for the entire application. Unless there is something that I missed, it is essential that you leave this alone.  I am not sure why you should ever edit this, it will break the blog.
 		Raymond's comment: "Edit this line if you are not using a default blog", but I am not sure why and when this would ever apply.
 		*/
 		blogname = "Default";
@@ -1579,10 +1579,10 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 	}
 
 	private string function getIniValue(required string key) output="false"
-			hint="Reads a value from the blog.ini.cfm file in the same folder as this Application.cfc. Unlike getDsn() and getDatabaseType(), this never looks at the application scope. Use it for the settings that are needed when the ORM is set up in the constructor." {
+			hint="Reads a value from config/galaxie.ini.cfm under the folder of this Application.cfc. Unlike getDsn() and getDatabaseType(), this never looks at the application scope. Use it for the settings that are needed when the ORM is set up in the constructor." {
 
 		try {
-			return trim(getProfileString(this.rootDirectoryPath & "org/camden/blog/blog.ini.cfm", "default", arguments.key));
+			return trim(getProfileString(iniFilePath(), "default", arguments.key));
 		} catch (any cfcatch) {
 			// The ini file may not be readable yet when first installing the blog.
 			return "";
@@ -1593,15 +1593,28 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 			hint="Get the path to the ini file which stores our constant variables" {
 		var blogIniPath = "";
 
-		if (isDefined("application.blogIniPath") and len(application.blogIniPath) and not arguments.reset) {
-			blogIniPath = application.blogIniPath;
-		} else {
-			blogIniPath = this.rootDirectoryPath & 'org\camden\blog\blog.ini.cfm';
-		}
+		/* Always worked out again (2026-11-22, one fileExists): a blog that was running when the new files were uploaded still
+		has the old org/camden/blog path in the application scope, and anything saved there would be lost. */
+		blogIniPath = iniFilePath();
 
 		// Return it
 		return blogIniPath;
 
+	}
+
+	private string function iniFilePath() output="false"
+			hint="The full path of the blog's settings file, config/galaxie.ini.cfm (2026-11-22). The download doesn't ship that file, so an upload can never overwrite it. When it isn't there yet, it's made here: a copy of the old org/camden/blog/blog.ini.cfm on a blog that already ran an older version, or of config/galaxie.ini.example.cfm on a new one. The old file is left where it was." {
+		var iniPath = this.rootDirectoryPath & "config/galaxie.ini.cfm";
+		var oldPath = this.rootDirectoryPath & "org/camden/blog/blog.ini.cfm";
+
+		if (not fileExists(iniPath)) {
+			lock name="galaxieIniFile_#hash(this.rootDirectoryPath)#" type="exclusive" timeout="10" {
+				if (not fileExists(iniPath)) {
+					fileCopy(fileExists(oldPath) ? oldPath : this.rootDirectoryPath & "config/galaxie.ini.example.cfm", iniPath);
+				}
+			}
+		}
+		return iniPath;
 	}
 
 	public string function getSiteUrl(boolean reset=false hint="Set to true to read reset the site url.")
@@ -1613,7 +1626,7 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 			siteUrl = application.siteUrl;
 		// Get the URL from the ini file.
 		} else if (isDefined("application.blogIniPath") and len(application.blogIniPath)) {
-			// Get the siteUrl from the blog.ini file
+			// Get the siteUrl from the settings file (config/galaxie.ini.cfm)
 			try {
 				siteUrl = getProfileString(application.blogIniPath, "default", "blogUrl");
 			} catch (any cfcatch) {
@@ -1634,7 +1647,7 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 		var owner = "";
 
 		// Return the current application.DSN if it exists.
-		/* Trimmed (5.0 install test, 2026-10-25): the shipped blog.ini.cfm had "username= ", so a new blog kept a one-space owner
+		/* Trimmed (5.0 install test, 2026-10-25): the shipped galaxie.ini.cfm had "username= ", so a new blog kept a one-space owner
 		before the installer wrote the real one, and the Site Wizard couldn't find the owner. */
 		if (isDefined("application.blogOwner") and len(trim(application.blogOwner)) and not arguments.reset) {
 			owner = trim(application.blogOwner);
@@ -1873,7 +1886,7 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 			if (isDefined("application.serverSupportsWebP") and not arguments.reset) {
 				webp = application.serverSupportsWebP;
 			} else {
-			/* Saved in blog.ini.cfm after the first check (2026-10-26, owner: "can't that only be called during install?"): a server's
+			/* Saved in galaxie.ini.cfm after the first check (2026-10-26, owner: "can't that only be called during install?"): a server's
 			file types don't change on their own, so later starts and reinits read the saved answer and never call the site. To check
 			again after changing them, reinit with &recheckServer=1. */
 			savedAnswer = "";
@@ -1956,7 +1969,7 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 			if (isDefined("application.serverSupportsWoff2") and not arguments.reset) {
 				woff2 = application.serverSupportsWoff2;
 			} else {
-			/* Saved in blog.ini.cfm after the first check (2026-10-26, owner: "can't that only be called during install?"): a server's
+			/* Saved in galaxie.ini.cfm after the first check (2026-10-26, owner: "can't that only be called during install?"): a server's
 			file types don't change on their own, so later starts and reinits read the saved answer and never call the site. To check
 			again after changing them, reinit with &recheckServer=1. */
 			savedAnswer = "";

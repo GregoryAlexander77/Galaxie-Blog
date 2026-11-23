@@ -6,10 +6,10 @@ component displayName="Payments" output="false" hint="The blog's payment setting
 	Every write is inside a cftransaction: the application sets ormsettings.flushAtRequestEnd = false, so an entity change made
 	outside a transaction (without ormFlush) would never reach the database.
 
-	The secret key and the webhook signing secret are stored encrypted with a key kept in blog.ini.cfm ([payments]
+	The secret key and the webhook signing secret are stored encrypted with a key kept in galaxie.ini.cfm ([payments]
 	encryptionKey), so a copy of the database (a backup or an export) doesn't carry usable Stripe keys. They are never sent
 	to the browser, logged, or put in an error message; the admin page only shows that one is saved and its last 4 characters.
-	If blog.ini.cfm is replaced, the saved secrets can't be read any more and the owner enters them again.
+	If galaxie.ini.cfm is replaced, the saved secrets can't be read any more and the owner enters them again.
 */
 
 public any function init() output="false" {
@@ -908,7 +908,7 @@ private struct function keyInfo(required string publishableKey, required string 
 }
 
 private string function getEncryptionKey() output="false"
-		hint="The key the secrets are encrypted with, from blog.ini.cfm; made on first use." {
+		hint="The key the secrets are encrypted with, from galaxie.ini.cfm; made on first use." {
 	/* application.blogIniPath, not application.iniFile: on some installs iniFile is the full path expanded a second time
 	(2026-10-14, CF2025), which reads as empty and writes nowhere. Kept in memory once read, so one request never makes two keys. */
 	var key = "";
@@ -921,7 +921,7 @@ private string function getEncryptionKey() output="false"
 		setProfileString(application.blogIniPath, "payments", "encryptionKey", key);
 		// Read back: never encrypt with a key that didn't reach the file.
 		if (getProfileString(application.blogIniPath, "payments", "encryptionKey") neq key) {
-			throw(message="The payment settings couldn't be saved: blog.ini.cfm can't be written.");
+			throw(message="The payment settings couldn't be saved: galaxie.ini.cfm can't be written.");
 		}
 	}
 	variables.encryptionKey = key;
@@ -933,7 +933,7 @@ private string function encryptSecret(required string value) output="false" {
 }
 
 private string function decryptSecret(required string storedValue) output="false"
-		hint="A stored secret in plain text, or an empty string when there is none or it can't be read (blog.ini.cfm was replaced)." {
+		hint="A stored secret in plain text, or an empty string when there is none or it can't be read (galaxie.ini.cfm was replaced)." {
 	if (left(arguments.storedValue, 5) neq "enc1:") {
 		return "";
 	}

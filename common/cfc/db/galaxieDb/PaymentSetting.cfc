@@ -12,7 +12,7 @@
 	<!--- True: the test keys are used and no real money moves. --->
 	<cfproperty name="TestMode" ormtype="boolean" default="true">
 	<!--- Publishable keys are public by design (Stripe puts them in web pages). The secret key and the webhook signing secret
-	are stored encrypted (Payments.cfc, with a key kept in blog.ini.cfm), and are never sent to the browser. --->
+	are stored encrypted (Payments.cfc, with a key kept in galaxie.ini.cfm), and are never sent to the browser. --->
 	<cfproperty name="StripeTestPublishableKey" ormtype="string" length="255" default="">
 	<cfproperty name="StripeTestSecretKey" ormtype="string" length="1000" default="">
 	<cfproperty name="StripeTestWebhookSecret" ormtype="string" length="1000" default="">

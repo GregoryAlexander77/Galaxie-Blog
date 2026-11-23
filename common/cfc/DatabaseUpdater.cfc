@@ -19,7 +19,7 @@ component displayname="DatabaseUpdater" output="false" hint="Brings an existing 
 
 	public any function init(
 		required string rootDirectory hint="The full path of the blog's root directory.",
-		required string iniPath hint="The full path of the blog.ini.cfm file."
+		required string iniPath hint="The full path of the settings file, config/galaxie.ini.cfm."
 	) output="false" {
 
 		variables.rootDirectory = arguments.rootDirectory;
@@ -587,8 +587,10 @@ component displayname="DatabaseUpdater" output="false" hint="Brings an existing 
 		var canonicalRoot = createObject("java", "java.io.File").init(variables.rootDirectory).getCanonicalPath();
 		var canonicalPath = "";
 		var isSafePath = false;
-		// Files that must never be removed.
-		var protectedPaths = "Application.cfc,index.cfm,org/camden/blog/blog.ini.cfm";
+		var protectedPath = "";
+		// Files that must never be removed, not even with the folder they are in (2026-11-22: the old org/camden/blog
+		// folder still holds an older blog's settings file, and its Application.cfm keeps that file from being opened on the web).
+		var protectedPaths = "Application.cfc,index.cfm,config/galaxie.ini.cfm,org/camden/blog/blog.ini.cfm,org/camden/blog/Application.cfm";
 
 		for (relativePath in arguments.paths) {
 
@@ -601,6 +603,12 @@ component displayname="DatabaseUpdater" output="false" hint="Brings an existing 
 					and not find("..", relativePath)
 					and not find(":", relativePath)
 					and not listFindNoCase(protectedPaths, relativePath);
+			// A folder that holds a protected file can't be removed either.
+			for (protectedPath in listToArray(protectedPaths)) {
+				if (left(protectedPath, len(reReplace(relativePath, "/$", "")) + 1) eq reReplace(relativePath, "/$", "") & "/") {
+					isSafePath = false;
+				}
+			}
 			if (isSafePath) {
 				try {
 					canonicalPath = createObject("java", "java.io.File").init(fullPath).getCanonicalPath();
@@ -636,7 +644,7 @@ component displayname="DatabaseUpdater" output="false" hint="Brings an existing 
 
 	public void function addMissingIniKeys(
 		required struct keys hint="The key names and the default values."
-	) output="false" hint="Adds keys to the blog.ini.cfm file if they are not in it yet. Existing values are never changed." {
+	) output="false" hint="Adds keys to the settings file (config/galaxie.ini.cfm) if they are not in it yet. Existing values are never changed." {
 
 		var iniText = "";
 		var keyName = "";

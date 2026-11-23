@@ -427,7 +427,7 @@ component displayName="TwoStep" output="false" hint="Two-step sign-in for the ad
 		}
 		secret = variables.signIn.decryptText(row.Secret);
 		if (not len(secret)) {
-			cflog(file="galaxieSignIn", type="error", text="Two-step secret for user #arguments.userId# can't be read (was blog.ini.cfm replaced?).");
+			cflog(file="galaxieSignIn", type="error", text="Two-step secret for user #arguments.userId# can't be read (was galaxie.ini.cfm replaced?).");
 			return { "success": false, "paused": false, "message": "The code can't be checked on this server. Ask an administrator for help." };
 		}
 		// 10 digits: a recovery code, which works once. Otherwise a code from the app.
