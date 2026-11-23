@@ -2000,6 +2000,16 @@ component displayName="Media" extends="ApiBase" output="false" hint="Galleries, 
 		// Secure this function. This will abort the page and set a 403 status code if the user is not logged in
 		secureFunction('AssetEditor,EditComment,EditPost,ReleasePost');
 
+		// The same token check as the other uploads (2026-11-22).
+		if ((not isdefined("arguments.csrfToken")) or (not verifyCsrfToken(arguments.csrfToken))) {
+			response = "Invalid token";
+			if (application.serverProduct eq 'Lucee') {
+				return response;
+			} else {
+				return serializeJSON(response);
+			}
+		}
+
 		if (application.Udf.isLoggedIn()) {
 
 			// Note: this function follows the best practices given by http://learncfinaweek.com/course/index/section/Security/item/File_Uploads/.
