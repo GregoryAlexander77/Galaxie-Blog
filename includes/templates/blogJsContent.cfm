@@ -879,6 +879,18 @@
 				var windowHeight = "<cfif session.isMobile>90%<cfelse>70%</cfif>";
 				var windowWidth = "<cfif session.isMobile>95%<cfelse>55%</cfif>";
 				var windowTitle = "Backup, Import and Export";
+			} else if (Id == 134){
+				// Plugins (2026-11-23, owner): see admin/adminInterface/plugins.cfm.
+				var windowName = "pluginsWindow";
+				var windowHeight = "<cfif session.isMobile>90%<cfelse>80%</cfif>";
+				var windowWidth = "<cfif session.isMobile>95%<cfelse>60%</cfif>";
+				var windowTitle = "Plugins";
+			} else if (Id == 135){
+				// A plugin's own settings page (2026-11-23): optArgs = its folder name, otherArgs = its title.
+				var windowName = "pluginSettingsWindow";
+				var windowHeight = "<cfif session.isMobile>90%<cfelse>75%</cfif>";
+				var windowWidth = "<cfif session.isMobile>95%<cfelse>55%</cfif>";
+				var windowTitle = otherArgs ? otherArgs : "Plugin settings";
 			} else if (Id == 133){
 				// Integrations (2026-11-22, owner): outgoing webhooks. See admin/adminInterface/integrations.cfm.
 				var windowName = "integrationsWindow";

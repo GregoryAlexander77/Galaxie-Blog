@@ -1,0 +1,9 @@
+{
+	"name": "example",
+	"title": "Example plugin",
+	"version": "1.0",
+	"author": "Galaxie Blog",
+	"description": "Counts the blog's events and shows the last ten, with a greeting you can change. It does nothing useful: it is here to copy when you write your own plugin.",
+	"homepage": "https://galaxieblog.org",
+	"requires": "5.07"
+}

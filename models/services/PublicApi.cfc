@@ -67,7 +67,8 @@ component displayName="PublicApi" output="false" hint="The public read-only API,
 			{ "path": "/search", "handler": "routeSearch", "scope": "", "about": "Released posts and pages whose title or text has the words.",
 				"options": joinArrays([ { "name": "q", "about": "The words to look for (required, 2 to 100 characters)." } ], paging) },
 			{ "path": "/changes", "handler": "routeChanges", "scope": "changes", "about": "What was published, changed, unpublished or deleted since a time, oldest first (kept 90 days).",
-				"options": joinArrays([ { "name": "since", "about": "Required. ISO 8601, eg. 2026-11-20T08:00:00Z, or a date, 2026-11-20 (UTC)." } ], paging) }
+				"options": joinArrays([ { "name": "since", "about": "Required. ISO 8601, eg. 2026-11-20T08:00:00Z, or a date, 2026-11-20 (UTC)." } ], paging) },
+			{ "path": "/plugins/{plugin}/...", "handler": "routePlugin", "scope": "", "about": "What a plugin that is turned on adds, under its own name. The plugin says what it answers and whether it needs a token.", "options": [] }
 		];
 	}
 
@@ -160,6 +161,10 @@ component displayName="PublicApi" output="false" hint="The public read-only API,
 			route = findRoute(cleanPath);
 			if (structIsEmpty(route)) {
 				return problem(response, 404, "not_found", "There's no such address in the API. The list of routes is at " & routeUrl("/"));
+			}
+			if (route.handler eq "routePlugin") {
+				route.params.token = token;
+				route.params.method = arguments.method;
 			}
 			if (structIsEmpty(token) and (len(route.scope) or intranetMode())) {
 				response.headers["WWW-Authenticate"] = 'Bearer realm="Galaxie API"';
@@ -280,6 +285,35 @@ component displayName="PublicApi" output="false" hint="The public read-only API,
 			});
 		}
 		arguments.response.body = { "data": out };
+		return arguments.response;
+	}
+
+	public struct function routePlugin(required struct response, required struct params, required struct query) output="false" {
+		var instance = application.blog.plugins.getLoaded(arguments.params.plugin);
+		var answer = {};
+		var token = arguments.params.token ?: {};
+		if (not isObject(instance) or not structKeyExists(instance, "api")) {
+			return problem(arguments.response, 404, "not_found", "There's no plugin by that name turned on, or it has no API.");
+		}
+		try {
+			answer = instance.api({
+				"method": arguments.params.method,
+				"path": len(arguments.params.rest) ? arguments.params.rest : "/",
+				"query": duplicate(arguments.query),
+				"token": structIsEmpty(token) ? {} : { "tokenId": token.tokenId, "scopes": token.scopes },
+				"plugin": application.blog.plugins.getContext(arguments.params.plugin)
+			});
+		} catch (any pluginError) {
+			try {
+				cflog(file="galaxiePlugins", type="error", text="#arguments.params.plugin# API: #pluginError.message#");
+			} catch (any logError) {}
+			return problem(arguments.response, 500, "plugin_error", "The plugin couldn't answer.");
+		}
+		if (isNull(answer) or not isStruct(answer)) {
+			return problem(arguments.response, 500, "plugin_error", "The plugin gave no answer.");
+		}
+		arguments.response.status = (structKeyExists(answer, "status") and isNumeric(answer.status) and answer.status ge 200 and answer.status le 599) ? int(answer.status) : 200;
+		arguments.response.body = structKeyExists(answer, "body") and (isStruct(answer.body) or isArray(answer.body)) ? answer.body : {};
 		return arguments.response;
 	}
 
@@ -757,6 +791,10 @@ component displayName="PublicApi" output="false" hint="The public read-only API,
 		var route = "";
 		var pattern = "";
 		var found = [];
+		// A plugin's own routes (2026-11-23): /plugins/<its folder name>, and whatever comes after is the plugin's to read.
+		if (reFind("^/plugins/[A-Za-z][A-Za-z0-9_-]{0,49}(/.*)?$", arguments.path)) {
+			return { handler: "routePlugin", scope: "", params: { plugin: listGetAt(arguments.path, 2, "/"), rest: reReplace(arguments.path, "^/plugins/[^/]+", "") } };
+		}
 		for (route in getRoutes()) {
 			// {alias} matches one part of the address made of letters, digits, dashes and underscores.
 			pattern = "^" & replace(route.path, "{alias}", "([A-Za-z0-9_-]{1,100})", "all") & "$";

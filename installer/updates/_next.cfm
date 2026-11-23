@@ -3,7 +3,7 @@
 	by a version number, so this one doesn't run until then (2026-11-22). --->
 
 <!--- 0. The tables for outgoing webhooks (2026-11-22, Integrations window). ORM normally makes them when the blog restarts after the upload. --->
-<cfset ensureOrmTables("Webhook,WebhookDelivery,ApiToken,ApiChange")>
+<cfset ensureOrmTables("Webhook,WebhookDelivery,ApiToken,ApiChange,Plugin,PluginSetting")>
 
 <!--- 1. Files the blog added to the old static folders go to assets/ first, so removing the old folders can't lose them. --->
 <cfloop list="js,css,fonts,images,libs" item="folderName">

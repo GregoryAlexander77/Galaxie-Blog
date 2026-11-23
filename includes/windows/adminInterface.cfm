@@ -11,7 +11,7 @@
 	<cfset invitedUserMatch = ormExecuteQuery("SELECT u.UserId FROM Users u WHERE u.UserName = :userName AND u.Password = :inviteKey AND u.Active = :active", { userName = trim(URL.optArgs), inviteKey = trim(URL.otherArgs1), active = true })>
 	<cfset adminWindowAllowed = arrayLen(invitedUserMatch) gt 0>
 </cfif>
-<cfif adminWindowAllowed and listFind("38,39,40,133", URL.adminInterfaceId) and not (structKeyExists(session, "capabilityList") and listFindNoCase(session.capabilityList, "EditServerSetting"))>
+<cfif adminWindowAllowed and listFind("38,39,40,133,134,135", URL.adminInterfaceId) and not (structKeyExists(session, "capabilityList") and listFindNoCase(session.capabilityList, "EditServerSetting"))>
 	<cfset adminWindowAllowed = false>
 </cfif>
 <cfif not adminWindowAllowed>
@@ -1253,6 +1253,14 @@ window (enclosureImageEditor.cfm galaxieOpenMovingHero). --->
 </cfcase>
 <cfcase value=131>
 	<cfinclude template="../../admin/adminInterface/deletedPosts.cfm">
+</cfcase>
+<!--- 134 Plugins (2026-11-23, public API design step 4): the plugins in the plugins folder, on and off. Administrators see it; only the
+blog's owner turns them on and off unless the owner lets administrators (Plugins.cfc canManage). 135: a plugin's own settings page. --->
+<cfcase value=134>
+	<cfinclude template="../../admin/adminInterface/plugins.cfm">
+</cfcase>
+<cfcase value=135>
+	<cfinclude template="../../admin/adminInterface/pluginSettings.cfm">
 </cfcase>
 <!--- 133 Integrations (2026-11-22, owner: public API design step 2): outgoing webhooks. Administrators only (EditServerSetting). --->
 <cfcase value=133>

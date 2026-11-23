@@ -22,8 +22,9 @@
 	Addresses on this server's own network (localhost, 10.x, 192.168.x and so on) are refused, so a webhook can't be used to reach
 	machines behind the blog, unless the blog itself runs on such an address (a test copy on a laptop).
 
-	Not tied to one request: Application.cfc makes a new Galaxie.cfc on every public request, so this component keeps nothing of
-	its own between calls and reads application.blog each time. The listener is added once per start of the blog (ensureListening).
+	Not tied to one request: a reinit makes a new Galaxie.cfc, so this component keeps nothing of its own between calls and reads
+	application.blog each time. The listener is added once per start of the blog, and again after the listeners are cleared
+	(ensureListening, from Galaxie.cfc ensureListeners).
 */
 component displayName="Webhooks" output="false" hint="Outgoing webhooks (2026-11-22): signed JSON messages to other services when the blog's events happen. Reached as application.blog.webhooks." {
 

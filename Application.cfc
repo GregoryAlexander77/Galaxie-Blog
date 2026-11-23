@@ -317,6 +317,19 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 		abort;
 	}
 
+	private void function stopPluginCode() output="true" hint="A plugin's .cfm and .cfc files run only inside the blog (Plugins.cfc, the Plugins window), never when asked for by address, so nothing a plugin writer leaves as a page or a remote function can be reached from outside (2026-11-23)." {
+		var root = replace(this.rootDirectoryPath, "\", "/", "all");
+		var requested = replace(getBaseTemplatePath(), "\", "/", "all");
+		root = (right(root, 1) eq "/" ? root : root & "/") & "plugins/";
+		if (compareNoCase(left(requested, len(root)), root) neq 0) {
+			return;
+		}
+		cfheader(statuscode="404");
+		cfcontent(type="text/plain; charset=utf-8", reset="true");
+		writeOutput("Not found.");
+		abort;
+	}
+
 	private void function stopFileProbes() output="true" {
 		// Only what comes after the page: behind a rewrite rule (IIS), path_info can carry the page itself, eg.
 		// /blog/index.cfm/2026/11/16/my-post, so the ".cfm/" part is taken off first, as index.cfm does.
@@ -428,6 +441,8 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 
 		// Junk in the query string gets a 400 before anything else runs (2026-11-19) - see rejectBadInput() above.
 		rejectBadInput();
+		// The code in plugins/ is never a page (2026-11-23): only a plugin's assets/ folder may be read from the web.
+		stopPluginCode();
 
 		// Requests for templates in the /admin/ folder are handled by the admin logic (logon, session flags, etc.) instead of the site logic below.
 		if (isAdminRequest()) {
@@ -969,6 +984,11 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 				buildServices(blogname = "Default");
 			}
 		}
+		// What listens to the blog's events: the webhooks, the API's change log and the plugins that are on (2026-11-23). Added once;
+		// turning a plugin on or off clears them, and this adds them back. Cheap when nothing was cleared.
+		try {
+			application.blog.ensureListeners();
+		} catch (any listenerError) {}
 
 		//****************************************************************************************
 		//		Initialize the application and set core application vars.

@@ -4,9 +4,10 @@
 	and plugins listen. Design: roadmap steps 5, 8 and 9 (docs/api-public-design-2026-11-22.md).
 
 	Reached as application.blog.hooks. Made by Galaxie.cfc's init, like the other services. The listeners are kept in the
-	application scope, not in this component: Application.cfc makes a new Galaxie.cfc (and so a new Hooks) on every public
-	request, and a listener added once has to last until the blog restarts (a reinit clears them; whatever adds them, such as a
-	plugin, adds them again when the blog starts). Nothing here is saved to the database.
+	application scope, not in this component: a reinit makes a new Galaxie.cfc (and so a new Hooks), and a listener added
+	once has to last until the blog restarts. clear() removes them all (turning a plugin on or off does); Galaxie.cfc
+	ensureListeners, run on every request, adds back the webhooks, the API's change log and the plugins that are on.
+	Nothing here is saved to the database.
 
 	Announcing:
 		variables.blog.hooks.announce("post.published", { postId: 12 });
@@ -116,9 +117,11 @@ component displayName="Hooks" output="false" hint="The blog's events: services a
 				structDelete(registry(), lcase(trim(arguments.name)));
 			} else {
 				application.galaxieHookListeners = {};
-				// Webhooks.cfc adds its listener again on the next request.
+				// Galaxie.cfc ensureListeners adds them back on the next request.
 				structDelete(application, "galaxieWebhooksListening");
 				structDelete(application, "galaxieApiChangesListening");
+				// The plugins that are on are loaded again too (Plugins.cfc ensureLoaded).
+				structDelete(application, "galaxiePluginsLoaded");
 			}
 		}
 	}

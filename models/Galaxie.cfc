@@ -84,6 +84,8 @@
 		<!--- The public API, v1 (2026-11-23): api/v1/index.cfm; its change log listens to the post events. --->
 		<cfset this.publicApi = createObject("component", application.modelsComponentPath & ".services.PublicApi").init()>
 		<cftry><cfset this.publicApi.ensureListening(this.hooks)><cfcatch type="any"></cfcatch></cftry>
+		<!--- Plugins (2026-11-23): loaded by ensureListeners, which Application.cfc calls once application.blog is in place. --->
+		<cfset this.plugins = createObject("component", application.modelsComponentPath & ".services.Plugins").init()>
 		<cfset this.posts = createObject("component", application.modelsComponentPath & ".services.Posts").init(this)>
 		<cfset this.comments = createObject("component", application.modelsComponentPath & ".services.Comments").init(this)>
 		<cfset this.categories = createObject("component", application.modelsComponentPath & ".services.Categories").init(this)>
@@ -2672,6 +2674,12 @@
 
 		<cfreturn result>
 	</cffunction>
+	<cffunction name="ensureListeners" access="public" returnType="void" output="false" hint="Adds back whatever listens to the blog's events after they were cleared (turning a plugin on or off, tests): the webhooks, the API's change log and the plugins that are on (2026-11-23). Application.cfc calls it on every request; each part checks one flag in the application scope and stops, so it costs next to nothing.">
+		<cftry><cfset this.webhooks.ensureListening(this.hooks)><cfcatch type="any"></cfcatch></cftry>
+		<cftry><cfset this.publicApi.ensureListening(this.hooks)><cfcatch type="any"></cfcatch></cftry>
+		<cftry><cfset this.plugins.ensureLoaded(this.hooks)><cfcatch type="any"></cfcatch></cftry>
+	</cffunction>
+
 	<cffunction name="refreshInstanceData" access="public" returnType="void" output="false" hint="Reads the blog's settings from application.BlogDbObj and application.BlogOptionDbObj into the instance struct, in place, so the services that hold it see the change (2026-11-23). Application.cfc calls it on every public request; Galaxie.cfc and its services are made once per start of the blog.">
 		<cfif not structKeyExists(variables, "instance") or not isStruct(variables.instance)><cfset variables.instance = structNew()></cfif>
 		<cfset variables.instance.ownerEmail = application.BlogDbObj.getBlogEmail()>
