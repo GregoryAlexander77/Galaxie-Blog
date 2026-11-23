@@ -10,7 +10,7 @@
 		<cfinvokeargument name="showPendingPosts" value="true">
 		<cfinvokeargument name="showRemovedPosts" value="true">		
 	</cfinvoke>
-	<!--- Autosave (2026-11-18, owner; common/cfc/PostAutosave.cfc): this person's crash copy of the post, if one was left behind. The
+	<!--- Autosave (2026-11-18, owner; models/PostAutosave.cfc): this person's crash copy of the post, if one was left behind. The
 	browser keeps its own copy too; the script at the end of this file offers the newer of the two when it differs from the post. --->
 	<cfset postAutosaveUserId = val(application.blog.getUserIdByUserName(session.userName))>
 	<cftry>
@@ -37,12 +37,12 @@
 	<cfset postIsEvent = not structIsEmpty(postEvent)>
 	<cfset postEventWhen = postIsEvent ? application.events.shortWhenText(postEvent) : "">
 	<!--- Is this page a booking page? Booking is a Post Type beside Page (2026-10-17): a page whose text is followed by the booking
-	form (admin/adminInterface/bookingPageDetail.cfm, window 104; common/cfc/Bookings.cfc, Booking pages). --->
+	form (admin/adminInterface/bookingPageDetail.cfm, window 104; models/Bookings.cfc, Booking pages). --->
 	<cfset postBookingOffer = arrayLen(getPost) and getPost[1]['IsPage'] ? application.bookings.getPageOffer(getPost[1]['PostId']) : "">
 	<cfset postIsBooking = len(postBookingOffer) gt 0>
 	<cfset postBookingLabel = postIsBooking ? application.bookings.offerLabel(postBookingOffer) : "">
 	<!--- Is this page a shop page? Shop is a Post Type beside Booking (2026-10-21): a page whose text is followed by products
-	(admin/adminInterface/shopPageDetail.cfm, window 116; common/cfc/Shop.cfc, Shop pages). --->
+	(admin/adminInterface/shopPageDetail.cfm, window 116; models/Shop.cfc, Shop pages). --->
 	<cfset postShopOffer = arrayLen(getPost) and getPost[1]['IsPage'] ? application.shop.getPageOffer(getPost[1]['PostId']) : "">
 	<cfset postIsShop = len(postShopOffer) gt 0>
 	<cfset postShopLabel = postIsShop ? application.shop.offerLabel(postShopOffer) : "">
@@ -168,7 +168,7 @@
 		<cfset editorHeight = "650">
 	</cfif>
 	<!--- This string is used by the tiny mce editor to handle image uploads --->
-	<cfset imageHandlerUrl = application.baseUrl & "/common/cfc/ProxyController.cfc?method=uploadImage&mediaProcessType=post&mediaType=image&postId=" & getPost[1]['PostId'] & "&selectorId=" & selectorId & "&csrfToken=" & csrfToken>
+	<cfset imageHandlerUrl = application.baseUrl & "/api/ProxyController.cfc?method=uploadImage&mediaProcessType=post&mediaType=image&postId=" & getPost[1]['PostId'] & "&selectorId=" & selectorId & "&csrfToken=" & csrfToken>
 	<cfset contentVar = body><!---EncodeForHTMLAttribute--->
 	<cfset imageMediaIdField = "imageMediaId">
 	<cfset imageClass = "entryImage">
@@ -342,7 +342,7 @@
 						cache: false,
 						<!--- Note: since this template is in a different directory, we can't specify the cfc template without the full path name. --->
 						url: function() { // The cfc component which processes the query and returns a json string.
-							return "<cfoutput>#application.baseUrl#</cfoutput>/common/cfc/ProxyController.cfc?method=getAuthorsForDropdown&csrfToken=<cfoutput>#csrfToken#</cfoutput>";
+							return "<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=getAuthorsForDropdown&csrfToken=<cfoutput>#csrfToken#</cfoutput>";
 						},
 						dataType: "json",
 						contentType: "application/json; charset=utf-8", // Note: when posting json via the request body to a coldfusion page, we must use this content type or we will get a 'IllegalArgumentException' on the ColdFusion processing page.
@@ -387,7 +387,7 @@
 				transport: {
 					read: {
 						<!--- We are using a function to pass additional selected arguments to the cfc. --->
-						url: "<cfoutput>#application.baseUrl#</cfoutput>/common/cfc/ProxyController.cfc?method=getCategoriesForDropdown&csrfToken=<cfoutput>#csrfToken#</cfoutput>",
+						url: "<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=getCategoriesForDropdown&csrfToken=<cfoutput>#csrfToken#</cfoutput>",
 						dataType: "json",
 						contentType: "application/json; charset=utf-8", // Note: when posting json via the request body to a coldfusion page, we must use this content type or we will get a 'IllegalArgumentException' on the ColdFusion processing page.
 						type: "GET" //Note: for large payloads coming from the server, use the get method. The post method may fail as it is less efficient.
@@ -430,7 +430,7 @@
 				transport: {
 					read: {
 						<!--- We are using a function to pass additional selected arguments to the cfc. --->
-						url: "<cfoutput>#application.baseUrl#</cfoutput>/common/cfc/ProxyController.cfc?method=getTagsForDropdown&csrfToken=<cfoutput>#csrfToken#</cfoutput>",
+						url: "<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=getTagsForDropdown&csrfToken=<cfoutput>#csrfToken#</cfoutput>",
 						dataType: "json",
 						contentType: "application/json; charset=utf-8", // Note: when posting json via the request body to a coldfusion page, we must use this content type or we will get a 'IllegalArgumentException' on the ColdFusion processing page.
 						type: "GET" //Note: for large payloads coming from the server, use the get method. The post method may fail as it is less efficient.
@@ -479,7 +479,7 @@
 				transport: {
 					read: {
 						<!--- We are using a function to pass additional selected arguments to the cfc. --->
-						url: "<cfoutput>#application.baseUrl#</cfoutput>/common/cfc/ProxyController.cfc?method=getPostsTitleAndId&csrfToken=<cfoutput>#csrfToken#</cfoutput>",
+						url: "<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=getPostsTitleAndId&csrfToken=<cfoutput>#csrfToken#</cfoutput>",
 						dataType: "json",
 						contentType: "application/json; charset=utf-8", // Note: when posting json via the request body to a coldfusion page, we must use this content type or we will get a 'IllegalArgumentException' on the ColdFusion processing page.
 						type: "GET" //Note: for large payloads coming from the server, use the get method. The post method may fail as it is less efficient.
@@ -692,7 +692,7 @@
 
 			jQuery.ajax({
 				type: 'post', 
-				url: '<cfoutput>#application.baseUrl#</cfoutput>/common/cfc/ProxyController.cfc?method=savePost',
+				url: '<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=savePost',
 				data: { // arguments
 					<!--- We are going to map the extact same arguments, in order, of the method in the cfc here. Notes: we can also use 'data: $("#formName").serialize()' or use the stringify method to pass it as an array of values. --->
 					csrfToken: '<cfoutput>#csrfToken#</cfoutput>',
@@ -821,7 +821,7 @@
 
 			jQuery.ajax({
 				type: 'post', 
-				url: '<cfoutput>#application.baseUrl#</cfoutput>/common/cfc/ProxyController.cfc?method=deletePost',
+				url: '<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=deletePost',
 				data: { // arguments
 					<!--- We are going to map the extact same arguments, in order, of the method in the cfc here. Notes: we can also use 'data: $("#formName").serialize()' or use the stringify method to pass it as an array of values. --->
 					csrfToken: '<cfoutput>#csrfToken#</cfoutput>',
@@ -1471,7 +1471,7 @@
 			showVisibility(access);
 			jQuery.ajax({
 				type: 'post',
-				url: '<cfoutput>#application.baseUrl#</cfoutput>/common/cfc/ProxyController.cfc?method=savePostReadAccess&csrfToken=<cfoutput>#csrfToken#</cfoutput>',
+				url: '<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=savePostReadAccess&csrfToken=<cfoutput>#csrfToken#</cfoutput>',
 				data: { postId: <cfoutput>#val(getPost[1]['PostId'])#</cfoutput>, readAccess: access },
 				dataType: 'json'
 			}).done(function (response) {
@@ -1899,7 +1899,7 @@ opens it again. Leaving Event takes the event details off the post after asking 
 		function refreshEventPreview() {
 			jQuery.ajax({
 				type: "post",
-				url: "<cfoutput>#application.baseUrl#</cfoutput>/common/cfc/ProxyController.cfc?method=getEventCardPreview",
+				url: "<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=getEventCardPreview",
 				data: { csrfToken: "<cfoutput>#csrfToken#</cfoutput>", postId: postId },
 				dataType: "json",
 				success: function(result) { if (result && result.success) { $("#postEventPreview").html(result.html); refreshEventRow(); } }
@@ -1934,7 +1934,7 @@ opens it again. Leaving Event takes the event details off the post after asking 
 			galaxieConfirm("Take the scene off this <cfoutput>#getPost[1]['IsPage'] ? "page" : "post"#</cfoutput>?", "The scene stays in your Scenes library, so you can use it again." + sceneOffNote(), function () {
 				jQuery.ajax({
 					type: "post",
-					url: "<cfoutput>#application.baseUrl#</cfoutput>/common/cfc/ProxyController.cfc?method=setPostScene",
+					url: "<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=setPostScene",
 					data: { csrfToken: "<cfoutput>#csrfToken#</cfoutput>", postId: postId, alias: "" },
 					dataType: "json",
 					success: function (result) {
@@ -1974,7 +1974,7 @@ opens it again. Leaving Event takes the event details off the post after asking 
 					if (answer['button'] !== 'Yes') { setType("shop"); return; }
 					jQuery.ajax({
 						type: "post",
-						url: "<cfoutput>#application.baseUrl#</cfoutput>/common/cfc/ProxyController.cfc?method=removeShopPage",
+						url: "<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=removeShopPage",
 						data: { csrfToken: "<cfoutput>#csrfToken#</cfoutput>", postId: postId },
 						dataType: "json",
 						success: function(result) {
@@ -2001,7 +2001,7 @@ opens it again. Leaving Event takes the event details off the post after asking 
 					if (answer['button'] !== 'Yes') { setType("booking"); return; }
 					jQuery.ajax({
 						type: "post",
-						url: "<cfoutput>#application.baseUrl#</cfoutput>/common/cfc/ProxyController.cfc?method=removeBookingPage",
+						url: "<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=removeBookingPage",
 						data: { csrfToken: "<cfoutput>#csrfToken#</cfoutput>", postId: postId },
 						dataType: "json",
 						success: function(result) {
@@ -2024,7 +2024,7 @@ opens it again. Leaving Event takes the event details off the post after asking 
 			<!--- Leaving Event takes the event details off the post: ask first. --->
 			jQuery.ajax({
 				type: "post",
-				url: "<cfoutput>#application.baseUrl#</cfoutput>/common/cfc/ProxyController.cfc?method=deleteEvent",
+				url: "<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=deleteEvent",
 				data: { csrfToken: "<cfoutput>#csrfToken#</cfoutput>", postId: postId, checkOnly: true },
 				dataType: "json",
 				success: function(check) {
@@ -2040,7 +2040,7 @@ opens it again. Leaving Event takes the event details off the post after asking 
 						if (answer['button'] !== 'Yes') { setType("event"); return; }
 						jQuery.ajax({
 							type: "post",
-							url: "<cfoutput>#application.baseUrl#</cfoutput>/common/cfc/ProxyController.cfc?method=deleteEvent",
+							url: "<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=deleteEvent",
 							data: { csrfToken: "<cfoutput>#csrfToken#</cfoutput>", postId: postId },
 							dataType: "json",
 							success: function(result) {
@@ -2122,7 +2122,7 @@ editor, so all posts shared one copy; it also only kept the editor's content. --
 	var postId = <cfoutput>#val(getPost[1]['PostId'])#</cfoutput>;
 	var selector = "<cfoutput>#selectorName#</cfoutput>";
 	var csrf = "<cfoutput>#csrfToken#</cfoutput>";
-	var proxy = "<cfoutput>#application.baseUrl#</cfoutput>/common/cfc/ProxyController.cfc";
+	var proxy = "<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc";
 	var storeKey = "galaxieAutosave:" + location.host + "<cfoutput>#application.baseUrl#</cfoutput>:" + postId + ":<cfoutput>#postAutosaveUserId#</cfoutput>";
 	var fromServer = null;
 	<cfif len(postAutosaveB64)>try { fromServer = JSON.parse(decodeURIComponent(escape(atob("<cfoutput>#postAutosaveB64#</cfoutput>")))); } catch (e) {}</cfif>

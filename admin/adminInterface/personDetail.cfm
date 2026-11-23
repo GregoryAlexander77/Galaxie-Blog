@@ -49,7 +49,7 @@ which checks everything again on the server. --->
 			$("#personPictureStatus").text("Uploading...");
 			jQuery.ajax({
 				type: "post",
-				url: "<cfoutput>#application.baseUrl#</cfoutput>/common/cfc/ProxyController.cfc?method=uploadGuestPicture",
+				url: "<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=uploadGuestPicture",
 				data: form,
 				processData: false,
 				contentType: false,
@@ -83,7 +83,7 @@ which checks everything again on the server. --->
 			$.when(kendo.ui.ExtWaitDialog.show({ title: "Please wait...", message: "Saving the profile.", width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>", icon: "k-ext-information" }));
 			jQuery.ajax({
 				type: "post",
-				url: "<cfoutput>#application.baseUrl#</cfoutput>/common/cfc/ProxyController.cfc?method=savePersonCard",
+				url: "<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=savePersonCard",
 				data: { csrfToken: "<cfoutput>#csrfToken#</cfoutput>", personJson: JSON.stringify(data) },
 				dataType: "json",
 				success: function(response) {
@@ -113,7 +113,7 @@ which checks everything again on the server. --->
 				if (answer['button'] !== 'Yes') { return; }
 				jQuery.ajax({
 					type: "post",
-					url: "<cfoutput>#application.baseUrl#</cfoutput>/common/cfc/ProxyController.cfc?method=deletePersonCard",
+					url: "<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=deletePersonCard",
 					data: { csrfToken: "<cfoutput>#csrfToken#</cfoutput>", personCardId: <cfoutput>#person.id#</cfoutput> },
 					dataType: "json",
 					success: function(response) {

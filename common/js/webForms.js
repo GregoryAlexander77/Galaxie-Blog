@@ -61,7 +61,7 @@ var galaxieWebForms = (function($) {
 
 	function init(options) {
 		baseUrl = (options && options.baseUrl) || "";
-		proxyUrl = baseUrl + "/common/cfc/ProxyController.cfc";
+		proxyUrl = baseUrl + "/api/ProxyController.cfc";
 		addStyles();
 		$(".galaxieWebForm[data-webform]").each(function() {
 			var placeholder = $(this);
@@ -350,7 +350,7 @@ var galaxieWebForms = (function($) {
 	// The cancel link in an RSVP confirmation email: shows the sign-up and a button to cancel it, in a window over the page.
 	function manageRsvp(token, options) {
 		baseUrl = (options && options.baseUrl) || baseUrl;
-		proxyUrl = baseUrl + "/common/cfc/ProxyController.cfc";
+		proxyUrl = baseUrl + "/api/ProxyController.cfc";
 		var box = $('<div class="galaxieRsvpManage"></div>').appendTo("body");
 		var dialog = box.kendoWindow({ title: "Your place", modal: true, width: Math.min(560, $(window).width() - 30), visible: false, close: function() { this.destroy(); } }).data("kendoWindow");
 		$.ajax({ type: "post", url: proxyUrl + "?method=getManagedRsvp", data: { token: token }, dataType: "json", cache: false })
@@ -409,7 +409,7 @@ var galaxieWebForms = (function($) {
 	// Back from Stripe's payment page for a paid event. The verified webhook confirms the place; this only waits for it.
 	function rsvpCheckoutReturn(params, options) {
 		baseUrl = (options && options.baseUrl) || baseUrl;
-		proxyUrl = baseUrl + "/common/cfc/ProxyController.cfc";
+		proxyUrl = baseUrl + "/api/ProxyController.cfc";
 		if (window.history && window.history.replaceState) {
 			window.history.replaceState(null, "", window.location.pathname + window.location.hash);
 		}

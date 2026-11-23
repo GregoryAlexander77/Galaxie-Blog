@@ -185,7 +185,7 @@
 			<cfset editorHeight = "650">
 		</cfif>
 		<!--- This string is used by the tiny mce editor to handle image uploads --->
-		<cfset imageHandlerUrl = application.baseUrl & "/common/cfc/ProxyController.cfc?method=uploadImage&mediaProcessType=post&mediaType=image&postId=" & URL.optArgs & "&selectorId=" & selectorId & "&csrfToken=" & csrfToken>
+		<cfset imageHandlerUrl = application.baseUrl & "/api/ProxyController.cfc?method=uploadImage&mediaProcessType=post&mediaType=image&postId=" & URL.optArgs & "&selectorId=" & selectorId & "&csrfToken=" & csrfToken>
 		<cfset contentVar = content><!---EncodeForHTMLAttribute--->
 		<cfset imageMediaIdField = "imageMediaId">
 		<cfset imageClass = "entryImage">
@@ -293,7 +293,7 @@
 
 				jQuery.ajax({
 					type: 'post', 
-					url: '<cfoutput>#application.baseUrl#</cfoutput>/common/cfc/ProxyController.cfc?method=saveCustomWindow&csrfToken=<cfoutput>#csrfToken#</cfoutput>',
+					url: '<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=saveCustomWindow&csrfToken=<cfoutput>#csrfToken#</cfoutput>',
 					data: { // arguments
 						postId: $("#postId").val(),
 						customWindowId: $("#customWindowId").val(),

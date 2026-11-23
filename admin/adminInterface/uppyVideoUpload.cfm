@@ -66,7 +66,7 @@
 			quality: 0.8 // for the resulting image, 0.8 is a sensible default
 		})
 		// Use XHR and send the media to the server for processing
-		.use(Uppy.XHRUpload, { endpoint: '<cfoutput>#application.baseUrl#</cfoutput>/common/cfc/ProxyController.cfc?method=uploadVideo&mediaProcessType=enclosure&mediaType=largeVideo&<cfif isPageCollectionEnclosure>pageCollectionId<cfelse>postId</cfif>=<cfoutput>#URL.optArgs#</cfoutput>&csrfToken=<cfoutput>#csrfToken#</cfoutput>', fieldName: 'files', metaFields: [] })
+		.use(Uppy.XHRUpload, { endpoint: '<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=uploadVideo&mediaProcessType=enclosure&mediaType=largeVideo&<cfif isPageCollectionEnclosure>pageCollectionId<cfelse>postId</cfif>=<cfoutput>#URL.optArgs#</cfoutput>&csrfToken=<cfoutput>#csrfToken#</cfoutput>', fieldName: 'files', metaFields: [] })
 		.on('upload-success', (file, response) => {
 			// The server is returning location and mediaId in a json object. We need to extract these.
 			//alert(response.status) // HTTP status code

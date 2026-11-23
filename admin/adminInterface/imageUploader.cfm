@@ -43,7 +43,7 @@
 	</cfif>
 	<!--- This string is used by the tiny mce editor to handle image uploads --->
 	<!--- The URL.otherArgs is the process type and the URL optArgs is either the theme or userId --->
-	<cfset imageHandlerUrl = application.baseUrl & "/common/cfc/ProxyController.cfc?method=uploadImage&mediaProcessType=" & URL.otherArgs & "&mediaType=image&selectorId=" & selectorId & "&" & processEntityTypeId & "=" & URL.optArgs & "&csrfToken=" & csrfToken> 
+	<cfset imageHandlerUrl = application.baseUrl & "/api/ProxyController.cfc?method=uploadImage&mediaProcessType=" & URL.otherArgs & "&mediaType=image&selectorId=" & selectorId & "&" & processEntityTypeId & "=" & URL.optArgs & "&csrfToken=" & csrfToken> 
 	<cfset contentVar = imageHtml>
 	<cfset imageMediaIdField = "mediaId">
 	<cfset imageClass = "entryImage">
@@ -160,7 +160,7 @@
 			jQuery.ajax({
 				type: 'post', 
 				selectorId: '<cfoutput>#selectorId#</cfoutput>',
-				url: '<cfoutput>#application.baseUrl#</cfoutput>/common/cfc/ProxyController.cfc?method=saveExternalMediaEnclosure&template=imageUploadEditor',
+				url: '<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=saveExternalMediaEnclosure&template=imageUploadEditor',
 				dataType: "json",
 				data: { // arguments
 					csrfToken: '<cfoutput>#csrfToken#</cfoutput>',

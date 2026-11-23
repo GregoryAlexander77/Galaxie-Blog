@@ -23,7 +23,7 @@
 	Ban IP Address? / Ban User Agent? checkboxes offer the same unban action.
 
 	Note: the Ban flag lives on the IpAddress and HttpUserAgent tables themselves (new columns - see
-	common/cfc/db/galaxieDb/IpAddress.cfc and HttpUserAgent.cfc), not on the AnonymousUser table, so a ban takes
+	models/entities/IpAddress.cfc and HttpUserAgent.cfc), not on the AnonymousUser table, so a ban takes
 	effect for every past and future anonymous visitor sharing that IP or User-Agent - including a pairing that
 	has never been seen before.
 --->
@@ -225,7 +225,7 @@
 
 			jQuery.ajax({
 				type: 'post',
-				url: '<cfoutput>#application.baseUrl#</cfoutput>/common/cfc/ProxyController.cfc?method=' + proxyMethod + '&csrfToken=<cfoutput>#csrfToken#</cfoutput>',
+				url: '<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=' + proxyMethod + '&csrfToken=<cfoutput>#csrfToken#</cfoutput>',
 				dataType: "json",
 				success: function(response) {
 
@@ -335,7 +335,7 @@
 		function postBanChange(mode, banValues, unbanValues, action){
 			jQuery.ajax({
 				type: 'post',
-				url: '<cfoutput>#application.baseUrl#</cfoutput>/common/cfc/ProxyController.cfc?method=saveAnonymousUserBan&csrfToken=<cfoutput>#csrfToken#</cfoutput>',
+				url: '<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=saveAnonymousUserBan&csrfToken=<cfoutput>#csrfToken#</cfoutput>',
 				data: {
 					csrfToken: $('#csrfToken').val(),
 					banType: mode,

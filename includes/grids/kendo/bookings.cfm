@@ -20,7 +20,7 @@
 		bookingsDs = new kendo.data.DataSource({
 			transport: {
 				read: {
-					url: "<cfoutput>#application.baseUrl#</cfoutput>/common/cfc/ProxyController.cfc?method=getBookingsForGrid&gridType=kendo&range=<cfoutput>#bookingsRange#</cfoutput>&csrfToken=<cfoutput>#csrfToken#</cfoutput>",
+					url: "<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=getBookingsForGrid&gridType=kendo&range=<cfoutput>#bookingsRange#</cfoutput>&csrfToken=<cfoutput>#csrfToken#</cfoutput>",
 					dataType: "json",
 					method: "post"
 				},

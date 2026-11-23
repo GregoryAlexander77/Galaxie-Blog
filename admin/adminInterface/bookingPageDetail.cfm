@@ -1,6 +1,6 @@
 <!--- Booking page (window 104, 2026-10-17), opened with createAdminInterfaceWindow(104, postId) from the post editor's Booking
 details button, New post > Booking, and the Bookings window. A booking page is a Page whose text is followed by the booking
-widget, offering every booking type, one category or one booking type (common/cfc/Bookings.cfc, Booking pages). Saved straight
+widget, offering every booking type, one category or one booking type (models/Bookings.cfc, Booking pages). Saved straight
 away by ProxyController.cfc's saveBookingPage; Make it an ordinary page takes the widget off (removeBookingPage). --->
 <cfset bookingPagePostId = val(URL.optArgs)>
 <cfset bookingPagePost = application.blog.getPostByPostId(postId = bookingPagePostId, showPendingPosts = true, showRemovedPosts = true)>
@@ -26,7 +26,7 @@ away by ProxyController.cfc's saveBookingPage; Make it an ordinary page takes th
 		$("#bookingPageSave").on("click", function() {
 			jQuery.ajax({
 				type: "post",
-				url: "<cfoutput>#application.baseUrl#</cfoutput>/common/cfc/ProxyController.cfc?method=saveBookingPage",
+				url: "<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=saveBookingPage",
 				data: { csrfToken: "<cfoutput>#csrfToken#</cfoutput>", postId: <cfoutput>#bookingPagePostId#</cfoutput>, offer: offerList.value() },
 				dataType: "json",
 				success: function(response) {
@@ -47,7 +47,7 @@ away by ProxyController.cfc's saveBookingPage; Make it an ordinary page takes th
 				if (answer['button'] !== 'Yes') { return; }
 				jQuery.ajax({
 					type: "post",
-					url: "<cfoutput>#application.baseUrl#</cfoutput>/common/cfc/ProxyController.cfc?method=removeBookingPage",
+					url: "<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=removeBookingPage",
 					data: { csrfToken: "<cfoutput>#csrfToken#</cfoutput>", postId: <cfoutput>#bookingPagePostId#</cfoutput> },
 					dataType: "json",
 					success: function(response) {

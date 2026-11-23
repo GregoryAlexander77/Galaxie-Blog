@@ -212,9 +212,9 @@
 				<!--- No author line on a page (2026-11-07, owner): pages are the site's own content (About, Docs, Privacy, a booking page),
 				not articles someone wrote on a date - only posts have a byline. --->
 				<!--- A booking page (2026-10-17, owner): reads like a service page - no byline, author box, reactions, comments,
-				Subscribe or "posted on" line, as a booking isn't dated or discussed (common/cfc/Bookings.cfc, Booking pages). --->
+				Subscribe or "posted on" line, as a booking isn't dated or discussed (models/Bookings.cfc, Booking pages). --->
 				<cfset postIsBookingPage = postIsPage and getPageMode() eq 'post' and structKeyExists(application, "bookings") and len(application.bookings.getPageOffer(postId)) gt 0>
-				<!--- A shop page (2026-10-21) reads the same way (common/cfc/Shop.cfc, Shop pages). --->
+				<!--- A shop page (2026-10-21) reads the same way (models/Shop.cfc, Shop pages). --->
 				<cfif not postIsBookingPage and postIsPage and getPageMode() eq 'post' and structKeyExists(application, "shop")>
 					<cfset postIsBookingPage = len(application.shop.getPageOffer(postId)) gt 0>
 				</cfif>
@@ -527,7 +527,7 @@
 											Render the post. 
 								**********************************************************************************************--->
 								</cfsilent>
-								<!--- The event card (2026-10-15), when the post is an event: date, where, Add to calendar (common/cfc/Events.cfc renderCard). --->
+								<!--- The event card (2026-10-15), when the post is an event: date, where, Add to calendar (models/Events.cfc renderCard). --->
 								<!--- With a hero, the card moves to just below it (2026-10-16). --->
 								<cfif getPageMode() eq 'post' and structKeyExists(application, "events")>#application.events.renderCard(postId = postId, title = title, postUrl = postLink, heroKind = (request.galaxieHeroKind ?: ""))#</cfif>
 								<!--- A members-only post the visitor can't read: the teaser fading out, then the members card (2026-11-19). --->

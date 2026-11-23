@@ -1,5 +1,5 @@
 <!--- A product (window 112, 2026-10-21), opened from Products (111) with createAdminInterfaceWindow(112, productId); 0 makes a new
-one. Saved by ProxyController.cfc's saveShopProduct -> application.shop.saveProduct (common/cfc/Shop.cfc), which checks everything
+one. Saved by ProxyController.cfc's saveShopProduct -> application.shop.saveProduct (models/Shop.cfc), which checks everything
 again. The picture goes to /images/shop/ (uploadShopProductImage); a download's file goes to the shop's private folder
 (uploadShopProductFile), so a new download product is saved first, then its file is added. --->
 <cfset productId = val(URL.optArgs)>
@@ -15,7 +15,7 @@ again. The picture goes to /images/shop/ (uploadShopProductImage); a download's 
 	$(document).ready(function() {
 		var productId = <cfoutput>#shopProduct.productId#</cfoutput>;
 		var csrf = '<cfoutput>#csrfToken#</cfoutput>';
-		var proxy = '<cfoutput>#application.baseUrl#</cfoutput>/common/cfc/ProxyController.cfc';
+		var proxy = '<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc';
 		var dialogWidth = "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>";
 		function alertBox(title, message, icon) {
 			$.when(kendo.ui.ExtAlertDialog.show({ title: title, message: message, icon: icon || "k-ext-warning", width: dialogWidth }));

@@ -508,7 +508,7 @@ common/js/galaxieWizard.js, as the Site Wizard does. optArgs is the postId. --->
 	});
 	$("#mhwRemove").on("click", function () {
 		galaxieConfirm("Remove the moving hero?", "The post goes back to its usual hero.", function () {
-			jQuery.ajax({ type: "post", url: BASE + "/common/cfc/ProxyController.cfc?method=savePostHeroParallax", dataType: "json", data: { csrfToken: CSRF, postId: postId, remove: "true" } })
+			jQuery.ajax({ type: "post", url: BASE + "/api/ProxyController.cfc?method=savePostHeroParallax", dataType: "json", data: { csrfToken: CSRF, postId: postId, remove: "true" } })
 			.done(function (response) {
 				if (typeof response === "string") { try { response = JSON.parse(response); } catch (e) {} }
 				if (response && response.success) {
@@ -531,7 +531,7 @@ common/js/galaxieWizard.js, as the Site Wizard does. optArgs is the postId. --->
 		var l = look();
 		$("#movingHeroWizard .gw-buttons .k-primary").prop("disabled", true);
 		jQuery.ajax({
-			type: "post", url: BASE + "/common/cfc/ProxyController.cfc?method=savePostHeroParallax", dataType: "json",
+			type: "post", url: BASE + "/api/ProxyController.cfc?method=savePostHeroParallax", dataType: "json",
 			data: { csrfToken: CSRF, postId: postId, starter: chosen, heading: l.heading, line: l.line, align: align, textPosition: low ? "bottom" : "",
 				ending: $("#mhwEnding").data("kendoDropDownList").value(), textMotion: $("#mhwTextMotion").data("kendoDropDownList").value(), color: l.color, font: l.font, fontSize: l.size, fontSizePhone: l.sizePhone,
 				shadow: l.shadow, shadowColor: l.shadowColor, glowColor: l.glowColor, glowOpacity: l.glowOpacity, glowSoftness: l.glowSoftness, remove: "false" }

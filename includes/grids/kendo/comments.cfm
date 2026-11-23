@@ -20,7 +20,7 @@
 </head>
 <body>
 
-<cfset exportUrl = application.baseUrl & '/common/cfc/ProxyController.cfc?method=exportComments&csrfToken=' & csrfToken>
+<cfset exportUrl = application.baseUrl & '/api/ProxyController.cfc?method=exportComments&csrfToken=' & csrfToken>
 <cfinclude template="../exportButton.cfm">
 <div id="<cfoutput>#gridName#</cfoutput>"></div>
 
@@ -50,17 +50,17 @@
 		commentsDs = new kendo.data.DataSource({
 			transport: {
 				read: {
-					url: "<cfoutput>#application.baseUrl#</cfoutput>/common/cfc/ProxyController.cfc?method=getCommentsForGrid&gridType=kendo&csrfToken=<cfoutput>#csrfToken#</cfoutput>",
+					url: "<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=getCommentsForGrid&gridType=kendo&csrfToken=<cfoutput>#csrfToken#</cfoutput>",
 					dataType: "json",
 					method: "post"
 				},
 				update: {
-					url: "<cfoutput>#application.baseUrl#</cfoutput>/common/cfc/ProxyController.cfc?method=updateCommentViaKendoGrid&csrfToken=<cfoutput>#csrfToken#</cfoutput>",
+					url: "<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=updateCommentViaKendoGrid&csrfToken=<cfoutput>#csrfToken#</cfoutput>",
 					dataType: "json",
 					method: "post"
 				},
 				destroy: {
-					url: "<cfoutput>#application.baseUrl#</cfoutput>/common/cfc/ProxyController.cfc?method=deleteCommentViaKendoGrid&csrfToken=<cfoutput>#csrfToken#</cfoutput>",
+					url: "<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=deleteCommentViaKendoGrid&csrfToken=<cfoutput>#csrfToken#</cfoutput>",
 					dataType: "json",
 					method: "post"
 				},
@@ -189,7 +189,7 @@
 			if (response['button'] != 'Yes') { return; }
 			$.ajax({
 				type: "post",
-				url: "<cfoutput>#application.baseUrl#</cfoutput>/common/cfc/ProxyController.cfc?method=deleteCommentViaKendoGrid&csrfToken=<cfoutput>#csrfToken#</cfoutput>",
+				url: "<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=deleteCommentViaKendoGrid&csrfToken=<cfoutput>#csrfToken#</cfoutput>",
 				data: { models: kendo.stringify([{ CommentId: dataItem.CommentId }]) },
 				dataType: "json",
 				cache: false
@@ -214,7 +214,7 @@ while it has changes that aren't saved yet. Stops listening when the window clos
 	(function () {
 		function listen() {
 			if (!window.galaxiePulse) { return; }
-			if (!galaxiePulse.isOn()) { galaxiePulse.init({ url: "<cfoutput>#application.baseUrl#</cfoutput>/common/services/pulse.cfm", seconds: <cfoutput>#gridLiveUpdates.seconds#</cfoutput> }); }
+			if (!galaxiePulse.isOn()) { galaxiePulse.init({ url: "<cfoutput>#application.baseUrl#</cfoutput>/api/pulse.cfm", seconds: <cfoutput>#gridLiveUpdates.seconds#</cfoutput> }); }
 			var stop = galaxiePulse.subscribe("comments", function () {
 				var grid = $("#commentsGrid");
 				if (!grid.length || !grid.is(":visible")) { stop(); return; }

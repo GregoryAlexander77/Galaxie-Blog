@@ -96,7 +96,7 @@
 		var button = $(this), mode = button.attr("data-mode"), result = $("#stripe" + mode + "TestResult");
 		button.prop("disabled", true);
 		result.html('<blockquote class="k-notification-info"><p>Asking Stripe...</p></blockquote>');
-		jQuery.ajax({ type: "post", url: "<cfoutput>#application.baseUrl#</cfoutput>/common/cfc/ProxyController.cfc?method=testStripeKeys", dataType: "json", timeout: 60000,
+		jQuery.ajax({ type: "post", url: "<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=testStripeKeys", dataType: "json", timeout: 60000,
 			data: { csrfToken: "<cfoutput>#csrfToken#</cfoutput>", mode: mode.toLowerCase(), publishableKey: $("#stripe" + mode + "PublishableKey").val(), secretKey: $("#stripe" + mode + "SecretKey").val() } })
 			.done(function (response) {
 				if (typeof response === "string") { try { response = JSON.parse(response); } catch (e) {} }
@@ -231,7 +231,7 @@
 
 			jQuery.ajax({
 				type: 'post', 
-				url: '<cfoutput>#application.baseUrl#</cfoutput>/common/cfc/ProxyController.cfc?method=saveBlogOptions&csrfToken=<cfoutput>#csrfToken#</cfoutput>',
+				url: '<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=saveBlogOptions&csrfToken=<cfoutput>#csrfToken#</cfoutput>',
 				<!--- Serialize the form. The csrfToken is in the form. --->
 				data: $('#optionsForm').serialize(),
 				dataType: "json",
@@ -410,7 +410,7 @@
 	  <!-- Minimize c-->
 	  <tr valign="middle" height="30px">
 		<td valign="bottom" align="left" class="<cfoutput>#thisContentClass#</cfoutput>" colspan="<cfoutput>#thisColSpan#</cfoutput>">
-			Galaxie Blog removes the comments and unneeded white space from the html, JavaScript and CSS of the page in order to load the page quicker (see /common/cfc/HtmlMinifier.cfc). This setting should be checked when you are in a production environment to improve page performance. You may want to turn this off if you are trying to debug code as the code is much easier to read when it is not compressed.
+			Galaxie Blog removes the comments and unneeded white space from the html, JavaScript and CSS of the page in order to load the page quicker (see /models/HtmlMinifier.cfc). This setting should be checked when you are in a production environment to improve page performance. You may want to turn this off if you are trying to debug code as the code is much easier to read when it is not compressed.
 		</td>
 	  </tr>
 	  <tr height="1px">
@@ -498,7 +498,7 @@
 		</td>
 	  </tr>
 	  </cfif>
-	  <!--- Error emails (2026-10-18): one summary a night (the default) or an email for each new error - common/cfc/ErrorDigest.cfc.
+	  <!--- Error emails (2026-10-18): one summary a night (the default) or an email for each new error - models/ErrorDigest.cfc.
 	  Saved with the rest of Blog Options (saveBlogOptions, errorEmailMode/errorDigestHour). --->
 	  <cfset errorDigest = application.blog.getErrorDigest()>
 	  <cfset errorEmailModeValue = errorDigest.mode()>
@@ -526,7 +526,7 @@
 				var button = $(this).prop("disabled", true);
 				$.ajax({
 					type: "post",
-					url: "#application.baseUrl#/common/cfc/ProxyController.cfc?method=sendErrorSummaryNow",
+					url: "#application.baseUrl#/api/ProxyController.cfc?method=sendErrorSummaryNow",
 					data: { csrfToken: "#csrfToken#" },
 					dataType: "json"
 				}).done(function(result) {
@@ -646,7 +646,7 @@
 				var button = $(this).prop("disabled", true);
 				$.ajax({
 					type: "post",
-					url: "<cfoutput>#application.baseUrl#</cfoutput>/common/cfc/ProxyController.cfc?method=sendHelloNow",
+					url: "<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=sendHelloNow",
 					data: { csrfToken: "<cfoutput>#csrfToken#</cfoutput>", sayHello: $("#optionsSayHello").is(":checked"), addToCfblogs: $("#optionsAddToCfblogs").is(":checked") },
 					dataType: "json"
 				}).done(function (result) {
@@ -709,7 +709,7 @@
 
 	<!---//***********************************************************************************************
 						Search Engines (2026-11-11, owner 11-09): IndexNow
-	Saved with the rest of Blog Options (saveBlogOptions, indexNowPosted); see common/cfc/IndexNow.cfc.
+	Saved with the rest of Blog Options (saveBlogOptions, indexNowPosted); see models/IndexNow.cfc.
 	//************************************************************************************************--->
 	<cfset indexNowObj = application.blog.getIndexNow()>
 	<cfset indexNowOn = indexNowObj.isOn()>
@@ -1387,7 +1387,7 @@
 	</div>
 	</div>
 	</li>
-	<!--- Payments (2026-10-14): the currency, tax, test or live mode, and the owner's own Stripe keys - see common/cfc/Payments.cfc.
+	<!--- Payments (2026-10-14): the currency, tax, test or live mode, and the owner's own Stripe keys - see models/Payments.cfc.
 	Saved with the rest of Blog Options (saveBlogOptions; moved here from Blog Settings at the owner's request). The secret fields are always empty here: a saved secret is never
 	sent to the browser, only that it is saved and its last 4 characters, and a blank field keeps it. --->
 	<li>
@@ -1539,7 +1539,7 @@
 	<!---//***********************************************************************************************
 						Member Accounts
 	//************************************************************************************************--->
-	<!--- Member accounts (2026-10-15): visitors sign in with a one-time emailed link, no passwords - see common/cfc/Members.cfc.
+	<!--- Member accounts (2026-10-15): visitors sign in with a one-time emailed link, no passwords - see models/Members.cfc.
 	Saved with the rest of Blog Options (saveBlogOptions, memberSettingsPosted). --->
 	<li>
 		Member Accounts
@@ -1610,7 +1610,7 @@
 	<!---//***********************************************************************************************
 						Live Updates
 	//************************************************************************************************--->
-	<!--- Live updates (2026-11-07, owner): pages check every so often whether anything changed (common/services/pulse.cfm), and show
+	<!--- Live updates (2026-11-07, owner): pages check every so often whether anything changed (api/pulse.cfm), and show
 	new comments as they come in. The same check will carry notifications later. Saved with the rest of Blog Options
 	(saveBlogOptions, liveUpdatesPosted); read through blog.cfc getLiveUpdates(). --->
 	<li>
@@ -2312,7 +2312,7 @@
 					function saveGsapLibrarySource() {
 						jQuery.ajax({
 							type: "post",
-							url: "<cfoutput>#application.baseUrl#</cfoutput>/common/cfc/ProxyController.cfc?method=saveSceneSettings",
+							url: "<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=saveSceneSettings",
 							data: { csrfToken: "<cfoutput>#csrfToken#</cfoutput>", librarySource: $("input[name=gsapLibrarySource]:checked").val() },
 							dataType: "json",
 							success: function (response) {

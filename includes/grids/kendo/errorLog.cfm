@@ -12,14 +12,14 @@
 	createAdminInterfaceWindow(59, ipAddressId) -- it's filtered down to just that IP's errors. --->
 <cfset gridName = "errorLogGrid">
 <cfparam name="pageTitle" default="" type="string">
-<cfset getUrl = application.baseUrl & '/common/cfc/ProxyController.cfc?method=getErrorLogForGrid&gridType=kendo'>
+<cfset getUrl = application.baseUrl & '/api/ProxyController.cfc?method=getErrorLogForGrid&gridType=kendo'>
 <cfif structKeyExists(URL, "optArgs") and isNumeric(URL.optArgs) and URL.optArgs gt 0>
 	<cfset getUrl = getUrl & '&ipAddressId=' & URL.optArgs>
 	<cfset pageTitle = "Error Log By IP">
 </cfif>
 <cfset getUrl = getUrl & '&csrfToken=' & csrfToken>
 <!--- Export to Excel (5.0.x, 2026-10-31, owner): the same rows as the grid, as an .xlsx file (ProxyController exportErrorLog). --->
-<cfset exportUrl = application.baseUrl & '/common/cfc/ProxyController.cfc?method=exportErrorLog&csrfToken=' & csrfToken>
+<cfset exportUrl = application.baseUrl & '/api/ProxyController.cfc?method=exportErrorLog&csrfToken=' & csrfToken>
 <cfif structKeyExists(URL, "optArgs") and isNumeric(URL.optArgs) and URL.optArgs gt 0>
 	<cfset exportUrl = exportUrl & '&ipAddressId=' & URL.optArgs>
 </cfif>
@@ -59,7 +59,7 @@
 					method: "post"
 				},
 				destroy: {
-					url: "<cfoutput>#application.baseUrl#</cfoutput>/common/cfc/ProxyController.cfc?method=deleteErrorLogViaKendoGrid&csrfToken=<cfoutput>#csrfToken#</cfoutput>",
+					url: "<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=deleteErrorLogViaKendoGrid&csrfToken=<cfoutput>#csrfToken#</cfoutput>",
 					dataType: "json",
 					method: "post"
 				},

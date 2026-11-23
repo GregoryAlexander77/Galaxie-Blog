@@ -14,7 +14,7 @@
 	<cfset windowTitle = "Post JavaScript">
 	<cfset description = 'You may insert scripts that will over-ride ColdFusion#chr(39)#s built in Global Script Protection. Do not include the opending and ending tags, the blog will do this for you. Be careful when inserting a script, the script may interfere with the rendering of the page if there are errors. You may want to <a href="https://codebeautify.org/jsvalidate">validate</a> your script before posting.'>
 	<!--- Set the processing URL, typically a cfc --->
-	<cfset postUrl = application.baseUrl & "/common/cfc/ProxyController.cfc?method=savePostJavaScript&csrfToken=" & csrfToken>
+	<cfset postUrl = application.baseUrl & "/api/ProxyController.cfc?method=savePostJavaScript&csrfToken=" & csrfToken>
 	<!--- What is the post function name? --->
 	<cfset postFunctionName = "SavePostJavaScript">
 	<!--- The server expects a code variable used to append the code to. This is the name of the argument that the server expects to digest the code. --->

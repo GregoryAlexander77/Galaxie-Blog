@@ -1,6 +1,6 @@
 <!--- Events (window 101, 2026-10-15), the Events icon on the admin home page. Every post that is an event: upcoming first, then
 past ones. Open shows the event (window 99); Sign-ups shows who's coming (window 100). An event is made from a post: open the
-post and click Event in the editor. See common/cfc/Events.cfc. --->
+post and click Event in the editor. See models/Events.cfc. --->
 <cfset eventList = application.events.getEventsForAdmin()>
 
 <script>

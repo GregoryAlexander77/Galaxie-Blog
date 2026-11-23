@@ -1,7 +1,7 @@
 /*
 	New comments as they come in (2026-11-07, owner: "render the new comments on the front page"). Listens on galaxiePulse's
 	"comments" channel. When a post shown on this page gets a new (approved) comment, its comment list is fetched again from
-	common/services/liveComments.cfm - the same markup the page uses - and swapped in: the new ones are marked "New" and fade in,
+	api/liveComments.cfm - the same markup the page uses - and swapped in: the new ones are marked "New" and fade in,
 	the count goes up, and a closed list says how many are new. The Recent Comments pod is refreshed the same way.
 	Nothing is fetched for posts that aren't on the page.
 */
@@ -59,7 +59,7 @@
 		}
 		function refreshPost(postId) {
 			var box = document.getElementById("comment" + postId);
-			fetch(baseUrl + "/common/services/liveComments.cfm?postId=" + encodeURIComponent(postId), { credentials: "same-origin", cache: "no-store" })
+			fetch(baseUrl + "/api/liveComments.cfm?postId=" + encodeURIComponent(postId), { credentials: "same-origin", cache: "no-store" })
 				.then(function (r) { return r.ok ? r.json() : null; })
 				.then(function (answer) {
 					if (!answer || !answer.success) { return; }
@@ -99,7 +99,7 @@
 			});
 			Object.keys(kinds).forEach(function (key) {
 				var parts = key.split("|");
-				fetch(baseUrl + "/common/services/liveComments.cfm?part=recentComments&sideBar=" + encodeURIComponent(parts[0]) + "&modern=" + parts[1] + "&dark=" + parts[2], { credentials: "same-origin", cache: "no-store" })
+				fetch(baseUrl + "/api/liveComments.cfm?part=recentComments&sideBar=" + encodeURIComponent(parts[0]) + "&modern=" + parts[1] + "&dark=" + parts[2], { credentials: "same-origin", cache: "no-store" })
 					.then(function (r) { return r.ok ? r.json() : null; })
 					.then(function (answer) {
 						if (answer && answer.success && answer.html) { kinds[key].forEach(function (podBox) { podBox.innerHTML = answer.html; }); }

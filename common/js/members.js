@@ -9,7 +9,7 @@
 
 	The emailed link brings the visitor back to the page they were on with ?memberSignIn=<token>. The token is only used when
 	they click Sign in on that page (a POST), so a mail scanner that opens links can't use it up. The server checks
-	everything (common/cfc/Members.cfc); nothing here is relied on for safety.
+	everything (models/Members.cfc); nothing here is relied on for safety.
 */
 var galaxieMembers = (function($) {
 
@@ -928,7 +928,7 @@ var galaxieMembers = (function($) {
 
 	function init(options) {
 		baseUrl = options.baseUrl;
-		proxyUrl = options.baseUrl + "/common/cfc/ProxyController.cfc";
+		proxyUrl = options.baseUrl + "/api/ProxyController.cfc";
 		blogTitle = options.blogTitle || "this site";
 		addStyles();
 		var token = /[?&]memberSignIn=([a-f0-9]{64})/.exec(window.location.search);

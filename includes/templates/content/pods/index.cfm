@@ -79,7 +79,7 @@
 				</cfif>
 				<cfsilent>
 					<!--- *******************************************************************************************************
-						Upcoming Events (2026-10-15): the next few events (common/cfc/Events.cfc renderPodHtml). Shown only when there
+						Upcoming Events (2026-10-15): the next few events (models/Events.cfc renderPodHtml). Shown only when there
 						are upcoming events; Themes can switch it off (content template upcomingEventsPod, added by ensurePodTemplate).
 						Cached for an hour, so finished events drop off, and cleared when an event changes (Events.cfc flushListings).
 					**********************************************************************************************************--->

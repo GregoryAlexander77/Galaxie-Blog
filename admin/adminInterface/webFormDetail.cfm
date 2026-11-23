@@ -1,5 +1,5 @@
 <!--- Form editor (window 84, 2026-10-13), opened from the Forms window (83) with createAdminInterfaceWindow(84, webFormId);
-0 makes a new form. Saved by ProxyController.cfc's saveWebForm -> application.webForms.saveForm (common/cfc/WebForms.cfc),
+0 makes a new form. Saved by ProxyController.cfc's saveWebForm -> application.webForms.saveForm (models/WebForms.cfc),
 which checks everything again on the server. A field keeps its id while it is edited, so its stored key (FieldName) - and
 the submissions already received - stay matched to it when the label changes. --->
 <cfset webFormId = val(URL.optArgs)>
@@ -242,7 +242,7 @@ the submissions already received - stay matched to it when the label changes. --
 			if (!title.length) { return; }
 			jQuery.ajax({
 				type: 'post',
-				url: '<cfoutput>#application.baseUrl#</cfoutput>/common/cfc/ProxyController.cfc?method=createPageForWebForm',
+				url: '<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=createPageForWebForm',
 				data: { csrfToken: '<cfoutput>#csrfToken#</cfoutput>', title: title },
 				dataType: "json",
 				success: function(response) {
@@ -324,7 +324,7 @@ the submissions already received - stay matched to it when the label changes. --
 			$.when(kendo.ui.ExtWaitDialog.show({ title: "Please wait...", message: "Saving the form.", width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>", icon: "k-ext-information" }));
 			jQuery.ajax({
 				type: 'post',
-				url: '<cfoutput>#application.baseUrl#</cfoutput>/common/cfc/ProxyController.cfc?method=saveWebForm',
+				url: '<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=saveWebForm',
 				data: { csrfToken: '<cfoutput>#csrfToken#</cfoutput>', formJson: JSON.stringify(formData) },
 				dataType: "json",
 				success: function(response) {

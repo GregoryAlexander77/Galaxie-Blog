@@ -1,5 +1,5 @@
 <!---
-	Windows sign-in (2026-11-13, Sign-in options step 2). See common/cfc/WindowsSignIn.cfc.
+	Windows sign-in (2026-11-13, Sign-in options step 2). See models/WindowsSignIn.cfc.
 
 	IIS setup: in IIS Manager, select this folder (signin/windows), open Authentication, turn Windows Authentication ON and
 	Anonymous Authentication OFF. Only this folder: the rest of the blog stays public. The browser then signs in here with the
@@ -24,9 +24,9 @@
 </cfif>
 
 <cfif not structKeyExists(application, "signIn")>
-	<cfset application.signIn = createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".common.cfc.SignIn" : "common.cfc.SignIn").init()>
+	<cfset application.signIn = createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".models.SignIn" : "models.SignIn").init()>
 </cfif>
-<cfset windows = createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".common.cfc.WindowsSignIn" : "common.cfc.WindowsSignIn").init(application.signIn)>
+<cfset windows = createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".models.WindowsSignIn" : "models.WindowsSignIn").init(application.signIn)>
 
 <cfset showForm = false>
 <cfset formError = "">

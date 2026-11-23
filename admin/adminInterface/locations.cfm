@@ -1,6 +1,6 @@
 <!--- Locations (window 88, 2026-10-14): where bookings happen - in person, online or by phone - in a grid, Kendo when Kendo
 Professional is loaded, jsGrid otherwise (includes/grids/kendo|jsGrid/locations.cfm), like the other admin grids. New location
-and Edit open the location editor (window 89). The work is done by application.locations (common/cfc/Locations.cfc). --->
+and Edit open the location editor (window 89). The work is done by application.locations (models/Locations.cfc). --->
 <script>
 	<!--- Called by the location editor after a save, so the grid stays current. --->
 	function refreshLocationsWindow() {

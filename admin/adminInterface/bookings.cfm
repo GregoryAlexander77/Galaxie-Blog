@@ -72,7 +72,7 @@ See doc/aiDraftArticles/eventsAndFormsDesign.cfm, Part 3. --->
 	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
 	<tr><td colspan="2" class="#blockClass#"><h4 class="adminBlockHeading">Your calendar</h4></td></tr>
 	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
-	<!--- The private calendar feed (2026-10-15) - see Bookings.cfc getFeedUrl and common/services/bookingsFeed.cfm. --->
+	<!--- The private calendar feed (2026-10-15) - see Bookings.cfc getFeedUrl and api/bookingsFeed.cfm. --->
 	<tr><td colspan="2" class="#blockClass#">Subscribe to this private address and your bookings appear in your own calendar. Google Calendar: Other calendars &gt; + &gt; From URL. Outlook: Add calendar &gt; Subscribe from web. Apple Calendar: File &gt; New Calendar Subscription. Calendars check it every few hours, so a new booking can take a while to show.</td></tr>
 	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
 	<tr><td colspan="2" class="#blockClass#">Keep it to yourself; if it's ever shared by mistake, make a new one.</td></tr>
@@ -96,7 +96,7 @@ See doc/aiDraftArticles/eventsAndFormsDesign.cfm, Part 3. --->
 			if (!answer['button'] || answer['button'] !== 'Yes') { return; }
 			jQuery.ajax({
 				type: 'post',
-				url: '<cfoutput>#application.baseUrl#</cfoutput>/common/cfc/ProxyController.cfc?method=newBookingsFeedAddress',
+				url: '<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=newBookingsFeedAddress',
 				data: { csrfToken: '<cfoutput>#csrfToken#</cfoutput>' },
 				dataType: "json",
 				success: function(response) {

@@ -1096,7 +1096,7 @@ TinyMce styles
 
 <!--- //************************************************************************************************
 		Forms (2026-10-13): 83 the list of forms, 84 the form editor (optArgs = webFormId, 0 for a new form), 85 a form's
-		submissions (optArgs = webFormId). See admin/adminInterface/webForms*.cfm and common/cfc/WebForms.cfc.
+		submissions (optArgs = webFormId). See admin/adminInterface/webForms*.cfm and models/WebForms.cfc.
 //**************************************************************************************************--->
 
 <cfcase value=83>
@@ -1117,7 +1117,7 @@ TinyMce styles
 </cfcase>
 
 <!--- Bookings (2026-10-14): 87 the Bookings window (from the admin icon), 88 Locations, 89 the location editor (optArgs =
-locationOptionId, 0 for a new one). See admin/adminInterface/bookings.cfm and common/cfc/Locations.cfc. --->
+locationOptionId, 0 for a new one). See admin/adminInterface/bookings.cfm and models/Locations.cfc. --->
 <cfcase value=87>
 	<cfinclude template="../../admin/adminInterface/bookings.cfm">
 </cfcase>
@@ -1128,7 +1128,7 @@ locationOptionId, 0 for a new one). See admin/adminInterface/bookings.cfm and co
 	<cfinclude template="../../admin/adminInterface/locationDetail.cfm">
 </cfcase>
 <!--- Bookings (2026-10-14): 90 Booking types, 91 the booking type editor (optArgs = bookingTypeId, 0 for a new one), 92 Hours and
-days off. See common/cfc/Bookings.cfc. --->
+days off. See models/Bookings.cfc. --->
 <cfcase value=90>
 	<cfinclude template="../../admin/adminInterface/bookingTypes.cfm">
 </cfcase>
@@ -1195,7 +1195,7 @@ days off. See common/cfc/Bookings.cfc. --->
 </cfcase>
 
 <!--- Scenes (2026-10-19, Galaxie 5): 106 every scene, 107 the Scene editor (optArgs = SceneId, 0 for a new scene). See
-admin/adminInterface/scenes.cfm, sceneDetail.cfm and common/cfc/Scenes.cfc. --->
+admin/adminInterface/scenes.cfm, sceneDetail.cfm and models/Scenes.cfc. --->
 <cfcase value=106>
 	<cfinclude template="../../admin/adminInterface/scenes.cfm">
 </cfcase>
@@ -1211,7 +1211,7 @@ admin/adminInterface/scenes.cfm, sceneDetail.cfm and common/cfc/Scenes.cfc. --->
 	<cfinclude template="../../admin/adminInterface/postHeroText.cfm">
 </cfcase>
 <!--- The shop (2026-10-21): 111 Products and the shop's settings, 112 a product (optArgs = ProductId, 0 for a new one), 113 Orders
-(optArgs = paid, toShip or all), 114 an order (optArgs = ShopOrderId). See common/cfc/Shop.cfc. --->
+(optArgs = paid, toShip or all), 114 an order (optArgs = ShopOrderId). See models/Shop.cfc. --->
 <cfcase value=111>
 	<cfinclude template="../../admin/adminInterface/products.cfm">
 </cfcase>

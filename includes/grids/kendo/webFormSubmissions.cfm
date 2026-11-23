@@ -22,12 +22,12 @@
 		webFormSubmissionsDs = new kendo.data.DataSource({
 			transport: {
 				read: {
-					url: "<cfoutput>#application.baseUrl#</cfoutput>/common/cfc/ProxyController.cfc?method=getWebFormSubmissionsForGrid&gridType=kendo&webFormId=<cfoutput>#webFormId#</cfoutput>&csrfToken=<cfoutput>#csrfToken#</cfoutput>",
+					url: "<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=getWebFormSubmissionsForGrid&gridType=kendo&webFormId=<cfoutput>#webFormId#</cfoutput>&csrfToken=<cfoutput>#csrfToken#</cfoutput>",
 					dataType: "json",
 					method: "post"
 				},
 				destroy: {
-					url: "<cfoutput>#application.baseUrl#</cfoutput>/common/cfc/ProxyController.cfc?method=deleteWebFormSubmission",
+					url: "<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=deleteWebFormSubmission",
 					dataType: "json",
 					method: "post"
 				},

@@ -24,12 +24,12 @@
 		webFormsDs = new kendo.data.DataSource({
 			transport: {
 				read: {
-					url: "<cfoutput>#application.baseUrl#</cfoutput>/common/cfc/ProxyController.cfc?method=getWebFormsForGrid&gridType=kendo&csrfToken=<cfoutput>#csrfToken#</cfoutput>",
+					url: "<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=getWebFormsForGrid&gridType=kendo&csrfToken=<cfoutput>#csrfToken#</cfoutput>",
 					dataType: "json",
 					method: "post"
 				},
 				destroy: {
-					url: "<cfoutput>#application.baseUrl#</cfoutput>/common/cfc/ProxyController.cfc?method=deleteWebForm",
+					url: "<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=deleteWebForm",
 					dataType: "json",
 					method: "post"
 				},

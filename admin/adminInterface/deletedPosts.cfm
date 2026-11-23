@@ -1,5 +1,5 @@
 <!--- Deleted posts and pages (window 131, 2026-11-18, owner: "backups for posts and pages"). Every post or page deleted in the last 30
-days, newest first, from the copy kept when it was deleted (common/cfc/PostRevisions.cfc keepDeleted). Bring back imports that copy:
+days, newest first, from the copy kept when it was deleted (models/PostRevisions.cfc keepDeleted). Bring back imports that copy:
 the post returns with its address, comments, categories and tags, and its revision history. History opens the Revision history
 window (130) for it. Opened from the Blog Posts and Pages windows. --->
 <cfsilent>
@@ -52,7 +52,7 @@ window (130) for it. Opened from the Blog Posts and Pages windows. --->
 		var title = $(link).closest("tr").find("td").first().text();
 		galaxieConfirm("Bring it back?", "“" + title + "” goes back where it was, with the same address, comments, categories and tags. If it was removed (hidden from visitors) before it was deleted, it stays hidden until you uncheck Remove in Edit Post.", function () {
 			$(link).closest("td").text("Bringing it back…");
-			$.ajax({ type: "post", url: "<cfoutput>#application.baseUrl#</cfoutput>/common/cfc/ProxyController.cfc?method=bringBackPost",
+			$.ajax({ type: "post", url: "<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=bringBackPost",
 				data: { csrfToken: "<cfoutput>#csrfToken#</cfoutput>", postId: postId }, dataType: "json" })
 				.done(function (r) {
 					if (typeof r === "string") { try { r = JSON.parse(r); } catch (e) {} }

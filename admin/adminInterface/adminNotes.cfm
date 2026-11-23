@@ -1,6 +1,6 @@
 <!--- Notes (2026-10-22, owner: "like the ColdFusion Administrator's notes on a lot of its interfaces"): a private note at the bottom
 of a detail window, on the thing it edits. Saves itself as you type (and when you leave the box); shown only in the admin, never on
-the site. Stored by common/cfc/AdminNotes.cfc (one AdminNote table for every kind).
+the site. Stored by models/AdminNotes.cfc (one AdminNote table for every kind).
 
 Before including it, set:
 	notesKind    post, product, order, bookingType, event, form, scene, theme, blogOptions or blogSettings
@@ -42,7 +42,7 @@ Before including it, set:
 $(function () {
 	var domId = "<cfoutput>#jsStringFormat(notesDomId)#</cfoutput>", kind = "<cfoutput>#jsStringFormat(notesKind)#</cfoutput>", itemId = <cfoutput>#notesItemId#</cfoutput>;
 	var box = $("#" + domId), status = $("#" + domId + "Status"), saved = box.val(), timer = null;
-	var proxy = "<cfoutput>#application.baseUrl#</cfoutput>/common/cfc/ProxyController.cfc?method=";
+	var proxy = "<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=";
 	function parse(response) { if (typeof response === "string") { try { response = JSON.parse(response); } catch (e) {} } return response; }
 	function changed(r) { return r.updated ? "Last changed " + r.updated + (r.updatedBy ? " by " + r.updatedBy : "") + "." : ""; }
 	function save() {

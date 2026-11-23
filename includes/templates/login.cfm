@@ -26,14 +26,14 @@
 			</cfif>
 		</cfloop>
 
-		<!--- Two-step sign-in (2026-11-15, common/cfc/TwoStep.cfc): the password was right, now the code from their app (stage code).
+		<!--- Two-step sign-in (2026-11-15, models/TwoStep.cfc): the password was right, now the code from their app (stage code).
 		Step 3 (2026-11-16): when the blog requires it and they haven't set it up, they set it up here first (stage setup), then see
 		their recovery codes once (stage codes), then they're signed in. --->
 		<cfset loginStage = "">
 		<cfset loginDeviceDays = 30>
 		<cftry>
-			<cfif not structKeyExists(application, "signIn") or not structKeyExists(application.signIn, "keyedHash")><cfset application.signIn = createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".common.cfc.SignIn" : "common.cfc.SignIn").init()></cfif>
-			<cfset loginTwoStep = createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".common.cfc.TwoStep" : "common.cfc.TwoStep").init(application.signIn)>
+			<cfif not structKeyExists(application, "signIn") or not structKeyExists(application.signIn, "keyedHash")><cfset application.signIn = createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".models.SignIn" : "models.SignIn").init()></cfif>
+			<cfset loginTwoStep = createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".models.TwoStep" : "models.TwoStep").init(application.signIn)>
 			<cfset loginStage = loginTwoStep.pendingStage()>
 			<cfset loginDeviceDays = loginTwoStep.deviceDays()>
 			<cfcatch type="any"></cfcatch>
@@ -186,7 +186,7 @@
 			(function () {
 				var button = document.getElementById("twoStepPasskey");
 				var note = document.getElementById("twoStepPasskeyMessage");
-				var proxy = "<cfoutput>#application.baseUrl#</cfoutput>/common/cfc/ProxyController.cfc?method=";
+				var proxy = "<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=";
 				function fromB64url(v) { var s = String(v).replace(/-/g, "+").replace(/_/g, "/"); while (s.length % 4) { s += "="; } var b = atob(s), a = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) { a[i] = b.charCodeAt(i); } return a.buffer; }
 				function toB64url(buf) { var a = new Uint8Array(buf), b = ""; for (var i = 0; i < a.length; i++) { b += String.fromCharCode(a[i]); } return btoa(b).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); }
 				function post(method, data) { return fetch(proxy + method, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams(data) }).then(function (r) { return r.json(); }); }
@@ -244,8 +244,8 @@
 			<!--- Windows sign-in (2026-11-14): the same link as the pop-up sign-in (admin/adminInterface/ajaxLogin.cfm), when it is turned on in Sign-in Options. --->
 			<cfset loginWindowsOn = false>
 			<cftry>
-				<cfif not structKeyExists(application, "signIn")><cfset application.signIn = createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".common.cfc.SignIn" : "common.cfc.SignIn").init()></cfif>
-				<cfset loginWindowsOn = createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".common.cfc.WindowsSignIn" : "common.cfc.WindowsSignIn").init(application.signIn).isEnabled()>
+				<cfif not structKeyExists(application, "signIn")><cfset application.signIn = createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".models.SignIn" : "models.SignIn").init()></cfif>
+				<cfset loginWindowsOn = createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".models.WindowsSignIn" : "models.WindowsSignIn").init(application.signIn).isEnabled()>
 				<cfcatch type="any"></cfcatch>
 			</cftry>
 			<cfif loginWindowsOn>

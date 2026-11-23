@@ -120,7 +120,7 @@
 
 			jQuery.ajax({
 				type: 'post', 
-				url: '<cfoutput>#application.baseUrl#</cfoutput>/common/cfc/ProxyController.cfc?method=saveCategory',
+				url: '<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=saveCategory',
 				data: { // arguments
 					csrfToken: '<cfoutput>#csrfToken#</cfoutput>',
 					<!--- Pass the form values --->

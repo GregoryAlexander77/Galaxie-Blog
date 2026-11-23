@@ -1,5 +1,5 @@
 <!--- Location editor (window 89, 2026-10-14), opened from the Locations window (88) with createAdminInterfaceWindow(89, locationOptionId);
-0 makes a new location. Saved by ProxyController.cfc's saveLocation -> application.locations.saveLocation (common/cfc/Locations.cfc),
+0 makes a new location. Saved by ProxyController.cfc's saveLocation -> application.locations.saveLocation (models/Locations.cfc),
 which checks everything again on the server and keeps only the details for the chosen kind. --->
 <cfset locationOptionId = val(URL.optArgs)>
 <cfset bookingLocation = locationOptionId gt 0 ? application.locations.getLocation(locationOptionId) : {}>
@@ -60,7 +60,7 @@ which checks everything again on the server and keeps only the details for the c
 			$.when(kendo.ui.ExtWaitDialog.show({ title: "Please wait...", message: "Saving the location.", width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>", icon: "k-ext-information" }));
 			jQuery.ajax({
 				type: 'post',
-				url: '<cfoutput>#application.baseUrl#</cfoutput>/common/cfc/ProxyController.cfc?method=saveLocation',
+				url: '<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=saveLocation',
 				data: { csrfToken: '<cfoutput>#csrfToken#</cfoutput>', locationJson: JSON.stringify(locationData) },
 				dataType: "json",
 				success: function(response) {

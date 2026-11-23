@@ -1,5 +1,5 @@
 <!---
-	Members: sign in with Google, Microsoft, GitHub or another OpenID Connect account (2026-11-14). See common/cfc/MemberSignIn.cfc.
+	Members: sign in with Google, Microsoft, GitHub or another OpenID Connect account (2026-11-14). See models/MemberSignIn.cfc.
 
 	Included by signin/google, signin/microsoft, signin/github and signin/oidc (each index.cfm sets memberProvider).
 	Each folder is the address registered with that service (its "redirect URI"), so it never changes.
@@ -11,7 +11,7 @@
 --->
 <cfsetting enablecfoutputonly="true">
 <cfparam name="memberProvider" default="">
-<cfset memberSignIn = createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".common.cfc.MemberSignIn" : "common.cfc.MemberSignIn").init()>
+<cfset memberSignIn = createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".models.MemberSignIn" : "models.MemberSignIn").init()>
 <cfset provider = memberSignIn.getProvider(memberProvider)>
 <cfset message = "">
 <cfset pending = false>

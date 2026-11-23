@@ -1,6 +1,6 @@
 <!--- Forms window (window 83, 2026-10-13): every form the blog owner has built, in a grid - Kendo when Kendo Professional is
 loaded, jsGrid otherwise (includes/grids/kendo|jsGrid/webForms.cfm), like the other admin grids. New form and Edit open the
-form editor (window 84); Submissions opens window 85. The work is done by application.webForms (common/cfc/WebForms.cfc)
+form editor (window 84); Submissions opens window 85. The work is done by application.webForms (models/WebForms.cfc)
 through ProxyController.cfc. See doc/aiDraftArticles/eventsAndFormsDesign.cfm. --->
 <script>
 	<!--- Called by the form editor after a save, so the grid's titles and counts stay current. --->

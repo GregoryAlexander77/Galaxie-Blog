@@ -400,7 +400,7 @@
 		function postFontDetails(action){
 			jQuery.ajax({
 				type: 'post', 
-				url: '<cfoutput>#application.baseUrl#</cfoutput>/common/cfc/ProxyController.cfc?method=saveFont&csrfToken=<cfoutput>#csrfToken#</cfoutput>',
+				url: '<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=saveFont&csrfToken=<cfoutput>#csrfToken#</cfoutput>',
 				<!--- Serialize the form. The csrfToken is also in the form. --->
 				data: $('#fontDetailForm').serialize(),
 				<!--- This is one of the few times that we will be sending back an html response. We are going to use this directly to set the content in the editor. its easier to craft the html on the server side than to manipulate the dom with a json object on the client. Normally this is always json --->

@@ -1,7 +1,7 @@
 <!--- Themes (window 110, 2026-10-20, Galaxie 5): the old Themes & Content screen (themeSettings.cfm, 13 sections in one long
 panel) split into five tabs - Themes (pick the theme in use), Customize (a theme's look, with a live preview of the site beside
 it), Branding (the site's own pictures, the same in every theme), Content (the windows, menu, footer and sidebar pods) and Custom
-code. Saved through ProxyController.cfc saveThemeEditor -> common/cfc/ThemeEditor.cfc. The preview is the real site in a frame:
+code. Saved through ProxyController.cfc saveThemeEditor -> models/ThemeEditor.cfc. The preview is the real site in a frame:
 each change is sent as a draft (kept in the session) and the frame reloads with ?previewTheme=<alias>&previewLook=1, so what the
 owner sees is exactly what visitors will see once saved. The old screen (window 30) stays for settings not moved here yet. --->
 <cfset themeEditorObj = application.blog.getThemeEditor()>
@@ -214,7 +214,7 @@ $(function () {
 	function say(title, message, icon) { return $.when(kendo.ui.ExtAlertDialog.show({ title: title, message: message, icon: icon || "k-ext-information", width: ALERT_WIDTH })); }
 	function post(action, data, done, fail) {
 		jQuery.ajax({
-			type: "post", url: BASE + "/common/cfc/ProxyController.cfc?method=saveThemeEditor",
+			type: "post", url: BASE + "/api/ProxyController.cfc?method=saveThemeEditor",
 			data: $.extend({ csrfToken: CSRF, action: action }, data), dataType: "json",
 			success: function (response) {
 				if (typeof response === "string") { try { response = JSON.parse(response); } catch (e) {} }

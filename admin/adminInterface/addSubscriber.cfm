@@ -62,7 +62,7 @@
 
 			jQuery.ajax({
 				type: 'post', 
-				url: '<cfoutput>#application.baseUrl#</cfoutput>/common/cfc/ProxyController.cfc?method=subscribe',
+				url: '<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=subscribe',
 				data: { // arguments
 					<!--- Pass the form values --->
 					csrfToken: $("#csrfToken").val(),

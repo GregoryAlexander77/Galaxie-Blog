@@ -1,8 +1,8 @@
 	<!--- Windows sign-in (2026-11-13, Sign-in Options window 127): a link under the button when it is turned on. --->
 	<cfset loginWindowsOn = false>
 	<cftry>
-		<cfif not structKeyExists(application, "signIn")><cfset application.signIn = createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".common.cfc.SignIn" : "common.cfc.SignIn").init()></cfif>
-		<cfset loginWindowsOn = createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".common.cfc.WindowsSignIn" : "common.cfc.WindowsSignIn").init(application.signIn).isEnabled()>
+		<cfif not structKeyExists(application, "signIn")><cfset application.signIn = createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".models.SignIn" : "models.SignIn").init()></cfif>
+		<cfset loginWindowsOn = createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".models.WindowsSignIn" : "models.WindowsSignIn").init(application.signIn).isEnabled()>
 		<cfcatch type="any"></cfcatch>
 	</cftry>
 	<form id="ajaxLogin" name="ajaxLogin">
@@ -73,13 +73,13 @@
 	  </cfif>
 	</cfif><!---<cfif session.isMobile>--->
 	</table>
-	<!--- Two-step sign-in (2026-11-15, common/cfc/TwoStep.cfc): shown instead of the table above once the password is right. --->
+	<!--- Two-step sign-in (2026-11-15, models/TwoStep.cfc): shown instead of the table above once the password is right. --->
 	<cfset blockClass = HtmlUtilsObj.getKendoClass('')>
 	<!--- How long Don't ask again on this device lasts (Sign-in Options, 2026-11-16); 0 hides it. --->
 	<cfset ajaxDeviceDays = 30>
 	<cftry>
-		<cfif not structKeyExists(application, "signIn") or not structKeyExists(application.signIn, "keyedHash")><cfset application.signIn = createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".common.cfc.SignIn" : "common.cfc.SignIn").init()></cfif>
-		<cfset ajaxDeviceDays = createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".common.cfc.TwoStep" : "common.cfc.TwoStep").init(application.signIn).deviceDays()>
+		<cfif not structKeyExists(application, "signIn") or not structKeyExists(application.signIn, "keyedHash")><cfset application.signIn = createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".models.SignIn" : "models.SignIn").init()></cfif>
+		<cfset ajaxDeviceDays = createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".models.TwoStep" : "models.TwoStep").init(application.signIn).deviceDays()>
 		<cfcatch type="any"></cfcatch>
 	</cftry>
 	<table id="twoStepTable" align="center" class="k-content adminBlocks" width="100%" cellpadding="5" cellspacing="0" border="0" style="table-layout: fixed; display: none;">
@@ -162,7 +162,7 @@
 		function postCredentials(){
 			jQuery.ajax({
 				type: 'post', 
-				url: '<cfoutput>#application.baseUrl#</cfoutput>/common/cfc/ProxyController.cfc?method=ajaxLogin',
+				url: '<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=ajaxLogin',
 				<!--- Serialize the ajaxLogin form. The csrfToken is in the form. --->
 				data: $('#ajaxLogin').serialize(),
 				dataType: "json",
@@ -198,7 +198,7 @@
 			if (!code) { $("#twoStepMessage").text("Type in the code from your authenticator app."); return; }
 			$("#twoStepButton").prop("disabled", true);
 			jQuery.ajax({
-				type: "post", url: "<cfoutput>#application.baseUrl#</cfoutput>/common/cfc/ProxyController.cfc?method=ajaxTwoStepCode",
+				type: "post", url: "<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=ajaxTwoStepCode",
 				data: { csrfToken: $("#csrfToken").val(), code: code, remember: $("#twoStepRemember").length > 0 && $("#twoStepRemember").is(":checked") }, dataType: "json",
 				success: function (r) {
 					$("#twoStepButton").prop("disabled", false);

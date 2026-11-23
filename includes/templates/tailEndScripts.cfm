@@ -102,7 +102,7 @@ starts when something on the page shows comments (common/js/galaxieLiveComments.
 <script>
 	document.addEventListener("DOMContentLoaded", function () {
 		if (!window.galaxiePulse || !window.galaxieLiveComments) { return; }
-		galaxiePulse.init({ url: "<cfoutput>#application.baseUrl#</cfoutput>/common/services/pulse.cfm", seconds: <cfoutput>#liveUpdateSettings.seconds#</cfoutput> });
+		galaxiePulse.init({ url: "<cfoutput>#application.baseUrl#</cfoutput>/api/pulse.cfm", seconds: <cfoutput>#liveUpdateSettings.seconds#</cfoutput> });
 		galaxieLiveComments.start("<cfoutput>#application.baseUrl#</cfoutput>");
 	});
 </script>
@@ -110,10 +110,10 @@ starts when something on the page shows comments (common/js/galaxieLiveComments.
 <!--- Admin notifications (2026-11-16, owner): a new comment, someone following a post's comments, a new subscriber, a post emailed to
 the subscribers, or one of the blog's posts new on cfblogs.org, on every
 page a signed-in admin has open. They come on the admin:activity channel (blog.cfc adminActivity), which only admins can read. --->
-<!--- The kinds this admin turned off in their User Profile (Notifications panel), and the ones their role doesn't open, are skipped (common/cfc/NotificationSettings.cfc). --->
+<!--- The kinds this admin turned off in their User Profile (Notifications panel), and the ones their role doesn't open, are skipped (models/NotificationSettings.cfc). --->
 <cfset notifyOff = []>
 <cftry>
-	<cfset notifyOff = createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".common.cfc.NotificationSettings" : "common.cfc.NotificationSettings").init().getSkipped(val(application.blog.getUserIdByUserName(session.userName ?: "")), session.capabilityList ?: "", session.roles ?: "")>
+	<cfset notifyOff = createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".models.NotificationSettings" : "models.NotificationSettings").init().getSkipped(val(application.blog.getUserIdByUserName(session.userName ?: "")), session.capabilityList ?: "", session.roles ?: "")>
 	<cfcatch type="any"></cfcatch>
 </cftry>
 <script>
@@ -360,7 +360,7 @@ run JavaScript never send it, so they leave no visitor rows. Written per request
 			data.append("referrer", document.referrer || "");
 			data.append("screenWidth", String(window.screen ? screen.width : ""));
 			data.append("screenHeight", String(window.screen ? screen.height : ""));
-			fetch("<cfoutput>#application.baseUrl#</cfoutput>/common/cfc/ProxyController.cfc?method=recordFirstVisit", { method: "POST", body: data, credentials: "same-origin", keepalive: true });
+			fetch("<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=recordFirstVisit", { method: "POST", body: data, credentials: "same-origin", keepalive: true });
 		} catch (e) {}
 	})();
 </script>

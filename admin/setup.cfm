@@ -1,6 +1,6 @@
 <!--- Site Wizard (Galaxie 5, 2026-10-19): seven screens that turn a new install into the owner's own site - name, look,
 logo, about you, home page, starter content, done - with a live preview of the site beside them. Each screen is saved when the
-owner moves on (ProxyController.cfc saveSetup -> common/cfc/Setup.cfc), so leaving half way loses nothing, and the admin home
+owner moves on (ProxyController.cfc saveSetup -> models/Setup.cfc), so leaving half way loses nothing, and the admin home
 shows a "Finish setting up your site" banner until Done. Uses Kendo UI 2021 R1 (its Wizard; the rest of the admin uses 2019),
 loaded on this page only. In the admin folder, so only a signed-in user reaches it; saving also needs EditServerSetting.
 2026-10-20: Kendo's Wizard is only in Kendo UI Professional, which Galaxie can't ship, so this page failed on blogs installed from
@@ -952,7 +952,7 @@ $(function () {
 	// ---------- saving ----------
 	function save(step, data) {
 		return new Promise(function (resolve, reject) {
-			$.ajax({ type: "post", url: baseUrl + "/common/cfc/ProxyController.cfc?method=saveSetup", dataType: "json",
+			$.ajax({ type: "post", url: baseUrl + "/api/ProxyController.cfc?method=saveSetup", dataType: "json",
 				data: $.extend({ csrfToken: csrfToken, step: step }, data) })
 				.done(function (r) {
 					if (typeof r === "string") { try { r = JSON.parse(r); } catch (e) {} }

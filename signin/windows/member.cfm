@@ -15,9 +15,9 @@
 	<cfset windowsName = getAuthUser()>
 </cfif>
 <cfif not structKeyExists(application, "signIn")>
-	<cfset application.signIn = createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".common.cfc.SignIn" : "common.cfc.SignIn").init()>
+	<cfset application.signIn = createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".models.SignIn" : "models.SignIn").init()>
 </cfif>
-<cfset windows = createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".common.cfc.WindowsSignIn" : "common.cfc.WindowsSignIn").init(application.signIn)>
+<cfset windows = createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".models.WindowsSignIn" : "models.WindowsSignIn").init(application.signIn)>
 
 <!--- Only a page on this site: a path from the root, not //elsewhere or a full address. --->
 <cfset returnTo = trim(URL.returnUrl ?: "")>

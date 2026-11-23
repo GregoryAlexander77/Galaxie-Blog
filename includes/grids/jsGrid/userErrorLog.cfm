@@ -8,7 +8,7 @@ Other than the grid name, this grid is identical to the visitor log grid. I need
 The arguments are: createAdminInterfaceWindow(59[,ipAddressId]) (createAdminInterfaceWindow(Id, optArgs, otherArgs, otherArgs1)
 --->
 <cfparam name="pageTitle" default="" type="string">
-<cfset getUrl = application.baseUrl & '/common/cfc/ProxyController.cfc?method=getErrorLogForGrid&gridType=jsGrid'>
+<cfset getUrl = application.baseUrl & '/api/ProxyController.cfc?method=getErrorLogForGrid&gridType=jsGrid'>
 <!--- Append the IpAddressId --->
 <cfif structKeyExists(URL, "optArgs")  and isNumeric(URL.optArgs) and URL.optArgs gt 0>
 	<cfset getUrl = getUrl & '&ipAddressId=' & URL.optArgs>

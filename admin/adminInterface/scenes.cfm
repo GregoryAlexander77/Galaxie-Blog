@@ -1,6 +1,6 @@
 <!--- Scenes window (window 106, 2026-10-19, Galaxie 5), the Scenes icon on the admin home page: every scene, the scrolling
 heroes built by common/js/galaxieScene.js. New scene and Edit open the Scene editor (window 107). A post shows a scene with
-<galaxieScene>name</galaxieScene> in its header. The work is done by application.blog.getScenes() (common/cfc/Scenes.cfc)
+<galaxieScene>name</galaxieScene> in its header. The work is done by application.blog.getScenes() (models/Scenes.cfc)
 through ProxyController.cfc. See doc/aiDraftArticles/parallaxScenesDesign.cfm. --->
 <cfset sceneAll = application.blog.getScenes().listScenes()>
 <!--- Two kinds (11-07, owner): scrolling scenes, and moving heroes (alias post-hero-{postId}, made in a post's Moving hero window, one
@@ -91,7 +91,7 @@ here, so it can't be turned into a scrolling scene or end up on another post. --
 	function saveSceneLibrarySource() {
 		jQuery.ajax({
 			type: "post",
-			url: "<cfoutput>#application.baseUrl#</cfoutput>/common/cfc/ProxyController.cfc?method=saveSceneSettings",
+			url: "<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=saveSceneSettings",
 			data: { csrfToken: "<cfoutput>#csrfToken#</cfoutput>", librarySource: $("input[name=sceneLibrarySource]:checked").val() },
 			dataType: "json",
 			success: function(response) {
@@ -106,7 +106,7 @@ here, so it can't be turned into a scrolling scene or end up on another post. --
 	function deleteHeroPicture(templateId, name) {
 		galaxieConfirm("Delete " + $("<div/>").text(name).html() + "?", "It will no longer be offered in the Moving hero window. Posts that use it keep their own copy.", function () {
 			jQuery.ajax({
-				type: "post", url: "<cfoutput>#application.baseUrl#</cfoutput>/common/cfc/ProxyController.cfc?method=deleteSceneTemplate", dataType: "json",
+				type: "post", url: "<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=deleteSceneTemplate", dataType: "json",
 				data: { csrfToken: "<cfoutput>#csrfToken#</cfoutput>", templateId: templateId },
 				success: function (r) { if (typeof r === "string") { try { r = JSON.parse(r); } catch (e) {} } if (r && r.success) { refreshScenesWindow(); } else { $.when(kendo.ui.ExtAlertDialog.show({ title: "Could not delete", message: (r && r.errorMessage) || "", icon: "k-ext-warning", width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>" })); } },
 				error: function (jqXHR) { if (jqXHR.status === 403) { createLoginWindow(); } }
@@ -122,7 +122,7 @@ here, so it can't be turned into a scrolling scene or end up on another post. --
 			if (answer['button'] !== 'Yes') { return; }
 			jQuery.ajax({
 				type: "post",
-				url: "<cfoutput>#application.baseUrl#</cfoutput>/common/cfc/ProxyController.cfc?method=deleteScene",
+				url: "<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=deleteScene",
 				data: { csrfToken: "<cfoutput>#csrfToken#</cfoutput>", sceneId: sceneId },
 				dataType: "json",
 				success: function(response) {

@@ -121,8 +121,8 @@
 		<cfset windowsAccount = "">
 		<cfif detailAction eq 'update' and listFindNoCase(session.roles ?: "", "Administrator")>
 			<cftry>
-				<cfif not structKeyExists(application, "signIn")><cfset application.signIn = createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".common.cfc.SignIn" : "common.cfc.SignIn").init()></cfif>
-				<cfset showWindowsAccount = createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".common.cfc.WindowsSignIn" : "common.cfc.WindowsSignIn").init(application.signIn).isEnabled()>
+				<cfif not structKeyExists(application, "signIn")><cfset application.signIn = createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".models.SignIn" : "models.SignIn").init()></cfif>
+				<cfset showWindowsAccount = createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".models.WindowsSignIn" : "models.WindowsSignIn").init(application.signIn).isEnabled()>
 				<cfif showWindowsAccount>
 					<cfset windowsAccount = application.signIn.getUserIdentity(val(userId), "windows")>
 					<!--- Stored as orion\gregory; shown the way people write it, ORION\gregory. --->
@@ -142,7 +142,7 @@
 			<cfset editorHeight = "425">
 		</cfif>
 		<!--- This string is used by the tiny mce editor to handle image uploads --->
-		<cfset imageHandlerUrl = application.baseUrl & "/common/cfc/ProxyController.cfc?method=uploadImage&mediaProcessType=userBio&mediaType=image&selectorId=" & selectorId & "&userId=" & URL.optArgs & "&csrfToken=" & csrfToken> 
+		<cfset imageHandlerUrl = application.baseUrl & "/api/ProxyController.cfc?method=uploadImage&mediaProcessType=userBio&mediaType=image&selectorId=" & selectorId & "&userId=" & URL.optArgs & "&csrfToken=" & csrfToken> 
 		<cfset contentVar = biography>
 		<cfset imageMediaIdField = "mediaId">
 		<cfset imageClass = "entryImage">
@@ -201,7 +201,7 @@
 					type: "GET", //Note: for large payloads coming from the server, use the get method. The post method may fail as it is less efficient.
 					<!--- Note: since this template is in a different directory, we can't specify the cfc template without the full path name. --->
 					url: function() { // The cfc component which processes the query and returns a json string. 
-						return "<cfoutput>#application.baseUrl#</cfoutput>/common/cfc/ProxyController.cfc?method=getRolesForDropdown&csrfToken=<cfoutput>#csrfToken#</cfoutput>"; 
+						return "<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=getRolesForDropdown&csrfToken=<cfoutput>#csrfToken#</cfoutput>"; 
 					}, 
 					dataType: "json",
 					contentType: "application/json; charset=utf-8" // Note: when posting json via the request body to a coldfusion page, we must use this content type or we will get a 'IllegalArgumentException' on the ColdFusion processing page.
@@ -291,7 +291,7 @@
 					cache: false,
 					<!--- Note: since this template is in a different directory, we can't specify the cfc template without the full path name. --->
 					url: function() { // The cfc component which processes the query and returns a json string. 
-						return "<cfoutput>#application.baseUrl#</cfoutput>/common/cfc/ProxyController.cfc?method=getCapabilitiesForDropdown&csrfToken=<cfoutput>#csrfToken#</cfoutput>"
+						return "<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=getCapabilitiesForDropdown&csrfToken=<cfoutput>#csrfToken#</cfoutput>"
 						+ "&role=" + roleDropdown.text(); 
 					}, 
 					dataType: "json",
@@ -476,7 +476,7 @@
 								  
 			jQuery.ajax({
 				type: 'post', 
-				url: '<cfoutput>#application.baseUrl#</cfoutput>/common/cfc/ProxyController.cfc?method=saveUser',
+				url: '<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=saveUser',
 				data: { // arguments
 					<!--- We are going to map the extact same arguments, in order, of the method in the cfc here. Notes: we can also use 'data: $("#userDetails").serialize()' or use the stringify method to pass it as an array of values. --->
 					csrfToken: '<cfoutput>#csrfToken#</cfoutput>',
@@ -1071,7 +1071,7 @@
 
 	<!--- Order (owner 11-16): Biography, Two-step Sign-in, Security Questions, Notification Preferences (owner 11-16 late), Social Media Links, Roles, User Logs. --->
 	<!---//***********************************************************************************************
-						Two-step sign-in (2026-11-15, common/cfc/TwoStep.cfc)
+						Two-step sign-in (2026-11-15, models/TwoStep.cfc)
 	Your own user: set it up, recovery codes, remembered devices, turn it off. Another user's window (step 2): only the status,
 	and an Administrator can turn it off for them (a lost phone). Only for users who sign in with a password (not one made by
 	Windows sign-in). The inputs have no name, so the user form's Submit never sends them.
@@ -1171,7 +1171,7 @@
 	</cfoutput>
 	<script>
 	$(function () {
-		var url = "<cfoutput>#application.baseUrl#</cfoutput>/common/cfc/ProxyController.cfc?method=";
+		var url = "<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=";
 		var token = "<cfoutput>#csrfToken#</cfoutput>";
 		var checkAction = "";
 		var shownCodes = [];
@@ -1367,9 +1367,9 @@
 	<!--- Another user's window: the status only. Setting it up needs their phone, so only they can. --->
 	<cftry>
 		<cfif not structKeyExists(application, "signIn") or not structKeyExists(application.signIn, "keyedHash")>
-			<cfset application.signIn = createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".common.cfc.SignIn" : "common.cfc.SignIn").init()>
+			<cfset application.signIn = createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".models.SignIn" : "models.SignIn").init()>
 		</cfif>
-		<cfset twoStepOther = createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".common.cfc.TwoStep" : "common.cfc.TwoStep").init(application.signIn).getStatus(val(URL.optArgs), userName)>
+		<cfset twoStepOther = createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".models.TwoStep" : "models.TwoStep").init(application.signIn).getStatus(val(URL.optArgs), userName)>
 		<cfcatch type="any">
 			<cfset twoStepOther = { "on": false, "since": "", "failed": true }>
 		</cfcatch>
@@ -1409,7 +1409,7 @@
 				icon: "k-ext-question", width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>" })).done(function (answer) {
 				if (answer['button'] !== 'Yes') { return; }
 				button.prop("disabled", true);
-				jQuery.ajax({ type: "post", url: "<cfoutput>#application.baseUrl#</cfoutput>/common/cfc/ProxyController.cfc?method=twoStepAdminTurnOff",
+				jQuery.ajax({ type: "post", url: "<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=twoStepAdminTurnOff",
 					data: { csrfToken: "<cfoutput>#csrfToken#</cfoutput>", userId: "<cfoutput>#val(URL.optArgs)#</cfoutput>" }, dataType: "json",
 					success: function (r) {
 						if (typeof r === "string") { try { r = JSON.parse(r); } catch (e) { r = {}; } }
@@ -1549,10 +1549,10 @@
 	<!---//***********************************************************************************************
 						Notifications (2026-11-16, owner): which notifications this person wants. Their own profile only:
 						each person decides for themselves. Saved by its own button (ProxyController.cfc saveNotificationSettings);
-						the checkboxes have no name, so the user form's Submit never sends them. See common/cfc/NotificationSettings.cfc.
+						the checkboxes have no name, so the user form's Submit never sends them. See models/NotificationSettings.cfc.
 	//************************************************************************************************--->
 	<cfif detailAction neq 'insert' and userName eq session.userName>
-	<cfset notifyKinds = createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".common.cfc.NotificationSettings" : "common.cfc.NotificationSettings").init().getForUser(val(URL.optArgs), session.capabilityList ?: "", session.roles ?: "")>
+	<cfset notifyKinds = createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".models.NotificationSettings" : "models.NotificationSettings").init().getForUser(val(URL.optArgs), session.capabilityList ?: "", session.roles ?: "")>
 	<cfset notifyClass = HtmlUtilsObj.getKendoClass('')>
 	<li id="notificationsPanel">
 		Notification Preferences
@@ -1586,7 +1586,7 @@
 		$("#notifySave").on("click", function () {
 			var button = $(this).prop("disabled", true);
 			var on = $(".notifyKind:checked").map(function () { return this.value; }).get().join(",");
-			jQuery.ajax({ type: "post", url: "<cfoutput>#application.baseUrl#</cfoutput>/common/cfc/ProxyController.cfc?method=saveNotificationSettings", dataType: "json",
+			jQuery.ajax({ type: "post", url: "<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=saveNotificationSettings", dataType: "json",
 				data: { csrfToken: "<cfoutput>#csrfToken#</cfoutput>", onKeys: on } })
 				.done(function (r) {
 					if (typeof r === "string") { try { r = JSON.parse(r); } catch (e) {} }

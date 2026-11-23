@@ -8,7 +8,7 @@ You can view this in a couple of ways. Typically, the grid displays all records,
 The arguments are: createAdminInterfaceWindow(26[,ipAddressId]) (createAdminInterfaceWindow(Id, optArgs, otherArgs, otherArgs1)
 --->
 <cfparam name="pageTitle" default="" type="string">
-<cfset getUrl = application.baseUrl & '/common/cfc/ProxyController.cfc?method=getSubscribersForGrid&gridType=jsGrid&verifiedOnly=false'>
+<cfset getUrl = application.baseUrl & '/api/ProxyController.cfc?method=getSubscribersForGrid&gridType=jsGrid&verifiedOnly=false'>
 <!--- Append the IpAddressId --->
 <cfif structKeyExists(URL, "optArgs")  and isNumeric(URL.optArgs) and URL.optArgs gt 0>
 	<cfset getUrl = getUrl & '&ipAddressId=' & URL.optArgs>
@@ -204,7 +204,7 @@ The arguments are: createAdminInterfaceWindow(26[,ipAddressId]) (createAdminInte
 				updateItem: function(value, item) {
 					return $.ajax({
 						type: "post",
-						url: "<cfoutput>#application.baseUrl#</cfoutput>/common/cfc/ProxyController.cfc?method=updateSubscriberViaJsGrid",
+						url: "<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=updateSubscriberViaJsGrid",
 						<!--- Pass the needed data. Here we need to see if the comment was approved, and pass the postId to update the database on the back end. --->
 						data: {
 							<!--- Note: the SubscriberId is not in the grid, but it is within the data that is passed to the grid. Anything coming from the json string that is used to load data is available. --->
@@ -248,7 +248,7 @@ The arguments are: createAdminInterfaceWindow(26[,ipAddressId]) (createAdminInte
 				deleteItem: function(value, item) {
 					return $.ajax({
 						type: "post",
-						url: "<cfoutput>#application.baseUrl#</cfoutput>/common/cfc/ProxyController.cfc?method=deleteSubscriberViaJsGrid",
+						url: "<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=deleteSubscriberViaJsGrid",
 						<!--- Pass the needed data. Here we need to see if the comment was approved, and pass the postId to update the database on the back end. --->
 						data: {
 							<!--- Pass the subsriberId to the cfc on the back end. Note: the subsriberId is not in the grid, but it is within the data that is passed to the grid. Anything coming from the json string that is used to load data is available. --->

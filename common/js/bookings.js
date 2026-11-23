@@ -6,7 +6,7 @@
 	one - see galaxieLoader.bookings in includes/templates/head.cfm and the check in includes/templates/tailEndScripts.cfm - and walks
 	the visitor through: the booking type (grouped by category), the way to meet when there's a choice, a day on a calendar, a free
 	time shown in the visitor's own time zone, then their details and the type's questions. The server (ProxyController.cfc's
-	getBookingWidget, getBookingSlots, getBookingQuestions and submitBooking; common/cfc/Bookings.cfc) works out the free times and
+	getBookingWidget, getBookingSlots, getBookingQuestions and submitBooking; models/Bookings.cfc) works out the free times and
 	checks everything again when booking; nothing here is relied on for safety.
 
 	Times: the server lists each free time as the blog's wall-clock time ("local", which it books by) and as a UTC instant ("utc").
@@ -99,7 +99,7 @@ var galaxieBookings = (function($) {
 	}
 
 	function init(options) {
-		proxyUrl = ((options && options.baseUrl) || "") + "/common/cfc/ProxyController.cfc";
+		proxyUrl = ((options && options.baseUrl) || "") + "/api/ProxyController.cfc";
 		addStyles();
 		$(".galaxieBooking[data-booking]").each(function() {
 			var box = $(this);
@@ -485,7 +485,7 @@ var galaxieBookings = (function($) {
 	// The visitor's own booking, from the "Cancel or change this booking" link in their emails (?manageBooking=<token>), in a
 	// window over whatever page the link opens. The token is their key; the server checks everything.
 	function manage(token, options) {
-		proxyUrl = ((options && options.baseUrl) || "") + "/common/cfc/ProxyController.cfc";
+		proxyUrl = ((options && options.baseUrl) || "") + "/api/ProxyController.cfc";
 		addStyles();
 		var box = $('<div class="galaxieBookingManage"></div>').appendTo("body");
 		var dialog = box.kendoWindow({ title: "Your booking", modal: true, width: Math.min(640, $(window).width() - 30), visible: false, close: function() { this.destroy(); } }).data("kendoWindow");
@@ -572,7 +572,7 @@ var galaxieBookings = (function($) {
 	// booking, usually within seconds, so this waits a little for it. ?bookingCancelled=<token> when they went back without
 	// paying: the held time is released at once.
 	function checkoutReturn(params, options) {
-		proxyUrl = ((options && options.baseUrl) || "") + "/common/cfc/ProxyController.cfc";
+		proxyUrl = ((options && options.baseUrl) || "") + "/api/ProxyController.cfc";
 		addStyles();
 		if (window.history && window.history.replaceState) {
 			window.history.replaceState(null, "", window.location.pathname + window.location.hash);
@@ -628,7 +628,7 @@ var galaxieBookings = (function($) {
 
 	// The "Pay the rest online" link in a client's email (?payBalance=<token>, 2026-10-15): straight on to Stripe's payment page.
 	function payBalance(token, options) {
-		proxyUrl = ((options && options.baseUrl) || "") + "/common/cfc/ProxyController.cfc";
+		proxyUrl = ((options && options.baseUrl) || "") + "/api/ProxyController.cfc";
 		addStyles();
 		if (window.history && window.history.replaceState) {
 			window.history.replaceState(null, "", window.location.pathname + window.location.hash);

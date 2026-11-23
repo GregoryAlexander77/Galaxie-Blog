@@ -1,5 +1,5 @@
 <!--- Shop (window 111, 2026-10-21; called Products until 10-22): the shop's switches, its pages and every product. Add a product or open one (window 112). The
-switches are saved by ProxyController.cfc's saveShopSettings -> application.shop.saveSettings (common/cfc/Shop.cfc). A plain table,
+switches are saved by ProxyController.cfc's saveShopSettings -> application.shop.saveSettings (models/Shop.cfc). A plain table,
 not a grid: a small shop has a handful of products. --->
 <cfset shopSettings = application.shop.getSettings()>
 <cfset shopProducts = application.shop.listProducts()>
@@ -17,7 +17,7 @@ not a grid: a small shop has a handful of products. --->
 			$.when(kendo.ui.ExtWaitDialog.show({ title: "Please wait...", message: "Saving the shop settings.", width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>", icon: "k-ext-information" }));
 			jQuery.ajax({
 				type: 'post',
-				url: '<cfoutput>#application.baseUrl#</cfoutput>/common/cfc/ProxyController.cfc?method=saveShopSettings',
+				url: '<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=saveShopSettings',
 				data: {
 					csrfToken: '<cfoutput>#csrfToken#</cfoutput>',
 					enabled: $("#shopEnabled").is(":checked"),
@@ -60,7 +60,7 @@ not a grid: a small shop has a handful of products. --->
 			$.when(kendo.ui.ExtWaitDialog.show({ title: "Please wait...", message: "Saving the labels.", width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>", icon: "k-ext-information" }));
 			jQuery.ajax({
 				type: 'post',
-				url: '<cfoutput>#application.baseUrl#</cfoutput>/common/cfc/ProxyController.cfc?method=saveShopLabels',
+				url: '<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=saveShopLabels',
 				data: { csrfToken: '<cfoutput>#csrfToken#</cfoutput>', labelsJson: JSON.stringify(labels) },
 				dataType: "json",
 				success: function(response) {

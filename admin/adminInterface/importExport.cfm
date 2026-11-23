@@ -1,10 +1,10 @@
 <!--- Import and Export (window 41, 2026-11-17, owner): back up the blog's content as a Galaxie Blog package (a .zip), and import -
 a package (a backup, or a blog moved from another server) or another blog's content (BlogCFC now, WordPress next). Every source
 becomes the same package, shown in the Ready to import section before anything is saved. The work is in
-common/cfc/BlogPackage.cfc and common/cfc/importers/; ProxyController.cfc exportBlogPackage, openBlogPackage, readBlogCfc,
+models/BlogPackage.cfc and models/importers/; ProxyController.cfc exportBlogPackage, openBlogPackage, readBlogCfc,
 importBlogPackageStep, discardBlogPackage. The older two-step BlogCFC import is still window 129, no longer linked here (owner, 2026-11-18). --->
 <cfset blockClass = HtmlUtilsObj.getKendoClass('')>
-<cfset exportUrl = application.baseUrl & "/common/cfc/ProxyController.cfc?method=exportBlogPackage&csrfToken=" & encodeForUrl(csrfToken)>
+<cfset exportUrl = application.baseUrl & "/api/ProxyController.cfc?method=exportBlogPackage&csrfToken=" & encodeForUrl(csrfToken)>
 <cfoutput>
 <table align="center" class="k-content adminBlocks" width="100%" cellpadding="5" cellspacing="0" border="0" style="table-layout: fixed">
 	<colgroup><col style="width: 20%"><col></colgroup>
@@ -190,7 +190,7 @@ importBlogPackageStep, discardBlogPackage. The older two-step BlogCFC import is 
 
 <script>
 	$(document).ready(function() {
-		var proxy = "<cfoutput>#application.baseUrl#</cfoutput>/common/cfc/ProxyController.cfc";
+		var proxy = "<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc";
 		var token = "<cfoutput>#jsStringFormat(csrfToken)#</cfoutput>";
 		var jobId = "";
 

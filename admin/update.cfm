@@ -19,9 +19,9 @@
 		<!--- The application may have been running when the files were uploaded, so create the updater if it is not there yet. --->
 		<cfif not isDefined("application.databaseUpdater")>
 			<cfif len(application.baseProxyUrl) gt 0>
-				<cfset updaterComponentPath = application.baseComponentPath & ".common.cfc.DatabaseUpdater">
+				<cfset updaterComponentPath = application.baseComponentPath & ".models.DatabaseUpdater">
 			<cfelse>
-				<cfset updaterComponentPath = "common.cfc.DatabaseUpdater">
+				<cfset updaterComponentPath = "models.DatabaseUpdater">
 			</cfif>
 			<cfset application.databaseUpdater = createObject("component", updaterComponentPath).init(application.rootDirectoryPath, application.blogIniPath)>
 		</cfif>
@@ -109,7 +109,7 @@
 					}
 				}
 
-				fetch("#encodeForJavaScript(blogBaseUrl)#/common/cfc/ProxyController.cfc?method=runDatabaseUpdate", {
+				fetch("#encodeForJavaScript(blogBaseUrl)#/api/ProxyController.cfc?method=runDatabaseUpdate", {
 					method: "POST",
 					credentials: "same-origin",
 					headers: { "Content-Type": "application/x-www-form-urlencoded" },

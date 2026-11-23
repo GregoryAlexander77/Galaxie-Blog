@@ -3,7 +3,7 @@ into an event: when (with its own time zone), where (the shared Locations), stat
 straight away by ProxyController.cfc's saveEvent (no need to save the post); Remove event takes it off the post. Sign-ups (RSVP):
 a form people fill in on the event card, an optional capacity in people, "how many are coming", and when sign-ups close; See
 sign-ups opens window 100. Paid sign-ups (a price per person, paid through Stripe when signing up, refunded when cancelled early
-enough) need Payments set up in Blog Options. See common/cfc/Events.cfc. --->
+enough) need Payments set up in Blog Options. See models/Events.cfc. --->
 <cfset eventPostId = val(URL.optArgs)>
 <cfset eventPost = application.blog.getPostByPostId(postId = eventPostId, showPendingPosts = true, showRemovedPosts = true)>
 <!--- The blog owner is the default organizer (owner, 10-16): someone else may write the post for them. Falls back to the post's author. --->
@@ -30,7 +30,7 @@ enough) need Payments set up in Blog Options. See common/cfc/Events.cfc. --->
 <!--- RSVP: the forms to choose from, and how many are coming so far. --->
 <cfset eventForms = application.webForms.getForms()>
 <!--- Organizer (2026-10-16): a person (the blog owner by default) - one of the users, or someone in Members shown on the site
-(common/cfc/People.cfc: users and PersonCard profiles, 2026-10-17) - this blog, or someone else typed in. A person is stored as
+(models/People.cfc: users and PersonCard profiles, 2026-10-17) - this blog, or someone else typed in. A person is stored as
 person:user:5 / person:guest:3 in OrganizerUrl ("guest" is only the internal name for a profile). --->
 <cfset eventPeople = application.events.getPeople().getCards()>
 <cfif left(theEvent.organizerUrl, 7) eq "person:">
@@ -56,7 +56,7 @@ person:user:5 / person:guest:3 in OrganizerUrl ("guest" is only the internal nam
 	function eventUseSignupForm() {
 		jQuery.ajax({
 			type: "post",
-			url: "<cfoutput>#application.baseUrl#</cfoutput>/common/cfc/ProxyController.cfc?method=getEventSignupForm",
+			url: "<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=getEventSignupForm",
 			data: { csrfToken: "<cfoutput>#csrfToken#</cfoutput>" },
 			dataType: "json",
 			success: function(result) {
@@ -203,7 +203,7 @@ person:user:5 / person:guest:3 in OrganizerUrl ("guest" is only the internal nam
 			$.when(kendo.ui.ExtWaitDialog.show({ title: "Please wait...", message: "Saving the event.", icon: "k-ext-information", width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>" }));
 			jQuery.ajax({
 				type: "post",
-				url: "<cfoutput>#application.baseUrl#</cfoutput>/common/cfc/ProxyController.cfc?method=saveEvent",
+				url: "<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=saveEvent",
 				data: data,
 				dataType: "json",
 				success: function(response) {
@@ -218,7 +218,7 @@ person:user:5 / person:guest:3 in OrganizerUrl ("guest" is only the internal nam
 							$.when(kendo.ui.ExtWaitDialog.show({ title: "Please wait...", message: "Cancelling the sign-ups and making the refunds.", icon: "k-ext-information", width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>" }));
 							jQuery.ajax({
 								type: "post",
-								url: "<cfoutput>#application.baseUrl#</cfoutput>/common/cfc/ProxyController.cfc?method=adminCancelAllRsvps",
+								url: "<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=adminCancelAllRsvps",
 								data: { csrfToken: "<cfoutput>#csrfToken#</cfoutput>", postId: <cfoutput>#eventPostId#</cfoutput> },
 								dataType: "json",
 								success: function(result) {
@@ -250,7 +250,7 @@ person:user:5 / person:guest:3 in OrganizerUrl ("guest" is only the internal nam
 				if (!answer['button'] || answer['button'] !== 'Yes') { return; }
 				jQuery.ajax({
 					type: "post",
-					url: "<cfoutput>#application.baseUrl#</cfoutput>/common/cfc/ProxyController.cfc?method=deleteEvent",
+					url: "<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=deleteEvent",
 					data: { csrfToken: "<cfoutput>#csrfToken#</cfoutput>", postId: <cfoutput>#eventPostId#</cfoutput> },
 					dataType: "json",
 					success: function(response) {

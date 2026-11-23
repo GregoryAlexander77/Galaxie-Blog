@@ -80,7 +80,7 @@
 			function saveWebVttFile(){ 
 				jQuery.ajax({
 					type: 'post', 
-					url: '<cfoutput>#application.baseUrl#</cfoutput>/common/cfc/ProxyController.cfc?method=saveFile',
+					url: '<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=saveFile',
 					data: { // arguments
 						csrfToken: '<cfoutput>#csrfToken#</cfoutput>',
 						file: "<cfoutput>#videoVttFileUrl#</cfoutput>",

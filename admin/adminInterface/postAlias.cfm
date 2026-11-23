@@ -89,7 +89,7 @@
 
 			jQuery.ajax({
 				type: 'post', 
-				url: '<cfoutput>#application.baseUrl#</cfoutput>/common/cfc/ProxyController.cfc?method=savePostAlias',
+				url: '<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=savePostAlias',
 				data: { // arguments
 					csrfToken: '<cfoutput>#csrfToken#</cfoutput>',
 					<!--- Pass the form values --->

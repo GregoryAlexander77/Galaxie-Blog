@@ -7,7 +7,7 @@
 	second window." Column set differs slightly from visitorLog.cfm: no separate IsBot column, and
 	the IP Address / Auth User / Post columns are hidden on mobile instead of just Post. --->
 <cfset gridName = "userVisitsGrid">
-<cfset getUrl = application.baseUrl & '/common/cfc/ProxyController.cfc?method=getVisitorLogForGrid&gridType=kendo'>
+<cfset getUrl = application.baseUrl & '/api/ProxyController.cfc?method=getVisitorLogForGrid&gridType=kendo'>
 <cfparam name="pageTitle" default="" type="string">
 
 <cfif structKeyExists(URL, "optArgs") and isNumeric(URL.optArgs) and URL.optArgs gt 0>

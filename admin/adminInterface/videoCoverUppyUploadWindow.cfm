@@ -9,7 +9,7 @@
 	The actual Uppy setup/event wiring lives in createStandaloneUppyUploadWindow() (includes/templates/blogJsContent.cfm),
 	shared across all three bridge windows - this file only computes the handful of values specific to this screen. --->
 	<cfset postId = URL.optArgs>
-	<cfset imageHandlerUrl = application.baseUrl & "/common/cfc/ProxyController.cfc?method=uploadImage&mediaProcessType=mediaVideoCoverUrl&mediaType=image&postId=" & postId & "&selectorId=videoCoverEditor&csrfToken=" & csrfToken>
+	<cfset imageHandlerUrl = application.baseUrl & "/api/ProxyController.cfc?method=uploadImage&mediaProcessType=mediaVideoCoverUrl&mediaType=image&postId=" & postId & "&selectorId=videoCoverEditor&csrfToken=" & csrfToken>
 
 	<!--- The Image Quality slider and its size estimate, at the top like the Hero and Cover upload windows (11-05, owner). --->
 	<cfset sliderId = "videoCoverUploadQualitySlider">

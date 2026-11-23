@@ -42,7 +42,7 @@
 
 			jQuery.ajax({
 				type: 'post',
-				url: '<cfoutput>#application.baseUrl#</cfoutput>/common/cfc/ProxyController.cfc?method=addPagesToPageCollection',
+				url: '<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=addPagesToPageCollection',
 				data: { csrfToken: '<cfoutput>#csrfToken#</cfoutput>', pageCollectionId: <cfoutput>#pageCollectionId#</cfoutput>, postIdList: selected.join(",") },
 				dataType: "json",
 				success: function(response) {

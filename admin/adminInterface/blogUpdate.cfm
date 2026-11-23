@@ -2,9 +2,9 @@
 	<!--- Application.cfc creates the updater when the application starts, but the application may have been running when new files were uploaded, so create it if it is not there yet. --->
 	<cfif not isDefined("application.databaseUpdater")>
 		<cfif len(application.baseProxyUrl) gt 0>
-			<cfset updaterComponentPath = application.baseComponentPath & ".common.cfc.DatabaseUpdater">
+			<cfset updaterComponentPath = application.baseComponentPath & ".models.DatabaseUpdater">
 		<cfelse>
-			<cfset updaterComponentPath = "common.cfc.DatabaseUpdater">
+			<cfset updaterComponentPath = "models.DatabaseUpdater">
 		</cfif>
 		<cfset application.databaseUpdater = createObject("component", updaterComponentPath).init(application.rootDirectoryPath, application.blogIniPath)>
 	</cfif>

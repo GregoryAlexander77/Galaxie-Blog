@@ -17,7 +17,7 @@
 	<cfelse>
 		<cfset processEntityTypeId = "themeId">
 	</cfif>
-	<cfset imageHandlerUrl = application.baseUrl & "/common/cfc/ProxyController.cfc?method=uploadImage&mediaProcessType=" & imageType & "&mediaType=image&selectorId=imageUploadEditor&" & processEntityTypeId & "=" & entityId & "&csrfToken=" & csrfToken>
+	<cfset imageHandlerUrl = application.baseUrl & "/api/ProxyController.cfc?method=uploadImage&mediaProcessType=" & imageType & "&mediaType=image&selectorId=imageUploadEditor&" & processEntityTypeId & "=" & entityId & "&csrfToken=" & csrfToken>
 
 	<!--- The Image Quality slider and its size estimate, at the top like the other upload windows (11-05, owner: for consistency). --->
 	<cfset sliderId = "imageUploadQualitySlider">

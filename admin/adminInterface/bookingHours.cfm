@@ -1,7 +1,7 @@
 <!--- Hours (window 92, 2026-10-14): when the blog owner takes bookings. The general weekly hours apply to every location; a location
 can have its own hours instead (eg. the office only on Tuesdays). Below them, days off and days with different hours. Times are
 wall-clock times in the blog's time zone (Blog Settings). Saved by ProxyController.cfc's saveBookingHours, saveAvailabilityException
-and deleteAvailabilityException -> application.bookings (common/cfc/Bookings.cfc), which checks everything again. --->
+and deleteAvailabilityException -> application.bookings (models/Bookings.cfc), which checks everything again. --->
 <cfset hoursLocations = application.locations.getLocations()>
 <cfset hoursByLocation = { "0": application.bookings.getHours(0) }>
 <cfloop array="#hoursLocations#" index="thisLocation">
@@ -161,7 +161,7 @@ and deleteAvailabilityException -> application.bookings (common/cfc/Bookings.cfc
 			$.when(kendo.ui.ExtWaitDialog.show({ title: "Please wait...", message: "Saving your hours.", width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>", icon: "k-ext-information" }));
 			jQuery.ajax({
 				type: 'post',
-				url: '<cfoutput>#application.baseUrl#</cfoutput>/common/cfc/ProxyController.cfc?method=saveBookingHours',
+				url: '<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=saveBookingHours',
 				data: { csrfToken: '<cfoutput>#csrfToken#</cfoutput>', locationOptionId: currentLocation, own: own, daysJson: JSON.stringify(days) },
 				dataType: "json",
 				success: function(response) {
@@ -213,7 +213,7 @@ and deleteAvailabilityException -> application.bookings (common/cfc/Bookings.cfc
 			var closed = kind == "closed";
 			var start = $("#exceptionStart").data("kendoTimePicker").value();
 			var end = $("#exceptionEnd").data("kendoTimePicker").value();
-			sendException('<cfoutput>#application.baseUrl#</cfoutput>/common/cfc/ProxyController.cfc?method=saveAvailabilityException', {
+			sendException('<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=saveAvailabilityException', {
 				csrfToken: '<cfoutput>#csrfToken#</cfoutput>',
 				exceptionJson: JSON.stringify({
 					date: kendo.toString($("#exceptionDate").data("kendoDatePicker").value(), "yyyy-MM-dd") || "",
@@ -229,7 +229,7 @@ and deleteAvailabilityException -> application.bookings (common/cfc/Bookings.cfc
 		<!--- Both ask first (owner 11-02). --->
 		$("#hoursExceptions").on("click", ".exceptionRemove", function() {
 			var id = $(this).attr("data-id");
-			galaxieConfirm("Remove this date?", "The usual hours apply on that day again.", function () { sendException('<cfoutput>#application.baseUrl#</cfoutput>/common/cfc/ProxyController.cfc?method=deleteAvailabilityException', {
+			galaxieConfirm("Remove this date?", "The usual hours apply on that day again.", function () { sendException('<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=deleteAvailabilityException', {
 				csrfToken: '<cfoutput>#csrfToken#</cfoutput>',
 				availabilityExceptionId: id
 			}); });

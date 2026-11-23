@@ -1,0 +1,663 @@
+component displayname="DatabaseUpdater" output="false" hint="Brings an existing blog's database (and files) up to the version of the code that was uploaded over it." {
+
+	/*
+	2026-11-21: converted from tags to script (no change in what it does).
+
+	How updating works
+	- The version of the code is in blog.cfc (application.blog.getVersion()). The version of the database is in the Blog.BlogVersion column (application.blog.getDbBlogVersion()).
+	- ORM already adds new tables and columns by itself when the application restarts, so schema changes need nothing here. This component handles everything else: adding new reference data (fonts, themes, etc.), filling in values on new columns, and removing files that a release no longer ships.
+	- Each release that needs something beyond that gets a script named after the version in /installer/updates/, for example 4.66.cfm. When the database version is lower than the code version, every script whose version is greater than the database version and no greater than the code version is run, oldest first, and the database version is saved after each one succeeds. A script that fails stops the update, and running the update again picks up at that script.
+	- Scripts must be safe to run more than once, and must never overwrite the user's own settings or data. See the helper functions at the bottom of this component, which the scripts call.
+	- Versions are compared as decimal numbers (4.65 is lower than 4.66, and 4.66 is lower than 4.7). Do not release a 4.10 after a 4.9.
+	- This is run from the administrative site by a logged in administrator (see the runDatabaseUpdate function in ProxyController.cfc). It never runs by itself.
+	*/
+
+	variables.rootDirectory = "";
+	variables.iniPath = "";
+	variables.updatesDirectory = "";
+	variables.runLog = [];
+
+	public any function init(
+		required string rootDirectory hint="The full path of the blog's root directory.",
+		required string iniPath hint="The full path of the settings file, config/galaxie.ini.cfm."
+	) output="false" {
+
+		variables.rootDirectory = arguments.rootDirectory;
+		if (not listFind("/,\", right(variables.rootDirectory, 1))) {
+			variables.rootDirectory = variables.rootDirectory & "/";
+		}
+		variables.iniPath = arguments.iniPath;
+		variables.updatesDirectory = variables.rootDirectory & "installer/updates/";
+
+		return this;
+
+	}
+
+	//****************************************************************************************
+	//	Status
+	//*****************************************************************************************
+
+	public array function getPendingMigrations(
+		required string databaseVersion,
+		required string codeVersion
+	) output="false" hint="Returns the update scripts that have not been run yet, oldest first. Each item has the version, the file name and a description that comes from the script's header comment." {
+
+		var pending = [];
+		var scripts = "";
+		var version = "";
+		var source = "";
+		var description = "";
+		var descriptionMatch = "";
+
+		if (not directoryExists(variables.updatesDirectory)) {
+			return pending;
+		}
+
+		cfdirectory(action="list", directory=variables.updatesDirectory, name="scripts", filter="*.cfm");
+
+		cfloop(query="scripts") {
+			// The file name is the version, ie 4.66.cfm. Ignore anything else.
+			version = reReplaceNoCase(scripts.name, "\.cfm$", "");
+			if (reFind("^[0-9]+(\.[0-9]+)*$", version)
+					and val(version) gt val(arguments.databaseVersion)
+					and val(version) lte val(arguments.codeVersion)) {
+
+				cffile(action="read", file="#variables.updatesDirectory##scripts.name#", variable="source", charset="utf-8");
+				description = "";
+				descriptionMatch = reFindNoCase("<" & "!---\s*description:\s*(.*?)\s*--->", source, 1, true);
+				if (descriptionMatch.pos[1] gt 0) {
+					description = mid(source, descriptionMatch.pos[2], descriptionMatch.len[2]);
+				}
+
+				arrayAppend(pending, { version: version, file: scripts.name, description: description });
+			}
+		}
+
+		arraySort(pending, function(a, b) {
+			if (val(a.version) lt val(b.version)) { return -1; }
+			if (val(a.version) gt val(b.version)) { return 1; }
+			return 0;
+		});
+
+		return pending;
+
+	}
+
+	public struct function getStatus() output="false" hint="Returns the version of the code, the version of the database, whether the database needs to be updated and the scripts that will be run." {
+
+		var status = {};
+
+		status.codeVersion = application.blog.getVersion();
+		status.databaseVersion = application.blog.getDbBlogVersion();
+		status.updateNeeded = val(status.databaseVersion) lt val(status.codeVersion);
+		status.pending = getPendingMigrations(status.databaseVersion, status.codeVersion);
+
+		return status;
+
+	}
+
+	//****************************************************************************************
+	//	Running the update
+	//*****************************************************************************************
+
+	public struct function run() output="false" hint="Runs every pending update script in order and saves the new version. Returns a struct with a success flag, a message and a log of what was done." {
+
+		// The keys are in quotes so that Adobe ColdFusion keeps their case when this is sent to the browser as json. Without quotes it sends SUCCESS and MESSAGE.
+		var result = { "success": true, "message": "", "log": [], "fromVersion": "", "toVersion": "", "failedVersion": "" };
+		var status = "";
+		var migration = "";
+		var ranUpdate = false;
+
+		lock name="galaxieBlog.databaseUpdate" type="exclusive" timeout="5" throwOnTimeout="false" {
+
+			ranUpdate = true;
+			variables.runLog = [];
+
+			status = getStatus();
+			result.fromVersion = status.databaseVersion;
+			result.toVersion = status.databaseVersion;
+
+			if (not status.updateNeeded) {
+				result.message = "The database is already up to date.";
+			} else {
+
+				for (migration in status.pending) {
+
+					addToLog("Running the #migration.version# update. #migration.description#");
+
+					try {
+						// The scripts run here, so they can call the helper functions below. Note: the path is relative to this component.
+						include "../installer/updates/#migration.file#";
+						/* 2026-10-13: write any entity changes the script made. The application sets
+						ormsettings.flushAtRequestEnd = false, so an entitySave() that updates an existing row (eg. 4.8's ShowInMenu on
+						the docs collections) is otherwise only kept in memory and lost at the end of the request; new rows are
+						inserted at once, which is why most scripts never noticed. */
+						ormFlush();
+						stampVersion(migration.version, "Galaxie Blog " & migration.version);
+						result.toVersion = migration.version;
+						addToLog("Finished the #migration.version# update.");
+					} catch (any cfcatch) {
+						result.success = false;
+						result.failedVersion = migration.version;
+						result.message = "The #migration.version# update failed and nothing after it was run: #cfcatch.message#";
+						if (len(cfcatch.detail)) {
+							result.message = result.message & " " & cfcatch.detail;
+						}
+						addToLog("FAILED: " & result.message);
+					}
+
+					if (not result.success) {
+						break;
+					}
+
+				}
+
+				// There may not have been a script for this version (ORM handles the schema by itself). If everything went well, the database is now at the version of the code.
+				if (result.success) {
+					if (val(result.toVersion) lt val(status.codeVersion)) {
+						stampVersion(status.codeVersion, application.blog.getVersionName());
+						result.toVersion = status.codeVersion;
+					}
+					result.message = "The database was updated to version #result.toVersion#.";
+					addToLog(result.message);
+				}
+
+			}
+
+		}
+
+		if (not ranUpdate) {
+			result.success = false;
+			result.message = "Another update is already running. Please try again in a minute.";
+		}
+
+		result.log = variables.runLog;
+
+		return result;
+
+	}
+
+	private void function stampVersion(
+		required string version,
+		required string versionName
+	) output="false" hint="Saves the version of the database." {
+
+		application.blog.updateBlogVersion(arguments.version, arguments.versionName);
+		application.dbBlogVersion = arguments.version;
+
+		// The cached Blog object no longer has the new version.
+		try {
+			entityReload(application.BlogDbObj);
+		} catch (any cfcatch) {}
+
+	}
+
+	//****************************************************************************************
+	//	Helpers for the update scripts in /installer/updates/
+	//*****************************************************************************************
+
+	public void function addToLog(
+		required string message
+	) output="false" hint="Adds a line to the log that is shown to the administrator when the update finishes." {
+
+		arrayAppend(variables.runLog, arguments.message);
+
+	}
+
+	public void function createTableIfMissing(
+		required string tableName,
+		required struct createSqlByFlavor hint="Keys are DatabaseOrmTypes.cfc flavor names (sqlServer, mySql, etc. - see its own aliases struct, which already folds mariaDB into mySql) - each value is the full CREATE TABLE statement for that flavor. A flavor with no entry here is skipped (logged, not thrown), same as DatabaseOrmTypes.cfc's own leave-alone behavior for a database it doesn't recognize."
+	) output="false" hint="Creates a table with raw SQL if it does not already exist. For a table that is managed directly with hand-written cfquery SQL rather than an ORM entity (see PageCollectionMemberLookup/PageCollectionDissolveNotice for the two that exist so far) - ORM's own dbcreate='update' only ever creates tables it knows about from a cfproperty-declared entity, so a raw-SQL table like this is otherwise never created for a fresh install or an existing install missing it. Safe to run more than once - does nothing if the table is already there." {
+
+		var alreadyExists = "";
+		var databaseOrmTypesObj = "";
+		var flavorName = "";
+		var createSql = "";
+
+		// The table names come from the update scripts, never from a user, but only plain names are allowed here as they go into the SQL below.
+		if (not reFind("^[A-Za-z][A-Za-z0-9_]*$", arguments.tableName)) {
+			addToLog("Skipped the table '#arguments.tableName#': not a valid table name.");
+			return;
+		}
+
+		// Does the table exist in the blog's own database? Selecting nothing from it succeeds if it does and errors if it does not. This used to look the name up in INFORMATION_SCHEMA.TABLES, but on MySQL and MariaDB that lists the tables of every database on the server, so when another Galaxie Blog database on the same server already had the table, it was never created for this blog (found in the 4.8 install test on Lucee and MariaDB, 2026-10-11).
+		alreadyExists = true;
+		try {
+			queryExecute("SELECT 1 FROM #arguments.tableName# WHERE 1 = 0", {}, { datasource: application.dsn });
+		} catch (database cfcatch) {
+			alreadyExists = false;
+		}
+		if (alreadyExists) {
+			addToLog("The #arguments.tableName# table already exists.");
+			return;
+		}
+
+		// Same root-vs-subfolder instantiation pattern Application.cfc's own applyDatabaseOrmTypes() uses.
+		if (len(application.baseProxyUrl) gt 0) {
+			databaseOrmTypesObj = createObject("component", application.baseComponentPath & ".models.DatabaseOrmTypes");
+		} else {
+			databaseOrmTypesObj = createObject("component", "models.DatabaseOrmTypes");
+		}
+		flavorName = databaseOrmTypesObj.getFlavorName(application.databaseType);
+
+		if (not len(flavorName) or not structKeyExists(arguments.createSqlByFlavor, flavorName)) {
+			addToLog("Could not create the #arguments.tableName# table - no CREATE TABLE statement is defined for this database (#application.databaseType#). Create it by hand; see the pagecollectionmemberlookup-missing-table-lucee memory for the SQL Server/MySQL versions.");
+			return;
+		}
+
+		/* No preserveSingleQuotes() needed - these CREATE TABLE statements have no single-quoted literals in
+		them (no DEFAULT values, no string columns with quoted defaults), so a plain variable reference is
+		correct. preserveSingleQuotes() was tried here first and rejected by ACF with "Complex constructs are not
+		supported with function preserveSingleQuotes" the moment its argument was a struct-key lookup rather than
+		a bare variable - moot now since it isn't needed at all, but worth remembering if this function ever needs
+		to accept a CREATE TABLE with a quoted default value in the future (assign the struct lookup to its own
+		local variable first, then pass that variable - not the lookup expression itself). */
+		createSql = arguments.createSqlByFlavor[flavorName];
+		try {
+			queryExecute(createSql, {}, { datasource: application.dsn });
+		} catch (database cfcatch) {
+			// Another request may have created the table between the check above and this statement (two requests finishing a new install at the same time, 2026-10-12). That is fine; anything else is a real error.
+			var createError = cfcatch;
+			try {
+				queryExecute("SELECT 1 FROM #arguments.tableName# WHERE 1 = 0", {}, { datasource: application.dsn });
+				addToLog("The #arguments.tableName# table was created by another request.");
+				return;
+			} catch (database cfcatch) {
+				throw(object=createError);
+			}
+		}
+		addToLog("Created the #arguments.tableName# table.");
+
+	}
+
+	public void function ensureRawSqlTables() output="false" hint="Creates the tables that are managed with raw SQL rather than an ORM entity (ORM's automatic table creation never sees them) if they are missing. Called by the 4.7 update script for existing blogs, and by Application.cfc when a brand new blog is installed - a new install starts at the current version, so it never runs the 4.7 script (found in the 4.8 install test, 2026-10-11: 'Invalid object name PageCollectionMemberLookup' when opening the first post). Safe to run more than once." {
+
+		createTableIfMissing("PageCollectionMemberLookup", {
+			"sqlServer": "CREATE TABLE PageCollectionMemberLookup (PageCollectionMemberLookupId INT NOT NULL IDENTITY(1,1) PRIMARY KEY, [Date] DATETIME2 NULL, PostRef INT NULL, PageCollectionRef INT NULL, SortOrder INT NULL)",
+			"mySql": "CREATE TABLE PageCollectionMemberLookup (PageCollectionMemberLookupId INT NOT NULL AUTO_INCREMENT PRIMARY KEY, Date DATETIME NULL, PostRef INT NULL, PageCollectionRef INT NULL, SortOrder INT NULL)"
+		});
+		createTableIfMissing("PageCollectionDissolveNotice", {
+			"sqlServer": "CREATE TABLE PageCollectionDissolveNotice (PageCollectionDissolveNoticeId INT NOT NULL IDENTITY(1,1) PRIMARY KEY, BlogRef INT NULL, Message NVARCHAR(500) NULL, Created DATETIME2 NULL, Dismissed BIT NOT NULL DEFAULT 0)",
+			"mySql": "CREATE TABLE PageCollectionDissolveNotice (PageCollectionDissolveNoticeId INT NOT NULL AUTO_INCREMENT PRIMARY KEY, BlogRef INT NULL, Message VARCHAR(500) NULL, Created DATETIME NULL, Dismissed TINYINT(1) NOT NULL DEFAULT 0)"
+		});
+
+	}
+
+	public void function ensureOrmTables(
+		required string tableNames hint="A list of the entities' table names, eg. 'WebForm,WebFormField,WebFormSubmission'."
+	) output="false" hint="Makes sure the tables of new ORM entities exist (added for Forms, 2026-10-13). ORM creates them by itself when the application restarts (dbcreate='update'), but only if the entity's long text columns were already set for this database (DatabaseOrmTypes.cfc) - otherwise, on MySQL and MariaDB, the table is silently not created. If any table is missing, this sets the column types, reloads ORM and checks again. A table that is still missing stops the update with a message, so running the update again retries it. Safe to run more than once." {
+
+		var tableName = "";
+		var missing = "";
+		var databaseType = "";
+
+		for (tableName in listToArray(arguments.tableNames)) {
+			if (not tableExists(tableName)) {
+				missing = listAppend(missing, tableName);
+			}
+		}
+		if (not len(missing)) {
+			addToLog("The #replace(arguments.tableNames, ',', ', ', 'all')# tables already exist.");
+			return;
+		}
+
+		addToLog("Missing: #replace(missing, ',', ', ', 'all')#. Setting the column types for this database and reloading ORM to create them.");
+		databaseType = getProfileString(variables.iniPath, "default", "databaseType");
+		if (len(databaseType)) {
+			createObject("component", replace(application.databaseUpdaterComponentPath, "DatabaseUpdater", "DatabaseOrmTypes")).apply(databaseType, variables.rootDirectory & "models/entities/");
+			// Application.cfc then knows the types are set for this database and does not apply them again.
+			application.ormTypesAppliedFor = databaseType & "|" & variables.rootDirectory;
+		}
+		ORMReload();
+
+		for (tableName in listToArray(missing)) {
+			if (not tableExists(tableName)) {
+				throw(message="The #tableName# table could not be created. Make sure every file of this version was uploaded (including the models/entities folder), restart the blog and run the update again.");
+			}
+			addToLog("Created the #tableName# table.");
+		}
+
+	}
+
+	public void function ensureColumns(
+		required string tableName,
+		required array columns hint="An array of { name, length } structs, eg. [ { name: 'HeroStyle', length: 20 } ]."
+	) output="false" hint="Adds text columns that a release added to an entity, if they are missing (5.0, 2026-10-19). ORM adds them by itself when the application starts with the new entity files, but until it does every page that reads them fails; this makes the update itself certain. Each column is added as a nullable VARCHAR of its length, as ORM makes them. Safe to run more than once." {
+
+		var column = "";
+		var flavorName = "";
+		var databaseOrmTypesObj = "";
+		var quote = "";
+		var alterSql = "";
+
+		if (not reFind("^[A-Za-z][A-Za-z0-9_]*$", arguments.tableName) or not tableExists(arguments.tableName)) {
+			addToLog("Skipped the columns of '#arguments.tableName#': there is no such table.");
+			return;
+		}
+		if (not len(application.databaseType ?: "")) {
+			application.databaseType = getProfileString(variables.iniPath, "default", "databaseType");
+		}
+		if (len(application.baseProxyUrl) gt 0) {
+			databaseOrmTypesObj = createObject("component", application.baseComponentPath & ".models.DatabaseOrmTypes");
+		} else {
+			databaseOrmTypesObj = createObject("component", "models.DatabaseOrmTypes");
+		}
+		flavorName = databaseOrmTypesObj.getFlavorName(application.databaseType);
+		// PostgreSQL keeps the mixed-case names ORM made only inside double quotes (globally_quoted_identifiers).
+		quote = flavorName eq "postgre" ? '"' : "";
+
+		for (column in arguments.columns) {
+			if (not reFind("^[A-Za-z][A-Za-z0-9_]*$", column.name) or not isNumeric(column.length)) {
+				addToLog("Skipped the column '#column.name#': not a valid column.");
+				continue;
+			}
+			if (columnExists(arguments.tableName, column.name, quote)) {
+				continue;
+			}
+			switch (flavorName) {
+				case "sqlServer": alterSql = "ALTER TABLE #arguments.tableName# ADD #column.name# VARCHAR(#int(column.length)#) NULL"; break;
+				case "mySql": alterSql = "ALTER TABLE #arguments.tableName# ADD COLUMN #column.name# VARCHAR(#int(column.length)#) NULL"; break;
+				case "postgre": alterSql = 'ALTER TABLE "#arguments.tableName#" ADD COLUMN "#column.name#" VARCHAR(#int(column.length)#) NULL'; break;
+				default:
+					addToLog("Could not add #arguments.tableName#.#column.name# on this database (#application.databaseType#); restarting the blog lets ORM add it.");
+					continue;
+			}
+			try {
+				queryExecute(alterSql, {}, { datasource: application.dsn });
+				addToLog("Added the column #arguments.tableName#.#column.name#.");
+			} catch (database cfcatch) {
+				// Another request (or ORM, on an application start) may have added it in the meantime.
+				if (not columnExists(arguments.tableName, column.name, quote)) {
+					rethrow;
+				}
+			}
+		}
+
+	}
+
+	public void function ensureLogIndexes() output="false" hint="The indexes the visitor log and its lookups need (2026-10-27). ORM creates these tables with primary keys only, so a blog's visitor tracking, ban checks, traffic cards and log clean-up read through whole tables, and got slower as the logs grew (gregoryalexander.com and galaxieblog.org, 10-23 to 10-27). Run by a new install and by the 5.0 update; adds only what is missing, never fails the caller." {
+		ensureIndexes([
+			{ name: "IX_IpAddress_IpAddress", table: "IpAddress", columns: [ { name: "IpAddress", prefix: 64 } ] },
+			{ name: "IX_HttpUserAgent_HttpUserAgent", table: "HttpUserAgent", columns: [ { name: "HttpUserAgent", prefix: 191 } ] },
+			{ name: "IX_HttpReferrer_HttpReferrer", table: "HttpReferrer", columns: [ { name: "HttpReferrer", prefix: 191 } ] },
+			{ name: "IX_AnonymousUser_IpAddressRef_HttpUserAgentRef", table: "AnonymousUser", columns: [ { name: "IpAddressRef" }, { name: "HttpUserAgentRef" } ] },
+			{ name: "IX_AnonymousUser_Date", table: "AnonymousUser", columns: [ { name: "Date" } ] },
+			{ name: "IX_VisitorLog_AnonymousUserRef", table: "VisitorLog", columns: [ { name: "AnonymousUserRef" } ] },
+			{ name: "IX_VisitorLog_Date", table: "VisitorLog", columns: [ { name: "Date" } ] },
+			{ name: "IX_VisitorLog_HttpReferrerRef", table: "VisitorLog", columns: [ { name: "HttpReferrerRef" } ] },
+			{ name: "IX_VisitorLog_PostRef_Date", table: "VisitorLog", columns: [ { name: "PostRef" }, { name: "Date" } ] },
+			{ name: "IX_PostRead_AnonymousUserRef", table: "PostRead", columns: [ { name: "AnonymousUserRef" } ] },
+			{ name: "IX_PostRead_Date_PostRef", table: "PostRead", columns: [ { name: "Date" }, { name: "PostRef" } ] },
+			{ name: "IX_AdminLog_AnonymousUserRef", table: "AdminLog", columns: [ { name: "AnonymousUserRef" } ] },
+			{ name: "IX_ErrorLog_AnonymousUserRef", table: "ErrorLog", columns: [ { name: "AnonymousUserRef" } ] },
+			{ name: "IX_PostRating_AnonymousUserRef", table: "PostRating", columns: [ { name: "AnonymousUserRef" } ] },
+			{ name: "IX_Subscriber_AnonymousUserRef", table: "Subscriber", columns: [ { name: "AnonymousUserRef" } ] },
+			{ name: "IX_SearchQuery_AnonymousUserRef", table: "SearchQuery", columns: [ { name: "AnonymousUserRef" } ] }
+		]);
+	}
+
+	public numeric function ensureContentIndexes() output="false" hint="The indexes the posts, comments, scenes, forms, bookings, shop and members tables need (2026-11-04, owner). SQL Server and PostgreSQL don't index the columns that point to another table (the ...Ref columns), and the ORM doesn't either, so every post list joined its categories, tags and pictures by reading whole tables; the tables Galaxie makes itself had no indexes on any database. MySQL and MariaDB already index the ORM's links, so there only the missing ones are added. Run by a new install and, once, on an application start (Application.cfc); returns how many were left for tables that don't exist yet, so it runs again until they are done. Adds only what is missing, never fails the caller." {
+		return ensureIndexes([
+			{ name: "IX_PostCategoryLookup_PostRef", table: "PostCategoryLookup", columns: [ { name: "PostRef" } ] },
+			{ name: "IX_PostCategoryLookup_CategoryRef", table: "PostCategoryLookup", columns: [ { name: "CategoryRef" } ] },
+			{ name: "IX_PostTagLookup_PostRef", table: "PostTagLookup", columns: [ { name: "PostRef" } ] },
+			{ name: "IX_PostTagLookup_TagRef", table: "PostTagLookup", columns: [ { name: "TagRef" } ] },
+			{ name: "IX_PostMedia_PostRef", table: "PostMedia", columns: [ { name: "PostRef" } ] },
+			{ name: "IX_PostMedia_MediaRef", table: "PostMedia", columns: [ { name: "MediaRef" } ] },
+			{ name: "IX_RelatedPost_PostRef", table: "RelatedPost", columns: [ { name: "PostRef" } ] },
+			{ name: "IX_RelatedPost_RelatedPostRef", table: "RelatedPost", columns: [ { name: "RelatedPostRef" } ] },
+			{ name: "IX_PostRssFeed_PostRef", table: "PostRssFeed", columns: [ { name: "PostRef" } ] },
+			{ name: "IX_PostSubscriber_PostRef", table: "PostSubscriber", columns: [ { name: "PostRef" } ] },
+			{ name: "IX_PostSubscriber_SubscriberRef", table: "PostSubscriber", columns: [ { name: "SubscriberRef" } ] },
+			{ name: "IX_Comment_PostRef", table: "Comment", columns: [ { name: "PostRef" } ] },
+			{ name: "IX_CommentMedia_CommentRef", table: "CommentMedia", columns: [ { name: "CommentRef" } ] },
+			{ name: "IX_CommentRead_CommentRef", table: "CommentRead", columns: [ { name: "CommentRef" } ] },
+			{ name: "IX_CommentRead_UserRef", table: "CommentRead", columns: [ { name: "UserRef" } ] },
+			{ name: "IX_Notification_PostRef", table: "Notification", columns: [ { name: "PostRef" } ] },
+			{ name: "IX_BlogEventSetting_PostRef_SettingName", table: "BlogEventSetting", columns: [ { name: "PostRef" }, { name: "SettingName" } ] },
+			{ name: "IX_SceneSection_SceneRef", table: "SceneSection", columns: [ { name: "SceneRef" } ] },
+			{ name: "IX_SceneLayer_SceneSectionRef", table: "SceneLayer", columns: [ { name: "SceneSectionRef" } ] },
+			{ name: "IX_PageCollectionMemberLookup_PageCollectionRef", table: "PageCollectionMemberLookup", columns: [ { name: "PageCollectionRef" } ] },
+			{ name: "IX_PageCollectionMemberLookup_PostRef", table: "PageCollectionMemberLookup", columns: [ { name: "PostRef" } ] },
+			{ name: "IX_LocationOptionLookup_PostRef", table: "LocationOptionLookup", columns: [ { name: "PostRef" } ] },
+			{ name: "IX_AdminNote_Kind_ItemId", table: "AdminNote", columns: [ { name: "Kind" }, { name: "ItemId" } ] },
+			{ name: "IX_WebFormField_WebFormRef", table: "WebFormField", columns: [ { name: "WebFormRef" } ] },
+			{ name: "IX_WebFormSubmission_WebFormRef", table: "WebFormSubmission", columns: [ { name: "WebFormRef" } ] },
+			{ name: "IX_WebFormSubmission_ManageToken", table: "WebFormSubmission", columns: [ { name: "ManageToken" } ] },
+			{ name: "IX_Booking_BookingTypeRef", table: "Booking", columns: [ { name: "BookingTypeRef" } ] },
+			{ name: "IX_Booking_ManageToken", table: "Booking", columns: [ { name: "ManageToken" } ] },
+			{ name: "IX_AvailabilityRule_BookingTypeRef", table: "AvailabilityRule", columns: [ { name: "BookingTypeRef" } ] },
+			{ name: "IX_AvailabilityException_BookingTypeRef", table: "AvailabilityException", columns: [ { name: "BookingTypeRef" } ] },
+			{ name: "IX_ShopOrder_OrderToken", table: "ShopOrder", columns: [ { name: "OrderToken" } ] },
+			{ name: "IX_ShopOrderItem_ShopOrderRef", table: "ShopOrderItem", columns: [ { name: "ShopOrderRef" } ] },
+			{ name: "IX_ShopOrderItem_DownloadToken", table: "ShopOrderItem", columns: [ { name: "DownloadToken" } ] },
+			{ name: "IX_Payment_ProviderSessionId", table: "Payment", columns: [ { name: "ProviderSessionId", prefix: 191 } ] },
+			{ name: "IX_MemberLoginToken_TokenHash", table: "MemberLoginToken", columns: [ { name: "TokenHash" } ] },
+			{ name: "IX_MemberRememberToken_TokenHash", table: "MemberRememberToken", columns: [ { name: "TokenHash" } ] }
+		]);
+	}
+
+	public numeric function ensureIndexes(
+		required array indexes
+	) output="false" hint="Returns how many of the indexes were left for later because their table doesn't exist yet (2026-11-04). Adds indexes that are missing (2026-10-27). Each is an { name, table, columns: [ { name, prefix (optional: how many characters of a text column MySQL/MariaDB index) } ] }. Skipped when the table or a column is missing, or when the table already has an index that starts with the same column (whatever its name: one made by hand, or the one MySQL makes for a foreign key). Errors are logged, never thrown." {
+		var ix = "";
+		var col = "";
+		var flavorName = "";
+		var databaseOrmTypesObj = "";
+		var found = "";
+		var colList = "";
+		var createSql = "";
+		var valid = true;
+		var tablesMissing = 0;
+		try {
+			if (not len(application.databaseType ?: "")) {
+				application.databaseType = getProfileString(variables.iniPath, "default", "databaseType");
+			}
+			if (len(application.baseProxyUrl ?: "") gt 0) {
+				databaseOrmTypesObj = createObject("component", application.baseComponentPath & ".models.DatabaseOrmTypes");
+			} else {
+				databaseOrmTypesObj = createObject("component", "models.DatabaseOrmTypes");
+			}
+			flavorName = databaseOrmTypesObj.getFlavorName(application.databaseType);
+		} catch (any cfcatch) {
+			addToLog("Indexes skipped: the database type could not be read (#cfcatch.message#).");
+			return 0;
+		}
+		for (ix in arguments.indexes) {
+			try {
+				valid = reFind("^[A-Za-z][A-Za-z0-9_]*$", ix.name) and tableExists(ix.table);
+				// Some tables are only made the first time their feature is used (Admin notes, the shop...): count them, so the caller can try again later.
+				if (not valid and reFind("^[A-Za-z][A-Za-z0-9_]*$", ix.name)) { tablesMissing++; }
+				if (valid) {
+					for (col in ix.columns) {
+						if (not reFind("^[A-Za-z][A-Za-z0-9_]*$", col.name) or not columnExists(ix.table, col.name, flavorName eq "postgre" ? '"' : "")) { valid = false; }
+					}
+				}
+				if (not valid) {
+					continue;
+				}
+				// Already indexed on this column?
+				switch (flavorName) {
+					case "sqlServer":
+						found = queryExecute("
+							SELECT COUNT(*) AS n FROM sys.index_columns ic JOIN sys.columns c ON c.object_id = ic.object_id AND c.column_id = ic.column_id
+							WHERE ic.object_id = OBJECT_ID(:tableName) AND ic.key_ordinal = 1
+							AND c.name = :columnName
+						", { tableName: { value: ix.table, cfsqltype: "cf_sql_varchar" }, columnName: { value: ix.columns[1].name, cfsqltype: "cf_sql_varchar" } }, { datasource: application.dsn });
+						break;
+					case "mySql":
+						found = queryExecute("
+							SELECT COUNT(*) AS n FROM information_schema.STATISTICS
+							WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = :tableName
+							AND COLUMN_NAME = :columnName AND SEQ_IN_INDEX = 1
+						", { tableName: { value: ix.table, cfsqltype: "cf_sql_varchar" }, columnName: { value: ix.columns[1].name, cfsqltype: "cf_sql_varchar" } }, { datasource: application.dsn });
+						break;
+					case "postgre":
+						found = queryExecute("
+							SELECT COUNT(*) AS n FROM pg_indexes WHERE indexname IN (:lowerName, :indexName)
+						", { lowerName: { value: lCase(ix.name), cfsqltype: "cf_sql_varchar" }, indexName: { value: ix.name, cfsqltype: "cf_sql_varchar" } }, { datasource: application.dsn });
+						break;
+					default:
+						addToLog("Index #ix.name# not added: no index statement for this database (#application.databaseType#).");
+						continue;
+				}
+				if (val(found.n) gt 0) {
+					continue;
+				}
+				colList = "";
+				for (col in ix.columns) {
+					switch (flavorName) {
+						case "sqlServer": colList = listAppend(colList, "[#col.name#]"); break;
+						case "mySql":
+							// A prefix only on a text column longer than it (MySQL refuses a prefix as long as the column, eg. IpAddress).
+							if (structKeyExists(col, "prefix")) {
+								found = queryExecute("
+									SELECT CHARACTER_MAXIMUM_LENGTH AS len FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE()
+									AND TABLE_NAME = :tableName AND COLUMN_NAME = :columnName
+								", { tableName: { value: ix.table, cfsqltype: "cf_sql_varchar" }, columnName: { value: col.name, cfsqltype: "cf_sql_varchar" } }, { datasource: application.dsn });
+							}
+							colList = listAppend(colList, "`#col.name#`" & (structKeyExists(col, "prefix") and (not isNumeric(found.len) or found.len gt col.prefix) ? "(#int(col.prefix)#)" : ""));
+							break;
+						case "postgre": colList = listAppend(colList, '"#col.name#"'); break;
+					}
+				}
+				switch (flavorName) {
+					case "sqlServer": createSql = "CREATE NONCLUSTERED INDEX [#ix.name#] ON [#ix.table#] (#colList#)"; break;
+					case "mySql": createSql = "CREATE INDEX `#ix.name#` ON `#ix.table#` (#colList#)"; break;
+					case "postgre": createSql = 'CREATE INDEX IF NOT EXISTS "#ix.name#" ON "#ix.table#" (#colList#)'; break;
+				}
+				queryExecute(createSql, {}, { datasource: application.dsn });
+				addToLog("Added the index #ix.name#.");
+			} catch (any cfcatch) {
+				addToLog("Index #ix.name# not added: #cfcatch.message#");
+			}
+		}
+		return tablesMissing;
+	}
+
+	private boolean function columnExists(
+		required string tableName,
+		required string columnName,
+		string quote=""
+	) output="false" hint="Whether a column exists: selecting it from no rows succeeds if it does." {
+		try {
+			queryExecute("SELECT #arguments.quote##arguments.columnName##arguments.quote# FROM #arguments.quote##arguments.tableName##arguments.quote# WHERE 1 = 0", {}, { datasource: application.dsn });
+			return true;
+		} catch (database cfcatch) {
+			return false;
+		}
+	}
+
+	private boolean function tableExists(
+		required string tableName
+	) output="false" hint="Whether a table exists in the blog's own database: selecting nothing from it succeeds if it does. (INFORMATION_SCHEMA is not used, as on MySQL and MariaDB it lists the tables of every database on the server - see createTableIfMissing.)" {
+
+		if (not reFind("^[A-Za-z][A-Za-z0-9_]*$", arguments.tableName)) {
+			return false;
+		}
+		try {
+			queryExecute("SELECT 1 FROM #arguments.tableName# WHERE 1 = 0", {}, { datasource: application.dsn });
+			return true;
+		} catch (database cfcatch) {
+			return false;
+		}
+
+	}
+
+	public void function seedTables(
+		required string tables hint="A list of tables. Any table that application.blog.updateDb() handles, ie Font, Theme, MapProvider or MapType.",
+		boolean updateRecords="false"
+	) output="false" hint="Adds the reference data that is in the /installer/dataFiles/ folder to the database. By default this only adds the records that are missing and leaves existing records (and any changes that the user made to them) alone. Only pass updateRecords as true for tables that the user can't change." {
+
+		var table = "";
+
+		for (table in listToArray(arguments.tables)) {
+			application.blog.updateDb(tablesToPopulate=table, updateRecords=arguments.updateRecords);
+			addToLog("Checked the #table# table for missing records.");
+		}
+
+	}
+
+	public void function removeFiles(
+		required array paths
+	) output="false" hint="Removes files and folders that a release no longer uses. The paths are relative to the blog's root directory. Nothing outside of the blog's directory can be removed. A file that can't be removed (ie no permission) is reported in the log, it does not stop the update." {
+
+		var relativePath = "";
+		var fullPath = "";
+		var canonicalRoot = createObject("java", "java.io.File").init(variables.rootDirectory).getCanonicalPath();
+		var canonicalPath = "";
+		var isSafePath = false;
+		var protectedPath = "";
+		// Files that must never be removed, not even with the folder they are in (2026-11-22: the old org/camden/blog
+		// folder still holds an older blog's settings file, and its Application.cfm keeps that file from being opened on the web).
+		var protectedPaths = "Application.cfc,index.cfm,config/galaxie.ini.cfm,org/camden/blog/blog.ini.cfm,org/camden/blog/Application.cfm";
+
+		for (relativePath in arguments.paths) {
+
+			relativePath = replace(trim(relativePath), "\", "/", "all");
+			fullPath = variables.rootDirectory & relativePath;
+
+			// Only look at the path on disk after the simple checks pass, and treat a path that the operating system rejects as unsafe.
+			isSafePath = len(relativePath)
+					and left(relativePath, 1) neq "/"
+					and not find("..", relativePath)
+					and not find(":", relativePath)
+					and not listFindNoCase(protectedPaths, relativePath);
+			// A folder that holds a protected file can't be removed either.
+			for (protectedPath in listToArray(protectedPaths)) {
+				if (left(protectedPath, len(reReplace(relativePath, "/$", "")) + 1) eq reReplace(relativePath, "/$", "") & "/") {
+					isSafePath = false;
+				}
+			}
+			if (isSafePath) {
+				try {
+					canonicalPath = createObject("java", "java.io.File").init(fullPath).getCanonicalPath();
+					isSafePath = compareNoCase(left(canonicalPath, len(canonicalRoot)), canonicalRoot) eq 0;
+				} catch (any cfcatch) {
+					isSafePath = false;
+				}
+			}
+
+			if (not isSafePath) {
+				addToLog("Skipped '#relativePath#', it is not a path that can be removed.");
+			} else if (fileExists(fullPath)) {
+				try {
+					cffile(action="delete", file=fullPath);
+					addToLog("Removed the file #relativePath#.");
+				} catch (any cfcatch) {
+					addToLog("Could not remove the file #relativePath# (#cfcatch.message#). It is no longer used, you can delete it yourself.");
+				}
+			} else if (directoryExists(fullPath)) {
+				try {
+					cfdirectory(action="delete", directory=fullPath, recurse=true);
+					addToLog("Removed the folder #relativePath#.");
+				} catch (any cfcatch) {
+					addToLog("Could not remove the folder #relativePath# (#cfcatch.message#). It is no longer used, you can delete it yourself.");
+				}
+			} else {
+				addToLog("#relativePath# was already removed.");
+			}
+
+		}
+
+	}
+
+	public void function addMissingIniKeys(
+		required struct keys hint="The key names and the default values."
+	) output="false" hint="Adds keys to the settings file (config/galaxie.ini.cfm) if they are not in it yet. Existing values are never changed." {
+
+		var iniText = "";
+		var keyName = "";
+
+		cffile(action="read", file=variables.iniPath, variable="iniText", charset="utf-8");
+
+		for (keyName in arguments.keys) {
+			if (not reFindNoCase("(^|[\r\n])\s*#keyName#\s*=", iniText)) {
+				setProfileString(variables.iniPath, "default", keyName, arguments.keys[keyName]);
+				addToLog("Added #keyName# to the ini file.");
+			}
+		}
+
+	}
+
+}

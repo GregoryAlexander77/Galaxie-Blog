@@ -11,7 +11,7 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 	broke the admin, because the sign-in cookie is named after the application and may only hold letters, numbers and _): when it
 	changes, every blog starts a
 	fresh application after updating, with a fresh ORM mapping of the database tables. Change it to the release date whenever a
-	version adds or changes an ORM entity (a table or column under common/cfc/db/galaxieDb), or the uploaded site can error until
+	version adds or changes an ORM entity (a table or column under models/entities), or the uploaded site can error until
 	the server restarts: the running application keeps the old mapping, and reloading it from the admin (TestUtility.cfc
 	reloadOrm) needs a sign-in that may already be failing. Never set it back to an older date: that brings back the old
 	application if the server still holds it. Changing it signs everyone out once. */
@@ -103,7 +103,7 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 			// Seven of the entities (Post, Comment, etc.) have long text columns, which each database vendor declares differently (varchar(max), longtext, clob...). Set them to the type of the database that was chosen when the blog was installed. This must happen before ORM reads the entities.
 			applyDatabaseOrmTypes();
 			// Set a pointer to the cfc directory. This is a file system path (not built from the blog's URL) so the blog can be installed in the root or in any folder.
-			this.ormSettings.cfclocation = this.rootDirectoryPath & "common/cfc/db/galaxieDb/";
+			this.ormSettings.cfclocation = this.rootDirectoryPath & "models/entities/";
 			// Note: without this argument, you will have a 'Session is closed!' error everytime you hit a function that processes a database transaction simultaneously. Use a transaction tag to commit the data instead.
 			this.ormsettings.flushAtRequestEnd = false;
 			// Unfortunately, on occasion, there are database deadlocks. I want to set a quick timeout in order to convserve server resources.
@@ -330,7 +330,7 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 	}
 
 	// Old addresses (2026-11-17, owner: importing from WordPress and other blogs). An imported post keeps its address from the old
-	// blog in the PostOldUrl table (common/cfc/BlogPackage.cfc saveOldUrls); a visit to that address gets a 301 to the post's address
+	// blog in the PostOldUrl table (models/BlogPackage.cfc saveOldUrls); a visit to that address gets a 301 to the post's address
 	// here, so old links and search results keep working. The addresses are read once into application.galaxieOldUrls (an import
 	// clears it); a blog that never imported any has an empty list and nothing more is done. Only GET and HEAD, never the admin.
 	private void function intranetGate() output="false"
@@ -343,12 +343,12 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 			if (not structKeyExists(application, "signIn") or application.signIn.getSetting("windowsIntranet", "0") neq "1") {
 				return;
 			}
-			if (not createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".common.cfc.WindowsSignIn" : "common.cfc.WindowsSignIn").init(application.signIn).isIntranet()) {
+			if (not createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".models.WindowsSignIn" : "models.WindowsSignIn").init(application.signIn).isIntranet()) {
 				return;
 			}
 			path = cgi.script_name;
 			if (len(base) and left(path, len(base)) eq base) { path = mid(path, len(base) + 1, len(path)); }
-			for (open in listToArray("/admin/,/signin/,/common/services/,/common/cfc/,/installer/")) {
+			for (open in listToArray("/admin/,/signin/,/api/,/tools/,/common/services/,/installer/")) {
 				if (left(path, len(open)) eq open) { return; }
 			}
 			if (structKeyExists(session, "loggedIn") and isBoolean(session.loggedIn) and session.loggedIn) { return; }
@@ -395,7 +395,7 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 		}
 		if (findNoCase("/admin/", requestUri)) { return; }
 		if (not structKeyExists(application, "galaxiePackageHelper")) {
-			application.galaxiePackageHelper = createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".common.cfc.BlogPackage" : "common.cfc.BlogPackage").init();
+			application.galaxiePackageHelper = createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".models.BlogPackage" : "models.BlogPackage").init();
 		}
 		key = application.galaxiePackageHelper.normalizeOldPath(requestUri);
 		if (not len(key) or not structKeyExists(application.galaxieOldUrls, key)) { return; }
@@ -738,165 +738,164 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 		//****************************************************************************************
 
 		// Pointer to Galaxie.cfc, the blog's main component (2026-11-22: it was org/camden/blog/blog.cfc, from Raymond Camden's BlogCFC).
-		application.blogCfcUrl = getBaseUrl() & '/common/cfc/Galaxie.cfc';
+		application.blogCfcUrl = getBaseUrl() & '/models/Galaxie.cfc';
 		if (len(application.baseProxyUrl) gt 0) {
-			application.blogComponentPath = application.baseComponentPath & ".common.cfc.Galaxie";
+			application.blogComponentPath = application.baseComponentPath & ".models.Galaxie";
 		} else {
-			application.blogComponentPath = "common.cfc.Galaxie";
+			application.blogComponentPath = "models.Galaxie";
 		}
 
 		// Proxy controller
 		// Append the base URL with the proxyController. if there is a base url. If the site is installed in the root directory, we don't  want to append a dot to the proxyControllerComponentPath.
 		// Set the URL to the new proxy controller. The ProxyController is used to pass data to the blog.cfc and is extensively used in Ajax operations.
-		application.proxyControllerUrl = getBaseUrl() & '/common/cfc/ProxyController.cfc';
+		application.proxyControllerUrl = getBaseUrl() & '/api/ProxyController.cfc';
 		if (len(application.baseProxyUrl) gt 0) {
-			application.proxyControllerComponentPath = application.baseComponentPath & ".common.cfc.ProxyController";
+			application.proxyControllerComponentPath = application.baseComponentPath & ".api.ProxyController";
 		} else {
-			application.proxyControllerComponentPath = "common.cfc.ProxyController";
+			application.proxyControllerComponentPath = "api.ProxyController";
 		}
 
 		// Pointer to the cfJson object. Used to read and prepare json data for our HTML5 widgets
 		if (len(application.baseProxyUrl) gt 0) {
-			application.cfJsonComponentPath = application.baseComponentPath & ".common.cfc.cfJson";
+			application.cfJsonComponentPath = application.baseComponentPath & ".models.cfJson";
 		} else {
-			application.cfJsonComponentPath = "common.cfc.cfJson";
+			application.cfJsonComponentPath = "models.cfJson";
 		}
 
 		// Pointer to the common UDF.
 		if (len(application.baseProxyUrl) gt 0) {
-			application.udfComponentPath = application.baseComponentPath & ".common.cfc.Udf";
+			application.udfComponentPath = application.baseComponentPath & ".models.Udf";
 		} else {
-			application.udfComponentPath = "common.cfc.Udf";
+			application.udfComponentPath = "models.Udf";
 		}
 
 		// Perform the same logic for the Image component which is used to perform actions on images. However, we will not instantiate it and will only use this as needed.
 		if (len(application.baseProxyUrl) gt 0) {
-			application.imageComponentPath = application.baseComponentPath & ".common.cfc.Image";
+			application.imageComponentPath = application.baseComponentPath & ".models.Image";
 		} else {
-			application.imageComponentPath = "common.cfc.Image";
+			application.imageComponentPath = "models.Image";
 		}
 
 		// The default content object is used to suggest the initial HTML when the user is manually changing the design of the page, such as the composite header.
 		if (len(application.baseProxyUrl) gt 0) {
-			application.defaultContentObjPath = application.baseComponentPath & ".common.cfc.DefaultContent";
+			application.defaultContentObjPath = application.baseComponentPath & ".models.DefaultContent";
 		} else {
-			application.defaultContentObjPath = "common.cfc.DefaultContent";
+			application.defaultContentObjPath = "models.DefaultContent";
 		}
 
 		// The Utils component is used to send out mail and other utility functions.
 		if (len(application.baseProxyUrl) gt 0) {
-			application.utilsComponentPath = application.baseComponentPath & ".common.cfc.Utils";
+			application.utilsComponentPath = application.baseComponentPath & ".models.Utils";
 		} else {
-			application.utilsComponentPath = "common.cfc.Utils";
+			application.utilsComponentPath = "models.Utils";
 		}
 
 		// The StringUtils component is used to peform string formatting, such as an enhanced trim funtion.
 		if (len(application.baseProxyUrl) gt 0) {
-			application.stringUtilsComponentPath = application.baseComponentPath & ".common.cfc.StringUtils";
+			application.stringUtilsComponentPath = application.baseComponentPath & ".models.StringUtils";
 		} else {
-			application.stringUtilsComponentPath = "common.cfc.StringUtils";
+			application.stringUtilsComponentPath = "models.StringUtils";
 		}
 
 		// Our HTML Utils component is used to create alternating rows in tables
 		if (len(application.baseProxyUrl) gt 0) {
-			application.htmlUtilsComponentPath = application.baseComponentPath & ".common.cfc.HtmlUtils";
+			application.htmlUtilsComponentPath = application.baseComponentPath & ".models.HtmlUtils";
 		} else {
-			application.htmlUtilsComponentPath = "common.cfc.HtmlUtils";
+			application.htmlUtilsComponentPath = "models.HtmlUtils";
 		}
 
 		// The Render.cfc is used to render client side stuff from the database, such as creating the full image path with the proper classes
 		if (len(application.baseProxyUrl) gt 0) {
-			application.rendererComponentPath = application.baseComponentPath & ".common.cfc.Renderer";
+			application.rendererComponentPath = application.baseComponentPath & ".models.Renderer";
 		} else {
-			application.rendererComponentPath = "common.cfc.Renderer";
+			application.rendererComponentPath = "models.Renderer";
 		}
 
 		// The Moment.cfc is used for dates and sets the blogNow value
 		if (len(application.baseProxyUrl) gt 0) {
-			application.momentComponentPath = application.baseComponentPath & ".common.cfc.Moment";
+			application.momentComponentPath = application.baseComponentPath & ".models.Moment";
 		} else {
-			application.momentComponentPath = "common.cfc.Moment";
+			application.momentComponentPath = "models.Moment";
 		}
 
 		// TimeZone.cfc gets and converts date time stamps based upon the time zone. This is used to convert the date stamps if the server resides in a different time zone than the author.
 		if (len(application.baseProxyUrl) gt 0) {
-			application.timeZoneComponentPath = application.baseComponentPath & ".common.cfc.TimeZone";
+			application.timeZoneComponentPath = application.baseComponentPath & ".models.TimeZone";
 		} else {
-			application.timeZoneComponentPath = "common.cfc.TimeZone";
+			application.timeZoneComponentPath = "models.TimeZone";
 		}
 
 		// JSoup is used to parse and glean data.
 		if (len(application.baseProxyUrl) gt 0) {
-			application.jsoupComponentPath = application.baseComponentPath & ".common.cfc.JSoup";
+			application.jsoupComponentPath = application.baseComponentPath & ".models.JSoup";
 		} else {
-			application.jsoupComponentPath = "common.cfc.JSoup";
+			application.jsoupComponentPath = "models.JSoup";
 		}
 
 		// Brings the database up to date after uploading a new version. Run from the administrative site.
 		if (len(application.baseProxyUrl) gt 0) {
-			application.databaseUpdaterComponentPath = application.baseComponentPath & ".common.cfc.DatabaseUpdater";
+			application.databaseUpdaterComponentPath = application.baseComponentPath & ".models.DatabaseUpdater";
 		} else {
-			application.databaseUpdaterComponentPath = "common.cfc.DatabaseUpdater";
+			application.databaseUpdaterComponentPath = "models.DatabaseUpdater";
 		}
 
 		/* Reusable dev/test diagnostics and one-off data-repair tools (theme image checks, RSS import, etc.) - see TestUtility.cfc's own header comment. Every method requires a logged-in admin with EditServerSetting.
-		Moved to common/cfc/ on 2026-09-25 (was common/utilities/ while the file was brand new and being edited every few minutes, since that folder is a whole-folder junction between CF2025/Lucee needing zero manual sync;
-		common/cfc/ is a real, separate folder per engine, so any future edit here needs a manual copy to Lucee's and D: master's copies - see reminder-move-testutility-to-common-cfc memory). */
+		It lived in common/cfc from 2026-09-25 (before that common/utilities) and moved to tools/ on 2026-11-22 with the folder layout change. */
 		if (len(application.baseProxyUrl) gt 0) {
-			application.testUtilityComponentPath = application.baseComponentPath & ".common.cfc.TestUtility";
+			application.testUtilityComponentPath = application.baseComponentPath & ".tools.TestUtility";
 		} else {
-			application.testUtilityComponentPath = "common.cfc.TestUtility";
+			application.testUtilityComponentPath = "tools.TestUtility";
 		}
 
 		// Forms the blog owner builds and places in posts (2026-10-13) - see WebForms.cfc.
 		if (len(application.baseProxyUrl) gt 0) {
-			application.webFormsComponentPath = application.baseComponentPath & ".common.cfc.WebForms";
+			application.webFormsComponentPath = application.baseComponentPath & ".models.WebForms";
 		} else {
-			application.webFormsComponentPath = "common.cfc.WebForms";
+			application.webFormsComponentPath = "models.WebForms";
 		}
 
 		// Where bookings (and later events) happen: in person, online or by phone (2026-10-14) - see Locations.cfc.
 		if (len(application.baseProxyUrl) gt 0) {
-			application.locationsComponentPath = application.baseComponentPath & ".common.cfc.Locations";
+			application.locationsComponentPath = application.baseComponentPath & ".models.Locations";
 		} else {
-			application.locationsComponentPath = "common.cfc.Locations";
+			application.locationsComponentPath = "models.Locations";
 		}
 
 		// Appointments visitors book: booking types, the owner's hours and the bookings (2026-10-14) - see Bookings.cfc.
 		if (len(application.baseProxyUrl) gt 0) {
-			application.bookingsComponentPath = application.baseComponentPath & ".common.cfc.Bookings";
+			application.bookingsComponentPath = application.baseComponentPath & ".models.Bookings";
 		} else {
-			application.bookingsComponentPath = "common.cfc.Bookings";
+			application.bookingsComponentPath = "models.Bookings";
 		}
 
 		// The blog's payment settings and money formatting: currency, tax, Stripe keys (2026-10-14) - see Payments.cfc.
 		if (len(application.baseProxyUrl) gt 0) {
-			application.paymentsComponentPath = application.baseComponentPath & ".common.cfc.Payments";
+			application.paymentsComponentPath = application.baseComponentPath & ".models.Payments";
 		} else {
-			application.paymentsComponentPath = "common.cfc.Payments";
+			application.paymentsComponentPath = "models.Payments";
 		}
 		// Member accounts: visitors sign in with an emailed link, no passwords (2026-10-15) - see Members.cfc.
 		if (len(application.baseProxyUrl) gt 0) {
-			application.membersComponentPath = application.baseComponentPath & ".common.cfc.Members";
+			application.membersComponentPath = application.baseComponentPath & ".models.Members";
 		} else {
-			application.membersComponentPath = "common.cfc.Members";
+			application.membersComponentPath = "models.Members";
 		}
 		// Starting a signed-in administrative session, for every way of signing in (2026-11-13) - see SignIn.cfc.
 		if (len(application.baseProxyUrl) gt 0) {
-			application.signInComponentPath = application.baseComponentPath & ".common.cfc.SignIn";
+			application.signInComponentPath = application.baseComponentPath & ".models.SignIn";
 		} else {
-			application.signInComponentPath = "common.cfc.SignIn";
+			application.signInComponentPath = "models.SignIn";
 		}
 		// Events: a post with event details, its card, calendar links and RSVP (2026-10-15) - see Events.cfc.
 		if (len(application.baseProxyUrl) gt 0) {
-			application.eventsComponentPath = application.baseComponentPath & ".common.cfc.Events";
+			application.eventsComponentPath = application.baseComponentPath & ".models.Events";
 		} else {
-			application.eventsComponentPath = "common.cfc.Events";
+			application.eventsComponentPath = "models.Events";
 		}
 		if (len(application.baseProxyUrl) gt 0) {
-			application.shopComponentPath = application.baseComponentPath & ".common.cfc.Shop";
+			application.shopComponentPath = application.baseComponentPath & ".models.Shop";
 		} else {
-			application.shopComponentPath = "common.cfc.Shop";
+			application.shopComponentPath = "models.Shop";
 		}
 
 		if (variables.debug) {
@@ -958,7 +957,7 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 		application.payments = createObject("component", application.paymentsComponentPath).init();
 		application.members = createObject("component", application.membersComponentPath).init();
 		// Member groups (2026-11-19, members-only step 3): who may read a post limited to groups.
-		application.memberGroups = createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".common.cfc.MemberGroups" : "common.cfc.MemberGroups").init();
+		application.memberGroups = createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".models.MemberGroups" : "models.MemberGroups").init();
 		// Who can read a post (2026-11-19, members-only step 1): ORM adds Post.ReadAccess when it starts with the new entity, but getPost
 		// selects it at once, so make sure it is there. Adds it only when missing.
 		try {
@@ -1098,7 +1097,7 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 
 		// The user can turn off the caching features in order to debug stuff
 		application.disableCache = application.BlogOptionDbObj.getDisableCache();
-		// When true, the html of the page is minimized before it is sent to the browser (comments and unneeded white space are removed from the html, JavaScript and CSS, see /common/cfc/HtmlMinifier.cfc and /includes/templates/core/pageOutput.cfm).
+		// When true, the html of the page is minimized before it is sent to the browser (comments and unneeded white space are removed from the html, JavaScript and CSS, see /models/HtmlMinifier.cfc and /includes/templates/core/pageOutput.cfm).
 		application.minimizeCode = application.BlogOptionDbObj.getMinimizeCode();
 
 		// Common cache settings
@@ -1322,7 +1321,7 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 	private any function getSignIn() output="false"
 			hint="application.signIn (SignIn.cfc, 2026-11-13). Made here when the files were uploaded without a reinit, so the application started before SignIn.cfc existed and signing in or out still works." {
 		if (not structKeyExists(application, "signIn")) {
-			application.signIn = createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".common.cfc.SignIn" : "common.cfc.SignIn").init();
+			application.signIn = createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".models.SignIn" : "models.SignIn").init();
 		}
 		return application.signIn;
 	}
@@ -1330,9 +1329,9 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 	private any function getTwoStep() output="false"
 			hint="TwoStep.cfc (two-step sign-in, 2026-11-15), made per request. An application.signIn from before encryptText or keyedHash existed (files uploaded without a reinit) is made again." {
 		if (not structKeyExists(getSignIn(), "encryptText") or not structKeyExists(getSignIn(), "keyedHash")) {
-			application.signIn = createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".common.cfc.SignIn" : "common.cfc.SignIn").init();
+			application.signIn = createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".models.SignIn" : "models.SignIn").init();
 		}
-		return createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".common.cfc.TwoStep" : "common.cfc.TwoStep").init(application.signIn);
+		return createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".models.TwoStep" : "models.TwoStep").init(application.signIn);
 	}
 
 	private void function databaseUpdateGate() output="true"
@@ -1434,14 +1433,14 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 		}
 
 		if (not (structKeyExists(application, "ormTypesAppliedFor") and application.ormTypesAppliedFor eq databaseType & "|" & this.rootDirectoryPath)) {
-			// Build the component path from the blog's location, like the other components (application.blogComponentPath and so on). A bare 'common.cfc' path is looked up from the web root, and a site that has its own common folder (ie gregoryalexander.com/common) will not find it.
+			// Build the component path from the blog's location, like the other components (application.blogComponentPath and so on). A bare 'models' path is looked up from the web root, and a site that has its own common folder (ie gregoryalexander.com/common) will not find it.
 			baseComponentPath = getBaseComponentPath(true);
 			if (len(baseComponentPath)) {
-				databaseOrmTypes = createObject("component", baseComponentPath & ".common.cfc.DatabaseOrmTypes");
+				databaseOrmTypes = createObject("component", baseComponentPath & ".models.DatabaseOrmTypes");
 			} else {
-				databaseOrmTypes = createObject("component", "common.cfc.DatabaseOrmTypes");
+				databaseOrmTypes = createObject("component", "models.DatabaseOrmTypes");
 			}
-			databaseOrmTypes.apply(databaseType, this.rootDirectoryPath & "common/cfc/db/galaxieDb/");
+			databaseOrmTypes.apply(databaseType, this.rootDirectoryPath & "models/entities/");
 			application.ormTypesAppliedFor = databaseType & "|" & this.rootDirectoryPath; // The folder is part of the flag, as the application scope that is visible here can belong to another blog (see getIniValue).
 		}
 

@@ -1,7 +1,7 @@
 <!--- Sign-in Options (window 127, 2026-11-13, Sign-in options step 2). Windows sign-in: people IIS has signed in with their Windows
 account get in either as the Galaxie user an Administrator gave that account (Simple, the default, 2026-11-14), or with the roles their
-directory groups map to (Directory groups) (common/cfc/WindowsSignIn.cfc, signin/windows/index.cfm).
-Members: sign in with Google (2026-11-15, common/cfc/MemberSignIn.cfc, signin/google/index.cfm). Members only, never the admin site.
+directory groups map to (Directory groups) (models/WindowsSignIn.cfc, signin/windows/index.cfm).
+Members: sign in with Google (2026-11-15, models/MemberSignIn.cfc, signin/google/index.cfm). Members only, never the admin site.
 An accordion like Blog Options (owner 11-15): one panel per way in, Windows last.
 Administrators only, here and in ProxyController.cfc (getSignInOptions, saveSignInOptions, testWindowsSignIn): these settings decide who can
 become an administrator and who can make a member account. Passwords and client secrets are never sent to the page, only whether one is saved.
@@ -52,7 +52,7 @@ recolor() sets the colors again whenever the mode changes. The last row of each 
 createAdminInterfaceWindow(127, 'google') opens at a panel: the key is the panel's data-key. --->
 <ul id="sioPanelBar">
 	<!---//***********************************************************************************************
-						Two-step sign-in for the admin site (2026-11-16, common/cfc/TwoStep.cfc)
+						Two-step sign-in for the admin site (2026-11-16, models/TwoStep.cfc)
 	//************************************************************************************************--->
 	<li data-key="twostep">
 		Two-step Sign-in for the Admin Site
@@ -559,7 +559,7 @@ createAdminInterfaceWindow(127, 'google') opens at a panel: the key is the panel
 	function esc(s) { return $("<div/>").text(String(s == null ? "" : s)).html(); }
 	function call(method, data, done) {
 		jQuery.ajax({
-			type: "post", url: BASE + "/common/cfc/ProxyController.cfc?method=" + method, dataType: "json",
+			type: "post", url: BASE + "/api/ProxyController.cfc?method=" + method, dataType: "json",
 			data: $.extend({ csrfToken: CSRF }, data || {}),
 			success: function (r) {
 				if (typeof r === "string") { try { r = JSON.parse(r); } catch (e) {} }

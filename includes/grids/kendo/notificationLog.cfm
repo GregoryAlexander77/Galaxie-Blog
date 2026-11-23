@@ -4,8 +4,8 @@
 sent in the last 90 days. Read-only; Kendo filters and sorts in the browser (ProxyController getNotificationLogForGrid, NotificationLog.cfc). --->
 <cfset gridName = "notificationLogGrid">
 <cfparam name="pageTitle" default="" type="string">
-<cfset getUrl = application.baseUrl & '/common/cfc/ProxyController.cfc?method=getNotificationLogForGrid&gridType=kendo&csrfToken=' & csrfToken>
-<cfset exportUrl = application.baseUrl & '/common/cfc/ProxyController.cfc?method=exportNotificationLog&csrfToken=' & csrfToken>
+<cfset getUrl = application.baseUrl & '/api/ProxyController.cfc?method=getNotificationLogForGrid&gridType=kendo&csrfToken=' & csrfToken>
+<cfset exportUrl = application.baseUrl & '/api/ProxyController.cfc?method=exportNotificationLog&csrfToken=' & csrfToken>
 </cfsilent>
 <html>
 <head><cfoutput>

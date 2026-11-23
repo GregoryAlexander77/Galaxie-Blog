@@ -733,7 +733,7 @@ was opened at a window from a link (?open=, 2026-10-22): the prompt would cover 
 						function load() {
 							if (busy || document.visibilityState !== "visible" || document.getElementById("adminHome").style.display === "none") { return; }
 							busy = true;
-							jQuery.ajax({ type: "post", url: "<cfoutput>#application.baseUrl#</cfoutput>/common/cfc/ProxyController.cfc?method=getAdminTraffic",
+							jQuery.ajax({ type: "post", url: "<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=getAdminTraffic",
 								data: { csrfToken: "<cfoutput>#csrfToken#</cfoutput>" }, dataType: "json" }).done(draw)
 								.fail(function () { if (!drawn) { $("#trafficVisitors").text("The visitor numbers couldn't be read."); } })
 								.always(function () { busy = false; });
@@ -807,7 +807,7 @@ was opened at a window from a link (?open=, 2026-10-22): the prompt would cover 
 						function check(fresh) {
 							if (busy || document.visibilityState !== "visible" || document.getElementById("adminHome").style.display === "none") { return; }
 							busy = true;
-							jQuery.ajax({ type: "post", url: "<cfoutput>#application.baseUrl#</cfoutput>/common/cfc/ProxyController.cfc?method=getUpNextSignature",
+							jQuery.ajax({ type: "post", url: "<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=getUpNextSignature",
 								data: { csrfToken: "<cfoutput>#csrfToken#</cfoutput>", fresh: fresh === true }, dataType: "json" })
 								.done(function (r) {
 									if (typeof r === "string") { try { r = JSON.parse(r); } catch (e) { r = null; } }
@@ -832,7 +832,7 @@ was opened at a window from a link (?open=, 2026-10-22): the prompt would cover 
 					$(document).on("click", ".adminHomeHide", function () {
 						var button = $(this), wrap = button.closest(".adminHomeSuggestWrap");
 						wrap.fadeTo(150, .3);
-						jQuery.ajax({ type: "post", url: "<cfoutput>#application.baseUrl#</cfoutput>/common/cfc/ProxyController.cfc?method=hideUpNext",
+						jQuery.ajax({ type: "post", url: "<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=hideUpNext",
 							data: { csrfToken: "<cfoutput>#csrfToken#</cfoutput>", kind: button.data("kind"), signature: String(button.data("signature")) }, dataType: "json" })
 							.done(function () { wrap.remove(); }).fail(function () { wrap.fadeTo(150, 1); });
 					});

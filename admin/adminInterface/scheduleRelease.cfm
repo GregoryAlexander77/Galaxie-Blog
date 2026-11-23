@@ -29,7 +29,7 @@
 
 			jQuery.ajax({
 				type: 'post',
-				url: '<cfoutput>#application.baseUrl#</cfoutput>/common/cfc/ProxyController.cfc?method=scheduleRelease',
+				url: '<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=scheduleRelease',
 				data: {
 					csrfToken: '<cfoutput>#csrfToken#</cfoutput>',
 					postId: <cfoutput>#postId#</cfoutput>,
@@ -76,7 +76,7 @@
 		function cancelScheduledReleaseNow() {
 			jQuery.ajax({
 				type: 'post',
-				url: '<cfoutput>#application.baseUrl#</cfoutput>/common/cfc/ProxyController.cfc?method=cancelScheduledRelease',
+				url: '<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=cancelScheduledRelease',
 				data: { csrfToken: '<cfoutput>#csrfToken#</cfoutput>', postId: <cfoutput>#postId#</cfoutput> },
 				dataType: "json",
 				success: function(response) {

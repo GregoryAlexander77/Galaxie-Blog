@@ -123,7 +123,7 @@
 				loadData: function (filter) {
 					return $.ajax({
 						type: "GET",
-						url: "<cfoutput>#application.baseUrl#</cfoutput>/common/cfc/ProxyController.cfc?method=getMemberSignInsForGrid&gridType=jsGrid&memberId=<cfoutput>#signInsMemberId#</cfoutput>&csrfToken=<cfoutput>#csrfToken#</cfoutput>",
+						url: "<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=getMemberSignInsForGrid&gridType=jsGrid&memberId=<cfoutput>#signInsMemberId#</cfoutput>&csrfToken=<cfoutput>#csrfToken#</cfoutput>",
 						data: filter,
 						dataType: "json"
 					}).then(function(result) {

@@ -514,7 +514,7 @@ cfdefaultcase for an unrecognized theme name, so this never comes back empty. --
 	when the Hero text window saves. --->
 	function refreshAnimationOverlayPreview() {
 		var span = $("#animationOverlayPreview");
-		jQuery.ajax({ type: "post", url: "<cfoutput>#application.baseUrl#</cfoutput>/common/cfc/ProxyController.cfc?method=getHeroTextPreview", dataType: "json",
+		jQuery.ajax({ type: "post", url: "<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=getHeroTextPreview", dataType: "json",
 			data: { csrfToken: "<cfoutput>#csrfToken#</cfoutput>", postId: <cfoutput>#val(URL.optArgs)#</cfoutput> } })
 			.done(function (response) {
 				if (typeof response === "string") { try { response = JSON.parse(response); } catch (e) {} }
@@ -680,7 +680,7 @@ cfdefaultcase for an unrecognized theme name, so this never comes back empty. --
 		<cfif isBlogOptionContext>
 			jQuery.ajax({
 				type: "post",
-				url: "<cfoutput>#application.baseUrl#</cfoutput>/common/cfc/ProxyController.cfc?method=saveBlogOptionAnimation",
+				url: "<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=saveBlogOptionAnimation",
 				data: {
 					csrfToken: "<cfoutput>#csrfToken#</cfoutput>",
 					blogOptionId: <cfoutput>#URL.optArgs#</cfoutput>,
@@ -702,7 +702,7 @@ cfdefaultcase for an unrecognized theme name, so this never comes back empty. --
 
 			jQuery.ajax({
 				type: "post",
-				url: "<cfoutput>#application.baseUrl#</cfoutput>/common/cfc/ProxyController.cfc?method=savePostHeroAnimation",
+				url: "<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=savePostHeroAnimation",
 				data: {
 					csrfToken: "<cfoutput>#csrfToken#</cfoutput>",
 					postId: <cfoutput>#URL.optArgs#</cfoutput>,

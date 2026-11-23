@@ -1,6 +1,6 @@
 <!--- Member Groups (window 132, 2026-11-19, owner, members-only step 3): the groups a post or page can be limited to (Edit Post, Who can
 read this), and who is in them. People are added here by hand; later, group rules, bookings and purchases add rows of their own kind,
-each saying how the person got in and until when. common/cfc/MemberGroups.cfc; the actions are ProxyController.cfc saveMemberGroup,
+each saying how the person got in and until when. models/MemberGroups.cfc; the actions are ProxyController.cfc saveMemberGroup,
 deleteMemberGroup, addMemberToGroup and removeGroupMembership (EditUser). --->
 <cfsilent>
 <cfset groupsList = application.memberGroups.getGroups()>
@@ -116,7 +116,7 @@ deleteMemberGroup, addMemberToGroup and removeGroupMembership (EditUser). --->
 </cfoutput>
 <script>
 	(function () {
-		var proxy = "<cfoutput>#application.baseUrl#</cfoutput>/common/cfc/ProxyController.cfc?method=";
+		var proxy = "<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=";
 		var token = "<cfoutput>#csrfToken#</cfoutput>";
 		var win = function () { return $("#memberGroupsWindow").data("kendoWindow"); };
 		var say = function (title, message) { $.when(kendo.ui.ExtAlertDialog.show({ title: title, message: message, icon: "k-ext-warning", width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>" })); };

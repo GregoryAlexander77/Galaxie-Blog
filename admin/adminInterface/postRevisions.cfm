@@ -1,5 +1,5 @@
 <!--- Revision history (window 130, 2026-11-18, owner: "revision history and backups for posts and pages"). Opened from Edit Post with the
-post's id in optArgs. Lists the copies kept each time the post was saved (common/cfc/PostRevisions.cfc), newest first. View shows one;
+post's id in optArgs. Lists the copies kept each time the post was saved (models/PostRevisions.cfc), newest first. View shows one;
 Restore puts its title, description and text back in Edit Post, unsaved: pressing Submit there is what keeps it, and the version it
 replaces is already in this list. Autosaves are never here (PostAutosave.cfc).
 Compare (step 3, 2026-11-18): Changes on a row shows what that save changed (against the copy below it), and any two checked copies can
@@ -101,7 +101,7 @@ be compared (common/js/galaxieDiff.js). --->
 	</div>
 	<!--- At the very bottom, between two lines (owner 11-19). --->
 	<cfif not prDeleted>
-	<div id="prDownload"><i class="fa-solid fa-floppy-disk"></i>&nbsp;<a href="#application.baseUrl#/common/cfc/ProxyController.cfc?method=exportPostPackage&postId=#prPostId#&csrfToken=#encodeForUrl(csrfToken)#">Download this #prNoun#</a> as a Galaxie Blog package (a .zip) to keep a copy or move it to another Galaxie blog with Backup, Import and Export.</div>
+	<div id="prDownload"><i class="fa-solid fa-floppy-disk"></i>&nbsp;<a href="#application.baseUrl#/api/ProxyController.cfc?method=exportPostPackage&postId=#prPostId#&csrfToken=#encodeForUrl(csrfToken)#">Download this #prNoun#</a> as a Galaxie Blog package (a .zip) to keep a copy or move it to another Galaxie blog with Backup, Import and Export.</div>
 	</cfif>
 </cfif>
 </cfoutput>
@@ -110,7 +110,7 @@ be compared (common/js/galaxieDiff.js). --->
 	var prPostId = <cfoutput>#prPostId#</cfoutput>;
 	var prCsrf = "<cfoutput>#csrfToken#</cfoutput>";
 	function prGet(revisionId, then) {
-		$.ajax({ type: "post", url: "<cfoutput>#application.baseUrl#</cfoutput>/common/cfc/ProxyController.cfc?method=getPostRevision",
+		$.ajax({ type: "post", url: "<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=getPostRevision",
 			data: { csrfToken: prCsrf, postId: prPostId, revisionId: revisionId }, dataType: "json" })
 			.done(function (r) {
 				if (typeof r === "string") { try { r = JSON.parse(r); } catch (e) {} }

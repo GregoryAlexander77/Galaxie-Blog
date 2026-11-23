@@ -86,7 +86,7 @@
 		data.csrfToken = "<cfoutput>#csrfToken#</cfoutput>";
 		button.prop("disabled", true);
 		result.html('<blockquote class="k-notification-info"><p>' + (kind === "mail" ? "Sending a test email..." : "Connecting...") + '</p></blockquote>');
-		jQuery.ajax({ type: "post", url: "<cfoutput>#application.baseUrl#</cfoutput>/common/cfc/ProxyController.cfc?method=" + (kind === "mail" ? "testMailSettings" : "testDatabaseSettings"), data: data, dataType: "json", timeout: 60000 })
+		jQuery.ajax({ type: "post", url: "<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=" + (kind === "mail" ? "testMailSettings" : "testDatabaseSettings"), data: data, dataType: "json", timeout: 60000 })
 			.done(function (response) {
 				if (typeof response === "string") { try { response = JSON.parse(response); } catch (e) {} }
 				var ok = response && response.success;
@@ -174,7 +174,7 @@
 
 			jQuery.ajax({
 				type: 'post', 
-				url: '<cfoutput>#application.baseUrl#</cfoutput>/common/cfc/ProxyController.cfc?method=saveBlogSettings&csrfToken=<cfoutput>#csrfToken#</cfoutput>',
+				url: '<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=saveBlogSettings&csrfToken=<cfoutput>#csrfToken#</cfoutput>',
 				<!--- Serialize the form along with the csrfToken. --->
 				data: $('#settingsForm').serialize(),
 				dataType: "json",

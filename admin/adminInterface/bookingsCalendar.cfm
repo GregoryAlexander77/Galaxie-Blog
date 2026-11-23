@@ -28,7 +28,7 @@ and "next 7 days" list. Clicking a booking opens it (window 95). Data: ProxyCont
 		function loadBookings(from, to, done) {
 			jQuery.ajax({
 				type: 'post',
-				url: '<cfoutput>#application.baseUrl#</cfoutput>/common/cfc/ProxyController.cfc?method=getBookingsForCalendar',
+				url: '<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=getBookingsForCalendar',
 				data: { csrfToken: '<cfoutput>#csrfToken#</cfoutput>', fromDate: ymd(from), toDate: ymd(to) },
 				dataType: "json",
 				success: function(response) { done((response && response.bookings) || []); },

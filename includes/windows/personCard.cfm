@@ -74,7 +74,7 @@ Their address is never shown. URL.person is a card reference, 'user:5' or 'guest
 		var person = <cfoutput>#serializeJson(personCard.ref)#</cfoutput>;
 		var personName = <cfoutput>#serializeJson(personCard.name)#</cfoutput>;
 		var useCaptcha = <cfoutput>#personCaptcha ? "true" : "false"#</cfoutput>;
-		var proxyUrl = "<cfoutput>#application.baseUrl#</cfoutput>/common/cfc/ProxyController.cfc";
+		var proxyUrl = "<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc";
 
 		<!--- The captcha picture (getCaptchaAsJson, as for the contact form). The word is checked on the server. --->
 		window.personLoadCaptcha = function() {

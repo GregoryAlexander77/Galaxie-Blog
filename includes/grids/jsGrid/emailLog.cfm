@@ -7,8 +7,8 @@ whether the mail server took it. Never the message itself. Read-only; the grid f
 <cfset showEditButton = false>
 <cfset showDeleteButton = false>
 <cfparam name="pageTitle" default="" type="string">
-<cfset getUrl = application.baseUrl & '/common/cfc/ProxyController.cfc?method=getEmailLogForGrid&gridType=jsGrid&csrfToken=' & csrfToken>
-<cfset exportUrl = application.baseUrl & '/common/cfc/ProxyController.cfc?method=exportEmailLog&csrfToken=' & csrfToken>
+<cfset getUrl = application.baseUrl & '/api/ProxyController.cfc?method=getEmailLogForGrid&gridType=jsGrid&csrfToken=' & csrfToken>
+<cfset exportUrl = application.baseUrl & '/api/ProxyController.cfc?method=exportEmailLog&csrfToken=' & csrfToken>
 </cfsilent>
 <html>
 <head><cfoutput>

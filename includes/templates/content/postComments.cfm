@@ -1,5 +1,5 @@
 <!--- The post's comments (moved out of includes/templates/blogContentHtml.cfm on 2026-11-07, unchanged, so live updates can show
-new comments with exactly the same markup: common/services/liveComments.cfm includes it too). Approved comments only, with their
+new comments with exactly the same markup: api/liveComments.cfm includes it too). Approved comments only, with their
 replies one level deep. Needs: postId, postLink (the post's address) and allowComment. Has its own cfoutput (an include doesn't inherit the caller's). --->
 <cfoutput>
 									<table cellpadding="5" cellspacing="0" border="0" class="fixedCommentTable">

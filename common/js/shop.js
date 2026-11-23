@@ -8,7 +8,7 @@
 
 	The cart lives in the visitor's browser (localStorage) as [{ alias, quantity }] and only says what they want. The server works out
 	every price, the shipping, the tax and what is still in stock each time (ProxyController.cfc's priceShopCart and
-	startShopCheckout; common/cfc/Shop.cfc), and only Stripe's confirmation marks an order paid, so nothing here is relied on.
+	startShopCheckout; models/Shop.cfc), and only Stripe's confirmation marks an order paid, so nothing here is relied on.
 */
 var galaxieShop = (function($) {
 
@@ -76,7 +76,7 @@ var galaxieShop = (function($) {
 	}
 
 	function setProxy(options) {
-		proxyUrl = ((options && options.baseUrl) || "") + "/common/cfc/ProxyController.cfc";
+		proxyUrl = ((options && options.baseUrl) || "") + "/api/ProxyController.cfc";
 	}
 
 	// The cart, as [{ alias, quantity }]. Private windows and blocked storage simply give an empty cart.

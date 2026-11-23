@@ -76,7 +76,7 @@
 			
 			jQuery.ajax({
 				type: 'post', 
-				url: '<cfoutput>#application.baseUrl#</cfoutput>/common/cfc/ProxyController.cfc?method=saveMap',
+				url: '<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=saveMap',
 				<!--- Serialize the form --->
 				data: {
 					csrfToken: '<cfoutput>#csrfToken#</cfoutput>',

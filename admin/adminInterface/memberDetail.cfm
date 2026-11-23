@@ -1,7 +1,7 @@
 <!--- One person (window 98, 2026-10-15; anyone in the combined list 2026-10-17), opened from the Members window (97) with
 createAdminInterfaceWindow(98, memberId) or openMembersPerson(email). Their details, what they've done, bookings (each opens the
 booking, window 95), sign-ups and forms, email subscriptions and Download their data, all found by their email address; for a
-member with an account, also Block/Unblock and Delete. See common/cfc/Members.cfc getPersonForAdmin; saved by
+member with an account, also Block/Unblock and Delete. See models/Members.cfc getPersonForAdmin; saved by
 ProxyController.cfc's setMemberStatus, adminDeleteMember and adminExportPersonData. --->
 <cfset detailEmail = "">
 <cfif isValid("integer", URL.optArgs)>
@@ -46,7 +46,7 @@ ProxyController.cfc's setMemberStatus, adminDeleteMember and adminExportPersonDa
 				if (!answer['button'] || answer['button'] !== 'Yes') { return; }
 				jQuery.ajax({
 					type: "post",
-					url: "<cfoutput>#application.baseUrl#</cfoutput>/common/cfc/ProxyController.cfc?method=setMemberStatus",
+					url: "<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=setMemberStatus",
 					data: { csrfToken: "<cfoutput>#csrfToken#</cfoutput>", memberId: <cfoutput>#detailMember.memberId#</cfoutput>, status: status },
 					dataType: "json",
 					success: function(response) {
@@ -67,7 +67,7 @@ ProxyController.cfc's setMemberStatus, adminDeleteMember and adminExportPersonDa
 			var body = new URLSearchParams();
 			body.append("csrfToken", "<cfoutput>#csrfToken#</cfoutput>");
 			body.append("email", "<cfoutput>#encodeForJavaScript(detailPerson.email)#</cfoutput>");
-			fetch("<cfoutput>#application.baseUrl#</cfoutput>/common/cfc/ProxyController.cfc?method=adminExportPersonData", { method: "POST", body: body, credentials: "same-origin", cache: "no-store" })
+			fetch("<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=adminExportPersonData", { method: "POST", body: body, credentials: "same-origin", cache: "no-store" })
 				.then(function(response) {
 					if (response.status === 403) { createLoginWindow(); throw new Error("signed out"); }
 					if (!response.ok) { throw new Error("status " + response.status); }
@@ -107,7 +107,7 @@ ProxyController.cfc's setMemberStatus, adminDeleteMember and adminExportPersonDa
 				if (!answer['button'] || answer['button'] !== 'Yes') { return; }
 				jQuery.ajax({
 					type: "post",
-					url: "<cfoutput>#application.baseUrl#</cfoutput>/common/cfc/ProxyController.cfc?method=adminRemoveMemberPicture",
+					url: "<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=adminRemoveMemberPicture",
 					data: { csrfToken: "<cfoutput>#csrfToken#</cfoutput>", memberId: <cfoutput>#detailMember.memberId#</cfoutput> },
 					dataType: "json",
 					success: function(response) {
@@ -125,7 +125,7 @@ ProxyController.cfc's setMemberStatus, adminDeleteMember and adminExportPersonDa
 				if (!answer['button'] || answer['button'] !== 'Yes') { return; }
 				jQuery.ajax({
 					type: "post",
-					url: "<cfoutput>#application.baseUrl#</cfoutput>/common/cfc/ProxyController.cfc?method=adminDeletePerson",
+					url: "<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=adminDeletePerson",
 					data: { csrfToken: "<cfoutput>#csrfToken#</cfoutput>", email: "<cfoutput>#encodeForJavaScript(detailPerson.email)#</cfoutput>" },
 					dataType: "json",
 					success: function(response) {

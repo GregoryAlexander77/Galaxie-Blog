@@ -1,5 +1,5 @@
 <!--- Booking type editor (window 91, 2026-10-14), opened from the Booking types window (90) with createAdminInterfaceWindow(91, bookingTypeId);
-0 makes a new one. Saved by ProxyController.cfc's saveBookingType -> application.bookings.saveBookingType (common/cfc/Bookings.cfc),
+0 makes a new one. Saved by ProxyController.cfc's saveBookingType -> application.bookings.saveBookingType (models/Bookings.cfc),
 which checks everything again on the server. How a priced type is paid - in full or a deposit online (Stripe), or at the session - and
 its refund window are in the Price section (2026-10-15). --->
 <cfset bookingTypeId = val(URL.optArgs)>
@@ -103,7 +103,7 @@ its refund window are in the Price section (2026-10-15). --->
 			data.append("file", file);
 			$("#bookingTypeImageStatus").text("Uploading " + file.name + "...");
 			jQuery.ajax({
-				type: "post", url: "<cfoutput>#application.baseUrl#</cfoutput>/common/cfc/ProxyController.cfc?method=uploadShopProductImage",
+				type: "post", url: "<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=uploadShopProductImage",
 				data: data, processData: false, contentType: false, dataType: "json",
 				success: function(response) {
 					$("#bookingTypeImageStatus").text("");
@@ -172,7 +172,7 @@ its refund window are in the Price section (2026-10-15). --->
 			$.when(kendo.ui.ExtWaitDialog.show({ title: "Please wait...", message: "Saving the booking type.", width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>", icon: "k-ext-information" }));
 			jQuery.ajax({
 				type: 'post',
-				url: '<cfoutput>#application.baseUrl#</cfoutput>/common/cfc/ProxyController.cfc?method=saveBookingType',
+				url: '<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=saveBookingType',
 				data: { csrfToken: '<cfoutput>#csrfToken#</cfoutput>', bookingTypeJson: JSON.stringify(typeData) },
 				dataType: "json",
 				success: function(response) {

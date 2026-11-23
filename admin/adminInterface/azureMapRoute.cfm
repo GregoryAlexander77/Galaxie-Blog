@@ -506,7 +506,7 @@
 
 		jQuery.ajax({
 			type: 'post', 
-			url: '<cfoutput>#application.baseUrl#</cfoutput>/common/cfc/ProxyController.cfc?method=saveMapRoute&csrfToken=<cfoutput>#csrfToken#</cfoutput>',
+			url: '<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=saveMapRoute&csrfToken=<cfoutput>#csrfToken#</cfoutput>',
 			data: {
 				provider: 'Azure Maps',
 				locationGeoCoordinates: getWaypoints(),

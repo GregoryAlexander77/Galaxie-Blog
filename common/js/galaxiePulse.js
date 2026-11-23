@@ -1,11 +1,11 @@
 /*
 	Galaxie Blog live updates (2026-11-07). One small poller for anything that wants to know when something changed: new comments
-	now, notifications later. It asks common/services/pulse.cfm "what changed since I last looked?" for every channel something on
+	now, notifications later. It asks api/pulse.cfm "what changed since I last looked?" for every channel something on
 	the page has subscribed to, in one request, every few seconds (Blog Options, Live Updates). Answering costs the server no
 	database or disk work, and nothing is fetched beyond that small answer unless something changed.
 
 	Use:
-		galaxiePulse.init({ url: "/blog/common/services/pulse.cfm", seconds: 30 });   // once per page (the page's own settings)
+		galaxiePulse.init({ url: "/blog/api/pulse.cfm", seconds: 30 });   // once per page (the page's own settings)
 		var stop = galaxiePulse.subscribe("comments", function (events, info) {
 			// events: what changed since last time, eg. [{ postId: 14 }]; info.reset: true when the page should refresh everything
 		});

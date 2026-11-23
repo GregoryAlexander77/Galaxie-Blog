@@ -1,6 +1,6 @@
 <!--- Booking types (window 90, 2026-10-14): what visitors can book, in a grid - Kendo when Kendo Professional is loaded, jsGrid
 otherwise (includes/grids/kendo|jsGrid/bookingTypes.cfm), like the other admin grids. New booking type and Edit open the booking
-type editor (window 91). The work is done by application.bookings (common/cfc/Bookings.cfc). --->
+type editor (window 91). The work is done by application.bookings (models/Bookings.cfc). --->
 <script>
 	<!--- Called by the booking type editor after a save, so the grid stays current. --->
 	function refreshBookingTypesWindow() {

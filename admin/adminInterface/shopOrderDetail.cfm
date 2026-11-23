@@ -1,6 +1,6 @@
 <!--- An order (window 114, 2026-10-21), opened from Orders (113) with createAdminInterfaceWindow(114, shopOrderId). Mark it shipped
 (emails the buyer the first time) or refund it through Stripe: ProxyController.cfc's markShopOrderShipped and refundShopOrderPayment
--> application.shop (common/cfc/Shop.cfc). --->
+-> application.shop (models/Shop.cfc). --->
 <cfset shopOrder = application.shop.getOrder(val(URL.optArgs))>
 
 <cfif structIsEmpty(shopOrder)>
@@ -9,7 +9,7 @@
 <script>
 	$(document).ready(function() {
 		var csrf = '<cfoutput>#csrfToken#</cfoutput>';
-		var proxy = '<cfoutput>#application.baseUrl#</cfoutput>/common/cfc/ProxyController.cfc';
+		var proxy = '<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc';
 		var shopOrderId = <cfoutput>#shopOrder.shopOrderId#</cfoutput>;
 		var dialogWidth = "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>";
 		function alertBox(title, message, icon) {

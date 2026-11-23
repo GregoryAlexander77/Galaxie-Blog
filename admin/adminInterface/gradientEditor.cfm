@@ -585,7 +585,7 @@ just store a name. --->
 	function refreshGradientHeroText() {
 		var layer = $('#gradientHeroTextPreview');
 		if (!layer.length) { return; }
-		jQuery.ajax({ type: 'post', url: '<cfoutput>#application.baseUrl#</cfoutput>/common/cfc/ProxyController.cfc?method=getHeroTextPreview', dataType: 'json',
+		jQuery.ajax({ type: 'post', url: '<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=getHeroTextPreview', dataType: 'json',
 			data: { csrfToken: '<cfoutput>#csrfToken#</cfoutput>', postId: <cfoutput>#val(URL.optArgs)#</cfoutput> } })
 			.done(function (response) {
 				if (typeof response === 'string') { try { response = JSON.parse(response); } catch (e) {} }
@@ -639,7 +639,7 @@ just store a name. --->
 		<cfif isPageCollectionEnclosure>
 			jQuery.ajax({
 				type: 'post',
-				url: '<cfoutput>#application.baseUrl#</cfoutput>/common/cfc/ProxyController.cfc?method=savePageCollectionHeroGradient',
+				url: '<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=savePageCollectionHeroGradient',
 				data: {
 					csrfToken: '<cfoutput>#csrfToken#</cfoutput>',
 					pageCollectionId: <cfoutput>#URL.optArgs#</cfoutput>,
@@ -696,7 +696,7 @@ just store a name. --->
 			HeroOverlayTextColor properties and blog.cfc's savePostHeroGradient(). --->
 			jQuery.ajax({
 				type: 'post',
-				url: '<cfoutput>#application.baseUrl#</cfoutput>/common/cfc/ProxyController.cfc?method=savePostHeroGradient',
+				url: '<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=savePostHeroGradient',
 				data: {
 					csrfToken: '<cfoutput>#csrfToken#</cfoutput>',
 					postId: <cfoutput>#URL.optArgs#</cfoutput>,

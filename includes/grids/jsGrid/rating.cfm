@@ -10,7 +10,7 @@ You can view this in a couple of ways. Typically, the grid displays all records,
 The arguments are: createAdminInterfaceWindow(62[,ipAddressId]) (createAdminInterfaceWindow(Id, optArgs, otherArgs, otherArgs1)
 --->
 <cfparam name="pageTitle" default="" type="string">
-<cfset getUrl = application.baseUrl & '/common/cfc/ProxyController.cfc?method=getReactionsForGrid&gridType=jsGrid'>
+<cfset getUrl = application.baseUrl & '/api/ProxyController.cfc?method=getReactionsForGrid&gridType=jsGrid'>
 <!--- Append the IpAddressId --->
 <cfif structKeyExists(URL, "optArgs")  and isNumeric(URL.optArgs) and URL.optArgs gt 0>
 	<cfset getUrl = getUrl & '&ipAddressId=' & URL.optArgs>
@@ -172,7 +172,7 @@ The arguments are: createAdminInterfaceWindow(62[,ipAddressId]) (createAdminInte
 				deleteItem: function(value, item) {
 					return $.ajax({
 						type: "post",
-						url: "<cfoutput>#application.baseUrl#</cfoutput>/common/cfc/ProxyController.cfc?method=deleteReactionViaJsGrid&csrfToken=<cfoutput>#csrfToken#</cfoutput>",
+						url: "<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=deleteReactionViaJsGrid&csrfToken=<cfoutput>#csrfToken#</cfoutput>",
 						<!--- Pass the needed data. Here we need to see if the comment was approved, and pass the postId to update the database on the back end. --->
 						data: {
 							<!--- Pass the ratingId to the cfc on the back end. Note: the ratingId is not in the grid, but it is within the data that is passed to the grid. Anything coming from the json string that is used to load data is available. --->

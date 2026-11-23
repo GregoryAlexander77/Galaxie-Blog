@@ -1226,7 +1226,7 @@
 				var windowTitle = "Themes";
 			} else if (Id == 111){
 				// The shop (2026-10-21; called Shop since 10-22, owner): 111 the shop - its settings, pages and products, 112 a product (optArgs = ProductId, 0 for a new one),
-				// 113 Orders (optArgs = paid, toShip or all), 114 an order (optArgs = ShopOrderId). See common/cfc/Shop.cfc.
+				// 113 Orders (optArgs = paid, toShip or all), 114 an order (optArgs = ShopOrderId). See models/Shop.cfc.
 				var windowName = "productsWindow";
 				var windowHeight = "<cfif session.isMobile>90%<cfelse>85%</cfif>";
 				var windowWidth = "<cfif session.isMobile>95%<cfelse>65%</cfif>";
@@ -1501,7 +1501,7 @@
 			var say = function (title, message) { $.when(kendo.ui.ExtAlertDialog.show({ title: title, message: message, icon: "k-ext-information", width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>" })); };
 			jQuery.ajax({
 				type: "post", dataType: "json",
-				url: "<cfoutput>#application.baseUrl#</cfoutput>/common/cfc/ProxyController.cfc?method=getHeroPictures",
+				url: "<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=getHeroPictures",
 				data: { csrfToken: csrfToken, postId: postId }
 			}).done(function (result) {
 				if (typeof result === "string") { try { result = JSON.parse(result); } catch (e) { result = {}; } }
@@ -1583,7 +1583,7 @@
 			if (!(postId > 0)) { return; }
 			jQuery.ajax({
 				type: "post",
-				url: "<cfoutput>#application.baseUrl#</cfoutput>/common/cfc/ProxyController.cfc?method=getCoverImageReminder",
+				url: "<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=getCoverImageReminder",
 				data: { csrfToken: csrfToken, postId: postId },
 				dataType: "json",
 				success: function (result) {
@@ -1600,7 +1600,7 @@
 							if (!answer || answer['button'] !== 'Yes') { return; }
 							jQuery.ajax({
 								type: "post",
-								url: "<cfoutput>#application.baseUrl#</cfoutput>/common/cfc/ProxyController.cfc?method=removeHeroCoverImage",
+								url: "<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=removeHeroCoverImage",
 								data: { csrfToken: csrfToken, postId: postId },
 								dataType: "json"
 							}).always(function () {
@@ -2763,7 +2763,7 @@
 			});
 			// Called by the sign-in window (admin/adminInterface/ajaxLogin.cfm) once the password is accepted.
 			window.galaxieSignedBackIn = function () {
-				jQuery.ajax({ type: "post", url: "<cfoutput>#application.baseUrl#</cfoutput>/common/cfc/ProxyController.cfc?method=getAdminCsrfToken", dataType: "json" })
+				jQuery.ajax({ type: "post", url: "<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=getAdminCsrfToken", dataType: "json" })
 					.done(function (r) {
 						if (typeof r === "string") { try { r = JSON.parse(r); } catch (e) { r = null; } }
 						if (r && r.token) {

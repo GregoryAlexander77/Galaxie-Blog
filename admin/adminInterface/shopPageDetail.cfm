@@ -1,6 +1,6 @@
 <!--- Shop page (window 116, 2026-10-21), opened with createAdminInterfaceWindow(116, postId) from the post editor's Shop details
 button, New post > Shop, and the Products window. A shop page is a Page whose text is followed by products: every product shown on
-the site, or the ones picked here (common/cfc/Shop.cfc, Shop pages). Saved straight away by ProxyController.cfc's saveShopPage;
+the site, or the ones picked here (models/Shop.cfc, Shop pages). Saved straight away by ProxyController.cfc's saveShopPage;
 Make it an ordinary page takes the products off (removeShopPage). --->
 <cfset shopPagePostId = val(URL.optArgs)>
 <cfset shopPagePost = application.blog.getPostByPostId(postId = shopPagePostId, showPendingPosts = true, showRemovedPosts = true)>
@@ -28,7 +28,7 @@ Make it an ordinary page takes the products off (removeShopPage). --->
 			}
 			jQuery.ajax({
 				type: "post",
-				url: "<cfoutput>#application.baseUrl#</cfoutput>/common/cfc/ProxyController.cfc?method=saveShopPage",
+				url: "<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=saveShopPage",
 				data: { csrfToken: "<cfoutput>#csrfToken#</cfoutput>", postId: <cfoutput>#shopPagePostId#</cfoutput>, offer: offer },
 				dataType: "json",
 				success: function(response) {
@@ -51,7 +51,7 @@ Make it an ordinary page takes the products off (removeShopPage). --->
 				if (answer['button'] !== 'Yes') { return; }
 				jQuery.ajax({
 					type: "post",
-					url: "<cfoutput>#application.baseUrl#</cfoutput>/common/cfc/ProxyController.cfc?method=removeShopPage",
+					url: "<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=removeShopPage",
 					data: { csrfToken: "<cfoutput>#csrfToken#</cfoutput>", postId: <cfoutput>#shopPagePostId#</cfoutput> },
 					dataType: "json",
 					success: function(response) {

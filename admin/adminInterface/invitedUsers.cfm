@@ -116,7 +116,7 @@
 
 				jQuery.ajax({
 					type: 'post', 
-					url: '<cfoutput>#application.baseUrl#</cfoutput>/common/cfc/ProxyController.cfc?method=saveUser',
+					url: '<cfoutput>#application.baseUrl#</cfoutput>/api/ProxyController.cfc?method=saveUser',
 					data: { // arguments
 						<!--- We are going to map the extact same arguments, in order, of the method in the cfc here. Notes: we can also use 'data: $("#userDetails").serialize()' or use the stringify method to pass it as an array of values. --->
 						csrfToken: '<cfoutput>#csrfToken#</cfoutput>',
