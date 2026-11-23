@@ -79,7 +79,7 @@
 	"common/cfc/Galaxie.cfc",
 	"common/cfc/Utils.cfc",
 	"common/js", "common/css", "common/fonts", "common/images", "common/libs",
-	"common/data", "common/db", "common/function", "common/java",
+	"common/data", "common/db", "common/function", "common/java", "common/utilities", "common/codeWriter",
 	"org/camden/blog/blog.cfc", "org/camden/blog/utils.cfc", "org/camden/blog/getPostFromWhere.cfm", "org/camden/blog/getPostOrderBy.cfm",
 	"org/captcha", "org/gregoryalexander", "xmlrpc", "tags"
 ])>
