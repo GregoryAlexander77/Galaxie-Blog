@@ -2130,6 +2130,23 @@
 		<cfreturn kept.count gte minPosts>
 	</cffunction>
 
+	<cffunction name="postLiveState" access="private" returntype="struct" output="false" hint="Whether a post is live now (released, not removed, its date has come), for the events (2026-11-22).">
+		<cfargument name="postId" type="any" required="true">
+		<cfset var state = { live: false, isPage: false }>
+		<cfset var row = "">
+		<cftry>
+			<cfif isNumeric(arguments.postId) and arguments.postId gt 0>
+				<cfset row = ormExecuteQuery("SELECT new map(Released as Released, Remove as Remove, DatePosted as DatePosted, IsPage as IsPage) FROM Post WHERE PostId = :postId", { postId: javaCast("int", arguments.postId) })>
+				<cfif arrayLen(row)>
+					<cfset state.isPage = isBoolean(row[1]["IsPage"] ?: false) and row[1]["IsPage"]>
+					<cfset state.live = (isBoolean(row[1]["Released"] ?: false) and row[1]["Released"]) and not (isBoolean(row[1]["Remove"] ?: false) and row[1]["Remove"]) and isDate(row[1]["DatePosted"] ?: "") and dateCompare(row[1]["DatePosted"], variables.blog.blogNow()) lte 0>
+				</cfif>
+			</cfif>
+			<cfcatch type="any"></cfcatch>
+		</cftry>
+		<cfreturn state>
+	</cffunction>
+
 	<cffunction name="insertNewPost" access="public" returnType="numeric" output="false"
 			hint="Saves an entry.">
 		<cfargument name="postType" type="string" required="true" hint="Pass in the post type- either blogPost or page">
@@ -2205,6 +2222,7 @@
 				<cfset EntitySave(PostDbObj)>
 			</cftransaction>
 
+			<cfset announce("post.created", { "postId": val(PostDbObj.getPostId())})>
 			<cfreturn PostDbObj.getPostId()>
 				
 		</cfif><!---<cfif arrayLen(getPostByTitle)>--->
@@ -2252,6 +2270,9 @@
 		<cfset getPost = application.blog.posts.getPostByPostId(arguments.postId,true,true)>
 		<!--- IndexNow (2026-11-11): whether it was live, and where, before this save. --->
 		<cfset var indexNowState = variables.blog.indexNowBefore(arguments.postId)>
+		<!--- For the events (2026-11-22): was it live before this save? --->
+		<cfset var liveBefore = postLiveState(arguments.postId)>
+		<cfset var liveAfter = "">
 		<!---<cfdump var="#getPost#" label="getPost"><br/>--->
 			
 		<!--- Determine post type. This will be either blogPost or page --->
@@ -2481,6 +2502,15 @@
 		<cfset variables.blog.flushGalaxieCache(type='post', postId="#arguments.postId#", relatedPostIdList="#previousRelatedPostIdList#")>
 		<!--- Tell the search engines when it's live now, or was live before (2026-11-11). --->
 		<cfset variables.blog.indexNowAfter(arguments.postId, indexNowState)>
+		<!--- The events (2026-11-22): published when it just went live, unpublished when it stopped being live, otherwise updated. --->
+		<cfset liveAfter = postLiveState(arguments.postId)>
+		<cfif liveAfter.live and not liveBefore.live>
+			<cfset announce("post.published", { "postId": val(arguments.postId), "isPage": liveAfter.isPage })>
+		<cfelseif liveBefore.live and not liveAfter.live>
+			<cfset announce("post.unpublished", { "postId": val(arguments.postId), "isPage": liveAfter.isPage })>
+		<cfelse>
+			<cfset announce("post.updated", { "postId": val(arguments.postId), "isPage": liveAfter.isPage, "live": liveAfter.live })>
+		</cfif>
 						
 		<cfreturn PostDbObj.getPostId()>
 
@@ -2521,6 +2551,7 @@
 		<cfset variables.blog.flushGalaxieCache(type='post', postId='#arguments.postId#')>
 		<!--- It's live now: tell the search engines (2026-11-11). --->
 		<cfset variables.blog.indexNowAfter(arguments.postId)>
+		<cfset announce("post.published", { "postId": val(arguments.postId), "isPage": postLiveState(arguments.postId).isPage })>
 						
 		<cfreturn PostDbObj.getPostId()>
 
@@ -2894,6 +2925,7 @@
 		<!--- Refresh the Galaxie Cache post objects, including the pages of the posts that were related to this post --->
 		<cfset variables.blog.flushGalaxieCache(type='post', postId='#arguments.postId#', relatedPostIdList='#relatedPostIdList#')>
 		<cfset variables.blog.indexNowAfter(arguments.postId, indexNowState, true)>
+		<cfset announce("post.deleted", { "postId": val(arguments.postId)})>
 
 	</cffunction>
 				

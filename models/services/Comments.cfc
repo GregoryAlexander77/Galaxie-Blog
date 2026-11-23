@@ -575,6 +575,9 @@
 
 				<!--- Return the commentId --->
 				<cfset returnValue = CommentDbObj.getCommentId()>
+				<!--- The events (2026-11-22). --->
+				<cfset announce("comment.added", { "commentId": val(returnValue), "postId": val(arguments.postId), "approved": approved eq 1 })>
+				<cfif approved eq 1><cfset announce("comment.approved", { "commentId": val(returnValue), "postId": val(arguments.postId)})></cfif>
 				<!--- Admin notifications (2026-11-16, owner): a new comment, or someone following a post's comments. --->
 				<cfset variables.blog.visitors.adminActivity({ "kind": arguments.subscribeOnly ? "follow" : "comment", "postTitle": PostRefDbObj.getTitle(),
 					"name": left(trim(arguments.name), 80), "email": arguments.subscribeOnly ? left(trim(arguments.email), 120) : "", "approved": approved eq 1 })>
@@ -1235,6 +1238,7 @@
 			<!--- Email the post subscribers when the comment was just approved (2026-11-22: not on every save of an approved comment, as the
 			comment grid's approve does). --->
 			<cfif arguments.approved and not local.wasApproved>
+				<cfset announce("comment.approved", { "commentId": val(CommentDbObj.getCommentId()), "postId": val(CommentDbObj.getPostRef().getPostId())})>
 
 				<!--- 2026-11-22: an email that can't be made or sent doesn't undo the save (this runs inside the transaction). --->
 				<cftry>

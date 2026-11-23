@@ -1288,6 +1288,8 @@ component displayName="Comments" extends="ApiBase" output="false" hint="Comments
 		try { application.blog.flushGalaxieCache(type = "comment", postId = CommentDbObj.getPostRef().getPostId()); } catch (any cfcatch) {}
 		// A reply just approved tells the person it answers (2026-10-22).
 		if (isBoolean(arguments.approved) and arguments.approved and not local.wasApproved) {
+			// The events (2026-11-22).
+			try { application.blog.hooks.announce("comment.approved", { "commentId": val(arguments.commentId), "postId": val(CommentDbObj.getPostRef().getPostId())}); } catch (any hookError) {}
 			try { application.blog.comments.sendCommentReplyEmail(val(arguments.commentId)); } catch (any cfcatch) {}
 			// Member notifications (2026-11-16): its writer (approved), the person it replies to, and the post's followers.
 			application.blog.comments.tellMembersAboutComment(val(arguments.commentId), true);
@@ -1692,6 +1694,7 @@ component displayName="Comments" extends="ApiBase" output="false" hint="Comments
 
 		// Comments just approved: tell the person a reply answers, and email the post's subscribers.
 		for (local.approvedId in local.justApproved) {
+			try { application.blog.hooks.announce("comment.approved", { "commentId": val(local.approvedId), "postId": val(entityLoadByPK("Comment", local.approvedId).getPostRef().getPostId()) }); } catch (any hookError) {}
 			try { application.blog.comments.sendCommentReplyEmail(local.approvedId); } catch (any cfcatch) {}
 			application.blog.comments.tellMembersAboutComment(local.approvedId, true);
 			try {

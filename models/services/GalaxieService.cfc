@@ -16,4 +16,13 @@
 		<cfreturn this>
 	</cffunction>
 
+	<cffunction name="announce" access="package" returntype="void" output="false" hint="Tells application.blog.hooks that something just happened (2026-11-22). Never stops the save that calls it.">
+		<cfargument name="name" type="string" required="true">
+		<cfargument name="data" type="struct" required="false" default="#structNew()#">
+		<cftry>
+			<cfif structKeyExists(variables.blog, "hooks")><cfset variables.blog.hooks.announce(arguments.name, arguments.data)></cfif>
+			<cfcatch type="any"><cftry><cflog file="galaxieHooks" type="error" text="Announcing #arguments.name# failed: #cfcatch.message#"><cfcatch type="any"></cfcatch></cftry></cfcatch>
+		</cftry>
+	</cffunction>
+
 </cfcomponent>
