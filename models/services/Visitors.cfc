@@ -935,6 +935,43 @@
 			</cfif>
 			<cfcatch type="any"></cfcatch>
 		</cftry>
+		<!--- Webhooks (2026-11-23, owner): the same notification as an event, whoever caused it (noticeEvent). --->
+		<cfset announceNotice(arguments.data)>
+	</cffunction>
+
+	<!--- The event each admin notification kind becomes (2026-11-23). Kinds not here send no event: "comment" (Comments.cfc already
+	announces comment.added), "cfblogs", and "webhookFailing" (a webhook about webhooks failing would only fail too). Errors come
+	at most once every 5 minutes, as a count and the newest message (flushErrorNotice); never a stack trace. --->
+	<cffunction name="noticeEvent" access="public" returnType="string" output="false" hint="The event name for an admin notification kind, or an empty string.">
+		<cfargument name="kind" type="string" required="true">
+		<cfset var events = { "follow": "post.followed", "subscriber": "subscriber.added", "postEmail": "post.emailed",
+			"accessRequest": "access.requested", "booking": "booking.made", "signup": "rsvp.made", "order": "order.paid",
+			"form": "form.submitted", "errors": "error.summary" }>
+		<cfreturn structKeyExists(events, arguments.kind) ? events[arguments.kind] : "">
+	</cffunction>
+
+	<cffunction name="announceNotice" access="private" returnType="void" output="false" hint="Announces an admin notification as an event: its fields, plus the title and message the admin sees. Never stops the caller.">
+		<cfargument name="data" type="struct" required="true">
+		<cfset var eventName = "">
+		<cfset var eventData = {}>
+		<cfset var key = "">
+		<cfset var words = {}>
+		<cftry>
+			<cfset eventName = noticeEvent(toString(arguments.data.kind ?: ""))>
+			<cfif not len(eventName)>
+				<cfreturn>
+			</cfif>
+			<cfloop collection="#arguments.data#" item="key">
+				<cfif key neq "kind">
+					<cfset eventData[key] = arguments.data[key]>
+				</cfif>
+			</cfloop>
+			<cfset words = variables.blog.getNotificationLog().adminWordsFor(arguments.data)>
+			<cfset eventData["title"] = words.title>
+			<cfset eventData["message"] = words.message>
+			<cfset announce(eventName, eventData)>
+			<cfcatch type="any"></cfcatch>
+		</cftry>
 	</cffunction>
 
 	<cffunction name="getLiveUpdates" access="public" returnType="struct" output="false" hint="The Live Updates settings in Blog Options (2026-11-07): { on, seconds } - whether pages check for changes (new comments now, notifications later), and how often. On, every 30 seconds, unless changed. Read once and kept in application.galaxieLiveUpdates; Blog Options clears it when saved.">

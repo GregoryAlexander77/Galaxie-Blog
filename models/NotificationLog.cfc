@@ -68,6 +68,16 @@ component displayName="NotificationLog" output="false" hint="The notification lo
 		return rows;
 	}
 
+	public struct function adminWordsFor(required struct data) output="false" hint="The title and message an admin notification shows: { title, message } (2026-11-23: the webhook events send them too). Never throws." {
+		var words = [];
+		try {
+			words = adminWords(arguments.data);
+			return { "title": toString(words[1]), "message": toString(words[2]) };
+		} catch (any cfcatch) {
+			return { "title": "", "message": "" };
+		}
+	}
+
 	// The words: the same as tailEndScripts.cfm (admins) and members.js (members).
 	private array function adminWords(required struct event) output="false" hint="[title, message]" {
 		var e = arguments.event;

@@ -359,7 +359,16 @@ component displayName="Webhooks" output="false" hint="Outgoing webhooks (2026-11
 			{ "name": "post.created", "label": "A new post or page was started" },
 			{ "name": "post.deleted", "label": "A post or page was deleted" },
 			{ "name": "comment.added", "label": "A comment was posted" },
-			{ "name": "comment.approved", "label": "A comment was approved" }
+			{ "name": "comment.approved", "label": "A comment was approved" },
+			{ "name": "post.followed", "label": "Someone follows the comments on a post" },
+			{ "name": "post.emailed", "label": "A post was emailed to the subscribers" },
+			{ "name": "subscriber.added", "label": "Someone subscribed" },
+			{ "name": "access.requested", "label": "A member asked to read a members-only post" },
+			{ "name": "form.submitted", "label": "A form was sent" },
+			{ "name": "booking.made", "label": "A booking was made" },
+			{ "name": "rsvp.made", "label": "Someone signed up for an event" },
+			{ "name": "order.paid", "label": "An order was paid" },
+			{ "name": "error.summary", "label": "Errors happened (at most once every 5 minutes)" }
 		];
 	}
 
