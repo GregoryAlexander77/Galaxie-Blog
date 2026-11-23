@@ -922,7 +922,7 @@ component displayName="Themes" extends="ApiBase" output="false" hint="Themes, fo
 					// Get the file name
 					fileName = font.serverFile;
 					// Get the full path and the name of the file
-					fontUrl = application.baseUrl & "/common/font/" & font.serverFile;
+					fontUrl = application.baseUrl & "/assets/fonts/" & font.serverFile; // 2026-11-22: was /common/font/, a folder that never existed
 
 					// Determine if this is a woff or woff2 file
 					param name="woff" default="false";

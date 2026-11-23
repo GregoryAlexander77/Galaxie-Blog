@@ -391,6 +391,8 @@ component displayName="Visitors" extends="ApiBase" output="false" hint="The visi
 	remote function getVisitorLogForGrid(
 		required csrfToken="",
 		required gridType="kendo" hint="Either Kendo or jsGrid",
+		// 2026-11-22: read below but never declared, so a call without it stopped with an error.
+		sinceMinutes="" hint="Only visits in the last this many minutes (whole minutes); empty for all.",
 
 		// Arguments that may be supplied by the client jsGrid when filters are in place. These arguments are passed through the URL.
 		anonymousUserId="",

@@ -1200,7 +1200,7 @@ component displayName="Comments" extends="ApiBase" output="false" hint="Comments
 		}
 		// Note: the following options are used on the open source jsGrid. The Kendo commercial grid has client side filtering and these are not used.
 		if (arguments.CommenterFullNameLike neq '') {
-			local.getCommentsArgs.commenterFullNameLike = arguments.commenterFullName;
+			local.getCommentsArgs.commenterFullNameLike = arguments.commenterFullNameLike; // 2026-11-22: passed commenterFullName
 		}
 		if (arguments.PostTitle neq '') {
 			local.getCommentsArgs.postTitle = arguments.postTitle;
@@ -1644,6 +1644,16 @@ component displayName="Comments" extends="ApiBase" output="false" hint="Comments
 
 		// Secure this function. This will abort the page and set a 403 status code if the user is not logged in
 		secureFunction('EditComment,EditPost');
+
+		// The token check (2026-11-22): it took the token but never checked it. The grid and the comment window send it.
+		if ((not isdefined("arguments.csrfToken")) or (not verifyCsrfToken(arguments.csrfToken))) {
+			response = "Invalid token";
+			if (application.serverProduct eq 'Lucee') {
+				return response;
+			} else {
+				return serializeJSON(response);
+			}
+		}
 
 		// Remove the models in the string
 		thisStr = replaceNoCase(models, 'models=', '', 'one');
