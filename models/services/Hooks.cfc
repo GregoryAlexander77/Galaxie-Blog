@@ -118,6 +118,7 @@ component displayName="Hooks" output="false" hint="The blog's events: services a
 				application.galaxieHookListeners = {};
 				// Webhooks.cfc adds its listener again on the next request.
 				structDelete(application, "galaxieWebhooksListening");
+				structDelete(application, "galaxieApiChangesListening");
 			}
 		}
 	}

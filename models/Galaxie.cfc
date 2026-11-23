@@ -81,6 +81,9 @@
 		<!--- Outgoing webhooks (2026-11-22): listen to every event, once per start of the blog. --->
 		<cfset this.webhooks = createObject("component", application.modelsComponentPath & ".services.Webhooks").init()>
 		<cftry><cfset this.webhooks.ensureListening(this.hooks)><cfcatch type="any"></cfcatch></cftry>
+		<!--- The public API, v1 (2026-11-23): api/v1/index.cfm; its change log listens to the post events. --->
+		<cfset this.publicApi = createObject("component", application.modelsComponentPath & ".services.PublicApi").init()>
+		<cftry><cfset this.publicApi.ensureListening(this.hooks)><cfcatch type="any"></cfcatch></cftry>
 		<cfset this.posts = createObject("component", application.modelsComponentPath & ".services.Posts").init(this)>
 		<cfset this.comments = createObject("component", application.modelsComponentPath & ".services.Comments").init(this)>
 		<cfset this.categories = createObject("component", application.modelsComponentPath & ".services.Categories").init(this)>

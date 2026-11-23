@@ -1,0 +1,918 @@
+/*
+	The public API, version 1 (2026-11-23, public API design step 3; docs/api-public-design-2026-11-22.md).
+
+	Read-only JSON at <blog>/api/v1/index.cfm/<route>, eg. /api/v1/index.cfm/posts?page=2. api/v1/index.cfm hands every request
+	to handle() here and writes out what it answers. The routes are listed once, in getRoutes(): the router, the "/" answer and the
+	docs page (api/v1/docs.cfm) all read that list, so the docs can't drift from what the API does.
+
+	Who may read what (owner, 2026-11-22):
+	- Released posts and pages, categories, tags and search are readable without a token, like the RSS feed.
+	- Comments and /changes need a token with that part checked. Tokens are made in the Integrations window (window 133); only a
+	  SHA-256 hash is kept, the token is shown once. Sent as "Authorization: Bearer <token>".
+	- In intranet mode (Sign-in Options) everything needs a token: the API answers no one who isn't trusted.
+	- Members-only posts are listed with their teaser only, never the rest (the same as the feed); their comments aren't given.
+	- The API always answers as an anonymous visitor: a signed-in admin's cookie gives nothing more.
+
+	Limits: 60 requests a minute from one address without a token, 600 a minute per token; over that, 429 with Retry-After.
+	Browsers on other web sites may call it only with a token whose "Web sites" list has that site (CORS); nothing is open by default.
+
+	Answers never change within v1: fields may be added, never removed or renamed. Lists: { "data": [...], "paging": { "page",
+	"perPage", "hasMore" } }. One item: { "data": {...} }. Problems: { "error": { "code", "message" } } with the HTTP status.
+	Dates are ISO 8601 in UTC ("2026-11-23T17:59:52Z").
+
+	/changes reads the ApiChange table, written here from the blog's events (post.published, post.updated, post.unpublished,
+	post.deleted) and kept for 90 days.
+
+	Reached as application.blog.publicApi. Keeps nothing of its own between requests (see Webhooks.cfc for why).
+*/
+component displayName="PublicApi" output="false" hint="The public read-only API, v1 (2026-11-23): routes, tokens, limits and the change log. Reached as application.blog.publicApi; called by api/v1/index.cfm." {
+
+	variables.version = "1";
+	variables.anonymousPerMinute = 60;
+	variables.tokenPerMinute = 600;
+	variables.maxPerPage = 50;
+	variables.defaultPerPage = 10;
+	variables.keepChangesDays = 90;
+	variables.scopeList = "comments,changes";
+
+	public any function init() output="false" {
+		return this;
+	}
+
+	// ********************************************************************************************
+	//	The routes (the router, the "/" answer and the docs page all read this)
+	// ********************************************************************************************
+
+	/**
+	 * @hint Every route: path, what it does, the token part it needs (empty = public), and its query options.
+	 */
+	public array function getRoutes() output="false" {
+		var paging = [
+			{ "name": "page", "about": "Which page of results, from 1. Default 1." },
+			{ "name": "perPage", "about": "How many on a page, 1 to 50. Default 10." }
+		];
+		return [
+			{ "path": "/", "handler": "routeIndex", "scope": "", "about": "This list of routes, and the API's version.", "options": [] },
+			{ "path": "/posts", "handler": "routePosts", "scope": "", "about": "Released blog posts, newest first. No post text: ask for one post to get it.",
+				"options": joinArrays(paging, [
+					{ "name": "category", "about": "Only posts in this category (its alias or id)." },
+					{ "name": "tag", "about": "Only posts with this tag (its alias or id)." }
+				]) },
+			{ "path": "/posts/{alias}", "handler": "routePost", "scope": "", "about": "One released post, with its HTML. A members-only post gives its teaser only.", "options": [] },
+			{ "path": "/posts/{alias}/comments", "handler": "routeComments", "scope": "comments", "about": "The approved comments of a post, oldest first.", "options": [] },
+			{ "path": "/pages", "handler": "routePages", "scope": "", "about": "Released pages, by title.", "options": [] },
+			{ "path": "/pages/{alias}", "handler": "routePage", "scope": "", "about": "One released page, with its HTML.", "options": [] },
+			{ "path": "/categories", "handler": "routeCategories", "scope": "", "about": "The categories, with how many released posts each has.", "options": [] },
+			{ "path": "/tags", "handler": "routeTags", "scope": "", "about": "The tags, with how many released posts each has.", "options": [] },
+			{ "path": "/search", "handler": "routeSearch", "scope": "", "about": "Released posts and pages whose title or text has the words.",
+				"options": joinArrays([ { "name": "q", "about": "The words to look for (required, 2 to 100 characters)." } ], paging) },
+			{ "path": "/changes", "handler": "routeChanges", "scope": "changes", "about": "What was published, changed, unpublished or deleted since a time, oldest first (kept 90 days).",
+				"options": joinArrays([ { "name": "since", "about": "Required. ISO 8601, eg. 2026-11-20T08:00:00Z, or a date, 2026-11-20 (UTC)." } ], paging) }
+		];
+	}
+
+	/**
+	 * @hint The address the API answers at, eg. https://example.com/blog/api/v1/index.cfm
+	 */
+	public string function getBaseUrl() output="false" {
+		return (application.blogHostUrl ?: "") & "/api/v1/index.cfm";
+	}
+
+	/**
+	 * @hint The whole address of a route, in the form that works on this server: index.cfm/posts, or index.cfm?route=/posts when the server doesn't pass on what comes after the page (pathInfoWorks). Add more options with & when it has a ?.
+	 */
+	public string function routeUrl(required string path) output="false" {
+		return pathInfoWorks() ? getBaseUrl() & arguments.path : getBaseUrl() & "?route=" & arguments.path;
+	}
+
+	/**
+	 * @hint Whether this server passes on what comes after api/v1/index.cfm (index.cfm/posts). Asked once per start of the blog, by calling the API's list of routes. Only the docs page and the Integrations window ask; the API itself takes both forms.
+	 */
+	public boolean function pathInfoWorks() output="false" {
+		var answer = "";
+		if (structKeyExists(application, "galaxieApiPathInfo")) {
+			return application.galaxieApiPathInfo;
+		}
+		application.galaxieApiPathInfo = false;
+		try {
+			cfhttp(method="get", url=getBaseUrl() & "/", timeout=5, redirect=false, throwOnError=false, result="answer") {
+				cfhttpparam(type="header", name="User-Agent", value="Mozilla/5.0 (compatible; Galaxie-Blog-API-check/1)");
+			}
+			application.galaxieApiPathInfo = left(answer.statusCode ?: "", 3) eq "200" and find('"Galaxie Blog"', toString(answer.fileContent ?: "")) gt 0;
+		} catch (any checkError) {}
+		return application.galaxieApiPathInfo;
+	}
+
+	// ********************************************************************************************
+	//	Handling a request
+	// ********************************************************************************************
+
+	/**
+	 * @hint Answers one request. Returns { status, headers (struct), body (struct, or empty for no body) }.
+	 */
+	public struct function handle(required string method, required string path, struct query = {}, struct requestHeaders = {}) output="false" {
+		var response = { "status": 200, "headers": { "Cache-Control": "no-store" }, "body": {} };
+		var route = {};
+		var token = {};
+		var authHeader = headerValue(arguments.requestHeaders, "Authorization");
+		var origin = headerValue(arguments.requestHeaders, "Origin");
+		var limit = {};
+		var cleanPath = normalizePath(arguments.path);
+		try {
+			// A browser asking first whether another web site may call (CORS preflight).
+			if (arguments.method eq "OPTIONS") {
+				response.status = 204;
+				if (len(origin) and originAllowedByAnyToken(origin)) {
+					response.headers["Access-Control-Allow-Origin"] = origin;
+					response.headers["Access-Control-Allow-Methods"] = "GET, OPTIONS";
+					response.headers["Access-Control-Allow-Headers"] = "Authorization";
+					response.headers["Access-Control-Max-Age"] = "600";
+					response.headers["Vary"] = "Origin";
+				}
+				return response;
+			}
+			if (arguments.method neq "GET" and arguments.method neq "HEAD") {
+				response.headers["Allow"] = "GET, OPTIONS";
+				return problem(response, 405, "method_not_allowed", "The API only reads: use GET.");
+			}
+
+			// The token, when one was sent. A wrong or revoked one is refused, never treated as no token.
+			if (len(authHeader)) {
+				token = findToken(authHeader);
+				if (structIsEmpty(token)) {
+					response.headers["WWW-Authenticate"] = 'Bearer realm="Galaxie API"';
+					return problem(response, 401, "bad_token", "That token isn't valid, or it was revoked.");
+				}
+				if (len(origin) and listFindNoCase(token.allowedOrigins, origin)) {
+					response.headers["Access-Control-Allow-Origin"] = origin;
+					response.headers["Vary"] = "Origin";
+				}
+			}
+
+			limit = countRequest(structIsEmpty(token) ? "ip:" & clientAddress() : "token:" & token.tokenId, structIsEmpty(token) ? variables.anonymousPerMinute : variables.tokenPerMinute);
+			response.headers["X-RateLimit-Limit"] = toString(limit.limit);
+			response.headers["X-RateLimit-Remaining"] = toString(max(0, limit.limit - limit.count));
+			if (limit.count gt limit.limit) {
+				response.headers["Retry-After"] = toString(limit.retryAfter);
+				return problem(response, 429, "too_many_requests", "Too many requests. Wait a minute and try again.");
+			}
+
+			route = findRoute(cleanPath);
+			if (structIsEmpty(route)) {
+				return problem(response, 404, "not_found", "There's no such address in the API. The list of routes is at " & routeUrl("/"));
+			}
+			if (structIsEmpty(token) and (len(route.scope) or intranetMode())) {
+				response.headers["WWW-Authenticate"] = 'Bearer realm="Galaxie API"';
+				return problem(response, 401, "token_required", "This part of the API needs a token. The blog's owner makes them in the Integrations window.");
+			}
+			if (len(route.scope) and not listFindNoCase(token.scopes, route.scope)) {
+				return problem(response, 403, "not_allowed", "This token may not read " & route.scope & ". The blog's owner can change that in the Integrations window.");
+			}
+			if (not structIsEmpty(token)) {
+				noteTokenUsed(token);
+			}
+			return invoke(this, route.handler, { response: response, params: route.params, query: arguments.query });
+		} catch (any apiError) {
+			try {
+				cflog(file="galaxieApi", type="error", text="#cleanPath#: #apiError.message# #left(apiError.detail ?: '', 300)#");
+			} catch (any logError) {}
+			return problem(response, 500, "server_error", "Something went wrong on the blog. Try again later.");
+		}
+	}
+
+	// ********************************************************************************************
+	//	Routes (public so handle() can invoke them by name; not meant to be called from elsewhere)
+	// ********************************************************************************************
+
+	public struct function routeIndex(required struct response, required struct params, required struct query) output="false" {
+		var routes = [];
+		var route = "";
+		for (route in getRoutes()) {
+			arrayAppend(routes, { "path": route.path, "url": routeUrl(route.path), "about": route.about, "needsToken": javaCast("boolean", len(route.scope) gt 0 or intranetMode()), "tokenPart": route.scope, "options": route.options });
+		}
+		arguments.response.body = { "data": { "api": "Galaxie Blog", "version": variables.version, "blog": blogInfo(), "docs": (application.blogHostUrl ?: "") & "/api/v1/docs.cfm", "routes": routes } };
+		return arguments.response;
+	}
+
+	public struct function routePosts(required struct response, required struct params, required struct query) output="false" {
+		var paging = pagingFrom(arguments.query);
+		var postParams = {};
+		var id = 0;
+		if (len(queryValue(arguments.query, "category"))) {
+			id = lookupId("Category", queryValue(arguments.query, "category"));
+			if (not id) {
+				return problem(arguments.response, 404, "not_found", "There's no such category.");
+			}
+			postParams.byCat = id;
+		}
+		if (len(queryValue(arguments.query, "tag"))) {
+			id = lookupId("Tag", queryValue(arguments.query, "tag"));
+			if (not id) {
+				return problem(arguments.response, 404, "not_found", "There's no such tag.");
+			}
+			postParams.byTag = id;
+		}
+		return listAnswer(arguments.response, readPosts(postParams, paging, true, false), paging);
+	}
+
+	public struct function routePost(required struct response, required struct params, required struct query) output="false" {
+		return oneAnswer(arguments.response, arguments.params.alias, false);
+	}
+
+	public struct function routePage(required struct response, required struct params, required struct query) output="false" {
+		return oneAnswer(arguments.response, arguments.params.alias, true);
+	}
+
+	public struct function routePages(required struct response, required struct params, required struct query) output="false" {
+		var rows = application.blog.posts.getPages("active");
+		var out = [];
+		var row = "";
+		for (row in rows) {
+			arrayAppend(out, {
+				"id": javaCast("int", row["PostId"]),
+				"alias": toString(row["PostAlias"]),
+				"title": toString(row["Title"]),
+				"url": application.blog.makeLink(row["PostId"]),
+				"published": isoDate(row["DatePosted"] ?: "", false)
+			});
+		}
+		arguments.response.body = { "data": out };
+		return arguments.response;
+	}
+
+	public struct function routeComments(required struct response, required struct params, required struct query) output="false" {
+		var post = readOne(arguments.params.alias, false);
+		var rows = [];
+		var row = "";
+		var out = [];
+		if (structIsEmpty(post) or len(trim(post.readAccess))) {
+			return problem(arguments.response, 404, "not_found", "There's no such post.");
+		}
+		rows = ormExecuteQuery("
+			SELECT new Map (
+				Comment.CommentId as CommentId,
+				Comment.ParentCommentRef as ParentCommentRef,
+				Comment.Comment as Comment,
+				Comment.DatePosted as DatePosted,
+				Commenter.FullName as CommenterName,
+				Commenter.Website as Website,
+				CommentUser.FullName as UserName
+			)
+			FROM Comment as Comment
+			LEFT JOIN Comment.CommenterRef as Commenter
+			LEFT JOIN Comment.UserRef as CommentUser
+			WHERE Comment.PostRef.PostId = :postId
+				AND Comment.Approved = :yes
+				AND Comment.Remove = :no
+				AND Comment.Spam = :no
+				AND Comment.Hide = :no
+				AND (Commenter.HideComments IS NULL OR Commenter.HideComments = :no)
+				AND (Commenter.ShadowBanned IS NULL OR Commenter.ShadowBanned = :no)
+			ORDER BY Comment.DatePosted ASC", { postId: javaCast("int", post.id), yes: true, no: false }, false, { maxresults: 1000 });
+		for (row in rows) {
+			arrayAppend(out, {
+				"id": javaCast("int", row["CommentId"]),
+				"replyTo": javaCast("int", val(row["ParentCommentRef"] ?: 0)),
+				"name": len(trim(row["UserName"] ?: "")) ? toString(row["UserName"]) : toString(row["CommenterName"] ?: ""),
+				"website": toString(row["Website"] ?: ""),
+				"posted": isoDate(row["DatePosted"] ?: "", false),
+				"html": toString(row["Comment"] ?: "")
+			});
+		}
+		arguments.response.body = { "data": out };
+		return arguments.response;
+	}
+
+	public struct function routeCategories(required struct response, required struct params, required struct query) output="false" {
+		arguments.response.body = { "data": termList("Category") };
+		return arguments.response;
+	}
+
+	public struct function routeTags(required struct response, required struct params, required struct query) output="false" {
+		arguments.response.body = { "data": termList("Tag") };
+		return arguments.response;
+	}
+
+	public struct function routeSearch(required struct response, required struct params, required struct query) output="false" {
+		var words = trim(queryValue(arguments.query, "q"));
+		var paging = pagingFrom(arguments.query);
+		if (len(words) lt 2 or len(words) gt 100) {
+			return problem(arguments.response, 400, "bad_request", "Send the words to look for as q, 2 to 100 characters.");
+		}
+		return listAnswer(arguments.response, readPosts({ "searchTerms": words, "don'tlogsearch": true }, paging, true, true), paging);
+	}
+
+	public struct function routeChanges(required struct response, required struct params, required struct query) output="false" {
+		var since = parseSince(queryValue(arguments.query, "since"));
+		var paging = pagingFrom(arguments.query, 100);
+		var rows = [];
+		var postIds = [];
+		var posts = {};
+		var row = "";
+		var info = "";
+		var out = [];
+		var item = {};
+		var hasMore = false;
+		if (not isDate(since)) {
+			return problem(arguments.response, 400, "bad_request", "Send since as an ISO 8601 time (2026-11-20T08:00:00Z) or a date (2026-11-20).");
+		}
+		rows = ormExecuteQuery("FROM ApiChange WHERE BlogRef = :blogId AND Occurred >= :since ORDER BY ApiChangeId ASC",
+			{ blogId: javaCast("int", blogId()), since: since }, false, { maxresults: paging.perPage + 1, offset: (paging.page - 1) * paging.perPage });
+		hasMore = arrayLen(rows) gt paging.perPage;
+		if (hasMore) {
+			arrayDeleteAt(rows, arrayLen(rows));
+		}
+		for (row in rows) {
+			arrayAppend(postIds, val(row.getPostRef()));
+		}
+		posts = postStates(postIds);
+		for (row in rows) {
+			info = posts[toString(val(row.getPostRef()))] ?: {};
+			item = { "event": row.getEvent(), "postId": javaCast("int", val(row.getPostRef())), "occurred": isoDate(row.getOccurred(), true) };
+			if (listFind("post.published,post.updated", row.getEvent())) {
+				// Only what is public now; a draft being saved isn't anyone's business.
+				if (structIsEmpty(info) or not info.public) {
+					continue;
+				}
+				item["isPage"] = javaCast("boolean", info.isPage);
+				item["alias"] = info.alias;
+				item["title"] = info.title;
+				item["url"] = application.blog.makeLink(row.getPostRef());
+			} else if (not structIsEmpty(info)) {
+				item["isPage"] = javaCast("boolean", info.isPage);
+			}
+			arrayAppend(out, item);
+		}
+		arguments.response.body = { "data": out, "paging": { "page": javaCast("int", paging.page), "perPage": javaCast("int", paging.perPage), "hasMore": javaCast("boolean", hasMore) } };
+		return arguments.response;
+	}
+
+	// ********************************************************************************************
+	//	The change log (from the blog's events)
+	// ********************************************************************************************
+
+	/**
+	 * @hint Adds the change log's listener once per start of the blog (Galaxie.cfc init), like Webhooks.ensureListening.
+	 */
+	public void function ensureListening(required any hooks) output="false" {
+		if (structKeyExists(application, "galaxieApiChangesListening")) {
+			return;
+		}
+		lock name="galaxieApiChangesListen_#application.applicationName#" type="exclusive" timeout="5" {
+			if (not structKeyExists(application, "galaxieApiChangesListening")) {
+				// A closure that calls the CURRENT application.blog.publicApi (the listener outlives a reinit).
+				arguments.hooks.listen("*", function (event) {
+					if (structKeyExists(application, "blog") and structKeyExists(application.blog, "publicApi")) {
+						application.blog.publicApi.onEvent(arguments.event);
+					}
+				});
+				application.galaxieApiChangesListening = true;
+			}
+		}
+	}
+
+	public void function onEvent(required struct event) output="false" {
+		var change = "";
+		if (not listFind("post.published,post.updated,post.unpublished,post.deleted", arguments.event.name) or not val(arguments.event.data.postId ?: 0)) {
+			return;
+		}
+		change = entityNew("ApiChange");
+		change.setBlogRef(javaCast("int", blogId()));
+		change.setEvent(arguments.event.name);
+		change.setPostRef(javaCast("int", val(arguments.event.data.postId)));
+		change.setOccurred(now());
+		transaction {
+			entitySave(change);
+		}
+		pruneChangesDaily();
+	}
+
+	// ********************************************************************************************
+	//	Tokens (the Integrations window, through api/Integrations.cfc)
+	// ********************************************************************************************
+
+	/**
+	 * @hint Every token of this blog, newest first. Never the token itself (only its first characters).
+	 */
+	public array function getTokens() output="false" {
+		var rows = ormExecuteQuery("FROM ApiToken WHERE BlogRef = :blogId ORDER BY ApiTokenId DESC", { blogId: javaCast("int", blogId()) });
+		var out = [];
+		var row = "";
+		for (row in rows) {
+			arrayAppend(out, {
+				"tokenId": javaCast("int", row.getApiTokenId()),
+				"name": toString(row.getName()),
+				"tokenStart": toString(row.getTokenStart()),
+				"scopes": toString(row.getScopes()),
+				"allowedOrigins": toString(row.getAllowedOrigins()),
+				"created": isNull(row.getCreated()) ? "" : dateTimeFormat(row.getCreated(), "yyyy-mm-dd HH:nn"),
+				"lastUsed": isNull(row.getLastUsed()) ? "" : dateTimeFormat(row.getLastUsed(), "yyyy-mm-dd HH:nn"),
+				"revoked": isNull(row.getRevokedAt()) ? "" : dateTimeFormat(row.getRevokedAt(), "yyyy-mm-dd HH:nn")
+			});
+		}
+		return out;
+	}
+
+	/**
+	 * @hint The parts a token can be given, with a few words each (for the window).
+	 */
+	public array function getScopeList() output="false" {
+		return [
+			{ "name": "comments", "label": "Comments (the approved comments of each post)" },
+			{ "name": "changes", "label": "Changes (what was published, changed or deleted since a time)" }
+		];
+	}
+
+	/**
+	 * @hint Adds a token (tokenId 0) or changes one's name, parts and web sites. A new token answers with the token, once.
+	 */
+	public struct function saveToken(numeric tokenId = 0, string name = "", string scopes = "", string allowedOrigins = "") output="false" {
+		var result = { "success": false, "message": "", "tokenId": 0, "token": "", "allowedOrigins": "" };
+		var row = "";
+		var tokenText = "";
+		var cleanScopes = "";
+		var cleanOrigins = "";
+		var item = "";
+		if (not len(trim(arguments.name))) {
+			result.message = "Give the token a name, so you know later what uses it.";
+			return result;
+		}
+		for (item in listToArray(arguments.scopes)) {
+			if (listFindNoCase(variables.scopeList, trim(item)) and not listFindNoCase(cleanScopes, trim(item))) {
+				cleanScopes = listAppend(cleanScopes, lCase(trim(item)));
+			}
+		}
+		for (item in listToArray(arguments.allowedOrigins, ", #chr(10)##chr(13)##chr(9)#")) {
+			item = lCase(reReplace(trim(item), "/+$", ""));
+			if (reFind("^https?://[a-z0-9.-]+(:[0-9]{1,5})?$", item) and not listFind(cleanOrigins, item)) {
+				cleanOrigins = listAppend(cleanOrigins, item);
+			}
+		}
+		if (val(arguments.tokenId)) {
+			row = entityLoadByPK("ApiToken", javaCast("int", arguments.tokenId));
+			if (isNull(row) or row.getBlogRef() neq blogId()) {
+				result.message = "That token doesn't exist any more.";
+				return result;
+			}
+		} else {
+			row = entityNew("ApiToken");
+			row.setBlogRef(javaCast("int", blogId()));
+			row.setCreated(now());
+			tokenText = newTokenText();
+			row.setTokenHash(lCase(hash(tokenText, "SHA-256", "UTF-8")));
+			row.setTokenStart(left(tokenText, 10));
+		}
+		row.setName(left(trim(arguments.name), 100));
+		row.setScopes(cleanScopes);
+		row.setAllowedOrigins(left(cleanOrigins, 1000));
+		transaction {
+			entitySave(row);
+		}
+		result.success = true;
+		result.tokenId = javaCast("int", row.getApiTokenId());
+		result.token = tokenText;
+		result.allowedOrigins = cleanOrigins;
+		return result;
+	}
+
+	/**
+	 * @hint Revokes a token: refused from now on, kept in the list so the owner sees it was revoked.
+	 */
+	public boolean function revokeToken(required numeric tokenId) output="false" {
+		var row = entityLoadByPK("ApiToken", javaCast("int", arguments.tokenId));
+		if (isNull(row) or row.getBlogRef() neq blogId()) {
+			return false;
+		}
+		if (isNull(row.getRevokedAt())) {
+			row.setRevokedAt(now());
+			transaction {
+				entitySave(row);
+			}
+		}
+		return true;
+	}
+
+	/**
+	 * @hint Removes a token from the list (it stops working too).
+	 */
+	public boolean function deleteToken(required numeric tokenId) output="false" {
+		var row = entityLoadByPK("ApiToken", javaCast("int", arguments.tokenId));
+		if (isNull(row) or row.getBlogRef() neq blogId()) {
+			return false;
+		}
+		transaction {
+			entityDelete(row);
+		}
+		return true;
+	}
+
+	// ********************************************************************************************
+	//	Helpers: reading posts
+	// ********************************************************************************************
+
+	private array function readPosts(required struct postParams, required struct paging, required boolean showBlogPosts, required boolean showPages) output="false" hint="A page of public posts (getPost, the same as the feed), plus one more to tell whether there's a next page." {
+		var offset = (arguments.paging.page - 1) * arguments.paging.perPage;
+		var rows = [];
+		var dropFirst = false;
+		var out = [];
+		var row = "";
+		var terms = {};
+		arguments.postParams.maxEntries = arguments.paging.perPage + 1;
+		// getPost takes startRow 1 as "from the start", so an offset of exactly 1 is asked as 0 with one more row.
+		if (offset eq 1) {
+			arguments.postParams.startRow = 0;
+			arguments.postParams.maxEntries = arguments.paging.perPage + 2;
+			dropFirst = true;
+		} else {
+			arguments.postParams.startRow = offset;
+		}
+		rows = application.blog.posts.getPost(params = arguments.postParams, showPages = arguments.showPages, showBlogPosts = arguments.showBlogPosts,
+			showPendingPosts = false, showRemovedPosts = false, showJsonLd = false, showPromoteAtTopOfQuery = false);
+		if (dropFirst and arrayLen(rows)) {
+			arrayDeleteAt(rows, 1);
+		}
+		terms = termsForPosts(rows);
+		for (row in rows) {
+			arrayAppend(out, postSummary(row, terms));
+		}
+		return out;
+	}
+
+	private struct function readOne(required string alias, required boolean isPage) output="false" hint="One public post or page by its alias, with its HTML, or an empty struct." {
+		var rows = [];
+		if (not reFind("^[A-Za-z0-9_-]{1,100}$", arguments.alias)) {
+			return {};
+		}
+		rows = application.blog.posts.getPost(params = { byAlias: arguments.alias }, showPages = arguments.isPage, showBlogPosts = not arguments.isPage,
+			showPendingPosts = false, showRemovedPosts = false, showJsonLd = false, showPromoteAtTopOfQuery = false);
+		if (not arrayLen(rows)) {
+			return {};
+		}
+		return { id: rows[1]["PostId"], readAccess: toString(rows[1]["ReadAccess"] ?: ""), row: rows[1] };
+	}
+
+	private struct function oneAnswer(required struct response, required string alias, required boolean isPage) output="false" {
+		var found = readOne(arguments.alias, arguments.isPage);
+		var item = {};
+		if (structIsEmpty(found)) {
+			return problem(arguments.response, 404, "not_found", arguments.isPage ? "There's no such page." : "There's no such post.");
+		}
+		item = postSummary(found.row, termsForPosts([found.row]));
+		item["html"] = postHtml(found.row);
+		arguments.response.body = { "data": item };
+		return arguments.response;
+	}
+
+	private struct function postSummary(required struct row, required struct terms) output="false" {
+		var id = toString(arguments.row["PostId"]);
+		var author = len(trim(arguments.row["DisplayName"] ?: "")) ? arguments.row["DisplayName"] : (arguments.row["FullName"] ?: "");
+		var image = "";
+		var field = "";
+		for (field in ["HeroCoverImageUrl", "MediaUrl", "MediaThumbnailUrl", "MediaPath"]) {
+			if (len(trim(arguments.row[field] ?: "")) and not len(image)) {
+				image = wholeAddress(trim(arguments.row[field]));
+			}
+		}
+		return {
+			"id": javaCast("int", arguments.row["PostId"]),
+			"alias": toString(arguments.row["PostAlias"] ?: ""),
+			"title": toString(arguments.row["Title"] ?: ""),
+			"description": toString(arguments.row["Description"] ?: ""),
+			"url": application.blog.makeLink(arguments.row["PostId"]),
+			"isPage": javaCast("boolean", isBoolean(arguments.row["IsPage"] ?: "") and arguments.row["IsPage"]),
+			"published": isoDate(arguments.row["DatePosted"] ?: "", false),
+			"author": { "name": toString(author) },
+			"categories": arguments.terms.categories[id] ?: [],
+			"tags": arguments.terms.tags[id] ?: [],
+			"membersOnly": javaCast("boolean", len(trim(arguments.row["ReadAccess"] ?: "")) gt 0),
+			"image": image,
+			"commentsAllowed": javaCast("boolean", isBoolean(arguments.row["AllowComment"] ?: "") and arguments.row["AllowComment"])
+		};
+	}
+
+	private string function postHtml(required struct row) output="false" hint="The post's HTML as the feed gives it: forms become links, 'Show only to' blocks for others go, a members-only post gives its teaser and a link." {
+		var link = application.blog.makeLink(arguments.row["PostId"]);
+		var body = toString(arguments.row["Body"] ?: "");
+		var more = toString(arguments.row["MoreBody"] ?: "");
+		var renderer = createObject("component", application.rendererComponentPath);
+		var nobody = { all: false, members: false, groupIds: "" };
+		if (structKeyExists(application, "webForms")) {
+			body = application.webForms.addPlacementLinks(application.webForms.replacePlaceholders(body, link), arguments.row["PostId"], link);
+			more = application.webForms.replacePlaceholders(more, link);
+		}
+		body = renderer.filterShowTo(body, nobody);
+		more = renderer.filterShowTo(more, nobody);
+		if (len(trim(arguments.row["ReadAccess"] ?: ""))) {
+			return wholeAddresses(renderer.getTeaserHtml(body, more) & '<p><em>The rest of this post is for members: <a href="' & encodeForHtmlAttribute(link) & '">read it on the site</a>.</em></p>');
+		}
+		return wholeAddresses(body & (len(trim(more)) ? chr(10) & more : ""));
+	}
+
+	private struct function termsForPosts(required array rows) output="false" hint="{ categories: { postId: [...] }, tags: { postId: [...] } } for these posts, in two queries." {
+		var ids = [];
+		var row = "";
+		var out = { categories: {}, tags: {} };
+		var key = "";
+		for (row in arguments.rows) {
+			arrayAppend(ids, int(val(row["PostId"])));
+		}
+		if (not arrayLen(ids)) {
+			return out;
+		}
+		// The ids are whole numbers read from the database, so they can go in the query as they are.
+		for (row in ormExecuteQuery("SELECT new Map (Lookup.PostRef.PostId as PostId, Term.CategoryId as Id, Term.Category as Name, Term.CategoryAlias as Alias)
+				FROM PostCategoryLookup as Lookup JOIN Lookup.CategoryRef as Term WHERE Lookup.PostRef.PostId IN (#arrayToList(ids)#) ORDER BY Term.Category")) {
+			key = toString(row["PostId"]);
+			if (not structKeyExists(out.categories, key)) { out.categories[key] = []; }
+			arrayAppend(out.categories[key], { "id": javaCast("int", row["Id"]), "name": toString(row["Name"] ?: ""), "alias": toString(row["Alias"] ?: "") });
+		}
+		for (row in ormExecuteQuery("SELECT new Map (Lookup.PostRef.PostId as PostId, Term.TagId as Id, Term.Tag as Name, Term.TagAlias as Alias)
+				FROM PostTagLookup as Lookup JOIN Lookup.TagRef as Term WHERE Lookup.PostRef.PostId IN (#arrayToList(ids)#) ORDER BY Term.Tag")) {
+			key = toString(row["PostId"]);
+			if (not structKeyExists(out.tags, key)) { out.tags[key] = []; }
+			arrayAppend(out.tags[key], { "id": javaCast("int", row["Id"]), "name": toString(row["Name"] ?: ""), "alias": toString(row["Alias"] ?: "") });
+		}
+		return out;
+	}
+
+	private array function termList(required string kind hint="Category or Tag") output="false" hint="Every category or tag of the blog, by name, with how many released blog posts each has." {
+		var counts = {};
+		var row = "";
+		var out = [];
+		var lookup = arguments.kind eq "Category" ? "PostCategoryLookup" : "PostTagLookup";
+		var refName = arguments.kind eq "Category" ? "CategoryRef" : "TagRef";
+		for (row in ormExecuteQuery("SELECT new Map (Lookup.#refName#.#arguments.kind#Id as Id, count(Lookup.PostRef) as PostCount) FROM #lookup# as Lookup
+				WHERE Lookup.PostRef.Released = :yes AND Lookup.PostRef.Remove = :no AND (Lookup.PostRef.IsPage = :no OR Lookup.PostRef.IsPage IS NULL)
+				GROUP BY Lookup.#refName#.#arguments.kind#Id", { yes: true, no: false })) {
+			counts[toString(row["Id"])] = val(row["PostCount"]);
+		}
+		for (row in ormExecuteQuery("SELECT new Map (Term.#arguments.kind#Id as Id, Term.#arguments.kind# as Name, Term.#arguments.kind#Alias as Alias) FROM #arguments.kind# as Term
+				WHERE Term.BlogRef = #int(blogId())# ORDER BY Term.#arguments.kind#")) {
+			arrayAppend(out, {
+				"id": javaCast("int", row["Id"]),
+				"name": toString(row["Name"] ?: ""),
+				"alias": toString(row["Alias"] ?: ""),
+				"postCount": javaCast("int", counts[toString(row["Id"])] ?: 0)
+			});
+		}
+		return out;
+	}
+
+	private numeric function lookupId(required string kind hint="Category or Tag", required string value) output="false" hint="The id of a category or tag given by its id or its alias, or 0." {
+		var rows = [];
+		if (reFind("^[0-9]{1,9}$", arguments.value)) {
+			rows = ormExecuteQuery("SELECT Term.#arguments.kind#Id FROM #arguments.kind# as Term WHERE Term.#arguments.kind#Id = :id AND Term.BlogRef = #int(blogId())#", { id: javaCast("int", arguments.value) });
+		} else if (reFind("^[A-Za-z0-9_-]{1,100}$", arguments.value)) {
+			rows = ormExecuteQuery("SELECT Term.#arguments.kind#Id FROM #arguments.kind# as Term WHERE Term.#arguments.kind#Alias = :alias AND Term.BlogRef = #int(blogId())#", { alias: arguments.value });
+		}
+		return arrayLen(rows) ? int(val(rows[1])) : 0;
+	}
+
+	private struct function postStates(required array ids) output="false" hint="{ postId: { public, isPage, alias, title } } for the posts that still exist." {
+		var out = {};
+		var row = "";
+		var clean = [];
+		var id = "";
+		for (id in arguments.ids) {
+			if (val(id) and not arrayFind(clean, int(val(id)))) { arrayAppend(clean, int(val(id))); }
+		}
+		if (not arrayLen(clean)) {
+			return out;
+		}
+		for (row in ormExecuteQuery("SELECT new Map (Post.PostId as PostId, Post.PostAlias as PostAlias, Post.Title as Title, Post.IsPage as IsPage, Post.Released as Released, Post.Remove as Remove)
+				FROM Post as Post WHERE Post.PostId IN (#arrayToList(clean)#)")) {
+			out[toString(row["PostId"])] = {
+				public: (isBoolean(row["Released"] ?: "") and row["Released"]) and not (isBoolean(row["Remove"] ?: "") and row["Remove"]),
+				isPage: isBoolean(row["IsPage"] ?: "") and row["IsPage"],
+				alias: toString(row["PostAlias"] ?: ""),
+				title: toString(row["Title"] ?: "")
+			};
+		}
+		return out;
+	}
+
+	// ********************************************************************************************
+	//	Helpers: answers, tokens, limits
+	// ********************************************************************************************
+
+	private struct function listAnswer(required struct response, required array items, required struct paging) output="false" {
+		var hasMore = arrayLen(arguments.items) gt arguments.paging.perPage;
+		if (hasMore) {
+			arrayDeleteAt(arguments.items, arrayLen(arguments.items));
+		}
+		arguments.response.body = { "data": arguments.items, "paging": { "page": javaCast("int", arguments.paging.page), "perPage": javaCast("int", arguments.paging.perPage), "hasMore": javaCast("boolean", hasMore) } };
+		return arguments.response;
+	}
+
+	private array function joinArrays(required array first, required array second) output="false" hint="A new array: the first, then the second (arrayMerge is Lucee only)." {
+		var out = duplicate(arguments.first);
+		var item = "";
+		for (item in arguments.second) {
+			arrayAppend(out, duplicate(item));
+		}
+		return out;
+	}
+
+	private struct function problem(required struct response, required numeric status, required string code, required string message) output="false" {
+		arguments.response.status = arguments.status;
+		arguments.response.body = { "error": { "code": arguments.code, "message": arguments.message } };
+		return arguments.response;
+	}
+
+	private struct function pagingFrom(required struct query, numeric most = variables.maxPerPage) output="false" {
+		var page = queryValue(arguments.query, "page");
+		var perPage = queryValue(arguments.query, "perPage");
+		return {
+			page: reFind("^[0-9]{1,6}$", page) ? min(max(int(page), 1), 100000) : 1,
+			perPage: reFind("^[0-9]{1,4}$", perPage) ? min(max(int(perPage), 1), arguments.most) : variables.defaultPerPage
+		};
+	}
+
+	private string function queryValue(required struct query, required string name) output="false" {
+		var key = "";
+		for (key in arguments.query) {
+			if (key eq arguments.name and isSimpleValue(arguments.query[key])) {
+				return trim(arguments.query[key]);
+			}
+		}
+		return "";
+	}
+
+	private string function headerValue(required struct headers, required string name) output="false" {
+		var key = "";
+		for (key in arguments.headers) {
+			if (key eq arguments.name and isSimpleValue(arguments.headers[key])) {
+				return trim(arguments.headers[key]);
+			}
+		}
+		return "";
+	}
+
+	private string function normalizePath(required string path) output="false" {
+		var clean = reReplace(trim(arguments.path), "/+$", "");
+		return len(clean) ? (left(clean, 1) eq "/" ? clean : "/" & clean) : "/";
+	}
+
+	private struct function findRoute(required string path) output="false" hint="{ handler, scope, params } for the path, or an empty struct." {
+		var route = "";
+		var pattern = "";
+		var found = [];
+		for (route in getRoutes()) {
+			// {alias} matches one part of the address made of letters, digits, dashes and underscores.
+			pattern = "^" & replace(route.path, "{alias}", "([A-Za-z0-9_-]{1,100})", "all") & "$";
+			found = reMatchNoCase(pattern, arguments.path);
+			if (arrayLen(found)) {
+				return { handler: route.handler, scope: route.scope, params: find("{alias}", route.path) ? { alias: reReplaceNoCase(arguments.path, pattern, "\1") } : {} };
+			}
+		}
+		return {};
+	}
+
+	private struct function findToken(required string authHeader) output="false" hint="{ tokenId, scopes, allowedOrigins, lastUsed } for a valid token, or an empty struct." {
+		var text = trim(reReplaceNoCase(arguments.authHeader, "^Bearer\s+", ""));
+		var rows = [];
+		if (not reFind("^glx_[a-f0-9]{64}$", text)) {
+			return {};
+		}
+		rows = ormExecuteQuery("FROM ApiToken WHERE TokenHash = :tokenHash AND BlogRef = :blogId", { tokenHash: lCase(hash(text, "SHA-256", "UTF-8")), blogId: javaCast("int", blogId()) });
+		if (not arrayLen(rows) or not isNull(rows[1].getRevokedAt())) {
+			return {};
+		}
+		return { tokenId: rows[1].getApiTokenId(), scopes: toString(rows[1].getScopes()), allowedOrigins: toString(rows[1].getAllowedOrigins()), lastUsed: rows[1].getLastUsed() };
+	}
+
+	private void function noteTokenUsed(required struct token) output="false" hint="Sets the token's last-used time, at most every 5 minutes." {
+		var row = "";
+		if (not isNull(arguments.token.lastUsed) and isDate(arguments.token.lastUsed) and dateDiff("n", arguments.token.lastUsed, now()) lt 5) {
+			return;
+		}
+		try {
+			row = entityLoadByPK("ApiToken", javaCast("int", arguments.token.tokenId));
+			if (not isNull(row)) {
+				row.setLastUsed(now());
+				transaction {
+					entitySave(row);
+				}
+			}
+		} catch (any saveError) {}
+	}
+
+	private boolean function originAllowedByAnyToken(required string origin) output="false" {
+		var row = "";
+		for (row in ormExecuteQuery("SELECT AllowedOrigins FROM ApiToken WHERE BlogRef = :blogId AND RevokedAt IS NULL AND AllowedOrigins <> ''", { blogId: javaCast("int", blogId()) })) {
+			if (listFindNoCase(row, arguments.origin)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	private struct function countRequest(required string key, required numeric limit) output="false" hint="Counts a request for this address or token in the current minute: { count, limit, retryAfter }." {
+		var minute = dateTimeFormat(now(), "yyyymmddHHnn");
+		var count = 0;
+		var name = "";
+		lock name="galaxieApiRate_#application.applicationName#" type="exclusive" timeout="2" throwontimeout="false" {
+			if (not structKeyExists(application, "galaxieApiRate") or application.galaxieApiRate.minute neq minute) {
+				application.galaxieApiRate = { minute: minute, counts: {} };
+			}
+			application.galaxieApiRate.counts[arguments.key] = (application.galaxieApiRate.counts[arguments.key] ?: 0) + 1;
+			count = application.galaxieApiRate.counts[arguments.key];
+		}
+		return { count: count, limit: arguments.limit, retryAfter: 60 - second(now()) };
+	}
+
+	private string function clientAddress() output="false" {
+		return toString(cgi.remote_addr);
+	}
+
+	private boolean function intranetMode() output="false" {
+		try {
+			return structKeyExists(application, "signIn") and application.signIn.getSetting("windowsIntranet", "0") eq "1";
+		} catch (any settingError) {
+			// Can't tell: play it safe.
+			return true;
+		}
+	}
+
+	private struct function blogInfo() output="false" {
+		return { "name": toString(application.BlogDbObj.getBlogTitle()), "url": toString(application.blogHostUrl ?: "") };
+	}
+
+	private string function newTokenText() output="false" {
+		var random = createObject("java", "java.security.SecureRandom").init();
+		var raw = createObject("java", "java.lang.reflect.Array").newInstance(createObject("java", "java.lang.Byte").TYPE, javaCast("int", 32));
+		random.nextBytes(raw);
+		return "glx_" & lCase(binaryEncode(raw, "hex"));
+	}
+
+	private any function parseSince(required string text) output="false" hint="The time as a date on this server's clock, or an empty string." {
+		var instant = "";
+		if (reFind("^[0-9]{4}-[0-9]{2}-[0-9]{2}$", arguments.text)) {
+			arguments.text = arguments.text & "T00:00:00Z";
+		}
+		if (not reFind("^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}(:[0-9]{2}(\.[0-9]{1,9})?)?(Z|[+-][0-9]{2}:[0-9]{2})?$", arguments.text)) {
+			return "";
+		}
+		if (not reFind("(Z|[+-][0-9]{2}:[0-9]{2})$", arguments.text)) {
+			arguments.text = arguments.text & "Z";
+		}
+		try {
+			instant = createObject("java", "java.time.OffsetDateTime").parse(arguments.text).toInstant();
+			return createObject("java", "java.util.Date").init(javaCast("long", instant.toEpochMilli()));
+		} catch (any parseError) {
+			return "";
+		}
+	}
+
+	private string function isoDate(required any value, required boolean serverClock hint="true: the date is on this server's clock (now()); false: on the blog's clock (post dates).") output="false" {
+		var zoneId = "";
+		var localTime = "";
+		if (isNull(arguments.value) or not isDate(arguments.value)) {
+			return "";
+		}
+		try {
+			zoneId = arguments.serverClock ? "" : application.blog.getBlogTimeZoneId();
+			if (not len(zoneId)) {
+				zoneId = application.blog.getServerJavaTimeZone().getID();
+			}
+			localTime = createObject("java", "java.time.LocalDateTime").of(javaCast("int", year(arguments.value)), javaCast("int", month(arguments.value)), javaCast("int", day(arguments.value)),
+				javaCast("int", hour(arguments.value)), javaCast("int", minute(arguments.value)), javaCast("int", second(arguments.value)));
+			return localTime.atZone(createObject("java", "java.time.ZoneId").of(zoneId)).toInstant().toString();
+		} catch (any dateError) {
+			return dateTimeFormat(dateConvert("local2utc", arguments.value), "yyyy-mm-dd'T'HH:nn:ss'Z'");
+		}
+	}
+
+	private string function siteOrigin() output="false" {
+		return reReplace(application.blogHostUrl ?: "", "^(https?://[^/]+).*$", "\1");
+	}
+
+	private string function wholeAddress(required string address) output="false" hint="An address from the site's root made whole (/images/x.webp to https://example.com/images/x.webp)." {
+		if (left(arguments.address, 1) eq "/" and left(arguments.address, 2) neq "//") {
+			return siteOrigin() & arguments.address;
+		}
+		return arguments.address;
+	}
+
+	private string function wholeAddresses(required string html) output="false" hint="Every src and href from the site's root made whole, so the HTML works on another site." {
+		return reReplace(arguments.html, '(src|href)="/([^/])', '\1="' & siteOrigin() & '/\2', "all");
+	}
+
+	private void function pruneChangesDaily() output="false" {
+		var today = dateFormat(now(), "yyyy-mm-dd");
+		if ((application.galaxieApiChangesPruned ?: "") eq today) {
+			return;
+		}
+		application.galaxieApiChangesPruned = today;
+		try {
+			transaction {
+				ormExecuteQuery("DELETE FROM ApiChange WHERE Occurred < :oldest", { oldest: dateAdd("d", -variables.keepChangesDays, now()) });
+			}
+		} catch (any pruneError) {}
+	}
+
+	private numeric function blogId() output="false" {
+		return application.BlogDbObj.getBlogId();
+	}
+
+}

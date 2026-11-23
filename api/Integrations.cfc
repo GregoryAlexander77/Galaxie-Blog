@@ -1,8 +1,8 @@
 /*
-	Integrations (2026-11-22): what the Integrations window (window 133) calls. Outgoing webhooks for now; API tokens come next
-	(public API design step 3). Every function needs a signed-in user who may change server settings (EditServerSetting) and the
+	Integrations (2026-11-22): what the Integrations window (window 133) calls. Outgoing webhooks, and the public
+	API's tokens (2026-11-23). Every function needs a signed-in user who may change server settings (EditServerSetting) and the
 	window's token. The answers are JSON made here (returnformat plain), so they look the same on Lucee and Adobe ColdFusion.
-	The work is in models/services/Webhooks.cfc (application.blog.webhooks).
+	The work is in models/services/Webhooks.cfc (application.blog.webhooks) and PublicApi.cfc (application.blog.publicApi).
 */
 component displayName="Integrations" extends="ApiBase" output="false" hint="Outgoing webhooks (2026-11-22): what the Integrations window calls. Called by the browser." {
 
@@ -59,6 +59,37 @@ component displayName="Integrations" extends="ApiBase" output="false" hint="Outg
 			return refused();
 		}
 		return answer(application.blog.webhooks.sendTest(arguments.webhookId));
+	}
+
+	// API tokens (2026-11-23, public API v1): models/services/PublicApi.cfc.
+
+	remote string function getApiTokens(string csrfToken = "") returnformat="plain" output="false" hint="Every API token (never the token itself), the parts a token can read, and the API's addresses." {
+		if (not allowed(arguments.csrfToken)) {
+			return refused();
+		}
+		return answer({ "success": true, "tokens": application.blog.publicApi.getTokens(), "scopes": application.blog.publicApi.getScopeList(),
+			"apiUrl": application.blog.publicApi.getBaseUrl(), "docsUrl": (application.blogHostUrl ?: "") & "/api/v1/docs.cfm" });
+	}
+
+	remote string function saveApiToken(string csrfToken = "", numeric tokenId = 0, string name = "", string scopes = "", string allowedOrigins = "") returnformat="plain" output="false" hint="Adds or changes an API token. A new one answers with the token, once." {
+		if (not allowed(arguments.csrfToken)) {
+			return refused();
+		}
+		return answer(application.blog.publicApi.saveToken(tokenId = arguments.tokenId, name = arguments.name, scopes = arguments.scopes, allowedOrigins = arguments.allowedOrigins));
+	}
+
+	remote string function revokeApiToken(string csrfToken = "", numeric tokenId = 0) returnformat="plain" output="false" hint="Revokes an API token: refused from now on." {
+		if (not allowed(arguments.csrfToken)) {
+			return refused();
+		}
+		return answer({ "success": application.blog.publicApi.revokeToken(arguments.tokenId) });
+	}
+
+	remote string function deleteApiToken(string csrfToken = "", numeric tokenId = 0) returnformat="plain" output="false" hint="Removes an API token from the list." {
+		if (not allowed(arguments.csrfToken)) {
+			return refused();
+		}
+		return answer({ "success": application.blog.publicApi.deleteToken(arguments.tokenId) });
 	}
 
 	remote string function sendWebhookAgain(string csrfToken = "", numeric deliveryId = 0) returnformat="plain" output="false" hint="Sends one delivery again now." {

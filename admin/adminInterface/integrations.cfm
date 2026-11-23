@@ -1,6 +1,7 @@
 <!--- Integrations (window 133, 2026-11-22, owner: public API design step 2). Outgoing webhooks: the blog tells another service when
 something happens (a post goes live, a comment is approved...). Administrators only (EditServerSetting), like Sign-in Options.
-The work is in models/services/Webhooks.cfc; this window calls api/Integrations.cfc. API tokens (step 3) will get their own section here. --->
+The work is in models/services/Webhooks.cfc; this window calls api/Integrations.cfc. 2026-11-23 (step 3): the public API's address,
+its docs and its tokens (models/services/PublicApi.cfc). --->
 <cfsilent>
 <cfset igBlockClass = HtmlUtilsObj.getKendoClass('')>
 </cfsilent>
@@ -18,6 +19,8 @@ The work is in models/services/Webhooks.cfc; this window calls api/Integrations.
 	#integrationsWindow table.igLog td, #integrationsWindow table.igLog th { padding: 4px 6px; border-top: 1px solid rgba(128,128,128,.25); text-align: left; vertical-align: top; }
 	#integrationsWindow table.igLog td.igText { word-break: break-word; max-width: 320px; }
 	#integrationsWindow pre.igCode { white-space: pre-wrap; font-size: 90%; margin: 6px 0 0; }
+	#integrationsWindow .igScopes label { display: block; margin: 3px 0; }
+	#integrationsWindow code.igApiUrl { word-break: break-all; }
 </style>
 <cfoutput>
 <table class="k-content adminBlocks" width="100%" cellpadding="5" cellspacing="0" border="0" style="table-layout: fixed">
@@ -104,6 +107,55 @@ The work is in models/services/Webhooks.cfc; this window calls api/Integrations.
 <pre class="igCode">expected = "sha256=" &amp; lCase(hmac(timestampHeader &amp; "." &amp; body, secret, "HmacSHA256", "utf-8"));
 isReal = compare(signatureHeader, expected) eq 0;</pre>
 	</td></tr>
+
+	<!--- The public API (2026-11-23): its address, docs and tokens. --->
+	<cfset igApiClass = HtmlUtilsObj.getKendoClass(igHelpClass)>
+	<tr data-ig="api" class="blockSpacer"><td colspan="2" class="#igApiClass# border"></td></tr>
+	<tr data-ig="api"><td colspan="2" class="#igApiClass#">
+		<h4 class="adminBlockHeading">API</h4>
+		Other sites and apps can read your released posts and pages, categories and tags as JSON, the same things your RSS feed
+		shows. Members-only posts give their teaser only. Comments and the list of changes need a token, which you make below.
+		The <a href="#encodeForHtmlAttribute(application.blogHostUrl & '/api/v1/docs.cfm')#" target="_blank" rel="noopener">API docs</a>
+		explain how to use it, for whoever builds the other side. Its address:
+		<div><code class="igApiUrl">#encodeForHtml(application.blog.publicApi.getBaseUrl())#</code></div>
+	</td></tr>
+	<tr data-ig="api"><td colspan="2" class="#igApiClass#">
+		<h4 class="adminBlockHeading">Your tokens</h4>
+		<div id="igTokenList"><div class="igEmpty">Loading...</div></div>
+	</td></tr>
+	<tr data-ig="api">
+		<td class="#igApiClass#"></td>
+		<td class="#igApiClass#"><button type="button" class="k-button k-primary normalFontWeight" id="igTokenAdd" title="Make a token for another site or app"><i class="fontAwesomeIcon fas fa-plus"></i>Make a token</button></td>
+	</tr>
+	<cfset igTokenFormClass = HtmlUtilsObj.getKendoClass(igApiClass)>
+	<tr data-ig="apiform" class="igTokenForm blockSpacer" style="display: none"><td colspan="2" class="#igTokenFormClass# border"></td></tr>
+	<tr data-ig="apiform" class="igTokenForm" style="display: none"><td colspan="2" class="#igTokenFormClass#"><h4 class="adminBlockHeading" id="igTokenFormTitle">Make a token</h4></td></tr>
+	<tr data-ig="apiform" class="igTokenForm" style="display: none">
+		<td class="#igTokenFormClass#" align="right"><label for="igTokenName">Name:</label></td>
+		<td class="#igTokenFormClass#"><input type="text" id="igTokenName" class="k-textbox" style="width: 95%" maxlength="100" placeholder="eg. My phone app"></td>
+	</tr>
+	<tr data-ig="apiform" class="igTokenForm" style="display: none">
+		<td class="#igTokenFormClass#" align="right" valign="top">May also read:</td>
+		<td class="#igTokenFormClass# igScopes"><div id="igScopeList"></div><span class="k-form-hint">Released posts, pages, categories, tags and search need no token.</span></td>
+	</tr>
+	<tr data-ig="apiform" class="igTokenForm" style="display: none"><td colspan="2" class="#igTokenFormClass#"><span class="k-form-hint">Only if pages on another web site call the API from the visitor's browser: that site's address, like https://example.com, one per line. Leave it empty for apps and servers.</span></td></tr>
+	<tr data-ig="apiform" class="igTokenForm" style="display: none">
+		<td class="#igTokenFormClass#" align="right" valign="top"><label for="igTokenOrigins">Web sites:</label></td>
+		<td class="#igTokenFormClass#"><textarea id="igTokenOrigins" class="k-textbox" style="width: 95%; height: 4.5em" maxlength="1000" placeholder="https://"></textarea></td>
+	</tr>
+	<tr data-ig="apiform" class="igTokenForm" style="display: none">
+		<td class="#igTokenFormClass#"></td>
+		<td class="#igTokenFormClass#">
+			<button type="button" class="k-button k-primary normalFontWeight" id="igTokenSave" title="Save this token"><i class="fontAwesomeIcon fas fa-check"></i>Save</button>
+			<button type="button" class="k-button normalFontWeight" id="igTokenCancel" title="Close the form without saving">Cancel</button>
+		</td>
+	</tr>
+	<tr data-ig="apiform" class="igTokenShown igTokenShownSpacer blockSpacer" style="display: none"><td colspan="2" class="#igTokenFormClass# border"></td></tr>
+	<tr data-ig="apiform" class="igTokenShown" style="display: none"><td colspan="2" class="#igTokenFormClass#">
+		<strong>The token</strong>. Copy it into the other site or app now: it's shown only this once. If you lose it, revoke it and make a new one.
+		<div class="igSecret" id="igTokenText"></div>
+		<button type="button" class="k-button normalFontWeight" id="igTokenCopy" title="Copy the token"><i class="fontAwesomeIcon fas fa-copy"></i>Copy</button>
+	</td></tr>
 </table>
 </cfoutput>
 <script>
@@ -117,7 +169,7 @@ isReal = compare(signatureHeader, expected) eq 0;</pre>
 	// One color per section, alternating, counting only the sections that are showing (owner's rule): the form, the secret and
 	// the delivery log come and go, so the colors are set again each time.
 	function recolor() {
-		var order = ["intro", "list", "form", "log", "help"];
+		var order = ["intro", "list", "form", "log", "help", "api", "apiform"];
 		var color = "k-content";
 		$.each(order, function (i, name) {
 			var rows = $('#integrationsWindow tr[data-ig="' + name + '"]').filter(function () { return $(this).css("display") !== "none"; });
@@ -305,7 +357,114 @@ isReal = compare(signatureHeader, expected) eq 0;</pre>
 		});
 	}
 
+	// ********************************************************************************************
+	//	API tokens (2026-11-23)
+	// ********************************************************************************************
+	var scopes = [];
+	var editingTokenId = 0;
+
+	function scopeLabel(name) {
+		for (var i = 0; i < scopes.length; i++) { if (scopes[i].name === name) { return scopes[i].label.replace(/ \(.*\)$/, ""); } }
+		return name;
+	}
+
+	function drawTokens() {
+		call("getApiTokens", {}, function (r) {
+			var box = $("#igTokenList").empty();
+			if (!r.success) { box.append($('<div class="igEmpty"></div>').text(r.message || "Couldn't be loaded.")); return; }
+			scopes = r.scopes || [];
+			drawScopeChoices();
+			var rows = r.tokens || [];
+			if (!rows.length) { box.append('<div class="igEmpty">None yet. The public parts work without one.</div>'); return; }
+			$.each(rows, function (i, t) {
+				var row = $('<div class="igRow"></div>');
+				var parts = t.scopes ? $.map(t.scopes.split(","), scopeLabel).join(", ") : "only the public parts";
+				var who = $('<div class="igWho"></div>')
+					.append($("<strong></strong>").text(t.name), t.revoked ? ' <span class="k-form-hint">(revoked)</span>' : "", "<br>")
+					.append($('<span class="k-form-hint"></span>').text(t.tokenStart + "... Reads " + parts.toLowerCase() + "."), "<br>");
+				if (t.allowedOrigins) { who.append($('<span class="igUrl k-form-hint"></span>').text("Web sites: " + t.allowedOrigins.split(",").join(", ")), "<br>"); }
+				who.append($('<span class="k-form-hint"></span>').text("Made " + t.created + ". " + (t.revoked ? "Revoked " + t.revoked + "." : (t.lastUsed ? "Last used " + t.lastUsed + "." : "Not used yet."))));
+				var buttons = $('<div class="igButtons"></div>');
+				if (!t.revoked) {
+					$('<button type="button" class="k-button normalFontWeight" title="Change the name, what it may read, or the web sites"><i class="fontAwesomeIcon fas fa-pen"></i>Edit</button>').on("click", function () { openTokenForm(t); }).appendTo(buttons);
+					$('<button type="button" class="k-button normalFontWeight" title="Stop this token working at once"><i class="fontAwesomeIcon fas fa-ban"></i>Revoke</button>').on("click", function () { revokeToken(t); }).appendTo(buttons);
+				}
+				$('<button type="button" class="k-button normalFontWeight" title="Remove this token from the list"><i class="fontAwesomeIcon fas fa-trash"></i>Delete</button>').on("click", function () { deleteToken(t); }).appendTo(buttons);
+				row.append(who, buttons);
+				box.append(row);
+			});
+		});
+	}
+
+	function drawScopeChoices() {
+		var box = $("#igScopeList");
+		if (box.children().length) { return; }
+		$.each(scopes, function (i, s) {
+			box.append($("<label></label>").append($('<input type="checkbox" class="k-checkbox igScope">').val(s.name), " ", document.createTextNode(s.label)));
+		});
+	}
+
+	function openTokenForm(t) {
+		editingTokenId = t ? t.tokenId : 0;
+		$("#igTokenFormTitle").text(t ? "Change " + t.name : "Make a token");
+		$("#igTokenName").val(t ? t.name : "");
+		var list = t ? t.scopes : "comments,changes";
+		$("#igScopeList input").each(function () { this.checked = $.inArray(this.value, list.split(",")) > -1; });
+		$("#igTokenOrigins").val(t && t.allowedOrigins ? t.allowedOrigins.split(",").join("\n") : "");
+		$(".igTokenShown").hide();
+		$(".igTokenForm").show();
+		recolor();
+		$("#igTokenName").focus();
+	}
+
+	function closeTokenForm() { $(".igTokenForm").hide(); editingTokenId = 0; recolor(); }
+	$("#igTokenAdd").on("click", function () { openTokenForm(null); });
+	$("#igTokenCancel").on("click", closeTokenForm);
+
+	$("#igTokenSave").on("click", function () {
+		var btn = $(this).prop("disabled", true);
+		var list = $("#igScopeList input:checked").map(function () { return this.value; }).get().join(",");
+		call("saveApiToken", { tokenId: editingTokenId, name: $.trim($("#igTokenName").val()), scopes: list, allowedOrigins: $("#igTokenOrigins").val() }, function (r) {
+			btn.prop("disabled", false);
+			if (!r.success) { alert2("Not saved", r.message || "Please try again."); return; }
+			closeTokenForm();
+			drawTokens();
+			if (r.token) {
+				$("#igTokenText").text(r.token);
+				$(".igTokenShown").show();
+				recolor();
+			}
+			galaxieNotify("Saved", r.token ? "Copy the token below into the other site or app." : "The token was saved.", "info");
+		});
+	});
+
+	$("#igTokenCopy").on("click", function () {
+		var text = $("#igTokenText").text();
+		if (navigator.clipboard) { navigator.clipboard.writeText(text).then(function () { galaxieNotify("Copied", "The token is on your clipboard.", "info"); }); }
+	});
+
+	function revokeToken(t) {
+		galaxieConfirm("Revoke " + t.name + "?", "It stops working at once. It stays in the list, marked revoked, until you delete it.", function () {
+			call("revokeApiToken", { tokenId: t.tokenId }, function (r) {
+				if (!r.success) { alert2("Not revoked", r.message || "Please try again."); return; }
+				if (editingTokenId === t.tokenId) { closeTokenForm(); }
+				drawTokens();
+			});
+		});
+	}
+
+	function deleteToken(t) {
+		galaxieConfirm("Delete " + t.name + "?", t.revoked ? "It's removed from the list." : "It stops working at once and is removed from the list.", function () {
+			call("deleteApiToken", { tokenId: t.tokenId }, function (r) {
+				if (!r.success) { alert2("Not deleted", r.message || "Please try again."); return; }
+				if (editingTokenId === t.tokenId) { closeTokenForm(); }
+				drawTokens();
+			});
+		});
+	}
+
 	recolor();
 	drawList();
+	drawTokens();
 })();
 </script>
