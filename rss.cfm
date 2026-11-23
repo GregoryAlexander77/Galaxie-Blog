@@ -78,7 +78,7 @@ so feed readers and aggregators don't pick up a test site's posts. No post has t
 
 <!--- Note: this is being cached to the filesystem and I retrieve it using a cfinclude. Comment out this code and uncomment the line below it to see a realtime feed. --->
 <cfsavecontent variable="variables.feedXML">
-	<!---<cfmodule template="#application.baseUrl#/tags/galaxieCache.cfm" cachename="#cachename#" scope="html" file="#application.baseUrl#/cache/rss/#cacheName#.cfm" timeout="#application.timeout#" disabled="#disabled#">--->
+	<!---<cfmodule template="#application.baseUrl#/includes/core/galaxieCache.cfm" cachename="#cachename#" scope="html" file="#application.baseUrl#/cache/rss/#cacheName#.cfm" timeout="#application.timeout#" disabled="#disabled#">--->
 		<cfoutput>
 			#application.blog.generateRSS(mode=mode,params=params,version=version,additionalTitle=additionalTitle)#
 		</cfoutput>

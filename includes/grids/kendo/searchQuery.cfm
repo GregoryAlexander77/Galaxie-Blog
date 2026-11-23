@@ -13,7 +13,7 @@
 </cfsilent>
 <html>
 <head><cfoutput>
-	<script type="text/javascript" src="#application.baseUrl#/common/libs/dayjs/dayjs.min.js"></script>
+	<script type="text/javascript" src="#application.baseUrl#/assets/libs/dayjs/dayjs.min.js"></script>
 	</cfoutput>
 	<p>All columns are sortable and searchable/filterable. Click on the User Id to see the visitor detail.</p>
 </head>

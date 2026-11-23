@@ -178,9 +178,9 @@ We need to inspect the URL to determine the provider, ie youtube, vimeo or a loc
 <!doctype html>
 <head>
 	<!-- Plyr (our HTML5 media player) -->
-	<cfoutput><script src="#application.baseUrl#/common/libs/plyr/plyr.js"></script>
+	<cfoutput><script src="#application.baseUrl#/assets/libs/plyr/plyr.js"></script>
 	<!-- Defer the plyr css. -->
-	<link rel="stylesheet" href="#application.baseUrl#/common/libs/plyr/themeCss/#kendoTheme#.css" /></cfoutput>
+	<link rel="stylesheet" href="#application.baseUrl#/assets/libs/plyr/themeCss/#kendoTheme#.css" /></cfoutput>
 </head>
 		
 <cfif isDebug>

@@ -12,7 +12,7 @@
 </cfsilent>
 <html>
 <head><cfoutput>
-	<script type="text/javascript" src="#application.baseUrl#/common/libs/dayjs/dayjs.min.js"></script>
+	<script type="text/javascript" src="#application.baseUrl#/assets/libs/dayjs/dayjs.min.js"></script>
 	</cfoutput>
 	<cfif len(pageTitle)><h2><cfoutput>#pageTitle#</cfoutput></h2></cfif>
 	<p>Anonymous visitors whose IP address or HTTP User-Agent string is currently banned (see the Ban Visitors admin interface). Banning an IP or User-Agent blocks every visitor using it, so this grid can list more than one row per banned entry if the same IP or User-Agent has been seen paired with different visitors. All columns are sortable and searchable/filterable.</p>

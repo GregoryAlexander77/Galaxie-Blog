@@ -114,27 +114,27 @@
 	<!--- Special fonts --->
 	@font-face {
 		font-family: "Eras Light";
-		src: url(/blog/common/fonts/erasLight.woff2) format("woff2");
+		src: url(/blog/assets/fonts/erasLight.woff2) format("woff2");
 	}
 	@font-face {
 		font-family: "Eras Book";
-		src: url(/blog/common/fonts/erasBook.woff2) format("woff2");
+		src: url(/blog/assets/fonts/erasBook.woff2) format("woff2");
 	}
 	@font-face {
 		font-family: "Eras Bold";
-		src: url(/blog/common/fonts/erasBold.woff2) format("woff2");
+		src: url(/blog/assets/fonts/erasBold.woff2) format("woff2");
 	}			
 	@font-face {
 		font-family: "Eras Demi";
-		src: url(/blog/common/fonts/erasDemi.woff2) format("woff2");
+		src: url(/blog/assets/fonts/erasDemi.woff2) format("woff2");
 	}
 	@font-face {
 		font-family: "Eras Med";
-		src: url(/blog/common/fonts/erasMed.woff2) format("woff2");
+		src: url(/blog/assets/fonts/erasMed.woff2) format("woff2");
 	}
 	@font-face {
 		font-family: "Kaufmann Script Bold";
-		src: url(/blog/common/fonts/kaufmannScriptBold.woff2) format("woff2");
+		src: url(/blog/assets/fonts/kaufmannScriptBold.woff2) format("woff2");
 	}
 </style> 
 <!--- Include the css. --->

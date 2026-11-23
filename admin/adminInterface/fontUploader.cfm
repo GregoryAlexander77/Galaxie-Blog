@@ -14,7 +14,7 @@
 	<!---<cfoutput>primaryButtonColor: #primaryButtonColor#</cfoutput>--->
 	<input type="hidden" name="fontIdList" id="fontIdList" value=""/>
 	<p>You may upload woff2 fonts to the server.</p>
-	<p>Due to the encrypted nature and the high size of the .ttf and .otf fonts, we are not supporting uploads of these files at this time. In an upcoming version, we will be supporting more font types. If you must use another font, such as a .ttf or an .otf file, please upload these fonts manually to the /common/fonts/ folder and manually create the CSS rules in the /includes/templates/font.cfm template.</p> 
+	<p>Due to the encrypted nature and the high size of the .ttf and .otf fonts, we are not supporting uploads of these files at this time. In an upcoming version, we will be supporting more font types. If you must use another font, such as a .ttf or an .otf file, please upload these fonts manually to the /assets/fonts/ folder and manually create the CSS rules in the /includes/templates/font.cfm template.</p> 
     <div id="fontUppyUpload"></div>
     <script>
 		var uppy = Uppy.Core({

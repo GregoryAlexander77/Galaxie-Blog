@@ -12,7 +12,7 @@
 </cfsilent>
 <html>
 <head><cfoutput>
-	<script type="text/javascript" src="#application.baseUrl#/common/libs/dayjs/dayjs.min.js"></script>
+	<script type="text/javascript" src="#application.baseUrl#/assets/libs/dayjs/dayjs.min.js"></script>
 	</cfoutput>
 	<p>All columns are sortable and searchable/filterable. To change a user's name, edit the First/Last Name cell and click Save on the toolbar. Click the user name to view full user details.</p>
 	<button id="newUserBtn" class="k-button k-primary" type="button" onclick="createAdminInterfaceWindow(7,'','addUser');">Create New User</button>

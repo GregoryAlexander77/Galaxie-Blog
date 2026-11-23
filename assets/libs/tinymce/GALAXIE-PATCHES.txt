@@ -20,5 +20,5 @@ No longer needed in 5.10.9 (they were 5.5.1 patches):
    - .webp in the image dialog's Upload tab: 5.10 uses the images_file_types setting in includes/templates/js/tinyMce.cfm.
    - 'image/webp': 'webp' in BlobCache.mimeToExt: 5.10 has it.
 
-Not part of TinyMCE: plugins/iconfonts (Galaxie's own) and common/js/galaxieCodeEditor.js (the Source code button in CodeMirror).
+Not part of TinyMCE: plugins/iconfonts (Galaxie's own) and assets/js/galaxieCodeEditor.js (the Source code button in CodeMirror).
 The js/ folder here is an old copy of a few files and is not loaded.

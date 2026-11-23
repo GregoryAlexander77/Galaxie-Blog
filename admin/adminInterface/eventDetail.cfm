@@ -481,7 +481,7 @@ person:user:5 / person:guest:3 in OrganizerUrl ("guest" is only the internal nam
 </table>
 </cfoutput>
 
-<!--- "Not found? Add it" template for the sign-up form dropdown (common/js/adminDropDowns.js). Outside cfoutput: Kendo templates use #. --->
+<!--- "Not found? Add it" template for the sign-up form dropdown (assets/js/adminDropDowns.js). Outside cfoutput: Kendo templates use #. --->
 <script id="eventRsvpFormNoData" type="text/x-kendo-tmpl">
 	# var value = galaxieTypedText(instance); #
 	<div># if (value.length) { #Form not found. Do you want to build '#: value #'?# } else { #There are no forms yet.# } #</div>

@@ -1,6 +1,6 @@
 <cfif not application.kendoCommercial>
 	<!--- Include the stylesheet for the theme for jsGrid. The Kendo grid stylsheet will be included if we are using the commerial version of Kendo --->
-	<cfinclude template="#application.baseUrl#/common/libs/jsGrid/kendoThemeCss.cfm">
+	<cfinclude template="#application.baseUrl#/assets/libs/jsGrid/kendoThemeCss.cfm">
 </cfif>
 <cfsilent>
 

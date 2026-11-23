@@ -1,7 +1,7 @@
 <!--- Insert Product window (window 115, 2026-10-21), opened by the post editor's Insert Product button and Insert > Product menu item
 (includes/templates/js/tinyMce.cfm). Inserts a placeholder for a product card into the post or page:
 <div class="galaxieProduct" data-product="product-alias">[Product: Name]</div>, or data-product="*" for every product (a list, as on a
-shop page). On the site, common/js/shop.js shows the card there; in a feed or an email it becomes a link to the post. --->
+shop page). On the site, assets/js/shop.js shows the card there; in a feed or an email it becomes a link to the post. --->
 <cfset insertableProducts = [{ "productId": 0, "alias": "*", "name": "All products (a list of everything for sale)" }]>
 <cfloop array="#application.shop.listProducts(activeOnly = true)#" index="thisProduct">
 	<cfset arrayAppend(insertableProducts, { "productId": thisProduct.productId, "alias": thisProduct.alias, "name": thisProduct.name & " (" & thisProduct.priceText & ")" })>

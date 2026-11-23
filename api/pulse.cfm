@@ -1,7 +1,7 @@
 <cfsetting enablecfoutputonly="true" showdebugoutput="false">
 <!---
 	Live updates (2026-11-07): what changed since the browser last looked, by channel (models/Pulse.cfc). Asked every so often by
-	common/js/galaxiePulse.js. Kept as small as a request can be: no database, no files, no visitor logging (it isn't a page view).
+	assets/js/galaxiePulse.js. Kept as small as a request can be: no database, no files, no visitor logging (it isn't a page view).
 
 	Ask:    pulse.cfm?c=comments:1731012345678,admin:comments:0     (channel:last version seen; 0 = first ask)
 	Answer: { "on": true, "seconds": 30, "channels": { "comments": { "v": 1731012399999, "events": [ { "postId": 14 } ], "reset": false } } }

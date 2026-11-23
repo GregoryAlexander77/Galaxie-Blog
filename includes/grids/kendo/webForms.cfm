@@ -7,7 +7,7 @@
 </cfsilent>
 <html>
 <head><cfoutput>
-	<script type="text/javascript" src="#application.baseUrl#/common/libs/dayjs/dayjs.min.js"></script>
+	<script type="text/javascript" src="#application.baseUrl#/assets/libs/dayjs/dayjs.min.js"></script>
 	</cfoutput>
 </head>
 <body>

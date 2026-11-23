@@ -325,7 +325,7 @@ and deleteAvailabilityException -> application.bookings (models/Bookings.cfc), w
 </table>
 </cfoutput>
 
-<!--- "Not found? Add it" templates for the two location dropdowns (common/js/adminDropDowns.js). Outside cfoutput: Kendo templates use #. --->
+<!--- "Not found? Add it" templates for the two location dropdowns (assets/js/adminDropDowns.js). Outside cfoutput: Kendo templates use #. --->
 <script id="hoursLocationNoData" type="text/x-kendo-tmpl">
 	# var value = galaxieTypedText(instance); #
 	<div>Location not found. Do you want to add '#: value #'?</div>

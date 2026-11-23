@@ -4,7 +4,7 @@ would solve that and keep the current step in focus"). It took the place of the 
 3 where the heading sits and how it gives way to the post, 4 an optional cover picture. Mock-up the owner approved:
 https://claude.ai/artifact/9GdzwQPFeTWmFun1KCGkGb. Finish saves it all at once (ProxyController.cfc savePostHeroParallax ->
 Scenes.cfc usePostHeroParallax, alias post-hero-{postId}), then the Hero window's preview and summary line redraw. The steps run on
-common/js/galaxieWizard.js, as the Site Wizard does. optArgs is the postId. --->
+assets/js/galaxieWizard.js, as the Site Wizard does. optArgs is the postId. --->
 <cfsilent>
 <cfset mhwPostId = val(URL.optArgs)>
 <cfset mhwPosts = application.blog.getPostByPostId(mhwPostId, true, true)>
@@ -51,7 +51,7 @@ common/js/galaxieWizard.js, as the Site Wizard does. optArgs is the postId. --->
 	<cfset mhwFontExt = application.serverSupportsWoff2 ? "woff2" : "woff">
 	<cfloop array="#mhwFonts#" index="mhwFont">
 		<cfif not (isBoolean(mhwFont["WebSafeFont"] ?: "") and mhwFont["WebSafeFont"]) and len(mhwFont["FileName"] ?: "")>
-			<cfset mhwFontCss = mhwFontCss & '@font-face{font-family:"' & replace(mhwFont["Font"], '"', '', 'all') & '";src:url(' & application.baseUrl & '/common/fonts/' & mhwFont["FileName"] & '.' & mhwFontExt & ') format("' & mhwFontExt & '");font-display:swap;}'>
+			<cfset mhwFontCss = mhwFontCss & '@font-face{font-family:"' & replace(mhwFont["Font"], '"', '', 'all') & '";src:url(' & application.baseUrl & '/assets/fonts/' & mhwFont["FileName"] & '.' & mhwFontExt & ') format("' & mhwFontExt & '");font-display:swap;}'>
 		</cfif>
 	</cfloop>
 	<cfset mhwFontNames = []>
@@ -253,8 +253,8 @@ common/js/galaxieWizard.js, as the Site Wizard does. optArgs is the postId. --->
 </div>
 </cfoutput>
 
-<script src="<cfoutput>#application.baseUrl#</cfoutput>/common/js/galaxieWizard.js"></script>
-<script src="<cfoutput>#application.baseUrl#/common/js/galaxieHeroStill.js?v=#dateTimeFormat(getFileInfo(expandPath(application.baseUrl & '/common/js/galaxieHeroStill.js')).lastModified, 'yyyymmddHHnnss')#</cfoutput>"></script>
+<script src="<cfoutput>#application.baseUrl#</cfoutput>/assets/js/galaxieWizard.js"></script>
+<script src="<cfoutput>#application.baseUrl#/assets/js/galaxieHeroStill.js?v=#dateTimeFormat(getFileInfo(expandPath(application.baseUrl & '/assets/js/galaxieHeroStill.js')).lastModified, 'yyyymmddHHnnss')#</cfoutput>"></script>
 <script>
 (function () {
 	var BASE = "<cfoutput>#application.baseUrl#</cfoutput>";
@@ -481,7 +481,7 @@ common/js/galaxieWizard.js, as the Site Wizard does. optArgs is the postId. --->
 	});
 	$("#mhwCoverUpload").on("click", function () { createAdminInterfaceWindow(80, postId); });
 	// A still of the chosen picture: its layers drawn on one 1600x900 picture the way the post shows them (centered, covering the box),
-	// then sent as the cover through the cover window's own upload. Shared with the Scene wizard (common/js/galaxieHeroStill.js, 11-16).
+	// then sent as the cover through the cover window's own upload. Shared with the Scene wizard (assets/js/galaxieHeroStill.js, 11-16).
 	$("#mhwCoverStill").on("click", function () {
 		var s = starterByKey(chosen); if (!s) { return; }
 		var button = $(this).prop("disabled", true);

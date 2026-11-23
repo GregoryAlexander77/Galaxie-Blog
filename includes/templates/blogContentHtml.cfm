@@ -48,7 +48,7 @@
 		cacheKey computed just above - it still worked (each cache still wrote to its own distinct file), but it
 		shared its server-scope cache-metadata bookkeeping (timeout/hit count) with that unrelated cache. Now uses
 		cacheKey, like it was clearly meant to. --->
-		<cfmodule template="#application.baseUrl#/tags/galaxieCache.cfm" cachename="#cacheKey#" scope="html" file="#application.baseUrl#/cache/cards/#cacheKey#.cfm" timeout="#(24*3600)#" debug="false" disabled="#application.disableCache#">
+		<cfmodule template="#application.baseUrl#/includes/core/galaxieCache.cfm" cachename="#cacheKey#" scope="html" file="#application.baseUrl#/cache/cards/#cacheKey#.cfm" timeout="#(24*3600)#" debug="false" disabled="#application.disableCache#">
 			<cfinvoke component="#application.blog#" method="getPost" returnvariable="getPosts">
 				<cfinvokeargument name="showPopularPosts" value="true">
 				<cfinvokeargument name="showPages" value="false">
@@ -375,7 +375,7 @@
 				</cfif>
 				<!--- galaxieCache will read content between the cfmodule tags (or a normal tag) and save the content to the file system. This can't be in a cfsilent block --->
 				</cfsilent>
-				<cfmodule template="#application.baseUrl#/tags/galaxieCache.cfm" cachename="#cachename#" scope="html" file="#application.baseUrl#/cache/posts/#cacheName#.cfm" debug="false" disabled="#disableCache#">
+				<cfmodule template="#application.baseUrl#/includes/core/galaxieCache.cfm" cachename="#cachename#" scope="html" file="#application.baseUrl#/cache/posts/#cacheName#.cfm" debug="false" disabled="#disableCache#">
 				<cfsilent>		
 				<!--- For desktop clients, handle multiple maps on a page. If there are multiple maps, we need to create a script that will load all of the maps at the top of the page. If we are using a mobile device and there are multiple maps- we will use an iframe to display the map. --->
 				<cfif not session.isMobile and i eq 1 and listLen(enclosureMapIdList) gt 1>
@@ -422,7 +422,7 @@
 				</cfsilent>
 				<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[#crumbJson#]}</script>
 				<!-- Render the article for postId <cfoutput>#postId#</cfoutput> -->
-				<!--- data-postid: a form placed in the post sends it with each submission (common/js/webForms.js, 2026-10-13). --->
+				<!--- data-postid: a form placed in the post sends it with each submission (assets/js/webForms.js, 2026-10-13). --->
 				<article data-postid="<cfoutput>#postId#</cfoutput>">
 					<div class="blogPost <cfif promotedPost>highlightedWidget<cfelse>widget</cfif> k-content"><!--- Highlight the post with the themes accent color if it is promoted. --->
 						<span class="innerContentContainer">
@@ -551,7 +551,7 @@
 								</cfif>
 							</cfif><!---<cfif len(morebody)>--->
 							<!--- Forms assigned to this post under "Show on" in the form editor (2026-10-13): the form, its sign-up list or both,
-							below the post's text. Only placeholders are written here, as the page is cached; common/js/webForms.js fetches them. --->
+							below the post's text. Only placeholders are written here, as the page is cached; assets/js/webForms.js fetches them. --->
 							<cfif not postLocked and getPageMode() eq 'post' and structKeyExists(application, "webForms")>
 								<cfloop array="#application.webForms.getPlacementsForPost(postId)#" index="webFormPlacement">
 									<cfif webFormPlacement.showForm><div class="galaxieWebForm" data-webform="#encodeForHtmlAttribute(webFormPlacement.alias)#"></div></cfif>
@@ -841,7 +841,7 @@
 						<!--- galaxieCache will read content between the cfmodule tags (or a normal tag) and save the content to the file system. This can't be in a cfsilent block --->
 						</cfsilent>
 						<cfif not postIsBookingPage>
-						<cfmodule template="#application.baseUrl#/tags/galaxieCache.cfm" cachename="#cachename#" scope="html" file="#application.baseUrl#/cache/bio/#cacheName#.cfm" debug="false" disabled="#disableCache#">
+						<cfmodule template="#application.baseUrl#/includes/core/galaxieCache.cfm" cachename="#cachename#" scope="html" file="#application.baseUrl#/cache/bio/#cacheName#.cfm" debug="false" disabled="#disableCache#">
 						<cfoutput>
 						<!---<cfdump var="#authorData#">--->
 						<!--- Guard against an empty authorData: getUser() can come back with no row (for example, a userId that does not resolve the way it usually does when a post is reached through the pageTypeId=9 custom-page path rather than its own URL), and authorData[1] would otherwise raise an error here. --->
@@ -940,7 +940,7 @@
 						<cfif not application.includeDisqus> 
 								<h3 class="topContent">Comments</h3>
 								<!--- The count in words (2026-11-07, owner: "There are 1 comments" didn't make sense). Live updates rewrite the whole sentence
-								(common/js/galaxieLiveComments.js commentSentence), so keep the two wordings the same. --->
+								(assets/js/galaxieLiveComments.js commentSentence), so keep the two wordings the same. --->
 								<cfset commentCountNumber = val(commentCount)>
 								<p><span class="galaxieCommentCount" data-post-id="#postId#"><cfif commentCountNumber eq 0>No comments yet.<cfelseif commentCountNumber eq 1>There is 1 comment.<cfelse>There are #commentCountNumber# comments.</cfif></span></p> 
 							<cfif not allowComment>
@@ -987,7 +987,7 @@
 								</cfif> 
 								<!--- galaxieCache will read content between the cfmodule tags (or a normal tag) and save the content to the file system. This can't be in a cfsilent block --->
 								</cfsilent>
-								<cfmodule template="#application.baseUrl#/tags/galaxieCache.cfm" cachename="#cachename#" scope="html" file="#application.baseUrl#/cache/comments/#cacheName#.cfm" debug="false" disabled="#disableCache#">
+								<cfmodule template="#application.baseUrl#/includes/core/galaxieCache.cfm" cachename="#cachename#" scope="html" file="#application.baseUrl#/cache/comments/#cacheName#.cfm" debug="false" disabled="#disableCache#">
 								<!-- Comments that are shown when the user clicks on the arrow button to open the container. -->
 								<div id="comment#postId#" class="widget k-content" style="display:none;"> 
 									<cfinclude template="content/postComments.cfm">
@@ -995,9 +995,9 @@
 							</cfmodule><!--- End Cache Comment --->
 							<!--- Comment reactions (2026-11-16): the counts and the visitor's own choice, filled in after the page loads. Outside the cache. --->
 							<cfif not structKeyExists(application, "commentReactionsJsVersion")>
-								<cftry><cfset application.commentReactionsJsVersion = dateTimeFormat(getFileInfo(expandPath(application.baseUrl & "/common/js/galaxieCommentReactions.js")).lastModified, "yyyymmddHHnnss")><cfcatch type="any"><cfset application.commentReactionsJsVersion = application.blog.getVersion()></cfcatch></cftry>
+								<cftry><cfset application.commentReactionsJsVersion = dateTimeFormat(getFileInfo(expandPath(application.baseUrl & "/assets/js/galaxieCommentReactions.js")).lastModified, "yyyymmddHHnnss")><cfcatch type="any"><cfset application.commentReactionsJsVersion = application.blog.getVersion()></cfcatch></cftry>
 							</cfif>
-							<script src="#application.baseUrl#/common/js/galaxieCommentReactions.js?v=#encodeForUrl(application.commentReactionsJsVersion)#" data-url="#encodeForHtmlAttribute(application.proxyControllerUrl)#" defer></script>
+							<script src="#application.baseUrl#/assets/js/galaxieCommentReactions.js?v=#encodeForUrl(application.commentReactionsJsVersion)#" data-url="#encodeForHtmlAttribute(application.proxyControllerUrl)#" defer></script>
 						</cfif><!---<cfif application.includeDisqus>--->
 						</cfif><!---<cfif showCommentInterface>--->
 						</span><!---<span class="innerContentContainer">--->

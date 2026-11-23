@@ -1,7 +1,7 @@
 <!--- Insert Form window (window 86, 2026-10-13), opened by the post editor's Insert Form button and Insert > Form menu item (includes/templates/js/tinyMce.cfm).
 Inserts a placeholder for the chosen form into the post: <div class="galaxieWebForm" data-webform="alias">[Form: Title]</div>.
 For a form whose sign-up list is public it can also insert the list, <div class="galaxieWebFormList" data-webform="alias">[Sign-up list: Title]</div>.
-On the site, common/js/webForms.js replaces them with the real form and list; in a feed or an email they become links to the post.
+On the site, assets/js/webForms.js replaces them with the real form and list; in a feed or an email they become links to the post.
 The dropdown is searchable. When nothing matches, its Build Form button opens the form editor (window 84) with the typed
 text as the new form's title; saving there calls refreshInsertWebFormWindow (below), which reloads this window and selects
 the new form - the same "not found, add it?" pattern as the Author dropdown on a new post.

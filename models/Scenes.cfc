@@ -1,4 +1,4 @@
-component displayName="Scenes" output="false" hint="Galaxie 5 scenes in the database (2026-10-19, phase 3): the scrolling heroes built by common/js/galaxieScene.js. Tables Scene, SceneSection and SceneLayer, created on first use (DatabaseUpdater.createTableIfMissing). Created on first use by blog.cfc getScenes(). A post shows a scene with <galaxieScene>alias</galaxieScene> in its header (Renderer.renderScene). Design: doc/aiDraftArticles/parallaxScenesDesign.cfm." {
+component displayName="Scenes" output="false" hint="Galaxie 5 scenes in the database (2026-10-19, phase 3): the scrolling heroes built by assets/js/galaxieScene.js. Tables Scene, SceneSection and SceneLayer, created on first use (DatabaseUpdater.createTableIfMissing). Created on first use by blog.cfc getScenes(). A post shows a scene with <galaxieScene>alias</galaxieScene> in its header (Renderer.renderScene). Design: doc/aiDraftArticles/parallaxScenesDesign.cfm." {
 
 /*
 	2026-11-21: converted from tags to script (no change in what it does).
@@ -100,8 +100,8 @@ public void function setSetting(required string name, required string value) out
 }
 
 public array function getLocalLibraryFiles() output="false"
-		hint="The GSAP files this server has in common/libs/gsap3/ (the fallback when cdnjs can't be reached, or the only source when the owner chose this server only)." {
-	var folder = expandPath(application.baseUrl & "/common/libs/gsap3/");
+		hint="The GSAP files this server has in assets/libs/gsap3/ (the fallback when cdnjs can't be reached, or the only source when the owner chose this server only)." {
+	var folder = expandPath(application.baseUrl & "/assets/libs/gsap3/");
 	var found = [];
 	var name = "";
 	for (name in listToArray("gsap.min.js,ScrollTrigger.min.js,SplitText.min.js")) {
@@ -119,15 +119,15 @@ public string function getEngineConfigScript() output="false"
 	for (name in libFiles) { arrayAppend(parts, serializeJSON(name)); }
 	// still (2026-10-20): GreenSock switched off in Blog Options - the engine loads nothing and shows the scene without movement.
 	var still = structKeyExists(application, "includeGsap") and isBoolean(application.includeGsap) and not application.includeGsap;
-	return '<script>window.GalaxieSceneConfig = { "source": "' & source & '", "still": ' & (still ? 'true' : 'false') & ', "localBase": ' & serializeJSON(application.baseUrl & "/common/libs/gsap3/") & ', "local": [' & arrayToList(parts, ",") & '] };</script>';
+	return '<script>window.GalaxieSceneConfig = { "source": "' & source & '", "still": ' & (still ? 'true' : 'false') & ', "localBase": ' & serializeJSON(application.baseUrl & "/assets/libs/gsap3/") & ', "local": [' & arrayToList(parts, ",") & '] };</script>';
 }
 
 public string function getEngineUrl() output="false"
-		hint="The address of the scene engine (common/js/galaxieScene.js) with the file's last-changed time on it, so browsers fetch a changed engine instead of an old cached copy. Worked out once per application start." {
+		hint="The address of the scene engine (assets/js/galaxieScene.js) with the file's last-changed time on it, so browsers fetch a changed engine instead of an old cached copy. Worked out once per application start." {
 	var filePath = "";
 	if (not structKeyExists(variables, "engineUrl")) {
-		filePath = expandPath(application.baseUrl & "/common/js/galaxieScene.js");
-		variables.engineUrl = application.baseUrl & "/common/js/galaxieScene.js" & (fileExists(filePath) ? "?v=" & dateTimeFormat(getFileInfo(filePath).lastModified, "yyyymmddHHnnss") : "");
+		filePath = expandPath(application.baseUrl & "/assets/js/galaxieScene.js");
+		variables.engineUrl = application.baseUrl & "/assets/js/galaxieScene.js" & (fileExists(filePath) ? "?v=" & dateTimeFormat(getFileInfo(filePath).lastModified, "yyyymmddHHnnss") : "");
 	}
 	return variables.engineUrl;
 }
@@ -700,7 +700,7 @@ public string function getFontFaceCss(required string sceneJson) output="false"
 		// getFont's rows are case-sensitive maps on Adobe ColdFusion (HQL "new Map"), so the keys are written exactly.
 		if (arrayLen(font) and len(font[1]["FileName"] ?: "") and not (isBoolean(font[1]["WebSafeFont"] ?: "") and font[1]["WebSafeFont"])) {
 			// The same family name as the public pages' own @font-face rules (includes/templates/font.cfm).
-			css = css & '@font-face{font-family:"' & replace(font[1]["Font"], '"', '', 'all') & '";src:url(' & application.baseUrl & '/common/fonts/' & font[1]["FileName"] & '.' & ext & ') format("' & ext & '");font-display:swap;}';
+			css = css & '@font-face{font-family:"' & replace(font[1]["Font"], '"', '', 'all') & '";src:url(' & application.baseUrl & '/assets/fonts/' & font[1]["FileName"] & '.' & ext & ') format("' & ext & '");font-display:swap;}';
 		}
 	}
 	return css;

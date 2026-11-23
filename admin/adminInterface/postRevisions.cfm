@@ -3,7 +3,7 @@ post's id in optArgs. Lists the copies kept each time the post was saved (models
 Restore puts its title, description and text back in Edit Post, unsaved: pressing Submit there is what keeps it, and the version it
 replaces is already in this list. Autosaves are never here (PostAutosave.cfc).
 Compare (step 3, 2026-11-18): Changes on a row shows what that save changed (against the copy below it), and any two checked copies can
-be compared (common/js/galaxieDiff.js). --->
+be compared (assets/js/galaxieDiff.js). --->
 <cfsilent>
 <cfset prPostId = val(URL.optArgs ?: 0)>
 <cfset prAllowed = structKeyExists(session, "capabilityList") and (listFindNoCase(session.capabilityList, "EditPost") or listFindNoCase(session.capabilityList, "ReleasePost"))>
@@ -105,7 +105,7 @@ be compared (common/js/galaxieDiff.js). --->
 	</cfif>
 </cfif>
 </cfoutput>
-<script src="<cfoutput>#application.baseUrl#</cfoutput>/common/js/galaxieDiff.js?v=20261118"></script>
+<script src="<cfoutput>#application.baseUrl#</cfoutput>/assets/js/galaxieDiff.js?v=20261118"></script>
 <script>
 	var prPostId = <cfoutput>#prPostId#</cfoutput>;
 	var prCsrf = "<cfoutput>#csrfToken#</cfoutput>";

@@ -120,8 +120,8 @@
 	<cfparam name="includeCommonCss" default="false">
 	
 	<!--- The Galaxie code editor (2026-11-07): the Source code button opens the post's HTML in CodeMirror. It replaces the old
-	third-party codemirror plugin (removed in 4.31 for its security issues); see common/js/galaxieCodeEditor.js for why this one is safe. --->
-	<cfset galaxieCodeEditorPath = application.baseUrl & "/common/js/galaxieCodeEditor.js">
+	third-party codemirror plugin (removed in 4.31 for its security issues); see assets/js/galaxieCodeEditor.js for why this one is safe. --->
+	<cfset galaxieCodeEditorPath = application.baseUrl & "/assets/js/galaxieCodeEditor.js">
 	
 	<!--- Note: don't use the autosave plugin- its buggy! I removed the codemirror plugin in May of 26. I used to use 'codemirror' as a plugin that replaced 'code', however, it has security issues. --->
 	<cfparam name="pluginList" default="'advlist autolink lists hr link image charmap print preview anchor',
@@ -142,7 +142,7 @@
 	<!--- If the cookie name exists, the cookie name is equal to the Remove any unused editors from our editor array in memory --->
 	<cfif isDefined("cookie.#selectorId#") and cookie[selectorId] neq selectorName>
 		<!--- Include the get-video-id script. This will be used to determine the video provider and the video id --->
-		<script src="<cfoutput>#application.baseUrl#</cfoutput>/common/libs/get-video-id/dist/get-video-id.umd.min.js"></script>
+		<script src="<cfoutput>#application.baseUrl#</cfoutput>/assets/libs/get-video-id/dist/get-video-id.umd.min.js"></script>
 		<!--- Remove the unused editor --->
 		<script>
 			<cfoutput>
@@ -246,8 +246,8 @@
 			(2026-10-10): the Kendo folder from Blog Options when one is set, otherwise the built-in Kendo Core folder, and
 			the blog's base path added only if the folder doesn't already start with it (or is a full http address). This
 			used to add the base path every time, so with the blog in /blog and the Kendo folder set to
-			/blog/common/libs/kendo/ the editor asked for /blog/blog/common/libs/kendo/... and got 404s. --->
-			<cfset editorKendoLocation = len(trim(application.kendoFolderPath)) ? trim(application.kendoFolderPath) : application.baseUrl & "/common/libs/kendoCore/">
+			/blog/assets/libs/kendo/ the editor asked for /blog/blog/assets/libs/kendo/... and got 404s. --->
+			<cfset editorKendoLocation = len(trim(application.kendoFolderPath)) ? trim(application.kendoFolderPath) : application.baseUrl & "/assets/libs/kendoCore/">
 			<cfif left(editorKendoLocation, 4) neq "http" and len(application.baseUrl) and findNoCase(application.baseUrl, editorKendoLocation) neq 1>
 				<cfset editorKendoLocation = application.baseUrl & editorKendoLocation>
 			</cfif>
@@ -256,14 +256,14 @@
 			"<cfoutput>#editorKendoLocation##trim(getTheme[1]['KendoCommonCssFileLocation'])#</cfoutput>",
 			"<cfoutput>#editorKendoLocation##trim(getTheme[1]['KendoThemeCssFileLocation'])#</cfoutput>",
 			<!--- Tabs (2026-11-19): in the editor each tab shows under its title, one after the other, inside a dashed box. --->
-			"<cfoutput>#application.baseUrl#</cfoutput>/common/css/galaxieTabs.css",
+			"<cfoutput>#application.baseUrl#</cfoutput>/assets/css/galaxieTabs.css",
 			<!--- Include font awesome --->
 			"https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css"],
 		<cfelse>
 			<!--- Include font awesome --->
 			content_css: ["https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css"],
 		</cfif>
-			//<cfoutput>#application.baseUrl#</cfoutput>/common/libs/tinymce/skins/ui/oxide/content.css"
+			//<cfoutput>#application.baseUrl#</cfoutput>/assets/libs/tinymce/skins/ui/oxide/content.css"
 			height: "<cfoutput>#editorHeight#</cfoutput>",
 			<!--- This only works with tinymce 5.6+ --->
 			images_file_types: 'jpeg,jpg,jpe,jfi,jif,jfif,png,gif,bmp<cfif application.imageEngineSupportsWebP>,webp</cfif>',<!--- No WebP where this server can't read it (2026-10-16) --->
@@ -345,7 +345,7 @@
 			codesample_languages: [
 				{ text: 'HTML/XML', value: 'markup' },
 				<!--- Shells (2026-10-24, owner): PowerShell, Bash (Linux/macOS commands), the Windows command line (batch) and a terminal
-				session with prompts and output (shell-session). common/libs/prism/prism.min.js has them. --->
+				session with prompts and output (shell-session). assets/libs/prism/prism.min.js has them. --->
 				{ text: 'Bash / Shell', value: 'bash' },
 				{ text: 'JavaScript', value: 'javascript' },
 				{ text: 'CSS', value: 'css' },
@@ -396,7 +396,7 @@
 			<!--- Declare the font faces and set the font properties for the editor body and, in the Hero window, the moving gradient's CSS (11-06, owner: its preview came up empty; the editor drops the style tag that comes with the preview)
 			and one size for every hero preview, 470x264 (16:9) like the moving hero and cover previews (11-06, owner: the gradient was 235x130, the
 			animation 470x260, a carousel 825x580, a map or video 750x432). A picture keeps its own shape at the same width. --->
-			content_style: '<cfoutput><cfloop from="1" to="#arrayLen(getSelfHostedFonts)#" index="i">@font-face {font-family: "#getSelfHostedFonts[i]['Font']#"; src: url("#application.baseUrl#/common/fonts/#getSelfHostedFonts[i]['FileName']#.#fontExtension#") format("#fontExtension#");}</cfloop> body { font-family:#themeBodyFont#; font-size:14px; } blockquote[class*=k-notification-] { margin: 1em 0; padding: 10px 16px; border: 1px solid; border-left-width: 5px; border-radius: 4px; } blockquote.k-notification-info { border-color: ##7fb2e5; border-left-color: ##0066cc; background: ##eef5fc; } blockquote.k-notification-success { border-color: ##9fd49a; border-left-color: ##37b400; background: ##f0f9ee; } blockquote.k-notification-warning { border-color: ##f3d38a; border-left-color: ##e8a400; background: ##fdf7e8; } blockquote.k-notification-error { border-color: ##ef9f97; border-left-color: ##d9372b; background: ##fcefee; } div.galaxieScene { border: 2px dashed ##8a8a8a; border-radius: 6px; padding: 28px 12px; text-align: center; color: ##555; background: ##f4f4f4; }<cfif includeGradient> [data-type=gradient], iframe[data-type=animation], iframe[data-type=carousel], iframe[data-type=mapRoute], iframe[data-type=video], [data-mce-p-data-type=animation] > iframe, [data-mce-p-data-type=carousel] > iframe, [data-mce-p-data-type=mapRoute] > iframe, [data-mce-p-data-type=video] > iframe, [data-type=movingHero], [data-type=coverPreview] { width: 470px !important; max-width: 100% !important; height: 264px !important; box-sizing: border-box; } .mce-preview-object[data-mce-p-data-type] { max-width: 100%; } .entryImage img[data-type=image] { width: 470px; max-width: 100%; height: auto; } #tinyMceGradientMotionCss#</cfif>',</cfoutput>
+			content_style: '<cfoutput><cfloop from="1" to="#arrayLen(getSelfHostedFonts)#" index="i">@font-face {font-family: "#getSelfHostedFonts[i]['Font']#"; src: url("#application.baseUrl#/assets/fonts/#getSelfHostedFonts[i]['FileName']#.#fontExtension#") format("#fontExtension#");}</cfloop> body { font-family:#themeBodyFont#; font-size:14px; } blockquote[class*=k-notification-] { margin: 1em 0; padding: 10px 16px; border: 1px solid; border-left-width: 5px; border-radius: 4px; } blockquote.k-notification-info { border-color: ##7fb2e5; border-left-color: ##0066cc; background: ##eef5fc; } blockquote.k-notification-success { border-color: ##9fd49a; border-left-color: ##37b400; background: ##f0f9ee; } blockquote.k-notification-warning { border-color: ##f3d38a; border-left-color: ##e8a400; background: ##fdf7e8; } blockquote.k-notification-error { border-color: ##ef9f97; border-left-color: ##d9372b; background: ##fcefee; } div.galaxieScene { border: 2px dashed ##8a8a8a; border-radius: 6px; padding: 28px 12px; text-align: center; color: ##555; background: ##f4f4f4; }<cfif includeGradient> [data-type=gradient], iframe[data-type=animation], iframe[data-type=carousel], iframe[data-type=mapRoute], iframe[data-type=video], [data-mce-p-data-type=animation] > iframe, [data-mce-p-data-type=carousel] > iframe, [data-mce-p-data-type=mapRoute] > iframe, [data-mce-p-data-type=video] > iframe, [data-type=movingHero], [data-type=coverPreview] { width: 470px !important; max-width: 100% !important; height: 264px !important; box-sizing: border-box; } .mce-preview-object[data-mce-p-data-type] { max-width: 100%; } .entryImage img[data-type=image] { width: 470px; max-width: 100%; height: auto; } #tinyMceGradientMotionCss#</cfif>',</cfoutput>
 			<!--- I am turning off script support as the setContent method will break if scripts are included. If you want it enabled add this string to the extended_valid_elements var below- 'script[src|async|defer|type|charset]', and use a different method to populate the editor. Alow a list item in order to incorporate font awesome icons, we also put onClick events on buttons. --->
 			extended_valid_elements: 'i[*],a[href|class|id|onClick],button[*],span[*],input[*],script[src|async|defer|type|charset],more',
 			<!--- Allows all elements: valid_elements : '*[*]', We need to allow javascript within URL's as are using javascript links in the navigation menu. Without this argument tinymce strips out the 'javascript:' string in URL's --->
@@ -438,7 +438,7 @@
 						});
 					}
 				});
-				<!--- Insert, Tabs (2026-11-19, owner): tabs in a post (common/js/galaxieTabs.js). Script and Tags puts two code blocks in
+				<!--- Insert, Tabs (2026-11-19, owner): tabs in a post (assets/js/galaxieTabs.js). Script and Tags puts two code blocks in
 				a CFML group, so a reader's choice switches every CFML example on the page. Each tab's title is the bold line at its top: type
 				over it to rename the tab. Inside a tab set, Add a tab and Remove this tab. A menu item only, like Callout. --->
 				var galaxieTabsHtml = function (group, tabs) {
@@ -495,7 +495,7 @@
 					}
 				});
 				<!--- Personal pages (2026-11-19, owner, members-only step 6). Insert, Member detail: a signed-in member sees their own first
-				name (etc.) there, everyone else the words typed here (common/js/members.js fills it in the browser). Insert, Show only to: a
+				name (etc.) there, everyone else the words typed here (assets/js/members.js fills it in the browser). Insert, Show only to: a
 				block only some people see; the server leaves it out for everyone else (Renderer.cfc filterShowTo). Menu items only. --->
 				var galaxieDetailChoices = [
 					{ key: 'firstName', text: 'First name', fallback: 'friend' },
@@ -1153,7 +1153,7 @@
 				});
 			</cfif>			<cfif includeWebForm>
 				<!--- Forms (2026-10-13): places one of the blog's forms in the post. Opens the Insert Form window (86), which inserts
-				<div class="galaxieWebForm" data-webform="alias">[Form: Title]</div>; common/js/webForms.js shows the real form there. --->
+				<div class="galaxieWebForm" data-webform="alias">[Form: Title]</div>; assets/js/webForms.js shows the real form there. --->
 				editor.ui.registry.addIcon(
 					'webForm',
 					'<svg><span data-fa-symbol="webForm" class="fontAwesomeIcon fa-regular fa-pen-to-square">&nbsp;</span></svg>'
@@ -1209,7 +1209,7 @@
 			</cfif>
 			<cfif includeBooking>
 				<!--- Bookings (2026-10-14): places a booking widget in the post. Opens the Insert Booking window (93), which inserts
-				<div class="galaxieBooking" data-booking="alias or *">[Booking: Name]</div>; common/js/bookings.js shows it there. --->
+				<div class="galaxieBooking" data-booking="alias or *">[Booking: Name]</div>; assets/js/bookings.js shows it there. --->
 				editor.ui.registry.addIcon(
 					'booking',
 					'<svg><span data-fa-symbol="booking" class="fontAwesomeIcon fa-regular fa-calendar-check">&nbsp;</span></svg>'
@@ -1289,7 +1289,7 @@
 			</cfif>				
 			<cfif includeProduct>
 				<!--- The shop (2026-10-21): places a product card in the post. Opens the Insert Product window (115), which inserts
-				<div class="galaxieProduct" data-product="alias or *">[Product: Name]</div>; common/js/shop.js shows it there. --->
+				<div class="galaxieProduct" data-product="alias or *">[Product: Name]</div>; assets/js/shop.js shows it there. --->
 				editor.ui.registry.addIcon(
 					'product',
 					'<svg><span data-fa-symbol="product" class="fontAwesomeIcon fa-solid fa-cart-shopping">&nbsp;</span></svg>'

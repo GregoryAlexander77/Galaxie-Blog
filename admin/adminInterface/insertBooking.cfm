@@ -1,7 +1,7 @@
 <!--- Insert Booking window (window 93, 2026-10-14), opened by the post editor's Insert Booking button and Insert > Booking menu item
 (includes/templates/js/tinyMce.cfm). Inserts a placeholder for a booking widget into the post:
 <div class="galaxieBooking" data-booking="type-alias">[Booking: Name]</div>, or data-booking="*" for every booking type (clients
-choose, grouped by category). On the site, common/js/bookings.js shows the widget there; in a feed or an email it becomes a link
+choose, grouped by category). On the site, assets/js/bookings.js shows the widget there; in a feed or an email it becomes a link
 to the post. --->
 <cfset insertableBookingTypes = [{ "bookingTypeId": 0, "alias": "*", "name": "All bookings (clients choose)" }]>
 <cfloop array="#application.bookings.getBookingTypes(activeOnly = true)#" index="thisBookingType">
@@ -75,7 +75,7 @@ to the post. --->
 </table>
 </cfoutput>
 
-<!--- "Not found? Add it" template for the booking dropdown (common/js/adminDropDowns.js). Outside cfoutput: Kendo templates use #.
+<!--- "Not found? Add it" template for the booking dropdown (assets/js/adminDropDowns.js). Outside cfoutput: Kendo templates use #.
 The booking type editor calls refreshInsertBookingWindow after the save, which reloads this window with the new type selected. --->
 <script id="insertBookingNoData" type="text/x-kendo-tmpl">
 	# var value = galaxieTypedText(instance); #

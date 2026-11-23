@@ -2116,7 +2116,7 @@ PostAutosave.cfc) every 30 seconds when it changed, when this window closes, and
 away. When the window opens with a copy that differs from the post, the bar at the top offers to restore it or throw it away. Not
 TinyMCE's autosave plugin: that keeps one copy per page address and editor, and every Edit Post window is on /admin/ with the same
 editor, so all posts shared one copy; it also only kept the editor's content. --->
-<script src="<cfoutput>#application.baseUrl#</cfoutput>/common/js/galaxieDiff.js?v=20261118"></script>
+<script src="<cfoutput>#application.baseUrl#</cfoutput>/assets/js/galaxieDiff.js?v=20261118"></script>
 <script>
 (function () {
 	var postId = <cfoutput>#val(getPost[1]['PostId'])#</cfoutput>;

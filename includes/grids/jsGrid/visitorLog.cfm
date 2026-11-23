@@ -56,11 +56,11 @@ made from one site in the last 30 days (0 is everything in the log), bots left o
 </cfsilent>
 <html>
 <head><cfoutput>
-	<link type="text/css" rel="stylesheet" href="<cfoutput>#application.baseUrl#</cfoutput>/common/libs/jsGrid/jsgrid.min.css" />
+	<link type="text/css" rel="stylesheet" href="<cfoutput>#application.baseUrl#</cfoutput>/assets/libs/jsGrid/jsgrid.min.css" />
 	<!---<link type="text/css" rel="stylesheet" href="/test/kendoThemeCss.css" />--->
-	<cfinclude template="#application.baseUrl#/common/libs/jsGrid/kendoThemeCss.cfm">
-	<script type="text/javascript" src="#application.baseUrl#/common/libs/jsGrid/jsgrid.min.js"></script>
-	<script type="text/javascript" src="#application.baseUrl#/common/libs/dayjs/dayjs.min.js"></script>
+	<cfinclude template="#application.baseUrl#/assets/libs/jsGrid/kendoThemeCss.cfm">
+	<script type="text/javascript" src="#application.baseUrl#/assets/libs/jsGrid/jsgrid.min.js"></script>
+	<script type="text/javascript" src="#application.baseUrl#/assets/libs/dayjs/dayjs.min.js"></script>
 	</cfoutput><!--- Font Awesome: the admin page already loads 6.7.2 (head.cfm), and 6 still answers to the 4.x name "FontAwesome" used by the buttons below, so the old 4.7 link from stackpath.bootstrapcdn.com is gone (2026-11-11). --->
 	
 	<cfif len(pageTitle)><h2><cfoutput>#pageTitle#</cfoutput></h2></cfif>

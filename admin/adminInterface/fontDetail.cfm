@@ -24,13 +24,13 @@
 		<cfset useFont = getFont[1]["UseFont"]>
 			
 		<cfif woff2>
-			<cfset fontFileName = application.baseUrl & "/common/fonts/" & fileName & ".woff2">
+			<cfset fontFileName = application.baseUrl & "/assets/fonts/" & fileName & ".woff2">
 		<cfelseif woff>
-			<cfset fontFileName = application.baseUrl & "/common/fonts/" & fileName & ".woff">
+			<cfset fontFileName = application.baseUrl & "/assets/fonts/" & fileName & ".woff">
 		<cfelseif len(fileName)>
 			<!--- Woff2 is our standard font --->
 
-			<cfset fontFileName = application.baseUrl & "/common/fonts/" & fileName & ".woff2">
+			<cfset fontFileName = application.baseUrl & "/assets/fonts/" & fileName & ".woff2">
 		<cfelse>
 			<cfset fontFileName = "">
 		</cfif>
@@ -248,12 +248,12 @@
 	   <tr>
 		<td class="<cfoutput>#thisContentClass#</cfoutput>" colspan="2">
 			<input type="text" name="fileName" id="fileName" value="<cfoutput>#fileName#</cfoutput>" class="k-textbox" style="width: 95%">
-			<div class="k-form-hint">Without the extension. Font files are kept in common/fonts.</div>
+			<div class="k-form-hint">Without the extension. Font files are kept in assets/fonts.</div>
 		</td>
 	  </tr>
 	<cfelse><!---<cfif session.isMobile>--->
 	  <tr>
-	  	<td colspan="2" class="<cfoutput>#thisContentClass#</cfoutput>">Without the extension. Font files are kept in common/fonts.</td>
+	  	<td colspan="2" class="<cfoutput>#thisContentClass#</cfoutput>">Without the extension. Font files are kept in assets/fonts.</td>
 	  </tr>
 	  <tr height="2px">
 	  	<td align="left" valign="top" colspan="2" class="border <cfoutput>#thisContentClass#</cfoutput>"></td>

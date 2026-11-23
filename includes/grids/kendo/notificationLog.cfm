@@ -9,7 +9,7 @@ sent in the last 90 days. Read-only; Kendo filters and sorts in the browser (Pro
 </cfsilent>
 <html>
 <head><cfoutput>
-	<script type="text/javascript" src="#application.baseUrl#/common/libs/dayjs/dayjs.min.js"></script>
+	<script type="text/javascript" src="#application.baseUrl#/assets/libs/dayjs/dayjs.min.js"></script>
 	</cfoutput>
 	<p>Every notification the blog sent in the last 90 days, newest first: who it was for, the words they saw, and who caused it. A notification only shows on pages that are open at the time, so "Sent to open pages" means it went out, not that someone saw it. Hover over a status to see the page that caused it. All columns can be sorted and filtered.</p>
 </head>

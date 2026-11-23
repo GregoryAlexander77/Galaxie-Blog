@@ -1,7 +1,7 @@
 /*
 	2026-11-21: converted from tags to script (no change in what it does).
 */
-component displayName="CommentReactions" output="false" hint="Comment reactions (2026-11-16, owner; planned 10-22): a thumbs up or down on each comment and reply, with counts. One per visitor (the visitor-tracking gauid cookie, as for post reactions - ProxyController getReactionVisitorId); the same choice again takes it back, the other one switches it. Kept in CommentRating, made the first time it's needed. The comment html is cached and shared by every visitor, so the counts and the visitor's own choice are fetched after the page loads, one request per post (common/js/galaxieCommentReactions.js)." {
+component displayName="CommentReactions" output="false" hint="Comment reactions (2026-11-16, owner; planned 10-22): a thumbs up or down on each comment and reply, with counts. One per visitor (the visitor-tracking gauid cookie, as for post reactions - ProxyController getReactionVisitorId); the same choice again takes it back, the other one switches it. Kept in CommentRating, made the first time it's needed. The comment html is cached and shared by every visitor, so the counts and the visitor's own choice are fetched after the page loads, one request per post (assets/js/galaxieCommentReactions.js)." {
 
 	public any function init() output="false" {
 		return this;

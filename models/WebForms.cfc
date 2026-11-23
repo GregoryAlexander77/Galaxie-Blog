@@ -890,7 +890,7 @@ public string function getSubmissionsCsv(required numeric webFormId) output="fal
 	// The form on the site
 // *********************************************************************************************************************
 
-public string function renderFormHtml(required struct webForm hint="As returned by getForm().", boolean showCaptcha="false", struct choiceCounts={} hint="From getChoiceCounts(): limited choices then show how many spots are left, and a full one can't be picked.", string extraHtml="" hint="Already encoded HTML shown after the form's own fields, eg. an event RSVP's 'How many people?' (Events.cfc renderRsvpExtrasHtml).") output="false" hint="The HTML of a form for a post or page. Every label and value is encoded here. Kendo classes do the styling (k-textbox, k-checkbox, k-radio, k-button); common/js/webForms.js turns the dropdowns and dates into Kendo widgets, fills in the captcha and sends the form." {
+public string function renderFormHtml(required struct webForm hint="As returned by getForm().", boolean showCaptcha="false", struct choiceCounts={} hint="From getChoiceCounts(): limited choices then show how many spots are left, and a full one can't be picked.", string extraHtml="" hint="Already encoded HTML shown after the form's own fields, eg. an event RSVP's 'How many people?' (Events.cfc renderRsvpExtrasHtml).") output="false" hint="The HTML of a form for a post or page. Every label and value is encoded here. Kendo classes do the styling (k-textbox, k-checkbox, k-radio, k-button); assets/js/webForms.js turns the dropdowns and dates into Kendo widgets, fills in the captcha and sends the form." {
 	var html = createObject("java", "java.lang.StringBuilder").init();
 	// Not named "form": FORM is a ColdFusion scope.
 	var webFormData = arguments.webForm;
@@ -970,7 +970,7 @@ public string function renderFieldsHtml(required array fields hint="A form's fie
 						html.append('<input type="text" class="galaxieWebFormDate" id="' & id & '" name="' & encodeForHtmlAttribute(field.fieldName) & '"' & required & describedBy & '>');
 					break;
 					default:
-						// A signed-in member's details are filled into empty fields like these (2026-10-15) - see common/js/members.js.
+						// A signed-in member's details are filled into empty fields like these (2026-10-15) - see assets/js/members.js.
 						memberFill = field.fieldType eq "email" ? "email" : (field.fieldType eq "phone" ? "phone" : (field.fieldType eq "text" and reFindNoCase("^(your |full )?name$", trim(field.label)) ? "name" : ""));
 						html.append('<input type="' & (field.fieldType eq "email" ? "email" : (field.fieldType eq "phone" ? "tel" : (field.fieldType eq "number" ? "number" : "text"))) & '" class="k-textbox" id="' & id & '" name="' & encodeForHtmlAttribute(field.fieldName) & '" maxlength="1000" placeholder="' & encodeForHtmlAttribute(field.placeholder) & '"' & (field.fieldType eq "email" ? ' autocomplete="email"' : '') & (len(memberFill) ? ' data-member-fill="' & memberFill & '"' : '') & required & describedBy & '>');
 				}
@@ -1107,7 +1107,7 @@ public any function getMemberSentDate(required struct webForm, required string e
 	return rows.recordCount and isDate(rows.LastSent) ? rows.LastSent : "";
 }
 
-public string function renderPublicListHtml(required struct webForm hint="As returned by getForm().") output="false" hint="The form's public sign-up list: a summary of the limited choices, a search box and a table of the fields marked 'Show in the public list', oldest sign-up first. Hidden submissions are left out. Empty when the form's privacy switch (PublicList) is off. Every value is encoded here; common/js/webForms.js adds the searching and sorting." {
+public string function renderPublicListHtml(required struct webForm hint="As returned by getForm().") output="false" hint="The form's public sign-up list: a summary of the limited choices, a search box and a table of the fields marked 'Show in the public list', oldest sign-up first. Hidden submissions are left out. Empty when the form's privacy switch (PublicList) is off. Every value is encoded here; assets/js/webForms.js adds the searching and sorting." {
 	var html = createObject("java", "java.lang.StringBuilder").init();
 	var columns = [];
 	var field = "";

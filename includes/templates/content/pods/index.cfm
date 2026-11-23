@@ -48,7 +48,7 @@
 					</cfif>
 				</cfsilent>
 				<cfif isActive>
-					<cfmodule template="#application.baseUrl#/tags/galaxieCache.cfm" cachename="#cachename#" scope="html" file="#application.baseUrl#/cache/pods/#cacheName#.cfm" disabled="#application.disableCache#">
+					<cfmodule template="#application.baseUrl#/includes/core/galaxieCache.cfm" cachename="#cachename#" scope="html" file="#application.baseUrl#/cache/pods/#cacheName#.cfm" disabled="#application.disableCache#">
 					<div class="widget k-content flexItem">
 						<span class="innerContentContainer">
 							<h3 class="topContent"><i class="fas fa-file-download"></i> Download Galaxie Blog</h3>
@@ -93,7 +93,7 @@
 					<cfset cacheName = "upcomingEventsPod" & (session.isMobile ? "Mobile" : "")>
 				</cfsilent>
 				<cfif isActive>
-					<cfmodule template="#application.baseUrl#/tags/galaxieCache.cfm" cachename="#cacheName#" scope="html" file="#application.baseUrl#/cache/events/#cacheName#.cfm" timeout="#(60*60)#" disabled="#application.disableCache#">
+					<cfmodule template="#application.baseUrl#/includes/core/galaxieCache.cfm" cachename="#cacheName#" scope="html" file="#application.baseUrl#/cache/events/#cacheName#.cfm" timeout="#(60*60)#" disabled="#application.disableCache#">
 					<cfset upcomingEventsPodHtml = "">
 					<cftry>
 						<cfset upcomingEventsPodHtml = application.events.renderPodHtml()>
@@ -181,7 +181,7 @@
 				</cfsilent>
 				<!--- Only with something to list, or the owner's own content for it (2026-10-22: gregoryalexander.com, with no collections, showed an empty Page Collections box). --->
 				<cfif displayContentOutputData or arrayLen(getPages)>
-					<cfmodule template="#application.baseUrl#/tags/galaxieCache.cfm" cachename="#cachename#" displayContentOutputData="#displayContentOutputData#" getPages="#getPages#" scope="html" file="#application.baseUrl#/cache/pods/#cacheName#.cfm" disabled="#application.disableCache#">
+					<cfmodule template="#application.baseUrl#/includes/core/galaxieCache.cfm" cachename="#cachename#" displayContentOutputData="#displayContentOutputData#" getPages="#getPages#" scope="html" file="#application.baseUrl#/cache/pods/#cacheName#.cfm" disabled="#application.disableCache#">
 					<div class="widget k-content flexItem">
 						<span class="innerContentContainer">
 							<h3 class="topContent"><i class="fas fa-book-open"></i> <cfif session.isMobile>Collections<cfelse>Page Collections</cfif></h3>
@@ -223,7 +223,7 @@
 				</cfsilent>
 				<!--- Only with pages to list (2026-10-22), not an empty box. --->
 				<cfif arrayLen(homepagePagesForPod)>
-					<cfmodule template="#application.baseUrl#/tags/galaxieCache.cfm" cachename="#cachename#" scope="html" file="#application.baseUrl#/cache/pods/#cacheName#.cfm" disabled="#application.disableCache#">
+					<cfmodule template="#application.baseUrl#/includes/core/galaxieCache.cfm" cachename="#cachename#" scope="html" file="#application.baseUrl#/cache/pods/#cacheName#.cfm" disabled="#application.disableCache#">
 					<div class="widget k-content flexItem">
 						<span class="innerContentContainer">
 							<h3 class="topContent"><i class="fa-regular fa-file-lines"></i> Featured Pages</h3>
@@ -254,7 +254,7 @@
 					</cfif>
 				</cfsilent>
 				<cfif isActive>
-					<cfmodule template="#application.baseUrl#/tags/galaxieCache.cfm" cachename="#cachename#" scope="html" file="#application.baseUrl#/cache/pods/#cacheName#.cfm" disabled="#application.disableCache#">
+					<cfmodule template="#application.baseUrl#/includes/core/galaxieCache.cfm" cachename="#cachename#" scope="html" file="#application.baseUrl#/cache/pods/#cacheName#.cfm" disabled="#application.disableCache#">
 					<div class="widget k-content flexItem">
 						<span class="innerContentContainer">
 							<h3 class="topContent"><i class="far fa-newspaper"></i> Recent Posts</h3>
@@ -288,7 +288,7 @@
 					</cfif>
 				</cfsilent>
 				<cfif isActive>
-					<cfmodule template="#application.baseUrl#/tags/galaxieCache.cfm" cachename="#cachename#" scope="html" file="#application.baseUrl#/cache/pods/#cacheName#.cfm" disabled="#application.disableCache#">
+					<cfmodule template="#application.baseUrl#/includes/core/galaxieCache.cfm" cachename="#cachename#" scope="html" file="#application.baseUrl#/cache/pods/#cacheName#.cfm" disabled="#application.disableCache#">
 					<div class="widget k-content flexItem">
 						<span class="innerContentContainer">
 							<h3 class="topContent"><i class="fas fa-comments"></i> Recent Comments</h3>
@@ -316,7 +316,7 @@
 					</cfif>
 				</cfsilent>
 				<cfif isActive>
-					<cfmodule template="#application.baseUrl#/tags/galaxieCache.cfm" cachename="#cachename#" scope="html" file="#application.baseUrl#/cache/pods/#cacheName#.cfm" disabled="#application.disableCache#">
+					<cfmodule template="#application.baseUrl#/includes/core/galaxieCache.cfm" cachename="#cachename#" scope="html" file="#application.baseUrl#/cache/pods/#cacheName#.cfm" disabled="#application.disableCache#">
 					<div class="widget k-content flexItem">
 						<span class="innerContentContainer">
 							<h3 class="topContent"><i class="fas fa-tags"></i> Category Archives</h3>
@@ -342,7 +342,7 @@
 					</cfif>
 				</cfsilent>
 				<cfif isActive>
-					<cfmodule template="#application.baseUrl#/tags/galaxieCache.cfm" cachename="#cachename#" scope="html" file="#application.baseUrl#/cache/pods/#cacheName#.cfm" disabled="#application.disableCache#">
+					<cfmodule template="#application.baseUrl#/includes/core/galaxieCache.cfm" cachename="#cachename#" scope="html" file="#application.baseUrl#/cache/pods/#cacheName#.cfm" disabled="#application.disableCache#">
 					<div class="widget k-content flexItem">
 						<span class="innerContentContainer">
 							<h3 class="topContent"><i class="fas fa-archive"></i> Monthly Archives</h3>
@@ -366,7 +366,7 @@
 						<cfset cacheName = "calendarPanel">
 					</cfif>
 				</cfsilent>
-					<cfmodule template="#application.baseUrl#/tags/galaxieCache.cfm" cachename="#cachename#" scope="application" file="#application.baseUrl#/cache/pods/#cacheName#.cfm" timeout="#(60*60)#" debug="false" disabled="#application.disableCache#">
+					<cfmodule template="#application.baseUrl#/includes/core/galaxieCache.cfm" cachename="#cachename#" scope="application" file="#application.baseUrl#/cache/pods/#cacheName#.cfm" timeout="#(60*60)#" debug="false" disabled="#application.disableCache#">
 					<div class="widget k-content flexItem">
 						<span class="innerContentContainer">
 							<h3 class="topContent"><i class="far fa-calendar-alt"></i> Blog Calendar</h3>

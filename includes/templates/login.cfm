@@ -93,7 +93,7 @@
 			</tr>
 		</table>
 		<!--- The QR code is drawn here in the browser: the key never goes to an outside service. --->
-		<script src="<cfoutput>#application.baseUrl#</cfoutput>/common/libs/qrcode-generator/qrcode.js"></script>
+		<script src="<cfoutput>#application.baseUrl#</cfoutput>/assets/libs/qrcode-generator/qrcode.js"></script>
 		<script>
 			(function () {
 				var qr = qrcode(0, "M");

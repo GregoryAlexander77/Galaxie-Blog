@@ -12,7 +12,7 @@ Theme is included since numColumns/kCardClass below depend on showSidebar, which
 after this file reads any of its variables, so it's safe to cache in full. See flushGalaxieCache's "pageCollection"
 case (blog.cfc) for invalidation - covers any Page Collection change and any Configure Homepage save. --->
 <cfset pageCollectionListCacheKey = buildCacheKey(len(homepageCollectionIdList) ? "pageCollectionListCurated" : "pageCollectionListBrowseAll", themeId)>
-<cfmodule template="#application.baseUrl#/tags/galaxieCache.cfm" cachename="#pageCollectionListCacheKey#" scope="html" file="#application.baseUrl#/cache/pageCollections/#pageCollectionListCacheKey#.cfm" timeout="#(24*3600)#" debug="false" disabled="#application.disableCache#">
+<cfmodule template="#application.baseUrl#/includes/core/galaxieCache.cfm" cachename="#pageCollectionListCacheKey#" scope="html" file="#application.baseUrl#/cache/pageCollections/#pageCollectionListCacheKey#.cfm" timeout="#(24*3600)#" debug="false" disabled="#application.disableCache#">
 <cfset orderedHomepageCollections = []>
 <cfif len(homepageCollectionIdList)>
 	<!--- pageTypeId=22: the admin explicitly curated this exact set on Configure Homepage - "Featured" fits. --->

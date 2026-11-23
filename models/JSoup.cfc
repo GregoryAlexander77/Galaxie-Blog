@@ -9,7 +9,7 @@ component displayname="JSoup" hint="Manipulate the DOM with ColdFusion" name="JS
 
 		/* We are now using the this.javaSettings approach to load Jsoup instead of using the class loader. The class that we need in the jar is org.jsoup.Jsoup. There are no other methods needed to initialize.
 		You can also use the following code to make sure that we are using the 1.15 jar:
-		&lt;cfset JSoupObj = createObject( "java", "org.jsoup.Jsoup", expandPath(application.baseUrl & "/common/java/jSoup/jsoup-1.15.1.jar") )&gt;
+		&lt;cfset JSoupObj = createObject( "java", "org.jsoup.Jsoup", expandPath(application.baseUrl & "/lib/jSoup/jsoup-1.15.1.jar") )&gt;
 		*/
 		JSoupObj = createObject( "java", "org.jsoup.Jsoup" );
 		/* Original approach:

@@ -16,7 +16,7 @@
 </cfsilent>
 <html>
 <head><cfoutput>
-	<script type="text/javascript" src="#application.baseUrl#/common/libs/dayjs/dayjs.min.js"></script>
+	<script type="text/javascript" src="#application.baseUrl#/assets/libs/dayjs/dayjs.min.js"></script>
 	</cfoutput>
 	<cfif themeGridType eq 'themeProperty'>
 		<p>All columns are sortable and searchable/filterable. To make a theme your default, check the Selected Theme checkbox and click Save on the toolbar. Click a theme name to view its properties.</p>

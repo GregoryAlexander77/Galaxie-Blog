@@ -19,7 +19,7 @@
 </cfsilent>
 <html>
 <head><cfoutput>
-	<script type="text/javascript" src="#application.baseUrl#/common/libs/dayjs/dayjs.min.js"></script>
+	<script type="text/javascript" src="#application.baseUrl#/assets/libs/dayjs/dayjs.min.js"></script>
 	</cfoutput>
 	<cfif len(pageTitle)><h2><cfoutput>#pageTitle#</cfoutput></h2></cfif>
 	<p>Every like and dislike visitors gave your posts, newest first, with the post and the visitor's IP address. To remove a vote you don't trust, such as a run of them from one IP address, click the delete icon on its row. All columns can be sorted and filtered.</p>

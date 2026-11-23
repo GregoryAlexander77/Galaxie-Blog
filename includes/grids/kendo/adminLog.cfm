@@ -12,7 +12,7 @@
 </cfsilent>
 <html>
 <head><cfoutput>
-	<script type="text/javascript" src="#application.baseUrl#/common/libs/dayjs/dayjs.min.js"></script>
+	<script type="text/javascript" src="#application.baseUrl#/assets/libs/dayjs/dayjs.min.js"></script>
 	</cfoutput>
 	<p>Every sign-in to the admin site, newest first: who signed in, from which IP address and browser, and when. They're kept for as long as Blog Options &gt; Logging says (one year unless you change it); this window shows the newest 10,000, and the rest are still in the database. All columns can be sorted and filtered.</p>
 </head>

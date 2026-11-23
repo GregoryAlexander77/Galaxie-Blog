@@ -21,14 +21,14 @@
 	}
 </script>
 
-<!-- Tabs in a post or page (2026-11-19) are only downloaded when the page has some. See common/js/galaxieTabs.js. -->
+<!-- Tabs in a post or page (2026-11-19) are only downloaded when the page has some. See assets/js/galaxieTabs.js. -->
 <script type="<cfoutput>#scriptTypeString#</cfoutput>">
 	if ($('.galaxieTabs').length) {
 		galaxieLoader.tabs(function() { galaxieTabs.init(); });
 	}
 </script>
 
-<!-- Forms placed in a post or page (2026-10-13) are only downloaded when the page has one. See common/js/webForms.js. -->
+<!-- Forms placed in a post or page (2026-10-13) are only downloaded when the page has one. See assets/js/webForms.js. -->
 <script type="<cfoutput>#scriptTypeString#</cfoutput>">
 	if ($('.galaxieWebForm[data-webform], .galaxieWebFormList[data-webform]').length) {
 		galaxieLoader.webForms(function() {
@@ -59,13 +59,13 @@
 <!--- A signed-in administrator (2026-10-28): the person icon in the top menu opens a small menu - Administration and Log out -
 instead of going straight to the administrative site. Added here, outside the cached menu (navigationMenu.cfm). --->
 <cfif application.Udf.isLoggedIn()>
-<!--- Notifications (2026-11-16, owner): galaxieNotify(title, message, type), for signed-in administrators only for now. See common/js/galaxieNotify.js. --->
+<!--- Notifications (2026-11-16, owner): galaxieNotify(title, message, type), for signed-in administrators only for now. See assets/js/galaxieNotify.js. --->
 <!--- The same type as the scripts around it, so it waits for jQuery and Kendo like they do. --->
 <cftry>
-	<cfset galaxieNotifyJsVersion = dateTimeFormat(getFileInfo(expandPath(application.baseUrl & "/common/js/galaxieNotify.js")).lastModified, "yyyymmddHHnnss")>
+	<cfset galaxieNotifyJsVersion = dateTimeFormat(getFileInfo(expandPath(application.baseUrl & "/assets/js/galaxieNotify.js")).lastModified, "yyyymmddHHnnss")>
 	<cfcatch type="any"><cfset galaxieNotifyJsVersion = application.blog.getVersion()></cfcatch>
 </cftry>
-<script type="<cfoutput>#scriptTypeString#</cfoutput>" src="<cfoutput>#application.baseUrl#/common/js/galaxieNotify.js?v=#encodeForUrl(galaxieNotifyJsVersion)#</cfoutput>"></script>
+<script type="<cfoutput>#scriptTypeString#</cfoutput>" src="<cfoutput>#application.baseUrl#/assets/js/galaxieNotify.js?v=#encodeForUrl(galaxieNotifyJsVersion)#</cfoutput>"></script>
 <script type="<cfoutput>#scriptTypeString#</cfoutput>">galaxieNotify.init({ baseUrl: "<cfoutput>#jsStringFormat(application.baseUrl)#</cfoutput>" });</script>
 <script type="<cfoutput>#scriptTypeString#</cfoutput>">
 	$(function () {
@@ -88,17 +88,17 @@ instead of going straight to the administrative site. Added here, outside the ca
 </cfif>
 
 <!--- Live updates (2026-11-07, Blog Options > Live Updates): new comments appear on the page as they come in. The poller only
-starts when something on the page shows comments (common/js/galaxieLiveComments.js). --->
+starts when something on the page shows comments (assets/js/galaxieLiveComments.js). --->
 <cfset liveUpdateSettings = application.blog.getLiveUpdates()>
 <cfif liveUpdateSettings.on and not application.includeDisqus>
 <!--- With the files' dates (2026-11-16), so a browser picks up a changed copy instead of the one it kept. --->
 <cftry>
-	<cfset liveJsVersion = dateTimeFormat(getFileInfo(expandPath(application.baseUrl & "/common/js/galaxieLiveComments.js")).lastModified, "yyyymmddHHnnss")
-		& dateTimeFormat(getFileInfo(expandPath(application.baseUrl & "/common/js/galaxiePulse.js")).lastModified, "HHnnss")>
+	<cfset liveJsVersion = dateTimeFormat(getFileInfo(expandPath(application.baseUrl & "/assets/js/galaxieLiveComments.js")).lastModified, "yyyymmddHHnnss")
+		& dateTimeFormat(getFileInfo(expandPath(application.baseUrl & "/assets/js/galaxiePulse.js")).lastModified, "HHnnss")>
 	<cfcatch type="any"><cfset liveJsVersion = application.blog.getVersion()></cfcatch>
 </cftry>
-<script src="<cfoutput>#application.baseUrl#/common/js/galaxiePulse.js?v=#encodeForUrl(liveJsVersion)#</cfoutput>" defer></script>
-<script src="<cfoutput>#application.baseUrl#/common/js/galaxieLiveComments.js?v=#encodeForUrl(liveJsVersion)#</cfoutput>" defer></script>
+<script src="<cfoutput>#application.baseUrl#/assets/js/galaxiePulse.js?v=#encodeForUrl(liveJsVersion)#</cfoutput>" defer></script>
+<script src="<cfoutput>#application.baseUrl#/assets/js/galaxieLiveComments.js?v=#encodeForUrl(liveJsVersion)#</cfoutput>" defer></script>
 <script>
 	document.addEventListener("DOMContentLoaded", function () {
 		if (!window.galaxiePulse || !window.galaxieLiveComments) { return; }
@@ -160,7 +160,7 @@ page a signed-in admin has open. They come on the admin:activity channel (blog.c
 </cfif>
 </cfif>
 
-<!--- Member accounts (2026-10-15): "Sign in" in the menu, and the page an emailed sign-in link opens. Only when the owner has turned them on in Blog Options. See common/js/members.js. --->
+<!--- Member accounts (2026-10-15): "Sign in" in the menu, and the page an emailed sign-in link opens. Only when the owner has turned them on in Blog Options. See assets/js/members.js. --->
 <!--- Not on the admin pages (owner 11-16): members can't use the admin site, and a member signing in from its sign-in page came
 back to that page, signed in as a member with their picture in the menu. --->
 <cfif structKeyExists(application, "members") and application.members.isEnabled() and left(cgi.script_name, len(application.baseUrl & "/admin/")) neq application.baseUrl & "/admin/">
@@ -199,7 +199,7 @@ JavaScript the link still goes to their posts or website. --->
 	});
 </script>
 
-<!-- Bookings placed in a post or page (2026-10-14) are only downloaded when the page has one. See common/js/bookings.js. -->
+<!-- Bookings placed in a post or page (2026-10-14) are only downloaded when the page has one. See assets/js/bookings.js. -->
 <script type="<cfoutput>#scriptTypeString#</cfoutput>">
 	if ($('.galaxieBooking[data-booking]').length) {
 		galaxieLoader.bookings(function() {
@@ -225,7 +225,7 @@ JavaScript the link still goes to their posts or website. --->
 	})();
 	// The shop (2026-10-21): only downloaded when the page has a product, the visitor's cart has something in it (its button then
 	// shows on every page), or they come back from Stripe (?shopCheckout=<session> after paying, ?shopCancelled=<token> after
-	// going back). See common/js/shop.js.
+	// going back). See assets/js/shop.js.
 	(function() {
 		var paid = /[?&]shopCheckout=(cs_[A-Za-z0-9_]+)/.exec(window.location.search);
 		var cancelled = /[?&]shopCancelled=([a-f0-9]{64})/.exec(window.location.search);
@@ -333,7 +333,7 @@ galaxieLoader.vantaEngine() while still dev-only/unmigrated. --->
 			if (effect === 'BIRDS') {
 				vantaOptions.colorMode = 'varianceGradient';
 			} else if (effect === 'CLOUDS2') {
-				vantaOptions.texturePath = '<cfoutput>#application.baseUrl#</cfoutput>/common/libs/vanta/noise.png';
+				vantaOptions.texturePath = '<cfoutput>#application.baseUrl#</cfoutput>/assets/libs/vanta/noise.png';
 			}
 			if (window.VANTA && window.VANTA[effect]) {
 				window.VANTA[effect](vantaOptions);

@@ -3,7 +3,7 @@
 			<td valign="top"><img src="<cfoutput>#application.baseUrl#</cfoutput>/images/icons/import.jpg"></td>
 			<td>
 				<p>This template should be able to import and transform your BlogCFC or Galaxie Blog data into Galaxie Blog 3.0. However, you will need to perform several simple steps in order to transfer the original data to Galaxie Blog.</p>
-				<p>Locate the <cfoutput>#application.baseUrl#</cfoutput>/common/data/generateBlogCfcDataFiles.cfm template in this installation and upload the entire data directory and files to a server that has access to your original BlogCFC or Galaxie Blog database. You will need to manually modify the following cfsetsettings at the very top of the template to communicate to your orginal database: </p>
+				<p>Locate the <cfoutput>#application.baseUrl#</cfoutput>/tools/data/generateBlogCfcDataFiles.cfm template in this installation and upload the entire data directory and files to a server that has access to your original BlogCFC or Galaxie Blog database. You will need to manually modify the following cfsetsettings at the very top of the template to communicate to your orginal database: </p>
 				<ol>
 					<li>If you don't want to generate the files to the default directory (files), set the destination path on the original database server where you want the WDDX files to be generated to.</li>
 					<li>Set the ColdFusion DSN to point to your original database</li>
@@ -18,9 +18,9 @@
 						<li>getBlogCfcRelatedPosts.txt</li>
 						<li>getBlogCfcSubscribers.txt</li>
 					</ol>
-					<li>Copy all of these files and upload them to this installation in the <cfoutput>#application.baseUrl#</cfoutput>/common/data/files/blogCfcImport directory.</li>
+					<li>Copy all of these files and upload them to this installation in the <cfoutput>#application.baseUrl#</cfoutput>/tools/data/files/blogCfcImport directory.</li>
 					<li>If you have prior enclosure images, upload all of you original images to the <cfoutput>#application.baseUrl#</cfoutput>/enclosures/ folder.</li>
-					<li>Open the <cfoutput>#application.baseUrl#</cfoutput>/common/data/importBlogCfc.cfm template and enter the current blogs DSN near the top of the page. We are checking the security credentials before running this, however, this extra step reduces the chance that this template may be run inadvertently.</li>
+					<li>Open the <cfoutput>#application.baseUrl#</cfoutput>/tools/data/importBlogCfc.cfm template and enter the current blogs DSN near the top of the page. We are checking the security credentials before running this, however, this extra step reduces the chance that this template may be run inadvertently.</li>
 					<li>Once your done uploading the WDDX files (and potentially the enclosures) along with entering the DSN, click on the <b>Submit</b> button below to start the database import process.</li>
 				</ol>
 			</td>
@@ -29,7 +29,7 @@
 			<td colspan="2">
 				<p>This import template has been successfully tested importing the data from Gregory's Blog at www.gregoryalexander.com/blog/. Gregory's Blog has hundreds of posts and each post has an enclosure image. If you have more than 150 posts and recieve a query time-out error, you may want to modify this template and change how many records are run at a single given time. Alternatively, you can adjust the number of records in the WDDX files by changing the SQL in the generateBlogCfcDataFiles.cfm template.</p>
 
-				<p> You can also specify what tables to import the data from by setting the tablesToPopulate argument at the top of this file. This template resides at <cfoutput>#application.baseUrl#</cfoutput>/common/data/importBlogCfc.cfm.</p>
+				<p> You can also specify what tables to import the data from by setting the tablesToPopulate argument at the top of this file. This template resides at <cfoutput>#application.baseUrl#</cfoutput>/tools/data/importBlogCfc.cfm.</p>
 				<p><b>You can run this template as many times as you wish</b>. This template will determine whether the record already exists and will update the record (if it exists) or insert the new record. <b>You will not have any duplicate data</b> if you run this template more than one time.</p>
 
 				<p>Other than the user information and blog settings, this template should handle all of the original data and successfully convert the data to be used by Galaxie Blog 4. However, the content between &lt;code&gt; tags may be formatted funny. This is due to having some difficulties to  reformat the content between to code blocks to work with Prism. However, all of the code blocks should be moved over, but you may have to modify the extra tabs and lines of empty code using the post editor.</p>
@@ -40,4 +40,4 @@
 			</td>
 		</tr>
 	</table>
-		<p><a href="<cfoutput>#application.baseUrl#</cfoutput>/common/data/importBlogCfc.cfm" target="_blank" rel="noopener noreferrer"><button class="k-button k-primary">Proceed</button></a></p>
+		<p><a href="<cfoutput>#application.baseUrl#</cfoutput>/tools/data/importBlogCfc.cfm" target="_blank" rel="noopener noreferrer"><button class="k-button k-primary">Proceed</button></a></p>

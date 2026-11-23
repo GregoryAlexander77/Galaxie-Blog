@@ -1,7 +1,7 @@
 <!--- Scene editor (window 107, 2026-10-19, Galaxie 5), opened from the Scenes window (106) with createAdminInterfaceWindow(107,
 sceneId); 0 makes a new scene. Side by side (owner's pick, layout A): the sections on the left, the selected section's settings
 in the middle, and a live preview on the right (admin/scenePreview.cfm in an iframe, sent the scene on every change). The scene
-is edited as the engine's own data ({ name, pageColour, settings, sections: [...] }, see common/js/galaxieScene.js), so keys
+is edited as the engine's own data ({ name, pageColour, settings, sections: [...] }, see assets/js/galaxieScene.js), so keys
 this editor doesn't know yet are kept as they are. Saved by ProxyController.cfc's saveScene -> Scenes.cfc saveScene.
 Step 3 (2026-10-19): rich text (one TinyMCE that stays put while sections are picked), the blog's fonts, picture upload
 (ProxyController uploadSceneImage), gradients (Grapick, as in the gradient editor) and Kendo color pickers.
@@ -147,7 +147,7 @@ dropdown shows it in its own face, the way the public pages name it (includes/te
 	<cfset thisWebSafe = isBoolean(thisFont["WebSafeFont"] ?: "") and thisFont["WebSafeFont"]>
 	<cfset arrayAppend(sceneFonts, { "id": thisFont["FontId"], "name": thisFont["Font"], "fileName": thisFileName, "webSafe": thisWebSafe, "type": thisFont["FontType"] ?: "" })>
 	<cfif not thisWebSafe and len(thisFileName)>
-		<cfset sceneFontFaceCss = sceneFontFaceCss & '@font-face{font-family:"' & replace(thisFont["Font"], '"', '', 'all') & '";src:url(' & application.baseUrl & '/common/fonts/' & thisFileName & '.' & sceneFontExt & ') format("' & sceneFontExt & '");font-display:swap;}'>
+		<cfset sceneFontFaceCss = sceneFontFaceCss & '@font-face{font-family:"' & replace(thisFont["Font"], '"', '', 'all') & '";src:url(' & application.baseUrl & '/assets/fonts/' & thisFileName & '.' & sceneFontExt & ') format("' & sceneFontExt & '");font-display:swap;}'>
 	</cfif>
 </cfloop>
 <cfset sceneFontsJson = replace(serializeJSON(sceneFonts), "</", "<\/", "all")>
@@ -664,7 +664,7 @@ $(document).ready(function () {
 				var f = id ? fontById(id) : null;
 				if (f && !f.webSafe && f.fileName && !seen[f.id]) {
 					seen[f.id] = true;
-					css += '@font-face{font-family:"' + f.name.replace(/"/g, "") + '";src:url(' + BASE_URL + '/common/fonts/' + f.fileName + '.' + FONT_EXT + ') format("' + FONT_EXT + '");font-display:swap;}';
+					css += '@font-face{font-family:"' + f.name.replace(/"/g, "") + '";src:url(' + BASE_URL + '/assets/fonts/' + f.fileName + '.' + FONT_EXT + ') format("' + FONT_EXT + '");font-display:swap;}';
 				}
 			});
 		});

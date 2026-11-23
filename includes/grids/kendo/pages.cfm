@@ -10,7 +10,7 @@
 </cfsilent>
 <html>
 <head><cfoutput>
-	<script type="text/javascript" src="#application.baseUrl#/common/libs/dayjs/dayjs.min.js"></script>
+	<script type="text/javascript" src="#application.baseUrl#/assets/libs/dayjs/dayjs.min.js"></script>
 	</cfoutput>
 	<p><cfif not session.isMobile>All columns are sortable and searchable/filterable. Pages are different than blog posts as they don't have a date and are not placed on the main blog page. To release a page, check the Released checkbox and click Save on the toolbar.</cfif> Click on a page's title or body to view its details. Delete here takes a page off your site; to show it again, open it and uncheck Remove. A page deleted for good from its details can be brought back for 30 days from <a href="javascript:createAdminInterfaceWindow(131);">Deleted posts and pages</a>.</p>
 	<button id="newPageBtn" class="k-button k-primary" type="button" onclick="createAdminInterfaceWindow(24,'newPage');">Create New Page</button>

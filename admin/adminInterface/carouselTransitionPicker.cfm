@@ -60,10 +60,10 @@ hyphens as the GL library names it (page-curl). Renderer.cfc renderCarousel play
 	function withSwiper(done) {
 		if (window.Swiper && window.SwiperGL) { done(); return; }
 		if (!document.getElementById("galaxieSwiperCss")) {
-			$("head").append('<link id="galaxieSwiperCss" rel="stylesheet" href="https://cdn.jsdelivr.net/npm/swiper@10/swiper-bundle.min.css"><link rel="stylesheet" href="<cfoutput>#application.baseUrl#</cfoutput>/common/libs/swiper/viper/swiper-gl.min.css">');
+			$("head").append('<link id="galaxieSwiperCss" rel="stylesheet" href="https://cdn.jsdelivr.net/npm/swiper@10/swiper-bundle.min.css"><link rel="stylesheet" href="<cfoutput>#application.baseUrl#</cfoutput>/assets/libs/swiper/viper/swiper-gl.min.css">');
 		}
 		var load = function (src, next) { var s = document.createElement("script"); s.src = src; s.onload = next; document.head.appendChild(s); };
-		var gl = function () { if (window.SwiperGL) { done(); } else { load("<cfoutput>#application.baseUrl#</cfoutput>/common/libs/swiper/viper/swiper-gl.min.js", done); } };
+		var gl = function () { if (window.SwiperGL) { done(); } else { load("<cfoutput>#application.baseUrl#</cfoutput>/assets/libs/swiper/viper/swiper-gl.min.js", done); } };
 		if (window.Swiper) { gl(); } else { load("https://cdn.jsdelivr.net/npm/swiper@10/swiper-bundle.min.js", gl); }
 	}
 

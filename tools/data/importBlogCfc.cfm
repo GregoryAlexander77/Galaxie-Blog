@@ -26,7 +26,7 @@
 
 	<!--- See if the files exist. --->
 	<cfif not fileExists(dir & "getBlogCfcCategories.txt")>
-		<p>Please run the generateBlogCfcDataFiles.cfm template to generate the necessary WDDX files and upload them to the <cfoutput>#application.baseUrl#</cfoutput>/common/data/files/blogCfcImport directory.</p>
+		<p>Please run the generateBlogCfcDataFiles.cfm template to generate the necessary WDDX files and upload them to the <cfoutput>#application.baseUrl#</cfoutput>/tools/data/files/blogCfcImport directory.</p>
 	<cfelse>
 
 		<!---<cffile action="read" file="#dir##fileName#" variable="QueryObj">--->

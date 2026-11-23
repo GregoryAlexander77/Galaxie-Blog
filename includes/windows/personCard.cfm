@@ -90,7 +90,7 @@ Their address is never shown. URL.person is a card reference, 'user:5' or 'guest
 		};
 		personLoadCaptcha();
 
-		<!--- A signed-in member's name and email fill in by themselves: common/js/members.js watches for data-member-fill fields. --->
+		<!--- A signed-in member's name and email fill in by themselves: assets/js/members.js watches for data-member-fill fields. --->
 
 		function status(text) { $("#personMessageStatus").text(text); }
 

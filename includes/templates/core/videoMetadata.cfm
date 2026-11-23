@@ -14,7 +14,7 @@
 		<cfparam name="largeVideoSourceUrl" default="" type="string">
 		<cfparam name="videoCaptionsUrl" default="" type="string">
 			   
-		<!--- Overwrite the vars if the proper xml is embedded in the post header or the db. getXmlOverride() (common/function/page.cfm) uses the keyword's XML value when present, otherwise the fallback computed on the line above it. --->
+		<!--- Overwrite the vars if the proper xml is embedded in the post header or the db. getXmlOverride() (includes/core/page.cfm) uses the keyword's XML value when present, otherwise the fallback computed on the line above it. --->
 		<!--- YouTube and Vimeo are nearly always .mp4 at this time. We may have to revisit this in the future. --->
 		<!--- The post's own video (Hero.cfc, 2026-11-06, the hero pipeline): the video the post page shows. A video typed into the header is
 		read from the header below. MediaUrl used to be taken even when it was a picture, so a header videoType directive over a picture

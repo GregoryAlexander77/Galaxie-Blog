@@ -127,7 +127,7 @@ component displayname="Renderer" hint="Functions to render client side code." na
 	public string function renderScene(
 		required string sceneName,
 		string postId="0"
-	) output="false" hint="A Galaxie 5 scene (common/js/galaxieScene.js) as HTML: an empty container plus the script that builds it. The scene comes from the Scene tables (Scenes.cfc, phase 3), or else from includes/postContent/scenes/{name}.json. Returns an empty string when the name is not a plain name or the file is missing or not valid JSON, so a bad directive never breaks a post." {
+	) output="false" hint="A Galaxie 5 scene (assets/js/galaxieScene.js) as HTML: an empty container plus the script that builds it. The scene comes from the Scene tables (Scenes.cfc, phase 3), or else from includes/postContent/scenes/{name}.json. Returns an empty string when the name is not a plain name or the file is missing or not valid JSON, so a bad directive never breaks a post." {
 		var name = trim(arguments.sceneName);
 		var filePath = "";
 		var sceneJson = "";
@@ -1494,7 +1494,7 @@ component displayname="Renderer" hint="Functions to render client side code." na
 			return "";
 		}
 		fontExtension = application.serverSupportsWoff2 ? "woff2" : "woff";
-		return '<style>@font-face { font-family: "' & arguments.fontName & '"; src: url(' & application.baseUrl & '/common/fonts/' & fontRows[1]["FileName"] & '.' & fontExtension & ') format("' & fontExtension & '"); font-display: swap; }</style>';
+		return '<style>@font-face { font-family: "' & arguments.fontName & '"; src: url(' & application.baseUrl & '/assets/fonts/' & fontRows[1]["FileName"] & '.' & fontExtension & ') format("' & fontExtension & '"); font-display: swap; }</style>';
 	}
 
 	public string function renderCardByline(
@@ -2700,10 +2700,10 @@ component displayname="Renderer" hint="Functions to render client side code." na
 				// Include the Swiper scripts
 				writeOutput('
 				<script src="https://cdn.jsdelivr.net/npm/swiper@10/swiper-bundle.min.js"></script>
-				<script src="' & application.baseUrl & '/common/libs/swiper/viper/swiper-gl.min.js"></script>
+				<script src="' & application.baseUrl & '/assets/libs/swiper/viper/swiper-gl.min.js"></script>
 
 				<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/swiper@10/swiper-bundle.min.css" />
-				<link rel="stylesheet" href="' & application.baseUrl & '/common/libs/swiper/viper/swiper-gl.min.css" />
+				<link rel="stylesheet" href="' & application.baseUrl & '/assets/libs/swiper/viper/swiper-gl.min.css" />
 
 				<script>
 					try {

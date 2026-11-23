@@ -66,7 +66,7 @@
 		if (widget) { return $.Deferred().resolve().promise(); }
 		if (loading) { return loading; }
 		var load = window.kendo && kendo.ui && kendo.ui.Notification ? $.Deferred().resolve().promise()
-			: $.ajax({ url: settings.baseUrl + "/common/libs/kendoCore/js/kendo.notification.min.js", dataType: "script", cache: true });
+			: $.ajax({ url: settings.baseUrl + "/assets/libs/kendoCore/js/kendo.notification.min.js", dataType: "script", cache: true });
 		loading = load.then(function () {
 			colors = measure();
 			styles();

@@ -1274,7 +1274,7 @@
 				button.prop("disabled", false);
 				if (!r.success) { alert2("Not set up", r.message || "Please try again."); return; }
 				// The QR code is drawn here in the browser: the key never goes to an outside service.
-				$.ajax({ url: "<cfoutput>#application.baseUrl#</cfoutput>/common/libs/qrcode-generator/qrcode.js", dataType: "script", cache: true }).done(function () {
+				$.ajax({ url: "<cfoutput>#application.baseUrl#</cfoutput>/assets/libs/qrcode-generator/qrcode.js", dataType: "script", cache: true }).done(function () {
 					var qr = qrcode(0, "M");
 					qr.addData(r.uri);
 					qr.make();

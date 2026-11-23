@@ -16,7 +16,7 @@ If TinyMCE can't be loaded, the plain comment box stays, and Markdown typed in i
 </cfif>
 <!--- The editor's skin has the Kendo theme's name (as in the post editor); a theme without one gets TinyMCE's own. --->
 <cfset commentEditorSkin = lCase(trim(kendoTheme))>
-<cfif not reFind("^[a-z0-9_-]+$", commentEditorSkin) or not fileExists(expandPath(application.baseUrl & "/common/libs/tinymce/skins/ui/" & commentEditorSkin & "/skin.min.css"))>
+<cfif not reFind("^[a-z0-9_-]+$", commentEditorSkin) or not fileExists(expandPath(application.baseUrl & "/assets/libs/tinymce/skins/ui/" & commentEditorSkin & "/skin.min.css"))>
 	<cfset commentEditorSkin = darkTheme ? "oxide-dark" : "oxide">
 </cfif>
 </cfsilent>
@@ -114,11 +114,11 @@ If TinyMCE can't be loaded, the plain comment box stays, and Markdown typed in i
 			if (old) { old.remove(); }
 			tinymce.init({
 				target: holder[0],
-				base_url: BASE + '/common/libs/tinymce',
+				base_url: BASE + '/assets/libs/tinymce',
 				suffix: '.min',
-				skin_url: BASE + '/common/libs/tinymce/skins/ui/<cfoutput>#commentEditorSkin#</cfoutput>',
-				content_css: [BASE + '/common/libs/tinymce/skins/content/<cfoutput>#darkTheme ? "dark" : "default"#</cfoutput>/content.min.css',
-					BASE + '/common/libs/prism/themes/<cfoutput>#darkTheme ? "prismOkaidia" : "prismCoy"#</cfoutput>.css'],
+				skin_url: BASE + '/assets/libs/tinymce/skins/ui/<cfoutput>#commentEditorSkin#</cfoutput>',
+				content_css: [BASE + '/assets/libs/tinymce/skins/content/<cfoutput>#darkTheme ? "dark" : "default"#</cfoutput>/content.min.css',
+					BASE + '/assets/libs/prism/themes/<cfoutput>#darkTheme ? "prismOkaidia" : "prismCoy"#</cfoutput>.css'],
 				content_style: 'body { font-family: Arial, "Lucida Grande", "DejaVu Sans", Verdana, sans-serif; font-size: 15px; margin: 8px 10px; } pre { white-space: pre-wrap; }',
 				menubar: false,
 				statusbar: false,

@@ -991,7 +991,7 @@ remote void function importPostsFromRss(string feedUrl="https://www.gregoryalexa
 // importDocsContent
 //
 // Creates or updates the galaxieblog.org docs Page Collections, their pages, and the homepage order, from
-// common/data/docsContent.json (exported from the local Lucee copy). Matches by alias (collections) and by
+// tools/data/docsContent.json (exported from the local Lucee copy). Matches by alias (collections) and by
 // post alias (pages), so running it again updates the same rows instead of making duplicates.
 // Defaults to a dry run; pass confirm=true to apply.
 // /tools/TestUtility.cfc?method=importDocsContent            (dry run)
@@ -999,7 +999,7 @@ remote void function importPostsFromRss(string feedUrl="https://www.gregoryalexa
 // *************************************************************************************************************
 remote void function importDocsContent(boolean confirm="false") output="yes" {
 	requireEditSiteAccess();
-	var filePath = getDirectoryFromPath(getCurrentTemplatePath()) & "../common/data/docsContent.json";
+	var filePath = getDirectoryFromPath(getCurrentTemplatePath()) & "../tools/data/docsContent.json";
 	if (not fileExists(filePath)) {
 		writeOutput("Missing #filePath#");
 		return;
@@ -1169,7 +1169,7 @@ remote void function fixDocsLinks(boolean confirm="false") output="yes" {
 	// is "Updating Galaxie Blog", now at /updating-galaxie-blog.
 	var liveAliasByTitle = {};
 	var docsTitleByAlias = {};
-	var docsContentPath = expandPath(application.baseUrl & "/common/data/docsContent.json");
+	var docsContentPath = expandPath(application.baseUrl & "/tools/data/docsContent.json");
 	var docsContentData = "";
 	var docsCollection = "";
 	var docsPage = "";
@@ -1570,9 +1570,9 @@ remote void function listUnreleasedPages() output="yes" {
 
 // *************************************************************************************************************
 // exportDocsContent (2026-10-12) - read-only. Downloads every Page Collection and its pages, with each page's body exactly
-// as it is stored in the database, as a JSON file in the same format as common/data/docsContent.json (the file
+// as it is stored in the database, as a JSON file in the same format as tools/data/docsContent.json (the file
 // importDocsContent reads), plus each page's POSTID and RELEASED. Use it:
-//   - after editing the docs on galaxieblog.org, to refresh common/data/docsContent.json so a new install's docs match
+//   - after editing the docs on galaxieblog.org, to refresh tools/data/docsContent.json so a new install's docs match
 //     the live site (do NOT run importDocsContent on galaxieblog.org afterwards - the live site is already the source);
 //   - before writing find/replace edits for applyDocsEdits, so the "find" text matches the stored HTML exactly (the
 //     rendered page differs from the stored body).
@@ -1655,7 +1655,7 @@ remote void function exportDocsContent(boolean view="false") output="yes" {
 
 // *************************************************************************************************************
 // applyDocsEdits (2026-10-12) - applies a list of documentation changes to the docs pages in one go, instead of opening
-// each page in the editor. The list is common/data/docsEdits.json:
+// each page in the editor. The list is tools/data/docsEdits.json:
 //   ALLPAGES  - find/replace pairs applied to every page and post that contains the text (eg. a link's text);
 //   PAGES     - per page (by POSTALIAS): find/replace EDITS, and an optional NEWTITLE and NEWDESCRIPTION. The address
 //               (alias) is never changed, so links to the page keep working;
@@ -1676,7 +1676,7 @@ remote void function applyDocsEdits(boolean confirm="false") output="yes" {
 	requireEditSiteAccess();
 	// Send this as an HTML page - see fixDocsLinks for why (Lucee can send a remote method's output as XML).
 	cfcontent(type="text/html; charset=utf-8", reset="true");
-	var filePath = getDirectoryFromPath(getCurrentTemplatePath()) & "../common/data/docsEdits.json";
+	var filePath = getDirectoryFromPath(getCurrentTemplatePath()) & "../tools/data/docsEdits.json";
 	if (not fileExists(filePath)) {
 		writeOutput("Missing " & encodeForHtml(filePath));
 		return;
@@ -1874,7 +1874,7 @@ remote void function applyDocsEdits(boolean confirm="false") output="yes" {
 // *************************************************************************************************************
 // applyPostCleanup (2026-10-18) - removes blog posts in bulk, each with an optional redirect, and sets page collection
 // descriptions. Made to retire galaxieblog.org's old how-to posts once the Docs page collections replaced them.
-// Reads common/data/postCleanup.json:
+// Reads tools/data/postCleanup.json:
 //   { "POSTS": [ { "POSTALIAS": "galaxie-blog-options", "REDIRECTURL": "https://galaxieblog.org/settings-and-options-explained" }, ... ],
 //     "COLLECTIONS": [ { "TITLE": "Install and Admin", "DESCRIPTION": "..." }, ... ] }
 // A post is removed exactly the way the post editor removes it: Remove is set, and RedirectUrl/RedirectType (301,
@@ -1889,7 +1889,7 @@ remote void function applyPostCleanup(boolean confirm="false") output="yes" {
 	requireEditSiteAccess();
 	// Send this as an HTML page - see fixDocsLinks for why (Lucee can send a remote method's output as XML).
 	cfcontent(type="text/html; charset=utf-8", reset="true");
-	var filePath = getDirectoryFromPath(getCurrentTemplatePath()) & "../common/data/postCleanup.json";
+	var filePath = getDirectoryFromPath(getCurrentTemplatePath()) & "../tools/data/postCleanup.json";
 	var cleanup = "";
 	var entry = "";
 	var found = "";

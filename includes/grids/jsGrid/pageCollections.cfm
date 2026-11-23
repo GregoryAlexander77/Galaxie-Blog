@@ -11,10 +11,10 @@
 </cfsilent>
 <html>
 <head><cfoutput>
-	<link type="text/css" rel="stylesheet" href="<cfoutput>#application.baseUrl#</cfoutput>/common/libs/jsGrid/jsgrid.min.css" />
-	<cfinclude template="#application.baseUrl#/common/libs/jsGrid/kendoThemeCss.cfm">
-	<script type="text/javascript" src="#application.baseUrl#/common/libs/jsGrid/jsgrid.min.js"></script>
-	<script type="text/javascript" src="#application.baseUrl#/common/libs/dayjs/dayjs.min.js"></script>
+	<link type="text/css" rel="stylesheet" href="<cfoutput>#application.baseUrl#</cfoutput>/assets/libs/jsGrid/jsgrid.min.css" />
+	<cfinclude template="#application.baseUrl#/assets/libs/jsGrid/kendoThemeCss.cfm">
+	<script type="text/javascript" src="#application.baseUrl#/assets/libs/jsGrid/jsgrid.min.js"></script>
+	<script type="text/javascript" src="#application.baseUrl#/assets/libs/dayjs/dayjs.min.js"></script>
 	</cfoutput><!--- Font Awesome: the admin page already loads 6.7.2 (head.cfm), and 6 still answers to the 4.x name "FontAwesome" used by the buttons below, so the old 4.7 link from stackpath.bootstrapcdn.com is gone (2026-11-11). --->
 
 	<p>To search, enter the search term on top of the column and click the search link at the right of the page. <cfif not session.isMobile>All columns are sortable and most are searchable.</cfif> Click a collection's title to edit its hero image, theme, and member order.</p>

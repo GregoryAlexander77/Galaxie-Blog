@@ -1,6 +1,6 @@
 <!---
 	The Galaxie Blog installer (5.0, 2026-10-20): one page with four steps - Welcome, Your site, Database, Your account - then
-	Install, in the same wizard engine as the Site Wizard (common/js/galaxieWizard.js on the free Kendo UI Core). It replaces the seven
+	Install, in the same wizard engine as the Site Wizard (assets/js/galaxieWizard.js on the free Kendo UI Core). It replaces the seven
 	pages that each posted to the next (index.cfm, step2SiteInfo.cfm ... step7Post.cfm).
 
 	Each step is saved (save.cfm) before the wizard moves on, so a mistake shows on the step it belongs to, and nothing goes
@@ -41,10 +41,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>Install Galaxie Blog</title>
-<link rel="stylesheet" href="../../common/libs/kendoCore/styles/kendo.bootstrap-v4.min.css">
-<script src="../../common/libs/kendoCore/js/jquery.min.js"></script>
-<script src="../../common/libs/kendoCore/js/kendo.ui.core.min.js"></script>
-<script src="../../common/js/galaxieWizard.js"></script>
+<link rel="stylesheet" href="../../assets/libs/kendoCore/styles/kendo.bootstrap-v4.min.css">
+<script src="../../assets/libs/kendoCore/js/jquery.min.js"></script>
+<script src="../../assets/libs/kendoCore/js/kendo.ui.core.min.js"></script>
+<script src="../../assets/js/galaxieWizard.js"></script>
 <style>
 	:root { --ink: #1f2328; --muted: #5d6670; --line: #d8dde3; --accent: #007bff; --panel: #ffffff; --page: #eef1f4; --good: #1a7f37; --bad: #b00020; }
 	* { box-sizing: border-box; }

@@ -13,7 +13,7 @@
 </cfsilent>
 <html>
 <head><cfoutput>
-	<script type="text/javascript" src="#application.baseUrl#/common/libs/dayjs/dayjs.min.js"></script>
+	<script type="text/javascript" src="#application.baseUrl#/assets/libs/dayjs/dayjs.min.js"></script>
 	</cfoutput>
 	<p>Categories are the main subjects of your blog, such as News or Tutorials. A post can be in one or more, and each category gets its own page of its posts, listed in the site's menu and archives. Keep them few and broad.</p>
 	<p>All columns are sortable and searchable/filterable. To change a category, edit the Category or Alias cell and click Save on the toolbar.</p>

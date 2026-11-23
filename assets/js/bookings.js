@@ -378,7 +378,7 @@ var galaxieBookings = (function($) {
 		});
 	}
 
-	// The intake answers, as Forms collects them (see common/js/webForms.js).
+	// The intake answers, as Forms collects them (see assets/js/webForms.js).
 	function collectAnswers(form) {
 		var values = {};
 		form.find(".galaxieBookingQuestions .galaxieWebFormField[data-field]").each(function() {

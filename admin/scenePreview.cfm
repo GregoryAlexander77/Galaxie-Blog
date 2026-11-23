@@ -1,6 +1,6 @@
 <!--- Scene preview (2026-10-19, Galaxie 5): the live preview inside the Scene editor (window 107, sceneDetail.cfm), shown in an
 iframe. It has no scene of its own: the editor posts the scene to it (window.postMessage, same site only) on every change, and
-it rebuilds the scene with common/js/galaxieScene.js, keeping the scroll position. The editor narrows the iframe for the phone
+it rebuilds the scene with assets/js/galaxieScene.js, keeping the scroll position. The editor narrows the iframe for the phone
 view, so the engine's phone settings apply as they would on a phone. In the admin folder, so only a logged-in user can open it. --->
 <cfsetting showdebugoutput="false">
 <cfcontent type="text/html; charset=utf-8">

@@ -1,7 +1,7 @@
 /*
 	2026-11-21: converted from tags to script (no change in what it does).
 */
-component displayName="Pulse" output="false" hint="Live updates (2026-11-07, owner: 'another polling function to check for new comments and render the new comments on the front page ... this poll needs to be used for our new notifications in future versions, so the polling needs to be fast and adaptable'). A tiny in-memory change log, by channel. Anything that changes calls touch(channel, data); browsers ask api/pulse.cfm every so often what changed since the version they last saw (common/js/galaxiePulse.js). Answering never touches the database or the disk. Used through blog.cfc getPulse()." {
+component displayName="Pulse" output="false" hint="Live updates (2026-11-07, owner: 'another polling function to check for new comments and render the new comments on the front page ... this poll needs to be used for our new notifications in future versions, so the polling needs to be fast and adaptable'). A tiny in-memory change log, by channel. Anything that changes calls touch(channel, data); browsers ask api/pulse.cfm every so often what changed since the version they last saw (assets/js/galaxiePulse.js). Answering never touches the database or the disk. Used through blog.cfc getPulse()." {
 
 /*
 	Channels are plain names. Who may read one is decided here, in canRead():

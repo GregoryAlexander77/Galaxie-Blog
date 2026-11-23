@@ -27,7 +27,7 @@ upload already has. The slider itself moved to the top of the Upload Image windo
 <cfset mediaHtml = RendererObj.renderEnclosureImage(mediaUrl)>
 
 <!--- A still of the hero as the cover (2026-11-16, owner): for a scene, a moving hero, a gradient or an animation, the hero as scene
-data, so a small live preview can show it and common/js/galaxieHeroStill.js can make the picture from it. A scene is read as it is;
+data, so a small live preview can show it and assets/js/galaxieHeroStill.js can make the picture from it. A scene is read as it is;
 a gradient or an animation is turned into a one-section scene the way the post page does it (Renderer.getPostHeroSceneJson). --->
 <cfset coverStillJson = "">
 <cftry>
@@ -208,7 +208,7 @@ are off, and Edit picture on the ribbon opens the real picture in the Upload Ima
 </form>
 
 <cfif len(coverStillJson)>
-<script src="<cfoutput>#application.baseUrl#/common/js/galaxieHeroStill.js?v=#dateTimeFormat(getFileInfo(expandPath(application.baseUrl & '/common/js/galaxieHeroStill.js')).lastModified, 'yyyymmddHHnnss')#</cfoutput>"></script>
+<script src="<cfoutput>#application.baseUrl#/assets/js/galaxieHeroStill.js?v=#dateTimeFormat(getFileInfo(expandPath(application.baseUrl & '/assets/js/galaxieHeroStill.js')).lastModified, 'yyyymmddHHnnss')#</cfoutput>"></script>
 <script>
 (function () {
 	var BASE = "<cfoutput>#application.baseUrl#</cfoutput>";

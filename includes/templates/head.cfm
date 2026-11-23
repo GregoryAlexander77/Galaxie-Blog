@@ -288,9 +288,9 @@ a hero cover image, or one typed into a directive) gets the blog's scheme and ho
 			<cfset kendoSourceLocation = application.kendoFolderPath>
 		<cfelse>
 			<!--- This request uses Core but there's no Core-specific folder configured (either because Core is simply the default with nothing custom set, or because the site-wide default is actually Commercial and application.kendoFolderPath is configured for that instead, which is no good for Core). Point at the embedded Kendo Core package. --->
-			<cfset kendoSourceLocation = application.baseUrl & "/common/libs/kendoCore/">
+			<cfset kendoSourceLocation = application.baseUrl & "/assets/libs/kendoCore/">
 		</cfif>
-		<!--- Safety net: a folder path taken from the post directive or the blog options admin UI (the three branches above that don't already build from application.baseUrl) may have been entered as webroot-relative (eg. "/common/libs/kendoCore/") instead of app-relative (eg. "/blog/common/libs/kendoCore/"), which 404s everything built from it. Only touch it if it doesn't already start with the app's own base path or an absolute URL (an http(s):// CDN location is a valid thing to configure here and must be left alone). --->
+		<!--- Safety net: a folder path taken from the post directive or the blog options admin UI (the three branches above that don't already build from application.baseUrl) may have been entered as webroot-relative (eg. "/assets/libs/kendoCore/") instead of app-relative (eg. "/blog/assets/libs/kendoCore/"), which 404s everything built from it. Only touch it if it doesn't already start with the app's own base path or an absolute URL (an http(s):// CDN location is a valid thing to configure here and must be left alone). --->
 		<cfif len(kendoSourceLocation) and left(kendoSourceLocation, 4) neq "http" and findNoCase(application.baseUrl, kendoSourceLocation) neq 1>
 			<cfset kendoSourceLocation = application.baseUrl & kendoSourceLocation>
 		</cfif>
@@ -298,12 +298,12 @@ a hero cover image, or one typed into a directive) gets the blog's scheme and ho
 		<cfset kendoCommonCssFileLocation = trim(kendoSourceLocation & getTheme[1]["KendoCommonCssFileLocation"])>
 		<cfset kendoThemeCssFileLocation = trim(kendoSourceLocation & getTheme[1]["KendoThemeCssFileLocation"])>
 		<cfset kendoThemeMobileCssFileLocation = trim(kendoSourceLocation & getTheme[1]["KendoThemeMobileCssFileLocation"])>
-		<!--- Which Kendo Core bundle to load. kendo.ui.core.min.js has every Kendo Core widget (about 900 KB), but this blog only uses a few of them. The public site loads kendo.galaxie.public.min.js, the administrative site loads kendo.galaxie.admin.min.js, and a post that uses a widget that is not in the public bundle gets the full bundle. See /common/libs/kendoCore/build-galaxie-bundle.sh. Kendo Professional (kendo.all.min.js) is not affected, and neither is Kendo Core that is loaded from a folder that is not the embedded Kendo Core folder. --->
+		<!--- Which Kendo Core bundle to load. kendo.ui.core.min.js has every Kendo Core widget (about 900 KB), but this blog only uses a few of them. The public site loads kendo.galaxie.public.min.js, the administrative site loads kendo.galaxie.admin.min.js, and a post that uses a widget that is not in the public bundle gets the full bundle. See /assets/libs/kendoCore/build-galaxie-bundle.sh. Kendo Professional (kendo.all.min.js) is not affected, and neither is Kendo Core that is loaded from a folder that is not the embedded Kendo Core folder. --->
 		<cfset kendoJsFile = "kendo.ui.core.min">
-		<cfif not kendoCommercial and left(kendoSourceLocation, 4) neq "http" and findNoCase("/common/libs/kendoCore/", kendoSourceLocation)>
+		<cfif not kendoCommercial and left(kendoSourceLocation, 4) neq "http" and findNoCase("/assets/libs/kendoCore/", kendoSourceLocation)>
 			<!--- Make sure that the bundles were uploaded (this is remembered until the application is restarted) --->
 			<cfif not structKeyExists(application, "kendoGalaxieBundlesExist")>
-				<cfset application.kendoGalaxieBundlesExist = fileExists(expandPath(application.baseUrl & "/common/libs/kendoCore/js/kendo.galaxie.public.min.js")) and fileExists(expandPath(application.baseUrl & "/common/libs/kendoCore/js/kendo.galaxie.admin.min.js"))>
+				<cfset application.kendoGalaxieBundlesExist = fileExists(expandPath(application.baseUrl & "/assets/libs/kendoCore/js/kendo.galaxie.public.min.js")) and fileExists(expandPath(application.baseUrl & "/assets/libs/kendoCore/js/kendo.galaxie.admin.min.js"))>
 			</cfif>
 			<cfif application.kendoGalaxieBundlesExist>
 				<!--- The administrative site only (owner, 2026-10-28): public pages get the smaller public bundle even when an administrator is signed in - nothing on them needs more. --->
@@ -408,33 +408,33 @@ Either use https://code.jquery.com/jquery-3.7.1.min.js or https://ajax.googleapi
 <cfif pageId eq 2 and application.Udf.isLoggedIn()>
 <!--- Load scripts used for the admin page. We don't want the extra resources to be downloaded unless the is already logged in the admin site --->
 <!-- TinyMce must also be placed in the head in order for the set and get content methods to work. Read the notes in the /includes/templates/js/tinymce.cfm template for more information. -->
-<script src="#application.baseUrl#/common/libs/tinymce/tinymce.min.js"></script>
-<script src="#application.baseUrl#/common/libs/tinymce/jquery.tinymce.min.js"></script>
+<script src="#application.baseUrl#/assets/libs/tinymce/tinymce.min.js"></script>
+<script src="#application.baseUrl#/assets/libs/tinymce/jquery.tinymce.min.js"></script>
 <!-- Uppy Css (only used when logged on) -->
-<cfinclude template="#application.baseUrl#/common/libs/uppy/uppyCss.cfm">
-<script type="#scriptTypeString#" src="#application.baseUrl#/common/libs/uppy/uppy.min.js"></script>
+<cfinclude template="#application.baseUrl#/assets/libs/uppy/uppyCss.cfm">
+<script type="#scriptTypeString#" src="#application.baseUrl#/assets/libs/uppy/uppy.min.js"></script>
 <!-- Load codemirror (only used when logged on) -->
-<link rel="stylesheet" href="#application.baseUrl#/common/libs/codemirror5/lib/codemirror.css">
-<link rel="stylesheet" href="#application.baseUrl#/common/libs/codemirror5/addon/hint/show-hint.css">
-<script src="#application.baseUrl#/common/libs/codemirror5/lib/codemirror.js"></script>
+<link rel="stylesheet" href="#application.baseUrl#/assets/libs/codemirror5/lib/codemirror.css">
+<link rel="stylesheet" href="#application.baseUrl#/assets/libs/codemirror5/addon/hint/show-hint.css">
+<script src="#application.baseUrl#/assets/libs/codemirror5/lib/codemirror.js"></script>
 <!-- Include the auto refresh script- otherwise the content will not load unless you click on the editors div -->
-<script type="#scriptTypeString#" src="#application.baseUrl#/common/libs/codemirror5/addon/display/autorefresh.js"></script>
+<script type="#scriptTypeString#" src="#application.baseUrl#/assets/libs/codemirror5/addon/display/autorefresh.js"></script>
 <!-- Codemirror Addons -->
-<script type="#scriptTypeString#" src="#application.baseUrl#/common/libs/codemirror5/addon/edit/matchtags.js"></script>
-<script type="#scriptTypeString#" src="#application.baseUrl#/common/libs/codemirror5/addon/edit/closebrackets.js"></script>
-<script type="#scriptTypeString#" src="#application.baseUrl#/common/libs/codemirror5/addon/fold/xml-fold.js"></script>
-<script type="#scriptTypeString#" src="#application.baseUrl#/common/libs/codemirror5/addon/hint/html-hint.js"></script>
-<script type="#scriptTypeString#" src="#application.baseUrl#/common/libs/codemirror5/addon/hint/show-hint.js"></script>
-<script type="#scriptTypeString#" src="#application.baseUrl#/common/libs/codemirror5/addon/hint/xml-hint.js"></script>
+<script type="#scriptTypeString#" src="#application.baseUrl#/assets/libs/codemirror5/addon/edit/matchtags.js"></script>
+<script type="#scriptTypeString#" src="#application.baseUrl#/assets/libs/codemirror5/addon/edit/closebrackets.js"></script>
+<script type="#scriptTypeString#" src="#application.baseUrl#/assets/libs/codemirror5/addon/fold/xml-fold.js"></script>
+<script type="#scriptTypeString#" src="#application.baseUrl#/assets/libs/codemirror5/addon/hint/html-hint.js"></script>
+<script type="#scriptTypeString#" src="#application.baseUrl#/assets/libs/codemirror5/addon/hint/show-hint.js"></script>
+<script type="#scriptTypeString#" src="#application.baseUrl#/assets/libs/codemirror5/addon/hint/xml-hint.js"></script>
 <!-- Codemirror Modes -->
-<script type="#scriptTypeString#" src="#application.baseUrl#/common/libs/codemirror5/mode/css/css.js"></script>
-<script type="#scriptTypeString#" src="#application.baseUrl#/common/libs/codemirror5/mode/javascript/javascript.js"></script>
-<script type="#scriptTypeString#" src="#application.baseUrl#/common/libs/codemirror5/mode/htmlmixed/htmlmixed.js"></script>
-<script type="#scriptTypeString#" src="#application.baseUrl#/common/libs/codemirror5/mode/markdown/markdown.js"></script>
-<script type="#scriptTypeString#" src="#application.baseUrl#/common/libs/codemirror5/mode/sql/sql.js"></script>
-<script type="#scriptTypeString#" src="#application.baseUrl#/common/libs/codemirror5/mode/xml/xml.js"></script>
+<script type="#scriptTypeString#" src="#application.baseUrl#/assets/libs/codemirror5/mode/css/css.js"></script>
+<script type="#scriptTypeString#" src="#application.baseUrl#/assets/libs/codemirror5/mode/javascript/javascript.js"></script>
+<script type="#scriptTypeString#" src="#application.baseUrl#/assets/libs/codemirror5/mode/htmlmixed/htmlmixed.js"></script>
+<script type="#scriptTypeString#" src="#application.baseUrl#/assets/libs/codemirror5/mode/markdown/markdown.js"></script>
+<script type="#scriptTypeString#" src="#application.baseUrl#/assets/libs/codemirror5/mode/sql/sql.js"></script>
+<script type="#scriptTypeString#" src="#application.baseUrl#/assets/libs/codemirror5/mode/xml/xml.js"></script>
 <!-- "Not found? Add it" buttons in the admin dropdowns. -->
-<script type="#scriptTypeString#" src="#application.baseUrl#/common/js/adminDropDowns.js"></script>
+<script type="#scriptTypeString#" src="#application.baseUrl#/assets/js/adminDropDowns.js"></script>
 </cfif>
 <!-- Optional libs -->
 <!-- Font Awesome 6.7.2 from cdnjs (2026-10-20; 6.1 had no X logo) -->
@@ -474,39 +474,39 @@ var galaxieLoader = (function() {
 	return {
 		glightbox: function(callback) {
 			whenReady('glightbox', function(ready) {
-				addCss('#application.baseUrl#/common/libs/glightbox/css/glightbox.min.css');
-				getScript('#application.baseUrl#/common/libs/glightbox/js/glightbox.min.js').done(ready);
+				addCss('#application.baseUrl#/assets/libs/glightbox/css/glightbox.min.css');
+				getScript('#application.baseUrl#/assets/libs/glightbox/js/glightbox.min.js').done(ready);
 			}, callback);
 		},
 		plyr: function(callback) {
 			whenReady('plyr', function(ready) {
-				addCss('#application.baseUrl#/common/libs/plyr/themeCss/#kendoTheme#.css');
-				getScript('#application.baseUrl#/common/libs/plyr/plyr.min.js').done(ready);
+				addCss('#application.baseUrl#/assets/libs/plyr/themeCss/#kendoTheme#.css');
+				getScript('#application.baseUrl#/assets/libs/plyr/plyr.min.js').done(ready);
 			}, callback);
 		},
-		<!--- Tabs in a post or page (2026-11-19, owner) - see common/js/galaxieTabs.js. Only on pages that have them (tailEndScripts.cfm).
+		<!--- Tabs in a post or page (2026-11-19, owner) - see assets/js/galaxieTabs.js. Only on pages that have them (tailEndScripts.cfm).
 		The address carries the file's date, like webForms.js below, so an upload is fetched again. --->
 		<cftry>
-			<cfset application.galaxieTabsVersion = dateTimeFormat(getFileInfo(expandPath(application.baseUrl & "/common/js/galaxieTabs.js")).lastModified, "yyyymmddHHnnss") & dateTimeFormat(getFileInfo(expandPath(application.baseUrl & "/common/css/galaxieTabs.css")).lastModified, "HHnnss")>
+			<cfset application.galaxieTabsVersion = dateTimeFormat(getFileInfo(expandPath(application.baseUrl & "/assets/js/galaxieTabs.js")).lastModified, "yyyymmddHHnnss") & dateTimeFormat(getFileInfo(expandPath(application.baseUrl & "/assets/css/galaxieTabs.css")).lastModified, "HHnnss")>
 			<cfcatch type="any"><cfset application.galaxieTabsVersion = application.blog.getVersion()></cfcatch>
 		</cftry>
 		tabs: function(callback) {
 			whenReady('tabs', function(ready) {
-				addCss('#application.baseUrl#/common/css/galaxieTabs.css?v=#encodeForUrl(application.galaxieTabsVersion)#');
-				getScript('#application.baseUrl#/common/js/galaxieTabs.js?v=#encodeForUrl(application.galaxieTabsVersion)#').done(ready);
+				addCss('#application.baseUrl#/assets/css/galaxieTabs.css?v=#encodeForUrl(application.galaxieTabsVersion)#');
+				getScript('#application.baseUrl#/assets/js/galaxieTabs.js?v=#encodeForUrl(application.galaxieTabsVersion)#').done(ready);
 			}, callback);
 		},
-		<!--- Forms placed in posts (2026-10-13) - see common/js/webForms.js. getScript lets the browser cache it, and unlike the
+		<!--- Forms placed in posts (2026-10-13) - see assets/js/webForms.js. getScript lets the browser cache it, and unlike the
 		libraries above its name doesn't change with each version, so its address carries the file's date: a new upload is
 		fetched after the next restart (?reinit=1), which every update does. --->
 		<!--- Read each time (2026-10-15): reading it once per application start kept serving an old copy after an upload. --->
 		<cftry>
-			<cfset application.webFormsJsVersion = dateTimeFormat(getFileInfo(expandPath(application.baseUrl & "/common/js/webForms.js")).lastModified, "yyyymmddHHnnss")>
+			<cfset application.webFormsJsVersion = dateTimeFormat(getFileInfo(expandPath(application.baseUrl & "/assets/js/webForms.js")).lastModified, "yyyymmddHHnnss")>
 			<cfcatch type="any"><cfset application.webFormsJsVersion = application.blog.getVersion()></cfcatch>
 		</cftry>
 		webForms: function(callback) {
 			whenReady('webForms', function(ready) {
-				getScript('#application.baseUrl#/common/js/webForms.js?v=#encodeForUrl(application.webFormsJsVersion)#').done(function() {
+				getScript('#application.baseUrl#/assets/js/webForms.js?v=#encodeForUrl(application.webFormsJsVersion)#').done(function() {
 					galaxieLoader.kendoDropDownList(ready);
 				});
 			}, callback);
@@ -516,39 +516,39 @@ var galaxieLoader = (function() {
 		kendoDropDownList: function(callback) {
 			whenReady('kendoDropDownList', function(ready) {
 				if (window.kendo && kendo.ui && kendo.ui.DropDownList) { ready(); return; }
-				getScript('#application.baseUrl#/common/libs/kendoCore/js/kendo.dropdownlist.min.js').done(ready);
+				getScript('#application.baseUrl#/assets/libs/kendoCore/js/kendo.dropdownlist.min.js').done(ready);
 			}, callback);
 		},
-		<!--- Bookings placed in posts (2026-10-14) - see common/js/bookings.js. Versioned by the file's date, like webForms above. --->
+		<!--- Bookings placed in posts (2026-10-14) - see assets/js/bookings.js. Versioned by the file's date, like webForms above. --->
 		<cftry>
-			<cfset application.bookingsJsVersion = dateTimeFormat(getFileInfo(expandPath(application.baseUrl & "/common/js/bookings.js")).lastModified, "yyyymmddHHnnss")>
+			<cfset application.bookingsJsVersion = dateTimeFormat(getFileInfo(expandPath(application.baseUrl & "/assets/js/bookings.js")).lastModified, "yyyymmddHHnnss")>
 			<cfcatch type="any"><cfset application.bookingsJsVersion = application.blog.getVersion()></cfcatch>
 		</cftry>
 		bookings: function(callback) {
 			whenReady('bookings', function(ready) {
-				getScript('#application.baseUrl#/common/js/bookings.js?v=#encodeForUrl(application.bookingsJsVersion)#').done(function() {
+				getScript('#application.baseUrl#/assets/js/bookings.js?v=#encodeForUrl(application.bookingsJsVersion)#').done(function() {
 					galaxieLoader.kendoDropDownList(ready);
 				});
 			}, callback);
 		},
-		<!--- The shop (2026-10-21) - see common/js/shop.js. Versioned by the file's date, like webForms above. --->
+		<!--- The shop (2026-10-21) - see assets/js/shop.js. Versioned by the file's date, like webForms above. --->
 		<cftry>
-			<cfset application.shopJsVersion = dateTimeFormat(getFileInfo(expandPath(application.baseUrl & "/common/js/shop.js")).lastModified, "yyyymmddHHnnss")>
+			<cfset application.shopJsVersion = dateTimeFormat(getFileInfo(expandPath(application.baseUrl & "/assets/js/shop.js")).lastModified, "yyyymmddHHnnss")>
 			<cfcatch type="any"><cfset application.shopJsVersion = application.blog.getVersion()></cfcatch>
 		</cftry>
 		shop: function(callback) {
 			whenReady('shop', function(ready) {
-				getScript('#application.baseUrl#/common/js/shop.js?v=#encodeForUrl(application.shopJsVersion)#').done(ready);
+				getScript('#application.baseUrl#/assets/js/shop.js?v=#encodeForUrl(application.shopJsVersion)#').done(ready);
 			}, callback);
 		},
-		<!--- Member accounts (2026-10-15) - see common/js/members.js. Only downloaded when the owner has turned member accounts on. --->
+		<!--- Member accounts (2026-10-15) - see assets/js/members.js. Only downloaded when the owner has turned member accounts on. --->
 		<cftry>
-			<cfset application.membersJsVersion = dateTimeFormat(getFileInfo(expandPath(application.baseUrl & "/common/js/members.js")).lastModified, "yyyymmddHHnnss")>
+			<cfset application.membersJsVersion = dateTimeFormat(getFileInfo(expandPath(application.baseUrl & "/assets/js/members.js")).lastModified, "yyyymmddHHnnss")>
 			<cfcatch type="any"><cfset application.membersJsVersion = application.blog.getVersion()></cfcatch>
 		</cftry>
 		members: function(callback) {
 			whenReady('members', function(ready) {
-				getScript('#application.baseUrl#/common/js/members.js?v=#encodeForUrl(application.membersJsVersion)#').done(ready);
+				getScript('#application.baseUrl#/assets/js/members.js?v=#encodeForUrl(application.membersJsVersion)#').done(ready);
 			}, callback);
 		},
 		<!--- TinyMCE for the comment box (5.03, owner 11-02): fetched only when the comment window opens. Signed-in admins already
@@ -556,20 +556,20 @@ var galaxieLoader = (function() {
 		tinymce: function(callback) {
 			whenReady('tinymce', function(ready) {
 				if (window.tinymce && window.tinymce.init) { ready(); return; }
-				window.tinyMCEPreInit = { base: '#application.baseUrl#/common/libs/tinymce', suffix: '.min', query: '' };
-				getScript('#application.baseUrl#/common/libs/tinymce/tinymce.min.js').done(ready);
+				window.tinyMCEPreInit = { base: '#application.baseUrl#/assets/libs/tinymce', suffix: '.min', query: '' };
+				getScript('#application.baseUrl#/assets/libs/tinymce/tinymce.min.js').done(ready);
 			}, callback);
 		},
 		prism: function(callback) {
 			whenReady('prism', function(ready) {
-				addCss('#application.baseUrl#/common/libs/prism/prism.min.css');
-				addCss('#application.baseUrl#/common/libs/prism/themes/#prismTheme#.css');
+				addCss('#application.baseUrl#/assets/libs/prism/prism.min.css');
+				addCss('#application.baseUrl#/assets/libs/prism/themes/#prismTheme#.css');
 				<!--- Prism highlights the page as soon as it loads, which would be before the line numbers plugin is there. Highlight it ourselves when both are loaded. --->
 				window.Prism = window.Prism || {};
 				window.Prism.manual = true;
 				<!--- ?v= changes when the bundle does (2026-10-24: PowerShell, Bash, Windows command line and terminal session added), so browsers fetch it again. --->
-				getScript('#application.baseUrl#/common/libs/prism/prism.min.js?v=20261024').done(function() {
-					getScript('#application.baseUrl#/common/libs/prism/plugins/prism-line-numbers.min.js').done(function() {
+				getScript('#application.baseUrl#/assets/libs/prism/prism.min.js?v=20261024').done(function() {
+					getScript('#application.baseUrl#/assets/libs/prism/plugins/prism-line-numbers.min.js').done(function() {
 						<!--- The shells' labels on the code toolbar (2026-10-24, owner: "many cf programmers won't know bash from powershell"). Prism's
 						show-language plugin reads data-language first; a block with its own keeps it. --->
 						var shellNames = { "powershell": "PowerShell (Windows)", "bash": "Bash (Linux, macOS)", "batch": "Windows command line", "shell-session": "Terminal" };
@@ -587,10 +587,10 @@ var galaxieLoader = (function() {
 		caller goes through one of this object's own named methods instead, same as glightbox/plyr/prism above. --->
 		grapickPickr: function(callback) {
 			whenReady('grapickPickr', function(ready) {
-				addCss('#application.baseUrl#/common/libs/grapick/grapick.min.css');
-				addCss('#application.baseUrl#/common/libs/pickr/classic.min.css');
-				getScript('#application.baseUrl#/common/libs/grapick/grapick.min.js').done(function() {
-					getScript('#application.baseUrl#/common/libs/pickr/pickr.min.js').done(ready);
+				addCss('#application.baseUrl#/assets/libs/grapick/grapick.min.css');
+				addCss('#application.baseUrl#/assets/libs/pickr/classic.min.css');
+				getScript('#application.baseUrl#/assets/libs/grapick/grapick.min.js').done(function() {
+					getScript('#application.baseUrl#/assets/libs/pickr/pickr.min.js').done(ready);
 				});
 			}, callback);
 		},
@@ -612,16 +612,16 @@ var galaxieLoader = (function() {
 			threw "Cannot read properties of undefined (reading 'Color')". --->
 			var usesP5 = (effect === 'TRUNK' || effect === 'TOPOLOGY');
 			var engineKey = usesP5 ? 'p5' : 'three';
-			var engineUrl = usesP5 ? '#application.baseUrl#/common/libs/p5/p5.min.js' : '#application.baseUrl#/common/libs/three/three.min.js';
+			var engineUrl = usesP5 ? '#application.baseUrl#/assets/libs/p5/p5.min.js' : '#application.baseUrl#/assets/libs/three/three.min.js';
 			whenReady('pickr', function(ready) {
-				addCss('#application.baseUrl#/common/libs/pickr/classic.min.css');
-				getScript('#application.baseUrl#/common/libs/pickr/pickr.min.js').done(ready);
+				addCss('#application.baseUrl#/assets/libs/pickr/classic.min.css');
+				getScript('#application.baseUrl#/assets/libs/pickr/pickr.min.js').done(ready);
 			}, function() {
 				whenReady(engineKey, function(ready) {
 					getScript(engineUrl).done(ready);
 				}, function() {
 					whenReady('vanta_' + effect, function(ready) {
-						getScript('#application.baseUrl#/common/libs/vanta/vanta.' + effect.toLowerCase() + '.min.js').done(ready);
+						getScript('#application.baseUrl#/assets/libs/vanta/vanta.' + effect.toLowerCase() + '.min.js').done(ready);
 					}, callback);
 				});
 			});
@@ -632,12 +632,12 @@ var galaxieLoader = (function() {
 <cfif addSocialMediaUnderEntry><!-- Add this is depracated as of May 2023 --></cfif>
 <cfif arrayLen(getPost) and getPost[1]['LoadScrollMagic'] and application.includeGsap>
 <!-- Scroll magic and other green sock plugins. -->
-<script type="#scriptTypeString#" src="#application.baseUrl#/common/libs/greenSock/src/minified/TweenMax.min.js"></script>
+<script type="#scriptTypeString#" src="#application.baseUrl#/assets/libs/greenSock/src/minified/TweenMax.min.js"></script>
 <!--- Note: using the minified version of scrollmagic causes issues- the text is not displayed --->
-<script type="#scriptTypeString#" src="#application.baseUrl#/common/libs/scrollMagic/scrollmagic/minified/ScrollMagic.min.js"></script>
-<script type="#scriptTypeString#" src="#application.baseUrl#/common/libs/scrollMagic/scrollmagic/minified/plugins/animation.gsap.min.js"></script>
-<script type="#scriptTypeString#" src="#application.baseUrl#/common/libs/greenSock/src/minified/plugins/ScrollToPlugin.min.js"></script>
-<!---<script type="#scriptTypeString#" src="#application.baseUrl#/common/libs/scrollMagic/scrollmagic/uncompressed/plugins/debug.addIndicators.js"></script>--->
+<script type="#scriptTypeString#" src="#application.baseUrl#/assets/libs/scrollMagic/scrollmagic/minified/ScrollMagic.min.js"></script>
+<script type="#scriptTypeString#" src="#application.baseUrl#/assets/libs/scrollMagic/scrollmagic/minified/plugins/animation.gsap.min.js"></script>
+<script type="#scriptTypeString#" src="#application.baseUrl#/assets/libs/greenSock/src/minified/plugins/ScrollToPlugin.min.js"></script>
+<!---<script type="#scriptTypeString#" src="#application.baseUrl#/assets/libs/scrollMagic/scrollmagic/uncompressed/plugins/debug.addIndicators.js"></script>--->
 </cfif></cfoutput>
 				
 <script>

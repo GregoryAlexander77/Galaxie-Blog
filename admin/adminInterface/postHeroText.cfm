@@ -20,7 +20,7 @@ media, so a scene above it doesn't count here. --->
 <cfset heroFontExt = application.serverSupportsWoff2 ? "woff2" : "woff">
 <cfloop array="#heroFonts#" index="thisFont">
 	<cfif not (isBoolean(thisFont["WebSafeFont"] ?: "") and thisFont["WebSafeFont"]) and len(thisFont["FileName"] ?: "")>
-		<cfset heroFontCss = heroFontCss & '@font-face{font-family:"' & replace(thisFont["Font"], '"', '', 'all') & '";src:url(' & application.baseUrl & '/common/fonts/' & thisFont["FileName"] & '.' & heroFontExt & ') format("' & heroFontExt & '");font-display:swap;}'>
+		<cfset heroFontCss = heroFontCss & '@font-face{font-family:"' & replace(thisFont["Font"], '"', '', 'all') & '";src:url(' & application.baseUrl & '/assets/fonts/' & thisFont["FileName"] & '.' & heroFontExt & ') format("' & heroFontExt & '");font-display:swap;}'>
 	</cfif>
 </cfloop>
 

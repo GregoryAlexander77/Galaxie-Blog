@@ -123,7 +123,7 @@
 		<!--- fonts --->
 		@font-face {
 			font-family: "<cfoutput>#getFonts[i]['FileName']#</cfoutput>";
-			src: url("<cfoutput>#application.baseUrl#/common/fonts/#getFonts[i]['FileName']#</cfoutput>.woff<cfif application.serverSupportsWoff2>2</cfif>");
+			src: url("<cfoutput>#application.baseUrl#/assets/fonts/#getFonts[i]['FileName']#</cfoutput>.woff<cfif application.serverSupportsWoff2>2</cfif>");
 		}
 	</cfloop>
 	</style>

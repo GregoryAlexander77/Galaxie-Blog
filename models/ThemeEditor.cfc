@@ -96,7 +96,7 @@ component displayName="ThemeEditor" output="false" hint="The Themes window's sav
 	public struct function getThemeCards(
 		boolean onlyInUse="false" hint="Only the themes offered to visitors (Theme.UseTheme)."
 	) output="false"
-			hint="What the theme cards need (2026-10-20, common/js/galaxieThemeCards.js, shared by the Themes window and the Site Wizard): { themes: [{ the card's keys, Dark, UseTheme }], fontFaces: the @font-face rules for the fonts the cards use }." {
+			hint="What the theme cards need (2026-10-20, assets/js/galaxieThemeCards.js, shared by the Themes window and the Site Wizard): { themes: [{ the card's keys, Dark, UseTheme }], fontFaces: the @font-face rules for the fonts the cards use }." {
 		var keys = "ThemeId,ThemeAlias,ThemeName,KendoThemeId,Breakpoint,ContentWidth,SideBarContainerWidth,SiteOpacity,IncludeBackgroundImages,BlogBackgroundImage,BlogBackgroundColor,HeaderBackgroundImage,HeaderStyle,HeaderBackgroundColor,LogoImage,DisplayBlogName,BlogNameFont,BlogNameFontType,BlogNameTextColor,MenuFont,MenuFontType,Font,FontType";
 		var result = { "themes": [], "fontFaces": "" };
 		var renderer = createObject("component", application.rendererComponentPath);

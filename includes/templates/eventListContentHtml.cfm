@@ -4,7 +4,7 @@ renderEventsPageHtml. Cached for an hour (finished events move to Past) and clea
 The id must be "blogContent" so it sits beside the sidebar, as on the Collections page. --->
 <cfset eventsPageCacheKey = "eventsPage" & (session.isMobile ? "Mobile" : "")>
 <div id="blogContent" class="k-content">
-	<cfmodule template="#application.baseUrl#/tags/galaxieCache.cfm" cachename="#eventsPageCacheKey#" scope="html" file="#application.baseUrl#/cache/events/#eventsPageCacheKey#.cfm" timeout="#(60*60)#" disabled="#application.disableCache#">
+	<cfmodule template="#application.baseUrl#/includes/core/galaxieCache.cfm" cachename="#eventsPageCacheKey#" scope="html" file="#application.baseUrl#/cache/events/#eventsPageCacheKey#.cfm" timeout="#(60*60)#" disabled="#application.disableCache#">
 		<cftry>
 			<cfoutput>#application.events.renderEventsPageHtml()#</cfoutput>
 			<cfcatch type="any">

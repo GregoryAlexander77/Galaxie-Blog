@@ -473,7 +473,7 @@ its refund window are in the Price section (2026-10-15). --->
 </form>
 </cfoutput>
 
-<!--- "Not found? Add it" templates for the dropdowns above (common/js/adminDropDowns.js). Outside cfoutput: Kendo templates use #. --->
+<!--- "Not found? Add it" templates for the dropdowns above (assets/js/adminDropDowns.js). Outside cfoutput: Kendo templates use #. --->
 <script id="bookingTypeCategoryNoData" type="text/x-kendo-tmpl">
 	# var value = galaxieTypedText(instance); #
 	# if (value.length) { #

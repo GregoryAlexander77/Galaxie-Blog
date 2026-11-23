@@ -83,7 +83,7 @@
 			<!--- fonts --->
 			@font-face {
 				font-family: "<cfoutput>#fileName#</cfoutput>";
-				src: url('<cfoutput>#application.baseUrl#/common/fonts/#fileName#</cfoutput>');
+				src: url('<cfoutput>#application.baseUrl#/assets/fonts/#fileName#</cfoutput>');
 			}
 		</style>
 		<!--- Each font is its own block in the alternating color. --->

@@ -3358,7 +3358,7 @@
 				<cfcase value="compositeFooter">
 					<!--- Delete the footer html files in the cache folder. The filter should catch both mobile and desktop cache files if they exist --->
 					<cfset thisDirectory = application.baseUrl & '/cache/footer'>
-					<!--- The footer cache files are named by buildCacheKey (common/function/page.cfm): footerThemeId={themeId}[Mobile].cfm. This filter was 'footerHtml=' from before the key became theme-aware, so saving the Composite Footer never cleared the cached footer (found 2026-10-11 on gregoryalexander.com). A footer saved for all themes (no ThemeRef) shows on every theme, so clear every theme's footer. --->
+					<!--- The footer cache files are named by buildCacheKey (includes/core/page.cfm): footerThemeId={themeId}[Mobile].cfm. This filter was 'footerHtml=' from before the key became theme-aware, so saving the Composite Footer never cleared the cached footer (found 2026-10-11 on gregoryalexander.com). A footer saved for all themes (no ThemeRef) shows on every theme, so clear every theme's footer. --->
 					<cfset thisFileNameOrFilter = 'footerThemeId='>
 					<!--- Delete the files --->
 					<cfset flushGalaxieCacheFiles(thisDirectory,thisFileNameOrFilter)>
@@ -12916,7 +12916,7 @@
 	</cffunction>
 
 	<cffunction name="postNeedsFullKendoCore" access="public" returntype="boolean" output="false"
-			hint="Scans a post's content for a Kendo Core widget that is not in the small bundle that the public site loads (kendo.galaxie.public.min.js, see /common/libs/kendoCore/build-galaxie-bundle.sh). Returns true if the post needs the full Kendo Core bundle (kendo.ui.core.min.js). Keep the list of widgets in the bundle up to date: it is the PUBLIC list in build-galaxie-bundle.sh. Note: this is only used with Kendo Core, a post that needs Kendo Professional is handled by postNeedsKendoCommercial().">
+			hint="Scans a post's content for a Kendo Core widget that is not in the small bundle that the public site loads (kendo.galaxie.public.min.js, see /assets/libs/kendoCore/build-galaxie-bundle.sh). Returns true if the post needs the full Kendo Core bundle (kendo.ui.core.min.js). Keep the list of widgets in the bundle up to date: it is the PUBLIC list in build-galaxie-bundle.sh. Note: this is only used with Kendo Core, a post that needs Kendo Professional is handled by postNeedsKendoCommercial().">
 		<cfargument name="postContent" type="string" required="false" default="" hint="The text of the post to scan: the Body, MoreBody, JavaScript and PostHeader">
 
 		<!--- The widgets in the public bundle. The plugin names that are only used by Galaxie Blog directives and the extended dialogs (ExtAlertDialog, etc) are also fine. --->
@@ -12979,7 +12979,7 @@
 		</cfif>
 					
 		<!--- Kendo Commercial. Note: the next two keyword items are new and does not need support using the original directive format with the colon --->
-		<!--- A Galaxie 5 scene as the post's hero (2026-10-19, common/js/galaxieScene.js): <galaxieScene>name</galaxieScene>. --->
+		<!--- A Galaxie 5 scene as the post's hero (2026-10-19, assets/js/galaxieScene.js): <galaxieScene>name</galaxieScene>. --->
 		<cfif arguments.postContent contains "<galaxieScene>">
 			<cfset xmlKeyWords = listAppend(xmlKeyWords, "galaxieScene")>
 		</cfif>

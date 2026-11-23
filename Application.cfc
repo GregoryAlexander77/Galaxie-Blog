@@ -70,7 +70,7 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 	//****************************************************************************************
 
 	// The path is worked out from this file's own folder, so it is right even while the blog is being installed, before the site URLs are set. This used to be inside an "if getInstalled()" block, but ColdFusion only reads this.javaSettings when the application starts, and a new blog's application starts before the install has finished - so on every fresh install jsoup was missing ("Class not found: org.jsoup.Jsoup" when saving the first post) until the application was restarted (found in the 4.8 install test, 2026-10-11). This is bracketed as javaSettings expects an array.
-	jSoupLoadPaths = [getDirectoryFromPath(getCurrentTemplatePath()) & "common/java/jSoup/jsoup-1.15.1.jar"];
+	jSoupLoadPaths = [getDirectoryFromPath(getCurrentTemplatePath()) & "lib/jSoup/jsoup-1.15.1.jar"];
 	// Load Jsoup using this.javaSettings. Don't create the object until it is needed. This will be done in Jsoup.cfc
 	this.javaSettings = { loadPaths = jSoupLoadPaths, loadColdFusionClassPath=true, reloadOnChange=false };
 
@@ -567,7 +567,7 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 			try {
 				// Note: each Kendo Theme has a cache. There are too many caches to try to flush so we are going to flush them all.
 				// Clear everything from the scopecache library
-				cfmodule(template="#getBaseUrl()#/tags/scopecache.cfm", scope="application", clearall="true");
+				cfmodule(template="#getBaseUrl()#/includes/core/scopecache.cfm", scope="application", clearall="true");
 				// Clear CF Caching
 				cfcache(action="flush");
 			} catch (any cfcatch) {
@@ -1026,14 +1026,14 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 				kendoSourceLocation = application.kendoFolderPath;
 			} else {
 				// Point to the embedded Kendo Core folder.
-				kendoSourceLocation = getBaseUrl() & "/common/libs/kendoCore/";
+				kendoSourceLocation = getBaseUrl() & "/assets/libs/kendoCore/";
 			}
 		}
 
 		// Kendo library locations
 		// Note: we are using an open source version of the Kendo library, Kendo Core. It does not have all of the bells and whistles of the comercial licence of course.
-		application.kendoSourceLocation = kendoSourceLocation; // Commercial: /common/libs/kendo (without getBaseUrl() &). Open source: getBaseUrl() & "/common/libs/kendoCore"
-		application.kendoUiExtendedLocation = getBaseUrl() & "/common/libs/kendoUiExtended";
+		application.kendoSourceLocation = kendoSourceLocation; // Commercial: /assets/libs/kendo (without getBaseUrl() &). Open source: getBaseUrl() & "/assets/libs/kendoCore"
+		application.kendoUiExtendedLocation = getBaseUrl() & "/assets/libs/kendoUiExtended";
 		// Note: the original blogCfc came with an older jQuery UI than the one that I am using and it is creating conflicts. We need to have two different jQuery incluedes, one for the administration part of the site, and the newer jquery UI for the new blogCfc.
 		application.adminjQueryUiPath = getBaseUrl() & "/includes/jqueryui/jqueryui.js";
 
@@ -1982,7 +1982,7 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 			} else {
 			try {
 				// Try to get a known font
-				cfhttp(method="get", url="#getBaseUrl()#/common/fonts/eras-demi.woff2", timeout="5", result="httpResult");
+				cfhttp(method="get", url="#getBaseUrl()#/assets/fonts/eras-demi.woff2", timeout="5", result="httpResult");
 
 				// Was the woff2 font found?
 				if (httpResult.mimeType contains 'woff2') {

@@ -27,8 +27,8 @@
 	  		crossorigin="anonymous"></script>
 		
 		<!-- GLightbox JS and CSS (MIT licensed, replaces FancyBox) -->
-		<script type="text/javascript" src="<cfoutput>#application.baseUrl#</cfoutput>/common/libs/glightbox/js/glightbox.min.js"></script>
-		<link rel="stylesheet" type="text/css" href="<cfoutput>#application.baseUrl#</cfoutput>/common/libs/glightbox/css/glightbox.min.css" media="screen" />
+		<script type="text/javascript" src="<cfoutput>#application.baseUrl#</cfoutput>/assets/libs/glightbox/js/glightbox.min.js"></script>
+		<link rel="stylesheet" type="text/css" href="<cfoutput>#application.baseUrl#</cfoutput>/assets/libs/glightbox/css/glightbox.min.css" media="screen" />
 		
 		<style>
 		<!--- FancyBox --->

@@ -1,4 +1,4 @@
-/* Galaxie Tabs (2026-11-19, owner). See common/js/galaxieTabs.js. The colors come from the theme's own Kendo tab strip styles. */
+/* Galaxie Tabs (2026-11-19, owner). See assets/js/galaxieTabs.js. The colors come from the theme's own Kendo tab strip styles. */
 
 /* Before the script runs (and wherever it doesn't, such as a printout): each tab one after the other under its title. */
 .galaxieTabs { margin: 1em 0 1.5em; }

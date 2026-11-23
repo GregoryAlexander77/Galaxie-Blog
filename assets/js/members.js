@@ -871,11 +871,11 @@ var galaxieMembers = (function($) {
 
 	// ------------------------------------------------------------------------------------------------------- welcome
 
-	// "You're signed in as ..." (2026-11-16, owner): a notification (common/js/galaxieNotify.js), fetched only when there's one to
+	// "You're signed in as ..." (2026-11-16, owner): a notification (assets/js/galaxieNotify.js), fetched only when there's one to
 	// show, so other visitors never load it. Only for a sign-in that just happened, never for a device kept signed in.
 	function loadNotify() {
 		if (typeof window.galaxieNotify === "function") { return $.Deferred().resolve().promise(); }
-		return $.ajax({ url: baseUrl + "/common/js/galaxieNotify.js", dataType: "script", cache: true }).then(function() {
+		return $.ajax({ url: baseUrl + "/assets/js/galaxieNotify.js", dataType: "script", cache: true }).then(function() {
 			window.galaxieNotify.init({ baseUrl: baseUrl });
 		});
 	}

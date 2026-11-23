@@ -5,8 +5,8 @@
 
 	GSAP is loaded from cdnjs with Subresource Integrity, so the browser refuses the files if they were ever changed; if cdnjs
 	can't be reached (a firewall, a privacy blocker), the same files are loaded from this server, when the blog has them in
-	common/libs/gsap3/. The blog owner can also choose "this server only" (no third party): the page tells the engine in
-	window.GalaxieSceneConfig = { source: "cdn" or "local", localBase: ".../common/libs/gsap3/", local: ["gsap.min.js", ...] }.
+	assets/libs/gsap3/. The blog owner can also choose "this server only" (no third party): the page tells the engine in
+	window.GalaxieSceneConfig = { source: "cdn" or "local", localBase: ".../assets/libs/gsap3/", local: ["gsap.min.js", ...] }.
 	GalaxieScene.ready(callback, data) loads GSAP and the plugins the scene's effects need.
 
 	Plugins and effects (2026-10-19): PLUGINS lists the GSAP plugins the engine knows. An effect names the plugin it needs, and
@@ -56,7 +56,7 @@
 		              text block: mapId, mapType (static or route), mapHeight (percent of the screen: 50, 70 or 100). Drawn by
 		              preview/maps.cfm in a frame, as a map in a post is.
 		form          one of the blog's forms (2026-10-19, owner), with a heading and text, on a color or gradient like a text block:
-		              form (its alias), formTitle. Shown on the blog by common/js/webForms.js, as a form placed in a post is.
+		              form (its alias), formTitle. Shown on the blog by assets/js/webForms.js, as a form placed in a post is.
 		slideshow     pictures with captions, held in place while each scroll brings in the next (2026-10-19, owner): slides
 		              [{ image, imagePhone, heading, caption }], colour (behind the pictures)
 		layeredHero   pinned image layers moving at different depths: layers [{ src, srcPhone, depth }]
@@ -78,7 +78,7 @@
 		glow: function (c) { return "0 0 10px " + rgba(c, 0.9) + ", 0 0 26px " + rgba(c, 0.7); }
 	};
 	var scriptPromises = {};
-	// GSAP 3.15.0, with the SHA-512 hashes of the files on cdnjs (the copies in common/libs/gsap3/ are the same files).
+	// GSAP 3.15.0, with the SHA-512 hashes of the files on cdnjs (the copies in assets/libs/gsap3/ are the same files).
 	var CDN = "https://cdnjs.cloudflare.com/ajax/libs/gsap/3.15.0/";
 	var CORE = [
 		{ file: "gsap.min.js", global: "gsap", integrity: "sha512-oJ8QbaQThQoJZ7oEv+29jfPM6CcP+zUxh3PKJs1vyOhx0UraUrE7PQgeItu3dOuCJyrzWpoYMsVjkkPEBzbUqw==" },
@@ -333,7 +333,7 @@
 		note.textContent = "[Form: " + (section.formTitle || section.form) + "]";
 	}
 
-	// A product from the shop (2026-10-21): a text block, then the product's card with its Add to cart button (common/js/shop.js),
+	// A product from the shop (2026-10-21): a text block, then the product's card with its Add to cart button (assets/js/shop.js),
 	// or every product for "*". Where the shop script can't run (the editor's preview), the placeholder shows the product's name.
 	function buildProduct(section, root) {
 		buildText(section, root);
@@ -361,7 +361,7 @@
 		frame.src = setting(data, section, "baseUrl") + "/preview/maps.cfm?mapId=" + mapId + "&mapType=" + (section.mapType === "route" ? "route" : "static") + "&thumbnail=false";
 	}
 
-	// Forms load after the page does (common/js/webForms.js), and a scene's content comes later still, so the scene starts the form
+	// Forms load after the page does (assets/js/webForms.js), and a scene's content comes later still, so the scene starts the form
 	// loader itself. Where there is none (the editor's preview), the placeholder shows the form's name.
 	// Products the same way (2026-10-21): the shop script is downloaded when the scene has one.
 	function startShop(container, data) {
@@ -551,9 +551,9 @@
 		root._vanta = "starting";
 		var base = setting(data, section, "baseUrl");
 		var effect = (section.effect || "WAVES").toUpperCase();
-		var engine = (effect === "TRUNK" || effect === "TOPOLOGY") ? base + "/common/libs/p5/p5.min.js" : base + "/common/libs/three/three.min.js";
+		var engine = (effect === "TRUNK" || effect === "TOPOLOGY") ? base + "/assets/libs/p5/p5.min.js" : base + "/assets/libs/three/three.min.js";
 		loadScript(engine)
-			.then(function () { return loadScript(base + "/common/libs/vanta/vanta." + effect.toLowerCase() + ".min.js"); })
+			.then(function () { return loadScript(base + "/assets/libs/vanta/vanta." + effect.toLowerCase() + ".min.js"); })
 			.then(function () {
 				if (root._vanta !== "starting" || !window.VANTA || !window.VANTA[effect]) { return; }
 				var options = Object.assign({ el: root.querySelector(".gs-heroBack"), mouseControls: true, touchControls: true, gyroControls: false }, section.options || {});
@@ -562,7 +562,7 @@
 					if (typeof options[k] === "string" && /^#[0-9a-f]{6}$/i.test(options[k]) && /colou?r/i.test(k)) { options[k] = parseInt(options[k].slice(1), 16); }
 				});
 				// Clouds 2 draws its clouds from a noise picture, which Vanta looks for beside the page unless told where it is.
-				if (effect === "CLOUDS2" && !options.texturePath) { options.texturePath = base + "/common/libs/vanta/noise.png"; }
+				if (effect === "CLOUDS2" && !options.texturePath) { options.texturePath = base + "/assets/libs/vanta/noise.png"; }
 				root._vanta = window.VANTA[effect](options);
 			})
 			.catch(function () { root._vanta = null; });

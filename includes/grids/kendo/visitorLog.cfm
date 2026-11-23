@@ -44,7 +44,7 @@ made from one site in the last 30 days (0 is everything in the log), bots left o
 </cfsilent>
 <html>
 <head><cfoutput>
-	<script type="text/javascript" src="#application.baseUrl#/common/libs/dayjs/dayjs.min.js"></script>
+	<script type="text/javascript" src="#application.baseUrl#/assets/libs/dayjs/dayjs.min.js"></script>
 	</cfoutput>
 	<cfif len(pageTitle)><h2><cfoutput>#pageTitle#</cfoutput></h2></cfif>
 	<p>Every visit to your site while visitor logging is on, newest first: the post they read, where they came from, whether it looked like a bot, and who they were signed in as. Visits are kept for as long as Blog Options &gt; Logging says. More rows load as you scroll. All columns can be sorted and filtered.</p>

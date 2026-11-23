@@ -1553,7 +1553,7 @@
 			$.when(kendo.ui.ExtAlertDialog.show(options));
 		}
 
-		// "Saved" (2026-11-16, owner): a notification that goes away by itself (common/js/galaxieNotify.js) instead of a box that needs
+		// "Saved" (2026-11-16, owner): a notification that goes away by itself (assets/js/galaxieNotify.js) instead of a box that needs
 		// OK, and then whatever came after OK (closing the window...) happens straight away. The old box if notifications aren't
 		// loaded. The message is plain text.
 		function galaxieSaved(message, then) {

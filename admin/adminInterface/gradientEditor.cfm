@@ -1,6 +1,6 @@
 <!--- Insert/Edit Gradient popup (window id 77 - see includes/templates/blogJsContent.cfm and
 includes/windows/adminInterface.cfm's cfcase value=77). Builds a CSS linear/radial gradient with Grapick
-(drag-handle stops/direction) + Pickr (per-stop color, incl. alpha) - common/libs/grapick and common/libs/pickr -
+(drag-handle stops/direction) + Pickr (per-stop color, incl. alpha) - assets/libs/grapick and assets/libs/pickr -
 plus an optional centered overlay text field, all live-previewed together in one box.
 
 Same Page-Collection-vs-TinyMCE switch as azureMap.cfm/bingMap.cfm (see their own comment) - URL.entityType is set
@@ -109,7 +109,7 @@ just store a name. --->
 	genuinely hard to diagnose from a bug report alone before this existed. --->
 	setTimeout(function() {
 		if (!gradientLibsLoaded) {
-			$('##gradientPickerContainer').html('<p style="color:##d9534f;">Grapick/Pickr did not finish loading (common/libs/grapick or common/libs/pickr) - the gradient stop editor and Type dropdown won\'t work until they do. Check the browser console\'s Network tab for the actual error (404, blocked, etc.).</p>');
+			$('##gradientPickerContainer').html('<p style="color:##d9534f;">Grapick/Pickr did not finish loading (assets/libs/grapick or assets/libs/pickr) - the gradient stop editor and Type dropdown won\'t work until they do. Check the browser console\'s Network tab for the actual error (404, blocked, etc.).</p>');
 		}
 	}, 8000);
 </script>

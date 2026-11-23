@@ -10152,7 +10152,7 @@
 					<cfset mimeType = fileGetMimeType( font.ServerDirectory & '/' & font.ServerFile, true )>
 
 					<!--- Set our final destination. --->
-					<cfset destination = expandPath("#application.baseUrl#/common/fonts/")>
+					<cfset destination = expandPath("#application.baseUrl#/assets/fonts/")>
 					
 					<!--- Move the file to the final destination. --->
 					<cffile 
@@ -12315,7 +12315,7 @@
 	</cffunction>
 
 	<!--- ********************************************************************************************************************
-		Bookings on the site (2026-10-14): the booking widget placed in a post or page (common/js/bookings.js). Public, like the
+		Bookings on the site (2026-10-14): the booking widget placed in a post or page (assets/js/bookings.js). Public, like the
 		Forms methods: getBookingWidget hands out a one-time token kept in the visitor's session, getBookingSlots lists free times,
 		getBookingQuestions the type's intake questions, and submitBooking checks everything again (token, time, hidden field,
 		rate limit, captcha, answers) and books the time inside one lock, so two visitors can't take the same time.
@@ -12615,7 +12615,7 @@
 
 	<!--- ********************************************************************************************************************
 		Bookings: the visitor's own booking (2026-10-14), from the "Cancel or change this booking" link in their emails
-		(?manageBooking=<token>, shown by common/js/bookings.js). The long random token is the visitor's key; nothing else about
+		(?manageBooking=<token>, shown by assets/js/bookings.js). The long random token is the visitor's key; nothing else about
 		them is needed, and nothing about other bookings is ever returned.
 	********************************************************************************************************************* --->
 
@@ -12638,7 +12638,7 @@
 
 	<!--- ****************************************************************************************************************
 		Member accounts (2026-10-15): visitors sign in with a one-time emailed link. See models/Members.cfc and
-		common/js/members.js. A member is never an admin user: none of these calls touch the admin login.
+		assets/js/members.js. A member is never an admin user: none of these calls touch the admin login.
 	***************************************************************************************************************** --->
 
 	<cffunction name="memberStatus" access="remote" returnformat="json" output="false"
@@ -13975,7 +13975,7 @@
 
 	<!--- ***************************************************************************************************************
 		Event RSVPs (2026-10-15). Signing up goes through submitWebForm (with eventPostId). The cancel link in the confirmation
-		email (?manageRsvp=<ManageToken>, common/js/webForms.js) uses getManagedRsvp and cancelManagedRsvp - the token is the
+		email (?manageRsvp=<ManageToken>, assets/js/webForms.js) uses getManagedRsvp and cancelManagedRsvp - the token is the
 		key, so no login. The owner's list is window 100 (admin/adminInterface/eventRsvps.cfm).
 	***************************************************************************************************************** --->
 
@@ -16031,7 +16031,7 @@
 		- a hidden field ("website") that only bots fill in: such a submission is answered as if it worked, and nothing is kept;
 		- at most 10 submissions an hour from one IP address (application.webFormRateLimit);
 		- the blog's captcha when the form asks for it, checked here against the session's word (same rule as comments).
-		Called by common/js/webForms.js.
+		Called by assets/js/webForms.js.
 	********************************************************************************************************************* --->
 
 	<cffunction name="getWebFormForPage" access="remote" returnformat="json" output="false"
@@ -16117,7 +16117,7 @@
 	</cffunction>
 
 	<cffunction name="getWebFormListForPage" access="remote" returnformat="json" output="false"
-			hint="A form's public sign-up list for a post or page (common/js/webForms.js). Only for an active form whose list was made public; the form's private fields, such as email, are never in it.">
+			hint="A form's public sign-up list for a post or page (assets/js/webForms.js). Only for an active form whose list was made public; the form's private fields, such as email, are never in it.">
 		<cfargument name="alias" type="string" required="false" default="">
 
 		<cfset var response = { "success": false, "html": "" }>
@@ -16860,12 +16860,12 @@
 		The shop on the site (2026-10-21) - used by visitors, so no login and no admin CSRF token. Prices, stock and totals are
 		always worked out again here from the products as they are now (Shop.cfc priceCart); the cart in the visitor's browser
 		only says which products and how many. Nothing is paid or confirmed from the browser: Stripe's webhook (or the blog asking
-		Stripe itself) does that. See common/js/shop.js.
+		Stripe itself) does that. See assets/js/shop.js.
 	********************************************************************************************************************* --->
 
 	<cffunction name="getShopProducts" access="remote" returnformat="json" output="false" hint="The products for the product cards on a page: a comma-separated list of aliases, or * for every product.">
 		<cfargument name="aliases" type="string" required="false" default="">
-		<cfargument name="orderTokens" type="string" required="false" default="" hint="The orders this browser paid for (common/js/shop.js keeps them), for 'You bought...'.">
+		<cfargument name="orderTokens" type="string" required="false" default="" hint="The orders this browser paid for (assets/js/shop.js keeps them), for 'You bought...'.">
 		<cfset var response = { "success": true, "products": [], "currency": "" }>
 		<cfset var settings = application.shop.getSettings()>
 		<cfset response[ "products" ] = application.shop.getProductsForPage(left(trim(arguments.aliases), 2000))>

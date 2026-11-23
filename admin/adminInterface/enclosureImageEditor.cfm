@@ -328,7 +328,7 @@
 	</cfif>
 
 	<!--- Include the get-video-id script. This will be used to determine the video provider and the video id --->
-	<script src="<cfoutput>#application.baseUrl#</cfoutput>/common/libs/get-video-id/dist/get-video-id.umd.min.js"></script>
+	<script src="<cfoutput>#application.baseUrl#</cfoutput>/assets/libs/get-video-id/dist/get-video-id.umd.min.js"></script>
 	<!---<cfoutput><br/>selectorId: #selectorId#</cfoutput>--->
 
 	<!--- UPPY PIPELINE - PARTIALLY PAUSED 2026-09-27. Post/Page enclosures went back to TinyMCE's own plain

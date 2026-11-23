@@ -14,7 +14,7 @@
 </cfsilent>
 <html>
 <head><cfoutput>
-	<script type="text/javascript" src="#application.baseUrl#/common/libs/dayjs/dayjs.min.js"></script>
+	<script type="text/javascript" src="#application.baseUrl#/assets/libs/dayjs/dayjs.min.js"></script>
 	</cfoutput>
 	<p>All columns are sortable and searchable/filterable. Check/uncheck Approved and click Save on the toolbar to approve or unapprove comments (in bulk if you like). Click View to see the full comment and post details, Delete to remove a comment right away, or Reply to answer it. Comments from people on your <a href="javascript:createAdminInterfaceWindow(125);">Trusted Commenters</a> list appear without waiting for approval.</p>
 </head>
@@ -206,7 +206,7 @@
 	}
 </script>
 
-<!--- Live updates (2026-11-07): the grid reloads itself when a comment comes in or changes (common/js/galaxiePulse.js), except
+<!--- Live updates (2026-11-07): the grid reloads itself when a comment comes in or changes (assets/js/galaxiePulse.js), except
 while it has changes that aren't saved yet. Stops listening when the window closes. --->
 <cfset gridLiveUpdates = application.blog.getLiveUpdates()>
 <cfif gridLiveUpdates.on>
@@ -224,7 +224,7 @@ while it has changes that aren't saved yet. Stops listening when the window clos
 		}
 		if (window.galaxiePulse) { listen(); return; }
 		var s = document.createElement("script");
-		s.src = "<cfoutput>#application.baseUrl#</cfoutput>/common/js/galaxiePulse.js";
+		s.src = "<cfoutput>#application.baseUrl#</cfoutput>/assets/js/galaxiePulse.js";
 		s.onload = listen;
 		document.head.appendChild(s);
 	})();

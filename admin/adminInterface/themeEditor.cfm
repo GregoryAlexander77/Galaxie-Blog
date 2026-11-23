@@ -195,7 +195,7 @@ owner sees is exactly what visitors will see once saved. The old screen (window 
 </div>
 </cfoutput>
 
-<script src="<cfoutput>#application.baseUrl#/common/js/galaxieThemeCards.js?v=#dateTimeFormat(getFileInfo(expandPath(application.baseUrl & "/common/js/galaxieThemeCards.js")).lastModified, "yyyymmddHHnnss")#</cfoutput>"></script>
+<script src="<cfoutput>#application.baseUrl#/assets/js/galaxieThemeCards.js?v=#dateTimeFormat(getFileInfo(expandPath(application.baseUrl & "/assets/js/galaxieThemeCards.js")).lastModified, "yyyymmddHHnnss")#</cfoutput>"></script>
 <script>
 $(function () {
 	var BASE = "<cfoutput>#jsStringFormat(application.baseUrl)#</cfoutput>";
@@ -255,7 +255,7 @@ $(function () {
 		$.each(THEMES, function (i, t) {
 			var isUsed = used && used.ThemeId === t.ThemeId, kendoTheme = kendoById(t.KendoThemeId);
 			var card = $('<div class="themeCard"></div>').toggleClass("inUse", !!isUsed).toggleClass("dark", !!(kendoTheme && kendoTheme.dark));
-			<!--- The card's picture of a page is drawn by common/js/galaxieThemeCards.js, shared with the Site Wizard (2026-10-20). --->
+			<!--- The card's picture of a page is drawn by assets/js/galaxieThemeCards.js, shared with the Site Wizard (2026-10-20). --->
 			var picture = GalaxieThemeCards.picture($.extend({}, t, { Dark: !!(kendoTheme && kendoTheme.dark) }), { siteName: SITE_NAME, baseUrl: BASE });
 			if (isUsed) { picture.append('<span class="themeCardPill">In use</span>'); }
 			var buttons = $('<div class="themeCardButtons"></div>');
@@ -270,7 +270,7 @@ $(function () {
 	// the content box straight under it - a post in the text font, and the sidebar on a classic (not modern) theme.
 	var SITE_NAME = "<cfoutput>#jsStringFormat(application.BlogDbObj.getBlogTitle())#</cfoutput>";
 	function fontCss(name, type) { return name ? "'" + name.replace(/'/g, "") + "'" + (type ? ", " + type : "") : "inherit"; }
-	<!--- themeCardPage moved to common/js/galaxieThemeCards.js (2026-10-20). --->
+	<!--- themeCardPage moved to assets/js/galaxieThemeCards.js (2026-10-20). --->
 	function setInUse(themeId) { $.each(THEMES, function (i, t) { t.SelectedTheme = String(t.ThemeId) === String(themeId) ? "1" : "0"; }); drawGallery(); drawBranding(); }
 	function useTheme(t) {
 		post("use", { themeId: t.ThemeId }, function () { setInUse(t.ThemeId); say("Theme changed", t.ThemeName + " is now your site's theme."); });

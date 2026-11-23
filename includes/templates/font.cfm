@@ -26,7 +26,7 @@
 	</cfif>
 	</cfsilent>
 <cfif application.minimizeCode>
-	<cfif arrayLen(getSelfHostedFonts)><style rel="preload" as="font"><cfloop from="1" to="#arrayLen(getSelfHostedFonts)#" index="i"><cfif len(getSelfHostedFonts[i]['FileName'])><cfoutput>@font-face{font-family:"#getSelfHostedFonts[i]['Font']#";src:url(#application.baseUrl#/common/fonts/#getSelfHostedFonts[i]['FileName']#.#fontExtension#) format("#fontExtension#");font-display:swap;}</cfoutput></cfif></cfloop></style></cfif>
+	<cfif arrayLen(getSelfHostedFonts)><style rel="preload" as="font"><cfloop from="1" to="#arrayLen(getSelfHostedFonts)#" index="i"><cfif len(getSelfHostedFonts[i]['FileName'])><cfoutput>@font-face{font-family:"#getSelfHostedFonts[i]['Font']#";src:url(#application.baseUrl#/assets/fonts/#getSelfHostedFonts[i]['FileName']#.#fontExtension#) format("#fontExtension#");font-display:swap;}</cfoutput></cfif></cfloop></style></cfif>
 <cfelse><!---<cfif application.minimizeCode>--->
 	<cfif arrayLen(getSelfHostedFonts)>
 	<!--- Preload the fonts. --->
@@ -34,7 +34,7 @@
 		<!--- #getSelfHostedFonts[i]['Font']# --->
 		@font-face {
 			font-family: "#getSelfHostedFonts[i]['Font']#";
-			src: url(#application.baseUrl#/common/fonts/#getSelfHostedFonts[i]['FileName']#.#fontExtension#) format("#fontExtension#")<cfif getSelfHostedFonts[i]['Woff']>, url(#application.baseUrl#/common/fonts/#getSelfHostedFonts[i]['FileName']#.#fontExtension#) format("woff")</cfif>;
+			src: url(#application.baseUrl#/assets/fonts/#getSelfHostedFonts[i]['FileName']#.#fontExtension#) format("#fontExtension#")<cfif getSelfHostedFonts[i]['Woff']>, url(#application.baseUrl#/assets/fonts/#getSelfHostedFonts[i]['FileName']#.#fontExtension#) format("woff")</cfif>;
 			font-display:swap;
 		}
 	</cfoutput></cfif></cfloop></style>

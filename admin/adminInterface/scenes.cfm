@@ -1,5 +1,5 @@
 <!--- Scenes window (window 106, 2026-10-19, Galaxie 5), the Scenes icon on the admin home page: every scene, the scrolling
-heroes built by common/js/galaxieScene.js. New scene and Edit open the Scene editor (window 107). A post shows a scene with
+heroes built by assets/js/galaxieScene.js. New scene and Edit open the Scene editor (window 107). A post shows a scene with
 <galaxieScene>name</galaxieScene> in its header. The work is done by application.blog.getScenes() (models/Scenes.cfc)
 through ProxyController.cfc. See doc/aiDraftArticles/parallaxScenesDesign.cfm. --->
 <cfset sceneAll = application.blog.getScenes().listScenes()>
@@ -23,7 +23,7 @@ here, so it can't be turned into a scrolling scene or end up on another post. --
 	</cfquery>
 	<cfloop query="heroPostRows"><cfset heroPostTitles[heroPostRows.PostId] = (heroPostRows.IsPage eq 1 ? "Page: " : "") & heroPostRows.Title></cfloop>
 </cfif>
-<!--- Where the animation library (GSAP) comes from (2026-10-19). "This server only" needs the files in common/libs/gsap3/. --->
+<!--- Where the animation library (GSAP) comes from (2026-10-19). "This server only" needs the files in assets/libs/gsap3/. --->
 <cfset sceneLibrarySource = application.blog.getScenes().getSetting("librarySource", "cdn")>
 <cfset sceneLocalFiles = application.blog.getScenes().getLocalLibraryFiles()>
 <cfset sceneHasLocal = arrayFind(sceneLocalFiles, "gsap.min.js") and arrayFind(sceneLocalFiles, "ScrollTrigger.min.js")>

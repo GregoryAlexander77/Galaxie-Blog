@@ -1,5 +1,5 @@
 <!--- Common destination --->
-<cfset destination = expandPath("#application.baseUrl#/common/data/files/blogCfcImport")>
+<cfset destination = expandPath("#application.baseUrl#/tools/data/files/blogCfcImport")>
 <!--- Set the dsn --->
 <cfset sourceDsn = "SaveWoodCreek">
 <!--- What is the original enclosure path? --->

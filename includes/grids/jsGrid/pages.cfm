@@ -15,11 +15,11 @@ New Errors in June 2025: CF update 14 tightened down strict argument matching an
 </cfsilent>
 <html>
 <head><cfoutput>
-	<link type="text/css" rel="stylesheet" href="<cfoutput>#application.baseUrl#</cfoutput>/common/libs/jsGrid/jsgrid.min.css" />
+	<link type="text/css" rel="stylesheet" href="<cfoutput>#application.baseUrl#</cfoutput>/assets/libs/jsGrid/jsgrid.min.css" />
 	<!---<link type="text/css" rel="stylesheet" href="/test/kendoThemeCss.css" />--->
-	<cfinclude template="#application.baseUrl#/common/libs/jsGrid/kendoThemeCss.cfm">
-	<script type="text/javascript" src="#application.baseUrl#/common/libs/jsGrid/jsgrid.min.js"></script>
-	<script type="text/javascript" src="#application.baseUrl#/common/libs/dayjs/dayjs.min.js"></script>
+	<cfinclude template="#application.baseUrl#/assets/libs/jsGrid/kendoThemeCss.cfm">
+	<script type="text/javascript" src="#application.baseUrl#/assets/libs/jsGrid/jsgrid.min.js"></script>
+	<script type="text/javascript" src="#application.baseUrl#/assets/libs/dayjs/dayjs.min.js"></script>
 	</cfoutput><!--- Font Awesome: the admin page already loads 6.7.2 (head.cfm), and 6 still answers to the 4.x name "FontAwesome" used by the buttons below, so the old 4.7 link from stackpath.bootstrapcdn.com is gone (2026-11-11). --->
 	
 	<p>All columns are sortable and most are searchable. To search, enter the search term on top of the column and click the search link at the right of the page. <cfif not session.isMobile>Pages are different than blog posts as they don't have a date and are not placed on the main blog page. To release a page, click on the released checkbox and click on the update checkmark on the right of the page.</cfif> There are extensive post details available by clicking on the post links. Delete here takes a page off your site; to show it again, open it and uncheck Remove. A page deleted for good from its details can be brought back for 30 days from <a href="javascript:createAdminInterfaceWindow(131);">Deleted posts and pages</a>.</p>

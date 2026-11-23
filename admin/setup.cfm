@@ -4,7 +4,7 @@ owner moves on (ProxyController.cfc saveSetup -> models/Setup.cfc), so leaving h
 shows a "Finish setting up your site" banner until Done. Uses Kendo UI 2021 R1 (its Wizard; the rest of the admin uses 2019),
 loaded on this page only. In the admin folder, so only a signed-in user reaches it; saving also needs EditServerSetting.
 2026-10-20: Kendo's Wizard is only in Kendo UI Professional, which Galaxie can't ship, so this page failed on blogs installed from
-GitHub. It now runs on the free Kendo UI Core that Galaxie includes, with Galaxie's own wizard (common/js/galaxieWizard.js), which
+GitHub. It now runs on the free Kendo UI Core that Galaxie includes, with Galaxie's own wizard (assets/js/galaxieWizard.js), which
 takes the same options and events. --->
 <cfsetting showdebugoutput="false">
 <cfcontent type="text/html; charset=utf-8">
@@ -34,7 +34,7 @@ takes the same options and events. --->
 <cfset fontExt = application.serverSupportsWoff2 ? "woff2" : "woff">
 <cfset fontFiles = {}>
 <cfloop array="#application.blog.getFont()#" index="f">
-	<cfif len(f["FileName"] ?: "")><cfset fontFiles[f["Font"]] = application.baseUrl & "/common/fonts/" & f["FileName"] & "." & fontExt></cfif>
+	<cfif len(f["FileName"] ?: "")><cfset fontFiles[f["Font"]] = application.baseUrl & "/assets/fonts/" & f["FileName"] & "." & fontExt></cfif>
 </cfloop>
 <cfset fontFaces = "">
 <cfset fontParts = []>
@@ -98,13 +98,13 @@ takes the same options and events. --->
 <meta name="robots" content="noindex, nofollow">
 <title>Site Wizard</title>
 <cfoutput>
-<link rel="stylesheet" href="#application.baseUrl#/common/libs/kendoCore/styles/kendo.bootstrap-v4.min.css">
+<link rel="stylesheet" href="#application.baseUrl#/assets/libs/kendoCore/styles/kendo.bootstrap-v4.min.css">
 <!--- Font Awesome for the social icons beside the "Where to find you" fields (2026-10-20). --->
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css">
-<script src="#application.baseUrl#/common/libs/kendoCore/js/jquery.min.js"></script>
-<script src="#application.baseUrl#/common/libs/kendoCore/js/kendo.ui.core.min.js"></script>
-<script src="#application.baseUrl#/common/js/galaxieWizard.js"></script>
-<script src="#application.baseUrl#/common/js/galaxieThemeCards.js?v=#dateTimeFormat(getFileInfo(expandPath(application.baseUrl & "/common/js/galaxieThemeCards.js")).lastModified, "yyyymmddHHnnss")#"></script>
+<script src="#application.baseUrl#/assets/libs/kendoCore/js/jquery.min.js"></script>
+<script src="#application.baseUrl#/assets/libs/kendoCore/js/kendo.ui.core.min.js"></script>
+<script src="#application.baseUrl#/assets/js/galaxieWizard.js"></script>
+<script src="#application.baseUrl#/assets/js/galaxieThemeCards.js?v=#dateTimeFormat(getFileInfo(expandPath(application.baseUrl & "/assets/js/galaxieThemeCards.js")).lastModified, "yyyymmddHHnnss")#"></script>
 #fontFaces#
 #setupThemeCards.fontFaces#
 </cfoutput>
@@ -659,7 +659,7 @@ $(function () {
 		themes.filter(function (t) {
 			return themeFilter === "all" || (themeFilter === "dark" ? t.dark : themeFilter === "photo" ? isPhoto(t) : !isPhoto(t));
 		}).forEach(function (t) {
-			<!--- The same small picture of a page as the Themes window (common/js/galaxieThemeCards.js): the header with the site name in its
+			<!--- The same small picture of a page as the Themes window (assets/js/galaxieThemeCards.js): the header with the site name in its
 			font, the content box under it with a Latin sample in the theme's fonts, the sidebar on classic themes, and the font names. --->
 			var data = themeCards[t.alias];
 			var pic = data ? GalaxieThemeCards.picture(data, { siteName: state.name, baseUrl: baseUrl, height: 150 })

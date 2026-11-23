@@ -1,7 +1,7 @@
 <cfsetting enablecfoutputonly="false" showdebugoutput="false">
 <!---
 	Live updates for comments (2026-11-07): after api/pulse.cfm says a post's comments changed, a page showing them asks
-	here for the fresh list (common/js/galaxieLiveComments.js). The same markup as the page itself (includes/templates/content/
+	here for the fresh list (assets/js/galaxieLiveComments.js). The same markup as the page itself (includes/templates/content/
 	postComments.cfm): approved comments only. Not a page view, so nothing is logged.
 
 	?postId=14              -> { "success": true, "postId": 14, "count": 3, "ids": [12, 13, 15], "html": "<table ...>" }

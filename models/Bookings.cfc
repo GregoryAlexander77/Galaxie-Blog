@@ -999,7 +999,7 @@ public boolean function expireHeldBooking(required numeric bookingId) output="fa
 //  ********************************************************************************************************************
 // 	Managing bookings (2026-10-14): reading them for the admin list and the visitor's own page, changing their status,
 // 	moving them, and the emails. The visitor's link ("Cancel or change this booking") is the blog's address with
-// 	?manageBooking=<ManageToken>; common/js/bookings.js shows their booking there.
+// 	?manageBooking=<ManageToken>; assets/js/bookings.js shows their booking there.
 // *********************************************************************************************************************
 
 public struct function getBooking(bookingId="0", string manageToken="") output="false" hint="One booking of this blog, by id or by its manage token, with its type, location and intake answers. Empty struct when there is none." {
@@ -1635,7 +1635,7 @@ private boolean function isTrue(value, boolean defaultValue="false") output="fal
 // 	Booking pages (2026-10-17, owner): a booking is a page subtype, not a post - a booking stays available, so it belongs on a
 // 	page (on the menu, no date, not in the RSS feed), as on Squarespace (a Scheduling block on a page). A booking page is a Page
 // 	with an offer: every booking type (*), one category (category:Name) or one booking type (its alias). The page's text shows
-// 	first, then the booking widget (common/js/bookings.js). The offer is the page's own setting 'bookingOffer' in
+// 	first, then the booking widget (assets/js/bookings.js). The offer is the page's own setting 'bookingOffer' in
 // 	BlogEventSetting (Events.cfc getSetting / setSetting). Made from New post > Booking, or a page's Post Type in the post
 // 	editor; set up in the Booking page window (104, admin/adminInterface/bookingPageDetail.cfm). Blog posts can't hold a
 // 	booking widget; ordinary pages still can, through the editor's Insert Booking.
@@ -1725,7 +1725,7 @@ public array function getBookingPages() output="false" hint="This blog's booking
 	return pages;
 }
 
-public string function renderPageWidgetHtml(required numeric postId) output="false" hint="The booking widget under a booking page's text, or '' for any other page. common/js/bookings.js fills it in." {
+public string function renderPageWidgetHtml(required numeric postId) output="false" hint="The booking widget under a booking page's text, or '' for any other page. assets/js/bookings.js fills it in." {
 	var offer = "";
 	try {
 		offer = getPageOffer(arguments.postId);

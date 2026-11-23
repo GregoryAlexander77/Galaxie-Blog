@@ -5,7 +5,7 @@
 	<cfset standAlone = true>
 	<cfset pageTypeId = 1><!--- Blog --->
 	<!--- Include the page functions in standalone mode --->
-	<cfinclude template="../../common/function/page.cfm">	
+	<cfinclude template="../../includes/core/page.cfm">	
 	<!--- Now include the pageSettings template that uses the functions in the page template --->
 	<cfinclude template="pageSettings.cfm">	
 <cfelse>
@@ -121,7 +121,7 @@
 		}</cfif><!---<cfif session.isMobile>--->
 
 		<!--- The theme's fonts for scenes (2026-10-21, owner): a scene's large headings in the theme's Text font and its text in
-		the Menu font, unless a section picks its own (common/js/galaxieScene.js reads these). --->
+		the Menu font, unless a section picks its own (assets/js/galaxieScene.js reads these). --->
 		:root {
 			<cfif len(trim(font))>--galaxieSceneHeadingFont: <cfoutput>'#font#'<cfif len(trim(fontType))>, #fontType#</cfif></cfoutput>;</cfif>
 			<cfif len(trim(menuFont))>--galaxieSceneTextFont: <cfoutput>'#menuFont#'<cfif len(trim(menuFontType))>, #menuFontType#</cfif></cfoutput>;</cfif>

@@ -75,7 +75,7 @@ replies one level deep. Needs: postId, postLink (the post's address) and allowCo
 												</cfif>
 												#application.Udf.formatComment(comment)#
 												<!--- The comment's footer (2026-11-16, owner): reactions on the left, Reply on the right. The counts and the visitor's own
-												choice aren't in this html (it's cached and shared); common/js/galaxieCommentReactions.js fills them in. --->
+												choice aren't in this html (it's cached and shared); assets/js/galaxieCommentReactions.js fills them in. --->
 												<div class="galaxieCommentFooter">
 													<span class="galaxieCommentReactions" data-post-id="#postId#" data-comment-id="#commentId#">
 														<button type="button" class="k-button galaxieReact" data-vote="1" aria-label="Thumbs up" aria-pressed="false"><i class="far fa-thumbs-up" aria-hidden="true"></i></button><span class="galaxieReactCount" data-vote="1">0</span>

@@ -36,7 +36,7 @@ public void function saveSettings(required boolean enabled, required boolean pro
 //*****************************************************************************************
 //		Labels (2026-10-22, owner): the words visitors see in the shop, changed in the Shop window's Labels section. Each one the
 //		owner changed is a setting 'shopLabel.<key>' (BlogEventSetting, post 0); an empty or unchanged one uses the default below.
-//		{count}, {date}, {amount} and {email} are filled in by common/js/shop.js.
+//		{count}, {date}, {amount} and {email} are filled in by assets/js/shop.js.
 //******************************************************************************************
 
 variables.labelGroups = [
@@ -359,7 +359,7 @@ public array function getShopPages() output="false" hint="This blog's shop pages
 	return pages;
 }
 
-public string function renderPageWidgetHtml(required numeric postId) output="false" hint="The products under a shop page's text, or '' for any other page. common/js/shop.js fills them in." {
+public string function renderPageWidgetHtml(required numeric postId) output="false" hint="The products under a shop page's text, or '' for any other page. assets/js/shop.js fills them in." {
 	var offer = "";
 	try {
 		offer = getPageOffer(arguments.postId);
@@ -869,7 +869,7 @@ public array function getMemberOrders(required struct member hint="Members.cfc g
 	return list;
 }
 
-public struct function getBought(string orderTokens="" hint="Comma separated, from common/js/shop.js.") output="false" hint="What the visitor has bought before, by product alias, for the 'You bought...' line on a product (2026-10-22, owner): { alias: { count, orders, kind, dateText, downloadUrl } }. A signed-in member's orders, and a guest's by the order tokens their own browser kept after paying (never by email alone: anyone can type an email). Refunded orders don't count." {
+public struct function getBought(string orderTokens="" hint="Comma separated, from assets/js/shop.js.") output="false" hint="What the visitor has bought before, by product alias, for the 'You bought...' line on a product (2026-10-22, owner): { alias: { count, orders, kind, dateText, downloadUrl } }. A signed-in member's orders, and a guest's by the order tokens their own browser kept after paying (never by email alone: anyone can type an email). Refunded orders don't count." {
 	var bought = {};
 	var result = {};
 	var tokens = [];
@@ -1064,11 +1064,11 @@ private void function sendOneEmail(required string to, required string subject, 
 //		Helpers
 //******************************************************************************************
 
-public string function getFileFolder() output="false" hint="The private folder for digital products, ending in a slash: galaxieShopFiles/<blog id>/ next to the web site's root folder (out of the web's reach) when it can be made there, otherwise common/data/shopFiles inside the blog. Both are closed to the web (.htaccess and web.config) and hold only randomly named files. Empty if neither can be made." {
+public string function getFileFolder() output="false" hint="The private folder for digital products, ending in a slash: galaxieShopFiles/<blog id>/ next to the web site's root folder (out of the web's reach) when it can be made there, otherwise tools/data/shopFiles inside the blog. Both are closed to the web (.htaccess and web.config) and hold only randomly named files. Empty if neither can be made." {
 	var webRoot = expandPath("/");
 	var blogRoot = getDirectoryFromPath(expandPath(application.baseUrl & "/index.cfm"));
 	var outside = "";
-	var inside = blogRoot & "common/data/shopFiles/";
+	var inside = blogRoot & "tools/data/shopFiles/";
 	if (structKeyExists(variables, "fileFolder")) {return variables.fileFolder;}
 	// Without its last slash, so the folder above it can be found.
 	while (len(webRoot) gt 3 and listFind('\,/', right(webRoot, 1))) {

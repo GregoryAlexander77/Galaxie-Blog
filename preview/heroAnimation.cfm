@@ -106,11 +106,11 @@ fell back to its default. The post's own theme when it has one, as on the post's
 <cfoutput>#previewThemeFontCss#</cfoutput>
 <cfoutput>
 <cfif usesP5>
-<script src="#application.baseUrl#/common/libs/p5/p5.min.js"></script>
+<script src="#application.baseUrl#/assets/libs/p5/p5.min.js"></script>
 <cfelse>
-<script src="#application.baseUrl#/common/libs/three/three.min.js"></script>
+<script src="#application.baseUrl#/assets/libs/three/three.min.js"></script>
 </cfif>
-<script src="#application.baseUrl#/common/libs/vanta/vanta.#lCase(animationEffect)#.min.js"></script>
+<script src="#application.baseUrl#/assets/libs/vanta/vanta.#lCase(animationEffect)#.min.js"></script>
 </cfoutput>
 </head>
 <body>
@@ -135,7 +135,7 @@ fell back to its default. The post's own theme when it has one, as on the post's
 	if (effect === 'BIRDS') {
 		vantaOptions.colorMode = 'varianceGradient';
 	} else if (effect === 'CLOUDS2') {
-		vantaOptions.texturePath = '<cfoutput>#application.baseUrl#</cfoutput>/common/libs/vanta/noise.png';
+		vantaOptions.texturePath = '<cfoutput>#application.baseUrl#</cfoutput>/assets/libs/vanta/noise.png';
 	}
 	// The heading is drawn for a post page about 1100px wide; scale it to this frame, as the Hero editor's text layer does.
 	var heroText = document.querySelector('.galaxieHeroText');

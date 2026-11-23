@@ -922,7 +922,7 @@
 		  <tr valign="middle" height="30px">
 			<td valign="bottom" align="left" class="<cfoutput>#thisContentClass#</cfoutput>" colspan="<cfoutput>#thisColSpan#</cfoutput>">
 				Only change this setting if you plan on moving the Kendo Core folder or if you use your own personal Kendo UI Professional license.<br/>
-				It is the web address of the folder that holds Kendo's js and styles folders, from the site root, eg. /blog/common/libs/kendo/2021R1/ (or /common/libs/kendo/2021R1/ when the blog is at the site root).<br/>
+				It is the web address of the folder that holds Kendo's js and styles folders, from the site root, eg. /blog/assets/libs/kendo/2021R1/ (or /assets/libs/kendo/2021R1/ when the blog is at the site root).<br/>
 				Note: the blog is tested with Kendo UI Professional 2021 R1 (2021.1.119). Use 2020 or later: earlier versions (eg. 2019) draw checkboxes and radio buttons differently, so the admin site shows plain ones.
 			</td>
 		  </tr>
@@ -2304,7 +2304,7 @@
 		  <tr height="1px"><td colspan="2" class="border <cfoutput>#thisContentClass#</cfoutput>"></td></tr>
 		  <tr>
 			<td colspan="2" class="<cfoutput>#thisContentClass#</cfoutput>">
-				<p>Load it from Cloudflare's network (cdnjs), which is fast, with this server as a backup; or from this server only, if you'd rather visitors' browsers didn't contact a third party.<cfif not gsapHasLocal> This server doesn't have the files yet (common/libs/gsap3/), so that choice isn't available.</cfif></p>
+				<p>Load it from Cloudflare's network (cdnjs), which is fast, with this server as a backup; or from this server only, if you'd rather visitors' browsers didn't contact a third party.<cfif not gsapHasLocal> This server doesn't have the files yet (assets/libs/gsap3/), so that choice isn't available.</cfif></p>
 				<label><input type="radio" class="k-radio" name="gsapLibrarySource" value="cdn" onchange="saveGsapLibrarySource();"<cfif gsapLibrarySource neq "local" or not gsapHasLocal> checked</cfif>> Cloudflare (cdnjs), with this server as a backup</label><br>
 				<label><input type="radio" class="k-radio" name="gsapLibrarySource" value="local" onchange="saveGsapLibrarySource();"<cfif gsapLibrarySource eq "local" and gsapHasLocal> checked</cfif><cfif not gsapHasLocal> disabled</cfif>> This server only</label>
 				<span id="gsapLibrarySaved" class="k-form-hint"></span>

@@ -10,12 +10,12 @@
 </cfsilent>
 <html>
 <head><cfoutput>
-	<script type="text/javascript" src="#application.baseUrl#/common/libs/dayjs/dayjs.min.js"></script>
+	<script type="text/javascript" src="#application.baseUrl#/assets/libs/dayjs/dayjs.min.js"></script>
 	</cfoutput>
 	<p>All columns are sortable and searchable/filterable. Edit a checkbox and click Save on the toolbar to change it. Click a font name to view or edit its details.</p>
 <cfsilent>
 	<!--- Font count: each family has one .woff and one .woff2 (and sometimes .ttf/.otf), so count distinct base names. Web-safe fonts are rows in the Font table with no file stored, so they are added separately. --->
-	<cfset fontFileNames = directoryList(expandPath("/common/fonts"), false, "name")>
+	<cfset fontFileNames = directoryList(expandPath("/assets/fonts"), false, "name")>
 	<cfset fontFamilies = {}>
 	<cfset fontFileCount = 0>
 	<cfloop array="#fontFileNames#" index="fontFileName">

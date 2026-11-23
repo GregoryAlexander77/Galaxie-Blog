@@ -578,6 +578,108 @@ component displayname="DatabaseUpdater" output="false" hint="Brings an existing 
 
 	}
 
+	public void function moveLeftoverFiles(
+		required string fromFolder hint="Relative to the blog's root directory, eg. common/libs.",
+		required string toFolder hint="Relative to the blog's root directory, eg. assets/libs."
+	) output="false" hint="Moves the files a blog added to a folder that a release moved (2026-11-22, /common/ to /assets/): a licensed Kendo in common/libs/kendo, fonts uploaded in the admin site, anything else that the download doesn't have. A file the new folder already has is left where it is; the old folder is removed afterwards with removeFiles. Nothing outside of the blog's directory is touched." {
+
+		var canonicalRoot = createObject("java", "java.io.File").init(variables.rootDirectory).getCanonicalPath();
+		var fromPath = variables.rootDirectory & reReplace(replace(trim(arguments.fromFolder), "\", "/", "all"), "/$", "");
+		var toPath = variables.rootDirectory & reReplace(replace(trim(arguments.toFolder), "\", "/", "all"), "/$", "");
+		var files = "";
+		var relativePath = "";
+		var target = "";
+		var moved = 0;
+		var folderPath = "";
+
+		for (folderPath in [fromPath, toPath]) {
+			if (find("..", folderPath) or compareNoCase(left(createObject("java", "java.io.File").init(folderPath).getCanonicalPath(), len(canonicalRoot)), canonicalRoot) neq 0) {
+				addToLog("Skipped moving #arguments.fromFolder#, it is not a folder of this blog.");
+				return;
+			}
+		}
+		if (not directoryExists(fromPath)) {
+			return;
+		}
+
+		cfdirectory(action="list", directory=fromPath, recurse=true, type="file", name="files");
+		for (var i = 1; i lte files.recordCount; i++) {
+			relativePath = mid(replace(files.directory[i], "\", "/", "all") & "/" & files.name[i], len(replace(fromPath, "\", "/", "all")) + 2, 2000);
+			target = toPath & "/" & relativePath;
+			if (fileExists(target)) {
+				continue;
+			}
+			try {
+				if (not directoryExists(getDirectoryFromPath(target))) {
+					cfdirectory(action="create", directory=getDirectoryFromPath(target), recurse=true);
+				}
+				fileMove(files.directory[i] & "/" & files.name[i], target);
+				moved++;
+			} catch (any cfcatch) {
+				addToLog("Could not move #arguments.fromFolder#/#relativePath# to #arguments.toFolder# (#cfcatch.message#). Move it yourself.");
+			}
+		}
+		if (moved) {
+			addToLog("Moved #moved# file#moved eq 1 ? '' : 's'# of your own from #arguments.fromFolder# to #arguments.toFolder#.");
+		}
+
+	}
+
+	public void function replaceSavedText(
+		required array fields hint="Entity.Property names, eg. Post.Body. A field whose entity or property doesn't exist is skipped.",
+		required array replacements hint="An array of structs with from and to, applied in order."
+	) output="false" hint="Replaces text saved in the database, such as an old folder address in the post text (2026-11-22, the static files moved from /common/ to /assets/). Uses ORM, so it works on every database type. Only rows that hold one of the 'from' values are changed. Safe to run more than once." {
+
+		var field = "";
+		var entityName = "";
+		var propertyName = "";
+		var replacement = "";
+		var rows = [];
+		var row = "";
+		var value = "";
+		var newValue = "";
+		var changed = 0;
+		var whereClause = "";
+		var params = {};
+		var i = 0;
+
+		for (field in arguments.fields) {
+			entityName = listFirst(field, ".");
+			propertyName = listLast(field, ".");
+			whereClause = "";
+			params = {};
+			for (i = 1; i lte arrayLen(arguments.replacements); i++) {
+				whereClause = listAppend(whereClause, "#propertyName# like :p#i#", chr(1));
+				params["p#i#"] = "%" & arguments.replacements[i].from & "%";
+			}
+			whereClause = replace(whereClause, chr(1), " or ", "all");
+			try {
+				rows = ormExecuteQuery("from #entityName# where #whereClause#", params);
+			} catch (any cfcatch) {
+				addToLog("Skipped #field# (#cfcatch.message#).");
+				continue;
+			}
+			changed = 0;
+			for (row in rows) {
+				value = invoke(row, "get#propertyName#");
+				if (isNull(value) or not isSimpleValue(value)) { continue; }
+				newValue = value;
+				for (replacement in arguments.replacements) {
+					newValue = replace(newValue, replacement.from, replacement.to, "all");
+				}
+				if (compare(newValue, value) neq 0) {
+					invoke(row, "set#propertyName#", [newValue]);
+					entitySave(row);
+					changed++;
+				}
+			}
+			if (changed) {
+				addToLog("Updated the addresses in #changed# #field# value#changed eq 1 ? '' : 's'#.");
+			}
+		}
+
+	}
+
 	public void function removeFiles(
 		required array paths
 	) output="false" hint="Removes files and folders that a release no longer uses. The paths are relative to the blog's root directory. Nothing outside of the blog's directory can be removed. A file that can't be removed (ie no permission) is reported in the log, it does not stop the update." {

@@ -2,9 +2,9 @@
 first. The period buttons and the bar by type are in ../trafficSourcesTop.cfm; the Kendo twin is ../kendo/trafficSources.cfm.
 A period's sites are few (one row each), so the grid sorts and pages them in the browser. --->
 <cfoutput>
-	<link type="text/css" rel="stylesheet" href="#application.baseUrl#/common/libs/jsGrid/jsgrid.min.css" />
-	<cfinclude template="#application.baseUrl#/common/libs/jsGrid/kendoThemeCss.cfm">
-	<script type="text/javascript" src="#application.baseUrl#/common/libs/jsGrid/jsgrid.min.js"></script>
+	<link type="text/css" rel="stylesheet" href="#application.baseUrl#/assets/libs/jsGrid/jsgrid.min.css" />
+	<cfinclude template="#application.baseUrl#/assets/libs/jsGrid/kendoThemeCss.cfm">
+	<script type="text/javascript" src="#application.baseUrl#/assets/libs/jsGrid/jsgrid.min.js"></script>
 </cfoutput>
 <cfinclude template="../trafficSourcesTop.cfm">
 <div id="trafficSourcesGrid"></div>

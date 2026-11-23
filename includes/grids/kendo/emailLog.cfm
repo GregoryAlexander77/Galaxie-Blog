@@ -9,7 +9,7 @@ Read-only; Kendo filters and sorts in the browser (ProxyController getEmailLogFo
 </cfsilent>
 <html>
 <head><cfoutput>
-	<script type="text/javascript" src="#application.baseUrl#/common/libs/dayjs/dayjs.min.js"></script>
+	<script type="text/javascript" src="#application.baseUrl#/assets/libs/dayjs/dayjs.min.js"></script>
 	</cfoutput>
 	<p>Every email the blog sent in the last 90 days, newest first. "Sent" means your mail server took it; a message it refuses later (a wrong address, a full mailbox) is reported to your blog's fail-to address, not here. Messages themselves are never kept. All columns can be sorted and filtered.</p>
 </head>

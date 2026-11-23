@@ -1,4 +1,4 @@
-component displayName="Members" output="false" hint="Member accounts (2026-10-15): visitors sign in with a one-time link emailed to them - no passwords - and get their own account. Created once as application.members in Application.cfc. Entities: MemberSetting, BlogMember, MemberLoginToken, MemberRememberToken (models/entities). Remote calls: ProxyController.cfc's member* methods; the visitor side is common/js/members.js. See doc/aiDraftArticles/memberAccountsDesign.cfm." {
+component displayName="Members" output="false" hint="Member accounts (2026-10-15): visitors sign in with a one-time link emailed to them - no passwords - and get their own account. Created once as application.members in Application.cfc. Entities: MemberSetting, BlogMember, MemberLoginToken, MemberRememberToken (models/entities). Remote calls: ProxyController.cfc's member* methods; the visitor side is assets/js/members.js. See doc/aiDraftArticles/memberAccountsDesign.cfm." {
 
 // 2026-11-21: converted from tags to script (no change in what it does).
 //
@@ -1336,7 +1336,7 @@ public struct function getPersonForAdmin(required string email) output="false" h
 	return found;
 }
 
-public string function invitationHtml(required string email) output="false" hint="The 'create your account' line for a booking or event sign-up confirmation email (2026-10-17, owner: invite, don't create accounts behind people's backs). Empty when member accounts are off or the address already has an account. The link opens the site's sign-in window with the address filled in (common/js/members.js reads memberJoin from the part of the link after the hash sign); that part isn't sent to the server, kept in its logs or seen by analytics." {
+public string function invitationHtml(required string email) output="false" hint="The 'create your account' line for a booking or event sign-up confirmation email (2026-10-17, owner: invite, don't create accounts behind people's backs). Empty when member accounts are off or the address already has an account. The link opens the site's sign-in window with the address filled in (assets/js/members.js reads memberJoin from the part of the link after the hash sign); that part isn't sent to the server, kept in its logs or seen by analytics." {
 	var key = lCase(trim(arguments.email));
 	if (not len(key) or not isValid("email", key) or not isEnabled() or isStruct(findMemberByEmail(key))) {
 		return "";

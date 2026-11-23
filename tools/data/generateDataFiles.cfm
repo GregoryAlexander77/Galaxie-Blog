@@ -1,7 +1,7 @@
 <!--- Run this template when releasing a new blog version when the database has changed (or when new stuff, like settings, or fonts, etc, have been added). This is used to dump the core db values into text files when someone is first installing GalaxieBlog --->
 
 <!--- Common destination --->
-<cfset destination = expandPath("#application.baseUrl#/common/data/files")>
+<cfset destination = expandPath("#application.baseUrl#/tools/data/files")>
 <!--- Set the dsn --->
 <cfset dsn = "GalaxieDb">
 	
@@ -84,7 +84,7 @@ Blog Option table
 		  1 as BlogRef
 		  ,1 as BlogTypeRef
 		  ,'https://ajax.googleapis.com/ajax/libs/jquery/3.7.1/jquery.min.js' as JQueryCDNPath
-		  ,'/common/libs/kendoCore/' as KendoFolderPath
+		  ,'/assets/libs/kendoCore/' as KendoFolderPath
 		  ,0 as KendoCommercial
 		  ,0 as UseSsl
 		  ,0 as ServerRewriteRuleInPlace

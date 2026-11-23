@@ -132,7 +132,7 @@ cfdefaultcase for an unrecognized theme name, so this never comes back empty. --
 	});
 	setTimeout(function() {
 		if (!animationLibsLoaded) {
-			$('##animationPreviewWrap').html('<p style="color:##d9534f;padding:20px;">The Vanta.js/Three.js/p5.js library did not finish loading (common/libs/vanta, common/libs/three, or common/libs/p5) - the effect preview won\'t work until it does. Check the browser console\'s Network tab for the actual error (404, blocked, etc.).</p>');
+			$('##animationPreviewWrap').html('<p style="color:##d9534f;padding:20px;">The Vanta.js/Three.js/p5.js library did not finish loading (assets/libs/vanta, assets/libs/three, or assets/libs/p5) - the effect preview won\'t work until it does. Check the browser console\'s Network tab for the actual error (404, blocked, etc.).</p>');
 		}
 	}, 8000);
 </script>
@@ -473,7 +473,7 @@ cfdefaultcase for an unrecognized theme name, so this never comes back empty. --
 		if (effect === "BIRDS") {
 			vantaOptions.colorMode = "varianceGradient";
 		} else if (effect === "CLOUDS2") {
-			vantaOptions.texturePath = "<cfoutput>#application.baseUrl#</cfoutput>/common/libs/vanta/noise.png";
+			vantaOptions.texturePath = "<cfoutput>#application.baseUrl#</cfoutput>/assets/libs/vanta/noise.png";
 		}
 	}
 

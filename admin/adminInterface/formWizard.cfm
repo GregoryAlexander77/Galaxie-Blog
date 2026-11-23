@@ -69,7 +69,7 @@ optArgs is 0; otherArgs is a title typed in Insert Form's search, or empty. --->
 </div>
 </cfoutput>
 
-<script src="<cfoutput>#application.baseUrl#</cfoutput>/common/js/galaxieWizard.js"></script>
+<script src="<cfoutput>#application.baseUrl#</cfoutput>/assets/js/galaxieWizard.js"></script>
 <script>
 (function () {
 	var BASE = "<cfoutput>#application.baseUrl#</cfoutput>";

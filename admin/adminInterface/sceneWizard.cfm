@@ -4,7 +4,7 @@ text; add a Text, Picture, Form or Map section, remove or move one), 3 the motio
 moving gradient's motion), 4 where it shows. Finish makes any ready-made form, saves the scene (ProxyController.cfc saveScene) and
 shows it on the post or page (setPostScene). The advanced Scene editor (window 107, sceneDetail.cfm) keeps everything else: layer
 depths, pin length, fades, fonts and colors per section, videos and slideshows. The preview is the editor's own (admin/scenePreview.cfm),
-the cards are sceneCards.cfm, and the steps run on common/js/galaxieWizard.js like the Moving hero wizard.
+the cards are sceneCards.cfm, and the steps run on assets/js/galaxieWizard.js like the Moving hero wizard.
 optArgs (11-07, owner: scenes go into posts from the post's side, so the wizard no longer asks where): 0 saves the scene to the library
 (the Scenes window); "new:{postId}" also puts it at the top of that post or page (Create, Scene, or a post's Scene window);
 "insert:{postId}" hands it to the Insert Scene window (window 122, galaxieInsertSceneChosen), which puts it where the owner chose. --->
@@ -191,8 +191,8 @@ optArgs (11-07, owner: scenes go into posts from the post's side, so the wizard 
 </div>
 </cfoutput>
 
-<script src="<cfoutput>#application.baseUrl#</cfoutput>/common/js/galaxieWizard.js"></script>
-<script src="<cfoutput>#application.baseUrl#/common/js/galaxieHeroStill.js?v=#dateTimeFormat(getFileInfo(expandPath(application.baseUrl & '/common/js/galaxieHeroStill.js')).lastModified, 'yyyymmddHHnnss')#</cfoutput>"></script>
+<script src="<cfoutput>#application.baseUrl#</cfoutput>/assets/js/galaxieWizard.js"></script>
+<script src="<cfoutput>#application.baseUrl#/assets/js/galaxieHeroStill.js?v=#dateTimeFormat(getFileInfo(expandPath(application.baseUrl & '/assets/js/galaxieHeroStill.js')).lastModified, 'yyyymmddHHnnss')#</cfoutput>"></script>
 <script>
 (function () {
 	var BASE = "<cfoutput>#application.baseUrl#</cfoutput>";

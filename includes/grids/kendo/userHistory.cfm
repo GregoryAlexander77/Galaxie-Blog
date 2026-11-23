@@ -7,7 +7,7 @@
 </cfsilent>
 <html>
 <head><cfoutput>
-	<script type="text/javascript" src="#application.baseUrl#/common/libs/dayjs/dayjs.min.js"></script>
+	<script type="text/javascript" src="#application.baseUrl#/assets/libs/dayjs/dayjs.min.js"></script>
 	</cfoutput>
 	<p>Every time <cfoutput>#encodeForHTML(URL.optArgs)#</cfoutput> signed in to the admin site, newest first, with the IP address and browser. All columns can be sorted and filtered.</p>
 </head>

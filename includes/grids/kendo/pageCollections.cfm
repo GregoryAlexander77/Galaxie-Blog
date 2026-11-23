@@ -11,7 +11,7 @@
 </cfsilent>
 <html>
 <head><cfoutput>
-	<script type="text/javascript" src="#application.baseUrl#/common/libs/dayjs/dayjs.min.js"></script>
+	<script type="text/javascript" src="#application.baseUrl#/assets/libs/dayjs/dayjs.min.js"></script>
 	</cfoutput>
 	<p>All columns are sortable and searchable/filterable. Click a collection's title to edit its hero image, theme, and member order.</p>
 	<button id="newPageCollectionBtn" class="k-button k-primary" type="button" onclick="createAdminInterfaceWindow(24,'newPageCollection');">Create New Page Collection</button>
