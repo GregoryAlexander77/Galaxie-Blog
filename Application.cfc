@@ -745,6 +745,10 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 			application.blogComponentPath = "models.Galaxie";
 		}
 
+		// The dotted path of the models folder (2026-11-22). Components outside models/ (api/ProxyController.cfc, tools/TestUtility.cfc)
+		// can't create a model by its bare name any more, so they put this in front of it.
+		application.modelsComponentPath = (len(application.baseProxyUrl) gt 0 ? application.baseComponentPath & "." : "") & "models";
+
 		// Proxy controller
 		// Append the base URL with the proxyController. if there is a base url. If the site is installed in the root directory, we don't  want to append a dot to the proxyControllerComponentPath.
 		// Set the URL to the new proxy controller. The ProxyController is used to pass data to the blog.cfc and is extensively used in Ajax operations.

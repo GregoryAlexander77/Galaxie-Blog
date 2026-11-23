@@ -177,7 +177,7 @@
 				for its new security token afterwards (getAdminCsrfToken, galaxieSignedBackIn in blogJsContent.cfm). --->
 			<cfif not structKeyExists(application, "signIn")>
 				<!--- Files uploaded without a reinit: the application started before SignIn.cfc existed. --->
-				<cfset application.signIn = createObject("component", "SignIn").init()>
+				<cfset application.signIn = createObject("component", application.modelsComponentPath & ".SignIn").init()>
 			</cfif>
 			<!--- Two-step sign-in (2026-11-15): with it on, the right password only leads to the code step. The window
 			asks for the code and sends it to ajaxTwoStepCode. --->
@@ -209,9 +209,9 @@
 
 	<cffunction name="twoStepObj" access="private" returntype="any" output="false" hint="TwoStep.cfc, with an application.signIn that has encryptText (made again when the files were uploaded without a reinit).">
 		<cfif not structKeyExists(application, "signIn") or not structKeyExists(application.signIn, "encryptText") or not structKeyExists(application.signIn, "keyedHash")>
-			<cfset application.signIn = createObject("component", "SignIn").init()>
+			<cfset application.signIn = createObject("component", application.modelsComponentPath & ".SignIn").init()>
 		</cfif>
-		<cfreturn createObject("component", "TwoStep").init(application.signIn)>
+		<cfreturn createObject("component", application.modelsComponentPath & ".TwoStep").init(application.signIn)>
 	</cffunction>
 
 	<cffunction name="ajaxTwoStepCode" access="remote" returnformat="json" output="false" hint="The sign-in window's code step: the right code signs them in. { success, message, signInAgain }.">
@@ -304,7 +304,7 @@
 			<cfset userId = val(application.blog.getUserIdByUserName(session.userName))>
 			<cfif userId gt 0>
 				<cftry>
-					<cfset createObject("component", "NotificationSettings").init().save(userId, reReplace(left(arguments.onKeys, 500), "[^A-Za-z,]", "", "all"), session.capabilityList ?: "", session.roles ?: "")>
+					<cfset createObject("component", application.modelsComponentPath & ".NotificationSettings").init().save(userId, reReplace(left(arguments.onKeys, 500), "[^A-Za-z,]", "", "all"), session.capabilityList ?: "", session.roles ?: "")>
 					<cfset result = { "success": true, "message": "" }>
 					<cfcatch type="any">
 						<cfset result.message = "Your notification settings could not be saved.">
@@ -552,7 +552,7 @@
 			<cfset jsonString = deserializeJSON(data)>
 		<cfelse>
 			<!--- Package the data. --->
-			<cfinvoke component="cfJson" method="convertCfQuery2JsonStruct" returnvariable="jsonString" >
+			<cfinvoke component="#application.modelsComponentPath#.cfJson" method="convertCfQuery2JsonStruct" returnvariable="jsonString" >
 				<cfinvokeargument name="queryObj" value="#data#">
 				<cfinvokeargument name="contentType" value="json">
 				<cfinvokeargument name="includeTotal" value="false">
@@ -1502,7 +1502,7 @@
 		<cfset var response = {}>
 		<cftry>
 			<cfif isNumeric(arguments.postId)>
-				<cfset response = createObject("component", "CommentReactions").init().getForPost(val(arguments.postId), getReactionVisitorId())>
+				<cfset response = createObject("component", application.modelsComponentPath & ".CommentReactions").init().getForPost(val(arguments.postId), getReactionVisitorId())>
 			</cfif>
 			<cfcatch type="any"><cfset response = {}></cfcatch>
 		</cftry>
@@ -1518,7 +1518,7 @@
 		<cfset var visitorId = getReactionVisitorId()>
 		<cftry>
 			<cfif cgi.request_method eq "POST" and len(visitorId) and isNumeric(arguments.commentId) and listFind("1,-1", arguments.vote)>
-				<cfset response = createObject("component", "CommentReactions").init().vote(val(arguments.commentId), val(visitorId), val(arguments.vote))>
+				<cfset response = createObject("component", application.modelsComponentPath & ".CommentReactions").init().vote(val(arguments.commentId), val(visitorId), val(arguments.vote))>
 			</cfif>
 			<cfcatch type="any"></cfcatch>
 		</cftry>
@@ -4737,7 +4737,7 @@
 			{ field: "FullName", title: "Signed-in user", width: 20 },
 			{ field: "HttpUserAgent", title: "Browser (user agent)", width: 50 }
 		]>
-		<cfset exporter = createObject("component", "ExcelExport")>
+		<cfset exporter = createObject("component", application.modelsComponentPath & ".ExcelExport")>
 		<cfset exporter.send(exporter.build(rows, columns, "Error Log"), "error-log-" & dateFormat(now(), "yyyy-mm-dd") & ".xlsx")>
 	</cffunction>
 
@@ -4781,7 +4781,7 @@
 			<cfreturn "Invalid token">
 		</cfif>
 		<cfset secureFunction('EditUser')>
-		<cfset exporter = createObject("component", "ExcelExport")>
+		<cfset exporter = createObject("component", application.modelsComponentPath & ".ExcelExport")>
 		<cfset exporter.send(exporter.build(application.blog.getEmailLog().getRows(), [
 			{ field: "Sent", title: "Sent", type: "date" },
 			{ field: "ToAddress", title: "To", width: 36 },
@@ -4822,7 +4822,7 @@
 			<cfreturn "Invalid token">
 		</cfif>
 		<cfset secureFunction('EditUser')>
-		<cfset exporter = createObject("component", "ExcelExport")>
+		<cfset exporter = createObject("component", application.modelsComponentPath & ".ExcelExport")>
 		<cfset exporter.send(exporter.build(application.blog.getNotificationLog().getRows(), [
 			{ field: "Sent", title: "Sent", type: "date" },
 			{ field: "Audience", title: "For", width: 10 },
@@ -4851,7 +4851,7 @@
 		</cfif>
 		<cfset secureFunction('EditServerSetting')>
 		<cfsetting requesttimeout="900">
-		<cfset made = createObject("component", "BlogPackage").init().exportPackage()>
+		<cfset made = createObject("component", application.modelsComponentPath & ".BlogPackage").init().exportPackage()>
 		<cfheader name="Content-Disposition" value='attachment; filename="#made.fileName#"'>
 		<cfcontent type="application/zip" file="#made.path#" deletefile="true">
 	</cffunction>
@@ -4875,7 +4875,7 @@
 			<cfif lCase(uploaded.serverFileExt) neq "zip">
 				<cfset response[ "errorMessage" ] = "Please choose the .zip file of a Galaxie Blog package.">
 			<cfelse>
-				<cfset opened = createObject("component", "BlogPackage").init().openPackage(uploaded.serverDirectory & "/" & uploaded.serverFile)>
+				<cfset opened = createObject("component", application.modelsComponentPath & ".BlogPackage").init().openPackage(uploaded.serverDirectory & "/" & uploaded.serverFile)>
 				<cfset response[ "success" ] = true>
 				<cfset response[ "jobId" ] = opened.jobId>
 				<cfset response[ "preview" ] = opened.preview>
@@ -4910,7 +4910,7 @@
 			<cfset response[ "errorMessage" ] = "There's no folder at " & folder & " on this server.">
 		<cfelse>
 			<cftry>
-				<cfset opened = createObject("component", "importers.BlogCfcImporter").init().build(trim(arguments.dsn), left(trim(arguments.blogName), 50), reReplace(replace(folder, "\", "/", "all"), "/$", ""))>
+				<cfset opened = createObject("component", application.modelsComponentPath & ".importers.BlogCfcImporter").init().build(trim(arguments.dsn), left(trim(arguments.blogName), 50), reReplace(replace(folder, "\", "/", "all"), "/$", ""))>
 				<cfset response[ "success" ] = true>
 				<cfset response[ "jobId" ] = opened.jobId>
 				<cfset response[ "preview" ] = opened.preview>
@@ -4941,7 +4941,7 @@
 			<cfif lCase(uploaded.serverFileExt) neq "xml">
 				<cfset response[ "errorMessage" ] = "Please choose the .xml file WordPress made (Tools > Export > All content).">
 			<cfelse>
-				<cfset opened = createObject("component", "importers.WordPressImporter").init().build(uploaded.serverDirectory & "/" & uploaded.serverFile, isBoolean(arguments.downloadPictures) and arguments.downloadPictures)>
+				<cfset opened = createObject("component", application.modelsComponentPath & ".importers.WordPressImporter").init().build(uploaded.serverDirectory & "/" & uploaded.serverFile, isBoolean(arguments.downloadPictures) and arguments.downloadPictures)>
 				<cfset response[ "success" ] = true>
 				<cfset response[ "jobId" ] = opened.jobId>
 				<cfset response[ "preview" ] = opened.preview>
@@ -4973,7 +4973,7 @@
 			<cfset response[ "errorMessage" ] = "Paste the API key you made in Wix's API Keys Manager.">
 		<cfelse>
 			<cftry>
-				<cfset opened = createObject("component", "importers.WixImporter").init().build(trim(arguments.apiKey), trim(arguments.siteId), isBoolean(arguments.downloadPictures) and arguments.downloadPictures)>
+				<cfset opened = createObject("component", application.modelsComponentPath & ".importers.WixImporter").init().build(trim(arguments.apiKey), trim(arguments.siteId), isBoolean(arguments.downloadPictures) and arguments.downloadPictures)>
 				<cfset response[ "success" ] = true>
 				<cfset response[ "jobId" ] = opened.jobId>
 				<cfset response[ "preview" ] = opened.preview>
@@ -5002,7 +5002,7 @@
 			<cfset response[ "errorMessage" ] = "Paste the address of the blog's feed.">
 		<cfelse>
 			<cftry>
-				<cfset opened = createObject("component", "importers.FeedImporter").init().build(trim(arguments.feedUrl),
+				<cfset opened = createObject("component", application.modelsComponentPath & ".importers.FeedImporter").init().build(trim(arguments.feedUrl),
 					isBoolean(arguments.downloadPictures) and arguments.downloadPictures, isBoolean(arguments.allPages) and arguments.allPages)>
 				<cfset response[ "success" ] = true>
 				<cfset response[ "jobId" ] = opened.jobId>
@@ -5025,7 +5025,7 @@
 		</cfif>
 		<cfset secureFunction('EditServerSetting')>
 		<cftry>
-			<cfset response = createObject("component", "BlogPackage").init().importStep(arguments.jobId)>
+			<cfset response = createObject("component", application.modelsComponentPath & ".BlogPackage").init().importStep(arguments.jobId)>
 			<cfset response[ "success" ] = true>
 			<cfset response[ "errorMessage" ] = "">
 			<cfcatch type="GalaxiePackage"><cfset response[ "errorMessage" ] = cfcatch.message></cfcatch>
@@ -5046,7 +5046,7 @@
 		</cfif>
 		<cfset secureFunction('EditServerSetting')>
 		<cftry>
-			<cfset createObject("component", "BlogPackage").init().discard(arguments.jobId)>
+			<cfset createObject("component", application.modelsComponentPath & ".BlogPackage").init().discard(arguments.jobId)>
 			<cfset response[ "success" ] = true>
 			<cfcatch type="any"></cfcatch>
 		</cftry>
@@ -5087,7 +5087,7 @@
 		<cfloop array="#page.rows#" index="local.row">
 			<cfif not len(local.row["PostTitle"] ?: "")><cfset local.row["PostTitle"] = (local.row["VisitingHomePage"] ?: false) eq true ? "The home page" : ""></cfif>
 		</cfloop>
-		<cfset exporter = createObject("component", "ExcelExport")>
+		<cfset exporter = createObject("component", application.modelsComponentPath & ".ExcelExport")>
 		<cfset exporter.send(exporter.build(page.rows, [
 			{ field: "Date", title: "Date", type: "date" },
 			{ field: "PostTitle", title: "Page", width: 50 },
@@ -5117,7 +5117,7 @@
 			<cfinvokeargument name="verifiedOnly" value="false">
 			<cfinvokeargument name="subscribeAll" value="true">
 		</cfinvoke>
-		<cfset exporter = createObject("component", "ExcelExport")>
+		<cfset exporter = createObject("component", application.modelsComponentPath & ".ExcelExport")>
 		<cfset exporter.send(exporter.build(rows, [
 			{ field: "SubscriberId", title: "Subscriber Id", type: "number" },
 			{ field: "SubscriberEmail", title: "Email", width: 36 },
@@ -5144,7 +5144,7 @@
 				<cfinvokeargument name="new" value="1"/>
 			</cfif>
 		</cfinvoke>
-		<cfset exporter = createObject("component", "ExcelExport")>
+		<cfset exporter = createObject("component", application.modelsComponentPath & ".ExcelExport")>
 		<cfset exporter.send(exporter.build(rows, [
 			{ field: "CommentId", title: "Comment Id", type: "number" },
 			{ field: "DatePosted", title: "Date", type: "date" },
@@ -12675,7 +12675,7 @@
 			<cfelse>
 				<!--- The Continue with Google (etc.) buttons for the sign-in box: only the services that are on (2026-11-15). --->
 				<cftry>
-					<cfset response[ "accounts" ] = createObject("component", "MemberSignIn").init().getButtons()>
+					<cfset response[ "accounts" ] = createObject("component", application.modelsComponentPath & ".MemberSignIn").init().getButtons()>
 					<cfcatch type="any">
 						<cfset response[ "accounts" ] = []>
 					</cfcatch>
@@ -13054,7 +13054,7 @@
 			<cfreturn "Not signed in">
 		</cfif>
 		<cfsetting requesttimeout="300">
-		<cfset made = createObject("component", "BlogPackage").init().exportPackage(val(arguments.postId))>
+		<cfset made = createObject("component", application.modelsComponentPath & ".BlogPackage").init().exportPackage(val(arguments.postId))>
 		<cfheader name="Content-Disposition" value='attachment; filename="#made.fileName#"'>
 		<cfcontent type="application/zip" file="#made.path#" deletefile="true">
 	</cffunction>
@@ -17018,9 +17018,9 @@
 
 	<cffunction name="getWindowsSignIn" access="private" returntype="any" output="false" hint="WindowsSignIn.cfc, made with application.signIn.">
 		<cfif not structKeyExists(application, "signIn")>
-			<cfset application.signIn = createObject("component", "SignIn").init()>
+			<cfset application.signIn = createObject("component", application.modelsComponentPath & ".SignIn").init()>
 		</cfif>
-		<cfreturn createObject("component", "WindowsSignIn").init(application.signIn)>
+		<cfreturn createObject("component", application.modelsComponentPath & ".WindowsSignIn").init(application.signIn)>
 	</cffunction>
 
 	<cffunction name="isSignInAdministrator" access="private" returntype="boolean" output="false" hint="Signed in, with the Administrator role.">
@@ -17044,7 +17044,7 @@
 			<cftry>
 				<cfset response["data"] = getWindowsSignIn().getSettings()>
 				<!--- Members: sign in with Google and the like (2026-11-15). Secrets are never sent, only whether one is saved. --->
-				<cfset response["data"]["members"] = createObject("component", "MemberSignIn").init().getSettings()>
+				<cfset response["data"]["members"] = createObject("component", application.modelsComponentPath & ".MemberSignIn").init().getSettings()>
 				<!--- Two-step sign-in for the admin site (2026-11-16): who has to use it, and how long a device is remembered. --->
 				<cfset response["data"]["twoStep"] = twoStepObj().getSettings()>
 				<!--- The roles a group can map to, for the window's dropdowns. --->
@@ -17088,7 +17088,7 @@
 					<cfset local.membersProblem = twoStepObj().saveSettings(s.twoStep)>
 				</cfif>
 				<cfif not len(local.membersProblem) and structKeyExists(s, "members") and isStruct(s.members)>
-					<cfset local.membersProblem = createObject("component", "MemberSignIn").init().saveSettings(s.members)>
+					<cfset local.membersProblem = createObject("component", application.modelsComponentPath & ".MemberSignIn").init().saveSettings(s.members)>
 				</cfif>
 				<cfif len(local.membersProblem)>
 					<cfset response.message = local.membersProblem>
