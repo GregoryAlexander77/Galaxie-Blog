@@ -4361,9 +4361,11 @@
 		<cfargument name="unSubscribeLink" type="any" required="no"  default="" hint="What is the link to unsubscribe?">
 			
 		<!--- Get the comment. The comment table will have the postId --->
-		<cfset getComment = application.blog.getComment(commentId=#commentId#)>
+		<cfset var getComment = application.blog.getComment(commentId=#commentId#)>
 		<!--- Get the subsriber, in particular the commenterToken to buid the unsubscribe link --->
-		<cfset getSubscriber = application.blog.getSubscriber(subscriberEmail=#getComment[1]["CommenterEmail"]#, postId=#getComment[1]["PostId"]#)>
+		<!--- The subscriber this email goes to, for their own unsubscribe link (2026-11-22: it looked up the commenter, so the link would have
+		unsubscribed the commenter, and when the commenter wasn't subscribed the email stopped with an error). --->
+		<cfset var getSubscriber = application.blog.getSubscriber(subscriberEmail=arguments.emailTo, postId=getComment[1]["PostId"])>
 			
 		<!--- Set the values --->
 		<cfif not len(arguments.postId)>
@@ -4391,7 +4393,7 @@
 		</cfif>
 			
 		<cfif not len(arguments.comments)>
-			<cfset comments = getComment[1]["PostTitle"]>
+			<cfset comments = getComment[1]["Comment"]><!--- 2026-11-22: was the post title --->
 		<cfelse>
 			<cfset comments =arguments.comments>	
 		</cfif>
@@ -4410,7 +4412,11 @@
 			
 		<cfif not len(arguments.unsubscribeLink)>
 			<!--- Was "email=& " + the address (2026-11-19), so the address never arrived and the link couldn't unsubscribe anyone. Encoded, as an address can hold a +. --->
-			<cfset unsubscribeLink = application.blogHostUrl & "/?unsubscribe&email=" & encodeForUrl(commenterEmail) & "&token=" & encodeForUrl(getSubscriber[1]["SubscriberToken"])>
+			<cfif arrayLen(getSubscriber)>
+				<cfset unsubscribeLink = application.blogHostUrl & "/?unsubscribe&email=" & encodeForUrl(arguments.emailTo) & "&token=" & encodeForUrl(getSubscriber[1]["SubscriberToken"])>
+			<cfelse>
+				<cfset unsubscribeLink = callToActionLink>
+			</cfif>
 		<cfelse>
 			<cfset unsubscribeLink = arguments.unsubscribeLink>
 		</cfif>

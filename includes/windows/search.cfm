@@ -31,25 +31,9 @@
 <!--- Get the categories --->
 <cfset getCategories = application.blog.getCategories()>
 
-<!--- Set the parameters for our query.--->
-<cfset params = structNew()>
-<cfset params.searchTerms = form.search>
-<!--- See if a category was selected. --->
-<cfif form.category is not "">
-	<cfset params.byCat = form.category>
-</cfif>
-<cfset params.startrow = url.start>
-<!--- Limit to 21 records (I want odd numbers due to the card grid) --->
-<cfset params.maxEntries = 21>
-<!--- Limit the results to released items --->
-<cfset params.releasedonly = true />
-
-<cfif len(form.search) or form.category is not "">
-	<cfset results = application.blog.getEntries(params)>
-	<cfset searched = true>
-<cfelse>
-	<cfset searched = false>
-</cfif>
+<!--- 2026-11-22: a search with getEntries was here, from BlogCFC. That function no longer exists and nothing showed its results
+(the Search Results window, searchResults.cfm, does the search), so opening this window with ?search= in the address
+gave an error. Removed. --->
 	
 <cfset title = "Search">
 	
