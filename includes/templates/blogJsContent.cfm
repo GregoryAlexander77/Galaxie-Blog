@@ -879,6 +879,12 @@
 				var windowHeight = "<cfif session.isMobile>90%<cfelse>70%</cfif>";
 				var windowWidth = "<cfif session.isMobile>95%<cfelse>55%</cfif>";
 				var windowTitle = "Backup, Import and Export";
+			} else if (Id == 133){
+				// Integrations (2026-11-22, owner): outgoing webhooks. See admin/adminInterface/integrations.cfm.
+				var windowName = "integrationsWindow";
+				var windowHeight = "<cfif session.isMobile>90%<cfelse>80%</cfif>";
+				var windowWidth = "<cfif session.isMobile>95%<cfelse>65%</cfif>";
+				var windowTitle = "Integrations";
 			} else if (Id == 132){
 				// Member Groups (2026-11-19, owner, members-only step 3): admin/adminInterface/memberGroups.cfm.
 				var windowName = "memberGroupsWindow";

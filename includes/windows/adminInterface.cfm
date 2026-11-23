@@ -1,5 +1,5 @@
 <!--- Which windows can be shown (2026-10-14):
-	- a logged-in user: any window; Blog Options (38) and Blog Settings (39) need the EditServerSetting capability;
+	- a logged-in user: any window; Blog Options (38) and Blog Settings (39) need the EditServerSetting capability, and so does Integrations (133);
 	- otherwise: the login window (0), and the new-user profile (11) when opened from the invite link (login.cfm passes the
 	  invite key as otherArgs1). --->
 <cfparam name="URL.adminInterfaceId" default="">
@@ -11,7 +11,7 @@
 	<cfset invitedUserMatch = ormExecuteQuery("SELECT u.UserId FROM Users u WHERE u.UserName = :userName AND u.Password = :inviteKey AND u.Active = :active", { userName = trim(URL.optArgs), inviteKey = trim(URL.otherArgs1), active = true })>
 	<cfset adminWindowAllowed = arrayLen(invitedUserMatch) gt 0>
 </cfif>
-<cfif adminWindowAllowed and listFind("38,39,40", URL.adminInterfaceId) and not (structKeyExists(session, "capabilityList") and listFindNoCase(session.capabilityList, "EditServerSetting"))>
+<cfif adminWindowAllowed and listFind("38,39,40,133", URL.adminInterfaceId) and not (structKeyExists(session, "capabilityList") and listFindNoCase(session.capabilityList, "EditServerSetting"))>
 	<cfset adminWindowAllowed = false>
 </cfif>
 <cfif not adminWindowAllowed>
@@ -1253,6 +1253,10 @@ window (enclosureImageEditor.cfm galaxieOpenMovingHero). --->
 </cfcase>
 <cfcase value=131>
 	<cfinclude template="../../admin/adminInterface/deletedPosts.cfm">
+</cfcase>
+<!--- 133 Integrations (2026-11-22, owner: public API design step 2): outgoing webhooks. Administrators only (EditServerSetting). --->
+<cfcase value=133>
+	<cfinclude template="../../admin/adminInterface/integrations.cfm">
 </cfcase>
 <!--- 130 Revision history (11-18, owner): the copies kept each time a post or page was saved. optArgs = postId. --->
 <cfcase value=130>

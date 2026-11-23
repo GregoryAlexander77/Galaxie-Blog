@@ -221,6 +221,14 @@ Icon: signUp.gif (owner, 11-14). --->
 	<cfset linkList = listAppend(linkList, "javascript:createAdminInterfaceWindow(127);")>
 	<cfset imageList = listAppend(imageList, "/images/icons/signUp.gif")>
 </cfif>
+<!--- Integrations (2026-11-22, owner: public API design step 2): outgoing webhooks (window 133). Administrators only, like Sign-in Options:
+a webhook sends the blog's events to another service. Icon: resources.gif FOR NOW - the owner picks the icon. --->
+<cfif listFindNoCase(session.roles ?: "", 'Administrator') gt 0>
+	<cfset iconList = listAppend(iconList, 'Integrations')>
+	<cfset titleList = listAppend(titleList, 'Integrations (Optional)')>
+	<cfset linkList = listAppend(linkList, "javascript:createAdminInterfaceWindow(133);")>
+	<cfset imageList = listAppend(imageList, "/images/icons/resources.gif")>
+</cfif>
 <!--- The People icon (2026-10-16) was removed 2026-10-17: profiles on the site are part of Members now, which uses its people.gif (owner). --->
 <!--- Members (2026-10-17): everyone who isn't running the blog - accounts, subscribers, bookings, sign-ups, forms and profiles on the site (window 97). Icon: people.gif (owner, 10-17; members.gif is kept in the folder). --->
 <cfif listFindNoCase(currentUserCapabilityList, 'EditUser') gt 0>

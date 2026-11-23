@@ -48,7 +48,13 @@ component displayName="Webhooks" output="false" hint="Outgoing webhooks (2026-11
 		}
 		lock name="galaxieWebhooksListen_#application.applicationName#" type="exclusive" timeout="5" {
 			if (not structKeyExists(application, "galaxieWebhooksListening")) {
-				arguments.hooks.listen("*", this, "onEvent");
+				// A closure that hands each event to the CURRENT application.blog.webhooks, not to this instance: the listener
+				// outlives a reinit, so an instance kept here would go on running the code from before an update.
+				arguments.hooks.listen("*", function (event) {
+					if (structKeyExists(application, "blog") and structKeyExists(application.blog, "webhooks")) {
+						application.blog.webhooks.onEvent(arguments.event);
+					}
+				});
 				application.galaxieWebhooksListening = true;
 			}
 		}
@@ -136,7 +142,7 @@ component displayName="Webhooks" output="false" hint="Outgoing webhooks (2026-11
 			}
 		}
 
-		result.responseCode = code;
+		result.responseCode = javaCast("int", code);
 		result.success = code gte 200 and code lt 300;
 		transaction {
 			delivery.setAttempts(val(delivery.getAttempts()) + 1);
@@ -208,7 +214,7 @@ component displayName="Webhooks" output="false" hint="Outgoing webhooks (2026-11
 	public struct function saveWebhook(numeric webhookId = 0, required string name, required string url, string events = "*", boolean active = true) output="false" {
 		var result = { "success": false, "message": "", "webhookId": 0, "secret": "" };
 		var hook = "";
-		var events = cleanEvents(arguments.events);
+		var cleanedEvents = cleanEvents(arguments.events);
 		var problem = "";
 		var isNew = arguments.webhookId eq 0;
 		if (not len(trim(arguments.name))) {
@@ -220,7 +226,7 @@ component displayName="Webhooks" output="false" hint="Outgoing webhooks (2026-11
 			result.message = problem;
 			return result;
 		}
-		if (not len(events)) {
+		if (not len(cleanedEvents)) {
 			result.message = "Pick at least one event, or All events.";
 			return result;
 		}
@@ -239,7 +245,7 @@ component displayName="Webhooks" output="false" hint="Outgoing webhooks (2026-11
 		}
 		hook.setName(left(trim(arguments.name), 100));
 		hook.setUrl(left(trim(arguments.url), 500));
-		hook.setEvents(events);
+		hook.setEvents(cleanedEvents);
 		hook.setActive(arguments.active);
 		transaction {
 			entitySave(hook);
@@ -369,7 +375,7 @@ component displayName="Webhooks" output="false" hint="Outgoing webhooks (2026-11
 			"event": arguments.event.name,
 			"occurred": arguments.event.occurred ?: "",
 			"blog": [ "name": application.BlogDbObj.getBlogTitle(), "url": application.blogHostUrl ?: "" ],
-			"data": arguments.event.data ?: {}
+			"data": wholeNumbers(arguments.event.data ?: {})
 		]);
 		delivery.setWebhookRef(javaCast("int", arguments.webhookId));
 		delivery.setEvent(left(arguments.event.name, 60));
@@ -384,6 +390,22 @@ component displayName="Webhooks" output="false" hint="Outgoing webhooks (2026-11
 		}
 		prune(arguments.webhookId);
 		return delivery.getWebhookDeliveryId();
+	}
+
+	private struct function wholeNumbers(required struct data) output="false" hint="Whole numbers as integers, so Adobe ColdFusion writes 12 and not 12.0 in the JSON." {
+		var out = {};
+		var key = "";
+		var value = "";
+		for (key in arguments.data) {
+			value = arguments.data[key];
+			// Tested on the text: in CFML every number is also a boolean, and true/false never look like a whole number.
+			if (isSimpleValue(value) and reFind("^-?[0-9]{1,9}(\.0+)?$", toString(value))) {
+				out[key] = javaCast("int", value);
+			} else {
+				out[key] = value;
+			}
+		}
+		return out;
 	}
 
 	private void function sendInBackground(required array deliveryIds) output="false" {

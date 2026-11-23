@@ -136,7 +136,7 @@ page a signed-in admin has open. They come on the admin:activity channel (blog.c
 				} else if (e.kind === "accessRequest") {
 					galaxieNotify("Access requested", (e.name || e.email || "A member") + " asked to read" + on + ". Add them in Member Groups.", "info");
 				} else if (e.kind === "webhookFailing") {
-					galaxieNotify("A webhook isn't getting through", "The webhook “" + (e.name || "") + "” to " + (e.host || "another service") + " has failed for a day. See Integrations.", "info");
+					galaxieNotify("A webhook isn't getting through", "The webhook \u201c" + (e.name || "") + "\u201d to " + (e.host || "another service") + " has failed for a day. See Integrations.", "info");
 				} else if (e.kind === "cfblogs") {
 					galaxieNotify("On cfblogs", "Your post" + on + " is on cfblogs.org.", "info");
 				} else if (e.kind === "booking") {
