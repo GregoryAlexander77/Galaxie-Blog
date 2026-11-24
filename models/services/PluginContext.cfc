@@ -10,6 +10,10 @@
 		plugin.log("Sent the post to Mastodon")     a line in the galaxiePlugins log, with the plugin's name
 		plugin.getBlog()                            { name, url, version }
 		plugin.getAssetUrl("logo.png")              the web address of plugins/<name>/assets/logo.png
+		plugin.getSecret("token") / setSecret(...)  a setting kept encrypted, for passwords and keys (2026-11-23)
+		plugin.getPost(postId)                      a live post or page: { id, title, description, url, image, isPage, membersOnly, ... }
+		plugin.getRecentPosts(10)                   the newest live posts, the same shape, at most 50
+		plugin.notify("Title", "What happened")     a notice to the administrators who may manage plugins
 */
 component displayName="PluginContext" output="false" hint="What a plugin gets from Galaxie (2026-11-23): events, settings, its log and a few facts about the blog." {
 
@@ -44,6 +48,38 @@ component displayName="PluginContext" output="false" hint="What a plugin gets fr
 
 	public void function setSetting(required string settingName, required string value) output="false" {
 		variables.plugins.setSetting(variables.name, arguments.settingName, arguments.value);
+	}
+
+	/**
+	 * @hint A setting kept encrypted with the blog's own key (passwords, access tokens). Empty when it was never set or can't be read.
+	 */
+	public string function getSecret(required string settingName) output="false" {
+		var stored = getSetting("secret:" & arguments.settingName, "");
+		return len(stored) ? application.signIn.decryptText(stored) : "";
+	}
+
+	public void function setSecret(required string settingName, required string value) output="false" {
+		setSetting("secret:" & arguments.settingName, len(arguments.value) ? application.signIn.encryptText(arguments.value) : "");
+	}
+
+	/**
+	 * @hint A live post or page by its id, as the API gives it (without the HTML), or an empty struct when it isn't public.
+	 */
+	public struct function getPost(required numeric postId) output="false" {
+		return application.blog.publicApi.getPublicPost(arguments.postId);
+	}
+
+	public array function getRecentPosts(numeric count = 10) output="false" {
+		return application.blog.publicApi.getRecentPublicPosts(arguments.count);
+	}
+
+	/**
+	 * @hint A notice to the administrators (their open pages and the Notification Log), with the plugin's name in it.
+	 */
+	public void function notify(required string title, required string message) output="false" {
+		try {
+			application.blog.visitors.adminActivity({ "kind": "pluginNotice", "name": variables.name, "title": left(arguments.title, 100), "message": left(arguments.message, 500) }, true);
+		} catch (any noteError) {}
 	}
 
 	public void function log(required string text, string type = "information") output="false" {

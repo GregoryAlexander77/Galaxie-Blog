@@ -20,6 +20,7 @@ component displayName="NotificationSettings" output="false" hint="Which notifica
 		{ key: "form", label: "Form messages", needs: "EditServerSetting" },
 		{ key: "webhookFailing", label: "A webhook has failed for a day (Integrations)", needs: "EditServerSetting" },
 		{ key: "pluginOff", label: "A plugin was turned off because it failed (Plugins)", needs: "EditServerSetting" },
+		{ key: "pluginNotice", label: "Notices from plugins, such as a post that couldn't be sent (Plugins)", needs: "EditServerSetting" },
 		{ key: "errors", label: "Errors on the site", needs: "", administratorOnly: true }
 	];
 

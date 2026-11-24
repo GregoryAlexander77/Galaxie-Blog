@@ -572,6 +572,31 @@ component displayName="PublicApi" output="false" hint="The public read-only API,
 		return out;
 	}
 
+	/**
+	 * @hint One live post or page by its id, in the API's shape (no HTML), or an empty struct when it isn't public. For plugins (PluginContext getPost, 2026-11-23).
+	 */
+	public struct function getPublicPost(required numeric postId) output="false" {
+		var rows = [];
+		if (not val(arguments.postId)) {
+			return {};
+		}
+		rows = application.blog.posts.getPost(params = { byEntry: int(val(arguments.postId)) }, showPages = true, showBlogPosts = true,
+			showPendingPosts = false, showRemovedPosts = false, showJsonLd = false, showPromoteAtTopOfQuery = false);
+		if (not arrayLen(rows)) {
+			return {};
+		}
+		return postSummary(rows[1], termsForPosts([rows[1]]));
+	}
+
+	/**
+	 * @hint The newest live posts (not pages), in the API's shape, at most 50. For plugins (PluginContext getRecentPosts).
+	 */
+	public array function getRecentPublicPosts(numeric count = 10) output="false" {
+		var perPage = max(1, min(50, int(val(arguments.count))));
+		var items = readPosts({}, { page: 1, perPage: perPage }, true, false);
+		return arrayLen(items) gt perPage ? arraySlice(items, 1, perPage) : items;
+	}
+
 	private struct function readOne(required string alias, required boolean isPage) output="false" hint="One public post or page by its alias, with its HTML, or an empty struct." {
 		var rows = [];
 		if (not reFind("^[A-Za-z0-9_-]{1,100}$", arguments.alias)) {

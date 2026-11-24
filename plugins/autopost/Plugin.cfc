@@ -1,0 +1,941 @@
+/*
+	Auto-post to social media (2026-11-23, owner: "make it automatically go on the various social media sites"). The first plugin
+	that ships with Galaxie; plugins/README.md explains plugins.
+
+	When a post goes live (the post.published event: saved as live, or released at its scheduled time), it is posted to each
+	network that is turned on in this plugin's settings, in the background so saving the post doesn't wait. A post is sent to a
+	network once: putting it live again doesn't post it twice. The settings page can send a post by hand, and shows how the last
+	ones went. When one can't be sent, the administrators get a notice (plugin.notify).
+
+	The networks, and what each needs (the settings page says where to get them):
+		Bluesky        handle + an app password (Settings, Privacy and security, App passwords); a link card with the cover picture
+		Mastodon       server + an access token (Preferences, Development, New application, write:statuses)
+		LinkedIn       an access token with w_member_social (LinkedIn's token generator); posts as the person, or a company page
+		X              the four keys of an X developer app (OAuth 1.0a, read and write); X may charge for its API
+		Facebook       a Page id + a Page access token; Facebook doesn't let apps post to a person's own timeline
+		Threads        an access token (Threads API, threads_basic + threads_content_publish)
+		Instagram      an access token (Instagram API with Instagram Login, instagram_business_content_publish); a business or
+		               creator account; it needs a JPEG cover picture, and links in a caption can't be clicked
+
+	Passwords and tokens are kept with plugin.setSecret (encrypted with the blog's key) and never sent back to the browser.
+
+	Settings: paused, pages, membersOnly, template, and for each network "<key>.on", its fields ("<key>.<field>") and "<key>.account"
+	(the name the last check found); "history" (the last sends, JSON) and "sent.<key>" (the post ids already sent).
+
+	For testing on a copy at localhost only: the setting "testBase" (eg. http://127.0.0.1:8765) sends every call there instead,
+	as <testBase>/<network>/<the network's own path>. It is ignored on any other blog.
+*/
+component output="false" {
+
+	variables.networks = [
+		{ "key": "bluesky", "label": "Bluesky", "fields": ["handle", "service"], "secrets": ["appPassword"], "limit": 300 },
+		{ "key": "mastodon", "label": "Mastodon", "fields": ["server"], "secrets": ["token"], "limit": 500 },
+		{ "key": "linkedin", "label": "LinkedIn", "fields": ["author"], "secrets": ["token"], "limit": 3000 },
+		{ "key": "x", "label": "X", "fields": [], "secrets": ["apiKey", "apiSecret", "accessToken", "accessSecret"], "limit": 280 },
+		{ "key": "facebook", "label": "Facebook Page", "fields": ["pageId"], "secrets": ["token"], "limit": 5000 },
+		{ "key": "threads", "label": "Threads", "fields": [], "secrets": ["token"], "limit": 500 },
+		{ "key": "instagram", "label": "Instagram", "fields": [], "secrets": ["token"], "limit": 2200 }
+	];
+	variables.defaultTemplate = "{title}" & chr(10) & chr(10) & "{description}";
+	variables.keepHistory = 15;
+	variables.keepSent = 300;
+	variables.timeoutSeconds = 20;
+
+	// ********************************************************************************************
+	//	What Galaxie calls
+	// ********************************************************************************************
+
+	public void function onEnable(required any plugin) {
+		if (not len(arguments.plugin.getSetting("template"))) {
+			arguments.plugin.setSetting("template", variables.defaultTemplate);
+			arguments.plugin.setSetting("membersOnly", "1");
+		}
+	}
+
+	public void function onLoad(required any plugin) {
+		variables.plugin = arguments.plugin;
+		arguments.plugin.listen("post.published", "onPublished");
+	}
+
+	/**
+	 * @hint A post went live: send it, in the background, to each network that is on and hasn't had it.
+	 */
+	public void function onPublished(required struct event) {
+		var post = {};
+		var keys = [];
+		if (variables.plugin.getSetting("paused", "0") eq "1") {
+			return;
+		}
+		post = variables.plugin.getPost(val(arguments.event.data.postId ?: 0));
+		if (structIsEmpty(post) or not wanted(post)) {
+			return;
+		}
+		keys = networksOn();
+		if (not arrayLen(keys)) {
+			return;
+		}
+		sendInBackground(post, keys);
+	}
+
+	public struct function adminAction(required string action, required struct data, required any plugin) {
+		variables.plugin = arguments.plugin;
+		switch (arguments.action) {
+			case "save":
+				return saveSettings(arguments.data);
+			case "check":
+				return checkNetwork(toString(arguments.data.network ?: ""), arguments.data);
+			case "send":
+				return sendByHand(val(arguments.data.postId ?: 0), isBoolean(arguments.data.again ?: "") and arguments.data.again);
+			case "clearHistory":
+				arguments.plugin.setSetting("history", "[]");
+				return { "success": true, "message": "The list is cleared." };
+		}
+		return { "success": false, "message": "The auto-post plugin doesn't know " & arguments.action & "." };
+	}
+
+	// ********************************************************************************************
+	//	For the settings page (admin.cfm)
+	// ********************************************************************************************
+
+	public array function getNetworks() {
+		var out = [];
+		var network = "";
+		var item = {};
+		var field = "";
+		for (network in variables.networks) {
+			item = duplicate(network);
+			item["on"] = variables.plugin.getSetting(network.key & ".on", "0") eq "1";
+			item["account"] = variables.plugin.getSetting(network.key & ".account", "");
+			item["values"] = {};
+			for (field in network.fields) {
+				item.values[field] = variables.plugin.getSetting(network.key & "." & field, "");
+			}
+			item["saved"] = {};
+			for (field in network.secrets) {
+				item.saved[field] = len(variables.plugin.getSecret(network.key & "." & field)) gt 0;
+			}
+			arrayAppend(out, item);
+		}
+		return out;
+	}
+
+	public array function getHistory() {
+		try {
+			return deserializeJSON(variables.plugin.getSetting("history", "[]"));
+		} catch (any readError) {
+			return [];
+		}
+	}
+
+	public string function getDefaultTemplate() {
+		return variables.defaultTemplate;
+	}
+
+	public void function setPlugin(required any plugin) {
+		variables.plugin = arguments.plugin;
+	}
+
+	// ********************************************************************************************
+	//	Settings
+	// ********************************************************************************************
+
+	private struct function saveSettings(required struct data) {
+		var network = "";
+		var given = {};
+		var field = "";
+		var value = "";
+		var problems = [];
+		variables.plugin.setSetting("paused", isTrue(arguments.data.paused ?: "") ? "1" : "0");
+		variables.plugin.setSetting("pages", isTrue(arguments.data.pages ?: "") ? "1" : "0");
+		variables.plugin.setSetting("membersOnly", isTrue(arguments.data.membersOnly ?: "") ? "1" : "0");
+		value = left(trim(toString(arguments.data.template ?: "")), 1000);
+		variables.plugin.setSetting("template", len(value) ? value : variables.defaultTemplate);
+		for (network in variables.networks) {
+			given = (structKeyExists(arguments.data, "networks") and isStruct(arguments.data.networks) and structKeyExists(arguments.data.networks, network.key) and isStruct(arguments.data.networks[network.key])) ? arguments.data.networks[network.key] : {};
+			if (structIsEmpty(given)) {
+				continue;
+			}
+			if (isTrue(given.forget ?: "")) {
+				for (field in network.secrets) {
+					variables.plugin.setSecret(network.key & "." & field, "");
+				}
+				variables.plugin.setSetting(network.key & ".account", "");
+			}
+			for (field in network.fields) {
+				value = cleanField(network.key, field, toString(given[field] ?: ""));
+				if (field neq "author" or len(value) or len(toString(given[field] ?: "")) eq 0) {
+					if (value neq variables.plugin.getSetting(network.key & "." & field, "")) {
+						variables.plugin.setSetting(network.key & "." & field, value);
+						variables.plugin.setSetting(network.key & ".account", "");
+					}
+				}
+				if (len(trim(toString(given[field] ?: ""))) and not len(value)) {
+					arrayAppend(problems, network.label & ": the " & fieldWords(field) & " doesn't look right, so it wasn't saved.");
+				}
+			}
+			for (field in network.secrets) {
+				value = trim(toString(given[field] ?: ""));
+				if (len(value)) {
+					variables.plugin.setSecret(network.key & "." & field, left(value, 2000));
+					variables.plugin.setSetting(network.key & ".account", "");
+				}
+			}
+			variables.plugin.setSetting(network.key & ".on", isTrue(given.on ?: "") ? "1" : "0");
+		}
+		if (arrayLen(problems)) {
+			return { "success": false, "message": "Saved, but: " & arrayToList(problems, " ") };
+		}
+		return { "success": true, "message": "Saved." };
+	}
+
+	private string function cleanField(required string network, required string field, required string value) {
+		var clean = trim(arguments.value);
+		switch (arguments.field) {
+			case "handle":
+				clean = lCase(reReplace(clean, "^@", ""));
+				return reFind("^[a-z0-9.-]{3,253}$", clean) or reFind("^did:[a-z]+:[A-Za-z0-9._:%-]+$", clean) ? clean : "";
+			case "service":
+			case "server":
+				clean = lCase(reReplace(reReplace(clean, "^https?://", "", "one"), "/.*$", ""));
+				return isPublicHostName(clean) ? clean : "";
+			case "author":
+				return reFind("^urn:li:(person|organization):[A-Za-z0-9_-]{1,100}$", clean) ? clean : "";
+			case "pageId":
+				return reFind("^[0-9]{5,30}$", clean) ? clean : "";
+		}
+		return left(clean, 200);
+	}
+
+	private string function fieldWords(required string field) {
+		var words = { "handle": "handle", "service": "server", "server": "server", "author": "author", "pageId": "Page id" };
+		return words[arguments.field] ?: arguments.field;
+	}
+
+	private boolean function isPublicHostName(required string host) {
+		if (not reFind("^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$", arguments.host) or reFind("^[0-9.]+$", arguments.host)) {
+			return false;
+		}
+		return not listFindNoCase("localhost,local,internal,lan,home", listLast(arguments.host, "."));
+	}
+
+	// ********************************************************************************************
+	//	Sending
+	// ********************************************************************************************
+
+	private boolean function wanted(required struct post) {
+		if (arguments.post.isPage and variables.plugin.getSetting("pages", "0") neq "1") {
+			return false;
+		}
+		if (arguments.post.membersOnly and variables.plugin.getSetting("membersOnly", "1") neq "1") {
+			return false;
+		}
+		return true;
+	}
+
+	private array function networksOn() {
+		var out = [];
+		var network = "";
+		for (network in variables.networks) {
+			if (variables.plugin.getSetting(network.key & ".on", "0") eq "1") {
+				arrayAppend(out, network.key);
+			}
+		}
+		return out;
+	}
+
+	private void function sendInBackground(required struct post, required array keys) {
+		var threadName = "galaxieAutopost_" & replace(createUUID(), "-", "", "all");
+		try {
+			thread name=threadName action="run" post=duplicate(arguments.post) keys=duplicate(arguments.keys) {
+				var key = "";
+				for (key in attributes.keys) {
+					try {
+						sendOne(attributes.post, key, false);
+					} catch (any threadError) {
+						variables.plugin.log("Sending post " & attributes.post.id & " to " & key & " failed: " & threadError.message, "error");
+					}
+				}
+			}
+		} catch (any startError) {
+			// No threads on this server: send them now.
+			variables.plugin.log("No background thread (" & startError.message & "), sending now.", "warning");
+			for (var key in arguments.keys) {
+				sendOne(arguments.post, key, false);
+			}
+		}
+	}
+
+	private struct function sendByHand(required numeric postId, required boolean again) {
+		var post = variables.plugin.getPost(arguments.postId);
+		var keys = networksOn();
+		var results = [];
+		var key = "";
+		var sent = 0;
+		var words = [];
+		if (structIsEmpty(post)) {
+			return { "success": false, "message": "That post isn't live." };
+		}
+		if (not arrayLen(keys)) {
+			return { "success": false, "message": "No network is turned on. Check one below and save first." };
+		}
+		for (key in keys) {
+			arrayAppend(results, sendOne(post, key, arguments.again));
+		}
+		for (key in results) {
+			if (key.skipped) {
+				arrayAppend(words, key.label & ": sent before");
+			} else if (key.success) {
+				sent++;
+				arrayAppend(words, key.label & ": posted");
+			} else {
+				arrayAppend(words, key.label & ": " & reReplace(key.message, "\.+$", ""));
+			}
+		}
+		return { "success": sent gt 0 or not arrayFind(results, function (r) { return not r.success and not r.skipped; }),
+			"message": arrayToList(words, ". ") & ".", "results": results };
+	}
+
+	/**
+	 * @hint Sends one post to one network, notes it in the history, and tells the administrators when it fails. Returns { success, skipped, message, link, label }.
+	 */
+	private struct function sendOne(required struct post, required string key, required boolean again) {
+		var network = networkFor(arguments.key);
+		var result = { "success": false, "skipped": false, "message": "", "link": "", "label": network.label };
+		var answer = {};
+		if (not arguments.again and wasSent(arguments.key, arguments.post.id)) {
+			result.skipped = true;
+			return result;
+		}
+		try {
+			switch (arguments.key) {
+				case "bluesky": answer = sendBluesky(arguments.post); break;
+				case "mastodon": answer = sendMastodon(arguments.post); break;
+				case "linkedin": answer = sendLinkedIn(arguments.post); break;
+				case "x": answer = sendX(arguments.post); break;
+				case "facebook": answer = sendFacebook(arguments.post); break;
+				case "threads": answer = sendThreads(arguments.post); break;
+				case "instagram": answer = sendInstagram(arguments.post); break;
+			}
+			result.success = true;
+			result.link = answer.link ?: "";
+		} catch (any sendError) {
+			result.message = left(sendError.message, 300);
+		}
+		if (result.success) {
+			markSent(arguments.key, arguments.post.id);
+			variables.plugin.log("Posted " & arguments.post.id & " to " & network.label & (len(result.link) ? ": " & result.link : "."));
+		} else {
+			variables.plugin.log("Couldn't post " & arguments.post.id & " to " & network.label & ": " & result.message, "error");
+			variables.plugin.notify("Couldn't post to " & network.label, chr(8220) & short(arguments.post.title, 80) & chr(8221) & " wasn't posted to " & network.label & ": " & result.message & " See Plugins, Auto-post to social media.");
+		}
+		addHistory(arguments.post, network.label, result);
+		return result;
+	}
+
+	private struct function networkFor(required string key) {
+		var network = "";
+		for (network in variables.networks) {
+			if (network.key eq arguments.key) {
+				return network;
+			}
+		}
+		throw(message="There's no network called " & arguments.key & ".");
+	}
+
+	private boolean function wasSent(required string key, required numeric postId) {
+		return listFind(variables.plugin.getSetting("sent." & arguments.key, ""), int(arguments.postId)) gt 0;
+	}
+
+	private void function markSent(required string key, required numeric postId) {
+		lock name="galaxieAutopostSent_#application.applicationName#" type="exclusive" timeout="10" {
+			var list = variables.plugin.getSetting("sent." & arguments.key, "");
+			if (not listFind(list, int(arguments.postId))) {
+				list = listPrepend(list, int(arguments.postId));
+				while (listLen(list) gt variables.keepSent) {
+					list = listDeleteAt(list, listLen(list));
+				}
+				variables.plugin.setSetting("sent." & arguments.key, list);
+			}
+		}
+	}
+
+	private void function addHistory(required struct post, required string label, required struct result) {
+		lock name="galaxieAutopostHistory_#application.applicationName#" type="exclusive" timeout="10" {
+			var history = getHistory();
+			var text = "";
+			arrayPrepend(history, {
+				"at": dateTimeFormat(now(), "yyyy-mm-dd HH:nn"),
+				"postId": javaCast("int", arguments.post.id),
+				"title": short(arguments.post.title, 60),
+				"network": arguments.label,
+				"ok": javaCast("boolean", arguments.result.success),
+				"message": left(arguments.result.message, 120),
+				"link": left(arguments.result.link, 200)
+			});
+			while (arrayLen(history) gt variables.keepHistory) {
+				arrayDeleteAt(history, arrayLen(history));
+			}
+			text = serializeJSON(history);
+			while (len(text) gt 3900 and arrayLen(history) gt 1) {
+				arrayDeleteAt(history, arrayLen(history));
+				text = serializeJSON(history);
+			}
+			variables.plugin.setSetting("history", text);
+		}
+	}
+
+	// ********************************************************************************************
+	//	The words
+	// ********************************************************************************************
+
+	/**
+	 * @hint The post's words for one network: the template filled in and cut to fit, with the link added where the network needs it in the text.
+	 */
+	private string function textFor(required struct post, required string key) {
+		var template = variables.plugin.getSetting("template", variables.defaultTemplate);
+		var network = networkFor(arguments.key);
+		var hasUrl = findNoCase("{url}", template) gt 0;
+		var addUrl = not hasUrl and listFind("mastodon,x,threads", arguments.key);
+		// X and Mastodon count every link as 23 characters.
+		var urlCost = listFind("x,mastodon", arguments.key) ? 23 : len(arguments.post.url);
+		var text = template;
+		var room = network.limit;
+		text = replaceNoCase(text, "{title}", arguments.post.title, "all");
+		text = replaceNoCase(text, "{description}", arguments.post.description, "all");
+		text = replaceNoCase(text, "{hashtags}", hashtags(arguments.post), "all");
+		text = reReplace(text, "[ \t]+(\r?\n)", "\1", "all");
+		text = trim(reReplace(text, "(\r?\n){3,}", chr(10) & chr(10), "all"));
+		if (hasUrl) {
+			// Cut the words around the link, never the link itself.
+			room = network.limit - urlCost * (arrayLen(reMatchNoCase("\{url\}", text)));
+			return replaceNoCase(fit(replaceNoCase(text, "{url}", chr(1), "all"), room + arrayLen(reMatchNoCase("\{url\}", text))), chr(1), arguments.post.url, "all");
+		}
+		if (addUrl) {
+			return fit(text, network.limit - urlCost - 2) & chr(10) & chr(10) & arguments.post.url;
+		}
+		return fit(text, network.limit);
+	}
+
+	private string function hashtags(required struct post) {
+		var out = [];
+		var tag = "";
+		var word = "";
+		for (tag in arguments.post.tags ?: []) {
+			word = reReplace(toString(isStruct(tag) ? tag.name : tag), "[^A-Za-z0-9_]", "", "all");
+			if (len(word) and not reFind("^[0-9]+$", word)) {
+				arrayAppend(out, "##" & word);
+			}
+		}
+		return arrayToList(out, " ");
+	}
+
+	private string function fit(required string text, required numeric room) {
+		var cut = "";
+		if (len(arguments.text) le arguments.room) {
+			return arguments.text;
+		}
+		if (arguments.room lt 2) {
+			return "";
+		}
+		cut = left(arguments.text, arguments.room - 1);
+		if (reFind("\s\S*$", cut) gt arguments.room * 0.6) {
+			cut = left(cut, reFind("\s\S*$", cut) - 1);
+		}
+		return trim(cut) & chr(8230);
+	}
+
+	// ********************************************************************************************
+	//	The networks
+	// ********************************************************************************************
+
+	private struct function sendBluesky(required struct post) {
+		var login = blueskySession();
+		var root = blueskyBase();
+		var external = { "uri": arguments.post.url, "title": left(arguments.post.title, 300), "description": left(arguments.post.description, 1000) };
+		var thumb = {};
+		var answer = {};
+		var record = {};
+		if (len(arguments.post.image)) {
+			try {
+				thumb = blueskyThumb(login, arguments.post.image);
+				if (not structIsEmpty(thumb)) {
+					external["thumb"] = thumb;
+				}
+			} catch (any thumbError) {
+				variables.plugin.log("Bluesky: no picture on the card (" & thumbError.message & ").", "warning");
+			}
+		}
+		record = {
+			"$type": "app.bsky.feed.post",
+			"text": textFor(arguments.post, "bluesky"),
+			"createdAt": isoNow(),
+			"embed": { "$type": "app.bsky.embed.external", "external": external }
+		};
+		answer = call("POST", root & "/xrpc/com.atproto.repo.createRecord", { "Authorization": "Bearer " & login.accessJwt },
+			toJson({ "repo": login.did, "collection": "app.bsky.feed.post", "record": record }));
+		need(answer, "uri");
+		return { "link": "https://bsky.app/profile/" & login.handle & "/post/" & listLast(answer.json.uri, "/") };
+	}
+
+	private struct function blueskySession(struct given = {}) {
+		var handle = len(arguments.given.handle ?: "") ? cleanField("bluesky", "handle", arguments.given.handle) : variables.plugin.getSetting("bluesky.handle", "");
+		var password = len(trim(arguments.given.appPassword ?: "")) ? trim(arguments.given.appPassword) : variables.plugin.getSecret("bluesky.appPassword");
+		var answer = {};
+		if (not len(handle) or not len(password)) {
+			throw(message="Add the Bluesky handle and an app password.");
+		}
+		answer = call("POST", blueskyBase(arguments.given), {}, toJson({ "identifier": handle, "password": password }), "/xrpc/com.atproto.server.createSession");
+		need(answer, "accessJwt");
+		return { "accessJwt": answer.json.accessJwt, "did": answer.json.did, "handle": answer.json.handle ?: handle };
+	}
+
+	private string function blueskyBase(struct given = {}) {
+		var service = len(arguments.given.service ?: "") ? cleanField("bluesky", "service", arguments.given.service) : variables.plugin.getSetting("bluesky.service", "");
+		return base("bluesky", "https://" & (len(service) ? service : "bsky.social"));
+	}
+
+	private struct function blueskyThumb(required struct login, required string imageUrl) {
+		var picture = {};
+		var mime = "";
+		var answer = {};
+		cfhttp(method="get", url=arguments.imageUrl, timeout=10, redirect=true, throwOnError=false, getAsBinary="yes", result="picture") {
+			cfhttpparam(type="header", name="User-Agent", value=userAgent());
+		}
+		mime = lCase(listFirst(picture.mimeType ?: (picture.responseHeader["Content-Type"] ?: ""), ";"));
+		if (val(listFirst(picture.statusCode ?: "0", " ")) neq 200 or not listFind("image/jpeg,image/png,image/webp,image/gif", mime) or not isBinary(picture.fileContent)) {
+			return {};
+		}
+		// Bluesky takes pictures up to about 1 MB.
+		if (arrayLen(picture.fileContent) gt 976000) {
+			return {};
+		}
+		answer = call("POST", blueskyBase() & "/xrpc/com.atproto.repo.uploadBlob", { "Authorization": "Bearer " & arguments.login.accessJwt, "Content-Type": mime }, picture.fileContent);
+		need(answer, "blob");
+		return { "$type": "blob", "ref": { "$link": answer.json.blob.ref["$link"] }, "mimeType": mime, "size": javaCast("int", arrayLen(picture.fileContent)) };
+	}
+
+	private struct function sendMastodon(required struct post) {
+		var host = variables.plugin.getSetting("mastodon.server", "");
+		var token = variables.plugin.getSecret("mastodon.token");
+		var answer = {};
+		if (not len(host) or not len(token)) {
+			throw(message="Add the Mastodon server and an access token.");
+		}
+		answer = call("POST", base("mastodon", "https://" & host) & "/api/v1/statuses",
+			{ "Authorization": "Bearer " & token, "Idempotency-Key": "galaxie-" & arguments.post.id & "-" & left(hash(createUUID()), 8) },
+			{ "status": textFor(arguments.post, "mastodon"), "visibility": "public" });
+		need(answer, "id");
+		return { "link": answer.json.url ?: "" };
+	}
+
+	private struct function sendLinkedIn(required struct post) {
+		var token = variables.plugin.getSecret("linkedin.token");
+		var author = variables.plugin.getSetting("linkedin.author", "");
+		var answer = {};
+		var urn = "";
+		if (not len(token)) {
+			throw(message="Add a LinkedIn access token.");
+		}
+		if (not len(author)) {
+			author = linkedInPerson(token);
+			variables.plugin.setSetting("linkedin.author", author);
+		}
+		answer = call("POST", base("linkedin", "https://api.linkedin.com") & "/rest/posts", linkedInHeaders(token), toJson({
+			"author": author,
+			"commentary": linkedInText(textFor(arguments.post, "linkedin")),
+			"visibility": "PUBLIC",
+			"distribution": { "feedDistribution": "MAIN_FEED", "targetEntities": [], "thirdPartyDistributionChannels": [] },
+			"content": { "article": { "source": arguments.post.url, "title": left(arguments.post.title, 400), "description": left(arguments.post.description, 4000) } },
+			"lifecycleState": "PUBLISHED",
+			"isReshareDisabledByAuthor": javaCast("boolean", false)
+		}));
+		urn = answer.headers["x-restli-id"] ?: (answer.headers["X-RestLi-Id"] ?: "");
+		return { "link": len(urn) ? "https://www.linkedin.com/feed/update/" & urn & "/" : "" };
+	}
+
+	private string function linkedInPerson(required string token) {
+		var answer = call("GET", base("linkedin", "https://api.linkedin.com") & "/v2/userinfo", { "Authorization": "Bearer " & arguments.token });
+		need(answer, "sub");
+		return "urn:li:person:" & answer.json.sub;
+	}
+
+	private struct function linkedInHeaders(required string token) {
+		// LinkedIn's API wants a month (YYYYMM) it still supports, for a year after it comes out: two months back is always one.
+		return { "Authorization": "Bearer " & arguments.token, "LinkedIn-Version": dateFormat(dateAdd("m", -2, now()), "yyyymm"), "X-Restli-Protocol-Version": "2.0.0" };
+	}
+
+	private string function linkedInText(required string text) {
+		// LinkedIn's "little text" reads these as markup, so they are escaped.
+		return reReplace(arguments.text, "([\\|{}@\[\]()<>##*_~])", "\\\1", "all");
+	}
+
+	private struct function sendX(required struct post) {
+		var keys = xKeys();
+		var address = base("x", "https://api.x.com") & "/2/tweets";
+		var answer = call("POST", address, { "Authorization": xAuthorization("POST", address, keys) }, toJson({ "text": textFor(arguments.post, "x") }));
+		need(answer, "data");
+		return { "link": "https://x.com/i/web/status/" & answer.json.data.id };
+	}
+
+	private struct function xKeys(struct given = {}) {
+		var out = {};
+		var field = "";
+		for (field in ["apiKey", "apiSecret", "accessToken", "accessSecret"]) {
+			out[field] = len(trim(arguments.given[field] ?: "")) ? trim(arguments.given[field]) : variables.plugin.getSecret("x." & field);
+			if (not len(out[field])) {
+				throw(message="Add all four X keys: the API key and secret, and the access token and secret.");
+			}
+		}
+		return out;
+	}
+
+	/**
+	 * @hint The OAuth 1.0a header X wants (HMAC-SHA1). Only the oauth_ values and the address's query are signed: a JSON body isn't.
+	 */
+	private string function xAuthorization(required string method, required string address, required struct keys, string nonce = "", string timestamp = "") {
+		var params = {
+			"oauth_consumer_key": arguments.keys.apiKey,
+			"oauth_nonce": len(arguments.nonce) ? arguments.nonce : lCase(replace(createUUID(), "-", "", "all")),
+			"oauth_signature_method": "HMAC-SHA1",
+			"oauth_timestamp": len(arguments.timestamp) ? arguments.timestamp : toString(int(dateDiff("s", createDateTime(1970, 1, 1, 0, 0, 0), dateConvert("local2utc", now())))),
+			"oauth_token": arguments.keys.accessToken,
+			"oauth_version": "1.0"
+		};
+		var signed = duplicate(params);
+		var pairs = [];
+		var name = "";
+		var query = listRest(arguments.address, "?");
+		var plainAddress = listFirst(arguments.address, "?");
+		var signature = "";
+		var pair = "";
+		if (find("?", arguments.address)) {
+			for (pair in listToArray(query, "&")) {
+				signed[urlDecode(listFirst(pair, "="))] = urlDecode(listRest(pair, "="));
+			}
+		}
+		for (name in signed) {
+			arrayAppend(pairs, pct(name) & "=" & pct(signed[name]));
+		}
+		arraySort(pairs, "text");
+		signature = binaryEncode(binaryDecode(hmac(uCase(arguments.method) & "&" & pct(plainAddress) & "&" & pct(arrayToList(pairs, "&")),
+			pct(arguments.keys.apiSecret) & "&" & pct(arguments.keys.accessSecret), "HmacSHA1", "utf-8"), "hex"), "base64");
+		params["oauth_signature"] = signature;
+		pairs = [];
+		for (name in params) {
+			arrayAppend(pairs, pct(name) & "=""" & pct(params[name]) & """");
+		}
+		arraySort(pairs, "text");
+		return "OAuth " & arrayToList(pairs, ", ");
+	}
+
+	/**
+	 * @hint For the plugin's own test: the X signature for fixed values, to compare with X's documented example.
+	 */
+	public string function xSignatureForTest(required string method, required string address, required struct keys, required string nonce, required string timestamp) {
+		return xAuthorization(arguments.method, arguments.address, arguments.keys, arguments.nonce, arguments.timestamp);
+	}
+
+	private string function pct(required string value) {
+		// RFC 3986, as OAuth wants: everything but letters, digits and - . _ ~
+		return replace(replace(replace(createObject("java", "java.net.URLEncoder").encode(arguments.value, "UTF-8"), "+", "%20", "all"), "*", "%2A", "all"), "%7E", "~", "all");
+	}
+
+	private struct function sendFacebook(required struct post) {
+		var pageId = variables.plugin.getSetting("facebook.pageId", "");
+		var token = variables.plugin.getSecret("facebook.token");
+		var answer = {};
+		if (not len(pageId) or not len(token)) {
+			throw(message="Add the Facebook Page id and a Page access token.");
+		}
+		answer = call("POST", base("facebook", "https://graph.facebook.com") & "/" & pageId & "/feed", {},
+			{ "message": textFor(arguments.post, "facebook"), "link": arguments.post.url, "access_token": token });
+		need(answer, "id");
+		return { "link": "https://www.facebook.com/" & answer.json.id };
+	}
+
+	private struct function sendThreads(required struct post) {
+		var token = variables.plugin.getSecret("threads.token");
+		var root = base("threads", "https://graph.threads.net") & "/v1.0";
+		var made = {};
+		var published = {};
+		var link = "";
+		if (not len(token)) {
+			throw(message="Add a Threads access token.");
+		}
+		made = call("POST", root & "/me/threads", {}, { "media_type": "TEXT", "text": textFor(arguments.post, "threads"), "access_token": token });
+		need(made, "id");
+		published = call("POST", root & "/me/threads_publish", {}, { "creation_id": made.json.id, "access_token": token });
+		need(published, "id");
+		try {
+			link = call("GET", root & "/" & published.json.id & "?fields=permalink&access_token=" & pct(token), {}).json.permalink ?: "";
+		} catch (any linkError) {}
+		return { "link": link };
+	}
+
+	private struct function sendInstagram(required struct post) {
+		var token = variables.plugin.getSecret("instagram.token");
+		var root = base("instagram", "https://graph.instagram.com");
+		var made = {};
+		var published = {};
+		var link = "";
+		var tries = 0;
+		if (not len(token)) {
+			throw(message="Add an Instagram access token.");
+		}
+		if (not len(arguments.post.image)) {
+			throw(message="Instagram needs a picture, and this post has no cover picture.");
+		}
+		if (not reFindNoCase("\.jpe?g$", listFirst(arguments.post.image, "?"))) {
+			throw(message="Instagram takes only JPEG pictures, and this post's cover is a ." & lCase(listLast(listFirst(arguments.post.image, "?"), ".")) & ".");
+		}
+		made = call("POST", root & "/me/media", {}, { "image_url": arguments.post.image, "caption": textFor(arguments.post, "instagram"), "access_token": token });
+		need(made, "id");
+		// Instagram fetches the picture first; publishing too soon answers "not ready".
+		while (true) {
+			tries++;
+			sleep(tries eq 1 ? 2000 : 5000);
+			try {
+				published = call("POST", root & "/me/media_publish", {}, { "creation_id": made.json.id, "access_token": token });
+				need(published, "id");
+				break;
+			} catch (any notReady) {
+				if (tries ge 3) {
+					rethrow;
+				}
+			}
+		}
+		try {
+			link = call("GET", root & "/" & published.json.id & "?fields=permalink&access_token=" & pct(token), {}).json.permalink ?: "";
+		} catch (any linkError) {}
+		return { "link": link };
+	}
+
+	// ********************************************************************************************
+	//	Check: signs in without posting, and says who it found
+	// ********************************************************************************************
+
+	private struct function checkNetwork(required string key, required struct data) {
+		var given = (structKeyExists(arguments.data, "fields") and isStruct(arguments.data.fields)) ? arguments.data.fields : {};
+		var account = "";
+		var answer = {};
+		var keys = {};
+		var address = "";
+		var token = "";
+		var label = "";
+		try {
+			label = networkFor(arguments.key).label;
+			token = len(trim(given.token ?: "")) ? trim(given.token) : variables.plugin.getSecret(arguments.key & ".token");
+			switch (arguments.key) {
+				case "bluesky":
+					account = "@" & blueskySession(given).handle;
+					break;
+				case "mastodon":
+					address = len(given.server ?: "") ? cleanField("mastodon", "server", given.server) : variables.plugin.getSetting("mastodon.server", "");
+					if (not len(address) or not len(token)) { throw(message="Add the Mastodon server and an access token."); }
+					answer = call("GET", base("mastodon", "https://" & address) & "/api/v1/accounts/verify_credentials", { "Authorization": "Bearer " & token });
+					need(answer, "acct");
+					account = "@" & answer.json.acct & "@" & address;
+					break;
+				case "linkedin":
+					if (not len(token)) { throw(message="Add a LinkedIn access token."); }
+					answer = call("GET", base("linkedin", "https://api.linkedin.com") & "/v2/userinfo", { "Authorization": "Bearer " & token });
+					need(answer, "sub");
+					account = answer.json.name ?: "your LinkedIn account";
+					if (not len(variables.plugin.getSetting("linkedin.author", "")) and not len(trim(given.author ?: ""))) {
+						variables.plugin.setSetting("linkedin.author", "urn:li:person:" & answer.json.sub);
+					}
+					break;
+				case "x":
+					keys = xKeys(given);
+					address = base("x", "https://api.x.com") & "/2/users/me";
+					answer = call("GET", address, { "Authorization": xAuthorization("GET", address, keys) });
+					need(answer, "data");
+					account = "@" & answer.json.data.username;
+					break;
+				case "facebook":
+					address = len(given.pageId ?: "") ? cleanField("facebook", "pageId", given.pageId) : variables.plugin.getSetting("facebook.pageId", "");
+					if (not len(address) or not len(token)) { throw(message="Add the Facebook Page id and a Page access token."); }
+					answer = call("GET", base("facebook", "https://graph.facebook.com") & "/" & address & "?fields=name&access_token=" & pct(token), {});
+					need(answer, "name");
+					account = answer.json.name;
+					break;
+				case "threads":
+					if (not len(token)) { throw(message="Add a Threads access token."); }
+					answer = call("GET", base("threads", "https://graph.threads.net") & "/v1.0/me?fields=username&access_token=" & pct(token), {});
+					need(answer, "username");
+					account = "@" & answer.json.username;
+					break;
+				case "instagram":
+					if (not len(token)) { throw(message="Add an Instagram access token."); }
+					answer = call("GET", base("instagram", "https://graph.instagram.com") & "/me?fields=username&access_token=" & pct(token), {});
+					need(answer, "username");
+					account = "@" & answer.json.username;
+					break;
+			}
+		} catch (any checkError) {
+			return { "success": false, "message": (len(label) ? label & ": " : "") & checkError.message };
+		}
+		variables.plugin.setSetting(arguments.key & ".account", left(account, 200));
+		return { "success": true, "message": label & " works: it signs in as " & account & ".", "account": account };
+	}
+
+	// ********************************************************************************************
+	//	Helpers
+	// ********************************************************************************************
+
+	/**
+	 * @hint One call to a network. body: a string (sent as JSON, or the bytes as they are) or a struct (sent as a form). Returns { code, json, text, headers }; throws with the network's own words when it says no.
+	 */
+	private struct function call(required string method, required string address, struct headers = {}, any body = "", string path = "") {
+		var answer = {};
+		var name = "";
+		var out = { "code": 0, "json": {}, "text": "", "headers": {} };
+		var target = arguments.address & arguments.path;
+		cfhttp(method=lCase(arguments.method), url=target, timeout=variables.timeoutSeconds, redirect=false, throwOnError=false, charset="utf-8", result="answer") {
+			cfhttpparam(type="header", name="User-Agent", value=userAgent());
+			cfhttpparam(type="header", name="Accept", value="application/json");
+			for (name in arguments.headers) {
+				cfhttpparam(type="header", name=name, value=arguments.headers[name]);
+			}
+			if (isStruct(arguments.body)) {
+				for (name in arguments.body) {
+					cfhttpparam(type="formfield", name=name, value=arguments.body[name]);
+				}
+			} else if (isBinary(arguments.body)) {
+				cfhttpparam(type="body", value=arguments.body);
+			} else if (len(arguments.body)) {
+				if (not structKeyExists(arguments.headers, "Content-Type")) {
+					cfhttpparam(type="header", name="Content-Type", value="application/json; charset=utf-8");
+				}
+				cfhttpparam(type="body", value=arguments.body);
+			}
+		}
+		out.code = val(listFirst(answer.statusCode ?: "0", " "));
+		out.text = isBinary(answer.fileContent ?: "") ? charsetEncode(answer.fileContent, "utf-8") : toString(answer.fileContent ?: "");
+		if (isStruct(answer.responseHeader ?: "")) {
+			for (name in answer.responseHeader) {
+				out.headers[lCase(name)] = isSimpleValue(answer.responseHeader[name]) ? answer.responseHeader[name] : "";
+			}
+		}
+		if (isJSON(out.text)) {
+			out.json = deserializeJSON(out.text);
+			if (not isStruct(out.json)) {
+				out.json = { "items": out.json };
+			}
+		}
+		if (out.code eq 0) {
+			throw(message="No answer from " & listGetAt(target, 2, "/") & (len(answer.errorDetail ?: "") ? " (" & answer.errorDetail & ")" : "") & ".");
+		}
+		if (out.code lt 200 or out.code ge 300) {
+			throw(message=networkWords(out));
+		}
+		return out;
+	}
+
+	private string function networkWords(required struct answer) {
+		var json = arguments.answer.json;
+		var said = "";
+		if (isStruct(json.error ?: "") and len(json.error.message ?: "")) {
+			said = json.error.message;
+		} else if (len(json.message ?: "") and isSimpleValue(json.message)) {
+			said = json.message;
+		} else if (len(json.detail ?: "") and isSimpleValue(json.detail)) {
+			said = json.detail;
+		} else if (len(json.error_description ?: "")) {
+			said = json.error_description;
+		} else if (isSimpleValue(json.error ?: {}) and len(json.error ?: "")) {
+			said = json.error;
+		} else if (isArray(json.errors ?: "") and arrayLen(json.errors) and isStruct(json.errors[1])) {
+			said = json.errors[1].message ?: (json.errors[1].detail ?: "");
+		} else if (isStruct(json.errors ?: "") ) {
+			said = serializeJSON(json.errors);
+		}
+		said = reReplace(trim(said), "[.\s]+$", "");
+		if (arguments.answer.code eq 401 or arguments.answer.code eq 403) {
+			return "it said no (" & arguments.answer.code & ")" & (len(said) ? ": " & left(said, 200) : "") & ". The token or password may have run out; make a new one.";
+		}
+		if (arguments.answer.code eq 429) {
+			return "too many posts for now (429). Try again later.";
+		}
+		return "it answered " & arguments.answer.code & (len(said) ? ": " & left(said, 200) : (len(arguments.answer.text) ? ": " & left(reReplace(arguments.answer.text, "<[^>]*>", " ", "all"), 150) : "")) & ".";
+	}
+
+	private void function need(required struct answer, required string field) {
+		if (not isStruct(arguments.answer.json) or not structKeyExists(arguments.answer.json, arguments.field)) {
+			throw(message="its answer was missing " & arguments.field & ".");
+		}
+	}
+
+	private string function base(required string key, required string real) {
+		var testBase = variables.plugin.getSetting("testBase", "");
+		if (len(testBase) and reFindNoCase("^https?://(localhost|127\.0\.0\.1)(:[0-9]+)?(/|$)", application.blogHostUrl ?: "") and reFindNoCase("^http://[a-z0-9.-]+(:[0-9]+)?$", testBase)) {
+			return testBase & "/" & arguments.key;
+		}
+		return arguments.real;
+	}
+
+	private string function userAgent() {
+		return "Galaxie-Blog-Autopost/1 (+" & (application.blogHostUrl ?: "") & ")";
+	}
+
+	private string function isoNow() {
+		return dateTimeFormat(dateConvert("local2utc", now()), "yyyy-mm-dd") & "T" & dateTimeFormat(dateConvert("local2utc", now()), "HH:nn:ss") & ".000Z";
+	}
+
+	private string function short(required string text, required numeric most) {
+		return len(arguments.text) le arguments.most ? arguments.text : trim(left(arguments.text, arguments.most - 1)) & chr(8230);
+	}
+
+	private boolean function isTrue(required any value) {
+		return isBoolean(arguments.value) and arguments.value;
+	}
+
+	/**
+	 * @hint JSON with every value as it is meant: strings stay strings on both engines (Adobe ColdFusion's serializeJSON can turn "12" into 12).
+	 */
+	private string function toJson(required any value) {
+		var parts = [];
+		var key = "";
+		var item = "";
+		var className = "";
+		if (isStruct(arguments.value)) {
+			for (key in arguments.value) {
+				arrayAppend(parts, jsonString(key) & ":" & toJson(arguments.value[key]));
+			}
+			return "{" & arrayToList(parts, ",") & "}";
+		}
+		if (isArray(arguments.value)) {
+			for (item in arguments.value) {
+				arrayAppend(parts, toJson(item));
+			}
+			return "[" & arrayToList(parts, ",") & "]";
+		}
+		className = arguments.value.getClass().getName();
+		if (className eq "java.lang.Boolean") {
+			return arguments.value ? "true" : "false";
+		}
+		if (listFind("java.lang.Integer,java.lang.Long,java.lang.Short", className)) {
+			return toString(arguments.value);
+		}
+		return jsonString(toString(arguments.value));
+	}
+
+	private string function jsonString(required string text) {
+		var out = createObject("java", "java.lang.StringBuilder").init('"');
+		var i = 0;
+		var c = 0;
+		for (i = 1; i le len(arguments.text); i++) {
+			c = asc(mid(arguments.text, i, 1));
+			if (c eq 34) { out.append('\"'); }
+			else if (c eq 92) { out.append("\\"); }
+			else if (c eq 10) { out.append("\n"); }
+			else if (c eq 13) { out.append("\r"); }
+			else if (c eq 9) { out.append("\t"); }
+			else if (c lt 32) { out.append("\u" & right("000" & formatBaseN(c, 16), 4)); }
+			else { out.append(mid(arguments.text, i, 1)); }
+		}
+		out.append('"');
+		return out.toString();
+	}
+
+}

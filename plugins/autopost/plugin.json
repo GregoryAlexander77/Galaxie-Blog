@@ -1,0 +1,9 @@
+{
+	"name": "autopost",
+	"title": "Auto-post to social media",
+	"version": "1.0",
+	"author": "Gregory Alexander",
+	"description": "When a post goes live, posts it to Bluesky, Mastodon, LinkedIn, X, a Facebook Page, Threads and Instagram. Turn each one on or off in its settings.",
+	"homepage": "https://www.gregoryalexander.com",
+	"requires": "5.07"
+}

@@ -41,7 +41,9 @@ component {
 }
 ```
 
-Then open Plugins in the admin site and turn it on. `plugins/example/` is a complete plugin to copy.
+Then open Plugins in the admin site and turn it on. `plugins/example/` is a complete plugin to copy, and
+`plugins/autopost/` (Auto-post to social media) is a real one: it listens to `post.published`, keeps tokens with `setSecret`,
+calls other services in the background, and tells the administrators when something fails.
 
 ## What Galaxie calls
 
@@ -68,6 +70,10 @@ Every function above gets a `PluginContext` for this plugin only (`models/servic
 | `plugin.log(text)` | A line in the `galaxiePlugins` log, with your plugin's name. |
 | `plugin.getBlog()` | `{ name, url, version }` |
 | `plugin.getAssetUrl(fileName)` | The web address of a file in your `assets/` folder. |
+| `plugin.getSecret(name)` / `plugin.setSecret(name, value)` | A setting kept encrypted with the blog's own key, for passwords and access tokens. Never write one into a page. |
+| `plugin.getPost(postId)` | A live post or page as the API gives it (`id`, `title`, `description`, `url`, `image`, `isPage`, `membersOnly`, `categories`, `tags`...), or `{}` when it isn't public. |
+| `plugin.getRecentPosts(count)` | The newest live posts, the same way, at most 50. |
+| `plugin.notify(title, message)` | A blue notice to the administrators who may manage plugins, also kept in the Notification Log. |
 
 Keep to these. Galaxie's own components (`application.blog...`) can change between versions; this object won't.
 

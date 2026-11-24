@@ -103,6 +103,8 @@ component displayName="NotificationLog" output="false" hint="The notification lo
 				return ["A webhook isn't getting through", "The webhook " & chr(8220) & (e.name ?: "") & chr(8221) & " to " & (e.host ?: "another service") & " has failed for a day. See Integrations."];
 			case "pluginOff":
 				return ["A plugin was turned off", "The plugin " & chr(8220) & (e.name ?: "") & chr(8221) & " failed when the blog started, so it was turned off. See Plugins."];
+			case "pluginNotice":
+				return [len(toString(e.title ?: "")) ? e.title : "A notice from a plugin", toString(e.message ?: "")];
 			case "cfblogs":
 				return ["On cfblogs", "Your post" & on & " is on cfblogs.org."];
 			case "booking":
@@ -144,7 +146,7 @@ component displayName="NotificationLog" output="false" hint="The notification lo
 		var labels = { "comment": "Comment", "follow": "Follower", "subscriber": "Subscriber", "postEmail": "Post emailed", "cfblogs": "cfblogs",
 			"booking": "Booking", "signup": "Event sign-up", "order": "Order", "form": "Form message", "errors": "Errors",
 			"reply": "Reply", "newComment": "New comment", "approved": "Comment approved", "bookingApproved": "Booking approved",
-			"orderShipped": "Order shipped", "signedIn": "Signed in", "accessRequest": "Access requested", "webhookFailing": "Webhook failing", "pluginOff": "Plugin turned off" };
+			"orderShipped": "Order shipped", "signedIn": "Signed in", "accessRequest": "Access requested", "webhookFailing": "Webhook failing", "pluginOff": "Plugin turned off", "pluginNotice": "Plugin" };
 		return structKeyExists(labels, arguments.kind) ? labels[arguments.kind] : arguments.kind;
 	}
 

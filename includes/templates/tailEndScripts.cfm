@@ -139,6 +139,8 @@ page a signed-in admin has open. They come on the admin:activity channel (blog.c
 					galaxieNotify("A webhook isn't getting through", "The webhook \u201c" + (e.name || "") + "\u201d to " + (e.host || "another service") + " has failed for a day. See Integrations.", "info");
 				} else if (e.kind === "pluginOff") {
 					galaxieNotify("A plugin was turned off", "The plugin \u201c" + (e.name || "") + "\u201d failed when the blog started, so it was turned off. See Plugins.", "info");
+				} else if (e.kind === "pluginNotice") {
+					galaxieNotify(e.title || "A notice from a plugin", e.message || "", "info");
 				} else if (e.kind === "cfblogs") {
 					galaxieNotify("On cfblogs", "Your post" + on + " is on cfblogs.org.", "info");
 				} else if (e.kind === "booking") {
