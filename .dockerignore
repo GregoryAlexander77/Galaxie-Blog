@@ -16,3 +16,4 @@ docker/lucee/*
 !docker/lucee/.CFConfig.json
 !docker/lucee/start.sh
 !docker/lucee/galaxie-update.sh
+!docker/lucee/tomcat-speed.sh

@@ -9,6 +9,9 @@ COPY docker/lucee/start.sh /usr/local/bin/galaxie-start.sh
 # Copies a new version of the blog over the installed one (see "Updating" in DOCKER.md).
 COPY docker/lucee/galaxie-update.sh /usr/local/bin/galaxie-update
 RUN chmod 755 /usr/local/bin/galaxie-start.sh /usr/local/bin/galaxie-update
+# Faster pages: Tomcat compresses what it sends, and browsers keep pictures, fonts, styles and scripts for a while.
+COPY docker/lucee/tomcat-speed.sh /tmp/tomcat-speed.sh
+RUN sh /tmp/tomcat-speed.sh && rm /tmp/tomcat-speed.sh
 
 # The blog itself, kept in the image as it was released. .dockerignore leaves out Git, .env and the Docker files.
 # The blog runs from /var/www, a volume: start.sh copies these files there the first time, and galaxie-update copies

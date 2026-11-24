@@ -164,7 +164,7 @@
 						<cfif len(cardMediaHtml)>
 							<cfoutput>#cardMediaHtml#</cfoutput>
 						<cfelseif not suppressCardImage>
-							<div class="img-hover-zoom img-hover-brightzoom"><img class="fade lazied shown k-card-image" data-type="image" data-src="<cfoutput>#cardImage#</cfoutput>" alt="<cfoutput>#title#</cfoutput>" data-lazied="IMG" src="<cfoutput>#cardImage#</cfoutput>"></div>
+							<div class="img-hover-zoom img-hover-brightzoom"><cfif not structKeyExists(request, "galaxieCardPriority")><cfset request.galaxieCardPriority = true><cfset cardImagePriority = ' fetchpriority="high"'><cfelse><cfset cardImagePriority = ""></cfif><img class="fade lazied shown k-card-image"<cfoutput>#cardImagePriority#</cfoutput> data-type="image" data-src="<cfoutput>#cardImage#</cfoutput>" alt="<cfoutput>#title#</cfoutput>" data-lazied="IMG" src="<cfoutput>#cardImage#</cfoutput>"></div>
 						</cfif>
 						<cfif cardEventOverlay><cfoutput>#application.events.renderSheetOverlayHtml(cardEvent)#</cfoutput></div></cfif>
 					</a>
