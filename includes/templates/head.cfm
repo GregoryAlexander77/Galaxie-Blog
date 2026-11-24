@@ -372,27 +372,28 @@ Either use https://code.jquery.com/jquery-3.7.1.min.js or https://ajax.googleapi
 	});
 </script>
 <!-- Note: the Kendo stylesheets are critical to the look of the site and I am not deferring them. -->
-<script type="text/javascript">
+<cfsilent>
+<!--- Plain link tags (2026-11-24, Lighthouse): they used to be added with jQuery, and browsers don't wait for a stylesheet added by a script. The page drew once without Kendo's layout and then jumped when the styles came (the Popular Blogs strip on gregoryalexander.com went from 750 to 423 pixels high, a layout shift of 0.52). In the same place, so the order of the styles is the same. --->
+</cfsilent>
 <cfif isDefined("thisKendoSourceLocation") and len(thisKendoSourceLocation)><!--- Allow the blog user to switch over to Kendo commercial using XML directives in the post header --->
 	<!--- Kendo common css. Note: Material black and office 365 themes require a different stylesheet. These are specified in the theme settings. --->
-	$('head').append( $('<link rel="stylesheet" type="text/css" />').attr('href', '#thisKendoSourceLocation#styles/kendo.common.min.css') );
+	<link rel="stylesheet" type="text/css" href="#thisKendoSourceLocation#styles/kendo.common.min.css">
 	<!--- Less based theme css files. --->
-	$('head').append( $('<link rel="stylesheet" type="text/css" />').attr('href', '#thisKendoSourceLocation#styles/kendo.default.min.css') );
+	<link rel="stylesheet" type="text/css" href="#thisKendoSourceLocation#styles/kendo.default.min.css">
 	<cfif loadKendoMobileCss>
 	<!--- Mobile less based theme file. --->
-	$('head').append( $('<link rel="stylesheet" type="text/css" />').attr('href', '#thisKendoSourceLocation#styles/kendo.default.mobile.min.css') );
+	<link rel="stylesheet" type="text/css" href="#thisKendoSourceLocation#styles/kendo.default.mobile.min.css">
 	</cfif>
 <cfelse>
 	<!--- Kendo common css. Note: Material black and office 365 themes require a different stylesheet. These are specified in the theme settings. --->
-	$('head').append( $('<link rel="stylesheet" type="text/css" />').attr('href', '#trim(kendoCommonCssFileLocation)#') );
+	<link rel="stylesheet" type="text/css" href="#trim(kendoCommonCssFileLocation)#">
 	<!--- Less based theme css files. --->
-	$('head').append( $('<link rel="stylesheet" type="text/css" />').attr('href', '#trim(kendoThemeCssFileLocation)#') );
+	<link rel="stylesheet" type="text/css" href="#trim(kendoThemeCssFileLocation)#">
 	<cfif loadKendoMobileCss>
 	<!--- Mobile less based theme file. --->
-	$('head').append( $('<link rel="stylesheet" type="text/css" />').attr('href', '#trim(kendoThemeMobileCssFileLocation)#') );
+	<link rel="stylesheet" type="text/css" href="#trim(kendoThemeMobileCssFileLocation)#">
 	</cfif>
 </cfif>
-</script>
 <!-- Other  libraries  -->
 <!-- Kendo extended API (used for confirm and other dialogs) -->
 <script type="#scriptTypeString#" src="#application.kendoUiExtendedLocation#/js/kendo.web.ext.js"></script>
