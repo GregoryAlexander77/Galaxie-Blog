@@ -27,6 +27,11 @@
 <cfloop collection="#apiAnswer.headers#" item="apiHeader">
 	<cfheader name="#apiHeader#" value="#apiAnswer.headers[apiHeader]#">
 </cfloop>
+<!--- A route that answers a file (GET /backup, 2026-11-23): sent as it is, then deleted. --->
+<cfif structKeyExists(apiAnswer, "file") and fileExists(apiAnswer.file)>
+	<cfheader name="Content-Disposition" value='attachment; filename="#apiAnswer.fileName#"'>
+	<cfcontent reset="true" type="application/zip" file="#apiAnswer.file#" deletefile="true"><cfabort>
+</cfif>
 <cfif apiAnswer.status eq 204>
 	<cfcontent reset="true"><cfabort>
 </cfif>

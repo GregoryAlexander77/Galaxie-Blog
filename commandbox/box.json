@@ -1,0 +1,12 @@
+{
+	"name": "Galaxie Blog commands",
+	"slug": "commandbox-galaxie",
+	"version": "1.0.0",
+	"type": "commandbox-modules",
+	"shortDescription": "galaxie commands for CommandBox: info, update, backup, api and plugins for a Galaxie Blog folder.",
+	"author": "Gregory Alexander",
+	"homepage": "https://galaxieblog.org",
+	"license": [ { "type": "Apache-2.0" } ],
+	"keywords": [ "galaxie", "blog", "cms", "commandbox-commands" ],
+	"ignore": [ "Application.cfc" ]
+}

@@ -7,6 +7,7 @@ DOCKER.md
 server.json
 .cfconfig.json
 COMMANDBOX.md
+commandbox
 cache/*
 # The docker folder only brings the Lucee settings file into the build.
 docker/*

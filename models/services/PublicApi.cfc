@@ -33,7 +33,9 @@ component displayName="PublicApi" output="false" hint="The public read-only API,
 	variables.maxPerPage = 50;
 	variables.defaultPerPage = 10;
 	variables.keepChangesDays = 90;
-	variables.scopeList = "comments,changes";
+	variables.scopeList = "comments,changes,backup";
+	// A backup is a big answer: at most this many a minute for one token.
+	variables.backupsPerMinute = 2;
 
 	public any function init() output="false" {
 		return this;
@@ -68,6 +70,7 @@ component displayName="PublicApi" output="false" hint="The public read-only API,
 				"options": joinArrays([ { "name": "q", "about": "The words to look for (required, 2 to 100 characters)." } ], paging) },
 			{ "path": "/changes", "handler": "routeChanges", "scope": "changes", "about": "What was published, changed, unpublished or deleted since a time, oldest first (kept 90 days).",
 				"options": joinArrays([ { "name": "since", "about": "Required. ISO 8601, eg. 2026-11-20T08:00:00Z, or a date, 2026-11-20 (UTC)." } ], paging) },
+			{ "path": "/backup", "handler": "routeBackup", "scope": "backup", "about": "A Galaxie Blog package (a zip) of every post, page, picture and comment, the same as Import and Export makes. It isn't JSON. The galaxie backup command of CommandBox uses it.", "options": [] },
 			{ "path": "/plugins/{plugin}/...", "handler": "routePlugin", "scope": "", "about": "What a plugin that is turned on adds, under its own name. The plugin says what it answers and whether it needs a token.", "options": [] }
 		];
 	}
@@ -161,6 +164,9 @@ component displayName="PublicApi" output="false" hint="The public read-only API,
 			route = findRoute(cleanPath);
 			if (structIsEmpty(route)) {
 				return problem(response, 404, "not_found", "There's no such address in the API. The list of routes is at " & routeUrl("/"));
+			}
+			if (route.handler eq "routeBackup") {
+				route.params.tokenId = token.tokenId ?: 0;
 			}
 			if (route.handler eq "routePlugin") {
 				route.params.token = token;
@@ -336,6 +342,24 @@ component displayName="PublicApi" output="false" hint="The public read-only API,
 		return listAnswer(arguments.response, readPosts({ "searchTerms": words, "don'tlogsearch": true }, paging, true, true), paging);
 	}
 
+	/**
+	 * @hint The blog's content as a package zip (2026-11-23, for "galaxie backup"). The answer has "file" and "fileName" instead of a body: api/v1/index.cfm sends the file and deletes it.
+	 */
+	public struct function routeBackup(required struct response, required struct params, required struct query) output="false" {
+		var made = {};
+		var limit = countRequest("backup:" & arguments.params.tokenId, variables.backupsPerMinute);
+		if (limit.count gt limit.limit) {
+			arguments.response.headers["Retry-After"] = toString(limit.retryAfter);
+			return problem(arguments.response, 429, "too_many_requests", "A backup was just made. Wait a minute and try again.");
+		}
+		cfsetting(requesttimeout="900");
+		made = createObject("component", application.modelsComponentPath & ".BlogPackage").init().exportPackage();
+		arguments.response.file = made.path;
+		arguments.response.fileName = made.fileName;
+		arguments.response.headers["X-Galaxie-Counts"] = serializeJSON(made.counts);
+		return arguments.response;
+	}
+
 	public struct function routeChanges(required struct response, required struct params, required struct query) output="false" {
 		var since = parseSince(queryValue(arguments.query, "since"));
 		var paging = pagingFrom(arguments.query, 100);
@@ -453,7 +477,8 @@ component displayName="PublicApi" output="false" hint="The public read-only API,
 	public array function getScopeList() output="false" {
 		return [
 			{ "name": "comments", "label": "Comments (the approved comments of each post)" },
-			{ "name": "changes", "label": "Changes (what was published, changed or deleted since a time)" }
+			{ "name": "changes", "label": "Changes (what was published, changed or deleted since a time)" },
+			{ "name": "backup", "label": "Backup (a copy of every post, page, picture and comment, with the commenters' email addresses: for the galaxie backup command)" }
 		];
 	}
 

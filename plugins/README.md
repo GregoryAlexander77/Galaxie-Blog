@@ -45,6 +45,9 @@ Then open Plugins in the admin site and turn it on. `plugins/example/` is a comp
 `plugins/autopost/` (Auto-post to social media) is a real one: it listens to `post.published`, keeps tokens with `setSecret`,
 calls other services in the background, and tells the administrators when something fails.
 
+With CommandBox, `galaxie plugin create <name>` copies the example plugin under a new name, and `galaxie plugin install`
+puts a plugin from a zip into this folder (see [COMMANDBOX.md](../COMMANDBOX.md)).
+
 ## What Galaxie calls
 
 All are optional.
