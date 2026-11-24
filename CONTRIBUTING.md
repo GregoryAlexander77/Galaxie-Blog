@@ -17,7 +17,7 @@ Open a [GitHub issue](https://github.com/GregoryAlexander77/Galaxie-Blog/issues)
 
 ## Setting up the blog to work on
 
-The quickest way is Docker: Galaxie on Lucee with MariaDB and a mail catcher, with one command. See [DOCKER.md](DOCKER.md). If your antivirus scans HTTPS traffic, it can block Lucee's first downloads; DOCKER.md explains what to do.
+The quickest way is Docker: Galaxie on Lucee with MariaDB and a mail catcher, with one command. See [DOCKER.md](DOCKER.md). If your antivirus scans HTTPS traffic, it can block Lucee's first downloads; DOCKER.md explains what to do. If you use CommandBox and already have MySQL or MariaDB, `box server start` in the Galaxie folder works too; see [COMMANDBOX.md](COMMANDBOX.md).
 
 You can also use your own Adobe ColdFusion or Lucee server and follow the installation steps in the [README](README.md). Galaxie supports both engines, so if you can, test a change on both.
 

@@ -4,6 +4,9 @@
 .env.example
 docker-compose.yml
 DOCKER.md
+server.json
+.cfconfig.json
+COMMANDBOX.md
 cache/*
 # The docker folder only brings the Lucee settings file into the build.
 docker/*

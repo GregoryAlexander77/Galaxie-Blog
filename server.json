@@ -1,0 +1,25 @@
+{
+	"name": "galaxie",
+	"app": {
+		"cfengine": "lucee@6"
+	},
+	"web": {
+		"host": "localhost",
+		"http": {
+			"port": "${BLOG_PORT:8888}"
+		},
+		"rewrites": {
+			"enable": false
+		}
+	},
+	"jvm": {
+		"heapSize": "1024"
+	},
+	"env": {
+		"LUCEE_EXTENSIONS": "F2FA5DB2-0C27-499C-B1171D2D812FDAF9,D062D72F-F8A2-46F0-8CBC91325B2F067B"
+	},
+	"cfconfig": {
+		"file": ".cfconfig.json"
+	},
+	"openBrowser": true
+}

@@ -1,0 +1,21 @@
+{
+	"datasources": {
+		"galaxie": {
+			"class": "org.mariadb.jdbc.Driver",
+			"bundleName": "mariadb-java-client",
+			"dbdriver": "Other",
+			"dsn": "jdbc:mariadb://${DB_HOST:localhost}:${DB_PORT:3306}/${DB_NAME:galaxie}?tinyInt1isBit=true&sslMode=disable&allowLocalInfile=true",
+			"host": "${DB_HOST:localhost}",
+			"port": "${DB_PORT:3306}",
+			"database": "${DB_NAME:galaxie}",
+			"username": "${DB_USER:galaxie}",
+			"password": "${DB_PASSWORD}",
+			"connectionLimit": "-1",
+			"connectionTimeout": "10",
+			"blob": "false",
+			"clob": "false",
+			"validate": "false",
+			"storage": "false"
+		}
+	}
+}
