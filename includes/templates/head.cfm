@@ -411,10 +411,20 @@ Either use https://code.jquery.com/jquery-3.7.1.min.js or https://ajax.googleapi
 </script>
 <!-- Note: Prism (our code highlighter) is not loaded here. It is only downloaded when a page has code to highlight, see galaxieLoader below and tailEndScripts.cfm. -->
 <cfif pageId eq 2 and application.Udf.isLoggedIn()>
+<cfsilent>
+<!--- TinyMCE's address carries the date of its file (2026-12-02): some servers tell browsers to keep scripts for months (gregoryalexander.com: 120 days),
+so after the 5.10.9 upgrade Chrome on an iPhone kept using its old 5.5.1 copy with the new editor code, and the editor never started
+("isDisabled is not a function"). A new file gives a new address, so every browser fetches it again. cache_suffix in tinyMce.cfm and
+commentFormatting.cfm does the same for TinyMCE's plugins, skins and icons. --->
+<cftry>
+	<cfset application.tinyMceVersion = dateTimeFormat(getFileInfo(expandPath(application.baseUrl & "/assets/libs/tinymce/tinymce.min.js")).lastModified, "yyyymmddHHnnss")>
+	<cfcatch type="any"><cfset application.tinyMceVersion = application.blog.getVersion()></cfcatch>
+</cftry>
+</cfsilent>
 <!--- Load scripts used for the admin page. We don't want the extra resources to be downloaded unless the is already logged in the admin site --->
 <!-- TinyMce must also be placed in the head in order for the set and get content methods to work. Read the notes in the /includes/templates/js/tinymce.cfm template for more information. -->
-<script src="#application.baseUrl#/assets/libs/tinymce/tinymce.min.js"></script>
-<script src="#application.baseUrl#/assets/libs/tinymce/jquery.tinymce.min.js"></script>
+<script src="#application.baseUrl#/assets/libs/tinymce/tinymce.min.js?v=#encodeForUrl(application.tinyMceVersion)#"></script>
+<script src="#application.baseUrl#/assets/libs/tinymce/jquery.tinymce.min.js?v=#encodeForUrl(application.tinyMceVersion)#"></script>
 <!-- Uppy Css (only used when logged on) -->
 <cfinclude template="#application.baseUrl#/assets/libs/uppy/uppyCss.cfm">
 <script type="#scriptTypeString#" src="#application.baseUrl#/assets/libs/uppy/uppy.min.js"></script>
@@ -558,11 +568,18 @@ var galaxieLoader = (function() {
 		},
 		<!--- TinyMCE for the comment box (5.03, owner 11-02): fetched only when the comment window opens. Signed-in admins already
 		have it in the head. tinyMCEPreInit tells it where its skins and plugins are, since it isn't loaded from a script tag. --->
+		<!--- The file's date in the address (2026-12-02): see the admin scripts below the Kendo stylesheets. --->
+		<cfif not structKeyExists(application, "tinyMceVersion")>
+			<cftry>
+				<cfset application.tinyMceVersion = dateTimeFormat(getFileInfo(expandPath(application.baseUrl & "/assets/libs/tinymce/tinymce.min.js")).lastModified, "yyyymmddHHnnss")>
+				<cfcatch type="any"><cfset application.tinyMceVersion = application.blog.getVersion()></cfcatch>
+			</cftry>
+		</cfif>
 		tinymce: function(callback) {
 			whenReady('tinymce', function(ready) {
 				if (window.tinymce && window.tinymce.init) { ready(); return; }
-				window.tinyMCEPreInit = { base: '#application.baseUrl#/assets/libs/tinymce', suffix: '.min', query: '' };
-				getScript('#application.baseUrl#/assets/libs/tinymce/tinymce.min.js').done(ready);
+				window.tinyMCEPreInit = { base: '#application.baseUrl#/assets/libs/tinymce', suffix: '.min', query: 'v=#encodeForUrl(application.tinyMceVersion)#' };
+				getScript('#application.baseUrl#/assets/libs/tinymce/tinymce.min.js?v=#encodeForUrl(application.tinyMceVersion)#').done(ready);
 			}, callback);
 		},
 		prism: function(callback) {
