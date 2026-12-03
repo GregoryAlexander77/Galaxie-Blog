@@ -116,6 +116,8 @@ If TinyMCE can't be loaded, the plain comment box stays, and Markdown typed in i
 				target: holder[0],
 				base_url: BASE + '/common/libs/tinymce',
 				suffix: '.min',
+				<!--- Plugins, skins and icons with the file's date in their addresses (2026-12-02, see head.cfm). --->
+				cache_suffix: '?v=<cfoutput>#encodeForJavaScript(structKeyExists(application, "tinyMceVersion") ? application.tinyMceVersion : "")#</cfoutput>',
 				skin_url: BASE + '/common/libs/tinymce/skins/ui/<cfoutput>#commentEditorSkin#</cfoutput>',
 				content_css: [BASE + '/common/libs/tinymce/skins/content/<cfoutput>#darkTheme ? "dark" : "default"#</cfoutput>/content.min.css',
 					BASE + '/common/libs/prism/themes/<cfoutput>#darkTheme ? "prismOkaidia" : "prismCoy"#</cfoutput>.css'],

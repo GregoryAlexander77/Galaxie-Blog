@@ -237,6 +237,9 @@
 		tinymce.init({
 			schema: 'html5',
 			selector: '#<cfoutput>#selectorName#</cfoutput>',
+			<!--- TinyMCE's plugins, skins and icons with the file's date in their addresses (2026-12-02), so a browser never mixes an old cached
+			copy with a new one (see head.cfm). --->
+			cache_suffix: '?v=<cfoutput>#encodeForJavaScript(structKeyExists(application, "tinyMceVersion") ? application.tinyMceVersion : "")#</cfoutput>',
 			<cfif session.isMobile>// On mobile devices, subtract 25 pixels (for padding) from the content container pixel width 
 			width: (getContentPixelWidth()-25),</cfif>
 			<!--- Skin --->
