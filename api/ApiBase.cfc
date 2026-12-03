@@ -297,7 +297,7 @@ component displayName="ApiBase" output="false" hint="What the api/ components sh
 			// ************* Render email to new subscriber asking them to double opt in *************
 			email = arguments.email;
 			emailTitle = application.BlogDbObj.getBlogTitle() & " subscription confirmation";
-			emailTitleLink = application.baseUrl & '?confirmSubscription=true&token=' & token;
+			emailTitleLink = application.blogHostUrl & '/?confirmSubscription=true&token=' & token;
 			emailDesc = "Please confirm your subscription to " & application.BlogDbObj.getBlogTitle();
 			emailBody = "Please click on the 'Confirm Subscription' button below to confirm your subscription.";
 			callToActionText = "Confirm Subscription";

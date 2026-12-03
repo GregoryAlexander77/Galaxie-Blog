@@ -95,6 +95,7 @@
 		<!--- Response from updatePostViaKendoGrid may ask us to prompt for emailing subscribers, same as the jsGrid version. --->
 		postsDs.bind("requestEnd", function(e) {
 			if (e.type === "update" && e.response && e.response.promptToEmailSubscriber) {
+				var savedPostId = e.response.postId;
 				$.when(kendo.ui.ExtYesNoDialog.show({
 					title: "Email Post?",
 					message: "Do you want to email this post to the subscribers?",
@@ -102,8 +103,8 @@
 					width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>",
 					height: "215px"
 				})).done(function(response) {
-					if (response['button'] == 'Yes' && e.response.postId) {
-						sendEmailToSubscribers(e.response.postId);
+					if (response['button'] == 'Yes' && savedPostId) {
+						sendEmailToSubscribers(savedPostId);
 					}
 				});
 			} else if (e.type === "update" && e.response && e.response.emailSent) {
@@ -112,6 +113,7 @@
 			}
 		});
 
+		galaxieGridKeepRow(postsDs);
 		$("#<cfoutput>#gridName#</cfoutput>").kendoGrid({
 			dataSource: postsDs,
 			editable: true,

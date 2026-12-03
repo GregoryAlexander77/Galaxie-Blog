@@ -288,7 +288,7 @@ component displayName="Comments" extends="ApiBase" output="false" hint="Comments
 					// ************* Render email to new subscriber asking them to double opt in *************
 					email = arguments.commenterEmail;
 					emailTitle = application.BlogDbObj.getBlogTitle() & " subscription confirmation";
-					emailTitleLink = application.baseUrl & '?confirmSubscription=true&token=' & subscribeToPostAndReturnToken;
+					emailTitleLink = application.blogHostUrl & '/?confirmSubscription=true&token=' & subscribeToPostAndReturnToken;
 					emailDesc = "Please confirm your subscription to " & application.BlogDbObj.getBlogTitle();
 					emailBody = "Please click on the 'Confirm Subscription' button below to confirm your subscription.";
 					callToActionText = "Confirm Subscription";
