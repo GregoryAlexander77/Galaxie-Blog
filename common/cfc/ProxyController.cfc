@@ -627,7 +627,7 @@
 			<!--- ************* Render email to new subscriber asking them to double opt in ************* --->
 			<cfset email = arguments.email>
 			<cfset emailTitle = application.BlogDbObj.getBlogTitle() & " subscription confirmation">
-			<cfset emailTitleLink = application.baseUrl & '?confirmSubscription=true&token=' & token>
+			<cfset emailTitleLink = application.blogHostUrl & '/?confirmSubscription=true&token=' & token>
 			<cfset emailDesc = "Please confirm your subscription to " & application.BlogDbObj.getBlogTitle()>
 			<cfset emailBody = "Please click on the 'Confirm Subscription' button below to confirm your subscription.">
 			<cfset callToActionText = "Confirm Subscription">
@@ -883,7 +883,7 @@
 					<!--- ************* Render email to new subscriber asking them to double opt in ************* --->
 					<cfset email = arguments.commenterEmail>
 					<cfset emailTitle = application.BlogDbObj.getBlogTitle() & " subscription confirmation">
-					<cfset emailTitleLink = application.baseUrl & '?confirmSubscription=true&token=' & subscribeToPostAndReturnToken>
+					<cfset emailTitleLink = application.blogHostUrl & '/?confirmSubscription=true&token=' & subscribeToPostAndReturnToken>
 					<cfset emailDesc = "Please confirm your subscription to " & application.BlogDbObj.getBlogTitle()>
 					<cfset emailBody = "Please click on the 'Confirm Subscription' button below to confirm your subscription.">
 					<cfset callToActionText = "Confirm Subscription">

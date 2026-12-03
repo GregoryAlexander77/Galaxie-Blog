@@ -85,6 +85,7 @@
 			}
 		});
 
+		galaxieGridKeepRow(categoriesDs);
 		$("#<cfoutput>#gridName#</cfoutput>").kendoGrid({
 			dataSource: categoriesDs,
 			editable: true,

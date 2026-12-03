@@ -89,6 +89,7 @@
 		});
 		<!--- Note: pages never prompt to email subscribers on release (emailSubscriber=false above), same as the jsGrid version. --->
 
+		galaxieGridKeepRow(pagesDs);
 		$("#<cfoutput>#gridName#</cfoutput>").kendoGrid({
 			dataSource: pagesDs,
 			editable: true,

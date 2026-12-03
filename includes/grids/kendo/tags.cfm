@@ -80,6 +80,7 @@
 			}
 		});
 
+		galaxieGridKeepRow(tagsDs);
 		$("#<cfoutput>#gridName#</cfoutput>").kendoGrid({
 			dataSource: tagsDs,
 			editable: true,

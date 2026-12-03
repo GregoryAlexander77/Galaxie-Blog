@@ -106,6 +106,7 @@
 			}
 		});
 
+		galaxieGridKeepRow(fontsDs);
 		$("#<cfoutput>#gridName#</cfoutput>").kendoGrid({
 			dataSource: fontsDs,
 			editable: true,
