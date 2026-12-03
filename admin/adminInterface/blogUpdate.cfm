@@ -110,9 +110,13 @@
 				$("#runDatabaseUpdateButton").prop("disabled", false);
 				$result.append($("<p class='k-block k-error-colored'>").text(data.message));
 			}
-			if (data.log && data.log.length) {
+			<!--- After a good update, only the lines that need the owner's attention (2026-12-03). After a problem, every line. --->
+			var lines = $.grep(data.log || [], function(line) {
+				return !data.success || (!/^Running the /.test(line) && /^Subscribers who haven't|could ?n[o']t|wasn't|not added|skipped|by hand/i.test(line));
+			});
+			if (lines.length) {
 				var $list = $("<ul>");
-				$.each(data.log, function(i, line) {
+				$.each(lines, function(i, line) {
 					$list.append($("<li>").text(line));
 				});
 				$result.append($list);
@@ -125,11 +129,10 @@
 					if (updatesWindow) { updatesWindow.close(); }
 				});
 				$result.append($("<p>").append($closeButton));
-				checkLatestRelease();
 			}
 		}
 
-		<!--- Only one thing to do at a time (2026-12-03): the latest release isn't checked until the database is updated, and the message that the
+		<!--- Only one thing to do at a time (2026-12-03): the latest release isn't checked while the database needs its update, and the message that the
 		database is up to date isn't shown when there is a newer release to install. --->
 		function checkLatestRelease() {
 			$("#recentVersionCheck").show();
