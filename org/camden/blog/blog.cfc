@@ -4135,7 +4135,8 @@
 
 			<!--- Get our subscribers. This will return the subscriber email addresses. --->
 			<cfinvoke component="#application.blog#" method="getSubscriber" returnVariable="getSubscribers">
-				<cfinvokeargument name="verifiedOnly" value="false">
+				<!--- Confirmed subscribers only (2026-12-02, owner): an address that never confirmed never agreed to the email, and bots never confirm. --->
+				<cfinvokeargument name="verifiedOnly" value="true">
 			</cfinvoke>
 			<!--- A members-only post (2026-11-19, owner) goes only to subscribers who can read it: their email address belongs to an active
 			member. Everyone else gets nothing, not a teaser. --->
