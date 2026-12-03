@@ -5737,6 +5737,7 @@
 		<cfargument name="author" type="string" default="" required="true" hint="This will be the userId of the author">
 		<cfargument name="title" type="string" default="" required="true">
 		<cfargument name="description" type="string" default="" required="true">
+		<cfargument name="readAccess" type="string" default="" required="false" hint="Who can read it: empty = everyone, members, or groups:,1,4,. Checked as in savePost, so a mistake never opens a post.">
 		
 		<cfparam name="error" type="boolean" default="false">
 		<cfparam name="errorMessage" type="string" default="">
@@ -5813,6 +5814,10 @@
 					<cfinvokeargument name="title" value="#arguments.title#">
 					<cfinvokeargument name="description" value="#arguments.description#">
 				</cfinvoke>
+				<!--- Not for everyone: kept with the new post. --->
+				<cfif len(trim(arguments.readAccess))>
+					<cfset application.blog.savePostReadAccess(val(postId), structKeyExists(application, 'members') ? application.members.normalizeReadAccess(arguments.readAccess) : 'members')>
+				</cfif>
 				
 				<!--- Set the success response --->
 				<cfset response[ "success" ] = true />
@@ -6183,33 +6188,6 @@
     	<cfreturn thisResponse>
 	</cffunction>
 				
-	<cffunction name="savePostReadAccess" access="remote" returnformat="json" output="false"
-			hint="Saves who can read a post from the Visibility window in Edit Post (2026-11-20). Normalized the same way savePost does it, so a mistake never opens a post.">
-		<cfargument name="csrfToken" default="" required="true">
-		<cfargument name="postId" type="string" default="" required="true">
-		<cfargument name="readAccess" type="string" default="" required="false">
-
-		<cfset var response = { "success": false, "errorMessage": "" }>
-		<cfset var savedAccess = "">
-
-		<cfif not verifyCsrfToken(arguments.csrfToken)>
-			<cfreturn application.serverProduct eq 'Lucee' ? "Invalid token" : serializeJSON("Invalid token")>
-		</cfif>
-
-		<cfset secureFunction('EditPost,ReleasePost')>
-
-		<cfif application.Udf.isLoggedIn() and isNumeric(arguments.postId)>
-			<cfset savedAccess = structKeyExists(application, 'members') ? application.members.normalizeReadAccess(arguments.readAccess) : (len(trim(arguments.readAccess)) ? 'members' : '')>
-			<cfset application.blog.savePostReadAccess(val(arguments.postId), savedAccess)>
-			<cfset response["success"] = true>
-			<cfset response["readAccess"] = savedAccess>
-		<cfelse>
-			<cfset response["errorMessage"] = "<ul><li>Not logged on</li></ul>">
-		</cfif>
-
-		<cfreturn application.serverProduct eq 'Lucee' ? response : serializeJSON(response)>
-	</cffunction>
-
 	<cffunction name="savePostJavaScript" access="remote" returnformat="json" output="false" 
 			hint="Saves data to the Post.JavaScript column.">
 		<cfargument name="csrfToken" default="" required="true">

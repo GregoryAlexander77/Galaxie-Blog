@@ -498,7 +498,7 @@
 					}
 				});
 				<!--- Personal pages (2026-11-19, owner, members-only step 6). Insert, Member detail: a signed-in member sees their own first
-				name (etc.) there, everyone else the words typed here (common/js/members.js fills it in the browser). Insert, Show only to: a
+				name (etc.) there, everyone else the words typed here (common/js/members.js fills it in the browser). Insert, Members-only section: a
 				block only some people see; the server leaves it out for everyone else (Renderer.cfc filterShowTo). Menu items only. --->
 				var galaxieDetailChoices = [
 					{ key: 'firstName', text: 'First name', fallback: 'friend' },
@@ -561,16 +561,16 @@
 				editor.ui.registry.addIcon('galaxieShowTo', '<svg><span data-fa-symbol="galaxieShowTo" class="fontAwesomeIcon far fa-eye-slash">&nbsp;</span></svg>');
 				editor.ui.registry.addNestedMenuItem('galaxieShowTo', {
 					icon: 'galaxieShowTo',
-					text: 'Show only to',
+					text: 'Members-only section',
 					getSubmenuItems: function () {
 						var items = [
-							{ type: 'menuitem', text: 'Signed-in members', onAction: function () { galaxieWrapShowTo('members', 'signed-in members'); } },
-							{ type: 'menuitem', text: "People who aren't signed in", onAction: function () { galaxieWrapShowTo('guests', "people who aren't signed in"); } }
+							{ type: 'menuitem', text: 'Only signed-in members see it', onAction: function () { galaxieWrapShowTo('members', 'signed-in members'); } },
+							{ type: 'menuitem', text: "Only people who aren't signed in see it", onAction: function () { galaxieWrapShowTo('guests', "people who aren't signed in"); } }
 						];
 						if (galaxieMemberGroupsForEditor.length) {
-							items.push({ type: 'menuitem', text: 'Members in a group...', onAction: function () {
+							items.push({ type: 'menuitem', text: 'Only members in some groups see it...', onAction: function () {
 								editor.windowManager.open({
-									title: 'Show only to members in a group',
+									title: 'Members-only section: pick the groups',
 									body: { type: 'panel', items: galaxieMemberGroupsForEditor.map(function (g) { return { type: 'checkbox', name: 'g' + g.id, label: g.name }; }) },
 									buttons: [ { type: 'cancel', text: 'Cancel' }, { type: 'submit', text: 'OK', primary: true } ],
 									onSubmit: function (api) {

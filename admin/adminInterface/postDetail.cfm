@@ -719,7 +719,7 @@
 					<!--- Only present in the DOM for a Post, same as promote above - jQuery on a missing selector safely returns false rather than throwing. --->
 					displayOnRss: $('#displayOnRss').is(':checked'), // checkbox boolean value.
 					// Who can read this (2026-11-19): '' = everyone, members, or groups:,1,4, (step 3; checked again on the server).
-					readAccess: $('#readAccess').val() === 'groups' ? 'groups:,' + ($('#readAccessGroups').val() || []).join(',') + ',' : ($('#readAccess').val() || ''),
+					readAccess: galaxieReadAccess('readAccess'),
 					remove: $('#remove').is(':checked'), // checkbox boolean value.
 					redirectUrl: $("#redirectUrl").val(),
 					redirectType: $("#redirectType").val(),
@@ -1249,6 +1249,23 @@
 	  <tr height="2px">
 		  <td align="left" valign="top" colspan="2" class="border <cfoutput>#thisContentClass#</cfoutput>"></td>
 	  </tr>
+	<!--- Who can read this, right under Description (owner, 2026-12-03). --->
+	<cfset raMode = "edit">
+	<cfset raSmall = smallScreen>
+	<cfset raValue = structKeyExists(getPost[1], "ReadAccess") ? trim(getPost[1]["ReadAccess"]) : "">
+	<cfinclude template="postReadAccessRow.cfm">
+	  <!-- Border -->
+	  <tr height="2px">
+		  <td align="left" valign="top" colspan="<cfoutput>#thisColSpan#</cfoutput>" class="<cfoutput>#thisContentClass#</cfoutput>"></td>
+	  </tr>
+	  <cfsilent>
+	  <!--- Set the class for alternating rows. --->
+	  <!---After the first row, the content class should be the current class. --->
+	  <cfset thisContentClass = HtmlUtilsObj.getKendoClass(thisContentClass)>
+	  </cfsilent>
+	  <tr height="2px">
+		  <td align="left" valign="top" colspan="2" class="border <cfoutput>#thisContentClass#</cfoutput>"></td>
+	  </tr>
 	<cfif getPost[1]['IsPage']>
 	  <!--- Which Page Collection(s) this Page belongs to - a Page's counterpart to a Post's Categories, the only place this membership is set (never curated from inside the Collection itself). Same noData "not found, add it?" pattern as Category/Tag - here it fires whenever none exist yet at all, not just when a search finds nothing. --->
 	<cfif smallScreen>
@@ -1342,44 +1359,6 @@
 	  <tr height="2px">
 		  <td align="left" valign="top" colspan="2" class="border <cfoutput>#thisContentClass#</cfoutput>"></td>
 	  </tr>  
-	<!--- Visibility (owner 2026-11-20): who can read this post lives in its own small window, opened by the Visibility button in
-	the Misc. row, after Preview. Most posts are for everyone, so it stays out of the way; the button shows a closed lock when a post isn't, an open one when it is. Its
-	Submit saves the choice right away (savePostReadAccess); submitting the post sends it again (the save reads readAccess and readAccessGroups). --->
-	<cfsilent>
-	<cfset readAccess = structKeyExists(getPost[1], "ReadAccess") ? trim(getPost[1]["ReadAccess"]) : "">
-	<cfset readAccessMembersOn = structKeyExists(application, "members") and application.members.isEnabled()>
-	<!--- Members in a group (step 3): the groups, and the ones this post is limited to. --->
-	<cfset readAccessGroups = structKeyExists(application, "memberGroups") ? application.memberGroups.getGroups() : []>
-	<cfset readAccessGroupIds = structKeyExists(application, "memberGroups") ? application.memberGroups.groupIdsFromAccess(readAccess) : "">
-	<cfset readAccessChoice = len(readAccessGroupIds) ? "groups" : (len(readAccess) ? "members" : "")>
-	</cfsilent>
-	<cfsavecontent variable="readAccessField"><cfoutput>
-		<p style="margin-top: 0;"><label for="readAccess">Who can read this?</label></p>
-		<select id="readAccess" style="width: 95%">
-			<option value=""<cfif readAccessChoice eq ""> selected</cfif>>Everyone</option>
-			<option value="members"<cfif readAccessChoice eq "members"> selected</cfif>>Signed-in members</option>
-			<option value="groups"<cfif readAccessChoice eq "groups"> selected</cfif>>Members in a group</option>
-		</select>
-		<div id="readAccessGroupsRow" style="margin-top: 8px;<cfif readAccessChoice neq "groups"> display: none;</cfif>">
-			<cfif arrayLen(readAccessGroups)>
-			<select id="readAccessGroups" multiple="multiple" style="width: 95%" data-placeholder="Pick one or more groups">
-				<cfloop array="#readAccessGroups#" index="readAccessGroup">
-				<option value="#readAccessGroup.groupId#"<cfif listFind(readAccessGroupIds, readAccessGroup.groupId)> selected</cfif>>#encodeForHtml(readAccessGroup.name)#</option>
-				</cfloop>
-			</select>
-			<div class="k-form-hint" style="display: block;">Signed-in members in any of these groups can read it. Saved with no group picked, it's for all signed-in members.</div>
-			<cfelse>
-			<div class="k-form-hint" style="display: block;">There are no groups yet. Make one in <a href="javascript:createAdminInterfaceWindow(132);">Member Groups</a>, then come back.</div>
-			</cfif>
-		</div>
-		<div class="k-form-hint" style="display: block;">Visitors who can't read it see the opening, up to the more break (or the first two paragraphs), and a card asking them to sign in. The rest is never sent to their browser.</div>
-		<cfif not readAccessMembersOn><div class="k-form-hint" style="display: block;">Member accounts are off, so only you and the other admin users could read it. Turn them on in <a href="javascript:createAdminInterfaceWindow(38, 'memberAccounts');">Blog Options</a>.</div></cfif>
-		<p style="margin-bottom: 0;"><button type="button" class="k-button k-primary" onclick="saveVisibility();">Submit</button></p>
-	</cfoutput></cfsavecontent>
-	<!--- The button (owner 2026-11-20): plain when everyone can read the post; a closed lock and an amber dot in its corner when
-	not. The tip says the current setting, so it never depends on the color alone. --->
-	<cfset visibilityTip = readAccessChoice eq "" ? "Everyone can read this post" : (readAccessChoice eq "members" ? "Only signed-in members can read this" : "Only members in some groups can read this")>
-	<cfsavecontent variable="visibilityButton"><cfoutput><button id="visibilityButton" class="k-button normalFontWeight" type="button" style="width: 125px; position: relative; overflow: visible;" onClick="openVisibilityWindow();" title="#visibilityTip#" aria-label="Visibility. #visibilityTip#"><i class="fas fa-lock galaxieVisibilityLock"<cfif readAccessChoice eq ""> style="display: none;"</cfif>></i>Visibility<span class="galaxieVisibilityDot" aria-hidden="true"<cfif readAccessChoice eq ""> style="display: none;"</cfif>></span></button><div id="readAccessWindow" style="display: none;">#readAccessField#</div></cfoutput></cfsavecontent>
 	<!-- Form content -->
 	<cfif smallScreen>
 	  <tr valign="middle">
@@ -1425,22 +1404,6 @@
 	  </tr>
 	</cfif>
 	<script>
-		// Visibility window (owner 2026-11-20). Kendo moves a window to the end of the page, so one left over from an earlier
-		// Edit Post is destroyed first; otherwise its readAccess field would be the one the save reads.
-		$(".k-window-content#readAccessWindow").each(function () { var w = $(this).data("kendoWindow"); if (w) { w.destroy(); } });
-		$("#readAccess").kendoDropDownList({ change: function () { $("#readAccessGroupsRow").toggle(this.value() === "groups"); } });
-		if ($("#readAccessGroups").length) { $("#readAccessGroups").kendoMultiSelect({ autoClose: false }); }
-		$("#readAccessWindow").kendoWindow({
-			title: "Visibility", modal: true, visible: false, resizable: false, actions: ["Close"],
-			width: <cfif smallScreen>"90%"<cfelse>"520px"</cfif>,
-			// Closed without Submit: the choice goes back to what's saved, so the window and the button never disagree.
-			close: function () {
-				if (window.visibilitySaved || !window.visibilityBefore) { return; }
-				$("#readAccess").data("kendoDropDownList").value(window.visibilityBefore.choice);
-				$("#readAccessGroupsRow").toggle(window.visibilityBefore.choice === "groups");
-				if ($("#readAccessGroups").data("kendoMultiSelect")) { $("#readAccessGroups").data("kendoMultiSelect").value(window.visibilityBefore.groups); }
-			}
-		});
 		// Promote on a post that isn't out yet (2026-11-20, owner): say it goes to the top when it's released.
 		$(document).off("change.galaxiePromote").on("change.galaxiePromote", "#promote", function () {
 			if (!this.checked || $("#released").is(":checked") || !$("#datePosted").data("kendoDateTimePicker")) { return; }
@@ -1449,52 +1412,7 @@
 				kendo.ui.ExtAlertDialog.show({ title: "Promoted when it goes out", message: "This post goes out " + kendo.toString(whenOut, "dddd, MMMM d 'at' h:mm tt") + ". With Promote checked, it will be pinned at the top of your home page as an announcement when it's released, and it stays there until you uncheck Promote.", icon: "k-ext-information", width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>" });
 			}
 		});
-		function openVisibilityWindow() {
-			window.visibilitySaved = false;
-			window.visibilityBefore = { choice: $("#readAccess").val() || "", groups: $("#readAccessGroups").val() || [] };
-			$("#readAccessWindow").data("kendoWindow").center().open();
-		}
-		// The button shows the setting: '' (everyone), members, or groups:,1,4,.
-		function showVisibility(access) {
-			var restricted = access !== '';
-			var tip = !restricted ? "Everyone can read this post" : (access === "members" ? "Only signed-in members can read this" : "Only members in some groups can read this");
-			$(".galaxieVisibilityLock, .galaxieVisibilityDot").toggle(restricted);
-			$("#visibilityButton").attr("title", tip).attr("aria-label", "Visibility. " + tip);
-		}
-		// Submit saves who can read it right away (owner 2026-11-20), like the CSS and JavaScript windows. Submitting the
-		// post sends the same value again, so the two never disagree.
-		function saveVisibility() {
-			var access = $('#readAccess').val() === 'groups' ? 'groups:,' + ($('#readAccessGroups').val() || []).join(',') + ',' : ($('#readAccess').val() || '');
-			// The button changes as soon as Submit is clicked (owner 2026-11-20); it goes back if the save fails.
-			var before = window.visibilityBefore ? window.visibilityBefore.choice : '';
-			var beforeAccess = before === 'groups' ? 'groups:' : before;
-			showVisibility(access);
-			jQuery.ajax({
-				type: 'post',
-				url: '<cfoutput>#application.baseUrl#</cfoutput>/common/cfc/ProxyController.cfc?method=savePostReadAccess&csrfToken=<cfoutput>#csrfToken#</cfoutput>',
-				data: { postId: <cfoutput>#val(getPost[1]['PostId'])#</cfoutput>, readAccess: access },
-				dataType: 'json'
-			}).done(function (response) {
-				if (response && response.success) {
-					// What the server kept (a group choice with no group picked is saved as members).
-					if (typeof response.readAccess === 'string') { showVisibility(response.readAccess); }
-					window.visibilitySaved = true;
-					$("#readAccessWindow").data("kendoWindow").close();
-				} else {
-					showVisibility(beforeAccess);
-					kendo.ui.ExtAlertDialog.show({ title: "Visibility wasn't saved", message: (response && response.errorMessage) ? response.errorMessage : "Please try again.", icon: "k-ext-error", width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>" });
-				}
-			}).fail(function (jqXHR, textStatus, error) {
-				showVisibility(beforeAccess);
-				kendo.ui.ExtAlertDialog.show({ title: "Visibility wasn't saved", message: error || textStatus, icon: "k-ext-error", width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>" });
-			});
-		}
-
 	</script>
-	<style>
-		.galaxieVisibilityLock { margin-right: 7px; }
-		.galaxieVisibilityDot { position: absolute; top: -5px; right: -5px; width: 12px; height: 12px; border-radius: 50%; background-color: #f0a020; border: 2px solid #ffffff; box-shadow: 0 0 0 1px rgba(0,0,0,.2); pointer-events: none; }
-	</style>
 	<!-- Form content -->
 	<!-- ****************************************** TinyMce Editor ****************************************** -->
 	<cfif smallScreen>
@@ -1544,19 +1462,8 @@
 		  <td align="left" valign="top" colspan="2" class="border <cfoutput>#thisContentClass#</cfoutput>"></td>
 	  </tr>
 	<!-- Form content -->
-	<cfif smallScreen><!--- i.e. mobile devices --->
-	  <tr valign="middle">
-		<td class="<cfoutput>#thisContentClass#</cfoutput>" colspan="2">
-			<i class="far fa-eye"></i>
-			<label for="post">Display:</label>
-		</td>
-	   </tr>
-	   <tr>
-		<td class="<cfoutput>#thisContentClass#</cfoutput>" colspan="2">
-			<cfoutput>#replace(visibilityButton, "width: 125px", "width: 175px")#</cfoutput>
-		</td>
-	  </tr>
-	<cfelse><!---<cfif smallScreen>--->
+	<!--- Nothing in this row is for a phone. --->
+	<cfif not smallScreen>
 	  <tr valign="middle" height="35">
 		<td align="right" valign="middle" class="<cfoutput>#thisContentClass#</cfoutput>" style="width: 10%">
 			<i class="far fa-eye"></i> 
@@ -1574,14 +1481,12 @@
 						<button id="postPreview" class="k-button normalFontWeight" type="button" style="width: 165px" onClick="window.open('<cfoutput>#postUrl#</cfoutput>?showPendingPosts');" title="See it as visitors will, in a new tab">Preview</button>
 					</td>
 					<td width="20%" align="left">
-						<cfoutput>#replace(visibilityButton, "width: 125px", "width: 165px")#</cfoutput>
-					</td>
-					<td width="20%" align="left">
 						<button id="setTheme" class="k-button normalFontWeight" type="button" style="width: 165px" onClick="createAdminInterfaceWindow(44,<cfoutput>#getPost[1]['PostId']#</cfoutput>)" title="Give it a theme of its own, apart from the blog's">Set Theme</button>
 					</td>
 					<!--- JSON-LD (SEO) moved up to Custom Code, and Alias beside the Title (owner 2026-11-20). --->
 					<td width="20%" align="left"></td>
-					<!--- The Event button moved up: Event is a Post Type now, with Event details beside it (2026-10-16). Its cell went to Visibility (2026-11-20). --->
+					<td width="20%" align="left"></td>
+					<!--- The Event button moved up: Event is a Post Type now, with Event details beside it (2026-10-16). --->
 					<td width="20%" align="left">
 <!--- Schedule Release moved up next to the Date Posted picker, see the Date Posted row near the top of the form. --->
 					</td>
@@ -1589,7 +1494,6 @@
 			</table>
 		</td>
 	  </tr>
-	</cfif><!---<cfif smallScreen>--->
 	  <!-- Border -->
 	  <tr height="2px">
 		  <td align="left" valign="top" colspan="<cfoutput>#thisColSpan#</cfoutput>" class="<cfoutput>#thisContentClass#</cfoutput>"></td>
@@ -1602,6 +1506,7 @@
 	  <tr height="2px">
 		  <td align="left" valign="top" colspan="2" class="border <cfoutput>#thisContentClass#</cfoutput>"></td>
 	  </tr>
+	</cfif><!---<cfif not smallScreen>--->
 	  <!-- Form content -->
 	  <tr>
 	  <cfif not smallScreen>
@@ -1692,7 +1597,6 @@
 			</table>
 		</td>
 	  </tr>			
-	<!--- Who can read this moved into the Visibility window (button in the Settings row above the editor, owner 2026-11-20). --->
 	<!--- Border + Categories together (Post only) - a Page uses Page Collections exclusively, not both, to avoid reintroducing the tangled category-based membership the redesign replaced. --->
 	<cfif not getPost[1]['IsPage']>
 	  <!-- Border -->

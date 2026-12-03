@@ -134,6 +134,7 @@
 			so all three use the same "Next" label. --->
 			function updatePostTypeFieldVisibility() {
 				var postType = $("input[name='postType']:checked").val();
+				$('.field-readAccess').toggle(postType !== 'pageCollection');
 				if (postType === 'pageCollection') {
 					$('.field-dateAuthor').hide();
 					$('.field-heroImage').show();
@@ -215,7 +216,8 @@
 					timePosted: kendo.toString($("#newDatePosted").data("kendoDateTimePicker").value(), 'hh:mm tt'),
 					author: $("#author").data("kendoDropDownList").value(),
 					title: $("#title").val(),
-					description: $('#description').val()
+					description: $('#description').val(),
+					readAccess: galaxieReadAccess('newReadAccess')
 				},
 				dataType: "json",
 				success: newPostResult, // calls the result function.
@@ -501,6 +503,23 @@
 			</td>
 		  </tr>
 		</cfif><!---<cfif session.isMobile>--->
+		  <!-- Border -->
+		  <tr height="2px" class="field-readAccess">
+			  <td align="left" valign="top" colspan="<cfoutput>#thisColSpan#</cfoutput>" class="<cfoutput>#thisContentClass#</cfoutput>"></td>
+		  </tr>
+		  <cfsilent>
+		  <!--- Set the class for alternating rows. --->
+		  <!---After the first row, the content class should be the current class. --->
+		  <cfset thisContentClass = HtmlUtilsObj.getKendoClass(thisContentClass)>
+		  </cfsilent>
+		  <tr height="2px" class="field-readAccess">
+			  <td align="left" valign="top" colspan="2" class="border <cfoutput>#thisContentClass#</cfoutput>"></td>
+		  </tr>
+		<!--- Who can read this, as in Edit Post. A Page Collection has none. --->
+		<cfset raMode = "create">
+		<cfset raSmall = session.isMobile>
+		<cfset raValue = "">
+		<cfinclude template="postReadAccessRow.cfm">
 		  <!--- External URL - Page Collection only, hidden for Post/Page via the field-heroImage class (name kept
 		  from when Hero Image lived on this screen too - it's now set from pageCollectionDetail.cfm's own "Change
 		  Hero Image" button after creation, along with video/map/carousel support, matching the Post enclosure
