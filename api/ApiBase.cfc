@@ -278,6 +278,14 @@ component displayName="ApiBase" output="false" hint="What the api/ components sh
 
 		// The csrftoken logic will not work here as the user is not always logged in.
 
+		// A real email address only (2026-12-02): an address cfmail can't take was saved as a subscriber, and later stopped the
+		// new post email for everyone after it.
+		arguments.email = trim(arguments.email);
+		if (not isValid("email", arguments.email)) {
+			response[ "message" ] = "Please check your email address.";
+			return (application.serverProduct eq 'Lucee') ? response : serializeJSON( response );
+		}
+
 		// Build the token.
 		token = application.blog.comments.addSubscriber(
 			email = arguments.email

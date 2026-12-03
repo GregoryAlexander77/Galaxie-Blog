@@ -808,6 +808,12 @@
 			
 		<cfset var token = createUUID()>
 		<cfset var Data = "">
+
+		<!--- Only a real email address is saved (2026-12-02). An empty token means nothing was added. --->
+		<cfset arguments.email = trim(arguments.email)>
+		<cfif not isValid("email", arguments.email)>
+			<cfreturn "">
+		</cfif>
 			
 		<!--- Load the post object if the user is only subscribing to a post. --->
 		<cfif len(arguments.postId)>
