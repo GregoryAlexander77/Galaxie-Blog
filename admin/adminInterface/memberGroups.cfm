@@ -112,7 +112,7 @@ deleteMemberGroup, addMemberToGroup and removeGroupMembership (EditUser). --->
 				<div class="mgCondition">
 					<select class="mgDetail" style="width: 200px;"><cfloop collection="#groupsDetailLabels#" item="thisDetail"><option value="#thisDetail#">#encodeForHtml(groupsDetailLabels[thisDetail])#</option></cfloop></select>
 					<select class="mgOperator" style="width: 130px;"><cfloop collection="#groupsOperators#" item="thisOperator"><option value="#thisOperator#">#encodeForHtml(groupsOperators[thisOperator])#</option></cfloop></select>
-					<input type="text" class="k-textbox mgValue" maxlength="255" style="width: 220px;" placeholder="eg. example.com or Readers">
+					<input type="text" class="k-textbox mgValue" maxlength="255" style="flex: 1 1 260px;" placeholder="eg. example.com or Readers">
 				</div>
 				<div class="mgAddRow">
 					<button type="button" class="k-button mgAndCondition" title="Add another condition; members must match all of them">+ and</button>
