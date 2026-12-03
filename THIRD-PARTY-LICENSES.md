@@ -14,7 +14,7 @@ None. FancyBox 2, which previously restricted commercial use, has been replaced 
 |---|---|---|---|
 | Kendo UI Core (`common/libs/kendoCore`) | Widgets, grids, windows | Free, open-source Kendo UI bundle | The commercial Kendo UI product is not included. |
 | GLightbox 3.3.1 (`common/libs/glightbox`) | Enlarged view for galleries and images | MIT | License file included in the folder. |
-| TinyMCE 5.5.1 (`common/libs/tinymce`) | Post editor | LGPL 2.1 | Galaxie Blog's changes are listed in `common/libs/tinymce/GALAXIE-PATCHES.txt`. |
+| TinyMCE 5.10.9 (`common/libs/tinymce`) | Post editor | LGPL 2.1 | Galaxie Blog's changes are listed in `common/libs/tinymce/GALAXIE-PATCHES.txt`. |
 | GreenSock TweenMax and ScrollToPlugin (`common/libs/greenSock`) | Animation | GreenSock "standard no charge" license | Club plugins, which are sold separately, are not used. |
 | Swiper (`common/libs/swiper`) | Carousels | MIT | |
 | Plyr (`common/libs/plyr`) | Video player | MIT | |
@@ -31,6 +31,11 @@ None. FancyBox 2, which previously restricted commercial use, has been replaced 
 | get-video-id (`common/libs/get-video-id`) | Video links | MIT | License file included in the folder. |
 | like-dislike (`common/libs/likeDislike`) | Reaction buttons | MIT | License file included in the folder. |
 | p5.js (`common/libs/p5`) | Included library | LGPL 2.1 | |
+| qrcode-generator 1.4.4 (`common/libs/qrcode-generator`) | The QR code for two-step sign-in | MIT | License in the header of `qrcode.js`. |
+
+## Pictures
+
+The sample logos of the Site Wizard and the theme backgrounds were made for Galaxie Blog with AI. They are free to use, and come under the same Apache License 2.0 as Galaxie Blog.
 
 ## Services
 
