@@ -60,7 +60,7 @@ or groups:,1,4,). galaxieReadAccess() in the script below gives the value to sen
 			} });
 			$("###raId#Groups").kendoMultiSelect({ autoClose: false, filter: "contains", noDataTemplate: $("###raId#NoGroup").html() });
 		});
-		// Adds the group that was typed and picks it. (A touch can send both events, so the button works once.)
+		// Adds the group that was typed, picks it, and opens Member Groups on it, since nobody is in it yet. (A touch can send both events, so the button works once.)
 		function galaxieAddReadGroup(id, button) {
 			if (button.disabled) { return; }
 			button.disabled = true;
@@ -83,6 +83,7 @@ or groups:,1,4,). galaxieReadAccess() in the script below gives the value to sen
 				picked.push(String(response.groupId));
 				picker.value(picked);
 				picker.close();
+				createAdminInterfaceWindow(132, response.groupId);
 			}).fail(function (jqXHR) { failed(jqXHR.status === 403 ? "Sign in again, then try once more." : ""); });
 		}
 		// What to save: '' (everyone), members, or groups:,1,4,.

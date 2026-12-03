@@ -4,6 +4,11 @@ each saying how the person got in and until when. common/cfc/MemberGroups.cfc; t
 deleteMemberGroup, addMemberToGroup and removeGroupMembership (EditUser). --->
 <cfsilent>
 <cfset groupsList = application.memberGroups.getGroups()>
+<!--- Opened for one group (optArgs; a group just added in Edit Post or Create Post, owner 2026-12-03): only that group shows. --->
+<cfset groupsOnlyId = isNumeric(URL.optArgs ?: "") ? int(URL.optArgs) : 0>
+<cfset groupsOnly = []>
+<cfloop array="#groupsList#" index="thisGroup"><cfif groupsOnlyId and thisGroup.groupId eq groupsOnlyId><cfset arrayAppend(groupsOnly, thisGroup)></cfif></cfloop>
+<cfif arrayLen(groupsOnly)><cfset groupsList = groupsOnly></cfif>
 <cfset groupsAllMembers = application.members.getMembersForAdmin()>
 <cfset groupsSourceWords = { "hand": "Added by hand", "rule": "By a rule", "booking": "Booked", "purchase": "Bought", "subscription": "Subscribed" }>
 <!--- Group rules (step 4): the details a condition can look at, and how it compares them. --->
@@ -22,8 +27,14 @@ deleteMemberGroup, addMemberToGroup and removeGroupMembership (EditUser). --->
 </style>
 <cfoutput>
 <table id="memberGroupsTable" align="center" class="k-content adminBlocks" width="100%" cellpadding="5" cellspacing="0" border="0" style="table-layout: fixed">
+	<cfif arrayLen(groupsOnly)>
 	<tr><td class="#blockClass#">
-		Groups decide who can read a post or page limited to them: in Edit Post, set <b>Who can read this</b> to <b>Members in a group</b>.
+		Your new group is picked for the post. Add the people who can read it, then close this window to go back to your post.
+		<a href="javascript:createAdminInterfaceWindow(132);">Show all groups</a>
+	</td></tr>
+	<cfelse>
+	<tr><td class="#blockClass#">
+		Groups decide who can read a post or page limited to them: in Edit Post, set <b>Who can read this</b> to <b>Members in some groups</b>.
 		Add members to a group here, or give the group rules: a member whose sign-in matches a rule is put in at once, and taken out when they no longer match.
 		A member is in a group while any of the ways they got in is current; a blocked member can't read anything until you unblock them.
 	</td></tr>
@@ -39,6 +50,7 @@ deleteMemberGroup, addMemberToGroup and removeGroupMembership (EditUser). --->
 			<button type="button" class="k-button k-primary" id="mgAddGroup">Add group</button>
 		</div>
 	</td></tr>
+	</cfif>
 
 	<cfif not arrayLen(groupsList)>
 	<tr class="blockSpacer"><td class="#blockClass#"></td></tr>
@@ -87,6 +99,7 @@ deleteMemberGroup, addMemberToGroup and removeGroupMembership (EditUser). --->
 			<input class="mgUntil" data-group="#thisGroup.groupId#" style="width: 170px;" placeholder="Until (optional)">
 			<button type="button" class="k-button mgAddMember" title="Add the chosen member to this group" data-group="#thisGroup.groupId#">Add</button>
 		</div>
+		<cfif not arrayLen(groupsAllMembers)><div class="k-form-hint" style="display: block;">You don't have any members yet. People become members the first time they sign in, and then you can add them here.</div></cfif>
 		<!--- Rules (step 4). --->
 		<cfset thisGroupRules = application.memberGroups.getRules(thisGroup.groupId)>
 		<div class="mgRules">
