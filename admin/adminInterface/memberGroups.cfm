@@ -36,7 +36,7 @@ deleteMemberGroup, addMemberToGroup and removeGroupMembership (EditUser). --->
 <table align="center" class="k-content adminBlocks" width="100%" cellpadding="5" cellspacing="0" border="0" style="table-layout: fixed">
 	<cfif groupsFromPost>
 	<tr><td class="#blockClass#">
-		<b>#encodeForHtml(groupsFirst.name)#</b> is picked for your post. Add the people who can read it, then close this window to go back to your post.
+		<b>#encodeForHtml(groupsFirst.name)#</b> is picked for your post. Add the members who can read it, then close this window to go back to your post.
 	</td></tr>
 	<cfelse>
 	<tr><td class="#blockClass#">
@@ -106,7 +106,7 @@ deleteMemberGroup, addMemberToGroup and removeGroupMembership (EditUser). --->
 				<div class="mgRuleRow"><span style="flex: 1 1 auto;">#encodeForHtml(thisRule.text)#</span><button type="button" class="k-button mgDeleteRule" title="Delete this rule; people only it put in come out" data-rule="#thisRule.ruleId#" data-text="#encodeForHtmlAttribute(thisRule.text)#">Delete</button></div>
 				</cfloop>
 			<cfelse>
-				<div class="k-form-hint" style="display: block;">No rules: only the people added here are in it.</div>
+				<div class="k-form-hint" style="display: block;">No rules yet, so only the members you add above are in this group.</div>
 			</cfif>
 			<div class="mgRuleBuilder" data-group="#thisGroup.groupId#">
 				<div class="mgCondition">
