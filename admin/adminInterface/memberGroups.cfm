@@ -11,6 +11,11 @@ deleteMemberGroup, addMemberToGroup and removeGroupMembership (EditUser). --->
 	<cfset groupsFromPost = true><cfset groupsFirst = groupsList[groupsAt]><cfset arrayDeleteAt(groupsList, groupsAt)><cfset arrayPrepend(groupsList, groupsFirst)><cfbreak>
 </cfif></cfloop>
 <cfset groupsAllMembers = application.members.getMembersForAdmin()>
+<!--- Admin users, for the message when one is typed in Add a member: [full name, first name, last name, user name, email]. --->
+<cfset groupsUsers = []>
+<cfset groupsUserRows = queryExecute("SELECT FullName, FirstName, LastName, UserName, Email FROM Users WHERE BlogRef = :blogId AND Active = :active",
+	{ blogId = { value = application.BlogDbObj.getBlogId(), cfsqltype = "cf_sql_integer" }, active = { value = 1, cfsqltype = "cf_sql_bit" } })>
+<cfloop query="groupsUserRows"><cfset arrayAppend(groupsUsers, [trim(groupsUserRows.FullName), trim(groupsUserRows.FirstName), trim(groupsUserRows.LastName), trim(groupsUserRows.UserName), trim(groupsUserRows.Email)])></cfloop>
 <cfset groupsSourceWords = { "hand": "Added by hand", "rule": "By a rule", "booking": "Booked", "purchase": "Bought", "subscription": "Subscribed" }>
 <!--- Group rules (step 4): the details a condition can look at, and how it compares them. --->
 <cfset groupsDetailLabels = application.members.detailLabels()>
@@ -32,7 +37,7 @@ deleteMemberGroup, addMemberToGroup and removeGroupMembership (EditUser). --->
 	#memberGroupsBox .mgCondition { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 6px; }
 </style>
 <cfoutput>
-<div id="memberGroupsBox">
+<div id="memberGroupsBox" data-users="#encodeForHtmlAttribute(serializeJSON(groupsUsers))#">
 <table align="center" class="k-content adminBlocks" width="100%" cellpadding="5" cellspacing="0" border="0" style="table-layout: fixed">
 	<cfif groupsFromPost>
 	<tr><td class="#blockClass#">
@@ -132,8 +137,13 @@ deleteMemberGroup, addMemberToGroup and removeGroupMembership (EditUser). --->
 <!--- Nobody found: offers to add what was typed as a new member, in this group. --->
 <script id="mgNoMember" type="text/x-kendo-tmpl">
 	# var value = instance.filterInput ? $.trim(instance.filterInput.val()) : ""; #
+	# var user = window.galaxieAdminUserTyped(value); #
 	# if (value) { #
+	# if (user) { #
+	<div>#: user # is already an admin user and can read everything. Do you want to add '#: value #' anyway?</div>
+	# } else { #
 	<div>Member not found. Do you want to add '#: value #' ?</div>
+	# } #
 	<br />
 	<button type="button" class="k-button mgNewMember" data-group="#: instance.element.attr('data-group') #" data-typed="#: value #" title="Add a new member and put them in this group">Add member</button>
 	# } else { #
@@ -179,6 +189,15 @@ deleteMemberGroup, addMemberToGroup and removeGroupMembership (EditUser). --->
 				if (r && r.success) { keepOpen(method === "saveMemberGroup" && !Number(data.groupId) ? r.groupId : 0); if (win()) { win().refresh(); } }
 				else { say("Not saved", (r && r.message) || "That couldn't be saved. Please try again."); }
 			}).fail(function () { say("Not saved", "That couldn't be saved. Please try again."); });
+		};
+		<!--- The admin user whose name, user name or email is exactly what was typed, or "". --->
+		var users = $("#memberGroupsBox").data("users") || [];
+		window.galaxieAdminUserTyped = function (typed) {
+			var found = "", wanted = String(typed).toLowerCase().replace(/\s+/g, " ");
+			$.each(wanted ? users : [], function (i, u) {
+				if ($.inArray(wanted, $.map(u, function (v) { return String(v).toLowerCase(); })) >= 0) { found = String(u[0] || u[3]); return false; }
+			});
+			return found;
 		};
 		$("#memberGroupsBox .mgMemberPick").kendoDropDownList({ filter: "contains", noDataTemplate: $("#mgNoMember").html() });
 		<!--- The list is outside this window, so its button is caught on the page. A new member needs an email address, to sign in with. --->
