@@ -2083,8 +2083,16 @@
 			<cfset FontDbObj = entityLoadByPK("Font", arguments.fontId)>
 			<cfif isDefined("FontDbObj")>
 				<!--- Set the values --->
-				<cfset FontDbObj.setFont(arguments.font)>
-				<cfset FontDbObj.setFileName(arguments.fileName)>
+				<!--- Only what was sent (2026-12-02): the Fonts grid doesn't send the name, and saving a row there emptied it. --->
+				<cfif arguments.font neq ''>
+					<cfset FontDbObj.setFont(arguments.font)>
+				</cfif>
+				<cfif arguments.fileName neq ''>
+					<cfset FontDbObj.setFileName(arguments.fileName)>
+				</cfif>
+				<cfif arguments.webSafeFont neq ''>
+					<cfset FontDbObj.setWebSafeFont(arguments.webSafeFont)>
+				</cfif>
 				<cfif fontAlias neq ''>
 					<cfset FontDbObj.setFontAlias(fontAlias)>
 				</cfif>

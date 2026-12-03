@@ -280,6 +280,7 @@ component displayName="Posts" extends="ApiBase" output="false" hint="Posts and p
 		emailSubscriber="true" hint="Determines whether to email the subscribers"
 	) returnformat="json" output="false" hint="Updates the released column from the post grid." {
 			
+		local.releasedPostIds = [];
 		response[ "promptToEmailSubscriber" ] = false;
 			
 		// Verify the csrftoken.
@@ -332,27 +333,32 @@ component displayName="Posts" extends="ApiBase" output="false" hint="Posts and p
 				PostDbObj.setReleased( "#released#" );
 				// Save it
 				EntitySave(PostDbObj);
+				response[ "postId" ] = postId;
+				if (released) {
+					arrayAppend(local.releasedPostIds, postId);
+				}
 
 			}
-					
-			// Send email if the post was just released.
-			if (arguments.released and arguments.emailSubscriber) {
+
+		}
+
+		// Send email if a post was just released. This read arguments.released and arguments.postId, which this function doesn't have, so
+		// every save from the Posts and Pages grids failed and was undone (2026-12-02).
+		if (arguments.emailSubscriber) {
+			for (local.releasedPostId in local.releasedPostIds) {
 				// Determine if this is eligible for emailing.
-				promptToEmailToSubscribers = application.blog.posts.promptToEmailToSubscribers(postId=arguments.postId);
+				promptToEmailToSubscribers = application.blog.posts.promptToEmailToSubscribers(postId=local.releasedPostId);
 				if (promptToEmailToSubscribers and application.blog.getReleasedPostEmailMode() eq "auto") {
 					// Blog Options, Subscriber Email is set to send automatically (2026-10-12): email it now instead of asking.
-					application.blog.posts.sendPostEmailToSubscribers(postId=arguments.postId);
+					application.blog.posts.sendPostEmailToSubscribers(postId=local.releasedPostId);
 					response[ "emailSent" ] = true;
 				} else if (promptToEmailToSubscribers) {
 					// Send a response indicating that the client should raise a yes/no dialog and ask if the subscribers should be emeiled.
 					response[ "promptToEmailSubscriber" ] = true;
+					response[ "postId" ] = local.releasedPostId;
 				}
-			} // &lt;cfif arguments.released and arguments.emailSubscriber>
-
+			}
 		}
-					
-		/* Send back the postId */	
-		response[ "postId" ] = arguments.postId;
 					
 		// Lucee serializes JSON twice when using it with AJAX. To prevent this, we need to send a serializeData false argument. Only use this when using AJAX with Lucee.
 		if (application.serverProduct eq 'Lucee') {

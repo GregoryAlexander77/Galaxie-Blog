@@ -139,7 +139,8 @@ component displayName="Themes" extends="ApiBase" output="false" hint="Themes, fo
 		required string themeSettingId,
 		string modernThemeStyle,
 		string useTheme,
-		string selectedTheme
+		string selectedTheme,
+		string contentWidth // Sent by the jsGrid. Adobe ColdFusion refuses an argument that isn't declared (2026-12-02).
 	) returnformat="json" output="false" hint="Updates the comments via the jsGrid." {
 
 		// Verify the csrftoken.
@@ -188,6 +189,9 @@ component displayName="Themes" extends="ApiBase" output="false" hint="Themes, fo
 				if (structKeyExists(arguments, "contentWidth") and arguments.contentWidth eq '66') {
 					ThemeSettingDbObj.setContentWidth('50');
 				}
+			// Unchecked: back to the classic themes' breakpoint. It stayed at 0, so the box came back checked (2026-12-02).
+			} else if (structKeyExists(arguments, "modernThemeStyle") and isBoolean(arguments.modernThemeStyle) and not isNull(ThemeSettingDbObj.getBreakpoint()) and ThemeSettingDbObj.getBreakpoint() eq "0") {
+				ThemeSettingDbObj.setBreakpoint(1300);
 			}
 			ThemeDbObj.setSelectedTheme(isSelectedTheme);
 			if (structKeyExists(arguments, "useTheme") and isBoolean(arguments.useTheme)) {
@@ -711,11 +715,11 @@ component displayName="Themes" extends="ApiBase" output="false" hint="Themes, fo
 	remote function updateFontViaJsGrid(
 		required csrfToken="" hint="Pass in the csrfToken",
 		numeric fontId,
-		string fontWeight,
-		string fontType,
+		string fontWeight="",
+		string fontType="",
 		boolean italic,
 		boolean webSafeFont,
-		string fileName,
+		string fileName="",
 		boolean useFont
 	) returnformat="json" output="false" hint="Updates the font via the jsGrid." {
 

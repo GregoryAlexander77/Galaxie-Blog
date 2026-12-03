@@ -980,7 +980,8 @@ component displayName="Comments" extends="ApiBase" output="false" hint="Comments
 		string subscriberEmail,
 		string subscriberToken,
 		boolean subscriberVerified,
-		boolean subscribeAll
+		boolean subscribeAll,
+		string date="" // Sent by the jsGrid. Adobe ColdFusion refuses an argument that isn't declared (2026-12-02).
 	) returnformat="json" output="false" hint="Updates the subscriber via the jsGrid." {
 
 		param name="error" type="boolean" default="false";

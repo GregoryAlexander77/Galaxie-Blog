@@ -291,7 +291,8 @@ component displayName="Users" extends="ApiBase" output="false" hint="Blog users 
 		required numeric userId,
 		required string firstName,
 		required string lastName,
-		required string email
+		required string email,
+		string userName="" // Sent by the jsGrid. Adobe ColdFusion refuses an argument that isn't declared (2026-12-02).
 	) returnformat="json" output="false" hint="Updates the user via the jsGrid." {
 
 		param name="error" type="boolean" default="false";
