@@ -4,11 +4,12 @@ each saying how the person got in and until when. common/cfc/MemberGroups.cfc; t
 deleteMemberGroup, addMemberToGroup and removeGroupMembership (EditUser). --->
 <cfsilent>
 <cfset groupsList = application.memberGroups.getGroups()>
-<!--- Opened for one group (optArgs; a group just added in Edit Post or Create Post, owner 2026-12-03): only that group shows. --->
+<!--- Opened for one group (optArgs; a group just added in Edit Post or Create Post, owner 2026-12-03): that group is first, and open. --->
 <cfset groupsOnlyId = isNumeric(URL.optArgs ?: "") ? int(URL.optArgs) : 0>
-<cfset groupsOnly = []>
-<cfloop array="#groupsList#" index="thisGroup"><cfif groupsOnlyId and thisGroup.groupId eq groupsOnlyId><cfset arrayAppend(groupsOnly, thisGroup)></cfif></cfloop>
-<cfif arrayLen(groupsOnly)><cfset groupsList = groupsOnly></cfif>
+<cfset groupsFromPost = false>
+<cfloop from="1" to="#arrayLen(groupsList)#" index="groupsAt"><cfif groupsOnlyId and groupsList[groupsAt].groupId eq groupsOnlyId>
+	<cfset groupsFromPost = true><cfset groupsFirst = groupsList[groupsAt]><cfset arrayDeleteAt(groupsList, groupsAt)><cfset arrayPrepend(groupsList, groupsFirst)><cfbreak>
+</cfif></cfloop>
 <cfset groupsAllMembers = application.members.getMembersForAdmin()>
 <cfset groupsSourceWords = { "hand": "Added by hand", "rule": "By a rule", "booking": "Booked", "purchase": "Bought", "subscription": "Subscribed" }>
 <!--- Group rules (step 4): the details a condition can look at, and how it compares them. --->
@@ -17,20 +18,25 @@ deleteMemberGroup, addMemberToGroup and removeGroupMembership (EditUser). --->
 <cfset blockClass = HtmlUtilsObj.getKendoClass('')>
 </cfsilent>
 <style>
-	#memberGroupsTable .mgPeople td { border-bottom: 1px solid rgba(128,128,128,.3); padding-top: 6px; padding-bottom: 6px; vertical-align: top; }
-	#memberGroupsTable .mgPeople tr:last-child td { border-bottom: none; }
-	#memberGroupsTable .mgAddRow { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; }
-	#memberGroupsTable .mgRunOut { opacity: .6; }
-	#memberGroupsTable .mgRules { margin-top: 14px; padding-top: 10px; border-top: 1px solid rgba(128,128,128,.3); }
-	#memberGroupsTable .mgRuleRow { display: flex; align-items: center; gap: 8px; padding: 4px 0; }
-	#memberGroupsTable .mgCondition { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 6px; }
+	#memberGroupsBox .mgPeople td { border-bottom: 1px solid rgba(128,128,128,.3); padding-top: 6px; padding-bottom: 6px; vertical-align: top; }
+	#memberGroupsBox .mgPeople tr:last-child td { border-bottom: none; }
+	#memberGroupsBox .mgAddRow { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; }
+	#memberGroupsPanelBar, #memberGroupsPanelBar .k-item, #memberGroupsPanelBar .k-link, #memberGroupsPanelBar .k-header, #memberGroupsPanelBar .k-content,
+	#memberGroupsPanelBar > .k-item > *, #memberGroupsPanelBar > .k-item > * > * { border: none !important; box-shadow: none !important; background-image: none !important; }
+	#memberGroupsPanelBar .mgPanel { padding: 12px 15px; }
+	#memberGroupsPanelBar .k-form-hint { font-size: inherit; }
+	#memberGroupsPanelBar { margin-top: 10px; }
+	#memberGroupsBox .mgRunOut { opacity: .6; }
+	#memberGroupsBox .mgRules { margin-top: 14px; padding-top: 10px; border-top: 1px solid rgba(128,128,128,.3); }
+	#memberGroupsBox .mgRuleRow { display: flex; align-items: center; gap: 8px; padding: 4px 0; }
+	#memberGroupsBox .mgCondition { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 6px; }
 </style>
 <cfoutput>
-<table id="memberGroupsTable" align="center" class="k-content adminBlocks" width="100%" cellpadding="5" cellspacing="0" border="0" style="table-layout: fixed">
-	<cfif arrayLen(groupsOnly)>
+<div id="memberGroupsBox">
+<table align="center" class="k-content adminBlocks" width="100%" cellpadding="5" cellspacing="0" border="0" style="table-layout: fixed">
+	<cfif groupsFromPost>
 	<tr><td class="#blockClass#">
 		Your new group is picked for the post. Add the people who can read it, then close this window to go back to your post.
-		<a href="javascript:createAdminInterfaceWindow(132);">Show all groups</a>
 	</td></tr>
 	<cfelse>
 	<tr><td class="#blockClass#">
@@ -59,22 +65,14 @@ deleteMemberGroup, addMemberToGroup and removeGroupMembership (EditUser). --->
 	<tr><td class="#blockClass#">There are no groups yet.</td></tr>
 	</cfif>
 
+</table>
+<!--- One line per group, opened with a click, like Blog Options (owner, 2026-12-03). --->
+<ul id="memberGroupsPanelBar">
 	<cfloop array="#groupsList#" index="thisGroup">
 	<cfset thisGroupPeople = application.memberGroups.getGroupMembers(thisGroup.groupId)>
-	<tr class="blockSpacer"><td class="#blockClass#"></td></tr>
-	<cfset blockClass = HtmlUtilsObj.getKendoClass(blockClass)>
-	<tr class="blockSpacer"><td class="border #blockClass#"></td></tr>
-	<tr><td class="#blockClass#">
-		<h4 class="adminBlockHeading" style="display: inline;">#encodeForHtml(thisGroup.name)#</h4>
-		&nbsp;#thisGroup.members# member#thisGroup.members eq 1 ? "" : "s"#
-		<span style="float: right;">
-			<button type="button" class="k-button mgRename" data-group="#thisGroup.groupId#" data-name="#encodeForHtmlAttribute(thisGroup.name)#" data-description="#encodeForHtmlAttribute(thisGroup.description)#">Rename</button>
-			<button type="button" class="k-button mgDelete" title="Delete this group; its members lose what it gave them" data-group="#thisGroup.groupId#" data-name="#encodeForHtmlAttribute(thisGroup.name)#">Delete</button>
-		</span>
-		<cfif len(thisGroup.description)><div class="k-form-hint" style="display: block;">#encodeForHtml(thisGroup.description)#</div></cfif>
-	</td></tr>
-	<tr class="blockSpacer"><td class="border #blockClass#"></td></tr>
-	<tr><td class="#blockClass#">
+	<li data-group="#thisGroup.groupId#"><span class="mgTitle"><b>#encodeForHtml(thisGroup.name)#</b>&nbsp; #thisGroup.members# member#thisGroup.members eq 1 ? "" : "s"#</span>
+	<div class="k-content"><div class="mgPanel">
+		<cfif len(thisGroup.description)><div class="k-form-hint" style="display: block; margin-bottom: 8px;">#encodeForHtml(thisGroup.description)#</div></cfif>
 		<cfif arrayLen(thisGroupPeople)>
 		<table class="mgPeople" width="100%" cellpadding="4" cellspacing="0" border="0">
 			<cfloop array="#thisGroupPeople#" index="thisPerson">
@@ -123,9 +121,14 @@ deleteMemberGroup, addMemberToGroup and removeGroupMembership (EditUser). --->
 				</div>
 			</div>
 		</div>
-	</td></tr>
+		<div class="mgRules">
+			<button type="button" class="k-button mgRename" data-group="#thisGroup.groupId#" data-name="#encodeForHtmlAttribute(thisGroup.name)#" data-description="#encodeForHtmlAttribute(thisGroup.description)#">Rename</button>
+			<button type="button" class="k-button mgDelete" title="Delete this group; its members lose what it gave them" data-group="#thisGroup.groupId#" data-name="#encodeForHtmlAttribute(thisGroup.name)#">Delete</button>
+		</div>
+	</div></div></li>
 	</cfloop>
-</table>
+</ul>
+</div>
 </cfoutput>
 <script>
 	(function () {
@@ -133,25 +136,46 @@ deleteMemberGroup, addMemberToGroup and removeGroupMembership (EditUser). --->
 		var token = "<cfoutput>#csrfToken#</cfoutput>";
 		var win = function () { return $("#memberGroupsWindow").data("kendoWindow"); };
 		var say = function (title, message) { $.when(kendo.ui.ExtAlertDialog.show({ title: title, message: message, icon: "k-ext-warning", width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>" })); };
+		<!--- The groups that are open stay open when the window is read again after a change; a new group opens too. --->
+		$("#memberGroupsPanelBar").kendoPanelBar({ expandMode: "multiple", animation: false });
+		var keepOpen = function (added) {
+			if (!win()) { return; }
+			var open = $("#memberGroupsPanelBar > li").filter(function () { return $(this).hasClass("k-state-active") || $(this).attr("aria-expanded") === "true"; }).map(function () { return Number($(this).attr("data-group")); }).get();
+			if (added) { open.push(Number(added)); }
+			win().element.data("openGroups", { ids: open, added: added, top: win().element.scrollTop() });
+		};
+		(function () {
+			var kept = win() && win().element.data("openGroups");
+			var items = $("#memberGroupsPanelBar > li");
+			var open = kept ? kept.ids : (<cfoutput>#groupsFromPost#</cfoutput> || items.length === 1 ? [Number(items.first().attr("data-group"))] : []);
+			$.each(open, function (i, id) { var li = items.filter("[data-group='" + id + "']"); if (li.length) { $("#memberGroupsPanelBar").data("kendoPanelBar").expand(li, false); } });
+			if (kept) {
+				setTimeout(function () {
+					if (!win()) { return; }
+					win().element.scrollTop(kept.top);
+					if (kept.added) { var li = items.filter("[data-group='" + kept.added + "']")[0]; if (li) { li.scrollIntoView({ block: "nearest" }); } }
+				}, 150);
+			}
+		})();
 		var send = function (method, data) {
 			data.csrfToken = token;
 			return $.ajax({ type: "post", url: proxy + method, data: data, dataType: "json" }).done(function (r) {
-				if (r && r.success) { if (win()) { win().refresh(); } }
+				if (r && r.success) { keepOpen(method === "saveMemberGroup" && !Number(data.groupId) ? r.groupId : 0); if (win()) { win().refresh(); } }
 				else { say("Not saved", (r && r.message) || "That couldn't be saved. Please try again."); }
 			}).fail(function () { say("Not saved", "That couldn't be saved. Please try again."); });
 		};
-		$("#memberGroupsTable .mgMemberPick").kendoDropDownList({ filter: "contains" });
-		$("#memberGroupsTable .mgUntil").kendoDatePicker();
+		$("#memberGroupsBox .mgMemberPick").kendoDropDownList({ filter: "contains" });
+		$("#memberGroupsBox .mgUntil").kendoDatePicker();
 		<!--- Rule conditions (step 4): a copy of the first row for each "+ and", made before Kendo dresses the dropdowns. --->
-		var conditionTemplate = $("#memberGroupsTable .mgCondition").first().clone();
+		var conditionTemplate = $("#memberGroupsBox .mgCondition").first().clone();
 		var dressCondition = function (row) { row.find(".mgDetail, .mgOperator").kendoDropDownList(); };
-		$("#memberGroupsTable .mgCondition").each(function () { dressCondition($(this)); });
-		$("#memberGroupsTable").on("click", ".mgAndCondition", function () {
+		$("#memberGroupsBox .mgCondition").each(function () { dressCondition($(this)); });
+		$("#memberGroupsBox").on("click", ".mgAndCondition", function () {
 			var row = conditionTemplate.clone();
 			$(this).closest(".mgRuleBuilder").find(".mgCondition").last().after(row);
 			dressCondition(row);
 		});
-		$("#memberGroupsTable").on("click", ".mgAddRule", function () {
+		$("#memberGroupsBox").on("click", ".mgAddRule", function () {
 			var conditions = [];
 			$(this).closest(".mgRuleBuilder").find(".mgCondition").each(function () {
 				var row = $(this);
@@ -159,7 +183,7 @@ deleteMemberGroup, addMemberToGroup and removeGroupMembership (EditUser). --->
 			});
 			send("saveGroupRule", { groupId: $(this).data("group"), conditions: JSON.stringify(conditions) });
 		});
-		$("#memberGroupsTable").on("click", ".mgDeleteRule", function () {
+		$("#memberGroupsBox").on("click", ".mgDeleteRule", function () {
 			var b = $(this);
 			$.when(kendo.ui.ExtYesNoDialog.show({ title: "Delete rule?", message: "Delete the rule " + b.data("text") + "? People it alone put in this group come out.", icon: "k-ext-question", width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>" })).done(function (answer) {
 				if (answer.button === "Yes") { send("deleteGroupRule", { ruleId: b.data("rule") }); }
@@ -168,26 +192,26 @@ deleteMemberGroup, addMemberToGroup and removeGroupMembership (EditUser). --->
 		$("#mgAddGroup").on("click", function () {
 			send("saveMemberGroup", { groupId: 0, name: $("#mgNewName").val(), description: $("#mgNewDescription").val() });
 		});
-		$("#memberGroupsTable").on("click", ".mgRename", function () {
+		$("#memberGroupsBox").on("click", ".mgRename", function () {
 			var b = $(this);
 			$.when(kendo.ui.ExtInputDialog.show({ title: "Rename group", message: "New name for " + b.data("name") + ":", required: true, width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>" })).done(function (answer) {
 				if (answer.button === "OK") { send("saveMemberGroup", { groupId: b.data("group"), name: answer.input, description: b.data("description") || "" }); }
 			});
 		});
-		$("#memberGroupsTable").on("click", ".mgDelete", function () {
+		$("#memberGroupsBox").on("click", ".mgDelete", function () {
 			var b = $(this);
 			$.when(kendo.ui.ExtYesNoDialog.show({ title: "Delete group?", message: "Delete " + b.data("name") + "? Its members lose what it gave them. A post or page limited only to it can then be read only by you and the other admin users.", icon: "k-ext-question", width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>" })).done(function (answer) {
 				if (answer.button === "Yes") { send("deleteMemberGroup", { groupId: b.data("group") }); }
 			});
 		});
-		$("#memberGroupsTable").on("click", ".mgAddMember", function () {
+		$("#memberGroupsBox").on("click", ".mgAddMember", function () {
 			var group = $(this).data("group");
 			var memberId = $('.mgMemberPick[data-group="' + group + '"]').val();
 			var until = $('.mgUntil[data-group="' + group + '"]').data("kendoDatePicker").value();
 			if (!memberId) { say("Pick a member", "Pick the member to add first."); return; }
 			send("addMemberToGroup", { groupId: group, memberId: memberId, until: until ? kendo.toString(until, "yyyy-MM-dd") : "" });
 		});
-		$("#memberGroupsTable").on("click", ".mgRemove", function () {
+		$("#memberGroupsBox").on("click", ".mgRemove", function () {
 			var b = $(this);
 			$.when(kendo.ui.ExtYesNoDialog.show({ title: "Remove from group?", message: "Take " + b.data("name") + " out of this group? If they got in another way too, that stays.", icon: "k-ext-question", width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>" })).done(function (answer) {
 				if (answer.button === "Yes") { send("removeGroupMembership", { rowId: b.data("row") }); }
