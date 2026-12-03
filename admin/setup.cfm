@@ -124,13 +124,6 @@ takes the same options and events. --->
 	.fieldRow > label { width: 25%; text-align: right; color: var(--muted); padding-top: 7px; flex: none; }
 	.fieldRow .control { flex: 1; min-width: 0; }
 	.fieldRow input.k-textbox, .fieldRow textarea { width: 100%; }
-	/* An x that empties the box, while you're in it or pointing at it (owner, 2026-12-03). */
-	.clearBox { display: block; position: relative; }
-	.clearBox input.k-textbox { padding-right: 34px; }
-	.clearBox button { display: none; position: absolute; right: 4px; top: 50%; transform: translateY(-50%); width: 28px; height: 28px; padding: 0; border: 0; background: none; color: var(--muted); font-size: 15px; cursor: pointer; }
-	.clearBox:hover button, .clearBox:focus-within button { display: block; }
-	.clearBox input:placeholder-shown + button { display: none; }
-	.clearBox button:hover { color: var(--ink); }
 	.fieldRow textarea { min-height: 96px; font: inherit; padding: 6px 8px; border: 1px solid var(--line); border-radius: 4px; }
 	.hint { font-size: 13px; color: var(--muted); margin-top: 6px; }
 	.saveNote { font-size: 13px; color: #b00020; margin: 8px 0 0; min-height: 1em; }
@@ -403,15 +396,6 @@ takes the same options and events. --->
 
 <script>
 $(function () {
-	// The x in each text box. The style shows it only when the box has something in it, which needs a placeholder to tell.
-	$(".fieldRow input.k-textbox").each(function () {
-		var box = $(this);
-		if (!box.attr("placeholder")) { box.attr("placeholder", " "); }
-		box.wrap('<span class="clearBox"></span>');
-		$('<button type="button" tabindex="-1" title="Clear" aria-label="Clear"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>').insertAfter(box).on("click", function () {
-			box.val("").trigger("input").trigger("change").trigger("focus");
-		});
-	});
 	<cfoutput>
 	var baseUrl = "#jsStringFormat(application.baseUrl)#";
 	var csrfToken = "#csrfToken#";
