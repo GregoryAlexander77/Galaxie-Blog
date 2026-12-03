@@ -38,7 +38,7 @@
 	<cfoutput>
 	<div id="databaseUpdate">
 		<cfif not databaseUpdateStatus.updateNeeded>
-			<p class="k-block k-success-colored">The database is up to date (version #encodeForHTML(databaseUpdateStatus.databaseVersion)#).</p>
+			<p id="databaseUpToDate" class="k-block k-success-colored">The database is up to date (version #encodeForHTML(databaseUpdateStatus.databaseVersion)#).</p>
 		<cfelse>
 			<div id="databaseUpdateIntro">
 			<p class="k-block k-warning-colored"><b>Galaxie Blog needs to finish updating.</b><br/>
@@ -125,15 +125,23 @@
 					if (updatesWindow) { updatesWindow.close(); }
 				});
 				$result.append($("<p>").append($closeButton));
+				checkLatestRelease();
 			}
 		}
 
-		<!--- Get the summary information about the latest release from the update site. --->
-		$("#upgradeDetails").html("<p>Checking to see if there is a newer version of the blog. Please wait.</p>").load("latestVersionCheck.cfm?version=<cfoutput>#fileSystemBlogVersion#</cfoutput>&dbBlogVersion=<cfoutput>#dbBlogVersion#</cfoutput>", function() {
-		});
+		<!--- Only one thing to do at a time (2026-12-03): the latest release isn't checked until the database is updated, and the message that the
+		database is up to date isn't shown when there is a newer release to install. --->
+		function checkLatestRelease() {
+			$("#recentVersionCheck").show();
+			$("#upgradeDetails").html("<p>Checking to see if there is a newer version of the blog. Please wait.</p>").load("latestVersionCheck.cfm?version=<cfoutput>#fileSystemBlogVersion#</cfoutput>&dbBlogVersion=<cfoutput>#dbBlogVersion#</cfoutput>", function() {
+				<!--- The red message says that the files are out of date. --->
+				if ($("#upgradeDetails .k-error-colored").length) { $("#databaseUpToDate").hide(); }
+			});
+		}
+		<cfif not databaseUpdateStatus.updateNeeded>checkLatestRelease();</cfif>
 	</script>
 
-	<table id="recentVersionCheck" class="k-content" width="100%" cellpadding="0" cellspacing="0" border="0">
+	<table id="recentVersionCheck" class="k-content" style="display: none;" width="100%" cellpadding="0" cellspacing="0" border="0">
 	  <tr class="k-alt">
 		<td>
 		  <span id="upgradeDetails" style="display: inline-block; width: 100%"></span>
