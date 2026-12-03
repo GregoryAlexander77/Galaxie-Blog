@@ -5,6 +5,14 @@
 <!--- 0. The tables for outgoing webhooks (2026-11-22, Integrations window). ORM normally makes them when the blog restarts after the upload. --->
 <cfset ensureOrmTables("Webhook,WebhookDelivery,ApiToken,ApiChange,Plugin,PluginSetting")>
 
+<!--- 0b. The home page settings 4.8 added, empty on a blog from before 4.8 until Configure Homepage is used (2026-12-02): the normal home page. --->
+<cfloop list="HomepageShowPages,HomepageShowCollections,HomepageShowBlogPosts" item="homepageColumn">
+	<cfset ormExecuteQuery("UPDATE BlogOption SET #homepageColumn# = :off WHERE #homepageColumn# IS NULL", { off: javacast("boolean", false) })>
+</cfloop>
+<cfloop list="HomepagePageIdList,HomepageCollectionIdList" item="homepageColumn">
+	<cfset ormExecuteQuery("UPDATE BlogOption SET #homepageColumn# = :blank WHERE #homepageColumn# IS NULL", { blank: "" })>
+</cfloop>
+
 <!--- 1. Files the blog added to the old static folders go to assets/ first, so removing the old folders can't lose them. --->
 <cfloop list="js,css,fonts,images,libs" item="folderName">
 	<cfset moveLeftoverFiles("common/#folderName#", "assets/#folderName#")>
