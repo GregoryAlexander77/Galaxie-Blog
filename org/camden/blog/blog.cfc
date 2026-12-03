@@ -4195,25 +4195,39 @@
 				<cfset response[ "developmentSite" ] = true />
 				<cfset getSubscribers = []>
 			<cfelse><!---<cfif len(individualEmailAddress)>--->
-				<!--- Loop through the subscribers --->
+				<!--- Each subscriber on their own (2026-12-02): one address cfmail couldn't take stopped the whole send, so everyone after it
+				got nothing and the post was never marked as mailed. An address that isn't one is skipped; a failure is already in the
+				Email Log (utils.mail), and the rest still get the post. --->
+				<cfset local.sentCount = 0>
+				<cfset local.failedCount = 0>
 				<cfloop from="1" to="#arrayLen(getSubscribers)#" index="i">
+					<cfset local.subscriberEmail = trim(getSubscribers[i]['SubscriberEmail'] ?: '')>
+					<cfif not isValid("email", local.subscriberEmail)>
+						<cfset local.failedCount++>
+						<cfcontinue>
+					</cfif>
+					<cftry>
+						<!--- Render the email --->
+						<cfinvoke component="#RendererObj#" method="renderPostEmailToSubscribers" returnvariable="emailBody">
+							<cfinvokeargument name="postId" value="#arguments.postId#">
+							<cfinvokeargument name="email" value="#local.subscriberEmail#">
+							<!--- Each subscriber's own token (2026-11-19): it was the first subscriber's for everyone, so every unsubscribe link in the email unsubscribed that one person. --->
+							<cfinvokeargument name="token" value="#getSubscribers[i]['SubscriberToken']#">
+						</cfinvoke>
 
-					<!--- Email the subscriber --->
-					<!--- Render the email --->
-					<cfinvoke component="#RendererObj#" method="renderPostEmailToSubscribers" returnvariable="emailBody">
-						<cfinvokeargument name="postId" value="#arguments.postId#">
-						<cfinvokeargument name="email" value="#getSubscribers[i]['SubscriberEmail']#">
-						<!--- Each subscriber's own token (2026-11-19): it was the first subscriber's for everyone, so every unsubscribe link in the email unsubscribed that one person. --->
-						<cfinvokeargument name="token" value="#getSubscribers[i]['SubscriberToken']#">
-					</cfinvoke>
-
-					<!--- Email it --->
-					<cfset utils.mail(
-						to=getSubscribers[i]['SubscriberEmail'],
-						subject="#blogTitle# / #getPost[1]['Title']#",
-						body=emailBody)>
-
+						<!--- Email it --->
+						<cfset utils.mail(
+							to=local.subscriberEmail,
+							subject="#blogTitle# / #getPost[1]['Title']#",
+							body=emailBody)>
+						<cfset local.sentCount++>
+						<cfcatch type="any">
+							<cfset local.failedCount++>
+						</cfcatch>
+					</cftry>
 				</cfloop><!---<cfloop from="1" to="#arrayLen(subscribers)#" index="i">--->
+				<cfset response[ "sentCount" ] = local.sentCount />
+				<cfset response[ "failedCount" ] = local.failedCount />
 			</cfif><!---<cfif len(individualEmailAddress)>--->
 
 			<!--- Indicate that the post was mailed. --->
@@ -4226,7 +4240,7 @@
 			<cfset response[ "sentEmail" ] = true />
 			<!--- Admin notifications (2026-11-16, owner): the post went out to the subscribers (not a copy to one address). --->
 			<cfif not len(arguments.individualEmailAddress) and isProductionSite()>
-				<cfset adminActivity({ "kind": "postEmail", "postTitle": getPost[1]["Title"], "count": arrayLen(getSubscribers) }, true)>
+				<cfset adminActivity({ "kind": "postEmail", "postTitle": getPost[1]["Title"], "count": structKeyExists(local, "sentCount") ? local.sentCount : arrayLen(getSubscribers) }, true)>
 			</cfif>
 				
 		</cfif><!---<cfif arguments.byPassErrors or not error>--->
@@ -9632,6 +9646,12 @@
 			
 		<cfset var token = createUUID()>
 		<cfset var Data = "">
+
+		<!--- Only a real email address is saved (2026-12-02). An empty token means nothing was added. --->
+		<cfset arguments.email = trim(arguments.email)>
+		<cfif not isValid("email", arguments.email)>
+			<cfreturn "">
+		</cfif>
 			
 		<!--- Load the post object if the user is only subscribing to a post. --->
 		<cfif len(arguments.postId)>

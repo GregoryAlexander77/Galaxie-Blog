@@ -603,6 +603,18 @@
 		<cfset response[ "message" ] = "" />
 			
 		<!--- The csrftoken logic will not work here as the user is not always logged in. --->
+
+		<!--- A real email address only (2026-12-02): an address cfmail can't take was saved as a subscriber, and later stopped the
+		new post email for everyone after it. --->
+		<cfset arguments.email = trim(arguments.email)>
+		<cfif not isValid("email", arguments.email)>
+			<cfset response[ "message" ] = "Please check your email address." />
+			<cfif application.serverProduct eq 'Lucee'>
+				<cfreturn response>
+			<cfelse>
+				<cfreturn serializeJSON( response )>
+			</cfif>
+		</cfif>
 		
 		<!--- Build the token.--->
 		<cfinvoke component="#application.blog#" method="addSubscriber" returnVariable="token">
