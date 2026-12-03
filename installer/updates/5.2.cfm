@@ -18,5 +18,5 @@ tables for member groups, passkeys, autosaves, revisions and notifications are m
 so real readers may not be confirmed: say so once, here. Nobody is confirmed for them (bots subscribe too). --->
 <cfset unconfirmedSubscribers = ormExecuteQuery("SELECT count(*) FROM Subscriber WHERE SubscriberVerified = :off OR SubscriberVerified IS NULL", { off: javacast("boolean", false) }, true)>
 <cfif unconfirmedSubscribers gt 0>
-	<cfset addToLog("#unconfirmedSubscribers# of your subscribers haven't confirmed their email address, and new posts are now emailed only to the ones who have. The link in the confirm email didn't work in some older versions, so open People, Subscribers and check Verified for the readers you know are real.")>
+	<cfset addToLog("Subscribers who haven't confirmed their email address: #unconfirmedSubscribers#. New posts are now emailed only to the ones who have. The link in the confirm email didn't work in some older versions, so open People, Subscribers and check Verified for the readers you know are real.")>
 </cfif>
