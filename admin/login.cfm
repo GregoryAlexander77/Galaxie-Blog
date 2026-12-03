@@ -20,6 +20,9 @@ Note: for html5, this doctype needs to be the first line on the page. (ga 10/27/
 <cfset pageName = "Login"><!--- Login --->
 <cfset pageTypeId = 2><!--- Admin --->
 
+<!--- Browsers don't keep a copy of this page (2026-12-02): see admin/index.cfm, which has the same address. --->
+<cfheader name="Cache-Control" value="no-store">
+
 <!---
 Custom page example:
 <cfset pageId = unique number>
