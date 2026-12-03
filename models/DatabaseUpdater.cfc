@@ -663,10 +663,7 @@ component displayname="DatabaseUpdater" output="false" hint="Brings an existing 
 			for (row in rows) {
 				value = invoke(row, "get#propertyName#");
 				if (isNull(value) or not isSimpleValue(value)) { continue; }
-				newValue = value;
-				for (replacement in arguments.replacements) {
-					newValue = replace(newValue, replacement.from, replacement.to, "all");
-				}
+				newValue = replaceOutsideCodeSamples(value, arguments.replacements);
 				if (compare(newValue, value) neq 0) {
 					invoke(row, "set#propertyName#", [newValue]);
 					entitySave(row);
@@ -677,6 +674,36 @@ component displayname="DatabaseUpdater" output="false" hint="Brings an existing 
 				addToLog("Updated the addresses in #changed# #field# value#changed eq 1 ? '' : 's'#.");
 			}
 		}
+
+	}
+
+	private string function replaceOutsideCodeSamples(
+		required string text,
+		required array replacements
+	) output="false" hint="Replaces text, but leaves what is shown in a code sample (a pre block) as the author wrote it (2026-12-02)." {
+
+		var result = "";
+		var position = 1;
+		var sampleStart = 0;
+		var sampleEnd = 0;
+		var part = "";
+		var replacement = "";
+
+		while (position lte len(arguments.text)) {
+			sampleStart = reFindNoCase("<pre[\s>]", arguments.text, position);
+			sampleEnd = sampleStart ? findNoCase("</pre>", arguments.text, sampleStart) : 0;
+			// The text up to the next sample, or all that is left.
+			part = sampleEnd ? mid(arguments.text, position, sampleStart - position + 1) : mid(arguments.text, position, len(arguments.text));
+			for (replacement in arguments.replacements) {
+				part = replace(part, replacement.from, replacement.to, "all");
+			}
+			result &= part;
+			if (not sampleEnd) { break; }
+			// The sample itself. Its first character was added with the part above.
+			result &= mid(arguments.text, sampleStart + 1, sampleEnd - sampleStart - 1);
+			position = sampleEnd;
+		}
+		return result;
 
 	}
 
