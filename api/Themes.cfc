@@ -185,13 +185,16 @@ component displayName="Themes" extends="ApiBase" output="false" hint="Themes, fo
 			fails the save ("Element MODERNTHEMESTYLE is undefined"); a value that isn't sent is left as it is. */
 			if (structKeyExists(arguments, "modernThemeStyle") and isBoolean(arguments.modernThemeStyle) and arguments.modernThemeStyle) {
 				ThemeSettingDbObj.setBreakpoint(0);
-				// Set the content width to 50 if it was not already been changed. The Kendo grid does not send the contentWidth.
-				if (structKeyExists(arguments, "contentWidth") and arguments.contentWidth eq '66') {
+				// Set the content width to 50 if it was not already been changed.
+				if (not isNull(ThemeSettingDbObj.getContentWidth()) and ThemeSettingDbObj.getContentWidth() eq '66') {
 					ThemeSettingDbObj.setContentWidth('50');
 				}
 			// Unchecked: back to the classic themes' breakpoint. It stayed at 0, so the box came back checked (2026-12-02).
 			} else if (structKeyExists(arguments, "modernThemeStyle") and isBoolean(arguments.modernThemeStyle) and not isNull(ThemeSettingDbObj.getBreakpoint()) and ThemeSettingDbObj.getBreakpoint() eq "0") {
 				ThemeSettingDbObj.setBreakpoint(1300);
+				if (not isNull(ThemeSettingDbObj.getContentWidth()) and ThemeSettingDbObj.getContentWidth() eq '50') {
+					ThemeSettingDbObj.setContentWidth('66');
+				}
 			}
 			ThemeDbObj.setSelectedTheme(isSelectedTheme);
 			if (structKeyExists(arguments, "useTheme") and isBoolean(arguments.useTheme)) {

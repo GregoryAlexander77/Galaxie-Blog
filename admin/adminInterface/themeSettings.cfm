@@ -217,8 +217,9 @@
 			<!--- Close the wait window that was launched in the calling function. --->
 
 			kendo.ui.ExtWaitDialog.hide();
-			<!--- Refresh the subscriber grid window --->
-			$("#themeGridWindow").data("kendoWindow").refresh();
+			<!--- Refresh the Themes window, if it's open. This window also opens from Scenes and New Theme, and then it never closed (2026-12-02). --->
+			var themeGridWindow = $("#themeGridWindow").data("kendoWindow");
+			if (themeGridWindow) { themeGridWindow.refresh(); }
 			<!--- Close this window. --->
 			$('#themeSettingsWindow').kendoWindow('destroy');
 		}

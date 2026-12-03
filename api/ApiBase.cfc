@@ -632,6 +632,18 @@ component displayName="ApiBase" output="false" hint="What the api/ components sh
 				} else {
 					ThemeSettingDbObj.setContentWidth(arguments.contentWidth);
 				}
+			// Classic (2026-12-02): nothing was saved here, so a modern theme stayed modern and a classic one kept its old content width.
+			// Coming from modern, it gets the classic themes' breakpoint, and their width unless another one was chosen.
+			} else if (arguments.themeStyle eq 'classic') {
+				local.wasModern = not isNull(ThemeSettingDbObj.getBreakpoint()) and ThemeSettingDbObj.getBreakpoint() eq "0";
+				if (local.wasModern) {
+					ThemeSettingDbObj.setBreakpoint(1300);
+				}
+				if (local.wasModern and arguments.contentWidth eq '50') {
+					ThemeSettingDbObj.setContentWidth('66');
+				} else if (isNumeric(arguments.contentWidth)) {
+					ThemeSettingDbObj.setContentWidth(arguments.contentWidth);
+				}
 			}
 			// Fonts (the arguments are from the UI)
 			ThemeSettingDbObj.setFontRef(FontDbObj);
