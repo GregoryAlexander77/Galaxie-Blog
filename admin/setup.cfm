@@ -124,6 +124,13 @@ takes the same options and events. --->
 	.fieldRow > label { width: 25%; text-align: right; color: var(--muted); padding-top: 7px; flex: none; }
 	.fieldRow .control { flex: 1; min-width: 0; }
 	.fieldRow input.k-textbox, .fieldRow textarea { width: 100%; }
+	/* An x that empties the box, while you're in it or pointing at it (owner, 2026-12-03). */
+	.clearBox { display: block; position: relative; }
+	.clearBox input.k-textbox { padding-right: 34px; }
+	.clearBox button { display: none; position: absolute; right: 4px; top: 50%; transform: translateY(-50%); width: 28px; height: 28px; padding: 0; border: 0; background: none; color: var(--muted); font-size: 15px; cursor: pointer; }
+	.clearBox:hover button, .clearBox:focus-within button { display: block; }
+	.clearBox input:placeholder-shown + button { display: none; }
+	.clearBox button:hover { color: var(--ink); }
 	.fieldRow textarea { min-height: 96px; font: inherit; padding: 6px 8px; border: 1px solid var(--line); border-radius: 4px; }
 	.hint { font-size: 13px; color: var(--muted); margin-top: 6px; }
 	.saveNote { font-size: 13px; color: #b00020; margin: 8px 0 0; min-height: 1em; }
@@ -204,8 +211,8 @@ takes the same options and events. --->
 	.block { padding: 10px 14px; }
 	.block.k-alt { background-color: #f4f5f7; }
 	.block + .block { border-top: 1px solid #c8c8c8; }
-	.block > * + * { border-top: 1px solid #c8c8c8; padding-top: 10px; margin-top: 10px; }
 	.block > * { margin-top: 0; margin-bottom: 0; }
+	.block > * + * { border-top: 1px solid #c8c8c8; padding-top: 10px; margin-top: 10px; }
 	.block .wayPanel > * + * { border-top: 1px solid #c8c8c8; padding-top: 10px; margin-top: 10px; }
 	.block .wayPanel > .fieldRow { margin-bottom: 0; }
 	.block > .fieldRow, .block .wayPanel > .fieldRow { margin-bottom: 0; }
@@ -297,7 +304,7 @@ takes the same options and events. --->
 		<!--- The footer logo (2026-10-21, owner): usually a bigger, fuller picture than the small one in the header. --->
 		<div class="block k-content">
 			<h4>Footer logo</h4>
-			<p class="hint" style="margin-top:0">At the bottom of every page, above your footer links.</p>
+			<p class="hint">At the bottom of every page, above your footer links.</p>
 			<div class="choiceList" id="footerLogoChoices">
 				<label class="choice"><input type="radio" name="footerLogoMode" value="same"><div><strong>Same as the header logo</strong><span>Your header logo, centered in the footer.</span></div></label>
 				<label class="choice"><input type="radio" name="footerLogoMode" value="upload"><div><strong>Upload a footer logo</strong><span>A fuller version: a stacked logo, a badge, or your logo with a tagline.</span></div></label>
@@ -350,12 +357,12 @@ takes the same options and events. --->
 		</div>
 		<div class="block k-content">
 			<h4>Post heroes</h4>
-			<p class="hint" style="margin-top:0">How the hero at the top of each post (its picture, video or scene) shows on the post's own page. Click one to see it on the right.</p>
+			<p class="hint">How the hero at the top of each post (its picture, video or scene) shows on the post's own page. Click one to see it on the right.</p>
 			<div class="heroCards" id="heroCards"></div>
 		</div>
 		<div class="block k-alt">
 			<h4>Footer</h4>
-			<p class="hint" style="margin-top:0" id="footerHint">Your logo and the version line, as on every Galaxie blog. It never shows your email address. It is made when you press Next; change it any time in Themes, Content.</p>
+			<p class="hint" id="footerHint">Your logo and the version line, as on every Galaxie blog. It never shows your email address. It is made when you press Next; change it any time in Themes, Content.</p>
 			<div class="choiceList" id="footerChoices">
 				<label class="choice"><input type="radio" name="footerStyle" value="simple"><div><strong>Simple</strong><span>Your logo and the version line.</span></div></label>
 				<label class="choice"><input type="radio" name="footerStyle" value="blurb"><div><strong>With a short about blurb</strong><span>The first lines of what you wrote about yourself, above the version line.</span></div></label>
@@ -368,7 +375,7 @@ takes the same options and events. --->
 	<div id="stepStarter">
 		<div class="block k-content"><p class="lead">A getting-started post for your home page, so the site doesn't look empty. Visitors see a short welcome; signed in, you also see what's left to set up and what Galaxie can do. It steps aside by itself when you release your first post. Nothing is made until you press Next.</p></div>
 		<div class="block k-alt">
-			<p class="hint" id="starterUpgradedNote" style="display:none;margin-top:0">Your blog already has its posts and pages, so nothing is checked. Check anything you would like to add.</p>
+			<p class="hint" id="starterUpgradedNote" style="display:none">Your blog already has its posts and pages, so nothing is checked. Check anything you would like to add.</p>
 			<div class="choiceList">
 				<label class="choice"><input type="checkbox" id="starterWelcome" checked><div><strong>A getting-started post</strong><span>Your home page until your first post is out. The next step uses it to show the post picture styles.</span></div></label>
 				<!--- The About page and contact form are off in 5.0 (owner, 2026-10-27: to revisit in the next version): unchecked and hidden, so
@@ -396,6 +403,15 @@ takes the same options and events. --->
 
 <script>
 $(function () {
+	// The x in each text box. The style shows it only when the box has something in it, which needs a placeholder to tell.
+	$(".fieldRow input.k-textbox").each(function () {
+		var box = $(this);
+		if (!box.attr("placeholder")) { box.attr("placeholder", " "); }
+		box.wrap('<span class="clearBox"></span>');
+		$('<button type="button" tabindex="-1" title="Clear" aria-label="Clear"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>').insertAfter(box).on("click", function () {
+			box.val("").trigger("input").trigger("change").trigger("focus");
+		});
+	});
 	<cfoutput>
 	var baseUrl = "#jsStringFormat(application.baseUrl)#";
 	var csrfToken = "#csrfToken#";
