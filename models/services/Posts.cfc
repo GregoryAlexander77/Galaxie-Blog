@@ -192,6 +192,10 @@
 		<!--- Error checking --->
 		<!--- Get the post ( getPostByPostId(postId, showPendingPosts, showRemovedPosts) ) --->
 		<cfset getPost = application.blog.posts.getPostByPostId(arguments.postId,true,false)>
+		<!--- A deleted post isn't there, and is never emailed (2026-12-02). --->
+		<cfif not arrayLen(getPost)>
+			<cfreturn false>
+		</cfif>
 
 		<!--- Pages are never emailed to subscribers, only blog posts (2026-10-09) - see sendPostEmailToSubscribers. --->
 		<cfif not postIsBlogPost(arguments.postId)>
