@@ -96,7 +96,7 @@ deleteMemberGroup, addMemberToGroup and removeGroupMembership (EditUser). --->
 			<input class="mgUntil" data-group="#thisGroup.groupId#" style="width: 170px;" placeholder="Until (optional)">
 			<button type="button" class="k-button mgAddMember" title="Add the chosen member to this group" data-group="#thisGroup.groupId#">Add</button>
 		</div>
-		<cfif not arrayLen(groupsAllMembers)><div class="k-form-hint" style="display: block;">You don't have any members yet. People become members the first time they sign in, and then you can add them here.</div></cfif>
+		<cfif not arrayLen(groupsAllMembers)><div class="k-form-hint" style="display: block;">You don't have any members yet. Click Add a member, then type a name or an email address.</div></cfif>
 		<!--- Rules (step 4). --->
 		<cfset thisGroupRules = application.memberGroups.getRules(thisGroup.groupId)>
 		<div class="mgRules">
@@ -129,12 +129,25 @@ deleteMemberGroup, addMemberToGroup and removeGroupMembership (EditUser). --->
 </ul>
 </div>
 </cfoutput>
+<!--- Nobody found: offers to add what was typed as a new member, in this group. --->
+<script id="mgNoMember" type="text/x-kendo-tmpl">
+	# var value = instance.filterInput ? $.trim(instance.filterInput.val()) : ""; #
+	# if (value) { #
+	<div>Member not found. Do you want to add '#: value #' ?</div>
+	<br />
+	<button type="button" class="k-button mgNewMember" data-group="#: instance.element.attr('data-group') #" data-typed="#: value #" title="Add a new member and put them in this group">Add member</button>
+	# } else { #
+	<div>There are no members yet.</div>
+	# } #
+</script>
 <script>
 	(function () {
 		var proxy = "<cfoutput>#application.baseUrl#</cfoutput>/common/cfc/ProxyController.cfc?method=";
 		var token = "<cfoutput>#csrfToken#</cfoutput>";
 		var win = function () { return $("#memberGroupsWindow").data("kendoWindow"); };
-		var say = function (title, message) { $.when(kendo.ui.ExtAlertDialog.show({ title: title, message: message, icon: "k-ext-warning", width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>" })); };
+		<!--- After a message, the focus comes back to this window; otherwise Kendo moves it on the next click, which closes a dropdown as it opens. --->
+		var backHere = function () { setTimeout(function () { if (win()) { win().wrapper[0].focus({ preventScroll: true }); } }, 50); };
+		var say = function (title, message) { $.when(kendo.ui.ExtAlertDialog.show({ title: title, message: message, icon: "k-ext-warning", width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>" })).done(backHere); };
 		<!--- The groups that are open stay open when the window is read again after a change; a new group opens too. --->
 		$("#memberGroupsPanelBar").kendoPanelBar({ expandMode: "multiple", animation: false });
 		var keepOpen = function (added) {
@@ -149,6 +162,7 @@ deleteMemberGroup, addMemberToGroup and removeGroupMembership (EditUser). --->
 			var open = kept ? kept.ids : (<cfoutput>#groupsFromPost#</cfoutput> || items.length === 1 ? [Number(items.first().attr("data-group"))] : []);
 			$.each(open, function (i, id) { var li = items.filter("[data-group='" + id + "']"); if (li.length) { $("#memberGroupsPanelBar").data("kendoPanelBar").expand(li, false); } });
 			if (kept) {
+				backHere();
 				setTimeout(function () {
 					if (!win()) { return; }
 					win().element.scrollTop(kept.top);
@@ -166,7 +180,24 @@ deleteMemberGroup, addMemberToGroup and removeGroupMembership (EditUser). --->
 				else { say("Not saved", (r && r.message) || "That couldn't be saved. Please try again."); }
 			}).fail(function () { say("Not saved", "That couldn't be saved. Please try again."); });
 		};
-		$("#memberGroupsBox .mgMemberPick").kendoDropDownList({ filter: "contains" });
+		$("#memberGroupsBox .mgMemberPick").kendoDropDownList({ filter: "contains", noDataTemplate: $("#mgNoMember").html() });
+		<!--- The list is outside this window, so its button is caught on the page. A new member needs an email address, to sign in with. --->
+		$(document).off("click.mgNewMember").on("click.mgNewMember", ".mgNewMember", function () {
+			var group = $(this).attr("data-group"), typed = $(this).attr("data-typed"), isEmail = /^\S+@\S+\.\S+$/.test(typed);
+			var add = function (email) {
+				var until = $('.mgUntil[data-group="' + group + '"]').data("kendoDatePicker").value();
+				send("addMemberToGroup", { groupId: group, memberId: 0, email: email, name: isEmail ? "" : typed, until: until ? kendo.toString(until, "yyyy-MM-dd") : "" });
+			};
+			var picker = $('select.mgMemberPick[data-group="' + group + '"]').data("kendoDropDownList");
+			picker.close();
+			picker.filterInput.val("");
+			picker._prev = ""; <!--- Or typing the same name again would not search. --->
+			picker.dataSource.filter([]);
+			if (isEmail) { add(typed); return; }
+			$.when(kendo.ui.ExtInputDialog.show({ title: "Add a member", message: "Email address for " + kendo.htmlEncode(typed) + ":", required: true, width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>" })).done(function (answer) {
+				if (answer.button === "OK") { add($.trim(answer.input)); } else { backHere(); }
+			});
+		});
 		$("#memberGroupsBox .mgUntil").kendoDatePicker();
 		<!--- Rule conditions (step 4): a copy of the first row for each "+ and", made before Kendo dresses the dropdowns. --->
 		var conditionTemplate = $("#memberGroupsBox .mgCondition").first().clone();

@@ -776,7 +776,7 @@
                     requiredCss: "k-ext-required"
                 }, options);
 
-                $(document.body).append(kendo.format("<div id='extInputDialog' style='position:relative;'><div style='display:block;margin-left:10px;right-margin:10px;'>{0}</div><div style='display:block;margin-left:10px;margin-right:15px;'><input type='text' class='k-ext-input-dialog-input' style='width:100%;'</input></div></div>", options.message));
+                $(document.body).append(kendo.format("<div id='extInputDialog' style='position:relative;'><div style='display:block;margin-left:10px;right-margin:10px;'>{0}</div><div style='display:block;margin-left:10px;margin-right:15px;'><input type='text' class='k-textbox k-ext-input-dialog-input' style='width:100%;'></div></div>", options.message));
                 dialog = $("#extInputDialog").kendoExtDialog(options).data("kendoExtDialog");
                 $("#extInputDialog").parent().find("div.k-window-titlebar div.k-window-actions").empty();
                 dialog.center().open();

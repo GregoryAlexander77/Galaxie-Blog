@@ -1290,6 +1290,37 @@
 	Admin: the Members window
 ********************************************************************************************************************* --->
 
+<cffunction name="addMember" access="public" returntype="struct" output="false"
+		hint="A member the site owner adds by email (2026-12-03), before they've signed in. Nothing is emailed. Their first sign-in with that address proves it's theirs. Someone who is a member already is found, not added again. { success, memberId, message }">
+	<cfargument name="email" type="string" required="true">
+	<cfargument name="name" type="string" required="false" default="">
+	<cfset var address = lCase(trim(arguments.email))>
+	<cfset var found = []>
+	<cfset var entity = "">
+	<cfif not len(address) or len(address) gt 255 or not isValid("email", address)>
+		<cfreturn { success: false, memberId: 0, message: "That doesn't look like an email address." }>
+	</cfif>
+	<cftransaction>
+		<cfset found = ormExecuteQuery("FROM BlogMember WHERE BlogRef = :blogId AND Email = :email", { blogId = javacast("int", application.BlogDbObj.getBlogId()), email = address })>
+		<cfif arrayLen(found)>
+			<cfset entity = found[1]>
+		<cfelse>
+			<cfset entity = entityNew("BlogMember")>
+			<cfset entity.setBlogRef(javacast("int", application.BlogDbObj.getBlogId()))>
+			<cfset entity.setEmail(address)>
+			<cfset entity.setEmailVerified(false)>
+			<cfset entity.setName(left(trim(reReplace(arguments.name, "[[:cntrl:]]", " ", "all")), 125))>
+			<cfset entity.setPhone("")>
+			<cfset entity.setTimeZone("")>
+			<cfset entity.setStatus("active")>
+			<cfset entity.setCreated(now())>
+			<cfset entitySave(entity)>
+			<cfset ormFlush()>
+		</cfif>
+	</cftransaction>
+	<cfreturn { success: true, memberId: entity.getMemberId(), message: "" }>
+</cffunction>
+
 <cffunction name="getMembersForAdmin" access="public" returntype="array" output="false" hint="Every member, newest first: [{ memberId, email, name, phone, status, created, lastSeen }].">
 	<cfset var rows = ormExecuteQuery("FROM BlogMember WHERE BlogRef = :blogId ORDER BY MemberId DESC", { blogId = javacast("int", application.BlogDbObj.getBlogId()) })>
 	<cfset var members = []>
