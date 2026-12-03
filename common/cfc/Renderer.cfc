@@ -943,6 +943,7 @@
 					<cfinvokeargument name="mediaUrl" value="#mediaUrl#">
 					<cfinvokeargument name="mediaId" value="#mediaId#">
 					<cfinvokeargument name="useFadeClass" value="true">
+					<cfinvokeargument name="eager" value="#arguments.isSinglePostPage#">
 				</cfinvoke>
 				<cfset local.heroKind = "image">
 				<!--- Hero text over the picture (5.0, the Hero text window), on the post's own page only: on the cards and in the
@@ -1021,7 +1022,7 @@
 		<!--- The post's own animation can't play here (phones, and the blog roll listings): its cover picture stands in when it has one,
 		the same picture the cards use, instead of the no-picture fallback (11-03, owner). --->
 		<cfif not len(enclosureHtml) and len(getPost[arguments.currentRow]["HeroAnimationEffect"]) and len(getPost[arguments.currentRow]["HeroCoverImageUrl"] ?: "")>
-			<cfset enclosureHtml = this.renderEnclosureImage(mediaUrl = getPost[arguments.currentRow]["HeroCoverImageUrl"], mediaId = "", useFadeClass = true)>
+			<cfset enclosureHtml = this.renderEnclosureImage(mediaUrl = getPost[arguments.currentRow]["HeroCoverImageUrl"], mediaId = "", useFadeClass = true, eager = arguments.isSinglePostPage)>
 			<cfif arguments.isSinglePostPage and len(getPost[arguments.currentRow]["HeroOverlayText"] ?: "")>
 				<cfset enclosureHtml = '<div style="position:relative;">' & enclosureHtml & getHeroTextHtml(text = getPost[arguments.currentRow]["HeroOverlayText"],
 					subText = getPost[arguments.currentRow]["HeroOverlaySubText"] ?: "", color = getPost[arguments.currentRow]["HeroOverlayTextColor"] ?: "",
@@ -1098,6 +1099,7 @@
 					<cfinvokeargument name="mediaUrl" value="#heroFallback.content#">
 					<cfinvokeargument name="mediaId" value="">
 					<cfinvokeargument name="useFadeClass" value="true">
+					<cfinvokeargument name="eager" value="#arguments.isSinglePostPage#">
 				</cfinvoke>
 			</cfif>
 		</cfif>
@@ -1330,13 +1332,21 @@
 		<cfargument name="mediaUrl" type="string" required="yes">
 		<cfargument name="mediaId" type="string" default="" required="no">
 		<cfargument name="useFadeClass" type="boolean" required="no" default="false" hint="The front blog page uses a fade class to fade the images in when the image is in the viewport. This should not be used if you're trying to use the image in the tinymce editor.">
+		<cfargument name="eager" type="boolean" required="no" default="false" hint="The picture at the top of the post's own page: loaded right away, first, with its size, instead of after the page has loaded.">
 			
 		<cfparam name="mediaHtmlStr" default="">
+		<cfset var size = {}>
 		
 		<!--- Now that we have the proper path, build the HTML string --->
 		<cfif len(arguments.mediaUrl)>
+			<!--- The top of the post's own page (2026-11-24, Lighthouse): the lazy loader only starts once the whole page has loaded, so this
+			picture, the largest thing on the page, showed last and pushed the text down when it came. Now the browser fetches it first,
+			and its width and height keep its space while it loads. --->
+			<cfif arguments.eager>
+				<cfset size = getLocalImageSize(arguments.mediaUrl)>
+				<cfset mediaHtmlStr = "<div class=""entryImage""><img data-type=""image"" data-id=""#arguments.mediaId#"" src=""#arguments.mediaUrl#""" & (len(size.width) ? " width=""#size.width#"" height=""#size.height#""" : "") & " fetchpriority=""high"" alt=""""></div>">
 			<!--- Wrap the image with the entryImage class. I am also lazy loading this now and constraining the image with .css. Note: I am decoding the image URL as it won't work with the lazy loading approach if it is encoded. --->
-			<cfif useFadeClass>
+			<cfelseif useFadeClass>
 				<cfset mediaHtmlStr = "<div class=""entryImage""><img class=""fade"" data-type=""image"" data-id=""#arguments.mediaId#"" data-src=""#arguments.mediaUrl#"" alt=""""></div>">
 			<cfelse>
 				<cfset mediaHtmlStr = "<div class=""entryImage""><img data-type=""image"" data-id=""#arguments.mediaId#"" src=""#arguments.mediaUrl#"" alt=""""></div>">
@@ -1349,6 +1359,99 @@
 		<cfreturn mediaHtmlStr>
 				
 	</cffunction>
+
+	<cfscript>
+	/**
+	 * @hint A picture's width and height, read from the start of its file: { width, height }, both "" when it isn't one of the blog's
+	 * own files or isn't a JPEG, PNG, GIF or WebP. Kept in the application scope, so each file is read once.
+	 */
+	public struct function getLocalImageSize(required string imageUrl) output="false" {
+		var result = { width: "", height: "" };
+		var path = trim(arguments.imageUrl);
+		var file = "";
+		var handle = "";
+		var bytes = "";
+		var buf = "";
+		var count = 0;
+		var i = 0;
+		var marker = 0;
+		var chunk = "";
+		if (not structKeyExists(application, "galaxieImageSizes") or structCount(application.galaxieImageSizes) gt 5000) {
+			application.galaxieImageSizes = {};
+		}
+		// This blog's own address in front: only the path is wanted.
+		path = reReplaceNoCase(path, "^https?://" & replace(cgi.server_name, ".", "\.", "all") & "(:[0-9]+)?", "");
+		path = listFirst(path, "?##");
+		if (left(path, 1) neq "/" or find("..", path) or not listFindNoCase("jpg,jpeg,png,gif,webp", listLast(path, "."))) {
+			return result;
+		}
+		if (structKeyExists(application.galaxieImageSizes, path)) {
+			return duplicate(application.galaxieImageSizes[path]);
+		}
+		try {
+			file = expandPath(path);
+			if (fileExists(file)) {
+				// The size is near the start: 256 KB is enough, even for a JPEG with a large camera header.
+				handle = fileOpen(file, "readBinary");
+				try {
+					bytes = fileRead(handle, 262144);
+				} finally {
+					fileClose(handle);
+				}
+				buf = createObject("java", "java.nio.ByteBuffer").wrap(bytes);
+				count = buf.limit();
+				if (count gt 24 and byteAt(buf, 0) eq 137 and byteAt(buf, 1) eq 80 and byteAt(buf, 2) eq 78 and byteAt(buf, 3) eq 71) {
+					// PNG
+					result.width = byteAt(buf, 16) * 16777216 + byteAt(buf, 17) * 65536 + byteAt(buf, 18) * 256 + byteAt(buf, 19);
+					result.height = byteAt(buf, 20) * 16777216 + byteAt(buf, 21) * 65536 + byteAt(buf, 22) * 256 + byteAt(buf, 23);
+				} else if (count gt 10 and byteAt(buf, 0) eq 71 and byteAt(buf, 1) eq 73 and byteAt(buf, 2) eq 70) {
+					// GIF
+					result.width = byteAt(buf, 6) + byteAt(buf, 7) * 256;
+					result.height = byteAt(buf, 8) + byteAt(buf, 9) * 256;
+				} else if (count gt 30 and byteAt(buf, 0) eq 82 and byteAt(buf, 1) eq 73 and byteAt(buf, 8) eq 87 and byteAt(buf, 9) eq 69) {
+					// WebP: RIFF....WEBP, then a VP8, VP8L or VP8X chunk.
+					chunk = chr(byteAt(buf, 12)) & chr(byteAt(buf, 13)) & chr(byteAt(buf, 14)) & chr(byteAt(buf, 15));
+					if (chunk eq "VP8 ") {
+						result.width = bitAnd(byteAt(buf, 26) + byteAt(buf, 27) * 256, 16383);
+						result.height = bitAnd(byteAt(buf, 28) + byteAt(buf, 29) * 256, 16383);
+					} else if (chunk eq "VP8L") {
+						result.width = 1 + bitAnd(byteAt(buf, 22), 63) * 256 + byteAt(buf, 21);
+						result.height = 1 + bitAnd(byteAt(buf, 24), 15) * 1024 + byteAt(buf, 23) * 4 + int(bitAnd(byteAt(buf, 22), 192) / 64);
+					} else if (chunk eq "VP8X") {
+						result.width = 1 + byteAt(buf, 24) + byteAt(buf, 25) * 256 + byteAt(buf, 26) * 65536;
+						result.height = 1 + byteAt(buf, 27) + byteAt(buf, 28) * 256 + byteAt(buf, 29) * 65536;
+					}
+				} else if (count gt 4 and byteAt(buf, 0) eq 255 and byteAt(buf, 1) eq 216) {
+					// JPEG: walk the markers to the frame header (C0 to CF, but not C4, C8 or CC).
+					i = 2;
+					while (i + 9 lt count) {
+						if (byteAt(buf, i) neq 255) {
+							break;
+						}
+						marker = byteAt(buf, i + 1);
+						if (marker gte 192 and marker lte 207 and marker neq 196 and marker neq 200 and marker neq 204) {
+							result.height = byteAt(buf, i + 5) * 256 + byteAt(buf, i + 6);
+							result.width = byteAt(buf, i + 7) * 256 + byteAt(buf, i + 8);
+							break;
+						}
+						i = i + 2 + byteAt(buf, i + 2) * 256 + byteAt(buf, i + 3);
+					}
+				}
+				if (not (isNumeric(result.width) and isNumeric(result.height) and result.width gt 0 and result.height gt 0)) {
+					result = { width: "", height: "" };
+				}
+			}
+		} catch (any readError) {
+			result = { width: "", height: "" };
+		}
+		application.galaxieImageSizes[path] = duplicate(result);
+		return result;
+	}
+
+	private numeric function byteAt(required any buf, required numeric index) output="false" {
+		return bitAnd(arguments.buf.get(javaCast("int", arguments.index)), 255);
+	}
+	</cfscript>
 
 	<cffunction name="renderHeroEditorFallback" access="public" output="false" returntype="string"
 			hint="The Hero editor's preview for a post with no picture, video, carousel or map: the hero (renderHeroEditorFallbackHero), with the cover beside it when the post has one (11-05, owner: after adding a cover only the animation showed), or the cover alone when there is no other hero.">
