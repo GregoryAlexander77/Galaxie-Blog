@@ -2539,13 +2539,16 @@
 			fails the save ("Element MODERNTHEMESTYLE is undefined"); a value that isn't sent is left as it is. --->
 			<cfif structKeyExists(arguments, "modernThemeStyle") and isBoolean(arguments.modernThemeStyle) and arguments.modernThemeStyle>
 				<cfset ThemeSettingDbObj.setBreakpoint(0)>
-				<!--- Set the content width to 50 if it was not already been changed. The Kendo grid does not send the contentWidth. --->
-				<cfif structKeyExists(arguments, "contentWidth") and arguments.contentWidth eq '66'>
+				<!--- Set the content width to 50 if it was not already been changed. --->
+				<cfif not isNull(ThemeSettingDbObj.getContentWidth()) and ThemeSettingDbObj.getContentWidth() eq '66'>
 					<cfset ThemeSettingDbObj.setContentWidth('50')>
 				</cfif>
 			<!--- Unchecked: back to the classic themes' breakpoint. It stayed at 0, so the box came back checked (2026-12-02). --->
 			<cfelseif structKeyExists(arguments, "modernThemeStyle") and isBoolean(arguments.modernThemeStyle) and not isNull(ThemeSettingDbObj.getBreakpoint()) and ThemeSettingDbObj.getBreakpoint() eq "0">
 				<cfset ThemeSettingDbObj.setBreakpoint(1300)>
+				<cfif not isNull(ThemeSettingDbObj.getContentWidth()) and ThemeSettingDbObj.getContentWidth() eq '50'>
+					<cfset ThemeSettingDbObj.setContentWidth('66')>
+				</cfif>
 			</cfif>
 			<cfset ThemeDbObj.setSelectedTheme(isSelectedTheme)>
 			<cfif structKeyExists(arguments, "useTheme") and isBoolean(arguments.useTheme)>
@@ -2862,6 +2865,18 @@
 				<cfif arguments.contentWidth eq '66'>
 					<cfset ThemeSettingDbObj.setContentWidth('50')>	
 				<cfelse>
+					<cfset ThemeSettingDbObj.setContentWidth(arguments.contentWidth)>
+				</cfif>
+			<!--- Classic (2026-12-02): nothing was saved here, so a modern theme stayed modern and a classic one kept its old content width.
+			Coming from modern, it gets the classic themes' breakpoint, and their width unless another one was chosen. --->
+			<cfelseif arguments.themeStyle eq 'classic'>
+				<cfset local.wasModern = not isNull(ThemeSettingDbObj.getBreakpoint()) and ThemeSettingDbObj.getBreakpoint() eq "0">
+				<cfif local.wasModern>
+					<cfset ThemeSettingDbObj.setBreakpoint(1300)>
+				</cfif>
+				<cfif local.wasModern and arguments.contentWidth eq '50'>
+					<cfset ThemeSettingDbObj.setContentWidth('66')>
+				<cfelseif isNumeric(arguments.contentWidth)>
 					<cfset ThemeSettingDbObj.setContentWidth(arguments.contentWidth)>
 				</cfif>
 			</cfif>
