@@ -210,6 +210,7 @@ takes the same options and events. --->
 	.block .wayPanel > .fieldRow { margin-bottom: 0; }
 	.block > .fieldRow, .block .wayPanel > .fieldRow { margin-bottom: 0; }
 	.block h4 { margin: 2px 0; font-size: 15px; }
+	.block p:not([class]) { font-size: 14px; line-height: 1.45; }
 	.block .summary li:last-child { border-bottom: 0; }
 	@media (max-width: 900px) {
 		.shell { flex-direction: column; height: auto; }
