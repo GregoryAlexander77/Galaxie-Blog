@@ -20,6 +20,10 @@ Note: for html5, this doctype needs to be the first line on the page. (ga 10/27/
 <cfset pageName = "Admin"><!--- Admin --->
 <cfset pageTypeId = 2><!--- Admin --->
 
+<!--- Browsers don't keep a copy of this page (2026-12-02): Chrome on an iPhone reopened a saved one after an update, with the old editor's
+addresses in it, and Edit Post showed no editor. --->
+<cfheader name="Cache-Control" value="no-store">
+
 <!---
 Custom page example:
 <cfset pageId = unique number>
