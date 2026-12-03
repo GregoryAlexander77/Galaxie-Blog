@@ -41,8 +41,7 @@ deleteMemberGroup, addMemberToGroup and removeGroupMembership (EditUser). --->
 	<cfelse>
 	<tr><td class="#blockClass#">
 		Groups allow you to restrict posts and pages to certain members. When you create or edit a post, set <b>Who can read this</b> to <b>Members in some groups</b>, then pick the groups.
-		Add members to a group here, or give the group rules: a member whose sign-in matches a rule is put in at once, and taken out when they no longer match.
-		A member is in a group while any of the ways they got in is current; a blocked member can't read anything until you unblock them.
+		Click a group below to add members to it. You can also give a group rules, which add and remove members for you.
 	</td></tr>
 	<tr class="blockSpacer"><td class="#blockClass#"></td></tr>
 	<cfset blockClass = HtmlUtilsObj.getKendoClass(blockClass)>
