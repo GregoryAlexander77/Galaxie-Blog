@@ -5,9 +5,9 @@
 <!--- 0. The tables for outgoing webhooks (2026-11-22, Integrations window). ORM normally makes them when the blog restarts after the upload. --->
 <cfset ensureOrmTables("Webhook,WebhookDelivery,ApiToken,ApiChange,Plugin,PluginSetting")>
 
-<!--- 0b. The home page settings 4.8 added, empty on a blog from before 4.8 until Configure Homepage is used (2026-12-02): the normal home page. --->
+<!--- 0b. The home page settings 4.8 added, empty on a blog from before 4.8 until Configure Homepage is used (2026-12-02): the latest posts, as on a new blog. --->
 <cfloop list="HomepageShowPages,HomepageShowCollections,HomepageShowBlogPosts" item="homepageColumn">
-	<cfset ormExecuteQuery("UPDATE BlogOption SET #homepageColumn# = :off WHERE #homepageColumn# IS NULL", { off: javacast("boolean", false) })>
+	<cfset ormExecuteQuery("UPDATE BlogOption SET #homepageColumn# = :homepageDefault WHERE #homepageColumn# IS NULL", { homepageDefault: javacast("boolean", homepageColumn eq "HomepageShowBlogPosts") })>
 </cfloop>
 <cfloop list="HomepagePageIdList,HomepageCollectionIdList" item="homepageColumn">
 	<cfset ormExecuteQuery("UPDATE BlogOption SET #homepageColumn# = :blank WHERE #homepageColumn# IS NULL", { blank: "" })>

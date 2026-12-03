@@ -627,7 +627,7 @@
 
 	<cffunction name="getHomepageSettings" access="public" returnType="struct" output="false"
 			hint="For Configure Homepage: the current additive section toggles/lists, plus a plain-language description of what's live right now.">
-		<!--- A blog from before 4.8 has nothing saved here until Configure Homepage is used (2026-12-02): that is the normal home page, not an error. --->
+		<!--- A blog from before 4.8 has nothing saved here until Configure Homepage is used (2026-12-02): that is the latest posts, as on a new blog. --->
 		<cfset var showPages = application.BlogOptionDbObj.getHomepageShowPages()>
 		<cfif isNull(showPages)><cfset showPages = false></cfif>
 		<cfset var pageIdList = application.BlogOptionDbObj.getHomepagePageIdList()>
@@ -637,7 +637,7 @@
 		<cfset var collectionIdList = application.BlogOptionDbObj.getHomepageCollectionIdList()>
 		<cfif isNull(collectionIdList)><cfset collectionIdList = ""></cfif>
 		<cfset var showBlogPosts = application.BlogOptionDbObj.getHomepageShowBlogPosts()>
-		<cfif isNull(showBlogPosts)><cfset showBlogPosts = false></cfif>
+		<cfif isNull(showBlogPosts)><cfset showBlogPosts = true></cfif>
 		<cfset var post = "">
 		<cfset var pc = "">
 		<cfset var previewAbout = []>
