@@ -40,7 +40,7 @@ deleteMemberGroup, addMemberToGroup and removeGroupMembership (EditUser). --->
 	</td></tr>
 	<cfelse>
 	<tr><td class="#blockClass#">
-		Groups decide who can read a post or page limited to them: in Edit Post, set <b>Who can read this</b> to <b>Members in some groups</b>.
+		Groups allow you to restrict posts and pages to certain members. When you create or edit a post, set <b>Who can read this</b> to <b>Members in some groups</b>, then pick the groups.
 		Add members to a group here, or give the group rules: a member whose sign-in matches a rule is put in at once, and taken out when they no longer match.
 		A member is in a group while any of the ways they got in is current; a blocked member can't read anything until you unblock them.
 	</td></tr>
