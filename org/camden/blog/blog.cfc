@@ -17,9 +17,9 @@
 	//******************************************************************************************--->
 		
 	<!--- Current blog version (This is hardcoded, for now...) --->
-	<cfset version = "5.07" />
-	<cfset versionName = "5.07 (Sea Dog)" />
-	<cfset versionDate =  "November 8th 2026">
+	<cfset version = "5.2" />
+	<cfset versionName = "5.2 (Watch Dog)" />
+	<cfset versionDate =  "December 3rd 2026">
 
 	<!--- Require version 9 or higher as we are using ORM --->
 	<cfset majorVersion = listFirst(server.coldfusion.productversion)>
@@ -7137,11 +7137,17 @@
 
 	<cffunction name="getHomepageSettings" access="public" returnType="struct" output="false"
 			hint="For Configure Homepage: the current additive section toggles/lists, plus a plain-language description of what's live right now.">
+		<!--- A blog from before 4.8 has nothing saved here until Configure Homepage is used (2026-12-02): that is the latest posts, as on a new blog. --->
 		<cfset var showPages = application.BlogOptionDbObj.getHomepageShowPages()>
+		<cfif isNull(showPages)><cfset showPages = false></cfif>
 		<cfset var pageIdList = application.BlogOptionDbObj.getHomepagePageIdList()>
+		<cfif isNull(pageIdList)><cfset pageIdList = ""></cfif>
 		<cfset var showCollections = application.BlogOptionDbObj.getHomepageShowCollections()>
+		<cfif isNull(showCollections)><cfset showCollections = false></cfif>
 		<cfset var collectionIdList = application.BlogOptionDbObj.getHomepageCollectionIdList()>
+		<cfif isNull(collectionIdList)><cfset collectionIdList = ""></cfif>
 		<cfset var showBlogPosts = application.BlogOptionDbObj.getHomepageShowBlogPosts()>
+		<cfif isNull(showBlogPosts)><cfset showBlogPosts = true></cfif>
 		<cfset var post = "">
 		<cfset var pc = "">
 		<cfset var previewAbout = []>

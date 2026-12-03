@@ -80,6 +80,24 @@ Be sure to write down your chosen user name and password. You will need to retai
 7. Once installed, you should see your new blog with a 'No Entries' message on the front page. You will not see any blog posts until you make them using the administrative site; see below.
 8. Check the blog's email address. The Site Wizard's first screen fills it in with your own email; if you skipped it, open Blog Settings and fill in the Blog Email Address. The blog sends no email until it is filled in (member sign-in links, comment notices, subscriber email and error summaries). If you leave the Mail Server empty, the blog uses the mail server set in the ColdFusion or Lucee administrator.
     
+## What's new in 5.2, the Watch Dog Edition
+
+A major update. Update as usual (see [UPGRADING.md](UPGRADING.md)). **If you email new posts to subscribers, read the note about confirmed subscribers there.**
+
+- **Members-only posts and pages.** Choose who can read each post or page: everyone, signed-in members, or the member groups you pick. Groups can be filled by hand, by rules, or by a booking, an event sign-up or a purchase. Parts of a page can be shown only to some people, and a whole blog can be an intranet.
+- **More ways for members to sign in.** An emailed link, Google, Microsoft, GitHub, a passkey, or another OpenID Connect service such as Okta or Keycloak. Set them up in **Sign-in Options**.
+- **A safer administrative site.** Two-step sign-in with an authenticator app or a passkey, recovery codes, and Windows sign-in for company networks (IIS with Active Directory).
+- **Autosave and revision history.** Edit Post keeps a copy as you type, so a crash or a closed browser doesn't lose your work. Every save is kept too: compare two copies and restore an older one. A deleted post can be brought back for 30 days.
+- **Backup, Import and Export.** Put a whole blog's content in one zip file, and import it into another Galaxie blog, on any database. You can also import from WordPress, Wix, BlogCFC, or any RSS or Atom feed.
+- **Notifications** in the administrative site for comments, subscribers, bookings, sign-ups, orders, form messages and errors, and for members when someone replies to them. Each administrator chooses which ones to get.
+- **Writing.** Tabs and callouts (Info, Tip, Warning, Important) in posts, simpler Create and Edit Post windows, and hover tips in the administrative site.
+- **Comments.** A thumbs up or down under each comment, and members' own pictures.
+- **Post cards.** The author's picture, name and date sit at the bottom, and the whole card opens the post.
+- **Search engines.** IndexNow tells Bing and others when a post or page changes. A development site stays out of feeds and sitemaps, and doesn't email your readers.
+- **Faster pages.** A post's top picture loads first, pages don't jump while their styles load, and Galaxie in Docker compresses and caches its files.
+- **A ready-made Petition form,** and an option to let only signed-in people send a form.
+- **Fixes and security improvements.** The grids in the administrative site save and keep their rows filled in, the Confirm Subscription link works, new post emails don't stop at one bad address, and many more. We recommend that everyone updates.
+
 ## What's new in 5.07, the Sea Dog Edition: now with Docker
 
 A big update, with several planned updates combined into one. There are no 5.03 to 5.06. Update as usual (see [UPGRADING.md](UPGRADING.md)).

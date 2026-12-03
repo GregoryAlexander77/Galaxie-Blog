@@ -49,7 +49,7 @@ Galaxie started from Raymond Camden's BlogCFC in 2018 and has grown a lot since.
 
 - Tables are Hibernate ORM entities in `common/cfc/db/galaxieDb/`.
 - If you add or change an entity, also change the date at the end of `this.name` in `Application.cfc` (`_yyyymmdd`, no dashes) to today's date, so that running blogs start a fresh application with the new mapping.
-- If an update needs data changes, add them to the version's script in `installer/updates/` (for example `5.07.cfm`). An update script must be safe to run twice, and a failure in it should be logged, not stop the update.
+- If an update needs data changes, add them to the version's script in `installer/updates/` (for example `5.2.cfm`). An update script must be safe to run twice, and a failure in it should be logged, not stop the update.
 
 **The admin site and themes**
 
