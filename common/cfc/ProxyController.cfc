@@ -8702,6 +8702,8 @@
 		logos, backgrounds, profile pictures, theme images, etc - none of which pass this argument), in which case
 		the site default is used. Only meaningful for jpg/webp - see the mime-type check below. --->
 		<cfargument name="quality" default="" required="false">
+		<!--- The WebP copy the browser made of the picture (2026-12-03, common/js/galaxiePictures.js). It comes in with the other files below. --->
+		<cfargument name="webpCopy" default="" required="false">
 
 		<!--- Make sure that output is turned on when debugging --->
 		<cfset debug = false>
@@ -8838,8 +8840,19 @@
 			<!---  A4 If there are no errors, create thumbnails for enclosures, get image data, move the image to the desired destination and return the image path info --->
 			<cfif not error>
 					
+				<!--- The browser's WebP copies (2026-12-03) aren't pictures of their own: set them aside, by the name of the picture they belong to. --->
+				<cfset local.webpCopies = {}>
+				<cfset local.uploadedPictures = []>
+				<cfloop array="#UploadObj#" item="local.upload">
+					<cfif findNoCase("--galaxie-copy.webp", local.upload.serverFile)>
+						<cfset local.webpCopies[lCase(replaceNoCase(local.upload.serverFile, "--galaxie-copy.webp", ""))] = local.upload.serverDirectory & "/" & local.upload.serverFile>
+					<cfelse>
+						<cfset arrayAppend(local.uploadedPictures, local.upload)>
+					</cfif>
+				</cfloop>
+
 				<!--- There can be one or more images. Loop through the image array provided by cffile --->
-				<cfloop array="#UploadObj#" item="image">
+				<cfloop array="#local.uploadedPictures#" item="image">
 
 					<!--- Reject an oversized image now, before it ever reaches thumbnail/social-crop generation or
 					its permanent destination - delete the temp copy and report the error the same way an actual
@@ -8875,6 +8888,13 @@
 					<cfelse>
 						<cfset imageExists = false>
 					</cfif>
+					<!--- The name of the file the page shows: the uploaded picture, or its WebP copy (set after the share pictures are made). --->
+					<cfset local.shownFile = image.serverFile>
+					<cfset local.shownSize = image.fileSize>
+					<cfset local.pictureBaseName = reReplace(image.serverFile, "\.[^.]+$", "")>
+					<cfset local.webpCopy = structKeyExists(local.webpCopies, lCase(local.pictureBaseName)) ? local.webpCopies[lCase(local.pictureBaseName)] : "">
+					<!--- A WebP with this name that belongs to another picture (photo.png, and now a new photo.jpg) is never replaced. --->
+					<cfset local.webpTaken = fileExists(destination & "/" & local.pictureBaseName & ".webp") and not fileExists(destination & "/" & image.serverFile)>
 					
 					<!--- Create our thumbnail image (for presentation in the administrative interface). The thumbnails are created for enclosures (posts), carousels, and fancybox when creating a gallery (createThumbnail(source, fileName). We do not want to create thumbnails of smaller images, such as our Logos, user profile images, etc --->
 					<cfif mediaProcessType eq 'enclosure' or mediaProcessType eq 'carousel' or mediaProcessType eq 'gallery' or mediaProcessType eq 'pageCollectionHero'>
@@ -9097,6 +9117,27 @@
 						</cftry>
 					</cfif><!---<cfif arguments.mediaProcessType eq 'enclosure'>--->
 							
+					<!--- A6 The page shows the WebP copy (2026-12-03). The uploaded picture stays next to it: the share pictures, the card and the
+					thumbnail were made from it, and emails use those. --->
+					<cfif len(local.webpCopy)>
+						<cfif local.webpTaken>
+							<cftry><cfset fileDelete(local.webpCopy)><cfcatch type="any"></cfcatch></cftry>
+						<cfelse>
+							<cftry>
+								<cffile action="move" source="#local.webpCopy#" destination="#destination#/#local.pictureBaseName#.webp" mode="644" nameconflict="overwrite">
+								<cfset local.shownFile = local.pictureBaseName & ".webp">
+								<cfset local.shownSize = getFileInfo(destination & "/" & local.shownFile).size>
+								<cfset imageUrl = reReplace(imageUrl, "[^/]+$", "") & local.shownFile>
+								<cfset mimeType = "image/webp">
+								<cfcatch type="any"><!--- Keep the uploaded picture. ---></cfcatch>
+							</cftry>
+						</cfif>
+					</cfif>
+					<!--- A picture uploaded again under the same name can have a new size (Renderer.cfc getLocalImageSize remembers them). --->
+					<cfif structKeyExists(application, "galaxieImageSizes")>
+						<cfset structDelete(application.galaxieImageSizes, imageUrl)>
+					</cfif>
+
 					<!--- B Save images to the database --->
 					<!--- There are three separate logical branches here: 1) update the theme setting, 2) update the video cover with an image in the database, and 3) to insert or update a media record. --->
 					
@@ -9164,7 +9205,7 @@
 									<cfif len(arguments.pageCollectionId)>
 										<cfinvokeargument name="pageCollectionId" value="#arguments.pageCollectionId#" />
 									</cfif>
-									<cfinvokeargument name="mediaPath" value="#destination & "\" & image.serverFile#" />
+									<cfinvokeargument name="mediaPath" value="#destination & "\" & local.shownFile#" />
 
 									<cfinvokeargument name="mediaUrl" value="#imageUrl#" />
 									<cfinvokeargument name="MediaThumbnailUrl" value="#imageThumbnailUrl#" />
@@ -9178,7 +9219,7 @@
 									</cfif>
 									<cfinvokeargument name="mediaHeight" value="#imageInfo.height#" />
 									<cfinvokeargument name="mediaWidth" value="#imageInfo.width#" />
-									<cfinvokeargument name="mediaSize" value="#image.filesize#" />
+									<cfinvokeargument name="mediaSize" value="#local.shownSize#" />
 									<cfinvokeargument name="facebookOptimized" value="#facebookOptimized#" />
 									<cfinvokeargument name="twitterOptimized" value="#twitterOptimized#" />
 									<cfinvokeargument name="googleOptimized" value="#googleOptimized#" />
@@ -9195,7 +9236,7 @@
 									<cfif len(arguments.pageCollectionId)>
 										<cfinvokeargument name="pageCollectionId" value="#arguments.pageCollectionId#" />
 									</cfif>
-									<cfinvokeargument name="mediaPath" value="#destination & "\" & image.serverFile#" />
+									<cfinvokeargument name="mediaPath" value="#destination & "\" & local.shownFile#" />
 									<cfinvokeargument name="mediaUrl" value="#imageUrl#" />
 									<cfinvokeargument name="MediaThumbnailUrl" value="#imageThumbnailUrl#" />
 									<cfinvokeargument name="mediaTitle" value="#arguments.mediaTitle#" />
@@ -9208,7 +9249,7 @@
 									</cfif>
 									<cfinvokeargument name="mediaHeight" value="#imageInfo.height#" />
 									<cfinvokeargument name="mediaWidth" value="#imageInfo.width#" />
-									<cfinvokeargument name="mediaSize" value="#image.filesize#" />
+									<cfinvokeargument name="mediaSize" value="#local.shownSize#" />
 									<cfinvokeargument name="facebookOptimized" value="#facebookOptimized#" />
 									<cfinvokeargument name="twitterOptimized" value="#twitterOptimized#" />
 									<cfinvokeargument name="googleOptimized" value="#googleOptimized#" />

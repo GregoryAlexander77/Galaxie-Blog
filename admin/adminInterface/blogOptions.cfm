@@ -985,7 +985,7 @@
 		  </tr>
 		  <tr>
 			<td colspan="2" class="<cfoutput>#thisContentClass#</cfoutput>">
-				<p>Sets the site-wide defaults for image and video uploads. The image quality slider pre-fills the same slider shown on each upload - admins can still nudge it per image, but this is where it starts. It only affects JPG/WebP; PNG/GIF uploads ignore it since those formats don't have a lossy quality dial. The video size limit rejects an enclosure video upload outright once it crosses this size, before it ever reaches the site's videos folder.</p>
+				<p>Sets the site-wide defaults for image and video uploads. The image quality slider pre-fills the same slider shown on each upload - admins can still nudge it per image, but this is where it starts. Pictures in posts are made smaller as you upload them, and your readers get a small WebP copy. GIFs, and pictures uploaded at 100%, stay as they are. The video size limit rejects an enclosure video upload outright once it crosses this size, before it ever reaches the site's videos folder.</p>
 			</td>
 		  </tr>
 		  <!-- Border -->

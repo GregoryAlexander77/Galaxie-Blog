@@ -94,6 +94,7 @@ A major update. Update as usual (see [UPGRADING.md](UPGRADING.md)). **If you ema
 - **Comments.** A thumbs up or down under each comment, and members' own pictures.
 - **Post cards.** The author's picture, name and date sit at the bottom, and the whole card opens the post.
 - **Search engines.** IndexNow tells Bing and others when a post or page changes. A development site stays out of feeds and sitemaps, and doesn't email your readers.
+- **Smaller pictures.** Pictures are made smaller in your browser as you upload them, and your readers get a small WebP copy. It works on every server, also on ColdFusion 2023 and older, which can't make WebP. Share pictures and emails still use a JPG or PNG.
 - **Faster pages.** A post's top picture loads first, pages don't jump while their styles load, and Galaxie in Docker compresses and caches its files.
 - **A ready-made Petition form,** and an option to let only signed-in people send a form.
 - **Fixes and security improvements.** The grids in the administrative site save and keep their rows filled in, the Confirm Subscription link works, new post emails don't stop at one bad address, and many more. We recommend that everyone updates.

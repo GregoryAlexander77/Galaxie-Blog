@@ -1680,7 +1680,10 @@
 
 			formData = new FormData();
 			<!--- The file is the editor field --->
-			formData.append('file', blobInfo.blob(), blobInfo.filename());
+			<!--- A pasted picture is always called mceclip0.png, so it replaced the one pasted before it, even in another post (2026-12-03). --->
+			var pictureName = blobInfo.filename().replace(/^(mceclip|blobid|imagetools)(\d+)/, "picture-" + Date.now().toString(36) + "-$2");
+			var uploadSlider = $("#imageQualitySlider").data("kendoSlider");
+			var picture = galaxiePictures.fill(formData, blobInfo.blob(), pictureName, "<cfoutput>#imageHandlerUrl#</cfoutput>", uploadSlider ? uploadSlider.value() : 0);
 			<!--- The enclosure editor's quality slider (imageQualitySlider) isn't present on every screen this
 			handler serves, so check before reading it - uploadImage() falls back to Blog Options' own default
 			quality when this isn't sent at all. Restored 2026-09-27: this dropped out when the Uppy pipeline
@@ -1689,7 +1692,8 @@
 				formData.append('quality', $("#imageQualitySlider").data("kendoSlider").value());
 			}
 
-			xhr.send(formData);
+			<!--- The smaller picture is made first (galaxiePictures.js, 2026-12-03). --->
+			picture.then(function () { xhr.send(formData); }, function (e) { failure(e.message); });
 		}//function imageUploadHandler(blobInfo, success, failure) {
 		
 		<!--- Displays the editors. Used for debugging --->

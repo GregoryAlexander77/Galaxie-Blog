@@ -75,10 +75,10 @@ this is just what lets the button disable itself instead of waiting on a server 
 				$("#heroImagePoolStatus").text("Uploading...");
 
 				var formData = new FormData();
-				formData.append("file", file);
-
+				var poolUrl = '<cfoutput>#application.baseUrl#</cfoutput>/common/cfc/ProxyController.cfc?method=uploadImage&mediaProcessType=post&csrfToken=<cfoutput>#csrfToken#</cfoutput>';
+				galaxiePictures.fill(formData, file, file.name, poolUrl).then(function () {
 				$.ajax({
-					url: '<cfoutput>#application.baseUrl#</cfoutput>/common/cfc/ProxyController.cfc?method=uploadImage&mediaProcessType=post&csrfToken=<cfoutput>#csrfToken#</cfoutput>',
+					url: poolUrl,
 					type: 'POST',
 					data: formData,
 					processData: false,
@@ -110,6 +110,7 @@ this is just what lets the button disable itself instead of waiting on a server 
 						$("#heroImagePoolStatus").text("Upload failed.");
 					}
 				});
+				}, function (e) { $("#heroImagePoolStatus").text(e.message); });
 			} catch (err) {
 				$("#heroImagePoolStatus").text("Error: " + err.message);
 			}

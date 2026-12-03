@@ -54,25 +54,13 @@
 			var previewImage = null;
 
 			var currentMediaUrl = $("#currentMediaUrl").val();
-			<!--- A .webp current enclosure only ever gets here via the Swap-in-WebP tool (pre-CF2025/Lucee-without-
-			webp servers only - see application.imageEngineSupportsWebP). Re-encoding it as a JPEG estimate would be
-			the wrong question entirely: there's no JPEG-quality decision left to make on an already-converted file,
-			and running it through canvas.toBlob would silently misreport its real size. Report the actual saved
-			file's real size directly instead (a HEAD request's Content-Length - no need to even download the image
-			bytes), independent of the quality slider, which doesn't apply here at all. --->
-			<!--- Same dynamic engine/version naming as the webp-swap section's own message further down (app-scope
-			vars, safe to read anywhere regardless of this early script block's own position - unlike mediaType/
-			mediaUrl, these aren't set partway through this template's own execution). --->
-			var webpEngineDescriptionJs = "<cfoutput>#(application.serverProduct eq "Lucee") ? "This version of Lucee" : "ColdFusion " & application.cfVersion#</cfoutput>";
+			<!--- A WebP picture is already small (galaxiePictures.js makes them at upload), so its real size is shown instead of an estimate. --->
 			if (currentMediaUrl && /\.webp(\?|$)/i.test(currentMediaUrl)) {
 				fetch(currentMediaUrl, { method: "HEAD" }).then(function(resp) {
 					var len = resp.headers.get("Content-Length");
 					var sizeText = len ? (Math.round(parseInt(len, 10) / 1024)).toLocaleString() + " KB" : "an unknown size (couldn't be read)";
 					$("#imageQualityPreviewResult").text(
-						"Your current image is already WebP - " + sizeText + ". The quality slider above does not apply to it - " +
-						webpEngineDescriptionJs + " can't create WebP images, so that quality was already decided outside this tool " +
-						"when the file was converted. To get a smaller WebP file, resize or re-compress it in your own image editor " +
-						"first, then use \"Swap in WebP Version\" again to replace it."
+						"Your current picture is already a small WebP file, " + sizeText + ". To change its quality, upload the picture again."
 					);
 				}).catch(function() {
 					$("#imageQualityPreviewResult").text("Could not read the current WebP file's size.");
@@ -349,7 +337,7 @@
 		var enclosureUppy = Uppy.Core({
 			restrictions: {
 				maxNumberOfFiles: 1,
-				allowedFileTypes: <cfif application.imageEngineSupportsWebP>['image/*']<cfelse>['.jpg', '.jpeg', '.png', '.gif', '.bmp']</cfif><!--- No WebP where this server can't read it (2026-10-16) --->
+				allowedFileTypes: <cfif application.imageEngineSupportsWebP>['image/*']<cfelse>['.jpg', '.jpeg', '.png', '.gif', '.bmp', '.webp']</cfif><!--- The browser makes a WebP a JPG first where this server can't read it (galaxiePictures.js) --->
 			}
 		})
 
@@ -379,7 +367,7 @@
 			galaxieBlogErrors.log: "Function uploadImage does not support type as an argument") - metaFields (the
 			v1 option name; v3+ renamed this to allowedMetaFields) whitelists only the one meta field this upload
 			actually adds. --->
-			metaFields: ['quality'],
+			metaFields: ['quality', 'webpCopy'],
 			endpoint: '<cfoutput>#imageHandlerUrl#</cfoutput>'
 		});
 
@@ -394,6 +382,11 @@
 		});
 
 		var enclosureUppyResponse = null;
+		<!--- Smaller pictures (2026-12-03): made in the browser, just before the upload. --->
+		galaxiePictures.useWith(enclosureUppy, '<cfoutput>#imageHandlerUrl#</cfoutput>', function () {
+			var slider = $("#imageQualitySlider").data("kendoSlider");
+			return slider ? slider.value() : 0;
+		});
 
 		enclosureUppy.on('upload-success', function(file, response) {
 			if (response.body.errorMessage) {
@@ -919,7 +912,7 @@
 	  completely alone, since cfimage can't touch the new file to regenerate them from it anyway. Only shown for an
 	  actual image enclosure, and only on a server where this is actually needed - a server that can already write
 	  WebP itself has no use for this, the normal upload already produces one alongside the original. --->
-	  <cfif not application.imageEngineSupportsWebP and mediaType eq 'Image' and len(mediaUrl)>
+	  <cfif not application.imageEngineSupportsWebP and mediaType eq 'Image' and len(mediaUrl) and not reFindNoCase("\.webp$", mediaUrl)><!--- New pictures get their WebP by themselves since 2026-12-03 --->
 		  <!--- Named engine/version rather than a generic "this server", since knowing exactly why matters more
 		  here than in most messages in this window - an admin reading this may not know their own CF version, and
 		  "this server can't" reads like a mystery limitation rather than a known, named one. Dynamic rather than a

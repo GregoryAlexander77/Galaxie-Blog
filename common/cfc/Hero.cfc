@@ -213,8 +213,15 @@
 	<cfset var webPath = "">
 	<cfif not len(fileName) or not findNoCase("/enclosures/", arguments.pictureUrl)><cfreturn {}></cfif>
 	<cfset subFolder = reReplaceNoCase(reReplaceNoCase(arguments.pictureUrl, "^.*?/enclosures/", ""), "[^/]+$", "")>
-	<cfif not reFindNoCase("\.webp$", fileName)><cfset arrayAppend(candidates, fileName)></cfif>
+	<!--- A WebP picture's crops were made from the picture it was uploaded with (2026-12-03): a JPG works everywhere, so it comes first. --->
+	<cfif reFindNoCase("\.webp$", fileName)>
+		<cfset arrayAppend(candidates, reReplaceNoCase(fileName, "\.webp$", ".jpg"))>
+		<cfset arrayAppend(candidates, reReplaceNoCase(fileName, "\.webp$", ".jpeg"))>
+	<cfelse>
+		<cfset arrayAppend(candidates, fileName)>
+	</cfif>
 	<cfset arrayAppend(candidates, reReplaceNoCase(fileName, "\.[^.]+$", "") & ".webp")>
+	<cfif reFindNoCase("\.webp$", fileName)><cfset arrayAppend(candidates, reReplaceNoCase(fileName, "\.webp$", ".png"))></cfif>
 	<cfloop array="#candidates#" index="name">
 		<cfset webPath = application.baseUrl & "/enclosures/" & arguments.folder & "/" & subFolder & name>
 		<cfif fileExists(expandPath(webPath))>

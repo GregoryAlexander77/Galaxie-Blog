@@ -424,6 +424,9 @@ commentFormatting.cfm does the same for TinyMCE's plugins, skins and icons. --->
 <!-- Uppy Css (only used when logged on) -->
 <cfinclude template="#application.baseUrl#/common/libs/uppy/uppyCss.cfm">
 <script type="#scriptTypeString#" src="#application.baseUrl#/common/libs/uppy/uppy.min.js"></script>
+<!-- Makes pictures smaller before they are uploaded -->
+<script src="#application.baseUrl#/common/js/galaxiePictures.js?v=#encodeForUrl(application.tinyMceVersion)#"></script>
+<script>galaxiePictures.init({ readsWebp: #(application.imageEngineSupportsWebP ? "true" : "false")#, servesWebp: #(application.serverSupportsWebP ? "true" : "false")#, quality: #val(application.BlogOptionDbObj.getDefaultImageQuality())# });</script>
 <!-- Load codemirror (only used when logged on) -->
 <link rel="stylesheet" href="#application.baseUrl#/common/libs/codemirror5/lib/codemirror.css">
 <link rel="stylesheet" href="#application.baseUrl#/common/libs/codemirror5/addon/hint/show-hint.css">

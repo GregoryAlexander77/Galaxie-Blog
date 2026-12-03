@@ -412,7 +412,7 @@
 			var uppyInstance = Uppy.Core({
 				restrictions: {
 					maxNumberOfFiles: 1,
-					allowedFileTypes: <cfif application.imageEngineSupportsWebP>['image/*']<cfelse>['.jpg', '.jpeg', '.png', '.gif', '.bmp']</cfif><!--- No WebP where this server can't read it (2026-10-16) --->
+					allowedFileTypes: <cfif application.imageEngineSupportsWebP>['image/*']<cfelse>['.jpg', '.jpeg', '.png', '.gif', '.bmp'].concat(galaxiePictures.wants(config.endpoint) ? ['.webp'] : [])</cfif><!--- Where this server can't read WebP, the browser makes it a JPG first (galaxiePictures.js), for a post's pictures only --->
 				}
 			})
 
@@ -437,58 +437,51 @@
 				bundle: false,
 				// This is Uppy 1.x, and uploadImage() is a remote CFC method that rejects the whole request if an
 				// unrecognized form field shows up - keep this whitelist in sync with whatever setMeta() calls below.
-				metaFields: ['quality'],
+				metaFields: ['quality', 'webpCopy'],
 				endpoint: config.endpoint
 			});
 
 			var uppyResponse = null;
+			// Smaller pictures (2026-12-03): made in the browser, just before the upload.
+			var uploadQuality = function () {
+				var slider = config.qualitySliderSelector ? $(config.qualitySliderSelector).data("kendoSlider") : null;
+				return slider ? slider.value() : 0;
+			};
+			galaxiePictures.useWith(uppyInstance, config.endpoint, uploadQuality);
 
-			<!--- The size estimate (11-05, owner): the picked picture, after any crop, run through the browser's own JPEG encoder at
-			the slider's quality, again as the slider moves. An estimate: the server makes the real file. PNG and GIF are saved as they
-			are, so they get their size and a note instead. --->
+			<!--- The size estimate (11-05, owner): the picked picture, after any crop, made smaller the same way as for the upload
+			(galaxiePictures.js), again as the slider moves. --->
 			if (config.qualitySliderSelector && config.qualityEstimateSelector) {
 				var estimateFile = null;
-				var estimateImage = null;
+				var estimateName = "";
 				var estimateTimer = null;
+				var estimateRun = 0;
 				var estimateSay = function (text) { $(config.qualityEstimateSelector).text(text); };
 				var estimateKb = function (bytes) { return Math.max(1, Math.round(bytes / 1024)).toLocaleString() + " KB"; };
 				var runEstimate = function () {
-					var slider = $(config.qualitySliderSelector).data("kendoSlider");
-					if (!estimateFile || !estimateImage || !slider) { return; }
-					var quality = slider.value();
-					try {
-						var canvas = document.createElement("canvas");
-						canvas.width = estimateImage.naturalWidth;
-						canvas.height = estimateImage.naturalHeight;
-						canvas.getContext("2d").drawImage(estimateImage, 0, 0);
-						canvas.toBlob(function (blob) {
-							if (!blob) { estimateSay("Could not estimate the size of this picture."); return; }
-							estimateSay("This picture is " + estimateKb(estimateFile.size) + ". At " + Math.round(quality * 100) + "% it will be about " + estimateKb(blob.size) + ".");
-						}, "image/jpeg", quality);
-					} catch (err) {
-						estimateSay("Could not estimate the size of this picture.");
-					}
+					if (!estimateFile) { return; }
+					var run = ++estimateRun, file = estimateFile;
+					var asIs = function () { if (run === estimateRun) { estimateSay("This picture is " + estimateKb(file.size) + ". It will be saved as it is."); } };
+					if (!galaxiePictures.wants(config.endpoint)) { asIs(); return; }
+					galaxiePictures.prepare(file, { quality: uploadQuality(), name: estimateName, webp: galaxiePictures.copies(config.endpoint) }).then(function (made) {
+						if (run !== estimateRun) { return; }
+						var small = made.webp || made.file;
+						if (small === file) { asIs(); return; }
+						estimateSay("This picture is " + estimateKb(file.size) + ". Your readers will get " + estimateKb(small.size) + ".");
+					}, function () { if (run === estimateRun) { estimateSay("This picture can't be read."); } });
 				};
 				var loadEstimate = function (file) {
 					if (!file || !file.data) { return; }
 					estimateFile = file.data;
-					estimateImage = null;
-					if (/^image\/(png|gif)$/i.test(file.type || "")) {
-						estimateSay("This picture is " + estimateKb(estimateFile.size) + ". PNG and GIF pictures are saved as they are, so the quality does not change them.");
-						return;
-					}
+					estimateName = file.name;
 					estimateSay("Working out the size...");
-					var img = new Image();
-					var url = URL.createObjectURL(estimateFile);
-					img.onload = function () { URL.revokeObjectURL(url); estimateImage = img; runEstimate(); };
-					img.onerror = function () { URL.revokeObjectURL(url); estimateSay("This picture is " + estimateKb(estimateFile.size) + "."); };
-					img.src = url;
+					runEstimate();
 				};
 				uppyInstance.on('file-added', loadEstimate);
 				<!--- After a crop or rotate in Uppy's image editor, the file is the edited one. --->
 				uppyInstance.on('file-editor:complete', loadEstimate);
 				uppyInstance.on('file-removed', function () {
-					estimateFile = null; estimateImage = null;
+					estimateFile = null; estimateRun++;
 					estimateSay("Pick a picture to see about how big it will be.");
 				});
 				var estimateSlider = $(config.qualitySliderSelector).data("kendoSlider");

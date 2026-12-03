@@ -247,7 +247,7 @@
 		<cfset var baseName = reReplaceNoCase(fileName, "\.[^.]+$", "")>
 		<cfset var candidate = "">
 		<cfif not len(fileName) or not reFindNoCase("\.(jpe?g|png|webp|gif)$", fileName)><cfreturn arguments.imageUrl></cfif>
-		<cfloop list="#baseName#.webp,#fileName#,#baseName#.jpg" index="candidate">
+		<cfloop list="#baseName#.webp,#fileName#,#baseName#.jpg,#baseName#.png" index="candidate">
 			<cfif fileExists(expandPath(application.baseUrl & "/enclosures/cards/" & candidate))>
 				<cfreturn application.baseUrl & "/enclosures/cards/" & candidate>
 			</cfif>
