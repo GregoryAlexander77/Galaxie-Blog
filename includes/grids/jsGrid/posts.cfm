@@ -301,7 +301,7 @@ New Errors in June 2025: CF update 14 tightened down strict argument matching an
 					width: (pageWidth*(<cfif session.isMobile>40<cfelse>21</cfif>/100)),
 					itemTemplate: function(value, item) {
 					  // A lock when only members can read it (2026-11-20).
-					  var lock = item.ReadAccess ? ' <i class="fas fa-lock galaxieGridLock" title="' + (item.ReadAccess === 'members' ? 'Only signed-in members can read this' : 'Only members in some groups can read this') + '"></i><span class="galaxieGridDot" aria-hidden="true" style="display: inline-block; width: 8px; height: 8px; border-radius: 50%; background-color: #f0a020; margin-left: 4px; vertical-align: middle;"></span>' : '';
+					  var lock = item.ReadAccess ? ' <i class="fas fa-lock galaxieGridLock" title="' + (item.ReadAccess === 'members' ? 'Only signed-in members can read this' : 'Only members in some groups can read this') + '"></i>' : '';
 					  return '<a href="javascript:createAdminInterfaceWindow(6, ' + item.PostId + ');">' + value + '</a>' + lock;
 					}
 				},
