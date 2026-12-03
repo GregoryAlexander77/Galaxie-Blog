@@ -106,7 +106,7 @@ deleteMemberGroup, addMemberToGroup and removeGroupMembership (EditUser). --->
 				<div class="mgRuleRow"><span style="flex: 1 1 auto;">#encodeForHtml(thisRule.text)#</span><button type="button" class="k-button mgDeleteRule" title="Delete this rule; people only it put in come out" data-rule="#thisRule.ruleId#" data-text="#encodeForHtmlAttribute(thisRule.text)#">Delete</button></div>
 				</cfloop>
 			<cfelse>
-				<div class="k-form-hint" style="display: block;">No rules yet, so only the members you add above are in this group.</div>
+				<div class="k-form-hint" style="display: block;">Only members added above are in this group.</div>
 			</cfif>
 			<div class="mgRuleBuilder" data-group="#thisGroup.groupId#">
 				<div class="mgCondition">
