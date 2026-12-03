@@ -66,6 +66,8 @@
 							csrfToken: "<cfoutput>#csrfToken#</cfoutput>",
 							fontId: options.FontId,
 							fontWeight: options.FontWeight,
+							fontType: options.FontType,
+							fileName: options.FileName,
 							italic: options.Italic,
 							webSafeFont: options.WebSafeFont,
 							useFont: options.UseFont

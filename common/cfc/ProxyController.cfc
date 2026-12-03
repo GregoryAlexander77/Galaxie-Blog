@@ -1628,6 +1628,8 @@
 		<cfargument name="subscriberToken" type="string" required="no">
 		<cfargument name="subscriberVerified" type="boolean" required="no">
 		<cfargument name="subscribeAll" type="boolean" required="no">
+		<!--- Sent by the jsGrid, not used. Adobe ColdFusion refuses an argument that isn't declared (2026-12-02). --->
+		<cfargument name="date" required="no" default="">
 			
 		<cfparam name="error" type="boolean" default="false">
 		<cfparam name="errorMessage" type="string" default="">
@@ -2492,6 +2494,8 @@
 		<cfargument name="modernThemeStyle" type="string" required="no">
 		<cfargument name="useTheme" type="string" required="no">
 		<cfargument name="selectedTheme" type="string" required="no">
+		<!--- Sent by the jsGrid. Adobe ColdFusion refuses an argument that isn't declared (2026-12-02). --->
+		<cfargument name="contentWidth" type="string" required="no">
 			
 		<!--- Verify the csrftoken. --->
 		<cfif (not isdefined("arguments.csrfToken")) or (not verifyCsrfToken(arguments.csrfToken))>
@@ -2539,6 +2543,9 @@
 				<cfif structKeyExists(arguments, "contentWidth") and arguments.contentWidth eq '66'>
 					<cfset ThemeSettingDbObj.setContentWidth('50')>
 				</cfif>
+			<!--- Unchecked: back to the classic themes' breakpoint. It stayed at 0, so the box came back checked (2026-12-02). --->
+			<cfelseif structKeyExists(arguments, "modernThemeStyle") and isBoolean(arguments.modernThemeStyle) and not isNull(ThemeSettingDbObj.getBreakpoint()) and ThemeSettingDbObj.getBreakpoint() eq "0">
+				<cfset ThemeSettingDbObj.setBreakpoint(1300)>
 			</cfif>
 			<cfset ThemeDbObj.setSelectedTheme(isSelectedTheme)>
 			<cfif structKeyExists(arguments, "useTheme") and isBoolean(arguments.useTheme)>
@@ -3639,11 +3646,11 @@
 			hint="Updates the font via the jsGrid.">
 		<cfargument name="csrfToken" required="yes" default="" hint="Pass in the csrfToken">
 		<cfargument name="fontId" type="numeric" required="no">
-		<cfargument name="fontWeight" type="string" required="no">
-		<cfargument name="fontType" type="string" required="no">
+		<cfargument name="fontWeight" type="string" required="no" default="">
+		<cfargument name="fontType" type="string" required="no" default="">
 		<cfargument name="italic" type="boolean" required="no">
 		<cfargument name="webSafeFont" type="boolean" required="no">
-		<cfargument name="fileName" type="string" required="no">
+		<cfargument name="fileName" type="string" required="no" default="">
 		<cfargument name="useFont" type="boolean" required="no">
 			
 		<cfparam name="error" type="boolean" default="false">
@@ -3848,6 +3855,7 @@
 		<cfargument name="models" type="string" required="no" default="" hint="This argument is bound to the model of the kendo grid. The models is a json string that is sent to this function via ajax whenever a change has been made to the grid. Query kendo grid model or look at the comments in this function for clarification.">
 		<cfargument name="emailSubscriber" required="no" default="true" hint="Determines whether to email the subscribers">
 			
+		<cfset local.releasedPostIds = []>
 		<cfset response[ "promptToEmailSubscriber" ] = false />
 			
 		<!--- Verify the csrftoken. --->
@@ -3901,27 +3909,32 @@
 				<cfset PostDbObj.setReleased( "#released#" )>
 				<!--- Save it --->
 				<cfset EntitySave(PostDbObj)>
+				<cfset response[ "postId" ] = postId />
+				<cfif released>
+					<cfset arrayAppend(local.releasedPostIds, postId)>
+				</cfif>
 
 			</cfloop>
-					
-			<!--- Send email if the post was just released. --->
-			<cfif arguments.released and arguments.emailSubscriber>
+
+		</cftransaction>
+
+		<!--- Send email if a post was just released. This read arguments.released and arguments.postId, which this function doesn't have, so
+		every save from the Posts and Pages grids failed and was undone (2026-12-02). --->
+		<cfif arguments.emailSubscriber>
+			<cfloop array="#local.releasedPostIds#" index="local.releasedPostId">
 				<!--- Determine if this is eligible for emailing. --->
-				<cfset promptToEmailToSubscribers = application.blog.promptToEmailToSubscribers(postId=arguments.postId)>
+				<cfset promptToEmailToSubscribers = application.blog.promptToEmailToSubscribers(postId=local.releasedPostId)>
 				<cfif promptToEmailToSubscribers and application.blog.getReleasedPostEmailMode() eq "auto">
 					<!--- Blog Options, Subscriber Email is set to send automatically (2026-10-12): email it now instead of asking. --->
-					<cfset application.blog.sendPostEmailToSubscribers(postId=arguments.postId)>
+					<cfset application.blog.sendPostEmailToSubscribers(postId=local.releasedPostId)>
 					<cfset response[ "emailSent" ] = true />
 				<cfelseif promptToEmailToSubscribers>
 					<!--- Send a response indicating that the client should raise a yes/no dialog and ask if the subscribers should be emeiled. --->
 					<cfset response[ "promptToEmailSubscriber" ] = true />
+					<cfset response[ "postId" ] = local.releasedPostId />
 				</cfif>
-			</cfif><!---<cfif arguments.released and arguments.emailSubscriber>--->
-
-		</cftransaction>
-					
-		<!--- Send back the postId --->	
-		<cfset response[ "postId" ] = arguments.postId />
+			</cfloop>
+		</cfif>
 					
 		<!--- Lucee serializes JSON twice when using it with AJAX. To prevent this, we need to send a serializeData false argument. Only use this when using AJAX with Lucee. --->
 		<cfif application.serverProduct eq 'Lucee'>
@@ -7375,6 +7388,8 @@
 	<cffunction name="updateUserViaJsGrid" access="remote" returnformat="json" output="false" 
 			hint="Updates the user via the jsGrid.">
 		<cfargument name="csrfToken" required="yes" default="" hint="Pass in the csrfToken">
+		<!--- Sent by the jsGrid, not used. Adobe ColdFusion refuses an argument that isn't declared (2026-12-02). --->
+		<cfargument name="userName" required="no" default="">
 		<cfargument name="userId" type="numeric" required="yes">
 		<cfargument name="firstName" type="string" required="yes">
 		<cfargument name="lastName" type="string" required="yes">
