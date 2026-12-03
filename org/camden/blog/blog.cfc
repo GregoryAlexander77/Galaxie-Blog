@@ -9686,6 +9686,8 @@
 			<cftransaction>
 				<!--- Load the entity --->
 				<cfset SubscriberDbObj = entityLoadByPK("Subscriber", isSubscribedToAll[1]["SubscriberId"])>
+				<!--- Their own token (2026-12-02): a new one was returned but never saved, so the confirm link in a second email didn't work. --->
+				<cfif len(SubscriberDbObj.getSubscriberToken() ?: "")><cfset token = SubscriberDbObj.getSubscriberToken()></cfif>
 				<cfif len(arguments.anonymousUserId) and isDefined("AnonymousUserDbObj")>
 					<cfset SubscriberDbObj.setAnonymousUserRef(AnonymousUserDbObj)>							   
 				</cfif>
@@ -9714,6 +9716,8 @@
 				<cftransaction>
 					<!--- Load the entity --->
 					<cfset SubscriberDbObj = entityLoadByPK("Subscriber", isSubscribedToPost[1]["SubscriberId"])>
+					<!--- Their own token (2026-12-02): a new one was returned but never saved, so the confirm link in a second email didn't work. --->
+					<cfif len(SubscriberDbObj.getSubscriberToken() ?: "")><cfset token = SubscriberDbObj.getSubscriberToken()></cfif>
 					<cfif len(arguments.anonymousUserId) and isDefined("AnonymousUserDbObj")>
 						<cfset SubscriberDbObj.setAnonymousUserRef(AnonymousUserDbObj)>							   
 					</cfif>
