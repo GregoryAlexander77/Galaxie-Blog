@@ -8,6 +8,9 @@ or groups:,1,4,). galaxieReadAccess() in the script below gives the value to sen
 <cfset raGroupIds = structKeyExists(application, "memberGroups") ? application.memberGroups.groupIdsFromAccess(raValue) : "">
 <cfset raChoice = len(raGroupIds) ? "groups" : (len(raValue) ? "members" : "")>
 <cfset raCanAdd = structKeyExists(application, "memberGroups") and structKeyExists(session, "capabilityList") and listFindNoCase(session.capabilityList, "EditUser")>
+<!--- How many members each group has, so picking an empty one can open Member Groups (owner, 2026-12-03). --->
+<cfset raCounts = {}>
+<cfloop array="#raGroups#" index="raGroup"><cfset raCounts["g" & raGroup.groupId] = val(raGroup.members)></cfloop>
 <cfset raWidth = raSmall ? "95%" : "66%">
 </cfsilent>
 <cfsavecontent variable="raLabel"><cfoutput><cfif raMode eq "create"><h4 class="adminBlockHeading"><label for="#raId#">Who can read this:</label></h4><cfelse><label for="#raId#">Who can read this:</label></cfif></cfoutput></cfsavecontent>
@@ -53,12 +56,18 @@ or groups:,1,4,). galaxieReadAccess() in the script below gives the value to sen
 	  </tr>
 	</cfif>
 	<script>
+		window.galaxieGroupCounts = #serializeJSON(raCounts)#;
 		$(function () {
 			$("###raId#").kendoDropDownList({ change: function () {
 				$("###raId#GroupsRow").toggle(this.value() === "groups");
 				$("###raId#Hint").toggle(this.value() !== "");
 			} });
-			$("###raId#Groups").kendoMultiSelect({ autoClose: false, filter: "contains", noDataTemplate: $("###raId#NoGroup").html() });
+			$("###raId#Groups").kendoMultiSelect({ autoClose: false, filter: "contains", noDataTemplate: $("###raId#NoGroup").html()<cfif raCanAdd>, select: function (e) {
+				// Nobody is in this group, so nobody could read the post: open Member Groups on it.
+				var picker = this, id = e.dataItem && e.dataItem.value;
+				if (!id || Number(window.galaxieGroupCounts["g" + id]) > 0) { return; }
+				setTimeout(function () { picker.close(); createAdminInterfaceWindow(132, id); }, 50);
+			}</cfif> });
 		});
 		// Adds the group that was typed, picks it, and opens Member Groups on it, since nobody is in it yet. (A touch can send both events, so the button works once.)
 		function galaxieAddReadGroup(id, button) {

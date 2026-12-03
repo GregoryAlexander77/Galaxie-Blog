@@ -4,7 +4,7 @@ each saying how the person got in and until when. common/cfc/MemberGroups.cfc; t
 deleteMemberGroup, addMemberToGroup and removeGroupMembership (EditUser). --->
 <cfsilent>
 <cfset groupsList = application.memberGroups.getGroups()>
-<!--- Opened for one group (optArgs; a group just added in Edit Post or Create Post, owner 2026-12-03): that group is first, and open. --->
+<!--- Opened for one group (optArgs; a new or empty group picked in Edit Post or Create Post, owner 2026-12-03): that group is first, and open. --->
 <cfset groupsOnlyId = isNumeric(URL.optArgs ?: "") ? int(URL.optArgs) : 0>
 <cfset groupsFromPost = false>
 <cfloop from="1" to="#arrayLen(groupsList)#" index="groupsAt"><cfif groupsOnlyId and groupsList[groupsAt].groupId eq groupsOnlyId>
@@ -36,7 +36,7 @@ deleteMemberGroup, addMemberToGroup and removeGroupMembership (EditUser). --->
 <table align="center" class="k-content adminBlocks" width="100%" cellpadding="5" cellspacing="0" border="0" style="table-layout: fixed">
 	<cfif groupsFromPost>
 	<tr><td class="#blockClass#">
-		Your new group is picked for the post. Add the people who can read it, then close this window to go back to your post.
+		<b>#encodeForHtml(groupsFirst.name)#</b> is picked for your post. Add the people who can read it, then close this window to go back to your post.
 	</td></tr>
 	<cfelse>
 	<tr><td class="#blockClass#">
@@ -157,6 +157,9 @@ deleteMemberGroup, addMemberToGroup and removeGroupMembership (EditUser). --->
 				}, 150);
 			}
 		})();
+		<!--- Edit Post and Create Post: which groups are empty now. --->
+		window.galaxieGroupCounts = {};
+		<cfoutput><cfloop array="#groupsList#" index="thisGroup">window.galaxieGroupCounts.g#thisGroup.groupId# = #val(thisGroup.members)#; </cfloop></cfoutput>
 		var send = function (method, data) {
 			data.csrfToken = token;
 			return $.ajax({ type: "post", url: proxy + method, data: data, dataType: "json" }).done(function (r) {
