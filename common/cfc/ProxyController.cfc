@@ -8570,107 +8570,6 @@
 
 	</cffunction>
 
-	<cffunction name="replaceEnclosureWithWebp" access="remote" output="false" returnformat="json"
-			hint="Swaps a post's enclosure image for an already-converted WebP file the admin uploads directly (enclosureImageEditor.cfm), without cfimage touching it at all - for a server that can't read or write WebP through cfimage (eg CF2023, unlike the DefaultImageQuality/createSocialMediaImages() pipeline elsewhere, which needs cfimage to actually work with the format). Only Media.MediaUrl/MediaPath change - the existing thumbnail and any social-media crops are left exactly as they were generated from the original upload, since there's no way to regenerate them from a WebP source on a server that can't read one either.">
-		<cfargument name="csrfToken" default="" required="true">
-		<cfargument name="postId" type="numeric" required="yes">
-		<cfargument name="file" default="" required="false">
-
-		<!--- Verify the token --->
-		<cfif (not isdefined("arguments.csrfToken")) or (not verifyCsrfToken(arguments.csrfToken))>
-			<cfset response = "Invalid token">
-			<cfif application.serverProduct eq 'Lucee'>
-				<cfreturn response>
-			<cfelse>
-				<cfreturn serializeJSON(response)>
-			</cfif>
-			<cfabort>
-		</cfif>
-
-		<cfset secureFunction('AssetEditor,EditComment,EditPost,ReleasePost')>
-
-		<cfset var thisResponse = {}>
-		<cfset var PostDbObj = "">
-		<cfset var MediaDbObj = "">
-		<cfset var UploadObj = "">
-		<cfset var destination = "">
-		<cfset var newFileName = "">
-		<cfset var newFilePath = "">
-		<cfset var newFileUrl = "">
-		<cfset var oldFilePath = "">
-
-		<cftry>
-			<cffile action="uploadAll" accept="image/webp" strict="true" destination="#getTempDirectory()#" mode="644" nameconflict="makeunique" result="UploadObj">
-			<cfcatch type="any">
-				<cfset thisResponse["success"] = false>
-				<cfset thisResponse["errorMessage"] = "Upload failed - make sure the file is a .webp image.">
-				<cfif application.serverProduct eq 'Lucee'>
-					<cfreturn thisResponse>
-				<cfelse>
-					<cfreturn serializeJSON(thisResponse)>
-				</cfif>
-			</cfcatch>
-		</cftry>
-
-		<cfif not arrayLen(UploadObj) or listLast(UploadObj[1].serverFile, ".") neq "webp">
-			<cfset thisResponse["success"] = false>
-			<cfset thisResponse["errorMessage"] = "That file isn't a .webp image.">
-			<cfif application.serverProduct eq 'Lucee'>
-				<cfreturn thisResponse>
-			<cfelse>
-				<cfreturn serializeJSON(thisResponse)>
-			</cfif>
-		</cfif>
-
-		<cfset PostDbObj = entityLoadByPK("Post", arguments.postId)>
-		<cfif not isObject(PostDbObj) or not isObject(PostDbObj.getEnclosureMedia())>
-			<cffile action="delete" file="#UploadObj[1].serverDirectory#/#UploadObj[1].serverFile#">
-			<cfset thisResponse["success"] = false>
-			<cfset thisResponse["errorMessage"] = "This post has no enclosure image to swap yet - upload one normally first.">
-			<cfif application.serverProduct eq 'Lucee'>
-				<cfreturn thisResponse>
-			<cfelse>
-				<cfreturn serializeJSON(thisResponse)>
-			</cfif>
-		</cfif>
-		<cfset MediaDbObj = PostDbObj.getEnclosureMedia()>
-
-		<cftransaction>
-			<!--- Same destination folder as a normal enclosure upload, keeping the current file's own base name -
-			only the extension changes to .webp - so this doesn't leave a second, differently-named copy floating
-			around alongside the original once the old one is cleaned up below. --->
-			<cfset destination = ImageObj.getImageUploadDestination('enclosure')>
-			<cfset oldFilePath = MediaDbObj.getMediaPath()>
-			<cfset newFileName = listFirst(getFileFromPath(oldFilePath), ".") & ".webp">
-			<cfset newFilePath = destination & "\" & newFileName>
-			<cfset newFileUrl = application.baseUrl & "/enclosures/" & newFileName>
-
-			<cffile action="copy" source="#UploadObj[1].serverDirectory#/#UploadObj[1].serverFile#" destination="#newFilePath#">
-			<cffile action="delete" file="#UploadObj[1].serverDirectory#/#UploadObj[1].serverFile#">
-
-			<cfset MediaDbObj.setMediaPath(newFilePath)>
-			<cfset MediaDbObj.setMediaUrl(newFileUrl)>
-			<cfset EntitySave(MediaDbObj)>
-
-			<!--- Clean up the old file, but only once the new one is confirmed in place and the DB is updated - and
-			only if it's genuinely a different file (a re-swap over an existing .webp would otherwise delete the file
-			this just wrote). --->
-			<cfif oldFilePath neq newFilePath and fileExists(oldFilePath)>
-				<cffile action="delete" file="#oldFilePath#">
-			</cfif>
-		</cftransaction>
-
-		<cfset thisResponse["success"] = true>
-		<cfset thisResponse["mediaUrl"] = newFileUrl>
-
-		<cfif application.serverProduct eq 'Lucee'>
-			<cfreturn thisResponse>
-		<cfelse>
-			<cfreturn serializeJSON(thisResponse)>
-		</cfif>
-
-	</cffunction>
-
 	<!---******************************************************************************************************
 		Media functions
 	*******************************************************************************************************--->
@@ -8935,55 +8834,6 @@
 						destination="#destination#"
 						mode="644">
 
-					<!--- Gallery and carousel pictures are shown at their full size (a gallery's enlarged view, every
-					carousel slide), and until now they were only recompressed, never resized - a 6000px camera photo
-					went to every visitor at 6000px. Scale them down so the longest side is at most 1920px, which still
-					fills a large screen. Smaller pictures are left alone, and animated GIFs are skipped (a resize keeps
-					only the first frame). The resized copy is written with the same quality the recompress below would
-					use, so the picture is only re-encoded once. --->
-					<cfset imageRewritten = false>
-					<cfset maxGalleryImageSide = 1920>
-					<cfif (mediaProcessType eq 'gallery' or mediaProcessType eq 'carousel')
-							and (imageInfo.width gt maxGalleryImageSide or imageInfo.height gt maxGalleryImageSide)
-							and not findNoCase("gif", mimeType)>
-						<cftry>
-							<cfset resizedImage = imageRead(destination & image.serverFile)>
-							<cfset imageScaleToFit(resizedImage, maxGalleryImageSide, maxGalleryImageSide, "highQuality")>
-							<!--- Quality only matters for lossy formats; 1 (100%) for png. --->
-							<cfif findNoCase("jpg", mimeType) or findNoCase("jpeg", mimeType) or findNoCase("webp", mimeType)>
-								<cfset imageWrite(resizedImage, destination & image.serverFile, resolvedImageQuality, true)>
-							<cfelse>
-								<cfset imageWrite(resizedImage, destination & image.serverFile, 1, true)>
-							</cfif>
-							<!--- The width and height are saved with the picture below, so record the new size. --->
-							<cfset imageInfo.width = imageGetWidth(resizedImage)>
-							<cfset imageInfo.height = imageGetHeight(resizedImage)>
-							<cfset imageRewritten = true>
-							<cfset mediaActions = listAppend(mediaActions, 'Resized Image')>
-							<cfcatch type="any">
-								<!--- Keep the original if resizing fails for any reason (eg. an engine without webp
-								read/write support) - never block the upload over this. --->
-							</cfcatch>
-						</cftry>
-					</cfif>
-
-					<!--- Recompress in place, using the resolved quality (per-upload slider, or Blog Options' own
-					default) - only for lossy formats (jpg/webp), where cfimage's own "quality" attribute actually
-					does something; a no-op for png/gif source uploads (checked client-side too - see
-					enclosureImageEditor.cfm - but re-checked here since this function is called by more than one
-					UI path, and never for images already at 1.0/100%, which is the same thing as not recompressing
-					at all. --->
-					<cfif not imageRewritten and resolvedImageQuality lt 1 and (findNoCase("jpg", mimeType) or findNoCase("jpeg", mimeType) or findNoCase("webp", mimeType))>
-						<cftry>
-							<cfimage action="write" source="#destination##image.serverFile#" destination="#destination##image.serverFile#" quality="#resolvedImageQuality#" overwrite="yes">
-							<cfcatch type="any">
-								<!--- Leave the originally-moved file as-is if recompression fails for any reason (eg.
-								an older CF/Lucee version without webp write support) - never block the upload over
-								this. --->
-							</cfcatch>
-						</cftry>
-					</cfif>
-
 					<!--- Get the full path and the name of the file. --->
 					<cfif mediaProcessType eq 'post'>
 						<cfset imageUrl = application.baseUrl & "/enclosures/post/" & image.serverFile>
@@ -9136,6 +8986,14 @@
 					<!--- A picture uploaded again under the same name can have a new size (Renderer.cfc getLocalImageSize remembers them). --->
 					<cfif structKeyExists(application, "galaxieImageSizes")>
 						<cfset structDelete(application.galaxieImageSizes, imageUrl)>
+					</cfif>
+					<!--- The size of the picture the page shows. ColdFusion 2023 can't open a WebP; getLocalImageSize reads its first bytes. --->
+					<cfif local.shownFile neq image.serverFile>
+						<cfset local.shownDimensions = RendererObj.getLocalImageSize(imageUrl)>
+						<cfif isNumeric(local.shownDimensions.width)>
+							<cfset imageInfo.width = local.shownDimensions.width>
+							<cfset imageInfo.height = local.shownDimensions.height>
+						</cfif>
 					</cfif>
 
 					<!--- B Save images to the database --->

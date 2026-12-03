@@ -103,44 +103,6 @@
 				}
 			}
 
-			<!--- Swap-in-WebP: uploads an already-converted file and repoints this post's enclosure at it directly -
-			no cfimage involved at all, since this server can't read or write WebP through it either way. --->
-			$("#webpSwapButton").on("click", function() {
-				$("#webpSwapFile").trigger("click");
-			});
-
-			$("#webpSwapFile").on("change", function(e) {
-				try {
-					var file = e.target.files && e.target.files[0];
-					if (!file) { return; }
-
-					$("#webpSwapResult").text("Uploading...");
-
-					var formData = new FormData();
-					formData.append("file", file);
-
-					$.ajax({
-						url: '<cfoutput>#application.baseUrl#</cfoutput>/common/cfc/ProxyController.cfc?method=replaceEnclosureWithWebp&postId=<cfoutput>#URL.optArgs#</cfoutput>&csrfToken=<cfoutput>#csrfToken#</cfoutput>',
-						type: 'POST',
-						data: formData,
-						processData: false,
-						contentType: false,
-						dataType: 'json',
-						success: function(resp) {
-							if (resp && resp.success) {
-								$("#webpSwapResult").text("Swapped in - close and reopen this window to see it.");
-							} else {
-								$("#webpSwapResult").text((resp && resp.errorMessage) ? resp.errorMessage : "Swap failed.");
-							}
-						},
-						error: function() {
-							$("#webpSwapResult").text("Swap failed.");
-						}
-					});
-				} catch (err) {
-					$("#webpSwapResult").text("Error: " + err.message);
-				}
-			});
 		});
 	</script>
 	
@@ -905,55 +867,6 @@
 	  </tr>
 	  </cfif>
 	  </cfif><!---<cfif isPageCollectionEnclosure>--->
-	  <!--- This server can't read or write WebP through cfimage at all (older ColdFusion), so there's no way to
-	  generate one automatically the way createSocialMediaImages() does elsewhere. If the admin has already converted
-	  this image to WebP some other way (Photoshop, an online converter, etc.), this lets them swap it in as the main
-	  displayed image without hand-editing the database - the existing thumbnail and social sharing images are left
-	  completely alone, since cfimage can't touch the new file to regenerate them from it anyway. Only shown for an
-	  actual image enclosure, and only on a server where this is actually needed - a server that can already write
-	  WebP itself has no use for this, the normal upload already produces one alongside the original. --->
-	  <cfif not application.imageEngineSupportsWebP and mediaType eq 'Image' and len(mediaUrl) and not reFindNoCase("\.webp$", mediaUrl)><!--- New pictures get their WebP by themselves since 2026-12-03 --->
-		  <!--- Named engine/version rather than a generic "this server", since knowing exactly why matters more
-		  here than in most messages in this window - an admin reading this may not know their own CF version, and
-		  "this server can't" reads like a mystery limitation rather than a known, named one. Dynamic rather than a
-		  hardcoded "ColdFusion 2023" string so this keeps describing whatever engine actually rendered this - Lucee
-		  practically never reaches this branch (every Lucee version this codebase runs on already supports WebP),
-		  but the wording stays correct if that ever changes. --->
-		  <cfset webpEngineDescription = (application.serverProduct eq "Lucee") ? "This version of Lucee" : "ColdFusion " & application.cfVersion>
-		  <!-- Border -->
-		  <tr height="2px">
-			  <td align="left" valign="top" colspan="<cfoutput>#thisColSpan#</cfoutput>" class="<cfoutput>#thisContentClass#</cfoutput>"></td>
-		  </tr>
-		  <cfsilent>
-		  <cfset thisContentClass = HtmlUtilsObj.getKendoClass(thisContentClass)>
-		  </cfsilent>
-		  <tr height="2px">
-			  <td align="left" valign="top" colspan="2" class="border <cfoutput>#thisContentClass#</cfoutput>"></td>
-		  </tr>
-		  <tr valign="middle">
-			<td align="left" class="<cfoutput>#thisContentClass#</cfoutput>" colspan="2" style="padding: 8px 12px 0px;">
-				<cfoutput>#webpEngineDescription#</cfoutput> can't create WebP images automatically, so this image's thumbnail and the social sharing crops made from it can't be regenerated as WebP either - only the main displayed image can be swapped, and only by hand. If you've already converted this image to WebP yourself (Photoshop, an online converter, etc.), upload it here to swap it in as the main displayed image; the thumbnail and social sharing images stay exactly as they already are.
-			</td>
-		  </tr>
-		  <!--- Divider between the explanation and the actual upload control, so they read as two distinct steps
-		  rather than one run-on block. --->
-		  <tr height="2px">
-			  <td align="left" valign="top" colspan="<cfoutput>#thisColSpan#</cfoutput>" class="<cfoutput>#thisContentClass#</cfoutput>"></td>
-		  </tr>
-		  <cfsilent>
-		  <cfset thisContentClass = HtmlUtilsObj.getKendoClass(thisContentClass)>
-		  </cfsilent>
-		  <tr height="2px">
-			  <td align="left" valign="top" colspan="2" class="border <cfoutput>#thisContentClass#</cfoutput>"></td>
-		  </tr>
-		  <tr valign="middle">
-			<td align="left" class="<cfoutput>#thisContentClass#</cfoutput>" colspan="2" style="padding: 6px 12px 12px;">
-				<input type="file" id="webpSwapFile" accept="image/webp" style="display: none;">
-				<button type="button" id="webpSwapButton" class="k-button normalFontWeight" title="Upload a smaller WebP copy of this picture so it loads faster">Swap in WebP Version</button>
-				<span id="webpSwapResult" style="margin-left: 10px;"></span>
-			</td>
-		  </tr>
-	  </cfif>
 	  <!-- Border -->
 	  <tr height="2px">
 	    	<td align="left" valign="top" colspan="<cfoutput>#thisColSpan#</cfoutput>" class="<cfoutput>#thisContentClass#</cfoutput>"></td>

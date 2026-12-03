@@ -4360,16 +4360,8 @@
 		<cfset emailTitle = getPost[1]["Title"]>
 		<cfset emailTitleLink = application.blog.makeLink(arguments.postId)>
 		<cfset emailDesc = getPost[1]["Description"]>
-		<!--- 2026-10-04: a post whose main enclosure was swapped to WebP via enclosureImageEditor.cfm's
-		"Swap in WebP Version" tool (replaceEnclosureWithWebp() in ProxyController.cfc) now has MediaUrl pointing
-		straight at the .webp file - fine for the live web page (every modern browser renders it), broken for
-		email, where older/desktop mail clients (older Outlook especially) don't render WebP at all and just show
-		a broken-image icon. replaceEnclosureWithWebp() deletes the original jpg/gif/png outright, so there's no
-		original left to fall back to directly - but it never touches the already-generated "classic" social-share
-		crop (same base filename, original extension, see Image.cfc's getSocialMediaDestination()/
-		createSocialMediaImages() and seoMetaTags.cfm's own webp-aware fallback chain for the same convention),
-		so that crop is a reliable universal-format substitute for email specifically. Only probed when MediaUrl is
-		actually .webp - zero extra file-exists calls for the common, non-swapped case. --->
+		<!--- Older mail programs (Outlook) don't show a WebP, so the email gets the post's "classic" share picture instead, which is kept as
+		a JPG or PNG (Image.cfc createSocialMediaImages). --->
 		<cfset emailMediaUrl = getPost[1]["MediaUrl"]>
 		<cfif len(emailMediaUrl) and right(emailMediaUrl, 5) eq ".webp">
 			<cfset emailMediaBaseName = reReplaceNoCase(getFileFromPath(emailMediaUrl), "\.webp$", "")>
