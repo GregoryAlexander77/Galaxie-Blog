@@ -1194,6 +1194,8 @@
 		k-alt (HtmlUtils.cfc getKendoClass); a blockSpacer row in the old color, then one with the 'border' line in the new color,
 		divides blocks; a thin 'border' row divides rows inside a block. Long descriptions get their own row at the top of a block;
 		short hints (k-form-hint) sit under their field. Section titles are h4.adminBlockHeading. --->
+		<!--- Dropdowns with nothing to show: every Kendo theme writes it in small, pale capitals, which also changed what was typed (2026-12-03). --->
+		body .k-nodata { color: inherit; font-size: 1em; font-weight: normal; text-transform: none; }
 		table.adminBlocks > tbody > tr > td { padding: 5px 10px; }
 		table.adminBlocks > tbody > tr > td:first-child:not([colspan]) { width: 20%; }
 		<!--- Room between a right-aligned label and its field, in every admin form table. --->

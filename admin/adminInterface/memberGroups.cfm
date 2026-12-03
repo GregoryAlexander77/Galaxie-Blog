@@ -82,8 +82,8 @@ deleteMemberGroup, addMemberToGroup and removeGroupMembership (EditUser). --->
 			<cfloop array="#thisGroupPeople#" index="thisPerson">
 			<tr<cfif not thisPerson.current> class="mgRunOut"</cfif>>
 				<td>#len(thisPerson.name) ? encodeForHtml(thisPerson.name) & "<br>" : ""#<span class="k-form-hint" style="display: inline;">#encodeForHtml(thisPerson.email)#</span><cfif thisPerson.status eq "blocked"> (blocked)</cfif></td>
-				<td>#encodeForHtml(groupsSourceWords[thisPerson.source] ?: thisPerson.source)#<cfif len(thisPerson.sourceDetail)>: #encodeForHtml(thisPerson.sourceDetail)#</cfif><cfif isDate(thisPerson.added)><br><span class="k-form-hint" style="display: inline;">#dateFormat(thisPerson.added, "mmm d, yyyy")#</span></cfif></td>
-				<td><cfif isDate(thisPerson.until)><cfif thisPerson.current>Until<cfelse>Ran out</cfif> #dateFormat(thisPerson.until, "mmm d, yyyy")#<cfelse>No end</cfif></td>
+				<td>#encodeForHtml(groupsSourceWords[thisPerson.source] ?: thisPerson.source)#<cfif len(thisPerson.sourceDetail)>#thisPerson.source eq "hand" ? " " : ": "##encodeForHtml(thisPerson.sourceDetail)#</cfif><cfif isDate(thisPerson.added)><br><span class="k-form-hint" style="display: inline;">#dateFormat(thisPerson.added, "mmm d, yyyy")#</span></cfif></td>
+				<td><cfif isDate(thisPerson.until)><cfif thisPerson.current>Ends<cfelse>Ended</cfif> #dateFormat(thisPerson.until, "mmm d, yyyy")#</cfif></td>
 				<td align="right" nowrap="nowrap"><button type="button" class="k-button mgRemove" title="Take this person out of this group" data-row="#thisPerson.rowId#" data-name="#encodeForHtmlAttribute(len(thisPerson.name) ? thisPerson.name : thisPerson.email)#">Remove</button></td>
 			</tr>
 			</cfloop>
@@ -98,7 +98,7 @@ deleteMemberGroup, addMemberToGroup and removeGroupMembership (EditUser). --->
 				<option value="#thisMember.memberId#">#encodeForHtml(len(thisMember.name) ? thisMember.name & " (" & thisMember.email & ")" : thisMember.email)#</option>
 				</cfloop>
 			</select>
-			<input class="mgUntil" data-group="#thisGroup.groupId#" style="width: 170px;" placeholder="Until (optional)">
+			<input class="mgUntil" data-group="#thisGroup.groupId#" style="width: 220px;" placeholder="End date (optional)" title="When they come out of this group; leave it empty to keep them in">
 			<button type="button" class="k-button mgAddMember" title="Add the chosen member to this group" data-group="#thisGroup.groupId#">Add</button>
 		</div>
 		<cfif not arrayLen(groupsAllMembers)><div class="k-form-hint" style="display: block;">You don't have any members yet. Click Add a member, then type a name or an email address.</div></cfif>
