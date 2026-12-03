@@ -222,12 +222,19 @@ Icon: signUp.gif (owner, 11-14). --->
 	<cfset imageList = listAppend(imageList, "/images/icons/signUp.gif")>
 </cfif>
 <!--- The People icon (2026-10-16) was removed 2026-10-17: profiles on the site are part of Members now, which uses its people.gif (owner). --->
-<!--- Members (2026-10-17): everyone who isn't running the blog - accounts, subscribers, bookings, sign-ups, forms and profiles on the site (window 97). Icon: people.gif (owner, 10-17; members.gif is kept in the folder). --->
+<!--- Members (2026-10-17): everyone who isn't running the blog - accounts, subscribers, bookings, sign-ups, forms and profiles on the site (window 97). Icon: people.gif (owner, 10-17). --->
 <cfif listFindNoCase(currentUserCapabilityList, 'EditUser') gt 0>
 	<cfset iconList = listAppend(iconList, 'Members')>
 	<cfset titleList = listAppend(titleList, 'Members')>
 	<cfset linkList = listAppend(linkList, "javascript:createAdminInterfaceWindow(97);")>
 	<cfset imageList = listAppend(imageList, "/images/icons/people.gif")>
+	<!--- Member Groups (window 132; owner, 2026-12-03). Icon: members.gif. --->
+	<cfif structKeyExists(application, "memberGroups")>
+		<cfset iconList = listAppend(iconList, 'MemberGroups')>
+		<cfset titleList = listAppend(titleList, 'Member Groups')>
+		<cfset linkList = listAppend(linkList, "javascript:createAdminInterfaceWindow(132);")>
+		<cfset imageList = listAppend(imageList, "/images/icons/members.gif")>
+	</cfif>
 </cfif>
 		
 <!--- Every user has a profile --->
@@ -536,7 +543,7 @@ was opened at a window from a link (?open=, 2026-10-22): the prompt would cover 
 						{ key: "posts", name: "Posts and Pages", image: "/images/icons/posts.png", what: "Write and organize", icons: "addPost,Posts,CreatePage,Pages,Comments,Scenes,CreatePageCollection,ConfigurePageCollections,Categories,Tags" },
 						{ key: "look", name: "Look and Layout", image: "/images/icons/themes.png", what: "Themes, fonts, home page and menu", icons: "Themes,Fonts,ConfigureHomepage,ConfigureMenu" },
 						{ key: "forms", name: "Forms, Bookings and Shop", image: "/images/icons/forms.gif", what: "Forms, bookings, events and the shop", icons: "Forms,Bookings,Events,Shop,Orders" },
-						{ key: "people", name: "People", image: "/images/icons/users.png", what: "Users, members and subscribers", icons: "userProfile,Users,SignInOptions,Members,Subscriber,BannedUsers,BanVisitors" },
+						{ key: "people", name: "People", image: "/images/icons/users.png", what: "Users, members, groups and subscribers", icons: "userProfile,Users,SignInOptions,Members,MemberGroups,Subscriber,BannedUsers,BanVisitors" },
 						{ key: "settings", name: "Settings", image: "/images/icons/settings.gif", what: "Set-up, settings and updates", icons: "SiteSetup,BlogSettings,BlogOptions,BlogUpdate" },
 						<!--- Tools (owner, 2026-10-20): the upkeep that isn't a setting, out of Posts and Settings. --->
 						{ key: "tools", name: "Tools", image: "/images/icons/tools.gif", what: "Import, refresh and other upkeep", icons: "ImportData,RefreshSite,ReloadOrm" },
