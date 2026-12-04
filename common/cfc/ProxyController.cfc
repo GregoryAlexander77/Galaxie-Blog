@@ -13208,7 +13208,7 @@
 		<cfif application.serverProduct eq 'Lucee'><cfreturn response><cfelse><cfreturn serializeJSON(response)></cfif>
 	</cffunction>
 
-	<cffunction name="addMemberToGroup" access="remote" returnformat="json" output="false" hint="Puts a member in a group by hand, with an optional end date. With an email and no memberId, someone who isn't a member yet becomes one first.">
+	<cffunction name="addMemberToGroup" access="remote" returnformat="json" output="false" hint="Puts members (memberId: one or a list) in a group by hand, with an optional end date. With an email and no memberId, someone who isn't a member yet becomes one first.">
 		<cfargument name="csrfToken" type="string" required="false" default="">
 		<cfargument name="groupId" required="false" default="0">
 		<cfargument name="memberId" required="false" default="0">
@@ -13216,8 +13216,8 @@
 		<cfargument name="email" type="string" required="false" default="">
 		<cfargument name="name" type="string" required="false" default="">
 		<cfset var response = { "success": false, "message": "" }>
-		<cfif memberGroupsAdminCheck(arguments.csrfToken) and isNumeric(arguments.groupId) and isNumeric(arguments.memberId)>
-			<cfif not val(arguments.memberId) and len(trim(arguments.email))>
+		<cfif memberGroupsAdminCheck(arguments.csrfToken) and isNumeric(arguments.groupId) and not reFind("[^0-9,]", arguments.memberId)>
+			<cfif not val(listFirst(arguments.memberId)) and len(trim(arguments.email))>
 				<cfset local.newMember = application.members.addMember(arguments.email, arguments.name)>
 				<cfif not local.newMember.success>
 					<cfset response.message = local.newMember.message>
@@ -13226,9 +13226,14 @@
 				<cfset arguments.memberId = local.newMember.memberId>
 			</cfif>
 			<cfset local.until = reFind("^\d{4}-\d{2}-\d{2}$", arguments.until) ? parseDateTime(arguments.until & " 23:59:59") : "">
-			<cfset local.added = application.memberGroups.addMember(groupId = val(arguments.groupId), memberId = val(arguments.memberId), source = "hand",
-				sourceDetail = "by " & (session.userName ?: "an admin"), until = local.until)>
-			<cfset response = { "success": local.added.success, "message": local.added.message }>
+			<!--- Someone in the list who isn't a member any more is skipped; the others are still added. --->
+			<cfloop list="#arguments.memberId#" index="local.thisMemberId">
+				<cfset local.added = application.memberGroups.addMember(groupId = val(arguments.groupId), memberId = val(local.thisMemberId), source = "hand",
+					sourceDetail = "by " & (session.userName ?: "an admin"), until = local.until)>
+				<cfif local.added.success or not response["success"]>
+					<cfset response = { "success": local.added.success, "message": local.added.message }>
+				</cfif>
+			</cfloop>
 		</cfif>
 		<cfif application.serverProduct eq 'Lucee'><cfreturn response><cfelse><cfreturn serializeJSON(response)></cfif>
 	</cffunction>

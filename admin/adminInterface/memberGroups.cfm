@@ -92,28 +92,27 @@ deleteMemberGroup, addMemberToGroup and removeGroupMembership (EditUser). --->
 		Nobody is in this group yet.
 		</cfif>
 		<div class="mgAddRow">
-			<select class="mgMemberPick" data-group="#thisGroup.groupId#" style="width: 320px;">
-				<option value="">Add a member...</option>
+			<select class="mgMemberPick" data-group="#thisGroup.groupId#" multiple="multiple" data-placeholder="Add members..." style="width: 420px; max-width: 100%;">
 				<cfloop array="#groupsAllMembers#" index="thisMember">
 				<option value="#thisMember.memberId#">#encodeForHtml(len(thisMember.name) ? thisMember.name & " (" & thisMember.email & ")" : thisMember.email)#</option>
 				</cfloop>
 			</select>
-			<input class="mgUntil" data-group="#thisGroup.groupId#" style="width: 220px;" placeholder="End date (optional)" title="When they come out of this group; leave it empty to keep them in">
-			<button type="button" class="k-button mgAddMember" title="Add the chosen member to this group" data-group="#thisGroup.groupId#">Add</button>
+			<input class="mgUntil" data-group="#thisGroup.groupId#" style="width: 220px;" placeholder="End date (optional)" title="When the members you add come out of this group; leave it empty to keep them in">
+			<button type="button" class="k-button mgAddMember" title="Add the members you picked to this group" data-group="#thisGroup.groupId#">Add</button>
 		</div>
-		<cfif not arrayLen(groupsAllMembers)><div class="k-form-hint" style="display: block;">You don't have any members yet. Click Add a member, then type a name or an email address.</div></cfif>
+		<cfif not arrayLen(groupsAllMembers)><div class="k-form-hint" style="display: block;">You don't have any members yet. Click Add members, then type a name or an email address.</div></cfif>
 		<!--- Rules (step 4). --->
 		<cfset thisGroupRules = application.memberGroups.getRules(thisGroup.groupId)>
-		<div class="mgRules">
+		<!--- Most blogs never need rules, so the boxes open with the Add a rule button (owner, 2026-12-03). --->
+		<div class="mgRules mgRuleBox"<cfif not arrayLen(thisGroupRules)> style="display: none;"</cfif>>
 			<b>Rules</b>
 			<cfif arrayLen(thisGroupRules)>
 				<cfloop array="#thisGroupRules#" index="thisRule">
 				<div class="mgRuleRow"><span style="flex: 1 1 auto;">#encodeForHtml(thisRule.text)#</span><button type="button" class="k-button mgDeleteRule" title="Delete this rule; people only it put in come out" data-rule="#thisRule.ruleId#" data-text="#encodeForHtmlAttribute(thisRule.text)#">Delete</button></div>
 				</cfloop>
-			<cfelse>
-				<div class="k-form-hint" style="display: block;">Only members added above are in this group.</div>
 			</cfif>
-			<div class="mgRuleBuilder" data-group="#thisGroup.groupId#">
+			<div class="mgRuleBuilder" data-group="#thisGroup.groupId#" style="display: none;">
+				<div class="k-form-hint" style="display: block;">Adds every member who matches, including people who join later.</div>
 				<div class="mgCondition">
 					<select class="mgDetail" style="width: 200px;"><cfloop collection="#groupsDetailLabels#" item="thisDetail"><option value="#thisDetail#">#encodeForHtml(groupsDetailLabels[thisDetail])#</option></cfloop></select>
 					<select class="mgOperator" style="width: 130px;"><cfloop collection="#groupsOperators#" item="thisOperator"><option value="#thisOperator#">#encodeForHtml(groupsOperators[thisOperator])#</option></cfloop></select>
@@ -121,11 +120,12 @@ deleteMemberGroup, addMemberToGroup and removeGroupMembership (EditUser). --->
 				</div>
 				<div class="mgAddRow">
 					<button type="button" class="k-button mgAndCondition" title="Add another condition; members must match all of them">+ and</button>
-					<button type="button" class="k-button mgAddRule" title="Add this rule; members who match it are in the group" data-group="#thisGroup.groupId#">Add rule</button>
+					<button type="button" class="k-button mgAddRule" title="Save this rule; members who match it are in the group" data-group="#thisGroup.groupId#">Save rule</button>
 				</div>
 			</div>
 		</div>
 		<div class="mgRules">
+			<button type="button" class="k-button mgShowRule" title="Add members automatically, eg. everyone in the Finance department">Add a rule</button>
 			<button type="button" class="k-button mgRename" data-group="#thisGroup.groupId#" data-name="#encodeForHtmlAttribute(thisGroup.name)#" data-description="#encodeForHtmlAttribute(thisGroup.description)#">Rename</button>
 			<button type="button" class="k-button mgDelete" title="Delete this group; its members lose what it gave them" data-group="#thisGroup.groupId#" data-name="#encodeForHtmlAttribute(thisGroup.name)#">Delete</button>
 		</div>
@@ -136,7 +136,7 @@ deleteMemberGroup, addMemberToGroup and removeGroupMembership (EditUser). --->
 </cfoutput>
 <!--- Nobody found: offers to add what was typed as a new member, in this group. --->
 <script id="mgNoMember" type="text/x-kendo-tmpl">
-	# var value = instance.filterInput ? $.trim(instance.filterInput.val()) : ""; #
+	# var value = $.trim(instance.input.val().replace(instance.options.placeholder, "")); #
 	# var user = window.galaxieAdminUserTyped(value); #
 	# if (value) { #
 	# if (user) { #
@@ -164,7 +164,13 @@ deleteMemberGroup, addMemberToGroup and removeGroupMembership (EditUser). --->
 			if (!win()) { return; }
 			var open = $("#memberGroupsPanelBar > li").filter(function () { return $(this).hasClass("k-state-active") || $(this).attr("aria-expanded") === "true"; }).map(function () { return Number($(this).attr("data-group")); }).get();
 			if (added) { open.push(Number(added)); }
-			win().element.data("openGroups", { ids: open, added: added, top: win().element.scrollTop() });
+			<!--- So do the members picked but not added yet. --->
+			var picks = {};
+			$("#memberGroupsBox select.mgMemberPick").each(function () {
+				var id = $(this).attr("data-group"), ids = $(this).data("kendoMultiSelect").value();
+				if (ids.length) { picks[id] = { ids: ids.slice(), until: $('.mgUntil[data-group="' + id + '"]').data("kendoDatePicker").value() }; }
+			});
+			win().element.data("openGroups", { ids: open, added: added, picks: picks, top: win().element.scrollTop() });
 		};
 		(function () {
 			var kept = win() && win().element.data("openGroups");
@@ -183,10 +189,15 @@ deleteMemberGroup, addMemberToGroup and removeGroupMembership (EditUser). --->
 		<!--- Edit Post and Create Post: which groups are empty now. --->
 		window.galaxieGroupCounts = {};
 		<cfoutput><cfloop array="#groupsList#" index="thisGroup">window.galaxieGroupCounts.g#thisGroup.groupId# = #val(thisGroup.members)#; </cfloop></cfoutput>
+		var memberPicker = function (group) { return $('select.mgMemberPick[data-group="' + group + '"]').data("kendoMultiSelect"); };
 		var send = function (method, data) {
 			data.csrfToken = token;
 			return $.ajax({ type: "post", url: proxy + method, data: data, dataType: "json" }).done(function (r) {
-				if (r && r.success) { keepOpen(method === "saveMemberGroup" && !Number(data.groupId) ? r.groupId : 0); if (win()) { win().refresh(); } }
+				if (r && r.success) {
+					if (method === "addMemberToGroup" && data.memberId) { memberPicker(data.groupId).value([]); }
+					keepOpen(method === "saveMemberGroup" && !Number(data.groupId) ? r.groupId : 0);
+					if (win()) { win().refresh(); }
+				}
 				else { say("Not saved", (r && r.message) || "That couldn't be saved. Please try again."); }
 			}).fail(function () { say("Not saved", "That couldn't be saved. Please try again."); });
 		};
@@ -199,17 +210,17 @@ deleteMemberGroup, addMemberToGroup and removeGroupMembership (EditUser). --->
 			});
 			return found;
 		};
-		$("#memberGroupsBox .mgMemberPick").kendoDropDownList({ filter: "contains", noDataTemplate: $("#mgNoMember").html() });
+		$("#memberGroupsBox .mgMemberPick").kendoMultiSelect({ autoClose: false, filter: "contains", noDataTemplate: $("#mgNoMember").html() });
 		<!--- The list is outside this window, so its button is caught on the page. A new member needs an email address, to sign in with. --->
 		$(document).off("click.mgNewMember").on("click.mgNewMember", ".mgNewMember", function () {
 			var group = $(this).attr("data-group"), typed = $(this).attr("data-typed"), isEmail = /^\S+@\S+\.\S+$/.test(typed);
 			var add = function (email) {
 				var until = $('.mgUntil[data-group="' + group + '"]').data("kendoDatePicker").value();
-				send("addMemberToGroup", { groupId: group, memberId: 0, email: email, name: isEmail ? "" : typed, until: until ? kendo.toString(until, "yyyy-MM-dd") : "" });
+				send("addMemberToGroup", { groupId: group, memberId: "", email: email, name: isEmail ? "" : typed, until: until ? kendo.toString(until, "yyyy-MM-dd") : "" });
 			};
-			var picker = $('select.mgMemberPick[data-group="' + group + '"]').data("kendoDropDownList");
+			var picker = memberPicker(group);
 			picker.close();
-			picker.filterInput.val("");
+			picker.input.val("");
 			picker._prev = ""; <!--- Or typing the same name again would not search. --->
 			picker.dataSource.filter([]);
 			if (isEmail) { add(typed); return; }
@@ -218,6 +229,16 @@ deleteMemberGroup, addMemberToGroup and removeGroupMembership (EditUser). --->
 			});
 		});
 		$("#memberGroupsBox .mgUntil").kendoDatePicker();
+		$.each(((win() && win().element.data("openGroups")) || {}).picks || {}, function (id, kept) {
+			if (!memberPicker(id)) { return; }
+			memberPicker(id).value(kept.ids);
+			$('.mgUntil[data-group="' + id + '"]').data("kendoDatePicker").value(kept.until);
+		});
+		$("#memberGroupsBox").on("click", ".mgShowRule", function () {
+			var panel = $(this).closest(".mgPanel"), builder = panel.find(".mgRuleBuilder");
+			builder.toggle();
+			panel.find(".mgRuleBox").toggle(builder.css("display") !== "none" || panel.find(".mgRuleRow").length > 0);
+		});
 		<!--- Rule conditions (step 4): a copy of the first row for each "+ and", made before Kendo dresses the dropdowns. --->
 		var conditionTemplate = $("#memberGroupsBox .mgCondition").first().clone();
 		var dressCondition = function (row) { row.find(".mgDetail, .mgOperator").kendoDropDownList(); };
@@ -258,9 +279,9 @@ deleteMemberGroup, addMemberToGroup and removeGroupMembership (EditUser). --->
 		});
 		$("#memberGroupsBox").on("click", ".mgAddMember", function () {
 			var group = $(this).data("group");
-			var memberId = $('.mgMemberPick[data-group="' + group + '"]').val();
+			var memberId = memberPicker(group).value().join(",");
 			var until = $('.mgUntil[data-group="' + group + '"]').data("kendoDatePicker").value();
-			if (!memberId) { say("Pick a member", "Pick the member to add first."); return; }
+			if (!memberId) { say("Pick members", "Pick the members to add first."); return; }
 			send("addMemberToGroup", { groupId: group, memberId: memberId, until: until ? kendo.toString(until, "yyyy-MM-dd") : "" });
 		});
 		$("#memberGroupsBox").on("click", ".mgRemove", function () {
