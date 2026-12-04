@@ -44,7 +44,7 @@ The tab set is a grid: titles in the first row, everything else across the whole
 	/* Find and replace looks in every tab: the tab with the found word shows too. */
 	.mce-content-body .galaxieTabs > .galaxieTab[data-galaxie-tab="closed"]:not(:has(.mce-match-marker-selected)) > :not(.galaxieTabTitle) { display: none; }
 	.mce-content-body .galaxieTabs > .galaxieTab[data-galaxie-tab] > .galaxieTabTitle { grid-row: 1; grid-column: auto; min-width: 2em; margin: 0; padding: .5em 1em; cursor: pointer; border: 1px solid var(--galaxie-tab-closed-border, #ccc); border-bottom: 0; background: var(--galaxie-tab-closed-back, transparent); color: var(--galaxie-tab-closed-text, inherit); }
-	.mce-content-body .galaxieTabs > .galaxieTab[data-galaxie-tab="open"] > .galaxieTabTitle { cursor: text; border-color: var(--galaxie-tab-open-border, #ccc); background: var(--galaxie-tab-open-back, #fff); color: var(--galaxie-tab-open-text, inherit); box-shadow: var(--galaxie-tab-open-line, none); }
+	.mce-content-body .galaxieTabs > .galaxieTab[data-galaxie-tab="open"] > .galaxieTabTitle { border-color: var(--galaxie-tab-open-border, #ccc); background: var(--galaxie-tab-open-back, #fff); color: var(--galaxie-tab-open-text, inherit); box-shadow: var(--galaxie-tab-open-line, none); }
 	.mce-content-body .galaxieTabs > .galaxieTab[data-galaxie-tab]:first-of-type > .galaxieTabTitle { margin-left: -1em; }
 	.mce-content-body .galaxieTabs > .galaxieTab[data-galaxie-tab] > .galaxieTabTitle strong { font-weight: inherit; }
 }
