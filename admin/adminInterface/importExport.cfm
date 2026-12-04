@@ -234,8 +234,10 @@ importBlogPackageStep, discardBlogPackage. The older two-step BlogCFC import is 
 			$("#packageProgress").css("width", "0");
 			$("#packageProgressText").empty();
 			$("#packageStatus, #blogCfcStatus, #wordPressStatus, #wixStatus, #feedStatus").text("");
-			$(statusSelector).text(label);
+			$(statusSelector).text(label + " is ready. Press Import at the bottom of this window.");
 			$(".packageSectionRow, .packagePreviewRow").show();
+			<!--- The section is below every source: go there, or it looks like nothing happened. --->
+			$(".packageSectionRow h4")[0].scrollIntoView({ behavior: "smooth", block: "start" });
 		}
 
 		<!--- Sends a file in pieces of 4 MB, then gives done() its id: a server may refuse a big upload (IIS over 30 MB). A piece that
