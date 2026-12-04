@@ -35,7 +35,7 @@ deleteMemberGroup, addMemberToGroup and removeGroupMembership (EditUser). --->
 	#memberGroupsBox .mgPeople th, #memberGroupsBox .mgPeople td { padding: 5px 8px; border: none; border-bottom: 1px solid rgba(128,128,128,.3); }
 	#memberGroupsBox .mgPeople td { overflow-wrap: anywhere; }
 	#memberGroupsBox .mgPeople .mgAlt { background-color: rgba(128,128,128,.14); }
-	#memberGroupsBox .mgPeople .mgFace { width: 32px; padding-right: 0; }
+	#memberGroupsBox .mgPeople .mgFace { width: 32px; padding-right: 3px; }
 	#memberGroupsBox .mgFace > * { display: flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 50%; object-fit: cover; font-size: 12px; font-weight: bold; }
 	<!--- On a phone the email goes under the name. --->
 	#memberGroupsBox .mgPeople .mgNarrow { display: none; }
