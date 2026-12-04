@@ -1958,6 +1958,8 @@
 				<!--- Set the recipient --->
 				<cfset emailTo = getPostSubscribers[i]["SubscriberEmail"]><!--- Each subscriber (2026-10-22): it always used the first. --->
 
+				<!--- One address or mail problem doesn't stop the others, or the approval (2026-12-04). The Email Log has it. --->
+				<cftry>
 				<!--- Render the email --->
 				<cfinvoke component="#RendererObj#" method="renderCommentEmailToPostSubscribers" returnvariable="postSubscriberEmail">
 					<cfinvokeargument name="commentId" value="#commentId#">
@@ -1969,6 +1971,8 @@
 					to=#emailTo#,
 					subject="Message sent via #application.BlogDbObj.getBlogTitle()#",
 					body=postSubscriberEmail)>
+					<cfcatch type="any"></cfcatch>
+				</cftry>
 
 			</cfloop>
 						

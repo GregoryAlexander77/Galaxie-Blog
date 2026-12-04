@@ -2032,10 +2032,11 @@
 			
 				// Create the success message.
 				// The moderateComments will be returned either as 'YES/NO'. 
-				var moderateComments = '<cfoutput>#application.commentmoderation#</cfoutput>'; 
+				var moderateComments = '<cfoutput>#application.commentModeration ? "YES" : "NO"#</cfoutput>';
 				if (uiInterface == 'addComment'){
-					if (moderateComments == 'YES' && adminEmailedNewComment && !autoApproved){ // a signed-in admin's comment is approved straight away (2026-10-22)
-						var successTitle = 'Email Sent to moderator';
+					if (moderateComments == 'YES' && !autoApproved){ // a signed-in admin's comment is approved straight away (2026-10-22)
+						// Waiting for approval, even when the email about it couldn't be sent (2026-12-04).
+						var successTitle = adminEmailedNewComment ? 'Email Sent to moderator' : 'Your comment has been sent';
 						var successMessage = 'Your comment has been sent to the administrator for approval.';
 					} else  {
 						var successTitle = 'Your comment has been posted';
