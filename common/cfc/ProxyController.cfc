@@ -8581,6 +8581,7 @@
 		<cfargument name="quality" default="" required="false">
 		<!--- The WebP copy the browser made of the picture (2026-12-03, common/js/galaxiePictures.js). It comes in with the other files below. --->
 		<cfargument name="webpCopy" default="" required="false">
+		<cfargument name="cardCopy" default="" required="false" hint="The same, for the front page card, where ColdFusion can't write WebP.">
 
 		<!--- Make sure that output is turned on when debugging --->
 		<cfset debug = false>
@@ -8719,10 +8720,13 @@
 					
 				<!--- The browser's WebP copies (2026-12-03) aren't pictures of their own: set them aside, by the name of the picture they belong to. --->
 				<cfset local.webpCopies = {}>
+				<cfset local.cardCopies = {}>
 				<cfset local.uploadedPictures = []>
 				<cfloop array="#UploadObj#" item="local.upload">
 					<cfif findNoCase("--galaxie-copy.webp", local.upload.serverFile)>
 						<cfset local.webpCopies[lCase(replaceNoCase(local.upload.serverFile, "--galaxie-copy.webp", ""))] = local.upload.serverDirectory & "/" & local.upload.serverFile>
+					<cfelseif findNoCase("--galaxie-card.webp", local.upload.serverFile)>
+						<cfset local.cardCopies[lCase(replaceNoCase(local.upload.serverFile, "--galaxie-card.webp", ""))] = local.upload.serverDirectory & "/" & local.upload.serverFile>
 					<cfelse>
 						<cfset arrayAppend(local.uploadedPictures, local.upload)>
 					</cfif>
@@ -8792,6 +8796,11 @@
 					<cfif mediaProcessType eq 'enclosure' or mediaProcessType eq 'heroCoverImage' or mediaProcessType eq 'pageCollectionHero'>
 						<cfif len(ImageObj.createCardImage(image.ServerDirectory & '/' & image.ServerFile))>
 							<cfset mediaActions = listAppend(mediaActions, 'Card Image')>
+						</cfif>
+						<!--- ColdFusion 2023 and older can't write the card as WebP, so the browser made it (2026-12-03). Cards use a WebP first,
+						so one left from an older picture with this name goes away. --->
+						<cfif not application.imageEngineSupportsWebP>
+							<cfset ImageObj.saveCardCopy(image.serverFile, local.cardCopies[lCase(local.pictureBaseName)] ?: "")>
 						</cfif>
 					</cfif>
 					

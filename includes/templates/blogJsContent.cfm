@@ -437,7 +437,7 @@
 				bundle: false,
 				// This is Uppy 1.x, and uploadImage() is a remote CFC method that rejects the whole request if an
 				// unrecognized form field shows up - keep this whitelist in sync with whatever setMeta() calls below.
-				metaFields: ['quality', 'webpCopy'],
+				metaFields: ['quality', 'webpCopy', 'cardCopy'],
 				endpoint: config.endpoint
 			});
 

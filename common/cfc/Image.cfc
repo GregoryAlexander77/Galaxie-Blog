@@ -240,6 +240,24 @@
 		</cftry>
 	</cffunction>
 
+	<cffunction name="saveCardCopy" access="public" output="false" returntype="void"
+			hint="Puts the WebP card the browser made (galaxiePictures.js) next to the card createCardImage made, or removes the old WebP when there is no new one. photo.png and photo.jpg share one WebP name, so with a card of the other kind there, neither gets a WebP.">
+		<cfargument name="pictureFile" type="string" required="yes" hint="The uploaded picture's file name.">
+		<cfargument name="cardCopy" type="string" required="yes" hint="The full path to the browser's WebP, or empty.">
+		<cfset var baseName = reReplace(arguments.pictureFile, "\.[^.]+$", "")>
+		<cfset var folder = expandPath(application.baseUrl & "/enclosures/cards")>
+		<cfset var otherKind = folder & "/" & baseName & (listLast(arguments.pictureFile, ".") eq "png" ? ".jpg" : ".png")>
+		<cftry>
+			<cfif len(arguments.cardCopy) and directoryExists(folder) and not fileExists(otherKind)>
+				<cffile action="move" source="#arguments.cardCopy#" destination="#folder#/#baseName#.webp" mode="644" nameconflict="overwrite">
+			<cfelse>
+				<cfif len(arguments.cardCopy)><cfset fileDelete(arguments.cardCopy)></cfif>
+				<cfif fileExists(folder & "/" & baseName & ".webp")><cfset fileDelete(folder & "/" & baseName & ".webp")></cfif>
+			</cfif>
+			<cfcatch type="any"><!--- The card createCardImage made is used. ---></cfcatch>
+		</cftry>
+	</cffunction>
+
 	<cffunction name="getCardImageUrl" access="public" output="false" returntype="string"
 			hint="The card-sized copy of a post's picture (createCardImage) when it exists, or else the address given. Takes a picture's address (/blog/enclosures/name.jpg) and looks for /enclosures/cards/name.webp, then name.jpg (or the picture's own format).">
 		<cfargument name="imageUrl" type="string" required="yes">
