@@ -112,15 +112,15 @@
 			var timer = null;
 			var last = 0;
 			var run = function () {
-				var files = uppy.getFiles(), now = ++last;
+				var files = uppy.getFiles(), now = ++last, later = false;
 				if (!files.length) { say("<cfoutput>#estimateHint#</cfoutput>"); return; }
 				Promise.all(files.map(function (file) {
-					return galaxiePictures.prepare(file.data, { quality: slider ? slider.value() : 0, name: file.name, webp: false }).then(function (made) { return made.file.size; }, function () { return file.size || 0; });
+					return galaxiePictures.prepare(file.data, { quality: slider ? slider.value() : 0, name: file.name }).then(function (made) { if (made.makeWebp) { later = true; } return (made.webp || made.file).size; }, function () { return file.size || 0; });
 				})).then(function (sizes) {
 					if (now !== last) { return; }
 					var add = function (a, b) { return a + b; };
 					say((files.length === 1 ? "This picture is " : files.length + " pictures, ") + kb(files.map(function (f) { return f.size || 0; }).reduce(add, 0))
-						+ (files.length === 1 ? "" : " in all") + ". Your readers will get " + kb(sizes.reduce(add, 0)) + ".");
+						+ (files.length === 1 ? "" : " in all") + (later ? ". Your blog will make smaller copies for your readers." : ". Your readers will get " + kb(sizes.reduce(add, 0)) + "."));
 				});
 			};
 			var soon = function () { clearTimeout(timer); timer = setTimeout(run, 250); };
@@ -136,6 +136,7 @@
 			var slider = $("#<cfoutput>#sliderId#</cfoutput>").data("kendoSlider");
 			return slider ? slider.value() : 0;
 		});
+		galaxiePictures.sendCopies(uppy);
 
 		<!--- 3) When the upload button was pressed --->
 		uppy.on('upload', (data) => {

@@ -10,6 +10,7 @@
 	galaxiePictures.prepare(file, { quality, name, webp, card })   a promise of { file, name, type, webp, card }; webp and card are null when there isn't one
 	galaxiePictures.wants(endpoint)                          is this an upload for a post's pictures (and not a logo or an icon)?
 	galaxiePictures.useWith(uppy, endpoint, getQuality)      does it for every picture an Uppy window uploads
+	galaxiePictures.sendCopies(uppy)                         also sends the WebP copies when Uppy uploads all its pictures at once
 	galaxiePictures.fill(formData, file, name, endpoint, quality)   does it for a plain form: a promise, done when the fields are in
 */
 (function (window) {
@@ -116,8 +117,8 @@
 		return ((endpoint.match(/[?&]mediaProcessType=([a-z0-9]+)/i) || [])[1] || "enclosure").toLowerCase();
 	}
 	function wants(endpoint) { return /^(enclosure|post|herocoverimage|gallery|carousel|mediavideocoverurl|pagecollectionhero)$/.test(kind(endpoint)); }
-	// These take the WebP copy. Galleries and carousels send all their pictures in one go, without copies.
-	function copies(endpoint) { return /^(enclosure|post|herocoverimage)$/.test(kind(endpoint)); }
+	// These take the WebP copy.
+	function copies(endpoint) { return /^(enclosure|post|herocoverimage|gallery|carousel)$/.test(kind(endpoint)); }
 
 	// These have a card on the front page or in a list (uploadImage in ProxyController.cfc).
 	function cards(endpoint) { return /^(enclosure|herocoverimage|pagecollectionhero)$/.test(kind(endpoint)); }
@@ -141,6 +142,20 @@
 		});
 	}
 
+	// Galleries and carousels send all their pictures in one request, and Uppy leaves out what belongs to one picture: the copies are added here.
+	function sendCopies(uppy) {
+		var sender = uppy.getPlugin("XHRUpload"), make = sender.createBundledUpload;
+		sender.createBundledUpload = function (files, options) {
+			var form = make.call(this, files, options), names = [];
+			files.forEach(function (item) {
+				if (item.meta.webpCopy) { form.append(options.fieldName, item.meta.webpCopy, item.meta.webpCopy.name); }
+				if (item.meta.makeWebp) { names.push(item.name.replace(/\.[^.]+$/, "")); }
+			});
+			if (names.length) { form.append("makeWebp", names.join("|")); }
+			return form;
+		};
+	}
+
 	function fill(formData, file, name, endpoint, quality) {
 		var made = wants(endpoint) ? prepare(file, { quality: quality, name: name, webp: copies(endpoint), card: cards(endpoint) }) : Promise.resolve({ file: file, name: name, webp: null });
 		return made.then(function (made) {
@@ -153,6 +168,6 @@
 
 	window.galaxiePictures = {
 		init: function (options) { for (var key in options) { settings[key] = options[key]; } },
-		prepare: prepare, wants: wants, copies: copies, useWith: useWith, fill: fill
+		prepare: prepare, wants: wants, copies: copies, useWith: useWith, sendCopies: sendCopies, fill: fill
 	};
 })(window);
