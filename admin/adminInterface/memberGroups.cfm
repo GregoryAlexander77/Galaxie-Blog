@@ -16,7 +16,7 @@ deleteMemberGroup, addMemberToGroup and removeGroupMembership (EditUser). --->
 <cfset groupsUserRows = queryExecute("SELECT FullName, FirstName, LastName, UserName, Email FROM Users WHERE BlogRef = :blogId AND Active = :active",
 	{ blogId = { value = application.BlogDbObj.getBlogId(), cfsqltype = "cf_sql_integer" }, active = { value = 1, cfsqltype = "cf_sql_bit" } })>
 <cfloop query="groupsUserRows"><cfset arrayAppend(groupsUsers, [trim(groupsUserRows.FullName), trim(groupsUserRows.FirstName), trim(groupsUserRows.LastName), trim(groupsUserRows.UserName), trim(groupsUserRows.Email)])></cfloop>
-<cfset groupsSourceWords = { "hand": "Added by hand", "rule": "By a rule", "booking": "Booked", "purchase": "Bought", "subscription": "Subscribed" }>
+<cfset groupsSourceWords = { "hand": "Added", "rule": "By a rule", "booking": "Booked", "purchase": "Bought", "subscription": "Subscribed" }>
 <!--- Group rules (step 4): the details a condition can look at, and how it compares them. --->
 <cfset groupsDetailLabels = application.members.detailLabels()>
 <cfset groupsOperators = application.memberGroups.ruleOperators()>
