@@ -1363,7 +1363,6 @@
 	<cfif smallScreen>
 	  <tr valign="middle">
 		<td class="<cfoutput>#thisContentClass#</cfoutput>" colspan="2">
-			<i class="fas fa-code"></i> 
 			<label for="post">Custom Code:</label>
 		</td>
 	   </tr>
@@ -1378,7 +1377,6 @@
 	<cfelse><!---<cfif smallScreen>--->
 	  <tr valign="middle" height="35">
 		<td align="right" valign="middle" class="<cfoutput>#thisContentClass#</cfoutput>" style="width: 10%">
-			<i class="fas fa-code"></i> 
 			<label for="post">Custom Code:</label>
 		</td>
 		<td align="center" class="<cfoutput>#thisContentClass#</cfoutput>">
