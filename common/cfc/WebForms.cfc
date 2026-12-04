@@ -138,7 +138,7 @@
 		"confirmationMessage": "Thank you for taking the time to share this!", "offerSubscribe": false,
 		"fields": [
 			starterField("Name", "text", true, "", "As you'd like it shown."),
-			starterField("Email address", "email", true, "", "Never shown on the site."),
+			starterField("Email address", "email", true, "", "Your email address is never shown to the public."),
 			starterField("Your town or role", "text", false, "eg. Seattle, or Small business owner"),
 			starterField("Your experience", "textarea", true),
 			starterField("Permission", "consent", true, "", "", "You may publish my words and name on this site.")
@@ -152,7 +152,7 @@
 		"confirmationMessage": "Thank you for signing!", "offerSubscribe": false,
 		"fields": [
 			starterField("Name", "text", true),
-			starterField("Email address", "email", true, "", "Never shown on the site."),
+			starterField("Email address", "email", true, "", "Your email address is never shown to the public."),
 			starterField("City or town", "text", false),
 			starterField("Why are you signing?", "textarea", false, "", "Optional. Only the organizers see this."),
 			starterField("List my name", "consent", false, "", "", "Show my name and town on the list of people who signed.")
