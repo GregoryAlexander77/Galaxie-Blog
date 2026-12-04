@@ -5,7 +5,7 @@
 	Two files go up. The first is the picture itself, at most 1920 pixels on its longest side: a JPG, or a PNG when it has see-through parts or
 	is a screenshot or drawing. Galaxie makes the share pictures, the card and the thumbnail from it, and older email programs show it. The
 	second is a WebP copy, which is what the page shows (the webpCopy field of uploadImage in ProxyController.cfc). Safari can't make a WebP, so
-	from there only the first one goes up. Where ColdFusion can't write WebP, a small WebP for the front page card goes up too (cardCopy). GIFs, and the Image Quality slider at 100%, leave the picture as it is.
+	from there only the first one goes up, and ColdFusion 2025 or Lucee makes the WebP (makeWebp). Where ColdFusion can't write WebP, a small WebP for the front page card goes up too (cardCopy). GIFs, and the Image Quality slider at 100%, leave the picture as it is.
 
 	galaxiePictures.prepare(file, { quality, name, webp, card })   a promise of { file, name, type, webp, card }; webp and card are null when there isn't one
 	galaxiePictures.wants(endpoint)                          is this an upload for a post's pictures (and not a logo or an icon)?
@@ -95,6 +95,7 @@
 				}
 				if (options.webp === false || !settings.servesWebp) { return withCard(out); }
 				return encode(canvas, "image/webp", quality).then(function (webp) {
+					out.makeWebp = !webp && settings.readsWebp;
 					if (webp && webp.size < out.file.size * 0.9) { out.webp = webp; }
 					return withCard(out);
 				});
@@ -132,6 +133,7 @@
 					meta.name = made.name;
 					meta.type = made.type;
 					if (made.webp) { meta.webpCopy = copyOf(made); } else { delete meta.webpCopy; }
+					if (made.makeWebp) { meta.makeWebp = "1"; } else { delete meta.makeWebp; }
 					if (made.card) { meta.cardCopy = cardOf(made); } else { delete meta.cardCopy; }
 					uppy.setFileState(id, { data: made.file, name: made.name, type: made.type, size: made.file.size, extension: made.name.split(".").pop(), meta: meta });
 				});
@@ -144,6 +146,7 @@
 		return made.then(function (made) {
 			formData.append("file", made.file, made.name);
 			if (made.webp) { formData.append("webpCopy", copyOf(made)); }
+			if (made.makeWebp) { formData.append("makeWebp", "1"); }
 			if (made.card) { formData.append("cardCopy", cardOf(made)); }
 		});
 	}

@@ -437,7 +437,7 @@
 				bundle: false,
 				// This is Uppy 1.x, and uploadImage() is a remote CFC method that rejects the whole request if an
 				// unrecognized form field shows up - keep this whitelist in sync with whatever setMeta() calls below.
-				metaFields: ['quality', 'webpCopy', 'cardCopy'],
+				metaFields: ['quality', 'webpCopy', 'cardCopy', 'makeWebp'],
 				endpoint: config.endpoint
 			});
 
@@ -465,6 +465,7 @@
 					if (!galaxiePictures.wants(config.endpoint)) { asIs(); return; }
 					galaxiePictures.prepare(file, { quality: uploadQuality(), name: estimateName, webp: galaxiePictures.copies(config.endpoint) }).then(function (made) {
 						if (run !== estimateRun) { return; }
+						if (made.makeWebp) { estimateSay("This picture is " + estimateKb(file.size) + ". Your blog will make a smaller copy for your readers."); return; }
 						var small = made.webp || made.file;
 						if (small === file) { asIs(); return; }
 						estimateSay("This picture is " + estimateKb(file.size) + ". Your readers will get " + estimateKb(small.size) + ".");

@@ -8581,6 +8581,7 @@
 		<cfargument name="quality" default="" required="false">
 		<!--- The WebP copy the browser made of the picture (2026-12-03, common/js/galaxiePictures.js). It comes in with the other files below. --->
 		<cfargument name="webpCopy" default="" required="false">
+		<cfargument name="makeWebp" default="" required="false" hint="1 when the browser (Safari) can't make the WebP copy, so it's made here where ColdFusion or Lucee can.">
 		<cfargument name="cardCopy" default="" required="false" hint="The same, for the front page card, where ColdFusion can't write WebP.">
 
 		<!--- Make sure that output is turned on when debugging --->
@@ -8956,6 +8957,9 @@
 							
 					<!--- A6 The page shows the WebP copy (2026-12-03). The uploaded picture stays next to it: the share pictures, the card and the
 					thumbnail were made from it, and emails use those. --->
+					<cfif arguments.makeWebp eq "1" and not len(local.webpCopy) and not local.webpTaken and application.imageEngineSupportsWebP and application.serverSupportsWebP>
+						<cfset local.webpCopy = ImageObj.createWebpCopy(destination & "/" & image.serverFile, resolvedImageQuality)>
+					</cfif>
 					<cfif len(local.webpCopy)>
 						<cfif local.webpTaken>
 							<cftry><cfset fileDelete(local.webpCopy)><cfcatch type="any"></cfcatch></cftry>

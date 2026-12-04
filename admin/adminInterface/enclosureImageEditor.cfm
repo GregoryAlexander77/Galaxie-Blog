@@ -329,7 +329,7 @@
 			galaxieBlogErrors.log: "Function uploadImage does not support type as an argument") - metaFields (the
 			v1 option name; v3+ renamed this to allowedMetaFields) whitelists only the one meta field this upload
 			actually adds. --->
-			metaFields: ['quality', 'webpCopy', 'cardCopy'],
+			metaFields: ['quality', 'webpCopy', 'cardCopy', 'makeWebp'],
 			endpoint: '<cfoutput>#imageHandlerUrl#</cfoutput>'
 		});
 

@@ -240,6 +240,22 @@
 		</cftry>
 	</cffunction>
 
+	<cffunction name="createWebpCopy" access="public" output="false" returntype="string"
+			hint="A WebP copy of an uploaded picture, for a browser that can't make one (Safari). Returns its full path in the temporary folder, or empty when it can't be made or isn't clearly smaller.">
+		<cfargument name="imagePath" type="string" required="yes">
+		<cfargument name="quality" type="numeric" required="no" default="0.8">
+		<cfset var copyPath = getTempDirectory() & "galaxie-" & createUUID() & ".webp">
+		<cftry>
+			<cfset imageWrite(imageRead(arguments.imagePath), copyPath, min(arguments.quality, 0.95), true)>
+			<cfif getFileInfo(copyPath).size lt getFileInfo(arguments.imagePath).size * 0.9>
+				<cfreturn copyPath>
+			</cfif>
+			<cfcatch type="any"></cfcatch>
+		</cftry>
+		<cftry><cfif fileExists(copyPath)><cfset fileDelete(copyPath)></cfif><cfcatch type="any"></cfcatch></cftry>
+		<cfreturn "">
+	</cffunction>
+
 	<cffunction name="saveCardCopy" access="public" output="false" returntype="void"
 			hint="Puts the WebP card the browser made (galaxiePictures.js) next to the card createCardImage made, or removes the old WebP when there is no new one. photo.png and photo.jpg share one WebP name, so with a card of the other kind there, neither gets a WebP.">
 		<cfargument name="pictureFile" type="string" required="yes" hint="The uploaded picture's file name.">
