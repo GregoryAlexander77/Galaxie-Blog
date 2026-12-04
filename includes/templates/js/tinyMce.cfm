@@ -668,17 +668,14 @@
 					text: 'Tabs',
 					getSubmenuItems: function () {
 						var items = [
+							{ type: 'menuitem', text: 'New tabs', onAction: function () {
+								galaxieTabsInsert(galaxieTabsHtml('', [{ title: 'Tab 1', body: galaxieTabText(1) }, { title: 'Tab 2', body: galaxieTabText(2) }]));
+							} },
 							{ type: 'menuitem', text: 'Script and Tags (CFML code)', onAction: function () {
 								galaxieTabsInsert(galaxieTabsHtml('cfml', [
 									{ title: 'Script', body: '<pre class="language-cfscript"><code>// Double-click here to add the CFScript version.</code></pre>' },
 									{ title: 'Tags', body: '<pre class="language-markup"><code>&lt;!--- Double-click here to add the tag version. ---&gt;</code></pre>' }
 								]));
-							} },
-							{ type: 'menuitem', text: 'Two tabs', onAction: function () {
-								galaxieTabsInsert(galaxieTabsHtml('', [{ title: 'Tab 1', body: galaxieTabText(1) }, { title: 'Tab 2', body: galaxieTabText(2) }]));
-							} },
-							{ type: 'menuitem', text: 'Three tabs', onAction: function () {
-								galaxieTabsInsert(galaxieTabsHtml('', [{ title: 'Tab 1', body: galaxieTabText(1) }, { title: 'Tab 2', body: galaxieTabText(2) }, { title: 'Tab 3', body: galaxieTabText(3) }]));
 							} }
 						];
 						var tab = galaxieTabAt();
