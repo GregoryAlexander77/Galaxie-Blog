@@ -4257,7 +4257,7 @@
 											<!-- Give sufficient room for a logo. -->
 											<td id="logo" name="logo" valign="middle" >									
 												<!-- Light mode logo --> 
-												<a href="https://www.gregoryalexander.com/blog" target="_blank">
+												<a href="<cfoutput>#application.blogHostUrl#</cfoutput>" target="_blank">
 													<img class="light-img" src="<cfoutput>#application.blogHostUrl##logoPath#</cfoutput>" alt="<cfoutput>#application.BlogDbObj.getBlogTitle()#</cfoutput>"
 												style="color:#4A4A4A; font-family: Arial, sans-serif; text-align:left; font-weight:bold; font-size:24px; text-decoration: none; padding: 0; padding-left: 15px"> 
 
@@ -4325,7 +4325,7 @@
 
 							  <p style="font-family: Arial, sans-serif;font-size:14px;line-height:24px;mso-line-height-rule:exactly;color:#0a080b;margin-bottom:20px;"><cfoutput>#application.BlogDbObj.getBlogTitle()#</cfoutput><br>
 								<br>
-								<a href="<cfoutput>#application.blogHostUrl#</cfoutput>/?about" class="link" target="_blank" style="color: #0A080B; text-decoration: underline;">About</a> &nbsp;&nbsp;|&nbsp;&nbsp;<a href="<cfoutput>#application.blogHostUrl#</cfoutput>/?contact" class="link" target="_blank" style="color: #0a080b; text-decoration: underline;">Contact</a> &nbsp;&nbsp;|&nbsp;&nbsp;<a href="<cfoutput>#arguments.unSubscribeLink#</cfoutput>" class="link" target="_blank" style="color: #0a080b; text-decoration: underline;">Unsubscribe</a> </p></td>
+								<a href="<cfoutput>#application.blogHostUrl#</cfoutput>/?about" class="link" target="_blank" style="color: #0A080B; text-decoration: underline;">About</a> &nbsp;&nbsp;|&nbsp;&nbsp;<a href="<cfoutput>#application.blogHostUrl#</cfoutput>/?contact" class="link" target="_blank" style="color: #0a080b; text-decoration: underline;">Contact</a><cfif len(arguments.unSubscribeLink)> &nbsp;&nbsp;|&nbsp;&nbsp;<a href="<cfoutput>#arguments.unSubscribeLink#</cfoutput>" class="link" target="_blank" style="color: #0a080b; text-decoration: underline;">Unsubscribe</a></cfif> </p></td>
 						  </tr>
 						</table>
 					</td>
