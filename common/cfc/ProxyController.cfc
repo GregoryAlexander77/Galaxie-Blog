@@ -5125,6 +5125,10 @@
 			<cfcatch type="GalaxiePackage"><cfset response[ "errorMessage" ] = cfcatch.message></cfcatch>
 			<cfcatch type="any">
 				<cfset response[ "errorMessage" ] = "The import stopped: " & cfcatch.message & (len(cfcatch.detail) ? " " & cfcatch.detail : "") & " Press Import again to carry on from here.">
+				<!--- Where it happened, for whoever has to look into it. --->
+				<cfif isArray(cfcatch.tagContext ?: "") and arrayLen(cfcatch.tagContext)>
+					<cfset response[ "errorMessage" ] &= " (" & listLast(cfcatch.tagContext[1].template, "/\") & ", line " & cfcatch.tagContext[1].line & ")">
+				</cfif>
 			</cfcatch>
 		</cftry>
 		<cfif application.serverProduct eq 'Lucee'><cfreturn response><cfelse><cfreturn serializeJSON(response)></cfif>

@@ -1,15 +1,25 @@
 <!--- Import and Export (window 41, 2026-11-17, owner): back up the blog's content as a Galaxie Blog package (a .zip), and import -
 a package (a backup, or a blog moved from another server) or another blog's content (BlogCFC now, WordPress next). Every source
-becomes the same package, shown in the Ready to import section before anything is saved. The work is in
+becomes the same package, shown in the import window before anything is saved. The work is in
 common/cfc/BlogPackage.cfc and common/cfc/importers/; ProxyController.cfc exportBlogPackage, openBlogPackage, readBlogCfc,
 importBlogPackageStep, discardBlogPackage. The older two-step BlogCFC import is still window 129, no longer linked here (owner, 2026-11-18). --->
 <cfset blockClass = HtmlUtilsObj.getKendoClass('')>
 <cfset exportUrl = application.baseUrl & "/common/cfc/ProxyController.cfc?method=exportBlogPackage&csrfToken=" & encodeForUrl(csrfToken)>
+<style>
+	#importExportPanelBar, #importExportPanelBar .k-item, #importExportPanelBar .k-link, #importExportPanelBar .k-header, #importExportPanelBar .k-content,
+	#importExportPanelBar > .k-item > *, #importExportPanelBar > .k-item > * > * { border: none !important; box-shadow: none !important; background-image: none !important; }
+	#importExportPanelBar .importPanel { padding: 12px 15px; }
+	<!--- The rule above also takes the thin line between rows away; put it back. --->
+	#importExportPanelBar td.border { border-top: 1px solid rgba(128,128,128,.45) !important; }
+	#importExportPanelBar .k-form-hint { font-size: inherit; }
+</style>
 <cfoutput>
+<ul id="importExportPanelBar">
+<li>
+	Back up your blog
+	<div><div class="importPanel">
 <table align="center" class="k-content adminBlocks" width="100%" cellpadding="5" cellspacing="0" border="0" style="table-layout: fixed">
 	<colgroup><col style="width: 20%"><col></colgroup>
-	<tr><td colspan="2" class="#blockClass#"><h4 class="adminBlockHeading">Back up your blog</h4></td></tr>
-	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
 	<tr><td colspan="2" class="#blockClass#">Downloads your posts, pages, categories, tags and comments, with the pictures they use, as one .zip file. Keep it somewhere safe, or import it below on another Galaxie Blog to move your blog to a new server or database. It can take a minute on a big blog.</td></tr>
 	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
 	<tr>
@@ -22,12 +32,15 @@ importBlogPackageStep, discardBlogPackage. The older two-step BlogCFC import is 
 	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
 	<tr><td colspan="2" class="#blockClass#"><span class="k-form-hint">Not in the backup yet: your settings, themes, menus, scenes, forms, users' passwords, members, bookings and the shop. Make a database backup too, as you do now.</span></td></tr>
 
-	<tr class="blockSpacer"><td colspan="2" class="#blockClass#"></td></tr>
-	<cfset blockClass = HtmlUtilsObj.getKendoClass(blockClass)>
-	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
-	<tr><td colspan="2" class="#blockClass#"><h4 class="adminBlockHeading">Import a Galaxie Blog package</h4></td></tr>
-	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
-	<tr><td colspan="2" class="#blockClass#">Choose a package (.zip): a backup from above, or one from another Galaxie Blog. You'll see what's in it before anything is saved.</td></tr>
+</table>
+	</div></div>
+</li>
+<li>
+	Import a Galaxie Blog package
+	<div><div class="importPanel">
+<table align="center" class="k-content adminBlocks" width="100%" cellpadding="5" cellspacing="0" border="0" style="table-layout: fixed">
+	<colgroup><col style="width: 20%"><col></colgroup>
+	<tr><td colspan="2" class="#blockClass#">Choose a package (.zip): a backup from above, or one from another Galaxie Blog. A window then shows what's in it, before anything is saved.</td></tr>
 	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
 	<tr>
 		<td class="#blockClass#" align="right">Package:</td>
@@ -38,11 +51,14 @@ importBlogPackageStep, discardBlogPackage. The older two-step BlogCFC import is 
 		</td>
 	</tr>
 
-	<tr class="blockSpacer"><td colspan="2" class="#blockClass#"></td></tr>
-	<cfset blockClass = HtmlUtilsObj.getKendoClass(blockClass)>
-	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
-	<tr><td colspan="2" class="#blockClass#"><h4 class="adminBlockHeading">Import from BlogCFC</h4></td></tr>
-	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+</table>
+	</div></div>
+</li>
+<li>
+	Import from BlogCFC
+	<div><div class="importPanel">
+<table align="center" class="k-content adminBlocks" width="100%" cellpadding="5" cellspacing="0" border="0" style="table-layout: fixed">
+	<colgroup><col style="width: 20%"><col></colgroup>
 	<tr><td colspan="2" class="#blockClass#">Brings in a BlogCFC blog's entries, pages, categories, related entries and comments, straight from its database. First add the BlogCFC database as a datasource in the ColdFusion or Lucee Administrator, then type its name here. Importing again updates what came in before, including entries brought in with the older BlogCFC import.</td></tr>
 	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
 	<tr>
@@ -72,11 +88,14 @@ importBlogPackageStep, discardBlogPackage. The older two-step BlogCFC import is 
 		</td>
 	</tr>
 
-	<tr class="blockSpacer"><td colspan="2" class="#blockClass#"></td></tr>
-	<cfset blockClass = HtmlUtilsObj.getKendoClass(blockClass)>
-	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
-	<tr><td colspan="2" class="#blockClass#"><h4 class="adminBlockHeading">Import from WordPress</h4></td></tr>
-	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+</table>
+	</div></div>
+</li>
+<li>
+	Import from WordPress
+	<div><div class="importPanel">
+<table align="center" class="k-content adminBlocks" width="100%" cellpadding="5" cellspacing="0" border="0" style="table-layout: fixed">
+	<colgroup><col style="width: 20%"><col></colgroup>
 	<tr><td colspan="2" class="#blockClass#">In your WordPress admin, open Tools, then Export, choose All content and download the export file. Choose that .xml file here. It brings in your posts, pages, categories, tags, authors and comments. Old WordPress links to your posts are sent to their new addresses here, when this blog is on the same domain.</td></tr>
 	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
 	<tr>
@@ -95,11 +114,14 @@ importBlogPackageStep, discardBlogPackage. The older two-step BlogCFC import is 
 		</td>
 	</tr>
 
-	<tr class="blockSpacer"><td colspan="2" class="#blockClass#"></td></tr>
-	<cfset blockClass = HtmlUtilsObj.getKendoClass(blockClass)>
-	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
-	<tr><td colspan="2" class="#blockClass#"><h4 class="adminBlockHeading">Import from Wix</h4></td></tr>
-	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+</table>
+	</div></div>
+</li>
+<li>
+	Import from Wix
+	<div><div class="importPanel">
+<table align="center" class="k-content adminBlocks" width="100%" cellpadding="5" cellspacing="0" border="0" style="table-layout: fixed">
+	<colgroup><col style="width: 20%"><col></colgroup>
 	<tr><td colspan="2" class="#blockClass#">Wix has no export file, so Galaxie reads your posts through Wix's own connection for developers. In Wix, open your account's API Keys Manager, make a key with the Wix Blog read permission for this site, and paste it here. Your site ID is in your Wix dashboard's address, right after /dashboard/. Every published post comes over with its categories, tags and pictures; drafts and comments stay on Wix. The key is used for this import only and isn't saved.</td></tr>
 	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
 	<tr>
@@ -126,11 +148,14 @@ importBlogPackageStep, discardBlogPackage. The older two-step BlogCFC import is 
 	</tr>
 
 	<!--- Import from a feed (2026-11-19, owner): any blog's RSS or Atom feed, mostly for filling test sites (importers/FeedImporter.cfc). --->
-	<tr class="blockSpacer"><td colspan="2" class="#blockClass#"></td></tr>
-	<cfset blockClass = HtmlUtilsObj.getKendoClass(blockClass)>
-	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
-	<tr><td colspan="2" class="#blockClass#"><h4 class="adminBlockHeading">Import from a feed</h4></td></tr>
-	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+</table>
+	</div></div>
+</li>
+<li>
+	Import from a feed
+	<div><div class="importPanel">
+<table align="center" class="k-content adminBlocks" width="100%" cellpadding="5" cellspacing="0" border="0" style="table-layout: fixed">
+	<colgroup><col style="width: 20%"><col></colgroup>
 	<tr><td colspan="2" class="#blockClass#">Almost every blog has an RSS or Atom feed, so this works with blogs that have no export file, and it's a quick way to fill a test site with real posts. Paste the feed's address: on WordPress it's the blog's address followed by <code>/feed/</code>, on Galaxie Blog <code>/rss.cfm</code>. Posts come in with their title, date, author, categories and text. A feed doesn't carry comments, drafts or pages, and some blogs only put a summary of each post in it. Importing the same feed again updates the posts instead of copying them. The posts keep no redirect from their old addresses, since they still belong to the blog they came from.</td></tr>
 	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
 	<tr>
@@ -156,45 +181,51 @@ importBlogPackageStep, discardBlogPackage. The older two-step BlogCFC import is 
 		</td>
 	</tr>
 
-	<!--- Ready to import: the same for every source. Shown once a package or a blog has been read. --->
-	<tr class="blockSpacer packageSectionRow" style="display: none;"><td colspan="2" class="#blockClass#"></td></tr>
-	<cfset blockClass = HtmlUtilsObj.getKendoClass(blockClass)>
-	<tr class="blockSpacer packageSectionRow" style="display: none;"><td colspan="2" class="border #blockClass#"></td></tr>
-	<tr class="packageSectionRow" style="display: none;"><td colspan="2" class="#blockClass#"><h4 class="adminBlockHeading">Import</h4></td></tr>
-	<tr class="blockSpacer packagePreviewRow" style="display: none;"><td colspan="2" class="border #blockClass#"></td></tr>
-	<tr class="packagePreviewRow" style="display: none;"><td colspan="2" class="#blockClass#">Nothing has been saved yet. Importing again later updates what this brings in; it doesn't make copies. Posts keep their addresses, and a post whose author has no user here is put under your name.</td></tr>
-	<tr class="blockSpacer packagePreviewRow" style="display: none;"><td colspan="2" class="border #blockClass#"></td></tr>
-	<tr class="packagePreviewRow" style="display: none;">
-		<td class="#blockClass#" align="right">Found:</td>
+</table>
+	</div></div>
+</li>
+</ul>
+
+<!--- The import window (2026-12-04, owner): opens once a package or a blog has been read; the same for every source. --->
+<template id="packageWindowTemplate">
+<cfset blockClass = HtmlUtilsObj.getKendoClass('')>
+<table align="center" class="#blockClass#" width="100%" cellpadding="2" cellspacing="0">
+	<tr class="packagePreviewRow"><td colspan="2" class="#blockClass#">Nothing has been saved yet. Importing again later updates what this brings in; it doesn't make copies. Posts keep their addresses, and a post whose author has no user here is put under your name.</td></tr>
+	<tr class="blockSpacer packagePreviewRow"><td colspan="2" class="border #blockClass#"></td></tr>
+	<tr class="packagePreviewRow">
+		<td class="#blockClass#" align="right" style="width: 20%;">Found:</td>
 		<td class="#blockClass#" id="packagePreview"></td>
 	</tr>
-	<tr class="blockSpacer packagePreviewRow" style="display: none;"><td colspan="2" class="border #blockClass#"></td></tr>
 	<cfif application.serverSupportsWebP>
-	<tr class="packagePreviewRow" style="display: none;"><td colspan="2" class="#blockClass#">WebP pictures are much smaller, so the pages load faster. The JPG and PNG pictures are kept for emails and sharing. Keep this window open while the copies are made.</td></tr>
-	<tr class="blockSpacer packagePreviewRow" style="display: none;"><td colspan="2" class="border #blockClass#"></td></tr>
-	<tr class="packagePreviewRow" style="display: none;">
+	<cfset blockClass = HtmlUtilsObj.getKendoClass(blockClass)>
+	<tr class="blockSpacer packagePreviewRow"><td colspan="2" class="border #blockClass#"></td></tr>
+	<tr class="packagePreviewRow"><td colspan="2" class="#blockClass#">WebP pictures are much smaller, so the pages load faster. The JPG and PNG pictures are kept for emails and sharing. Keep this window open while the copies are made.</td></tr>
+	<tr class="blockSpacer packagePreviewRow"><td colspan="2" class="border #blockClass#"></td></tr>
+	<tr class="packagePreviewRow">
 		<td class="#blockClass#" align="right"><label for="packageWebp">WebP copies:</label></td>
 		<td class="#blockClass#"><input type="checkbox" id="packageWebp" class="k-checkbox"> <label for="packageWebp">Make WebP copies of the pictures and show those on the pages</label></td>
 	</tr>
-	<tr class="blockSpacer packagePreviewRow" style="display: none;"><td colspan="2" class="border #blockClass#"></td></tr>
 	</cfif>
-	<tr class="packagePreviewRow" style="display: none;">
+	<cfset blockClass = HtmlUtilsObj.getKendoClass(blockClass)>
+	<tr class="blockSpacer packageProgressRow" style="display: none;"><td colspan="2" class="border #blockClass#"></td></tr>
+	<tr class="packageProgressRow" style="display: none;">
+		<td class="#blockClass#" align="right" style="width: 20%;">Progress:</td>
+		<td class="#blockClass#">
+			<!--- A plain bar in the theme's highlight color (Kendo's progress bar isn't in the libraries the admin loads). --->
+			<div style="width: 95%; height: 14px; border: 1px solid rgba(128,128,128,.5); border-radius: 7px; overflow: hidden;"><div id="packageProgress" class="k-state-selected" style="width: 0; height: 100%;"></div></div>
+			<div id="packageProgressText" style="max-height: 40vh; overflow-y: auto;"></div>
+		</td>
+	</tr>
+	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+	<tr>
 		<td class="#blockClass#"></td>
 		<td class="#blockClass#">
 			<button type="button" id="packageImport" class="k-button k-primary" title="Save what was found to this blog; updates what came in before">Import</button>
 			<button type="button" id="packageCancel" class="k-button">Cancel</button>
 		</td>
 	</tr>
-	<tr class="blockSpacer packageProgressRow" style="display: none;"><td colspan="2" class="border #blockClass#"></td></tr>
-	<tr class="packageProgressRow" style="display: none;">
-		<td class="#blockClass#" align="right">Progress:</td>
-		<td class="#blockClass#">
-			<!--- A plain bar in the theme's highlight color (Kendo's progress bar isn't in the libraries the admin loads). --->
-			<div style="width: 95%; height: 14px; border: 1px solid rgba(128,128,128,.5); border-radius: 7px; overflow: hidden;"><div id="packageProgress" class="k-state-selected" style="width: 0; height: 100%;"></div></div>
-			<div id="packageProgressText" class="k-form-hint"></div>
-		</td>
-	</tr>
 </table>
+</template>
 </cfoutput>
 
 <script>
@@ -202,13 +233,15 @@ importBlogPackageStep, discardBlogPackage. The older two-step BlogCFC import is 
 		var proxy = "<cfoutput>#application.baseUrl#</cfoutput>/common/cfc/ProxyController.cfc";
 		var token = "<cfoutput>#jsStringFormat(csrfToken)#</cfoutput>";
 		var jobId = "";
+		var importing = false;
+		$("#importExportPanelBar").kendoPanelBar({ expandMode: "multiple" });
 
 		function asObject(r) { if (typeof r === "string") { try { r = JSON.parse(r); } catch (e) { r = {}; } } return r || {}; }
 		function problem(title, message) {
 			$.when(kendo.ui.ExtAlertDialog.show({ title: title, message: $("<div/>").text(message || "").html(), icon: "k-ext-warning", width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>" }));
 		}
 		function plural(n, one, many) { return n + " " + (n === 1 ? one : many); }
-		function busy(on) { $(".sourceButton, #packageImport, #packageCancel").prop("disabled", on); }
+		function busy(on) { importing = on; $(".sourceButton, #packageImport, #packageCancel").prop("disabled", on); }
 
 		<!--- The download is a plain link; say it's being made, since a big blog takes a moment before the browser shows it. --->
 		$("#packageExportLink").on("click", function() {
@@ -216,7 +249,7 @@ importBlogPackageStep, discardBlogPackage. The older two-step BlogCFC import is 
 			setTimeout(function() { $("#packageExportStatus").text(""); }, 20000);
 		});
 
-		<!--- What a source holds, in the Ready to import section. --->
+		<!--- What a source holds, in its own window, with the Import button. --->
 		function showPreview(r, statusSelector, label) {
 			jobId = r.jobId;
 			var p = r.preview || {}, src = p.source || {};
@@ -228,16 +261,32 @@ importBlogPackageStep, discardBlogPackage. The older two-step BlogCFC import is 
 			}
 			lines.push(plural(p.posts || 0, "post", "posts") + ", " + plural(p.pages || 0, "page", "pages") + ", " + plural(p.categories || 0, "category", "categories") + ", " + plural(p.tags || 0, "tag", "tags") + ", " + plural(p.comments || 0, "comment", "comments") + " and " + plural(p.pictures || 0, "picture", "pictures") + ".");
 			if (p.postsAlreadyHere) { lines.push(plural(p.postsAlreadyHere, "post or page is", "posts and pages are") + " already on this blog and will be updated."); }
-			$("#packagePreview").empty();
-			$.each(lines, function(i, line) { $("#packagePreview").append($("<div/>").text(line)); });
-			$(".packageProgressRow").hide();
-			$("#packageProgress").css("width", "0");
-			$("#packageProgressText").empty();
 			$("#packageStatus, #blogCfcStatus, #wordPressStatus, #wixStatus, #feedStatus").text("");
-			$(statusSelector).text(label + " is ready. Press Import at the bottom of this window.");
-			$(".packageSectionRow, .packagePreviewRow").show();
-			<!--- The section is below every source: go there, or it looks like nothing happened. --->
-			$(".packageSectionRow h4")[0].scrollIntoView({ behavior: "smooth", block: "start" });
+			$(statusSelector).text(label);
+			$("#packageWindow").closest(".k-window").remove();
+			var box = $('<div id="packageWindow"></div>').html($("#packageWindowTemplate").html()).appendTo(document.body);
+			$.each(lines, function(i, line) { $("#packagePreview").append($("<div/>").text(line)); });
+			$("#packageImport").on("click", function() {
+				if (!jobId) { return; }
+				busy(true);
+				$(".packageProgressRow").show();
+				step();
+			});
+			$("#packageCancel").on("click", function() { box.data("kendoWindow").close(); });
+			box.kendoWindow({
+				title: "Import",
+				modal: true,
+				resizable: false,
+				actions: ["Close"],
+				width: Math.min(760, $(window).width() - 30),
+				<!--- Not while it's saving; closing before that forgets what was read. --->
+				close: function(e) {
+					if (importing) { e.preventDefault(); return; }
+					discard();
+					$(statusSelector).text("");
+				},
+				deactivate: function() { this.destroy(); }
+			}).data("kendoWindow").center().open();
 		}
 
 		<!--- Sends a file in pieces of 4 MB, then gives done() its id: a server may refuse a big upload (IIS over 30 MB). A piece that
@@ -284,7 +333,6 @@ importBlogPackageStep, discardBlogPackage. The older two-step BlogCFC import is 
 			this.value = "";
 			if (!file) { return; }
 			discard();
-			$(".packageSectionRow, .packagePreviewRow, .packageProgressRow").hide();
 			if (!/\.zip$/i.test(file.name)) { problem("This package can't be imported", "Please choose the .zip file of a Galaxie Blog package."); return; }
 			sendFile(file, "#packageStatus", function(uploadId) {
 				$.ajax({ type: "post", url: proxy + "?method=openBlogPackage", data: { csrfToken: token, uploadId: uploadId }, dataType: "json" })
@@ -308,7 +356,6 @@ importBlogPackageStep, discardBlogPackage. The older two-step BlogCFC import is 
 			this.value = "";
 			if (!file) { return; }
 			discard();
-			$(".packageSectionRow, .packagePreviewRow, .packageProgressRow").hide();
 			if (!/\.xml$/i.test(file.name)) { problem("This file can't be imported", "Please choose the .xml file WordPress made (Tools > Export > All content)."); return; }
 			sendFile(file, "#wordPressStatus", function(uploadId) {
 				$.ajax({ type: "post", url: proxy + "?method=readWordPress", data: { csrfToken: token, uploadId: uploadId, downloadPictures: $("#wordPressPictures").is(":checked") ? "true" : "false" }, dataType: "json" })
@@ -330,7 +377,6 @@ importBlogPackageStep, discardBlogPackage. The older two-step BlogCFC import is 
 			var address = $.trim($("#feedUrl").val());
 			if (!/^https?:\/\/\S+/i.test(address)) { problem("The feed's address", "Paste the feed's whole address, starting with https://. For example https://example.com/feed/."); return; }
 			discard();
-			$(".packageSectionRow, .packagePreviewRow, .packageProgressRow").hide();
 			$("#feedStatus").text($("#feedAllPages").is(":checked") ? "Reading the feed and its older pages. A big blog can take a few minutes..." : "Reading the feed...");
 			busy(true);
 			$.ajax({ type: "post", url: proxy + "?method=readFeed", dataType: "json", timeout: 600000,
@@ -352,7 +398,6 @@ importBlogPackageStep, discardBlogPackage. The older two-step BlogCFC import is 
 			var key = $.trim($("#wixKey").val()), site = $.trim($("#wixSite").val());
 			if (!key || !site) { problem("The key and the site ID", "Paste the API key you made in Wix's API Keys Manager, and your site ID from your Wix dashboard's address."); return; }
 			discard();
-			$(".packageSectionRow, .packagePreviewRow, .packageProgressRow").hide();
 			$("#wixStatus").text("Reading your Wix blog...");
 			busy(true);
 			$.ajax({ type: "post", url: proxy + "?method=readWix", dataType: "json",
@@ -376,7 +421,6 @@ importBlogPackageStep, discardBlogPackage. The older two-step BlogCFC import is 
 			var dsn = $.trim($("#blogCfcDsn").val());
 			if (!dsn) { problem("Which datasource?", "Type the name of the BlogCFC database's datasource, as it is in the ColdFusion or Lucee Administrator."); return; }
 			discard();
-			$(".packageSectionRow, .packagePreviewRow, .packageProgressRow").hide();
 			$("#blogCfcStatus").text("Reading BlogCFC...");
 			busy(true);
 			$.ajax({ type: "post", url: proxy + "?method=readBlogCfc", dataType: "json",
@@ -391,19 +435,6 @@ importBlogPackageStep, discardBlogPackage. The older two-step BlogCFC import is 
 					if (jqXHR.status === 403) { createLoginWindow(); } else { problem("BlogCFC could not be read", error || "The server could not be reached."); }
 				})
 				.always(function() { busy(false); });
-		});
-
-		$("#packageCancel").on("click", function() {
-			discard();
-			$(".packageSectionRow, .packagePreviewRow, .packageProgressRow").hide();
-			$("#packageStatus, #blogCfcStatus, #wordPressStatus, #wixStatus, #feedStatus").text("");
-		});
-
-		$("#packageImport").on("click", function() {
-			if (!jobId) { return; }
-			busy(true);
-			$(".packageProgressRow").show();
-			step();
 		});
 
 		<!--- One batch at a time until it's finished; the server keeps its place, so Import carries on after a problem. --->
@@ -455,7 +486,9 @@ importBlogPackageStep, discardBlogPackage. The older two-step BlogCFC import is 
 			$.each(r.notes || [], function(i, n) { $("#packageProgressText").append($("<div/>").text(n)); });
 			$(".packagePreviewRow").hide();
 			$(".packageProgressRow").show();
-			$("#packageStatus, #blogCfcStatus, #wordPressStatus, #wixStatus, #feedStatus").text("");
+			$("#packageImport").hide();
+			$("#packageCancel").text("Close");
+			$("#packageWindow").data("kendoWindow").center();
 			busy(false);
 			jobId = "";
 			if (typeof galaxieSaved === "function") { galaxieSaved("The import is done."); }

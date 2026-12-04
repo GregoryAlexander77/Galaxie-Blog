@@ -639,7 +639,6 @@
 	<cfset var params = {}>
 	<cfset var name = "">
 	<cfset var p = 0>
-	<cfset var result = "">
 	<cfloop collection="#arguments.fields#" item="name">
 		<cfif structKeyExists(cols, name) and not listFindNoCase(skip, name) and name neq arguments.idColumn>
 			<cfset p++>
@@ -683,14 +682,14 @@
 			<cfset params["v" & p] = typedParam(defaults[name], cols[name])>
 		</cfif>
 	</cfloop>
-	<cfset var marks = []>
-	<cfloop from="1" to="#arrayLen(names)#" index="p"><cfset arrayAppend(marks, ":v" & p)></cfloop>
-	<cfset queryExecute("INSERT INTO " & arguments.table & " (" & arrayToList(names, ", ") & ") VALUES (" & arrayToList(marks, ", ") & ")", params, { result: "result" })>
-	<cfif structKeyExists(result, "generatedKey") and val(result.generatedKey)>
-		<cfreturn val(result.generatedKey)>
-	</cfif>
-	<cfif structKeyExists(result, "identitycol") and val(result.identitycol)>
-		<cfreturn val(result.identitycol)>
+	<!--- cfquery here: ColdFusion 2023 doesn't give a function queryExecute's result, and the new row's id is in it. --->
+	<cfquery result="local.added">
+		INSERT INTO #arguments.table# (#arrayToList(names, ", ")#)
+		VALUES (<cfloop from="1" to="#arrayLen(names)#" index="p"><cfif p gt 1>, </cfif><cfqueryparam attributeCollection="#params['v' & p]#"></cfloop>)
+	</cfquery>
+	<cfif isStruct(local.added ?: "")>
+		<cfif structKeyExists(local.added, "generatedKey") and val(local.added.generatedKey)><cfreturn val(local.added.generatedKey)></cfif>
+		<cfif structKeyExists(local.added, "identitycol") and val(local.added.identitycol)><cfreturn val(local.added.identitycol)></cfif>
 	</cfif>
 	<cfreturn scalar("SELECT MAX(" & arguments.idColumn & ") AS v FROM " & arguments.table, {})>
 </cffunction>
@@ -769,7 +768,7 @@
 <cffunction name="uniqueAlias" access="private" returntype="string" output="false" hint="The alias, with -2, -3... added when another post in this blog already has it.">
 	<cfargument name="alias" type="string" required="true">
 	<cfargument name="ownId" type="numeric" required="true">
-	<cfset var candidate = left(arguments.alias, 95)>
+	<cfset var candidate = left(arguments.alias, 100)><!--- PostAlias holds 100 --->
 	<cfset var n = 1>
 	<cfloop condition="aliasTaken(candidate, arguments.ownId)">
 		<cfset n++>
