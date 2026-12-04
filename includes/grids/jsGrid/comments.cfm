@@ -282,7 +282,7 @@
 					inserting: false,
 					width: (pageWidth*(<cfif session.isMobile>6<cfelse>9</cfif>/100)),
 					itemTemplate: function(value, item) {
-						return $('<button type="button" class="k-button normalFontWeight" title="Reply to this comment"><i class="fas fa-reply"></i><cfif not session.isMobile> Reply</cfif></button>').on("click", function(e) {
+						return $('<button type="button" class="k-button normalFontWeight" title="Reply to this comment"><i class="fas fa-reply"<cfif not session.isMobile> style="margin-right: 7px"</cfif>></i><cfif not session.isMobile>Reply</cfif></button>').on("click", function(e) {
 							e.stopPropagation();
 							createAdminInterfaceWindow(126, item.CommentId);
 						});
