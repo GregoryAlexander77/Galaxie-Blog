@@ -16,6 +16,13 @@ deleteMemberGroup, addMemberToGroup and removeGroupMembership (EditUser). --->
 <cfset groupsUserRows = queryExecute("SELECT FullName, FirstName, LastName, UserName, Email FROM Users WHERE BlogRef = :blogId AND Active = :active",
 	{ blogId = { value = application.BlogDbObj.getBlogId(), cfsqltype = "cf_sql_integer" }, active = { value = 1, cfsqltype = "cf_sql_bit" } })>
 <cfloop query="groupsUserRows"><cfset arrayAppend(groupsUsers, [trim(groupsUserRows.FullName), trim(groupsUserRows.FirstName), trim(groupsUserRows.LastName), trim(groupsUserRows.UserName), trim(groupsUserRows.Email)])></cfloop>
+<!--- Members' own pictures, read once for every group. The table is made when the first picture is saved. --->
+<cfset groupsPictures = {}>
+<cftry>
+	<cfset groupsPictureRows = queryExecute("SELECT MemberRef, Picture FROM MemberPicture WHERE BlogRef = :blogId", { blogId = { value = application.BlogDbObj.getBlogId(), cfsqltype = "cf_sql_integer" } })>
+	<cfloop query="groupsPictureRows"><cfset groupsPictures["m" & groupsPictureRows.MemberRef] = groupsPictureRows.Picture></cfloop>
+	<cfcatch type="any"></cfcatch>
+</cftry>
 <cfset groupsSourceWords = { "rule": "By a rule", "booking": "Booked", "purchase": "Bought", "subscription": "Subscribed" }>
 <!--- Group rules (step 4): the details a condition can look at, and how it compares them. --->
 <cfset groupsDetailLabels = application.members.detailLabels()>
@@ -28,6 +35,8 @@ deleteMemberGroup, addMemberToGroup and removeGroupMembership (EditUser). --->
 	#memberGroupsBox .mgPeople th, #memberGroupsBox .mgPeople td { padding: 5px 8px; border: none; border-bottom: 1px solid rgba(128,128,128,.3); }
 	#memberGroupsBox .mgPeople td { overflow-wrap: anywhere; }
 	#memberGroupsBox .mgPeople .mgAlt { background-color: rgba(128,128,128,.14); }
+	#memberGroupsBox .mgPeople .mgFace { width: 32px; padding-right: 0; }
+	#memberGroupsBox .mgFace > * { display: flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 50%; object-fit: cover; font-size: 12px; font-weight: bold; }
 	<!--- On a phone the email goes under the name. --->
 	#memberGroupsBox .mgPeople .mgNarrow { display: none; }
 	@media (max-width: 700px) { #memberGroupsBox .mgPeople .mgWide { display: none; } #memberGroupsBox .mgPeople .mgNarrow { display: block; } }
@@ -85,11 +94,14 @@ deleteMemberGroup, addMemberToGroup and removeGroupMembership (EditUser). --->
 		<cfif len(thisGroup.description)><div class="k-form-hint" style="display: block; margin-bottom: 8px;">#encodeForHtml(thisGroup.description)#</div></cfif>
 		<cfif arrayLen(thisGroupPeople)>
 		<table class="mgPeople" width="100%" cellpadding="4" cellspacing="0" border="0">
-			<tr><th>Name</th><th class="mgWide">Email</th><th class="mgWide">Added by</th><th class="mgWide">Added</th><th>End date</th><th></th></tr>
+			<tr><th class="mgWide"></th><th>Name</th><th class="mgWide">Email</th><th class="mgWide">Added by</th><th class="mgWide">Added</th><th>End date</th><th></th></tr>
 			<cfset thisPersonRow = 0>
 			<cfloop array="#thisGroupPeople#" index="thisPerson">
 			<cfset thisPersonRow++>
 			<tr class="<cfif thisPersonRow mod 2>mgAlt</cfif><cfif not thisPerson.current> mgRunOut</cfif>">
+				<cfset thisPersonWords = listToArray(trim(len(trim(thisPerson.name)) ? thisPerson.name : thisPerson.email), " ")>
+				<cfset thisPersonInitials = arrayLen(thisPersonWords) ? uCase(left(thisPersonWords[1], 1) & (arrayLen(thisPersonWords) gt 1 ? left(thisPersonWords[arrayLen(thisPersonWords)], 1) : "")) : "">
+				<td class="mgWide mgFace"><cfif len(groupsPictures["m" & thisPerson.memberId] ?: "")><img src="#encodeForHtmlAttribute(groupsPictures["m" & thisPerson.memberId])#" alt="" loading="lazy"><cfelse><span class="k-state-selected">#encodeForHtml(thisPersonInitials)#</span></cfif></td>
 				<td>#encodeForHtml(thisPerson.name)#<cfif thisPerson.status eq "blocked"> (blocked)</cfif><div class="mgNarrow">#encodeForHtml(thisPerson.email)#</div></td>
 				<td class="mgWide">#encodeForHtml(thisPerson.email)#</td>
 				<td class="mgWide"><cfif thisPerson.source eq "hand">#encodeForHtml(reReplace(thisPerson.sourceDetail, "^by ", ""))#<cfelse>#encodeForHtml(groupsSourceWords[thisPerson.source] ?: thisPerson.source)#<cfif len(thisPerson.sourceDetail)>: #encodeForHtml(thisPerson.sourceDetail)#</cfif></cfif></td>
