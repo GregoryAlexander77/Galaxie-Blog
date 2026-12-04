@@ -4902,11 +4902,66 @@
 		<cfcontent type="application/zip" file="#made.path#" deletefile="true">
 	</cffunction>
 
+	<cffunction name="uploadImportPart" access="remote" returnformat="json" output="false"
+			hint="One piece of a package or WordPress file, sent before openBlogPackage or readWordPress: { success, size, errorMessage }. size is how much of the file is here.">
+		<cfargument name="csrfToken" default="" required="true">
+		<cfargument name="uploadId" type="string" required="true">
+		<cfargument name="offset" type="numeric" required="true">
+		<!--- The piece's form field. Declared so strict argument checking accepts it; cffile reads it from the form. --->
+		<cfargument name="part" required="false" default="">
+		<cfset var response = { "success": false, "errorMessage": "", "size": 0 }>
+		<cfset var uploaded = "">
+		<cfif (not isdefined("arguments.csrfToken")) or (not verifyCsrfToken(arguments.csrfToken))>
+			<cfset response = "Invalid token">
+			<cfif application.serverProduct eq 'Lucee'><cfreturn response><cfelse><cfreturn serializeJSON(response)></cfif>
+		</cfif>
+		<cfset secureFunction('EditServerSetting')>
+		<cftry>
+			<cffile action="upload" fileField="part" destination="#getTempDirectory()#" nameConflict="makeUnique" result="uploaded">
+			<cfset response[ "size" ] = createObject("component", "BlogPackage").init().savePart(arguments.uploadId, arguments.offset, uploaded.serverDirectory & "/" & uploaded.serverFile)>
+			<cfset response[ "success" ] = true>
+			<cfcatch type="any"><cfset response[ "errorMessage" ] = cfcatch.message></cfcatch>
+		</cftry>
+		<cfif isStruct(uploaded) and fileExists(uploaded.serverDirectory & "/" & uploaded.serverFile)>
+			<cftry><cffile action="delete" file="#uploaded.serverDirectory#/#uploaded.serverFile#"><cfcatch type="any"></cfcatch></cftry>
+		</cfif>
+		<cfif application.serverProduct eq 'Lucee'><cfreturn response><cfelse><cfreturn serializeJSON(response)></cfif>
+	</cffunction>
+
+	<cffunction name="saveImportWebp" access="remote" returnformat="json" output="false"
+			hint="The WebP copy the browser made of an imported picture (BlogPackage.cfc saveWebpCopy): { success, errorMessage }.">
+		<cfargument name="csrfToken" default="" required="true">
+		<cfargument name="jobId" type="string" required="true">
+		<cfargument name="rel" type="string" required="true">
+		<cfargument name="hero" required="false" default="false">
+		<!--- The copy's form field; not there when the server has to make it. --->
+		<cfargument name="webpCopy" required="false" default="">
+		<cfset var response = { "success": false, "errorMessage": "" }>
+		<cfset var uploaded = "">
+		<cfset var copyPath = "">
+		<cfif (not isdefined("arguments.csrfToken")) or (not verifyCsrfToken(arguments.csrfToken))>
+			<cfset response = "Invalid token">
+			<cfif application.serverProduct eq 'Lucee'><cfreturn response><cfelse><cfreturn serializeJSON(response)></cfif>
+		</cfif>
+		<cfset secureFunction('EditServerSetting')>
+		<cftry>
+			<cfif len(arguments.webpCopy)>
+				<cffile action="upload" fileField="webpCopy" destination="#getTempDirectory()#" nameConflict="makeUnique" result="uploaded">
+				<cfset copyPath = uploaded.serverDirectory & "/" & uploaded.serverFile>
+			</cfif>
+			<cfset response[ "success" ] = createObject("component", "BlogPackage").init().saveWebpCopy(arguments.jobId, arguments.rel, copyPath, isBoolean(arguments.hero) and arguments.hero)>
+			<cfcatch type="any"><cfset response[ "errorMessage" ] = cfcatch.message></cfcatch>
+		</cftry>
+		<cfif len(copyPath) and fileExists(copyPath)>
+			<cftry><cffile action="delete" file="#copyPath#"><cfcatch type="any"></cfcatch></cftry>
+		</cfif>
+		<cfif application.serverProduct eq 'Lucee'><cfreturn response><cfelse><cfreturn serializeJSON(response)></cfif>
+	</cffunction>
+
 	<cffunction name="openBlogPackage" access="remote" returnformat="json" output="false"
 			hint="Takes an uploaded package and shows what's in it: { success, jobId, preview, errorMessage }. Nothing is imported yet.">
 		<cfargument name="csrfToken" default="" required="true">
-		<!--- The uploaded file's form field. Declared so strict argument checking accepts it; cffile reads it from the form. --->
-		<cfargument name="package" required="false" default="">
+		<cfargument name="uploadId" type="string" required="true" hint="The file uploadImportPart put together.">
 		<cfset var response = { "success": false, "errorMessage": "", "jobId": "", "preview": {} }>
 		<cfset var uploaded = "">
 		<cfset var opened = "">
@@ -4917,20 +4972,16 @@
 		<cfset secureFunction('EditServerSetting')>
 		<cfsetting requesttimeout="600">
 		<cftry>
-			<cffile action="upload" fileField="package" destination="#getTempDirectory()#" nameConflict="makeUnique" result="uploaded">
-			<cfif lCase(uploaded.serverFileExt) neq "zip">
-				<cfset response[ "errorMessage" ] = "Please choose the .zip file of a Galaxie Blog package.">
-			<cfelse>
-				<cfset opened = createObject("component", "BlogPackage").init().openPackage(uploaded.serverDirectory & "/" & uploaded.serverFile)>
-				<cfset response[ "success" ] = true>
-				<cfset response[ "jobId" ] = opened.jobId>
-				<cfset response[ "preview" ] = opened.preview>
-			</cfif>
+			<cfset uploaded = createObject("component", "BlogPackage").init().uploadPath(arguments.uploadId)>
+			<cfset opened = createObject("component", "BlogPackage").init().openPackage(uploaded)>
+			<cfset response[ "success" ] = true>
+			<cfset response[ "jobId" ] = opened.jobId>
+			<cfset response[ "preview" ] = opened.preview>
 			<cfcatch type="GalaxiePackage"><cfset response[ "errorMessage" ] = cfcatch.message></cfcatch>
 			<cfcatch type="any"><cfset response[ "errorMessage" ] = "The package could not be read: " & cfcatch.message></cfcatch>
 		</cftry>
-		<cfif isStruct(uploaded) and fileExists(uploaded.serverDirectory & "/" & uploaded.serverFile)>
-			<cftry><cffile action="delete" file="#uploaded.serverDirectory#/#uploaded.serverFile#"><cfcatch type="any"></cfcatch></cftry>
+		<cfif len(uploaded) and fileExists(uploaded)>
+			<cftry><cffile action="delete" file="#uploaded#"><cfcatch type="any"></cfcatch></cftry>
 		</cfif>
 		<cfif application.serverProduct eq 'Lucee'><cfreturn response><cfelse><cfreturn serializeJSON(response)></cfif>
 	</cffunction>
@@ -4970,8 +5021,7 @@
 	<cffunction name="readWordPress" access="remote" returnformat="json" output="false"
 			hint="Reads an uploaded WordPress export file (importers/WordPressImporter.cfc) into an import and shows what's in it: { success, jobId, preview, errorMessage }. Nothing is imported yet.">
 		<cfargument name="csrfToken" default="" required="true">
-		<!--- The uploaded file's form field. Declared so strict argument checking accepts it; cffile reads it from the form. --->
-		<cfargument name="wordpress" required="false" default="">
+		<cfargument name="uploadId" type="string" required="true" hint="The file uploadImportPart put together.">
 		<cfargument name="downloadPictures" required="false" default="true">
 		<cfset var response = { "success": false, "errorMessage": "", "jobId": "", "preview": {} }>
 		<cfset var uploaded = "">
@@ -4983,20 +5033,16 @@
 		<cfset secureFunction('EditServerSetting')>
 		<cfsetting requesttimeout="600">
 		<cftry>
-			<cffile action="upload" fileField="wordpress" destination="#getTempDirectory()#" nameConflict="makeUnique" result="uploaded">
-			<cfif lCase(uploaded.serverFileExt) neq "xml">
-				<cfset response[ "errorMessage" ] = "Please choose the .xml file WordPress made (Tools > Export > All content).">
-			<cfelse>
-				<cfset opened = createObject("component", "importers.WordPressImporter").init().build(uploaded.serverDirectory & "/" & uploaded.serverFile, isBoolean(arguments.downloadPictures) and arguments.downloadPictures)>
-				<cfset response[ "success" ] = true>
-				<cfset response[ "jobId" ] = opened.jobId>
-				<cfset response[ "preview" ] = opened.preview>
-			</cfif>
+			<cfset uploaded = createObject("component", "BlogPackage").init().uploadPath(arguments.uploadId)>
+			<cfset opened = createObject("component", "importers.WordPressImporter").init().build(uploaded, isBoolean(arguments.downloadPictures) and arguments.downloadPictures)>
+			<cfset response[ "success" ] = true>
+			<cfset response[ "jobId" ] = opened.jobId>
+			<cfset response[ "preview" ] = opened.preview>
 			<cfcatch type="GalaxiePackage"><cfset response[ "errorMessage" ] = cfcatch.message></cfcatch>
 			<cfcatch type="any"><cfset response[ "errorMessage" ] = "The WordPress file could not be read: " & cfcatch.message></cfcatch>
 		</cftry>
-		<cfif isStruct(uploaded) and fileExists(uploaded.serverDirectory & "/" & uploaded.serverFile)>
-			<cftry><cffile action="delete" file="#uploaded.serverDirectory#/#uploaded.serverFile#"><cfcatch type="any"></cfcatch></cftry>
+		<cfif len(uploaded) and fileExists(uploaded)>
+			<cftry><cffile action="delete" file="#uploaded#"><cfcatch type="any"></cfcatch></cftry>
 		</cfif>
 		<cfif application.serverProduct eq 'Lucee'><cfreturn response><cfelse><cfreturn serializeJSON(response)></cfif>
 	</cffunction>
@@ -5061,9 +5107,11 @@
 	</cffunction>
 
 	<cffunction name="importBlogPackageStep" access="remote" returnformat="json" output="false"
-			hint="Imports the next part of an opened package. The window calls it until finished is true: { success, finished, stepLabel, percent, counts, notes, errorMessage }.">
+			hint="Imports the next part of an opened package. The window calls it until finished is true: { success, finished, stepLabel, percent, counts, notes, errorMessage }, and once pictures when it should make WebP copies.">
 		<cfargument name="csrfToken" default="" required="true">
 		<cfargument name="jobId" type="string" required="true">
+		<cfargument name="makeWebp" type="boolean" required="false" default="false">
+		<cfargument name="webpDone" type="boolean" required="false" default="false">
 		<cfset var response = { "success": false, "errorMessage": "" }>
 		<cfif (not isdefined("arguments.csrfToken")) or (not verifyCsrfToken(arguments.csrfToken))>
 			<cfset response = "Invalid token">
@@ -5071,7 +5119,7 @@
 		</cfif>
 		<cfset secureFunction('EditServerSetting')>
 		<cftry>
-			<cfset response = createObject("component", "BlogPackage").init().importStep(arguments.jobId)>
+			<cfset response = createObject("component", "BlogPackage").init().importStep(arguments.jobId, arguments.makeWebp, arguments.webpDone)>
 			<cfset response[ "success" ] = true>
 			<cfset response[ "errorMessage" ] = "">
 			<cfcatch type="GalaxiePackage"><cfset response[ "errorMessage" ] = cfcatch.message></cfcatch>

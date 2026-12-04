@@ -169,6 +169,15 @@ importBlogPackageStep, discardBlogPackage. The older two-step BlogCFC import is 
 		<td class="#blockClass#" id="packagePreview"></td>
 	</tr>
 	<tr class="blockSpacer packagePreviewRow" style="display: none;"><td colspan="2" class="border #blockClass#"></td></tr>
+	<cfif application.serverSupportsWebP>
+	<tr class="packagePreviewRow" style="display: none;"><td colspan="2" class="#blockClass#">WebP pictures are much smaller, so the pages load faster. The JPG and PNG pictures are kept for emails and sharing. Keep this window open while the copies are made.</td></tr>
+	<tr class="blockSpacer packagePreviewRow" style="display: none;"><td colspan="2" class="border #blockClass#"></td></tr>
+	<tr class="packagePreviewRow" style="display: none;">
+		<td class="#blockClass#" align="right"><label for="packageWebp">WebP copies:</label></td>
+		<td class="#blockClass#"><input type="checkbox" id="packageWebp" class="k-checkbox"> <label for="packageWebp">Make WebP copies of the pictures and show those on the pages</label></td>
+	</tr>
+	<tr class="blockSpacer packagePreviewRow" style="display: none;"><td colspan="2" class="border #blockClass#"></td></tr>
+	</cfif>
 	<tr class="packagePreviewRow" style="display: none;">
 		<td class="#blockClass#"></td>
 		<td class="#blockClass#">
@@ -229,6 +238,43 @@ importBlogPackageStep, discardBlogPackage. The older two-step BlogCFC import is 
 			$(".packageSectionRow, .packagePreviewRow").show();
 		}
 
+		<!--- Sends a file in pieces of 4 MB, then gives done() its id: a server may refuse a big upload (IIS over 30 MB). A piece that
+		doesn't arrive is tried again. --->
+		function sendFile(file, statusSelector, done) {
+			var id = "", size = 4 * 1024 * 1024, tries = 0;
+			$.each(window.crypto.getRandomValues(new Uint8Array(16)), function(i, n) { id += ("0" + n.toString(16)).slice(-2); });
+			function failed(message) {
+				busy(false);
+				$(statusSelector).text("");
+				problem("The file could not be uploaded", message || "The server could not be reached.");
+			}
+			function next(offset) {
+				$(statusSelector).text("Uploading " + file.name + ": " + Math.floor(offset * 100 / file.size) + "%");
+				var data = new FormData();
+				data.append("csrfToken", token);
+				data.append("uploadId", id);
+				data.append("offset", offset);
+				data.append("part", file.slice(offset, offset + size), "part.zip");
+				$.ajax({ type: "post", url: proxy + "?method=uploadImportPart", data: data, processData: false, contentType: false, dataType: "json" })
+					.done(function(r) {
+						r = asObject(r);
+						if (!r.success) { failed(r.errorMessage); return; }
+						r.size = Number(r.size); <!--- ColdFusion can send it as text --->
+						if (r.size <= offset && ++tries > 3) { failed(); return; }
+						if (r.size > offset) { tries = 0; }
+						if (r.size >= file.size) { $(statusSelector).text("Reading " + file.name + "..."); done(id); } else { next(r.size); }
+					})
+					.fail(function(jqXHR, textStatus, error) {
+						if (jqXHR.status === 403) { busy(false); $(statusSelector).text(""); createLoginWindow(); }
+						else if (++tries > 3) { failed(error); }
+						else { setTimeout(function() { next(offset); }, 2000 * tries); }
+					});
+			}
+			if (!file.size) { failed("This file is empty."); return; }
+			busy(true);
+			next(0);
+		}
+
 		<!--- A package file --->
 		$("#packageChoose").on("click", function() { $("#packageFile").click(); });
 		$("#packageFile").on("change", function() {
@@ -237,22 +283,20 @@ importBlogPackageStep, discardBlogPackage. The older two-step BlogCFC import is 
 			if (!file) { return; }
 			discard();
 			$(".packageSectionRow, .packagePreviewRow, .packageProgressRow").hide();
-			var data = new FormData();
-			data.append("csrfToken", token);
-			data.append("package", file);
-			$("#packageStatus").text("Reading " + file.name + "...");
-			busy(true);
-			$.ajax({ type: "post", url: proxy + "?method=openBlogPackage", data: data, processData: false, contentType: false, dataType: "json" })
-				.done(function(r) {
-					r = asObject(r);
-					if (!r.success) { $("#packageStatus").text(""); problem("This package can't be imported", r.errorMessage); return; }
-					showPreview(r, "#packageStatus", file.name);
-				})
-				.fail(function(jqXHR, textStatus, error) {
-					$("#packageStatus").text("");
-					if (jqXHR.status === 403) { createLoginWindow(); } else { problem("The package could not be uploaded", error || "The server could not be reached. A very large file may be over the server's upload limit."); }
-				})
-				.always(function() { busy(false); });
+			if (!/\.zip$/i.test(file.name)) { problem("This package can't be imported", "Please choose the .zip file of a Galaxie Blog package."); return; }
+			sendFile(file, "#packageStatus", function(uploadId) {
+				$.ajax({ type: "post", url: proxy + "?method=openBlogPackage", data: { csrfToken: token, uploadId: uploadId }, dataType: "json" })
+					.done(function(r) {
+						r = asObject(r);
+						if (!r.success) { $("#packageStatus").text(""); problem("This package can't be imported", r.errorMessage); return; }
+						showPreview(r, "#packageStatus", file.name);
+					})
+					.fail(function(jqXHR, textStatus, error) {
+						$("#packageStatus").text("");
+						if (jqXHR.status === 403) { createLoginWindow(); } else { problem("The package could not be read", error || "The server could not be reached."); }
+					})
+					.always(function() { busy(false); });
+			});
 		});
 
 		<!--- WordPress, from its export file --->
@@ -263,23 +307,20 @@ importBlogPackageStep, discardBlogPackage. The older two-step BlogCFC import is 
 			if (!file) { return; }
 			discard();
 			$(".packageSectionRow, .packagePreviewRow, .packageProgressRow").hide();
-			var data = new FormData();
-			data.append("csrfToken", token);
-			data.append("wordpress", file);
-			data.append("downloadPictures", $("#wordPressPictures").is(":checked") ? "true" : "false");
-			$("#wordPressStatus").text("Reading " + file.name + "...");
-			busy(true);
-			$.ajax({ type: "post", url: proxy + "?method=readWordPress", data: data, processData: false, contentType: false, dataType: "json" })
-				.done(function(r) {
-					r = asObject(r);
-					if (!r.success) { $("#wordPressStatus").text(""); problem("This file can't be imported", r.errorMessage); return; }
-					showPreview(r, "#wordPressStatus", file.name);
-				})
-				.fail(function(jqXHR, textStatus, error) {
-					$("#wordPressStatus").text("");
-					if (jqXHR.status === 403) { createLoginWindow(); } else { problem("The file could not be uploaded", error || "The server could not be reached."); }
-				})
-				.always(function() { busy(false); });
+			if (!/\.xml$/i.test(file.name)) { problem("This file can't be imported", "Please choose the .xml file WordPress made (Tools > Export > All content)."); return; }
+			sendFile(file, "#wordPressStatus", function(uploadId) {
+				$.ajax({ type: "post", url: proxy + "?method=readWordPress", data: { csrfToken: token, uploadId: uploadId, downloadPictures: $("#wordPressPictures").is(":checked") ? "true" : "false" }, dataType: "json" })
+					.done(function(r) {
+						r = asObject(r);
+						if (!r.success) { $("#wordPressStatus").text(""); problem("This file can't be imported", r.errorMessage); return; }
+						showPreview(r, "#wordPressStatus", file.name);
+					})
+					.fail(function(jqXHR, textStatus, error) {
+						$("#wordPressStatus").text("");
+						if (jqXHR.status === 403) { createLoginWindow(); } else { problem("The file could not be read", error || "The server could not be reached."); }
+					})
+					.always(function() { busy(false); });
+			});
 		});
 
 		<!--- A blog's RSS or Atom feed (2026-11-19) --->
@@ -364,8 +405,8 @@ importBlogPackageStep, discardBlogPackage. The older two-step BlogCFC import is 
 		});
 
 		<!--- One batch at a time until it's finished; the server keeps its place, so Import carries on after a problem. --->
-		function step() {
-			$.ajax({ type: "post", url: proxy + "?method=importBlogPackageStep", data: { csrfToken: token, jobId: jobId }, dataType: "json" })
+		function step(webpDone) {
+			$.ajax({ type: "post", url: proxy + "?method=importBlogPackageStep", data: { csrfToken: token, jobId: jobId, makeWebp: $("#packageWebp").is(":checked"), webpDone: webpDone === true }, dataType: "json" })
 				.done(function(r) {
 					r = asObject(r);
 					if (!r.success) {
@@ -375,12 +416,34 @@ importBlogPackageStep, discardBlogPackage. The older two-step BlogCFC import is 
 					}
 					$("#packageProgress").css("width", (r.percent || 0) + "%");
 					$("#packageProgressText").text(r.finished ? "" : r.stepLabel + "...");
-					if (r.finished) { finished(r); } else { step(); }
+					if (r.finished) { finished(r); } else if (r.pictures) { makeWebp(r.pictures, 0); } else { step(); }
 				})
 				.fail(function(jqXHR, textStatus, error) {
 					busy(false);
 					if (jqXHR.status === 403) { createLoginWindow(); } else { problem("The import stopped", (error || "The server could not be reached.") + " Press Import to carry on from where it stopped."); }
 				});
+		}
+
+		<!--- The pictures are in and the posts aren't yet: the browser makes the WebP copies (galaxiePictures.js), since not every server
+		can. A picture that can't be read, or isn't smaller as a WebP, stays as it is. --->
+		function makeWebp(pictures, i) {
+			if (i >= pictures.length) { step(true); return; }
+			$("#packageProgressText").text("Making WebP copies: " + (i + 1) + " of " + pictures.length);
+			fetch(pictures[i].url, { credentials: "same-origin" })
+				.then(function(r) { if (!r.ok) { throw new Error(); } return r.blob(); })
+				.then(function(blob) { return galaxiePictures.prepare(blob, { name: pictures[i].rel.split("/").pop(), original: true }); })
+				.then(function(made) {
+					if (!made.webp && !made.makeWebp) { return; }
+					var data = new FormData();
+					data.append("csrfToken", token);
+					data.append("jobId", jobId);
+					data.append("rel", pictures[i].rel);
+					data.append("hero", pictures[i].hero ? "true" : "false");
+					if (made.webp) { data.append("webpCopy", made.webp, "copy.webp"); }
+					return fetch(proxy + "?method=saveImportWebp", { method: "POST", body: data, credentials: "same-origin" });
+				})
+				.catch(function() {})
+				.then(function() { makeWebp(pictures, i + 1); });
 		}
 
 		function finished(r) {

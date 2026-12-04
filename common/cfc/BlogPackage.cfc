@@ -208,7 +208,41 @@
 		</cfloop>
 	</cfloop>
 	<cfset pkg["files"] = listToArray(listSort(structKeyList(files, chr(10)), "textnocase", "asc", chr(10)), chr(10))>
+	<cfset pkg["extraFiles"] = extraFilesFor(pkg.files, files)>
 	<cfreturn { pkg: pkg, files: files }>
+</cffunction>
+
+<cffunction name="extraFilesFor" access="private" returntype="array" output="false" hint="What Galaxie made from the pictures when they were uploaded: the JPG or PNG beside a WebP, the front page card and the share pictures. Posts don't mention them by name, so a restored blog would be without them.">
+	<cfargument name="rels" type="array" required="true">
+	<cfargument name="known" type="struct" required="true">
+	<cfset var root = enclosureFolder() & "/">
+	<cfset var out = {}>
+	<cfset var rel = "">
+	<cfloop array="#arguments.rels#" index="rel">
+		<cfset local.inner = mid(rel, len("enclosures/") + 1, len(rel))>
+		<cfif reFindNoCase("\.(jpe?g|png|webp|gif)$", local.inner) and not isMadePicture(local.inner)>
+			<cfset local.base = reReplace(local.inner, "\.[^.]+$", "")>
+			<cfset local.places = [local.base, "cards/" & listLast(local.base, "/")]>
+			<cfloop list="facebook,twitter,pinterest,classic,google/16_9,google/4_3,google/1_1" index="local.folder"><cfset arrayAppend(local.places, local.folder & "/" & local.base)></cfloop>
+			<cfloop array="#local.places#" index="local.place">
+				<!--- A different picture may have the same name with another ending, so only a WebP's own JPG or PNG comes along. --->
+				<cfif local.place neq local.base or reFindNoCase("\.webp$", local.inner)>
+					<cfloop list="jpg,jpeg,png,webp,gif" index="local.ending">
+						<cfset local.extra = "enclosures/" & local.place & "." & local.ending>
+						<cfif not structKeyExists(arguments.known, local.extra) and not structKeyExists(out, local.extra) and isSafeEnclosurePath(local.extra) and fileExists(root & local.place & "." & local.ending)>
+							<cfset out[local.extra] = true>
+						</cfif>
+					</cfloop>
+				</cfif>
+			</cfloop>
+		</cfif>
+	</cfloop>
+	<cfreturn listToArray(structKeyList(out, chr(10)), chr(10))>
+</cffunction>
+
+<cffunction name="isMadePicture" access="private" returntype="boolean" output="false" hint="Is this one of the pictures Galaxie made from another one (a thumbnail, card or share picture)?">
+	<cfargument name="inner" type="string" required="true" hint="The path inside enclosures/.">
+	<cfreturn reFindNoCase("^(thumbnails|cards|facebook|twitter|pinterest|classic|google|instagram|linkedin|lowres|mediumres|preview|temp)/", arguments.inner) gt 0>
 </cffunction>
 
 <cffunction name="exportPackage" access="public" returntype="struct" output="false" hint="Writes this blog's content to a zip in the server's temp folder. Returns { path, fileName, counts }. The caller sends it and the zip is deleted. postId: only that post or page (2026-11-18).">
@@ -229,13 +263,13 @@
 	<cffile action="write" file="#work#/content.json" output="#serializeJSON(pkg)#" charset="utf-8">
 	<cfset var enclosureRoot = enclosureFolder()>
 	<cfset var copied = 0>
-	<cfloop array="#pkg.files#" index="rel">
+	<cfloop array="#listForStep(pkg, 'files')#" index="rel">
 		<cfset local.from = enclosureRoot & "/" & mid(rel, len("enclosures/") + 1, len(rel))>
 		<cfif fileExists(local.from)>
 			<cfset local.to = work & "/files/" & rel>
 			<cfif not directoryExists(getDirectoryFromPath(local.to))><cfdirectory action="create" directory="#getDirectoryFromPath(local.to)#" recurse="true"></cfif>
 			<cffile action="copy" source="#local.from#" destination="#local.to#">
-			<cfset copied++>
+			<cfif structKeyExists(built.files, rel)><cfset copied++></cfif>
 		</cfif>
 	</cfloop>
 	<cfset zipPath = getTempDirectory() & "galaxie-export-" & createUUID() & ".zip">
@@ -247,6 +281,41 @@
 <!--- //***********************************************************************************************
 	Import: open a package, preview it, then bring it in a batch at a time
 //************************************************************************************************--->
+
+<cffunction name="savePart" access="public" returntype="numeric" output="false" hint="Adds one piece to a file that's uploaded in pieces (a server may refuse a big upload, IIS over 30 MB). Returns how much of the file is here now; a piece that doesn't start there isn't added.">
+	<cfargument name="uploadId" type="string" required="true">
+	<cfargument name="offset" type="numeric" required="true">
+	<cfargument name="partPath" type="string" required="true">
+	<cfset var path = uploadPath(arguments.uploadId)>
+	<cfset var old = "">
+	<cfset var size = 0>
+	<cfif arguments.offset eq 0>
+		<!--- Uploads that were never finished: gone after two days. --->
+		<cftry>
+			<cfdirectory action="list" directory="#getTempDirectory()#" filter="galaxie-upload-*" type="file" name="old">
+			<cfloop query="old">
+				<cfif dateDiff("d", old.dateLastModified, now()) ge 2><cfset fileDelete(old.directory & "/" & old.name)></cfif>
+			</cfloop>
+			<cfcatch type="any"></cfcatch>
+		</cftry>
+		<cfif fileExists(path)><cfset fileDelete(path)></cfif>
+	<cfelseif fileExists(path)>
+		<cfset size = getFileInfo(path).size>
+	</cfif>
+	<cfif size neq arguments.offset><cfreturn size></cfif>
+	<cfif size>
+		<cfset fileAppend(path, fileReadBinary(arguments.partPath))>
+	<cfelse>
+		<cffile action="copy" source="#arguments.partPath#" destination="#path#">
+	</cfif>
+	<cfreturn getFileInfo(path).size>
+</cffunction>
+
+<cffunction name="uploadPath" access="public" returntype="string" output="false" hint="Where a file uploaded in pieces is put together.">
+	<cfargument name="uploadId" type="string" required="true">
+	<cfif not reFind("^[a-f0-9]{32}$", arguments.uploadId)><cfthrow type="GalaxiePackage" message="Unknown upload."></cfif>
+	<cfreturn replace(getTempDirectory(), "\", "/", "all") & "galaxie-upload-" & arguments.uploadId>
+</cffunction>
 
 <cffunction name="openPackage" access="public" returntype="struct" output="false" hint="Unpacks an uploaded package into a job folder (only content.json and pictures under files/enclosures; nothing else in the zip is written anywhere) and returns { jobId, preview }.">
 	<cfargument name="zipPath" type="string" required="true">
@@ -314,8 +383,10 @@
 	<cfreturn jobFolder(arguments.jobId) & "/files">
 </cffunction>
 
-<cffunction name="importStep" access="public" returntype="struct" output="false" hint="Does the next batch of an import. Call it until finished is true. Returns { finished, step, stepLabel, percent, counts, notes }.">
+<cffunction name="importStep" access="public" returntype="struct" output="false" hint="Does the next batch of an import. Call it until finished is true. Returns { finished, step, stepLabel, percent, counts, notes }. With makeWebp it stops once, when the pictures are in and the posts aren't yet, and returns the pictures without a WebP copy (pictures); the window makes them and calls again with webpDone.">
 	<cfargument name="jobId" type="string" required="true">
+	<cfargument name="makeWebp" type="boolean" required="false" default="false">
+	<cfargument name="webpDone" type="boolean" required="false" default="false">
 	<cfset var pkg = readPackage(arguments.jobId)>
 	<cfset var state = loadState(arguments.jobId)>
 	<cfset var stepName = "">
@@ -332,6 +403,19 @@
 	<!--- Several small batches per request while there's time: fewer round trips, still well inside the timeout. --->
 	<cfloop condition="not state.finished and getTickCount() - started lt 15000">
 		<cfset stepName = variables.steps[state.step]>
+		<cfif stepName eq "media" and arguments.makeWebp and not structKeyExists(state, "webp")>
+			<cfif not arguments.webpDone>
+				<cfset saveState(arguments.jobId, state)>
+				<cfset local.answer = progressOf(state, pkg)>
+				<cfset local.answer["pictures"] = webpCandidates(pkg, false)>
+				<cfreturn local.answer>
+			</cfif>
+			<!--- The addresses to use instead, as the posts and picture records are written. --->
+			<cfset state["webp"] = {}>
+			<cfloop array="#webpCandidates(pkg, true)#" index="local.picture">
+				<cfset state.webp[mid(local.picture.rel, len("enclosures/") + 1, len(local.picture.rel))] = true>
+			</cfloop>
+		</cfif>
 		<cfif stepName eq "finish">
 			<cfset finishImport(state)>
 			<cfset state.finished = true>
@@ -412,17 +496,37 @@
 		</cfcase>
 
 		<cfcase value="media">
-			<cfset fields = untokenizeAll(item.fields ?: {}, arguments.state.failedDownloads ?: {})>
+			<cfset local.oldUrl = "">
+			<cfset local.mimeType = item.mimeType ?: "">
+			<cfset fields = untokenizeAll(item.fields ?: {}, arguments.state.failedDownloads ?: {}, arguments.state.webp ?: {})>
+			<cfif structCount(arguments.state.webp ?: {}) and reFindNoCase("\.webp$", fields.MediaUrl ?: "") and not reFindNoCase("\.webp$", item.fields.MediaUrl)>
+				<cfset local.oldUrl = untokenizeAll({ "u": item.fields.MediaUrl }, {}).u>
+				<cfset local.mimeType = "image/webp">
+				<cfset fields["MediaPath"] = urlDecode(fields.MediaUrl)>
+				<cftry>
+					<cfset fields["MediaSize"] = getFileInfo(localEnclosurePath(urlDecode(fields.MediaUrl))).size>
+					<cfset local.size = createObject("component", application.rendererComponentPath).getLocalImageSize(urlDecode(fields.MediaUrl))>
+					<cfif isNumeric(local.size.width)>
+						<cfset fields["MediaWidth"] = local.size.width>
+						<cfset fields["MediaHeight"] = local.size.height>
+					</cfif>
+					<cfcatch type="any"></cfcatch>
+				</cftry>
+			</cfif>
 			<cfif len(fields.MediaPath ?: "")>
 				<cfset fields["MediaPath"] = localEnclosurePath(fields.MediaPath)>
 			</cfif>
 			<cfset id = 0>
 			<cfif len(fields.MediaUrl ?: "")>
 				<cfset id = scalar("SELECT MIN(MediaId) AS v FROM Media WHERE MediaUrl = :url", { url: textParam(fields.MediaUrl) })>
+				<!--- Imported before without a WebP copy: the same record. --->
+				<cfif not id and len(local.oldUrl)>
+					<cfset id = scalar("SELECT MIN(MediaId) AS v FROM Media WHERE MediaUrl = :url", { url: textParam(local.oldUrl) })>
+				</cfif>
 			</cfif>
 			<cfset refs = {}>
 			<cfif len(item.mediaType ?: "")><cfset refs["MediaTypeRef"] = scalar("SELECT MIN(MediaTypeId) AS v FROM MediaType WHERE MediaTypeStrId = :t", { t: textParam(item.mediaType) })></cfif>
-			<cfif len(item.mimeType ?: "")><cfset refs["MimeTypeRef"] = scalar("SELECT MIN(MimeTypeId) AS v FROM MimeType WHERE MimeType = :t", { t: textParam(item.mimeType) })></cfif>
+			<cfif len(local.mimeType)><cfset refs["MimeTypeRef"] = scalar("SELECT MIN(MimeTypeId) AS v FROM MimeType WHERE MimeType = :t", { t: textParam(local.mimeType) })></cfif>
 			<cfloop collection="#refs#" item="k"><cfif not val(refs[k])><cfset structDelete(refs, k)></cfif></cfloop>
 			<cfset id = writeRow("Media", "MediaId", id, fields, refs)>
 			<cfset maps.media[item.key] = id>
@@ -437,7 +541,7 @@
 		</cfcase>
 
 		<cfcase value="posts">
-			<cfset fields = untokenizeAll(item.fields ?: {}, arguments.state.failedDownloads ?: {})>
+			<cfset fields = untokenizeAll(item.fields ?: {}, arguments.state.failedDownloads ?: {}, arguments.state.webp ?: {})>
 			<cfset id = findId("Post", "PostId", "PostUuid", item.key)>
 			<cfset fields["PostUuid"] = len(fields.PostUuid ?: "") ? fields.PostUuid : uuidFromKey(item.key)>
 			<cfif not len(fields.PostAlias ?: "")><cfset fields["PostAlias"] = application.blog.makeAlias(fields.Title ?: "post")></cfif>
@@ -486,7 +590,7 @@
 				<cfset note(arguments.state, "A comment was skipped: its post isn't in the package.")>
 				<cfreturn>
 			</cfif>
-			<cfset fields = untokenizeAll(item.fields ?: {}, arguments.state.failedDownloads ?: {})>
+			<cfset fields = untokenizeAll(item.fields ?: {}, arguments.state.failedDownloads ?: {}, arguments.state.webp ?: {})>
 			<cfset id = findId("Comment", "CommentId", "CommentUuid", item.key)>
 			<cfset fields["CommentUuid"] = len(fields.CommentUuid ?: "") ? fields.CommentUuid : uuidFromKey(item.key)>
 			<cfset refs = { "BlogRef": blogId, "PostRef": maps.posts[item.postKey] }>
@@ -694,8 +798,69 @@
 	<cfif not isSafeEnclosurePath(arguments.rel) or not fileExists(from)><cfreturn></cfif>
 	<cfset to = enclosureFolder() & "/" & mid(arguments.rel, len("enclosures/") + 1, len(arguments.rel))>
 	<cfif fileExists(to)><cfreturn></cfif>
-	<cfif not directoryExists(getDirectoryFromPath(to))><cfdirectory action="create" directory="#getDirectoryFromPath(to)#" recurse="true"></cfif>
-	<cffile action="copy" source="#from#" destination="#to#">
+	<cfif not directoryExists(getDirectoryFromPath(to))><cfdirectory action="create" directory="#getDirectoryFromPath(to)#" recurse="true" mode="755"></cfif>
+	<!--- Readable by the web server: on Linux the copy was private to ColdFusion. --->
+	<cffile action="copy" source="#from#" destination="#to#" mode="644">
+</cffunction>
+
+<cffunction name="webpCandidates" access="private" returntype="array" output="false" hint="The import's JPG and PNG pictures: [{ rel, url, hero }], the ones with a WebP copy or the ones without. hero: it's a post's main picture.">
+	<cfargument name="pkg" type="struct" required="true">
+	<cfargument name="withCopy" type="boolean" required="true">
+	<cfset var out = []>
+	<cfset var rels = duplicate(arguments.pkg.files)>
+	<cfset var heroes = {}>
+	<cfset var rel = "">
+	<cfset var item = "">
+	<cfset var root = enclosureFolder() & "/">
+	<cfloop array="#arguments.pkg.remoteFiles#" index="item"><cfset arrayAppend(rels, item.rel ?: "")></cfloop>
+	<cfloop array="#arguments.pkg.media#" index="item"><cfset heroes["p:" & replace(urlDecode(item.fields.MediaUrl ?: ""), variables.enclosureToken, "")] = true></cfloop>
+	<cfloop array="#arguments.pkg.posts#" index="item"><cfset heroes["p:" & replace(urlDecode(item.fields.HeroCoverImageUrl ?: ""), variables.enclosureToken, "")] = true></cfloop>
+	<cfloop array="#rels#" index="rel">
+		<cfset local.inner = mid(rel, len("enclosures/") + 1, len(rel))>
+		<cfif reFindNoCase("\.(jpe?g|png)$", rel) and isSafeEnclosurePath(rel) and not isMadePicture(local.inner) and fileExists(root & local.inner)>
+			<cfset local.base = reReplace(local.inner, "\.[^.]+$", "")>
+			<!--- photo.jpg and photo.png would share one WebP, so those two stay as they are. --->
+			<cfset local.sameName = 0>
+			<cfloop list="jpg,jpeg,png" index="local.ending"><cfif fileExists(root & local.base & "." & local.ending)><cfset local.sameName++></cfif></cfloop>
+			<cfif local.sameName lte 1 and fileExists(root & local.base & ".webp") eq arguments.withCopy>
+				<cfset arrayAppend(out, { "rel": rel, "url": (application.baseUrl ?: "") & "/enclosures/" & replace(replace(encodeForURL(local.inner), "%2F", "/", "all"), "+", "%20", "all"), "hero": structKeyExists(heroes, "p:" & local.inner) })>
+			</cfif>
+		</cfif>
+	</cfloop>
+	<cfreturn out>
+</cffunction>
+
+<cffunction name="saveWebpCopy" access="public" returntype="boolean" output="false" hint="Puts the WebP copy the browser made next to an imported picture. Without one (Safari) the server makes it where it can. A post's main picture also gets its card and the share picture emails use, when it has none.">
+	<cfargument name="jobId" type="string" required="true">
+	<cfargument name="rel" type="string" required="true" hint="enclosures/...">
+	<cfargument name="copyPath" type="string" required="true" hint="The uploaded WebP, or empty.">
+	<cfargument name="hero" type="boolean" required="true">
+	<cfset var inner = mid(arguments.rel, len("enclosures/") + 1, len(arguments.rel))>
+	<cfset var picture = enclosureFolder() & "/" & inner>
+	<cfset var target = reReplace(picture, "\.[^.]+$", "") & ".webp">
+	<cfset var copy = arguments.copyPath>
+	<cfset var start = "">
+	<cfset var ImageObj = createObject("component", application.imageComponentPath)>
+	<cfif not directoryExists(jobFolder(arguments.jobId)) or not isSafeEnclosurePath(arguments.rel) or not reFindNoCase("\.(jpe?g|png)$", inner) or not fileExists(picture) or fileExists(target)><cfreturn false></cfif>
+	<cfif not len(copy) and application.imageEngineSupportsWebP and application.serverSupportsWebP>
+		<cfset copy = ImageObj.createWebpCopy(picture)>
+	</cfif>
+	<cfif not len(copy)><cfreturn false></cfif>
+	<!--- A WebP file starts with RIFF, its size and WEBP. --->
+	<cfset start = left(binaryEncode(fileReadBinary(copy), "hex"), 24)>
+	<cfif left(start, 8) neq "52494646" or right(start, 8) neq "57454250"><cfreturn false></cfif>
+	<cffile action="copy" source="#copy#" destination="#target#" mode="644">
+	<cfif copy neq arguments.copyPath><cfset fileDelete(copy)></cfif>
+	<cfif arguments.hero>
+		<cftry>
+			<cfif not find("/", inner) and ImageObj.getCardImageUrl("/enclosures/" & inner) eq "/enclosures/" & inner><cfset ImageObj.createCardImage(picture)></cfif>
+			<cfif structIsEmpty(application.blog.getHeroes().getShareCrop((application.baseUrl ?: "") & "/enclosures/" & inner, "classic"))>
+				<cfset ImageObj.createSocialMediaImages(expandPath((application.baseUrl ?: "") & "/enclosures") & "\" & replace(inner, "/", "\", "all"), "classic")>
+			</cfif>
+			<cfcatch type="any"><!--- The page still has its picture. ---></cfcatch>
+		</cftry>
+	</cfif>
+	<cfreturn true>
 </cffunction>
 
 <cffunction name="isSafeEnclosurePath" access="public" returntype="boolean" output="false" hint="enclosures/ followed by plain folder and file names with an allowed extension: no .., no drive, no code.">
@@ -749,6 +914,7 @@
 <cffunction name="untokenizeAll" access="private" returntype="struct" output="false">
 	<cfargument name="fields" type="struct" required="true">
 	<cfargument name="failed" type="struct" required="false" hint="Pictures that couldn't be downloaded: { 'wix/name.jpg': 'https://old/address' }.">
+	<cfargument name="webp" type="struct" required="false" default="#structNew()#" hint="Pictures with a WebP copy: { 'name.jpg': true }. The address becomes the copy's.">
 	<cfset var out = duplicate(arguments.fields)>
 	<cfset var failedPictures = arguments.failed ?: {}>
 	<cfset var k = "">
@@ -758,6 +924,15 @@
 		<cfif isSimpleValue(out[k]) and find(variables.enclosureToken, out[k])>
 			<cfloop collection="#failedPictures#" item="rel">
 				<cfset out[k] = replace(out[k], variables.enclosureToken & rel, failedPictures[rel], "all")>
+			</cfloop>
+		</cfif>
+		<!--- Not in the header, which can hold a share picture, nor for thumbnails and video covers: those stay as they were uploaded. --->
+		<cfif structCount(arguments.webp) and isSimpleValue(out[k]) and find(variables.enclosureToken, out[k]) and not listFindNoCase("PostHeader,MediaThumbnailUrl,MediaVideoCoverUrl", k)>
+			<cfset local.mentioned = reMatchNoCase("\{\{galaxie-enclosures\}\}/[^""'<>?##]+?\.(jpe?g|png)", out[k])>
+			<cfloop array="#local.mentioned#" index="rel">
+				<cfif structKeyExists(arguments.webp, urlDecode(mid(rel, len(variables.enclosureToken) + 1, len(rel))))>
+					<cfset out[k] = replace(out[k], rel, reReplace(rel, "\.[^.]+$", ".webp"), "all")>
+				</cfif>
 			</cfloop>
 		</cfif>
 		<cfif isSimpleValue(out[k]) and find(variables.enclosureToken, out[k])>
@@ -865,8 +1040,8 @@
 			<cfset downloadFailed(arguments.state, arguments.item, "larger than 25 MB")>
 			<cfreturn>
 		</cfif>
-		<cfif not directoryExists(getDirectoryFromPath(target))><cfdirectory action="create" directory="#getDirectoryFromPath(target)#" recurse="true"></cfif>
-		<cffile action="write" file="#target#" output="#got.fileContent#">
+		<cfif not directoryExists(getDirectoryFromPath(target))><cfdirectory action="create" directory="#getDirectoryFromPath(target)#" recurse="true" mode="755"></cfif>
+		<cffile action="write" file="#target#" output="#got.fileContent#" mode="644">
 		<cfset arguments.state["downloaded"] = val(arguments.state.downloaded ?: 0) + 1>
 		<cfcatch type="any">
 			<cfset downloadFailed(arguments.state, arguments.item, cfcatch.message)>
@@ -907,7 +1082,7 @@
 	<cfif val(pkg.formatVersion ?: 0) gt variables.formatVersion>
 		<cfthrow type="GalaxiePackage" message="This package was made by a newer Galaxie Blog (#encodeForHtml(pkg.galaxieVersion ?: '')#). Please update this blog first.">
 	</cfif>
-	<cfloop list="authors,categories,tags,media,posts,commenters,comments,files,remoteFiles" index="local.part">
+	<cfloop list="authors,categories,tags,media,posts,commenters,comments,files,extraFiles,remoteFiles" index="local.part">
 		<cfif not isArray(pkg[local.part] ?: "")><cfset pkg[local.part] = []></cfif>
 	</cfloop>
 	<cfreturn pkg>
@@ -937,6 +1112,11 @@
 	<cfset var item = "">
 	<cfswitch expression="#arguments.step#">
 		<cfcase value="links"><cfreturn arguments.pkg.posts></cfcase>
+		<cfcase value="files">
+			<cfset parents = duplicate(arguments.pkg.files)>
+			<cfloop array="#arguments.pkg.extraFiles#" index="item"><cfset arrayAppend(parents, item)></cfloop>
+			<cfreturn parents>
+		</cfcase>
 		<cfcase value="downloads"><cfreturn arguments.pkg.remoteFiles></cfcase>
 		<cfcase value="parents">
 			<cfloop array="#arguments.pkg.categories#" index="item"><cfif len(item.parentKey ?: "")><cfset arrayAppend(parents, item)></cfif></cfloop>
@@ -992,7 +1172,7 @@
 		"percent": arguments.state.finished ? 100 : (total ? min(99, int(done * 100 / total)) : 99),
 		"counts": {
 			"posts": structCount(arguments.state.maps.posts), "categories": structCount(arguments.state.maps.categories), "tags": structCount(arguments.state.maps.tags),
-			"comments": structCount(arguments.state.maps.comments), "pictures": javacast("int", val(arguments.state.done.files ?: 0) + val(arguments.state.downloaded ?: 0))
+			"comments": structCount(arguments.state.maps.comments), "pictures": javacast("int", min(val(arguments.state.done.files ?: 0), arrayLen(arguments.pkg.files)) + val(arguments.state.downloaded ?: 0))
 		},
 		"notes": arguments.state.notes
 	}>

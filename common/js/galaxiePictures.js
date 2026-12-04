@@ -8,6 +8,7 @@
 	from there only the first one goes up, and ColdFusion 2025 or Lucee makes the WebP (makeWebp). Where ColdFusion can't write WebP, a small WebP for the front page card goes up too (cardCopy). GIFs, and the Image Quality slider at 100%, leave the picture as it is.
 
 	galaxiePictures.prepare(file, { quality, name, webp, card })   a promise of { file, name, type, webp, card }; webp and card are null when there isn't one
+	                                                         original: true compares the WebP with the picture itself (an import, where the picture is already on the server)
 	galaxiePictures.wants(endpoint)                          is this an upload for a post's pictures (and not a logo or an icon)?
 	galaxiePictures.useWith(uppy, endpoint, getQuality)      does it for every picture an Uppy window uploads
 	galaxiePictures.sendCopies(uppy)                         also sends the WebP copies when Uppy uploads all its pictures at once
@@ -85,7 +86,7 @@
 				} else if (type === "image/png") {
 					// Screenshots and drawings are already small as a PNG and stay sharp: only a photo gets much smaller.
 					if (jpg && jpg.size < file.size * 0.4) { out.file = jpg; }
-					else if (!clear) { return withCard(same); }
+					else if (!clear && !options.original) { return withCard(same); }
 				} else if (jpg && jpg.size < file.size * 0.9) {
 					out.file = jpg;
 				}
@@ -97,7 +98,7 @@
 				if (options.webp === false || !settings.servesWebp) { return withCard(out); }
 				return encode(canvas, "image/webp", quality).then(function (webp) {
 					out.makeWebp = !webp && settings.readsWebp;
-					if (webp && webp.size < out.file.size * 0.9) { out.webp = webp; }
+					if (webp && webp.size < (options.original ? file : out.file).size * 0.9) { out.webp = webp; }
 					return withCard(out);
 				});
 			});
