@@ -149,9 +149,17 @@ deleteMemberGroup, addMemberToGroup and removeGroupMembership (EditUser). --->
 				</div>
 			</div>
 		</div>
+		<div class="mgRules mgEditBox" style="display: none;">
+			<b>Edit group</b>
+			<div class="mgAddRow">
+				<input type="text" class="k-textbox mgEditName" maxlength="100" style="width: 260px; max-width: 100%;" value="#encodeForHtmlAttribute(thisGroup.name)#" placeholder="Name, eg. Clients" aria-label="Name">
+				<input type="text" class="k-textbox mgEditDescription" maxlength="500" style="flex: 1 1 260px;" value="#encodeForHtmlAttribute(thisGroup.description)#" placeholder="What it's for (optional, only you see it)" aria-label="Description">
+				<button type="button" class="k-button mgSaveGroup" title="Save the name and description" data-group="#thisGroup.groupId#">Save</button>
+			</div>
+		</div>
 		<div class="mgRules">
 			<button type="button" class="k-button mgShowRule" title="Add members automatically, eg. everyone in the Finance department">Add a rule</button>
-			<button type="button" class="k-button mgRename" data-group="#thisGroup.groupId#" data-name="#encodeForHtmlAttribute(thisGroup.name)#" data-description="#encodeForHtmlAttribute(thisGroup.description)#">Rename</button>
+			<button type="button" class="k-button mgEdit" title="Change this group's name or description">Edit</button>
 			<button type="button" class="k-button mgDelete" title="Delete this group; its members lose what it gave them" data-group="#thisGroup.groupId#" data-name="#encodeForHtmlAttribute(thisGroup.name)#">Delete</button>
 		</div>
 	</div></div></li>
@@ -290,11 +298,13 @@ deleteMemberGroup, addMemberToGroup and removeGroupMembership (EditUser). --->
 		$("#mgAddGroup").on("click", function () {
 			send("saveMemberGroup", { groupId: 0, name: $("#mgNewName").val(), description: $("#mgNewDescription").val() });
 		});
-		$("#memberGroupsBox").on("click", ".mgRename", function () {
-			var b = $(this);
-			$.when(kendo.ui.ExtInputDialog.show({ title: "Rename group", message: "New name for " + b.data("name") + ":", required: true, width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>" })).done(function (answer) {
-				if (answer.button === "OK") { send("saveMemberGroup", { groupId: b.data("group"), name: answer.input, description: b.data("description") || "" }); }
-			});
+		$("#memberGroupsBox").on("click", ".mgEdit", function () {
+			var box = $(this).closest(".mgPanel").find(".mgEditBox").toggle();
+			if (box.css("display") !== "none") { box.find(".mgEditName").trigger("focus"); }
+		});
+		$("#memberGroupsBox").on("click", ".mgSaveGroup", function () {
+			var box = $(this).closest(".mgEditBox");
+			send("saveMemberGroup", { groupId: $(this).data("group"), name: box.find(".mgEditName").val(), description: box.find(".mgEditDescription").val() });
 		});
 		$("#memberGroupsBox").on("click", ".mgDelete", function () {
 			var b = $(this);
