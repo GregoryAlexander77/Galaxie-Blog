@@ -544,10 +544,11 @@
 		left to set up (worked out each time, so it ticks itself off) and a short tour of the features (renderGettingStarted).
 //******************************************************************************************************--->
 
-<cffunction name="gettingStartedPostId" access="public" returntype="numeric" output="false" hint="The getting-started post's id while it is the home page, or 0. Once another blog post is released it hides the getting-started post (Remove) and returns 0 from then on. Looked up at most once a minute.">
+<cffunction name="gettingStartedPostId" access="public" returntype="numeric" output="false" hint="The getting-started post's id while it is the home page, or 0. Once another blog post is released it hides the getting-started post (Remove), unless it was edited, and returns 0 from then on. Looked up at most once a minute.">
 	<cfset var id = 0>
 	<cfset var others = 0>
 	<cfset var live = 0>
+	<cfset var edited = false>
 	<cfif structKeyExists(application, "galaxieGettingStarted") and dateDiff("s", application.galaxieGettingStarted.checked, now()) lt 60>
 		<cfreturn application.galaxieGettingStarted.id>
 	</cfif>
@@ -576,8 +577,16 @@
 						<cfcatch type="any"></cfcatch>
 					</cftry>
 				<cfelse>
-					<!--- The first real post is out: the getting-started post steps aside (kept, as a removed post). --->
-					<cfset queryExecute("UPDATE Post SET Remove = :yes WHERE PostId = :id", { yes = { value = true, cfsqltype = "cf_sql_bit" }, id = { value = id, cfsqltype = "cf_sql_integer" } }, { datasource = application.dsn })>
+					<!--- The first real post is out: the getting-started post steps aside (kept, as a removed post). One the owner has edited is
+					theirs now, so it stays as a normal post (owner, 2026-12-03). Every save in Edit Post keeps a revision. --->
+					<cfset edited = false>
+					<cftry>
+						<cfset edited = queryExecute("SELECT PostRevisionId FROM PostRevision WHERE PostRef = :id AND Kind = 'Saved'", { id = { value = id, cfsqltype = "cf_sql_integer" } }, { datasource = application.dsn }).recordCount gt 0>
+						<cfcatch type="any"><!--- No revisions table yet: never edited. ---></cfcatch>
+					</cftry>
+					<cfif not edited>
+						<cfset queryExecute("UPDATE Post SET Remove = :yes WHERE PostId = :id", { yes = { value = true, cfsqltype = "cf_sql_bit" }, id = { value = id, cfsqltype = "cf_sql_integer" } }, { datasource = application.dsn })>
+					</cfif>
 					<cfset application.events.setSetting(0, "gettingStartedPostId", "")>
 					<cfset id = 0>
 					<cftry><cfset application.blog.flushGalaxieCache(type = "all")><cfcatch type="any"></cfcatch></cftry>
