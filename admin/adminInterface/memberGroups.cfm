@@ -89,6 +89,8 @@ deleteMemberGroup, addMemberToGroup and removeGroupMembership (EditUser). --->
 <ul id="memberGroupsPanelBar">
 	<cfloop array="#groupsList#" index="thisGroup">
 	<cfset thisGroupPeople = application.memberGroups.getGroupMembers(thisGroup.groupId)>
+	<!--- By name; someone without one goes by their email address. --->
+	<cfset arraySort(thisGroupPeople, function(a, b) { return compareNoCase(len(trim(a.name)) ? trim(a.name) : a.email, len(trim(b.name)) ? trim(b.name) : b.email); })>
 	<li data-group="#thisGroup.groupId#"><span class="mgTitle"><b>#encodeForHtml(thisGroup.name)#</b>&nbsp; #thisGroup.members# member#thisGroup.members eq 1 ? "" : "s"#</span>
 	<div class="k-content"><div class="mgPanel">
 		<cfif len(thisGroup.description)><div class="k-form-hint" style="display: block; margin-bottom: 8px;">#encodeForHtml(thisGroup.description)#</div></cfif>
@@ -102,8 +104,8 @@ deleteMemberGroup, addMemberToGroup and removeGroupMembership (EditUser). --->
 				<cfset thisPersonWords = listToArray(trim(len(trim(thisPerson.name)) ? thisPerson.name : thisPerson.email), " ")>
 				<cfset thisPersonInitials = arrayLen(thisPersonWords) ? uCase(left(thisPersonWords[1], 1) & (arrayLen(thisPersonWords) gt 1 ? left(thisPersonWords[arrayLen(thisPersonWords)], 1) : "")) : "">
 				<td class="mgWide mgFace"><cfif len(groupsPictures["m" & thisPerson.memberId] ?: "")><img src="#encodeForHtmlAttribute(groupsPictures["m" & thisPerson.memberId])#" alt="" loading="lazy"><cfelse><span class="k-state-selected">#encodeForHtml(thisPersonInitials)#</span></cfif></td>
-				<td>#encodeForHtml(thisPerson.name)#<cfif thisPerson.status eq "blocked"> (blocked)</cfif><div class="mgNarrow">#encodeForHtml(thisPerson.email)#</div></td>
-				<td class="mgWide">#encodeForHtml(thisPerson.email)#</td>
+				<td>#encodeForHtml(thisPerson.name)#<cfif thisPerson.status eq "blocked"> (blocked)</cfif><div class="mgNarrow"><a href="mailto:#encodeForHtmlAttribute(thisPerson.email)#" title="Email this member">#encodeForHtml(thisPerson.email)#</a></div></td>
+				<td class="mgWide"><a href="mailto:#encodeForHtmlAttribute(thisPerson.email)#" title="Email this member">#encodeForHtml(thisPerson.email)#</a></td>
 				<td class="mgWide"><cfif thisPerson.source eq "hand">#encodeForHtml(reReplace(thisPerson.sourceDetail, "^by ", ""))#<cfelse>#encodeForHtml(groupsSourceWords[thisPerson.source] ?: thisPerson.source)#<cfif len(thisPerson.sourceDetail)>: #encodeForHtml(thisPerson.sourceDetail)#</cfif></cfif></td>
 				<td class="mgWide" nowrap="nowrap"><cfif isDate(thisPerson.added)>#dateFormat(thisPerson.added, "mmm d, yyyy")#</cfif></td>
 				<td nowrap="nowrap"><cfif isDate(thisPerson.until)>#dateFormat(thisPerson.until, "mmm d, yyyy")#<cfif not thisPerson.current> (ended)</cfif></cfif></td>
