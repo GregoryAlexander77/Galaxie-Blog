@@ -214,7 +214,8 @@ importBlogPackageStep, discardBlogPackage. The older two-step BlogCFC import is 
 		<td class="#blockClass#">
 			<!--- A plain bar in the theme's highlight color (Kendo's progress bar isn't in the libraries the admin loads). --->
 			<div style="width: 95%; height: 14px; border: 1px solid rgba(128,128,128,.5); border-radius: 7px; overflow: hidden;"><div id="packageProgress" class="k-state-selected" style="width: 0; height: 100%;"></div></div>
-			<div id="packageProgressText" style="max-height: 40vh; overflow-y: auto;"></div>
+			<div id="packageProgressText"></div>
+			<div>Please wait and keep this window open.</div>
 		</td>
 	</tr>
 	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
@@ -236,15 +237,29 @@ importBlogPackageStep, discardBlogPackage. The older two-step BlogCFC import is 
 		var jobId = "";
 		var importing = false;
 		var imported = false;
-		var WAIT = "A new window opens when it's ready; a big blog can take a minute or more.";
 		$("#importExportPanelBar").kendoPanelBar({ expandMode: "multiple" });
 
 		function asObject(r) { if (typeof r === "string") { try { r = JSON.parse(r); } catch (e) { r = {}; } } return r || {}; }
+		<!--- The Please wait window, while a file is uploaded or a blog is read. It closes before the next window opens. --->
+		var waiting = false;
+		function wait(message) {
+			if (!waiting) {
+				waiting = true;
+				kendo.ui.ExtWaitDialog.show({ title: "Please wait...", message: "<span id='packageWait'></span>", width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>", icon: "k-ext-information" });
+			}
+			$("#packageWait").text(message);
+		}
+		function waitDone() {
+			if (!waiting) { return; }
+			waiting = false;
+			kendo.ui.ExtWaitDialog.hide();
+		}
 		function problem(title, message) {
+			waitDone();
 			$.when(kendo.ui.ExtAlertDialog.show({ title: title, message: $("<div/>").text(message || "").html(), icon: "k-ext-warning", width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>" }));
 		}
 		function plural(n, one, many) { return n + " " + (n === 1 ? one : many); }
-		function busy(on) { importing = on; $(".sourceButton, #packageImport, #packageCancel").prop("disabled", on); }
+		function busy(on) { importing = on; if (!on) { waitDone(); } $(".sourceButton, #packageImport, #packageCancel").prop("disabled", on); }
 
 		<!--- The download is a plain link; say it's being made, since a big blog takes a moment before the browser shows it. --->
 		$("#packageExportLink").on("click", function() {
@@ -254,6 +269,7 @@ importBlogPackageStep, discardBlogPackage. The older two-step BlogCFC import is 
 
 		<!--- What a source holds, in its own window, with the Import button. --->
 		function showPreview(r, statusSelector, label) {
+			waitDone();
 			jobId = r.jobId;
 			var p = r.preview || {}, src = p.source || {};
 			var lines = [];
@@ -309,7 +325,7 @@ importBlogPackageStep, discardBlogPackage. The older two-step BlogCFC import is 
 				problem("The file could not be uploaded", message || "The server could not be reached.");
 			}
 			function next(offset) {
-				$(statusSelector).text("Uploading " + file.name + ": " + Math.floor(offset * 100 / file.size) + "%");
+				wait("Uploading your file: " + Math.floor(offset * 100 / file.size) + "%");
 				var data = new FormData();
 				data.append("csrfToken", token);
 				data.append("uploadId", id);
@@ -322,7 +338,7 @@ importBlogPackageStep, discardBlogPackage. The older two-step BlogCFC import is 
 						r.size = Number(r.size); <!--- ColdFusion can send it as text --->
 						if (r.size <= offset && ++tries > 3) { failed(); return; }
 						if (r.size > offset) { tries = 0; }
-						if (r.size >= file.size) { $(statusSelector).text("Uploaded. Please wait while it's read. " + WAIT); done(id); } else { next(r.size); }
+						if (r.size >= file.size) { wait("Reading your file. This can take a minute or more."); done(id); } else { next(r.size); }
 					})
 					.fail(function(jqXHR, textStatus, error) {
 						if (jqXHR.status === 403) { busy(false); $(statusSelector).text(""); createLoginWindow(); }
@@ -386,7 +402,7 @@ importBlogPackageStep, discardBlogPackage. The older two-step BlogCFC import is 
 			var address = $.trim($("#feedUrl").val());
 			if (!/^https?:\/\/\S+/i.test(address)) { problem("The feed's address", "Paste the feed's whole address, starting with https://. For example https://example.com/feed/."); return; }
 			discard();
-			$("#feedStatus").text($("#feedAllPages").is(":checked") ? "Reading the feed and its older pages. " + WAIT : "Reading the feed. " + WAIT);
+			wait($("#feedAllPages").is(":checked") ? "Reading the feed and its older pages. This can take a few minutes." : "Reading the feed.");
 			busy(true);
 			$.ajax({ type: "post", url: proxy + "?method=readFeed", dataType: "json", timeout: 600000,
 				data: { csrfToken: token, feedUrl: address, downloadPictures: $("#feedPictures").is(":checked") ? "true" : "false", allPages: $("#feedAllPages").is(":checked") ? "true" : "false" } })
@@ -407,7 +423,7 @@ importBlogPackageStep, discardBlogPackage. The older two-step BlogCFC import is 
 			var key = $.trim($("#wixKey").val()), site = $.trim($("#wixSite").val());
 			if (!key || !site) { problem("The key and the site ID", "Paste the API key you made in Wix's API Keys Manager, and your site ID from your Wix dashboard's address."); return; }
 			discard();
-			$("#wixStatus").text("Reading your Wix blog. " + WAIT);
+			wait("Reading your Wix blog. This can take a few minutes.");
 			busy(true);
 			$.ajax({ type: "post", url: proxy + "?method=readWix", dataType: "json",
 				data: { csrfToken: token, apiKey: key, siteId: site, downloadPictures: $("#wixPictures").is(":checked") ? "true" : "false" } })
@@ -430,7 +446,7 @@ importBlogPackageStep, discardBlogPackage. The older two-step BlogCFC import is 
 			var dsn = $.trim($("#blogCfcDsn").val());
 			if (!dsn) { problem("Which datasource?", "Type the name of the BlogCFC database's datasource, as it is in the ColdFusion or Lucee Administrator."); return; }
 			discard();
-			$("#blogCfcStatus").text("Reading BlogCFC. " + WAIT);
+			wait("Reading your BlogCFC blog. This can take a minute or more.");
 			busy(true);
 			$.ajax({ type: "post", url: proxy + "?method=readBlogCfc", dataType: "json",
 				data: { csrfToken: token, dsn: dsn, blogName: $.trim($("#blogCfcBlog").val()), enclosureFolder: $.trim($("#blogCfcFolder").val()) } })
