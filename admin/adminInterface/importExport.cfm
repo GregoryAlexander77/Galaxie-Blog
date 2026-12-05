@@ -260,13 +260,16 @@ importBlogPackageStep, discardBlogPackage. The older two-step BlogCFC import is 
 			} else {
 				lines.push("From " + ({ blogcfc: "BlogCFC", wordpress: "WordPress", wix: "Wix", feed: "a feed" }[src.type] || src.type) + (src.title ? ": " + src.title : "") + (src.url ? " (" + src.url + ")" : "") + ".");
 			}
-			lines.push(plural(p.posts || 0, "post", "posts") + ", " + plural(p.pages || 0, "page", "pages") + ", " + plural(p.categories || 0, "category", "categories") + ", " + plural(p.tags || 0, "tag", "tags") + ", " + plural(p.comments || 0, "comment", "comments") + " and " + plural(p.pictures || 0, "picture", "pictures") + ".");
+			var found = [plural(p.posts || 0, "post", "posts"), plural(p.pages || 0, "page", "pages"), plural(p.categories || 0, "category", "categories"), plural(p.tags || 0, "tag", "tags"), plural(p.comments || 0, "comment", "comments"), plural(p.pictures || 0, "picture", "pictures")];
 			if (p.postsAlreadyHere) { lines.push(plural(p.postsAlreadyHere, "post or page is", "posts and pages are") + " already on this blog and will be updated."); }
 			$("#packageStatus, #blogCfcStatus, #wordPressStatus, #wixStatus, #feedStatus").text("");
 			$(statusSelector).text(label);
 			$("#packageWindow").closest(".k-window").remove();
 			var box = $('<div id="packageWindow"></div>').html($("#packageWindowTemplate").html()).appendTo(document.body);
 			$.each(lines, function(i, line) { $("#packagePreview").append($("<div/>").text(line)); });
+			var list = $('<ul style="list-style: disc; margin: 6px 0; padding-left: 24px;"></ul>');
+			$.each(found, function(i, text) { list.append($('<li style="list-style: disc;"></li>').text(text)); });
+			$("#packagePreview > div").first().after(list);
 			$("#packageImport").on("click", function() {
 				if (!jobId) { return; }
 				busy(true);
