@@ -551,7 +551,7 @@
 				<cfset note(arguments.state, """" & (fields.Title ?: local.wantedAlias) & """ is at " & fields.PostAlias & ": this blog already has something at " & local.wantedAlias & ".")>
 			</cfif>
 			<!--- A theme only if this blog has it; otherwise the blog's own. --->
-			<cfif val(fields.ThemeRef ?: 0) and not scalar("SELECT COUNT(*) AS v FROM Theme WHERE ThemeId = :id", { id: intParam(val(fields.ThemeRef)) })>
+			<cfif val(fields.ThemeRef ?: 0) and not themeExists(val(fields.ThemeRef))>
 				<cfset fields["ThemeRef"] = 0>
 			</cfif>
 			<cfset refs = { "BlogRef": blogId, "UserRef": authorId(item.authorKey ?: "", arguments.state) }>
@@ -682,7 +682,6 @@
 			<cfset params["v" & p] = typedParam(defaults[name], cols[name])>
 		</cfif>
 	</cfloop>
-	<!--- cfquery here: ColdFusion 2023 doesn't give a function queryExecute's result, and the new row's id is in it. --->
 	<cfquery result="local.added">
 		INSERT INTO #arguments.table# (#arrayToList(names, ", ")#)
 		VALUES (<cfloop from="1" to="#arrayLen(names)#" index="p"><cfif p gt 1>, </cfif><cfqueryparam attributeCollection="#params['v' & p]#"></cfloop>)
@@ -763,6 +762,20 @@
 	</cfif>
 	<cfif len(arguments.authorKey)><cfset maps.authors[arguments.authorKey] = id></cfif>
 	<cfreturn id>
+</cffunction>
+
+<!--- These two are functions because ColdFusion 2023 works out a { } inside a cfif before the cfswitch or cfloop around it starts,
+when the values in it aren't there yet. --->
+<cffunction name="themeExists" access="private" returntype="boolean" output="false">
+	<cfargument name="themeId" type="numeric" required="true">
+	<cfset var params = { id: intParam(arguments.themeId) }>
+	<cfreturn scalar("SELECT COUNT(*) AS v FROM Theme WHERE ThemeId = :id", params) gt 0>
+</cffunction>
+
+<cffunction name="oldUrlExists" access="private" returntype="boolean" output="false">
+	<cfargument name="path" type="string" required="true">
+	<cfset var params = { blogId: intParam(application.BlogDbObj.getBlogId()), path: textParam(arguments.path) }>
+	<cfreturn scalar("SELECT COUNT(*) AS v FROM PostOldUrl WHERE BlogRef = :blogId AND OldPath = :path", params) gt 0>
 </cffunction>
 
 <cffunction name="uniqueAlias" access="private" returntype="string" output="false" hint="The alias, with -2, -3... added when another post in this blog already has it.">
@@ -990,7 +1003,7 @@
 	<cfset ensureOldUrlTable()>
 	<cfloop array="#arguments.addresses#" index="a">
 		<cfset path = left(normalizeOldPath(a), 500)>
-		<cfif len(path) and not scalar("SELECT COUNT(*) AS v FROM PostOldUrl WHERE BlogRef = :blogId AND OldPath = :path", { blogId: intParam(application.BlogDbObj.getBlogId()), path: textParam(path) })>
+		<cfif len(path) and not oldUrlExists(path)>
 			<cfset queryExecute("INSERT INTO PostOldUrl (BlogRef, PostRef, OldPath, Date) VALUES (:blogId, :postId, :path, :d)",
 				{ blogId: intParam(application.BlogDbObj.getBlogId()), postId: intParam(arguments.postId), path: textParam(path), d: { value: now(), cfsqltype: "cf_sql_timestamp" } })>
 		</cfif>
