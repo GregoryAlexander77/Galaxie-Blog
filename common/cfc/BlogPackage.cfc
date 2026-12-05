@@ -12,7 +12,8 @@
 		"posts":      [ { "key", "authorKey", "enclosureKey", "categories": [keys], "tags": [keys], "related": [keys], "assets": [keys], "oldUrls": [...], "fields": { Post columns } } ],
 		"commenters": [ { "key", "fields": { Commenter columns } } ],
 		"comments":   [ { "key", "postKey", "parentKey", "commenterKey", "authorKey", "fields": { Comment columns } } ],
-		"files":      [ "enclosures/picture.webp", ... ]
+		"files":      [ "enclosures/picture.webp", ... ],
+		"memberGroups": { "id1": "Board" }
 	}
 	"fields" holds the table's own columns by their Galaxie names; ids and references are left out and travel as keys instead.
 	A source that doesn't have a column leaves it out and the column keeps its default. Columns the receiving blog doesn't have
@@ -196,6 +197,8 @@
 		</cfloop>
 		<cfset pkg.authors = arrayFilter(pkg.authors, function (x) { return structKeyExists(usedAuthors, x.key); })>
 	</cfif>
+
+	<cfset pkg["memberGroups"] = groupNames(pkg.posts)>
 
 	<!--- Every picture under enclosures/ that a post, page, picture row or comment mentions. --->
 	<cfloop list="posts,media,comments" index="local.part">
@@ -398,6 +401,10 @@
 	<!--- The authors travel with the state while it runs, for authorId(); saveState leaves them out. --->
 	<cfset state["authors"] = pkg.authors>
 	<cfset state["allowedHosts"] = isArray(pkg.source.downloadHosts ?: "") ? pkg.source.downloadHosts : []>
+	<cfset state["memberGroups"] = isStruct(pkg.memberGroups ?: "") ? pkg.memberGroups : {}>
+	<cfset state["keepGroupIds"] = not isStruct(pkg.memberGroups ?: "") and (pkg.source.url ?: "") eq application.blogHostUrl>
+	<!--- Makes the groups' tables before a transaction starts. --->
+	<cfif structCount(state.memberGroups) and structKeyExists(application, "memberGroups")><cfset application.memberGroups.getGroups()></cfif>
 	<cfif state.finished><cfreturn progressOf(state, pkg)></cfif>
 	<cfsetting requesttimeout="300">
 	<!--- Several small batches per request while there's time: fewer round trips, still well inside the timeout. --->
@@ -550,6 +557,9 @@
 			<cfif fields.PostAlias neq local.wantedAlias>
 				<cfset note(arguments.state, """" & (fields.Title ?: local.wantedAlias) & """ is at " & fields.PostAlias & ": this blog already has something at " & local.wantedAlias & ".")>
 			</cfif>
+			<cfloop list="ReadAccess,Body,MoreBody" index="local.col">
+				<cfif structKeyExists(fields, local.col)><cfset fields[local.col] = mapGroups(fields[local.col], arguments.state)></cfif>
+			</cfloop>
 			<!--- A theme only if this blog has it; otherwise the blog's own. --->
 			<cfif val(fields.ThemeRef ?: 0) and not themeExists(val(fields.ThemeRef))>
 				<cfset fields["ThemeRef"] = 0>
@@ -762,6 +772,77 @@
 	</cfif>
 	<cfif len(arguments.authorKey)><cfset maps.authors[arguments.authorKey] = id></cfif>
 	<cfreturn id>
+</cffunction>
+
+<!--- //***********************************************************************************************
+	Member groups: a post or a "Show only to" block names them by id (groups:,1,4,), and another blog's ids are other groups
+//************************************************************************************************--->
+
+<cffunction name="groupNames" access="private" returntype="struct" output="false" hint="The member groups the posts mention: { 'id1': 'Board' }.">
+	<cfargument name="posts" type="array" required="true">
+	<cfset var names = {}>
+	<cfset var used = {}>
+	<cfset var item = "">
+	<cfset var found = "">
+	<cfset var id = "">
+	<cfif not structKeyExists(application, "memberGroups")><cfreturn names></cfif>
+	<cfloop array="#arguments.posts#" index="item">
+		<cfloop list="ReadAccess,Body,MoreBody" index="local.col">
+			<cfloop array="#reMatch('groups:,[0-9,]+', item.fields[local.col] ?: '')#" index="found">
+				<cfloop list="#listRest(found, ':')#" index="id"><cfset used["id" & id] = true></cfloop>
+			</cfloop>
+		</cfloop>
+	</cfloop>
+	<cfif structCount(used)>
+		<cfloop array="#application.memberGroups.getGroups()#" index="item">
+			<cfif structKeyExists(used, "id" & item.groupId)><cfset names["id" & item.groupId] = item.name></cfif>
+		</cfloop>
+	</cfif>
+	<cfreturn names>
+</cffunction>
+
+<cffunction name="mapGroups" access="private" returntype="string" output="false" hint="The value with this blog's ids for the package's member groups.">
+	<cfargument name="value" type="string" required="true">
+	<cfargument name="state" type="struct" required="true">
+	<cfset var v = arguments.value>
+	<cfset var out = "">
+	<cfset var found = "">
+	<cfset var ids = "">
+	<cfset var id = "">
+	<cfset var pos = 1>
+	<!--- A package without the names: its ids are right only on the blog it came from (a deleted post brought back). --->
+	<cfif not find("groups:,", v) or (arguments.state.keepGroupIds ?: false)><cfreturn v></cfif>
+	<cfloop condition="true">
+		<cfset found = reFind("groups:,[0-9,]+", v, pos, true)>
+		<cfif not found.pos[1]><cfbreak></cfif>
+		<cfset ids = "">
+		<cfloop list="#mid(v, found.pos[1] + 8, found.len[1])#" index="id">
+			<cfif isNumeric(id)><cfset ids = listAppend(ids, groupFor(id, arguments.state))></cfif>
+		</cfloop>
+		<!--- 0 is no group: only admins can read it. --->
+		<cfset out &= mid(v, pos, found.pos[1] - pos) & "groups:," & (len(ids) ? ids : "0") & ",">
+		<cfset pos = found.pos[1] + found.len[1]>
+	</cfloop>
+	<cfreturn out & mid(v, pos, len(v))>
+</cffunction>
+
+<cffunction name="groupFor" access="private" returntype="numeric" output="false" hint="This blog's group with the same name; a new, empty one when there's none. 0 when the package doesn't say which it was.">
+	<cfargument name="packageId" type="string" required="true">
+	<cfargument name="state" type="struct" required="true">
+	<cfset var key = "id" & arguments.packageId>
+	<cfset var name = arguments.state.memberGroups[key] ?: "">
+	<cfset var group = "">
+	<cfset var saved = "">
+	<cfif not len(name) or not structKeyExists(application, "memberGroups")>
+		<cfset note(arguments.state, "A post is for a member group this package doesn't name, so only you and the other admins can read it. Pick who can read it in Edit Post.")>
+		<cfreturn 0>
+	</cfif>
+	<cfloop array="#application.memberGroups.getGroups()#" index="group">
+		<cfif compareNoCase(group.name, name) eq 0><cfreturn group.groupId></cfif>
+	</cfloop>
+	<cfset saved = application.memberGroups.saveGroup(0, name)>
+	<cfset note(arguments.state, "The member group " & name & " was added, with nobody in it yet. Choose who is in it in Member Groups.")>
+	<cfreturn val(saved.groupId)>
 </cffunction>
 
 <!--- These two are functions because ColdFusion 2023 works out a { } inside a cfif before the cfswitch or cfloop around it starts,
@@ -1116,6 +1197,7 @@ when the values in it aren't there yet. --->
 	<cfset var copy = duplicate(arguments.state)>
 	<cfset structDelete(copy, "authors")>
 	<cfset structDelete(copy, "allowedHosts")>
+	<cfset structDelete(copy, "memberGroups")>
 	<cffile action="write" file="#jobFolder(arguments.jobId)#/state.json" output="#serializeJSON(copy)#" charset="utf-8">
 </cffunction>
 
