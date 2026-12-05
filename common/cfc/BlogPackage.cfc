@@ -893,7 +893,7 @@ when the values in it aren't there yet. --->
 	<cfset var pos = 1>
 	<cfset var rel = "">
 	<!--- Older posts can have a double slash (/blog//enclosures/). --->
-	<cfset v = reReplaceNoCase(v, "([^:/])//+enclosures/", "/enclosures/", "all")>
+	<cfset v = reReplaceNoCase(v, "([^:/])//+enclosures/", "\1/enclosures/", "all")>
 	<!--- Longest first: the server's folder (a MediaPath), then the full address, then the address from the site's root. --->
 	<cfset arrayAppend(prefixes, enclosureFolder() & "/")>
 	<!--- The full address, also as old posts may have it: http or https, with or without www. --->
