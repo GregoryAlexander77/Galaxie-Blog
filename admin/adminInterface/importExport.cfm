@@ -234,6 +234,7 @@ importBlogPackageStep, discardBlogPackage. The older two-step BlogCFC import is 
 		var token = "<cfoutput>#jsStringFormat(csrfToken)#</cfoutput>";
 		var jobId = "";
 		var importing = false;
+		var WAIT = "A new window opens when it's ready; a big blog can take a minute or more.";
 		$("#importExportPanelBar").kendoPanelBar({ expandMode: "multiple" });
 
 		function asObject(r) { if (typeof r === "string") { try { r = JSON.parse(r); } catch (e) { r = {}; } } return r || {}; }
@@ -313,7 +314,7 @@ importBlogPackageStep, discardBlogPackage. The older two-step BlogCFC import is 
 						r.size = Number(r.size); <!--- ColdFusion can send it as text --->
 						if (r.size <= offset && ++tries > 3) { failed(); return; }
 						if (r.size > offset) { tries = 0; }
-						if (r.size >= file.size) { $(statusSelector).text("Reading " + file.name + "..."); done(id); } else { next(r.size); }
+						if (r.size >= file.size) { $(statusSelector).text("Uploaded. Please wait while it's read. " + WAIT); done(id); } else { next(r.size); }
 					})
 					.fail(function(jqXHR, textStatus, error) {
 						if (jqXHR.status === 403) { busy(false); $(statusSelector).text(""); createLoginWindow(); }
@@ -377,7 +378,7 @@ importBlogPackageStep, discardBlogPackage. The older two-step BlogCFC import is 
 			var address = $.trim($("#feedUrl").val());
 			if (!/^https?:\/\/\S+/i.test(address)) { problem("The feed's address", "Paste the feed's whole address, starting with https://. For example https://example.com/feed/."); return; }
 			discard();
-			$("#feedStatus").text($("#feedAllPages").is(":checked") ? "Reading the feed and its older pages. A big blog can take a few minutes..." : "Reading the feed...");
+			$("#feedStatus").text($("#feedAllPages").is(":checked") ? "Reading the feed and its older pages. " + WAIT : "Reading the feed. " + WAIT);
 			busy(true);
 			$.ajax({ type: "post", url: proxy + "?method=readFeed", dataType: "json", timeout: 600000,
 				data: { csrfToken: token, feedUrl: address, downloadPictures: $("#feedPictures").is(":checked") ? "true" : "false", allPages: $("#feedAllPages").is(":checked") ? "true" : "false" } })
@@ -398,7 +399,7 @@ importBlogPackageStep, discardBlogPackage. The older two-step BlogCFC import is 
 			var key = $.trim($("#wixKey").val()), site = $.trim($("#wixSite").val());
 			if (!key || !site) { problem("The key and the site ID", "Paste the API key you made in Wix's API Keys Manager, and your site ID from your Wix dashboard's address."); return; }
 			discard();
-			$("#wixStatus").text("Reading your Wix blog...");
+			$("#wixStatus").text("Reading your Wix blog. " + WAIT);
 			busy(true);
 			$.ajax({ type: "post", url: proxy + "?method=readWix", dataType: "json",
 				data: { csrfToken: token, apiKey: key, siteId: site, downloadPictures: $("#wixPictures").is(":checked") ? "true" : "false" } })
@@ -421,7 +422,7 @@ importBlogPackageStep, discardBlogPackage. The older two-step BlogCFC import is 
 			var dsn = $.trim($("#blogCfcDsn").val());
 			if (!dsn) { problem("Which datasource?", "Type the name of the BlogCFC database's datasource, as it is in the ColdFusion or Lucee Administrator."); return; }
 			discard();
-			$("#blogCfcStatus").text("Reading BlogCFC...");
+			$("#blogCfcStatus").text("Reading BlogCFC. " + WAIT);
 			busy(true);
 			$.ajax({ type: "post", url: proxy + "?method=readBlogCfc", dataType: "json",
 				data: { csrfToken: token, dsn: dsn, blogName: $.trim($("#blogCfcBlog").val()), enclosureFolder: $.trim($("#blogCfcFolder").val()) } })
