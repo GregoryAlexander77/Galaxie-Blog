@@ -52,9 +52,14 @@
 		</cflock>
 	</cfif>
 	<cfset path = keyFilePath(key)>
+	<!--- Readable by everyone (644): on Linux a file Lucee writes can come out 600, and then the web server answers the search engines'
+	key check with 403 Forbidden and every send is refused. A key file written before this fix gets its mode set once per start. --->
 	<cfif not fileExists(path)>
-		<cffile action="write" file="#path#" output="#key#" charset="utf-8" addnewline="false">
+		<cffile action="write" file="#path#" output="#key#" charset="utf-8" addnewline="false" mode="644">
+	<cfelseif not structKeyExists(variables, "keyFileModeChecked")>
+		<cftry><cfset fileSetAccessMode(path, "644")><cfcatch type="any"></cfcatch></cftry>
 	</cfif>
+	<cfset variables.keyFileModeChecked = true>
 	<cfreturn key>
 </cffunction>
 
