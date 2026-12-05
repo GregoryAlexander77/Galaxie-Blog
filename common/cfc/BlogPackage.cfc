@@ -892,6 +892,8 @@ when the values in it aren't there yet. --->
 	<cfset var found = "">
 	<cfset var pos = 1>
 	<cfset var rel = "">
+	<!--- Older posts can have a double slash (/blog//enclosures/). --->
+	<cfset v = reReplaceNoCase(v, "([^:/])//+enclosures/", "/enclosures/", "all")>
 	<!--- Longest first: the server's folder (a MediaPath), then the full address, then the address from the site's root. --->
 	<cfset arrayAppend(prefixes, enclosureFolder() & "/")>
 	<!--- The full address, also as old posts may have it: http or https, with or without www. --->
@@ -909,8 +911,8 @@ when the values in it aren't there yet. --->
 		<cfset v = replaceNoCase(v, prefix, variables.enclosureToken, "all")>
 	</cfloop>
 	<!--- The address from the site's root (/blog/enclosures/ or /enclosures/), only where an address starts: at the start, or
-	after a quote, a bracket, an equals sign or a space. --->
-	<cfset v = reReplaceNoCase(v, "(^|[""'(=\s])" & reEscape((application.baseUrl ?: "") & "/enclosures/"), "\1" & variables.enclosureToken, "all")>
+	after a quote, a bracket, a tag (the share pictures in a post's header), an equals sign or a space. --->
+	<cfset v = reReplaceNoCase(v, "(^|[""'(=>\s])" & reEscape((application.baseUrl ?: "") & "/enclosures/"), "\1" & variables.enclosureToken, "all")>
 	<!--- Note each file the value points at. --->
 	<cfset pos = 1>
 	<cfloop condition="true">

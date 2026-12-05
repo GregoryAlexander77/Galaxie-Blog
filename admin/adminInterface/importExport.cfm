@@ -207,6 +207,7 @@ importBlogPackageStep, discardBlogPackage. The older two-step BlogCFC import is 
 	</tr>
 	</cfif>
 	<cfset blockClass = HtmlUtilsObj.getKendoClass(blockClass)>
+	<tr class="packageDoneRow" style="display: none;"><td colspan="2" class="#blockClass#" id="packageDone"></td></tr>
 	<tr class="blockSpacer packageProgressRow" style="display: none;"><td colspan="2" class="border #blockClass#"></td></tr>
 	<tr class="packageProgressRow" style="display: none;">
 		<td class="#blockClass#" align="right" style="width: 20%;">Progress:</td>
@@ -234,6 +235,7 @@ importBlogPackageStep, discardBlogPackage. The older two-step BlogCFC import is 
 		var token = "<cfoutput>#jsStringFormat(csrfToken)#</cfoutput>";
 		var jobId = "";
 		var importing = false;
+		var imported = false;
 		var WAIT = "A new window opens when it's ready; a big blog can take a minute or more.";
 		$("#importExportPanelBar").kendoPanelBar({ expandMode: "multiple" });
 
@@ -264,6 +266,7 @@ importBlogPackageStep, discardBlogPackage. The older two-step BlogCFC import is 
 			if (p.postsAlreadyHere) { lines.push(plural(p.postsAlreadyHere, "post or page is", "posts and pages are") + " already on this blog and will be updated."); }
 			$("#packageStatus, #blogCfcStatus, #wordPressStatus, #wixStatus, #feedStatus").text("");
 			$(statusSelector).text(label);
+			imported = false;
 			$("#packageWindow").closest(".k-window").remove();
 			var box = $('<div id="packageWindow"></div>').html($("#packageWindowTemplate").html()).appendTo(document.body);
 			$.each(lines, function(i, line) { $("#packagePreview").append($("<div/>").text(line)); });
@@ -288,6 +291,8 @@ importBlogPackageStep, discardBlogPackage. The older two-step BlogCFC import is 
 					if (importing) { e.preventDefault(); return; }
 					discard();
 					$(statusSelector).text("");
+					<!--- Done: nothing left to do in the window behind it either. --->
+					if (imported) { $("#importExportPanelBar").closest(".k-window-content").data("kendoWindow").close(); }
 				},
 				deactivate: function() { this.destroy(); }
 			}).data("kendoWindow").center().open();
@@ -485,12 +490,18 @@ importBlogPackageStep, discardBlogPackage. The older two-step BlogCFC import is 
 
 		function finished(r) {
 			var c = r.counts || {};
-			var text = "Imported " + plural(c.posts || 0, "post or page", "posts and pages") + ", " + plural(c.categories || 0, "category", "categories") + ", " + plural(c.tags || 0, "tag", "tags") + " and " + plural(c.comments || 0, "comment", "comments") + ".";
-			$("#packageProgressText").empty().append($("<div/>").text(text));
-			$.each(r.notes || [], function(i, n) { $("#packageProgressText").append($("<div/>").text(n)); });
-			$(".packagePreviewRow").hide();
-			$(".packageProgressRow").show();
+			function bullets(items) {
+				var list = $('<ul style="list-style: disc; margin: 6px 0 12px; padding-left: 24px; max-height: 30vh; overflow-y: auto;"></ul>');
+				$.each(items, function(i, text) { list.append($('<li style="list-style: disc;"></li>').text(text)); });
+				return list;
+			}
+			var box = $("#packageDone").empty().append('<blockquote class="k-notification-info"><p><b>Success! The import is done.</b> Your posts are on the blog now.</p></blockquote>');
+			box.append("<div>Imported:</div>", bullets([plural(c.posts || 0, "post or page", "posts and pages"), plural(c.categories || 0, "category", "categories"), plural(c.tags || 0, "tag", "tags"), plural(c.comments || 0, "comment", "comments")]));
+			if ((r.notes || []).length) { box.append("<div>Good to know:</div>", bullets(r.notes)); }
+			$(".packagePreviewRow, .packageProgressRow").hide();
+			$(".packageDoneRow").show();
 			$("#packageImport").hide();
+			imported = true;
 			$("#packageCancel").text("Close");
 			$("#packageWindow").data("kendoWindow").center();
 			busy(false);
