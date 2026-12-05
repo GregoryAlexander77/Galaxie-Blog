@@ -629,9 +629,12 @@
 		.k-card.galaxieCard { position: relative; transition: transform .25s ease, box-shadow .25s ease; }
 		/* The raised card's z-index stays inside its own row of cards, so the menu that sticks to the top when scrolling stays over it (11-20). */
 		:has(> .k-card.galaxieCard) { isolation: isolate; }
+		/* Kendo hides anything outside a row of cards, which cut the top and bottom border off a raised card (12-05, owner). The grid rows
+		don't scroll, so they can show it; the Popular strip scrolls sideways and keeps its own room above and below. */
+		:not(.k-card-deck-scrollwrap) > .k-card-deck:has(> .k-card.galaxieCard) { overflow: visible; }
 		@media (hover: hover) {
 		  .k-card.galaxieCard { cursor: pointer; }
-		  .k-card.galaxieCard:hover { transform: translateY(-6px) scale(1.03); box-shadow: 0 12px 28px rgba(0, 0, 0, .22); z-index: 2; }
+		  .k-card.galaxieCard:hover { transform: translateY(-3px) scale(1.015); box-shadow: 0 8px 20px rgba(0, 0, 0, .18); z-index: 2; }
 		  .k-card-deck-scrollwrap .k-card.galaxieCard:hover { transform: translateY(-4px); }
 		}
 		@media (prefers-reduced-motion: reduce) {
