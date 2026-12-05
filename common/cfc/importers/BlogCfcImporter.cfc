@@ -188,7 +188,7 @@
 			<cfset code = replace(replace(replace(code, "&", "&amp;", "all"), "<", "&lt;", "all"), ">", "&gt;", "all")>
 		</cfif>
 		<cfset arrayAppend(blocks, '<pre class="language-markup"><code>' & code & '</code></pre>')>
-		<cfset out = left(out, found.pos[1] - 1) & "%%galaxieCode" & arrayLen(blocks) & "%%" & mid(out, found.pos[1] + found.len[1], len(out))>
+		<cfset out = (found.pos[1] gt 1 ? left(out, found.pos[1] - 1) : "") & "%%galaxieCode" & arrayLen(blocks) & "%%" & mid(out, found.pos[1] + found.len[1], len(out))>
 	</cfloop>
 	<!--- Plain text (no paragraphs, breaks, lists, headings or divs of its own): blank lines make paragraphs, single line breaks stay. --->
 	<cfif len(trim(out)) and not reFindNoCase("<(p|br|div|ul|ol|h[1-6]|table|blockquote)[\s>/]", out)>

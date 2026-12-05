@@ -113,7 +113,7 @@
 		<cfset local.morePos = reFindNoCase("<more\s*/?>(</more>)?|<!--more(.*?)-->", local.body, 1, true)>
 		<cfif local.morePos.pos[1]>
 			<cfset local.more = trim(mid(local.body, local.morePos.pos[1] + local.morePos.len[1], len(local.body)))>
-			<cfset local.body = trim(left(local.body, local.morePos.pos[1] - 1))>
+			<cfset local.body = local.morePos.pos[1] gt 1 ? trim(left(local.body, local.morePos.pos[1] - 1)) : "">
 		</cfif>
 		<cfset local.date = item.date>
 		<cfset post = { "key": local.key, "authorKey": "", "enclosureKey": "", "categories": [], "tags": [], "related": [], "assets": [], "oldUrls": [],
@@ -362,7 +362,7 @@
 			<cfif arrayFindNoCase(arguments.hosts, mid(out, found.pos[3], found.len[3]))>
 				<cfset local.picture = pictureFor((left(address, 2) eq "//" ? "https:" : "") & address, arguments.hosts, true, arguments.remote)>
 				<cfif local.picture neq address>
-					<cfset out = left(out, found.pos[1] - 1) & local.picture & mid(out, found.pos[1] + found.len[1], len(out))>
+					<cfset out = (found.pos[1] gt 1 ? left(out, found.pos[1] - 1) : "") & local.picture & mid(out, found.pos[1] + found.len[1], len(out))>
 					<cfset pos = found.pos[1] + len(local.picture)>
 					<cfcontinue>
 				</cfif>
@@ -475,11 +475,11 @@
 	<cfset var found = "">
 	<cfloop condition="reFind('&##([0-9]{2,6});', out)">
 		<cfset found = reFind("&##([0-9]{2,6});", out, 1, true)>
-		<cfset out = left(out, found.pos[1] - 1) & chr(val(mid(out, found.pos[2], found.len[2]))) & mid(out, found.pos[1] + found.len[1], len(out))>
+		<cfset out = (found.pos[1] gt 1 ? left(out, found.pos[1] - 1) : "") & chr(val(mid(out, found.pos[2], found.len[2]))) & mid(out, found.pos[1] + found.len[1], len(out))>
 	</cfloop>
 	<cfloop condition="reFindNoCase('&##x([0-9a-f]{2,6});', out)">
 		<cfset found = reFindNoCase("&##x([0-9a-f]{2,6});", out, 1, true)>
-		<cfset out = left(out, found.pos[1] - 1) & chr(inputBaseN(mid(out, found.pos[2], found.len[2]), 16)) & mid(out, found.pos[1] + found.len[1], len(out))>
+		<cfset out = (found.pos[1] gt 1 ? left(out, found.pos[1] - 1) : "") & chr(inputBaseN(mid(out, found.pos[2], found.len[2]), 16)) & mid(out, found.pos[1] + found.len[1], len(out))>
 	</cfloop>
 	<cfset out = replaceList(out, "&quot;,&lt;,&gt;,&nbsp;,&hellip;,&ndash;,&mdash;,&rsquo;,&lsquo;,&rdquo;,&ldquo;,&amp;", """,<,>, ,...,-,-,',',"","",&")>
 	<cfreturn out>
