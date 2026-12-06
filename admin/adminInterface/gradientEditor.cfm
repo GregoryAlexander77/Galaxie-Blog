@@ -504,7 +504,7 @@ just store a name. --->
 		out-of-order 'change' would explain. The null-check on stopColorPickr itself guards a live
 		"Cannot read properties of null (reading 'hide')" crash on this exact line that couldn't be reproduced in
 		isolated testing - cheap to guard regardless of the exact trigger. --->
-		stopColorPickr.on('show', galaxieRaisePickr);
+		if (typeof galaxieRaisePickr === 'function') { stopColorPickr.on('show', galaxieRaisePickr); }<!--- A page opened before 12-05 has no galaxieRaisePickr: without the check, this window stopped here and the Type list never became a dropdown. --->
 		stopColorPickr.on('change', function(color) {
 			if (selectedHandler && color) { selectedHandler.setColor(color.toRGBA().toString()); }
 		}).on('save', function(color) {
