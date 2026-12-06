@@ -67,7 +67,7 @@
 			<!-- If you want the blog title lower, increase the tr height below and decrease the tr height in the *next* row to keep everything aligned. -->
 			<tr height="50px;" valign="bottom">
 				<!-- Give sufficient room for a logo. This row will bleed into the next row (rowspan="2") -->
-				<td id="logo" name="logo"  valign="middle" rowspan="2">
+				<td id="logo" name="logo"  valign="middle" rowspan="2" data-spans-menu="true">
 					<!--- Link the logo to the parent site if it exists, otherwise, link to the blog. No logo picture: see the mobile header above. --->
 					<cfif len(trim(logoSourcePath))><cfoutput><a href="#logoLink#" aria-label="#logoAriaLabel#"><img src="#logoSourcePath#" style="padding-left: #logoPaddingLeft#px;" align="left" valign="center" alt="Header Logo" /></a></cfoutput></cfif>
 				</td>

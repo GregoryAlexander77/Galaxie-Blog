@@ -324,6 +324,30 @@
 		#topMenuPreview {	
 			visibility: visible;
 		}
+		
+		<!--- No jumping while the page loads (phones, 2026-12-05). Until Kendo turns the list into a menu, show it as the one row it
+		will be, with the drop-down lists hidden, instead of a tall plain list. And give the menu's icons their final width from the
+		start: they grew when the icon font arrived, which pushed the last item (search) onto a second line after the member
+		script had already checked that everything fits. --->
+		ul.topMenu:not(.k-menu) {
+			list-style: none;
+			margin: 0;
+			padding: 0;
+			white-space: nowrap;
+		}
+		ul.topMenu:not(.k-menu) ul {
+			display: none;
+		}
+		<!--- Floated, like Kendo's items: the cell around the menu grows to fit floats, so the row is its final height from the start. --->
+		ul.topMenu:not(.k-menu) > li {
+			float: left;
+			padding: .5em .7em;
+		}
+		ul.topMenu .fa {
+			display: inline-block;
+			width: 1.25em;
+			text-align: center;
+		}
 			
 		<!--- Common properties for the both topMenu and topMenuPreview. --->
 		#topMenu, #topMenuPreview {	

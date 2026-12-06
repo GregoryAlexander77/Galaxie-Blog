@@ -50,7 +50,10 @@
 											wrapping. Only the header under the title; the bar fixed to the top when scrolling has no logo row. --->
 											function menuBelowLogo(below) {
 												var logo = document.getElementById("logo"), holder = document.getElementById("topMenuContainer");
-												if (!logo || !holder || logo.parentNode === holder.parentNode) { return; }
+												<!--- Computer header only (2026-12-05): the phone header always has the menu under the logo. Running this there
+												moved the phone menu beside the logo when the page loaded and back again 1.5 seconds later, which made the
+												page jump (most of the phones' layout shift in Lighthouse). The computer header's logo cell is marked. --->
+												if (!logo || !holder || logo.parentNode === holder.parentNode || !logo.hasAttribute("data-spans-menu")) { return; }
 												logo.rowSpan = below ? 1 : 2;
 												holder.colSpan = below ? 2 : 1;
 											}
