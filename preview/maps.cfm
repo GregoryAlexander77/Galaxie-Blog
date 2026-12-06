@@ -1,6 +1,8 @@
 <cfsilent>
 <!--- We are going to extract the map using the mapId from the db. --->
 <cfparam name="URL.mapId" default="">
+<!--- A whole number only (2026-12-06): any other value is not found, rather than an error in the Error Log. --->
+<cfif not reFind("^[0-9]{1,9}$", URL.mapId)><cfheader statuscode="404"><cfcontent type="text/plain; charset=utf-8" reset="true">Not found<cfabort></cfif>
 <!--- Either 'static' or 'route' --->
 <cfparam name="URL.mapType" default="static">
 <!--- Either true or false. --->
