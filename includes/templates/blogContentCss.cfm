@@ -32,6 +32,43 @@
 <cfset warningColor = application.blog.getPrimaryColorsByTheme(kendoTheme:kendoTheme,setting:'warning')>
 <cfset successColor = application.blog.getPrimaryColorsByTheme(kendoTheme:kendoTheme,setting:'success')>
 <cfset infoColor = application.blog.getPrimaryColorsByTheme(kendoTheme:kendoTheme,setting:'info')>
+<!--- The accent color behind text in the selected text color (2026-12-06, owner): the date badge and the current breadcrumb item. Some
+Kendo themes' accent (Orange: f35800) is too light for white text (Lighthouse: under 4.5:1), so this is the accent made darker, or
+lighter for dark text, just until the text can be read. A theme whose accent already passes keeps its own color. --->
+<cfscript>
+	galaxieLuminance = function(hex) {
+		var c = 0; var i = 0; var parts = [];
+		hex = reReplace(hex, "[^0-9A-Fa-f]", "", "all");
+		if (len(hex) eq 3) { hex = left(hex, 1) & left(hex, 1) & mid(hex, 2, 1) & mid(hex, 2, 1) & right(hex, 1) & right(hex, 1); }
+		if (len(hex) neq 6) { return -1; }
+		for (i = 0; i lt 3; i++) {
+			c = inputBaseN(mid(hex, i * 2 + 1, 2), 16) / 255;
+			arrayAppend(parts, c lte 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ^ 2.4);
+		}
+		return 0.2126 * parts[1] + 0.7152 * parts[2] + 0.0722 * parts[3];
+	};
+	galaxieReadableBackground = function(bgHex, textHex) {
+		var textLum = galaxieLuminance(textHex);
+		var bgLum = galaxieLuminance(bgHex);
+		var rgb = [];
+		var step = 0;
+		var i = 0;
+		var out = "";
+		var darken = textLum gt bgLum;
+		if (textLum lt 0 or bgLum lt 0) { return bgHex; }
+		bgHex = reReplace(bgHex, "[^0-9A-Fa-f]", "", "all");
+		for (i = 0; i lt 3; i++) { arrayAppend(rgb, inputBaseN(mid(bgHex, i * 2 + 1, 2), 16)); }
+		for (step = 0; step lt 60; step++) {
+			out = "";
+			for (i = 1; i lte 3; i++) { out &= right("0" & formatBaseN(round(rgb[i]), 16), 2); }
+			bgLum = galaxieLuminance(out);
+			if ((max(textLum, bgLum) + 0.05) / (min(textLum, bgLum) + 0.05) gte 4.5) { return out; }
+			for (i = 1; i lte 3; i++) { rgb[i] = darken ? rgb[i] * 0.96 : rgb[i] + (255 - rgb[i]) * 0.04; }
+		}
+		return out;
+	};
+	readableAccentColor = galaxieReadableBackground(accentColor, selectedTextColor);
+</cfscript>
 	
 <!--- Logic to determine what side the padding should occur when the alignBlogMenuWithBlogContent argument is true. --->
 <!--- Don't set any padding unless the stretchHeaderAcrossPage is true. Otherwise the header will be scrunched up in the center of the page. --->
@@ -572,7 +609,7 @@
 		  font-size: <cfif session.isMobile>0.55em<cfelse>0.70em</cfif>;
 		  <!--- The next two properties are new as of v4 --->
 		  color: #<cfoutput>#selectedTextColor#</cfoutput>;
-		  background-color: #<cfoutput>#accentColor#</cfoutput>;
+		  background-color: #<cfoutput>#readableAccentColor#</cfoutput>;
 		  <!--- Note: the additional 'k-primary' kendo class attached to the span will set the background --->
 		  border-bottom: 1px solid #fff;
 		  <!--- The width is set at 36px for the dark themes. If set to 100%, the white line that surrounds the date will disappear on the right side of the date. --->
@@ -1853,8 +1890,8 @@
 		  .cd-breadcrumb.triangle li.current > * {
 			<!--- selected step --->
 			color: #<cfoutput>#selectedTextColor#</cfoutput>;/*Text color on the selected item */
-			background-color: #<cfoutput>#accentColor#</cfoutput>;
-			border-color: #<cfoutput>#accentColor#</cfoutput>;
+			background-color: #<cfoutput>#readableAccentColor#</cfoutput>;
+			border-color: #<cfoutput>#readableAccentColor#</cfoutput>;
 			<cfoutput>#breadCrumbTrianagleHeight#</cfoutput>!important;
 		  }
 		  .cd-breadcrumb.triangle li:first-of-type > * {
@@ -1868,8 +1905,8 @@
 		  .no-touch .cd-breadcrumb.triangle a:hover {
 			<!--- steps already visited --->
 			color: #<cfoutput>#selectedTextColor#</cfoutput>;/*ffffff*/
-			background-color: #<cfoutput>#accentColor#</cfoutput>;/*2c3f4c;*/
-			border-color: #<cfoutput>#accentColor#</cfoutput>;/*2c3f4c;*/
+			background-color: #<cfoutput>#readableAccentColor#</cfoutput>;/*2c3f4c;*/
+			border-color: #<cfoutput>#readableAccentColor#</cfoutput>;/*2c3f4c;*/
 		  }
 		  .cd-breadcrumb.triangle li::after, .cd-breadcrumb.triangle li > *::after {
 			<!--- li > *::after is the colored triangle after each item li::after is the white separator between two items --->

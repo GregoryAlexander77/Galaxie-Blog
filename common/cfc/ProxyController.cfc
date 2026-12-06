@@ -6144,7 +6144,8 @@
 				<cfset application.blog.getPostRevisions().keepOriginal(val(arguments.postId))>
 				<cfinvoke component="#application.blog#" method="savePostHeader" returnvariable="postId">
 					<cfinvokeargument name="postId" value="#arguments.postId#">
-					<cfinvokeargument name="postHeader" value="#postHeader#">
+					<!--- Decoded first (2026-12-06): the window sends it as galaxie64: and base64 (bypassScriptProtection), and it was saved that way, so no directive in it worked. --->
+					<cfinvokeargument name="postHeader" value="#application.Udf.unpackFromBrowser(arguments.postHeader)#">
 				</cfinvoke>
 				
 				<!--- Set the success response --->
@@ -6292,7 +6293,8 @@
 				<cfset application.blog.getPostRevisions().keepOriginal(val(arguments.postId))>
 				<cfinvoke component="#application.blog#" method="savePostJavaScript" returnvariable="postId">
 					<cfinvokeargument name="postId" value="#arguments.postId#">
-					<cfinvokeargument name="postJavaScript" value="#postJavaScript#">
+					<!--- Decoded first (2026-12-06): the Post JavaScript window sends it as galaxie64: and base64 (bypassScriptProtection), and it was saved that way. --->
+					<cfinvokeargument name="postJavaScript" value="#application.Udf.unpackFromBrowser(arguments.postJavaScript)#">
 				</cfinvoke>
 				
 				<!--- Set the success response --->
@@ -10612,9 +10614,10 @@
 		<cfif application.Udf.isLoggedIn()>
 			
 			<!--- Update the Json Ld --->
+			<!--- Decoded first (2026-12-06): the JSON-LD window sends it as galaxie64: and base64 (bypassScriptProtection), and it was saved that way. --->
 			<cfinvoke component="#application.blog#" method="saveJsonLd" returnvariable="success">
 				<cfinvokeargument name="postId" value="#arguments.postId#">
-				<cfinvokeargument name="jsonLd" value="#arguments.jsonLd#">
+				<cfinvokeargument name="jsonLd" value="#application.Udf.unpackFromBrowser(arguments.jsonLd)#">
 			</cfinvoke>
 			
 			<cfreturn success>
