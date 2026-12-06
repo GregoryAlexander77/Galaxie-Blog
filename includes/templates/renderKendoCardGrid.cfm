@@ -159,7 +159,7 @@
 			<cfset cardFooterHtml = RendererObj.renderCardFooter(RendererObj.renderCardByline(getPost[i]))>
 			<div class="k-card galaxieCard <cfif promotedPost>highlightedWidget</cfif>" style="width: <cfoutput>#cardWidth#</cfoutput>%;"<cfoutput>#RendererObj.cardClickAttributes(postUrl)#</cfoutput>> 
 				<div class="k-card-body">
-					<a href="<cfoutput>#postUrl#</cfoutput>" aria-label="thumbnail map">
+					<!--- A label only when the link has just a picture in it (2026-12-06, owner). A carousel or an event sheet puts text in the link, and a label that does not match the text on the screen is an accessibility problem; without one, screen readers read that text. ---><a href="<cfoutput>#postUrl#</cfoutput>"<cfif not len(cardMediaHtml) and not cardEventOverlay> aria-label="<cfoutput>#title#</cfoutput>"</cfif>>
 						<cfif cardEventOverlay><div class="galaxieEventOnPicture"></cfif>
 						<!--- Count every card, with or without its own picture: the first two cards load their pictures first (2026-12-06, owner). On a phone both are on the screen, and the second is sometimes the larger. ---><cfparam name="request.galaxieCardPriority" default="0"><cfset request.galaxieCardPriority = request.galaxieCardPriority + 1>
 						<cfif len(cardMediaHtml)>
