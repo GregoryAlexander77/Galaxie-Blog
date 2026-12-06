@@ -90,7 +90,9 @@ component displayName="Comments" extends="ApiBase" output="false" hint="Comments
 		any subscribe="true" hint="Does the user want to subscribe?",
 		// Args required after CF Update in May 25
 		any rememberMe="true" hint="Drops a cookie on client machine for identification purposes",
-		any parentCommentId="0" hint="A reply (2026-10-22): the comment it answers."
+		any parentCommentId="0" hint="A reply (2026-10-22): the comment it answers.",
+		// 2026-12-06: never used. Bots send the sidebar's subscribe field here too, and strict argument matching turned that into an error.
+		any subscribeViaPanel="" hint="Ignored."
 	) returnFormat="json" output="false" hint="Handles the generic web contact, subscribe to a given post, and adding a comment to a post." {
 
 		valid = true;
