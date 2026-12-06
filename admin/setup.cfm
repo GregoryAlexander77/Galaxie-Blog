@@ -101,7 +101,7 @@ takes the same options and events. --->
 <link rel="stylesheet" href="#application.baseUrl#/assets/libs/kendoCore/styles/kendo.bootstrap-v4.min.css">
 <!--- Font Awesome for the social icons beside the "Where to find you" fields (2026-10-20). --->
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css">
-<script src="#application.baseUrl#/assets/libs/kendoCore/js/jquery.min.js"></script>
+<script src="#application.baseUrl#/assets/libs/jquery/jquery-3.7.1.min.js"></script>
 <script src="#application.baseUrl#/assets/libs/kendoCore/js/kendo.ui.core.min.js"></script>
 <script src="#application.baseUrl#/assets/js/galaxieWizard.js"></script>
 <script src="#application.baseUrl#/assets/js/galaxieThemeCards.js?v=#dateTimeFormat(getFileInfo(expandPath(application.baseUrl & "/assets/js/galaxieThemeCards.js")).lastModified, "yyyymmddHHnnss")#"></script>
