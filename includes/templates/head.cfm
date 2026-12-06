@@ -352,11 +352,23 @@ Either use https://code.jquery.com/jquery-3.7.1.min.js or https://ajax.googleapi
 <cfsilent>
 <!--- The Kendo css locations are set in the includes/templates/pageSettings.cfm template and use the Kendo folder path when using Kendo commercial. Otherwise they point to the embedded Kendo Core package. --->
 </cfsilent>	
-<!-- Kendo scripts. Do not defer these! -->
-<script type="text/javascript" src="#kendoSourceLocation#js/<cfif kendoCommercial>kendo.all.min<cfelse>#kendoJsFile#</cfif>.js"></script>
+<!-- Kendo scripts. -->
+<cfsilent>
+<!--- Deferred on public pages that load the small public bundle (2026-12-05, phone speed): the page can show before Kendo has
+arrived, instead of waiting for it. A deferred script still runs before jQuery's ready, so everything that sets Kendo up in
+$(document).ready or $(function) works as before, and the deferjs scripts run even later. Not deferred: the administrative
+site, Kendo Professional, the full Kendo Core (a post that uses a widget that is not in the public bundle, such as a Kendo
+demo), and Kendo loaded from another folder - those keep loading it the old way. Anything new that calls Kendo while the page
+is still loading has to wait for $(document).ready. --->
+<cfset deferKendoScript = not kendoCommercial and kendoJsFile eq "kendo.galaxie.public.min">
+</cfsilent>
+<script type="text/javascript" src="#kendoSourceLocation#js/<cfif kendoCommercial>kendo.all.min<cfelse>#kendoJsFile#</cfif>.js"<cfif deferKendoScript> defer</cfif>></script>
 <!-- Kendo before 2020 hides input.k-checkbox and input.k-radio and draws them on a label beside them; see galaxieLegacyKendoInputs in blogContentCss.cfm. -->
 <script type="text/javascript">
-	if (window.kendo && parseInt(kendo.version, 10) < 2020) { document.documentElement.className += " galaxieLegacyKendoInputs"; }
+	<!--- Once the page is read: Kendo may be deferred (see above). --->
+	document.addEventListener("DOMContentLoaded", function() {
+		if (window.kendo && parseInt(kendo.version, 10) < 2020) { document.documentElement.className += " galaxieLegacyKendoInputs"; }
+	});
 	<!--- The stylesheets can come from another Kendo folder than the script, so once they have loaded, ask a test checkbox too. --->
 	window.addEventListener("load", function() {
 		var probe = document.createElement("input");
