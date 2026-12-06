@@ -2998,6 +2998,7 @@
 			hint="Scans a post's content for anything that requires the Kendo UI Professional library rather than the much smaller Kendo Core. Used on the public-facing site when the DeferKendoCommercialOnPublicSite blog option is enabled, so a post only pulls in the larger Professional download when it actually needs it - see includes/templates/core/seoMetaTags.cfm. Keep this list of signatures up to date as more Professional-only widgets (Scheduler, Gantt, Spreadsheet, PivotGrid, TreeList, etc.) get used in posts - this is the one place that needs to change, rather than every call site.">
 		<cfargument name="body" type="string" required="false" default="" hint="The post's Body">
 		<cfargument name="moreBody" type="string" required="false" default="" hint="The post's MoreBody (content after a Read More break)">
+		<cfargument name="javaScript" type="string" required="false" default="" hint="The post's JavaScript (the scripts above the post). A Kendo demo usually puts its grid there.">
 		<!--- Local to this function. These were in the component's variables scope, which every request shares, and two visitors at the same time overwrote each other's values. --->
 		<cfset var i = "">
 		<cfset var kendoProfessionalSignatures = "">
@@ -3008,7 +3009,8 @@
 			".kendoGrid("
 		]>
 
-		<cfset postContent = arguments.body & arguments.moreBody>
+		<!--- The post's JavaScript too (2026-12-06): posts that keep their grid script there loaded Kendo Core and the grid did not show. --->
+		<cfset postContent = arguments.body & " " & arguments.moreBody & " " & arguments.javaScript>
 
 		<cfloop from="1" to="#arrayLen(kendoProfessionalSignatures)#" index="i">
 			<cfif findNoCase(kendoProfessionalSignatures[i], postContent)>
