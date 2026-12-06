@@ -1,4 +1,6 @@
 <cfparam name="url.hashReference" default="">
+<!--- No captcha word in this session (2026-12-06), such as a crawler opening the address on its own: not found, rather than an error. --->
+<cfif not structKeyExists(session, "captchaText") or not len(session.captchaText)><cfheader statuscode="404"><cfcontent type="text/plain; charset=utf-8" reset="true">Not found<cfabort></cfif>
 <!--- Create the image using the hash as the image name --->
 <!--- The temporary image gets its own random name (2026-10-14); hashReference only keeps browsers from reusing an old image. --->
 <cfset captchaImageFile = getTempDirectory() & "captcha-" & createUUID() & ".png">

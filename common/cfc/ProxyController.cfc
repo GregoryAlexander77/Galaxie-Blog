@@ -688,6 +688,8 @@
 		<!--- Args required after CF Update in May 25 --->
 		<cfargument name="rememberMe" required="false" default="true" hint="Drops a cookie on client machine for identification purposes" />
 		<cfargument name="parentCommentId" required="false" default="0" hint="A reply (2026-10-22): the comment it answers." />
+		<!--- 2026-12-06: never used. Bots send the sidebar's subscribe field here too, and strict argument matching turned that into an error. --->
+		<cfargument name="subscribeViaPanel" required="false" default="" hint="Ignored." />
 		
 		<cfset valid = true>
 		<!--- Set the default response object. --->
@@ -4510,6 +4512,8 @@
 		<!--- The admin home's Visitors card (2026-10-20): people only, the last few days. Names the grid's own filters never send. --->
 		<cfargument name="peopleOnly" required="no" default="">
 		<cfargument name="sinceDays" required="no" default="">
+		<!--- 2026-12-06: read below but never declared, so opening one IP address's Visitor Log stopped with an error. --->
+		<cfargument name="sinceMinutes" required="no" default="" hint="Only visits in the last this many minutes; empty for all.">
 		<!--- The window passes an id in the URL (ie anonymousUserId=1) and the jsGrid filter of the same column sends an empty value with the same name (AnonymousUserId=). ColdFusion combines URL variables that have the same name into a list ('1,') and the query fails to convert this to a number. Use the first value. --->
 		<cfloop list="anonymousUserId,postId,ipAddressId" index="idArgument">
 			<cfif find(",", arguments[idArgument])><cfset arguments[idArgument] = listFirst(arguments[idArgument])></cfif>
