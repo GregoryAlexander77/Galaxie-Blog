@@ -50,7 +50,7 @@ and "eventOverlayHtml": the event's calendar page, centred over the card's pictu
 					<cfset cardGridFooterHtml = structKeyExists(cardGridOneItem, "bylineHtml") ? RendererObj.renderCardFooter(cardGridOneItem.bylineHtml) : "">
 					<div class="k-card galaxieCard<cfif cardGridItemPromoted> highlightedWidget</cfif>" style="width: <cfoutput>#cardGridCardWidth#</cfoutput>%;"<cfoutput>#RendererObj.cardClickAttributes(cardGridOneItem.linkUrl)#</cfoutput>>
 						<div class="k-card-body">
-							<a href="<cfoutput>#cardGridOneItem.linkUrl#</cfoutput>" aria-label="<cfoutput>#cardGridOneItem.title#</cfoutput>">
+							<!--- A label only when the link has just a picture in it (2026-12-06, owner). A carousel or an event sheet puts text in the link, and a label that does not match the text on the screen is an accessibility problem; without one, screen readers read that text. ---><a href="<cfoutput>#cardGridOneItem.linkUrl#</cfoutput>"<cfif not len(cardGridOneItem.mediaHtml) and not (structKeyExists(cardGridOneItem, "eventOverlayHtml") and len(cardGridOneItem.eventOverlayHtml))> aria-label="<cfoutput>#cardGridOneItem.title#</cfoutput>"</cfif>>
 								<cfset cardGridOverlay = structKeyExists(cardGridOneItem, "eventOverlayHtml") ? cardGridOneItem.eventOverlayHtml : "">
 								<cfif len(cardGridOverlay)><div class="galaxieEventOnPicture"></cfif>
 								<!--- Priority: mediaHtml (a ready-to-insert widget, eg. a rendered hero-pool carousel) ->
