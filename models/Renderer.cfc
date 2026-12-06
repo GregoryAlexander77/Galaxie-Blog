@@ -2749,6 +2749,7 @@ component displayname="Renderer" hint="Functions to render client side code." na
 					}
 					writeOutput('"
 	 							src="' & carouselItemMediaUrl & '"
+								alt="' & encodeForHtmlAttribute(trim(reReplace(carouselItemTitle, "<[^>]*>", "", "all"))) & '"
 								');
 					/* Grid cards load their small thumbnails right away - without the GL effect nothing preloads the
 								next slide, so a lazy one could still be blank when autoplay slides it in. */

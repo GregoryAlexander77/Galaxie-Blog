@@ -198,7 +198,7 @@ remote function getDefaultContentPreview(
 				writeOutput('<li onclick="javascript:scrollToTop();"><span class="fa fa-arrow-circle-up"></span> Top</li>');
 			}
 			writeOutput('
-							<li><a href="' & application.siteUrl & '">' & encodeForHTML(application.BlogDbObj.getBlogTitle()) & '</a></li>
+							<li><a href="' & reReplaceNoCase(application.siteUrl, "/index\.cfm$", "/") & '">' & encodeForHTML(application.BlogDbObj.getBlogTitle()) & '</a></li>
 						');
 			if (len(application.parentSiteName)) {
 				writeOutput('
