@@ -332,6 +332,41 @@ a hero cover image, or one typed into a directive) gets the blog's scheme and ho
 		</cfif>
 		<!--- The Kendo mobile stylesheet (kendo.<theme>.mobile.min.css) is only for the Kendo mobile widgets and a few badge and app bar styles that this blog does not use. It is not needed with the Kendo Core bundles of this blog (they do not have the mobile widgets). It is still loaded with Kendo Professional, and with the full Kendo Core file (which has the mobile widgets) that a post that needs it, or a custom Kendo folder, gets. --->
 		<cfset loadKendoMobileCss = kendoCommercial or kendoJsFile eq "kendo.ui.core.min">
+		<!--- Kendo Professional on a public page (2026-12-06, owner): kendo.galaxie.pro.min.js, when it is in the Kendo folder, instead of
+		kendo.all.min.js (every Kendo widget, 3.5 MB). It has the widgets of the public pages and of the Kendo Grid posts and their demo
+		windows, about 1 MB (see build-kendo-pro-bundle.py). A post that names a widget that is not in it still gets kendo.all.min.js.
+		The administrative site keeps kendo.all.min.js. --->
+		<cfset kendoCommercialJsFile = "kendo.all.min">
+		<cfif kendoCommercial and pageTypeId neq 2>
+			<cfset kendoProBundleFile = kendoSourceLocation & "js/kendo.galaxie.pro.min.js">
+			<cfif not structKeyExists(application, "kendoProBundleExists")>
+				<cfset application.kendoProBundleExists = {}>
+			</cfif>
+			<cfif not structKeyExists(application.kendoProBundleExists, kendoProBundleFile)>
+				<cfset application.kendoProBundleExists[kendoProBundleFile] = left(kendoProBundleFile, 4) neq "http" and fileExists(expandPath(kendoProBundleFile))>
+			</cfif>
+			<cfif application.kendoProBundleExists[kendoProBundleFile]>
+				<cfset kendoCommercialJsFile = "kendo.galaxie.pro.min">
+				<cfif isDefined("url.mode") and (url.mode is "entry" or url.mode is "alias") and isDefined("getPost") and arrayLen(getPost)>
+					<cfset kendoProBundleWidgets = "Window,Validator,PanelBar,ResponsivePanel,Pager,Calendar,Menu,ContextMenu,MultiSelect,Splitter,Button,DateInput,DatePicker,TimePicker,DateTimePicker,AutoComplete,DropDownList,ComboBox,NumericTextBox,Sortable,Tooltip,Notification,TabStrip,Grid,Draggable,DropTarget,DropTargetArea,Selectable,Resizable,Reorderable,Groupable,ColumnMenu,ColumnSorter,FilterMenu,FilterMultiCheck,Editable,Popup,ProgressBar,Animate,Stop,Destroy,Widget,Commercial,SourceLocation,Source,Core,UiExtended,Utils">
+					<cfset kendoPostText = "">
+					<cfloop list="Body,MoreBody,JavaScript,PostHeader" index="kendoPostColumn">
+						<cfif structKeyExists(getPost[1], kendoPostColumn)>
+							<cfset kendoPostText = kendoPostText & " " & getPost[1][kendoPostColumn]>
+						</cfif>
+					</cfloop>
+					<!--- Code shown in the post (<pre> blocks) does not run, so a widget named only there does not count. --->
+					<cfset kendoPostText = reReplaceNoCase(kendoPostText, "<pre[\s>][\s\S]*?</pre>", " ", "all")>
+					<cfloop array="#reMatch('kendo[A-Z][A-Za-z]*', kendoPostText)#" index="kendoWidgetMatch">
+						<cfset kendoWidgetName = right(kendoWidgetMatch, len(kendoWidgetMatch) - 5)>
+						<cfif not listFind(kendoProBundleWidgets, kendoWidgetName) and left(kendoWidgetName, 3) neq "Ext" and left(kendoWidgetName, 5) neq "Theme">
+							<cfset kendoCommercialJsFile = "kendo.all.min">
+							<cfbreak>
+						</cfif>
+					</cfloop>
+				</cfif>
+			</cfif>
+		</cfif>
 	</cfsilent>
  	<!--- The jQuery script can't be defered as the Kendo controls won't work. We're using jQuery 1.2. Later jQuery versions don't work with Kendo UI core unfortunately. --->
 <cfif kendoCommercial>
@@ -366,7 +401,7 @@ demo), and Kendo loaded from another folder - those keep loading it the old way.
 is still loading has to wait for $(document).ready. --->
 <cfset deferKendoScript = not kendoCommercial and kendoJsFile eq "kendo.galaxie.public.min">
 </cfsilent>
-<script type="text/javascript" src="#kendoSourceLocation#js/<cfif kendoCommercial>kendo.all.min<cfelse>#kendoJsFile#</cfif>.js"<cfif deferKendoScript> defer</cfif>></script>
+<script type="text/javascript" src="#kendoSourceLocation#js/<cfif kendoCommercial>#kendoCommercialJsFile#<cfelse>#kendoJsFile#</cfif>.js"<cfif deferKendoScript> defer</cfif>></script>
 <!-- Kendo before 2020 hides input.k-checkbox and input.k-radio and draws them on a label beside them; see galaxieLegacyKendoInputs in blogContentCss.cfm. -->
 <script type="text/javascript">
 	<!--- Once the page is read: Kendo may be deferred (see above). --->

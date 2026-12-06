@@ -920,7 +920,8 @@ component displayName="Posts" extends="ApiBase" output="false" hint="Posts and p
 				application.blog.getPostRevisions().keepOriginal(val(arguments.postId));
 				postId = application.blog.posts.savePostHeader(
 					postId = arguments.postId,
-					postHeader = postHeader
+					// Decoded first (2026-12-06): the window sends it as galaxie64: and base64 (bypassScriptProtection), and it was saved that way, so no directive in it worked.
+					postHeader = application.Udf.unpackFromBrowser(arguments.postHeader)
 				);
 				
 				// Set the success response
@@ -1095,7 +1096,8 @@ component displayName="Posts" extends="ApiBase" output="false" hint="Posts and p
 				application.blog.getPostRevisions().keepOriginal(val(arguments.postId));
 				postId = application.blog.posts.savePostJavaScript(
 					postId = arguments.postId,
-					postJavaScript = postJavaScript
+					// Decoded first (2026-12-06): the Post JavaScript window sends it as galaxie64: and base64 (bypassScriptProtection).
+					postJavaScript = application.Udf.unpackFromBrowser(arguments.postJavaScript)
 				);
 				
 				// Set the success response

@@ -562,7 +562,8 @@ component displayName="Settings" extends="ApiBase" output="false" hint="Blog opt
 		if (application.Udf.isLoggedIn()) {
 
 			// Update the Json Ld
-			success = application.blog.posts.saveJsonLd(postId = arguments.postId, jsonLd = arguments.jsonLd);
+			// Decoded first (2026-12-06): the JSON-LD window sends it as galaxie64: and base64 (bypassScriptProtection), and it was saved that way.
+			success = application.blog.posts.saveJsonLd(postId = arguments.postId, jsonLd = application.Udf.unpackFromBrowser(arguments.jsonLd));
 
 			return success;
 
