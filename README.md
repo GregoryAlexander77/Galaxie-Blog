@@ -84,7 +84,7 @@ Be sure to write down your chosen user name and password. You will need to retai
 
 A major update. Update as usual (see [UPGRADING.md](UPGRADING.md)). **If you email new posts to subscribers, read the note about confirmed subscribers there.**
 
-- **Members-only posts and pages.** Choose who can read each post or page: everyone, signed-in members, or the member groups you pick. Groups can be filled by hand, by rules, or by a booking, an event sign-up or a purchase. Parts of a page can be shown only to some people, and a whole blog can be an intranet.
+- **Members-only posts and pages.** Choose who can read each post or page: everyone, signed-in members, or the member groups you pick. Groups can be filled by hand, by rules, or by a booking, an event sign-up or a purchase. Parts of a page can be shown only to some people, and the blog can run inside a company intranet.
 - **More ways for members to sign in.** An emailed link, Google, Microsoft, GitHub, a passkey, or another OpenID Connect service such as Okta or Keycloak. Set them up in **Sign-in Options**.
 - **A safer administrative site.** Two-step sign-in with an authenticator app or a passkey, recovery codes, and Windows sign-in for company networks (IIS with Active Directory).
 - **Autosave and revision history.** Edit Post keeps a copy as you type, so a crash or a closed browser doesn't lose your work. Every save is kept too: compare two copies and restore an older one. A deleted post can be brought back for 30 days.
@@ -97,6 +97,11 @@ A major update. Update as usual (see [UPGRADING.md](UPGRADING.md)). **If you ema
 - **Smaller pictures.** Pictures are made smaller in your browser as you upload them, and your readers get a small WebP copy. It works on every server, also on ColdFusion 2023 and older, which can't make WebP. Share pictures and emails still use a JPG or PNG.
 - **Faster pages.** A post's top picture loads first, pages don't jump while their styles load, and Galaxie in Docker compresses and caches its files.
 - **A ready-made Petition form,** and an option to let only signed-in people send a form.
+- **Feeds.** Choose how many posts a feed has, and feed readers can ask for older ones with `?page=2`.
+- **Visitor counts.** New visitors are recorded by their own browser, so most bots are no longer counted. Expect lower numbers after the update: that's the bots leaving.
+- **Admin home.** Choose which cards show under *Up next*.
+- **Cover pictures.** Use a still of a post's hero or scene as its cover, with the hero's words on it if you like.
+- **Free pictures.** Sample logos and theme backgrounds you can use on your own blog, under the same Apache 2.0 license as Galaxie. We're making more.
 - **Fixes and security improvements.** The grids in the administrative site save and keep their rows filled in, the Confirm Subscription link works, new post emails don't stop at one bad address, and many more. We recommend that everyone updates.
 
 ## What's new in 5.07, the Sea Dog Edition: now with Docker
