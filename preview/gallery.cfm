@@ -3,6 +3,8 @@
 <!---<cfsilent>--->
 <!--- Extract the gallery. --->
 <cfparam name="URL.galleryId" default="">
+<!--- A whole number only (2026-12-06): any other value is not found, rather than an error in the Error Log. --->
+<cfif not reFind("^[0-9]{1,9}$", URL.galleryId)><cfheader statuscode="404"><cfcontent type="text/plain; charset=utf-8" reset="true">Not found<cfabort></cfif>
 <cfparam name="darkTheme" default="false">
 	
 <!--- Set the page --->
