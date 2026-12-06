@@ -42,7 +42,7 @@
 <meta name="robots" content="noindex, nofollow">
 <title>Install Galaxie Blog</title>
 <link rel="stylesheet" href="../../common/libs/kendoCore/styles/kendo.bootstrap-v4.min.css">
-<script src="../../common/libs/kendoCore/js/jquery.min.js"></script>
+<script src="../../common/libs/jquery/jquery-3.7.1.min.js"></script>
 <script src="../../common/libs/kendoCore/js/kendo.ui.core.min.js"></script>
 <script src="../../common/js/galaxieWizard.js"></script>
 <style>
