@@ -2604,6 +2604,8 @@
 							<img id="cid<cfoutput>#carouselId#</cfoutput>" 
 								class="swiper-slide-image<cfif not isGridCard> swiper-gl-image</cfif>"
 	 							src="<cfoutput>#carouselItemMediaUrl#</cfoutput>"
+								<!--- The slide title as the picture's alt text (2026-12-06): Lighthouse marks pictures without one. --->
+								alt="<cfoutput>#encodeForHtmlAttribute(trim(reReplace(carouselItemTitle, "<[^>]*>", "", "all")))#</cfoutput>"
 								<!--- Grid cards load their small thumbnails right away - without the GL effect nothing preloads the
 								next slide, so a lazy one could still be blank when autoplay slides it in. --->
 								loading="<cfif isGridCard>eager<cfelse>lazy</cfif>">

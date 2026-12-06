@@ -177,7 +177,7 @@
 						<ul>
 							<!--- Note: the first menu option should not have spaces if you want the menu to be aligned with the blog text. --->
 							<cfif menuDivName eq 'fixedNavMenu'><li onclick="javascript:scrollToTop();"><span class="fa fa-arrow-circle-up"></span> Top</li></cfif>
-							<li><a href="<cfoutput>#application.siteUrl#</cfoutput>"><cfoutput>#encodeForHTML(application.BlogDbObj.getBlogTitle())#</cfoutput></a></li>
+							<!--- The blog's root address, not /index.cfm (2026-12-06): its canonical is the root, and Lighthouse marks /index.cfm down for that. ---><li><a href="<cfoutput>#reReplaceNoCase(application.siteUrl, "/index\.cfm$", "/")#</cfoutput>"><cfoutput>#encodeForHTML(application.BlogDbObj.getBlogTitle())#</cfoutput></a></li>
 						<cfif len(application.parentSiteName)>
 							<li><a href="<cfoutput>#application.parentSiteLink#</cfoutput>"><cfoutput>#application.parentSiteName#</cfoutput></a></li>
 						</cfif>
