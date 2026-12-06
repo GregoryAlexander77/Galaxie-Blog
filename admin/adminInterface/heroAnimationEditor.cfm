@@ -635,6 +635,7 @@ cfdefaultcase for an unrecognized theme name, so this never comes back empty. --
 					var seed = animationSwatchSeed(index);
 					if (seed) { instance.setColor(seed, true); refreshAnimationPreview(); }
 				});
+				animationSwatchPickrs[index].on("show", galaxieRaisePickr);
 				animationSwatchPickrs[index].on("change", refreshAnimationPreview).on("save", function(color, instance) {
 					instance.hide();
 					refreshAnimationPreview();

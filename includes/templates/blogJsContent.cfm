@@ -1489,6 +1489,21 @@
 			}
 		}, true);
 
+		// A Pickr color picker opens above every window (12-05, owner: the Vanta waves color picker didn't pop up again). Its CSS
+		// z-index (30100 in the editors) is fixed, but the windows' z-index keeps climbing: an upload window is lifted past 100000
+		// (above), and every window opened after it stacks higher still. So on each show, put the picker one step above the
+		// highest visible window or dialog. Use: pickr.on("show", galaxieRaisePickr).
+		function galaxieRaisePickr() {
+			var instance = arguments[arguments.length - 1];
+			if (!instance || typeof instance.getRoot !== "function") { return; }
+			var topZ = 30100;
+			$('.k-window:visible, .tox-dialog-wrap:visible').each(function(){
+				var z = parseInt($(this).css('zIndex'), 10);
+				if (!isNaN(z) && z > topZ) { topZ = z; }
+			});
+			instance.getRoot().app.style.setProperty('z-index', String(topZ + 10), 'important');
+		}
+
 		// Edit picture (11-05, owner): the hero picture or the cover, opened in the Upload Image window's editor (crop, rotate, flip) and
 		// saved as a new upload, so the share crops, WebP and the quality slider all apply. The Hero and Cover windows' ribbons call it.
 		function galaxieEditPicture(target, postId, csrfToken) {
