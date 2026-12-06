@@ -710,6 +710,10 @@
 		to handle here. 2026-10-03: renamed from .entryVanta while still dev-only/unmigrated. --->
 		.entryAnimation {
 			position: relative;
+			<!--- Its own layer (2026-12-05, owner): the hero text has z-index 1 to stay above the animation, the same as the menu bar
+			that shows when the page is scrolled (#fixedNavHeader), so the text came out on top of that menu. Now the text's
+			z-index only counts inside the hero. --->
+			isolation: isolate;
 			height: 564px;
 			width: 100%;
 			box-shadow: 0 4px 8px 0 rgba(0, 0, 0, 0.2), 0 6px 20px 0 rgba(0, 0, 0, 0.19);
