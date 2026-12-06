@@ -56,13 +56,14 @@ and "eventOverlayHtml": the event's calendar page, centred over the card's pictu
 								<!--- Priority: mediaHtml (a ready-to-insert widget, eg. a rendered hero-pool carousel) ->
 								imageUrl (plain image) -> suppressImage (NoImageFallbackMode='none', show nothing) ->
 								noMedia.png (today's unchanged default). --->
+								<!--- Count every card, with or without its own picture: the first two cards load their pictures first (2026-12-06, owner). On a phone both are on the screen, and the second is sometimes the larger. ---><cfparam name="request.galaxieCardPriority" default="0"><cfset request.galaxieCardPriority = request.galaxieCardPriority + 1>
 								<cfif len(cardGridOneItem.mediaHtml)>
 									<cfoutput>#cardGridOneItem.mediaHtml#</cfoutput>
 								<cfelseif len(cardGridOneItem.imageUrl)>
 									<!--- The card-sized copy of the picture when there is one (2026-10-31, Image.cfc getCardImageUrl). --->
 									<cfif not structKeyExists(request, "galaxieImageObj")><cfset request.galaxieImageObj = createObject("component", application.imageComponentPath)></cfif>
 									<cfset thisCardImage = request.galaxieImageObj.getCardImageUrl(cardGridOneItem.imageUrl)>
-									<div class="img-hover-zoom img-hover-brightzoom"><cfif not structKeyExists(request, "galaxieCardPriority")><cfset request.galaxieCardPriority = true><cfset cardImagePriority = ' fetchpriority="high"'><cfelse><cfset cardImagePriority = ""></cfif><img class="fade lazied shown k-card-image"<cfoutput>#cardImagePriority#</cfoutput> data-type="image" data-src="<cfoutput>#thisCardImage#</cfoutput>" alt="<cfoutput>#cardGridOneItem.title#</cfoutput>" data-lazied="IMG" src="<cfoutput>#thisCardImage#</cfoutput>"></div>
+									<div class="img-hover-zoom img-hover-brightzoom"><cfif request.galaxieCardPriority lte 2><cfset cardImagePriority = ' fetchpriority="high"'><cfelse><cfset cardImagePriority = ""></cfif><img class="fade lazied shown k-card-image"<cfoutput>#cardImagePriority#</cfoutput> data-type="image" data-src="<cfoutput>#thisCardImage#</cfoutput>" alt="<cfoutput>#cardGridOneItem.title#</cfoutput>" data-lazied="IMG" src="<cfoutput>#thisCardImage#</cfoutput>"></div>
 								<cfelseif not cardGridOneItem.suppressImage>
 									<div class="img-hover-zoom img-hover-brightzoom"><img class="fade lazied shown k-card-image" data-type="image" data-src="<cfoutput>#application.baseUrl#</cfoutput>/images/icons/noMedia.png" alt="<cfoutput>#cardGridOneItem.title#</cfoutput>" data-lazied="IMG" src="<cfoutput>#application.baseUrl#</cfoutput>/images/icons/noMedia.png"></div>
 								</cfif>

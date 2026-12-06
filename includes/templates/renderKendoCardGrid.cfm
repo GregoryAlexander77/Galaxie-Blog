@@ -161,10 +161,11 @@
 				<div class="k-card-body">
 					<a href="<cfoutput>#postUrl#</cfoutput>" aria-label="thumbnail map">
 						<cfif cardEventOverlay><div class="galaxieEventOnPicture"></cfif>
+						<!--- Count every card, with or without its own picture: the first two cards load their pictures first (2026-12-06, owner). On a phone both are on the screen, and the second is sometimes the larger. ---><cfparam name="request.galaxieCardPriority" default="0"><cfset request.galaxieCardPriority = request.galaxieCardPriority + 1>
 						<cfif len(cardMediaHtml)>
 							<cfoutput>#cardMediaHtml#</cfoutput>
 						<cfelseif not suppressCardImage>
-							<div class="img-hover-zoom img-hover-brightzoom"><cfif not structKeyExists(request, "galaxieCardPriority")><cfset request.galaxieCardPriority = true><cfset cardImagePriority = ' fetchpriority="high"'><cfelse><cfset cardImagePriority = ""></cfif><img class="fade lazied shown k-card-image"<cfoutput>#cardImagePriority#</cfoutput> data-type="image" data-src="<cfoutput>#cardImage#</cfoutput>" alt="<cfoutput>#title#</cfoutput>" data-lazied="IMG" src="<cfoutput>#cardImage#</cfoutput>"></div>
+							<div class="img-hover-zoom img-hover-brightzoom"><cfif request.galaxieCardPriority lte 2><cfset cardImagePriority = ' fetchpriority="high"'><cfelse><cfset cardImagePriority = ""></cfif><img class="fade lazied shown k-card-image"<cfoutput>#cardImagePriority#</cfoutput> data-type="image" data-src="<cfoutput>#cardImage#</cfoutput>" alt="<cfoutput>#title#</cfoutput>" data-lazied="IMG" src="<cfoutput>#cardImage#</cfoutput>"></div>
 						</cfif>
 						<cfif cardEventOverlay><cfoutput>#application.events.renderSheetOverlayHtml(cardEvent)#</cfoutput></div></cfif>
 					</a>
