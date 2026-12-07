@@ -316,6 +316,48 @@ galaxieLoader.vantaEngine() while still dev-only/unmigrated. --->
 		var effect = animationEl.getAttribute('data-animation-effect');
 		var options = {};
 		try { options = JSON.parse(animationEl.getAttribute('data-animation-options') || '{}'); } catch(e) {}
+		<!--- The animation draws a new picture about 60 times a second for as long as the page is open (2026-12-07, Lighthouse).
+		On a computer without a graphics card (Lighthouse and PageSpeed Insights use one, and so do some office computers and
+		virtual desktops) the processor draws every picture itself, the page never rests, and PageSpeed Insights measured 4 to 21
+		seconds of Total Blocking Time on a post with an animation. So: it stops on the third picture when the browser draws
+		without a graphics card, when three of the first 120 pictures each take more than 40 ms, and when the first 60 take more
+		than 12 ms each on average (a computer with a graphics card takes 1 or 2); the last picture stays. It
+		pauses while it is scrolled out of sight. And it starts when the browser has nothing else to do, after the page has loaded. --->
+		function keepItLight(anim) {
+			if (!anim || typeof anim.animationLoop !== 'function') { return; }
+			var draw = anim.animationLoop, frames = 0, slowFrames = 0, drawTime = 0, stopped = false, hidden = false, running = true, software = false;
+			try {
+				var gl = anim.renderer && anim.renderer.getContext && anim.renderer.getContext();
+				var info = gl && gl.getExtension('WEBGL_debug_renderer_info');
+				software = /swiftshader|llvmpipe|softpipe|software|basic render/i.test(info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) : '');
+			} catch (e) {}
+			<!--- Vanta asks for the next picture with requestAnimationFrame(this.animationLoop), so this takes its place. --->
+			anim.animationLoop = function() {
+				if (stopped || hidden) { running = false; return; }
+				var start = performance.now();
+				draw.apply(anim, arguments);
+				frames++;
+				var took = performance.now() - start;
+				if (frames <= 120 && took > 40) { slowFrames++; }
+				if (frames <= 60) { drawTime += took; }
+				if ((software && frames >= 3) || slowFrames >= 3 || (frames === 60 && drawTime / 60 > 12)) {
+					stopped = true;
+					if (anim.req) { window.cancelAnimationFrame(anim.req); anim.req = null; }
+					running = false;
+				}
+			};
+			<!--- A new window size empties the canvas: draw the last picture again (Vanta's own resize runs first). --->
+			window.addEventListener('resize', function() {
+				if (stopped) { window.requestAnimationFrame(function() { draw.call(anim); }); }
+			});
+			if ('IntersectionObserver' in window) {
+				new IntersectionObserver(function(entries) {
+					hidden = !entries[entries.length - 1].isIntersecting;
+					if (!hidden && !stopped && !running) { running = true; anim.prevNow = performance.now(); anim.animationLoop(); }
+				}).observe(animationEl);
+			}
+		}
+		function startAnimation() {
 		galaxieLoader.heroAnimationEngine(effect, function() {
 			var vantaOptions = {el: animationEl, mouseControls: false, touchControls: false, gyroControls: false};
 			<!--- 2026-10-03: only color values (saved as "#hex" strings) need the hex-to-number conversion -
@@ -336,9 +378,11 @@ galaxieLoader.vantaEngine() while still dev-only/unmigrated. --->
 				vantaOptions.texturePath = '<cfoutput>#application.baseUrl#</cfoutput>/common/libs/vanta/noise.png';
 			}
 			if (window.VANTA && window.VANTA[effect]) {
-				window.VANTA[effect](vantaOptions);
+				keepItLight(window.VANTA[effect](vantaOptions));
 			}
 		});
+		}
+		if (window.requestIdleCallback) { window.requestIdleCallback(startAnimation, { timeout: 2000 }); } else { setTimeout(startAnimation, 200); }
 	})();
 </script>
 <!--- Disqus tail end script to enable the number of page views and the comment count. Only include this when we are looking at the blog. Disqus comments are obviously not going to be available in the admin page! --->

@@ -436,10 +436,34 @@ is still loading has to wait for $(document).ready. --->
 	<link rel="stylesheet" type="text/css" href="#thisKendoSourceLocation#styles/kendo.default.mobile.min.css">
 	</cfif>
 <cfelse>
-	<!--- Kendo common css. Note: Material black and office 365 themes require a different stylesheet. These are specified in the theme settings. --->
-	<link rel="stylesheet" type="text/css" href="#trim(kendoCommonCssFileLocation)#">
-	<!--- Less based theme css files. --->
-	<link rel="stylesheet" type="text/css" href="#trim(kendoThemeCssFileLocation)#">
+	<cfsilent>
+	<!--- Phones (2026-12-07, PageSpeed Insights): the page waited for all of Kendo's stylesheets before it drew anything - kendo.common is
+	53 KB, most of it for widgets the public pages don't have (grids, editors, schedulers). Where a .critical.min.css copy sits next to
+	the stylesheet (kendo.common.critical.min.css: only the rules the blog's public pages use, made from the stylesheet itself), the page
+	waits for that small copy only. The whole stylesheet still comes, without holding up the page, in the same place, so the order of the
+	styles is the same as before once it is there: every rule of the small copy is in it too. Public pages with the small Kendo bundle
+	only (see deferKendoScript above); the administrative site, Kendo Professional and Kendo from another folder load it as before. --->
+	<cfset galaxieCss = []>
+	<cfloop list="#trim(kendoCommonCssFileLocation)#|#trim(kendoThemeCssFileLocation)#" delimiters="|" index="galaxieCssHref">
+		<cfset galaxieCssCritical = "">
+		<cfif deferKendoScript and left(galaxieCssHref, 1) eq "/" and not find("..", galaxieCssHref) and reFindNoCase("\.min\.css$", galaxieCssHref)>
+			<cfset galaxieCssCritical = reReplaceNoCase(galaxieCssHref, "\.min\.css$", ".critical.min.css")>
+			<cfif not structKeyExists(application, "galaxieCriticalCss")><cfset application.galaxieCriticalCss = {}></cfif>
+			<cfif not structKeyExists(application.galaxieCriticalCss, galaxieCssCritical)>
+				<cfset application.galaxieCriticalCss[galaxieCssCritical] = fileExists(expandPath(galaxieCssCritical))>
+			</cfif>
+			<cfif not application.galaxieCriticalCss[galaxieCssCritical]><cfset galaxieCssCritical = ""></cfif>
+		</cfif>
+		<cfset arrayAppend(galaxieCss, { href: galaxieCssHref, critical: galaxieCssCritical })>
+	</cfloop>
+	</cfsilent>
+	<!--- Kendo common css, then the theme. Note: Material black and office 365 themes require a different stylesheet. These are specified in the theme settings. --->
+	<cfloop array="#galaxieCss#" index="galaxieCssOne"><cfif len(galaxieCssOne.critical)>
+	<link rel="stylesheet" type="text/css" href="#galaxieCssOne.critical#">
+	<link rel="stylesheet" type="text/css" href="#galaxieCssOne.href#" media="print" onload="this.media='all'"><noscript><link rel="stylesheet" type="text/css" href="#galaxieCssOne.href#"></noscript>
+	<cfelse>
+	<link rel="stylesheet" type="text/css" href="#galaxieCssOne.href#">
+	</cfif></cfloop>
 	<cfif loadKendoMobileCss>
 	<!--- Mobile less based theme file. --->
 	<link rel="stylesheet" type="text/css" href="#trim(kendoThemeMobileCssFileLocation)#">
@@ -537,8 +561,11 @@ var galaxieLoader = (function() {
 	function addCss(href) {
 		$('head').append( $('<link rel="stylesheet" type="text/css" />').attr('href', href) );
 	}
+	<!--- As a script tag (crossDomain, 2026-12-07): jQuery otherwise downloads a script of this site as text and runs it inside the
+	page, so the browser can't keep it compiled, and Lighthouse counts its time as the page's own (the hero animation's Three.js
+	showed up as "the page" in PageSpeed Insights). Same order and the same done() as before. --->
 	function getScript(url) {
-		return $.ajax({ url: url, dataType: 'script', cache: true });
+		return $.ajax({ url: url, dataType: 'script', cache: true, crossDomain: true });
 	}
 	return {
 		glightbox: function(callback) {

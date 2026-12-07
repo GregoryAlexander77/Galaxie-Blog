@@ -1336,7 +1336,10 @@
 			
 		<cfparam name="mediaHtmlStr" default="">
 		<cfset var size = {}>
-		
+		<cfset var responsive = {}>
+		<cfset var sizesAttr = "">
+		<cfset var imgTag = "">
+
 		<!--- Now that we have the proper path, build the HTML string --->
 		<cfif len(arguments.mediaUrl)>
 			<!--- The top of the post's own page (2026-11-24, Lighthouse): the lazy loader only starts once the whole page has loaded, so this
@@ -1344,7 +1347,20 @@
 			and its width and height keep its space while it loads. --->
 			<cfif arguments.eager>
 				<cfset size = getLocalImageSize(arguments.mediaUrl)>
-				<cfset mediaHtmlStr = "<div class=""entryImage""><img data-type=""image"" data-id=""#arguments.mediaId#"" src=""#arguments.mediaUrl#""" & (len(size.width) ? " width=""#size.width#"" height=""#size.height#""" : "") & " fetchpriority=""high"" alt=""""></div>">
+				<!--- Smaller copies for phones (2026-12-07, PageSpeed Insights): the browser picks the one that fits from srcset and sizes, and a
+				WebP one where it reads WebP. sizes is how wide the picture is on the page, measured in Docker: 329 of 412 pixels on a phone
+				(80%), 930 of 1350 on a computer (69%). --->
+				<cfset responsive = { srcset: "", webp: false }>
+				<cfif len(size.width) and structKeyExists(variables, "ImageObj")>
+					<cfset responsive = ImageObj.getResponsiveImage(arguments.mediaUrl, size.width)>
+				</cfif>
+				<cfset sizesAttr = "(max-width: 980px) 80vw, 70vw">
+				<cfset imgTag = "<img data-type=""image"" data-id=""#arguments.mediaId#"" src=""#arguments.mediaUrl#""" & (len(responsive.srcset) and not responsive.webp ? " srcset=""#responsive.srcset#"" sizes=""#sizesAttr#""" : "") & (len(size.width) ? " width=""#size.width#"" height=""#size.height#""" : "") & " fetchpriority=""high"" alt="""">">
+				<cfif len(responsive.srcset) and responsive.webp>
+					<cfset mediaHtmlStr = "<div class=""entryImage""><picture><source type=""image/webp"" srcset=""#responsive.srcset#"" sizes=""#sizesAttr#"">#imgTag#</picture></div>">
+				<cfelse>
+					<cfset mediaHtmlStr = "<div class=""entryImage"">#imgTag#</div>">
+				</cfif>
 			<!--- Wrap the image with the entryImage class. I am also lazy loading this now and constraining the image with .css. Note: I am decoding the image URL as it won't work with the lazy loading approach if it is encoded. --->
 			<cfelseif useFadeClass>
 				<cfset mediaHtmlStr = "<div class=""entryImage""><img class=""fade"" data-type=""image"" data-id=""#arguments.mediaId#"" data-src=""#arguments.mediaUrl#"" alt=""""></div>">
