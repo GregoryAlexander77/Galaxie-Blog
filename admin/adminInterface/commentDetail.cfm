@@ -460,7 +460,8 @@
 					csrfToken: '<cfoutput>#csrfToken#</cfoutput>',
 					action: action, // either update or insert.
 					commentId: $("#commentId").val(),
-					postId: $("#postId").val(),
+					<!--- No postId (2026-12-07): Comments.saveComment has no postId argument, and Adobe ColdFusion (2025 updates) refuses a remote
+					call that sends an argument the function does not have ("Function saveComment does not support postid as an argument"). --->
 					commenter: $("#commenter").val(),
 					commenterEmail: $("#commenterEmail").val(),
 					commenterWebsite:  $("#commenterWebsite").val(),

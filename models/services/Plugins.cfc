@@ -222,7 +222,7 @@ component displayName="Plugins" output="false" hint="Plugins (2026-11-23): finds
 		} catch (any readError) {
 			return arguments.defaultValue;
 		}
-		return arrayLen(rows) and not isNull(rows[1]) ? toString(rows[1]) : arguments.defaultValue;
+		return arrayLen(rows) and arrayIsDefined(rows, 1) ? toString(rows[1]) : arguments.defaultValue; // 2026-12-07: isNull(rows[1]) throws on Adobe CF for a null element
 	}
 
 	public void function setSetting(required string pluginName, required string name, required string value) output="false" {

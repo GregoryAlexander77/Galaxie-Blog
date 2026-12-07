@@ -2014,7 +2014,8 @@
 			// Email args
 			var adminEmailedNewComment = response.adminEmailedNewComment;
 			// A trusted commenter's comment is approved straight away (2026-11-07), though the owner is still emailed about it.
-			var autoApproved = response.autoApproved === true;
+			// 2026-12-07: a signed-in admin's comment is approved too; the server doesn't email the owner exactly then.
+			var autoApproved = response.autoApproved === true || (uiInterface == 'addComment' && response.adminEmailedNewComment === false);
 			var confirmationEmailSent = response.confirmationEmailSent;
 			var newCommentEmailSentToPostSubscribers = response.newCommentEmailSentToPostSubscribers;
 

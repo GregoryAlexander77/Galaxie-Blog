@@ -660,7 +660,7 @@ public boolean function canReadPostId(required any postId) output="false" hint="
 	var rows = "";
 	if (not isNumeric(arguments.postId)) {return true;}
 	rows = ormExecuteQuery("SELECT ReadAccess FROM Post WHERE PostId = :postId", { postId = javacast("int", arguments.postId) });
-	if (not arrayLen(rows) or isNull(rows[1])) {return true;}
+	if (not arrayLen(rows) or not arrayIsDefined(rows, 1)) {return true;} // 2026-12-07: isNull(rows[1]) throws on Adobe CF for a NULL ReadAccess
 	return canReadPost(rows[1]);
 }
 
