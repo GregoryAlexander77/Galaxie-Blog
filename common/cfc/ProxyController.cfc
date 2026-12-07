@@ -15727,7 +15727,7 @@
 		<cfargument name="field" type="string" default="" required="false" hint="picture: the theme picture's name, such as BlogBackgroundImage.">
 		<cfargument name="kind" type="string" default="" required="false" hint="brand: logo, logoMobile, social or footer.">
 		<cfargument name="dataUrl" type="string" default="" required="false" hint="picture and brand: the picture as a data URL. Empty clears a brand picture.">
-		<cfargument name="name" type="string" default="" required="false" hint="shown: the content template's name.">
+		<cfargument name="name" type="string" default="" required="false" hint="shown: the content template's name. rename: the theme's new name.">
 		<cfargument name="shown" type="string" default="true" required="false">
 		<cfargument name="head" type="string" default="" required="false">
 		<cfargument name="tail" type="string" default="" required="false">
@@ -15757,7 +15757,10 @@
 					<cfcase value="picture"><cfset response[ "path" ] = editor.saveThemePicture(arguments.field, arguments.dataUrl)></cfcase>
 					<cfcase value="brand"><cfset response[ "url" ] = editor.saveBrandPicture(arguments.kind, arguments.dataUrl)></cfcase>
 					<cfcase value="shown"><cfset editor.setContentShown(arguments.name, isBoolean(arguments.shown) and arguments.shown)></cfcase>
-					<cfcase value="code"><cfset editor.saveCustomCode(arguments.head, arguments.tail, arguments.favicon)></cfcase>
+					<cfcase value="code"><cfset editor.saveCustomCode(arguments.head, arguments.tail, arguments.favicon, val(arguments.themeId))></cfcase>
+					<!--- 2026-12-07: a theme's name, and whether visitors are offered it. --->
+					<cfcase value="rename"><cfset editor.renameTheme(val(arguments.themeId), arguments.name)></cfcase>
+					<cfcase value="offer"><cfset editor.setThemeOffered(val(arguments.themeId), isBoolean(arguments.shown) and arguments.shown)></cfcase>
 					<cfdefaultcase><cfthrow type="GalaxieBlog.ThemeEditor" message="Unknown action."></cfdefaultcase>
 				</cfswitch>
 				<cfset response[ "success" ] = true>
