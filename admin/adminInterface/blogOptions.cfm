@@ -49,6 +49,11 @@
 	<cfset paymentSettings = application.payments.getSettings()>
 	<!--- Member accounts (2026-10-15) - see Members.cfc. --->
 	<cfset memberSettings = application.members.getSettings()>
+	<!--- Liked by (2026-12-07, owner): names on comment likes. Saved after the rest of Blog Options, through ReactionsProxy.cfc saveCommentLikeNames. --->
+	<cftry>
+		<cfset commentLikeNamesOn = createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".common.cfc.CommentReactions" : "common.cfc.CommentReactions").init().namesOn()>
+		<cfcatch type="any"><cfset commentLikeNamesOn = true></cfcatch>
+	</cftry>
 	<!--- Live Updates (2026-11-07) - see blog.cfc getLiveUpdates. --->
 	<cfset liveUpdateSettings = application.blog.getLiveUpdates()>
 	<cfset paymentCurrencies = application.payments.getCurrencies()>
@@ -258,6 +263,14 @@
 			<!--- Payments (2026-10-14): nothing is saved when a payment setting is wrong (eg. a key pasted into the wrong box). --->
 			if (response && response.paymentErrors && response.paymentErrors.length){
 				$.when(kendo.ui.ExtAlertDialog.show({ title: "Please check the payment settings", message: $("<div>").text(response.paymentErrors.join(" ")).html(), icon: "k-ext-warning", width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>" }));
+				return;
+			}
+			<!--- Liked by (2026-12-07): its own call, so saveBlogOptions doesn't change; the window closes when it's done. --->
+			var likeNames = $("#commentLikeNames");
+			if (likeNames.length && likeNames.data("saved") !== likeNames.prop("checked")) {
+				jQuery.ajax({ type: "post", url: "<cfoutput>#application.baseUrl#</cfoutput>/common/cfc/ReactionsProxy.cfc?method=saveCommentLikeNames", dataType: "json",
+					data: { csrfToken: "<cfoutput>#csrfToken#</cfoutput>", on: likeNames.prop("checked") ? "1" : "0" } })
+				.always(function() { $('#optionsWindow').kendoWindow('destroy'); });
 				return;
 			}
 			<!--- Close this window. --->
@@ -1553,6 +1566,8 @@
 		  <tr>
 			<td colspan="2" class="#blockClass#">Let visitors sign in to see their bookings and sign-ups in one place, and have their name, email and phone filled in for them. There are no passwords: a visitor enters their email address and clicks the one-time link the blog emails them. Members never have access to the admin site.</td>
 		  </tr>
+		  <!--- 2026-12-07 (owner): each setting is its own band, alternating with the one before, like the rest of Blog Options. --->
+		  <cfset blockClass = HtmlUtilsObj.getKendoClass(blockClass)>
 		  <tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
 		  <tr>
 			<td colspan="2" class="#blockClass#">When this is on, a "Sign in" link appears in the menu. Sign-in emails use the blog's email settings in <a href="javascript:createAdminInterfaceWindow(39);">Blog Settings</a>.</td>
@@ -1587,6 +1602,7 @@
 			});
 		  </script>
 		  </cfif>
+		  <cfset blockClass = HtmlUtilsObj.getKendoClass(blockClass)>
 		  <tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
 		  <tr>
 			<td colspan="2" class="#blockClass#">Members can choose "Keep me signed in on this device" when they sign in. This is how long that lasts before they're asked to sign in again.</td>
@@ -1596,6 +1612,18 @@
 			<td class="#blockClass#" align="right"><label for="memberRememberDays">Keep signed in:</label></td>
 			<td class="#blockClass#"><input type="number" id="memberRememberDays" name="memberRememberDays" class="k-textbox" min="1" max="365" value="#memberSettings.rememberDays#" style="width: 90px;"><span class="k-form-hint">days</span></td>
 		  </tr>
+		  <cfset blockClass = HtmlUtilsObj.getKendoClass(blockClass)>
+		  <tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+		  <!--- Liked by (2026-12-07, owner): no name attribute, so it isn't sent to saveBlogOptions; postOptionsResult saves it. --->
+		  <tr>
+			<td colspan="2" class="#blockClass#">When a member likes a comment while signed in, the comment can show their name: "Liked by Ann, Bob and 3 others". Only the names people already show here are used: a member's own name, which they can turn off in My account (a notice by the like button tells them), and yours when you like a comment while signed in to the admin site. Likes from visitors who aren't signed in are counted, never named. Likes on posts never show names.</td>
+		  </tr>
+		  <tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+		  <tr>
+			<td class="#blockClass#" align="right"><label for="commentLikeNames">Liked by:</label></td>
+			<td class="#blockClass#"><input type="checkbox" class="k-checkbox" id="commentLikeNames" value="1" data-saved="#commentLikeNamesOn ? 'true' : 'false'#"<cfif commentLikeNamesOn> checked</cfif>> <label for="commentLikeNames">Show the names of signed-in members who like a comment</label></td>
+		  </tr>
+		  <cfset blockClass = HtmlUtilsObj.getKendoClass(blockClass)>
 		  <tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
 		  <tr>
 			<td class="#blockClass#" align="right">Members:</td>
@@ -1630,6 +1658,8 @@
 			<td class="#blockClass#" align="right"><label for="liveUpdates">Live updates:</label></td>
 			<td class="#blockClass#"><input type="checkbox" class="k-checkbox" id="liveUpdates" name="liveUpdates" value="1"<cfif liveUpdateSettings.on> checked</cfif>> <label for="liveUpdates">Check for new comments while people read</label></td>
 		  </tr>
+		  <!--- 2026-12-07 (owner): each setting is its own band, alternating with the one before, like the rest of Blog Options. --->
+		  <cfset blockClass = HtmlUtilsObj.getKendoClass(blockClass)>
 		  <tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
 		  <tr>
 			<td colspan="2" class="#blockClass#">How often each open page checks. A shorter time shows comments sooner; a longer one means fewer requests to your server when many people are reading. 30 seconds suits most blogs.</td>

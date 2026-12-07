@@ -410,6 +410,17 @@ var galaxieMembers = (function($) {
 				'<div class="galaxieBlock galaxieMemberSection galaxieMemberOrders" hidden><h4>Your orders</h4><div class="galaxieMemberList"></div></div>' +
 				'<div class="galaxieBlock galaxieMemberSection galaxieMemberSignups" hidden><h4>Your sign-ups</h4><div class="galaxieMemberList">Loading...</div></div>' +
 				'<div class="galaxieBlock galaxieMemberSection galaxieMemberEmails"><h4>Subscriptions</h4><div class="galaxieMemberList">Loading...</div></div>' +
+				// My reactions (2026-12-07, owner): the comments and posts they liked, each with Remove, and whether their name shows on
+				// the comments they like (ReactionsProxy.cfc). Loaded on its own, so it never holds up the rest of the window.
+				'<div class="galaxieBlock galaxieMemberSection galaxieMemberReactions"><h4>My reactions</h4>' +
+					'<div class="galaxieMemberField galaxieMemberLikeNameField" hidden>' +
+						// One line, like "Email me new posts" (2026-12-07): the label holds the checkbox.
+						'<label for="galaxieMemberLikeName"><input type="checkbox" class="k-checkbox" id="galaxieMemberLikeName"> Show my name on the comments I like</label>' +
+						'<div class="k-form-hint">When this is on, a comment you like while signed in says "Liked by" with your name, for everyone to see. Turning it off hides your name on the ones you already liked too; your likes still count.</div>' +
+						'<div class="galaxieMemberLikeNameSaved" role="status"></div>' +
+					'</div>' +
+					'<div class="galaxieMemberList">Loading...</div>' +
+				'</div>' +
 				'<form novalidate class="galaxieBlock galaxieMemberSection galaxieMemberDetails"><h4>Your details</h4>' +
 					'<div class="galaxieMemberField"><label>Picture</label>' +
 						'<div class="galaxieMemberPictureRow"><span class="galaxieMemberAvatar galaxieMemberAvatarLarge" aria-hidden="true"></span>' +
@@ -551,10 +562,100 @@ var galaxieMembers = (function($) {
 			renderPasskeys(content, dialog, response.passkeys || []);
 			stripeBlocks(content);
 			renderEmails(content.find(".galaxieMemberEmails .galaxieMemberList"), response.subscriptions || {}, content, dialog);
+			loadReactions(content);
 			dialog.center();
 		}).fail(function() {
 			content.find(".galaxieMemberList").text("Your account couldn't be loaded. Please try again.");
 		});
+	}
+
+	// My reactions (2026-12-07, owner): ReactionsProxy.cfc sits next to ProxyController.cfc.
+	function reactionsPost(method, data) {
+		return $.ajax({ type: "post", url: proxyUrl.replace(/ProxyController\.cfc$/, "ReactionsProxy.cfc") + "?method=" + method, data: data || {}, dataType: "json", cache: false });
+	}
+
+	function loadReactions(content) {
+		var section = content.find(".galaxieMemberReactions");
+		reactionsPost("memberReactions", { csrf: state.csrf }).done(function(response) {
+			if (typeof response === "string") { try { response = JSON.parse(response); } catch (e) { response = null; } }
+			if (!response || !response.success) { section.find(".galaxieMemberList").text("Your reactions couldn't be loaded."); return; }
+			renderReactions(section, response);
+		}).fail(function() {
+			section.find(".galaxieMemberList").text("Your reactions couldn't be loaded.");
+		});
+	}
+
+	function renderReactions(section, data) {
+		var field = section.find(".galaxieMemberLikeNameField");
+		var box = section.find("#galaxieMemberLikeName");
+		field.prop("hidden", !data.namesOn);
+		box.prop("checked", data.showName !== false).off("change").on("change", function() {
+			var saved = section.find(".galaxieMemberLikeNameSaved").text("");
+			box.prop("disabled", true);
+			reactionsPost("memberSetLikeName", { csrf: state.csrf, show: box.prop("checked") ? "1" : "0" }).done(function(response) {
+				if (typeof response === "string") { try { response = JSON.parse(response); } catch (e) { response = null; } }
+				if (response && response.success) {
+					box.prop("checked", response.showName !== false);
+					saved.text(response.showName !== false ? "Saved. Your name shows on the comments you like." : "Saved. Your name no longer shows on the comments you like.");
+					if (window.galaxieCommentReactions) { window.galaxieCommentReactions.load(); }
+				} else {
+					box.prop("checked", !box.prop("checked"));
+					saved.text("That didn't save. Please try again.");
+				}
+			}).fail(function() {
+				box.prop("checked", !box.prop("checked"));
+				saved.text("That didn't save. Please try again.");
+			}).always(function() { box.prop("disabled", false); });
+		});
+		var list = section.find(".galaxieMemberList").empty();
+		var comments = data.comments || [];
+		var posts = data.posts || [];
+		if (!comments.length && !posts.length) {
+			list.append($('<div class="k-form-hint"></div>').text("You haven't liked anything yet. Use the thumbs up under a comment or a post."));
+			return;
+		}
+		function item(kind, id, title, url, details) {
+			var row = $('<div class="galaxieMemberItem"></div>');
+			row.append(url ? $("<a></a>").attr("href", url).text(title) : $("<strong></strong>").text(title));
+			$.each(details, function(i, text) { if (text) { row.append($('<div class="galaxieMemberFacts"></div>').text(text)); } });
+			var remove = $('<button type="button" class="k-button">Remove</button>');
+			row.append($('<div class="galaxieMemberButtons"></div>').append(remove));
+			remove.on("click", function() {
+				remove.prop("disabled", true);
+				reactionsPost("memberRemoveReaction", { csrf: state.csrf, kind: kind, id: id }).done(function(response) {
+					if (typeof response === "string") { try { response = JSON.parse(response); } catch (e) { response = null; } }
+					if (response && response.success) {
+						if (kind === "comment") { data.comments = $.grep(data.comments, function(c) { return c.commentId !== id; }); }
+						else { data.posts = $.grep(data.posts, function(p) { return p.postId !== id; }); }
+						renderReactions(section, data);
+						if (window.galaxieCommentReactions) { window.galaxieCommentReactions.load(); }
+					} else { remove.prop("disabled", false); }
+				}).fail(function() { remove.prop("disabled", false); });
+			});
+			return row;
+		}
+		if (comments.length) {
+			list.append($('<div class="galaxieMemberItem"></div>').append($("<strong></strong>").text("Comments you liked")));
+			$.each(comments, function(i, c) {
+				list.append(item("comment", c.commentId, (c.commenter ? c.commenter + " on " : "") + (c.postTitle || "a post"), c.url,
+					[c.excerpt ? "\u201c" + c.excerpt + "\u201d" : "", c.date ? "Liked " + c.date : ""]));
+			});
+		}
+		if (posts.length) {
+			list.append($('<div class="galaxieMemberItem"></div>').append($("<strong></strong>").text("Posts you liked on this device"))
+				.append($('<div class="k-form-hint"></div>').text("Likes on posts never show a name.")));
+			$.each(posts, function(i, p) { list.append(item("post", p.postId, p.title || "A post", p.url, [p.date ? "Liked " + p.date : ""])); });
+		}
+	}
+
+	// From the notice by the comment buttons: My account, scrolled to My reactions.
+	function openReactions() {
+		if (!state.signedIn) { openSignIn(); return; }
+		openAccount();
+		setTimeout(function() {
+			var section = $(".galaxieMemberReactions").last();
+			if (section.length && section[0].scrollIntoView) { section[0].scrollIntoView({ block: "start" }); }
+		}, 400);
 	}
 
 	// Passkeys (step 9): one line per passkey, with Remove (asks first), and Add a passkey.
@@ -978,6 +1079,6 @@ var galaxieMembers = (function($) {
 		if (statusRequest) { statusRequest.always(function() { callback(state); }); } else { callback(state); }
 	}
 
-	return { init: init, openSignIn: openSignIn, openAccount: openAccount, whenKnown: whenKnown };
+	return { init: init, openSignIn: openSignIn, openAccount: openAccount, openReactions: openReactions, whenKnown: whenKnown };
 
 })(jQuery);
