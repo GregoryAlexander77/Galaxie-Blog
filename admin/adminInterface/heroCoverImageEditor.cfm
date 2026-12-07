@@ -170,7 +170,7 @@ are off, and Edit picture on the ribbon opens the real picture in the Upload Ima
 		<div style="margin-top: 8px;">
 			<input class="k-checkbox" type="checkbox" id="hcStillWords"><label class="k-checkbox-label" for="hcStillWords">Put the hero's words on the picture</label>
 		</div>
-		<div class="k-form-hint" id="hcStillHint">Makes the cover from the hero and shows it below. Facebook, X and the post cards show the title next to the cover, so leave the words off unless you want them twice.</div>
+		<div class="k-form-hint" id="hcStillHint">Makes the cover from the hero and shows it below. Facebook, X and the post cards show the title next to the cover, so leave the words off unless you want them twice. On phones, where the post shows this picture instead of its animation, a picture with words shows them instead of the hero text.</div>
 	</td>
   </tr>
   </cfif>
@@ -221,7 +221,7 @@ are off, and Edit picture on the ribbon opens the real picture in the Upload Ima
 	var LIVE = hero && (hero.kind === "vantaHero" || hero.kind === "videoHero");
 	function withBase(v) { return String(v || "").split("{baseUrl}").join(BASE); }
 	if (!hero) { $("#hcStillButton").prop("disabled", true); $("#hcStillHint").text("This hero can't be made into a still. Upload a picture instead."); return; }
-	if (LIVE) { $("#hcStillHint").text("Makes the cover from the hero a few seconds into its motion and shows it below. Press it again for a different moment. Facebook, X and the post cards show the title next to the cover, so leave the words off unless you want them twice."); }
+	if (LIVE) { $("#hcStillHint").text("Makes the cover from the hero a few seconds into its motion and shows it below. Press it again for a different moment. Facebook, X and the post cards show the title next to the cover, so leave the words off unless you want them twice. On phones, where the post shows this picture instead of its animation, a picture with words shows them instead of the hero text."); }
 
 	<!--- An animation or a video has to play to be copied: it plays out of sight, in the Scene editor's preview page, sized like a
 	wide screen, and the still is taken once it has been moving for a moment. Pictures and colors need none of this. --->
