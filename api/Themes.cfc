@@ -1388,7 +1388,10 @@ component displayName="Themes" extends="ApiBase" output="false" hint="Themes, fo
 					case "picture": response[ "path" ] = editor.saveThemePicture(arguments.field, arguments.dataUrl); break;
 					case "brand": response[ "url" ] = editor.saveBrandPicture(arguments.kind, arguments.dataUrl); break;
 					case "shown": editor.setContentShown(arguments.name, isBoolean(arguments.shown) and arguments.shown); break;
-					case "code": editor.saveCustomCode(arguments.head, arguments.tail, arguments.favicon); break;
+					case "code": editor.saveCustomCode(arguments.head, arguments.tail, arguments.favicon, val(arguments.themeId)); break;
+					// 2026-12-07: a theme's name, and whether visitors are offered it.
+					case "rename": editor.renameTheme(val(arguments.themeId), arguments.name); break;
+					case "offer": editor.setThemeOffered(val(arguments.themeId), isBoolean(arguments.shown) and arguments.shown); break;
 					default: throw(type="GalaxieBlog.ThemeEditor", message="Unknown action.");
 				}
 				response[ "success" ] = true;

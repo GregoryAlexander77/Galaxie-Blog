@@ -44,8 +44,14 @@ component displayName="ThemeEditor" output="false" hint="The Themes window's sav
 		"MenuBackgroundImage" = { kind = "picture" },
 		"TopMenuAlign" = { kind = "choice", options = "left,center,right" },
 		"CoverKendoMenuWithMenuBackgroundImage" = { kind = "bool" },
-		// The phone logo, per theme (2026-12-07). Branding still sets one logo for every theme.
-		"LogoImageMobile" = { kind = "picture" }
+		// The logos, the phone logo size, the footer picture and the social media picture, per theme (2026-12-07), as the old
+		// Theme Settings screen had them. Branding still sets one picture for every theme.
+		"LogoImage" = { kind = "picture" },
+		"LogoImageMobile" = { kind = "picture" },
+		"LogoMobileWidth" = { kind = "int", min = 20, max = 200 },
+		"LogoPaddingLeft" = { kind = "int", min = 0, max = 100 },
+		"FooterImage" = { kind = "picture" },
+		"DefaultLogoImageForSocialMediaShare" = { kind = "picture" }
 	};
 
 	// The site's own pictures (Branding): the same in every theme.
@@ -60,7 +66,7 @@ component displayName="ThemeEditor" output="false" hint="The Themes window's sav
 	variables.pictureFolders = {
 		"BlogBackgroundImage" = "background", "BlogBackgroundImageMobile" = "background",
 		"HeaderBackgroundImage" = "header", "HeaderBodyDividerImage" = "divider", "MenuBackgroundImage" = "header",
-		"LogoImageMobile" = "logo"
+		"LogoImage" = "logo", "LogoImageMobile" = "logo", "FooterImage" = "footer", "DefaultLogoImageForSocialMediaShare" = "logo"
 	};
 
 	// The content the Content tab lists, in the order shown.
@@ -226,6 +232,52 @@ component displayName="ThemeEditor" output="false" hint="The Themes window's sav
 		application.blog.flushGalaxieCache(type = "all");
 	}
 
+	public void function renameTheme(
+		required numeric themeId,
+		required string name
+	) output="false" hint="A theme's name (2026-12-07, as the old Theme Settings screen had it). Its address alias stays, so links to it keep working." {
+		var themeObj = entityLoadByPK("Theme", arguments.themeId);
+		var newName = trim(reReplace(arguments.name, '[<>"]', "", "all"));
+		if (isNull(themeObj)) {
+			fail("That theme isn't there any more.");
+		}
+		if (not len(newName)) {
+			fail("Please type a name.");
+		}
+		if (len(newName) gt 100) {
+			fail("A theme name can be up to 100 characters.");
+		}
+		if (arrayLen(ormExecuteQuery("SELECT ThemeId FROM Theme WHERE lower(ThemeName) = :name AND ThemeId <> :themeId", { name = lCase(newName), themeId = javacast("int", arguments.themeId) }))) {
+			fail("Another theme already has that name.");
+		}
+		themeObj.setThemeName(newName);
+		entitySave(themeObj);
+		ormFlush();
+		application.blog.flushGalaxieCache(type = "all");
+	}
+
+	public void function setThemeOffered(
+		required numeric themeId,
+		required boolean offered
+	) output="false" hint="Whether visitors are offered this theme (Theme.UseTheme): in the theme menu, and in the daily change when no theme is picked (2026-12-07). One theme always stays offered." {
+		var themeObj = entityLoadByPK("Theme", arguments.themeId);
+		if (isNull(themeObj)) {
+			fail("That theme isn't there any more.");
+		}
+		if (not arguments.offered) {
+			if (themeObj.getSelectedTheme() eq true) {
+				fail("This is your site's theme, so visitors always get it. Pick another theme first.");
+			}
+			if (ormExecuteQuery("SELECT count(ThemeId) FROM Theme WHERE UseTheme = 1 AND ThemeId <> :themeId", { themeId = javacast("int", arguments.themeId) }, true) eq 0) {
+				fail("At least one theme has to be offered.");
+			}
+		}
+		themeObj.setUseTheme(arguments.offered ? true : false);
+		entitySave(themeObj);
+		ormFlush();
+		application.blog.flushGalaxieCache(type = "all");
+	}
+
 	/* //*****************************************************************************************************
 			A theme's look
 	//****************************************************************************************************** */
@@ -315,6 +367,13 @@ component displayName="ThemeEditor" output="false" hint="The Themes window's sav
 						break;
 					case "BlogNameFontId":
 						setting.setBlogNameFontRef(clean[key]);
+						break;
+					// Text columns.
+					case "LogoMobileWidth":
+						setting.setLogoMobileWidth(toString(clean[key]));
+						break;
+					case "LogoPaddingLeft":
+						setting.setLogoPaddingLeft(toString(clean[key]));
 						break;
 					// Not a ThemeSetting column: saved to the blog's settings below.
 					case "HeaderStyle":
@@ -532,12 +591,21 @@ component displayName="ThemeEditor" output="false" hint="The Themes window's sav
 		application.blog.flushGalaxieCache(type = "all");
 	}
 
+	public struct function getCustomCodeByTheme() output="false" hint="Each theme's own custom code, keyed by ThemeId (2026-12-07), for the Custom code tab's theme picker." {
+		var code = {};
+		for (var row in ormExecuteQuery("SELECT ThemeId, ThemeSettingRef FROM Theme")) {
+			code[toString(row[1])] = { "head" = row[2].getCustomHeaderHtml() ?: "", "tail" = row[2].getTailEndScripts() ?: "", "favicon" = row[2].getFavIconHtml() ?: "" };
+		}
+		return code;
+	}
+
 	public void function saveCustomCode(
 		required string head,
 		required string tail,
-		string favicon=""
+		string favicon="",
+		numeric themeId=0
 	) output="false"
-			hint="The site's custom code, in every theme: head goes in each page's header, tail at the end of each page, favicon is the browser icon's tags (in the header too, on every page including the admin). Both arrive with script, style and meta tags renamed (bypassScriptProtection in blogJsContent.cfm), and are put back here." {
+			hint="The site's custom code (themeId 0, every theme; or one theme's own, 2026-12-07): head goes in each page's header, tail at the end of each page, favicon is the browser icon's tags (in the header too, on every page including the admin). Both arrive with script, style and meta tags renamed (bypassScriptProtection in blogJsContent.cfm), and are put back here." {
 		var stringUtils = createObject("component", application.stringUtilsComponentPath);
 		var headCode = len(trim(arguments.head)) ? stringUtils.sanitizeStrForDb(arguments.head) : "";
 		var tailCode = len(trim(arguments.tail)) ? stringUtils.sanitizeStrForDb(arguments.tail) : "";
@@ -548,15 +616,31 @@ component displayName="ThemeEditor" output="false" hint="The Themes window's sav
 		if (len(faviconCode) gt 2000) {
 			fail("The browser icon tags can be up to 2,000 characters.");
 		}
-		ormExecuteQuery("
-			UPDATE ThemeSetting
-			SET CustomHeaderHtml = :headCode,
-				CustomHeaderHtmlApplyAcrossThemes = 1,
-				TailEndScripts = :tailCode,
-				TailEndScriptsApplyAcrossThemes = 1,
-				FavIconHtml = :faviconCode,
-				FavIconHtmlApplyAcrossThemes = 1
-		", { headCode = toString(headCode), tailCode = toString(tailCode), faviconCode = toString(faviconCode) });
+		if (arguments.themeId gt 0) {
+			var themeObj = entityLoadByPK("Theme", arguments.themeId);
+			if (isNull(themeObj)) {
+				fail("That theme isn't there any more.");
+			}
+			var setting = themeObj.getThemeSettingRef();
+			setting.setCustomHeaderHtml(toString(headCode));
+			setting.setCustomHeaderHtmlApplyAcrossThemes(false);
+			setting.setTailEndScripts(toString(tailCode));
+			setting.setTailEndScriptsApplyAcrossThemes(false);
+			setting.setFavIconHtml(toString(faviconCode));
+			setting.setFavIconHtmlApplyAcrossThemes(false);
+			entitySave(setting);
+			ormFlush();
+		} else {
+			ormExecuteQuery("
+				UPDATE ThemeSetting
+				SET CustomHeaderHtml = :headCode,
+					CustomHeaderHtmlApplyAcrossThemes = 1,
+					TailEndScripts = :tailCode,
+					TailEndScriptsApplyAcrossThemes = 1,
+					FavIconHtml = :faviconCode,
+					FavIconHtmlApplyAcrossThemes = 1
+			", { headCode = toString(headCode), tailCode = toString(tailCode), faviconCode = toString(faviconCode) });
+		}
 		application.blog.flushGalaxieCache(type = "all");
 	}
 
