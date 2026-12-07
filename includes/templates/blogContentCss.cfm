@@ -1562,6 +1562,18 @@ fading in. A theme whose accent already passes keeps its own color. --->
 			padding-bottom: 3px;
 			box-sizing: border-box;
 		}
+
+		<!--- A list in a post where an item is just a link, like a See Also list. Each link was a plain ~19px line
+		with no gap, so Lighthouse flagged them as touch targets too small and too close together (WCAG 2.5.8 asks for
+		24px). Making the link at least 24px tall fixes it without changing the text. Links inside a sentence are not
+		flagged and are left alone. The TOC above has its own rule. 2026-12-07. --->
+		.postContent li > a:only-child:not(.k-link) {
+			display: inline-block;
+			min-height: 24px;
+			padding-top: 2px;
+			padding-bottom: 2px;
+			box-sizing: border-box;
+		}
 		
 		.k-card-action {
 			<!--- Witthout this declaration, the button can be quite tall if there are other k-cards in the same row with different dimensions --->
