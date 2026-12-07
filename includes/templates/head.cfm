@@ -342,10 +342,18 @@ a hero cover image, or one typed into a directive) gets the blog's scheme and ho
 			<cfif not structKeyExists(application, "kendoProBundleExists")>
 				<cfset application.kendoProBundleExists = {}>
 			</cfif>
-			<cfif not structKeyExists(application.kendoProBundleExists, kendoProBundleFile)>
-				<cfset application.kendoProBundleExists[kendoProBundleFile] = left(kendoProBundleFile, 4) neq "http" and fileExists(expandPath(kendoProBundleFile))>
+			<!--- A file that is there is remembered. A missing one is looked for again every 10 minutes, so a file added later is
+			picked up without restarting ColdFusion (a reinit keeps the application scope). --->
+			<cfif not structKeyExists(application.kendoProBundleExists, kendoProBundleFile)
+				or (not isDate(application.kendoProBundleExists[kendoProBundleFile]) and application.kendoProBundleExists[kendoProBundleFile] neq "yes")
+				or (isDate(application.kendoProBundleExists[kendoProBundleFile]) and dateDiff("n", application.kendoProBundleExists[kendoProBundleFile], now()) gte 10)>
+				<cfif left(kendoProBundleFile, 4) neq "http" and fileExists(expandPath(kendoProBundleFile))>
+					<cfset application.kendoProBundleExists[kendoProBundleFile] = "yes">
+				<cfelse>
+					<cfset application.kendoProBundleExists[kendoProBundleFile] = now()>
+				</cfif>
 			</cfif>
-			<cfif application.kendoProBundleExists[kendoProBundleFile]>
+			<cfif application.kendoProBundleExists[kendoProBundleFile] eq "yes">
 				<cfset kendoCommercialJsFile = "kendo.galaxie.pro.min">
 				<cfif isDefined("url.mode") and (url.mode is "entry" or url.mode is "alias") and isDefined("getPost") and arrayLen(getPost)>
 					<cfset kendoProBundleWidgets = "Window,Validator,PanelBar,ResponsivePanel,Pager,Calendar,Menu,ContextMenu,MultiSelect,Splitter,Button,DateInput,DatePicker,TimePicker,DateTimePicker,AutoComplete,DropDownList,ComboBox,NumericTextBox,Sortable,Tooltip,Notification,TabStrip,Grid,Draggable,DropTarget,DropTargetArea,Selectable,Resizable,Reorderable,Groupable,ColumnMenu,ColumnSorter,FilterMenu,FilterMultiCheck,Editable,Popup,ProgressBar,Animate,Stop,Destroy,Widget,Commercial,SourceLocation,Source,Core,UiExtended,Utils">
