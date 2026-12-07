@@ -719,8 +719,12 @@
 	<cfargument name="postId" type="any" required="true">
 	<cfset var rows = "">
 	<cfif not isNumeric(arguments.postId)><cfreturn true></cfif>
-	<cfset rows = ormExecuteQuery("SELECT ReadAccess FROM Post WHERE PostId = :postId", { postId = javacast("int", arguments.postId) })>
-	<cfif not arrayLen(rows) or isNull(rows[1])><cfreturn true></cfif>
+	<cfset rows = ormExecuteQuery("SELECT coalesce(ReadAccess, '') FROM Post WHERE PostId = :postId", { postId = javacast("int", arguments.postId) })>
+	<!--- 2026-12-07: a post whose ReadAccess is empty in the database (NULL) came back as a null element, and on Adobe ColdFusion
+	isNull(rows[1]) throws "Element 1 is undefined" instead of answering, so every comment on such a post failed before it was saved
+	(Lucee answers true, which is why Docker and galaxieblog.org never showed it). coalesce keeps the null out; arrayIsDefined is the
+	check that works on both engines. --->
+	<cfif not arrayLen(rows) or not arrayIsDefined(rows, 1)><cfreturn true></cfif>
 	<cfreturn canReadPost(rows[1])>
 </cffunction>
 

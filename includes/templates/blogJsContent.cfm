@@ -2005,7 +2005,10 @@
 			// Email args
 			var adminEmailedNewComment = response.adminEmailedNewComment;
 			// A trusted commenter's comment is approved straight away (2026-11-07), though the owner is still emailed about it.
-			var autoApproved = response.autoApproved === true;
+			// A signed-in admin's comment is approved too (2026-12-07): the server only set autoApproved for trusted commenters, so an admin was told
+			// the comment was waiting for approval when it was already showing. adminEmailedNewComment is false exactly when the server saw a
+			// signed-in admin (the owner isn't emailed about their own comment), so it tells us without a change to ProxyController.
+			var autoApproved = response.autoApproved === true || (uiInterface == 'addComment' && response.adminEmailedNewComment === false);
 			var confirmationEmailSent = response.confirmationEmailSent;
 			var newCommentEmailSentToPostSubscribers = response.newCommentEmailSentToPostSubscribers;
 
