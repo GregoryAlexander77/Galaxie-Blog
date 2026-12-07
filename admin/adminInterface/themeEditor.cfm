@@ -90,6 +90,8 @@ phone logos (a file name with "mobile" in it, like the 120px copies of the shipp
 	#themeLookPanel { flex: 0 0 <cfif session.isMobile>100%<cfelse>40%</cfif>; display: flex; flex-direction: column; min-width: 0; border-right: 1px solid rgba(128,128,128,.35); }
 	#themeLookTop { flex: 0 0 auto; padding: 8px 10px; display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }
 	#themeLookFields { flex: 1 1 auto; overflow-y: auto; overflow-x: hidden; }
+	/* Where a new section starts in Customize and Custom code: a heavier line than the one between rows (owner, 12-07). */
+	#themeEditor table.adminBlocks td.sectionDivider { border-top: 2px solid rgba(128,128,128,.65) !important; }
 	#themeLookFoot { flex: 0 0 auto; padding: 8px 10px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 	#themeLookPreview { flex: 1 1 auto; position: relative; min-width: 0; background: #2b2b2b; }
 	#themeLookFrame { border: 0; width: 100%; height: 100%; background: #fff; }
@@ -187,7 +189,7 @@ phone logos (a file name with "mobile" in it, like the 120px copies of the shipp
 			</tr>
 			<tr class="blockSpacer"><td colspan="2" class="#blockClass#"></td></tr>
 			<cfset codeClass = HtmlUtilsObj.getKendoClass(blockClass)>
-			<tr class="blockSpacer"><td colspan="2" class="border #codeClass#"></td></tr>
+			<tr class="blockSpacer"><td colspan="2" class="border sectionDivider #codeClass#"></td></tr>
 			<tr><td colspan="2" class="#codeClass#">In the page header, such as analytics or site verification tags.</td></tr>
 			<tr class="blockSpacer"><td colspan="2" class="border #codeClass#"></td></tr>
 			<tr>
@@ -203,7 +205,7 @@ phone logos (a file name with "mobile" in it, like the 120px copies of the shipp
 			</tr>
 			<tr class="blockSpacer"><td colspan="2" class="#codeClass#"></td></tr>
 			<cfset codeClass = HtmlUtilsObj.getKendoClass(codeClass)>
-			<tr class="blockSpacer"><td colspan="2" class="border #codeClass#"></td></tr>
+			<tr class="blockSpacer"><td colspan="2" class="border sectionDivider #codeClass#"></td></tr>
 			<tr><td colspan="2" class="#codeClass#">The tags for the small icon in the browser tab (favicon). Upload the icon files on the Branding tab first; most favicon makers give you these tags.</td></tr>
 			<tr class="blockSpacer"><td colspan="2" class="border #codeClass#"></td></tr>
 			<tr>
@@ -459,13 +461,16 @@ $(function () {
 	var table, rowClass;
 	function startTable() {
 		rowClass = BLOCK;   // the first block k-content, then k-alt (owner, 10-20)
-		table = $('<table align="center" class="k-content adminBlocks" width="100%" cellpadding="5" cellspacing="0" border="0" style="table-layout: fixed"><colgroup><col style="width: 30%"><col></colgroup></table>');
+		table = $('<table align="center" class="k-content adminBlocks" width="100%" cellpadding="5" cellspacing="0" border="0" style="table-layout: fixed"><colgroup><col style="width: 20%"><col></colgroup></table>');
 		$("#themeLookFields").empty().append(table);
 	}
 	function spacer(border) { table.append($('<tr class="blockSpacer"><td colspan="2"></td></tr>').find("td").addClass((border ? "border " : "") + rowClass).end()); }
+	// Each section is its own block: k-content and k-alt take turns, with a heavier line where a new section starts (owner, 12-07).
 	function heading(text) {
-		if (table.find("tr").length) { spacer(false); rowClass = rowClass === ALT ? BLOCK : ALT; }
+		var newSection = table.find("tr").length > 0;
+		if (newSection) { spacer(false); rowClass = rowClass === ALT ? BLOCK : ALT; }
 		spacer(true);
+		if (newSection) { table.find("tr.blockSpacer:last td").addClass("sectionDivider"); }
 		table.append($("<tr></tr>").append($('<td colspan="2"></td>').addClass(rowClass).append($('<h4 class="adminBlockHeading"></h4>').text(text))));
 	}
 	function note(text) { spacer(true); table.append($("<tr></tr>").append($('<td colspan="2"></td>').addClass(rowClass).text(text))); }
