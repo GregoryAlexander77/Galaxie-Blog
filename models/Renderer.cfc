@@ -1408,6 +1408,9 @@ component displayname="Renderer" hint="Functions to render client side code." na
 
 		param name="mediaHtmlStr" default="";
 		var size = {};
+		var responsive = {};
+		var sizesAttr = "";
+		var imgTag = "";
 
 		// Now that we have the proper path, build the HTML string
 		if (len(arguments.mediaUrl)) {
@@ -1416,7 +1419,20 @@ component displayname="Renderer" hint="Functions to render client side code." na
 			and its width and height keep its space while it loads. */
 			if (arguments.eager) {
 				size = getLocalImageSize(arguments.mediaUrl);
-				mediaHtmlStr = "<div class=""entryImage""><img data-type=""image"" data-id=""#arguments.mediaId#"" src=""#arguments.mediaUrl#""" & (len(size.width) ? " width=""#size.width#"" height=""#size.height#""" : "") & " fetchpriority=""high"" alt=""""></div>";
+				/* Smaller copies for phones (2026-12-07, PageSpeed Insights): the browser picks the one that fits from srcset and sizes, and a
+				WebP one where it reads WebP. sizes is how wide the picture is on the page, measured in Docker: 329 of 412 pixels on a phone
+				(80%), 930 of 1350 on a computer (69%). */
+				responsive = { srcset: "", webp: false };
+				if (len(size.width) and structKeyExists(variables, "ImageObj")) {
+					responsive = ImageObj.getResponsiveImage(arguments.mediaUrl, size.width);
+				}
+				sizesAttr = "(max-width: 980px) 80vw, 70vw";
+				imgTag = "<img data-type=""image"" data-id=""#arguments.mediaId#"" src=""#arguments.mediaUrl#""" & (len(responsive.srcset) and not responsive.webp ? " srcset=""#responsive.srcset#"" sizes=""#sizesAttr#""" : "") & (len(size.width) ? " width=""#size.width#"" height=""#size.height#""" : "") & " fetchpriority=""high"" alt="""">";
+				if (len(responsive.srcset) and responsive.webp) {
+					mediaHtmlStr = "<div class=""entryImage""><picture><source type=""image/webp"" srcset=""#responsive.srcset#"" sizes=""#sizesAttr#"">#imgTag#</picture></div>";
+				} else {
+					mediaHtmlStr = "<div class=""entryImage"">#imgTag#</div>";
+				}
 			// Wrap the image with the entryImage class. I am also lazy loading this now and constraining the image with .css. Note: I am decoding the image URL as it won't work with the lazy loading approach if it is encoded.
 			} else if (useFadeClass) {
 				mediaHtmlStr = "<div class=""entryImage""><img class=""fade"" data-type=""image"" data-id=""#arguments.mediaId#"" data-src=""#arguments.mediaUrl#"" alt=""""></div>";

@@ -234,6 +234,102 @@ public string function getCardImageUrl(required string imageUrl) output="false"
 	return arguments.imageUrl;
 }
 
+public struct function getResponsiveImage(required string imageUrl hint="The picture's address, eg. /blog/enclosures/name.jpg.", required numeric width hint="The picture's own width in pixels.", numeric quality="0.8") output="false"
+		hint="Smaller copies of the picture at the top of a post, for phones (2026-12-07, PageSpeed Insights: a 1439 pixel, 175 KB JPEG was sent to a phone that showed it 576 pixels wide, and as a JPEG, not WebP). Made the first time the post is shown, in /enclosures/sizes/ (the same folders under it as the picture's own), 640, 960 and 1280 pixels wide where the picture is wider than that, and made again when the picture changes. As WebP where the engine writes WebP, plus a full-size WebP of a JPG or PNG; else in the picture's own format (ColdFusion 2023 can't write WebP). Returns { srcset, webp }: srcset for an img (webp false) or for a WebP source in a picture element (webp true), and srcset empty when there are no copies (a picture that isn't in /enclosures/, is 640 pixels wide or less, is a GIF, or could not be read): then the page shows the picture alone, as before." {
+	var result = { srcset: "", webp: false };
+	var root = application.baseUrl & "/enclosures/";
+	var relative = "";
+	var path = "";
+	var extension = "";
+	var copyExtension = "";
+	var folder = "";
+	var folderUrl = "";
+	var baseName = "";
+	var widths = [];
+	var w = 0;
+	var entries = [];
+	var copyPath = "";
+	var stamp = "";
+	var picture = "";
+	var copy = "";
+	if (not structKeyExists(application, "galaxieResponsiveImages") or structCount(application.galaxieResponsiveImages) gt 5000) {
+		application.galaxieResponsiveImages = {};
+	}
+	try {
+		if (left(arguments.imageUrl, len(root)) neq root or find("..", arguments.imageUrl) or find("?", arguments.imageUrl) or arguments.width lte 640) {
+			return result;
+		}
+		relative = mid(arguments.imageUrl, len(root) + 1, len(arguments.imageUrl));
+		// Not the copies the blog makes itself.
+		if (reFindNoCase("^(sizes|cards|facebook|twitter|google|pinterest|classic|instagram|linkedin)/", relative)) {
+			return result;
+		}
+		extension = lCase(listLast(relative, "."));
+		if (not listFind("jpg,jpeg,png,webp", extension) or (extension eq "webp" and not application.imageEngineSupportsWebP)) {
+			return result;
+		}
+		path = expandPath(arguments.imageUrl);
+		if (not fileExists(path)) {
+			return result;
+		}
+		stamp = dateTimeFormat(getFileInfo(path).lastModified, "yyyymmddHHnnss") & "-" & arguments.width;
+		if (structKeyExists(application.galaxieResponsiveImages, arguments.imageUrl) and application.galaxieResponsiveImages[arguments.imageUrl].stamp eq stamp) {
+			return duplicate(application.galaxieResponsiveImages[arguments.imageUrl].result);
+		}
+		copyExtension = application.imageEngineSupportsWebP ? "webp" : extension;
+		folderUrl = root & "sizes/" & reReplace(relative, "[^/]+$", "");
+		folder = expandPath(folderUrl);
+		if (not listFind("/,\", right(folder, 1))) { folder = folder & "/"; }
+		baseName = reReplaceNoCase(getFileFromPath(path), "\.[^.]+$", "");
+		for (w in [640, 960, 1280]) {
+			if (w lt arguments.width) { arrayAppend(widths, w); }
+		}
+		// A full-size WebP of a JPG or PNG.
+		if (copyExtension neq extension) { arrayAppend(widths, arguments.width); }
+		cflock(name="galaxieResponsiveImage_" & hash(path), type="exclusive", timeout="30") {
+			for (w in widths) {
+				copyPath = folder & baseName & "-" & w & "." & copyExtension;
+				if (not fileExists(copyPath) or dateCompare(getFileInfo(copyPath).lastModified, getFileInfo(path).lastModified) lt 0) {
+					/* Each new folder readable by the web server, one at a time (see createCardImage: on galaxieblog.org Lucee runs as root
+					and made folders root-only, and Apache answered 403). */
+					if (not directoryExists(folder)) {
+						var level = expandPath(root & "sizes");
+						for (var part in listToArray("/" & reReplace(relative, "[^/]+$", ""), "/")) {
+							if (not directoryExists(level)) {
+								cfdirectory(action="create", directory=level);
+								try { fileSetAccessMode(level, "755"); } catch (any cfcatch) {}
+							}
+							level = level & "/" & part;
+						}
+						if (not directoryExists(level)) {
+							cfdirectory(action="create", directory=level);
+							try { fileSetAccessMode(level, "755"); } catch (any cfcatch) {}
+						}
+					}
+					if (not isImage(picture)) { picture = imageRead(path); }
+					copy = imageCopy(picture, 0, 0, imageGetWidth(picture), imageGetHeight(picture));
+					if (w lt imageGetWidth(copy)) { imageResize(copy, w, "", "highQuality"); }
+					imageWrite(copy, copyPath, arguments.quality, true);
+					try { fileSetAccessMode(copyPath, "644"); } catch (any cfcatch) {}
+				}
+			}
+		}
+		for (w in widths) {
+			arrayAppend(entries, folderUrl & baseName & "-" & w & "." & copyExtension & " " & w & "w");
+		}
+		if (copyExtension eq extension) {
+			// The picture itself is the largest.
+			arrayAppend(entries, arguments.imageUrl & " " & arguments.width & "w");
+		}
+		result.srcset = arrayToList(entries, ", ");
+		result.webp = (copyExtension neq extension);
+		application.galaxieResponsiveImages[arguments.imageUrl] = { stamp: stamp, result: duplicate(result) };
+	} catch (any cfcatch) {
+		result = { srcset: "", webp: false };
+	}
+	return result;
+}
+
 public any function createSocialMediaImages(
 	required string imagePath hint="Provide the path to the image.",
 	required string socialMediaPlatform hint="Provide the social media platform. The valid arguments are: facebook, twitter, instagram, linkedIn, google, pinterest, and classic. Logic will determine the best size for the image to fit the platform's image share specification. 'classic' is the universal 1200x900 fallback crop, always generated - see seoMetaTags.cfm. 'pinterest' (1000x1500) is only generated when the source image clears that full threshold - there is no smaller fallback tier for it, so createSocialMediaImages() returns false and writes nothing when it doesn't qualify.",
