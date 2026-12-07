@@ -11,6 +11,7 @@
 	lays the draft over it, and index.cfm turns the page caches off for that request. Visitors never see a draft.
 --->
 
+<!--- LogoImageMobile: the phone logo, per theme (2026-12-07). Branding still sets one logo for every theme. --->
 <cfset variables.lookFields = {
 	"KendoThemeId" = { kind = "kendo" },
 	"Breakpoint" = { kind = "choice", options = "0,1300" },
@@ -41,7 +42,8 @@
 	"HeaderBodyDividerImage" = { kind = "picture" },
 	"MenuBackgroundImage" = { kind = "picture" },
 	"TopMenuAlign" = { kind = "choice", options = "left,center,right" },
-	"CoverKendoMenuWithMenuBackgroundImage" = { kind = "bool" }
+	"CoverKendoMenuWithMenuBackgroundImage" = { kind = "bool" },
+	"LogoImageMobile" = { kind = "picture" }
 }>
 
 <!--- The site's own pictures (Branding): the same in every theme. --->
@@ -55,7 +57,8 @@
 <!--- A theme's own pictures (Customize), and the folder an uploaded one goes in. --->
 <cfset variables.pictureFolders = {
 	"BlogBackgroundImage" = "background", "BlogBackgroundImageMobile" = "background",
-	"HeaderBackgroundImage" = "header", "HeaderBodyDividerImage" = "divider", "MenuBackgroundImage" = "header"
+	"HeaderBackgroundImage" = "header", "HeaderBodyDividerImage" = "divider", "MenuBackgroundImage" = "header",
+	"LogoImageMobile" = "logo"
 }>
 
 <!--- The content the Content tab lists, in the order shown. --->

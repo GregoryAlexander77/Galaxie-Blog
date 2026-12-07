@@ -44,6 +44,16 @@ owner sees is exactly what visitors will see once saved. The old screen (window 
 		</cfif>
 	</cfloop>
 </cfloop>
+<!--- Phone logos in images/logo (a file name with "mobile" in it), offered on Customize > Header and menu even when no theme uses
+them yet, like the 120px copies of the shipped theme logos (2026-12-07). --->
+<cfset logoMobileFiles = []>
+<cfset logoFolder = expandPath(application.baseUrl & "/images/logo")>
+<cfif directoryExists(logoFolder)>
+	<cfloop array="#directoryList(logoFolder, false, 'name', '*.png|*.gif|*.webp|*.svg')#" index="thisFile">
+		<cfif findNoCase("mobile", thisFile) and reFind("^[A-Za-z0-9_\-. ]+$", thisFile)><cfset arrayAppend(logoMobileFiles, "/images/logo/" & thisFile)></cfif>
+	</cfloop>
+	<cfset arraySort(logoMobileFiles, "textnocase")>
+</cfif>
 <cfset fontData = []>
 <cfloop array="#editorFonts#" index="thisFont">
 	<cfset arrayAppend(fontData, { "id" = toString(thisFont["FontId"]), "name" = toString(thisFont["Font"]) })>
@@ -141,7 +151,7 @@ owner sees is exactly what visitors will see once saved. The old screen (window 
 	<!--- Branding --->
 	<div class="themeEditorView #altClass#" id="themeEditorView-branding">
 		<p class="themeEditorLead">Your site's own pictures. They are the same in every theme, so you set them once.</p>
-		<div class="themeEditorNote" id="brandMixedNote" style="display: none;">Your themes have different logos at the moment. A logo set here is used in every theme.</div>
+		<div class="themeEditorNote" id="brandMixedNote" style="display: none;">Your themes have different logos at the moment. A logo set here is used in every theme. To give one theme its own phone logo, use Customize &gt; Header and menu.</div>
 		<div class="themeEditorGrid" id="brandGallery"></div>
 	</div>
 
@@ -204,6 +214,7 @@ $(function () {
 	var THEMES = <cfoutput>#serializeJSON(themeData)#</cfoutput>;
 	var KENDO = <cfoutput>#serializeJSON(kendoData)#</cfoutput>;
 	var FONTS = <cfoutput>#serializeJSON(fontData)#</cfoutput>;
+	var LOGO_MOBILE_FILES = <cfoutput>#serializeJSON(logoMobileFiles)#</cfoutput>;
 	var CONTENT = <cfoutput>#serializeJSON(contentData)#</cfoutput>;
 	var BLOCK = "<cfoutput>#blockClass#</cfoutput>", ALT = "<cfoutput>#altClass#</cfoutput>";
 
@@ -302,8 +313,12 @@ $(function () {
 		BlogBackgroundImageMobile: picturesFor(["BlogBackgroundImageMobile", "BlogBackgroundImage"]),
 		HeaderBackgroundImage: picturesFor(["HeaderBackgroundImage"]),
 		MenuBackgroundImage: picturesFor(["MenuBackgroundImage"]),
-		HeaderBodyDividerImage: picturesFor(["HeaderBodyDividerImage"])
+		HeaderBodyDividerImage: picturesFor(["HeaderBodyDividerImage"]),
+		LogoImageMobile: picturesFor(["LogoImageMobile"])
 	};
+
+	// The phone logos in the logo folder first (the sharp 120px ones among them), then the rest the themes use.
+	PICTURES.LogoImageMobile = LOGO_MOBILE_FILES.concat($.grep(PICTURES.LogoImageMobile, function (p) { return LOGO_MOBILE_FILES.indexOf(p) < 0; }));
 
 	var themePicker = $("#themeLookTheme").kendoDropDownList({
 		dataTextField: "ThemeName", dataValueField: "ThemeId", dataSource: THEMES,
@@ -340,7 +355,7 @@ $(function () {
 		draftTimer = setTimeout(function () { sendDraft(false); }, 500);
 	}
 	// The look as the server takes it: only the editable settings.
-	var LOOK_KEYS = ["KendoThemeId", "Breakpoint", "ContentWidth", "MainContainerWidth", "SideBarContainerWidth", "SiteOpacity", "AlignBlogMenuWithBlogContent", "StretchHeaderAcrossPage", "FontId", "FontSize", "FontSizeMobile", "MenuFontId", "BlogNameFontId", "BlogNameFontSize", "BlogNameFontSizeMobile", "BlogNameTextColor", "DisplayBlogName", "IncludeBackgroundImages", "BlogBackgroundImage", "BlogBackgroundImageMobile", "BlogBackgroundColor", "BlogBackgroundImagePosition", "BlogBackgroundImageRepeat", "HeaderBackgroundImage", "HeaderStyle", "HeaderBackgroundColor", "HeaderBodyDividerImage", "MenuBackgroundImage", "TopMenuAlign", "CoverKendoMenuWithMenuBackgroundImage"];
+	var LOOK_KEYS = ["KendoThemeId", "Breakpoint", "ContentWidth", "MainContainerWidth", "SideBarContainerWidth", "SiteOpacity", "AlignBlogMenuWithBlogContent", "StretchHeaderAcrossPage", "FontId", "FontSize", "FontSizeMobile", "MenuFontId", "BlogNameFontId", "BlogNameFontSize", "BlogNameFontSizeMobile", "BlogNameTextColor", "DisplayBlogName", "IncludeBackgroundImages", "BlogBackgroundImage", "BlogBackgroundImageMobile", "BlogBackgroundColor", "BlogBackgroundImagePosition", "BlogBackgroundImageRepeat", "HeaderBackgroundImage", "HeaderStyle", "HeaderBackgroundColor", "HeaderBodyDividerImage", "MenuBackgroundImage", "TopMenuAlign", "CoverKendoMenuWithMenuBackgroundImage", "LogoImageMobile"];
 	function lookJson() {
 		var look = {};
 		$.each(LOOK_KEYS, function (i, k) { var v = current[k]; look[k] = (v === undefined || v === null) ? "" : String(v); });
@@ -504,6 +519,10 @@ $(function () {
 			row("", $('<span class="k-form-hint"></span>').text("Your site name is a light color, made for a dark header. If this picture is light, pick a darker name color in Fonts (the menu uses it too)."), "", "themeLookHeaderNameWarn");
 			row("Divider", pictures("HeaderBodyDividerImage", true), "The line under the header.");
 			row("", checkbox("StretchHeaderAcrossPage", "Stretch the header across the page"));
+			// This theme's own phone logo (2026-12-07). It is shown at the theme's mobile logo width (60px); a picture twice that,
+			// 120px square, looks sharp on a phone and passes Lighthouse. The preview is the computer layout, so it doesn't show there.
+			heading("Logo on phones");
+			row("Picture", pictures("LogoImageMobile", false), "Shown 60 pixels wide on phones. A picture 120 pixels square looks sharpest. Branding sets one for every theme.");
 			heading("Menu");
 			row("Picture", pictures("MenuBackgroundImage", true), "", "themeLookHeaderPicture");
 			row("", checkbox("CoverKendoMenuWithMenuBackgroundImage", "Cover the whole menu with the menu picture"), "", "themeLookHeaderPicture");
