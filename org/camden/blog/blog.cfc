@@ -10032,11 +10032,34 @@
 			*************************************************************************************************--->
 
 			<!--- The comment will use a UserRef if the commenter is a blog user (ie an admin or other role) --->
-			<cfset UserDbObj = entityLoad("Users", { Email = trim(arguments.email) }, "true" )>
+			<!--- 2026-12-07: by list, not as one record. entityLoad(..., true) stops with "query did not return a unique result: 2" when two
+			records share the email (Ben Nadel has two Commenter records), so the comment could not be approved. The first (oldest) is used.
+			The variables are cleared first: this component is shared, and a value left from an earlier save must not be reused. --->
+			<cfset structDelete(variables, "UserDbObj")>
+			<cfset structDelete(variables, "CommenterDbObj")>
+			<cfset local.matchingUsers = entityLoad("Users", { Email = trim(arguments.email) }, "UserId asc")>
+			<cfif arrayLen(local.matchingUsers)>
+				<cfset UserDbObj = local.matchingUsers[1]>
+			</cfif>
 			<!--- The person making the comment is a generic commenter.  --->
 			<cfif not isDefined("UserDbObj")>
 				<!--- See if the commenter already exists. --->
-				<cfset CommenterDbObj = entityLoad("Commenter", { Email = trim(arguments.email) }, "true" )>
+				<!--- The commenter this comment already has, when its email is the one in the form; otherwise the oldest with that email (2026-12-07). --->
+				<cfset local.matchingCommenters = entityLoad("Commenter", { Email = trim(arguments.email) }, "CommenterId asc")>
+				<cfif len(arguments.commentId) and arrayLen(local.matchingCommenters) gt 1>
+					<cfset local.currentComment = entityLoadByPK("Comment", val(arguments.commentId))>
+					<cfif not isNull(local.currentComment) and not isNull(local.currentComment.getCommenterRef())>
+						<cfloop array="#local.matchingCommenters#" index="local.thisCommenter">
+							<cfif local.thisCommenter.getCommenterId() eq local.currentComment.getCommenterRef().getCommenterId()>
+								<cfset CommenterDbObj = local.thisCommenter>
+								<cfbreak>
+							</cfif>
+						</cfloop>
+					</cfif>
+				</cfif>
+				<cfif not isDefined("CommenterDbObj") and arrayLen(local.matchingCommenters)>
+					<cfset CommenterDbObj = local.matchingCommenters[1]>
+				</cfif>
 				<!--- If commenter does not exist, create a new commenter entity. --->
 				<cfif not isDefined("CommenterDbObj")>
 					<cfset CommenterDbObj =  entityNew("Commenter")>
@@ -10091,8 +10114,10 @@
 			<cfset CommentDbObj.setPromote(0)>
 			<cfset CommentDbObj.setDate(blogNow())>
 
-			<!--- Save the commenter --->
-			<cfset EntitySave(CommenterDbObj)>
+			<!--- Save the commenter (not there when the comment belongs to a blog user, 2026-12-07) --->
+			<cfif isDefined("CommenterDbObj")>
+				<cfset EntitySave(CommenterDbObj)>
+			</cfif>
 			<!--- Save the comment. --->
 			<cfset EntitySave(CommentDbObj)>
 			<!--- The post's cached comment list (2026-10-29): an approved or edited comment was counted but not listed until the cache was cleared. --->
