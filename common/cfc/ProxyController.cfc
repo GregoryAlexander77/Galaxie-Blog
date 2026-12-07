@@ -15732,6 +15732,7 @@
 		<cfargument name="head" type="string" default="" required="false">
 		<cfargument name="tail" type="string" default="" required="false">
 		<cfargument name="favicon" type="string" default="" required="false">
+		<cfargument name="path" type="string" default="" required="false" hint="brand: the path of a picture already in the images folder, instead of dataUrl (2026-12-07).">
 
 		<cfset var response = { "success": false, "errorMessage": "" }>
 		<cfset var editor = "">
@@ -15755,7 +15756,7 @@
 					<cfcase value="look"><cfset editor.saveLook(val(arguments.themeId), lookStruct)></cfcase>
 					<cfcase value="draft"><cfset editor.saveDraft(val(arguments.themeId), lookStruct)></cfcase>
 					<cfcase value="picture"><cfset response[ "path" ] = editor.saveThemePicture(arguments.field, arguments.dataUrl)></cfcase>
-					<cfcase value="brand"><cfset response[ "url" ] = editor.saveBrandPicture(arguments.kind, arguments.dataUrl)></cfcase>
+					<cfcase value="brand"><cfset response[ "url" ] = editor.saveBrandPicture(arguments.kind, arguments.dataUrl, arguments.path)></cfcase>
 					<cfcase value="shown"><cfset editor.setContentShown(arguments.name, isBoolean(arguments.shown) and arguments.shown)></cfcase>
 					<cfcase value="code"><cfset editor.saveCustomCode(arguments.head, arguments.tail, arguments.favicon, val(arguments.themeId))></cfcase>
 					<!--- 2026-12-07: a theme's name, and whether visitors are offered it. --->

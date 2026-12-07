@@ -453,12 +453,21 @@ Settings screen had them. Branding still sets one picture for every theme. --->
 <cffunction name="saveBrandPicture" access="public" returntype="string" output="false" hint="The site's logo, mobile logo, social media picture or footer picture: written to disk and set on EVERY theme, so it stays when the theme changes. An empty dataUrl clears it. Returns the full address of the new picture.">
 	<cfargument name="kind" type="string" required="true" hint="logo, logoMobile, social or footer">
 	<cfargument name="dataUrl" type="string" required="true">
+	<cfargument name="path" type="string" required="false" default="" hint="2026-12-07: instead of an upload, the path of a picture already in the images folder, such as /images/logo/logo.webp.">
 	<cfset var field = "">
 	<cfset var path = "">
 	<cfif not structKeyExists(variables.brandFields, arguments.kind)><cfset fail("The site has no picture called that.")></cfif>
 	<cfset field = variables.brandFields[arguments.kind]>
 	<cfif len(arguments.dataUrl)>
 		<cfset path = writePicture(arguments.dataUrl, field.folder, field.name, 4)>
+	<cfelseif len(trim(arguments.path))>
+		<cfset path = trim(arguments.path)>
+		<cfif not reFind("^/images/[A-Za-z0-9_\-./ ]+\.(jpg|jpeg|png|gif|webp|svg)$", path) or find("..", path)>
+			<cfset fail("Type a path in the blog's images folder that ends in .png, .gif, .jpg, .webp or .svg.")>
+		</cfif>
+		<cfif not fileExists(expandPath(application.baseUrl & path))>
+			<cfset fail("There's no picture at #path#.")>
+		</cfif>
 	</cfif>
 	<cfquery dbtype="hql">
 		UPDATE ThemeSetting SET #field.column# = <cfqueryparam value="#path#" cfsqltype="cf_sql_varchar">
