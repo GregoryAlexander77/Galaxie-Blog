@@ -481,8 +481,21 @@ is still loading has to wait for $(document).ready. --->
 	</cfif>
 </cfsilent>
 <!-- Defer the extended stylesheet. Note: the blueopal and material black themes are not in the extended lib. -->
+<!--- galaxieLateCss (2026-12-07, PageSpeed Insights): a stylesheet added after the page has loaded is added "for print" and switched on
+when it has arrived, so the browser doesn't hold the page's drawing until it is there (it held the first paint until Font Awesome
+had come from cdnjs). Used for this stylesheet (Kendo dialogs, none on the screen at first) and Font Awesome below. --->
+<script>
+	function galaxieLateCss(href) {
+		var link = document.createElement('link');
+		link.rel = 'stylesheet';
+		link.href = href;
+		link.media = 'print';
+		link.onload = function() { this.media = 'all'; };
+		document.head.appendChild(link);
+	}
+</script>
 <script type="#scriptTypeString#">
-	$('head').append( $('<link rel="stylesheet" type="text/css" />').attr('href', '#application.kendoUiExtendedLocation#/styles/#lCase(kendoTheme)#.kendo.ext.css') );
+	galaxieLateCss('#application.kendoUiExtendedLocation#/styles/#lCase(kendoTheme)#.kendo.ext.css');
 </script>
 <!-- Note: Prism (our code highlighter) is not loaded here. It is only downloaded when a page has code to highlight, see galaxieLoader below and tailEndScripts.cfm. -->
 <cfif pageId eq 2 and application.Udf.isLoggedIn()>
@@ -532,7 +545,7 @@ commentFormatting.cfm does the same for TinyMCE's plugins, skins and icons. --->
 <!-- Optional libs -->
 <!-- Font Awesome 6.7.2 from cdnjs (2026-10-20; 6.1 had no X logo) -->
 <script type="#scriptTypeString#">
-	$('head').append( $('<link rel="stylesheet" type="text/css" />').attr('href', 'https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css') );
+	galaxieLateCss('https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css');
 </script>
 <!-- Fancy box (version 2), Plyr (our HTML5 media player) and Prism (our code highlighter) are not needed on most pages, so they are not downloaded with every page. The first time that a page needs one of them, galaxieLoader downloads it and then runs the callback. Calling it again does not download it again. Used in blogJsContent.cfm, tailEndScripts.cfm and Renderer.cfc. -->
 <script>
