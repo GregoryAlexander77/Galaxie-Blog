@@ -31,7 +31,8 @@
 				<td id="logo" name="logo" valign="middle" width="<cfoutput>#logoMobileWidth#</cfoutput>">
 					<!--- Link the logo to the parent site if it exists, otherwise, link to the blog. No logo picture (2026-10-26: the Site
 					Wizard's "your theme's font" name logo leaves the name to the theme): no picture, only the site name beside it. --->
-					<cfif len(trim(logoSourcePath))><cfoutput><a href="#logoLink#" aria-label="#logoAriaLabel#"><img src="#logoSourcePath#" style="padding-left: #logoPaddingLeft#px;" align="left" valign="center" alt="Header Logo" /></a></cfoutput></cfif>
+					<!--- 2026-12-07: max-height keeps the phone logo at its usual size, so a logo file twice as big (sharper on phone screens, which Lighthouse checks) shows the same size. --->
+					<cfif len(trim(logoSourcePath))><cfoutput><a href="#logoLink#" aria-label="#logoAriaLabel#"><img src="#logoSourcePath#" style="padding-left: #logoPaddingLeft#px; max-height: #logoMobileWidth#px; width: auto;" align="left" valign="center" alt="Header Logo" /></a></cfoutput></cfif>
 				</td>
 				<td id="blogNameContainer">
 					<!-- The blog name may not always be displayed. The blog name maybe in the logo for example. -->
