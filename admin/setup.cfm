@@ -377,7 +377,7 @@ takes the same options and events. --->
 				<label class="choice" hidden><input type="checkbox" id="starterAbout"><div><strong>An About page</strong><span>Made from what you wrote about yourself. Needed for an About home page.</span></div></label>
 				<label class="choice" hidden><input type="checkbox" id="starterContact"><div><strong>A contact form</strong><span>At the end of your About page, so visitors can reach you. Their messages come to your email. Change its questions any time in Forms.</span></div></label>
 			</div>
-			<p class="hint">To change them later: in the administration, open <b>Posts and Pages</b>, then <b>Posts</b>, and click the title in the list to open it in the editor. The last step also links straight to them.</p>
+			<p class="hint">To change them later: in the administration, open <b>Posts, Pages and Comments</b>, then <b>Posts</b>, and click the title in the list to open it in the editor. The last step also links straight to them.</p>
 		</div>
 	</div>
 	<div id="stepDone">
