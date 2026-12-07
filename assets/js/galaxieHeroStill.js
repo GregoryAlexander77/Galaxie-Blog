@@ -16,6 +16,8 @@
 
 	galaxieHeroStill.saveAsCover({ base, csrf, postId, blob, name }) sends it through the Hero Cover Image window's own upload, so it is
 	saved the same way as a picture uploaded there. Returns the jQuery request.
+	A still made with its words (2026-12-07) is saved as ...-cover-words-....jpg: on a phone the post shows the cover in place of its
+	animation, and Renderer.cfc then leaves out the hero text it would put over the picture, so the title isn't shown twice.
 */
 (function (window, $) {
 	"use strict";
@@ -184,7 +186,8 @@
 		var kind = hero && hero.kind;
 		// options.words: put the hero's words on it; options.title: the words to use when the hero has none of its own.
 		function finish() {
-			return options.words ? drawWords(ctx, hero, options.title).then(function () { return toBlob(canvas); }) : toBlob(canvas);
+			if (!options.words) { return toBlob(canvas); }
+			return drawWords(ctx, hero, options.title).then(function () { return toBlob(canvas); }).then(function (blob) { blob.galaxieWords = true; return blob; });
 		}
 
 		if (kind === "layeredHero") {
@@ -212,14 +215,14 @@
 
 	// The file name has the post and the time in it (11-16): the upload replaces a file of the same name, so two posts using the same
 	// look (or the same post twice) would otherwise share one file, and a new still would change another post's cover.
-	function fileName(name, postId) {
+	function fileName(name, postId, words) {
 		var base = String(name || "hero").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").substr(0, 40) || "hero";
-		return base + "-post-" + parseInt(postId, 10) + "-cover-" + Date.now().toString(36) + ".jpg";
+		return base + "-post-" + parseInt(postId, 10) + "-cover-" + (words ? "words-" : "") + Date.now().toString(36) + ".jpg";
 	}
 
 	function saveAsCover(o) {
 		var form = new FormData();
-		form.append("file", o.blob, fileName(o.name, o.postId));
+		form.append("file", o.blob, fileName(o.name, o.postId, o.words || o.blob.galaxieWords));
 		return $.ajax({
 			type: "post",
 			url: o.base + "/api/Media.cfc?method=uploadImage&mediaProcessType=heroCoverImage&mediaType=image&postId=" + o.postId +

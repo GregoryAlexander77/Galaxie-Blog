@@ -1086,7 +1086,12 @@ component displayname="Renderer" hint="Functions to render client side code." na
 		the same picture the cards use, instead of the no-picture fallback (11-03, owner). */
 		if (not len(enclosureHtml) and len(getPost[arguments.currentRow]["HeroAnimationEffect"]) and len(getPost[arguments.currentRow]["HeroCoverImageUrl"] ?: "")) {
 			enclosureHtml = this.renderEnclosureImage(mediaUrl = getPost[arguments.currentRow]["HeroCoverImageUrl"], mediaId = "", useFadeClass = true, eager = arguments.isSinglePostPage);
-			if (arguments.isSinglePostPage and len(getPost[arguments.currentRow]["HeroOverlayText"] ?: "")) {
+			/* A still of the hero made with its words on it (galaxieHeroStill.js names it ...-cover-words-...): the words are already in
+			the picture, so the hero text isn't put over it again (2026-12-07, owner: on phones the title showed twice, slightly apart).
+			The picture's alt text says them instead. */
+			if (arguments.isSinglePostPage and reFindNoCase("-cover-words-[a-z0-9]+\.", getPost[arguments.currentRow]["HeroCoverImageUrl"])) {
+				enclosureHtml = replace(enclosureHtml, 'alt=""', 'alt="' & encodeForHtmlAttribute(getPost[arguments.currentRow]["HeroOverlayText"] ?: "") & '"', "one");
+			} else if (arguments.isSinglePostPage and len(getPost[arguments.currentRow]["HeroOverlayText"] ?: "")) {
 				enclosureHtml = '<div style="position:relative;">' & enclosureHtml & getHeroTextHtml(text = getPost[arguments.currentRow]["HeroOverlayText"],
 					subText = getPost[arguments.currentRow]["HeroOverlaySubText"] ?: "", color = getPost[arguments.currentRow]["HeroOverlayTextColor"] ?: "",
 					font = getPost[arguments.currentRow]["HeroOverlayFont"] ?: "", size = getPost[arguments.currentRow]["HeroOverlayFontSize"] ?: "",
