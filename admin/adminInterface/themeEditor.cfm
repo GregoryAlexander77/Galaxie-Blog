@@ -86,7 +86,7 @@ phone logos (a file name with "mobile" in it, like the 120px copies of the shipp
 	.themeCardButtons .k-button { flex: 1 1 auto; min-width: 0; white-space: nowrap; padding-left: 6px; padding-right: 6px; }
 	.themeCardOffer { display: flex; align-items: center; gap: 6px; }
 	.themeCard.notOffered .themeCardPicture, .themeCard.notOffered b { opacity: .55; }
-	#codeThemeRow select { width: 260px; }
+	#codeThemeRow .k-dropdown, #codeThemeRow .k-dropdownlist { width: 280px; }
 	#themeLookPanel { flex: 0 0 <cfif session.isMobile>100%<cfelse>40%</cfif>; display: flex; flex-direction: column; min-width: 0; border-right: 1px solid rgba(128,128,128,.35); }
 	#themeLookTop { flex: 0 0 auto; padding: 8px 10px; display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }
 	#themeLookFields { flex: 1 1 auto; overflow-y: auto; overflow-x: hidden; }
@@ -181,7 +181,7 @@ phone logos (a file name with "mobile" in it, like the 120px copies of the shipp
 			<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
 			<tr id="codeThemeRow">
 				<td class="#blockClass#" align="right"><label for="codeTheme">For:</label></td>
-				<td class="#blockClass#"><select id="codeTheme"></select></td>
+				<td class="#blockClass#"><input id="codeTheme"></td>
 			</tr>
 			<tr class="blockSpacer"><td colspan="2" class="#blockClass#"></td></tr>
 			<cfset codeClass = HtmlUtilsObj.getKendoClass(blockClass)>
@@ -476,19 +476,27 @@ $(function () {
 		table.append(tr);
 		return tr;
 	}
+	// A Kendo NumericTextBox (2026-12-07; it was a plain number input), whole numbers between min and max.
 	function number(key, min, max, unit) {
-		return $("<span></span>").append($('<input type="number" class="k-textbox" style="width: 80px;">').attr({ min: min, max: max, step: 1 }).val(current[key]).on("change", function () {
-			var v = parseInt(this.value, 10);
-			if (isNaN(v)) { v = parseInt(saved[key], 10) || min; }
-			v = Math.max(min, Math.min(max, v));
-			this.value = v;
-			change(key, String(v));
-			if (key === "MainContainerWidth" || key === "SideBarContainerWidth") {
-				var other = key === "MainContainerWidth" ? "SideBarContainerWidth" : "MainContainerWidth";
-				current[other] = String(100 - v);
-				$("input[data-key=" + other + "]").val(current[other]);
-			}
-		}).attr("data-key", key), unit ? " " + unit : "");
+		var input = $('<input style="width: 110px;">').attr("data-key", key);
+		setTimeout(function () {
+			input.kendoNumericTextBox({ min: min, max: max, step: 1, decimals: 0, format: "n0", value: parseInt(current[key], 10),
+				change: function () {
+					var v = this.value();
+					if (v === null || isNaN(v)) { v = parseInt(saved[key], 10) || min; }
+					v = Math.max(min, Math.min(max, Math.round(v)));
+					this.value(v);
+					change(key, String(v));
+					if (key === "MainContainerWidth" || key === "SideBarContainerWidth") {
+						var other = key === "MainContainerWidth" ? "SideBarContainerWidth" : "MainContainerWidth";
+						current[other] = String(100 - v);
+						var otherBox = $("input[data-key=" + other + "]").data("kendoNumericTextBox");
+						if (otherBox) { otherBox.value(100 - v); }
+					}
+				}
+			});
+		}, 0);
+		return $("<span></span>").append(input, unit ? " " + unit : "");
 	}
 	function checkbox(key, text) {
 		var id = "themeLook" + key;
@@ -722,17 +730,22 @@ $(function () {
 	// Every theme, or one theme's own code (2026-12-07), as the old Theme Settings screen's "apply to all themes" boxes allowed.
 	var codeTheme = "0";
 	function codeFor(id) { return id === "0" ? CODE_EVERY : (CODE_BY_THEME[id] || { head: "", tail: "", favicon: "" }); }
+	// A Kendo DropDownList of "Every theme" and each theme.
+	var codeThemePicker = $("#codeTheme").kendoDropDownList({
+		dataTextField: "text", dataValueField: "value", dataSource: [],
+		change: function () {
+			codeTheme = String(this.value());
+			var c = codeFor(codeTheme);
+			$("#codeHead").val(c.head); $("#codeTail").val(c.tail); $("#codeFavicon").val(c.favicon);
+		}
+	}).data("kendoDropDownList");
 	function drawCodeThemes() {
-		var s = $("#codeTheme").empty().append($('<option value="0"></option>').text("Every theme"));
-		$.each(THEMES, function (i, t) { s.append($("<option></option>").attr("value", t.ThemeId).text("Only " + t.ThemeName + (bool(t.SelectedTheme) ? " (in use)" : ""))); });
-		s.val(codeTheme);
+		var list = [{ text: "Every theme", value: "0" }];
+		$.each(THEMES, function (i, t) { list.push({ text: "Only " + t.ThemeName + (bool(t.SelectedTheme) ? " (in use)" : ""), value: String(t.ThemeId) }); });
+		codeThemePicker.setDataSource(list);
+		codeThemePicker.value(codeTheme);
 	}
 	drawCodeThemes();
-	$("#codeTheme").on("change", function () {
-		codeTheme = String(this.value);
-		var c = codeFor(codeTheme);
-		$("#codeHead").val(c.head); $("#codeTail").val(c.tail); $("#codeFavicon").val(c.favicon);
-	});
 	$("#codeSave").on("click", function () {
 		var button = $(this).prop("disabled", true), id = codeTheme, c = { head: $("#codeHead").val(), tail: $("#codeTail").val(), favicon: $("#codeFavicon").val() };
 		post("code", { themeId: id, head: bypassScriptProtection(c.head), tail: bypassScriptProtection(c.tail), favicon: bypassScriptProtection(c.favicon) },
