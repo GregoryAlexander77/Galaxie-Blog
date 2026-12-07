@@ -43,7 +43,9 @@ component displayName="ThemeEditor" output="false" hint="The Themes window's sav
 		"HeaderBodyDividerImage" = { kind = "picture" },
 		"MenuBackgroundImage" = { kind = "picture" },
 		"TopMenuAlign" = { kind = "choice", options = "left,center,right" },
-		"CoverKendoMenuWithMenuBackgroundImage" = { kind = "bool" }
+		"CoverKendoMenuWithMenuBackgroundImage" = { kind = "bool" },
+		// The phone logo, per theme (2026-12-07). Branding still sets one logo for every theme.
+		"LogoImageMobile" = { kind = "picture" }
 	};
 
 	// The site's own pictures (Branding): the same in every theme.
@@ -57,7 +59,8 @@ component displayName="ThemeEditor" output="false" hint="The Themes window's sav
 	// A theme's own pictures (Customize), and the folder an uploaded one goes in.
 	variables.pictureFolders = {
 		"BlogBackgroundImage" = "background", "BlogBackgroundImageMobile" = "background",
-		"HeaderBackgroundImage" = "header", "HeaderBodyDividerImage" = "divider", "MenuBackgroundImage" = "header"
+		"HeaderBackgroundImage" = "header", "HeaderBodyDividerImage" = "divider", "MenuBackgroundImage" = "header",
+		"LogoImageMobile" = "logo"
 	};
 
 	// The content the Content tab lists, in the order shown.
