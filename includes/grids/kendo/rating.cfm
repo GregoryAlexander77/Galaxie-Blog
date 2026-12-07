@@ -1,3 +1,5 @@
+<!--- Reaction Log (2026-11-20): the Delete button only shows to people the server lets delete (EditComment, EditPost, ReleasePost), so nobody gets a button that fails. --->
+<cfset canDeleteReactions = structKeyExists(session, "capabilityList") and (listFindNoCase(session.capabilityList, "EditComment") or listFindNoCase(session.capabilityList, "EditPost") or listFindNoCase(session.capabilityList, "ReleasePost")) ? "true" : "false">
 <!doctype html>
 <cfsilent>
 <!--- Kendo Grid version of ../jsGrid/rating.cfm -- votes/reactions grid. Read only except for a
@@ -20,7 +22,7 @@
 	<script type="text/javascript" src="#application.baseUrl#/common/libs/dayjs/dayjs.min.js"></script>
 	</cfoutput>
 	<cfif len(pageTitle)><h2><cfoutput>#pageTitle#</cfoutput></h2></cfif>
-	<p>All columns are sortable and searchable/filterable. Click the delete icon on a row to remove that vote.</p>
+	<p>Every like and dislike visitors gave your posts, newest first, with the post and the visitor's IP address. To remove a vote you don't trust, such as a run of them from one IP address, click the delete icon on its row. All columns can be sorted and filtered.</p>
 </head>
 
 <body>
@@ -44,7 +46,7 @@
 
 <script>
 	function deleteReaction(postRatingId) {
-		$.when(kendo.ui.ExtYesNoDialog.show({ title: "Confirm Delete", message: "Do you really want to delete this vote?", icon: "k-ext-question", width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>" })
+		$.when(kendo.ui.ExtYesNoDialog.show({ title: "Confirm Delete", message: "Do you really want to delete this reaction?", icon: "k-ext-question", width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>" })
 		).done(function(response) {
 			if (response['button'] == 'Yes') {
 				$.ajax({
@@ -157,6 +159,7 @@
 				command: [{
 					name: "destroy",
 					text: "",
+					attr: 'title="Delete this reaction" aria-label="Delete this reaction"',
 					click: function(e) {
 						e.preventDefault();
 						var row = $(e.target).closest("tr");
@@ -164,6 +167,7 @@
 						deleteReaction(item.PostRatingId);
 					}
 				}],
+				hidden: <cfoutput>#canDeleteReactions eq "true" ? "false" : "true"#</cfoutput>,
 				title: "&nbsp;",
 				width: "<cfif session.isMobile>10<cfelse>5</cfif>%"
 			}]

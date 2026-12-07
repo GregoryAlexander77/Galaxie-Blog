@@ -134,6 +134,7 @@
 			so all three use the same "Next" label. --->
 			function updatePostTypeFieldVisibility() {
 				var postType = $("input[name='postType']:checked").val();
+				$('.field-readAccess').toggle(postType !== 'pageCollection');
 				if (postType === 'pageCollection') {
 					$('.field-dateAuthor').hide();
 					$('.field-heroImage').show();
@@ -215,7 +216,8 @@
 					timePosted: kendo.toString($("#newDatePosted").data("kendoDateTimePicker").value(), 'hh:mm tt'),
 					author: $("#author").data("kendoDropDownList").value(),
 					title: $("#title").val(),
-					description: $('#description').val()
+					description: $('#description').val(),
+					readAccess: galaxieReadAccess('newReadAccess')
 				},
 				dataType: "json",
 				success: newPostResult, // calls the result function.
@@ -374,7 +376,7 @@
 		  </tr>
 		<cfelse><!---<cfif session.isMobile>--->
 		  <tr class="field-dateAuthor">
-			<td align="right" class="<cfoutput>#thisContentClass#</cfoutput>" style="width: 20%"> 
+			<td align="right" class="<cfoutput>#thisContentClass#</cfoutput>" style="width: 15%"> 
 			<h4 class="adminBlockHeading"><label for="post">Date Posted:</label></h4>
 			</td>
 			<td class="<cfoutput>#thisContentClass#</cfoutput>">
@@ -416,7 +418,7 @@
 		  </tr>
 		<cfelse><!---<cfif session.isMobile>--->
 		  <tr valign="middle" height="35" class="field-dateAuthor">
-			<td align="right" valign="middle" class="<cfoutput>#thisContentClass#</cfoutput>" style="width: 20%">
+			<td align="right" valign="middle" class="<cfoutput>#thisContentClass#</cfoutput>" style="width: 15%">
 			<h4 class="adminBlockHeading"><label for="post">Author:</label></h4>
 			</td>
 			<td align="left" class="<cfoutput>#thisContentClass#</cfoutput>">
@@ -453,24 +455,16 @@
 		   </tr>
 		   <tr>
 			<td class="<cfoutput>#thisContentClass#</cfoutput>" colspan="2">
-				<input type="text" id="title" name="title" value="" class="k-textbox" style="width: <cfif session.isMobile>95<cfelse>66</cfif>%" /> 
-				<div class="k-form-hint">The name of your post or page, shown as its heading. Its web address is made from it.</div>
+				<input type="text" id="title" name="title" value="" placeholder="The heading of your post or page" class="k-textbox" style="width: <cfif session.isMobile>95<cfelse>66</cfif>%" /> 
 			</td>
 		  </tr>
 		<cfelse><!---<cfif session.isMobile>--->
-		  <!--- A line above Title, like Description's (owner, 2026-10-17). --->
-		  <tr>
-		  	<td colspan="2" class="<cfoutput>#thisContentClass#</cfoutput>">The name of your post or page, shown as its heading. Its web address is made from it.</td>
-		  </tr>
-		  <tr height="2px">
-		  	<td align="left" valign="top" colspan="2" class="border <cfoutput>#thisContentClass#</cfoutput>"></td>
-		  </tr>
 		  <tr valign="middle" height="35">
-			<td align="right" valign="middle" class="<cfoutput>#thisContentClass#</cfoutput>" style="width: 20%">
+			<td align="right" valign="middle" class="<cfoutput>#thisContentClass#</cfoutput>" style="width: 15%">
 			<h4 class="adminBlockHeading"><label for="post">Title:</label></h4>
 			</td>
 			<td align="left" class="<cfoutput>#thisContentClass#</cfoutput>">
-				<input type="text" id="title" name="title" value="" class="k-textbox" style="width: <cfif session.isMobile>95<cfelse>66</cfif>%" />
+				<input type="text" id="title" name="title" value="" placeholder="The heading of your post or page" class="k-textbox" style="width: <cfif session.isMobile>95<cfelse>66</cfif>%" />
 			</td>
 		  </tr>
 		</cfif><!---<cfif session.isMobile>--->
@@ -496,26 +490,36 @@
 		  </tr>
 		  <tr>
 			<td class="<cfoutput>#thisContentClass#</cfoutput>" colspan="2">
-				<textarea id="description" name="description" maxlength="1250" class="k-textbox" style="width: <cfif session.isMobile>95<cfelse>66</cfif>%"></textarea>
-				<div class="k-form-hint">A short summary for search engines and social media.</div>
+				<textarea id="description" name="description" maxlength="1250" placeholder="A short summary for search engines and social media." class="k-textbox" style="width: <cfif session.isMobile>95<cfelse>66</cfif>%"></textarea>
 			</td>
 		  </tr>
 		<cfelse><!---<cfif session.isMobile>--->
-		  <tr>
-		  	<td colspan="2" class="<cfoutput>#thisContentClass#</cfoutput>">A short summary for search engines and social media.</td>
-		  </tr>
-		  <tr height="2px">
-		  	<td align="left" valign="top" colspan="2" class="border <cfoutput>#thisContentClass#</cfoutput>"></td>
-		  </tr>
 		  <tr valign="middle" height="35">
-			<td align="right" valign="middle" class="<cfoutput>#thisContentClass#</cfoutput>" style="width: 20%">
+			<td align="right" valign="middle" class="<cfoutput>#thisContentClass#</cfoutput>" style="width: 15%">
 			<h4 class="adminBlockHeading"><label for="post">Description:</label></h4>
 			</td>
 			<td align="left" class="<cfoutput>#thisContentClass#</cfoutput>">
-				<textarea id="description" name="description" maxlength="1250" class="k-textbox" style="width: <cfif session.isMobile>95<cfelse>66</cfif>%"></textarea>				
+				<textarea id="description" name="description" maxlength="1250" placeholder="A short summary for search engines and social media." class="k-textbox" style="width: <cfif session.isMobile>95<cfelse>66</cfif>%"></textarea>				
 			</td>
 		  </tr>
 		</cfif><!---<cfif session.isMobile>--->
+		  <!-- Border -->
+		  <tr height="2px" class="field-readAccess">
+			  <td align="left" valign="top" colspan="<cfoutput>#thisColSpan#</cfoutput>" class="<cfoutput>#thisContentClass#</cfoutput>"></td>
+		  </tr>
+		  <cfsilent>
+		  <!--- Set the class for alternating rows. --->
+		  <!---After the first row, the content class should be the current class. --->
+		  <cfset thisContentClass = HtmlUtilsObj.getKendoClass(thisContentClass)>
+		  </cfsilent>
+		  <tr height="2px" class="field-readAccess">
+			  <td align="left" valign="top" colspan="2" class="border <cfoutput>#thisContentClass#</cfoutput>"></td>
+		  </tr>
+		<!--- Who can read this, as in Edit Post. A Page Collection has none. --->
+		<cfset raMode = "create">
+		<cfset raSmall = session.isMobile>
+		<cfset raValue = "">
+		<cfinclude template="postReadAccessRow.cfm">
 		  <!--- External URL - Page Collection only, hidden for Post/Page via the field-heroImage class (name kept
 		  from when Hero Image lived on this screen too - it's now set from pageCollectionDetail.cfm's own "Change
 		  Hero Image" button after creation, along with video/map/carousel support, matching the Post enclosure
@@ -537,17 +541,12 @@
 			</td>
 		  </tr>
 		<cfelse>
-		  <tr class="field-heroImage">
-		  	<td colspan="2" class="<cfoutput>#thisContentClass#</cfoutput>">Makes this collection a cross-link to another site. Leave blank for a normal collection.</td>
-		  </tr>
-		  <tr height="2px" class="field-heroImage">
-		  	<td align="left" valign="top" colspan="2" class="border <cfoutput>#thisContentClass#</cfoutput>"></td>
-		  </tr>
 		  <tr valign="middle" height="35" class="field-heroImage">
-			<td align="right" valign="middle" class="<cfoutput>#thisContentClass#</cfoutput>" style="width: 20%">
+			<td align="right" valign="middle" class="<cfoutput>#thisContentClass#</cfoutput>" style="width: 15%">
 			<h4 class="adminBlockHeading"><label for="externalUrl">External URL (optional):</label></h4>
 			</td>
 			<td align="left" class="<cfoutput>#thisContentClass#</cfoutput>">
+				<div style="margin-bottom: 6px;">Makes this collection a cross-link to another site. Leave blank for a normal collection.</div>
 				<input type="text" id="externalUrl" name="externalUrl" value="" placeholder="https://example.com" class="k-textbox" style="width: 95%" />				
 			</td>
 		  </tr>
@@ -568,7 +567,7 @@
 		  <!--- Layout ends with its own border, so Next follows it directly (2026-11-09). --->
 	  	  <!-- Form content -->
 		  <tr valign="middle">
-			<td height="25" valign="bottom" align="right" class="<cfoutput>#thisContentClass#</cfoutput>" style="width: 20%">&nbsp;</td>
+			<td height="25" valign="bottom" align="right" class="<cfoutput>#thisContentClass#</cfoutput>" style="width: 15%">&nbsp;</td>
 			<td height="25" valign="bottom" align="left" class="<cfoutput>#thisContentClass#</cfoutput>">
 				<button id="newPostSubmit" name="newPostSubmit" class="k-button k-primary" type="button">Next</button>
 			</td>

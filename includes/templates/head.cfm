@@ -46,7 +46,8 @@
 </cfif>
 </cfsilent>
 <!--- Don't show the Google Analytics script on the admin page or if the string does not exist in the database. Note: there can be many gtag measurement Ids, we are going to grab the first one for the script and loop through all of them in the config line at the bottom of the script --->
-<cfif pageId neq 2 and len(application.googleAnalyticsString)>
+<!--- Not on a development site (Is Production unchecked, 2026-11-18), so test visits don't count. --->
+<cfif pageId neq 2 and len(application.googleAnalyticsString) and application.blog.isProductionSite()>
 <!--- Ask first (2026-10-31, owner; Privacy.cfc consentNeeded): unless the owner switched the banner off in Blog Options, Google
 Analytics is not loaded until the visitor agrees. The choice is kept in their browser; "Privacy choices" in the footer asks again. --->
 <cftry><cfset analyticsConsent = application.blog.getPrivacy().consentNeeded()><cfcatch type="any"><cfset analyticsConsent = true></cfcatch></cftry>
@@ -327,6 +328,49 @@ a hero cover image, or one typed into a directive) gets the blog's scheme and ho
 		</cfif>
 		<!--- The Kendo mobile stylesheet (kendo.<theme>.mobile.min.css) is only for the Kendo mobile widgets and a few badge and app bar styles that this blog does not use. It is not needed with the Kendo Core bundles of this blog (they do not have the mobile widgets). It is still loaded with Kendo Professional, and with the full Kendo Core file (which has the mobile widgets) that a post that needs it, or a custom Kendo folder, gets. --->
 		<cfset loadKendoMobileCss = kendoCommercial or kendoJsFile eq "kendo.ui.core.min">
+		<!--- Kendo Professional on a public page (2026-12-06, owner): kendo.galaxie.pro.min.js, when it is in the Kendo folder, instead of
+		kendo.all.min.js (every Kendo widget, 3.5 MB). It has the widgets of the public pages and of the Kendo Grid posts and their demo
+		windows, about 1 MB (see build-kendo-pro-bundle.py). A post that names a widget that is not in it still gets kendo.all.min.js.
+		The administrative site keeps kendo.all.min.js. --->
+		<cfset kendoCommercialJsFile = "kendo.all.min">
+		<cfif kendoCommercial and pageTypeId neq 2>
+			<cfset kendoProBundleFile = kendoSourceLocation & "js/kendo.galaxie.pro.min.js">
+			<cfif not structKeyExists(application, "kendoProBundleExists")>
+				<cfset application.kendoProBundleExists = {}>
+			</cfif>
+			<!--- A file that is there is remembered. A missing one is looked for again every 10 minutes, so a file added later is
+			picked up without restarting ColdFusion (a reinit keeps the application scope). --->
+			<cfif not structKeyExists(application.kendoProBundleExists, kendoProBundleFile)
+				or (not isDate(application.kendoProBundleExists[kendoProBundleFile]) and application.kendoProBundleExists[kendoProBundleFile] neq "yes")
+				or (isDate(application.kendoProBundleExists[kendoProBundleFile]) and dateDiff("n", application.kendoProBundleExists[kendoProBundleFile], now()) gte 10)>
+				<cfif left(kendoProBundleFile, 4) neq "http" and fileExists(expandPath(kendoProBundleFile))>
+					<cfset application.kendoProBundleExists[kendoProBundleFile] = "yes">
+				<cfelse>
+					<cfset application.kendoProBundleExists[kendoProBundleFile] = now()>
+				</cfif>
+			</cfif>
+			<cfif application.kendoProBundleExists[kendoProBundleFile] eq "yes">
+				<cfset kendoCommercialJsFile = "kendo.galaxie.pro.min">
+				<cfif isDefined("url.mode") and (url.mode is "entry" or url.mode is "alias") and isDefined("getPost") and arrayLen(getPost)>
+					<cfset kendoProBundleWidgets = "Window,Validator,PanelBar,ResponsivePanel,Pager,Calendar,Menu,ContextMenu,MultiSelect,Splitter,Button,DateInput,DatePicker,TimePicker,DateTimePicker,AutoComplete,DropDownList,ComboBox,NumericTextBox,Sortable,Tooltip,Notification,TabStrip,Grid,Draggable,DropTarget,DropTargetArea,Selectable,Resizable,Reorderable,Groupable,ColumnMenu,ColumnSorter,FilterMenu,FilterMultiCheck,Editable,Popup,ProgressBar,Animate,Stop,Destroy,Widget,Commercial,SourceLocation,Source,Core,UiExtended,Utils">
+					<cfset kendoPostText = "">
+					<cfloop list="Body,MoreBody,JavaScript,PostHeader" index="kendoPostColumn">
+						<cfif structKeyExists(getPost[1], kendoPostColumn)>
+							<cfset kendoPostText = kendoPostText & " " & getPost[1][kendoPostColumn]>
+						</cfif>
+					</cfloop>
+					<!--- Code shown in the post (<pre> blocks) does not run, so a widget named only there does not count. --->
+					<cfset kendoPostText = reReplaceNoCase(kendoPostText, "<pre[\s>][\s\S]*?</pre>", " ", "all")>
+					<cfloop array="#reMatch('kendo[A-Z][A-Za-z]*', kendoPostText)#" index="kendoWidgetMatch">
+						<cfset kendoWidgetName = right(kendoWidgetMatch, len(kendoWidgetMatch) - 5)>
+						<cfif not listFind(kendoProBundleWidgets, kendoWidgetName) and left(kendoWidgetName, 3) neq "Ext" and left(kendoWidgetName, 5) neq "Theme">
+							<cfset kendoCommercialJsFile = "kendo.all.min">
+							<cfbreak>
+						</cfif>
+					</cfloop>
+				</cfif>
+			</cfif>
+		</cfif>
 	</cfsilent>
  	<!--- The jQuery script can't be defered as the Kendo controls won't work. We're using jQuery 1.2. Later jQuery versions don't work with Kendo UI core unfortunately. --->
 <cfif kendoCommercial>
@@ -351,11 +395,23 @@ Either use https://code.jquery.com/jquery-3.7.1.min.js or https://ajax.googleapi
 <cfsilent>
 <!--- The Kendo css locations are set in the includes/templates/pageSettings.cfm template and use the Kendo folder path when using Kendo commercial. Otherwise they point to the embedded Kendo Core package. --->
 </cfsilent>	
-<!-- Kendo scripts. Do not defer these! -->
-<script type="text/javascript" src="#kendoSourceLocation#js/<cfif kendoCommercial>kendo.all.min<cfelse>#kendoJsFile#</cfif>.js"></script>
+<!-- Kendo scripts. -->
+<cfsilent>
+<!--- Deferred on public pages that load the small public bundle (2026-12-05, phone speed): the page can show before Kendo has
+arrived, instead of waiting for it. A deferred script still runs before jQuery's ready, so everything that sets Kendo up in
+$(document).ready or $(function) works as before, and the deferjs scripts run even later. Not deferred: the administrative
+site, Kendo Professional, the full Kendo Core (a post that uses a widget that is not in the public bundle, such as a Kendo
+demo), and Kendo loaded from another folder - those keep loading it the old way. Anything new that calls Kendo while the page
+is still loading has to wait for $(document).ready. --->
+<cfset deferKendoScript = not kendoCommercial and kendoJsFile eq "kendo.galaxie.public.min">
+</cfsilent>
+<script type="text/javascript" src="#kendoSourceLocation#js/<cfif kendoCommercial>#kendoCommercialJsFile#<cfelse>#kendoJsFile#</cfif>.js"<cfif deferKendoScript> defer</cfif>></script>
 <!-- Kendo before 2020 hides input.k-checkbox and input.k-radio and draws them on a label beside them; see galaxieLegacyKendoInputs in blogContentCss.cfm. -->
 <script type="text/javascript">
-	if (window.kendo && parseInt(kendo.version, 10) < 2020) { document.documentElement.className += " galaxieLegacyKendoInputs"; }
+	<!--- Once the page is read: Kendo may be deferred (see above). --->
+	document.addEventListener("DOMContentLoaded", function() {
+		if (window.kendo && parseInt(kendo.version, 10) < 2020) { document.documentElement.className += " galaxieLegacyKendoInputs"; }
+	});
 	<!--- The stylesheets can come from another Kendo folder than the script, so once they have loaded, ask a test checkbox too. --->
 	window.addEventListener("load", function() {
 		var probe = document.createElement("input");
@@ -367,27 +423,52 @@ Either use https://code.jquery.com/jquery-3.7.1.min.js or https://ajax.googleapi
 	});
 </script>
 <!-- Note: the Kendo stylesheets are critical to the look of the site and I am not deferring them. -->
-<script type="text/javascript">
+<cfsilent>
+<!--- Plain link tags (2026-11-24, Lighthouse): they used to be added with jQuery, and browsers don't wait for a stylesheet added by a script. The page drew once without Kendo's layout and then jumped when the styles came (the Popular Blogs strip on gregoryalexander.com went from 750 to 423 pixels high, a layout shift of 0.52). In the same place, so the order of the styles is the same. --->
+</cfsilent>
 <cfif isDefined("thisKendoSourceLocation") and len(thisKendoSourceLocation)><!--- Allow the blog user to switch over to Kendo commercial using XML directives in the post header --->
 	<!--- Kendo common css. Note: Material black and office 365 themes require a different stylesheet. These are specified in the theme settings. --->
-	$('head').append( $('<link rel="stylesheet" type="text/css" />').attr('href', '#thisKendoSourceLocation#styles/kendo.common.min.css') );
+	<link rel="stylesheet" type="text/css" href="#thisKendoSourceLocation#styles/kendo.common.min.css">
 	<!--- Less based theme css files. --->
-	$('head').append( $('<link rel="stylesheet" type="text/css" />').attr('href', '#thisKendoSourceLocation#styles/kendo.default.min.css') );
+	<link rel="stylesheet" type="text/css" href="#thisKendoSourceLocation#styles/kendo.default.min.css">
 	<cfif loadKendoMobileCss>
 	<!--- Mobile less based theme file. --->
-	$('head').append( $('<link rel="stylesheet" type="text/css" />').attr('href', '#thisKendoSourceLocation#styles/kendo.default.mobile.min.css') );
+	<link rel="stylesheet" type="text/css" href="#thisKendoSourceLocation#styles/kendo.default.mobile.min.css">
 	</cfif>
 <cfelse>
-	<!--- Kendo common css. Note: Material black and office 365 themes require a different stylesheet. These are specified in the theme settings. --->
-	$('head').append( $('<link rel="stylesheet" type="text/css" />').attr('href', '#trim(kendoCommonCssFileLocation)#') );
-	<!--- Less based theme css files. --->
-	$('head').append( $('<link rel="stylesheet" type="text/css" />').attr('href', '#trim(kendoThemeCssFileLocation)#') );
+	<cfsilent>
+	<!--- Phones (2026-12-07, PageSpeed Insights): the page waited for all of Kendo's stylesheets before it drew anything - kendo.common is
+	53 KB, most of it for widgets the public pages don't have (grids, editors, schedulers). Where a .critical.min.css copy sits next to
+	the stylesheet (kendo.common.critical.min.css: only the rules the blog's public pages use, made from the stylesheet itself), the page
+	waits for that small copy only. The whole stylesheet still comes, without holding up the page, in the same place, so the order of the
+	styles is the same as before once it is there: every rule of the small copy is in it too. Public pages with the small Kendo bundle
+	only (see deferKendoScript above); the administrative site, Kendo Professional and Kendo from another folder load it as before. --->
+	<cfset galaxieCss = []>
+	<cfloop list="#trim(kendoCommonCssFileLocation)#|#trim(kendoThemeCssFileLocation)#" delimiters="|" index="galaxieCssHref">
+		<cfset galaxieCssCritical = "">
+		<cfif deferKendoScript and left(galaxieCssHref, 1) eq "/" and not find("..", galaxieCssHref) and reFindNoCase("\.min\.css$", galaxieCssHref)>
+			<cfset galaxieCssCritical = reReplaceNoCase(galaxieCssHref, "\.min\.css$", ".critical.min.css")>
+			<cfif not structKeyExists(application, "galaxieCriticalCss")><cfset application.galaxieCriticalCss = {}></cfif>
+			<cfif not structKeyExists(application.galaxieCriticalCss, galaxieCssCritical)>
+				<cfset application.galaxieCriticalCss[galaxieCssCritical] = fileExists(expandPath(galaxieCssCritical))>
+			</cfif>
+			<cfif not application.galaxieCriticalCss[galaxieCssCritical]><cfset galaxieCssCritical = ""></cfif>
+		</cfif>
+		<cfset arrayAppend(galaxieCss, { href: galaxieCssHref, critical: galaxieCssCritical })>
+	</cfloop>
+	</cfsilent>
+	<!--- Kendo common css, then the theme. Note: Material black and office 365 themes require a different stylesheet. These are specified in the theme settings. --->
+	<cfloop array="#galaxieCss#" index="galaxieCssOne"><cfif len(galaxieCssOne.critical)>
+	<link rel="stylesheet" type="text/css" href="#galaxieCssOne.critical#">
+	<link rel="stylesheet" type="text/css" href="#galaxieCssOne.href#" media="print" onload="this.media='all'"><noscript><link rel="stylesheet" type="text/css" href="#galaxieCssOne.href#"></noscript>
+	<cfelse>
+	<link rel="stylesheet" type="text/css" href="#galaxieCssOne.href#">
+	</cfif></cfloop>
 	<cfif loadKendoMobileCss>
 	<!--- Mobile less based theme file. --->
-	$('head').append( $('<link rel="stylesheet" type="text/css" />').attr('href', '#trim(kendoThemeMobileCssFileLocation)#') );
+	<link rel="stylesheet" type="text/css" href="#trim(kendoThemeMobileCssFileLocation)#">
 	</cfif>
 </cfif>
-</script>
 <!-- Other  libraries  -->
 <!-- Kendo extended API (used for confirm and other dialogs) -->
 <script type="#scriptTypeString#" src="#application.kendoUiExtendedLocation#/js/kendo.web.ext.js"></script>
@@ -400,18 +481,44 @@ Either use https://code.jquery.com/jquery-3.7.1.min.js or https://ajax.googleapi
 	</cfif>
 </cfsilent>
 <!-- Defer the extended stylesheet. Note: the blueopal and material black themes are not in the extended lib. -->
+<!--- galaxieLateCss (2026-12-07, PageSpeed Insights): a stylesheet added after the page has loaded is added "for print" and switched on
+when it has arrived, so the browser doesn't hold the page's drawing until it is there (it held the first paint until Font Awesome
+had come from cdnjs). Used for this stylesheet (Kendo dialogs, none on the screen at first) and Font Awesome below. --->
+<script>
+	function galaxieLateCss(href) {
+		var link = document.createElement('link');
+		link.rel = 'stylesheet';
+		link.href = href;
+		link.media = 'print';
+		link.onload = function() { this.media = 'all'; };
+		document.head.appendChild(link);
+	}
+</script>
 <script type="#scriptTypeString#">
-	$('head').append( $('<link rel="stylesheet" type="text/css" />').attr('href', '#application.kendoUiExtendedLocation#/styles/#lCase(kendoTheme)#.kendo.ext.css') );
+	galaxieLateCss('#application.kendoUiExtendedLocation#/styles/#lCase(kendoTheme)#.kendo.ext.css');
 </script>
 <!-- Note: Prism (our code highlighter) is not loaded here. It is only downloaded when a page has code to highlight, see galaxieLoader below and tailEndScripts.cfm. -->
 <cfif pageId eq 2 and application.Udf.isLoggedIn()>
+<cfsilent>
+<!--- TinyMCE's address carries the date of its file (2026-12-02): some servers tell browsers to keep scripts for months (gregoryalexander.com: 120 days),
+so after the 5.10.9 upgrade Chrome on an iPhone kept using its old 5.5.1 copy with the new editor code, and the editor never started
+("isDisabled is not a function"). A new file gives a new address, so every browser fetches it again. cache_suffix in tinyMce.cfm and
+commentFormatting.cfm does the same for TinyMCE's plugins, skins and icons. --->
+<cftry>
+	<cfset application.tinyMceVersion = dateTimeFormat(getFileInfo(expandPath(application.baseUrl & "/common/libs/tinymce/tinymce.min.js")).lastModified, "yyyymmddHHnnss")>
+	<cfcatch type="any"><cfset application.tinyMceVersion = application.blog.getVersion()></cfcatch>
+</cftry>
+</cfsilent>
 <!--- Load scripts used for the admin page. We don't want the extra resources to be downloaded unless the is already logged in the admin site --->
 <!-- TinyMce must also be placed in the head in order for the set and get content methods to work. Read the notes in the /includes/templates/js/tinymce.cfm template for more information. -->
-<script src="#application.baseUrl#/common/libs/tinymce/tinymce.min.js"></script>
-<script src="#application.baseUrl#/common/libs/tinymce/jquery.tinymce.min.js"></script>
+<script src="#application.baseUrl#/common/libs/tinymce/tinymce.min.js?v=#encodeForUrl(application.tinyMceVersion)#"></script>
+<script src="#application.baseUrl#/common/libs/tinymce/jquery.tinymce.min.js?v=#encodeForUrl(application.tinyMceVersion)#"></script>
 <!-- Uppy Css (only used when logged on) -->
 <cfinclude template="#application.baseUrl#/common/libs/uppy/uppyCss.cfm">
 <script type="#scriptTypeString#" src="#application.baseUrl#/common/libs/uppy/uppy.min.js"></script>
+<!-- Makes pictures smaller before they are uploaded -->
+<script src="#application.baseUrl#/common/js/galaxiePictures.js?v=#encodeForUrl(application.tinyMceVersion)#"></script>
+<script>galaxiePictures.init({ readsWebp: #(application.imageEngineSupportsWebP ? "true" : "false")#, servesWebp: #(application.serverSupportsWebP ? "true" : "false")#, quality: #val(application.BlogOptionDbObj.getDefaultImageQuality())# });</script>
 <!-- Load codemirror (only used when logged on) -->
 <link rel="stylesheet" href="#application.baseUrl#/common/libs/codemirror5/lib/codemirror.css">
 <link rel="stylesheet" href="#application.baseUrl#/common/libs/codemirror5/addon/hint/show-hint.css">
@@ -438,7 +545,7 @@ Either use https://code.jquery.com/jquery-3.7.1.min.js or https://ajax.googleapi
 <!-- Optional libs -->
 <!-- Font Awesome 6.7.2 from cdnjs (2026-10-20; 6.1 had no X logo) -->
 <script type="#scriptTypeString#">
-	$('head').append( $('<link rel="stylesheet" type="text/css" />').attr('href', 'https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css') );
+	galaxieLateCss('https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css');
 </script>
 <!-- Fancy box (version 2), Plyr (our HTML5 media player) and Prism (our code highlighter) are not needed on most pages, so they are not downloaded with every page. The first time that a page needs one of them, galaxieLoader downloads it and then runs the callback. Calling it again does not download it again. Used in blogJsContent.cfm, tailEndScripts.cfm and Renderer.cfc. -->
 <script>
@@ -467,8 +574,11 @@ var galaxieLoader = (function() {
 	function addCss(href) {
 		$('head').append( $('<link rel="stylesheet" type="text/css" />').attr('href', href) );
 	}
+	<!--- As a script tag (crossDomain, 2026-12-07): jQuery otherwise downloads a script of this site as text and runs it inside the
+	page, so the browser can't keep it compiled, and Lighthouse counts its time as the page's own (the hero animation's Three.js
+	showed up as "the page" in PageSpeed Insights). Same order and the same done() as before. --->
 	function getScript(url) {
-		return $.ajax({ url: url, dataType: 'script', cache: true });
+		return $.ajax({ url: url, dataType: 'script', cache: true, crossDomain: true });
 	}
 	return {
 		glightbox: function(callback) {
@@ -481,6 +591,18 @@ var galaxieLoader = (function() {
 			whenReady('plyr', function(ready) {
 				addCss('#application.baseUrl#/common/libs/plyr/themeCss/#kendoTheme#.css');
 				getScript('#application.baseUrl#/common/libs/plyr/plyr.min.js').done(ready);
+			}, callback);
+		},
+		<!--- Tabs in a post or page (2026-11-19, owner) - see common/js/galaxieTabs.js. Only on pages that have them (tailEndScripts.cfm).
+		The address carries the file's date, like webForms.js below, so an upload is fetched again. --->
+		<cftry>
+			<cfset application.galaxieTabsVersion = dateTimeFormat(getFileInfo(expandPath(application.baseUrl & "/common/js/galaxieTabs.js")).lastModified, "yyyymmddHHnnss") & dateTimeFormat(getFileInfo(expandPath(application.baseUrl & "/common/css/galaxieTabs.css")).lastModified, "HHnnss")>
+			<cfcatch type="any"><cfset application.galaxieTabsVersion = application.blog.getVersion()></cfcatch>
+		</cftry>
+		tabs: function(callback) {
+			whenReady('tabs', function(ready) {
+				addCss('#application.baseUrl#/common/css/galaxieTabs.css?v=#encodeForUrl(application.galaxieTabsVersion)#');
+				getScript('#application.baseUrl#/common/js/galaxieTabs.js?v=#encodeForUrl(application.galaxieTabsVersion)#').done(ready);
 			}, callback);
 		},
 		<!--- Forms placed in posts (2026-10-13) - see common/js/webForms.js. getScript lets the browser cache it, and unlike the
@@ -540,11 +662,18 @@ var galaxieLoader = (function() {
 		},
 		<!--- TinyMCE for the comment box (5.03, owner 11-02): fetched only when the comment window opens. Signed-in admins already
 		have it in the head. tinyMCEPreInit tells it where its skins and plugins are, since it isn't loaded from a script tag. --->
+		<!--- The file's date in the address (2026-12-02): see the admin scripts below the Kendo stylesheets. --->
+		<cfif not structKeyExists(application, "tinyMceVersion")>
+			<cftry>
+				<cfset application.tinyMceVersion = dateTimeFormat(getFileInfo(expandPath(application.baseUrl & "/common/libs/tinymce/tinymce.min.js")).lastModified, "yyyymmddHHnnss")>
+				<cfcatch type="any"><cfset application.tinyMceVersion = application.blog.getVersion()></cfcatch>
+			</cftry>
+		</cfif>
 		tinymce: function(callback) {
 			whenReady('tinymce', function(ready) {
 				if (window.tinymce && window.tinymce.init) { ready(); return; }
-				window.tinyMCEPreInit = { base: '#application.baseUrl#/common/libs/tinymce', suffix: '.min', query: '' };
-				getScript('#application.baseUrl#/common/libs/tinymce/tinymce.min.js').done(ready);
+				window.tinyMCEPreInit = { base: '#application.baseUrl#/common/libs/tinymce', suffix: '.min', query: 'v=#encodeForUrl(application.tinyMceVersion)#' };
+				getScript('#application.baseUrl#/common/libs/tinymce/tinymce.min.js?v=#encodeForUrl(application.tinyMceVersion)#').done(ready);
 			}, callback);
 		},
 		prism: function(callback) {

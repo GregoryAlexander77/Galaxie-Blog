@@ -17,9 +17,9 @@
 	//******************************************************************************************--->
 		
 	<!--- Current blog version (This is hardcoded, for now...) --->
-	<cfset version = "5.07" />
-	<cfset versionName = "5.07 (Sea Dog)" />
-	<cfset versionDate =  "November 9th 2026">
+	<cfset version = "5.2" />
+	<cfset versionName = "5.2 (Watch Dog)" />
+	<cfset versionDate =  "December 3rd 2026">
 
 	<!--- Require version 9 or higher as we are using ORM --->
 	<cfset majorVersion = listFirst(server.coldfusion.productversion)>
@@ -385,7 +385,7 @@
 		<cfargument name="themeId" type="string" required="false" default="">
 		<cfargument name="includeAllLabel" type="string" required="false" default="false">
 			
-		<cfparam name="themeIdList" default="">
+		<cfparam name="local.themeIdList" default="">
 
 		<cfinvoke component="#application.blog#" method="getPageContent" returnvariable="pageContent">
 			<cfinvokeargument name="pageId" value="#arguments.pageId#">
@@ -641,7 +641,7 @@
 		<cfargument name="revertMobile" type="string" required="false" default="false">
 		<cfargument name="active" type="string" required="false" default="true">
 			
-		<cfparam name="status" default="Not Processed">
+		<cfparam name="local.status" default="Not Processed">
 			
 		<!--- We are always going to update the template with the active argument. Users have the ability to disable the controls --->
 		<cftransaction>
@@ -1609,6 +1609,14 @@
 			<cfcatch type="any"></cfcatch>
 		</cftry>
 
+		<!--- Admin notifications (2026-11-16, owner): counted here, every time, so repeats are counted too; bot probes are left out. --->
+		<cftry>
+			<cfif not isBotErrorSafe(arguments.errorMessage, arguments.errorType)>
+				<cfset noteErrorForAdmins(errorSignature, arguments.errorMessage)>
+			</cfif>
+			<cfcatch type="any"></cfcatch>
+		</cftry>
+
 		<!--- A known error is done here. The email is only for new errors. --->
 		<cfif not isNewError>
 			<cfreturn 1>
@@ -1754,6 +1762,43 @@
 		<cfreturn application.galaxieDeveloperCopy>
 	</cffunction>
 
+	<!--- Error notifications for admins (2026-11-16, owner): errors come in floods (bots crawling every theme...), so they're counted in
+	memory and told at most once every 5 minutes: how many, how many different ones, and the newest. The first one is told at once;
+	ones that come during the 5 minutes are told when they're up (flushErrorNotice, from the Live Updates check), so none is left
+	waiting for a next error. --->
+	<cffunction name="noteErrorForAdmins" access="private" returnType="void" output="false">
+		<cfargument name="signature" type="string" required="true">
+		<cfargument name="message" type="string" required="true">
+		<cflock name="galaxieBlog.errorNotice" type="exclusive" timeout="2" throwontimeout="false">
+			<cfif not structKeyExists(application, "galaxieErrorNotice")>
+				<cfset application.galaxieErrorNotice = { count: 0, kinds: {}, latest: "", lastTold: dateAdd("n", -10, now()) }>
+			</cfif>
+			<cfset application.galaxieErrorNotice.count = application.galaxieErrorNotice.count + 1>
+			<cfset application.galaxieErrorNotice.kinds[arguments.signature] = true>
+			<cfset application.galaxieErrorNotice.latest = left(reReplace(arguments.message, "\s+", " ", "all"), 200)>
+		</cflock>
+		<cfset flushErrorNotice()>
+	</cffunction>
+
+	<cffunction name="flushErrorNotice" access="public" returnType="void" output="false"
+			hint="Tells admins about the errors counted since the last notice, when there are any and 5 minutes have passed (noteErrorForAdmins). Called on each error and by the Live Updates check (common/services/pulse.cfm). Cheap when there's nothing to tell.">
+		<cfset var notice = {}>
+		<cfif not structKeyExists(application, "galaxieErrorNotice") or application.galaxieErrorNotice.count eq 0
+			or dateDiff("s", application.galaxieErrorNotice.lastTold, now()) lt 300>
+			<cfreturn>
+		</cfif>
+		<cflock name="galaxieBlog.errorNotice" type="exclusive" timeout="2" throwontimeout="false">
+			<cfif application.galaxieErrorNotice.count gt 0 and dateDiff("s", application.galaxieErrorNotice.lastTold, now()) ge 300>
+				<cfset notice = { "kind": "errors", "count": application.galaxieErrorNotice.count,
+					"kinds": structCount(application.galaxieErrorNotice.kinds), "latest": application.galaxieErrorNotice.latest }>
+				<cfset application.galaxieErrorNotice = { count: 0, kinds: {}, latest: "", lastTold: now() }>
+			</cfif>
+		</cflock>
+		<cfif not structIsEmpty(notice)>
+			<cfset adminActivity(notice, true)>
+		</cfif>
+	</cffunction>
+
 	<cffunction name="isBotErrorSafe" access="private" returnType="boolean" output="false" hint="ErrorDigest.cfc isBotError, and true (treat it as a bot: no copy to the developer) if the error summary kept in memory is an older copy without it.">
 		<cfargument name="message" type="string" required="true">
 		<cfargument name="type" type="string" required="false" default="">
@@ -1794,6 +1839,76 @@
 			</cflock>
 		</cfif>
 		<cfreturn variables.adminHomeObj>
+	</cffunction>
+
+	<cffunction name="isProductionSite" access="public" returnType="boolean" output="false"
+			hint="Blog Settings, Is Production (2026-11-18). Unchecked means a development site: no IndexNow, empty feeds and sitemap, no Google Analytics, no hello to galaxieblog.org, and a post's email goes only to the blog's own address.">
+		<cfset var isProd = application.BlogDbObj.getIsProd()>
+		<cfreturn isNull(isProd) or not isBoolean(isProd) or isProd>
+	</cffunction>
+
+	<cffunction name="getFeedPostCount" access="public" returnType="numeric" output="false" hint="How many posts the RSS and Atom feeds send (Blog Options, Search Engines, 2026-11-19): 15 unless changed, at most 50.">
+		<cfset var n = val(application.events.getSetting(0, "feedPostCount", "15"))>
+		<cfreturn n lt 1 ? 15 : min(n, 50)>
+	</cffunction>
+
+	<cffunction name="setFeedPostCount" access="public" returnType="void" output="false">
+		<cfargument name="count" type="any" required="true">
+		<cfset var n = val(arguments.count)>
+		<cfset application.events.setSetting(0, "feedPostCount", n lt 1 ? "15" : toString(min(n, 50)))>
+	</cffunction>
+
+	<cffunction name="getPostRevisions" access="public" returnType="any" output="false" hint="Revision history for posts and pages (common/cfc/PostRevisions.cfc, 2026-11-18).">
+		<cfif not structKeyExists(variables, "postRevisionsObj")>
+			<cflock name="galaxiePostRevisionsCreate_#application.applicationName#" type="exclusive" timeout="10">
+				<cfif not structKeyExists(variables, "postRevisionsObj")>
+					<cfset variables.postRevisionsObj = createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".common.cfc.PostRevisions" : "common.cfc.PostRevisions")>
+				</cfif>
+			</cflock>
+		</cfif>
+		<cfreturn variables.postRevisionsObj>
+	</cffunction>
+
+	<cffunction name="getPostAutosave" access="public" returnType="any" output="false" hint="Edit Post's autosave, a crash copy that is never a revision (common/cfc/PostAutosave.cfc, 2026-11-18).">
+		<cfif not structKeyExists(variables, "postAutosaveObj")>
+			<cflock name="galaxiePostAutosaveCreate_#application.applicationName#" type="exclusive" timeout="10">
+				<cfif not structKeyExists(variables, "postAutosaveObj")>
+					<cfset variables.postAutosaveObj = createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".common.cfc.PostAutosave" : "common.cfc.PostAutosave")>
+				</cfif>
+			</cflock>
+		</cfif>
+		<cfreturn variables.postAutosaveObj>
+	</cffunction>
+
+	<cffunction name="getIndexNow" access="public" returnType="any" output="false" hint="Tells search engines about new and changed posts (common/cfc/IndexNow.cfc, 2026-11-11).">
+		<cfif not structKeyExists(variables, "indexNowObj")>
+			<cflock name="galaxieIndexNowCreate_#application.applicationName#" type="exclusive" timeout="10">
+				<cfif not structKeyExists(variables, "indexNowObj")>
+					<cfset variables.indexNowObj = createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".common.cfc.IndexNow" : "common.cfc.IndexNow")>
+				</cfif>
+			</cflock>
+		</cfif>
+		<cfreturn variables.indexNowObj>
+	</cffunction>
+
+	<!--- IndexNow around a change to a post (2026-11-11): the state before, then the send after. Neither ever stops a save. --->
+	<cffunction name="indexNowBefore" access="private" returnType="struct" output="false">
+		<cfargument name="postId" type="any" required="true">
+		<cftry>
+			<cfif isNumeric(arguments.postId) and getIndexNow().isOn()><cfreturn getIndexNow().snapshot(arguments.postId)></cfif>
+			<cfcatch type="any"></cfcatch>
+		</cftry>
+		<cfreturn { live: false, url: "" }>
+	</cffunction>
+
+	<cffunction name="indexNowAfter" access="private" returnType="void" output="false">
+		<cfargument name="postId" type="any" required="true">
+		<cfargument name="before" type="struct" required="false" default="#{ live: false, url: '' }#">
+		<cfargument name="gone" type="boolean" required="false" default="false">
+		<cftry>
+			<cfif isNumeric(arguments.postId)><cfset getIndexNow().changed(arguments.postId, arguments.before, arguments.gone)></cfif>
+			<cfcatch type="any"></cfcatch>
+		</cftry>
 	</cffunction>
 
 	<cffunction name="getThemeEditor" access="public" returnType="any" output="false" hint="The Themes window's saves and the preview draft (common/cfc/ThemeEditor.cfc, 5.0), created on first use - kept here like getSetup, so a reinit picks up a changed ThemeEditor.cfc.">
@@ -1916,6 +2031,20 @@
 		<cfreturn application.galaxiePulse>
 	</cffunction>
 
+	<cffunction name="adminActivity" access="public" returnType="void" output="false"
+			hint="Tells signed-in admins about something a visitor just did (2026-11-16, owner: new comments and subscribers): a change on the admin:activity live-update channel, which their open pages show as a notification (includes/templates/tailEndScripts.cfm). Not for what an admin does themselves. Never stops the caller.">
+		<cfargument name="data" type="struct" required="true">
+		<cfargument name="evenForAdmins" type="boolean" required="false" default="false" hint="Also when an admin did it (a post's email: they want to know it went out).">
+		<cftry>
+			<cfif arguments.evenForAdmins or not application.Udf.isLoggedIn()>
+				<cfset getPulse().touch("admin:activity", arguments.data)>
+				<!--- The Notification Log (window 128, 2026-11-16, owner). --->
+				<cfset getNotificationLog().addForAdmins(arguments.data)>
+			</cfif>
+			<cfcatch type="any"></cfcatch>
+		</cftry>
+	</cffunction>
+
 	<cffunction name="getLiveUpdates" access="public" returnType="struct" output="false" hint="The Live Updates settings in Blog Options (2026-11-07): { on, seconds } - whether pages check for changes (new comments now, notifications later), and how often. On, every 30 seconds, unless changed. Read once and kept in application.galaxieLiveUpdates; Blog Options clears it when saved.">
 		<cfset var settings = "">
 		<cfif structKeyExists(application, "galaxieLiveUpdates")>
@@ -1941,6 +2070,17 @@
 			</cflock>
 		</cfif>
 		<cfreturn variables.emailLogObj>
+	</cffunction>
+
+	<cffunction name="getNotificationLog" access="public" returnType="any" output="false" hint="The notification log (common/cfc/NotificationLog.cfc, 2026-11-16): every notification sent, written by adminActivity and Members.cfc. Created on first use and kept for the life of the application.">
+		<cfif not structKeyExists(variables, "notificationLogObj")>
+			<cflock name="galaxieNotificationLogCreate_#application.applicationName#" type="exclusive" timeout="10">
+				<cfif not structKeyExists(variables, "notificationLogObj")>
+					<cfset variables.notificationLogObj = createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".common.cfc.NotificationLog" : "common.cfc.NotificationLog")>
+				</cfif>
+			</cflock>
+		</cfif>
+		<cfreturn variables.notificationLogObj>
 	</cffunction>
 
 	<cffunction name="getAdminNotes" access="public" returnType="any" output="false" hint="Private admin notes on posts, products, orders and the like (common/cfc/AdminNotes.cfc, 2026-10-22), created on first use, like getScenes.">
@@ -3727,7 +3867,21 @@
 		<!--- change spaces to - --->
 		<cfset arguments.title = replace(arguments.title," ","-","all")>
 
-		<cfreturn lCase(arguments.title)>
+		<cfreturn fitAlias(lCase(arguments.title))>
+	</cffunction>
+
+	<cffunction name="fitAlias" access="public" returnType="string" output="false"
+			hint="An address (alias) cut to fit its column (2026-11-20): a long title made a post address longer than PostAlias's 100 characters, and the save failed with an error page. Cuts at the last dash that fits, so no word is broken.">
+		<cfargument name="alias" type="string" required="true">
+		<cfargument name="maxLength" type="numeric" required="false" default="100">
+		<cfset var cut = arguments.alias>
+		<cfif len(cut) gt arguments.maxLength>
+			<cfset cut = left(cut, arguments.maxLength)>
+			<cfif mid(arguments.alias, arguments.maxLength + 1, 1) neq "-" and find("-", cut)>
+				<cfset cut = reReplace(cut, "-[^-]*$", "")>
+			</cfif>
+		</cfif>
+		<cfreturn reReplace(cut, "-+$", "")>
 	</cffunction>
 				
 	<!--- //************************************************************************************************************
@@ -3753,10 +3907,12 @@
 			WHERE
 				DatePosted >= <cfqueryparam value="#dtMonth#" cfsqltype="cf_sql_timestamp">
 				AND DatePosted <= <cfqueryparam value="#dtEndOfMonth#" cfsqltype="cf_sql_timestamp">
+				<!--- Posts only, not pages (2026-11-17): see getArchives. --->
+				AND (IsPage = <cfqueryparam value="0" cfsqltype="cf_sql_bit"> OR IsPage IS NULL)
 		</cfquery>
 
 		<!--- Prepare the list. --->
-		<cfparam name="daysThatHavePosts" default="" type="string">
+		<cfparam name="local.daysThatHavePosts" default="" type="string">
 		<!--- Loop through the data --->
 		<cfloop from="1" to="#arrayLen(Data)#" index="i">
 			<cfif i lt arrayLen(Data)>
@@ -3795,6 +3951,9 @@
 			WHERE 0=0
 				AND Released = 1
 				AND Remove = 0
+				<!--- Posts only (2026-11-17, owner): pages are Post rows too, and counting them made Monthly Archives say 70 posts in a
+				month that was mostly new docs pages. The month's list (getPost) already leaves pages out, so now the counts match it. --->
+				AND (IsPage = <cfqueryparam value="0" cfsqltype="cf_sql_bit"> OR IsPage IS NULL)
 				AND YEAR(DatePosted) >= #fromYear#
 				AND BlogRef = #application.BlogDbObj.getBlogId()#
 			GROUP BY 
@@ -3900,6 +4059,10 @@
 		<!--- Error checking --->
 		<!--- Get the post ( getPostByPostId(postId, showPendingPosts, showRemovedPosts) ) --->
 		<cfset getPost = application.blog.getPostByPostId(arguments.postId,true,false)>
+		<!--- A deleted post isn't there, and is never emailed (2026-12-02). --->
+		<cfif not arrayLen(getPost)>
+			<cfreturn false>
+		</cfif>
 
 		<!--- Pages are never emailed to subscribers, only blog posts (2026-10-09) - see sendPostEmailToSubscribers. --->
 		<cfif not postIsBlogPost(arguments.postId)>
@@ -3932,8 +4095,8 @@
 		<cfargument name="byPassErrors" type="boolean" required="false" default="false">
 		<cfargument name="individualEmailAddress" type="string" required="false" default="" hint="Used to send the post to an individual email address. This is optional and designed for future use">
 			
-		<cfparam name="error" default="false">
-		<cfparam name="errorMessage" default="">
+		<cfparam name="local.error" default="false">
+		<cfparam name="local.errorMessage" default="">
 			
 		<cfset response = {} />
 			
@@ -3976,16 +4139,42 @@
 
 			<!--- Get our subscribers. This will return the subscriber email addresses. --->
 			<cfinvoke component="#application.blog#" method="getSubscriber" returnVariable="getSubscribers">
-				<cfinvokeargument name="verifiedOnly" value="false">
+				<!--- Confirmed subscribers only (2026-12-02, owner): an address that never confirmed never agreed to the email, and bots never confirm. --->
+				<cfinvokeargument name="verifiedOnly" value="true">
 			</cfinvoke>
+			<!--- A members-only post (2026-11-19, owner) goes only to subscribers who can read it: their email address belongs to an active
+			member. Everyone else gets nothing, not a teaser. --->
+			<cfif len(trim(getPost[1]["ReadAccess"] ?: ""))>
+				<cfset local.postGroupIds = structKeyExists(application, "memberGroups") ? application.memberGroups.groupIdsFromAccess(getPost[1]["ReadAccess"]) : "">
+				<cfif len(local.postGroupIds)>
+					<!--- Members in a group (step 3): only the members in those groups now. --->
+					<cfset local.memberEmails = application.memberGroups.getMemberEmailsInGroups(local.postGroupIds)>
+				<cfelseif trim(getPost[1]["ReadAccess"]) eq "members">
+					<cfset local.memberEmails = structKeyExists(application, "members") ? application.members.getActiveMemberEmails() : {}>
+				<cfelse>
+					<!--- A value this version doesn't know (or a group that's gone): nobody, never everyone. --->
+					<cfset local.memberEmails = {}>
+				</cfif>
+				<cfset getSubscribers = arrayFilter(getSubscribers, function (subscriber) { return structKeyExists(memberEmails, lCase(trim(subscriber["SubscriberEmail"] ?: ""))); })>
+				<cfset response[ "membersOnly" ] = true />
+			</cfif>
 
 			<cfif len(arguments.individualEmailAddress)>
+				<!--- That subscriber's own token, for their unsubscribe link (2026-11-19). --->
+				<cfset local.individualToken = "">
+				<cfloop array="#getSubscribers#" index="local.oneSubscriber">
+					<cfif compareNoCase(trim(local.oneSubscriber['SubscriberEmail'] ?: ''), trim(arguments.individualEmailAddress)) eq 0>
+						<cfset local.individualToken = local.oneSubscriber['SubscriberToken']>
+						<cfbreak>
+					</cfif>
+				</cfloop>
 				<!--- Get the subscriber detail  --->
 				<!--- Render the email --->
 				<cfinvoke component="#RendererObj#" method="renderPostEmailToSubscribers" returnvariable="emailBody">
 					<cfinvokeargument name="postId" value="#arguments.postId#">
 					<cfinvokeargument name="email" value="#arguments.individualEmailAddress#">
-					<cfinvokeargument name="token" value="#getSubscribers[1]['SubscriberToken']#">
+					<!--- That subscriber's own token (2026-11-19): it was the first subscriber's, so the unsubscribe link in the email was theirs. --->
+					<cfinvokeargument name="token" value="#local.individualToken#">
 				</cfinvoke>
 
 				<!--- Email it --->
@@ -3994,25 +4183,56 @@
 					subject="#blogTitle# / #getPost[1]['Title']#",
 					body=emailBody)>
 					
-			<cfelse><!---<cfif len(individualEmailAddress)>--->
-				<!--- Loop through the subscribers --->
-				<cfloop from="1" to="#arrayLen(getSubscribers)#" index="i">
-
-					<!--- Email the subscriber --->
-					<!--- Render the email --->
+			<cfelseif not isProductionSite()>
+				<!--- A development site (Is Production unchecked, 2026-11-18) may have a copy of the live blog's subscribers, so the
+				post goes only to the blog's own email address, marked as a test. --->
+				<cfif isValid("email", application.BlogDbObj.getBlogEmail() ?: "")>
 					<cfinvoke component="#RendererObj#" method="renderPostEmailToSubscribers" returnvariable="emailBody">
 						<cfinvokeargument name="postId" value="#arguments.postId#">
-						<cfinvokeargument name="email" value="#getSubscribers[i]['SubscriberEmail']#">
-						<cfinvokeargument name="token" value="#getSubscribers[1]['SubscriberToken']#">
+						<cfinvokeargument name="email" value="#application.BlogDbObj.getBlogEmail()#">
+						<cfinvokeargument name="token" value="">
 					</cfinvoke>
-
-					<!--- Email it --->
 					<cfset utils.mail(
-						to=getSubscribers[i]['SubscriberEmail'],
-						subject="#blogTitle# / #getPost[1]['Title']#",
+						to=application.BlogDbObj.getBlogEmail(),
+						subject="[Development site, not sent to subscribers] #blogTitle# / #getPost[1]['Title']#",
 						body=emailBody)>
+				</cfif>
+				<cfset response[ "developmentSite" ] = true />
+				<cfset getSubscribers = []>
+			<cfelse><!---<cfif len(individualEmailAddress)>--->
+				<!--- Each subscriber on their own (2026-12-02): one address cfmail couldn't take stopped the whole send, so everyone after it
+				got nothing and the post was never marked as mailed. An address that isn't one is skipped; a failure is already in the
+				Email Log (utils.mail), and the rest still get the post. --->
+				<cfset local.sentCount = 0>
+				<cfset local.failedCount = 0>
+				<cfloop from="1" to="#arrayLen(getSubscribers)#" index="i">
+					<cfset local.subscriberEmail = trim(getSubscribers[i]['SubscriberEmail'] ?: '')>
+					<cfif not isValid("email", local.subscriberEmail)>
+						<cfset local.failedCount++>
+						<cfcontinue>
+					</cfif>
+					<cftry>
+						<!--- Render the email --->
+						<cfinvoke component="#RendererObj#" method="renderPostEmailToSubscribers" returnvariable="emailBody">
+							<cfinvokeargument name="postId" value="#arguments.postId#">
+							<cfinvokeargument name="email" value="#local.subscriberEmail#">
+							<!--- Each subscriber's own token (2026-11-19): it was the first subscriber's for everyone, so every unsubscribe link in the email unsubscribed that one person. --->
+							<cfinvokeargument name="token" value="#getSubscribers[i]['SubscriberToken']#">
+						</cfinvoke>
 
+						<!--- Email it --->
+						<cfset utils.mail(
+							to=local.subscriberEmail,
+							subject="#blogTitle# / #getPost[1]['Title']#",
+							body=emailBody)>
+						<cfset local.sentCount++>
+						<cfcatch type="any">
+							<cfset local.failedCount++>
+						</cfcatch>
+					</cftry>
 				</cfloop><!---<cfloop from="1" to="#arrayLen(subscribers)#" index="i">--->
+				<cfset response[ "sentCount" ] = local.sentCount />
+				<cfset response[ "failedCount" ] = local.failedCount />
 			</cfif><!---<cfif len(individualEmailAddress)>--->
 
 			<!--- Indicate that the post was mailed. --->
@@ -4023,6 +4243,10 @@
 			</cfquery>
 				
 			<cfset response[ "sentEmail" ] = true />
+			<!--- Admin notifications (2026-11-16, owner): the post went out to the subscribers (not a copy to one address). --->
+			<cfif not len(arguments.individualEmailAddress) and isProductionSite()>
+				<cfset adminActivity({ "kind": "postEmail", "postTitle": getPost[1]["Title"], "count": structKeyExists(local, "sentCount") ? local.sentCount : arrayLen(getSubscribers) }, true)>
+			</cfif>
 				
 		</cfif><!---<cfif arguments.byPassErrors or not error>--->
 				
@@ -4612,7 +4836,7 @@
 	<cffunction name="getThemeList" access="public" returntype="string" output="false" 
 			hint="Returns a list of themes. Used to validate if the theme is unique when creating a new theme.">
 		
-		<cfparam name="themeList" default="">
+		<cfparam name="local.themeList" default="">
 		<cfset var Data = []> 
 			
 		<cfquery name="Data" dbtype="hql">
@@ -4999,7 +5223,8 @@
 			</cfdefaultcase>
 		</cfswitch>
 		<!--- Return the setting that was requested --->
-		<cfreturn evaluate("#arguments.setting#")>
+		<!--- The setting is one of the variables set above (unscoped: the local scope on BoxLang, variables on Adobe ColdFusion and Lucee). No evaluate() (2026-11-01). --->
+		<cfreturn structKeyExists(local, arguments.setting) ? local[arguments.setting] : variables[arguments.setting]>
 	</cffunction>
 
 	<!--- 2026-10-01: complementary/rotated-hue color helpers, for seeding the fallback CSS gradients
@@ -5664,8 +5889,16 @@
 			<cfset FontDbObj = entityLoadByPK("Font", arguments.fontId)>
 			<cfif isDefined("FontDbObj")>
 				<!--- Set the values --->
-				<cfset FontDbObj.setFont(arguments.font)>
-				<cfset FontDbObj.setFileName(arguments.fileName)>
+				<!--- Only what was sent (2026-12-02): the Fonts grid doesn't send the name, and saving a row there emptied it. --->
+				<cfif arguments.font neq ''>
+					<cfset FontDbObj.setFont(arguments.font)>
+				</cfif>
+				<cfif arguments.fileName neq ''>
+					<cfset FontDbObj.setFileName(arguments.fileName)>
+				</cfif>
+				<cfif arguments.webSafeFont neq ''>
+					<cfset FontDbObj.setWebSafeFont(arguments.webSafeFont)>
+				</cfif>
 				<cfif fontAlias neq ''>
 					<cfset FontDbObj.setFontAlias(fontAlias)>
 				</cfif>
@@ -6904,11 +7137,17 @@
 
 	<cffunction name="getHomepageSettings" access="public" returnType="struct" output="false"
 			hint="For Configure Homepage: the current additive section toggles/lists, plus a plain-language description of what's live right now.">
+		<!--- A blog from before 4.8 has nothing saved here until Configure Homepage is used (2026-12-02): that is the latest posts, as on a new blog. --->
 		<cfset var showPages = application.BlogOptionDbObj.getHomepageShowPages()>
+		<cfif isNull(showPages)><cfset showPages = false></cfif>
 		<cfset var pageIdList = application.BlogOptionDbObj.getHomepagePageIdList()>
+		<cfif isNull(pageIdList)><cfset pageIdList = ""></cfif>
 		<cfset var showCollections = application.BlogOptionDbObj.getHomepageShowCollections()>
+		<cfif isNull(showCollections)><cfset showCollections = false></cfif>
 		<cfset var collectionIdList = application.BlogOptionDbObj.getHomepageCollectionIdList()>
+		<cfif isNull(collectionIdList)><cfset collectionIdList = ""></cfif>
 		<cfset var showBlogPosts = application.BlogOptionDbObj.getHomepageShowBlogPosts()>
+		<cfif isNull(showBlogPosts)><cfset showBlogPosts = true></cfif>
 		<cfset var post = "">
 		<cfset var pc = "">
 		<cfset var previewAbout = []>
@@ -7013,7 +7252,12 @@
 			</cfif>
 			<cfset summary = arrayToList(summaryParts, ", then ")>
 		</cfif>
-		<cfreturn { "onFrontPage": "no", "message": "Your " & noun & " is live, but it isn't on your homepage, which shows " & summary & ". Do you want to change what your homepage shows?" }>
+		<!--- Say what Yes does (2026-11-11, owner 11-08: Yes opened Configure Homepage and nothing said where the page goes). "open" is what
+		Configure Homepage starts with: the page picked under Featured Pages, or Blog Posts checked. --->
+		<cfif post.getIsPage()>
+			<cfreturn { "onFrontPage": "no", "open": arguments.postId, "message": "Your page is live, but it isn't on your homepage, which shows " & summary & ". Yes opens Configure Homepage with your page picked under Featured Pages; click Save there to add it. Add it to your homepage?" }>
+		</cfif>
+		<cfreturn { "onFrontPage": "no", "open": "blogPosts", "message": "Your post is live, but it isn't on your homepage, which shows " & summary & ". Yes opens Configure Homepage with Blog Posts checked; click Save there to show your latest posts. Show them on your homepage?" }>
 	</cffunction>
 
 	<cffunction name="saveHomepageSettings" access="public" returnType="boolean" output="false"
@@ -7122,7 +7366,7 @@
 		</cfquery>
 		
 		<cfif arguments.listType eq 'categoryIdList'>
-			<cfparam name="categoryIdList" default="">
+			<cfparam name="local.categoryIdList" default="">
 			<cfif arrayLen(Data)>
 				<!--- Loop through the array and get the roles --->
 				<cfloop from="1" to="#arrayLen(Data)#" index="i">
@@ -7137,7 +7381,7 @@
 			<cfreturn categoryIdList>
 				
 		<cfelseif listType eq 'categoryList'>
-			<cfparam name="categoryList" default="">
+			<cfparam name="local.categoryList" default="">
 			<cfif arrayLen(Data)>
 				<!--- Loop through the array and get the roles --->
 				<cfloop from="1" to="#arrayLen(Data)#" index="i">
@@ -7152,7 +7396,7 @@
 			<cfreturn categoryList>
 				
 		<cfelseif arguments.listType eq 'categoryAliasList'>
-			<cfparam name="categoryAliasList" default="">
+			<cfparam name="local.categoryAliasList" default="">
 			<cfif arrayLen(Data)>
 				<!--- Loop through the array and get the roles --->
 				<cfloop from="1" to="#arrayLen(Data)#" index="i">
@@ -7568,9 +7812,9 @@
 		<cfargument name="categoryIdList" type="string" required="true">
 			
 		<!--- Paramaterize the arguments since these are entities and can't use cfqueryparam. --->
-		<cfparam name="thisPostId" default="#arguments.postId#" type="integer" maxlength="9">
-		<cfparam name="thisCategoryIdList" default="#arguments.categoryIdList#" type="string" maxlength="35">
-		<cfparam name="thisBlogId" default="#application.BlogDbObj.getBlogId()#" type="integer" maxlength="9">
+		<cfparam name="local.thisPostId" default="#arguments.postId#" type="integer" maxlength="9">
+		<cfparam name="local.thisCategoryIdList" default="#arguments.categoryIdList#" type="string" maxlength="35">
+		<cfparam name="local.thisBlogId" default="#application.BlogDbObj.getBlogId()#" type="integer" maxlength="9">
 	
 		<!--- Debugging carriage. Set output to true when debugging. You will have json errors when debugging due to the extra white space --->
 		<cfset debug = 0>
@@ -7863,7 +8107,7 @@
 		</cfquery>
 		
 		<cfif arguments.listType eq 'tagIdList'>
-			<cfparam name="tagIdList" default="">
+			<cfparam name="local.tagIdList" default="">
 			<cfif arrayLen(Data)>
 				<!--- Loop through the array and get the roles --->
 				<cfloop from="1" to="#arrayLen(Data)#" index="i">
@@ -7878,7 +8122,7 @@
 			<cfreturn tagIdList>
 				
 		<cfelseif listType eq 'tagList'>
-			<cfparam name="tagList" default="">
+			<cfparam name="local.tagList" default="">
 			<cfif arrayLen(Data)>
 				<!--- Loop through the array and get the roles --->
 				<cfloop from="1" to="#arrayLen(Data)#" index="i">
@@ -7893,7 +8137,7 @@
 			<cfreturn tagList>
 				
 		<cfelseif arguments.listType eq 'tagAliasList'>
-			<cfparam name="tagAliasList" default="">
+			<cfparam name="local.tagAliasList" default="">
 			<cfif arrayLen(Data)>
 				<!--- Loop through the array and get the roles --->
 				<cfloop from="1" to="#arrayLen(Data)#" index="i">
@@ -8447,9 +8691,9 @@
 		<cfargument name="tagIdList" type="string" required="true">
 			
 		<!--- Paramaterize the arguments since these are entities and can't use cfqueryparam. --->
-		<cfparam name="thisPostId" default="#arguments.postId#" type="integer" maxlength="9">
-		<cfparam name="thisTagIdList" default="#arguments.tagIdList#" type="string" maxlength="35">
-		<cfparam name="thisBlogId" default="#application.BlogDbObj.getBlogId()#" type="integer" maxlength="9">
+		<cfparam name="local.thisPostId" default="#arguments.postId#" type="integer" maxlength="9">
+		<cfparam name="local.thisTagIdList" default="#arguments.tagIdList#" type="string" maxlength="35">
+		<cfparam name="local.thisBlogId" default="#application.BlogDbObj.getBlogId()#" type="integer" maxlength="9">
 	
 		<!---Debugging carriage--->
 		<cfset debug = 0>
@@ -9176,6 +9420,9 @@
 
 				<!--- Return the commentId --->
 				<cfset returnValue = CommentDbObj.getCommentId()>
+				<!--- Admin notifications (2026-11-16, owner): a new comment, or someone following a post's comments. --->
+				<cfset adminActivity({ "kind": arguments.subscribeOnly ? "follow" : "comment", "postTitle": PostRefDbObj.getTitle(),
+					"name": left(trim(arguments.name), 80), "email": arguments.subscribeOnly ? left(trim(arguments.email), 120) : "", "approved": approved eq 1 })>
 
 			<cfelse>
 				<!---Return the existing commentId --->
@@ -9226,6 +9473,52 @@
 		</cftry>
 	</cffunction>
 				
+	<cffunction name="tellMembersAboutComment" access="public" returnType="void" output="false"
+			hint="Member notifications for a comment that is now on the page (2026-11-16, owner): the person it replies to (a reply), the members following the post (a new comment), and, when an admin just approved it, the person who wrote it. Each member once, never about their own comment. Members.cfc tellMember checks they are a member. Never stops the caller.">
+		<cfargument name="commentId" type="numeric" required="true">
+		<cfargument name="justApproved" type="boolean" required="false" default="false" hint="An admin just approved it: its writer is told.">
+		<cfset var c = "">
+		<cfset var told = {}>
+		<cfset var writerEmail = "">
+		<cfset var writerName = "">
+		<cfset var postTitle = "">
+		<cfset var parent = "">
+		<cfset var email = "">
+		<cfset var subscribers = []>
+		<cfset var i = 0>
+		<cftry>
+			<cfif not structKeyExists(application, "members") or not application.members.isEnabled()><cfreturn></cfif>
+			<cfset c = entityLoadByPK("Comment", arguments.commentId)>
+			<cfif isNull(c) or not (c.getApproved() eq true)><cfreturn></cfif>
+			<cfset writerEmail = isNull(c.getCommenterRef()) ? "" : lCase(trim(c.getCommenterRef().getEmail() ?: ""))>
+			<cfset writerName = isNull(c.getCommenterRef()) ? "" : left(trim(c.getCommenterRef().getFullName() ?: ""), 80)>
+			<cfset postTitle = c.getPostRef().getTitle()>
+			<cfif len(writerEmail)><cfset told[writerEmail] = true></cfif>
+			<cfif arguments.justApproved and len(writerEmail)>
+				<cfset application.members.tellMember(writerEmail, { "kind": "approved", "postTitle": postTitle })>
+			</cfif>
+			<cfif not isNull(c.getParentCommentRef()) and val(c.getParentCommentRef()) gt 0>
+				<cfset parent = entityLoadByPK("Comment", val(c.getParentCommentRef()))>
+				<cfif not isNull(parent) and not isNull(parent.getCommenterRef())>
+					<cfset email = lCase(trim(parent.getCommenterRef().getEmail() ?: ""))>
+					<cfif len(email) and not structKeyExists(told, email)>
+						<cfset told[email] = true>
+						<cfset application.members.tellMember(email, { "kind": "reply", "name": writerName, "postTitle": postTitle })>
+					</cfif>
+				</cfif>
+			</cfif>
+			<cfset subscribers = getSubscriber(postId = c.getPostRef().getPostId(), verifiedOnly = true)>
+			<cfloop from="1" to="#arrayLen(subscribers)#" index="i">
+				<cfset email = lCase(trim(subscribers[i]["SubscriberEmail"] ?: ""))>
+				<cfif len(email) and not structKeyExists(told, email)>
+					<cfset told[email] = true>
+					<cfset application.members.tellMember(email, { "kind": "newComment", "name": writerName, "postTitle": postTitle })>
+				</cfif>
+			</cfloop>
+			<cfcatch type="any"></cfcatch>
+		</cftry>
+	</cffunction>
+
 	<cffunction name="getProperties" access="public" returnType="struct" output="false">
 		<cfreturn duplicate(instance)>
 	</cffunction>
@@ -9270,7 +9563,7 @@
 	<cffunction name="getSubscriberEmailList" access="public" returnType="string" output="false"
 			hint="Returns a list of all people subscribed to the blog.">
 		
-		<cfparam name="subscriberEmailList" default="" type="string">
+		<cfparam name="local.subscriberEmailList" default="" type="string">
 			
 		<!--- Get the data.--->
 		<cfinvoke method="getSubscriber" returnVariable="Data">
@@ -9372,6 +9665,12 @@
 			
 		<cfset var token = createUUID()>
 		<cfset var Data = "">
+
+		<!--- Only a real email address is saved (2026-12-02). An empty token means nothing was added. --->
+		<cfset arguments.email = trim(arguments.email)>
+		<cfif not isValid("email", arguments.email)>
+			<cfreturn "">
+		</cfif>
 			
 		<!--- Load the post object if the user is only subscribing to a post. --->
 		<cfif len(arguments.postId)>
@@ -9405,6 +9704,8 @@
 			<cftransaction>
 				<!--- Load the entity --->
 				<cfset SubscriberDbObj = entityLoadByPK("Subscriber", isSubscribedToAll[1]["SubscriberId"])>
+				<!--- Their own token (2026-12-02): a new one was returned but never saved, so the confirm link in a second email didn't work. --->
+				<cfif len(SubscriberDbObj.getSubscriberToken() ?: "")><cfset token = SubscriberDbObj.getSubscriberToken()></cfif>
 				<cfif len(arguments.anonymousUserId) and isDefined("AnonymousUserDbObj")>
 					<cfset SubscriberDbObj.setAnonymousUserRef(AnonymousUserDbObj)>							   
 				</cfif>
@@ -9433,6 +9734,8 @@
 				<cftransaction>
 					<!--- Load the entity --->
 					<cfset SubscriberDbObj = entityLoadByPK("Subscriber", isSubscribedToPost[1]["SubscriberId"])>
+					<!--- Their own token (2026-12-02): a new one was returned but never saved, so the confirm link in a second email didn't work. --->
+					<cfif len(SubscriberDbObj.getSubscriberToken() ?: "")><cfset token = SubscriberDbObj.getSubscriberToken()></cfif>
 					<cfif len(arguments.anonymousUserId) and isDefined("AnonymousUserDbObj")>
 						<cfset SubscriberDbObj.setAnonymousUserRef(AnonymousUserDbObj)>							   
 					</cfif>
@@ -9474,6 +9777,9 @@
 				<!--- And save it. --->
 				<cfset EntitySave(SubscriberDbObj)>
 			</cftransaction>
+			<!--- Admin notifications (2026-11-16, owner): a new subscriber, to the blog or to one post. --->
+			<cfset adminActivity({ "kind": "subscriber", "email": left(trim(arguments.email), 120),
+				"postTitle": len(arguments.postId) and isDefined("PostDbObj") ? PostDbObj.getTitle() : "" })>
 
 		</cfif><!---<cfif arrayLen(isSubscribedToAll)>--->
 
@@ -9521,7 +9827,7 @@
 			hint="Confirms a user's subscription to the blog. This should also confirm any post subscriptions.">
 		<cfargument name="token" type="uuid" required="true">
 			
-		<cfparam name="subscribed" default="false" type="boolean">
+		<cfparam name="local.subscribed" default="false" type="boolean">
 
 		<cfif isValid("UUID", arguments.token)> 
 			<!--- Get the email address from the token --->
@@ -9568,7 +9874,7 @@
 		<cfargument name="email" type="string" required="true">
 		<cfargument name="token" type="uuid" required="false">
 
-		<cfif not isUserInRole("admin") and not structKeyExists(arguments,"token")>
+		<cfif not application.Udf.isLoggedIn() and not structKeyExists(arguments,"token")>
 			<cfset variables.utils.throw("Unauthorized removal.")>
 		</cfif>
 			
@@ -9603,7 +9909,7 @@
 	<cffunction name="removeUnverifiedSubscribers" access="public" returnType="void" output="false" 
 			hint="Removes all subscribers who are not verified.">
 		
-		<cfif not isUserInRole("admin")>
+		<cfif not application.Udf.isLoggedIn()>
 			<cfset variables.utils.throw("Unauthorized removal.")>
 		</cfif>
 		
@@ -9654,6 +9960,8 @@
 				AND Comment.Remove = <cfqueryparam value="0" cfsqltype="cf_sql_bit">
 				<!--- Released posts only, and no spam or hidden comments (2026-10-14). --->
 				AND Post.Released = <cfqueryparam value="1" cfsqltype="cf_sql_bit">
+				<!--- Not the comments on a members-only post (2026-11-19): the pod is cached and shown to everyone. --->
+				AND (Post.ReadAccess IS NULL OR Post.ReadAccess = '')
 				AND Comment.Spam <> <cfqueryparam value="1" cfsqltype="cf_sql_bit">
 				AND Comment.Hide <> <cfqueryparam value="1" cfsqltype="cf_sql_bit">
 				<!--- Not comments waiting for approval (2026-10-22). --->
@@ -9724,25 +10032,42 @@
 			*************************************************************************************************--->
 
 			<!--- The comment will use a UserRef if the commenter is a blog user (ie an admin or other role) --->
-			<cfset UserDbObj = entityLoad("Users", { Email = trim(arguments.email) }, "true" )>
+			<!--- 2026-12-07: by list, not as one record. entityLoad(..., true) stops with "query did not return a unique result: 2" when two
+			records share the email (Ben Nadel has two Commenter records), so the comment could not be approved. The first (oldest) is used.
+			The variables are cleared first: this component is shared, and a value left from an earlier save must not be reused. --->
+			<cfset structDelete(variables, "UserDbObj")>
+			<cfset structDelete(variables, "CommenterDbObj")>
+			<cfset local.matchingUsers = entityLoad("Users", { Email = trim(arguments.email) }, "UserId asc")>
+			<cfif arrayLen(local.matchingUsers)>
+				<cfset UserDbObj = local.matchingUsers[1]>
+			</cfif>
 			<!--- The person making the comment is a generic commenter.  --->
 			<cfif not isDefined("UserDbObj")>
 				<!--- See if the commenter already exists. --->
-				<cfset CommenterDbObj = entityLoad("Commenter", { Email = trim(arguments.email) }, "true" )>
+				<!--- The commenter this comment already has, when its email is the one in the form; otherwise the oldest with that email (2026-12-07). --->
+				<cfset local.matchingCommenters = entityLoad("Commenter", { Email = trim(arguments.email) }, "CommenterId asc")>
+				<cfif len(arguments.commentId) and arrayLen(local.matchingCommenters) gt 1>
+					<cfset local.currentComment = entityLoadByPK("Comment", val(arguments.commentId))>
+					<cfif not isNull(local.currentComment) and not isNull(local.currentComment.getCommenterRef())>
+						<cfloop array="#local.matchingCommenters#" index="local.thisCommenter">
+							<cfif local.thisCommenter.getCommenterId() eq local.currentComment.getCommenterRef().getCommenterId()>
+								<cfset CommenterDbObj = local.thisCommenter>
+								<cfbreak>
+							</cfif>
+						</cfloop>
+					</cfif>
+				</cfif>
+				<cfif not isDefined("CommenterDbObj") and arrayLen(local.matchingCommenters)>
+					<cfset CommenterDbObj = local.matchingCommenters[1]>
+				</cfif>
 				<!--- If commenter does not exist, create a new commenter entity. --->
 				<cfif not isDefined("CommenterDbObj")>
 					<cfset CommenterDbObj =  entityNew("Commenter")>
 				</cfif>
 					
-				<!--- Get the user information stored in the visitor log information if possible. This should include the users IP and the client user agent string --->
-				<cfset getAnonymousUser = application.blog.getAnonymousUser(ipAddress=application.blog.getIpAddress(),httpUserAgent=CGI.Http_User_Agent)>
-				<!--- Load the db object --->
-				<cfset AnonymousUserDbObj = entityLoadByPK("AnonymousUser", getAnonymousUser[1]["AnonymousUserId"])>
-					
-				<!--- Use the set methods in the object to insert or update the record. --->
-				<cfif isDefined("AnonymousUserDbObj")>
-					<cfset CommenterDbObj.setAnonymousUserRef(AnonymousUserDbObj)>
-				</cfif>
+				<!--- 2026-11-22: this looked up a visitor record here and set it on the commenter with setAnonymousUserRef. The Commenter
+				entity has no such property, and the record it found was the admin's own (this request), not the commenter's, so saving a
+				visitor's comment in the comment window always stopped with an error. The commenter's IP address and browser are saved below. --->
 				<cfset CommenterDbObj.setFullName(arguments.name)>
 				<cfset CommenterDbObj.setEmail(arguments.email)>
 				<cfset CommenterDbObj.setWebsite(arguments.website)>
@@ -9778,6 +10103,8 @@
 			</cfif>
 			<cfset CommentDbObj.setSubscribe(arguments.subscribe)>
 			<cfset CommentDbObj.setModerated(arguments.moderated)>
+			<!--- Whether it was approved before this save (2026-11-22), so the post's subscribers are only emailed when it is just approved. --->
+			<cfset local.wasApproved = not isNull(CommentDbObj.getApproved()) and isBoolean(CommentDbObj.getApproved()) and CommentDbObj.getApproved()>
 			<cfset CommentDbObj.setApproved(arguments.approved)>
 			<cfset CommentDbObj.setSpam(arguments.spam)>		
 			<cfset CommentDbObj.setRemove(arguments.remove)>
@@ -9787,8 +10114,10 @@
 			<cfset CommentDbObj.setPromote(0)>
 			<cfset CommentDbObj.setDate(blogNow())>
 
-			<!--- Save the commenter --->
-			<cfset EntitySave(CommenterDbObj)>
+			<!--- Save the commenter (not there when the comment belongs to a blog user, 2026-12-07) --->
+			<cfif isDefined("CommenterDbObj")>
+				<cfset EntitySave(CommenterDbObj)>
+			</cfif>
 			<!--- Save the comment. --->
 			<cfset EntitySave(CommentDbObj)>
 			<!--- The post's cached comment list (2026-10-29): an approved or edited comment was counted but not listed until the cache was cleared. --->
@@ -9798,37 +10127,25 @@
 			Email the post subscribers
 			*************************************************************************************************--->
 				
-			<!--- Email the post subscribers if the comment was approved --->
-			<cfif arguments.approved>
-
-				<!--- Get the commentId from the entity --->
-				<cfset commentId = CommentDbObj.getCommentId()>
-				<!--- Get the comment. The comment table will have the postId --->
-				<cfset getComment = application.blog.getComment(commentId=commentId)>
-				<!--- Get all post subscribers --->
-				<cfset getPostSubscribers = application.blog.getSubscribers(postId=getComment[1]["PostId"], verifiedOnly=true)>
-
-				<!--- Loop through the post subscribers --->
-				<cfloop from="1" to="#arrayLen(getPostSubscribers)#" index="i">
-
-					<!--- Set the recipient --->
-					<!--- 2026-10-14: [i], not [1] - it sent every email to the first subscriber and none to the others. --->
-					<cfset emailTo = getPostSubscribers[i]["SubscriberEmail"]>
-
-					<!--- Render the email --->
-					<cfinvoke component="#RendererObj#" method="renderCommentEmailToPostSubscribers" returnvariable="postSubscriberEmail">
-						<cfinvokeargument name="commentId" value="#commentId#">
-						<cfinvokeargument name="emailTo" value="#emailTo#">
-					</cfinvoke>
-
-					<!--- Email the rendered content to the post subscribers --->
-					<cfset UtilsObj.mail(
-						to=#emailTo#,
-						subject="Message sent via #application.BlogDbObj.getBlogTitle()#",
-						body=postSubscriberEmail)>
-
-				</cfloop>
-
+			<!--- Email the post subscribers when the comment was just approved (2026-11-22: not on every save of an approved comment, as the
+			comment grid's approve does; getSubscriber - this called getSubscribers, which doesn't exist; local values; a failed email doesn't undo the save). --->
+			<cfif arguments.approved and not local.wasApproved>
+				<cftry>
+					<cfset local.savedCommentId = CommentDbObj.getCommentId()>
+					<cfset local.savedComment = application.blog.getComment(commentId=local.savedCommentId)>
+					<cfset local.getPostSubscribers = application.blog.getSubscriber(postId=local.savedComment[1]["PostId"], verifiedOnly=true)>
+					<cfloop from="1" to="#arrayLen(local.getPostSubscribers)#" index="local.i">
+						<cfset local.emailTo = local.getPostSubscribers[local.i]["SubscriberEmail"]>
+						<cfinvoke component="#RendererObj#" method="renderCommentEmailToPostSubscribers" returnvariable="local.postSubscriberEmail">
+							<cfinvokeargument name="commentId" value="#local.savedCommentId#">
+							<cfinvokeargument name="emailTo" value="#local.emailTo#">
+						</cfinvoke>
+						<cfset UtilsObj.mail(to=local.emailTo, subject="Message sent via #application.BlogDbObj.getBlogTitle()#", body=local.postSubscriberEmail)>
+					</cfloop>
+				<cfcatch type="any">
+					<cflog file="galaxieBlogErrors" type="error" text="saveComment: the email to the post's subscribers for comment #arguments.commentId# was not sent: #cfcatch.message#">
+				</cfcatch>
+				</cftry>
 			</cfif><!---<cfif arguments.approved>--->
 				
 			<!--- **********************************************************************************************
@@ -9855,7 +10172,7 @@
 		
 		<!--- Refresh the galaxie cache --->
 		<cfif arguments.approved>
-			<cfset flushGalaxieCache(type='comment', postId='#getComment[1]["PostId"]#')>
+			<cfset flushGalaxieCache(type='comment', postId=CommentDbObj.getPostRef().getPostId())>
 		</cfif>
 
 		<cfreturn serializeJson(arguments.commentId)>
@@ -9893,7 +10210,7 @@
 			hint="Gets the current reactions (like or dislike)">
 		<cfargument name="postId" type="numeric" required="false" default="">
 			
-		<cfparam name="likes" type="numeric" default="0">
+		<cfparam name="local.likes" type="numeric" default="0">
 			
 		<!--- This is a bit redundant, but validate that the postId is numeric. Using cfqueryparams with primary keys causes an error when using ORM --->
 		<cfif not isNumeric(arguments.postId)>
@@ -9924,7 +10241,7 @@
 			hint="Gets the current reactions (like or dislike)">
 		<cfargument name="postId" type="numeric" required="false" default="">
 			
-		<cfparam name="dislikes" type="numeric" default="0">
+		<cfparam name="local.dislikes" type="numeric" default="0">
 			
 		<!--- This is a bit redundant, but validate that the postId is numeric. Using cfqueryparams with primary keys causes an error when using ORM --->
 		<cfif not isNumeric(arguments.postId)>
@@ -10064,7 +10381,7 @@
 		<cfargument name="anonymousUserId" type="numeric" required="true">
 		<cfargument name="selectedId" type="string" required="true">
 			
-		<cfparam name="returnValue" default="0">
+		<cfparam name="local.returnValue" default="0">
  			
 		<!--- Load the post and anonymous user objects --->
 		<cfset PostDbObj = entityLoad("Post", trim(arguments.postId), "true" )>
@@ -10386,7 +10703,7 @@
 		</cfquery>
 		
 		<cfif arguments.listType eq 'postIdList'>
-			<cfparam name="postIdList" default="">
+			<cfparam name="local.postIdList" default="">
 			<cfif arrayLen(Data)>
 				<!--- Loop through the array --->
 				<cfloop from="1" to="#arrayLen(Data)#" index="i">
@@ -10401,7 +10718,7 @@
 			<cfreturn postIdList>
 				
 		<cfelseif listType eq 'postTitleList'>
-			<cfparam name="postTitleList" default="">
+			<cfparam name="local.postTitleList" default="">
 			<cfif arrayLen(Data)>
 				<!--- Loop through the array --->
 				<cfloop from="1" to="#arrayLen(Data)#" index="i">
@@ -10416,7 +10733,7 @@
 			<cfreturn postTitleList>
 				
 		<cfelseif arguments.listType eq 'postAliasList'>
-			<cfparam name="postAliasList" default="">
+			<cfparam name="local.postAliasList" default="">
 			<cfif arrayLen(Data)>
 				<!--- Loop through the array --->
 				<cfloop from="1" to="#arrayLen(Data)#" index="i">
@@ -10884,9 +11201,11 @@
 				MimeType.MimeType as MimeType,
 				Post.AllowComment as AllowComment,
 				Post.NumViews as NumViews,
-				Post.NumViews/(month(current_date())-month(DatePosted)+12*(year(current_date())-year(DatePosted))+1) as ViewsPerDay, 
+				Post.NumViews/(CASE WHEN (month(current_date())-month(DatePosted)+12*(year(current_date())-year(DatePosted))+1) < 1 THEN 1 ELSE (month(current_date())-month(DatePosted)+12*(year(current_date())-year(DatePosted))+1) END) as ViewsPerDay, 
 				Post.Mailed as Mailed,
 				Post.Released as Released,
+				<!--- Who can read it (2026-11-20): the lock in the Blog Posts and Pages grids. --->
+				COALESCE(Post.ReadAccess, '') as ReadAccess,
 				Post.BlogSortDate as BlogSortDate,
 				Post.DatePosted as DatePosted, 
 				Post.Date as Date)
@@ -10946,8 +11265,8 @@
 			hint="Creates a structure of any more blocks found in the post content">
 		<cfargument name="postContent" type="string" required="yes">
 			
-		<cfparam name="error" default="">
-		<cfparam name="moreBody" default="">
+		<cfparam name="local.error" default="">
+		<cfparam name="local.moreBody" default="">
 			
 		<cfset moreStr = "<more/>">
 		<cfset moreStart = findNoCase(moreStr,arguments.postContent)>
@@ -11219,9 +11538,10 @@
 				Post.AllowComment as AllowComment,
 				Post.Promote as Promote,
 				Post.NumViews as NumViews,
-				Post.NumViews/(month(current_date())-month(DatePosted)+12*(year(current_date())-year(DatePosted))+1) as ViewsPerDay, 
+				Post.NumViews/(CASE WHEN (month(current_date())-month(DatePosted)+12*(year(current_date())-year(DatePosted))+1) < 1 THEN 1 ELSE (month(current_date())-month(DatePosted)+12*(year(current_date())-year(DatePosted))+1) END) as ViewsPerDay, 
 				Post.Mailed as Mailed,
 				Post.Released as Released,
+				COALESCE(Post.ReadAccess, '') as ReadAccess,
 				Post.BlogSortDate as BlogSortDate,
 				Post.DatePosted as DatePosted, 
 				Post.Date as Date
@@ -11502,6 +11822,8 @@
 					<cfset PostStruct["ViewsPerDay"] = Data[i]["ViewsPerDay"]>
 					<cfset PostStruct["Mailed"] = Data[i]["Mailed"]>
 					<cfset PostStruct["Released"] = Data[i]["Released"]>
+					<!--- Who can read it (2026-11-19, members-only step 1): empty = everyone. --->
+					<cfset PostStruct["ReadAccess"] = Data[i]["ReadAccess"]>
 					<!--- Note: we are now getting the proper time when we are inserting the records instead of manipulating the data after it is in the database. --->
 					<cfset PostStruct["BlogSortDate"] = Data[i]["BlogSortDate"]>
 					<cfset PostStruct["DatePosted"] = Data[i]["DatePosted"]>
@@ -11675,10 +11997,15 @@
 				<cfif not structKeyExists(arguments.params, "don'tlogsearch")>
 					<cfset logSearch(arguments.params.searchTerms)>
 				</cfif>
+				<!--- A members-only post (2026-11-19) is found by the words of its text only by someone who can read it; anyone else finds it by its title. --->
+				<cfset local.searchAccess = structKeyExists(application, "members") ? application.members.searchAccess() : { all: false, members: false, groupIds: "" }>
 				AND (
 						Post.Title LIKE <cfqueryparam value="%#arguments.params.searchTerms#%" cfsqltype="cf_sql_varchar">
-						OR Post.Body LIKE <cfqueryparam value="%#arguments.params.searchTerms#%" cfsqltype="cf_sql_varchar">
-						OR Post.MoreBody LIKE <cfqueryparam value="%#arguments.params.searchTerms#%" cfsqltype="cf_sql_varchar">
+						OR (
+							<cfif not local.searchAccess.all>(Post.ReadAccess IS NULL OR Post.ReadAccess = ''<cfif local.searchAccess.members> OR Post.ReadAccess = 'members'<cfloop list="#local.searchAccess.groupIds#" index="local.searchGroupId"> OR Post.ReadAccess LIKE '%,#int(local.searchGroupId)#,%'</cfloop></cfif>) AND </cfif>
+							(Post.Body LIKE <cfqueryparam value="%#arguments.params.searchTerms#%" cfsqltype="cf_sql_varchar">
+							OR Post.MoreBody LIKE <cfqueryparam value="%#arguments.params.searchTerms#%" cfsqltype="cf_sql_varchar">)
+						)
 					)
 			</cfif>
 			<cfif structKeyExists(arguments.params,"byEntry")>
@@ -11821,7 +12148,7 @@
 				<cfset PostDbObj.setUserRef(UserDbObj)>
 				<cfset PostDbObj.setIsBlogPost(isBlogPost)>
 				<cfset PostDbObj.setIsPage(isPage)>
-				<cfset PostDbObj.setPostAlias(postAlias)>
+				<cfset PostDbObj.setPostAlias(fitAlias(postAlias))>
 				<cfset PostDbObj.setTitle(arguments.title)>
 				<cfset PostDbObj.setDescription(arguments.description)>
 				<!--- The blog sort date here is the same as the date posted --->
@@ -11861,6 +12188,7 @@
 		<cfargument name="released" type="boolean" required="false" default="true">
 		<cfargument name="promote" type="boolean" required="false" default="false">
 		<cfargument name="displayOnRss" type="boolean" required="false" default="true">
+		<cfargument name="readAccess" type="string" required="false" default="(unchanged)" hint="Who can read it (2026-11-19): empty = everyone, members = signed-in members. Left out, the post keeps what it has, so other callers never open or close a post by accident.">
 		<cfargument name="remove" type="boolean" required="false" default="false">
 		<cfargument name="redirectUrl" type="string" required="false" default="">
 		<cfargument name="redirectType" type="string" required="false" default="">
@@ -11877,6 +12205,8 @@
 			
 		<!--- We need to inspect this post to determine if it had been released ( getPostByPostId(postId, showPendingPosts, showRemovedPosts) ). --->
 		<cfset getPost = application.blog.getPostByPostId(arguments.postId,true,true)>
+		<!--- IndexNow (2026-11-11): whether it was live, and where, before this save. --->
+		<cfset var indexNowState = indexNowBefore(arguments.postId)>
 		<!---<cfdump var="#getPost#" label="getPost"><br/>--->
 			
 		<!--- Determine post type. This will be either blogPost or page --->
@@ -11965,7 +12295,7 @@
 			</cfif>
 			<cfset PostDbObj.setUserRef(UserDbObj)>
 			<cfset PostDbObj.setThemeRef(arguments.themeId)>
-			<cfset PostDbObj.setPostAlias(postAlias)>
+			<cfset PostDbObj.setPostAlias(fitAlias(postAlias))>
 			<!--- Apostrophe's can't be in the title --->
 			<cfset PostDbObj.setTitle(replaceNoCase(arguments.title,"'","","all"))>
 			<cfset PostDbObj.setDescription(arguments.description)>
@@ -11978,6 +12308,9 @@
 			<cfset PostDbObj.setAllowComment(arguments.allowcomment)>
 			<cfset PostDbObj.setPromote(arguments.promote)>
 			<cfset PostDbObj.setDisplayOnRss(arguments.displayOnRss)>
+			<cfif arguments.readAccess neq "(unchanged)">
+				<cfset PostDbObj.setReadAccess(arguments.readAccess)>
+			</cfif>
 			<cfset PostDbObj.setRemove(arguments.remove)>
 			<cfset PostDbObj.setRedirectUrl(arguments.redirectUrl)>
 			<cfif len(arguments.redirectUrl) and len(arguments.redirectType)>
@@ -12101,6 +12434,8 @@
 		
 		<!--- Clear the cached html of this post (and the pods, cards and feeds that list it) whenever the post is saved. This must also be done when the post is not released: if the post was unreleased or edited, the html that was cached earlier would otherwise keep being shown. --->
 		<cfset flushGalaxieCache(type='post', postId="#arguments.postId#", relatedPostIdList="#previousRelatedPostIdList#")>
+		<!--- Tell the search engines when it's live now, or was live before (2026-11-11). --->
+		<cfset indexNowAfter(arguments.postId, indexNowState)>
 						
 		<cfreturn PostDbObj.getPostId()>
 
@@ -12139,6 +12474,8 @@
 				
 		<!--- Refresh the Galaxie Cache objects --->
 		<cfset flushGalaxieCache(type='post', postId='#arguments.postId#')>
+		<!--- It's live now: tell the search engines (2026-11-11). --->
+		<cfset indexNowAfter(arguments.postId)>
 						
 		<cfreturn PostDbObj.getPostId()>
 
@@ -12163,10 +12500,14 @@
 			<cfreturn response>
 		</cfif>
 
+		<!--- A live post that's scheduled again comes down until then (IndexNow, 2026-11-11). --->
+		<cfset var indexNowState = indexNowBefore(arguments.postId)>
 		<cftransaction>
 			<cfset PostDbObj = entityLoad("Post", { postId = arguments.postId }, "true" )>
 			<cfset PostDbObj.setReleased(false)>
 			<cfset PostDbObj.setDatePosted(arguments.releaseDateTime)>
+			<!--- The sort date follows (2026-11-20, owner): scheduled posts line up in the order they go out. --->
+			<cfset PostDbObj.setBlogSortDate(arguments.releaseDateTime)>
 			<cfset EntitySave(PostDbObj)>
 		</cftransaction>
 
@@ -12188,6 +12529,7 @@
 			interval="once">
 
 		<cfset flushGalaxieCache(type='post', postId="#arguments.postId#")>
+		<cfset indexNowAfter(arguments.postId, indexNowState)>
 
 		<cfset response.success = true>
 		<cfreturn response>
@@ -12287,6 +12629,27 @@
 
 	</cffunction>
 			
+	<cffunction name="savePostReadAccess" access="public" returnType="numeric" output="false"
+			hint="Saves who can read a post (2026-11-20; used for a new post): empty = everyone, members, or groups:,1,4,. The caller normalizes the value. Clears the post's cached html, since a cached page could otherwise keep showing the whole post to everyone.">
+		<cfargument name="postId" type="numeric" required="true">
+		<cfargument name="readAccess" type="string" required="false" default="">
+
+		<cfif not postExists(arguments.postId)>
+			<cfset variables.utils.throw("The post, '#arguments.postId#', does not exist.")>
+		</cfif>
+
+		<cftransaction>
+			<cfset local.PostDbObj = entityLoad("Post", { postId = arguments.postId }, "true" )>
+			<cfset local.PostDbObj.setReadAccess(arguments.readAccess)>
+			<cfset local.PostDbObj.setDate(blogNow())>
+			<cfset EntitySave(local.PostDbObj)>
+		</cftransaction>
+
+		<cfset flushGalaxieCache(type='post', postId='#arguments.postId#')>
+
+		<cfreturn local.PostDbObj.getPostId()>
+	</cffunction>
+
 	<!--- **********************************************************************************************
 		Populate the Post Javascript. 
 	*************************************************************************************************--->
@@ -12326,10 +12689,12 @@
 			<cfset variables.utils.throw("The post, '#arguments.postId#', does not exist.")>
 		</cfif>
 			
+		<!--- The old address, for IndexNow (2026-11-11). --->
+		<cfset var indexNowState = indexNowBefore(arguments.postId)>
 		<cftransaction>
 			<!--- Load the entity. --->
 			<cfset PostDbObj = entityLoad("Post", { PostId = arguments.postId }, "true" )>
-			<cfset PostDbObj.setPostAlias(arguments.postAlias)>
+			<cfset PostDbObj.setPostAlias(fitAlias(arguments.postAlias))>
 			<cfset PostDbObj.setDate(blogNow())>		
 			<!--- Save the Post. --->
 			<cfset EntitySave(PostDbObj)>
@@ -12340,6 +12705,8 @@
 		<!--- The post may be a page, and the navigation menu (the header) and the footer may link to it using the alias. --->
 		<cfset flushGalaxieCacheFiles(application.baseUrl & '/cache/header', 'topMenu')>
 		<cfset flushGalaxieCacheFiles(application.baseUrl & '/cache/footer', 'footer')>
+		<!--- A live post's new address, and its old one (2026-11-11). --->
+		<cfset indexNowAfter(arguments.postId, indexNowState)>
 						
 		<cfreturn PostDbObj.getPostId()>
 
@@ -12349,8 +12716,19 @@
 			hint="Replaces the deleteEntry function">
 		<cfargument name="postId" type="numeric" required="true">
 
+		<!--- A last copy, so it can be brought back for 30 days (Deleted posts and pages, 2026-11-18, PostRevisions.cfc). --->
+		<cfset getPostRevisions().keepDeleted(arguments.postId, isDefined("session.userName") ? val(getUserIdByUserName(session.userName)) : 0)>
+
+		<!--- Everyone's autosave of it goes too (2026-11-18). --->
+		<cftry>
+			<cfset getPostAutosave().discardPost(arguments.postId)>
+			<cfcatch type="any"><cflog file="galaxieBlogErrors" type="warning" text="Post #arguments.postId# deleted, but its autosaves were not: #cfcatch.message#"></cfcatch>
+		</cftry>
+
 		<!--- Get the posts that are related to this post before the relations are deleted. The cached pages of these posts list this post, so they have to be cleared after the post is deleted. --->
 		<cfset relatedPostIdList = getRelatedPostIdList(arguments.postId)>
+		<!--- Where it was, if it was live, so the search engines can drop it (IndexNow, 2026-11-11). --->
+		<cfset var indexNowState = indexNowBefore(arguments.postId)>
 
 		<cftransaction>
 			
@@ -12470,6 +12848,7 @@
 				
 		<!--- Refresh the Galaxie Cache post objects, including the pages of the posts that were related to this post --->
 		<cfset flushGalaxieCache(type='post', postId='#arguments.postId#', relatedPostIdList='#relatedPostIdList#')>
+		<cfset indexNowAfter(arguments.postId, indexNowState, true)>
 
 	</cffunction>
 				
@@ -12521,8 +12900,8 @@
 		<cfargument name="postId" default="" required="yes">
 		
 		<!--- Error params --->
-		<cfparam name="error" default="false" type="boolean">
-		<cfparam name="errorMessage" default="" type="string">
+		<cfparam name="local.error" default="false" type="boolean">
+		<cfparam name="local.errorMessage" default="" type="string">
 			
 		<cfset debug = false>
 			
@@ -12565,6 +12944,7 @@
 			hint="Scans a post's content for anything that requires the Kendo UI Professional library rather than the much smaller Kendo Core. Used on the public-facing site when the DeferKendoCommercialOnPublicSite blog option is enabled, so a post only pulls in the larger Professional download when it actually needs it - see includes/templates/core/seoMetaTags.cfm. Keep this list of signatures up to date as more Professional-only widgets (Scheduler, Gantt, Spreadsheet, PivotGrid, TreeList, etc.) get used in posts - this is the one place that needs to change, rather than every call site.">
 		<cfargument name="body" type="string" required="false" default="" hint="The post's Body">
 		<cfargument name="moreBody" type="string" required="false" default="" hint="The post's MoreBody (content after a Read More break)">
+		<cfargument name="javaScript" type="string" required="false" default="" hint="The post's JavaScript (the scripts above the post). A Kendo demo usually puts its grid there.">
 		<!--- Local to this function. These were in the component's variables scope, which every request shares, and two visitors at the same time overwrote each other's values. --->
 		<cfset var i = "">
 		<cfset var kendoProfessionalSignatures = "">
@@ -12575,7 +12955,8 @@
 			".kendoGrid("
 		]>
 
-		<cfset postContent = arguments.body & arguments.moreBody>
+		<!--- The post's JavaScript too (2026-12-06): posts that keep their grid script there loaded Kendo Core and the grid did not show. --->
+		<cfset postContent = arguments.body & " " & arguments.moreBody & " " & arguments.javaScript>
 
 		<cfloop from="1" to="#arrayLen(kendoProfessionalSignatures)#" index="i">
 			<cfif findNoCase(kendoProfessionalSignatures[i], postContent)>
@@ -13198,7 +13579,7 @@
 			hint="Extract the media URL for a given mediaId">
 		<cfargument name="mediaId" type="numeric" required="true">
 			
-		<cfparam name="mediaUrl" default="">
+		<cfparam name="local.mediaUrl" default="">
 			
 		<cfquery name="Data" dbtype="hql">
 			SELECT new Map (
@@ -13222,7 +13603,7 @@
 			hint="Extract the mediaId by the media URL. This is used to determine if we have media in our system prior to playing it using the galaxiePlayer.cfm template. We need to make sure that we are only playing videos that we have in the media table, otherwise, bad actors can use the videoUrl to host bad stuff, like porn.">
 		<cfargument name="mediaUrl" type="string" required="true">
 			
-		<cfparam name="mediaId" default="">
+		<cfparam name="local.mediaId" default="">
 			
 		<cfquery name="Data" dbtype="hql">
 			SELECT new Map (
@@ -14128,9 +14509,9 @@
 		<!--- I put in a debugging carriage as the logic was getting obnoxious. Set output to true when debugging. --->
 		<cfset debug = 0>
 		<!--- Create a list of current posts found in the database. --->
-		<cfparam name="currentRelatedPosts" type="string" default="">
+		<cfparam name="local.currentRelatedPosts" type="string" default="">
 		<!--- Create a var to hold the records that need to be deleted. --->
-		<cfparam name="deleteRelatedPostList" type="string" default=""> 
+		<cfparam name="local.deleteRelatedPostList" type="string" default=""> 
 		
 		<!--- Load the Post entity for the given postId. We will need this later to perform inserts --->
 		<cfset PostDbObj = entityLoadByPk("Post", arguments.postId)>
@@ -14209,7 +14590,7 @@
 		<cfloop list="#arguments.relatedPosts#" index="relatedPost">
 			
 			<!--- Note: the relatedPost can't be paramaritized using a cfqueryparam here so I am setting a cfparam instead. --->
-			<cfparam name="relatedPost" type="integer" default="#relatedPost#">
+			<cfparam name="local.relatedPost" type="integer" default="#relatedPost#">
 				
 			<cfif debug>
 				listFind(currentRelatedPosts, relatedPost): <cfoutput>#listFind(currentRelatedPosts, relatedPost)#</cfoutput><br/>
@@ -14579,7 +14960,7 @@
 			
 		<!--- Get all user names for validation. We will use client side logic (and server side) to ensure that the assigned roles are unique. --->
 		<cfset currentUserNames = getUsers()>
-		<cfparam name="currentUserNameList" default="">
+		<cfparam name="local.currentUserNameList" default="">
 
 		<cfif arrayLen(currentUserNames)>
 			<!--- Loop through the array and get the user names --->
@@ -14799,7 +15180,7 @@
 			<cfif action neq 'updateProfile'>
 				<cfset UserDbObj.setChangePasswordOnLogin(false)>
 			</cfif>
-			<cfset UserDbObj.setLastLogin("")>
+			<cfset UserDbObj.setLastLogin(javaCast("null", ""))><!--- No date yet: null. BoxLang's ORM can't store "" in a date column (2026-11-01). --->
 			<cfset UserDbObj.setActive(true)>
 			<cfset UserDbObj.setDate(blogNow())>
 				
@@ -14966,7 +15347,7 @@
 		<cfset var salt = application.blog.generateSalt()>
 			
 		<cfif arguments.userName eq ''>
-			<cfset userName = getAuthUser()>
+			<cfset userName = session.userName ?: "">
 		</cfif>
 			
 		<cfquery name="Data" dbtype="hql">
@@ -15053,7 +15434,7 @@
 		
 		<!--- Get all blog roles for validation. We will use client side logic (and server side) to ensure that the assigned roles are unique. --->
 		<cfset currentBlogRoles = getBlogRoles()>
-		<cfparam name="currentBlogRolesList" default="">
+		<cfparam name="local.currentBlogRolesList" default="">
 
 		<cfif arrayLen(currentBlogRoles)>
 			<!--- Loop through the array and get the user names --->
@@ -15348,6 +15729,19 @@
 		RSS
 	//******************************************************************************************--->
 
+	<cffunction name="feedHtml" access="private" returnType="string" output="false" hint="A post's HTML for a full feed (2026-11-19): its text and the rest after a <more/>, with addresses from the site's root made whole so they work anywhere.">
+		<cfargument name="body" type="string" required="true">
+		<cfargument name="moreBody" type="string" required="false" default="">
+		<cfset var html = arguments.body & (len(trim(arguments.moreBody)) ? "<more/>" & arguments.moreBody : "")>
+		<cfset var origin = reReplaceNoCase(application.blogHostUrl, "^(https?://[^/]+).*$", "\1")>
+		<cfreturn xmlSafe(reReplaceNoCase(html, "(\s(src|href|poster)\s*=\s*[""'])/(?!/)", "\1" & origin & "/", "all"))>
+	</cffunction>
+
+	<cffunction name="xmlSafe" access="private" returnType="string" output="false" hint="Text without the characters XML doesn't allow (2026-11-19): control characters other than tab and line breaks, and U+FFFE/U+FFFF. One backspace in an old GA post (a \b in a pasted Windows path) made the full feed unreadable.">
+		<cfargument name="text" type="string" required="true">
+		<cfreturn javaCast("string", arguments.text).replaceAll("[\x00-\x08\x0B\x0C\x0E-\x1F￾￿]", "")>
+	</cffunction>
+
 	<cffunction name="generateRSS" access="public" returnType="string" output="true"
 			hint="Generates RSSa 2 feeds. This was updated and validated in Galaxie Blog 3.0">
 		<cfargument name="mode" type="string" required="false" default="short" hint="If mode=short, show EXCERPT chars of entries. Otherwise, show all. Note: don't confuse this with the URL.mode for posts. This particular argument only applies to the RSS feed.">
@@ -15410,9 +15804,11 @@
 		<cfif not len(blogTimeZoneId)><cfset blogTimeZoneId = getServerJavaTimeZone().getID()></cfif>
 
 		<!--- Right now, we force this in. Useful to limit throughput of RSS feed. I may remove this later. --->
-		<cfif (structKeyExists(arguments.params,"maxEntries") and arguments.params.maxEntries gt 15) or not structKeyExists(arguments.params,"maxEntries")>
-			<cfset arguments.params.maxEntries = 15>
+		<!--- How many: the Blog Options setting (2026-11-19, 15 unless changed), never more than 50. rss.cfm passes it, with ?page=. --->
+		<cfif not structKeyExists(arguments.params,"maxEntries") or not val(arguments.params.maxEntries)>
+			<cfset arguments.params.maxEntries = getFeedPostCount()>
 		</cfif>
+		<cfset arguments.params.maxEntries = min(val(arguments.params.maxEntries), 50)>
 		<!--- Allow the feed to be queried by the category alias. This is a new feature added in version GB 3.57. Note: this must use the categoryId, not the category name! This may be a list. --->
 		<cfif structKeyExists(url, 'category') and trim(url.category) neq "">
 			<cfset arguments.params.byCat = URL.category>
@@ -15482,7 +15878,7 @@
 		<cfsavecontent variable="header">
 			<cfoutput><?xml version="1.0" encoding="utf-8"?>
 
-			<rss version="2.0" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns##" xmlns:cc="http://web.resource.org/cc/" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd">
+			<rss version="2.0" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns##" xmlns:cc="http://web.resource.org/cc/" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd" xmlns:content="http://purl.org/rss/1.0/modules/content/">
 
 			<channel>
 			<title>#xmlFormat(instance.blogTitle)##xmlFormat(arguments.additionalTitle)#</title>
@@ -15516,12 +15912,22 @@
 			<cfset description = getPost[i]["Description"]>
 			<!--- A form placed in the post can't work in a feed reader: it becomes "Fill in the form "Title" on the website" (2026-10-13, WebForms.cfc). --->
 			<cfif structKeyExists(application, "webForms")>
-				<cfset body = StringUtilsObj.getTextFromBody(application.webForms.addPlacementLinks(application.webForms.replacePlaceholders(getPost[i]["Body"], makeLink(postId)), postId, makeLink(postId)))>
-				<cfset moreBody = StringUtilsObj.getTextFromBody(application.webForms.replacePlaceholders(getPost[i]["MoreBody"], makeLink(postId)))>
+				<cfset local.htmlBody = application.webForms.addPlacementLinks(application.webForms.replacePlaceholders(getPost[i]["Body"], makeLink(postId)), postId, makeLink(postId))>
+				<cfset local.htmlMore = application.webForms.replacePlaceholders(getPost[i]["MoreBody"], makeLink(postId))>
 			<cfelse>
-				<cfset body = StringUtilsObj.getTextFromBody(getPost[i]["Body"])>
-				<cfset moreBody = StringUtilsObj.getTextFromBody(getPost[i]["MoreBody"])>
+				<cfset local.htmlBody = getPost[i]["Body"]>
+				<cfset local.htmlMore = getPost[i]["MoreBody"]>
 			</cfif>
+			<!--- "Show only to" blocks (step 6): a feed reader isn't signed in. --->
+			<cfset local.htmlBody = RendererObj.filterShowTo(local.htmlBody, { all: false, members: false, groupIds: "" })>
+			<cfset local.htmlMore = RendererObj.filterShowTo(local.htmlMore, { all: false, members: false, groupIds: "" })>
+			<!--- A members-only post (2026-11-19): the teaser and a link, never the rest. Feed readers and cfblogs.org aren't signed in. --->
+			<cfif len(trim(getPost[i]["ReadAccess"] ?: ""))>
+				<cfset local.htmlBody = RendererObj.getTeaserHtml(local.htmlBody, local.htmlMore) & '<p><em>The rest of this post is for members: <a href="' & encodeForHtmlAttribute(makeLink(postId)) & '">read it on the site</a>.</em></p>'>
+				<cfset local.htmlMore = "">
+			</cfif>
+			<cfset body = StringUtilsObj.getTextFromBody(local.htmlBody)>
+			<cfset moreBody = StringUtilsObj.getTextFromBody(local.htmlMore)>
 			<cfset datePosted = getPost[i]["DatePosted"]>
 			<!--- We need to remove the 'index.cfm' string when a rewrite rule is in place. --->
 			<cfif application.serverRewriteRuleInPlace>
@@ -15552,6 +15958,9 @@
 				<title>#xmlFormat(title)#</title>
 				<link>#xmlLink#</link>
 				<description>#xmlFormat(thisDesc)#</description>
+				<!--- The whole post as HTML, for mode=full only (2026-11-19): what feed readers show in full and what another blog's feed
+				import brings in (FeedImporter.cfc). A <more/> marks where the rest of the post starts. --->
+				<cfif arguments.mode neq "short"><content:encoded><![CDATA[#replace(feedHtml(local.htmlBody, local.htmlMore), "]]>", "]]]]><![CDATA[>", "all")#]]></content:encoded></cfif>
 			<cfset getCategoriesArray = application.blog.getCategoriesByPostId(postId)>
 			<!--- Note: this reuses the post loop's i. Nothing below reads getPost[i], so it does no harm, but use another name if that changes. --->
 			<cfloop from="1" to="#arrayLen(getCategoriesArray)#" index="i">
@@ -15594,7 +16003,7 @@
 				<!--- Leave the text as it was rather than break the feed. --->
 			</cfcatch>
 		</cftry>
-		<cfreturn replace(plainText, chr(160), " ", "all")>
+		<cfreturn xmlSafe(replace(plainText, chr(160), " ", "all"))>
 	</cffunction>
 
 	<cffunction name="generateAtom" access="public" returnType="string" output="false"
@@ -15630,9 +16039,11 @@
 		<cfset blogTimeZoneId = getBlogTimeZoneId()>
 		<cfif not len(blogTimeZoneId)><cfset blogTimeZoneId = getServerJavaTimeZone().getID()></cfif>
 
-		<cfif not structKeyExists(arguments.params, "maxEntries") or arguments.params.maxEntries gt 15>
-			<cfset arguments.params.maxEntries = 15>
+		<!--- Same as generateRSS (2026-11-19): the Blog Options setting, never more than 50. --->
+		<cfif not structKeyExists(arguments.params, "maxEntries") or not val(arguments.params.maxEntries)>
+			<cfset arguments.params.maxEntries = getFeedPostCount()>
 		</cfif>
+		<cfset arguments.params.maxEntries = min(val(arguments.params.maxEntries), 50)>
 		<!--- ?category= and ?tag= work on this feed too, same as rss.cfm. --->
 		<cfif structKeyExists(url, "category") and trim(url.category) neq "">
 			<cfset arguments.params.byCat = url.category>
@@ -15690,6 +16101,14 @@
 				<cfset atomBody = application.webForms.addPlacementLinks(application.webForms.replacePlaceholders(atomBody, postLink), thisPost["PostId"], postLink)>
 				<cfset atomMoreBody = application.webForms.replacePlaceholders(atomMoreBody, postLink)>
 			</cfif>
+			<!--- "Show only to" blocks (step 6), as in generateRSS. --->
+			<cfset atomBody = RendererObj.filterShowTo(atomBody, { all: false, members: false, groupIds: "" })>
+			<cfset atomMoreBody = RendererObj.filterShowTo(atomMoreBody, { all: false, members: false, groupIds: "" })>
+			<!--- A members-only post (2026-11-19): the teaser and a link, never the rest, as in generateRSS. --->
+			<cfif len(trim(thisPost["ReadAccess"] ?: ""))>
+				<cfset atomBody = RendererObj.getTeaserHtml(atomBody, atomMoreBody) & '<p><em>The rest of this post is for members: <a href="' & encodeForHtmlAttribute(postLink) & '">read it on the site</a>.</em></p>'>
+				<cfset atomMoreBody = "">
+			</cfif>
 			<cfset body = StringUtilsObj.getTextFromBody(atomBody)>
 			<!--- Same text rules as generateRSS: the post's description if it has one, otherwise an excerpt (short) or the whole post (full). --->
 			<cfif len(thisPost["Description"])>
@@ -15711,7 +16130,7 @@
 		<updated>#postDate#</updated>
 		<author><name>#xmlFormat(thisPost["FullName"])#</name></author>
 		<cfloop array="#postCategories#" item="thisCategory"><category term="#xmlFormat(thisCategory["Category"])#"/>
-		</cfloop><cfif arguments.mode is "short"><summary type="text">#xmlFormat(text)#</summary><cfelse><content type="text">#xmlFormat(text)#</content></cfif>
+		</cfloop><cfif arguments.mode is "short"><summary type="text">#xmlFormat(text)#</summary><cfelse><summary type="text">#xmlFormat(text)#</summary><content type="html">#xmlFormat(feedHtml(atomBody, atomMoreBody))#</content></cfif>
 		<cfif len(thisPost["MediaPath"])><cfset enclosureType = len(thisPost["MimeType"]) ? thisPost["MimeType"] : "image/jpeg"><link rel="enclosure" type="#xmlFormat(enclosureType)#"<cfif isNumeric(thisPost["MediaSize"])> length="#thisPost["MediaSize"]#"</cfif> href="#xmlFormat(feedHostUrl & '/enclosures/' & getFileFromPath(thisPost["MediaPath"]))#"/></cfif>
 	</entry></cfoutput>
 		</cfloop>
@@ -16681,7 +17100,7 @@
 						<cfset UserDbObj.setSecurityAnswer3(securityAnswer3)>
 					</cfif>
 					<cfset UserDbObj.setChangePasswordOnLogin(false)>
-					<cfset UserDbObj.setLastLogin("")>
+					<cfset UserDbObj.setLastLogin(javaCast("null", ""))><!--- No date yet: null. BoxLang's ORM can't store "" in a date column (2026-11-01). --->
 					<cfset UserDbObj.setActive(true)>
 					<cfset UserDbObj.setDate(now())>
 
@@ -16904,6 +17323,8 @@
 			WHERE 0=0
 				AND Released = <cfqueryparam value="1">
 				AND Post.Remove <> <cfqueryparam value="1" cfsqltype="cf_sql_bit">
+				<!--- Posts only, not pages (2026-11-17, owner): the calendar marked the days docs pages were made. See getArchives. --->
+				AND (Post.IsPage = <cfqueryparam value="0" cfsqltype="cf_sql_bit"> OR Post.IsPage IS NULL)
 				AND BlogRef = #application.BlogDbObj.getBlogId()#
 		</cfquery>
 

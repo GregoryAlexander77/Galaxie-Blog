@@ -213,13 +213,28 @@ details). --->
 	<cfset linkList = listAppend(linkList, "javascript:createAdminInterfaceWindow(28);")>
 	<cfset imageList = listAppend(imageList, "/images/icons/users.png")>
 </cfif>
+<!--- Sign-in Options (2026-11-13, owner): Windows sign-in (window 127). Administrators only: it decides who can become one.
+Icon: signUp.gif (owner, 11-14). --->
+<cfif listFindNoCase(session.roles ?: "", 'Administrator') gt 0>
+	<cfset iconList = listAppend(iconList, 'SignInOptions')>
+	<cfset titleList = listAppend(titleList, 'Sign-in Options (Optional)')>
+	<cfset linkList = listAppend(linkList, "javascript:createAdminInterfaceWindow(127);")>
+	<cfset imageList = listAppend(imageList, "/images/icons/signUp.gif")>
+</cfif>
 <!--- The People icon (2026-10-16) was removed 2026-10-17: profiles on the site are part of Members now, which uses its people.gif (owner). --->
-<!--- Members (2026-10-17): everyone who isn't running the blog - accounts, subscribers, bookings, sign-ups, forms and profiles on the site (window 97). Icon: people.gif (owner, 10-17; members.gif is kept in the folder). --->
+<!--- Members (2026-10-17): everyone who isn't running the blog - accounts, subscribers, bookings, sign-ups, forms and profiles on the site (window 97). Icon: people.gif (owner, 10-17). --->
 <cfif listFindNoCase(currentUserCapabilityList, 'EditUser') gt 0>
 	<cfset iconList = listAppend(iconList, 'Members')>
 	<cfset titleList = listAppend(titleList, 'Members')>
 	<cfset linkList = listAppend(linkList, "javascript:createAdminInterfaceWindow(97);")>
 	<cfset imageList = listAppend(imageList, "/images/icons/people.gif")>
+	<!--- Member Groups (window 132; owner, 2026-12-03). Icon: members.gif. --->
+	<cfif structKeyExists(application, "memberGroups")>
+		<cfset iconList = listAppend(iconList, 'MemberGroups')>
+		<cfset titleList = listAppend(titleList, 'Member Groups')>
+		<cfset linkList = listAppend(linkList, "javascript:createAdminInterfaceWindow(132);")>
+		<cfset imageList = listAppend(imageList, "/images/icons/members.gif")>
+	</cfif>
 </cfif>
 		
 <!--- Every user has a profile --->
@@ -279,6 +294,14 @@ The icon is a placeholder (a copy of settings.gif) until the owner makes one. --
 	<cfset linkList = listAppend(linkList, "javascript:createAdminInterfaceWindow(118);")>
 	<cfset imageList = listAppend(imageList, "/images/icons/emailLog.gif")>
 </cfif>
+<!--- Notification Log (2026-11-16, owner): every notification sent, for debugging. The same rights as the Email Log (EditUser).
+Icon: notificationLog.gif (owner, 11-18). --->
+<cfif listFindNoCase(currentUserCapabilityList, 'EditUser') gt 0>
+	<cfset iconList = listAppend(iconList, 'NotificationLog')>
+	<cfset titleList = listAppend(titleList, 'Notification Log')>
+	<cfset linkList = listAppend(linkList, "javascript:createAdminInterfaceWindow(128);")>
+	<cfset imageList = listAppend(imageList, "/images/icons/notificationLog.gif")>
+</cfif>
 <cfif listFindNoCase(currentUserCapabilityList, 'EditUser') gt 0>
 	<!--- Ban Visitors by IP address or HTTP User-Agent string --->
 	<cfset iconList = listAppend(iconList, 'BanVisitors')>
@@ -331,7 +354,7 @@ The icon is a placeholder (a copy of settings.gif) until the owner makes one. --
 </cfif>
 <cfif listFindNoCase(currentUserCapabilityList, 'EditServerSetting') gt 0>
 	<cfset iconList = listAppend(iconList, 'ImportData')>
-	<cfset titleList = listAppend(titleList, 'Import Data')>
+	<cfset titleList = listAppend(titleList, 'Backup&##44; Import and Export')><!--- &##44;: a comma would split the list (see above). --->
 	<cfset linkList = listAppend(linkList, "javascript:createAdminInterfaceWindow(41);")>
 	<cfset imageList = listAppend(imageList, "/images/icons/import.png")>
 </cfif>
@@ -351,6 +374,9 @@ The icon is a placeholder (a copy of settings.gif) until the owner makes one. --
 	can show a small Kendo confirmation window instead -- the refreshSite() function (defined below)
 	makes an AJAX request back to this same "?reinit=1" URL param, which Application.cfc's
 	onRequestStart still processes exactly as before, and then reports success/failure. --->
+<!--- Refresh Site and Reload ORM (2026-11-20): only for administrators who may change server settings; Application.cfc
+	allows the reload only for them. --->
+<cfif listFindNoCase(currentUserCapabilityList, 'EditServerSetting') gt 0>
 <cfset iconList = listAppend(iconList, 'RefreshSite')>
 <cfset titleList = listAppend(titleList, 'Refresh Site')>
 <cfset linkList = listAppend(linkList, "javascript:refreshSite();")>
@@ -363,6 +389,7 @@ The icon is a placeholder (a copy of settings.gif) until the owner makes one. --
 <cfset titleList = listAppend(titleList, 'Reload ORM Objects')>
 <cfset linkList = listAppend(linkList, "javascript:reloadOrmObjects();")>
 <cfset imageList = listAppend(imageList, "/images/icons/refreshOrm.gif")>
+</cfif>
 
 <!--- Get any new recent comments and prompt the user if they want to review them. --->
 <cfset recentCommentCount = application.blog.getRecentCommentCount()>
@@ -513,20 +540,22 @@ was opened at a window from a link (?open=, 2026-10-22): the prompt would cover 
 				above; this only lays them out. Room is left below the groups for charts of traffic and popular posts, some day. --->
 				<cfsilent>
 					<cfset homeGroups = [
-						{ key: "posts", name: "Posts and Pages", image: "/images/icons/posts.png", what: "Write and organize", icons: "addPost,Posts,CreatePage,Pages,Comments,Scenes,CreatePageCollection,ConfigurePageCollections,Categories,Tags" },
+						{ key: "posts", name: "Posts, Pages and Comments", image: "/images/icons/posts.png", what: "Write and organize", icons: "addPost,Posts,CreatePage,Pages,Comments,Scenes,CreatePageCollection,ConfigurePageCollections,Categories,Tags" },
 						{ key: "look", name: "Look and Layout", image: "/images/icons/themes.png", what: "Themes, fonts, home page and menu", icons: "Themes,Fonts,ConfigureHomepage,ConfigureMenu" },
 						{ key: "forms", name: "Forms, Bookings and Shop", image: "/images/icons/forms.gif", what: "Forms, bookings, events and the shop", icons: "Forms,Bookings,Events,Shop,Orders" },
-						{ key: "people", name: "People", image: "/images/icons/users.png", what: "Users, members and subscribers", icons: "Users,Members,Subscriber,userProfile,BanVisitors,BannedUsers" },
+						{ key: "people", name: "People", image: "/images/icons/users.png", what: "Users, members, groups and subscribers", icons: "userProfile,Users,SignInOptions,Members,MemberGroups,Subscriber,BannedUsers,BanVisitors" },
 						{ key: "settings", name: "Settings", image: "/images/icons/settings.gif", what: "Set-up, settings and updates", icons: "SiteSetup,BlogSettings,BlogOptions,BlogUpdate" },
 						<!--- Tools (owner, 2026-10-20): the upkeep that isn't a setting, out of Posts and Settings. --->
 						{ key: "tools", name: "Tools", image: "/images/icons/tools.gif", what: "Import, refresh and other upkeep", icons: "ImportData,RefreshSite,ReloadOrm" },
 						<!--- Logs last (owner, 2026-10-20): Up next brings forward new errors and This week the visitors, so it is opened least. --->
-						{ key: "logs", name: "Logs", image: "/images/icons/adminLog.gif", what: "What happened on the site", icons: "ErrorLog,EmailLog,AdminLog,MemberLog,VisitorLog,TrafficSources,reactionLog,SearchQuery" }
+						{ key: "logs", name: "Logs", image: "/images/icons/adminLog.gif", what: "What happened on the site", icons: "ErrorLog,EmailLog,NotificationLog,AdminLog,MemberLog,VisitorLog,TrafficSources,reactionLog,SearchQuery" }
 					]>
-					<!--- Up next (owner, 2026-10-20): three tiles - Create Post, then the two things that need this person most now
-					(AdminHome.cfc getSuggestions, most important first), each with an x to hide it until something new happens, which
-					brings up the next one. With fewer than two, the rest are Create Page, Posts and Comments, so Create Page goes when
-					there are two (a page can also be made from Create Post, which has the Post/Page switch at the top). --->
+					<!--- Hover popups on the group pages' icons whose names are upkeep terms (owner, 2026-11-20): plain title attributes. --->
+					<cfset homeIconHints = { ImportData: "Download a backup, or bring in posts from another blog", RefreshSite: "Reload the settings and clear stored pages so changes show", ReloadOrm: "Reload how the blog reads its database; useful after an update" }>
+					<!--- Up next (owner, 2026-10-20): three tiles. What goes in each spot is chosen in Blog Options, Admin Home (2026-11-11,
+					owner): Create Post, Edit Posts, Create Page, or a suggestion (AdminHome.cfc getSuggestions, most important first, each
+					with an x to hide it until something new happens, which brings up the next one). The default is Create Post, Edit Posts,
+					then a suggestion. A spot with nothing to suggest gets a card that isn't showing yet (AdminHome.cfc getUpNextTiles). --->
 					<cfset upNext = []>
 					<cftry>
 						<cfset upNext = application.blog.getAdminHome().getSuggestions(iconList, linkList, listFindNoCase(currentUserCapabilityList, "EditServerSetting") gt 0, listFindNoCase(titleList, "Blog Updates (update needed)") gt 0)>
@@ -534,19 +563,20 @@ was opened at a window from a link (?open=, 2026-10-22): the prompt would cover 
 						<cfset upNextSignature = application.blog.getAdminHome().rememberSignature(upNext, iconList, linkList, listFindNoCase(currentUserCapabilityList, "EditServerSetting") gt 0, listFindNoCase(titleList, "Blog Updates (update needed)") gt 0)>
 						<cfcatch type="any"><cfset upNext = []><cfset upNextSignature = ""></cfcatch>
 					</cftry>
-					<cfset upNextIcons= { setup: "SiteSetup", bookings: "Bookings", newBookings: "Bookings", shipOrders: "Orders", comments:"Comments", update: "BlogUpdate", signups: "Forms", errors: "ErrorLog", draft: "Posts", scheduled: "Posts" }>
-					<cfset upNextShown = []>
-					<cfloop array="#upNext#" index="suggestion">
-						<cfif arrayLen(upNextShown) lt 2><cfset arrayAppend(upNextShown, suggestion)></cfif>
-					</cfloop>
-					<cfset upNextKinds = "">
-					<cfloop array="#upNextShown#" index="suggestion"><cfset upNextKinds = listAppend(upNextKinds, suggestion.kind)></cfloop>
-					<cfset upNextFallback = "">
-					<cfloop list="CreatePage,Posts,Comments" index="key">
-						<cfif listLen(upNextFallback) + arrayLen(upNextShown) lt 2 and listFindNoCase(iconList, key) and not (key eq "Comments" and listFind(upNextKinds, "comments"))>
-							<cfset upNextFallback = listAppend(upNextFallback, key)>
-						</cfif>
-					</cfloop>
+					<cfset upNextIcons= { setup: "SiteSetup", devSite: "BlogSettings", bookings: "Bookings", newBookings: "Bookings", shipOrders: "Orders", comments:"Comments", update: "BlogUpdate", signups: "Forms", errors: "ErrorLog", draft: "Posts", scheduled: "Posts" }>
+					<cfset upNextTiles = []>
+					<cftry>
+						<cfset upNextTiles = application.blog.getAdminHome().getUpNextTiles(upNext, iconList)>
+						<cfcatch type="any"></cfcatch>
+					</cftry>
+					<!--- "All caught up" only when a spot was meant for a suggestion and there was none to show. --->
+					<cfset upNextWantsSuggestion = false>
+					<cfset upNextShowsSuggestion = false>
+					<cftry>
+						<cfset upNextWantsSuggestion = arrayFind(application.blog.getAdminHome().getUpNextOrder(), "suggestion") gt 0>
+						<cfcatch type="any"></cfcatch>
+					</cftry>
+					<cfloop array="#upNextTiles#" index="tile"><cfif structKeyExists(tile, "suggestion")><cfset upNextShowsSuggestion = true></cfif></cfloop>
 					<!--- What needs the owner, for the badges: comments waiting, errors in the last day, new sign-ups and bookings this week.
 					If the counts can't be read, the tiles simply show none. --->
 					<cfset homeStatus = { comments: 0, errors: 0, signUps: 0 }>
@@ -589,16 +619,11 @@ was opened at a window from a link (?open=, 2026-10-22): the prompt would cover 
 					<cfset homeBlock = "k-content">
 					<div class="adminHomeSection adminHomeQuick #homeBlock#" id="adminUpNext" data-signature="#encodeForHtmlAttribute(upNextSignature ?: "")#">
 						<h5 class="adminHomeHeading">Up next</h5>
-						<cfif not arrayLen(upNextShown)><p class="adminHomeCaughtUp">All caught up. Here are some things to do.</p></cfif>
+						<cfif upNextWantsSuggestion and not upNextShowsSuggestion><p class="adminHomeCaughtUp">All caught up. Here are some things to do.</p></cfif>
 						<div class="adminHomeGrid">
-						<cfset i = listFindNoCase(iconList, "addPost")>
-						<cfif i>
-							<a class="adminHomeTile k-content" id="addPost" href="#listGetAt(linkList, i)#">
-								<img src="#application.baseUrl##listGetAt(imageList, i)#" alt="">
-								<span class="adminHomeName">#listGetAt(titleList, i)#</span>
-							</a>
-						</cfif>
-						<cfloop array="#upNextShown#" index="suggestion">
+						<cfloop array="#upNextTiles#" index="tile">
+						<cfif structKeyExists(tile, "suggestion")>
+							<cfset suggestion = tile.suggestion>
 							<cfset i = listFindNoCase(iconList, upNextIcons[suggestion.kind] ?: "")>
 							<div class="adminHomeSuggestWrap">
 								<a class="adminHomeTile adminHomeSuggest k-content" href="#encodeForHtmlAttribute(suggestion.link)#">
@@ -611,13 +636,14 @@ was opened at a window from a link (?open=, 2026-10-22): the prompt would cover 
 								<button type="button" class="adminHomeHide" title="Hide until something new happens" aria-label="Hide #encodeForHtmlAttribute(suggestion.label)#"
 									data-kind="#encodeForHtmlAttribute(suggestion.kind)#" data-signature="#encodeForHtmlAttribute(suggestion.signature)#">&times;</button>
 							</div>
-						</cfloop>
-						<cfloop list="#upNextFallback#" index="key">
-							<cfset i = listFindNoCase(iconList, key)>
+						<cfelse>
+							<cfset i = listFindNoCase(iconList, tile.key)>
+							<!--- The Posts grid is "Edit Posts" here, as in Blog Options (owner, 11-08). --->
 							<a class="adminHomeTile k-content" id="#listGetAt(iconList, i)#" href="#listGetAt(linkList, i)#">
 								<img src="#application.baseUrl##listGetAt(imageList, i)#" alt="">
-								<span class="adminHomeName">#listGetAt(titleList, i)#</span>
+								<span class="adminHomeName">#tile.key eq "Posts" ? "Edit Posts" : listGetAt(titleList, i)#</span>
 							</a>
+						</cfif>
 						</cfloop>
 						</div>
 					</div>
@@ -691,7 +717,8 @@ was opened at a window from a link (?open=, 2026-10-22): the prompt would cover 
 					<cfloop list="#group.icons#" index="key">
 						<cfset i = listFindNoCase(iconList, key)>
 						<cfif i>
-						<a class="adminHomeTile adminHomeIcon k-content" id="#listGetAt(iconList, i)#" href="#listGetAt(linkList, i)#">
+						<cfset iconHint = structKeyExists(homeIconHints, key) ? homeIconHints[key] : "">
+						<a class="adminHomeTile adminHomeIcon k-content" id="#listGetAt(iconList, i)#" href="#listGetAt(linkList, i)#"<cfif len(iconHint)> title="#iconHint#"</cfif>>
 							<img src="#application.baseUrl##listGetAt(imageList, i)#" alt="">
 							<span class="adminHomeName">#listGetAt(titleList, i)#</span>
 							<cfif key eq "Comments" and homeStatus.comments><span class="adminHomeBadge">#homeStatus.comments#</span></cfif>

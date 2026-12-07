@@ -20,6 +20,8 @@
 	<cfif isUpgradedBlog() or application.events.getSetting(0, "shippedLookApplied", "") eq "1"><cfreturn></cfif>
 	<cfinclude template="../../installer/shippedHeaders.cfm">
 	<cfset application.events.setSetting(0, "shippedLookApplied", "1")>
+	<!--- IndexNow is on for a new blog (2026-11-11, owner 11-09); an updated blog turns it on in Blog Options, Search Engines. --->
+	<cfif application.events.getSetting(0, "indexNow", "") eq ""><cfset application.events.setSetting(0, "indexNow", "1")></cfif>
 	<cfset application.blog.flushGalaxieCache(type = "all")>
 </cffunction>
 
@@ -291,7 +293,7 @@
 	</cftry>
 	<!--- The type from the first bytes: PNG, JPG, GIF, WebP; SVG is text, so it is taken from the label. --->
 	<cfif arrayLen(bytes) gte 12>
-		<cfset head = binaryEncode(createObject("java", "java.util.Arrays").copyOfRange(bytes, 0, 12), "hex")>
+		<cfset head = binaryEncode(createObject("java", "java.util.Arrays").copyOfRange(bytes, javacast("int", 0), javacast("int", 12)), "hex")>
 	</cfif>
 	<cfif left(head, 16) eq "89504E470D0A1A0A">
 		<cfset ext = "png">
@@ -509,7 +511,7 @@
 		<!--- The 4.x welcome text, kept for reference:
 		<cfset made.welcomePostId = makePost("blogPost", owner.getUserId(), "Welcome to " & blogTitle,
 			"The first post on " & blogTitle & ".",
-			"<p>Welcome to " & encodeForHtml(blogTitle) & "! This is the first post. <a href=""{editLink}"">Edit it</a> to say hello in your own words, or delete it once you have written your own. (Later you will find it in the administration under Posts and Pages, then Posts: click its title in the list.)</p><p>To write a new post, sign in and choose Create Post on the administration page.</p>",
+			"<p>Welcome to " & encodeForHtml(blogTitle) & "! This is the first post. <a href=""{editLink}"">Edit it</a> to say hello in your own words, or delete it once you have written your own. (Later you will find it in the administration under Posts, Pages and Comments, then Posts: click its title in the list.)</p><p>To write a new post, sign in and choose Create Post on the administration page.</p>",
 			"linear-gradient(135deg, ##1d4350 0%, ##a43931 100%)")>
 		--->
 	</cfif>
@@ -524,7 +526,7 @@
 		<cfset made.contactFormId = contact.webFormId>
 	</cfif>
 	<cfif arguments.aboutPage>
-		<cfset aboutBody = len(owner.getBiography() ?: "") ? owner.getBiography() : "<p>Tell your visitors who you are and what this site is about. <a href=""{editLink}"">Edit this page</a> to make it yours. (Later you will find it in the administration under Posts and Pages, then Pages: click About in the list.)</p>">
+		<cfset aboutBody = len(owner.getBiography() ?: "") ? owner.getBiography() : "<p>Tell your visitors who you are and what this site is about. <a href=""{editLink}"">Edit this page</a> to make it yours. (Later you will find it in the administration under Posts, Pages and Comments, then Pages: click About in the list.)</p>">
 		<!--- The contact form at the end, as Insert Form places one. --->
 		<cfif not structIsEmpty(contact)>
 			<cfset aboutBody = aboutBody & '<h2>Get in touch</h2><div class="galaxieWebForm" data-webform="' & encodeForHtmlAttribute(contact.alias) & '">[Form: Contact]</div>'>
@@ -542,10 +544,11 @@
 		left to set up (worked out each time, so it ticks itself off) and a short tour of the features (renderGettingStarted).
 //******************************************************************************************************--->
 
-<cffunction name="gettingStartedPostId" access="public" returntype="numeric" output="false" hint="The getting-started post's id while it is the home page, or 0. Once another blog post is released it hides the getting-started post (Remove) and returns 0 from then on. Looked up at most once a minute.">
+<cffunction name="gettingStartedPostId" access="public" returntype="numeric" output="false" hint="The getting-started post's id while it is the home page, or 0. Once another blog post is released it hides the getting-started post (Remove), unless it was edited, and returns 0 from then on. Looked up at most once a minute.">
 	<cfset var id = 0>
 	<cfset var others = 0>
 	<cfset var live = 0>
+	<cfset var edited = false>
 	<cfif structKeyExists(application, "galaxieGettingStarted") and dateDiff("s", application.galaxieGettingStarted.checked, now()) lt 60>
 		<cfreturn application.galaxieGettingStarted.id>
 	</cfif>
@@ -574,8 +577,16 @@
 						<cfcatch type="any"></cfcatch>
 					</cftry>
 				<cfelse>
-					<!--- The first real post is out: the getting-started post steps aside (kept, as a removed post). --->
-					<cfset queryExecute("UPDATE Post SET Remove = :yes WHERE PostId = :id", { yes = { value = true, cfsqltype = "cf_sql_bit" }, id = { value = id, cfsqltype = "cf_sql_integer" } }, { datasource = application.dsn })>
+					<!--- The first real post is out: the getting-started post steps aside (kept, as a removed post). One the owner has edited is
+					theirs now, so it stays as a normal post (owner, 2026-12-03). Every save in Edit Post keeps a revision. --->
+					<cfset edited = false>
+					<cftry>
+						<cfset edited = queryExecute("SELECT PostRevisionId FROM PostRevision WHERE PostRef = :id AND Kind = 'Saved'", { id = { value = id, cfsqltype = "cf_sql_integer" } }, { datasource = application.dsn }).recordCount gt 0>
+						<cfcatch type="any"><!--- No revisions table yet: never edited. ---></cfcatch>
+					</cftry>
+					<cfif not edited>
+						<cfset queryExecute("UPDATE Post SET Remove = :yes WHERE PostId = :id", { yes = { value = true, cfsqltype = "cf_sql_bit" }, id = { value = id, cfsqltype = "cf_sql_integer" } }, { datasource = application.dsn })>
+					</cfif>
 					<cfset application.events.setSetting(0, "gettingStartedPostId", "")>
 					<cfset id = 0>
 					<cftry><cfset application.blog.flushGalaxieCache(type = "all")><cfcatch type="any"></cfcatch></cftry>
@@ -722,6 +733,10 @@
 	<cfset var engine = application.serverProduct & " " & (server.coldfusion.productVersion ?: "")>
 	<cfset var result = {}>
 	<cfif application.serverProduct eq "Lucee" and structKeyExists(server, "lucee")><cfset engine = "Lucee " & server.lucee.version></cfif>
+	<!--- Not from a development site (Is Production unchecked, 2026-11-18): it isn't a blog people can read yet. --->
+	<cfif not application.blog.isProductionSite() and arguments.toUrl eq "https://galaxieblog.org/common/services/newBlogHello.cfm">
+		<cfreturn false>
+	</cfif>
 	<cftry>
 		<cfhttp url="#arguments.toUrl#" method="post" timeout="5" result="result" redirect="true">
 			<cfhttpparam type="formfield" name="siteName" value="#application.BlogDbObj.getBlogTitle()#">

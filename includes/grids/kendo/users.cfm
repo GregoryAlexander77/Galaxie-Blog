@@ -89,6 +89,7 @@
 			}
 		});
 
+		galaxieGridKeepRow(usersDs);
 		$("#<cfoutput>#gridName#</cfoutput>").kendoGrid({
 			dataSource: usersDs,
 			editable: true,
@@ -138,7 +139,7 @@
 				width: "<cfif session.isMobile>10<cfelse>14</cfif>%",
 				template: "#= Date ? dayjs(Date).format('MM/DD/YYYY h:mm A') : '' #"</cfif>
 			}, {
-				command: [galaxieGridDeleteCommand("user", ["UserName","Email"], "They can no longer sign in; their posts are kept.")],
+				command: [$.extend(galaxieGridDeleteCommand("user", ["UserName","Email"], "They can no longer sign in; their posts are kept."), { attr: 'title="Stop this user signing in; their posts are kept"' })],
 				title: "&nbsp;",
 				width: "<cfif session.isMobile>20<cfelse>10</cfif>%"
 			}]

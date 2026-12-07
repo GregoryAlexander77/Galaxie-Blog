@@ -116,6 +116,8 @@ If TinyMCE can't be loaded, the plain comment box stays, and Markdown typed in i
 				target: holder[0],
 				base_url: BASE + '/common/libs/tinymce',
 				suffix: '.min',
+				<!--- Plugins, skins and icons with the file's date in their addresses (2026-12-02, see head.cfm). --->
+				cache_suffix: '?v=<cfoutput>#encodeForJavaScript(structKeyExists(application, "tinyMceVersion") ? application.tinyMceVersion : "")#</cfoutput>',
 				skin_url: BASE + '/common/libs/tinymce/skins/ui/<cfoutput>#commentEditorSkin#</cfoutput>',
 				content_css: [BASE + '/common/libs/tinymce/skins/content/<cfoutput>#darkTheme ? "dark" : "default"#</cfoutput>/content.min.css',
 					BASE + '/common/libs/prism/themes/<cfoutput>#darkTheme ? "prismOkaidia" : "prismCoy"#</cfoutput>.css'],
@@ -161,6 +163,15 @@ If TinyMCE can't be loaded, the plain comment box stays, and Markdown typed in i
 					{ start: '> ', format: 'blockquote' }
 				],
 				setup: function (editor) {
+					<!--- A border like the form's other fields (owner, 11-16: the white box blended into the window). Their own border color
+					and corners, read from a field on the page, so it suits every theme. --->
+					editor.on('init', function () {
+						var field = document.querySelector('.k-window .k-textbox') || document.querySelector('.k-textbox');
+						var cs = field ? window.getComputedStyle(field) : null;
+						var box = editor.getContainer();
+						box.style.border = '1px solid ' + (cs && cs.borderTopStyle !== 'none' && cs.borderTopWidth !== '0px' ? cs.borderTopColor : 'rgba(128, 128, 128, .5)');
+						box.style.borderRadius = cs ? cs.borderTopLeftRadius : '4px';
+					});
 					editor.ui.registry.addToggleButton('inlinecode', {
 						icon: 'sourcecode',
 						tooltip: 'Code (a few words)',

@@ -85,7 +85,7 @@
 	<!--- list of all available timezone ids --->
 	<cfset variables.tzList = listsort(arrayToList(variables.tzObj.getAvailableIDs()), "textnocase")>
 	<!--- default timezone on the server --->
-	<cfset variables.mytz = variables.tzObj.getDefault().ID>
+	<cfset variables.mytz = variables.tzObj.getDefault().getID()>
 	<!--- load structure of standard time zones --->
 	<cfset variables.standardTimeZones = loadStandardTimeZones()>
 	<!--- set default time zone for instance of object, initialize to server TZ but can override --->
@@ -158,7 +158,7 @@
 	--->
 	<cffunction name="getTZOffsetBase" output="No" access="private" returntype="numeric">  
 		<cfargument name="thisDate" required="no" type="date" default="#now()#">
-		<cfargument name="tz" required="no" default="#tzObj.getDefault().ID#">
+		<cfargument name="tz" required="no" default="#tzObj.getDefault().getID()#">
 		<cfscript>
 		var timezone=tzObj.getTimeZone(arguments.tz);
 		var tYear=javacast("int",Year(arguments.thisDate));
@@ -244,8 +244,8 @@
 	<cffunction name="convertTZ" output="No" access="public" returntype="numeric"
 			hint="converts time from one TZ to another. Contributed by john thwaites: johnthwaites@logicdepot.com">
 		<cfargument name="thisDate" required="no" type="date" default="#now()#">
-		<cfargument name="fromTZ" required="no" default="#tzObj.getDefault().ID#">
-		<cfargument name="toTZ" required="no" default="#tzObj.getDefault().ID#">
+		<cfargument name="fromTZ" required="no" default="#tzObj.getDefault().getID()#">
+		<cfargument name="toTZ" required="no" default="#tzObj.getDefault().getID()#">
 			
 		<cfset var utcDate = dateAdd("s",(getTZOffsetBase(arguments.thisDate, arguments.fromTZ)/1000)*-1.00,arguments.thisDate)>
 			

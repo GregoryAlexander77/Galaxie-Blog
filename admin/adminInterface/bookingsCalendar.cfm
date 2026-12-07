@@ -129,9 +129,9 @@ and "next 7 days" list. Clicking a booking opens it (window 95). Data: ProxyCont
 	<table class="k-content adminBlocks" width="100%" cellpadding="5" cellspacing="0" border="0">
 		<tr>
 			<td class="#blockClass#">
-				<button type="button" class="k-button" id="bookingsCalendarPrev" aria-label="Previous month">&lt;</button>
-				<button type="button" class="k-button" id="bookingsCalendarToday">Today</button>
-				<button type="button" class="k-button" id="bookingsCalendarNext" aria-label="Next month">&gt;</button>
+				<button type="button" class="k-button" id="bookingsCalendarPrev" aria-label="Previous month" title="Previous month">&lt;</button>
+				<button type="button" class="k-button" id="bookingsCalendarToday" title="Show this month">Today</button>
+				<button type="button" class="k-button" id="bookingsCalendarNext" aria-label="Next month" title="Next month">&gt;</button>
 				<h4 class="adminBlockHeading" id="bookingsCalendarTitle" style="display: inline-block; margin-left: 10px;"></h4>
 			</td>
 		</tr>

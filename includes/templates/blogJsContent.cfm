@@ -91,7 +91,7 @@
 		//**************************************************************************************************************
 		</cfsilent>
 		<cfif isDefined("URL.confirmSubscription") and isDefined("URL.token")>
-		confirmSubscription('<cfoutput>#URL.token#</cfoutput>');
+		confirmSubscription('<cfoutput>#encodeForJavaScript(URL.token)#</cfoutput>');
 		</cfif>
 		<cfsilent>
 		//**************************************************************************************************************
@@ -99,7 +99,6 @@
 		//**************************************************************************************************************
 		<cfif isDefined("URL.unsubscribe")>
 			<cfset openUnsubscribeForm = true>
-			// alert(<cfoutput>#URL.email#</cfoutput>)
 		<cfelse>
 			<cfset openUnsubscribeForm = false>
 		</cfif>
@@ -413,7 +412,7 @@
 			var uppyInstance = Uppy.Core({
 				restrictions: {
 					maxNumberOfFiles: 1,
-					allowedFileTypes: <cfif application.imageEngineSupportsWebP>['image/*']<cfelse>['.jpg', '.jpeg', '.png', '.gif', '.bmp']</cfif><!--- No WebP where this server can't read it (2026-10-16) --->
+					allowedFileTypes: <cfif application.imageEngineSupportsWebP>['image/*']<cfelse>['.jpg', '.jpeg', '.png', '.gif', '.bmp'].concat(galaxiePictures.wants(config.endpoint) ? ['.webp'] : [])</cfif><!--- Where this server can't read WebP, the browser makes it a JPG first (galaxiePictures.js), for a post's pictures only --->
 				}
 			})
 
@@ -438,58 +437,52 @@
 				bundle: false,
 				// This is Uppy 1.x, and uploadImage() is a remote CFC method that rejects the whole request if an
 				// unrecognized form field shows up - keep this whitelist in sync with whatever setMeta() calls below.
-				metaFields: ['quality'],
+				metaFields: ['quality', 'webpCopy', 'cardCopy', 'makeWebp'],
 				endpoint: config.endpoint
 			});
 
 			var uppyResponse = null;
+			// Smaller pictures (2026-12-03): made in the browser, just before the upload.
+			var uploadQuality = function () {
+				var slider = config.qualitySliderSelector ? $(config.qualitySliderSelector).data("kendoSlider") : null;
+				return slider ? slider.value() : 0;
+			};
+			galaxiePictures.useWith(uppyInstance, config.endpoint, uploadQuality);
 
-			<!--- The size estimate (11-05, owner): the picked picture, after any crop, run through the browser's own JPEG encoder at
-			the slider's quality, again as the slider moves. An estimate: the server makes the real file. PNG and GIF are saved as they
-			are, so they get their size and a note instead. --->
+			<!--- The size estimate (11-05, owner): the picked picture, after any crop, made smaller the same way as for the upload
+			(galaxiePictures.js), again as the slider moves. --->
 			if (config.qualitySliderSelector && config.qualityEstimateSelector) {
 				var estimateFile = null;
-				var estimateImage = null;
+				var estimateName = "";
 				var estimateTimer = null;
+				var estimateRun = 0;
 				var estimateSay = function (text) { $(config.qualityEstimateSelector).text(text); };
 				var estimateKb = function (bytes) { return Math.max(1, Math.round(bytes / 1024)).toLocaleString() + " KB"; };
 				var runEstimate = function () {
-					var slider = $(config.qualitySliderSelector).data("kendoSlider");
-					if (!estimateFile || !estimateImage || !slider) { return; }
-					var quality = slider.value();
-					try {
-						var canvas = document.createElement("canvas");
-						canvas.width = estimateImage.naturalWidth;
-						canvas.height = estimateImage.naturalHeight;
-						canvas.getContext("2d").drawImage(estimateImage, 0, 0);
-						canvas.toBlob(function (blob) {
-							if (!blob) { estimateSay("Could not estimate the size of this picture."); return; }
-							estimateSay("This picture is " + estimateKb(estimateFile.size) + ". At " + Math.round(quality * 100) + "% it will be about " + estimateKb(blob.size) + ".");
-						}, "image/jpeg", quality);
-					} catch (err) {
-						estimateSay("Could not estimate the size of this picture.");
-					}
+					if (!estimateFile) { return; }
+					var run = ++estimateRun, file = estimateFile;
+					var asIs = function () { if (run === estimateRun) { estimateSay("This picture is " + estimateKb(file.size) + ". It will be saved as it is."); } };
+					if (!galaxiePictures.wants(config.endpoint)) { asIs(); return; }
+					galaxiePictures.prepare(file, { quality: uploadQuality(), name: estimateName, webp: galaxiePictures.copies(config.endpoint) }).then(function (made) {
+						if (run !== estimateRun) { return; }
+						if (made.makeWebp) { estimateSay("This picture is " + estimateKb(file.size) + ". Your blog will make a smaller copy for your readers."); return; }
+						var small = made.webp || made.file;
+						if (small === file) { asIs(); return; }
+						estimateSay("This picture is " + estimateKb(file.size) + ". Your readers will get " + estimateKb(small.size) + ".");
+					}, function () { if (run === estimateRun) { estimateSay("This picture can't be read."); } });
 				};
 				var loadEstimate = function (file) {
 					if (!file || !file.data) { return; }
 					estimateFile = file.data;
-					estimateImage = null;
-					if (/^image\/(png|gif)$/i.test(file.type || "")) {
-						estimateSay("This picture is " + estimateKb(estimateFile.size) + ". PNG and GIF pictures are saved as they are, so the quality does not change them.");
-						return;
-					}
+					estimateName = file.name;
 					estimateSay("Working out the size...");
-					var img = new Image();
-					var url = URL.createObjectURL(estimateFile);
-					img.onload = function () { URL.revokeObjectURL(url); estimateImage = img; runEstimate(); };
-					img.onerror = function () { URL.revokeObjectURL(url); estimateSay("This picture is " + estimateKb(estimateFile.size) + "."); };
-					img.src = url;
+					runEstimate();
 				};
 				uppyInstance.on('file-added', loadEstimate);
 				<!--- After a crop or rotate in Uppy's image editor, the file is the edited one. --->
 				uppyInstance.on('file-editor:complete', loadEstimate);
 				uppyInstance.on('file-removed', function () {
-					estimateFile = null; estimateImage = null;
+					estimateFile = null; estimateRun++;
 					estimateSay("Pick a picture to see about how big it will be.");
 				});
 				var estimateSlider = $(config.qualitySliderSelector).data("kendoSlider");
@@ -696,7 +689,8 @@
 				// This window handles user and profile updates as well as adding new users. If the otherArgs is 'addUser', we will insert data. Otherwise, the optArgs should be the numeric User.UserId.
 				if (otherArgs == 'addUser'){
 					var windowTitle = "Add User";
-				} else if (otherArgs == 'editProfile'){
+				// No user id (createAdminInterfaceWindow(7), the User Profile icon and links): it's the person's own profile (owner 11-16).
+				} else if (otherArgs == 'editProfile' || optArgs === undefined || optArgs === null || optArgs === '' || isNaN(optArgs)){
 					var windowTitle = "User Profile";
 				} else {
 				 	var windowTitle = "Edit User";
@@ -874,10 +868,35 @@
 				var windowWidth = "<cfif session.isMobile>95%<cfelse>45%</cfif>";
 				var windowTitle = "Checking for Blog Updates";
 			} else if (Id == 41){
+				// Import and Export (2026-11-17, owner): backups and Galaxie Blog packages. See admin/adminInterface/importExport.cfm.
 				var windowName = "dataImportWindow";
+				var windowHeight = "<cfif session.isMobile>90%<cfelse>70%</cfif>";
+				var windowWidth = "<cfif session.isMobile>95%<cfelse>55%</cfif>";
+				var windowTitle = "Backup, Import and Export";
+			} else if (Id == 132){
+				// Member Groups (2026-11-19, owner, members-only step 3): admin/adminInterface/memberGroups.cfm.
+				var windowName = "memberGroupsWindow";
+				var windowHeight = "<cfif session.isMobile>90%<cfelse>80%</cfif>";
+				var windowWidth = "<cfif session.isMobile>95%<cfelse>70%</cfif>";
+				var windowTitle = "Member Groups";
+			} else if (Id == 131){
+				// Deleted posts and pages (2026-11-18, owner): admin/adminInterface/deletedPosts.cfm.
+				var windowName = "deletedPostsWindow";
+				var windowHeight = "<cfif session.isMobile>90%<cfelse>70%</cfif>";
+				var windowWidth = "<cfif session.isMobile>95%<cfelse>55%</cfif>";
+				var windowTitle = "Deleted posts and pages";
+			} else if (Id == 130){
+				// Revision history of a post or page (2026-11-18, owner): admin/adminInterface/postRevisions.cfm. optArgs = postId.
+				var windowName = "postRevisionsWindow";
+				var windowHeight = "<cfif session.isMobile>90%<cfelse>80%</cfif>";
+				var windowWidth = "<cfif session.isMobile>95%<cfelse>80%</cfif>";
+				var windowTitle = "Revision history";
+			} else if (Id == 129){
+				// The older BlogCFC import (WDDX files), until BlogCFC is in Import and Export.
+				var windowName = "blogCfcImportWindow";
 				var windowHeight = "65%";
 				var windowWidth = "<cfif session.isMobile>95%<cfelse>45%</cfif>";
-				var windowTitle = "BlogCFC/Galaxie Blog Data Import";
+				var windowTitle = "BlogCFC Import (older)";
 			} else if (Id == 42){
 				var windowName = "postHeaderWindow";
 				var windowHeight = "65%";
@@ -1245,6 +1264,12 @@
 				var windowHeight = "<cfif session.isMobile>90%<cfelse>75%</cfif>";
 				var windowWidth = "<cfif session.isMobile>95%<cfelse>75%</cfif>";
 				var windowTitle = "Email Log";
+			} else if (Id == 128){
+				// Notification Log (2026-11-16, owner): every notification sent, for debugging. See includes/grids/*/notificationLog.cfm.
+				var windowName = "notificationLogWindow";
+				var windowHeight = "<cfif session.isMobile>90%<cfelse>75%</cfif>";
+				var windowWidth = "<cfif session.isMobile>95%<cfelse>80%</cfif>";
+				var windowTitle = "Notification Log";
 			} else if (Id == 119){
 				// Moving hero wizard (11-04, owner: the Hero window's moving hero section was long and confusing): picture, heading,
 				// style and an optional cover, one step at a time. optArgs is the postId. See admin/adminInterface/movingHeroWizard.cfm.
@@ -1253,6 +1278,12 @@
 				var windowHeight = "<cfif session.isMobile>92%<cfelse>860px</cfif>";
 				var windowWidth = "<cfif session.isMobile>98%<cfelse>940px</cfif>";
 				var windowTitle = "Moving hero";
+			} else if (Id == 127){
+				// Sign-in Options (11-13, owner): Google sign-in for members and Windows sign-in; "(Optional)" in the title (owner 11-15). See admin/adminInterface/signInOptions.cfm.
+				var windowName = "signInOptionsWindow";
+				var windowHeight = "<cfif session.isMobile>92%<cfelse>85%</cfif>";
+				var windowWidth = "<cfif session.isMobile>98%<cfelse>65%</cfif>";
+				var windowTitle = "Sign-in Options (Optional)";
 			} else if (Id == 126){
 				// Reply to a comment (11-07, owner): see admin/adminInterface/commentReply.cfm. Closes when the reply is sent.
 				var windowName = "commentReplyWindow";
@@ -1458,6 +1489,21 @@
 			}
 		}, true);
 
+		// A Pickr color picker opens above every window (12-05, owner: the Vanta waves color picker didn't pop up again). Its CSS
+		// z-index (30100 in the editors) is fixed, but the windows' z-index keeps climbing: an upload window is lifted past 100000
+		// (above), and every window opened after it stacks higher still. So on each show, put the picker one step above the
+		// highest visible window or dialog. Use: pickr.on("show", galaxieRaisePickr).
+		function galaxieRaisePickr() {
+			var instance = arguments[arguments.length - 1];
+			if (!instance || typeof instance.getRoot !== "function") { return; }
+			var topZ = 30100;
+			$('.k-window:visible, .tox-dialog-wrap:visible').each(function(){
+				var z = parseInt($(this).css('zIndex'), 10);
+				if (!isNaN(z) && z > topZ) { topZ = z; }
+			});
+			instance.getRoot().app.style.setProperty('z-index', String(topZ + 10), 'important');
+		}
+
 		// Edit picture (11-05, owner): the hero picture or the cover, opened in the Upload Image window's editor (crop, rotate, flip) and
 		// saved as a new upload, so the share crops, WebP and the quality slider all apply. The Hero and Cover windows' ribbons call it.
 		function galaxieEditPicture(target, postId, csrfToken) {
@@ -1497,12 +1543,44 @@
 			}).fail(function (jqXHR) { if (jqXHR.status === 403) { createLoginWindow(); } });
 		}
 
+		// A message box for the admin windows (2026-11-14). Sign-in Options, Comment Reply and Trusted Commenters called alert2,
+		// but it was only defined inside the Scene wizard, so their messages ("Saved", "Not saved", "The domain is missing"...)
+		// never showed and the button seemed to do nothing. The title and message are plain text.
+		// A taller box for a longer message (2026-11-19, owner): the dialog's own height cut off three lines and hid them behind a scroll bar.
+		// Roughly 60 characters fit on a line; the box grows with the lines, within reason. An explicit height still wins.
+		function galaxieDialogHeight(message, height) {
+			if (height) { return height; }
+			var lines = Math.ceil(String(message || "").length / 60);
+			return lines <= 2 ? "" : Math.min(180 + lines * 26, 420) + "px";
+		}
+
+		function alert2(title, message, height) {
+			var text = function (s) { return $('<div/>').text(s || '').html(); };
+			var options = { title: text(title), message: text(message), icon: "k-ext-warning", width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>" };
+			var h = galaxieDialogHeight(message, height);
+			if (h) { options.height = h; }
+			$.when(kendo.ui.ExtAlertDialog.show(options));
+		}
+
+		// "Saved" (2026-11-16, owner): a notification that goes away by itself (common/js/galaxieNotify.js) instead of a box that needs
+		// OK, and then whatever came after OK (closing the window...) happens straight away. The old box if notifications aren't
+		// loaded. The message is plain text.
+		function galaxieSaved(message, then) {
+			var after = function () { if (typeof then === "function") { then(); } };
+			if (typeof window.galaxieNotify === "function") { galaxieNotify("Saved", message, "success"); after(); return; }
+			$.when(kendo.ui.ExtAlertDialog.show({ title: "Saved", message: $('<div/>').text(message || '').html(), icon: "k-ext-information" })).done(after);
+		}
+
 		// Asks before anything is deleted or removed (owner 11-02: every Delete or Remove asks first). onYes runs only when Yes
 		// is pressed. The title and message are plain text.
-		function galaxieConfirm(title, message, onYes) {
+		function galaxieConfirm(title, message, onYes, height, onNo) {
 			var text = function (s) { return $('<div/>').text(s || '').html(); };
-			$.when(kendo.ui.ExtYesNoDialog.show({ title: text(title), message: text(message), icon: "k-ext-question", width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>" })).done(function (answer) {
-				if (answer && answer['button'] === 'Yes') { onYes(); }
+			// height is optional (eg. "250px"), for a longer message; onNo is optional too (2026-11-15).
+			var options = { title: text(title), message: text(message), icon: "k-ext-question", width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>" };
+			var h = galaxieDialogHeight(message, height);
+			if (h) { options.height = h; }
+			$.when(kendo.ui.ExtYesNoDialog.show(options)).done(function (answer) {
+				if (answer && answer['button'] === 'Yes') { onYes(); } else if (typeof onNo === "function") { onNo(); }
 			});
 		}
 
@@ -1927,7 +2005,10 @@
 			// Email args
 			var adminEmailedNewComment = response.adminEmailedNewComment;
 			// A trusted commenter's comment is approved straight away (2026-11-07), though the owner is still emailed about it.
-			var autoApproved = response.autoApproved === true;
+			// A signed-in admin's comment is approved too (2026-12-07): the server only set autoApproved for trusted commenters, so an admin was told
+			// the comment was waiting for approval when it was already showing. adminEmailedNewComment is false exactly when the server saw a
+			// signed-in admin (the owner isn't emailed about their own comment), so it tells us without a change to ProxyController.
+			var autoApproved = response.autoApproved === true || (uiInterface == 'addComment' && response.adminEmailedNewComment === false);
 			var confirmationEmailSent = response.confirmationEmailSent;
 			var newCommentEmailSentToPostSubscribers = response.newCommentEmailSentToPostSubscribers;
 
@@ -1969,10 +2050,11 @@
 			
 				// Create the success message.
 				// The moderateComments will be returned either as 'YES/NO'. 
-				var moderateComments = '<cfoutput>#application.commentmoderation#</cfoutput>'; 
+				var moderateComments = '<cfoutput>#application.commentModeration ? "YES" : "NO"#</cfoutput>';
 				if (uiInterface == 'addComment'){
-					if (moderateComments == 'YES' && adminEmailedNewComment && !autoApproved){ // a signed-in admin's comment is approved straight away (2026-10-22)
-						var successTitle = 'Email Sent to moderator';
+					if (moderateComments == 'YES' && !autoApproved){ // a signed-in admin's comment is approved straight away (2026-10-22)
+						// Waiting for approval, even when the email about it couldn't be sent (2026-12-04).
+						var successTitle = adminEmailedNewComment ? 'Email Sent to moderator' : 'Your comment has been sent';
 						var successMessage = 'Your comment has been sent to the administrator for approval.';
 					} else  {
 						var successTitle = 'Your comment has been posted';
@@ -2079,7 +2161,7 @@
 				if (response['button'] == 'Yes'){// remember that js is case sensitive.
 					
 					// Get the token via the URL.
-					var token = <cfoutput>'#url.token#'</cfoutput>;
+					var token = <cfoutput>'#encodeForJavaScript(URL.token ?: "")#'</cfoutput>;
 					
 					// Submit form via AJAX.
 					$.ajax({
@@ -2138,9 +2220,9 @@
 				if (response['button'] == 'Yes'){// remember that js is case sensitive.
 					
 					// Get the email address and token via the URL.
-					var email = <cfoutput>'#url.email#'</cfoutput>;
-					var token = <cfoutput>'#url.token#'</cfoutput>;
-					<cfif isDefined("URL.commentId")>commentId: <cfoutput>#URL.commentId#</cfoutput></cfif>;
+					var email = <cfoutput>'#encodeForJavaScript(URL.email ?: "")#'</cfoutput>;
+					var token = <cfoutput>'#encodeForJavaScript(URL.token ?: "")#'</cfoutput>;
+					<cfif isDefined("URL.commentId")>commentId: <cfoutput>#val(URL.commentId)#</cfoutput></cfif>;
 					// alert(email);
 					
 					// Submit form via AJAX.

@@ -2,7 +2,7 @@
 <!--- cfoutput: an included template only evaluates #...# inside cfoutput, even within the caller's cfquery. --->
 <cfoutput>
 		<cfif arguments.showPopularPosts>
-				ORDER BY NumViews/(month(current_date())-month(DatePosted)+12*(year(current_date())-year(DatePosted))+1) #arguments.params.orderByDir#
+				ORDER BY NumViews/(CASE WHEN (month(current_date())-month(DatePosted)+12*(year(current_date())-year(DatePosted))+1) < 1 THEN 1 ELSE (month(current_date())-month(DatePosted)+12*(year(current_date())-year(DatePosted))+1) END) #arguments.params.orderByDir#
 		<cfelse>
 			<cfif arguments.showPromoteAtTopOfQuery>
 				ORDER BY Post.Promote DESC, Post.BlogSortDate DESC, Post.DatePosted #arguments.params.orderByDir#

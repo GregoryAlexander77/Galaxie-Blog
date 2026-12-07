@@ -240,6 +240,40 @@
 		</cftry>
 	</cffunction>
 
+	<cffunction name="createWebpCopy" access="public" output="false" returntype="string"
+			hint="A WebP copy of an uploaded picture, for a browser that can't make one (Safari). Returns its full path in the temporary folder, or empty when it can't be made or isn't clearly smaller.">
+		<cfargument name="imagePath" type="string" required="yes">
+		<cfargument name="quality" type="numeric" required="no" default="0.8">
+		<cfset var copyPath = getTempDirectory() & "galaxie-" & createUUID() & ".webp">
+		<cftry>
+			<cfset imageWrite(imageRead(arguments.imagePath), copyPath, min(arguments.quality, 0.95), true)>
+			<cfif getFileInfo(copyPath).size lt getFileInfo(arguments.imagePath).size * 0.9>
+				<cfreturn copyPath>
+			</cfif>
+			<cfcatch type="any"></cfcatch>
+		</cftry>
+		<cftry><cfif fileExists(copyPath)><cfset fileDelete(copyPath)></cfif><cfcatch type="any"></cfcatch></cftry>
+		<cfreturn "">
+	</cffunction>
+
+	<cffunction name="saveCardCopy" access="public" output="false" returntype="void"
+			hint="Puts the WebP card the browser made (galaxiePictures.js) next to the card createCardImage made, or removes the old WebP when there is no new one. photo.png and photo.jpg share one WebP name, so with a card of the other kind there, neither gets a WebP.">
+		<cfargument name="pictureFile" type="string" required="yes" hint="The uploaded picture's file name.">
+		<cfargument name="cardCopy" type="string" required="yes" hint="The full path to the browser's WebP, or empty.">
+		<cfset var baseName = reReplace(arguments.pictureFile, "\.[^.]+$", "")>
+		<cfset var folder = expandPath(application.baseUrl & "/enclosures/cards")>
+		<cfset var otherKind = folder & "/" & baseName & (listLast(arguments.pictureFile, ".") eq "png" ? ".jpg" : ".png")>
+		<cftry>
+			<cfif len(arguments.cardCopy) and directoryExists(folder) and not fileExists(otherKind)>
+				<cffile action="move" source="#arguments.cardCopy#" destination="#folder#/#baseName#.webp" mode="644" nameconflict="overwrite">
+			<cfelse>
+				<cfif len(arguments.cardCopy)><cfset fileDelete(arguments.cardCopy)></cfif>
+				<cfif fileExists(folder & "/" & baseName & ".webp")><cfset fileDelete(folder & "/" & baseName & ".webp")></cfif>
+			</cfif>
+			<cfcatch type="any"><!--- The card createCardImage made is used. ---></cfcatch>
+		</cftry>
+	</cffunction>
+
 	<cffunction name="getCardImageUrl" access="public" output="false" returntype="string"
 			hint="The card-sized copy of a post's picture (createCardImage) when it exists, or else the address given. Takes a picture's address (/blog/enclosures/name.jpg) and looks for /enclosures/cards/name.webp, then name.jpg (or the picture's own format).">
 		<cfargument name="imageUrl" type="string" required="yes">
@@ -247,14 +281,116 @@
 		<cfset var baseName = reReplaceNoCase(fileName, "\.[^.]+$", "")>
 		<cfset var candidate = "">
 		<cfif not len(fileName) or not reFindNoCase("\.(jpe?g|png|webp|gif)$", fileName)><cfreturn arguments.imageUrl></cfif>
-		<cfloop list="#baseName#.webp,#fileName#,#baseName#.jpg" index="candidate">
+		<cfloop list="#baseName#.webp,#fileName#,#baseName#.jpg,#baseName#.png" index="candidate">
 			<cfif fileExists(expandPath(application.baseUrl & "/enclosures/cards/" & candidate))>
 				<cfreturn application.baseUrl & "/enclosures/cards/" & candidate>
 			</cfif>
 		</cfloop>
 		<cfreturn arguments.imageUrl>
 	</cffunction>
-			
+
+	<cffunction name="getResponsiveImage" access="public" output="false" returntype="struct"
+			hint="Smaller copies of the picture at the top of a post, for phones (2026-12-07, PageSpeed Insights: a 1439 pixel, 175 KB JPEG was sent to a phone that showed it 576 pixels wide, and as a JPEG, not WebP). Made the first time the post is shown, in /enclosures/sizes/ (the same folders under it as the picture's own), 640, 960 and 1280 pixels wide where the picture is wider than that, and made again when the picture changes. As WebP where the engine writes WebP, plus a full-size WebP of a JPG or PNG; else in the picture's own format (ColdFusion 2023 can't write WebP). Returns { srcset, webp }: srcset for an img (webp false) or for a WebP source in a picture element (webp true), and srcset empty when there are no copies (a picture that isn't in /enclosures/, is 640 pixels wide or less, is a GIF, or could not be read): then the page shows the picture alone, as before.">
+		<cfargument name="imageUrl" type="string" required="yes" hint="The picture's address, eg. /blog/enclosures/name.jpg.">
+		<cfargument name="width" type="numeric" required="yes" hint="The picture's own width in pixels.">
+		<cfargument name="quality" type="numeric" required="no" default="0.8">
+		<cfset var result = { srcset: "", webp: false }>
+		<cfset var root = application.baseUrl & "/enclosures/">
+		<cfset var relative = "">
+		<cfset var path = "">
+		<cfset var extension = "">
+		<cfset var copyExtension = "">
+		<cfset var folder = "">
+		<cfset var folderUrl = "">
+		<cfset var baseName = "">
+		<cfset var widths = []>
+		<cfset var w = 0>
+		<cfset var entries = []>
+		<cfset var copyPath = "">
+		<cfset var stamp = "">
+		<cfset var picture = "">
+		<cfset var copy = "">
+		<cfset var level = "">
+		<cfset var part = "">
+		<cfif not structKeyExists(application, "galaxieResponsiveImages") or structCount(application.galaxieResponsiveImages) gt 5000>
+			<cfset application.galaxieResponsiveImages = {}>
+		</cfif>
+		<cftry>
+			<cfif left(arguments.imageUrl, len(root)) neq root or find("..", arguments.imageUrl) or find("?", arguments.imageUrl) or arguments.width lte 640>
+				<cfreturn result>
+			</cfif>
+			<cfset relative = mid(arguments.imageUrl, len(root) + 1, len(arguments.imageUrl))>
+			<!--- Not the copies the blog makes itself. --->
+			<cfif reFindNoCase("^(sizes|cards|facebook|twitter|google|pinterest|classic|instagram|linkedin)/", relative)>
+				<cfreturn result>
+			</cfif>
+			<cfset extension = lCase(listLast(relative, "."))>
+			<cfif not listFind("jpg,jpeg,png,webp", extension) or (extension eq "webp" and not application.imageEngineSupportsWebP)>
+				<cfreturn result>
+			</cfif>
+			<cfset path = expandPath(arguments.imageUrl)>
+			<cfif not fileExists(path)>
+				<cfreturn result>
+			</cfif>
+			<cfset stamp = dateTimeFormat(getFileInfo(path).lastModified, "yyyymmddHHnnss") & "-" & arguments.width>
+			<cfif structKeyExists(application.galaxieResponsiveImages, arguments.imageUrl) and application.galaxieResponsiveImages[arguments.imageUrl].stamp eq stamp>
+				<cfreturn duplicate(application.galaxieResponsiveImages[arguments.imageUrl].result)>
+			</cfif>
+			<cfset copyExtension = application.imageEngineSupportsWebP ? "webp" : extension>
+			<cfset folderUrl = root & "sizes/" & reReplace(relative, "[^/]+$", "")>
+			<cfset folder = expandPath(folderUrl)>
+			<cfif not listFind("/,\", right(folder, 1))><cfset folder = folder & "/"></cfif>
+			<cfset baseName = reReplaceNoCase(getFileFromPath(path), "\.[^.]+$", "")>
+			<cfloop list="640,960,1280" index="w">
+				<cfif w lt arguments.width><cfset arrayAppend(widths, w)></cfif>
+			</cfloop>
+			<!--- A full-size WebP of a JPG or PNG. --->
+			<cfif copyExtension neq extension><cfset arrayAppend(widths, arguments.width)></cfif>
+			<cflock name="galaxieResponsiveImage_#hash(path)#" type="exclusive" timeout="30">
+				<cfloop array="#widths#" index="w">
+					<cfset copyPath = folder & baseName & "-" & w & "." & copyExtension>
+					<cfif not fileExists(copyPath) or dateCompare(getFileInfo(copyPath).lastModified, getFileInfo(path).lastModified) lt 0>
+						<!--- Each new folder readable by the web server, one at a time (see createCardImage: on galaxieblog.org Lucee runs as
+						root and made folders root-only, and Apache answered 403). --->
+						<cfif not directoryExists(folder)>
+							<cfset level = expandPath(root & "sizes")>
+							<cfloop list="#reReplace(relative, '[^/]+$', '')#" delimiters="/" index="part">
+								<cfif not directoryExists(level)>
+									<cfdirectory action="create" directory="#level#">
+									<cftry><cfset fileSetAccessMode(level, "755")><cfcatch type="any"></cfcatch></cftry>
+								</cfif>
+								<cfset level = level & "/" & part>
+							</cfloop>
+							<cfif not directoryExists(level)>
+								<cfdirectory action="create" directory="#level#">
+								<cftry><cfset fileSetAccessMode(level, "755")><cfcatch type="any"></cfcatch></cftry>
+							</cfif>
+						</cfif>
+						<cfif not isImage(picture)><cfset picture = imageRead(path)></cfif>
+						<cfset copy = imageCopy(picture, 0, 0, imageGetWidth(picture), imageGetHeight(picture))>
+						<cfif w lt imageGetWidth(copy)><cfset imageResize(copy, w, "", "highQuality")></cfif>
+						<cfset imageWrite(copy, copyPath, arguments.quality, true)>
+						<cftry><cfset fileSetAccessMode(copyPath, "644")><cfcatch type="any"></cfcatch></cftry>
+					</cfif>
+				</cfloop>
+			</cflock>
+			<cfloop array="#widths#" index="w">
+				<cfset arrayAppend(entries, folderUrl & baseName & "-" & w & "." & copyExtension & " " & w & "w")>
+			</cfloop>
+			<!--- The picture itself is the largest. --->
+			<cfif copyExtension eq extension>
+				<cfset arrayAppend(entries, arguments.imageUrl & " " & arguments.width & "w")>
+			</cfif>
+			<cfset result.srcset = arrayToList(entries, ", ")>
+			<cfset result.webp = (copyExtension neq extension)>
+			<cfset application.galaxieResponsiveImages[arguments.imageUrl] = { stamp: stamp, result: duplicate(result) }>
+			<cfcatch type="any">
+				<cfset result = { srcset: "", webp: false }>
+			</cfcatch>
+		</cftry>
+		<cfreturn result>
+	</cffunction>
+
 	<cffunction name="createSocialMediaImages" access="public" output="false" returntype="any" hint="Creates images for social media sharing.">
 		<cfargument name="imagePath" type="string" required="yes" hint="Provide the path to the image.">
 		<cfargument name="socialMediaPlatform" type="string" required="yes" hint="Provide the social media platform. The valid arguments are: facebook, twitter, instagram, linkedIn, google, pinterest, and classic. Logic will determine the best size for the image to fit the platform's image share specification. 'classic' is the universal 1200x900 fallback crop, always generated - see seoMetaTags.cfm. 'pinterest' (1000x1500) is only generated when the source image clears that full threshold - there is no smaller fallback tier for it, so createSocialMediaImages() returns false and writes nothing when it doesn't qualify.">

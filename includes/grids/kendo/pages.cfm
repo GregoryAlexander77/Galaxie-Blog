@@ -12,7 +12,7 @@
 <head><cfoutput>
 	<script type="text/javascript" src="#application.baseUrl#/common/libs/dayjs/dayjs.min.js"></script>
 	</cfoutput>
-	<p><cfif not session.isMobile>All columns are sortable and searchable/filterable. Pages are different than blog posts as they don't have a date and are not placed on the main blog page. To release a page, check the Released checkbox and click Save on the toolbar.</cfif> Click on a page's title or body to view its details.</p>
+	<p><cfif not session.isMobile>All columns are sortable and searchable/filterable. Pages are different than blog posts as they don't have a date and are not placed on the main blog page. To release a page, check the Released checkbox and click Save on the toolbar.</cfif> Click on a page's title or body to view its details. Delete here takes a page off your site; to show it again, open it and uncheck Remove. A page deleted for good from its details can be brought back for 30 days from <a href="javascript:createAdminInterfaceWindow(131);">Deleted posts and pages</a>.</p>
 	<button id="newPageBtn" class="k-button k-primary" type="button" onclick="createAdminInterfaceWindow(24,'newPage');">Create New Page</button>
 </head>
 
@@ -32,7 +32,7 @@
 	}
 </script>
 <script type="text/x-kendo-template" id="titleTemplate">
-	<a href="javascript:createAdminInterfaceWindow(6, #: PostId #);">#: Title #</a>
+	<a href="javascript:createAdminInterfaceWindow(6, #: PostId #);">#: Title #</a># if (data.ReadAccess) { # <i class="fas fa-lock galaxieGridLock" title="#: data.ReadAccess === 'members' ? 'Only signed-in members can read this' : 'Only members in some groups can read this' #" aria-label="#: data.ReadAccess === 'members' ? 'Only signed-in members can read this' : 'Only members in some groups can read this' #"></i># } #
 </script>
 <cfif not session.isMobile>
 <script type="text/x-kendo-template" id="bodyTemplate">
@@ -89,6 +89,7 @@
 		});
 		<!--- Note: pages never prompt to email subscribers on release (emailSubscriber=false above), same as the jsGrid version. --->
 
+		galaxieGridKeepRow(pagesDs);
 		$("#<cfoutput>#gridName#</cfoutput>").kendoGrid({
 			dataSource: pagesDs,
 			editable: true,
@@ -156,7 +157,7 @@
 				filterable: true,
 				width: "<cfif session.isMobile>15<cfelse>7</cfif>%"
 			}, {
-				command: [galaxieGridDeleteCommand("page", ["Title"], "It is taken off your site.")],
+				command: [$.extend(galaxieGridDeleteCommand("page", ["Title"], "It is taken off your site. To show it again, open it and uncheck Remove."), { attr: 'title="Take this page off your site"' })],
 				title: "&nbsp;",
 				width: "<cfif session.isMobile>15<cfelse>7</cfif>%"
 			}]

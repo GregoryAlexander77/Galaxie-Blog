@@ -1,3 +1,5 @@
+<!--- Error Log (2026-11-20): the Delete button only shows to people the server lets delete (ReleasePost), so nobody gets a button that fails. --->
+<cfset canDeleteErrors = structKeyExists(session, "capabilityList") and (listFindNoCase(session.capabilityList, "ReleasePost")) ? "true" : "false">
 <!doctype html>
 <cfsilent>
 <!--- Kendo Grid version of ../jsGrid/errorLog.cfm. Every field is read only (the jsGrid twin
@@ -27,7 +29,7 @@
 	<script type="text/javascript" src="#application.baseUrl#/common/libs/dayjs/dayjs.min.js"></script>
 	</cfoutput>
 	<cfif len(pageTitle)><h2><cfoutput>#pageTitle#</cfoutput></h2></cfif>
-	<p>All columns are sortable and searchable/filterable. Click on the ID to see the error detail, or the IP to see every error from that IP. Note: to conserve resources, this query only returns the last 10000 rows of data. However, all of the data inside the retention period specified in the blog options interface is intact in the Error table in the database if you need to perform further manual analysis.</p>
+	<p>Every error your site ran into, newest first: the page, the message and the visitor's IP address. Errors are kept for as long as Blog Options &gt; Logging says (one year unless you change it); this window shows the newest 10,000, and the rest are still in the database. Click an ID to see the error's details, or an IP address to see every error from it. All columns can be sorted and filtered.</p>
 </head>
 
 <body>
@@ -66,6 +68,13 @@
 						return { models: kendo.stringify([options]) };
 					}
 				}
+			},
+			<!--- A delete that failed (2026-11-20): say so, and read the list again so the row comes back. --->
+			error: function (e) {
+				if (e.xhr && e.xhr.status === 403) { createLoginWindow(); return; }
+				kendo.ui.ExtAlertDialog.show({ title: "Error deleting error log entry", message: "The error log entry could not be deleted.", icon: "k-ext-error", width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>" });
+				var ds = this;
+				setTimeout(function () { ds.read(); }, 50);
 			},
 			cache: false,
 			pageSize: <cfif session.isMobile>7<cfelse>15</cfif>,
@@ -141,7 +150,8 @@
 				width: "<cfif session.isMobile>30<cfelse>15</cfif>%",
 				template: "#= dayjs(Date).format('MM/DD/YYYY h:mm A') #"
 			}, {
-				command: [galaxieGridDeleteCommand("error", ["ErrorMessage"])],
+				command: [$.extend(galaxieGridDeleteCommand("error", ["ErrorMessage"]), { attr: 'title="Delete this error from the log"' })],
+				hidden: <cfoutput>#canDeleteErrors eq "true" ? "false" : "true"#</cfoutput>,
 				title: "&nbsp;",
 				width: "<cfif session.isMobile>20<cfelse>8</cfif>%"
 			}]

@@ -17,8 +17,7 @@ whether the mail server took it. Never the message itself. Read-only; the grid f
 	<cfinclude template="#application.baseUrl#/common/libs/jsGrid/kendoThemeCss.cfm">
 	<script type="text/javascript" src="#application.baseUrl#/common/libs/jsGrid/jsgrid.min.js"></script>
 	<script type="text/javascript" src="#application.baseUrl#/common/libs/dayjs/dayjs.min.js"></script>
-	</cfoutput><!-- Fontawesome css -->
-	<link rel="stylesheet" href="https://stackpath.bootstrapcdn.com/font-awesome/4.7.0/css/font-awesome.min.css">
+	</cfoutput><!--- Font Awesome: the admin page already loads 6.7.2 (head.cfm), and 6 still answers to the 4.x name "FontAwesome" used by the buttons below, so the old 4.7 link from stackpath.bootstrapcdn.com is gone (2026-11-11). --->
 	
 	<cfif len(pageTitle)><h2><cfoutput>#pageTitle#</cfoutput></h2></cfif>
 	<p>Every email the blog sent in the last 90 days, newest first. "Sent" means your mail server took it; a message it refuses later (a wrong address, a full mailbox) is reported to your blog's fail-to address, not here. Messages themselves are never kept. To search, type above a column and press the search button on the right.</p>
@@ -218,15 +217,15 @@ whether the mail server took it. Never the message itself. Read-only; the grid f
 				updateButtonClass: "jsgrid-update-button",
 				cancelEditButtonClass: "jsgrid-cancel-edit-button",
 
-				searchModeButtonTooltip: "Switch to searching",
-				insertModeButtonTooltip: "Switch to inserting",
-				editButtonTooltip: "Edit",
-				deleteButtonTooltip: "Delete",
-				searchButtonTooltip: "Search",
-				clearFilterButtonTooltip: "Clear filter",
-				insertButtonTooltip: "Insert",
-				updateButtonTooltip: "Update",
-				cancelEditButtonTooltip: "Cancel edit",
+				searchModeButtonTooltip: "Show the search row",
+				insertModeButtonTooltip: "Show the row for adding a new email",
+				editButtonTooltip: "Change this row here in the grid",
+				deleteButtonTooltip: "Delete this email from the log",
+				searchButtonTooltip: "Search for what you typed in the search row",
+				clearFilterButtonTooltip: "Clear the search and show everything",
+				insertButtonTooltip: "Add this new email",
+				updateButtonTooltip: "Save the changes to this row",
+				cancelEditButtonTooltip: "Throw away the changes to this row",
 
 				editButton: <cfoutput>#showEditButton#</cfoutput>,
 				deleteButton: <cfoutput>#showDeleteButton#</cfoutput>,

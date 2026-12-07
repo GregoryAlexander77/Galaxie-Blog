@@ -8,13 +8,14 @@ owner sees is exactly what visitors will see once saved. The old screen (window 
 <cfset editorThemes = themeEditorObj.getThemeList()>
 <cfset editorContent = themeEditorObj.getContentList()>
 <cfset editorCode = themeEditorObj.getCustomCode()>
+<cfset editorCodeByTheme = themeEditorObj.getCustomCodeByTheme()>
 <cfset editorFonts = application.blog.getFont()>
 <cfquery name="editorKendoThemes" datasource="#application.dsn#">
 	SELECT KendoThemeId, KendoTheme, DarkTheme FROM KendoTheme ORDER BY KendoTheme
 </cfquery>
 
 <!--- The data for the script, with bracket keys so Adobe ColdFusion keeps their case. --->
-<cfset themeKeys = "ThemeId,ThemeAlias,ThemeName,SelectedTheme,KendoThemeId,Breakpoint,ContentWidth,MainContainerWidth,SideBarContainerWidth,SiteOpacity,AlignBlogMenuWithBlogContent,StretchHeaderAcrossPage,FontId,FontSize,FontSizeMobile,MenuFontId,BlogNameFontId,BlogNameFontSize,BlogNameFontSizeMobile,BlogNameTextColor,DisplayBlogName,IncludeBackgroundImages,BlogBackgroundImage,BlogBackgroundImageMobile,BlogBackgroundColor,BlogBackgroundImagePosition,BlogBackgroundImageRepeat,HeaderBackgroundImage,HeaderStyle,HeaderBackgroundColor,HeaderBodyDividerImage,MenuBackgroundImage,TopMenuAlign,CoverKendoMenuWithMenuBackgroundImage,LogoImage,LogoImageMobile,DefaultLogoImageForSocialMediaShare,FooterImage,Font,FontType,MenuFont,MenuFontType,BlogNameFont,BlogNameFontType,DarkTheme">
+<cfset themeKeys = "ThemeId,ThemeAlias,ThemeName,SelectedTheme,KendoThemeId,Breakpoint,ContentWidth,MainContainerWidth,SideBarContainerWidth,SiteOpacity,AlignBlogMenuWithBlogContent,StretchHeaderAcrossPage,FontId,FontSize,FontSizeMobile,MenuFontId,BlogNameFontId,BlogNameFontSize,BlogNameFontSizeMobile,BlogNameTextColor,DisplayBlogName,IncludeBackgroundImages,BlogBackgroundImage,BlogBackgroundImageMobile,BlogBackgroundColor,BlogBackgroundImagePosition,BlogBackgroundImageRepeat,HeaderBackgroundImage,HeaderStyle,HeaderBackgroundColor,HeaderBodyDividerImage,MenuBackgroundImage,TopMenuAlign,CoverKendoMenuWithMenuBackgroundImage,LogoImage,LogoImageMobile,DefaultLogoImageForSocialMediaShare,FooterImage,LogoMobileWidth,LogoPaddingLeft,UseTheme,Font,FontType,MenuFont,MenuFontType,BlogNameFont,BlogNameFontType,DarkTheme">
 <cfset themeData = []>
 <cfloop array="#editorThemes#" index="thisTheme">
 	<cfset row = {}>
@@ -44,6 +45,20 @@ owner sees is exactly what visitors will see once saved. The old screen (window 
 		</cfif>
 	</cfloop>
 </cfloop>
+<!--- The pictures in images/logo, offered on Customize > Logos and pictures even when no theme uses them yet (2026-12-07): the
+phone logos (a file name with "mobile" in it, like the 120px copies of the shipped theme logos) and the rest for the logo. --->
+<cfset logoMobileFiles = []>
+<cfset logoFiles = []>
+<cfset logoFolder = expandPath(application.baseUrl & "/images/logo")>
+<cfif directoryExists(logoFolder)>
+	<cfloop array="#directoryList(logoFolder, false, 'name', '*.png|*.gif|*.webp|*.svg')#" index="thisFile">
+		<cfif reFind("^[A-Za-z0-9_\-. ]+$", thisFile)>
+			<cfif findNoCase("mobile", thisFile)><cfset arrayAppend(logoMobileFiles, "/images/logo/" & thisFile)><cfelse><cfset arrayAppend(logoFiles, "/images/logo/" & thisFile)></cfif>
+		</cfif>
+	</cfloop>
+	<cfset arraySort(logoMobileFiles, "textnocase")>
+	<cfset arraySort(logoFiles, "textnocase")>
+</cfif>
 <cfset fontData = []>
 <cfloop array="#editorFonts#" index="thisFont">
 	<cfset arrayAppend(fontData, { "id" = toString(thisFont["FontId"]), "name" = toString(thisFont["Font"]) })>
@@ -69,6 +84,9 @@ owner sees is exactly what visitors will see once saved. The old screen (window 
 	.themeCardText { padding: 8px 10px 10px; display: flex; flex-direction: column; gap: 8px; }
 	.themeCardButtons { display: flex; gap: 6px; }
 	.themeCardButtons .k-button { flex: 1 1 auto; min-width: 0; white-space: nowrap; padding-left: 6px; padding-right: 6px; }
+	.themeCardOffer { display: flex; align-items: center; gap: 6px; }
+	.themeCard.notOffered .themeCardPicture, .themeCard.notOffered b { opacity: .55; }
+	#codeThemeRow .k-dropdown, #codeThemeRow .k-dropdownlist { width: 280px; }
 	#themeLookPanel { flex: 0 0 <cfif session.isMobile>100%<cfelse>40%</cfif>; display: flex; flex-direction: column; min-width: 0; border-right: 1px solid rgba(128,128,128,.35); }
 	#themeLookTop { flex: 0 0 auto; padding: 8px 10px; display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }
 	#themeLookFields { flex: 1 1 auto; overflow-y: auto; overflow-x: hidden; }
@@ -84,6 +102,8 @@ owner sees is exactly what visitors will see once saved. The old screen (window 
 	.brandCardArt img { max-width: 90%; max-height: 96px; }
 	.brandCardTitle { font-weight: bold; }
 	.brandCardButtons { display: flex; flex-wrap: wrap; gap: 6px; }
+	.picturePath { display: flex; align-items: center; gap: 6px; margin-top: 6px; max-width: 520px; }
+	.picturePath input.k-textbox { flex: 1; min-width: 0; }
 	.contentStatus { font-weight: bold; }
 	#themeEditorView-code textarea { width: 95%; font-family: Consolas, monospace; }
 	@media (max-width: 900px) {
@@ -100,18 +120,16 @@ owner sees is exactly what visitors will see once saved. The old screen (window 
 <cfoutput>
 <div id="themeEditor">
 	<div id="themeEditorTabs" class="#blockClass#" role="tablist">
-		<button type="button" class="k-button themeEditorTab" data-view="themes">Themes</button>
-		<button type="button" class="k-button themeEditorTab" data-view="customize">Customize</button>
-		<button type="button" class="k-button themeEditorTab" data-view="branding">Branding</button>
-		<button type="button" class="k-button themeEditorTab" data-view="content">Content</button>
-		<button type="button" class="k-button themeEditorTab" data-view="code">Custom code</button>
-		<span style="flex: 1 1 auto;"></span>
-		<a href="##" id="themeEditorClassic" title="Every setting, in the old Themes screen">All settings (classic screen)</a>
+		<button type="button" class="k-button themeEditorTab" data-view="themes" title="Pick the theme your site uses">Themes</button>
+		<button type="button" class="k-button themeEditorTab" data-view="customize" title="Change a theme's layout, fonts, colors and pictures">Customize</button>
+		<button type="button" class="k-button themeEditorTab" data-view="branding" title="Your logo and pictures, the same in every theme">Branding</button>
+		<button type="button" class="k-button themeEditorTab" data-view="content" title="Show, hide or edit the About, footer, menu and sidebar boxes">Content</button>
+		<button type="button" class="k-button themeEditorTab" data-view="code" title="Your own code on every page, for advanced use">Custom code</button>
 	</div>
 
 	<!--- Themes --->
 	<div class="themeEditorView #altClass#" id="themeEditorView-themes">
-		<p class="themeEditorLead">Pick how your site looks. Every theme uses your logo, your pictures and your content; Customize changes only that theme's look.</p>
+		<p class="themeEditorLead">Pick how your site looks. Customize changes only that theme's look, logos included. Rename or copy a theme here, and choose which themes visitors can switch to.</p>
 		<div class="themeEditorNote" id="themeNoneNote" style="display: none;">No theme is chosen, so your site shows a different theme each day. Pick one with <b>Use this theme</b>.</div>
 		<div class="themeEditorNote" id="themeOneNote" style="display: none;"><span id="themeOneNoteText"></span> <a href="##" id="themeUseNone">Show a different theme each day instead</a></div>
 		<div class="themeEditorGrid" id="themeGallery"></div>
@@ -143,7 +161,7 @@ owner sees is exactly what visitors will see once saved. The old screen (window 
 	<!--- Branding --->
 	<div class="themeEditorView #altClass#" id="themeEditorView-branding">
 		<p class="themeEditorLead">Your site's own pictures. They are the same in every theme, so you set them once.</p>
-		<div class="themeEditorNote" id="brandMixedNote" style="display: none;">Your themes have different logos at the moment. A logo set here is used in every theme.</div>
+		<div class="themeEditorNote" id="brandMixedNote" style="display: none;">Your themes have different logos at the moment. A picture set here is used in every theme. To give one theme its own, use Customize &gt; Logos and pictures.</div>
 		<div class="themeEditorGrid" id="brandGallery"></div>
 	</div>
 
@@ -157,14 +175,19 @@ owner sees is exactly what visitors will see once saved. The old screen (window 
 	<div class="themeEditorView #altClass#" id="themeEditorView-code">
 		<table align="center" class="k-content adminBlocks" width="100%" cellpadding="5" cellspacing="0" border="0" style="table-layout: fixed">
 			<colgroup><col style="width: 20%"><col></colgroup>
-			<tr><td colspan="2" class="#blockClass#"><b>For advanced use.</b> This code is added to every page of your site, in every theme. A mistake can break your site, so only add code you trust, such as an analytics, verification or chat snippet. It isn't added to the admin pages or to the preview here.</td></tr>
+			<tr><td colspan="2" class="#blockClass#"><b>For advanced use.</b> This code is added to every page of your site, in every theme or only the theme you pick below. A mistake can break your site, so only add code you trust, such as an analytics, verification or chat snippet. It isn't added to the admin pages or to the preview here.</td></tr>
 			<cfif not editorCode.same>
 			<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
-			<tr><td colspan="2" class="#blockClass#">Your themes have different code at the moment. This shows the code of the theme in use; saving puts it in every theme.</td></tr>
+			<tr><td colspan="2" class="#blockClass#">Your themes have different code at the moment. Every theme shows the code of the theme in use, and saving it puts it in every theme. Pick a theme below to see or change only its own.</td></tr>
 			</cfif>
+			<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+			<tr id="codeThemeRow">
+				<td class="#blockClass#" align="right"><label for="codeTheme">For:</label></td>
+				<td class="#blockClass#"><input id="codeTheme"></td>
+			</tr>
 			<tr class="blockSpacer"><td colspan="2" class="#blockClass#"></td></tr>
 			<cfset codeClass = HtmlUtilsObj.getKendoClass(blockClass)>
-			<tr class="blockSpacer"><td colspan="2" class="border #codeClass#"></td></tr>
+			<tr class="blockSpacer"><td colspan="2" class="border sectionDivider #codeClass#"></td></tr>
 			<tr><td colspan="2" class="#codeClass#">In the page header, such as analytics or site verification tags.</td></tr>
 			<tr class="blockSpacer"><td colspan="2" class="border #codeClass#"></td></tr>
 			<tr>
@@ -180,7 +203,7 @@ owner sees is exactly what visitors will see once saved. The old screen (window 
 			</tr>
 			<tr class="blockSpacer"><td colspan="2" class="#codeClass#"></td></tr>
 			<cfset codeClass = HtmlUtilsObj.getKendoClass(codeClass)>
-			<tr class="blockSpacer"><td colspan="2" class="border #codeClass#"></td></tr>
+			<tr class="blockSpacer"><td colspan="2" class="border sectionDivider #codeClass#"></td></tr>
 			<tr><td colspan="2" class="#codeClass#">The tags for the small icon in the browser tab (favicon). Upload the icon files on the Branding tab first; most favicon makers give you these tags.</td></tr>
 			<tr class="blockSpacer"><td colspan="2" class="border #codeClass#"></td></tr>
 			<tr>
@@ -206,6 +229,11 @@ $(function () {
 	var THEMES = <cfoutput>#serializeJSON(themeData)#</cfoutput>;
 	var KENDO = <cfoutput>#serializeJSON(kendoData)#</cfoutput>;
 	var FONTS = <cfoutput>#serializeJSON(fontData)#</cfoutput>;
+	var LOGO_MOBILE_FILES = <cfoutput>#serializeJSON(logoMobileFiles)#</cfoutput>;
+	var LOGO_FILES = <cfoutput>#serializeJSON(logoFiles)#</cfoutput>;
+	<!--- Each theme's own code, with </ broken up so a </script> in it can't end this script. --->
+	var CODE_BY_THEME = <cfoutput>#replace(serializeJSON(editorCodeByTheme), "</", "<\/", "all")#</cfoutput>;
+	var CODE_EVERY = <cfoutput>#replace(serializeJSON({ "head" = editorCode.head, "tail" = editorCode.tail, "favicon" = editorCode.favicon }), "</", "<\/", "all")#</cfoutput>;
 	var CONTENT = <cfoutput>#serializeJSON(contentData)#</cfoutput>;
 	var BLOCK = "<cfoutput>#blockClass#</cfoutput>", ALT = "<cfoutput>#altClass#</cfoutput>";
 
@@ -247,7 +275,6 @@ $(function () {
 		if (name === "customize" && !current) { startCustomize((inUse() || THEMES[0]).ThemeId); }
 	}
 	$(".themeEditorTab").on("click", function () { showView($(this).data("view")); });
-	$("#themeEditorClassic").on("click", function (e) { e.preventDefault(); createAdminInterfaceWindow(29); });
 
 	// ---------- Themes ----------
 	function drawGallery() {
@@ -262,10 +289,19 @@ $(function () {
 			var picture = GalaxieThemeCards.picture($.extend({}, t, { Dark: !!(kendoTheme && kendoTheme.dark) }), { siteName: SITE_NAME, baseUrl: BASE });
 			if (isUsed) { picture.append('<span class="themeCardPill">In use</span>'); }
 			var buttons = $('<div class="themeCardButtons"></div>');
-			buttons.append($('<button type="button" class="k-button"></button>').text(isUsed ? "In use" : "Use this theme").prop("disabled", !!isUsed).on("click", function () { useTheme(t); }));
-			buttons.append($('<button type="button" class="k-button">Customize</button>').on("click", function () { startCustomize(t.ThemeId); showView("customize"); }));
+			buttons.append($('<button type="button" class="k-button"></button>').text(isUsed ? "In use" : "Use this theme").attr("title", isUsed ? "Your site uses this theme" : "Switch your site to this theme").prop("disabled", !!isUsed).on("click", function () { useTheme(t); }));
+			buttons.append($('<button type="button" class="k-button" title="Change the layout, fonts, colors and pictures of this theme">Customize</button>').on("click", function () { startCustomize(t.ThemeId); showView("customize"); }));
 			var fonts = $('<div class="themeCardFonts k-form-hint"></div>').append(GalaxieThemeCards.fontsLine(t));
-			card.append(picture, $('<div class="themeCardText"></div>').append($("<b></b>").text(t.ThemeName), fonts, buttons));
+			// Rename, copy and offer to visitors (2026-12-07), as the old Theme Settings screen had them.
+			var more = $('<div class="themeCardButtons"></div>');
+			more.append($('<button type="button" class="k-button" title="Change this theme\'s name">Rename</button>').on("click", function () { renameTheme(t); }));
+			more.append($('<button type="button" class="k-button" title="Make a new theme that starts as a copy of this one">Copy</button>').on("click", function () { copyTheme(t); }));
+			var offerId = "themeOffer" + t.ThemeId;
+			var offer = $('<div class="themeCardOffer"></div>').append(
+				$('<input type="checkbox" class="k-checkbox">').attr("id", offerId).prop("checked", bool(t.UseTheme)).on("change", function () { offerTheme(t, this); }),
+				$("<label></label>").attr({ "for": offerId, title: "In the theme menu, and in the daily change when no theme is picked" }).addClass("k-checkbox-label").text(" Visitors can switch to it"));
+			card.toggleClass("notOffered", !bool(t.UseTheme));
+			card.append(picture, $('<div class="themeCardText"></div>').append($("<b></b>").text(t.ThemeName), fonts, buttons, more, offer));
 			box.append(card);
 		});
 	}
@@ -274,7 +310,54 @@ $(function () {
 	var SITE_NAME = "<cfoutput>#jsStringFormat(application.BlogDbObj.getBlogTitle())#</cfoutput>";
 	function fontCss(name, type) { return name ? "'" + name.replace(/'/g, "") + "'" + (type ? ", " + type : "") : "inherit"; }
 	<!--- themeCardPage moved to common/js/galaxieThemeCards.js (2026-10-20). --->
-	function setInUse(themeId) { $.each(THEMES, function (i, t) { t.SelectedTheme = String(t.ThemeId) === String(themeId) ? "1" : "0"; }); drawGallery(); drawBranding(); }
+	function setInUse(themeId) { $.each(THEMES, function (i, t) { t.SelectedTheme = String(t.ThemeId) === String(themeId) ? "1" : "0"; if (t.SelectedTheme === "1") { t.UseTheme = "1"; } }); drawGallery(); drawBranding(); }
+	function themeNameTaken(name, exceptId) {
+		return $.grep(THEMES, function (x) { return String(x.ThemeId) !== String(exceptId) && x.ThemeName.toLowerCase() === name.toLowerCase(); }).length > 0;
+	}
+	function askName(title, message, value, done) {
+		$.when(kendo.ui.ExtInputDialog.show({ title: title, message: message, required: true, width: ALERT_WIDTH })).done(function (answer) {
+			if (answer.button === "OK") { done($.trim(answer.input)); }
+		});
+		setTimeout(function () { $("#extInputDialog .k-ext-input-dialog-input").val(value).trigger("select"); }, 50);
+	}
+	function renameTheme(t) {
+		askName("Rename " + t.ThemeName, "New name:", t.ThemeName, function (name) {
+			if (!name || name === t.ThemeName) { return; }
+			if (themeNameTaken(name, t.ThemeId)) { say("Name in use", "Another theme is already called " + name + ".", "k-ext-warning"); return; }
+			post("rename", { themeId: t.ThemeId, name: name }, function () {
+				t.ThemeName = name;
+				if (current && String(current.ThemeId) === String(t.ThemeId)) { current.ThemeName = name; saved.ThemeName = name; }
+				themePicker.setDataSource(THEMES); if (current) { themePicker.value(current.ThemeId); }
+				drawGallery(); drawCodeThemes();
+			});
+		});
+	}
+	function copyTheme(t) {
+		askName("Copy " + t.ThemeName, "Name of the new theme:", t.ThemeName + " copy", function (name) {
+			if (!name) { return; }
+			if (themeNameTaken(name, 0)) { say("Name in use", "Another theme is already called " + name + ".", "k-ext-warning"); return; }
+			jQuery.ajax({
+				type: "post", url: BASE + "/common/cfc/ProxyController.cfc?method=createNewThemeFromCurrentTheme", dataType: "json",
+				data: { csrfToken: CSRF, themeName: name, themeId: t.ThemeId },
+				success: function (response) {
+					if (typeof response === "string") { try { response = JSON.parse(response); } catch (e) {} }
+					if (!response || !response.themeId) { say("Could not copy", "The theme could not be copied.", "k-ext-warning"); return; }
+					// The new theme's look comes from the server, so the window opens again with it.
+					say("Theme copied", name + " is made. The Themes window opens again so you can customize it.").done(reopenWindow);
+				},
+				error: function (jqXHR, textStatus, error) { if (jqXHR.status === 403) { createLoginWindow(); } else { say("Error while copying", error, "k-ext-error"); } }
+			});
+		});
+	}
+	function reopenWindow() {
+		var w = $("#themeEditorWindow").data("kendoWindow");
+		if (w && typeof createAdminInterfaceWindow === "function") { unsaved = false; w.close(); setTimeout(function () { createAdminInterfaceWindow(110); }, 300); }
+		else { location.reload(); }
+	}
+	function offerTheme(t, box) {
+		var on = box.checked;
+		post("offer", { themeId: t.ThemeId, shown: on ? "true" : "false" }, function () { t.UseTheme = on ? "1" : "0"; drawGallery(); }, function () { box.checked = !on; });
+	}
 	function useTheme(t) {
 		post("use", { themeId: t.ThemeId }, function () { setInUse(t.ThemeId); say("Theme changed", t.ThemeName + " is now your site's theme."); });
 	}
@@ -292,7 +375,7 @@ $(function () {
 
 	// ---------- Customize ----------
 	var current = null, saved = null, unsaved = false, draftTimer = null, frameScroll = 0;
-	var SECTIONS = [["layout", "Layout"], ["fonts", "Fonts and name"], ["backgrounds", "Background"], ["header", "Header and menu"]];
+	var SECTIONS = [["layout", "Layout"], ["fonts", "Fonts and name"], ["backgrounds", "Background"], ["header", "Header and menu"], ["logos", "Logos and pictures"]];
 	var section = "layout";
 	// Pictures already used by any theme, offered for each picture setting.
 	function picturesFor(keys) {
@@ -305,8 +388,16 @@ $(function () {
 		BlogBackgroundImageMobile: picturesFor(["BlogBackgroundImageMobile", "BlogBackgroundImage"]),
 		HeaderBackgroundImage: picturesFor(["HeaderBackgroundImage"]),
 		MenuBackgroundImage: picturesFor(["MenuBackgroundImage"]),
-		HeaderBodyDividerImage: picturesFor(["HeaderBodyDividerImage"])
+		HeaderBodyDividerImage: picturesFor(["HeaderBodyDividerImage"]),
+		LogoImageMobile: picturesFor(["LogoImageMobile"]),
+		LogoImage: picturesFor(["LogoImage"]),
+		FooterImage: picturesFor(["FooterImage"]),
+		DefaultLogoImageForSocialMediaShare: picturesFor(["DefaultLogoImageForSocialMediaShare"])
 	};
+
+	// The phone logos in the logo folder first (the sharp 120px ones among them), then the rest the themes use.
+	PICTURES.LogoImageMobile = LOGO_MOBILE_FILES.concat($.grep(PICTURES.LogoImageMobile, function (p) { return LOGO_MOBILE_FILES.indexOf(p) < 0; }));
+	$.each(LOGO_FILES, function (i, p) { if (PICTURES.LogoImage.indexOf(p) < 0) { PICTURES.LogoImage.push(p); } });
 
 	var themePicker = $("#themeLookTheme").kendoDropDownList({
 		dataTextField: "ThemeName", dataValueField: "ThemeId", dataSource: THEMES,
@@ -343,7 +434,7 @@ $(function () {
 		draftTimer = setTimeout(function () { sendDraft(false); }, 500);
 	}
 	// The look as the server takes it: only the editable settings.
-	var LOOK_KEYS = ["KendoThemeId", "Breakpoint", "ContentWidth", "MainContainerWidth", "SideBarContainerWidth", "SiteOpacity", "AlignBlogMenuWithBlogContent", "StretchHeaderAcrossPage", "FontId", "FontSize", "FontSizeMobile", "MenuFontId", "BlogNameFontId", "BlogNameFontSize", "BlogNameFontSizeMobile", "BlogNameTextColor", "DisplayBlogName", "IncludeBackgroundImages", "BlogBackgroundImage", "BlogBackgroundImageMobile", "BlogBackgroundColor", "BlogBackgroundImagePosition", "BlogBackgroundImageRepeat", "HeaderBackgroundImage", "HeaderStyle", "HeaderBackgroundColor", "HeaderBodyDividerImage", "MenuBackgroundImage", "TopMenuAlign", "CoverKendoMenuWithMenuBackgroundImage"];
+	var LOOK_KEYS = ["KendoThemeId", "Breakpoint", "ContentWidth", "MainContainerWidth", "SideBarContainerWidth", "SiteOpacity", "AlignBlogMenuWithBlogContent", "StretchHeaderAcrossPage", "FontId", "FontSize", "FontSizeMobile", "MenuFontId", "BlogNameFontId", "BlogNameFontSize", "BlogNameFontSizeMobile", "BlogNameTextColor", "DisplayBlogName", "IncludeBackgroundImages", "BlogBackgroundImage", "BlogBackgroundImageMobile", "BlogBackgroundColor", "BlogBackgroundImagePosition", "BlogBackgroundImageRepeat", "HeaderBackgroundImage", "HeaderStyle", "HeaderBackgroundColor", "HeaderBodyDividerImage", "MenuBackgroundImage", "TopMenuAlign", "CoverKendoMenuWithMenuBackgroundImage", "LogoImage", "LogoImageMobile", "LogoMobileWidth", "LogoPaddingLeft", "FooterImage", "DefaultLogoImageForSocialMediaShare"];
 	function lookJson() {
 		var look = {};
 		$.each(LOOK_KEYS, function (i, k) { var v = current[k]; look[k] = (v === undefined || v === null) ? "" : String(v); });
@@ -368,13 +459,19 @@ $(function () {
 	var table, rowClass;
 	function startTable() {
 		rowClass = BLOCK;   // the first block k-content, then k-alt (owner, 10-20)
-		table = $('<table align="center" class="k-content adminBlocks" width="100%" cellpadding="5" cellspacing="0" border="0" style="table-layout: fixed"><colgroup><col style="width: 30%"><col></colgroup></table>');
-		$("#themeLookFields").empty().append(table);
+		// Rows go in a tbody: the site's block tint and lines (blogContentCss.cfm, table.adminBlocks > tbody > tr > td.k-alt) need it,
+		// and a row added to the table itself by script has none (owner, 12-07: the blocks didn't show).
+		var tableEl = $('<table align="center" class="k-content adminBlocks" width="100%" cellpadding="5" cellspacing="0" border="0" style="table-layout: fixed"><colgroup><col style="width: 20%"><col></colgroup><tbody></tbody></table>');
+		$("#themeLookFields").empty().append(tableEl);
+		table = tableEl.children("tbody");
 	}
 	function spacer(border) { table.append($('<tr class="blockSpacer"><td colspan="2"></td></tr>').find("td").addClass((border ? "border " : "") + rowClass).end()); }
+	// Each section is its own block: k-content and k-alt take turns, with a heavier line where a new section starts (owner, 12-07).
 	function heading(text) {
-		if (table.find("tr").length) { spacer(false); rowClass = rowClass === ALT ? BLOCK : ALT; }
+		var newSection = table.find("tr").length > 0;
+		if (newSection) { spacer(false); rowClass = rowClass === ALT ? BLOCK : ALT; }
 		spacer(true);
+		if (newSection) { table.find("tr.blockSpacer:last td").addClass("sectionDivider"); }
 		table.append($("<tr></tr>").append($('<td colspan="2"></td>').addClass(rowClass).append($('<h4 class="adminBlockHeading"></h4>').text(text))));
 	}
 	function note(text) { spacer(true); table.append($("<tr></tr>").append($('<td colspan="2"></td>').addClass(rowClass).text(text))); }
@@ -387,19 +484,27 @@ $(function () {
 		table.append(tr);
 		return tr;
 	}
+	// A Kendo NumericTextBox (2026-12-07; it was a plain number input), whole numbers between min and max.
 	function number(key, min, max, unit) {
-		return $("<span></span>").append($('<input type="number" class="k-textbox" style="width: 80px;">').attr({ min: min, max: max, step: 1 }).val(current[key]).on("change", function () {
-			var v = parseInt(this.value, 10);
-			if (isNaN(v)) { v = parseInt(saved[key], 10) || min; }
-			v = Math.max(min, Math.min(max, v));
-			this.value = v;
-			change(key, String(v));
-			if (key === "MainContainerWidth" || key === "SideBarContainerWidth") {
-				var other = key === "MainContainerWidth" ? "SideBarContainerWidth" : "MainContainerWidth";
-				current[other] = String(100 - v);
-				$("input[data-key=" + other + "]").val(current[other]);
-			}
-		}).attr("data-key", key), unit ? " " + unit : "");
+		var input = $('<input style="width: 110px;">').attr("data-key", key);
+		setTimeout(function () {
+			input.kendoNumericTextBox({ min: min, max: max, step: 1, decimals: 0, format: "n0", value: parseInt(current[key], 10),
+				change: function () {
+					var v = this.value();
+					if (v === null || isNaN(v)) { v = parseInt(saved[key], 10) || min; }
+					v = Math.max(min, Math.min(max, Math.round(v)));
+					this.value(v);
+					change(key, String(v));
+					if (key === "MainContainerWidth" || key === "SideBarContainerWidth") {
+						var other = key === "MainContainerWidth" ? "SideBarContainerWidth" : "MainContainerWidth";
+						current[other] = String(100 - v);
+						var otherBox = $("input[data-key=" + other + "]").data("kendoNumericTextBox");
+						if (otherBox) { otherBox.value(100 - v); }
+					}
+				}
+			});
+		}, 0);
+		return $("<span></span>").append(input, unit ? " " + unit : "");
 	}
 	function checkbox(key, text) {
 		var id = "themeLook" + key;
@@ -426,6 +531,33 @@ $(function () {
 			if (allowNone) { box.append(" ", $('<a href="#">None</a>').on("click", function (e) { e.preventDefault(); picker.value(null); change(key, ""); })); }
 		}, 0);
 		return box;
+	}
+	// The picture's path, typed or changed by hand (2026-12-07): a Kendo text box under the pictures, beside the upload.
+	// A path in the blog's images folder, such as /images/logo/logoZionMobileTheme120.webp. It's used only if the picture loads.
+	var pathCount = 0;
+	function pathBox(value, allowNone, onSet) {
+		var id = "picturePath" + (++pathCount);
+		var input = $('<input type="text" class="k-textbox" spellcheck="false" placeholder="/images/logo/my-logo.webp">').attr("id", id).val(value || "");
+		function apply() {
+			var p = $.trim(input.val());
+			if (p === (value || "")) { return; }
+			if (!p) {
+				if (allowNone) { onSet(""); } else { input.val(value || ""); say("A picture is needed", "Pick one, upload one or type its path."); }
+				return;
+			}
+			if (p.charAt(0) !== "/") { p = "/" + p; }
+			if (!/^\/images\/[A-Za-z0-9_\-.\/ ]+\.(jpg|jpeg|png|gif|webp|svg)$/i.test(p) || p.indexOf("..") >= 0) {
+				input.val(value || "");
+				say("That path can't be used", "Type a path in the blog's images folder that ends in .png, .gif, .jpg, .webp or .svg, such as /images/logo/my-logo.webp.");
+				return;
+			}
+			var test = new Image();
+			test.onload = function () { input.val(p); onSet(p); };
+			test.onerror = function () { input.val(value || ""); say("No picture there", "There's no picture at " + p + ". Check the folder and the file name, or upload it."); };
+			test.src = img(p);
+		}
+		input.on("change", apply).on("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); apply(); } });
+		return $('<div class="picturePath"></div>').append($("<label></label>").attr("for", id).text("Path:"), input);
 	}
 	function pictures(key, allowNone) {
 		var box = $('<div class="themePicturePick"></div>'), showAll = false;
@@ -456,8 +588,18 @@ $(function () {
 				}, function () { $("#themeLookLoading").text("Updating the preview...").hide(); });
 			});
 		});
-		var upload = $('<button type="button" class="k-button k-primary" style="margin-top: 6px;">Upload your own...</button>').on("click", function () { file.trigger("click"); });
-		return $("<div></div>").append(box, file, upload);
+		var upload = $('<button type="button" class="k-button k-primary" style="margin-top: 6px;" title="Use a picture from your computer">Upload your own...</button>').on("click", function () { file.trigger("click"); });
+		var path = $("<div></div>");
+		function drawPath() {
+			path.empty().append(pathBox(current[key], allowNone, function (p) {
+				if (p && PICTURES[key].indexOf(p) < 0) { PICTURES[key].push(p); }
+				change(key, p); draw(); drawPath();
+			}));
+		}
+		var drawPictures = draw;
+		draw = function () { drawPictures(); drawPath(); };
+		drawPath();
+		return $("<div></div>").append(box, path, file, upload);
 	}
 
 	function drawFields() {
@@ -496,6 +638,19 @@ $(function () {
 			row("Position", choice("BlogBackgroundImagePosition", [["center center", "Centre"], ["50% 25%", "A little above the centre"], ["center top", "Top"], ["center bottom", "Bottom"], ["left top", "Top left"], ["left bottom", "Bottom left"]]));
 			row("Repeat", choice("BlogBackgroundImageRepeat", [["no-repeat", "Don't repeat (fill the page)"], ["repeat", "Tile it"], ["repeat-x", "Repeat across"], ["repeat-y", "Repeat down"]]));
 			row("Color", colour("BlogBackgroundColor", true), "Used when there's no background picture.");
+		} else if (section === "logos") {
+			// This theme's own logos and pictures (2026-12-07), as the old Theme Settings screen had them. Branding sets one for every theme.
+			heading("Logo");
+			row("Picture", pictures("LogoImage", false), "At the top of every page on a computer. A wide picture works best, about 300 by 80 pixels.");
+			row("Left padding", number("LogoPaddingLeft", 0, 100, "px"), "Space to the left of the logo, on computers and phones.");
+			heading("Logo on phones");
+			// Shown at most LogoMobileWidth tall (topMenuHtml.cfm), so a picture twice that looks sharp and passes Lighthouse.
+			row("Picture", pictures("LogoImageMobile", false), "A square picture twice the size it's shown, 120 by 120 pixels for 60, looks sharpest. The preview is the computer layout, so it doesn't show there.");
+			row("Size", number("LogoMobileWidth", 20, 200, "px"), "How big the phone logo is shown. 60 suits most themes.");
+			heading("Footer");
+			row("Picture", pictures("FooterImage", true), "At the bottom of every page.");
+			heading("Social media");
+			row("Picture", pictures("DefaultLogoImageForSocialMediaShare", true), "Shown when a post without its own picture is shared: 1200 by 630 pixels.");
 		} else {
 			heading("Header");
 			// A solid color instead of the picture (2026-10-25). Every theme starts on its picture.
@@ -564,23 +719,24 @@ $(function () {
 				readFile(this, function (dataUrl) { saveBrand(b, dataUrl); });
 			});
 			var buttons = $('<div class="brandCardButtons"></div>').append(file,
-				$('<button type="button" class="k-button">Change</button>').on("click", function () { file.trigger("click"); }));
-			if (value) { buttons.append($('<button type="button" class="k-button">Remove</button>').on("click", function () { galaxieConfirm("Remove the " + b[2].toLowerCase() + "?", "It comes off every theme.", function () { saveBrand(b, ""); }); })); }
+				$('<button type="button" class="k-button" title="Pick a new picture from your computer">Change</button>').on("click", function () { file.trigger("click"); }));
+			if (value) { buttons.append($('<button type="button" class="k-button" title="Take it off every theme">Remove</button>').on("click", function () { galaxieConfirm("Remove the " + b[2].toLowerCase() + "?", "It comes off every theme.", function () { saveBrand(b, ""); }); })); }
 			if (b[0] === "logo") { buttons.append($('<button type="button" class="k-button" title="The Site Wizard\'s logo maker">Make one from my site name</button>').on("click", function () { window.location.href = BASE + "/admin/setup.cfm"; })); }
-			box.append($('<div class="brandCard"></div>').append(art, $('<div class="brandCardTitle"></div>').text(b[2]), $("<div></div>").text(b[3]), buttons));
+			var brandPath = pathBox(value, true, function (p) { saveBrand(b, "", p); });
+			box.append($('<div class="brandCard"></div>').append(art, $('<div class="brandCardTitle"></div>').text(b[2]), $("<div></div>").text(b[3]), brandPath, buttons));
 		});
 		var iconFile = $('<div class="brandCard"></div>').append($('<div class="brandCardArt"></div>').append($('<img alt="" style="width: 48px; height: 48px;">').attr("src", BASE + "/favicon.ico").on("error", function () { $(this).replaceWith('<span class="k-form-hint">None</span>'); })),
 			$('<div class="brandCardTitle">Browser icon (favicon)</div>'), $("<div></div>").text("The small icon in the browser tab. Upload the files a favicon maker gives you, then add its tags on the Custom code tab."),
-			$('<div class="brandCardButtons"></div>').append($('<button type="button" class="k-button">Upload icon files</button>').on("click", function () { createAdminInterfaceWindow(36, 'favIconUploader'); }),
-				$('<button type="button" class="k-button">Icon tags</button>').on("click", function () { showView("code"); $("#codeFavicon").trigger("focus"); })));
+			$('<div class="brandCardButtons"></div>').append($('<button type="button" class="k-button" title="Upload the files a favicon maker gave you">Upload icon files</button>').on("click", function () { createAdminInterfaceWindow(36, 'favIconUploader'); }),
+				$('<button type="button" class="k-button" title="Paste the icon tags on the Custom code tab">Icon tags</button>').on("click", function () { showView("code"); $("#codeFavicon").trigger("focus"); })));
 		box.append(iconFile);
 	}
-	function saveBrand(b, dataUrl) {
-		post("brand", { kind: b[0], dataUrl: dataUrl }, function (response) {
-			var path = response.url ? response.url.replace(new RegExp("^" + BASE.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")), "") : "";
+	function saveBrand(b, dataUrl, typedPath) {
+		post("brand", { kind: b[0], dataUrl: dataUrl, path: typedPath || "" }, function (response) {
+			var path = typedPath ? typedPath : response.url ? response.url.replace(new RegExp("^" + BASE.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")), "") : "";
 			$.each(THEMES, function (i, t) { t[b[1]] = path; });
 			drawBranding(); drawGallery();
-			say("Saved", dataUrl ? "The new " + b[2].toLowerCase() + " is used in every theme." : "The " + b[2].toLowerCase() + " was removed from every theme.");
+			say("Saved", (dataUrl || path) ? "The new " + b[2].toLowerCase() + " is used in every theme." : "The " + b[2].toLowerCase() + " was removed from every theme.");
 		});
 	}
 
@@ -609,18 +765,42 @@ $(function () {
 			});
 			var buttons = $('<div class="brandCardButtons" style="align-items: center;"></div>').append(shown, $('<label class="k-checkbox-label"></label>').attr("for", id).text(" Show"));
 			if (c.name !== "blogPostCalendarPod") {
-				buttons.append($('<button type="button" class="k-button">Edit</button>').on("click", function () { createAdminInterfaceWindow(53, themeForEdit, c.name + 'Desktop', false); }));
-				buttons.append($('<button type="button" class="k-button">Mobile version</button>').on("click", function () { createAdminInterfaceWindow(53, themeForEdit, c.name + 'Mobile', true); }));
+				buttons.append($('<button type="button" class="k-button" title="Change its text in the theme in use">Edit</button>').on("click", function () { createAdminInterfaceWindow(53, themeForEdit, c.name + 'Desktop', false); }));
+				buttons.append($('<button type="button" class="k-button" title="Change the text shown on phones">Mobile version</button>').on("click", function () { createAdminInterfaceWindow(53, themeForEdit, c.name + 'Mobile', true); }));
 			}
 			box.append(card.append(buttons));
 		});
 	}
 
 	// ---------- Custom code ----------
+	// Every theme, or one theme's own code (2026-12-07), as the old Theme Settings screen's "apply to all themes" boxes allowed.
+	var codeTheme = "0";
+	function codeFor(id) { return id === "0" ? CODE_EVERY : (CODE_BY_THEME[id] || { head: "", tail: "", favicon: "" }); }
+	// A Kendo DropDownList of "Every theme" and each theme.
+	var codeThemePicker = $("#codeTheme").kendoDropDownList({
+		dataTextField: "text", dataValueField: "value", dataSource: [],
+		change: function () {
+			codeTheme = String(this.value());
+			var c = codeFor(codeTheme);
+			$("#codeHead").val(c.head); $("#codeTail").val(c.tail); $("#codeFavicon").val(c.favicon);
+		}
+	}).data("kendoDropDownList");
+	function drawCodeThemes() {
+		var list = [{ text: "Every theme", value: "0" }];
+		$.each(THEMES, function (i, t) { list.push({ text: "Only " + t.ThemeName + (bool(t.SelectedTheme) ? " (in use)" : ""), value: String(t.ThemeId) }); });
+		codeThemePicker.setDataSource(list);
+		codeThemePicker.value(codeTheme);
+	}
+	drawCodeThemes();
 	$("#codeSave").on("click", function () {
-		var button = $(this).prop("disabled", true);
-		post("code", { head: bypassScriptProtection($("#codeHead").val()), tail: bypassScriptProtection($("#codeTail").val()), favicon: bypassScriptProtection($("#codeFavicon").val()) },
-			function () { button.prop("disabled", false); say("Saved", "Your custom code is saved in every theme."); }, function () { button.prop("disabled", false); });
+		var button = $(this).prop("disabled", true), id = codeTheme, c = { head: $("#codeHead").val(), tail: $("#codeTail").val(), favicon: $("#codeFavicon").val() };
+		post("code", { themeId: id, head: bypassScriptProtection(c.head), tail: bypassScriptProtection(c.tail), favicon: bypassScriptProtection(c.favicon) },
+			function () {
+				button.prop("disabled", false);
+				if (id === "0") { CODE_EVERY = c; $.each(THEMES, function (i, t) { CODE_BY_THEME[t.ThemeId] = $.extend({}, c); }); }
+				else { CODE_BY_THEME[id] = c; }
+				say("Saved", id === "0" ? "Your custom code is saved in every theme." : "Your custom code is saved in " + themeById(id).ThemeName + " only.");
+			}, function () { button.prop("disabled", false); });
 	});
 
 	// ---------- start ----------

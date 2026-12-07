@@ -164,7 +164,8 @@ cfdefaultcase for an unrecognized theme name, so this never comes back empty. --
 	}
 </style>
 
-<table align="left" class="k-content" width="100%" cellpadding="8" cellspacing="0" border="0">
+<!--- Fixed layout (11-20): a long hero text summary made the tables wider than the window; now it ends in "...". --->
+<table align="left" class="k-content" width="100%" cellpadding="8" cellspacing="0" border="0" style="table-layout: fixed;">
 	<tr>
 		<td>
 			<div id="animationPreviewWrap">
@@ -179,7 +180,7 @@ cfdefaultcase for an unrecognized theme name, so this never comes back empty. --
 		<td>
 			<!--- Alternating rows with dividers, like the gradient window (11-05, owner). Which rows show depends on the effect, so the
 			shading and the dividers are drawn by stripeAnimationRows() over the rows that show. --->
-			<table align="left" class="k-content adminBlocks" id="animationSettings" width="100%" cellpadding="5" cellspacing="0" border="0">
+			<table align="left" class="k-content adminBlocks" id="animationSettings" width="100%" cellpadding="5" cellspacing="0" border="0" style="table-layout: fixed;">
 				<!--- First, at the top (11-05, owner). --->
 				<!--- Hero text (11-03, owner): the heading over the animation is set in the Hero text window, the same one the picture,
 				gradient and moving hero use (font, size, color, shadow and glow), so there is one place for it. The old text, color, font
@@ -190,7 +191,7 @@ cfdefaultcase for an unrecognized theme name, so this never comes back empty. --
 						Hero text:
 					</td>
 					<td colspan="3">
-						<button type="button" class="k-button normalFontWeight" onclick="createAdminInterfaceWindow(109, <cfoutput>#val(URL.optArgs)#</cfoutput>);"><i class="fontAwesomeIcon fas fa-heading" style="margin-right: 4px;"></i> Hero text...</button>
+						<button type="button" class="k-button normalFontWeight" onclick="createAdminInterfaceWindow(109, <cfoutput>#val(URL.optArgs)#</cfoutput>);" title="The heading and words shown over the hero"><i class="fontAwesomeIcon fas fa-heading" style="margin-right: 4px;"></i> Hero text...</button>
 						<span style="margin-left: 8px; display: inline-block; max-width: 60%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: middle;" id="animationHeroTextSummary" title="<cfoutput>#encodeForHtmlAttribute(existingOverlayText)#</cfoutput>"><cfoutput>#len(existingOverlayText) ? encodeForHtml(existingOverlayText) : "None"#</cfoutput></span>
 					</td>
 				</tr>
@@ -634,6 +635,7 @@ cfdefaultcase for an unrecognized theme name, so this never comes back empty. --
 					var seed = animationSwatchSeed(index);
 					if (seed) { instance.setColor(seed, true); refreshAnimationPreview(); }
 				});
+				if (typeof galaxieRaisePickr === "function") { animationSwatchPickrs[index].on("show", galaxieRaisePickr); }
 				animationSwatchPickrs[index].on("change", refreshAnimationPreview).on("save", function(color, instance) {
 					instance.hide();
 					refreshAnimationPreview();

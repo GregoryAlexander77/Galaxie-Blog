@@ -61,6 +61,13 @@
 	<cfreturn categories>
 </cffunction>
 
+<cffunction name="syncMemberGroups" access="private" returntype="void" output="false" hint="The member groups this person's bookings give (MemberGroups.cfc syncBookingGroups, step 7).">
+	<cfargument name="email" type="string" required="true">
+	<cfif structKeyExists(application, "memberGroups")>
+		<cftry><cfset application.memberGroups.syncBookingGroups(arguments.email)><cfcatch type="any"></cfcatch></cftry>
+	</cfif>
+</cffunction>
+
 <cffunction name="toStruct" access="private" returntype="struct" output="false">
 	<cfargument name="entity" required="true">
 	<cfset var e = arguments.entity>
@@ -70,6 +77,7 @@
 		alias: valueOrEmpty(e.getAlias()),
 		category: valueOrEmpty(e.getCategory()),
 		description: valueOrEmpty(e.getDescription()),
+		memberGroupAccess: valueOrEmpty(e.getMemberGroupAccess()),
 		imageUrl: valueOrEmpty(e.getImageUrl()),
 		durationMinutes: intOr(e.getDurationMinutes(), 60),
 		startIntervalMinutes: intOr(e.getStartIntervalMinutes(), 30),
@@ -203,6 +211,9 @@
 		<cfset entity.setReminderHours(min(wholeNumber(d, "reminderHours", 24), 336))>
 		<cfset entity.setActive(isTrue(structKeyExists(d, "active") ? d.active : true, true))>
 		<cfset entity.setSortOrder(wholeNumber(d, "sortOrder", 0))>
+		<!--- The member group booking it gives (step 7): only a group that's there. --->
+		<cfset local.groupAccessBefore = valueOrEmpty(entity.getMemberGroupAccess())>
+		<cfset entity.setMemberGroupAccess(structKeyExists(application, "memberGroups") ? application.memberGroups.groupAccessValue(d.memberGroupId ?: 0, d.memberGroupUntil ?: "always") : "")>
 		<cfset entity.setDate(now())>
 		<cfset entitySave(entity)>
 
@@ -225,17 +236,32 @@
 	<cfif entity.getReminderHours() gt 0>
 		<cfset ensureReminderTask()>
 	</cfif>
+	<!--- Its group changed: everyone who booked it gets the new one, and loses the old. --->
+	<cfif valueOrEmpty(entity.getMemberGroupAccess()) neq (local.groupAccessBefore ?: "") and structKeyExists(application, "memberGroups")>
+		<cfset local.typeEmails = queryExecute("SELECT DISTINCT Email FROM Booking WHERE BlogRef = :blogId AND BookingTypeRef = :typeId",
+			{ blogId = { value = application.BlogDbObj.getBlogId(), cfsqltype = "cf_sql_integer" }, typeId = { value = entity.getBookingTypeId(), cfsqltype = "cf_sql_integer" } })>
+		<cfset application.memberGroups.syncEmails(listToArray(valueList(local.typeEmails.Email, chr(9)), chr(9)))>
+	</cfif>
 	<cfset result.success = true>
 	<cfset result.bookingTypeId = entity.getBookingTypeId()>
 	<cfreturn result>
 </cffunction>
 
-<cffunction name="deleteBookingType" access="public" returntype="boolean" output="false"
-		hint="Deletes a booking type and its location choices. (Once bookings exist - the next step - a type with bookings is turned off instead, so their history is kept.)">
+<cffunction name="deleteBookingType" access="public" returntype="string" output="false"
+		hint="Deletes a booking type and its location choices, and returns ""deleted"". A type that people booked is switched off instead (Active unchecked, 2026-11-20, owner) and returns ""off"": bookings point at their type by number, so deleting it would leave them with no type. Returns """" when there's no such type.">
 	<cfargument name="bookingTypeId" type="numeric" required="true">
 	<cfset var found = ormExecuteQuery("FROM BookingType WHERE BookingTypeId = :id AND BlogRef = :blogId", { id = javacast("int", arguments.bookingTypeId), blogId = javacast("int", application.BlogDbObj.getBlogId()) })>
+	<cfset var booked = "">
 	<cfif not arrayLen(found)>
-		<cfreturn false>
+		<cfreturn "">
+	</cfif>
+	<cfset booked = queryExecute("SELECT COUNT(*) AS Total FROM Booking WHERE BlogRef = :blogId AND BookingTypeRef = :typeId",
+		{ blogId = { value = application.BlogDbObj.getBlogId(), cfsqltype = "cf_sql_integer" }, typeId = { value = arguments.bookingTypeId, cfsqltype = "cf_sql_integer" } })>
+	<cfif val(booked.Total)>
+		<cfset found[1].setActive(false)>
+		<cfset entitySave(found[1])>
+		<cfset ormFlush()>
+		<cfreturn "off">
 	</cfif>
 	<cftransaction>
 		<cfquery name="local.deleteLookups" dbtype="hql">
@@ -243,7 +269,7 @@
 		</cfquery>
 		<cfset entityDelete(found[1])>
 	</cftransaction>
-	<cfreturn true>
+	<cfreturn "deleted">
 </cffunction>
 
 <cffunction name="getTypesUsingLocation" access="public" returntype="array" output="false"
@@ -808,7 +834,7 @@
 	<cfset plan = getPaymentPlan(t, amount)>
 	<!--- The intake answers are kept as a submission of the type's form, so they show under Forms > Submissions too. --->
 	<cfif t.webFormId gt 0 and not structIsEmpty(arguments.intakeValues)>
-		<cfset submissionId = application.webForms.saveSubmission(application.webForms.getForm(webFormId = t.webFormId), arguments.intakeValues, arguments.postId)>
+		<cfset submissionId = application.webForms.saveSubmission(application.webForms.getForm(webFormId = t.webFormId), arguments.intakeValues, arguments.postId, {}, false)>
 	</cfif>
 	<cftransaction>
 		<cfset entity = entityNew("Booking")>
@@ -861,7 +887,27 @@
 	<cfset result.paymentPurpose = plan.purpose>
 	<cfset result.amountDueNow = plan.dueNow>
 	<cfset result.manageToken = entity.getManageToken()>
+	<!--- Admin notifications (2026-11-16, owner): a new booking. One held for payment is told when the payment confirms it. --->
+	<cfif entity.getStatus() neq "held">
+		<cfset tellAdmins(entity, t)>
+	</cfif>
+	<!--- A booking confirmed at once (no approval, not paid online) gives its member group now (step 7). --->
+	<cfif result.success ?: false><cfset syncMemberGroups(arguments.email)></cfif>
 	<cfreturn result>
+</cffunction>
+
+<cffunction name="tellAdmins" access="private" returntype="void" output="false"
+		hint="A new booking as an admin notification (blog.cfc adminActivity, 2026-11-16): who, which type, when, and whether it waits for approval. Never stops the booking.">
+	<cfargument name="entity" type="any" required="true">
+	<cfargument name="bookingType" type="struct" required="true">
+	<cfset var when = "">
+	<cftry>
+		<cfset when = valueOrEmpty(arguments.entity.getStartLocal())>
+		<cfif isDate(when)><cfset when = dateFormat(when, "mmm d") & ", " & timeFormat(when, "h:mm tt")></cfif>
+		<cfset application.blog.adminActivity({ "kind": "booking", "name": left(valueOrEmpty(arguments.entity.getName()), 80),
+			"what": left(arguments.bookingType.name ?: "", 120), "when": when, "pending": arguments.entity.getStatus() eq "pending" })>
+		<cfcatch type="any"></cfcatch>
+	</cftry>
 </cffunction>
 
 <!--- ********************************************************************************************************************
@@ -1014,6 +1060,14 @@
 		<cfset result.changed = true>
 		<cfset result.status = entity.getStatus()>
 	</cflock>
+	<!--- Admin notifications: a booking held for payment is now booked. --->
+	<cfif result.changed>
+		<cfset tellAdmins(entity, structIsEmpty(t) ? { name: "" } : t)>
+	</cfif>
+	<!--- Paid online: now it counts for its member group (step 7). --->
+	<cfif result.success ?: false>
+		<cftry><cfset syncMemberGroups(getBooking(arguments.bookingId).email)><cfcatch type="any"></cfcatch></cftry>
+	</cfif>
 	<cfreturn result>
 </cffunction>
 
@@ -1176,6 +1230,8 @@
 		<cfset found[1].setDate(now())>
 		<cfset entitySave(found[1])>
 	</cftransaction>
+	<!--- Approved, cancelled, completed: the member groups it gives follow (step 7). --->
+	<cfset syncMemberGroups(valueOrEmpty(found[1].getEmail()))>
 	<cfreturn true>
 </cffunction>
 
@@ -1236,6 +1292,10 @@
 		<cfset entitySave(entity)>
 	</cftransaction>
 	<cfset result.success = true>
+	<!--- Moved: access that runs to its end moves with it (step 7). --->
+	<cfif result.success ?: false>
+		<cftry><cfset syncMemberGroups(getBooking(arguments.bookingId).email)><cfcatch type="any"></cfcatch></cftry>
+	</cfif>
 	<cfreturn result>
 </cffunction>
 

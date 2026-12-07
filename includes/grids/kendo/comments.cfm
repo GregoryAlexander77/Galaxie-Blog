@@ -146,13 +146,13 @@
 				width: "<cfif session.isMobile>15<cfelse>9</cfif>%"
 			}, {
 				command: [
-					{ name: "edit", iconClass: "k-icon k-i-edit", text: "View", click: showCommentDetails },
+					{ name: "edit", iconClass: "k-icon k-i-edit", text: "View", attr: 'title="Read, approve or edit this comment"', click: showCommentDetails },
 					<!--- Not Kendo's own "destroy": the grid is in batch mode (for approving several comments with Save), so destroy
 					only queued the delete until Save was clicked - the row vanished, but the comment came back on the next visit
 					(2026-10-14). This deletes at once. --->
-					{ name: "deleteNow", iconClass: "k-icon k-i-close", text: "Delete", click: deleteCommentNow },
+					{ name: "deleteNow", iconClass: "k-icon k-i-close", text: "Delete", attr: 'title="Delete this comment"', click: deleteCommentNow },
 					<!--- Reply (2026-11-07): the admin answers the comment in its own window (126). --->
-					{ name: "replyNow", iconClass: "k-icon k-i-undo", text: "Reply", click: replyToComment }
+					{ name: "replyNow", iconClass: "k-icon k-i-undo", text: "Reply", attr: 'title="Reply to this comment"', click: replyToComment }
 				],
 				title: "&nbsp;",
 				width: "<cfif session.isMobile>10<cfelse>235</cfif>px"

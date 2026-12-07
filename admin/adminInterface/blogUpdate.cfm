@@ -38,7 +38,7 @@
 	<cfoutput>
 	<div id="databaseUpdate">
 		<cfif not databaseUpdateStatus.updateNeeded>
-			<p class="k-block k-success-colored">The database is up to date (version #encodeForHTML(databaseUpdateStatus.databaseVersion)#).</p>
+			<p id="databaseUpToDate" class="k-block k-success-colored">The database is up to date (version #encodeForHTML(databaseUpdateStatus.databaseVersion)#).</p>
 		<cfelse>
 			<div id="databaseUpdateIntro">
 			<p class="k-block k-warning-colored"><b>Galaxie Blog needs to finish updating.</b><br/>
@@ -54,7 +54,7 @@
 				<p>There are no data changes in this update. The database only needs to be marked with the new version.</p>
 			</cfif>
 			<p>As with any update, please make a backup of your database first. Your posts, settings and users are not changed by the update, and it is safe to run more than once.</p>
-			<p><button type="button" id="runDatabaseUpdateButton" class="k-button k-primary">Update Galaxie Blog's database</button></p>
+			<p><button type="button" id="runDatabaseUpdateButton" class="k-button k-primary" title="Bring the database up to the version of the files; asks first">Update Galaxie Blog's database</button></p>
 			</div><!---<div id="databaseUpdateIntro">--->
 			<div id="databaseUpdateResult"></div>
 		</cfif>
@@ -110,9 +110,13 @@
 				$("#runDatabaseUpdateButton").prop("disabled", false);
 				$result.append($("<p class='k-block k-error-colored'>").text(data.message));
 			}
-			if (data.log && data.log.length) {
+			<!--- After a good update, only the lines that need the owner's attention (2026-12-03). After a problem, every line. --->
+			var lines = $.grep(data.log || [], function(line) {
+				return !data.success || (!/^Running the /.test(line) && /^Subscribers who haven't|could ?n[o']t|wasn't|not added|skipped|by hand/i.test(line));
+			});
+			if (lines.length) {
 				var $list = $("<ul>");
-				$.each(data.log, function(i, line) {
+				$.each(lines, function(i, line) {
 					$list.append($("<li>").text(line));
 				});
 				$result.append($list);
@@ -128,12 +132,19 @@
 			}
 		}
 
-		<!--- Get the summary information about the latest release from the update site. --->
-		$("#upgradeDetails").html("<p>Checking to see if there is a newer version of the blog. Please wait.</p>").load("latestVersionCheck.cfm?version=<cfoutput>#fileSystemBlogVersion#</cfoutput>&dbBlogVersion=<cfoutput>#dbBlogVersion#</cfoutput>", function() {
-		});
+		<!--- Only one thing to do at a time (2026-12-03): the latest release isn't checked while the database needs its update, and the message that the
+		database is up to date isn't shown when there is a newer release to install. --->
+		function checkLatestRelease() {
+			$("#recentVersionCheck").show();
+			$("#upgradeDetails").html("<p>Checking to see if there is a newer version of the blog. Please wait.</p>").load("latestVersionCheck.cfm?version=<cfoutput>#fileSystemBlogVersion#</cfoutput>&dbBlogVersion=<cfoutput>#dbBlogVersion#</cfoutput>", function() {
+				<!--- The red message says that the files are out of date. --->
+				if ($("#upgradeDetails .k-error-colored").length) { $("#databaseUpToDate").hide(); }
+			});
+		}
+		<cfif not databaseUpdateStatus.updateNeeded>checkLatestRelease();</cfif>
 	</script>
 
-	<table id="recentVersionCheck" class="k-content" width="100%" cellpadding="0" cellspacing="0" border="0">
+	<table id="recentVersionCheck" class="k-content" style="display: none;" width="100%" cellpadding="0" cellspacing="0" border="0">
 	  <tr class="k-alt">
 		<td>
 		  <span id="upgradeDetails" style="display: inline-block; width: 100%"></span>

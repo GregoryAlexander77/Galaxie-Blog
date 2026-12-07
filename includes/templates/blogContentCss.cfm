@@ -32,6 +32,44 @@
 <cfset warningColor = application.blog.getPrimaryColorsByTheme(kendoTheme:kendoTheme,setting:'warning')>
 <cfset successColor = application.blog.getPrimaryColorsByTheme(kendoTheme:kendoTheme,setting:'success')>
 <cfset infoColor = application.blog.getPrimaryColorsByTheme(kendoTheme:kendoTheme,setting:'info')>
+<!--- The accent color behind text in the selected text color (2026-12-06, owner): the date badge and the current breadcrumb item. Some
+Kendo themes' accent (Orange: f35800) is too light for white text (Lighthouse: under 4.5:1), so this is the accent made darker, or
+lighter for dark text, until the text can be read: 5:1, a margin over the 4.5:1 that Lighthouse asks for, which it measured as 4.42 on a page still
+fading in. A theme whose accent already passes keeps its own color. --->
+<cfscript>
+	galaxieLuminance = function(hex) {
+		var c = 0; var i = 0; var parts = [];
+		hex = reReplace(hex, "[^0-9A-Fa-f]", "", "all");
+		if (len(hex) eq 3) { hex = left(hex, 1) & left(hex, 1) & mid(hex, 2, 1) & mid(hex, 2, 1) & right(hex, 1) & right(hex, 1); }
+		if (len(hex) neq 6) { return -1; }
+		for (i = 0; i lt 3; i++) {
+			c = inputBaseN(mid(hex, i * 2 + 1, 2), 16) / 255;
+			arrayAppend(parts, c lte 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ^ 2.4);
+		}
+		return 0.2126 * parts[1] + 0.7152 * parts[2] + 0.0722 * parts[3];
+	};
+	galaxieReadableBackground = function(bgHex, textHex) {
+		var textLum = galaxieLuminance(textHex);
+		var bgLum = galaxieLuminance(bgHex);
+		var rgb = [];
+		var step = 0;
+		var i = 0;
+		var out = "";
+		var darken = textLum gt bgLum;
+		if (textLum lt 0 or bgLum lt 0) { return bgHex; }
+		bgHex = reReplace(bgHex, "[^0-9A-Fa-f]", "", "all");
+		for (i = 0; i lt 3; i++) { arrayAppend(rgb, inputBaseN(mid(bgHex, i * 2 + 1, 2), 16)); }
+		for (step = 0; step lt 60; step++) {
+			out = "";
+			for (i = 1; i lte 3; i++) { out &= right("0" & formatBaseN(round(rgb[i]), 16), 2); }
+			bgLum = galaxieLuminance(out);
+			if ((max(textLum, bgLum) + 0.05) / (min(textLum, bgLum) + 0.05) gte 5) { return out; }
+			for (i = 1; i lte 3; i++) { rgb[i] = darken ? rgb[i] * 0.96 : rgb[i] + (255 - rgb[i]) * 0.04; }
+		}
+		return out;
+	};
+	readableAccentColor = galaxieReadableBackground(accentColor, selectedTextColor);
+</cfscript>
 	
 <!--- Logic to determine what side the padding should occur when the alignBlogMenuWithBlogContent argument is true. --->
 <!--- Don't set any padding unless the stretchHeaderAcrossPage is true. Otherwise the header will be scrunched up in the center of the page. --->
@@ -324,6 +362,30 @@
 		#topMenuPreview {	
 			visibility: visible;
 		}
+		
+		<!--- No jumping while the page loads (phones, 2026-12-05). Until Kendo turns the list into a menu, show it as the one row it
+		will be, with the drop-down lists hidden, instead of a tall plain list. And give the menu's icons their final width from the
+		start: they grew when the icon font arrived, which pushed the last item (search) onto a second line after the member
+		script had already checked that everything fits. --->
+		ul.topMenu:not(.k-menu) {
+			list-style: none;
+			margin: 0;
+			padding: 0;
+			white-space: nowrap;
+		}
+		ul.topMenu:not(.k-menu) ul {
+			display: none;
+		}
+		<!--- Floated, like Kendo's items: the cell around the menu grows to fit floats, so the row is its final height from the start. --->
+		ul.topMenu:not(.k-menu) > li {
+			float: left;
+			padding: .5em .7em;
+		}
+		ul.topMenu .fa {
+			display: inline-block;
+			width: 1.25em;
+			text-align: center;
+		}
 			
 		<!--- Common properties for the both topMenu and topMenuPreview. --->
 		#topMenu, #topMenuPreview {	
@@ -548,7 +610,7 @@
 		  font-size: <cfif session.isMobile>0.55em<cfelse>0.70em</cfif>;
 		  <!--- The next two properties are new as of v4 --->
 		  color: #<cfoutput>#selectedTextColor#</cfoutput>;
-		  background-color: #<cfoutput>#accentColor#</cfoutput>;
+		  background-color: #<cfoutput>#readableAccentColor#</cfoutput>;
 		  <!--- Note: the additional 'k-primary' kendo class attached to the span will set the background --->
 		  border-bottom: 1px solid #fff;
 		  <!--- The width is set at 36px for the dark themes. If set to 100%, the white line that surrounds the date will disappear on the right side of the date. --->
@@ -611,6 +673,38 @@
 		  p.cardBylineWithPicture .authorBy, p.cardBylineWithPicture .cardBylineDot { display: inline; }
 		}
 
+		/* A post card's author at the bottom (2026-11-19, owner, like the Ortus blog): a short line, then a bigger picture with the name
+		and the date under it. Renderer.cfc renderCardFooter. Phones keep the picture here: there's room for it at the bottom. */
+		.cardFooter { padding: 0 16px 14px; margin-top: auto; }
+		.cardFooter hr.cardFooterLine { margin: 4px 0 12px; }
+		.cardFooter p.cardByline { margin: 0 !important; font-size: 14px !important; opacity: 1 !important; }
+		.cardFooter img.authorPicture.authorPictureCard { width: 40px; height: 40px; margin: 0 12px 0 0; }
+		.cardFooter .cardBylineName { font-size: 15px; }
+		.cardFooter .cardBylineText time { font-size: 13px; opacity: .75; }
+		@media (max-width: 767px) {
+		  .cardFooter a.authorPictureLink, .cardFooter img.authorPicture { display: inline-block; }
+		  .cardFooter p.cardBylineWithPicture, .cardFooter p.cardBylineWithPicture .cardBylineText { display: flex; }
+		  .cardFooter p.cardBylineWithPicture .authorBy, .cardFooter p.cardBylineWithPicture .cardBylineDot { display: none; }
+		}
+		/* The whole card opens the post, and it rises and grows a little under the mouse (2026-11-19, owner). Only where there's a
+		mouse; with reduced motion asked for, just the shadow. The Popular strip only rises: it scrolls sideways, so growing would be cut off. */
+		.k-card.galaxieCard { position: relative; transition: transform .25s ease, box-shadow .25s ease; }
+		/* The raised card's z-index stays inside its own row of cards, so the menu that sticks to the top when scrolling stays over it (11-20). */
+		:has(> .k-card.galaxieCard) { isolation: isolate; }
+		/* Kendo hides anything outside a row of cards, which cut the top and bottom border off a raised card (12-05, owner). The grid rows
+		don't scroll, so they can show it; the Popular strip scrolls sideways and keeps its own room above and below. */
+		:not(.k-card-deck-scrollwrap) > .k-card-deck:has(> .k-card.galaxieCard) { overflow: visible; }
+		@media (hover: hover) {
+		  .k-card.galaxieCard { cursor: pointer; }
+		  .k-card.galaxieCard:hover { transform: translateY(-3px) scale(1.015); box-shadow: 0 8px 20px rgba(0, 0, 0, .18); z-index: 2; }
+		  .k-card-deck-scrollwrap .k-card.galaxieCard:hover { transform: translateY(-4px); }
+		}
+		@media (prefers-reduced-motion: reduce) {
+		  .k-card.galaxieCard, .k-card.galaxieCard:hover { transform: none !important; transition: box-shadow .25s ease; }
+		}
+		/* Room above and below the Popular strip's cards for the rise and the shadow. The deck has a -20px bottom margin (it hides the sideways scroll bar), so 28px leaves about 8px below the cards. */
+		.k-card-deck-scrollwrap .k-card-deck { padding-top: 8px; padding-bottom: 28px; }
+
 		.blogPost p.postAuthor {
 		  <!--- background: transparent url(images/post-info.png) no-repeat left top; --->
 		  margin: 0 0 0 <cfif session.isMobile>43<cfelse>0</cfif>px;
@@ -654,6 +748,10 @@
 		to handle here. 2026-10-03: renamed from .entryVanta while still dev-only/unmigrated. --->
 		.entryAnimation {
 			position: relative;
+			<!--- Its own layer (2026-12-05, owner): the hero text has z-index 1 to stay above the animation, the same as the menu bar
+			that shows when the page is scrolled (#fixedNavHeader), so the text came out on top of that menu. Now the text's
+			z-index only counts inside the hero. --->
+			isolation: isolate;
 			height: 564px;
 			width: 100%;
 			box-shadow: 0 4px 8px 0 rgba(0, 0, 0, 0.2), 0 6px 20px 0 rgba(0, 0, 0, 0.19);
@@ -1165,6 +1263,8 @@
 		k-alt (HtmlUtils.cfc getKendoClass); a blockSpacer row in the old color, then one with the 'border' line in the new color,
 		divides blocks; a thin 'border' row divides rows inside a block. Long descriptions get their own row at the top of a block;
 		short hints (k-form-hint) sit under their field. Section titles are h4.adminBlockHeading. --->
+		<!--- Dropdowns with nothing to show: every Kendo theme writes it in small, pale capitals, which also changed what was typed (2026-12-03). --->
+		body .k-nodata { color: inherit; font-size: 1em; font-weight: normal; text-transform: none; }
 		table.adminBlocks > tbody > tr > td { padding: 5px 10px; }
 		table.adminBlocks > tbody > tr > td:first-child:not([colspan]) { width: 20%; }
 		<!--- Room between a right-aligned label and its field, in every admin form table. --->
@@ -1205,7 +1305,13 @@
 		<!--- Comment replies (2026-10-22, owner): indented under the comment they answer, with a line down the left, and a Reply link
 		under every comment. --->
 		td.galaxieCommentReply { padding-left: 52px !important; border-left: 3px solid <cfif darkTheme>rgba(255,255,255,0.2)<cfelse>#c8c8c8</cfif>; }
-		.galaxieCommentReplyLink { clear: both; margin: 10px 0 2px 0; text-align: right; }
+		<!--- The comment's footer (2026-11-16): reactions on the left, Reply on the right. Small round buttons in the theme's colors;
+		the visitor's own choice uses the theme's primary color (k-primary). --->
+		.galaxieCommentFooter { clear: both; display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 10px 0 2px 0; }
+		.galaxieCommentReactions { display: inline-flex; align-items: center; gap: 4px; }
+		.galaxieCommentReactions .galaxieReact { width: 28px; height: 28px; min-width: 0; padding: 0; border-radius: 50%; font-size: 13px; line-height: 1; }
+		.galaxieCommentReactions .galaxieReactCount { min-width: 18px; margin-right: 8px; font-size: 13px; }
+		.galaxieCommentFooter .galaxieCommentReplyLink { margin-left: auto; }
 		<!--- Callouts in posts (2026-10-22, owner): a quote block with one of Kendo's k-notification-info / -success / -warning / -error
 		classes (the editor's Styles > Callouts) keeps the theme's color as a faint wash and a strong left stripe, with the page's own
 		text color instead of Kendo's white-on-color. --->
@@ -1234,6 +1340,8 @@
 		table.adminBlocks .k-form-hint, table.k-content .k-form-hint { display: block; font-size: inherit; margin-top: 4px; }
 		<!--- A short hint beside a small field stays on its line; anything longer gets its own row above the field. --->
 		table.adminBlocks span.k-form-hint, table.k-content span.k-form-hint { display: inline; margin: 0 0 0 8px; }
+		<!--- The "Sign in with your Windows account" link under Submit is a little smaller than the form, 14px (owner, 11-16). --->
+		table.k-content .k-form-hint.windowsSignInHint { font-size: 14px; }
 	<cfif session.isMobile>
 		<!--- Mobile: one column. The fixed 20% label column (colgroup + table-layout: fixed) that lines labels up on a wide
 		screen would squeeze everything into that narrow column here, so it's switched off and every cell takes the full width. --->
@@ -1457,6 +1565,18 @@
 			min-height: 24px;
 			padding-top: 3px;
 			padding-bottom: 3px;
+			box-sizing: border-box;
+		}
+
+		<!--- A list in a post where an item is just a link, like a See Also list. Each link was a plain ~19px line
+		with no gap, so Lighthouse flagged them as touch targets too small and too close together (WCAG 2.5.8 asks for
+		24px). Making the link at least 24px tall fixes it without changing the text. Links inside a sentence are not
+		flagged and are left alone. The TOC above has its own rule. 2026-12-07. --->
+		.postContent li > a:only-child:not(.k-link) {
+			display: inline-block;
+			min-height: 24px;
+			padding-top: 2px;
+			padding-bottom: 2px;
 			box-sizing: border-box;
 		}
 		
@@ -1783,8 +1903,8 @@
 		  .cd-breadcrumb.triangle li.current > * {
 			<!--- selected step --->
 			color: #<cfoutput>#selectedTextColor#</cfoutput>;/*Text color on the selected item */
-			background-color: #<cfoutput>#accentColor#</cfoutput>;
-			border-color: #<cfoutput>#accentColor#</cfoutput>;
+			background-color: #<cfoutput>#readableAccentColor#</cfoutput>;
+			border-color: #<cfoutput>#readableAccentColor#</cfoutput>;
 			<cfoutput>#breadCrumbTrianagleHeight#</cfoutput>!important;
 		  }
 		  .cd-breadcrumb.triangle li:first-of-type > * {
@@ -1798,8 +1918,8 @@
 		  .no-touch .cd-breadcrumb.triangle a:hover {
 			<!--- steps already visited --->
 			color: #<cfoutput>#selectedTextColor#</cfoutput>;/*ffffff*/
-			background-color: #<cfoutput>#accentColor#</cfoutput>;/*2c3f4c;*/
-			border-color: #<cfoutput>#accentColor#</cfoutput>;/*2c3f4c;*/
+			background-color: #<cfoutput>#readableAccentColor#</cfoutput>;/*2c3f4c;*/
+			border-color: #<cfoutput>#readableAccentColor#</cfoutput>;/*2c3f4c;*/
 		  }
 		  .cd-breadcrumb.triangle li::after, .cd-breadcrumb.triangle li > *::after {
 			<!--- li > *::after is the colored triangle after each item li::after is the white separator between two items --->

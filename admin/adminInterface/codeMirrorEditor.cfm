@@ -19,6 +19,11 @@
 	--->
 	
 	<!--- Begin generic code editor template --->
+	<!--- Long lines with nowhere to break (the JSON-LD's addresses) stretched the editor past the window even with wrapping on
+	(owner 2026-11-20). "anywhere" lets them break when they must, and lets the window's table shrink to fit. --->
+	<style>
+		.CodeMirror-wrap pre.CodeMirror-line, .CodeMirror-wrap pre.CodeMirror-line-like { overflow-wrap: anywhere; word-break: normal; }
+	</style>
 	<script>
 		<!--- Instantiate code mirror --->
 		CodeMirrorEditor = CodeMirror.fromTextArea(document.getElementById("<cfoutput>#editorName#</cfoutput>"), {

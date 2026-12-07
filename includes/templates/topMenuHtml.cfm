@@ -31,7 +31,94 @@
 				<td id="logo" name="logo" valign="middle" width="<cfoutput>#logoMobileWidth#</cfoutput>">
 					<!--- Link the logo to the parent site if it exists, otherwise, link to the blog. No logo picture (2026-10-26: the Site
 					Wizard's "your theme's font" name logo leaves the name to the theme): no picture, only the site name beside it. --->
-					<cfif len(trim(logoSourcePath))><cfoutput><a href="#logoLink#" aria-label="#logoAriaLabel#"><img src="#logoSourcePath#" style="padding-left: #logoPaddingLeft#px;" align="left" valign="center" alt="Header Logo" /></a></cfoutput></cfif>
+					<!--- 2026-12-07: max-height keeps the phone logo at its usual size, so a logo file twice as big (sharper on phone screens, which Lighthouse checks) shows the same size. --->
+					<!--- 2026-12-07: the logo's width and height on the img, so the header keeps its space before the picture arrives. Without
+					them the header was about 30px shorter until the logo loaded, and the menu and posts jumped down (seen on iPhones). The size
+					comes from the file's own header (PNG, GIF, JPG, WebP or SVG), read once and kept in the application scope. --->
+					<cfsilent>
+					<cfset phoneLogoAttrs = "">
+					<cfif len(trim(logoSourcePath)) and not reFindNoCase("^[a-z]+:", logoSourcePath)>
+						<cfscript>
+							try {
+								phoneLogoFile = expandPath(logoSourcePath);
+								if (fileExists(phoneLogoFile)) {
+									phoneLogoKey = logoSourcePath & "|" & getFileInfo(phoneLogoFile).lastModified;
+									if (not structKeyExists(application, "phoneLogoSizes")) { application.phoneLogoSizes = {}; }
+									if (not structKeyExists(application.phoneLogoSizes, phoneLogoKey)) {
+										phoneLogoW = 0; phoneLogoH = 0;
+										phoneLogoBytes = fileReadBinary(phoneLogoFile);
+										phoneLogoLen = arrayLen(phoneLogoBytes);
+										// One byte, 0 to 255 (Java bytes are signed). i counts from 0.
+										phoneLogoB = function(i) { return (i lt phoneLogoLen) ? bitAnd(phoneLogoBytes[i + 1], 255) : 0; };
+										if (phoneLogoLen gt 24 and phoneLogoB(0) eq 137 and phoneLogoB(1) eq 80 and phoneLogoB(2) eq 78 and phoneLogoB(3) eq 71) {
+											// PNG: IHDR width and height, big-endian.
+											phoneLogoW = phoneLogoB(16) * 16777216 + phoneLogoB(17) * 65536 + phoneLogoB(18) * 256 + phoneLogoB(19);
+											phoneLogoH = phoneLogoB(20) * 16777216 + phoneLogoB(21) * 65536 + phoneLogoB(22) * 256 + phoneLogoB(23);
+										} else if (phoneLogoLen gt 10 and phoneLogoB(0) eq 71 and phoneLogoB(1) eq 73 and phoneLogoB(2) eq 70) {
+											// GIF: little-endian.
+											phoneLogoW = phoneLogoB(6) + phoneLogoB(7) * 256;
+											phoneLogoH = phoneLogoB(8) + phoneLogoB(9) * 256;
+										} else if (phoneLogoLen gt 30 and phoneLogoB(0) eq 82 and phoneLogoB(1) eq 73 and phoneLogoB(8) eq 87 and phoneLogoB(9) eq 69) {
+											// WebP: VP8 (lossy), VP8L (lossless) or VP8X (extended).
+											if (phoneLogoB(15) eq 32) {
+												phoneLogoW = bitAnd(phoneLogoB(26) + phoneLogoB(27) * 256, 16383);
+												phoneLogoH = bitAnd(phoneLogoB(28) + phoneLogoB(29) * 256, 16383);
+											} else if (phoneLogoB(15) eq 76) {
+												phoneLogoW = 1 + bitAnd(phoneLogoB(22), 63) * 256 + phoneLogoB(21);
+												phoneLogoH = 1 + bitAnd(phoneLogoB(24), 15) * 1024 + phoneLogoB(23) * 4 + int(bitAnd(phoneLogoB(22), 192) / 64);
+											} else if (phoneLogoB(15) eq 88) {
+												phoneLogoW = 1 + phoneLogoB(24) + phoneLogoB(25) * 256 + phoneLogoB(26) * 65536;
+												phoneLogoH = 1 + phoneLogoB(27) + phoneLogoB(28) * 256 + phoneLogoB(29) * 65536;
+											}
+										} else if (phoneLogoLen gt 4 and phoneLogoB(0) eq 255 and phoneLogoB(1) eq 216) {
+											// JPG: the first frame header (SOF), skipping the segments before it.
+											phoneLogoI = 2;
+											while (phoneLogoI + 9 lt phoneLogoLen and phoneLogoB(phoneLogoI) eq 255) {
+												phoneLogoM = phoneLogoB(phoneLogoI + 1);
+												if (phoneLogoM ge 192 and phoneLogoM le 207 and phoneLogoM neq 196 and phoneLogoM neq 200 and phoneLogoM neq 204) {
+													phoneLogoH = phoneLogoB(phoneLogoI + 5) * 256 + phoneLogoB(phoneLogoI + 6);
+													phoneLogoW = phoneLogoB(phoneLogoI + 7) * 256 + phoneLogoB(phoneLogoI + 8);
+													break;
+												}
+												phoneLogoI = phoneLogoI + 2 + phoneLogoB(phoneLogoI + 2) * 256 + phoneLogoB(phoneLogoI + 3);
+											}
+										} else {
+											// SVG: the svg tag's width and height in pixels, or else its viewBox.
+											phoneLogoTag = reMatchNoCase("<svg[^>]*>", left(toString(phoneLogoBytes, "utf-8"), 4000));
+											if (arrayLen(phoneLogoTag)) {
+												phoneLogoTag = phoneLogoTag[1];
+												phoneLogoWm = reMatchNoCase('\swidth\s*=\s*"[0-9.]+(px)?"', phoneLogoTag);
+												phoneLogoHm = reMatchNoCase('\sheight\s*=\s*"[0-9.]+(px)?"', phoneLogoTag);
+												phoneLogoVm = reMatchNoCase('viewBox\s*=\s*"[^"]*"', phoneLogoTag);
+												if (arrayLen(phoneLogoWm) and arrayLen(phoneLogoHm)) {
+													phoneLogoW = round(val(reReplace(phoneLogoWm[1], "[^0-9.]", "", "all")));
+													phoneLogoH = round(val(reReplace(phoneLogoHm[1], "[^0-9.]", "", "all")));
+												} else if (arrayLen(phoneLogoVm)) {
+													phoneLogoV = listToArray(reReplace(phoneLogoVm[1], '^[^"]*"|"$', "", "all"), " ,");
+													if (arrayLen(phoneLogoV) eq 4) { phoneLogoW = round(val(phoneLogoV[3])); phoneLogoH = round(val(phoneLogoV[4])); }
+												}
+											}
+										}
+										application.phoneLogoSizes[phoneLogoKey] = { "width" = phoneLogoW, "height" = phoneLogoH };
+									}
+									phoneLogoW = application.phoneLogoSizes[phoneLogoKey].width;
+									phoneLogoH = application.phoneLogoSizes[phoneLogoKey].height;
+									// Shown no taller than the theme's mobile logo size, as the max-height does.
+									if (phoneLogoW gt 0 and phoneLogoH gt 0) {
+										if (val(logoMobileWidth) gt 0 and phoneLogoH gt val(logoMobileWidth)) {
+											phoneLogoW = round(phoneLogoW * val(logoMobileWidth) / phoneLogoH);
+											phoneLogoH = val(logoMobileWidth);
+										}
+										phoneLogoAttrs = ' width="' & phoneLogoW & '" height="' & phoneLogoH & '"';
+									}
+								}
+							} catch (any e) {
+								phoneLogoAttrs = "";
+							}
+						</cfscript>
+					</cfif>
+					</cfsilent>
+					<cfif len(trim(logoSourcePath))><cfoutput><a href="#logoLink#" aria-label="#logoAriaLabel#"><img src="#logoSourcePath#"#phoneLogoAttrs# style="padding-left: #logoPaddingLeft#px; max-height: #logoMobileWidth#px; width: auto;" align="left" valign="center" alt="Header Logo" /></a></cfoutput></cfif>
 				</td>
 				<td id="blogNameContainer">
 					<!-- The blog name may not always be displayed. The blog name maybe in the logo for example. -->
@@ -67,7 +154,7 @@
 			<!-- If you want the blog title lower, increase the tr height below and decrease the tr height in the *next* row to keep everything aligned. -->
 			<tr height="50px;" valign="bottom">
 				<!-- Give sufficient room for a logo. This row will bleed into the next row (rowspan="2") -->
-				<td id="logo" name="logo"  valign="middle" rowspan="2">
+				<td id="logo" name="logo"  valign="middle" rowspan="2" data-spans-menu="true">
 					<!--- Link the logo to the parent site if it exists, otherwise, link to the blog. No logo picture: see the mobile header above. --->
 					<cfif len(trim(logoSourcePath))><cfoutput><a href="#logoLink#" aria-label="#logoAriaLabel#"><img src="#logoSourcePath#" style="padding-left: #logoPaddingLeft#px;" align="left" valign="center" alt="Header Logo" /></a></cfoutput></cfif>
 				</td>

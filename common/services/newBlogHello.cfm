@@ -16,6 +16,27 @@
 	<cfabort>
 </cfif>
 
+<!--- Every note is written to the galaxieHello log (2026-11-11, owner), one line each, so new installs can be counted with one search
+(cfblogs=yes for the ones that asked to be added to cfblogs.org) and nothing is lost when old emails or Email Log rows go. Lucee and
+ColdFusion write it to their own logs folder as galaxieHello.log. --->
+<cffunction name="logHello" returntype="void" output="false">
+	<cfargument name="result" type="string" required="true" hint="sent, mail failed, too many, or no address.">
+	<cfargument name="hello" type="struct" required="false" default="#{}#">
+	<cfset var fields = { site = "", url = "", version = "", engine = "", database = "" }>
+	<cfset var key = "">
+	<cfset var cfblogs = isBoolean(arguments.hello.addToCfblogs ?: "") and arguments.hello.addToCfblogs ? "yes" : "no">
+	<cfset fields.site = arguments.hello.siteName ?: "">
+	<cfset fields.url = arguments.hello.siteUrl ?: "">
+	<cfset fields.version = arguments.hello.version ?: "">
+	<cfset fields.engine = arguments.hello.engine ?: "">
+	<cfset fields.database = arguments.hello.database ?: "">
+	<!--- One line per note: no line breaks, tabs or double quotes from what the blog sent. --->
+	<cfloop collection="#fields#" item="key">
+		<cfset fields[key] = reReplace(left(trim(fields[key]), 300), "[#chr(13)##chr(10)##chr(9)#""]", " ", "all")>
+	</cfloop>
+	<cflog file="galaxieHello" type="information" text="result=#arguments.result# cfblogs=#cfblogs# site=""#fields.site#"" url=#fields.url# version=#fields.version# engine=""#fields.engine#"" database=#fields.database# from=#cgi.remote_addr#">
+</cffunction>
+
 <!--- At most 5 notes a day from one address, and 100 a day in all. --->
 <cfset helloToday = dateFormat(now(), "yyyy-mm-dd")>
 <cflock name="galaxieNewBlogHello_#application.applicationName#" type="exclusive" timeout="5">
@@ -24,6 +45,7 @@
 	</cfif>
 	<cfset helloCount = application.galaxieHelloLog.byAddress[cgi.remote_addr] ?: 0>
 	<cfif helloCount gte 5 or application.galaxieHelloLog.total gte 100>
+		<cfset logHello("too many")>
 		<cfheader statuscode="429">
 		<cfoutput>{"ok":false,"message":"Too many notes today."}</cfoutput>
 		<cfabort>
@@ -44,6 +66,7 @@
 	email = left(trim(form.email ?: ""), 150)
 }>
 <cfif not reFindNoCase("^https?://[^\s""'<>]+$", hello.siteUrl)>
+	<cfset logHello("no address", hello)>
 	<cfheader statuscode="400">
 	<cfoutput>{"ok":false,"message":"The site address is missing."}</cfoutput>
 	<cfabort>
@@ -74,9 +97,11 @@
 		body = helloBody,
 		replyTo = (hello.addToCfblogs ? hello.email : ""))>
 	<cfcatch type="any">
+		<cfset logHello("mail failed", hello)>
 		<cfheader statuscode="500">
 		<cfoutput>{"ok":false,"message":"The note could not be sent."}</cfoutput>
 		<cfabort>
 	</cfcatch>
 </cftry>
+<cfset logHello("sent", hello)>
 <cfoutput>{"ok":true}</cfoutput>

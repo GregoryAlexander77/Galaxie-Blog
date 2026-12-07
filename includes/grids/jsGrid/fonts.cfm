@@ -10,8 +10,7 @@
 	<cfinclude template="#application.baseUrl#/common/libs/jsGrid/kendoThemeCss.cfm">
 	<script type="text/javascript" src="#application.baseUrl#/common/libs/jsGrid/jsgrid.min.js"></script>
 	<script type="text/javascript" src="#application.baseUrl#/common/libs/dayjs/dayjs.min.js"></script>
-	</cfoutput><!-- Fontawesome css -->
-	<link rel="stylesheet" href="https://stackpath.bootstrapcdn.com/font-awesome/4.7.0/css/font-awesome.min.css">
+	</cfoutput><!--- Font Awesome: the admin page already loads 6.7.2 (head.cfm), and 6 still answers to the 4.x name "FontAwesome" used by the buttons below, so the old 4.7 link from stackpath.bootstrapcdn.com is gone (2026-11-11). --->
 	
 	<p>All columns are sortable and most are searchable. To search, enter the search term on top of the column and click the search link at the right of the page. You can also change some of the font properties by selecting the row, clicking on a checkbox, and click on the update checkmark on the right of the page. Additionally, you can view or edit the font by clicking on the font name link.</p>
 	
@@ -86,7 +85,7 @@
 	  <!-- Form content -->
 	  <tr valign="middle" height="30px">
 		<td align="left" width="75%" class="<cfoutput>#thisContentClass#</cfoutput>">
-			<button id="newFont" name="newFont" class="k-button k-primary" type="button" onClick="createAdminInterfaceWindow(31, '#: instance.filterInput.val() #', 'addFont')">Create New Font</button>
+			<button id="newFont" name="newFont" class="k-button k-primary" type="button" title="Upload a font file to use in your themes" onClick="createAdminInterfaceWindow(31, '#: instance.filterInput.val() #', 'addFont')">Create New Font</button>
 		</td>
 	  </tr>
 	  <cfsilent>
@@ -369,15 +368,15 @@
 			updateButtonClass: "jsgrid-update-button",
 			cancelEditButtonClass: "jsgrid-cancel-edit-button",
 
-			searchModeButtonTooltip: "Switch to searching",
-			insertModeButtonTooltip: "Switch to inserting",
-			editButtonTooltip: "Edit",
-			deleteButtonTooltip: "Delete",
-			searchButtonTooltip: "Search",
-			clearFilterButtonTooltip: "Clear filter",
-			insertButtonTooltip: "Insert",
-			updateButtonTooltip: "Update",
-			cancelEditButtonTooltip: "Cancel edit",
+			searchModeButtonTooltip: "Show the search row",
+			insertModeButtonTooltip: "Show the row for adding a new font",
+			editButtonTooltip: "Change this row here in the grid",
+			deleteButtonTooltip: "Delete this font",
+			searchButtonTooltip: "Search for what you typed in the search row",
+			clearFilterButtonTooltip: "Clear the search and show everything",
+			insertButtonTooltip: "Add this new font",
+			updateButtonTooltip: "Save the changes to this row",
+			cancelEditButtonTooltip: "Throw away the changes to this row",
 
 			editButton: <cfoutput>#showEditButton#</cfoutput>,
 			deleteButton: true,

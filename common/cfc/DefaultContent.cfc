@@ -177,7 +177,7 @@
 						<ul>
 							<!--- Note: the first menu option should not have spaces if you want the menu to be aligned with the blog text. --->
 							<cfif menuDivName eq 'fixedNavMenu'><li onclick="javascript:scrollToTop();"><span class="fa fa-arrow-circle-up"></span> Top</li></cfif>
-							<li><a href="<cfoutput>#application.siteUrl#</cfoutput>"><cfoutput>#encodeForHTML(application.BlogDbObj.getBlogTitle())#</cfoutput></a></li>
+							<!--- The blog's root address, not /index.cfm (2026-12-06): its canonical is the root, and Lighthouse marks /index.cfm down for that. ---><li><a href="<cfoutput>#reReplaceNoCase(application.siteUrl, "/index\.cfm$", "/")#</cfoutput>"><cfoutput>#encodeForHTML(application.BlogDbObj.getBlogTitle())#</cfoutput></a></li>
 						<cfif len(application.parentSiteName)>
 							<li><a href="<cfoutput>#application.parentSiteLink#</cfoutput>"><cfoutput>#application.parentSiteName#</cfoutput></a></li>
 						</cfif>
@@ -221,7 +221,7 @@
 					<li>
 						Themes
 						<ul>
-							<cfloop from="1" to="#arrayLen(themeNames)#" index="i"><cfoutput><li><a href="#application.baseUrl#?theme=#themeNames[i]['ThemeAlias']#">#themeNames[i]['ThemeName']#</a></li></cfoutput></cfloop>
+							<cfloop from="1" to="#arrayLen(themeNames)#" index="i"><cfoutput><li><a href="#application.baseUrl#/?theme=#themeNames[i]['ThemeAlias']#" rel="nofollow">#themeNames[i]['ThemeName']#</a></li></cfoutput></cfloop>
 						</ul>
 					</li>
 					</cfif>
@@ -337,7 +337,7 @@
 						<li>Galaxie Blog can be downloaded from the <a title="Galaxie Blog Git Hub Repository" href="https://github.com/gregoryalexander77/Galaxie-Blog" target="_blank" rel="noopener">Galaxie Blog Git Hub Repository</a>.</li>
 					</ol>
 		
-					<button type="button" class="k-button k-primary" style="<cfoutput>#kendoButtonStyle#</cfoutput>">
+					<button type="button" class="k-button k-primary" style="<cfoutput>#kendoButtonStyle#</cfoutput> width:auto; white-space:nowrap;">
 						<i class="fab fa-github" style="color:whitesmoke"></i>&nbsp;&nbsp;<a href="https://github.com/GregoryAlexander77/Galaxie-Blog" style="color:whitesmoke">Github Project</a>
 					</button>
 
@@ -661,7 +661,7 @@
 							<!--- Create the comment link
 							See notes above the showComment function on index.cfm template for more information.  --->
 						<cftry>
-							<img src="https://www.gravatar.com/avatar/#lcase(hash(lcase(commenterEmail)))#?s=64&amp;r=pg&amp;d=#application.blogHostUrl#/images/defaultAvatar.gif" title="#commenterFullName#'s Gravatar" alt="#commenterFullName#'s Gravatar" border="0" class="avatar avatar-64 photo" height="64" width="64" align="left" style="padding: 5px"  />
+							<img src="#encodeForHtmlAttribute(application.Udf.gravatarUrl(commenterEmail))#" title="#commenterFullName#'s Gravatar" alt="#commenterFullName#'s Gravatar" border="0" class="avatar avatar-64 photo" height="64" width="64" align="left" style="padding: 5px"  />
 							<cfcatch type="any">
 							</cfcatch>
 						</cftry>
@@ -779,7 +779,8 @@
 							<td align="left" class="border" height="20px">
 						</cfif>
 						<cfoutput>
-						<a href="#thisUrl#?mode=month&amp;month=#previousMonths#&amp;year=#previousYears#" aria-label="#monthAsString(previousMonths)# #previousYears# (#entryCount#)" <cfif darkTheme>style="color:whitesmoke"</cfif>>#monthAsString(previousMonths)# #previousYears# (#entryCount#)</a>
+						<!--- "/" before "?" (2026-11-17): without it, on a blog at the root of its domain the link was relative and pointed at the current page with the month added (Application.cfc moveMonthArchiveToHome). --->
+						<a href="#thisUrl#/?mode=month&amp;month=#previousMonths#&amp;year=#previousYears#" aria-label="#monthAsString(previousMonths)# #previousYears# (#entryCount#)" <cfif darkTheme>style="color:whitesmoke"</cfif>>#monthAsString(previousMonths)# #previousYears# (#entryCount#)</a>
 						</cfoutput>
 						</td>
 					</tr>	

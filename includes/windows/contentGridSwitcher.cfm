@@ -7,9 +7,9 @@ since the trimmed admin Kendo bundle may not include that widget - the classes a
 Include with currentGridWindowId set to 5, 57 or 68. --->
 <cfparam name="currentGridWindowId" default="5">
 <cfset contentGrids = [
-	{ id: 5, label: "Blog Posts", windowName: "PostsWindow" },
-	{ id: 57, label: "Pages", windowName: "PageWindow" },
-	{ id: 68, label: "Page Collections", windowName: "configurePageCollectionsWindow" }
+	{ id: 5, label: "Blog Posts", windowName: "PostsWindow", tip: "Show the list of blog posts" },
+	{ id: 57, label: "Pages", windowName: "PageWindow", tip: "Show pages that stand on their own, outside the list of posts" },
+	{ id: 68, label: "Page Collections", windowName: "configurePageCollectionsWindow", tip: "Show groups of pages that are kept together" }
 ]>
 <cfset currentGridWindowName = "">
 <cfloop array="#contentGrids#" item="thisGrid">
@@ -20,7 +20,7 @@ Include with currentGridWindowId set to 5, 57 or 68. --->
 </cfsilent>
 <div class="k-button-group" role="group" aria-label="Switch grid">
 <cfoutput><cfloop array="#contentGrids#" item="thisGrid">
-	<button type="button" class="k-button<cfif thisGrid.id eq currentGridWindowId> k-state-active</cfif>"<cfif thisGrid.id eq currentGridWindowId> aria-pressed="true"<cfelse> onclick="switchContentGrid(#thisGrid.id#, '#currentGridWindowName#');"</cfif>>#thisGrid.label#</button>
+	<button type="button" class="k-button<cfif thisGrid.id eq currentGridWindowId> k-state-active</cfif>"<cfif thisGrid.id eq currentGridWindowId> aria-pressed="true"<cfelse> onclick="switchContentGrid(#thisGrid.id#, '#currentGridWindowName#');"</cfif> title="#thisGrid.tip#">#thisGrid.label#</button>
 </cfloop></cfoutput>
 </div>
 <br/><br/>

@@ -39,10 +39,22 @@ homepage, handled in index.cfm.) --->
 	<cfset curatedIntroPost = application.blog.getPostByPostId(val(curatedHomepageSettings.pageIdList), true, false)>
 	<cfif arrayLen(curatedIntroPost)>
 		<cfobject component="#application.rendererComponentPath#" name="CuratedIntroRenderer">
+		<!--- A members-only page (2026-11-19): its teaser and the members card for anyone who can't read it. --->
+		<cfset curatedIntroAccess = trim(curatedIntroPost[1]["ReadAccess"] ?: "")>
+		<cfset curatedIntroLocked = len(curatedIntroAccess) and not (structKeyExists(application, "members") and application.members.canReadPost(curatedIntroAccess))>
+		<cfset curatedIntroBody = curatedIntroLocked ? CuratedIntroRenderer.getTeaserHtml(curatedIntroPost[1]["Body"], curatedIntroPost[1]["MoreBody"] ?: "") : curatedIntroPost[1]["Body"]>
+		<!--- "Show only to" blocks (step 6). --->
+		<cfif CuratedIntroRenderer.hasShowTo(curatedIntroBody)>
+			<cfset curatedIntroBody = CuratedIntroRenderer.filterShowTo(curatedIntroBody, structKeyExists(application, "members") ? application.members.searchAccess() : { all: false, members: false, groupIds: "" })>
+			<cfheader name="Cache-Control" value="private, no-store">
+		</cfif>
+		<cfif len(curatedIntroAccess)><cfheader name="Cache-Control" value="private, no-store"></cfif>
 		<cfoutput>
 		<section class="curatedIntro postContent" style="padding: 10px 20px 20px;">
 			<h2>#encodeForHtml(curatedIntroPost[1]["Title"])#</h2>
-			#CuratedIntroRenderer.renderBody(curatedIntroPost[1]["Body"], structKeyExists(curatedIntroPost[1], "MediaPath") and not isNull(curatedIntroPost[1]["MediaPath"]) ? curatedIntroPost[1]["MediaPath"] : "", "post")#
+			<cfif curatedIntroLocked><div class="galaxieTeaser"></cfif>
+			#CuratedIntroRenderer.renderBody(curatedIntroBody, structKeyExists(curatedIntroPost[1], "MediaPath") and not isNull(curatedIntroPost[1]["MediaPath"]) ? curatedIntroPost[1]["MediaPath"] : "", "post")#
+			<cfif curatedIntroLocked></div>#CuratedIntroRenderer.renderMembersOnlyCard(isPage = true, readAccess = curatedIntroAccess, postId = val(curatedIntroPost[1]["PostId"]), signedIn = structKeyExists(application, "members") and not structIsEmpty(application.members.getCurrentMember()))#</cfif>
 		</section>
 		</cfoutput>
 	</cfif>
@@ -55,6 +67,7 @@ homepage, handled in index.cfm.) --->
 		<cfset oneFeaturedPage = entityLoadByPK("Post", oneFeaturedPageId)>
 		<cfif isObject(oneFeaturedPage)>
 			<cfset arrayAppend(featuredPagesItems, {
+				membersOnly: len(trim(oneFeaturedPage.getReadAccess() ?: "")) gt 0,
 				title: oneFeaturedPage.getTitle(),
 				description: oneFeaturedPage.getDescription(),
 				imageUrl: "",
@@ -212,6 +225,7 @@ homepage, handled in index.cfm.) --->
 		<!--- An event with its own picture, gradient, map or carousel: the calendar page in the middle of it (owner, 10-16); clicks go through it. --->
 		<cfset cardEventOverlay = not structIsEmpty(cardEvent) and not cardEventTile and not thisBlogPostSuppressImage and (len(thisBlogPostImageUrl) or len(thisBlogPostMediaHtml))>
 		<cfset arrayAppend(blogPostItems, {
+			membersOnly: len(trim(recentBlogPostsForHomepage[i]["ReadAccess"] ?: "")) gt 0,
 			title: recentBlogPostsForHomepage[i]["Title"],
 			description: recentBlogPostsForHomepage[i]["Description"],
 			imageUrl: thisBlogPostImageUrl,

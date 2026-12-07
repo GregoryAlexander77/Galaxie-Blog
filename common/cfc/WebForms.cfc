@@ -138,10 +138,24 @@
 		"confirmationMessage": "Thank you for taking the time to share this!", "offerSubscribe": false,
 		"fields": [
 			starterField("Name", "text", true, "", "As you'd like it shown."),
-			starterField("Email address", "email", true, "", "Never shown on the site."),
+			starterField("Email address", "email", true, "", "Your email address is never shown to the public."),
 			starterField("Your town or role", "text", false, "eg. Seattle, or Small business owner"),
 			starterField("Your experience", "textarea", true),
 			starterField("Permission", "consent", true, "", "", "You may publish my words and name on this site.")
+		]
+	})>
+	<!--- Petition (2026-11-19, owner): everyone who signs is counted on the page, and only the people who check "List my name"
+	are listed, by name and town. The optional consent box marked public is what does it (see renderPublicListHtml). --->
+	<cfset arrayAppend(templates, {
+		"key": "petition", "name": "Petition",
+		"title": "Sign the petition", "description": "Add your name to show your support.", "buttonLabel": "Sign the petition",
+		"confirmationMessage": "Thank you for signing!", "offerSubscribe": false,
+		"fields": [
+			starterField("Name", "text", true),
+			starterField("Email address", "email", true, "", "Your email address is never shown to the public."),
+			starterField("City or town", "text", false),
+			starterField("Why are you signing?", "textarea", false, "", "Optional. Only the organizers see this."),
+			starterField("List my name", "consent", false, "", "", "Show my name and town on the list of people who signed.")
 		]
 	})>
 	<cfset arrayAppend(templates, {
@@ -236,10 +250,13 @@
 	<cfloop array="#templates#" index="local.starter">
 		<cfset local.starter["publicList"] = false>
 		<cfset local.starter["showOnMode"] = "form">
+		<cfset local.starter["sendAccess"] = "">
 		<cfif local.starter.key eq "rsvp">
 			<cfset markStarterPublic(local.starter, "Name,Will you come?,Number of guests")>
 		<cfelseif local.starter.key eq "potluck">
 			<cfset markStarterPublic(local.starter, "Name,How many are coming?,What are you bringing?,What's the dish?")>
+		<cfelseif local.starter.key eq "petition">
+			<cfset markStarterPublic(local.starter, "Name,City or town,List my name")>
 		</cfif>
 	</cfloop>
 	<cfreturn templates>
@@ -452,6 +469,7 @@
 		active: isTrue(formEntity.getActive(), true),
 		publicList: isTrue(formEntity.getPublicList()),
 		showOnMode: valueOrEmpty(formEntity.getShowOnMode()),
+		sendAccess: valueOrEmpty(formEntity.getSendAccess()) eq "members" ? "members" : "",
 		showOnPosts: [],
 		fields: []
 	}>
@@ -570,6 +588,12 @@
 		<!--- On the site: a list can only be shown with the privacy switch on. --->
 		<cfset formEntity.setPublicList(publicList)>
 		<cfset formEntity.setShowOnMode(publicList and structKeyExists(data, "showOnMode") and listFind("formAndList,list", data.showOnMode) ? data.showOnMode : "form")>
+		<!--- Who can send it: only changed when the save says, so a save from somewhere that doesn't know about it leaves it be. --->
+		<cfif structKeyExists(data, "sendAccess")>
+			<cfset formEntity.setSendAccess(data.sendAccess eq "members" ? "members" : "")>
+		<cfelseif isNew>
+			<cfset formEntity.setSendAccess("")>
+		</cfif>
 		<cfset formEntity.setDate(now())>
 		<cfset entitySave(formEntity)>
 
@@ -751,6 +775,7 @@
 	<cfargument name="values" type="struct" required="true">
 	<cfargument name="postId" required="false" default="0">
 	<cfargument name="rsvp" type="struct" required="false" default="#{}#" hint="For an event RSVP (Events.cfc): { eventId, partySize, locationOptionId, amountTotal }. It is then saved as confirmed, with a token for its cancel link - or, when amountTotal is more than 0, held while the person pays (the payment webhook confirms it).">
+	<cfargument name="tellAdmins" type="boolean" required="false" default="true" hint="False for a booking's questions: the booking is told itself (Bookings.cfc).">
 	<cfset var submission = "">
 	<cfset var field = "">
 	<cfset var email = "">
@@ -797,7 +822,37 @@
 		<cfset submission.setDate(now())>
 		<cfset entitySave(submission)>
 	</cftransaction>
+	<!--- Admin notifications (2026-11-16, owner): a form sent, or an event sign-up (one held for payment is told when it's paid). --->
+	<cfif arguments.tellAdmins and submission.getStatus() neq "held">
+		<cfif structKeyExists(arguments.rsvp, "eventId")>
+			<cfset tellAdminsSignup(arguments.rsvp.eventId, name, val(arguments.rsvp.partySize ?: 1))>
+		<cfelse>
+			<cftry>
+				<cfset application.blog.adminActivity({ "kind": "form", "name": left(name, 80), "what": left(arguments.webForm.title ?: "", 120) })>
+				<cfcatch type="any"></cfcatch>
+			</cftry>
+		</cfif>
+	</cfif>
+	<!--- An event sign-up confirmed at once (free) gives its event's member group now (step 7). A paid one waits for the payment. --->
+	<cfif not structIsEmpty(arguments.rsvp) and structKeyExists(application, "events")>
+		<cfset application.events.syncMemberGroups(submission.getEmail() ?: "")>
+	</cfif>
 	<cfreturn submission.getWebFormSubmissionId()>
+</cffunction>
+
+<cffunction name="tellAdminsSignup" access="public" returntype="void" output="false"
+		hint="An event sign-up as an admin notification (blog.cfc adminActivity, 2026-11-16): who, how many, and the event's post title. Never stops the sign-up.">
+	<cfargument name="eventId" type="numeric" required="true">
+	<cfargument name="name" type="string" required="false" default="">
+	<cfargument name="partySize" type="numeric" required="false" default="1">
+	<cfset var post = "">
+	<cftry>
+		<cfset post = queryExecute("SELECT p.Title FROM BlogEvent e JOIN Post p ON p.PostId = e.PostRef WHERE e.EventId = :id",
+			{ id = { value = arguments.eventId, cfsqltype = "cf_sql_integer" } })>
+		<cfset application.blog.adminActivity({ "kind": "signup", "name": left(arguments.name, 80), "count": max(1, arguments.partySize),
+			"postTitle": post.recordCount ? post.Title : "" })>
+		<cfcatch type="any"></cfcatch>
+	</cftry>
 </cffunction>
 
 <cffunction name="getSubmissions" access="public" returntype="array" output="false"
@@ -1109,6 +1164,40 @@
 	<cfreturn true>
 </cffunction>
 
+<cffunction name="getMemberValues" access="public" returntype="struct" output="false"
+		hint="A form that needs a sign-in (SendAccess members, 2026-11-19): { prefill: { fieldName: value }, locked: [ fieldName ] } for the signed-in member. The first email field is their account's address and can't be changed; a Name field starts with their name.">
+	<cfargument name="webForm" type="struct" required="true">
+	<cfargument name="member" type="struct" required="true" hint="From Members.getCurrentMember().">
+	<cfset var result = { "prefill": {}, "locked": [] }>
+	<cfset var field = "">
+	<cfset var emailDone = false>
+	<cfloop array="#arguments.webForm.fields#" index="field">
+		<cfif field.fieldType eq "email" and not emailDone and len(arguments.member.email ?: "")>
+			<cfset result.prefill[field.fieldName] = arguments.member.email>
+			<cfset arrayAppend(result.locked, field.fieldName)>
+			<cfset emailDone = true>
+		<cfelseif field.fieldType eq "text" and listFindNoCase("name,full name,your name", trim(field.label)) and len(arguments.member.name ?: "")>
+			<cfset result.prefill[field.fieldName] = arguments.member.name>
+		</cfif>
+	</cfloop>
+	<cfreturn result>
+</cffunction>
+
+<cffunction name="getMemberSentDate" access="public" returntype="any" output="false"
+		hint="When this email address last sent the form (not counting cancelled ones), or an empty string. Used to let a member send a form with a public list only once.">
+	<cfargument name="webForm" type="struct" required="true">
+	<cfargument name="email" type="string" required="true">
+	<cfset var rows = "">
+	<cfif not len(trim(arguments.email))>
+		<cfreturn "">
+	</cfif>
+	<cfset rows = queryExecute("
+		SELECT MAX(Created) AS LastSent FROM WebFormSubmission
+		WHERE WebFormRef = :id AND LOWER(Email) = :email AND (Status IS NULL OR Status <> 'cancelled')
+	", { id = { value = arguments.webForm.webFormId, cfsqltype = "cf_sql_integer" }, email = { value = lCase(trim(arguments.email)), cfsqltype = "cf_sql_varchar" } })>
+	<cfreturn rows.recordCount and isDate(rows.LastSent) ? rows.LastSent : "">
+</cffunction>
+
 <cffunction name="renderPublicListHtml" access="public" returntype="string" output="false"
 		hint="The form's public sign-up list: a summary of the limited choices, a search box and a table of the fields marked 'Show in the public list', oldest sign-up first. Hidden submissions are left out. Empty when the form's privacy switch (PublicList) is off. Every value is encoded here; common/js/webForms.js adds the searching and sorting.">
 	<cfargument name="webForm" type="struct" required="true" hint="As returned by getForm().">
@@ -1123,11 +1212,18 @@
 	<cfset var values = "">
 	<cfset var value = "">
 	<cfset var shown = 0>
+	<cfset var optInField = "">
+	<cfset var listed = 0>
 	<cfif not arguments.webForm.publicList>
 		<cfreturn "">
 	</cfif>
+	<!--- "List me" (2026-11-19, owner, for the Petition form): an optional consent box marked "Show in the public sign-up list"
+	isn't a column. It decides who is listed: only the people who checked it get a row, and everyone is still counted. A
+	required consent box is checked by everyone, so it stays an ordinary Yes column. --->
 	<cfloop array="#arguments.webForm.fields#" index="field">
-		<cfif field.showPublic>
+		<cfif field.showPublic and field.fieldType eq "consent" and not field.required and not isStruct(optInField)>
+			<cfset optInField = field>
+		<cfelseif field.showPublic>
 			<cfset arrayAppend(columns, field)>
 		</cfif>
 	</cfloop>
@@ -1157,11 +1253,31 @@
 		<cfreturn html.toString()>
 	</cfif>
 	<cfif not rows.recordCount>
-		<cfset html.append('<p class="galaxieWebFormListEmpty">No one has signed up yet.</p>')>
+		<cfset html.append('<p class="galaxieWebFormListEmpty">' & (isStruct(optInField) ? 'No one has signed yet.' : 'No one has signed up yet.') & '</p>')>
 		<cfreturn html.toString()>
 	</cfif>
 
-	<cfset html.append('<div class="galaxieWebFormListTools"><input type="search" class="k-textbox galaxieWebFormListSearch" placeholder="Search the list" aria-label="Search the sign-up list"> <span class="galaxieWebFormListCount" aria-live="polite">' & rows.recordCount & (rows.recordCount eq 1 ? " sign-up" : " sign-ups") & '</span></div>')>
+	<cfif isStruct(optInField)>
+		<!--- Keep only the people who asked to be listed; the count says how many signed in all. --->
+		<cfloop query="rows">
+			<cftry>
+				<cfset values = deserializeJSON(rows.ValuesJson)>
+				<cfcatch type="any"><cfset values = {}></cfcatch>
+			</cftry>
+			<cfif isStruct(values) and structKeyExists(values, optInField.fieldName) and isSimpleValue(values[optInField.fieldName]) and len(values[optInField.fieldName])>
+				<cfset listed = listed + 1>
+			</cfif>
+		</cfloop>
+		<cfset html.append('<p class="galaxieWebFormListSummary"><b>' & numberFormat(rows.recordCount) & (rows.recordCount eq 1 ? ' person has' : ' people have') & ' signed' & (arguments.webForm.sendAccess eq "members" ? (rows.recordCount eq 1 ? ', signed in with their own account' : ', each one signed in with their own account') : '') & '.</b>' & (listed ? ' ' & numberFormat(listed) & ' asked to be listed by name.' : '') & '</p>')>
+		<cfif not listed>
+			<cfreturn html.toString()>
+		</cfif>
+	</cfif>
+
+	<cfif arguments.webForm.sendAccess eq "members" and not isStruct(optInField)>
+		<cfset html.append('<p class="galaxieWebFormListSummary">Everyone on this list signed in with their own account.</p>')>
+	</cfif>
+	<cfset html.append('<div class="galaxieWebFormListTools"><input type="search" class="k-textbox galaxieWebFormListSearch" placeholder="Search the list" aria-label="Search the sign-up list"> <span class="galaxieWebFormListCount" aria-live="polite">' & (isStruct(optInField) ? listed & " listed" : rows.recordCount & (rows.recordCount eq 1 ? " sign-up" : " sign-ups")) & '</span></div>')>
 	<cfset html.append('<table class="galaxieWebFormListTable k-content"><thead><tr>')>
 	<cfloop array="#columns#" index="field">
 		<!--- A button in each heading sorts by that column (webForms.js). --->
@@ -1174,7 +1290,9 @@
 			<cfset values = deserializeJSON(rows.ValuesJson)>
 			<cfcatch type="any"><cfset values = {}></cfcatch>
 		</cftry>
-		<cfif isStruct(values)>
+		<cfif isStruct(values) and isStruct(optInField) and not (structKeyExists(values, optInField.fieldName) and isSimpleValue(values[optInField.fieldName]) and len(values[optInField.fieldName]))>
+			<!--- Didn't ask to be listed. --->
+		<cfelseif isStruct(values)>
 			<cfset html.append('<tr>')>
 			<cfloop array="#columns#" index="field">
 				<cfset value = structKeyExists(values, field.fieldName) and isSimpleValue(values[field.fieldName]) ? values[field.fieldName] : "">

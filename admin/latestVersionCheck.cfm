@@ -124,7 +124,7 @@
 					#release.actionAfterUpdate#
 				</cfif>
 			</cfloop>
-			<p>After the new files are uploaded, use the <b>Update the database</b> button at the top of this window, if it is shown.</p>
+			<p>After the new files are uploaded, use the <b>Update Galaxie Blog's database</b> button at the top of this window, if it is shown.</p>
 		</cfoutput>
 	<cfelseif val(installedVersion) eq val(latest.number)>
 		<cfoutput>

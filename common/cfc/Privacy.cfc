@@ -79,7 +79,7 @@
 <h2>Cookies</h2>
 <ul>
 	<li><b>A session cookie</b> keeps your visit together from page to page. It doesn't follow you to other sites.</li>
-	<li><b>Comment details:</b> if you tick "Remember me" when you comment, your name, email address and website are kept in your browser for a year so you don't have to type them again. Untick it to forget them.</li>
+	<li><b>Comment details:</b> if you check "Remember me" when you comment, your name, email address and website are kept in your browser for a year so you don't have to type them again. Uncheck it to forget them.</li>
 	<li><b>Your theme</b>, if you pick one, is remembered in your browser.</li>
 	<cfif analytics><li><b>Google Analytics</b> cookies, only if you agree (see below).</li></cfif>
 </ul>

@@ -284,6 +284,14 @@ Other than setting the thisTemplate var, this logic is identical for most of the
 			</cfif><!---<cfif not getComments.recordCount>--->
 			<!--- Set a loop counter to mimic ColdFusion's currentRow --->
 			<cfparam name="recentCommentLoopCount" default="1">
+			<!--- Members' pictures (2026-11-15): a comment posted by a signed-in member shows their picture instead of Gravatar,
+			as on the post (postComments.cfm). One query for all of them. --->
+			<cfset recentCommentPictures = {}>
+			<cfif structKeyExists(application, "members") and arrayLen(getRecentComments)>
+				<cfset recentCommentIds = []>
+				<cfloop array="#getRecentComments#" index="oneRecentComment"><cfset arrayAppend(recentCommentIds, oneRecentComment["CommentId"])></cfloop>
+				<cfset recentCommentPictures = application.members.getCommentPictures(recentCommentIds)>
+			</cfif>
 			<!--- Loop through the array --->
 			<cfloop from="1" to="#arrayLen(getRecentComments)#" index="i">
 				<cfsilent>
@@ -330,7 +338,11 @@ Other than setting the thisTemplate var, this logic is identical for most of the
 					<!--- Create the comment link
 					See notes above the showComment function on index.cfm template for more information.  --->
 				<cftry>
-					<img src="https://www.gravatar.com/avatar/#lcase(hash(lcase(commenterEmail)))#?s=64&amp;r=pg&amp;d=#application.blogHostUrl#/images/defaultAvatar.gif" title="#commenterFullName#'s Gravatar" alt="#commenterFullName#'s Gravatar" border="0" class="avatar avatar-64 photo" height="64" width="64" align="left" style="padding: 5px"  />
+					<cfif structKeyExists(recentCommentPictures, commentId)>
+					<img src="#encodeForHtmlAttribute(recentCommentPictures[commentId])#" title="#commenterFullName#" alt="#commenterFullName#'s picture" border="0" class="avatar avatar-64 photo" height="64" width="64" align="left" style="padding: 5px; object-fit: cover;" />
+					<cfelse>
+					<img src="#encodeForHtmlAttribute(application.Udf.gravatarUrl(commenterEmail))#" title="#commenterFullName#'s Gravatar" alt="#commenterFullName#'s Gravatar" border="0" class="avatar avatar-64 photo" height="64" width="64" align="left" style="padding: 5px"  />
+					</cfif>
 					<cfcatch type="any">
 					</cfcatch>
 				</cftry>
@@ -338,7 +350,8 @@ Other than setting the thisTemplate var, this logic is identical for most of the
 					<!--- Who wrote it and when (11-06, owner), in Kendo's subtitle style (owner; k-form-hint takes the table's text size here, see blogContentCss). A plain date, not "2 hours ago": this pod is cached,
 					and a relative time would go stale. The year shows once it isn't this year. --->
 					<span class="recentCommentByline k-card-subtitle" style="display: block;"><cfif len(commenterFullName)>#commenterFullName#</cfif><cfif isDate(commentDatePosted)><cfif len(commenterFullName)> &middot; </cfif><time datetime="#dateFormat(commentDatePosted, 'yyyy-mm-dd')#">#dateFormat(commentDatePosted, year(commentDatePosted) eq year(now()) ? 'mmm d' : 'mmm d, yyyy')#</time></cfif></span>
-					<span style="display: block; padding-bottom: 10px; color:<cfif darkTheme>whitesmoke<cfelse>black</cfif>">#formattedComment#</span>
+					<!--- The theme's own text color (2026-11-16, owner): it was set to black (or whitesmoke on a dark theme) here. --->
+					<span style="display: block; padding-bottom: 10px;">#formattedComment#</span>
 				</td>
 			</tr>
 			</cfoutput>

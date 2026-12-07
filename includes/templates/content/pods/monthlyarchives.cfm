@@ -61,7 +61,8 @@ Other than setting the thisTemplate var, this logic is identical for most of the
 				<td align="left" class="border" height="20px">
 			</cfif>
 			<cfoutput>
-			<a href="#thisUrl#?mode=month&amp;month=#previousMonths#&amp;year=#previousYears#" aria-label="#monthAsString(previousMonths)# #previousYears# (#entryCount#)" <cfif darkTheme>style="color:whitesmoke"</cfif>>#monthAsString(previousMonths)# #previousYears# (#entryCount#)</a>
+			<!--- "/" before "?" (2026-11-17): without it, on a blog at the root of its domain the link was relative and pointed at the current page with the month added (Application.cfc moveMonthArchiveToHome). --->
+			<a href="#thisUrl#/?mode=month&amp;month=#previousMonths#&amp;year=#previousYears#" aria-label="#monthAsString(previousMonths)# #previousYears# (#entryCount#)" <cfif darkTheme>style="color:whitesmoke"</cfif>>#monthAsString(previousMonths)# #previousYears# (#entryCount#)</a>
 			</cfoutput>
 			</td>
 		</tr>	

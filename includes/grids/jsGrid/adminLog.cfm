@@ -10,10 +10,9 @@
 	<cfinclude template="#application.baseUrl#/common/libs/jsGrid/kendoThemeCss.cfm">
 	<script type="text/javascript" src="#application.baseUrl#/common/libs/jsGrid/jsgrid.min.js"></script>
 	<script type="text/javascript" src="#application.baseUrl#/common/libs/dayjs/dayjs.min.js"></script>
-	</cfoutput><!-- Fontawesome css -->
-	<link rel="stylesheet" href="https://stackpath.bootstrapcdn.com/font-awesome/4.7.0/css/font-awesome.min.css">
+	</cfoutput><!--- Font Awesome: the admin page already loads 6.7.2 (head.cfm), and 6 still answers to the 4.x name "FontAwesome" used by the buttons below, so the old 4.7 link from stackpath.bootstrapcdn.com is gone (2026-11-11). --->
 	
-	<p>All columns are sortable and searchable. To search, enter the search term on top of the column and click the search link at the right of the page. Note: to conserve resources, this query only returns the last 10000 rows of data. However, all of data inside the retention period specified in the blog options interface is intact in the AdminLog table in the database if you need to perform further manual analsis.</p>
+	<p>Every sign-in to the admin site, newest first: who signed in, from which IP address and browser, and when. They're kept for as long as Blog Options &gt; Logging says (one year unless you change it); this window shows the newest 10,000, and the rest are still in the database. To search, type above a column and press the search button on the right.</p>
 	
 	<style>
 		body {
@@ -234,15 +233,15 @@
 				updateButtonClass: "jsgrid-update-button",
 				cancelEditButtonClass: "jsgrid-cancel-edit-button",
 
-				searchModeButtonTooltip: "Switch to searching",
-				insertModeButtonTooltip: "Switch to inserting",
-				editButtonTooltip: "Edit",
-				deleteButtonTooltip: "Delete",
-				searchButtonTooltip: "Search",
-				clearFilterButtonTooltip: "Clear filter",
-				insertButtonTooltip: "Insert",
-				updateButtonTooltip: "Update",
-				cancelEditButtonTooltip: "Cancel edit",
+				searchModeButtonTooltip: "Show the search row",
+				insertModeButtonTooltip: "Show the row for adding a new entry",
+				editButtonTooltip: "Change this row here in the grid",
+				deleteButtonTooltip: "Delete this entry from the log",
+				searchButtonTooltip: "Search for what you typed in the search row",
+				clearFilterButtonTooltip: "Clear the search and show everything",
+				insertButtonTooltip: "Add this new entry",
+				updateButtonTooltip: "Save the changes to this row",
+				cancelEditButtonTooltip: "Throw away the changes to this row",
 
 				editButton: <cfoutput>#showEditButton#</cfoutput>,
 				deleteButton: false,

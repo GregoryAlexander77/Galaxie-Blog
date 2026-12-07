@@ -52,6 +52,20 @@
 	</cfif>
 </cfif>
 
+<!--- Paging (2026-11-19): ?page=2 is the next set of posts, so a feed reader or another blog's feed import can go back through all of
+them. How many in a set is Blog Options' "Posts in the feed" (15 unless changed). --->
+<cfset feedPage = (structKeyExists(url, "page") and isNumeric(url.page)) ? min(max(int(url.page), 1), 1000) : 1>
+<cfset params.maxEntries = application.blog.getFeedPostCount()>
+<cfif feedPage gt 1>
+	<cfset params.startRow = (feedPage - 1) * params.maxEntries>
+</cfif>
+
+<!--- A development site (Blog Settings, Is Production unchecked; 2026-11-18) shows an empty feed: the blog's title and no posts,
+so feed readers and aggregators don't pick up a test site's posts. No post has the id 0. --->
+<cfif not application.blog.isProductionSite()>
+	<cfset params = { releasedonly: true, byEntry: 0 }>
+</cfif>
+
 <!--- Only cache if not isdefined mode 2 --->
 <!--- In other words, cache just the main view --->
 <!--- Therefore, our cache name needs to just care about mode and version --->
@@ -71,7 +85,12 @@
 	<!---</cfmodule>--->
 </cfsavecontent> 
 
-<cfset variables.lastModified = XMLSearch ( XMLParse ( variables.feedXML ), '//item[1]/pubDate' ) />
+<!--- Reading the newest date back must never stop the feed (2026-11-19: a post with a character XML doesn't allow made this
+fail with an error page; atom.cfm already does this inside its cftry). --->
+<cftry>
+	<cfset variables.lastModified = XMLSearch ( XMLParse ( variables.feedXML ), '//item[1]/pubDate' ) />
+	<cfcatch type="any"><cfset variables.lastModified = []></cfcatch>
+</cftry>
 <cfif arrayLen(variables.lastModified) is 0>
 	<cfset variables.lastModified = "">
 <cfelse>

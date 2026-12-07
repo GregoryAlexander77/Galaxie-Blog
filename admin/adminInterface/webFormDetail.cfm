@@ -17,7 +17,7 @@ the submissions already received - stay matched to it when the label changes. --
 		webFormId: 0, title: webFormStarter.title, alias: "", description: webFormStarter.description, buttonLabel: webFormStarter.buttonLabel,
 		confirmationMessage: webFormStarter.confirmationMessage, confirmationUrl: "", notifyEmails: "",
 		offerSubscribe: webFormStarter.offerSubscribe, requireCaptcha: application.useCaptcha, active: true,
-		publicList: webFormStarter.publicList, showOnMode: webFormStarter.showOnMode, showOnPosts: [],
+		publicList: webFormStarter.publicList, showOnMode: webFormStarter.showOnMode, sendAccess: "", showOnPosts: [],
 		fields: webFormStarter.fields
 	}>
 	<!--- A new form built from the Insert Form window (86) starts with the title typed in its search (otherArgs), whichever template is picked. --->
@@ -74,6 +74,7 @@ the submissions already received - stay matched to it when the label changes. --
 			row.find(".webFormFieldLimitWrap").toggle(isChoice);
 			<!--- "Show in the public sign-up list": only with the form's privacy switch on, and never for email or phone. --->
 			row.find(".webFormFieldPublicWrap").toggle($("#webFormPublicList").is(":checked") && privateTypes.indexOf(type) < 0);
+			row.find(".webFormFieldOptInHint").toggle(isConsent);
 			renderChoiceLimits(row);
 		}
 		var privateTypes = ["email", "phone"];
@@ -129,7 +130,7 @@ the submissions already received - stay matched to it when the label changes. --
 			limitWrap.append('<div class="k-form-hint">Visitors see how many spots are left, and a full choice can\'t be picked. Deleting a submission frees its spot.</div>');
 			more.append(limitWrap);
 			var showPublic = (field.showPublic === true || field.SHOWPUBLIC === true || field.showPublic === "true");
-			more.append($('<div class="webFormFieldPublicWrap"></div>').append($('<label><input type="checkbox" class="k-checkbox webFormFieldShowPublic"> Show in the public sign-up list</label>').find("input").prop("checked", showPublic).end()));
+			more.append($('<div class="webFormFieldPublicWrap"></div>').append($('<label><input type="checkbox" class="k-checkbox webFormFieldShowPublic"> Show in the public sign-up list</label>').find("input").prop("checked", showPublic).end()).append('<div class="k-form-hint webFormFieldOptInHint" style="display: none;">On a box that isn\'t required, this lists only the people who check it. Everyone who sends the form is still counted.</div>'));
 			more.append($('<label>Help text (optional):</label>')).append($('<input type="text" class="k-textbox webFormFieldHelpText" maxlength="500" style="width: 95%;">').val(field.helpText || field.HELPTEXT || ""));
 			main.append(more);
 			row.append(main);
@@ -137,9 +138,9 @@ the submissions already received - stay matched to it when the label changes. --
 			var required = (field.required === true || field.REQUIRED === true || field.required === "true" || field.REQUIRED === "true");
 			row.append($('<td align="center"></td>').append($('<input type="checkbox" class="k-checkbox webFormFieldRequired" aria-label="Required">').prop("checked", required)));
 			row.append($('<td nowrap="nowrap"></td>')
-				.append('<button type="button" class="k-button webFormFieldUp" aria-label="Move up"><span class="k-icon k-i-arrow-60-up"></span></button> ')
-				.append('<button type="button" class="k-button webFormFieldDown" aria-label="Move down"><span class="k-icon k-i-arrow-60-down"></span></button> ')
-				.append('<button type="button" class="k-button webFormFieldRemove" aria-label="Remove"><span class="k-icon k-i-close"></span></button>'));
+				.append('<button type="button" class="k-button webFormFieldUp" aria-label="Move up" title="Move this field up"><span class="k-icon k-i-arrow-60-up"></span></button> ')
+				.append('<button type="button" class="k-button webFormFieldDown" aria-label="Move down" title="Move this field down"><span class="k-icon k-i-arrow-60-down"></span></button> ')
+				.append('<button type="button" class="k-button webFormFieldRemove" aria-label="Remove" title="Take this field out"><span class="k-icon k-i-close"></span></button>'));
 			return row;
 		}
 
@@ -314,6 +315,7 @@ the submissions already received - stay matched to it when the label changes. --
 				requireCaptcha: $("#webFormRequireCaptcha").is(":checked"),
 				active: $("#webFormActive").is(":checked"),
 				publicList: $("#webFormPublicList").is(":checked"),
+				sendAccess: $("#webFormSendAccess").is(":checked") ? "members" : "",
 				showOnPostIds: $("#webFormShowOn").data("kendoMultiSelect").value(),
 				showOnMode: $("#webFormShowOnMode").data("kendoDropDownList").value(),
 				fields: fields
@@ -332,7 +334,7 @@ the submissions already received - stay matched to it when the label changes. --
 						try { refreshInsertWebFormWindow(response.webFormId); } catch (error) {}
 						<!--- Open form dropdowns (booking type, event) add the new form; the one whose Build Form button opened this selects it. --->
 						$(document).trigger("galaxieWebFormSaved", [{ webFormId: response.webFormId, title: formData.title }]);
-						$.when(kendo.ui.ExtAlertDialog.show({ title: "Saved", message: "The form was saved.", icon: "k-ext-information" })).done(function() {
+						galaxieSaved("The form was saved.", function() {
 							$('#webFormDetailWindow').kendoWindow('destroy');
 						});
 					} else {
@@ -465,6 +467,14 @@ the submissions already received - stay matched to it when the label changes. --
 		<td class="#blockClass#" align="right"><label for="webFormPublicList">Show sign-ups publicly:</label></td>
 		<td class="#blockClass#"><input type="checkbox" class="k-checkbox" id="webFormPublicList"<cfif webForm.publicList> checked</cfif>></td>
 	</tr>
+	<!--- Who can send it (2026-11-19, owner, for petitions). --->
+	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+	<tr><td colspan="2" class="#blockClass#">On: people sign in before they can send it, with their email address or an account like Google or Microsoft (no password), and their account's email address is used. With "Show sign-ups publicly" on, each person can send it only once, and the list says everyone signed in.<cfif not (structKeyExists(application, "members") and application.members.isEnabled())> <b>Member accounts are off on this blog, so a form with this on isn't shown.</b></cfif></td></tr>
+	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+	<tr>
+		<td class="#blockClass#" align="right"><label for="webFormSendAccess">Only signed-in people can send it:</label></td>
+		<td class="#blockClass#"><input type="checkbox" class="k-checkbox" id="webFormSendAccess"<cfif (webForm.sendAccess ?: "") eq "members"> checked</cfif>></td>
+	</tr>
 	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
 	<tr><td colspan="2" class="#blockClass#">The posts and pages this form appears on, below their text. Type to search; if the page doesn't exist yet, you can create it here as a draft. You can also place the form anywhere in a post with the editor's Insert &gt; Form.</td></tr>
 	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
@@ -529,5 +539,5 @@ Author dropdown on a new post. Outside cfoutput, as Kendo's #: # template marks 
 		# } #
 	</div>
 	<br />
-	<button type="button" class="k-button" onclick="createPageForWebForm()">Create Page</button>
+	<button type="button" class="k-button" onclick="createPageForWebForm()" title="Make a draft page with this name to show the form">Create Page</button>
 </script>

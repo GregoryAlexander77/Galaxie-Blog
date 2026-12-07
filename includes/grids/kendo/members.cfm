@@ -96,6 +96,7 @@
 			}, {
 				command: [{
 					name: "openMember",
+					attr: 'title="See everything about this person"',
 					text: "Open",
 					click: function(e) {
 						e.preventDefault();

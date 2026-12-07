@@ -10,8 +10,7 @@
 	<cfinclude template="#application.baseUrl#/common/libs/jsGrid/kendoThemeCss.cfm">
 	<script type="text/javascript" src="#application.baseUrl#/common/libs/jsGrid/jsgrid.min.js"></script>
 	<script type="text/javascript" src="#application.baseUrl#/common/libs/dayjs/dayjs.min.js"></script>
-	</cfoutput><!-- Fontawesome css -->
-	<link rel="stylesheet" href="https://stackpath.bootstrapcdn.com/font-awesome/4.7.0/css/font-awesome.min.css">
+	</cfoutput><!--- Font Awesome: the admin page already loads 6.7.2 (head.cfm), and 6 still answers to the 4.x name "FontAwesome" used by the buttons below, so the old 4.7 link from stackpath.bootstrapcdn.com is gone (2026-11-11). --->
 	<style>
 		body {
 			font: 15px Arial, sans-serif;
@@ -104,7 +103,7 @@
 			pageLoading: false,
 			pageSize: 15,
 			pageButtonCount: 5,
-			deleteConfirm: "Delete this location? To stop offering it but keep it for later, edit it and untick Active instead.",
+			deleteConfirm: "Delete this location? To stop offering it but keep it for later, edit it and uncheck Active instead.",
 			controller: {
 				loadData: function (filter) {
 					return $.ajax({
@@ -208,15 +207,15 @@
 			updateButtonClass: "jsgrid-update-button",
 			cancelEditButtonClass: "jsgrid-cancel-edit-button",
 
-			searchModeButtonTooltip: "Switch to searching",
-			insertModeButtonTooltip: "Switch to inserting",
-			editButtonTooltip: "Edit",
-			deleteButtonTooltip: "Delete",
-			searchButtonTooltip: "Search",
-			clearFilterButtonTooltip: "Clear filter",
-			insertButtonTooltip: "Insert",
-			updateButtonTooltip: "Update",
-			cancelEditButtonTooltip: "Cancel edit",
+			searchModeButtonTooltip: "Show the search row",
+			insertModeButtonTooltip: "Show the row for adding a new location",
+			editButtonTooltip: "Change this row here in the grid",
+			deleteButtonTooltip: "Delete this location",
+			searchButtonTooltip: "Search for what you typed in the search row",
+			clearFilterButtonTooltip: "Clear the search and show everything",
+			insertButtonTooltip: "Add this new location",
+			updateButtonTooltip: "Save the changes to this row",
+			cancelEditButtonTooltip: "Throw away the changes to this row",
 
 			editButton: <cfoutput>#showEditButton#</cfoutput>,
 			deleteButton: true,

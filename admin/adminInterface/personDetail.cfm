@@ -94,7 +94,7 @@ which checks everything again on the server. --->
 						try { $("#memberDetailWindow").data("kendoWindow").refresh(); } catch (error) {}
 						<!--- An event's Person dropdown adds the new card and selects it (eventDetail.cfm). --->
 						$(document).trigger("galaxiePersonSaved", [{ ref: response.ref, name: response.name }]);
-						$.when(kendo.ui.ExtAlertDialog.show({ title: "Saved", message: "The profile was saved.", icon: "k-ext-information" })).done(function() {
+						galaxieSaved("The profile was saved.", function() {
 							$('#personDetailWindow').kendoWindow('destroy');
 						});
 					} else {
@@ -199,7 +199,7 @@ which checks everything again on the server. --->
 	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
 	<tr>
 		<td class="#blockClass#"></td>
-		<td class="#blockClass#"><button id="personSubmit" type="button" class="k-button k-primary">Save</button><cfif not isNewPerson> <button id="personDelete" type="button" class="k-button">Delete</button></cfif></td>
+		<td class="#blockClass#"><button id="personSubmit" type="button" class="k-button k-primary">Save</button><cfif not isNewPerson> <button id="personDelete" type="button" class="k-button" title="Delete this profile; they stay in Members">Delete</button></cfif></td>
 	</tr>
 </table>
 </cfoutput>

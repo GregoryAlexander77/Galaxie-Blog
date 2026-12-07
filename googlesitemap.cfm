@@ -9,6 +9,11 @@
 <!--- Get the posts ( getPost(params, showPendingPosts, showRemovedPosts, showJsonLd, showPromoteAtTopOfQuery) ). 
 Original code: <cfset getPosts = application.blog.getPost(params, false, false, false, false)>
 --->
+<!--- A development site (Blog Settings, Is Production unchecked; 2026-11-18) gets an empty sitemap, so search engines aren't
+handed a list of a test site's addresses. --->
+<cfset isProductionSite = application.blog.isProductionSite()>
+<cfset getPosts = []>
+<cfif isProductionSite>
 <cfinvoke component="#application.blog#" method="getPost" returnvariable="getPosts">
 	<cfinvokeargument name="params" value="#params#">
 	<!--- Show both blog posts and pages --->
@@ -19,6 +24,7 @@ Original code: <cfset getPosts = application.blog.getPost(params, false, false, 
 	<cfinvokeargument name="showJsonLd" value="false">
 	<cfinvokeargument name="showPromoteAtTopOfQuery" value="false">
 </cfinvoke>
+</cfif>
 
 <!--- Time zone logic --->
 <cfset z = getTimeZoneInfo()>
@@ -59,13 +65,15 @@ Google. A date without a time is valid in a sitemap and avoids getting the time 
 
 <cfcontent type="text/xml" reset="true"><cfoutput><?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+	</cfoutput>
+	<cfif isProductionSite><cfoutput>
 	<url>
 		<loc>#blogUrl#/</loc>
     	<lastmod>#dateStr#</lastmod>
 		<changefreq>hourly</changefreq>
 		<priority>0.8</priority>
 	</url>
-	</cfoutput>
+	</cfoutput></cfif>
 	<!--- Loop through the posts array --->
 	<cfloop from="1" to="#arrayLen(getPosts)#" index="i">
 		<!--- Set the link to the post --->

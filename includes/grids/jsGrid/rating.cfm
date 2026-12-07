@@ -1,3 +1,5 @@
+<!--- Reaction Log (2026-11-20): the Delete button only shows to people the server lets delete (EditComment, EditPost, ReleasePost), so nobody gets a button that fails. --->
+<cfset canDeleteReactions = structKeyExists(session, "capabilityList") and (listFindNoCase(session.capabilityList, "EditComment") or listFindNoCase(session.capabilityList, "EditPost") or listFindNoCase(session.capabilityList, "ReleasePost")) ? "true" : "false">
 <!doctype html>
 <cfsilent>
 <cfset gridName = "ratingGrid">
@@ -25,11 +27,10 @@ The arguments are: createAdminInterfaceWindow(62[,ipAddressId]) (createAdminInte
 	<cfinclude template="#application.baseUrl#/common/libs/jsGrid/kendoThemeCss.cfm">
 	<script type="text/javascript" src="#application.baseUrl#/common/libs/jsGrid/jsgrid.min.js"></script>
 	<script type="text/javascript" src="#application.baseUrl#/common/libs/dayjs/dayjs.min.js"></script>
-	</cfoutput><!-- Fontawesome css -->
-	<link rel="stylesheet" href="https://stackpath.bootstrapcdn.com/font-awesome/4.7.0/css/font-awesome.min.css">
+	</cfoutput><!--- Font Awesome: the admin page already loads 6.7.2 (head.cfm), and 6 still answers to the 4.x name "FontAwesome" used by the buttons below, so the old 4.7 link from stackpath.bootstrapcdn.com is gone (2026-11-11). --->
 	
 	<cfif len(pageTitle)><h2><cfoutput>#pageTitle#</cfoutput></h2></cfif>
-	<p>All columns are sortable and most are searchable. To search, enter the search term on top of the column and click the search link at the right of the page. You can also remove votes by clicking the edit icon, selecting the vote that you wish to remove, and click on the update checkmark on the right of the page.</p>
+	<p>Every like and dislike visitors gave your posts, newest first, with the post and the visitor's IP address. To remove a vote you don't trust, such as a run of them from one IP address, click the edit icon on its row, select the vote and click the checkmark on the right. To search, type above a column and press the search button on the right.</p>
 	
 	<style>
 		body {
@@ -142,7 +143,7 @@ The arguments are: createAdminInterfaceWindow(62[,ipAddressId]) (createAdminInte
 			autoload: true,
 			pageSize: 15,
 			pageButtonCount: 5,
-			deleteConfirm: "Do you really want to delete this vote?",
+			deleteConfirm: "Do you really want to delete this reaction?",
 			controller: {
 				loadData: function (filter) {
 					console.log(filter);
@@ -318,18 +319,18 @@ The arguments are: createAdminInterfaceWindow(62[,ipAddressId]) (createAdminInte
 				updateButtonClass: "jsgrid-update-button",
 				cancelEditButtonClass: "jsgrid-cancel-edit-button",
 
-				searchModeButtonTooltip: "Switch to searching",
-				insertModeButtonTooltip: "Switch to inserting",
-				editButtonTooltip: "Edit",
-				deleteButtonTooltip: "Delete",
-				searchButtonTooltip: "Search",
-				clearFilterButtonTooltip: "Clear filter",
-				insertButtonTooltip: "Insert",
-				updateButtonTooltip: "Update",
-				cancelEditButtonTooltip: "Cancel edit",
+				searchModeButtonTooltip: "Show the search row",
+				insertModeButtonTooltip: "Show the row for adding a new reaction",
+				editButtonTooltip: "Change this row here in the grid",
+				deleteButtonTooltip: "Delete this reaction",
+				searchButtonTooltip: "Search for what you typed in the search row",
+				clearFilterButtonTooltip: "Clear the search and show everything",
+				insertButtonTooltip: "Add this new reaction",
+				updateButtonTooltip: "Save the changes to this row",
+				cancelEditButtonTooltip: "Throw away the changes to this row",
 
 				editButton: <cfoutput>#showEditButton#</cfoutput>,
-				deleteButton: true,
+				deleteButton: <cfoutput>#canDeleteReactions#</cfoutput>,
 				clearFilterButton: true,
 				modeSwitchButton: true,
 

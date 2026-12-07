@@ -58,7 +58,7 @@
 		$("#<cfoutput>#gridName#</cfoutput>").kendoGrid({
 			dataSource: locationsDs,
 			<!--- Not batch: Delete is sent at once (batch mode queued it until Save - see the comments grid, 2026-10-14). --->
-			editable: { mode: "inline", confirmation: "Delete this location? To stop offering it but keep it for later, edit it and untick Active instead." },
+			editable: { mode: "inline", confirmation: "Delete this location? To stop offering it but keep it for later, edit it and uncheck Active instead." },
 			<cfif session.isMobile>mobile: true,</cfif>
 			height: 500,
 			navigatable: true,
@@ -90,12 +90,13 @@
 				command: [{
 					name: "editLocation",
 					text: "Edit",
+					attr: 'title="Change this location"',
 					click: function(e) {
 						e.preventDefault();
 						var item = this.dataItem($(e.currentTarget).closest("tr"));
 						createAdminInterfaceWindow(89, item.LocationOptionId);
 					}
-				}, "destroy"],
+				}, { name: "destroy", attr: 'title="Delete this location"' }],
 				title: "&nbsp;",
 				width: "<cfif session.isMobile>30<cfelse>17</cfif>%"
 			}]

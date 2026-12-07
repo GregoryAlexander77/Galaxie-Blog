@@ -49,6 +49,8 @@
 	<cfset blogVersionName = application.BlogDbObj.getBlogVersionName()>
 	<cfset isProd = application.BlogDbObj.getIsProd()>
 	<cfset blogInstalled = application.BlogDbObj.getBlogInstalled()>
+	<!--- Unchecking Is Production also turns IndexNow off when this is saved (2026-11-18). --->
+	<cfset indexNowOn = application.blog.getIndexNow().isOn()>
 	
 	</cfsilent>	
 	<style>
@@ -95,6 +97,12 @@
 				result.empty().append($('<blockquote class="k-notification-error"></blockquote>').append($("<p></p>").text("The test could not run (" + (jqXHR.statusText || "no answer") + ").")));
 			})
 			.always(function () { button.prop("disabled", false); });
+	});
+
+	// Is Production (2026-11-18): a development site doesn't tell the search engines anything, so IndexNow goes off with it.
+	$(document).off("change.isProd").on("change.isProd", "#isProd", function () {
+		if (this.checked || !<cfoutput>#indexNowOn ? "true" : "false"#</cfoutput>) { return; }
+		kendo.ui.ExtAlertDialog.show({ title: "IndexNow will be turned off too", message: "A development site doesn't tell the search engines about its posts, so saving this also turns off IndexNow in Blog Options, Search Engines. When this becomes the live site, check Is Production again and turn IndexNow back on there.", icon: "k-ext-information", width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>" });
 	});
 
 		
@@ -1076,7 +1084,7 @@
 		<!--- Test button (2026-10-23, owner): tries the values typed above before they are saved (ProxyController.cfc testDatabaseSettings). --->
 		  <tr>
 			<td colspan="<cfoutput>#thisColSpan#</cfoutput>" class="<cfoutput>#thisContentClass#</cfoutput>" style="padding: 8px 12px;">
-				<button type="button" class="k-button settingsTest" data-test="database">Test the database connection</button> <span class="k-form-hint">Uses the values above, before you save.</span>
+				<button type="button" class="k-button settingsTest" data-test="database" title="Check that the blog can reach its database with these values">Test the database connection</button> <span class="k-form-hint">Uses the values above, before you save.</span>
 				<div class="settingsTestResult" id="databaseTestResult"></div>
 			</td>
 		  </tr>
@@ -1336,7 +1344,7 @@
 		<!--- Test button (2026-10-23, owner): tries the values typed above before they are saved (ProxyController.cfc testMailSettings). --->
 		  <tr>
 			<td colspan="<cfoutput>#thisColSpan#</cfoutput>" class="<cfoutput>#thisContentClass#</cfoutput>" style="padding: 8px 12px;">
-				<button type="button" class="k-button settingsTest" data-test="mail">Send a test email</button> <span class="k-form-hint">Sends a short email to the Blog Email Address with the values above, before you save.</span>
+				<button type="button" class="k-button settingsTest" data-test="mail" title="Email the Blog Email Address using the values above">Send a test email</button> <span class="k-form-hint">Sends a short email to the Blog Email Address with the values above, before you save.</span>
 				<div class="settingsTestResult" id="mailTestResult"></div>
 			</td>
 		  </tr>

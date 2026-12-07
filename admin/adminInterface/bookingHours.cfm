@@ -45,7 +45,7 @@ and deleteAvailabilityException -> application.bookings (common/cfc/Bookings.cfc
 			var start = $('<input class="hoursStart" aria-label="From">');
 			var end = $('<input class="hoursEnd" aria-label="To">');
 			row.append(start).append(' to ').append(end)
-				.append(' <button type="button" class="k-button hoursRemove" aria-label="Remove these hours"><span class="k-icon k-i-close"></span></button>');
+				.append(' <button type="button" class="k-button hoursRemove" aria-label="Remove these hours" title="Remove these hours"><span class="k-icon k-i-close"></span></button>');
 			start.kendoTimePicker({ format: "h:mm tt", parseFormats: ["HH:mm", "h:mm tt"], interval: 15, value: range.start || "09:00" });
 			end.kendoTimePicker({ format: "h:mm tt", parseFormats: ["HH:mm", "h:mm tt"], interval: 15, value: range.end || "17:00" });
 			return row;
@@ -68,7 +68,7 @@ and deleteAvailabilityException -> application.bookings (common/cfc/Bookings.cfc
 				<!--- The blog's admin block look: a thin line above each day, the day on the left like the other labels. --->
 				body.append($('<tr class="blockSpacer"></tr>').append($('<td colspan="2"></td>').addClass("border " + hoursDaysClass)));
 				var tr = $('<tr></tr>').append($('<td align="right"></td>').addClass(hoursDaysClass).text(dayNames[d] + ":"))
-					.append($('<td></td>').addClass(hoursDaysClass).append(cell).append('<button type="button" class="k-button hoursAdd">Add hours</button>'));
+					.append($('<td></td>').addClass(hoursDaysClass).append(cell).append('<button type="button" class="k-button hoursAdd" title="Add another time range to this day">Add hours</button>'));
 				body.append(tr);
 			}
 			refreshClosedText();
@@ -168,7 +168,7 @@ and deleteAvailabilityException -> application.bookings (common/cfc/Bookings.cfc
 					kendo.ui.ExtWaitDialog.hide();
 					if (JSON.parse(response.success) == true) {
 						hoursByLocation[currentLocation] = { own: own, days: own ? days : (hoursByLocation["0"].days || hoursByLocation["0"].DAYS) };
-						$.when(kendo.ui.ExtAlertDialog.show({ title: "Saved", message: "Your hours were saved.", icon: "k-ext-information" }));
+						galaxieSaved("Your hours were saved.");
 					} else {
 						$.when(kendo.ui.ExtAlertDialog.show({ title: "Could not save", message: response.errorMessage, icon: "k-ext-warning", width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>" }));
 					}
@@ -285,7 +285,7 @@ and deleteAvailabilityException -> application.bookings (common/cfc/Bookings.cfc
 							<td width="25%">#dateFormat(thisException.date, "ddd, mmm d, yyyy")#</td>
 							<td width="25%">#encodeForHtml(structKeyExists(hoursLocationNames, thisException.locationOptionId) ? hoursLocationNames[thisException.locationOptionId] : "A deleted location")#</td>
 							<td>#thisException.closed ? "Closed" : (thisException.kind eq "busy" ? "Busy " : "") & timeFormat(thisException.start, "h:mm tt") & " to " & timeFormat(thisException.end, "h:mm tt")##len(thisException.note) ? " - " & encodeForHtml(thisException.note) : ""#</td>
-							<td width="12%" align="right"><button type="button" class="k-button exceptionRemove" data-id="#thisException.availabilityExceptionId#">Remove</button></td>
+							<td width="12%" align="right"><button type="button" class="k-button exceptionRemove" title="Remove this date; the usual hours apply again" data-id="#thisException.availabilityExceptionId#">Remove</button></td>
 						</tr>
 					</cfloop>
 				</table>
@@ -320,7 +320,7 @@ and deleteAvailabilityException -> application.bookings (common/cfc/Bookings.cfc
 	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
 	<tr>
 		<td class="#blockClass#" align="right"><label for="exceptionNote">Note:</label></td>
-		<td class="#blockClass#"><input type="text" id="exceptionNote" class="k-textbox" maxlength="255" placeholder="eg. Holiday" style="width: 60%;"> <button type="button" class="k-button k-primary" id="exceptionAdd">Add</button></td>
+		<td class="#blockClass#"><input type="text" id="exceptionNote" class="k-textbox" maxlength="255" placeholder="eg. Holiday" style="width: 60%;"> <button type="button" class="k-button k-primary" id="exceptionAdd" title="Add this day off, change of hours or busy time">Add</button></td>
 	</tr>
 </table>
 </cfoutput>
@@ -330,11 +330,11 @@ and deleteAvailabilityException -> application.bookings (common/cfc/Bookings.cfc
 	# var value = galaxieTypedText(instance); #
 	<div>Location not found. Do you want to add '#: value #'?</div>
 	<br />
-	<button type="button" class="k-button" onclick="galaxieAddRequest('hoursLocation'); createAdminInterfaceWindow(89, 0, #= kendo.htmlEncode(JSON.stringify(value)) #)">Add Location</button>
+	<button type="button" class="k-button" onclick="galaxieAddRequest('hoursLocation'); createAdminInterfaceWindow(89, 0, #= kendo.htmlEncode(JSON.stringify(value)) #)" title="Make a new location with this name">Add Location</button>
 </script>
 <script id="exceptionLocationNoData" type="text/x-kendo-tmpl">
 	# var value = galaxieTypedText(instance); #
 	<div>Location not found. Do you want to add '#: value #'?</div>
 	<br />
-	<button type="button" class="k-button" onclick="galaxieAddRequest('exceptionLocation'); createAdminInterfaceWindow(89, 0, #= kendo.htmlEncode(JSON.stringify(value)) #)">Add Location</button>
+	<button type="button" class="k-button" onclick="galaxieAddRequest('exceptionLocation'); createAdminInterfaceWindow(89, 0, #= kendo.htmlEncode(JSON.stringify(value)) #)" title="Make a new location with this name">Add Location</button>
 </script>

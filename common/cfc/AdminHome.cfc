@@ -52,6 +52,27 @@
 	<cfreturn left(hash(arrayToList(parts, chr(10)), "MD5"), 12)>
 </cffunction>
 
+<cffunction name="goingOutDay" access="private" returntype="string" output="false" hint="today, tomorrow or the weekday a scheduled post goes out, by calendar date in the blog's time zone (dateDiff counted 24 hours, so an evening before a morning post said today, owner 2026-11-18).">
+	<cfargument name="postDate" type="date" required="true">
+	<cfargument name="blogTime" type="date" required="true">
+	<cfset var days = dateDiff("d", createDate(year(arguments.blogTime), month(arguments.blogTime), day(arguments.blogTime)), createDate(year(arguments.postDate), month(arguments.postDate), day(arguments.postDate)))>
+	<cfif days lte 0><cfreturn "today"></cfif>
+	<cfif days eq 1><cfreturn "tomorrow"></cfif>
+	<cfreturn dateFormat(arguments.postDate, "dddd")>
+</cffunction>
+
+<cffunction name="shortText" access="private" returntype="string" output="false" hint="Text cut to at most maxLength characters at the end of a word, with an ellipsis when it was cut (an Up next card cut a title mid-word, owner 2026-11-18).">
+	<cfargument name="text" type="string" required="true">
+	<cfargument name="maxLength" type="numeric" required="true">
+	<cfset var cut = trim(arguments.text)>
+	<cfif len(cut) lte arguments.maxLength><cfreturn cut></cfif>
+	<cfset cut = left(cut, arguments.maxLength)>
+	<cfif reFind(" [^ ]*$", cut) gt arguments.maxLength / 2>
+		<cfset cut = left(cut, reFind(" [^ ]*$", cut) - 1)>
+	</cfif>
+	<cfreturn reReplace(cut, "[ ,.:;!?-]+$", "") & chr(8230)>
+</cffunction>
+
 <cffunction name="rememberSignature" access="public" returntype="string" output="false" hint="Called by the admin home as it draws Up next: keeps the lists it used and the fingerprint of what it drew, and returns the fingerprint.">
 	<cfargument name="suggestions" type="array" required="true">
 	<cfargument name="iconList" type="string" required="true">
@@ -175,6 +196,86 @@ bookings list or calendar is opened. The owner's own changes aren't counted. ---
 	<cfreturn result>
 </cffunction>
 
+<!--- Up next order (owner 11-08, built 2026-11-11). The admin home's Up next row has three spots; Blog Options (Admin Home) picks what
+goes in each: Create Post, Create Page, Edit Posts (the Posts grid) or a suggestion (getSuggestions, the next one not shown yet).
+The owner's order is the default, so most people never need the setting. --->
+<cffunction name="upNextChoices" access="public" returntype="array" output="false" hint="What a spot can show: [{ key, label }], in the order the dropdowns list them.">
+	<cfreturn [
+		{ key: "addPost", label: "Create Post" },
+		{ key: "Posts", label: "Edit Posts" },
+		{ key: "CreatePage", label: "Create Page" },
+		{ key: "suggestion", label: "Suggestion" }
+	]>
+</cffunction>
+
+<cffunction name="getUpNextOrder" access="public" returntype="array" output="false" hint="The three spots, as keys from upNextChoices(). Anything unexpected in the setting gives the default.">
+	<cfset var defaultOrder = ["addPost", "Posts", "suggestion"]>
+	<cfset var saved = application.events.getSetting(0, "upNextOrder", "")>
+	<cfset var allowed = "addPost,Posts,CreatePage,suggestion">
+	<cfset var item = "">
+	<cfif listLen(saved) neq 3><cfreturn defaultOrder></cfif>
+	<cfloop list="#saved#" index="item">
+		<cfif not listFind(allowed, item)><cfreturn defaultOrder></cfif>
+	</cfloop>
+	<cfreturn listToArray(saved)>
+</cffunction>
+
+<cffunction name="saveUpNextOrder" access="public" returntype="void" output="false" hint="Saves the three spots; anything not a choice is saved as the default for that spot.">
+	<cfargument name="first" type="string" required="true">
+	<cfargument name="second" type="string" required="true">
+	<cfargument name="third" type="string" required="true">
+	<cfset var allowed = "addPost,Posts,CreatePage,suggestion">
+	<cfset var order = [
+		listFind(allowed, arguments.first) ? arguments.first : "addPost",
+		listFind(allowed, arguments.second) ? arguments.second : "Posts",
+		listFind(allowed, arguments.third) ? arguments.third : "suggestion"
+	]>
+	<cfset application.events.setSetting(0, "upNextOrder", arrayToList(order))>
+</cffunction>
+
+<cffunction name="getUpNextTiles" access="public" returntype="array" output="false"
+		hint="The Up next row for this person: three tiles in the chosen order, each { suggestion } or { key } (an icon on the admin home). A spot that can't be filled as chosen (no suggestion left, a card this person can't use, or a card already showing) gets the first standard card not showing yet, so the row stays full.">
+	<cfargument name="suggestions" type="array" required="true" hint="getSuggestions(), most important first.">
+	<cfargument name="iconList" type="string" required="true" hint="The admin home's icons this person may open.">
+	<cfset var tiles = []>
+	<cfset var shown = "">
+	<cfset var next = 0>
+	<cfset var slot = "">
+	<cfset var i = 0>
+	<cfset var key = "">
+	<cfset var suggestedComments = false>
+	<cfloop array="#getUpNextOrder()#" index="slot">
+		<cfif slot eq "suggestion">
+			<cfset next = next + 1>
+			<cfif arrayLen(arguments.suggestions) gte next>
+				<cfset arrayAppend(tiles, { suggestion: arguments.suggestions[next] })>
+				<cfif arguments.suggestions[next].kind eq "comments"><cfset suggestedComments = true></cfif>
+			<cfelse>
+				<cfset arrayAppend(tiles, { fill: true })>
+			</cfif>
+		<cfelseif listFindNoCase(arguments.iconList, slot) and not listFindNoCase(shown, slot)>
+			<cfset arrayAppend(tiles, { key: slot })>
+			<cfset shown = listAppend(shown, slot)>
+		<cfelse>
+			<cfset arrayAppend(tiles, { fill: true })>
+		</cfif>
+	</cfloop>
+	<!--- The empty spots, in place: the standard cards not showing yet, then Comments (unless a suggestion is already about comments). --->
+	<cfloop from="1" to="#arrayLen(tiles)#" index="i">
+		<cfif structKeyExists(tiles[i], "fill")>
+			<cfset tiles[i] = {}>
+			<cfloop list="addPost,Posts,CreatePage,Comments" index="key">
+				<cfif listFindNoCase(arguments.iconList, key) and not listFindNoCase(shown, key) and not (key eq "Comments" and suggestedComments)>
+					<cfset tiles[i] = { key: key }>
+					<cfset shown = listAppend(shown, key)>
+					<cfbreak>
+				</cfif>
+			</cfloop>
+		</cfif>
+	</cfloop>
+	<cfreturn arrayFilter(tiles, function (tile) { return not structIsEmpty(tile); })>
+</cffunction>
+
 <cffunction name="getSuggestions" access="public" returntype="array" output="false"
 		hint="What needs this person now, most important first: [{ kind, label, detail, count, link, signature }]. iconList and linkList are the admin home's own lists of what they may open (and how), so nothing is suggested that they can't do.">
 	<cfargument name="iconList" type="string" required="true">
@@ -208,6 +309,13 @@ bookings list or calendar is opened. The owner's own changes aren't counted. ---
 			</cfif>
 			<cfcatch type="any"></cfcatch>
 		</cftry>
+	</cfif>
+
+	<!--- 1b. A development site (Blog Settings, Is Production unchecked; 2026-11-18): easy to forget at launch, and the blog stays
+	out of the search engines until it's checked. The x hides it on a site that really is for testing. --->
+	<cfif listFindNoCase(arguments.iconList, "BlogSettings") and not application.blog.isProductionSite()>
+		<cfset arrayAppend(list, { kind: "devSite", label: "This is a development site", detail: "Search engines won't list it. Check Is Production when it goes live",
+			count: 0, link: linkOf("BlogSettings"), signature: "devSite" })>
 	</cfif>
 
 	<!--- 2. Bookings waiting for the owner's OK --->
@@ -250,7 +358,7 @@ bookings list or calendar is opened. The owner's own changes aren't counted. ---
 					<cfif local.changedCount>
 						<cfset local.detail = "And " & local.changedCount & " changed by the client">
 					<cfelseif q.recordCount eq 1>
-						<cfset local.detail = left(q.Name, 30) & ", " & bookingWhen(q.StartLocal)>
+						<cfset local.detail = shortText(q.Name, 30) & ", " & bookingWhen(q.StartLocal)>
 					<cfelse>
 						<cfset local.detail = "Since you last looked">
 					</cfif>
@@ -313,7 +421,7 @@ bookings list or calendar is opened. The owner's own changes aren't counted. ---
 				<cfset item = { total: 0, newest: 0 }>
 				<cfloop query="q"><cfset item.total = item.total + val(q.N)><cfset item.newest = max(item.newest, val(q.Newest))></cfloop>
 				<cfset arrayAppend(list, { kind: "signups", label: item.total eq 1 ? "One new contact" : item.total & " new contacts",
-					detail: q.recordCount eq 1 ? left(q.Title, 50) & ", this week" : "In " & q.recordCount & " forms, this week",
+					detail: q.recordCount eq 1 ? shortText(q.Title, 50) & ", this week" : "In " & q.recordCount & " forms, this week",
 					count: item.total, link: q.recordCount eq 1 ? "javascript:createAdminInterfaceWindow(85, " & q.WebFormId & ");" : linkOf("Forms"),
 					signature: item.total & "-" & item.newest })>
 			</cfif>
@@ -343,21 +451,24 @@ bookings list or calendar is opened. The owner's own changes aren't counted. ---
 	</cfif>
 
 	<!--- 7. A recent draft, and 8. a post going out soon --->
+	<!--- Post dates are in the blog's time zone, so they are compared with the blog's clock, not the server's (a server on UTC
+	made a scheduled post look overdue, so it showed as "Finish your draft"). --->
+	<cfset var blogTime = application.blog.blogNow()>
 	<cfif listFindNoCase(arguments.iconList, "Posts")>
 		<cftry>
 			<cfset q = queryExecute("
 				SELECT PostId, Title, DatePosted, Date FROM Post
 				WHERE BlogRef = :blogId AND (Released = 0 OR Released IS NULL) AND (Remove = 0 OR Remove IS NULL) AND Date >= :monthAgo
 				ORDER BY Date DESC",
-				{ blogId = { value = blogId, cfsqltype = "cf_sql_integer" }, monthAgo = { value = dateAdd("d", -30, now()), cfsqltype = "cf_sql_timestamp" } }, { datasource = application.dsn })>
+				{ blogId = { value = blogId, cfsqltype = "cf_sql_integer" }, monthAgo = { value = dateAdd("d", -30, blogTime), cfsqltype = "cf_sql_timestamp" } }, { datasource = application.dsn })>
 			<cfloop query="q">
-				<cfif isDate(q.DatePosted) and q.DatePosted gt now()>
-					<cfif dateDiff("h", now(), q.DatePosted) lte 72 and not arrayLen(arrayFilter(list, function (x) { return x.kind eq "scheduled"; }))>
-						<cfset arrayAppend(list, { kind: "scheduled", label: "Going out " & (dateDiff("d", now(), q.DatePosted) lt 1 ? "today" : dateFormat(q.DatePosted, "dddd")), detail: left(q.Title, 60),
+				<cfif isDate(q.DatePosted) and q.DatePosted gt blogTime>
+					<cfif dateDiff("h", blogTime, q.DatePosted) lte 72 and not arrayLen(arrayFilter(list, function (x) { return x.kind eq "scheduled"; }))>
+						<cfset arrayAppend(list, { kind: "scheduled", label: "Going out " & goingOutDay(q.DatePosted, blogTime), detail: shortText(q.Title, 60),
 							count: 0, link: "javascript:createAdminInterfaceWindow(6," & q.PostId & ");", signature: q.PostId & "-" & dateTimeFormat(q.DatePosted, "yyyymmddHHnn") })>
 					</cfif>
 				<cfelseif not arrayLen(arrayFilter(list, function (x) { return x.kind eq "draft"; }))>
-					<cfset arrayAppend(list, { kind: "draft", label: "Finish your draft", detail: left(q.Title, 60),
+					<cfset arrayAppend(list, { kind: "draft", label: "Finish your draft", detail: shortText(q.Title, 60),
 						count: 0, link: "javascript:createAdminInterfaceWindow(6," & q.PostId & ");", signature: "draft" & q.PostId })>
 				</cfif>
 			</cfloop>
@@ -367,7 +478,7 @@ bookings list or calendar is opened. The owner's own changes aren't counted. ---
 
 	<!--- In the owner's order; an error that keeps happening first. --->
 	<cfset arraySort(list, function (a, b) {
-		var order = "setup,bookings,newBookings,shipOrders,comments,update,signups,errors,draft,scheduled";
+		var order = "setup,devSite,bookings,newBookings,shipOrders,comments,update,signups,errors,draft,scheduled";
 		var rankA = (a.kind eq "errors" and a.signature contains "broken") ? 0 : listFind(order, a.kind);
 		var rankB = (b.kind eq "errors" and b.signature contains "broken") ? 0 : listFind(order, b.kind);
 		return rankA lt rankB ? -1 : (rankA gt rankB ? 1 : 0);
@@ -506,7 +617,8 @@ bookings list or calendar is opened. The owner's own changes aren't counted. ---
 		{ weekAgo = { value = weekAgo, cfsqltype = "cf_sql_timestamp" } }, { datasource = application.dsn, maxrows = 5 })>
 	<cfloop query="q"><cfset arrayAppend(result.topPosts, { "postId": q.PostId, "title": toString(q.Title), "reads": val(q.ReadCount) })></cfloop>
 
-	<!--- Where people came from this week: search engines, social media, other sites, or straight in (no referrer, or this site).
+	<!--- Where people came from this week: search engines, social media, other sites, or straight in (no referrer, and never from another
+	site that week; going from page to page on this blog doesn't count, 2026-11-11).
 	The same count as the Traffic Sources window's last 7 days (2026-10-25: each person once per type; it was once per referrer address). --->
 	<cfset q = getTrafficSources(days = 7).types>
 	<cfset sources = { "search": q["Search"], "social": q["Social"], "sites": q["Other site"], "direct": q["Straight in"] }>
@@ -528,6 +640,12 @@ bookings list or calendar is opened. The owner's own changes aren't counted. ---
 		<cfreturn "">
 	</cfif>
 	<cfreturn host>
+</cffunction>
+
+<cffunction name="isOwnReferrer" access="public" returntype="boolean" output="false"
+		hint="True when the referrer is a page on this blog: the reader went from one page to another, which isn't where they came from (2026-11-11).">
+	<cfargument name="referrer" required="true">
+	<cfreturn len(trim(toString(arguments.referrer ?: ""))) gt 0 and not len(sourceHost(arguments.referrer))>
 </cffunction>
 
 <cffunction name="sourceType" access="public" returntype="string" output="false"
@@ -562,6 +680,13 @@ bookings list or calendar is opened. The owner's own changes aren't counted. ---
 	<cfset var key = "">
 	<cfset var post = "">
 	<cfset var q = "">
+	<!--- Straight in (2026-11-11, owner 11-10): a person counts as straight in only when none of their visits in the period came from
+	another site. A reader who came from Google and then opened a second post was counted under Search and Straight in, because
+	the second visit's referrer was this blog. Visits from this blog's own pages are now left out altogether. --->
+	<cfset var outsidePeople = {}>
+	<cfset var directPeople = {}>
+	<cfset var person = "">
+	<cfset var direct = {}>
 	<cfif not oneVisitor and structKeyExists(application, cacheKey) and dateDiff("n", application[cacheKey].made, now()) lt 5>
 		<cfreturn application[cacheKey].data>
 	</cfif>
@@ -580,8 +705,22 @@ bookings list or calendar is opened. The owner's own changes aren't counted. ---
 			GROUP BY v.HttpReferrerRef, v.AnonymousUserRef) g
 		LEFT JOIN HttpReferrer h ON h.HttpReferrerId = g.HttpReferrerRef", params, { datasource = application.dsn })>
 	<cfloop query="q">
+		<cfif isOwnReferrer(q.Referrer)><cfcontinue></cfif>
 		<cfset host = sourceHost(q.Referrer)>
 		<cfset key = len(host) ? host : "(straight in)">
+		<cfif len(host)>
+			<cfset outsidePeople[toString(q.Visitor)] = true>
+		<cfelse>
+			<!--- Kept per person, so the straight in row can drop the people who also came from another site. --->
+			<cfset person = toString(q.Visitor)>
+			<cfif not structKeyExists(directPeople, person)>
+				<cfset directPeople[person] = { visits: 0, first: q.FirstVisit, last: q.LastVisit }>
+			</cfif>
+			<cfset directPeople[person].visits = directPeople[person].visits + val(q.Visits)>
+			<cfif dateCompare(q.FirstVisit, directPeople[person].first) lt 0><cfset directPeople[person].first = q.FirstVisit></cfif>
+			<cfif dateCompare(q.LastVisit, directPeople[person].last) gt 0><cfset directPeople[person].last = q.LastVisit></cfif>
+			<cfcontinue>
+		</cfif>
 		<cfif not structKeyExists(sites, key)>
 			<cfset sites[key] = { "site": host, "type": sourceType(host), "people": {}, "visits": 0, "first": q.FirstVisit, "last": q.LastVisit, "address": "", "posts": {} }>
 		</cfif>
@@ -595,6 +734,21 @@ bookings list or calendar is opened. The owner's own changes aren't counted. ---
 			<cfif len(host)><cfset site.address = toString(q.Referrer)></cfif>
 		</cfif>
 	</cfloop>
+	<!--- The straight in row: only the people who never came from another site in the period. --->
+	<cfloop collection="#directPeople#" item="person">
+		<cfif not structKeyExists(outsidePeople, person)>
+			<cfset direct = directPeople[person]>
+			<cfif not structKeyExists(sites, "(straight in)")>
+				<cfset sites["(straight in)"] = { "site": "", "type": "Straight in", "people": {}, "visits": 0, "first": direct.first, "last": direct.last, "address": "", "posts": {} }>
+			</cfif>
+			<cfset site = sites["(straight in)"]>
+			<cfset site.visits = site.visits + direct.visits>
+			<cfset site.people[person] = true>
+			<cfset typePeople["Straight in"][person] = true>
+			<cfif dateCompare(direct.first, site.first) lt 0><cfset site.first = direct.first></cfif>
+			<cfif dateCompare(direct.last, site.last) gt 0><cfset site.last = direct.last></cfif>
+		</cfif>
+	</cfloop>
 
 	<!--- Where each site sent people: the post (or the home page) it sent them to most. --->
 	<cfset q = queryExecute("
@@ -605,6 +759,7 @@ bookings list or calendar is opened. The owner's own changes aren't counted. ---
 			GROUP BY v.HttpReferrerRef, v.PostRef) g
 		LEFT JOIN HttpReferrer h ON h.HttpReferrerId = g.HttpReferrerRef LEFT JOIN Post p ON p.PostId = g.PostRef", params, { datasource = application.dsn })>
 	<cfloop query="q">
+		<cfif isOwnReferrer(q.Referrer)><cfcontinue></cfif>
 		<cfset host = sourceHost(q.Referrer)>
 		<cfset key = len(host) ? host : "(straight in)">
 		<cfif structKeyExists(sites, key)>

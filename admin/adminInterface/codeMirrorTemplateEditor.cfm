@@ -121,7 +121,7 @@
 		  <button id="saveCodeMirrorCodeSubmit" name="saveCodeMirrorCodeSubmit" class="k-button k-primary" type="button">Submit</button>&nbsp;&nbsp;
 		  <cfif showPreviewButton>
 			<!--- Preview --->
-		  	<button id="previewCodeButton" name="previewCodeButton" class="k-button" type="button">Preview</button>
+		  	<button id="previewCodeButton" name="previewCodeButton" class="k-button" type="button" title="See what this code shows before you save it">Preview</button>
 		  </cfif>
 		</td>
 		<td>

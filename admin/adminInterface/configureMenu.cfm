@@ -24,9 +24,9 @@ stays automatic. Saved by ProxyController.cfc's saveMenuSettings; drawn by inclu
 			var newWindow = (link.newWindow === true || link.NEWWINDOW === true || link.newWindow === "true" || link.NEWWINDOW === "true");
 			row.append($('<td align="center"></td>').append($('<input type="checkbox" class="k-checkbox menuLinkNewWindow" aria-label="Open in a new tab">').prop("checked", newWindow)));
 			row.append($('<td nowrap="nowrap"></td>')
-				.append('<button type="button" class="k-button menuLinkUp" aria-label="Move up"><span class="k-icon k-i-arrow-60-up"></span></button> ')
-				.append('<button type="button" class="k-button menuLinkDown" aria-label="Move down"><span class="k-icon k-i-arrow-60-down"></span></button> ')
-				.append('<button type="button" class="k-button menuLinkRemove" aria-label="Remove"><span class="k-icon k-i-close"></span></button>'));
+				.append('<button type="button" class="k-button menuLinkUp" aria-label="Move up" title="Move this link up"><span class="k-icon k-i-arrow-60-up"></span></button> ')
+				.append('<button type="button" class="k-button menuLinkDown" aria-label="Move down" title="Move this link down"><span class="k-icon k-i-arrow-60-down"></span></button> ')
+				.append('<button type="button" class="k-button menuLinkRemove" aria-label="Remove" title="Take this link out of the menu"><span class="k-icon k-i-close"></span></button>'));
 			return row;
 		}
 
@@ -89,7 +89,7 @@ stays automatic. Saved by ProxyController.cfc's saveMenuSettings; drawn by inclu
 				success: function(response) {
 					kendo.ui.ExtWaitDialog.hide();
 					if (JSON.parse(response.success) == true) {
-						$.when(kendo.ui.ExtAlertDialog.show({ title: "Saved", message: "The menu was saved. Reload a page to see it.", icon: "k-ext-information" })).done(function() {
+						galaxieSaved("The menu was saved. Reload a page to see it.", function() {
 							$('#configureMenuWindow').kendoWindow('destroy');
 						});
 					} else {
@@ -159,7 +159,7 @@ stays automatic. Saved by ProxyController.cfc's saveMenuSettings; drawn by inclu
 	</tr>
 	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
 	<tr>
-		<td colspan="2" class="#blockClass#">Mobile screens have less room, so Categories and the collections menu are combined into one dropdown with this name. Tick the box below to use the one menu on computers too.</td>
+		<td colspan="2" class="#blockClass#">Mobile screens have less room, so Categories and the collections menu are combined into one dropdown with this name. Check the box below to use the one menu on computers too.</td>
 	</tr>
 	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
 	<tr><td colspan="2" class="#blockClass#">Leave blank for "Explore".</td></tr>

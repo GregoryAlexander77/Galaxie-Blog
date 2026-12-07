@@ -49,6 +49,11 @@
 	<cfset paymentSettings = application.payments.getSettings()>
 	<!--- Member accounts (2026-10-15) - see Members.cfc. --->
 	<cfset memberSettings = application.members.getSettings()>
+	<!--- Liked by (2026-12-07, owner): names on comment likes. Saved after the rest of Blog Options, through ReactionsProxy.cfc saveCommentLikeNames. --->
+	<cftry>
+		<cfset commentLikeNamesOn = createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".common.cfc.CommentReactions" : "common.cfc.CommentReactions").init().namesOn()>
+		<cfcatch type="any"><cfset commentLikeNamesOn = true></cfcatch>
+	</cftry>
 	<!--- Live Updates (2026-11-07) - see blog.cfc getLiveUpdates. --->
 	<cfset liveUpdateSettings = application.blog.getLiveUpdates()>
 	<cfset paymentCurrencies = application.payments.getCurrencies()>
@@ -91,7 +96,7 @@
 	</style>
 
 	<script>
-	// Stripe key test buttons (2026-10-23): one per mode; a line for each check, ticked or crossed.
+	// Stripe key test buttons (2026-10-23): one per mode; a line for each check, checked or crossed.
 	$(document).off("click.stripeKeyTest").on("click.stripeKeyTest", ".stripeKeyTest", function () {
 		var button = $(this), mode = button.attr("data-mode"), result = $("#stripe" + mode + "TestResult");
 		button.prop("disabled", true);
@@ -173,11 +178,11 @@
 					},
 					<!--- The Kendo folder is only needed with the commercial Kendo UI (2026-10-17). Empty means the Kendo Core that
 					comes with the blog (Application.cfc), so it no longer stops Blog Options being saved; with the commercial
-					edition ticked, an empty path would leave the site without Kendo. --->
+					edition checked, an empty path would leave the site without Kendo. --->
 					kendoFolderNeeded:
 					function(input){
 						if (input.is("[id='kendoFolderPath']") && $("#kendoCommercial").is(":checked") && !$.trim(input.val()).length) {
-							input.attr("data-kendoFolderNeeded-msg", "Enter the Kendo folder path: the commercial Kendo UI edition is ticked");
+							input.attr("data-kendoFolderNeeded-msg", "Enter the Kendo folder path: the commercial Kendo UI edition is checked");
 							return false;
 						}
 						return true;
@@ -258,6 +263,14 @@
 			<!--- Payments (2026-10-14): nothing is saved when a payment setting is wrong (eg. a key pasted into the wrong box). --->
 			if (response && response.paymentErrors && response.paymentErrors.length){
 				$.when(kendo.ui.ExtAlertDialog.show({ title: "Please check the payment settings", message: $("<div>").text(response.paymentErrors.join(" ")).html(), icon: "k-ext-warning", width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>" }));
+				return;
+			}
+			<!--- Liked by (2026-12-07): its own call, so saveBlogOptions doesn't change; the window closes when it's done. --->
+			var likeNames = $("#commentLikeNames");
+			if (likeNames.length && likeNames.data("saved") !== likeNames.prop("checked")) {
+				jQuery.ajax({ type: "post", url: "<cfoutput>#application.baseUrl#</cfoutput>/common/cfc/ReactionsProxy.cfc?method=saveCommentLikeNames", dataType: "json",
+					data: { csrfToken: "<cfoutput>#csrfToken#</cfoutput>", on: likeNames.prop("checked") ? "1" : "0" } })
+				.always(function() { $('#optionsWindow').kendoWindow('destroy'); });
 				return;
 			}
 			<!--- Close this window. --->
@@ -448,10 +461,10 @@
 	  checkbox instead, same "label row, then content row" stacking convention this file already uses elsewhere
 	  (eg. noImageFallbackMode above). Desktop's wider two-column layout had room for both in one cell, so it's
 	  unchanged. --->
-	  <!--- The copy to Galaxie Blog's developer (2026-11-04, owner): off unless ticked, saved with the error email settings
+	  <!--- The copy to Galaxie Blog's developer (2026-11-04, owner): off unless checked, saved with the error email settings
 	  (saveBlogOptions developerCopy). Requests that look like bots probing for missing files never go to the developer. --->
 	  <cfset developerCopyValue = application.blog.developerCopyOn()>
-	  <cfset developerCopyHint = "Helps find bugs in Galaxie: the error, its address and the stack trace, never form values or visitors' details. Requests from bots looking for pages that don't exist are never sent. Off unless you tick it.">
+	  <cfset developerCopyHint = "Helps find bugs in Galaxie: the error, its address and the stack trace, never form values or visitors' details. Requests from bots looking for pages that don't exist are never sent. Off unless you check it.">
 	  <cfif session.isMobile>
 	  <tr valign="middle">
 		<td class="<cfoutput>#thisContentClass#</cfoutput>" colspan="2">Send Diagnostics?</td>
@@ -515,7 +528,7 @@
 					<option value="#errorHour#"<cfif errorHour eq errorDigestHourValue> selected</cfif>>#timeFormat(createTime(errorHour, 0, 0), "h tt")#</option>
 				</cfloop>
 			</select>
-			<button type="button" class="k-button" id="sendErrorSummaryNow" style="margin-left: 8px;">Send a summary now</button>
+			<button type="button" class="k-button" id="sendErrorSummaryNow" style="margin-left: 8px;" title="Email the errors from the last 24 hours now">Send a summary now</button>
 		</div>
 		<script>
 			$("##errorEmailMode").kendoDropDownList({
@@ -596,8 +609,190 @@
 	</div>
 	<br/>
 		
-	<!--- Section order (2026-10-15): set-up first (Kendo, media, email, payments), then optional services, retired ones last. --->
+	<!--- Section order (2026-10-15): set-up first (Kendo, media, email, payments), then optional services, retired ones last.
+	2026-11-11 (owner): Say Hello and cfblogs.org first, so a blog that was updated rather than installed sees it; Admin Home next. --->
 	<ul id="blogOptionsPanelBar">
+	<!---//***********************************************************************************************
+						Say hello (2026-11-04, owner)
+	The Site Wizard's two opt-ins, for a blog that is already running: a blog that was updated, not installed, never saw the
+	wizard's last screen. Not part of the form: Send sends at once (ProxyController.cfc sendHelloNow, Setup.cfc sendHello).
+	//************************************************************************************************--->
+	<cfset helloSentOn = application.events.getSetting(0, "helloSentOn", "")>
+	<cfset cfblogsSentOn = application.events.getSetting(0, "cfblogsSentOn", "")>
+	<li>
+		Say Hello and cfblogs.org
+	<div class="k-content">
+	<div style="padding: 15px;">
+		<table align="center" class="k-content adminBlocks" width="100%" cellpadding="2" cellspacing="0">
+		  <cfsilent>
+			<cfset thisContentClass = HtmlUtilsObj.getKendoClass('')>
+			<cfset thisColSpan = "2">
+		  </cfsilent>
+		  <tr height="2px">
+			  <td align="left" valign="top" colspan="<cfoutput>#thisColSpan#</cfoutput>" class="<cfoutput>#thisContentClass#</cfoutput>"></td>
+		  </tr>
+		  <cfsilent><cfset thisContentClass = HtmlUtilsObj.getKendoClass(thisContentClass)></cfsilent>
+		  <tr>
+			<td colspan="2" class="<cfoutput>#thisContentClass#</cfoutput>">
+				<p>Let Galaxie Blog's author know your blog is running, and, if you like, have it added to cfblogs.org, the ColdFusion and Lucee blog aggregator, so your posts reach the CFML community. Nothing is sent until you press Send.</p>
+			</td>
+		  </tr>
+		  <tr height="2px">
+			  <td align="left" valign="top" colspan="<cfoutput>#thisColSpan#</cfoutput>" class="border <cfoutput>#thisContentClass#</cfoutput>"></td>
+		  </tr>
+		  <tr>
+			<td colspan="2" class="<cfoutput>#thisContentClass#</cfoutput>">
+				<p><label><input type="checkbox" class="k-checkbox" id="optionsSayHello"> <b>Say hello</b>: let Galaxie Blog's author know this blog is running.</label><br>
+				<span class="k-form-hint">Sends your site's name and address, the Galaxie version, ColdFusion or Lucee, and the database. It helps decide what to work on next. Nothing else is sent.</span></p>
+				<p><label><input type="checkbox" class="k-checkbox" id="optionsAddToCfblogs"> <b>Add my blog to cfblogs.org</b></label><br>
+				<span class="k-form-hint">Also sends your blog's feed address and the Blog Email Address from <a href="javascript:createAdminInterfaceWindow(39);">Blog Settings</a>, so the author can add it and let you know.</span></p>
+				<p><button type="button" class="k-button" id="optionsSendHello" title="Send what you checked above to Galaxie Blog's author">Send</button></p>
+				<p id="optionsHelloStatus"><cfoutput><cfif len(helloSentOn) and isDate(helloSentOn)>Sent on #dateFormat(helloSentOn, "mmmm d, yyyy")#<cfif len(cfblogsSentOn) and isDate(cfblogsSentOn)>, with the request to be added to cfblogs.org</cfif>.<cfelse>Not sent yet.</cfif></cfoutput></p>
+			</td>
+		  </tr>
+		  <tr height="2px">
+			  <td align="left" valign="top" colspan="<cfoutput>#thisColSpan#</cfoutput>" class="<cfoutput>#thisContentClass#</cfoutput>"></td>
+		  </tr>
+		</table>
+		<script>
+			$("#optionsSendHello").on("click", function () {
+				var button = $(this).prop("disabled", true);
+				$.ajax({
+					type: "post",
+					url: "<cfoutput>#application.baseUrl#</cfoutput>/common/cfc/ProxyController.cfc?method=sendHelloNow",
+					data: { csrfToken: "<cfoutput>#csrfToken#</cfoutput>", sayHello: $("#optionsSayHello").is(":checked"), addToCfblogs: $("#optionsAddToCfblogs").is(":checked") },
+					dataType: "json"
+				}).done(function (result) {
+					if (typeof result === "string") { try { result = JSON.parse(result); } catch (e) { result = { message: result }; } }
+					if (result.success) {
+						$("#optionsHelloStatus").text("Sent on " + result.sentOn + ($("#optionsAddToCfblogs").is(":checked") ? ", with the request to be added to cfblogs.org." : "."));
+					}
+					kendo.ui.ExtAlertDialog.show({ title: "Say hello", message: result.message, icon: result.success ? "k-ext-information" : "k-ext-warning", width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>" });
+				}).fail(function () {
+					kendo.ui.ExtAlertDialog.show({ title: "Say hello", message: "It could not be sent. Please try again later.", icon: "k-ext-error", width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>" });
+				}).always(function () { button.prop("disabled", false); });
+			});
+		</script>
+	</div>
+	</div>
+	</li>
+
+	<!---//***********************************************************************************************
+						Admin Home (2026-11-11, owner 11-08)
+	The three spots of the admin home's Up next row. Saved with the rest of Blog Options (saveBlogOptions, upNextPosted);
+	read through AdminHome.cfc getUpNextOrder(). Blog-wide for now; per person would belong in My account.
+	//************************************************************************************************--->
+	<cfset upNextChoices = application.blog.getAdminHome().upNextChoices()>
+	<cfset upNextOrder = application.blog.getAdminHome().getUpNextOrder()>
+	<li>
+		Admin Home
+	<div class="k-content">
+	<div style="padding: 15px;">
+		<input type="hidden" name="upNextPosted" value="1">
+		<cfset blockClass = HtmlUtilsObj.getKendoClass('')>
+		<table id="upNextTable" align="center" class="k-content adminBlocks" width="100%" cellpadding="5" cellspacing="0" style="table-layout: fixed">
+		<colgroup><col style="width: 20%"><col></colgroup>
+		<cfoutput>
+		  <tr>
+			<td colspan="2" class="#blockClass#">The Up next row at the top of the admin home has three cards. Choose what goes in each. A suggestion is the thing that needs you most right now, such as a comment to approve or a draft to finish. When there's nothing to suggest, or you hide it with its x, a card that isn't showing yet takes its place, so the row always has three.</td>
+		  </tr>
+		  <cfloop from="1" to="3" index="upNextSpot">
+		  <tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+		  <tr>
+			<td class="#blockClass#" align="right"><label for="upNextCard#upNextSpot#">#listGetAt("First,Second,Third", upNextSpot)# card:</label></td>
+			<td class="#blockClass#">
+				<select id="upNextCard#upNextSpot#" name="upNextCard#upNextSpot#" class="upNextCard">
+				<cfloop array="#upNextChoices#" index="upNextChoice">
+					<option value="#upNextChoice.key#"<cfif upNextOrder[upNextSpot] eq upNextChoice.key> selected</cfif>>#encodeForHtml(upNextChoice.label)#</option>
+				</cfloop>
+				</select>
+			</td>
+		  </tr>
+		  </cfloop>
+		</cfoutput>
+		</table>
+		<script>
+			$(".upNextCard").each(function () {
+				$(this).kendoDropDownList().data("kendoDropDownList").wrapper.css("width", "<cfoutput>#session.isMobile ? '95%' : '60%'#</cfoutput>");
+			});
+		</script>
+	</div>
+	</div>
+	</li>
+
+	<!---//***********************************************************************************************
+						Search Engines (2026-11-11, owner 11-09): IndexNow
+	Saved with the rest of Blog Options (saveBlogOptions, indexNowPosted); see common/cfc/IndexNow.cfc.
+	//************************************************************************************************--->
+	<cfset indexNowObj = application.blog.getIndexNow()>
+	<cfset indexNowOn = indexNowObj.isOn()>
+	<cfset indexNowTestSite = indexNowObj.isTestSite()>
+	<!--- Is Production unchecked in Blog Settings (2026-11-18): IndexNow stays off and the box can't be checked. --->
+	<cfset indexNowNotProd = not indexNowObj.isProduction()>
+	<cfset indexNowKeyUrl = "">
+	<cfif indexNowOn>
+		<cftry>
+			<cfset indexNowKeyUrl = indexNowObj.keyFileUrl()>
+			<cfcatch type="any"><cfset indexNowKeyUrl = ""></cfcatch>
+		</cftry>
+	</cfif>
+	<li>
+		Search Engines
+	<div class="k-content">
+	<div style="padding: 15px;">
+		<input type="hidden" name="indexNowPosted" value="1">
+		<cfset blockClass = HtmlUtilsObj.getKendoClass('')>
+		<table id="indexNowTable" align="center" class="k-content adminBlocks" width="100%" cellpadding="5" cellspacing="0" style="table-layout: fixed">
+		<colgroup><col style="width: 20%"><col></colgroup>
+		<cfoutput>
+		  <tr>
+			<td colspan="2" class="#blockClass#">When you release, change or take down a post or page, your blog can tell Bing and the other search engines that use IndexNow (Yandex, Seznam, Naver and more), so they look at it again within minutes instead of on their next visit. Google doesn't use IndexNow; it finds your changes through your sitemap.</td>
+		  </tr>
+		  <tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+		  <tr>
+			<td class="#blockClass#" align="right"><label for="indexNow">IndexNow:</label></td>
+			<td class="#blockClass#"><span id="indexNowChoice"<cfif indexNowNotProd> style="cursor:not-allowed"</cfif>><input type="checkbox" class="k-checkbox" id="indexNow" name="indexNow" value="1"<cfif indexNowOn and not indexNowNotProd> checked</cfif><cfif indexNowNotProd> disabled style="pointer-events:none"</cfif>> <label for="indexNow"<cfif indexNowNotProd> style="pointer-events:none"</cfif>>Tell search engines when my posts and pages change</label></span>
+				<cfif indexNowNotProd>
+				<!--- The box is greyed out on a development site, so a click on it says why (2026-11-18). --->
+				<script>
+					$("##indexNowChoice").off("click").on("click", function () {
+						kendo.ui.ExtAlertDialog.show({ title: "Turn on Is Production first", message: "This blog is set up as a development site, and a development site doesn't tell the search engines about its posts. To use IndexNow, check Is Production in Blog Settings, save, and then turn IndexNow on here.", icon: "k-ext-information", width: "#application.kendoExtendedUiWindowWidth#" });
+					});
+				</script>
+				</cfif>
+			</td>
+		  </tr>
+		  <tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+		  <tr>
+			<td colspan="2" class="#blockClass#">
+				<cfif indexNowNotProd>
+					This is set up as a development site (Is Production isn't checked in <a href="javascript:createAdminInterfaceWindow(39);">Blog Settings</a>), so IndexNow is off. Check Is Production there first, then turn IndexNow on here.
+				<cfelseif indexNowTestSite>
+					This blog's address (#encodeForHtml(application.blogHostUrl)#) can't be reached from the internet, so nothing is sent from here. It works once the blog is on its own domain.
+				<cfelseif indexNowOn and len(indexNowKeyUrl)>
+					Your blog proves the changes come from it with a key file, made for you: <a href="#encodeForHtmlAttribute(indexNowKeyUrl)#" target="_blank" rel="noopener">#encodeForHtml(indexNowKeyUrl)#</a>. Keep that file where it is. Each change sent is written to the galaxieIndexNow log.
+				<cfelseif indexNowOn>
+					The key file couldn't be written to your blog's folder, so nothing can be sent yet. Check that ColdFusion or Lucee may write files there.
+				<cfelse>
+					When you turn it on, your blog makes a small key file in its folder, which tells the search engines the changes really come from your blog.
+				</cfif>
+			</td>
+		  </tr>
+		  <!--- Posts in the feed (2026-11-19, owner): how many posts rss.cfm and atom.cfm send at a time. --->
+		  <tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+		  <tr>
+			<td colspan="2" class="#blockClass#">Your <a href="#application.blogHostUrl#/rss.cfm" target="_blank" rel="noopener">RSS</a> and <a href="#application.blogHostUrl#/atom.cfm" target="_blank" rel="noopener">Atom</a> feeds send your newest posts, this many at a time (at most 50). Feed readers and other blogs can ask for older ones with <code>?page=2</code>, <code>?page=3</code> and so on.</td>
+		  </tr>
+		  <tr>
+			<td class="#blockClass#" align="right"><label for="feedPostCount">Posts in the feed:</label></td>
+			<td class="#blockClass#"><input type="number" id="feedPostCount" name="feedPostCount" min="1" max="50" step="1" value="#application.blog.getFeedPostCount()#" class="k-textbox" style="width: 90px;"></td>
+		  </tr>
+		</cfoutput>
+		</table>
+	</div>
+	</div>
+	</li>
+
 	<li>
 		Jquery Location and Kendo UI
 	<div class="k-content">
@@ -803,7 +998,7 @@
 		  </tr>
 		  <tr>
 			<td colspan="2" class="<cfoutput>#thisContentClass#</cfoutput>">
-				<p>Sets the site-wide defaults for image and video uploads. The image quality slider pre-fills the same slider shown on each upload - admins can still nudge it per image, but this is where it starts. It only affects JPG/WebP; PNG/GIF uploads ignore it since those formats don't have a lossy quality dial. The video size limit rejects an enclosure video upload outright once it crosses this size, before it ever reaches the site's videos folder.</p>
+				<p>Sets the site-wide defaults for image and video uploads. The image quality slider pre-fills the same slider shown on each upload - admins can still nudge it per image, but this is where it starts. Pictures in posts are made smaller as you upload them, and your readers get a small WebP copy. GIFs, and pictures uploaded at 100%, stay as they are. The video size limit rejects an enclosure video upload outright once it crosses this size, before it ever reaches the site's videos folder.</p>
 			</td>
 		  </tr>
 		  <!-- Border -->
@@ -940,14 +1135,14 @@
 				<!--- Only meaningful once No-Image Fallback is actually set to Pool - shown/hidden by the dropdown's
 				own change handler above, matching its initial state here so there's no flash of the wrong state on load. --->
 				<div id="manageHeroImagePoolWrapper" style="margin-top: 8px;<cfif noImageFallbackMode neq 'pool'> display: none;</cfif>">
-					<button type="button" class="k-button k-primary" onclick="createAdminInterfaceWindow(73)" ontouchend="createAdminInterfaceWindow(73)">Manage Hero Image Pool</button>
+					<button type="button" class="k-button k-primary" onclick="createAdminInterfaceWindow(73)" ontouchend="createAdminInterfaceWindow(73)" title="Pick the photos used for posts without a picture">Manage Hero Image Pool</button>
 				</div>
 				<!--- Same shown-once-relevant pattern as the pool button above, just for 'animation'. Sets
 				window.currentEnclosureEntityType='blogOption' right before opening window 79 so
 				heroAnimationEditor.cfm/saveBlogOptionAnimation save the SITE-WIDE default (BlogOption.AnimationEffect/AnimationOptions),
 				not a per-post override - see heroAnimationEditor.cfm's own file-header comment on the two contexts. --->
 				<div id="configureAnimationDefaultsWrapper" style="margin-top: 8px;<cfif noImageFallbackMode neq 'animation'> display: none;</cfif>">
-					<button type="button" class="k-button k-primary" onclick="window.currentEnclosureEntityType='blogOption';createAdminInterfaceWindow(79,<cfoutput>#blogOptionId#</cfoutput>);" ontouchend="window.currentEnclosureEntityType='blogOption';createAdminInterfaceWindow(79,<cfoutput>#blogOptionId#</cfoutput>);">Configure Animation Defaults</button>
+					<button type="button" class="k-button k-primary" onclick="window.currentEnclosureEntityType='blogOption';createAdminInterfaceWindow(79,<cfoutput>#blogOptionId#</cfoutput>);" ontouchend="window.currentEnclosureEntityType='blogOption';createAdminInterfaceWindow(79,<cfoutput>#blogOptionId#</cfoutput>);" title="Set the moving background for posts without a picture">Configure Animation Defaults</button>
 				</div>
 			</td>
 		  </tr>
@@ -981,14 +1176,14 @@
 				<!--- Only meaningful once No-Image Fallback is actually set to Pool - shown/hidden by the dropdown's
 				own change handler above, matching its initial state here so there's no flash of the wrong state on load. --->
 				<div id="manageHeroImagePoolWrapper" style="margin-top: 8px;<cfif noImageFallbackMode neq 'pool'> display: none;</cfif>">
-					<button type="button" class="k-button k-primary" onclick="createAdminInterfaceWindow(73)" ontouchend="createAdminInterfaceWindow(73)">Manage Hero Image Pool</button>
+					<button type="button" class="k-button k-primary" onclick="createAdminInterfaceWindow(73)" ontouchend="createAdminInterfaceWindow(73)" title="Pick the photos used for posts without a picture">Manage Hero Image Pool</button>
 				</div>
 				<!--- Same shown-once-relevant pattern as the pool button above, just for 'animation'. Sets
 				window.currentEnclosureEntityType='blogOption' right before opening window 79 so
 				heroAnimationEditor.cfm/saveBlogOptionAnimation save the SITE-WIDE default (BlogOption.AnimationEffect/AnimationOptions),
 				not a per-post override - see heroAnimationEditor.cfm's own file-header comment on the two contexts. --->
 				<div id="configureAnimationDefaultsWrapper" style="margin-top: 8px;<cfif noImageFallbackMode neq 'animation'> display: none;</cfif>">
-					<button type="button" class="k-button k-primary" onclick="window.currentEnclosureEntityType='blogOption';createAdminInterfaceWindow(79,<cfoutput>#blogOptionId#</cfoutput>);" ontouchend="window.currentEnclosureEntityType='blogOption';createAdminInterfaceWindow(79,<cfoutput>#blogOptionId#</cfoutput>);">Configure Animation Defaults</button>
+					<button type="button" class="k-button k-primary" onclick="window.currentEnclosureEntityType='blogOption';createAdminInterfaceWindow(79,<cfoutput>#blogOptionId#</cfoutput>);" ontouchend="window.currentEnclosureEntityType='blogOption';createAdminInterfaceWindow(79,<cfoutput>#blogOptionId#</cfoutput>);" title="Set the moving background for posts without a picture">Configure Animation Defaults</button>
 				</div>
 			</td>
 		  </tr>
@@ -1011,9 +1206,9 @@
 				<div class="k-form-hint" style="display: block;">Each post keeps its own colors and shape. Mixed changes the picture of some posts that use one now.</div>
 				<div class="fallbackArtChoices" data-field="fallbackArtMotion" role="radiogroup" aria-label="Motion" style="margin-top: 8px;">
 					<button type="button" class="k-button normalFontWeight" data-value=""><i class="fontAwesomeIcon fas fa-pause"></i>Still</button>
-					<button type="button" class="k-button normalFontWeight" data-value="drift"><i class="fontAwesomeIcon fas fa-wind"></i>Slow drift</button>
-					<button type="button" class="k-button normalFontWeight" data-value="shift"><i class="fontAwesomeIcon fas fa-palette"></i>Color shift</button>
-					<button type="button" class="k-button normalFontWeight" data-value="breathe"><i class="fontAwesomeIcon fas fa-lungs"></i>Breathe</button>
+					<button type="button" class="k-button normalFontWeight" data-value="drift" title="The colors slowly wander"><i class="fontAwesomeIcon fas fa-wind"></i>Slow drift</button>
+					<button type="button" class="k-button normalFontWeight" data-value="shift" title="The colors slowly change"><i class="fontAwesomeIcon fas fa-palette"></i>Color shift</button>
+					<button type="button" class="k-button normalFontWeight" data-value="breathe" title="The picture gently grows and shrinks"><i class="fontAwesomeIcon fas fa-lungs"></i>Breathe</button>
 				</div>
 				<div class="fallbackArtChoices" id="fallbackArtSpeedRow" data-field="fallbackArtSpeed" role="radiogroup" aria-label="Speed" style="margin-top: 6px;<cfif not len(fallbackArtMotion)> display: none;</cfif>">
 					<button type="button" class="k-button normalFontWeight" data-value="slow"><i class="fontAwesomeIcon fas fa-feather"></i>Slow</button>
@@ -1315,7 +1510,7 @@
 		  <tr>
 			<td class="#blockClass#" align="right"></td>
 			<td class="#blockClass#">
-				<button type="button" class="k-button stripeKeyTest" data-mode="#paymentMode#">Test the #lCase(paymentMode)# keys</button> <span class="k-form-hint">Checks the keys and the webhook with Stripe. Nothing is changed.</span>
+				<button type="button" class="k-button stripeKeyTest" data-mode="#paymentMode#" title="Ask Stripe whether the keys and webhook above work">Test the #lCase(paymentMode)# keys</button> <span class="k-form-hint">Checks the keys and the webhook with Stripe. Nothing is changed.</span>
 				<div id="stripe#paymentMode#TestResult"></div>
 			</td>
 		  </tr>
@@ -1335,7 +1530,7 @@
 		  <tr><td colspan="2" class="#blockClass#"><h4 class="adminBlockHeading">Webhook</h4></td></tr>
 		  <tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
 		  <tr>
-			<td colspan="2" class="#blockClass#">Stripe tells the blog when a payment goes through by sending a signed message to the address below; a booking is only confirmed as paid when one arrives. In your Stripe dashboard, search for <b>webhooks</b> and click <b>+ Add destination</b>. Tick the events checkout.session.completed, checkout.session.async_payment_succeeded, checkout.session.expired and charge.refunded (search for each one) and click Continue, choose <b>Webhook endpoint</b>, and paste this address as the Endpoint URL. On the new destination's page, click <b>Reveal</b> under Signing secret and paste the secret (whsec_...) above. Test and live mode each need their own destination.</td>
+			<td colspan="2" class="#blockClass#">Stripe tells the blog when a payment goes through by sending a signed message to the address below; a booking is only confirmed as paid when one arrives. In your Stripe dashboard, search for <b>webhooks</b> and click <b>+ Add destination</b>. Check the events checkout.session.completed, checkout.session.async_payment_succeeded, checkout.session.expired and charge.refunded (search for each one) and click Continue, choose <b>Webhook endpoint</b>, and paste this address as the Endpoint URL. On the new destination's page, click <b>Reveal</b> under Signing secret and paste the secret (whsec_...) above. Test and live mode each need their own destination.</td>
 		  </tr>
 		  <tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
 		  <tr><td colspan="2" class="#blockClass#">Click it to select it for copying.</td></tr>
@@ -1371,6 +1566,8 @@
 		  <tr>
 			<td colspan="2" class="#blockClass#">Let visitors sign in to see their bookings and sign-ups in one place, and have their name, email and phone filled in for them. There are no passwords: a visitor enters their email address and clicks the one-time link the blog emails them. Members never have access to the admin site.</td>
 		  </tr>
+		  <!--- 2026-12-07 (owner): each setting is its own band, alternating with the one before, like the rest of Blog Options. --->
+		  <cfset blockClass = HtmlUtilsObj.getKendoClass(blockClass)>
 		  <tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
 		  <tr>
 			<td colspan="2" class="#blockClass#">When this is on, a "Sign in" link appears in the menu. Sign-in emails use the blog's email settings in <a href="javascript:createAdminInterfaceWindow(39);">Blog Settings</a>.</td>
@@ -1381,11 +1578,16 @@
 		  </tr>
 		  <tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
 		  <tr>
+			<!--- Sign-in Options opens for Administrators only (2026-11-15). --->
+			<td colspan="2" class="#blockClass#">Members can also sign in with their Google, Microsoft or GitHub account.<cfif listFindNoCase(session.roles ?: "", "Administrator")> Set it up in <a href="javascript:createAdminInterfaceWindow(127, 'google');">Sign-in Options</a>.<cfelse> An Administrator can set it up in Sign-in Options.</cfif></td>
+		  </tr>
+		  <tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+		  <tr>
 			<td class="#blockClass#" align="right"><label for="memberAccountsEnabled">Member accounts:</label></td>
 			<td class="#blockClass#"><input type="checkbox" class="k-checkbox" id="memberAccountsEnabled" name="memberAccountsEnabled" value="1"<cfif memberSettings.enabled> checked</cfif>></td>
 		  </tr>
 		  <!--- No blog email address (2026-10-17): sign-in links can't be sent, so member accounts stay hidden from visitors
-		  (Members.cfc isEnabled) - said here, and asked when the box is ticked. --->
+		  (Members.cfc isEnabled) - said here, and asked when the box is checked. --->
 		  <cfif not application.members.canSendEmail()>
 		  <tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
 		  <tr>
@@ -1400,6 +1602,7 @@
 			});
 		  </script>
 		  </cfif>
+		  <cfset blockClass = HtmlUtilsObj.getKendoClass(blockClass)>
 		  <tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
 		  <tr>
 			<td colspan="2" class="#blockClass#">Members can choose "Keep me signed in on this device" when they sign in. This is how long that lasts before they're asked to sign in again.</td>
@@ -1409,6 +1612,18 @@
 			<td class="#blockClass#" align="right"><label for="memberRememberDays">Keep signed in:</label></td>
 			<td class="#blockClass#"><input type="number" id="memberRememberDays" name="memberRememberDays" class="k-textbox" min="1" max="365" value="#memberSettings.rememberDays#" style="width: 90px;"><span class="k-form-hint">days</span></td>
 		  </tr>
+		  <cfset blockClass = HtmlUtilsObj.getKendoClass(blockClass)>
+		  <tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+		  <!--- Liked by (2026-12-07, owner): no name attribute, so it isn't sent to saveBlogOptions; postOptionsResult saves it. --->
+		  <tr>
+			<td colspan="2" class="#blockClass#">When a member likes a comment while signed in, the comment can show their name: "Liked by Ann, Bob and 3 others". Only the names people already show here are used: a member's own name, which they can turn off in My account (a notice by the like button tells them), and yours when you like a comment while signed in to the admin site. Likes from visitors who aren't signed in are counted, never named. Likes on posts never show names.</td>
+		  </tr>
+		  <tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+		  <tr>
+			<td class="#blockClass#" align="right"><label for="commentLikeNames">Liked by:</label></td>
+			<td class="#blockClass#"><input type="checkbox" class="k-checkbox" id="commentLikeNames" value="1" data-saved="#commentLikeNamesOn ? 'true' : 'false'#"<cfif commentLikeNamesOn> checked</cfif>> <label for="commentLikeNames">Show the names of signed-in members who like a comment</label></td>
+		  </tr>
+		  <cfset blockClass = HtmlUtilsObj.getKendoClass(blockClass)>
 		  <tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
 		  <tr>
 			<td class="#blockClass#" align="right">Members:</td>
@@ -1443,6 +1658,8 @@
 			<td class="#blockClass#" align="right"><label for="liveUpdates">Live updates:</label></td>
 			<td class="#blockClass#"><input type="checkbox" class="k-checkbox" id="liveUpdates" name="liveUpdates" value="1"<cfif liveUpdateSettings.on> checked</cfif>> <label for="liveUpdates">Check for new comments while people read</label></td>
 		  </tr>
+		  <!--- 2026-12-07 (owner): each setting is its own band, alternating with the one before, like the rest of Blog Options. --->
+		  <cfset blockClass = HtmlUtilsObj.getKendoClass(blockClass)>
 		  <tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
 		  <tr>
 			<td colspan="2" class="#blockClass#">How often each open page checks. A shorter time shows comments sooner; a longer one means fewer requests to your server when many people are reading. 30 seconds suits most blogs.</td>
@@ -1720,12 +1937,12 @@
 		  </tr>
 		</cfif>
 		  <!--- Ask visitors first (2026-10-31, owner; Privacy.cfc consentNeeded): on by default. The hidden field tells the save that the
-		  box was on the form, so an unticked box (which browsers don't send) switches the banner off. --->
+		  box was on the form, so an unchecked box (which browsers don't send) switches the banner off. --->
 		  <tr>
 			<td colspan="2" class="<cfoutput>#thisContentClass#</cfoutput>" style="padding: 8px 12px;">
 				<input type="hidden" name="analyticsConsentBannerOnForm" value="1">
 				<label><input type="checkbox" class="k-checkbox" name="analyticsConsentBanner" value="1"<cfif application.events.getSetting(0, "analyticsConsentBanner", "1") neq "0"> checked</cfif>> Ask visitors before Google Analytics runs</label>
-				<div class="k-form-hint">A small banner asks each visitor; Google Analytics loads only for those who agree, and a "Privacy choices" link in the footer lets them change their mind. Many countries require this. Untick it only if you have another way of asking.</div>
+				<div class="k-form-hint">A small banner asks each visitor; Google Analytics loads only for those who agree, and a "Privacy choices" link in the footer lets them change their mind. Many countries require this. Uncheck it only if you have another way of asking.</div>
 			</td>
 		  </tr>
 		  <!-- Border -->
@@ -2152,71 +2369,6 @@
 	</div>
 	</li>
 			  
-	<!---//***********************************************************************************************
-						Say hello (2026-11-04, owner)
-	The Site Wizard's two opt-ins, for a blog that is already running: a blog that was updated, not installed, never saw the
-	wizard's last screen. Not part of the form: Send sends at once (ProxyController.cfc sendHelloNow, Setup.cfc sendHello).
-	//************************************************************************************************--->
-	<cfset helloSentOn = application.events.getSetting(0, "helloSentOn", "")>
-	<cfset cfblogsSentOn = application.events.getSetting(0, "cfblogsSentOn", "")>
-	<li>
-		Say Hello and cfblogs.org
-	<div class="k-content">
-	<div style="padding: 15px;">
-		<table align="center" class="k-content adminBlocks" width="100%" cellpadding="2" cellspacing="0">
-		  <cfsilent>
-			<cfset thisContentClass = HtmlUtilsObj.getKendoClass('')>
-			<cfset thisColSpan = "2">
-		  </cfsilent>
-		  <tr height="2px">
-			  <td align="left" valign="top" colspan="<cfoutput>#thisColSpan#</cfoutput>" class="<cfoutput>#thisContentClass#</cfoutput>"></td>
-		  </tr>
-		  <cfsilent><cfset thisContentClass = HtmlUtilsObj.getKendoClass(thisContentClass)></cfsilent>
-		  <tr>
-			<td colspan="2" class="<cfoutput>#thisContentClass#</cfoutput>">
-				<p>Let Galaxie Blog's author know your blog is running, and, if you like, have it added to cfblogs.org, the ColdFusion and Lucee blog aggregator, so your posts reach the CFML community. Nothing is sent until you press Send.</p>
-			</td>
-		  </tr>
-		  <tr height="2px">
-			  <td align="left" valign="top" colspan="<cfoutput>#thisColSpan#</cfoutput>" class="border <cfoutput>#thisContentClass#</cfoutput>"></td>
-		  </tr>
-		  <tr>
-			<td colspan="2" class="<cfoutput>#thisContentClass#</cfoutput>">
-				<p><label><input type="checkbox" class="k-checkbox" id="optionsSayHello"> <b>Say hello</b>: let Galaxie Blog's author know this blog is running.</label><br>
-				<span class="k-form-hint">Sends your site's name and address, the Galaxie version, ColdFusion or Lucee, and the database. It helps decide what to work on next. Nothing else is sent.</span></p>
-				<p><label><input type="checkbox" class="k-checkbox" id="optionsAddToCfblogs"> <b>Add my blog to cfblogs.org</b></label><br>
-				<span class="k-form-hint">Also sends your blog's feed address and the Blog Email Address from <a href="javascript:createAdminInterfaceWindow(39);">Blog Settings</a>, so the author can add it and let you know.</span></p>
-				<p><button type="button" class="k-button" id="optionsSendHello">Send</button></p>
-				<p id="optionsHelloStatus"><cfoutput><cfif len(helloSentOn) and isDate(helloSentOn)>Sent on #dateFormat(helloSentOn, "mmmm d, yyyy")#<cfif len(cfblogsSentOn) and isDate(cfblogsSentOn)>, with the request to be added to cfblogs.org</cfif>.<cfelse>Not sent yet.</cfif></cfoutput></p>
-			</td>
-		  </tr>
-		  <tr height="2px">
-			  <td align="left" valign="top" colspan="<cfoutput>#thisColSpan#</cfoutput>" class="<cfoutput>#thisContentClass#</cfoutput>"></td>
-		  </tr>
-		</table>
-		<script>
-			$("#optionsSendHello").on("click", function () {
-				var button = $(this).prop("disabled", true);
-				$.ajax({
-					type: "post",
-					url: "<cfoutput>#application.baseUrl#</cfoutput>/common/cfc/ProxyController.cfc?method=sendHelloNow",
-					data: { csrfToken: "<cfoutput>#csrfToken#</cfoutput>", sayHello: $("#optionsSayHello").is(":checked"), addToCfblogs: $("#optionsAddToCfblogs").is(":checked") },
-					dataType: "json"
-				}).done(function (result) {
-					if (typeof result === "string") { try { result = JSON.parse(result); } catch (e) { result = { message: result }; } }
-					if (result.success) {
-						$("#optionsHelloStatus").text("Sent on " + result.sentOn + ($("#optionsAddToCfblogs").is(":checked") ? ", with the request to be added to cfblogs.org." : "."));
-					}
-					kendo.ui.ExtAlertDialog.show({ title: "Say hello", message: result.message, icon: result.success ? "k-ext-information" : "k-ext-warning", width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>" });
-				}).fail(function () {
-					kendo.ui.ExtAlertDialog.show({ title: "Say hello", message: "It could not be sent. Please try again later.", icon: "k-ext-error", width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>" });
-				}).always(function () { button.prop("disabled", false); });
-			});
-		</script>
-	</div>
-	</div>
-	</li>
-
 	<!---//***********************************************************************************************
 						Bing Maps
 	//************************************************************************************************--->

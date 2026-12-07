@@ -25,7 +25,7 @@ Before including it, set:
 </cfif>
 <cfsavecontent variable="notesBody"><cfoutput>
 	<h4 class="adminBlockHeading"><cfif notesPlainLabel><label>Notes:</label><cfelse>Notes</cfif></h4>
-	<div class="k-form-hint" style="margin: 0 0 6px 0;">Private: only shown here in the admin, never on your site. Saved as you type.</div>
+	<div class="k-form-hint" style="margin: 0 0 6px 0;">Private: only shown here in the admin, never on your site.</div>
 	<textarea id="#notesDomId#" class="k-textbox" rows="4" style="width: 100%; box-sizing: border-box;<cfif notesItemId lte 0> display: none;</cfif>" maxlength="20000" placeholder="Reminders, sources, why it's set up this way...">#encodeForHtml(notesData.note)#</textarea>
 	<div id="#notesDomId#Status" class="k-form-hint" style="margin-top: 4px;"><cfif notesItemId lte 0>Save this first, then you can add notes.<cfelseif len(notesData.updated)>Last changed #encodeForHtml(notesData.updated)#<cfif len(notesData.updatedBy)> by #encodeForHtml(notesData.updatedBy)#</cfif>.</cfif></div>
 </cfoutput></cfsavecontent>

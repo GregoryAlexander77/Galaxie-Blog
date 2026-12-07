@@ -101,7 +101,7 @@ takes the same options and events. --->
 <link rel="stylesheet" href="#application.baseUrl#/common/libs/kendoCore/styles/kendo.bootstrap-v4.min.css">
 <!--- Font Awesome for the social icons beside the "Where to find you" fields (2026-10-20). --->
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css">
-<script src="#application.baseUrl#/common/libs/kendoCore/js/jquery.min.js"></script>
+<script src="#application.baseUrl#/common/libs/jquery/jquery-3.7.1.min.js"></script>
 <script src="#application.baseUrl#/common/libs/kendoCore/js/kendo.ui.core.min.js"></script>
 <script src="#application.baseUrl#/common/js/galaxieWizard.js"></script>
 <script src="#application.baseUrl#/common/js/galaxieThemeCards.js?v=#dateTimeFormat(getFileInfo(expandPath(application.baseUrl & "/common/js/galaxieThemeCards.js")).lastModified, "yyyymmddHHnnss")#"></script>
@@ -204,12 +204,13 @@ takes the same options and events. --->
 	.block { padding: 10px 14px; }
 	.block.k-alt { background-color: #f4f5f7; }
 	.block + .block { border-top: 1px solid #c8c8c8; }
-	.block > * + * { border-top: 1px solid #c8c8c8; padding-top: 10px; margin-top: 10px; }
 	.block > * { margin-top: 0; margin-bottom: 0; }
+	.block > * + * { border-top: 1px solid #c8c8c8; padding-top: 10px; margin-top: 10px; }
 	.block .wayPanel > * + * { border-top: 1px solid #c8c8c8; padding-top: 10px; margin-top: 10px; }
 	.block .wayPanel > .fieldRow { margin-bottom: 0; }
 	.block > .fieldRow, .block .wayPanel > .fieldRow { margin-bottom: 0; }
 	.block h4 { margin: 2px 0; font-size: 15px; }
+	.block p:not([class]) { font-size: 14px; line-height: 1.45; }
 	.block .summary li:last-child { border-bottom: 0; }
 	@media (max-width: 900px) {
 		.shell { flex-direction: column; height: auto; }
@@ -297,7 +298,7 @@ takes the same options and events. --->
 		<!--- The footer logo (2026-10-21, owner): usually a bigger, fuller picture than the small one in the header. --->
 		<div class="block k-content">
 			<h4>Footer logo</h4>
-			<p class="hint" style="margin-top:0">At the bottom of every page, above your footer links.</p>
+			<p class="hint">At the bottom of every page, above your footer links.</p>
 			<div class="choiceList" id="footerLogoChoices">
 				<label class="choice"><input type="radio" name="footerLogoMode" value="same"><div><strong>Same as the header logo</strong><span>Your header logo, centered in the footer.</span></div></label>
 				<label class="choice"><input type="radio" name="footerLogoMode" value="upload"><div><strong>Upload a footer logo</strong><span>A fuller version: a stacked logo, a badge, or your logo with a tagline.</span></div></label>
@@ -350,12 +351,12 @@ takes the same options and events. --->
 		</div>
 		<div class="block k-content">
 			<h4>Post heroes</h4>
-			<p class="hint" style="margin-top:0">How the hero at the top of each post (its picture, video or scene) shows on the post's own page. Click one to see it on the right.</p>
+			<p class="hint">How the hero at the top of each post (its picture, video or scene) shows on the post's own page. Click one to see it on the right.</p>
 			<div class="heroCards" id="heroCards"></div>
 		</div>
 		<div class="block k-alt">
 			<h4>Footer</h4>
-			<p class="hint" style="margin-top:0" id="footerHint">Your logo and the version line, as on every Galaxie blog. It never shows your email address. It is made when you press Next; change it any time in Themes, Content.</p>
+			<p class="hint" id="footerHint">Your logo and the version line, as on every Galaxie blog. It never shows your email address. It is made when you press Next; change it any time in Themes, Content.</p>
 			<div class="choiceList" id="footerChoices">
 				<label class="choice"><input type="radio" name="footerStyle" value="simple"><div><strong>Simple</strong><span>Your logo and the version line.</span></div></label>
 				<label class="choice"><input type="radio" name="footerStyle" value="blurb"><div><strong>With a short about blurb</strong><span>The first lines of what you wrote about yourself, above the version line.</span></div></label>
@@ -368,15 +369,15 @@ takes the same options and events. --->
 	<div id="stepStarter">
 		<div class="block k-content"><p class="lead">A getting-started post for your home page, so the site doesn't look empty. Visitors see a short welcome; signed in, you also see what's left to set up and what Galaxie can do. It steps aside by itself when you release your first post. Nothing is made until you press Next.</p></div>
 		<div class="block k-alt">
-			<p class="hint" id="starterUpgradedNote" style="display:none;margin-top:0">Your blog already has its posts and pages, so nothing is ticked. Tick anything you would like to add.</p>
+			<p class="hint" id="starterUpgradedNote" style="display:none">Your blog already has its posts and pages, so nothing is checked. Check anything you would like to add.</p>
 			<div class="choiceList">
 				<label class="choice"><input type="checkbox" id="starterWelcome" checked><div><strong>A getting-started post</strong><span>Your home page until your first post is out. The next step uses it to show the post picture styles.</span></div></label>
-				<!--- The About page and contact form are off in 5.0 (owner, 2026-10-27: to revisit in the next version): unticked and hidden, so
+				<!--- The About page and contact form are off in 5.0 (owner, 2026-10-27: to revisit in the next version): unchecked and hidden, so
 				nothing is made and the Home page screen leaves out the About layouts (aboutAvailable). --->
 				<label class="choice" hidden><input type="checkbox" id="starterAbout"><div><strong>An About page</strong><span>Made from what you wrote about yourself. Needed for an About home page.</span></div></label>
 				<label class="choice" hidden><input type="checkbox" id="starterContact"><div><strong>A contact form</strong><span>At the end of your About page, so visitors can reach you. Their messages come to your email. Change its questions any time in Forms.</span></div></label>
 			</div>
-			<p class="hint">To change them later: in the administration, open <b>Posts and Pages</b>, then <b>Posts</b>, and click the title in the list to open it in the editor. The last step also links straight to them.</p>
+			<p class="hint">To change them later: in the administration, open <b>Posts, Pages and Comments</b>, then <b>Posts</b>, and click the title in the list to open it in the editor. The last step also links straight to them.</p>
 		</div>
 	</div>
 	<div id="stepDone">
@@ -384,7 +385,7 @@ takes the same options and events. --->
 		<div class="block k-alt"><ul class="summary" id="doneSummary"></ul></div>
 		<div class="block k-content"><p>Nothing here is final. Come back to the Site Wizard any time from the administration page (Settings, then Site Wizard) and change any step, or change each part in its own place: your theme and logo in Look and Layout, your photo and words in User Profile.</p>
 			<p class="hint">Press Done to finish and open your site.</p></div>
-		<!--- Say hello (2026-10-31, owner): two opt-ins, both off until ticked (Setup.cfc sendHello). --->
+		<!--- Say hello (2026-10-31, owner): two opt-ins, both off until checked (Setup.cfc sendHello). --->
 		<div class="block k-alt">
 			<p><label><input type="checkbox" class="k-checkbox" id="doneSayHello"> <b>Say hello</b>: let Galaxie Blog's author know a new blog is running.</label><br>
 			<span class="hint">Sends your site's name and address, the Galaxie version, and ColdFusion or Lucee. It helps decide what to work on next. Nothing else is sent.</span></p>
@@ -534,7 +535,7 @@ $(function () {
 		var bar = $("#previewSwitch").empty();
 		if (views.length > 1) {
 			views.forEach(function (v) {
-				bar.append($('<button type="button"></button>').attr("aria-pressed", v[0] === pick ? "true" : "false").text(v[1]).on("click", function () {
+				bar.append($('<button type="button"></button>').attr("aria-pressed", v[0] === pick ? "true" : "false").attr("title", "Show this in the live preview").text(v[1]).on("click", function () {
 					previewView = v[0]; bar.children().attr("aria-pressed", "false"); $(this).attr("aria-pressed", "true"); loadPreview();
 				}));
 			});
@@ -900,7 +901,7 @@ $(function () {
 
 	// ---------- screen 6: home page, post pictures, footer (after Starter content since 2026-10-20) ----------
 	function homeLayout() { return $("input[name=homeLayout]:checked").val() || (saved.upgradedBlog ? "keep" : "posts"); }
-	// The About layouts need an About page: one already made, or one ticked on Starter content.
+	// The About layouts need an About page: one already made, or one checked on Starter content.
 	function aboutAvailable() { return !!saved.aboutUrl || $("#starterAbout").is(":checked"); }
 	function syncHomeChoices() {
 		var ok = aboutAvailable();
@@ -913,12 +914,12 @@ $(function () {
 	$("#homeChoices").on("change", "input", function () { dirty.home = true; previewView = "home"; previewForStep(5); });
 	$("#homeChoices").on("click", ".needsAbout", function (e) { e.preventDefault(); wizard.select(4); });
 	state.heroStyle = saved.heroStyle || "classic";
-	[["classic", "Classic (inside the post)", '<i style="left:12%;top:30%;width:76%;height:38%"></i><u style="left:12%;top:12%;width:50%"></u><u class="soft" style="left:12%;top:78%;width:70%"></u>'],
-	 ["held", "Tall, held", '<i style="left:0;top:0;width:100%;height:100%"></i><u class="light" style="left:28%;top:46%;width:44%"></u>'],
-	 ["band", "Tall band (scrolls away)", '<i style="left:0;top:0;width:100%;height:64%"></i><u class="light" style="left:8%;top:48%;width:40%"></u><u class="soft" style="left:8%;top:80%;width:70%"></u>'],
-	 ["magazine", "Magazine (large heading, low left)", '<i style="left:0;top:0;width:100%;height:100%"></i><u class="light" style="left:8%;top:60%;width:55%;height:7px"></u><u class="light" style="left:8%;top:76%;width:40%;height:7px"></u>']
+	[["classic", "Classic (inside the post)", '<i style="left:12%;top:30%;width:76%;height:38%"></i><u style="left:12%;top:12%;width:50%"></u><u class="soft" style="left:12%;top:78%;width:70%"></u>', "The picture sits inside the post, under the title"],
+	 ["held", "Tall, held", '<i style="left:0;top:0;width:100%;height:100%"></i><u class="light" style="left:28%;top:46%;width:44%"></u>', "A tall picture that stays put as the post slides over it"],
+	 ["band", "Tall band (scrolls away)", '<i style="left:0;top:0;width:100%;height:64%"></i><u class="light" style="left:8%;top:48%;width:40%"></u><u class="soft" style="left:8%;top:80%;width:70%"></u>', "A tall picture across the top, with the title on it"],
+	 ["magazine", "Magazine (large heading, low left)", '<i style="left:0;top:0;width:100%;height:100%"></i><u class="light" style="left:8%;top:60%;width:55%;height:7px"></u><u class="light" style="left:8%;top:76%;width:40%;height:7px"></u>', "Tall, like a magazine cover, with a large heading"]
 	].forEach(function (h) {
-		var card = $('<button type="button" class="heroCard"></button>').attr("aria-pressed", h[0] === state.heroStyle ? "true" : "false")
+		var card = $('<button type="button" class="heroCard"></button>').attr("aria-pressed", h[0] === state.heroStyle ? "true" : "false").attr("title", h[3])
 			.append('<span class="art">' + h[2] + '</span>', $('<span class="lbl"></span>').text(h[1]));
 		card.on("click", function () {
 			state.heroStyle = h[0]; dirty.home = true;
@@ -937,7 +938,7 @@ $(function () {
 	if (stepsDone().indexOf("home") < 0) { dirty.home = true; }
 	if (stepsDone().indexOf("starter") < 0) {
 		dirty.starter = true;
-		// ...and its posts and pages: nothing ticked to start with.
+		// ...and its posts and pages: nothing checked to start with.
 		if (saved.upgradedBlog) { $("#stepStarter input[type=checkbox]").prop("checked", false); $("#starterUpgradedNote").show(); }
 	}
 	$("#stepStarter").on("change", "input", function () {

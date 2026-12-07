@@ -54,25 +54,13 @@
 			var previewImage = null;
 
 			var currentMediaUrl = $("#currentMediaUrl").val();
-			<!--- A .webp current enclosure only ever gets here via the Swap-in-WebP tool (pre-CF2025/Lucee-without-
-			webp servers only - see application.imageEngineSupportsWebP). Re-encoding it as a JPEG estimate would be
-			the wrong question entirely: there's no JPEG-quality decision left to make on an already-converted file,
-			and running it through canvas.toBlob would silently misreport its real size. Report the actual saved
-			file's real size directly instead (a HEAD request's Content-Length - no need to even download the image
-			bytes), independent of the quality slider, which doesn't apply here at all. --->
-			<!--- Same dynamic engine/version naming as the webp-swap section's own message further down (app-scope
-			vars, safe to read anywhere regardless of this early script block's own position - unlike mediaType/
-			mediaUrl, these aren't set partway through this template's own execution). --->
-			var webpEngineDescriptionJs = "<cfoutput>#(application.serverProduct eq "Lucee") ? "This version of Lucee" : "ColdFusion " & application.cfVersion#</cfoutput>";
+			<!--- A WebP picture is already small (galaxiePictures.js makes them at upload), so its real size is shown instead of an estimate. --->
 			if (currentMediaUrl && /\.webp(\?|$)/i.test(currentMediaUrl)) {
 				fetch(currentMediaUrl, { method: "HEAD" }).then(function(resp) {
 					var len = resp.headers.get("Content-Length");
 					var sizeText = len ? (Math.round(parseInt(len, 10) / 1024)).toLocaleString() + " KB" : "an unknown size (couldn't be read)";
 					$("#imageQualityPreviewResult").text(
-						"Your current image is already WebP - " + sizeText + ". The quality slider above does not apply to it - " +
-						webpEngineDescriptionJs + " can't create WebP images, so that quality was already decided outside this tool " +
-						"when the file was converted. To get a smaller WebP file, resize or re-compress it in your own image editor " +
-						"first, then use \"Swap in WebP Version\" again to replace it."
+						"Your current picture is already a small WebP file, " + sizeText + ". To change its quality, upload the picture again."
 					);
 				}).catch(function() {
 					$("#imageQualityPreviewResult").text("Could not read the current WebP file's size.");
@@ -115,44 +103,6 @@
 				}
 			}
 
-			<!--- Swap-in-WebP: uploads an already-converted file and repoints this post's enclosure at it directly -
-			no cfimage involved at all, since this server can't read or write WebP through it either way. --->
-			$("#webpSwapButton").on("click", function() {
-				$("#webpSwapFile").trigger("click");
-			});
-
-			$("#webpSwapFile").on("change", function(e) {
-				try {
-					var file = e.target.files && e.target.files[0];
-					if (!file) { return; }
-
-					$("#webpSwapResult").text("Uploading...");
-
-					var formData = new FormData();
-					formData.append("file", file);
-
-					$.ajax({
-						url: '<cfoutput>#application.baseUrl#</cfoutput>/common/cfc/ProxyController.cfc?method=replaceEnclosureWithWebp&postId=<cfoutput>#URL.optArgs#</cfoutput>&csrfToken=<cfoutput>#csrfToken#</cfoutput>',
-						type: 'POST',
-						data: formData,
-						processData: false,
-						contentType: false,
-						dataType: 'json',
-						success: function(resp) {
-							if (resp && resp.success) {
-								$("#webpSwapResult").text("Swapped in - close and reopen this window to see it.");
-							} else {
-								$("#webpSwapResult").text((resp && resp.errorMessage) ? resp.errorMessage : "Swap failed.");
-							}
-						},
-						error: function() {
-							$("#webpSwapResult").text("Swap failed.");
-						}
-					});
-				} catch (err) {
-					$("#webpSwapResult").text("Error: " + err.message);
-				}
-			});
 		});
 	</script>
 	
@@ -349,7 +299,7 @@
 		var enclosureUppy = Uppy.Core({
 			restrictions: {
 				maxNumberOfFiles: 1,
-				allowedFileTypes: <cfif application.imageEngineSupportsWebP>['image/*']<cfelse>['.jpg', '.jpeg', '.png', '.gif', '.bmp']</cfif><!--- No WebP where this server can't read it (2026-10-16) --->
+				allowedFileTypes: <cfif application.imageEngineSupportsWebP>['image/*']<cfelse>['.jpg', '.jpeg', '.png', '.gif', '.bmp', '.webp']</cfif><!--- The browser makes a WebP a JPG first where this server can't read it (galaxiePictures.js) --->
 			}
 		})
 
@@ -379,7 +329,7 @@
 			galaxieBlogErrors.log: "Function uploadImage does not support type as an argument") - metaFields (the
 			v1 option name; v3+ renamed this to allowedMetaFields) whitelists only the one meta field this upload
 			actually adds. --->
-			metaFields: ['quality'],
+			metaFields: ['quality', 'webpCopy', 'cardCopy', 'makeWebp'],
 			endpoint: '<cfoutput>#imageHandlerUrl#</cfoutput>'
 		});
 
@@ -394,6 +344,11 @@
 		});
 
 		var enclosureUppyResponse = null;
+		<!--- Smaller pictures (2026-12-03): made in the browser, just before the upload. --->
+		galaxiePictures.useWith(enclosureUppy, '<cfoutput>#imageHandlerUrl#</cfoutput>', function () {
+			var slider = $("#imageQualitySlider").data("kendoSlider");
+			return slider ? slider.value() : 0;
+		});
 
 		enclosureUppy.on('upload-success', function(file, response) {
 			if (response.body.errorMessage) {
@@ -730,16 +685,16 @@
 	  </tr>
 	  <tr valign="middle">
 		<td align="left" class="pcMediaButtons <cfoutput>#thisContentClass#</cfoutput>" colspan="2" style="padding: 0px 12px 12px;">
-			<button type="button" class="k-button normalFontWeight" onclick="javascript:createAdminInterfaceWindow(3,<cfoutput>#URL.optArgs#</cfoutput>,'carousel');"><i class="fontAwesomeIcon fas fa-images"></i> Carousel</button>
-			<button type="button" class="k-button normalFontWeight" onclick="javascript:createAdminInterfaceWindow(19,<cfoutput>#URL.optArgs#,'#selectorId#','#enclosureMapId#'</cfoutput>);"><i class="fontAwesomeIcon fas fa-map-location-dot"></i> Map</button>
-			<button type="button" class="k-button normalFontWeight" onclick="javascript:createAdminInterfaceWindow(20,<cfoutput>#URL.optArgs#,'#selectorId#'</cfoutput>);"><i class="fontAwesomeIcon fas fa-route"></i> Map Routing</button>
+			<button type="button" class="k-button normalFontWeight" onclick="javascript:createAdminInterfaceWindow(3,<cfoutput>#URL.optArgs#</cfoutput>,'carousel');" title="Pictures that change one after another"><i class="fontAwesomeIcon fas fa-images"></i> Carousel</button>
+			<button type="button" class="k-button normalFontWeight" onclick="javascript:createAdminInterfaceWindow(19,<cfoutput>#URL.optArgs#,'#selectorId#','#enclosureMapId#'</cfoutput>);" title="A map of a place"><i class="fontAwesomeIcon fas fa-map-location-dot"></i> Map</button>
+			<button type="button" class="k-button normalFontWeight" onclick="javascript:createAdminInterfaceWindow(20,<cfoutput>#URL.optArgs#,'#selectorId#'</cfoutput>);" title="A map with a route between places"><i class="fontAwesomeIcon fas fa-route"></i> Map Routing</button>
 			<!--- window.currentEnclosureEntityType (set 'pageCollection' above) flows into window 14's own content
 			URL automatically via createAdminInterfaceWindow()'s entityType param - see uppyVideoUpload.cfm. --->
-			<button type="button" class="k-button normalFontWeight" onclick="javascript:createAdminInterfaceWindow(14,<cfoutput>#URL.optArgs#</cfoutput>);"><i class="fontAwesomeIcon fas fa-video"></i> Video</button>
+			<button type="button" class="k-button normalFontWeight" onclick="javascript:createAdminInterfaceWindow(14,<cfoutput>#URL.optArgs#</cfoutput>);" title="Upload a video for the top of the collection"><i class="fontAwesomeIcon fas fa-video"></i> Video</button>
 			<!--- window.currentEnclosureEntityType (set 'pageCollection' above) flows into window 77's own content
 			URL automatically, same as window 14 above - see gradientEditor.cfm. --->
-			<button type="button" class="k-button normalFontWeight" onclick="javascript:createAdminInterfaceWindow(77,<cfoutput>#URL.optArgs#</cfoutput>);"><i class="fontAwesomeIcon fas fa-swatchbook"></i> Gradient</button>
-			<button type="button" class="k-button normalFontWeight" onclick="javascript:galaxieConfirm('Remove the picture?', 'It comes off the hero of this collection.', function () { removeMediaEnclosure(); $('#enclosurePreview').html('<img src=&quot;<cfoutput>#application.baseUrl#</cfoutput>/images/icons/noMedia.png&quot; alt=&quot;&quot;>'); });"><i class="fontAwesomeIcon fas fa-trash-can"></i> Remove</button>
+			<button type="button" class="k-button normalFontWeight" onclick="javascript:createAdminInterfaceWindow(77,<cfoutput>#URL.optArgs#</cfoutput>);" title="Colors that blend into each other instead of a picture"><i class="fontAwesomeIcon fas fa-swatchbook"></i> Gradient</button>
+			<button type="button" class="k-button normalFontWeight" onclick="javascript:galaxieConfirm('Remove the picture?', 'It comes off the hero of this collection.', function () { removeMediaEnclosure(); $('#enclosurePreview').html('<img src=&quot;<cfoutput>#application.baseUrl#</cfoutput>/images/icons/noMedia.png&quot; alt=&quot;&quot;>'); });" title="Take the picture off the top of the collection"><i class="fontAwesomeIcon fas fa-trash-can"></i> Remove</button>
 		</td>
 	  </tr>
 	  <cfelse>
@@ -912,55 +867,6 @@
 	  </tr>
 	  </cfif>
 	  </cfif><!---<cfif isPageCollectionEnclosure>--->
-	  <!--- This server can't read or write WebP through cfimage at all (older ColdFusion), so there's no way to
-	  generate one automatically the way createSocialMediaImages() does elsewhere. If the admin has already converted
-	  this image to WebP some other way (Photoshop, an online converter, etc.), this lets them swap it in as the main
-	  displayed image without hand-editing the database - the existing thumbnail and social sharing images are left
-	  completely alone, since cfimage can't touch the new file to regenerate them from it anyway. Only shown for an
-	  actual image enclosure, and only on a server where this is actually needed - a server that can already write
-	  WebP itself has no use for this, the normal upload already produces one alongside the original. --->
-	  <cfif not application.imageEngineSupportsWebP and mediaType eq 'Image' and len(mediaUrl)>
-		  <!--- Named engine/version rather than a generic "this server", since knowing exactly why matters more
-		  here than in most messages in this window - an admin reading this may not know their own CF version, and
-		  "this server can't" reads like a mystery limitation rather than a known, named one. Dynamic rather than a
-		  hardcoded "ColdFusion 2023" string so this keeps describing whatever engine actually rendered this - Lucee
-		  practically never reaches this branch (every Lucee version this codebase runs on already supports WebP),
-		  but the wording stays correct if that ever changes. --->
-		  <cfset webpEngineDescription = (application.serverProduct eq "Lucee") ? "This version of Lucee" : "ColdFusion " & application.cfVersion>
-		  <!-- Border -->
-		  <tr height="2px">
-			  <td align="left" valign="top" colspan="<cfoutput>#thisColSpan#</cfoutput>" class="<cfoutput>#thisContentClass#</cfoutput>"></td>
-		  </tr>
-		  <cfsilent>
-		  <cfset thisContentClass = HtmlUtilsObj.getKendoClass(thisContentClass)>
-		  </cfsilent>
-		  <tr height="2px">
-			  <td align="left" valign="top" colspan="2" class="border <cfoutput>#thisContentClass#</cfoutput>"></td>
-		  </tr>
-		  <tr valign="middle">
-			<td align="left" class="<cfoutput>#thisContentClass#</cfoutput>" colspan="2" style="padding: 8px 12px 0px;">
-				<cfoutput>#webpEngineDescription#</cfoutput> can't create WebP images automatically, so this image's thumbnail and the social sharing crops made from it can't be regenerated as WebP either - only the main displayed image can be swapped, and only by hand. If you've already converted this image to WebP yourself (Photoshop, an online converter, etc.), upload it here to swap it in as the main displayed image; the thumbnail and social sharing images stay exactly as they already are.
-			</td>
-		  </tr>
-		  <!--- Divider between the explanation and the actual upload control, so they read as two distinct steps
-		  rather than one run-on block. --->
-		  <tr height="2px">
-			  <td align="left" valign="top" colspan="<cfoutput>#thisColSpan#</cfoutput>" class="<cfoutput>#thisContentClass#</cfoutput>"></td>
-		  </tr>
-		  <cfsilent>
-		  <cfset thisContentClass = HtmlUtilsObj.getKendoClass(thisContentClass)>
-		  </cfsilent>
-		  <tr height="2px">
-			  <td align="left" valign="top" colspan="2" class="border <cfoutput>#thisContentClass#</cfoutput>"></td>
-		  </tr>
-		  <tr valign="middle">
-			<td align="left" class="<cfoutput>#thisContentClass#</cfoutput>" colspan="2" style="padding: 6px 12px 12px;">
-				<input type="file" id="webpSwapFile" accept="image/webp" style="display: none;">
-				<button type="button" id="webpSwapButton" class="k-button normalFontWeight">Swap in WebP Version</button>
-				<span id="webpSwapResult" style="margin-left: 10px;"></span>
-			</td>
-		  </tr>
-	  </cfif>
 	  <!-- Border -->
 	  <tr height="2px">
 	    	<td align="left" valign="top" colspan="<cfoutput>#thisColSpan#</cfoutput>" class="<cfoutput>#thisContentClass#</cfoutput>"></td>

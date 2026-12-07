@@ -11,7 +11,7 @@
 	<cfset invitedUserMatch = ormExecuteQuery("SELECT u.UserId FROM Users u WHERE u.UserName = :userName AND u.Password = :inviteKey AND u.Active = :active", { userName = trim(URL.optArgs), inviteKey = trim(URL.otherArgs1), active = true })>
 	<cfset adminWindowAllowed = arrayLen(invitedUserMatch) gt 0>
 </cfif>
-<cfif adminWindowAllowed and listFind("38,39", URL.adminInterfaceId) and not (structKeyExists(session, "capabilityList") and listFindNoCase(session.capabilityList, "EditServerSetting"))>
+<cfif adminWindowAllowed and listFind("38,39,40", URL.adminInterfaceId) and not (structKeyExists(session, "capabilityList") and listFindNoCase(session.capabilityList, "EditServerSetting"))>
 	<cfset adminWindowAllowed = false>
 </cfif>
 <cfif not adminWindowAllowed>
@@ -603,8 +603,13 @@ TinyMce styles
 		Blog CFC Import
 //**************************************************************************************************--->
 			
+<!--- 41 Import and Export (2026-11-17, owner): backups and Galaxie Blog packages (BlogPackage.cfc). --->
 <cfcase value=41>
-	<cfinclude template="../../admin/adminInterface/blogCfcImport.cfm">  
+	<cfinclude template="../../admin/adminInterface/importExport.cfm">
+</cfcase>
+<!--- 129 The older BlogCFC import (WDDX files), until the BlogCFC import is in the Import and Export window. --->
+<cfcase value=129>
+	<cfinclude template="../../admin/adminInterface/blogCfcImport.cfm">
 </cfcase>
 			  
 <!--- //************************************************************************************************
@@ -1241,6 +1246,22 @@ window (enclosureImageEditor.cfm galaxieOpenMovingHero). --->
 <cfcase value=119>
 	<cfinclude template="../../admin/adminInterface/movingHeroWizard.cfm">
 </cfcase>
+<!--- 131 Deleted posts and pages (11-18, owner): deleted in the last 30 days, with Bring back. --->
+<!--- 132 Member Groups (2026-11-19, owner, members-only step 3): the groups a post or page can be limited to, and who is in them. --->
+<cfcase value=132>
+	<cfinclude template="../../admin/adminInterface/memberGroups.cfm">
+</cfcase>
+<cfcase value=131>
+	<cfinclude template="../../admin/adminInterface/deletedPosts.cfm">
+</cfcase>
+<!--- 130 Revision history (11-18, owner): the copies kept each time a post or page was saved. optArgs = postId. --->
+<cfcase value=130>
+	<cfinclude template="../../admin/adminInterface/postRevisions.cfm">
+</cfcase>
+<!--- 127 Sign-in Options (11-13, owner): Windows sign-in, its directory, and which groups give which roles. Administrators only. --->
+<cfcase value=127>
+	<cfinclude template="../../admin/adminInterface/signInOptions.cfm">
+</cfcase>
 <!--- 126 Reply to a comment (11-07, owner): from the Comments grid's Reply button and the comment's detail window. optArgs = commentId. --->
 <cfcase value=126>
 	<cfinclude template="../../admin/adminInterface/commentReply.cfm">
@@ -1270,6 +1291,14 @@ window (enclosureImageEditor.cfm galaxieOpenMovingHero). --->
 	<cfinclude template="../../admin/adminInterface/postHeroStyle.cfm">
 </cfcase>
 
+<!--- 128 Notification Log (2026-11-16, owner: useful when debugging): every notification sent in the last 90 days (NotificationLog.cfc). Read-only. --->
+<cfcase value=128>
+	<cfif application.kendoCommercial>
+		<cfinclude template="../grids/kendo/notificationLog.cfm">
+	<cfelse>
+		<cfinclude template="../grids/jsGrid/notificationLog.cfm">
+	</cfif>
+</cfcase>
 <!--- 118 Email Log (2026-10-31, owner): what the blog sent in the last 90 days (EmailLog.cfc). Read-only. --->
 <cfcase value=118>
 	<cfif application.kendoCommercial>

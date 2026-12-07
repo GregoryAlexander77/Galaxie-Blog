@@ -52,7 +52,7 @@ person:user:5 / person:guest:3 in OrganizerUrl ("guest" is only the internal nam
 <cfset arrayPrepend(eventZones, "UTC")>
 
 <script>
-	<!--- Set up forms (owner, 10-16): the blog's own sign-up form, made the first time - chosen for this event, then opened so it can be changed. --->
+	<!--- Use the sign-up form (was "Set up forms", owner 10-16; renamed 11-20): the blog's own sign-up form, made the first time - chosen for this event, then opened so it can be changed. --->
 	function eventUseSignupForm() {
 		jQuery.ajax({
 			type: "post",
@@ -196,7 +196,9 @@ person:user:5 / person:guest:3 in OrganizerUrl ("guest" is only the internal nam
 				rsvpClosesDate: dateText("#eventRsvpClosesDate"),
 				rsvpClosesTime: timeText("#eventRsvpClosesTime"),
 				price: $.trim($("#eventPrice").val() || ""),
-				refundHours: $.trim($("#eventRefundHours").val() || "")
+				refundHours: $.trim($("#eventRefundHours").val() || ""),
+				memberGroupId: $("#eventMemberGroup").val() || 0,
+				memberGroupUntil: $("#eventMemberGroupUntil").val() || "always"
 			};
 			$.when(kendo.ui.ExtWaitDialog.show({ title: "Please wait...", message: "Saving the event.", icon: "k-ext-information", width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>" }));
 			jQuery.ajax({
@@ -229,7 +231,7 @@ person:user:5 / person:guest:3 in OrganizerUrl ("guest" is only the internal nam
 							});
 						});
 					} else if (response && response.success) {
-						$.when(kendo.ui.ExtAlertDialog.show({ title: "Saved", message: "The event was saved. It shows on the post now.", icon: "k-ext-information" })).done(function() {
+						galaxieSaved("The event was saved. It shows on the post now.", function() {
 							try { $("#eventDetailWindow").data("kendoWindow").close(); } catch (error) {}
 						});
 					} else {
@@ -336,7 +338,7 @@ person:user:5 / person:guest:3 in OrganizerUrl ("guest" is only the internal nam
 			</span>
 			<cfif not eventShownLocations><span id="eventNoLocations">No locations yet.</span></cfif>
 			<!--- With no locations yet, the button opens a new location straight away (owner, 10-16); a location saved there joins the list, checked. --->
-			<button type="button" class="k-button" onclick="createAdminInterfaceWindow(#arrayLen(eventLocations) ? 88 : '89, 0'#);" style="margin-top: 6px;">Set up locations</button>
+			<button type="button" class="k-button" onclick="createAdminInterfaceWindow(#arrayLen(eventLocations) ? 88 : '89, 0'#);" title="Add or change the places where you meet" style="margin-top: 6px;">Set up locations</button>
 		</td>
 	</tr>
 
@@ -403,7 +405,7 @@ person:user:5 / person:guest:3 in OrganizerUrl ("guest" is only the internal nam
 			</select>
 			<!--- The blog's own sign-up form (owner, 10-16): made the first time (Events.cfc getSignupFormId), chosen here, and opened so
 			it can be changed. Forms lists every form. --->
-			<button type="button" class="k-button" onclick="eventUseSignupForm();">Set up forms</button>
+			<button type="button" class="k-button" onclick="eventUseSignupForm();" title="Pick the blog's sign-up form for this event and open it to change">Use the sign-up form</button>
 			<a href="javascript:createAdminInterfaceWindow(83);">All forms</a>
 		</td>
 	</tr>
@@ -432,6 +434,25 @@ person:user:5 / person:guest:3 in OrganizerUrl ("guest" is only the internal nam
 		<td class="#blockClass#"><input type="text" id="eventPrice" class="k-textbox" inputmode="decimal" maxlength="10" value="#theEvent.price gt 0 ? numberFormat(theEvent.price, '0.00') : ''#" style="width: 120px;"<cfif not eventPaymentsReady and theEvent.price lte 0> disabled</cfif>><span class="k-form-hint">per person, in #encodeForHtml(application.payments.getCurrency())#</span></td>
 	</tr>
 	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+	<!--- Member group (2026-11-19, members-only step 7): who signs up goes into this group (MemberGroups.cfc syncBookingGroups). --->
+	<cfset eventGroupAccess = structKeyExists(application, "memberGroups") ? application.memberGroups.parseGroupAccess(application.events.getSetting(eventPostId, "memberGroupAccess")) : { groupId: 0, until: "always" }>
+	<cfset eventGroups = structKeyExists(application, "memberGroups") ? application.memberGroups.getGroups() : []>
+	<tr>
+		<td class="#blockClass#" align="right"><label for="eventMemberGroup">Member group:</label></td>
+		<td class="#blockClass#">
+			<select id="eventMemberGroup" style="width: 260px;">
+				<option value="0">None</option>
+				<cfloop array="#eventGroups#" index="eventGroup"><option value="#eventGroup.groupId#"<cfif eventGroup.groupId eq eventGroupAccess.groupId> selected</cfif>>#encodeForHtml(eventGroup.name)#</option></cfloop>
+			</select>
+			<select id="eventMemberGroupUntil" style="width: 220px;">
+				<option value="always"<cfif eventGroupAccess.until eq "always"> selected</cfif>>No end</option>
+				<option value="end"<cfif eventGroupAccess.until eq "end"> selected</cfif>>Until the event ends</option>
+				<cfloop list="7,30,90,365" index="eventDays"><option value="days:#eventDays#"<cfif eventGroupAccess.until eq "days:" & eventDays> selected</cfif>>#eventDays# days after it ends</option></cfloop>
+			</select>
+			<div class="k-form-hint" style="display: block;">Pages and posts limited to the group open for them while it lasts. Someone without an account gets it the first time they sign in: the confirmation email invites them. <a href="javascript:createAdminInterfaceWindow(132);">Member Groups</a></div>
+		</td>
+	</tr>
+	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
 	<tr>
 		<td class="#blockClass#" align="right"><label for="eventRefundHours">Refunds:</label></td>
 		<td class="#blockClass#"><input type="text" id="eventRefundHours" class="k-textbox" inputmode="numeric" maxlength="4" value="#theEvent.refundHours#" style="width: 120px;"><span class="k-form-hint">hours before the start a cancelled place is still refunded; 0 for no refunds</span></td>
@@ -453,7 +474,7 @@ person:user:5 / person:guest:3 in OrganizerUrl ("guest" is only the internal nam
 	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
 	<tr>
 		<td class="#blockClass#"></td>
-		<td class="#blockClass#"><button type="button" class="k-button k-primary" id="eventSubmit">Save event</button><cfif not isNewEvent> <button type="button" class="k-button" id="eventDelete">Remove event</button></cfif></td>
+		<td class="#blockClass#"><button type="button" class="k-button k-primary" id="eventSubmit">Save event</button><cfif not isNewEvent> <button type="button" class="k-button" id="eventDelete" title="Take the event details off; the post stays">Remove event</button></cfif></td>
 	</tr>
 	<!--- Notes (2026-10-22): a private note on this, at the bottom of the window. --->
 	<cfset notesKind = "event"><cfset notesItemId = (isNewEvent ? 0 : eventPostId)><cfinclude template="adminNotes.cfm">
@@ -465,5 +486,5 @@ person:user:5 / person:guest:3 in OrganizerUrl ("guest" is only the internal nam
 	# var value = galaxieTypedText(instance); #
 	<div># if (value.length) { #Form not found. Do you want to build '#: value #'?# } else { #There are no forms yet.# } #</div>
 	<br />
-	<button type="button" class="k-button" onclick="galaxieAddRequest('eventRsvpForm'); createAdminInterfaceWindow(84, 0, #= kendo.htmlEncode(JSON.stringify(encodeURIComponent(value))) #)">Build Form</button>
+	<button type="button" class="k-button" onclick="galaxieAddRequest('eventRsvpForm'); createAdminInterfaceWindow(84, 0, #= kendo.htmlEncode(JSON.stringify(encodeURIComponent(value))) #)" title="Make a new form with this name">Build Form</button>
 </script>

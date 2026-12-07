@@ -136,7 +136,7 @@
 				<!--- Open goes straight to Page Collection Detail (window 72) for this row. Kendo's own button styling keeps it readable on any theme. --->
 				command: [{
 					name: "openPageCollection",
-					text: "Open",
+					text: "Open", attr: 'title="Change its pages, their order and its hero"',
 					click: function(e) {
 						e.preventDefault();
 						var item = $("#<cfoutput>#gridName#</cfoutput>").data("kendoGrid").dataItem($(e.currentTarget).closest("tr"));

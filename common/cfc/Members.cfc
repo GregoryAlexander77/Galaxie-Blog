@@ -182,15 +182,352 @@
 		<cfset entitySave(entity)>
 	</cftransaction>
 	<cfset startSession(entity)>
+	<!--- Member details (2026-11-19): the emailed link proves the address. --->
+	<cftry>
+		<cfset saveDetails(entity.getMemberId(), "Emailed link", { "email": valueOrEmpty(entity.getEmail()), "emailConfirmed": "yes", "signInMethod": "Emailed link" })>
+		<cfif structKeyExists(application, "memberGroups")><cfset application.memberGroups.applyRules(entity.getMemberId())></cfif>
+		<cfif structKeyExists(application, "memberGroups")><cfset application.memberGroups.syncBookingGroups(valueOrEmpty(entity.getEmail()))></cfif>
+		<cfcatch type="any"><cflog file="galaxieMembers" type="warning" text="Member details weren't saved: #cfcatch.message#"></cfcatch>
+	</cftry>
+	<!--- members.js says "You're signed in" on the page the emailed link opens: the Notification Log (2026-11-16). --->
+	<cftry><cfset application.blog.getNotificationLog().addForMember(valueOrEmpty(entity.getName()), valueOrEmpty(entity.getEmail()), { "kind": "signedIn" })><cfcatch type="any"></cfcatch></cftry>
 	<cfif arguments.remember>
 		<cfset setRememberCookie(entity.getMemberId(), arguments.userAgent)>
 	</cfif>
+	<!--- A Microsoft (etc.) account waiting for this link: clicking it proved the address, so link the account now (2026-11-15). --->
+	<cfset linkWaitingAccount(hashToken(arguments.token), entity.getMemberId(), address)>
 	<!--- The sign-in log (2026-10-17, owner), like the admin log for admin users. --->
 	<cfset logSignIn(entity.getMemberId(), "Email link")>
 	<cfset result.success = true>
 	<cfset result.message = "">
 	<cfset result.member = getCurrentMember()>
 	<cfreturn result>
+</cffunction>
+
+<cffunction name="signInWithAccount" access="public" returntype="struct" output="false"
+		hint="Signs a member in with an account they already have (Google, Microsoft...), after MemberSignIn.cfc has checked the service's answer. Finds them by that account, or links it to the member with the same verified email, or makes a new member. Returns { success, message }.">
+	<cfargument name="provider" type="string" required="true" hint="google, microsoft, oidc">
+	<cfargument name="providerLabel" type="string" required="true" hint="For the sign-in log and messages, eg. Google.">
+	<cfargument name="subject" type="string" required="true" hint="The service's own id for the person (sub).">
+	<cfargument name="email" type="string" required="false" default="">
+	<cfargument name="emailVerified" type="boolean" required="false" default="false" hint="Only true when the service is trusted to have checked the email.">
+	<cfargument name="name" type="string" required="false" default="">
+	<cfargument name="remember" type="boolean" required="false" default="false">
+	<cfargument name="userAgent" type="string" required="false" default="">
+	<cfargument name="pictureUrl" type="string" required="false" default="" hint="The person's picture at the service, copied once when the account is first linked and they have no picture (2026-11-15).">
+	<cfargument name="confirmByEmail" type="boolean" required="false" default="false" hint="For a service whose email isn't trusted (Microsoft): the first time, email a one-time link to the address instead of refusing (2026-11-15).">
+	<cfargument name="returnUrl" type="string" required="false" default="" hint="Where the emailed link brings them back to.">
+	<cfargument name="ipAddress" type="string" required="false" default="" hint="For the limit on emailed links.">
+	<cfargument name="details" type="struct" required="false" default="#{}#" hint="What the service said about the person (2026-11-19, member details): firstName, lastName, organization, roles, groups, username. saveDetails keeps only the details it knows.">
+	<!--- Members only: nothing here reads or writes the admin users, roles or sessions. --->
+	<cfset var result = { success: false, pending: false, message: "" }>
+	<cfset var alreadyLinked = false>
+	<cfset var address = lCase(trim(arguments.email))>
+	<cfset var params = { blogId = { value = application.BlogDbObj.getBlogId(), cfsqltype = "cf_sql_integer" }, provider = { value = lCase(arguments.provider), cfsqltype = "cf_sql_varchar" }, subject = { value = arguments.subject, cfsqltype = "cf_sql_varchar" } }>
+	<cfset var linked = "">
+	<cfset var found = []>
+	<cfset var entity = "">
+	<cfset var isNewLink = false>
+	<cfif not isEnabled()>
+		<cfset result.message = "Member accounts aren't available on this site.">
+		<cfreturn result>
+	</cfif>
+	<cfif not len(arguments.subject) or len(arguments.subject) gt 255>
+		<cfset result.message = arguments.providerLabel & " didn't sign you in. Please try again, or use the emailed link.">
+		<cfreturn result>
+	</cfif>
+	<cfset ensureIdentityTable()>
+	<!--- A service whose email isn't trusted (Microsoft), signing in for the first time: the address is proved with an emailed
+	link before anything is linked or made (requestAccountLink). Once linked, it signs straight in. --->
+	<cfif arguments.confirmByEmail and not arguments.emailVerified>
+		<cfset linked = queryExecute("SELECT MemberRef FROM MemberIdentity WHERE BlogRef = :blogId AND Provider = :provider AND Subject = :subject", params)>
+		<cfset alreadyLinked = linked.recordCount and not isNull(entityLoadByPK("BlogMember", javacast("int", linked.MemberRef)))>
+		<cfif not alreadyLinked and len(address) and len(address) lte 255 and isValid("email", address)>
+			<cfreturn requestAccountLink(arguments.provider, arguments.providerLabel, arguments.subject, address, arguments.returnUrl, arguments.ipAddress, arguments.name)>
+		</cfif>
+	</cfif>
+	<cftransaction>
+		<cfset linked = queryExecute("SELECT MemberRef FROM MemberIdentity WHERE BlogRef = :blogId AND Provider = :provider AND Subject = :subject", params)>
+		<cfif linked.recordCount>
+			<!--- Signed in with this account before: it's theirs, whatever its email is now. --->
+			<cfset entity = entityLoadByPK("BlogMember", javacast("int", linked.MemberRef))>
+			<cfif isNull(entity)>
+				<!--- The member was deleted some other way: forget the link and treat this as a first sign-in. --->
+				<cfset queryExecute("DELETE FROM MemberIdentity WHERE BlogRef = :blogId AND Provider = :provider AND Subject = :subject", params)>
+				<cfset entity = "">
+			</cfif>
+		</cfif>
+		<cfif not isObject(entity)>
+			<cfif not len(address) or len(address) gt 255 or not isValid("email", address)>
+				<cftransaction action="rollback"/>
+				<cfset result.message = arguments.providerLabel & " didn't share an email address with this site, so it can't be used to sign in here. Please use the emailed link.">
+				<cfreturn result>
+			</cfif>
+			<!--- An email nobody checked could be anyone's: it neither makes a member nor links to one. --->
+			<cfif not arguments.emailVerified>
+				<cftransaction action="rollback"/>
+				<cfset result.message = arguments.providerLabel & " couldn't confirm that " & address & " is your email address, so it can't be used to sign in here yet. Please use the emailed link.">
+				<cfreturn result>
+			</cfif>
+			<cfset found = ormExecuteQuery("FROM BlogMember WHERE BlogRef = :blogId AND Email = :email", { blogId = javacast("int", application.BlogDbObj.getBlogId()), email = address })>
+			<cfif arrayLen(found)>
+				<cfset entity = found[1]>
+			<cfelse>
+				<cfset entity = entityNew("BlogMember")>
+				<cfset entity.setBlogRef(javacast("int", application.BlogDbObj.getBlogId()))>
+				<cfset entity.setEmail(address)>
+				<cfset entity.setName(left(arguments.name, 125))>
+				<cfset entity.setPhone("")>
+				<cfset entity.setTimeZone("")>
+				<cfset entity.setStatus("active")>
+				<cfset entity.setCreated(now())>
+			</cfif>
+			<cfset isNewLink = true>
+		</cfif>
+		<cfif valueOrEmpty(entity.getStatus()) eq "blocked">
+			<cftransaction action="rollback"/>
+			<cfset result.message = "This account can't be used. Please contact the site's owner.">
+			<cfreturn result>
+		</cfif>
+		<cfif isNewLink>
+			<!--- The service checked the email, as clicking the emailed link would. --->
+			<cfset entity.setEmailVerified(true)>
+		</cfif>
+		<cfif not len(valueOrEmpty(entity.getName())) and len(arguments.name)>
+			<cfset entity.setName(left(arguments.name, 125))>
+		</cfif>
+		<cfset entity.setLastSeen(now())>
+		<cfset entitySave(entity)>
+		<cfset ormFlush()>
+		<cfset params.memberId = { value = entity.getMemberId(), cfsqltype = "cf_sql_integer" }>
+		<cfset params.email = { value = left(address, 255), cfsqltype = "cf_sql_varchar" }>
+		<cfset params.now = { value = now(), cfsqltype = "cf_sql_timestamp" }>
+		<cfif isNewLink>
+			<cfset queryExecute("INSERT INTO MemberIdentity (BlogRef, MemberRef, Provider, Subject, Email, Created, LastUsed) VALUES (:blogId, :memberId, :provider, :subject, :email, :now, :now)", params)>
+		<cfelse>
+			<cfset queryExecute("UPDATE MemberIdentity SET LastUsed = :now WHERE BlogRef = :blogId AND Provider = :provider AND Subject = :subject", params)>
+		</cfif>
+	</cftransaction>
+	<!--- Their picture at the service becomes their picture here, once: only when the account is first linked and they have none.
+	One they uploaded is never replaced, and one they removed doesn't come back at the next sign-in (owner 11-15). --->
+	<cfif isNewLink and len(arguments.pictureUrl) and not len(getPicture(entity.getMemberId()))>
+		<cfset copyAccountPicture(entity.getMemberId(), arguments.pictureUrl, arguments.providerLabel)>
+	</cfif>
+	<cfset startSession(entity)>
+	<!--- Member details (2026-11-19): what the service said this time, so they're never older than the last sign-in. --->
+	<cftry>
+		<cfset local.signInDetails = duplicate(arguments.details)>
+		<cfset local.signInDetails["email"] = valueOrEmpty(entity.getEmail())>
+		<cfset local.signInDetails["emailConfirmed"] = entity.getEmailVerified() eq true ? "yes" : "no">
+		<cfset local.signInDetails["signInMethod"] = arguments.providerLabel>
+		<cfset saveDetails(entity.getMemberId(), arguments.providerLabel, local.signInDetails)>
+		<!--- Group rules (step 4): in or out of each group by what they just said. --->
+		<cfif structKeyExists(application, "memberGroups")><cfset application.memberGroups.applyRules(entity.getMemberId())></cfif>
+		<!--- And the groups their bookings and event sign-ups give (step 7): someone who booked before they had an account gets them now. --->
+		<cfif structKeyExists(application, "memberGroups")><cfset application.memberGroups.syncBookingGroups(valueOrEmpty(entity.getEmail()))></cfif>
+		<cfcatch type="any"><cflog file="galaxieMembers" type="warning" text="Member details weren't saved: #cfcatch.message#"></cfcatch>
+	</cftry>
+	<!--- "You're signed in" on the page they come back to (2026-11-16, owner): memberStatus says it once. Not for a device that was
+	kept signed in (readRememberCookie): only when they've just signed in. The emailed link's page says it itself (members.js). --->
+	<cfset session.galaxieMemberWelcome = true>
+	<cftry><cfset application.blog.getNotificationLog().addForMember(valueOrEmpty(entity.getName()), valueOrEmpty(entity.getEmail()), { "kind": "signedIn" })><cfcatch type="any"></cfcatch></cftry>
+	<cfif arguments.remember>
+		<cfset setRememberCookie(entity.getMemberId(), arguments.userAgent)>
+	</cfif>
+	<cfset logSignIn(entity.getMemberId(), arguments.providerLabel)>
+	<cfset result.success = true>
+	<cfreturn result>
+</cffunction>
+
+<!--- ********************************************************************************************************************
+	Confirm by email (2026-11-15): Microsoft doesn't promise that an account's email belongs to the person, so the first time a
+	Microsoft account signs in, the blog emails a normal one-time sign-in link to that address. The account waits in
+	MemberIdentityWaiting, keyed by that link. Using the link (completeSignIn) proves the address and links the account; an
+	unused link links nothing and is forgotten after a day.
+********************************************************************************************************************* --->
+
+<cffunction name="ensureWaitingTable" access="private" returntype="void" output="false" hint="Creates the MemberIdentityWaiting table if it isn't there yet, once per application start.">
+	<cfset var updaterPath = "">
+	<cfset var updater = "">
+	<cfif structKeyExists(variables, "waitingTableReady")>
+		<cfreturn>
+	</cfif>
+	<cfset updaterPath = len(application.baseProxyUrl) ? application.baseComponentPath & ".common.cfc.DatabaseUpdater" : "common.cfc.DatabaseUpdater">
+	<cfset updater = createObject("component", updaterPath).init(application.rootDirectoryPath, application.blogIniPath)>
+	<cfif not len(application.databaseType ?: "")>
+		<cfset application.databaseType = getProfileString(application.blogIniPath, "default", "databaseType")>
+	</cfif>
+	<cfset updater.createTableIfMissing("MemberIdentityWaiting", {
+		sqlServer: "CREATE TABLE MemberIdentityWaiting (MemberIdentityWaitingId INT IDENTITY(1,1) NOT NULL PRIMARY KEY, BlogRef INT NOT NULL, TokenHash NVARCHAR(64) NOT NULL, Provider NVARCHAR(30) NOT NULL, Subject NVARCHAR(255) NOT NULL, Email NVARCHAR(255) NOT NULL, Name NVARCHAR(125) NULL, Created DATETIME NOT NULL)",
+		mySql: "CREATE TABLE MemberIdentityWaiting (MemberIdentityWaitingId INT NOT NULL AUTO_INCREMENT PRIMARY KEY, BlogRef INT NOT NULL, TokenHash VARCHAR(64) NOT NULL, Provider VARCHAR(30) NOT NULL, Subject VARCHAR(255) NOT NULL, Email VARCHAR(255) NOT NULL, Name VARCHAR(125) NULL, Created DATETIME NOT NULL) DEFAULT CHARSET=utf8mb4",
+		postgre: "CREATE TABLE MemberIdentityWaiting (MemberIdentityWaitingId SERIAL PRIMARY KEY, BlogRef INT NOT NULL, TokenHash VARCHAR(64) NOT NULL, Provider VARCHAR(30) NOT NULL, Subject VARCHAR(255) NOT NULL, Email VARCHAR(255) NOT NULL, Name VARCHAR(125) NULL, Created TIMESTAMP NOT NULL)"
+	})>
+	<cfset variables.waitingTableReady = true>
+</cffunction>
+
+<cffunction name="requestAccountLink" access="private" returntype="struct" output="false" hint="Emails a one-time link to the address a service gave, to prove it before the account is linked. Returns { success: false, pending: true, message }: nobody is signed in yet.">
+	<cfargument name="provider" type="string" required="true">
+	<cfargument name="providerLabel" type="string" required="true">
+	<cfargument name="subject" type="string" required="true">
+	<cfargument name="email" type="string" required="true" hint="Lower case, already checked to look like an address.">
+	<cfargument name="returnUrl" type="string" required="false" default="">
+	<cfargument name="ipAddress" type="string" required="false" default="">
+	<cfargument name="name" type="string" required="false" default="" hint="Their name at the service, for a new member.">
+	<cfset var result = { success: false, pending: true, message: "To finish signing in with #arguments.providerLabel#, click the link we've just emailed to #arguments.email#. You only need to do this once. The link works once, for #variables.linkMinutes# minutes." }>
+	<cfset var member = findMemberByEmail(arguments.email)>
+	<cfset var token = "">
+	<cfset var entity = "">
+	<!--- A blocked member gets the same reply and no email, as with the emailed sign-in link. --->
+	<cfif isStruct(member) and member.status eq "blocked">
+		<cfreturn result>
+	</cfif>
+	<cfif not allowRequest(arguments.email, arguments.ipAddress)>
+		<cfreturn { success: false, pending: false, message: "Too many sign-in emails were asked for. Please wait a few minutes and try again." }>
+	</cfif>
+	<cfset ensureWaitingTable()>
+	<cfset token = newToken()>
+	<cftransaction>
+		<cfset removeOldLoginTokens()>
+		<cfset queryExecute("DELETE FROM MemberIdentityWaiting WHERE BlogRef = :blogId AND Created < :cutoff",
+			{ blogId = { value = application.BlogDbObj.getBlogId(), cfsqltype = "cf_sql_integer" }, cutoff = { value = dateAdd("d", -1, now()), cfsqltype = "cf_sql_timestamp" } })>
+		<cfset entity = entityNew("MemberLoginToken")>
+		<cfset entity.setBlogRef(javacast("int", application.BlogDbObj.getBlogId()))>
+		<cfset entity.setTokenHash(hashToken(token))>
+		<cfset entity.setEmail(arguments.email)>
+		<cfset entity.setPurpose("signIn")>
+		<cfset entity.setExpires(dateAdd("n", variables.linkMinutes, now()))>
+		<cfset entity.setUsed(false)>
+		<cfset entity.setRequestIp(left(arguments.ipAddress, 64))>
+		<cfset entity.setCreated(now())>
+		<cfset entitySave(entity)>
+		<cfset queryExecute("INSERT INTO MemberIdentityWaiting (BlogRef, TokenHash, Provider, Subject, Email, Name, Created) VALUES (:blogId, :tokenHash, :provider, :subject, :email, :name, :now)",
+			{ blogId = { value = application.BlogDbObj.getBlogId(), cfsqltype = "cf_sql_integer" }, tokenHash = { value = hashToken(token), cfsqltype = "cf_sql_varchar" },
+			  provider = { value = lCase(arguments.provider), cfsqltype = "cf_sql_varchar" }, subject = { value = arguments.subject, cfsqltype = "cf_sql_varchar" },
+			  email = { value = arguments.email, cfsqltype = "cf_sql_varchar" }, name = { value = left(arguments.name, 125), cfsqltype = "cf_sql_varchar" },
+			  now = { value = now(), cfsqltype = "cf_sql_timestamp" } })>
+	</cftransaction>
+	<cftry>
+		<cfset sendAccountLinkEmail(arguments.email, signInLink(token, arguments.returnUrl), arguments.providerLabel)>
+		<cfcatch type="any">
+			<cflog file="galaxieMembers" type="error" text="The #arguments.providerLabel# confirm email couldn't be sent: #cfcatch.message#">
+			<cfreturn { success: false, pending: false, message: "The email couldn't be sent. Please try again later, or use the emailed link." }>
+		</cfcatch>
+	</cftry>
+	<cfreturn result>
+</cffunction>
+
+<cffunction name="sendAccountLinkEmail" access="private" returntype="void" output="false">
+	<cfargument name="to" type="string" required="true">
+	<cfargument name="link" type="string" required="true">
+	<cfargument name="providerLabel" type="string" required="true">
+	<cfset var renderer = createObject("component", application.rendererComponentPath)>
+	<cfset var utils = createObject("component", application.utilsComponentPath)>
+	<cfset var blogTitle = application.BlogDbObj.getBlogTitle()>
+	<cfset var emailBody = renderer.renderEmail(
+		email = arguments.to,
+		emailTitle = "Finish signing in to " & blogTitle,
+		emailDesc = "Click the button to finish signing in with #arguments.providerLabel#. You only need to do this once. The link works once, for #variables.linkMinutes# minutes.",
+		emailBody = "<p>If you didn't try to sign in with #encodeForHtml(arguments.providerLabel)#, you can ignore this email; nothing changes until the link is used.</p>",
+		callToActionText = "Finish signing in",
+		callToActionLink = arguments.link
+	)>
+	<cfset utils.mail(to = arguments.to, subject = "Finish signing in to " & blogTitle, body = emailBody, cc = "")>
+</cffunction>
+
+<cffunction name="linkWaitingAccount" access="private" returntype="void" output="false" hint="After an emailed link is used: links the account that was waiting for it, if any. Never stops the sign-in.">
+	<cfargument name="tokenHash" type="string" required="true">
+	<cfargument name="memberId" type="numeric" required="true">
+	<cfargument name="email" type="string" required="true" hint="The address the link was sent to.">
+	<cfset var waiting = "">
+	<cfset var params = {}>
+	<cftry>
+		<cfset ensureWaitingTable()>
+		<cfset ensureIdentityTable()>
+		<cfset params = { blogId = { value = application.BlogDbObj.getBlogId(), cfsqltype = "cf_sql_integer" }, tokenHash = { value = arguments.tokenHash, cfsqltype = "cf_sql_varchar" } }>
+		<cfset waiting = queryExecute("SELECT Provider, Subject, Email, Name FROM MemberIdentityWaiting WHERE BlogRef = :blogId AND TokenHash = :tokenHash", params)>
+		<cfif not waiting.recordCount>
+			<cfreturn>
+		</cfif>
+		<cfset queryExecute("DELETE FROM MemberIdentityWaiting WHERE BlogRef = :blogId AND TokenHash = :tokenHash", params)>
+		<cfif lCase(waiting.Email) neq lCase(arguments.email)>
+			<cfreturn>
+		</cfif>
+		<cfset params.provider = { value = waiting.Provider, cfsqltype = "cf_sql_varchar" }>
+		<cfset params.subject = { value = waiting.Subject, cfsqltype = "cf_sql_varchar" }>
+		<cfset params.memberId = { value = arguments.memberId, cfsqltype = "cf_sql_integer" }>
+		<cfset params.email = { value = waiting.Email, cfsqltype = "cf_sql_varchar" }>
+		<cfset params.now = { value = now(), cfsqltype = "cf_sql_timestamp" }>
+		<!--- Already linked (eg. the link was asked for twice): the first one stands. --->
+		<cfif not queryExecute("SELECT MemberIdentityId FROM MemberIdentity WHERE BlogRef = :blogId AND Provider = :provider AND Subject = :subject", params).recordCount>
+			<cfset queryExecute("INSERT INTO MemberIdentity (BlogRef, MemberRef, Provider, Subject, Email, Created, LastUsed) VALUES (:blogId, :memberId, :provider, :subject, :email, :now, :now)", params)>
+		</cfif>
+		<!--- A new member gets their name from the service, as a sign-in that didn't need the email does. --->
+		<cfif len(trim(waiting.Name ?: ""))>
+			<cfset local.member = entityLoadByPK("BlogMember", javacast("int", arguments.memberId))>
+			<cfif not isNull(local.member) and not len(valueOrEmpty(local.member.getName()))>
+				<cfset local.member.setName(left(trim(waiting.Name), 125))>
+				<cfset entitySave(local.member)>
+				<cfset ormFlush()>
+			</cfif>
+		</cfif>
+		<cfcatch type="any"><cflog file="galaxieMembers" type="warning" text="A waiting account couldn't be linked: #cfcatch.message#"></cfcatch>
+	</cftry>
+</cffunction>
+
+<cffunction name="copyAccountPicture" access="private" returntype="void" output="false" hint="Copies a member's picture from Google or GitHub into /images/photo/member/, as if they had uploaded it, so pages never load it from them. Only their picture servers, 2 MB at most, and it has to be a picture. A failure is logged and never stops the sign-in.">
+	<cfargument name="memberId" type="numeric" required="true">
+	<cfargument name="pictureUrl" type="string" required="true">
+	<cfargument name="providerLabel" type="string" required="true">
+	<cfset var source = trim(arguments.pictureUrl)>
+	<cfset var answer = {}>
+	<cfset var mime = "">
+	<cfset var extension = "">
+	<cfset var types = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif" }>
+	<cfset var folder = expandPath(application.baseUrl & "/images/photo/member/")>
+	<cfset var tempFile = "">
+	<cfset var fileName = "">
+	<cfset var onWindows = findNoCase("windows", server.os.name) gt 0>
+	<!--- Only Google's and GitHub's own picture servers: the address comes from the service, but the blog never fetches anywhere else. --->
+	<cfif not reFindNoCase("^https://([a-z0-9-]+\.googleusercontent\.com|avatars\.githubusercontent\.com)/[^\s""'<>]{1,1000}$", source)>
+		<cfreturn>
+	</cfif>
+	<!--- Ask for the same picture at 256 pixels: Google sends a small one (=s96-c), GitHub takes s=256. --->
+	<cfif findNoCase("githubusercontent", source)>
+		<cfset source = reReplace(source, "([?&])s=[0-9]+", "\1", "all")>
+		<cfset source = reReplace(source, "[?&]$", "")>
+		<cfset source = source & (find("?", source) ? "&" : "?") & "s=256">
+	<cfelse>
+		<cfset source = reReplace(source, "=s[0-9]+-c$", "=s256-c")>
+	</cfif>
+	<cftry>
+		<cfhttp url="#source#" method="get" getAsBinary="yes" timeout="5" redirect="false" result="answer"></cfhttp>
+		<cfset mime = lCase(trim(listFirst(answer.mimeType ?: "", ";")))>
+		<cfset extension = structKeyExists(types, mime) ? types[mime] : "">
+		<cfif left(answer.statusCode ?: "", 3) neq "200" or not len(extension) or not isBinary(answer.fileContent) or len(answer.fileContent) gt 2 * 1024 * 1024>
+			<cflog file="galaxieMembers" type="warning" text="#arguments.providerLabel# picture not copied: #answer.statusCode ?: ''# #mime#">
+			<cfreturn>
+		</cfif>
+		<cfset tempFile = getTempDirectory() & "member-picture-" & createUUID() & "." & extension>
+		<cfset fileWrite(tempFile, answer.fileContent)>
+		<cfif extension neq "webp" and not isImageFile(tempFile)>
+			<cfset fileDelete(tempFile)>
+			<cflog file="galaxieMembers" type="warning" text="#arguments.providerLabel# picture not copied: not a picture">
+			<cfreturn>
+		</cfif>
+		<!--- The same folder, name and file permissions as a picture the member uploads in My account (ProxyController.cfc memberUploadPicture). --->
+		<cfif not directoryExists(folder)>
+			<cfset directoryCreate(folder)>
+			<cfif not onWindows><cfset fileSetAccessMode(folder, "755")></cfif>
+		</cfif>
+		<cfset fileName = "member-" & lCase(left(hash(createUUID() & rand("SHA1PRNG"), "SHA-256"), 16)) & "." & extension>
+		<cffile action="move" source="#tempFile#" destination="#folder##fileName#">
+		<cfif not onWindows><cfset fileSetAccessMode(folder & fileName, "644")></cfif>
+		<cfset setPicture(arguments.memberId, application.baseUrl & "/images/photo/member/" & fileName)>
+		<cfcatch type="any">
+			<cfif len(tempFile) and fileExists(tempFile)><cftry><cfset fileDelete(tempFile)><cfcatch type="any"></cfcatch></cftry></cfif>
+			<cflog file="galaxieMembers" type="warning" text="#arguments.providerLabel# picture not copied: #cfcatch.message#">
+		</cfcatch>
+	</cftry>
 </cffunction>
 
 <!--- ********************************************************************************************************************
@@ -216,6 +553,253 @@
 		<cfreturn {}>
 	</cfif>
 	<cfreturn member>
+</cffunction>
+
+<!--- ********************************************************************************************************************
+	Member details (2026-11-19, owner, members-only step 2): one list per member that every sign-in fills in, each detail with where
+	it came from and when. Group rules (step 4) and personal pages (step 6) read from it. Only the details named in detailLabels() are
+	kept; sign-in tokens never are. "Download my data" includes them and deleting the account removes them.
+********************************************************************************************************************* --->
+<cffunction name="detailLabels" access="public" returntype="struct" output="false" hint="The details Galaxie keeps, in order, with their names for people.">
+	<cfreturn [
+		"firstName": "First name",
+		"lastName": "Last name",
+		"email": "Email",
+		"emailConfirmed": "Email confirmed",
+		"signInMethod": "Signed in with",
+		"username": "User name",
+		"organization": "Organization",
+		"roles": "Roles",
+		"groups": "Groups",
+		"department": "Department",
+		"jobTitle": "Job title",
+		"office": "Office",
+		"githubOrgs": "GitHub organizations",
+		"githubTeams": "GitHub teams"
+	]>
+</cffunction>
+
+<cffunction name="ensureDetailTable" access="private" returntype="void" output="false" hint="Creates the MemberDetail table the first time it's needed.">
+	<cfset var updater = "">
+	<cfif structKeyExists(variables, "detailTableReady")>
+		<cfreturn>
+	</cfif>
+	<cfset updater = createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".common.cfc.DatabaseUpdater" : "common.cfc.DatabaseUpdater").init(application.rootDirectoryPath, application.blogIniPath)>
+	<cfif not len(application.databaseType ?: "")>
+		<cfset application.databaseType = getProfileString(application.blogIniPath, "default", "databaseType")>
+	</cfif>
+	<cfset updater.createTableIfMissing("MemberDetail", {
+		sqlServer: "CREATE TABLE MemberDetail (MemberDetailId INT IDENTITY(1,1) NOT NULL PRIMARY KEY, BlogRef INT NOT NULL, MemberRef INT NOT NULL, DetailName NVARCHAR(64) NOT NULL, DetailValue NVARCHAR(2000) NULL, Source NVARCHAR(60) NULL, Updated DATETIME NULL)",
+		mySql: "CREATE TABLE MemberDetail (MemberDetailId INT NOT NULL AUTO_INCREMENT PRIMARY KEY, BlogRef INT NOT NULL, MemberRef INT NOT NULL, DetailName VARCHAR(64) NOT NULL, DetailValue VARCHAR(2000) NULL, Source VARCHAR(60) NULL, Updated DATETIME NULL, INDEX (MemberRef)) DEFAULT CHARSET=utf8mb4",
+		postgre: "CREATE TABLE MemberDetail (MemberDetailId SERIAL PRIMARY KEY, BlogRef INT NOT NULL, MemberRef INT NOT NULL, DetailName VARCHAR(64) NOT NULL, DetailValue VARCHAR(2000) NULL, Source VARCHAR(60) NULL, Updated TIMESTAMP NULL)"
+	})>
+	<cfset variables.detailTableReady = true>
+</cffunction>
+
+<cffunction name="saveDetails" access="public" returntype="void" output="false"
+		hint="Keeps what a sign-in said about a member: each known, non-empty detail replaces the one before, with its source and the time. A detail the service didn't send this time stays as it was.">
+	<cfargument name="memberId" type="numeric" required="true">
+	<cfargument name="source" type="string" required="true" hint="Where it came from, eg. Google, Microsoft, Emailed link.">
+	<cfargument name="details" type="struct" required="true">
+	<cfset var labels = detailLabels()>
+	<cfset var name = "">
+	<cfset var value = "">
+	<cfset var params = "">
+	<cfset ensureDetailTable()>
+	<cfloop collection="#labels#" item="name">
+		<cfif structKeyExists(arguments.details, name) and isSimpleValue(arguments.details[name])>
+			<cfset value = trim(reReplace(toString(arguments.details[name]), "[[:cntrl:]]", " ", "all"))>
+			<cfif len(value)>
+				<cfset params = {
+					blogId: { value: application.BlogDbObj.getBlogId(), cfsqltype: "cf_sql_integer" },
+					memberId: { value: arguments.memberId, cfsqltype: "cf_sql_integer" },
+					name: { value: name, cfsqltype: "cf_sql_varchar" },
+					value: { value: left(value, 2000), cfsqltype: "cf_sql_varchar" },
+					source: { value: left(arguments.source, 60), cfsqltype: "cf_sql_varchar" },
+					now: { value: now(), cfsqltype: "cf_sql_timestamp" }
+				}>
+				<cftransaction>
+					<cfset queryExecute("DELETE FROM MemberDetail WHERE BlogRef = :blogId AND MemberRef = :memberId AND DetailName = :name", params)>
+					<cfset queryExecute("INSERT INTO MemberDetail (BlogRef, MemberRef, DetailName, DetailValue, Source, Updated) VALUES (:blogId, :memberId, :name, :value, :source, :now)", params)>
+				</cftransaction>
+			</cfif>
+		</cfif>
+	</cfloop>
+</cffunction>
+
+<cffunction name="getDetails" access="public" returntype="array" output="false"
+		hint="A member's details in the order of detailLabels(): [{ name, label, value, source, updated }]. Empty when there are none yet.">
+	<cfargument name="memberId" type="numeric" required="true">
+	<cfset var labels = detailLabels()>
+	<cfset var rows = "">
+	<cfset var byName = {}>
+	<cfset var name = "">
+	<cfset var details = []>
+	<cfset ensureDetailTable()>
+	<cfset rows = queryExecute("SELECT DetailName, DetailValue, Source, Updated FROM MemberDetail WHERE BlogRef = :blogId AND MemberRef = :memberId",
+		{ blogId: { value: application.BlogDbObj.getBlogId(), cfsqltype: "cf_sql_integer" }, memberId: { value: arguments.memberId, cfsqltype: "cf_sql_integer" } })>
+	<cfloop query="rows">
+		<cfset byName[rows.DetailName] = { value: rows.DetailValue ?: "", source: rows.Source ?: "", updated: rows.Updated }>
+	</cfloop>
+	<cfloop collection="#labels#" item="name">
+		<cfif structKeyExists(byName, name)>
+			<cfset arrayAppend(details, { name: name, label: labels[name], value: byName[name].value, source: byName[name].source, updated: byName[name].updated })>
+		</cfif>
+	</cfloop>
+	<cfreturn details>
+</cffunction>
+
+<!--- ********************************************************************************************************************
+	Passkeys (2026-11-19, owner, members-only step 9): fingerprint, face or phone unlock instead of the emailed link. The checks are
+	in Passkeys.cfc; this signs the member in the same way the other ways do. The emailed link always still works.
+********************************************************************************************************************* --->
+<cffunction name="passkeys" access="public" returntype="any" output="false">
+	<cfif not structKeyExists(variables, "passkeyService")>
+		<cfset variables.passkeyService = createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".common.cfc.Passkeys" : "common.cfc.Passkeys").init()>
+	</cfif>
+	<cfreturn variables.passkeyService>
+</cffunction>
+
+<cffunction name="signInWithPasskey" access="public" returntype="struct" output="false" hint="Signs a member in with a passkey. data: what members.js sends (Passkeys.cfc verifySignIn). { success, message }">
+	<cfargument name="data" type="struct" required="true">
+	<cfargument name="remember" type="boolean" required="false" default="false">
+	<cfargument name="userAgent" type="string" required="false" default="">
+	<cfset var result = { success: false, message: "" }>
+	<cfset var checked = "">
+	<cfset var entity = "">
+	<cfif not isEnabled()>
+		<cfset result.message = "Member accounts aren't turned on.">
+		<cfreturn result>
+	</cfif>
+	<cfset checked = passkeys().verifySignIn("member", arguments.data)>
+	<cfif not checked.success>
+		<cfset result.message = checked.message>
+		<cfreturn result>
+	</cfif>
+	<cftransaction>
+		<cfset entity = ormExecuteQuery("FROM BlogMember WHERE MemberId = :id AND BlogRef = :blogId", { id = javacast("int", checked.ownerId), blogId = javacast("int", application.BlogDbObj.getBlogId()) }, true)>
+		<cfif isNull(entity) or valueOrEmpty(entity.getStatus()) eq "blocked">
+			<cftransaction action="rollback"/>
+			<cfset result.message = "This account can't be used. Please contact the site's owner.">
+			<cfreturn result>
+		</cfif>
+		<cfset entity.setLastSeen(now())>
+		<cfset entitySave(entity)>
+	</cftransaction>
+	<cfset startSession(entity)>
+	<cfif arguments.remember><cfset setRememberCookie(entity.getMemberId(), arguments.userAgent)></cfif>
+	<cfset logSignIn(entity.getMemberId(), "Passkey")>
+	<cftry>
+		<cfset saveDetails(entity.getMemberId(), "Passkey", { "signInMethod": "Passkey" })>
+		<cfif structKeyExists(application, "memberGroups")>
+			<cfset application.memberGroups.applyRules(entity.getMemberId())>
+			<cfset application.memberGroups.syncBookingGroups(valueOrEmpty(entity.getEmail()))>
+		</cfif>
+		<cfcatch type="any"></cfcatch>
+	</cftry>
+	<cfset session.galaxieMemberWelcome = true>
+	<cftry><cfset application.blog.getNotificationLog().addForMember(valueOrEmpty(entity.getName()), valueOrEmpty(entity.getEmail()), { "kind": "signedIn" })><cfcatch type="any"></cfcatch></cftry>
+	<cfset result.success = true>
+	<cfreturn result>
+</cffunction>
+
+<cffunction name="getActiveMemberEmails" access="public" returntype="struct" output="false"
+		hint="The email addresses of this blog's active members, lowercase, as the keys of a struct (2026-11-19): who may get a members-only post by email. Blocked members are left out.">
+	<cfset var rows = ormExecuteQuery("SELECT Email FROM BlogMember WHERE BlogRef = :blogId AND Status = 'active'", { blogId = javacast("int", application.BlogDbObj.getBlogId()) })>
+	<cfset var emails = {}>
+	<cfset var thisEmail = "">
+	<cfloop array="#rows#" index="thisEmail">
+		<cfif len(trim(thisEmail ?: ""))><cfset emails[lCase(trim(thisEmail))] = true></cfif>
+	</cfloop>
+	<cfreturn emails>
+</cffunction>
+
+<cffunction name="canReadPostId" access="public" returntype="boolean" output="false"
+		hint="canReadPost for a post by its id (2026-11-19): reads its ReadAccess. A post that isn't there counts as readable, so callers keep their own not-found handling.">
+	<cfargument name="postId" type="any" required="true">
+	<cfset var rows = "">
+	<cfif not isNumeric(arguments.postId)><cfreturn true></cfif>
+	<cfset rows = ormExecuteQuery("SELECT coalesce(ReadAccess, '') FROM Post WHERE PostId = :postId", { postId = javacast("int", arguments.postId) })>
+	<!--- 2026-12-07: a post whose ReadAccess is empty in the database (NULL) came back as a null element, and on Adobe ColdFusion
+	isNull(rows[1]) throws "Element 1 is undefined" instead of answering, so every comment on such a post failed before it was saved
+	(Lucee answers true, which is why Docker and galaxieblog.org never showed it). coalesce keeps the null out; arrayIsDefined is the
+	check that works on both engines. --->
+	<cfif not arrayLen(rows) or not arrayIsDefined(rows, 1)><cfreturn true></cfif>
+	<cfreturn canReadPost(rows[1])>
+</cffunction>
+
+<cffunction name="canReadPost" access="public" returntype="boolean" output="false"
+		hint="Whether this visitor can read a post with this ReadAccess (2026-11-19, owner, members-only step 1): empty = everyone; 'members' = a signed-in member. Signed-in admin users can read everything. Anything this doesn't know is closed, so a value from a newer version never opens a post.">
+	<cfargument name="readAccess" type="string" required="true">
+	<cfset var access = trim(arguments.readAccess)>
+	<cfif not len(access)>
+		<cfreturn true>
+	</cfif>
+	<cfif structKeyExists(session, "loggedIn") and isBoolean(session.loggedIn) and session.loggedIn>
+		<cfreturn true>
+	</cfif>
+	<cfif access eq "members">
+		<cfreturn not structIsEmpty(getCurrentMember())>
+	</cfif>
+	<!--- Members in a group (2026-11-19, step 3): groups:,1,4, - a signed-in member who is in any of them now. --->
+	<cfif left(access, 7) eq "groups:" and structKeyExists(application, "memberGroups")>
+		<cfset local.member = getCurrentMember()>
+		<cfif structIsEmpty(local.member)><cfreturn false></cfif>
+		<cfset local.postGroups = application.memberGroups.groupIdsFromAccess(access)>
+		<cfloop list="#application.memberGroups.getCurrentGroupIds(local.member.memberId)#" index="local.thisGroup">
+			<cfif listFind(local.postGroups, local.thisGroup)><cfreturn true></cfif>
+		</cfloop>
+	</cfif>
+	<cfreturn false>
+</cffunction>
+
+<cffunction name="normalizeReadAccess" access="public" returntype="string" output="false"
+		hint="The ReadAccess to save for what Edit Post sent (2026-11-19): empty (everyone), members, or groups:,1,4, with only real groups. Anything else, or groups with none left, is saved as members, so a mistake never opens a post.">
+	<cfargument name="value" type="string" required="true">
+	<cfset var v = trim(arguments.value)>
+	<cfif not len(v)><cfreturn ""></cfif>
+	<cfif left(v, 7) eq "groups:" and structKeyExists(application, "memberGroups")>
+		<cfset local.access = application.memberGroups.accessForGroups(application.memberGroups.groupIdsFromAccess(v))>
+		<cfreturn len(local.access) ? local.access : "members">
+	</cfif>
+	<cfreturn "members">
+</cffunction>
+
+<cffunction name="publicAccess" access="public" returntype="struct" output="false" hint="The access of someone who isn't signed in (feeds, subscriber emails): no members-only blocks.">
+	<cfreturn { all: false, members: false, groupIds: "" }>
+</cffunction>
+
+<cffunction name="canSeeShowTo" access="public" returntype="boolean" output="false"
+		hint="Whether a 'Show only to' block (2026-11-19, members-only step 6) is for this visitor. show: members, guests (not signed in) or groups:,1,4,. access: searchAccess() or publicAccess(). Admin users see every block, so they can check them; anything unknown is hidden.">
+	<cfargument name="show" type="string" required="true">
+	<cfargument name="access" type="struct" required="true">
+	<cfset var s = trim(arguments.show)>
+	<cfif arguments.access.all><cfreturn true></cfif>
+	<cfif s eq "members"><cfreturn arguments.access.members></cfif>
+	<cfif s eq "guests"><cfreturn not arguments.access.members></cfif>
+	<cfif left(s, 7) eq "groups:" and arguments.access.members and structKeyExists(application, "memberGroups")>
+		<cfloop list="#application.memberGroups.groupIdsFromAccess(s)#" index="local.g">
+			<cfif listFind(arguments.access.groupIds, local.g)><cfreturn true></cfif>
+		</cfloop>
+	</cfif>
+	<cfreturn false>
+</cffunction>
+
+<cffunction name="searchAccess" access="public" returntype="struct" output="false"
+		hint="Which members-only posts this visitor may find by the words of their text (2026-11-19): { all (admin), members (signed in), groupIds }. getPostFromWhere.cfm builds its search condition from it.">
+	<cfset var access = { all: false, members: false, groupIds: "" }>
+	<cfif structKeyExists(session, "loggedIn") and isBoolean(session.loggedIn) and session.loggedIn>
+		<cfset access.all = true>
+		<cfreturn access>
+	</cfif>
+	<cfset local.member = getCurrentMember()>
+	<cfif not structIsEmpty(local.member)>
+		<cfset access.members = true>
+		<cfif structKeyExists(application, "memberGroups")>
+			<cfset access.groupIds = application.memberGroups.getCurrentGroupIds(local.member.memberId)>
+		</cfif>
+	</cfif>
+	<cfreturn access>
 </cffunction>
 
 <cffunction name="getMember" access="public" returntype="struct" output="false" hint="{ memberId, email, name, phone, timeZone, status, created, lastSeen } or an empty struct.">
@@ -445,6 +1029,54 @@
 </cffunction>
 
 <!--- ********************************************************************************************************************
+	Signed in with (2026-11-15): the Google, Microsoft, GitHub... accounts linked to a member, shown on My account (where the
+	member can unlink one), in the Members window and in Download my data.
+********************************************************************************************************************* --->
+
+<cffunction name="getLinkedAccounts" access="public" returntype="array" output="false" hint="[{ provider, label, email, linked, lastUsed }], oldest first. An empty array when there are none, or the table isn't there yet.">
+	<cfargument name="memberId" type="numeric" required="true">
+	<cfset var result = []>
+	<cfset var rows = "">
+	<cfset var signIn = "">
+	<cfset var p = {}>
+	<cftry>
+		<cfset ensureIdentityTable()>
+		<cfset rows = queryExecute("SELECT Provider, Email, Created, LastUsed FROM MemberIdentity WHERE BlogRef = :blogId AND MemberRef = :memberId ORDER BY Created",
+			{ blogId = { value = application.BlogDbObj.getBlogId(), cfsqltype = "cf_sql_integer" }, memberId = { value = arguments.memberId, cfsqltype = "cf_sql_integer" } })>
+		<cfif rows.recordCount>
+			<cfset signIn = createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".common.cfc.MemberSignIn" : "common.cfc.MemberSignIn").init()>
+		</cfif>
+		<cfloop query="rows">
+			<cfset p = signIn.getProvider(rows.Provider)>
+			<cfset arrayAppend(result, {
+				"provider": rows.Provider,
+				"label": structIsEmpty(p) ? rows.Provider : p.label,
+				"email": rows.Email,
+				"linked": isDate(rows.Created) ? dateTimeFormat(rows.Created, "yyyy-mm-dd HH:nn") : "",
+				"lastUsed": isDate(rows.LastUsed) ? dateTimeFormat(rows.LastUsed, "yyyy-mm-dd HH:nn") : ""
+			})>
+		</cfloop>
+		<cfcatch type="any"><cflog file="galaxieMembers" type="warning" text="Linked accounts couldn't be read: #cfcatch.message#"></cfcatch>
+	</cftry>
+	<cfreturn result>
+</cffunction>
+
+<cffunction name="unlinkAccount" access="public" returntype="boolean" output="false" hint="The signed-in member unlinks one of their accounts (eg. microsoft). They can still sign in with the emailed link, or link it again by signing in with it.">
+	<cfargument name="provider" type="string" required="true">
+	<cfset var member = getCurrentMember()>
+	<cfif structIsEmpty(member) or not reFind("^[a-z]{1,20}$", arguments.provider)>
+		<cfreturn false>
+	</cfif>
+	<cfset ensureIdentityTable()>
+	<cfset queryExecute("DELETE FROM MemberIdentity WHERE BlogRef = :blogId AND MemberRef = :memberId AND Provider = :provider", {
+		blogId = { value = application.BlogDbObj.getBlogId(), cfsqltype = "cf_sql_integer" },
+		memberId = { value = member.memberId, cfsqltype = "cf_sql_integer" },
+		provider = { value = arguments.provider, cfsqltype = "cf_sql_varchar" } })>
+	<cflog file="galaxieMembers" type="information" text="Member #member.memberId# unlinked their #arguments.provider# account.">
+	<cfreturn true>
+</cffunction>
+
+<!--- ********************************************************************************************************************
 	Download my data and Delete my account (2026-10-15)
 ********************************************************************************************************************* --->
 
@@ -462,8 +1094,20 @@
 			"joined": isDate(arguments.member.created) ? dateTimeFormat(arguments.member.created, "yyyy-mm-dd HH:nn") : "",
 			"lastSeen": isDate(arguments.member.lastSeen) ? dateTimeFormat(arguments.member.lastSeen, "yyyy-mm-dd HH:nn") : ""
 		},
-		"bookings": [], "signUps": [], "subscriptions": getAccountSubscriptions(arguments.member), "comments": [], "signedInDevices": [], "signIns": []
+		"bookings": [], "signUps": [], "subscriptions": getAccountSubscriptions(arguments.member), "comments": [], "signedInDevices": [], "signIns": [],
+		<!--- The Google, Microsoft... accounts they sign in with (2026-11-15). --->
+		"signsInWith": structKeyExists(arguments.member, "memberId") ? getLinkedAccounts(arguments.member.memberId) : [],
+		<!--- Member details (2026-11-19): what their sign-ins said about them, with where each came from. --->
+		"details": []
 	}>
+	<cfif structKeyExists(arguments.member, "memberId")>
+		<cftry>
+			<cfloop array="#getDetails(arguments.member.memberId)#" index="local.oneDetail">
+				<cfset arrayAppend(data.details, { "detail": local.oneDetail.label, "value": local.oneDetail.value, "from": local.oneDetail.source, "updated": isDate(local.oneDetail.updated) ? dateTimeFormat(local.oneDetail.updated, "yyyy-mm-dd HH:nn") : "" })>
+			</cfloop>
+			<cfcatch type="any"></cfcatch>
+		</cftry>
+	</cfif>
 	<cfset var rows = "">
 	<cfset var b = {}>
 	<cfset var answers = []>
@@ -594,7 +1238,7 @@
 		<cfreturn false>
 	</cfif>
 	<cfset removeMember(member.memberId, member.email, arguments.stopEmails)>
-	<cflog file="galaxieMembers" type="information" text="Member #member.memberId# was deleted by #getAuthUser()#.">
+	<cflog file="galaxieMembers" type="information" text="Member #member.memberId# was deleted by #session.userName ?: "?"#.">
 	<cfreturn true>
 </cffunction>
 
@@ -614,6 +1258,18 @@
 		<!--- Off the Trusted Commenters list (2026-11-07). --->
 		<cfset ensureTrustedTable()>
 		<cfset queryExecute("DELETE FROM TrustedCommenter WHERE BlogRef = :blogId AND MemberRef = :memberId", params)>
+		<!--- Their Google, Microsoft... sign-ins (2026-11-14). --->
+		<cfset ensureIdentityTable()>
+		<cfset queryExecute("DELETE FROM MemberIdentity WHERE BlogRef = :blogId AND MemberRef = :memberId", params)>
+		<!--- Member details (2026-11-19). The table may not be there yet on a blog where nobody has signed in since. --->
+		<cftry><cfset queryExecute("DELETE FROM MemberDetail WHERE BlogRef = :blogId AND MemberRef = :memberId", params)><cfcatch type="database"></cfcatch></cftry>
+		<!--- Their passkeys (2026-11-19, step 9). --->
+		<cfset passkeys().removeAllFor("member", arguments.memberId)>
+		<!--- Out of every group (2026-11-19, step 3). --->
+		<cfif structKeyExists(application, "memberGroups")><cfset application.memberGroups.removeMemberEverywhere(arguments.memberId)></cfif>
+		<!--- Their comments stay, but no longer show their picture (2026-11-15). --->
+		<cfset ensureCommentMemberTable()>
+		<cfset queryExecute("DELETE FROM CommentMember WHERE BlogRef = :blogId AND MemberRef = :memberId", params)>
 		<cfcatch type="any"></cfcatch>
 	</cftry>
 	<cftransaction>
@@ -637,6 +1293,37 @@
 <!--- ********************************************************************************************************************
 	Admin: the Members window
 ********************************************************************************************************************* --->
+
+<cffunction name="addMember" access="public" returntype="struct" output="false"
+		hint="A member the site owner adds by email (2026-12-03), before they've signed in. Nothing is emailed. Their first sign-in with that address proves it's theirs. Someone who is a member already is found, not added again. { success, memberId, message }">
+	<cfargument name="email" type="string" required="true">
+	<cfargument name="name" type="string" required="false" default="">
+	<cfset var address = lCase(trim(arguments.email))>
+	<cfset var found = []>
+	<cfset var entity = "">
+	<cfif not len(address) or len(address) gt 255 or not isValid("email", address)>
+		<cfreturn { success: false, memberId: 0, message: "That doesn't look like an email address." }>
+	</cfif>
+	<cftransaction>
+		<cfset found = ormExecuteQuery("FROM BlogMember WHERE BlogRef = :blogId AND Email = :email", { blogId = javacast("int", application.BlogDbObj.getBlogId()), email = address })>
+		<cfif arrayLen(found)>
+			<cfset entity = found[1]>
+		<cfelse>
+			<cfset entity = entityNew("BlogMember")>
+			<cfset entity.setBlogRef(javacast("int", application.BlogDbObj.getBlogId()))>
+			<cfset entity.setEmail(address)>
+			<cfset entity.setEmailVerified(false)>
+			<cfset entity.setName(left(trim(reReplace(arguments.name, "[[:cntrl:]]", " ", "all")), 125))>
+			<cfset entity.setPhone("")>
+			<cfset entity.setTimeZone("")>
+			<cfset entity.setStatus("active")>
+			<cfset entity.setCreated(now())>
+			<cfset entitySave(entity)>
+			<cfset ormFlush()>
+		</cfif>
+	</cftransaction>
+	<cfreturn { success: true, memberId: entity.getMemberId(), message: "" }>
+</cffunction>
 
 <cffunction name="getMembersForAdmin" access="public" returntype="array" output="false" hint="Every member, newest first: [{ memberId, email, name, phone, status, created, lastSeen }].">
 	<cfset var rows = ormExecuteQuery("FROM BlogMember WHERE BlogRef = :blogId ORDER BY MemberId DESC", { blogId = javacast("int", application.BlogDbObj.getBlogId()) })>
@@ -891,7 +1578,7 @@
 			<cfcatch type="database"></cfcatch>
 		</cftry>
 	</cftransaction>
-	<cflog file="galaxieMembers" type="information" text="A person was deleted from Members by #getAuthUser()#.">
+	<cflog file="galaxieMembers" type="information" text="A person was deleted from Members by #session.userName ?: "?"#.">
 	<cfset result.success = true>
 	<cfreturn result>
 </cffunction>
@@ -901,6 +1588,25 @@
 	admin. Kept in its own small table (MemberPicture, made the first time it's needed) rather than a new BlogMember column:
 	ORM only adds columns when the whole application restarts, and BlogMember is read on every page.
 ********************************************************************************************************************* --->
+
+<cffunction name="ensureIdentityTable" access="private" returntype="void" output="false" hint="Creates the MemberIdentity table if it isn't there yet: the Google, Microsoft... accounts members sign in with (2026-11-14). Separate from UserIdentity, which is for admin users.">
+	<cfset var updaterPath = "">
+	<cfset var updater = "">
+	<cfif structKeyExists(variables, "identityTableReady")>
+		<cfreturn>
+	</cfif>
+	<cfset updaterPath = len(application.baseProxyUrl) ? application.baseComponentPath & ".common.cfc.DatabaseUpdater" : "common.cfc.DatabaseUpdater">
+	<cfset updater = createObject("component", updaterPath).init(application.rootDirectoryPath, application.blogIniPath)>
+	<cfif not len(application.databaseType ?: "")>
+		<cfset application.databaseType = getProfileString(application.blogIniPath, "default", "databaseType")>
+	</cfif>
+	<cfset updater.createTableIfMissing("MemberIdentity", {
+		sqlServer: "CREATE TABLE MemberIdentity (MemberIdentityId INT IDENTITY(1,1) NOT NULL PRIMARY KEY, BlogRef INT NOT NULL, MemberRef INT NOT NULL, Provider NVARCHAR(30) NOT NULL, Subject NVARCHAR(255) NOT NULL, Email NVARCHAR(255) NULL, Created DATETIME NOT NULL, LastUsed DATETIME NULL, CONSTRAINT UQ_MemberIdentity UNIQUE (BlogRef, Provider, Subject))",
+		mySql: "CREATE TABLE MemberIdentity (MemberIdentityId INT NOT NULL AUTO_INCREMENT PRIMARY KEY, BlogRef INT NOT NULL, MemberRef INT NOT NULL, Provider VARCHAR(30) NOT NULL, Subject VARCHAR(255) NOT NULL, Email VARCHAR(255) NULL, Created DATETIME NOT NULL, LastUsed DATETIME NULL, UNIQUE KEY UQ_MemberIdentity (BlogRef, Provider, Subject)) DEFAULT CHARSET=utf8mb4",
+		postgre: "CREATE TABLE MemberIdentity (MemberIdentityId SERIAL PRIMARY KEY, BlogRef INT NOT NULL, MemberRef INT NOT NULL, Provider VARCHAR(30) NOT NULL, Subject VARCHAR(255) NOT NULL, Email VARCHAR(255) NULL, Created TIMESTAMP NOT NULL, LastUsed TIMESTAMP NULL, CONSTRAINT UQ_MemberIdentity UNIQUE (BlogRef, Provider, Subject))"
+	})>
+	<cfset variables.identityTableReady = true>
+</cffunction>
 
 <cffunction name="ensurePictureTable" access="private" returntype="void" output="false" hint="Creates the MemberPicture table if it isn't there yet (DatabaseUpdater.createTableIfMissing), once per application start.">
 	<cfset var updaterPath = "">
@@ -920,6 +1626,90 @@
 		postgre: "CREATE TABLE MemberPicture (MemberPictureId SERIAL PRIMARY KEY, BlogRef INT NOT NULL, MemberRef INT NOT NULL, Picture VARCHAR(500) NOT NULL, Updated TIMESTAMP NOT NULL)"
 	})>
 	<cfset variables.pictureTableReady = true>
+</cffunction>
+
+<!--- ********************************************************************************************************************
+	The member's picture on their comments (2026-11-15, owner). A comment shows a member's picture only when that member was
+	signed in when they posted it, with their own email: never matched by the email typed in the form, which anyone can type.
+	The link is its own small table (CommentMember), for the same reason as MemberPicture. Everyone else keeps Gravatar.
+********************************************************************************************************************* --->
+
+<cffunction name="ensureCommentMemberTable" access="private" returntype="void" output="false" hint="Creates the CommentMember table if it isn't there yet, once per application start.">
+	<cfset var updaterPath = "">
+	<cfset var updater = "">
+	<cfif structKeyExists(variables, "commentMemberTableReady")>
+		<cfreturn>
+	</cfif>
+	<cfset updaterPath = len(application.baseProxyUrl) ? application.baseComponentPath & ".common.cfc.DatabaseUpdater" : "common.cfc.DatabaseUpdater">
+	<cfset updater = createObject("component", updaterPath).init(application.rootDirectoryPath, application.blogIniPath)>
+	<cfif not len(application.databaseType ?: "")>
+		<cfset application.databaseType = getProfileString(application.blogIniPath, "default", "databaseType")>
+	</cfif>
+	<cfset updater.createTableIfMissing("CommentMember", {
+		sqlServer: "CREATE TABLE CommentMember (CommentMemberId INT IDENTITY(1,1) NOT NULL PRIMARY KEY, BlogRef INT NOT NULL, CommentRef INT NOT NULL, MemberRef INT NOT NULL, Created DATETIME NOT NULL)",
+		mySql: "CREATE TABLE CommentMember (CommentMemberId INT NOT NULL AUTO_INCREMENT PRIMARY KEY, BlogRef INT NOT NULL, CommentRef INT NOT NULL, MemberRef INT NOT NULL, Created DATETIME NOT NULL) DEFAULT CHARSET=utf8mb4",
+		postgre: "CREATE TABLE CommentMember (CommentMemberId SERIAL PRIMARY KEY, BlogRef INT NOT NULL, CommentRef INT NOT NULL, MemberRef INT NOT NULL, Created TIMESTAMP NOT NULL)"
+	})>
+	<cfset variables.commentMemberTableReady = true>
+</cffunction>
+
+<cffunction name="linkComment" access="public" returntype="void" output="false" hint="Notes that the signed-in member posted this comment, when the email on it is theirs, so it shows their picture. Never breaks posting a comment.">
+	<cfargument name="commentId" type="numeric" required="true">
+	<cfargument name="commenterEmail" type="string" required="true" hint="The email saved on the comment.">
+	<cfset var member = {}>
+	<cftry>
+		<cfset member = getCurrentMember()>
+		<cfif structIsEmpty(member) or arguments.commentId lte 0 or lCase(trim(arguments.commenterEmail)) neq lCase(trim(member.email))>
+			<cfreturn>
+		</cfif>
+		<cfset ensureCommentMemberTable()>
+		<cfset queryExecute("INSERT INTO CommentMember (BlogRef, CommentRef, MemberRef, Created) VALUES (:blogId, :commentId, :memberId, :now)",
+			{ blogId = { value = application.BlogDbObj.getBlogId(), cfsqltype = "cf_sql_integer" }, commentId = { value = arguments.commentId, cfsqltype = "cf_sql_integer" },
+			  memberId = { value = member.memberId, cfsqltype = "cf_sql_integer" }, now = { value = now(), cfsqltype = "cf_sql_timestamp" } })>
+		<cfcatch type="any"><cflog file="galaxieMembers" type="warning" text="A comment couldn't be linked to its member: #cfcatch.message#"></cfcatch>
+	</cftry>
+</cffunction>
+
+<cffunction name="getCommentPictures" access="public" returntype="struct" output="false" hint="{ commentId: picture address } for the comments posted by a signed-in member who has a picture (and isn't blocked). One query for a whole post. An empty struct when there are none or anything goes wrong.">
+	<cfargument name="commentIds" type="array" required="true">
+	<cfset var pictures = {}>
+	<cfset var rows = "">
+	<cfif not arrayLen(arguments.commentIds) or not isEnabled()>
+		<cfreturn pictures>
+	</cfif>
+	<cftry>
+		<cfset ensureCommentMemberTable()>
+		<cfset ensurePictureTable()>
+		<cfset rows = queryExecute("
+			SELECT cm.CommentRef, p.Picture
+			FROM CommentMember cm
+				INNER JOIN MemberPicture p ON p.MemberRef = cm.MemberRef AND p.BlogRef = cm.BlogRef
+				INNER JOIN BlogMember m ON m.MemberId = cm.MemberRef AND m.BlogRef = cm.BlogRef
+			WHERE cm.BlogRef = :blogId AND cm.CommentRef IN (:ids) AND (m.Status IS NULL OR m.Status <> 'blocked')
+			ORDER BY p.MemberPictureId",
+			{ blogId = { value = application.BlogDbObj.getBlogId(), cfsqltype = "cf_sql_integer" }, ids = { value = arrayToList(arguments.commentIds), cfsqltype = "cf_sql_integer", list = true } })>
+		<cfloop query="rows">
+			<cfset pictures[rows.CommentRef] = rows.Picture>
+		</cfloop>
+		<!--- A picture must never break a page. --->
+		<cfcatch type="any"><cfset pictures = {}></cfcatch>
+	</cftry>
+	<cfreturn pictures>
+</cffunction>
+
+<cffunction name="getCommentEmailPicture" access="public" returntype="string" output="false" hint="For the new-comment emails (2026-11-15): the full address of the picture shown next to this comment on the site. The member's own picture when a signed-in member posted it, else their Gravatar.">
+	<cfargument name="commentId" type="numeric" required="true">
+	<cfargument name="email" type="string" required="true">
+	<cfset var pictures = {}>
+	<cftry>
+		<cfset pictures = getCommentPictures([arguments.commentId])>
+		<cfcatch type="any"><cfset pictures = {}></cfcatch>
+	</cftry>
+	<cfif structKeyExists(pictures, arguments.commentId) and len(pictures[arguments.commentId])>
+		<!--- Saved as /images/photo/member/...: an email needs the whole address. --->
+		<cfreturn left(pictures[arguments.commentId], 1) eq "/" ? application.blogHostUrl & pictures[arguments.commentId] : pictures[arguments.commentId]>
+	</cfif>
+	<cfreturn application.Udf.gravatarUrl(arguments.email)>
 </cffunction>
 
 <cffunction name="getPicture" access="public" returntype="string" output="false" hint="The web address of a member's picture, or '' when they haven't uploaded one.">
@@ -1319,6 +2109,7 @@
 
 <cffunction name="endSession" access="private" returntype="void" output="false">
 	<cfset structDelete(session, "galaxieMember")>
+	<cfset structDelete(session, "galaxieMemberWelcome")>
 	<cfset structDelete(session, "galaxieMemberCsrf")>
 </cffunction>
 
@@ -1336,6 +2127,23 @@
 	}>
 </cffunction>
 
+<cffunction name="tellMember" access="public" returntype="void" output="false"
+		hint="A notification for the member with this email, if there is one (2026-11-16, owner): a change on their own live-update channel, member:<id>, which only they can read (Pulse.cfc canRead) and which their open pages show (members.js). Never for a blocked member; never stops the caller.">
+	<cfargument name="email" type="string" required="true">
+	<cfargument name="data" type="struct" required="true">
+	<cfset var member = "">
+	<cftry>
+		<cfif not isEnabled() or not isValid("email", trim(arguments.email))><cfreturn></cfif>
+		<cfset member = findMemberByEmail(arguments.email)>
+		<cfif isStruct(member) and (member.status ?: "active") neq "blocked">
+			<cfset application.blog.getPulse().touch("member:" & member.memberId, arguments.data)>
+			<!--- The Notification Log (window 128, 2026-11-16, owner). --->
+			<cfset application.blog.getNotificationLog().addForMember(member.name ?: "", member.email ?: "", arguments.data)>
+		</cfif>
+		<cfcatch type="any"></cfcatch>
+	</cftry>
+</cffunction>
+
 <cffunction name="findMemberByEmail" access="private" returntype="any" output="false" hint="The member struct for an address, or an empty string.">
 	<cfargument name="email" type="string" required="true">
 	<cfset var found = ormExecuteQuery("FROM BlogMember WHERE BlogRef = :blogId AND Email = :email", { blogId = javacast("int", application.BlogDbObj.getBlogId()), email = lCase(trim(arguments.email)) })>
@@ -1349,7 +2157,9 @@
 	<cfset var base = application.blogHostUrl & "/">
 	<cfset var target = trim(arguments.returnUrl)>
 	<!--- Only a page on this blog; anything else (or nothing) goes to the home page. --->
-	<cfif not len(target) or left(target, len(application.blogHostUrl)) neq application.blogHostUrl or reFind("[\r\n<>""]", target)>
+	<!--- Not the admin site either (owner 11-16): members can't use it. --->
+	<cfif not len(target) or left(target, len(application.blogHostUrl)) neq application.blogHostUrl or reFind("[\r\n<>""]", target)
+		or reFindNoCase("^/admin([/?##]|$)", mid(target, len(application.blogHostUrl) + 1, len(target)))>
 		<cfset target = base>
 	</cfif>
 	<!--- Drop an old sign-in or booking-return parameter, and anything after a ##. --->

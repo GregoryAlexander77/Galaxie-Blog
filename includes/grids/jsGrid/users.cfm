@@ -10,8 +10,7 @@
 	<cfinclude template="#application.baseUrl#/common/libs/jsGrid/kendoThemeCss.cfm">
 	<script type="text/javascript" src="#application.baseUrl#/common/libs/jsGrid/jsgrid.min.js"></script>
 	<script type="text/javascript" src="#application.baseUrl#/common/libs/dayjs/dayjs.min.js"></script>
-	</cfoutput><!-- Fontawesome css -->
-	<link rel="stylesheet" href="https://stackpath.bootstrapcdn.com/font-awesome/4.7.0/css/font-awesome.min.css">
+	</cfoutput><!--- Font Awesome: the admin page already loads 6.7.2 (head.cfm), and 6 still answers to the 4.x name "FontAwesome" used by the buttons below, so the old 4.7 link from stackpath.bootstrapcdn.com is gone (2026-11-11). --->
 	
 	<p>All columns are sortable and most are searchable. To search, enter the search term on top of the column and click the search link at the right of the page. To change the name of a user, click on the row, change the text, and click on the update checkmark on the right of the page. There are extensive user details available by clicking on the user name link.</p>
 	
@@ -152,14 +151,15 @@
 			width: "100%",
 			filtering: true,
 			editing: true,
-			inserting: true,
+			<!--- No add row (2026-11-20): it was never wired up (it posted to a placeholder address). Create New User makes users. --->
+			inserting: false,
 			sorting: true,
 			paging: true,
 			autoload: true,
 			pageLoading: false,
 			pageSize: 15,
 			pageButtonCount: 5,
-			deleteConfirm: "Do you really want to delete this user?",
+			deleteConfirm: "Stop this user signing in? They can no longer sign in, and their posts are kept.",
 			controller: {
 				loadData: function (filter) {
 					console.log(filter);
@@ -369,15 +369,15 @@
 			updateButtonClass: "jsgrid-update-button",
 			cancelEditButtonClass: "jsgrid-cancel-edit-button",
 
-			searchModeButtonTooltip: "Switch to searching",
-			insertModeButtonTooltip: "Switch to inserting",
-			editButtonTooltip: "Edit",
-			deleteButtonTooltip: "Delete",
-			searchButtonTooltip: "Search",
-			clearFilterButtonTooltip: "Clear filter",
-			insertButtonTooltip: "Insert",
-			updateButtonTooltip: "Update",
-			cancelEditButtonTooltip: "Cancel edit",
+			searchModeButtonTooltip: "Show the search row",
+			insertModeButtonTooltip: "Show the row for adding a new user",
+			editButtonTooltip: "Change this row here in the grid",
+			deleteButtonTooltip: "Stop this user signing in; their posts are kept",
+			searchButtonTooltip: "Search for what you typed in the search row",
+			clearFilterButtonTooltip: "Clear the search and show everything",
+			insertButtonTooltip: "Add this new user",
+			updateButtonTooltip: "Save the changes to this row",
+			cancelEditButtonTooltip: "Throw away the changes to this row",
 
 			editButton: <cfoutput>#showEditButton#</cfoutput>,
 			deleteButton: true,

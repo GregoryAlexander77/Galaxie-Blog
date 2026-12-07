@@ -25,6 +25,7 @@
 	<cfparam name="securityAnswer2" default="">
 	<cfparam name="securityAnswer3" default="">
 	<cfparam name="roles" default="">
+	<cfparam name="securityAnswersRequired" default="true">
 	
 	<!--- The URL.otherArgs specifies whether this is an edit, or an insert. When editing, the URL.optArgs should be the User.UserId. --->
 	<!--- Get the current role for this user (if they already exist) --->
@@ -92,18 +93,45 @@
 		<cfset securityAnswer1 = userDetails[1]["SecurityAnswer1"]>
 		<cfset securityAnswer2 = userDetails[1]["SecurityAnswer2"]>
 		<cfset securityAnswer3 = userDetails[1]["SecurityAnswer3"]>
+		<!--- A user made by Windows sign-in (2026-11-14) has no password to recover, so it has no security answers. They aren't
+		required for that user here, or nobody could save them (eg. to give them a role). --->
+		<cfif left(password, 9) eq "!outside:">
+			<cfset securityAnswersRequired = false>
+		</cfif>
 		<!--- Get roles and capabilities --->
 		<!--- Get the list of roles (a user should only be one role at in V2). We can either extract a roleId list, or a role list. Here, we want to get the actual role name (roleList) --->
 		<cfset currentUserRole = application.blog.getUserBlogRoles(userName, 'roleList')>
 		<!--- And get the current user role Id (setting the dropdown values require the id) --->
 		<cfset currentUserRoleId = application.blog.getUserBlogRoles(userName, 'roleIdList')>
+		<!--- A user with no role yet (eg. someone who asked for access with Windows) gets Guest's id back from roleIdList. Show
+		"Choose a role" instead, so an Administrator picks one on purpose rather than saving Guest by accident (owner 11-14). --->
+		<cfif not len(currentUserRole)>
+			<cfset currentUserRoleId = "">
+		</cfif>
 		<!--- Return a list of capabilities. We need this to determine whether to show the log button that displays all of the user logins (by looking at the editUser capability) --->
 		<cfset currentUserCapabilityList = application.blog.getCapabilitiesByRole(currentUserRole, 'capabilityList')>
 		<!--- Get a list of the users capability id's. capabilityIdList is an argument to return a list of capability id's --->
 		<cfset currentUserCapabilityIdList = application.blog.getCapabilitiesByRole(currentUserRole, 'capabilityIdList')>
 		<!--- And get the capabily HQL object. Here we need both the id and the name so we are getting the HQL data. --->
 		<cfset currentUserCapabilityObject = application.blog.getCapabilitiesByRole(currentUserRole, 'HQL')>
-			
+
+		<!--- The user's Windows account (Sign-in Options, 2026-11-14): only an Administrator sees or changes it, and only while
+		Windows sign-in is on. It is saved with the rest of the form (ProxyController.cfc saveUser, windowsAccount). --->
+		<cfset showWindowsAccount = false>
+		<cfset windowsAccount = "">
+		<cfif detailAction eq 'update' and listFindNoCase(session.roles ?: "", "Administrator")>
+			<cftry>
+				<cfif not structKeyExists(application, "signIn")><cfset application.signIn = createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".common.cfc.SignIn" : "common.cfc.SignIn").init()></cfif>
+				<cfset showWindowsAccount = createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".common.cfc.WindowsSignIn" : "common.cfc.WindowsSignIn").init(application.signIn).isEnabled()>
+				<cfif showWindowsAccount>
+					<cfset windowsAccount = application.signIn.getUserIdentity(val(userId), "windows")>
+					<!--- Stored as orion\gregory; shown the way people write it, ORION\gregory. --->
+					<cfif len(windowsAccount)><cfset windowsAccount = uCase(listFirst(windowsAccount, "\")) & "\" & listRest(windowsAccount, "\")></cfif>
+				</cfif>
+				<cfcatch type="any"><cfset showWindowsAccount = false></cfcatch>
+			</cftry>
+		</cfif>
+
 		<!---********************* Generic image upload editor *********************--->
 		<!--- Set the common vars for tinymce. ---> 
 		<cfsilent>
@@ -183,7 +211,7 @@
 
 		<!--- Create the top level dropdown --->
 		var roleDropdown = $("#roleDropdown").kendoDropDownList({
-			optionLabel: "Select...",
+			optionLabel: "Choose a role",
 			autoBind: false,
 			dataTextField: "RoleName",
 			dataValueField: "RoleId",
@@ -193,7 +221,7 @@
 			change: onRoleChange
 		}).data("kendoDropDownList");
 
-	<cfif isDefined("currentUserRoleId")>
+	<cfif isDefined("currentUserRoleId") and len(currentUserRoleId)>
 		<!--- Set default value by the value (this is used when the container is populated via the datasource). --->
 		var roleDropdown = $("#roleDropdown").data("kendoDropDownList");
 		roleDropdown.value(<cfoutput>#currentUserRoleId#</cfoutput>);
@@ -486,7 +514,12 @@
 					<!--- The new role and desc will be sent after the user types in the new role when the default capabilities have been changed. --->
 					newRole: $("#newRole").val(),
 					newRoleDesc: $("#newRoleDesc").val(),
-					capabilities: capabilityDropdown.toString()
+					capabilities: capabilityDropdown.toString(),
+				<cfif showWindowsAccount>
+					<!--- Only sent when the field is shown (an Administrator, Windows sign-in on). --->
+					windowsAccount: $.trim($("#windowsAccount").val()),
+					windowsUserId: <cfoutput>#val(userId)#</cfoutput>,
+				</cfif>
 				</cfif><!---<cfif detailAction eq 'update'>--->
 				},
 				dataType: "json",
@@ -547,7 +580,7 @@
 				<!--- Close the please wait dialog --->
 				kendo.ui.ExtWaitDialog.hide();
 				<!--- Display the errors --->
-				$.when(kendo.ui.ExtAlertDialog.show({ title: "Error saving user", message: response.errorMessage, icon: "k-ext-warning", width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>", height: "325px" }) // or k-ext-error, k-ext-question
+				$.when(kendo.ui.ExtAlertDialog.show({ title: "Error saving user", message: response.errorMessage, icon: "k-ext-warning", width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>", height: "225px" }) // or k-ext-error, k-ext-question
 				).done(function () {
 					<!--- Do nothing --->
 				});
@@ -1034,7 +1067,542 @@
 	</div>
 	</div>
 	</li>
+	</cfif><!---<cfif detailAction neq 'insert'> (it used to close inside Social Media Links; the panels were reordered 11-16) --->
 
+	<!--- Order (owner 11-16): Biography, Two-step Sign-in, Security Questions, Notification Preferences (owner 11-16 late), Social Media Links, Roles, User Logs. --->
+	<!---//***********************************************************************************************
+						Two-step sign-in (2026-11-15, common/cfc/TwoStep.cfc)
+	Your own user: set it up, recovery codes, remembered devices, turn it off. Another user's window (step 2): only the status,
+	and an Administrator can turn it off for them (a lost phone). Only for users who sign in with a password (not one made by
+	Windows sign-in). The inputs have no name, so the user form's Submit never sends them.
+	//************************************************************************************************--->
+	<cfif detailAction neq 'insert' and userName eq session.userName and left(password, 9) neq "!outside:">
+	<li id="twoStepPanel">
+		Two-step Sign-in
+	<div class="k-content">
+	<div style="padding: 15px;">
+	<cfset twoStepClass = HtmlUtilsObj.getKendoClass('')>
+	<cfoutput>
+	<table align="center" class="k-content adminBlocks" width="100%" cellpadding="5" cellspacing="0" border="0" style="table-layout: fixed">
+	<colgroup><col style="width: 20%"><col></colgroup>
+	  <tr><td colspan="2" class="#twoStepClass#">
+		After your password, two-step sign-in also asks for a 6-digit code from an authenticator app on your phone, so a stolen or guessed
+		password isn't enough to get in. Any authenticator app works, such as Google Authenticator, Microsoft Authenticator or 1Password.
+	  </td></tr>
+	  <!--- A break and dividers around the status so it stands out. --->
+	  <tr><td colspan="2" class="#twoStepClass#" style="height: 12px;"></td></tr>
+	  <tr class="blockSpacer"><td colspan="2" class="border #twoStepClass#"></td></tr>
+	  <tr>
+		<td class="#twoStepClass#" align="right">Status:</td>
+		<td class="#twoStepClass#"><span id="twoStepState">Loading...</span>
+			<button type="button" id="twoStepStart" class="k-button k-primary" title="Ask for a code from your phone after your password" style="display: none; margin-left: 10px;">Set up two-step sign-in</button>
+			<button type="button" id="twoStepShowOff" class="k-button" title="Turn off two-step sign-in; it asks for a code first" style="display: none; margin-left: 10px;">Turn off</button>
+		</td>
+	  </tr>
+	  <!--- Status, recovery codes and remembered devices alternate colors (white first) with a line between them (owner 11-19). --->
+	  <tr class="blockSpacer twoStepOnRow" style="display: none;"><td colspan="2" class="border #twoStepClass#"></td></tr>
+	  <tr class="twoStepOnRow" style="display: none;">
+		<td class="k-alt" align="right">Recovery codes:</td>
+		<td class="k-alt"><span id="twoStepRecoveryLeft"></span>
+			<button type="button" id="twoStepShowNewCodes" class="k-button" title="Make new codes; the old ones stop working" style="margin-left: 10px;">Make new recovery codes</button>
+		</td>
+	  </tr>
+	  <tr class="blockSpacer twoStepOnRow" style="display: none;"><td colspan="2" class="border #twoStepClass#"></td></tr>
+	  <tr class="twoStepOnRow" style="display: none;">
+		<td class="#twoStepClass#" align="right">Remembered devices:</td>
+		<td class="#twoStepClass#"><span id="twoStepDevices"></span>
+			<button type="button" id="twoStepForget" class="k-button" title="Make every remembered browser ask for a code again" style="display: none; margin-left: 10px;">Forget them</button>
+		</td>
+	  </tr>
+	  <!--- Passkeys (2026-11-19, members-only step 9): a second step instead of a code, with or without the app. Always shown. --->
+	  <tr class="blockSpacer"><td colspan="2" class="border #twoStepClass#"></td></tr>
+	  <tr>
+		<td class="k-alt" align="right" valign="top">Passkeys:</td>
+		<td class="k-alt"><div id="twoStepPasskeyList"></div>
+			<button type="button" id="twoStepAddPasskey" class="k-button" title="Use your fingerprint, face, PIN or phone instead of a code" style="margin-top: 6px;">Add a passkey</button>
+			<div id="twoStepPasskeyNote" class="k-form-hint" style="display: block;">After your password, use your fingerprint, face, PIN or phone instead of typing a code. Your password is always still asked for.</div>
+		</td>
+	  </tr>
+	  <tr class="blockSpacer"><td colspan="2" class="border #twoStepClass#"></td></tr>
+	  <tr><td colspan="2" class="#twoStepClass#" style="height: 12px;"></td></tr>
+	  <tr class="twoStepSetupRow" style="display: none;">
+		<td class="#twoStepClass#" align="right" valign="top">1.</td>
+		<td class="#twoStepClass#">
+			On your authenticator app, add an account, then scan this code from inside the app.
+			Don't use your phone's camera: it may open a different app, such as a password manager.
+			<div><div id="twoStepQr" style="background: ##fff; display: inline-block; padding: 8px; margin: 8px 0; line-height: 0;"></div></div>
+			<div>Can't scan it? Type in this key instead: <strong id="twoStepKey" style="letter-spacing: 1px;"></strong></div>
+		</td>
+	  </tr>
+	  <tr class="blockSpacer twoStepSetupRow" style="display: none;"><td colspan="2" class="border #twoStepClass#"></td></tr>
+	  <tr class="twoStepSetupRow" style="display: none;">
+		<td class="#twoStepClass#" align="right">2.</td>
+		<td class="#twoStepClass#">
+			Type in the 6-digit code your authenticator app shows:
+			<input type="text" id="twoStepSetupCode" class="k-textbox" style="width: 120px; letter-spacing: 2px;" inputmode="numeric" autocomplete="one-time-code" maxlength="10">
+			<button type="button" id="twoStepTurnOn" class="k-button k-primary" title="Check the code and turn on two-step sign-in">Turn on</button>
+			<div id="twoStepSetupMessage" style="margin-top: 6px; font-weight: bold;"></div>
+		</td>
+	  </tr>
+	  <!--- The recovery codes, shown once: right after turning it on, or after making new ones. --->
+	  <tr class="twoStepCodesRow" style="display: none;">
+		<td class="#twoStepClass#" align="right" valign="top">Save these:</td>
+		<td class="#twoStepClass#">
+			These are your recovery codes. If you lose your phone, each one signs you in once in place of a code from your
+			authenticator app. Keep them somewhere safe away from your phone, such as a password manager or a printed copy.
+			They won't be shown again.
+			<div id="twoStepCodeList" style="font-family: monospace; font-size: 1.1em; letter-spacing: 1px; margin: 10px 0; display: grid; grid-template-columns: repeat(2, max-content); column-gap: 40px; row-gap: 4px;"></div>
+			<button type="button" id="twoStepCopyCodes" class="k-button" title="Copy the recovery codes">Copy</button>
+			<button type="button" id="twoStepCodesSaved" class="k-button k-primary" title="Hide the codes; they are not shown again" style="margin-left: 10px;">I've saved them</button>
+			<span id="twoStepCopyMessage" style="margin-left: 10px;"></span>
+		</td>
+	  </tr>
+	  <!--- One code box for the two things that ask for a code first: Turn off, and Make new recovery codes. --->
+	  <tr class="twoStepCheckRow" style="display: none;">
+		<td class="#twoStepClass#" align="right"></td>
+		<td class="#twoStepClass#">
+			<span id="twoStepCheckLabel"></span>
+			<input type="text" id="twoStepCheckCode" class="k-textbox" style="width: 140px; letter-spacing: 2px;" inputmode="numeric" autocomplete="one-time-code" maxlength="12">
+			<button type="button" id="twoStepCheckButton" class="k-button"></button>
+			<div id="twoStepCheckMessage" style="margin-top: 6px; font-weight: bold;"></div>
+		</td>
+	  </tr>
+	</table>
+	</cfoutput>
+	<script>
+	$(function () {
+		var url = "<cfoutput>#application.baseUrl#</cfoutput>/common/cfc/ProxyController.cfc?method=";
+		var token = "<cfoutput>#csrfToken#</cfoutput>";
+		var checkAction = "";
+		var shownCodes = [];
+		function call(method, data, done) {
+			jQuery.ajax({ type: "post", url: url + method, data: $.extend({ csrfToken: token }, data || {}), dataType: "json",
+				success: function (r) { if (typeof r === "string") { try { r = JSON.parse(r); } catch (e) { r = {}; } } done(r || {}); },
+				error: function (jqXHR) { if (jqXHR.status === 403) { createLoginWindow(); } else { done({ success: false, message: "The server could not be reached. Please try again." }); } } });
+		}
+		function show(status) {
+			$(".twoStepSetupRow, .twoStepCheckRow").hide();
+			// Required by the blog (Sign-in Options, 2026-11-16): it can't be turned off here.
+			var passkeys = status.passkeys || [];
+			renderPasskeys(passkeys);
+			$("#twoStepState").html((status.on ? "<strong>On</strong>" + (status.since ? " since " + $("<div/>").text(status.since).html() : "") + "." : (passkeys.length ? "<strong>On</strong> with a passkey." : "Off."))
+				+ (status.required ? " The blog requires it for you." : ""));
+			$("#twoStepStart").toggle(!status.on);
+			$("#twoStepShowOff").toggle(!!status.on && !status.required);
+			$(".twoStepOnRow").toggle(!!status.on);
+			var left = Number(status.recoveryLeft) || 0;
+			$("#twoStepRecoveryLeft").text(left === 0 ? "None. Make some, so you can still get in if you lose your phone."
+				: (left === 1 ? "1 left." : left + " left."));
+			var devices = Number(status.devices) || 0;
+			var days = Number(status.deviceDays) || 0;
+			$("#twoStepDevices").text(devices === 0 ? "None. Every sign-in asks for a code."
+				: (devices === 1 ? "1 browser skips the code until its " + days + " days are up." : devices + " browsers skip the code until their " + days + " days are up."));
+			$("#twoStepForget").toggle(devices > 0);
+			// Days 0 in Sign-in Options: devices aren't remembered, so the row goes.
+			$("#twoStepDevices").closest("tr").toggle(!!status.on && days > 0);
+		}
+		function load() { call("twoStepStatus", {}, function (r) { if (r.success) { show(r); } else { $("#twoStepState").text("Couldn't be loaded."); } }); }
+
+		// Passkeys (step 9).
+		function fromB64url(v) { var s = String(v).replace(/-/g, "+").replace(/_/g, "/"); while (s.length % 4) { s += "="; } var b = atob(s), a = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) { a[i] = b.charCodeAt(i); } return a.buffer; }
+		function toB64url(buf) { var a = new Uint8Array(buf), b = ""; for (var i = 0; i < a.length; i++) { b += String.fromCharCode(a[i]); } return btoa(b).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); }
+		function renderPasskeys(keys) {
+			var list = $("#twoStepPasskeyList").empty();
+			if (!keys.length) { list.text("None yet."); }
+			$.each(keys, function (i, k) {
+				var row = $('<div style="margin-bottom: 4px;"></div>');
+				row.append($("<strong></strong>").text(k.name || "Passkey"));
+				row.append(document.createTextNode(" (added " + (k.created || "") + (k.lastUsed ? ", last used " + k.lastUsed : "") + ") "));
+				var remove = $('<button type="button" class="k-button" title="Remove this passkey; it can no longer sign you in" style="margin-left: 6px;">Remove</button>');
+				remove.on("click", function () {
+					$.when(kendo.ui.ExtYesNoDialog.show({ title: "Remove this passkey?", message: "You won't be able to sign in with it any more. Remove it from the device's own passkeys too.", icon: "k-ext-question", width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>" })).done(function (answer) {
+						if (answer.button === "Yes") { call("adminPasskeyRemove", { passkeyId: k.passkeyId }, function () { load(); }); }
+					});
+				});
+				list.append(row.append(remove));
+			});
+			if (!window.PublicKeyCredential) { $("#twoStepAddPasskey").prop("disabled", true); $("#twoStepPasskeyNote").text("This browser can't make passkeys."); }
+		}
+		$("#twoStepAddPasskey").on("click", function () {
+			var button = $(this).prop("disabled", true);
+			var note = $("#twoStepPasskeyNote");
+			call("adminPasskeyOptions", {}, function (r) {
+				if (!r.success) { note.text(r.message || "Please sign in again."); button.prop("disabled", false); return; }
+				var o = r.options;
+				navigator.credentials.create({ publicKey: {
+					challenge: fromB64url(o.challenge), rp: o.rp, user: { id: fromB64url(o.user.id), name: o.user.name, displayName: o.user.displayName },
+					pubKeyCredParams: [ { type: "public-key", alg: -7 }, { type: "public-key", alg: -257 } ],
+					authenticatorSelection: { residentKey: "preferred", userVerification: "preferred" },
+					excludeCredentials: $.map(o.excludeCredentials || [], function (id) { return { type: "public-key", id: fromB64url(id) }; }),
+					timeout: o.timeout, attestation: "none" } })
+				.then(function (cred) {
+					var res = cred.response;
+					if (!res.getPublicKey || !res.getAuthenticatorData || !res.getPublicKeyAlgorithm) { note.text("This browser is too old to add a passkey. Please update it."); button.prop("disabled", false); return; }
+					call("adminPasskeyRegister", { credential: JSON.stringify({ id: cred.id, clientDataJSON: toB64url(res.clientDataJSON), authenticatorData: toB64url(res.getAuthenticatorData()),
+						publicKey: toB64url(res.getPublicKey()), publicKeyAlgorithm: res.getPublicKeyAlgorithm() }) }, function (r2) {
+						button.prop("disabled", false);
+						if (r2.success) { load(); } else { note.text(r2.message || "The passkey couldn't be added."); }
+					});
+				}, function (e) {
+					note.text(e && e.name === "NotAllowedError" ? "The passkey wasn't made (it was cancelled, or took too long)." : (e && e.name === "InvalidStateError" ? "This device already has a passkey for you." : "The passkey didn't work on this device."));
+					button.prop("disabled", false);
+				});
+			});
+		});
+		load();
+
+		function showCodes(codes) {
+			shownCodes = codes || [];
+			var list = $("#twoStepCodeList").empty();
+			$.each(shownCodes, function (i, c) { list.append($("<div/>").text(c)); });
+			$("#twoStepCopyMessage").text("");
+			$(".twoStepCodesRow").show();
+		}
+		$("#twoStepCopyCodes").on("click", function () {
+			var text = shownCodes.join("\n");
+			if (navigator.clipboard && window.isSecureContext) {
+				navigator.clipboard.writeText(text).then(function () { $("#twoStepCopyMessage").text("Copied."); }, function () { $("#twoStepCopyMessage").text("Couldn't copy. Select them and copy instead."); });
+			} else {
+				$("#twoStepCopyMessage").text("Couldn't copy here. Select them and copy instead.");
+			}
+		});
+		$("#twoStepCodesSaved").on("click", function () { shownCodes = []; $("#twoStepCodeList").empty(); $(".twoStepCodesRow").hide(); });
+
+		$("#twoStepStart").on("click", function () {
+			var button = $(this).prop("disabled", true);
+			call("twoStepBegin", {}, function (r) {
+				button.prop("disabled", false);
+				if (!r.success) { alert2("Not set up", r.message || "Please try again."); return; }
+				// The QR code is drawn here in the browser: the key never goes to an outside service.
+				$.ajax({ url: "<cfoutput>#application.baseUrl#</cfoutput>/common/libs/qrcode-generator/qrcode.js", dataType: "script", cache: true }).done(function () {
+					var qr = qrcode(0, "M");
+					qr.addData(r.uri);
+					qr.make();
+					$("#twoStepQr").html(qr.createSvgTag({ cellSize: 4, margin: 2 }));
+				});
+				$("#twoStepKey").text(r.key);
+				$("#twoStepSetupMessage").text("");
+				$("#twoStepStart").hide();
+				$(".twoStepSetupRow").show();
+				$("#twoStepSetupCode").val("").focus();
+			});
+		});
+		function turnOn() {
+			var code = $.trim($("#twoStepSetupCode").val());
+			if (!code) { $("#twoStepSetupMessage").text("Type in the code from your authenticator app."); return; }
+			$("#twoStepTurnOn").prop("disabled", true);
+			call("twoStepConfirm", { code: code }, function (r) {
+				$("#twoStepTurnOn").prop("disabled", false);
+				if (!r.success) { $("#twoStepSetupMessage").text(r.message || "Please try again."); return; }
+				$("#twoStepQr").empty(); $("#twoStepKey").text(""); $("#twoStepSetupMessage").text("");
+				showCodes(r.recoveryCodes);
+				alert2("Two-step sign-in is on", "From now on, signing in to the admin site asks for a code from your authenticator app after your password. Save your recovery codes, shown in the window.");
+				load();
+			});
+		}
+		$("#twoStepTurnOn").on("click", turnOn);
+
+		function openCheck(action, label, buttonText) {
+			checkAction = action;
+			$("#twoStepCheckLabel").text(label);
+			$("#twoStepCheckButton").text(buttonText);
+			$("#twoStepCheckMessage").text("");
+			$(".twoStepCheckRow").show();
+			$("#twoStepCheckCode").val("").focus();
+		}
+		$("#twoStepShowOff").on("click", function () { openCheck("off", "To turn it off, type in the code your authenticator app shows now:", "Turn off"); });
+		$("#twoStepShowNewCodes").on("click", function () { openCheck("codes", "To make new recovery codes, type in the code your authenticator app shows now. The old ones stop working:", "Make new codes"); });
+		function runCheck() {
+			var code = $.trim($("#twoStepCheckCode").val());
+			if (!code) { $("#twoStepCheckMessage").text("Type in the code from your authenticator app."); return; }
+			$("#twoStepCheckButton").prop("disabled", true);
+			call(checkAction === "off" ? "twoStepTurnOff" : "twoStepNewRecoveryCodes", { code: code }, function (r) {
+				$("#twoStepCheckButton").prop("disabled", false);
+				if (!r.success) { $("#twoStepCheckMessage").text(r.message || "Please try again."); return; }
+				if (checkAction === "off") {
+					$(".twoStepCodesRow").hide(); $("#twoStepCodeList").empty(); shownCodes = [];
+					alert2("Two-step sign-in is off", "Signing in to the admin site asks only for your password again. You can remove this blog from your authenticator app.");
+				} else {
+					showCodes(r.recoveryCodes);
+				}
+				load();
+			});
+		}
+		$("#twoStepCheckButton").on("click", runCheck);
+		$("#twoStepForget").on("click", function () {
+			var button = $(this).prop("disabled", true);
+			call("twoStepForgetDevices", {}, function (r) {
+				button.prop("disabled", false);
+				if (!r.success) { alert2("Not done", r.message || "Please try again."); return; }
+				load();
+			});
+		});
+		// Enter in a code box does its button, never the user form.
+		$("#twoStepSetupCode").on("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); turnOn(); } });
+		$("#twoStepCheckCode").on("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); runCheck(); } });
+	});
+	</script>
+	</div>
+	</div>
+	</li>
+	<cfelseif detailAction neq 'insert' and left(password, 9) eq "!outside:">
+	<!--- A user made by Windows sign-in has no Galaxie password, so there's no second step to add. Shown anyway, so every user window has the section. --->
+	<li id="twoStepPanel">
+		Two-step Sign-in
+	<div class="k-content">
+	<div style="padding: 15px;">
+	<cfset twoStepClass = HtmlUtilsObj.getKendoClass('')>
+	<cfoutput>
+	<table align="center" class="k-content adminBlocks" width="100%" cellpadding="5" cellspacing="0" border="0" style="table-layout: fixed">
+	  <tr><td class="#twoStepClass#">
+		<cfif userName eq session.userName>You sign<cfelse>#encodeForHtml(userName)# signs</cfif> in with Windows, so two-step sign-in isn't used here.
+		Two-step sign-in is for people who sign in with a user name and a Galaxie password.
+	  </td></tr>
+	</table>
+	</cfoutput>
+	</div>
+	</div>
+	</li>
+	<cfelseif detailAction eq 'update' and userName neq session.userName>
+	<!--- Another user's window: the status only. Setting it up needs their phone, so only they can. --->
+	<cftry>
+		<cfif not structKeyExists(application, "signIn") or not structKeyExists(application.signIn, "keyedHash")>
+			<cfset application.signIn = createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".common.cfc.SignIn" : "common.cfc.SignIn").init()>
+		</cfif>
+		<cfset twoStepOther = createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".common.cfc.TwoStep" : "common.cfc.TwoStep").init(application.signIn).getStatus(val(URL.optArgs), userName)>
+		<cfcatch type="any">
+			<cfset twoStepOther = { "on": false, "since": "", "failed": true }>
+		</cfcatch>
+	</cftry>
+	<cfset twoStepIsAdmin = listFindNoCase(session.roles ?: "", "Administrator") gt 0>
+	<li id="twoStepPanel">
+		Two-step Sign-in
+	<div class="k-content">
+	<div style="padding: 15px;">
+	<cfset twoStepClass = HtmlUtilsObj.getKendoClass('')>
+	<cfoutput>
+	<table align="center" class="k-content adminBlocks" width="100%" cellpadding="5" cellspacing="0" border="0" style="table-layout: fixed">
+	<colgroup><col style="width: 20%"><col></colgroup>
+	  <tr><td colspan="2" class="#twoStepClass#">
+		<cfif twoStepOther.on>Two-step sign-in can only be changed by the person it's for, from their own User Profile.<cfelse>Two-step sign-in can only be set up by the person it's for. #encodeForHtml(userName)# can turn it on from their own User Profile.</cfif>
+	  </td></tr>
+	  <tr><td colspan="2" class="#twoStepClass#" style="height: 12px;"></td></tr>
+	  <tr class="blockSpacer"><td colspan="2" class="border #twoStepClass#"></td></tr>
+	  <tr>
+		<td class="#twoStepClass#" align="right">Status:</td>
+		<td class="#twoStepClass#"><span id="twoStepOtherState"><cfif structKeyExists(twoStepOther, "failed")>Couldn't be loaded.<cfelseif twoStepOther.on><strong>On</strong><cfif len(twoStepOther.since)> since #encodeForHtml(twoStepOther.since)#</cfif>.<cfelse>Off.</cfif><cfif twoStepOther.required ?: false> The blog requires it for #encodeForHtml(userName)#.</cfif></span>
+			<cfif twoStepOther.on and twoStepIsAdmin>
+			<button type="button" id="twoStepAdminOff" class="k-button" title="Turn off their two-step sign-in, such as after a lost phone" style="margin-left: 10px;">Turn off for this user</button>
+			</cfif>
+		</td>
+	  </tr>
+	  <tr class="blockSpacer"><td colspan="2" class="border #twoStepClass#"></td></tr>
+	</table>
+	</cfoutput>
+	<cfif twoStepOther.on and twoStepIsAdmin>
+	<script>
+	$(function () {
+		$("#twoStepAdminOff").on("click", function () {
+			var button = $(this);
+			$.when(kendo.ui.ExtYesNoDialog.show({ title: "Turn off two-step sign-in?",
+				message: "<cfoutput>#encodeForJavaScript(userName)##(twoStepOther.required ?: false) ? ' will be asked to set it up again on a new phone the next time they sign in.' : ' will sign in with only their password until they set it up again.'#</cfoutput> Do this when they've lost their phone and have no recovery codes left.",
+				icon: "k-ext-question", width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>" })).done(function (answer) {
+				if (answer['button'] !== 'Yes') { return; }
+				button.prop("disabled", true);
+				jQuery.ajax({ type: "post", url: "<cfoutput>#application.baseUrl#</cfoutput>/common/cfc/ProxyController.cfc?method=twoStepAdminTurnOff",
+					data: { csrfToken: "<cfoutput>#csrfToken#</cfoutput>", userId: "<cfoutput>#val(URL.optArgs)#</cfoutput>" }, dataType: "json",
+					success: function (r) {
+						if (typeof r === "string") { try { r = JSON.parse(r); } catch (e) { r = {}; } }
+						button.prop("disabled", false);
+						if (r && r.success) { $("#twoStepOtherState").text("Off."); button.hide(); }
+						else { alert2("Not turned off", (r && r.message) || "Please try again."); }
+					},
+					error: function (jqXHR) { button.prop("disabled", false); if (jqXHR.status === 403) { createLoginWindow(); } else { alert2("Not turned off", "The server could not be reached. Please try again."); } }
+				});
+			});
+		});
+	});
+	</script>
+	</cfif>
+	</div>
+	</div>
+	</li>
+	</cfif>
+
+	<!---//***********************************************************************************************
+						Security Questions
+	//************************************************************************************************--->
+	<li>
+		Security Questions
+	<div class="k-content">
+	<div style="padding: 15px;">
+	<table align="center" class="k-content" width="100%" cellpadding="2" cellspacing="0">
+		
+	<!-- Border -->
+	  <tr height="2px">
+		  <td align="left" valign="top" colspan="<cfoutput>#thisColSpan#</cfoutput>" class="<cfoutput>#thisContentClass#</cfoutput>"></td>
+	  </tr>
+	  <cfsilent>
+	  <!--- Set the class for alternating rows. --->
+	  <!---After the first row, the content class should be the current class. --->
+	  <cfset thisContentClass = HtmlUtilsObj.getKendoClass(thisContentClass)>
+	  </cfsilent>
+	  <tr height="2px">
+		  <td align="left" valign="top" colspan="2" class="border <cfoutput>#thisContentClass#</cfoutput>"></td>
+	  </tr>
+	  <!-- Form content -->
+	<cfif session.isMobile>
+	  <tr valign="middle">
+		<td class="<cfoutput>#thisContentClass#</cfoutput>" colspan="2">
+			<label for="securityAnswer1">What is the name of your favorite pet?</label>
+		</td>
+	   </tr>
+	   <tr>
+		<td class="<cfoutput>#thisContentClass#</cfoutput>" colspan="2">
+			<input type="text" id="securityAnswer1" name="securityAnswer1" value="<cfoutput>#securityAnswer1#</cfoutput>" class="k-textbox"<cfif securityAnswersRequired> required</cfif> validationMessage="Name of favorite pet is required" style="width:95%" />
+		</td>
+	  </tr>
+	<cfelse><!---<cfif session.isMobile>--->
+	  <tr valign="middle">
+		<td align="right" valign="middle" class="<cfoutput>#thisContentClass#</cfoutput>" style="width: 20%">
+			<label for="securityAnswer1">What is the name of your favorite pet?</label>
+		</td>
+		<td align="left" class="<cfoutput>#thisContentClass#</cfoutput>" height="30px">
+			<input type="text" id="securityAnswer1" name="securityAnswer1" value="<cfoutput>#securityAnswer1#</cfoutput>" class="k-textbox"<cfif securityAnswersRequired> required</cfif> validationMessage="Name of favorite pet is required" style="width:66%" /> 
+		</td>
+	  </tr>
+	</cfif><!---<cfif session.isMobile>--->
+	  <!-- Border -->
+	  <tr height="2px">
+		  <td align="left" valign="top" colspan="<cfoutput>#thisColSpan#</cfoutput>" class="<cfoutput>#thisContentClass#</cfoutput>"></td>
+	  </tr>
+	  <cfsilent>
+	  <!--- Set the class for alternating rows. --->
+	  <!---After the first row, the content class should be the current class. --->
+	  <cfset thisContentClass = HtmlUtilsObj.getKendoClass(thisContentClass)>
+	  </cfsilent>
+	  <tr height="2px">
+		  <td align="left" valign="top" colspan="2" class="border <cfoutput>#thisContentClass#</cfoutput>"></td>
+	  </tr>
+	  <!-- Form content -->
+	<cfif session.isMobile>
+	  <tr valign="middle">
+		<td class="<cfoutput>#thisContentClass#</cfoutput>" colspan="2">
+			<label for="securityAnswer2">What is the name of your favorite childhood friend?</label>
+		</td>
+	   </tr>
+	   <tr>
+		<td class="<cfoutput>#thisContentClass#</cfoutput>" colspan="2">
+			<input id="securityAnswer2" name="securityAnswer2" type="text" value="<cfoutput>#securityAnswer2#</cfoutput>" class="k-textbox"<cfif securityAnswersRequired> required</cfif> validationMessage="Name of favorite friend is required" style="width: 95%"/> 
+		</td>
+
+	  </tr>
+	<cfelse><!---<cfif session.isMobile>--->
+	  <tr valign="middle" height="30px">
+		<td align="right" valign="middle" class="<cfoutput>#thisContentClass#</cfoutput>" height="30px" style="width: 20%">
+			<label for="securityAnswer2">What is the name of your favorite childhood friend?</label>
+		</td>
+		<td align="left" class="<cfoutput>#thisContentClass#</cfoutput>">
+			<input id="securityAnswer2" name="securityAnswer2" type="text" value="<cfoutput>#securityAnswer2#</cfoutput>" class="k-textbox"<cfif securityAnswersRequired> required</cfif> validationMessage="Name of favorite friend is required" style="width: 66%"/> 
+		</td>
+	  </tr>
+	</cfif><!---<cfif session.isMobile>--->
+	  <!-- Border -->
+	  <tr height="2px">
+		  <td align="left" valign="top" colspan="<cfoutput>#thisColSpan#</cfoutput>" class="<cfoutput>#thisContentClass#</cfoutput>"></td>
+	  </tr>
+	  <cfsilent>
+	  <!--- Set the class for alternating rows. --->
+	  <!---After the first row, the content class should be the current class. --->
+	  <cfset thisContentClass = HtmlUtilsObj.getKendoClass(thisContentClass)>
+	  </cfsilent>
+	  <tr height="2px">
+		  <td align="left" valign="top" colspan="2" class="border <cfoutput>#thisContentClass#</cfoutput>"></td>
+	  </tr>
+	  <!-- Form content -->
+	<cfif session.isMobile>
+	  <tr valign="middle">
+		<td class="<cfoutput>#thisContentClass#</cfoutput>" colspan="2">
+			<label for="securityAnswer3">What is your favorite place?</label>
+		</td>
+	   </tr>
+	   <tr>
+		<td class="<cfoutput>#thisContentClass#</cfoutput>" colspan="2">
+			<input id="securityAnswer3" name="securityAnswer3" type="text" value="<cfoutput>#securityAnswer3#</cfoutput>" class="k-textbox"<cfif securityAnswersRequired> required</cfif> validationMessage="Name of favorite place is required" class="k-texbox" style="width: 95%" />  
+		</td>
+	  </tr>
+	<cfelse><!---<cfif session.isMobile>--->
+	  <tr valign="middle" height="30px">
+		<td align="right" valign="middle" class="<cfoutput>#thisContentClass#</cfoutput>" height="30px" style="width: 20%">
+			<label for="securityAnswer3">What is your favorite place?</label>
+		</td>
+		<td align="left" class="<cfoutput>#thisContentClass#</cfoutput>">
+			<input id="securityAnswer3" name="securityAnswer3" type="text" value="<cfoutput>#securityAnswer3#</cfoutput>" class="k-textbox"<cfif securityAnswersRequired> required</cfif> validationMessage="Name of favorite place is required" class="k-texbox" style="width: 66%" /> 
+		</td>
+	  </tr>
+	</cfif><!---<cfif session.isMobile>--->
+	</table>
+	</div>
+	</div>
+	</li>
+
+	<!---//***********************************************************************************************
+						Notifications (2026-11-16, owner): which notifications this person wants. Their own profile only:
+						each person decides for themselves. Saved by its own button (ProxyController.cfc saveNotificationSettings);
+						the checkboxes have no name, so the user form's Submit never sends them. See common/cfc/NotificationSettings.cfc.
+	//************************************************************************************************--->
+	<cfif detailAction neq 'insert' and userName eq session.userName>
+	<cfset notifyKinds = createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".common.cfc.NotificationSettings" : "common.cfc.NotificationSettings").init().getForUser(val(URL.optArgs), session.capabilityList ?: "", session.roles ?: "")>
+	<cfset notifyClass = HtmlUtilsObj.getKendoClass('')>
+	<li id="notificationsPanel">
+		Notification Preferences
+	<div class="k-content">
+	<div style="padding: 15px;">
+	<table align="center" class="k-content adminBlocks" width="100%" cellpadding="5" cellspacing="0" border="0">
+		<tr><td class="<cfoutput>#notifyClass#</cfoutput>">Messages that pop up at the top right of the page while you're signed in, then fade away. Uncheck the ones you don't want.</td></tr>
+		<tr class="blockSpacer"><td class="<cfoutput>#notifyClass#</cfoutput>"></td></tr>
+		<!--- One row per kind, alternating colors (white first) with a line between rows (owner 11-19). --->
+		<cfset notifyClass = "">
+		<cfloop array="#notifyKinds#" index="notifyKind">
+		<cfset notifyClass = HtmlUtilsObj.getKendoClass(notifyClass)>
+		<tr class="blockSpacer"><td class="border <cfoutput>#notifyClass#</cfoutput>"></td></tr>
+		<tr>
+			<td class="<cfoutput>#notifyClass#</cfoutput>">
+				<label style="display: block; padding: 2px 0 2px 14px;"><input type="checkbox" class="k-checkbox notifyKind" value="<cfoutput>#encodeForHtmlAttribute(notifyKind.key)#</cfoutput>"<cfif notifyKind.on> checked</cfif>> <cfoutput>#encodeForHtml(notifyKind.label)#</cfoutput></label>
+			</td>
+		</tr>
+		</cfloop>
+		<cfset notifyClass = HtmlUtilsObj.getKendoClass(notifyClass)>
+		<tr class="blockSpacer"><td class="border <cfoutput>#notifyClass#</cfoutput>"></td></tr>
+		<tr>
+			<td class="<cfoutput>#notifyClass#</cfoutput>">
+				<button type="button" class="k-button k-primary" id="notifySave" style="box-sizing: border-box; width: 190px;">Save notifications</button>
+				<div class="k-form-hint">They take effect on the next page you open.</div>
+			</td>
+		</tr>
+	</table>
+	<!--- Inside the panel's content: directly in the panel list, Kendo's PanelBar made the script a panel of its own, shown as text. --->
+	<script>
+		$("#notifySave").on("click", function () {
+			var button = $(this).prop("disabled", true);
+			var on = $(".notifyKind:checked").map(function () { return this.value; }).get().join(",");
+			jQuery.ajax({ type: "post", url: "<cfoutput>#application.baseUrl#</cfoutput>/common/cfc/ProxyController.cfc?method=saveNotificationSettings", dataType: "json",
+				data: { csrfToken: "<cfoutput>#csrfToken#</cfoutput>", onKeys: on } })
+				.done(function (r) {
+					if (typeof r === "string") { try { r = JSON.parse(r); } catch (e) {} }
+					if (r && r.success) { galaxieSaved("Your notification choices were saved."); }
+					else { alert2("Not saved", (r && r.message) || "Your notification settings could not be saved."); }
+				})
+				.fail(function (jqXHR) { if (jqXHR.status === 403) { createLoginWindow(); } else { alert2("Not saved", "Your notification settings could not be saved."); } })
+				.always(function () { button.prop("disabled", false); });
+		});
+	</script>
+	</div>
+	</div>
+	</li>
+	</cfif>
+
+	<cfif detailAction neq 'insert'>
 	<!---//***********************************************************************************************
 						Social Media Links
 	//************************************************************************************************--->
@@ -1183,129 +1751,12 @@
 	  </tr>
 	</cfif><!---<cfif session.isMobile>--->
 	
-  </cfif><!---<cfif detailAction neq 'insert'>--->	
 		  
 	</table>
 	</div>
 	</div>
 	</li>
-
-	<!---//***********************************************************************************************
-						Security Questions
-	//************************************************************************************************--->
-	<li>
-		Security Questions
-	<div class="k-content">
-	<div style="padding: 15px;">
-	<table align="center" class="k-content" width="100%" cellpadding="2" cellspacing="0">
-		
-	<!-- Border -->
-	  <tr height="2px">
-		  <td align="left" valign="top" colspan="<cfoutput>#thisColSpan#</cfoutput>" class="<cfoutput>#thisContentClass#</cfoutput>"></td>
-	  </tr>
-	  <cfsilent>
-	  <!--- Set the class for alternating rows. --->
-	  <!---After the first row, the content class should be the current class. --->
-	  <cfset thisContentClass = HtmlUtilsObj.getKendoClass(thisContentClass)>
-	  </cfsilent>
-	  <tr height="2px">
-		  <td align="left" valign="top" colspan="2" class="border <cfoutput>#thisContentClass#</cfoutput>"></td>
-	  </tr>
-	  <!-- Form content -->
-	<cfif session.isMobile>
-	  <tr valign="middle">
-		<td class="<cfoutput>#thisContentClass#</cfoutput>" colspan="2">
-			<label for="securityAnswer1">What is the name of your favorite pet?</label>
-		</td>
-	   </tr>
-	   <tr>
-		<td class="<cfoutput>#thisContentClass#</cfoutput>" colspan="2">
-			<input type="text" id="securityAnswer1" name="securityAnswer1" value="<cfoutput>#securityAnswer1#</cfoutput>" class="k-textbox" required validationMessage="Name of favorite pet is required" style="width:95%" />
-		</td>
-	  </tr>
-	<cfelse><!---<cfif session.isMobile>--->
-	  <tr valign="middle">
-		<td align="right" valign="middle" class="<cfoutput>#thisContentClass#</cfoutput>" style="width: 20%">
-			<label for="securityAnswer1">What is the name of your favorite pet?</label>
-		</td>
-		<td align="left" class="<cfoutput>#thisContentClass#</cfoutput>" height="30px">
-			<input type="text" id="securityAnswer1" name="securityAnswer1" value="<cfoutput>#securityAnswer1#</cfoutput>" class="k-textbox" required validationMessage="Name of favorite pet is required" style="width:66%" /> 
-		</td>
-	  </tr>
-	</cfif><!---<cfif session.isMobile>--->
-	  <!-- Border -->
-	  <tr height="2px">
-		  <td align="left" valign="top" colspan="<cfoutput>#thisColSpan#</cfoutput>" class="<cfoutput>#thisContentClass#</cfoutput>"></td>
-	  </tr>
-	  <cfsilent>
-	  <!--- Set the class for alternating rows. --->
-	  <!---After the first row, the content class should be the current class. --->
-	  <cfset thisContentClass = HtmlUtilsObj.getKendoClass(thisContentClass)>
-	  </cfsilent>
-	  <tr height="2px">
-		  <td align="left" valign="top" colspan="2" class="border <cfoutput>#thisContentClass#</cfoutput>"></td>
-	  </tr>
-	  <!-- Form content -->
-	<cfif session.isMobile>
-	  <tr valign="middle">
-		<td class="<cfoutput>#thisContentClass#</cfoutput>" colspan="2">
-			<label for="securityAnswer2">What is the name of your favorite childhood friend?</label>
-		</td>
-	   </tr>
-	   <tr>
-		<td class="<cfoutput>#thisContentClass#</cfoutput>" colspan="2">
-			<input id="securityAnswer2" name="securityAnswer2" type="text" value="<cfoutput>#securityAnswer2#</cfoutput>" class="k-textbox" required validationMessage="Name of favorite friend is required" style="width: 95%"/> 
-		</td>
-
-	  </tr>
-	<cfelse><!---<cfif session.isMobile>--->
-	  <tr valign="middle" height="30px">
-		<td align="right" valign="middle" class="<cfoutput>#thisContentClass#</cfoutput>" height="30px" style="width: 20%">
-			<label for="securityAnswer2">What is the name of your favorite childhood friend?</label>
-		</td>
-		<td align="left" class="<cfoutput>#thisContentClass#</cfoutput>">
-			<input id="securityAnswer2" name="securityAnswer2" type="text" value="<cfoutput>#securityAnswer2#</cfoutput>" class="k-textbox" required validationMessage="Name of favorite friend is required" style="width: 66%"/> 
-		</td>
-	  </tr>
-	</cfif><!---<cfif session.isMobile>--->
-	  <!-- Border -->
-	  <tr height="2px">
-		  <td align="left" valign="top" colspan="<cfoutput>#thisColSpan#</cfoutput>" class="<cfoutput>#thisContentClass#</cfoutput>"></td>
-	  </tr>
-	  <cfsilent>
-	  <!--- Set the class for alternating rows. --->
-	  <!---After the first row, the content class should be the current class. --->
-	  <cfset thisContentClass = HtmlUtilsObj.getKendoClass(thisContentClass)>
-	  </cfsilent>
-	  <tr height="2px">
-		  <td align="left" valign="top" colspan="2" class="border <cfoutput>#thisContentClass#</cfoutput>"></td>
-	  </tr>
-	  <!-- Form content -->
-	<cfif session.isMobile>
-	  <tr valign="middle">
-		<td class="<cfoutput>#thisContentClass#</cfoutput>" colspan="2">
-			<label for="securityAnswer3">What is your favorite place?</label>
-		</td>
-	   </tr>
-	   <tr>
-		<td class="<cfoutput>#thisContentClass#</cfoutput>" colspan="2">
-			<input id="securityAnswer3" name="securityAnswer3" type="text" value="<cfoutput>#securityAnswer3#</cfoutput>" class="k-textbox" required validationMessage="Name of favorite place is required" class="k-texbox" style="width: 95%" />  
-		</td>
-	  </tr>
-	<cfelse><!---<cfif session.isMobile>--->
-	  <tr valign="middle" height="30px">
-		<td align="right" valign="middle" class="<cfoutput>#thisContentClass#</cfoutput>" height="30px" style="width: 20%">
-			<label for="securityAnswer3">What is your favorite place?</label>
-		</td>
-		<td align="left" class="<cfoutput>#thisContentClass#</cfoutput>">
-			<input id="securityAnswer3" name="securityAnswer3" type="text" value="<cfoutput>#securityAnswer3#</cfoutput>" class="k-textbox" required validationMessage="Name of favorite place is required" class="k-texbox" style="width: 66%" /> 
-		</td>
-	  </tr>
-	</cfif><!---<cfif session.isMobile>--->
-	</table>
-	</div>
-	</div>
-	</li>
+	</cfif><!---<cfif detailAction neq 'insert'>--->
 	<cfif detailAction eq 'update'>	
 	<!---//***********************************************************************************************
 						Roles
@@ -1347,10 +1798,50 @@
 			<label for="role">Roles</label>
 		</td>
 		<td align="left" class="<cfoutput>#thisContentClass#</cfoutput>">
-			<select id="roleDropdown" name="roleDropdown" required validationMessage="Role is required" style="width: 45%; font-weight: 300;"></select>   
+			<select id="roleDropdown" name="roleDropdown" required validationMessage="Role is required" style="width: 45%; font-weight: 300;"></select>
 		</td>
 	  </tr>
 	</cfif><!---<cfif session.isMobile>--->
+	<cfif showWindowsAccount>
+	  <!--- Windows account (2026-11-14): who signs in as this user with Windows sign-in. --->
+	  <tr height="2px">
+		  <td align="left" valign="top" colspan="2" class="border <cfoutput>#thisContentClass#</cfoutput>"></td>
+	  </tr>
+	  <tr>
+		<td colspan="2" class="<cfoutput>#thisContentClass#</cfoutput>">
+			The Windows account that signs in as this user, eg. DOMAIN\jsmith. Leave it empty if they don't use Windows sign-in.
+		</td>
+	  </tr>
+	  <cfif len(windowsAccount) and not len(currentUserRole)>
+	  <!--- Its own row, so it doesn't crowd the line above (owner 11-14). --->
+	  <tr height="2px">
+		  <td align="left" valign="top" colspan="2" class="border <cfoutput>#thisContentClass#</cfoutput>"></td>
+	  </tr>
+	  <tr>
+		<td colspan="2" class="<cfoutput>#thisContentClass#</cfoutput>">
+			<strong>This person asked for access with Windows.</strong> Give them a role to let them in, or delete the user to turn them away.
+		</td>
+	  </tr>
+	  </cfif>
+	  <tr height="2px">
+		  <td align="left" valign="top" colspan="2" class="border <cfoutput>#thisContentClass#</cfoutput>"></td>
+	  </tr>
+	  <tr valign="middle" height="30px">
+		<cfif session.isMobile>
+		<td class="<cfoutput>#thisContentClass#</cfoutput>" colspan="2">
+			<label for="windowsAccount">Windows account</label><br>
+			<input type="text" id="windowsAccount" name="windowsAccount" value="<cfoutput>#encodeForHtmlAttribute(windowsAccount)#</cfoutput>" maxlength="255" autocomplete="off" class="k-textbox" style="width: 95%">
+		</td>
+		<cfelse>
+		<td align="right" valign="middle" class="<cfoutput>#thisContentClass#</cfoutput>" style="width: 20%">
+			<label for="windowsAccount">Windows account</label>
+		</td>
+		<td align="left" class="<cfoutput>#thisContentClass#</cfoutput>">
+			<input type="text" id="windowsAccount" name="windowsAccount" value="<cfoutput>#encodeForHtmlAttribute(windowsAccount)#</cfoutput>" maxlength="255" autocomplete="off" class="k-textbox" style="width: 45%">
+		</td>
+		</cfif>
+	  </tr>
+	</cfif><!---<cfif showWindowsAccount>--->
 	  <!-- Border -->
 	  <tr height="2px">
 		  <td align="left" valign="top" colspan="<cfoutput>#thisColSpan#</cfoutput>" class="<cfoutput>#thisContentClass#</cfoutput>"></td>
@@ -1396,7 +1887,7 @@
 	</div>
 	</div>
 	</li>
-	</cfif><!---<cfif detailAction eq 'update'>--->	
+	</cfif><!---<cfif detailAction eq 'update'>--->
 	<!---//***********************************************************************************************
 						User Logs
 	//************************************************************************************************--->
@@ -1428,7 +1919,7 @@
 	   </tr>
 	   <tr>
 		<td class="<cfoutput>#thisContentClass#</cfoutput>" colspan="2">
-			<button id="logonHistory" class="k-button normalFontWeight" type="button" style="width: 175px" onClick="javascript:createAdminInterfaceWindow(58, '<cfoutput>#fullName#</cfoutput>');">Login History</button>
+			<button id="logonHistory" class="k-button normalFontWeight" type="button" style="width: 175px" onClick="javascript:createAdminInterfaceWindow(58, '<cfoutput>#fullName#</cfoutput>');" title="When this user signed in, and from where">Sign-in History</button>
 		</td>
 	  </tr>
 	<cfelse><!---<cfif session.isMobile>--->
@@ -1438,7 +1929,7 @@
 			<label>Logs</label>
 		</td>
 		<td valign="bottom" align="left" class="<cfoutput>#thisContentClass#</cfoutput>">
-			<button id="logonHistory" class="k-button normalFontWeight" type="button" style="width: 175px" onClick="javascript:createAdminInterfaceWindow(58, '<cfoutput>#fullName#</cfoutput>');">Login History</button>
+			<button id="logonHistory" class="k-button normalFontWeight" type="button" style="width: 175px" onClick="javascript:createAdminInterfaceWindow(58, '<cfoutput>#fullName#</cfoutput>');" title="When this user signed in, and from where">Sign-in History</button>
 		</td>
 	  </tr>
 	</cfif><!---<cfif session.isMobile>--->

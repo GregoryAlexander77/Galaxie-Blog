@@ -14,7 +14,7 @@ limits go as fixed* names, since the grid's filters send the plain column names.
 	<cfset pageTitle = "Visitor Statistics by User" & URL.optArgs>
 </cfif>
 <!--- Append the IpAddressId --->
-<cfif structKeyExists(URL, "otherArgs")  and isNumeric(URL.optArgs) and URL.otherArgs gt 0>
+<cfif structKeyExists(URL, "otherArgs") and isNumeric(URL.otherArgs) and URL.otherArgs gt 0>
 	<cfset getUrl = getUrl & '&fixedIpAddressId=' & URL.otherArgs>
 	<cfset pageTitle = "Visitor Statistics By IP">
 </cfif>
@@ -61,12 +61,10 @@ made from one site in the last 30 days (0 is everything in the log), bots left o
 	<cfinclude template="#application.baseUrl#/common/libs/jsGrid/kendoThemeCss.cfm">
 	<script type="text/javascript" src="#application.baseUrl#/common/libs/jsGrid/jsgrid.min.js"></script>
 	<script type="text/javascript" src="#application.baseUrl#/common/libs/dayjs/dayjs.min.js"></script>
-	</cfoutput><!-- Fontawesome css -->
-	<link rel="stylesheet" href="https://stackpath.bootstrapcdn.com/font-awesome/4.7.0/css/font-awesome.min.css">
+	</cfoutput><!--- Font Awesome: the admin page already loads 6.7.2 (head.cfm), and 6 still answers to the 4.x name "FontAwesome" used by the buttons below, so the old 4.7 link from stackpath.bootstrapcdn.com is gone (2026-11-11). --->
 	
 	<cfif len(pageTitle)><h2><cfoutput>#pageTitle#</cfoutput></h2></cfif>
-	<p>All columns are sortable and searchable. To search, enter the search term on top of the column and click the search link at the right of the page.However, all of data inside the retention period specified in the blog options interface is intact in the VisitorLog table in the database if you need to perform further manual analsis.<br/>
-	Each page is loaded from the server as you move through the pages, so the whole log is here.</p>
+	<p>Every visit to your site while visitor logging is on, newest first: the post they read, where they came from, whether it looked like a bot, and who they were signed in as. Visits are kept for as long as Blog Options &gt; Logging says. Each page loads from the server as you move through the pages, so the whole log is here. To search, type above a column and press the search button on the right.</p>
 	
 	<style>
 		body {
@@ -356,15 +354,15 @@ made from one site in the last 30 days (0 is everything in the log), bots left o
 				updateButtonClass: "jsgrid-update-button",
 				cancelEditButtonClass: "jsgrid-cancel-edit-button",
 
-				searchModeButtonTooltip: "Switch to searching",
-				insertModeButtonTooltip: "Switch to inserting",
-				editButtonTooltip: "Edit",
-				deleteButtonTooltip: "Delete",
-				searchButtonTooltip: "Search",
-				clearFilterButtonTooltip: "Clear filter",
-				insertButtonTooltip: "Insert",
-				updateButtonTooltip: "Update",
-				cancelEditButtonTooltip: "Cancel edit",
+				searchModeButtonTooltip: "Show the search row",
+				insertModeButtonTooltip: "Show the row for adding a new visit",
+				editButtonTooltip: "Change this row here in the grid",
+				deleteButtonTooltip: "Delete this visit from the log",
+				searchButtonTooltip: "Search for what you typed in the search row",
+				clearFilterButtonTooltip: "Clear the search and show everything",
+				insertButtonTooltip: "Add this new visit",
+				updateButtonTooltip: "Save the changes to this row",
+				cancelEditButtonTooltip: "Throw away the changes to this row",
 
 				editButton: <cfoutput>#showEditButton#</cfoutput>,
 				deleteButton: false,

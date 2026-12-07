@@ -1,0 +1,50 @@
+/* Galaxie Tabs (2026-11-19, owner). See common/js/galaxieTabs.js. The colors come from the theme's own Kendo tab strip styles. */
+
+/* Before the script runs (and wherever it doesn't, such as a printout): each tab one after the other under its title. */
+.galaxieTabs { margin: 1em 0 1.5em; }
+.galaxieTabs:not(.galaxieTabsReady) > .galaxieTab { margin-bottom: 1em; }
+.galaxieTabs .galaxieTabTitle { margin: 0 0 .4em; }
+
+/* Built: a tab row, then the chosen tab. The title is in the tab row now, so not repeated in the tab. */
+.galaxieTabs.galaxieTabsReady { display: block; padding: 0; border-width: 0; background: none; }
+.galaxieTabs.galaxieTabsReady > .galaxieTabsList { display: flex; flex-wrap: wrap; margin: 0; padding: 0; list-style: none; }
+.galaxieTabs.galaxieTabsReady > .galaxieTabsList > .k-item { cursor: pointer; list-style: none; }
+.galaxieTabs.galaxieTabsReady > .galaxieTabsList > .k-item > .k-link { display: block; padding: .5em 1em; }
+.galaxieTabs.galaxieTabsReady > .galaxieTab { padding: 1em; margin: 0; }
+/* The theme hides every .k-content of a tab strip and leaves showing the chosen one to Kendo's script; ours does it here. */
+.galaxieTabs.galaxieTabsReady > .galaxieTab:not([hidden]) { display: block; }
+.galaxieTabs.galaxieTabsReady > .galaxieTab[hidden] { display: none !important; }
+.galaxieTabs.galaxieTabsReady > .galaxieTab > .galaxieTabTitle { display: none; }
+/* Code fills its tab: no doubled-up space around a code block that is the tab's only content. */
+.galaxieTabs.galaxieTabsReady > .galaxieTab > pre:first-of-type, .galaxieTabs.galaxieTabsReady > .galaxieTab > .code-toolbar:first-of-type > pre { margin-top: 0; }
+.galaxieTabs.galaxieTabsReady > .galaxieTab > pre:last-child, .galaxieTabs.galaxieTabsReady > .galaxieTab > .code-toolbar:last-child > pre { margin-bottom: 0; }
+.galaxieTabs .k-item:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
+
+@media print {
+	.galaxieTabs.galaxieTabsReady > .galaxieTabsList { display: none; }
+	.galaxieTabs.galaxieTabsReady > .galaxieTab[hidden] { display: block !important; }
+	.galaxieTabs.galaxieTabsReady > .galaxieTab > .galaxieTabTitle { display: block; }
+}
+
+/* In the post editor (TinyMCE's body is .mce-content-body), until the editor marks which tab is open: a dashed box, one tab under the other. */
+.mce-content-body .galaxieTabs:not(.galaxieTabsReady) { border: 1px dashed rgba(128, 128, 128, .7); padding: 8px 12px; }
+.mce-content-body .galaxieTabs:not(.galaxieTabsReady) > .galaxieTab + .galaxieTab { border-top: 1px dashed rgba(128, 128, 128, .5); padding-top: 8px; }
+
+/* In the post editor, the way a reader sees it (2026-12-03, owner). The title lines are the tab row and the open tab's content is under them.
+tinyMce.cfm marks the open tab (data-galaxie-tab, never saved) and reads the theme's tab colors into the --galaxie-tab variables.
+The tab set is a grid: titles in the first row, everything else across the whole width below. */
+@media screen {
+	.mce-content-body .galaxieTabs:has(> .galaxieTab[data-galaxie-tab]) { display: grid; grid-template-columns: repeat(24, auto) minmax(0, 1fr); grid-template-rows: auto; align-items: start; position: relative; isolation: isolate; border: 0; padding: 0 1em .1em; }
+	.mce-content-body .galaxieTabs:has(> .galaxieTab[data-galaxie-tab])::before { content: ""; position: absolute; z-index: -1; inset: 0; grid-row: 2 / auto; border: 1px solid var(--galaxie-tab-panel-border, #ccc); background: var(--galaxie-tab-panel-back, transparent); }
+	.mce-content-body .galaxieTabs > .galaxieTab[data-galaxie-tab]:first-of-type::before { content: ""; position: absolute; z-index: -1; inset: 0; grid-row: 1 / 2; background: var(--galaxie-tab-row-back, transparent); }
+	.mce-content-body .galaxieTabs:has(> .galaxieTab[data-galaxie-tab])::after { content: "+ Add a tab"; grid-row: 1; padding: .5em .8em; opacity: .75; color: var(--galaxie-tab-add-text, inherit); align-self: center; white-space: nowrap; cursor: pointer; font-size: .9em; line-height: inherit; }
+	.mce-content-body .galaxieTabs > .galaxieTab[data-galaxie-tab] { display: contents; }
+	.mce-content-body .galaxieTabs > .galaxieTab[data-galaxie-tab] > * { grid-column: 1 / -1; min-width: 0; margin-top: 0; color: var(--galaxie-tab-panel-text, inherit); }
+	.mce-content-body .galaxieTabs > .galaxieTab[data-galaxie-tab] > .galaxieTabTitle + * { margin-top: 1em; }
+	/* Find and replace looks in every tab: the tab with the found word shows too. */
+	.mce-content-body .galaxieTabs > .galaxieTab[data-galaxie-tab="closed"]:not(:has(.mce-match-marker-selected)) > :not(.galaxieTabTitle) { display: none; }
+	.mce-content-body .galaxieTabs > .galaxieTab[data-galaxie-tab] > .galaxieTabTitle { grid-row: 1; grid-column: auto; min-width: 2em; margin: 0; padding: .5em 1em; cursor: pointer; border: 1px solid var(--galaxie-tab-closed-border, #ccc); border-bottom: 0; background: var(--galaxie-tab-closed-back, transparent); color: var(--galaxie-tab-closed-text, inherit); }
+	.mce-content-body .galaxieTabs > .galaxieTab[data-galaxie-tab="open"] > .galaxieTabTitle { border-color: var(--galaxie-tab-open-border, #ccc); background: var(--galaxie-tab-open-back, #fff); color: var(--galaxie-tab-open-text, inherit); box-shadow: var(--galaxie-tab-open-line, none); }
+	.mce-content-body .galaxieTabs > .galaxieTab[data-galaxie-tab]:first-of-type > .galaxieTabTitle { margin-left: -1em; }
+	.mce-content-body .galaxieTabs > .galaxieTab[data-galaxie-tab] > .galaxieTabTitle strong { font-weight: inherit; }
+}

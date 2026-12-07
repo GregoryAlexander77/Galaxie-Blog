@@ -6,6 +6,8 @@ Needs getPost (getPostByPostId), RendererObj and kendoTheme. Mock-up: test page 
 <cfsilent>
 <cfset hcPost = getPost[1]>
 <cfset hcPostId = hcPost["PostId"]>
+<!--- "page" on a page, "post" on a post (owner 11-08: a page said "At the top of the post"). --->
+<cfset hcNoun = isBoolean(hcPost["IsPage"] ?: false) and hcPost["IsPage"] ? "page" : "post">
 <!--- What the hero is, and which picture cards and sharing use, from Hero.cfc (2026-11-06, the hero pipeline: this row, the Hero
 window, the cards and sharing all give the same answer). This template only draws it. --->
 <cfset hcHero = application.blog.getHeroes().getAdminHero(hcPost)>
@@ -35,7 +37,7 @@ window, the cards and sharing all give the same answer). This template only draw
 <cfelseif hcHero.kind neq "none">
 	<cfset hcHeroHtml = RendererObj.renderMediaPreview(kendoTheme = kendoTheme, getPost = getPost, renderThumbnail = true, includeCover = false)>
 <cfelse>
-	<cfset hcHeroHtml = '<div class="hcEmpty"><i class="fontAwesomeIcon fas fa-image"></i><span>No hero yet. The post starts with its title.</span></div>'>
+	<cfset hcHeroHtml = '<div class="hcEmpty"><i class="fontAwesomeIcon fas fa-image"></i><span>No hero yet. The ' & hcNoun & ' starts with its title.</span></div>'>
 </cfif>
 
 <!--- The cover side. --->
@@ -64,12 +66,14 @@ window, the cards and sharing all give the same answer). This template only draw
 </cfsilent>
 <style>
 	<!--- Two columns even when only the hero shows, so the hero keeps the same size with or without a cover. --->
-	.hcGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; max-width: 900px; }
-	<!--- The two previews line up even when one caption wraps to more lines (11-05, owner): each caption takes the spare height
-	and sits on its picture. --->
-	.hcGrid > div { display: flex; flex-direction: column; align-items: flex-start; }
-	.hcGrid > div > .k-form-hint { flex: 1 0 auto; display: flex !important; align-items: flex-end; }
-	.hcGrid > div > .hcArt { align-self: stretch; }
+	.hcGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: auto; column-gap: 16px; max-width: 900px; }
+	<!--- The two previews line up (11-05, owner; 11-16): caption, picture and button are three shared rows across both columns, so a
+	caption that wraps, or a button only one side has (a scene's cover), no longer pushes one picture lower than the other. Each
+	caption sits on its picture. --->
+	.hcGrid > div { display: grid; grid-row: span 3; grid-template-rows: subgrid; justify-items: start; }
+	.hcGrid > div > .k-form-hint { align-self: end; }
+	.hcGrid > div > .hcArt { justify-self: stretch; }
+	.hcGrid > div > .k-button { align-self: start; }
 	@media (max-width: 560px) { .hcGrid { grid-template-columns: 1fr; } }
 	.hcArt { position: relative; aspect-ratio: 16 / 9; overflow: hidden; border-radius: 4px; cursor: pointer; }
 	<!--- Every preview fills the same 16:9 box (the gradient and animation previews come with a fixed 235x130 size). --->
@@ -98,9 +102,9 @@ window, the cards and sharing all give the same answer). This template only draw
 <div class="heroSummary" style="padding-top: 10px; margin-bottom: 6px;"><cfoutput><cfif session.isMobile>#hcIsFullScene ? "Scene" : "Hero"#: </cfif>#encodeForHtml(hcKindText)# &middot; Cover: #hcCoverState#</cfoutput></div>
 <div class="hcGrid">
 	<div>
-		<div class="k-form-hint" style="display: block;"><cfif hcIsFullScene>Readers start here<cfelse>At the top of the post</cfif></div>
+		<div class="k-form-hint" style="display: block;"><cfif hcIsFullScene>Readers start here<cfelse>At the top of the <cfoutput>#hcNoun#</cfoutput></cfif></div>
 		<div class="hcArt" title="<cfoutput>#hcIsFullScene ? 'Open the scene' : 'Change hero'#</cfoutput>"><cfoutput>#hcHeroHtml#</cfoutput><span class="hcClick" onclick="<cfoutput>#hcHeroAction#</cfoutput>"></span></div>
-		<cfif not hcIsFullScene><button type="button" id="enclosure" class="k-button k-primary normalFontWeight" onclick="<cfoutput>#hcHeroAction#</cfoutput>"><i class="fontAwesomeIcon fas fa-panorama"></i> Change hero</button></cfif>
+		<cfif not hcIsFullScene><button type="button" id="enclosure" class="k-button k-primary normalFontWeight" onclick="<cfoutput>#hcHeroAction#</cfoutput>" title="Pick what shows at the top: a picture, video, map and more"><i class="fontAwesomeIcon fas fa-panorama"></i> Change hero</button></cfif>
 	</div>
 	<!--- The Cover card only once a cover is made (owner 11-03): the reminder after a hero save asks for one when cards and sharing
 	need it, and the Hero editor's Cover Image button adds one any time. --->
@@ -108,7 +112,7 @@ window, the cards and sharing all give the same answer). This template only draw
 	<div>
 		<div class="k-form-hint" style="display: block;"><cfif hcCoverUnused>The cover, not used now<cfelseif hcHero.cardShowsMedia>The cover, for Facebook, X and Pinterest. Cards show the <cfoutput>#hcHero.mediaKind#</cfoutput>.<cfelse>The cover, on cards, Facebook, X and Pinterest</cfif></div>
 		<div class="hcArt" title="<cfoutput>#hcCoverButton#</cfoutput>"><cfoutput>#hcCoverHtml#</cfoutput><span class="hcClick" onclick="<cfoutput>#hcCoverAction#</cfoutput>"></span></div>
-		<button type="button" class="k-button normalFontWeight" onclick="<cfoutput>#hcCoverAction#</cfoutput>"><i class="fontAwesomeIcon fas fa-camera-retro"></i> <cfoutput>#hcCoverButton#</cfoutput></button>
+		<button type="button" class="k-button normalFontWeight" onclick="<cfoutput>#hcCoverAction#</cfoutput>" title="The picture used on cards and when shared on Facebook, X and Pinterest"><i class="fontAwesomeIcon fas fa-camera-retro"></i> <cfoutput>#hcCoverButton#</cfoutput></button>
 	</div>
 	</cfif>
 </div>
@@ -116,10 +120,10 @@ window, the cards and sharing all give the same answer). This template only draw
 from, its cover is added here too. --->
 <cfif hcIsFullScene>
 <div class="hcSceneRow">
-	<button type="button" id="enclosure" class="k-button k-primary normalFontWeight hcSceneButton" onclick="<cfoutput>#hcHeroAction#</cfoutput>"><i class="fontAwesomeIcon fas fa-layer-group"></i> Open the scene</button>
-	<button type="button" class="k-button normalFontWeight hcSceneButton" onclick="createAdminInterfaceWindow(108, <cfoutput>#hcPostId#</cfoutput>)">Choose another</button>
-	<button type="button" class="k-button normalFontWeight hcSceneButton" onclick="galaxieTakeSceneOff()">Take it off</button>
-	<cfif not len(hcCoverUrl)><button type="button" class="k-button normalFontWeight hcSceneButton" onclick="<cfoutput>#hcCoverAction#</cfoutput>"><i class="fontAwesomeIcon fas fa-camera-retro"></i> Add a cover</button></cfif>
+	<button type="button" id="enclosure" class="k-button k-primary normalFontWeight hcSceneButton" onclick="<cfoutput>#hcHeroAction#</cfoutput>" title="Change this scene in the scene editor"><i class="fontAwesomeIcon fas fa-layer-group"></i> Open the scene</button>
+	<button type="button" class="k-button normalFontWeight hcSceneButton" onclick="createAdminInterfaceWindow(108, <cfoutput>#hcPostId#</cfoutput>)" title="Pick a different scene">Choose another</button>
+	<button type="button" class="k-button normalFontWeight hcSceneButton" onclick="galaxieTakeSceneOff()" title="Take the scene off this post">Take it off</button>
+	<cfif not len(hcCoverUrl)><button type="button" class="k-button normalFontWeight hcSceneButton" onclick="<cfoutput>#hcCoverAction#</cfoutput>" title="The picture used on cards and when shared on Facebook, X and Pinterest"><i class="fontAwesomeIcon fas fa-camera-retro"></i> Add a cover</button></cfif>
 </div>
 </cfif>
 <!--- Layout (2026-11-08): this row is the one place that knows, so each time it's drawn it sets the Layout buttons, its label and the note

@@ -28,6 +28,8 @@
 	<cfproperty name="DepositIsPercent" ormtype="boolean" default="false">
 	<cfproperty name="BalanceCollection" ormtype="string" length="20" default="inPerson">
 	<cfproperty name="RefundHours" ormtype="int" default="24">
+	<!--- A member group booking this gives (2026-11-19, members-only step 7): "4|end" (MemberGroups.cfc parseGroupAccess), or empty. --->
+	<cfproperty name="MemberGroupAccess" ormtype="string" length="50" default="">
 	<!--- The intake form (a WebForm) asked when booking; 0 = none. --->
 	<cfproperty name="WebFormRef" ormtype="int" default="0">
 	<!--- Booking rules --->

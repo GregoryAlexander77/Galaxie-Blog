@@ -115,6 +115,11 @@
 			if (JSON.parse(response.success) == true){
 				<!--- Close the wait window that was launched in the calling function. --->
 				kendo.ui.ExtWaitDialog.hide();
+				<!--- Edit Post open behind this: its Save keeps this alias, not one made from the title (2026-11-11). --->
+				if ($("#changeTitleAndLink").length){
+					$("#changeTitleAndLink").val(0);
+					$("#postAlias").val($("#postAliasInput").val());
+				}
 				<!--- Close the window --->
 				jQuery('#postAliasWindow').kendoWindow('destroy');
 			} else {

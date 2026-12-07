@@ -145,9 +145,9 @@ optArgs is 0; otherArgs is a title typed in Insert Form's search, or empty. --->
 			var row = $('<div class="fwQuestion"></div>');
 			var text = $('<input type="text" class="k-textbox" aria-label="Question">').val(f.label).on("input", function () { f.label = $(this).val(); preview(); });
 			var top = $('<div class="fwQuestionTop"></div>').append(text,
-				$('<button type="button" class="k-button" title="Move up"><i class="fontAwesomeIcon fas fa-arrow-up" style="margin:0"></i></button>').prop("disabled", i === 0).on("click", function () { move(i, -1); }),
-				$('<button type="button" class="k-button" title="Move down"><i class="fontAwesomeIcon fas fa-arrow-down" style="margin:0"></i></button>').prop("disabled", i === form.fields.length - 1).on("click", function () { move(i, 1); }),
-				$('<button type="button" class="k-button" title="Take this question out"><i class="fontAwesomeIcon fas fa-trash-can" style="margin:0"></i></button>').on("click", function () { form.fields.splice(i, 1); drawQuestions(); preview(); }));
+				$('<button type="button" class="k-button" title="Move up" aria-label="Move up"><i class="fontAwesomeIcon fas fa-arrow-up" style="margin:0"></i></button>').prop("disabled", i === 0).on("click", function () { move(i, -1); }),
+				$('<button type="button" class="k-button" title="Move down" aria-label="Move down"><i class="fontAwesomeIcon fas fa-arrow-down" style="margin:0"></i></button>').prop("disabled", i === form.fields.length - 1).on("click", function () { move(i, 1); }),
+				$('<button type="button" class="k-button" title="Take this question out" aria-label="Take this question out"><i class="fontAwesomeIcon fas fa-trash-can" style="margin:0"></i></button>').on("click", function () { form.fields.splice(i, 1); drawQuestions(); preview(); }));
 			var kind = $('<select aria-label="Kind of answer"></select>');
 			$.each(KINDS, function (j, k) { kind.append($("<option></option>").attr("value", k[0]).text(k[1])); });
 			kind.val(f.fieldType);
@@ -225,7 +225,7 @@ optArgs is 0; otherArgs is a title typed in Insert Form's search, or empty. --->
 		var box = $('<div class="fwDone"></div>');
 		box.append($("<h3></h3>").html('<i class="fontAwesomeIcon fas fa-check" style="color:#37b400"></i> &ldquo;' + esc(title) + '&rdquo; is saved'));
 		box.append($("<p></p>").text("To put it in a post or page, open it in its editor and choose Insert, Form."));
-		box.append($('<button type="button" class="k-button"><i class="fontAwesomeIcon fas fa-sliders"></i>Fine-tune in the advanced editor</button>').on("click", function () { closeWindow(); createAdminInterfaceWindow(84, webFormId); }));
+		box.append($('<button type="button" class="k-button" title="Change every setting of this form in the form editor"><i class="fontAwesomeIcon fas fa-sliders"></i>Fine-tune in the advanced editor</button>').on("click", function () { closeWindow(); createAdminInterfaceWindow(84, webFormId); }));
 		box.append($('<button type="button" class="k-button">Close</button>').on("click", closeWindow));
 		$("#formWizard").empty().append(box);
 	}

@@ -59,6 +59,31 @@ Other than setting the thisTemplate var, this logic is identical for most of the
 							</cfloop>
 							<cfset application.cfblogsFeed.items = feedItems>
 							<cfset application.cfblogsFeed.failed = false>
+							<!--- Admin notifications (2026-11-16, owner): one of this blog's own posts is new on cfblogs. The same read, deeper
+							than the 5 the pod shows (25), so a post isn't missed on a busy day. The first read after a restart only notes what's
+							there, so old posts don't all announce themselves. Matched on the host, with or without www. --->
+							<cftry>
+								<cfset ownHost = reReplaceNoCase(listFirst(reReplaceNoCase(application.blogHostUrl, "^https?://", ""), "/:"), "^www\.", "")>
+								<cfset ownNow = {}>
+								<cfloop index="x" from="1" to="#min(arrayLen(feedNodes), 25)#">
+									<cfset feedLink = structKeyExists(feedNodes[x], "link") ? trim(feedNodes[x].link.xmlText) : "">
+									<cfset feedHost = reReplaceNoCase(listFirst(reReplaceNoCase(feedLink, "^https?://", ""), "/:"), "^www\.", "")>
+									<cfif len(ownHost) and len(feedLink) and feedHost eq ownHost>
+										<cfset ownNow[lCase(feedLink)] = structKeyExists(feedNodes[x], "title") ? feedNodes[x].title.xmlText : "">
+									</cfif>
+								</cfloop>
+								<cfif structKeyExists(application.cfblogsFeed, "ownSeen")>
+									<cfloop collection="#ownNow#" item="feedLink">
+										<cfif not structKeyExists(application.cfblogsFeed.ownSeen, feedLink)>
+											<cfset application.blog.adminActivity({ "kind": "cfblogs", "postTitle": left(ownNow[feedLink], 200) }, true)>
+										</cfif>
+									</cfloop>
+									<cfset structAppend(application.cfblogsFeed.ownSeen, ownNow, true)>
+								<cfelse>
+									<cfset application.cfblogsFeed.ownSeen = ownNow>
+								</cfif>
+								<cfcatch type="any"></cfcatch>
+							</cftry>
 							<cfset application.cfblogsFeed.nextRead = dateAdd("n", 30, now())>
 							<cfcatch type="any">
 								<cfset application.cfblogsFeed.failed = true>

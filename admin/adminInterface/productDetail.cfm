@@ -86,7 +86,9 @@ again. The picture goes to /images/shop/ (uploadShopProductImage); a download's 
 				shippingPrice: $.trim($("#productShipping").val()),
 				trackStock: $("#productTrackStock").is(":checked"),
 				stock: $("#productStock").val(),
-				active: $("#productActive").is(":checked")
+				active: $("#productActive").is(":checked"),
+				memberGroupId: $("#productMemberGroup").val() || 0,
+				memberGroupUntil: $("#productMemberGroupUntil").val() || "always"
 			};
 			if (!productData.name.length) { alertBox("Please check the product", "Give the product a name."); return; }
 			$.when(kendo.ui.ExtWaitDialog.show({ title: "Please wait...", message: "Saving the product.", width: dialogWidth, icon: "k-ext-information" }));
@@ -101,7 +103,7 @@ again. The picture goes to /images/shop/ (uploadShopProductImage); a download's 
 						try { refreshProductsWindow(); } catch (error) {}
 						<!--- A new download product stays open, saved, so its file can be added. --->
 						var needsFile = productData.kind === "digital" && productId === 0;
-						$.when(kendo.ui.ExtAlertDialog.show({ title: "Saved", message: needsFile ? "The product was saved. Now upload the file buyers will download." : "The product was saved.", icon: "k-ext-information" })).done(function() {
+						galaxieSaved(needsFile ? "The product was saved. Now upload the file buyers will download." : "The product was saved.", function() {
 							$('#productDetailWindow').kendoWindow('destroy');
 							if (needsFile) { createAdminInterfaceWindow(112, response.productId); }
 						});
@@ -179,6 +181,24 @@ again. The picture goes to /images/shop/ (uploadShopProductImage); a download's 
 		<td class="#blockClass#" align="right"><label for="productShipping">Shipping:</label></td>
 		<td class="#blockClass#"><input type="text" id="productShipping" class="k-textbox" inputmode="decimal" placeholder="Free" value="#len(shopProduct.shippingPrice) and val(shopProduct.shippingPrice) gt 0 ? numberFormat(shopProduct.shippingPrice, '0.00') : ''#" style="width: 120px;"></td>
 	</tr>
+	<!--- Member group (2026-11-19, members-only step 8): who buys this goes into the group (MemberGroups.cfc syncBookingGroups). --->
+	<cfset productGroupAccess = structKeyExists(application, "memberGroups") ? application.memberGroups.parseGroupAccess(shopProduct.memberGroupAccess ?: "") : { groupId: 0, until: "always" }>
+	<cfset productGroups = structKeyExists(application, "memberGroups") ? application.memberGroups.getGroups() : []>
+	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+	<tr>
+		<td class="#blockClass#" align="right"><label for="productMemberGroup">Member group:</label></td>
+		<td class="#blockClass#">
+			<select id="productMemberGroup" style="width: 260px;">
+				<option value="0">None</option>
+				<cfloop array="#productGroups#" index="productGroup"><option value="#productGroup.groupId#"<cfif productGroup.groupId eq productGroupAccess.groupId> selected</cfif>>#encodeForHtml(productGroup.name)#</option></cfloop>
+			</select>
+			<select id="productMemberGroupUntil" style="width: 220px;">
+				<option value="always"<cfif productGroupAccess.until neq "days:30" and productGroupAccess.until neq "days:90" and productGroupAccess.until neq "days:365"> selected</cfif>>No end</option>
+				<cfloop list="30,90,365" index="productDays"><option value="days:#productDays#"<cfif productGroupAccess.until eq "days:" & productDays> selected</cfif>>#productDays# days after buying</option></cfloop>
+			</select>
+			<div class="k-form-hint" style="display: block;">Pages and posts limited to the group open for the buyer while it lasts, and close again if the order is refunded. Someone without an account gets it the first time they sign in. <a href="javascript:createAdminInterfaceWindow(132);">Member Groups</a></div>
+		</td>
+	</tr>
 	<tr class="blockSpacer"><td colspan="2" class="#blockClass#"></td></tr>
 
 	<cfset blockClass = HtmlUtilsObj.getKendoClass(blockClass)>
@@ -192,7 +212,7 @@ again. The picture goes to /images/shop/ (uploadShopProductImage); a download's 
 			<img id="productImagePreview" src="#encodeForHtmlAttribute(shopProduct.imageUrl)#" alt="" style="width: 120px; height: 120px; object-fit: cover; border-radius: 6px; vertical-align: middle;<cfif not len(shopProduct.imageUrl)> display: none;</cfif>">
 			<input type="file" id="productImageInput" accept="image/jpeg,image/png,image/webp,image/gif" style="display: none;">
 			<button type="button" id="productImageButton" class="k-button k-primary">Upload picture</button>
-			<button type="button" id="productImageRemove" class="k-button"<cfif not len(shopProduct.imageUrl)> style="display: none;"</cfif>>Remove</button>
+			<button type="button" id="productImageRemove" class="k-button" title="Take the picture off this product"<cfif not len(shopProduct.imageUrl)> style="display: none;"</cfif>>Remove</button>
 			<span id="productImageStatus" class="k-form-hint"></span>
 		</td>
 	</tr>
@@ -207,7 +227,7 @@ again. The picture goes to /images/shop/ (uploadShopProductImage); a download's 
 		<cfelse>
 			<span id="productFileName">#shopProduct.hasFile ? encodeForHtml(shopProduct.fileDisplayName) : "No file yet"#</span>
 			<input type="file" id="productFileInput" style="display: none;">
-			<button type="button" id="productFileButton" class="k-button k-primary">#shopProduct.hasFile ? "Replace the file" : "Upload the file"#</button>
+			<button type="button" id="productFileButton" class="k-button k-primary" title="The file buyers download after they pay">#shopProduct.hasFile ? "Replace the file" : "Upload the file"#</button>
 			<span id="productFileStatus" class="k-form-hint"></span>
 		</cfif>
 		</td>
@@ -236,7 +256,7 @@ again. The picture goes to /images/shop/ (uploadShopProductImage); a download's 
 		<td class="#blockClass#"></td>
 		<td class="#blockClass#">
 			<button id="productSubmit" type="button" class="k-button k-primary">Save</button>
-			<cfif not isNewProduct><button id="productDelete" type="button" class="k-button">Delete</button></cfif>
+			<cfif not isNewProduct><button id="productDelete" type="button" class="k-button" title="Delete it, or hide it if it has orders">Delete</button></cfif>
 		</td>
 	</tr>
 	<!--- Notes (2026-10-22): a private note on this, at the bottom of the window. --->

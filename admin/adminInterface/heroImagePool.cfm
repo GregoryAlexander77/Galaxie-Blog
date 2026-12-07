@@ -42,7 +42,7 @@ this is just what lets the button disable itself instead of waiting on a server 
 		<cfloop array="#poolItems#" index="poolItem">
 			<div class="heroImagePoolItem" data-carousel-item-id="<cfoutput>#poolItem["CarouselItemId"]#</cfoutput>">
 				<img src="<cfoutput>#len(poolItem["MediaThumbnailUrl"]) ? poolItem["MediaThumbnailUrl"] : poolItem["MediaUrl"]#</cfoutput>" alt="">
-				<button type="button" class="k-button heroImagePoolDeleteBtn" data-id="<cfoutput>#poolItem["CarouselItemId"]#</cfoutput>">Remove</button>
+				<button type="button" class="k-button heroImagePoolDeleteBtn" data-id="<cfoutput>#poolItem["CarouselItemId"]#</cfoutput>" title="Take this photo out of the pool">Remove</button>
 			</div>
 		</cfloop>
 	</cfif>
@@ -51,7 +51,7 @@ this is just what lets the button disable itself instead of waiting on a server 
 <div style="padding: 12px;">
 	<!--- No WebP where this server can't read it (2026-10-16). --->
 	<input type="file" id="heroImagePoolFile" accept="<cfif application.imageEngineSupportsWebP>image/*<cfelse>image/jpeg,image/png,image/gif,image/bmp</cfif>" style="display: none;">
-	<button type="button" id="heroImagePoolAddBtn" class="k-button k-primary" <cfif atHeroImagePoolLimit>disabled</cfif>>Add Photo</button>
+	<button type="button" id="heroImagePoolAddBtn" class="k-button k-primary" title="Add a photo for posts that have no picture of their own" <cfif atHeroImagePoolLimit>disabled</cfif>>Add Photo</button>
 	<span id="heroImagePoolStatus" style="margin-left: 10px;"></span>
 </div>
 
@@ -75,10 +75,10 @@ this is just what lets the button disable itself instead of waiting on a server 
 				$("#heroImagePoolStatus").text("Uploading...");
 
 				var formData = new FormData();
-				formData.append("file", file);
-
+				var poolUrl = '<cfoutput>#application.baseUrl#</cfoutput>/common/cfc/ProxyController.cfc?method=uploadImage&mediaProcessType=post&csrfToken=<cfoutput>#csrfToken#</cfoutput>';
+				galaxiePictures.fill(formData, file, file.name, poolUrl).then(function () {
 				$.ajax({
-					url: '<cfoutput>#application.baseUrl#</cfoutput>/common/cfc/ProxyController.cfc?method=uploadImage&mediaProcessType=post&csrfToken=<cfoutput>#csrfToken#</cfoutput>',
+					url: poolUrl,
 					type: 'POST',
 					data: formData,
 					processData: false,
@@ -110,6 +110,7 @@ this is just what lets the button disable itself instead of waiting on a server 
 						$("#heroImagePoolStatus").text("Upload failed.");
 					}
 				});
+				}, function (e) { $("#heroImagePoolStatus").text(e.message); });
 			} catch (err) {
 				$("#heroImagePoolStatus").text("Error: " + err.message);
 			}

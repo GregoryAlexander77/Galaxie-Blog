@@ -20,10 +20,9 @@ New Errors in June 2025: CF update 14 tightened down strict argument matching an
 	<cfinclude template="#application.baseUrl#/common/libs/jsGrid/kendoThemeCss.cfm">
 	<script type="text/javascript" src="#application.baseUrl#/common/libs/jsGrid/jsgrid.min.js"></script>
 	<script type="text/javascript" src="#application.baseUrl#/common/libs/dayjs/dayjs.min.js"></script>
-	</cfoutput><!-- Fontawesome css -->
-	<link rel="stylesheet" href="https://stackpath.bootstrapcdn.com/font-awesome/4.7.0/css/font-awesome.min.css">
+	</cfoutput><!--- Font Awesome: the admin page already loads 6.7.2 (head.cfm), and 6 still answers to the 4.x name "FontAwesome" used by the buttons below, so the old 4.7 link from stackpath.bootstrapcdn.com is gone (2026-11-11). --->
 	
-	<p>All columns are sortable and most are searchable. To search, enter the search term on top of the column and click the search link at the right of the page. <cfif not session.isMobile>Pages are different than blog posts as they don't have a date and are not placed on the main blog page. To release a page, click on the released checkbox and click on the update checkmark on the right of the page.</cfif> There are extensive post details available by clicking on the post links.</p>
+	<p>All columns are sortable and most are searchable. To search, enter the search term on top of the column and click the search link at the right of the page. <cfif not session.isMobile>Pages are different than blog posts as they don't have a date and are not placed on the main blog page. To release a page, click on the released checkbox and click on the update checkmark on the right of the page.</cfif> There are extensive post details available by clicking on the post links. Delete here takes a page off your site; to show it again, open it and uncheck Remove. A page deleted for good from its details can be brought back for 30 days from <a href="javascript:createAdminInterfaceWindow(131);">Deleted posts and pages</a>.</p>
 	
 	<style>
 		body {
@@ -168,7 +167,7 @@ New Errors in June 2025: CF update 14 tightened down strict argument matching an
 			pageLoading: false,
 			pageSize: 15,
 			pageButtonCount: 5,
-			deleteConfirm: "Do you really want to delete this post?",
+			deleteConfirm: "Take this page off your site? To show it again, open it and uncheck Remove.",
 			controller: {
 				loadData: function (filter) {
 					console.log(filter);
@@ -285,7 +284,9 @@ New Errors in June 2025: CF update 14 tightened down strict argument matching an
 					editing: false,
 					width: (pageWidth*(<cfif session.isMobile>40<cfelse>21</cfif>/100)),
 					itemTemplate: function(value, item) {
-					  return '<a href="javascript:createAdminInterfaceWindow(6, ' + item.PostId + ');">' + value + '</a>';
+					  // A lock when only members can read it (2026-11-20).
+					  var lock = item.ReadAccess ? ' <i class="fas fa-lock galaxieGridLock" title="' + (item.ReadAccess === 'members' ? 'Only signed-in members can read this' : 'Only members in some groups can read this') + '"></i>' : '';
+					  return '<a href="javascript:createAdminInterfaceWindow(6, ' + item.PostId + ');">' + value + '</a>' + lock;
 					}
 				},
 				<cfif not session.isMobile>
@@ -399,15 +400,15 @@ New Errors in June 2025: CF update 14 tightened down strict argument matching an
 			updateButtonClass: "jsgrid-update-button",
 			cancelEditButtonClass: "jsgrid-cancel-edit-button",
 
-			searchModeButtonTooltip: "Switch to searching",
-			insertModeButtonTooltip: "Switch to inserting",
-			editButtonTooltip: "Edit",
-			deleteButtonTooltip: "Delete",
-			searchButtonTooltip: "Search",
-			clearFilterButtonTooltip: "Clear filter",
-			insertButtonTooltip: "Insert",
-			updateButtonTooltip: "Update",
-			cancelEditButtonTooltip: "Cancel edit",
+			searchModeButtonTooltip: "Show the search row",
+			insertModeButtonTooltip: "Show the row for adding a new page",
+			editButtonTooltip: "Change this row here in the grid",
+			deleteButtonTooltip: "Take this page off your site",
+			searchButtonTooltip: "Search for what you typed in the search row",
+			clearFilterButtonTooltip: "Clear the search and show everything",
+			insertButtonTooltip: "Add this new page",
+			updateButtonTooltip: "Save the changes to this row",
+			cancelEditButtonTooltip: "Throw away the changes to this row",
 
 			editButton: <cfoutput>#showEditButton#</cfoutput>,
 			deleteButton: true,

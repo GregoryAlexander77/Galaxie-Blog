@@ -91,9 +91,9 @@
 				title: "Public list",
 				width: "<cfif session.isMobile>25<cfelse>11</cfif>%",
 				filterable: false,
-				template: "<button type='button' class='k-button' onclick='setWebFormSubmissionHidden(#= WebFormSubmissionId #, #= Hidden ? false : true #)'>#= Hidden ? 'Show' : 'Hide' #</button>"
+				template: "<button type='button' class='k-button' title='Choose whether the public sign-up list shows it' onclick='setWebFormSubmissionHidden(#= WebFormSubmissionId #, #= Hidden ? false : true #)'>#= Hidden ? 'Show' : 'Hide' #</button>"
 			</cfif>}, {
-				command: [galaxieGridDeleteCommand("submission", ["Name","Email"])],
+				command: [$.extend(galaxieGridDeleteCommand("submission", ["Name","Email"]), { attr: 'title="Delete this submission for good"' })],
 				title: "&nbsp;",
 				width: "<cfif session.isMobile>25<cfelse>10</cfif>%"
 			}]

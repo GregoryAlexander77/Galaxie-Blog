@@ -92,6 +92,7 @@
 			}
 		});
 
+		galaxieGridKeepRow(subscribersDs);
 		$("#<cfoutput>#gridName#</cfoutput>").kendoGrid({
 			dataSource: subscribersDs,
 			editable: true,
@@ -140,7 +141,7 @@
 				width: "<cfif session.isMobile>10<cfelse>14</cfif>%",
 				template: "#= Date ? dayjs(Date).format('MM/DD/YYYY h:mm A') : '' #"</cfif>
 			}, {
-				command: [galaxieGridDeleteCommand("subscriber", ["SubscriberEmail"])],
+				command: [$.extend(galaxieGridDeleteCommand("subscriber", ["SubscriberEmail"]), { attr: 'title="Delete this subscriber"' })],
 				title: "&nbsp;",
 				width: "<cfif session.isMobile>20<cfelse>10</cfif>%"
 			}]

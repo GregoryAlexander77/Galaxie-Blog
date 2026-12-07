@@ -10,6 +10,27 @@
 		<cfinvokeargument name="showPendingPosts" value="true">
 		<cfinvokeargument name="showRemovedPosts" value="true">		
 	</cfinvoke>
+	<!--- Autosave (2026-11-18, owner; common/cfc/PostAutosave.cfc): this person's crash copy of the post, if one was left behind. The
+	browser keeps its own copy too; the script at the end of this file offers the newer of the two when it differs from the post. --->
+	<cfset postAutosaveUserId = val(application.blog.getUserIdByUserName(session.userName))>
+	<cftry>
+		<cfset postAutosave = application.blog.getPostAutosave().get(val(getPost[1]['PostId']), postAutosaveUserId)>
+		<cfcatch type="any"><cfset postAutosave = {}></cfcatch>
+	</cftry>
+	<!--- Revision history (2026-11-18, PostRevisions.cfc): how many copies are kept, for the link under the editor. --->
+	<cfset postRevisionCount = application.blog.getPostRevisions().count(val(getPost[1]['PostId']))>
+	<!--- Base64, so nothing in the text (a </script>, quotes) can break the page it is written into. An autosave that can't be read never
+	stops the post from opening (2026-11-19): it's left out, and what came back is logged. --->
+	<cfset postAutosaveB64 = "">
+	<cftry>
+		<cfif isStruct(postAutosave) and structKeyExists(postAutosave, "body")>
+			<cfset postAutosaveB64 = toBase64(charsetDecode(serializeJSON({ "title": postAutosave.title ?: "", "description": postAutosave.description ?: "", "body": postAutosave.body ?: "", "clientStamp": postAutosave.clientStamp ?: 0 }), "utf-8"))>
+		</cfif>
+		<cfcatch type="any">
+			<cflog file="galaxieBlogErrors" type="warning" text="Edit Post #getPost[1]['PostId']#: the autosave was left out (#cfcatch.message#); it had: #isStruct(postAutosave) ? structKeyList(postAutosave) : 'not a struct'#">
+			<cfset postAutosaveB64 = "">
+		</cfcatch>
+	</cftry>
 	<!--- Is this post an event? Event is a Post Type beside Blog Post and Page (2026-10-16): an event is a blog post with event
 	details (admin/adminInterface/eventDetail.cfm, window 99). The type radios below show it, with a summary and Event details. --->
 	<cfset postEvent = arrayLen(getPost) ? application.events.getEvent(getPost[1]['PostId']) : {}>
@@ -231,26 +252,39 @@
 			}
 			
 			<!--- Check and recommend dates when the date is changed or the post has just been released. --->
-			function checkAndRecommendDates(selectedDate) {				
+			function checkAndRecommendDates(selectedDate, fromReleased) {
 				<!--- Check to see if the selected date is greater than today --->
 				if (selectedDate > todaysDate){
-					$.when(kendo.ui.ExtYesNoDialog.show({ 
-							title: "Release post in the future?",
-							message: "You are posting at a later date in the future. If you continue and submit this post, it will be scheduled to be automatically published on your selected date in the future. Do you want to continue?",
+					<!--- A date ahead schedules the post: it stays unreleased, and a task releases it (and emails the subscribers) at
+					that time. The buttons say what each choice does (2026-11-18, owner): before, "No" quietly changed the date to now,
+					so the post went out at once on Submit. From the Released checkbox: keep it scheduled (Released is unchecked
+					again, as a scheduled post is) or release it now (the date becomes now). From the date: schedule it, or use now. --->
+					var when = kendo.toString(selectedDate, "dddd, MMM d 'at' h:mm tt");
+					var keepLabel = fromReleased ? "Keep scheduled" : "Schedule it";
+					var nowLabel = fromReleased ? "Release now" : "Use the current date";
+					var datesDeferred = new $.Deferred();
+					function closeDatesDialog(button) { $("#extYesNoDialog").data("kendoExtDialog").close(); datesDeferred.resolve({ button: button }); }
+					kendo.ui.ExtYesNoDialog.show({
+						title: fromReleased ? "This post is scheduled" : "Schedule this post?",
+						message: fromReleased
+							? "It's set to go out on its own on " + when + ", and your subscribers will be emailed then. Keep it scheduled, or release it now? Release now changes its date to now, and it goes out when you press Submit."
+							: "With this date, the post goes out on its own on " + when + ", and your subscribers will be emailed then. It's scheduled when you press Submit.",
 						icon: "k-ext-info",
-						width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>", 
-						height: "275px"
-						})
-					).done(function (response) { // If the user clicked 'yes'
-						if (response['button'] == 'Yes'){// remember that js is case sensitive.
-							<!--- Do nothing --->
-						} else {
+						width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>",
+						height: "260px",
+						buttons: [{ name: keepLabel, click: function () { closeDatesDialog("keep"); } }, { name: nowLabel, click: function () { closeDatesDialog("now"); } }]
+					});
+					<!--- The dialog's buttons are 100px wide, too narrow for these labels. --->
+					$("#extYesNoDialog").parent().find(".k-ext-dialog-buttons .k-button").css({ width: "auto", padding: "4px 14px" });
+					datesDeferred.done(function (response) {
+						if (response.button == "now"){
 							<!--- Change the date to now --->
-							$("#datePosted").kendoDateTimePicker({
-								value: new Date(Date.now())
-							});
+							$("#datePosted").data("kendoDateTimePicker").value(new Date());
+						} else if (fromReleased) {
+							<!--- Keep it scheduled: a scheduled post isn't released until its time comes. --->
+							$("#released").prop("checked", false);
 						}
-					});//).done(function (response)..
+					});
 				<!--- Is the selected date less than today's date? --->
 				} else if (selectedDate < todaysDate){
 					<!--- Suggest changing the post date --->
@@ -294,8 +328,8 @@
 			<!--- Also check the dates when the released button is clicked - guarded since a Page has the Released checkbox but no #datePosted widget to read. --->
 			$('#released').click(function(){
 				if($(this).is(':checked') && $("#datePosted").data("kendoDateTimePicker")){
-					var selectedDate = kendo.toString($("#datePosted").data("kendoDateTimePicker").value());
-					checkAndRecommendDates(selectedDate);
+					var selectedDate = $("#datePosted").data("kendoDateTimePicker").value();
+					checkAndRecommendDates(selectedDate, true);
 				}
 			});
 			
@@ -684,6 +718,8 @@
 					promote: $('#promote').is(':checked'), // checkbox boolean value.
 					<!--- Only present in the DOM for a Post, same as promote above - jQuery on a missing selector safely returns false rather than throwing. --->
 					displayOnRss: $('#displayOnRss').is(':checked'), // checkbox boolean value.
+					// Who can read this (2026-11-19): '' = everyone, members, or groups:,1,4, (step 3; checked again on the server).
+					readAccess: galaxieReadAccess('readAccess'),
 					remove: $('#remove').is(':checked'), // checkbox boolean value.
 					redirectUrl: $("#redirectUrl").val(),
 					redirectType: $("#redirectType").val(),
@@ -699,7 +735,8 @@
 					imageMediaId: $("#imageMediaId").val(),
 					videoMediaId: $("#videoMediaId").val(),
 					videoMediaId: $("#mapId").val(),
-					emailSubscriber: sendEmail
+					emailSubscriber: sendEmail,
+					restoredFrom: $("#restoredFrom").val()
 				},
 				dataType: "json",
 				success: postDetailsResult, // calls the result function.
@@ -741,17 +778,28 @@
 					<!--- Do nothing --->
 				}
 			</cfif>
+				<!--- Saved: the autosave copies are no longer needed (2026-11-18). --->
+				if (window.galaxiePostAutosaveDone) { window.galaxiePostAutosaveDone(); }
+				<!--- Promoted and scheduled (2026-11-20, owner): say it goes to the top when it's released. Read before the window closes. --->
+				var promotedWhen = null;
+				if ($('#promote').is(':checked') && !$('#released').is(':checked') && $("#datePosted").data("kendoDateTimePicker")) {
+					var whenOut = $("#datePosted").data("kendoDateTimePicker").value();
+					if (whenOut && whenOut > new Date()) { promotedWhen = whenOut; }
+				}
 				<!--- Close the window --->
 				jQuery('#postDetailWindow').kendoWindow('destroy');
+				if (promotedWhen) {
+					kendo.ui.ExtAlertDialog.show({ title: "Promoted when it goes out", message: "This post goes out " + kendo.toString(promotedWhen, "dddd, MMMM d 'at' h:mm tt") + ". Promote is checked, so it will be pinned at the top of your home page as an announcement, and it stays there until you uncheck Promote.", icon: "k-ext-information", width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>" });
+				}
 				<!--- Just released (2026-10-21, owner): say whether it's on the homepage, and offer Configure Homepage when it isn't. --->
 				var frontPage = response.frontPage || {};
 				if (!postDetailReleasedAtLoad && frontPage.message){
 					if (frontPage.onFrontPage == "yes"){
 						kendo.ui.ExtAlertDialog.show({ title: "Released", message: frontPage.message, icon: "k-ext-information", width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>" });
 					} else {
-						$.when(kendo.ui.ExtYesNoDialog.show({ title: "Released", message: frontPage.message, icon: "k-ext-question", width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>", height: "215px" })
+						$.when(kendo.ui.ExtYesNoDialog.show({ title: "Released", message: frontPage.message, icon: "k-ext-question", width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>", height: "260px" })
 						).done(function (answer) {
-							if (answer['button'] == 'Yes'){ createAdminInterfaceWindow(70); }
+							if (answer['button'] == 'Yes'){ createAdminInterfaceWindow(70, frontPage.open || ""); }
 						});
 					}
 				}
@@ -767,7 +815,7 @@
 	<cfif postRemoved>	
 		// Asks first (owner 11-02): this deletes the post for good.
 		function deletePost(){
-			galaxieConfirm("Delete this post for good?", "It can't be brought back<cfif len(postRedirectUrl)>, and its redirect is deleted too</cfif>.", deletePostNow);
+			galaxieConfirm("Delete this <cfoutput>#getPost[1]['IsPage'] ? "page" : "post"#</cfoutput>?", "You can bring it back for 30 days from Deleted posts and pages<cfif len(postRedirectUrl)>, but its redirect is deleted</cfif>.", deletePostNow);
 		}
 		function deletePostNow(){
 
@@ -820,6 +868,7 @@
 				}
 			</cfif>
 				<!--- Close the window --->
+				if (window.galaxiePostAutosaveDone) { window.galaxiePostAutosaveDone(); }
 				jQuery('#postDetailWindow').kendoWindow('destroy');
 			} else {
 				<!--- Alert the user that the process has failed. --->
@@ -904,10 +953,16 @@
 	<!--- Admin layout (2026-10-15): every other admin window uses a 20% label column; the post editor keeps 10% on purpose, so TinyMCE stays wide. --->
 <form id="postDetails" data-role="validator">
 	<input type="hidden" name="postId" id="postId" value="<cfoutput>#getPost[1]['PostId']#</cfoutput>" />
+	<!--- Set when Restore in the Revision history window put an older copy in the editor (2026-11-18): that save is kept as Restored. --->
+	<input type="hidden" name="restoredFrom" id="restoredFrom" value="" />
+	<!--- Autosave (2026-11-18): shown when changes that weren't saved were left behind (script at the end of this file). --->
+	<div id="postAutosaveBar" style="display: none; margin: 0 0 10px 0;"><blockquote class="k-notification-info"><p id="postAutosaveText"></p></blockquote><div id="postAutosaveCompare" style="display: none; margin-top: 8px;"></div></div>
 	<!--- Pass the current alias --->
 	<input type="hidden" name="postAlias" id="postAlias" value="<cfoutput>#getPost[1]['PostAlias']#</cfoutput>" />
 	<!--- Pass a form to determine if we can change the title and the link when the title is changed. --->
-	<input type="hidden" name="changeTitleAndLink" id="changeTitleAndLink" value="<cfif getPost[1]['Released']>0<cfelse>1</cfif>" />
+	<!--- Before release the link follows the title, unless the alias was set by hand (2026-11-11, owner hit it 11-08 publishing /roadmap: a
+	custom alias went back to the title's on every save). An alias that isn't the title's own is kept; the Alias window sets this to 0 too. --->
+	<input type="hidden" name="changeTitleAndLink" id="changeTitleAndLink" value="<cfif not getPost[1]['Released'] and (not len(getPost[1]['PostAlias']) or getPost[1]['PostAlias'] eq application.blog.makeAlias(getPost[1]['Title']))>1<cfelse>0</cfif>" />
 	<!--- Pass the imageMediaId for new images or videos that have been uploaded --->
 	<input type="hidden" name="imageMediaId" id="imageMediaId" value="" />
 	<!-- Pass the mediaId for a video -->
@@ -1016,7 +1071,7 @@
 		<td class="<cfoutput>#thisContentClass#</cfoutput>" colspan="2">
 			<input id="datePosted" name="datePosted" value="<cfoutput>#dateTimeFormat(getPost[1]['DatePosted'], "medium")#</cfoutput>" style="width: 58%" />
 				<!--- Moved here from the Misc section at the bottom of the form, right next to the date picker where it's more visible, and sized small to fit alongside it on mobile too. --->
-				<button id="scheduleRelease" class="k-button normalFontWeight" type="button" style="width: 36%; min-width: 78px;" onClick="createAdminInterfaceWindow(69,<cfoutput>#getPost[1]['PostId']#</cfoutput>)">Schedule</button>
+				<button id="scheduleRelease" class="k-button normalFontWeight" type="button" style="width: 36%; min-width: 78px;" onClick="createAdminInterfaceWindow(69,<cfoutput>#getPost[1]['PostId']#</cfoutput>)" title="Pick a date and time for it to go live">Schedule</button>
 		</td>
 	  </tr>
 	<cfelse><!---<cfif smallScreen>--->
@@ -1033,8 +1088,8 @@
 					</td>
 					<td width="60%">
 						<!--- Moved here from the Misc section at the bottom of the form, right next to Sort Date where it's more visible. Placed first/ahead of Sort Date since it's expected to be used more often. --->
-						<button id="scheduleRelease" class="k-button normalFontWeight" type="button" style="width: 100px" onClick="createAdminInterfaceWindow(69,<cfoutput>#getPost[1]['PostId']#</cfoutput>)">Schedule</button>
-						<button id="sortDate" class="k-button normalFontWeight" type="button" style="width: 115px; margin-left: 4px;" onClick="createAdminInterfaceWindow(43,<cfoutput>#getPost[1]['PostId']#</cfoutput>)">Sort Date</button>
+						<button id="scheduleRelease" class="k-button normalFontWeight" type="button" style="width: 100px" onClick="createAdminInterfaceWindow(69,<cfoutput>#getPost[1]['PostId']#</cfoutput>)" title="Pick a date and time for it to go live">Schedule</button>
+						<button id="sortDate" class="k-button normalFontWeight" type="button" style="width: 115px; margin-left: 4px;" onClick="createAdminInterfaceWindow(43,<cfoutput>#getPost[1]['PostId']#</cfoutput>)" title="Change where it falls in the order of posts, not its date">Sort Date</button>
 					</td>
 				</tr>
 			</table>
@@ -1042,7 +1097,6 @@
 	  </tr>
 	</cfif>
 	<!--- Pages have no user-facing Date Posted / Schedule Release / Sort Date - those are tied to a publish date, which a Page does not have. --->
-	</cfif><!---<cfif not getPost[1]['IsPage']>--->
 	  <!-- Border -->
 	  <tr height="2px">
 		  <td align="left" valign="top" colspan="<cfoutput>#thisColSpan#</cfoutput>" class="<cfoutput>#thisContentClass#</cfoutput>"></td>
@@ -1055,6 +1109,7 @@
 	  <tr height="2px">
 		  <td align="left" valign="top" colspan="2" class="border <cfoutput>#thisContentClass#</cfoutput>"></td>
 	  </tr>
+	</cfif><!---<cfif not getPost[1]['IsPage']> (and its border: a page has no row here, 2026-11-11) --->
 	<cfif not getPost[1]['IsPage']>
 	  <cfif smallScreen>
 	  <tr valign="middle">
@@ -1095,7 +1150,6 @@
 	  </tr>
 	</cfif>
 	<!--- Pages have no user-facing Author field - the dropdown still exists in the DOM/JS for the underlying save, just hidden here. --->
-	</cfif><!---<cfif not getPost[1]['IsPage']>--->
 	  <!-- Border -->
 	  <tr height="2px">
 		  <td align="left" valign="top" colspan="<cfoutput>#thisColSpan#</cfoutput>" class="<cfoutput>#thisContentClass#</cfoutput>"></td>
@@ -1108,6 +1162,7 @@
 	  <tr height="2px">
 		  <td align="left" valign="top" colspan="2" class="border <cfoutput>#thisContentClass#</cfoutput>"></td>
 	  </tr>
+	</cfif><!---<cfif not getPost[1]['IsPage']> (and its border: a page has no row here, 2026-11-11) --->
 	  <!-- Form content -->
   	<cfif smallScreen>
 	  <tr valign="middle">
@@ -1117,7 +1172,7 @@
 	   </tr>
 	   <tr>
 		<td class="<cfoutput>#thisContentClass#</cfoutput>" colspan="2">
-			<input type="text" id="title" name="title" value="<cfoutput>#getPost[1]['Title']#</cfoutput>" class="k-textbox" style="width: 95%" onChange="javascript:checkTitle();" />
+			<input type="text" id="title" name="title" value="<cfoutput>#getPost[1]['Title']#</cfoutput>" placeholder="The heading of your post or page" class="k-textbox" style="width: calc(95% - 80px)" onChange="javascript:checkTitle();" /><button id="changeAlias" class="k-button normalFontWeight" type="button" style="margin-left: 4px;" onClick="createAdminInterfaceWindow(23,<cfoutput>#getPost[1]['PostId']#</cfoutput>)" title="The last part of the post's address (its link)">Alias</button>
 		</td>
 	  </tr>
 	<cfelse><!---<cfif smallScreen>--->
@@ -1126,7 +1181,7 @@
 		<label for="post">Title:</label>
 		</td>
 		<td align="left" class="<cfoutput>#thisContentClass#</cfoutput>">
-			<input type="text" id="title" name="title" value="<cfoutput>#getPost[1]['Title']#</cfoutput>" class="k-textbox" style="width: 66%" onChange="javascript:checkTitle();" />
+			<input type="text" id="title" name="title" value="<cfoutput>#getPost[1]['Title']#</cfoutput>" placeholder="The heading of your post or page" class="k-textbox" style="width: 66%" onChange="javascript:checkTitle();" /><button id="changeAlias" class="k-button normalFontWeight" type="button" style="margin-left: 4px;" onClick="createAdminInterfaceWindow(23,<cfoutput>#getPost[1]['PostId']#</cfoutput>)" title="The last part of the post's address (its link)">Alias</button>
 		</td>
 	  </tr>
 	</cfif>
@@ -1169,26 +1224,36 @@
 	   </tr>
 	   <tr>
 		<td class="<cfoutput>#thisContentClass#</cfoutput>" colspan="2">
-			<textarea id="description" name="description" maxlength="1250" class="k-textbox" style="width:95%"><cfoutput>#getPost[1]['Description']#</cfoutput></textarea>
-			<div class="k-form-hint">A short summary for search engines and social media.</div>
+			<textarea id="description" name="description" maxlength="1250" class="k-textbox" style="width:95%" placeholder="A short summary for search engines and social media."><cfoutput>#getPost[1]['Description']#</cfoutput></textarea>
 		</td>
 	  </tr>
 	<cfelse><!---<cfif smallScreen>--->
-	  <tr>
-	  	<td colspan="2" class="<cfoutput>#thisContentClass#</cfoutput>">A short summary for search engines and social media.</td>
-	  </tr>
-	  <tr height="2px">
-	  	<td align="left" valign="top" colspan="2" class="border <cfoutput>#thisContentClass#</cfoutput>"></td>
-	  </tr>
 	  <tr valign="middle" height="35">
 		<td align="right" valign="middle" class="<cfoutput>#thisContentClass#</cfoutput>" style="width: 10%">
 			<label for="description">Description:</label>
 		</td>
 		<td align="left" class="<cfoutput>#thisContentClass#</cfoutput>">
-			<textarea id="description" name="description" maxlength="1250" class="k-textbox" style="width: 66%"><cfoutput>#getPost[1]['Description']#</cfoutput></textarea>			
+			<textarea id="description" name="description" maxlength="1250" class="k-textbox" style="width: 66%" placeholder="A short summary for search engines and social media."><cfoutput>#getPost[1]['Description']#</cfoutput></textarea>
 		</td>
 	  </tr>
 	</cfif>
+	  <!-- Border -->
+	  <tr height="2px">
+		  <td align="left" valign="top" colspan="<cfoutput>#thisColSpan#</cfoutput>" class="<cfoutput>#thisContentClass#</cfoutput>"></td>
+	  </tr>
+	  <cfsilent>
+	  <!--- Set the class for alternating rows. --->
+	  <!---After the first row, the content class should be the current class. --->
+	  <cfset thisContentClass = HtmlUtilsObj.getKendoClass(thisContentClass)>
+	  </cfsilent>
+	  <tr height="2px">
+		  <td align="left" valign="top" colspan="2" class="border <cfoutput>#thisContentClass#</cfoutput>"></td>
+	  </tr>
+	<!--- Who can read this, right under Description (owner, 2026-12-03). --->
+	<cfset raMode = "edit">
+	<cfset raSmall = smallScreen>
+	<cfset raValue = structKeyExists(getPost[1], "ReadAccess") ? trim(getPost[1]["ReadAccess"]) : "">
+	<cfinclude template="postReadAccessRow.cfm">
 	  <!-- Border -->
 	  <tr height="2px">
 		  <td align="left" valign="top" colspan="<cfoutput>#thisColSpan#</cfoutput>" class="<cfoutput>#thisContentClass#</cfoutput>"></td>
@@ -1272,9 +1337,9 @@
 		</td>
 	  </tr>
 	<cfelse>
-	  <tr valign="top">
+	  <tr valign="middle">
 		<!--- Plain with a colon, like the labels around it; in both Create and Edit Post only Blog post and Page are bold (owner, 2026-11-08). --->
-		<td align="right" valign="top" class="<cfoutput>#thisContentClass#</cfoutput>" style="width: 20%; padding-top: 6px;">
+		<td align="right" valign="middle" class="<cfoutput>#thisContentClass#</cfoutput>" style="width: 15%;">
 			<h4 class="adminBlockHeading"><label id="heroRowLabel"><cfif postSceneIsFull>Scene:<cfelse>Hero:</cfif></label></h4>
 		</td>
 		<td align="left" class="<cfoutput>#thisContentClass#</cfoutput>">
@@ -1298,45 +1363,54 @@
 	<cfif smallScreen>
 	  <tr valign="middle">
 		<td class="<cfoutput>#thisContentClass#</cfoutput>" colspan="2">
-			<i class="far fa-edit"></i> 
-			<label for="post">CSS and Scripts:</label>
+			<label for="post">Custom Code:</label>
 		</td>
 	   </tr>
 	   <tr>
 		<td class="<cfoutput>#thisContentClass#</cfoutput>" colspan="2">
-			<button id="jsonLd" class="k-button normalFontWeight" type="button" style="width: 175px" onClick="createAdminInterfaceWindow(46,<cfoutput>#getPost[1]['PostId']#</cfoutput>)">CSS</button>
-			<button id="changeAlias" class="k-button normalFontWeight" type="button" style="width: 175px" onClick="createAdminInterfaceWindow(47,<cfoutput>#getPost[1]['PostId']#</cfoutput>)">JavaScript</button>
+			<button id="jsonLd" class="k-button normalFontWeight" type="button" style="width: 175px" onClick="createAdminInterfaceWindow(46,<cfoutput>#getPost[1]['PostId']#</cfoutput>)" title="CSS for this post only">CSS</button>
+			<button id="changeAlias" class="k-button normalFontWeight" type="button" style="width: 175px" onClick="createAdminInterfaceWindow(47,<cfoutput>#getPost[1]['PostId']#</cfoutput>)" title="JavaScript for this post only">JavaScript</button>
+			<button id="jsonLdTop" class="k-button normalFontWeight" type="button" style="width: 175px" onClick="createAdminInterfaceWindow(15,<cfoutput>#getPost[1]['PostId']#</cfoutput>)" title="Structured data that helps search engines understand this post">JSON-LD (SEO)</button>
 			<!--- Scene and Hero text moved into the Hero editor's ribbon and menus (2026-10-20). --->
 		</td>
 	  </tr>
 	<cfelse><!---<cfif smallScreen>--->
 	  <tr valign="middle" height="35">
 		<td align="right" valign="middle" class="<cfoutput>#thisContentClass#</cfoutput>" style="width: 10%">
-			<i class="far fa-edit"></i> 
-			<label for="post">CSS and Scripts:</label>
+			<label for="post">Custom Code:</label>
 		</td>
 		<td align="center" class="<cfoutput>#thisContentClass#</cfoutput>">
 			<!--- Inner table --->
 			<table align="center" class="<cfoutput>#thisContentClass#</cfoutput>" width="100%" cellpadding="5" cellspacing="0">
 				<tr>
 					<td width="20%">
-						<button id="changeAlias" class="k-button normalFontWeight" type="button" style="width: 165px" onClick="createAdminInterfaceWindow(23,<cfoutput>#getPost[1]['PostId']#</cfoutput>)">Alias</button>
-					</td>
-					<td width="20%">
-						<button id="postHeader" class="k-button normalFontWeight" type="button" style="width: 165px" onClick="createAdminInterfaceWindow(42,<cfoutput>#getPost[1]['PostId']#</cfoutput>)">Post Header</button>
+						<button id="postHeader" class="k-button normalFontWeight" type="button" style="width: 165px" onClick="createAdminInterfaceWindow(42,<cfoutput>#getPost[1]['PostId']#</cfoutput>)" title="Optional code for this post: scripts, styles, includes and Galaxie Blog directives">Post Header</button>
 					</td>
 					<!--- Scene and Hero text moved into the Hero editor's ribbon and menus (2026-10-20). --->
 					<td width="20%">
-						<button id="cssButton" class="k-button normalFontWeight" type="button" style="width: 125px" onClick="createAdminInterfaceWindow(46,<cfoutput>#getPost[1]['PostId']#</cfoutput>)">CSS</button>
+						<button id="cssButton" class="k-button normalFontWeight" type="button" style="width: 125px" onClick="createAdminInterfaceWindow(46,<cfoutput>#getPost[1]['PostId']#</cfoutput>)" title="CSS for this post only">CSS</button>
 					</td>
 					<td width="20%">
-						<button id="javascriptButton" class="k-button normalFontWeight" type="button" style="width: 125px" onClick="createAdminInterfaceWindow(47,<cfoutput>#getPost[1]['PostId']#</cfoutput>)">JavaScript</button>
+						<button id="javascriptButton" class="k-button normalFontWeight" type="button" style="width: 125px" onClick="createAdminInterfaceWindow(47,<cfoutput>#getPost[1]['PostId']#</cfoutput>)" title="JavaScript for this post only">JavaScript</button>
+					</td>
+					<td width="20%">
+						<button id="jsonLd" class="k-button normalFontWeight" type="button" style="width: 165px" onClick="createAdminInterfaceWindow(15,<cfoutput>#getPost[1]['PostId']#</cfoutput>)" title="Structured data that helps search engines understand this post">JSON-LD (SEO)</button>
 					</td>
 				</tr>
 			</table>
 		</td>
 	  </tr>
 	</cfif>
+	<script>
+		// Promote on a post that isn't out yet (2026-11-20, owner): say it goes to the top when it's released.
+		$(document).off("change.galaxiePromote").on("change.galaxiePromote", "#promote", function () {
+			if (!this.checked || $("#released").is(":checked") || !$("#datePosted").data("kendoDateTimePicker")) { return; }
+			var whenOut = $("#datePosted").data("kendoDateTimePicker").value();
+			if (whenOut && whenOut > new Date()) {
+				kendo.ui.ExtAlertDialog.show({ title: "Promoted when it goes out", message: "This post goes out " + kendo.toString(whenOut, "dddd, MMMM d 'at' h:mm tt") + ". With Promote checked, it will be pinned at the top of your home page as an announcement when it's released, and it stays there until you uncheck Promote.", icon: "k-ext-information", width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>" });
+			}
+		});
+	</script>
 	<!-- Form content -->
 	<!-- ****************************************** TinyMce Editor ****************************************** -->
 	<cfif smallScreen>
@@ -1354,6 +1428,7 @@
 		<td class="<cfoutput>#thisContentClass#</cfoutput>" colspan="2">
 			<div id="postLayoutNote" class="k-form-hint" style="<cfif postSceneIsFull>display: block;<cfelse>display: none;</cfif> margin-bottom: 6px;">This appears after the scene. Leave it empty if the scene is the whole <cfif getPost[1]['IsPage']>page<cfelse>post</cfif>.</div>
 			<input type="text" id="<cfoutput>#selectorName#</cfoutput>" name="<cfoutput>#selectorName#</cfoutput>" />
+			<div class="k-form-hint" style="margin-top: 6px; font-size: 12px;"><i class="fa-solid fa-code-compare"></i>&nbsp;<a href="javascript:createAdminInterfaceWindow(130, <cfoutput>#val(getPost[1]['PostId'])#</cfoutput>);">Revision History</a> (<span class="postRevisionCount"><cfoutput>#postRevisionCount#</cfoutput></span>)</div>
 		</td>
 	  </tr>
 	<cfelse><!---<cfif smallScreen>--->
@@ -1367,7 +1442,8 @@
 		</td>
 		<td align="left" class="<cfoutput>#thisContentClass#</cfoutput>"> 
 		<div id="postLayoutNote" class="k-form-hint" style="<cfif postSceneIsFull>display: block;<cfelse>display: none;</cfif> margin-bottom: 6px;">This appears after the scene. Leave it empty if the scene is the whole <cfif getPost[1]['IsPage']>page<cfelse>post</cfif>.</div>
-		<input type="text" id="<cfoutput>#selectorName#</cfoutput>" name="<cfoutput>#selectorName#</cfoutput>" />   
+		<input type="text" id="<cfoutput>#selectorName#</cfoutput>" name="<cfoutput>#selectorName#</cfoutput>" />
+			<div class="k-form-hint" style="margin-top: 6px; font-size: 12px;"><i class="fa-solid fa-code-compare"></i>&nbsp;<a href="javascript:createAdminInterfaceWindow(130, <cfoutput>#val(getPost[1]['PostId'])#</cfoutput>);">Revision History</a> (<span class="postRevisionCount"><cfoutput>#postRevisionCount#</cfoutput></span>)</div>
 		</td>
 	  </tr>
 	</cfif>
@@ -1384,24 +1460,12 @@
 		  <td align="left" valign="top" colspan="2" class="border <cfoutput>#thisContentClass#</cfoutput>"></td>
 	  </tr>
 	<!-- Form content -->
-	<cfif smallScreen><!--- i.e. mobile devices --->
-	  <tr valign="middle">
-		<td class="<cfoutput>#thisContentClass#</cfoutput>" colspan="2">
-			<i class="far fa-edit"></i>
-			<label for="post">Misc.:</label>
-		</td>
-	   </tr>
-	   <tr>
-		<td class="<cfoutput>#thisContentClass#</cfoutput>" colspan="2">
-			<button id="jsonLd" class="k-button normalFontWeight" type="button" style="width: 175px" onClick="createAdminInterfaceWindow(15,<cfoutput>#getPost[1]['PostId']#</cfoutput>)">JSON-LD (SEO)</button>
-			<button id="changeAlias" class="k-button normalFontWeight" type="button" style="width: 175px" onClick="createAdminInterfaceWindow(23,<cfoutput>#getPost[1]['PostId']#</cfoutput>)">Change Alias</button>
-		</td>
-	  </tr>
-	<cfelse><!---<cfif smallScreen>--->
+	<!--- Nothing in this row is for a phone. --->
+	<cfif not smallScreen>
 	  <tr valign="middle" height="35">
 		<td align="right" valign="middle" class="<cfoutput>#thisContentClass#</cfoutput>" style="width: 10%">
-			<i class="far fa-edit"></i> 
-			<label for="post">Misc.:</label>
+			<i class="far fa-eye"></i> 
+			<label for="post">Display:</label>
 		</td>
 		<td align="center" class="<cfoutput>#thisContentClass#</cfoutput>">
 			<!--- Inner table --->
@@ -1412,17 +1476,15 @@
 							isPage=getPost[1]["IsPage"], 
 							postAlias=getPost[1]["PostAlias"], 
 							datePosted=getPost[1]["DatePosted"])>
-						<button id="postPreview" class="k-button normalFontWeight" type="button" style="width: 165px" onClick="window.open('<cfoutput>#postUrl#</cfoutput>?showPendingPosts');">Preview</button>
+						<button id="postPreview" class="k-button normalFontWeight" type="button" style="width: 165px" onClick="window.open('<cfoutput>#postUrl#</cfoutput>?showPendingPosts');" title="See it as visitors will, in a new tab">Preview</button>
 					</td>
 					<td width="20%" align="left">
-						<button id="setTheme" class="k-button normalFontWeight" type="button" style="width: 165px" onClick="createAdminInterfaceWindow(44,<cfoutput>#getPost[1]['PostId']#</cfoutput>)">Set Theme</button>
+						<button id="setTheme" class="k-button normalFontWeight" type="button" style="width: 165px" onClick="createAdminInterfaceWindow(44,<cfoutput>#getPost[1]['PostId']#</cfoutput>)" title="Give it a theme of its own, apart from the blog's">Set Theme</button>
 					</td>
-					<td width="20%" align="left">
-						<button id="jsonLd" class="k-button normalFontWeight" type="button" style="width: 165px" onClick="createAdminInterfaceWindow(15,<cfoutput>#getPost[1]['PostId']#</cfoutput>)">JSON-LD (SEO)</button>
-					</td>
-					<td width="20%" align="left">
-						<!--- The Event button moved up: Event is a Post Type now, with Event details beside it (2026-10-16). --->
-					</td>
+					<!--- JSON-LD (SEO) moved up to Custom Code, and Alias beside the Title (owner 2026-11-20). --->
+					<td width="20%" align="left"></td>
+					<td width="20%" align="left"></td>
+					<!--- The Event button moved up: Event is a Post Type now, with Event details beside it (2026-10-16). --->
 					<td width="20%" align="left">
 <!--- Schedule Release moved up next to the Date Posted picker, see the Date Posted row near the top of the form. --->
 					</td>
@@ -1430,7 +1492,6 @@
 			</table>
 		</td>
 	  </tr>
-	</cfif><!---<cfif smallScreen>--->
 	  <!-- Border -->
 	  <tr height="2px">
 		  <td align="left" valign="top" colspan="<cfoutput>#thisColSpan#</cfoutput>" class="<cfoutput>#thisContentClass#</cfoutput>"></td>
@@ -1443,6 +1504,7 @@
 	  <tr height="2px">
 		  <td align="left" valign="top" colspan="2" class="border <cfoutput>#thisContentClass#</cfoutput>"></td>
 	  </tr>
+	</cfif><!---<cfif not smallScreen>--->
 	  <!-- Form content -->
 	  <tr>
 	  <cfif not smallScreen>
@@ -1481,7 +1543,19 @@
 						<label for="allowComment">Allow Comments</label>
 					</td>
 				<cfif not getPost[1]['IsPage']>
-					<!--- RSS/Promote only apply to a blog post, not a Page. RSS is placed before Promote per feedback. --->
+					<!--- RSS/Promote only apply to a blog post, not a Page. Promote comes before Include in Feed (owner, 2026-11-20; it was the other way round). --->
+					<td width="20%" align="left">
+						<cfsilent>
+						<!--- This field may not be defined (it may be null in the database) --->
+						<cfif structKeyExists(getPost[1], "Promoted" )>
+							<cfset promote = getPost[1]["Promoted"]>
+						<cfelse>
+							<cfset promote = 0>
+						</cfif>
+						</cfsilent>
+						<input class="k-checkbox" id="promote" name="promote" type="checkbox" <cfif promote>checked</cfif> class="normalFontWeight">
+						<label for="promote">Promote</label>
+					</td>
 					<td width="20%" align="left" <cfif smallScreen>style="display:none;"</cfif>>
 						<cfsilent>
 							<!--- This field may not be defined (it may be null in the database) --->
@@ -1496,19 +1570,7 @@
 						make $('#displayOnRss').is(':checked') always read false and silently turn RSS off on every
 						save made from a phone. --->
 						<input class="k-checkbox" id="displayOnRss" name="displayOnRss" type="checkbox" <cfif displayOnRss>checked</cfif> class="normalFontWeight">
-						<label for="displayOnRss">Include in RSS Feed</label>
-					</td>
-					<td width="20%" align="left">
-						<cfsilent>
-						<!--- This field may not be defined (it may be null in the database) --->
-						<cfif structKeyExists(getPost[1], "Promoted" )>
-							<cfset promote = getPost[1]["Promoted"]>
-						<cfelse>
-							<cfset promote = 0>
-						</cfif>
-						</cfsilent>
-						<input class="k-checkbox" id="promote" name="promote" type="checkbox" <cfif promote>checked</cfif> class="normalFontWeight">
-						<label for="promote">Promote</label>
+						<label for="displayOnRss">Include in Feed</label>
 					</td>
 				</cfif><!---<cfif not getPost[1]['IsPage']>--->
 					<td width="20%" align="left">
@@ -1566,7 +1628,7 @@
 					Category not found. Do you want to add new category - '#: value #' ?
 				</div>
 				<br />
-				 <button class="k-button" onclick="createAdminInterfaceWindow(12,#= kendo.htmlEncode(JSON.stringify(value)) #)" ontouchend="createAdminInterfaceWindow(12,#= kendo.htmlEncode(JSON.stringify(value)) #)">Add new item</button>
+				 <button class="k-button" onclick="createAdminInterfaceWindow(12,#= kendo.htmlEncode(JSON.stringify(value)) #)" ontouchend="createAdminInterfaceWindow(12,#= kendo.htmlEncode(JSON.stringify(value)) #)" title="Make a new category with this name">Add new item</button>
 			</script>
 		</td>
 	  </tr>
@@ -1586,7 +1648,7 @@
 					Category not found. Do you want to add new category - '#: value #' ?
 				</div>
 				<br />
-				 <button class="k-button" onclick="createAdminInterfaceWindow(12,#= kendo.htmlEncode(JSON.stringify(value)) #)" ontouchend="createAdminInterfaceWindow(12,#= kendo.htmlEncode(JSON.stringify(value)) #)">Add new item</button>
+				 <button class="k-button" onclick="createAdminInterfaceWindow(12,#= kendo.htmlEncode(JSON.stringify(value)) #)" ontouchend="createAdminInterfaceWindow(12,#= kendo.htmlEncode(JSON.stringify(value)) #)" title="Make a new category with this name">Add new item</button>
 			</script>
 		</td>
 	  </tr>
@@ -1626,7 +1688,7 @@
 					Tag not found. Do you want to add new tag - '#: value #' ?
 				</div>
 				<br />
-				 <button class="k-button" onclick="createAdminInterfaceWindow(49,#= kendo.htmlEncode(JSON.stringify(value)) #)" ontouchend="createAdminInterfaceWindow(49,#= kendo.htmlEncode(JSON.stringify(value)) #)">Add new item</button>
+				 <button class="k-button" onclick="createAdminInterfaceWindow(49,#= kendo.htmlEncode(JSON.stringify(value)) #)" ontouchend="createAdminInterfaceWindow(49,#= kendo.htmlEncode(JSON.stringify(value)) #)" title="Make a new tag with this name">Add new item</button>
 			</script>    
 		</td>
 	  </tr>
@@ -1646,7 +1708,7 @@
 					Tag not found. Do you want to add new tag - '#: value #' ?
 				</div>
 				<br />
-				 <button class="k-button" onclick="createAdminInterfaceWindow(49,#= kendo.htmlEncode(JSON.stringify(value)) #)" ontouchend="createAdminInterfaceWindow(49,#= kendo.htmlEncode(JSON.stringify(value)) #)">Add new item</button>
+				 <button class="k-button" onclick="createAdminInterfaceWindow(49,#= kendo.htmlEncode(JSON.stringify(value)) #)" ontouchend="createAdminInterfaceWindow(49,#= kendo.htmlEncode(JSON.stringify(value)) #)" title="Make a new tag with this name">Add new item</button>
 			</script> 
 		</td>
 	  </tr>
@@ -1948,4 +2010,196 @@ opens it again. Leaving Event takes the event details off the post after asking 
 
 		refreshEventRow();
 	});
+</script>
+
+<!--- Autosave (2026-11-18, owner). A crash copy of the title, description and the editor's content, never a revision and never the live
+post. Two copies: in the browser (localStorage) two seconds after typing stops, and on the server (ProxyController autosavePost,
+PostAutosave.cfc) every 30 seconds when it changed, when this window closes, and when the browser tab closes. Save and Delete throw both
+away. When the window opens with a copy that differs from the post, the bar at the top offers to restore it or throw it away. Not
+TinyMCE's autosave plugin: that keeps one copy per page address and editor, and every Edit Post window is on /admin/ with the same
+editor, so all posts shared one copy; it also only kept the editor's content. --->
+<script src="<cfoutput>#application.baseUrl#</cfoutput>/common/js/galaxieDiff.js?v=20261118"></script>
+<script>
+(function () {
+	var postId = <cfoutput>#val(getPost[1]['PostId'])#</cfoutput>;
+	var selector = "<cfoutput>#selectorName#</cfoutput>";
+	var csrf = "<cfoutput>#csrfToken#</cfoutput>";
+	var proxy = "<cfoutput>#application.baseUrl#</cfoutput>/common/cfc/ProxyController.cfc";
+	var storeKey = "galaxieAutosave:" + location.host + "<cfoutput>#application.baseUrl#</cfoutput>:" + postId + ":<cfoutput>#postAutosaveUserId#</cfoutput>";
+	var fromServer = null;
+	<cfif len(postAutosaveB64)>try { fromServer = JSON.parse(decodeURIComponent(escape(atob("<cfoutput>#postAutosaveB64#</cfoutput>")))); } catch (e) {}</cfif>
+	var baseline = null, lastLocal = "", lastServer = "", finished = false, serverTimer = null, localTimer = null;
+
+	function readLocal() { try { var s = localStorage.getItem(storeKey); return s ? JSON.parse(s) : null; } catch (e) { return null; } }
+	function writeLocal(c) { try { localStorage.setItem(storeKey, JSON.stringify(c)); } catch (e) {} }
+	function clearLocal() { try { localStorage.removeItem(storeKey); } catch (e) {} }
+	function editor() { return window.tinymce ? tinymce.get(selector) : null; }
+	function current() { var ed = editor(); return { title: $("#title").val() || "", description: $("#description").val() || "", body: ed ? ed.getContent() : "" }; }
+	function sig(c) { return c ? (c.title || "") + "\u0001" + (c.description || "") + "\u0001" + (c.body || "") : ""; }
+	function alive() { return !finished && $("#postDetails").length && $("#postId").val() == postId; }
+	function discardServer() {
+		lastServer = "";
+		$.ajax({ type: "post", url: proxy + "?method=discardPostAutosave", data: { csrfToken: csrf, postId: postId }, dataType: "json" });
+	}
+
+	<!--- The browser copy: only while the post differs from what was loaded. --->
+	function saveLocalNow() {
+		if (!alive() || !baseline) { return; }
+		var c = current(), s = sig(c);
+		if (s === sig(baseline)) {
+			if (lastLocal) { clearLocal(); lastLocal = ""; setStatus(""); }
+			if (lastServer) { discardServer(); }
+			return;
+		}
+		if (s === lastLocal) { return; }
+		lastLocal = s;
+		c.clientStamp = Date.now();
+		writeLocal(c);
+		setStatus("Autosaved " + timeText());
+	}
+	function changed() { clearTimeout(localTimer); localTimer = setTimeout(saveLocalNow, 2000); }
+
+	<!--- The autosave note (owner, 2026-11-18): small grey text in the window's title bar, which is always in view, after the title. --->
+	function setStatus(text) {
+		var win = $("#postDetailWindow").data("kendoWindow");
+		if (!win) { return; }
+		var bar = win.wrapper.find(".k-window-titlebar").first(), note = bar.find(".galaxieAutosaveNote");
+		if (!text) { note.remove(); return; }
+		if (!note.length) {
+			note = $('<span class="galaxieAutosaveNote" style="font-weight: normal; font-size: 0.8em; opacity: 0.75; margin-left: 12px; white-space: nowrap;"></span>');
+			bar.find(".k-window-title").first().after(note);
+		}
+		note.stop(true, true).hide().text(text).fadeIn(400);
+	}
+	function timeText() { return new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }); }
+
+	<!--- The server copy: the browser copy, when it changed since the last one sent. beacon: the tab is closing. --->
+	function saveServer(beacon) {
+		if (!alive() || !baseline) { return; }
+		clearTimeout(localTimer);
+		saveLocalNow();
+		var c = readLocal();
+		if (!c || !lastLocal) { return; }
+		var s = sig(c);
+		if (s === lastServer) { return; }
+		var data = { csrfToken: csrf, postId: postId, title: bypassScriptProtection(c.title), description: bypassScriptProtection(c.description), body: bypassScriptProtection(c.body), clientStamp: c.clientStamp };
+		if (beacon && navigator.sendBeacon) {
+			var f = new FormData();
+			for (var k in data) { f.append(k, data[k]); }
+			navigator.sendBeacon(proxy + "?method=autosavePost", f);
+			lastServer = s;
+			return;
+		}
+		<!--- Signed out (403): the browser copy is still there, and the next try sends it. --->
+		$.ajax({ type: "post", url: proxy + "?method=autosavePost", data: data, dataType: "json" })
+			.done(function (r) {
+				if (typeof r === "string") { try { r = JSON.parse(r); } catch (e) {} }
+				if (r && r.success) { lastServer = s; setStatus("Autosaved " + timeText()); }
+				else { setStatus("Autosaved in this browser only " + timeText()); }
+			})
+			.fail(function () { setStatus("Autosaved in this browser only " + timeText()); });
+	}
+
+	function stop() {
+		clearInterval(serverTimer);
+		clearTimeout(localTimer);
+		$(window).off("beforeunload.galaxieAutosave");
+	}
+	<!--- Saved or deleted: both copies go. --->
+	window.galaxiePostAutosaveDone = function () {
+		finished = true;
+		stop();
+		clearLocal();
+	};
+
+	function whenText(stamp) {
+		var d = new Date(stamp || Date.now());
+		return d.toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+	}
+	function showBar(c) {
+		$("#postAutosaveText").empty()
+			.append(document.createTextNode("You have changes from " + whenText(c.clientStamp) + " that weren't saved. "))
+			.append($('<a href="javascript:void(0);" style="white-space: nowrap;">Restore them</a>').on("click", function () { restore(c); }))
+			.append(document.createTextNode(", "))
+			.append($('<a href="javascript:void(0);" style="white-space: nowrap;">throw them away</a>').on("click", throwAway))
+			.append(document.createTextNode(", or "))
+			.append($('<a href="javascript:void(0);" style="white-space: nowrap;">see what changed</a>').on("click", function () {
+				var box = $("#postAutosaveCompare");
+				if (box.is(":visible")) { box.hide(); return; }
+				galaxieDiff.show(box, baseline, c, "the saved " + (<cfoutput>#getPost[1]['IsPage'] ? "true" : "false"#</cfoutput> ? "page" : "post"), "your changes from " + whenText(c.clientStamp));
+			}))
+			.append(document.createTextNode("."));
+		$("#postAutosaveBar").show();
+	}
+	function restore(c) {
+		$("#postAutosaveCompare").hide();
+		var ed = editor();
+		if (ed) { ed.setContent(c.body || ""); }
+		$("#title").val(c.title || "");
+		$("#description").val(c.description || "");
+		lastLocal = sig(c);
+		writeLocal({ title: c.title, description: c.description, body: c.body, clientStamp: c.clientStamp || Date.now() });
+		$("#postAutosaveText").text("Restored. Press Save to keep them.");
+		setStatus("Restored, not saved yet");
+	}
+	function throwAway() {
+		$("#postAutosaveCompare").hide();
+		clearLocal();
+		lastLocal = "";
+		discardServer();
+		$("#postAutosaveBar").hide();
+	}
+
+	<!--- Revision history's Restore (2026-11-18, window 130): an older copy's title, description and text go in the editor, unsaved. --->
+	window.galaxiePostHasUnsavedChanges = function () { return !!baseline && alive() && sig(current()) !== sig(baseline); };
+	window.galaxieRestoreRevision = function (r) {
+		var ed = editor();
+		if (!ed || !alive()) { return; }
+		ed.setContent(r.body || "");
+		$("#title").val(r.title || "");
+		$("#description").val(r.description || "");
+		$("#restoredFrom").val(r.when || "1");
+		$("#postAutosaveText").text("The copy from " + r.when + " is in the editor. Press Submit to keep it; until then nothing has changed.");
+		$("#postAutosaveBar").show();
+		changed();
+		setStatus("Restored, not saved yet");
+	};
+
+	function start() {
+		if (!alive()) { return; }
+		baseline = current();
+		<!--- The newer of the two copies, if it differs from the post. --->
+		var local = readLocal();
+		var found = (local && fromServer) ? ((local.clientStamp || 0) >= (fromServer.clientStamp || 0) ? local : fromServer) : (local || fromServer);
+		if (fromServer) { lastServer = sig(fromServer); }
+		if (found && sig(found) !== sig(baseline)) {
+			showBar(found);
+		} else if (found) {
+			clearLocal();
+			if (fromServer) { discardServer(); }
+		}
+		var ed = editor();
+		ed.on("input change undo redo keyup ExecCommand SetContent", changed);
+		$("#title, #description").off(".galaxieAutosave").on("input.galaxieAutosave change.galaxieAutosave", changed);
+		serverTimer = setInterval(function () { if (!$("#postDetails").length) { stop(); return; } saveServer(false); }, 30000);
+		var win = $("#postDetailWindow").data("kendoWindow");
+		if (win) { win.bind("close", function () { saveServer(false); stop(); }); }
+		$(window).off("beforeunload.galaxieAutosave").on("beforeunload.galaxieAutosave", function () { saveServer(true); });
+		<!--- Restore was pressed while this window was closed: put that copy in now. --->
+		if (window.galaxiePendingRevision && window.galaxiePendingRevision.postId == postId) {
+			var pending = window.galaxiePendingRevision.data;
+			window.galaxiePendingRevision = null;
+			$("#postAutosaveBar").hide();
+			window.galaxieRestoreRevision(pending);
+		}
+	}
+
+	<!--- Wait for the editor to load the post. --->
+	var tries = 0;
+	var wait = setInterval(function () {
+		var ed = editor();
+		if (ed && ed.initialized) { clearInterval(wait); setTimeout(start, 500); }
+		else if (++tries > 150 || !$("#postDetails").length) { clearInterval(wait); }
+	}, 200);
+})();
 </script>

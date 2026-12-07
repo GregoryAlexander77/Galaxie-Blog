@@ -162,7 +162,7 @@ ProxyController.cfc's setMemberStatus, adminDeleteMember and adminExportPersonDa
 	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
 	<tr>
 		<td class="#blockClass#" align="right">Picture:</td>
-		<td class="#blockClass#"><img src="#encodeForHtmlAttribute(detailPerson.picture)#" alt="" width="60" height="60" style="border-radius: 50%; object-fit: cover; vertical-align: middle;"> <button type="button" class="k-button" id="memberDetailRemovePicture">Remove picture</button></td>
+		<td class="#blockClass#"><img src="#encodeForHtmlAttribute(detailPerson.picture)#" alt="" width="60" height="60" style="border-radius: 50%; object-fit: cover; vertical-align: middle;"> <button type="button" class="k-button" id="memberDetailRemovePicture" title="Their initials show instead; they can upload another">Remove picture</button></td>
 	</tr>
 	</cfif>
 	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
@@ -170,7 +170,9 @@ ProxyController.cfc's setMemberStatus, adminDeleteMember and adminExportPersonDa
 		<td class="#blockClass#" align="right">What they've done:</td>
 		<td class="#blockClass#">#encodeForHtml(arrayToList(detailPerson.labels, ", "))#<cfif detailPerson.isUser><br>Also a user: they also sign in to run the blog (<a href="javascript:createAdminInterfaceWindow(28);">Users</a>).</cfif></td>
 	</tr>
-	<cfset detailLabels = detailHasAccount ? "Name,Phone,Time zone,Joined,Last seen,Kept signed in,Status,Trusted commenter" : "Name,Phone">
+	<cfset detailLabels = detailHasAccount ? "Name,Phone,Time zone,Joined,Last seen,Signs in with,Kept signed in,Status,Trusted commenter" : "Name,Phone">
+	<!--- Signs in with (2026-11-15): their Google, Microsoft... accounts, besides the emailed link everyone has. --->
+	<cfset detailLinked = detailHasAccount ? application.members.getLinkedAccounts(detailMember.memberId) : []>
 	<cfset detailTrusted = detailHasAccount ? application.members.isTrustedCommenter(detailMember.memberId) : false>
 	<cfloop list="#detailLabels#" index="thisLabel">
 		<cfswitch expression="#thisLabel#">
@@ -179,6 +181,7 @@ ProxyController.cfc's setMemberStatus, adminDeleteMember and adminExportPersonDa
 			<cfcase value="Time zone"><cfset thisValue = replace(detailMember.timeZone, "_", " ", "all")></cfcase>
 			<cfcase value="Joined"><cfset thisValue = isDate(detailMember.created) ? dateFormat(detailMember.created, "mmmm d, yyyy") : ""></cfcase>
 			<cfcase value="Last seen"><cfset thisValue = isDate(detailMember.lastSeen) ? dateFormat(detailMember.lastSeen, "mmmm d, yyyy") & " " & timeFormat(detailMember.lastSeen, "h:mm tt") : ""></cfcase>
+			<cfcase value="Signs in with"><cfset thisValue = "Emailed link"><cfloop array="#detailLinked#" index="thisLinked"><cfset thisValue &= ", " & thisLinked.label></cfloop></cfcase>
 			<cfcase value="Kept signed in"><cfset thisValue = detailDevices eq 0 ? "No devices" : detailDevices & " device" & (detailDevices eq 1 ? "" : "s")></cfcase>
 			<cfcase value="Status"><cfset thisValue = detailMember.status eq "blocked" ? "Blocked" : "Active"></cfcase>
 			<cfcase value="Trusted commenter"><cfset thisValue = detailTrusted ? "Yes: their comments appear straight away while they're signed in" : "No"></cfcase>
@@ -190,6 +193,48 @@ ProxyController.cfc's setMemberStatus, adminDeleteMember and adminExportPersonDa
 	</tr>
 	</cfloop>
 
+	<!--- Member details (2026-11-19, members-only step 2): what their sign-ins said about them, each with where it came from and when.
+	Refreshed at every sign-in; group rules will read them (Members.cfc getDetails). --->
+	<cfif detailHasAccount>
+	<cftry><cfset detailSignInDetails = application.members.getDetails(detailMember.memberId)><cfcatch type="any"><cfset detailSignInDetails = []></cfcatch></cftry>
+	<tr class="blockSpacer"><td colspan="2" class="#blockClass#"></td></tr>
+	<cfset blockClass = HtmlUtilsObj.getKendoClass(blockClass)>
+	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+	<tr><td colspan="2" class="#blockClass#"><h4 class="adminBlockHeading">Member details</h4></td></tr>
+	<cfif not arrayLen(detailSignInDetails)>
+	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+	<tr><td colspan="2" class="#blockClass#">None yet: they're filled in the next time this member signs in.</td></tr>
+	<cfelse>
+	<cfloop array="#detailSignInDetails#" index="thisDetail">
+	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+	<tr>
+		<td class="#blockClass#" align="right">#encodeForHtml(thisDetail.label)#:</td>
+		<td class="#blockClass#">#encodeForHtml(thisDetail.value)# <span class="k-form-hint" style="display: inline;">(#encodeForHtml(thisDetail.source)#<cfif isDate(thisDetail.updated)>, #dateFormat(thisDetail.updated, "mmm d")#</cfif>)</span></td>
+	</tr>
+	</cfloop>
+	</cfif>
+	</cfif>
+	<!--- Groups (2026-11-19, members-only step 3): each way they're in a group, with how and until when. Changed in Member Groups. --->
+	<cfif detailHasAccount and structKeyExists(application, "memberGroups")>
+	<cftry><cfset detailGroups = application.memberGroups.getMemberGroups(detailMember.memberId)><cfcatch type="any"><cfset detailGroups = []></cfcatch></cftry>
+	<tr class="blockSpacer"><td colspan="2" class="#blockClass#"></td></tr>
+	<cfset blockClass = HtmlUtilsObj.getKendoClass(blockClass)>
+	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+	<tr><td colspan="2" class="#blockClass#"><h4 class="adminBlockHeading">Groups</h4></td></tr>
+	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+	<cfif not arrayLen(detailGroups)>
+	<tr><td colspan="2" class="#blockClass#">Not in any group. Add them in <a href="javascript:createAdminInterfaceWindow(132);">Member Groups</a>.</td></tr>
+	<cfelse>
+	<cfloop array="#detailGroups#" index="thisMembership">
+	<tr>
+		<td class="#blockClass#" align="right">#encodeForHtml(thisMembership.groupName)#:</td>
+		<td class="#blockClass#"><cfswitch expression="#thisMembership.source#"><cfcase value="hand">Added</cfcase><cfcase value="rule">By a rule</cfcase><cfcase value="booking">Booked</cfcase><cfcase value="purchase">Bought</cfcase><cfcase value="subscription">Subscribed</cfcase><cfdefaultcase>#encodeForHtml(thisMembership.source)#</cfdefaultcase></cfswitch><cfif len(thisMembership.sourceDetail)> #encodeForHtml(thisMembership.sourceDetail)#</cfif><cfif isDate(thisMembership.until)>, <cfif thisMembership.current>until<cfelse>ran out</cfif> #dateFormat(thisMembership.until, "mmm d, yyyy")#</cfif></td>
+	</tr>
+	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+	</cfloop>
+	<tr><td colspan="2" class="#blockClass#">Change them in <a href="javascript:createAdminInterfaceWindow(132);">Member Groups</a>.</td></tr>
+	</cfif>
+	</cfif>
 	<tr class="blockSpacer"><td colspan="2" class="#blockClass#"></td></tr>
 	<cfset blockClass = HtmlUtilsObj.getKendoClass(blockClass)>
 	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
@@ -213,7 +258,7 @@ ProxyController.cfc's setMemberStatus, adminDeleteMember and adminExportPersonDa
 	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
 	<tr>
 		<td class="#blockClass#"></td>
-		<td class="#blockClass#"><button type="button" class="k-button" id="memberDetailProfile" data-card="#structIsEmpty(detailProfile) ? 0 : detailProfile.id#" data-name="#encodeForHtmlAttribute(detailPerson.name)#" data-email="#encodeForHtmlAttribute(detailPerson.email)#"><cfif structIsEmpty(detailProfile)>Show on the site<cfelse>Edit their profile</cfif></button></td>
+		<td class="#blockClass#"><button type="button" class="k-button" id="memberDetailProfile" title="The profile visitors see on the site, such as for an event host" data-card="#structIsEmpty(detailProfile) ? 0 : detailProfile.id#" data-name="#encodeForHtmlAttribute(detailPerson.name)#" data-email="#encodeForHtmlAttribute(detailPerson.email)#"><cfif structIsEmpty(detailProfile)>Show on the site<cfelse>Edit their profile</cfif></button></td>
 	</tr>
 
 	<tr class="blockSpacer"><td colspan="2" class="#blockClass#"></td></tr>
@@ -231,7 +276,7 @@ ProxyController.cfc's setMemberStatus, adminDeleteMember and adminExportPersonDa
 				<tr>
 					<td>#encodeForHtml(thisBooking.when)#<br>#encodeForHtml(thisBooking.typeName)#<cfif len(thisBooking.location)>, #encodeForHtml(thisBooking.location)#</cfif></td>
 					<td width="25%">#encodeForHtml(thisBooking.statusText)#<cfif len(thisBooking.paid)><br>Paid #encodeForHtml(thisBooking.paid)#</cfif><cfif len(thisBooking.stillToPay)><br>Still to pay #encodeForHtml(thisBooking.stillToPay)#</cfif></td>
-					<td width="12%" align="right"><button type="button" class="k-button" onclick="createAdminInterfaceWindow(95, #thisBooking.bookingId#);">Open</button></td>
+					<td width="12%" align="right"><button type="button" class="k-button" title="Open this booking" onclick="createAdminInterfaceWindow(95, #thisBooking.bookingId#);">Open</button></td>
 				</tr>
 				</cfloop>
 			</table>
@@ -281,7 +326,7 @@ ProxyController.cfc's setMemberStatus, adminDeleteMember and adminExportPersonDa
 	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
 	<tr>
 		<td class="#blockClass#"></td>
-		<td class="#blockClass#"><button type="button" class="k-button" id="memberDetailDownload">Download their data</button></td>
+		<td class="#blockClass#"><button type="button" class="k-button" id="memberDetailDownload" title="Save a file of everything the blog keeps about them">Download their data</button></td>
 	</tr>
 
 	<tr class="blockSpacer"><td colspan="2" class="#blockClass#"></td></tr>
@@ -296,7 +341,7 @@ ProxyController.cfc's setMemberStatus, adminDeleteMember and adminExportPersonDa
 	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
 	<tr>
 		<td class="#blockClass#"></td>
-		<td class="#blockClass#"><button type="button" class="k-button" id="memberDetailStatus" data-status="#detailMember.status eq 'blocked' ? 'active' : 'blocked'#">#detailMember.status eq "blocked" ? "Unblock" : "Block"#</button> <button type="button" class="k-button" onclick="createAdminInterfaceWindow(105, #detailMember.memberId#);">Sign-ins</button></td>
+		<td class="#blockClass#"><button type="button" class="k-button" id="memberDetailStatus" title="#detailMember.status eq 'blocked' ? 'Let them sign in again' : 'Sign them out everywhere and stop them signing in'#" data-status="#detailMember.status eq 'blocked' ? 'active' : 'blocked'#">#detailMember.status eq "blocked" ? "Unblock" : "Block"#</button> <button type="button" class="k-button" title="See every time they signed in" onclick="createAdminInterfaceWindow(105, #detailMember.memberId#);">Sign-ins</button></td>
 	</tr>
 	</cfif>
 
@@ -316,7 +361,7 @@ ProxyController.cfc's setMemberStatus, adminDeleteMember and adminExportPersonDa
 	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
 	<tr>
 		<td class="#blockClass#"></td>
-		<td class="#blockClass#"><button type="button" class="k-button" id="memberDetailDelete">Delete everything</button></td>
+		<td class="#blockClass#"><button type="button" class="k-button" id="memberDetailDelete" title="Delete their account, subscriptions and profile for good">Delete everything</button></td>
 	</tr>
 </table>
 </cfoutput>

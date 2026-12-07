@@ -119,7 +119,9 @@
 			hint="Verifies the capabilities for a given function">
 		<cfargument name="authorizedCapabilities" required="yes" default="" hint="What are capabilities required to execute this function?">
 			
-		<cfparam name="capabilityAuth" default="false" type="boolean">
+		<!--- Its own variables (2026-11-22). --->
+		<cfset var capabilityAuth = false>
+		<cfset var capability = "">
 
 		<!--- All users may edit their own profile -- but ONLY when EditProfile is the sole
 			capability being requested. When EditProfile is bundled with other capabilities
@@ -130,8 +132,8 @@
 			<cfset capabilityAuth = true>
 		<cfelse>
 			<!--- The authorizedCapabilities is either a string or a ColdFusion list --->
-			<cfloop list="#arguments.authorizedCapabilities#" index="i">
-				<cfif findNoCase(i, session.capabilityList)>
+			<cfloop list="#arguments.authorizedCapabilities#" index="capability">
+				<cfif structKeyExists(session, "capabilityList") and listFindNoCase(session.capabilityList, trim(capability))>
 					<cfset capabilityAuth = true>
 				</cfif>
 			</cfloop>
@@ -154,6 +156,10 @@
 		<cfargument name="csrfToken" required="yes" default="" hint="Pass in the csrfToken">
 		<cfargument name="userName" required="yes" default="" hint="Pass in the userName">
 		<cfargument name="password" required="yes" default="" hint="Pass in the password">
+		<!--- Not used here (2026-11-17): the two-step code is checked by ajaxTwoStepCode. A sign-in window opened before the fix sent its
+		code box with the password, and Adobe ColdFusion refuses an argument a remote function doesn't declare ("Function ajaxLogin
+		does not support twostepcode as an argument"), so every sign-in from that window failed on Adobe ColdFusion. --->
+		<cfargument name="twoStepCode" required="no" default="" hint="Ignored.">
 
 		<!--- Verify the csrf token before attempting to authenticate. This was previously declared as a
 			required argument but never actually checked, which meant a forged cross-site request could
@@ -166,33 +172,30 @@
 			<cfreturn serializeJSON(false)>
 		</cfif>
 
-		<cfif application.blog.authenticate(left(trim(form.username),50),left(trim(form.password),50))>
-			<cfloginuser name="#trim(arguments.username)#" password="#trim(arguments.password)#" roles="admin">
-			<cfset session.userName = trim(username)>
-			<cfset session.key = trim(password)>
-			<!--- Get the current logged in user's Id. Application.cfc's adminRequestStart() (the full-page form
-				login) sets this; this ajax login window is a second, separate login path that must set the
-				same session vars or anything that reads session.userId later - like newPost.cfm's author
-				dropdown default - breaks for any session established through this window instead. --->
-			<cfset session.userId = application.blog.getUserIdByUserName(username)>
-			<!---
-				  This was added because CF's built in security system has no way to determine if a user is logged on.
-				  In the past, I used getAuthUser(), it would return the username if you were logged in, but
-				  it also returns a value if you were authenticated at a web server level (cgi.remote_user).
-				  Here we are checking whether a flag was set to check for a user logon.
-			--->
-			<cfset session.loggedin = true>
-			<!--- Add the blog user's specific roles to the session scope. We just want to get a list of roleNames (note the roleList arg) --->
-			<cfset session.roles = application.blog.getUserBlogRoles(username, 'roleList')>
-			<!--- Set the capabilities. There are one or more capabilities for each role.--->
-			<cfset session.capabilityList = application.blog.getCapabilitiesByRole(session.roles, 'capabilityList')>
-			<!--- Also get the capability id's --->
-			<cfset session.capabilityIdList =  application.blog.getCapabilitiesByRole(session.roles, 'capabilityIdList')>
-			<!--- Generate the session Cross-Site Request Forgery (CSRF) token. This will be validated on the server prior to the login logic for security. --->
-			<!--- The forceNew argument does not work for versions less than 2018, however, CF2021 needs this argument or the token will change every time causing errors. Note: while the forceNew argument was not introduced until 2018, having csrfGenerateToken on the page with a forceNew argument will cause an error with 2016, even if you put it in a catch block or have two logical branches depending upon the version. --->
-			<cfset csrfToken = csrfGenerateToken("admin", false)><!---forceNew=false--->
-			<!--- Drop a cookie. Using the cfcookie tag does not work with dynamic vars in the path. --->
-			<cfset cookie.isAdmin = { value="true", path="#application.baseUrl#", expires=30 }>	
+		<!--- The IP address and browser go to the Admin Log, as they do from the sign-in page (2026-11-13). --->
+		<cfif application.blog.authenticate(left(trim(form.username),50),left(trim(form.password),50), cgi.remote_addr, cgi.http_user_agent)>
+			<!--- The session values, a new session id and the isAdmin cookie (2026-11-13): SignIn.cfc, the same code the
+				sign-in page in Application.cfc uses, so the two can't drift apart again. The page that opened this window asks
+				for its new security token afterwards (getAdminCsrfToken, galaxieSignedBackIn in blogJsContent.cfm). --->
+			<cfif not structKeyExists(application, "signIn")>
+				<!--- Files uploaded without a reinit: the application started before SignIn.cfc existed. --->
+				<cfset application.signIn = createObject("component", "SignIn").init()>
+			</cfif>
+			<!--- Two-step sign-in (2026-11-15): with it on, the right password only leads to the code step. The window
+			asks for the code and sends it to ajaxTwoStepCode. --->
+			<cfif twoStepObj().needsCode(username)>
+				<cfset twoStepObj().startPending(username, "password")>
+				<cfreturn serializeJSON("code")>
+			</cfif>
+			<!--- Required (Sign-in Options) but not set up yet: that's done on the sign-in page, which has room for the QR code. --->
+			<cfif twoStepObj().needsSetup(username)>
+				<cfset session.loggedin = false>
+				<cfreturn serializeJSON("setup")>
+			</cfif>
+			<cfset application.signIn.startSession(username, "password")>
+			<!--- The session's Cross-Site Request Forgery (CSRF) token, made now so the new session has one. forceNew=false:
+			CF2021 needs it or the token changes every time. --->
+			<cfset csrfToken = csrfGenerateToken("admin", false)>
 		<cfelse>
 			<cfset session.loggedin = false>
 			<!--- Suggested by Shlomy Gantz to slow down brute force attacks (orginal BlogCfc code)--->
@@ -202,6 +205,202 @@
 		<cfreturn serializeJSON(session.loggedin)>	
 	</cffunction>
 	
+	<!--- ****************************************************************************************************************
+		Two-step sign-in (2026-11-15): common/cfc/TwoStep.cfc
+	***************************************************************************************************************** --->
+
+	<cffunction name="twoStepObj" access="private" returntype="any" output="false" hint="TwoStep.cfc, with an application.signIn that has encryptText (made again when the files were uploaded without a reinit).">
+		<cfif not structKeyExists(application, "signIn") or not structKeyExists(application.signIn, "encryptText") or not structKeyExists(application.signIn, "keyedHash")>
+			<cfset application.signIn = createObject("component", "SignIn").init()>
+		</cfif>
+		<cfreturn createObject("component", "TwoStep").init(application.signIn)>
+	</cffunction>
+
+	<cffunction name="ajaxTwoStepCode" access="remote" returnformat="json" output="false" hint="The sign-in window's code step: the right code signs them in. { success, message, signInAgain }.">
+		<cfargument name="csrfToken" required="false" default="">
+		<cfargument name="code" required="false" default="">
+		<cfargument name="remember" required="false" default="false" hint="Don't ask again on this device">
+		<cfset var result = {}>
+		<cfif not verifyCsrfToken(arguments.csrfToken)>
+			<cfset result = { "success": false, "message": "Please sign in again.", "signInAgain": true }>
+		<cfelse>
+			<cfset result = twoStepObj().finishPending(left(trim(arguments.code), 20), isBoolean(arguments.remember) and arguments.remember)>
+			<cfif result.success>
+				<!--- The new session's token, as after a password sign-in. --->
+				<cfset csrfGenerateToken("admin", false)>
+			<cfelse>
+				<cfset createObject("java", "java.lang.Thread").sleep(500)>
+			</cfif>
+			<!--- Ran out of time or paused: the window goes back to the user name and password. --->
+			<cfset result["signInAgain"] = not result.success and not twoStepObj().isPending()>
+		</cfif>
+		<cfif application.serverProduct eq 'Lucee'><cfreturn result><cfelse><cfreturn serializeJSON(result)></cfif>
+	</cffunction>
+
+	<cffunction name="twoStepStatus" access="remote" returnformat="json" output="false" hint="The user window: whether the signed-in user has two-step sign-in on. { success, on, since }.">
+		<cfargument name="csrfToken" required="false" default="">
+		<cfset var result = { "success": false }>
+		<cfif application.Udf.isLoggedIn() and verifyCsrfToken(arguments.csrfToken)>
+			<cfset result = twoStepObj().getStatus(val(application.blog.getUserIdByUserName(session.userName)), session.userName)>
+			<cfset result["success"] = true>
+		</cfif>
+		<cfif application.serverProduct eq 'Lucee'><cfreturn result><cfelse><cfreturn serializeJSON(result)></cfif>
+	</cffunction>
+
+	<cffunction name="twoStepBegin" access="remote" returnformat="json" output="false" hint="The user window: a new secret for the signed-in user's app (QR code and key). { success, key, uri, message }.">
+		<cfargument name="csrfToken" required="false" default="">
+		<cfset var result = { "success": false, "message": "Please sign in again." }>
+		<cfif cgi.request_method eq "POST" and application.Udf.isLoggedIn() and verifyCsrfToken(arguments.csrfToken)>
+			<cfset result = twoStepObj().beginSetup()>
+		</cfif>
+		<cfheader name="Cache-Control" value="no-store">
+		<cfif application.serverProduct eq 'Lucee'><cfreturn result><cfelse><cfreturn serializeJSON(result)></cfif>
+	</cffunction>
+
+	<cffunction name="twoStepConfirm" access="remote" returnformat="json" output="false" hint="The user window: the first code from the app turns it on. { success, message }.">
+		<cfargument name="csrfToken" required="false" default="">
+		<cfargument name="code" required="false" default="">
+		<cfset var result = { "success": false, "message": "Please sign in again." }>
+		<cfif cgi.request_method eq "POST" and application.Udf.isLoggedIn() and verifyCsrfToken(arguments.csrfToken)>
+			<cfset result = twoStepObj().confirmSetup(left(trim(arguments.code), 20))>
+		</cfif>
+		<cfif application.serverProduct eq 'Lucee'><cfreturn result><cfelse><cfreturn serializeJSON(result)></cfif>
+	</cffunction>
+
+	<cffunction name="twoStepTurnOff" access="remote" returnformat="json" output="false" hint="The user window: turns it off, with a code from the app. { success, message }.">
+		<cfargument name="csrfToken" required="false" default="">
+		<cfargument name="code" required="false" default="">
+		<cfset var result = { "success": false, "message": "Please sign in again." }>
+		<cfif cgi.request_method eq "POST" and application.Udf.isLoggedIn() and verifyCsrfToken(arguments.csrfToken)>
+			<cfset result = twoStepObj().turnOff(left(trim(arguments.code), 20))>
+		</cfif>
+		<cfif application.serverProduct eq 'Lucee'><cfreturn result><cfelse><cfreturn serializeJSON(result)></cfif>
+	</cffunction>
+
+	<cffunction name="twoStepNewRecoveryCodes" access="remote" returnformat="json" output="false" hint="The user window: new recovery codes, with a code from the app. { success, message, recoveryCodes }.">
+		<cfargument name="csrfToken" required="false" default="">
+		<cfargument name="code" required="false" default="">
+		<cfset var result = { "success": false, "message": "Please sign in again." }>
+		<cfif cgi.request_method eq "POST" and application.Udf.isLoggedIn() and verifyCsrfToken(arguments.csrfToken)>
+			<cfset result = twoStepObj().newRecoveryCodes(left(trim(arguments.code), 20))>
+		</cfif>
+		<cfheader name="Cache-Control" value="no-store">
+		<cfif application.serverProduct eq 'Lucee'><cfreturn result><cfelse><cfreturn serializeJSON(result)></cfif>
+	</cffunction>
+
+	<cffunction name="twoStepForgetDevices" access="remote" returnformat="json" output="false" hint="The user window: every remembered device asks for a code again. { success, message }.">
+		<cfargument name="csrfToken" required="false" default="">
+		<cfset var result = { "success": false, "message": "Please sign in again." }>
+		<cfif cgi.request_method eq "POST" and application.Udf.isLoggedIn() and verifyCsrfToken(arguments.csrfToken)>
+			<cfset result = twoStepObj().forgetDevices()>
+		</cfif>
+		<cfif application.serverProduct eq 'Lucee'><cfreturn result><cfelse><cfreturn serializeJSON(result)></cfif>
+	</cffunction>
+
+	<cffunction name="saveNotificationSettings" access="remote" returnformat="json" output="false" hint="The user's own User Profile, Notifications panel (2026-11-16): which notifications they want. onKeys is a comma list of the kinds that are on. { success, message }.">
+		<cfargument name="csrfToken" required="false" default="">
+		<cfargument name="onKeys" required="false" default="">
+		<cfset var result = { "success": false, "message": "Please sign in again." }>
+		<cfset var userId = 0>
+		<cfif cgi.request_method eq "POST" and application.Udf.isLoggedIn() and verifyCsrfToken(arguments.csrfToken)>
+			<cfset userId = val(application.blog.getUserIdByUserName(session.userName))>
+			<cfif userId gt 0>
+				<cftry>
+					<cfset createObject("component", "NotificationSettings").init().save(userId, reReplace(left(arguments.onKeys, 500), "[^A-Za-z,]", "", "all"), session.capabilityList ?: "", session.roles ?: "")>
+					<cfset result = { "success": true, "message": "" }>
+					<cfcatch type="any">
+						<cfset result.message = "Your notification settings could not be saved.">
+					</cfcatch>
+				</cftry>
+			</cfif>
+		</cfif>
+		<cfif application.serverProduct eq 'Lucee'><cfreturn result><cfelse><cfreturn serializeJSON(result)></cfif>
+	</cffunction>
+
+	<!--- Admin passkeys (2026-11-19, owner, members-only step 9): a second step instead of a code (TwoStep.cfc, Passkeys.cfc). --->
+	<cffunction name="adminPasskeyPendingOptions" access="remote" returnformat="json" output="false" hint="The sign-in code step: what the browser needs to use this person's passkey.">
+		<cfset var result = { "success": false, "message": "That took too long. Please sign in again." }>
+		<cfif cgi.request_method eq "POST">
+			<cftry>
+				<cfset local.options = twoStepObj().pendingPasskeyOptions()>
+				<cfif not structIsEmpty(local.options)><cfset result = { "success": true, "options": local.options }></cfif>
+				<cfcatch type="any"><cfset result = { "success": false, "message": cfcatch.message }></cfcatch>
+			</cftry>
+		</cfif>
+		<cfheader name="Cache-Control" value="no-store">
+		<cfif application.serverProduct eq 'Lucee'><cfreturn result><cfelse><cfreturn serializeJSON(result)></cfif>
+	</cffunction>
+
+	<cffunction name="adminPasskeyPendingFinish" access="remote" returnformat="json" output="false" hint="The sign-in code step with a passkey: signs the admin in.">
+		<cfargument name="credential" type="string" required="false" default="{}">
+		<cfargument name="remember" required="false" default="false">
+		<cfset var result = { "success": false, "message": "That passkey couldn't sign you in." }>
+		<cfif cgi.request_method eq "POST" and isJSON(arguments.credential) and isStruct(deserializeJSON(arguments.credential))>
+			<cfset local.done = twoStepObj().finishPendingWithPasskey(deserializeJSON(arguments.credential), isBoolean(arguments.remember) and arguments.remember)>
+			<cfset result = { "success": local.done.success, "message": local.done.message }>
+		</cfif>
+		<cfif application.serverProduct eq 'Lucee'><cfreturn result><cfelse><cfreturn serializeJSON(result)></cfif>
+	</cffunction>
+
+	<cffunction name="adminPasskeyOptions" access="remote" returnformat="json" output="false" hint="The user window: what the browser needs to add a passkey for the signed-in user.">
+		<cfargument name="csrfToken" required="false" default="">
+		<cfset var result = { "success": false, "message": "Please sign in again." }>
+		<cfif cgi.request_method eq "POST" and application.Udf.isLoggedIn() and verifyCsrfToken(arguments.csrfToken)>
+			<cfset local.userId = val(application.blog.getUserIdByUserName(session.userName))>
+			<cfif local.userId gt 0>
+				<cftry>
+					<cfset result = { "success": true, "options": twoStepObj().passkeyService().registrationOptions("user", local.userId, session.userName, session.userName) }>
+					<cfcatch type="any"><cfset result = { "success": false, "message": cfcatch.message }></cfcatch>
+				</cftry>
+			</cfif>
+		</cfif>
+		<cfheader name="Cache-Control" value="no-store">
+		<cfif application.serverProduct eq 'Lucee'><cfreturn result><cfelse><cfreturn serializeJSON(result)></cfif>
+	</cffunction>
+
+	<cffunction name="adminPasskeyRegister" access="remote" returnformat="json" output="false" hint="The user window: keeps the passkey the signed-in user just made.">
+		<cfargument name="csrfToken" required="false" default="">
+		<cfargument name="credential" type="string" required="false" default="{}">
+		<cfset var result = { "success": false, "message": "Please sign in again." }>
+		<cfif cgi.request_method eq "POST" and application.Udf.isLoggedIn() and verifyCsrfToken(arguments.csrfToken) and isJSON(arguments.credential) and isStruct(deserializeJSON(arguments.credential))>
+			<cfset local.userId = val(application.blog.getUserIdByUserName(session.userName))>
+			<cfif local.userId gt 0>
+				<cfset local.saved = twoStepObj().passkeyService().register("user", local.userId, deserializeJSON(arguments.credential), twoStepObj().passkeyService().nameFromUserAgent(cgi.http_user_agent))>
+				<cfset result = { "success": local.saved.success, "message": local.saved.message }>
+				<cfif local.saved.success><cflog file="galaxieSignIn" type="information" text="#session.userName# added a passkey."></cfif>
+			</cfif>
+		</cfif>
+		<cfif application.serverProduct eq 'Lucee'><cfreturn result><cfelse><cfreturn serializeJSON(result)></cfif>
+	</cffunction>
+
+	<cffunction name="adminPasskeyRemove" access="remote" returnformat="json" output="false" hint="The user window: removes one of the signed-in user's passkeys.">
+		<cfargument name="csrfToken" required="false" default="">
+		<cfargument name="passkeyId" required="false" default="0">
+		<cfset var result = { "success": false, "message": "Please sign in again." }>
+		<cfif cgi.request_method eq "POST" and application.Udf.isLoggedIn() and verifyCsrfToken(arguments.csrfToken) and isNumeric(arguments.passkeyId)>
+			<cfset local.userId = val(application.blog.getUserIdByUserName(session.userName))>
+			<cfif local.userId gt 0>
+				<cfset result = { "success": twoStepObj().passkeyService().remove("user", local.userId, val(arguments.passkeyId)), "message": "" }>
+				<cflog file="galaxieSignIn" type="information" text="#session.userName# removed a passkey.">
+			</cfif>
+		</cfif>
+		<cfif application.serverProduct eq 'Lucee'><cfreturn result><cfelse><cfreturn serializeJSON(result)></cfif>
+	</cffunction>
+
+	<cffunction name="twoStepAdminTurnOff" access="remote" returnformat="json" output="false" hint="Another user's window: an Administrator turns off that user's two-step sign-in (a lost phone). { success, message }.">
+		<cfargument name="csrfToken" required="false" default="">
+		<cfargument name="userId" required="false" default="0">
+		<cfset var result = { "success": false, "message": "Please sign in again." }>
+		<cfif cgi.request_method eq "POST" and application.Udf.isLoggedIn() and verifyCsrfToken(arguments.csrfToken)>
+			<cfif isSignInAdministrator()>
+				<cfset result = twoStepObj().adminTurnOff(val(arguments.userId))>
+			<cfelse>
+				<cfset result.message = "Only an Administrator can turn off someone else's two-step sign-in.">
+			</cfif>
+		</cfif>
+		<cfif application.serverProduct eq 'Lucee'><cfreturn result><cfelse><cfreturn serializeJSON(result)></cfif>
+	</cffunction>
+
 	<cffunction name="getAdminCsrfToken" access="remote" returnformat="json" output="false"
 			hint="The signed-in session's security token (2026-10-31): a page that was open when the session ended asks for it after signing back in through the sign-in window, and uses it in place of its old one (blogJsContent.cfm galaxieSignedBackIn). Only for someone signed in; another site can't read the answer.">
 		<cfset var response = { "token": "" }>
@@ -404,6 +603,18 @@
 		<cfset response[ "message" ] = "" />
 			
 		<!--- The csrftoken logic will not work here as the user is not always logged in. --->
+
+		<!--- A real email address only (2026-12-02): an address cfmail can't take was saved as a subscriber, and later stopped the
+		new post email for everyone after it. --->
+		<cfset arguments.email = trim(arguments.email)>
+		<cfif not isValid("email", arguments.email)>
+			<cfset response[ "message" ] = "Please check your email address." />
+			<cfif application.serverProduct eq 'Lucee'>
+				<cfreturn response>
+			<cfelse>
+				<cfreturn serializeJSON( response )>
+			</cfif>
+		</cfif>
 		
 		<!--- Build the token.--->
 		<cfinvoke component="#application.blog#" method="addSubscriber" returnVariable="token">
@@ -416,7 +627,7 @@
 			<!--- ************* Render email to new subscriber asking them to double opt in ************* --->
 			<cfset email = arguments.email>
 			<cfset emailTitle = application.BlogDbObj.getBlogTitle() & " subscription confirmation">
-			<cfset emailTitleLink = application.baseUrl & '?confirmSubscription=true&token=' & token>
+			<cfset emailTitleLink = application.blogHostUrl & '/?confirmSubscription=true&token=' & token>
 			<cfset emailDesc = "Please confirm your subscription to " & application.BlogDbObj.getBlogTitle()>
 			<cfset emailBody = "Please click on the 'Confirm Subscription' button below to confirm your subscription.">
 			<cfset callToActionText = "Confirm Subscription">
@@ -477,6 +688,8 @@
 		<!--- Args required after CF Update in May 25 --->
 		<cfargument name="rememberMe" required="false" default="true" hint="Drops a cookie on client machine for identification purposes" />
 		<cfargument name="parentCommentId" required="false" default="0" hint="A reply (2026-10-22): the comment it answers." />
+		<!--- 2026-12-06: never used. Bots send the sidebar's subscribe field here too, and strict argument matching turned that into an error. --->
+		<cfargument name="subscribeViaPanel" required="false" default="" hint="Ignored." />
 		
 		<cfset valid = true>
 		<!--- Set the default response object. --->
@@ -494,6 +707,15 @@
 		<cfset response[ "errorMessage" ] = "" />
 		<cfset response[ "dbSuccess" ] = true />
 		<cfset response[ "dbErrorMessage" ] = "" />
+		<!--- A members-only post (2026-11-19): only someone who can read it can comment on it. The page hides the form; this is the check
+		that counts. Subscribing to the blog (the other use of this function) is open to everyone. --->
+		<cfif arguments.uiInterface eq "addComment" and structKeyExists(application, "members") and not application.members.canReadPostId(arguments.postId)>
+			<cfset response[ "success" ] = false />
+			<cfset response[ "valid" ] = false />
+			<cfset response[ "validComment" ] = false />
+			<cfset response[ "errorMessage" ] = "This post is for members. Sign in to comment on it." />
+			<cfif application.serverProduct eq 'Lucee'><cfreturn response><cfelse><cfreturn serializeJSON(response)></cfif>
+		</cfif>
 		<!--- Commenter responses --->
 		<cfset commenterName = trim(arguments.commenterName)>
 		<cfset commenterEmail = trim(arguments.commenterEmail)>
@@ -580,7 +802,7 @@
 		<!--- If there are no errors, proceed. --->
 		<cfif valid>
 			<!--- Remember me (2026-10-22): the comment window fills in the name, email and website from these cookies
-			(includes/windows/addCommentSubscribe.cfm), but nothing ever saved them. Kept for a year; unticking the box forgets them. --->
+			(includes/windows/addCommentSubscribe.cfm), but nothing ever saved them. Kept for a year; unchecking the box forgets them. --->
 			<cftry>
 				<cfif isBoolean(arguments.rememberMe) and arguments.rememberMe>
 					<cfset local.rememberSecure = (cgi.https eq "on" or cgi.server_port_secure eq 1)>
@@ -663,7 +885,7 @@
 					<!--- ************* Render email to new subscriber asking them to double opt in ************* --->
 					<cfset email = arguments.commenterEmail>
 					<cfset emailTitle = application.BlogDbObj.getBlogTitle() & " subscription confirmation">
-					<cfset emailTitleLink = application.baseUrl & '?confirmSubscription=true&token=' & subscribeToPostAndReturnToken>
+					<cfset emailTitleLink = application.blogHostUrl & '/?confirmSubscription=true&token=' & subscribeToPostAndReturnToken>
 					<cfset emailDesc = "Please confirm your subscription to " & application.BlogDbObj.getBlogTitle()>
 					<cfset emailBody = "Please click on the 'Confirm Subscription' button below to confirm your subscription.">
 					<cfset callToActionText = "Confirm Subscription">
@@ -734,10 +956,16 @@
 						<cfset response[ "errorMessage" ] = "This post isn't taking comments." />
 						<cfif application.serverProduct eq 'Lucee'><cfreturn response><cfelse><cfreturn serializeJSON(response)></cfif>
 					</cfif>
+					<!--- A member signed in with their own email: the comment shows their picture (2026-11-15). Members.cfc checks both. --->
+					<cfif structKeyExists(application, "members")>
+						<cfset application.members.linkComment(commentId, left(arguments.commenterEmail, 150))>
+					</cfif>
 					<!--- A reply that is approved straight away tells the person it answers (2026-10-22); a waiting one does when it's approved. --->
 					<cfif val(arguments.parentCommentId) gt 0>
 						<cftry><cfset application.blog.sendCommentReplyEmail(commentId)><cfcatch type="any"></cfcatch></cftry>
 					</cfif>
+					<!--- Member notifications (2026-11-16): the person it replies to and the members following the post, if it is on the page now. --->
+					<cfset application.blog.tellMembersAboutComment(val(commentId))>
 							
 					<!--- ******** Render email to blog owner and potentially to the post subscribers informing them of a new comment ******** --->
 
@@ -748,7 +976,8 @@
 							<tr>
 								<td>
 									<div id="avatar" style="text-align: center;margin:30px 0 0 0; padding:20px 0 20px 0; width: 100%; height: 100%;">
-										<img src="http://www.gravatar.com/avatar/#lcase(hash(lcase(commenterEmail)))#?s=64&amp;r=pg&amp;d=#application.blogHostUrl#/images/defaultAvatar.gif" id="avatar_image" border="0" title="#arguments.commenterName#'s Gravatar" align="left" style="width:80px; height:80px; padding:5px; background:white; border:1px solid ##e4e8af; border-radius: 50%; -moz-border-radius: 50%; -webkit-border-radius: 50%;" />
+										<!--- The picture shown next to the comment on the site: a signed-in member's own, else their Gravatar (2026-11-15). --->
+										<img src="#encodeForHtmlAttribute(structKeyExists(application, 'members') ? application.members.getCommentEmailPicture(commentId, commenterEmail) : application.Udf.gravatarUrl(commenterEmail))#" id="avatar_image" border="0" title="#encodeForHtmlAttribute(arguments.commenterName)#" alt="" align="left" style="width:80px; height:80px; object-fit: cover; padding:5px; background:white; border:1px solid ##e4e8af; border-radius: 50%; -moz-border-radius: 50%; -webkit-border-radius: 50%;" />
 										<cfif len(arguments.commenterWebSite)><a href="#arguments.commenterWebSite#"></cfif>#arguments.commenterName#<cfif len(arguments.commenterWebSite)></a></cfif>
 									</div>
 								</td>
@@ -1144,9 +1373,67 @@
 		<cfreturn "">
 	</cffunction>
 
+	<cffunction name="recordFirstVisit" access="remote" returnformat="json" output="false"
+			hint="A first visit, sent by the visitor's browser once the page has loaded (2026-11-19, includes/templates/core/visitorTracking.cfm and tailEndScripts.cfm): saves the visitor, sets the gauid cookie and logs the visit. A request without the cookie writes nothing on the server any more, so bots that don't run JavaScript leave no rows. Returns { recorded }.">
+		<cfargument name="postId" required="false" default="0">
+		<cfargument name="home" required="false" default="false">
+		<cfargument name="referrer" required="false" default="" hint="document.referrer: where the visitor came from.">
+		<cfargument name="screenWidth" required="false" default="">
+		<cfargument name="screenHeight" required="false" default="">
+		<cfset var response = { "recorded": false }>
+		<cfset var ip = application.blog.getIpAddress()>
+		<cfset var AnonymousUserDbObj = "">
+		<cfset var anonymousUserId = "">
+		<cfset var referrerId = 0>
+		<cfset var referrerUrl = left(trim(arguments.referrer), 500)>
+		<!--- The same checks a page view makes (visitorTracking.cfm): logging on, not timed out or banned, and only once (no cookie yet). --->
+		<cfif not application.logVisitors or application.blog.isOff("visitorTracking") or structKeyExists(cookie, "gauid") or not len(ip)>
+			<cfif application.serverProduct eq 'Lucee'><cfreturn response><cfelse><cfreturn serializeJSON(response)></cfif>
+		</cfif>
+		<cfif not application.blog.isOff("banCheck")>
+			<cfif application.blog.isTemporarilyTimedOut(ip) or application.blog.isVisitorBanned(ipAddress=ip, httpUserAgent=CGI.Http_User_Agent)
+				or (not application.blog.isOff("autoBan") and application.blog.autoBanBadBot(CGI.Http_User_Agent))>
+				<cfif application.serverProduct eq 'Lucee'><cfreturn response><cfelse><cfreturn serializeJSON(response)></cfif>
+			</cfif>
+		</cfif>
+		<cftry>
+			<cfinvoke component="#application.blog#" method="saveAnonymousUser" returnVariable="AnonymousUserDbObj">
+				<cfinvokeargument name="ipAddress" value="#ip#">
+				<cfinvokeargument name="httpUserAgent" value="#CGI.Http_User_Agent#">
+				<cfinvokeargument name="screenWidth" value="#isNumeric(arguments.screenWidth) ? int(arguments.screenWidth) : 9999#">
+				<cfinvokeargument name="screenHeight" value="#isNumeric(arguments.screenHeight) ? int(arguments.screenHeight) : 9999#">
+			</cfinvoke>
+			<cfif isObject(AnonymousUserDbObj) and len(AnonymousUserDbObj.getAnonymousUserId() ?: "")>
+				<cfset anonymousUserId = AnonymousUserDbObj.getAnonymousUserId()>
+				<cfcookie expires="NEVER" name="gauid" value="#anonymousUserId#">
+			</cfif>
+			<!--- Where the visitor came from: the page's own referrer, sent by the browser (this request's referrer is the page itself). --->
+			<cfif len(referrerUrl) and reFindNoCase("^https?://", referrerUrl)>
+				<cfinvoke component="#application.blog#" method="saveHttpReferrer" returnVariable="referrerId">
+					<cfinvokeargument name="HttpReferrer" value="#referrerUrl#">
+				</cfinvoke>
+			</cfif>
+			<!--- knownReferrerId is always passed, so saveVisitorLog never falls back to this request's referrer (the page). --->
+			<cfinvoke component="#application.blog#" method="saveVisitorLog" returnVariable="local.visitorLogId">
+				<cfif len(anonymousUserId)><cfinvokeargument name="anonymousUserId" value="#anonymousUserId#"></cfif>
+				<cfif application.blog.getUsersId()><cfinvokeargument name="userId" value="#application.blog.getUsersId()#"></cfif>
+				<cfinvokeargument name="knownReferrerId" value="#val(referrerId)#">
+				<cfif val(referrerId)><cfinvokeargument name="httpReferrer" value="#referrerUrl#"></cfif>
+				<cfinvokeargument name="visitingHomePage" value="#isBoolean(arguments.home) and arguments.home#">
+				<cfif isNumeric(arguments.postId) and arguments.postId gt 0><cfinvokeargument name="postId" value="#int(arguments.postId)#"></cfif>
+			</cfinvoke>
+			<cfset response[ "recorded" ] = len(anonymousUserId) gt 0>
+			<cfcatch type="any">
+				<cflog file="galaxieBlogErrors" type="warning" text="recordFirstVisit: #cfcatch.message#">
+			</cfcatch>
+		</cftry>
+		<cfif application.serverProduct eq 'Lucee'><cfreturn response><cfelse><cfreturn serializeJSON(response)></cfif>
+	</cffunction>
+
 	<cffunction name="getPostReactionState" access="remote" returnformat="json" output="false"
 			hint="Returns the total likes and dislikes of a post and how the current visitor voted. This is requested by the post page after it loads, as the post html is cached and can't contain anything that is specific to the visitor.">
-		<cfargument name="postId" required="true">
+		<!--- Not required (2026-11-19): a bot calling this with no post got an error each time (33 on GA in a day); now it gets zeros. --->
+		<cfargument name="postId" required="false" default="">
 
 		<cfset var response = { "likes": 0, "dislikes": 0, "myVote": "" }>
 		<cfset var visitorId = "">
@@ -1179,7 +1466,8 @@
 
 	<cffunction name="saveReaction" access="remote" returnformat="json" output="false"
 			hint="Saves a user reaction (like/dislike). The visitor is identified by the gauid cookie and not by the anonymousUserId argument, which is only accepted for the pages that were cached before this change (the post html is cached, and the id in it belongs to whoever viewed the post first).">
-		<cfargument name="postId" required="true">
+		<!--- Not required (2026-11-19), as getPostReactionState: a call with no post saves nothing. --->
+		<cfargument name="postId" required="false" default="">
 		<cfargument name="anonymousUserId" required="false" default="" hint="Ignored. The visitor comes from the gauid cookie.">
 		<cfargument name="selectedId" default="" />
 
@@ -1223,6 +1511,36 @@
 				
 	</cffunction>
 			
+	<!--- Comment reactions (2026-11-16, owner): thumbs up and down on comments. See common/cfc/CommentReactions.cfc. --->
+	<cffunction name="getCommentReactions" access="remote" returnformat="json" output="false"
+			hint="Every comment of a post that has reactions: { commentId: { up, down, mine } }. Asked once per post after the page loads (the comment html is cached).">
+		<cfargument name="postId" required="false" default="0">
+		<cfset var response = {}>
+		<cftry>
+			<cfif isNumeric(arguments.postId)>
+				<cfset response = createObject("component", "CommentReactions").init().getForPost(val(arguments.postId), getReactionVisitorId())>
+			</cfif>
+			<cfcatch type="any"><cfset response = {}></cfcatch>
+		</cftry>
+		<cfheader name="Cache-Control" value="no-store">
+		<cfif application.serverProduct eq 'Lucee'><cfreturn response><cfelse><cfreturn serializeJSON(response)></cfif>
+	</cffunction>
+
+	<cffunction name="saveCommentReaction" access="remote" returnformat="json" output="false"
+			hint="A visitor's thumbs up (vote=1) or down (vote=-1) on a comment; the same again takes it back. POST only; the visitor comes from the gauid cookie. { success, up, down, mine }.">
+		<cfargument name="commentId" required="false" default="0">
+		<cfargument name="vote" required="false" default="0">
+		<cfset var response = { "success": false, "up": 0, "down": 0, "mine": 0 }>
+		<cfset var visitorId = getReactionVisitorId()>
+		<cftry>
+			<cfif cgi.request_method eq "POST" and len(visitorId) and isNumeric(arguments.commentId) and listFind("1,-1", arguments.vote)>
+				<cfset response = createObject("component", "CommentReactions").init().vote(val(arguments.commentId), val(visitorId), val(arguments.vote))>
+			</cfif>
+			<cfcatch type="any"></cfcatch>
+		</cftry>
+		<cfif application.serverProduct eq 'Lucee'><cfreturn response><cfelse><cfreturn serializeJSON(response)></cfif>
+	</cffunction>
+
 	<!---****************************************************************************************************
 		Subscriber Grid
 	******************************************************************************************************--->
@@ -1312,6 +1630,8 @@
 		<cfargument name="subscriberToken" type="string" required="no">
 		<cfargument name="subscriberVerified" type="boolean" required="no">
 		<cfargument name="subscribeAll" type="boolean" required="no">
+		<!--- Sent by the jsGrid, not used. Adobe ColdFusion refuses an argument that isn't declared (2026-12-02). --->
+		<cfargument name="date" required="no" default="">
 			
 		<cfparam name="error" type="boolean" default="false">
 		<cfparam name="errorMessage" type="string" default="">
@@ -1377,7 +1697,7 @@
 	</cffunction>
 				
 	<cffunction name="deleteSubscriberViaKendoGrid" access="remote" returnformat="json" output="false" 
-			hint="Returns a json array to populate the comments grid.">
+			hint="Deletes subscribers from the Kendo grid, one row at a time through deleteSubscriberViaJsGrid.">
 		<cfargument name="csrfToken" required="yes" default="" hint="Pass in the csrfToken">
 		<!--- Note: when using the Kendo grid, the incoming string arguments will be like so:
 		models: [{"Hide":false,"PostUuid":"23B17AD3-B14A-1408-C282B3B6C49B0AC0","Comment":"test 3","UserName":null,"Approved":true,"Promote":false,"Subscribe":false,"Remove":false,"CommenterWebsite":"http://www.gregoryalexander.com","PostTitle":"test","PostId":13,"DatePosted":"August, 25 2020 23:44:00","Spam":false,"CommentId":32,"CommentUuid":"9F051589-CF87-E1AF-D2505B6B468293C4","CommenterFullName":"Gregory Alexander","CommenterEmail":"gregoryalexander77@gmail.com","Moderated":false,"PostAlias":"test"}]  --->
@@ -1400,7 +1720,7 @@
 		</cfif>
 			
 		<!--- Secure this function. This will abort the page and set a 403 status code if the user is not logged in --->
-		<cfset secureFunction('EditComment,EditPost,ReleasePost')>
+		<cfset secureFunction('EditSubscriber')>
 
 		<!--- Remove the models in the string ---> 
 		<cfset thisStr = replaceNoCase(models, 'models=', '', 'one')>
@@ -1424,7 +1744,7 @@
 	</cffunction>
 				
 	<cffunction name="deleteSubscriberViaJsGrid" access="remote" returnformat="json" output="false" 
-			hint="Deletes a comment via the jsGrid.">
+			hint="Deletes a subscriber via the jsGrid.">
 		<cfargument name="csrfToken" required="yes" default="" hint="Pass in the csrfToken">
 		<cfargument name="subscriberId" hint="Pass in the subscriberId" required="yes">
 			
@@ -1620,6 +1940,8 @@
 		<!--- A reply just approved tells the person it answers (2026-10-22). --->
 		<cfif isBoolean(arguments.approved) and arguments.approved and not local.wasApproved>
 			<cftry><cfset application.blog.sendCommentReplyEmail(val(arguments.commentId))><cfcatch type="any"></cfcatch></cftry>
+			<!--- Member notifications (2026-11-16): its writer (approved), the person it replies to, and the post's followers. --->
+			<cfset application.blog.tellMembersAboutComment(val(arguments.commentId), true)>
 		</cfif>
 				
 		<!--- Email the post subscribers if the comment was approved --->
@@ -1638,6 +1960,8 @@
 				<!--- Set the recipient --->
 				<cfset emailTo = getPostSubscribers[i]["SubscriberEmail"]><!--- Each subscriber (2026-10-22): it always used the first. --->
 
+				<!--- One address or mail problem doesn't stop the others, or the approval (2026-12-04). The Email Log has it. --->
+				<cftry>
 				<!--- Render the email --->
 				<cfinvoke component="#RendererObj#" method="renderCommentEmailToPostSubscribers" returnvariable="postSubscriberEmail">
 					<cfinvokeargument name="commentId" value="#commentId#">
@@ -1649,6 +1973,8 @@
 					to=#emailTo#,
 					subject="Message sent via #application.BlogDbObj.getBlogTitle()#",
 					body=postSubscriberEmail)>
+					<cfcatch type="any"></cfcatch>
+				</cftry>
 
 			</cfloop>
 						
@@ -2143,6 +2469,7 @@
 		<!--- Comments just approved: tell the person a reply answers, and email the post's subscribers. --->
 		<cfloop array="#local.justApproved#" index="local.approvedId">
 			<cftry><cfset application.blog.sendCommentReplyEmail(local.approvedId)><cfcatch type="any"></cfcatch></cftry>
+			<cfset application.blog.tellMembersAboutComment(local.approvedId, true)>
 			<cftry>
 				<cfset local.getComment = application.blog.getComment(commentId = local.approvedId)>
 				<cfif arrayLen(local.getComment)>
@@ -2173,6 +2500,8 @@
 		<cfargument name="modernThemeStyle" type="string" required="no">
 		<cfargument name="useTheme" type="string" required="no">
 		<cfargument name="selectedTheme" type="string" required="no">
+		<!--- Sent by the jsGrid. Adobe ColdFusion refuses an argument that isn't declared (2026-12-02). --->
+		<cfargument name="contentWidth" type="string" required="no">
 			
 		<!--- Verify the csrftoken. --->
 		<cfif (not isdefined("arguments.csrfToken")) or (not verifyCsrfToken(arguments.csrfToken))>
@@ -2216,9 +2545,15 @@
 			fails the save ("Element MODERNTHEMESTYLE is undefined"); a value that isn't sent is left as it is. --->
 			<cfif structKeyExists(arguments, "modernThemeStyle") and isBoolean(arguments.modernThemeStyle) and arguments.modernThemeStyle>
 				<cfset ThemeSettingDbObj.setBreakpoint(0)>
-				<!--- Set the content width to 50 if it was not already been changed. The Kendo grid does not send the contentWidth. --->
-				<cfif structKeyExists(arguments, "contentWidth") and arguments.contentWidth eq '66'>
+				<!--- Set the content width to 50 if it was not already been changed. --->
+				<cfif not isNull(ThemeSettingDbObj.getContentWidth()) and ThemeSettingDbObj.getContentWidth() eq '66'>
 					<cfset ThemeSettingDbObj.setContentWidth('50')>
+				</cfif>
+			<!--- Unchecked: back to the classic themes' breakpoint. It stayed at 0, so the box came back checked (2026-12-02). --->
+			<cfelseif structKeyExists(arguments, "modernThemeStyle") and isBoolean(arguments.modernThemeStyle) and not isNull(ThemeSettingDbObj.getBreakpoint()) and ThemeSettingDbObj.getBreakpoint() eq "0">
+				<cfset ThemeSettingDbObj.setBreakpoint(1300)>
+				<cfif not isNull(ThemeSettingDbObj.getContentWidth()) and ThemeSettingDbObj.getContentWidth() eq '50'>
+					<cfset ThemeSettingDbObj.setContentWidth('66')>
 				</cfif>
 			</cfif>
 			<cfset ThemeDbObj.setSelectedTheme(isSelectedTheme)>
@@ -2538,6 +2873,18 @@
 				<cfelse>
 					<cfset ThemeSettingDbObj.setContentWidth(arguments.contentWidth)>
 				</cfif>
+			<!--- Classic (2026-12-02): nothing was saved here, so a modern theme stayed modern and a classic one kept its old content width.
+			Coming from modern, it gets the classic themes' breakpoint, and their width unless another one was chosen. --->
+			<cfelseif arguments.themeStyle eq 'classic'>
+				<cfset local.wasModern = not isNull(ThemeSettingDbObj.getBreakpoint()) and ThemeSettingDbObj.getBreakpoint() eq "0">
+				<cfif local.wasModern>
+					<cfset ThemeSettingDbObj.setBreakpoint(1300)>
+				</cfif>
+				<cfif local.wasModern and arguments.contentWidth eq '50'>
+					<cfset ThemeSettingDbObj.setContentWidth('66')>
+				<cfelseif isNumeric(arguments.contentWidth)>
+					<cfset ThemeSettingDbObj.setContentWidth(arguments.contentWidth)>
+				</cfif>
 			</cfif>
 			<!--- Fonts (the arguments are from the UI) --->
 			<cfset ThemeSettingDbObj.setFontRef(FontDbObj)>	
@@ -2616,7 +2963,7 @@
 		<cfset contentTemplates = "navigationMenu,aboutWindow,bioWindow,downloadWindow,downloadPod,subscribePod,cfblogsFeedPod,recentPostsPod,recentCommentsPod,categoriesPod,monthlyArchivesPod,blogPostCalendarPod,upcomingEventsPod,compositeFooter">
 			
 		<cfloop list="#trim(contentTemplates)#" index="i">
-			<cfset thisContentTemplateEnable = evaluate(i & 'Enable')>
+			<cfset thisContentTemplateEnable = postedValue(i & "Enable", arguments)>
 				
 			<!--- The enable and revert variables will come thru as either on or off. Chage this to true or false --->
 			<cfif thisContentTemplateEnable eq 'on'>
@@ -2756,7 +3103,7 @@
 	</cffunction>
 				
 	<cffunction name="deleteThemeViaKendoGrid" access="remote" returnformat="json" output="false" 
-			hint="Returns a json array to populate the comments grid.">
+			hint="Switches themes off from the Kendo grid, one row at a time through deleteThemeViaJsGrid.">
 		<cfargument name="csrfToken" required="yes" default="" hint="Pass in the csrfToken">
 		<!--- Note: when using the Kendo grid, the incoming string arguments will be like so:
 		models: [{"Hide":false,"PostUuid":"23B17AD3-B14A-1408-C282B3B6C49B0AC0","Comment":"test 3","UserName":null,"Approved":true,"Promote":false,"Subscribe":false,"Remove":false,"CommenterWebsite":"http://www.gregoryalexander.com","PostTitle":"test","PostId":13,"DatePosted":"August, 25 2020 23:44:00","Spam":false,"CommentId":32,"CommentUuid":"9F051589-CF87-E1AF-D2505B6B468293C4","CommenterFullName":"Gregory Alexander","CommenterEmail":"gregoryalexander77@gmail.com","Moderated":false,"PostAlias":"test"}]  --->
@@ -2781,7 +3128,7 @@
 		</cfif>
 			
 		<!--- Secure this function. This will abort the page and set a 403 status code if the user is not logged in --->
-		<cfset secureFunction('EditComment,EditPost,ReleasePost')>
+		<cfset secureFunction('EditTheme')>
 
 		<!--- Remove the models in the string ---> 
 		<cfset thisStr = replaceNoCase(models, 'models=', '', 'one')>
@@ -2815,7 +3162,7 @@
 	</cffunction>
 				
 	<cffunction name="deleteThemeViaJsGrid" access="remote" returnformat="json" output="false" 
-			hint="Deletes a comment via the jsGrid.">
+			hint="Switches a theme off (Use Theme unchecked); its settings are kept.">
 		<cfargument name="csrfToken" required="yes" default="" hint="Pass in the csrfToken">
 		<cfargument name="themeId" hint="Pass in the themeSettingId" required="yes">
 			
@@ -3320,11 +3667,11 @@
 			hint="Updates the font via the jsGrid.">
 		<cfargument name="csrfToken" required="yes" default="" hint="Pass in the csrfToken">
 		<cfargument name="fontId" type="numeric" required="no">
-		<cfargument name="fontWeight" type="string" required="no">
-		<cfargument name="fontType" type="string" required="no">
+		<cfargument name="fontWeight" type="string" required="no" default="">
+		<cfargument name="fontType" type="string" required="no" default="">
 		<cfargument name="italic" type="boolean" required="no">
 		<cfargument name="webSafeFont" type="boolean" required="no">
-		<cfargument name="fileName" type="string" required="no">
+		<cfargument name="fileName" type="string" required="no" default="">
 		<cfargument name="useFont" type="boolean" required="no">
 			
 		<cfparam name="error" type="boolean" default="false">
@@ -3529,6 +3876,7 @@
 		<cfargument name="models" type="string" required="no" default="" hint="This argument is bound to the model of the kendo grid. The models is a json string that is sent to this function via ajax whenever a change has been made to the grid. Query kendo grid model or look at the comments in this function for clarification.">
 		<cfargument name="emailSubscriber" required="no" default="true" hint="Determines whether to email the subscribers">
 			
+		<cfset local.releasedPostIds = []>
 		<cfset response[ "promptToEmailSubscriber" ] = false />
 			
 		<!--- Verify the csrftoken. --->
@@ -3582,27 +3930,32 @@
 				<cfset PostDbObj.setReleased( "#released#" )>
 				<!--- Save it --->
 				<cfset EntitySave(PostDbObj)>
+				<cfset response[ "postId" ] = postId />
+				<cfif released>
+					<cfset arrayAppend(local.releasedPostIds, postId)>
+				</cfif>
 
 			</cfloop>
-					
-			<!--- Send email if the post was just released. --->
-			<cfif arguments.released and arguments.emailSubscriber>
+
+		</cftransaction>
+
+		<!--- Send email if a post was just released. This read arguments.released and arguments.postId, which this function doesn't have, so
+		every save from the Posts and Pages grids failed and was undone (2026-12-02). --->
+		<cfif arguments.emailSubscriber>
+			<cfloop array="#local.releasedPostIds#" index="local.releasedPostId">
 				<!--- Determine if this is eligible for emailing. --->
-				<cfset promptToEmailToSubscribers = application.blog.promptToEmailToSubscribers(postId=arguments.postId)>
+				<cfset promptToEmailToSubscribers = application.blog.promptToEmailToSubscribers(postId=local.releasedPostId)>
 				<cfif promptToEmailToSubscribers and application.blog.getReleasedPostEmailMode() eq "auto">
 					<!--- Blog Options, Subscriber Email is set to send automatically (2026-10-12): email it now instead of asking. --->
-					<cfset application.blog.sendPostEmailToSubscribers(postId=arguments.postId)>
+					<cfset application.blog.sendPostEmailToSubscribers(postId=local.releasedPostId)>
 					<cfset response[ "emailSent" ] = true />
 				<cfelseif promptToEmailToSubscribers>
 					<!--- Send a response indicating that the client should raise a yes/no dialog and ask if the subscribers should be emeiled. --->
 					<cfset response[ "promptToEmailSubscriber" ] = true />
+					<cfset response[ "postId" ] = local.releasedPostId />
 				</cfif>
-			</cfif><!---<cfif arguments.released and arguments.emailSubscriber>--->
-
-		</cftransaction>
-					
-		<!--- Send back the postId --->	
-		<cfset response[ "postId" ] = arguments.postId />
+			</cfloop>
+		</cfif>
 					
 		<!--- Lucee serializes JSON twice when using it with AJAX. To prevent this, we need to send a serializeData false argument. Only use this when using AJAX with Lucee. --->
 		<cfif application.serverProduct eq 'Lucee'>
@@ -4159,6 +4512,8 @@
 		<!--- The admin home's Visitors card (2026-10-20): people only, the last few days. Names the grid's own filters never send. --->
 		<cfargument name="peopleOnly" required="no" default="">
 		<cfargument name="sinceDays" required="no" default="">
+		<!--- 2026-12-06: read below but never declared, so opening one IP address's Visitor Log stopped with an error. --->
+		<cfargument name="sinceMinutes" required="no" default="" hint="Only visits in the last this many minutes; empty for all.">
 		<!--- The window passes an id in the URL (ie anonymousUserId=1) and the jsGrid filter of the same column sends an empty value with the same name (AnonymousUserId=). ColdFusion combines URL variables that have the same name into a list ('1,') and the query fails to convert this to a number. Use the first value. --->
 		<cfloop list="anonymousUserId,postId,ipAddressId" index="idArgument">
 			<cfif find(",", arguments[idArgument])><cfset arguments[idArgument] = listFirst(arguments[idArgument])></cfif>
@@ -4436,6 +4791,16 @@
 		<cfset exporter.send(exporter.build(rows, columns, "Error Log"), "error-log-" & dateFormat(now(), "yyyy-mm-dd") & ".xlsx")>
 	</cffunction>
 
+	<cffunction name="postedValue" access="private" returntype="any" output="false"
+			hint="A value posted to a remote method by a name built at run time, such as mediaItemTitle3 (2026-11-01). Looks in the method's arguments, then the form, then the URL, where the old unscoped evaluate() found it. evaluate() isn't in BoxLang without an extra module, and it runs any string as code.">
+		<cfargument name="name" type="string" required="true">
+		<cfargument name="args" type="struct" required="true" hint="The calling method's arguments scope.">
+		<cfif structKeyExists(arguments.args, arguments.name)><cfreturn arguments.args[arguments.name]></cfif>
+		<cfif structKeyExists(form, arguments.name)><cfreturn form[arguments.name]></cfif>
+		<cfif structKeyExists(url, arguments.name)><cfreturn url[arguments.name]></cfif>
+		<cfthrow message="Variable #arguments.name# is undefined.">
+	</cffunction>
+
 	<cffunction name="getEmailLogForGrid" access="remote" returnformat="json" output="false"
 			hint="The Email Log window (118, 2026-10-31): what the blog sent in the last 90 days, newest first (EmailLog.cfc). The grids filter and sort it in the browser. jsGrid gets { data: [...] }, Kendo the array.">
 		<cfargument name="csrfToken" default="" required="true">
@@ -4475,6 +4840,319 @@
 			{ field: "Status", title: "Status", width: 10 },
 			{ field: "ErrorMessage", title: "Error", width: 50 }
 		], "Email Log"), "email-log-" & dateFormat(now(), "yyyy-mm-dd") & ".xlsx")>
+	</cffunction>
+
+	<cffunction name="getNotificationLogForGrid" access="remote" returnformat="json" output="false"
+			hint="The Notification Log window (128, 2026-11-16, owner): every notification sent in the last 90 days, newest first (NotificationLog.cfc). The grids filter and sort it in the browser. jsGrid gets { data: [...] }, Kendo the array.">
+		<cfargument name="csrfToken" default="" required="true">
+		<cfargument name="gridType" required="false" default="kendo">
+		<cfset var rows = []>
+		<cfset var row = "">
+		<cfset var response = "">
+		<cfif (not isdefined("arguments.csrfToken")) or (not verifyCsrfToken(arguments.csrfToken))>
+			<cfset response = "Invalid token">
+			<cfif application.serverProduct eq 'Lucee'><cfreturn response><cfelse><cfreturn serializeJSON(response)></cfif>
+		</cfif>
+		<!--- The same rights as the Email Log: the rows hold subscribers', commenters' and members' names and addresses. --->
+		<cfset secureFunction('EditUser')>
+		<cfset rows = application.blog.getNotificationLog().getRows()>
+		<cfloop array="#rows#" index="row">
+			<cfset row["Sent"] = dateTimeFormat(row["Sent"], "yyyy-mm-dd'T'HH:nn:ss")>
+		</cfloop>
+		<cfset response = arguments.gridType eq "jsGrid" ? { "data": rows } : rows>
+		<cfif application.serverProduct eq 'Lucee'><cfreturn response><cfelse><cfreturn serializeJSON(response)></cfif>
+	</cffunction>
+
+	<cffunction name="exportNotificationLog" access="remote" returnformat="plain" output="false"
+			hint="The Notification Log as an Excel file (2026-11-16, owner): the same rows as the window. ExcelExport.cfc.">
+		<cfargument name="csrfToken" default="" required="true">
+		<cfset var exporter = "">
+		<cfif (not isdefined("arguments.csrfToken")) or (not verifyCsrfToken(arguments.csrfToken))>
+			<cfheader statuscode="403">
+			<cfreturn "Invalid token">
+		</cfif>
+		<cfset secureFunction('EditUser')>
+		<cfset exporter = createObject("component", "ExcelExport")>
+		<cfset exporter.send(exporter.build(application.blog.getNotificationLog().getRows(), [
+			{ field: "Sent", title: "Sent", type: "date" },
+			{ field: "Audience", title: "For", width: 10 },
+			{ field: "SentTo", title: "Sent to", width: 36 },
+			{ field: "Kind", title: "Kind", width: 18 },
+			{ field: "Title", title: "Title", width: 26 },
+			{ field: "Message", title: "Message", width: 70 },
+			{ field: "Cause", title: "Caused by", width: 24 },
+			{ field: "Status", title: "Status", width: 40 },
+			{ field: "Page", title: "Page", width: 40 }
+		], "Notification Log"), "notification-log-" & dateFormat(now(), "yyyy-mm-dd") & ".xlsx")>
+	</cffunction>
+
+	<!--- //***********************************************************************************************
+		Import and Export (window 41, 2026-11-17, owner): Galaxie Blog packages for backups, moving a blog, and importing
+		from other blog software. See common/cfc/BlogPackage.cfc. Only for people who can change server settings.
+	//************************************************************************************************--->
+
+	<cffunction name="exportBlogPackage" access="remote" returnformat="plain" output="false"
+			hint="Downloads this blog's content as a Galaxie Blog package (a zip).">
+		<cfargument name="csrfToken" default="" required="true">
+		<cfset var made = "">
+		<cfif (not isdefined("arguments.csrfToken")) or (not verifyCsrfToken(arguments.csrfToken))>
+			<cfheader statuscode="403">
+			<cfreturn "Invalid token">
+		</cfif>
+		<cfset secureFunction('EditServerSetting')>
+		<cfsetting requesttimeout="900">
+		<cfset made = createObject("component", "BlogPackage").init().exportPackage()>
+		<cfheader name="Content-Disposition" value='attachment; filename="#made.fileName#"'>
+		<cfcontent type="application/zip" file="#made.path#" deletefile="true">
+	</cffunction>
+
+	<cffunction name="uploadImportPart" access="remote" returnformat="json" output="false"
+			hint="One piece of a package or WordPress file, sent before openBlogPackage or readWordPress: { success, size, errorMessage }. size is how much of the file is here.">
+		<cfargument name="csrfToken" default="" required="true">
+		<cfargument name="uploadId" type="string" required="true">
+		<cfargument name="offset" type="numeric" required="true">
+		<!--- The piece's form field. Declared so strict argument checking accepts it; cffile reads it from the form. --->
+		<cfargument name="part" required="false" default="">
+		<cfset var response = { "success": false, "errorMessage": "", "size": 0 }>
+		<cfset var uploaded = "">
+		<cfif (not isdefined("arguments.csrfToken")) or (not verifyCsrfToken(arguments.csrfToken))>
+			<cfset response = "Invalid token">
+			<cfif application.serverProduct eq 'Lucee'><cfreturn response><cfelse><cfreturn serializeJSON(response)></cfif>
+		</cfif>
+		<cfset secureFunction('EditServerSetting')>
+		<cftry>
+			<cffile action="upload" fileField="part" destination="#getTempDirectory()#" nameConflict="makeUnique" result="uploaded">
+			<cfset response[ "size" ] = createObject("component", "BlogPackage").init().savePart(arguments.uploadId, arguments.offset, uploaded.serverDirectory & "/" & uploaded.serverFile)>
+			<cfset response[ "success" ] = true>
+			<cfcatch type="any"><cfset response[ "errorMessage" ] = cfcatch.message></cfcatch>
+		</cftry>
+		<cfif isStruct(uploaded) and fileExists(uploaded.serverDirectory & "/" & uploaded.serverFile)>
+			<cftry><cffile action="delete" file="#uploaded.serverDirectory#/#uploaded.serverFile#"><cfcatch type="any"></cfcatch></cftry>
+		</cfif>
+		<cfif application.serverProduct eq 'Lucee'><cfreturn response><cfelse><cfreturn serializeJSON(response)></cfif>
+	</cffunction>
+
+	<cffunction name="saveImportWebp" access="remote" returnformat="json" output="false"
+			hint="The WebP copy the browser made of an imported picture (BlogPackage.cfc saveWebpCopy): { success, errorMessage }.">
+		<cfargument name="csrfToken" default="" required="true">
+		<cfargument name="jobId" type="string" required="true">
+		<cfargument name="rel" type="string" required="true">
+		<cfargument name="hero" required="false" default="false">
+		<!--- The copy's form field; not there when the server has to make it. --->
+		<cfargument name="webpCopy" required="false" default="">
+		<cfset var response = { "success": false, "errorMessage": "" }>
+		<cfset var uploaded = "">
+		<cfset var copyPath = "">
+		<cfif (not isdefined("arguments.csrfToken")) or (not verifyCsrfToken(arguments.csrfToken))>
+			<cfset response = "Invalid token">
+			<cfif application.serverProduct eq 'Lucee'><cfreturn response><cfelse><cfreturn serializeJSON(response)></cfif>
+		</cfif>
+		<cfset secureFunction('EditServerSetting')>
+		<cftry>
+			<cfif len(arguments.webpCopy)>
+				<cffile action="upload" fileField="webpCopy" destination="#getTempDirectory()#" nameConflict="makeUnique" result="uploaded">
+				<cfset copyPath = uploaded.serverDirectory & "/" & uploaded.serverFile>
+			</cfif>
+			<cfset response[ "success" ] = createObject("component", "BlogPackage").init().saveWebpCopy(arguments.jobId, arguments.rel, copyPath, isBoolean(arguments.hero) and arguments.hero)>
+			<cfcatch type="any"><cfset response[ "errorMessage" ] = cfcatch.message></cfcatch>
+		</cftry>
+		<cfif len(copyPath) and fileExists(copyPath)>
+			<cftry><cffile action="delete" file="#copyPath#"><cfcatch type="any"></cfcatch></cftry>
+		</cfif>
+		<cfif application.serverProduct eq 'Lucee'><cfreturn response><cfelse><cfreturn serializeJSON(response)></cfif>
+	</cffunction>
+
+	<cffunction name="openBlogPackage" access="remote" returnformat="json" output="false"
+			hint="Takes an uploaded package and shows what's in it: { success, jobId, preview, errorMessage }. Nothing is imported yet.">
+		<cfargument name="csrfToken" default="" required="true">
+		<cfargument name="uploadId" type="string" required="true" hint="The file uploadImportPart put together.">
+		<cfset var response = { "success": false, "errorMessage": "", "jobId": "", "preview": {} }>
+		<cfset var uploaded = "">
+		<cfset var opened = "">
+		<cfif (not isdefined("arguments.csrfToken")) or (not verifyCsrfToken(arguments.csrfToken))>
+			<cfset response = "Invalid token">
+			<cfif application.serverProduct eq 'Lucee'><cfreturn response><cfelse><cfreturn serializeJSON(response)></cfif>
+		</cfif>
+		<cfset secureFunction('EditServerSetting')>
+		<cfsetting requesttimeout="600">
+		<cftry>
+			<cfset uploaded = createObject("component", "BlogPackage").init().uploadPath(arguments.uploadId)>
+			<cfset opened = createObject("component", "BlogPackage").init().openPackage(uploaded)>
+			<cfset response[ "success" ] = true>
+			<cfset response[ "jobId" ] = opened.jobId>
+			<cfset response[ "preview" ] = opened.preview>
+			<cfcatch type="GalaxiePackage"><cfset response[ "errorMessage" ] = cfcatch.message></cfcatch>
+			<cfcatch type="any"><cfset response[ "errorMessage" ] = "The package could not be read: " & cfcatch.message></cfcatch>
+		</cftry>
+		<cfif len(uploaded) and fileExists(uploaded)>
+			<cftry><cffile action="delete" file="#uploaded#"><cfcatch type="any"></cfcatch></cftry>
+		</cfif>
+		<cfif application.serverProduct eq 'Lucee'><cfreturn response><cfelse><cfreturn serializeJSON(response)></cfif>
+	</cffunction>
+
+	<cffunction name="readBlogCfc" access="remote" returnformat="json" output="false"
+			hint="Reads a BlogCFC blog from its datasource into an import (importers/BlogCfcImporter.cfc) and shows what's in it: { success, jobId, preview, errorMessage }. Nothing is imported yet.">
+		<cfargument name="csrfToken" default="" required="true">
+		<cfargument name="dsn" type="string" required="true">
+		<cfargument name="blogName" type="string" required="false" default="">
+		<cfargument name="enclosureFolder" type="string" required="false" default="">
+		<cfset var response = { "success": false, "errorMessage": "", "jobId": "", "preview": {} }>
+		<cfset var opened = "">
+		<cfset var folder = trim(arguments.enclosureFolder)>
+		<cfif (not isdefined("arguments.csrfToken")) or (not verifyCsrfToken(arguments.csrfToken))>
+			<cfset response = "Invalid token">
+			<cfif application.serverProduct eq 'Lucee'><cfreturn response><cfelse><cfreturn serializeJSON(response)></cfif>
+		</cfif>
+		<cfset secureFunction('EditServerSetting')>
+		<cfsetting requesttimeout="600">
+		<cfif not reFind("^[A-Za-z0-9_.\- ]{1,100}$", trim(arguments.dsn))>
+			<cfset response[ "errorMessage" ] = "Type the datasource's name as it is in the ColdFusion or Lucee Administrator.">
+		<cfelseif len(folder) and not directoryExists(folder)>
+			<cfset response[ "errorMessage" ] = "There's no folder at " & folder & " on this server.">
+		<cfelse>
+			<cftry>
+				<cfset opened = createObject("component", "importers.BlogCfcImporter").init().build(trim(arguments.dsn), left(trim(arguments.blogName), 50), reReplace(replace(folder, "\", "/", "all"), "/$", ""))>
+				<cfset response[ "success" ] = true>
+				<cfset response[ "jobId" ] = opened.jobId>
+				<cfset response[ "preview" ] = opened.preview>
+				<cfcatch type="GalaxiePackage"><cfset response[ "errorMessage" ] = cfcatch.message></cfcatch>
+				<cfcatch type="any"><cfset response[ "errorMessage" ] = "BlogCFC could not be read: " & cfcatch.message></cfcatch>
+			</cftry>
+		</cfif>
+		<cfif application.serverProduct eq 'Lucee'><cfreturn response><cfelse><cfreturn serializeJSON(response)></cfif>
+	</cffunction>
+
+	<cffunction name="readWordPress" access="remote" returnformat="json" output="false"
+			hint="Reads an uploaded WordPress export file (importers/WordPressImporter.cfc) into an import and shows what's in it: { success, jobId, preview, errorMessage }. Nothing is imported yet.">
+		<cfargument name="csrfToken" default="" required="true">
+		<cfargument name="uploadId" type="string" required="true" hint="The file uploadImportPart put together.">
+		<cfargument name="downloadPictures" required="false" default="true">
+		<cfset var response = { "success": false, "errorMessage": "", "jobId": "", "preview": {} }>
+		<cfset var uploaded = "">
+		<cfset var opened = "">
+		<cfif (not isdefined("arguments.csrfToken")) or (not verifyCsrfToken(arguments.csrfToken))>
+			<cfset response = "Invalid token">
+			<cfif application.serverProduct eq 'Lucee'><cfreturn response><cfelse><cfreturn serializeJSON(response)></cfif>
+		</cfif>
+		<cfset secureFunction('EditServerSetting')>
+		<cfsetting requesttimeout="600">
+		<cftry>
+			<cfset uploaded = createObject("component", "BlogPackage").init().uploadPath(arguments.uploadId)>
+			<cfset opened = createObject("component", "importers.WordPressImporter").init().build(uploaded, isBoolean(arguments.downloadPictures) and arguments.downloadPictures)>
+			<cfset response[ "success" ] = true>
+			<cfset response[ "jobId" ] = opened.jobId>
+			<cfset response[ "preview" ] = opened.preview>
+			<cfcatch type="GalaxiePackage"><cfset response[ "errorMessage" ] = cfcatch.message></cfcatch>
+			<cfcatch type="any"><cfset response[ "errorMessage" ] = "The WordPress file could not be read: " & cfcatch.message></cfcatch>
+		</cftry>
+		<cfif len(uploaded) and fileExists(uploaded)>
+			<cftry><cffile action="delete" file="#uploaded#"><cfcatch type="any"></cfcatch></cftry>
+		</cfif>
+		<cfif application.serverProduct eq 'Lucee'><cfreturn response><cfelse><cfreturn serializeJSON(response)></cfif>
+	</cffunction>
+
+	<cffunction name="readWix" access="remote" returnformat="json" output="false"
+			hint="Reads a Wix blog through Wix's API (importers/WixImporter.cfc) into an import and shows what's in it: { success, jobId, preview, errorMessage }. The API key is used for this call only and never saved or logged.">
+		<cfargument name="csrfToken" default="" required="true">
+		<cfargument name="apiKey" type="string" required="true">
+		<cfargument name="siteId" type="string" required="true">
+		<cfargument name="downloadPictures" required="false" default="true">
+		<cfset var response = { "success": false, "errorMessage": "", "jobId": "", "preview": {} }>
+		<cfset var opened = "">
+		<cfif (not isdefined("arguments.csrfToken")) or (not verifyCsrfToken(arguments.csrfToken))>
+			<cfset response = "Invalid token">
+			<cfif application.serverProduct eq 'Lucee'><cfreturn response><cfelse><cfreturn serializeJSON(response)></cfif>
+		</cfif>
+		<cfset secureFunction('EditServerSetting')>
+		<cfsetting requesttimeout="600">
+		<cfif not len(trim(arguments.apiKey)) or len(arguments.apiKey) gt 5000>
+			<cfset response[ "errorMessage" ] = "Paste the API key you made in Wix's API Keys Manager.">
+		<cfelse>
+			<cftry>
+				<cfset opened = createObject("component", "importers.WixImporter").init().build(trim(arguments.apiKey), trim(arguments.siteId), isBoolean(arguments.downloadPictures) and arguments.downloadPictures)>
+				<cfset response[ "success" ] = true>
+				<cfset response[ "jobId" ] = opened.jobId>
+				<cfset response[ "preview" ] = opened.preview>
+				<cfcatch type="GalaxiePackage"><cfset response[ "errorMessage" ] = cfcatch.message></cfcatch>
+				<cfcatch type="any"><cfset response[ "errorMessage" ] = "Wix could not be read: " & cfcatch.message></cfcatch>
+			</cftry>
+		</cfif>
+		<cfif application.serverProduct eq 'Lucee'><cfreturn response><cfelse><cfreturn serializeJSON(response)></cfif>
+	</cffunction>
+
+	<cffunction name="readFeed" access="remote" returnformat="json" output="false"
+			hint="Import from a feed (2026-11-19): reads a blog's RSS or Atom feed, and its older pages where the feed allows it (importers/FeedImporter.cfc), into an import and shows what's in it: { success, jobId, preview, errorMessage }.">
+		<cfargument name="csrfToken" default="" required="true">
+		<cfargument name="feedUrl" type="string" required="true">
+		<cfargument name="downloadPictures" required="false" default="true">
+		<cfargument name="allPages" required="false" default="true">
+		<cfset var response = { "success": false, "errorMessage": "", "jobId": "", "preview": {} }>
+		<cfset var opened = "">
+		<cfif (not isdefined("arguments.csrfToken")) or (not verifyCsrfToken(arguments.csrfToken))>
+			<cfset response = "Invalid token">
+			<cfif application.serverProduct eq 'Lucee'><cfreturn response><cfelse><cfreturn serializeJSON(response)></cfif>
+		</cfif>
+		<cfset secureFunction('EditServerSetting')>
+		<cfsetting requesttimeout="600">
+		<cfif not len(trim(arguments.feedUrl)) or len(arguments.feedUrl) gt 2000>
+			<cfset response[ "errorMessage" ] = "Paste the address of the blog's feed.">
+		<cfelse>
+			<cftry>
+				<cfset opened = createObject("component", "importers.FeedImporter").init().build(trim(arguments.feedUrl),
+					isBoolean(arguments.downloadPictures) and arguments.downloadPictures, isBoolean(arguments.allPages) and arguments.allPages)>
+				<cfset response[ "success" ] = true>
+				<cfset response[ "jobId" ] = opened.jobId>
+				<cfset response[ "preview" ] = opened.preview>
+				<cfcatch type="GalaxiePackage"><cfset response[ "errorMessage" ] = cfcatch.message></cfcatch>
+				<cfcatch type="any"><cfset response[ "errorMessage" ] = "The feed could not be read: " & cfcatch.message></cfcatch>
+			</cftry>
+		</cfif>
+		<cfif application.serverProduct eq 'Lucee'><cfreturn response><cfelse><cfreturn serializeJSON(response)></cfif>
+	</cffunction>
+
+	<cffunction name="importBlogPackageStep" access="remote" returnformat="json" output="false"
+			hint="Imports the next part of an opened package. The window calls it until finished is true: { success, finished, stepLabel, percent, counts, notes, errorMessage }, and once pictures when it should make WebP copies.">
+		<cfargument name="csrfToken" default="" required="true">
+		<cfargument name="jobId" type="string" required="true">
+		<cfargument name="makeWebp" type="boolean" required="false" default="false">
+		<cfargument name="webpDone" type="boolean" required="false" default="false">
+		<cfset var response = { "success": false, "errorMessage": "" }>
+		<cfif (not isdefined("arguments.csrfToken")) or (not verifyCsrfToken(arguments.csrfToken))>
+			<cfset response = "Invalid token">
+			<cfif application.serverProduct eq 'Lucee'><cfreturn response><cfelse><cfreturn serializeJSON(response)></cfif>
+		</cfif>
+		<cfset secureFunction('EditServerSetting')>
+		<cftry>
+			<cfset response = createObject("component", "BlogPackage").init().importStep(arguments.jobId, arguments.makeWebp, arguments.webpDone)>
+			<cfset response[ "success" ] = true>
+			<cfset response[ "errorMessage" ] = "">
+			<cfcatch type="GalaxiePackage"><cfset response[ "errorMessage" ] = cfcatch.message></cfcatch>
+			<cfcatch type="any">
+				<cfset response[ "errorMessage" ] = "The import stopped: " & cfcatch.message & (len(cfcatch.detail) ? " " & cfcatch.detail : "") & " Press Import again to carry on from here.">
+				<!--- Where it happened, for whoever has to look into it. --->
+				<cfif isArray(cfcatch.tagContext ?: "") and arrayLen(cfcatch.tagContext)>
+					<cfset response[ "errorMessage" ] &= " (" & listLast(cfcatch.tagContext[1].template, "/\") & ", line " & cfcatch.tagContext[1].line & ")">
+				</cfif>
+			</cfcatch>
+		</cftry>
+		<cfif application.serverProduct eq 'Lucee'><cfreturn response><cfelse><cfreturn serializeJSON(response)></cfif>
+	</cffunction>
+
+	<cffunction name="discardBlogPackage" access="remote" returnformat="json" output="false" hint="Throws away an opened package that wasn't imported.">
+		<cfargument name="csrfToken" default="" required="true">
+		<cfargument name="jobId" type="string" required="true">
+		<cfset var response = { "success": false }>
+		<cfif (not isdefined("arguments.csrfToken")) or (not verifyCsrfToken(arguments.csrfToken))>
+			<cfset response = "Invalid token">
+			<cfif application.serverProduct eq 'Lucee'><cfreturn response><cfelse><cfreturn serializeJSON(response)></cfif>
+		</cfif>
+		<cfset secureFunction('EditServerSetting')>
+		<cftry>
+			<cfset createObject("component", "BlogPackage").init().discard(arguments.jobId)>
+			<cfset response[ "success" ] = true>
+			<cfcatch type="any"></cfcatch>
+		</cftry>
+		<cfif application.serverProduct eq 'Lucee'><cfreturn response><cfelse><cfreturn serializeJSON(response)></cfif>
 	</cffunction>
 
 	<cffunction name="exportVisitorLog" access="remote" returnformat="plain" output="false"
@@ -4667,7 +5345,9 @@
 				WHERE ErrorLogId = <cfqueryparam value="#arguments.errorLogId#" cfsqltype="cf_sql_integer">
 			</cfquery>
 			<cfcatch type="any">
-				<!--- Do nothing --->
+				<!--- Say so (2026-11-20): it used to do nothing, so the row vanished from the grid even when it was still in the log. --->
+				<cfheader statuscode="500">
+				<cfreturn "The error log entry could not be deleted: " & cfcatch.message>
 			</cfcatch>
 		</cftry>
 
@@ -4734,7 +5414,9 @@
 					WHERE ErrorLogId = <cfqueryparam value="#thisErrorLogId#" cfsqltype="cf_sql_integer">
 				</cfquery>
 				<cfcatch type="any">
-					<!--- Do nothing --->
+					<!--- Say so (2026-11-20): it used to do nothing, so the row vanished from the grid even when it was still in the log. --->
+					<cfheader statuscode="500">
+					<cfreturn "The error log entry could not be deleted: " & cfcatch.message>
 				</cfcatch>
 			</cftry>
 		</cfloop>
@@ -5115,6 +5797,7 @@
 		<cfargument name="author" type="string" default="" required="true" hint="This will be the userId of the author">
 		<cfargument name="title" type="string" default="" required="true">
 		<cfargument name="description" type="string" default="" required="true">
+		<cfargument name="readAccess" type="string" default="" required="false" hint="Who can read it: empty = everyone, members, or groups:,1,4,. Checked as in savePost, so a mistake never opens a post.">
 		
 		<cfparam name="error" type="boolean" default="false">
 		<cfparam name="errorMessage" type="string" default="">
@@ -5191,6 +5874,10 @@
 					<cfinvokeargument name="title" value="#arguments.title#">
 					<cfinvokeargument name="description" value="#arguments.description#">
 				</cfinvoke>
+				<!--- Not for everyone: kept with the new post. --->
+				<cfif len(trim(arguments.readAccess))>
+					<cfset application.blog.savePostReadAccess(val(postId), structKeyExists(application, 'members') ? application.members.normalizeReadAccess(arguments.readAccess) : 'members')>
+				</cfif>
 				
 				<!--- Set the success response --->
 				<cfset response[ "success" ] = true />
@@ -5246,10 +5933,12 @@
 		<cfargument name="allowComment" type="boolean" default="true" required="no">
 		<cfargument name="promote" type="boolean" default="false" required="no">
 		<cfargument name="displayOnRss" type="boolean" default="true" required="no">
+		<cfargument name="readAccess" type="string" default="(unchanged)" required="no" hint="Who can read it (2026-11-19, members-only step 1): empty = everyone, members = signed-in members. Anything else is saved as members, so a mistake never opens a post; left out, the post keeps what it has.">
 		<cfargument name="remove" type="boolean" default="false" required="no">
 		<cfargument name="redirectUrl" type="string" required="false" default="">
 		<cfargument name="redirectType" type="string" required="false" default="">
 		<cfargument name="emailSubscriber" required="no" default="true" hint="Determines whether to email the subscribers">
+		<cfargument name="restoredFrom" default="" required="false" hint="Set when the text came from the Revision history window's Restore (2026-11-18): the revision is kept as Restored.">
 			
 		<cfparam name="error" type="boolean" default="false">
 		<cfparam name="errorMessage" type="string" default="">
@@ -5334,6 +6023,8 @@
 			<cfif not error>
 					
 				<!--- Save the data --->
+				<!--- Revision history (2026-11-18): a post with no revisions yet is kept as it was before this save, as Original. --->
+				<cfset application.blog.getPostRevisions().keepOriginal(val(arguments.postId))>
 				<cfinvoke component="#application.blog#" method="savePost" returnvariable="postId">
 					<cfif len(arguments.postId)>
 						<cfinvokeargument name="postId" value="#arguments.postId#">
@@ -5363,6 +6054,7 @@
 					<cfinvokeargument name="allowComment" value="#arguments.allowComment#">
 					<cfinvokeargument name="promote" value="#arguments.promote#">
 					<cfinvokeargument name="displayOnRss" value="#arguments.displayOnRss#">
+					<cfinvokeargument name="readAccess" value="#arguments.readAccess eq '(unchanged)' ? '(unchanged)' : (structKeyExists(application, 'members') ? application.members.normalizeReadAccess(arguments.readAccess) : (len(trim(arguments.readAccess)) ? 'members' : ''))#">
 					<cfinvokeargument name="remove" value="#arguments.remove#">
 					<cfinvokeargument name="redirectUrl" value="#arguments.redirectUrl#">
 					<cfinvokeargument name="redirectType" value="#arguments.redirectType#">
@@ -5373,6 +6065,13 @@
 				<cfset response[ "success" ] = true />
 				<!--- And send the new or updated postId --->
 				<cfset response[ "postId" ] = postId />
+				<!--- Saved, so this person's autosave of it is no longer needed (2026-11-18, PostAutosave.cfc). --->
+				<cftry>
+					<cfset application.blog.getPostAutosave().discard(val(postId), val(application.blog.getUserIdByUserName(session.userName)))>
+					<cfcatch type="any"></cfcatch>
+				</cftry>
+				<!--- Revision history (2026-11-18, PostRevisions.cfc): the post as it is after this save. --->
+				<cfset application.blog.getPostRevisions().record(val(postId), val(application.blog.getUserIdByUserName(session.userName)), len(arguments.restoredFrom) ? "Restored" : "")>
 				<!--- Whether it's on the homepage now (2026-10-21): the editor says so when a post or page is first released. --->
 				<cftry>
 					<cfset response[ "frontPage" ] = application.blog.getFrontPageStatus(val(postId)) />
@@ -5442,13 +6141,17 @@
 			<cfif not error>
 					
 				<!--- Save the data --->
+				<cfset application.blog.getPostRevisions().keepOriginal(val(arguments.postId))>
 				<cfinvoke component="#application.blog#" method="savePostHeader" returnvariable="postId">
 					<cfinvokeargument name="postId" value="#arguments.postId#">
-					<cfinvokeargument name="postHeader" value="#postHeader#">
+					<!--- Decoded first (2026-12-06): the window sends it as galaxie64: and base64 (bypassScriptProtection), and it was saved that way, so no directive in it worked. --->
+					<cfinvokeargument name="postHeader" value="#application.Udf.unpackFromBrowser(arguments.postHeader)#">
 				</cfinvoke>
 				
 				<!--- Set the success response --->
 				<cfset response[ "success" ] = true />
+				<!--- Revision history (2026-11-18). --->
+				<cfset application.blog.getPostRevisions().record(val(postId), val(application.blog.getUserIdByUserName(session.userName)))>
 				<!--- And send the new or updated postId --->
 				<cfset response[ "postId" ] = postId />
 			</cfif><!---<cfif not error>--->
@@ -5513,6 +6216,7 @@
 			<cfif not error>
 					
 				<!--- Save the data --->
+				<cfset application.blog.getPostRevisions().keepOriginal(val(arguments.postId))>
 				<cfinvoke component="#application.blog#" method="savePostCss" returnvariable="postId">
 					<cfinvokeargument name="postId" value="#arguments.postId#">
 					<cfinvokeargument name="postCss" value="#application.Udf.unpackFromBrowser(arguments.postCss)#">
@@ -5520,6 +6224,8 @@
 				
 				<!--- Set the success response --->
 				<cfset response[ "success" ] = true />
+				<!--- Revision history (2026-11-18). --->
+				<cfset application.blog.getPostRevisions().record(val(postId), val(application.blog.getUserIdByUserName(session.userName)))>
 				<!--- And send the new or updated postId --->
 				<cfset response[ "postId" ] = postId />
 			</cfif><!---<cfif not error>--->
@@ -5584,13 +6290,17 @@
 			<cfif not error>
 					
 				<!--- Save the data --->
+				<cfset application.blog.getPostRevisions().keepOriginal(val(arguments.postId))>
 				<cfinvoke component="#application.blog#" method="savePostJavaScript" returnvariable="postId">
 					<cfinvokeargument name="postId" value="#arguments.postId#">
-					<cfinvokeargument name="postJavaScript" value="#postJavaScript#">
+					<!--- Decoded first (2026-12-06): the Post JavaScript window sends it as galaxie64: and base64 (bypassScriptProtection), and it was saved that way. --->
+					<cfinvokeargument name="postJavaScript" value="#application.Udf.unpackFromBrowser(arguments.postJavaScript)#">
 				</cfinvoke>
 				
 				<!--- Set the success response --->
 				<cfset response[ "success" ] = true />
+				<!--- Revision history (2026-11-18). --->
+				<cfset application.blog.getPostRevisions().record(val(postId), val(application.blog.getUserIdByUserName(session.userName)))>
 				<!--- And send the new or updated postId --->
 				<cfset response[ "postId" ] = postId />
 			</cfif><!---<cfif not error>--->
@@ -6733,6 +7443,8 @@
 	<cffunction name="updateUserViaJsGrid" access="remote" returnformat="json" output="false" 
 			hint="Updates the user via the jsGrid.">
 		<cfargument name="csrfToken" required="yes" default="" hint="Pass in the csrfToken">
+		<!--- Sent by the jsGrid, not used. Adobe ColdFusion refuses an argument that isn't declared (2026-12-02). --->
+		<cfargument name="userName" required="no" default="">
 		<cfargument name="userId" type="numeric" required="yes">
 		<cfargument name="firstName" type="string" required="yes">
 		<cfargument name="lastName" type="string" required="yes">
@@ -6932,6 +7644,11 @@
 		<cfargument name="capabilities" type="any" default="" required="false">
 		<!--- Unused argument needed after CF update in June of 2025 --->
 		<cfargument name="roleId" type="string" required="false">
+		<!--- The user's Windows account (2026-11-14). Only sent by an Administrator's user window while Windows sign-in is on. --->
+		<cfargument name="windowsAccount" type="string" required="false">
+		<cfargument name="windowsUserId" type="string" required="false" default="">
+		<cfset var windowsSubject = "">
+		<cfset var saveWindowsAccount = false>
 			
 		<cfparam name="error" type="boolean" default="false">
 		<cfparam name="errorMessage" type="string" default="">
@@ -7039,6 +7756,24 @@
 				<cfset error = true>
 				<cfset errorMessage = errorMessage & "<li>Capabilities are required</li>">
 			</cfif>
+			<!--- The Windows account: checked before anything is saved, and only an Administrator may change it. --->
+			<cfif action eq 'update' and structKeyExists(arguments, "windowsAccount") and isSignInAdministrator() and val(arguments.windowsUserId)>
+				<cfset saveWindowsAccount = true>
+				<cfif len(trim(arguments.windowsAccount))>
+					<cfset local.account = getWindowsSignIn().accountSubject(trim(arguments.windowsAccount))>
+					<cfif local.account.ok>
+						<cfset windowsSubject = local.account.subject>
+						<cfset local.ownerId = application.signIn.findUserIdByIdentity("windows", windowsSubject)>
+						<cfif local.ownerId and local.ownerId neq val(arguments.windowsUserId)>
+							<cfset error = true>
+							<cfset errorMessage = errorMessage & "<li>" & encodeForHtml(application.signIn.setUserIdentity(val(arguments.windowsUserId), "windows", windowsSubject)) & "</li>">
+						</cfif>
+					<cfelse>
+						<cfset error = true>
+						<cfset errorMessage = errorMessage & "<li>" & encodeForHtml(local.account.message) & "</li>">
+					</cfif>
+				</cfif>
+			</cfif>
 			<!--- This is only required when the user is setting up the blog --->
 			<cfif action eq 'updateProfile' and not len(securityAnswer1)>
 				<cfset error = true>
@@ -7087,6 +7822,9 @@
 						<cfinvokeargument name="capabilities" value="#arguments.capabilities#">
 					</cfif><!---<cfif action neq 'updateProfile'>--->
 				</cfinvoke>
+				<cfif saveWindowsAccount>
+					<cfset application.signIn.setUserIdentity(val(arguments.windowsUserId), "windows", windowsSubject)>
+				</cfif>
 				<!--- Set the success response --->
 				<cfset response[ "success" ] = true />
 			</cfif><!---<cfif not error>--->
@@ -7150,7 +7888,7 @@
 		<!--- Secure this function. Any logged in user may refresh the site -- this matches the Refresh
 			Site icon's existing visibility, which (unlike most other admin icons) has never been
 			restricted to a specific capability. --->
-		<cfset secureFunction('EditProfile')>
+		<cfset secureFunction('EditServerSetting')>
 
 		<cfset response[ "success" ] = true />
 
@@ -7188,7 +7926,7 @@
 
 		<!--- Secure this function. Any logged in user may reload the ORM objects, matching the same
 			(deliberately unrestricted) visibility as Refresh Site. --->
-		<cfset secureFunction('EditProfile')>
+		<cfset secureFunction('EditServerSetting')>
 
 		<cfset response[ "success" ] = true />
 
@@ -7300,8 +8038,8 @@
 				<!--- Loop through the mediaId list and validate the data --->
 				<cfloop from="1" to="#listLen(arguments.mediaIdList, '_')#" index="i">
 					<!--- The title and the url are coming in as a form like so: mediaItemTitle1, 2, 3, etc --->
-					<cfset title = evaluate("mediaItemTitle#i#")>
-					<cfset url = evaluate("mediaItemUrl#i#")>
+					<cfset title = postedValue("mediaItemTitle#i#", arguments)>
+					<cfset url = postedValue("mediaItemUrl#i#", arguments)>
 				
 					<!--- Validate the data --->
 					<cfif not len(title)>
@@ -7317,10 +8055,10 @@
 						<!--- Extract the values. The mediaIdList uses underscores as separaters. --->
 						<cfset thisMediaId = listGetAt(mediaIdList, i, '_')>
 						<!--- The title and the url are coming in as a form like so: mediaItemTitle1, 2, 3, etc --->
-						<cfset title = evaluate("mediaItemTitle#i#")>
-						<cfset link = evaluate("mediaItemUrl#i#")>
+						<cfset title = postedValue("mediaItemTitle#i#", arguments)>
+						<cfset link = postedValue("mediaItemUrl#i#", arguments)>
 						<!--- And get the media URL to construct our new HTML --->
-						<cfset mediaUrl = evaluate("mediaUrl#i#")>
+						<cfset mediaUrl = postedValue("mediaUrl#i#", arguments)>
 						<!--- Note: the mediaUrl is the full image that was uploaded. We also want to use the thumbnail that was created when the image was uploaded on the client side (when the user clicked on the upload button) instead. The only difference between the paths is that the image is saved into the thumbnail folder.  --->
 						<cfset mediaThumbnailUrl = replaceNoCase(mediaUrl, 'enclosures', 'enclosures/thumbnails')>
 						<!---<cfoutput>i: #i# mediaId: #mediaId# title: #title# link: #link#<br/></cfoutput>--->
@@ -7559,13 +8297,13 @@
 						<!--- Extract the values. The mediaIdList uses underscores as separaters. --->
 						<cfset thisMediaId = listGetAt(mediaIdList, i, '_')>
 						<!--- The title, body, and the url are coming in as a form like so: mediaItemTitle1, 2, 3, etc --->
-						<cfset title = evaluate("carouselTitle#i#")>
-						<cfset body = evaluate("carouselBody#i#")>
-						<cfset link = evaluate("mediaItemUrl#i#")>
+						<cfset title = postedValue("carouselTitle#i#", arguments)>
+						<cfset body = postedValue("carouselBody#i#", arguments)>
+						<cfset link = postedValue("mediaItemUrl#i#", arguments)>
 						<!--- Font --->
-						<cfset fontColor = evaluate("carouselFontColor#i#")>
+						<cfset fontColor = postedValue("carouselFontColor#i#", arguments)>
 						<!--- And get the media URL to construct our new HTML --->
-						<cfset mediaUrl = evaluate("mediaUrl#i#")>
+						<cfset mediaUrl = postedValue("mediaUrl#i#", arguments)>
 						<!--- Note: the mediaUrl is the full image that was uploaded. We also want to use the thumbnail that was created when the image was uploaded on the client side (when the user clicked on the upload button) instead. The only difference between the paths is that the image is saved into the thumbnail folder.  --->
 						<cfset mediaThumbnailUrl = replaceNoCase(mediaUrl, 'enclosures', 'enclosures/thumbnails')>
 						<!---<cfoutput>i: #i# mediaId: #mediaId# title: #title# link: #link#<br/></cfoutput>--->
@@ -7872,107 +8610,6 @@
 
 	</cffunction>
 
-	<cffunction name="replaceEnclosureWithWebp" access="remote" output="false" returnformat="json"
-			hint="Swaps a post's enclosure image for an already-converted WebP file the admin uploads directly (enclosureImageEditor.cfm), without cfimage touching it at all - for a server that can't read or write WebP through cfimage (eg CF2023, unlike the DefaultImageQuality/createSocialMediaImages() pipeline elsewhere, which needs cfimage to actually work with the format). Only Media.MediaUrl/MediaPath change - the existing thumbnail and any social-media crops are left exactly as they were generated from the original upload, since there's no way to regenerate them from a WebP source on a server that can't read one either.">
-		<cfargument name="csrfToken" default="" required="true">
-		<cfargument name="postId" type="numeric" required="yes">
-		<cfargument name="file" default="" required="false">
-
-		<!--- Verify the token --->
-		<cfif (not isdefined("arguments.csrfToken")) or (not verifyCsrfToken(arguments.csrfToken))>
-			<cfset response = "Invalid token">
-			<cfif application.serverProduct eq 'Lucee'>
-				<cfreturn response>
-			<cfelse>
-				<cfreturn serializeJSON(response)>
-			</cfif>
-			<cfabort>
-		</cfif>
-
-		<cfset secureFunction('AssetEditor,EditComment,EditPost,ReleasePost')>
-
-		<cfset var thisResponse = {}>
-		<cfset var PostDbObj = "">
-		<cfset var MediaDbObj = "">
-		<cfset var UploadObj = "">
-		<cfset var destination = "">
-		<cfset var newFileName = "">
-		<cfset var newFilePath = "">
-		<cfset var newFileUrl = "">
-		<cfset var oldFilePath = "">
-
-		<cftry>
-			<cffile action="uploadAll" accept="image/webp" strict="true" destination="#getTempDirectory()#" mode="644" nameconflict="makeunique" result="UploadObj">
-			<cfcatch type="any">
-				<cfset thisResponse["success"] = false>
-				<cfset thisResponse["errorMessage"] = "Upload failed - make sure the file is a .webp image.">
-				<cfif application.serverProduct eq 'Lucee'>
-					<cfreturn thisResponse>
-				<cfelse>
-					<cfreturn serializeJSON(thisResponse)>
-				</cfif>
-			</cfcatch>
-		</cftry>
-
-		<cfif not arrayLen(UploadObj) or listLast(UploadObj[1].serverFile, ".") neq "webp">
-			<cfset thisResponse["success"] = false>
-			<cfset thisResponse["errorMessage"] = "That file isn't a .webp image.">
-			<cfif application.serverProduct eq 'Lucee'>
-				<cfreturn thisResponse>
-			<cfelse>
-				<cfreturn serializeJSON(thisResponse)>
-			</cfif>
-		</cfif>
-
-		<cfset PostDbObj = entityLoadByPK("Post", arguments.postId)>
-		<cfif not isObject(PostDbObj) or not isObject(PostDbObj.getEnclosureMedia())>
-			<cffile action="delete" file="#UploadObj[1].serverDirectory#/#UploadObj[1].serverFile#">
-			<cfset thisResponse["success"] = false>
-			<cfset thisResponse["errorMessage"] = "This post has no enclosure image to swap yet - upload one normally first.">
-			<cfif application.serverProduct eq 'Lucee'>
-				<cfreturn thisResponse>
-			<cfelse>
-				<cfreturn serializeJSON(thisResponse)>
-			</cfif>
-		</cfif>
-		<cfset MediaDbObj = PostDbObj.getEnclosureMedia()>
-
-		<cftransaction>
-			<!--- Same destination folder as a normal enclosure upload, keeping the current file's own base name -
-			only the extension changes to .webp - so this doesn't leave a second, differently-named copy floating
-			around alongside the original once the old one is cleaned up below. --->
-			<cfset destination = ImageObj.getImageUploadDestination('enclosure')>
-			<cfset oldFilePath = MediaDbObj.getMediaPath()>
-			<cfset newFileName = listFirst(getFileFromPath(oldFilePath), ".") & ".webp">
-			<cfset newFilePath = destination & "\" & newFileName>
-			<cfset newFileUrl = application.baseUrl & "/enclosures/" & newFileName>
-
-			<cffile action="copy" source="#UploadObj[1].serverDirectory#/#UploadObj[1].serverFile#" destination="#newFilePath#">
-			<cffile action="delete" file="#UploadObj[1].serverDirectory#/#UploadObj[1].serverFile#">
-
-			<cfset MediaDbObj.setMediaPath(newFilePath)>
-			<cfset MediaDbObj.setMediaUrl(newFileUrl)>
-			<cfset EntitySave(MediaDbObj)>
-
-			<!--- Clean up the old file, but only once the new one is confirmed in place and the DB is updated - and
-			only if it's genuinely a different file (a re-swap over an existing .webp would otherwise delete the file
-			this just wrote). --->
-			<cfif oldFilePath neq newFilePath and fileExists(oldFilePath)>
-				<cffile action="delete" file="#oldFilePath#">
-			</cfif>
-		</cftransaction>
-
-		<cfset thisResponse["success"] = true>
-		<cfset thisResponse["mediaUrl"] = newFileUrl>
-
-		<cfif application.serverProduct eq 'Lucee'>
-			<cfreturn thisResponse>
-		<cfelse>
-			<cfreturn serializeJSON(thisResponse)>
-		</cfif>
-
-	</cffunction>
-
 	<!---******************************************************************************************************
 		Media functions
 	*******************************************************************************************************--->
@@ -8004,6 +8641,10 @@
 		logos, backgrounds, profile pictures, theme images, etc - none of which pass this argument), in which case
 		the site default is used. Only meaningful for jpg/webp - see the mime-type check below. --->
 		<cfargument name="quality" default="" required="false">
+		<!--- The WebP copy the browser made of the picture (2026-12-03, common/js/galaxiePictures.js). It comes in with the other files below. --->
+		<cfargument name="webpCopy" default="" required="false">
+		<cfargument name="makeWebp" default="" required="false" hint="1 when the browser (Safari) can't make the WebP copy, so it's made here where ColdFusion or Lucee can. Galleries and carousels send the names of those pictures, with | between them.">
+		<cfargument name="cardCopy" default="" required="false" hint="The same, for the front page card, where ColdFusion can't write WebP.">
 
 		<!--- Make sure that output is turned on when debugging --->
 		<cfset debug = false>
@@ -8140,8 +8781,22 @@
 			<!---  A4 If there are no errors, create thumbnails for enclosures, get image data, move the image to the desired destination and return the image path info --->
 			<cfif not error>
 					
+				<!--- The browser's WebP copies (2026-12-03) aren't pictures of their own: set them aside, by the name of the picture they belong to. --->
+				<cfset local.webpCopies = {}>
+				<cfset local.cardCopies = {}>
+				<cfset local.uploadedPictures = []>
+				<cfloop array="#UploadObj#" item="local.upload">
+					<cfif findNoCase("--galaxie-copy.webp", local.upload.serverFile)>
+						<cfset local.webpCopies[lCase(replaceNoCase(local.upload.serverFile, "--galaxie-copy.webp", ""))] = local.upload.serverDirectory & "/" & local.upload.serverFile>
+					<cfelseif findNoCase("--galaxie-card.webp", local.upload.serverFile)>
+						<cfset local.cardCopies[lCase(replaceNoCase(local.upload.serverFile, "--galaxie-card.webp", ""))] = local.upload.serverDirectory & "/" & local.upload.serverFile>
+					<cfelse>
+						<cfset arrayAppend(local.uploadedPictures, local.upload)>
+					</cfif>
+				</cfloop>
+
 				<!--- There can be one or more images. Loop through the image array provided by cffile --->
-				<cfloop array="#UploadObj#" item="image">
+				<cfloop array="#local.uploadedPictures#" item="image">
 
 					<!--- Reject an oversized image now, before it ever reaches thumbnail/social-crop generation or
 					its permanent destination - delete the temp copy and report the error the same way an actual
@@ -8177,6 +8832,13 @@
 					<cfelse>
 						<cfset imageExists = false>
 					</cfif>
+					<!--- The name of the file the page shows: the uploaded picture, or its WebP copy (set after the share pictures are made). --->
+					<cfset local.shownFile = image.serverFile>
+					<cfset local.shownSize = image.fileSize>
+					<cfset local.pictureBaseName = reReplace(image.serverFile, "\.[^.]+$", "")>
+					<cfset local.webpCopy = structKeyExists(local.webpCopies, lCase(local.pictureBaseName)) ? local.webpCopies[lCase(local.pictureBaseName)] : "">
+					<!--- A WebP with this name that belongs to another picture (photo.png, and now a new photo.jpg) is never replaced. --->
+					<cfset local.webpTaken = fileExists(destination & "/" & local.pictureBaseName & ".webp") and not fileExists(destination & "/" & image.serverFile)>
 					
 					<!--- Create our thumbnail image (for presentation in the administrative interface). The thumbnails are created for enclosures (posts), carousels, and fancybox when creating a gallery (createThumbnail(source, fileName). We do not want to create thumbnails of smaller images, such as our Logos, user profile images, etc --->
 					<cfif mediaProcessType eq 'enclosure' or mediaProcessType eq 'carousel' or mediaProcessType eq 'gallery' or mediaProcessType eq 'pageCollectionHero'>
@@ -8198,6 +8860,11 @@
 						<cfif len(ImageObj.createCardImage(image.ServerDirectory & '/' & image.ServerFile))>
 							<cfset mediaActions = listAppend(mediaActions, 'Card Image')>
 						</cfif>
+						<!--- ColdFusion 2023 and older can't write the card as WebP, so the browser made it (2026-12-03). Cards use a WebP first,
+						so one left from an older picture with this name goes away. --->
+						<cfif not application.imageEngineSupportsWebP>
+							<cfset ImageObj.saveCardCopy(image.serverFile, local.cardCopies[lCase(local.pictureBaseName)] ?: "")>
+						</cfif>
 					</cfif>
 					
 					<!--- Get image data. --->
@@ -8216,55 +8883,6 @@
 						source="#image.serverDirectory#/#image.serverFile#"
 						destination="#destination#"
 						mode="644">
-
-					<!--- Gallery and carousel pictures are shown at their full size (a gallery's enlarged view, every
-					carousel slide), and until now they were only recompressed, never resized - a 6000px camera photo
-					went to every visitor at 6000px. Scale them down so the longest side is at most 1920px, which still
-					fills a large screen. Smaller pictures are left alone, and animated GIFs are skipped (a resize keeps
-					only the first frame). The resized copy is written with the same quality the recompress below would
-					use, so the picture is only re-encoded once. --->
-					<cfset imageRewritten = false>
-					<cfset maxGalleryImageSide = 1920>
-					<cfif (mediaProcessType eq 'gallery' or mediaProcessType eq 'carousel')
-							and (imageInfo.width gt maxGalleryImageSide or imageInfo.height gt maxGalleryImageSide)
-							and not findNoCase("gif", mimeType)>
-						<cftry>
-							<cfset resizedImage = imageRead(destination & image.serverFile)>
-							<cfset imageScaleToFit(resizedImage, maxGalleryImageSide, maxGalleryImageSide, "highQuality")>
-							<!--- Quality only matters for lossy formats; 1 (100%) for png. --->
-							<cfif findNoCase("jpg", mimeType) or findNoCase("jpeg", mimeType) or findNoCase("webp", mimeType)>
-								<cfset imageWrite(resizedImage, destination & image.serverFile, resolvedImageQuality, true)>
-							<cfelse>
-								<cfset imageWrite(resizedImage, destination & image.serverFile, 1, true)>
-							</cfif>
-							<!--- The width and height are saved with the picture below, so record the new size. --->
-							<cfset imageInfo.width = imageGetWidth(resizedImage)>
-							<cfset imageInfo.height = imageGetHeight(resizedImage)>
-							<cfset imageRewritten = true>
-							<cfset mediaActions = listAppend(mediaActions, 'Resized Image')>
-							<cfcatch type="any">
-								<!--- Keep the original if resizing fails for any reason (eg. an engine without webp
-								read/write support) - never block the upload over this. --->
-							</cfcatch>
-						</cftry>
-					</cfif>
-
-					<!--- Recompress in place, using the resolved quality (per-upload slider, or Blog Options' own
-					default) - only for lossy formats (jpg/webp), where cfimage's own "quality" attribute actually
-					does something; a no-op for png/gif source uploads (checked client-side too - see
-					enclosureImageEditor.cfm - but re-checked here since this function is called by more than one
-					UI path, and never for images already at 1.0/100%, which is the same thing as not recompressing
-					at all. --->
-					<cfif not imageRewritten and resolvedImageQuality lt 1 and (findNoCase("jpg", mimeType) or findNoCase("jpeg", mimeType) or findNoCase("webp", mimeType))>
-						<cftry>
-							<cfimage action="write" source="#destination##image.serverFile#" destination="#destination##image.serverFile#" quality="#resolvedImageQuality#" overwrite="yes">
-							<cfcatch type="any">
-								<!--- Leave the originally-moved file as-is if recompression fails for any reason (eg.
-								an older CF/Lucee version without webp write support) - never block the upload over
-								this. --->
-							</cfcatch>
-						</cftry>
-					</cfif>
 
 					<!--- Get the full path and the name of the file. --->
 					<cfif mediaProcessType eq 'post'>
@@ -8399,6 +9017,38 @@
 						</cftry>
 					</cfif><!---<cfif arguments.mediaProcessType eq 'enclosure'>--->
 							
+					<!--- A6 The page shows the WebP copy (2026-12-03). The uploaded picture stays next to it: the share pictures, the card and the
+					thumbnail were made from it, and emails use those. --->
+					<cfif (arguments.makeWebp eq "1" or listFindNoCase(arguments.makeWebp, local.pictureBaseName, "|")) and not len(local.webpCopy) and not local.webpTaken and application.imageEngineSupportsWebP and application.serverSupportsWebP>
+						<cfset local.webpCopy = ImageObj.createWebpCopy(destination & "/" & image.serverFile, resolvedImageQuality)>
+					</cfif>
+					<cfif len(local.webpCopy)>
+						<cfif local.webpTaken>
+							<cftry><cfset fileDelete(local.webpCopy)><cfcatch type="any"></cfcatch></cftry>
+						<cfelse>
+							<cftry>
+								<cffile action="move" source="#local.webpCopy#" destination="#destination#/#local.pictureBaseName#.webp" mode="644" nameconflict="overwrite">
+								<cfset local.shownFile = local.pictureBaseName & ".webp">
+								<cfset local.shownSize = getFileInfo(destination & "/" & local.shownFile).size>
+								<cfset imageUrl = reReplace(imageUrl, "[^/]+$", "") & local.shownFile>
+								<cfset mimeType = "image/webp">
+								<cfcatch type="any"><!--- Keep the uploaded picture. ---></cfcatch>
+							</cftry>
+						</cfif>
+					</cfif>
+					<!--- A picture uploaded again under the same name can have a new size (Renderer.cfc getLocalImageSize remembers them). --->
+					<cfif structKeyExists(application, "galaxieImageSizes")>
+						<cfset structDelete(application.galaxieImageSizes, imageUrl)>
+					</cfif>
+					<!--- The size of the picture the page shows. ColdFusion 2023 can't open a WebP; getLocalImageSize reads its first bytes. --->
+					<cfif local.shownFile neq image.serverFile>
+						<cfset local.shownDimensions = RendererObj.getLocalImageSize(imageUrl)>
+						<cfif isNumeric(local.shownDimensions.width)>
+							<cfset imageInfo.width = local.shownDimensions.width>
+							<cfset imageInfo.height = local.shownDimensions.height>
+						</cfif>
+					</cfif>
+
 					<!--- B Save images to the database --->
 					<!--- There are three separate logical branches here: 1) update the theme setting, 2) update the video cover with an image in the database, and 3) to insert or update a media record. --->
 					
@@ -8466,7 +9116,7 @@
 									<cfif len(arguments.pageCollectionId)>
 										<cfinvokeargument name="pageCollectionId" value="#arguments.pageCollectionId#" />
 									</cfif>
-									<cfinvokeargument name="mediaPath" value="#destination & "\" & image.serverFile#" />
+									<cfinvokeargument name="mediaPath" value="#destination & "\" & local.shownFile#" />
 
 									<cfinvokeargument name="mediaUrl" value="#imageUrl#" />
 									<cfinvokeargument name="MediaThumbnailUrl" value="#imageThumbnailUrl#" />
@@ -8480,7 +9130,7 @@
 									</cfif>
 									<cfinvokeargument name="mediaHeight" value="#imageInfo.height#" />
 									<cfinvokeargument name="mediaWidth" value="#imageInfo.width#" />
-									<cfinvokeargument name="mediaSize" value="#image.filesize#" />
+									<cfinvokeargument name="mediaSize" value="#local.shownSize#" />
 									<cfinvokeargument name="facebookOptimized" value="#facebookOptimized#" />
 									<cfinvokeargument name="twitterOptimized" value="#twitterOptimized#" />
 									<cfinvokeargument name="googleOptimized" value="#googleOptimized#" />
@@ -8497,7 +9147,7 @@
 									<cfif len(arguments.pageCollectionId)>
 										<cfinvokeargument name="pageCollectionId" value="#arguments.pageCollectionId#" />
 									</cfif>
-									<cfinvokeargument name="mediaPath" value="#destination & "\" & image.serverFile#" />
+									<cfinvokeargument name="mediaPath" value="#destination & "\" & local.shownFile#" />
 									<cfinvokeargument name="mediaUrl" value="#imageUrl#" />
 									<cfinvokeargument name="MediaThumbnailUrl" value="#imageThumbnailUrl#" />
 									<cfinvokeargument name="mediaTitle" value="#arguments.mediaTitle#" />
@@ -8510,7 +9160,7 @@
 									</cfif>
 									<cfinvokeargument name="mediaHeight" value="#imageInfo.height#" />
 									<cfinvokeargument name="mediaWidth" value="#imageInfo.width#" />
-									<cfinvokeargument name="mediaSize" value="#image.filesize#" />
+									<cfinvokeargument name="mediaSize" value="#local.shownSize#" />
 									<cfinvokeargument name="facebookOptimized" value="#facebookOptimized#" />
 									<cfinvokeargument name="twitterOptimized" value="#twitterOptimized#" />
 									<cfinvokeargument name="googleOptimized" value="#googleOptimized#" />
@@ -9645,18 +10295,18 @@
 				<!--- Get the values of the form --->
 				<cfset fontId = listGetAt(sanitizedFontIdList, i, '_')>
 				<!--- The font and other fields are coming in as a form like so: font1, 2, 3, etc --->
-				<cfset font = evaluate("font#i#")>
-				<cfset fileName = evaluate("fileName#i#")>
-				<cfset fontWeight = evaluate("fontWeight#i#")>
-				<cfset fontType = evaluate("fontType#i#")>
+				<cfset font = postedValue("font#i#", arguments)>
+				<cfset fileName = postedValue("fileName#i#", arguments)>
+				<cfset fontWeight = postedValue("fontWeight#i#", arguments)>
+				<cfset fontType = postedValue("fontType#i#", arguments)>
 				<!---Note: these checkboxes are not sent along if they were not checked. --->
 				<cfif isDefined("italic#i#")>
-					<cfset italic = evaluate("italic#i#")>
+					<cfset italic = postedValue("italic#i#", arguments)>
 				<cfelse>
 					<cfset italic = false>
 				</cfif>
 				<cfif isDefined("googleFont#i#")>
-					<cfset googleFont = evaluate("googleFont#i#")>
+					<cfset googleFont = postedValue("googleFont#i#", arguments)>
 				<cfelse>
 					<cfset googleFont = false>
 				</cfif>
@@ -9964,9 +10614,10 @@
 		<cfif application.Udf.isLoggedIn()>
 			
 			<!--- Update the Json Ld --->
+			<!--- Decoded first (2026-12-06): the JSON-LD window sends it as galaxie64: and base64 (bypassScriptProtection), and it was saved that way. --->
 			<cfinvoke component="#application.blog#" method="saveJsonLd" returnvariable="success">
 				<cfinvokeargument name="postId" value="#arguments.postId#">
-				<cfinvokeargument name="jsonLd" value="#arguments.jsonLd#">
+				<cfinvokeargument name="jsonLd" value="#application.Udf.unpackFromBrowser(arguments.jsonLd)#">
 			</cfinvoke>
 			
 			<cfreturn success>
@@ -10005,8 +10656,8 @@
 		<cfargument name="jQueryCDNPath" default="" required="false">
 		<cfargument name="kendoFolderPath" default="" required="false">
 		<cfargument name="googleAnalyticsString" default="" required="false">
-		<cfargument name="analyticsConsentBanner" default="" required="false" hint="Ask visitors before Google Analytics runs (2026-10-31); a ticked box sends 1.">
-		<cfargument name="analyticsConsentBannerOnForm" default="" required="false" hint="1 when the box was on the form, so an unticked box means off.">
+		<cfargument name="analyticsConsentBanner" default="" required="false" hint="Ask visitors before Google Analytics runs (2026-10-31); a checked box sends 1.">
+		<cfargument name="analyticsConsentBannerOnForm" default="" required="false" hint="1 when the box was on the form, so an unchecked box means off.">
 		<cfargument name="addThisApiKey" default="" required="false">
 		<cfargument name="addThisToolboxString" default="" required="false">
 		<cfargument name="bingMapsApiKey" default="" required="false">
@@ -10047,10 +10698,19 @@
 		<cfargument name="clearLiveKeys" default="" required="false">
 		<!--- Member accounts (2026-10-15), see Members.cfc. Only saved when the Member Accounts panel was posted. --->
 		<cfargument name="errorEmailMode" default="" required="false" hint="daily or immediate (2026-10-18, ErrorDigest.cfc)">
-		<cfargument name="developerCopy" default="" required="false" hint="1 when Send a copy to Galaxie Blog's developer is ticked (2026-11-04); a checkbox that isn't ticked isn't sent.">
+		<cfargument name="developerCopy" default="" required="false" hint="1 when Send a copy to Galaxie Blog's developer is checked (2026-11-04); a checkbox that isn't checked isn't sent.">
 		<cfargument name="errorDigestHour" default="2" required="false">
 		<cfargument name="memberSettingsPosted" default="" required="false">
-		<!--- Live Updates (2026-11-07): only saved when its panel was posted; an unticked box isn't sent. --->
+		<!--- Live Updates (2026-11-07): only saved when its panel was posted; an unchecked box isn't sent. --->
+		<!--- Admin Home (2026-11-11): the three Up next spots, only saved when its panel was posted. --->
+		<!--- Search Engines (2026-11-11): IndexNow on or off; an unchecked box isn't sent. --->
+		<cfargument name="indexNowPosted" default="" required="false">
+		<cfargument name="indexNow" default="" required="false">
+		<cfargument name="feedPostCount" default="" required="false">
+		<cfargument name="upNextPosted" default="" required="false">
+		<cfargument name="upNextCard1" default="" required="false">
+		<cfargument name="upNextCard2" default="" required="false">
+		<cfargument name="upNextCard3" default="" required="false">
 		<cfargument name="liveUpdatesPosted" default="" required="false">
 		<cfargument name="liveUpdates" default="" required="false">
 		<cfargument name="liveUpdatesSeconds" default="30" required="false">
@@ -10269,6 +10929,16 @@
 			<cfif len(arguments.paymentSettingsPosted)>
 				<cfset application.payments.saveSettings(local.paymentData)>
 			</cfif>
+			<!--- Search Engines (2026-11-11): IndexNow (turning it on makes the key file). --->
+			<cfif len(arguments.indexNowPosted)>
+				<cfset application.blog.getIndexNow().setOn(arguments.indexNow eq "1")>
+				<!--- Posts in the feed (2026-11-19), in the same section. --->
+				<cfif isNumeric(arguments.feedPostCount)><cfset application.blog.setFeedPostCount(arguments.feedPostCount)></cfif>
+			</cfif>
+			<!--- Admin Home (2026-11-11): what goes in each Up next spot (AdminHome.cfc checks each choice). --->
+			<cfif len(arguments.upNextPosted)>
+				<cfset application.blog.getAdminHome().saveUpNextOrder(arguments.upNextCard1, arguments.upNextCard2, arguments.upNextCard3)>
+			</cfif>
 			<!--- Live Updates (2026-11-07): on or off, and how often pages check (10 seconds to 10 minutes). --->
 			<cfif len(arguments.liveUpdatesPosted)>
 				<cfset application.events.setSetting(0, "liveUpdates", arguments.liveUpdates eq "1" ? "1" : "0")>
@@ -10282,7 +10952,7 @@
 			<!--- Error emails (2026-10-18): a nightly summary or an email for each new error. --->
 			<cfif len(arguments.errorEmailMode)>
 				<cfset application.blog.getErrorDigest().saveSettings(arguments.errorEmailMode, isNumeric(arguments.errorDigestHour) ? arguments.errorDigestHour : 2)>
-				<!--- The developer copy is saved with the error email settings: they are always sent, so an unticked box (not sent) means off. --->
+				<!--- The developer copy is saved with the error email settings: they are always sent, so an unchecked box (not sent) means off. --->
 				<cfset application.events.setSetting(0, "developerCopy", arguments.developerCopy eq "1" ? "1" : "0")>
 				<cfset structDelete(application, "galaxieDeveloperCopy")>
 			</cfif>
@@ -10554,6 +11224,10 @@
 			singleton at a fresh copy immediately after a successful save so it's never stale for any other
 			request. --->
 			<cfset application.BlogDbObj = entityLoadByPK("Blog", arguments.blogId)>
+			<!--- A development site doesn't tell the search engines anything (2026-11-18): IndexNow goes off with Is Production. --->
+			<cfif not isProd>
+				<cfset application.blog.getIndexNow().setOn(false)>
+			</cfif>
 
 			<cfreturn BlogDbObj.getBlogId()>
 
@@ -11612,13 +12286,13 @@
 
 		<cfif application.Udf.isLoggedIn() and isNumeric(arguments.locationOptionId)>
 			<cftry>
-				<!--- A location a booking type still offers can't be deleted (2026-10-14): untick it there, or make it inactive. --->
+				<!--- A location a booking type still offers can't be deleted (2026-10-14): uncheck it there, or make it inactive. --->
 				<cfset local.usedBy = application.bookings.getTypesUsingLocation(val(arguments.locationOptionId))>
 				<cfif arrayLen(local.usedBy)>
-					<cfset response[ "errorMessage" ] = "This location is offered by " & encodeForHtml(arrayToList(local.usedBy, ", ")) & ". Uncheck it in those booking types first, or edit the location and untick Active to stop offering it.">
+					<cfset response[ "errorMessage" ] = "This location is offered by " & encodeForHtml(arrayToList(local.usedBy, ", ")) & ". Uncheck it in those booking types first, or edit the location and uncheck Active to stop offering it.">
 				<!--- ...or an event (2026-10-15). --->
 				<cfelseif application.events.isLocationUsed(val(arguments.locationOptionId))>
-					<cfset response[ "errorMessage" ] = "An event uses this location. Choose another location in that event first, or edit the location and untick Active to stop offering it.">
+					<cfset response[ "errorMessage" ] = "An event uses this location. Choose another location in that event first, or edit the location and uncheck Active to stop offering it.">
 				<cfelse>
 					<cfset response[ "success" ] = application.locations.deleteLocation(val(arguments.locationOptionId))>
 					<cfif not response.success>
@@ -11973,7 +12647,36 @@
 			<cfif not structIsEmpty(member)>
 				<cfset response[ "signedIn" ] = true>
 				<cfset response[ "member" ] = memberForBrowser(member)>
+				<!--- Their own details for "Insert member detail" (step 6): members.js puts them in the page as text. Only these. --->
+				<cfset response[ "details" ] = { "name": member.name ?: "", "email": member.email ?: "" }>
+				<cftry>
+					<cfloop array="#application.members.getDetails(member.memberId)#" index="local.oneDetail">
+						<cfif listFindNoCase("firstName,lastName,organization,department,jobTitle,office", local.oneDetail.name)>
+							<cfset response.details[local.oneDetail.name] = local.oneDetail.value>
+						</cfif>
+					</cfloop>
+					<cfcatch type="any"></cfcatch>
+				</cftry>
+				<!--- A first name from the profile when no sign-in gave one. --->
+				<cfif not len(response.details.firstName ?: "") and len(trim(member.name ?: ""))>
+					<cfset response.details[ "firstName" ] = listFirst(trim(member.name), " ")>
+				</cfif>
 				<cfset response[ "csrf" ] = application.members.getCsrfToken()>
+				<!--- Their own notifications channel (2026-11-16): members.js listens on it while Live Updates is on. Only they can read it (Pulse.cfc). --->
+				<cfset response[ "channel" ] = "member:" & member.memberId>
+				<!--- Once, right after a sign-in with Google, Microsoft... (Members.cfc signInWithAccount, 2026-11-16): members.js shows it. --->
+				<cfif structKeyExists(session, "galaxieMemberWelcome")>
+					<cfset structDelete(session, "galaxieMemberWelcome")>
+					<cfset response[ "welcome" ] = true>
+				</cfif>
+			<cfelse>
+				<!--- The Continue with Google (etc.) buttons for the sign-in box: only the services that are on (2026-11-15). --->
+				<cftry>
+					<cfset response[ "accounts" ] = createObject("component", "MemberSignIn").init().getButtons()>
+					<cfcatch type="any">
+						<cfset response[ "accounts" ] = []>
+					</cfcatch>
+				</cftry>
 			</cfif>
 		</cfif>
 		<cfheader name="Cache-Control" value="no-store">
@@ -12054,11 +12757,25 @@
 					"signups": application.members.getAccountSignups(member),
 					"subscriptions": application.members.getAccountSubscriptions(member),
 					<!--- Shop orders (2026-10-21): paid orders and the download links that still work. --->
-					"orders": structKeyExists(application, "shop") ? application.shop.getMemberOrders(member) : []
+					"orders": structKeyExists(application, "shop") ? application.shop.getMemberOrders(member) : [],
+					<!--- Signed in with (2026-11-15): the Google, Microsoft... accounts they can unlink. --->
+					"linkedAccounts": application.members.getLinkedAccounts(member.memberId),
+					<!--- Passkeys (2026-11-19, members-only step 9): the ones they added, each with Remove. --->
+					"passkeys": application.members.passkeys().listFor("member", member.memberId)
 				}>
 			</cfif>
 		</cfif>
 		<cfheader name="Cache-Control" value="no-store">
+		<cfif application.serverProduct eq 'Lucee'><cfreturn response><cfelse><cfreturn serializeJSON(response)></cfif>
+	</cffunction>
+
+	<cffunction name="memberUnlinkAccount" access="remote" returnformat="json" output="false" hint="My account (2026-11-15): the signed-in member unlinks one of the accounts they sign in with (google, microsoft, github, oidc).">
+		<cfargument name="csrf" type="string" required="false" default="">
+		<cfargument name="provider" type="string" required="false" default="">
+		<cfset var response = { "success": false }>
+		<cfif cgi.request_method eq "POST" and application.members.checkCsrfToken(arguments.csrf)>
+			<cfset response[ "success" ] = application.members.unlinkAccount(lCase(trim(arguments.provider)))>
+		</cfif>
 		<cfif application.serverProduct eq 'Lucee'><cfreturn response><cfelse><cfreturn serializeJSON(response)></cfif>
 	</cffunction>
 
@@ -12264,6 +12981,125 @@
 		<cfif application.serverProduct eq 'Lucee'><cfreturn response><cfelse><cfreturn serializeJSON(response)></cfif>
 	</cffunction>
 
+	<cffunction name="getPostRevision" access="remote" returnformat="json" output="false"
+			hint="The Revision history window's View and Restore (2026-11-18, PostRevisions.cfc): one revision of a post, its text ready for the editor. Returns { success, kind, when, title, description, alias, body, header, css, javaScript, categories, tags, released }.">
+		<cfargument name="csrfToken" type="string" default="" required="true">
+		<cfargument name="postId" type="string" default="" required="false">
+		<cfargument name="revisionId" type="string" default="" required="false">
+		<cfset var response = { "success": false }>
+		<cfset var rev = {}>
+		<cfset var body = "">
+		<cfif (not isdefined("arguments.csrfToken")) or (not verifyCsrfToken(arguments.csrfToken))>
+			<cfset response = "Invalid token">
+			<cfif application.serverProduct eq 'Lucee'><cfreturn response><cfelse><cfreturn serializeJSON(response)></cfif>
+		</cfif>
+		<cfset secureFunction('EditPost,ReleasePost')>
+		<cfif application.Udf.isLoggedIn() and val(arguments.postId) and val(arguments.revisionId)>
+			<cfset rev = application.blog.getPostRevisions().get(val(arguments.postId), val(arguments.revisionId))>
+			<cfif not structIsEmpty(rev)>
+				<!--- The same as Edit Post does with a post's text when it opens (postDetail.cfm). --->
+				<cfset body = rev.columns.Body ?: "">
+				<cfif len(rev.columns.MoreBody ?: "")><cfset body = body & '<more/> ' & rev.columns.MoreBody></cfif>
+				<cfset body = RendererObj.renderCodeForPrism(RendererObj.renderScriptsToTinyMce(body))>
+				<cfset response = {
+					"success": true, "kind": rev.kind,
+					"when": dateFormat(rev.date, "mmm d, yyyy") & " " & timeFormat(rev.date, "h:mm tt"),
+					"title": rev.columns.Title ?: "", "description": rev.columns.Description ?: "", "alias": rev.columns.PostAlias ?: "",
+					"body": body, "header": rev.columns.PostHeader ?: "", "css": rev.columns.CSS ?: "", "javaScript": rev.columns.JavaScript ?: "",
+					"categories": rev.categories, "tags": rev.tags, "released": rev.columns.Released ?: "" }>
+			</cfif>
+		</cfif>
+		<cfif application.serverProduct eq 'Lucee'><cfreturn response><cfelse><cfreturn serializeJSON(response)></cfif>
+	</cffunction>
+
+	<cffunction name="bringBackPost" access="remote" returnformat="json" output="false"
+			hint="Deleted posts and pages (window 131, 2026-11-18): brings a deleted post back from the copy kept when it was deleted (PostRevisions.cfc bringBack). Returns { success, postId, message }.">
+		<cfargument name="csrfToken" type="string" default="" required="true">
+		<cfargument name="postId" type="string" default="" required="false" hint="The deleted post's old id.">
+		<cfset var response = { "success": false, "postId": 0, "message": "" }>
+		<cfset var r = {}>
+		<cfif (not isdefined("arguments.csrfToken")) or (not verifyCsrfToken(arguments.csrfToken))>
+			<cfset response = "Invalid token">
+			<cfif application.serverProduct eq 'Lucee'><cfreturn response><cfelse><cfreturn serializeJSON(response)></cfif>
+		</cfif>
+		<cfset secureFunction('EditPost,ReleasePost')>
+		<cfif application.Udf.isLoggedIn() and val(arguments.postId)>
+			<cfsetting requesttimeout="300">
+			<cftry>
+				<cfset r = application.blog.getPostRevisions().bringBack(val(arguments.postId), val(application.blog.getUserIdByUserName(session.userName)))>
+				<cfset response = { "success": r.success, "postId": r.postId, "message": r.message }>
+				<cfcatch type="any">
+					<cfset response[ "message" ] = "It couldn't be brought back: " & cfcatch.message>
+				</cfcatch>
+			</cftry>
+		</cfif>
+		<cfif application.serverProduct eq 'Lucee'><cfreturn response><cfelse><cfreturn serializeJSON(response)></cfif>
+	</cffunction>
+
+	<cffunction name="exportPostPackage" access="remote" returnformat="plain" output="false"
+			hint="Edit Post's Download (2026-11-18): one post or page as a Galaxie Blog package (a zip): its text, comments, categories, tags and pictures. Import and Export brings it in on any Galaxie blog.">
+		<cfargument name="csrfToken" default="" required="true">
+		<cfargument name="postId" type="string" default="" required="false">
+		<cfset var made = "">
+		<cfif (not isdefined("arguments.csrfToken")) or (not verifyCsrfToken(arguments.csrfToken))>
+			<cfheader statuscode="403">
+			<cfreturn "Invalid token">
+		</cfif>
+		<cfset secureFunction('EditPost,ReleasePost')>
+		<cfif not application.Udf.isLoggedIn() or not val(arguments.postId)>
+			<cfheader statuscode="403">
+			<cfreturn "Not signed in">
+		</cfif>
+		<cfsetting requesttimeout="300">
+		<cfset made = createObject("component", "BlogPackage").init().exportPackage(val(arguments.postId))>
+		<cfheader name="Content-Disposition" value='attachment; filename="#made.fileName#"'>
+		<cfcontent type="application/zip" file="#made.path#" deletefile="true">
+	</cffunction>
+
+	<cffunction name="autosavePost" access="remote" returnformat="json" output="false"
+			hint="Edit Post's autosave (2026-11-18, owner): keeps a crash copy of the title, description and editor content. Never a revision and never the live post (PostAutosave.cfc). Returns { success }.">
+		<cfargument name="csrfToken" type="string" default="" required="true">
+		<cfargument name="postId" type="string" default="" required="false">
+		<cfargument name="title" type="string" default="" required="false">
+		<cfargument name="description" type="string" default="" required="false">
+		<cfargument name="body" type="string" default="" required="false" hint="Packed in the browser (bypassScriptProtection).">
+		<cfargument name="clientStamp" type="string" default="0" required="false">
+		<cfset var response = { "success": false }>
+		<cfif (not isdefined("arguments.csrfToken")) or (not verifyCsrfToken(arguments.csrfToken))>
+			<cfset response = "Invalid token">
+			<cfif application.serverProduct eq 'Lucee'><cfreturn response><cfelse><cfreturn serializeJSON(response)></cfif>
+		</cfif>
+		<cfset secureFunction('EditPost,ReleasePost')>
+		<cfif application.Udf.isLoggedIn() and val(arguments.postId)>
+			<cfset application.blog.getPostAutosave().save(
+				postId = val(arguments.postId),
+				userId = val(application.blog.getUserIdByUserName(session.userName)),
+				title = application.Udf.unpackFromBrowser(arguments.title),
+				description = application.Udf.unpackFromBrowser(arguments.description),
+				body = application.Udf.unpackFromBrowser(arguments.body),
+				clientStamp = isNumeric(arguments.clientStamp) ? arguments.clientStamp : 0)>
+			<cfset response[ "success" ] = true>
+		</cfif>
+		<cfif application.serverProduct eq 'Lucee'><cfreturn response><cfelse><cfreturn serializeJSON(response)></cfif>
+	</cffunction>
+
+	<cffunction name="discardPostAutosave" access="remote" returnformat="json" output="false"
+			hint="Edit Post's Discard (2026-11-18): deletes this person's autosave of a post. Returns { success }.">
+		<cfargument name="csrfToken" type="string" default="" required="true">
+		<cfargument name="postId" type="string" default="" required="false">
+		<cfset var response = { "success": false }>
+		<cfif (not isdefined("arguments.csrfToken")) or (not verifyCsrfToken(arguments.csrfToken))>
+			<cfset response = "Invalid token">
+			<cfif application.serverProduct eq 'Lucee'><cfreturn response><cfelse><cfreturn serializeJSON(response)></cfif>
+		</cfif>
+		<cfset secureFunction('EditPost,ReleasePost')>
+		<cfif application.Udf.isLoggedIn() and val(arguments.postId)>
+			<cfset application.blog.getPostAutosave().discard(val(arguments.postId), val(application.blog.getUserIdByUserName(session.userName)))>
+			<cfset response[ "success" ] = true>
+		</cfif>
+		<cfif application.serverProduct eq 'Lucee'><cfreturn response><cfelse><cfreturn serializeJSON(response)></cfif>
+	</cffunction>
+
 	<cffunction name="sendHelloNow" access="remote" returnformat="json" output="false"
 			hint="Blog Options' Say hello (2026-11-04, owner): the Site Wizard's two opt-ins for a blog that is already running - a blog that was updated never saw the wizard's last screen. Sends the note with Setup.cfc sendHello. Returns { success, message, sentOn }.">
 		<cfargument name="csrfToken" type="string" default="" required="true">
@@ -12279,7 +13115,9 @@
 		<cfset secureFunction('EditServerSetting')>
 		<cfif application.Udf.isLoggedIn()>
 			<cfif not hello and not cfblogs>
-				<cfset response[ "message" ] = "Tick Say hello, Add my blog to cfblogs.org, or both, then press Send.">
+				<cfset response[ "message" ] = "Check Say hello, Add my blog to cfblogs.org, or both, then press Send.">
+			<cfelseif not application.blog.isProductionSite()>
+				<cfset response[ "message" ] = "This is set up as a development site, so nothing was sent. Check Is Production in Blog Settings first, when this is the blog people will read.">
 			<cfelseif cfblogs and not isValid("email", application.BlogDbObj.getBlogEmail() ?: "")>
 				<cfset response[ "message" ] = "To be added to cfblogs.org, enter the Blog Email Address in Blog Settings first: it is how you will hear back.">
 			<cfelseif application.blog.getSetup().sendHello(addToCfblogs = cfblogs)>
@@ -12398,6 +13236,204 @@
 					"lastSeen": isDate(member.lastSeen) ? dateTimeFormat(member.lastSeen, "yyyy-mm-dd HH:nn") : ""
 				})>
 			</cfloop>
+		</cfif>
+		<cfif application.serverProduct eq 'Lucee'><cfreturn response><cfelse><cfreturn serializeJSON(response)></cfif>
+	</cffunction>
+
+	<!--- Member Groups (window 132, 2026-11-19, members-only step 3): admin actions. EditUser, as for blocking a member. --->
+	<cffunction name="memberGroupsAdminCheck" access="private" returntype="boolean" output="false">
+		<cfargument name="csrfToken" type="string" required="true">
+		<cfif not verifyCsrfToken(arguments.csrfToken)><cfreturn false></cfif>
+		<cfset secureFunction('EditUser')>
+		<cfreturn application.Udf.isLoggedIn() and structKeyExists(application, "memberGroups")>
+	</cffunction>
+
+	<cffunction name="flushGroupPosts" access="private" returntype="void" output="false" hint="The cached pages of the posts limited to a group: their members card names it.">
+		<cfargument name="posts" type="array" required="true">
+		<cfset var thisPost = "">
+		<cfloop array="#arguments.posts#" index="thisPost">
+			<cftry><cfset application.blog.flushGalaxieCache(type = "post", postId = thisPost.postId)><cfcatch type="any"></cfcatch></cftry>
+		</cfloop>
+	</cffunction>
+
+	<cffunction name="saveMemberGroup" access="remote" returnformat="json" output="false" hint="Adds a member group (groupId 0) or renames one.">
+		<cfargument name="csrfToken" type="string" required="false" default="">
+		<cfargument name="groupId" required="false" default="0">
+		<cfargument name="name" type="string" required="false" default="">
+		<cfargument name="description" type="string" required="false" default="">
+		<cfset var response = { "success": false, "message": "" }>
+		<cfif memberGroupsAdminCheck(arguments.csrfToken) and isNumeric(arguments.groupId)>
+			<cfset local.saved = application.memberGroups.saveGroup(val(arguments.groupId), arguments.name, arguments.description)>
+			<cfset response = { "success": local.saved.success, "message": local.saved.message, "groupId": local.saved.groupId }>
+			<cfif local.saved.success and val(arguments.groupId) gt 0>
+				<cfset flushGroupPosts(application.memberGroups.getPostsForGroup(val(arguments.groupId)))>
+			</cfif>
+		</cfif>
+		<cfif application.serverProduct eq 'Lucee'><cfreturn response><cfelse><cfreturn serializeJSON(response)></cfif>
+	</cffunction>
+
+	<cffunction name="deleteMemberGroup" access="remote" returnformat="json" output="false" hint="Deletes a member group and who was in it.">
+		<cfargument name="csrfToken" type="string" required="false" default="">
+		<cfargument name="groupId" required="false" default="0">
+		<cfset var response = { "success": false, "message": "" }>
+		<cfif memberGroupsAdminCheck(arguments.csrfToken) and isNumeric(arguments.groupId)>
+			<cfset local.deleted = application.memberGroups.deleteGroup(val(arguments.groupId))>
+			<cfset flushGroupPosts(local.deleted.posts)>
+			<cfset response.success = true>
+		</cfif>
+		<cfif application.serverProduct eq 'Lucee'><cfreturn response><cfelse><cfreturn serializeJSON(response)></cfif>
+	</cffunction>
+
+	<cffunction name="addMemberToGroup" access="remote" returnformat="json" output="false" hint="Puts members (memberId: one or a list) in a group by hand, with an optional end date. With an email and no memberId, someone who isn't a member yet becomes one first.">
+		<cfargument name="csrfToken" type="string" required="false" default="">
+		<cfargument name="groupId" required="false" default="0">
+		<cfargument name="memberId" required="false" default="0">
+		<cfargument name="until" type="string" required="false" default="">
+		<cfargument name="email" type="string" required="false" default="">
+		<cfargument name="name" type="string" required="false" default="">
+		<cfset var response = { "success": false, "message": "" }>
+		<cfif memberGroupsAdminCheck(arguments.csrfToken) and isNumeric(arguments.groupId) and not reFind("[^0-9,]", arguments.memberId)>
+			<cfif not val(listFirst(arguments.memberId)) and len(trim(arguments.email))>
+				<cfset local.newMember = application.members.addMember(arguments.email, arguments.name)>
+				<cfif not local.newMember.success>
+					<cfset response.message = local.newMember.message>
+					<cfif application.serverProduct eq 'Lucee'><cfreturn response><cfelse><cfreturn serializeJSON(response)></cfif>
+				</cfif>
+				<cfset arguments.memberId = local.newMember.memberId>
+			</cfif>
+			<cfset local.until = reFind("^\d{4}-\d{2}-\d{2}$", arguments.until) ? parseDateTime(arguments.until & " 23:59:59") : "">
+			<!--- Someone in the list who isn't a member any more is skipped; the others are still added. --->
+			<cfloop list="#arguments.memberId#" index="local.thisMemberId">
+				<cfset local.added = application.memberGroups.addMember(groupId = val(arguments.groupId), memberId = val(local.thisMemberId), source = "hand",
+					sourceDetail = "by " & (session.userName ?: "an admin"), until = local.until)>
+				<cfif local.added.success or not response["success"]>
+					<cfset response = { "success": local.added.success, "message": local.added.message }>
+				</cfif>
+			</cfloop>
+		</cfif>
+		<cfif application.serverProduct eq 'Lucee'><cfreturn response><cfelse><cfreturn serializeJSON(response)></cfif>
+	</cffunction>
+
+	<cffunction name="saveGroupRule" access="remote" returnformat="json" output="false" hint="Adds a rule to a member group (step 4), then checks every member against the rules.">
+		<cfargument name="csrfToken" type="string" required="false" default="">
+		<cfargument name="groupId" required="false" default="0">
+		<cfargument name="conditions" type="string" required="false" default="[]" hint="JSON: [{ detail, operator, value }].">
+		<cfset var response = { "success": false, "message": "" }>
+		<cfif memberGroupsAdminCheck(arguments.csrfToken) and isNumeric(arguments.groupId)>
+			<cfset local.saved = application.memberGroups.saveRule(val(arguments.groupId), isJSON(arguments.conditions) ? deserializeJSON(arguments.conditions) : [])>
+			<cfset response = { "success": local.saved.success, "message": local.saved.message }>
+		</cfif>
+		<cfif application.serverProduct eq 'Lucee'><cfreturn response><cfelse><cfreturn serializeJSON(response)></cfif>
+	</cffunction>
+
+	<cffunction name="deleteGroupRule" access="remote" returnformat="json" output="false" hint="Deletes a group rule (step 4); people it alone put in the group come out.">
+		<cfargument name="csrfToken" type="string" required="false" default="">
+		<cfargument name="ruleId" required="false" default="0">
+		<cfset var response = { "success": false, "message": "" }>
+		<cfif memberGroupsAdminCheck(arguments.csrfToken) and isNumeric(arguments.ruleId)>
+			<cfset response.success = application.memberGroups.deleteRule(val(arguments.ruleId))>
+		</cfif>
+		<cfif application.serverProduct eq 'Lucee'><cfreturn response><cfelse><cfreturn serializeJSON(response)></cfif>
+	</cffunction>
+
+	<cffunction name="removeGroupMembership" access="remote" returnformat="json" output="false" hint="Takes out one way a member is in a group.">
+		<cfargument name="csrfToken" type="string" required="false" default="">
+		<cfargument name="rowId" required="false" default="0">
+		<cfset var response = { "success": false, "message": "" }>
+		<cfif memberGroupsAdminCheck(arguments.csrfToken) and isNumeric(arguments.rowId)>
+			<cfset response.success = application.memberGroups.removeMembership(val(arguments.rowId))>
+		</cfif>
+		<cfif application.serverProduct eq 'Lucee'><cfreturn response><cfelse><cfreturn serializeJSON(response)></cfif>
+	</cffunction>
+
+	<!--- Passkeys for members (2026-11-19, owner, members-only step 9): Passkeys.cfc does the checks. --->
+	<cffunction name="memberPasskeyOptions" access="remote" returnformat="json" output="false" hint="What the browser needs to add a passkey (register: signed in) or to sign in with one (signin).">
+		<cfargument name="purpose" type="string" required="false" default="signin">
+		<cfargument name="csrf" type="string" required="false" default="">
+		<cfset var response = { "success": false, "message": "" }>
+		<cfset var member = {}>
+		<cftry>
+			<cfif cgi.request_method eq "POST" and structKeyExists(application, "members") and application.members.isEnabled()>
+				<cfif arguments.purpose eq "register">
+					<cfset member = application.members.getCurrentMember()>
+					<cfif not structIsEmpty(member) and application.members.checkCsrfToken(arguments.csrf)>
+						<cfset response = { "success": true, "options": application.members.passkeys().registrationOptions("member", member.memberId, member.email, len(member.name) ? member.name : member.email) }>
+					</cfif>
+				<cfelse>
+					<cfset response = { "success": true, "options": application.members.passkeys().signInOptions("member") }>
+				</cfif>
+			</cfif>
+			<cfcatch type="any"><cfset response = { "success": false, "message": cfcatch.message }></cfcatch>
+		</cftry>
+		<cfheader name="Cache-Control" value="no-store">
+		<cfif application.serverProduct eq 'Lucee'><cfreturn response><cfelse><cfreturn serializeJSON(response)></cfif>
+	</cffunction>
+
+	<cffunction name="memberPasskeyRegister" access="remote" returnformat="json" output="false" hint="Keeps a passkey the signed-in member just made.">
+		<cfargument name="csrf" type="string" required="false" default="">
+		<cfargument name="credential" type="string" required="false" default="{}" hint="JSON: id, clientDataJSON, authenticatorData, publicKey, publicKeyAlgorithm (base64url).">
+		<cfset var response = { "success": false, "message": "Please sign in again." }>
+		<cfset var member = {}>
+		<cfif cgi.request_method eq "POST" and structKeyExists(application, "members") and application.members.checkCsrfToken(arguments.csrf)>
+			<cfset member = application.members.getCurrentMember()>
+			<cfif not structIsEmpty(member) and isJSON(arguments.credential) and isStruct(deserializeJSON(arguments.credential))>
+				<cfset local.registered = application.members.passkeys().register("member", member.memberId, deserializeJSON(arguments.credential), application.members.passkeys().nameFromUserAgent(cgi.http_user_agent))>
+				<!--- Quoted keys, so the browser gets success and message in lower case. --->
+				<cfset response = { "success": local.registered.success, "message": local.registered.message }>
+			</cfif>
+		</cfif>
+		<cfif application.serverProduct eq 'Lucee'><cfreturn response><cfelse><cfreturn serializeJSON(response)></cfif>
+	</cffunction>
+
+	<cffunction name="memberPasskeySignIn" access="remote" returnformat="json" output="false" hint="Signs a member in with a passkey.">
+		<cfargument name="credential" type="string" required="false" default="{}" hint="JSON: id, clientDataJSON, authenticatorData, signature (base64url).">
+		<cfargument name="remember" required="false" default="false">
+		<cfset var response = { "success": false, "message": "That passkey couldn't sign you in." }>
+		<cfif cgi.request_method eq "POST" and structKeyExists(application, "members") and isJSON(arguments.credential) and isStruct(deserializeJSON(arguments.credential))>
+			<cfset local.signedIn = application.members.signInWithPasskey(deserializeJSON(arguments.credential), isBoolean(arguments.remember) and arguments.remember, cgi.http_user_agent)>
+			<cfset response = { "success": local.signedIn.success, "message": local.signedIn.message }>
+		</cfif>
+		<cfif application.serverProduct eq 'Lucee'><cfreturn response><cfelse><cfreturn serializeJSON(response)></cfif>
+	</cffunction>
+
+	<cffunction name="memberPasskeyRemove" access="remote" returnformat="json" output="false" hint="Removes one of the signed-in member's passkeys.">
+		<cfargument name="csrf" type="string" required="false" default="">
+		<cfargument name="passkeyId" required="false" default="0">
+		<cfset var response = { "success": false }>
+		<cfset var member = {}>
+		<cfif cgi.request_method eq "POST" and structKeyExists(application, "members") and application.members.checkCsrfToken(arguments.csrf) and isNumeric(arguments.passkeyId)>
+			<cfset member = application.members.getCurrentMember()>
+			<cfif not structIsEmpty(member)>
+				<cfset response.success = application.members.passkeys().remove("member", member.memberId, val(arguments.passkeyId))>
+			</cfif>
+		</cfif>
+		<cfif application.serverProduct eq 'Lucee'><cfreturn response><cfelse><cfreturn serializeJSON(response)></cfif>
+	</cffunction>
+
+	<cffunction name="requestPostAccess" access="remote" returnformat="json" output="false"
+			hint="Ask for access (2026-11-19, members-only step 3): a signed-in member who can't read a group's post tells the admins (Notification Log, kind accessRequest). Once per post per visit.">
+		<cfargument name="postId" required="false" default="0">
+		<cfargument name="csrf" type="string" required="false" default="">
+		<cfset var response = { "success": false, "message": "" }>
+		<cfset var member = {}>
+		<cfset var post = []>
+		<cfif cgi.request_method eq "POST" and isNumeric(arguments.postId) and structKeyExists(application, "members") and application.members.checkCsrfToken(arguments.csrf)>
+			<cfset member = application.members.getCurrentMember()>
+			<cfif structIsEmpty(member)>
+				<cfset response.message = "Please sign in first.">
+			<cfelse>
+				<cfset post = application.blog.getPostByPostId(val(arguments.postId), false, false)>
+				<cfif arrayLen(post) and len(trim(post[1]["ReadAccess"] ?: "")) and not application.members.canReadPost(post[1]["ReadAccess"])>
+					<cfparam name="session.galaxieAccessRequests" default="#{}#">
+					<cfif not structKeyExists(session.galaxieAccessRequests, val(arguments.postId))>
+						<cfset session.galaxieAccessRequests[val(arguments.postId)] = now()>
+						<cfset application.blog.adminActivity({ "kind": "accessRequest", "postTitle": post[1]["Title"], "name": member.name ?: "", "email": member.email ?: "" })>
+					</cfif>
+					<cfset response.success = true>
+				<cfelse>
+					<cfset response.message = "There's nothing to ask for here.">
+				</cfif>
+			</cfif>
 		</cfif>
 		<cfif application.serverProduct eq 'Lucee'><cfreturn response><cfelse><cfreturn serializeJSON(response)></cfif>
 	</cffunction>
@@ -12609,6 +13645,9 @@
 		<cfargument name="rsvpClosesTime" type="string" required="false" default="">
 		<cfargument name="price" type="string" required="false" default="" hint="Per person; empty or 0 = free.">
 		<cfargument name="refundHours" type="string" required="false" default="24">
+		<!--- The member group signing up gives (2026-11-19, members-only step 7). --->
+		<cfargument name="memberGroupId" required="false" default="0">
+		<cfargument name="memberGroupUntil" type="string" required="false" default="always">
 		<cfset var result = {}>
 		<cfset var response = { "success": false, "errors": [] }>
 		<cfif (not isdefined("arguments.csrfToken")) or (not verifyCsrfToken(arguments.csrfToken))>
@@ -12633,6 +13672,15 @@
 			</cfif>
 			<!--- The post shows the event, so its cached page has to be made again. --->
 			<cfif result.success>
+				<!--- Its member group (step 7): everyone signed up gets the new one, and loses the old, when it changes. --->
+				<cfif structKeyExists(application, "memberGroups")>
+					<cfset local.groupBefore = application.events.getSetting(val(arguments.postId), "memberGroupAccess")>
+					<cfset local.groupNow = application.memberGroups.groupAccessValue(arguments.memberGroupId, arguments.memberGroupUntil)>
+					<cfif local.groupNow neq local.groupBefore>
+						<cfset application.events.setSetting(val(arguments.postId), "memberGroupAccess", local.groupNow)>
+						<cfset application.events.syncEventMemberGroups(val(application.events.getEvent(val(arguments.postId)).eventId ?: 0))>
+					</cfif>
+				</cfif>
 				<cfset application.blog.flushGalaxieCache(type = "post", postId = val(arguments.postId))>
 				<!--- And the Upcoming Events pod and the Events page. --->
 				<cfset application.events.flushListings()>
@@ -12856,7 +13904,7 @@
 	</cffunction>
 
 	<cffunction name="getEventSignupForm" access="remote" returnformat="json" output="false"
-			hint="The blog's own event sign-up form, made the first time it's asked for (Events.cfc getSignupFormId), for the event window's Set up forms button (2026-10-16). Returns { success, webFormId, title }.">
+			hint="The blog's own event sign-up form, made the first time it's asked for (Events.cfc getSignupFormId), for the event window's Use the sign-up form button (2026-10-16). Returns { success, webFormId, title }.">
 		<cfargument name="csrfToken" type="string" default="" required="true">
 		<cfset var response = { "success": false, "webFormId": 0, "title": "" }>
 		<cfset var signupForm = {}>
@@ -13238,7 +14286,7 @@
 		<cfset secureFunction('EditUser')>
 		<cfif application.Udf.isLoggedIn() and isValid("integer", arguments.memberId) and val(arguments.memberId) gt 0>
 			<cfset application.members.removePicture(val(arguments.memberId))>
-			<cflog file="galaxieMembers" type="information" text="Member #val(arguments.memberId)#'s picture was removed by #getAuthUser()#.">
+			<cflog file="galaxieMembers" type="information" text="Member #val(arguments.memberId)#'s picture was removed by #session.userName ?: "?"#.">
 			<cfset response[ "success" ] = true>
 		</cfif>
 		<cfif application.serverProduct eq 'Lucee'><cfreturn response><cfelse><cfreturn serializeJSON(response)></cfif>
@@ -13647,6 +14695,12 @@
 				</cflock>
 				<cfif response.success and arguments.status eq "confirmed" and b.status eq "pending">
 					<cfset application.bookings.sendBookingEmails(b.bookingId, "approved")>
+					<!--- Member notifications (2026-11-16): the person who booked, if they are a member. --->
+					<cfif structKeyExists(application, "members")>
+						<cfset local.when = b.startLocal>
+						<cfif isDate(local.when)><cfset local.when = dateFormat(local.when, "mmm d") & ", " & timeFormat(local.when, "h:mm tt")></cfif>
+						<cfset application.members.tellMember(b.email, { "kind": "bookingApproved", "what": isStruct(b.bookingType) ? (b.bookingType.name ?: "") : toString(b.bookingType), "when": local.when })>
+					</cfif>
 				<cfelseif response.success and arguments.status eq "cancelled" and listFind("confirmed,pending", b.status)>
 					<cfif arguments.refund eq "true">
 						<cfset local.refund = application.payments.refundBooking(b.bookingId)>
@@ -13808,7 +14862,10 @@
 
 		<cfif application.Udf.isLoggedIn() and isNumeric(arguments.bookingTypeId)>
 			<cftry>
-				<cfset response[ "success" ] = application.bookings.deleteBookingType(val(arguments.bookingTypeId))>
+				<!--- "deleted", or "off" when people booked it (switched off instead, so their bookings keep it; 2026-11-20). --->
+				<cfset local.deleteResult = application.bookings.deleteBookingType(val(arguments.bookingTypeId))>
+				<cfset response[ "success" ] = len(local.deleteResult) gt 0>
+				<cfset response[ "switchedOff" ] = local.deleteResult eq "off">
 				<cfif not response.success>
 					<cfset response[ "errorMessage" ] = "That booking type no longer exists.">
 				</cfif>
@@ -14587,7 +15644,7 @@
 		<cfargument name="social" type="string" default="" required="false">
 		<cfargument name="hasName" type="string" default="true" required="false">
 		<cfargument name="themeName" type="string" default="false" required="false" hint="The logo leaves the site name to the theme (2026-10-26; Setup.cfc saveLogo).">
-		<cfargument name="sayHello" type="string" default="false" required="false" hint="finish: tell Galaxie Blog's author this blog is running (2026-10-31; Setup.cfc sendHello). Only when the owner ticks it.">
+		<cfargument name="sayHello" type="string" default="false" required="false" hint="finish: tell Galaxie Blog's author this blog is running (2026-10-31; Setup.cfc sendHello). Only when the owner checks it.">
 		<cfargument name="addToCfblogs" type="string" default="false" required="false" hint="finish: also ask to be added to cfblogs.org (sends the feed and the owner's email).">
 		<cfargument name="firstName" type="string" default="" required="false">
 		<cfargument name="lastName" type="string" default="" required="false">
@@ -14643,7 +15700,7 @@
 					</cfcase>
 					<cfcase value="finish">
 						<cfset setup.finish()>
-						<!--- Say hello / cfblogs (2026-10-31): only when ticked, and never a reason for Done to fail. --->
+						<!--- Say hello / cfblogs (2026-10-31): only when checked, and never a reason for Done to fail. --->
 						<cfif (isBoolean(arguments.sayHello) and arguments.sayHello) or (isBoolean(arguments.addToCfblogs) and arguments.addToCfblogs)>
 							<cftry><cfset setup.sendHello(addToCfblogs = isBoolean(arguments.addToCfblogs) and arguments.addToCfblogs)><cfcatch type="any"></cfcatch></cftry>
 						</cfif>
@@ -14670,11 +15727,12 @@
 		<cfargument name="field" type="string" default="" required="false" hint="picture: the theme picture's name, such as BlogBackgroundImage.">
 		<cfargument name="kind" type="string" default="" required="false" hint="brand: logo, logoMobile, social or footer.">
 		<cfargument name="dataUrl" type="string" default="" required="false" hint="picture and brand: the picture as a data URL. Empty clears a brand picture.">
-		<cfargument name="name" type="string" default="" required="false" hint="shown: the content template's name.">
+		<cfargument name="name" type="string" default="" required="false" hint="shown: the content template's name. rename: the theme's new name.">
 		<cfargument name="shown" type="string" default="true" required="false">
 		<cfargument name="head" type="string" default="" required="false">
 		<cfargument name="tail" type="string" default="" required="false">
 		<cfargument name="favicon" type="string" default="" required="false">
+		<cfargument name="path" type="string" default="" required="false" hint="brand: the path of a picture already in the images folder, instead of dataUrl (2026-12-07).">
 
 		<cfset var response = { "success": false, "errorMessage": "" }>
 		<cfset var editor = "">
@@ -14698,9 +15756,12 @@
 					<cfcase value="look"><cfset editor.saveLook(val(arguments.themeId), lookStruct)></cfcase>
 					<cfcase value="draft"><cfset editor.saveDraft(val(arguments.themeId), lookStruct)></cfcase>
 					<cfcase value="picture"><cfset response[ "path" ] = editor.saveThemePicture(arguments.field, arguments.dataUrl)></cfcase>
-					<cfcase value="brand"><cfset response[ "url" ] = editor.saveBrandPicture(arguments.kind, arguments.dataUrl)></cfcase>
+					<cfcase value="brand"><cfset response[ "url" ] = editor.saveBrandPicture(arguments.kind, arguments.dataUrl, arguments.path)></cfcase>
 					<cfcase value="shown"><cfset editor.setContentShown(arguments.name, isBoolean(arguments.shown) and arguments.shown)></cfcase>
-					<cfcase value="code"><cfset editor.saveCustomCode(arguments.head, arguments.tail, arguments.favicon)></cfcase>
+					<cfcase value="code"><cfset editor.saveCustomCode(arguments.head, arguments.tail, arguments.favicon, val(arguments.themeId))></cfcase>
+					<!--- 2026-12-07: a theme's name, and whether visitors are offered it. --->
+					<cfcase value="rename"><cfset editor.renameTheme(val(arguments.themeId), arguments.name)></cfcase>
+					<cfcase value="offer"><cfset editor.setThemeOffered(val(arguments.themeId), isBoolean(arguments.shown) and arguments.shown)></cfcase>
 					<cfdefaultcase><cfthrow type="GalaxieBlog.ThemeEditor" message="Unknown action."></cfdefaultcase>
 				</cfswitch>
 				<cfset response[ "success" ] = true>
@@ -14994,7 +16055,9 @@
 		<cfargument name="alias" type="string" required="false" default="">
 		<cfargument name="eventPostId" required="false" default="0">
 
-		<cfset var response = { "success": false, "html": "", "token": "", "captcha": false, "message": "", "closed": false, "placesText": "", "priceText": "" }>
+		<cfset var response = { "success": false, "html": "", "token": "", "captcha": false, "message": "", "closed": false, "placesText": "", "priceText": "", "signIn": false, "signedInAs": "", "prefill": {}, "lockedFields": [] }>
+		<cfset var formMember = {}>
+		<cfset var memberValues = {}>
 		<cfset var rsvpEvent = {}>
 		<cfset var rsvpState = {}>
 		<cfset var extraHtml = "">
@@ -15014,12 +16077,25 @@
 				<cfset response[ "priceText" ] = rsvpState.priceText>
 			</cfif>
 		</cfif>
-		<cfif structIsEmpty(webForm) or not webForm.active>
+		<!--- A form that needs a sign-in (2026-11-19): who is signed in. With member accounts off nobody can be, so it isn't shown. --->
+		<cfif not structIsEmpty(webForm) and webForm.sendAccess eq "members" and structKeyExists(application, "members") and application.members.isEnabled()>
+			<cfset formMember = application.members.getCurrentMember()>
+		</cfif>
+		<cfif structIsEmpty(webForm) or not webForm.active or (webForm.sendAccess eq "members" and not (structKeyExists(application, "members") and application.members.isEnabled()))>
 			<cfset response[ "message" ] = "This form is not available.">
 		<cfelseif not structIsEmpty(rsvpState) and not rsvpState.open>
 			<cfset response[ "success" ] = true>
 			<cfset response[ "closed" ] = true>
 			<cfset response[ "message" ] = rsvpState.message>
+		<cfelseif webForm.sendAccess eq "members" and structIsEmpty(formMember)>
+			<cfset response[ "success" ] = true>
+			<cfset response[ "signIn" ] = true>
+			<cfset response[ "message" ] = "Please sign in first. No password needed: use your email address or an account you already have, like Google or Microsoft.">
+		<cfelseif webForm.sendAccess eq "members" and webForm.publicList and isDate(application.webForms.getMemberSentDate(webForm, formMember.email))>
+			<!--- One each: they already sent it. --->
+			<cfset response[ "success" ] = true>
+			<cfset response[ "closed" ] = true>
+			<cfset response[ "message" ] = "You've already sent this with " & formMember.email & ". " & webForm.confirmationMessage>
 		<cfelse>
 			<cfif not structIsEmpty(rsvpState)>
 				<cfset extraHtml = application.events.renderRsvpExtrasHtml(rsvpEvent, rsvpState, "webForm" & webForm.webFormId & "_")>
@@ -15045,6 +16121,12 @@
 			<cfset response[ "html" ] = application.webForms.renderFormHtml(webForm, showCaptcha, application.webForms.getChoiceCounts(webForm), extraHtml)>
 			<cfset response[ "token" ] = token>
 			<cfset response[ "captcha" ] = showCaptcha>
+			<cfif not structIsEmpty(formMember)>
+				<cfset memberValues = application.webForms.getMemberValues(webForm, formMember)>
+				<cfset response[ "signedInAs" ] = formMember.email>
+				<cfset response[ "prefill" ] = memberValues.prefill>
+				<cfset response[ "lockedFields" ] = memberValues.locked>
+			</cfif>
 		</cfif>
 
 		<cfif application.serverProduct eq 'Lucee'><cfreturn response><cfelse><cfreturn serializeJSON(response)></cfif>
@@ -15096,10 +16178,23 @@
 		<cfset var checked = "">
 		<cfset var submissionId = 0>
 		<cfset var key = "">
+		<cfset var formMember = {}>
+		<cfset var memberDuplicate = "">
 
 		<cfif structIsEmpty(webForm) or not webForm.active>
 			<cfset response[ "message" ] = "This form is not available any more.">
 			<cfif application.serverProduct eq 'Lucee'><cfreturn response><cfelse><cfreturn serializeJSON(response)></cfif>
+		</cfif>
+		<!--- A form that needs a sign-in (2026-11-19): checked here too, as hiding the form stops no one. --->
+		<cfif webForm.sendAccess eq "members">
+			<cfif structKeyExists(application, "members") and application.members.isEnabled()>
+				<cfset formMember = application.members.getCurrentMember()>
+			</cfif>
+			<cfif structIsEmpty(formMember)>
+				<cfset response[ "message" ] = "Please sign in first, then send the form again.">
+				<cfset response[ "signIn" ] = true>
+				<cfif application.serverProduct eq 'Lucee'><cfreturn response><cfelse><cfreturn serializeJSON(response)></cfif>
+			</cfif>
 		</cfif>
 		<!--- An RSVP: the event has to use this form. --->
 		<cfif isValid("integer", arguments.eventPostId) and arguments.eventPostId gt 0>
@@ -15169,7 +16264,18 @@
 		<!--- Checked and stored inside one lock per form, so the choice limits (WebForms.cfc) are counted and taken together: two
 		people can't both get the last spot. Forms without limits don't read the submissions, so the lock costs them nothing. --->
 		<cflock name="galaxieWebForm_#webForm.webFormId#" type="exclusive" timeout="20">
+			<!--- Signed in: their account's email address, whatever was typed. --->
+			<cfif not structIsEmpty(formMember)>
+				<cfloop array="#application.webForms.getMemberValues(webForm, formMember).locked#" index="key">
+					<cfset sent[key] = formMember.email>
+				</cfloop>
+			</cfif>
 			<cfset checked = application.webForms.validateSubmission(webForm, sent, application.webForms.getChoiceCounts(webForm))>
+			<!--- And with a public list, once each (inside the lock, so two tabs can't both get in). --->
+			<cfif checked.valid and not structIsEmpty(formMember) and webForm.publicList and isDate(application.webForms.getMemberSentDate(webForm, formMember.email))>
+				<cfset checked.valid = false>
+				<cfset memberDuplicate = "You've already sent this with " & formMember.email & ".">
+			</cfif>
 			<!--- An RSVP: the person's email is needed (confirmation, cancel link, duplicates), then open, party size, how they'll attend and the places left are checked here, inside the lock, right before saving. --->
 			<cfif not structIsEmpty(rsvpEvent)>
 				<cfloop array="#webForm.fields#" index="key">
@@ -15196,7 +16302,7 @@
 		</cflock>
 		<cfif not checked.valid>
 			<cfset response[ "errors" ] = checked.errors>
-			<cfset response[ "message" ] = structIsEmpty(checked.errors) and not structIsEmpty(rsvpChecked) and len(rsvpChecked.message) ? rsvpChecked.message : "Please check the highlighted fields.">
+			<cfset response[ "message" ] = len(memberDuplicate) ? memberDuplicate : (structIsEmpty(checked.errors) and not structIsEmpty(rsvpChecked) and len(rsvpChecked.message) ? rsvpChecked.message : "Please check the highlighted fields.")>
 			<cfif not structIsEmpty(rsvpEvent)><cfset response[ "placesText" ] = application.events.placesText(application.events.getRsvpState(rsvpEvent))></cfif>
 			<cfif application.serverProduct eq 'Lucee'><cfreturn response><cfelse><cfreturn serializeJSON(response)></cfif>
 		</cfif>
@@ -15917,6 +17023,125 @@
 			<cfset application.shop.removePage(val(arguments.postId))>
 			<cfset application.blog.flushGalaxieCache(type = "post", postId = val(arguments.postId))>
 			<cfset response[ "success" ] = true>
+		</cfif>
+		<cfif application.serverProduct eq 'Lucee'><cfreturn response><cfelse><cfreturn serializeJSON(response)></cfif>
+	</cffunction>
+
+	<!---//*****************************************************************************************************
+		Sign-in Options window (127, 2026-11-13, Sign-in options step 2): Windows sign-in settings, groups and roles, and a test.
+		Administrators only: these settings decide who can become an administrator.
+	//******************************************************************************************************--->
+
+	<cffunction name="getWindowsSignIn" access="private" returntype="any" output="false" hint="WindowsSignIn.cfc, made with application.signIn.">
+		<cfif not structKeyExists(application, "signIn")>
+			<cfset application.signIn = createObject("component", "SignIn").init()>
+		</cfif>
+		<cfreturn createObject("component", "WindowsSignIn").init(application.signIn)>
+	</cffunction>
+
+	<cffunction name="isSignInAdministrator" access="private" returntype="boolean" output="false" hint="Signed in, with the Administrator role.">
+		<cfreturn application.Udf.isLoggedIn() and listFindNoCase(session.roles ?: "", "Administrator") gt 0>
+	</cffunction>
+
+	<cffunction name="getSignInOptions" access="remote" returnformat="json" output="false" hint="The Sign-in Options window's settings, without the directory password.">
+		<cfargument name="csrfToken" type="string" default="" required="true">
+		<cfset var response = { "success": false, "message": "" }>
+		<cfif not verifyCsrfToken(arguments.csrfToken)>
+			<cfset response = "Invalid token">
+		<cfelseif not application.Udf.isLoggedIn()>
+			<!--- Signed out: a 403, so the window opens the sign-in box. --->
+			<cfheader statuscode="403">
+			<cfset response.message = "You've been signed out. Please sign in again.">
+		<cfelseif not isSignInAdministrator()>
+			<!--- Signed in without the Administrator role (eg. with Windows as an Editor): say why, rather than a 403 that
+			only opened the sign-in box and looked like nothing happened (2026-11-14). --->
+			<cfset response.message = "Only an Administrator can change how people sign in. Sign in with an Administrator's user name and password, then try again.">
+		<cfelse>
+			<cftry>
+				<cfset response["data"] = getWindowsSignIn().getSettings()>
+				<!--- Members: sign in with Google and the like (2026-11-15). Secrets are never sent, only whether one is saved. --->
+				<cfset response["data"]["members"] = createObject("component", "MemberSignIn").init().getSettings()>
+				<!--- Two-step sign-in for the admin site (2026-11-16): who has to use it, and how long a device is remembered. --->
+				<cfset response["data"]["twoStep"] = twoStepObj().getSettings()>
+				<!--- The roles a group can map to, for the window's dropdowns. --->
+				<cfset response["data"]["roles"] = []>
+				<cfloop array="#ormExecuteQuery('FROM Role ORDER BY RoleName')#" index="local.role">
+					<cfset arrayAppend(response["data"]["roles"], { "id": local.role.getRoleId(), "name": local.role.getRoleName(), "description": local.role.getDescription() ?: "" })>
+				</cfloop>
+				<cfset response.success = true>
+				<cfcatch type="any">
+					<cfset response.message = "The sign-in settings couldn't be read: " & cfcatch.message>
+				</cfcatch>
+			</cftry>
+		</cfif>
+		<cfif application.serverProduct eq 'Lucee'><cfreturn response><cfelse><cfreturn serializeJSON(response)></cfif>
+	</cffunction>
+
+	<cffunction name="saveSignInOptions" access="remote" returnformat="json" output="false" hint="Saves the Sign-in Options window. settings is JSON: the fields of WindowsSignIn.cfc saveSettings.">
+		<cfargument name="csrfToken" type="string" default="" required="true">
+		<cfargument name="settings" type="string" default="{}" required="true">
+		<cfset var response = { "success": false, "message": "" }>
+		<cfset var s = "">
+		<cfif not verifyCsrfToken(arguments.csrfToken)>
+			<cfset response = "Invalid token">
+		<cfelseif not application.Udf.isLoggedIn()>
+			<!--- Signed out: a 403, so the window opens the sign-in box. --->
+			<cfheader statuscode="403">
+			<cfset response.message = "You've been signed out. Please sign in again.">
+		<cfelseif not isSignInAdministrator()>
+			<!--- Signed in without the Administrator role (eg. with Windows as an Editor): say why, rather than a 403 that
+			only opened the sign-in box and looked like nothing happened (2026-11-14). --->
+			<cfset response.message = "Only an Administrator can change how people sign in. Sign in with an Administrator's user name and password, then try again.">
+		<cfelseif not isJSON(arguments.settings) or not isStruct(deserializeJSON(arguments.settings))>
+			<cfset response.message = "The settings didn't arrive in the right form.">
+		<cfelse>
+			<cftry>
+				<cfset s = deserializeJSON(arguments.settings)>
+				<!--- The members' services are checked first: when one is wrong, nothing is saved and the window says why. --->
+				<cfset local.membersProblem = "">
+				<!--- Two-step sign-in's settings (2026-11-16): checked, and saved only when right. --->
+				<cfif structKeyExists(s, "twoStep") and isStruct(s.twoStep)>
+					<cfset local.membersProblem = twoStepObj().saveSettings(s.twoStep)>
+				</cfif>
+				<cfif not len(local.membersProblem) and structKeyExists(s, "members") and isStruct(s.members)>
+					<cfset local.membersProblem = createObject("component", "MemberSignIn").init().saveSettings(s.members)>
+				</cfif>
+				<cfif len(local.membersProblem)>
+					<cfset response.message = local.membersProblem>
+				<cfelse>
+					<cfset getWindowsSignIn().saveSettings(s)>
+					<cfset response.success = true>
+				</cfif>
+				<cfcatch type="any">
+					<cfset response.message = "The sign-in settings couldn't be saved: " & cfcatch.message>
+				</cfcatch>
+			</cftry>
+		</cfif>
+		<cfif application.serverProduct eq 'Lucee'><cfreturn response><cfelse><cfreturn serializeJSON(response)></cfif>
+	</cffunction>
+
+	<cffunction name="testWindowsSignIn" access="remote" returnformat="json" output="false" hint="Looks up one user name with the saved settings and says what Windows sign-in would do. Signs nobody in.">
+		<cfargument name="csrfToken" type="string" default="" required="true">
+		<cfargument name="userName" type="string" default="" required="true">
+		<cfset var response = { "success": false, "message": "" }>
+		<cfif not verifyCsrfToken(arguments.csrfToken)>
+			<cfset response = "Invalid token">
+		<cfelseif not application.Udf.isLoggedIn()>
+			<!--- Signed out: a 403, so the window opens the sign-in box. --->
+			<cfheader statuscode="403">
+			<cfset response.message = "You've been signed out. Please sign in again.">
+		<cfelseif not isSignInAdministrator()>
+			<!--- Signed in without the Administrator role (eg. with Windows as an Editor): say why, rather than a 403 that
+			only opened the sign-in box and looked like nothing happened (2026-11-14). --->
+			<cfset response.message = "Only an Administrator can change how people sign in. Sign in with an Administrator's user name and password, then try again.">
+		<cfelse>
+			<cftry>
+				<cfset response["data"] = getWindowsSignIn().testLookup(left(trim(arguments.userName), 255))>
+				<cfset response.success = true>
+				<cfcatch type="any">
+					<cfset response.message = "The test couldn't run: " & cfcatch.message>
+				</cfcatch>
+			</cftry>
 		</cfif>
 		<cfif application.serverProduct eq 'Lucee'><cfreturn response><cfelse><cfreturn serializeJSON(response)></cfif>
 	</cffunction>

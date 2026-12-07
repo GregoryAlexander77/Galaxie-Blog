@@ -22,7 +22,7 @@ Make it an ordinary page takes the products off (removeShopPage). --->
 			if ($("input[name=shopPageOffer]:checked").val() === "pick") {
 				offer = $("input.shopPageProduct:checked").map(function() { return this.value; }).get().join(",");
 				if (!offer) {
-					kendo.ui.ExtAlertDialog.show({ title: "Choose the products", message: "Tick the products this page shows, or choose Every product.", icon: "k-ext-warning", width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>" });
+					kendo.ui.ExtAlertDialog.show({ title: "Choose the products", message: "Check the products this page shows, or choose Every product.", icon: "k-ext-warning", width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>" });
 					return;
 				}
 			}
@@ -103,7 +103,7 @@ Make it an ordinary page takes the products off (removeShopPage). --->
 	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
 	<tr>
 		<td class="#blockClass#"></td>
-		<td class="#blockClass#"><button type="button" class="k-button k-primary" id="shopPageSave">Save</button><cfif len(shopPageOffer)> <button type="button" class="k-button" id="shopPageRemove">Make it an ordinary page</button></cfif></td>
+		<td class="#blockClass#"><button type="button" class="k-button k-primary" id="shopPageSave">Save</button><cfif len(shopPageOffer)> <button type="button" class="k-button" id="shopPageRemove" title="Stop selling from this page">Make it an ordinary page</button></cfif></td>
 	</tr>
 </table>
 </cfoutput>

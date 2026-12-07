@@ -59,7 +59,7 @@ Note: the following logic should not be cached as each theme may return a differ
 										<ul>
 											<!--- Note: the first menu option should not have spaces if you want the menu to be aligned with the blog text. --->
 											<cfif menuDivName eq 'fixedNavMenu'><li onclick="javascript:scrollToTop();"><span class="fa fa-arrow-circle-up"></span> Top</li></cfif>
-											<li><a href="<cfoutput>#application.siteUrl#</cfoutput>"><cfoutput>#application.BlogDbObj.getBlogTitle()#</cfoutput></a></li>
+											<!--- The blog's root address, not /index.cfm (2026-12-06): its canonical is the root, and Lighthouse marks /index.cfm down for that. ---><li><a href="<cfoutput>#reReplaceNoCase(application.siteUrl, "/index\.cfm$", "/")#</cfoutput>"><cfoutput>#application.BlogDbObj.getBlogTitle()#</cfoutput></a></li>
 										<cfif arrayLen(menuLinks)>
 											<cfloop array="#menuLinks#" index="menuLink">
 											<li><a href="<cfoutput>#encodeForHtmlAttribute(menuLink.linkUrl)#</cfoutput>"<cfif menuLink.newWindow> target="_blank" rel="noopener"</cfif>><cfoutput>#encodeForHtml(menuLink.label)#</cfoutput></a></li>
@@ -161,7 +161,7 @@ Note: the following logic should not be cached as each theme may return a differ
 									<li>
 										Themes 
 										<ul>
-											<cfloop from="1" to="#arrayLen(themeNames)#" index="i"><cfoutput><li><a href="#application.baseUrl#?theme=#themeNames[i]['ThemeAlias']#">#themeNames[i]['ThemeName']#</a></li></cfoutput></cfloop>
+											<cfloop from="1" to="#arrayLen(themeNames)#" index="i"><cfoutput><li><a href="#application.baseUrl#/?theme=#themeNames[i]['ThemeAlias']#" rel="nofollow">#themeNames[i]['ThemeName']#</a></li></cfoutput></cfloop>
 										</ul>
 									</li>
 									</cfif>

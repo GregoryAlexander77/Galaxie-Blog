@@ -21,6 +21,8 @@
 	<cfproperty name="FileName" ormtype="string" length="255" default="">
 	<cfproperty name="FileDisplayName" ormtype="string" length="255" default="">
 	<cfproperty name="Active" ormtype="boolean" default="true">
+	<!--- A member group buying this gives (2026-11-19, members-only step 8): "4|always" or "4|days:30" (MemberGroups.cfc), or empty. --->
+	<cfproperty name="MemberGroupAccess" ormtype="string" length="50" default="">
 	<cfproperty name="Created" ormtype="timestamp">
 	<cfproperty name="Date" ormtype="timestamp">
 

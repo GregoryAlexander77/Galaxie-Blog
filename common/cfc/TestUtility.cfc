@@ -429,7 +429,7 @@ Image.cfc's generateHeroArt()/generateAnimationDefault(). --->
 			<cfset getter = "get" & fn>
 			<cfset val = "">
 			<cftry>
-				<cfset val = evaluate("ts.#getter#()")>
+				<cfset val = invoke(ts, getter)>
 				<cfcatch type="any">
 					<cfset val = "">
 				</cfcatch>
@@ -470,9 +470,8 @@ Image.cfc's generateHeroArt()/generateAnimationDefault(). --->
 	*************************************************************************************************************
 	reportNonWebpEnclosures
 
-	Lists every Post/Page whose Image-type enclosure isn't already a .webp file - the same "Swap in WebP Version"
-	tool built into enclosureImageEditor.cfm applies to each of these one at a time; this is just the inventory of
-	which ones still need it. Read-only, no dry-run/confirm needed.
+	Lists every Post/Page whose Image-type enclosure isn't already a .webp file. Uploading the picture again makes its
+	WebP copy (common/js/galaxiePictures.js); this is the list of the ones that don't have one. Read-only, no dry-run/confirm needed.
 	*************************************************************************************************************
 --->
 <cffunction name="reportNonWebpEnclosures" access="remote" returntype="void" output="yes"
@@ -712,7 +711,7 @@ Image.cfc's generateHeroArt()/generateAnimationDefault(). --->
 			<cfset setter = "set" & fn>
 			<cfset val = "">
 			<cftry>
-				<cfset val = evaluate("ts.#getter#()")>
+				<cfset val = invoke(ts, getter)>
 				<cfcatch type="any">
 					<cfcontinue>
 				</cfcatch>
@@ -721,7 +720,7 @@ Image.cfc's generateHeroArt()/generateAnimationDefault(). --->
 				<cfset newVal = replace(val, arguments.find, arguments.replace, "all")>
 				<cfset arrayAppend(changes, {"theme": t.getThemeAlias(), "field": fn, "before": val, "after": newVal})>
 				<cfif arguments.confirm>
-					<cfset evaluate("ts.#setter#(newVal)")>
+					<cfset invoke(ts, setter, [newVal])>
 				</cfif>
 			</cfif>
 		</cfloop>

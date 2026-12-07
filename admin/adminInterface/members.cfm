@@ -112,11 +112,11 @@ paging, sorting and its own search. --->
 <cfoutput>
 <table align="center" class="k-content adminBlocks" width="100%" cellpadding="5" cellspacing="0" border="0" style="table-layout: fixed">
 	<colgroup><col style="width: 20%"><col></colgroup>
-	<tr><td colspan="2" class="#blockClass#">Everyone who has booked, signed up, subscribed or written to you, in one place. Each person shows once, with what they've done. People who run the blog are in Users. Members never have access to the admin site.<cfif not memberSettings.enabled> Member accounts are off, so nobody can sign in yet: turn them on in <a href="javascript:createAdminInterfaceWindow(38, 'memberAccounts');">Blog Options &gt; Member Accounts</a>.<cfelseif not application.members.canSendEmail()> Member accounts are on, but nobody can sign in until the blog's email address is filled in, in <a href="javascript:createAdminInterfaceWindow(39);">Blog Settings</a>: sign-in links are sent by email.</cfif></td></tr>
+	<tr><td colspan="2" class="#blockClass#">Everyone who has booked, signed up, subscribed or written to you, in one place. Each person shows once, with what they've done. People who run the blog are in Users. Members never have access to the admin site. Groups of members, for posts and pages only some of them can read, are in <a href="javascript:createAdminInterfaceWindow(132);">Member Groups</a>.<cfif not memberSettings.enabled> Member accounts are off, so nobody can sign in yet: turn them on in <a href="javascript:createAdminInterfaceWindow(38, 'memberAccounts');">Blog Options &gt; Member Accounts</a>.<cfelseif not application.members.canSendEmail()> Member accounts are on, but nobody can sign in until the blog's email address is filled in, in <a href="javascript:createAdminInterfaceWindow(39);">Blog Settings</a>: sign-in links are sent by email.</cfif></td></tr>
 	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
 	<tr>
 		<td class="#blockClass#"></td>
-		<td class="#blockClass#"><button type="button" class="k-button" onclick="createAdminInterfaceWindow(103, 0);">Add person</button> <button type="button" class="k-button" onclick="createAdminInterfaceWindow(105, 0);">Sign-ins</button><span class="k-form-hint">Someone to show on the site who hasn't booked or signed up, eg. a presenter who hosts an event.</span></td>
+		<td class="#blockClass#"><button type="button" class="k-button" onclick="createAdminInterfaceWindow(103, 0);">Add person</button> <button type="button" class="k-button" title="See every time a member signed in" onclick="createAdminInterfaceWindow(105, 0);">Sign-ins</button><span class="k-form-hint">Someone to show on the site who hasn't booked or signed up, eg. a presenter who hosts an event.</span></td>
 	</tr>
 	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
 	<tr>
@@ -143,7 +143,11 @@ paging, sorting and its own search. --->
 				<cfinclude template="../../includes/grids/jsGrid/members.cfm">
 			</cfif>
 		<cfelse>
-			<table width="100%" cellpadding="4" cellspacing="0" border="0">
+			<!--- A line under each row and the header (owner 11-19), like Revision history. --->
+			<style>
+				##memberList td, ##memberList th { border-bottom: 1px solid rgba(128,128,128,.3); padding-top: 6px; padding-bottom: 6px; }
+			</style>
+			<table id="memberList" width="100%" cellpadding="4" cellspacing="0" border="0">
 				<cfif not session.isMobile>
 				<thead>
 					<tr>
@@ -164,12 +168,12 @@ paging, sorting and its own search. --->
 					<cfif session.isMobile>
 					<!--- Mobile: each person as a small card, so nothing runs off the screen. --->
 					<tr class="memberRow" data-filters="#thisPerson.filterKeys#">
-						<td style="border-top: 1px solid ##ddd; padding: 8px 0;">
+						<td style="padding: 8px 4px;">
 							#personName#<br>
 							<a href="mailto:#encodeForHtmlAttribute(thisPerson.email)#">#encodeForHtml(thisPerson.email)#</a><cfif len(thisPerson.phone)><br>#encodeForHtml(thisPerson.phone)#</cfif><br>
 							<span class="memberStatusText">#encodeForHtml(personLabels)#</span><cfif thisPerson.isUser><br>Also a user</cfif><br>
 							<cfif len(personLast)>#personLast#<br></cfif>
-							<button type="button" class="k-button memberOpenButton" data-email="#encodeForHtmlAttribute(thisPerson.email)#">Open</button><cfif thisPerson.isMember> <button type="button" class="k-button memberStatusButton" data-id="#thisPerson.memberId#" data-status="#thisPerson.memberStatus eq 'blocked' ? 'active' : 'blocked'#">#thisPerson.memberStatus eq "blocked" ? "Unblock" : "Block"#</button></cfif>
+							<button type="button" class="k-button memberOpenButton" title="See everything about this person" data-email="#encodeForHtmlAttribute(thisPerson.email)#">Open</button><cfif thisPerson.isMember> <button type="button" class="k-button memberStatusButton" title="Blocked members cannot sign in until you unblock them" data-id="#thisPerson.memberId#" data-status="#thisPerson.memberStatus eq 'blocked' ? 'active' : 'blocked'#">#thisPerson.memberStatus eq "blocked" ? "Unblock" : "Block"#</button></cfif>
 						</td>
 					</tr>
 					<cfelse>
@@ -178,7 +182,7 @@ paging, sorting and its own search. --->
 						<td valign="top"><span class="memberStatusText">#encodeForHtml(personLabels)#</span><cfif thisPerson.isUser><br>Also a user</cfif></td>
 						<td valign="top">#personLast#</td>
 						<td valign="top">#personSince#</td>
-						<td valign="top" align="right" nowrap="nowrap"><button type="button" class="k-button memberOpenButton" data-email="#encodeForHtmlAttribute(thisPerson.email)#">Open</button><cfif thisPerson.isMember> <button type="button" class="k-button memberStatusButton" data-id="#thisPerson.memberId#" data-status="#thisPerson.memberStatus eq 'blocked' ? 'active' : 'blocked'#">#thisPerson.memberStatus eq "blocked" ? "Unblock" : "Block"#</button></cfif></td>
+						<td valign="top" align="right" nowrap="nowrap"><button type="button" class="k-button memberOpenButton" title="See everything about this person" data-email="#encodeForHtmlAttribute(thisPerson.email)#">Open</button><cfif thisPerson.isMember> <button type="button" class="k-button memberStatusButton" title="Blocked members cannot sign in until you unblock them" data-id="#thisPerson.memberId#" data-status="#thisPerson.memberStatus eq 'blocked' ? 'active' : 'blocked'#">#thisPerson.memberStatus eq "blocked" ? "Unblock" : "Block"#</button></cfif></td>
 					</tr>
 					</cfif>
 				</cfloop>

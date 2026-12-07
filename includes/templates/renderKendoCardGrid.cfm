@@ -156,28 +156,34 @@
 	</cfsilent>	
 		<cfif isDebug><cfoutput>Rendering card- i:#i# arrayLen(getPost):#arrayLen(getPost)# isDefined("postUrl"): isDefined("postUrl") len(postUrl):#len(postUrl)# renderMediumCard: #renderMediumCard# <br/></cfoutput></cfif>
 		<cfif i lte arrayLen(getPost) and displayCard and isDefined("postUrl") and len(postUrl)>
-			<div class="k-card <cfif promotedPost>highlightedWidget</cfif>" style="width: <cfoutput>#cardWidth#</cfoutput>%;"> 
+			<cfset cardFooterHtml = RendererObj.renderCardFooter(RendererObj.renderCardByline(getPost[i]))>
+			<div class="k-card galaxieCard <cfif promotedPost>highlightedWidget</cfif>" style="width: <cfoutput>#cardWidth#</cfoutput>%;"<cfoutput>#RendererObj.cardClickAttributes(postUrl)#</cfoutput>> 
 				<div class="k-card-body">
-					<a href="<cfoutput>#postUrl#</cfoutput>" aria-label="thumbnail map">
+					<!--- A label only when the link has just a picture in it (2026-12-06, owner). A carousel or an event sheet puts text in the link, and a label that does not match the text on the screen is an accessibility problem; without one, screen readers read that text. ---><a href="<cfoutput>#postUrl#</cfoutput>"<cfif not len(cardMediaHtml) and not cardEventOverlay> aria-label="<cfoutput>#title#</cfoutput>"</cfif>>
 						<cfif cardEventOverlay><div class="galaxieEventOnPicture"></cfif>
+						<!--- Count every card, with or without its own picture: the first two cards load their pictures first (2026-12-06, owner). On a phone both are on the screen, and the second is sometimes the larger. ---><cfparam name="request.galaxieCardPriority" default="0"><cfset request.galaxieCardPriority = request.galaxieCardPriority + 1>
 						<cfif len(cardMediaHtml)>
 							<cfoutput>#cardMediaHtml#</cfoutput>
 						<cfelseif not suppressCardImage>
-							<div class="img-hover-zoom img-hover-brightzoom"><img class="fade lazied shown k-card-image" data-type="image" data-src="<cfoutput>#cardImage#</cfoutput>" alt="<cfoutput>#title#</cfoutput>" data-lazied="IMG" src="<cfoutput>#cardImage#</cfoutput>"></div>
+							<div class="img-hover-zoom img-hover-brightzoom"><cfif request.galaxieCardPriority lte 2><cfset cardImagePriority = ' fetchpriority="high"'><cfelse><cfset cardImagePriority = ""></cfif><!--- The first three cards (the top row on a computer, the first two on a phone) get a plain picture (2026-12-07, PageSpeed Insights): no fade class or data-src, so the lazy loader (defer.js, run after the page has loaded) leaves it alone. It set the same src again, and Chrome then counted the picture as shown only after the page had loaded, so Largest Contentful Paint waited for every script. Its width and height keep its space while it loads. ---><cfif request.galaxieCardPriority lte 3><cfset cardImageSize = RendererObj.getLocalImageSize(cardImage)><img class="k-card-image"<cfoutput>#cardImagePriority#</cfoutput> data-type="image" src="<cfoutput>#cardImage#</cfoutput>"<cfif len(cardImageSize.width)> width="<cfoutput>#cardImageSize.width#</cfoutput>" height="<cfoutput>#cardImageSize.height#</cfoutput>"</cfif> alt="<cfoutput>#title#</cfoutput>"><cfelse><img class="fade lazied shown k-card-image"<cfoutput>#cardImagePriority#</cfoutput> data-type="image" data-src="<cfoutput>#cardImage#</cfoutput>" alt="<cfoutput>#title#</cfoutput>" data-lazied="IMG" src="<cfoutput>#cardImage#</cfoutput>"></cfif></div>
 						</cfif>
 						<cfif cardEventOverlay><cfoutput>#application.events.renderSheetOverlayHtml(cardEvent)#</cfoutput></div></cfif>
 					</a>
 					<hr class="k-card-separator" />
-					<h2 class="k-card-title" style="font-size: 14pt; margin: 10px 0px;"><cfif promotedPost>&nbsp;<i class="fa fa-bullhorn" aria-hidden="true" style="font-size: 14pt" title="Announcement"></i>&nbsp;&nbsp;</cfif><a href="<cfoutput>#postUrl#</cfoutput>" aria-label="<cfoutput>#title#</cfoutput>"><cfoutput>#title#</cfoutput></a></h2>
-					<!--- Author and published date (2026-11-01, owner), Renderer.cfc renderCardByline. --->
-					<cfoutput>#RendererObj.renderCardByline(getPost[i])#</cfoutput>
-					<hr class="k-card-separator" />
+					<h2 class="k-card-title" style="font-size: 14pt; margin: 10px 0px;"><cfif promotedPost>&nbsp;<i class="fa fa-bullhorn" aria-hidden="true" style="font-size: 14pt" title="Announcement"></i>&nbsp;&nbsp;</cfif><a href="<cfoutput>#postUrl#</cfoutput>" aria-label="<cfoutput>#title#</cfoutput>"><cfoutput>#title#</cfoutput></a><cfif len(trim(getPost[i]["ReadAccess"] ?: ""))><i class="fa-solid fa-lock" title="For members" aria-label="For members" style="font-size: .75em; opacity: .7; margin-left: 6px;"></i></cfif></h2>
+					<!--- The author and date are at the bottom of the card now (2026-11-19, owner): cardFooterHtml below. A page has none,
+					so it keeps the line here and its Read More button. --->
+					<cfif not len(cardFooterHtml)><hr class="k-card-separator" /></cfif>
 					<cfif not structIsEmpty(cardEvent)><cfoutput>#application.events.renderCardStripHtml(ev = cardEvent, hasTile = cardEventTile or cardEventOverlay)#</cfoutput></cfif>
 					<span class="blog-content"><cfoutput>#postContent#</cfoutput></span>
 				</div><!---<div class="k-card-body">--->
+				<cfif len(cardFooterHtml)>
+				<cfoutput>#cardFooterHtml#</cfoutput>
+				<cfelse>
 				<span class="k-card-action">
 					<span class="k-button k-primary" onClick="window.open('<cfoutput>#postUrl#</cfoutput>')">Read More...</span>
 				</span>
+				</cfif>
 			</div><!---<div class="k-card" style="width: 31%;">--->
 		</cfif><!---<cfif displayCard>--->
 	</cfif>

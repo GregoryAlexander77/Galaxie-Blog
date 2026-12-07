@@ -16,7 +16,7 @@ var galaxieMembers = (function($) {
 	var proxyUrl = "";
 	var baseUrl = "";
 	var blogTitle = "";
-	var state = { enabled: false, signedIn: false, member: {}, csrf: "" };
+	var state = { enabled: false, signedIn: false, member: {}, csrf: "", accounts: [] };
 	var statusRequest = null;
 
 	// Layout only. Colors and fonts come from the Kendo theme's classes.
@@ -46,7 +46,21 @@ var galaxieMembers = (function($) {
 			".galaxieMemberFacts { margin-top: 0.2em; }" +
 			".galaxieMemberItem .galaxieMemberButtons { margin-top: 0.5em; }" +
 			".galaxieMemberFollowed { margin-top: 0.3em; }" +
-			".galaxieMemberLink { background: none; border: 0; padding: 0; font: inherit; color: inherit; text-decoration: underline; cursor: pointer; }"
+			".galaxieMemberLink { background: none; border: 0; padding: 0; font: inherit; color: inherit; text-decoration: underline; cursor: pointer; }" +
+			// Continue with Google (etc., 2026-11-15). Google's own look for its button (white, gray edge, its G), which its rules ask for.
+			".galaxieMemberAccounts { margin: 0 0 1em 0; }" +
+			".galaxieMemberAccount { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; box-sizing: border-box; min-height: 40px; margin: 0 0 0.6em 0; padding: 0 12px; text-decoration: none; }" +
+			".galaxieMemberAccountGoogle { background: #fff; color: #1f1f1f; border: 1px solid #747775; border-radius: 4px; font-family: Roboto, Arial, sans-serif; font-size: inherit; font-weight: 500; }" +
+			".galaxieMemberAccountGoogle:hover, .galaxieMemberAccountGoogle:focus { background: #f8f9fa; color: #1f1f1f; text-decoration: none; }" +
+			".galaxieMemberAccountGoogle svg { width: 18px; height: 18px; flex: 0 0 18px; }" +
+			// Microsoft's and GitHub's own looks for their buttons (2026-11-15): Microsoft white with its four squares, GitHub dark with its mark.
+			".galaxieMemberAccountMicrosoft { background: #fff; color: #5e5e5e; border: 1px solid #8c8c8c; border-radius: 0; font-family: 'Segoe UI', Arial, sans-serif; font-size: inherit; font-weight: 600; }" +
+			".galaxieMemberAccountMicrosoft:hover, .galaxieMemberAccountMicrosoft:focus { background: #f3f3f3; color: #5e5e5e; text-decoration: none; }" +
+			".galaxieMemberAccountGithub { background: #24292f; color: #fff; border: 1px solid #24292f; border-radius: 6px; font-family: -apple-system, 'Segoe UI', Arial, sans-serif; font-size: inherit; font-weight: 600; }" +
+			".galaxieMemberAccountGithub:hover, .galaxieMemberAccountGithub:focus { background: #32383f; color: #fff; text-decoration: none; }" +
+			".galaxieMemberAccountMicrosoft svg, .galaxieMemberAccountGithub svg { width: 18px; height: 18px; flex: 0 0 18px; }" +
+			".galaxieMemberOr { display: flex; align-items: center; gap: 0.8em; margin: 0 0 1em 0; opacity: 0.8; }" +
+			".galaxieMemberOr:before, .galaxieMemberOr:after { content: ''; flex: 1; border-top: 1px solid rgba(128,128,128,0.5); }"
 		));
 	}
 
@@ -54,10 +68,18 @@ var galaxieMembers = (function($) {
 		return $.ajax({ type: "post", url: proxyUrl + "?method=" + method, data: data || {}, dataType: "json", cache: false });
 	}
 
-	// Asks first (owner 11-02). galaxieConfirm is in blogJsContent.cfm; the browser's own box if it isn't there.
+	// Asks first (owner 11-02). galaxieConfirm is in blogJsContent.cfm; a Kendo window of our own if it isn't there.
 	function galaxieMembersAsk(title, message, onYes) {
 		if (typeof window.galaxieConfirm === "function") { window.galaxieConfirm(title, message, onYes); }
-		else if (window.confirm(title + " " + message)) { onYes(); }
+		else {
+			// Public pages don't load galaxieConfirm: a small Kendo window like the rest of My account (owner 11-15), not the browser's box.
+			var yes = $('<button type="button" class="k-button k-primary">Yes</button>');
+			var no = $('<button type="button" class="k-button">No</button>');
+			var ask = openWindow(title, $("<div></div>").append($("<p></p>").text(message)).append($('<div class="galaxieMemberButtons"></div>').append(yes, no)), 420);
+			yes.on("click", function() { ask.close(); onYes(); });
+			no.on("click", function() { ask.close(); });
+			yes.trigger("focus");
+		}
 	}
 	function esc(text) { return $("<div/>").text(text == null ? "" : String(text)).html(); }
 
@@ -172,6 +194,103 @@ var galaxieMembers = (function($) {
 
 	// ------------------------------------------------------------------------------------------------------- sign in
 
+	// Google's G, as its sign-in button rules ask for.
+	var googleLogo = '<svg viewBox="0 0 48 48" aria-hidden="true" focusable="false"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>';
+
+	// Microsoft's four squares and GitHub's mark, as their sign-in button rules ask for.
+	var microsoftLogo = '<svg viewBox="0 0 21 21" aria-hidden="true" focusable="false"><rect x="1" y="1" width="9" height="9" fill="#f25022"/><rect x="11" y="1" width="9" height="9" fill="#7fba00"/><rect x="1" y="11" width="9" height="9" fill="#00a4ef"/><rect x="11" y="11" width="9" height="9" fill="#ffb900"/></svg>';
+	var githubLogo = '<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path fill="#fff" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>';
+
+	// Continue with Google (and the other services the blog owner turned on), above the email field (2026-11-15). Each one leaves
+	// the page for the service's own sign-in and comes back to this page signed in (signin/<service>/, MemberSignIn.cfc).
+	function accountButtons() {
+		if (!state.accounts || !state.accounts.length) { return null; }
+		var box = $('<div class="galaxieMemberAccounts"></div>');
+		$.each(state.accounts, function(i, account) {
+			var button = $('<a class="galaxieMemberAccount"></a>').attr("href", account.startUrl);
+			if (account.id === "google") { button.addClass("galaxieMemberAccountGoogle").html(googleLogo); }
+			else if (account.id === "microsoft") { button.addClass("galaxieMemberAccountMicrosoft").html(microsoftLogo); }
+			else if (account.id === "github") { button.addClass("galaxieMemberAccountGithub").html(githubLogo); }
+			else { button.addClass("k-button"); }
+			button.append($("<span></span>").text("Continue with " + account.label));
+			button.on("click", function(e) {
+				e.preventDefault();
+				var remember = box.find(".galaxieMemberAccountRemember").is(":checked");
+				window.location.href = account.startUrl + "&returnUrl=" + encodeURIComponent(currentPage()) + (remember ? "&remember=1" : "");
+			});
+			box.append(button);
+		});
+		box.append('<div class="galaxieMemberField"><label><input type="checkbox" class="k-checkbox galaxieMemberAccountRemember" checked> Keep me signed in on this device</label></div>');
+		box.append('<div class="galaxieMemberOr">or</div>');
+		return box;
+	}
+
+	// Passkeys (2026-11-19, members-only step 9): fingerprint, face or phone unlock. The server (Passkeys.cfc) checks everything;
+	// here the browser's bytes go to and from base64url. Shown only where the browser can do it.
+	function passkeysSupported() {
+		return !!(window.PublicKeyCredential && navigator.credentials && navigator.credentials.create);
+	}
+	function fromB64url(value) {
+		var s = String(value).replace(/-/g, "+").replace(/_/g, "/");
+		while (s.length % 4) { s += "="; }
+		var bin = atob(s), bytes = new Uint8Array(bin.length);
+		for (var i = 0; i < bin.length; i++) { bytes[i] = bin.charCodeAt(i); }
+		return bytes.buffer;
+	}
+	function toB64url(buffer) {
+		var bytes = new Uint8Array(buffer), bin = "";
+		for (var i = 0; i < bytes.length; i++) { bin += String.fromCharCode(bytes[i]); }
+		return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+	}
+	function passkeyProblem(error) {
+		if (error && error.name === "NotAllowedError") { return "The passkey wasn't used (it was cancelled, or took too long)."; }
+		if (error && error.name === "InvalidStateError") { return "This device already has a passkey for your account."; }
+		return "The passkey didn't work on this device. You can still sign in with an emailed link.";
+	}
+	function signInWithPasskey(content) {
+		var message = content.find(".galaxieMemberMessage");
+		post("memberPasskeyOptions", { purpose: "signin" }).done(function(response) {
+			if (!response || !response.success) { message.text((response && response.message) || "Passkeys can't be used right now."); return; }
+			var o = response.options;
+			navigator.credentials.get({ publicKey: { challenge: fromB64url(o.challenge), rpId: o.rpId, timeout: o.timeout, userVerification: "preferred" } })
+				.then(function(cred) {
+					var remember = content.find(".galaxieMemberAccountRemember");
+					return post("memberPasskeySignIn", { remember: remember.length ? remember.is(":checked") : true, credential: JSON.stringify({
+						id: cred.id, clientDataJSON: toB64url(cred.response.clientDataJSON), authenticatorData: toB64url(cred.response.authenticatorData), signature: toB64url(cred.response.signature)
+					}) });
+				})
+				.then(function(result) {
+					if (result && result.success) { window.location.reload(); }
+					else { message.text((result && result.message) || "That passkey couldn't sign you in."); }
+				}, function(error) { message.text(passkeyProblem(error)); });
+		}).fail(function() { message.text("Something went wrong. Please try again."); });
+	}
+	function addPasskey(content, dialog) {
+		var hint = content.find(".galaxieMemberPasskeyHint");
+		post("memberPasskeyOptions", { purpose: "register", csrf: state.csrf }).done(function(response) {
+			if (!response || !response.success) { hint.text((response && response.message) || "Please sign in again."); return; }
+			var o = response.options;
+			navigator.credentials.create({ publicKey: {
+				challenge: fromB64url(o.challenge), rp: o.rp,
+				user: { id: fromB64url(o.user.id), name: o.user.name, displayName: o.user.displayName },
+				pubKeyCredParams: [ { type: "public-key", alg: -7 }, { type: "public-key", alg: -257 } ],
+				authenticatorSelection: { residentKey: "required", requireResidentKey: true, userVerification: "preferred" },
+				excludeCredentials: $.map(o.excludeCredentials || [], function(id) { return { type: "public-key", id: fromB64url(id) }; }),
+				timeout: o.timeout, attestation: "none"
+			} }).then(function(cred) {
+				var r = cred.response;
+				if (!r.getPublicKey || !r.getAuthenticatorData || !r.getPublicKeyAlgorithm) { hint.text("This browser is too old to add a passkey here. Please update it."); return; }
+				return post("memberPasskeyRegister", { csrf: state.csrf, credential: JSON.stringify({
+					id: cred.id, clientDataJSON: toB64url(r.clientDataJSON), authenticatorData: toB64url(r.getAuthenticatorData()),
+					publicKey: toB64url(r.getPublicKey()), publicKeyAlgorithm: r.getPublicKeyAlgorithm()
+				}) }).then(function(result) {
+					if (result && result.success) { loadAccount(content, dialog); }
+					else { hint.text((result && result.message) || "The passkey couldn't be added."); }
+				});
+			}, function(error) { hint.text(passkeyProblem(error)); });
+		});
+	}
+
 	function openSignIn(message, email) {
 		var content = $(
 			'<form novalidate>' +
@@ -184,6 +303,14 @@ var galaxieMembers = (function($) {
 			'</form>'
 		);
 		content.find(".galaxieMemberMessage").text(message || "Sign in to see your bookings and sign-ups, and have your details filled in for you.");
+		var accounts = accountButtons();
+		if (accounts) { content.find(".galaxieMemberMessage").after(accounts); }
+		// Sign in with a passkey (step 9): first, as it's the quickest for someone who has added one.
+		if (passkeysSupported()) {
+			var passkeyBox = $('<div class="galaxieMemberButtons"><button type="button" class="k-button galaxieMemberPasskeySignIn">Sign in with a passkey</button></div>');
+			content.find(".galaxieMemberMessage").after(passkeyBox);
+			passkeyBox.find("button").on("click", function() { signInWithPasskey(content); });
+		}
 		var dialog = openWindow("Sign in to " + blogTitle, content);
 		if (email) { content.find("#galaxieMemberEmail").val(email); }
 		content.find(email ? "button[type=submit]" : "#galaxieMemberEmail").focus();
@@ -234,6 +361,7 @@ var galaxieMembers = (function($) {
 						$(document).trigger("galaxieMemberChanged", [state]);
 						dialog.close();
 						if (!state.member.name) { openAccount("You're signed in. Add your name so it can be filled in for you."); }
+						else { welcome(); }
 					} else {
 						content.empty().append($('<p class="galaxieMemberMessage"></p>').text((response && response.message) || "This sign-in link can't be used."))
 							.append($('<div class="galaxieMemberButtons"><button type="button" class="k-button k-primary">Email me a new link</button></div>'));
@@ -281,14 +409,25 @@ var galaxieMembers = (function($) {
 				// Shop orders (2026-10-21): shown only to members who have bought something.
 				'<div class="galaxieBlock galaxieMemberSection galaxieMemberOrders" hidden><h4>Your orders</h4><div class="galaxieMemberList"></div></div>' +
 				'<div class="galaxieBlock galaxieMemberSection galaxieMemberSignups" hidden><h4>Your sign-ups</h4><div class="galaxieMemberList">Loading...</div></div>' +
-				'<div class="galaxieBlock galaxieMemberSection galaxieMemberEmails"><h4>Emails</h4><div class="galaxieMemberList">Loading...</div></div>' +
+				'<div class="galaxieBlock galaxieMemberSection galaxieMemberEmails"><h4>Subscriptions</h4><div class="galaxieMemberList">Loading...</div></div>' +
+				// My reactions (2026-12-07, owner): the comments and posts they liked, each with Remove, and whether their name shows on
+				// the comments they like (ReactionsProxy.cfc). Loaded on its own, so it never holds up the rest of the window.
+				'<div class="galaxieBlock galaxieMemberSection galaxieMemberReactions"><h4>My reactions</h4>' +
+					'<div class="galaxieMemberField galaxieMemberLikeNameField" hidden>' +
+						// One line, like "Email me new posts" (2026-12-07): the label holds the checkbox.
+						'<label for="galaxieMemberLikeName"><input type="checkbox" class="k-checkbox" id="galaxieMemberLikeName"> Show my name on the comments I like</label>' +
+						'<div class="k-form-hint">When this is on, a comment you like while signed in says "Liked by" with your name, for everyone to see. Turning it off hides your name on the ones you already liked too; your likes still count.</div>' +
+						'<div class="galaxieMemberLikeNameSaved" role="status"></div>' +
+					'</div>' +
+					'<div class="galaxieMemberList">Loading...</div>' +
+				'</div>' +
 				'<form novalidate class="galaxieBlock galaxieMemberSection galaxieMemberDetails"><h4>Your details</h4>' +
 					'<div class="galaxieMemberField"><label>Picture</label>' +
 						'<div class="galaxieMemberPictureRow"><span class="galaxieMemberAvatar galaxieMemberAvatarLarge" aria-hidden="true"></span>' +
 						'<button type="button" class="k-button galaxieMemberPictureUpload">Upload a picture</button>' +
 						'<button type="button" class="k-button galaxieMemberPictureRemove">Remove</button>' +
 						'<input type="file" class="galaxieMemberPictureFile" accept="image/jpeg,image/png,image/gif,image/webp" hidden></div>' +
-						'<div class="k-form-hint">Shown in the menu when you are signed in. JPG, PNG, GIF or WebP, up to 5 MB; a square one looks best.</div>' +
+						'<div class="k-form-hint">Shown in the menu when you are signed in, and next to comments you post while signed in. JPG, PNG, GIF or WebP, up to 5 MB; a square one looks best.</div>' +
 						'<div class="galaxieMemberPictureStatus" role="status"></div>' +
 					'</div>' +
 					'<div class="galaxieMemberField"><label>Email</label><div class="galaxieMemberEmail"></div></div>' +
@@ -297,6 +436,17 @@ var galaxieMembers = (function($) {
 					'<div class="galaxieMemberField"><label for="galaxieMemberTimeZone">Time zone</label><div class="k-form-hint">Booking times are shown in this time zone.</div><input id="galaxieMemberTimeZone"></div>' +
 					'<div class="galaxieMemberButtons"><button type="submit" class="k-button k-primary">Save my details</button> <span class="galaxieMemberSaved" role="status"></span></div>' +
 				'</form>' +
+				// Signed in with (2026-11-15): their Google, Microsoft... accounts, each with Unlink. Shown only when they have one.
+				// Passkeys (step 9): shown only where the browser can make one.
+				'<div class="galaxieBlock galaxieMemberSection galaxieMemberPasskeys" hidden><h4>Passkeys</h4>' +
+					'<div class="k-form-hint galaxieMemberPasskeyHint">Sign in with your fingerprint, face or phone instead of waiting for an email. The emailed link still works.</div>' +
+					'<div class="galaxieMemberList"></div>' +
+					'<div class="galaxieMemberButtons"><button type="button" class="k-button galaxieMemberAddPasskey">Add a passkey</button></div>' +
+				'</div>' +
+				'<div class="galaxieBlock galaxieMemberSection galaxieMemberLinked" hidden><h4>Signed in with</h4>' +
+					'<div class="k-form-hint">You can sign in with these as well as with an emailed link. Unlinking one deletes nothing: the emailed link still works, and signing in with it again links it again.</div>' +
+					'<div class="galaxieMemberList"></div>' +
+				'</div>' +
 				'<div class="galaxieBlock galaxieMemberSection"><h4>Your data</h4>' +
 					'<div class="k-form-hint">Download a copy of everything this site keeps about you, or delete your account.</div>' +
 					'<div class="galaxieMemberButtons"><button type="button" class="k-button galaxieMemberDownload">Download my data</button><button type="button" class="k-button galaxieMemberDelete">Delete my account</button></div>' +
@@ -389,10 +539,12 @@ var galaxieMembers = (function($) {
 		content.find(".galaxieMemberSignOut, .galaxieMemberSignOutAll").on("click", function() {
 			var everywhere = $(this).hasClass("galaxieMemberSignOutAll");
 			post("memberSignOut", { csrf: state.csrf, everywhere: everywhere }).always(function() {
-				state = { enabled: true, signedIn: false, member: {}, csrf: "" };
+				state = { enabled: true, signedIn: false, member: {}, csrf: "", accounts: [] };
 				updateMenus();
 				$(document).trigger("galaxieMemberChanged", [state]);
 				dialog.close();
+				// The Continue with Google (etc.) buttons are only sent to someone signed out.
+				post("memberStatus").done(function(response) { if (response && !response.signedIn) { state.accounts = response.accounts || []; } });
 			});
 		});
 	}
@@ -406,11 +558,162 @@ var galaxieMembers = (function($) {
 			renderBookings(content.find(".galaxieMemberBookings .galaxieMemberList"), response.bookings || [], content, dialog);
 			renderOrders(content.find(".galaxieMemberOrders"), response.orders || []);
 			renderSignups(content.find(".galaxieMemberSignups .galaxieMemberList"), response.signups || []);
+			renderLinked(content, response.linkedAccounts || []);
+			renderPasskeys(content, dialog, response.passkeys || []);
 			stripeBlocks(content);
 			renderEmails(content.find(".galaxieMemberEmails .galaxieMemberList"), response.subscriptions || {}, content, dialog);
+			loadReactions(content);
 			dialog.center();
 		}).fail(function() {
 			content.find(".galaxieMemberList").text("Your account couldn't be loaded. Please try again.");
+		});
+	}
+
+	// My reactions (2026-12-07, owner): ReactionsProxy.cfc sits next to ProxyController.cfc.
+	function reactionsPost(method, data) {
+		return $.ajax({ type: "post", url: proxyUrl.replace(/ProxyController\.cfc$/, "ReactionsProxy.cfc") + "?method=" + method, data: data || {}, dataType: "json", cache: false });
+	}
+
+	function loadReactions(content) {
+		var section = content.find(".galaxieMemberReactions");
+		reactionsPost("memberReactions", { csrf: state.csrf }).done(function(response) {
+			if (typeof response === "string") { try { response = JSON.parse(response); } catch (e) { response = null; } }
+			if (!response || !response.success) { section.find(".galaxieMemberList").text("Your reactions couldn't be loaded."); return; }
+			renderReactions(section, response);
+		}).fail(function() {
+			section.find(".galaxieMemberList").text("Your reactions couldn't be loaded.");
+		});
+	}
+
+	function renderReactions(section, data) {
+		var field = section.find(".galaxieMemberLikeNameField");
+		var box = section.find("#galaxieMemberLikeName");
+		field.prop("hidden", !data.namesOn);
+		box.prop("checked", data.showName !== false).off("change").on("change", function() {
+			var saved = section.find(".galaxieMemberLikeNameSaved").text("");
+			box.prop("disabled", true);
+			reactionsPost("memberSetLikeName", { csrf: state.csrf, show: box.prop("checked") ? "1" : "0" }).done(function(response) {
+				if (typeof response === "string") { try { response = JSON.parse(response); } catch (e) { response = null; } }
+				if (response && response.success) {
+					box.prop("checked", response.showName !== false);
+					saved.text(response.showName !== false ? "Saved. Your name shows on the comments you like." : "Saved. Your name no longer shows on the comments you like.");
+					if (window.galaxieCommentReactions) { window.galaxieCommentReactions.load(); }
+				} else {
+					box.prop("checked", !box.prop("checked"));
+					saved.text("That didn't save. Please try again.");
+				}
+			}).fail(function() {
+				box.prop("checked", !box.prop("checked"));
+				saved.text("That didn't save. Please try again.");
+			}).always(function() { box.prop("disabled", false); });
+		});
+		var list = section.find(".galaxieMemberList").empty();
+		var comments = data.comments || [];
+		var posts = data.posts || [];
+		if (!comments.length && !posts.length) {
+			list.append($('<div class="k-form-hint"></div>').text("You haven't liked anything yet. Use the thumbs up under a comment or a post."));
+			return;
+		}
+		function item(kind, id, title, url, details) {
+			var row = $('<div class="galaxieMemberItem"></div>');
+			row.append(url ? $("<a></a>").attr("href", url).text(title) : $("<strong></strong>").text(title));
+			$.each(details, function(i, text) { if (text) { row.append($('<div class="galaxieMemberFacts"></div>').text(text)); } });
+			var remove = $('<button type="button" class="k-button">Remove</button>');
+			row.append($('<div class="galaxieMemberButtons"></div>').append(remove));
+			remove.on("click", function() {
+				remove.prop("disabled", true);
+				reactionsPost("memberRemoveReaction", { csrf: state.csrf, kind: kind, id: id }).done(function(response) {
+					if (typeof response === "string") { try { response = JSON.parse(response); } catch (e) { response = null; } }
+					if (response && response.success) {
+						if (kind === "comment") { data.comments = $.grep(data.comments, function(c) { return c.commentId !== id; }); }
+						else { data.posts = $.grep(data.posts, function(p) { return p.postId !== id; }); }
+						renderReactions(section, data);
+						if (window.galaxieCommentReactions) { window.galaxieCommentReactions.load(); }
+					} else { remove.prop("disabled", false); }
+				}).fail(function() { remove.prop("disabled", false); });
+			});
+			return row;
+		}
+		if (comments.length) {
+			list.append($('<div class="galaxieMemberItem"></div>').append($("<strong></strong>").text("Comments you liked")));
+			$.each(comments, function(i, c) {
+				list.append(item("comment", c.commentId, (c.commenter ? c.commenter + " on " : "") + (c.postTitle || "a post"), c.url,
+					[c.excerpt ? "\u201c" + c.excerpt + "\u201d" : "", c.date ? "Liked " + c.date : ""]));
+			});
+		}
+		if (posts.length) {
+			list.append($('<div class="galaxieMemberItem"></div>').append($("<strong></strong>").text("Posts you liked on this device"))
+				.append($('<div class="k-form-hint"></div>').text("Likes on posts never show a name.")));
+			$.each(posts, function(i, p) { list.append(item("post", p.postId, p.title || "A post", p.url, [p.date ? "Liked " + p.date : ""])); });
+		}
+	}
+
+	// From the notice by the comment buttons: My account, scrolled to My reactions.
+	function openReactions() {
+		if (!state.signedIn) { openSignIn(); return; }
+		openAccount();
+		setTimeout(function() {
+			var section = $(".galaxieMemberReactions").last();
+			if (section.length && section[0].scrollIntoView) { section[0].scrollIntoView({ block: "start" }); }
+		}, 400);
+	}
+
+	// Passkeys (step 9): one line per passkey, with Remove (asks first), and Add a passkey.
+	function renderPasskeys(content, dialog, keys) {
+		var section = content.find(".galaxieMemberPasskeys");
+		if (!passkeysSupported()) { section.prop("hidden", true); return; }
+		section.prop("hidden", false);
+		var box = section.find(".galaxieMemberList").empty();
+		var months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+		var day = function(d) { var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(d || ""); return m ? months[parseInt(m[2], 10) - 1] + " " + parseInt(m[3], 10) + ", " + m[1] : ""; };
+		$.each(keys, function(i, key) {
+			var row = $('<div class="galaxieMemberItem"></div>');
+			row.append($("<strong></strong>").text(key.name || "Passkey"));
+			row.append($('<div class="k-form-hint"></div>').text("Added " + day(key.created) + (key.lastUsed ? ", last used " + day(key.lastUsed) : "")));
+			var remove = $('<button type="button" class="k-button">Remove</button>');
+			row.append($('<div class="galaxieMemberButtons"></div>').append(remove));
+			remove.on("click", function() {
+				galaxieMembersAsk("Remove this passkey?", "You won't be able to sign in with it any more. Remove it from the device's own passkeys too. The emailed link still works.", function() {
+					remove.prop("disabled", true);
+					post("memberPasskeyRemove", { csrf: state.csrf, passkeyId: key.passkeyId }).done(function(response) {
+						if (response && response.success) { loadAccount(content, dialog); } else { remove.prop("disabled", false); }
+					}).fail(function() { remove.prop("disabled", false); });
+				});
+			});
+			box.append(row);
+		});
+		section.find(".galaxieMemberAddPasskey").off("click").on("click", function() { addPasskey(content, dialog); });
+	}
+
+	// Signed in with (2026-11-15): one line per linked account, with Unlink (asks first).
+	function renderLinked(content, accounts) {
+		var section = content.find(".galaxieMemberLinked");
+		var box = section.find(".galaxieMemberList").empty();
+		section.prop("hidden", !accounts.length);
+		var months = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+		$.each(accounts, function(i, account) {
+			var d = /^(\d{4})-(\d{2})-(\d{2})/.exec(account.linked || "");
+			var when = d ? months[parseInt(d[2], 10) - 1] + " " + parseInt(d[3], 10) + ", " + d[1] : "";
+			var row = $('<div class="galaxieMemberItem"></div>');
+			row.append($("<strong></strong>").text(account.label));
+			if (account.email) { row.append(document.createTextNode(" (" + account.email + ")")); }
+			if (when) { row.append($('<div class="k-form-hint"></div>').text("Linked " + when)); }
+			var unlink = $('<button type="button" class="k-button">Unlink</button>');
+			row.append($('<div class="galaxieMemberButtons"></div>').append(unlink));
+			unlink.on("click", function() {
+				galaxieMembersAsk("Unlink " + account.label + "?", "It's taken off your account. The emailed link still works, and if you use Continue with " + account.label + " again, it's linked again.", function() {
+					unlink.prop("disabled", true);
+					post("memberUnlinkAccount", { csrf: state.csrf, provider: account.provider }).done(function(response) {
+						if (response && response.success) {
+							renderLinked(content, $.grep(accounts, function(a) { return a.provider !== account.provider; }));
+							stripeBlocks(content);
+						} else {
+							unlink.prop("disabled", false);
+						}
+					}).fail(function() { unlink.prop("disabled", false); });
+				});
+			});
+			box.append(row);
 		});
 	}
 
@@ -667,7 +970,62 @@ var galaxieMembers = (function($) {
 		if (changed && changed.signedIn) { prefill(document.body); }
 	});
 
+	// ------------------------------------------------------------------------------------------------------- welcome
+
+	// "You're signed in as ..." (2026-11-16, owner): a notification (common/js/galaxieNotify.js), fetched only when there's one to
+	// show, so other visitors never load it. Only for a sign-in that just happened, never for a device kept signed in.
+	function loadNotify() {
+		if (typeof window.galaxieNotify === "function") { return $.Deferred().resolve().promise(); }
+		return $.ajax({ url: baseUrl + "/common/js/galaxieNotify.js", dataType: "script", cache: true }).then(function() {
+			window.galaxieNotify.init({ baseUrl: baseUrl });
+		});
+	}
+	function welcome() {
+		if (!state.member || !state.member.name) { return; }
+		loadNotify().then(function() { window.galaxieNotify("You're signed in", "Signed in as " + state.member.name + ".", "success"); });
+	}
+
+	// Member notifications on their own channel (member:<id>, ProxyController memberStatus; Pulse.cfc lets only them read it).
+	var listening = false;
+	function listen(channel) {
+		if (listening) { return; }
+		var start = function() {
+			if (listening || !window.galaxiePulse) { return; }
+			listening = true;
+			window.galaxiePulse.subscribe(channel, function(events, info) {
+				if (info.reset) { return; }
+				events.slice(-5).forEach(function(e) {
+					var on = e.postTitle ? " \u201c" + e.postTitle + "\u201d" : "";
+					var who = e.name || "Someone";
+					var note = null;
+					if (e.kind === "reply") { note = ["New reply", who + " replied to your comment on" + on + "."]; }
+					else if (e.kind === "newComment") { note = ["New comment", who + " commented on" + on + "."]; }
+					else if (e.kind === "approved") { note = ["Comment approved", "Your comment on" + on + " is on the page now."]; }
+					else if (e.kind === "bookingApproved") { note = ["Booking approved", "Your " + (e.what || "booking") + (e.when ? " on " + e.when : "") + " was approved."]; }
+					else if (e.kind === "orderShipped") { note = ["Order shipped", "Your order is on its way."]; }
+					if (note) { loadNotify().then(function() { window.galaxieNotify(note[0], note[1], "success"); }); }
+				});
+			});
+		};
+		start();
+		// The poller loads with the page's other scripts; it may not be there yet.
+		if (!listening) { window.addEventListener("load", start); }
+	}
+
 	// ------------------------------------------------------------------------------------------------------- start
+
+	// "Insert member detail" in a post (2026-11-19, members-only step 6): <span class="galaxieMemberDetail" data-detail="firstName">friend</span>.
+	// The words the writer typed are what everyone else sees (and what feeds and emails show); a signed-in member sees their own
+	// detail instead, put in as text so nothing in it can run. The page stays one cached copy for everyone.
+	function fillMemberDetails() {
+		$(".galaxieMemberDetail[data-detail]").each(function() {
+			var el = $(this);
+			if (el.data("galaxieFallback") === undefined) { el.data("galaxieFallback", el.text()); }
+			var value = state.signedIn && state.details ? state.details[el.attr("data-detail")] : "";
+			el.text(value ? String(value) : el.data("galaxieFallback"));
+		});
+	}
+	$(document).on("galaxieMemberChanged", function(e, changed) { if (changed && !changed.signedIn) { fillMemberDetails(); } });
 
 	function init(options) {
 		baseUrl = options.baseUrl;
@@ -678,10 +1036,30 @@ var galaxieMembers = (function($) {
 		statusRequest = post("memberStatus").done(function(response) {
 			if (!response || !response.enabled) { return; }
 			watchForFields();
-			state = { enabled: true, signedIn: response.signedIn === true, member: response.member || {}, csrf: response.csrf || "" };
+			state = { enabled: true, signedIn: response.signedIn === true, member: response.member || {}, csrf: response.csrf || "", accounts: response.accounts || [] };
 			updateMenus();
+			state.details = response.details || {};
+			fillMemberDetails();
 			$(document).trigger("galaxieMemberChanged", [state]);
+			// Just back from signing in with Google, Microsoft... (once; ProxyController.cfc memberStatus, 2026-11-16).
+			if (response.welcome && state.signedIn) { welcome(); }
+			// Their own notifications (2026-11-16, owner): replies, new comments on posts they follow, their comment approved, their
+			// booking approved, their order shipped. Only while Live Updates is on (the page then has galaxiePulse).
+			if (state.signedIn && response.channel) { listen(String(response.channel)); }
 			if (token) { completeSignIn(token[1]); return; }
+			// The first Microsoft sign-in: a link was emailed to prove the address (memberAccountSignIn.cfm, owner 11-15).
+			var checkEmail = /^#memberCheckEmail=([a-z]+)$/.exec(window.location.hash);
+			if (checkEmail) {
+				if (window.history && window.history.replaceState) { window.history.replaceState(null, "", currentPage()); }
+				var service = { microsoft: "Microsoft", google: "Google", github: "GitHub" }[checkEmail[1]];
+				var done = $('<button type="button" class="k-button k-primary">OK</button>');
+				var checkWindow = openWindow("Check your email", $("<div></div>")
+					.append("<p>We've just emailed you a link to finish signing in" + (service ? " with " + service : "") + ". Click it and you're in. You only need to do this once.</p>")
+					.append("<p>The link works once, for 15 minutes. If it doesn't come, look in your spam folder.</p>")
+					.append($('<div class="galaxieMemberButtons"></div>').append(done)), 460);
+				done.on("click", function() { checkWindow.close(); });
+				return;
+			}
 			// "Create your account" from a booking or sign-up confirmation email (Members.cfc invitationHtml, 2026-10-17): the
 			// sign-in window with their address filled in. It's after the # so it never reaches the server; cleared at once.
 			var join = /^#memberJoin=(.+)$/.exec(window.location.hash);
@@ -701,6 +1079,6 @@ var galaxieMembers = (function($) {
 		if (statusRequest) { statusRequest.always(function() { callback(state); }); } else { callback(state); }
 	}
 
-	return { init: init, openSignIn: openSignIn, openAccount: openAccount, whenKnown: whenKnown };
+	return { init: init, openSignIn: openSignIn, openAccount: openAccount, openReactions: openReactions, whenKnown: whenKnown };
 
 })(jQuery);

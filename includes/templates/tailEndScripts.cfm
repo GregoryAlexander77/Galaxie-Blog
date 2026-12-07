@@ -21,6 +21,13 @@
 	}
 </script>
 
+<!-- Tabs in a post or page (2026-11-19) are only downloaded when the page has some. See common/js/galaxieTabs.js. -->
+<script type="<cfoutput>#scriptTypeString#</cfoutput>">
+	if ($('.galaxieTabs').length) {
+		galaxieLoader.tabs(function() { galaxieTabs.init(); });
+	}
+</script>
+
 <!-- Forms placed in a post or page (2026-10-13) are only downloaded when the page has one. See common/js/webForms.js. -->
 <script type="<cfoutput>#scriptTypeString#</cfoutput>">
 	if ($('.galaxieWebForm[data-webform], .galaxieWebFormList[data-webform]').length) {
@@ -52,6 +59,14 @@
 <!--- A signed-in administrator (2026-10-28): the person icon in the top menu opens a small menu - Administration and Log out -
 instead of going straight to the administrative site. Added here, outside the cached menu (navigationMenu.cfm). --->
 <cfif application.Udf.isLoggedIn()>
+<!--- Notifications (2026-11-16, owner): galaxieNotify(title, message, type), for signed-in administrators only for now. See common/js/galaxieNotify.js. --->
+<!--- The same type as the scripts around it, so it waits for jQuery and Kendo like they do. --->
+<cftry>
+	<cfset galaxieNotifyJsVersion = dateTimeFormat(getFileInfo(expandPath(application.baseUrl & "/common/js/galaxieNotify.js")).lastModified, "yyyymmddHHnnss")>
+	<cfcatch type="any"><cfset galaxieNotifyJsVersion = application.blog.getVersion()></cfcatch>
+</cftry>
+<script type="<cfoutput>#scriptTypeString#</cfoutput>" src="<cfoutput>#application.baseUrl#/common/js/galaxieNotify.js?v=#encodeForUrl(galaxieNotifyJsVersion)#</cfoutput>"></script>
+<script type="<cfoutput>#scriptTypeString#</cfoutput>">galaxieNotify.init({ baseUrl: "<cfoutput>#jsStringFormat(application.baseUrl)#</cfoutput>" });</script>
 <script type="<cfoutput>#scriptTypeString#</cfoutput>">
 	$(function () {
 		$("li.galaxieAdminMenuItem").each(function () {
@@ -76,8 +91,14 @@ instead of going straight to the administrative site. Added here, outside the ca
 starts when something on the page shows comments (common/js/galaxieLiveComments.js). --->
 <cfset liveUpdateSettings = application.blog.getLiveUpdates()>
 <cfif liveUpdateSettings.on and not application.includeDisqus>
-<script src="<cfoutput>#application.baseUrl#</cfoutput>/common/js/galaxiePulse.js" defer></script>
-<script src="<cfoutput>#application.baseUrl#</cfoutput>/common/js/galaxieLiveComments.js" defer></script>
+<!--- With the files' dates (2026-11-16), so a browser picks up a changed copy instead of the one it kept. --->
+<cftry>
+	<cfset liveJsVersion = dateTimeFormat(getFileInfo(expandPath(application.baseUrl & "/common/js/galaxieLiveComments.js")).lastModified, "yyyymmddHHnnss")
+		& dateTimeFormat(getFileInfo(expandPath(application.baseUrl & "/common/js/galaxiePulse.js")).lastModified, "HHnnss")>
+	<cfcatch type="any"><cfset liveJsVersion = application.blog.getVersion()></cfcatch>
+</cftry>
+<script src="<cfoutput>#application.baseUrl#/common/js/galaxiePulse.js?v=#encodeForUrl(liveJsVersion)#</cfoutput>" defer></script>
+<script src="<cfoutput>#application.baseUrl#/common/js/galaxieLiveComments.js?v=#encodeForUrl(liveJsVersion)#</cfoutput>" defer></script>
 <script>
 	document.addEventListener("DOMContentLoaded", function () {
 		if (!window.galaxiePulse || !window.galaxieLiveComments) { return; }
@@ -85,10 +106,64 @@ starts when something on the page shows comments (common/js/galaxieLiveComments.
 		galaxieLiveComments.start("<cfoutput>#application.baseUrl#</cfoutput>");
 	});
 </script>
+<cfif application.Udf.isLoggedIn()>
+<!--- Admin notifications (2026-11-16, owner): a new comment, someone following a post's comments, a new subscriber, a post emailed to
+the subscribers, or one of the blog's posts new on cfblogs.org, on every
+page a signed-in admin has open. They come on the admin:activity channel (blog.cfc adminActivity), which only admins can read. --->
+<!--- The kinds this admin turned off in their User Profile (Notifications panel), and the ones their role doesn't open, are skipped (common/cfc/NotificationSettings.cfc). --->
+<cfset notifyOff = []>
+<cftry>
+	<cfset notifyOff = createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".common.cfc.NotificationSettings" : "common.cfc.NotificationSettings").init().getSkipped(val(application.blog.getUserIdByUserName(session.userName ?: "")), session.capabilityList ?: "", session.roles ?: "")>
+	<cfcatch type="any"></cfcatch>
+</cftry>
+<script>
+	document.addEventListener("DOMContentLoaded", function () {
+		if (!window.galaxiePulse) { return; }
+		var off = <cfoutput>#serializeJSON(notifyOff)#</cfoutput>;
+		galaxiePulse.subscribe("admin:activity", function (events, info) {
+			if (info.reset || typeof window.galaxieNotify !== "function") { return; }
+			events.filter(function (e) { return off.indexOf(e.kind) < 0; }).slice(-5).forEach(function (e) {
+				var on = e.postTitle ? " " + String.fromCharCode(8220) + e.postTitle + String.fromCharCode(8221) : ""; // Curly quotes by number: the server may not read this file as UTF-8.
+				if (e.kind === "comment") {
+					galaxieNotify(e.approved ? "New comment" : "New comment to approve",
+						(e.name || "Someone") + " commented on" + on + "." + (e.approved ? "" : " It's waiting for your approval."), "info");
+				} else if (e.kind === "follow") {
+					galaxieNotify("New follower", (e.name || e.email || "Someone") + " will get the new comments on" + on + ".", "info");
+				} else if (e.kind === "subscriber") {
+					galaxieNotify("New subscriber", (e.email || "Someone") + " subscribed to " + (on ? on.substring(1) : "the blog") + ".", "info");
+				} else if (e.kind === "postEmail") {
+					galaxieNotify("Post emailed", on.substring(1) + " was emailed to " + e.count + (e.count == 1 ? " subscriber." : " subscribers."), "info");
+				} else if (e.kind === "accessRequest") {
+					galaxieNotify("Access requested", (e.name || e.email || "A member") + " asked to read" + on + ". Add them in Member Groups.", "info");
+				} else if (e.kind === "cfblogs") {
+					galaxieNotify("On cfblogs", "Your post" + on + " is on cfblogs.org.", "info");
+				} else if (e.kind === "booking") {
+					galaxieNotify(e.pending ? "New booking to approve" : "New booking",
+						(e.name || "Someone") + " booked " + (e.what || "a time") + (e.when ? " for " + e.when : "") + "." + (e.pending ? " It's waiting for your approval." : ""), "info");
+				} else if (e.kind === "signup") {
+					galaxieNotify("Event sign-up", (e.name || "Someone") + " signed up for" + on + (Number(e.count) > 1 ? ", for " + e.count + " people." : "."), "info");
+				} else if (e.kind === "order") {
+					galaxieNotify("New order", (e.name || "Someone") + " ordered " + e.count + (Number(e.count) === 1 ? " item" : " items") + (e.total ? ", " + e.total : "") + ".", "info");
+				} else if (e.kind === "form") {
+					galaxieNotify("Form message", "A new message" + (e.what ? " from the " + e.what + " form" : "") + (e.name ? " from " + e.name : "") + ".", "info");
+				} else if (e.kind === "errors") {
+					// Errors fade too (owner): 15 seconds, a little longer than the rest.
+					var n = Number(e.count) || 1, kinds = Number(e.kinds) || 1;
+					galaxieNotify(n === 1 ? "An error" : n + " errors",
+						(n > 1 && kinds === 1 ? "The same error " + n + " times: " : (n > 1 ? kinds + " different errors. The newest: " : "")) + (e.latest || "") + " See the Error Log.",
+						"error", { seconds: 15 });
+				}
+			});
+		});
+	});
+</script>
+</cfif>
 </cfif>
 
 <!--- Member accounts (2026-10-15): "Sign in" in the menu, and the page an emailed sign-in link opens. Only when the owner has turned them on in Blog Options. See common/js/members.js. --->
-<cfif structKeyExists(application, "members") and application.members.isEnabled()>
+<!--- Not on the admin pages (owner 11-16): members can't use the admin site, and a member signing in from its sign-in page came
+back to that page, signed in as a member with their picture in the menu. --->
+<cfif structKeyExists(application, "members") and application.members.isEnabled() and left(cgi.script_name, len(application.baseUrl & "/admin/")) neq application.baseUrl & "/admin/">
 <script type="<cfoutput>#scriptTypeString#</cfoutput>">
 	galaxieLoader.members(function() {
 		galaxieMembers.init({ baseUrl: '<cfoutput>#application.baseUrl#</cfoutput>', blogTitle: <cfoutput>#serializeJson(application.BlogDbObj.getBlogTitle())#</cfoutput> });
@@ -241,6 +316,48 @@ galaxieLoader.vantaEngine() while still dev-only/unmigrated. --->
 		var effect = animationEl.getAttribute('data-animation-effect');
 		var options = {};
 		try { options = JSON.parse(animationEl.getAttribute('data-animation-options') || '{}'); } catch(e) {}
+		<!--- The animation draws a new picture about 60 times a second for as long as the page is open (2026-12-07, Lighthouse).
+		On a computer without a graphics card (Lighthouse and PageSpeed Insights use one, and so do some office computers and
+		virtual desktops) the processor draws every picture itself, the page never rests, and PageSpeed Insights measured 4 to 21
+		seconds of Total Blocking Time on a post with an animation. So: it stops on the third picture when the browser draws
+		without a graphics card, when three of the first 120 pictures each take more than 40 ms, and when the first 60 take more
+		than 12 ms each on average (a computer with a graphics card takes 1 or 2); the last picture stays. It
+		pauses while it is scrolled out of sight. And it starts when the browser has nothing else to do, after the page has loaded. --->
+		function keepItLight(anim) {
+			if (!anim || typeof anim.animationLoop !== 'function') { return; }
+			var draw = anim.animationLoop, frames = 0, slowFrames = 0, drawTime = 0, stopped = false, hidden = false, running = true, software = false;
+			try {
+				var gl = anim.renderer && anim.renderer.getContext && anim.renderer.getContext();
+				var info = gl && gl.getExtension('WEBGL_debug_renderer_info');
+				software = /swiftshader|llvmpipe|softpipe|software|basic render/i.test(info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) : '');
+			} catch (e) {}
+			<!--- Vanta asks for the next picture with requestAnimationFrame(this.animationLoop), so this takes its place. --->
+			anim.animationLoop = function() {
+				if (stopped || hidden) { running = false; return; }
+				var start = performance.now();
+				draw.apply(anim, arguments);
+				frames++;
+				var took = performance.now() - start;
+				if (frames <= 120 && took > 40) { slowFrames++; }
+				if (frames <= 60) { drawTime += took; }
+				if ((software && frames >= 3) || slowFrames >= 3 || (frames === 60 && drawTime / 60 > 12)) {
+					stopped = true;
+					if (anim.req) { window.cancelAnimationFrame(anim.req); anim.req = null; }
+					running = false;
+				}
+			};
+			<!--- A new window size empties the canvas: draw the last picture again (Vanta's own resize runs first). --->
+			window.addEventListener('resize', function() {
+				if (stopped) { window.requestAnimationFrame(function() { draw.call(anim); }); }
+			});
+			if ('IntersectionObserver' in window) {
+				new IntersectionObserver(function(entries) {
+					hidden = !entries[entries.length - 1].isIntersecting;
+					if (!hidden && !stopped && !running) { running = true; anim.prevNow = performance.now(); anim.animationLoop(); }
+				}).observe(animationEl);
+			}
+		}
+		function startAnimation() {
 		galaxieLoader.heroAnimationEngine(effect, function() {
 			var vantaOptions = {el: animationEl, mouseControls: false, touchControls: false, gyroControls: false};
 			<!--- 2026-10-03: only color values (saved as "#hex" strings) need the hex-to-number conversion -
@@ -261,9 +378,11 @@ galaxieLoader.vantaEngine() while still dev-only/unmigrated. --->
 				vantaOptions.texturePath = '<cfoutput>#application.baseUrl#</cfoutput>/common/libs/vanta/noise.png';
 			}
 			if (window.VANTA && window.VANTA[effect]) {
-				window.VANTA[effect](vantaOptions);
+				keepItLight(window.VANTA[effect](vantaOptions));
 			}
 		});
+		}
+		if (window.requestIdleCallback) { window.requestIdleCallback(startAnimation, { timeout: 2000 }); } else { setTimeout(startAnimation, 200); }
 	})();
 </script>
 <!--- Disqus tail end script to enable the number of page views and the comment count. Only include this when we are looking at the blog. Disqus comments are obviously not going to be available in the admin page! --->
@@ -272,3 +391,21 @@ galaxieLoader.vantaEngine() while still dev-only/unmigrated. --->
 </cfif>
 <!--- The site's custom code for the end of the page (Themes window, Custom code), set in pageSettings.cfm. --->
 <cfif includeCustomCode and len(trim(tailEndScripts))><cfoutput>#tailEndScripts#</cfoutput></cfif>
+<!--- A first visit (2026-11-19, visitorTracking.cfm): the server saved nothing for a visitor without the gauid cookie. The browser
+records the visit now that the page has loaded (ProxyController.cfc recordFirstVisit), which also sets the cookie. Bots that don't
+run JavaScript never send it, so they leave no visitor rows. Written per request, outside the page cache. --->
+<cfif structKeyExists(request, "galaxieFirstVisit")>
+<script>
+	(function () {
+		try {
+			var data = new URLSearchParams();
+			data.append("postId", "<cfoutput>#val(request.galaxieFirstVisit.postId)#</cfoutput>");
+			data.append("home", "<cfoutput>#request.galaxieFirstVisit.home ? 'true' : 'false'#</cfoutput>");
+			data.append("referrer", document.referrer || "");
+			data.append("screenWidth", String(window.screen ? screen.width : ""));
+			data.append("screenHeight", String(window.screen ? screen.height : ""));
+			fetch("<cfoutput>#application.baseUrl#</cfoutput>/common/cfc/ProxyController.cfc?method=recordFirstVisit", { method: "POST", body: data, credentials: "same-origin", keepalive: true });
+		} catch (e) {}
+	})();
+</script>
+</cfif>

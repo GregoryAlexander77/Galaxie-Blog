@@ -16,8 +16,7 @@
 	<cfinclude template="#application.baseUrl#/common/libs/jsGrid/kendoThemeCss.cfm">
 	<script type="text/javascript" src="#application.baseUrl#/common/libs/jsGrid/jsgrid.min.js"></script>
 	<script type="text/javascript" src="#application.baseUrl#/common/libs/dayjs/dayjs.min.js"></script>
-	</cfoutput><!-- Fontawesome css -->
-	<link rel="stylesheet" href="https://stackpath.bootstrapcdn.com/font-awesome/4.7.0/css/font-awesome.min.css">
+	</cfoutput><!--- Font Awesome: the admin page already loads 6.7.2 (head.cfm), and 6 still answers to the 4.x name "FontAwesome" used by the buttons below, so the old 4.7 link from stackpath.bootstrapcdn.com is gone (2026-11-11). --->
 	
 	<cfif themeGridType eq 'themeProperty'>
 		<p>All columns are sortable and most are searchable. To search, enter the search term on top of the column and click the search link at the right of the page. To make one of the themes your only default theme, click on the selected theme checkbox and click on the update checkmark on the right of the page. There are extensive theme properties available by clicking on the theme name links.</p>
@@ -93,7 +92,7 @@
 	  <tr valign="middle" height="30px">
 		<td align="left" width="75%" class="<cfoutput>#thisContentClass#</cfoutput>">
 			<cfif themeGridType eq 'themeProperty'>
-				<button id="newTheme" name="newTheme" class="k-button k-primary" type="button" onClick="createAdminInterfaceWindow(37, 'newTheme');">Create New Theme</button>
+				<button id="newTheme" name="newTheme" class="k-button k-primary" type="button" title="Start a new theme as a copy of one you have" onClick="createAdminInterfaceWindow(37, 'newTheme');">Create New Theme</button>
 			<cfelseif themeGridType eq 'contentTemplate'>
 				<b>Please select a theme to continue.</b>
 			</cfif>
@@ -174,7 +173,7 @@
 			pageLoading: false,
 			pageSize: 15,
 			pageButtonCount: 5,
-			deleteConfirm: "Do you really want to delete this theme?",
+			deleteConfirm: "Switch this theme off? Its settings are kept, and you can switch it back on with Use Theme.",
 			<!--- There can only be one selected theme. The server deselects the other themes when one is selected, so reload the grid to show the others unchecked. --->
 			onItemUpdated: function(args) {
 				if (args.item.SelectedTheme) {
@@ -389,15 +388,15 @@
 			updateButtonClass: "jsgrid-update-button",
 			cancelEditButtonClass: "jsgrid-cancel-edit-button",
 
-			searchModeButtonTooltip: "Switch to searching",
-			insertModeButtonTooltip: "Switch to inserting",
-			editButtonTooltip: "Edit",
-			deleteButtonTooltip: "Delete",
-			searchButtonTooltip: "Search",
-			clearFilterButtonTooltip: "Clear filter",
-			insertButtonTooltip: "Insert",
-			updateButtonTooltip: "Update",
-			cancelEditButtonTooltip: "Cancel edit",
+			searchModeButtonTooltip: "Show the search row",
+			insertModeButtonTooltip: "Show the row for adding a new theme",
+			editButtonTooltip: "Change this row here in the grid",
+			deleteButtonTooltip: "Switch this theme off; its settings are kept",
+			searchButtonTooltip: "Search for what you typed in the search row",
+			clearFilterButtonTooltip: "Clear the search and show everything",
+			insertButtonTooltip: "Add this new theme",
+			updateButtonTooltip: "Save the changes to this row",
+			cancelEditButtonTooltip: "Throw away the changes to this row",
 
 			editButton: <cfoutput>#showEditButton#</cfoutput>,
 			deleteButton: true,

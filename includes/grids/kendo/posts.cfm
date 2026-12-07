@@ -15,7 +15,7 @@
 <head><cfoutput>
 	<script type="text/javascript" src="#application.baseUrl#/common/libs/dayjs/dayjs.min.js"></script>
 	</cfoutput>
-	<p><cfif not session.isMobile>All columns are sortable and searchable/filterable. Blog Posts have a date and are placed on the main blog page. To release a blog post, check the Released checkbox and click Save on the toolbar.</cfif> Click on a post's title or body to view its details.</p>
+	<p><cfif not session.isMobile>All columns are sortable and searchable/filterable. Blog Posts have a date and are placed on the main blog page. To release a blog post, check the Released checkbox and click Save on the toolbar.</cfif> Click on a post's title or body to view its details. Delete here takes a post off your site; to show it again, open it and uncheck Remove. A post deleted for good from its details can be brought back for 30 days from <a href="javascript:createAdminInterfaceWindow(131);">Deleted posts and pages</a>.</p>
 	<button id="newPostBtn" class="k-button k-primary" type="button" onclick="createAdminInterfaceWindow(24,'newPost');">Create New Post</button>
 </head>
 
@@ -35,7 +35,7 @@
 	}
 </script>
 <script type="text/x-kendo-template" id="titleTemplate">
-	<a href="javascript:createAdminInterfaceWindow(6, #: PostId #);">#: Title #</a>
+	<a href="javascript:createAdminInterfaceWindow(6, #: PostId #);">#: Title #</a># if (data.ReadAccess) { # <i class="fas fa-lock galaxieGridLock" title="#: data.ReadAccess === 'members' ? 'Only signed-in members can read this' : 'Only members in some groups can read this' #" aria-label="#: data.ReadAccess === 'members' ? 'Only signed-in members can read this' : 'Only members in some groups can read this' #"></i># } #
 </script>
 <cfif not session.isMobile>
 <cfsilent><!--- The preview is plain text (see postBodyPreview above), so it is encoded with #: #. ---></cfsilent>
@@ -95,6 +95,7 @@
 		<!--- Response from updatePostViaKendoGrid may ask us to prompt for emailing subscribers, same as the jsGrid version. --->
 		postsDs.bind("requestEnd", function(e) {
 			if (e.type === "update" && e.response && e.response.promptToEmailSubscriber) {
+				var savedPostId = e.response.postId;
 				$.when(kendo.ui.ExtYesNoDialog.show({
 					title: "Email Post?",
 					message: "Do you want to email this post to the subscribers?",
@@ -102,8 +103,8 @@
 					width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>",
 					height: "215px"
 				})).done(function(response) {
-					if (response['button'] == 'Yes' && e.response.postId) {
-						sendEmailToSubscribers(e.response.postId);
+					if (response['button'] == 'Yes' && savedPostId) {
+						sendEmailToSubscribers(savedPostId);
 					}
 				});
 			} else if (e.type === "update" && e.response && e.response.emailSent) {
@@ -112,6 +113,7 @@
 			}
 		});
 
+		galaxieGridKeepRow(postsDs);
 		$("#<cfoutput>#gridName#</cfoutput>").kendoGrid({
 			dataSource: postsDs,
 			editable: true,
@@ -179,7 +181,7 @@
 				filterable: true,
 				width: "<cfif session.isMobile>15<cfelse>7</cfif>%"
 			}, {
-				command: [galaxieGridDeleteCommand("post", ["Title"], "It is taken off your site.")],
+				command: [$.extend(galaxieGridDeleteCommand("post", ["Title"], "It is taken off your site. To show it again, open it and uncheck Remove."), { attr: 'title="Take this post off your site"' })],
 				title: "&nbsp;",
 				width: "<cfif session.isMobile>15<cfelse>7</cfif>%"
 			}]

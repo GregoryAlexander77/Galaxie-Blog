@@ -100,6 +100,7 @@
 				command: [{
 					name: "editWebForm",
 					text: "Edit",
+					attr: 'title="Change the questions and settings of this form"',
 					click: function(e) {
 						e.preventDefault();
 						var item = this.dataItem($(e.currentTarget).closest("tr"));
@@ -108,12 +109,13 @@
 				}, {
 					name: "webFormSubmissions",
 					text: "Submissions",
+					attr: 'title="See what people sent with this form"',
 					click: function(e) {
 						e.preventDefault();
 						var item = this.dataItem($(e.currentTarget).closest("tr"));
 						createAdminInterfaceWindow(85, item.WebFormId);
 					}
-				}, "destroy"],
+				}, { name: "destroy", attr: 'title="Delete this form and everything people sent with it"' }],
 				title: "&nbsp;",
 				width: "<cfif session.isMobile>35<cfelse>16</cfif>%"
 			}]

@@ -9,7 +9,7 @@
 <head><cfoutput>
 	<script type="text/javascript" src="#application.baseUrl#/common/libs/dayjs/dayjs.min.js"></script>
 	</cfoutput>
-	<p>Login history for <cfoutput>#encodeForHTML(URL.optArgs)#</cfoutput>. All columns are sortable and searchable/filterable.</p>
+	<p>Every time <cfoutput>#encodeForHTML(URL.optArgs)#</cfoutput> signed in to the admin site, newest first, with the IP address and browser. All columns can be sorted and filtered.</p>
 </head>
 
 <body>

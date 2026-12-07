@@ -30,7 +30,7 @@ not a grid: a small shop has a handful of products. --->
 					kendo.ui.ExtWaitDialog.hide();
 					if (typeof response === "string") { try { response = JSON.parse(response); } catch (e) {} }
 					if (response && response.success) {
-						$.when(kendo.ui.ExtAlertDialog.show({ title: "Saved", message: "The shop settings were saved.", icon: "k-ext-information" }));
+						galaxieSaved("The shop settings were saved.");
 					} else {
 						$.when(kendo.ui.ExtAlertDialog.show({ title: "Could not save", message: (response && response.errorMessage) || "The settings could not be saved.", icon: "k-ext-warning", width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>" }));
 					}
@@ -67,7 +67,7 @@ not a grid: a small shop has a handful of products. --->
 					kendo.ui.ExtWaitDialog.hide();
 					if (typeof response === "string") { try { response = JSON.parse(response); } catch (e) {} }
 					if (response && response.success) {
-						$.when(kendo.ui.ExtAlertDialog.show({ title: "Saved", message: "The labels were saved.", icon: "k-ext-information" }));
+						galaxieSaved("The labels were saved.");
 					} else {
 						$.when(kendo.ui.ExtAlertDialog.show({ title: "Could not save", message: (response && response.errorMessage) || "The labels could not be saved.", icon: "k-ext-warning", width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>" }));
 					}
@@ -93,7 +93,7 @@ not a grid: a small shop has a handful of products. --->
 		<td class="#blockClass#"></td>
 		<td class="#blockClass#">
 			<button type="button" class="k-button k-primary" onclick="createAdminInterfaceWindow(112, 0);">Add a product</button>
-			<button type="button" class="k-button" onclick="createAdminInterfaceWindow(113, 'paid');">Orders</button>
+			<button type="button" class="k-button" onclick="createAdminInterfaceWindow(113, 'paid');" title="See what people bought and what is left to ship">Orders</button>
 		</td>
 	</tr>
 	<tr class="blockSpacer"><td colspan="2" class="#blockClass#"></td></tr>
@@ -102,7 +102,7 @@ not a grid: a small shop has a handful of products. --->
 	<cfset blockClass = HtmlUtilsObj.getKendoClass(blockClass)>
 	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
 	<tr>
-		<td class="#blockClass#"><button type="button" class="k-button k-primary" style="width: 100%;" onclick="createAdminInterfaceWindow(24, 'newShop');">New shop page</button></td>
+		<td class="#blockClass#"><button type="button" class="k-button k-primary" style="width: 100%;" onclick="createAdminInterfaceWindow(24, 'newShop');" title="Make a page that lists your products">New shop page</button></td>
 		<td class="#blockClass#">Where visitors shop: a page with your text and the products under it. It stays up, isn't dated and isn't in your RSS feed.<cfloop array="#shopPages#" index="thisShopPage"><br/><a href="#encodeForHtmlAttribute(thisShopPage.url)#" target="_blank" rel="noopener">#encodeForHtml(thisShopPage.title)#</a> (#encodeForHtml(thisShopPage.label)#<cfif not thisShopPage.released>, not published yet</cfif>) <a href="javascript:createAdminInterfaceWindow(116, #thisShopPage.postId#);">Change</a></cfloop></td>
 	</tr>
 	<tr class="blockSpacer"><td colspan="2" class="#blockClass#"></td></tr>

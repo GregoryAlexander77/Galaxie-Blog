@@ -24,6 +24,12 @@ replies one level deep. Needs: postId, postLink (the post's address) and allowCo
 											<cfset arrayAppend(topComments, oneComment)>
 										</cfif>
 									 </cfloop>
+									 <!--- Members' pictures (2026-11-15): a comment posted by a signed-in member shows their picture instead of Gravatar.
+									 One query for the whole post; Members.cfc never matches by the email typed in the form. --->
+									 <cfset commentPictures = {}>
+									 <cfif structKeyExists(application, "members") and arrayLen(comments)>
+										<cfset commentPictures = application.members.getCommentPictures(structKeyArray(commentById))>
+									 </cfif>
 									 </cfsilent>
 									 <cfparam name="commentLoopCount" default="1">
 								<cfloop from="1" to="#arrayLen(topComments)#" index="i">
@@ -62,10 +68,22 @@ replies one level deep. Needs: postId, postLink (the post's address) and allowCo
 										 </tr>
 										 <tr class="#rowClass#">
 											<td<cfif isReply> class="galaxieCommentReply"</cfif>>
-												<img src="https://www.gravatar.com/avatar/#lcase(hash(lcase(commenterEmail)))#?s=64&amp;r=pg&amp;d=#application.blogHostUrl#/images/defaultAvatar.gif" title="#commenterFullName#'s Gravatar" alt="#commenterFullName#'s Gravatar" border="0" class="avatar avatar-64 photo" height="64" width="64" align="left" style="padding: 5px"  />
+												<cfif structKeyExists(commentPictures, commentId)>
+												<img src="#encodeForHtmlAttribute(commentPictures[commentId])#" title="#commenterFullName#" alt="#commenterFullName#'s picture" border="0" class="avatar avatar-64 photo" height="64" width="64" align="left" style="padding: 5px; object-fit: cover;" />
+												<cfelse>
+												<img src="#encodeForHtmlAttribute(application.Udf.gravatarUrl(commenterEmail))#" title="#commenterFullName#'s Gravatar" alt="#commenterFullName#'s Gravatar" border="0" class="avatar avatar-64 photo" height="64" width="64" align="left" style="padding: 5px"  />
+												</cfif>
 												#application.Udf.formatComment(comment)#
-												<!--- Reply (2026-10-22): a reply to a reply joins the same thread. --->
-												<cfif allowComment><p class="galaxieCommentReplyLink"><button type="button" class="k-button" onclick="createAddCommentSubscribeWindow('#postId#', 'addComment', #session.isMobile#, #topComments[i]["CommentId"]#);" aria-label="Reply to #commenterFullName#">Reply</button></p></cfif>
+												<!--- The comment's footer (2026-11-16, owner): reactions on the left, Reply on the right. The counts and the visitor's own
+												choice aren't in this html (it's cached and shared); common/js/galaxieCommentReactions.js fills them in. --->
+												<div class="galaxieCommentFooter">
+													<span class="galaxieCommentReactions" data-post-id="#postId#" data-comment-id="#commentId#">
+														<button type="button" class="k-button galaxieReact" data-vote="1" aria-label="Thumbs up" aria-pressed="false"><i class="far fa-thumbs-up" aria-hidden="true"></i></button><span class="galaxieReactCount" data-vote="1">0</span>
+														<button type="button" class="k-button galaxieReact" data-vote="-1" aria-label="Thumbs down" aria-pressed="false"><i class="far fa-thumbs-down" aria-hidden="true"></i></button><span class="galaxieReactCount" data-vote="-1">0</span>
+													</span>
+													<!--- Reply (2026-10-22): a reply to a reply joins the same thread. --->
+													<cfif allowComment><button type="button" class="k-button galaxieCommentReplyLink" onclick="createAddCommentSubscribeWindow('#postId#', 'addComment', #session.isMobile#, #topComments[i]["CommentId"]#);" aria-label="Reply to #commenterFullName#">Reply</button></cfif>
+												</div>
 											</td>
 										 </tr>
 									 </cfloop>

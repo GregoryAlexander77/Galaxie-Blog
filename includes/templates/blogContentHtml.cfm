@@ -255,6 +255,35 @@
 				<!--- We need the providers video id (i.e. the YouTube or Vimeo video Id.) This is captured when creating or updating the enclosure --->
 				<cfset providerVideoId = getPost[i]["ProviderVideoId"]>
 				<cfset moreBody = getPost[i]["MoreBody"]>
+				<!--- Members-only posts (2026-11-19, owner, step 1): a visitor who can't read this post gets the teaser (the text before the more
+				break, or its first two paragraphs) and the members card, and never the rest: the server leaves it out of the page. A copy of
+				the row, so nothing shared is changed. Members.cfc canReadPost, Renderer.cfc getTeaserHtml and renderMembersOnlyCard. --->
+				<!--- "Show only to" blocks (step 6): taken out for this visitor before anything else reads the text; the cache name says which
+				blocks they see (postShowToKey). --->
+				<cfset postShowToKey = "">
+				<cfif RendererObj.hasShowTo(getPost[i]["Body"] & getPost[i]["MoreBody"])>
+					<cfset postShowAccess = structKeyExists(application, "members") ? application.members.searchAccess() : { all: false, members: false, groupIds: "" }>
+					<cfset postShowToKey = RendererObj.showToKey(getPost[i]["Body"] & getPost[i]["MoreBody"], postShowAccess)>
+					<cfset getPost[i] = duplicate(getPost[i])>
+					<cfset getPost[i]["Body"] = RendererObj.filterShowTo(getPost[i]["Body"], postShowAccess)>
+					<cfset getPost[i]["MoreBody"] = RendererObj.filterShowTo(getPost[i]["MoreBody"], postShowAccess)>
+					<cfset body = getPost[i]["Body"]>
+					<cfset moreBody = getPost[i]["MoreBody"]>
+					<cfheader name="Cache-Control" value="private, no-store">
+				</cfif>
+				<cfset postReadAccess = trim(structKeyExists(getPost[i], "ReadAccess") ? getPost[i]["ReadAccess"] : "")>
+				<cfset postLocked = len(postReadAccess) and not (structKeyExists(application, "members") and application.members.canReadPost(postReadAccess))>
+				<cfif postLocked>
+					<cfset getPost[i] = duplicate(getPost[i])>
+					<cfset getPost[i]["Body"] = RendererObj.getTeaserHtml(getPost[i]["Body"], moreBody)>
+					<cfset getPost[i]["MoreBody"] = "">
+					<cfset body = getPost[i]["Body"]>
+					<cfset moreBody = "">
+				</cfif>
+				<!--- Never kept by a browser or a proxy: who may see it changes when someone signs in or out. --->
+				<cfif len(postReadAccess) and getPageMode() eq 'post'>
+					<cfheader name="Cache-Control" value="private, no-store">
+				</cfif>
 				<cfset allowComment = getPost[i]["AllowComment"]>
 				<cfset released = getPost[i]["Released"]>
 				<cfset mailed = getPost[i]["Mailed"]>
@@ -334,10 +363,15 @@
 				already uses to partition this cache by device. 2026-10-03: renamed from +noVanta/vantaEligible
 				while still dev-only/unmigrated. --->
 				<cfset animationEligible = (getPageMode() eq 'post' and not session.isMobile)>
+				<!--- getPost[i] (2026-11-19): was getPost[1], which gave every post in a listing of full posts the first post's cache file.
+				A members-only post has two copies, the whole post and the teaser (+full / +teaser), so a visitor only ever gets the one they may read. --->
+				<!--- A signed-in member who still can't read it (a group post, step 3) gets Ask for access instead of Sign in: a third copy. --->
+				<cfset postMemberSignedIn = postLocked and structKeyExists(application, "members") and not structIsEmpty(application.members.getCurrentMember())>
+				<cfset postAccessSuffix = (len(postReadAccess) ? (postLocked ? (postMemberSignedIn ? '+teaserMember' : '+teaser') : '+full') : '') & postShowToKey>
 				<cfif session.isMobile>
-					<cfset cacheName = 'postId=' & getPost[1]["PostId"] & '+themeId=' & themeId & '+mobile'>
+					<cfset cacheName = 'postId=' & getPost[i]["PostId"] & '+themeId=' & themeId & '+mobile' & postAccessSuffix>
 				<cfelse>
-					<cfset cacheName = 'postId=' & getPost[1]["PostId"] & '+themeId=' & themeId & (animationEligible ? '' : '+noAnimation')>
+					<cfset cacheName = 'postId=' & getPost[i]["PostId"] & '+themeId=' & themeId & (animationEligible ? '' : '+noAnimation') & postAccessSuffix>
 				</cfif>
 				<!--- galaxieCache will read content between the cfmodule tags (or a normal tag) and save the content to the file system. This can't be in a cfsilent block --->
 				</cfsilent>
@@ -496,12 +530,13 @@
 								<!--- The event card (2026-10-15), when the post is an event: date, where, Add to calendar (common/cfc/Events.cfc renderCard). --->
 								<!--- With a hero, the card moves to just below it (2026-10-16). --->
 								<cfif getPageMode() eq 'post' and structKeyExists(application, "events")>#application.events.renderCard(postId = postId, title = title, postUrl = postLink, heroKind = (request.galaxieHeroKind ?: ""))#</cfif>
-								#post#	
+								<!--- A members-only post the visitor can't read: the teaser fading out, then the members card (2026-11-19). --->
+								<cfif postLocked><div class="galaxieTeaser">#post#</div>#RendererObj.renderMembersOnlyCard(isPage = postIsPage, readAccess = postReadAccess, postId = postId, signedIn = postMemberSignedIn)#<cfelse>#post#</cfif>
 								<!--- A booking page (2026-10-17): the booking form under the page's text (Bookings.cfc renderPageWidgetHtml). --->
 								<!--- Not when the text already has a booking placed with Insert > Booking (2026-10-17), so it's never shown twice. --->
-								<cfif getPageMode() eq 'post' and structKeyExists(application, "bookings") and not reFindNoCase('class="galaxieBooking["[:space:]]', post)>#application.bookings.renderPageWidgetHtml(postId)#</cfif>
+								<cfif not postLocked and getPageMode() eq 'post' and structKeyExists(application, "bookings") and not reFindNoCase('class="galaxieBooking["[:space:]]', post)>#application.bookings.renderPageWidgetHtml(postId)#</cfif>
 								<!--- A shop page (2026-10-21): the products under the page's text (Shop.cfc renderPageWidgetHtml). --->
-								<cfif getPageMode() eq 'post' and postIsPage and structKeyExists(application, "shop") and not findNoCase('data-product="*"', post)>#application.shop.renderPageWidgetHtml(postId)#</cfif>
+								<cfif not postLocked and getPageMode() eq 'post' and postIsPage and structKeyExists(application, "shop") and not findNoCase('data-product="*"', post)>#application.shop.renderPageWidgetHtml(postId)#</cfif>
 								<!--- If the more tag exists and we are not looking at a page, summarize the content (done when we set the postContent in logic above) and render a button to get to the full post. --->
 							<cfif len(morebody)>
 								<!--- Show a button in single page mode --->
@@ -517,7 +552,7 @@
 							</cfif><!---<cfif len(morebody)>--->
 							<!--- Forms assigned to this post under "Show on" in the form editor (2026-10-13): the form, its sign-up list or both,
 							below the post's text. Only placeholders are written here, as the page is cached; common/js/webForms.js fetches them. --->
-							<cfif getPageMode() eq 'post' and structKeyExists(application, "webForms")>
+							<cfif not postLocked and getPageMode() eq 'post' and structKeyExists(application, "webForms")>
 								<cfloop array="#application.webForms.getPlacementsForPost(postId)#" index="webFormPlacement">
 									<cfif webFormPlacement.showForm><div class="galaxieWebForm" data-webform="#encodeForHtmlAttribute(webFormPlacement.alias)#"></div></cfif>
 									<cfif webFormPlacement.showList><div class="galaxieWebFormList" data-webform="#encodeForHtmlAttribute(webFormPlacement.alias)#"></div></cfif>
@@ -872,6 +907,8 @@
 							<cfset showCommentInterface = true>
 						</cfif>
 						<cfif postIsBookingPage><cfset showCommentInterface = false></cfif>
+						<!--- Comments on a members-only post are for the people who can read it (2026-11-19). --->
+						<cfif postLocked><cfset showCommentInterface = false></cfif>
 								
 						</cfsilent>
 						<cfoutput>
@@ -956,6 +993,11 @@
 									<cfinclude template="content/postComments.cfm">
 							</div><!---<div id="comment#CommentId#" class="widget k-content" style="display:none;">--->
 							</cfmodule><!--- End Cache Comment --->
+							<!--- Comment reactions (2026-11-16): the counts and the visitor's own choice, filled in after the page loads. Outside the cache. --->
+							<cfif not structKeyExists(application, "commentReactionsJsVersion")>
+								<cftry><cfset application.commentReactionsJsVersion = dateTimeFormat(getFileInfo(expandPath(application.baseUrl & "/common/js/galaxieCommentReactions.js")).lastModified, "yyyymmddHHnnss")><cfcatch type="any"><cfset application.commentReactionsJsVersion = application.blog.getVersion()></cfcatch></cftry>
+							</cfif>
+							<script src="#application.baseUrl#/common/js/galaxieCommentReactions.js?v=#encodeForUrl(application.commentReactionsJsVersion)#" data-url="#encodeForHtmlAttribute(application.proxyControllerUrl)#" defer></script>
 						</cfif><!---<cfif application.includeDisqus>--->
 						</cfif><!---<cfif showCommentInterface>--->
 						</span><!---<span class="innerContentContainer">--->

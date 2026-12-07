@@ -10,9 +10,9 @@
 	<cfinclude template="#application.baseUrl#/common/libs/jsGrid/kendoThemeCss.cfm">
 	<script type="text/javascript" src="#application.baseUrl#/common/libs/jsGrid/jsgrid.min.js"></script>
 	<script type="text/javascript" src="#application.baseUrl#/common/libs/dayjs/dayjs.min.js"></script>
-	</cfoutput><!-- Fontawesome css -->
-	<link rel="stylesheet" href="https://stackpath.bootstrapcdn.com/font-awesome/4.7.0/css/font-awesome.min.css">
+	</cfoutput><!--- Font Awesome: the admin page already loads 6.7.2 (head.cfm), and 6 still answers to the 4.x name "FontAwesome" used by the buttons below, so the old 4.7 link from stackpath.bootstrapcdn.com is gone (2026-11-11). --->
 	
+	<p>Categories are the main subjects of your blog, such as News or Tutorials. A post can be in one or more, and each category gets its own page of its posts, listed in the site's menu and archives. Keep them few and broad.</p>
 	<p>All columns are sortable and most are searchable. To search, enter the search term on top of the column and click the search link at the right of the page. To change a category, click on a row, enter text, and click on the update checkmark on the right of the page.</p>
 	
 	<style>
@@ -355,15 +355,15 @@
 				updateButtonClass: "jsgrid-update-button",
 				cancelEditButtonClass: "jsgrid-cancel-edit-button",
 
-				searchModeButtonTooltip: "Switch to searching",
-				insertModeButtonTooltip: "Switch to inserting",
-				editButtonTooltip: "Edit",
-				deleteButtonTooltip: "Delete",
-				searchButtonTooltip: "Search",
-				clearFilterButtonTooltip: "Clear filter",
-				insertButtonTooltip: "Insert",
-				updateButtonTooltip: "Update",
-				cancelEditButtonTooltip: "Cancel edit",
+				searchModeButtonTooltip: "Show the search row",
+				insertModeButtonTooltip: "Show the row for adding a new category",
+				editButtonTooltip: "Change this row here in the grid",
+				deleteButtonTooltip: "Delete this category",
+				searchButtonTooltip: "Search for what you typed in the search row",
+				clearFilterButtonTooltip: "Clear the search and show everything",
+				insertButtonTooltip: "Add this new category",
+				updateButtonTooltip: "Save the changes to this row",
+				cancelEditButtonTooltip: "Throw away the changes to this row",
 
 				editButton: <cfoutput>#showEditButton#</cfoutput>,
 				deleteButton: true,

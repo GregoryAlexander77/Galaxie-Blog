@@ -11,6 +11,8 @@
 	lays the draft over it, and index.cfm turns the page caches off for that request. Visitors never see a draft.
 --->
 
+<!--- The logos, the phone logo size, the footer picture and the social media picture, per theme (2026-12-07), as the old Theme
+Settings screen had them. Branding still sets one picture for every theme. --->
 <cfset variables.lookFields = {
 	"KendoThemeId" = { kind = "kendo" },
 	"Breakpoint" = { kind = "choice", options = "0,1300" },
@@ -41,7 +43,13 @@
 	"HeaderBodyDividerImage" = { kind = "picture" },
 	"MenuBackgroundImage" = { kind = "picture" },
 	"TopMenuAlign" = { kind = "choice", options = "left,center,right" },
-	"CoverKendoMenuWithMenuBackgroundImage" = { kind = "bool" }
+	"CoverKendoMenuWithMenuBackgroundImage" = { kind = "bool" },
+	"LogoImage" = { kind = "picture" },
+	"LogoImageMobile" = { kind = "picture" },
+	"LogoMobileWidth" = { kind = "int", min = 20, max = 200 },
+	"LogoPaddingLeft" = { kind = "int", min = 0, max = 100 },
+	"FooterImage" = { kind = "picture" },
+	"DefaultLogoImageForSocialMediaShare" = { kind = "picture" }
 }>
 
 <!--- The site's own pictures (Branding): the same in every theme. --->
@@ -55,7 +63,8 @@
 <!--- A theme's own pictures (Customize), and the folder an uploaded one goes in. --->
 <cfset variables.pictureFolders = {
 	"BlogBackgroundImage" = "background", "BlogBackgroundImageMobile" = "background",
-	"HeaderBackgroundImage" = "header", "HeaderBodyDividerImage" = "divider", "MenuBackgroundImage" = "header"
+	"HeaderBackgroundImage" = "header", "HeaderBodyDividerImage" = "divider", "MenuBackgroundImage" = "header",
+	"LogoImage" = "logo", "LogoImageMobile" = "logo", "FooterImage" = "footer", "DefaultLogoImageForSocialMediaShare" = "logo"
 }>
 
 <!--- The content the Content tab lists, in the order shown. --->
@@ -201,6 +210,40 @@
 	<cfset application.blog.flushGalaxieCache(type = "all")>
 </cffunction>
 
+<cffunction name="renameTheme" access="public" returntype="void" output="false" hint="A theme's name (2026-12-07, as the old Theme Settings screen had it). Its address alias stays, so links to it keep working.">
+	<cfargument name="themeId" type="numeric" required="true">
+	<cfargument name="name" type="string" required="true">
+	<cfset var themeObj = entityLoadByPK("Theme", arguments.themeId)>
+	<cfset var newName = trim(reReplace(arguments.name, "[<>""]", "", "all"))>
+	<cfset var others = "">
+	<cfif isNull(themeObj)><cfset fail("That theme isn't there any more.")></cfif>
+	<cfif not len(newName)><cfset fail("Please type a name.")></cfif>
+	<cfif len(newName) gt 100><cfset fail("A theme name can be up to 100 characters.")></cfif>
+	<cfset others = ormExecuteQuery("SELECT ThemeId FROM Theme WHERE lower(ThemeName) = :name AND ThemeId <> :themeId", { name = lCase(newName), themeId = arguments.themeId })>
+	<cfif arrayLen(others)><cfset fail("Another theme already has that name.")></cfif>
+	<cfset themeObj.setThemeName(newName)>
+	<cfset entitySave(themeObj)>
+	<cfset ormFlush()>
+	<cfset application.blog.flushGalaxieCache(type = "all")>
+</cffunction>
+
+<cffunction name="setThemeOffered" access="public" returntype="void" output="false" hint="Whether visitors are offered this theme (Theme.UseTheme): in the theme menu, and in the daily change when no theme is picked (2026-12-07). One theme always stays offered.">
+	<cfargument name="themeId" type="numeric" required="true">
+	<cfargument name="offered" type="boolean" required="true">
+	<cfset var themeObj = entityLoadByPK("Theme", arguments.themeId)>
+	<cfif isNull(themeObj)><cfset fail("That theme isn't there any more.")></cfif>
+	<cfif not arguments.offered>
+		<cfif themeObj.getSelectedTheme() eq true><cfset fail("This is your site's theme, so visitors always get it. Pick another theme first.")></cfif>
+		<cfif ormExecuteQuery("SELECT count(ThemeId) FROM Theme WHERE UseTheme = 1 AND ThemeId <> :themeId", { themeId = arguments.themeId }, true) eq 0>
+			<cfset fail("At least one theme has to be offered.")>
+		</cfif>
+	</cfif>
+	<cfset themeObj.setUseTheme(arguments.offered ? true : false)>
+	<cfset entitySave(themeObj)>
+	<cfset ormFlush()>
+	<cfset application.blog.flushGalaxieCache(type = "all")>
+</cffunction>
+
 <!---//*****************************************************************************************************
 		A theme's look
 //******************************************************************************************************--->
@@ -265,6 +308,9 @@
 				<cfcase value="FontId"><cfset setting.setFontRef(entityLoadByPK("Font", clean[key]))></cfcase>
 				<cfcase value="MenuFontId"><cfset setting.setMenuFontRef(clean[key])></cfcase>
 				<cfcase value="BlogNameFontId"><cfset setting.setBlogNameFontRef(clean[key])></cfcase>
+				<!--- Text columns. --->
+				<cfcase value="LogoMobileWidth"><cfset setting.setLogoMobileWidth(toString(clean[key]))></cfcase>
+				<cfcase value="LogoPaddingLeft"><cfset setting.setLogoPaddingLeft(toString(clean[key]))></cfcase>
 				<!--- Not a ThemeSetting column: saved to the blog's settings below. --->
 				<cfcase value="HeaderStyle"></cfcase>
 				<cfdefaultcase>
@@ -407,12 +453,21 @@
 <cffunction name="saveBrandPicture" access="public" returntype="string" output="false" hint="The site's logo, mobile logo, social media picture or footer picture: written to disk and set on EVERY theme, so it stays when the theme changes. An empty dataUrl clears it. Returns the full address of the new picture.">
 	<cfargument name="kind" type="string" required="true" hint="logo, logoMobile, social or footer">
 	<cfargument name="dataUrl" type="string" required="true">
+	<cfargument name="path" type="string" required="false" default="" hint="2026-12-07: instead of an upload, the path of a picture already in the images folder, such as /images/logo/logo.webp.">
 	<cfset var field = "">
 	<cfset var path = "">
 	<cfif not structKeyExists(variables.brandFields, arguments.kind)><cfset fail("The site has no picture called that.")></cfif>
 	<cfset field = variables.brandFields[arguments.kind]>
 	<cfif len(arguments.dataUrl)>
 		<cfset path = writePicture(arguments.dataUrl, field.folder, field.name, 4)>
+	<cfelseif len(trim(arguments.path))>
+		<cfset path = trim(arguments.path)>
+		<cfif not reFind("^/images/[A-Za-z0-9_\-./ ]+\.(jpg|jpeg|png|gif|webp|svg)$", path) or find("..", path)>
+			<cfset fail("Type a path in the blog's images folder that ends in .png, .gif, .jpg, .webp or .svg.")>
+		</cfif>
+		<cfif not fileExists(expandPath(application.baseUrl & path))>
+			<cfset fail("There's no picture at #path#.")>
+		</cfif>
 	</cfif>
 	<cfquery dbtype="hql">
 		UPDATE ThemeSetting SET #field.column# = <cfqueryparam value="#path#" cfsqltype="cf_sql_varchar">
@@ -436,25 +491,50 @@
 	<cfset application.blog.flushGalaxieCache(type = "all")>
 </cffunction>
 
-<cffunction name="saveCustomCode" access="public" returntype="void" output="false" hint="The site's custom code, in every theme: head goes in each page's header, tail at the end of each page, favicon is the browser icon's tags (in the header too, on every page including the admin). Both arrive with script, style and meta tags renamed (bypassScriptProtection in blogJsContent.cfm), and are put back here.">
+<cffunction name="getCustomCodeByTheme" access="public" returntype="struct" output="false" hint="Each theme's own custom code, keyed by ThemeId (2026-12-07), for the Custom code tab's theme picker.">
+	<cfset var rows = ormExecuteQuery("SELECT ThemeId, ThemeSettingRef FROM Theme")>
+	<cfset var code = {}>
+	<cfset var row = "">
+	<cfloop array="#rows#" index="row">
+		<cfset code[toString(row[1])] = { "head" = row[2].getCustomHeaderHtml() ?: "", "tail" = row[2].getTailEndScripts() ?: "", "favicon" = row[2].getFavIconHtml() ?: "" }>
+	</cfloop>
+	<cfreturn code>
+</cffunction>
+
+<cffunction name="saveCustomCode" access="public" returntype="void" output="false" hint="The site's custom code (themeId 0, every theme; or one theme's own, 2026-12-07): head goes in each page's header, tail at the end of each page, favicon is the browser icon's tags (in the header too, on every page including the admin). Both arrive with script, style and meta tags renamed (bypassScriptProtection in blogJsContent.cfm), and are put back here.">
 	<cfargument name="head" type="string" required="true">
 	<cfargument name="tail" type="string" required="true">
 	<cfargument name="favicon" type="string" required="false" default="">
+	<cfargument name="themeId" type="numeric" required="false" default="0" hint="0: every theme. Otherwise only this theme.">
+	<cfset var themeObj = "">
 	<cfset var stringUtils = createObject("component", application.stringUtilsComponentPath)>
 	<cfset var headCode = len(trim(arguments.head)) ? stringUtils.sanitizeStrForDb(arguments.head) : "">
 	<cfset var tailCode = len(trim(arguments.tail)) ? stringUtils.sanitizeStrForDb(arguments.tail) : "">
 	<cfset var faviconCode = len(trim(arguments.favicon)) ? stringUtils.sanitizeStrForDb(arguments.favicon) : "">
 	<cfif len(headCode) gt 5000 or len(tailCode) gt 5000><cfset fail("Custom code can be up to 5,000 characters in each box.")></cfif>
 	<cfif len(faviconCode) gt 2000><cfset fail("The browser icon tags can be up to 2,000 characters.")></cfif>
-	<cfquery dbtype="hql">
-		UPDATE ThemeSetting
-		SET CustomHeaderHtml = <cfqueryparam value="#headCode#" cfsqltype="cf_sql_varchar">,
-			CustomHeaderHtmlApplyAcrossThemes = 1,
-			TailEndScripts = <cfqueryparam value="#tailCode#" cfsqltype="cf_sql_varchar">,
-			TailEndScriptsApplyAcrossThemes = 1,
-			FavIconHtml = <cfqueryparam value="#faviconCode#" cfsqltype="cf_sql_varchar">,
-			FavIconHtmlApplyAcrossThemes = 1
-	</cfquery>
+	<cfif arguments.themeId gt 0>
+		<cfset themeObj = entityLoadByPK("Theme", arguments.themeId)>
+		<cfif isNull(themeObj)><cfset fail("That theme isn't there any more.")></cfif>
+		<cfset themeObj.getThemeSettingRef().setCustomHeaderHtml(headCode)>
+		<cfset themeObj.getThemeSettingRef().setCustomHeaderHtmlApplyAcrossThemes(false)>
+		<cfset themeObj.getThemeSettingRef().setTailEndScripts(tailCode)>
+		<cfset themeObj.getThemeSettingRef().setTailEndScriptsApplyAcrossThemes(false)>
+		<cfset themeObj.getThemeSettingRef().setFavIconHtml(faviconCode)>
+		<cfset themeObj.getThemeSettingRef().setFavIconHtmlApplyAcrossThemes(false)>
+		<cfset entitySave(themeObj.getThemeSettingRef())>
+		<cfset ormFlush()>
+	<cfelse>
+		<cfquery dbtype="hql">
+			UPDATE ThemeSetting
+			SET CustomHeaderHtml = <cfqueryparam value="#headCode#" cfsqltype="cf_sql_varchar">,
+				CustomHeaderHtmlApplyAcrossThemes = 1,
+				TailEndScripts = <cfqueryparam value="#tailCode#" cfsqltype="cf_sql_varchar">,
+				TailEndScriptsApplyAcrossThemes = 1,
+				FavIconHtml = <cfqueryparam value="#faviconCode#" cfsqltype="cf_sql_varchar">,
+				FavIconHtmlApplyAcrossThemes = 1
+		</cfquery>
+	</cfif>
 	<cfset application.blog.flushGalaxieCache(type = "all")>
 </cffunction>
 

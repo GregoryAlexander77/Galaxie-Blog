@@ -10,7 +10,7 @@ removes a submission for good; Export downloads them all as CSV (ProxyController
 	<cfoutput>
 	<p><b>#encodeForHtml(webForm.title)#</b></p>
 	<p>
-		<a class="k-button" href="#application.baseUrl#/common/cfc/ProxyController.cfc?method=exportWebFormSubmissions&amp;webFormId=#webForm.webFormId#&amp;csrfToken=#encodeForUrl(csrfToken)#">Export to CSV</a>
+		<a class="k-button" href="#application.baseUrl#/common/cfc/ProxyController.cfc?method=exportWebFormSubmissions&amp;webFormId=#webForm.webFormId#&amp;csrfToken=#encodeForUrl(csrfToken)#" title="Download every submission as a spreadsheet file">Export to CSV</a>
 		<span class="k-form-hint">Opens in Excel or any spreadsheet. Deleting a submission removes it for good<cfif webForm.publicList>; Hide only leaves it out of the public sign-up list, and it keeps its spot under any choice limits</cfif>.</span>
 	</p>
 	</cfoutput>

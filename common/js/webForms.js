@@ -37,6 +37,13 @@ var galaxieWebForms = (function($) {
 			".galaxieWebFormCaptchaImage img { display: block; margin-bottom: 0.5em; max-width: 100%; }" +
 			".galaxieWebFormHp { position: absolute; left: -10000px; top: auto; width: 1px; height: 1px; overflow: hidden; }" +
 			".galaxieWebFormStatus { margin-top: 0.75em; }" +
+			".galaxieFormRows .galaxieWebFormStatus:not(:empty) { margin: 0; padding: 12px 14px; border-top: 1px solid rgba(128,128,128,0.35); }" +
+			".galaxieFormRows .galaxieWebFormStatus:empty { margin: 0; }" +
+			// Rows with alternating colors and a line between them, like the administrative site (2026-12-04, owner).
+			".galaxieFormRows { border: 1px solid rgba(128,128,128,0.35); border-radius: 8px; overflow: hidden; }" +
+			".galaxieFormRows .galaxieFormRow { margin: 0; padding: 12px 14px; }" +
+			".galaxieFormRows .galaxieFormRow.galaxieFormLine { border-top: 1px solid rgba(128,128,128,0.35); }" +
+			".galaxieFormRows .galaxieFormRowAlt { background-image: linear-gradient(rgba(128,128,128,0.1), rgba(128,128,128,0.1)); }" +
 			".galaxieEventPlaces, .galaxieEventPrice { margin: 0 0 0.75em 0; }" +
 			// The public sign-up list. On a phone each row becomes a small card, with the column name before each value.
 			".galaxieWebFormList { margin: 1.5em 0; }" +
@@ -110,6 +117,7 @@ var galaxieWebForms = (function($) {
 		var rows = table.find("tbody tr");
 		var count = placeholder.find(".galaxieWebFormListCount");
 		var total = rows.length;
+		var allText = count.text();
 		function stripe() {
 			table.find("tbody tr").filter(function() { return this.style.display !== "none"; }).each(function(i) { $(this).toggleClass("galaxieWebFormListAlt", i % 2 === 1); });
 		}
@@ -122,7 +130,7 @@ var galaxieWebForms = (function($) {
 				$(this).toggle(match);
 				if (match) { shown++; }
 			});
-			count.text(text.length ? shown + " of " + total : total + (total === 1 ? " sign-up" : " sign-ups"));
+			count.text(text.length ? shown + " of " + total : allText);
 			stripe();
 		});
 		// Click a heading to sort by it; click again to reverse. Numbers sort as numbers.
@@ -155,6 +163,17 @@ var galaxieWebForms = (function($) {
 				placeholder.empty().attr("hidden", "hidden");
 				return;
 			}
+			// A form that needs a sign-in (2026-11-19): why, and a Sign in button. Once they've signed in, the form loads again.
+			if (response.signIn === true) {
+				var signInBox = $('<div class="galaxieWebFormSignIn"></div>').append($("<p></p>").text(response.message || "Please sign in first."));
+				var signInButton = $('<button type="button" class="k-button k-primary">Sign in</button>');
+				signInButton.on("click", function() {
+					galaxieLoader.members(function() { galaxieMembers.openSignIn(); });
+				});
+				placeholder.empty().removeAttr("hidden").append(signInBox.append(signInButton));
+				$(document).one("galaxieMemberChanged", function() { loadForm(placeholder); });
+				return;
+			}
 			// An event whose sign-ups aren't open: only why (full, closed, postponed).
 			if (response.closed === true) {
 				placeholder.empty().removeAttr("hidden").append($('<p class="galaxieEventRsvpClosed"></p>').append($("<strong></strong>").text(response.message || "Sign-ups are closed.")));
@@ -170,6 +189,17 @@ var galaxieWebForms = (function($) {
 			}
 			var form = placeholder.find("form.galaxieWebFormForm");
 			form.data("token", response.token);
+			// Signed in (a form that needs it): their name to start with, and their account's email address, which can't be changed.
+			if (response.signedInAs) {
+				form.prepend($('<p class="galaxieWebFormSignedInAs"></p>').text("Signed in as " + response.signedInAs + "."));
+			}
+			$.each(response.prefill || {}, function(name, value) {
+				form.find(":input").filter(function() { return this.name === name; }).each(function() { if (!$(this).val()) { $(this).val(value); } });
+			});
+			$.each(response.lockedFields || [], function(i, name) {
+				form.find(":input").filter(function() { return this.name === name; }).prop("readonly", true);
+			});
+			colorRows(form);
 			setUpWidgets(form);
 			if (response.captcha === true) { loadCaptcha(form); }
 			form.on("submit", function(e) {
@@ -178,6 +208,13 @@ var galaxieWebForms = (function($) {
 			});
 		}).fail(function() {
 			placeholder.empty().attr("hidden", "hidden");
+		});
+	}
+
+	// Every row the form ends up with, whatever was added to it: the first one plain, the next one tinted, and so on.
+	function colorRows(form) {
+		form.addClass("galaxieFormRows").children().not(".galaxieWebFormHp, .galaxieWebFormStatus").each(function(i) {
+			$(this).addClass("galaxieFormRow").toggleClass("galaxieFormLine", i > 0).toggleClass("galaxieFormRowAlt", i % 2 === 1);
 		});
 	}
 

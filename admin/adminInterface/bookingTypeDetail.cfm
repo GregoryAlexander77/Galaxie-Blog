@@ -149,6 +149,8 @@ its refund window are in the Price section (2026-10-15). --->
 				depositIsPercent: $("#bookingTypeDepositUnit").val() === "percent",
 				balanceCollection: $("input[name=bookingTypeBalance]:checked").val() || "inPerson",
 				refundHours: $("#bookingTypeRefundHours").val() || 0,
+				memberGroupId: $("#bookingTypeMemberGroup").val() || 0,
+				memberGroupUntil: $("#bookingTypeMemberGroupUntil").val() || "always",
 				locationIds: $("input.bookingTypeLocation:checked").map(function() { return parseInt(this.value, 10); }).get(),
 				webFormId: $("#bookingTypeWebForm").data("kendoDropDownList").value(),
 				minNoticeHours: $("#bookingTypeMinNotice").val() || 0,
@@ -179,7 +181,7 @@ its refund window are in the Price section (2026-10-15). --->
 						try { refreshBookingTypesWindow(); } catch (error) {}
 						try { refreshInsertBookingWindow(response.bookingTypeId); } catch (error) {}
 						try { $("#bookingsWindow").data("kendoWindow").refresh(); } catch (error) {}
-						$.when(kendo.ui.ExtAlertDialog.show({ title: "Saved", message: "The booking type was saved.", icon: "k-ext-information" })).done(function() {
+						galaxieSaved("The booking type was saved.", function() {
 							$('#bookingTypeDetailWindow').kendoWindow('destroy');
 						});
 					} else {
@@ -234,7 +236,7 @@ its refund window are in the Price section (2026-10-15). --->
 			<img id="bookingTypeImagePreview" src="#encodeForHtmlAttribute(bookingType.imageUrl)#" alt="" style="width: 120px; height: 120px; object-fit: cover; border-radius: 6px; vertical-align: middle;<cfif not len(bookingType.imageUrl)> display: none;</cfif>">
 			<input type="file" id="bookingTypeImageInput" accept="image/jpeg,image/png,image/webp,image/gif" style="display: none;">
 			<button type="button" id="bookingTypeImageButton" class="k-button k-primary">Upload picture</button>
-			<button type="button" id="bookingTypeImageRemove" class="k-button"<cfif not len(bookingType.imageUrl)> style="display: none;"</cfif>>Remove</button>
+			<button type="button" id="bookingTypeImageRemove" class="k-button" title="Take the picture off this booking type"<cfif not len(bookingType.imageUrl)> style="display: none;"</cfif>>Remove</button>
 			<span id="bookingTypeImageStatus" class="k-form-hint"></span>
 		</td>
 	</tr>
@@ -371,6 +373,25 @@ its refund window are in the Price section (2026-10-15). --->
 	</tr>
 	<tr class="blockSpacer bookingTypePaidRow bookingTypeOnlineRow"><td colspan="2" class="border #blockClass#"></td></tr>
 	<tr class="bookingTypePaidRow bookingTypeOnlineRow"><td colspan="2" class="#blockClass#">0 = no automatic refunds. You can always refund from the booking in Bookings.</td></tr>
+	<!--- Member group (2026-11-19, members-only step 7): who books it goes into this group (MemberGroups.cfc syncBookingGroups). --->
+	<cfset bookingTypeGroupAccess = structKeyExists(application, "memberGroups") ? application.memberGroups.parseGroupAccess(bookingType.memberGroupAccess ?: "") : { groupId: 0, until: "always" }>
+	<cfset bookingTypeGroups = structKeyExists(application, "memberGroups") ? application.memberGroups.getGroups() : []>
+	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+	<tr>
+		<td class="#blockClass#" align="right"><label for="bookingTypeMemberGroup">Member group:</label></td>
+		<td class="#blockClass#">
+			<select id="bookingTypeMemberGroup" style="width: 260px;">
+				<option value="0">None</option>
+				<cfloop array="#bookingTypeGroups#" index="bookingTypeGroup"><option value="#bookingTypeGroup.groupId#"<cfif bookingTypeGroup.groupId eq bookingTypeGroupAccess.groupId> selected</cfif>>#encodeForHtml(bookingTypeGroup.name)#</option></cfloop>
+			</select>
+			<select id="bookingTypeMemberGroupUntil" style="width: 220px;">
+				<option value="always"<cfif bookingTypeGroupAccess.until eq "always"> selected</cfif>>No end</option>
+				<option value="end"<cfif bookingTypeGroupAccess.until eq "end"> selected</cfif>>Until the booking ends</option>
+				<cfloop list="7,30,90,365" index="bookingTypeDays"><option value="days:#bookingTypeDays#"<cfif bookingTypeGroupAccess.until eq "days:" & bookingTypeDays> selected</cfif>>#bookingTypeDays# days after it ends</option></cfloop>
+			</select>
+			<div class="k-form-hint" style="display: block;">Pages and posts limited to the group open for them while it lasts. Someone without an account gets it the first time they sign in: the confirmation email invites them. <a href="javascript:createAdminInterfaceWindow(132);">Member Groups</a></div>
+		</td>
+	</tr>
 	<tr class="blockSpacer bookingTypePaidRow bookingTypeOnlineRow"><td colspan="2" class="border #blockClass#"></td></tr>
 	<tr class="bookingTypePaidRow bookingTypeOnlineRow">
 		<td class="#blockClass#" align="right"><label for="bookingTypeRefundHours">Refunds:</label></td>
@@ -458,7 +479,7 @@ its refund window are in the Price section (2026-10-15). --->
 	# if (value.length) { #
 		<div>Category not found. Do you want to add '#: value #'?</div>
 		<br />
-		<button type="button" class="k-button" onclick="galaxieAddComboText('bookingTypeCategory')">Add Category</button>
+		<button type="button" class="k-button" onclick="galaxieAddComboText('bookingTypeCategory')" title="Add what you typed as a new category">Add Category</button>
 	# } else { #
 		<div>There are no categories yet. Type one to add it.</div>
 	# } #
@@ -467,7 +488,7 @@ its refund window are in the Price section (2026-10-15). --->
 	# var value = galaxieTypedText(instance); #
 	<div># if (value.length) { #Form not found. Do you want to build '#: value #'?# } else { #There are no forms yet.# } #</div>
 	<br />
-	<button type="button" class="k-button" onclick="galaxieAddRequest('bookingTypeWebForm'); createAdminInterfaceWindow(84, 0, #= kendo.htmlEncode(JSON.stringify(encodeURIComponent(value))) #)">Build Form</button>
+	<button type="button" class="k-button" onclick="galaxieAddRequest('bookingTypeWebForm'); createAdminInterfaceWindow(84, 0, #= kendo.htmlEncode(JSON.stringify(encodeURIComponent(value))) #)" title="Make a new form with this name">Build Form</button>
 </script>
 <script>
 	// Opens the chosen intake form in the form editor (window 84), where its questions (fields) are added or changed.

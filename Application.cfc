@@ -10,7 +10,7 @@
 	the server restarts: the running application keeps the old mapping, and reloading it from the admin (TestUtility.cfc
 	reloadOrm) needs a sign-in that may already be failing. Never set it back to an older date: that brings back the old
 	application if the server still holds it. Changing it signs everyone out once. --->
-	<cfset this.name = "GalaxieBlog_" & left(hash(getDirectoryFromPath(getCurrentTemplatePath())), 10) & "_20261109" />
+	<cfset this.name = "GalaxieBlog_" & left(hash(getDirectoryFromPath(getCurrentTemplatePath())), 10) & "_20261203" />
 	<!--- Preserve the case for database columns --->
 	<cfset this.serialization.preserveCaseForQueryColumn = true>
 	<!--- Set the root directory. This returns the full path. Note: this will have a forward slash at the end of the string '/' --->
@@ -171,6 +171,238 @@
 		</cfif>
 	</cffunction>
 
+	<!--- ?theme= on the home page only (2026-11-12). The Themes menu linked to "?theme=<alias>" with no path in front, so on
+	every page it pointed at that same page with ?theme= added. A scraper on hundreds of home connections took each theme on
+	each page (thousands of addresses) every 8 hours, about 240 at a time, and galaxieblog.org's database dropped connections
+	("Connection is closed", hundreds of errors). robots.txt already says Disallow: /*?theme=; that scraper ignores it.
+	The menu now links to the home page (baseUrl/?theme=). Any other page asked for with ?theme= is sent, with a 301, to the
+	same address without it, before any database work: a visitor who followed an old link still gets the theme (the theme
+	cookie is set here, as getSelectedThemeAlias would), and a bot gets the plain page it already knows.
+	Only GET and HEAD; never a .cfc. --->
+	<cffunction name="moveThemeToHomeOnly" access="private" returntype="void" output="false">
+		<cfset var requestUri = "">
+		<cfset var requestPath = "">
+		<cfset var homePath = "">
+		<cfset var keptPairs = []>
+		<cfset var pair = "">
+		<cfif not structKeyExists(url, "theme") or not listFindNoCase("GET,HEAD", cgi.request_method) or listLast(cgi.script_name, ".") eq "cfc">
+			<cfreturn>
+		</cfif>
+		<!--- The address as the visitor asked for it, before any URL rewrite (same order as redirectToCanonicalHost). --->
+		<cfif structKeyExists(cgi, "http_x_original_url") and len(cgi.http_x_original_url)>
+			<cfset requestUri = cgi.http_x_original_url>
+		<cfelseif structKeyExists(cgi, "request_uri") and len(cgi.request_uri)>
+			<cfset requestUri = cgi.request_uri>
+		<cfelse>
+			<cfset requestUri = cgi.script_name & cgi.path_info>
+		</cfif>
+		<cfset requestPath = listFirst(requestUri, "?")>
+		<!--- The home page: baseUrl, baseUrl/ or baseUrl/index.cfm (baseUrl is "" for a blog at the root, "/blog" in a folder). --->
+		<cfset homePath = reReplaceNoCase(requestPath, "/(index\.cfm)?/?$", "")>
+		<cfif homePath eq (application.baseUrl ?: "")>
+			<cfreturn>
+		</cfif>
+		<!--- Keep the visitor's choice, as getSelectedThemeAlias does (it's only used when no theme is selected). --->
+		<cfif reFind("^[A-Za-z0-9_-]{1,60}$", url.theme)>
+			<cfcookie name="theme" value="#url.theme#">
+		</cfif>
+		<!--- Same address, every other parameter kept. --->
+		<cfloop list="#cgi.query_string#" delimiters="&" index="pair">
+			<cfif lCase(urlDecode(listFirst(pair, "="))) neq "theme">
+				<cfset arrayAppend(keptPairs, pair)>
+			</cfif>
+		</cfloop>
+		<cflocation url="#requestPath##arrayLen(keptPairs) ? '?' & arrayToList(keptPairs, '&') : ''#" statusCode="301" addToken="false">
+	</cffunction>
+
+	<!--- ?mode=month on the home page only (2026-11-17, galaxieblog Error Log 213, 347 hits). The Monthly Archives pod linked to
+	"?mode=month&month=..&year=.." with no path in front - the same missing slash as the Themes menu above - so on every page it
+	pointed at that page with the month added, and crawlers fetched every page for every month (each one database work). The pod
+	now links to the home page. A month archive asked for on any other page is sent, with a 301, to the home page's month archive,
+	before any database work. Only GET and HEAD; never a .cfc. --->
+	<cffunction name="moveMonthArchiveToHome" access="private" returntype="void" output="false">
+		<cfset var requestUri = "">
+		<cfset var requestPath = "">
+		<cfset var homePath = "">
+		<cfif not structKeyExists(url, "mode") or url.mode neq "month" or not listFindNoCase("GET,HEAD", cgi.request_method) or listLast(cgi.script_name, ".") eq "cfc">
+			<cfreturn>
+		</cfif>
+		<cfif structKeyExists(cgi, "http_x_original_url") and len(cgi.http_x_original_url)>
+			<cfset requestUri = cgi.http_x_original_url>
+		<cfelseif structKeyExists(cgi, "request_uri") and len(cgi.request_uri)>
+			<cfset requestUri = cgi.request_uri>
+		<cfelse>
+			<cfset requestUri = cgi.script_name & cgi.path_info>
+		</cfif>
+		<cfset requestPath = listFirst(requestUri, "?")>
+		<cfset homePath = reReplaceNoCase(requestPath, "/(index\.cfm)?/?$", "")>
+		<cfif homePath eq (application.baseUrl ?: "")>
+			<cfreturn>
+		</cfif>
+		<cfif isValid("integer", url.month ?: "") and isValid("integer", url.year ?: "") and url.month gte 1 and url.month lte 12 and url.year gte 1990 and url.year lte 2200>
+			<cflocation url="#(application.baseUrl ?: '')#/?mode=month&month=#int(url.month)#&year=#int(url.year)#" statusCode="301" addToken="false">
+		</cfif>
+		<!--- A month that isn't one: the page on its own. --->
+		<cflocation url="#requestPath#" statusCode="301" addToken="false">
+	</cffunction>
+
+	<!--- File probes (2026-11-17, galaxieblog Error Log 201/202/216). Scanners ask for files through index.cfm - /index.cfm/.msmtprc,
+	/index.cfm/wp-config.php.txt, /index.cfm/secrets/anthropic.json - and each one used to go through the whole page, database and
+	all, and under a burst the database dropped connections. No Galaxie address has a dot after index.cfm (aliases are letters,
+	digits and dashes), so such a request gets the plain not-found page at once, before any database work. --->
+	<!--- Junk in the query string (2026-11-19, owner). Scanners send things like ?postId=86' or ?mode=month+AND+1=2. Each one
+	used to be a full page build (every different address misses the page cache), and on galaxieblog.org a burst of them on 11-18
+	(sitios-scanner, 32 requests) left the database unable to answer and timed pages out. Galaxie only ever uses these parameters with
+	simple values, so anything else gets a plain 400 here, before any database work. The admin is left alone. Empty values pass. --->
+	<cffunction name="rejectBadInput" access="private" returntype="void" output="true">
+		<cfset var name = "">
+		<cfset var value = "">
+		<cfset var bad = "">
+		<!--- Numbers (catid, category and tag: a list of them). --->
+		<cfset var numberParams = "postId,month,year,day,page,categoryId,tagId">
+		<cfset var numberListParams = "catid">
+		<!--- Plain words. --->
+		<cfset var wordParams = "mode,mode2">
+		<!--- Names and aliases: anything but quotes, brackets, <, >, =, ;, spaces and backslashes. postedby is left out: an author
+		may be O'Brien. --->
+		<cfset var nameParams = "theme,entry,alias,category,tag">
+		<cfset var booleanParams = "thumbnail,kcard">
+		<cfif isAdminRequest()><cfreturn></cfif>
+		<!--- A component's method (2026-11-19, scanners on GA's demo/WorldCountries.cfc sent getStates'[0] and SQL): a method name
+		is a plain name, so anything else is turned away here instead of ending up in the error log as "method not found". --->
+		<!--- Read from the request itself: Adobe ColdFusion takes "method" out of the url and form scopes for a .cfc request. --->
+		<cftry>
+			<cfset value = getPageContext().getRequest().getParameterValues("method")>
+			<cfif not isNull(value)>
+				<cfloop array="#value#" index="name">
+					<cfif len(trim(name)) and not reFind("^[A-Za-z_][A-Za-z0-9_]{0,99}$", trim(name))>
+						<cfset bad = "method">
+					</cfif>
+				</cfloop>
+			</cfif>
+			<cfcatch type="any"></cfcatch>
+		</cftry>
+		<cfif not len(bad) and ((structKeyExists(url, "method") and (not isSimpleValue(url.method) or (len(url.method) and not reFind("^[A-Za-z_][A-Za-z0-9_]{0,99}$", url.method))))
+			or (structKeyExists(form, "method") and (not isSimpleValue(form.method) or (len(form.method) and not reFind("^[A-Za-z_][A-Za-z0-9_]{0,99}$", form.method)))))>
+			<cfset bad = "method">
+		</cfif>
+		<cfset name = "">
+		<cfset value = "">
+		<cfloop collection="#url#" item="name">
+			<cfif len(bad)><cfbreak></cfif>
+			<cfset value = isSimpleValue(url[name]) ? trim(url[name]) : "x'">
+			<cfif not len(value)><cfcontinue></cfif>
+			<cfif listFindNoCase(numberParams, name) and not reFind("^[0-9]{1,10}$", value)>
+				<cfset bad = name>
+			<cfelseif listFindNoCase(numberListParams, name) and not reFind("^[0-9]{1,10}(,[0-9]{1,10})*$", value)>
+				<cfset bad = name>
+			<cfelseif listFindNoCase(wordParams, name) and not reFind("^[A-Za-z]{1,20}$", value)>
+				<cfset bad = name>
+			<!--- Plain checks for the backslash and white space: Adobe ColdFusion's regex rejects \s and \\ inside brackets. --->
+			<cfelseif listFindNoCase(nameParams, name) and (reFind("['""<>()=;]", value) or find(chr(92), value) or reFind("[ #chr(9)##chr(10)##chr(13)#]", value))>
+				<cfset bad = name>
+			<cfelseif listFindNoCase(booleanParams, name) and not listFindNoCase("true,false,yes,no,1,0", value)>
+				<cfset bad = name>
+			</cfif>
+			<cfif len(bad)><cfbreak></cfif>
+		</cfloop>
+		<cfif not len(bad)><cfreturn></cfif>
+		<!--- statuscode only: Adobe ColdFusion 2025 doesn't take statustext here. --->
+		<cfheader statuscode="400">
+		<cfcontent type="text/plain; charset=utf-8" reset="true"><cfoutput>Bad request.</cfoutput>
+		<cfabort>
+	</cffunction>
+
+	<cffunction name="stopFileProbes" access="private" returntype="void" output="true">
+		<!--- Only what comes after the page: behind a rewrite rule (IIS), path_info can carry the page itself, eg.
+		/blog/index.cfm/2026/11/16/my-post, so the ".cfm/" part is taken off first, as index.cfm does. --->
+		<cfset var afterPage = reReplaceNoCase(reReplaceNoCase(trim(cgi.path_info), ".+\.cfm/? *", ""), "^/+", "")>
+		<!--- An author's page is built from their name (postedby/J._R._Smith), which may have a dot: never stopped here. --->
+		<cfif listLast(cgi.script_name, "/") neq "index.cfm" or not find(".", afterPage) or reFindNoCase("^postedby/", afterPage)>
+			<cfreturn>
+		</cfif>
+		<cfset onMissingTemplate(cgi.script_name & cgi.path_info)>
+		<cfabort>
+	</cffunction>
+
+	<!--- Old addresses (2026-11-17, owner: importing from WordPress and other blogs). An imported post keeps its address from the old
+	blog in the PostOldUrl table (common/cfc/BlogPackage.cfc saveOldUrls); a visit to that address gets a 301 to the post's address
+	here, so old links and search results keep working. The addresses are read once into application.galaxieOldUrls (an import
+	clears it); a blog that never imported any has an empty list and nothing more is done. Only GET and HEAD, never the admin. --->
+	<cffunction name="intranetGate" access="private" returntype="void" output="false"
+			hint="Intranet mode (2026-11-19, owner, members-only step 5; Sign-in Options, Windows): a visitor who isn't signed in as a member or an admin user is sent to Windows sign-in, which IIS answers without asking on a PC in the domain, and comes back to the page they asked for. The admin site, the sign-in pages, the scheduled services and the components stay reachable: they do their own checks.">
+		<cfset var path = "">
+		<cfset var base = application.baseUrl ?: "">
+		<cftry>
+			<cfif not structKeyExists(application, "signIn") or application.signIn.getSetting("windowsIntranet", "0") neq "1">
+				<cfreturn>
+			</cfif>
+			<cfif not createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".common.cfc.WindowsSignIn" : "common.cfc.WindowsSignIn").init(application.signIn).isIntranet()>
+				<cfreturn>
+			</cfif>
+			<cfset path = cgi.script_name>
+			<cfif len(base) and left(path, len(base)) eq base><cfset path = mid(path, len(base) + 1, len(path))></cfif>
+			<cfloop list="/admin/,/signin/,/common/services/,/common/cfc/,/installer/" index="local.open">
+				<cfif left(path, len(local.open)) eq local.open><cfreturn></cfif>
+			</cfloop>
+			<cfif structKeyExists(session, "loggedIn") and isBoolean(session.loggedIn) and session.loggedIn><cfreturn></cfif>
+			<cfif structKeyExists(application, "members") and not structIsEmpty(application.members.getCurrentMember())><cfreturn></cfif>
+			<cfcatch type="any">
+				<!--- Anything unexpected while checking: let the page decide (members-only posts still check for themselves). --->
+				<cfreturn>
+			</cfcatch>
+		</cftry>
+		<!--- Back to the very page: a post's address goes on after index.cfm (path_info), which IIS sometimes repeats in full. --->
+		<cfset local.back = cgi.script_name & ((len(cgi.path_info) and cgi.path_info neq cgi.script_name) ? cgi.path_info : "") & (len(cgi.query_string) ? "?" & cgi.query_string : "")>
+		<cflocation url="#base#/signin/windows/member.cfm?returnUrl=#encodeForUrl(local.back)#" addToken="false">
+	</cffunction>
+
+	<cffunction name="moveOldAddress" access="private" returntype="void" output="false">
+		<cfset var q = "">
+		<cfset var requestUri = "">
+		<cfset var key = "">
+		<cfset var target = "">
+		<cfif not listFindNoCase("GET,HEAD", cgi.request_method) or listLast(cgi.script_name, ".") eq "cfc" or not structKeyExists(application, "blog")>
+			<cfreturn>
+		</cfif>
+		<cfif not structKeyExists(application, "galaxieOldUrls")>
+			<cfset application.galaxieOldUrls = {}>
+			<cftry>
+				<cfset q = queryExecute("SELECT OldPath, PostRef FROM PostOldUrl WHERE BlogRef = :blogId", { blogId: { value: application.BlogDbObj.getBlogId(), cfsqltype: "cf_sql_integer" } })>
+				<cfloop query="q"><cfset application.galaxieOldUrls[q.OldPath] = q.PostRef></cfloop>
+				<!--- No table yet: no imported addresses. --->
+				<cfcatch type="any"></cfcatch>
+			</cftry>
+		</cfif>
+		<cfif structIsEmpty(application.galaxieOldUrls)><cfreturn></cfif>
+		<!--- The address as the visitor asked for it, before any URL rewrite (as moveThemeToHomeOnly reads it). --->
+		<cfif structKeyExists(cgi, "http_x_original_url") and len(cgi.http_x_original_url)>
+			<cfset requestUri = cgi.http_x_original_url>
+		<cfelseif structKeyExists(cgi, "request_uri") and len(cgi.request_uri)>
+			<cfset requestUri = cgi.request_uri>
+		<cfelse>
+			<cfset requestUri = cgi.script_name & cgi.path_info>
+		</cfif>
+		<!--- Some servers leave the query string out of REQUEST_URI; WordPress's ?p= links need it. --->
+		<cfif not find("?", requestUri) and len(cgi.query_string)>
+			<cfset requestUri = requestUri & "?" & cgi.query_string>
+		</cfif>
+		<cfif findNoCase("/admin/", requestUri)><cfreturn></cfif>
+		<cfif not structKeyExists(application, "galaxiePackageHelper")>
+			<cfset application.galaxiePackageHelper = createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".common.cfc.BlogPackage" : "common.cfc.BlogPackage").init()>
+		</cfif>
+		<cfset key = application.galaxiePackageHelper.normalizeOldPath(requestUri)>
+		<cfif not len(key) or not structKeyExists(application.galaxieOldUrls, key)><cfreturn></cfif>
+		<cftry>
+			<cfset target = application.blog.getPostUrlByPostId(application.galaxieOldUrls[key])>
+			<cfcatch type="any"><cfreturn></cfcatch>
+		</cftry>
+		<!--- Never back to the same address. --->
+		<cfif len(target) and application.galaxiePackageHelper.normalizeOldPath(target) neq key>
+			<cflocation url="#target#" statuscode="301" addtoken="false">
+		</cfif>
+	</cffunction>
+
 	<cffunction name="OnRequestStart">
 
 		<!--- Suppresses the raw whitespace this function's own <cfset>/<cfif> plumbing would otherwise emit on
@@ -187,6 +419,9 @@
 			<cfset outputSuppressionEnabled = session.outputSuppressionEnabled>
 		</cfif>
 		<cfsetting enablecfoutputonly="#outputSuppressionEnabled#">
+
+		<!--- Junk in the query string gets a 400 before anything else runs (2026-11-19) - see rejectBadInput() above. --->
+		<cfset rejectBadInput()>
 
 		<!--- Requests for templates in the /admin/ folder are handled by the admin logic (logon, session flags, etc.) instead of the site logic below. --->
 		<cfif isAdminRequest()>
@@ -246,7 +481,11 @@
 
 		<!--- Reload the ORM schema. Note: forcing this to load on every page load will create ORM related errors when including the mapPreview.cfm template. The error is 'Orm not configured...' most likely due to the ORMReload statement interfering with the ORM initialization. ' --->
 		<!--- Security: URL.init/URL.reinit resets app-level vars and flushes all caches. Since this has real side effects, only allow it to be triggered via the URL when an administrator is already logged in (application.Udf.isLoggedIn() checks session.loggedin, the same session flag set by ProxyController.cfc's ajaxLogin() on successful admin login) - OR when we're in the middle of installing the blog (not getInstalled()), since the 7 part initial installer (installer/initial/step7Post.cfm) redirects here with ?init=1&install=true before any admin account exists to log into - OR when reinstallIni/reinstallDb are true (the developer-only flags declared at the top of this component, manually flipped by someone who already has file system access, used to force a re-run of the installer/data population). An anonymous request carrying ?init=1/?reinit=1 outside of these cases is silently ignored - no error, no indication the param was seen. --->
-		<cfif (isDefined("URL.init") or isDefined("URL.reinit")) and ((structKeyExists(application, "Udf") and application.Udf.isLoggedIn()) or reinstallIni or reinstallDb or not getInstalled())>
+		<!--- 2026-11-20: reloading by address is for administrators who may change server settings (EditServerSetting), the
+		same people the Refresh Site and Reload ORM icons are shown to. Any other admin user, or a page that tricks their
+		browser into loading the address, can't reload the site. --->
+		<cfset local.canReloadByUrl = (structKeyExists(application, "Udf") and application.Udf.isLoggedIn()) and structKeyExists(session, "capabilityList") and listFindNoCase(session.capabilityList, "EditServerSetting")>
+		<cfif (isDefined("URL.init") or isDefined("URL.reinit")) and (local.canReloadByUrl or reinstallIni or reinstallDb or not getInstalled())>
 
 			<!--- Reset the main app vars --->
 			<cfset getRootDirectoryPath(true)>
@@ -319,7 +558,7 @@
 				
 		<!--- Reload ORM --->
 		<!--- Security: ORMReload() is expensive and briefly disrupts every in-flight request against the ORM. Only allow ?reloadOrm=1 to trigger it when an administrator is already logged in (same application.Udf.isLoggedIn() check as above), OR when we're mid-install / a developer-forced reinstall is in progress (same reinstallIni/reinstallDb/not getInstalled() bypass used for URL.init/URL.reinit above) - the installer needs to be able to force an ORM reload before any admin account exists. An anonymous request carrying the param outside of these cases is silently ignored. --->
-		<cfif isDefined("URL.reloadOrm") and ((structKeyExists(application, "Udf") and application.Udf.isLoggedIn()) or reinstallIni or reinstallDb or not getInstalled())>
+		<cfif isDefined("URL.reloadOrm") and (local.canReloadByUrl or reinstallIni or reinstallDb or not getInstalled())>
 			<!--- 2026-10-13: set the long text columns for this database first (see applyDatabaseOrmTypes) - it otherwise runs only when the application starts, so a newly uploaded entity kept varchar(max) and its table was not created on MySQL/MariaDB. --->
 			<cfset structDelete(application, "ormTypesAppliedFor")>
 			<cfset applyDatabaseOrmTypes()>
@@ -327,7 +566,7 @@
 		</cfif>
 
 		<!--- Security: applicationStop() tears down the entire application for every visitor, forcing a full re-init on the next request. Only allow ?appStop=1 to trigger it when an administrator is already logged in (same application.Udf.isLoggedIn() check as above). Unlike URL.init/URL.reinit/URL.reloadOrm, this is not given an installer bypass, since nothing in the install flow ever sends this param. An anonymous request carrying the param is silently ignored. --->
-		<cfif isDefined("URL.appStop") and application.Udf.isLoggedIn()>
+		<cfif isDefined("URL.appStop") and local.canReloadByUrl>
 			<!--- Stop the application --->
 			<cfset applicationStop()/>
 			<!--- Redirect to the home page and the application should start again --->
@@ -363,6 +602,11 @@
 		<cfset redirectToCanonicalHost()>
 		<!--- And get the base URL --->
 		<cfset application.baseUrl = getBaseUrl()>
+		<!--- ?theme= belongs on the home page only - see moveThemeToHomeOnly() above OnRequestStart. --->
+		<cfset moveThemeToHomeOnly()>
+		<!--- A month archive belongs on the home page, and file probes through index.cfm stop here - see the functions above OnRequestStart. --->
+		<cfset moveMonthArchiveToHome()>
+		<cfset stopFileProbes()>
 		<cfset application.baseTemplatePath = getBaseTemplatePath()>
 		<!--- Set the common component paths --->
 		<cfset application.baseProxyUrl = getBaseProxyUrl()>
@@ -578,6 +822,12 @@
 		<cfelse>
 			<cfset application.membersComponentPath = "common.cfc.Members">
 		</cfif>
+		<!--- Starting a signed-in administrative session, for every way of signing in (2026-11-13) - see SignIn.cfc. --->
+		<cfif len(application.baseProxyUrl) gt 0>
+			<cfset application.signInComponentPath = application.baseComponentPath & ".common.cfc.SignIn">
+		<cfelse>
+			<cfset application.signInComponentPath = "common.cfc.SignIn">
+		</cfif>
 		<!--- Events: a post with event details, its card, calendar links and RSVP (2026-10-15) - see Events.cfc. --->
 		<cfif len(application.baseProxyUrl) gt 0>
 			<cfset application.eventsComponentPath = application.baseComponentPath & ".common.cfc.Events">
@@ -648,6 +898,21 @@
 		<cfset application.bookings = createObject("component", application.bookingsComponentPath).init()>
 		<cfset application.payments = createObject("component", application.paymentsComponentPath).init()>
 		<cfset application.members = createObject("component", application.membersComponentPath).init()>
+		<!--- Member groups (2026-11-19, members-only step 3): who may read a post limited to groups. --->
+		<cfset application.memberGroups = createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".common.cfc.MemberGroups" : "common.cfc.MemberGroups").init()>
+		<!--- Who can read a post (2026-11-19, members-only step 1): ORM adds Post.ReadAccess when it starts with the new entity, but getPost
+		selects it at once, so make sure it is there. Adds it only when missing. --->
+		<cftry>
+			<cfset application.databaseUpdater.ensureColumns("Post", [ { name: "ReadAccess", length: 255 } ])>
+			<!--- And the member group a booking type gives (step 7). --->
+			<cfset application.databaseUpdater.ensureColumns("BookingType", [ { name: "MemberGroupAccess", length: 50 } ])>
+			<!--- And a product (step 8). --->
+			<cfset application.databaseUpdater.ensureColumns("Product", [ { name: "MemberGroupAccess", length: 50 } ])>
+			<!--- And a form that needs a sign-in (2026-11-19). --->
+			<cfset application.databaseUpdater.ensureColumns("WebForm", [ { name: "SendAccess", length: 20 } ])>
+			<cfcatch type="any"></cfcatch>
+		</cftry>
+		<cfset application.signIn = createObject("component", application.signInComponentPath).init()>
 		<cfset application.events = createObject("component", application.eventsComponentPath).init()>
 		<!--- The shop (2026-10-20): products, cart, orders and downloads, on top of payments. --->
 		<cfset application.shop = createObject("component", application.shopComponentPath).init()>
@@ -909,6 +1174,12 @@
 		<!--- If the database is too old for the site to run (see the function), visitors get a 'being updated' page until the database is updated. This is done last, after every application setting has been read, as the administrative site (which the administrator is sent to) and the error handler need those settings. --->
 		<cfset databaseUpdateGate()>
 
+		<!--- A post's address on the blog it was imported from (WordPress and others) sends visitors to its new address. --->
+		<cfset moveOldAddress()>
+
+		<!--- Intranet mode (2026-11-19, members-only step 5): the whole site only for signed-in people. --->
+		<cfset intranetGate()>
+
 		<!--- Closing half of the pair at the top of this function - restore normal output before the real
 		(non-admin) page template takes over, which relies on plain HTML output throughout. --->
 		<cfsetting enablecfoutputonly="false">
@@ -988,6 +1259,22 @@
 		<!--- The requested directory is either the admin directory or is beneath it. The comparison is case insensitive as the file system may or may not be. --->
 		<cfreturn compareNoCase(left(requestedDirectory, len(adminDirectory)), adminDirectory) eq 0>
 
+	</cffunction>
+
+	<cffunction name="getSignIn" access="private" returnType="any" output="false"
+			hint="application.signIn (SignIn.cfc, 2026-11-13). Made here when the files were uploaded without a reinit, so the application started before SignIn.cfc existed and signing in or out still works.">
+		<cfif not structKeyExists(application, "signIn")>
+			<cfset application.signIn = createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".common.cfc.SignIn" : "common.cfc.SignIn").init()>
+		</cfif>
+		<cfreturn application.signIn>
+	</cffunction>
+
+	<cffunction name="getTwoStep" access="private" returnType="any" output="false"
+			hint="TwoStep.cfc (two-step sign-in, 2026-11-15), made per request. An application.signIn from before encryptText or keyedHash existed (files uploaded without a reinit) is made again.">
+		<cfif not structKeyExists(getSignIn(), "encryptText") or not structKeyExists(getSignIn(), "keyedHash")>
+			<cfset application.signIn = createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".common.cfc.SignIn" : "common.cfc.SignIn").init()>
+		</cfif>
+		<cfreturn createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".common.cfc.TwoStep" : "common.cfc.TwoStep").init(application.signIn)>
 	</cffunction>
 
 	<cffunction name="databaseUpdateGate" access="private" returnType="void" output="true"
@@ -1116,36 +1403,25 @@
 			Logon
 		//******************************************************************************************--->
 		
-		<!---Logout if the user is on the login page.--->
-		<cflogout>
-			
-		<cflogin>
+		<!--- Galaxie's sign-in is its own session flag (session.loggedin, application.Udf.isLoggedIn()). ColdFusion's
+		cflogin/cflogout/cfloginuser framework that used to wrap it is gone (2026-11-01): it was reset and rebuilt on
+		every request, nothing depended on it, and BoxLang doesn't have it. --->
 			<cfif isDefined("form.userName") and isDefined("form.password") and len(trim(form.username)) and len(trim(form.password))>
 				
 				<!--- Note: there is no way to reconstruct a password. The only thing you can do is to re-create a the same hashed password if you know the existing password and hash key. If you have access to the code, you *can* however add or 1 eq 1 to the following line to log in and change the password. Just change it back after changing it. --->
 				<cfif disableAuth or application.blog.authenticate(left(trim(form.username),255),left(trim(form.password),50), cgi.remote_addr, cgi.http_User_Agent)>
 
-					<cfloginuser name="#trim(form.username)#" password="#trim(form.password)#" roles="admin">
-					<cfset session.userName = trim(form.username)>
-					<cfset session.key = trim(form.password)>
-					<!--- Get the current logged in users Id --->
-					<cfset session.userId = application.blog.getUserIdByUserName(form.username)>
-					<!--- 
-						  This was added because CF's built in security system has no way to determine if a user is logged on.
-						  In the past, I used getAuthUser(), it would return the username if you were logged in, but
-						  it also returns a value if you were authenticated at a web server level. (cgi.remote_user)
-						  Therefore, the only say way to check for a user logon is with a flag. 
-					--->  
-					<cfset session.loggedin = true>
-					<!--- Add the blog user's specific roles to the session scope. --->
-					<cfset session.roles = application.blog.getUserBlogRoles(form.username, 'roleList')>
-					<!--- Set the capabilities. There are one or more capabilities for each role.--->
-					<cfset session.capabilityList = application.blog.getCapabilitiesByRole(session.roles, 'capabilityList')>
-					<!--- Also get the capability id's --->
-					<cfset session.capabilityIdList =  application.blog.getCapabilitiesByRole(session.roles, 'capabilityIdList')>
-					<!--- Drop a cookie on this machine to allow administators to preview posts that are not yet released (GA) --->
-					<!--- Using the cfcookie tag does not work with dynamic vars in the path. --->
-					<cfset cookie.isAdmin = { value="true", path="#application.baseUrl#", expires=30 }>
+					<!--- Two-step sign-in (2026-11-15): with it on, the right password only leads to the code step
+					(includes/templates/login.cfm shows it). TwoStep.cfc signs them in once the code is right. --->
+					<cfif not disableAuth and getTwoStep().needsCode(form.username)>
+						<cfset getTwoStep().startPending(form.username, "password")>
+					<cfelseif not disableAuth and getTwoStep().needsSetup(form.username)>
+						<!--- Required by the blog (Sign-in Options) but not set up yet: they set it up now, before the admin site opens. --->
+						<cfset getTwoStep().startPending(form.username, "password", true)>
+					<cfelse>
+						<!--- The session values, a new session id and the isAdmin cookie (2026-11-13): SignIn.cfc, shared with the sign-in window. --->
+						<cfset getSignIn().startSession(form.username, "password")>
+					</cfif>
 
 				<cfelse>
 					<!--- Suggested by Shlomy Gantz to slow down brute force attacks --->
@@ -1153,12 +1429,29 @@
 				</cfif>
 					
 			</cfif><!---<cfif isDefined("form.userName") and isDefined("form.password") and len(trim(form.username)) and len(trim(form.password))>--->
-		</cflogin>
 
-		<!--- Allow the user to logout --->
+			<!--- Two-step sign-in's code step (2026-11-15): the code form on the sign-in page posts twoStepCode, or twoStepCancel to start over. --->
+			<cfif isDefined("form.twoStepCancel")>
+				<cfset getTwoStep().cancelPending()>
+			<cfelseif isDefined("form.twoStepSetupCode") and len(trim(form.twoStepSetupCode)) and not application.Udf.isLoggedIn()>
+				<!--- The required setup: the first code from their app. Then the page shows their recovery codes. --->
+				<cfset request.twoStepResult = getTwoStep().finishPendingSetup(left(trim(form.twoStepSetupCode), 20))>
+				<cfif not request.twoStepResult.success>
+					<cfset createObject("java", "java.lang.Thread").sleep(500)>
+				</cfif>
+			<cfelseif isDefined("form.twoStepContinue") and not application.Udf.isLoggedIn()>
+				<!--- They've saved their recovery codes: signed in. --->
+				<cfset request.twoStepResult = getTwoStep().finishPendingCodes()>
+			<cfelseif isDefined("form.twoStepCode") and len(trim(form.twoStepCode)) and not application.Udf.isLoggedIn()>
+				<cfset request.twoStepResult = getTwoStep().finishPending(left(trim(form.twoStepCode), 20), isDefined("form.twoStepRemember"))>
+				<cfif not request.twoStepResult.success>
+					<cfset createObject("java", "java.lang.Thread").sleep(500)>
+				</cfif>
+			</cfif>
+
+		<!--- Allow the user to logout. All of the administrative session goes, not just the flag (2026-11-13, SignIn.cfc endSession). --->
 		<cfif isDefined("url.logout") and application.Udf.isLoggedIn()>
-			<cfset structDelete(session,"loggedin")>
-			<cflogout>
+			<cfset getSignIn().endSession()>
 		</cfif>
 
 		<!--- If the database is too old for the site to run (see the function), send the administrator to the update page. This has to be done before the login page is shown, as the login page does not run either. --->
@@ -1176,7 +1469,6 @@
 				
 		<!--- We need to persist the login. It is not persisted with the changes to the application. --->
 		<cfif application.Udf.isLoggedIn()>
-			<cfloginuser name="admin" password="admin" roles="admin">
 			<!--- Set the session var. --->
 			<cfset session.loggedin = true>
 			<!--- Drop a cookie on this machine to allow administators to preview posts that are not yet released (GA) --->
@@ -1194,7 +1486,7 @@
 			These are written to avoid using the file system again when the variables are already set. Use the reset argument to read the properties from the file.
 	//*****************************************************************************************--->
 			
-	<cffunction name="getServerProduct" access="remote" returnType="string"
+	<cffunction name="getServerProduct" access="public" returnType="string"
 			hint="Determines whether the server is using ACF or Lucee. Will return ColdFusion or Lucee">
 		<cfargument name="reset" default="false">
 		
@@ -1209,7 +1501,7 @@
 		
 	</cffunction>
 			
-	<cffunction name="getRootDirectoryPath" access="remote" returnType="string"
+	<cffunction name="getRootDirectoryPath" access="public" returnType="string"
 			hint="Get the site's root path. This returns the full path of the root directory. This does not have any dependencies.">
 		<cfargument name="reset" type="boolean" default="false" required="false" hint="Set to true to read reset the root path.">
 		
@@ -1237,7 +1529,7 @@
 		</cftry>
 	</cffunction>
 
-	<cffunction name="getBlogIniPath" access="remote" returnType="string"
+	<cffunction name="getBlogIniPath" access="public" returnType="string"
 			hint="Get the path to the ini file which stores our constant variables">
 		<cfargument name="reset" type="boolean" default="false" required="false" hint="Set to true to read reset the path.">
 		
@@ -1252,7 +1544,7 @@
 		
 	</cffunction>
 				
-	<cffunction name="getSiteUrl" access="remote" returnType="string"
+	<cffunction name="getSiteUrl" access="public" returnType="string"
 			hint="Get the site's URL. The site URL is the full URL, with the http or https prefix and index.cfm, typed into the form when installing the blog and is also on the blog settings page and looks like so: https://www.gregoryalexander.com/blog/index.cfm">
 		<cfargument name="reset" type="boolean" default="false" required="false" hint="Set to true to read reset the site url.">
 		
@@ -1279,7 +1571,7 @@
 		
 	</cffunction>
 			
-	<cffunction name="getBlogOwner" access="remote" returnType="string" hint="This gets the user name of the person who installed the blog. It is used to gather the bio">
+	<cffunction name="getBlogOwner" access="public" returnType="string" hint="This gets the user name of the person who installed the blog. It is used to gather the bio">
 		<cfargument name="reset" type="boolean" default="false" required="false" hint="Set to true to read reset this var.">
 		
 		<!--- Return the current application.DSN if it exists. --->
@@ -1302,7 +1594,7 @@
 		
 	</cffunction>
 		
-	<cffunction name="getBaseUrl" access="remote" returnType="string"
+	<cffunction name="getBaseUrl" access="public" returnType="string"
 			hint="The baseUrl is the URL minus the domain and the script name. It should look something like this '/galaxieBlog'. It must not have the final forward slash at the end. This is used to set the path on nearly everything in the site and it uses the function above to get the base URL. We are using the parseUri function below and getting the relative struct key.">
 		<cfargument name="reset" type="boolean" default="false" required="false" hint="Set to true to read reset the base url.">
 		
@@ -1320,7 +1612,7 @@
 		
 	</cffunction>
 				
-	<cffunction name="getDsn" access="remote" returnType="string">
+	<cffunction name="getDsn" access="public" returnType="string">
 		<cfargument name="reset" type="boolean" default="false" required="false" hint="Set to true to read reset this var.">
 		
 		<!--- Return the current application.DSN if it exists. --->
@@ -1341,7 +1633,7 @@
 		
 	</cffunction>
 			
-	<cffunction name="getDatabaseType" access="remote" returnType="string">
+	<cffunction name="getDatabaseType" access="public" returnType="string">
 		<cfargument name="reset" type="boolean" default="false" required="false" hint="Set to true to read reset this var.">
 		
 		<!--- Return the current application.data base type if it exists. --->
@@ -1365,7 +1657,7 @@
 		
 	</cffunction>
 			
-	<cffunction name="getInstalled" access="remote" returnType="string">
+	<cffunction name="getInstalled" access="public" returnType="string">
 		<cfargument name="reset" type="boolean" default="false" required="false" hint="Set to true to read reset this var.">
 		
 		<!--- Return the current application.installed if it exists. --->
@@ -1391,7 +1683,7 @@
 		
 	</cffunction>
 			
-	<cffunction name="getBaseProxyUrl" access="remote" returnType="string"
+	<cffunction name="getBaseProxyUrl" access="public" returnType="string"
 			hint="Get the path to the ini file which stores our constant variables">
 		<cfargument name="reset" type="boolean" default="false" required="false" hint="Set to true to read reset this var.">
 		
@@ -1408,7 +1700,7 @@
 		
 	</cffunction>
 			
-	<cffunction name="getBaseComponentPath" access="remote" returnType="string"
+	<cffunction name="getBaseComponentPath" access="public" returnType="string"
 			hint="Get the base component path">
 		<cfargument name="reset" type="boolean" default="true" required="false" hint="Set to true to read reset this var.">
 		
@@ -1645,6 +1937,35 @@
 				Global Error Handling
 	//*****************************************************************************************--->
 						
+	<!--- A plain 404 for a .cfm or .cfc address that doesn't exist (2026-11-11, owner on the Lucee forum, topic 17744). Scanners ask
+	for made-up pages all day (web shells such as ?cmd=... among them); each one used to go through onError as a "missinginclude"
+	error and land in the Error Log, burying the real problems. Now it's a small not-found page and nothing is logged (the web
+	server's own log still has the request). Real addresses never come here: posts are /index.cfm/... and other pages exist.
+	It doesn't touch the database or the session, so a storm of these costs next to nothing. --->
+	<cffunction name="onMissingTemplate" returnType="boolean" output="true">
+		<cfargument name="targetPage" type="string" required="true">
+		<cfset var home = "/">
+		<!--- An imported post's old address (eg. WordPress's /2019/05/18/my-post/) comes here on servers that send unknown paths
+		to a missing template rather than to index.cfm: send it on to the post (2026-11-17). Costs nothing on a blog that never
+		imported any. --->
+		<cftry>
+			<cfset moveOldAddress()>
+			<cfcatch type="any"></cfcatch>
+		</cftry>
+		<cftry>
+			<cfif isDefined("application.blogHostUrl") and len(application.blogHostUrl)><cfset home = application.blogHostUrl & "/"></cfif>
+			<cfcatch type="any"></cfcatch>
+		</cftry>
+		<cfheader statuscode="404">
+		<cfcontent type="text/html; charset=utf-8" reset="true"><cfoutput><!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>Page not found</title></head>
+<body style="font-family: sans-serif; margin: 3em auto; max-width: 36em; padding: 0 1em; line-height: 1.5;">
+<h1 style="font-size: 1.5em;">Page not found</h1>
+<p>There's no page at this address. <a href="#encodeForHtmlAttribute(home)#">Go to the home page</a>.</p>
+</body></html></cfoutput>
+		<cfreturn true>
+	</cffunction>
+
 	<cffunction name="onError" returnType="void" output="true">
 		<!--- These arguments are required for this to work --->
 		<cfargument name="exception" type="any" required=true />

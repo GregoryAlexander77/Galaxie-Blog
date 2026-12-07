@@ -47,11 +47,24 @@ The blog uses Hibernate ORM and was designed to support the following databases;
 Create a **new, empty** database for the blog. The installer only installs into an empty database: it checks the datasource that you enter and stops if the database already contains a Galaxie Blog, so that it can never overwrite an existing blog. Use a database name made of letters and numbers (no dots).
 
 4. Create a datasource for the new database in the ColdFusion (or Lucee) administrator, and make sure that it verifies. The installer asks for its name and checks that it exists and connects before going on.
-5. Enable Woff and Woff2 Font Support on the Webserver
-Galaxie Blog uses web fonts for typography and needs web font mime types set up on the web server. Most modern web servers already support these web font mime types, but you may need to set the following mime types need to be set up on some servers. If the server does not support these mime types certain textual elements will not be displayed. 
+- **Adobe ColdFusion: allow Create, Drop and Alter.** Open the datasource, press **Show Advanced Settings**, and under **Allowed SQL** check **Create**, **Drop** and **Alter** (leave the others as they are). Newer ColdFusion versions can leave them off, and then the install stops part way with *Executing the SQL statement is not allowed*, and the blog afterwards shows *This site is being updated*. Galaxie creates a few tables itself, and later updates add and change columns.
+- **Adobe ColdFusion 2025 and MySQL/MariaDB:** ColdFusion 2025 no longer includes the MySQL driver. Download MySQL Connector/J (https://www.adobe.com/go/mysql_connector), put the jar in ColdFusion's `cfusion\lib` folder, and restart ColdFusion before you make the datasource.
+5. Make sure the web server serves WebP pictures and web fonts
+Galaxie Blog uses WebP pictures (the sample logos, theme pictures and the copies it makes of your uploads) and web fonts. The web server needs a mime type for each of these; without one, IIS answers *404.3* and the pictures show as broken and some text doesn't display. Most web servers already have them; older IIS installs may not.
 
+- .webp (use image/webp as the mime type).
 - .woff (use font/woff as the mime type).
 - .woff2 (use font/woff2 as the mime type).
+
+On IIS, add them for the whole server in a PowerShell window opened as administrator (one line at a time; if a line says the entry already exists, that type was already set up):
+
+```powershell
+& "$env:windir\system32\inetsrv\appcmd.exe" set config /section:staticContent /+"[fileExtension='.webp',mimeType='image/webp']"
+& "$env:windir\system32\inetsrv\appcmd.exe" set config /section:staticContent /+"[fileExtension='.woff',mimeType='font/woff']"
+& "$env:windir\system32\inetsrv\appcmd.exe" set config /section:staticContent /+"[fileExtension='.woff2',mimeType='font/woff2']"
+```
+
+Or by hand: IIS Manager, select the server, open **MIME Types**, and **Add** each one.
 
 6. Installing the software
 
@@ -67,6 +80,30 @@ Be sure to write down your chosen user name and password. You will need to retai
 7. Once installed, you should see your new blog with a 'No Entries' message on the front page. You will not see any blog posts until you make them using the administrative site; see below.
 8. Check the blog's email address. The Site Wizard's first screen fills it in with your own email; if you skipped it, open Blog Settings and fill in the Blog Email Address. The blog sends no email until it is filled in (member sign-in links, comment notices, subscriber email and error summaries). If you leave the Mail Server empty, the blog uses the mail server set in the ColdFusion or Lucee administrator.
     
+## What's new in 5.2, the Watch Dog Edition
+
+A major update. Update as usual (see [UPGRADING.md](UPGRADING.md)). **If you email new posts to subscribers, read the note about confirmed subscribers there.**
+
+- **Members-only posts and pages.** Choose who can read each post or page: everyone, signed-in members, or the member groups you pick. Groups can be filled by hand, by rules, or by a booking, an event sign-up or a purchase. Parts of a page can be shown only to some people, and the blog can run inside a company intranet.
+- **More ways for members to sign in.** An emailed link, Google, Microsoft, GitHub, a passkey, or another OpenID Connect service such as Okta or Keycloak. Set them up in **Sign-in Options**.
+- **A safer administrative site.** Two-step sign-in with an authenticator app or a passkey, recovery codes, and Windows sign-in for company networks (IIS with Active Directory).
+- **Autosave and revision history.** Edit Post keeps a copy as you type, so a crash or a closed browser doesn't lose your work. Every save is kept too: compare two copies and restore an older one. A deleted post can be brought back for 30 days.
+- **Backup, Import and Export.** Put a whole blog's content in one zip file, and import it into another Galaxie blog, on any database. You can also import from WordPress, Wix, BlogCFC, or any RSS or Atom feed.
+- **Notifications** in the administrative site for comments, subscribers, bookings, sign-ups, orders, form messages and errors, and for members when someone replies to them. Each administrator chooses which ones to get.
+- **Writing.** Tabs and callouts (Info, Tip, Warning, Important) in posts, simpler Create and Edit Post windows, and hover tips in the administrative site.
+- **Comments.** A thumbs up or down under each comment, and members' own pictures.
+- **Post cards.** The author's picture, name and date sit at the bottom, and the whole card opens the post.
+- **Search engines.** IndexNow tells Bing and others when a post or page changes. A development site stays out of feeds and sitemaps, and doesn't email your readers.
+- **Smaller pictures.** Pictures are made smaller in your browser as you upload them, and your readers get a small WebP copy. It works on every server, also on ColdFusion 2023 and older, which can't make WebP. Share pictures and emails still use a JPG or PNG.
+- **Faster pages.** A post's top picture loads first, pages don't jump while their styles load, and Galaxie in Docker compresses and caches its files.
+- **A ready-made Petition form,** and an option to let only signed-in people send a form.
+- **Feeds.** Choose how many posts a feed has, and feed readers can ask for older ones with `?page=2`.
+- **Visitor counts.** New visitors are recorded by their own browser, so most bots are no longer counted. Expect lower numbers after the update: that's the bots leaving.
+- **Admin home.** Choose which cards show under *Up next*.
+- **Cover pictures.** Use a still of a post's hero or scene as its cover, with the hero's words on it if you like.
+- **Free pictures.** Sample logos and theme backgrounds you can use on your own blog, under the same Apache 2.0 license as Galaxie. We're making more.
+- **Fixes and security improvements.** The grids in the administrative site save and keep their rows filled in, the Confirm Subscription link works, new post emails don't stop at one bad address, and many more. We recommend that everyone updates.
+
 ## What's new in 5.07, the Sea Dog Edition: now with Docker
 
 A big update, with several planned updates combined into one. There are no 5.03 to 5.06. Update as usual (see [UPGRADING.md](UPGRADING.md)).

@@ -682,6 +682,169 @@
 		
 	</cffunction>
 			
+	<!--- Members-only posts (2026-11-19, owner, step 1). A visitor who can't read a post (Members.cfc canReadPost) gets the teaser and the
+	members card instead of its text. The rest of the text never goes to the browser: the server leaves it out. --->
+	<!--- "Show only to" blocks (2026-11-19, owner, members-only step 6): <div class="galaxieShowTo" data-show="members|guests|groups:,1,4,">.
+	The server takes out the blocks a visitor isn't meant to see before the page is built, so they never reach the browser. --->
+	<cffunction name="hasShowTo" returntype="boolean" output="false">
+		<cfargument name="html" type="string" required="true">
+		<cfreturn findNoCase("galaxieShowTo", arguments.html) gt 0>
+	</cffunction>
+
+	<cffunction name="filterShowTo" returntype="string" output="false"
+			hint="The html without the 'Show only to' blocks this visitor can't see (Members.cfc canSeeShowTo). The blocks they can see stay, so a theme can style them. On any trouble every such block goes, never the other way.">
+		<cfargument name="html" type="string" required="true">
+		<cfargument name="access" type="struct" required="true" hint="Members.cfc searchAccess() or publicAccess().">
+		<cfset var doc = "">
+		<cfset var blocks = "">
+		<cfset var n = 0>
+		<cfif not hasShowTo(arguments.html)><cfreturn arguments.html></cfif>
+		<cftry>
+			<cfset doc = createObject("java", "org.jsoup.Jsoup").parseBodyFragment(arguments.html)>
+			<cfset doc.outputSettings().prettyPrint(false)>
+			<cfset blocks = doc.select(".galaxieShowTo")>
+			<cfloop from="#blocks.size() - 1#" to="0" index="n" step="-1">
+				<cfif not (structKeyExists(application, "members") and application.members.canSeeShowTo(blocks.get(n).attr("data-show"), arguments.access))>
+					<cfset blocks.get(n).remove()>
+				</cfif>
+			</cfloop>
+			<cfreturn reReplaceNoCase(doc.body().html(), "</cf[a-z]+>", "", "all")>
+			<cfcatch type="any">
+				<cfreturn reReplaceNoCase(arguments.html, "<(div|span)[^>]*galaxieShowTo[^>]*>.*?</\1>", "", "all")>
+			</cfcatch>
+		</cftry>
+	</cffunction>
+
+	<cffunction name="showToKey" returntype="string" output="false"
+			hint="Which of a post's 'Show only to' blocks this visitor sees, as a short part of its cache name (eg. +show10), so each mix of audiences is cached on its own. Empty when the post has none.">
+		<cfargument name="html" type="string" required="true">
+		<cfargument name="access" type="struct" required="true">
+		<cfset var shows = []>
+		<cfset var bits = "">
+		<cfset var s = "">
+		<cfif not hasShowTo(arguments.html)><cfreturn ""></cfif>
+		<cfloop array="#reMatchNoCase('data-show="[^"]*"', arguments.html)#" index="s">
+			<cfset s = reReplaceNoCase(s, '^data-show="|"$', "", "all")>
+			<cfif not arrayFind(shows, s)><cfset arrayAppend(shows, s)></cfif>
+		</cfloop>
+		<cfset arraySort(shows, "text")>
+		<cfloop array="#shows#" index="s">
+			<cfset bits &= (structKeyExists(application, "members") and application.members.canSeeShowTo(s, arguments.access)) ? "1" : "0">
+		</cfloop>
+		<cfreturn "+show" & bits>
+	</cffunction>
+
+	<cffunction name="getTeaserHtml" returntype="string" output="false"
+			hint="The part of a members-only post that everyone can read: the text before its more break, or, with no break, up to the end of its second paragraph. Whole elements only, so no tag is left open. A post written as one wrapped block falls back to the first 400 characters of its text.">
+		<cfargument name="body" type="string" required="true">
+		<cfargument name="moreBody" type="string" required="false" default="">
+		<cfset var doc = "">
+		<cfset var children = "">
+		<cfset var child = "">
+		<cfset var kept = 0>
+		<cfset var paragraphs = 0>
+		<cfset var n = 0>
+		<cfset var text = "">
+		<cfif len(trim(arguments.moreBody))>
+			<cfreturn arguments.body>
+		</cfif>
+		<cftry>
+			<cfset doc = createObject("java", "org.jsoup.Jsoup").parseBodyFragment(arguments.body)>
+			<cfset doc.outputSettings().prettyPrint(false)>
+			<cfset children = doc.body().children()>
+			<cfloop from="0" to="#children.size() - 1#" index="n">
+				<cfset child = children.get(n)>
+				<cfif paragraphs gte 2>
+					<cfbreak>
+				</cfif>
+				<cfset kept = n + 1>
+				<cfset paragraphs = paragraphs + (child.tagName() eq "p" ? 1 : child.select("p").size())>
+			</cfloop>
+			<!--- One big block holding the whole post: cutting after it would give everything away. --->
+			<cfif paragraphs gt 4 or (kept eq 1 and children.size() eq 1 and child.select("p").size() gt 2)>
+				<cfset text = trim(doc.body().text())>
+				<cfreturn "<p>" & encodeForHtml(len(text) gt 400 ? left(text, 400) & "..." : text) & "</p>">
+			</cfif>
+			<cfloop from="#children.size() - 1#" to="#kept#" index="n" step="-1">
+				<cfset children.get(n).remove()>
+			</cfloop>
+			<!--- jsoup closes ColdFusion tags written in code samples (eg. a </cfset> after <cfset ...>): take those out again. --->
+			<cfreturn reReplaceNoCase(doc.body().html(), "</cf[a-z]+>", "", "all")>
+			<cfcatch type="any">
+				<!--- Anything unexpected: the plain words only, never the whole post. --->
+				<cfset text = trim(reReplace(arguments.body, "<[^>]*>", " ", "all"))>
+				<cfset text = trim(reReplace(text, "\s+", " ", "all"))>
+				<cfreturn "<p>" & encodeForHtml(len(text) gt 400 ? left(text, 400) & "..." : text) & "</p>">
+			</cfcatch>
+		</cftry>
+	</cffunction>
+
+	<cffunction name="renderMembersOnlyCard" returntype="string" output="false"
+			hint="The card under a members-only post's teaser (Kendo k-card, so every theme styles it), with Sign in to keep reading. The page reloads once the visitor has signed in (members.js triggers galaxieMemberChanged). Inside the cached teaser page, so nothing in it is about the visitor.">
+		<cfargument name="isPage" type="boolean" required="false" default="false">
+		<cfargument name="readAccess" type="string" required="false" default="members" hint="The post's ReadAccess: members, or groups:,1,4, (step 3).">
+		<cfargument name="postId" type="numeric" required="false" default="0" hint="For Ask for access.">
+		<cfargument name="signedIn" type="boolean" required="false" default="false" hint="A signed-in member who isn't in the post's groups: Ask for access instead of Sign in. Cached as its own copy (+teaserMember).">
+		<cfset var noun = arguments.isPage ? "page" : "post">
+		<cfset var canSignIn = structKeyExists(application, "members") and application.members.isEnabled()>
+		<cfset var groupIds = structKeyExists(application, "memberGroups") ? application.memberGroups.groupIdsFromAccess(arguments.readAccess) : "">
+		<cfset var groupNames = len(groupIds) ? application.memberGroups.getGroupNames(groupIds) : "">
+		<cfset var forWhom = len(groupNames) ? groupNames : "members">
+		<cfset var html = "">
+		<cfsavecontent variable="html"><cfoutput>
+<style>
+	.galaxieTeaser { -webkit-mask-image: linear-gradient(to bottom, ##000 calc(100% - 140px), transparent); mask-image: linear-gradient(to bottom, ##000 calc(100% - 140px), transparent); }
+	.galaxieMembersOnly { margin: 8px 0 24px; text-align: center; }
+	.galaxieMembersOnly .k-card-body { padding: 24px 20px; }
+	.galaxieMembersOnly .galaxieMembersOnlyLock { font-size: 1.6em; opacity: .7; }
+	.galaxieMembersOnly h3 { margin: .4em 0 .3em; font-size: 1.25em; }
+	.galaxieMembersOnly p { margin: 0 0 1em; }
+</style>
+<div class="k-card galaxieMembersOnly">
+	<div class="k-card-body">
+		<i class="fa-solid fa-lock galaxieMembersOnlyLock" aria-hidden="true"></i>
+		<h3>The rest of this #noun# is for #encodeForHtml(forWhom)#</h3>
+		<cfif arguments.signedIn and len(groupIds)>
+		<p class="galaxieMembersOnlyText">You're signed in, but you aren't in <cfif listLen(groupIds) gt 1>those groups<cfelse>that group</cfif> yet.</p>
+		<button type="button" class="k-button k-primary galaxieMembersOnlyAsk" data-post="#int(arguments.postId)#">Ask for access</button>
+		<cfelseif canSignIn>
+		<p>Sign in with your email address or an account you already have. No password needed.</p>
+		<button type="button" class="k-button k-primary galaxieMembersOnlySignIn">Sign in to keep reading</button>
+		<cfelse>
+		<p>Signing in isn't available on this site right now.</p>
+		</cfif>
+	</div>
+</div>
+<cfif canSignIn>
+<script>
+	(function () {
+		$(document).on("click", ".galaxieMembersOnlySignIn", function () {
+			galaxieLoader.members(function () { galaxieMembers.openSignIn("Sign in to read the rest of this #noun#."); });
+		});
+		<!--- Signed in (an emailed link, or the window): show the whole #noun#. Google, Microsoft and the others come back to the page signed in. --->
+		$(document).on("galaxieMemberChanged", function (e, state) { if (state && state.signedIn) { window.location.reload(); } });
+		<!--- Ask for access (step 3): tells the site's admins, who can add them in Member Groups. --->
+		$(document).on("click", ".galaxieMembersOnlyAsk", function () {
+			var button = $(this).prop("disabled", true);
+			var card = button.closest(".galaxieMembersOnly");
+			galaxieLoader.members(function () {
+				galaxieMembers.whenKnown(function (state) {
+					$.ajax({ type: "post", url: "#application.proxyControllerUrl#?method=requestPostAccess", data: { postId: button.data("post"), csrf: state.csrf || "" }, dataType: "json" })
+						.done(function (r) {
+							card.find(".galaxieMembersOnlyText").text(r && r.success ? "Your request was sent. You'll be able to read it once you're added." : ((r && r.message) || "Your request couldn't be sent. Please try again later."));
+							if (r && r.success) { button.remove(); } else { button.prop("disabled", false); }
+						})
+						.fail(function () { card.find(".galaxieMembersOnlyText").text("Your request couldn't be sent. Please try again later."); button.prop("disabled", false); });
+				});
+			});
+		});
+	})();
+</script>
+</cfif>
+</cfoutput></cfsavecontent>
+		<cfreturn html>
+	</cffunction>
+
 	<cffunction name="renderBody" returntype="string" output="false"
 			hint="Renders the the body of the post">
 		<cfargument name="body" type="any" required="yes" hint="This takes the body column from the post and injects textblocks if they exist. Note: this does not handle more tag logic. That is done in the blogContentHtml template.">
@@ -780,6 +943,7 @@
 					<cfinvokeargument name="mediaUrl" value="#mediaUrl#">
 					<cfinvokeargument name="mediaId" value="#mediaId#">
 					<cfinvokeargument name="useFadeClass" value="true">
+					<cfinvokeargument name="eager" value="#arguments.isSinglePostPage#">
 				</cfinvoke>
 				<cfset local.heroKind = "image">
 				<!--- Hero text over the picture (5.0, the Hero text window), on the post's own page only: on the cards and in the
@@ -858,8 +1022,13 @@
 		<!--- The post's own animation can't play here (phones, and the blog roll listings): its cover picture stands in when it has one,
 		the same picture the cards use, instead of the no-picture fallback (11-03, owner). --->
 		<cfif not len(enclosureHtml) and len(getPost[arguments.currentRow]["HeroAnimationEffect"]) and len(getPost[arguments.currentRow]["HeroCoverImageUrl"] ?: "")>
-			<cfset enclosureHtml = this.renderEnclosureImage(mediaUrl = getPost[arguments.currentRow]["HeroCoverImageUrl"], mediaId = "", useFadeClass = true)>
-			<cfif arguments.isSinglePostPage and len(getPost[arguments.currentRow]["HeroOverlayText"] ?: "")>
+			<cfset enclosureHtml = this.renderEnclosureImage(mediaUrl = getPost[arguments.currentRow]["HeroCoverImageUrl"], mediaId = "", useFadeClass = true, eager = arguments.isSinglePostPage)>
+			<!--- A still of the hero made with its words on it (galaxieHeroStill.js names it ...-cover-words-...): the words are already in
+			the picture, so the hero text isn't put over it again (2026-12-07, owner: on phones the title showed twice, slightly apart).
+			The picture's alt text says them instead. --->
+			<cfif arguments.isSinglePostPage and reFindNoCase("-cover-words-[a-z0-9]+\.", getPost[arguments.currentRow]["HeroCoverImageUrl"])>
+				<cfset enclosureHtml = replace(enclosureHtml, 'alt=""', 'alt="' & encodeForHtmlAttribute(getPost[arguments.currentRow]["HeroOverlayText"] ?: "") & '"', "one")>
+			<cfelseif arguments.isSinglePostPage and len(getPost[arguments.currentRow]["HeroOverlayText"] ?: "")>
 				<cfset enclosureHtml = '<div style="position:relative;">' & enclosureHtml & getHeroTextHtml(text = getPost[arguments.currentRow]["HeroOverlayText"],
 					subText = getPost[arguments.currentRow]["HeroOverlaySubText"] ?: "", color = getPost[arguments.currentRow]["HeroOverlayTextColor"] ?: "",
 					font = getPost[arguments.currentRow]["HeroOverlayFont"] ?: "", size = getPost[arguments.currentRow]["HeroOverlayFontSize"] ?: "",
@@ -935,6 +1104,7 @@
 					<cfinvokeargument name="mediaUrl" value="#heroFallback.content#">
 					<cfinvokeargument name="mediaId" value="">
 					<cfinvokeargument name="useFadeClass" value="true">
+					<cfinvokeargument name="eager" value="#arguments.isSinglePostPage#">
 				</cfinvoke>
 			</cfif>
 		</cfif>
@@ -960,26 +1130,27 @@
 		<cfparam name="thumbnailHtml" default="">
 	
 		<!---*********************     Handle media thumbnail      *********************--->
+		<!--- Every column is read with ?: "" (2026-11-19): a post read with HQL "new Map" leaves out the columns that are null, so a post with no carousel had no EnclosureCarouselId key at all and the page errored. --->
 		<!--- There are two references to the media, a path and a URL. The previous versions of BlogCfc did not use the URL so we need to check if the mediaUrl is present and extract it from the path if it does not exist. --->
-		<cfset mediaId = getPost[1]["MediaId"]>
-		<cfset mediaUrl = getPost[1]["MediaUrl"]>
-		<cfset thumbnailUrl = getPost[1]["MediaThumbnailUrl"]>
-		<cfset mediaPath = getPost[1]["MediaPath"]>
-		<cfset mediaType = getPost[1]["MediaType"]>
+		<cfset mediaId = (getPost[1]["MediaId"] ?: "")>
+		<cfset mediaUrl = (getPost[1]["MediaUrl"] ?: "")>
+		<cfset thumbnailUrl = (getPost[1]["MediaThumbnailUrl"] ?: "")>
+		<cfset mediaPath = (getPost[1]["MediaPath"] ?: "")>
+		<cfset mediaType = (getPost[1]["MediaType"] ?: "")>
 		<!--- Note: for external links, the mime type will not be available (YouTube and other media sources don't always have a easilly read extension) --->
-		<cfset mimeType = getPost[1]["MimeType"]>
+		<cfset mimeType = (getPost[1]["MimeType"] ?: "")>
 		<cfif not len(mediaUrl)>
 			<!--- We are only getting the path and not the entire URL --->
 			<cfset mediaUrl = application.blog.getEnclosureUrlFromMediaPath(mediaPath, true)>
 		</cfif>
 		<!--- Optional video stuff --->
-		<cfset providerVideoId = getPost[1]["ProviderVideoId"]>
-		<cfset mediaVideoCoverUrl = getPost[1]["MediaVideoCoverUrl"]>
-		<cfset mediaVideoVttFileUrl = getPost[1]["MediaVideoVttFileUrl"]>
+		<cfset providerVideoId = (getPost[1]["ProviderVideoId"] ?: "")>
+		<cfset mediaVideoCoverUrl = (getPost[1]["MediaVideoCoverUrl"] ?: "")>
+		<cfset mediaVideoVttFileUrl = (getPost[1]["MediaVideoVttFileUrl"] ?: "")>
 		<!--- Maps --->
-		<cfset enclosureMapId = getPost[1]["EnclosureMapId"]>
+		<cfset enclosureMapId = (getPost[1]["EnclosureMapId"] ?: "")>
 		<!--- Carousel --->
-		<cfset enclosureCarouselId = getPost[1]["EnclosureCarouselId"]>
+		<cfset enclosureCarouselId = (getPost[1]["EnclosureCarouselId"] ?: "")>
 
 		<cfif len(mediaUrl)>
 			<!--- We don't  always have a mime type. External links for example don't  always have a readable extension --->
@@ -1027,10 +1198,10 @@
 		<!---******************    Handle the Hero Gradient  ******************--->
 		<!--- Only when nothing else above already produced something (Image/Video/Map/Carousel all take priority,
 		same as PageCollection's own hero render chain) - see gradientEditor.cfm/Post.cfc's HeroGradient. --->
-		<cfif thumbnailHtml eq '' and len(getPost[1]["HeroGradient"])>
+		<cfif thumbnailHtml eq '' and len((getPost[1]["HeroGradient"] ?: ""))>
 			<!--- With the whole heading (11-03, owner: the previews had no shadow), the same choices the post page uses. --->
-			<cfset thumbnailHtml = this.renderHeroGradientHtml(heroGradient = getPost[1]["HeroGradient"], heroOverlayText = getPost[1]["HeroOverlayText"], heroOverlayTextColor = getPost[1]["HeroOverlayTextColor"],
-				heroOverlayFont = getPost[1]["HeroOverlayFont"], heroOverlayFontSize = getPost[1]["HeroOverlayFontSize"], heroOverlaySubText = getPost[1]["HeroOverlaySubText"] ?: "",
+			<cfset thumbnailHtml = this.renderHeroGradientHtml(heroGradient = (getPost[1]["HeroGradient"] ?: ""), heroOverlayText = (getPost[1]["HeroOverlayText"] ?: ""), heroOverlayTextColor = (getPost[1]["HeroOverlayTextColor"] ?: ""),
+				heroOverlayFont = (getPost[1]["HeroOverlayFont"] ?: ""), heroOverlayFontSize = (getPost[1]["HeroOverlayFontSize"] ?: ""), heroOverlaySubText = getPost[1]["HeroOverlaySubText"] ?: "",
 				heroOverlayFontSizePhone = getPost[1]["HeroOverlayFontSizePhone"] ?: "", heroOverlayShadow = getPost[1]["HeroOverlayShadow"] ?: "", heroOverlayShadowColor = getPost[1]["HeroOverlayShadowColor"] ?: "",
 				heroOverlayGlowColor = getPost[1]["HeroOverlayGlowColor"] ?: "", heroOverlayGlowOpacity = getPost[1]["HeroOverlayGlowOpacity"] ?: "", heroOverlayGlowSoftness = getPost[1]["HeroOverlayGlowSoftness"] ?: "")>
 		</cfif>
@@ -1045,8 +1216,8 @@
 		SDKs. Fixed pixel size (not a responsive 100%) for the same reason renderHeroGradientHtml()'s own
 		cardMode=false case is - this sits in postDetail.cfm's <td>, which does not reliably bound a
 		percentage-sized child. 2026-10-03: renamed from preview/vanta.cfm while still dev-only/unmigrated. --->
-		<cfif thumbnailHtml eq '' and len(getPost[1]["HeroAnimationEffect"])>
-			<cfset thumbnailHtml = '<iframe data-type="animation" data-id="' & getPost[1]["PostId"] & '" src="' & application.baseUrl & '/preview/heroAnimation.cfm?postId=' & getPost[1]["PostId"] & '" width="235" height="130" style="border:0;" scrolling="no"></iframe>'>
+		<cfif thumbnailHtml eq '' and len((getPost[1]["HeroAnimationEffect"] ?: ""))>
+			<cfset thumbnailHtml = '<iframe data-type="animation" data-id="' & (getPost[1]["PostId"] ?: "") & '" src="' & application.baseUrl & '/preview/heroAnimation.cfm?postId=' & (getPost[1]["PostId"] ?: "") & '" width="235" height="130" style="border:0;" scrolling="no"></iframe>'>
 		</cfif>
 
 		<!---******************    Handle the Hero Cover Image  ******************--->
@@ -1057,8 +1228,8 @@
 		11-02 (owner: the Edit Post window showed only the cover of a post whose hero is an animation): this is the admin's preview of
 		the post's hero (postDetail.cfm, loadPreview.cfm only - no card uses it), so the gradient or animation above comes first and the
 		cover shows only when there is no other hero. The cover has its own window, and the cards and sharing still use it. --->
-		<cfif arguments.includeCover and thumbnailHtml eq '' and len(getPost[1]["HeroCoverImageUrl"])>
-			<cfset thumbnailHtml = this.renderEnclosureImage(mediaUrl=getPost[1]["HeroCoverImageUrl"])>
+		<cfif arguments.includeCover and thumbnailHtml eq '' and len((getPost[1]["HeroCoverImageUrl"] ?: ""))>
+			<cfset thumbnailHtml = this.renderEnclosureImage(mediaUrl=(getPost[1]["HeroCoverImageUrl"] ?: ""))>
 		</cfif>
 
 		<!--- Insert an circular image with a line to indicate that the media does not exist for this post. --->
@@ -1166,13 +1337,37 @@
 		<cfargument name="mediaUrl" type="string" required="yes">
 		<cfargument name="mediaId" type="string" default="" required="no">
 		<cfargument name="useFadeClass" type="boolean" required="no" default="false" hint="The front blog page uses a fade class to fade the images in when the image is in the viewport. This should not be used if you're trying to use the image in the tinymce editor.">
+		<cfargument name="eager" type="boolean" required="no" default="false" hint="The picture at the top of the post's own page: loaded right away, first, with its size, instead of after the page has loaded.">
 			
 		<cfparam name="mediaHtmlStr" default="">
-		
+		<cfset var size = {}>
+		<cfset var responsive = {}>
+		<cfset var sizesAttr = "">
+		<cfset var imgTag = "">
+
 		<!--- Now that we have the proper path, build the HTML string --->
 		<cfif len(arguments.mediaUrl)>
+			<!--- The top of the post's own page (2026-11-24, Lighthouse): the lazy loader only starts once the whole page has loaded, so this
+			picture, the largest thing on the page, showed last and pushed the text down when it came. Now the browser fetches it first,
+			and its width and height keep its space while it loads. --->
+			<cfif arguments.eager>
+				<cfset size = getLocalImageSize(arguments.mediaUrl)>
+				<!--- Smaller copies for phones (2026-12-07, PageSpeed Insights): the browser picks the one that fits from srcset and sizes, and a
+				WebP one where it reads WebP. sizes is how wide the picture is on the page, measured in Docker: 329 of 412 pixels on a phone
+				(80%), 930 of 1350 on a computer (69%). --->
+				<cfset responsive = { srcset: "", webp: false }>
+				<cfif len(size.width) and structKeyExists(variables, "ImageObj")>
+					<cfset responsive = ImageObj.getResponsiveImage(arguments.mediaUrl, size.width)>
+				</cfif>
+				<cfset sizesAttr = "(max-width: 980px) 80vw, 70vw">
+				<cfset imgTag = "<img data-type=""image"" data-id=""#arguments.mediaId#"" src=""#arguments.mediaUrl#""" & (len(responsive.srcset) and not responsive.webp ? " srcset=""#responsive.srcset#"" sizes=""#sizesAttr#""" : "") & (len(size.width) ? " width=""#size.width#"" height=""#size.height#""" : "") & " fetchpriority=""high"" alt="""">">
+				<cfif len(responsive.srcset) and responsive.webp>
+					<cfset mediaHtmlStr = "<div class=""entryImage""><picture><source type=""image/webp"" srcset=""#responsive.srcset#"" sizes=""#sizesAttr#"">#imgTag#</picture></div>">
+				<cfelse>
+					<cfset mediaHtmlStr = "<div class=""entryImage"">#imgTag#</div>">
+				</cfif>
 			<!--- Wrap the image with the entryImage class. I am also lazy loading this now and constraining the image with .css. Note: I am decoding the image URL as it won't work with the lazy loading approach if it is encoded. --->
-			<cfif useFadeClass>
+			<cfelseif useFadeClass>
 				<cfset mediaHtmlStr = "<div class=""entryImage""><img class=""fade"" data-type=""image"" data-id=""#arguments.mediaId#"" data-src=""#arguments.mediaUrl#"" alt=""""></div>">
 			<cfelse>
 				<cfset mediaHtmlStr = "<div class=""entryImage""><img data-type=""image"" data-id=""#arguments.mediaId#"" src=""#arguments.mediaUrl#"" alt=""""></div>">
@@ -1185,6 +1380,99 @@
 		<cfreturn mediaHtmlStr>
 				
 	</cffunction>
+
+	<cfscript>
+	/**
+	 * @hint A picture's width and height, read from the start of its file: { width, height }, both "" when it isn't one of the blog's
+	 * own files or isn't a JPEG, PNG, GIF or WebP. Kept in the application scope, so each file is read once.
+	 */
+	public struct function getLocalImageSize(required string imageUrl) output="false" {
+		var result = { width: "", height: "" };
+		var path = trim(arguments.imageUrl);
+		var file = "";
+		var handle = "";
+		var bytes = "";
+		var buf = "";
+		var count = 0;
+		var i = 0;
+		var marker = 0;
+		var chunk = "";
+		if (not structKeyExists(application, "galaxieImageSizes") or structCount(application.galaxieImageSizes) gt 5000) {
+			application.galaxieImageSizes = {};
+		}
+		// This blog's own address in front: only the path is wanted.
+		path = reReplaceNoCase(path, "^https?://" & replace(cgi.server_name, ".", "\.", "all") & "(:[0-9]+)?", "");
+		path = listFirst(path, "?##");
+		if (left(path, 1) neq "/" or find("..", path) or not listFindNoCase("jpg,jpeg,png,gif,webp", listLast(path, "."))) {
+			return result;
+		}
+		if (structKeyExists(application.galaxieImageSizes, path)) {
+			return duplicate(application.galaxieImageSizes[path]);
+		}
+		try {
+			file = expandPath(path);
+			if (fileExists(file)) {
+				// The size is near the start: 256 KB is enough, even for a JPEG with a large camera header.
+				handle = fileOpen(file, "readBinary");
+				try {
+					bytes = fileRead(handle, 262144);
+				} finally {
+					fileClose(handle);
+				}
+				buf = createObject("java", "java.nio.ByteBuffer").wrap(bytes);
+				count = buf.limit();
+				if (count gt 24 and byteAt(buf, 0) eq 137 and byteAt(buf, 1) eq 80 and byteAt(buf, 2) eq 78 and byteAt(buf, 3) eq 71) {
+					// PNG
+					result.width = byteAt(buf, 16) * 16777216 + byteAt(buf, 17) * 65536 + byteAt(buf, 18) * 256 + byteAt(buf, 19);
+					result.height = byteAt(buf, 20) * 16777216 + byteAt(buf, 21) * 65536 + byteAt(buf, 22) * 256 + byteAt(buf, 23);
+				} else if (count gt 10 and byteAt(buf, 0) eq 71 and byteAt(buf, 1) eq 73 and byteAt(buf, 2) eq 70) {
+					// GIF
+					result.width = byteAt(buf, 6) + byteAt(buf, 7) * 256;
+					result.height = byteAt(buf, 8) + byteAt(buf, 9) * 256;
+				} else if (count gt 30 and byteAt(buf, 0) eq 82 and byteAt(buf, 1) eq 73 and byteAt(buf, 8) eq 87 and byteAt(buf, 9) eq 69) {
+					// WebP: RIFF....WEBP, then a VP8, VP8L or VP8X chunk.
+					chunk = chr(byteAt(buf, 12)) & chr(byteAt(buf, 13)) & chr(byteAt(buf, 14)) & chr(byteAt(buf, 15));
+					if (chunk eq "VP8 ") {
+						result.width = bitAnd(byteAt(buf, 26) + byteAt(buf, 27) * 256, 16383);
+						result.height = bitAnd(byteAt(buf, 28) + byteAt(buf, 29) * 256, 16383);
+					} else if (chunk eq "VP8L") {
+						result.width = 1 + bitAnd(byteAt(buf, 22), 63) * 256 + byteAt(buf, 21);
+						result.height = 1 + bitAnd(byteAt(buf, 24), 15) * 1024 + byteAt(buf, 23) * 4 + int(bitAnd(byteAt(buf, 22), 192) / 64);
+					} else if (chunk eq "VP8X") {
+						result.width = 1 + byteAt(buf, 24) + byteAt(buf, 25) * 256 + byteAt(buf, 26) * 65536;
+						result.height = 1 + byteAt(buf, 27) + byteAt(buf, 28) * 256 + byteAt(buf, 29) * 65536;
+					}
+				} else if (count gt 4 and byteAt(buf, 0) eq 255 and byteAt(buf, 1) eq 216) {
+					// JPEG: walk the markers to the frame header (C0 to CF, but not C4, C8 or CC).
+					i = 2;
+					while (i + 9 lt count) {
+						if (byteAt(buf, i) neq 255) {
+							break;
+						}
+						marker = byteAt(buf, i + 1);
+						if (marker gte 192 and marker lte 207 and marker neq 196 and marker neq 200 and marker neq 204) {
+							result.height = byteAt(buf, i + 5) * 256 + byteAt(buf, i + 6);
+							result.width = byteAt(buf, i + 7) * 256 + byteAt(buf, i + 8);
+							break;
+						}
+						i = i + 2 + byteAt(buf, i + 2) * 256 + byteAt(buf, i + 3);
+					}
+				}
+				if (not (isNumeric(result.width) and isNumeric(result.height) and result.width gt 0 and result.height gt 0)) {
+					result = { width: "", height: "" };
+				}
+			}
+		} catch (any readError) {
+			result = { width: "", height: "" };
+		}
+		application.galaxieImageSizes[path] = duplicate(result);
+		return result;
+	}
+
+	private numeric function byteAt(required any buf, required numeric index) output="false" {
+		return bitAnd(arguments.buf.get(javaCast("int", arguments.index)), 255);
+	}
+	</cfscript>
 
 	<cffunction name="renderHeroEditorFallback" access="public" output="false" returntype="string"
 			hint="The Hero editor's preview for a post with no picture, video, carousel or map: the hero (renderHeroEditorFallbackHero), with the cover beside it when the post has one (11-05, owner: after adding a cover only the animation showed), or the cover alone when there is no other hero.">
@@ -1292,7 +1580,7 @@
 			<cfset arrayAppend(parts, '<a href="' & encodeForHtmlAttribute(application.blog.makeUserLink(fullName)) & '" class="k-content">' & encodeForHtml(shownName) & '</a>')>
 		</cfif>
 		<cfif not isPage and isDate(posted)>
-			<cfset arrayAppend(parts, '<time datetime="' & dateFormat(posted, "yyyy-mm-dd") & '">' & dateFormat(posted, "mmm d, yyyy") & '</time>')>
+			<cfset arrayAppend(parts, '<time datetime="' & dateFormat(posted, "yyyy-mm-dd") & '">' & dateFormat(posted, "mmmm d, yyyy") & '</time>')>
 		</cfif>
 		<cfif not arrayLen(parts)><cfreturn ""></cfif>
 		<!--- With the picture (11-07, owner: "I would rather control the wrap"): the name and the date stacked beside it, two lines that
@@ -1304,6 +1592,20 @@
 				& (arrayLen(parts) gt 1 ? '<span class="cardBylineDot"> &middot; </span>' & parts[2] : '') & '</span></p>'>
 		</cfif>
 		<cfreturn '<p class="cardByline" style="margin: 0 0 8px; font-size: 13px; opacity: .8;">' & (len(fullName) ? 'by ' : '') & arrayToList(parts, " &middot; ") & '</p>'>
+	</cffunction>
+
+	<cffunction name="renderCardFooter" access="public" output="false" returntype="string"
+			hint="The bottom of a post card (2026-11-19, owner, like the Ortus blog): a short line, then the author's picture with the name and the date under it. Takes renderCardByline's html; empty (a page, or no author and no date) gives nothing, and the card keeps its button.">
+		<cfargument name="bylineHtml" type="string" required="true">
+		<cfif not len(trim(arguments.bylineHtml))><cfreturn ""></cfif>
+		<cfreturn '<div class="cardFooter"><hr class="k-card-separator cardFooterLine" />' & arguments.bylineHtml & '</div>'>
+	</cffunction>
+
+	<cffunction name="cardClickAttributes" access="public" output="false" returntype="string"
+			hint="The whole card opens the post (2026-11-19, owner): the attributes for a .k-card. A click on a link, a button, a video, a map or a carousel's controls inside the card still does its own thing.">
+		<cfargument name="url" type="string" required="true">
+		<cfif not len(arguments.url)><cfreturn ""></cfif>
+		<cfreturn ' data-href="' & encodeForHtmlAttribute(arguments.url) & '" onclick="if (!event.target.closest(''a, button, input, select, textarea, label, iframe, video, .k-button, .swiper-button-next, .swiper-button-prev, .swiper-pagination'')) { window.location.href = this.getAttribute(''data-href''); }"'>
 	</cffunction>
 
 	<cffunction name="renderCardMedia" access="public" output="false" returntype="struct"
@@ -1520,18 +1822,19 @@
 			<cfreturn "">
 		</cfif>
 		<cfset heroRow = heroData[1]>
+		<!--- Read with ?: "" (2026-11-19): a null column is left out of an HQL map, so a missing key means empty. --->
 
-		<cfif len(heroRow["EnclosureCarouselId"])>
-			<cfset heroHtml = this.renderCarousel(heroRow["EnclosureCarouselId"], arguments.cardMode)>
-		<cfelseif len(heroRow["EnclosureMapId"])>
+		<cfif len((heroRow["EnclosureCarouselId"] ?: ""))>
+			<cfset heroHtml = this.renderCarousel((heroRow["EnclosureCarouselId"] ?: ""), arguments.cardMode)>
+		<cfelseif len((heroRow["EnclosureMapId"] ?: ""))>
 			<cfif arguments.cardMode>
 				<!--- renderMapPreview(mapId, thumbnail, renderKCardMediaClass, renderMediumCard, showSidebar) - same call as popularPosts.cfm's map cards. --->
-				<cfset heroHtml = this.renderMapPreview(heroRow["EnclosureMapId"], true, true, false, arguments.showSidebar)>
+				<cfset heroHtml = this.renderMapPreview((heroRow["EnclosureMapId"] ?: ""), true, true, false, arguments.showSidebar)>
 			<cfelse>
-				<cfset heroHtml = this.renderMap(kendoTheme=application.blog.getSelectedKendoTheme(), getMap=application.blog.getMapByMapId(heroRow["EnclosureMapId"]), enclosureMapIdList=heroRow["EnclosureMapId"])>
+				<cfset heroHtml = this.renderMap(kendoTheme=application.blog.getSelectedKendoTheme(), getMap=application.blog.getMapByMapId((heroRow["EnclosureMapId"] ?: "")), enclosureMapIdList=(heroRow["EnclosureMapId"] ?: ""))>
 			</cfif>
-		<cfelseif left(heroRow["MediaType"], 5) eq 'Video' and len(heroRow["MediaUrl"])>
-			<cfset heroHtml = this.renderEnclosureVideoPreview(postId="", pageCollectionId=arguments.pageCollectionId, mediaUrl=heroRow["MediaUrl"], mediaId=heroRow["MediaId"], providerVideoId=heroRow["ProviderVideoId"], posterUrl=heroRow["MediaVideoCoverUrl"], videoCaptionsUrl=heroRow["MediaVideoVttFileUrl"], renderThumbnail=arguments.cardMode, renderKCardMediaClass=arguments.cardMode, showSidebar=arguments.showSidebar)>
+		<cfelseif left((heroRow["MediaType"] ?: ""), 5) eq 'Video' and len((heroRow["MediaUrl"] ?: ""))>
+			<cfset heroHtml = this.renderEnclosureVideoPreview(postId="", pageCollectionId=arguments.pageCollectionId, mediaUrl=(heroRow["MediaUrl"] ?: ""), mediaId=(heroRow["MediaId"] ?: ""), providerVideoId=(heroRow["ProviderVideoId"] ?: ""), posterUrl=(heroRow["MediaVideoCoverUrl"] ?: ""), videoCaptionsUrl=(heroRow["MediaVideoVttFileUrl"] ?: ""), renderThumbnail=arguments.cardMode, renderKCardMediaClass=arguments.cardMode, showSidebar=arguments.showSidebar)>
 		<cfelse>
 			<!--- The gradient lives on the PageCollection entity itself, not on the enclosure relationships above. --->
 			<cfset pageCollectionDbObj = entityLoadByPK("PageCollection", arguments.pageCollectionId)>
@@ -2322,6 +2625,8 @@
 							<img id="cid<cfoutput>#carouselId#</cfoutput>" 
 								class="swiper-slide-image<cfif not isGridCard> swiper-gl-image</cfif>"
 	 							src="<cfoutput>#carouselItemMediaUrl#</cfoutput>"
+								<!--- The slide title as the picture's alt text (2026-12-06): Lighthouse marks pictures without one. --->
+								alt="<cfoutput>#encodeForHtmlAttribute(trim(reReplace(carouselItemTitle, "<[^>]*>", "", "all")))#</cfoutput>"
 								<!--- Grid cards load their small thumbnails right away - without the GL effect nothing preloads the
 								next slide, so a lazy one could still be blank when autoplay slides it in. --->
 								loading="<cfif isGridCard>eager<cfelse>lazy</cfif>">
@@ -3975,7 +4280,7 @@
 											<!-- Give sufficient room for a logo. -->
 											<td id="logo" name="logo" valign="middle" >									
 												<!-- Light mode logo --> 
-												<a href="https://www.gregoryalexander.com/blog" target="_blank">
+												<a href="<cfoutput>#application.blogHostUrl#</cfoutput>" target="_blank">
 													<img class="light-img" src="<cfoutput>#application.blogHostUrl##logoPath#</cfoutput>" alt="<cfoutput>#application.BlogDbObj.getBlogTitle()#</cfoutput>"
 												style="color:#4A4A4A; font-family: Arial, sans-serif; text-align:left; font-weight:bold; font-size:24px; text-decoration: none; padding: 0; padding-left: 15px"> 
 
@@ -4043,7 +4348,7 @@
 
 							  <p style="font-family: Arial, sans-serif;font-size:14px;line-height:24px;mso-line-height-rule:exactly;color:#0a080b;margin-bottom:20px;"><cfoutput>#application.BlogDbObj.getBlogTitle()#</cfoutput><br>
 								<br>
-								<a href="<cfoutput>#application.blogHostUrl#</cfoutput>/?about" class="link" target="_blank" style="color: #0A080B; text-decoration: underline;">About</a> &nbsp;&nbsp;|&nbsp;&nbsp;<a href="<cfoutput>#application.blogHostUrl#</cfoutput>/?contact" class="link" target="_blank" style="color: #0a080b; text-decoration: underline;">Contact</a> &nbsp;&nbsp;|&nbsp;&nbsp;<a href="<cfoutput>#arguments.unSubscribeLink#</cfoutput>" class="link" target="_blank" style="color: #0a080b; text-decoration: underline;">Unsubscribe</a> </p></td>
+								<a href="<cfoutput>#application.blogHostUrl#</cfoutput>/?about" class="link" target="_blank" style="color: #0A080B; text-decoration: underline;">About</a> &nbsp;&nbsp;|&nbsp;&nbsp;<a href="<cfoutput>#application.blogHostUrl#</cfoutput>/?contact" class="link" target="_blank" style="color: #0a080b; text-decoration: underline;">Contact</a><cfif len(arguments.unSubscribeLink)> &nbsp;&nbsp;|&nbsp;&nbsp;<a href="<cfoutput>#arguments.unSubscribeLink#</cfoutput>" class="link" target="_blank" style="color: #0a080b; text-decoration: underline;">Unsubscribe</a></cfif> </p></td>
 						  </tr>
 						</table>
 					</td>
@@ -4078,16 +4383,8 @@
 		<cfset emailTitle = getPost[1]["Title"]>
 		<cfset emailTitleLink = application.blog.makeLink(arguments.postId)>
 		<cfset emailDesc = getPost[1]["Description"]>
-		<!--- 2026-10-04: a post whose main enclosure was swapped to WebP via enclosureImageEditor.cfm's
-		"Swap in WebP Version" tool (replaceEnclosureWithWebp() in ProxyController.cfc) now has MediaUrl pointing
-		straight at the .webp file - fine for the live web page (every modern browser renders it), broken for
-		email, where older/desktop mail clients (older Outlook especially) don't render WebP at all and just show
-		a broken-image icon. replaceEnclosureWithWebp() deletes the original jpg/gif/png outright, so there's no
-		original left to fall back to directly - but it never touches the already-generated "classic" social-share
-		crop (same base filename, original extension, see Image.cfc's getSocialMediaDestination()/
-		createSocialMediaImages() and seoMetaTags.cfm's own webp-aware fallback chain for the same convention),
-		so that crop is a reliable universal-format substitute for email specifically. Only probed when MediaUrl is
-		actually .webp - zero extra file-exists calls for the common, non-swapped case. --->
+		<!--- Older mail programs (Outlook) don't show a WebP, so the email gets the post's "classic" share picture instead, which is kept as
+		a JPG or PNG (Image.cfc createSocialMediaImages). --->
 		<cfset emailMediaUrl = getPost[1]["MediaUrl"]>
 		<cfif len(emailMediaUrl) and right(emailMediaUrl, 5) eq ".webp">
 			<cfset emailMediaBaseName = reReplaceNoCase(getFileFromPath(emailMediaUrl), "\.webp$", "")>
@@ -4098,8 +4395,36 @@
 				</cfif>
 			</cfloop>
 		</cfif>
-		<cfset mediaUrl = 'https://' & application.blogDomain & '/' & emailMediaUrl>
-		<cfset emailBody = this.renderBody(getPost[1]["body"], getPost[1]["mediaPath"])>
+		<cfset mediaUrl = len(emailMediaUrl) ? 'https://' & application.blogDomain & '/' & emailMediaUrl : "">
+		<!--- 2026-11-13: the email's picture is the post's share picture (Hero.cfc getHero, the same answer as the cards and
+		seoMetaTags.cfm): the hero picture, else the cover, else a picture under a scene. MediaUrl alone was empty for an animated
+		or moving hero, so the email showed a broken picture (https://domain/ with no file) and never the cover. The classic
+		1200x900 crop is used when it's there: it keeps the uploaded format, so older mail clients that can't show WebP still
+		get a picture. The MediaUrl result above stays as the fallback. An address starting with / gets the blog's scheme and host. --->
+		<cftry>
+			<cfset emailHero = application.blog.getHeroes().getHero(getPost[1])>
+			<cfset emailPicture = emailHero.uploadedSharePicture>
+			<cfif len(emailPicture)>
+				<cfset emailCrop = application.blog.getHeroes().getShareCrop(emailPicture, "classic")>
+				<cfif not structIsEmpty(emailCrop) and not (reFindNoCase("\.webp$", emailCrop.url) and not reFindNoCase("\.webp$", emailPicture))>
+					<cfset emailPicture = emailCrop.url>
+				</cfif>
+				<cfif left(emailPicture, 1) eq "/">
+					<cfset emailPicture = reReplaceNoCase(application.blogHostUrl, "^(https?://[^/]+).*$", "\1") & emailPicture>
+				</cfif>
+				<cfif reFindNoCase("^https?://", emailPicture)>
+					<cfset mediaUrl = emailPicture>
+				</cfif>
+			</cfif>
+			<cfcatch type="any"><!--- Keep the MediaUrl picture. ---></cfcatch>
+		</cftry>
+		<!--- "Show only to" blocks (step 6): as the people it goes to see them. A public post goes to everyone, so as someone signed out;
+		a members-only post only to members (and a group's post to that group's members), so as one of them. --->
+		<cfset local.emailAccess = { all: false, members: false, groupIds: "" }>
+		<cfif len(trim(getPost[1]["ReadAccess"] ?: ""))>
+			<cfset local.emailAccess = { all: false, members: true, groupIds: structKeyExists(application, "memberGroups") ? application.memberGroups.groupIdsFromAccess(getPost[1]["ReadAccess"]) : "" }>
+		</cfif>
+		<cfset emailBody = this.renderBody(filterShowTo(getPost[1]["body"], local.emailAccess), getPost[1]["mediaPath"])>
 		<!--- Leave the table of contents out of the email (2026-10-13). Its links jump to anchors on the web page, which do nothing in an email, and it only pushes the article down. Only parsed when the post has one. --->
 		<cfif findNoCase("mce-toc", emailBody)>
 			<cfinvoke component="#application.jsoupComponentPath#" method="removeElementsFromFragment" returnvariable="emailBody">
@@ -4117,7 +4442,7 @@
 		</cfif>
 		<cfset callToActionText = "View on Web">
 		<cfset callToActionLink = "#emailTitleLink#">
-		<cfset unSubscribeLink = "#application.blogHostUrl#/?unsubscribe&email=#arguments.email#&amp;token=#arguments.token#">
+		<cfset unSubscribeLink = "#application.blogHostUrl#/?unsubscribe&email=#encodeForUrl(arguments.email)#&amp;token=#encodeForUrl(arguments.token)#">
 
 		<!--- Invoke the render email function --->
 		<cfinvoke component="#this#" method="renderEmail" returnvariable="emailBody">
@@ -4154,9 +4479,11 @@
 		<cfargument name="unSubscribeLink" type="any" required="no"  default="" hint="What is the link to unsubscribe?">
 			
 		<!--- Get the comment. The comment table will have the postId --->
-		<cfset getComment = application.blog.getComment(commentId=#commentId#)>
+		<cfset var getComment = application.blog.getComment(commentId=#commentId#)>
 		<!--- Get the subsriber, in particular the commenterToken to buid the unsubscribe link --->
-		<cfset getSubscriber = application.blog.getSubscriber(subscriberEmail=#getComment[1]["CommenterEmail"]#, postId=#getComment[1]["PostId"]#)>
+		<!--- The subscriber this email goes to, for their own unsubscribe link (2026-11-22: it looked up the commenter, so the link would have
+		unsubscribed the commenter, and when the commenter wasn't subscribed the email stopped with an error). --->
+		<cfset var getSubscriber = application.blog.getSubscriber(subscriberEmail=arguments.emailTo, postId=getComment[1]["PostId"])>
 			
 		<!--- Set the values --->
 		<cfif not len(arguments.postId)>
@@ -4184,7 +4511,7 @@
 		</cfif>
 			
 		<cfif not len(arguments.comments)>
-			<cfset comments = getComment[1]["PostTitle"]>
+			<cfset comments = getComment[1]["Comment"]><!--- 2026-11-22: was the post title --->
 		<cfelse>
 			<cfset comments =arguments.comments>	
 		</cfif>
@@ -4202,7 +4529,12 @@
 		</cfif>
 			
 		<cfif not len(arguments.unsubscribeLink)>
-			<cfset unsubscribeLink = application.blogHostUrl & "/?unsubscribe&email=& " & commenterEmail & "&token=" & getSubscriber[1]["SubscriberToken"]>
+			<!--- Was "email=& " + the address (2026-11-19), so the address never arrived and the link couldn't unsubscribe anyone. Encoded, as an address can hold a +. --->
+			<cfif arrayLen(getSubscriber)>
+				<cfset unsubscribeLink = application.blogHostUrl & "/?unsubscribe&email=" & encodeForUrl(arguments.emailTo) & "&token=" & encodeForUrl(getSubscriber[1]["SubscriberToken"])>
+			<cfelse>
+				<cfset unsubscribeLink = callToActionLink>
+			</cfif>
 		<cfelse>
 			<cfset unsubscribeLink = arguments.unsubscribeLink>
 		</cfif>
@@ -4214,7 +4546,8 @@
 				<tr>
 					<td>
 						<div id="avatar" style="text-align: center;margin:30px 0 0 0; padding:20px 0 20px 0; width: 100%; height: 100%;">
-							<img src="http://www.gravatar.com/avatar/#lcase(hash(lcase(commenterEmail)))#?s=64&amp;r=pg&amp;d=#application.blogHostUrl#/images/defaultAvatar.gif" id="avatar_image" border="0" title="#commenterName#'s Gravatar" align="left" style="width:80px; height:80px; padding:5px; background:white; border:1px solid ##e4e8af; border-radius: 50%; -moz-border-radius: 50%; -webkit-border-radius: 50%;" />
+							<!--- The picture shown next to the comment on the site: a signed-in member's own, else their Gravatar (2026-11-15). --->
+							<img src="#encodeForHtmlAttribute(structKeyExists(application, 'members') ? application.members.getCommentEmailPicture(commentId, commenterEmail) : application.Udf.gravatarUrl(commenterEmail))#" id="avatar_image" border="0" title="#encodeForHtmlAttribute(commenterName)#" alt="" align="left" style="width:80px; height:80px; object-fit: cover; padding:5px; background:white; border:1px solid ##e4e8af; border-radius: 50%; -moz-border-radius: 50%; -webkit-border-radius: 50%;" />
 							<cfif len(commenterWebSite)><a href="#commenterWebSite#"></cfif>#commenterName#<cfif len(commenterWebSite)></a></cfif>
 						</div>
 					</td>

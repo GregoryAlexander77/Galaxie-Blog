@@ -70,7 +70,7 @@ The list starts empty. Only members who have signed in (so their address is conf
 				var who = $('<span class="tcWho"></span>').append($("<strong></strong>").text(m.name), " ", $('<span class="k-form-hint"></span>').text(m.email));
 				if (m.status !== "active") { who.append(' <span class="k-form-hint">(blocked: their comments wait)</span>'); }
 				var meta = $('<span class="tcMeta"></span>').text("Added " + m.added + (m.addedBy ? " by " + m.addedBy : "") + " · " + m.comments + (m.comments === 1 ? " comment" : " comments") + " showing since");
-				var remove = $('<button type="button" class="k-button normalFontWeight"><i class="fontAwesomeIcon fas fa-user-minus"></i>Remove</button>');
+				var remove = $('<button type="button" class="k-button normalFontWeight" title="Their next comments wait for your approval again"><i class="fontAwesomeIcon fas fa-user-minus"></i>Remove</button>');
 				remove.on("click", function () {
 					galaxieConfirm("Take " + m.name + " off the list?", "Their next comments will wait for your approval again. Comments already showing stay as they are.", function () {
 						call("removeTrustedCommenter", { memberId: m.memberId }, function (res) {
@@ -96,7 +96,7 @@ The list starts empty. Only members who have signed in (so their address is conf
 			var rows = (r && r.data) || [];
 			if (!rows.length) { box.append('<div class="tcEmpty">No member who has signed in matches &ldquo;' + esc(term) + '&rdquo;.</div>'); return; }
 			$.each(rows, function (i, m) {
-				var add = $('<button type="button" class="k-button k-primary normalFontWeight"><i class="fontAwesomeIcon fas fa-user-check"></i>Add</button>');
+				var add = $('<button type="button" class="k-button k-primary normalFontWeight" title="Their comments show without waiting for your approval"><i class="fontAwesomeIcon fas fa-user-check"></i>Add</button>');
 				add.on("click", function () {
 					add.prop("disabled", true);
 					call("addTrustedCommenter", { memberId: m.memberId }, function (res) {
