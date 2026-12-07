@@ -1361,7 +1361,8 @@ component displayName="Themes" extends="ApiBase" output="false" hint="Themes, fo
 		string shown="true",
 		string head="",
 		string tail="",
-		string favicon=""
+		string favicon="",
+		string path="" hint="brand: the path of a picture already in the images folder, instead of dataUrl (2026-12-07)."
 	) returnformat="json" output="false" hint="The Themes window (110, admin/adminInterface/themeEditor.cfm, 5.0) - through models/ThemeEditor.cfc. action = use (the theme in use; themeId 0 for none), look (save a theme's look), draft (the look being edited, for the preview), picture (upload a theme picture), brand (the site's logo, mobile logo, social or footer picture, in every theme), shown (show or hide a window, pod, the menu or the footer) or code (the site's custom code). Only for someone who may edit themes (EditTheme)." {
 
 		var response = { "success": false, "errorMessage": "" };
@@ -1386,7 +1387,7 @@ component displayName="Themes" extends="ApiBase" output="false" hint="Themes, fo
 					case "look": editor.saveLook(val(arguments.themeId), lookStruct); break;
 					case "draft": editor.saveDraft(val(arguments.themeId), lookStruct); break;
 					case "picture": response[ "path" ] = editor.saveThemePicture(arguments.field, arguments.dataUrl); break;
-					case "brand": response[ "url" ] = editor.saveBrandPicture(arguments.kind, arguments.dataUrl); break;
+					case "brand": response[ "url" ] = editor.saveBrandPicture(arguments.kind, arguments.dataUrl, arguments.path); break;
 					case "shown": editor.setContentShown(arguments.name, isBoolean(arguments.shown) and arguments.shown); break;
 					case "code": editor.saveCustomCode(arguments.head, arguments.tail, arguments.favicon, val(arguments.themeId)); break;
 					// 2026-12-07: a theme's name, and whether visitors are offered it.

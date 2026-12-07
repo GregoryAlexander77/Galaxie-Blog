@@ -553,9 +553,10 @@ component displayName="ThemeEditor" output="false" hint="The Themes window's sav
 
 	public string function saveBrandPicture(
 		required string kind hint="logo, logoMobile, social or footer",
-		required string dataUrl
+		required string dataUrl,
+		string path="" hint="2026-12-07: instead of an upload, the path of a picture already in the images folder, such as /images/logo/logo.webp."
 	) output="false"
-			hint="The site's logo, mobile logo, social media picture or footer picture: written to disk and set on EVERY theme, so it stays when the theme changes. An empty dataUrl clears it. Returns the full address of the new picture." {
+			hint="The site's logo, mobile logo, social media picture or footer picture: written to disk (or a path typed by the owner) and set on EVERY theme, so it stays when the theme changes. An empty dataUrl and path clears it. Returns the full address of the new picture." {
 		var field = "";
 		var path = "";
 		if (not structKeyExists(variables.brandFields, arguments.kind)) {
@@ -564,6 +565,14 @@ component displayName="ThemeEditor" output="false" hint="The Themes window's sav
 		field = variables.brandFields[arguments.kind];
 		if (len(arguments.dataUrl)) {
 			path = writePicture(arguments.dataUrl, field.folder, field.name, 4);
+		} else if (len(trim(arguments.path))) {
+			path = trim(arguments.path);
+			if (not reFind("^/images/[A-Za-z0-9_\-./ ]+\.(jpg|jpeg|png|gif|webp|svg)$", path) or find("..", path)) {
+				fail("Type a path in the blog's images folder that ends in .png, .gif, .jpg, .webp or .svg.");
+			}
+			if (not fileExists(expandPath(application.baseUrl & path))) {
+				fail("There's no picture at #path#.");
+			}
 		}
 		ormExecuteQuery("
 			UPDATE ThemeSetting SET " & field.column & " = :path

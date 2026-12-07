@@ -102,6 +102,8 @@ phone logos (a file name with "mobile" in it, like the 120px copies of the shipp
 	.brandCardArt img { max-width: 90%; max-height: 96px; }
 	.brandCardTitle { font-weight: bold; }
 	.brandCardButtons { display: flex; flex-wrap: wrap; gap: 6px; }
+	.picturePath { display: flex; align-items: center; gap: 6px; margin-top: 6px; max-width: 520px; }
+	.picturePath input.k-textbox { flex: 1; min-width: 0; }
 	.contentStatus { font-weight: bold; }
 	#themeEditorView-code textarea { width: 95%; font-family: Consolas, monospace; }
 	@media (max-width: 900px) {
@@ -524,6 +526,33 @@ $(function () {
 		}, 0);
 		return box;
 	}
+	// The picture's path, typed or changed by hand (2026-12-07): a Kendo text box under the pictures, beside the upload.
+	// A path in the blog's images folder, such as /images/logo/logoZionMobileTheme120.webp. It's used only if the picture loads.
+	var pathCount = 0;
+	function pathBox(value, allowNone, onSet) {
+		var id = "picturePath" + (++pathCount);
+		var input = $('<input type="text" class="k-textbox" spellcheck="false" placeholder="/images/logo/my-logo.webp">').attr("id", id).val(value || "");
+		function apply() {
+			var p = $.trim(input.val());
+			if (p === (value || "")) { return; }
+			if (!p) {
+				if (allowNone) { onSet(""); } else { input.val(value || ""); say("A picture is needed", "Pick one, upload one or type its path."); }
+				return;
+			}
+			if (p.charAt(0) !== "/") { p = "/" + p; }
+			if (!/^\/images\/[A-Za-z0-9_\-.\/ ]+\.(jpg|jpeg|png|gif|webp|svg)$/i.test(p) || p.indexOf("..") >= 0) {
+				input.val(value || "");
+				say("That path can't be used", "Type a path in the blog's images folder that ends in .png, .gif, .jpg, .webp or .svg, such as /images/logo/my-logo.webp.");
+				return;
+			}
+			var test = new Image();
+			test.onload = function () { input.val(p); onSet(p); };
+			test.onerror = function () { input.val(value || ""); say("No picture there", "There's no picture at " + p + ". Check the folder and the file name, or upload it."); };
+			test.src = img(p);
+		}
+		input.on("change", apply).on("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); apply(); } });
+		return $('<div class="picturePath"></div>').append($("<label></label>").attr("for", id).text("Path:"), input);
+	}
 	function pictures(key, allowNone) {
 		var box = $('<div class="themePicturePick"></div>'), showAll = false;
 		function draw() {
@@ -554,7 +583,17 @@ $(function () {
 			});
 		});
 		var upload = $('<button type="button" class="k-button k-primary" style="margin-top: 6px;" title="Use a picture from your computer">Upload your own...</button>').on("click", function () { file.trigger("click"); });
-		return $("<div></div>").append(box, file, upload);
+		var path = $("<div></div>");
+		function drawPath() {
+			path.empty().append(pathBox(current[key], allowNone, function (p) {
+				if (p && PICTURES[key].indexOf(p) < 0) { PICTURES[key].push(p); }
+				change(key, p); draw(); drawPath();
+			}));
+		}
+		var drawPictures = draw;
+		draw = function () { drawPictures(); drawPath(); };
+		drawPath();
+		return $("<div></div>").append(box, path, file, upload);
 	}
 
 	function drawFields() {
@@ -677,7 +716,8 @@ $(function () {
 				$('<button type="button" class="k-button" title="Pick a new picture from your computer">Change</button>').on("click", function () { file.trigger("click"); }));
 			if (value) { buttons.append($('<button type="button" class="k-button" title="Take it off every theme">Remove</button>').on("click", function () { galaxieConfirm("Remove the " + b[2].toLowerCase() + "?", "It comes off every theme.", function () { saveBrand(b, ""); }); })); }
 			if (b[0] === "logo") { buttons.append($('<button type="button" class="k-button" title="The Site Wizard\'s logo maker">Make one from my site name</button>').on("click", function () { window.location.href = BASE + "/admin/setup.cfm"; })); }
-			box.append($('<div class="brandCard"></div>').append(art, $('<div class="brandCardTitle"></div>').text(b[2]), $("<div></div>").text(b[3]), buttons));
+			var brandPath = pathBox(value, true, function (p) { saveBrand(b, "", p); });
+			box.append($('<div class="brandCard"></div>').append(art, $('<div class="brandCardTitle"></div>').text(b[2]), $("<div></div>").text(b[3]), brandPath, buttons));
 		});
 		var iconFile = $('<div class="brandCard"></div>').append($('<div class="brandCardArt"></div>').append($('<img alt="" style="width: 48px; height: 48px;">').attr("src", BASE + "/favicon.ico").on("error", function () { $(this).replaceWith('<span class="k-form-hint">None</span>'); })),
 			$('<div class="brandCardTitle">Browser icon (favicon)</div>'), $("<div></div>").text("The small icon in the browser tab. Upload the files a favicon maker gives you, then add its tags on the Custom code tab."),
@@ -685,12 +725,12 @@ $(function () {
 				$('<button type="button" class="k-button" title="Paste the icon tags on the Custom code tab">Icon tags</button>').on("click", function () { showView("code"); $("#codeFavicon").trigger("focus"); })));
 		box.append(iconFile);
 	}
-	function saveBrand(b, dataUrl) {
-		post("brand", { kind: b[0], dataUrl: dataUrl }, function (response) {
-			var path = response.url ? response.url.replace(new RegExp("^" + BASE.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")), "") : "";
+	function saveBrand(b, dataUrl, typedPath) {
+		post("brand", { kind: b[0], dataUrl: dataUrl, path: typedPath || "" }, function (response) {
+			var path = typedPath ? typedPath : response.url ? response.url.replace(new RegExp("^" + BASE.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")), "") : "";
 			$.each(THEMES, function (i, t) { t[b[1]] = path; });
 			drawBranding(); drawGallery();
-			say("Saved", dataUrl ? "The new " + b[2].toLowerCase() + " is used in every theme." : "The " + b[2].toLowerCase() + " was removed from every theme.");
+			say("Saved", (dataUrl || path) ? "The new " + b[2].toLowerCase() + " is used in every theme." : "The " + b[2].toLowerCase() + " was removed from every theme.");
 		});
 	}
 
