@@ -569,7 +569,7 @@ public struct function saveStarter(boolean welcomePost="false", boolean aboutPag
 		/* The 4.x welcome text, kept for reference:
 		made.welcomePostId = makePost("blogPost", owner.getUserId(), "Welcome to " & blogTitle,
 			"The first post on " & blogTitle & ".",
-			"<p>Welcome to " & encodeForHtml(blogTitle) & "! This is the first post. <a href=""{editLink}"">Edit it</a> to say hello in your own words, or delete it once you have written your own. (Later you will find it in the administration under Posts and Pages, then Posts: click its title in the list.)</p><p>To write a new post, sign in and choose Create Post on the administration page.</p>",
+			"<p>Welcome to " & encodeForHtml(blogTitle) & "! This is the first post. <a href=""{editLink}"">Edit it</a> to say hello in your own words, or delete it once you have written your own. (Later you will find it in the administration under Posts, Pages and Comments, then Posts: click its title in the list.)</p><p>To write a new post, sign in and choose Create Post on the administration page.</p>",
 			"linear-gradient(135deg, ##1d4350 0%, ##a43931 100%)");
 		*/
 	}
@@ -588,7 +588,7 @@ public struct function saveStarter(boolean welcomePost="false", boolean aboutPag
 		made.contactFormId = contact.webFormId;
 	}
 	if (arguments.aboutPage) {
-		aboutBody = len(owner.getBiography() ?: "") ? owner.getBiography() : "<p>Tell your visitors who you are and what this site is about. <a href=""{editLink}"">Edit this page</a> to make it yours. (Later you will find it in the administration under Posts and Pages, then Pages: click About in the list.)</p>";
+		aboutBody = len(owner.getBiography() ?: "") ? owner.getBiography() : "<p>Tell your visitors who you are and what this site is about. <a href=""{editLink}"">Edit this page</a> to make it yours. (Later you will find it in the administration under Posts, Pages and Comments, then Pages: click About in the list.)</p>";
 		// The contact form at the end, as Insert Form places one.
 		if (not structIsEmpty(contact)) {
 			aboutBody = aboutBody & '<h2>Get in touch</h2><div class="galaxieWebForm" data-webform="' & encodeForHtmlAttribute(contact.alias) & '">[Form: Contact]</div>';
