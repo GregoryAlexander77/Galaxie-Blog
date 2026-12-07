@@ -34,7 +34,8 @@
 <cfset infoColor = application.blog.themes.getPrimaryColorsByTheme(kendoTheme:kendoTheme,setting:'info')>
 <!--- The accent color behind text in the selected text color (2026-12-06, owner): the date badge and the current breadcrumb item. Some
 Kendo themes' accent (Orange: f35800) is too light for white text (Lighthouse: under 4.5:1), so this is the accent made darker, or
-lighter for dark text, just until the text can be read. A theme whose accent already passes keeps its own color. --->
+lighter for dark text, until the text can be read: 5:1, a margin over the 4.5:1 that Lighthouse asks for, which it measured as 4.42 on a page still
+fading in. A theme whose accent already passes keeps its own color. --->
 <cfscript>
 	galaxieLuminance = function(hex) {
 		var c = 0; var i = 0; var parts = [];
@@ -62,7 +63,7 @@ lighter for dark text, just until the text can be read. A theme whose accent alr
 			out = "";
 			for (i = 1; i lte 3; i++) { out &= right("0" & formatBaseN(round(rgb[i]), 16), 2); }
 			bgLum = galaxieLuminance(out);
-			if ((max(textLum, bgLum) + 0.05) / (min(textLum, bgLum) + 0.05) gte 4.5) { return out; }
+			if ((max(textLum, bgLum) + 0.05) / (min(textLum, bgLum) + 0.05) gte 5) { return out; }
 			for (i = 1; i lte 3; i++) { rgb[i] = darken ? rgb[i] * 0.96 : rgb[i] + (255 - rgb[i]) * 0.04; }
 		}
 		return out;
