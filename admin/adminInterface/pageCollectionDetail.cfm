@@ -13,6 +13,9 @@
 </cfloop>
 <cfset themeNames = application.blog.getThemeNames()>
 <cfset pcMembers = application.blog.getPageCollectionMembers(pageCollectionId)>
+<!--- 2 normally, 1 for a cross-link collection. Removing a member that leaves fewer than this deletes the collection
+(blog.cfc checkAndDissolveIfUnderMinimum), so the Remove button's confirm warns about that first. --->
+<cfset pcRequiredMinimum = application.blog.getPageCollectionRequiredMinimum(pageCollectionId)>
 
 <!--- getAllPageCollections() above only carries the plain HeroImageUrl field - a carousel/map hero needs its
 own ids, which only getPageCollectionByPageCollectionId() (the Enclosure ORM relationship) returns. Both are
@@ -56,6 +59,59 @@ java.util.HashMap, where dot notation is unreliable (see the case-sensitivity ar
 			e.preventDefault();
 			e.stopPropagation();
 			createAdminInterfaceWindow(6, $(this).closest("li").data("postid"));
+		});
+		<!--- Remove takes the page out of this collection only (the page itself is not deleted). When that would leave
+		the collection under its minimum, the confirm says the collection will be deleted too, and on success the window
+		closes, since the collection is gone. --->
+		$("#pcMembers-<cfoutput>#pageCollectionId#</cfoutput>").on("click", ".pcRemoveMember", function(e) {
+			e.preventDefault();
+			e.stopPropagation();
+			var memberLi = $(this).closest("li");
+			var memberTitle = kendo.htmlEncode(memberLi.find(".pcMemberTitleText").text());
+			var membersLeft = $("#pcMembers-<cfoutput>#pageCollectionId#</cfoutput> li").length - 1;
+			var requiredMinimum = <cfoutput>#pcRequiredMinimum#</cfoutput>;
+			var willDissolve = membersLeft < requiredMinimum;
+			var collectionTitle = '<cfoutput>#jsStringFormat(isStruct(thisCollection) ? thisCollection.title : '')#</cfoutput>';
+			var confirmMessage = "This takes '" + memberTitle + "' out of the '" + collectionTitle + "' collection. The page itself is not deleted.";
+			<!--- The warning goes first, so it shows without scrolling the dialog. --->
+			if (willDissolve) {
+				confirmMessage = "<b>This also deletes the '" + collectionTitle + "' collection</b>, because a page collection needs at least " + (requiredMinimum == 1 ? "one page" : "two pages") + ". Its address will stop working.<br><br>The page '" + memberTitle + "' itself is not deleted.";
+			}
+			$.when(kendo.ui.ExtYesNoDialog.show({ title: willDissolve ? "Delete the collection too?" : "Remove this page from the collection?", message: confirmMessage, icon: "k-ext-warning", width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>" })).done(function(response) {
+				if (response['button'] == 'Yes') {
+					jQuery.ajax({
+						type: 'post',
+						url: '<cfoutput>#application.baseUrl#</cfoutput>/common/cfc/ProxyController.cfc?method=removePageFromPageCollection',
+						data: { csrfToken: '<cfoutput>#csrfToken#</cfoutput>', pageCollectionId: <cfoutput>#pageCollectionId#</cfoutput>, postId: memberLi.data("postid") },
+						dataType: "json",
+						success: function(response) {
+							if (JSON.parse(response.success) == true) {
+								try {
+									$("#configurePageCollectionsWindow").data("kendoWindow").refresh();
+								} catch (error) {
+									<!--- Do nothing - the window probably wasn't open --->
+								}
+								if (JSON.parse(response.dissolved) == true) {
+									$('#pageCollectionDetailWindow').kendoWindow('destroy');
+									$.when(kendo.ui.ExtAlertDialog.show({ title: "Collection deleted", message: response.message, icon: "k-ext-information", width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>" }));
+								} else {
+									memberLi.remove();
+									galaxieSaved("The page was removed from the collection.");
+								}
+							} else {
+								$.when(kendo.ui.ExtAlertDialog.show({ title: "Could not remove the page", message: response.errorMessage, icon: "k-ext-warning" }));
+							}
+						},
+						error: function(jqXHR, textStatus, error) {
+							if (jqXHR.status === 403) {
+								createLoginWindow();
+							} else {
+								$.when(kendo.ui.ExtAlertDialog.show({ title: "Error while consuming the removePageFromPageCollection function", message: error, icon: "k-ext-error", width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>" }));
+							}
+						}
+					});
+				}
+			});
 		});
 		</cfif>
 
@@ -155,10 +211,10 @@ java.util.HashMap, where dot notation is unreliable (see the case-sensitivity ar
 	height:auto, same drop shadow) instead of a small fixed thumbnail, and the same size used on the Create Page
 	Collection screen's hero image widget - so the hero image looks consistent everywhere it's edited. --->
 	.pcHeroPreview { max-width: 400px; margin-bottom: 8px; }
-	.pcMembers { list-style: none; margin: 6px 0; padding: 0; max-width: 300px; }
+	.pcMembers { list-style: none; margin: 6px 0; padding: 0; max-width: 400px; }
 	.pcMembers li { display: flex; align-items: center; gap: 8px; padding: 6px 10px; margin-bottom: 4px; border: 1px solid #ddd; border-radius: 4px; cursor: move; }
 	.pcMembers li .pcMemberTitle { flex: 1 1 auto; }
-	.pcGoMember { flex: 0 0 auto; }
+	.pcGoMember, .pcRemoveMember { flex: 0 0 auto; }
 	.pcButtonRow { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
 	<!--- Delete Collection now sits in its own alternating k-content/k-alt row, separate from Save Order/Add Pages -
 	the row's own background change is the separator, no rule/margin trick needed like before. --->
@@ -266,14 +322,14 @@ java.util.HashMap, where dot notation is unreliable (see the case-sensitivity ar
 				</td>
 			</tr>
 			<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
-			<tr><td colspan="2" class="#blockClass#">Drag to reorder, then click Save Order.</td></tr>
+			<tr><td colspan="2" class="#blockClass#">Drag to reorder, then click Save Order. Remove takes a page out of this collection without deleting the page.</td></tr>
 			<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
 			<tr>
 				<td class="#blockClass#" align="right" valign="top">Members:</td>
 				<td class="#blockClass#">
 					<ul class="pcMembers k-content" id="pcMembers-#pageCollectionId#">
 						<cfloop array="#pcMembers#" index="m">
-							<li data-postid="#m.postId#"><span class="pcMemberTitle">&##9776; #m.title#</span><button type="button" class="k-button pcGoMember" title="Open this page">Go</button></li>
+							<li data-postid="#m.postId#"><span class="pcMemberTitle">&##9776; <span class="pcMemberTitleText">#m.title#</span></span><button type="button" class="k-button pcGoMember" title="Open this page">Go</button><button type="button" class="k-button pcRemoveMember" title="Take this page out of the collection (the page is not deleted)">Remove</button></li>
 						</cfloop>
 					</ul>					
 					<div class="pcButtonRow">

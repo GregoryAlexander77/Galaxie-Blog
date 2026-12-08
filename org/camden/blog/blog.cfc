@@ -6646,6 +6646,35 @@
 		<cfreturn true>
 	</cffunction>
 
+	<cffunction name="removePageFromPageCollection" access="public" returnType="struct" output="false"
+			hint="Takes one Page out of one Page Collection, from the Remove button on the Page Collection Detail window. The Page itself and its other Collection memberships are not touched. If that leaves the Collection under its required minimum (see getPageCollectionRequiredMinimum()), it is dissolved the same way setPageCollectionsForPost does it, and the notice that queues is returned here and marked shown, since the admin is looking at the window right now.">
+		<cfargument name="pageCollectionId" type="numeric" required="true">
+		<cfargument name="postId" type="numeric" required="true">
+		<cfset var result = {}>
+		<cfset var notice = "">
+		<cfset result["removed"] = false>
+		<cfset result["dissolved"] = false>
+		<cfset result["message"] = "">
+		<cfif not isObject(entityLoadByPK("PageCollection", arguments.pageCollectionId))>
+			<cfreturn result>
+		</cfif>
+		<cftransaction>
+			<cfquery datasource="#application.dsn#">
+				DELETE FROM PageCollectionMemberLookup
+				WHERE PageCollectionRef = <cfqueryparam value="#arguments.pageCollectionId#" cfsqltype="cf_sql_integer">
+				AND PostRef = <cfqueryparam value="#arguments.postId#" cfsqltype="cf_sql_integer">
+			</cfquery>
+		</cftransaction>
+		<cfset result["removed"] = true>
+		<cfif checkAndDissolveIfUnderMinimum(arguments.pageCollectionId)>
+			<cfset result["dissolved"] = true>
+			<cfset notice = getAndDismissPendingDissolveNotices()>
+			<cfset result["message"] = notice["message"]>
+		</cfif>
+		<cfset flushGalaxieCache('pageCollection')>
+		<cfreturn result>
+	</cffunction>
+
 	<cffunction name="getPageCollectionMembers" access="public" returnType="array" output="false"
 			hint="A Page Collection's member Pages, in their stored display order.">
 		<cfargument name="pageCollectionId" type="numeric" required="true">
