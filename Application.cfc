@@ -511,6 +511,8 @@
 			<cfset updateRobotsTxt()>
 			<!--- Check the content indexes again on this start (DatabaseUpdater.cfc ensureContentIndexes; done once per blog). --->
 			<cfset structDelete(application, "contentIndexesChecked")>
+			<!--- And page collection addresses that a page also has (blog.cfc fixPageCollectionAliasClashes). --->
+			<cfset structDelete(application, "pageCollectionAliasesChecked")>
 			<!--- The error summary and the developer copy setting are kept in memory: made again after a reinit, so uploaded changes to
 			ErrorDigest.cfc are used at once (2026-11-04), not only after the server restarts. --->
 			<cfset structDelete(application, "errorDigest")>
@@ -1022,6 +1024,18 @@
 					</cfif>
 				</cfif>
 				<cfcatch type="any"></cfcatch>
+			</cftry>
+		</cfif>
+		<!--- A page collection with the same address as a page could not be reached: the page won and its menu link opened
+		the page (2026-12-08). Move any such collection to a free address, once per application start, like the check above.
+		Never stops the start. See blog.cfc fixPageCollectionAliasClashes. --->
+		<cfif not structKeyExists(application, "pageCollectionAliasesChecked") and isBoolean(application.installed ?: "") and application.installed>
+			<cfset application.pageCollectionAliasesChecked = true>
+			<cftry>
+				<cfset application.blog.fixPageCollectionAliasClashes()>
+				<cfcatch type="any">
+					<cflog file="galaxieBlogErrors" type="warning" text="fixPageCollectionAliasClashes: #cfcatch.message#">
+				</cfcatch>
 			</cftry>
 		</cfif>
 		<!--- //****************************************************************************************

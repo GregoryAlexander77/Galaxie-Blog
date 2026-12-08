@@ -6276,9 +6276,12 @@
 			<cfif arguments.pageCollectionId eq 0>
 				<cfset pc = entityNew("PageCollection")>
 				<cfset pc.setBlogRef(application.BlogDbObj)>
-				<cfset pc.setCollectionAlias(application.blog.makeAlias(arguments.title))>
+				<!--- Never an alias a page or another collection already has (2026-12-08, see makeUniqueAlias). --->
+				<cfset pc.setCollectionAlias(makeUniqueAlias(makeAlias(arguments.title), "collection"))>
 				<cfset pc.setThemeRef(0)>
 				<cfset pc.setCreated(now())>
+				<!--- Never NULL: getAllPageCollections reads it, and on Lucee a NULL leaves the key out of its row (2026-12-08). --->
+				<cfset pc.setHeroImageUrl("")>
 			<cfelse>
 				<cfset pc = entityLoadByPK("PageCollection", arguments.pageCollectionId)>
 			</cfif>
@@ -6463,7 +6466,7 @@
 					PageCollectionId as PageCollectionId,
 					Title as Title,
 					Description as Description,
-					HeroImageUrl as HeroImageUrl,
+					COALESCE(HeroImageUrl, '') as HeroImageUrl,
 					COALESCE(HeroGradient, '') as HeroGradient,
 					COALESCE(HeroOverlayText, '') as HeroOverlayText,
 					COALESCE(HeroOverlayTextColor, '') as HeroOverlayTextColor,
@@ -6485,7 +6488,7 @@
 						PageCollectionId as PageCollectionId,
 						Title as Title,
 						Description as Description,
-						HeroImageUrl as HeroImageUrl,
+						COALESCE(HeroImageUrl, '') as HeroImageUrl,
 						COALESCE(HeroGradient, '') as HeroGradient,
 						COALESCE(HeroOverlayText, '') as HeroOverlayText,
 						COALESCE(HeroOverlayTextColor, '') as HeroOverlayTextColor,
@@ -7020,6 +7023,118 @@
 			<cfset arrayAppend(result, {postId: Data[i]["PostId"], title: Data[i]["Title"]})>
 		</cfloop>
 		<cfreturn result>
+	</cffunction>
+
+	<!---//************************************************************************************************
+			Page and Page Collection addresses (2026-12-08). A page and a collection both live at /blog/<alias>, and a
+			live page wins (index.cfm), so a collection with the same alias as a page could not be reached: its menu
+			link opened the page. A new collection gets "-collection" added when its alias is taken, a page whose
+			address is made from its title gets "-page" when a collection already has it, Change Link refuses one,
+			and fixPageCollectionAliasClashes moves the collection off any address that is already shared.
+	//**************************************************************************************************--->
+
+	<cffunction name="isAliasUsedByPage" access="public" returnType="boolean" output="false"
+			hint="True when a page that isn't removed (draft or released) has this alias.">
+		<cfargument name="alias" type="string" required="true">
+		<cfargument name="excludePostId" type="numeric" required="false" default="0">
+		<cfreturn arrayLen(ormExecuteQuery(
+			"SELECT PostId FROM Post WHERE BlogRef = #application.BlogDbObj.getBlogId()# AND IsPage = 1 AND Remove = 0 AND PostAlias = :alias AND PostId != :excludeId",
+			{ alias = arguments.alias, excludeId = javaCast("int", arguments.excludePostId) }
+		)) gt 0>
+	</cffunction>
+
+	<cffunction name="isAliasUsedByPageCollection" access="public" returnType="boolean" output="false"
+			hint="True when a Page Collection has this alias.">
+		<cfargument name="alias" type="string" required="true">
+		<cfargument name="excludePageCollectionId" type="numeric" required="false" default="0">
+		<cfreturn arrayLen(ormExecuteQuery(
+			"SELECT PageCollectionId FROM PageCollection WHERE BlogRef = #application.BlogDbObj.getBlogId()# AND CollectionAlias = :alias AND PageCollectionId != :excludeId",
+			{ alias = arguments.alias, excludeId = javaCast("int", arguments.excludePageCollectionId) }
+		)) gt 0>
+	</cffunction>
+
+	<cffunction name="makeUniqueAlias" access="public" returnType="string" output="false"
+			hint="An alias no page or collection has: the alias itself when it is free, otherwise alias-<suffix>, then alias-<suffix>-2 and so on. kind is collection or page. For a page, the alias itself only has to be free of collections, so two pages keep working as they always have.">
+		<cfargument name="alias" type="string" required="true">
+		<cfargument name="kind" type="string" required="true" hint="collection or page">
+		<cfargument name="excludeId" type="numeric" required="false" default="0" hint="The PageCollectionId or PostId being saved, so it doesn't clash with itself.">
+		<cfset var excludePostId = arguments.kind eq "page" ? arguments.excludeId : 0>
+		<cfset var excludePageCollectionId = arguments.kind eq "collection" ? arguments.excludeId : 0>
+		<cfset var ending = "">
+		<cfset var candidate = arguments.alias>
+		<cfset var n = 1>
+		<cfif not len(arguments.alias)>
+			<cfreturn arguments.alias>
+		</cfif>
+		<cfif not isAliasUsedByPageCollection(candidate, excludePageCollectionId) and (arguments.kind eq "page" or not isAliasUsedByPage(candidate, excludePostId))>
+			<cfreturn candidate>
+		</cfif>
+		<cfloop condition="n lt 100">
+			<cfset ending = "-" & arguments.kind & (n gt 1 ? "-" & n : "")>
+			<cfset candidate = fitAlias(arguments.alias, 100 - len(ending)) & ending>
+			<cfif not isAliasUsedByPageCollection(candidate, excludePageCollectionId) and not isAliasUsedByPage(candidate, excludePostId)>
+				<cfreturn candidate>
+			</cfif>
+			<cfset n = n + 1>
+		</cfloop>
+		<cfreturn fitAlias(arguments.alias, 60) & "-" & arguments.kind & "-" & left(lCase(replace(createUUID(), "-", "", "all")), 8)>
+	</cffunction>
+
+	<cffunction name="fixPageCollectionAliasClashes" access="public" returnType="array" output="false"
+			hint="Gives a new alias to every Page Collection that shares its alias with a page that isn't removed, or with an older collection, and tells the admin once (the same one-time notice a dissolved collection uses). The page keeps its address, which is the one that worked. Returns what changed: an array of {title, oldAlias, newAlias}. Run once at each application start.">
+		<cfset var changes = []>
+		<cfset var collections = ormExecuteQuery("FROM PageCollection WHERE BlogRef = #application.BlogDbObj.getBlogId()# ORDER BY PageCollectionId ASC")>
+		<cfset var pc = "">
+		<cfset var oldAlias = "">
+		<cfset var newAlias = "">
+		<cfset var seenAliases = {}>
+		<cfset var change = "">
+		<cfset var message = "">
+		<cfset var sharedWith = "">
+		<cfloop array="#collections#" index="pc">
+			<cfset oldAlias = isNull(pc.getCollectionAlias()) ? "" : pc.getCollectionAlias()>
+			<cfif len(oldAlias) and (structKeyExists(seenAliases, oldAlias) or isAliasUsedByPage(oldAlias))>
+				<cfset sharedWith = structKeyExists(seenAliases, oldAlias) ? "collection" : "page">
+				<cfset newAlias = makeUniqueAlias(oldAlias, "collection", pc.getPageCollectionId())>
+				<cftransaction>
+					<cfset pc.setCollectionAlias(newAlias)>
+					<cfset EntitySave(pc)>
+				</cftransaction>
+				<cfset change = {}>
+				<cfset change["title"] = pc.getTitle()>
+				<cfset change["oldAlias"] = oldAlias>
+				<cfset change["newAlias"] = newAlias>
+				<cfset change["sharedWith"] = sharedWith>
+				<cfset arrayAppend(changes, change)>
+				<cfset seenAliases[newAlias] = true>
+			<cfelseif len(oldAlias)>
+				<cfset seenAliases[oldAlias] = true>
+			</cfif>
+		</cfloop>
+		<cfif arrayLen(changes)>
+			<cfloop array="#changes#" index="change">
+				<cfif change["sharedWith"] eq "page">
+					<cfset message = "The page collection '" & change["title"] & "' had the same address as a page (/" & change["oldAlias"] & "), so its link opened the page instead. Its address is now /" & change["newAlias"] & ". The page keeps its own address.">
+				<cfelse>
+					<cfset message = "The page collection '" & change["title"] & "' had the same address as an older page collection (/" & change["oldAlias"] & "), so its link opened the other one. Its address is now /" & change["newAlias"] & ".">
+				</cfif>
+				<cflog file="galaxieBlog" type="information" text="Page collection alias changed: #change['oldAlias']# -> #change['newAlias']#">
+				<cftransaction>
+					<cfquery datasource="#application.dsn#">
+						INSERT INTO PageCollectionDissolveNotice (BlogRef, Message, Created, Dismissed)
+						VALUES (
+							<cfqueryparam value="#application.BlogDbObj.getBlogId()#" cfsqltype="cf_sql_integer">,
+							<cfqueryparam value="#message#" cfsqltype="cf_sql_nvarchar">,
+							<cfqueryparam value="#now()#" cfsqltype="cf_sql_timestamp">,
+							0
+						)
+					</cfquery>
+				</cftransaction>
+			</cfloop>
+			<cfset variables.collectionAliasCache = structNew()>
+			<cfset flushGalaxieCache('all')>
+		</cfif>
+		<cfreturn changes>
 	</cffunction>
 
 	<cffunction name="getPageCollectionByAlias" access="public" returnType="numeric" output="false"
@@ -12146,6 +12261,10 @@
 
 			<!--- Create a new alias since the title may change. This won't change unless the title was changed. --->
 			<cfset postAlias = application.blog.makeAlias(arguments.title)>
+			<!--- A page's address can't be one a page collection already has: the page would hide the collection (2026-12-08). --->
+			<cfif isPage>
+				<cfset postAlias = makeUniqueAlias(fitAlias(postAlias), "page")>
+			</cfif>
 			<!--- Set the UUID --->
 			<cfif len(arguments.postUuid)>
 				<cfset uuid = arguments.postUuid>
@@ -12267,6 +12386,10 @@
 		<cfif arguments.changeTitleAndLink>
 			<!--- Sync the alias and title --->
 			<cfset postAlias = application.blog.makeAlias(arguments.title)>
+			<!--- A page's address can't be one a page collection already has: the page would hide the collection (2026-12-08). --->
+			<cfif isPage>
+				<cfset postAlias = makeUniqueAlias(fitAlias(postAlias), "page", structKeyExists(arguments, "postId") ? val(arguments.postId) : 0)>
+			</cfif>
 		<cfelse>
 			<!--- Use the previous post alias for the link. If there is an error here it generally means that the getPost method did not return a post. Check the arguments for the getPost function above. --->
 			<cfset postAlias = getPost[1]["PostAlias"]>

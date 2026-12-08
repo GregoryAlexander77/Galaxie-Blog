@@ -6374,6 +6374,12 @@
 				<cfset error = true>
 				<cfset errorMessage = errorMessage & "<li>Alias already exists</li>">
 			</cfif>
+			<!--- A page at a page collection's address would hide the collection (2026-12-08). Blog posts have their own dated addresses. --->
+			<cfset aliasPostDbObj = entityLoadByPK("Post", val(arguments.postId))>
+			<cfif not isNull(aliasPostDbObj) and isBoolean(aliasPostDbObj.getIsPage() ?: "") and aliasPostDbObj.getIsPage() and application.blog.isAliasUsedByPageCollection(arguments.postAlias)>
+				<cfset error = true>
+				<cfset errorMessage = errorMessage & "<li>A page collection already uses this address</li>">
+			</cfif>
 			
 			<cfif not error>
 					
