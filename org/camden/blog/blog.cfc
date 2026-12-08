@@ -19,7 +19,7 @@
 	<!--- Current blog version (This is hardcoded, for now...) --->
 	<cfset version = "5.2" />
 	<cfset versionName = "5.2 (Watch Dog)" />
-	<cfset versionDate =  "December 3rd 2026">
+	<cfset versionDate =  "December 7th 2026">
 
 	<!--- Require version 9 or higher as we are using ORM --->
 	<cfset majorVersion = listFirst(server.coldfusion.productversion)>

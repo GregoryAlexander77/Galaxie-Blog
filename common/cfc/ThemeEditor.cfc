@@ -455,25 +455,25 @@ Settings screen had them. Branding still sets one picture for every theme. --->
 	<cfargument name="dataUrl" type="string" required="true">
 	<cfargument name="path" type="string" required="false" default="" hint="2026-12-07: instead of an upload, the path of a picture already in the images folder, such as /images/logo/logo.webp.">
 	<cfset var field = "">
-	<cfset var path = "">
+	<cfset var picturePath = "">
 	<cfif not structKeyExists(variables.brandFields, arguments.kind)><cfset fail("The site has no picture called that.")></cfif>
 	<cfset field = variables.brandFields[arguments.kind]>
 	<cfif len(arguments.dataUrl)>
-		<cfset path = writePicture(arguments.dataUrl, field.folder, field.name, 4)>
+		<cfset picturePath = writePicture(arguments.dataUrl, field.folder, field.name, 4)>
 	<cfelseif len(trim(arguments.path))>
-		<cfset path = trim(arguments.path)>
-		<cfif not reFind("^/images/[A-Za-z0-9_\-./ ]+\.(jpg|jpeg|png|gif|webp|svg)$", path) or find("..", path)>
+		<cfset picturePath = trim(arguments.path)>
+		<cfif not reFind("^/images/[A-Za-z0-9_\-./ ]+\.(jpg|jpeg|png|gif|webp|svg)$", picturePath) or find("..", picturePath)>
 			<cfset fail("Type a path in the blog's images folder that ends in .png, .gif, .jpg, .webp or .svg.")>
 		</cfif>
-		<cfif not fileExists(expandPath(application.baseUrl & path))>
-			<cfset fail("There's no picture at #path#.")>
+		<cfif not fileExists(expandPath(application.baseUrl & picturePath))>
+			<cfset fail("There's no picture at #picturePath#.")>
 		</cfif>
 	</cfif>
 	<cfquery dbtype="hql">
-		UPDATE ThemeSetting SET #field.column# = <cfqueryparam value="#path#" cfsqltype="cf_sql_varchar">
+		UPDATE ThemeSetting SET #field.column# = <cfqueryparam value="#picturePath#" cfsqltype="cf_sql_varchar">
 	</cfquery>
 	<cfset application.blog.flushGalaxieCache(type = "all")>
-	<cfreturn len(path) ? application.baseUrl & path : "">
+	<cfreturn len(picturePath) ? application.baseUrl & picturePath : "">
 </cffunction>
 
 <!---//*****************************************************************************************************
