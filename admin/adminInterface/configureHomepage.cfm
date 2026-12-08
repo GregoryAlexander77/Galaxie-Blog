@@ -44,13 +44,17 @@ Only the form starts that way; the summary at the top still says what the homepa
 			select: function(e) {
 				<!--- Auto-bound from plain <option value>text</option> tags, so Kendo's default dataItem schema is {text, value} - not {postId, title}. --->
 				var selectedId = String(this.dataItem(e.item).value);
+				syncOrderFromList("page");
 				if (pageSelectionOrder.indexOf(selectedId) === -1) {
 					pageSelectionOrder.push(selectedId);
 				}
+				renderOrderList("page");
 			},
 			deselect: function(e) {
 				var deselectedId = String(e.dataItem.value);
+				syncOrderFromList("page");
 				pageSelectionOrder = pageSelectionOrder.filter(function(id) { return id !== deselectedId; });
+				renderOrderList("page");
 			}
 		}).data("kendoMultiSelect");
 		var homepageCollectionMultiSelect = $("#homepageCollectionId").kendoMultiSelect({
@@ -61,19 +65,52 @@ Only the form starts that way; the summary at the top still says what the homepa
 			select: function(e) {
 				<!--- Same {text, value} schema as the pages multiselect above - auto-bound from plain <option value>text</option> tags. --->
 				var selectedId = String(this.dataItem(e.item).value);
+				syncOrderFromList("collection");
 				if (collectionSelectionOrder.indexOf(selectedId) === -1) {
 					collectionSelectionOrder.push(selectedId);
 				}
+				renderOrderList("collection");
 			},
 			deselect: function(e) {
 				var deselectedId = String(e.dataItem.value);
+				syncOrderFromList("collection");
 				collectionSelectionOrder = collectionSelectionOrder.filter(function(id) { return id !== deselectedId; });
+				renderOrderList("collection");
 			}
 		}).data("kendoMultiSelect");
 		<!--- Kendo measures the underlying <select>'s width when the widget initializes, which happens while
 		#homepageCollectionPicker is still hidden (0 width) - a CSS percentage on the select itself gets ignored
 		in that case, so the wrapper is resized explicitly here instead. --->
 		homepageCollectionMultiSelect.wrapper.css("width", "60%");
+
+		<!--- Drag to order (2026-12-08). The MultiSelect's own tags can't be reordered, and it shows them in its list's
+		order, so the picks are also listed underneath, in the order they'll be on the homepage, as a Kendo Sortable (the
+		same drag list as a collection's members). The list is the order that is saved; it's shown once there are two. --->
+		function syncOrderFromList(kind) {
+			var ids = $("#homepage" + (kind === "page" ? "Page" : "Collection") + "Order li").map(function() { return String($(this).data("id")); }).get();
+			if (kind === "page") { pageSelectionOrder = ids; } else { collectionSelectionOrder = ids; }
+		}
+		function renderOrderList(kind) {
+			var multiSelect = kind === "page" ? homepagePageMultiSelect : homepageCollectionMultiSelect;
+			var order = kind === "page" ? pageSelectionOrder : collectionSelectionOrder;
+			var list = $("#homepage" + (kind === "page" ? "Page" : "Collection") + "Order");
+			var items = multiSelect.dataSource.data();
+			list.empty();
+			for (var i = 0; i < order.length; i++) {
+				for (var j = 0; j < items.length; j++) {
+					if (String(items[j].value) === order[i]) {
+						list.append($("<li></li>").attr("data-id", order[i]).text("\u2630 " + items[j].text));
+					}
+				}
+			}
+			list.closest(".homepageOrderBlock").toggle(order.length > 1);
+		}
+		$("#homepagePageOrder, #homepageCollectionOrder").kendoSortable({
+			hint: function(element) { return element.clone().addClass("k-state-hover"); },
+			placeholder: function(element) { return element.clone().css("visibility", "hidden"); }
+		});
+		renderOrderList("page");
+		renderOrderList("collection");
 
 		function togglePickerVisibility() {
 			$("#homepagePagePicker").toggle($("#homepageShowPages").is(':checked'));
@@ -91,6 +128,9 @@ Only the form starts that way; the summary at the top still says what the homepa
 			var showPages = $("#homepageShowPages").is(':checked');
 			var showCollections = $("#homepageShowCollections").is(':checked');
 			var showBlogPosts = $("#homepageShowBlogPosts").is(':checked');
+			<!--- The dragged order. --->
+			syncOrderFromList("page");
+			syncOrderFromList("collection");
 			var pageIdList = showPages ? pageSelectionOrder.join(",") : "";
 			var collectionIdList = showCollections ? collectionSelectionOrder.join(",") : "";
 
@@ -142,6 +182,12 @@ Only the form starts that way; the summary at the top still says what the homepa
 
 </script>
 
+<style>
+	<!--- Same look as the member list in the Page Collection Detail window. --->
+	.homepageOrder { list-style: none; margin: 4px 0 0 0; padding: 0; max-width: 400px; }
+	.homepageOrder li { padding: 6px 10px; margin-bottom: 4px; border: 1px solid #ddd; border-radius: 4px; cursor: move; }
+</style>
+
 <form id="configureHomepageForm" action="#" method="post" data-role="validator">
 <input type="hidden" name="csrfToken" id="csrfToken" value="<cfoutput>#csrfToken#</cfoutput>" />
 <!--- Admin block layout (owner's look, 10-16): a block per section, alternating k-content / k-alt, labels in a 20% column. --->
@@ -178,7 +224,7 @@ Only the form starts that way; the summary at the top still says what the homepa
   <tr class="blockSpacer"><td colspan="2" class="<cfoutput>#blockClass#</cfoutput>"></td></tr>
   <cfset blockClass = HtmlUtilsObj.getKendoClass(blockClass)>
   <tr class="blockSpacer"><td colspan="2" class="border <cfoutput>#blockClass#</cfoutput>"></td></tr>
-  <tr><td colspan="2" class="<cfoutput>#blockClass#</cfoutput>">Pick one page to show its full content as the entire homepage, or two or more to show them as cards, in the order you pick them.</td></tr>
+  <tr><td colspan="2" class="<cfoutput>#blockClass#</cfoutput>">Pick one page to show its full content as the entire homepage, or two or more to show them as cards, in the order you pick them. Drag them under the box to change the order.</td></tr>
   <tr class="blockSpacer"><td colspan="2" class="border <cfoutput>#blockClass#</cfoutput>"></td></tr>
   <tr valign="top">
 	<td align="right" class="<cfoutput>#blockClass#</cfoutput>"><label for="homepageShowPages">Featured Pages:</label></td>
@@ -202,6 +248,10 @@ Only the form starts that way; the summary at the top still says what the homepa
 					<option value="<cfoutput>#pg.postId#</cfoutput>" <cfif listFind(formPageIdList, pg.postId)>selected</cfif>><cfoutput>#pg.title#</cfoutput></option>
 				</cfloop>
 			</select>			
+			<div class="homepageOrderBlock" style="display: none;">
+				<div class="k-form-hint" style="display: block; margin-top: 8px;">Order on the homepage. Drag to change it.</div>
+				<ul class="homepageOrder k-content" id="homepagePageOrder"></ul>
+			</div>
 			<script id="addPageNoData" type="text/x-kendo-tmpl">
 				<div>
 					<cfif arrayLen(allPages)>No page matches that.<cfelse>No pages exist yet.</cfif>
@@ -215,7 +265,7 @@ Only the form starts that way; the summary at the top still says what the homepa
   <tr class="blockSpacer"><td colspan="2" class="<cfoutput>#blockClass#</cfoutput>"></td></tr>
   <cfset blockClass = HtmlUtilsObj.getKendoClass(blockClass)>
   <tr class="blockSpacer"><td colspan="2" class="border <cfoutput>#blockClass#</cfoutput>"></td></tr>
-  <tr><td colspan="2" class="<cfoutput>#blockClass#</cfoutput>">One card per collection, in the order you pick them - same as pages.</td></tr>
+  <tr><td colspan="2" class="<cfoutput>#blockClass#</cfoutput>">One card per collection, in the order you pick them. Drag them under the box to change the order.</td></tr>
   <tr class="blockSpacer"><td colspan="2" class="border <cfoutput>#blockClass#</cfoutput>"></td></tr>
   <tr valign="top">
 	<td align="right" class="<cfoutput>#blockClass#</cfoutput>"><label for="homepageShowCollections">Featured Collections:</label></td>
@@ -237,6 +287,10 @@ Only the form starts that way; the summary at the top still says what the homepa
 					<option value="<cfoutput>#pc.pageCollectionId#</cfoutput>" <cfif listFind(homepageSettings.collectionIdList, pc.pageCollectionId)>selected</cfif>><cfoutput>#pc.title#</cfoutput></option>
 				</cfloop>
 			</select>			
+			<div class="homepageOrderBlock" style="display: none;">
+				<div class="k-form-hint" style="display: block; margin-top: 8px;">Order on the homepage. Drag to change it.</div>
+				<ul class="homepageOrder k-content" id="homepageCollectionOrder"></ul>
+			</div>
 			<script id="addCollectionNoData" type="text/x-kendo-tmpl">
 				<div>
 					<cfif arrayLen(eligibleCollections)>No collection matches that.<cfelse>No page collections are ready yet - a collection needs at least 2 pages before it can be featured here.</cfif>

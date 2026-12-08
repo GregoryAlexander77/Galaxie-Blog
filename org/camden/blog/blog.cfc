@@ -6276,9 +6276,12 @@
 			<cfif arguments.pageCollectionId eq 0>
 				<cfset pc = entityNew("PageCollection")>
 				<cfset pc.setBlogRef(application.BlogDbObj)>
-				<cfset pc.setCollectionAlias(application.blog.makeAlias(arguments.title))>
+				<!--- Never an alias a page or another collection already has (2026-12-08, see makeUniqueAlias). --->
+				<cfset pc.setCollectionAlias(makeUniqueAlias(makeAlias(arguments.title), "collection"))>
 				<cfset pc.setThemeRef(0)>
 				<cfset pc.setCreated(now())>
+				<!--- Never NULL: getAllPageCollections reads it, and on Lucee a NULL leaves the key out of its row (2026-12-08). --->
+				<cfset pc.setHeroImageUrl("")>
 			<cfelse>
 				<cfset pc = entityLoadByPK("PageCollection", arguments.pageCollectionId)>
 			</cfif>
@@ -6463,7 +6466,7 @@
 					PageCollectionId as PageCollectionId,
 					Title as Title,
 					Description as Description,
-					HeroImageUrl as HeroImageUrl,
+					COALESCE(HeroImageUrl, '') as HeroImageUrl,
 					COALESCE(HeroGradient, '') as HeroGradient,
 					COALESCE(HeroOverlayText, '') as HeroOverlayText,
 					COALESCE(HeroOverlayTextColor, '') as HeroOverlayTextColor,
@@ -6485,7 +6488,7 @@
 						PageCollectionId as PageCollectionId,
 						Title as Title,
 						Description as Description,
-						HeroImageUrl as HeroImageUrl,
+						COALESCE(HeroImageUrl, '') as HeroImageUrl,
 						COALESCE(HeroGradient, '') as HeroGradient,
 						COALESCE(HeroOverlayText, '') as HeroOverlayText,
 						COALESCE(HeroOverlayTextColor, '') as HeroOverlayTextColor,
@@ -6644,6 +6647,35 @@
 		</cftransaction>
 		<cfset flushGalaxieCache('pageCollection')>
 		<cfreturn true>
+	</cffunction>
+
+	<cffunction name="removePageFromPageCollection" access="public" returnType="struct" output="false"
+			hint="Takes one Page out of one Page Collection, from the Remove button on the Page Collection Detail window. The Page itself and its other Collection memberships are not touched. If that leaves the Collection under its required minimum (see getPageCollectionRequiredMinimum()), it is dissolved the same way setPageCollectionsForPost does it, and the notice that queues is returned here and marked shown, since the admin is looking at the window right now.">
+		<cfargument name="pageCollectionId" type="numeric" required="true">
+		<cfargument name="postId" type="numeric" required="true">
+		<cfset var result = {}>
+		<cfset var notice = "">
+		<cfset result["removed"] = false>
+		<cfset result["dissolved"] = false>
+		<cfset result["message"] = "">
+		<cfif not isObject(entityLoadByPK("PageCollection", arguments.pageCollectionId))>
+			<cfreturn result>
+		</cfif>
+		<cftransaction>
+			<cfquery datasource="#application.dsn#">
+				DELETE FROM PageCollectionMemberLookup
+				WHERE PageCollectionRef = <cfqueryparam value="#arguments.pageCollectionId#" cfsqltype="cf_sql_integer">
+				AND PostRef = <cfqueryparam value="#arguments.postId#" cfsqltype="cf_sql_integer">
+			</cfquery>
+		</cftransaction>
+		<cfset result["removed"] = true>
+		<cfif checkAndDissolveIfUnderMinimum(arguments.pageCollectionId)>
+			<cfset result["dissolved"] = true>
+			<cfset notice = getAndDismissPendingDissolveNotices()>
+			<cfset result["message"] = notice["message"]>
+		</cfif>
+		<cfset flushGalaxieCache('pageCollection')>
+		<cfreturn result>
 	</cffunction>
 
 	<cffunction name="getPageCollectionMembers" access="public" returnType="array" output="false"
@@ -6991,6 +7023,118 @@
 			<cfset arrayAppend(result, {postId: Data[i]["PostId"], title: Data[i]["Title"]})>
 		</cfloop>
 		<cfreturn result>
+	</cffunction>
+
+	<!---//************************************************************************************************
+			Page and Page Collection addresses (2026-12-08). A page and a collection both live at /blog/<alias>, and a
+			live page wins (index.cfm), so a collection with the same alias as a page could not be reached: its menu
+			link opened the page. A new collection gets "-collection" added when its alias is taken, a page whose
+			address is made from its title gets "-page" when a collection already has it, Change Link refuses one,
+			and fixPageCollectionAliasClashes moves the collection off any address that is already shared.
+	//**************************************************************************************************--->
+
+	<cffunction name="isAliasUsedByPage" access="public" returnType="boolean" output="false"
+			hint="True when a page that isn't removed (draft or released) has this alias.">
+		<cfargument name="alias" type="string" required="true">
+		<cfargument name="excludePostId" type="numeric" required="false" default="0">
+		<cfreturn arrayLen(ormExecuteQuery(
+			"SELECT PostId FROM Post WHERE BlogRef = #application.BlogDbObj.getBlogId()# AND IsPage = 1 AND Remove = 0 AND PostAlias = :alias AND PostId != :excludeId",
+			{ alias = arguments.alias, excludeId = javaCast("int", arguments.excludePostId) }
+		)) gt 0>
+	</cffunction>
+
+	<cffunction name="isAliasUsedByPageCollection" access="public" returnType="boolean" output="false"
+			hint="True when a Page Collection has this alias.">
+		<cfargument name="alias" type="string" required="true">
+		<cfargument name="excludePageCollectionId" type="numeric" required="false" default="0">
+		<cfreturn arrayLen(ormExecuteQuery(
+			"SELECT PageCollectionId FROM PageCollection WHERE BlogRef = #application.BlogDbObj.getBlogId()# AND CollectionAlias = :alias AND PageCollectionId != :excludeId",
+			{ alias = arguments.alias, excludeId = javaCast("int", arguments.excludePageCollectionId) }
+		)) gt 0>
+	</cffunction>
+
+	<cffunction name="makeUniqueAlias" access="public" returnType="string" output="false"
+			hint="An alias no page or collection has: the alias itself when it is free, otherwise alias-<suffix>, then alias-<suffix>-2 and so on. kind is collection or page. For a page, the alias itself only has to be free of collections, so two pages keep working as they always have.">
+		<cfargument name="alias" type="string" required="true">
+		<cfargument name="kind" type="string" required="true" hint="collection or page">
+		<cfargument name="excludeId" type="numeric" required="false" default="0" hint="The PageCollectionId or PostId being saved, so it doesn't clash with itself.">
+		<cfset var excludePostId = arguments.kind eq "page" ? arguments.excludeId : 0>
+		<cfset var excludePageCollectionId = arguments.kind eq "collection" ? arguments.excludeId : 0>
+		<cfset var ending = "">
+		<cfset var candidate = arguments.alias>
+		<cfset var n = 1>
+		<cfif not len(arguments.alias)>
+			<cfreturn arguments.alias>
+		</cfif>
+		<cfif not isAliasUsedByPageCollection(candidate, excludePageCollectionId) and (arguments.kind eq "page" or not isAliasUsedByPage(candidate, excludePostId))>
+			<cfreturn candidate>
+		</cfif>
+		<cfloop condition="n lt 100">
+			<cfset ending = "-" & arguments.kind & (n gt 1 ? "-" & n : "")>
+			<cfset candidate = fitAlias(arguments.alias, 100 - len(ending)) & ending>
+			<cfif not isAliasUsedByPageCollection(candidate, excludePageCollectionId) and not isAliasUsedByPage(candidate, excludePostId)>
+				<cfreturn candidate>
+			</cfif>
+			<cfset n = n + 1>
+		</cfloop>
+		<cfreturn fitAlias(arguments.alias, 60) & "-" & arguments.kind & "-" & left(lCase(replace(createUUID(), "-", "", "all")), 8)>
+	</cffunction>
+
+	<cffunction name="fixPageCollectionAliasClashes" access="public" returnType="array" output="false"
+			hint="Gives a new alias to every Page Collection that shares its alias with a page that isn't removed, or with an older collection, and tells the admin once (the same one-time notice a dissolved collection uses). The page keeps its address, which is the one that worked. Returns what changed: an array of {title, oldAlias, newAlias}. Run once at each application start.">
+		<cfset var changes = []>
+		<cfset var collections = ormExecuteQuery("FROM PageCollection WHERE BlogRef = #application.BlogDbObj.getBlogId()# ORDER BY PageCollectionId ASC")>
+		<cfset var pc = "">
+		<cfset var oldAlias = "">
+		<cfset var newAlias = "">
+		<cfset var seenAliases = {}>
+		<cfset var change = "">
+		<cfset var message = "">
+		<cfset var sharedWith = "">
+		<cfloop array="#collections#" index="pc">
+			<cfset oldAlias = isNull(pc.getCollectionAlias()) ? "" : pc.getCollectionAlias()>
+			<cfif len(oldAlias) and (structKeyExists(seenAliases, oldAlias) or isAliasUsedByPage(oldAlias))>
+				<cfset sharedWith = structKeyExists(seenAliases, oldAlias) ? "collection" : "page">
+				<cfset newAlias = makeUniqueAlias(oldAlias, "collection", pc.getPageCollectionId())>
+				<cftransaction>
+					<cfset pc.setCollectionAlias(newAlias)>
+					<cfset EntitySave(pc)>
+				</cftransaction>
+				<cfset change = {}>
+				<cfset change["title"] = pc.getTitle()>
+				<cfset change["oldAlias"] = oldAlias>
+				<cfset change["newAlias"] = newAlias>
+				<cfset change["sharedWith"] = sharedWith>
+				<cfset arrayAppend(changes, change)>
+				<cfset seenAliases[newAlias] = true>
+			<cfelseif len(oldAlias)>
+				<cfset seenAliases[oldAlias] = true>
+			</cfif>
+		</cfloop>
+		<cfif arrayLen(changes)>
+			<cfloop array="#changes#" index="change">
+				<cfif change["sharedWith"] eq "page">
+					<cfset message = "The page collection '" & change["title"] & "' had the same address as a page (/" & change["oldAlias"] & "), so its link opened the page instead. Its address is now /" & change["newAlias"] & ". The page keeps its own address.">
+				<cfelse>
+					<cfset message = "The page collection '" & change["title"] & "' had the same address as an older page collection (/" & change["oldAlias"] & "), so its link opened the other one. Its address is now /" & change["newAlias"] & ".">
+				</cfif>
+				<cflog file="galaxieBlog" type="information" text="Page collection alias changed: #change['oldAlias']# -> #change['newAlias']#">
+				<cftransaction>
+					<cfquery datasource="#application.dsn#">
+						INSERT INTO PageCollectionDissolveNotice (BlogRef, Message, Created, Dismissed)
+						VALUES (
+							<cfqueryparam value="#application.BlogDbObj.getBlogId()#" cfsqltype="cf_sql_integer">,
+							<cfqueryparam value="#message#" cfsqltype="cf_sql_nvarchar">,
+							<cfqueryparam value="#now()#" cfsqltype="cf_sql_timestamp">,
+							0
+						)
+					</cfquery>
+				</cftransaction>
+			</cfloop>
+			<cfset variables.collectionAliasCache = structNew()>
+			<cfset flushGalaxieCache('all')>
+		</cfif>
+		<cfreturn changes>
 	</cffunction>
 
 	<cffunction name="getPageCollectionByAlias" access="public" returnType="numeric" output="false"
@@ -12117,6 +12261,10 @@
 
 			<!--- Create a new alias since the title may change. This won't change unless the title was changed. --->
 			<cfset postAlias = application.blog.makeAlias(arguments.title)>
+			<!--- A page's address can't be one a page collection already has: the page would hide the collection (2026-12-08). --->
+			<cfif isPage>
+				<cfset postAlias = makeUniqueAlias(fitAlias(postAlias), "page")>
+			</cfif>
 			<!--- Set the UUID --->
 			<cfif len(arguments.postUuid)>
 				<cfset uuid = arguments.postUuid>
@@ -12238,6 +12386,10 @@
 		<cfif arguments.changeTitleAndLink>
 			<!--- Sync the alias and title --->
 			<cfset postAlias = application.blog.makeAlias(arguments.title)>
+			<!--- A page's address can't be one a page collection already has: the page would hide the collection (2026-12-08). --->
+			<cfif isPage>
+				<cfset postAlias = makeUniqueAlias(fitAlias(postAlias), "page", structKeyExists(arguments, "postId") ? val(arguments.postId) : 0)>
+			</cfif>
 		<cfelse>
 			<!--- Use the previous post alias for the link. If there is an error here it generally means that the getPost method did not return a post. Check the arguments for the getPost function above. --->
 			<cfset postAlias = getPost[1]["PostAlias"]>
@@ -14502,120 +14654,72 @@
 	</cffunction>
 
 	<cffunction name="saveRelatedPosts" access="public" returnType="string" output="false"
-			hint="Checks to see if there are any related posts to delete from the database, and then inserts new related posts if necessary. Send in the postId and one or more related post Id's. Note: this was designed to keep the current relatedPostId and to have one post and one or more relalated posts. It does not work if you have multiple posts sent in that are the same.">
+			hint="Saves the related posts of a post from the list the editor sent (Edit Post's Related Posts box). A relation works in both directions: the box shows the posts this post points to and the posts that point to it (getRelatedPosts), so a post taken out of the box is unlinked in whichever direction it was saved, and a post added to it is saved from this post. Returns the related post id's as saved.">
 		<cfargument name="postId" type="numeric" required="true" />
-		<cfargument name="relatedPosts" type="string" required="true" hint="This can be either one or more related post id's"/>
-		
-		<!--- I put in a debugging carriage as the logic was getting obnoxious. Set output to true when debugging. --->
-		<cfset debug = 0>
-		<!--- Create a list of current posts found in the database. --->
-		<cfparam name="local.currentRelatedPosts" type="string" default="">
-		<!--- Create a var to hold the records that need to be deleted. --->
-		<cfparam name="local.deleteRelatedPostList" type="string" default=""> 
-		
-		<!--- Load the Post entity for the given postId. We will need this later to perform inserts --->
-		<cfset PostDbObj = entityLoadByPk("Post", arguments.postId)>
-		<cfif debug>
-			PostId: #arguments.postId# title: #PostDbObj.getTitle()#<br/>
+		<cfargument name="relatedPosts" type="string" required="true" hint="Zero or more post id's, comma separated."/>
+
+		<!--- 2026-12-08: the old version deleted with WHERE PostRef IN (the posts taken out of the box), the wrong column: it
+		wiped the related posts *of those posts* and left the link from this post in place, and a link saved from the other
+		post could never be taken out. Everything here is local now (it was in the shared variables scope). --->
+		<cfset var postIdValue = int(val(arguments.postId))>
+		<cfset var wanted = "">
+		<cfset var shown = "">
+		<cfset var existing = "">
+		<cfset var toDelete = "">
+		<cfset var shownPosts = []>
+		<cfset var deleteRelated = "">
+		<cfset var RelatedPostObj = "">
+		<cfset var thisId = "">
+		<cfset var i = 0>
+
+		<cfif postIdValue lte 0>
+			<cfreturn "">
 		</cfif>
-		
-		<!--- **********************************************************************************************
-		Are there related posts to delete?
-		*************************************************************************************************--->
-		
-		<!--- Loop through the related posts and see if the current data matches what is in the list before we delete anything. The original logic deleted everything and reinserted what was in the arguments. I don't  want to do this as I would like to keep the key sequence somewhat relevant. --->
-		
-		<!--- Determine if this post Id exists in the related posts. This query will not return the postId if there is *not* a related post. --->
-		<cfquery name="getRelatedPostId" dbtype="hql">
-			SELECT new Map (
-				RelatedPost.PostId as RelatedPostId
-			)
-			FROM Post as Post
-			JOIN Post.RelatedPosts as RelatedPost
-			WHERE Post.PostId = <cfqueryparam value="#arguments.postId#" cfsqltype="cf_sql_integer" maxlength="35" />
-		</cfquery>
-		<cfif debug>
-			Current Related Posts Obj: <cfdump var="#getRelatedPostId#"><br/>
-		</cfif>
-		
-		<!--- Create some lists to determine if we need to delete records from the db. --->
-		<cfif arrayLen(getRelatedPostId)>
-			
-			<!--- Loop through the database records --->
-			<cfloop from="1" to="#arrayLen(getRelatedPostId)#" index="i">
-				<!--- Create a list of the current posts. --->
-				<cfset currentRelatedPosts = listAppend(currentRelatedPosts, getRelatedPostId[i]["RelatedPostId"])>
-			</cfloop>
-			<cfif debug>
-				Current Related Posts List: #currentRelatedPosts#<br/>
+
+		<!--- What the editor wants: whole numbers only, no duplicates, never the post itself. --->
+		<cfloop list="#arguments.relatedPosts#" index="thisId">
+			<cfset thisId = trim(thisId)>
+			<cfif reFind("^[0-9]+$", thisId) and val(thisId) gt 0 and val(thisId) neq postIdValue and not listFind(wanted, int(val(thisId)))>
+				<cfset wanted = listAppend(wanted, int(val(thisId)))>
 			</cfif>
-				
-			<!--- **********************************************************************************************
-			Should we delete some of the current related posts?
-			*************************************************************************************************--->
-			<cfloop list="#currentRelatedPosts#" item="currentRelatedPost"> 
-				<cfif debug>
-					<cfoutput>
-						currentRelatedPost: #currentRelatedPost#<br/>
-						listFind(arguments.relatedPosts,currentRelatedPost): #listFind(arguments.relatedPosts,currentRelatedPost)#<br/>
-					</cfoutput>
-				</cfif>
-				<!--- See if the related post is in the supplied arguments. If it was not found, delete it. --->
-				<cfif listFind(arguments.relatedPosts,currentRelatedPost) eq 0>
-					<!--- Create a list of related posts to delete. --->
-					<cfset deleteRelatedPostList = listAppend(deleteRelatedPostList, currentRelatedPost)>
-				</cfif>
-			</cfloop>
-			<cfif debug>
-				Delete Related Post List: <cfdump var="#deleteRelatedPostList#"><br/>
+		</cfloop>
+
+		<!--- What the box showed when it opened (both directions, removed posts left out), and every saved link (both directions). --->
+		<cfset shownPosts = getRelatedPosts(postId=postIdValue)>
+		<cfloop from="1" to="#arrayLen(shownPosts)#" index="i">
+			<cfset shown = listAppend(shown, int(val(shownPosts[i]["PostId"])))>
+		</cfloop>
+		<cfset existing = getRelatedPostIdList(postIdValue)>
+
+		<!--- Taken out of the box: delete the link, whichever way it was saved. A link to a removed post isn't shown, so it's kept. --->
+		<cfloop list="#shown#" index="thisId">
+			<cfif not listFind(wanted, thisId)>
+				<cfset toDelete = listAppend(toDelete, thisId)>
 			</cfif>
-		</cfif><!---<cfif arrayLen(getRelatedPostId)>--->
-			
-		<cfif len(deleteRelatedPostList)>
-			<!--- Delete any records that are not in the supplied related post list if they were found. --->
-			<cfquery name="deleteRelatedPosts" dbtype="hql">
+		</cfloop>
+		<cfif len(toDelete)>
+			<cfquery name="deleteRelated" dbtype="hql">
 				DELETE FROM RelatedPost
-				WHERE PostRef IN (#deleteRelatedPostList#)
+				WHERE (PostRef = #postIdValue# AND RelatedPostRef IN (#toDelete#))
+					OR (RelatedPostRef = #postIdValue# AND PostRef IN (#toDelete#))
 			</cfquery>
 		</cfif>
-			
-		<!--- **********************************************************************************************
-		Are there new related posts to insert?
-		*************************************************************************************************--->
-		<cfif debug>	
-			<cfoutput>relatedPosts: #arguments.relatedPosts# currentRelatedPosts: #currentRelatedPosts#</cfoutput><br/>
-		</cfif>
-		
-		<!--- Now, we need to go the other way and see if new related posts should be inserted into the db. --->
-		<cfloop list="#arguments.relatedPosts#" index="relatedPost">
-			
-			<!--- Note: the relatedPost can't be paramaritized using a cfqueryparam here so I am setting a cfparam instead. --->
-			<cfparam name="local.relatedPost" type="integer" default="#relatedPost#">
-				
-			<cfif debug>
-				listFind(currentRelatedPosts, relatedPost): <cfoutput>#listFind(currentRelatedPosts, relatedPost)#</cfoutput><br/>
-			</cfif>
-				
-			<!--- If it does not exist, insert the new related post. --->
-			<cfif listFind(currentRelatedPosts, relatedPost) eq 0>
-				<cfif debug>
-					relatedPostNotFound for <cfoutput>#relatedPost#</cfoutput><br/>
-				</cfif>
-				<cftransaction>
-					<!--- Get the Post object for the *related post*. Note: this is a manually built link table with no defined relationships (ie. one-to-one, many-to-many etc) as it is assumed that the relationship will automatically be a many-to-many. Since there is no defined relationships, we can't use objects here to populate the columns. Instead, we need to use primitive datatypes, in this case, and integer. --->
 
-					<!--- Create a new related post entity. --->
+		<!--- Added to the box: save it from this post, unless a link already exists either way. --->
+		<cfloop list="#wanted#" index="thisId">
+			<cfif not listFind(existing, thisId)>
+				<cftransaction>
+					<!--- A link table with no ORM relationships, so the columns take plain integers. --->
 					<cfset RelatedPostObj = entityNew("RelatedPost")>
-					<!--- We need to use primitive datatypes to set the arguments since this is a link table with no relationships --->
-					<cfset RelatedPostObj.setPostRef(arguments.postId)>
-					<cfset RelatedPostObj.setRelatedPostRef(relatedPost)>
+					<cfset RelatedPostObj.setPostRef(postIdValue)>
+					<cfset RelatedPostObj.setRelatedPostRef(int(thisId))>
 					<cfset RelatedPostObj.setDate(blogNow())>
-					<!--- Save it. --->
 					<cfset entitySave(RelatedPostObj)>
 				</cftransaction>
-			</cfif><!---<cfif listFind(currentRelatedPosts, relatedPost) eq 0>--->
-					
-		</cfloop><!---<cfloop list="#arguments.relatedPosts#" index="relatedPost">--->
+			</cfif>
+		</cfloop>
+
+		<cfreturn wanted>
 
 	</cffunction>
 						

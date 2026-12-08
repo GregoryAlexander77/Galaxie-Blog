@@ -6374,6 +6374,12 @@
 				<cfset error = true>
 				<cfset errorMessage = errorMessage & "<li>Alias already exists</li>">
 			</cfif>
+			<!--- A page at a page collection's address would hide the collection (2026-12-08). Blog posts have their own dated addresses. --->
+			<cfset aliasPostDbObj = entityLoadByPK("Post", val(arguments.postId))>
+			<cfif not isNull(aliasPostDbObj) and isBoolean(aliasPostDbObj.getIsPage() ?: "") and aliasPostDbObj.getIsPage() and application.blog.isAliasUsedByPageCollection(arguments.postAlias)>
+				<cfset error = true>
+				<cfset errorMessage = errorMessage & "<li>A page collection already uses this address</li>">
+			</cfif>
 			
 			<cfif not error>
 					
@@ -12004,6 +12010,48 @@
 				<cfset response[ "errorMessage" ] = "Choose at least one page." />
 			<cfelse>
 				<cfset response[ "success" ] = application.blog.addPagesToPageCollection(val(arguments.pageCollectionId), arguments.postIdList) />
+			</cfif>
+		</cfif>
+
+		<cfif application.serverProduct eq 'Lucee'>
+			<cfreturn response>
+		<cfelse>
+			<cfreturn serializeJSON(response)>
+		</cfif>
+	</cffunction>
+
+	<cffunction name="removePageFromPageCollection" access="remote" returnformat="json" output="false"
+			hint="Takes one Page out of a Page Collection, from the Remove button on the Page Collection Detail window. dissolved is true when that left the Collection under its minimum and it was deleted; message then says why.">
+		<cfargument name="csrfToken" type="string" default="" required="true">
+		<cfargument name="pageCollectionId" type="string" required="true">
+		<cfargument name="postId" type="string" required="true">
+
+		<cfset var removeResult = "">
+		<cfset response = {} />
+		<cfset response[ "success" ] = false />
+		<cfset response[ "dissolved" ] = false />
+		<cfset response[ "message" ] = "" />
+		<cfset response[ "errorMessage" ] = "" />
+
+		<cfif (not isdefined("arguments.csrfToken")) or (not verifyCsrfToken(arguments.csrfToken))>
+			<cfset response = "Invalid token">
+			<cfif application.serverProduct eq 'Lucee'>
+				<cfreturn response>
+			<cfelse>
+				<cfreturn serializeJSON(response)>
+			</cfif>
+			<cfabort>
+		</cfif>
+
+		<cfset secureFunction('EditPost,ReleasePost')>
+
+		<cfif application.Udf.isLoggedIn()>
+			<cfset removeResult = application.blog.removePageFromPageCollection(val(arguments.pageCollectionId), val(arguments.postId)) />
+			<cfset response[ "success" ] = removeResult["removed"] />
+			<cfset response[ "dissolved" ] = removeResult["dissolved"] />
+			<cfset response[ "message" ] = removeResult["message"] />
+			<cfif not removeResult["removed"]>
+				<cfset response[ "errorMessage" ] = "This page collection no longer exists." />
 			</cfif>
 		</cfif>
 
