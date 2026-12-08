@@ -14654,120 +14654,72 @@
 	</cffunction>
 
 	<cffunction name="saveRelatedPosts" access="public" returnType="string" output="false"
-			hint="Checks to see if there are any related posts to delete from the database, and then inserts new related posts if necessary. Send in the postId and one or more related post Id's. Note: this was designed to keep the current relatedPostId and to have one post and one or more relalated posts. It does not work if you have multiple posts sent in that are the same.">
+			hint="Saves the related posts of a post from the list the editor sent (Edit Post's Related Posts box). A relation works in both directions: the box shows the posts this post points to and the posts that point to it (getRelatedPosts), so a post taken out of the box is unlinked in whichever direction it was saved, and a post added to it is saved from this post. Returns the related post id's as saved.">
 		<cfargument name="postId" type="numeric" required="true" />
-		<cfargument name="relatedPosts" type="string" required="true" hint="This can be either one or more related post id's"/>
-		
-		<!--- I put in a debugging carriage as the logic was getting obnoxious. Set output to true when debugging. --->
-		<cfset debug = 0>
-		<!--- Create a list of current posts found in the database. --->
-		<cfparam name="local.currentRelatedPosts" type="string" default="">
-		<!--- Create a var to hold the records that need to be deleted. --->
-		<cfparam name="local.deleteRelatedPostList" type="string" default=""> 
-		
-		<!--- Load the Post entity for the given postId. We will need this later to perform inserts --->
-		<cfset PostDbObj = entityLoadByPk("Post", arguments.postId)>
-		<cfif debug>
-			PostId: #arguments.postId# title: #PostDbObj.getTitle()#<br/>
+		<cfargument name="relatedPosts" type="string" required="true" hint="Zero or more post id's, comma separated."/>
+
+		<!--- 2026-12-08: the old version deleted with WHERE PostRef IN (the posts taken out of the box), the wrong column: it
+		wiped the related posts *of those posts* and left the link from this post in place, and a link saved from the other
+		post could never be taken out. Everything here is local now (it was in the shared variables scope). --->
+		<cfset var postIdValue = int(val(arguments.postId))>
+		<cfset var wanted = "">
+		<cfset var shown = "">
+		<cfset var existing = "">
+		<cfset var toDelete = "">
+		<cfset var shownPosts = []>
+		<cfset var deleteRelated = "">
+		<cfset var RelatedPostObj = "">
+		<cfset var thisId = "">
+		<cfset var i = 0>
+
+		<cfif postIdValue lte 0>
+			<cfreturn "">
 		</cfif>
-		
-		<!--- **********************************************************************************************
-		Are there related posts to delete?
-		*************************************************************************************************--->
-		
-		<!--- Loop through the related posts and see if the current data matches what is in the list before we delete anything. The original logic deleted everything and reinserted what was in the arguments. I don't  want to do this as I would like to keep the key sequence somewhat relevant. --->
-		
-		<!--- Determine if this post Id exists in the related posts. This query will not return the postId if there is *not* a related post. --->
-		<cfquery name="getRelatedPostId" dbtype="hql">
-			SELECT new Map (
-				RelatedPost.PostId as RelatedPostId
-			)
-			FROM Post as Post
-			JOIN Post.RelatedPosts as RelatedPost
-			WHERE Post.PostId = <cfqueryparam value="#arguments.postId#" cfsqltype="cf_sql_integer" maxlength="35" />
-		</cfquery>
-		<cfif debug>
-			Current Related Posts Obj: <cfdump var="#getRelatedPostId#"><br/>
-		</cfif>
-		
-		<!--- Create some lists to determine if we need to delete records from the db. --->
-		<cfif arrayLen(getRelatedPostId)>
-			
-			<!--- Loop through the database records --->
-			<cfloop from="1" to="#arrayLen(getRelatedPostId)#" index="i">
-				<!--- Create a list of the current posts. --->
-				<cfset currentRelatedPosts = listAppend(currentRelatedPosts, getRelatedPostId[i]["RelatedPostId"])>
-			</cfloop>
-			<cfif debug>
-				Current Related Posts List: #currentRelatedPosts#<br/>
+
+		<!--- What the editor wants: whole numbers only, no duplicates, never the post itself. --->
+		<cfloop list="#arguments.relatedPosts#" index="thisId">
+			<cfset thisId = trim(thisId)>
+			<cfif reFind("^[0-9]+$", thisId) and val(thisId) gt 0 and val(thisId) neq postIdValue and not listFind(wanted, int(val(thisId)))>
+				<cfset wanted = listAppend(wanted, int(val(thisId)))>
 			</cfif>
-				
-			<!--- **********************************************************************************************
-			Should we delete some of the current related posts?
-			*************************************************************************************************--->
-			<cfloop list="#currentRelatedPosts#" item="currentRelatedPost"> 
-				<cfif debug>
-					<cfoutput>
-						currentRelatedPost: #currentRelatedPost#<br/>
-						listFind(arguments.relatedPosts,currentRelatedPost): #listFind(arguments.relatedPosts,currentRelatedPost)#<br/>
-					</cfoutput>
-				</cfif>
-				<!--- See if the related post is in the supplied arguments. If it was not found, delete it. --->
-				<cfif listFind(arguments.relatedPosts,currentRelatedPost) eq 0>
-					<!--- Create a list of related posts to delete. --->
-					<cfset deleteRelatedPostList = listAppend(deleteRelatedPostList, currentRelatedPost)>
-				</cfif>
-			</cfloop>
-			<cfif debug>
-				Delete Related Post List: <cfdump var="#deleteRelatedPostList#"><br/>
+		</cfloop>
+
+		<!--- What the box showed when it opened (both directions, removed posts left out), and every saved link (both directions). --->
+		<cfset shownPosts = getRelatedPosts(postId=postIdValue)>
+		<cfloop from="1" to="#arrayLen(shownPosts)#" index="i">
+			<cfset shown = listAppend(shown, int(val(shownPosts[i]["PostId"])))>
+		</cfloop>
+		<cfset existing = getRelatedPostIdList(postIdValue)>
+
+		<!--- Taken out of the box: delete the link, whichever way it was saved. A link to a removed post isn't shown, so it's kept. --->
+		<cfloop list="#shown#" index="thisId">
+			<cfif not listFind(wanted, thisId)>
+				<cfset toDelete = listAppend(toDelete, thisId)>
 			</cfif>
-		</cfif><!---<cfif arrayLen(getRelatedPostId)>--->
-			
-		<cfif len(deleteRelatedPostList)>
-			<!--- Delete any records that are not in the supplied related post list if they were found. --->
-			<cfquery name="deleteRelatedPosts" dbtype="hql">
+		</cfloop>
+		<cfif len(toDelete)>
+			<cfquery name="deleteRelated" dbtype="hql">
 				DELETE FROM RelatedPost
-				WHERE PostRef IN (#deleteRelatedPostList#)
+				WHERE (PostRef = #postIdValue# AND RelatedPostRef IN (#toDelete#))
+					OR (RelatedPostRef = #postIdValue# AND PostRef IN (#toDelete#))
 			</cfquery>
 		</cfif>
-			
-		<!--- **********************************************************************************************
-		Are there new related posts to insert?
-		*************************************************************************************************--->
-		<cfif debug>	
-			<cfoutput>relatedPosts: #arguments.relatedPosts# currentRelatedPosts: #currentRelatedPosts#</cfoutput><br/>
-		</cfif>
-		
-		<!--- Now, we need to go the other way and see if new related posts should be inserted into the db. --->
-		<cfloop list="#arguments.relatedPosts#" index="relatedPost">
-			
-			<!--- Note: the relatedPost can't be paramaritized using a cfqueryparam here so I am setting a cfparam instead. --->
-			<cfparam name="local.relatedPost" type="integer" default="#relatedPost#">
-				
-			<cfif debug>
-				listFind(currentRelatedPosts, relatedPost): <cfoutput>#listFind(currentRelatedPosts, relatedPost)#</cfoutput><br/>
-			</cfif>
-				
-			<!--- If it does not exist, insert the new related post. --->
-			<cfif listFind(currentRelatedPosts, relatedPost) eq 0>
-				<cfif debug>
-					relatedPostNotFound for <cfoutput>#relatedPost#</cfoutput><br/>
-				</cfif>
-				<cftransaction>
-					<!--- Get the Post object for the *related post*. Note: this is a manually built link table with no defined relationships (ie. one-to-one, many-to-many etc) as it is assumed that the relationship will automatically be a many-to-many. Since there is no defined relationships, we can't use objects here to populate the columns. Instead, we need to use primitive datatypes, in this case, and integer. --->
 
-					<!--- Create a new related post entity. --->
+		<!--- Added to the box: save it from this post, unless a link already exists either way. --->
+		<cfloop list="#wanted#" index="thisId">
+			<cfif not listFind(existing, thisId)>
+				<cftransaction>
+					<!--- A link table with no ORM relationships, so the columns take plain integers. --->
 					<cfset RelatedPostObj = entityNew("RelatedPost")>
-					<!--- We need to use primitive datatypes to set the arguments since this is a link table with no relationships --->
-					<cfset RelatedPostObj.setPostRef(arguments.postId)>
-					<cfset RelatedPostObj.setRelatedPostRef(relatedPost)>
+					<cfset RelatedPostObj.setPostRef(postIdValue)>
+					<cfset RelatedPostObj.setRelatedPostRef(int(thisId))>
 					<cfset RelatedPostObj.setDate(blogNow())>
-					<!--- Save it. --->
 					<cfset entitySave(RelatedPostObj)>
 				</cftransaction>
-			</cfif><!---<cfif listFind(currentRelatedPosts, relatedPost) eq 0>--->
-					
-		</cfloop><!---<cfloop list="#arguments.relatedPosts#" index="relatedPost">--->
+			</cfif>
+		</cfloop>
+
+		<cfreturn wanted>
 
 	</cffunction>
 						
