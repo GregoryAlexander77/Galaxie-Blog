@@ -232,7 +232,7 @@ at most once a day, one at a time, in the background. --->
 		iconList = listAppend(iconList, 'Integrations');
 		titleList = listAppend(titleList, 'Integrations (Optional)');
 		linkList = listAppend(linkList, "javascript:createAdminInterfaceWindow(133);");
-		imageList = listAppend(imageList, "/assets/images/icons/resources.gif");
+		imageList = listAppend(imageList, "/assets/images/icons/integrations.gif");
 	}
 	// Plugins (2026-11-23, owner: public API design step 4, window 134). Administrators only. Icon: resources.gif FOR NOW - the owner
 	// picks the icon (with Integrations, around Dec 1).
@@ -240,7 +240,7 @@ at most once a day, one at a time, in the background. --->
 		iconList = listAppend(iconList, 'Plugins');
 		titleList = listAppend(titleList, 'Plugins (Optional)');
 		linkList = listAppend(linkList, "javascript:createAdminInterfaceWindow(134);");
-		imageList = listAppend(imageList, "/assets/images/icons/resources.gif");
+		imageList = listAppend(imageList, "/assets/images/icons/plugin.gif");
 	}
 	// The People icon (2026-10-16) was removed 2026-10-17: profiles on the site are part of Members now, which uses its people.gif (owner).
 	// Members (2026-10-17): everyone who isn't running the blog - accounts, subscribers, bookings, sign-ups, forms and profiles on the site (window 97). Icon: people.gif (owner, 10-17).
