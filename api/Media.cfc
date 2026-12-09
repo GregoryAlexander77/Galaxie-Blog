@@ -768,21 +768,9 @@ component displayName="Media" extends="ApiBase" output="false" hint="Galleries, 
 
 			// ************************************ A1 Inspect images and upload them ************************************
 			// Allowed mime types.
-			acceptedMimeTypes = {
-				'image/jpeg': {extension: 'jpg'},
-				'image/gif': {extension: 'gif'},
-				'image/webp': {extension: 'webp'},
-				'image/png': {extension: 'png'}
-			};
+			acceptedMimeTypes = application.blog.media.getAcceptedImageTypes();
 
-			/* Reject anything over 25MB. Generous headroom for a high-resolution source photo (well past the
-			1920x1440 master resolution these get cropped down to), while still ruling out someone uploading a huge
-			uncompressed TIFF/BMP-style file by mistake. Checked per-file below (see the loop), after upload - cffile
-			has no attribute to reject a file by size before it uploads. The CF Administrator's own Server Settings
-			> Request Tuning > "Maximum size of post data" is the real first line of defense against a truly
-			enormous request, and should be set there too as a blanket ceiling across every upload endpoint, not
-			just this one. */
-			imageMaxFileSizeBytes = 25 * 1024 * 1024;
+			// Pictures over 25 MB are refused by the media service (getImageMaxFileSize).
 
 			// ******************************* A2- Upload the image(s) to a temp directory *******************************
 			// Put this in a catch block
@@ -861,381 +849,61 @@ component displayName="Media" extends="ApiBase" output="false" hint="Galleries, 
 						arrayAppend(local.uploadedPictures, local.upload);
 					}
 				}
-				// There can be one or more images. Loop through the image array provided by cffile
+				// Each picture is saved by the media service (2026-12-09): the same code the API uses.
 				for (image in local.uploadedPictures) {
-
-					/* Reject an oversized image now, before it ever reaches thumbnail/social-crop generation or
-					its permanent destination - delete the temp copy and report the error the same way an actual
-					upload failure above does (a row in responseQuery for a gallery/carousel bundle, so the rest of
-					the batch still processes; otherwise an early error return for a single-file upload). */
-					if (image.fileSize gt imageMaxFileSizeBytes) {
-						cffile(action="delete", file="#image.ServerDirectory#/#image.ServerFile#");
-						oversizedMessage = "<li>Image is too large (" & numberFormat(image.fileSize / 1024 / 1024, "0.0") & "MB). The maximum allowed size is " & (imageMaxFileSizeBytes / 1024 / 1024) & "MB.</li>";
+					local.pictureBaseName = reReplace(image.serverFile, "\.[^.]+$", "");
+					local.saved = application.blog.media.saveImage(
+						actor = sessionActor(),
+						sourcePath = image.serverDirectory & "/" & image.serverFile,
+						mediaProcessType = arguments.mediaProcessType,
+						mediaTitle = arguments.mediaTitle,
+						mediaType = arguments.mediaType,
+						postId = arguments.postId,
+						commentId = arguments.commentId,
+						themeId = arguments.themeId,
+						userId = arguments.userId,
+						pageCollectionId = arguments.pageCollectionId,
+						quality = arguments.quality,
+						webpCopy = local.webpCopies[lCase(local.pictureBaseName)] ?: "",
+						cardCopy = local.cardCopies[lCase(local.pictureBaseName)] ?: "",
+						makeWebp = (arguments.makeWebp eq "1" or listFindNoCase(arguments.makeWebp, local.pictureBaseName, "|") gt 0)
+					);
+					if (local.saved.error) {
+						// Too large: a row for a gallery or carousel, so the rest still saves; otherwise the error is the answer.
 						if (usingUppyBundleOption) {
 							queryAddRow(responseQuery);
 							querySetCell(responseQuery,"error",true);
-							querySetCell(responseQuery,"errorMessage","#oversizedMessage#");
+							querySetCell(responseQuery,"errorMessage",local.saved.errorMessage);
 							querySetCell(responseQuery,"mediaId","");
 							querySetCell(responseQuery,"location","");
 							continue;
+						}
+						response = {};
+						response["errorMessage"] = "<ul>#local.saved.errorMessage#</ul>";
+						if (application.serverProduct eq 'Lucee') {
+							return response;
 						} else {
-							response = {};
-							response["errorMessage"] = "<ul>#oversizedMessage#</ul>";
-							if (application.serverProduct eq 'Lucee') {
-								return response;
-							} else {
-								return serializeJSON(response);
-							}
+							return serializeJSON(response);
 						}
 					}
-
-					// Set our final destination. To reduce potential confilict between the image names, we are saving each type of media in its own folder
-					destination = ImageObj.getImageUploadDestination(arguments.mediaProcessType);
-
-					// Determine if the image already exists. This flag will be used to determine whether to update or insert the record into the database.
-					if (fileExists(destination & image.ServerFile)) {
-						imageExists = true;
-					} else {
-						imageExists = false;
+					imageUrl = local.saved.location;
+					mediaId = local.saved.mediaId;
+					mediaActions = local.saved.mediaActions;
+					if (len(local.saved.errorMessage)) {
+						errorMessage = local.saved.errorMessage;
 					}
-					// The name of the file the page shows: the uploaded picture, or its WebP copy (set after the share pictures are made).
-					local.shownFile = image.serverFile;
-					local.shownSize = image.fileSize;
-					local.pictureBaseName = reReplace(image.serverFile, "\.[^.]+$", "");
-					local.webpCopy = structKeyExists(local.webpCopies, lCase(local.pictureBaseName)) ? local.webpCopies[lCase(local.pictureBaseName)] : "";
-					// A WebP with this name that belongs to another picture (photo.png, and now a new photo.jpg) is never replaced.
-					local.webpTaken = fileExists(destination & "/" & local.pictureBaseName & ".webp") and not fileExists(destination & "/" & image.serverFile);
-
-					// Create our thumbnail image (for presentation in the administrative interface). The thumbnails are created for enclosures (posts), carousels, and fancybox when creating a gallery (createThumbnail(source, fileName). We do not want to create thumbnails of smaller images, such as our Logos, user profile images, etc
-					if (mediaProcessType eq 'enclosure' or mediaProcessType eq 'carousel' or mediaProcessType eq 'gallery' or mediaProcessType eq 'pageCollectionHero') {
-						createThumbnail = true;
-					} else {
-						createThumbnail = false;
-					}
-					// Create the thumbnail
-					if (createThumbnail) {
-						thumbnail = ImageObj.createThumbnail('#image.ServerDirectory & '/' & image.ServerFile#', '#image.ServerFile#');
-						if (isDefined("thumbnail")) {
-							mediaActions = listAppend(mediaActions, 'Thumbnail Image');
-						}
-						if (debug) { writeDump(var=thumbnail); }
-					}
-					/* The card-sized copy for the home page and the other card lists (2026-10-31, owner: the cards showed the full-size
-					upload). A post's picture, a hero cover image or a page collection's picture. */
-					if (mediaProcessType eq 'enclosure' or mediaProcessType eq 'heroCoverImage' or mediaProcessType eq 'pageCollectionHero') {
-						if (len(ImageObj.createCardImage(image.ServerDirectory & '/' & image.ServerFile))) {
-							mediaActions = listAppend(mediaActions, 'Card Image');
-						}
-						// ColdFusion 2023 and older can't write the card as WebP, so the browser made it (2026-12-03). Cards use a WebP first,
-						// so one left from an older picture with this name goes away.
-						if (not application.imageEngineSupportsWebP) {
-							ImageObj.saveCardCopy(image.serverFile, local.cardCopies[lCase(local.pictureBaseName)] ?: "");
-						}
-					}
-
-					// Get image data.
-					// Get the image height and width. Note: as a matter of principle, this should always be done after uploading the image as there may be errors and we want to extract them in the cffile logic. This also allows us to read the saved object rather than the file field name which may be different depending upon the interface.
-					cfimage(
-						action = "info",
-						source = image.ServerDirectory & '/' & image.ServerFile,
-						structname="imageInfo");
-
-					// Determine the mime type
-					mimeType = fileGetMimeType( image.ServerDirectory & '/' & image.ServerFile, true );
-
-					// Move the file to the final destination.
-					cffile(
-						action="move",
-						source="#image.serverDirectory#/#image.serverFile#",
-						destination=destination,
-						mode="644");
-
-					// Get the full path and the name of the file.
-					if (mediaProcessType eq 'post') {
-						imageUrl = application.baseUrl & "/assets/enclosures/post/" & image.serverFile;
-					} else if (mediaProcessType eq 'gallery') {
-						imageUrl = application.baseUrl & "/assets/enclosures/gallery/" & image.serverFile;
-					} else if (mediaProcessType eq 'carousel') {
-						imageUrl = application.baseUrl & "/assets/enclosures/carousel/" & image.serverFile;
-					} else if (mediaProcessType eq 'headerBackgroundImage' or mediaProcessType eq 'menuBackgroundImage') {
-						imageUrl = application.baseUrl & "/assets/images/header/" & image.serverFile;
-					} else if (mediaProcessType eq 'headerBodyDividerImage') {
-						imageUrl = application.baseUrl & "/assets/images/divider/" & image.serverFile;
-					} else if (mediaProcessType contains 'Background') {
-						imageUrl = application.baseUrl & "/assets/images/background/" & image.serverFile;
-					} else if (mediaProcessType contains 'Logo' or mediaProcessType eq 'footerImage') {
-						imageUrl = application.baseUrl & "/assets/images/logo/" & image.serverFile;
-					} else if (arguments.mediaProcessType eq 'mediaVideoCoverUrl') {
-						imageUrl = application.baseUrl & "/assets/enclosures/videos/" & image.serverFile;
-					} else if (arguments.mediaProcessType eq 'heroCoverImage') {
-						imageUrl = application.baseUrl & "/assets/enclosures/" & image.serverFile;
-					} else if (arguments.mediaProcessType eq 'profilePicture' or arguments.mediaProcessType eq 'userBio') {
-						imageUrl = application.baseUrl & "/assets/images/photo/" & image.serverFile;
-					// Custom content types
-					} else if (arguments.mediaProcessType contains 'header') {
-						imageUrl = application.baseUrl & "/assets/images/header/" & image.serverFile;
-					} else if (arguments.mediaProcessType contains 'window') {
-						imageUrl = application.baseUrl & "/assets/images/windows/" & image.serverFile;
-					} else if (arguments.mediaProcessType contains 'pod') {
-						imageUrl = application.baseUrl & "/assets/images/pods/" & image.serverFile;
-					} else if (arguments.mediaProcessType contains 'footer') {
-						imageUrl = application.baseUrl & "/assets/images/footer/" & image.serverFile;
-					} else {
-						// Standard pathway
-						imageUrl = application.baseUrl & "/assets/enclosures/" & image.serverFile;
-					}
-
-					// Set the thumbnail path
-					if (createThumbnail) {
-						if (mediaProcessType contains 'Background') {
-							imageThumbnailUrl = application.baseUrl & "/assets/images/background/thumbnails/" & image.serverFile;
-						} else {
-							imageThumbnailUrl = application.baseUrl & "/assets/enclosures/thumbnails/" & image.serverFile;
-						}
-					} else {
-						// There is no thumbnail
-						imageThumbnailUrl = '';
-					}
-
-					// A5 Create social media images for enclosures
-					// When saving enclosures, create our social media sharing images
-					/* 2026-10-01: also fires for heroCoverImage - this is the actual mechanism that makes a Hero
-					Cover Image drive og:image/twitter:image (seoMetaTags.cfm), replacing the old per-post practice
-					of hand-typing facebookImageUrlMetaData/twitterImageUrlMetaData XML Post Directives for a
-					Gradient/animation post that has no real photo of its own. */
-					/* A video's cover (its poster) gets the same share crops (11-05, owner): it is the post's share picture when the post
-					has no Hero Cover Image (seoMetaTags.cfm). The crops go in enclosures/{platform}/videos; skipped if the server's path
-					would make the crop's path the poster's own (the poster would be overwritten). */
-					posterCropsSafe = arguments.mediaProcessType eq 'mediaVideoCoverUrl'
-						and ImageObj.getSocialMediaDestination(destination & "\" & image.serverFile, 'facebook') neq destination & "\" & image.serverFile;
-					if ((arguments.mediaProcessType eq 'enclosure' and arguments.mediaType eq 'image') or arguments.mediaProcessType eq 'heroCoverImage' or posterCropsSafe) {
-						try {
-							// Manipulate the image and save it in the social media sharing folders
-							socialMediaImagePath = destination & "\" & image.serverFile;
-							// Method: createSocialMediaImages(socialMediaImagePath, socialMediaImageType)
-							// Create a social media sharing image for Facebook
-							facebookSharingImage = ImageObj.createSocialMediaImages(socialMediaImagePath, 'facebook', '', resolvedImageQuality);
-							if (isDefined("facebookSharingImage")) {
-								mediaActions = listAppend(mediaActions, 'Facebook Sharing Image');
-								facebookOptimized = true;
-							}
-							if (debug) { writeDump(var=facebookSharingImage, label="facebook"); }
-
-							// Twiter...
-							twitterSharingImage = ImageObj.createSocialMediaImages(socialMediaImagePath, 'twitter', '', resolvedImageQuality);
-							if (isDefined("twitterSharingImage")) {
-								mediaActions = listAppend(mediaActions, 'Twitter Sharing Image');
-								twitterOptimized = true;
-							}
-							if (debug) { writeDump(var=twitterSharingImage); }
-
-							// and the various formats for Google (these are also used for google search)
-							google16_9SharingImage = ImageObj.createSocialMediaImages(socialMediaImagePath, 'google', 'google16_9Image', resolvedImageQuality);
-							if (isDefined("google16_9SharingImage")) {
-								mediaActions = listAppend(mediaActions, 'Google 16x9 Sharing Image');
-								googleOptimized = true;
-							}
-							if (debug) { writeDump(var=google16_9SharingImage); }
-
-							google4_3SharingImage = ImageObj.createSocialMediaImages(socialMediaImagePath, 'google', 'google4_3Image', resolvedImageQuality);
-							/* 2026-10-01: fixed - was checking isDefined("google4_3Image"), a variable that's
-							never actually set (createSocialMediaImages()'s 3rd argument is just an image-type label
-							passed in, not an output variable name) - the real result lands in google4_3SharingImage
-							above, so this always fell through silently and "Google 4x3 Sharing Image" never
-							appeared in mediaActions even when the crop was generated successfully. */
-							if (isDefined("google4_3SharingImage")) {
-								mediaActions = listAppend(mediaActions, 'Google 4x3 Sharing Image');
-								googleOptimized = true;
-							}
-							if (debug) { writeDump(var=google4_3SharingImage); }
-
-							google1_1SharingImage = ImageObj.createSocialMediaImages(socialMediaImagePath, 'google', 'google1_1Image', resolvedImageQuality);
-							// 2026-10-01: same fix as google4_3 above - was checking the wrong variable name.
-							if (isDefined("google1_1SharingImage")) {
-								mediaActions = listAppend(mediaActions, 'Google 1x1 Sharing Image');
-								googleOptimized = true;
-							}
-							if (debug) { writeDump(var=google1_1SharingImage); }
-
-							/* Pinterest - only generated when the source clears the 1000x1500 (2:3) threshold; createSocialMediaImages()
-							returns false and writes nothing otherwise, since a smaller/looser crop from a landscape source doesn't fix
-							the real problem (wrong shape), it just makes the same bad crop at lower resolution. */
-							pinterestSharingImage = ImageObj.createSocialMediaImages(socialMediaImagePath, 'pinterest', '', resolvedImageQuality);
-							if (isDefined("pinterestSharingImage") and pinterestSharingImage) {
-								mediaActions = listAppend(mediaActions, 'Pinterest Sharing Image');
-								pinterestOptimized = true;
-							}
-							if (debug) { writeDump(var=pinterestSharingImage); }
-
-							/* Classic GalaxieBlog 1200x900 crop - the universal fallback seoMetaTags.cfm now uses
-							whenever a platform-specific crop doesn't exist for a post, instead of silently serving
-							the full uncropped original. Always generated, no qualifying gate. */
-							classicSharingImage = ImageObj.createSocialMediaImages(socialMediaImagePath, 'classic', '', resolvedImageQuality);
-							if (isDefined("classicSharingImage") and classicSharingImage) {
-								mediaActions = listAppend(mediaActions, 'Classic GalaxieBlog 1200x900 Crop');
-								classicOptimized = true;
-							}
-							if (debug) { writeDump(var=classicSharingImage); }
-
-						} catch (any cfcatch) {
-							errorMessage = "Error creating social media images";
-						}
-					} // cfif arguments.mediaProcessType eq 'enclosure'
-
-					// A6 The page shows the WebP copy (2026-12-03). The uploaded picture stays next to it: the share pictures, the card and the
-					// thumbnail were made from it, and emails use those.
-					if ((arguments.makeWebp eq "1" or listFindNoCase(arguments.makeWebp, local.pictureBaseName, "|")) and not len(local.webpCopy) and not local.webpTaken and application.imageEngineSupportsWebP and application.serverSupportsWebP) {
-						local.webpCopy = ImageObj.createWebpCopy(destination & "/" & image.serverFile, resolvedImageQuality);
-					}
-					if (len(local.webpCopy)) {
-						if (local.webpTaken) {
-							try {
-								fileDelete(local.webpCopy);
-							} catch (any cfcatch) {
-							}
-						} else {
-							try {
-								cffile(action="move", source=local.webpCopy, destination="#destination#/#local.pictureBaseName#.webp", mode="644", nameconflict="overwrite");
-								local.shownFile = local.pictureBaseName & ".webp";
-								local.shownSize = getFileInfo(destination & "/" & local.shownFile).size;
-								imageUrl = reReplace(imageUrl, "[^/]+$", "") & local.shownFile;
-								mimeType = "image/webp";
-							} catch (any cfcatch) {
-								// Keep the uploaded picture.
-							}
-						}
-					}
-					// A picture uploaded again under the same name can have a new size (Renderer.cfc getLocalImageSize remembers them).
-					if (structKeyExists(application, "galaxieImageSizes")) {
-						structDelete(application.galaxieImageSizes, imageUrl);
-					}
-					// The size of the picture the page shows. ColdFusion 2023 can't open a WebP; getLocalImageSize reads its first bytes.
-					if (local.shownFile neq image.serverFile) {
-						local.shownDimensions = RendererObj.getLocalImageSize(imageUrl);
-						if (isNumeric(local.shownDimensions.width)) {
-							imageInfo.width = local.shownDimensions.width;
-							imageInfo.height = local.shownDimensions.height;
-						}
-					}
-
-					// B Save images to the database
-					// There are three separate logical branches here: 1) update the theme setting, 2) update the video cover with an image in the database, and 3) to insert or update a media record.
-
-					/* B1) Update the theme setting table. 5.0 (2026-10-19): the logos too (logoImage, logoImageMobile and
-					defaultLogoImageForSocialMediaShare) - a logo uploaded in Theme Settings was saved as a file but never set on the
-					theme, so it was gone when Theme Settings reloaded. Theme pictures are stored from /assets/images/ on, without the blog's
-					base URL (as Theme Settings' own save does); with it, a blog in a folder showed /blog/blog/images/... */
-					if (arguments.mediaProcessType contains 'Background' or arguments.mediaProcessType eq 'footerImage'
-							or listFindNoCase("logoImage,logoImageMobile,defaultLogoImageForSocialMediaShare", arguments.mediaProcessType)) {
-						// The argument name is the media process type itself, so the arguments are passed as a collection.
-						local.saveThemeArgs = {};
-						local.saveThemeArgs["themeId"] = arguments.themeId;
-						local.saveThemeArgs[arguments.mediaProcessType] = StringUtilsObj.setThemeFilePath(imageUrl);
-						themeId = application.blog.themes.saveTheme(argumentCollection = local.saveThemeArgs);
-					// B2) We only want to update the MediaVideoCoverUrl column when updating the video cover. We don't  need to insert a new media record here.
-					} else if (arguments.mediaProcessType eq 'mediaVideoCoverUrl') {
-
-						// Get the mediaId for this enclosure.
-						mediaId = application.blog.media.getEnclosureMediaIdByPostId(arguments.postId);
-
-						mediaId = application.blog.media.updateMediaRecord(
-							mediaId = mediaId,
-							mediaVideoCoverUrl = imageUrl
-						);
-
-					} else if (arguments.mediaProcessType eq 'profilePicture') {
-
-						application.blog.users.saveUserProfileImage(
-							userId = arguments.userId,
-							profilePicture = imageUrl
-						);
-
-					// B1b) Page Collection hero image - a plain field on the PageCollection entity, same shape as the theme-background case above.
-					} else if (arguments.mediaProcessType eq 'pageCollectionHero') {
-
-						application.blog.pageCollections.savePageCollectionHeroImage(
-							pageCollectionId = arguments.pageCollectionId,
-							heroImageUrl = imageUrl
-						);
-
-					/* B1c) Hero Cover Image - a plain field on the Post entity, same shape as pageCollectionHero
-					above - 2026-10-01. Not a Media-table record (unlike mediaVideoCoverUrl/B3 below): this is for
-					a post with no real media enclosure at all (Gradient/animation/generated fallback), so there's no
-					existing Media row to attach a cover to. */
-					} else if (arguments.mediaProcessType eq 'heroCoverImage') {
-
-						application.blog.posts.savePostHeroCoverImage(
-							postId = arguments.postId,
-							heroCoverImageUrl = imageUrl
-						);
-
-					} else {
-
-						/* B3) Update or insert a new media record.
-						Note: this must be put in a cflock otherwise the mediaid may be duplicated. */
-						lock type="exclusive" timeout="15" {
-							// The optional arguments are only passed when they have a value, so the arguments are passed as a collection.
-							local.mediaRecordArgs = {};
-							if (len(arguments.postId)) {
-								local.mediaRecordArgs["postId"] = arguments.postId;
-							}
-							if (len(arguments.commentId)) {
-								local.mediaRecordArgs["commentId"] = arguments.commentId;
-							}
-							if (len(arguments.pageCollectionId)) {
-								local.mediaRecordArgs["pageCollectionId"] = arguments.pageCollectionId;
-							}
-							local.mediaRecordArgs["mediaPath"] = destination & "\" & local.shownFile;
-							local.mediaRecordArgs["mediaUrl"] = imageUrl;
-							local.mediaRecordArgs["MediaThumbnailUrl"] = imageThumbnailUrl;
-							local.mediaRecordArgs["mediaTitle"] = arguments.mediaTitle;
-							local.mediaRecordArgs["mediaType"] = arguments.mediaType;
-							local.mediaRecordArgs["mimeType"] = mimeType;
-							if (arguments.mediaProcessType eq 'enclosure') {
-								local.mediaRecordArgs["enclosure"] = "true";
-							} else {
-								local.mediaRecordArgs["enclosure"] = "false";
-							}
-							local.mediaRecordArgs["mediaHeight"] = imageInfo.height;
-							local.mediaRecordArgs["mediaWidth"] = imageInfo.width;
-							local.mediaRecordArgs["mediaSize"] = local.shownSize;
-							local.mediaRecordArgs["facebookOptimized"] = facebookOptimized;
-							local.mediaRecordArgs["twitterOptimized"] = twitterOptimized;
-							local.mediaRecordArgs["googleOptimized"] = googleOptimized;
-							if (imageExists) {
-								// Update the record in the database
-								mediaId = application.blog.media.updateMediaRecord(argumentCollection = local.mediaRecordArgs);
-							} else { // cfif imageExists
-								// Insert the record to the database.
-								mediaId = application.blog.media.insertMediaRecord(argumentCollection = local.mediaRecordArgs);
-							} // cfif imageExists
-						}
-
-						/* Keep the plain HeroImageUrl field (what every front-end template and the Page Collection
-						Detail preview actually read) in sync with this Enclosure-based upload - otherwise a new hero
-						image uploaded here never shows up anywhere, since HeroImageUrl is a separate field that
-						nothing else in this branch touches. */
-						if (len(arguments.pageCollectionId)) {
-							application.blog.pageCollections.savePageCollectionHeroImage(
-								pageCollectionId = arguments.pageCollectionId,
-								heroImageUrl = imageUrl
-							);
-						}
-					} // cfif arguments.mediaProcessType eq 'mediaVideoCoverUrl'
 
 					// When using the bundled option, dump the response into the result query. We must do this for every file within the file loop
 					if (usingUppyBundleOption) {
 						queryAddRow(responseQuery);
-						// Set the values
 						querySetCell(responseQuery,"error",false);
 						querySetCell(responseQuery,"errorMessage","");
 						querySetCell(responseQuery,"location","#imageUrl#");
 						querySetCell(responseQuery,"mediaId","#mediaId#");
 						// The original file name, so the upload window can put the pictures back in the order it showed them (the server processes them in whatever order the multipart parser hands them over).
 						querySetCell(responseQuery,"clientFile","#image.clientFile#");
-					} // cfif usingUppyBundleOption
-
-				} // cfloop array="#UploadObj#" item="image"
+					}
+				}
 
 				// C Return data to the client.
 				if (not usingUppyBundleOption) {

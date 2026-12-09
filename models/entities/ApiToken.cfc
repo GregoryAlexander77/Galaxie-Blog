@@ -12,6 +12,9 @@ component displayName="ApiToken" persistent="true" table="ApiToken" output="no" 
 	property name="Scopes" ormtype="string" length="500" default="";
 	// Web sites whose pages may call the API with this token from the browser (CORS), one per line or comma. Empty = none.
 	property name="AllowedOrigins" ormtype="string" length="1000" default="";
+	// The user the token works for, when it may change things (2026-12-09): it can do what that user's roles allow, narrowed by its
+	// scopes. Empty for a token that only reads.
+	property name="UserRef" ormtype="int";
 	property name="Created" ormtype="timestamp";
 	property name="LastUsed" ormtype="timestamp";
 	// Set when revoked; a revoked token is refused at once.

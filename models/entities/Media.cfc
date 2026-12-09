@@ -10,6 +10,7 @@ component displayName="Media" persistent="true" table="Media" output="no" hint="
 	property name="MediaUrl" ormtype="string" length="255" default="";
 	property name="MediaThumbnailUrl" ormtype="string" length="255" default="";
 	property name="MediaTitle" ormtype="string" length="255" default="" hint="Also used for the alt tag.";
+	property name="MediaCaption" ormtype="string" length="1000" default="" hint="A caption (2026-12-09, set with the API's PATCH /media/{id}).";
 	property name="MediaWidth" ormtype="string" length="25" default="";
 	property name="MediaHeight" ormtype="string" length="25" default="";
 	property name="MediaSize" ormtype="string" length="25" default="";

@@ -67,6 +67,11 @@
 	<pre><code>curl -H "Authorization: Bearer glx_..." "#encodeForHtml(docsChangesUrl & docsJoin & "since=2026-11-20")#"</code></pre>
 	<p>A blog in intranet mode needs a token for everything.</p>
 
+	<h2>Changing pictures</h2>
+	<p>A token with the <code>media:write</code> part can add pictures to the library and change or delete them. Such a token works as a user of the blog that the owner chooses, and can do only what that user may do. A picture that is used somewhere (a post, a theme, a gallery) can't be deleted: the answer lists where it's used.</p>
+	<pre><code>curl -H "Authorization: Bearer glx_..." -F "file=@photo.jpg" -F "alt=A red bicycle" "#encodeForHtml(docsApi.routeUrl("/media"))#"</code></pre>
+	<p>Changes are counted on their own: 60 a minute and 300 a day for each token, and at most 50 pictures a day.</p>
+
 	<h2>Answers</h2>
 	<p>Lists come with paging. Ask for the next page while <code>hasMore</code> is true:</p>
 	<pre><code>{ "data": [ ... ], "paging": { "page": 1, "perPage": 10, "hasMore": true } }</code></pre>
@@ -77,8 +82,9 @@
 	<table>
 		<tr><td><code>400</code> bad_request</td><td>An option is missing or not right.</td></tr>
 		<tr><td><code>401</code> token_required, bad_token</td><td>This route needs a token, or the token isn't valid or was revoked.</td></tr>
-		<tr><td><code>403</code> not_allowed</td><td>The token may not read this part.</td></tr>
-		<tr><td><code>404</code> not_found</td><td>No such route, post, page, category or tag.</td></tr>
+		<tr><td><code>403</code> not_allowed</td><td>The token may not read or change this part, or its user may not do this. <code>no_user</code>: the token works as nobody, so it can't change anything.</td></tr>
+		<tr><td><code>404</code> not_found</td><td>No such route, post, page, category, tag or picture.</td></tr>
+		<tr><td><code>409</code> in_use</td><td>The picture is used, so it wasn't deleted. <code>uses</code> says where.</td></tr>
 		<tr><td><code>429</code> too_many_requests</td><td>Over the limit: wait the seconds in the <code>Retry-After</code> header.</td></tr>
 	</table>
 	<p>Dates are ISO 8601 in UTC, like <code>2026-11-23T17:59:52Z</code>. Field names never change within version 1: new fields may be added, nothing is removed or renamed.</p>
@@ -91,7 +97,7 @@
 	<h2>Routes</h2>
 	<cfloop array="#docsApi.getRoutes()#" index="docsRoute">
 		<div class="route">
-			<h3>GET #encodeForHtml(docsRoute.path)#<cfif len(docsRoute.scope)><span class="badge">token: #encodeForHtml(docsRoute.scope)#</span></cfif></h3>
+			<h3>#encodeForHtml(docsRoute.method ?: "GET")# #encodeForHtml(docsRoute.path)#<cfif len(docsRoute.scope)><span class="badge">token: #encodeForHtml(docsRoute.scope)#</span></cfif></h3>
 			<p>#encodeForHtml(docsRoute.about)#</p>
 			<cfif arrayLen(docsRoute.options)>
 				<table>

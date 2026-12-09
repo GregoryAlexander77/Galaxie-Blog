@@ -332,7 +332,7 @@ component displayname="DatabaseUpdater" output="false" hint="Brings an existing 
 
 	public void function ensureColumns(
 		required string tableName,
-		required array columns hint="An array of { name, length } structs, eg. [ { name: 'HeroStyle', length: 20 } ]."
+		required array columns hint="An array of { name, length } structs, eg. [ { name: 'HeroStyle', length: 20 } ], or { name, type: 'int' } for a whole number (2026-12-09)."
 	) output="false" hint="Adds text columns that a release added to an entity, if they are missing (5.0, 2026-10-19). ORM adds them by itself when the application starts with the new entity files, but until it does every page that reads them fails; this makes the update itself certain. Each column is added as a nullable VARCHAR of its length, as ORM makes them. Safe to run more than once." {
 
 		var column = "";
@@ -340,6 +340,7 @@ component displayname="DatabaseUpdater" output="false" hint="Brings an existing 
 		var databaseOrmTypesObj = "";
 		var quote = "";
 		var alterSql = "";
+		var columnType = "";
 
 		if (not reFind("^[A-Za-z][A-Za-z0-9_]*$", arguments.tableName) or not tableExists(arguments.tableName)) {
 			addToLog("Skipped the columns of '#arguments.tableName#': there is no such table.");
@@ -358,17 +359,18 @@ component displayname="DatabaseUpdater" output="false" hint="Brings an existing 
 		quote = flavorName eq "postgre" ? '"' : "";
 
 		for (column in arguments.columns) {
-			if (not reFind("^[A-Za-z][A-Za-z0-9_]*$", column.name) or not isNumeric(column.length)) {
+			if (not reFind("^[A-Za-z][A-Za-z0-9_]*$", column.name) or not ((column.type ?: "") eq "int" or isNumeric(column.length ?: ""))) {
 				addToLog("Skipped the column '#column.name#': not a valid column.");
 				continue;
 			}
 			if (columnExists(arguments.tableName, column.name, quote)) {
 				continue;
 			}
+			columnType = (column.type ?: "") eq "int" ? "INT" : "VARCHAR(#int(column.length)#)";
 			switch (flavorName) {
-				case "sqlServer": alterSql = "ALTER TABLE #arguments.tableName# ADD #column.name# VARCHAR(#int(column.length)#) NULL"; break;
-				case "mySql": alterSql = "ALTER TABLE #arguments.tableName# ADD COLUMN #column.name# VARCHAR(#int(column.length)#) NULL"; break;
-				case "postgre": alterSql = 'ALTER TABLE "#arguments.tableName#" ADD COLUMN "#column.name#" VARCHAR(#int(column.length)#) NULL'; break;
+				case "sqlServer": alterSql = "ALTER TABLE #arguments.tableName# ADD #column.name# #columnType# NULL"; break;
+				case "mySql": alterSql = "ALTER TABLE #arguments.tableName# ADD COLUMN #column.name# #columnType# NULL"; break;
+				case "postgre": alterSql = 'ALTER TABLE "#arguments.tableName#" ADD COLUMN "#column.name#" #columnType# NULL'; break;
 				default:
 					addToLog("Could not add #arguments.tableName#.#column.name# on this database (#application.databaseType#); restarting the blog lets ORM add it.");
 					continue;
@@ -859,23 +861,32 @@ component displayname="DatabaseUpdater" output="false" hint="Brings an existing 
 		boolean dryRun=false hint="Only count the values that would change."
 	) output="false" hint="Changes the saved addresses of the pictures and files in images/ and enclosures/ to assets/images/ and assets/enclosures/ in every text column of every table (2026-12-09). Only this blog's own addresses change: the site address with this blog's folder (eg. https://www.example.com/blog/images/...), the folder address (/blog/images/...), {baseUrl}/images/..., the path on the server, and /images/... when this blog has that file. Other sites' addresses and code samples (pre blocks) are left alone. Safe to run more than once. Returns how many values changed." {
 
-		var entityFolder = variables.rootDirectory & "models/entities";
-		var entityFiles = directoryList(entityFolder, false, "name", "*.cfc");
+		var folderList = arguments.folders;
+		var found = replaceInTextColumns(
+			containing = listToArray(folderList),
+			transform = function (value) {
+				return rewriteMediaText(arguments.value, folderList);
+			},
+			dryRun = arguments.dryRun
+		);
+		var place = "";
+		for (place in found.places) {
+			addToLog((arguments.dryRun ? "Would update" : "Updated") & " the picture addresses in #place.count# #place.table#.#place.column# value#place.count eq 1 ? '' : 's'#.");
+		}
+		return found.total;
+
+	}
+
+	public array function getTextColumns() output="false" hint="Every text column that can hold an address (2026-12-09): the string columns of the ORM entities, as { kind: 'orm', table: the entity, column }, and the text columns of the tables the blog makes with SQL (revisions, autosaves, scenes, member pictures, person cards), as { kind: 'sql', table, key: the key column, column }." {
+
+		var entityFiles = directoryList(variables.rootDirectory & "models/entities", false, "name", "*.cfc");
 		var entityFile = "";
 		var entityName = "";
 		var meta = "";
 		var prop = "";
+		var table = "";
+		var column = "";
 		var columns = [];
-		var rows = [];
-		var row = "";
-		var value = "";
-		var newValue = "";
-		var changed = 0;
-		var total = 0;
-		var whereClause = "";
-		var params = {};
-		var folder = "";
-		var i = 0;
 		var rawTables = [
 			"PostRevision": "PostRevisionId,Snapshot",
 			"PostAutosave": "PostAutosaveId,Body,Description",
@@ -896,90 +907,103 @@ component displayname="DatabaseUpdater" output="false" hint="Brings an existing 
 			if (not isBoolean(meta.persistent ?: "") or not meta.persistent) {
 				continue;
 			}
-			columns = [];
 			for (prop in (meta.properties ?: [])) {
 				if (len(prop.fieldtype ?: "") and prop.fieldtype neq "column") { continue; }
 				if (isBoolean(prop.persistent ?: "") and not prop.persistent) { continue; }
 				if (listFindNoCase("string,text,clob,varchar,char", prop.ormtype ?: "string")) {
-					arrayAppend(columns, prop.name);
-				}
-			}
-			for (prop in columns) {
-				whereClause = "";
-				params = {};
-				i = 0;
-				for (folder in listToArray(arguments.folders)) {
-					i++;
-					whereClause = listAppend(whereClause, "#prop# like :p#i#", chr(1));
-					params["p#i#"] = "%" & folder & "%";
-				}
-				whereClause = replace(whereClause, chr(1), " or ", "all");
-				try {
-					rows = ormExecuteQuery("from #entityName# where #whereClause#", params);
-				} catch (any cfcatch) {
-					continue;
-				}
-				changed = 0;
-				for (row in rows) {
-					value = invoke(row, "get#prop#");
-					if (isNull(value) or not isSimpleValue(value)) { continue; }
-					newValue = rewriteMediaText(value, arguments.folders);
-					if (compare(newValue, value) neq 0) {
-						if (not arguments.dryRun) {
-							invoke(row, "set#prop#", [newValue]);
-							entitySave(row);
-						}
-						changed++;
-					}
-				}
-				if (changed) {
-					addToLog((arguments.dryRun ? "Would update" : "Updated") & " the picture addresses in #changed# #entityName#.#prop# value#changed eq 1 ? '' : 's'#.");
-					total += changed;
+					arrayAppend(columns, { "kind": "orm", "table": entityName, "key": "", "column": prop.name });
 				}
 			}
 		}
+		for (table in rawTables) {
+			if (not tableExists(table)) { continue; }
+			for (column in listToArray(listRest(rawTables[table]))) {
+				arrayAppend(columns, { "kind": "sql", "table": table, "key": listFirst(rawTables[table]), "column": column });
+			}
+		}
+		return columns;
 
-		// The tables that the blog makes with SQL rather than ORM (revisions, autosaves, scenes, member pictures, person cards). Each is table: "key column, text columns".
-		for (entityName in rawTables) {
-			if (not tableExists(entityName)) { continue; }
-			var rawKey = listFirst(rawTables[entityName]);
-			for (prop in listToArray(listRest(rawTables[entityName]))) {
-				whereClause = "";
-				params = {};
-				i = 0;
-				for (folder in listToArray(arguments.folders)) {
-					i++;
-					whereClause = listAppend(whereClause, "#prop# LIKE :p#i#", chr(1));
-					params["p#i#"] = { value: "%" & folder & "%", cfsqltype: "cf_sql_varchar" };
+	}
+
+	public struct function replaceInTextColumns(
+		required array containing hint="Only values that contain one of these texts are read (LIKE, so it is quick).",
+		required any transform hint="A function that takes a value and returns it changed, or the same.",
+		boolean dryRun=false hint="Only find the values that would change."
+	) output="false" hint="Changes values in every text column (getTextColumns). Returns { total, places: [{ table, column, count, keys: the ids of the rows (up to 20) }] } for the columns where something changed (or would)." {
+
+		var result = { "total": 0, "places": [] };
+		var place = "";
+		var rows = [];
+		var row = "";
+		var value = "";
+		var newValue = "";
+		var changed = 0;
+		var keys = [];
+		var whereClause = "";
+		var params = {};
+		var text = "";
+		var i = 0;
+
+		for (place in getTextColumns()) {
+			whereClause = "";
+			params = {};
+			i = 0;
+			for (text in arguments.containing) {
+				i++;
+				whereClause = listAppend(whereClause, "#place.column# LIKE :p#i#", chr(1));
+				params["p#i#"] = place.kind eq "orm" ? "%" & text & "%" : { value: "%" & text & "%", cfsqltype: "cf_sql_varchar" };
+			}
+			whereClause = replace(whereClause, chr(1), " OR ", "all");
+			try {
+				if (place.kind eq "orm") {
+					rows = ormExecuteQuery("from #place.table# where #whereClause#", params);
+				} else {
+					rows = queryExecute("SELECT #place.key# AS RowKey, #place.column# AS RowValue FROM #place.table# WHERE #whereClause#", params, { datasource: application.dsn });
 				}
-				whereClause = replace(whereClause, chr(1), " OR ", "all");
-				try {
-					rows = queryExecute("SELECT #rawKey# AS RowKey, #prop# AS RowValue FROM #entityName# WHERE #whereClause#", params, { datasource: application.dsn });
-				} catch (database cfcatch) {
-					continue;
-				}
-				changed = 0;
-				for (row in rows) {
+			} catch (any cfcatch) {
+				continue;
+			}
+			changed = 0;
+			keys = [];
+			for (row in rows) {
+				if (place.kind eq "orm") {
+					value = invoke(row, "get#place.column#");
+				} else {
 					value = row.RowValue;
-					if (not len(value)) { continue; }
-					newValue = rewriteMediaText(value, arguments.folders);
-					if (compare(newValue, value) neq 0) {
-						if (not arguments.dryRun) {
-							queryExecute("UPDATE #entityName# SET #prop# = :newValue WHERE #rawKey# = :rowKey",
-								{ newValue: { value: newValue, cfsqltype: "cf_sql_longvarchar" }, rowKey: { value: row.RowKey, cfsqltype: "cf_sql_integer" } },
-								{ datasource: application.dsn });
-						}
-						changed++;
+				}
+				if (isNull(value) or not isSimpleValue(value) or not len(value)) { continue; }
+				newValue = arguments.transform(value);
+				if (compare(newValue, value) eq 0) { continue; }
+				if (not arguments.dryRun) {
+					if (place.kind eq "orm") {
+						invoke(row, "set#place.column#", [newValue]);
+						entitySave(row);
+					} else {
+						queryExecute("UPDATE #place.table# SET #place.column# = :newValue WHERE #place.key# = :rowKey",
+							{ newValue: { value: newValue, cfsqltype: "cf_sql_longvarchar" }, rowKey: { value: row.RowKey, cfsqltype: "cf_sql_integer" } },
+							{ datasource: application.dsn });
 					}
 				}
-				if (changed) {
-					addToLog((arguments.dryRun ? "Would update" : "Updated") & " the picture addresses in #changed# #entityName#.#prop# value#changed eq 1 ? '' : 's'#.");
-					total += changed;
+				changed++;
+				if (arrayLen(keys) lt 20) {
+					arrayAppend(keys, place.kind eq "orm" ? rowId(row) : row.RowKey);
 				}
 			}
+			if (changed) {
+				arrayAppend(result.places, { "table": place.table, "column": place.column, "count": changed, "keys": keys });
+				result.total += changed;
+			}
 		}
-		return total;
+		return result;
 
+	}
+
+	private any function rowId(required any entity) output="false" hint="The id of an ORM entity, or empty." {
+		try {
+			return invoke(arguments.entity, "get" & listLast(getMetadata(arguments.entity).name, ".") & "Id");
+		} catch (any cfcatch) {
+			return "";
+		}
 	}
 
 	public string function rewriteMediaText(

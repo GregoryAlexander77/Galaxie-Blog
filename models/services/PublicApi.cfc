@@ -25,7 +25,7 @@
 
 	Reached as application.blog.publicApi. Keeps nothing of its own between requests (see Webhooks.cfc for why).
 */
-component displayName="PublicApi" output="false" hint="The public read-only API, v1 (2026-11-23): routes, tokens, limits and the change log. Reached as application.blog.publicApi; called by api/v1/index.cfm." {
+component displayName="PublicApi" output="false" hint="The public API, v1 (2026-11-23): routes, tokens, limits and the change log. It reads; since 2026-12-09 a token that works as a user may also manage the picture library (/media). Reached as application.blog.publicApi; called by api/v1/index.cfm." {
 
 	variables.version = "1";
 	variables.anonymousPerMinute = 60;
@@ -33,7 +33,13 @@ component displayName="PublicApi" output="false" hint="The public read-only API,
 	variables.maxPerPage = 50;
 	variables.defaultPerPage = 10;
 	variables.keepChangesDays = 90;
-	variables.scopeList = "comments,changes,backup";
+	variables.scopeList = "comments,changes,backup,media,media:write";
+	// Changes (2026-12-09): a token that may change things, at most this many a minute and a day; uploads at most this many a day.
+	variables.writesPerMinute = 60;
+	variables.writesPerDay = 300;
+	variables.uploadsPerDay = 50;
+	// The largest picture the API takes (the admin site's own upload takes up to 25 MB).
+	variables.uploadMaxBytes = 10 * 1024 * 1024;
 	// A backup is a big answer: at most this many a minute for one token.
 	variables.backupsPerMinute = 2;
 
@@ -71,6 +77,26 @@ component displayName="PublicApi" output="false" hint="The public read-only API,
 			{ "path": "/changes", "handler": "routeChanges", "scope": "changes", "about": "What was published, changed, unpublished or deleted since a time, oldest first (kept 90 days).",
 				"options": joinArrays([ { "name": "since", "about": "Required. ISO 8601, eg. 2026-11-20T08:00:00Z, or a date, 2026-11-20 (UTC)." } ], paging) },
 			{ "path": "/backup", "handler": "routeBackup", "scope": "backup", "about": "A Galaxie Blog package (a zip) of every post, page, picture and comment, the same as Import and Export makes. It isn't JSON. The galaxie backup command of CommandBox uses it.", "options": [] },
+			{ "path": "/media", "handler": "routeMediaList", "scope": "media", "about": "The picture library, newest first.",
+				"options": joinArrays(paging, [
+					{ "name": "q", "about": "Only pictures with these words in their alt text or file name." },
+					{ "name": "type", "about": "Only this kind: image or video." }
+				]) },
+			{ "path": "/media/{id}", "handler": "routeMediaItem", "scope": "media", "about": "One picture of the library, by its id.", "options": [] },
+			{ "path": "/media", "method": "POST", "handler": "routeMediaUpload", "scope": "media:write", "about": "Adds a picture to the library: a jpg, png, gif or webp file of up to 10 MB sent as the form field file (multipart/form-data), or the address of a picture on another site as url. It gets the same copies as an upload in the admin site, WebP included. Answers 201 with the picture.",
+				"options": [
+					{ "name": "file", "about": "The picture (a form field of multipart/form-data)." },
+					{ "name": "url", "about": "Or the http or https address of a picture on another web site. Local and private addresses are refused." },
+					{ "name": "alt", "about": "The alt text: what the picture shows, for people who can't see it." },
+					{ "name": "caption", "about": "A caption." }
+				] },
+			{ "path": "/media/{id}", "method": "PATCH", "handler": "routeMediaUpdate", "scope": "media:write", "about": "Changes a picture's alt text, caption or file name (JSON or form fields). A new name changes every saved address of the picture too (posts, themes, scenes).",
+				"options": [
+					{ "name": "alt", "about": "The alt text." },
+					{ "name": "caption", "about": "The caption." },
+					{ "name": "name", "about": "A new file name: letters, digits, dashes and underscores. The extension stays." }
+				] },
+			{ "path": "/media/{id}", "method": "DELETE", "handler": "routeMediaDelete", "scope": "media:write", "about": "Deletes a picture and its copies. A picture that is used (in a post, a theme, a gallery...) isn't deleted: the answer is 409 in_use, with the places.", "options": [] },
 			{ "path": "/plugins/{plugin}/...", "handler": "routePlugin", "scope": "", "about": "What a plugin that is turned on adds, under its own name. The plugin says what it answers and whether it needs a token.", "options": [] }
 		];
 	}
@@ -114,7 +140,7 @@ component displayName="PublicApi" output="false" hint="The public read-only API,
 	/**
 	 * @hint Answers one request. Returns { status, headers (struct), body (struct, or empty for no body) }.
 	 */
-	public struct function handle(required string method, required string path, struct query = {}, struct requestHeaders = {}) output="false" {
+	public struct function handle(required string method, required string path, struct query = {}, struct requestHeaders = {}, struct body = {}) output="false" {
 		var response = { "status": 200, "headers": { "Cache-Control": "no-store" }, "body": {} };
 		var route = {};
 		var token = {};
@@ -128,16 +154,16 @@ component displayName="PublicApi" output="false" hint="The public read-only API,
 				response.status = 204;
 				if (len(origin) and originAllowedByAnyToken(origin)) {
 					response.headers["Access-Control-Allow-Origin"] = origin;
-					response.headers["Access-Control-Allow-Methods"] = "GET, OPTIONS";
-					response.headers["Access-Control-Allow-Headers"] = "Authorization";
+					response.headers["Access-Control-Allow-Methods"] = "GET, POST, PATCH, DELETE, OPTIONS";
+					response.headers["Access-Control-Allow-Headers"] = "Authorization, Content-Type";
 					response.headers["Access-Control-Max-Age"] = "600";
 					response.headers["Vary"] = "Origin";
 				}
 				return response;
 			}
-			if (arguments.method neq "GET" and arguments.method neq "HEAD") {
-				response.headers["Allow"] = "GET, OPTIONS";
-				return problem(response, 405, "method_not_allowed", "The API only reads: use GET.");
+			if (not listFind("GET,HEAD,POST,PATCH,DELETE", arguments.method)) {
+				response.headers["Allow"] = "GET, POST, PATCH, DELETE, OPTIONS";
+				return problem(response, 405, "method_not_allowed", "Use GET to read; POST, PATCH and DELETE change things where a route says so.");
 			}
 
 			// The token, when one was sent. A wrong or revoked one is refused, never treated as no token.
@@ -161,9 +187,13 @@ component displayName="PublicApi" output="false" hint="The public read-only API,
 				return problem(response, 429, "too_many_requests", "Too many requests. Wait a minute and try again.");
 			}
 
-			route = findRoute(cleanPath);
+			route = findRoute(cleanPath, arguments.method eq "HEAD" ? "GET" : arguments.method);
 			if (structIsEmpty(route)) {
 				return problem(response, 404, "not_found", "There's no such address in the API. The list of routes is at " & routeUrl("/"));
+			}
+			if (structKeyExists(route, "allow")) {
+				response.headers["Allow"] = route.allow;
+				return problem(response, 405, "method_not_allowed", "This address takes " & route.allow & ".");
 			}
 			if (route.handler eq "routeBackup") {
 				route.params.tokenId = token.tokenId ?: 0;
@@ -176,13 +206,30 @@ component displayName="PublicApi" output="false" hint="The public read-only API,
 				response.headers["WWW-Authenticate"] = 'Bearer realm="Galaxie API"';
 				return problem(response, 401, "token_required", "This part of the API needs a token. The blog's owner makes them in the Integrations window.");
 			}
-			if (len(route.scope) and not listFindNoCase(token.scopes, route.scope)) {
-				return problem(response, 403, "not_allowed", "This token may not read " & route.scope & ". The blog's owner can change that in the Integrations window.");
+			if (len(route.scope) and not scopeAllows(token.scopes, route.scope)) {
+				return problem(response, 403, "not_allowed", "This token may not " & (route.method eq "GET" ? "read " & route.scope : "make this change (it needs " & route.scope & ")") & ". The blog's owner can change that in the Integrations window.");
 			}
 			if (not structIsEmpty(token)) {
 				noteTokenUsed(token);
 			}
-			return invoke(this, route.handler, { response: response, params: route.params, query: arguments.query });
+			// A change: the token works as its user, within limits of its own.
+			if (route.method neq "GET") {
+				route.params.actor = tokenActor(token);
+				if (structIsEmpty(route.params.actor)) {
+					return problem(response, 403, "no_user", "This token isn't set to work as a user of the blog, so it can't change anything. The blog's owner sets that in the Integrations window.");
+				}
+				limit = countWrite(token.tokenId, route.handler eq "routeMediaUpload");
+				if (len(limit.message)) {
+					response.headers["Retry-After"] = toString(limit.retryAfter);
+					return problem(response, 429, "too_many_requests", limit.message);
+				}
+				route.params.body = arguments.body;
+			}
+			try {
+				return invoke(this, route.handler, { response: response, params: route.params, query: arguments.query });
+			} catch (Galaxie.NotAllowed notAllowed) {
+				return problem(response, 403, "not_allowed", "The token's user may not do this. " & notAllowed.message);
+			}
 		} catch (any apiError) {
 			try {
 				cflog(file="galaxieApi", type="error", text="#cleanPath#: #apiError.message# #left(apiError.detail ?: '', 300)#");
@@ -199,7 +246,7 @@ component displayName="PublicApi" output="false" hint="The public read-only API,
 		var routes = [];
 		var route = "";
 		for (route in getRoutes()) {
-			arrayAppend(routes, { "path": route.path, "url": routeUrl(route.path), "about": route.about, "needsToken": javaCast("boolean", len(route.scope) gt 0 or intranetMode()), "tokenPart": route.scope, "options": route.options });
+			arrayAppend(routes, { "method": route.method ?: "GET", "path": route.path, "url": routeUrl(route.path), "about": route.about, "needsToken": javaCast("boolean", len(route.scope) gt 0 or intranetMode()), "tokenPart": route.scope, "options": route.options });
 		}
 		arguments.response.body = { "data": { "api": "Galaxie Blog", "version": variables.version, "blog": blogInfo(), "docs": (application.blogHostUrl ?: "") & "/api/v1/docs.cfm", "routes": routes } };
 		return arguments.response;
@@ -462,6 +509,7 @@ component displayName="PublicApi" output="false" hint="The public read-only API,
 				"name": toString(row.getName()),
 				"tokenStart": toString(row.getTokenStart()),
 				"scopes": toString(row.getScopes()),
+				"userId": val(row.getUserRef() ?: 0),
 				"allowedOrigins": toString(row.getAllowedOrigins()),
 				"created": isNull(row.getCreated()) ? "" : dateTimeFormat(row.getCreated(), "yyyy-mm-dd HH:nn"),
 				"lastUsed": isNull(row.getLastUsed()) ? "" : dateTimeFormat(row.getLastUsed(), "yyyy-mm-dd HH:nn"),
@@ -478,14 +526,16 @@ component displayName="PublicApi" output="false" hint="The public read-only API,
 		return [
 			{ "name": "comments", "label": "Comments (the approved comments of each post)" },
 			{ "name": "changes", "label": "Changes (what was published, changed or deleted since a time)" },
-			{ "name": "backup", "label": "Backup (a copy of every post, page, picture and comment, with the commenters' email addresses: for the galaxie backup command)" }
+			{ "name": "backup", "label": "Backup (a copy of every post, page, picture and comment, with the commenters' email addresses: for the galaxie backup command)" },
+			{ "name": "media", "label": "Pictures: see the library (every picture, with its alt text and caption)" },
+			{ "name": "media:write", "label": "Pictures: add, change and delete (upload, change the alt text, caption and name, delete pictures that aren't used; as the user below)", "write": true }
 		];
 	}
 
 	/**
 	 * @hint Adds a token (tokenId 0) or changes one's name, parts and web sites. A new token answers with the token, once.
 	 */
-	public struct function saveToken(numeric tokenId = 0, string name = "", string scopes = "", string allowedOrigins = "") output="false" {
+	public struct function saveToken(numeric tokenId = 0, string name = "", string scopes = "", string allowedOrigins = "", numeric userId = 0) output="false" {
 		var result = { "success": false, "message": "", "tokenId": 0, "token": "", "allowedOrigins": "" };
 		var row = "";
 		var tokenText = "";
@@ -500,6 +550,15 @@ component displayName="PublicApi" output="false" hint="The public read-only API,
 			if (listFindNoCase(variables.scopeList, trim(item)) and not listFindNoCase(cleanScopes, trim(item))) {
 				cleanScopes = listAppend(cleanScopes, lCase(trim(item)));
 			}
+		}
+		// A token that may change things works as a user (2026-12-09), and can do only what that user may.
+		if (reFindNoCase("(^|,)[a-z]+:write(,|$)", cleanScopes) and not val(arguments.userId)) {
+			result.message = "Choose the user the token works as: it can change only what that user may change.";
+			return result;
+		}
+		if (val(arguments.userId) and not arrayLen(ormExecuteQuery("SELECT u.UserId FROM Users u WHERE u.UserId = :userId AND u.Active = :active", { userId: javaCast("int", arguments.userId), active: javaCast("boolean", true) }))) {
+			result.message = "That user doesn't exist or isn't active.";
+			return result;
 		}
 		for (item in listToArray(arguments.allowedOrigins, ", #chr(10)##chr(13)##chr(9)#")) {
 			item = lCase(reReplace(trim(item), "/+$", ""));
@@ -523,6 +582,11 @@ component displayName="PublicApi" output="false" hint="The public read-only API,
 		}
 		row.setName(left(trim(arguments.name), 100));
 		row.setScopes(cleanScopes);
+		if (val(arguments.userId)) {
+			row.setUserRef(javaCast("int", arguments.userId));
+		} else {
+			row.setUserRef(javaCast("null", ""));
+		}
 		row.setAllowedOrigins(left(cleanOrigins, 1000));
 		transaction {
 			entitySave(row);
@@ -563,6 +627,186 @@ component displayName="PublicApi" output="false" hint="The public read-only API,
 			entityDelete(row);
 		}
 		return true;
+	}
+
+	// ********************************************************************************************
+	//	The picture library (2026-12-09): models/services/Media.cfc does the work, as the token's user
+	// ********************************************************************************************
+
+	public struct function routeMediaList(required struct response, required struct params, required struct query) output="false" {
+		var paging = pagingFrom(arguments.query);
+		var found = application.blog.media.listMedia(page = paging.page, pageSize = paging.perPage, search = left(queryValue(arguments.query, "q"), 100), mediaType = left(queryValue(arguments.query, "type"), 30));
+		arguments.response.body = { "data": found.items, "paging": { "page": found.page, "perPage": found.pageSize, "total": found.total, "hasMore": javaCast("boolean", found.page * found.pageSize lt found.total) } };
+		return arguments.response;
+	}
+
+	public struct function routeMediaItem(required struct response, required struct params, required struct query) output="false" {
+		var item = reFind("^[0-9]{1,9}$", arguments.params.alias) ? application.blog.media.getMediaItem(arguments.params.alias) : {};
+		if (structIsEmpty(item)) {
+			return problem(arguments.response, 404, "not_found", "There's no such picture.");
+		}
+		arguments.response.body = { "data": item };
+		return arguments.response;
+	}
+
+	public struct function routeMediaUpload(required struct response, required struct params, required struct query) output="false" {
+		var body = arguments.params.body;
+		var actor = arguments.params.actor;
+		var saved = {};
+		var upload = {};
+		var tempFolder = "";
+		var kind = "";
+		var alt = left(trim(bodyValue(body, "alt")), 255);
+		var address = trim(bodyValue(body, "url"));
+		var item = {};
+		var details = {};
+		if (len(address)) {
+			saved = application.blog.media.saveImageFromUrl(actor = actor, address = address, maxBytes = variables.uploadMaxBytes, mediaProcessType = "post", mediaTitle = alt);
+		} else if (structKeyExists(form, "file") and len(form.file)) {
+			tempFolder = getTempDirectory() & "galaxie-api-" & createUUID() & "/";
+			directoryCreate(tempFolder);
+			try {
+				cffile(action="upload", fileField="file", destination=tempFolder, nameConflict="makeUnique", mode="644", result="upload");
+				if (upload.fileSize gt variables.uploadMaxBytes) {
+					return problem(arguments.response, 413, "too_large", "The picture is larger than #int(variables.uploadMaxBytes / 1048576)# MB.");
+				}
+				// The kind of picture is read from its bytes, not its name or the type the sender gave.
+				kind = application.blog.media.imageKindOfFile(tempFolder & upload.serverFile);
+				if (not len(kind)) {
+					return problem(arguments.response, 415, "not_a_picture", "Send a jpg, png, gif or webp picture.");
+				}
+				local.fileName = reReplace(reReplace(upload.clientFileName, "[^A-Za-z0-9_-]+", "-", "all"), "^-+|-+$", "", "all");
+				local.fileName = left(len(local.fileName) ? local.fileName : "picture", 60) & "." & kind;
+				fileMove(tempFolder & upload.serverFile, tempFolder & local.fileName);
+				saved = application.blog.media.saveImage(actor = actor, sourcePath = tempFolder & local.fileName, mediaProcessType = "post", mediaTitle = alt, makeWebp = true);
+			} finally {
+				try {
+					directoryDelete(tempFolder, true);
+				} catch (any cfcatch) {
+				}
+			}
+		} else {
+			return problem(arguments.response, 400, "bad_request", "Send the picture as the form field file (multipart/form-data), or its address as url.");
+		}
+		if (saved.error) {
+			return problem(arguments.response, 400, "bad_request", reReplace(saved.errorMessage, "<[^>]*>", "", "all"));
+		}
+		if (structKeyExists(body, "caption") and len(trim(bodyValue(body, "caption")))) {
+			application.blog.media.updateMediaDetails(actor = actor, mediaId = saved.mediaId, caption = bodyValue(body, "caption"));
+		}
+		item = application.blog.media.getMediaItem(saved.mediaId);
+		noteChange(actor, "POST /media", item.id ?: "");
+		arguments.response.status = 201;
+		arguments.response.headers["Location"] = routeUrl("/media/" & (item.id ?: ""));
+		arguments.response.body = { "data": item };
+		return arguments.response;
+	}
+
+	public struct function routeMediaUpdate(required struct response, required struct params, required struct query) output="false" {
+		var body = arguments.params.body;
+		var actor = arguments.params.actor;
+		var mediaId = reFind("^[0-9]{1,9}$", arguments.params.alias) ? arguments.params.alias : 0;
+		var details = {};
+		var renamed = {};
+		if (structIsEmpty(application.blog.media.getMediaItem(mediaId))) {
+			return problem(arguments.response, 404, "not_found", "There's no such picture.");
+		}
+		if (not structKeyExists(body, "alt") and not structKeyExists(body, "caption") and not structKeyExists(body, "name")) {
+			return problem(arguments.response, 400, "bad_request", "Send alt, caption or name.");
+		}
+		if (structKeyExists(body, "name") and len(trim(bodyValue(body, "name")))) {
+			renamed = application.blog.media.renameMedia(actor = actor, mediaId = mediaId, newName = bodyValue(body, "name"));
+			if (renamed.error) {
+				return problem(arguments.response, 400, "bad_request", renamed.errorMessage);
+			}
+		}
+		details = { actor: actor, mediaId: mediaId };
+		if (structKeyExists(body, "alt")) {
+			details.alt = bodyValue(body, "alt");
+		}
+		if (structKeyExists(body, "caption")) {
+			details.caption = bodyValue(body, "caption");
+		}
+		arguments.response.body = { "data": application.blog.media.updateMediaDetails(argumentCollection = details) };
+		noteChange(actor, "PATCH /media/" & mediaId, mediaId);
+		return arguments.response;
+	}
+
+	public struct function routeMediaDelete(required struct response, required struct params, required struct query) output="false" {
+		var mediaId = reFind("^[0-9]{1,9}$", arguments.params.alias) ? arguments.params.alias : 0;
+		var result = application.blog.media.deleteMedia(actor = arguments.params.actor, mediaId = mediaId);
+		if (result.deleted) {
+			noteChange(arguments.params.actor, "DELETE /media/" & mediaId, mediaId);
+			arguments.response.status = 204;
+			return arguments.response;
+		}
+		if (arrayLen(result.uses)) {
+			problem(arguments.response, 409, "in_use", result.errorMessage);
+			arguments.response.body.error["uses"] = result.uses;
+			return arguments.response;
+		}
+		return problem(arguments.response, 404, "not_found", result.errorMessage);
+	}
+
+	// ********************************************************************************************
+	//	Helpers: changes made with a token (2026-12-09)
+	// ********************************************************************************************
+
+	private boolean function scopeAllows(required string tokenScopes, required string routeScope) output="false" hint="Whether the token's parts cover the route's: media:write covers media too." {
+		return listFindNoCase(arguments.tokenScopes, arguments.routeScope) or listFindNoCase(arguments.tokenScopes, arguments.routeScope & ":write");
+	}
+
+	private struct function tokenActor(required struct token) output="false" hint="The user a token works as (models/services/GalaxieService.cfc actorForUser), or an empty struct when it has none, or the user is gone or inactive." {
+		var rows = [];
+		if (not val(arguments.token.userRef ?: 0)) {
+			return {};
+		}
+		rows = ormExecuteQuery("SELECT u.UserName FROM Users u WHERE u.UserId = :userId AND u.Active = :active", { userId: javaCast("int", arguments.token.userRef), active: javaCast("boolean", true) });
+		if (not arrayLen(rows)) {
+			return {};
+		}
+		return application.blog.media.actorForUser(rows[1], "api", arguments.token.tokenId);
+	}
+
+	private struct function countWrite(required numeric tokenId, boolean upload=false) output="false" hint="Counts a change made with a token: { message (empty when it may go on), retryAfter }." {
+		var minute = dateTimeFormat(now(), "yyyymmddHHnn");
+		var today = dateFormat(now(), "yyyymmdd");
+		var key = "token:" & arguments.tokenId;
+		var counts = {};
+		var answer = { message: "", retryAfter: 60 - second(now()) };
+		lock name="galaxieApiWrites_#application.applicationName#" type="exclusive" timeout="2" throwontimeout="false" {
+			if (not structKeyExists(application, "galaxieApiWrites") or application.galaxieApiWrites.day neq today) {
+				application.galaxieApiWrites = { day: today, minute: minute, perMinute: {}, perDay: {}, uploads: {} };
+			}
+			if (application.galaxieApiWrites.minute neq minute) {
+				application.galaxieApiWrites.minute = minute;
+				application.galaxieApiWrites.perMinute = {};
+			}
+			counts = application.galaxieApiWrites;
+			counts.perMinute[key] = (counts.perMinute[key] ?: 0) + 1;
+			counts.perDay[key] = (counts.perDay[key] ?: 0) + 1;
+			if (arguments.upload) {
+				counts.uploads[key] = (counts.uploads[key] ?: 0) + 1;
+			}
+			if (counts.perDay[key] gt variables.writesPerDay or (arguments.upload and counts.uploads[key] gt variables.uploadsPerDay)) {
+				answer.message = "This token has made all the changes it may make today. Try again tomorrow.";
+				answer.retryAfter = dateDiff("s", now(), dateAdd("d", 1, createDate(year(now()), month(now()), day(now()))));
+			} else if (counts.perMinute[key] gt variables.writesPerMinute) {
+				answer.message = "Too many changes. Wait a minute and try again.";
+			}
+		}
+		return answer;
+	}
+
+	private string function bodyValue(required struct body, required string name) output="false" hint="A simple value sent in the request's JSON or form fields, or empty." {
+		var value = arguments.body[arguments.name] ?: "";
+		return isSimpleValue(value) ? toString(value) : "";
+	}
+
+	private void function noteChange(required struct actor, required string what, any target="") output="false" hint="Writes a line about a change made with a token to the galaxieApi log (until the audit table of the AI design is built)." {
+		try {
+			cflog(file="galaxieApi", type="information", text="#arguments.what# (#arguments.target#) by token #arguments.actor.tokenId# as #arguments.actor.userName#");
+		} catch (any logError) {}
 	}
 
 	// ********************************************************************************************
@@ -837,21 +1081,35 @@ component displayName="PublicApi" output="false" hint="The public read-only API,
 		return len(clean) ? (left(clean, 1) eq "/" ? clean : "/" & clean) : "/";
 	}
 
-	private struct function findRoute(required string path) output="false" hint="{ handler, scope, params } for the path, or an empty struct." {
+	private struct function findRoute(required string path, string method="GET") output="false" hint="{ handler, scope, method, params } for the path and method; { allow } when the path is there but not for this method; or an empty struct." {
 		var route = "";
 		var pattern = "";
 		var found = [];
+		var routeMethod = "";
+		var allow = "";
 		// A plugin's own routes (2026-11-23): /plugins/<its folder name>, and whatever comes after is the plugin's to read.
 		if (reFind("^/plugins/[A-Za-z][A-Za-z0-9_-]{0,49}(/.*)?$", arguments.path)) {
-			return { handler: "routePlugin", scope: "", params: { plugin: listGetAt(arguments.path, 2, "/"), rest: reReplace(arguments.path, "^/plugins/[^/]+", "") } };
+			// A plugin's routes only read.
+			if (arguments.method neq "GET") {
+				return { allow: "GET" };
+			}
+			return { handler: "routePlugin", scope: "", method: "GET", params: { plugin: listGetAt(arguments.path, 2, "/"), rest: reReplace(arguments.path, "^/plugins/[^/]+", "") } };
 		}
 		for (route in getRoutes()) {
 			// {alias} matches one part of the address made of letters, digits, dashes and underscores.
-			pattern = "^" & replace(route.path, "{alias}", "([A-Za-z0-9_-]{1,100})", "all") & "$";
+			pattern = "^" & replace(replace(route.path, "{alias}", "([A-Za-z0-9_-]{1,100})", "all"), "{id}", "([0-9]{1,9})", "all") & "$";
 			found = reMatchNoCase(pattern, arguments.path);
 			if (arrayLen(found)) {
-				return { handler: route.handler, scope: route.scope, params: find("{alias}", route.path) ? { alias: reReplaceNoCase(arguments.path, pattern, "\1") } : {} };
+				routeMethod = route.method ?: "GET";
+				if (routeMethod neq arguments.method) {
+					allow = listAppend(allow, routeMethod, ", ");
+					continue;
+				}
+				return { handler: route.handler, scope: route.scope, method: routeMethod, params: reFind("\{(alias|id)\}", route.path) ? { alias: reReplaceNoCase(arguments.path, pattern, "\1") } : {} };
 			}
+		}
+		if (len(allow)) {
+			return { allow: allow };
 		}
 		return {};
 	}
@@ -866,7 +1124,7 @@ component displayName="PublicApi" output="false" hint="The public read-only API,
 		if (not arrayLen(rows) or not isNull(rows[1].getRevokedAt())) {
 			return {};
 		}
-		return { tokenId: rows[1].getApiTokenId(), scopes: toString(rows[1].getScopes()), allowedOrigins: toString(rows[1].getAllowedOrigins()), lastUsed: rows[1].getLastUsed() };
+		return { tokenId: rows[1].getApiTokenId(), scopes: toString(rows[1].getScopes()), allowedOrigins: toString(rows[1].getAllowedOrigins()), lastUsed: rows[1].getLastUsed(), userRef: val(rows[1].getUserRef() ?: 0) };
 	}
 
 	private void function noteTokenUsed(required struct token) output="false" hint="Sets the token's last-used time, at most every 5 minutes." {

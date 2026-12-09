@@ -6,6 +6,10 @@
 	// message and running it again goes on where it stopped (a file is only removed after its copy was checked).
 	setting requesttimeout="3600";
 
+	// 0. New columns: a caption for pictures, and the user an API token works for (2026-12-09).
+	ensureColumns("Media", [ { name: "MediaCaption", length: 1000 } ]);
+	ensureColumns("ApiToken", [ { name: "UserRef", type: "int" } ]);
+
 	// 1. The files.
 	for (mediaFolder in ["images", "enclosures"]) {
 		mediaMove = moveFolderContents(mediaFolder, "assets/" & mediaFolder, false, 1500);

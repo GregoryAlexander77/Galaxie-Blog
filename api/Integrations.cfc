@@ -67,15 +67,19 @@ component displayName="Integrations" extends="ApiBase" output="false" hint="Outg
 		if (not allowed(arguments.csrfToken)) {
 			return refused();
 		}
-		return answer({ "success": true, "tokens": application.blog.publicApi.getTokens(), "scopes": application.blog.publicApi.getScopeList(),
+		local.users = [];
+		for (local.user in ormExecuteQuery("FROM Users u WHERE u.Active = :active ORDER BY u.UserName", { active: javaCast("boolean", true) })) {
+			arrayAppend(local.users, { "userId": local.user.getUserId(), "name": trim((local.user.getFirstName() ?: "") & " " & (local.user.getLastName() ?: "")) & " (" & local.user.getUserName() & ")" });
+		}
+		return answer({ "success": true, "tokens": application.blog.publicApi.getTokens(), "scopes": application.blog.publicApi.getScopeList(), "users": local.users,
 			"apiUrl": application.blog.publicApi.getBaseUrl(), "docsUrl": (application.blogHostUrl ?: "") & "/api/v1/docs.cfm" });
 	}
 
-	remote string function saveApiToken(string csrfToken = "", numeric tokenId = 0, string name = "", string scopes = "", string allowedOrigins = "") returnformat="plain" output="false" hint="Adds or changes an API token. A new one answers with the token, once." {
+	remote string function saveApiToken(string csrfToken = "", numeric tokenId = 0, string name = "", string scopes = "", string allowedOrigins = "", numeric userId = 0) returnformat="plain" output="false" hint="Adds or changes an API token. A new one answers with the token, once. userId: the user a token that may change things works as (2026-12-09)." {
 		if (not allowed(arguments.csrfToken)) {
 			return refused();
 		}
-		return answer(application.blog.publicApi.saveToken(tokenId = arguments.tokenId, name = arguments.name, scopes = arguments.scopes, allowedOrigins = arguments.allowedOrigins));
+		return answer(application.blog.publicApi.saveToken(tokenId = arguments.tokenId, name = arguments.name, scopes = arguments.scopes, allowedOrigins = arguments.allowedOrigins, userId = arguments.userId));
 	}
 
 	remote string function revokeApiToken(string csrfToken = "", numeric tokenId = 0) returnformat="plain" output="false" hint="Revokes an API token: refused from now on." {

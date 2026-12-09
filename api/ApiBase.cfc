@@ -114,6 +114,17 @@ component displayName="ApiBase" output="false" hint="What the api/ components sh
 		return auth;
 	}
 
+	public struct function sessionActor() output="false" hint="The signed-in user of this browser as the actor that the services take (2026-12-09, see models/services/GalaxieService.cfc). Call it after secureFunction." {
+		return {
+			"kind": "browser",
+			"userId": session.userId ?: 0,
+			"userName": session.userName ?: "",
+			"roles": session.roles ?: "",
+			"capabilities": session.capabilityList ?: "",
+			"tokenId": 0
+		};
+	}
+
 	public boolean function authorizedCapability(
 		required any authorizedCapabilities="" hint="What are capabilities required to execute this function?"
 	) hint="Verifies the capabilities for a given function" {
