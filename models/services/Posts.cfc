@@ -2065,7 +2065,7 @@ component displayName="Posts" extends="GalaxieService" output="true" hint="Posts
 		// cfif arrayLen(getPostByTitle)
 	}
 
-	public numeric function savePost(numeric postId, string postType="blogPost", string postUuid="", string alias="", required string title, boolean changeTitleAndLink="false", required string description, string themeId="0", string jsonLd="", any postHeader="", any post="", any datePosted="", any timePosted="", any blogSortDate="", boolean blogSortDateChanged="false", boolean allowComment="true", string mediaId="", boolean released="true", boolean promote="false", boolean displayOnRss="true", string readAccess="(unchanged)" hint="Who can read it (2026-11-19): empty = everyone, members = signed-in members. Left out, the post keeps what it has, so other callers never open or close a post by accident.", boolean remove="false", string redirectUrl="", string redirectType="", string postCategories="", string postTags="", string pageCollectionIdList="" hint="Which Page Collection(s) this Page belongs to - only meaningful when the post is a Page.", string relatedPosts="", string numViews="", boolean emailSubscriber="false") output="false" hint="Saves a post." {
+	public numeric function savePost(numeric postId, string postType="blogPost", string postUuid="", string alias="", required string title, boolean changeTitleAndLink="false", required string description, string themeId="0", string jsonLd="", any postHeader="", any post="", any datePosted="", any timePosted="", any blogSortDate="", boolean blogSortDateChanged="false", boolean allowComment="true", string mediaId="", boolean released="true", boolean promote="false", boolean displayOnRss="true", string readAccess="(unchanged)" hint="Who can read it (2026-11-19): empty = everyone, members = signed-in members. Left out, the post keeps what it has, so other callers never open or close a post by accident.", boolean remove="false", string redirectUrl="", string redirectType="", string postCategories="", string postTags="", string pageCollectionIdList="" hint="Which Page Collection(s) this Page belongs to - only meaningful when the post is a Page.", string relatedPosts="", string numViews="", boolean emailSubscriber="false", string releaseCapabilities="(session)" hint="The capabilities of whoever saves (2026-12-09): only someone with ReleasePost releases a post that isn't released yet. Left out, the session's.") output="false" hint="Saves a post." {
 		if (not postExists(arguments.postId)) {
 			variables.utils.throw("The post, '#arguments.postid#', does not exist.");
 		}
@@ -2088,7 +2088,7 @@ component displayName="Posts" extends="GalaxieService" output="true" hint="Posts
 		}
 		// Only certain authorized users may release a post. However, we don't  want to change a currently released post if the editor changed some of the text. Note: the session.capabilityList will not be present when importing data from a previous blog version.
 		try {
-			if (arguments.postId and not application.blog.users.isCapabilityAuthorized(session.capabilityList,'ReleasePost')) {
+			if (arguments.postId and not application.blog.users.isCapabilityAuthorized(arguments.releaseCapabilities eq "(session)" ? session.capabilityList : arguments.releaseCapabilities,'ReleasePost')) {
 				// Is the post in non released status?
 				if (getPost[1]["Released"] neq 1) {
 					// Keep it non released
@@ -2481,9 +2481,9 @@ component displayName="Posts" extends="GalaxieService" output="true" hint="Posts
 		return PostDbObj.getPostId();
 	}
 
-	public void function deletePost(required numeric postId) output="false" hint="Replaces the deleteEntry function" {
+	public void function deletePost(required numeric postId, numeric deletedBy=-1 hint="The userId of whoever deletes it (2026-12-09); left out, the session's user.") output="false" hint="Replaces the deleteEntry function" {
 		// A last copy, so it can be brought back for 30 days (Deleted posts and pages, 2026-11-18, PostRevisions.cfc).
-		variables.blog.getPostRevisions().keepDeleted(arguments.postId, isDefined("session.userName") ? val(variables.blog.users.getUserIdByUserName(session.userName)) : 0);
+		variables.blog.getPostRevisions().keepDeleted(arguments.postId, arguments.deletedBy gte 0 ? arguments.deletedBy : (isDefined("session.userName") ? val(variables.blog.users.getUserIdByUserName(session.userName)) : 0));
 		// Everyone's autosave of it goes too (2026-11-18).
 		try {
 			variables.blog.getPostAutosave().discardPost(arguments.postId);
@@ -3182,4 +3182,228 @@ component displayName="Posts" extends="GalaxieService" output="true" hint="Posts
 		}
 		return true;
 	}
+
+	// ********************************************************************************************
+	//	The admin's post actions, for any caller (2026-12-09): each takes the acting user (an actor, see GalaxieService.cfc) instead of
+	//	the session, checks it, and answers the same struct the browser got. api/Posts.cfc calls these with the signed-in user; the
+	//	API will call them with a token's user. Nothing is serialized here.
+	// ********************************************************************************************
+
+	public struct function insertNewPostAs(
+		required struct actor,
+		string postType="blogPost",
+		string datePosted="",
+		string timePosted="",
+		string author="" hint="The userId of the author.",
+		string title="",
+		string description="",
+		string readAccess="" hint="Who can read it: empty = everyone, members, or groups:,1,4,."
+	) output="false" hint="Starts a new post or page (the New Post window). { success, errorMessage, postId }." {
+		var response = { "success": false, "errorMessage": "" };
+		var errorMessage = "";
+		var postId = 0;
+		requireCapability(arguments.actor, "EditPost,ReleasePost");
+		if (not len(arguments.postType)) { errorMessage &= "<li>Post type is required</li>"; }
+		if (not len(arguments.datePosted)) { errorMessage &= "<li>Date posted is required</li>"; }
+		if (not len(arguments.timePosted)) { errorMessage &= "<li>Time posted is required</li>"; }
+		if (not len(arguments.author)) { errorMessage &= "<li>Author is required</li>"; }
+		if (not len(arguments.title)) { errorMessage &= "<li>Title is required</li>"; }
+		if (not len(arguments.description)) { errorMessage &= "<li>Description is required</li>"; }
+		if (len(getPostTitle(arguments.title))) { errorMessage &= "<li>Title already exists</li>"; }
+		if (len(errorMessage)) {
+			response[ "errorMessage" ] = "<ul>" & errorMessage & "</ul>";
+			return response;
+		}
+		postId = insertNewPost(
+			postType = arguments.postType,
+			datePosted = arguments.datePosted,
+			timePosted = arguments.timePosted,
+			author = arguments.author,
+			title = arguments.title,
+			description = arguments.description
+		);
+		// Not for everyone: kept with the new post.
+		if (len(trim(arguments.readAccess))) {
+			savePostReadAccess(val(postId), structKeyExists(application, 'members') ? application.members.normalizeReadAccess(arguments.readAccess) : 'members');
+		}
+		response[ "success" ] = true;
+		response[ "postId" ] = postId;
+		return response;
+	}
+
+	public struct function savePostAs(
+		required struct actor,
+		string postId="",
+		string postType="blogPost",
+		string postAlias="",
+		string datePosted="",
+		string timePosted="",
+		string blogSortDate="",
+		string blogSortDateChanged="",
+		string author="",
+		string title="",
+		string changeTitleAndLink="false",
+		string description="",
+		string themeId="0",
+		string jsonLd="",
+		string post="" hint="The post's HTML, as the editor sends it.",
+		string imageMediaId="",
+		string videoMediaId="",
+		string mapId="",
+		string postCategories="",
+		string postTags="",
+		string pageCollectionIdList="",
+		string relatedPosts="",
+		boolean released="true",
+		boolean allowComment="true",
+		boolean promote="false",
+		boolean displayOnRss="true",
+		string readAccess="(unchanged)",
+		boolean remove="false",
+		string redirectUrl="",
+		string redirectType="",
+		any emailSubscriber="true",
+		string restoredFrom=""
+	) output="false" hint="Saves a post or page (the post editor): checks it, cleans the HTML, keeps the revisions, drops the actor's autosave and says whether it's on the front page. { success, errorMessage, postId, frontPage }." {
+		var response = { "success": false, "errorMessage": "" };
+		var errorMessage = "";
+		var getPost = "";
+		var postHeader = "";
+		var postText = arguments.post;
+		var postContent = "";
+		var invokeArgs = {};
+		var savedPostId = 0;
+		requireCapability(arguments.actor, "EditPost,ReleasePost");
+		if (not len(arguments.datePosted)) { errorMessage &= "<li>Date posted is required</li>"; }
+		if (not len(arguments.timePosted)) { errorMessage &= "<li>Time posted is required</li>"; }
+		if (not len(arguments.author)) { errorMessage &= "<li>Author is required</li>"; }
+		if (not len(arguments.title)) { errorMessage &= "<li>Title is required</li>"; }
+		if (not len(arguments.description)) { errorMessage &= "<li>Description is required</li>"; }
+		// A post may have no text when its header has a cfinclude or shows a scene.
+		getPost = getPostByPostId(arguments.postId, true, true);
+		postHeader = getPost[1]["PostHeader"];
+		if (not len(postText) and not len(postHeader)) {
+			errorMessage &= "<li>Post is required</li>";
+		}
+		// The tags changed to get past Global Script Protection go back, the more tag is made plain, and the editor's gallery iframes
+		// are replaced by the gallery's own code.
+		postText = createObject("component", application.stringUtilsComponentPath).sanitizeStrForDb(postText);
+		postText = createObject("component", application.rendererComponentPath).renderMoreTagFromTinyMce(postText);
+		if (len(postText)) {
+			postContent = createObject("component", application.jsoupComponentPath).removeGalleryIframes(post = postText);
+		}
+		if (len(errorMessage)) {
+			response[ "errorMessage" ] = "<ul>" & errorMessage & "</ul>";
+			return response;
+		}
+		// Revision history (2026-11-18): a post with no revisions yet is kept as it was before this save, as Original.
+		variables.blog.getPostRevisions().keepOriginal(val(arguments.postId));
+		if (len(arguments.postId)) {
+			invokeArgs["postId"] = arguments.postId;
+		}
+		invokeArgs["postType"] = arguments.postType;
+		invokeArgs["datePosted"] = arguments.datePosted;
+		invokeArgs["timePosted"] = arguments.timePosted;
+		invokeArgs["blogSortDate"] = arguments.blogSortDate;
+		invokeArgs["blogSortDateChanged"] = arguments.blogSortDateChanged;
+		invokeArgs["author"] = arguments.author;
+		invokeArgs["title"] = arguments.title;
+		invokeArgs["changeTitleAndLink"] = arguments.changeTitleAndLink;
+		invokeArgs["postAlias"] = arguments.postAlias;
+		invokeArgs["description"] = arguments.description;
+		invokeArgs["themeId"] = arguments.themeId;
+		invokeArgs["jsonLd"] = arguments.jsonLd;
+		invokeArgs["post"] = postContent;
+		invokeArgs["imageMediaId"] = arguments.imageMediaId;
+		invokeArgs["videoMediaId"] = arguments.videoMediaId;
+		invokeArgs["mapId"] = arguments.mapId;
+		invokeArgs["postCategories"] = arguments.postCategories;
+		invokeArgs["postTags"] = arguments.postTags;
+		invokeArgs["pageCollectionIdList"] = arguments.pageCollectionIdList;
+		invokeArgs["relatedPosts"] = arguments.relatedPosts;
+		invokeArgs["released"] = arguments.released;
+		invokeArgs["allowComment"] = arguments.allowComment;
+		invokeArgs["promote"] = arguments.promote;
+		invokeArgs["displayOnRss"] = arguments.displayOnRss;
+		invokeArgs["readAccess"] = arguments.readAccess eq '(unchanged)' ? '(unchanged)' : (structKeyExists(application, 'members') ? application.members.normalizeReadAccess(arguments.readAccess) : (len(trim(arguments.readAccess)) ? 'members' : ''));
+		invokeArgs["remove"] = arguments.remove;
+		invokeArgs["redirectUrl"] = arguments.redirectUrl;
+		invokeArgs["redirectType"] = arguments.redirectType;
+		invokeArgs["emailSubscriber"] = arguments.emailSubscriber;
+		// Only someone who may release posts can release one that isn't released yet.
+		invokeArgs["releaseCapabilities"] = arguments.actor.capabilities;
+		savedPostId = savePost(argumentCollection = invokeArgs);
+		response[ "success" ] = true;
+		response[ "postId" ] = savedPostId;
+		// Saved, so the actor's autosave of it is no longer needed (2026-11-18, PostAutosave.cfc).
+		try {
+			variables.blog.getPostAutosave().discard(val(savedPostId), val(arguments.actor.userId));
+		} catch (any cfcatch) {}
+		// Revision history (2026-11-18, PostRevisions.cfc): the post as it is after this save.
+		variables.blog.getPostRevisions().record(val(savedPostId), val(arguments.actor.userId), len(arguments.restoredFrom) ? "Restored" : "");
+		// Whether it's on the homepage now (2026-10-21): the editor says so when a post or page is first released.
+		try {
+			response[ "frontPage" ] = variables.blog.pageCollections.getFrontPageStatus(val(savedPostId));
+		} catch (any cfcatch) { response[ "frontPage" ] = {}; }
+		return response;
+	}
+
+	public struct function savePostAliasAs(required struct actor, required string postId, required string postAlias) output="false" hint="Changes a post's address (alias). { success, errorMessage, postAlias, postId }." {
+		var response = { "success": false, "errorMessage": "" };
+		var errorMessage = "";
+		var aliasPost = "";
+		requireCapability(arguments.actor, "EditPost,ReleasePost");
+		if (not len(arguments.postAlias)) { errorMessage &= "<li>Alias is required</li>"; }
+		if (len(getPostAlias(arguments.postAlias))) { errorMessage &= "<li>Alias already exists</li>"; }
+		// A page at a page collection's address would hide the collection (2026-12-08). Blog posts have their own dated addresses.
+		aliasPost = entityLoadByPK("Post", val(arguments.postId));
+		if (not isNull(aliasPost) and isBoolean(aliasPost.getIsPage() ?: "") and aliasPost.getIsPage() and variables.blog.isAliasUsedByPageCollection(arguments.postAlias)) {
+			errorMessage &= "<li>A page collection already uses this address</li>";
+		}
+		if (len(errorMessage)) {
+			response[ "errorMessage" ] = "<ul>" & errorMessage & "</ul>";
+			return response;
+		}
+		savePostAlias(postId = arguments.postId, postAlias = arguments.postAlias);
+		response[ "success" ] = true;
+		response[ "postAlias" ] = arguments.postAlias;
+		response[ "postId" ] = isNumeric(arguments.postId) ? val(arguments.postId) : arguments.postId;
+		return response;
+	}
+
+	public struct function deletePostAs(required struct actor, required string postId) output="false" hint="Deletes a post (a copy is kept 30 days in Deleted posts and pages). { success, errorMessage, sucess }." {
+		var response = { "success": false, "errorMessage": "" };
+		requireCapability(arguments.actor, "EditPost,ReleasePost");
+		deletePost(postId = arguments.postId, deletedBy = val(arguments.actor.userId));
+		response[ "success" ] = true;
+		// The browser's own (misspelled) flag, kept as it was.
+		response[ "sucess" ] = 1;
+		return response;
+	}
+
+	public struct function scheduleReleaseAs(required struct actor, required string postId, required string releaseDate, required string releaseTime) output="false" hint="Sets a post to release itself at a date and time (hh:mm). { success, errorMessage }." {
+		var response = { "success": false, "errorMessage": "" };
+		var releaseDateTime = "";
+		var scheduleResult = {};
+		requireCapability(arguments.actor, "AddPost,EditPost,ReleasePost");
+		try {
+			releaseDateTime = createDateTime(
+				year(arguments.releaseDate), month(arguments.releaseDate), day(arguments.releaseDate),
+				listFirst(arguments.releaseTime, ":"), listGetAt(arguments.releaseTime, 2, ":"), 0);
+			scheduleResult = scheduleRelease(postId = arguments.postId, releaseDateTime = releaseDateTime);
+			response[ "success" ] = scheduleResult.success;
+			response[ "errorMessage" ] = scheduleResult.errorMessage;
+		} catch (any cfcatch) {
+			response[ "errorMessage" ] = "<ul><li>" & cfcatch.message & "</li></ul>";
+		}
+		return response;
+	}
+
+	public struct function cancelScheduledReleaseAs(required struct actor, required string postId) output="false" hint="Cancels a post's scheduled release. { success, errorMessage }." {
+		var response = { "success": false, "errorMessage": "" };
+		requireCapability(arguments.actor, "AddPost,EditPost,ReleasePost");
+		response[ "success" ] = cancelScheduledRelease(arguments.postId);
+		return response;
+	}
+
 }

@@ -924,4 +924,30 @@ component displayName="Categories" extends="GalaxieService" output="true" hint="
 		}
 		return Data;
 	}
+
+	public struct function saveCategoryAs(required struct actor, string parentCategoryId="0", required string category, string categoryAlias="") output="false" hint="Adds a category (2026-12-09: for any caller, with the acting user; see GalaxieService.cfc). { success, errorMessage, categoryId, parentCategoryRef, category }." {
+		var response = { "success": false, "errorMessage": "" };
+		var errorMessage = "";
+		var categoryId = 0;
+		requireCapability(arguments.actor, "EditPost,EditPage,ReleasePost");
+		if (not len(arguments.category)) { errorMessage &= "<li>Category is required</li>"; }
+		// Checked under its parent category.
+		if (arrayLen(getCategory(parentCategoryId = arguments.parentCategoryId, category = arguments.category))) {
+			errorMessage &= "<li>Category already exists</li>";
+		}
+		if (len(arguments.categoryAlias) and arrayLen(getCategory(parentCategoryId = arguments.parentCategoryId, categoryAlias = arguments.categoryAlias))) {
+			errorMessage &= "<li>Category Allias already exists</li>";
+		}
+		if (len(errorMessage)) {
+			response[ "errorMessage" ] = "<ul>" & errorMessage & "</ul>";
+			return response;
+		}
+		categoryId = saveCategory(parentCategoryId = arguments.parentCategoryId, category = arguments.category, categoryAlias = arguments.categoryAlias);
+		response[ "success" ] = true;
+		response[ "categoryId" ] = categoryId;
+		response[ "parentCategoryRef" ] = arguments.parentCategoryId;
+		response[ "category" ] = arguments.category;
+		return response;
+	}
+
 }

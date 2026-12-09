@@ -638,4 +638,24 @@ component displayName="Tags" extends="GalaxieService" output="true" hint="Tags a
 		void = structDelete( variables, "TagDbObj" );
 		// Tags don't have a pod, there is nothing to flush in the cache
 	}
+
+	public struct function saveTagAs(required struct actor, required string tag, string tagAlias="") output="false" hint="Adds a tag (2026-12-09: for any caller, with the acting user; see GalaxieService.cfc). { success, tagId, tag } and errorMessage when it wasn't added." {
+		var response = { "success": false, "tagId": "", "tag": "" };
+		var errorMessage = "";
+		var tagId = 0;
+		requireCapability(arguments.actor, "EditPost,EditPage,ReleasePost");
+		if (not len(arguments.tag)) { errorMessage &= "<li>Tag is required</li>"; }
+		if (arrayLen(getTag(tag = arguments.tag))) { errorMessage &= "<li>Tag already exists</li>"; }
+		if (len(arguments.tagAlias) and arrayLen(getTag(tagAlias = arguments.tagAlias))) { errorMessage &= "<li>Tag Alias already exists</li>"; }
+		if (len(errorMessage)) {
+			response[ "errorMessage" ] = "<ul>" & errorMessage & "</ul>";
+			return response;
+		}
+		tagId = saveTag(tag = arguments.tag, tagAlias = arguments.tagAlias);
+		response[ "success" ] = true;
+		response[ "tagId" ] = tagId;
+		response[ "tag" ] = arguments.tag;
+		return response;
+	}
+
 }

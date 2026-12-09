@@ -645,80 +645,17 @@ component displayName="Posts" extends="ApiBase" output="false" hint="Posts and p
 		// Secure this function. This will abort the page and set a 403 status code if the user is not logged in. Note: the user can edit their own profile when a new user is required to change their password
 		secureFunction('EditPost,ReleasePost');
 
-		// Only admins can update this.
-		if (application.Udf.isLoggedIn()) {
-
-			// Validate the data
-			if (not len(postType)) {
-				error = true;
-				errorMessage = errorMessage & "<li>Post type is required</li>";
-			}
-			if (not len(datePosted)) {
-				error = true;
-				errorMessage = errorMessage & "<li>Date posted is required</li>";
-			}
-			if (not len(timePosted)) {
-				error = true;
-				errorMessage = errorMessage & "<li>Time posted is required</li>";
-			}
-			if (not len(author)) {
-				error = true;
-				errorMessage = errorMessage & "<li>Author is required</li>";
-			}
-			if (not len(title)) {
-				error = true;
-				errorMessage = errorMessage & "<li>Title is required</li>";
-			}
-			if (not len(description)) {
-				error = true;
-				errorMessage = errorMessage & "<li>Description is required</li>";
-			}
-			// See if the title exists
-			postTitle = application.blog.posts.getPostTitle(arguments.title);
-				
-			if (len(postTitle)) {
-				error = true;
-				errorMessage = errorMessage & "<li>Title already exists</li>";
-			}
-			
-			if (not error) {
-					
-				// Save the data
-				postId = application.blog.posts.insertNewPost(
-					postType = arguments.postType,
-					datePosted = arguments.datePosted,
-					timePosted = arguments.timePosted,
-					author = arguments.author,
-					title = arguments.title,
-					description = arguments.description
-				);
-				// Not for everyone: kept with the new post.
-				if (len(trim(arguments.readAccess))) {
-					application.blog.posts.savePostReadAccess(val(postId), structKeyExists(application, 'members') ? application.members.normalizeReadAccess(arguments.readAccess) : 'members');
-				}
-				
-				// Set the success response
-				response[ "success" ] = true;
-				// And send the new or updated postId
-				response[ "postId" ] = postId;
-			} else {
-				response[ "errorMessage" ] = "<ul>" & errorMessage & "</ul>";
-			} // &lt;cfif not error>
-		} else { /* &lt;cfif application.Udf.isLoggedIn()> */	
-			error = true;
-			errorMessage = errorMessage & "<li>Not logged on</li>";	
-		} // &lt;cfif application.Udf.isLoggedIn()>
-				
-		// Lucee serializes JSON twice when using it with AJAX. To prevent this, we need to send a serializeData false argument. Only use this when using AJAX with Lucee.
+		// The work is in application.blog.posts.insertNewPostAs (2026-12-09), the same for the browser and the API; here it is the signed-in user's.
+		local.actionArgs = duplicate(arguments);
+		structDelete(local.actionArgs, "csrfToken");
+		local.actionArgs["actor"] = sessionActor();
+		response = application.blog.posts.insertNewPostAs(argumentCollection = local.actionArgs);
+		// Lucee serializes JSON twice when using it with AJAX, so its answer is sent as it is.
 		if (application.serverProduct eq 'Lucee') {
-			thisResponse = response;
+			return response;
 		} else {
-			thisResponse = serializeJSON( response );
+			return serializeJSON(response);
 		}
-    
-    	// Send the response back to the client.
-    	return thisResponse;
-			
 	}
 	
 	remote function savePost(
@@ -788,132 +725,17 @@ component displayName="Posts" extends="ApiBase" output="false" hint="Posts and p
 		// Secure this function. This will abort the page and set a 403 status code if the user is not logged in. Note: the user can edit their own profile when a new user is required to change their password
 		secureFunction('EditPost,ReleasePost');
 
-		// Only admins can update this.
-		if (application.Udf.isLoggedIn()) {
-
-			// Validate the data
-			if (not len(datePosted)) {
-				error = true;
-				errorMessage = errorMessage & "<li>Date posted is required</li>";
-			}
-			if (not len(timePosted)) {
-				error = true;
-				errorMessage = errorMessage & "<li>Time posted is required</li>";
-			}
-			if (not len(author)) {
-				error = true;
-				errorMessage = errorMessage & "<li>Author is required</li>";
-			}
-			if (not len(title)) {
-				error = true;
-				errorMessage = errorMessage & "<li>Title is required</li>";
-			}
-			if (not len(description)) {
-				error = true;
-				errorMessage = errorMessage & "<li>Description is required</li>";
-			}
-			// Get the post header to determine if we should display an error if there is not a post. A post may not be available when there is a cfinclude in the post header ( getPostByPostId(postId, showPendingPosts, showRemovedPosts) ) .
-			getPost = application.blog.posts.getPostByPostId(arguments.postId,true,true);
-			postHeader = getPost[1]["PostHeader"];
-			// Raise an error if the post content is not sent and there is no cfinclude in the post header column
-			if (not len(arguments.post) and not len(postHeader)) {
-				error = true;
-				errorMessage = errorMessage & "<li>Post is required</li>";
-			}
-					
-			// *************************** Format the post content. ***************************
-			// Remove special tags that we changed to bypass Global Script Protection- this removes any <attachScript tags and replaces them with <script as well as handling css and meta tags the same way.
-			arguments.post = StringUtilsObj.sanitizeStrForDb(arguments.post);
-					
-			// Render the more tag if it has &lt; and &gt; or comments surrounding it.
-			arguments.post = RendererObj.renderMoreTagFromTinyMce(arguments.post);
-					
-			// When we are viewing a gallery in the tinymce editor, we are looking at a prepared gallery that has iFrames in order for tinymce to show the galleries correctly. However, we want to strip the iframes out and generate new gallery code from the database. The following function will take care of this and return the proper HTML code prior to inserting the post into the database. Note: the post may not be sent in when using a cfinclude or other directive.
-			// A post can be empty when its header shows a scene (the scene is the whole post, 2026-11-08).
-			postContent = "";
-			if (len(arguments.post)) {
-				postContent = createObject("component", application.jsoupComponentPath).removeGalleryIframes(
-					post = arguments.post
-				);
-			}
-			// &lt;cfoutput>removeGalleryIframes: #postContent#&lt;/cfoutput>
-			
-			if (not error) {
-					
-				// Save the data
-				// Revision history (2026-11-18): a post with no revisions yet is kept as it was before this save, as Original.
-				application.blog.getPostRevisions().keepOriginal(val(arguments.postId));
-				local.invokeArgs = {};
-				if (len(arguments.postId)) {
-					local.invokeArgs["postId"] = arguments.postId;
-				}
-				local.invokeArgs["postType"] = arguments.postType;
-				local.invokeArgs["datePosted"] = arguments.datePosted;
-				local.invokeArgs["timePosted"] = arguments.timePosted;
-				local.invokeArgs["blogSortDate"] = arguments.blogSortDate;
-				local.invokeArgs["blogSortDateChanged"] = arguments.blogSortDateChanged;
-				local.invokeArgs["author"] = arguments.author;
-				local.invokeArgs["title"] = arguments.title;
-				local.invokeArgs["changeTitleAndLink"] = arguments.changeTitleAndLink;
-				// The post alias is dependent upon the title.
-				local.invokeArgs["postAlias"] = postAlias;
-				local.invokeArgs["description"] = arguments.description;
-				local.invokeArgs["themeId"] = arguments.themeId;
-				local.invokeArgs["jsonLd"] = arguments.jsonLd;
-				local.invokeArgs["post"] = postContent;
-				local.invokeArgs["imageMediaId"] = arguments.imageMediaId;
-				local.invokeArgs["videoMediaId"] = arguments.videoMediaId;
-				local.invokeArgs["mapId"] = arguments.mapId;
-				local.invokeArgs["postCategories"] = arguments.postCategories;
-				local.invokeArgs["postTags"] = arguments.postTags;
-				local.invokeArgs["pageCollectionIdList"] = arguments.pageCollectionIdList;
-				local.invokeArgs["relatedPosts"] = arguments.relatedPosts;
-				local.invokeArgs["released"] = arguments.released;
-				local.invokeArgs["allowComment"] = arguments.allowComment;
-				local.invokeArgs["promote"] = arguments.promote;
-				local.invokeArgs["displayOnRss"] = arguments.displayOnRss;
-				local.invokeArgs["readAccess"] = arguments.readAccess eq '(unchanged)' ? '(unchanged)' : (structKeyExists(application, 'members') ? application.members.normalizeReadAccess(arguments.readAccess) : (len(trim(arguments.readAccess)) ? 'members' : ''));
-				local.invokeArgs["remove"] = arguments.remove;
-				local.invokeArgs["redirectUrl"] = arguments.redirectUrl;
-				local.invokeArgs["redirectType"] = arguments.redirectType;
-				local.invokeArgs["emailSubscriber"] = arguments.emailSubscriber;
-				postId = application.blog.posts.savePost(argumentCollection = local.invokeArgs);
-
-				// Set the success response
-				response[ "success" ] = true;
-				// And send the new or updated postId
-				response[ "postId" ] = postId;
-				// Saved, so this person's autosave of it is no longer needed (2026-11-18, PostAutosave.cfc).
-				try {
-					application.blog.getPostAutosave().discard(val(postId), val(application.blog.users.getUserIdByUserName(session.userName)));
-				} catch (any cfcatch) {}
-				// Revision history (2026-11-18, PostRevisions.cfc): the post as it is after this save.
-				application.blog.getPostRevisions().record(val(postId), val(application.blog.users.getUserIdByUserName(session.userName)), len(arguments.restoredFrom) ? "Restored" : "");
-				// Whether it's on the homepage now (2026-10-21): the editor says so when a post or page is first released.
-				try {
-					response[ "frontPage" ] = application.blog.pageCollections.getFrontPageStatus(val(postId));
-				} catch (any cfcatch) { response[ "frontPage" ] = {}; }
-			} // &lt;cfif not error>
-		} else { /* &lt;cfif application.Udf.isLoggedIn()> */	
-			error = true;
-			errorMessage = errorMessage & "<li>Not logged on</li>";	
-		} // &lt;cfif application.Udf.isLoggedIn()>
-		
-		// Prepare the default response objects
-		if (error) {
-			response[ "errorMessage" ] = "<ul>" & errorMessage & "</ul>";
-		}
-				
-		// Lucee serializes JSON twice when using it with AJAX. To prevent this, we need to send a serializeData false argument. Only use this when using AJAX with Lucee.
+		// The work is in application.blog.posts.savePostAs (2026-12-09), the same for the browser and the API; here it is the signed-in user's.
+		local.actionArgs = duplicate(arguments);
+		structDelete(local.actionArgs, "csrfToken");
+		local.actionArgs["actor"] = sessionActor();
+		response = application.blog.posts.savePostAs(argumentCollection = local.actionArgs);
+		// Lucee serializes JSON twice when using it with AJAX, so its answer is sent as it is.
 		if (application.serverProduct eq 'Lucee') {
-			thisResponse = response;
+			return response;
 		} else {
-			thisResponse = serializeJSON( response );
+			return serializeJSON(response);
 		}
-    
-    	// Send the response back to the client.
-    	return thisResponse;
-	
 	}
 				
 	remote function savePostHeader(
@@ -1175,61 +997,17 @@ component displayName="Posts" extends="ApiBase" output="false" hint="Posts and p
 		// Secure this function. This will abort the page and set a 403 status code if the user is not logged in. Note: the user can edit their own profile when a new user is required to change their password
 		secureFunction('EditPost,ReleasePost');
 
-		// Only admins can update this.
-		if (application.Udf.isLoggedIn()) {
-
-			// Validate the data
-			if (not len(arguments.postAlias)) {
-				error = true;
-				errorMessage = errorMessage & "<li>Alias is required</li>";
-			}
-					
-			currentPostAlias = application.blog.posts.getPostAlias(arguments.postAlias);
-				
-			if (len(currentPostAlias)) {
-				error = true;
-				errorMessage = errorMessage & "<li>Alias already exists</li>";
-			}
-			// A page at a page collection's address would hide the collection (2026-12-08). Blog posts have their own dated addresses.
-			local.aliasPostDbObj = entityLoadByPK("Post", val(arguments.postId));
-			if (not isNull(local.aliasPostDbObj) and isBoolean(local.aliasPostDbObj.getIsPage() ?: "") and local.aliasPostDbObj.getIsPage() and application.blog.isAliasUsedByPageCollection(arguments.postAlias)) {
-				error = true;
-				errorMessage = errorMessage & "<li>A page collection already uses this address</li>";
-			}
-			
-			if (not error) {
-					
-				// Save the data
-				postId = application.blog.posts.savePostAlias(
-					postId = arguments.postId,
-					postAlias = arguments.postAlias
-				);
-				
-				// Set the success response
-				response[ "success" ] = true;
-				// Send the post alias that was sent for debugging purposes
-				response[ "postAlias" ] = arguments.postAlias;
-				// And send the new or updated postId
-				response[ "postId" ] = arguments.postId;
-			} // &lt;cfif not error>
-		} else { /* &lt;cfif application.Udf.isLoggedIn()> */	
-			error = true;
-			errorMessage = errorMessage & "<li>Not logged on</li>";	
-		} // &lt;cfif application.Udf.isLoggedIn()>
-		
-		// Prepare the default response objects
-		if (error) {
-			response[ "errorMessage" ] = "<ul>" & errorMessage & "</ul>";
-		}
-		// Lucee serializes JSON twice when using it with AJAX. To prevent this, we need to send a serializeData false argument. Only use this when using AJAX with Lucee.
+		// The work is in application.blog.posts.savePostAliasAs (2026-12-09), the same for the browser and the API; here it is the signed-in user's.
+		local.actionArgs = duplicate(arguments);
+		structDelete(local.actionArgs, "csrfToken");
+		local.actionArgs["actor"] = sessionActor();
+		response = application.blog.posts.savePostAliasAs(argumentCollection = local.actionArgs);
+		// Lucee serializes JSON twice when using it with AJAX, so its answer is sent as it is.
 		if (application.serverProduct eq 'Lucee') {
-			thisResponse = response;
+			return response;
 		} else {
-			thisResponse = serializeJSON( response );
+			return serializeJSON(response);
 		}
-    
-    	// Send the response back to the client.
-    	return thisResponse;
 	}
 				
 	remote function deletePost(
@@ -1265,37 +1043,17 @@ component displayName="Posts" extends="ApiBase" output="false" hint="Posts and p
 		// Secure this function. This will abort the page and set a 403 status code if the user is not logged in. Note: the user can edit their own profile when a new user is required to change their password
 		secureFunction('EditPost,ReleasePost');
 
-		// Only admins can update this.
-		if (application.Udf.isLoggedIn()) {
-					
-			// Delete it
-			postId = application.blog.posts.deletePost(
-				postId = arguments.postId
-			);
-
-			// Set the success response
-			response[ "success" ] = true;
-			// And send a boolean value
-			response[ "sucess" ] = 1;
-						
-		} else { /* &lt;cfif application.Udf.isLoggedIn()> */	
-			error = true;
-			errorMessage = errorMessage & "<li>Not logged on</li>";	
-		} // &lt;cfif application.Udf.isLoggedIn()>
-		
-		// Prepare the default response objects
-		if (error) {
-			response[ "errorMessage" ] = "<ul>" & errorMessage & "</ul>";
-		}
-		// Lucee serializes JSON twice when using it with AJAX. To prevent this, we need to send a serializeData false argument. Only use this when using AJAX with Lucee.
+		// The work is in application.blog.posts.deletePostAs (2026-12-09), the same for the browser and the API; here it is the signed-in user's.
+		local.actionArgs = duplicate(arguments);
+		structDelete(local.actionArgs, "csrfToken");
+		local.actionArgs["actor"] = sessionActor();
+		response = application.blog.posts.deletePostAs(argumentCollection = local.actionArgs);
+		// Lucee serializes JSON twice when using it with AJAX, so its answer is sent as it is.
 		if (application.serverProduct eq 'Lucee') {
-			thisResponse = response;
+			return response;
 		} else {
-			thisResponse = serializeJSON( response );
+			return serializeJSON(response);
 		}
-    
-    	// Send the response back to the client.
-    	return thisResponse;
 	}
 				
 	// ****************************************************************************************************
@@ -1597,68 +1355,17 @@ component displayName="Posts" extends="ApiBase" output="false" hint="Posts and p
 		// Secure this function. This will abort the page and set a 403 status code if the user is not logged in. Note: the user can edit their own profile when a new user is required to change their password
 		secureFunction('EditPost,EditPage,ReleasePost');
 
-		// Only admins can update this.
-		if (application.Udf.isLoggedIn()) {
-
-			// Validate the data
-			if (not len(category)) {
-				error = true;
-				errorMessage = errorMessage & "<li>Category is required</li>";
-			}
-			// See if the category exists. There is an sipmlified categoryExists function in blog.cfc, however, we want to use this one as we are querying by the parent category. This will return a HQL array
-			categoryExists = application.blog.categories.getCategory(
-				parentCategoryId = arguments.parentCategoryId,
-				category = arguments.category
-			);
-			// Raise an error if the category exists
-			if (arrayLen(categoryExists)) {
-				error = true;
-				errorMessage = errorMessage & "<li>Category already exists</li>";
-			}
-			// And finally check the category alias
-			if (len(arguments.categoryAlias)) {
-				categoryAliasExists = application.blog.categories.getCategory(
-					parentCategoryId = arguments.parentCategoryId,
-					categoryAlias = arguments.categoryAlias
-				);
-				// Raise an error if the category exists
-				if (arrayLen(categoryAliasExists)) {
-					error = true;
-					errorMessage = errorMessage & "<li>Category Allias already exists</li>";
-				}
-			}
-			
-			if (not error) {
-				// Insert or update the comment and return the categoryId.
-				categoryId = application.blog.categories.saveCategory(
-					parentCategoryId = arguments.parentCategoryId,
-					category = arguments.category,
-					categoryAlias = arguments.categoryAlias
-				);
-				// Set the success response
-				response[ "success" ] = true;
-				// And send the new or updated categoryId
-				response[ "categoryId" ] = categoryId;
-				response[ "parentCategoryRef" ] = arguments.parentCategoryId;
-				response[ "category" ] = arguments.category;
-			} // &lt;cfif not error>
-		} else { /* &lt;cfif application.Udf.isLoggedIn()> */	
-			error = true;
-			errorMessage = errorMessage & "<li>Not logged on</li>";	
-		} // &lt;cfif application.Udf.isLoggedIn()>
-		
-		// Prepare the default response objects
-		if (error) {
-			response[ "errorMessage" ] = "<ul>" & errorMessage & "</ul>";
-		}
-		// Lucee serializes JSON twice when using it with AJAX. To prevent this, we need to send a serializeData false argument. Only use this when using AJAX with Lucee.
+		// The work is in application.blog.categories.saveCategoryAs (2026-12-09), the same for the browser and the API; here it is the signed-in user's.
+		local.actionArgs = duplicate(arguments);
+		structDelete(local.actionArgs, "csrfToken");
+		local.actionArgs["actor"] = sessionActor();
+		response = application.blog.categories.saveCategoryAs(argumentCollection = local.actionArgs);
+		// Lucee serializes JSON twice when using it with AJAX, so its answer is sent as it is.
 		if (application.serverProduct eq 'Lucee') {
-			thisResponse = response;
+			return response;
 		} else {
-			thisResponse = serializeJSON( response );
+			return serializeJSON(response);
 		}
-			
-		return thisResponse;
 	}
 				
 	// ****************************************************************************************************
@@ -1950,64 +1657,17 @@ component displayName="Posts" extends="ApiBase" output="false" hint="Posts and p
 		// Secure this function. This will abort the page and set a 403 status code if the user is not logged in. Note: the user can edit their own profile when a new user is required to change their password
 		secureFunction('EditPost,EditPage,ReleasePost');
 
-		// Only admins can update this.
-		if (application.Udf.isLoggedIn()) {
-
-			// Validate the data
-			if (not len(tag)) {
-				error = true;
-				errorMessage = errorMessage & "<li>Tag is required</li>";
-			}
-			// See if the tag exists. This will return a HQL array
-			tagExists = application.blog.tags.getTag(
-				tag = arguments.tag
-			);
-			// Raise an error if the tag exists
-			if (arrayLen(tagExists)) {
-				error = true;
-				errorMessage = errorMessage & "<li>Tag already exists</li>";
-			}
-			// And finally check the tag alias
-			if (len(arguments.tagAlias)) {
-				tagAliasExists = application.blog.tags.getTag(
-					tagAlias = arguments.tagAlias
-				);
-				// Raise an error if the tag exists
-				if (arrayLen(tagAliasExists)) {
-					error = true;
-					errorMessage = errorMessage & "<li>Tag Alias already exists</li>";
-				}
-			}
-			
-			if (not error) {
-				// Insert or update the comment and return the tagId.
-				tagId = application.blog.tags.saveTag(
-					tag = arguments.tag,
-					tagAlias = arguments.tagAlias
-				);
-				// Set the success response
-				response[ "success" ] = true;
-				// And send the new or updated tagId and tag
-				response[ "tagId" ] = tagId;
-				response[ "tag" ] = arguments.tag;
-			} // &lt;cfif not error>
-		} else { /* &lt;cfif application.Udf.isLoggedIn()> */	
-			error = true;
-			errorMessage = errorMessage & "<li>Not logged on</li>";	
-		} // &lt;cfif application.Udf.isLoggedIn()>
-		
-		// Prepare the default response objects
-		if (error) {
-			response[ "errorMessage" ] = "<ul>" & errorMessage & "</ul>";
-		}
-		// Lucee serializes JSON twice when using it with AJAX. To prevent this, we need to send a serializeData false argument. Only use this when using AJAX with Lucee.
+		// The work is in application.blog.tags.saveTagAs (2026-12-09), the same for the browser and the API; here it is the signed-in user's.
+		local.actionArgs = duplicate(arguments);
+		structDelete(local.actionArgs, "csrfToken");
+		local.actionArgs["actor"] = sessionActor();
+		response = application.blog.tags.saveTagAs(argumentCollection = local.actionArgs);
+		// Lucee serializes JSON twice when using it with AJAX, so its answer is sent as it is.
 		if (application.serverProduct eq 'Lucee') {
-			thisResponse = response;
+			return response;
 		} else {
-			thisResponse = serializeJSON( response );
+			return serializeJSON(response);
 		}
-			
-		return thisResponse;
 	}
 
 	remote function savePageCollection(
@@ -2241,10 +1901,12 @@ component displayName="Posts" extends="ApiBase" output="false" hint="Posts and p
 
 		secureFunction('AddPost,EditPost');
 
-		if (application.Udf.isLoggedIn()) {
-			response[ "success" ] = application.blog.pageCollections.setPageCollectionsForPost(val(arguments.postId), arguments.pageCollectionIdList);
-		}
-
+		// The work is in application.blog.pageCollections.setPageCollectionsForPostAs (2026-12-09), the same for the browser and the API; here it is the signed-in user's.
+		local.actionArgs = duplicate(arguments);
+		structDelete(local.actionArgs, "csrfToken");
+		local.actionArgs["actor"] = sessionActor();
+		response = application.blog.pageCollections.setPageCollectionsForPostAs(argumentCollection = local.actionArgs);
+		// Lucee serializes JSON twice when using it with AJAX, so its answer is sent as it is.
 		if (application.serverProduct eq 'Lucee') {
 			return response;
 		} else {
@@ -2274,14 +1936,12 @@ component displayName="Posts" extends="ApiBase" output="false" hint="Posts and p
 
 		secureFunction('AddPost,EditPost');
 
-		if (application.Udf.isLoggedIn()) {
-			if (not len(arguments.postIdList)) {
-				response[ "errorMessage" ] = "Choose at least one page.";
-			} else {
-				response[ "success" ] = application.blog.pageCollections.addPagesToPageCollection(val(arguments.pageCollectionId), arguments.postIdList);
-			}
-		}
-
+		// The work is in application.blog.pageCollections.addPagesToPageCollectionAs (2026-12-09), the same for the browser and the API; here it is the signed-in user's.
+		local.actionArgs = duplicate(arguments);
+		structDelete(local.actionArgs, "csrfToken");
+		local.actionArgs["actor"] = sessionActor();
+		response = application.blog.pageCollections.addPagesToPageCollectionAs(argumentCollection = local.actionArgs);
+		// Lucee serializes JSON twice when using it with AJAX, so its answer is sent as it is.
 		if (application.serverProduct eq 'Lucee') {
 			return response;
 		} else {
@@ -2313,16 +1973,12 @@ component displayName="Posts" extends="ApiBase" output="false" hint="Posts and p
 
 		secureFunction('EditPost,ReleasePost');
 
-		if (application.Udf.isLoggedIn()) {
-			removeResult = application.blog.pageCollections.removePageFromPageCollection(val(arguments.pageCollectionId), val(arguments.postId));
-			response[ "success" ] = removeResult["removed"];
-			response[ "dissolved" ] = removeResult["dissolved"];
-			response[ "message" ] = removeResult["message"];
-			if (not removeResult["removed"]) {
-				response[ "errorMessage" ] = "This page collection no longer exists.";
-			}
-		}
-
+		// The work is in application.blog.pageCollections.removePageFromPageCollectionAs (2026-12-09), the same for the browser and the API; here it is the signed-in user's.
+		local.actionArgs = duplicate(arguments);
+		structDelete(local.actionArgs, "csrfToken");
+		local.actionArgs["actor"] = sessionActor();
+		response = application.blog.pageCollections.removePageFromPageCollectionAs(argumentCollection = local.actionArgs);
+		// Lucee serializes JSON twice when using it with AJAX, so its answer is sent as it is.
 		if (application.serverProduct eq 'Lucee') {
 			return response;
 		} else {
@@ -2352,10 +2008,12 @@ component displayName="Posts" extends="ApiBase" output="false" hint="Posts and p
 
 		secureFunction('EditPost,ReleasePost');
 
-		if (application.Udf.isLoggedIn()) {
-			response[ "success" ] = application.blog.pageCollections.savePageCollectionMemberOrder(val(arguments.pageCollectionId), arguments.postIdOrderedList);
-		}
-
+		// The work is in application.blog.pageCollections.savePageCollectionMemberOrderAs (2026-12-09), the same for the browser and the API; here it is the signed-in user's.
+		local.actionArgs = duplicate(arguments);
+		structDelete(local.actionArgs, "csrfToken");
+		local.actionArgs["actor"] = sessionActor();
+		response = application.blog.pageCollections.savePageCollectionMemberOrderAs(argumentCollection = local.actionArgs);
+		// Lucee serializes JSON twice when using it with AJAX, so its answer is sent as it is.
 		if (application.serverProduct eq 'Lucee') {
 			return response;
 		} else {
@@ -3334,27 +2992,17 @@ component displayName="Posts" extends="ApiBase" output="false" hint="Posts and p
 
 		secureFunction('AddPost,EditPost,ReleasePost');
 
-		if (application.Udf.isLoggedIn()) {
-			try {
-				releaseDateTime = createDateTime(
-					year(arguments.releaseDate), month(arguments.releaseDate), day(arguments.releaseDate),
-					listFirst(arguments.releaseTime, ":"), listGetAt(arguments.releaseTime, 2, ":"), 0);
-				scheduleResult = application.blog.posts.scheduleRelease(postId=arguments.postId, releaseDateTime=releaseDateTime);
-				response[ "success" ] = scheduleResult.success;
-				response[ "errorMessage" ] = scheduleResult.errorMessage;
-			} catch (any cfcatch) {
-				response[ "errorMessage" ] = "<ul><li>" & cfcatch.message & "</li></ul>";
-			}
-		} else {
-			response[ "errorMessage" ] = "<ul><li>Not logged on</li></ul>";
-		}
-
+		// The work is in application.blog.posts.scheduleReleaseAs (2026-12-09), the same for the browser and the API; here it is the signed-in user's.
+		local.actionArgs = duplicate(arguments);
+		structDelete(local.actionArgs, "csrfToken");
+		local.actionArgs["actor"] = sessionActor();
+		response = application.blog.posts.scheduleReleaseAs(argumentCollection = local.actionArgs);
+		// Lucee serializes JSON twice when using it with AJAX, so its answer is sent as it is.
 		if (application.serverProduct eq 'Lucee') {
-			thisResponse = response;
+			return response;
 		} else {
-			thisResponse = serializeJSON( response );
+			return serializeJSON(response);
 		}
-		return thisResponse;
 	}
 
 	remote function cancelScheduledRelease(
@@ -3377,18 +3025,17 @@ component displayName="Posts" extends="ApiBase" output="false" hint="Posts and p
 
 		secureFunction('AddPost,EditPost,ReleasePost');
 
-		if (application.Udf.isLoggedIn()) {
-			response[ "success" ] = application.blog.posts.cancelScheduledRelease(arguments.postId);
-		} else {
-			response[ "errorMessage" ] = "<ul><li>Not logged on</li></ul>";
-		}
-
+		// The work is in application.blog.posts.cancelScheduledReleaseAs (2026-12-09), the same for the browser and the API; here it is the signed-in user's.
+		local.actionArgs = duplicate(arguments);
+		structDelete(local.actionArgs, "csrfToken");
+		local.actionArgs["actor"] = sessionActor();
+		response = application.blog.posts.cancelScheduledReleaseAs(argumentCollection = local.actionArgs);
+		// Lucee serializes JSON twice when using it with AJAX, so its answer is sent as it is.
 		if (application.serverProduct eq 'Lucee') {
-			thisResponse = response;
+			return response;
 		} else {
-			thisResponse = serializeJSON( response );
+			return serializeJSON(response);
 		}
-		return thisResponse;
 	}
 						
 	// ********************************************************************************************************************

@@ -918,4 +918,49 @@ component displayName="PageCollections" extends="GalaxieService" output="true" h
 		}
 		return changes;
 	}
+
+	// ********************************************************************************************
+	//	The admin's page collection actions, for any caller (2026-12-09): they take the acting user (see GalaxieService.cfc) and answer
+	//	the same struct the browser got.
+	// ********************************************************************************************
+
+	public struct function setPageCollectionsForPostAs(required struct actor, required string postId, string pageCollectionIdList="") output="false" hint="Which page collections a page belongs to. { success, errorMessage }." {
+		var response = { "success": false, "errorMessage": "" };
+		requireCapability(arguments.actor, "AddPost,EditPost");
+		response[ "success" ] = setPageCollectionsForPost(val(arguments.postId), arguments.pageCollectionIdList);
+		return response;
+	}
+
+	public struct function addPagesToPageCollectionAs(required struct actor, required string pageCollectionId, string postIdList="") output="false" hint="Adds pages to a page collection (others' memberships stay). { success, errorMessage }." {
+		var response = { "success": false, "errorMessage": "" };
+		requireCapability(arguments.actor, "AddPost,EditPost");
+		if (not len(arguments.postIdList)) {
+			response[ "errorMessage" ] = "Choose at least one page.";
+		} else {
+			response[ "success" ] = addPagesToPageCollection(val(arguments.pageCollectionId), arguments.postIdList);
+		}
+		return response;
+	}
+
+	public struct function removePageFromPageCollectionAs(required struct actor, required string pageCollectionId, required string postId) output="false" hint="Takes a page out of a page collection. { success, dissolved, message, errorMessage }: dissolved when that left the collection under its minimum and it was deleted." {
+		var response = { "success": false, "dissolved": false, "message": "", "errorMessage": "" };
+		var removeResult = {};
+		requireCapability(arguments.actor, "EditPost,ReleasePost");
+		removeResult = removePageFromPageCollection(val(arguments.pageCollectionId), val(arguments.postId));
+		response[ "success" ] = removeResult["removed"];
+		response[ "dissolved" ] = removeResult["dissolved"];
+		response[ "message" ] = removeResult["message"];
+		if (not removeResult["removed"]) {
+			response[ "errorMessage" ] = "This page collection no longer exists.";
+		}
+		return response;
+	}
+
+	public struct function savePageCollectionMemberOrderAs(required struct actor, required string pageCollectionId, required string postIdOrderedList) output="false" hint="Saves the order of a page collection's pages. { success, errorMessage }." {
+		var response = { "success": false, "errorMessage": "" };
+		requireCapability(arguments.actor, "EditPost,ReleasePost");
+		response[ "success" ] = savePageCollectionMemberOrder(val(arguments.pageCollectionId), arguments.postIdOrderedList);
+		return response;
+	}
+
 }
