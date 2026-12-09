@@ -563,7 +563,11 @@ was opened at a window from a link (?open=, 2026-10-22): the prompt would cover 
 					<cfscript>
 						homeGroups = [
 						{ key: "posts", name: "Posts, Pages and Comments", image: "/assets/images/icons/posts.png", what: "Write and organize", icons: "addPost,Posts,CreatePage,Pages,Comments,Scenes,CreatePageCollection,ConfigurePageCollections,Categories,Tags" },
-						{ key: "look", name: "Look and Layout", image: "/assets/images/icons/themes.png", what: "Themes, fonts, home page and menu", icons: "Themes,Fonts,ConfigureHomepage,ConfigureMenu" },
+						/* Look and Layout split in two (owner, 2026-12-09: the home page and menu were hard to find): Look is how the site looks,
+						Home Page and Menu is what is on it. Page Collections show in Posts too. The tile's picture is configureMenu.gif until
+						the owner makes homePageMenu.gif. */
+						{ key: "look", name: "Look", image: "/assets/images/icons/themes.png", what: "Themes and fonts", icons: "Themes,Fonts" },
+						{ key: "layout", name: "Home Page and Menu", image: "/assets/images/icons/configureMenu.gif", what: "The home page, the menu and page collections", icons: "ConfigureHomepage,ConfigureMenu,ConfigurePageCollections" },
 						{ key: "forms", name: "Forms, Bookings and Shop", image: "/assets/images/icons/forms.gif", what: "Forms, bookings, events and the shop", icons: "Forms,Bookings,Events,Shop,Orders" },
 						{ key: "people", name: "People", image: "/assets/images/icons/users.png", what: "Users, members, groups and subscribers", icons: "userProfile,Users,SignInOptions,Members,MemberGroups,Subscriber,BannedUsers,BanVisitors" },
 						{ key: "settings", name: "Settings", image: "/assets/images/icons/settings.gif", what: "Set-up, settings and updates", icons: "SiteSetup,BlogSettings,BlogOptions,Integrations,Plugins,BlogUpdate" },
@@ -648,6 +652,13 @@ was opened at a window from a link (?open=, 2026-10-22): the prompt would cover 
 				<cfoutput>
 				<div id="adminHome">
 					<!--- The sections take turns, k-content first, then k-alt, with a line between them, like the admin windows (owner, 2026-10-21). --->
+					<!--- Find a screen (owner, 2026-12-09): type a word, such as menu, backup or theme, and pick the screen. It searches
+					the icons on this page (their names, their group and a few other words for each, below), so it only finds what this user
+					may open. Nothing is sent to the server. --->
+					<div class="adminHomeSearch">
+						<input type="search" id="adminHomeSearch" class="k-textbox" autocomplete="off" spellcheck="false" placeholder="Find a screen: menu, backup, theme..." aria-label="Find an administration screen" aria-controls="adminHomeSearchResults">
+						<div id="adminHomeSearchResults" class="adminHomeSearchResults k-content" role="list" style="display: none;"></div>
+					</div>
 					<cfset homeBlock = "k-content">
 					<div class="adminHomeSection adminHomeQuick #homeBlock#" id="adminUpNext" data-signature="#encodeForHtmlAttribute(upNextSignature ?: "")#">
 						<h5 class="adminHomeHeading">Up next</h5>
@@ -758,7 +769,7 @@ was opened at a window from a link (?open=, 2026-10-22): the prompt would cover 
 						<cfset i = listFindNoCase(iconList, key)>
 						<cfif i>
 						<cfset iconHint = structKeyExists(homeIconHints, key) ? homeIconHints[key] : "">
-						<a class="adminHomeTile adminHomeIcon k-content" id="#listGetAt(iconList, i)#" href="#listGetAt(linkList, i)#"<cfif len(iconHint)> title="#iconHint#"</cfif>>
+						<a class="adminHomeTile adminHomeIcon k-content" id="adminIcon-#group.key#-#listGetAt(iconList, i)#" data-key="#listGetAt(iconList, i)#" data-group-name="#encodeForHtmlAttribute(group.name)#" href="#listGetAt(linkList, i)#"<cfif len(iconHint)> title="#iconHint#"</cfif>>
 							<img src="#application.baseUrl##listGetAt(imageList, i)#" alt="">
 							<span class="adminHomeName">#listGetAt(titleList, i)#</span>
 							<cfif key eq "Comments" and homeStatus.comments><span class="adminHomeBadge">#homeStatus.comments#</span></cfif>
@@ -769,6 +780,89 @@ was opened at a window from a link (?open=, 2026-10-22): the prompt would cover 
 				</div>
 				</cfloop>
 				</cfoutput>
+				<script>
+					<!--- Find a screen (2026-12-09): see the box above Up next. --->
+					(function () {
+						var input = document.getElementById("adminHomeSearch"), box = document.getElementById("adminHomeSearchResults");
+						if (!input || !box) { return; }
+						<!--- Other words people use for a screen, by its icon key. --->
+						var more = {
+							addPost: "new write create article blog", Posts: "articles blog entries edit", CreatePage: "new page", Pages: "static pages",
+							Comments: "moderate spam replies discussion", Scenes: "animation hero", CreatePageCollection: "new collection series",
+							ConfigurePageCollections: "collections series group pages", Categories: "category topics", Tags: "tag keywords labels",
+							Themes: "theme colors colours design skin look style logo", Fonts: "font typeface typography text",
+							ConfigureHomepage: "home homepage front page featured landing start", ConfigureMenu: "menu navigation nav top bar links",
+							Forms: "form contact survey", Bookings: "booking appointments calendar schedule", Events: "event rsvp signups",
+							Shop: "store products sell", Orders: "order sales purchases", userProfile: "profile my account password",
+							Users: "user admins authors roles", SignInOptions: "sign in login logon google microsoft passkey two step 2fa",
+							Members: "member members-only accounts", MemberGroups: "groups member groups", Subscriber: "subscribers email newsletter mailing list",
+							BannedUsers: "ban block", BanVisitors: "ban block ip address", SiteSetup: "wizard set up setup start",
+							BlogSettings: "server settings database email smtp mail address url", BlogOptions: "options share sharing buttons comments captcha",
+							Integrations: "api tokens webhooks ai claude", Plugins: "plugin autopost social media bluesky mastodon",
+							BlogUpdate: "update upgrade version database", ImportData: "backup export import download restore wordpress",
+							RefreshSite: "refresh cache clear reinit reload", ReloadOrm: "orm reload database",
+							ErrorLog: "errors error log problems", EmailLog: "email log mail sent", NotificationLog: "notifications",
+							AdminLog: "admin log sign ins", MemberLog: "member log", VisitorLog: "visitors visits traffic",
+							TrafficSources: "referrers where from sources", reactionLog: "likes reactions", SearchQuery: "searches search terms"
+						};
+						var seen = {}, items = [];
+						Array.prototype.forEach.call(document.querySelectorAll(".adminGroupPage .adminHomeIcon"), function (a) {
+							var key = a.getAttribute("data-key") || "";
+							if (seen[key]) { return; }
+							seen[key] = true;
+							var name = (a.querySelector(".adminHomeName") || a).textContent.trim();
+							var group = a.getAttribute("data-group-name") || "";
+							items.push({ a: a, name: name, group: group, words: (name + " " + group + " " + (a.getAttribute("title") || "") + " " + (more[key] || "") + " " + key).toLowerCase() });
+						});
+						var shown = [], active = -1;
+						function close() { box.style.display = "none"; box.innerHTML = ""; shown = []; active = -1; }
+						function mark() { Array.prototype.forEach.call(box.querySelectorAll("a"), function (r, i) { r.classList.toggle("active", i === active); }); }
+						function find() {
+							var words = input.value.toLowerCase().replace(/[^a-z0-9 -]/g, " ").split(/\s+/).filter(Boolean);
+							if (!words.length) { close(); return; }
+							var hits = [];
+							items.forEach(function (item) {
+								var score = 0;
+								for (var i = 0; i < words.length; i++) {
+									if (item.words.indexOf(words[i]) === -1) { return; }
+									if (item.name.toLowerCase().indexOf(words[i]) === 0) { score += 3; } else if (item.name.toLowerCase().indexOf(words[i]) > 0) { score += 2; } else { score += 1; }
+								}
+								hits.push({ item: item, score: score });
+							});
+							hits.sort(function (x, y) { return y.score - x.score || x.item.name.localeCompare(y.item.name); });
+							box.innerHTML = "";
+							shown = hits.slice(0, 8).map(function (h) { return h.item; });
+							active = shown.length ? 0 : -1;
+							if (!shown.length) {
+								var none = document.createElement("div");
+								none.className = "adminHomeSearchNone";
+								none.textContent = "Nothing found. Try another word.";
+								box.appendChild(none);
+							}
+							shown.forEach(function (item) {
+								var r = document.createElement("a");
+								r.href = item.a.getAttribute("href");
+								r.setAttribute("role", "listitem");
+								var img = item.a.querySelector("img");
+								if (img) { var copy = document.createElement("img"); copy.src = img.src; copy.alt = ""; r.appendChild(copy); }
+								var n = document.createElement("span"); n.textContent = item.name; r.appendChild(n);
+								var g = document.createElement("span"); g.className = "adminHomeSearchGroup"; g.textContent = item.group; r.appendChild(g);
+								r.addEventListener("click", function () { setTimeout(close, 0); });
+								box.appendChild(r);
+							});
+							mark();
+							box.style.display = "block";
+						}
+						input.addEventListener("input", find);
+						input.addEventListener("keydown", function (e) {
+							if (e.key === "ArrowDown" && shown.length) { e.preventDefault(); active = (active + 1) % shown.length; mark(); }
+							else if (e.key === "ArrowUp" && shown.length) { e.preventDefault(); active = (active - 1 + shown.length) % shown.length; mark(); }
+							else if (e.key === "Enter" && active > -1) { e.preventDefault(); var r = box.querySelectorAll("a")[active]; if (r) { r.click(); } input.value = ""; }
+							else if (e.key === "Escape") { input.value = ""; close(); }
+						});
+						document.addEventListener("click", function (e) { if (!e.target.closest || !e.target.closest(".adminHomeSearch")) { close(); } });
+					})();
+				</script>
 				<script>
 					<!--- Traffic cards: drawn here from the numbers (a trend line, bars), so no chart library is downloaded.
 					They refresh themselves (owner, 2026-10-30): asked again once a minute while this tab is in view (and when it comes back
@@ -933,6 +1027,14 @@ was opened at a window from a link (?open=, 2026-10-22): the prompt would cover 
 			#innerContentContainer > p.bottomContent { margin: 0; padding: 0; }
 			#iconNavMenu { margin-top: 0; }
 			#adminHome > .adminHomeSection:first-child .adminHomeHeading { margin-top: 4px; }
+			.adminHomeSearch { position: relative; max-width: 460px; margin: 4px 0 6px; }
+			.adminHomeSearch input { width: 100%; box-sizing: border-box; }
+			.adminHomeSearchResults { position: absolute; left: 0; right: 0; top: 100%; z-index: 20; border: 1px solid rgba(128,128,128,.45); border-radius: 4px; box-shadow: 0 4px 12px rgba(0,0,0,.15); }
+			.adminHomeSearchResults a { display: flex; align-items: center; gap: 10px; padding: 6px 10px; text-decoration: none; color: inherit; }
+			.adminHomeSearchResults a img { width: 28px; height: 28px; }
+			.adminHomeSearchResults a .adminHomeSearchGroup { margin-left: auto; font-size: 12px; opacity: .7; }
+			.adminHomeSearchResults a:hover, .adminHomeSearchResults a.active { background: rgba(128,128,128,.15); }
+			.adminHomeSearchResults .adminHomeSearchNone { padding: 8px 10px; opacity: .75; }
 			.adminHomeHeading { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; opacity: .75; margin: 18px 0 10px; text-align: left; }
 			.adminHomeGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(<cfif session.isMobile>130<cfelse>150</cfif>px, 1fr)); gap: 14px;  grid-auto-rows: 1fr; }
 			.adminHomeTile { position: relative; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 14px 8px 12px; border: 1px solid rgba(128,128,128,.35); border-radius: 8px; text-align: center; text-decoration: none; color: inherit; cursor: pointer; font: inherit; }
