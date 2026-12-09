@@ -16,12 +16,15 @@ Note: for html5, this doctype needs to be the first line on the page. (ga 10/27/
 //********************************************************************************************************************--->
 	
 <!--- Unique page settings that may vary on each different page. --->
-<cfset pageId = 4>
-<cfset pageName = "Login"><!--- Login --->
-<cfset pageTypeId = 2><!--- Admin --->
-
-<!--- Browsers don't keep a copy of this page (2026-12-02): see admin/index.cfm, which has the same address. --->
-<cfheader name="Cache-Control" value="no-store">
+<cfscript>
+	pageId = 4;
+	pageName = "Login";
+	// Login
+	pageTypeId = 2;
+	// Admin
+	// Browsers don't keep a copy of this page (2026-12-02): see admin/index.cfm, which has the same address.
+	cfheader(name="Cache-Control", value="no-store");
+</cfscript>
 
 <!---
 Custom page example:
@@ -110,11 +113,13 @@ customPageTemplate: path allows to use a custom template using a hardcoded cfinc
 //********************************************************************************************************************--->
 
 <!--- Set up cache. This needs to use the themeId as the fonts are different for each theme. The fonts should never expire. This code is also minimized. --->
-<cfif session.isMobile>
-	<cfset cacheName = "fontThemeId=#themeId#Mobile">
-<cfelse>
-	<cfset cacheName = "fontThemeId=#themeId#">
-</cfif>
+<cfscript>
+	if (session.isMobile) {
+		cacheName = "fontThemeId=#themeId#Mobile";
+	} else {
+		cacheName = "fontThemeId=#themeId#";
+	}
+</cfscript>
 <!--- galaxieCache will read content between the cfmodule tags (or a normal tag) and save the content to the file system. This can't be in a cfsilent block --->
 </cfsilent>
 <cfmodule template="#application.baseUrl#/includes/helpers/galaxieCache.cfm" cachename="#cachename#" scope="html" file="#application.baseUrl#/cache/fonts/#cacheName#.cfm" debug="false" disabled="#disableCache#">
@@ -137,11 +142,13 @@ customPageTemplate: path allows to use a custom template using a hardcoded cfinc
 <!--  Outer container. This container controls the blog width. The 'k-alt' class is used when there are alternating rows and you want to differentiate them. Typically, it is a darker color that 'k-content'. We will set the min width of the container to be 968 pixels and the min width of the blog content to be 640 pixels. This should give approximately 300 miniumum pixels to the side bar on the right. -->
 	
 <!--- Set up cache. We need to save the theme and the device type (ie mobile) in the cache name. --->
-<cfif session.isMobile>
-	<cfset cacheName = "topMenuThemeId=#themeId#Mobile">
-<cfelse>
-	<cfset cacheName = "topMenuThemeId=#themeId#">
-</cfif>
+<cfscript>
+	if (session.isMobile) {
+		cacheName = "topMenuThemeId=#themeId#Mobile";
+	} else {
+		cacheName = "topMenuThemeId=#themeId#";
+	}
+</cfscript>
 	
 <!--- Note: there are two different layouts depending upon the stretchHeaderAcrossPage. --->
 </cfsilent>
@@ -214,11 +221,13 @@ customPageTemplate: path allows to use a custom template using a hardcoded cfinc
 		//****************************************************************************************************************--->
 
 		<!--- We need to differentiate material and non-material themes to appy the right settings to the buttons --->
-		<cfif kendoTheme contains 'material'>
-			<cfset materialTheme = true>
-		<cfelse>
-			<cfset materialTheme = false>
-		</cfif>
+		<cfscript>
+			if (kendoTheme contains 'material') {
+				materialTheme = true;
+			} else {
+				materialTheme = false;
+			}
+		</cfscript>
 		</cfsilent>	
 		<cfif breakpoint gt 0>
 			<div id="sidebar">
@@ -235,11 +244,13 @@ customPageTemplate: path allows to use a custom template using a hardcoded cfinc
 		//****************************************************************************************************************--->
 
 		<!--- We need to differentiate material and non-material themes to appy the right settings to the buttons --->
-		<cfif kendoTheme contains 'material'>
-			<cfset materialTheme = true>
-		<cfelse>
-			<cfset materialTheme = false>
-		</cfif>
+		<cfscript>
+			if (kendoTheme contains 'material') {
+				materialTheme = true;
+			} else {
+				materialTheme = false;
+			}
+		</cfscript>
 		</cfsilent>	
 		<nav id="sidebarPanel" class="k-content">
 			<div id="sidebarPanelWrapper" name="sidebarPanelWrapper" class="flexScroll"> 
@@ -273,11 +284,13 @@ customPageTemplate: path allows to use a custom template using a hardcoded cfinc
 	//****************************************************************************************************************--->
 		
 	<!--- Set up cache. We need to save the theme and the device type (ie mobile) in the cache name. --->
-	<cfif session.isMobile>
-		<cfset cacheName = "sideBarPanelHtml#kendoTheme#Mobile">
-	<cfelse>
-		<cfset cacheName = "sideBarPanelHtml#kendoTheme#">
-	</cfif>
+	<cfscript>
+		if (session.isMobile) {
+			cacheName = "sideBarPanelHtml#kendoTheme#Mobile";
+		} else {
+			cacheName = "sideBarPanelHtml#kendoTheme#";
+		}
+	</cfscript>
 	<!--- Note: this needs to be an independent layer for the blog menu to keep the z-index intact in order to float over the top of the rest of the layers, such as the footer. This needs to refresh every 30 minutes. Notes: this is refreshed every 30 minutes. Caching is also applied to some of the individual pod templates --->
 	<!-- Side Bar Panel -->
 	</cfsilent>			
@@ -291,11 +304,13 @@ customPageTemplate: path allows to use a custom template using a hardcoded cfinc
 //**************************************************************************************************************--->
 		
 <!--- galaxieCache will read content between the cfmodule tags (or a normal tag) and save the content to the file system. The module or tag can't be in a cfsilent block --->
-<cfif session.isMobile>
-	<cfset cachename = 'footerHtmlMobile'>
-<cfelse>
-	<cfset cachename = 'footerHtml'>
-</cfif>
+<cfscript>
+	if (session.isMobile) {
+		cachename = 'footerHtmlMobile';
+	} else {
+		cachename = 'footerHtml';
+	}
+</cfscript>
 </cfsilent>
 <!--- galaxieCache will read content between the cfmodule tags (or a normal tag) and save the content to the file system. This can't be in a cfsilent block --->
 <cfmodule template="#application.baseUrl#/includes/helpers/galaxieCache.cfm" cachename="#cachename#" scope="html" file="#application.baseUrl#/cache/footer/#cacheName#.cfm" debug="false" disabled="#disableCache#">

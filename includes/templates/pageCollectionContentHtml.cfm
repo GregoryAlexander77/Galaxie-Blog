@@ -3,15 +3,19 @@
 Cached as one unit (galaxieCache) since nothing after this file reads pageCollection/pcMembers - safe to skip the entity load + member query entirely on a cache hit. Theme/device-agnostic per the comment above, so the cache key is just the collection id, shared across every theme/device. See flushGalaxieCache's "pageCollection" case (blog.cfc) for invalidation - covers any edit, membership change, or delete. --->
 <cfset pageCollectionDetailCacheKey = "pageCollectionDetail" & homepageCollectionId>
 <cfmodule template="#application.baseUrl#/includes/helpers/galaxieCache.cfm" cachename="#pageCollectionDetailCacheKey#" scope="html" file="#application.baseUrl#/cache/pageCollections/#pageCollectionDetailCacheKey#.cfm" timeout="#(24*3600)#" debug="false" disabled="#application.disableCache#">
-<cfset pageCollection = entityLoadByPK("PageCollection", homepageCollectionId)>
-<cfset pcMembers = application.blog.pageCollections.getPageCollectionMembers(homepageCollectionId)>
+<cfscript>
+	pageCollection = entityLoadByPK("PageCollection", homepageCollectionId);
+	pcMembers = application.blog.pageCollections.getPageCollectionMembers(homepageCollectionId);
+</cfscript>
 
 <cfif isObject(pageCollection)>
 <!--- id must be "blogContent", not "contentInnerContainer" - that's the id blogContentHtml.cfm's own wrapper uses, and it's the one with display:table-cell in blogContentCss.cfm, which is what makes it sit beside #sidebar (also table-cell) as CSS-generated anonymous table siblings inside <main>. Without it, this div falls out of that layout and the sidebar drops below instead of beside it. --->
 <div id="blogContent" class="k-content pageCollectionListing">
 	<!--- Carousel, map, video or gradient hero first (see Renderer.cfc's renderPageCollectionHero), then the plain hero image. --->
-	<cfobject component="#application.rendererComponentPath#" name="RendererObj">
-	<cfset pageCollectionHeroHtml = RendererObj.renderPageCollectionHero(pageCollectionId=homepageCollectionId)>
+	<cfscript>
+		RendererObj = createObject("component", application.rendererComponentPath);
+		pageCollectionHeroHtml = RendererObj.renderPageCollectionHero(pageCollectionId=homepageCollectionId);
+	</cfscript>
 	<cfif len(pageCollectionHeroHtml)>
 		<cfoutput>#pageCollectionHeroHtml#</cfoutput>
 	<cfelseif len(pageCollection.getHeroImageUrl())>

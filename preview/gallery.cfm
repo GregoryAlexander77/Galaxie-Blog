@@ -4,21 +4,28 @@
 <!--- Extract the gallery. --->
 <cfparam name="URL.galleryId" default="">
 <!--- A whole number only (2026-12-06): any other value is not found, rather than an error in the Error Log. --->
-<cfif not reFind("^[0-9]{1,9}$", URL.galleryId)><cfheader statuscode="404"><cfcontent type="text/plain; charset=utf-8" reset="true">Not found<cfabort></cfif>
+<cfif not reFind("^[0-9]{1,9}$", URL.galleryId)><cfscript>
+	cfheader(statuscode="404");
+	cfcontent(type="text/plain; charset=utf-8", reset="true");
+</cfscript>Not found<cfabort></cfif>
 <!--- One that exists (2026-12-06, owner): a number with no MediaGallery behind it is not found too. --->
-<cfif isNull(entityLoadByPK("MediaGallery", URL.galleryId))><cfheader statuscode="404"><cfcontent type="text/plain; charset=utf-8" reset="true">Not found<cfabort></cfif>
-<cfparam name="darkTheme" default="false">
-	
-<!--- Set the page --->
-<cfset pageId = 4><!---Used to be 3--->
-<cfset pageName = "GalleryPreview"><!--- Galler Preview --->
-<cfset pageTypeId = 1>
-	
-<!--- Instantiate the Render.cfc. This will be used to build the HTML for the image if the MediaUrl is present in the database. --->
-<cfobject component="#application.rendererComponentPath#" name="RendererObj">
-
-<!--- Get the HTML for this galleryId --->
-<cfset galleryHtml = RendererObj.renderImageGalleryFromDb(URL.galleryId, true)>
+<cfif isNull(entityLoadByPK("MediaGallery", URL.galleryId))><cfscript>
+	cfheader(statuscode="404");
+	cfcontent(type="text/plain; charset=utf-8", reset="true");
+</cfscript>Not found<cfabort></cfif>
+<cfscript>
+	param name="darkTheme" default="false";
+	// Set the page
+	pageId = 4;
+	// Used to be 3
+	pageName = "GalleryPreview";
+	// Galler Preview
+	pageTypeId = 1;
+	// Instantiate the Render.cfc. This will be used to build the HTML for the image if the MediaUrl is present in the database.
+	RendererObj = createObject("component", application.rendererComponentPath);
+	// Get the HTML for this galleryId
+	galleryHtml = RendererObj.renderImageGalleryFromDb(URL.galleryId, true);
+</cfscript>
 	
 <html>
     <head>

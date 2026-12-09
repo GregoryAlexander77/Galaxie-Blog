@@ -1,121 +1,121 @@
 	<!--- Instantiate the sting utility object.. We are using this to remove empty strings from the code preview windows. --->
-	<cfobject component="#application.stringUtilsComponentPath#" name="StringUtilsObj">
-	<!--- Instantiate the default content object to get the preview --->
-	<cfobject component="#application.defaultContentObjPath#" name="DefaultContentObj">
-	<!--- Get the theme --->
-	<cfset getTheme = application.blog.themes.getTheme(themeId=URL.optArgs)>
-	<!---<cfdump var="#getTheme#">--->
-		
-	<cfset themeId = getTheme[1]["ThemeId"]>
-	<cfset theme = getTheme[1]["Theme"]>
-	<cfset kendoThemeId = getTheme[1]["KendoThemeId"]>
-	<cfset kendoTheme = getTheme[1]["KendoTheme"]>
-	<!--- The library file locations --->
-	<cfset kendoCommonCssFileLocation = getTheme[1]["KendoCommonCssFileLocation"]>
-	<cfset kendoThemeCssFileLocation = getTheme[1]["KendoThemeCssFileLocation"]>
-	<cfset kendoThemeMobileCssFileLocation = getTheme[1]["KendoThemeMobileCssFileLocation"]>
-	<cfset themeGenre = getTheme[1]["ThemeGenre"]>
-	<cfset breakpoint = getTheme[1]["Breakpoint"]>
-	<!--- User selected themes --->
-	<cfset useTheme = getTheme[1]["UseTheme"]>
-	<cfset selectedTheme = getTheme[1]["SelectedTheme"]>
-	<cfset darkTheme = getTheme[1]["DarkTheme"]>
-	<!--- Theme settings --->
-	<cfset themeSettingId = getTheme[1]["ThemeSettingId"]>
-	<!--- Body Font --->
-	<cfset fontId = getTheme[1]["FontId"]>
-	<cfset font = getTheme[1]["Font"]>
-	<cfset fontSize = getTheme[1]["FontSize"]>
-	<cfset fontSizeMobile = getTheme[1]["FontSizeMobile"]>
-	<!--- Containers and opacity --->
-	<cfset contentWidth = getTheme[1]["ContentWidth"]>
-	<cfset mainContainerWidth = getTheme[1]["MainContainerWidth"]>
-	<cfset sideBarContainerWidth = getTheme[1]["SideBarContainerWidth"]>
-	<cfset siteOpacity = getTheme[1]["SiteOpacity"]>
-	<!--- Custom header --->
-	<cfset CustomHeaderHtml = getTheme[1]["CustomHeaderHtml"]>
-	<cfset CustomHeaderHtmlApplyAcrossThemes = getTheme[1]["CustomHeaderHtmlApplyAcrossThemes"]>
-	<!--- FavIcon --->
-	<cfset favIconHtml = getTheme[1]["FavIconHtml"]>
-	<cfif structKeyExists(getTheme[1], "favIconHtmlApplyAcrossThemes")>
-		<cfset favIconHtmlApplyAcrossThemes = getTheme[1]["FavIconHtmlApplyAcrossThemes"]>
-	<cfelse>
-		<cfset favIconHtmlApplyAcrossThemes = false>
-	</cfif>
-	<!--- Blog backgrounds --->
-	<cfset includeBackgroundImages = getTheme[1]["IncludeBackgroundImages"]>
-	<cfset blogBackgroundImage = getTheme[1]["BlogBackgroundImage"]>
-	<!--- Images need to have the baseUrl (this was put in to make the blog more portable) --->
-	<cfif len(blogBackgroundImage)>
-		<cfset blogBackgroundImage = application.baseUrl & blogBackgroundImage>
-	</cfif>
-	<cfset blogBackgroundImageMobile = getTheme[1]["BlogBackgroundImageMobile"]>
-	<!--- Images need to have the baseUrl (this was put in to make the blog more portable) --->
-	<cfif len(blogBackgroundImageMobile)>
-		<cfset blogBackgroundImageMobile = application.baseUrl & blogBackgroundImageMobile>
-	</cfif>
-	<cfset blogBackgroundImageRepeat = getTheme[1]["BlogBackgroundImageRepeat"]>
-	<cfset blogBackgroundImagePosition = getTheme[1]["BlogBackgroundImagePosition"]>
-	<cfset blogBackgroundColor = getTheme[1]["BlogBackgroundColor"]>
-	<!--- Header backgrounds --->
-	<cfset headerBackgroundColor = getTheme[1]["HeaderBackgroundColor"]>
-	<cfset headerBackgroundImage = getTheme[1]["HeaderBackgroundImage"]>
-	<!--- Images need to have the baseUrl (this was put in to make the blog more portable) --->
-	<cfif len(headerBackgroundImage)>
-		<cfset headerBackgroundImage = application.baseUrl & headerBackgroundImage>
-	</cfif>
-	<!--- Menu backgrounds --->
-	<cfset menuBackgroundImage = getTheme[1]["MenuBackgroundImage"]>
-	<!--- Images need to have the baseUrl (this was put in to make the blog more portable) --->
-	<cfif len(menuBackgroundImage)>
-		<cfset menuBackgroundImage = application.baseUrl & menuBackgroundImage>
-	</cfif>
-	<!--- Menu Font --->
-	<cfset menuFontId = getTheme[1]["MenuFontId"]>
-	<cfset coverKendoMenuWithMenuBackgroundImage = getTheme[1]["CoverKendoMenuWithMenuBackgroundImage"]>
-	<!--- Top menu alignment --->
-	<cfset stretchHeaderAcrossPage = getTheme[1]["StretchHeaderAcrossPage"]>
-	<cfset alignBlogMenuWithBlogContent = getTheme[1]["AlignBlogMenuWithBlogContent"]>
-	<cfset topMenuAlign = getTheme[1]["TopMenuAlign"]>
-	<!--- Title font and text color --->
-	<cfset blogNameFontId = getTheme[1]["BlogNameFontId"]>
-	<cfset blogNameFont = getTheme[1]["BlogNameFont"]>
-	<cfset blogNameFontSize = getTheme[1]["BlogNameFontSize"]>
-	<cfset blogNameFontSizeMobile = getTheme[1]["BlogNameFontSizeMobile"]>
-	<cfset blogNameTextColor = getTheme[1]["BlogNameTextColor"]>
-	<cfset displayBlogName = getTheme[1]["DisplayBlogName"]>
-	<!--- Dividers --->
-	<cfset headerBodyDividerImage = getTheme[1]["HeaderBodyDividerImage"]>
-	<!--- Logos --->
-	<cfset logoImageMobile = getTheme[1]["LogoImageMobile"]>
-	<!--- Images need to have the baseUrl (this was put in to make the blog more portable) --->
-	<cfif len(logoImageMobile)>
-		<cfset logoImageMobile = application.baseUrl & logoImageMobile>
-	</cfif>
-	<cfset logoMobileWidth = getTheme[1]["LogoMobileWidth"]>
-	<!--- Images need to have the baseUrl (this was put in to make the blog more portable) --->
-	<cfset logoImage = getTheme[1]["LogoImage"]>
-	<cfif len(logoImage)>
-		<cfset logoImage = application.baseUrl & logoImage>
-	</cfif>
-	<cfset logoPaddingTop = getTheme[1]["LogoPaddingTop"]>
-	<cfset logoPaddingRight = getTheme[1]["LogoPaddingRight"]>
-	<cfset logoPaddingLeft = getTheme[1]["LogoPaddingLeft"]>
-	<cfset logoPaddingBottom = getTheme[1]["LogoPaddingBottom"]>
-	<cfset defaultLogoImageForSocialMediaShare = getTheme[1]["DefaultLogoImageForSocialMediaShare"]>
-	<!--- Images need to have the baseUrl (this was put in to make the blog more portable) --->
-	<cfif len(defaultLogoImageForSocialMediaShare)>
-		<cfset defaultLogoImageForSocialMediaShare = application.baseUrl & defaultLogoImageForSocialMediaShare>
-	</cfif>
-	<cfset blogBackgroundImagePosition = getTheme[1]["BlogBackgroundImagePosition"]>
-	<cfset footerImage = getTheme[1]["FooterImage"]>
-	<!--- Images need to have the baseUrl (this was put in to make the blog more portable) --->
-	<cfif len(footerImage)>
-		<cfset footerImage = application.baseUrl & footerImage>
-	</cfif>
-	<cfset customFooterApplyAcrossThemes = getTheme[1]["TailEndScriptsApplyAcrossThemes"]>
-		
-	<cfset getFonts = application.blog.themes.getFont()>
+	<cfscript>
+		StringUtilsObj = createObject("component", application.stringUtilsComponentPath);
+		// Instantiate the default content object to get the preview
+		DefaultContentObj = createObject("component", application.defaultContentObjPath);
+		// Get the theme
+		getTheme = application.blog.themes.getTheme(themeId=URL.optArgs);
+		// cfdump var="#getTheme#"
+		themeId = getTheme[1]["ThemeId"];
+		theme = getTheme[1]["Theme"];
+		kendoThemeId = getTheme[1]["KendoThemeId"];
+		kendoTheme = getTheme[1]["KendoTheme"];
+		// The library file locations
+		kendoCommonCssFileLocation = getTheme[1]["KendoCommonCssFileLocation"];
+		kendoThemeCssFileLocation = getTheme[1]["KendoThemeCssFileLocation"];
+		kendoThemeMobileCssFileLocation = getTheme[1]["KendoThemeMobileCssFileLocation"];
+		themeGenre = getTheme[1]["ThemeGenre"];
+		breakpoint = getTheme[1]["Breakpoint"];
+		// User selected themes
+		useTheme = getTheme[1]["UseTheme"];
+		selectedTheme = getTheme[1]["SelectedTheme"];
+		darkTheme = getTheme[1]["DarkTheme"];
+		// Theme settings
+		themeSettingId = getTheme[1]["ThemeSettingId"];
+		// Body Font
+		fontId = getTheme[1]["FontId"];
+		font = getTheme[1]["Font"];
+		fontSize = getTheme[1]["FontSize"];
+		fontSizeMobile = getTheme[1]["FontSizeMobile"];
+		// Containers and opacity
+		contentWidth = getTheme[1]["ContentWidth"];
+		mainContainerWidth = getTheme[1]["MainContainerWidth"];
+		sideBarContainerWidth = getTheme[1]["SideBarContainerWidth"];
+		siteOpacity = getTheme[1]["SiteOpacity"];
+		// Custom header
+		CustomHeaderHtml = getTheme[1]["CustomHeaderHtml"];
+		CustomHeaderHtmlApplyAcrossThemes = getTheme[1]["CustomHeaderHtmlApplyAcrossThemes"];
+		// FavIcon
+		favIconHtml = getTheme[1]["FavIconHtml"];
+		if (structKeyExists(getTheme[1], "favIconHtmlApplyAcrossThemes")) {
+			favIconHtmlApplyAcrossThemes = getTheme[1]["FavIconHtmlApplyAcrossThemes"];
+		} else {
+			favIconHtmlApplyAcrossThemes = false;
+		}
+		// Blog backgrounds
+		includeBackgroundImages = getTheme[1]["IncludeBackgroundImages"];
+		blogBackgroundImage = getTheme[1]["BlogBackgroundImage"];
+		// Images need to have the baseUrl (this was put in to make the blog more portable)
+		if (len(blogBackgroundImage)) {
+			blogBackgroundImage = application.baseUrl & blogBackgroundImage;
+		}
+		blogBackgroundImageMobile = getTheme[1]["BlogBackgroundImageMobile"];
+		// Images need to have the baseUrl (this was put in to make the blog more portable)
+		if (len(blogBackgroundImageMobile)) {
+			blogBackgroundImageMobile = application.baseUrl & blogBackgroundImageMobile;
+		}
+		blogBackgroundImageRepeat = getTheme[1]["BlogBackgroundImageRepeat"];
+		blogBackgroundImagePosition = getTheme[1]["BlogBackgroundImagePosition"];
+		blogBackgroundColor = getTheme[1]["BlogBackgroundColor"];
+		// Header backgrounds
+		headerBackgroundColor = getTheme[1]["HeaderBackgroundColor"];
+		headerBackgroundImage = getTheme[1]["HeaderBackgroundImage"];
+		// Images need to have the baseUrl (this was put in to make the blog more portable)
+		if (len(headerBackgroundImage)) {
+			headerBackgroundImage = application.baseUrl & headerBackgroundImage;
+		}
+		// Menu backgrounds
+		menuBackgroundImage = getTheme[1]["MenuBackgroundImage"];
+		// Images need to have the baseUrl (this was put in to make the blog more portable)
+		if (len(menuBackgroundImage)) {
+			menuBackgroundImage = application.baseUrl & menuBackgroundImage;
+		}
+		// Menu Font
+		menuFontId = getTheme[1]["MenuFontId"];
+		coverKendoMenuWithMenuBackgroundImage = getTheme[1]["CoverKendoMenuWithMenuBackgroundImage"];
+		// Top menu alignment
+		stretchHeaderAcrossPage = getTheme[1]["StretchHeaderAcrossPage"];
+		alignBlogMenuWithBlogContent = getTheme[1]["AlignBlogMenuWithBlogContent"];
+		topMenuAlign = getTheme[1]["TopMenuAlign"];
+		// Title font and text color
+		blogNameFontId = getTheme[1]["BlogNameFontId"];
+		blogNameFont = getTheme[1]["BlogNameFont"];
+		blogNameFontSize = getTheme[1]["BlogNameFontSize"];
+		blogNameFontSizeMobile = getTheme[1]["BlogNameFontSizeMobile"];
+		blogNameTextColor = getTheme[1]["BlogNameTextColor"];
+		displayBlogName = getTheme[1]["DisplayBlogName"];
+		// Dividers
+		headerBodyDividerImage = getTheme[1]["HeaderBodyDividerImage"];
+		// Logos
+		logoImageMobile = getTheme[1]["LogoImageMobile"];
+		// Images need to have the baseUrl (this was put in to make the blog more portable)
+		if (len(logoImageMobile)) {
+			logoImageMobile = application.baseUrl & logoImageMobile;
+		}
+		logoMobileWidth = getTheme[1]["LogoMobileWidth"];
+		// Images need to have the baseUrl (this was put in to make the blog more portable)
+		logoImage = getTheme[1]["LogoImage"];
+		if (len(logoImage)) {
+			logoImage = application.baseUrl & logoImage;
+		}
+		logoPaddingTop = getTheme[1]["LogoPaddingTop"];
+		logoPaddingRight = getTheme[1]["LogoPaddingRight"];
+		logoPaddingLeft = getTheme[1]["LogoPaddingLeft"];
+		logoPaddingBottom = getTheme[1]["LogoPaddingBottom"];
+		defaultLogoImageForSocialMediaShare = getTheme[1]["DefaultLogoImageForSocialMediaShare"];
+		// Images need to have the baseUrl (this was put in to make the blog more portable)
+		if (len(defaultLogoImageForSocialMediaShare)) {
+			defaultLogoImageForSocialMediaShare = application.baseUrl & defaultLogoImageForSocialMediaShare;
+		}
+		blogBackgroundImagePosition = getTheme[1]["BlogBackgroundImagePosition"];
+		footerImage = getTheme[1]["FooterImage"];
+		// Images need to have the baseUrl (this was put in to make the blog more portable)
+		if (len(footerImage)) {
+			footerImage = application.baseUrl & footerImage;
+		}
+		customFooterApplyAcrossThemes = getTheme[1]["TailEndScriptsApplyAcrossThemes"];
+		getFonts = application.blog.themes.getFont();
+	</cfscript>
 		
 	<!--- Load the fonts for the dropdowns --->
 	<style>
@@ -457,9 +457,11 @@
 	<table align="center" class="k-content" width="100%" cellpadding="2" cellspacing="0">
 	  <cfsilent>
 		<!---The first content class in the table should be empty. --->
-		<cfset thisContentClass = HtmlUtilsObj.getKendoClass('')>
-		<!--- Set the colspan property for borders --->
-		<cfset thisColSpan = "2">
+		<cfscript>
+			thisContentClass = HtmlUtilsObj.getKendoClass('');
+			// Set the colspan property for borders
+			thisColSpan = "2";
+		</cfscript>
 	  </cfsilent>
 	  <!-- Border -->
 	  <tr height="2px">
@@ -682,13 +684,14 @@
 		<table align="center" class="k-content" width="100%" cellpadding="2" cellspacing="0">
 		  <cfsilent>
 			<!---The first content class in the table should be empty. --->
-			<cfset thisContentClass = HtmlUtilsObj.getKendoClass('')>
-			<!--- Set the colspan property for borders --->
-			<cfset thisColSpan = "2">
-
-		  <!--- Set the class for alternating rows. --->
-		  <!---After the first row, the content class should be the current class. --->
-		  <cfset thisContentClass = HtmlUtilsObj.getKendoClass(thisContentClass)>
+			<cfscript>
+				thisContentClass = HtmlUtilsObj.getKendoClass('');
+				// Set the colspan property for borders
+				thisColSpan = "2";
+				// Set the class for alternating rows.
+				// After the first row, the content class should be the current class.
+				thisContentClass = HtmlUtilsObj.getKendoClass(thisContentClass);
+			</cfscript>
 		  </cfsilent>
 		  <!-- Border -->
 		  <tr height="2px">
@@ -784,13 +787,14 @@
 		<table align="center" class="k-content" width="100%" cellpadding="2" cellspacing="0">
 		  <cfsilent>
 			<!---The first content class in the table should be empty. --->
-			<cfset thisContentClass = HtmlUtilsObj.getKendoClass('')>
-			<!--- Set the colspan property for borders --->
-			<cfset thisColSpan = "2">
-
-		  <!--- Set the class for alternating rows. --->
-		  <!---After the first row, the content class should be the current class. --->
-		  <cfset thisContentClass = HtmlUtilsObj.getKendoClass(thisContentClass)>
+			<cfscript>
+				thisContentClass = HtmlUtilsObj.getKendoClass('');
+				// Set the colspan property for borders
+				thisColSpan = "2";
+				// Set the class for alternating rows.
+				// After the first row, the content class should be the current class.
+				thisContentClass = HtmlUtilsObj.getKendoClass(thisContentClass);
+			</cfscript>
 		  </cfsilent>
 		  <!-- Border -->
 		  <tr height="2px">
@@ -913,9 +917,11 @@
 			
 		  <cfsilent>
 			<!---The first content class in the table should be empty. --->
-			<cfset thisContentClass = HtmlUtilsObj.getKendoClass('')>
-			<!--- Set the colspan property for borders --->
-			<cfset thisColSpan = "2">
+			<cfscript>
+				thisContentClass = HtmlUtilsObj.getKendoClass('');
+				// Set the colspan property for borders
+				thisColSpan = "2";
+			</cfscript>
 		  </cfsilent>
 		  <!-- Border -->
 		  <tr height="2px">
@@ -1206,9 +1212,11 @@
 		<table align="center" class="k-content" width="100%" cellpadding="2" cellspacing="0">
 		  <cfsilent>
 			<!---The first content class in the table should be empty. --->
-			<cfset thisContentClass = HtmlUtilsObj.getKendoClass('')>
-			<!--- Set the colspan property for borders --->
-			<cfset thisColSpan = "2">
+			<cfscript>
+				thisContentClass = HtmlUtilsObj.getKendoClass('');
+				// Set the colspan property for borders
+				thisColSpan = "2";
+			</cfscript>
 		  </cfsilent>
 		  <!-- Border -->
 		  <tr height="2px">
@@ -1474,9 +1482,11 @@
 		<table align="center" class="k-content" width="100%" cellpadding="2" cellspacing="0">
 		  <cfsilent>
 			<!---The first content class in the table should be empty. --->
-			<cfset thisContentClass = HtmlUtilsObj.getKendoClass('')>
-			<!--- Set the colspan property for borders --->
-			<cfset thisColSpan = "2">
+			<cfscript>
+				thisContentClass = HtmlUtilsObj.getKendoClass('');
+				// Set the colspan property for borders
+				thisColSpan = "2";
+			</cfscript>
 		  </cfsilent>
 		  <!-- Border -->
 		  <tr height="2px">
@@ -1764,9 +1774,11 @@
 		<table align="center" class="k-content" width="100%" cellpadding="2" cellspacing="0">
 		  <cfsilent>
 			<!---The first content class in the table should be empty. --->
-			<cfset thisContentClass = HtmlUtilsObj.getKendoClass('')>
-			<!--- Set the colspan property for borders --->
-			<cfset thisColSpan = "2">
+			<cfscript>
+				thisContentClass = HtmlUtilsObj.getKendoClass('');
+				// Set the colspan property for borders
+				thisColSpan = "2";
+			</cfscript>
 		  </cfsilent>
 		  <!-- Border -->
 		  <tr height="2px">
@@ -1892,9 +1904,11 @@
 		<table align="center" class="k-content" width="100%" cellpadding="2" cellspacing="0">
 		  <cfsilent>
 			<!---The first content class in the table should be empty. --->
-			<cfset thisContentClass = HtmlUtilsObj.getKendoClass('')>
-			<!--- Set the colspan property for borders --->
-			<cfset thisColSpan = "2">
+			<cfscript>
+				thisContentClass = HtmlUtilsObj.getKendoClass('');
+				// Set the colspan property for borders
+				thisColSpan = "2";
+			</cfscript>
 		  </cfsilent>
 		  <tr>
 			<td colspan="2" class="<cfoutput>#thisContentClass#</cfoutput>"> 
@@ -2119,9 +2133,11 @@
 		<table align="center" class="k-content" width="100%" cellpadding="2" cellspacing="0">
 		  <cfsilent>
 			<!---The first content class in the table should be empty. --->
-			<cfset thisContentClass = HtmlUtilsObj.getKendoClass('')>
-			<!--- Set the colspan property for borders --->
-			<cfset thisColSpan = "2">
+			<cfscript>
+				thisContentClass = HtmlUtilsObj.getKendoClass('');
+				// Set the colspan property for borders
+				thisColSpan = "2";
+			</cfscript>
 		  </cfsilent>
 		  <!-- Border -->
 		  <tr height="2px">
@@ -2216,9 +2232,11 @@
 		<table align="center" class="k-content" width="100%" cellpadding="2" cellspacing="0">
 		  <cfsilent>
 			<!---The first content class in the table should be empty. --->
-			<cfset thisContentClass = HtmlUtilsObj.getKendoClass('')>
-			<!--- Set the colspan property for borders --->
-			<cfset thisColSpan = "2">
+			<cfscript>
+				thisContentClass = HtmlUtilsObj.getKendoClass('');
+				// Set the colspan property for borders
+				thisColSpan = "2";
+			</cfscript>
 		  </cfsilent>
 		  <!-- Border -->
 		  <tr height="2px">
@@ -2391,27 +2409,24 @@
 		//************************************************************************************************--->
 			
 		<!--- This logic is easily reproducable with a small number of variables. Set them here. --->
-		<cfset contentTemplateStr = "navigationMenu">
-		<cfset contentTemplateLabel = "Navigation Menu">
-		<cfset entityId = "ThemeId">
-		<cfset entityName = "ThemeName">
-		<cfset useEnableButton = true>
-			
-		<!--- Is the template active? This determines if the enabled checkbox is checked --->
-		<cfinvoke component="#application.blog.themes#" method="isContentTemplateActive" returnvariable="contentTemplateIsActive">
-			<cfinvokeargument name="contentTemplate" value="#contentTemplateStr#">
-		</cfinvoke>
-		
-		<!--- 
-		You need to enter the description and editor links manually.
-		The link to the
-		tinyMce editor is: createAdminInterfaceWindow(53,<cfoutput>#themeId#</cfoutput>,'<cfoutput>#contentTemplateStr#</cfoutput>Desktop',false)
-		codeMirror editor is: createAdminInterfaceWindow(52,<cfoutput>#themeId#</cfoutput>,'compositeHeaderDesktop',false)
-		--->
-			
-		<!--- Set the class for alternating rows. --->
-		<!---The first content class in the table should be empty. --->
-		<cfset thisContentClass = HtmlUtilsObj.getKendoClass('')>
+		<cfscript>
+			contentTemplateStr = "navigationMenu";
+			contentTemplateLabel = "Navigation Menu";
+			entityId = "ThemeId";
+			entityName = "ThemeName";
+			useEnableButton = true;
+			// Is the template active? This determines if the enabled checkbox is checked
+			cfinvoke(component=application.blog.themes, method="isContentTemplateActive", returnvariable="contentTemplateIsActive") {
+				cfinvokeargument(name="contentTemplate", value=contentTemplateStr);
+			}
+			// You need to enter the description and editor links manually.
+			// The link to the
+			// tinyMce editor is: createAdminInterfaceWindow(53,cfoutput#themeId#cfoutput,'cfoutput#contentTemplateStr#cfoutputDesktop',false)
+			// codeMirror editor is: createAdminInterfaceWindow(52,cfoutput#themeId#cfoutput,'compositeHeaderDesktop',false)
+			// Set the class for alternating rows.
+			// The first content class in the table should be empty.
+			thisContentClass = HtmlUtilsObj.getKendoClass('');
+		</cfscript>
 		 </cfsilent>
 		 <tr height="1px">
 			  <td align="left" valign="top" colspan="2" class="<cfoutput>#thisContentClass#</cfoutput> setting-title"><h4 class="adminBlockHeading">Navigation Menu</h4></td>
@@ -2549,17 +2564,18 @@
 	<cfsilent>
 		
 		<!--- This logic is easily reproducable with a small number of variables. Set them here. --->
-		<cfset contentTemplateStr = "aboutWindow">
-		<cfset contentTemplateLabel = "About Window">
-		<cfset entityId = "ThemeId">
-		<cfset entityName = "ThemeName">
-		<cfset useEnableButton = true>
-		<!--- You need to enter the description manually --->	
-			
-		<!--- Is the template active? This determines if the enabled checkbox is checked --->
-		<cfinvoke component="#application.blog.themes#" method="isContentTemplateActive" returnvariable="contentTemplateIsActive">
-			<cfinvokeargument name="contentTemplate" value="#contentTemplateStr#">
-		</cfinvoke>
+		<cfscript>
+			contentTemplateStr = "aboutWindow";
+			contentTemplateLabel = "About Window";
+			entityId = "ThemeId";
+			entityName = "ThemeName";
+			useEnableButton = true;
+			// You need to enter the description manually
+			// Is the template active? This determines if the enabled checkbox is checked
+			cfinvoke(component=application.blog.themes, method="isContentTemplateActive", returnvariable="contentTemplateIsActive") {
+				cfinvokeargument(name="contentTemplate", value=contentTemplateStr);
+			}
+		</cfscript>
 			
 	</cfsilent>		
 	<div class="k-content">
@@ -2699,21 +2715,21 @@
 		//************************************************************************************************--->
 			
 		<!--- This logic is easily reproducable with a small number of variables. Set them here. --->
-		<cfset contentTemplateStr = "bioWindow">
-		<cfset contentTemplateLabel = "Biography Window">
-		<cfset entityId = "ThemeId">
-		<cfset entityName = "ThemeName">
-		<cfset useEnableButton = true>
-		<!--- You need to enter the description manually --->
-			
-		<!--- Is the template active? This determines if the enabled checkbox is checked --->
-		<cfinvoke component="#application.blog.themes#" method="isContentTemplateActive" returnvariable="contentTemplateIsActive">
-			<cfinvokeargument name="contentTemplate" value="#contentTemplateStr#">
-		</cfinvoke>
-	
-		  <!--- Set the class for alternating rows. --->
-		  <!---After the first row, the content class should be the current class. --->
-		  <cfset thisContentClass = HtmlUtilsObj.getKendoClass(thisContentClass)>
+		<cfscript>
+			contentTemplateStr = "bioWindow";
+			contentTemplateLabel = "Biography Window";
+			entityId = "ThemeId";
+			entityName = "ThemeName";
+			useEnableButton = true;
+			// You need to enter the description manually
+			// Is the template active? This determines if the enabled checkbox is checked
+			cfinvoke(component=application.blog.themes, method="isContentTemplateActive", returnvariable="contentTemplateIsActive") {
+				cfinvokeargument(name="contentTemplate", value=contentTemplateStr);
+			}
+			// Set the class for alternating rows.
+			// After the first row, the content class should be the current class.
+			thisContentClass = HtmlUtilsObj.getKendoClass(thisContentClass);
+		</cfscript>
 		 </cfsilent> 
 		 <!-- Border -->
 		 <tr height="2px">
@@ -2848,17 +2864,18 @@
 		//************************************************************************************************--->
 	
 		<!--- This logic is easily reproducable with a small number of variables. Set them here. --->
-		<cfset contentTemplateStr = "downloadWindow">
-		<cfset contentTemplateLabel = "Download Window">
-		<cfset entityId = "ThemeId">
-		<cfset entityName = "ThemeName">
-		<cfset useEnableButton = true>
-		<!--- You need to enter the description manually --->
-			
-		<!--- Is the template active? This determines if the enabled checkbox is checked --->
-		<cfinvoke component="#application.blog.themes#" method="isContentTemplateActive" returnvariable="contentTemplateIsActive">
-			<cfinvokeargument name="contentTemplate" value="#contentTemplateStr#">
-		</cfinvoke>
+		<cfscript>
+			contentTemplateStr = "downloadWindow";
+			contentTemplateLabel = "Download Window";
+			entityId = "ThemeId";
+			entityName = "ThemeName";
+			useEnableButton = true;
+			// You need to enter the description manually
+			// Is the template active? This determines if the enabled checkbox is checked
+			cfinvoke(component=application.blog.themes, method="isContentTemplateActive", returnvariable="contentTemplateIsActive") {
+				cfinvokeargument(name="contentTemplate", value=contentTemplateStr);
+			}
+		</cfscript>
 
 		</cfsilent>
 		  <!-- Border -->
@@ -3008,17 +3025,18 @@
 		Pod Content
 	<cfsilent>
 		<!--- This logic is easily reproducable with a small number of variables. Set them here. --->
-		<cfset contentTemplateStr = "downloadPod">
-		<cfset contentTemplateLabel = "Download Pod">
-		<cfset entityId = "ThemeId">
-		<cfset entityName = "ThemeName">
-		<cfset useEnableButton = true>
-		<!--- You need to enter the description manually --->
-			
-		<!--- Is the template active? This determines if the enabled checkbox is checked --->
-		<cfinvoke component="#application.blog.themes#" method="isContentTemplateActive" returnvariable="contentTemplateIsActive">
-			<cfinvokeargument name="contentTemplate" value="#contentTemplateStr#">
-		</cfinvoke>
+		<cfscript>
+			contentTemplateStr = "downloadPod";
+			contentTemplateLabel = "Download Pod";
+			entityId = "ThemeId";
+			entityName = "ThemeName";
+			useEnableButton = true;
+			// You need to enter the description manually
+			// Is the template active? This determines if the enabled checkbox is checked
+			cfinvoke(component=application.blog.themes, method="isContentTemplateActive", returnvariable="contentTemplateIsActive") {
+				cfinvokeargument(name="contentTemplate", value=contentTemplateStr);
+			}
+		</cfscript>
 		
 	</cfsilent>		
 	<div class="k-content">
@@ -3162,21 +3180,21 @@
 			//************************************************************************************************--->
 
 			<!--- This logic is easily reproducable with a small number of variables. Set them here. --->
-			<cfset contentTemplateStr = "subscribePod">
-			<cfset contentTemplateLabel = "Subscribe Pod">
-			<cfset entityId = "ThemeId">
-			<cfset entityName = "ThemeName">
-			<cfset useEnableButton = true>
-			<!--- You need to enter the description manually --->
-				
-			<!--- Is the template active? This determines if the enabled checkbox is checked --->
-			<cfinvoke component="#application.blog.themes#" method="isContentTemplateActive" returnvariable="contentTemplateIsActive">
-				<cfinvokeargument name="contentTemplate" value="#contentTemplateStr#">
-			</cfinvoke>
-
-		  	<!--- Set the class for alternating rows. --->
-		  	<!---After the first row, the content class should be the current class. --->
-		  	<cfset thisContentClass = HtmlUtilsObj.getKendoClass(thisContentClass)>
+			<cfscript>
+				contentTemplateStr = "subscribePod";
+				contentTemplateLabel = "Subscribe Pod";
+				entityId = "ThemeId";
+				entityName = "ThemeName";
+				useEnableButton = true;
+				// You need to enter the description manually
+				// Is the template active? This determines if the enabled checkbox is checked
+				cfinvoke(component=application.blog.themes, method="isContentTemplateActive", returnvariable="contentTemplateIsActive") {
+					cfinvokeargument(name="contentTemplate", value=contentTemplateStr);
+				}
+				// Set the class for alternating rows.
+				// After the first row, the content class should be the current class.
+				thisContentClass = HtmlUtilsObj.getKendoClass(thisContentClass);
+			</cfscript>
 		  </cfsilent> 
 		  <!-- Border -->
 		  <tr height="2px">
@@ -3312,21 +3330,21 @@
 			//************************************************************************************************--->
 
 			<!--- This logic is easily reproducable with a small number of variables. Set them here. --->
-			<cfset contentTemplateStr = "cfblogsFeedPod">
-			<cfset contentTemplateLabel = "CfBlogs Pod">
-			<cfset entityId = "ThemeId">
-			<cfset entityName = "ThemeName">
-			<cfset useEnableButton = true>
-			<!--- You need to enter the description manually --->
-				
-			<!--- Is the template active? This determines if the enabled checkbox is checked --->
-			<cfinvoke component="#application.blog.themes#" method="isContentTemplateActive" returnvariable="contentTemplateIsActive">
-				<cfinvokeargument name="contentTemplate" value="#contentTemplateStr#">
-			</cfinvoke>
-
-		  	<!--- Set the class for alternating rows. --->
-		  	<!---After the first row, the content class should be the current class. --->
-		  	<cfset thisContentClass = HtmlUtilsObj.getKendoClass(thisContentClass)>
+			<cfscript>
+				contentTemplateStr = "cfblogsFeedPod";
+				contentTemplateLabel = "CfBlogs Pod";
+				entityId = "ThemeId";
+				entityName = "ThemeName";
+				useEnableButton = true;
+				// You need to enter the description manually
+				// Is the template active? This determines if the enabled checkbox is checked
+				cfinvoke(component=application.blog.themes, method="isContentTemplateActive", returnvariable="contentTemplateIsActive") {
+					cfinvokeargument(name="contentTemplate", value=contentTemplateStr);
+				}
+				// Set the class for alternating rows.
+				// After the first row, the content class should be the current class.
+				thisContentClass = HtmlUtilsObj.getKendoClass(thisContentClass);
+			</cfscript>
 		  </cfsilent> 
 		  <!-- Border -->
 		  <tr height="2px">
@@ -3461,21 +3479,21 @@
 
 
 			<!--- This logic is easily reproducable with a small number of variables. Set them here. --->
-			<cfset contentTemplateStr = "recentPostsPod">
-			<cfset contentTemplateLabel = "Recent Posts Pod">
-			<cfset entityId = "ThemeId">
-			<cfset entityName = "ThemeName">
-			<cfset useEnableButton = true>
-			<!--- You need to enter the description manually --->
-				
-			<!--- Is the template active? This determines if the enabled checkbox is checked --->
-			<cfinvoke component="#application.blog.themes#" method="isContentTemplateActive" returnvariable="contentTemplateIsActive">
-				<cfinvokeargument name="contentTemplate" value="#contentTemplateStr#">
-			</cfinvoke>
-
-		  	<!--- Set the class for alternating rows. --->
-		  	<!---After the first row, the content class should be the current class. --->
-		  	<cfset thisContentClass = HtmlUtilsObj.getKendoClass(thisContentClass)>
+			<cfscript>
+				contentTemplateStr = "recentPostsPod";
+				contentTemplateLabel = "Recent Posts Pod";
+				entityId = "ThemeId";
+				entityName = "ThemeName";
+				useEnableButton = true;
+				// You need to enter the description manually
+				// Is the template active? This determines if the enabled checkbox is checked
+				cfinvoke(component=application.blog.themes, method="isContentTemplateActive", returnvariable="contentTemplateIsActive") {
+					cfinvokeargument(name="contentTemplate", value=contentTemplateStr);
+				}
+				// Set the class for alternating rows.
+				// After the first row, the content class should be the current class.
+				thisContentClass = HtmlUtilsObj.getKendoClass(thisContentClass);
+			</cfscript>
 		  </cfsilent> 
 		  <!-- Border -->
 		  <tr height="2px">
@@ -3610,21 +3628,21 @@
 
 
 			<!--- This logic is easily reproducable with a small number of variables. Set them here. --->
-			<cfset contentTemplateStr = "recentCommentsPod">
-			<cfset contentTemplateLabel = "Recent Comments Pod">
-			<cfset entityId = "ThemeId">
-			<cfset entityName = "ThemeName">
-			<cfset useEnableButton = true>
-			<!--- You need to enter the description manually --->
-				
-			<!--- Is the template active? This determines if the enabled checkbox is checked --->
-			<cfinvoke component="#application.blog.themes#" method="isContentTemplateActive" returnvariable="contentTemplateIsActive">
-				<cfinvokeargument name="contentTemplate" value="#contentTemplateStr#">
-			</cfinvoke>
-
-		  	<!--- Set the class for alternating rows. --->
-		  	<!---After the first row, the content class should be the current class. --->
-		  	<cfset thisContentClass = HtmlUtilsObj.getKendoClass(thisContentClass)>
+			<cfscript>
+				contentTemplateStr = "recentCommentsPod";
+				contentTemplateLabel = "Recent Comments Pod";
+				entityId = "ThemeId";
+				entityName = "ThemeName";
+				useEnableButton = true;
+				// You need to enter the description manually
+				// Is the template active? This determines if the enabled checkbox is checked
+				cfinvoke(component=application.blog.themes, method="isContentTemplateActive", returnvariable="contentTemplateIsActive") {
+					cfinvokeargument(name="contentTemplate", value=contentTemplateStr);
+				}
+				// Set the class for alternating rows.
+				// After the first row, the content class should be the current class.
+				thisContentClass = HtmlUtilsObj.getKendoClass(thisContentClass);
+			</cfscript>
 		  </cfsilent> 
 		  <!-- Border -->
 		  <tr height="2px">
@@ -3760,21 +3778,21 @@
 			//************************************************************************************************--->
 
 			<!--- This logic is easily reproducable with a small number of variables. Set them here. --->
-			<cfset contentTemplateStr = "categoriesPod">
-			<cfset contentTemplateLabel = "Category Archive Pod">
-			<cfset entityId = "ThemeId">
-			<cfset entityName = "ThemeName">
-			<cfset useEnableButton = true>
-			<!--- You need to enter the description manually --->
-				
-			<!--- Is the template active? This determines if the enabled checkbox is checked --->
-			<cfinvoke component="#application.blog.themes#" method="isContentTemplateActive" returnvariable="contentTemplateIsActive">
-				<cfinvokeargument name="contentTemplate" value="#contentTemplateStr#">
-			</cfinvoke>
-
-		  	<!--- Set the class for alternating rows. --->
-		  	<!---After the first row, the content class should be the current class. --->
-		  	<cfset thisContentClass = HtmlUtilsObj.getKendoClass(thisContentClass)>
+			<cfscript>
+				contentTemplateStr = "categoriesPod";
+				contentTemplateLabel = "Category Archive Pod";
+				entityId = "ThemeId";
+				entityName = "ThemeName";
+				useEnableButton = true;
+				// You need to enter the description manually
+				// Is the template active? This determines if the enabled checkbox is checked
+				cfinvoke(component=application.blog.themes, method="isContentTemplateActive", returnvariable="contentTemplateIsActive") {
+					cfinvokeargument(name="contentTemplate", value=contentTemplateStr);
+				}
+				// Set the class for alternating rows.
+				// After the first row, the content class should be the current class.
+				thisContentClass = HtmlUtilsObj.getKendoClass(thisContentClass);
+			</cfscript>
 		  </cfsilent> 
 		  <!-- Border -->
 		  <tr height="2px">
@@ -3910,21 +3928,21 @@
 
 
 			<!--- This logic is easily reproducable with a small number of variables. Set them here. --->
-			<cfset contentTemplateStr = "monthlyArchivesPod">
-			<cfset contentTemplateLabel = "Monthly Archives Pod">
-			<cfset entityId = "ThemeId">
-			<cfset entityName = "ThemeName">
-			<cfset useEnableButton = true>
-			<!--- You need to enter the description manually --->
-				
-			<!--- Is the template active? This determines if the enabled checkbox is checked --->
-			<cfinvoke component="#application.blog.themes#" method="isContentTemplateActive" returnvariable="contentTemplateIsActive">
-				<cfinvokeargument name="contentTemplate" value="#contentTemplateStr#">
-			</cfinvoke>
-
-		  	<!--- Set the class for alternating rows. --->
-		  	<!---After the first row, the content class should be the current class. --->
-		  	<cfset thisContentClass = HtmlUtilsObj.getKendoClass(thisContentClass)>
+			<cfscript>
+				contentTemplateStr = "monthlyArchivesPod";
+				contentTemplateLabel = "Monthly Archives Pod";
+				entityId = "ThemeId";
+				entityName = "ThemeName";
+				useEnableButton = true;
+				// You need to enter the description manually
+				// Is the template active? This determines if the enabled checkbox is checked
+				cfinvoke(component=application.blog.themes, method="isContentTemplateActive", returnvariable="contentTemplateIsActive") {
+					cfinvokeargument(name="contentTemplate", value=contentTemplateStr);
+				}
+				// Set the class for alternating rows.
+				// After the first row, the content class should be the current class.
+				thisContentClass = HtmlUtilsObj.getKendoClass(thisContentClass);
+			</cfscript>
 		  </cfsilent> 
 		  <!-- Border -->
 		  <tr height="2px">
@@ -4060,21 +4078,21 @@
 
 
 			<!--- This logic is easily reproducable with a small number of variables. Set them here. --->
-			<cfset contentTemplateStr = "blogPostCalendarPod">
-			<cfset contentTemplateLabel = "Calendar Pod">
-			<cfset entityId = "ThemeId">
-			<cfset entityName = "ThemeName">
-			<cfset useEnableButton = true>
-			<!--- You need to enter the description manually --->
-				
-			<!--- Is the template active? This determines if the enabled checkbox is checked --->
-			<cfinvoke component="#application.blog.themes#" method="isContentTemplateActive" returnvariable="contentTemplateIsActive">
-				<cfinvokeargument name="contentTemplate" value="#contentTemplateStr#">
-			</cfinvoke>
-
-		  	<!--- Set the class for alternating rows. --->
-		  	<!---After the first row, the content class should be the current class. --->
-		  	<cfset thisContentClass = HtmlUtilsObj.getKendoClass(thisContentClass)>
+			<cfscript>
+				contentTemplateStr = "blogPostCalendarPod";
+				contentTemplateLabel = "Calendar Pod";
+				entityId = "ThemeId";
+				entityName = "ThemeName";
+				useEnableButton = true;
+				// You need to enter the description manually
+				// Is the template active? This determines if the enabled checkbox is checked
+				cfinvoke(component=application.blog.themes, method="isContentTemplateActive", returnvariable="contentTemplateIsActive") {
+					cfinvokeargument(name="contentTemplate", value=contentTemplateStr);
+				}
+				// Set the class for alternating rows.
+				// After the first row, the content class should be the current class.
+				thisContentClass = HtmlUtilsObj.getKendoClass(thisContentClass);
+			</cfscript>
 		  </cfsilent> 
 		  <!-- Border -->
 		  <tr height="2px">
@@ -4138,21 +4156,21 @@
 
 
 			<!--- This logic is easily reproducable with a small number of variables. Set them here. --->
-			<cfset contentTemplateStr = "upcomingEventsPod">
-			<cfset contentTemplateLabel = "Upcoming Events Pod">
-			<cfset entityId = "ThemeId">
-			<cfset entityName = "ThemeName">
-			<cfset useEnableButton = true>
-			<!--- You need to enter the description manually --->
-				
-			<!--- Is the template active? This determines if the enabled checkbox is checked --->
-			<cfinvoke component="#application.blog.themes#" method="isContentTemplateActive" returnvariable="contentTemplateIsActive">
-				<cfinvokeargument name="contentTemplate" value="#contentTemplateStr#">
-			</cfinvoke>
-
-		  	<!--- Set the class for alternating rows. --->
-		  	<!---After the first row, the content class should be the current class. --->
-		  	<cfset thisContentClass = HtmlUtilsObj.getKendoClass(thisContentClass)>
+			<cfscript>
+				contentTemplateStr = "upcomingEventsPod";
+				contentTemplateLabel = "Upcoming Events Pod";
+				entityId = "ThemeId";
+				entityName = "ThemeName";
+				useEnableButton = true;
+				// You need to enter the description manually
+				// Is the template active? This determines if the enabled checkbox is checked
+				cfinvoke(component=application.blog.themes, method="isContentTemplateActive", returnvariable="contentTemplateIsActive") {
+					cfinvokeargument(name="contentTemplate", value=contentTemplateStr);
+				}
+				// Set the class for alternating rows.
+				// After the first row, the content class should be the current class.
+				thisContentClass = HtmlUtilsObj.getKendoClass(thisContentClass);
+			</cfscript>
 		  </cfsilent> 
 		  <!-- Border -->
 		  <tr height="2px">
@@ -4230,9 +4248,11 @@
 		<table align="center" class="k-content" width="100%" cellpadding="2" cellspacing="0">
 		  <cfsilent>
 			<!---The first content class in the table should be empty. --->
-			<cfset thisContentClass = HtmlUtilsObj.getKendoClass('')>
-			<!--- Set the colspan property for borders --->
-			<cfset thisColSpan = "2">
+			<cfscript>
+				thisContentClass = HtmlUtilsObj.getKendoClass('');
+				// Set the colspan property for borders
+				thisColSpan = "2";
+			</cfscript>
 		  </cfsilent>
 		  <!-- Border -->
 		  <tr height="2px">
@@ -4295,21 +4315,21 @@
 		  </tr>
 		<cfsilent>
 		<!--- This logic is easily reproducable with a small number of variables. Set them here. --->
-		<cfset contentTemplateStr = "compositeFooter">
-		<cfset contentTemplateLabel = "Composite Footer">
-		<cfset entityId = "ThemeId">
-		<cfset entityName = "ThemeName">
-		<cfset useEnableButton = true>
-		<!--- You need to enter the description manually --->
-			
-		<!--- Is the template active? This determines if the enabled checkbox is checked --->
-		<cfinvoke component="#application.blog.themes#" method="isContentTemplateActive" returnvariable="contentTemplateIsActive">
-			<cfinvokeargument name="contentTemplate" value="#contentTemplateStr#">
-		</cfinvoke>
-			
-	    <!--- Set the class for alternating rows. --->
-	    <!--- After the first row, the content class should be the current class. --->
-	    <cfset thisContentClass = HtmlUtilsObj.getKendoClass('')>
+		<cfscript>
+			contentTemplateStr = "compositeFooter";
+			contentTemplateLabel = "Composite Footer";
+			entityId = "ThemeId";
+			entityName = "ThemeName";
+			useEnableButton = true;
+			// You need to enter the description manually
+			// Is the template active? This determines if the enabled checkbox is checked
+			cfinvoke(component=application.blog.themes, method="isContentTemplateActive", returnvariable="contentTemplateIsActive") {
+				cfinvokeargument(name="contentTemplate", value=contentTemplateStr);
+			}
+			// Set the class for alternating rows.
+			// After the first row, the content class should be the current class.
+			thisContentClass = HtmlUtilsObj.getKendoClass('');
+		</cfscript>
 	  </cfsilent> 
 		 <!-- Border -->
 		 <tr height="2px">
@@ -4451,13 +4471,14 @@
 		<table align="center" class="k-content" width="100%" cellpadding="2" cellspacing="0">
 		  <cfsilent>
 			<!---The first content class in the table should be empty. --->
-			<cfset thisContentClass = HtmlUtilsObj.getKendoClass('')>
-			<!--- Set the colspan property for borders --->
-			<cfset thisColSpan = "2">
-
-		  <!--- Set the class for alternating rows. --->
-		  <!---After the first row, the content class should be the current class. --->
-		  <cfset thisContentClass = HtmlUtilsObj.getKendoClass(thisContentClass)>
+			<cfscript>
+				thisContentClass = HtmlUtilsObj.getKendoClass('');
+				// Set the colspan property for borders
+				thisColSpan = "2";
+				// Set the class for alternating rows.
+				// After the first row, the content class should be the current class.
+				thisContentClass = HtmlUtilsObj.getKendoClass(thisContentClass);
+			</cfscript>
 		  </cfsilent>
 		  <!-- Border -->
 		  <tr height="2px">

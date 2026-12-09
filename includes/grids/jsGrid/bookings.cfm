@@ -1,8 +1,10 @@
 <!doctype html>
 <cfsilent>
 <!--- jsGrid version of ../kendo/bookings.cfm - the Bookings list (window 94, 2026-10-14), used when Kendo Professional is not loaded. Expects bookingsRange from bookingsList.cfm. Read-only: the date opens a booking (window 95). No delete: bookings keep their history. --->
-<cfset gridName = "bookingsJsGrid">
-<cfset showEditButton = false>
+<cfscript>
+	gridName = "bookingsJsGrid";
+	showEditButton = false;
+</cfscript>
 </cfsilent>
 <html>
 <head><cfoutput>

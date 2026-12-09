@@ -1,20 +1,20 @@
 	<!--- Instantiate the Render.cfc. This will be used to render our directives and create video and map thumbnails --->
-	<cfobject component="#application.rendererComponentPath#" name="RendererObj">
-	
-	<!--- Get the post ( getPostByPostId(postId, showPendingPosts, showRemovedPosts) ) --->
-	<cfset getPost = application.blog.posts.getPostByPostId(URL.optArgs,true,true)>
-	<!---<cfdump var="#getPost#">--->
-		
-	<!--- Get the date posted --->
-	<cfset datePosted = application.Udf.jsDateFormat(getPost[1]["DatePosted"])>
-	<!--- Get the sort order date --->
-	<cfset blogSortDate = getPost[1]["BlogSortDate"]>
-	<!--- Determine if we should check the sync dates checkbox --->
-	<cfif dateCompare(getPost[1]["DatePosted"], getPost[1]["BlogSortDate"]) eq 0>
-		<cfset syncDates = true>
-	<cfelse>
-		<cfset syncDates = false>	
-	</cfif>
+	<cfscript>
+		RendererObj = createObject("component", application.rendererComponentPath);
+		// Get the post ( getPostByPostId(postId, showPendingPosts, showRemovedPosts) )
+		getPost = application.blog.posts.getPostByPostId(URL.optArgs,true,true);
+		// cfdump var="#getPost#"
+		// Get the date posted
+		datePosted = application.Udf.jsDateFormat(getPost[1]["DatePosted"]);
+		// Get the sort order date
+		blogSortDate = getPost[1]["BlogSortDate"];
+		// Determine if we should check the sync dates checkbox
+		if (dateCompare(getPost[1]["DatePosted"], getPost[1]["BlogSortDate"]) eq 0) {
+			syncDates = true;
+		} else {
+			syncDates = false;
+		}
+	</cfscript>
 		
 	<script>
 		
@@ -73,9 +73,11 @@
 	<table align="center" class="k-content tableBorder" width="100%" cellpadding="2" cellspacing="0" border="0">
 	  <cfsilent>
 			<!---The first content class in the table should be empty. --->
-			<cfset thisContentClass = HtmlUtilsObj.getKendoClass('')>
-			<!--- Set the colspan property for borders --->
-			<cfset thisColSpan = "2">
+			<cfscript>
+				thisContentClass = HtmlUtilsObj.getKendoClass('');
+				// Set the colspan property for borders
+				thisColSpan = "2";
+			</cfscript>
 	  </cfsilent>
 	  <tr height="1px">
 		  <td align="left" valign="top" colspan="2" class="<cfoutput>#thisContentClass#</cfoutput>"></td>

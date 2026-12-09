@@ -1,9 +1,13 @@
-<cfset lowerToolBarIconColor = "FFF">
-<cfset toolBarButtonHoverColor = "FFF">
-<cfset toolBarButtonSelect = "a9a9a9">
-<cfset topMenuBarBgColor = "363940"><!---Dark color is 363940--->
-<cfset topMenuBarTextColor = "363940"><!---Dark color is 363940--->
-<cfset lowerMenuBarTextColor = "363940">
+<cfscript>
+	lowerToolBarIconColor = "FFF";
+	toolBarButtonHoverColor = "FFF";
+	toolBarButtonSelect = "a9a9a9";
+	topMenuBarBgColor = "363940";
+	// Dark color is 363940
+	topMenuBarTextColor = "363940";
+	// Dark color is 363940
+	lowerMenuBarTextColor = "363940";
+</cfscript>
 
 /**
 * Copyright (c) Tiny Technologies, Inc. All rights reserved.

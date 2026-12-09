@@ -61,10 +61,13 @@ instead of going straight to the administrative site. Added here, outside the ca
 <cfif application.Udf.isLoggedIn()>
 <!--- Notifications (2026-11-16, owner): galaxieNotify(title, message, type), for signed-in administrators only for now. See assets/js/galaxieNotify.js. --->
 <!--- The same type as the scripts around it, so it waits for jQuery and Kendo like they do. --->
-<cftry>
-	<cfset galaxieNotifyJsVersion = dateTimeFormat(getFileInfo(expandPath(application.baseUrl & "/assets/js/galaxieNotify.js")).lastModified, "yyyymmddHHnnss")>
-	<cfcatch type="any"><cfset galaxieNotifyJsVersion = application.blog.getVersion()></cfcatch>
-</cftry>
+<cfscript>
+	try {
+		galaxieNotifyJsVersion = dateTimeFormat(getFileInfo(expandPath(application.baseUrl & "/assets/js/galaxieNotify.js")).lastModified, "yyyymmddHHnnss");
+	} catch (any cfcatch) {
+		galaxieNotifyJsVersion = application.blog.getVersion();
+	}
+</cfscript>
 <script type="<cfoutput>#scriptTypeString#</cfoutput>" src="<cfoutput>#application.baseUrl#/assets/js/galaxieNotify.js?v=#encodeForUrl(galaxieNotifyJsVersion)#</cfoutput>"></script>
 <script type="<cfoutput>#scriptTypeString#</cfoutput>">galaxieNotify.init({ baseUrl: "<cfoutput>#jsStringFormat(application.baseUrl)#</cfoutput>" });</script>
 <script type="<cfoutput>#scriptTypeString#</cfoutput>">
@@ -92,11 +95,14 @@ starts when something on the page shows comments (assets/js/galaxieLiveComments.
 <cfset liveUpdateSettings = application.blog.visitors.getLiveUpdates()>
 <cfif liveUpdateSettings.on and not application.includeDisqus>
 <!--- With the files' dates (2026-11-16), so a browser picks up a changed copy instead of the one it kept. --->
-<cftry>
-	<cfset liveJsVersion = dateTimeFormat(getFileInfo(expandPath(application.baseUrl & "/assets/js/galaxieLiveComments.js")).lastModified, "yyyymmddHHnnss")
-		& dateTimeFormat(getFileInfo(expandPath(application.baseUrl & "/assets/js/galaxiePulse.js")).lastModified, "HHnnss")>
-	<cfcatch type="any"><cfset liveJsVersion = application.blog.getVersion()></cfcatch>
-</cftry>
+<cfscript>
+	try {
+		liveJsVersion = dateTimeFormat(getFileInfo(expandPath(application.baseUrl & "/assets/js/galaxieLiveComments.js")).lastModified, "yyyymmddHHnnss")
+		& dateTimeFormat(getFileInfo(expandPath(application.baseUrl & "/assets/js/galaxiePulse.js")).lastModified, "HHnnss");
+	} catch (any cfcatch) {
+		liveJsVersion = application.blog.getVersion();
+	}
+</cfscript>
 <script src="<cfoutput>#application.baseUrl#/assets/js/galaxiePulse.js?v=#encodeForUrl(liveJsVersion)#</cfoutput>" defer></script>
 <script src="<cfoutput>#application.baseUrl#/assets/js/galaxieLiveComments.js?v=#encodeForUrl(liveJsVersion)#</cfoutput>" defer></script>
 <script>
@@ -111,11 +117,13 @@ starts when something on the page shows comments (assets/js/galaxieLiveComments.
 the subscribers, or one of the blog's posts new on cfblogs.org, on every
 page a signed-in admin has open. They come on the admin:activity channel (blog.cfc adminActivity), which only admins can read. --->
 <!--- The kinds this admin turned off in their User Profile (Notifications panel), and the ones their role doesn't open, are skipped (models/NotificationSettings.cfc). --->
-<cfset notifyOff = []>
-<cftry>
-	<cfset notifyOff = createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".models.NotificationSettings" : "models.NotificationSettings").init().getSkipped(val(application.blog.users.getUserIdByUserName(session.userName ?: "")), session.capabilityList ?: "", session.roles ?: "")>
-	<cfcatch type="any"></cfcatch>
-</cftry>
+<cfscript>
+	notifyOff = [];
+	try {
+		notifyOff = createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".models.NotificationSettings" : "models.NotificationSettings").init().getSkipped(val(application.blog.users.getUserIdByUserName(session.userName ?: "")), session.capabilityList ?: "", session.roles ?: "");
+	} catch (any cfcatch) {
+	}
+</cfscript>
 <script>
 	document.addEventListener("DOMContentLoaded", function () {
 		if (!window.galaxiePulse) { return; }

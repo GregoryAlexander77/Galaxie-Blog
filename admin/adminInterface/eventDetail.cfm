@@ -4,52 +4,58 @@ straight away by ProxyController.cfc's saveEvent (no need to save the post); Rem
 a form people fill in on the event card, an optional capacity in people, "how many are coming", and when sign-ups close; See
 sign-ups opens window 100. Paid sign-ups (a price per person, paid through Stripe when signing up, refunded when cancelled early
 enough) need Payments set up in Blog Options. See models/Events.cfc. --->
-<cfset eventPostId = val(URL.optArgs)>
-<cfset eventPost = application.blog.posts.getPostByPostId(postId = eventPostId, showPendingPosts = true, showRemovedPosts = true)>
-<!--- The blog owner is the default organizer (owner, 10-16): someone else may write the post for them. Falls back to the post's author. --->
-<cfset eventOwnerUserId = len(application.blogOwner ?: "") ? application.blog.users.getUserIdByUserName(application.blogOwner) : 0>
-<cfset eventDefaultOrganizerRef = eventOwnerUserId gt 0 ? "user:" & eventOwnerUserId : (arrayLen(eventPost) and val(eventPost[1]["UserId"]) ? "user:" & eventPost[1]["UserId"] : "")>
-<cfset theEvent = application.events.getEvent(eventPostId)>
-<cfset isNewEvent = structIsEmpty(theEvent)>
-<cfset eventLocations = application.locations.getLocations()>
-<cfset eventBlogZone = application.blog.getBlogTimeZoneId()>
-<!--- A new event starts as next Saturday 7-9 PM, in the blog's time zone. --->
-<cfif isNewEvent>
-	<cfset eventStartDefault = dateAdd("d", 7 - dayOfWeek(application.blog.blogNow()) + (dayOfWeek(application.blog.blogNow()) eq 7 ? 7 : 0), application.blog.blogNow())>
-	<cfset theEvent = { startLocal: dateFormat(eventStartDefault, "yyyy-mm-dd") & " 19:00", endLocal: dateFormat(eventStartDefault, "yyyy-mm-dd") & " 21:00", timeZone: eventBlogZone, allDay: false, status: "scheduled", organizerName: "", organizerUrl: (len(eventDefaultOrganizerRef) ? "person:" & eventDefaultOrganizerRef : ""), cost: "", ticketUrl: "", locationIds: [], webFormId: 0, capacity: 0, askPartySize: false, maxPartySize: 4, rsvpClosesLocal: "", price: 0, refundHours: 24 }>
-</cfif>
-<!--- Time zones with region names (eg. Europe/London), sorted. --->
-<cfset eventZones = []>
-<cfloop array="#createObject('java', 'java.time.ZoneId').getAvailableZoneIds().toArray()#" index="thisZone">
-	<cfif reFind("^(Africa|America|Antarctica|Asia|Atlantic|Australia|Europe|Indian|Pacific)/", thisZone)><cfset arrayAppend(eventZones, thisZone)></cfif>
-</cfloop>
-<cfset arraySort(eventZones, "textnocase")>
-<!--- The dropdown reads "America/Los Angeles"; the value keeps the real id, "America/Los_Angeles". --->
-<cfset eventZoneChoices = []>
-<cfloop array="#eventZones#" index="thisZone"><cfset arrayAppend(eventZoneChoices, { "text": replace(thisZone, "_", " ", "all"), "value": thisZone })></cfloop>
-<!--- RSVP: the forms to choose from, and how many are coming so far. --->
-<cfset eventForms = application.webForms.getForms()>
-<!--- Organizer (2026-10-16): a person (the blog owner by default) - one of the users, or someone in Members shown on the site
-(models/People.cfc: users and PersonCard profiles, 2026-10-17) - this blog, or someone else typed in. A person is stored as
-person:user:5 / person:guest:3 in OrganizerUrl ("guest" is only the internal name for a profile). --->
-<cfset eventPeople = application.events.getPeople().getCards()>
-<cfif left(theEvent.organizerUrl, 7) eq "person:">
-	<cfset eventOrganizerMode = "person">
-	<cfset eventOrganizerRef = mid(theEvent.organizerUrl, 8, 50)>
-<cfelseif not len(theEvent.organizerName) or (theEvent.organizerName eq application.BlogDbObj.getBlogTitle() and (not len(theEvent.organizerUrl) or theEvent.organizerUrl eq application.blogHostUrl))>
-	<cfset eventOrganizerMode = "blog">
-	<cfset eventOrganizerRef = eventDefaultOrganizerRef>
-<cfelse>
-	<cfset eventOrganizerMode = "other">
-	<cfset eventOrganizerRef = eventDefaultOrganizerRef>
-</cfif>
-<cfset eventOrganizerChoices = []>
-<cfloop array="#eventPeople#" index="thisPerson">
-	<cfset arrayAppend(eventOrganizerChoices, { "ref": thisPerson.ref, "name": thisPerson.name, "group": thisPerson.kind eq "guest" ? "Members shown on the site" : "Users" })>
-</cfloop>
-<cfset eventRsvpState = isNewEvent ? {} : application.events.getRsvpState(theEvent)>
-<cfset eventPaymentsReady = application.payments.getStatus().ready>
-<cfset arrayPrepend(eventZones, "UTC")>
+<cfscript>
+	eventPostId = val(URL.optArgs);
+	eventPost = application.blog.posts.getPostByPostId(postId = eventPostId, showPendingPosts = true, showRemovedPosts = true);
+	// The blog owner is the default organizer (owner, 10-16): someone else may write the post for them. Falls back to the post's author.
+	eventOwnerUserId = len(application.blogOwner ?: "") ? application.blog.users.getUserIdByUserName(application.blogOwner) : 0;
+	eventDefaultOrganizerRef = eventOwnerUserId gt 0 ? "user:" & eventOwnerUserId : (arrayLen(eventPost) and val(eventPost[1]["UserId"]) ? "user:" & eventPost[1]["UserId"] : "");
+	theEvent = application.events.getEvent(eventPostId);
+	isNewEvent = structIsEmpty(theEvent);
+	eventLocations = application.locations.getLocations();
+	eventBlogZone = application.blog.getBlogTimeZoneId();
+	// A new event starts as next Saturday 7-9 PM, in the blog's time zone.
+	if (isNewEvent) {
+		eventStartDefault = dateAdd("d", 7 - dayOfWeek(application.blog.blogNow()) + (dayOfWeek(application.blog.blogNow()) eq 7 ? 7 : 0), application.blog.blogNow());
+		theEvent = { startLocal: dateFormat(eventStartDefault, "yyyy-mm-dd") & " 19:00", endLocal: dateFormat(eventStartDefault, "yyyy-mm-dd") & " 21:00", timeZone: eventBlogZone, allDay: false, status: "scheduled", organizerName: "", organizerUrl: (len(eventDefaultOrganizerRef) ? "person:" & eventDefaultOrganizerRef : ""), cost: "", ticketUrl: "", locationIds: [], webFormId: 0, capacity: 0, askPartySize: false, maxPartySize: 4, rsvpClosesLocal: "", price: 0, refundHours: 24 };
+	}
+	// Time zones with region names (eg. Europe/London), sorted.
+	eventZones = [];
+	for (thisZone in createObject('java', 'java.time.ZoneId').getAvailableZoneIds().toArray()) {
+		if (reFind("^(Africa|America|Antarctica|Asia|Atlantic|Australia|Europe|Indian|Pacific)/", thisZone)) {
+			arrayAppend(eventZones, thisZone);
+		}
+	}
+	arraySort(eventZones, "textnocase");
+	// The dropdown reads "America/Los Angeles"; the value keeps the real id, "America/Los_Angeles".
+	eventZoneChoices = [];
+	for (thisZone in eventZones) {
+		arrayAppend(eventZoneChoices, { "text": replace(thisZone, "_", " ", "all"), "value": thisZone });
+	}
+	// RSVP: the forms to choose from, and how many are coming so far.
+	eventForms = application.webForms.getForms();
+	// Organizer (2026-10-16): a person (the blog owner by default) - one of the users, or someone in Members shown on the site
+	// (models/People.cfc: users and PersonCard profiles, 2026-10-17) - this blog, or someone else typed in. A person is stored as
+	// person:user:5 / person:guest:3 in OrganizerUrl ("guest" is only the internal name for a profile).
+	eventPeople = application.events.getPeople().getCards();
+	if (left(theEvent.organizerUrl, 7) eq "person:") {
+		eventOrganizerMode = "person";
+		eventOrganizerRef = mid(theEvent.organizerUrl, 8, 50);
+	} else if (not len(theEvent.organizerName) or (theEvent.organizerName eq application.BlogDbObj.getBlogTitle() and (not len(theEvent.organizerUrl) or theEvent.organizerUrl eq application.blogHostUrl))) {
+		eventOrganizerMode = "blog";
+		eventOrganizerRef = eventDefaultOrganizerRef;
+	} else {
+		eventOrganizerMode = "other";
+		eventOrganizerRef = eventDefaultOrganizerRef;
+	}
+	eventOrganizerChoices = [];
+	for (thisPerson in eventPeople) {
+		arrayAppend(eventOrganizerChoices, { "ref": thisPerson.ref, "name": thisPerson.name, "group": thisPerson.kind eq "guest" ? "Members shown on the site" : "Users" });
+	}
+	eventRsvpState = isNewEvent ? {} : application.events.getRsvpState(theEvent);
+	eventPaymentsReady = application.payments.getStatus().ready;
+	arrayPrepend(eventZones, "UTC");
+</cfscript>
 
 <script>
 	<!--- Use the sign-up form (was "Set up forms", owner 10-16; renamed 11-20): the blog's own sign-up form, made the first time - chosen for this event, then opened so it can be changed. --->
@@ -435,8 +441,10 @@ person:user:5 / person:guest:3 in OrganizerUrl ("guest" is only the internal nam
 	</tr>
 	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
 	<!--- Member group (2026-11-19, members-only step 7): who signs up goes into this group (MemberGroups.cfc syncBookingGroups). --->
-	<cfset eventGroupAccess = structKeyExists(application, "memberGroups") ? application.memberGroups.parseGroupAccess(application.events.getSetting(eventPostId, "memberGroupAccess")) : { groupId: 0, until: "always" }>
-	<cfset eventGroups = structKeyExists(application, "memberGroups") ? application.memberGroups.getGroups() : []>
+	<cfscript>
+		eventGroupAccess = structKeyExists(application, "memberGroups") ? application.memberGroups.parseGroupAccess(application.events.getSetting(eventPostId, "memberGroupAccess")) : { groupId: 0, until: "always" };
+		eventGroups = structKeyExists(application, "memberGroups") ? application.memberGroups.getGroups() : [];
+	</cfscript>
 	<tr>
 		<td class="#blockClass#" align="right"><label for="eventMemberGroup">Member group:</label></td>
 		<td class="#blockClass#">
@@ -477,7 +485,10 @@ person:user:5 / person:guest:3 in OrganizerUrl ("guest" is only the internal nam
 		<td class="#blockClass#"><button type="button" class="k-button k-primary" id="eventSubmit">Save event</button><cfif not isNewEvent> <button type="button" class="k-button" id="eventDelete" title="Take the event details off; the post stays">Remove event</button></cfif></td>
 	</tr>
 	<!--- Notes (2026-10-22): a private note on this, at the bottom of the window. --->
-	<cfset notesKind = "event"><cfset notesItemId = (isNewEvent ? 0 : eventPostId)><cfinclude template="adminNotes.cfm">
+	<cfscript>
+		notesKind = "event";
+		notesItemId = (isNewEvent ? 0 : eventPostId);
+	</cfscript><cfinclude template="adminNotes.cfm">
 </table>
 </cfoutput>
 

@@ -14,26 +14,27 @@
 <!--- 
 ********* Content template common logic *********
 Other than setting the thisTemplate var, this logic is identical for most of the content output templates --->
-<cfset thisTemplate = "monthlyArchivesPod">
-<!--- The following logic does not need to be modified and will work with most of the content output templates --->
-<!--- Reset our display content output var --->
-<cfset displayContentOutputData = false>
-<!--- This template drives the navigation menu and is a unordered HTML list. This template uses the getContentOutputData function to determine the content. It will display custom content that is in the database or use the default code below if no custom code exists  --->
-<cfinvoke component="#application.blog.themes#" method="getContentOutputData" returnvariable="contentOutputData">
-	<cfinvokeargument name="contentTemplate" value="#thisTemplate#">
-	<cfinvokeargument name="isMobile" value="#session.isMobile#">
-	<cfif isDefined("URL.optArgs") and len(URL.optArgs)>
-		<cfinvokeargument name="themeRef" value="#URL.optArgs#">
-	</cfif>
-</cfinvoke>		
-<!--- Determine if we should display the data or use the default HTML --->
-<cfif len(contentOutputData)>
-	<cfset displayContentOutputData = true>		
-</cfif>
-<!--- ********* End content template logic *********--->
-
-<!--- get the last 5 years by default. If you want all months/years, remove the param --->
-<cfset getMonthlyArchives = application.blog.posts.getArchives(archiveYears=5)>
+<cfscript>
+	thisTemplate = "monthlyArchivesPod";
+	// The following logic does not need to be modified and will work with most of the content output templates
+	// Reset our display content output var
+	displayContentOutputData = false;
+	// This template drives the navigation menu and is a unordered HTML list. This template uses the getContentOutputData function to determine the content. It will display custom content that is in the database or use the default code below if no custom code exists
+	cfinvoke(component=application.blog.themes, method="getContentOutputData", returnvariable="contentOutputData") {
+		cfinvokeargument(name="contentTemplate", value=thisTemplate);
+		cfinvokeargument(name="isMobile", value=session.isMobile);
+		if (isDefined("URL.optArgs") and len(URL.optArgs)) {
+			cfinvokeargument(name="themeRef", value=URL.optArgs);
+		}
+	}
+	// Determine if we should display the data or use the default HTML
+	if (len(contentOutputData)) {
+		displayContentOutputData = true;
+	}
+	// ********* End content template logic *********
+	// get the last 5 years by default. If you want all months/years, remove the param
+	getMonthlyArchives = application.blog.posts.getArchives(archiveYears=5);
+</cfscript>
 
 </cfsilent>
 <cfif displayContentOutputData>
@@ -48,9 +49,11 @@ Other than setting the thisTemplate var, this logic is identical for most of the
 	<cfloop from="1" to="#arrayLen(getMonthlyArchives)#" index="i">
 		<cfsilent>
 		<!--- Extract the values from the array. --->
-		<cfset previousMonths = getMonthlyArchives[i]["PreviousMonths"]>
-		<cfset previousYears = getMonthlyArchives[i]["PreviousYears"]>
-		<cfset entryCount = getMonthlyArchives[i]["EntryCount"]>
+		<cfscript>
+			previousMonths = getMonthlyArchives[i]["PreviousMonths"];
+			previousYears = getMonthlyArchives[i]["PreviousYears"];
+			entryCount = getMonthlyArchives[i]["EntryCount"];
+		</cfscript>
 		</cfsilent>
 		<tr class="<cfoutput>#iif(i MOD 2,DE('k-content'),DE('k-alt'))#</cfoutput>">
 			<!---Create alternating rows in the table. The Kendo classes which we will use are k-alt and k-content.

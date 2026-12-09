@@ -10,30 +10,35 @@
 
 	What was entered before (the session, or galaxie.ini.cfm) is filled in again, so a reload or a return keeps it.
 --->
-<cfsetting showdebugoutput="false">
-<cffunction name="remembered" returntype="string" output="false" hint="A value from this install: the session first, then galaxie.ini.cfm.">
-	<cfargument name="name" type="string" required="true">
-	<cfargument name="default" type="string" required="false" default="">
-	<cfset var fromIni = "">
-	<cfif structKeyExists(session, arguments.name) and isSimpleValue(session[arguments.name]) and len(trim(session[arguments.name]))><cfreturn trim(session[arguments.name])></cfif>
-	<cftry>
-		<cfset fromIni = trim(getProfileString(application.iniFile, "default", arguments.name))>
-		<cfif len(fromIni)><cfreturn fromIni></cfif>
-		<cfcatch type="any"></cfcatch>
-	</cftry>
-	<cfreturn arguments.default>
-</cffunction>
-<!--- The address this page was opened at, without /installer/initial/..., as the site's address to start from. --->
-<cfset portPart = listFind("80,443", cgi.server_port) ? "" : ":" & cgi.server_port>
-<cfset sitePath = reReplaceNoCase(cgi.script_name, "/installer/initial/.*$", "")>
-<cfset guessedUrl = (cgi.https eq "on" ? "https://" : "http://") & cgi.server_name & portPart & sitePath>
-<cfset blogUrl = reReplaceNoCase(remembered("blogUrl", guessedUrl), "/index\.cfm$", "")>
-<cfset values = {
+<cfscript>
+	cfsetting(showdebugoutput="false");
+	string function remembered(required string name, string default="") output="false" hint="A value from this install: the session first, then galaxie.ini.cfm." {
+		var fromIni = "";
+		if (structKeyExists(session, arguments.name) and isSimpleValue(session[arguments.name]) and len(trim(session[arguments.name]))) {
+			return trim(session[arguments.name]);
+		}
+		try {
+			fromIni = trim(getProfileString(application.iniFile, "default", arguments.name));
+			if (len(fromIni)) {
+				return fromIni;
+			}
+		} catch (any cfcatch) {
+		}
+		return arguments.default;
+	}
+
+	// The address this page was opened at, without /installer/initial/..., as the site's address to start from.
+	portPart = listFind("80,443", cgi.server_port) ? "" : ":" & cgi.server_port;
+	sitePath = reReplaceNoCase(cgi.script_name, "/installer/initial/.*$", "");
+	guessedUrl = (cgi.https eq "on" ? "https://" : "http://") & cgi.server_name & portPart & sitePath;
+	blogUrl = reReplaceNoCase(remembered("blogUrl", guessedUrl), "/index\.cfm$", "");
+	values = {
 	"blogUrl": blogUrl, "blogTitle": remembered("blogTitle"), "dsn": remembered("dsn"), "databaseType": remembered("databaseType", "sqlServer"),
 	"firstName": remembered("firstName"), "lastName": remembered("lastName"), "profileDisplayName": remembered("profileDisplayName"),
 	"email": remembered("email"), "website": remembered("website"), "userName": remembered("userName"),
 	"securityAnswer1": remembered("securityAnswer1"), "securityAnswer2": remembered("securityAnswer2"), "securityAnswer3": remembered("securityAnswer3")
-}>
+};
+</cfscript>
 <!DOCTYPE html>
 <html lang="en">
 <head>

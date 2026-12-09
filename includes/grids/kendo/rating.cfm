@@ -8,14 +8,16 @@
 	+ csrfToken, which works fine called from either grid library) via a custom command button
 	instead of Kendo's built in destroy transport, using the same ExtYesNoDialog confirm pattern
 	used elsewhere in this app rather than jsGrid's deleteConfirm option. --->
-<cfset gridName = "ratingGrid">
-<cfparam name="pageTitle" default="" type="string">
-<cfset getUrl = application.baseUrl & '/api/Comments.cfc?method=getReactionsForGrid&gridType=kendo'>
-<cfif structKeyExists(URL, "optArgs") and isNumeric(URL.optArgs) and URL.optArgs gt 0>
-	<cfset getUrl = getUrl & '&ipAddressId=' & URL.optArgs>
-	<cfset pageTitle = "Reactions By IP">
-</cfif>
-<cfset getUrl = getUrl & '&csrfToken=' & csrfToken>
+<cfscript>
+	gridName = "ratingGrid";
+	param name="pageTitle" default="" type="string";
+	getUrl = application.baseUrl & '/api/Comments.cfc?method=getReactionsForGrid&gridType=kendo';
+	if (structKeyExists(URL, "optArgs") and isNumeric(URL.optArgs) and URL.optArgs gt 0) {
+		getUrl = getUrl & '&ipAddressId=' & URL.optArgs;
+		pageTitle = "Reactions By IP";
+	}
+	getUrl = getUrl & '&csrfToken=' & csrfToken;
+</cfscript>
 </cfsilent>
 <html>
 <head><cfoutput>

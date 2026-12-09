@@ -1,104 +1,98 @@
-<cfset scriptTypeString = "deferjs"><!---deferjs text/javascript--->
-<cfset parallaxName = "delicateArch">
-<cfset webpImageSupported = true>
-	
-<!--- Notes: this template can be reused. However, we need to keep track if the template was loaded prior to the current scene in order not to duplicate the logic. We will be setting a gsapTemplateLoaded var which will be set to true at the end of the page. --->
-<cfparam name="gsapTemplateLoaded" type="boolean" default="false">
-
-<!--- Do webp? --->
-<cfif webpImageSupported>
-	<!--- Overwrite the headerBodyDividerImage var and change the extension to .webp--->
-	<cfset imageExtension = "webp">
-<cfelse>
-	<cfset imageExtension = "png">
-</cfif>
-<!--- We are using smaller image sizes for mobile. --->
-<cfif session.isMobile>
-	<cfset imageWidth = "640">
-<cfelse>
-	<cfset imageWidth = "980">
-</cfif>
-	
-<cfset h2FontSize = "1.8em">
-<cfset h3FontSize = "1.4em">
-<cfset paragraphFontSize = "1.2em">
-	
-<!--- Set the text and parallax images --->	
-<cfset cb01Header = "Introducing Galaxie Blog">
-<cfset cb01Text1 = "Galaxie Blog is a free open source ColdFusion based blog.">
-<cfset cb01Text2 = "It is intended to be the most beautiful and functional open sourced ColdFusion based blog in the world.">
-<cfset cb02Header = "Stunning Mobile Interface...">
-<cfset cb02Text1 = "Galaxie Blog is a responsive website that offers nearly identical functionality for both desktop and mobile devices.">
-<cfset cb02Text2 = "">
-<cfset slide02Header = "Galaxie Blog is Eminently Themeable">
-<cfset slide02Text1 = "Galaxie Blog has dozens of professionally designed pre-defined themes.">
-<cfset slide02Text2 = "Changing the look and feel of you blog does not require any coding, you can use web based interfaces to perfectly adjust each theme.">
-<cfset cb03Header = "Versatile Post Formats...">
-<cfset cb03Text1 = "Add podcasts, thumbnails, images, and enclosures. Blog entries support using inline .css, scripts, and HTML.">
-<cfset cb03Text2 = "">
-<cfset slide03Header = "Add Engaging Content and Special Effects...">
-<cfset slide03Text1 = "Includes a HTML5 media player as well as a Flash player to allow users to add various media.">
-<cfset slide03Text2 = "Galaxie Blog also has built in support for animations using the <b>Green Sock Animation Platform.</b>">
-<cfset cb04Header = "Display Your Code...">
-<cfset cb04Text1 = "Easilly display your code by wrapping your posts with 'code' tags. The code will be displayed and will be automatically adjusted to match your theme.">
-<cfset cb04Text2 = "">
-<cfset slide04Header = "Interact With Your Users...">
-<cfset slide04Text1 = "Galaxie Blog allows users to add comments and use their own gravatar.">
-<cfset slide04Text2 = "Captcha support and blog moderation capabilities are included.">
-<cfset cb05Header = "Share Your Content...">
-<cfset cb05Text1 = "Allow readers to share your blog content with built-in social media sharing.">
-<cfset cb05Text2 = "Users can subscribe to your blog or subscribe to a selected post. Galaxie Blog also can share your content with various communities via RSS feeds.">
-<cfset slide05Header = "Organize And Find Your Posts...">
-<cfset slide05Text1 = "Categories and tag support are built-in. You can also associate your blog entries and related posts.">
-<cfset slide05Text2 = "Find your posts using a search engine at the top of the site. Posts are also  automatically displayed by date and can be selected using a calendar control.">
-<cfset cb06Header = "Optimized for Search Engines">
-<cfset cb06Text1 = "Galaxie Blog is SEO friendly and has a 100% google SEO score.">
-<cfset cb06Text2 = "">
-<cfset slide06Header = "The Future of Galaxie Blog...">
-<cfset slide06Text1 = "I intend using Galaxie Blog for my own personal blog, and it is a key component of my own personal portfolio.">
-<cfset slide06Text2 = "I am adding capabilities to use a rich editor within a mobile interface to quickly share my personal photography while out in the field.">
-	
-<!--- Content block gradients. --->
-<cfset contentBlock1Gradient = "blueGradient">
-<cfset contentBlock2Gradient = "burntOrangeGradient">
-<cfset contentBlock3Gradient = "greenGradient">
-<cfset contentBlock4Gradient = "blueGradient">
-<cfset contentBlock5Gradient = "burntOrangeGradient">
-<cfset contentBlock6Gradient = "greenGradient">
-	
-<!--- Parallax images --->
-<cfset parallaxImage1 = "/images/parallax/blog/arch/1.png">
-<cfset parallaxImage2 = "/images/parallax/blog/arch/2.png">
-<cfset parallaxImage3 = "/images/parallax/blog/arch/3.png">
-<cfset parallaxImage4 = "/images/parallax/blog/arch/4.png">
-<cfset parallaxImage5 = "/images/parallax/blog/arch/5.png">
-<cfset parallaxImage6 = "/images/parallax/blog/arch/6.png">
-<!--- Set the parallax divider at the end of the scene. --->
-<cfset parallaxDividerColor = "8F542F">
-	
-<!--- Background images --->
-<cfset slide02BgImage = "/images/background/gregoryalexander/blog/yellowStoneRedMedHigh.jpg">
-<cfset slide03BgImage = "/images/background/gregoryalexander/blog/zionValleyMedHigh.jpg">
-<cfset slide04BgImage = "/images/background/gregoryalexander/blog/staircaseMedHigh.jpg">
-<cfset slide05BgImage = "/images/background/gregoryalexander/blog/weepingRockFlippedLowRes.jpg">
-<cfset slide06BgImage = "/images/background/gregoryalexander/bandonSunsetLowRes.jpg">
-	
-<!--- Notes: this template can be reused. However, we need to keep track if the template was loaded prior to the current scene in order not to duplicate the logic. We will be setting a gsapTemplateLoaded var which will be set to true at the end of the page. --->
-<cfparam name="gsapTemplateLoaded" type="boolean" default="false">
-
-<!--- Do webp? --->
-<cfif webpImageSupported>
-	<!---Overwrite the headerBodyDividerImage var and change the extension to .webp--->
-	<cfset imageExtension = "webp">
-<cfelse>
-	<cfset imageExtension = "png">
-</cfif>
-<!--- We are using smaller image sizes for mobile. --->
-<cfif session.isMobile>
-	<cfset imageWidth = "640">
-<cfelse>
-	<cfset imageWidth = "980">
-</cfif>
+<cfscript>
+	scriptTypeString = "deferjs";
+	// deferjs text/javascript
+	parallaxName = "delicateArch";
+	webpImageSupported = true;
+	// Notes: this template can be reused. However, we need to keep track if the template was loaded prior to the current scene in order not to duplicate the logic. We will be setting a gsapTemplateLoaded var which will be set to true at the end of the page.
+	param name="gsapTemplateLoaded" type="boolean" default="false";
+	// Do webp?
+	if (webpImageSupported) {
+		// Overwrite the headerBodyDividerImage var and change the extension to .webp
+		imageExtension = "webp";
+	} else {
+		imageExtension = "png";
+	}
+	// We are using smaller image sizes for mobile.
+	if (session.isMobile) {
+		imageWidth = "640";
+	} else {
+		imageWidth = "980";
+	}
+	h2FontSize = "1.8em";
+	h3FontSize = "1.4em";
+	paragraphFontSize = "1.2em";
+	// Set the text and parallax images
+	cb01Header = "Introducing Galaxie Blog";
+	cb01Text1 = "Galaxie Blog is a free open source ColdFusion based blog.";
+	cb01Text2 = "It is intended to be the most beautiful and functional open sourced ColdFusion based blog in the world.";
+	cb02Header = "Stunning Mobile Interface...";
+	cb02Text1 = "Galaxie Blog is a responsive website that offers nearly identical functionality for both desktop and mobile devices.";
+	cb02Text2 = "";
+	slide02Header = "Galaxie Blog is Eminently Themeable";
+	slide02Text1 = "Galaxie Blog has dozens of professionally designed pre-defined themes.";
+	slide02Text2 = "Changing the look and feel of you blog does not require any coding, you can use web based interfaces to perfectly adjust each theme.";
+	cb03Header = "Versatile Post Formats...";
+	cb03Text1 = "Add podcasts, thumbnails, images, and enclosures. Blog entries support using inline .css, scripts, and HTML.";
+	cb03Text2 = "";
+	slide03Header = "Add Engaging Content and Special Effects...";
+	slide03Text1 = "Includes a HTML5 media player as well as a Flash player to allow users to add various media.";
+	slide03Text2 = "Galaxie Blog also has built in support for animations using the <b>Green Sock Animation Platform.</b>";
+	cb04Header = "Display Your Code...";
+	cb04Text1 = "Easilly display your code by wrapping your posts with 'code' tags. The code will be displayed and will be automatically adjusted to match your theme.";
+	cb04Text2 = "";
+	slide04Header = "Interact With Your Users...";
+	slide04Text1 = "Galaxie Blog allows users to add comments and use their own gravatar.";
+	slide04Text2 = "Captcha support and blog moderation capabilities are included.";
+	cb05Header = "Share Your Content...";
+	cb05Text1 = "Allow readers to share your blog content with built-in social media sharing.";
+	cb05Text2 = "Users can subscribe to your blog or subscribe to a selected post. Galaxie Blog also can share your content with various communities via RSS feeds.";
+	slide05Header = "Organize And Find Your Posts...";
+	slide05Text1 = "Categories and tag support are built-in. You can also associate your blog entries and related posts.";
+	slide05Text2 = "Find your posts using a search engine at the top of the site. Posts are also  automatically displayed by date and can be selected using a calendar control.";
+	cb06Header = "Optimized for Search Engines";
+	cb06Text1 = "Galaxie Blog is SEO friendly and has a 100% google SEO score.";
+	cb06Text2 = "";
+	slide06Header = "The Future of Galaxie Blog...";
+	slide06Text1 = "I intend using Galaxie Blog for my own personal blog, and it is a key component of my own personal portfolio.";
+	slide06Text2 = "I am adding capabilities to use a rich editor within a mobile interface to quickly share my personal photography while out in the field.";
+	// Content block gradients.
+	contentBlock1Gradient = "blueGradient";
+	contentBlock2Gradient = "burntOrangeGradient";
+	contentBlock3Gradient = "greenGradient";
+	contentBlock4Gradient = "blueGradient";
+	contentBlock5Gradient = "burntOrangeGradient";
+	contentBlock6Gradient = "greenGradient";
+	// Parallax images
+	parallaxImage1 = "/images/parallax/blog/arch/1.png";
+	parallaxImage2 = "/images/parallax/blog/arch/2.png";
+	parallaxImage3 = "/images/parallax/blog/arch/3.png";
+	parallaxImage4 = "/images/parallax/blog/arch/4.png";
+	parallaxImage5 = "/images/parallax/blog/arch/5.png";
+	parallaxImage6 = "/images/parallax/blog/arch/6.png";
+	// Set the parallax divider at the end of the scene.
+	parallaxDividerColor = "8F542F";
+	// Background images
+	slide02BgImage = "/images/background/gregoryalexander/blog/yellowStoneRedMedHigh.jpg";
+	slide03BgImage = "/images/background/gregoryalexander/blog/zionValleyMedHigh.jpg";
+	slide04BgImage = "/images/background/gregoryalexander/blog/staircaseMedHigh.jpg";
+	slide05BgImage = "/images/background/gregoryalexander/blog/weepingRockFlippedLowRes.jpg";
+	slide06BgImage = "/images/background/gregoryalexander/bandonSunsetLowRes.jpg";
+	// Notes: this template can be reused. However, we need to keep track if the template was loaded prior to the current scene in order not to duplicate the logic. We will be setting a gsapTemplateLoaded var which will be set to true at the end of the page.
+	param name="gsapTemplateLoaded" type="boolean" default="false";
+	// Do webp?
+	if (webpImageSupported) {
+		// Overwrite the headerBodyDividerImage var and change the extension to .webp
+		imageExtension = "webp";
+	} else {
+		imageExtension = "png";
+	}
+	// We are using smaller image sizes for mobile.
+	if (session.isMobile) {
+		imageWidth = "640";
+	} else {
+		imageWidth = "980";
+	}
+</cfscript>
 	
 <!--- Note: this template should have all of the variables on the index.cfm present. --->
 <br/>

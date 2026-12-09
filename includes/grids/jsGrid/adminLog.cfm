@@ -1,7 +1,9 @@
 <!doctype html>
 <cfsilent>
-<cfset gridName = "adminLogGrid">
-<cfset showEditButton = false>
+<cfscript>
+	gridName = "adminLogGrid";
+	showEditButton = false;
+</cfscript>
 </cfsilent>
 <html>
 <head><cfoutput>

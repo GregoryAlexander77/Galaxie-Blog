@@ -44,49 +44,48 @@
 --->
 
 <!--- Either the name or cachename is required. --->
-<cfparam name="attributes.name" default="" type="string">
-<!--- Cachename is used when using cfmodule --->
-<cfparam name="attributes.cachename" default="" type="string">
-<!--- Scope is required and can be server, application, session, file or html. Html is by far the fastest if it does not need frequent timeouts. --->
-<cfparam name="attributes.scope" default="application" type="string">
-<!--- Returns a list of keys in the cache. The tag exits when called. --->
-<cfparam name="attributes.getCacheData" default="false" type="boolean">
-<!--- The structure may be stored in a file using the WDDX format --->
-<cfparam name="attributes.file" default="" type="string">
-<!--- The fileType is either: wddx, json or html. --->
-<cfparam name="attributes.fileType" default="html" type="string">
-<!--- suppressHitCount is turned off by default; however, I am suppressing the hit count when the file type is set to HTML, as keeping it will consume more resources. When using HTML includes and want to increment the hit count, you must supply a timeout in the tag or module. --->
-<cfparam name="attributes.suppressHitCount" default="false" type="boolean">
-<!--- The default timeout is no timeout, so we use the year 3999. We will have flying cars then. --->
-<cfparam name="attributes.timeout" default="#createDate(3999,1,1)#">
-<!--- Disabled allows users to automatically exit the tag --->
-<cfparam name="attributes.disabled" default="false" type="string">
-<!--- Used to clear an item from the cache. Requires the file if the cache is file and the fileType is html --->
-<cfparam name="attributes.clear" default="false" type="boolean">
-<!--- Used to clear all items from the cache. Requires the cacheDirectory if you want to delete all of the files within a cache directory when using file with the fileType of html --->
-<cfparam name="attributes.clearAll" default="false" type="boolean">
-<!--- Specify the cacheDirectory if you want to clear the HTML-based file cache. --->
-<cfparam name="attributes.cacheDirectory" default="" type="string">
-<!--- Debug prints the process on the page --->
-<cfparam name="attributes.debug" default="false" type="boolean">
-<!--- Allows you to visualize the structure that is created --->
-<cfparam name="attributes.dumpStruct" default="false" type="boolean">
-<!--- By default, to conserve memory resources on the server, we are not saving the metadata with HTML files when there is an indefinite timeout. You can change this to always create the metadata along with the files, but other than for debugging or a custom solution that requires the metadata, this should be avoided as it consumes extra memory. --->
-<cfparam name="attributes.supressHtmlServerScopeWithIndefiniteTimeout" default="true" type="boolean">
-
-<cfif attributes.debug>
-	<cfset debug = 1> 
-<cfelse>
-	<cfset debug = 0> 
-</cfif>
-
-<cfif attributes.dumpStruct>
-	<cfset dumpStruct = 1> 
-<cfelse>
-	<cfset dumpStruct = 0> 
-</cfif>
-	
-<cfparam name="supressHTMLServerScope" default="false">
+<cfscript>
+	param name="attributes.name" default="" type="string";
+	// Cachename is used when using cfmodule
+	param name="attributes.cachename" default="" type="string";
+	// Scope is required and can be server, application, session, file or html. Html is by far the fastest if it does not need frequent timeouts.
+	param name="attributes.scope" default="application" type="string";
+	// Returns a list of keys in the cache. The tag exits when called.
+	param name="attributes.getCacheData" default="false" type="boolean";
+	// The structure may be stored in a file using the WDDX format
+	param name="attributes.file" default="" type="string";
+	// The fileType is either: wddx, json or html.
+	param name="attributes.fileType" default="html" type="string";
+	// suppressHitCount is turned off by default; however, I am suppressing the hit count when the file type is set to HTML, as keeping it will consume more resources. When using HTML includes and want to increment the hit count, you must supply a timeout in the tag or module.
+	param name="attributes.suppressHitCount" default="false" type="boolean";
+	// The default timeout is no timeout, so we use the year 3999. We will have flying cars then.
+	param name="attributes.timeout" default=createDate(3999,1,1);
+	// Disabled allows users to automatically exit the tag
+	param name="attributes.disabled" default="false" type="string";
+	// Used to clear an item from the cache. Requires the file if the cache is file and the fileType is html
+	param name="attributes.clear" default="false" type="boolean";
+	// Used to clear all items from the cache. Requires the cacheDirectory if you want to delete all of the files within a cache directory when using file with the fileType of html
+	param name="attributes.clearAll" default="false" type="boolean";
+	// Specify the cacheDirectory if you want to clear the HTML-based file cache.
+	param name="attributes.cacheDirectory" default="" type="string";
+	// Debug prints the process on the page
+	param name="attributes.debug" default="false" type="boolean";
+	// Allows you to visualize the structure that is created
+	param name="attributes.dumpStruct" default="false" type="boolean";
+	// By default, to conserve memory resources on the server, we are not saving the metadata with HTML files when there is an indefinite timeout. You can change this to always create the metadata along with the files, but other than for debugging or a custom solution that requires the metadata, this should be avoided as it consumes extra memory.
+	param name="attributes.supressHtmlServerScopeWithIndefiniteTimeout" default="true" type="boolean";
+	if (attributes.debug) {
+		debug = 1;
+	} else {
+		debug = 0;
+	}
+	if (attributes.dumpStruct) {
+		dumpStruct = 1;
+	} else {
+		dumpStruct = 0;
+	}
+	param name="supressHTMLServerScope" default="false";
+</cfscript>
 
 <cfif debug>
 	<br/>Debug mode<br/>
@@ -94,9 +93,11 @@
 </cfif>
 
 <!--- This variable will store all the guys we need to update --->
-<cfset cleanup = "">
-<!--- This variable determines if we run the caching. This is used when we clear a cache --->
-<cfset processCache = true>
+<cfscript>
+	cleanup = "";
+	// This variable determines if we run the caching. This is used when we clear a cache
+	processCache = true;
+</cfscript>
 
 <cfif thisTag.executionMode eq "start">
 	<!--- ****************************************************************************************************************
@@ -113,33 +114,34 @@
 
 	<!--- Validation --->
 	<!--- Sync the name and cacheName values to allow cachename in case we use cfmodule --->
-	<cfif len(attributes.cacheName) and !len(attributes.name)>
-		<cfset attributes.name = attributes.cacheName>
-	</cfif>
-
-	<!--- Validate the cache name --->
-	<cfif !len(attributes.name) or !isSimpleValue(attributes.name)>
-		<cfthrow message="galaxieCache: The name or cacheName attribute must be passed as a string.">
-	</cfif>
-
-	<!--- html caches keep their expiry in the server scope, which every site on the server shares. Two blogs on one server both used the name "podRssFeed", so they shared one expiry: when one blog refreshed its CfBlogs feed, the other went on serving its own old file (found 2026-10-13, after a second blog was installed next to gregoryalexander.com). The file path is unique to each site, so add it to the name. --->
-	<cfif attributes.scope eq "html" and len(attributes.file) and not find("|", attributes.name)>
-		<cfset attributes.name = attributes.name & "|" & expandPath(attributes.file)>
-	</cfif>
-
-	<!--- Scope is required and must be a valid value. --->
-	<cfif !isSimpleValue(attributes.scope) or not listFindNoCase("application,session,server,file,html",attributes.scope)>
-		<cfthrow message="galaxieCache: The scope attribute must be passed as one of: server, application, session, html or file.">
-	</cfif>
+	<cfscript>
+		if (len(attributes.cacheName) and !len(attributes.name)) {
+			attributes.name = attributes.cacheName;
+		}
+		// Validate the cache name
+		if (!len(attributes.name) or !isSimpleValue(attributes.name)) {
+			throw(message="galaxieCache: The name or cacheName attribute must be passed as a string.");
+		}
+		// html caches keep their expiry in the server scope, which every site on the server shares. Two blogs on one server both used the name "podRssFeed", so they shared one expiry: when one blog refreshed its CfBlogs feed, the other went on serving its own old file (found 2026-10-13, after a second blog was installed next to gregoryalexander.com). The file path is unique to each site, so add it to the name.
+		if (attributes.scope eq "html" and len(attributes.file) and not find("|", attributes.name)) {
+			attributes.name = attributes.name & "|" & expandPath(attributes.file);
+		}
+		// Scope is required and must be a valid value.
+		if (!isSimpleValue(attributes.scope) or not listFindNoCase("application,session,server,file,html",attributes.scope)) {
+			throw(message="galaxieCache: The scope attribute must be passed as one of: server, application, session, html or file.");
+		}
+	</cfscript>
 
 	<!--- Set the timeout value --->
 	<cfif not isDate(attributes.timeout) and (not isNumeric(attributes.timeout) or attributes.timeout lt 0)>
 		<cfthrow message="galaxieCache: The timeout attribute must be either a date/time or a number.">
 	<cfelseif isNumeric(attributes.timeout)>
 		<!--- Remember the number of seconds: an html cache file whose expiry is no longer in memory (after the application restarted) needs it to work out its expiry from the file's own date. See the html branch below. --->
-		<cfset timeoutSeconds = attributes.timeout>
-		<!--- convert seconds to a time --->
-		<cfset attributes.timeout = dateAdd("s",attributes.timeout,now())>
+		<cfscript>
+			timeoutSeconds = attributes.timeout;
+			// convert seconds to a time
+			attributes.timeout = dateAdd("s",attributes.timeout,now());
+		</cfscript>
 		<cfif debug>
 			Timeout value is numeric and is set to <cfoutput>#attributes.timeout#</cfoutput><br/>
 
@@ -147,9 +149,11 @@
 	</cfif>
 
 	<!--- Require a file name when the scope is set to html or file --->
-	<cfif (attributes.scope eq "html" or attributes.scope eq 'file') and (attributes.file eq "")>
-		<cfthrow message="galaxieCache: A file name is required when the scope is html or file.">
-	</cfif>
+	<cfscript>
+		if ((attributes.scope eq "html" or attributes.scope eq 'file') and (attributes.file eq "")) {
+			throw(message="galaxieCache: A file name is required when the scope is html or file.");
+		}
+	</cfscript>
 
 	<!--- Dump the struct for visualization --->
 	<cfif debug and dumpStruct and getColdFusionStructScope() neq 'none'>
@@ -167,18 +171,20 @@
 	</cfif>
 
 	<!--- Determine if the structure needs to be initialized. This is not necessary when the scope is set to file and the fileType is not html as there will be no structure set in an actual ColdFusion scope --->	
-	<cfif (getColdFusionStructScope() neq 'none')>  
-		<!--- Get the ColdFusion/Lucee native structure --->
-		<cfset scopeStruct = structGet(getColdFusionStructScope())>
-		<!--- Determine if we should create the cache structure --->
-		<cflock scope="#getColdFusionStructScope()#" type="readOnly" timeout="30">
-			<cfif structKeyExists(scopeStruct,"galaxieCache")>
-				<cfset needInit = false>
-			<cfelse>
-				<cfset needInit = true>
-			</cfif>
-		</cflock>
-	</cfif>
+	<cfscript>
+		if ((getColdFusionStructScope() neq 'none')) {
+			// Get the ColdFusion/Lucee native structure
+			scopeStruct = structGet(getColdFusionStructScope());
+			// Determine if we should create the cache structure
+			lock scope=getColdFusionStructScope() type="readOnly" timeout="30" {
+				if (structKeyExists(scopeStruct,"galaxieCache")) {
+					needInit = false;
+				} else {
+					needInit = true;
+				}
+			}
+		}
+	</cfscript>
 
 	<!--- Create a pointer to our structure if it does not exist --->
 	<cfif needInit>
@@ -186,12 +192,14 @@
 			Creating initial galaxieCache structure<br/>
 		</cfif>
 
-		<cflock scope="#getColdFusionStructScope()#" type="exclusive" timeout="30">
-			<!--- check twice in case another thread finished --->
-			<cfif not structKeyExists(scopeStruct,"galaxieCache")>
-				<cfset scopeStruct["galaxieCache"] = structNew()>
-			</cfif>
-		</cflock>
+		<cfscript>
+			lock scope=getColdFusionStructScope() type="exclusive" timeout="30" {
+				// check twice in case another thread finished
+				if (not structKeyExists(scopeStruct,"galaxieCache")) {
+					scopeStruct["galaxieCache"] = structNew();
+				}
+			}
+		</cfscript>
 	</cfif><!---<cfif needInit>--->
 
 	<!--- ****************************************************************************************************************
@@ -215,9 +223,11 @@
 			<cfdirectory action="list" name="clearCacheDirectory" directory="#expandPath(attributes.cacheDirectory)#" recurse="true" />
 			<cfloop query="clearCacheDirectory">
 				<cfif clearCacheDirectory.type eq "file">
-					<cflock name="#attributes.cacheDirectory#" type="exclusive" timeout="30">
-						<cffile action="delete" file="#expandPath(attributes.cacheDirectory)##clearCacheDirectory.name#" />
-					</cflock>
+					<cfscript>
+						lock name=attributes.cacheDirectory type="exclusive" timeout="30" {
+							cffile(action="delete", file="#expandPath(attributes.cacheDirectory)##clearCacheDirectory.name#");
+						}
+					</cfscript>
 					<cfif debug> 
 						Deleted <cfoutput>#attributes.cacheDirectory##clearCacheDirectory.name#</cfoutput><br/>
 					</cfif>
@@ -260,9 +270,11 @@
 				Deleting file<br/>
 			</cfif>
 			<!--- Delete the file --->
-			<cflock name="#attributes.file#" type="exclusive" timeout="30">
-				<cffile action="delete" file="#expandPath(attributes.file)#">
-			</cflock>
+			<cfscript>
+				lock name=attributes.file type="exclusive" timeout="30" {
+					cffile(action="delete", file=expandPath(attributes.file));
+				}
+			</cfscript>
 		</cfif>
 
 		<!--- Cleanup the structure. Note: we need to clean up the metadata on the server scope when using static HTML with a timeout. --->
@@ -298,23 +310,25 @@
 			<!--- Read the metadata in the server scope if it exists. HTML files will be stored in the server scope if there is a specified timeout; otherwise, the files will be stored on the server until manually cleared out. --->
 
 			<!--- For html includes, we are *only* storing data in server scope when there is a timeout. If there is no time out, I will permanently  store the html on the server and it needs to be manually cleaned up when necessary. --->
-			<cfif structKeyExists(scopeStruct.galaxieCache, attributes.name) and 
-				  structKeyExists(scopeStruct.galaxieCache[attributes.name],"timeout")>
-				<cfset htmlIncludeTimeout = scopeStruct.galaxieCache[attributes.name].timeout>
-				<cfset indefiniteHtmlTimeout = false>
-			<cfelseif isDefined("timeoutSeconds") and fileExists(expandPath(attributes.file))>
-				<!--- The cache has a timeout, but its expiry is no longer in memory - the application restarted (appStop, a server restart or the application timing out) and the html file is still on disk. Work the expiry out from the file's own date. Treating it as never expiring left the CfBlogs feed pod (30 minutes) frozen until the next ?reinit=1 (found 2026-10-13). --->
-				<cfset htmlIncludeTimeout = dateAdd("s", timeoutSeconds, getFileInfo(expandPath(attributes.file)).lastModified)>
-				<cfset indefiniteHtmlTimeout = false>
-			<cfelse>
-				<!--- Expire it when we have flying cars --->
-				<cfset htmlIncludeTimeout = createDate(3999,1,1)>
-				<cfset indefiniteHtmlTimeout = true>
-			</cfif>
-			<!--- Determine if we should supress saving metadata for HTML files. This is done by default when there is no timeout for HTML files, but the user can change this behavior by changing the supressHtmlServerScopeWithIndefiniteTimeout attributes to false --->
-			<cfif attributes.supressHtmlServerScopeWithIndefiniteTimeout and indefiniteHtmlTimeout>
-				<cfset supressHTMLServerScope = true>
-			</cfif>
+			<cfscript>
+				if (structKeyExists(scopeStruct.galaxieCache, attributes.name) and 
+				  structKeyExists(scopeStruct.galaxieCache[attributes.name],"timeout")) {
+					htmlIncludeTimeout = scopeStruct.galaxieCache[attributes.name].timeout;
+					indefiniteHtmlTimeout = false;
+				} else if (isDefined("timeoutSeconds") and fileExists(expandPath(attributes.file))) {
+					// The cache has a timeout, but its expiry is no longer in memory - the application restarted (appStop, a server restart or the application timing out) and the html file is still on disk. Work the expiry out from the file's own date. Treating it as never expiring left the CfBlogs feed pod (30 minutes) frozen until the next ?reinit=1 (found 2026-10-13).
+					htmlIncludeTimeout = dateAdd("s", timeoutSeconds, getFileInfo(expandPath(attributes.file)).lastModified);
+					indefiniteHtmlTimeout = false;
+				} else {
+					// Expire it when we have flying cars
+					htmlIncludeTimeout = createDate(3999,1,1);
+					indefiniteHtmlTimeout = true;
+				}
+				// Determine if we should supress saving metadata for HTML files. This is done by default when there is no timeout for HTML files, but the user can change this behavior by changing the supressHtmlServerScopeWithIndefiniteTimeout attributes to false
+				if (attributes.supressHtmlServerScopeWithIndefiniteTimeout and indefiniteHtmlTimeout) {
+					supressHTMLServerScope = true;
+				}
+			</cfscript>
 
 			<cfif debug>
 				Processing scoped structure<br/>
@@ -345,9 +359,11 @@
 							Reading saved file<br/>
 						</cfif>
 						<!--- Read the file --->
-						<cflock name="#attributes.file#" type="readonly" timeout="30">
-							<cffile action="read" file="#expandPath(attributes.file)#" variable="contents" charset="UTF-8">
-						</cflock>
+						<cfscript>
+							lock name=attributes.file type="readonly" timeout="30" {
+								cffile(action="read", file=expandPath(attributes.file), variable="contents", charset="UTF-8");
+							}
+						</cfscript>
 						<cfif debug and dumpStruct>
 							<cfdump var="#contents#" label="contents">
 						</cfif>
@@ -359,9 +375,11 @@
 						</cfif>
 						<!--- Output the saved file as text (2026-10-14). It holds finished HTML, so it is read rather than included:
 						an include would run it as a template. --->
-						<cflock name="#attributes.file#" type="readonly" timeout="30">
-							<cffile action="read" file="#expandPath(attributes.file)#" variable="cachedHtml" charset="UTF-8">
-						</cflock>
+						<cfscript>
+							lock name=attributes.file type="readonly" timeout="30" {
+								cffile(action="read", file=expandPath(attributes.file), variable="cachedHtml", charset="UTF-8");
+							}
+						</cfscript>
 						<cfoutput>#cachedHtml#</cfoutput>
 					</cfif><!---<cfif attributes.getCacheData>--->
 
@@ -372,12 +390,14 @@
 						</cfif>
 
 						<!--- Create our structure and store it in the caller scope --->
-						<cfset scopeStruct.galaxieCache[attributes.name] = structNew()> 
-						<!--- The value for html files is the template path. We only want to store essential metadata when including files --->
-						<cfset scopeStruct.galaxieCache[attributes.name].file = attributes.file>
-						<cfset scopeStruct.galaxieCache[attributes.name].timeout = attributes.timeout>
-						<cfset scopeStruct.galaxieCache[attributes.name].hitCount = 0>
-						<cfset scopeStruct.galaxieCache[attributes.name].created = now()>
+						<cfscript>
+							scopeStruct.galaxieCache[attributes.name] = structNew();
+							// The value for html files is the template path. We only want to store essential metadata when including files
+							scopeStruct.galaxieCache[attributes.name].file = attributes.file;
+							scopeStruct.galaxieCache[attributes.name].timeout = attributes.timeout;
+							scopeStruct.galaxieCache[attributes.name].hitCount = 0;
+							scopeStruct.galaxieCache[attributes.name].created = now();
+						</cfscript>
 					</cfif><!---<cfif !supressHTMLServerScope and !structKeyExists(scopeStruct.galaxieCache, attributes.name)>--->
 
 					<cfif !supressHTMLServerScope and !attributes.suppressHitCount>
@@ -386,15 +406,17 @@
 						</cfif>
 
 						<!--- When using HTML, the hit count is stored in metadata in the server scope. --->
-						<cflock scope="server" type="exclusive" timeout="30">
-							<!--- Increment the hit count. Note: we need to see if the structure exists. If the server restarted, the structure may have been destroyed. --->
-							<cfif structKeyExists(scopeStruct.galaxieCache, attributes.name) and 
-								structKeyExists(scopeStruct.galaxieCache[attributes.name],"timeout")>
-								<cfset scopeStruct.galaxieCache[attributes.name].hitCount = scopeStruct.galaxieCache[attributes.name].hitCount + 1>
-							<cfelse>
-								<cfset scopeStruct.galaxieCache[attributes.name].hitCount = 0>
-							</cfif>
-						</cflock>	
+						<cfscript>
+							lock scope="server" type="exclusive" timeout="30" {
+								// Increment the hit count. Note: we need to see if the structure exists. If the server restarted, the structure may have been destroyed.
+								if (structKeyExists(scopeStruct.galaxieCache, attributes.name) and 
+								structKeyExists(scopeStruct.galaxieCache[attributes.name],"timeout")) {
+									scopeStruct.galaxieCache[attributes.name].hitCount = scopeStruct.galaxieCache[attributes.name].hitCount + 1;
+								} else {
+									scopeStruct.galaxieCache[attributes.name].hitCount = 0;
+								}
+							}
+						</cfscript>	
 					</cfif><!---<cfif !supressHTMLServerScope and !attributes.suppressHitCount>--->
 
 					<!--- Note: only exit if the file exists and after including the file. Otherwise, no content will be displayed and the file will not initially be saved. --->
@@ -423,10 +445,12 @@
 					</cfif>
 
 					<!--- Read the file in to check metadata --->
-					<cflock name="#attributes.file#" type="readonly" timeout="30">	
-						<!--- Read the file --->
-						<cffile action="read" file="#expandPath(attributes.file)#" variable="contents" charset="UTF-8">
-					</cflock>
+					<cfscript>
+						lock name=attributes.file type="readonly" timeout="30" {
+							// Read the file
+							cffile(action="read", file=expandPath(attributes.file), variable="contents", charset="UTF-8");
+						}
+					</cfscript>
 
 					<!--- Prepare the data. Make sure to validate the data as the user can change the fileType and it will cause errors if the file is not formatted correctly --->
 					<cfif attributes.fileType eq 'wddx' and isWddx(contents)>
@@ -474,9 +498,11 @@
 									<cfset packet = serializeJSON(data)>
 								</cfif>
 								<!--- Save the file --->
-								<cflock name="#attributes.file#" type="exclusive" timeout="30">
-									<cffile action="write" file="#attributes.file#" mode="755" output="#packet#" charset="UTF-8">	
-								</cflock>
+								<cfscript>
+									lock name=attributes.file type="exclusive" timeout="30" {
+										cffile(action="write", file=attributes.file, mode="755", output=packet, charset="UTF-8");
+									}
+								</cfscript>
 							</cflock>
 						</cfif><!---<cfif !attributes.suppressHitCount>--->
 
@@ -512,10 +538,12 @@
 					Updating hit count<br/>
 				</cfif>
 
-				<cflock type="exclusive" timeout="30">
-					<!--- Increment the hit count --->
-					<cfset scopeStruct.galaxieCache[attributes.name].hitCount = scopeStruct.galaxieCache[attributes.name].hitCount + 1>
-				</cflock>	
+				<cfscript>
+					lock type="exclusive" timeout="30" {
+						// Increment the hit count
+						scopeStruct.galaxieCache[attributes.name].hitCount = scopeStruct.galaxieCache[attributes.name].hitCount + 1;
+					}
+				</cfscript>	
 
 				<cfif attributes.getCacheData>
 					<cfif debug>
@@ -557,25 +585,26 @@
 				Saving generated html content to file<br/> 
 			</cfif>
 			<!--- Write the file --->
-			<cftry>
-				<cflock name="#attributes.file#" type="exclusive" timeout="30">
-					<cffile action="write" file="#expandPath(attributes.file)#" output="#thistag.generatedcontent#" charset="UTF-8">
-				</cflock>
-				<!--- There may be an error if the directory does not exist --->
-				<cfcatch type="any">
-					<!--- See if the directory exists. The attributes.file is a path from the web root, so it has to be expanded. --->
-					<cfset directoryPath = getDirectoryFromPath(expandPath(attributes.file))>
-					<!--- Create the directory if it does not exist (ie a blog that was updated from an older version that did not have this cache folder) and write the file again. If that also fails, the page is still shown, it is just not cached. --->
-					<cfif not directoryExists(directoryPath)>
-						<cftry>
-							<!--- The cfdirectory tag works on every version. The directoryCreate function only takes one argument on ColdFusion 2023. --->
-							<cfdirectory action="create" directory="#directoryPath#">
-							<cffile action="write" file="#expandPath(attributes.file)#" output="#thistag.generatedcontent#" charset="UTF-8">
-							<cfcatch type="any"></cfcatch>
-						</cftry>
-					</cfif>
-				</cfcatch>
-			</cftry>
+			<cfscript>
+				try {
+					lock name=attributes.file type="exclusive" timeout="30" {
+						cffile(action="write", file=expandPath(attributes.file), output=thistag.generatedcontent, charset="UTF-8");
+					}
+					// There may be an error if the directory does not exist
+				} catch (any cfcatch) {
+					// See if the directory exists. The attributes.file is a path from the web root, so it has to be expanded.
+					directoryPath = getDirectoryFromPath(expandPath(attributes.file));
+					// Create the directory if it does not exist (ie a blog that was updated from an older version that did not have this cache folder) and write the file again. If that also fails, the page is still shown, it is just not cached.
+					if (not directoryExists(directoryPath)) {
+						try {
+							// The cfdirectory tag works on every version. The directoryCreate function only takes one argument on ColdFusion 2023.
+							cfdirectory(action="create", directory=directoryPath);
+							cffile(action="write", file=expandPath(attributes.file), output=thistag.generatedcontent, charset="UTF-8");
+						} catch (any cfcatch) {
+						}
+					}
+				}
+			</cfscript>
 
 			<!--- Also metadata to server scope. Note: by default, html files will only have a galaxieCache key when there is a supplied timeout. --->
 			<cfif !supressHTMLServerScope>
@@ -585,12 +614,14 @@
 				</cfif>
 
 				<!--- Create our structure and store it in the caller scope --->
-				<cfset scopeStruct.galaxieCache[attributes.name] = structNew()> 
-				<!--- The value for html files is the template path. We only want to store essential metadata when including files --->
-				<cfset scopeStruct.galaxieCache[attributes.name].file = attributes.file>
-				<cfset scopeStruct.galaxieCache[attributes.name].timeout = attributes.timeout>
-				<cfset scopeStruct.galaxieCache[attributes.name].hitCount = 0>
-				<cfset scopeStruct.galaxieCache[attributes.name].created = now()>
+				<cfscript>
+					scopeStruct.galaxieCache[attributes.name] = structNew();
+					// The value for html files is the template path. We only want to store essential metadata when including files
+					scopeStruct.galaxieCache[attributes.name].file = attributes.file;
+					scopeStruct.galaxieCache[attributes.name].timeout = attributes.timeout;
+					scopeStruct.galaxieCache[attributes.name].hitCount = 0;
+					scopeStruct.galaxieCache[attributes.name].created = now();
+				</cfscript>
 
 			</cfif><!---<cfif !supressHTMLServerScope>--->
 				
@@ -600,15 +631,17 @@
 				Saving cache to file<br/>
 			</cfif>
 			<!--- Create the structure and save it to a file --->
-			<cfset data = structNew()>
-			<cfif structKeyExists(attributes, "data")>
-				<cfset data.value = attributes.data>
-			<cfelse>
-				<cfset data.value = thistag.generatedcontent>
-			</cfif>
-			<cfset data.timeout = attributes.timeout>
-			<cfset data.hitCount = 0>
-			<cfset data.created = now()>
+			<cfscript>
+				data = structNew();
+				if (structKeyExists(attributes, "data")) {
+					data.value = attributes.data;
+				} else {
+					data.value = thistag.generatedcontent;
+				}
+				data.timeout = attributes.timeout;
+				data.hitCount = 0;
+				data.created = now();
+			</cfscript>
 			<cflock name="#attributes.file#" type="exclusive" timeout="30">
 				<cfif attributes.fileType eq 'wddx'>
 					<!--- Convert the CFML to WDDX --->
@@ -618,13 +651,15 @@
 					<cfset packet = serializeJSON(data)>
 				</cfif>
 				<!--- Write the file. Create the folder first if it is missing. --->
-				<cfset cacheFolderPath = getDirectoryFromPath(expandPath(attributes.file))>
-				<cfif not directoryExists(cacheFolderPath)>
-					<cfdirectory action="create" directory="#cacheFolderPath#">
-				</cfif>
-				<cflock name="#attributes.file#" type="exclusive" timeout="30">
-					<cffile action="write" file="#expandPath(attributes.file)#" output="#packet#" charset="UTF-8">
-				</cflock>
+				<cfscript>
+					cacheFolderPath = getDirectoryFromPath(expandPath(attributes.file));
+					if (not directoryExists(cacheFolderPath)) {
+						cfdirectory(action="create", directory=cacheFolderPath);
+					}
+					lock name=attributes.file type="exclusive" timeout="30" {
+						cffile(action="write", file=expandPath(attributes.file), output=packet, charset="UTF-8");
+					}
+				</cfscript>
 			</cflock>
 
 		<cfelse><!---<cfif attributes.scope eq "html">--->
@@ -634,15 +669,17 @@
 			</cfif>
 
 			<!--- Create our structure and store it in the caller scope --->
-			<cfset scopeStruct.galaxieCache[attributes.name] = structNew()>
-			<cfif structKeyExists(attributes, "data")>
-				<cfset scopeStruct.galaxieCache[attributes.name].value = attributes.data>
-			<cfelse>
-				<cfset scopeStruct.galaxieCache[attributes.name].value = thistag.generatedcontent>
-			</cfif>
-			<cfset scopeStruct.galaxieCache[attributes.name].timeout = attributes.timeout>
-			<cfset scopeStruct.galaxieCache[attributes.name].hitCount = 0>
-			<cfset scopeStruct.galaxieCache[attributes.name].created = now()>
+			<cfscript>
+				scopeStruct.galaxieCache[attributes.name] = structNew();
+				if (structKeyExists(attributes, "data")) {
+					scopeStruct.galaxieCache[attributes.name].value = attributes.data;
+				} else {
+					scopeStruct.galaxieCache[attributes.name].value = thistag.generatedcontent;
+				}
+				scopeStruct.galaxieCache[attributes.name].timeout = attributes.timeout;
+				scopeStruct.galaxieCache[attributes.name].hitCount = 0;
+				scopeStruct.galaxieCache[attributes.name].created = now();
+			</cfscript>
 
 		</cfif><!---<cfif attributes.scope eq "file" and fileExists(attributes.file)>--->
 	</cfif><!---<cfif thisTag.executionMode eq "start">--->
@@ -653,33 +690,35 @@
 	<cfexit method="exitTag">
 </cfif><!---<cfif processCache>--->
 
-<cffunction name="getColdFusionStructScope" access="private" returntype="string" hint="Determine where the scope is actually stored. If we are using HTML, we will store the structure using the server scope when there is a timeout. If the scope argument is file, we store the structure within a file. Otherwise the structure will be set to the scope arguments which can be server, application, or sesssion.">
-	<cfargument name="scope" default="#attributes.scope#" hint="Pass in the attributes.scope value">
-	<cfargument name="fileType" default="#attributes.fileType#" hint="Pass in the attributes.fileType value">
+<cfscript>
+	private string function getColdFusionStructScope(any scope=attributes.scope hint="Pass in the attributes.scope value", any fileType=attributes.fileType hint="Pass in the attributes.fileType value") hint="Determine where the scope is actually stored. If we are using HTML, we will store the structure using the server scope when there is a timeout. If the scope argument is file, we store the structure within a file. Otherwise the structure will be set to the scope arguments which can be server, application, or sesssion." {
+		if (arguments.scope eq 'html') {
+			// When using html includes, we are storing metadata using the server scope
+			actualScope = 'server';
+		} else if (arguments.scope eq 'file') {
+			// Otherwise we are storing the structure in the file system and there is no relevant CF server scope
+			actualScope = 'none';
+		} else {
+			// If we are not using files, this should either be 'server', 'application', or 'session'
+			actualScope = arguments.scope;
+		}
+		// Return it
+		return actualScope;
+	}
 
-	<cfif arguments.scope eq 'html'>
-		<!--- When using html includes, we are storing metadata using the server scope --->
-		<cfset actualScope = 'server'>
-	<cfelseif arguments.scope eq 'file'>
-		<!--- Otherwise we are storing the structure in the file system and there is no relevant CF server scope --->
-		<cfset actualScope = 'none'>
-	<cfelse>
-		<!--- If we are not using files, this should either be 'server', 'application', or 'session' --->
-		<cfset actualScope = arguments.scope>
-	</cfif>
-	<!--- Return it --->
-	<cfreturn actualScope>
-</cffunction>	
+</cfscript>	
 
 <cffunction name="getGalaxieCacheStruct" access="private" returntype="struct">
 
 	<!--- Get the structure from the file system --->
 	<cfif getColdFusionStructScope() eq 'file'>
 		<!--- Read the file in to check metadata --->
-		<cflock name="#attributes.file#" type="readonly" timeout="30">	
-			<!--- Read the file --->
-			<cffile action="read" file="#expandPath(attributes.file)#" variable="contents" charset="UTF-8">
-		</cflock>
+		<cfscript>
+			lock name=attributes.file type="readonly" timeout="30" {
+				// Read the file
+				cffile(action="read", file=expandPath(attributes.file), variable="contents", charset="UTF-8");
+			}
+		</cfscript>
 
 		<!--- Prepare the data. Make sure to validate the data as the user can change the fileType and it will cause errors if the file is not formatted correctly --->
 		<cfif attributes.fileType eq 'wddx' and isWddx(contents)>

@@ -2,30 +2,36 @@
 <!--- 
 ********* Content template common logic *********
 Note: the following logic should not be cached as each theme may return a different content template and it would overwhelm the cache memory. Instead, I am caching the content output which is the same for most themes. Other than setting the thisTemplate var, this logic is identical for most of the content output templates --->
-<cfset thisTemplate = "navigationMenu">
-<!--- The following logic does not need to be modified and will work with most of the content output templates --->
-<!--- Reset our display content output var --->
-<cfset displayContentOutputData = false>
-<!--- This template drives the navigation menu and is a unordered HTML list. This template uses the getContentOutputData function to determine the content. It will display custom content that is in the database or use the default code below if no custom code exists  --->
-<cfinvoke component="#application.blog.themes#" method="getContentOutputData" returnvariable="contentOutputData">
-	<cfinvokeargument name="contentTemplate" value="#thisTemplate#">
-	<cfinvokeargument name="isMobile" value="#session.isMobile#">
-	<cfif isDefined("URL.optArgs") and len(URL.optArgs)>
-		<cfinvokeargument name="themeRef" value="#URL.optArgs#">
-	</cfif>
-</cfinvoke>		
+<cfscript>
+	thisTemplate = "navigationMenu";
+	// The following logic does not need to be modified and will work with most of the content output templates
+	// Reset our display content output var
+	displayContentOutputData = false;
+	// This template drives the navigation menu and is a unordered HTML list. This template uses the getContentOutputData function to determine the content. It will display custom content that is in the database or use the default code below if no custom code exists
+	cfinvoke(component=application.blog.themes, method="getContentOutputData", returnvariable="contentOutputData") {
+		cfinvokeargument(name="contentTemplate", value=thisTemplate);
+		cfinvokeargument(name="isMobile", value=session.isMobile);
+		if (isDefined("URL.optArgs") and len(URL.optArgs)) {
+			cfinvokeargument(name="themeRef", value=URL.optArgs);
+		}
+	}
+</cfscript>		
 		
 <!--- Determine if we should display the data or use the default HTML --->
 <cfif len(contentOutputData)>
 	<!-- Replace the menuDivName and layerNumber strings with the actual strings specified by the menuDivName and layerNumber CF variables. This logic is a one off --->
-	<cfset contentOutputData = replace(contentOutputData, 'menuDivName', menuDivName, 'one')>
-	<cfset contentOutputData = replace(contentOutputData, 'layerNumber', layerNumber, 'one')>
-	<cfset displayContentOutputData = true>		
+	<cfscript>
+		contentOutputData = replace(contentOutputData, 'menuDivName', menuDivName, 'one');
+		contentOutputData = replace(contentOutputData, 'layerNumber', layerNumber, 'one');
+		displayContentOutputData = true;
+	</cfscript>		
 </cfif>
 <!--- ********* End content template logic *********--->
 			
-<cfparam name="menuDivName" default="">
-<cfparam name="layerNumber" default="">
+<cfscript>
+	param name="menuDivName" default="";
+	param name="layerNumber" default="";
+</cfscript>
 
 </cfsilent>				
 							<cfif displayContentOutputData>
@@ -41,18 +47,20 @@ Note: the following logic should not be cached as each theme may return a differ
 									Show in Menu - see blog.cfc's getMenuLinks/getMenuLabels/getMenuCollections and the admin site's Configure
 									Menu window. Replaces the hard-coded "Docs" menu (every collection whose alias started with "docs-") and the
 									hard-coded links between gregoryalexander.com and galaxieblog.org, which are now ordinary Menu links. --->
-									<cfset menuLinks = application.blog.pageCollections.getMenuLinks()>
-									<cfset menuLabels = application.blog.pageCollections.getMenuLabels()>
-									<cfset menuCollections = application.blog.pageCollections.getMenuCollections()>
-									<cfset menuCategories = []>
-									<cfloop from="1" to="#arrayLen(parentCategories)#" index="i">
-										<cftry>
-											<cfif isNumeric(parentCategories[i]["PostCount"]) and parentCategories[i]["PostCount"] gt 0>
-												<cfset arrayAppend(menuCategories, { name: parentCategories[i]["Category"], link: application.blog.makeCategoryLink(parentCategories[i]["CategoryId"]) })>
-											</cfif>
-											<cfcatch type="any"></cfcatch>
-										</cftry>
-									</cfloop>
+									<cfscript>
+										menuLinks = application.blog.pageCollections.getMenuLinks();
+										menuLabels = application.blog.pageCollections.getMenuLabels();
+										menuCollections = application.blog.pageCollections.getMenuCollections();
+										menuCategories = [];
+										cfloop(from="1", to=arrayLen(parentCategories), index="i") {
+											try {
+												if (isNumeric(parentCategories[i]["PostCount"]) and parentCategories[i]["PostCount"] gt 0) {
+													arrayAppend(menuCategories, { name: parentCategories[i]["Category"], link: application.blog.makeCategoryLink(parentCategories[i]["CategoryId"]) });
+												}
+											} catch (any cfcatch) {
+											}
+										}
+									</cfscript>
 									</cfsilent>
 									<li>
 										Menu
@@ -178,19 +186,21 @@ Note: the following logic should not be cached as each theme may return a differ
 									<li class="siteSearchButton">
 										<cfsilent>
 										<!--- Set the font size of the search and menu icons. This logic sets the icons to be (2 for desktop, 0 for mobile) tenths of a percentage less than the font size of the menu font's above. --->
-										<cfif kendoTheme eq 'office365'>
-											<cfif session.isMobile>
-												<cfset searchAndMenuFontSize = ".75em">
-											<cfelse>
-												<cfset searchAndMenuFontSize = ".8em">
-											</cfif>
-										<cfelse>
-											<cfif session.isMobile>
-												<cfset searchAndMenuFontSize = "1em">
-											<cfelse>
-												<cfset searchAndMenuFontSize = ".8em">
-											</cfif>
-										</cfif>
+										<cfscript>
+											if (kendoTheme eq 'office365') {
+												if (session.isMobile) {
+													searchAndMenuFontSize = ".75em";
+												} else {
+													searchAndMenuFontSize = ".8em";
+												}
+											} else {
+												if (session.isMobile) {
+													searchAndMenuFontSize = "1em";
+												} else {
+													searchAndMenuFontSize = ".8em";
+												}
+											}
+										</cfscript>
 										</cfsilent>
 										<a href="javascript:createSearchWindow();" aria-label="Search"><span class="fa fa-search" style="font-size:<cfoutput>#searchAndMenuFontSize#</cfoutput>"></span></a>
 									</li>

@@ -4,25 +4,27 @@ detail window, with the comment's id in optArgs. The reply is posted as the sign
 appears straight away, and the person it answers gets the reply email. A waiting comment can be approved in the same step: a reply
 under a comment visitors can't see would answer nothing on the page. --->
 <cfsilent>
-<cfset crComment = isNumeric(URL.optArgs ?: "") ? application.blog.comments.getComment(val(URL.optArgs)) : []>
-<cfset crBlockClass = HtmlUtilsObj.getKendoClass('')>
-<cfset crName = "">
-<cfset crEmail = "">
-<cfif structKeyExists(session, "userName") and len(session.userName)>
-	<cftry>
-		<cfset crAdmin = entityLoad("Users", { UserName = session.userName }, true)>
-		<cfif not isNull(crAdmin)>
-			<cfset crName = len(trim(crAdmin.getDisplayName() ?: "")) ? trim(crAdmin.getDisplayName()) : trim(crAdmin.getFullName() ?: "")>
-			<cfset crEmail = trim(crAdmin.getEmail() ?: "")>
-		</cfif>
-		<cfcatch type="any"></cfcatch>
-	</cftry>
-</cfif>
-<cfif arrayLen(crComment)>
-	<cfset crRow = crComment[1]>
-	<cfset crApproved = crRow["Approved"] eq true>
-	<cfset crPostUrl = application.blog.makeLink(crRow["PostId"])>
-</cfif>
+<cfscript>
+	crComment = isNumeric(URL.optArgs ?: "") ? application.blog.comments.getComment(val(URL.optArgs)) : [];
+	crBlockClass = HtmlUtilsObj.getKendoClass('');
+	crName = "";
+	crEmail = "";
+	if (structKeyExists(session, "userName") and len(session.userName)) {
+		try {
+			crAdmin = entityLoad("Users", { UserName = session.userName }, true);
+			if (not isNull(crAdmin)) {
+				crName = len(trim(crAdmin.getDisplayName() ?: "")) ? trim(crAdmin.getDisplayName()) : trim(crAdmin.getFullName() ?: "");
+				crEmail = trim(crAdmin.getEmail() ?: "");
+			}
+		} catch (any cfcatch) {
+		}
+	}
+	if (arrayLen(crComment)) {
+		crRow = crComment[1];
+		crApproved = crRow["Approved"] eq true;
+		crPostUrl = application.blog.makeLink(crRow["PostId"]);
+	}
+</cfscript>
 </cfsilent>
 <style>
 	#commentReplyWindow .k-button .fontAwesomeIcon { margin-right: 6px; }

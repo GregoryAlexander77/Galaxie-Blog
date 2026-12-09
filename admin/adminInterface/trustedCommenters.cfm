@@ -4,9 +4,11 @@ members here; a comment from one of them is approved straight away while they ar
 postCommentSubscribe, Members.cfc getTrustedCommenter). The email typed in the comment form never counts, because anyone can type it.
 The list starts empty. Only members who have signed in (so their address is confirmed) can be added. --->
 <cfsilent>
-<cfset tcBlockClass = HtmlUtilsObj.getKendoClass('')>
-<cfset tcModerated = application.BlogOptionDbObj.getBlogModerated()>
-<cfset tcMembersOn = structKeyExists(application, "members") and application.members.isEnabled()>
+<cfscript>
+	tcBlockClass = HtmlUtilsObj.getKendoClass('');
+	tcModerated = application.BlogOptionDbObj.getBlogModerated();
+	tcMembersOn = structKeyExists(application, "members") and application.members.isEnabled();
+</cfscript>
 </cfsilent>
 <style>
 	#trustedCommentersWindow .k-button .fontAwesomeIcon { margin-right: 6px; }

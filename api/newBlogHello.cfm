@@ -6,52 +6,57 @@
 	Every blog has this file, but only galaxieblog.org answers (and a local test copy); anywhere else it says not found, so it
 	can't be used to send mail to other blogs' owners. A few notes a day per address at most.
 --->
-<cfif cgi.request_method neq "POST">
-	<cfheader statuscode="405">
-	<cfabort>
-</cfif>
-<cfset helloHost = lCase(reReplace(cgi.server_name, "^www\.", ""))>
-<cfif not listFindNoCase("galaxieblog.org,localhost,127.0.0.1", helloHost)>
-	<cfheader statuscode="404">
-	<cfabort>
-</cfif>
+<cfscript>
+	if (cgi.request_method neq "POST") {
+		cfheader(statuscode="405");
+		abort;
+	}
+	helloHost = lCase(reReplace(cgi.server_name, "^www\.", ""));
+	if (not listFindNoCase("galaxieblog.org,localhost,127.0.0.1", helloHost)) {
+		cfheader(statuscode="404");
+		abort;
+	}
+	// Every note is written to the galaxieHello log (2026-11-11, owner), one line each, so new installs can be counted with one search
+	// (cfblogs=yes for the ones that asked to be added to cfblogs.org) and nothing is lost when old emails or Email Log rows go. Lucee and
+	// ColdFusion write it to their own logs folder as galaxieHello.log.
+	void function logHello(required string result hint="sent, mail failed, too many, or no address.", struct hello={}) output="false" {
+		var fields = { site = "", url = "", version = "", engine = "", database = "" };
+		var key = "";
+		var cfblogs = isBoolean(arguments.hello.addToCfblogs ?: "") and arguments.hello.addToCfblogs ? "yes" : "no";
+		fields.site = arguments.hello.siteName ?: "";
+		fields.url = arguments.hello.siteUrl ?: "";
+		fields.version = arguments.hello.version ?: "";
+		fields.engine = arguments.hello.engine ?: "";
+		fields.database = arguments.hello.database ?: "";
+		// One line per note: no line breaks, tabs or double quotes from what the blog sent.
+		for (key in fields) {
+			fields[key] = reReplace(left(trim(fields[key]), 300), "[#chr(13)##chr(10)##chr(9)#""]", " ", "all");
+		}
+		cflog(file="galaxieHello", type="information", text="result=#arguments.result# cfblogs=#cfblogs# site=""#fields.site#"" url=#fields.url# version=#fields.version# engine=""#fields.engine#"" database=#fields.database# from=#cgi.remote_addr#");
+	}
 
-<!--- Every note is written to the galaxieHello log (2026-11-11, owner), one line each, so new installs can be counted with one search
-(cfblogs=yes for the ones that asked to be added to cfblogs.org) and nothing is lost when old emails or Email Log rows go. Lucee and
-ColdFusion write it to their own logs folder as galaxieHello.log. --->
-<cffunction name="logHello" returntype="void" output="false">
-	<cfargument name="result" type="string" required="true" hint="sent, mail failed, too many, or no address.">
-	<cfargument name="hello" type="struct" required="false" default="#{}#">
-	<cfset var fields = { site = "", url = "", version = "", engine = "", database = "" }>
-	<cfset var key = "">
-	<cfset var cfblogs = isBoolean(arguments.hello.addToCfblogs ?: "") and arguments.hello.addToCfblogs ? "yes" : "no">
-	<cfset fields.site = arguments.hello.siteName ?: "">
-	<cfset fields.url = arguments.hello.siteUrl ?: "">
-	<cfset fields.version = arguments.hello.version ?: "">
-	<cfset fields.engine = arguments.hello.engine ?: "">
-	<cfset fields.database = arguments.hello.database ?: "">
-	<!--- One line per note: no line breaks, tabs or double quotes from what the blog sent. --->
-	<cfloop collection="#fields#" item="key">
-		<cfset fields[key] = reReplace(left(trim(fields[key]), 300), "[#chr(13)##chr(10)##chr(9)#""]", " ", "all")>
-	</cfloop>
-	<cflog file="galaxieHello" type="information" text="result=#arguments.result# cfblogs=#cfblogs# site=""#fields.site#"" url=#fields.url# version=#fields.version# engine=""#fields.engine#"" database=#fields.database# from=#cgi.remote_addr#">
-</cffunction>
-
-<!--- At most 5 notes a day from one address, and 100 a day in all. --->
-<cfset helloToday = dateFormat(now(), "yyyy-mm-dd")>
+	// At most 5 notes a day from one address, and 100 a day in all.
+	helloToday = dateFormat(now(), "yyyy-mm-dd");
+</cfscript>
 <cflock name="galaxieNewBlogHello_#application.applicationName#" type="exclusive" timeout="5">
-	<cfif not structKeyExists(application, "galaxieHelloLog") or application.galaxieHelloLog.day neq helloToday>
-		<cfset application.galaxieHelloLog = { day = helloToday, total = 0, byAddress = {} }>
-	</cfif>
-	<cfset helloCount = application.galaxieHelloLog.byAddress[cgi.remote_addr] ?: 0>
+	<cfscript>
+		if (not structKeyExists(application, "galaxieHelloLog") or application.galaxieHelloLog.day neq helloToday) {
+			application.galaxieHelloLog = { day = helloToday, total = 0, byAddress = {} };
+		}
+		helloCount = application.galaxieHelloLog.byAddress[cgi.remote_addr] ?: 0;
+	</cfscript>
 	<cfif helloCount gte 5 or application.galaxieHelloLog.total gte 100>
-		<cfset logHello("too many")>
-		<cfheader statuscode="429">
+		<cfscript>
+			logHello("too many");
+			cfheader(statuscode="429");
+		</cfscript>
 		<cfoutput>{"ok":false,"message":"Too many notes today."}</cfoutput>
 		<cfabort>
 	</cfif>
-	<cfset application.galaxieHelloLog.byAddress[cgi.remote_addr] = helloCount + 1>
-	<cfset application.galaxieHelloLog.total = application.galaxieHelloLog.total + 1>
+	<cfscript>
+		application.galaxieHelloLog.byAddress[cgi.remote_addr] = helloCount + 1;
+		application.galaxieHelloLog.total = application.galaxieHelloLog.total + 1;
+	</cfscript>
 </cflock>
 
 <!--- Only what the wizard sends, cut to sensible lengths; addresses must be web addresses. --->
@@ -66,13 +71,21 @@ ColdFusion write it to their own logs folder as galaxieHello.log. --->
 	email = left(trim(form.email ?: ""), 150)
 }>
 <cfif not reFindNoCase("^https?://[^\s""'<>]+$", hello.siteUrl)>
-	<cfset logHello("no address", hello)>
-	<cfheader statuscode="400">
+	<cfscript>
+		logHello("no address", hello);
+		cfheader(statuscode="400");
+	</cfscript>
 	<cfoutput>{"ok":false,"message":"The site address is missing."}</cfoutput>
 	<cfabort>
 </cfif>
-<cfif len(hello.feedUrl) and not reFindNoCase("^https?://[^\s""'<>]+$", hello.feedUrl)><cfset hello.feedUrl = ""></cfif>
-<cfif len(hello.email) and not isValid("email", hello.email)><cfset hello.email = ""></cfif>
+<cfscript>
+	if (len(hello.feedUrl) and not reFindNoCase("^https?://[^\s""'<>]+$", hello.feedUrl)) {
+		hello.feedUrl = "";
+	}
+	if (len(hello.email) and not isValid("email", hello.email)) {
+		hello.email = "";
+	}
+</cfscript>
 
 <cfsavecontent variable="helloBody"><cfoutput>
 <p>A new Galaxie Blog said hello<cfif hello.addToCfblogs> and asked to be added to <b>cfblogs.org</b></cfif>.</p>
@@ -97,8 +110,10 @@ ColdFusion write it to their own logs folder as galaxieHello.log. --->
 		body = helloBody,
 		replyTo = (hello.addToCfblogs ? hello.email : ""))>
 	<cfcatch type="any">
-		<cfset logHello("mail failed", hello)>
-		<cfheader statuscode="500">
+		<cfscript>
+			logHello("mail failed", hello);
+			cfheader(statuscode="500");
+		</cfscript>
 		<cfoutput>{"ok":false,"message":"The note could not be sent."}</cfoutput>
 		<cfabort>
 	</cfcatch>

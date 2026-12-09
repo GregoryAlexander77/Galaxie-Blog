@@ -2,14 +2,16 @@
 one. Saved by ProxyController.cfc's saveShopProduct -> application.shop.saveProduct (models/Shop.cfc), which checks everything
 again. The picture goes to /images/shop/ (uploadShopProductImage); a download's file goes to the shop's private folder
 (uploadShopProductFile), so a new download product is saved first, then its file is added. --->
-<cfset productId = val(URL.optArgs)>
-<cfset shopProduct = productId gt 0 ? application.shop.getProduct(productId = productId) : {}>
-<cfset isNewProduct = structIsEmpty(shopProduct)>
-<cfif isNewProduct>
-	<cfset shopProduct = { productId: 0, name: "", description: "", imageUrl: "", kind: "physical", price: "", shippingPrice: "",
-		trackStock: false, stock: 0, active: true, hasFile: false, fileDisplayName: "" }>
-</cfif>
-<cfset shopSettings = application.shop.getSettings()>
+<cfscript>
+	productId = val(URL.optArgs);
+	shopProduct = productId gt 0 ? application.shop.getProduct(productId = productId) : {};
+	isNewProduct = structIsEmpty(shopProduct);
+	if (isNewProduct) {
+		shopProduct = { productId: 0, name: "", description: "", imageUrl: "", kind: "physical", price: "", shippingPrice: "",
+		trackStock: false, stock: 0, active: true, hasFile: false, fileDisplayName: "" };
+	}
+	shopSettings = application.shop.getSettings();
+</cfscript>
 
 <script>
 	$(document).ready(function() {
@@ -182,8 +184,10 @@ again. The picture goes to /images/shop/ (uploadShopProductImage); a download's 
 		<td class="#blockClass#"><input type="text" id="productShipping" class="k-textbox" inputmode="decimal" placeholder="Free" value="#len(shopProduct.shippingPrice) and val(shopProduct.shippingPrice) gt 0 ? numberFormat(shopProduct.shippingPrice, '0.00') : ''#" style="width: 120px;"></td>
 	</tr>
 	<!--- Member group (2026-11-19, members-only step 8): who buys this goes into the group (MemberGroups.cfc syncBookingGroups). --->
-	<cfset productGroupAccess = structKeyExists(application, "memberGroups") ? application.memberGroups.parseGroupAccess(shopProduct.memberGroupAccess ?: "") : { groupId: 0, until: "always" }>
-	<cfset productGroups = structKeyExists(application, "memberGroups") ? application.memberGroups.getGroups() : []>
+	<cfscript>
+		productGroupAccess = structKeyExists(application, "memberGroups") ? application.memberGroups.parseGroupAccess(shopProduct.memberGroupAccess ?: "") : { groupId: 0, until: "always" };
+		productGroups = structKeyExists(application, "memberGroups") ? application.memberGroups.getGroups() : [];
+	</cfscript>
 	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
 	<tr>
 		<td class="#blockClass#" align="right"><label for="productMemberGroup">Member group:</label></td>
@@ -260,7 +264,10 @@ again. The picture goes to /images/shop/ (uploadShopProductImage); a download's 
 		</td>
 	</tr>
 	<!--- Notes (2026-10-22): a private note on this, at the bottom of the window. --->
-	<cfset notesKind = "product"><cfset notesItemId = productId><cfinclude template="adminNotes.cfm">
+	<cfscript>
+		notesKind = "product";
+		notesItemId = productId;
+	</cfscript><cfinclude template="adminNotes.cfm">
 </table>
 </form>
 </cfoutput>

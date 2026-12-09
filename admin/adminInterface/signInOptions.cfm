@@ -9,13 +9,15 @@ become an administrator and who can make a member account. Passwords and client 
 In the Windows panel, each section is its own tbody.sioSection, one color for the whole section (owner 11-14). Which sections show depends on the mode, so
 recolor() sets the colors again whenever the mode changes. The last row of each section is the old-color spacer. --->
 <cfsilent>
-<cfset signInIsAdministrator = application.Udf.isLoggedIn() and listFindNoCase(session.roles ?: "", "Administrator") gt 0>
-<cfset blockClass = HtmlUtilsObj.getKendoClass('')>
-<cfset membersOn = false>
-<cftry>
-	<cfset membersOn = application.members.isEnabled()>
-	<cfcatch type="any"></cfcatch>
-</cftry>
+<cfscript>
+	signInIsAdministrator = application.Udf.isLoggedIn() and listFindNoCase(session.roles ?: "", "Administrator") gt 0;
+	blockClass = HtmlUtilsObj.getKendoClass('');
+	membersOn = false;
+	try {
+		membersOn = application.members.isEnabled();
+	} catch (any cfcatch) {
+	}
+</cfscript>
 </cfsilent>
 <cfif not signInIsAdministrator>
 	<cfoutput><table class="k-content adminBlocks" width="100%" cellpadding="5" cellspacing="0" border="0"><tr><td class="#blockClass#">Only an Administrator can change how people sign in.</td></tr></table></cfoutput>
@@ -353,8 +355,10 @@ createAdminInterfaceWindow(127, 'google') opens at a panel: the key is the panel
 	<div style="padding: 15px;">
 	<blockquote class="k-notification-info"><p><strong>For intranets only.</strong> Windows sign-in works when the blog runs on IIS on your
 		organization's own network, and people are signed in to Windows there (a work or school domain).</p></blockquote>
-	<cfset blockClass = HtmlUtilsObj.getKendoClass('')>
-	<cfset firstSectionClass = blockClass>
+	<cfscript>
+		blockClass = HtmlUtilsObj.getKendoClass('');
+		firstSectionClass = blockClass;
+	</cfscript>
 	<table id="sioWindowsTable" align="center" class="k-content adminBlocks" width="100%" cellpadding="5" cellspacing="0" border="0" style="table-layout: fixed">
 	<colgroup><col style="width: 20%"><col></colgroup>
 	<tbody class="sioSection">

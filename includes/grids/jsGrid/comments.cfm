@@ -1,7 +1,9 @@
 <!doctype html>
 <cfsilent>
-<cfset gridName = "commentGrid">
-<cfset showEditButton = true>
+<cfscript>
+	gridName = "commentGrid";
+	showEditButton = true;
+</cfscript>
 </cfsilent>
 <html>
 <head><cfoutput>

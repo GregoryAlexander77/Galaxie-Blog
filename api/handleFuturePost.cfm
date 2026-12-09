@@ -7,27 +7,28 @@ This is used to send future emails out using a scheduled task when the user save
 <!--- Get all of the tasks. --->
 <cfschedule action="list" result="tasks">
 <!--- See if the task is in the list. --->
-<cfquery name="getTask" dbtype="query"> 
-	SELECT Task FROM Tasks
-	WHERE Task = <cfqueryparam value="schedulePost#URL.postId#">
-</cfquery>
-
-<!--- Only a post whose release time has come, and that isn't released yet (2026-10-14). --->
-<cfset futurePostIsDue = false>
-<cfif getTask.recordcount and isNumeric(URL.postId)>
-	<cfset futurePost = entityLoadByPK("Post", val(URL.postId))>
-	<cfif not isNull(futurePost) and not (isBoolean(futurePost.getReleased()) and futurePost.getReleased()) and not isNull(futurePost.getDatePosted())
-		and dateCompare(futurePost.getDatePosted(), dateAdd("n", 2, application.blog.blogNow())) lte 0>
-		<cfset futurePostIsDue = true>
-	</cfif>
-</cfif>
+<cfscript>
+	getTask = queryExecute("SELECT Task FROM Tasks
+	WHERE Task = :postId", { postId = { value = "schedulePost#URL.postId#" } }, { dbtype = "query" });
+	// Only a post whose release time has come, and that isn't released yet (2026-10-14).
+	futurePostIsDue = false;
+	if (getTask.recordcount and isNumeric(URL.postId)) {
+		futurePost = entityLoadByPK("Post", val(URL.postId));
+		if (not isNull(futurePost) and not (isBoolean(futurePost.getReleased()) and futurePost.getReleased()) and not isNull(futurePost.getDatePosted())
+		and dateCompare(futurePost.getDatePosted(), dateAdd("n", 2, application.blog.blogNow())) lte 0) {
+			futurePostIsDue = true;
+		}
+	}
+</cfscript>
 
 <cfif futurePostIsDue>
 	<!--- Email and release the post --->
-	<cfinvoke component="#application.blog.posts#" method="releaseFuturePosts" returnvariable="emailSent">
-		<cfinvokeargument name="postId" value="#URL.postId#">
-		<cfinvokeargument name="bypassErrors" value="true">
-	</cfinvoke>
+	<cfscript>
+		cfinvoke(component=application.blog.posts, method="releaseFuturePosts", returnvariable="emailSent") {
+			cfinvokeargument(name="postId", value=URL.postId);
+			cfinvokeargument(name="bypassErrors", value="true");
+		}
+	</cfscript>
 	<cfoutput>emailSent: #emailSent#</cfoutput>
 
 	<!--- Delete the scheduled task --->

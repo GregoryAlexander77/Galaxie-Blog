@@ -3,15 +3,22 @@
 the period buttons, the bar of people by type, and trafficSourcesLoad(days, render), which reads the period's sites
 (ProxyController.cfc getTrafficSources, AdminHome.cfc getTrafficSources) and hands the rows to the grid. Opened with
 createAdminInterfaceWindow(117, days); days is 7, 30, 90 or 0 (everything in the log). --->
-<cfset trafficDays = (structKeyExists(URL, "optArgs") and listFind("7,30,90,0", URL.optArgs)) ? URL.optArgs : 30>
-<cfset trafficUrl = application.baseUrl & "/api/Visitors.cfc?method=getTrafficSources&csrfToken=" & csrfToken>
-<!--- The theme's primary color, as the admin home's Where they came from card draws it. --->
-<cftry>
-	<cfset trafficAccent = application.blog.themes.getPrimaryColorsByTheme(kendoTheme: kendoTheme, setting: "accentColor")>
-	<cfcatch type="any"><cfset trafficAccent = ""></cfcatch>
-</cftry>
-<cfif not reFindNoCase("^##?[0-9a-f]{3,8}$|^rgba?\(", trim(trafficAccent))><cfset trafficAccent = "##0969da"></cfif>
-<cfif reFindNoCase("^[0-9a-f]{3,8}$", trim(trafficAccent))><cfset trafficAccent = "##" & trim(trafficAccent)></cfif>
+<cfscript>
+	trafficDays = (structKeyExists(URL, "optArgs") and listFind("7,30,90,0", URL.optArgs)) ? URL.optArgs : 30;
+	trafficUrl = application.baseUrl & "/api/Visitors.cfc?method=getTrafficSources&csrfToken=" & csrfToken;
+	// The theme's primary color, as the admin home's Where they came from card draws it.
+	try {
+		trafficAccent = application.blog.themes.getPrimaryColorsByTheme(kendoTheme: kendoTheme, setting: "accentColor");
+	} catch (any cfcatch) {
+		trafficAccent = "";
+	}
+	if (not reFindNoCase("^##?[0-9a-f]{3,8}$|^rgba?\(", trim(trafficAccent))) {
+		trafficAccent = "##0969da";
+	}
+	if (reFindNoCase("^[0-9a-f]{3,8}$", trim(trafficAccent))) {
+		trafficAccent = "##" & trim(trafficAccent);
+	}
+</cfscript>
 </cfsilent>
 <style>
 	#trafficSourcesTop { --trafficAccent: <cfoutput>#trafficAccent#</cfoutput>; margin-bottom: 10px; }

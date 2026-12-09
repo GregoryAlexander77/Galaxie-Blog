@@ -12,7 +12,8 @@ Delicate Arch, Golden Gate, Joshua Tree and Abstract Blue keep their header pict
 
 The header style is saved with ThemeEditor.setHeaderStyle (the blog's settings, and the editor's remembered copy).
 A failure is logged and skipped: the themes then simply keep their header pictures. --->
-<cfset shippedHeaders = {
+<cfscript>
+	shippedHeaders = {
 	"Abstract Red" = ["##7a0d16", "##ffffff", "club-flame-ring"],
 	"Antelope Canyon" = ["##5a2416", "##fbe3c8", "tech-sunrise-orbit"],
 	"Bahama Bank" = ["##0e3b4a", "##ffffff", "outdoors-wave-circle"],
@@ -39,32 +40,32 @@ A failure is logged and skipped: the themes then simply keep their header pictur
 	"Wood Creek" = ["##2e3f2a", "##f2efe2", "outdoors-leaf"],
 	"Yellowstone" = ["##2a2f36", "##f4af03", "personal-phoenix"],
 	"Zion" = ["##6a2e1f", "##fbe9d7", "outdoors-sun-cloud"]
-}>
-<!--- Abstract Blue (the theme a new install starts on) keeps its header picture, and starts with the orange-flame hex mark (owner,
-2026-10-26: tech-hex-flame recolored with the coffee cup's orange) beside its site name. --->
-<!--- Delicate Arch, Golden Gate and Joshua Tree also keep their header pictures and start with a mark (owner, 2026-10-26). --->
-<cfset shippedLogos = { "Abstract Blue" = "tech-hex-flame-orange", "Delicate Arch" = "personal-camera", "Golden Gate" = "personal-aperture", "Joshua Tree" = "outdoors-sprout" }>
-<cfset shippedHeadersSet = 0>
-<cftry>
-	<cfset shippedHeaderEditor = application.blog.getThemeEditor()>
-	<cfloop collection="#shippedHeaders#" item="shippedHeaderTheme">
-		<cfset shippedHeaderRows = ormExecuteQuery("SELECT t.ThemeId, t.ThemeSettingRef.ThemeSettingId FROM Theme t WHERE t.ThemeName = :name", { name = shippedHeaderTheme })>
-		<cfif arrayLen(shippedHeaderRows)>
-			<cfset ormExecuteQuery("UPDATE ThemeSetting SET HeaderBackgroundColor = :header, BlogNameTextColor = :nameColor, LogoImage = :logo, LogoImageMobile = :logo, FooterImage = :logo, DisplayBlogName = :showName WHERE ThemeSettingId = :id",
-				{ header = shippedHeaders[shippedHeaderTheme][1], nameColor = shippedHeaders[shippedHeaderTheme][2], logo = "/images/logo/themes/" & shippedHeaders[shippedHeaderTheme][3] & ".svg", showName = true, id = shippedHeaderRows[1][2] })>
-			<cfset shippedHeaderEditor.setHeaderStyle(shippedHeaderRows[1][1], "color")>
-			<cfset shippedHeadersSet++>
-		</cfif>
-	</cfloop>
-	<cfloop collection="#shippedLogos#" item="shippedHeaderTheme">
-		<cfset shippedHeaderRows = ormExecuteQuery("SELECT t.ThemeId, t.ThemeSettingRef.ThemeSettingId FROM Theme t WHERE t.ThemeName = :name", { name = shippedHeaderTheme })>
-		<cfif arrayLen(shippedHeaderRows)>
-			<cfset ormExecuteQuery("UPDATE ThemeSetting SET LogoImage = :logo, LogoImageMobile = :logo, FooterImage = :logo, DisplayBlogName = :showName WHERE ThemeSettingId = :id",
-				{ logo = "/images/logo/themes/" & shippedLogos[shippedHeaderTheme] & ".svg", showName = true, id = shippedHeaderRows[1][2] })>
-		</cfif>
-	</cfloop>
-	<cfcatch type="any">
-		<cflog file="galaxieBlogErrors" type="error" text="Site Wizard: the built-in themes' solid headers couldn't be set (they keep their header pictures): #cfcatch.message#">
-	</cfcatch>
-</cftry>
+};
+	// Abstract Blue (the theme a new install starts on) keeps its header picture, and starts with the orange-flame hex mark (owner,
+	// 2026-10-26: tech-hex-flame recolored with the coffee cup's orange) beside its site name.
+	// Delicate Arch, Golden Gate and Joshua Tree also keep their header pictures and start with a mark (owner, 2026-10-26).
+	shippedLogos = { "Abstract Blue" = "tech-hex-flame-orange", "Delicate Arch" = "personal-camera", "Golden Gate" = "personal-aperture", "Joshua Tree" = "outdoors-sprout" };
+	shippedHeadersSet = 0;
+	try {
+		shippedHeaderEditor = application.blog.getThemeEditor();
+		for (shippedHeaderTheme in shippedHeaders) {
+			shippedHeaderRows = ormExecuteQuery("SELECT t.ThemeId, t.ThemeSettingRef.ThemeSettingId FROM Theme t WHERE t.ThemeName = :name", { name = shippedHeaderTheme });
+			if (arrayLen(shippedHeaderRows)) {
+				ormExecuteQuery("UPDATE ThemeSetting SET HeaderBackgroundColor = :header, BlogNameTextColor = :nameColor, LogoImage = :logo, LogoImageMobile = :logo, FooterImage = :logo, DisplayBlogName = :showName WHERE ThemeSettingId = :id",
+				{ header = shippedHeaders[shippedHeaderTheme][1], nameColor = shippedHeaders[shippedHeaderTheme][2], logo = "/images/logo/themes/" & shippedHeaders[shippedHeaderTheme][3] & ".svg", showName = true, id = shippedHeaderRows[1][2] });
+				shippedHeaderEditor.setHeaderStyle(shippedHeaderRows[1][1], "color");
+				shippedHeadersSet++;
+			}
+		}
+		for (shippedHeaderTheme in shippedLogos) {
+			shippedHeaderRows = ormExecuteQuery("SELECT t.ThemeId, t.ThemeSettingRef.ThemeSettingId FROM Theme t WHERE t.ThemeName = :name", { name = shippedHeaderTheme });
+			if (arrayLen(shippedHeaderRows)) {
+				ormExecuteQuery("UPDATE ThemeSetting SET LogoImage = :logo, LogoImageMobile = :logo, FooterImage = :logo, DisplayBlogName = :showName WHERE ThemeSettingId = :id",
+				{ logo = "/images/logo/themes/" & shippedLogos[shippedHeaderTheme] & ".svg", showName = true, id = shippedHeaderRows[1][2] });
+			}
+		}
+	} catch (any cfcatch) {
+		cflog(file="galaxieBlogErrors", type="error", text="Site Wizard: the built-in themes' solid headers couldn't be set (they keep their header pictures): #cfcatch.message#");
+	}
+</cfscript>
 <cfif isDefined("debug") and debug><cfoutput>Solid headers set on #shippedHeadersSet# built-in themes.<br/></cfoutput></cfif>

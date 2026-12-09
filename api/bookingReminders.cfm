@@ -7,6 +7,8 @@ named galaxieBookingReminders<blogId>), the same way scheduled posts use handleF
 times does no harm: it only ever sends reminders that are due and not yet sent.
 --->
 <cfif structKeyExists(application, "bookings")>
-	<cfset remindersSent = application.bookings.sendDueReminders()>
-	<cfcontent reset="true" type="text/plain"><cfoutput>reminders sent: #remindersSent#</cfoutput>
+	<cfscript>
+		remindersSent = application.bookings.sendDueReminders();
+		cfcontent(reset="true", type="text/plain");
+	</cfscript><cfoutput>reminders sent: #remindersSent#</cfoutput>
 </cfif>

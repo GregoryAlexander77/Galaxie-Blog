@@ -2,16 +2,20 @@
 rest of the post. Set before the include: raMode ("edit" or "create"), raSmall (a phone) and raValue (Post.ReadAccess: empty, members
 or groups:,1,4,). galaxieReadAccess() in the script below gives the value to send. --->
 <cfsilent>
-<cfset raId = raMode eq "create" ? "newReadAccess" : "readAccess">
-<cfset raMembersOn = structKeyExists(application, "members") and application.members.isEnabled()>
-<cfset raGroups = structKeyExists(application, "memberGroups") ? application.memberGroups.getGroups() : []>
-<cfset raGroupIds = structKeyExists(application, "memberGroups") ? application.memberGroups.groupIdsFromAccess(raValue) : "">
-<cfset raChoice = len(raGroupIds) ? "groups" : (len(raValue) ? "members" : "")>
-<cfset raCanAdd = structKeyExists(application, "memberGroups") and structKeyExists(session, "capabilityList") and listFindNoCase(session.capabilityList, "EditUser")>
-<!--- How many members each group has, so picking an empty one can open Member Groups (owner, 2026-12-03). --->
-<cfset raCounts = {}>
-<cfloop array="#raGroups#" index="raGroup"><cfset raCounts["g" & raGroup.groupId] = val(raGroup.members)></cfloop>
-<cfset raWidth = raSmall ? "95%" : "66%">
+<cfscript>
+	raId = raMode eq "create" ? "newReadAccess" : "readAccess";
+	raMembersOn = structKeyExists(application, "members") and application.members.isEnabled();
+	raGroups = structKeyExists(application, "memberGroups") ? application.memberGroups.getGroups() : [];
+	raGroupIds = structKeyExists(application, "memberGroups") ? application.memberGroups.groupIdsFromAccess(raValue) : "";
+	raChoice = len(raGroupIds) ? "groups" : (len(raValue) ? "members" : "");
+	raCanAdd = structKeyExists(application, "memberGroups") and structKeyExists(session, "capabilityList") and listFindNoCase(session.capabilityList, "EditUser");
+	// How many members each group has, so picking an empty one can open Member Groups (owner, 2026-12-03).
+	raCounts = {};
+	for (raGroup in raGroups) {
+		raCounts["g" & raGroup.groupId] = val(raGroup.members);
+	}
+	raWidth = raSmall ? "95%" : "66%";
+</cfscript>
 </cfsilent>
 <cfsavecontent variable="raLabel"><cfoutput><cfif raMode eq "create"><h4 class="adminBlockHeading"><label for="#raId#">Who can read this:</label></h4><cfelse><label for="#raId#">Who can read this:</label></cfif></cfoutput></cfsavecontent>
 <cfsavecontent variable="raField"><cfoutput>

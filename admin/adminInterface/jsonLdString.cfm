@@ -10,29 +10,32 @@
 	</style>
 		
 	<!--- Get the post. Here we aer passing the postId, true to get removed posts, and true to get the ld-json body ( getPostByPostId(postId, showPendingPosts, showRemovedPosts) ). --->
-	<cfset getPost = application.blog.posts.getPostByPostId(URL.optArgs,true,true)>
-	<!---<cfdump var="#getPost#">--->
-		
-	<cfif len(getPost[1]["JsonLd"])>
-		<!--- Get the current LD JSON --->
-		<cfset jsonLd = getPost[1]["JsonLd"]>
-		<!--- Clean it up... --->
-		<cfset jsonLd = application.blog.posts.cleanJsonLd(jsonLd)>
-	<cfelse>
-		<!--- Render the LD JSON --->
-		<cfobject component="#application.rendererComponentPath#" name="RendererObj">
-		<!--- The false argument will get the actual JSON string. --->
-		<cfset jsonLd = RendererObj.renderLdJson(URL.optArgs, false)>
-	</cfif>
+	<cfscript>
+		getPost = application.blog.posts.getPostByPostId(URL.optArgs,true,true);
+		// cfdump var="#getPost#"
+		if (len(getPost[1]["JsonLd"])) {
+			// Get the current LD JSON
+			jsonLd = getPost[1]["JsonLd"];
+			// Clean it up...
+			jsonLd = application.blog.posts.cleanJsonLd(jsonLd);
+		} else {
+			// Render the LD JSON
+			RendererObj = createObject("component", application.rendererComponentPath);
+			// The false argument will get the actual JSON string.
+			jsonLd = RendererObj.renderLdJson(URL.optArgs, false);
+		}
+	</cfscript>
 	<!---<cfdump var="#jsonLd#">--->
 
 	<form id="jsonLdForm" action="#" method="post" data-role="validator">
 	<table align="center" class="k-content tableBorder" width="100%" cellpadding="2" cellspacing="0" border="0">
 	  <cfsilent>
 			<!---The first content class in the table should be empty. --->
-			<cfset thisContentClass = HtmlUtilsObj.getKendoClass('')>
-			<!--- Set the colspan property for borders --->
-			<cfset thisColSpan = "1">
+			<cfscript>
+				thisContentClass = HtmlUtilsObj.getKendoClass('');
+				// Set the colspan property for borders
+				thisColSpan = "1";
+			</cfscript>
 	  </cfsilent>
 	  <tr height="1px">
 		  <td align="left" valign="top" class="<cfoutput>#thisContentClass#</cfoutput>"></td>

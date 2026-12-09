@@ -1,8 +1,10 @@
 <!--- Schedule Release window, opened from the "Schedule Release" button in the post editor's Misc section (createAdminInterfaceWindow(69, postId)). Manages the same automatic future-post mechanism savePost() already creates when Date Posted is set to a future date (see blog.cfc, the "Handle future posts" block in savePost(), and releaseFuturePosts()); this window just gives it a dedicated, visible place instead of only working as a side effect of changing Date Posted. --->
-<cfset postId = URL.optArgs>
-<cfset getPost = application.blog.posts.getPostByPostId(postId, true, true)>
-<cfset scheduleInfo = application.blog.posts.getScheduledReleaseInfo(postId)>
-<cfset alreadyReleased = arrayLen(getPost) and getPost[1]["Released"]>
+<cfscript>
+	postId = URL.optArgs;
+	getPost = application.blog.posts.getPostByPostId(postId, true, true);
+	scheduleInfo = application.blog.posts.getScheduledReleaseInfo(postId);
+	alreadyReleased = arrayLen(getPost) and getPost[1]["Released"];
+</cfscript>
 
 <script>
 
@@ -100,8 +102,10 @@
 <input type="hidden" name="csrfToken" id="csrfToken" value="<cfoutput>#csrfToken#</cfoutput>" />
 <table align="center" class="k-content tableBorder" width="100%" cellpadding="2" cellspacing="0" border="0">
   <cfsilent>
-	<cfset thisContentClass = HtmlUtilsObj.getKendoClass('')>
-	<cfset thisColSpan = "2">
+	<cfscript>
+		thisContentClass = HtmlUtilsObj.getKendoClass('');
+		thisColSpan = "2";
+	</cfscript>
   </cfsilent>
   <tr height="1px">
 	  <td align="left" valign="top" colspan="2" class="<cfoutput>#thisContentClass#</cfoutput>"></td>

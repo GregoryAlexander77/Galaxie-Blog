@@ -12,21 +12,23 @@ Set before including:
 	                     a card that was already there (2026-11-01, owner).
 	heroCardsSmall       true for the smaller cards (the Hero text window)
 --->
-<cfparam name="heroCardsName" default="">
-<cfparam name="heroCardsValue" default="classic">
-<cfparam name="heroCardsBlogChoice" default="">
-<cfparam name="heroCardsSmall" default="false">
-<cfset heroCardStyles = [
+<cfscript>
+	param name="heroCardsName" default="";
+	param name="heroCardsValue" default="classic";
+	param name="heroCardsBlogChoice" default="";
+	param name="heroCardsSmall" default="false";
+	heroCardStyles = [
 	{ key: "classic", name: "Classic", what: "The picture sits inside the post, under the title. Quiet and simple, good for posts that are mostly text." },
 	{ key: "held", name: "Tall, held", what: "A tall picture that stays put while the post slides up over it. Edge to edge on phones." },
 	{ key: "band", name: "Tall band", what: "A tall picture across the top with the title on it. It scrolls away with the page." },
 	{ key: "magazine", name: "Magazine", what: "Tall, like a magazine cover, with a large heading low on the left. Edge to edge on phones." },
 	{ key: "parallax", name: "Parallax", what: "A tall picture that moves slower than the page, so the post slides up over it. Computers only; phones show a tall band." }
-]>
-<!--- Not "Full screen" (2026-10-25): on a computer a post's hero stays in the post's width (design B, 10-22). --->
-<cfset heroCardNames = { "classic": "Classic", "held": "Tall, held", "band": "Tall band", "magazine": "Magazine", "parallax": "Parallax" }>
-<!--- A picture that ships with every blog (a theme background). --->
-<cfset heroCardPicture = application.baseUrl & "/images/background/themes/antelopCanyon.webp">
+];
+	// Not "Full screen" (2026-10-25): on a computer a post's hero stays in the post's width (design B, 10-22).
+	heroCardNames = { "classic": "Classic", "held": "Tall, held", "band": "Tall band", "magazine": "Magazine", "parallax": "Parallax" };
+	// A picture that ships with every blog (a theme background).
+	heroCardPicture = application.baseUrl & "/images/background/themes/antelopCanyon.webp";
+</cfscript>
 <cfif not structKeyExists(request, "heroStyleCardsCss")>
 <cfset request.heroStyleCardsCss = true>
 <style>

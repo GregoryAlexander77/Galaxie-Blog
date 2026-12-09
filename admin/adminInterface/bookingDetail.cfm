@@ -2,11 +2,13 @@
 booking as the owner's email does (application.bookings.bookingDetailsHtml), and lets the owner approve it, cancel it (with an optional
 note to the client), mark it completed or a no-show, and keep private notes. Approving and cancelling email the client.
 Saved by ProxyController.cfc's setBookingStatus and saveBookingNotes. --->
-<cfset bookingId = val(URL.optArgs)>
-<cfset theBooking = application.bookings.getBooking(bookingId = bookingId)>
-<cfset bookingIsPast = not structIsEmpty(theBooking) and theBooking.startLocal lte dateTimeFormat(application.blog.blogNow(), "yyyy-mm-dd HH:nn")>
-<!--- Online payments (2026-10-15): what was paid and refunded, and what can still be refunded. --->
-<cfset bookingPaymentTotals = structIsEmpty(theBooking) ? { paid: 0, refunded: 0, refundable: 0 } : application.payments.getPaymentTotals(theBooking.bookingId)>
+<cfscript>
+	bookingId = val(URL.optArgs);
+	theBooking = application.bookings.getBooking(bookingId = bookingId);
+	bookingIsPast = not structIsEmpty(theBooking) and theBooking.startLocal lte dateTimeFormat(application.blog.blogNow(), "yyyy-mm-dd HH:nn");
+	// Online payments (2026-10-15): what was paid and refunded, and what can still be refunded.
+	bookingPaymentTotals = structIsEmpty(theBooking) ? { paid: 0, refunded: 0, refundable: 0 } : application.payments.getPaymentTotals(theBooking.bookingId);
+</cfscript>
 
 <cfif structIsEmpty(theBooking)>
 	<p>That booking no longer exists.</p>

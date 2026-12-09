@@ -6,153 +6,159 @@
 	</cfif>
 	
 	<!--- Preset params --->
-	<cfparam name="userId" default="">
-	<cfparam name="firstName" default="">
-	<cfparam name="lastName" default="">
-	<cfparam name="displayName" default="">
-	<cfparam name="userName" default="">
-	<cfparam name="email" default="">
-	<cfparam name="displayEmailOnBio" default="false">
-	<cfparam name="biography" default="">
-	<cfparam name="profilePicture" default="">
-	<cfparam name="webSite" default="">
-	<cfparam name="linkedInUrl" default="">
-	<cfparam name="facebookUrl" default="">
-	<cfparam name="twitterUrl" default="">
-	<cfparam name="instagramUrl" default="">
-	<cfparam name="password" default="">
-	<cfparam name="securityAnswer1" default="">
-	<cfparam name="securityAnswer2" default="">
-	<cfparam name="securityAnswer3" default="">
-	<cfparam name="roles" default="">
-	<cfparam name="securityAnswersRequired" default="true">
-	
-	<!--- The URL.otherArgs specifies whether this is an edit, or an insert. When editing, the URL.optArgs should be the User.UserId. --->
-	<!--- Get the current role for this user (if they already exist) --->
-	<cfif structKeyExists(URL, "otherArgs") and URL.otherArgs eq 'addUser'>
-		<cfset detailAction = "insert">
-	<cfelseif structKeyExists(URL, "optArgs") and isNumeric(URL.optArgs)>
-		<cfset detailAction = "update">
-	<cfelse>
-		<!--- The user is opening up their own profile and there is no userId present. session.userId is never set anywhere at login, only session.userName is, so look the id up from that instead of reading an id that does not exist. --->
-		<cfset ownProfileLookup = application.blog.users.getUser(userName=session.userName)>
-		<cfif arrayLen(ownProfileLookup)>
-			<cfset URL.optArgs = ownProfileLookup[1]["UserId"]>
-		</cfif>
-		<cfset detailAction = "updateProfile">
-	</cfif>
-	<!---<cfoutput>detailAction: #detailAction#</cfoutput>--->
-		
-	<!--- Get all user names for validation. We will use client side logic (and server side) to ensure that the assigned roles are unique. --->
-	<cfset currentUserNameList = application.blog.users.getCurrentUserNameList()>
+	<cfscript>
+		param name="userId" default="";
+		param name="firstName" default="";
+		param name="lastName" default="";
+		param name="displayName" default="";
+		param name="userName" default="";
+		param name="email" default="";
+		param name="displayEmailOnBio" default="false";
+		param name="biography" default="";
+		param name="profilePicture" default="";
+		param name="webSite" default="";
+		param name="linkedInUrl" default="";
+		param name="facebookUrl" default="";
+		param name="twitterUrl" default="";
+		param name="instagramUrl" default="";
+		param name="password" default="";
+		param name="securityAnswer1" default="";
+		param name="securityAnswer2" default="";
+		param name="securityAnswer3" default="";
+		param name="roles" default="";
+		param name="securityAnswersRequired" default="true";
+		// The URL.otherArgs specifies whether this is an edit, or an insert. When editing, the URL.optArgs should be the User.UserId.
+		// Get the current role for this user (if they already exist)
+		if (structKeyExists(URL, "otherArgs") and URL.otherArgs eq 'addUser') {
+			detailAction = "insert";
+		} else if (structKeyExists(URL, "optArgs") and isNumeric(URL.optArgs)) {
+			detailAction = "update";
+		} else {
+			// The user is opening up their own profile and there is no userId present. session.userId is never set anywhere at login, only session.userName is, so look the id up from that instead of reading an id that does not exist.
+			ownProfileLookup = application.blog.users.getUser(userName=session.userName);
+			if (arrayLen(ownProfileLookup)) {
+				URL.optArgs = ownProfileLookup[1]["UserId"];
+			}
+			detailAction = "updateProfile";
+		}
+		// cfoutputdetailAction: #detailAction#cfoutput
+		// Get all user names for validation. We will use client side logic (and server side) to ensure that the assigned roles are unique.
+		currentUserNameList = application.blog.users.getCurrentUserNameList();
+	</cfscript>
 	
 	<!--- Get the data for this user (if they already exist) --->
 	<cfif detailAction neq 'insert'>
 		
 		<!--- Get and extract user information. This is an array containing one element --->
-		<cfset userDetails = application.blog.users.getUser(userId=URL.optArgs)>
-		<!---<cfdump var="#userDetails#">--->
-			
-		<!--- Set a variable for the userDetails query in order to test for null values --->
-		<cfset userRow = userDetails[1]><!--- There is only one row in the query --->
-				
-		<!--- Extract the details. The values may not be present when importing the blog from BlogCfc or the previous version of GalaxieBlog for the first time --->
-		<cfset userId = URL.optArgs>
-		<cfset userName = userDetails[1]["UserName"]>
-		<cfset firstName = userDetails[1]["FirstName"]>
-		<cfset lastName = userDetails[1]["LastName"]>
-		<cfset fullName = userDetails[1]["FullName"]>
-		<cfset displayName = userDetails[1]["DisplayName"]>
-		<cfset email = userDetails[1]["Email"]>
-		<cfset displayEmailOnBio = userDetails[1]["DisplayEmailOnBio"]>
-		<cfset password = userDetails[1]["Password"]>
-		<!--- The following variables may be null in the HQL array. --->
-		<cfif structKeyExists(userRow, "Website")>
-			<cfset website = userDetails[1]["Website"]>
-		</cfif>
-		<cfif structKeyExists(userRow, "Biography")>
-			<cfset biography = userDetails[1]["Biography"]>
-		</cfif>
-		<cfif structKeyExists(userRow, "ProfilePicture")>
-			<cfset profilePicture = userDetails[1]["ProfilePicture"]>
-		</cfif>
-		<!--- Social links --->
-		<cfif structKeyExists(userRow, "LinkedInUrl")>
-			<cfset linkedInUrl = userDetails[1]["LinkedInUrl"]>
-		</cfif>
-		<cfif structKeyExists(userRow, "FacebookUrl")>
-			<cfset facebookUrl = userDetails[1]["FacebookUrl"]>
-		</cfif>
-		<cfif structKeyExists(userRow, "TwitterUrl")>
-			<cfset twitterUrl = userDetails[1]["TwitterUrl"]>
-		</cfif>
-		<cfif structKeyExists(userRow, "InstagramUrl")>
-			<cfset instagramUrl = userDetails[1]["InstagramUrl"]>
-		</cfif>
-		<!--- These should always be filled out --->
-		<cfset securityAnswer1 = userDetails[1]["SecurityAnswer1"]>
-		<cfset securityAnswer2 = userDetails[1]["SecurityAnswer2"]>
-		<cfset securityAnswer3 = userDetails[1]["SecurityAnswer3"]>
-		<!--- A user made by Windows sign-in (2026-11-14) has no password to recover, so it has no security answers. They aren't
-		required for that user here, or nobody could save them (eg. to give them a role). --->
-		<cfif left(password, 9) eq "!outside:">
-			<cfset securityAnswersRequired = false>
-		</cfif>
-		<!--- Get roles and capabilities --->
-		<!--- Get the list of roles (a user should only be one role at in V2). We can either extract a roleId list, or a role list. Here, we want to get the actual role name (roleList) --->
-		<cfset currentUserRole = application.blog.users.getUserBlogRoles(userName, 'roleList')>
-		<!--- And get the current user role Id (setting the dropdown values require the id) --->
-		<cfset currentUserRoleId = application.blog.users.getUserBlogRoles(userName, 'roleIdList')>
-		<!--- A user with no role yet (eg. someone who asked for access with Windows) gets Guest's id back from roleIdList. Show
-		"Choose a role" instead, so an Administrator picks one on purpose rather than saving Guest by accident (owner 11-14). --->
-		<cfif not len(currentUserRole)>
-			<cfset currentUserRoleId = "">
-		</cfif>
-		<!--- Return a list of capabilities. We need this to determine whether to show the log button that displays all of the user logins (by looking at the editUser capability) --->
-		<cfset currentUserCapabilityList = application.blog.users.getCapabilitiesByRole(currentUserRole, 'capabilityList')>
-		<!--- Get a list of the users capability id's. capabilityIdList is an argument to return a list of capability id's --->
-		<cfset currentUserCapabilityIdList = application.blog.users.getCapabilitiesByRole(currentUserRole, 'capabilityIdList')>
-		<!--- And get the capabily HQL object. Here we need both the id and the name so we are getting the HQL data. --->
-		<cfset currentUserCapabilityObject = application.blog.users.getCapabilitiesByRole(currentUserRole, 'HQL')>
-
-		<!--- The user's Windows account (Sign-in Options, 2026-11-14): only an Administrator sees or changes it, and only while
-		Windows sign-in is on. It is saved with the rest of the form (ProxyController.cfc saveUser, windowsAccount). --->
-		<cfset showWindowsAccount = false>
-		<cfset windowsAccount = "">
-		<cfif detailAction eq 'update' and listFindNoCase(session.roles ?: "", "Administrator")>
-			<cftry>
-				<cfif not structKeyExists(application, "signIn")><cfset application.signIn = createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".models.SignIn" : "models.SignIn").init()></cfif>
-				<cfset showWindowsAccount = createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".models.WindowsSignIn" : "models.WindowsSignIn").init(application.signIn).isEnabled()>
-				<cfif showWindowsAccount>
-					<cfset windowsAccount = application.signIn.getUserIdentity(val(userId), "windows")>
-					<!--- Stored as orion\gregory; shown the way people write it, ORION\gregory. --->
-					<cfif len(windowsAccount)><cfset windowsAccount = uCase(listFirst(windowsAccount, "\")) & "\" & listRest(windowsAccount, "\")></cfif>
-				</cfif>
-				<cfcatch type="any"><cfset showWindowsAccount = false></cfcatch>
-			</cftry>
-		</cfif>
+		<cfscript>
+			userDetails = application.blog.users.getUser(userId=URL.optArgs);
+			// cfdump var="#userDetails#"
+			// Set a variable for the userDetails query in order to test for null values
+			userRow = userDetails[1];
+			// There is only one row in the query
+			// Extract the details. The values may not be present when importing the blog from BlogCfc or the previous version of GalaxieBlog for the first time
+			userId = URL.optArgs;
+			userName = userDetails[1]["UserName"];
+			firstName = userDetails[1]["FirstName"];
+			lastName = userDetails[1]["LastName"];
+			fullName = userDetails[1]["FullName"];
+			displayName = userDetails[1]["DisplayName"];
+			email = userDetails[1]["Email"];
+			displayEmailOnBio = userDetails[1]["DisplayEmailOnBio"];
+			password = userDetails[1]["Password"];
+			// The following variables may be null in the HQL array.
+			if (structKeyExists(userRow, "Website")) {
+				website = userDetails[1]["Website"];
+			}
+			if (structKeyExists(userRow, "Biography")) {
+				biography = userDetails[1]["Biography"];
+			}
+			if (structKeyExists(userRow, "ProfilePicture")) {
+				profilePicture = userDetails[1]["ProfilePicture"];
+			}
+			// Social links
+			if (structKeyExists(userRow, "LinkedInUrl")) {
+				linkedInUrl = userDetails[1]["LinkedInUrl"];
+			}
+			if (structKeyExists(userRow, "FacebookUrl")) {
+				facebookUrl = userDetails[1]["FacebookUrl"];
+			}
+			if (structKeyExists(userRow, "TwitterUrl")) {
+				twitterUrl = userDetails[1]["TwitterUrl"];
+			}
+			if (structKeyExists(userRow, "InstagramUrl")) {
+				instagramUrl = userDetails[1]["InstagramUrl"];
+			}
+			// These should always be filled out
+			securityAnswer1 = userDetails[1]["SecurityAnswer1"];
+			securityAnswer2 = userDetails[1]["SecurityAnswer2"];
+			securityAnswer3 = userDetails[1]["SecurityAnswer3"];
+			// A user made by Windows sign-in (2026-11-14) has no password to recover, so it has no security answers. They aren't
+			// required for that user here, or nobody could save them (eg. to give them a role).
+			if (left(password, 9) eq "!outside:") {
+				securityAnswersRequired = false;
+			}
+			// Get roles and capabilities
+			// Get the list of roles (a user should only be one role at in V2). We can either extract a roleId list, or a role list. Here, we want to get the actual role name (roleList)
+			currentUserRole = application.blog.users.getUserBlogRoles(userName, 'roleList');
+			// And get the current user role Id (setting the dropdown values require the id)
+			currentUserRoleId = application.blog.users.getUserBlogRoles(userName, 'roleIdList');
+			// A user with no role yet (eg. someone who asked for access with Windows) gets Guest's id back from roleIdList. Show
+			// "Choose a role" instead, so an Administrator picks one on purpose rather than saving Guest by accident (owner 11-14).
+			if (not len(currentUserRole)) {
+				currentUserRoleId = "";
+			}
+			// Return a list of capabilities. We need this to determine whether to show the log button that displays all of the user logins (by looking at the editUser capability)
+			currentUserCapabilityList = application.blog.users.getCapabilitiesByRole(currentUserRole, 'capabilityList');
+			// Get a list of the users capability id's. capabilityIdList is an argument to return a list of capability id's
+			currentUserCapabilityIdList = application.blog.users.getCapabilitiesByRole(currentUserRole, 'capabilityIdList');
+			// And get the capabily HQL object. Here we need both the id and the name so we are getting the HQL data.
+			currentUserCapabilityObject = application.blog.users.getCapabilitiesByRole(currentUserRole, 'HQL');
+			// The user's Windows account (Sign-in Options, 2026-11-14): only an Administrator sees or changes it, and only while
+			// Windows sign-in is on. It is saved with the rest of the form (ProxyController.cfc saveUser, windowsAccount).
+			showWindowsAccount = false;
+			windowsAccount = "";
+			if (detailAction eq 'update' and listFindNoCase(session.roles ?: "", "Administrator")) {
+				try {
+					if (not structKeyExists(application, "signIn")) {
+						application.signIn = createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".models.SignIn" : "models.SignIn").init();
+					}
+					showWindowsAccount = createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".models.WindowsSignIn" : "models.WindowsSignIn").init(application.signIn).isEnabled();
+					if (showWindowsAccount) {
+						windowsAccount = application.signIn.getUserIdentity(val(userId), "windows");
+						// Stored as orion\gregory; shown the way people write it, ORION\gregory.
+						if (len(windowsAccount)) {
+							windowsAccount = uCase(listFirst(windowsAccount, "\")) & "\" & listRest(windowsAccount, "\");
+						}
+					}
+				} catch (any cfcatch) {
+					showWindowsAccount = false;
+				}
+			}
+		</cfscript>
 
 		<!---********************* Generic image upload editor *********************--->
 		<!--- Set the common vars for tinymce. ---> 
 		<cfsilent>
-		<cfset selectorId = "userBioEditor">
-		<cfif session.isMobile>
-			<cfset editorHeight = "325">
-		<cfelse>
-			<cfset editorHeight = "425">
-		</cfif>
-		<!--- This string is used by the tiny mce editor to handle image uploads --->
-		<cfset imageHandlerUrl = application.baseUrl & "/api/Media.cfc?method=uploadImage&mediaProcessType=userBio&mediaType=image&selectorId=" & selectorId & "&userId=" & URL.optArgs & "&csrfToken=" & csrfToken> 
-		<cfset contentVar = biography>
-		<cfset imageMediaIdField = "mediaId">
-		<cfset imageClass = "entryImage">
-
-		<cfset toolbarString = "undo redo | image editimage">
-		<!--- Do not include maps or videos. These are not needed here --->
-		<cfset includeMaps = false>
-		<cfset disableVideoCoverAndWebVttButtons = true>
-		<!--- We want to include common CSS --->
-		<cfset includeCommonCss = true>
+		<cfscript>
+			selectorId = "userBioEditor";
+			if (session.isMobile) {
+				editorHeight = "325";
+			} else {
+				editorHeight = "425";
+			}
+			// This string is used by the tiny mce editor to handle image uploads
+			imageHandlerUrl = application.baseUrl & "/api/Media.cfc?method=uploadImage&mediaProcessType=userBio&mediaType=image&selectorId=" & selectorId & "&userId=" & URL.optArgs & "&csrfToken=" & csrfToken;
+			contentVar = biography;
+			imageMediaIdField = "mediaId";
+			imageClass = "entryImage";
+			toolbarString = "undo redo | image editimage";
+			// Do not include maps or videos. These are not needed here
+			includeMaps = false;
+			disableVideoCoverAndWebVttButtons = true;
+			// We want to include common CSS
+			includeCommonCss = true;
+		</cfscript>
 
 		</cfsilent>
 		<!--- Include the tinymce js template --->
@@ -608,9 +614,11 @@
 	<table align="center" class="k-content tableBorder" width="100%" cellpadding="2" cellspacing="0" border="0">
 	  <cfsilent>
 			<!---The first content class in the table should be empty. --->
-			<cfset thisContentClass = HtmlUtilsObj.getKendoClass('')>
-			<!--- Set the colspan property for borders --->
-			<cfset thisColSpan = "2">
+			<cfscript>
+				thisContentClass = HtmlUtilsObj.getKendoClass('');
+				// Set the colspan property for borders
+				thisColSpan = "2";
+			</cfscript>
 	  </cfsilent>
 	  <tr height="1px">
 		  <td align="left" valign="top" colspan="2" class="<cfoutput>#thisContentClass#</cfoutput>"></td>
@@ -1365,16 +1373,17 @@
 	</li>
 	<cfelseif detailAction eq 'update' and userName neq session.userName>
 	<!--- Another user's window: the status only. Setting it up needs their phone, so only they can. --->
-	<cftry>
-		<cfif not structKeyExists(application, "signIn") or not structKeyExists(application.signIn, "keyedHash")>
-			<cfset application.signIn = createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".models.SignIn" : "models.SignIn").init()>
-		</cfif>
-		<cfset twoStepOther = createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".models.TwoStep" : "models.TwoStep").init(application.signIn).getStatus(val(URL.optArgs), userName)>
-		<cfcatch type="any">
-			<cfset twoStepOther = { "on": false, "since": "", "failed": true }>
-		</cfcatch>
-	</cftry>
-	<cfset twoStepIsAdmin = listFindNoCase(session.roles ?: "", "Administrator") gt 0>
+	<cfscript>
+		try {
+			if (not structKeyExists(application, "signIn") or not structKeyExists(application.signIn, "keyedHash")) {
+				application.signIn = createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".models.SignIn" : "models.SignIn").init();
+			}
+			twoStepOther = createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".models.TwoStep" : "models.TwoStep").init(application.signIn).getStatus(val(URL.optArgs), userName);
+		} catch (any cfcatch) {
+			twoStepOther = { "on": false, "since": "", "failed": true };
+		}
+		twoStepIsAdmin = listFindNoCase(session.roles ?: "", "Administrator") gt 0;
+	</cfscript>
 	<li id="twoStepPanel">
 		Two-step Sign-in
 	<div class="k-content">
@@ -1552,8 +1561,10 @@
 						the checkboxes have no name, so the user form's Submit never sends them. See models/NotificationSettings.cfc.
 	//************************************************************************************************--->
 	<cfif detailAction neq 'insert' and userName eq session.userName>
-	<cfset notifyKinds = createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".models.NotificationSettings" : "models.NotificationSettings").init().getForUser(val(URL.optArgs), session.capabilityList ?: "", session.roles ?: "")>
-	<cfset notifyClass = HtmlUtilsObj.getKendoClass('')>
+	<cfscript>
+		notifyKinds = createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".models.NotificationSettings" : "models.NotificationSettings").init().getForUser(val(URL.optArgs), session.capabilityList ?: "", session.roles ?: "");
+		notifyClass = HtmlUtilsObj.getKendoClass('');
+	</cfscript>
 	<li id="notificationsPanel">
 		Notification Preferences
 	<div class="k-content">

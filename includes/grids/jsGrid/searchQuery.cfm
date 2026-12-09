@@ -1,7 +1,9 @@
 <!doctype html>
 <cfsilent>
-<cfset gridName = "searchQueryGrid">
-<cfset showEditButton = false>
+<cfscript>
+	gridName = "searchQueryGrid";
+	showEditButton = false;
+</cfscript>
 </cfsilent>
 <html>
 <head><cfoutput>

@@ -3,8 +3,10 @@ a package (a backup, or a blog moved from another server) or another blog's cont
 becomes the same package, shown in the import window before anything is saved. The work is in
 models/BlogPackage.cfc and models/importers/; api/Settings.cfc exportBlogPackage, openBlogPackage, readBlogCfc,
 importBlogPackageStep, discardBlogPackage. The older two-step BlogCFC import is still window 129, no longer linked here (owner, 2026-11-18). --->
-<cfset blockClass = HtmlUtilsObj.getKendoClass('')>
-<cfset exportUrl = application.baseUrl & "/api/Settings.cfc?method=exportBlogPackage&csrfToken=" & encodeForUrl(csrfToken)>
+<cfscript>
+	blockClass = HtmlUtilsObj.getKendoClass('');
+	exportUrl = application.baseUrl & "/api/Settings.cfc?method=exportBlogPackage&csrfToken=" & encodeForUrl(csrfToken);
+</cfscript>
 <style>
 	#importExportPanelBar, #importExportPanelBar .k-item, #importExportPanelBar .k-link, #importExportPanelBar .k-header, #importExportPanelBar .k-content,
 	#importExportPanelBar > .k-item > *, #importExportPanelBar > .k-item > * > * { border: none !important; box-shadow: none !important; background-image: none !important; }

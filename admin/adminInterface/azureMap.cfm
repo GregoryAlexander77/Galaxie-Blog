@@ -1,65 +1,65 @@
 	<!---<cfdump var="#URL#">--->
-	<cfset azureMapsKey = application.azureMapsApiKey>
-	<!--- Instantiate the Render.cfc. This will be used to build the HTML for the image if the MediaUrl is present in the database. --->
-	<cfobject component="#application.rendererComponentPath#" name="RendererObj">
-	<!--- Same Page-Collection-vs-Post switch as enclosureImageEditor.cfm - see its comment. --->
-	<cfset isPageCollectionEnclosure = (isDefined("URL.entityType") and URL.entityType eq 'pageCollection')>
-	<!--- From the Scene editor (2026-10-21, owner): createAdminInterfaceWindow(19 or 20, mapId or 0, 'scene'). The map isn't any
-	post's: it is saved on its own and handed back to the Scene editor (window.galaxieSceneMapSaved), which places it in the scene. --->
-	<cfset isSceneMap = isDefined("URL.otherArgs") and URL.otherArgs eq "scene">
-	<cfif isSceneMap>
-		<cfset getPost = [{ "EnclosureMapId": val(URL.optArgs) gt 0 ? val(URL.optArgs) : "" }]>
-	<cfelseif isPageCollectionEnclosure>
-		<cfset getPost = application.blog.pageCollections.getPageCollectionByPageCollectionId(URL.optArgs)>
-	<cfelse>
-		<!--- Get the post ( getPostByPostId(postId, showPendingPosts, showRemovedPosts) ) --->
-		<cfset getPost = application.blog.posts.getPostByPostId(URL.optArgs,true,true)>
-	</cfif>
-	<!---<cfdump var="#getPost#">--->
-	<!--- Get the mapId if already present. --->
-	<cfset mapId = getPost[1]["EnclosureMapId"]>
-	
-	<!--- Get static map data --->
-	<cfif isDefined("mapId") and len(mapId)>
-		<cfset getMap = application.blog.media.getMapByMapId(mapId)>
-	<cfelse>
-		<cfset getMap = []>
-	</cfif>
-	<!---<cfdump var="#getMap#">--->
-		
-	<cfif arrayLen(getMap)>
-		<!--- If the map exists, set the vars. --->
-		<cfset geoCoordinates = getMap[1]["GeoCoordinates"]>
-		<cfset latitude = getMap[1]["Latitude"]>
-		<cfset longitude = getMap[1]["Longitude"]>
-		<cfset location = getMap[1]["Location"]>
-		<cfset mapType = getMap[1]["MapType"]>
-		<cfset zoom = getMap[1]["Zoom"]>
-		<cfset customMarkerUrl = getMap[1]["CustomMarkerUrl"]>
-		<cfset outlineMap = getMap[1]["OutlineMap"]>
-		<cfset hasMapRoutes = getMap[1]["HasMapRoutes"]>
-		<!--- Optional vars --->
-		<cfset topLeftPointLat = getMap[1]["TopLeftLatitude"]>
-		<cfset topLeftPointLon = getMap[1]["TopLeftLongitude"]>
-		<cfset btmRightPointLat = getMap[1]["BottomRightLatitude"]>
-		<cfset btmRightPointLon = getMap[1]["BottomRightLongitude"]>
-	<cfelse>
-		<!--- If the map exists, set the vars. --->
-		<cfset geoCoordinates = "">
-		<cfset latitude = "">
-		<cfset longitude = "">
-		<cfset location = "">
-		<cfset mapType = "">
-		<cfset zoom = "">
-		<cfset customMarkerUrl = "">
-		<cfset outlineMap = false>
-		<cfset hasMapRoutes = "">
-		<!--- Optional vars --->
-		<cfset topLeftPointLat = "">
-		<cfset topLeftPointLon = "">
-		<cfset btmRightPointLat = "">
-		<cfset btmRightPointLon = "">
-	</cfif>
+	<cfscript>
+		azureMapsKey = application.azureMapsApiKey;
+		// Instantiate the Render.cfc. This will be used to build the HTML for the image if the MediaUrl is present in the database.
+		RendererObj = createObject("component", application.rendererComponentPath);
+		// Same Page-Collection-vs-Post switch as enclosureImageEditor.cfm - see its comment.
+		isPageCollectionEnclosure = (isDefined("URL.entityType") and URL.entityType eq 'pageCollection');
+		// From the Scene editor (2026-10-21, owner): createAdminInterfaceWindow(19 or 20, mapId or 0, 'scene'). The map isn't any
+		// post's: it is saved on its own and handed back to the Scene editor (window.galaxieSceneMapSaved), which places it in the scene.
+		isSceneMap = isDefined("URL.otherArgs") and URL.otherArgs eq "scene";
+		if (isSceneMap) {
+			getPost = [{ "EnclosureMapId": val(URL.optArgs) gt 0 ? val(URL.optArgs) : "" }];
+		} else if (isPageCollectionEnclosure) {
+			getPost = application.blog.pageCollections.getPageCollectionByPageCollectionId(URL.optArgs);
+		} else {
+			// Get the post ( getPostByPostId(postId, showPendingPosts, showRemovedPosts) )
+			getPost = application.blog.posts.getPostByPostId(URL.optArgs,true,true);
+		}
+		// cfdump var="#getPost#"
+		// Get the mapId if already present.
+		mapId = getPost[1]["EnclosureMapId"];
+		// Get static map data
+		if (isDefined("mapId") and len(mapId)) {
+			getMap = application.blog.media.getMapByMapId(mapId);
+		} else {
+			getMap = [];
+		}
+		// cfdump var="#getMap#"
+		if (arrayLen(getMap)) {
+			// If the map exists, set the vars.
+			geoCoordinates = getMap[1]["GeoCoordinates"];
+			latitude = getMap[1]["Latitude"];
+			longitude = getMap[1]["Longitude"];
+			location = getMap[1]["Location"];
+			mapType = getMap[1]["MapType"];
+			zoom = getMap[1]["Zoom"];
+			customMarkerUrl = getMap[1]["CustomMarkerUrl"];
+			outlineMap = getMap[1]["OutlineMap"];
+			hasMapRoutes = getMap[1]["HasMapRoutes"];
+			// Optional vars
+			topLeftPointLat = getMap[1]["TopLeftLatitude"];
+			topLeftPointLon = getMap[1]["TopLeftLongitude"];
+			btmRightPointLat = getMap[1]["BottomRightLatitude"];
+			btmRightPointLon = getMap[1]["BottomRightLongitude"];
+		} else {
+			// If the map exists, set the vars.
+			geoCoordinates = "";
+			latitude = "";
+			longitude = "";
+			location = "";
+			mapType = "";
+			zoom = "";
+			customMarkerUrl = "";
+			outlineMap = false;
+			hasMapRoutes = "";
+			// Optional vars
+			topLeftPointLat = "";
+			topLeftPointLon = "";
+			btmRightPointLat = "";
+			btmRightPointLon = "";
+		}
+	</cfscript>
 		
 	<!-- Add references to the Azure Maps Map control JavaScript and CSS files. -->
 	<link rel="stylesheet" href="<cfoutput>#application.azureMapsControllerCssUrl#</cfoutput>" type="text/css">
@@ -407,9 +407,11 @@
 			<table align="center" width="95%" class="k-content" cellpadding="2" cellspacing="0">
 				<cfsilent>
 				<!--- The first content class in the table should be empty. --->
-				<cfset thisContentClass = HtmlUtilsObj.getKendoClass('')>
-				<!--- Set the colspan property for borders --->
-				<cfset thisColSpan = "2">
+				<cfscript>
+					thisContentClass = HtmlUtilsObj.getKendoClass('');
+					// Set the colspan property for borders
+					thisColSpan = "2";
+				</cfscript>
 				</cfsilent>
 				<tr height="1px">
 					<td align="left" valign="top" colspan="2" class="<cfoutput>#thisContentClass#</cfoutput>"></td>

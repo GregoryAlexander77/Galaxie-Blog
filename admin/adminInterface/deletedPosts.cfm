@@ -3,9 +3,11 @@ days, newest first, from the copy kept when it was deleted (models/PostRevisions
 the post returns with its address, comments, categories and tags, and its revision history. History opens the Revision history
 window (130) for it. Opened from the Blog Posts and Pages windows. --->
 <cfsilent>
-<cfset dpAllowed = structKeyExists(session, "capabilityList") and (listFindNoCase(session.capabilityList, "EditPost") or listFindNoCase(session.capabilityList, "ReleasePost"))>
-<cfset dpList = dpAllowed ? application.blog.getPostRevisions().deletedList() : []>
-<cfset dpBlockClass = HtmlUtilsObj.getKendoClass('')>
+<cfscript>
+	dpAllowed = structKeyExists(session, "capabilityList") and (listFindNoCase(session.capabilityList, "EditPost") or listFindNoCase(session.capabilityList, "ReleasePost"));
+	dpList = dpAllowed ? application.blog.getPostRevisions().deletedList() : [];
+	dpBlockClass = HtmlUtilsObj.getKendoClass('');
+</cfscript>
 </cfsilent>
 <style>
 	#deletedPostsTable td { vertical-align: top; }

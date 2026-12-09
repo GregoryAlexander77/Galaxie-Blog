@@ -10,97 +10,97 @@
 				   require the user's name, website, and comments.
 --->
 
-<cfparam name="commenterName" default="">
-<cfparam name="commenterEmail" default="">
-<cfparam name="commenterWebsite" default="">
-<cfparam name="comments" default="">
-<cfparam name="rememberMe" default="false">
-<cfparam name="subscribe" default="false">
-
-<!---Set params--->
-<!--- Stop quietly when the window is requested without its arguments or with an id that is not a number (a bot, for example) --->
-<cfparam name="URL.uiElement" default="">
-<cfif isDefined("URL.Id") and URL.Id neq '' and not isNumeric(URL.Id)><cfabort></cfif>
-<cfif isDefined("cookie.blog_name")>
-	<cfset commenterName = cookie.blog_name>
-	<cfset rememberMe = true>
-</cfif>
-		
-<cfif isDefined("cookie.blog_email")>
-	<cfset commenterEmail = cookie.blog_email>
-	<cfset rememberMe = true>
-</cfif>
-		
-<cfif isDefined("cookie.blog_website")>
-	<cfset commenterWebsite = cookie.blog_website>
-	<cfset rememberMe = true>
-</cfif>
-<!--- A signed-in admin comments as themselves (2026-10-22, owner): their name, email and website from their profile. Their comment is
-approved straight away and linked to their account by blog.cfc's addComment. --->
-<cfif application.Udf.isLoggedIn() and structKeyExists(session, "userName") and len(session.userName)>
-	<cftry>
-		<cfset commentAdmin = entityLoad("Users", { UserName = session.userName }, true)>
-		<cfif not isNull(commentAdmin)>
-			<cfset commenterName = len(trim(commentAdmin.getDisplayName() ?: "")) ? trim(commentAdmin.getDisplayName()) : trim(commentAdmin.getFullName() ?: "")>
-			<cfset commenterEmail = trim(commentAdmin.getEmail() ?: "")>
-			<cfif len(trim(commentAdmin.getWebsite() ?: ""))><cfset commenterWebsite = trim(commentAdmin.getWebsite())></cfif>
-		</cfif>
-		<cfcatch type="any"></cfcatch>
-	</cftry>
-</cfif>
-<!--- A trusted commenter (2026-11-07, Trusted Commenters window): signed in as a member who is on the list. Their comment is
-approved straight away and saved under their account's email (ProxyController.cfc postCommentSubscribe), so the email box shows
-that address and can't be changed here. --->
-<cfset cmtTrustedMember = {}>
-<cfif not application.Udf.isLoggedIn() and structKeyExists(application, "members")>
-	<cftry>
-		<cfset cmtTrustedMember = application.members.getTrustedCommenter()>
-		<cfcatch type="any"><cfset cmtTrustedMember = {}></cfcatch>
-	</cftry>
-</cfif>
-<cfif not structIsEmpty(cmtTrustedMember)>
-	<cfset commenterEmail = cmtTrustedMember.email>
-	<cfif not len(trim(commenterName))><cfset commenterName = cmtTrustedMember.name></cfif>
-</cfif>		
-	
-<cfif isDefined("URL.Id") and URL.id neq ''>
-	<!--- Get the individual post ( getPostByPostId(postId, showPendingPosts, showRemovedPosts) )--->
-	<cfset getPost = application.blog.posts.getPostByPostId(URL.Id,false,false)>
-		
-	<!--- Set the values that we will need. Note: there should only be one element in the getPost array. --->
-	<cfset postId = getPost[1]["PostId"]>
-	<cfset title = getPost[1]["Title"]>
-	<cfset allowComment = getPost[1]["AllowComment"]>
-		
-</cfif>
-
-<!--- Set UI specific params. --->
-<cfif URL.uiElement eq 'addComment'>
-	<!--- I am keeping the localization labels if they exist. I may add in localization for the stuff that I coded in the next version. --->
-	<cfset submitButtonLabel = "Submit Comment">
-<cfelseif URL.uiElement eq 'subscribe'>
-	<cfset submitButtonLabel = "Subscribe">
-<cfelseif URL.uiElement eq 'contact'>
-	<cfset submitButtonLabel = "Contact">
-</cfif>
-	
-<!---Width of text forms--->
-<cfif session.isMobile>
-	<cfset textInputWidth = "85%">
-	<cfset textAreaHeight = "100px">
-<cfelse>
-	<cfset textInputWidth = "55%">
-	<cfset textAreaHeight = "250px">
-</cfif>
-		
-<!--- Set the width of the button --->
-<cfif session.isMobile>
-	<cfset submitButtonWidth = 145>
-<cfelse>
-	<cfset submitButtonWidth = 125>
-</cfif>
-<!---The length of the first table column.--->
-<cfset firstCellWidth = "20%">
+<cfscript>
+	param name="commenterName" default="";
+	param name="commenterEmail" default="";
+	param name="commenterWebsite" default="";
+	param name="comments" default="";
+	param name="rememberMe" default="false";
+	param name="subscribe" default="false";
+	// Set params
+	// Stop quietly when the window is requested without its arguments or with an id that is not a number (a bot, for example)
+	param name="URL.uiElement" default="";
+	if (isDefined("URL.Id") and URL.Id neq '' and not isNumeric(URL.Id)) {
+		abort;
+	}
+	if (isDefined("cookie.blog_name")) {
+		commenterName = cookie.blog_name;
+		rememberMe = true;
+	}
+	if (isDefined("cookie.blog_email")) {
+		commenterEmail = cookie.blog_email;
+		rememberMe = true;
+	}
+	if (isDefined("cookie.blog_website")) {
+		commenterWebsite = cookie.blog_website;
+		rememberMe = true;
+	}
+	// A signed-in admin comments as themselves (2026-10-22, owner): their name, email and website from their profile. Their comment is
+	// approved straight away and linked to their account by blog.cfc's addComment.
+	if (application.Udf.isLoggedIn() and structKeyExists(session, "userName") and len(session.userName)) {
+		try {
+			commentAdmin = entityLoad("Users", { UserName = session.userName }, true);
+			if (not isNull(commentAdmin)) {
+				commenterName = len(trim(commentAdmin.getDisplayName() ?: "")) ? trim(commentAdmin.getDisplayName()) : trim(commentAdmin.getFullName() ?: "");
+				commenterEmail = trim(commentAdmin.getEmail() ?: "");
+				if (len(trim(commentAdmin.getWebsite() ?: ""))) {
+					commenterWebsite = trim(commentAdmin.getWebsite());
+				}
+			}
+		} catch (any cfcatch) {
+		}
+	}
+	// A trusted commenter (2026-11-07, Trusted Commenters window): signed in as a member who is on the list. Their comment is
+	// approved straight away and saved under their account's email (ProxyController.cfc postCommentSubscribe), so the email box shows
+	// that address and can't be changed here.
+	cmtTrustedMember = {};
+	if (not application.Udf.isLoggedIn() and structKeyExists(application, "members")) {
+		try {
+			cmtTrustedMember = application.members.getTrustedCommenter();
+		} catch (any cfcatch) {
+			cmtTrustedMember = {};
+		}
+	}
+	if (not structIsEmpty(cmtTrustedMember)) {
+		commenterEmail = cmtTrustedMember.email;
+		if (not len(trim(commenterName))) {
+			commenterName = cmtTrustedMember.name;
+		}
+	}
+	if (isDefined("URL.Id") and URL.id neq '') {
+		// Get the individual post ( getPostByPostId(postId, showPendingPosts, showRemovedPosts) )
+		getPost = application.blog.posts.getPostByPostId(URL.Id,false,false);
+		// Set the values that we will need. Note: there should only be one element in the getPost array.
+		postId = getPost[1]["PostId"];
+		title = getPost[1]["Title"];
+		allowComment = getPost[1]["AllowComment"];
+	}
+	// Set UI specific params.
+	if (URL.uiElement eq 'addComment') {
+		// I am keeping the localization labels if they exist. I may add in localization for the stuff that I coded in the next version.
+		submitButtonLabel = "Submit Comment";
+	} else if (URL.uiElement eq 'subscribe') {
+		submitButtonLabel = "Subscribe";
+	} else if (URL.uiElement eq 'contact') {
+		submitButtonLabel = "Contact";
+	}
+	// Width of text forms
+	if (session.isMobile) {
+		textInputWidth = "85%";
+		textAreaHeight = "100px";
+	} else {
+		textInputWidth = "55%";
+		textAreaHeight = "250px";
+	}
+	// Set the width of the button
+	if (session.isMobile) {
+		submitButtonWidth = 145;
+	} else {
+		submitButtonWidth = 125;
+	}
+	// The length of the first table column.
+	firstCellWidth = "20%";
+</cfscript>
 	
 <!---Note: we do not want duplicate doctypes, titles, and head tags here. These are already included in the layout.cfm template (ga).
 This section has been completely redesigned by Gregory --->
@@ -416,17 +416,25 @@ This section has been completely redesigned by Gregory --->
 <form id="addCommentSubscribe" name="addCommentSubscribe" action="addCommentSubscribe.cfm" method="post" data-role="validator">
 	<!--- A reply (2026-10-22): the Reply link under a comment opens this window with replyTo, the comment it answers. Only an approved
 	comment on this post; anything else is an ordinary new comment. --->
-	<cfset replyToComment = {}>
-	<cfif URL.uiElement eq 'addComment' and structKeyExists(URL, "replyTo") and isNumeric(URL.replyTo) and URL.replyTo gt 0>
-		<cftry>
-			<cfset replyLookup = application.blog.comments.getComments(commentId = URL.replyTo, publicOnly = true)>
-			<cfif arrayLen(replyLookup) and replyLookup[1]["PostId"] eq postId><cfset replyToComment = replyLookup[1]></cfif>
-			<cfcatch type="any"></cfcatch>
-		</cftry>
-	</cfif>
+	<cfscript>
+		replyToComment = {};
+		if (URL.uiElement eq 'addComment' and structKeyExists(URL, "replyTo") and isNumeric(URL.replyTo) and URL.replyTo gt 0) {
+			try {
+				replyLookup = application.blog.comments.getComments(commentId = URL.replyTo, publicOnly = true);
+				if (arrayLen(replyLookup) and replyLookup[1]["PostId"] eq postId) {
+					replyToComment = replyLookup[1];
+				}
+			} catch (any cfcatch) {
+			}
+		}
+	</cfscript>
 	<cfif not structIsEmpty(replyToComment)>
-		<cfset replyQuote = trim(reReplace(decodeForHtml(reReplace(replyToComment["Comment"], "<[^>]*>", " ", "all")), "\s+", " ", "all"))>
-		<cfif len(replyQuote) gt 160><cfset replyQuote = left(replyQuote, 157) & "..."></cfif>
+		<cfscript>
+			replyQuote = trim(reReplace(decodeForHtml(reReplace(replyToComment["Comment"], "<[^>]*>", " ", "all")), "\s+", " ", "all"));
+			if (len(replyQuote) gt 160) {
+				replyQuote = left(replyQuote, 157) & "...";
+			}
+		</cfscript>
 		<div style="padding: 6px 10px 10px 10px;">
 			<input type="hidden" id="parentCommentId" name="parentCommentId" value="<cfoutput>#replyToComment["CommentId"]#</cfoutput>" />
 			<cfoutput><strong>Replying to #encodeForHtml(replyToComment["CommenterFullName"] ?: "")#</strong>

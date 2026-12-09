@@ -1,119 +1,110 @@
 	<!--- Instantiate the Render.cfc. This will be used to render our directives and create video and map thumbnails --->
-	<cfobject component="#application.rendererComponentPath#" name="RendererObj">
-	
-	<!--- Get the post ( ( getPostByPostId(postId, showPendingPosts, showRemovedPosts) ) ) 
-	<cfset getPost = application.blog.posts.getPostByPostId(URL.optArgs,true,true)>--->
-	<cfinvoke component="#application.blog.posts#" method="getPostByPostId" returnvariable="getPost">
-		<cfinvokeargument name="postId" value="#URL.optArgs#">
-		<cfinvokeargument name="showPages" value="true">
-		<cfinvokeargument name="showBlogPosts" value="true">
-		<cfinvokeargument name="showPendingPosts" value="true">
-		<cfinvokeargument name="showRemovedPosts" value="true">		
-	</cfinvoke>
-	<!--- Autosave (2026-11-18, owner; models/PostAutosave.cfc): this person's crash copy of the post, if one was left behind. The
-	browser keeps its own copy too; the script at the end of this file offers the newer of the two when it differs from the post. --->
-	<cfset postAutosaveUserId = val(application.blog.users.getUserIdByUserName(session.userName))>
-	<cftry>
-		<cfset postAutosave = application.blog.getPostAutosave().get(val(getPost[1]['PostId']), postAutosaveUserId)>
-		<cfcatch type="any"><cfset postAutosave = {}></cfcatch>
-	</cftry>
-	<!--- Revision history (2026-11-18, PostRevisions.cfc): how many copies are kept, for the link under the editor. --->
-	<cfset postRevisionCount = application.blog.getPostRevisions().count(val(getPost[1]['PostId']))>
-	<!--- Base64, so nothing in the text (a </script>, quotes) can break the page it is written into. An autosave that can't be read never
-	stops the post from opening (2026-11-19): it's left out, and what came back is logged. --->
-	<cfset postAutosaveB64 = "">
-	<cftry>
-		<cfif isStruct(postAutosave) and structKeyExists(postAutosave, "body")>
-			<cfset postAutosaveB64 = toBase64(charsetDecode(serializeJSON({ "title": postAutosave.title ?: "", "description": postAutosave.description ?: "", "body": postAutosave.body ?: "", "clientStamp": postAutosave.clientStamp ?: 0 }), "utf-8"))>
-		</cfif>
-		<cfcatch type="any">
-			<cflog file="galaxieBlogErrors" type="warning" text="Edit Post #getPost[1]['PostId']#: the autosave was left out (#cfcatch.message#); it had: #isStruct(postAutosave) ? structKeyList(postAutosave) : 'not a struct'#">
-			<cfset postAutosaveB64 = "">
-		</cfcatch>
-	</cftry>
-	<!--- Is this post an event? Event is a Post Type beside Blog Post and Page (2026-10-16): an event is a blog post with event
-	details (admin/adminInterface/eventDetail.cfm, window 99). The type radios below show it, with a summary and Event details. --->
-	<cfset postEvent = arrayLen(getPost) ? application.events.getEvent(getPost[1]['PostId']) : {}>
-	<cfset postIsEvent = not structIsEmpty(postEvent)>
-	<cfset postEventWhen = postIsEvent ? application.events.shortWhenText(postEvent) : "">
-	<!--- Is this page a booking page? Booking is a Post Type beside Page (2026-10-17): a page whose text is followed by the booking
-	form (admin/adminInterface/bookingPageDetail.cfm, window 104; models/Bookings.cfc, Booking pages). --->
-	<cfset postBookingOffer = arrayLen(getPost) and getPost[1]['IsPage'] ? application.bookings.getPageOffer(getPost[1]['PostId']) : "">
-	<cfset postIsBooking = len(postBookingOffer) gt 0>
-	<cfset postBookingLabel = postIsBooking ? application.bookings.offerLabel(postBookingOffer) : "">
-	<!--- Is this page a shop page? Shop is a Post Type beside Booking (2026-10-21): a page whose text is followed by products
-	(admin/adminInterface/shopPageDetail.cfm, window 116; models/Shop.cfc, Shop pages). --->
-	<cfset postShopOffer = arrayLen(getPost) and getPost[1]['IsPage'] ? application.shop.getPageOffer(getPost[1]['PostId']) : "">
-	<cfset postIsShop = len(postShopOffer) gt 0>
-	<cfset postShopLabel = postIsShop ? application.shop.offerLabel(postShopOffer) : "">
-	<!---<cfdump var="#getPost#">--->
-		
-	<!--- Get the Body --->
-	<cfset body = getPost[1]["Body"]>
-	<!--- And more body (when a <more/> tag is present) --->
-	<cfset moreBody = getPost[1]["MoreBody"]>
-	<!--- Set the body. We need to determine the content based upon the more tag if it exists. If the more tag exists- append the moreBody to the body ---> 
-	<cfif len(moreBody)>
-		<!--- Append the more body to the body. TinyMce will append an extra more tag, we might as well do it here. --->
-		<cfset body = body & '<more/> ' & moreBody>
-	</cfif>	
-		
-	<!--- If there are scripts, put HTML comments around them to escape the sript- otherwise the content will terminate at the fist script when using the tinymce setContent method. --->
-	<cfset body = RendererObj.renderScriptsToTinyMce(body)>
-	
-	<!--- Also render the post for prism. We need to add pre and script tags here. --->
-	<cfset body = RendererObj.renderCodeForPrism(body)>
-		
-	<!--- Compare the datePosted and blogSortDate to set the initial value of the blogSortDateChange hidden field. We only want to set this to 1 (true) if the two dates are different --->
-	<!--- 
-	Debugging 
-	<cfoutput>
-		getPost[1]['DatePosted']: #getPost[1]['DatePosted']#<br/>
-		getPost[1]['BlogSortDate']: #getPost[1]['BlogSortDate']#<br/>
-		blogSortDateIsDifferent: #blogSortDateIsDifferent#<br/>
-		dateCompare(getPost[1]['DatePosted'], getPost[1]['BlogSortDate']): #dateCompare(getPost[1]['DatePosted'], getPost[1]['BlogSortDate'])#<br/>
-	</cfoutput>
-	--->
-	<cfif dateCompare(getPost[1]['DatePosted'], getPost[1]['BlogSortDate']) eq 0>
-		<cfset blogSortDateIsDifferent = 0>
-	<cfelse>
-		<cfset blogSortDateIsDifferent = 1>
-	</cfif>
-		
-	<!--- Subscriber email (2026-10-12). Whether to email is now decided when Submit is clicked (verifyPostEmail below), not
-	when this window opens: the old check compared the post's date with the time the window was opened, so a post whose
-	date was still a little ahead at that moment never offered to email, however long the window then stayed open.
-	- releasedPostEmailMode: Blog Options, Subscriber Email - 'prompt' (ask) or 'auto' (send the first time it is released).
-	- a post whose date is still ahead when Submit is clicked is scheduled: savePost creates the task that releases and emails
-	  it when it goes live, so the editor only says so.
-	- blogNowAtLoad: the blog's own clock (blogNow) when this window opened. The script adds the time the window has been
-	  open, so the comparison uses the blog's time zone, not the time zone of the computer the editor runs on. --->
-	<cfset releasedPostEmailMode = application.blog.getReleasedPostEmailMode()>
-	<cfset postWasMailed = isBoolean(getPost[1]["Mailed"]) and getPost[1]["Mailed"]>
-	<cfset blogNowAtLoad = application.blog.blogNow()>
-
-	<!--- Was this already mailed? --->
-	<cfif getPost[1]["Mailed"]>
-		<!--- The user can still email the post again --->
-		<cfset promptEmailTitle = "Do you want to email the post again?">
-		<cfset promptEmailMessage = "A previous email was sent, do you want to send the revised post out again?">
-	<cfelse>
-		<cfset promptEmailTitle = "Do you want to email the post?">
-		<cfset promptEmailMessage = "Do you want to send this post out to your subscribers?">
-	</cfif>
-			
-	<!--- When a post is being removed, we will warn the user that the post will be removed. If the user accepts, we will prompt the user again to ask them if they want to redirect the URL. --->
-	<cfset postRemoved = getPost[1]['Remove']>
-	<cfset postRedirectUrl = getPost[1]['RedirectUrl']>
-	<cfset postRedirectType = getPost[1]['RedirectType']>
-		
-	<cfif postRemoved>
-		<cfif len(postRedirectUrl)>
-			<cfset postRemovedHtml = '<div class="k-block k-error-colored" align="left"><p>This post has been removed and there is a <a href="javascript:promptForUrlRedirect()">#postRedirectType# URL redirect</a> in place.</p><p>You may permanently <a href="javascript:deletePost();">delete it</a>, however, doing so will delete the redirect as well.</p></div>'>
-		<cfelse>
-			<cfset postRemovedHtml = '<p class="k-block k-error-colored" align="left">This post has been removed. You may permanently <a href="javascript:deletePost();">delete it</a>.</p>'>
-		</cfif>
-	</cfif>
+	<cfscript>
+		RendererObj = createObject("component", application.rendererComponentPath);
+		// Get the post ( ( getPostByPostId(postId, showPendingPosts, showRemovedPosts) ) )
+		// cfset getPost = application.blog.posts.getPostByPostId(URL.optArgs,true,true)
+		cfinvoke(component=application.blog.posts, method="getPostByPostId", returnvariable="getPost") {
+			cfinvokeargument(name="postId", value=URL.optArgs);
+			cfinvokeargument(name="showPages", value="true");
+			cfinvokeargument(name="showBlogPosts", value="true");
+			cfinvokeargument(name="showPendingPosts", value="true");
+			cfinvokeargument(name="showRemovedPosts", value="true");
+		}
+		// Autosave (2026-11-18, owner; models/PostAutosave.cfc): this person's crash copy of the post, if one was left behind. The
+		// browser keeps its own copy too; the script at the end of this file offers the newer of the two when it differs from the post.
+		postAutosaveUserId = val(application.blog.users.getUserIdByUserName(session.userName));
+		try {
+			postAutosave = application.blog.getPostAutosave().get(val(getPost[1]['PostId']), postAutosaveUserId);
+		} catch (any cfcatch) {
+			postAutosave = {};
+		}
+		// Revision history (2026-11-18, PostRevisions.cfc): how many copies are kept, for the link under the editor.
+		postRevisionCount = application.blog.getPostRevisions().count(val(getPost[1]['PostId']));
+		// Base64, so nothing in the text (a </script>, quotes) can break the page it is written into. An autosave that can't be read never
+		// stops the post from opening (2026-11-19): it's left out, and what came back is logged.
+		postAutosaveB64 = "";
+		try {
+			if (isStruct(postAutosave) and structKeyExists(postAutosave, "body")) {
+				postAutosaveB64 = toBase64(charsetDecode(serializeJSON({ "title": postAutosave.title ?: "", "description": postAutosave.description ?: "", "body": postAutosave.body ?: "", "clientStamp": postAutosave.clientStamp ?: 0 }), "utf-8"));
+			}
+		} catch (any cfcatch) {
+			cflog(file="galaxieBlogErrors", type="warning", text="Edit Post #getPost[1]['PostId']#: the autosave was left out (#cfcatch.message#); it had: #isStruct(postAutosave) ? structKeyList(postAutosave) : 'not a struct'#");
+			postAutosaveB64 = "";
+		}
+		// Is this post an event? Event is a Post Type beside Blog Post and Page (2026-10-16): an event is a blog post with event
+		// details (admin/adminInterface/eventDetail.cfm, window 99). The type radios below show it, with a summary and Event details.
+		postEvent = arrayLen(getPost) ? application.events.getEvent(getPost[1]['PostId']) : {};
+		postIsEvent = not structIsEmpty(postEvent);
+		postEventWhen = postIsEvent ? application.events.shortWhenText(postEvent) : "";
+		// Is this page a booking page? Booking is a Post Type beside Page (2026-10-17): a page whose text is followed by the booking
+		// form (admin/adminInterface/bookingPageDetail.cfm, window 104; models/Bookings.cfc, Booking pages).
+		postBookingOffer = arrayLen(getPost) and getPost[1]['IsPage'] ? application.bookings.getPageOffer(getPost[1]['PostId']) : "";
+		postIsBooking = len(postBookingOffer) gt 0;
+		postBookingLabel = postIsBooking ? application.bookings.offerLabel(postBookingOffer) : "";
+		// Is this page a shop page? Shop is a Post Type beside Booking (2026-10-21): a page whose text is followed by products
+		// (admin/adminInterface/shopPageDetail.cfm, window 116; models/Shop.cfc, Shop pages).
+		postShopOffer = arrayLen(getPost) and getPost[1]['IsPage'] ? application.shop.getPageOffer(getPost[1]['PostId']) : "";
+		postIsShop = len(postShopOffer) gt 0;
+		postShopLabel = postIsShop ? application.shop.offerLabel(postShopOffer) : "";
+		// cfdump var="#getPost#"
+		// Get the Body
+		body = getPost[1]["Body"];
+		// And more body (when a <more/> tag is present)
+		moreBody = getPost[1]["MoreBody"];
+		// Set the body. We need to determine the content based upon the more tag if it exists. If the more tag exists- append the moreBody to the body
+		if (len(moreBody)) {
+			// Append the more body to the body. TinyMce will append an extra more tag, we might as well do it here.
+			body = body & '<more/> ' & moreBody;
+		}
+		// If there are scripts, put HTML comments around them to escape the sript- otherwise the content will terminate at the fist script when using the tinymce setContent method.
+		body = RendererObj.renderScriptsToTinyMce(body);
+		// Also render the post for prism. We need to add pre and script tags here.
+		body = RendererObj.renderCodeForPrism(body);
+		// Compare the datePosted and blogSortDate to set the initial value of the blogSortDateChange hidden field. We only want to set this to 1 (true) if the two dates are different
+		// Debugging
+		// cfoutput
+		// 	getPost[1]['DatePosted']: #getPost[1]['DatePosted']#<br/>
+		// 	getPost[1]['BlogSortDate']: #getPost[1]['BlogSortDate']#<br/>
+		// 	blogSortDateIsDifferent: #blogSortDateIsDifferent#<br/>
+		// 	dateCompare(getPost[1]['DatePosted'], getPost[1]['BlogSortDate']): #dateCompare(getPost[1]['DatePosted'], getPost[1]['BlogSortDate'])#<br/>
+		// cfoutput
+		if (dateCompare(getPost[1]['DatePosted'], getPost[1]['BlogSortDate']) eq 0) {
+			blogSortDateIsDifferent = 0;
+		} else {
+			blogSortDateIsDifferent = 1;
+		}
+		// Subscriber email (2026-10-12). Whether to email is now decided when Submit is clicked (verifyPostEmail below), not
+		// when this window opens: the old check compared the post's date with the time the window was opened, so a post whose
+		// date was still a little ahead at that moment never offered to email, however long the window then stayed open.
+		// - releasedPostEmailMode: Blog Options, Subscriber Email - 'prompt' (ask) or 'auto' (send the first time it is released).
+		// - a post whose date is still ahead when Submit is clicked is scheduled: savePost creates the task that releases and emails
+		//   it when it goes live, so the editor only says so.
+		// - blogNowAtLoad: the blog's own clock (blogNow) when this window opened. The script adds the time the window has been
+		//   open, so the comparison uses the blog's time zone, not the time zone of the computer the editor runs on.
+		releasedPostEmailMode = application.blog.getReleasedPostEmailMode();
+		postWasMailed = isBoolean(getPost[1]["Mailed"]) and getPost[1]["Mailed"];
+		blogNowAtLoad = application.blog.blogNow();
+		// Was this already mailed?
+		if (getPost[1]["Mailed"]) {
+			// The user can still email the post again
+			promptEmailTitle = "Do you want to email the post again?";
+			promptEmailMessage = "A previous email was sent, do you want to send the revised post out again?";
+		} else {
+			promptEmailTitle = "Do you want to email the post?";
+			promptEmailMessage = "Do you want to send this post out to your subscribers?";
+		}
+		// When a post is being removed, we will warn the user that the post will be removed. If the user accepts, we will prompt the user again to ask them if they want to redirect the URL.
+		postRemoved = getPost[1]['Remove'];
+		postRedirectUrl = getPost[1]['RedirectUrl'];
+		postRedirectType = getPost[1]['RedirectType'];
+		if (postRemoved) {
+			if (len(postRedirectUrl)) {
+				postRemovedHtml = '<div class="k-block k-error-colored" align="left"><p>This post has been removed and there is a <a href="javascript:promptForUrlRedirect()">#postRedirectType# URL redirect</a> in place.</p><p>You may permanently <a href="javascript:deletePost();">delete it</a>, however, doing so will delete the redirect as well.</p></div>';
+			} else {
+				postRemovedHtml = '<p class="k-block k-error-colored" align="left">This post has been removed. You may permanently <a href="javascript:deletePost();">delete it</a>.</p>';
+			}
+		}
+	</cfscript>
 	
 	<!--- (11-06) A hero preview was rendered here and never used (heroCoverBlock.cfm draws the hero). It also used up the moving
 	gradient's styles, which Renderer.cfc writes once per request, so the real preview below lost its gradient. --->
@@ -125,24 +116,25 @@
 	
 	<!--- Drop down queries --->
 	<!--- Get all of the selected categories. We need this to display the current categories in the dropdown menu --->
-	<cfset getSelectedCategories = application.blog.categories.getCategoriesForPost(URL.optArgs)>
-	<cfset getSelectedTags = application.blog.tags.getTagsForPost(URL.optArgs)>
-	<cfset getRelatedPosts = application.blog.posts.getRelatedPosts(postId=URL.optArgs)>
-	<!---Related Posts: <cfdump var="#getRelatedPosts#">--->
-	<!--- Page Collections - which Collection(s) this Page belongs to, plus every Collection that exists to populate the multi-select. Only relevant for a Page, not a Post. --->
-	<cfset getSelectedPageCollections = application.blog.pageCollections.getPageCollectionsForPost(URL.optArgs)>
-	<cfset getAllPageCollectionsForDropdown = application.blog.pageCollections.getAllPageCollections()>
-		
-	<!--- Create a list of categories --->
-	<cfset thisSelectedCategoryIdList = "">
-	<!--- Loop through the selected categories (note: listAppend can be used here too. I am used to this approach) --->
-	<cfloop from="1" to="#arrayLen(getSelectedCategories)#" index="i">
-		<cfif i eq 1>
-			<cfset thisSelectedCategoryIdList = getSelectedCategories[i]['CategoryId']>
-		<cfelse>
-			<cfset thisSelectedCategoryIdList = thisSelectedCategoryIdList & ',' & getSelectedCategories[i]['CategoryId']>
-		</cfif>
-	</cfloop>
+	<cfscript>
+		getSelectedCategories = application.blog.categories.getCategoriesForPost(URL.optArgs);
+		getSelectedTags = application.blog.tags.getTagsForPost(URL.optArgs);
+		getRelatedPosts = application.blog.posts.getRelatedPosts(postId=URL.optArgs);
+		// Related Posts: cfdump var="#getRelatedPosts#"
+		// Page Collections - which Collection(s) this Page belongs to, plus every Collection that exists to populate the multi-select. Only relevant for a Page, not a Post.
+		getSelectedPageCollections = application.blog.pageCollections.getPageCollectionsForPost(URL.optArgs);
+		getAllPageCollectionsForDropdown = application.blog.pageCollections.getAllPageCollections();
+		// Create a list of categories
+		thisSelectedCategoryIdList = "";
+		// Loop through the selected categories (note: listAppend can be used here too. I am used to this approach)
+		cfloop(from="1", to=arrayLen(getSelectedCategories), index="i") {
+			if (i eq 1) {
+				thisSelectedCategoryIdList = getSelectedCategories[i]['CategoryId'];
+			} else {
+				thisSelectedCategoryIdList = thisSelectedCategoryIdList & ',' & getSelectedCategories[i]['CategoryId'];
+			}
+		}
+	</cfscript>
 
 	<style>
 		label {
@@ -161,32 +153,34 @@
 	<!---********************* Post Detail editor *********************--->
 	<!--- Set the common vars for tinymce. --->
 	<cfsilent>
-	<cfset selectorId = "postEditor">
-	<cfif smallScreen>
-		<cfset editorHeight = "600">
-	<cfelse>
-		<cfset editorHeight = "650">
-	</cfif>
-	<!--- This string is used by the tiny mce editor to handle image uploads --->
-	<cfset imageHandlerUrl = application.baseUrl & "/api/Media.cfc?method=uploadImage&mediaProcessType=post&mediaType=image&postId=" & getPost[1]['PostId'] & "&selectorId=" & selectorId & "&csrfToken=" & csrfToken>
-	<cfset contentVar = body><!---EncodeForHTMLAttribute--->
-	<cfset imageMediaIdField = "imageMediaId">
-	<cfset imageClass = "entryImage">
-
-	<cfif smallScreen>
-		<cfset toolbarString = "undo redo | bold italic | link | image media fancyBoxGallery">
-	<cfelse>
-		<cfset toolbarString = "insertfile undo redo | styleselect | bold italic | alignleft aligncenter alignright alignjustify | bullist numlist outdent indent | link | image editimage fancyBoxGallery insertScene | media | map mapRouting | webForm booking product customWindow | hr emoticons">
-	</cfif>
-	<cfset includeGallery = true>
-	<cfset includeCustomWindow = true>
-	<!--- Forms (2026-10-13): the Insert Form button. --->
-	<cfset includeWebForm = true>
-	<!--- Booking (2026-10-17): only on pages. A blog post can't hold a booking - a booking stays available, so it belongs on a page. --->
-	<!--- Not on a booking page either (2026-10-17): it adds its own booking form under the text (Booking details sets what it offers). --->
-	<cfset includeBooking = arrayLen(getPost) and getPost[1]['IsPage'] and not postIsBooking>
-	<!--- The shop (2026-10-21): a product card goes in a post or a page. --->
-	<cfset includeProduct = true>
+	<cfscript>
+		selectorId = "postEditor";
+		if (smallScreen) {
+			editorHeight = "600";
+		} else {
+			editorHeight = "650";
+		}
+		// This string is used by the tiny mce editor to handle image uploads
+		imageHandlerUrl = application.baseUrl & "/api/Media.cfc?method=uploadImage&mediaProcessType=post&mediaType=image&postId=" & getPost[1]['PostId'] & "&selectorId=" & selectorId & "&csrfToken=" & csrfToken;
+		contentVar = body;
+		// EncodeForHTMLAttribute
+		imageMediaIdField = "imageMediaId";
+		imageClass = "entryImage";
+		if (smallScreen) {
+			toolbarString = "undo redo | bold italic | link | image media fancyBoxGallery";
+		} else {
+			toolbarString = "insertfile undo redo | styleselect | bold italic | alignleft aligncenter alignright alignjustify | bullist numlist outdent indent | link | image editimage fancyBoxGallery insertScene | media | map mapRouting | webForm booking product customWindow | hr emoticons";
+		}
+		includeGallery = true;
+		includeCustomWindow = true;
+		// Forms (2026-10-13): the Insert Form button.
+		includeWebForm = true;
+		// Booking (2026-10-17): only on pages. A blog post can't hold a booking - a booking stays available, so it belongs on a page.
+		// Not on a booking page either (2026-10-17): it adds its own booking form under the text (Booking details sets what it offers).
+		includeBooking = arrayLen(getPost) and getPost[1]['IsPage'] and not postIsBooking;
+		// The shop (2026-10-21): a product card goes in a post or a page.
+		includeProduct = true;
+	</cfscript>
 	</cfsilent>
 	<!--- Include the tinymce js template --->
 	<cfinclude template="#application.baseUrl#/includes/templates/js/tinyMce.cfm">
@@ -407,8 +401,10 @@
 				dataSource: categoryDs,
 				value: [<cfloop from="1" to="#arrayLen(getSelectedCategories)#" index="i">
 					<cfsilent>
-					<cfset categoryId = getSelectedCategories[i]['CategoryId']>
-					<cfset category = getSelectedCategories[i]['Category']>
+					<cfscript>
+						categoryId = getSelectedCategories[i]['CategoryId'];
+						category = getSelectedCategories[i]['Category'];
+					</cfscript>
 					</cfsilent>
                     { CategoryId: "<cfoutput>#categoryId#</cfoutput>", Category: "<cfoutput>#category#</cfoutput>" },
                 </cfloop>],
@@ -450,8 +446,10 @@
 				dataSource: tagDs,
 				value: [<cfloop from="1" to="#arrayLen(getSelectedTags)#" index="i">
 					<cfsilent>
-					<cfset tagId = getSelectedTags[i]['TagId']>
-					<cfset tag = getSelectedTags[i]['Tag']>
+					<cfscript>
+						tagId = getSelectedTags[i]['TagId'];
+						tag = getSelectedTags[i]['Tag'];
+					</cfscript>
 					</cfsilent>
                     { TagId: "<cfoutput>#tagId#</cfoutput>", Tag: "<cfoutput>#tag#</cfoutput>" },
                 </cfloop>]
@@ -496,8 +494,10 @@
 				dataSource: relatedPostsDs,
 				value: [<cfloop from="1" to="#arrayLen(getRelatedPosts)#" index="i">
 					<cfsilent>
-					<cfset PostId = getRelatedPosts[i]["PostId"]>
-					<cfset Title = getRelatedPosts[i]["Title"]>
+					<cfscript>
+						PostId = getRelatedPosts[i]["PostId"];
+						Title = getRelatedPosts[i]["Title"];
+					</cfscript>
 					</cfsilent>
                     { PostId: "<cfoutput>#PostId#</cfoutput>", Title: "<cfoutput>#Title#</cfoutput>" },
                 </cfloop>]
@@ -987,9 +987,11 @@
 	<table align="center" class="k-content tableBorder" width="100%" cellpadding="2" cellspacing="0">
 	  <cfsilent>
 		<!---The first content class in the table should be empty. --->
-		<cfset thisContentClass = HtmlUtilsObj.getKendoClass('')>
-		<!--- Set the colspan property for borders --->
-		<cfset thisColSpan = "2">
+		<cfscript>
+			thisContentClass = HtmlUtilsObj.getKendoClass('');
+			// Set the colspan property for borders
+			thisColSpan = "2";
+		</cfscript>
 	  </cfsilent>
 	<!--- Delete post interface (only shows up when a post is removed) --->
 	<cfif postRemoved>	
@@ -1028,16 +1030,20 @@
 	blog post too: saving one makes it a page. A post can't become a Page Collection (a different thing), so that row says so. A scene is
 	shown on the post, which keeps its type: the row opens the scene, or makes one for this post (the Scene editor, new:postId). --->
 	<cfsilent>
-	<cfset postScenes = application.blog.getScenes()>
-	<cfset postSceneAlias = postScenes.getPostScene(getPost[1]['PostId'])>
-	<cfset postSceneId = len(postSceneAlias) ? postScenes.getSceneIdByAlias(postSceneAlias) : 0>
-	<cfset postSceneIsFull = postSceneId gt 0 and postSceneAlias neq "post-hero-" & getPost[1]['PostId']>
-	<cfset postSceneName = postSceneIsFull ? (postScenes.getScene(postSceneId).name ?: postSceneAlias) : "">
+	<cfscript>
+		postScenes = application.blog.getScenes();
+		postSceneAlias = postScenes.getPostScene(getPost[1]['PostId']);
+		postSceneId = len(postSceneAlias) ? postScenes.getSceneIdByAlias(postSceneAlias) : 0;
+		postSceneIsFull = postSceneId gt 0 and postSceneAlias neq "post-hero-" & getPost[1]['PostId'];
+		postSceneName = postSceneIsFull ? (postScenes.getScene(postSceneId).name ?: postSceneAlias) : "";
+	</cfscript>
 	</cfsilent>
 	<!--- Blog post and Page: the same rows as Create (postKindRows.cfm, 2026-11-08). --->
-	<cfset pkMode = "edit">
-	<cfset pkPart = "kind">
-	<cfset pkSmall = smallScreen>
+	<cfscript>
+		pkMode = "edit";
+		pkPart = "kind";
+		pkSmall = smallScreen;
+	</cfscript>
 	<cfinclude template="postKindRows.cfm">
 	<!--- Event preview (owner, 10-16): the event card exactly as visitors see it at the top of the post - the same
 	application.events.renderCard call blogContentHtml.cfm makes. Refreshed from the server after the event window saves. --->
@@ -1189,10 +1195,12 @@
 	<cfif structKeyExists(application, "webForms") and isNumeric(URL.optArgs)>
 		<cfset postWebFormPlacements = application.webForms.getPlacementsForPost(val(URL.optArgs))>
 		<cfif arrayLen(postWebFormPlacements)>
-			<cfset postWebFormNotes = []>
-			<cfloop array="#postWebFormPlacements#" index="thisPlacement">
-				<cfset arrayAppend(postWebFormNotes, encodeForHtml(thisPlacement.title) & " (" & (thisPlacement.showForm and thisPlacement.showList ? "form and sign-up list" : (thisPlacement.showList ? "sign-up list" : "form")) & ")")>
-			</cfloop>
+			<cfscript>
+				postWebFormNotes = [];
+				for (thisPlacement in postWebFormPlacements) {
+					arrayAppend(postWebFormNotes, encodeForHtml(thisPlacement.title) & " (" & (thisPlacement.showForm and thisPlacement.showList ? "form and sign-up list" : (thisPlacement.showList ? "sign-up list" : "form")) & ")");
+				}
+			</cfscript>
 		  <tr>
 			<td class="<cfoutput>#thisContentClass#</cfoutput>" colspan="2">
 				<div class="k-form-hint">Shows below the text: <cfoutput>#arrayToList(postWebFormNotes, ", ")#</cfoutput>. Change this under <a href="javascript:createAdminInterfaceWindow(83);">Forms</a>.</div>
@@ -1250,9 +1258,11 @@
 		  <td align="left" valign="top" colspan="2" class="border <cfoutput>#thisContentClass#</cfoutput>"></td>
 	  </tr>
 	<!--- Who can read this, right under Description (owner, 2026-12-03). --->
-	<cfset raMode = "edit">
-	<cfset raSmall = smallScreen>
-	<cfset raValue = structKeyExists(getPost[1], "ReadAccess") ? trim(getPost[1]["ReadAccess"]) : "">
+	<cfscript>
+		raMode = "edit";
+		raSmall = smallScreen;
+		raValue = structKeyExists(getPost[1], "ReadAccess") ? trim(getPost[1]["ReadAccess"]) : "";
+	</cfscript>
 	<cfinclude template="postReadAccessRow.cfm">
 	  <!-- Border -->
 	  <tr height="2px">
@@ -1516,11 +1526,13 @@
 					<td width="20%" align="left">
 						<cfsilent>
 							<!--- This field may not be defined (it may be null in the database) --->
-							<cfif structKeyExists(getPost[1], "Released" )>
-								<cfset released = getPost[1]["Released"]>
-							<cfelse>
-								<cfset released = 0>
-							</cfif>
+							<cfscript>
+								if (structKeyExists(getPost[1], "Released" )) {
+									released = getPost[1]["Released"];
+								} else {
+									released = 0;
+								}
+							</cfscript>
 						</cfsilent>
 						<input class="k-checkbox" id="released" name="released" type="checkbox" <cfif released>checked</cfif> class="normalFontWeight">
 						<label for="released">Released</label>
@@ -1528,16 +1540,18 @@
 					<td width="20%" align="left">
 						<cfsilent>
 							<!--- This field may not be defined (it may be null in the database) --->
-							<cfif structKeyExists(getPost[1], "AllowComment" )>
-								<cfset allowComment = getPost[1]["AllowComment"]>
-							<cfelse>
-								<!--- By default, comments are turned off for pages --->
-								<cfif getPost[1]['IsPage']>
-									<cfset allowComment = false>
-								<cfelse>
-									<cfset allowComment = true>
-								</cfif>
-							</cfif>
+							<cfscript>
+								if (structKeyExists(getPost[1], "AllowComment" )) {
+									allowComment = getPost[1]["AllowComment"];
+								} else {
+									// By default, comments are turned off for pages
+									if (getPost[1]['IsPage']) {
+										allowComment = false;
+									} else {
+										allowComment = true;
+									}
+								}
+							</cfscript>
 						</cfsilent>
 						<input class="k-checkbox" id="allowComment" name="allowComment" type="checkbox" <cfif allowComment>checked</cfif> class="normalFontWeight">
 						<label for="allowComment">Allow Comments</label>
@@ -1547,11 +1561,13 @@
 					<td width="20%" align="left">
 						<cfsilent>
 						<!--- This field may not be defined (it may be null in the database) --->
-						<cfif structKeyExists(getPost[1], "Promoted" )>
-							<cfset promote = getPost[1]["Promoted"]>
-						<cfelse>
-							<cfset promote = 0>
-						</cfif>
+						<cfscript>
+							if (structKeyExists(getPost[1], "Promoted" )) {
+								promote = getPost[1]["Promoted"];
+							} else {
+								promote = 0;
+							}
+						</cfscript>
 						</cfsilent>
 						<input class="k-checkbox" id="promote" name="promote" type="checkbox" <cfif promote>checked</cfif> class="normalFontWeight">
 						<label for="promote">Promote</label>
@@ -1559,11 +1575,13 @@
 					<td width="20%" align="left" <cfif smallScreen>style="display:none;"</cfif>>
 						<cfsilent>
 							<!--- This field may not be defined (it may be null in the database) --->
-							<cfif structKeyExists(getPost[1], "DisplayOnRss")>
-								<cfset displayOnRss = getPost[1]["DisplayOnRss"]>
-							<cfelse>
-								<cfset displayOnRss = true>
-							</cfif>
+							<cfscript>
+								if (structKeyExists(getPost[1], "DisplayOnRss")) {
+									displayOnRss = getPost[1]["DisplayOnRss"];
+								} else {
+									displayOnRss = true;
+								}
+							</cfscript>
 						</cfsilent>
 						<!--- Hidden (not removed) on mobile, per feedback - no room there, but the checkbox still needs
 						to exist in the DOM so its current value keeps submitting unchanged; removing it outright would
@@ -1576,11 +1594,13 @@
 					<td width="20%" align="left">
 						<cfsilent>
 							<!--- This field may not be defined (it may be null in the database) --->
-							<cfif structKeyExists(getPost[1], "Remove")>
-								<cfset remove = getPost[1]["Remove"]>
-							<cfelse>
-								<cfset remove = 0>
-							</cfif>
+							<cfscript>
+								if (structKeyExists(getPost[1], "Remove")) {
+									remove = getPost[1]["Remove"];
+								} else {
+									remove = 0;
+								}
+							</cfscript>
 						</cfsilent>
 						<!--- Use the onclick event to confirm the removal if the post has not already been removed --->
 						<input class="k-checkbox" id="remove" name="remove" type="checkbox" <cfif remove>checked</cfif> class="normalFontWeight" <cfif !postRemoved>onClick="confirmPostRemoval()"</cfif>>
@@ -1774,7 +1794,12 @@
 		</td>
 	  </tr>
 	  <!--- Notes (2026-10-22): a private note on this post or page, at the bottom of the window. --->
-	  <cfset blockClass = thisContentClass><cfset notesKind = "post"><cfset notesItemId = getPost[1]['PostId']><cfset notesPlainLabel = true><cfinclude template="adminNotes.cfm">
+	  <cfscript>
+		blockClass = thisContentClass;
+		notesKind = "post";
+		notesItemId = getPost[1]['PostId'];
+		notesPlainLabel = true;
+	  </cfscript><cfinclude template="adminNotes.cfm">
 	</table>
 	</form>
 

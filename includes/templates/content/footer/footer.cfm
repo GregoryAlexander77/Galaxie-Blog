@@ -2,41 +2,43 @@
 <!--- 
 ********* Content template common logic *********
 Note: the following logic should not be cached as each theme may return a different content template and it would overwhelm the cache memory. Instead, I am caching the content output which is the same for most themes. Other than setting the thisTemplate var, this logic is identical for most of the content output templates --->
-<cfset thisTemplate = "compositeFooter">
-<!--- The following logic does not need to be modified and will work with most of the content output templates --->
-<!--- Reset our display content output var --->
-<cfset displayContentOutputData = false>
-<!--- The footer's content comes from the Composite Footer content template (Themes in the administrative site). If the blog owner hasn't saved one, the neutral default below is used. --->
-<cfinvoke component="#application.blog.themes#" method="getContentOutputData" returnvariable="contentOutputData">
-	<cfinvokeargument name="contentTemplate" value="#thisTemplate#">
-	<cfinvokeargument name="isMobile" value="#session.isMobile#">
-	<cfif isDefined("URL.optArgs") and len(URL.optArgs)>
-		<cfinvokeargument name="themeRef" value="#URL.optArgs#">
-	</cfif>
-</cfinvoke>
-<!--- Phones read the mobile version of the footer only. An owner who saved just the desktop footer would otherwise see the default footer on phones, so fall back to the desktop footer. --->
-<cfif session.isMobile and not len(trim(contentOutputData))>
-	<cfinvoke component="#application.blog.themes#" method="getContentOutputData" returnvariable="contentOutputData">
-		<cfinvokeargument name="contentTemplate" value="#thisTemplate#">
-		<cfinvokeargument name="isMobile" value="false">
-	</cfinvoke>
-</cfif>
-<!--- Determine if we should display the data or use the default HTML --->
-<cfif len(trim(contentOutputData))>
-	<cfset displayContentOutputData = true>		
-</cfif>
-<!--- The footer the Site Wizard wrote (2026-10-21) has no picture of its own, so the footer logo shows above it. A footer the owner
-wrote in Themes is shown exactly as they made it. --->
-<cfset showFooterLogoAboveContent = false>
-<!--- A logo mark (2026-10-26, owner): a theme's starting mark (images/logo/themes) or a sample mark the Site Wizard saved beside the
-theme's own site name (site-mark-*) shows in the footer at twice its header size - see siteFooterMark in blogContentCss.cfm. --->
-<cfset footerLogoClass = "siteFooterLogo" & (findNoCase("/images/logo/themes/", footerImage) or findNoCase("/site-mark-", footerImage) ? " siteFooterMark" : "")>
-<cfif displayContentOutputData and len(footerImage)>
-	<cftry>
-		<cfset showFooterLogoAboveContent = len(application.events.getSetting(0, "setupFooterHash", "")) and hash(toString(contentOutputData)) eq application.events.getSetting(0, "setupFooterHash", "")>
-		<cfcatch type="any"></cfcatch>
-	</cftry>
-</cfif>
+<cfscript>
+	thisTemplate = "compositeFooter";
+	// The following logic does not need to be modified and will work with most of the content output templates
+	// Reset our display content output var
+	displayContentOutputData = false;
+	// The footer's content comes from the Composite Footer content template (Themes in the administrative site). If the blog owner hasn't saved one, the neutral default below is used.
+	cfinvoke(component=application.blog.themes, method="getContentOutputData", returnvariable="contentOutputData") {
+		cfinvokeargument(name="contentTemplate", value=thisTemplate);
+		cfinvokeargument(name="isMobile", value=session.isMobile);
+		if (isDefined("URL.optArgs") and len(URL.optArgs)) {
+			cfinvokeargument(name="themeRef", value=URL.optArgs);
+		}
+	}
+	// Phones read the mobile version of the footer only. An owner who saved just the desktop footer would otherwise see the default footer on phones, so fall back to the desktop footer.
+	if (session.isMobile and not len(trim(contentOutputData))) {
+		cfinvoke(component=application.blog.themes, method="getContentOutputData", returnvariable="contentOutputData") {
+			cfinvokeargument(name="contentTemplate", value=thisTemplate);
+			cfinvokeargument(name="isMobile", value="false");
+		}
+	}
+	// Determine if we should display the data or use the default HTML
+	if (len(trim(contentOutputData))) {
+		displayContentOutputData = true;
+	}
+	// The footer the Site Wizard wrote (2026-10-21) has no picture of its own, so the footer logo shows above it. A footer the owner
+	// wrote in Themes is shown exactly as they made it.
+	showFooterLogoAboveContent = false;
+	// A logo mark (2026-10-26, owner): a theme's starting mark (images/logo/themes) or a sample mark the Site Wizard saved beside the
+	// theme's own site name (site-mark-*) shows in the footer at twice its header size - see siteFooterMark in blogContentCss.cfm.
+	footerLogoClass = "siteFooterLogo" & (findNoCase("/images/logo/themes/", footerImage) or findNoCase("/site-mark-", footerImage) ? " siteFooterMark" : "");
+	if (displayContentOutputData and len(footerImage)) {
+		try {
+			showFooterLogoAboveContent = len(application.events.getSetting(0, "setupFooterHash", "")) and hash(toString(contentOutputData)) eq application.events.getSetting(0, "setupFooterHash", "");
+		} catch (any cfcatch) {
+		}
+	}
+</cfscript>
 <!--- ********* End content template logic *********--->
 </cfsilent>
 
@@ -61,7 +63,13 @@ theme's own site name (site-mark-*) shows in the footer at twice its header size
 				&copy; <cfoutput>#dateFormat(now(), 'yyyy')# #encodeForHtml(application.BlogDbObj.getBlogTitle())#</cfoutput>
 				<!--- Privacy (2026-10-31, Privacy.cfc): the privacy page on every blog, and "Privacy choices", which the consent banner's
 				script shows only when the banner is in use (this footer is a saved page part, the same for every visitor). --->
-				<cftry><cfset footerPrivacyUrl = application.blog.getPrivacy().getPageUrl()><cfcatch type="any"><cfset footerPrivacyUrl = ""></cfcatch></cftry>
+				<cfscript>
+					try {
+						footerPrivacyUrl = application.blog.getPrivacy().getPageUrl();
+					} catch (any cfcatch) {
+						footerPrivacyUrl = "";
+					}
+				</cfscript>
 				<cfif len(footerPrivacyUrl)> &middot; <a href="<cfoutput>#footerPrivacyUrl#</cfoutput>">Privacy</a></cfif>
 				<span id="privacyChoicesWrap" hidden> &middot; <a href="#" id="privacyChoicesLink">Privacy choices</a></span>
 			</p>

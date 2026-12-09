@@ -2,14 +2,15 @@
 plugin's PluginContext) and csrfToken, and saves through api/Plugins.cfc pluginAction, which calls Plugin.cfc adminAction.
 Passwords and tokens are never written into this page: a saved one shows as "Saved", and an empty box keeps it. --->
 <cfsilent>
-<cfset apInstance = application.blog.plugins.getLoaded(plugin.getName())>
-<cfset apInstance.setPlugin(plugin)>
-<cfset apNetworks = apInstance.getNetworks()>
-<cfset apHistory = apInstance.getHistory()>
-<cfset apRecent = plugin.getRecentPosts(15)>
-<cfset apClass = HtmlUtilsObj.getKendoClass('')>
-<!--- What each network needs, in words, and where to get it. --->
-<cfset apHelp = {
+<cfscript>
+	apInstance = application.blog.plugins.getLoaded(plugin.getName());
+	apInstance.setPlugin(plugin);
+	apNetworks = apInstance.getNetworks();
+	apHistory = apInstance.getHistory();
+	apRecent = plugin.getRecentPosts(15);
+	apClass = HtmlUtilsObj.getKendoClass('');
+	// What each network needs, in words, and where to get it.
+	apHelp = {
 	"bluesky": 'In Bluesky, open Settings, Privacy and security, <a href="https://bsky.app/settings/app-passwords" target="_blank" rel="noopener">App passwords</a>, and add one. Use it here instead of your own password. Each post gets a link card with its cover picture.',
 	"mastodon": 'On your Mastodon server, open Preferences, Development, New application. Check <code>write:statuses</code> and <code>read:accounts</code>, save it, and copy &ldquo;Your access token&rdquo;.',
 	"linkedin": 'Make an app at <a href="https://www.linkedin.com/developers/apps" target="_blank" rel="noopener">LinkedIn Developers</a> and add &ldquo;Share on LinkedIn&rdquo; and &ldquo;Sign In with LinkedIn using OpenID Connect&rdquo; to it. Then make a token with the <a href="https://www.linkedin.com/developers/tools/oauth/token-generator" target="_blank" rel="noopener">token generator</a>, with <code>openid</code>, <code>profile</code> and <code>w_member_social</code>. A token lasts 60 days; you get a notice when it stops working.',
@@ -17,11 +18,12 @@ Passwords and tokens are never written into this page: a saved one shows as "Sav
 	"facebook": 'Facebook lets apps post to a Page, not to your own timeline. Make an app at <a href="https://developers.facebook.com/apps/" target="_blank" rel="noopener">Meta for Developers</a>, and get a Page access token that doesn&rsquo;t run out, with <code>pages_manage_posts</code> and <code>pages_read_engagement</code>. The Page id is in the Page&rsquo;s About, Page transparency.',
 	"threads": 'Make an app at <a href="https://developers.facebook.com/apps/" target="_blank" rel="noopener">Meta for Developers</a> with the Threads API, with <code>threads_basic</code> and <code>threads_content_publish</code>, and make a long-lived access token. It lasts 60 days.',
 	"instagram": 'It needs a business or creator account, and an app at <a href="https://developers.facebook.com/apps/" target="_blank" rel="noopener">Meta for Developers</a> with the Instagram API with Instagram Login (<code>instagram_business_basic</code>, <code>instagram_business_content_publish</code>). Instagram posts a picture with words, so a post needs a JPEG cover picture, and the link in the words can&rsquo;t be clicked.'
-}>
-<cfset apLabels = { "handle": "Handle", "service": "Server", "server": "Server", "author": "Post as", "pageId": "Page id",
-	"appPassword": "App password", "token": "Access token", "apiKey": "API key", "apiSecret": "API key secret", "accessToken": "Access token", "accessSecret": "Access token secret" }>
-<cfset apHints = { "handle": "eg. yourname.bsky.social", "service": "Leave it empty for bsky.social.", "server": "eg. mastodon.social",
-	"author": "Leave it empty to post as yourself. A company page: urn:li:organization: and its number (needs w_organization_social).", "pageId": "Only digits." }>
+};
+	apLabels = { "handle": "Handle", "service": "Server", "server": "Server", "author": "Post as", "pageId": "Page id",
+	"appPassword": "App password", "token": "Access token", "apiKey": "API key", "apiSecret": "API key secret", "accessToken": "Access token", "accessSecret": "Access token secret" };
+	apHints = { "handle": "eg. yourname.bsky.social", "service": "Leave it empty for bsky.social.", "server": "eg. mastodon.social",
+	"author": "Leave it empty to post as yourself. A company page: urn:li:organization: and its number (needs w_organization_social).", "pageId": "Only digits." };
+</cfscript>
 </cfsilent>
 <style>
 	#apSettings .apHistory { width: 100%; border-collapse: collapse; }

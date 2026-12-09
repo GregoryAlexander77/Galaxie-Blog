@@ -6,8 +6,10 @@
 	posts.cfm, which has BlogSortDate/DatePosted as genuinely inline-editable fields). Delete reuses the same
 	deletePageCollection endpoint the old combined list+expand interface used (configurePageCollections.cfm, now
 	superseded by this grid + pageCollectionDetail.cfm). --->
-<cfset gridName = "pageCollectionGrid">
-<cfset showEditButton = false>
+<cfscript>
+	gridName = "pageCollectionGrid";
+	showEditButton = false;
+</cfscript>
 </cfsilent>
 <html>
 <head><cfoutput>

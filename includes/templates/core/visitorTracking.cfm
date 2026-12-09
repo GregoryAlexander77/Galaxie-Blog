@@ -5,12 +5,14 @@
 
 	<!--- The nightly error summary (2026-10-18, models/ErrorDigest.cfc): the first page view after the summary time sends it,
 	in its own thread. Almost always just one date compare in memory. Not a scheduled task - ColdFusion's outbound network policy can silently block those. --->
-	<cftry>
-		<cfif not application.blog.isOff("errorDigest")>
-			<cfset application.blog.getErrorDigest().maybeSend()>
-		</cfif>
-		<cfcatch type="any"></cfcatch>
-	</cftry>
+	<cfscript>
+		try {
+			if (not application.blog.isOff("errorDigest")) {
+				application.blog.getErrorDigest().maybeSend();
+			}
+		} catch (any cfcatch) {
+		}
+	</cfscript>
 
 	<!--- //**************************************************************************************************************
 			Visitor Logging (in blog mode)
@@ -28,14 +30,18 @@
 
 		<!--- Block a visitor under a temporary timeout first. Temporary timeouts are applied automatically by blog.cfc's recordDatabaseLockError (called from Application.cfc's onError) when the same IP causes a burst of org.hibernate.exception.LockAcquisitionException database lock errors - typically a bot hammering the site. isTemporarilyTimedOut() is a pure in-memory struct lookup (see Application.cfc's OnRequestStart), so checking it here, ahead of the DB-backed isVisitorBanned() check below, blocks that IP's subsequent requests without spending a single extra query on a database that may already be under strain. --->
 		<cfif application.blog.visitors.isTemporarilyTimedOut(application.blog.getIpAddress())>
-			<cfheader statuscode="429">
-			<cfcontent type="text/html" reset="true">Too many requests. Please try again later.<cfabort>
+			<cfscript>
+				cfheader(statuscode="429");
+				cfcontent(type="text/html", reset="true");
+			</cfscript>Too many requests. Please try again later.<cfabort>
 		</cfif>
 
 		<!--- Block banned visitors before doing any further tracking or rendering. Banning is managed via the Ban Visitors admin interface (createAdminInterfaceWindow(66)), which can ban by IP address or by HTTP User-Agent string. This check is done directly against the IpAddress/HttpUserAgent tables (not the AnonymousUser combination), so it also catches a banned IP or User-Agent the very first time it is seen. autoBanBadBot() (blog.cfc, alongside the other ban functions) runs second - via short-circuit evaluation it is skipped entirely once isVisitorBanned() is already true - and checks the User-Agent against getBadBots()'s known bad bot/scraper list, automatically banning (and blocking) it with no admin action required. --->
 		<cfif application.blog.visitors.isVisitorBanned(ipAddress=application.blog.getIpAddress(), httpUserAgent=CGI.Http_User_Agent) or (not application.blog.isOff("autoBan") and application.blog.visitors.autoBanBadBot(CGI.Http_User_Agent))>
-			<cfheader statuscode="403">
-			<cfcontent type="text/html" reset="true">You have been blocked from accessing this site.<cfabort>
+			<cfscript>
+				cfheader(statuscode="403");
+				cfcontent(type="text/html", reset="true");
+			</cfscript>You have been blocked from accessing this site.<cfabort>
 		</cfif>
 	</cfif>
 
@@ -52,55 +58,55 @@
 				"home": (application.siteUrl contains application.blog.currentRequestUri()),
 				"postId": (postFound and getPageMode() eq "post") ? getPost[1]["PostId"] : 0 }>
 		<cfelse>
-				<cfset anonymousUserId = cookie.gauid>
-				<!--- A signed-in member (2026-10-17): the admin's visitor screens show them by picture and name (Members.cfc linkVisitor). --->
-				<cfif structKeyExists(session, "galaxieMember") and structKeyExists(application, "members") and not application.blog.isOff("memberLink")>
-					<cfset application.members.linkVisitor(anonymousUserId)>
-				</cfif>
-				<!--- Load the anonymousUser entity --->
-				<cfset AnonymousUserDbObj = entityLoadByPk("AnonymousUser", anonymousUserId)>
-
-
-			<!--- Save the HTTP Referrer if passed. --->
-			<cfif len(application.blog.getIpAddress()) and len(CGI.Http_Referer)>
-				<cfinvoke component="#application.blog.visitors#" method="saveHttpReferrer" returnVariable="httpReferrerId">
-					<cfinvokeargument name="HttpReferrer" value="#CGI.Http_Referer#">
-				</cfinvoke>
-			</cfif><!---<cfif len(CGI.Http_Referer)>--->
-			
-			<!--- Determine if the visitor is on the home page --->
-			<cfif application.siteUrl contains application.blog.currentRequestUri()>
-				<cfset isHomePage = true>
-			<cfelse>
-				<cfset isHomePage = false>
-			</cfif>
-
-			<!--- If the user is looking at a post, pass in the post object --->
-			<cfif postFound and getPageMode() eq 'post'>
-				<cfset postId = getPost[1]["PostId"]>
-			</cfif>
+				<cfscript>
+					anonymousUserId = cookie.gauid;
+					// A signed-in member (2026-10-17): the admin's visitor screens show them by picture and name (Members.cfc linkVisitor).
+					if (structKeyExists(session, "galaxieMember") and structKeyExists(application, "members") and not application.blog.isOff("memberLink")) {
+						application.members.linkVisitor(anonymousUserId);
+					}
+					// Load the anonymousUser entity
+					AnonymousUserDbObj = entityLoadByPk("AnonymousUser", anonymousUserId);
+					// Save the HTTP Referrer if passed.
+					if (len(application.blog.getIpAddress()) and len(CGI.Http_Referer)) {
+						cfinvoke(component=application.blog.visitors, method="saveHttpReferrer", returnVariable="httpReferrerId") {
+							cfinvokeargument(name="HttpReferrer", value=CGI.Http_Referer);
+						}
+					}
+					// cfif len(CGI.Http_Referer)
+					// Determine if the visitor is on the home page
+					if (application.siteUrl contains application.blog.currentRequestUri()) {
+						isHomePage = true;
+					} else {
+						isHomePage = false;
+					}
+					// If the user is looking at a post, pass in the post object
+					if (postFound and getPageMode() eq 'post') {
+						postId = getPost[1]["PostId"];
+					}
+				</cfscript>
 
 			<!--- Finally, log the visitor. On rare occasions, this causes an error with Lucee so put it in a try block --->			
 			<cftry>
-				<cfinvoke component="#application.blog.visitors#" method="saveVisitorLog" returnVariable="visitorLog">
-					<cfif isDefined("AnonymousUserDbObj") and len(AnonymousUserDbObj.getAnonymousUserId() ?: '')>
-						<cfinvokeargument name="anonymousUserId" value="#AnonymousUserDbObj.getAnonymousUserId()#">
-					</cfif>
-					<cfif application.blog.users.getUsersId()>
-						<cfinvokeargument name="userId" value="#application.blog.users.getUsersId()#">
-					</cfif>
-					<!--- Pass in the HTTP Referrer Object if it exists --->
-					<!--- Already saved above: not looked up a second time (2026-10-27). A direct visit has none: 0. --->
-					<cfinvokeargument name="knownReferrerId" value="#isDefined('httpReferrerId') ? val(httpReferrerId) : 0#">
-					<cfif len(application.blog.getIpAddress()) and isDefined("httpReferrerId") and httpReferrerId gt 0>
-						<cfinvokeargument name="httpReferrer" value="#CGI.Http_Referer#">
-					</cfif>
-					<cfinvokeargument name="visitingHomePage" value="#isHomePage#">
-					<cfif postFound and getPageMode() eq 'post'>
-						<cfinvokeargument name="postId" value="#postId#">
-					</cfif>
-				
-				</cfinvoke>
+				<cfscript>
+					cfinvoke(component=application.blog.visitors, method="saveVisitorLog", returnVariable="visitorLog") {
+						if (isDefined("AnonymousUserDbObj") and len(AnonymousUserDbObj.getAnonymousUserId() ?: '')) {
+							cfinvokeargument(name="anonymousUserId", value=AnonymousUserDbObj.getAnonymousUserId());
+						}
+						if (application.blog.users.getUsersId()) {
+							cfinvokeargument(name="userId", value=application.blog.users.getUsersId());
+						}
+						// Pass in the HTTP Referrer Object if it exists
+						// Already saved above: not looked up a second time (2026-10-27). A direct visit has none: 0.
+						cfinvokeargument(name="knownReferrerId", value=isDefined('httpReferrerId') ? val(httpReferrerId) : 0);
+						if (len(application.blog.getIpAddress()) and isDefined("httpReferrerId") and httpReferrerId gt 0) {
+							cfinvokeargument(name="httpReferrer", value=CGI.Http_Referer);
+						}
+						cfinvokeargument(name="visitingHomePage", value=isHomePage);
+						if (postFound and getPageMode() eq 'post') {
+							cfinvokeargument(name="postId", value=postId);
+						}
+					}
+				</cfscript>
 				<cfcatch type="any">
 					Error saving visitor log
 				</cfcatch>

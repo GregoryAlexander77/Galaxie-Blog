@@ -9,30 +9,30 @@
 
 <!--- The blog folder, taken from the URL of this page (for example /blog/admin/update.cfm gives /blog). This does not depend on any application variable, as the application may not have been initialized yet. --->
 <!--- A blog at the web root gives an empty string. Lucee throws for left(x, 0), so that case is tested first (2026-10-23: the update failed on galaxieblog.org, a root install). --->
-<cfset blogBaseUrl = len(cgi.script_name) gt len("/admin/update.cfm") ? left(cgi.script_name, len(cgi.script_name) - len("/admin/update.cfm")) : "">
-<cfset blogIsRunning = isDefined("application.blog") and isDefined("application.rootDirectoryPath") and isDefined("application.blogIniPath")>
-<cfset status = {}>
-<cfset errorMessage = "">
-
-<cfif blogIsRunning>
-	<cftry>
-		<!--- The application may have been running when the files were uploaded, so create the updater if it is not there yet. --->
-		<cfif not isDefined("application.databaseUpdater")>
-			<cfif len(application.baseProxyUrl) gt 0>
-				<cfset updaterComponentPath = application.baseComponentPath & ".models.DatabaseUpdater">
-			<cfelse>
-				<cfset updaterComponentPath = "models.DatabaseUpdater">
-			</cfif>
-			<cfset application.databaseUpdater = createObject("component", updaterComponentPath).init(application.rootDirectoryPath, application.blogIniPath)>
-		</cfif>
-		<cfset status = application.databaseUpdater.getStatus()>
-		<cfset csrfToken = csrfGenerateToken("admin", false)>
-		<cfcatch type="any">
-			<cfset blogIsRunning = false>
-			<cfset errorMessage = cfcatch.message>
-		</cfcatch>
-	</cftry>
-</cfif>
+<cfscript>
+	blogBaseUrl = len(cgi.script_name) gt len("/admin/update.cfm") ? left(cgi.script_name, len(cgi.script_name) - len("/admin/update.cfm")) : "";
+	blogIsRunning = isDefined("application.blog") and isDefined("application.rootDirectoryPath") and isDefined("application.blogIniPath");
+	status = {};
+	errorMessage = "";
+	if (blogIsRunning) {
+		try {
+			// The application may have been running when the files were uploaded, so create the updater if it is not there yet.
+			if (not isDefined("application.databaseUpdater")) {
+				if (len(application.baseProxyUrl) gt 0) {
+					updaterComponentPath = application.baseComponentPath & ".models.DatabaseUpdater";
+				} else {
+					updaterComponentPath = "models.DatabaseUpdater";
+				}
+				application.databaseUpdater = createObject("component", updaterComponentPath).init(application.rootDirectoryPath, application.blogIniPath);
+			}
+			status = application.databaseUpdater.getStatus();
+			csrfToken = csrfGenerateToken("admin", false);
+		} catch (any cfcatch) {
+			blogIsRunning = false;
+			errorMessage = cfcatch.message;
+		}
+	}
+</cfscript>
 </cfsilent><!doctype html>
 <html lang="en">
 <head>

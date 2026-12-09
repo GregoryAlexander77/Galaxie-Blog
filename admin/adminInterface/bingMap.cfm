@@ -1,37 +1,37 @@
 	<!--- Instantiate the Render.cfc. This will be used to build the HTML for the image if the MediaUrl is present in the database. --->
-	<cfobject component="#application.rendererComponentPath#" name="RendererObj">
-	<!--- Get the post ( getPostByPostId(postId, showPendingPosts, showRemovedPosts) ) --->
-	<cfset getPost = application.blog.posts.getPostByPostId(URL.optArgs,true,true)>
-	<!---<cfdump var="#getPost#">--->
-	<!--- Get the mapId if already present. --->
-	<cfset mapId = getPost[1]["EnclosureMapId"]>
-	
-	<!--- Get static map data --->
-	<cfif isDefined("mapId") and len(mapId)>
-		<cfset getMap = application.blog.media.getMapByMapId(mapId)>
-	<cfelse>
-		<cfset getMap = []>
-	</cfif>
-	<!---<cfdump var="#getMap#">--->
-		
-	<!--- If the map exists, set the vars. --->
-	<cfif arrayLen(getMap)>
-		<cfset geoCoordinates = getMap[1]["GeoCoordinates"]>
-		<cfset location = getMap[1]["Location"]>
-		<cfset mapType = getMap[1]["MapType"]>
-		<cfset zoom = getMap[1]["Zoom"]>
-		<cfset customMarkerUrl = getMap[1]["CustomMarkerUrl"]>
-		<cfset outlineMap = getMap[1]["OutlineMap"]>
-		<cfset hasMapRoutes = getMap[1]["HasMapRoutes"]>
-	<cfelse>	
-		<cfset geoCoordinates = ''>
-		<cfset location = ''>
-		<cfset mapType = ''>
-		<cfset zoom = ''>
-		<cfset customMarkerUrl = ''>
-		<cfset outlineMap = false>
-		<cfset hasMapRoutes = 0>
-	</cfif>
+	<cfscript>
+		RendererObj = createObject("component", application.rendererComponentPath);
+		// Get the post ( getPostByPostId(postId, showPendingPosts, showRemovedPosts) )
+		getPost = application.blog.posts.getPostByPostId(URL.optArgs,true,true);
+		// cfdump var="#getPost#"
+		// Get the mapId if already present.
+		mapId = getPost[1]["EnclosureMapId"];
+		// Get static map data
+		if (isDefined("mapId") and len(mapId)) {
+			getMap = application.blog.media.getMapByMapId(mapId);
+		} else {
+			getMap = [];
+		}
+		// cfdump var="#getMap#"
+		// If the map exists, set the vars.
+		if (arrayLen(getMap)) {
+			geoCoordinates = getMap[1]["GeoCoordinates"];
+			location = getMap[1]["Location"];
+			mapType = getMap[1]["MapType"];
+			zoom = getMap[1]["Zoom"];
+			customMarkerUrl = getMap[1]["CustomMarkerUrl"];
+			outlineMap = getMap[1]["OutlineMap"];
+			hasMapRoutes = getMap[1]["HasMapRoutes"];
+		} else {
+			geoCoordinates = '';
+			location = '';
+			mapType = '';
+			zoom = '';
+			customMarkerUrl = '';
+			outlineMap = false;
+			hasMapRoutes = 0;
+		}
+	</cfscript>
 		
 	<script type='text/javascript'>
 		var map;
@@ -169,9 +169,11 @@
 			<table align="center" width="95%" class="k-content" cellpadding="2" cellspacing="0">
 				<cfsilent>
 				<!--- The first content class in the table should be empty. --->
-				<cfset thisContentClass = HtmlUtilsObj.getKendoClass('')>
-				<!--- Set the colspan property for borders --->
-				<cfset thisColSpan = "2">
+				<cfscript>
+					thisContentClass = HtmlUtilsObj.getKendoClass('');
+					// Set the colspan property for borders
+					thisColSpan = "2";
+				</cfscript>
 				</cfsilent>
 				<tr height="1px">
 					<td align="left" valign="top" colspan="2" class="<cfoutput>#thisContentClass#</cfoutput>"></td>

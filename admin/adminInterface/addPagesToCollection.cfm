@@ -1,24 +1,26 @@
 <!--- Add Pages to Collection - a quick-add multiselect opened from Configure Page Collections' "open Pages" link (window id 71), so the admin can pick pages for a Collection in one step instead of visiting the full Pages grid and opening each page's own editor one at a time. Additive only - see blog.cfc's addPagesToPageCollection, which never touches a Page's other Collection memberships (unlike setPageCollectionsForPost on the Page editor, which replaces a Page's whole membership list wholesale). --->
-<cfset pageCollectionId = val(URL.optArgs)>
-<cfset allCollections = application.blog.pageCollections.getAllPageCollections()>
-<cfset thisCollectionTitle = "this collection">
-<cfloop array="#allCollections#" index="c">
-	<cfif c.pageCollectionId eq pageCollectionId>
-		<cfset thisCollectionTitle = c.title>
-	</cfif>
-</cfloop>
-<cfset currentMembers = application.blog.pageCollections.getPageCollectionMembers(pageCollectionId)>
-<cfset currentMemberIdList = "">
-<cfloop array="#currentMembers#" index="m">
-	<cfset currentMemberIdList = listAppend(currentMemberIdList, m.postId)>
-</cfloop>
-<cfset allPages = application.blog.pageCollections.getPagesForDropdown()>
-<cfset eligiblePages = []>
-<cfloop array="#allPages#" index="p">
-	<cfif not listFind(currentMemberIdList, p.postId)>
-		<cfset arrayAppend(eligiblePages, p)>
-	</cfif>
-</cfloop>
+<cfscript>
+	pageCollectionId = val(URL.optArgs);
+	allCollections = application.blog.pageCollections.getAllPageCollections();
+	thisCollectionTitle = "this collection";
+	for (c in allCollections) {
+		if (c.pageCollectionId eq pageCollectionId) {
+			thisCollectionTitle = c.title;
+		}
+	}
+	currentMembers = application.blog.pageCollections.getPageCollectionMembers(pageCollectionId);
+	currentMemberIdList = "";
+	for (m in currentMembers) {
+		currentMemberIdList = listAppend(currentMemberIdList, m.postId);
+	}
+	allPages = application.blog.pageCollections.getPagesForDropdown();
+	eligiblePages = [];
+	for (p in allPages) {
+		if (not listFind(currentMemberIdList, p.postId)) {
+			arrayAppend(eligiblePages, p);
+		}
+	}
+</cfscript>
 
 <script>
 
@@ -76,8 +78,10 @@
 <input type="hidden" name="csrfToken" id="csrfToken" value="<cfoutput>#csrfToken#</cfoutput>" />
 <table align="center" class="k-content tableBorder" width="100%" cellpadding="2" cellspacing="0" border="0" style="padding: 4px;">
   <cfsilent>
-	<cfset thisContentClass = HtmlUtilsObj.getKendoClass('')>
-	<cfset thisColSpan = "2">
+	<cfscript>
+		thisContentClass = HtmlUtilsObj.getKendoClass('');
+		thisColSpan = "2";
+	</cfscript>
   </cfsilent>
   <tr height="1px">
 	  <td align="left" valign="top" colspan="2" class="<cfoutput>#thisContentClass#</cfoutput>"></td>

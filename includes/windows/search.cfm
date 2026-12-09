@@ -10,32 +10,30 @@
 --->
 
 <!--- allow for /xxx shortcut --->
-<cfif cgi.path_info is not "/search.cfm">
-	<cfset searchAlias = listLast(cgi.path_info, "/")>
-<cfelse>
-	<cfset searchAlias = "">
-</cfif>
-
-<cfif structKeyExists(url, "search")>
-	<cfset form.search = url.search>
-</cfif>
-<cfif structKeyExists(url, "category")>
-	<cfset form.category = url.category>
-</cfif>
-
-<cfparam name="url.start" default="1">
-<cfparam name="form.search" default="#searchAlias#">
-<cfparam name="form.category" default="">
-<!--- Trim our search field. --->
-<cfset form.search = left(encodeForHTML(trim(form.search)),255)>
-<!--- Get the categories --->
-<cfset getCategories = application.blog.categories.getCategories()>
-
-<!--- 2026-11-22: a search with getEntries was here, from BlogCFC. That function no longer exists and nothing showed its results
-(the Search Results window, searchResults.cfm, does the search), so opening this window with ?search= in the address
-gave an error. Removed. --->
-	
-<cfset title = "Search">
+<cfscript>
+	if (cgi.path_info is not "/search.cfm") {
+		searchAlias = listLast(cgi.path_info, "/");
+	} else {
+		searchAlias = "";
+	}
+	if (structKeyExists(url, "search")) {
+		form.search = url.search;
+	}
+	if (structKeyExists(url, "category")) {
+		form.category = url.category;
+	}
+	param name="url.start" default="1";
+	param name="form.search" default=searchAlias;
+	param name="form.category" default="";
+	// Trim our search field.
+	form.search = left(encodeForHTML(trim(form.search)),255);
+	// Get the categories
+	getCategories = application.blog.categories.getCategories();
+	// 2026-11-22: a search with getEntries was here, from BlogCFC. That function no longer exists and nothing showed its results
+	// (the Search Results window, searchResults.cfm, does the search), so opening this window with ?search= in the address
+	// gave an error. Removed.
+	title = "Search";
+</cfscript>
 	
 <script>
 	

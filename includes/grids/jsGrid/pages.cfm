@@ -2,12 +2,13 @@
 <cfsilent>
 	
 <!--- The pages and post grids are nearly identical and need the following vars  --->
-<cfset gridName = "pageGrid">
-<cfset showEditButton = true>
-	
-<!--- There are two types of data in the post table- posts and pages. These args only apply to post or page data --->
-<cfset showPages = true>
-<cfset showBlogPosts = false>
+<cfscript>
+	gridName = "pageGrid";
+	showEditButton = true;
+	// There are two types of data in the post table- posts and pages. These args only apply to post or page data
+	showPages = true;
+	showBlogPosts = false;
+</cfscript>
 	
 <!--- 
 New Errors in June 2025: CF update 14 tightened down strict argument matching and extra arguments sent to the cfc will cause errors.

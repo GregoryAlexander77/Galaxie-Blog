@@ -41,39 +41,38 @@ So, after researching, I forgot that the javascript Date object has a monthIndex
 <!--- 
 ********* Content template common logic *********
 Other than setting the thisTemplate var, this logic is identical for most of the content output templates --->
-<cfset thisTemplate = "blogPostCalendarPod">
-<!--- The following logic does not need to be modified and will work with most of the content output templates --->
-<!--- Reset our display content output var --->
-<cfset displayContentOutputData = false>
-<!--- This template drives the navigation menu and is a unordered HTML list. This template uses the getContentOutputData function to determine the content. It will display custom content that is in the database or use the default code below if no custom code exists  --->
-<cfinvoke component="#application.blog.themes#" method="getContentOutputData" returnvariable="contentOutputData">
-	<cfinvokeargument name="contentTemplate" value="#thisTemplate#">
-	<cfinvokeargument name="isMobile" value="#session.isMobile#">
-	<cfif isDefined("URL.optArgs") and len(URL.optArgs)>
-		<cfinvokeargument name="themeRef" value="#URL.optArgs#">
-	</cfif>
-</cfinvoke>		
-<!--- Determine if we should display the data or use the default HTML --->
-<cfif len(contentOutputData)>
-	<cfset displayContentOutputData = true>		
-</cfif>
-<!--- ********* End content template logic *********--->
-	
-<!---Note: we need to supply the sideBar type argument before including this page. --->
-<cfif sideBarType eq 'div'>
-	<cfset calendarDivName = "blogCalendar">
-<cfelseif sideBarType eq 'panel'>
-	<cfset calendarDivName = "blogCalendarPanel">
-</cfif>
-	
-<!--- 2026-10-12: the blog's own clock (blogNow), which follows the blog's time zone including daylight saving time, instead of a fixed offset. --->
-<cfset now = application.blog.blogNow()>
-<cfparam name="month" default="#month(now)#">
-<cfparam name="year" default="#year(now)#">
-
-<cfset activeDates = application.blog.getAllActiveDates()>
-<!--- Preset params--->
-<cfparam name="jsDateString" default="">
+<cfscript>
+	thisTemplate = "blogPostCalendarPod";
+	// The following logic does not need to be modified and will work with most of the content output templates
+	// Reset our display content output var
+	displayContentOutputData = false;
+	// This template drives the navigation menu and is a unordered HTML list. This template uses the getContentOutputData function to determine the content. It will display custom content that is in the database or use the default code below if no custom code exists
+	cfinvoke(component=application.blog.themes, method="getContentOutputData", returnvariable="contentOutputData") {
+		cfinvokeargument(name="contentTemplate", value=thisTemplate);
+		cfinvokeargument(name="isMobile", value=session.isMobile);
+		if (isDefined("URL.optArgs") and len(URL.optArgs)) {
+			cfinvokeargument(name="themeRef", value=URL.optArgs);
+		}
+	}
+	// Determine if we should display the data or use the default HTML
+	if (len(contentOutputData)) {
+		displayContentOutputData = true;
+	}
+	// ********* End content template logic *********
+	// Note: we need to supply the sideBar type argument before including this page.
+	if (sideBarType eq 'div') {
+		calendarDivName = "blogCalendar";
+	} else if (sideBarType eq 'panel') {
+		calendarDivName = "blogCalendarPanel";
+	}
+	// 2026-10-12: the blog's own clock (blogNow), which follows the blog's time zone including daylight saving time, instead of a fixed offset.
+	now = application.blog.blogNow();
+	param name="month" default=month(now);
+	param name="year" default=year(now);
+	activeDates = application.blog.getAllActiveDates();
+	// Preset params
+	param name="jsDateString" default="";
+</cfscript>
 </cfsilent>
 <cfif displayContentOutputData>
 	<!--- Include the custom user defined content from the database --->
@@ -89,24 +88,28 @@ Other than setting the thisTemplate var, this logic is identical for most of the
 		<cfset calendarDatePosted = activeDates[i]["DatePosted"]>
 		</cfsilent><cfoutput>
 		<!--- Date formatting is a bit different between ACF and Lucee --->
-		<cfif application.serverProduct eq 'Lucee'>
-			<cfset jsDate = DateAdd('m', -1, calendarDatePosted)>
-		<cfelse>
-			<!--- Subtract a month from the posted date in order to format a javascript date properly with a month index (0-12) --->
-			<cfset jsDate = dateFormat(DateAdd('m', -1, calendarDatePosted),"yyyy, mm, dd")>
-		</cfif>
-		<cfif activeDatesLoopCount eq 1>
-			<cfset jsDateString = '[new Date(#dateFormat(jsDate,"yyyy, mm, dd")#)'>
-		<cfelseif activeDatesLoopCount gt 1>
-			<cfset jsDateString = jsDateString & ',  new Date(#dateFormat(jsDate,"yyyy, mm, dd")#)'>
-		</cfif>	
+		<cfscript>
+			if (application.serverProduct eq 'Lucee') {
+				jsDate = DateAdd('m', -1, calendarDatePosted);
+			} else {
+				// Subtract a month from the posted date in order to format a javascript date properly with a month index (0-12)
+				jsDate = dateFormat(DateAdd('m', -1, calendarDatePosted),"yyyy, mm, dd");
+			}
+			if (activeDatesLoopCount eq 1) {
+				jsDateString = '[new Date(#dateFormat(jsDate,"yyyy, mm, dd")#)';
+			} else if (activeDatesLoopCount gt 1) {
+				jsDateString = jsDateString & ',  new Date(#dateFormat(jsDate,"yyyy, mm, dd")#)';
+			}
+		</cfscript>	
 		</cfoutput>
 		<cfset activeDatesLoopCount = activeDatesLoopCount + 1>
 	</cfloop>
 	<!--- If there are any blog records, append the closing array bracket and a closing semicolon at the end of the query. When the blog is first installed, the jsDateString will be empty) --->
-	<cfif len(jsDateString) gt 0>
-		<cfset jsDateString = jsDateString & ']'>
-	</cfif>
+	<cfscript>
+		if (len(jsDateString) gt 0) {
+			jsDateString = jsDateString & ']';
+		}
+	</cfscript>
 
 	<!--- 
 	Testing carriage:

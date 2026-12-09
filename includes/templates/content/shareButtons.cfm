@@ -3,13 +3,16 @@ links; assets/js/galaxieShare.js does Copy link, Instagram, Mastodon and More. I
 visitor. Called with attributes postUrl, title, description; cfmodule, so its variables stay its own. --->
 <cfif thisTag.executionMode eq "start" and structKeyExists(application, "blog") and structKeyExists(application.blog, "sharing")>
 <cfsilent>
-	<cfset shareButtons = application.blog.sharing.getButtons(attributes.postUrl, attributes.title, attributes.description ?: "")>
-	<cfif not structKeyExists(application, "galaxieShareJsVersion")>
-		<cftry>
-			<cfset application.galaxieShareJsVersion = dateTimeFormat(getFileInfo(expandPath(application.baseUrl & "/assets/js/galaxieShare.js")).lastModified, "yyyymmddHHnnss")>
-			<cfcatch type="any"><cfset application.galaxieShareJsVersion = application.blog.getVersion()></cfcatch>
-		</cftry>
-	</cfif>
+	<cfscript>
+		shareButtons = application.blog.sharing.getButtons(attributes.postUrl, attributes.title, attributes.description ?: "");
+		if (not structKeyExists(application, "galaxieShareJsVersion")) {
+			try {
+				application.galaxieShareJsVersion = dateTimeFormat(getFileInfo(expandPath(application.baseUrl & "/assets/js/galaxieShare.js")).lastModified, "yyyymmddHHnnss");
+			} catch (any cfcatch) {
+				application.galaxieShareJsVersion = application.blog.getVersion();
+			}
+		}
+	</cfscript>
 </cfsilent>
 <cfif arrayLen(shareButtons)><cfoutput>
 <style>

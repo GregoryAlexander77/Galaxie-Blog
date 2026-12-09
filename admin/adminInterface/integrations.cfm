@@ -46,8 +46,10 @@ its docs and its tokens (models/services/PublicApi.cfc). --->
 		<td class="#igBlockClass#"></td>
 		<td class="#igBlockClass#"><button type="button" class="k-button k-primary normalFontWeight" id="igAdd" title="Add a webhook"><i class="fontAwesomeIcon fas fa-plus"></i>Add a webhook</button></td>
 	</tr>
-	<cfset igFormClass = HtmlUtilsObj.getKendoClass(igBlockClass)>
-	<cfset igLogClass = HtmlUtilsObj.getKendoClass(igFormClass)>
+	<cfscript>
+		igFormClass = HtmlUtilsObj.getKendoClass(igBlockClass);
+		igLogClass = HtmlUtilsObj.getKendoClass(igFormClass);
+	</cfscript>
 
 	<!--- Add or change one --->
 	<tr data-ig="form" class="igForm blockSpacer" style="display: none"><td colspan="2" class="#igFormClass# border"></td></tr>

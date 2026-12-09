@@ -1,7 +1,9 @@
 <!doctype html>
 <cfsilent>
-<cfset gridName = "fontGrid">
-<cfset showEditButton = true>
+<cfscript>
+	gridName = "fontGrid";
+	showEditButton = true;
+</cfscript>
 </cfsilent>
 <html>
 <head><cfoutput>

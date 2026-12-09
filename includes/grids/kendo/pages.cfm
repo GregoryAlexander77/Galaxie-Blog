@@ -4,9 +4,11 @@
 	built on getPostsForGrid/updatePostViaKendoGrid/removePostViaKendoGrid) but kept as separate
 	templates just like the jsGrid versions are, differing in the showPages/showBlogPosts flags,
 	wording, and the fact that pages never prompt to email subscribers on release. --->
-<cfset gridName = "pagesGrid">
-<cfset showPages = true>
-<cfset showBlogPosts = false>
+<cfscript>
+	gridName = "pagesGrid";
+	showPages = true;
+	showBlogPosts = false;
+</cfscript>
 </cfsilent>
 <html>
 <head><cfoutput>

@@ -2,62 +2,63 @@
 	- a logged-in user: any window; Blog Options (38) and Blog Settings (39) need the EditServerSetting capability, and so does Integrations (133);
 	- otherwise: the login window (0), and the new-user profile (11) when opened from the invite link (login.cfm passes the
 	  invite key as otherArgs1). --->
-<cfparam name="URL.adminInterfaceId" default="">
-<cfset adminWindowAllowed = application.Udf.isLoggedIn()>
-<cfif not adminWindowAllowed and URL.adminInterfaceId eq "0">
-	<cfset adminWindowAllowed = true>
-</cfif>
-<cfif not adminWindowAllowed and URL.adminInterfaceId eq "11" and structKeyExists(URL, "optArgs") and structKeyExists(URL, "otherArgs1") and len(trim(URL.otherArgs1)) gte 20>
-	<cfset invitedUserMatch = ormExecuteQuery("SELECT u.UserId FROM Users u WHERE u.UserName = :userName AND u.Password = :inviteKey AND u.Active = :active", { userName = trim(URL.optArgs), inviteKey = trim(URL.otherArgs1), active = true })>
-	<cfset adminWindowAllowed = arrayLen(invitedUserMatch) gt 0>
-</cfif>
-<cfif adminWindowAllowed and listFind("38,39,40,133,134,135", URL.adminInterfaceId) and not (structKeyExists(session, "capabilityList") and listFindNoCase(session.capabilityList, "EditServerSetting"))>
-	<cfset adminWindowAllowed = false>
-</cfif>
-<cfif not adminWindowAllowed>
-	<cfheader statuscode="403">
-	<cfcontent reset="true"><cfabort>
-</cfif>
+<cfscript>
+	param name="URL.adminInterfaceId" default="";
+	adminWindowAllowed = application.Udf.isLoggedIn();
+	if (not adminWindowAllowed and URL.adminInterfaceId eq "0") {
+		adminWindowAllowed = true;
+	}
+	if (not adminWindowAllowed and URL.adminInterfaceId eq "11" and structKeyExists(URL, "optArgs") and structKeyExists(URL, "otherArgs1") and len(trim(URL.otherArgs1)) gte 20) {
+		invitedUserMatch = ormExecuteQuery("SELECT u.UserId FROM Users u WHERE u.UserName = :userName AND u.Password = :inviteKey AND u.Active = :active", { userName = trim(URL.optArgs), inviteKey = trim(URL.otherArgs1), active = true });
+		adminWindowAllowed = arrayLen(invitedUserMatch) gt 0;
+	}
+	if (adminWindowAllowed and listFind("38,39,40,133,134,135", URL.adminInterfaceId) and not (structKeyExists(session, "capabilityList") and listFindNoCase(session.capabilityList, "EditServerSetting"))) {
+		adminWindowAllowed = false;
+	}
+	if (not adminWindowAllowed) {
+		cfheader(statuscode="403");
+		cfcontent(reset="true");
+		abort;
+	}
+</cfscript>
 <html> 
 <cfsilent>
 <!--- Debug flag. This will print the interfaceId along with the args send via the URL --->
-<cfset debug = false>
-
-<!--- Generate the session Cross-Site Request Forgery (CSRF) token. This will be validated on the server prior to the login logic for security. --->
-<!--- The forceNew argument does not work for versions less than 2018, however, CF2021 needs this argument or the token will change every time causing errors. Note: while the forceNew argument was not introduced until 2018, having csrfGenerateToken on the page with a forceNew argument will cause an error with 2016, even if you put it in a catch block or have two logical branches depending upon the version. --->
-<cfset csrfToken = csrfGenerateToken("admin", false)><!---forceNew=false--->
-
-<!--- Get the current theme --->
-<cfset selectedThemeAlias= trim(application.blog.themes.getSelectedThemeAlias())>
-<!--- Get the Theme data for this theme. --->
-<cfset getTheme = application.blog.themes.getTheme(themeAlias=selectedThemeAlias)>
-<!--- Get the Kendo theme. --->
-<cfset kendoTheme = getTheme[1]["KendoTheme"]>
-<!--- Get the current theme Id --->
-<cfset themeId = getTheme[1]["ThemeId"]>
-<!--- Get the body font --->
-<cfset themeBodyFont = getTheme[1]["Font"]>
-<!--- Is this a dark theme (such as Orion)? --->
-<cfset darkTheme = getTheme[1]["DarkTheme"]>
-<!--- Instantiate the HTMLUtils cfc. This is used to create alternating table rows --->
-<cfobject component="#application.htmlUtilsComponentPath#" name="HtmlUtilsObj">
-	
-<!--- Get client properties. This will be used to set the interfaces depending upon the screen size --->
-<cftry>
-	<cfset screenHeight = cookie['screenHeight']>
-	<cfset screenWidth = cookie['screenWidth']>
-	<cfcatch type="any">
-		<cfset screenHeight = 9999>
-		<cfset screenWidth = 9999>	   
-	</cfcatch>
-</cftry>
-		
-<!--- Determine if we should show the interface for small screens --->
-<cfif session.isMobile or session.isTablet>
-	<cfset smallScreen = true>
-<cfelse>
-	<cfset smallScreen = false>
-</cfif>
+<cfscript>
+	debug = false;
+	// Generate the session Cross-Site Request Forgery (CSRF) token. This will be validated on the server prior to the login logic for security.
+	// The forceNew argument does not work for versions less than 2018, however, CF2021 needs this argument or the token will change every time causing errors. Note: while the forceNew argument was not introduced until 2018, having csrfGenerateToken on the page with a forceNew argument will cause an error with 2016, even if you put it in a catch block or have two logical branches depending upon the version.
+	csrfToken = csrfGenerateToken("admin", false);
+	// forceNew=false
+	// Get the current theme
+	selectedThemeAlias= trim(application.blog.themes.getSelectedThemeAlias());
+	// Get the Theme data for this theme.
+	getTheme = application.blog.themes.getTheme(themeAlias=selectedThemeAlias);
+	// Get the Kendo theme.
+	kendoTheme = getTheme[1]["KendoTheme"];
+	// Get the current theme Id
+	themeId = getTheme[1]["ThemeId"];
+	// Get the body font
+	themeBodyFont = getTheme[1]["Font"];
+	// Is this a dark theme (such as Orion)?
+	darkTheme = getTheme[1]["DarkTheme"];
+	// Instantiate the HTMLUtils cfc. This is used to create alternating table rows
+	HtmlUtilsObj = createObject("component", application.htmlUtilsComponentPath);
+	// Get client properties. This will be used to set the interfaces depending upon the screen size
+	try {
+		screenHeight = cookie['screenHeight'];
+		screenWidth = cookie['screenWidth'];
+	} catch (any cfcatch) {
+		screenHeight = 9999;
+		screenWidth = 9999;
+	}
+	// Determine if we should show the interface for small screens
+	if (session.isMobile or session.isTablet) {
+		smallScreen = true;
+	} else {
+		smallScreen = false;
+	}
+</cfscript>
 
 <!--- Clear CF Caching 
 Note: the following flush line is broke with CF2023
@@ -70,9 +71,11 @@ Note: the following flush line is broke with CF2023
 If I place the tinymce scripts here, the setContent method does not work and the editors are not kept in memory. Nor can I get the content of the editor. This is also the case if the scripts are included here and on the index.cfm page. If I don't  place them here and keep the script in the head of the index page, the editors are preserved in memory, I can get the content and use the setContent method as well- but the editors disappear after the first use. --->
 </cfsilent>
 <cfif debug>
-	<cfinvoke component="#application.apiComponentPath#.SignIn" method="verifyCsrfToken" returnvariable="validCsrf">
-		<cfinvokeargument name="csrfToken" value="#csrfToken#">	
-	</cfinvoke>
+	<cfscript>
+		cfinvoke(component="#application.apiComponentPath#.SignIn", method="verifyCsrfToken", returnvariable="validCsrf") {
+			cfinvokeargument(name="csrfToken", value=csrfToken);
+		}
+	</cfscript>
 	Debugging:<br/>
 	<!---<cfdump var="#session#">--->
 	<!---<cfdump var="#cgi#">--->
@@ -824,7 +827,12 @@ TinyMce styles
 //********************************************************************************************************************--->
 <cfcase value=59>
 	<!--- Opening the Error Log: the errors so far are no longer new for the admin home's Up next row (5.0). --->
-	<cftry><cfset application.blog.getAdminHome().markErrorsSeen()><cfcatch type="any"></cfcatch></cftry>
+	<cfscript>
+		try {
+			application.blog.getAdminHome().markErrorsSeen();
+		} catch (any cfcatch) {
+		}
+	</cfscript>
 	
 	<cfif application.kendoCommercial>
 		<!---//***********************************************************************************************
@@ -1145,7 +1153,12 @@ days off. See models/Bookings.cfc. --->
 <!--- Bookings (2026-10-14): 94 the bookings list (optArgs = upcoming, past or all), 95 one booking (optArgs = bookingId). --->
 <cfcase value=94>
 	<!--- Opening the bookings: the new and changed ones so far are no longer new for the admin home's Up next row (5.0). --->
-	<cftry><cfset application.blog.getAdminHome().markBookingsSeen()><cfcatch type="any"></cfcatch></cftry>
+	<cfscript>
+		try {
+			application.blog.getAdminHome().markBookingsSeen();
+		} catch (any cfcatch) {
+		}
+	</cfscript>
 	<cfinclude template="../../admin/adminInterface/bookingsList.cfm">
 </cfcase>
 <cfcase value=95>
@@ -1153,7 +1166,12 @@ days off. See models/Bookings.cfc. --->
 </cfcase>
 <!--- Bookings (2026-10-15): 96 the bookings calendar. --->
 <cfcase value=96>
-	<cftry><cfset application.blog.getAdminHome().markBookingsSeen()><cfcatch type="any"></cfcatch></cftry>
+	<cfscript>
+		try {
+			application.blog.getAdminHome().markBookingsSeen();
+		} catch (any cfcatch) {
+		}
+	</cfscript>
 	<cfinclude template="../../admin/adminInterface/bookingsCalendar.cfm">
 </cfcase>
 <!--- Member accounts (2026-10-15): 97 the members list. --->

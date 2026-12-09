@@ -18,48 +18,53 @@
 		<p>Before adding video captions, you must have uploaded a local video. Please upload a video by clicking on the video icon in the editor.</p>
 	<cfelse>	
 		<!--- Get the current video VTT file location --->
-		<cfif len(getPost[1]["MediaVideoVttFileUrl"])>
-			<cfset videoVttFileUrl = getPost[1]["MediaVideoVttFileUrl"]>
-			<!--- Read the file. We will pass back the WebVtt file contents back to the editor. We are using the paragraph2 function to take the native formattting for the system and turn it into HTML. This handles Mac, Unix, and Windows formatting. --->
-			<cftry>
-				<cffile action="read" file="#expandPath(videoVttFileUrl)#" variable="fileContent">
-			<cfcatch type="any">
-				<cfset videoVttFileUrl = "">
-				<cfset fileContent = "">
-			</cfcatch>
-			</cftry>
-		<cfelse>
-			<cfset videoVttFileUrl = "">
-			<cfset fileContent = "">
-		</cfif>
+		<cfscript>
+			if (len(getPost[1]["MediaVideoVttFileUrl"])) {
+				videoVttFileUrl = getPost[1]["MediaVideoVttFileUrl"];
+				// Read the file. We will pass back the WebVtt file contents back to the editor. We are using the paragraph2 function to take the native formattting for the system and turn it into HTML. This handles Mac, Unix, and Windows formatting.
+				try {
+					cffile(action="read", file=expandPath(videoVttFileUrl), variable="fileContent");
+				} catch (any cfcatch) {
+					videoVttFileUrl = "";
+					fileContent = "";
+				}
+			} else {
+				videoVttFileUrl = "";
+				fileContent = "";
+			}
+		</cfscript>
 
 		<!--- There are two editors on this page, the WebVtt editor and the Video Cover editor. --->
 
 		<!---********************* WebVTT editor *********************--->
 		<cfsilent>
 		<!--- Note: the tinymce.cfm template will create a unique selectorName that we need to use in the textarea where we want to place the editor.--->
-		<cfset selectorId = "webVttEditor">
-		<cfif session.isMobile>
-			<cfset editorHeight = "325">
-		<cfelse>
-			<cfset editorHeight = "650">
-		</cfif>
-		<!--- This string is used by the tiny mce editor to handle image uploads --->
-		<cfset imageHandlerUrl = ""><!--- Images are not available here --->
-		<cfset contentVar = application.Udf.paragraphFormat2(fileContent)>
-		<cfset imageMediaIdField = ""><!--- Images are not available here --->
-		<cfset imageClass = ""><!--- Images are not available here --->
-
-		<cfif session.isMobile>
-			<cfset toolbarString = "undo redo | fileUpload ">
-		<cfelse>
-			<cfset toolbarString = "undo redo | fileUpload ">
-		</cfif>
-		<cfset pluginList = "'print preview anchor',
+		<cfscript>
+			selectorId = "webVttEditor";
+			if (session.isMobile) {
+				editorHeight = "325";
+			} else {
+				editorHeight = "650";
+			}
+			// This string is used by the tiny mce editor to handle image uploads
+			imageHandlerUrl = "";
+			// Images are not available here
+			contentVar = application.Udf.paragraphFormat2(fileContent);
+			imageMediaIdField = "";
+			// Images are not available here
+			imageClass = "";
+			// Images are not available here
+			if (session.isMobile) {
+				toolbarString = "undo redo | fileUpload ";
+			} else {
+				toolbarString = "undo redo | fileUpload ";
+			}
+			pluginList = "'print preview anchor',
 			'searchreplace visualblocks code codesample fullscreen',
-			'paste iconfonts'">
-		<cfset includeGallery = false>
-		<cfset includeFileUpload = true>
+			'paste iconfonts'";
+			includeGallery = false;
+			includeFileUpload = true;
+		</cfscript>
 		</cfsilent>
 		<!--- Include the tinymce js template --->
 		<cfinclude template="#application.baseUrl#/includes/templates/js/tinyMce.cfm">
@@ -119,9 +124,11 @@
 		<table align="center" class="k-content tableBorder" width="100%" cellpadding="2" cellspacing="0" border="0">
 		  <cfsilent>
 				<!---The first content class in the table should be empty. --->
-				<cfset thisContentClass = HtmlUtilsObj.getKendoClass('')>
-				<!--- Set the colspan property for borders --->
-				<cfset thisColSpan = "2">
+				<cfscript>
+					thisContentClass = HtmlUtilsObj.getKendoClass('');
+					// Set the colspan property for borders
+					thisColSpan = "2";
+				</cfscript>
 		  </cfsilent>
 		  <tr height="1px">
 			  <td align="left" valign="top" colspan="2" class="<cfoutput>#thisContentClass#</cfoutput>"></td>

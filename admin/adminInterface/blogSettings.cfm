@@ -4,53 +4,55 @@
 
 	<!--- The blog object is already instantiated in the application --->
 	<!--- Title and Description --->
-	<cfset blogId = application.BlogDbObj.getBlogId()>
-	<cfset blogName = application.BlogDbObj.getBlogName()>
-	<cfset blogTitle = application.BlogDbObj.getBlogTitle()>
-	<cfset blogDescription = application.BlogDbObj.getBlogDescription()>
-	<!--- The blog URL contains an index.cfm at the end --->
-	<cfset blogUrl = application.BlogDbObj.getBlogUrl()>
-	<cfset isProd = application.BlogDbObj.getIsProd()>
-	<!--- SEO --->
-	<cfset blogMetaKeywords = application.BlogDbObj.getBlogMetaKeywords()>
-	<!--- Parent Site Links --->
-	<cfset parentSiteName = application.BlogDbObj.getBlogParentSiteName()>
-	<cfset parentSiteLink = application.BlogDbObj.getBlogParentSiteUrl()>
-	<!--- Location and time zone --->
-	<cfset locale = application.BlogDbObj.getBlogLocale()>
-	<cfset blogTimeZone = application.BlogDbObj.getBlogTimeZone()>
-	<!--- The id the time zone dropdown selects. An old numeric setting (eg. -8) maps to the usual zone for it (2026-10-12). --->
-	<cfset blogTimeZoneId = application.blog.getBlogTimeZoneId()>
-	<cfset blogServerTimeZone = application.BlogDbObj.getBlogServerTimeZone()>
-	<cfset serverTimeZoneOffset =  application.BlogDbObj.getBlogServerTimeZoneOffset()>
-	<!--- Database --->
-	<cfset blogDsn = application.BlogDbObj.getBlogDsn()>
-	<cfset blogDsnUserName = application.BlogDbObj.getBlogDsnUserName()>
-	<cfset blogDsnPassword = application.BlogDbObj.getBlogDsnPassword()>
-	<cfset blogDBType = application.BlogDbObj.getBlogDatabaseType()>
-	<!--- The following 3 args are found in the blog ini file. application.blogIniPath, not application.iniFile (2026-10-18): iniFile is relative, so from this window it became includes\windows\C:\...\galaxie.ini.cfm and failed. --->
-	<cfset dsn = getProfileString(application.blogIniPath, "default", "dsn")>
-	<cfset dsnUserName = getProfileString(application.blogIniPath, "default", "username")>
-	<cfset dsnPassword = getProfileString(application.blogIniPath, "default", "password")>
-	<!--- Mail server settings. --->
-	<cfset mailServer = application.BlogDbObj.getBlogMailServer()>
-	<cfset mailusername = application.BlogDbObj.getBlogMailServerUserName()>
-	<!--- The password fields start empty (2026-10-14); saveBlogSettings keeps the saved password when a field is left blank. --->
-	<cfset mailpassword = application.BlogDbObj.getBlogMailServerPassword()>
-	<cfset failTo = application.BlogDbObj.getBlogEmailFailToAddress()>
-	<cfset blogEmail = application.BlogDbObj.getBlogEmail()>
-	<cfset ccEmailAddress = application.BlogDbObj.getCcEmailAddress()>
-	<!--- Algorithm --->
-	<cfset saltAlgorithm = application.BlogDbObj.getSaltAlgorithm()>
-	<cfset saltAlgorithmSize = application.BlogDbObj.getSaltAlgorithmSize()>
-	<cfset hashAlgorithm = application.BlogDbObj.getHashAlgorithm()>
-	<!--- Version --->
-	<cfset blogVersion = application.BlogDbObj.getBlogVersion()>
-	<cfset blogVersionName = application.BlogDbObj.getBlogVersionName()>
-	<cfset isProd = application.BlogDbObj.getIsProd()>
-	<cfset blogInstalled = application.BlogDbObj.getBlogInstalled()>
-	<!--- Unchecking Is Production also turns IndexNow off when this is saved (2026-11-18). --->
-	<cfset indexNowOn = application.blog.getIndexNow().isOn()>
+	<cfscript>
+		blogId = application.BlogDbObj.getBlogId();
+		blogName = application.BlogDbObj.getBlogName();
+		blogTitle = application.BlogDbObj.getBlogTitle();
+		blogDescription = application.BlogDbObj.getBlogDescription();
+		// The blog URL contains an index.cfm at the end
+		blogUrl = application.BlogDbObj.getBlogUrl();
+		isProd = application.BlogDbObj.getIsProd();
+		// SEO
+		blogMetaKeywords = application.BlogDbObj.getBlogMetaKeywords();
+		// Parent Site Links
+		parentSiteName = application.BlogDbObj.getBlogParentSiteName();
+		parentSiteLink = application.BlogDbObj.getBlogParentSiteUrl();
+		// Location and time zone
+		locale = application.BlogDbObj.getBlogLocale();
+		blogTimeZone = application.BlogDbObj.getBlogTimeZone();
+		// The id the time zone dropdown selects. An old numeric setting (eg. -8) maps to the usual zone for it (2026-10-12).
+		blogTimeZoneId = application.blog.getBlogTimeZoneId();
+		blogServerTimeZone = application.BlogDbObj.getBlogServerTimeZone();
+		serverTimeZoneOffset =  application.BlogDbObj.getBlogServerTimeZoneOffset();
+		// Database
+		blogDsn = application.BlogDbObj.getBlogDsn();
+		blogDsnUserName = application.BlogDbObj.getBlogDsnUserName();
+		blogDsnPassword = application.BlogDbObj.getBlogDsnPassword();
+		blogDBType = application.BlogDbObj.getBlogDatabaseType();
+		// The following 3 args are found in the blog ini file. application.blogIniPath, not application.iniFile (2026-10-18): iniFile is relative, so from this window it became includes\windows\C:\...\galaxie.ini.cfm and failed.
+		dsn = getProfileString(application.blogIniPath, "default", "dsn");
+		dsnUserName = getProfileString(application.blogIniPath, "default", "username");
+		dsnPassword = getProfileString(application.blogIniPath, "default", "password");
+		// Mail server settings.
+		mailServer = application.BlogDbObj.getBlogMailServer();
+		mailusername = application.BlogDbObj.getBlogMailServerUserName();
+		// The password fields start empty (2026-10-14); saveBlogSettings keeps the saved password when a field is left blank.
+		mailpassword = application.BlogDbObj.getBlogMailServerPassword();
+		failTo = application.BlogDbObj.getBlogEmailFailToAddress();
+		blogEmail = application.BlogDbObj.getBlogEmail();
+		ccEmailAddress = application.BlogDbObj.getCcEmailAddress();
+		// Algorithm
+		saltAlgorithm = application.BlogDbObj.getSaltAlgorithm();
+		saltAlgorithmSize = application.BlogDbObj.getSaltAlgorithmSize();
+		hashAlgorithm = application.BlogDbObj.getHashAlgorithm();
+		// Version
+		blogVersion = application.BlogDbObj.getBlogVersion();
+		blogVersionName = application.BlogDbObj.getBlogVersionName();
+		isProd = application.BlogDbObj.getIsProd();
+		blogInstalled = application.BlogDbObj.getBlogInstalled();
+		// Unchecking Is Production also turns IndexNow off when this is saved (2026-11-18).
+		indexNowOn = application.blog.getIndexNow().isOn();
+	</cfscript>
 	
 	</cfsilent>	
 	<style>
@@ -219,9 +221,11 @@
 	<table align="center" class="k-content" width="100%" cellpadding="2" cellspacing="0">
 	  <cfsilent>
 		<!---The first content class in the table should be empty. --->
-		<cfset thisContentClass = HtmlUtilsObj.getKendoClass('')>
-		<!--- Set the colspan property for borders --->
-		<cfset thisColSpan = "2">
+		<cfscript>
+			thisContentClass = HtmlUtilsObj.getKendoClass('');
+			// Set the colspan property for borders
+			thisColSpan = "2";
+		</cfscript>
 	  </cfsilent>
 	  <tr height="1px">
 		  <td align="left" valign="top" colspan="2" class="<cfoutput>#thisContentClass#</cfoutput>"></td>
@@ -448,12 +452,13 @@
 	//************************************************************************************************--->
 
 	<!--- Invoke the Time Zone cfc --->
-	<cfobject component="#application.timeZoneComponentPath#" name="TimeZoneObj">
-		
-	<!--- Get the time zone identifier on the server (ie America/Los_Angeles) from the TimeZone component --->
-	<cfset serverTimeZoneId = TimeZoneObj.getServerId()>
-	<cfset serverTimeZone = TimeZoneObj.getServerTZ()>
-	<cfset serverTimeZoneData = TimeZoneObj.getTimeZone()>
+	<cfscript>
+		TimeZoneObj = createObject("component", application.timeZoneComponentPath);
+		// Get the time zone identifier on the server (ie America/Los_Angeles) from the TimeZone component
+		serverTimeZoneId = TimeZoneObj.getServerId();
+		serverTimeZone = TimeZoneObj.getServerTZ();
+		serverTimeZoneData = TimeZoneObj.getTimeZone();
+	</cfscript>
 		
 	<script>
 		var tzStrings = [
@@ -729,9 +734,11 @@
 			
 		  <cfsilent>
 			<!---The first content class in the table should be empty. --->
-			<cfset thisContentClass = HtmlUtilsObj.getKendoClass('')>
-			<!--- Set the colspan property for borders --->
-			<cfset thisColSpan = "2">
+			<cfscript>
+				thisContentClass = HtmlUtilsObj.getKendoClass('');
+				// Set the colspan property for borders
+				thisColSpan = "2";
+			</cfscript>
 		  </cfsilent>
 	
 		  <tr height="1px">
@@ -824,9 +831,11 @@
 		  <input type="hidden" name="serverTimeZoneValue" id="serverTimeZoneValue" value="<cfoutput>#(len(trim(blogServerTimeZone)) ? blogServerTimeZone : serverTimeZoneData.offset)#</cfoutput>">
 		  <cfsilent>
 			<!---The first content class in the table should be empty. --->
-			<cfset thisContentClass = HtmlUtilsObj.getKendoClass('')>
-			<!--- Set the colspan property for borders --->
-			<cfset thisColSpan = "2">
+			<cfscript>
+				thisContentClass = HtmlUtilsObj.getKendoClass('');
+				// Set the colspan property for borders
+				thisColSpan = "2";
+			</cfscript>
 		  </cfsilent>
 			 
 		  <tr height="1px">
@@ -966,9 +975,11 @@
 			
 		  <cfsilent>
 			<!---The first content class in the table should be empty. --->
-			<cfset thisContentClass = HtmlUtilsObj.getKendoClass('')>
-			<!--- Set the colspan property for borders --->
-			<cfset thisColSpan = "2">
+			<cfscript>
+				thisContentClass = HtmlUtilsObj.getKendoClass('');
+				// Set the colspan property for borders
+				thisColSpan = "2";
+			</cfscript>
 		  </cfsilent>
 			 
 		  <tr height="1px">
@@ -1105,9 +1116,11 @@
 			
 		  <cfsilent>
 			<!---The first content class in the table should be empty. --->
-			<cfset thisContentClass = HtmlUtilsObj.getKendoClass('')>
-			<!--- Set the colspan property for borders --->
-			<cfset thisColSpan = "2">
+			<cfscript>
+				thisContentClass = HtmlUtilsObj.getKendoClass('');
+				// Set the colspan property for borders
+				thisColSpan = "2";
+			</cfscript>
 		  </cfsilent>
 			 
 		  <tr height="1px">
@@ -1358,4 +1371,8 @@
 	<button id="settingsSubmit" name="settingsSubmit" class="k-button k-primary" type="button">Submit</button>
 
 	<!--- Notes (2026-10-22): a private note on these settings, at the bottom of the window. --->
-	<cfset notesKind = "blogSettings"><cfset notesItemId = 1><cfset notesLayout = "div"><cfinclude template="adminNotes.cfm">
+	<cfscript>
+		notesKind = "blogSettings";
+		notesItemId = 1;
+		notesLayout = "div";
+	</cfscript><cfinclude template="adminNotes.cfm">

@@ -6,45 +6,47 @@
 
 	<cfsilent>
 		<!--- Set the variable values. I want to shorten the long variable names here. --->
-		<cfset errorURL = getErrorLog[1]["ErrorURL"]>
-		<cfset errorEvent = getErrorLog[1]["ErrorEvent"]>
-		<cfset errorType = getErrorLog[1]["ErrorType"]>
-		<cfset errorMessage = getErrorLog[1]["ErrorMessage"]>
-		<cfset errorDetail = getErrorLog[1]["ErrorDetail"]>
-		<cfset errorTemplate = getErrorLog[1]["ErrorTemplate"]>
-		<cfset errorLine = getErrorLog[1]["ErrorLine"]>
-		<!--- The logged in user (fullName), along with the IP and user agent, is generally empty string, but it may also be null. Test for null values and set it to an empty string  --->
-		<cfif structKeyExists(getErrorLog[1],"FullName")>
-			<cfset user = getErrorLog[1]["FullName"]>
-		<cfelse>
-			<cfset user = "">
-		</cfif>	
-		<cfif structKeyExists(getErrorLog[1],"AnonymousUserId")>
-			<cfset anonymousUserId = getErrorLog[1]["AnonymousUserId"]>
-		<cfelse>
-			<cfset anonymousUserId = "">
-		</cfif>
-		<cfif structKeyExists(getErrorLog[1],"IpAddress")>
-			<cfset ipAddress = getErrorLog[1]["IpAddress"]>
-		<cfelse>
-			<cfset ipAddress = "">
-		</cfif>
-		<cfif structKeyExists(getErrorLog[1],"HttpUserAgent")>
-			<cfset userAgent = getErrorLog[1]["HttpUserAgent"]>
-		<cfelse>
-			<cfset userAgent = "">
-		</cfif>
-		<cfif structKeyExists(getErrorLog[1],"IsBot")>
-			<cfset isBot = getErrorLog[1]["IsBot"]>
-		<cfelse>
-			<cfset isBot = "">
-		</cfif>
-		<cfset stacktrace = getErrorLog[1]["Stacktrace"]>	
-		<cfset diagnosticsSent = getErrorLog[1]["DiagnosticsSent"]>
-		<cfset numErrors = getErrorLog[1]["NumErrors"]>
-		<cfset resolved = getErrorLog[1]["Resolved"]>
-		<cfset notes = getErrorLog[1]["ResolutionNotes"]>
-		<cfset date = getErrorLog[1]["Date"]>
+		<cfscript>
+			errorURL = getErrorLog[1]["ErrorURL"];
+			errorEvent = getErrorLog[1]["ErrorEvent"];
+			errorType = getErrorLog[1]["ErrorType"];
+			errorMessage = getErrorLog[1]["ErrorMessage"];
+			errorDetail = getErrorLog[1]["ErrorDetail"];
+			errorTemplate = getErrorLog[1]["ErrorTemplate"];
+			errorLine = getErrorLog[1]["ErrorLine"];
+			// The logged in user (fullName), along with the IP and user agent, is generally empty string, but it may also be null. Test for null values and set it to an empty string
+			if (structKeyExists(getErrorLog[1],"FullName")) {
+				user = getErrorLog[1]["FullName"];
+			} else {
+				user = "";
+			}
+			if (structKeyExists(getErrorLog[1],"AnonymousUserId")) {
+				anonymousUserId = getErrorLog[1]["AnonymousUserId"];
+			} else {
+				anonymousUserId = "";
+			}
+			if (structKeyExists(getErrorLog[1],"IpAddress")) {
+				ipAddress = getErrorLog[1]["IpAddress"];
+			} else {
+				ipAddress = "";
+			}
+			if (structKeyExists(getErrorLog[1],"HttpUserAgent")) {
+				userAgent = getErrorLog[1]["HttpUserAgent"];
+			} else {
+				userAgent = "";
+			}
+			if (structKeyExists(getErrorLog[1],"IsBot")) {
+				isBot = getErrorLog[1]["IsBot"];
+			} else {
+				isBot = "";
+			}
+			stacktrace = getErrorLog[1]["Stacktrace"];
+			diagnosticsSent = getErrorLog[1]["DiagnosticsSent"];
+			numErrors = getErrorLog[1]["NumErrors"];
+			resolved = getErrorLog[1]["Resolved"];
+			notes = getErrorLog[1]["ResolutionNotes"];
+			date = getErrorLog[1]["Date"];
+		</cfscript>
 			
 	</cfsilent>
 		
@@ -55,9 +57,11 @@
 	<table align="center" class="k-content" width="100%" cellpadding="2" cellspacing="0">
 	  <cfsilent>
 		<!---The first content class in the table should be empty. --->
-		<cfset thisContentClass = HtmlUtilsObj.getKendoClass('')>
-		<!--- Set the colspan property for borders --->
-		<cfset thisColSpan = "2">
+		<cfscript>
+			thisContentClass = HtmlUtilsObj.getKendoClass('');
+			// Set the colspan property for borders
+			thisColSpan = "2";
+		</cfscript>
 	  </cfsilent>
 	  <tr height="1px">
 		  <td align="left" valign="top" colspan="2" class="<cfoutput>#thisContentClass#</cfoutput>"></td>

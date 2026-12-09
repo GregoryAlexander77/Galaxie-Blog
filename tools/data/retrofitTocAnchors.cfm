@@ -23,9 +23,8 @@
 	     mcetoc_ ids, so already-migrated posts are simply skipped the next time.
 --->
 
-<cfparam name="url.commit" type="boolean" default="false">
-
 <cfscript>
+	param name="url.commit" type="boolean" default="false";
 	// Turn a heading's raw inner HTML (which may contain nested tags like <strong> or a trailing
 	// &nbsp;) into a lower-case, dash-separated, url-fragment-safe slug.
 	function slugifyHeadingText(required string rawText) {
@@ -148,24 +147,22 @@
 			changes: changes
 		};
 	}
+	// Find every post whose Body or MoreBody still contains an mcetoc_ id. The underscore is escaped
+	// since it's a single-character wildcard in SQL/HQL LIKE patterns. The escape character is ! and not a backslash, as MySQL treats a backslash in a string as its own escape and the query fails.
+	// An HQL query returns an array, not a query object (Adobe ColdFusion and Lucee). The new Map() makes each row a struct, like the queries in blog.cfc.
+	cfquery(name="getCandidatePosts", dbtype="hql", ormoptions={maxresults=5000}) {
+		writeOutput(" SELECT new Map (
+			p.PostId as PostId,
+			p.Title as Title
+			)
+			FROM Post p
+			WHERE p.Body LIKE '%mcetoc!_%' ESCAPE '!' OR p.MoreBody LIKE '%mcetoc!_%' ESCAPE '!'
+			ORDER BY p.PostId ");
+	}
+	totalPostsChanged = 0;
+	totalAnchorsRewritten = 0;
+	totalErrors = 0;
 </cfscript>
-
-<!--- Find every post whose Body or MoreBody still contains an mcetoc_ id. The underscore is escaped
-      since it's a single-character wildcard in SQL/HQL LIKE patterns. The escape character is ! and not a backslash, as MySQL treats a backslash in a string as its own escape and the query fails. --->
-<!--- An HQL query returns an array, not a query object (Adobe ColdFusion and Lucee). The new Map() makes each row a struct, like the queries in blog.cfc. --->
-<cfquery name="getCandidatePosts" dbtype="hql" ormoptions="#{maxresults=5000}#">
-	SELECT new Map (
-		p.PostId as PostId,
-		p.Title as Title
-	)
-	FROM Post p
-	WHERE p.Body LIKE '%mcetoc!_%' ESCAPE '!' OR p.MoreBody LIKE '%mcetoc!_%' ESCAPE '!'
-	ORDER BY p.PostId
-</cfquery>
-
-<cfset totalPostsChanged = 0>
-<cfset totalAnchorsRewritten = 0>
-<cfset totalErrors = 0>
 
 <style>
 	body { font-family: Arial, sans-serif; font-size: 13px; }
@@ -203,8 +200,10 @@
 		<cfloop array="#getCandidatePosts#" index="candidate">
 
 			<cftry>
-				<cfset PostDbObj = entityLoad("Post", { postId = candidate['PostId'] }, "true")>
-				<cfset rewriteResult = rewriteTocAnchorsForPost(PostDbObj.getBody(), PostDbObj.getMoreBody())>
+				<cfscript>
+					PostDbObj = entityLoad("Post", { postId = candidate['PostId'] }, "true");
+					rewriteResult = rewriteTocAnchorsForPost(PostDbObj.getBody(), PostDbObj.getMoreBody());
+				</cfscript>
 
 				<tr>
 					<td>
@@ -222,13 +221,15 @@
 							</ul>
 
 							<cfif url.commit>
-								<cfset PostDbObj.setBody(rewriteResult.body)>
-								<cfset PostDbObj.setMoreBody(rewriteResult.moreBody)>
-								<cftransaction>
-									<cfset EntitySave(PostDbObj)>
-								</cftransaction>
-								<cfset totalPostsChanged++>
-								<cfset totalAnchorsRewritten += arrayLen(rewriteResult.changes)>
+								<cfscript>
+									PostDbObj.setBody(rewriteResult.body);
+									PostDbObj.setMoreBody(rewriteResult.moreBody);
+									transaction {
+										EntitySave(PostDbObj);
+									}
+									totalPostsChanged++;
+									totalAnchorsRewritten += arrayLen(rewriteResult.changes);
+								</cfscript>
 								<div style="color:##0a7d1f;">Saved.</div>
 							</cfif>
 						</cfif>

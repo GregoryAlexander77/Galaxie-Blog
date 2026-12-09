@@ -6,20 +6,21 @@
 	<!--- Set the common vars for tinymce. --->
 	<cfsilent>
 	<!---	We are using a new identifier every time in order to get the editors to work (see notes in other areas) and we are using cookies to store the last selector name and to eliminate stale editors and clean up the editor list --->
-	<cfset selectorId = "commentEditor">
-	<cfset editorHeight = "300">
-	<!--- This string is used by the tiny mce editor to handle image uploads --->
-	<cfset imageHandlerUrl = application.baseUrl & "/api/Media.cfc?method=uploadImage&mediaProcessType=comment&mediaType=image&postId=" & getComment[1]['PostId'] & "&commentId=" & URL.optArgs & "&selectorId=" & selectorId & "&csrfToken=" & csrfToken>
-	<cfset contentVar = getComment[1]["Comment"]>
-	<cfset imageMediaIdField = "imageMediaId">
-	<cfset imageClass = "entryImage">
-
-	<cfif session.isMobile>
-		<cfset toolbarString = "undo redo | bold italic | link | image media fancyBoxGallery">
-	<cfelse>
-		<cfset toolbarString = "insertfile undo redo | styleselect | bold italic | alignleft aligncenter alignright alignjustify | bullist numlist outdent indent | link | image editimage fancyBoxGallery | media | map mapRouting">
-	</cfif>
-	<cfset includeGallery = true>
+	<cfscript>
+		selectorId = "commentEditor";
+		editorHeight = "300";
+		// This string is used by the tiny mce editor to handle image uploads
+		imageHandlerUrl = application.baseUrl & "/api/Media.cfc?method=uploadImage&mediaProcessType=comment&mediaType=image&postId=" & getComment[1]['PostId'] & "&commentId=" & URL.optArgs & "&selectorId=" & selectorId & "&csrfToken=" & csrfToken;
+		contentVar = getComment[1]["Comment"];
+		imageMediaIdField = "imageMediaId";
+		imageClass = "entryImage";
+		if (session.isMobile) {
+			toolbarString = "undo redo | bold italic | link | image media fancyBoxGallery";
+		} else {
+			toolbarString = "insertfile undo redo | styleselect | bold italic | alignleft aligncenter alignright alignjustify | bullist numlist outdent indent | link | image editimage fancyBoxGallery | media | map mapRouting";
+		}
+		includeGallery = true;
+	</cfscript>
 	</cfsilent>
 	<!--- Include the tinymce js template --->
 	<cfinclude template="#application.baseUrl#/includes/templates/js/tinyMce.cfm">
@@ -101,11 +102,13 @@
 			<td colspan="2" class="#blockClass#">
 				<cfsilent>
 					<!--- This field may not be defined (it may be null in the database) --->
-					<cfif structKeyExists(getComment[1], "Approved" )>
-						<cfset approved = getComment[1]["Approved"]>
-					<cfelse>
-						<cfset approved = 0>
-					</cfif>
+					<cfscript>
+						if (structKeyExists(getComment[1], "Approved" )) {
+							approved = getComment[1]["Approved"];
+						} else {
+							approved = 0;
+						}
+					</cfscript>
 				</cfsilent>
 				<input class="k-checkbox" id="approved" name="approved" type="checkbox" <cfif approved>checked</cfif>>
 				<label for="approved">Approved</label>
@@ -117,11 +120,13 @@
 			<td colspan="2" class="#blockClass#">
 				<cfsilent>
 					<!--- This field may not be defined (it may be null in the database) --->
-					<cfif structKeyExists(getComment[1], "Remove")>
-						<cfset remove = getComment[1]["Remove"]>
-					<cfelse>
-						<cfset remove = 0>
-					</cfif>
+					<cfscript>
+						if (structKeyExists(getComment[1], "Remove")) {
+							remove = getComment[1]["Remove"];
+						} else {
+							remove = 0;
+						}
+					</cfscript>
 				</cfsilent>
 				<input class="k-checkbox" id="remove" name="remove" type="checkbox" <cfif remove>checked</cfif>>
 				<label for="remove">Remove</label>
@@ -133,11 +138,13 @@
 			<td colspan="2" class="#blockClass#">
 				<cfsilent>
 					<!--- This field may not be defined (it may be null in the database) --->
-					<cfif structKeyExists(getComment[1], "Spam" )>
-						<cfset spam = getComment[1]["Spam"]>
-					<cfelse>
-						<cfset spam = 0>
-					</cfif>
+					<cfscript>
+						if (structKeyExists(getComment[1], "Spam" )) {
+							spam = getComment[1]["Spam"];
+						} else {
+							spam = 0;
+						}
+					</cfscript>
 				</cfsilent>
 				<input class="k-checkbox" id="spam" name="spam" type="checkbox" <cfif spam>checked</cfif>>
 				<label for="spam">Spam</label>
@@ -149,11 +156,13 @@
 			<td colspan="2" class="#blockClass#">
 				<cfsilent>
 				<!--- This field may not be defined (it may be null in the database) --->
-				<cfif structKeyExists(getComment[1], "Subscribe" )>
-					<cfset subscribe = getComment[1]["Subscribe"]>
-				<cfelse>
-					<cfset subscribe = 0>
-				</cfif>
+				<cfscript>
+					if (structKeyExists(getComment[1], "Subscribe" )) {
+						subscribe = getComment[1]["Subscribe"];
+					} else {
+						subscribe = 0;
+					}
+				</cfscript>
 				</cfsilent>
 				<input class="k-checkbox" id="subscribe" name="subscribe" type="checkbox" <cfif subscribe>checked</cfif>>
 				<label for="subscribe">Subscribed</label>
@@ -165,11 +174,13 @@
 			<td colspan="2" class="#blockClass#">
 				<cfsilent>
 				<!--- This field may not be defined (it may be null in the database) --->
-				<cfif structKeyExists(getComment[1], "Moderated" )>
-					<cfset moderated = getComment[1]["Moderated"]>
-				<cfelse>
-					<cfset moderated = 0>
-				</cfif>
+				<cfscript>
+					if (structKeyExists(getComment[1], "Moderated" )) {
+						moderated = getComment[1]["Moderated"];
+					} else {
+						moderated = 0;
+					}
+				</cfscript>
 				</cfsilent>
 				<input class="k-checkbox" id="moderated" name="moderated" type="checkbox" <cfif moderated>checked</cfif>>
 				<label for="moderated">Moderated</label>
@@ -261,11 +272,13 @@
 			<td class="#blockClass#">
 				<cfsilent>
 					<!--- This field may not be defined (it may be null in the database) --->
-					<cfif structKeyExists(getComment[1], "Approved" )>
-						<cfset approved = getComment[1]["Approved"]>
-					<cfelse>
-						<cfset approved = 0>
-					</cfif>
+					<cfscript>
+						if (structKeyExists(getComment[1], "Approved" )) {
+							approved = getComment[1]["Approved"];
+						} else {
+							approved = 0;
+						}
+					</cfscript>
 				</cfsilent>
 				<input class="k-checkbox" id="approved" name="approved" type="checkbox" <cfif approved>checked</cfif>>
 				<span class="k-form-hint">Shown on the blog.</span>
@@ -277,11 +290,13 @@
 			<td class="#blockClass#">
 				<cfsilent>
 					<!--- This field may not be defined (it may be null in the database) --->
-					<cfif structKeyExists(getComment[1], "Remove")>
-						<cfset remove = getComment[1]["Remove"]>
-					<cfelse>
-						<cfset remove = 0>
-					</cfif>
+					<cfscript>
+						if (structKeyExists(getComment[1], "Remove")) {
+							remove = getComment[1]["Remove"];
+						} else {
+							remove = 0;
+						}
+					</cfscript>
 				</cfsilent>
 				<input class="k-checkbox" id="remove" name="remove" type="checkbox" <cfif remove>checked</cfif>>
 				<span class="k-form-hint">Deletes this comment when you submit.</span>
@@ -293,11 +308,13 @@
 			<td class="#blockClass#">
 				<cfsilent>
 					<!--- This field may not be defined (it may be null in the database) --->
-					<cfif structKeyExists(getComment[1], "Spam" )>
-						<cfset spam = getComment[1]["Spam"]>
-					<cfelse>
-						<cfset spam = 0>
-					</cfif>
+					<cfscript>
+						if (structKeyExists(getComment[1], "Spam" )) {
+							spam = getComment[1]["Spam"];
+						} else {
+							spam = 0;
+						}
+					</cfscript>
 				</cfsilent>
 				<input class="k-checkbox" id="spam" name="spam" type="checkbox" <cfif spam>checked</cfif>>
 				<span class="k-form-hint">Removes every comment by this commenter.</span>
@@ -309,11 +326,13 @@
 			<td class="#blockClass#">
 				<cfsilent>
 				<!--- This field may not be defined (it may be null in the database) --->
-				<cfif structKeyExists(getComment[1], "Subscribe" )>
-					<cfset subscribe = getComment[1]["Subscribe"]>
-				<cfelse>
-					<cfset subscribe = 0>
-				</cfif>
+				<cfscript>
+					if (structKeyExists(getComment[1], "Subscribe" )) {
+						subscribe = getComment[1]["Subscribe"];
+					} else {
+						subscribe = 0;
+					}
+				</cfscript>
 				</cfsilent>
 				<input class="k-checkbox" id="subscribe" name="subscribe" type="checkbox" <cfif subscribe>checked</cfif>>
 				<span class="k-form-hint">Emailed when new comments are posted.</span>
@@ -325,11 +344,13 @@
 			<td class="#blockClass#">
 				<cfsilent>
 				<!--- This field may not be defined (it may be null in the database) --->
-				<cfif structKeyExists(getComment[1], "Moderated" )>
-					<cfset moderated = getComment[1]["Moderated"]>
-				<cfelse>
-					<cfset moderated = 0>
-				</cfif>
+				<cfscript>
+					if (structKeyExists(getComment[1], "Moderated" )) {
+						moderated = getComment[1]["Moderated"];
+					} else {
+						moderated = 0;
+					}
+				</cfscript>
 				</cfsilent>
 				<input class="k-checkbox" id="moderated" name="moderated" type="checkbox" <cfif moderated>checked</cfif>>
 			</td>

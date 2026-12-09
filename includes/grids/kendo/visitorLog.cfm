@@ -4,43 +4,44 @@
 	by anonymousUserId (URL.optArgs), ipAddressId (URL.otherArgs), and/or postId (URL.otherArgs1),
 	same as createAdminInterfaceWindow(48, anonymousUserId, ipAddressId, postId). Pass 0 for any
 	argument you don't want to filter on. --->
-<cfset gridName = "visitorLogGrid">
-<!--- A virtual grid (2026-10-23, owner): rows are fetched a page at a time as you scroll, sorted and filtered on the server
-(ProxyController.cfc getVisitorLogForVirtualGrid, blog.cfc getVisitorLogPage). --->
-<cfset getUrl = application.baseUrl & '/api/Visitors.cfc?method=getVisitorLogForVirtualGrid'>
-<cfparam name="pageTitle" default="" type="string">
-
-<cfif structKeyExists(URL, "optArgs") and isNumeric(URL.optArgs) and URL.optArgs gt 0>
-	<cfset getUrl = getUrl & '&anonymousUserId=' & URL.optArgs>
-	<cfset pageTitle = "Visitor Statistics by User " & URL.optArgs>
-</cfif>
-<cfif structKeyExists(URL, "otherArgs") and isNumeric(URL.otherArgs) and URL.otherArgs gt 0>
-	<cfset getUrl = getUrl & '&ipAddressId=' & URL.otherArgs>
-	<cfset pageTitle = "Visitor Statistics By IP">
-</cfif>
-<cfif structKeyExists(URL, "otherArgs1") and isNumeric(URL.otherArgs1) and URL.otherArgs1 gt 0>
-	<cfset getUrl = getUrl & '&postId=' & URL.otherArgs1>
-	<cfset pageTitle = "Visitor Statistics By Page">
-</cfif>
-<!--- From the admin home's Visitors card (2026-10-20): createAdminInterfaceWindow(48, 'people') shows people only (no bots) from the
-last 7 days, as the card counts them. --->
-<cfif structKeyExists(URL, "optArgs") and URL.optArgs eq "people">
-	<cfset getUrl = getUrl & '&peopleOnly=1&sinceDays=7'>
-	<cfset pageTitle = "Visitors this week (bots left out)">
-</cfif>
-<!--- From the admin home's Reading now card (11-07, owner): createAdminInterfaceWindow(48, 'now') shows the people in the last 15
-minutes, bots left out, as the card counts them. --->
-<cfif structKeyExists(URL, "optArgs") and URL.optArgs eq "now">
-	<cfset getUrl = getUrl & '&peopleOnly=1&sinceMinutes=15'>
-	<cfset pageTitle = "Reading now: people in the last 15 minutes (bots left out)">
-</cfif>
-<!--- From the Traffic Sources window (2026-10-25): createAdminInterfaceWindow(48, 'from:google.com:30') shows the visits people
-made from one site in the last 30 days (0 is everything in the log), bots left out, as Traffic Sources counts them. --->
-<cfif structKeyExists(URL, "optArgs") and reFind("^from:[a-z0-9][a-z0-9.-]*:(7|30|90|0)$", URL.optArgs)>
-	<cfset getUrl = getUrl & '&peopleOnly=1&referrerHost=' & listGetAt(URL.optArgs, 2, ":") & (listLast(URL.optArgs, ":") gt 0 ? '&sinceDays=' & listLast(URL.optArgs, ":") : '')>
-	<cfset pageTitle = "Visits from " & listGetAt(URL.optArgs, 2, ":") & (listLast(URL.optArgs, ":") gt 0 ? ", the last " & listLast(URL.optArgs, ":") & " days" : "") & " (bots left out)">
-</cfif>
-<cfset getUrl = getUrl & '&csrfToken=' & csrfToken>
+<cfscript>
+	gridName = "visitorLogGrid";
+	// A virtual grid (2026-10-23, owner): rows are fetched a page at a time as you scroll, sorted and filtered on the server
+	// (ProxyController.cfc getVisitorLogForVirtualGrid, blog.cfc getVisitorLogPage).
+	getUrl = application.baseUrl & '/api/Visitors.cfc?method=getVisitorLogForVirtualGrid';
+	param name="pageTitle" default="" type="string";
+	if (structKeyExists(URL, "optArgs") and isNumeric(URL.optArgs) and URL.optArgs gt 0) {
+		getUrl = getUrl & '&anonymousUserId=' & URL.optArgs;
+		pageTitle = "Visitor Statistics by User " & URL.optArgs;
+	}
+	if (structKeyExists(URL, "otherArgs") and isNumeric(URL.otherArgs) and URL.otherArgs gt 0) {
+		getUrl = getUrl & '&ipAddressId=' & URL.otherArgs;
+		pageTitle = "Visitor Statistics By IP";
+	}
+	if (structKeyExists(URL, "otherArgs1") and isNumeric(URL.otherArgs1) and URL.otherArgs1 gt 0) {
+		getUrl = getUrl & '&postId=' & URL.otherArgs1;
+		pageTitle = "Visitor Statistics By Page";
+	}
+	// From the admin home's Visitors card (2026-10-20): createAdminInterfaceWindow(48, 'people') shows people only (no bots) from the
+	// last 7 days, as the card counts them.
+	if (structKeyExists(URL, "optArgs") and URL.optArgs eq "people") {
+		getUrl = getUrl & '&peopleOnly=1&sinceDays=7';
+		pageTitle = "Visitors this week (bots left out)";
+	}
+	// From the admin home's Reading now card (11-07, owner): createAdminInterfaceWindow(48, 'now') shows the people in the last 15
+	// minutes, bots left out, as the card counts them.
+	if (structKeyExists(URL, "optArgs") and URL.optArgs eq "now") {
+		getUrl = getUrl & '&peopleOnly=1&sinceMinutes=15';
+		pageTitle = "Reading now: people in the last 15 minutes (bots left out)";
+	}
+	// From the Traffic Sources window (2026-10-25): createAdminInterfaceWindow(48, 'from:google.com:30') shows the visits people
+	// made from one site in the last 30 days (0 is everything in the log), bots left out, as Traffic Sources counts them.
+	if (structKeyExists(URL, "optArgs") and reFind("^from:[a-z0-9][a-z0-9.-]*:(7|30|90|0)$", URL.optArgs)) {
+		getUrl = getUrl & '&peopleOnly=1&referrerHost=' & listGetAt(URL.optArgs, 2, ":") & (listLast(URL.optArgs, ":") gt 0 ? '&sinceDays=' & listLast(URL.optArgs, ":") : '');
+		pageTitle = "Visits from " & listGetAt(URL.optArgs, 2, ":") & (listLast(URL.optArgs, ":") gt 0 ? ", the last " & listLast(URL.optArgs, ":") & " days" : "") & " (bots left out)";
+	}
+	getUrl = getUrl & '&csrfToken=' & csrfToken;
+</cfscript>
 </cfsilent>
 <html>
 <head><cfoutput>

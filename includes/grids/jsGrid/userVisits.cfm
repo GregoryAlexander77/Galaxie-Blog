@@ -1,29 +1,30 @@
 <!doctype html>
 <cfsilent>
-<cfset gridName = "userVisitsGrid">
-<cfset showEditButton = false>
-<!--- Note: this grid is identical to the visitors grid and captures the visits of an individual user. It needs to be a separate template as having a common template opens up and erases the original template and I need to have this open as a second window. The optArgs (2nd argument in the list) is the IP address, and the otherArgs is the optional anonymousUserId (createCustomInterfaceWindow(Id, optArgs, otherArgs, otherArgs1) You can send in a 0 for one of the arguments if you don't want to filter by one of the criteria. We will construct the URL sent to the server dyncamically --->
-<!--- 2026-10-24 (owner): one page at a time from the server (getVisitorLogForJsGrid), as in visitorLog.cfm. --->
-<cfset getUrl = application.baseUrl & '/api/Visitors.cfc?method=getVisitorLogForJsGrid'>
-<cfparam name="pageTitle" default="" type="string">
-
-<!--- Construct the URL --->
-<cfif structKeyExists(URL, "optArgs") and isNumeric(URL.optArgs) and URL.optArgs gt 0>
-	<cfset getUrl = getUrl & '&fixedAnonymousUserId=' & URL.optArgs>
-	<cfset pageTitle = "Visitor Statistics by User" & URL.optArgs>
-</cfif>
-<!--- Append the IpAddressId --->
-<cfif structKeyExists(URL, "otherArgs") and isNumeric(URL.otherArgs) and URL.otherArgs gt 0>
-	<cfset getUrl = getUrl & '&fixedIpAddressId=' & URL.otherArgs>
-	<cfset pageTitle = "Visitor Statistics By IP">
-</cfif>
-<!--- Append the postId --->
-<cfif structKeyExists(URL, "otherArgs1") and isNumeric(URL.otherArgs1) and URL.otherArgs1 gt 0>
-	<cfset getUrl = getUrl & '&fixedPostId=' & URL.otherArgs1>
-	<cfset pageTitle = "Visitor Statistics By Page">
-</cfif>
-<!--- Finally, attach the csrfToken --->
-<cfset getUrl = getUrl & '&csrfToken=' & csrfToken>
+<cfscript>
+	gridName = "userVisitsGrid";
+	showEditButton = false;
+	// Note: this grid is identical to the visitors grid and captures the visits of an individual user. It needs to be a separate template as having a common template opens up and erases the original template and I need to have this open as a second window. The optArgs (2nd argument in the list) is the IP address, and the otherArgs is the optional anonymousUserId (createCustomInterfaceWindow(Id, optArgs, otherArgs, otherArgs1) You can send in a 0 for one of the arguments if you don't want to filter by one of the criteria. We will construct the URL sent to the server dyncamically
+	// 2026-10-24 (owner): one page at a time from the server (getVisitorLogForJsGrid), as in visitorLog.cfm.
+	getUrl = application.baseUrl & '/api/Visitors.cfc?method=getVisitorLogForJsGrid';
+	param name="pageTitle" default="" type="string";
+	// Construct the URL
+	if (structKeyExists(URL, "optArgs") and isNumeric(URL.optArgs) and URL.optArgs gt 0) {
+		getUrl = getUrl & '&fixedAnonymousUserId=' & URL.optArgs;
+		pageTitle = "Visitor Statistics by User" & URL.optArgs;
+	}
+	// Append the IpAddressId
+	if (structKeyExists(URL, "otherArgs") and isNumeric(URL.otherArgs) and URL.otherArgs gt 0) {
+		getUrl = getUrl & '&fixedIpAddressId=' & URL.otherArgs;
+		pageTitle = "Visitor Statistics By IP";
+	}
+	// Append the postId
+	if (structKeyExists(URL, "otherArgs1") and isNumeric(URL.otherArgs1) and URL.otherArgs1 gt 0) {
+		getUrl = getUrl & '&fixedPostId=' & URL.otherArgs1;
+		pageTitle = "Visitor Statistics By Page";
+	}
+	// Finally, attach the csrfToken
+	getUrl = getUrl & '&csrfToken=' & csrfToken;
+</cfscript>
 <!---<cfdump var="#URL#" label="url">
 <cfoutput>
 	URL.optArgs: #URL.optArgs#<br/>

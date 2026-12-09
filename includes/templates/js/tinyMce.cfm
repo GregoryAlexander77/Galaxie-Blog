@@ -73,70 +73,67 @@
  	--->
 		
 	<!--- Instantiate the Render.cfc. This will be used to inject comments around any scripts to tinyMce. This is critical as using scripts with the setContent tinyMce method will break the editor. We will remove these comments using server side logic in order to allow scripts to be used --->
-	<cfobject component="#application.rendererComponentPath#" name="RendererObj">
-		
-	<!--- Get all of the fonts that are used for this theme and include all of the web safe fonts --->
-	<cfinvoke component="#application.blog.themes#" method="getThemeFonts" returnvariable="getThemeAndWebSafeFonts">
-		<cfinvokeargument name="themeId" value="#themeId#">
-		<cfinvokeargument name="selfHosted" value="1">
-		<cfinvokeargument name="includeWebSafeFonts" value="1">
-	</cfinvoke>
-			
-	<!--- Just get the self hosted fonts. --->
-	<cfinvoke component="#application.blog.themes#" method="getThemeFonts" returnvariable="getSelfHostedFonts">
-		<cfinvokeargument name="themeId" value="#themeId#">
-		<cfinvokeargument name="selfHosted" value="1">
-		<cfinvokeargument name="includeWebSafeFonts" value="0">
-	</cfinvoke>
-		
-	<!--- Preset vars that are not always used --->
-	<cfparam name="includeGallery" default="false">
-	<cfparam name="includeCarousel" default="false">
-	<cfparam name="includeCustomWindow" default="false">
-	<cfparam name="includeWebForm" default="false">
-<cfparam name="includeBooking" default="false">
-<cfparam name="includeProduct" default="false">
-	<cfparam name="includeVideoUpload" default="false">
-	<cfparam name="includeGradient" default="false">
+	<cfscript>
+		RendererObj = createObject("component", application.rendererComponentPath);
+		// Get all of the fonts that are used for this theme and include all of the web safe fonts
+		cfinvoke(component=application.blog.themes, method="getThemeFonts", returnvariable="getThemeAndWebSafeFonts") {
+			cfinvokeargument(name="themeId", value=themeId);
+			cfinvokeargument(name="selfHosted", value="1");
+			cfinvokeargument(name="includeWebSafeFonts", value="1");
+		}
+		// Just get the self hosted fonts.
+		cfinvoke(component=application.blog.themes, method="getThemeFonts", returnvariable="getSelfHostedFonts") {
+			cfinvokeargument(name="themeId", value=themeId);
+			cfinvokeargument(name="selfHosted", value="1");
+			cfinvokeargument(name="includeWebSafeFonts", value="0");
+		}
+		// Preset vars that are not always used
+		param name="includeGallery" default="false";
+		param name="includeCarousel" default="false";
+		param name="includeCustomWindow" default="false";
+		param name="includeWebForm" default="false";
+		param name="includeBooking" default="false";
+		param name="includeProduct" default="false";
+		param name="includeVideoUpload" default="false";
+		param name="includeGradient" default="false";
+	</cfscript>
 	<!--- The moving gradient's CSS for the Hero window's editor (content_style below). Made here: creating the component writes line breaks into the page, which split the content_style string (11-06). --->
 	<cfsilent><cfset tinyMceGradientMotionCss = includeGradient ? reReplace(createObject("component", application.rendererComponentPath).getGradientMotionCss(), "</?style>", "", "all") : ""></cfsilent>
-	<cfparam name="includeHeroAnimation" default="false">
-	<cfparam name="includeHeroCoverImage" default="false">
-	<!--- Edit picture (11-05, owner): the hero picture or the cover in the Upload Image window's editor (crop, rotate, flip), saved
-	as a new upload. editPictureTarget is hero or cover. blogJsContent.cfm galaxieEditPicture. --->
-	<cfparam name="includeEditPicture" default="false">
-	<cfparam name="editPictureTarget" default="hero">
-	<!--- The Hero editor (2026-10-20, owner): Scene (Insert menu and ribbon) and Hero text (Format menu and ribbon), which were
-	separate buttons in the post editor. --->
-	<cfparam name="includeScene" default="false">
-	<cfparam name="includeMovingHero" default="false">
-	<cfparam name="includeHeroText" default="false">
-	<!--- The Hero window's Hero style and Remove hero buttons (11-04, moved out of the bottom of the window). --->
-	<cfparam name="includeHeroStyle" default="false">
-	<cfparam name="includeRemoveHero" default="false">
-	<cfparam name="includeFileUpload" default="false">
-	<cfparam name="disableWebVttAndVideoCoverButtons" default="true">
-	<cfparam name="includeMaps" default="true">
-	<cfparam name="includeCommonCss" default="false">
-	
-	<!--- The Galaxie code editor (2026-11-07): the Source code button opens the post's HTML in CodeMirror. It replaces the old
-	third-party codemirror plugin (removed in 4.31 for its security issues); see assets/js/galaxieCodeEditor.js for why this one is safe. --->
-	<cfset galaxieCodeEditorPath = application.baseUrl & "/assets/js/galaxieCodeEditor.js">
-	
-	<!--- Note: don't use the autosave plugin- its buggy! I removed the codemirror plugin in May of 26. I used to use 'codemirror' as a plugin that replaced 'code', however, it has security issues. --->
-	<cfparam name="pluginList" default="'advlist autolink lists hr link image charmap print preview anchor',
+	<cfscript>
+		param name="includeHeroAnimation" default="false";
+		param name="includeHeroCoverImage" default="false";
+		// Edit picture (11-05, owner): the hero picture or the cover in the Upload Image window's editor (crop, rotate, flip), saved
+		// as a new upload. editPictureTarget is hero or cover. blogJsContent.cfm galaxieEditPicture.
+		param name="includeEditPicture" default="false";
+		param name="editPictureTarget" default="hero";
+		// The Hero editor (2026-10-20, owner): Scene (Insert menu and ribbon) and Hero text (Format menu and ribbon), which were
+		// separate buttons in the post editor.
+		param name="includeScene" default="false";
+		param name="includeMovingHero" default="false";
+		param name="includeHeroText" default="false";
+		// The Hero window's Hero style and Remove hero buttons (11-04, moved out of the bottom of the window).
+		param name="includeHeroStyle" default="false";
+		param name="includeRemoveHero" default="false";
+		param name="includeFileUpload" default="false";
+		param name="disableWebVttAndVideoCoverButtons" default="true";
+		param name="includeMaps" default="true";
+		param name="includeCommonCss" default="false";
+		// The Galaxie code editor (2026-11-07): the Source code button opens the post's HTML in CodeMirror. It replaces the old
+		// third-party codemirror plugin (removed in 4.31 for its security issues); see assets/js/galaxieCodeEditor.js for why this one is safe.
+		galaxieCodeEditorPath = application.baseUrl & "/assets/js/galaxieCodeEditor.js";
+		// Note: don't use the autosave plugin- its buggy! I removed the codemirror plugin in May of 26. I used to use 'codemirror' as a plugin that replaced 'code', however, it has security issues.
+		param name="pluginList" default="'advlist autolink lists hr link image charmap print preview anchor',
 		'searchreplace visualblocks code codesample fullscreen',
-		'insertdatetime media table paste imagetools wordcount iconfonts textpattern toc emoticons nonbreaking'">
-
-	<cfif  application.serverSupportsWoff2>
-		<cfset fontExtension = "woff2">
-	<cfelse>
-		<cfset fontExtension = "woff">
-	</cfif>
-		
-	<!--- Code to keep track of the unique selector names. We are going to use cookies to keep track of the current selector names and remove the editors that are no longer being used. The selectorId is what we are going to use to get to the unqique selectorName (ie cookie.postEditor will provide the unique selector name). --->
-	<!--- Create our unique selector name. This should be something like 'post' & 12 & 30> --->
-	<cfset selectorName = selectorId & minute(now()) & second(now())>
+		'insertdatetime media table paste imagetools wordcount iconfonts textpattern toc emoticons nonbreaking'";
+		if (application.serverSupportsWoff2) {
+			fontExtension = "woff2";
+		} else {
+			fontExtension = "woff";
+		}
+		// Code to keep track of the unique selector names. We are going to use cookies to keep track of the current selector names and remove the editors that are no longer being used. The selectorId is what we are going to use to get to the unqique selectorName (ie cookie.postEditor will provide the unique selector name).
+		// Create our unique selector name. This should be something like 'post' & 12 & 30>
+		selectorName = selectorId & minute(now()) & second(now());
+	</cfscript>
 		
 	</cfsilent>
 	<!--- If the cookie name exists, the cookie name is equal to the Remove any unused editors from our editor array in memory --->
@@ -245,20 +242,25 @@
 			<!--- Skin --->
 			skin: "<cfoutput>#kendoTheme#</cfoutput>",//This points to the folder in the ui directory
 		<!--- Tabs (2026-11-19), shown as tabs while editing too (2026-12-03). With the file's date, so an old cached copy isn't used. --->
-		<cftry>
-			<cfset galaxieTabsCssDate = dateTimeFormat(getFileInfo(expandPath(application.baseUrl & "/assets/css/galaxieTabs.css")).lastModified, "yyyymmddHHnnss")>
-			<cfcatch type="any"><cfset galaxieTabsCssDate = ""></cfcatch>
-		</cftry>
+		<cfscript>
+			try {
+				galaxieTabsCssDate = dateTimeFormat(getFileInfo(expandPath(application.baseUrl & "/assets/css/galaxieTabs.css")).lastModified, "yyyymmddHHnnss");
+			} catch (any cfcatch) {
+				galaxieTabsCssDate = "";
+			}
+		</cfscript>
 		<cfif includeCommonCss>
 			<!--- The Kendo folder for the editor's stylesheets, worked out the same way as head.cfm does for the page
 			(2026-10-10): the Kendo folder from Blog Options when one is set, otherwise the built-in Kendo Core folder, and
 			the blog's base path added only if the folder doesn't already start with it (or is a full http address). This
 			used to add the base path every time, so with the blog in /blog and the Kendo folder set to
 			/blog/assets/libs/kendo/ the editor asked for /blog/blog/assets/libs/kendo/... and got 404s. --->
-			<cfset editorKendoLocation = len(trim(application.kendoFolderPath)) ? trim(application.kendoFolderPath) : application.baseUrl & "/assets/libs/kendoCore/">
-			<cfif left(editorKendoLocation, 4) neq "http" and len(application.baseUrl) and findNoCase(application.baseUrl, editorKendoLocation) neq 1>
-				<cfset editorKendoLocation = application.baseUrl & editorKendoLocation>
-			</cfif>
+			<cfscript>
+				editorKendoLocation = len(trim(application.kendoFolderPath)) ? trim(application.kendoFolderPath) : application.baseUrl & "/assets/libs/kendoCore/";
+				if (left(editorKendoLocation, 4) neq "http" and len(application.baseUrl) and findNoCase(application.baseUrl, editorKendoLocation) neq 1) {
+					editorKendoLocation = application.baseUrl & editorKendoLocation;
+				}
+			</cfscript>
 			<!--- Point to a common content.css. This does not impact the dynamic nature of the skin. --->
 			content_css: ["<cfoutput>#application.baseUrl#</cfoutput>/includes/templates/blogContentCss.cfm?standalone=true",
 			"<cfoutput>#editorKendoLocation##trim(getTheme[1]['KendoCommonCssFileLocation'])#</cfoutput>",
@@ -711,7 +713,17 @@
 					{ key: 'jobTitle', text: 'Job title', fallback: '' },
 					{ key: 'office', text: 'Office', fallback: '' }
 				];
-				<cfset editorMemberGroups = []><cfif structKeyExists(application, "memberGroups")><cftry><cfloop array="#application.memberGroups.getGroups()#" index="editorGroup"><cfset arrayAppend(editorMemberGroups, { "id": editorGroup.groupId, "name": editorGroup.name })></cfloop><cfcatch type="any"></cfcatch></cftry></cfif>
+				<cfscript>
+					editorMemberGroups = [];
+					if (structKeyExists(application, "memberGroups")) {
+						try {
+							for (editorGroup in application.memberGroups.getGroups()) {
+								arrayAppend(editorMemberGroups, { "id": editorGroup.groupId, "name": editorGroup.name });
+							}
+						} catch (any cfcatch) {
+						}
+					}
+				</cfscript>
 				var galaxieMemberGroupsForEditor = <cfoutput>#serializeJSON(editorMemberGroups)#</cfoutput>;
 				editor.on('init', function () {
 					editor.dom.addStyle(

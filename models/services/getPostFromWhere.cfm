@@ -60,11 +60,13 @@
 				AND User.UserName =  <cfqueryparam value="#arguments.params.byPosted#" cfsqltype="cf_sql_varchar" maxlength="50" list=true>
 			</cfif>
 			<cfif structKeyExists(arguments.params,"searchTerms")>
-				<cfif not structKeyExists(arguments.params, "don'tlogsearch")>
-					<cfset logSearch(arguments.params.searchTerms)>
-				</cfif>
-				<!--- A members-only post (2026-11-19) is found by the words of its text only by someone who can read it; anyone else finds it by its title. --->
-				<cfset local.searchAccess = structKeyExists(application, "members") ? application.members.searchAccess() : { all: false, members: false, groupIds: "" }>
+				<cfscript>
+					if (not structKeyExists(arguments.params, "don'tlogsearch")) {
+						logSearch(arguments.params.searchTerms);
+					}
+					// A members-only post (2026-11-19) is found by the words of its text only by someone who can read it; anyone else finds it by its title.
+					local.searchAccess = structKeyExists(application, "members") ? application.members.searchAccess() : { all: false, members: false, groupIds: "" };
+				</cfscript>
 				AND (
 						Post.Title LIKE <cfqueryparam value="%#arguments.params.searchTerms#%" cfsqltype="cf_sql_varchar">
 						OR (

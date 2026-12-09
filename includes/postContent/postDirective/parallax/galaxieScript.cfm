@@ -1,100 +1,95 @@
-<cfset scriptTypeString = "deferjs"><!---deferjs text/javascript--->
-<cfset parallaxName = "galaxie">
-<cfset webpImageSupported = true>
-	
-<!--- Notes: this template can be reused. However, we need to keep track if the template was loaded prior to the current scene in order not to duplicate the logic. We will be setting a gsapTemplateLoaded var which will be set to true at the end of the page. --->
-<cfparam name="gsapTemplateLoaded" type="boolean" default="false">
-
-<!--- Do webp? --->
-<cfif webpImageSupported>
-	<!--- Overwrite the headerBodyDividerImage var and change the extension to .webp--->
-	<cfset imageExtension = "webp">
-<cfelse>
-	<cfset imageExtension = "png">
-</cfif>
-<!--- We are using smaller image sizes for mobile. --->
-<cfif session.isMobile>
-	<cfset imageWidth = "640">
-<cfelse>
-	<cfset imageWidth = "980">
-</cfif>
-	
-<!--- Set the text and parallax images --->
-<cfset cb01Header = "Galaxie Blog is a Next Generation Blog Platform">
-<cfset cb01Text1 = "Galaxie Blog is the most beautiful and functional open sourced ColdFusion blog in the world.">
-<cfset cb01Text2 = "">
-<cfset cb02Header = "Galaxie Blog is fast....">
-<cfset cb02Text1 = "Galaxie Blog consistently performs above 80% in Google lighthouse scores...">
-<cfset cb02Text2 = "For comparison, the industry average performance score of the top ecommerce sites is is around 22%">
-<cfset slide02Header = "Galaxie Blog is Accessible...">
-<cfset slide02Text1 = "Galaxie Blog has a perfect 100% 'Accessibility' Google Score">
-<cfset slide02Text2 = "The industry average sites is around 60%.">
-<cfset cb03Header = "Galaxie Blog has a perfect 100% 'Best Practices' Google Score">
-<cfset cb03Text1 = "Galaxie Blog uses all of the 'Best Practices' suggested by Google.">
-<cfset cb03Text2 = "The industry average score is about 61%">
-<cfset slide03Header = "Galaxie Blog has a perfect 'Search Engine Opimization (SEO)' score.">
-<cfset slide03Text1 = "Having a perfect SEO ensures that search engines will be able to collect and promote your content.">
-<cfset slide03Text2 = "">
-<cfset cb04Header = "Galaxie Blog allows you to enforce SSL....">
-<cfset cb04Text1 = "Blog owners can specify whether to enforce SSL. If SSL is enforced, all port 80 traffic will be a automatically redirected to an encryted port.">
-<cfset cb04Text2 = "">
-<cfset slide04Header = "Galaxie Blog delivers next generation media content...">
-<cfset slide04Text1 = "Galaxy Blog now delivers webp images if both the client and the server support the new webp format.">
-<cfset slide04Text2 = "If webp is not supported, Galaxy Blog will fallback and deliver images using tradional web formats.">
-<cfset cb05Header = "Improved Entry Image Support">
-<cfset cb05Text1 = "Administrators can easilly add images to their entries by clicking on a button and selecting an image. Galaxie Blog will take care of the rest.">
-<cfset cb05Text2 = "To improve performance, Galaxie Blog will only render the image once it comes into the user's viewport.</p>">
-<cfset slide05Header = "Improved Social Media Sharing">
-<cfset slide05Text1 = "Galaxie Blog now prominently displays social media icons to share your social media at the bottom of each individual blog entry.">
-<cfset slide05Text2 = "">
-<cfset cb06Header = "You can use dynamic includes within an entry using xml.">
-<cfset cb06Text1 = "This very GSAP scene that you're looking at now is acheived using a dynamic cfinclude.">
-<cfset cb06Text2 = "">
-<cfset slide06Header = "Goals for the next version...">
-<cfset slide06Text1 = "Overhaul the original database and add 'Disqus' integration.">
-<cfset slide06Text2 = "Galaxie Blog is still using the original BlogCfc database and it must be updated. If feasable, I will add Disqus comment integration.">
-	
-<!--- Content block gradients. --->
-<cfset contentBlock1Gradient = "nightSkyGradient">
-<cfset contentBlock2Gradient = "blueGradient">
-<cfset contentBlock3Gradient = "nightSkyGradient">
-<cfset contentBlock4Gradient = "blueGradient">
-<cfset contentBlock5Gradient = "nightSkyGradient">
-<cfset contentBlock6Gradient = "blueGradient">
-	
-<!--- Parallax images --->
-<cfset parallaxImage1 = "/blog/images/parallax/galaxie/layer6.png">
-<cfset parallaxImage2 = "/blog/images/parallax/galaxie/layer5.png">
-<cfset parallaxImage3 = "/blog/images/parallax/galaxie/layer4.png">
-<cfset parallaxImage4 = "/blog/images/parallax/galaxie/layer3.png">
-<cfset parallaxImage5 = "/blog/images/parallax/galaxie/layer2a.png">
-<cfset parallaxImage6 = "/blog/images/parallax/galaxie/layer1a.png">
-<!--- Set the parallax divider at the end of the scene. --->
-<cfset parallaxDividerColor = "180109">
-	
-<!--- Background images --->
-<cfset slide02BgImage = "/blog/images/parallax/galaxie/background/spiralBlueGalaxy" & imageWidth & "." & imageExtension>
-<cfset slide03BgImage = "/blog/images/parallax/galaxie/background/blueFusion" & imageWidth & "." & imageExtension>
-<cfset slide04BgImage = "/blog/images/parallax/galaxie/background/blueGears" & imageWidth & "." & imageExtension>
-<cfset slide05BgImage = "/blog/images/parallax/galaxie/background/blueSpiral" & imageWidth & "." & imageExtension>
-<cfset slide06BgImage = "/blog/images/parallax/galaxie/background/abstractWaves" & imageWidth & "." & imageExtension>
-	
-<!--- Notes: this template can be reused. However, we need to keep track if the template was loaded prior to the current scene in order not to duplicate the logic. We will be setting a gsapTemplateLoaded var which will be set to true at the end of the page. --->
-<cfparam name="gsapTemplateLoaded" type="boolean" default="false">
-
-<!--- Do webp? --->
-<cfif webpImageSupported>
-	<!---Overwrite the headerBodyDividerImage var and change the extension to .webp--->
-	<cfset imageExtension = "webp">
-<cfelse>
-	<cfset imageExtension = "png">
-</cfif>
-<!--- We are using smaller image sizes for mobile. --->
-<cfif session.isMobile>
-	<cfset imageWidth = "640">
-<cfelse>
-	<cfset imageWidth = "980">
-</cfif>
+<cfscript>
+	scriptTypeString = "deferjs";
+	// deferjs text/javascript
+	parallaxName = "galaxie";
+	webpImageSupported = true;
+	// Notes: this template can be reused. However, we need to keep track if the template was loaded prior to the current scene in order not to duplicate the logic. We will be setting a gsapTemplateLoaded var which will be set to true at the end of the page.
+	param name="gsapTemplateLoaded" type="boolean" default="false";
+	// Do webp?
+	if (webpImageSupported) {
+		// Overwrite the headerBodyDividerImage var and change the extension to .webp
+		imageExtension = "webp";
+	} else {
+		imageExtension = "png";
+	}
+	// We are using smaller image sizes for mobile.
+	if (session.isMobile) {
+		imageWidth = "640";
+	} else {
+		imageWidth = "980";
+	}
+	// Set the text and parallax images
+	cb01Header = "Galaxie Blog is a Next Generation Blog Platform";
+	cb01Text1 = "Galaxie Blog is the most beautiful and functional open sourced ColdFusion blog in the world.";
+	cb01Text2 = "";
+	cb02Header = "Galaxie Blog is fast....";
+	cb02Text1 = "Galaxie Blog consistently performs above 80% in Google lighthouse scores...";
+	cb02Text2 = "For comparison, the industry average performance score of the top ecommerce sites is is around 22%";
+	slide02Header = "Galaxie Blog is Accessible...";
+	slide02Text1 = "Galaxie Blog has a perfect 100% 'Accessibility' Google Score";
+	slide02Text2 = "The industry average sites is around 60%.";
+	cb03Header = "Galaxie Blog has a perfect 100% 'Best Practices' Google Score";
+	cb03Text1 = "Galaxie Blog uses all of the 'Best Practices' suggested by Google.";
+	cb03Text2 = "The industry average score is about 61%";
+	slide03Header = "Galaxie Blog has a perfect 'Search Engine Opimization (SEO)' score.";
+	slide03Text1 = "Having a perfect SEO ensures that search engines will be able to collect and promote your content.";
+	slide03Text2 = "";
+	cb04Header = "Galaxie Blog allows you to enforce SSL....";
+	cb04Text1 = "Blog owners can specify whether to enforce SSL. If SSL is enforced, all port 80 traffic will be a automatically redirected to an encryted port.";
+	cb04Text2 = "";
+	slide04Header = "Galaxie Blog delivers next generation media content...";
+	slide04Text1 = "Galaxy Blog now delivers webp images if both the client and the server support the new webp format.";
+	slide04Text2 = "If webp is not supported, Galaxy Blog will fallback and deliver images using tradional web formats.";
+	cb05Header = "Improved Entry Image Support";
+	cb05Text1 = "Administrators can easilly add images to their entries by clicking on a button and selecting an image. Galaxie Blog will take care of the rest.";
+	cb05Text2 = "To improve performance, Galaxie Blog will only render the image once it comes into the user's viewport.</p>";
+	slide05Header = "Improved Social Media Sharing";
+	slide05Text1 = "Galaxie Blog now prominently displays social media icons to share your social media at the bottom of each individual blog entry.";
+	slide05Text2 = "";
+	cb06Header = "You can use dynamic includes within an entry using xml.";
+	cb06Text1 = "This very GSAP scene that you're looking at now is acheived using a dynamic cfinclude.";
+	cb06Text2 = "";
+	slide06Header = "Goals for the next version...";
+	slide06Text1 = "Overhaul the original database and add 'Disqus' integration.";
+	slide06Text2 = "Galaxie Blog is still using the original BlogCfc database and it must be updated. If feasable, I will add Disqus comment integration.";
+	// Content block gradients.
+	contentBlock1Gradient = "nightSkyGradient";
+	contentBlock2Gradient = "blueGradient";
+	contentBlock3Gradient = "nightSkyGradient";
+	contentBlock4Gradient = "blueGradient";
+	contentBlock5Gradient = "nightSkyGradient";
+	contentBlock6Gradient = "blueGradient";
+	// Parallax images
+	parallaxImage1 = "/blog/images/parallax/galaxie/layer6.png";
+	parallaxImage2 = "/blog/images/parallax/galaxie/layer5.png";
+	parallaxImage3 = "/blog/images/parallax/galaxie/layer4.png";
+	parallaxImage4 = "/blog/images/parallax/galaxie/layer3.png";
+	parallaxImage5 = "/blog/images/parallax/galaxie/layer2a.png";
+	parallaxImage6 = "/blog/images/parallax/galaxie/layer1a.png";
+	// Set the parallax divider at the end of the scene.
+	parallaxDividerColor = "180109";
+	// Background images
+	slide02BgImage = "/blog/images/parallax/galaxie/background/spiralBlueGalaxy" & imageWidth & "." & imageExtension;
+	slide03BgImage = "/blog/images/parallax/galaxie/background/blueFusion" & imageWidth & "." & imageExtension;
+	slide04BgImage = "/blog/images/parallax/galaxie/background/blueGears" & imageWidth & "." & imageExtension;
+	slide05BgImage = "/blog/images/parallax/galaxie/background/blueSpiral" & imageWidth & "." & imageExtension;
+	slide06BgImage = "/blog/images/parallax/galaxie/background/abstractWaves" & imageWidth & "." & imageExtension;
+	// Notes: this template can be reused. However, we need to keep track if the template was loaded prior to the current scene in order not to duplicate the logic. We will be setting a gsapTemplateLoaded var which will be set to true at the end of the page.
+	param name="gsapTemplateLoaded" type="boolean" default="false";
+	// Do webp?
+	if (webpImageSupported) {
+		// Overwrite the headerBodyDividerImage var and change the extension to .webp
+		imageExtension = "webp";
+	} else {
+		imageExtension = "png";
+	}
+	// We are using smaller image sizes for mobile.
+	if (session.isMobile) {
+		imageWidth = "640";
+	} else {
+		imageWidth = "980";
+	}
+</cfscript>
 	
 <!--- Note: this template should have all of the variables on the index.cfm present. --->
 <br/>

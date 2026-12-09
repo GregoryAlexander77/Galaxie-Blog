@@ -1,20 +1,22 @@
 <!--- Location editor (window 89, 2026-10-14), opened from the Locations window (88) with createAdminInterfaceWindow(89, locationOptionId);
 0 makes a new location. Saved by ProxyController.cfc's saveLocation -> application.locations.saveLocation (models/Locations.cfc),
 which checks everything again on the server and keeps only the details for the chosen kind. --->
-<cfset locationOptionId = val(URL.optArgs)>
-<cfset bookingLocation = locationOptionId gt 0 ? application.locations.getLocation(locationOptionId) : {}>
-<cfset isNewLocation = structIsEmpty(bookingLocation)>
-<cfif isNewLocation>
-	<cfset bookingLocation = {
+<cfscript>
+	locationOptionId = val(URL.optArgs);
+	bookingLocation = locationOptionId gt 0 ? application.locations.getLocation(locationOptionId) : {};
+	isNewLocation = structIsEmpty(bookingLocation);
+	if (isNewLocation) {
+		bookingLocation = {
 		locationOptionId: 0, kind: "inPerson", label: "", venueName: "", address: "", onlineLinkMode: "fixed", onlineUrl: "",
 		phoneDirection: "weCall", phoneNumber: "", instructions: "", active: true, sortOrder: arrayLen(application.locations.getLocations()) + 1
-	}>
-	<!--- A new location added from a dropdown's "not found" button starts with the name typed there (otherArgs).
-	createAdminInterfaceWindow sends the text "undefined" when no otherArgs is given. --->
-	<cfif structKeyExists(URL, "otherArgs") and len(trim(URL.otherArgs)) and not listFindNoCase("undefined,null", trim(URL.otherArgs))>
-		<cfset bookingLocation.label = left(trim(URL.otherArgs), 125)>
-	</cfif>
-</cfif>
+	};
+		// A new location added from a dropdown's "not found" button starts with the name typed there (otherArgs).
+		// createAdminInterfaceWindow sends the text "undefined" when no otherArgs is given.
+		if (structKeyExists(URL, "otherArgs") and len(trim(URL.otherArgs)) and not listFindNoCase("undefined,null", trim(URL.otherArgs))) {
+			bookingLocation.label = left(trim(URL.otherArgs), 125);
+		}
+	}
+</cfscript>
 
 <script>
 	$(document).ready(function() {

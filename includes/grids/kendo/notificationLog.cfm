@@ -2,10 +2,12 @@
 <cfsilent>
 <!--- Kendo Grid version of ../jsGrid/notificationLog.cfm (2026-11-16, owner): the Notification Log (window 128), every notification
 sent in the last 90 days. Read-only; Kendo filters and sorts in the browser (ProxyController getNotificationLogForGrid, NotificationLog.cfc). --->
-<cfset gridName = "notificationLogGrid">
-<cfparam name="pageTitle" default="" type="string">
-<cfset getUrl = application.baseUrl & '/api/Settings.cfc?method=getNotificationLogForGrid&gridType=kendo&csrfToken=' & csrfToken>
-<cfset exportUrl = application.baseUrl & '/api/Settings.cfc?method=exportNotificationLog&csrfToken=' & csrfToken>
+<cfscript>
+	gridName = "notificationLogGrid";
+	param name="pageTitle" default="" type="string";
+	getUrl = application.baseUrl & '/api/Settings.cfc?method=getNotificationLogForGrid&gridType=kendo&csrfToken=' & csrfToken;
+	exportUrl = application.baseUrl & '/api/Settings.cfc?method=exportNotificationLog&csrfToken=' & csrfToken;
+</cfscript>
 </cfsilent>
 <html>
 <head><cfoutput>

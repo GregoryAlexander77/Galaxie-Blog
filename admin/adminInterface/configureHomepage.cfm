@@ -1,31 +1,33 @@
 <!--- Configure Homepage window - a stand-alone, narrow icon/window rather than a Blog Options panel (see doc/pageCollectionsDesign for the design). Shows the current homepage state in plain language, plus three INDEPENDENT, additive toggles, stacked in a fixed order when live: Featured Pages, then Featured Collections, then recent Blog Posts. EXCEPTION: Pages on with exactly one page selected makes that Page's own full content the entire homepage instead of a card - see index.cfm's pageTypeId 9 vs 24 split. --->
-<cfset homepageSettings = application.blog.pageCollections.getHomepageSettings()>
-<cfset allPages = application.blog.pageCollections.getPagesForDropdown()>
-<cfset eligibleCollections = application.blog.pageCollections.getEligiblePageCollectionsForHomepage()>
-<!--- A button that would open an empty list opens the window to add one instead (owner, 10-16). --->
-<cfset homepageCollectionCount = arrayLen(application.blog.pageCollections.getAllPageCollections())>
-<!--- Opened from the "Released" message (2026-11-11, owner 11-08: Yes opened this window and nothing said where the page goes):
-a page's id comes checked under Featured Pages with the page picked, and "blogPosts" comes with Blog Posts checked, ready to Save.
-Only the form starts that way; the summary at the top still says what the homepage shows now. --->
-<cfset formShowPages = homepageSettings.showPages>
-<cfset formPageIdList = homepageSettings.showPages ? homepageSettings.pageIdList : "">
-<cfset formShowBlogPosts = homepageSettings.showBlogPosts>
-<cfset formAddedPageTitle = "">
-<cfset formAddedBlogPosts = false>
-<cfif structKeyExists(URL, "optArgs") and isSimpleValue(URL.optArgs)>
-	<cfif URL.optArgs eq "blogPosts" and not formShowBlogPosts>
-		<cfset formShowBlogPosts = true>
-		<cfset formAddedBlogPosts = true>
-	<cfelseif isNumeric(URL.optArgs) and not listFind(formPageIdList, int(URL.optArgs))>
-		<cfloop array="#allPages#" index="pg">
-			<cfif pg.postId eq int(URL.optArgs)>
-				<cfset formShowPages = true>
-				<cfset formPageIdList = listAppend(formPageIdList, pg.postId)>
-				<cfset formAddedPageTitle = pg.title>
-			</cfif>
-		</cfloop>
-	</cfif>
-</cfif>
+<cfscript>
+	homepageSettings = application.blog.pageCollections.getHomepageSettings();
+	allPages = application.blog.pageCollections.getPagesForDropdown();
+	eligibleCollections = application.blog.pageCollections.getEligiblePageCollectionsForHomepage();
+	// A button that would open an empty list opens the window to add one instead (owner, 10-16).
+	homepageCollectionCount = arrayLen(application.blog.pageCollections.getAllPageCollections());
+	// Opened from the "Released" message (2026-11-11, owner 11-08: Yes opened this window and nothing said where the page goes):
+	// a page's id comes checked under Featured Pages with the page picked, and "blogPosts" comes with Blog Posts checked, ready to Save.
+	// Only the form starts that way; the summary at the top still says what the homepage shows now.
+	formShowPages = homepageSettings.showPages;
+	formPageIdList = homepageSettings.showPages ? homepageSettings.pageIdList : "";
+	formShowBlogPosts = homepageSettings.showBlogPosts;
+	formAddedPageTitle = "";
+	formAddedBlogPosts = false;
+	if (structKeyExists(URL, "optArgs") and isSimpleValue(URL.optArgs)) {
+		if (URL.optArgs eq "blogPosts" and not formShowBlogPosts) {
+			formShowBlogPosts = true;
+			formAddedBlogPosts = true;
+		} else if (isNumeric(URL.optArgs) and not listFind(formPageIdList, int(URL.optArgs))) {
+			for (pg in allPages) {
+				if (pg.postId eq int(URL.optArgs)) {
+					formShowPages = true;
+					formPageIdList = listAppend(formPageIdList, pg.postId);
+					formAddedPageTitle = pg.title;
+				}
+			}
+		}
+	}
+</cfscript>
 
 <script>
 
@@ -200,21 +202,23 @@ Only the form starts that way; the summary at the top still says what the homepa
 		in getHomepageSettings()'s currentText just repeated them. A single page is the exception: that page IS the
 		homepage, so its title stays (currentText already says "the page '...'"). --->
 		<cfsilent>
-		<cfif homepageSettings.showPages and listLen(homepageSettings.pageIdList) eq 1>
-			<cfset homepageSummaryText = homepageSettings.currentText>
-		<cfelse>
-			<cfset homepageSummaryParts = []>
-			<cfif homepageSettings.showPages and listLen(homepageSettings.pageIdList)>
-				<cfset arrayAppend(homepageSummaryParts, listLen(homepageSettings.pageIdList) & " featured pages")>
-			</cfif>
-			<cfif homepageSettings.showCollections and listLen(homepageSettings.collectionIdList)>
-				<cfset arrayAppend(homepageSummaryParts, listLen(homepageSettings.collectionIdList) & " featured " & (listLen(homepageSettings.collectionIdList) eq 1 ? "collection" : "collections"))>
-			</cfif>
-			<cfif homepageSettings.showBlogPosts>
-				<cfset arrayAppend(homepageSummaryParts, "the latest blog posts")>
-			</cfif>
-			<cfset homepageSummaryText = arrayLen(homepageSummaryParts) ? arrayToList(homepageSummaryParts, ", then ") : "the latest posts">
-		</cfif>
+		<cfscript>
+			if (homepageSettings.showPages and listLen(homepageSettings.pageIdList) eq 1) {
+				homepageSummaryText = homepageSettings.currentText;
+			} else {
+				homepageSummaryParts = [];
+				if (homepageSettings.showPages and listLen(homepageSettings.pageIdList)) {
+					arrayAppend(homepageSummaryParts, listLen(homepageSettings.pageIdList) & " featured pages");
+				}
+				if (homepageSettings.showCollections and listLen(homepageSettings.collectionIdList)) {
+					arrayAppend(homepageSummaryParts, listLen(homepageSettings.collectionIdList) & " featured " & (listLen(homepageSettings.collectionIdList) eq 1 ? "collection" : "collections"));
+				}
+				if (homepageSettings.showBlogPosts) {
+					arrayAppend(homepageSummaryParts, "the latest blog posts");
+				}
+				homepageSummaryText = arrayLen(homepageSummaryParts) ? arrayToList(homepageSummaryParts, ", then ") : "the latest posts";
+			}
+		</cfscript>
 		</cfsilent>
 		Right now your homepage shows <strong><cfoutput>#homepageSummaryText#</cfoutput></strong>. You can change this below.
 	</td>
@@ -233,15 +237,21 @@ Only the form starts that way; the summary at the top still says what the homepa
 		<div id="homepagePagePicker" style="margin: 6px 0 0 0;">
 			<!--- The chosen pages first, in their saved order, then the rest (2026-10-18). The MultiSelect shows its tags in the
 			order of the options, so listing them alphabetically showed the picks in a different order from the homepage. --->
-			<cfset orderedPages = []>
-			<cfloop list="#formPageIdList#" index="savedPageId">
-				<cfloop array="#allPages#" index="pg">
-					<cfif pg.postId eq savedPageId><cfset arrayAppend(orderedPages, pg)></cfif>
-				</cfloop>
-			</cfloop>
-			<cfloop array="#allPages#" index="pg">
-				<cfif not listFind(formPageIdList, pg.postId)><cfset arrayAppend(orderedPages, pg)></cfif>
-			</cfloop>
+			<cfscript>
+				orderedPages = [];
+				cfloop(list=formPageIdList, index="savedPageId") {
+					for (pg in allPages) {
+						if (pg.postId eq savedPageId) {
+							arrayAppend(orderedPages, pg);
+						}
+					}
+				}
+				for (pg in allPages) {
+					if (not listFind(formPageIdList, pg.postId)) {
+						arrayAppend(orderedPages, pg);
+					}
+				}
+			</cfscript>
 			<cfif len(formAddedPageTitle)><div class="k-form-hint" style="display: block; margin-bottom: 6px;"><cfoutput>#encodeForHtml(formAddedPageTitle)#</cfoutput> is picked below. Click Save to add it.<cfif listLen(formPageIdList) eq 1> On its own, it becomes your whole homepage.</cfif></div></cfif>
 			<select id="homepagePageId" name="homepagePageId" multiple="multiple" style="width: 250px">
 				<cfloop array="#orderedPages#" index="pg">
@@ -273,15 +283,21 @@ Only the form starts that way; the summary at the top still says what the homepa
 		<input class="k-checkbox" type="checkbox" id="homepageShowCollections" name="homepageShowCollections" <cfif homepageSettings.showCollections>checked</cfif>>
 		<div id="homepageCollectionPicker" style="margin: 6px 0 0 0;">
 			<!--- The chosen collections first, in their saved order (the order on the homepage), then the rest - see the pages above. --->
-			<cfset orderedCollections = []>
-			<cfloop list="#homepageSettings.collectionIdList#" index="savedCollectionId">
-				<cfloop array="#eligibleCollections#" index="pc">
-					<cfif pc.pageCollectionId eq savedCollectionId><cfset arrayAppend(orderedCollections, pc)></cfif>
-				</cfloop>
-			</cfloop>
-			<cfloop array="#eligibleCollections#" index="pc">
-				<cfif not listFind(homepageSettings.collectionIdList, pc.pageCollectionId)><cfset arrayAppend(orderedCollections, pc)></cfif>
-			</cfloop>
+			<cfscript>
+				orderedCollections = [];
+				cfloop(list=homepageSettings.collectionIdList, index="savedCollectionId") {
+					for (pc in eligibleCollections) {
+						if (pc.pageCollectionId eq savedCollectionId) {
+							arrayAppend(orderedCollections, pc);
+						}
+					}
+				}
+				for (pc in eligibleCollections) {
+					if (not listFind(homepageSettings.collectionIdList, pc.pageCollectionId)) {
+						arrayAppend(orderedCollections, pc);
+					}
+				}
+			</cfscript>
 			<select id="homepageCollectionId" name="homepageCollectionId" multiple="multiple" style="width: 60%">
 				<cfloop array="#orderedCollections#" index="pc">
 					<option value="<cfoutput>#pc.pageCollectionId#</cfoutput>" <cfif listFind(homepageSettings.collectionIdList, pc.pageCollectionId)>selected</cfif>><cfoutput>#pc.title#</cfoutput></option>

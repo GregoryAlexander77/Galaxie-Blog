@@ -4,9 +4,11 @@ enclosureUppyUploadWindow.cfm (window 74), heroCoverImageUppyUploadWindow.cfm (w
 uppyGalleryAndCarousel.cfm (galleries and carousels, which fills in its own estimate). Each window passes its own
 sliderId, so it never reads another open window's slider. The estimate is filled in by createStandaloneUppyUploadWindow()
 (blogJsContent.cfm) once a picture is picked; pass the same ids to it as qualitySliderSelector and qualityEstimateSelector. --->
-<cfparam name="sliderId" default="uploadQualitySlider">
-<cfparam name="estimateHint" default="Pick a picture to see about how big it will be.">
-<cfset defaultImageQuality = application.BlogOptionDbObj.getDefaultImageQuality()>
+<cfscript>
+	param name="sliderId" default="uploadQualitySlider";
+	param name="estimateHint" default="Pick a picture to see about how big it will be.";
+	defaultImageQuality = application.BlogOptionDbObj.getDefaultImageQuality();
+</cfscript>
 <cfoutput>
 <style>
 	<!--- Same "smaller file <-> sharper image" cue as the Blog Options default slider: red fading to green. --->

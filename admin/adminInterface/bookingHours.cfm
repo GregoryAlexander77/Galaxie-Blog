@@ -2,21 +2,23 @@
 can have its own hours instead (eg. the office only on Tuesdays). Below them, days off and days with different hours. Times are
 wall-clock times in the blog's time zone (Blog Settings). Saved by ProxyController.cfc's saveBookingHours, saveAvailabilityException
 and deleteAvailabilityException -> application.bookings (models/Bookings.cfc), which checks everything again. --->
-<cfset hoursLocations = application.locations.getLocations()>
-<cfset hoursByLocation = { "0": application.bookings.getHours(0) }>
-<cfloop array="#hoursLocations#" index="thisLocation">
-	<cfset hoursByLocation[thisLocation.locationOptionId] = application.bookings.getHours(thisLocation.locationOptionId)>
-</cfloop>
-<cfset hoursChoices = [{ "value": 0, "text": "General hours (every location)" }]>
-<cfloop array="#hoursLocations#" index="thisLocation">
-	<cfset arrayAppend(hoursChoices, { "value": thisLocation.locationOptionId, "text": thisLocation.label & (thisLocation.active ? "" : " (not active)") })>
-</cfloop>
-<cfset hoursExceptions = application.bookings.getExceptions()>
-<cfset hoursLocationNames = { "0": "Every location" }>
-<cfloop array="#hoursLocations#" index="thisLocation">
-	<cfset hoursLocationNames[thisLocation.locationOptionId] = thisLocation.label>
-</cfloop>
-<cfset hoursTimeZone = application.blog.getBlogTimeZoneId()>
+<cfscript>
+	hoursLocations = application.locations.getLocations();
+	hoursByLocation = { "0": application.bookings.getHours(0) };
+	for (thisLocation in hoursLocations) {
+		hoursByLocation[thisLocation.locationOptionId] = application.bookings.getHours(thisLocation.locationOptionId);
+	}
+	hoursChoices = [{ "value": 0, "text": "General hours (every location)" }];
+	for (thisLocation in hoursLocations) {
+		arrayAppend(hoursChoices, { "value": thisLocation.locationOptionId, "text": thisLocation.label & (thisLocation.active ? "" : " (not active)") });
+	}
+	hoursExceptions = application.bookings.getExceptions();
+	hoursLocationNames = { "0": "Every location" };
+	for (thisLocation in hoursLocations) {
+		hoursLocationNames[thisLocation.locationOptionId] = thisLocation.label;
+	}
+	hoursTimeZone = application.blog.getBlogTimeZoneId();
+</cfscript>
 
 <style>
 	#hoursDays tr:not(.blockSpacer) td { vertical-align: top; }

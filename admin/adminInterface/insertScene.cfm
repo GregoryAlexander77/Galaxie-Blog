@@ -5,16 +5,18 @@ post) and puts it in the text (2026-11-08: a scene at the top is the Layout choi
 WebForms.cfc replacePlaceholders). Make a new one opens the Scene wizard (window 121, "insert:{postId}"), which hands the new scene
 back here (galaxieInsertSceneChosen) when it finishes. optArgs is the postId. --->
 <cfsilent>
-<cfset isPostId = val(URL.optArgs)>
-<cfset isScenes = application.blog.getScenes()>
-<cfset isList = queryFilter(isScenes.listScenes(), function (row) { return row.Active eq 1 and not reFindNoCase("^post-hero-[0-9]+$", row.Alias); })>
-<cfset isParts = []>
-<cfloop query="isList">
-	<cfset isJson = isScenes.getSceneJson(isList.Alias, false)>
-	<cfset arrayAppend(isParts, '{"alias":' & serializeJSON(toString(isList.Alias)) & ',"name":' & serializeJSON(toString(isList.Name)) & ',"json":' & (isJSON(isJson) ? isJson : '{}') & '}')>
-</cfloop>
-<cfset isScenesJson = replace(replace("[" & arrayToList(isParts, ",") & "]", "</", "<\/", "all"), "<!--", "<\!--", "all")>
-<cfset blockClass = HtmlUtilsObj.getKendoClass('')>
+<cfscript>
+	isPostId = val(URL.optArgs);
+	isScenes = application.blog.getScenes();
+	isList = queryFilter(isScenes.listScenes(), function (row) { return row.Active eq 1 and not reFindNoCase("^post-hero-[0-9]+$", row.Alias); });
+	isParts = [];
+	cfloop(query="isList") {
+		isJson = isScenes.getSceneJson(isList.Alias, false);
+		arrayAppend(isParts, '{"alias":' & serializeJSON(toString(isList.Alias)) & ',"name":' & serializeJSON(toString(isList.Name)) & ',"json":' & (isJSON(isJson) ? isJson : '{}') & '}');
+	}
+	isScenesJson = replace(replace("[" & arrayToList(isParts, ",") & "]", "</", "<\/", "all"), "<!--", "<\!--", "all");
+	blockClass = HtmlUtilsObj.getKendoClass('');
+</cfscript>
 </cfsilent>
 <cfinclude template="sceneCards.cfm">
 <style>

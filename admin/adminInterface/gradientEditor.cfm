@@ -22,72 +22,75 @@ v1 scope note: Grapick has no "parse this CSS gradient string back into handlers
 an existing HeroGradient shows that gradient as the initial preview background, but Grapick itself always starts
 fresh with two default stops - dragging/adding a stop takes over the live preview from there. The overlay text and
 its color ARE correctly restored. --->
-<cfparam name="URL.optArgs" default="">
-<cfparam name="URL.otherArgs" default="">
-<cfparam name="URL.entityType" default="">
-
-<cfset isPageCollectionEnclosure = (isDefined("URL.entityType") and URL.entityType eq 'pageCollection')>
-<cfset existingGradient = "linear-gradient(90deg, ##4facfe 0%, ##00f2fe 100%)">
-<cfset existingOverlayText = "">
-<cfset existingOverlayTextColor = "##ffffff">
-<cfset existingOverlayFont = "">
-<!--- 2026-10-03: default matches the fixed size this overlay text already rendered at everywhere before this
-control existed (Renderer.cfc's own "16" fallback) - except the admin preview box below, which has always
-shown overlay text at a larger 26px (#gradientOverlayText's own CSS) purely because that preview box is much
-bigger than the real rendered output. Seeding the slider from the REAL render size (16), not the preview box's
-own unrelated 26px, so a fresh post's slider position matches what it'll actually look like once saved. --->
-<cfset existingOverlayFontSize = "16">
-
-<cfif isPageCollectionEnclosure and len(URL.optArgs)>
-	<cfset allCollectionsForGradientEdit = application.blog.pageCollections.getAllPageCollections()>
-	<cfloop array="#allCollectionsForGradientEdit#" index="thisGradientCollection">
-		<cfif thisGradientCollection.pageCollectionId eq val(URL.optArgs)>
-			<cfif len(thisGradientCollection.heroGradient)>
-				<cfset existingGradient = thisGradientCollection.heroGradient>
-			</cfif>
-			<cfset existingOverlayText = thisGradientCollection.heroOverlayText>
-			<cfif len(thisGradientCollection.heroOverlayTextColor)>
-				<cfset existingOverlayTextColor = thisGradientCollection.heroOverlayTextColor>
-			</cfif>
-			<!--- No HeroOverlayFont on PageCollection.cfc - the font picker is per-post only for now, see the
-			2026-10-01 font-picker block below. --->
-		</cfif>
-	</cfloop>
-<!--- 2026-10-01: the font picker is Post-only (same scope the animation feature itself originally shipped with) - load the
-post's own existing HeroOverlayFont so re-opening this editor shows what was actually picked last time,
-same intent as the PageCollection block above for its own fields. Note this doesn't currently load the
-post's existing HeroGradient/HeroOverlayText/HeroOverlayTextColor either (a pre-existing gap, not something
-this change is fixing) - only the new font field gets real restoration here. --->
-<cfelseif not isPageCollectionEnclosure and len(URL.optArgs) and val(URL.optArgs) gt 0>
-	<cfset editingGradientPost = entityLoadByPK("Post", val(URL.optArgs))>
-	<!--- 11-02: the post's saved gradient is the starting preview too (it wasn't loaded before), so its motion shows as picked. --->
-	<cfif isObject(editingGradientPost) and len(editingGradientPost.getHeroGradient() ?: "")>
-		<cfset existingGradient = editingGradientPost.getHeroGradient()>
-	</cfif>
-	<cfif isObject(editingGradientPost)><cfset existingOverlayText = editingGradientPost.getHeroOverlayText() ?: ""></cfif>
-	<cfif isObject(editingGradientPost) and len(editingGradientPost.getHeroOverlayFont())>
-		<cfset existingOverlayFont = editingGradientPost.getHeroOverlayFont()>
-	</cfif>
-	<cfif isObject(editingGradientPost) and len(editingGradientPost.getHeroOverlayFontSize())>
-		<cfset existingOverlayFontSize = editingGradientPost.getHeroOverlayFontSize()>
-	</cfif>
-</cfif>
-
-<!--- Theme-scoped font list (only certain fonts are valid per theme) - same application.blog.themes.getThemeFonts()
-call tinyMce.cfm's own font picker already uses. themeId is already in scope here, set by
-includes/windows/adminInterface.cfm before dispatching to this window. font.cfm emits the matching
-@font-face CSS for self-hosted fonts of this theme so the live preview can actually render the choice, not
-just store a name. --->
-<cfinvoke component="#application.blog.themes#" method="getThemeFonts" returnvariable="gradientThemeFonts">
-	<cfinvokeargument name="themeId" value="#themeId#">
-	<cfinvokeargument name="selfHosted" value="1">
-	<cfinvokeargument name="includeWebSafeFonts" value="1">
-</cfinvoke>
+<cfscript>
+	param name="URL.optArgs" default="";
+	param name="URL.otherArgs" default="";
+	param name="URL.entityType" default="";
+	isPageCollectionEnclosure = (isDefined("URL.entityType") and URL.entityType eq 'pageCollection');
+	existingGradient = "linear-gradient(90deg, ##4facfe 0%, ##00f2fe 100%)";
+	existingOverlayText = "";
+	existingOverlayTextColor = "##ffffff";
+	existingOverlayFont = "";
+	// 2026-10-03: default matches the fixed size this overlay text already rendered at everywhere before this
+	// control existed (Renderer.cfc's own "16" fallback) - except the admin preview box below, which has always
+	// shown overlay text at a larger 26px (#gradientOverlayText's own CSS) purely because that preview box is much
+	// bigger than the real rendered output. Seeding the slider from the REAL render size (16), not the preview box's
+	// own unrelated 26px, so a fresh post's slider position matches what it'll actually look like once saved.
+	existingOverlayFontSize = "16";
+	if (isPageCollectionEnclosure and len(URL.optArgs)) {
+		allCollectionsForGradientEdit = application.blog.pageCollections.getAllPageCollections();
+		for (thisGradientCollection in allCollectionsForGradientEdit) {
+			if (thisGradientCollection.pageCollectionId eq val(URL.optArgs)) {
+				if (len(thisGradientCollection.heroGradient)) {
+					existingGradient = thisGradientCollection.heroGradient;
+				}
+				existingOverlayText = thisGradientCollection.heroOverlayText;
+				if (len(thisGradientCollection.heroOverlayTextColor)) {
+					existingOverlayTextColor = thisGradientCollection.heroOverlayTextColor;
+				}
+				// No HeroOverlayFont on PageCollection.cfc - the font picker is per-post only for now, see the
+				// 2026-10-01 font-picker block below.
+			}
+		}
+		// 2026-10-01: the font picker is Post-only (same scope the animation feature itself originally shipped with) - load the
+		// post's own existing HeroOverlayFont so re-opening this editor shows what was actually picked last time,
+		// same intent as the PageCollection block above for its own fields. Note this doesn't currently load the
+		// post's existing HeroGradient/HeroOverlayText/HeroOverlayTextColor either (a pre-existing gap, not something
+		// this change is fixing) - only the new font field gets real restoration here.
+	} else if (not isPageCollectionEnclosure and len(URL.optArgs) and val(URL.optArgs) gt 0) {
+		editingGradientPost = entityLoadByPK("Post", val(URL.optArgs));
+		// 11-02: the post's saved gradient is the starting preview too (it wasn't loaded before), so its motion shows as picked.
+		if (isObject(editingGradientPost) and len(editingGradientPost.getHeroGradient() ?: "")) {
+			existingGradient = editingGradientPost.getHeroGradient();
+		}
+		if (isObject(editingGradientPost)) {
+			existingOverlayText = editingGradientPost.getHeroOverlayText() ?: "";
+		}
+		if (isObject(editingGradientPost) and len(editingGradientPost.getHeroOverlayFont())) {
+			existingOverlayFont = editingGradientPost.getHeroOverlayFont();
+		}
+		if (isObject(editingGradientPost) and len(editingGradientPost.getHeroOverlayFontSize())) {
+			existingOverlayFontSize = editingGradientPost.getHeroOverlayFontSize();
+		}
+	}
+	// Theme-scoped font list (only certain fonts are valid per theme) - same application.blog.themes.getThemeFonts()
+	// call tinyMce.cfm's own font picker already uses. themeId is already in scope here, set by
+	// includes/windows/adminInterface.cfm before dispatching to this window. font.cfm emits the matching
+	// @font-face CSS for self-hosted fonts of this theme so the live preview can actually render the choice, not
+	// just store a name.
+	cfinvoke(component=application.blog.themes, method="getThemeFonts", returnvariable="gradientThemeFonts") {
+		cfinvokeargument(name="themeId", value=themeId);
+		cfinvokeargument(name="selfHosted", value="1");
+		cfinvokeargument(name="includeWebSafeFonts", value="1");
+	}
+</cfscript>
 <cfinclude template="#application.baseUrl#/includes/templates/font.cfm">
 <!--- Gradient motion (11-02, owner): saved at the end of the gradient as a comment - see Renderer.cfc getGradientMotion. --->
-<cfset gradientRenderer = createObject("component", application.rendererComponentPath)>
-<cfset existingMotion = gradientRenderer.getGradientMotion(existingGradient)>
-<cfset existingGradient = gradientRenderer.getGradientCss(existingGradient)>
+<cfscript>
+	gradientRenderer = createObject("component", application.rendererComponentPath);
+	existingMotion = gradientRenderer.getGradientMotion(existingGradient);
+	existingGradient = gradientRenderer.getGradientCss(existingGradient);
+</cfscript>
 <cfoutput>#gradientRenderer.getGradientMotionCss()#</cfoutput>
 
 <cfoutput>

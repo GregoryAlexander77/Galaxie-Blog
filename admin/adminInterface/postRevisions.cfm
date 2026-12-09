@@ -5,15 +5,17 @@ replaces is already in this list. Autosaves are never here (PostAutosave.cfc).
 Compare (step 3, 2026-11-18): Changes on a row shows what that save changed (against the copy below it), and any two checked copies can
 be compared (assets/js/galaxieDiff.js). --->
 <cfsilent>
-<cfset prPostId = val(URL.optArgs ?: 0)>
-<cfset prAllowed = structKeyExists(session, "capabilityList") and (listFindNoCase(session.capabilityList, "EditPost") or listFindNoCase(session.capabilityList, "ReleasePost"))>
-<cfset prPost = prPostId ? application.blog.posts.getPostByPostId(prPostId, true, true) : []>
-<!--- A deleted post's history too (2026-11-18), from Deleted posts and pages: no Restore, and Bring back instead. --->
-<cfset prDeleted = prAllowed and not arrayLen(prPost) and prPostId and application.blog.getPostRevisions().isDeleted(prPostId)>
-<cfset prList = prAllowed and (arrayLen(prPost) or prDeleted) ? application.blog.getPostRevisions().list(prPostId) : []>
-<cfset prBlockClass = HtmlUtilsObj.getKendoClass('')>
-<cfset prNoun = arrayLen(prPost) and prPost[1]['IsPage'] ? "page" : "post">
-<cfset prTitle = arrayLen(prPost) ? prPost[1]['Title'] : (arrayLen(prList) ? prList[1].title : "")>
+<cfscript>
+	prPostId = val(URL.optArgs ?: 0);
+	prAllowed = structKeyExists(session, "capabilityList") and (listFindNoCase(session.capabilityList, "EditPost") or listFindNoCase(session.capabilityList, "ReleasePost"));
+	prPost = prPostId ? application.blog.posts.getPostByPostId(prPostId, true, true) : [];
+	// A deleted post's history too (2026-11-18), from Deleted posts and pages: no Restore, and Bring back instead.
+	prDeleted = prAllowed and not arrayLen(prPost) and prPostId and application.blog.getPostRevisions().isDeleted(prPostId);
+	prList = prAllowed and (arrayLen(prPost) or prDeleted) ? application.blog.getPostRevisions().list(prPostId) : [];
+	prBlockClass = HtmlUtilsObj.getKendoClass('');
+	prNoun = arrayLen(prPost) and prPost[1]['IsPage'] ? "page" : "post";
+	prTitle = arrayLen(prPost) ? prPost[1]['Title'] : (arrayLen(prList) ? prList[1].title : "");
+</cfscript>
 </cfsilent>
 <style>
 	#postRevisionsTable td, #postRevisionsTable th { vertical-align: top; border-bottom: 1px solid rgba(128,128,128,.3); }
@@ -76,8 +78,10 @@ be compared (assets/js/galaxieDiff.js). --->
 		<!--- Alternating rows, white (k-content) first. --->
 		<cfset prRowClass = "">
 		<cfloop from="1" to="#arrayLen(prList)#" index="i">
-			<cfset r = prList[i]>
-			<cfset prRowClass = HtmlUtilsObj.getKendoClass(prRowClass)>
+			<cfscript>
+				r = prList[i];
+				prRowClass = HtmlUtilsObj.getKendoClass(prRowClass);
+			</cfscript>
 			<tr<cfif i eq 1> class="prCurrent" title="The #prNoun# as it is now"</cfif>>
 				<td class="#prRowClass# prPickCell"><input type="checkbox" class="k-checkbox prPick" value="#r.id#" data-index="#i#" aria-label="Compare this copy"></td>
 				<td class="#prRowClass#" style="white-space: nowrap;">#dateFormat(r.date, year(r.date) eq year(now()) ? "mmm d" : "mmm d, yyyy")#, #timeFormat(r.date, "h:mm tt")#</td>

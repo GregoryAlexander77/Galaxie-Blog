@@ -9,50 +9,63 @@
 <!---<cfdump var="#titleMetaTagValue#" label="titleMetaTagValue">--->
 
 <!--- Default values. This is only needed when the post does not exist. --->
-<cfparam name="addSocialMediaUnderEntry" default="false">
-	
-<!--- //******************************************************************************************************
-			Header properties and redirects.
-//********************************************************************************************************--->
-<!--- Cache this stuff --->
-<cfheader name="filesMatch" value="<filesMatch '.(css|jpg|jpeg|png|gif|js|ico)$'>">
-
-<!--- Enforce ssl if necessary. --->
-<cfif useSsl and (CGI.https eq "off")>
-	<cfheader statuscode="308">
-	<!--- Determine the proper URL. We need to use the alias in the URL property if it exists. --->
-	<cfif URL.mode eq "alias">
-		<cfheader name="Location" value="#application.blog.makeLink(articles.id[1])#">
-	<cfelse><!---<cfif URL.mode eq "alias">--->
-		<cfif len(cgi.query_string) gt 0>
-			<cfheader name="Location" value="https://#cgi.http_host##cgi.script_name#?#cgi.query_string#">
-		<cfelse>
-			<cfheader name="Location" value="https://#cgi.http_host##cgi.script_name#">
-		</cfif>
-	</cfif><!---<cfif URL.mode eq "alias">--->
-</cfif><!---<cfif useSsl and (CGI.https eq "off")>--->
-
-<!--- Handle the title when the post is not found. Only when a single post or page was asked for: a blog with no posts yet (a brand new install) also finds no posts on the home page, and its title showed "Post Not Found" (found in the 4.8 install test, 2026-10-11). --->
-<cfparam name="titleMetaTagValue" default="#encodeForHTML(application.BlogDbObj.getBlogTitle())#">
-<cfif not postFound and structKeyExists(URL, "mode") and listFindNoCase("alias,entry,page", URL.mode)>
-	<cfset titleMetaTagValue = "Post Not Found">
-</cfif>
-	
-<!--- Determine if we should disable the robots for dev sites. The no index var is already determined when in prod --->
-<cfif not application.BlogDbObj.getIsProd()>
-	<cfset noIndex = true>
-<cfelse>
-	<cfset noIndex = false>
-</cfif>
+<cfscript>
+	param name="addSocialMediaUnderEntry" default="false";
+	// //******************************************************************************************************
+	// 			Header properties and redirects.
+	// //********************************************************************************************************
+	// Cache this stuff
+	cfheader(name="filesMatch", value="<filesMatch '.(css|jpg|jpeg|png|gif|js|ico)$'>");
+	// Enforce ssl if necessary.
+	if (useSsl and (CGI.https eq "off")) {
+		cfheader(statuscode="308");
+		// Determine the proper URL. We need to use the alias in the URL property if it exists.
+		if (URL.mode eq "alias") {
+			cfheader(name="Location", value=application.blog.makeLink(articles.id[1]));
+		} else {
+			// cfif URL.mode eq "alias"
+			if (len(cgi.query_string) gt 0) {
+				cfheader(name="Location", value="https://#cgi.http_host##cgi.script_name#?#cgi.query_string#");
+			} else {
+				cfheader(name="Location", value="https://#cgi.http_host##cgi.script_name#");
+			}
+		}
+		// cfif URL.mode eq "alias"
+	}
+	// cfif useSsl and (CGI.https eq "off")
+	// Handle the title when the post is not found. Only when a single post or page was asked for: a blog with no posts yet (a brand new install) also finds no posts on the home page, and its title showed "Post Not Found" (found in the 4.8 install test, 2026-10-11).
+	param name="titleMetaTagValue" default=encodeForHTML(application.BlogDbObj.getBlogTitle());
+	if (not postFound and structKeyExists(URL, "mode") and listFindNoCase("alias,entry,page", URL.mode)) {
+		titleMetaTagValue = "Post Not Found";
+	}
+	// Determine if we should disable the robots for dev sites. The no index var is already determined when in prod
+	if (not application.BlogDbObj.getIsProd()) {
+		noIndex = true;
+	} else {
+		noIndex = false;
+	}
+</cfscript>
 </cfsilent>
 <!--- Don't show the Google Analytics script on the admin page or if the string does not exist in the database. Note: there can be many gtag measurement Ids, we are going to grab the first one for the script and loop through all of them in the config line at the bottom of the script --->
 <!--- Not on a development site (Is Production unchecked, 2026-11-18), so test visits don't count. --->
 <cfif pageId neq 2 and len(application.googleAnalyticsString) and application.blog.isProductionSite()>
 <!--- Ask first (2026-10-31, owner; Privacy.cfc consentNeeded): unless the owner switched the banner off in Blog Options, Google
 Analytics is not loaded until the visitor agrees. The choice is kept in their browser; "Privacy choices" in the footer asks again. --->
-<cftry><cfset analyticsConsent = application.blog.getPrivacy().consentNeeded()><cfcatch type="any"><cfset analyticsConsent = true></cfcatch></cftry>
+<cfscript>
+	try {
+		analyticsConsent = application.blog.getPrivacy().consentNeeded();
+	} catch (any cfcatch) {
+		analyticsConsent = true;
+	}
+</cfscript>
 <cfif analyticsConsent>
-<cftry><cfset analyticsPrivacyUrl = application.blog.getPrivacy().getPageUrl()><cfcatch type="any"><cfset analyticsPrivacyUrl = ""></cfcatch></cftry>
+<cfscript>
+	try {
+		analyticsPrivacyUrl = application.blog.getPrivacy().getPageUrl();
+	} catch (any cfcatch) {
+		analyticsPrivacyUrl = "";
+	}
+</cfscript>
 <script>
 	(function () {
 		var ids = <cfoutput>#serializeJSON(listToArray(application.googleAnalyticsString))#</cfoutput>, key = "galaxieAnalyticsConsent";
@@ -156,12 +169,20 @@ ignores at best. Left out when no user name is set. --->
 <cfsilent>
 <!--- og:image and twitter:image must be full addresses (2026-10-16): a picture stored as /blog/enclosures/... (a post's own picture,
 a hero cover image, or one typed into a directive) gets the blog's scheme and host in front. --->
-<cfset seoHostUrl = reReplace(application.blogHostUrl, "^(https?://[^/]+).*$", "\1")>
-<cfif len(seoHostUrl)>
-	<cfif left(facebookImageMetaTagValue, 1) eq "/" and left(facebookImageMetaTagValue, 2) neq "//"><cfset facebookImageMetaTagValue = seoHostUrl & facebookImageMetaTagValue></cfif>
-	<cfif left(twitterImageMetaTagValue, 1) eq "/" and left(twitterImageMetaTagValue, 2) neq "//"><cfset twitterImageMetaTagValue = seoHostUrl & twitterImageMetaTagValue></cfif>
-	<cfif left(pinterestImageMetaTagValue, 1) eq "/" and left(pinterestImageMetaTagValue, 2) neq "//"><cfset pinterestImageMetaTagValue = seoHostUrl & pinterestImageMetaTagValue></cfif>
-</cfif>
+<cfscript>
+	seoHostUrl = reReplace(application.blogHostUrl, "^(https?://[^/]+).*$", "\1");
+	if (len(seoHostUrl)) {
+		if (left(facebookImageMetaTagValue, 1) eq "/" and left(facebookImageMetaTagValue, 2) neq "//") {
+			facebookImageMetaTagValue = seoHostUrl & facebookImageMetaTagValue;
+		}
+		if (left(twitterImageMetaTagValue, 1) eq "/" and left(twitterImageMetaTagValue, 2) neq "//") {
+			twitterImageMetaTagValue = seoHostUrl & twitterImageMetaTagValue;
+		}
+		if (left(pinterestImageMetaTagValue, 1) eq "/" and left(pinterestImageMetaTagValue, 2) neq "//") {
+			pinterestImageMetaTagValue = seoHostUrl & pinterestImageMetaTagValue;
+		}
+	}
+</cfscript>
 </cfsilent>
 <meta name="twitter:title" content="#titleMetaTagValue#">
 <meta name="twitter:description" content="#descriptionMetaTagValue#">
@@ -208,13 +229,17 @@ a hero cover image, or one typed into a directive) gets the blog's scheme and ho
 <link rel="alternate" type="application/atom+xml" title="Atom" href="#replaceNoCase(thisUrl, '/index.cfm', '')#/atom.cfm?mode=full" />
 <cfsilent>
 <!--- We are only including the top level ld json when we are not in blog mode. The ld json will be in the body of the post.  ---->
-<cfif getPageMode() eq 'blog'>
-	<cfset struturedDataMainEntityOfPage = "Blog"><!--- The URL of a page on which the thing is the main entity. --->
-	<cfset struturedDataMainEntityOfPageUrl = blogUrl>
-<cfelse>
-	<cfset struturedDataMainEntityOfPage = "BlogPosting"><!--- The URL of a page on which the thing is the main entity. --->
-	<cfset struturedDataMainEntityOfPageUrl = canonicalUrl>
-</cfif>
+<cfscript>
+	if (getPageMode() eq 'blog') {
+		struturedDataMainEntityOfPage = "Blog";
+		// The URL of a page on which the thing is the main entity.
+		struturedDataMainEntityOfPageUrl = blogUrl;
+	} else {
+		struturedDataMainEntityOfPage = "BlogPosting";
+		// The URL of a page on which the thing is the main entity.
+		struturedDataMainEntityOfPageUrl = canonicalUrl;
+	}
+</cfscript>
 </cfsilent>
 <cfif getPageMode() eq 'blog'>
 <!-- Structured data (see schema.org). -->
@@ -236,14 +261,16 @@ a hero cover image, or one typed into a directive) gets the blog's scheme and ho
 }
 </script>
 <cfelse>
-	<cfif len(getPost[1]["JsonLd"])>
-		<cfset jsonLd = getPost[1]["JsonLd"]>
-	<cfelse>
-		<!--- Instantiate our renderer obj --->
-		<cfobject component="#application.rendererComponentPath#" name="RendererObj">
-		<!--- Render the json from the db (renderLdJson(getPost, prettity)) --->
-		<cfset jsonLd = RendererObj.renderLdJson(getPost, false)>
-	</cfif>
+	<cfscript>
+		if (len(getPost[1]["JsonLd"])) {
+			jsonLd = getPost[1]["JsonLd"];
+		} else {
+			// Instantiate our renderer obj
+			RendererObj = createObject("component", application.rendererComponentPath);
+			// Render the json from the db (renderLdJson(getPost, prettity))
+			jsonLd = RendererObj.renderLdJson(getPost, false);
+		}
+	</cfscript>
 <!-- Structured data (see schema.org). -->
 <script type="application/ld+json">
 	#jsonLd#
@@ -273,108 +300,110 @@ a hero cover image, or one typed into a directive) gets the blog's scheme and ho
 </script>
 	<cfsilent>
 		<!--- The thisKendoCommercial is a post directive (or the automatic postNeedsKendoCommercial() detection - see seoMetaTags.cfm) that overwrites the default application kendoCommercial variable. Note: this checks isDefined() alone, not "and thisKendoCommercial" - an explicit false (a post directive that turns Kendo Commercial off, or automatic detection finding the post doesn't need it) must be honored rather than silently falling through to the site default below. --->
-		<cfif isDefined("thisKendoCommercial")>
-			<!--- Use the value in the post directive, or the automatic detection result --->
-			<cfset kendoCommercial = thisKendoCommercial>
-		<cfelse>
-			<!--- Use the value that is in the blog options UI --->
-			<cfset kendoCommercial = application.kendoCommercial>
-		</cfif>
-		<!--- Apply the same logic for the source. For the directives to work with the commercial edition of Kendo, we need both the kendoCommercial and kendoSource directives for a given post. Note: this is computed fresh per-request from application.kendoFolderPath/application.baseUrl rather than reusing application.kendoSourceLocation - that value is resolved once at application start from the site-wide application.kendoCommercial only, so it's wrong for any request whose per-request kendoCommercial (above) differs from the site-wide default, which is exactly the deferKendoCommercialOnPublicSite case. --->
-		<cfif isDefined("thisKendoSourceLocation") and len(thisKendoSourceLocation)>
-			<!--- Use the value in the post directive --->
-			<cfset kendoSourceLocation = thisKendoSourceLocation>
-		<cfelseif kendoCommercial>
-			<!--- This request needs Kendo Commercial - use the folder the blog owner configured for their licensed copy, same as application.kendoFolderPath is used when Commercial is the site-wide default. --->
-			<cfset kendoSourceLocation = application.kendoFolderPath>
-		<cfelseif len(application.kendoFolderPath) and not application.kendoCommercial and !isDefined("URL.init") and !isDefined("URL.reinit")>
-			<!--- This request uses Core, and so does the site-wide default, with a folder path configured for it (a blog owner can point Core at a custom folder too, eg. a locally-modified copy) - reuse it, matching what application.kendoSourceLocation would already resolve to in this exact case. --->
-			<cfset kendoSourceLocation = application.kendoFolderPath>
-		<cfelse>
-			<!--- This request uses Core but there's no Core-specific folder configured (either because Core is simply the default with nothing custom set, or because the site-wide default is actually Commercial and application.kendoFolderPath is configured for that instead, which is no good for Core). Point at the embedded Kendo Core package. --->
-			<cfset kendoSourceLocation = application.baseUrl & "/assets/libs/kendoCore/">
-		</cfif>
-		<!--- Safety net: a folder path taken from the post directive or the blog options admin UI (the three branches above that don't already build from application.baseUrl) may have been entered as webroot-relative (eg. "/assets/libs/kendoCore/") instead of app-relative (eg. "/blog/assets/libs/kendoCore/"), which 404s everything built from it. Only touch it if it doesn't already start with the app's own base path or an absolute URL (an http(s):// CDN location is a valid thing to configure here and must be left alone). --->
-		<cfif len(kendoSourceLocation) and left(kendoSourceLocation, 4) neq "http" and findNoCase(application.baseUrl, kendoSourceLocation) neq 1>
-			<cfset kendoSourceLocation = application.baseUrl & kendoSourceLocation>
-		</cfif>
-		<!--- The Kendo CSS locations need to follow the same per-request edition as the JS above (they used to be computed once in pageSettings.cfm from the site-wide default only, which mismatched the JS bundle on any page where the per-request edition differed from the site default - eg. every deferred page once deferKendoCommercialOnPublicSite is turned on). --->
-		<cfset kendoCommonCssFileLocation = trim(kendoSourceLocation & getTheme[1]["KendoCommonCssFileLocation"])>
-		<cfset kendoThemeCssFileLocation = trim(kendoSourceLocation & getTheme[1]["KendoThemeCssFileLocation"])>
-		<cfset kendoThemeMobileCssFileLocation = trim(kendoSourceLocation & getTheme[1]["KendoThemeMobileCssFileLocation"])>
-		<!--- Which Kendo Core bundle to load. kendo.ui.core.min.js has every Kendo Core widget (about 900 KB), but this blog only uses a few of them. The public site loads kendo.galaxie.public.min.js, the administrative site loads kendo.galaxie.admin.min.js, and a post that uses a widget that is not in the public bundle gets the full bundle. See /assets/libs/kendoCore/build-galaxie-bundle.sh. Kendo Professional (kendo.all.min.js) is not affected, and neither is Kendo Core that is loaded from a folder that is not the embedded Kendo Core folder. --->
-		<cfset kendoJsFile = "kendo.ui.core.min">
-		<cfif not kendoCommercial and left(kendoSourceLocation, 4) neq "http" and findNoCase("/assets/libs/kendoCore/", kendoSourceLocation)>
-			<!--- Make sure that the bundles were uploaded (this is remembered until the application is restarted) --->
-			<cfif not structKeyExists(application, "kendoGalaxieBundlesExist")>
-				<cfset application.kendoGalaxieBundlesExist = fileExists(expandPath(application.baseUrl & "/assets/libs/kendoCore/js/kendo.galaxie.public.min.js")) and fileExists(expandPath(application.baseUrl & "/assets/libs/kendoCore/js/kendo.galaxie.admin.min.js"))>
-			</cfif>
-			<cfif application.kendoGalaxieBundlesExist>
-				<!--- The administrative site only (owner, 2026-10-28): public pages get the smaller public bundle even when an administrator is signed in - nothing on them needs more. --->
-				<cfif pageTypeId eq 2>
-					<cfset kendoJsFile = "kendo.galaxie.admin.min">
-				<cfelse>
-					<cfset kendoJsFile = "kendo.galaxie.public.min">
-					<!--- A post may use a widget that is not in the public bundle --->
-					<cfif isDefined("url.mode") and (url.mode is "entry" or url.mode is "alias") and arrayLen(getPost)>
-						<cfset kendoPostText = "">
-						<cfloop list="Body,MoreBody,JavaScript,PostHeader" index="kendoPostColumn">
-							<cfif structKeyExists(getPost[1], kendoPostColumn)>
-								<cfset kendoPostText = kendoPostText & " " & getPost[1][kendoPostColumn]>
-							</cfif>
-						</cfloop>
-						<cfif application.blog.posts.postNeedsFullKendoCore(kendoPostText)>
-							<cfset kendoJsFile = "kendo.ui.core.min">
-						</cfif>
-					</cfif>
-				</cfif>
-			</cfif>
-		</cfif>
-		<!--- The Kendo mobile stylesheet (kendo.<theme>.mobile.min.css) is only for the Kendo mobile widgets and a few badge and app bar styles that this blog does not use. It is not needed with the Kendo Core bundles of this blog (they do not have the mobile widgets). It is still loaded with Kendo Professional, and with the full Kendo Core file (which has the mobile widgets) that a post that needs it, or a custom Kendo folder, gets. --->
-		<cfset loadKendoMobileCss = kendoCommercial or kendoJsFile eq "kendo.ui.core.min">
-		<!--- Kendo Professional on a public page (2026-12-06, owner): kendo.galaxie.pro.min.js, when it is in the Kendo folder, instead of
-		kendo.all.min.js (every Kendo widget, 3.5 MB). It has the widgets of the public pages and of the Kendo Grid posts and their demo
-		windows, about 1 MB (see build-kendo-pro-bundle.py). A post that names a widget that is not in it still gets kendo.all.min.js.
-		The administrative site keeps kendo.all.min.js. --->
-		<cfset kendoCommercialJsFile = "kendo.all.min">
-		<cfif kendoCommercial and pageTypeId neq 2>
-			<cfset kendoProBundleFile = kendoSourceLocation & "js/kendo.galaxie.pro.min.js">
-			<cfif not structKeyExists(application, "kendoProBundleExists")>
-				<cfset application.kendoProBundleExists = {}>
-			</cfif>
-			<!--- A file that is there is remembered. A missing one is looked for again every 10 minutes, so a file added later is
-			picked up without restarting ColdFusion (a reinit keeps the application scope). --->
-			<cfif not structKeyExists(application.kendoProBundleExists, kendoProBundleFile)
+		<cfscript>
+			if (isDefined("thisKendoCommercial")) {
+				// Use the value in the post directive, or the automatic detection result
+				kendoCommercial = thisKendoCommercial;
+			} else {
+				// Use the value that is in the blog options UI
+				kendoCommercial = application.kendoCommercial;
+			}
+			// Apply the same logic for the source. For the directives to work with the commercial edition of Kendo, we need both the kendoCommercial and kendoSource directives for a given post. Note: this is computed fresh per-request from application.kendoFolderPath/application.baseUrl rather than reusing application.kendoSourceLocation - that value is resolved once at application start from the site-wide application.kendoCommercial only, so it's wrong for any request whose per-request kendoCommercial (above) differs from the site-wide default, which is exactly the deferKendoCommercialOnPublicSite case.
+			if (isDefined("thisKendoSourceLocation") and len(thisKendoSourceLocation)) {
+				// Use the value in the post directive
+				kendoSourceLocation = thisKendoSourceLocation;
+			} else if (kendoCommercial) {
+				// This request needs Kendo Commercial - use the folder the blog owner configured for their licensed copy, same as application.kendoFolderPath is used when Commercial is the site-wide default.
+				kendoSourceLocation = application.kendoFolderPath;
+			} else if (len(application.kendoFolderPath) and not application.kendoCommercial and !isDefined("URL.init") and !isDefined("URL.reinit")) {
+				// This request uses Core, and so does the site-wide default, with a folder path configured for it (a blog owner can point Core at a custom folder too, eg. a locally-modified copy) - reuse it, matching what application.kendoSourceLocation would already resolve to in this exact case.
+				kendoSourceLocation = application.kendoFolderPath;
+			} else {
+				// This request uses Core but there's no Core-specific folder configured (either because Core is simply the default with nothing custom set, or because the site-wide default is actually Commercial and application.kendoFolderPath is configured for that instead, which is no good for Core). Point at the embedded Kendo Core package.
+				kendoSourceLocation = application.baseUrl & "/assets/libs/kendoCore/";
+			}
+			// Safety net: a folder path taken from the post directive or the blog options admin UI (the three branches above that don't already build from application.baseUrl) may have been entered as webroot-relative (eg. "/assets/libs/kendoCore/") instead of app-relative (eg. "/blog/assets/libs/kendoCore/"), which 404s everything built from it. Only touch it if it doesn't already start with the app's own base path or an absolute URL (an http(s):// CDN location is a valid thing to configure here and must be left alone).
+			if (len(kendoSourceLocation) and left(kendoSourceLocation, 4) neq "http" and findNoCase(application.baseUrl, kendoSourceLocation) neq 1) {
+				kendoSourceLocation = application.baseUrl & kendoSourceLocation;
+			}
+			// The Kendo CSS locations need to follow the same per-request edition as the JS above (they used to be computed once in pageSettings.cfm from the site-wide default only, which mismatched the JS bundle on any page where the per-request edition differed from the site default - eg. every deferred page once deferKendoCommercialOnPublicSite is turned on).
+			kendoCommonCssFileLocation = trim(kendoSourceLocation & getTheme[1]["KendoCommonCssFileLocation"]);
+			kendoThemeCssFileLocation = trim(kendoSourceLocation & getTheme[1]["KendoThemeCssFileLocation"]);
+			kendoThemeMobileCssFileLocation = trim(kendoSourceLocation & getTheme[1]["KendoThemeMobileCssFileLocation"]);
+			// Which Kendo Core bundle to load. kendo.ui.core.min.js has every Kendo Core widget (about 900 KB), but this blog only uses a few of them. The public site loads kendo.galaxie.public.min.js, the administrative site loads kendo.galaxie.admin.min.js, and a post that uses a widget that is not in the public bundle gets the full bundle. See /assets/libs/kendoCore/build-galaxie-bundle.sh. Kendo Professional (kendo.all.min.js) is not affected, and neither is Kendo Core that is loaded from a folder that is not the embedded Kendo Core folder.
+			kendoJsFile = "kendo.ui.core.min";
+			if (not kendoCommercial and left(kendoSourceLocation, 4) neq "http" and findNoCase("/assets/libs/kendoCore/", kendoSourceLocation)) {
+				// Make sure that the bundles were uploaded (this is remembered until the application is restarted)
+				if (not structKeyExists(application, "kendoGalaxieBundlesExist")) {
+					application.kendoGalaxieBundlesExist = fileExists(expandPath(application.baseUrl & "/assets/libs/kendoCore/js/kendo.galaxie.public.min.js")) and fileExists(expandPath(application.baseUrl & "/assets/libs/kendoCore/js/kendo.galaxie.admin.min.js"));
+				}
+				if (application.kendoGalaxieBundlesExist) {
+					// The administrative site only (owner, 2026-10-28): public pages get the smaller public bundle even when an administrator is signed in - nothing on them needs more.
+					if (pageTypeId eq 2) {
+						kendoJsFile = "kendo.galaxie.admin.min";
+					} else {
+						kendoJsFile = "kendo.galaxie.public.min";
+						// A post may use a widget that is not in the public bundle
+						if (isDefined("url.mode") and (url.mode is "entry" or url.mode is "alias") and arrayLen(getPost)) {
+							kendoPostText = "";
+							cfloop(list="Body,MoreBody,JavaScript,PostHeader", index="kendoPostColumn") {
+								if (structKeyExists(getPost[1], kendoPostColumn)) {
+									kendoPostText = kendoPostText & " " & getPost[1][kendoPostColumn];
+								}
+							}
+							if (application.blog.posts.postNeedsFullKendoCore(kendoPostText)) {
+								kendoJsFile = "kendo.ui.core.min";
+							}
+						}
+					}
+				}
+			}
+			// The Kendo mobile stylesheet (kendo.<theme>.mobile.min.css) is only for the Kendo mobile widgets and a few badge and app bar styles that this blog does not use. It is not needed with the Kendo Core bundles of this blog (they do not have the mobile widgets). It is still loaded with Kendo Professional, and with the full Kendo Core file (which has the mobile widgets) that a post that needs it, or a custom Kendo folder, gets.
+			loadKendoMobileCss = kendoCommercial or kendoJsFile eq "kendo.ui.core.min";
+			// Kendo Professional on a public page (2026-12-06, owner): kendo.galaxie.pro.min.js, when it is in the Kendo folder, instead of
+			// kendo.all.min.js (every Kendo widget, 3.5 MB). It has the widgets of the public pages and of the Kendo Grid posts and their demo
+			// windows, about 1 MB (see build-kendo-pro-bundle.py). A post that names a widget that is not in it still gets kendo.all.min.js.
+			// The administrative site keeps kendo.all.min.js.
+			kendoCommercialJsFile = "kendo.all.min";
+			if (kendoCommercial and pageTypeId neq 2) {
+				kendoProBundleFile = kendoSourceLocation & "js/kendo.galaxie.pro.min.js";
+				if (not structKeyExists(application, "kendoProBundleExists")) {
+					application.kendoProBundleExists = {};
+				}
+				// A file that is there is remembered. A missing one is looked for again every 10 minutes, so a file added later is
+				// picked up without restarting ColdFusion (a reinit keeps the application scope).
+				if (not structKeyExists(application.kendoProBundleExists, kendoProBundleFile)
 				or (not isDate(application.kendoProBundleExists[kendoProBundleFile]) and application.kendoProBundleExists[kendoProBundleFile] neq "yes")
-				or (isDate(application.kendoProBundleExists[kendoProBundleFile]) and dateDiff("n", application.kendoProBundleExists[kendoProBundleFile], now()) gte 10)>
-				<cfif left(kendoProBundleFile, 4) neq "http" and fileExists(expandPath(kendoProBundleFile))>
-					<cfset application.kendoProBundleExists[kendoProBundleFile] = "yes">
-				<cfelse>
-					<cfset application.kendoProBundleExists[kendoProBundleFile] = now()>
-				</cfif>
-			</cfif>
-			<cfif application.kendoProBundleExists[kendoProBundleFile] eq "yes">
-				<cfset kendoCommercialJsFile = "kendo.galaxie.pro.min">
-				<cfif isDefined("url.mode") and (url.mode is "entry" or url.mode is "alias") and isDefined("getPost") and arrayLen(getPost)>
-					<cfset kendoProBundleWidgets = "Window,Validator,PanelBar,ResponsivePanel,Pager,Calendar,Menu,ContextMenu,MultiSelect,Splitter,Button,DateInput,DatePicker,TimePicker,DateTimePicker,AutoComplete,DropDownList,ComboBox,NumericTextBox,Sortable,Tooltip,Notification,TabStrip,Grid,Draggable,DropTarget,DropTargetArea,Selectable,Resizable,Reorderable,Groupable,ColumnMenu,ColumnSorter,FilterMenu,FilterMultiCheck,Editable,Popup,ProgressBar,Animate,Stop,Destroy,Widget,Commercial,SourceLocation,Source,Core,UiExtended,Utils">
-					<cfset kendoPostText = "">
-					<cfloop list="Body,MoreBody,JavaScript,PostHeader" index="kendoPostColumn">
-						<cfif structKeyExists(getPost[1], kendoPostColumn)>
-							<cfset kendoPostText = kendoPostText & " " & getPost[1][kendoPostColumn]>
-						</cfif>
-					</cfloop>
-					<!--- Code shown in the post (<pre> blocks) does not run, so a widget named only there does not count. --->
-					<cfset kendoPostText = reReplaceNoCase(kendoPostText, "<pre[\s>][\s\S]*?</pre>", " ", "all")>
-					<cfloop array="#reMatch('kendo[A-Z][A-Za-z]*', kendoPostText)#" index="kendoWidgetMatch">
-						<cfset kendoWidgetName = right(kendoWidgetMatch, len(kendoWidgetMatch) - 5)>
-						<cfif not listFind(kendoProBundleWidgets, kendoWidgetName) and left(kendoWidgetName, 3) neq "Ext" and left(kendoWidgetName, 5) neq "Theme">
-							<cfset kendoCommercialJsFile = "kendo.all.min">
-							<cfbreak>
-						</cfif>
-					</cfloop>
-				</cfif>
-			</cfif>
-		</cfif>
+				or (isDate(application.kendoProBundleExists[kendoProBundleFile]) and dateDiff("n", application.kendoProBundleExists[kendoProBundleFile], now()) gte 10)) {
+					if (left(kendoProBundleFile, 4) neq "http" and fileExists(expandPath(kendoProBundleFile))) {
+						application.kendoProBundleExists[kendoProBundleFile] = "yes";
+					} else {
+						application.kendoProBundleExists[kendoProBundleFile] = now();
+					}
+				}
+				if (application.kendoProBundleExists[kendoProBundleFile] eq "yes") {
+					kendoCommercialJsFile = "kendo.galaxie.pro.min";
+					if (isDefined("url.mode") and (url.mode is "entry" or url.mode is "alias") and isDefined("getPost") and arrayLen(getPost)) {
+						kendoProBundleWidgets = "Window,Validator,PanelBar,ResponsivePanel,Pager,Calendar,Menu,ContextMenu,MultiSelect,Splitter,Button,DateInput,DatePicker,TimePicker,DateTimePicker,AutoComplete,DropDownList,ComboBox,NumericTextBox,Sortable,Tooltip,Notification,TabStrip,Grid,Draggable,DropTarget,DropTargetArea,Selectable,Resizable,Reorderable,Groupable,ColumnMenu,ColumnSorter,FilterMenu,FilterMultiCheck,Editable,Popup,ProgressBar,Animate,Stop,Destroy,Widget,Commercial,SourceLocation,Source,Core,UiExtended,Utils";
+						kendoPostText = "";
+						cfloop(list="Body,MoreBody,JavaScript,PostHeader", index="kendoPostColumn") {
+							if (structKeyExists(getPost[1], kendoPostColumn)) {
+								kendoPostText = kendoPostText & " " & getPost[1][kendoPostColumn];
+							}
+						}
+						// Code shown in the post (<pre> blocks) does not run, so a widget named only there does not count.
+						kendoPostText = reReplaceNoCase(kendoPostText, "<pre[\s>][\s\S]*?</pre>", " ", "all");
+						for (kendoWidgetMatch in reMatch('kendo[A-Z][A-Za-z]*', kendoPostText)) {
+							kendoWidgetName = right(kendoWidgetMatch, len(kendoWidgetMatch) - 5);
+							if (not listFind(kendoProBundleWidgets, kendoWidgetName) and left(kendoWidgetName, 3) neq "Ext" and left(kendoWidgetName, 5) neq "Theme") {
+								kendoCommercialJsFile = "kendo.all.min";
+								break;
+							}
+						}
+					}
+				}
+			}
+		</cfscript>
 	</cfsilent>
  	<!--- The jQuery script can't be defered as the Kendo controls won't work. We're using jQuery 1.2. Later jQuery versions don't work with Kendo UI core unfortunately. --->
 <cfif kendoCommercial>
@@ -447,19 +476,25 @@ is still loading has to wait for $(document).ready. --->
 	waits for that small copy only. The whole stylesheet still comes, without holding up the page, in the same place, so the order of the
 	styles is the same as before once it is there: every rule of the small copy is in it too. Public pages with the small Kendo bundle
 	only (see deferKendoScript above); the administrative site, Kendo Professional and Kendo from another folder load it as before. --->
-	<cfset galaxieCss = []>
-	<cfloop list="#trim(kendoCommonCssFileLocation)#|#trim(kendoThemeCssFileLocation)#" delimiters="|" index="galaxieCssHref">
-		<cfset galaxieCssCritical = "">
-		<cfif deferKendoScript and left(galaxieCssHref, 1) eq "/" and not find("..", galaxieCssHref) and reFindNoCase("\.min\.css$", galaxieCssHref)>
-			<cfset galaxieCssCritical = reReplaceNoCase(galaxieCssHref, "\.min\.css$", ".critical.min.css")>
-			<cfif not structKeyExists(application, "galaxieCriticalCss")><cfset application.galaxieCriticalCss = {}></cfif>
-			<cfif not structKeyExists(application.galaxieCriticalCss, galaxieCssCritical)>
-				<cfset application.galaxieCriticalCss[galaxieCssCritical] = fileExists(expandPath(galaxieCssCritical))>
-			</cfif>
-			<cfif not application.galaxieCriticalCss[galaxieCssCritical]><cfset galaxieCssCritical = ""></cfif>
-		</cfif>
-		<cfset arrayAppend(galaxieCss, { href: galaxieCssHref, critical: galaxieCssCritical })>
-	</cfloop>
+	<cfscript>
+		galaxieCss = [];
+		cfloop(list="#trim(kendoCommonCssFileLocation)#|#trim(kendoThemeCssFileLocation)#", delimiters="|", index="galaxieCssHref") {
+			galaxieCssCritical = "";
+			if (deferKendoScript and left(galaxieCssHref, 1) eq "/" and not find("..", galaxieCssHref) and reFindNoCase("\.min\.css$", galaxieCssHref)) {
+				galaxieCssCritical = reReplaceNoCase(galaxieCssHref, "\.min\.css$", ".critical.min.css");
+				if (not structKeyExists(application, "galaxieCriticalCss")) {
+					application.galaxieCriticalCss = {};
+				}
+				if (not structKeyExists(application.galaxieCriticalCss, galaxieCssCritical)) {
+					application.galaxieCriticalCss[galaxieCssCritical] = fileExists(expandPath(galaxieCssCritical));
+				}
+				if (not application.galaxieCriticalCss[galaxieCssCritical]) {
+					galaxieCssCritical = "";
+				}
+			}
+			arrayAppend(galaxieCss, { href: galaxieCssHref, critical: galaxieCssCritical });
+		}
+	</cfscript>
 	</cfsilent>
 	<!--- Kendo common css, then the theme. Note: Material black and office 365 themes require a different stylesheet. These are specified in the theme settings. --->
 	<cfloop array="#galaxieCss#" index="galaxieCssOne"><cfif len(galaxieCssOne.critical)>
@@ -478,11 +513,13 @@ is still loading has to wait for $(document).ready. --->
 <script type="#scriptTypeString#" src="#application.kendoUiExtendedLocation#/js/kendo.web.ext.js"></script>
 <cfsilent>
 	<!--- Determine the prism theme. --->
-	<cfif darkTheme>
-		<cfset prismTheme = "prismOkaidia">
-	<cfelse>
-		<cfset prismTheme = "prismCoy">
-	</cfif>
+	<cfscript>
+		if (darkTheme) {
+			prismTheme = "prismOkaidia";
+		} else {
+			prismTheme = "prismCoy";
+		}
+	</cfscript>
 </cfsilent>
 <!-- Defer the extended stylesheet. Note: the blueopal and material black themes are not in the extended lib. -->
 <!--- galaxieLateCss (2026-12-07, PageSpeed Insights): a stylesheet added after the page has loaded is added "for print" and switched on
@@ -508,10 +545,13 @@ had come from cdnjs). Used for this stylesheet (Kendo dialogs, none on the scree
 so after the 5.10.9 upgrade Chrome on an iPhone kept using its old 5.5.1 copy with the new editor code, and the editor never started
 ("isDisabled is not a function"). A new file gives a new address, so every browser fetches it again. cache_suffix in tinyMce.cfm and
 commentFormatting.cfm does the same for TinyMCE's plugins, skins and icons. --->
-<cftry>
-	<cfset application.tinyMceVersion = dateTimeFormat(getFileInfo(expandPath(application.baseUrl & "/assets/libs/tinymce/tinymce.min.js")).lastModified, "yyyymmddHHnnss")>
-	<cfcatch type="any"><cfset application.tinyMceVersion = application.blog.getVersion()></cfcatch>
-</cftry>
+<cfscript>
+	try {
+		application.tinyMceVersion = dateTimeFormat(getFileInfo(expandPath(application.baseUrl & "/assets/libs/tinymce/tinymce.min.js")).lastModified, "yyyymmddHHnnss");
+	} catch (any cfcatch) {
+		application.tinyMceVersion = application.blog.getVersion();
+	}
+</cfscript>
 </cfsilent>
 <!--- Load scripts used for the admin page. We don't want the extra resources to be downloaded unless the is already logged in the admin site --->
 <!-- TinyMce must also be placed in the head in order for the set and get content methods to work. Read the notes in the /includes/templates/js/tinymce.cfm template for more information. -->
@@ -599,10 +639,13 @@ var galaxieLoader = (function() {
 		},
 		<!--- Tabs in a post or page (2026-11-19, owner) - see assets/js/galaxieTabs.js. Only on pages that have them (tailEndScripts.cfm).
 		The address carries the file's date, like webForms.js below, so an upload is fetched again. --->
-		<cftry>
-			<cfset application.galaxieTabsVersion = dateTimeFormat(getFileInfo(expandPath(application.baseUrl & "/assets/js/galaxieTabs.js")).lastModified, "yyyymmddHHnnss") & dateTimeFormat(getFileInfo(expandPath(application.baseUrl & "/assets/css/galaxieTabs.css")).lastModified, "HHnnss")>
-			<cfcatch type="any"><cfset application.galaxieTabsVersion = application.blog.getVersion()></cfcatch>
-		</cftry>
+		<cfscript>
+			try {
+				application.galaxieTabsVersion = dateTimeFormat(getFileInfo(expandPath(application.baseUrl & "/assets/js/galaxieTabs.js")).lastModified, "yyyymmddHHnnss") & dateTimeFormat(getFileInfo(expandPath(application.baseUrl & "/assets/css/galaxieTabs.css")).lastModified, "HHnnss");
+			} catch (any cfcatch) {
+				application.galaxieTabsVersion = application.blog.getVersion();
+			}
+		</cfscript>
 		tabs: function(callback) {
 			whenReady('tabs', function(ready) {
 				addCss('#application.baseUrl#/assets/css/galaxieTabs.css?v=#encodeForUrl(application.galaxieTabsVersion)#');
@@ -613,10 +656,13 @@ var galaxieLoader = (function() {
 		libraries above its name doesn't change with each version, so its address carries the file's date: a new upload is
 		fetched after the next restart (?reinit=1), which every update does. --->
 		<!--- Read each time (2026-10-15): reading it once per application start kept serving an old copy after an upload. --->
-		<cftry>
-			<cfset application.webFormsJsVersion = dateTimeFormat(getFileInfo(expandPath(application.baseUrl & "/assets/js/webForms.js")).lastModified, "yyyymmddHHnnss")>
-			<cfcatch type="any"><cfset application.webFormsJsVersion = application.blog.getVersion()></cfcatch>
-		</cftry>
+		<cfscript>
+			try {
+				application.webFormsJsVersion = dateTimeFormat(getFileInfo(expandPath(application.baseUrl & "/assets/js/webForms.js")).lastModified, "yyyymmddHHnnss");
+			} catch (any cfcatch) {
+				application.webFormsJsVersion = application.blog.getVersion();
+			}
+		</cfscript>
 		webForms: function(callback) {
 			whenReady('webForms', function(ready) {
 				getScript('#application.baseUrl#/assets/js/webForms.js?v=#encodeForUrl(application.webFormsJsVersion)#').done(function() {
@@ -633,10 +679,13 @@ var galaxieLoader = (function() {
 			}, callback);
 		},
 		<!--- Bookings placed in posts (2026-10-14) - see assets/js/bookings.js. Versioned by the file's date, like webForms above. --->
-		<cftry>
-			<cfset application.bookingsJsVersion = dateTimeFormat(getFileInfo(expandPath(application.baseUrl & "/assets/js/bookings.js")).lastModified, "yyyymmddHHnnss")>
-			<cfcatch type="any"><cfset application.bookingsJsVersion = application.blog.getVersion()></cfcatch>
-		</cftry>
+		<cfscript>
+			try {
+				application.bookingsJsVersion = dateTimeFormat(getFileInfo(expandPath(application.baseUrl & "/assets/js/bookings.js")).lastModified, "yyyymmddHHnnss");
+			} catch (any cfcatch) {
+				application.bookingsJsVersion = application.blog.getVersion();
+			}
+		</cfscript>
 		bookings: function(callback) {
 			whenReady('bookings', function(ready) {
 				getScript('#application.baseUrl#/assets/js/bookings.js?v=#encodeForUrl(application.bookingsJsVersion)#').done(function() {
@@ -645,20 +694,26 @@ var galaxieLoader = (function() {
 			}, callback);
 		},
 		<!--- The shop (2026-10-21) - see assets/js/shop.js. Versioned by the file's date, like webForms above. --->
-		<cftry>
-			<cfset application.shopJsVersion = dateTimeFormat(getFileInfo(expandPath(application.baseUrl & "/assets/js/shop.js")).lastModified, "yyyymmddHHnnss")>
-			<cfcatch type="any"><cfset application.shopJsVersion = application.blog.getVersion()></cfcatch>
-		</cftry>
+		<cfscript>
+			try {
+				application.shopJsVersion = dateTimeFormat(getFileInfo(expandPath(application.baseUrl & "/assets/js/shop.js")).lastModified, "yyyymmddHHnnss");
+			} catch (any cfcatch) {
+				application.shopJsVersion = application.blog.getVersion();
+			}
+		</cfscript>
 		shop: function(callback) {
 			whenReady('shop', function(ready) {
 				getScript('#application.baseUrl#/assets/js/shop.js?v=#encodeForUrl(application.shopJsVersion)#').done(ready);
 			}, callback);
 		},
 		<!--- Member accounts (2026-10-15) - see assets/js/members.js. Only downloaded when the owner has turned member accounts on. --->
-		<cftry>
-			<cfset application.membersJsVersion = dateTimeFormat(getFileInfo(expandPath(application.baseUrl & "/assets/js/members.js")).lastModified, "yyyymmddHHnnss")>
-			<cfcatch type="any"><cfset application.membersJsVersion = application.blog.getVersion()></cfcatch>
-		</cftry>
+		<cfscript>
+			try {
+				application.membersJsVersion = dateTimeFormat(getFileInfo(expandPath(application.baseUrl & "/assets/js/members.js")).lastModified, "yyyymmddHHnnss");
+			} catch (any cfcatch) {
+				application.membersJsVersion = application.blog.getVersion();
+			}
+		</cfscript>
 		members: function(callback) {
 			whenReady('members', function(ready) {
 				getScript('#application.baseUrl#/assets/js/members.js?v=#encodeForUrl(application.membersJsVersion)#').done(ready);
@@ -667,12 +722,15 @@ var galaxieLoader = (function() {
 		<!--- TinyMCE for the comment box (5.03, owner 11-02): fetched only when the comment window opens. Signed-in admins already
 		have it in the head. tinyMCEPreInit tells it where its skins and plugins are, since it isn't loaded from a script tag. --->
 		<!--- The file's date in the address (2026-12-02): see the admin scripts below the Kendo stylesheets. --->
-		<cfif not structKeyExists(application, "tinyMceVersion")>
-			<cftry>
-				<cfset application.tinyMceVersion = dateTimeFormat(getFileInfo(expandPath(application.baseUrl & "/assets/libs/tinymce/tinymce.min.js")).lastModified, "yyyymmddHHnnss")>
-				<cfcatch type="any"><cfset application.tinyMceVersion = application.blog.getVersion()></cfcatch>
-			</cftry>
-		</cfif>
+		<cfscript>
+			if (not structKeyExists(application, "tinyMceVersion")) {
+				try {
+					application.tinyMceVersion = dateTimeFormat(getFileInfo(expandPath(application.baseUrl & "/assets/libs/tinymce/tinymce.min.js")).lastModified, "yyyymmddHHnnss");
+				} catch (any cfcatch) {
+					application.tinyMceVersion = application.blog.getVersion();
+				}
+			}
+		</cfscript>
 		tinymce: function(callback) {
 			whenReady('tinymce', function(ready) {
 				if (window.tinymce && window.tinymce.init) { ready(); return; }

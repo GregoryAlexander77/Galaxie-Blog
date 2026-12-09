@@ -13,11 +13,12 @@
 	shared with videoCoverUppyUploadWindow.cfm and imageUploadUppyUploadWindow.cfm - see
 	[[enclosure-insert-image-upload-tab-uppy-bridge]] for the full design reasoning. This file only computes the
 	handful of values specific to this screen. --->
-	<cfset postId = URL.optArgs>
-	<cfset imageHandlerUrl = application.baseUrl & "/api/Media.cfc?method=uploadImage&mediaProcessType=enclosure&mediaType=image&postId=" & postId & "&selectorId=enclosureEditor&csrfToken=" & csrfToken>
-
-	<!--- The Image Quality slider and its size estimate, at the top (11-05, owner). --->
-	<cfset sliderId = "enclosureUploadQualitySlider">
+	<cfscript>
+		postId = URL.optArgs;
+		imageHandlerUrl = application.baseUrl & "/api/Media.cfc?method=uploadImage&mediaProcessType=enclosure&mediaType=image&postId=" & postId & "&selectorId=enclosureEditor&csrfToken=" & csrfToken;
+		// The Image Quality slider and its size estimate, at the top (11-05, owner).
+		sliderId = "enclosureUploadQualitySlider";
+	</cfscript>
 	<cfinclude template="uploadQualitySlider.cfm">
 
 	<div id="standaloneEnclosureUppyUpload" style="padding: 12px;"></div>

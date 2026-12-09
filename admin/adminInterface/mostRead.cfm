@@ -3,8 +3,10 @@ Most read card: every post read in the last 7 days, most read first, with its re
 (AdminHome.cfc getMostRead, counted as the card counts them). Click a column heading to sort; click a post to see its visits in the
 Visitor Log. --->
 <cfsilent>
-<cfset mrRows = application.blog.getAdminHome().getMostRead()>
-<cfset blockClass = HtmlUtilsObj.getKendoClass('')>
+<cfscript>
+	mrRows = application.blog.getAdminHome().getMostRead();
+	blockClass = HtmlUtilsObj.getKendoClass('');
+</cfscript>
 </cfsilent>
 <style>
 	#mostReadTable { width: 100%; border-collapse: collapse; }

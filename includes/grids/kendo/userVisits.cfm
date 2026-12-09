@@ -6,23 +6,24 @@
 	common template opens up and erases the original template and I need to have this open as a
 	second window." Column set differs slightly from visitorLog.cfm: no separate IsBot column, and
 	the IP Address / Auth User / Post columns are hidden on mobile instead of just Post. --->
-<cfset gridName = "userVisitsGrid">
-<cfset getUrl = application.baseUrl & '/api/Visitors.cfc?method=getVisitorLogForGrid&gridType=kendo'>
-<cfparam name="pageTitle" default="" type="string">
-
-<cfif structKeyExists(URL, "optArgs") and isNumeric(URL.optArgs) and URL.optArgs gt 0>
-	<cfset getUrl = getUrl & '&anonymousUserId=' & URL.optArgs>
-	<cfset pageTitle = "Visitor Statistics by User " & URL.optArgs>
-</cfif>
-<cfif structKeyExists(URL, "otherArgs") and isNumeric(URL.otherArgs) and URL.otherArgs gt 0>
-	<cfset getUrl = getUrl & '&ipAddressId=' & URL.otherArgs>
-	<cfset pageTitle = "Visitor Statistics By IP">
-</cfif>
-<cfif structKeyExists(URL, "otherArgs1") and isNumeric(URL.otherArgs1) and URL.otherArgs1 gt 0>
-	<cfset getUrl = getUrl & '&postId=' & URL.otherArgs1>
-	<cfset pageTitle = "Visitor Statistics By Page">
-</cfif>
-<cfset getUrl = getUrl & '&csrfToken=' & csrfToken>
+<cfscript>
+	gridName = "userVisitsGrid";
+	getUrl = application.baseUrl & '/api/Visitors.cfc?method=getVisitorLogForGrid&gridType=kendo';
+	param name="pageTitle" default="" type="string";
+	if (structKeyExists(URL, "optArgs") and isNumeric(URL.optArgs) and URL.optArgs gt 0) {
+		getUrl = getUrl & '&anonymousUserId=' & URL.optArgs;
+		pageTitle = "Visitor Statistics by User " & URL.optArgs;
+	}
+	if (structKeyExists(URL, "otherArgs") and isNumeric(URL.otherArgs) and URL.otherArgs gt 0) {
+		getUrl = getUrl & '&ipAddressId=' & URL.otherArgs;
+		pageTitle = "Visitor Statistics By IP";
+	}
+	if (structKeyExists(URL, "otherArgs1") and isNumeric(URL.otherArgs1) and URL.otherArgs1 gt 0) {
+		getUrl = getUrl & '&postId=' & URL.otherArgs1;
+		pageTitle = "Visitor Statistics By Page";
+	}
+	getUrl = getUrl & '&csrfToken=' & csrfToken;
+</cfscript>
 </cfsilent>
 <html>
 <head><cfoutput>

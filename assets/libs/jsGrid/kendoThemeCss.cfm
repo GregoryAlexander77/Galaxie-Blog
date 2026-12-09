@@ -1,273 +1,313 @@
 <cfsilent>
 <!--- Note: sync this with the blog.cfc's getPrimaryColorsByTheme function. --->
-<cfswitch expression="#kendoTheme#">
-	<cfcase value="black">
-		<cfset buttonAccentColor = "db4240">
-		<cfset accentColor = "0066cc">
-		<cfset baseColor = "363636">
-		<cfset headerBgColor = "4D4D4D">
-		<cfset headerTextColor = "fff">
-		<cfset hoverBgColor = "3d3d3d">
-		<cfset hoverBorderColor = "4d4d4d">
-		<cfset textColor = "ffffff">
-		<cfset selectedTextColor = "ffffff">
-		<cfset contentBgColor = "4d4d4d">
-		<cfset contentBorderColor = "000">
-		<cfset alternateBgColor = "555">
-		<cfset error = "db4240">
-		<cfset warning = "ffc000">
-		<cfset success = "37b400">
-		<cfset info = "0066cc">
-		<cfset titleColor = "8e8e8e">
-	</cfcase>
-	<cfcase value="blueOpal">
-		<cfset buttonAccentColor = "0066cc">
-		<cfset accentColor = "326891"><!---7bd2f6--->
-		<cfset baseColor = "daecf4">
-		<cfset headerBgColor = "E3EFF7">
-		<cfset headerTextColor = "000">
-		<cfset hoverBgColor = "A1D6F7"><!---13688c--->
-		<cfset hoverBorderColor = "3d3d3d">
-		<cfset textColor = "000">
-		<cfset selectedTextColor = "fff">
-		<cfset contentBgColor = "d9ecf5"><!---td.k-group-cell{background-color:#eae8e8}--->
-		<cfset contentBorderColor = "a3d0e4"><!---k-textbox{border-color:#d5d5d5--->
-		<cfset alternateBgColor = "f5f5f5"><!---.k-status{background-color:#f5f5f5}--->
-		<cfset error = "db4240">
-		<cfset warning = "ffb400">
-		<cfset success = "37b400">
-		<cfset info = "0066cc">
-		<cfset titleColor = "8e8e8e">
-	</cfcase>
-	<cfcase value="bootstrap">
-		<cfset buttonAccentColor = "428bca">
-		<cfset accentColor = "428bca">
-		<cfset baseColor = "ebebeb">
-		<cfset headerBgColor = "8e8e8e">
-		<cfset headerTextColor = "333333">
-		<cfset hoverBgColor = "ebebeb">
-		<cfset hoverBorderColor = "333333">
-		<cfset textColor = "333333">
-		<cfset selectedTextColor = "333333">
-		<cfset contentBgColor = "ffffff">
-		<cfset contentBorderColor = "dfdfdf">
-		<cfset alternateBgColor = "ebebeb">
-		<cfset error = "d9534f">
-		<cfset warning = "f0ad4e">
-		<cfset success = "5cb85c">
-		<cfset info = "5bc0de">
-		<cfset titleColor = "8e8e8e">
-	</cfcase>
-	<cfcase value="default">
-		<cfset buttonAccentColor = "0066cc">
-		<cfset accentColor = "f35800">
-		<cfset baseColor = "fff">
-		<cfset headerBgColor = "e9e9e9">
-		<cfset headerTextColor = "000">
-		<cfset hoverBgColor = "bcb4b0">
-		<cfset hoverBorderColor = "3d3d3d">
-		<cfset textColor = "000">
-		<cfset selectedTextColor = "fff">
-		<cfset contentBgColor = "fff"><!---td.k-group-cell{background-color:#eae8e8}--->
-		<cfset contentBorderColor = "d5d5d5"><!---k-textbox{border-color:#d5d5d5--->
-		<cfset alternateBgColor = "f5f5f5"><!---.k-status{background-color:#f5f5f5}--->
-		<cfset error = "f35800">
-		<cfset warning = "ffc000">
-		<cfset success = "37b400">
-		<cfset info = "0066cc">
-		<cfset titleColor = "8e8e8e">
-	</cfcase>
-	<cfcase value="flat">
-		<cfset buttonAccentColor = "0066cc">
-		<cfset accentColor = "10c4b2">
-		<cfset baseColor = "fff">
-		<cfset headerBgColor = "373940">
-		<cfset headerTextColor = "fff">
-		<cfset hoverBgColor = "2eb3a6">
-		<cfset hoverBorderColor = "3d3d3d">
-		<cfset textColor = "000">
-		<cfset selectedTextColor = "fff">
-		<cfset contentBgColor = "fff"><!---td.k-group-cell{background-color:#eae8e8}--->
-		<cfset contentBorderColor = "fff"><!---k-textbox{border-color:#d5d5d5--->
-		<cfset alternateBgColor = "F5F5F5"><!---.k-status{background-color:#f5f5f5}--->
-		<cfset error = "fe633f">
-		<cfset warning = "feca3f">
-		<cfset success = "2db245">
-		<cfset info = "0099cc">
-		<cfset titleColor = "8e8e8e">
-	</cfcase>
-	<cfcase value="highContrast">
-		<cfset buttonAccentColor = "0066cc">
-		<cfset accentColor = "870074">
-		<cfset baseColor = "2B232B">
-		<cfset headerBgColor = "4d4d4d">
-		<cfset headerTextColor = "fff">
-		<cfset hoverBgColor = "a7008f">
-		<cfset hoverBorderColor = "3d3d3d">
-		<cfset textColor = "ffffff">
-		<cfset selectedTextColor = "fff">
-		<cfset contentBgColor = "2c232b"><!---td.k-group-cell{background-color:#eae8e8}--->
-		<cfset contentBorderColor = "674c63"><!---k-textbox{border-color:#d5d5d5--->
-		<cfset alternateBgColor = "1b141a"><!---.k-status{background-color:#f5f5f5}--->
-		<cfset error = "e33a13">
-		<cfset warning = "e9a71d">
-		<cfset success = "2b893c">
-		<cfset info = "007da7">
-		<cfset titleColor = "8e8e8e">
-	</cfcase>
-	<cfcase value="material">
-		<cfset buttonAccentColor = "0066cc">
-		<cfset accentColor = "00b0ff">
-		<cfset baseColor = "fff">
-		<cfset headerBgColor = "ebebeb">
-		<cfset headerTextColor = "000">
-		<cfset hoverBgColor = "ebebeb">
-		<cfset hoverBorderColor = "3d3d3d">
-		<cfset textColor = "000">
-		<cfset selectedTextColor = "fff">
-		<cfset contentBgColor = "fff"><!---td.k-group-cell{background-color:#eae8e8}--->
-		<cfset contentBorderColor = "e6e6e6"><!---k-textbox{border-color:#d5d5d5--->
-		<cfset alternateBgColor = "f5f7fa"><!---.k-status{background-color:#f5f5f5}--->
-		<cfset error = "f44336">
-		<cfset warning = "ff9800">
-		<cfset success = "4caf50">
-		<cfset info = "2196f3">
-		<cfset titleColor = "8e8e8e">
-	</cfcase>
-	<cfcase value="materialBlack">
-		<cfset buttonAccentColor = "0066cc">
-		<cfset accentColor = "00b0ff">
-		<cfset baseColor = "363636">
-		<cfset headerBgColor = "5A5A5A">
-		<cfset headerTextColor = "fff">
-		<cfset hoverBgColor = "606060">
-		<cfset hoverBorderColor = "3d3d3d">
-		<cfset textColor = "fff">
-		<cfset selectedTextColor = "fff">
-		<cfset contentBgColor = "363636"><!---td.k-group-cell{background-color:#eae8e8}--->
-		<cfset contentBorderColor = "4d4d4d"><!---k-textbox{border-color:#d5d5d5--->
-		<cfset alternateBgColor = "393a3b"><!---.k-status{background-color:#f5f5f5}--->
-		<cfset error = "f44336">
-		<cfset warning = "ff9800">
-		<cfset success = "4caf50">
-		<cfset info = "2196f3">
-		<cfset titleColor = "8e8e8e">
-	</cfcase>
-	<cfcase value="metro">
-		<cfset buttonAccentColor = "0066cc">
-		<cfset accentColor = "7ea700">
-		<cfset baseColor = "fff">
-		<cfset headerBgColor = "F5F5F5">
-		<cfset headerTextColor = "000">
-		<cfset hoverBgColor = "8ebc00">
-		<cfset hoverBorderColor = "3d3d3d">
-		<cfset textColor = "000">
-		<cfset selectedTextColor = "fff">
-		<cfset contentBgColor = "fff"><!---td.k-group-cell{background-color:#eae8e8}--->
-		<cfset contentBorderColor = "dbdbdb"><!---k-textbox{border-color:#d5d5d5--->
-		<cfset alternateBgColor = "F5F5F5"><!---.k-status{background-color:#f5f5f5}--->
-		<cfset error = "e20000">
-		<cfset warning = "ffb137">
-		<cfset success = "2b893c">
-		<cfset info = "0c779b">
-		<cfset titleColor = "8e8e8e">
-	</cfcase>
-	<cfcase value="moonlight">
-		<cfset buttonAccentColor = "0066cc">
-		<cfset accentColor = "f4af03">
-		<cfset baseColor = "424550">
-		<cfset headerBgColor = "424852">
-		<cfset headerTextColor = "fff">
-		<cfset hoverBgColor = "62656F">
-		<cfset hoverBorderColor = "3d3d3d">
-		<cfset textColor = "fff">
-		<cfset selectedTextColor = "000">
-		<cfset contentBgColor = "424550"><!---td.k-group-cell{background-color:#eae8e8}--->
-		<cfset contentBorderColor = "232d36"><!---k-textbox{border-color:#d5d5d5--->
-		<cfset alternateBgColor = "494C58"><!---.k-status{background-color:#f5f5f5}--->
-		<cfset error = "be5138">
-		<cfset warning = "ea9d07">
-		<cfset success = "2b893c">
-		<cfset info = "0c779b">
-		<cfset titleColor = "8e8e8e">
-	</cfcase>
-	<cfcase value="nova">
-		<cfset buttonAccentColor = "0066cc">
-		<cfset accentColor = "7FD2E3">
-		<cfset baseColor = "fff">
-		<cfset headerBgColor = "FAFAFA">
-		<cfset headerTextColor = "000">
-		<cfset hoverBgColor = "f5f6f6">
-		<cfset hoverBorderColor = "FAFAFA">
-		<cfset textColor = "000">
-		<cfset selectedTextColor = "000">
-		<cfset contentBgColor = "fff"><!---td.k-group-cell{background-color:#eae8e8}--->
-		<cfset contentBorderColor = "FAFAFA"><!---k-textbox{border-color:#d5d5d5--->
-		<cfset alternateBgColor = "FAFAFA"><!---.k-status{background-color:#f5f5f5}--->
-		<cfset error = "ff2637">
-		<cfset warning = "ffb82e">
-		<cfset success = "479b4a">
-		<cfset info = "1ea2b3">
-		<cfset titleColor = "8e8e8e">
-	</cfcase>
-	<cfcase value="office365">
-		<cfset buttonAccentColor = "0066cc">
-		<cfset accentColor = "cde6f7">
-		<cfset baseColor = "fff">
-		<cfset headerBgColor = "FAFAFA">
-		<cfset headerTextColor = "000">
-		<cfset hoverBgColor = "f4f4f4">
-		<cfset hoverBorderColor = "c9c9c9">
-		<cfset textColor = "000">
-		<cfset selectedTextColor = "000">
-		<cfset contentBgColor = "fff"><!---td.k-group-cell{background-color:#eae8e8}--->
-		<cfset contentBorderColor = "ffff0"><!---k-textbox{border-color:#d5d5d5--->
-		<cfset alternateBgColor = "FAFAFA"><!---.k-status{background-color:#f5f5f5}--->
-		<cfset error = "f44336">
-		<cfset warning = "ffdb04">
-		<cfset success = "43a047">
-		<cfset info = "1976d2">
-		<cfset titleColor = "8e8e8e">
-	</cfcase>
-	<cfcase value="silver">
-		<cfset buttonAccentColor = "0066cc">
-		<cfset accentColor = "1984c8">
-		<cfset baseColor = "fff">
-		<cfset headerBgColor = "f3f3f4">
-		<cfset headerTextColor = "000">
-		<cfset hoverBgColor = "b6bdca">
-		<cfset hoverBorderColor = "F6F6F6">
-		<cfset textColor = "000">
-		<cfset selectedTextColor = "fff">
-		<cfset contentBgColor = "f3f3f4"><!---td.k-group-cell{background-color:#eae8e8}--->
-		<cfset contentBorderColor = "dedee0"><!---k-textbox{border-color:#d5d5d5--->
-		<cfset alternateBgColor = "f5f5f5"><!---.k-status{background-color:#f5f5f5}--->
-		<cfset error = "d92800">
-		<cfset warning = "ff9800">
-		<cfset success = "3ea44e">
-		<cfset info = "2498bc">
-		<cfset titleColor = "8e8e8e">
-	</cfcase>
-	<cfcase value="uniform">
-		<cfset buttonAccentColor = "0066cc">
-		<cfset accentColor = "D4D4D4">
-		<cfset baseColor = "fff">
-		<cfset headerBgColor = "f5f5f5">
-		<cfset headerTextColor = "000">
-		<cfset hoverBgColor = "F6F6F6">
-		<cfset hoverBorderColor = "F6F6F6">
-		<cfset textColor = "000">
-		<cfset selectedTextColor = "000">
-		<cfset contentBgColor = "fff"><!---td.k-group-cell{background-color:#eae8e8}--->
-		<cfset contentBorderColor = "dedee0"><!---k-textbox{border-color:#d5d5d5--->
-		<cfset alternateBgColor = "f5f5f5"><!---.k-status{background-color:#f5f5f5}--->
-		<cfset error = "d92800">
-		<cfset warning = "ff9800">
-		<cfset success = "3ea44e">
-		<cfset info = "2498bc">
-		<cfset titleColor = "8e8e8e">
-	</cfcase>
-</cfswitch>
+<cfscript>
+	switch (kendoTheme) {
+		case "black":
+			buttonAccentColor = "db4240";
+			accentColor = "0066cc";
+			baseColor = "363636";
+			headerBgColor = "4D4D4D";
+			headerTextColor = "fff";
+			hoverBgColor = "3d3d3d";
+			hoverBorderColor = "4d4d4d";
+			textColor = "ffffff";
+			selectedTextColor = "ffffff";
+			contentBgColor = "4d4d4d";
+			contentBorderColor = "000";
+			alternateBgColor = "555";
+			error = "db4240";
+			warning = "ffc000";
+			success = "37b400";
+			info = "0066cc";
+			titleColor = "8e8e8e";
+			break;
+		case "blueOpal":
+			buttonAccentColor = "0066cc";
+			accentColor = "326891";
+			// 7bd2f6
+			baseColor = "daecf4";
+			headerBgColor = "E3EFF7";
+			headerTextColor = "000";
+			hoverBgColor = "A1D6F7";
+			// 13688c
+			hoverBorderColor = "3d3d3d";
+			textColor = "000";
+			selectedTextColor = "fff";
+			contentBgColor = "d9ecf5";
+			// td.k-group-cell{background-color:#eae8e8}
+			contentBorderColor = "a3d0e4";
+			// k-textbox{border-color:#d5d5d5
+			alternateBgColor = "f5f5f5";
+			// .k-status{background-color:#f5f5f5}
+			error = "db4240";
+			warning = "ffb400";
+			success = "37b400";
+			info = "0066cc";
+			titleColor = "8e8e8e";
+			break;
+		case "bootstrap":
+			buttonAccentColor = "428bca";
+			accentColor = "428bca";
+			baseColor = "ebebeb";
+			headerBgColor = "8e8e8e";
+			headerTextColor = "333333";
+			hoverBgColor = "ebebeb";
+			hoverBorderColor = "333333";
+			textColor = "333333";
+			selectedTextColor = "333333";
+			contentBgColor = "ffffff";
+			contentBorderColor = "dfdfdf";
+			alternateBgColor = "ebebeb";
+			error = "d9534f";
+			warning = "f0ad4e";
+			success = "5cb85c";
+			info = "5bc0de";
+			titleColor = "8e8e8e";
+			break;
+		case "default":
+			buttonAccentColor = "0066cc";
+			accentColor = "f35800";
+			baseColor = "fff";
+			headerBgColor = "e9e9e9";
+			headerTextColor = "000";
+			hoverBgColor = "bcb4b0";
+			hoverBorderColor = "3d3d3d";
+			textColor = "000";
+			selectedTextColor = "fff";
+			contentBgColor = "fff";
+			// td.k-group-cell{background-color:#eae8e8}
+			contentBorderColor = "d5d5d5";
+			// k-textbox{border-color:#d5d5d5
+			alternateBgColor = "f5f5f5";
+			// .k-status{background-color:#f5f5f5}
+			error = "f35800";
+			warning = "ffc000";
+			success = "37b400";
+			info = "0066cc";
+			titleColor = "8e8e8e";
+			break;
+		case "flat":
+			buttonAccentColor = "0066cc";
+			accentColor = "10c4b2";
+			baseColor = "fff";
+			headerBgColor = "373940";
+			headerTextColor = "fff";
+			hoverBgColor = "2eb3a6";
+			hoverBorderColor = "3d3d3d";
+			textColor = "000";
+			selectedTextColor = "fff";
+			contentBgColor = "fff";
+			// td.k-group-cell{background-color:#eae8e8}
+			contentBorderColor = "fff";
+			// k-textbox{border-color:#d5d5d5
+			alternateBgColor = "F5F5F5";
+			// .k-status{background-color:#f5f5f5}
+			error = "fe633f";
+			warning = "feca3f";
+			success = "2db245";
+			info = "0099cc";
+			titleColor = "8e8e8e";
+			break;
+		case "highContrast":
+			buttonAccentColor = "0066cc";
+			accentColor = "870074";
+			baseColor = "2B232B";
+			headerBgColor = "4d4d4d";
+			headerTextColor = "fff";
+			hoverBgColor = "a7008f";
+			hoverBorderColor = "3d3d3d";
+			textColor = "ffffff";
+			selectedTextColor = "fff";
+			contentBgColor = "2c232b";
+			// td.k-group-cell{background-color:#eae8e8}
+			contentBorderColor = "674c63";
+			// k-textbox{border-color:#d5d5d5
+			alternateBgColor = "1b141a";
+			// .k-status{background-color:#f5f5f5}
+			error = "e33a13";
+			warning = "e9a71d";
+			success = "2b893c";
+			info = "007da7";
+			titleColor = "8e8e8e";
+			break;
+		case "material":
+			buttonAccentColor = "0066cc";
+			accentColor = "00b0ff";
+			baseColor = "fff";
+			headerBgColor = "ebebeb";
+			headerTextColor = "000";
+			hoverBgColor = "ebebeb";
+			hoverBorderColor = "3d3d3d";
+			textColor = "000";
+			selectedTextColor = "fff";
+			contentBgColor = "fff";
+			// td.k-group-cell{background-color:#eae8e8}
+			contentBorderColor = "e6e6e6";
+			// k-textbox{border-color:#d5d5d5
+			alternateBgColor = "f5f7fa";
+			// .k-status{background-color:#f5f5f5}
+			error = "f44336";
+			warning = "ff9800";
+			success = "4caf50";
+			info = "2196f3";
+			titleColor = "8e8e8e";
+			break;
+		case "materialBlack":
+			buttonAccentColor = "0066cc";
+			accentColor = "00b0ff";
+			baseColor = "363636";
+			headerBgColor = "5A5A5A";
+			headerTextColor = "fff";
+			hoverBgColor = "606060";
+			hoverBorderColor = "3d3d3d";
+			textColor = "fff";
+			selectedTextColor = "fff";
+			contentBgColor = "363636";
+			// td.k-group-cell{background-color:#eae8e8}
+			contentBorderColor = "4d4d4d";
+			// k-textbox{border-color:#d5d5d5
+			alternateBgColor = "393a3b";
+			// .k-status{background-color:#f5f5f5}
+			error = "f44336";
+			warning = "ff9800";
+			success = "4caf50";
+			info = "2196f3";
+			titleColor = "8e8e8e";
+			break;
+		case "metro":
+			buttonAccentColor = "0066cc";
+			accentColor = "7ea700";
+			baseColor = "fff";
+			headerBgColor = "F5F5F5";
+			headerTextColor = "000";
+			hoverBgColor = "8ebc00";
+			hoverBorderColor = "3d3d3d";
+			textColor = "000";
+			selectedTextColor = "fff";
+			contentBgColor = "fff";
+			// td.k-group-cell{background-color:#eae8e8}
+			contentBorderColor = "dbdbdb";
+			// k-textbox{border-color:#d5d5d5
+			alternateBgColor = "F5F5F5";
+			// .k-status{background-color:#f5f5f5}
+			error = "e20000";
+			warning = "ffb137";
+			success = "2b893c";
+			info = "0c779b";
+			titleColor = "8e8e8e";
+			break;
+		case "moonlight":
+			buttonAccentColor = "0066cc";
+			accentColor = "f4af03";
+			baseColor = "424550";
+			headerBgColor = "424852";
+			headerTextColor = "fff";
+			hoverBgColor = "62656F";
+			hoverBorderColor = "3d3d3d";
+			textColor = "fff";
+			selectedTextColor = "000";
+			contentBgColor = "424550";
+			// td.k-group-cell{background-color:#eae8e8}
+			contentBorderColor = "232d36";
+			// k-textbox{border-color:#d5d5d5
+			alternateBgColor = "494C58";
+			// .k-status{background-color:#f5f5f5}
+			error = "be5138";
+			warning = "ea9d07";
+			success = "2b893c";
+			info = "0c779b";
+			titleColor = "8e8e8e";
+			break;
+		case "nova":
+			buttonAccentColor = "0066cc";
+			accentColor = "7FD2E3";
+			baseColor = "fff";
+			headerBgColor = "FAFAFA";
+			headerTextColor = "000";
+			hoverBgColor = "f5f6f6";
+			hoverBorderColor = "FAFAFA";
+			textColor = "000";
+			selectedTextColor = "000";
+			contentBgColor = "fff";
+			// td.k-group-cell{background-color:#eae8e8}
+			contentBorderColor = "FAFAFA";
+			// k-textbox{border-color:#d5d5d5
+			alternateBgColor = "FAFAFA";
+			// .k-status{background-color:#f5f5f5}
+			error = "ff2637";
+			warning = "ffb82e";
+			success = "479b4a";
+			info = "1ea2b3";
+			titleColor = "8e8e8e";
+			break;
+		case "office365":
+			buttonAccentColor = "0066cc";
+			accentColor = "cde6f7";
+			baseColor = "fff";
+			headerBgColor = "FAFAFA";
+			headerTextColor = "000";
+			hoverBgColor = "f4f4f4";
+			hoverBorderColor = "c9c9c9";
+			textColor = "000";
+			selectedTextColor = "000";
+			contentBgColor = "fff";
+			// td.k-group-cell{background-color:#eae8e8}
+			contentBorderColor = "ffff0";
+			// k-textbox{border-color:#d5d5d5
+			alternateBgColor = "FAFAFA";
+			// .k-status{background-color:#f5f5f5}
+			error = "f44336";
+			warning = "ffdb04";
+			success = "43a047";
+			info = "1976d2";
+			titleColor = "8e8e8e";
+			break;
+		case "silver":
+			buttonAccentColor = "0066cc";
+			accentColor = "1984c8";
+			baseColor = "fff";
+			headerBgColor = "f3f3f4";
+			headerTextColor = "000";
+			hoverBgColor = "b6bdca";
+			hoverBorderColor = "F6F6F6";
+			textColor = "000";
+			selectedTextColor = "fff";
+			contentBgColor = "f3f3f4";
+			// td.k-group-cell{background-color:#eae8e8}
+			contentBorderColor = "dedee0";
+			// k-textbox{border-color:#d5d5d5
+			alternateBgColor = "f5f5f5";
+			// .k-status{background-color:#f5f5f5}
+			error = "d92800";
+			warning = "ff9800";
+			success = "3ea44e";
+			info = "2498bc";
+			titleColor = "8e8e8e";
+			break;
+		case "uniform":
+			buttonAccentColor = "0066cc";
+			accentColor = "D4D4D4";
+			baseColor = "fff";
+			headerBgColor = "f5f5f5";
+			headerTextColor = "000";
+			hoverBgColor = "F6F6F6";
+			hoverBorderColor = "F6F6F6";
+			textColor = "000";
+			selectedTextColor = "000";
+			contentBgColor = "fff";
+			// td.k-group-cell{background-color:#eae8e8}
+			contentBorderColor = "dedee0";
+			// k-textbox{border-color:#d5d5d5
+			alternateBgColor = "f5f5f5";
+			// .k-status{background-color:#f5f5f5}
+			error = "d92800";
+			warning = "ff9800";
+			success = "3ea44e";
+			info = "2498bc";
+			titleColor = "8e8e8e";
+			break;
+	}
+</cfscript>
 </cfsilent>
 	
 <style>

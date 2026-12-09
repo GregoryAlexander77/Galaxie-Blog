@@ -9,16 +9,18 @@ old TinyMCE comment plugin, removed as insecure, didn't do.
 
 If TinyMCE can't be loaded, the plain comment box stays, and Markdown typed in it still works. --->
 <cfsilent>
-<cfif not isDefined("kendoTheme") or not isDefined("darkTheme")>
-	<cfset commentTheme = application.blog.themes.getTheme(themeAlias = trim(application.blog.themes.getSelectedThemeAlias()))>
-	<cfset kendoTheme = commentTheme[1]["KendoTheme"]>
-	<cfset darkTheme = commentTheme[1]["DarkTheme"]>
-</cfif>
-<!--- The editor's skin has the Kendo theme's name (as in the post editor); a theme without one gets TinyMCE's own. --->
-<cfset commentEditorSkin = lCase(trim(kendoTheme))>
-<cfif not reFind("^[a-z0-9_-]+$", commentEditorSkin) or not fileExists(expandPath(application.baseUrl & "/assets/libs/tinymce/skins/ui/" & commentEditorSkin & "/skin.min.css"))>
-	<cfset commentEditorSkin = darkTheme ? "oxide-dark" : "oxide">
-</cfif>
+<cfscript>
+	if (not isDefined("kendoTheme") or not isDefined("darkTheme")) {
+		commentTheme = application.blog.themes.getTheme(themeAlias = trim(application.blog.themes.getSelectedThemeAlias()));
+		kendoTheme = commentTheme[1]["KendoTheme"];
+		darkTheme = commentTheme[1]["DarkTheme"];
+	}
+	// The editor's skin has the Kendo theme's name (as in the post editor); a theme without one gets TinyMCE's own.
+	commentEditorSkin = lCase(trim(kendoTheme));
+	if (not reFind("^[a-z0-9_-]+$", commentEditorSkin) or not fileExists(expandPath(application.baseUrl & "/assets/libs/tinymce/skins/ui/" & commentEditorSkin & "/skin.min.css"))) {
+		commentEditorSkin = darkTheme ? "oxide-dark" : "oxide";
+	}
+</cfscript>
 </cfsilent>
 <script>
 (function () {

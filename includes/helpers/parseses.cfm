@@ -15,61 +15,60 @@ Important note: the URL and param variables that are used in this function are s
 --->
 
 <cfscript>
-/**
- * Parses my SES format. A blog post uses /YYYY/MMMM/TITLE or /YYYY/MMMM/DDDD/TITLE
- * 
- */ 
-function parseMySES() {
-	var urlVars=reReplaceNoCase(trim(cgi.path_info), '.+\.cfm/? *', '');
-	var r = structNew();
-	var theLen = listLen(urlVars,"/");
-	
-	/** Debugging
-	writeOutput('urlVars:' & urlVars);
-	writeOutput('theLen:' & theLen);
+	/**
+	 * Parses my SES format. A blog post uses /YYYY/MMMM/TITLE or /YYYY/MMMM/DDDD/TITLE
+	 * 
 	 */ 
-	
-	/* Return an empty struct if there are no URL vars or the number of URL variables exceeds 4 */
-	if (len(urlVars) is 0 or urlvars is "/" or len(theLen) GT 4) return r;
-	
-	// handles categories and pages
-	if (theLen is 1) {
-		urlVars = replace(urlVars, "/","");
-		// See if the page exists
-		if (application.blog.posts.pageExists(postAlias=urlVars)){
-			r.pageName = urlVars;	
-		} else {
-			// We assume that it's a category
-			r.categoryName = urlVars;
+	function parseMySES() {
+		var urlVars=reReplaceNoCase(trim(cgi.path_info), '.+\.cfm/? *', '');
+		var r = structNew();
+		var theLen = listLen(urlVars,"/");
+
+		/** Debugging
+		writeOutput('urlVars:' & urlVars);
+		writeOutput('theLen:' & theLen);
+		 */ 
+
+		/* Return an empty struct if there are no URL vars or the number of URL variables exceeds 4 */
+		if (len(urlVars) is 0 or urlvars is "/" or len(theLen) GT 4) return r;
+
+		// handles categories and pages
+		if (theLen is 1) {
+			urlVars = replace(urlVars, "/","");
+			// See if the page exists
+			if (application.blog.posts.pageExists(postAlias=urlVars)){
+				r.pageName = urlVars;	
+			} else {
+				// We assume that it's a category
+				r.categoryName = urlVars;
+			}
+			return r;
 		}
-		return r;
-	}
-	
-	// handles tags
-	if (theLen is 2 and urlVars contains "tag") {
-		urlVars = replace(urlVars, "/tag/","");
-		r.tagName = urlVars;	
-		return r;
-	}
-	
-	// handles users (aka posters, authors)
-	if (theLen is 2 and urlVars contains "postedby") {
-		urlVars = replace(urlVars, "/postedby/","");
-		r.postedby = urlVars;	
-		return r;
-	}
 
-	r.year = listFirst(urlVars,"/");
-	if (theLen gte 2) r.month = listGetAt(urlVars,2,"/");
-	if (theLen gte 3) r.day = listGetAt(urlVars,3,"/");
-	if (theLen gte 4) r.title = listLast(urlVars, "/");
-	return r;
-}
-</cfscript>
-<!---<cfdump var="#parseMySES()#" label="ses">--->
+		// handles tags
+		if (theLen is 2 and urlVars contains "tag") {
+			urlVars = replace(urlVars, "/tag/","");
+			r.tagName = urlVars;	
+			return r;
+		}
 
-<!--- Try to load my info from the URL ... --->
-<cfset sesInfo = parseMySES()> 
+		// handles users (aka posters, authors)
+		if (theLen is 2 and urlVars contains "postedby") {
+			urlVars = replace(urlVars, "/postedby/","");
+			r.postedby = urlVars;	
+			return r;
+		}
+
+		r.year = listFirst(urlVars,"/");
+		if (theLen gte 2) r.month = listGetAt(urlVars,2,"/");
+		if (theLen gte 3) r.day = listGetAt(urlVars,3,"/");
+		if (theLen gte 4) r.title = listLast(urlVars, "/");
+		return r;
+	}
+	// cfdump var="#parseMySES()#" label="ses"
+	// Try to load my info from the URL ...
+	sesInfo = parseMySES();
+</cfscript> 
 
 <!--- I don't have the right info, so we are outa here! --->
 <cfif structIsEmpty(sesInfo)>
@@ -81,57 +80,66 @@ function parseMySES() {
 	
 <!--- Handle pages --->
 <cfif structKeyExists(sesInfo, "pageName")>
-	<cfset params.byAlias = sesInfo.pageName>
-	<cfset url.mode = 'page'>
-	<cfset url.alias = params.byAlias>
+	<cfscript>
+		params.byAlias = sesInfo.pageName;
+		url.mode = 'page';
+		url.alias = params.byAlias;
+	</cfscript>
 	
 <!--- Handle a category --->
 <cfelseif structKeyExists(sesInfo, "categoryName")>
 
-	<cfif len(trim(sesInfo.categoryName)) and len(trim(sesInfo.categoryName)) lte 50>
-		<!--- Set the URL mode, get the categoryId and save it. --->
-		<cfset getCategory = application.blog.categories.getCategory(CategoryAlias=sesInfo.categoryName)>
-		<cfif arrayLen(getCategory) and len(getCategory[1]["CategoryId"])>
-			<cfset url.mode = "category">
-			<cfset url.categoryId = getCategory[1]["CategoryId"]>
-		</cfif>
-	</cfif>
+	<cfscript>
+		if (len(trim(sesInfo.categoryName)) and len(trim(sesInfo.categoryName)) lte 50) {
+			// Set the URL mode, get the categoryId and save it.
+			getCategory = application.blog.categories.getCategory(CategoryAlias=sesInfo.categoryName);
+			if (arrayLen(getCategory) and len(getCategory[1]["CategoryId"])) {
+				url.mode = "category";
+				url.categoryId = getCategory[1]["CategoryId"];
+			}
+		}
+	</cfscript>
 			
 <!--- We have a tag --->
 <cfelseif structKeyExists(sesInfo, "tagName")>
 	
 	<!--- Set the URL mode, get the tagId and save it. --->
-	<cfset getTag = application.blog.tags.getTag(TagAlias=sesInfo.tagName)>
-	<cfif arrayLen(getTag) and len(getTag[1]["TagId"])>
-		<cfset url.mode = "tag">
-		<cfset url.tagId = getTag[1]["TagId"]>
-	</cfif>
+	<cfscript>
+		getTag = application.blog.tags.getTag(TagAlias=sesInfo.tagName);
+		if (arrayLen(getTag) and len(getTag[1]["TagId"])) {
+			url.mode = "tag";
+			url.tagId = getTag[1]["TagId"];
+		}
+	</cfscript>
 	
 <!--- We have a blog poster/user/author --->
 <cfelseif structKeyExists(sesInfo, "postedby")>
 
-	<cfif len(trim(sesInfo.postedby)) and len(trim(sesInfo.postedby)) lte 50>
-		<!--- Set the mode and user name --->
-		<cfset username = application.blog.users.getUserByName(sesInfo.postedby)>
-		<cfif len(username)>
-			<cfset url.mode = "postedby">
-			<cfset URL.authorName = sesInfo.postedby>
-			<cfset url.postedby = username>
-		</cfif>
-	</cfif>
+	<cfscript>
+		if (len(trim(sesInfo.postedby)) and len(trim(sesInfo.postedby)) lte 50) {
+			// Set the mode and user name
+			username = application.blog.users.getUserByName(sesInfo.postedby);
+			if (len(username)) {
+				url.mode = "postedby";
+				URL.authorName = sesInfo.postedby;
+				url.postedby = username;
+			}
+		}
+	</cfscript>
 
 <!--- By month --->
 <cfelseif not structKeyExists(sesInfo, "title")>
 
-	<cfset url.month = sesInfo.month>
-	<cfset url.year = sesInfo.year>
-	
-	<cfif structKeyExists(sesInfo, "day")>
-		<cfset url.day = sesInfo.day>
-		<cfset url.mode = "day">
-	<cfelse>
-		<cfset url.mode = "month">
-	</cfif>
+	<cfscript>
+		url.month = sesInfo.month;
+		url.year = sesInfo.year;
+		if (structKeyExists(sesInfo, "day")) {
+			url.day = sesInfo.day;
+			url.mode = "day";
+		} else {
+			url.mode = "month";
+		}
+	</cfscript>
 	
 <!--- This is a full blog entry --->
 <cfelse>
@@ -142,15 +150,16 @@ function parseMySES() {
 		<cfexit method="exitTag">
 	</cfif>
 	
-	<cfset params.byMonth = sesInfo.month>
-	<cfset params.byYear = sesInfo.year>
-	<cfif structKeyExists(sesInfo,"day")>
-		<cfset params.byDay = sesInfo.day>
-	</cfif>
-	
-	<cfset params.byAlias = sesInfo.title>
-	<cfset url.mode = "alias">
-	<cfset url.alias = params.byAlias>
+	<cfscript>
+		params.byMonth = sesInfo.month;
+		params.byYear = sesInfo.year;
+		if (structKeyExists(sesInfo,"day")) {
+			params.byDay = sesInfo.day;
+		}
+		params.byAlias = sesInfo.title;
+		url.mode = "alias";
+		url.alias = params.byAlias;
+	</cfscript>
 
 </cfif>	
 <!---<cfdump var="#URL#" label="url set in parseses">--->

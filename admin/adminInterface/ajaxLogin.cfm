@@ -1,10 +1,14 @@
 	<!--- Windows sign-in (2026-11-13, Sign-in Options window 127): a link under the button when it is turned on. --->
-	<cfset loginWindowsOn = false>
-	<cftry>
-		<cfif not structKeyExists(application, "signIn")><cfset application.signIn = createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".models.SignIn" : "models.SignIn").init()></cfif>
-		<cfset loginWindowsOn = createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".models.WindowsSignIn" : "models.WindowsSignIn").init(application.signIn).isEnabled()>
-		<cfcatch type="any"></cfcatch>
-	</cftry>
+	<cfscript>
+		loginWindowsOn = false;
+		try {
+			if (not structKeyExists(application, "signIn")) {
+				application.signIn = createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".models.SignIn" : "models.SignIn").init();
+			}
+			loginWindowsOn = createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".models.WindowsSignIn" : "models.WindowsSignIn").init(application.signIn).isEnabled();
+		} catch (any cfcatch) {
+		}
+	</cfscript>
 	<form id="ajaxLogin" name="ajaxLogin">
 	<!--- Pass the csrfToken --->
 	<input type="hidden" name="csrfToken" id="csrfToken" value="<cfoutput>#csrfToken#</cfoutput>" />
@@ -74,14 +78,18 @@
 	</cfif><!---<cfif session.isMobile>--->
 	</table>
 	<!--- Two-step sign-in (2026-11-15, models/TwoStep.cfc): shown instead of the table above once the password is right. --->
-	<cfset blockClass = HtmlUtilsObj.getKendoClass('')>
-	<!--- How long Don't ask again on this device lasts (Sign-in Options, 2026-11-16); 0 hides it. --->
-	<cfset ajaxDeviceDays = 30>
-	<cftry>
-		<cfif not structKeyExists(application, "signIn") or not structKeyExists(application.signIn, "keyedHash")><cfset application.signIn = createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".models.SignIn" : "models.SignIn").init()></cfif>
-		<cfset ajaxDeviceDays = createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".models.TwoStep" : "models.TwoStep").init(application.signIn).deviceDays()>
-		<cfcatch type="any"></cfcatch>
-	</cftry>
+	<cfscript>
+		blockClass = HtmlUtilsObj.getKendoClass('');
+		// How long Don't ask again on this device lasts (Sign-in Options, 2026-11-16); 0 hides it.
+		ajaxDeviceDays = 30;
+		try {
+			if (not structKeyExists(application, "signIn") or not structKeyExists(application.signIn, "keyedHash")) {
+				application.signIn = createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".models.SignIn" : "models.SignIn").init();
+			}
+			ajaxDeviceDays = createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".models.TwoStep" : "models.TwoStep").init(application.signIn).deviceDays();
+		} catch (any cfcatch) {
+		}
+	</cfscript>
 	<table id="twoStepTable" align="center" class="k-content adminBlocks" width="100%" cellpadding="5" cellspacing="0" border="0" style="table-layout: fixed; display: none;">
 	<colgroup><col style="width: 20%"><col></colgroup>
 	  <tr>

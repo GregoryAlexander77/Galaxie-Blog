@@ -9,25 +9,21 @@
 		condensedGridView = false;
 		// The popular posts are shown in a scrollable card widget when on the blog landing page.
 		showPopularPosts = false;
+		// The anonymousUserId may not be available if the user is masking stuff. Preset it
+		param name="anonymousUserId" default="";
+		// //**************************************************************************************************************
+		// 		Create custom security token keys
+		// //***************************************************************************************************************
+		// Use to delete the cookies for testing.
+		// cfset exists= structdelete(session, 'encryptionKey', true)/
+		// cfset exists= structdelete(session, 'serviceKey', true)/
+		// See if the encryptionKey and the serviceKey have been created in the session scope. If they don't exist, create them.
+		if (not isDefined("session.encryptionKey") or not isDefined("session.serviceKey")) {
+			// Create unique token keys
+			cfinvoke(component=ProxyControllerObj, method="createTokenKeys", returnvariable="createTokenKeys");
+			// Store the value in session cookies.
+			session.encryptionKey = createTokenKeys.encryptionKey;
+			session.serviceKey = createTokenKeys.serviceKey;
+		}
 	</cfscript>
-	<!--- The anonymousUserId may not be available if the user is masking stuff. Preset it --->
-	<cfparam name="anonymousUserId" default="">
-		
-	<!--- //**************************************************************************************************************
-			Create custom security token keys
-	//*************************************************************************************************************** --->
-		
-	<!--- Use to delete the cookies for testing.
-	<cfset exists= structdelete(session, 'encryptionKey', true)/>
-	<cfset exists= structdelete(session, 'serviceKey', true)/>
-	--->
-
-	<!--- See if the encryptionKey and the serviceKey have been created in the session scope. If they don't exist, create them. --->
-	<cfif not isDefined("session.encryptionKey") or not isDefined("session.serviceKey")>
-		<!--- Create unique token keys --->
-		<cfinvoke component="#ProxyControllerObj#" method="createTokenKeys" returnvariable="createTokenKeys" />
-		<!--- Store the value in session cookies. --->
-		<cfset session.encryptionKey = createTokenKeys.encryptionKey>
-		<cfset session.serviceKey = createTokenKeys.serviceKey>
-	</cfif>
 			

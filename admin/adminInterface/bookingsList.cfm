@@ -2,11 +2,15 @@
 jsGrid otherwise (includes/grids/kendo|jsGrid/bookings.cfm). Opened with createAdminInterfaceWindow(94, range), range = upcoming
 (the default), past or all. Open shows a booking (window 95), where it can be approved, cancelled or marked completed. Bookings
 are never deleted, so their history is kept. --->
-<cfset bookingsRange = listFind("upcoming,past,all", URL.optArgs) ? URL.optArgs : "upcoming">
-<cfset bookingsPendingCount = 0>
-<cfloop array="#application.bookings.getBookingsForList('upcoming')#" index="thisBooking">
-	<cfif thisBooking.status eq "pending"><cfset bookingsPendingCount = bookingsPendingCount + 1></cfif>
-</cfloop>
+<cfscript>
+	bookingsRange = listFind("upcoming,past,all", URL.optArgs) ? URL.optArgs : "upcoming";
+	bookingsPendingCount = 0;
+	for (thisBooking in application.bookings.getBookingsForList('upcoming')) {
+		if (thisBooking.status eq "pending") {
+			bookingsPendingCount = bookingsPendingCount + 1;
+		}
+	}
+</cfscript>
 <script>
 	<!--- Called by the booking window after a change, so the list stays current. --->
 	function refreshBookingsListWindow() {

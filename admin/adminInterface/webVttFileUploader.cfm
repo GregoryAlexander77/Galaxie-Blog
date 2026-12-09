@@ -1,13 +1,14 @@
 	<cfsilent>
 	<!--- Set the uppy theme. --->
-	<cfif darkTheme>
-		<cfset uppyTheme = 'dark'>
-	<cfelse>
-		<cfset uppyTheme = 'light'>
-	</cfif>
-		
-	<!--- Not used yet- Get the kendo primay button color in order to reset the uppy actionBtn--upload color --->
-	<cfset primaryButtonColor = application.blog.themes.getPrimaryColorsByTheme(kendoTheme:kendoTheme,setting:'accentColor')>
+	<cfscript>
+		if (darkTheme) {
+			uppyTheme = 'dark';
+		} else {
+			uppyTheme = 'light';
+		}
+		// Not used yet- Get the kendo primay button color in order to reset the uppy actionBtn--upload color
+		primaryButtonColor = application.blog.themes.getPrimaryColorsByTheme(kendoTheme:kendoTheme,setting:'accentColor');
+	</cfscript>
 	</cfsilent>
     <div id="webVttFileUpload"></div>
     <script>

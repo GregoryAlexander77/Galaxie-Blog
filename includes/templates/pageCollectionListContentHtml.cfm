@@ -2,51 +2,55 @@
 Two callers, two different sources for which Collections to show:
 - pageTypeId=22 (Configure Homepage set to one or more Collections): homepageCollectionIdList holds the admin's own explicit, ordered selection.
 - pageTypeId=23 (the fixed /collections "browse all" page): homepageCollectionIdList is not set, so this falls back to every visible (2+ member) Collection, alphabetical - same list Configure Homepage's own picker offers. --->
-<cfparam name="homepageCollectionIdList" default="">
-
-<!--- Cached as one unit (galaxieCache) - the two branches below show different content (the admin's curated pick
-vs every eligible Collection via getEligiblePageCollectionsForHomepage's own N+1 member-count query), so they need
-separate cache keys; homepageCollectionIdList itself always reflects the CURRENT Configure Homepage setting (not a
-per-request-varying param), so a cache key based only on which branch we're in - not its actual contents - is safe.
-Theme is included since numColumns/kCardClass below depend on showSidebar, which is theme-breakpoint-driven. Nothing
-after this file reads any of its variables, so it's safe to cache in full. See flushGalaxieCache's "pageCollection"
-case (blog.cfc) for invalidation - covers any Page Collection change and any Configure Homepage save. --->
-<cfset pageCollectionListCacheKey = buildCacheKey(len(homepageCollectionIdList) ? "pageCollectionListCurated" : "pageCollectionListBrowseAll", themeId)>
+<cfscript>
+	param name="homepageCollectionIdList" default="";
+	// Cached as one unit (galaxieCache) - the two branches below show different content (the admin's curated pick
+	// vs every eligible Collection via getEligiblePageCollectionsForHomepage's own N+1 member-count query), so they need
+	// separate cache keys; homepageCollectionIdList itself always reflects the CURRENT Configure Homepage setting (not a
+	// per-request-varying param), so a cache key based only on which branch we're in - not its actual contents - is safe.
+	// Theme is included since numColumns/kCardClass below depend on showSidebar, which is theme-breakpoint-driven. Nothing
+	// after this file reads any of its variables, so it's safe to cache in full. See flushGalaxieCache's "pageCollection"
+	// case (blog.cfc) for invalidation - covers any Page Collection change and any Configure Homepage save.
+	pageCollectionListCacheKey = buildCacheKey(len(homepageCollectionIdList) ? "pageCollectionListCurated" : "pageCollectionListBrowseAll", themeId);
+</cfscript>
 <cfmodule template="#application.baseUrl#/includes/helpers/galaxieCache.cfm" cachename="#pageCollectionListCacheKey#" scope="html" file="#application.baseUrl#/cache/pageCollections/#pageCollectionListCacheKey#.cfm" timeout="#(24*3600)#" debug="false" disabled="#application.disableCache#">
-<cfset orderedHomepageCollections = []>
-<cfif len(homepageCollectionIdList)>
-	<!--- pageTypeId=22: the admin explicitly curated this exact set on Configure Homepage - "Featured" fits. --->
-	<cfset collectionListHeading = "Featured Collections">
-	<cfset allCollectionsForHomepage = application.blog.pageCollections.getAllPageCollections()>
-	<cfloop list="#homepageCollectionIdList#" index="oneHomepageCollectionId">
-		<cfloop array="#allCollectionsForHomepage#" index="oneCollectionRow">
-			<cfif oneCollectionRow.pageCollectionId eq oneHomepageCollectionId>
-				<cfset arrayAppend(orderedHomepageCollections, oneCollectionRow)>
-			</cfif>
-		</cfloop>
-	</cfloop>
-<cfelse>
-	<!--- pageTypeId=23: the fixed /collections "browse all" page - this is EVERY visible Collection, not a curated
-	pick, so "Featured" would be misleading here. --->
-	<cfset collectionListHeading = "Collections">
-	<cfset orderedHomepageCollections = application.blog.pageCollections.getEligiblePageCollectionsForHomepage()>
-</cfif>
-
-<cfobject component="#application.rendererComponentPath#" name="RendererObj">
+<cfscript>
+	orderedHomepageCollections = [];
+	if (len(homepageCollectionIdList)) {
+		// pageTypeId=22: the admin explicitly curated this exact set on Configure Homepage - "Featured" fits.
+		collectionListHeading = "Featured Collections";
+		allCollectionsForHomepage = application.blog.pageCollections.getAllPageCollections();
+		cfloop(list=homepageCollectionIdList, index="oneHomepageCollectionId") {
+			for (oneCollectionRow in allCollectionsForHomepage) {
+				if (oneCollectionRow.pageCollectionId eq oneHomepageCollectionId) {
+					arrayAppend(orderedHomepageCollections, oneCollectionRow);
+				}
+			}
+		}
+	} else {
+		// pageTypeId=23: the fixed /collections "browse all" page - this is EVERY visible Collection, not a curated
+		// pick, so "Featured" would be misleading here.
+		collectionListHeading = "Collections";
+		orderedHomepageCollections = application.blog.pageCollections.getEligiblePageCollectionsForHomepage();
+	}
+	RendererObj = createObject("component", application.rendererComponentPath);
+</cfscript>
 <cfsilent>
 	<!--- Same column logic as blogContentHtml.cfm's condensed card grid: one card per row on mobile or when the sidebar is shown, otherwise 3 across. --->
-	<cfif session.isMobile or showSidebar>
-		<cfset numColumns = 1>
-		<cfset cardWidth = "100">
-	<cfelse>
-		<cfset numColumns = 3>
-		<cfset cardWidth = "31">
-	</cfif>
-	<cfif not showSidebar>
-		<cfset kCardClass = "k-card-deck">
-	<cfelse>
-		<cfset kCardClass = "k-card-list">
-	</cfif>
+	<cfscript>
+		if (session.isMobile or showSidebar) {
+			numColumns = 1;
+			cardWidth = "100";
+		} else {
+			numColumns = 3;
+			cardWidth = "31";
+		}
+		if (not showSidebar) {
+			kCardClass = "k-card-deck";
+		} else {
+			kCardClass = "k-card-list";
+		}
+	</cfscript>
 </cfsilent>
 
 <!--- id must be "blogContent", not "contentInnerContainer" - see pageCollectionContentHtml.cfm's own comment on why: it is the id with display:table-cell in blogContentCss.cfm, which is what makes it sit beside #sidebar (also table-cell) instead of the sidebar dropping below it. --->
@@ -59,9 +63,11 @@ case (blog.cfc) for invalidation - covers any Page Collection change and any Con
 				<cfloop from="1" to="#numColumns#" index="colIndex">
 					<cfset cardIndex = ((rowIndex - 1) * numColumns) + colIndex>
 					<cfif cardIndex lte arrayLen(orderedHomepageCollections)>
-						<cfset oneCollection = orderedHomepageCollections[cardIndex]>
-						<!--- Same link-building pattern as Categories/Tags/Posts (makeCategoryLink/makeTagLink/makeLink) - instance.blogUrl already includes /index.cfm, stripped only when a server-side rewrite rule is actually in place (application.serverRewriteRuleInPlace). A plain application.baseUrl & "/" & alias skips that and produces a broken link whenever no rewrite rule exists. --->
-						<cfset collectionUrl = application.blog.makeCollectionLink(oneCollection.pageCollectionId)>
+						<cfscript>
+							oneCollection = orderedHomepageCollections[cardIndex];
+							// Same link-building pattern as Categories/Tags/Posts (makeCategoryLink/makeTagLink/makeLink) - instance.blogUrl already includes /index.cfm, stripped only when a server-side rewrite rule is actually in place (application.serverRewriteRuleInPlace). A plain application.baseUrl & "/" & alias skips that and produces a broken link whenever no rewrite rule exists.
+							collectionUrl = application.blog.makeCollectionLink(oneCollection.pageCollectionId);
+						</cfscript>
 						<div class="k-card" style="width: <cfoutput>#cardWidth#</cfoutput>%;">
 							<div class="k-card-body">
 								<!--- Carousel, map, video or gradient hero first (see Renderer.cfc's renderPageCollectionHero) - not wrapped in the card link, since the carousel/map/video have their own controls. --->
@@ -70,11 +76,24 @@ case (blog.cfc) for invalidation - covers any Page Collection change and any Con
 									<cfoutput>#collectionHeroHtml#</cfoutput>
 								<cfelse>
 								<a href="<cfoutput>#collectionUrl#</cfoutput>" aria-label="<cfoutput>#oneCollection.title#</cfoutput>">
-									<cfparam name="request.galaxieCardPriority" default="0"><cfset request.galaxieCardPriority = request.galaxieCardPriority + 1><cfif len(oneCollection.heroImageUrl)>
+									<cfscript>
+										param name="request.galaxieCardPriority" default="0";
+										request.galaxieCardPriority = request.galaxieCardPriority + 1;
+									</cfscript><cfif len(oneCollection.heroImageUrl)>
 										<!--- The card-sized copy of the picture when there is one (2026-10-31, Image.cfc getCardImageUrl). --->
-										<cfif not structKeyExists(request, "galaxieImageObj")><cfset request.galaxieImageObj = createObject("component", application.imageComponentPath)></cfif>
-										<cfset thisCardImage = request.galaxieImageObj.getCardImageUrl(oneCollection.heroImageUrl)>
-										<div class="img-hover-zoom img-hover-brightzoom"><cfif request.galaxieCardPriority lte 2><cfset cardImagePriority = ' fetchpriority="high"'><cfelse><cfset cardImagePriority = ""></cfif><!--- The first three cards (the top row on a computer, the first two on a phone) get a plain picture (2026-12-07, PageSpeed Insights): no fade class or data-src, so the lazy loader (defer.js, run after the page has loaded) leaves it alone. It set the same src again, and Chrome then counted the picture as shown only after the page had loaded, so Largest Contentful Paint waited for every script. Its width and height keep its space while it loads. ---><cfif request.galaxieCardPriority lte 3><cfset cardImageSize = RendererObj.getLocalImageSize(thisCardImage)><img class="k-card-image"<cfoutput>#cardImagePriority#</cfoutput> data-type="image" src="<cfoutput>#thisCardImage#</cfoutput>"<cfif len(cardImageSize.width)> width="<cfoutput>#cardImageSize.width#</cfoutput>" height="<cfoutput>#cardImageSize.height#</cfoutput>"</cfif> alt="<cfoutput>#oneCollection.title#</cfoutput>"><cfelse><img class="fade lazied shown k-card-image" data-type="image" data-src="<cfoutput>#thisCardImage#</cfoutput>" alt="<cfoutput>#oneCollection.title#</cfoutput>" data-lazied="IMG" src="<cfoutput>#thisCardImage#</cfoutput>"></cfif></div>
+										<cfscript>
+											if (not structKeyExists(request, "galaxieImageObj")) {
+												request.galaxieImageObj = createObject("component", application.imageComponentPath);
+											}
+											thisCardImage = request.galaxieImageObj.getCardImageUrl(oneCollection.heroImageUrl);
+										</cfscript>
+										<div class="img-hover-zoom img-hover-brightzoom"><cfscript>
+	if (request.galaxieCardPriority lte 2) {
+		cardImagePriority = ' fetchpriority="high"';
+	} else {
+		cardImagePriority = "";
+	}
+</cfscript><!--- The first three cards (the top row on a computer, the first two on a phone) get a plain picture (2026-12-07, PageSpeed Insights): no fade class or data-src, so the lazy loader (defer.js, run after the page has loaded) leaves it alone. It set the same src again, and Chrome then counted the picture as shown only after the page had loaded, so Largest Contentful Paint waited for every script. Its width and height keep its space while it loads. ---><cfif request.galaxieCardPriority lte 3><cfset cardImageSize = RendererObj.getLocalImageSize(thisCardImage)><img class="k-card-image"<cfoutput>#cardImagePriority#</cfoutput> data-type="image" src="<cfoutput>#thisCardImage#</cfoutput>"<cfif len(cardImageSize.width)> width="<cfoutput>#cardImageSize.width#</cfoutput>" height="<cfoutput>#cardImageSize.height#</cfoutput>"</cfif> alt="<cfoutput>#oneCollection.title#</cfoutput>"><cfelse><img class="fade lazied shown k-card-image" data-type="image" data-src="<cfoutput>#thisCardImage#</cfoutput>" alt="<cfoutput>#oneCollection.title#</cfoutput>" data-lazied="IMG" src="<cfoutput>#thisCardImage#</cfoutput>"></cfif></div>
 									<cfelse>
 										<div class="img-hover-zoom img-hover-brightzoom"><cfif request.galaxieCardPriority lte 3><img class="k-card-image" data-type="image" src="<cfoutput>#application.baseUrl#</cfoutput>/images/icons/noMedia.png" alt="<cfoutput>#oneCollection.title#</cfoutput>"><cfelse><img class="fade lazied shown k-card-image" data-type="image" data-src="<cfoutput>#application.baseUrl#</cfoutput>/images/icons/noMedia.png" alt="<cfoutput>#oneCollection.title#</cfoutput>" data-lazied="IMG" src="<cfoutput>#application.baseUrl#</cfoutput>/images/icons/noMedia.png"></cfif></div>
 									</cfif>

@@ -10,35 +10,35 @@
 <!--- 
 ********* Content template common logic *********
 Other than setting the thisTemplate var, this logic is identical for most of the content output templates --->
-<cfset thisTemplate = "subscribePod">
-<!--- The following logic does not need to be modified and will work with most of the content output templates --->
-<!--- Reset our display content output var --->
-<cfset displayContentOutputData = false>
-<!--- This template drives the navigation menu and is a unordered HTML list. This template uses the getContentOutputData function to determine the content. It will display custom content that is in the database or use the default code below if no custom code exists  --->
-<cfinvoke component="#application.blog.themes#" method="getContentOutputData" returnvariable="contentOutputData">
-	<cfinvokeargument name="contentTemplate" value="#thisTemplate#">
-	<cfinvokeargument name="isMobile" value="#session.isMobile#">
-	<cfif isDefined("URL.optArgs") and len(URL.optArgs)>
-		<cfinvokeargument name="themeRef" value="#URL.optArgs#">
-	</cfif>
-</cfinvoke>		
-<!--- Determine if we should display the data or use the default HTML --->
-<cfif len(contentOutputData)>
-	<cfset displayContentOutputData = true>		
-</cfif>
-<!--- ********* End content template logic *********--->
-	
-<!--- handle: http://www.coldfusionjedi.com/forums/messages.cfm?threadid=4DF1ED1F-19B9-E658-9D12DBFBCA680CC6 --->
-<cfset qs = reReplace(cgi.query_string, "<.*?>", "", "all")>
-<cfset qs = reReplace(qs, "[\<\>]", "", "all")>
-<cfset qs = reReplace(qs, "&", "&amp;", "all")>
-			
-<!--- Set the name of the form and the text element. This template is used in two different places and I want to have unique element id's. --->
-<cfif sideBarType eq "div">
-	<cfset subscribeFormId = "subscribeViaDiv">
-<cfelse>
-	<cfset subscribeFormId = "subscribeViaPanel">
-</cfif>
+<cfscript>
+	thisTemplate = "subscribePod";
+	// The following logic does not need to be modified and will work with most of the content output templates
+	// Reset our display content output var
+	displayContentOutputData = false;
+	// This template drives the navigation menu and is a unordered HTML list. This template uses the getContentOutputData function to determine the content. It will display custom content that is in the database or use the default code below if no custom code exists
+	cfinvoke(component=application.blog.themes, method="getContentOutputData", returnvariable="contentOutputData") {
+		cfinvokeargument(name="contentTemplate", value=thisTemplate);
+		cfinvokeargument(name="isMobile", value=session.isMobile);
+		if (isDefined("URL.optArgs") and len(URL.optArgs)) {
+			cfinvokeargument(name="themeRef", value=URL.optArgs);
+		}
+	}
+	// Determine if we should display the data or use the default HTML
+	if (len(contentOutputData)) {
+		displayContentOutputData = true;
+	}
+	// ********* End content template logic *********
+	// handle: http://www.coldfusionjedi.com/forums/messages.cfm?threadid=4DF1ED1F-19B9-E658-9D12DBFBCA680CC6
+	qs = reReplace(cgi.query_string, "<.*?>", "", "all");
+	qs = reReplace(qs, "[\<\>]", "", "all");
+	qs = reReplace(qs, "&", "&amp;", "all");
+	// Set the name of the form and the text element. This template is used in two different places and I want to have unique element id's.
+	if (sideBarType eq "div") {
+		subscribeFormId = "subscribeViaDiv";
+	} else {
+		subscribeFormId = "subscribeViaPanel";
+	}
+</cfscript>
 
 </cfsilent>
 				<cfif displayContentOutputData>

@@ -3,31 +3,43 @@ read this), and who is in them. People are added here by hand; later, group rule
 each saying how the person got in and until when. models/MemberGroups.cfc; the actions are ProxyController.cfc saveMemberGroup,
 deleteMemberGroup, addMemberToGroup and removeGroupMembership (EditUser). --->
 <cfsilent>
-<cfset groupsList = application.memberGroups.getGroups()>
-<!--- Opened for one group (optArgs; a new or empty group picked in Edit Post or Create Post, owner 2026-12-03): that group is first, and open. --->
-<cfset groupsOnlyId = isNumeric(URL.optArgs ?: "") ? int(URL.optArgs) : 0>
-<cfset groupsFromPost = false>
-<cfloop from="1" to="#arrayLen(groupsList)#" index="groupsAt"><cfif groupsOnlyId and groupsList[groupsAt].groupId eq groupsOnlyId>
-	<cfset groupsFromPost = true><cfset groupsFirst = groupsList[groupsAt]><cfset arrayDeleteAt(groupsList, groupsAt)><cfset arrayPrepend(groupsList, groupsFirst)><cfbreak>
-</cfif></cfloop>
-<cfset groupsAllMembers = application.members.getMembersForAdmin()>
-<!--- Admin users, for the message when one is typed in Add a member: [full name, first name, last name, user name, email]. --->
-<cfset groupsUsers = []>
-<cfset groupsUserRows = queryExecute("SELECT FullName, FirstName, LastName, UserName, Email FROM Users WHERE BlogRef = :blogId AND Active = :active",
-	{ blogId = { value = application.BlogDbObj.getBlogId(), cfsqltype = "cf_sql_integer" }, active = { value = 1, cfsqltype = "cf_sql_bit" } })>
-<cfloop query="groupsUserRows"><cfset arrayAppend(groupsUsers, [trim(groupsUserRows.FullName), trim(groupsUserRows.FirstName), trim(groupsUserRows.LastName), trim(groupsUserRows.UserName), trim(groupsUserRows.Email)])></cfloop>
-<!--- Members' own pictures, read once for every group. The table is made when the first picture is saved. --->
-<cfset groupsPictures = {}>
-<cftry>
-	<cfset groupsPictureRows = queryExecute("SELECT MemberRef, Picture FROM MemberPicture WHERE BlogRef = :blogId", { blogId = { value = application.BlogDbObj.getBlogId(), cfsqltype = "cf_sql_integer" } })>
-	<cfloop query="groupsPictureRows"><cfset groupsPictures["m" & groupsPictureRows.MemberRef] = groupsPictureRows.Picture></cfloop>
-	<cfcatch type="any"></cfcatch>
-</cftry>
-<cfset groupsSourceWords = { "rule": "By a rule", "booking": "Booked", "purchase": "Bought", "subscription": "Subscribed" }>
-<!--- Group rules (step 4): the details a condition can look at, and how it compares them. --->
-<cfset groupsDetailLabels = application.members.detailLabels()>
-<cfset groupsOperators = application.memberGroups.ruleOperators()>
-<cfset blockClass = HtmlUtilsObj.getKendoClass('')>
+<cfscript>
+	groupsList = application.memberGroups.getGroups();
+	// Opened for one group (optArgs; a new or empty group picked in Edit Post or Create Post, owner 2026-12-03): that group is first, and open.
+	groupsOnlyId = isNumeric(URL.optArgs ?: "") ? int(URL.optArgs) : 0;
+	groupsFromPost = false;
+	cfloop(from="1", to=arrayLen(groupsList), index="groupsAt") {
+		if (groupsOnlyId and groupsList[groupsAt].groupId eq groupsOnlyId) {
+			groupsFromPost = true;
+			groupsFirst = groupsList[groupsAt];
+			arrayDeleteAt(groupsList, groupsAt);
+			arrayPrepend(groupsList, groupsFirst);
+			break;
+		}
+	}
+	groupsAllMembers = application.members.getMembersForAdmin();
+	// Admin users, for the message when one is typed in Add a member: [full name, first name, last name, user name, email].
+	groupsUsers = [];
+	groupsUserRows = queryExecute("SELECT FullName, FirstName, LastName, UserName, Email FROM Users WHERE BlogRef = :blogId AND Active = :active",
+	{ blogId = { value = application.BlogDbObj.getBlogId(), cfsqltype = "cf_sql_integer" }, active = { value = 1, cfsqltype = "cf_sql_bit" } });
+	cfloop(query="groupsUserRows") {
+		arrayAppend(groupsUsers, [trim(groupsUserRows.FullName), trim(groupsUserRows.FirstName), trim(groupsUserRows.LastName), trim(groupsUserRows.UserName), trim(groupsUserRows.Email)]);
+	}
+	// Members' own pictures, read once for every group. The table is made when the first picture is saved.
+	groupsPictures = {};
+	try {
+		groupsPictureRows = queryExecute("SELECT MemberRef, Picture FROM MemberPicture WHERE BlogRef = :blogId", { blogId = { value = application.BlogDbObj.getBlogId(), cfsqltype = "cf_sql_integer" } });
+		cfloop(query="groupsPictureRows") {
+			groupsPictures["m" & groupsPictureRows.MemberRef] = groupsPictureRows.Picture;
+		}
+	} catch (any cfcatch) {
+	}
+	groupsSourceWords = { "rule": "By a rule", "booking": "Booked", "purchase": "Bought", "subscription": "Subscribed" };
+	// Group rules (step 4): the details a condition can look at, and how it compares them.
+	groupsDetailLabels = application.members.detailLabels();
+	groupsOperators = application.memberGroups.ruleOperators();
+	blockClass = HtmlUtilsObj.getKendoClass('');
+</cfscript>
 </cfsilent>
 <style>
 	#memberGroupsBox .mgPeople { border-collapse: collapse; }
@@ -88,9 +100,11 @@ deleteMemberGroup, addMemberToGroup and removeGroupMembership (EditUser). --->
 <!--- One line per group, opened with a click, like Blog Options (owner, 2026-12-03). --->
 <ul id="memberGroupsPanelBar">
 	<cfloop array="#groupsList#" index="thisGroup">
-	<cfset thisGroupPeople = application.memberGroups.getGroupMembers(thisGroup.groupId)>
-	<!--- By name; someone without one goes by their email address. --->
-	<cfset arraySort(thisGroupPeople, function(a, b) { return compareNoCase(len(trim(a.name)) ? trim(a.name) : a.email, len(trim(b.name)) ? trim(b.name) : b.email); })>
+	<cfscript>
+		thisGroupPeople = application.memberGroups.getGroupMembers(thisGroup.groupId);
+		// By name; someone without one goes by their email address.
+		arraySort(thisGroupPeople, function(a, b) { return compareNoCase(len(trim(a.name)) ? trim(a.name) : a.email, len(trim(b.name)) ? trim(b.name) : b.email); });
+	</cfscript>
 	<li data-group="#thisGroup.groupId#"><span class="mgTitle"><b>#encodeForHtml(thisGroup.name)#</b>&nbsp; #thisGroup.members# member#thisGroup.members eq 1 ? "" : "s"#</span>
 	<div class="k-content"><div class="mgPanel">
 		<cfif len(thisGroup.description)><div class="k-form-hint" style="display: block; margin-bottom: 8px;">#encodeForHtml(thisGroup.description)#</div></cfif>
@@ -101,8 +115,10 @@ deleteMemberGroup, addMemberToGroup and removeGroupMembership (EditUser). --->
 			<cfloop array="#thisGroupPeople#" index="thisPerson">
 			<cfset thisPersonRow++>
 			<tr class="<cfif thisPersonRow mod 2>mgAlt</cfif><cfif not thisPerson.current> mgRunOut</cfif>">
-				<cfset thisPersonWords = listToArray(trim(len(trim(thisPerson.name)) ? thisPerson.name : thisPerson.email), " ")>
-				<cfset thisPersonInitials = arrayLen(thisPersonWords) ? uCase(left(thisPersonWords[1], 1) & (arrayLen(thisPersonWords) gt 1 ? left(thisPersonWords[arrayLen(thisPersonWords)], 1) : "")) : "">
+				<cfscript>
+					thisPersonWords = listToArray(trim(len(trim(thisPerson.name)) ? thisPerson.name : thisPerson.email), " ");
+					thisPersonInitials = arrayLen(thisPersonWords) ? uCase(left(thisPersonWords[1], 1) & (arrayLen(thisPersonWords) gt 1 ? left(thisPersonWords[arrayLen(thisPersonWords)], 1) : "")) : "";
+				</cfscript>
 				<td class="mgWide mgFace"><cfif len(groupsPictures["m" & thisPerson.memberId] ?: "")><img src="#encodeForHtmlAttribute(groupsPictures["m" & thisPerson.memberId])#" alt="" loading="lazy"><cfelse><span class="k-state-selected">#encodeForHtml(thisPersonInitials)#</span></cfif></td>
 				<td>#encodeForHtml(thisPerson.name)#<cfif thisPerson.status eq "blocked"> (blocked)</cfif><div class="mgNarrow"><a href="mailto:#encodeForHtmlAttribute(thisPerson.email)#" title="Email this member">#encodeForHtml(thisPerson.email)#</a></div></td>
 				<td class="mgWide"><a href="mailto:#encodeForHtmlAttribute(thisPerson.email)#" title="Email this member">#encodeForHtml(thisPerson.email)#</a></td>

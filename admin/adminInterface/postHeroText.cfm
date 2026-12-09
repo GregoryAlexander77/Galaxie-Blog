@@ -8,21 +8,23 @@ and videos have none. --->
 	<p>This post no longer exists.</p>
 	<cfexit>
 </cfif>
-<cfset p = heroTextPost[1]>
-<!--- Which hero the post shows (Hero.cfc, 2026-11-06; it used to count a video as a picture). The hero text sits on the post's own
-media, so a scene above it doesn't count here. --->
-<cfset heroTextHero = application.blog.getHeroes().getHero(p)>
-<cfset heroKind = heroTextHero.mediaKind eq "picture" ? "image" : heroTextHero.mediaKind>
-<!--- The preview's background: the post's own picture or gradient, or a plain dark one. --->
-<cfset previewBackground = heroKind eq "image" ? "url('" & encodeForCss(heroTextHero.heroPictureUrl) & "') center / cover" : (heroKind eq "gradient" ? p["HeroGradient"] : "linear-gradient(135deg, ##1d4350 0%, ##392630 100%)")>
-<cfset heroFonts = application.blog.themes.getFont()>
-<cfset heroFontCss = "">
-<cfset heroFontExt = application.serverSupportsWoff2 ? "woff2" : "woff">
-<cfloop array="#heroFonts#" index="thisFont">
-	<cfif not (isBoolean(thisFont["WebSafeFont"] ?: "") and thisFont["WebSafeFont"]) and len(thisFont["FileName"] ?: "")>
-		<cfset heroFontCss = heroFontCss & '@font-face{font-family:"' & replace(thisFont["Font"], '"', '', 'all') & '";src:url(' & application.baseUrl & '/assets/fonts/' & thisFont["FileName"] & '.' & heroFontExt & ') format("' & heroFontExt & '");font-display:swap;}'>
-	</cfif>
-</cfloop>
+<cfscript>
+	p = heroTextPost[1];
+	// Which hero the post shows (Hero.cfc, 2026-11-06; it used to count a video as a picture). The hero text sits on the post's own
+	// media, so a scene above it doesn't count here.
+	heroTextHero = application.blog.getHeroes().getHero(p);
+	heroKind = heroTextHero.mediaKind eq "picture" ? "image" : heroTextHero.mediaKind;
+	// The preview's background: the post's own picture or gradient, or a plain dark one.
+	previewBackground = heroKind eq "image" ? "url('" & encodeForCss(heroTextHero.heroPictureUrl) & "') center / cover" : (heroKind eq "gradient" ? p["HeroGradient"] : "linear-gradient(135deg, ##1d4350 0%, ##392630 100%)");
+	heroFonts = application.blog.themes.getFont();
+	heroFontCss = "";
+	heroFontExt = application.serverSupportsWoff2 ? "woff2" : "woff";
+	for (thisFont in heroFonts) {
+		if (not (isBoolean(thisFont["WebSafeFont"] ?: "") and thisFont["WebSafeFont"]) and len(thisFont["FileName"] ?: "")) {
+			heroFontCss = heroFontCss & '@font-face{font-family:"' & replace(thisFont["Font"], '"', '', 'all') & '";src:url(' & application.baseUrl & '/assets/fonts/' & thisFont["FileName"] & '.' & heroFontExt & ') format("' & heroFontExt & '");font-display:swap;}';
+		}
+	}
+</cfscript>
 
 <style>
 	<cfoutput>#heroFontCss#</cfoutput>
@@ -111,8 +113,12 @@ media, so a scene above it doesn't count here. --->
 	</tr>
 	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
 	<!--- The glow (owner, 10-19): on its own or with the shadow. An older "glow" shadow opens here as a glow in the shadow's color. --->
-	<cfset glowColour = p["HeroOverlayGlowColor"] ?: "">
-	<cfif not len(glowColour) and (p["HeroOverlayShadow"] ?: "") eq "glow"><cfset glowColour = len(p["HeroOverlayShadowColor"] ?: "") ? p["HeroOverlayShadowColor"] : "##ffffff"></cfif>
+	<cfscript>
+		glowColour = p["HeroOverlayGlowColor"] ?: "";
+		if (not len(glowColour) and (p["HeroOverlayShadow"] ?: "") eq "glow") {
+			glowColour = len(p["HeroOverlayShadowColor"] ?: "") ? p["HeroOverlayShadowColor"] : "##ffffff";
+		}
+	</cfscript>
 	<tr>
 		<td class="#blockClass#" align="right"><label for="heroTextGlowOn">Glow:</label></td>
 		<td class="#blockClass#">

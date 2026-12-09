@@ -1,12 +1,14 @@
 <cfsilent>	
 <!--- Get the current theme --->
-<cfset selectedThemeAlias = trim(application.blog.themes.getSelectedThemeAlias())>
-<!--- Get the Theme data for this theme. --->
-<cfset getTheme = application.blog.themes.getTheme(themeAlias=selectedThemeAlias)>	
-<!--- Set the Kendo theme --->
-<cfset kendoTheme = getTheme[1]["KendoTheme"]>
-<!--- Is this a dark theme (such as Orion)? --->
-<cfset darkTheme = getTheme[1]["DarkTheme"]>
+<cfscript>
+	selectedThemeAlias = trim(application.blog.themes.getSelectedThemeAlias());
+	// Get the Theme data for this theme.
+	getTheme = application.blog.themes.getTheme(themeAlias=selectedThemeAlias);
+	// Set the Kendo theme
+	kendoTheme = getTheme[1]["KendoTheme"];
+	// Is this a dark theme (such as Orion)?
+	darkTheme = getTheme[1]["DarkTheme"];
+</cfscript>
 </cfsilent>
 <style>
 	#about {

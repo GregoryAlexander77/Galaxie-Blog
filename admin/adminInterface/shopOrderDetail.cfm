@@ -104,8 +104,10 @@
 	</cfif>
 
 	<!--- Shipping: a paid order, or a partly refunded one (2026-10-21), whose status stays while ShippedAt says it went. --->
-	<cfset orderCanShip = shopOrder.needsShipping and (shopOrder.status eq "paid" or (shopOrder.status eq "partlyRefunded" and not isDate(shopOrder.shippedAt)))>
-	<cfset orderCanUnship = shopOrder.needsShipping and (shopOrder.status eq "shipped" or (shopOrder.status eq "partlyRefunded" and isDate(shopOrder.shippedAt)))>
+	<cfscript>
+		orderCanShip = shopOrder.needsShipping and (shopOrder.status eq "paid" or (shopOrder.status eq "partlyRefunded" and not isDate(shopOrder.shippedAt)));
+		orderCanUnship = shopOrder.needsShipping and (shopOrder.status eq "shipped" or (shopOrder.status eq "partlyRefunded" and isDate(shopOrder.shippedAt)));
+	</cfscript>
 	<cfif orderCanShip or orderCanUnship or shopOrder.refundable gt 0>
 	<cfset blockClass = HtmlUtilsObj.getKendoClass(blockClass)>
 	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
@@ -130,7 +132,10 @@
 		</cfif>
 	</cfif>
 	<!--- Notes (2026-10-22): a private note on this, at the bottom of the window. --->
-	<cfset notesKind = "order"><cfset notesItemId = shopOrder.shopOrderId><cfinclude template="adminNotes.cfm">
+	<cfscript>
+		notesKind = "order";
+		notesItemId = shopOrder.shopOrderId;
+	</cfscript><cfinclude template="adminNotes.cfm">
 </table>
 </cfoutput>
 </cfif>

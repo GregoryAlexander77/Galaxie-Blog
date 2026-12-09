@@ -3,24 +3,22 @@
 	by a version number, so this one doesn't run until then (2026-11-22). --->
 
 <!--- 0. The tables for outgoing webhooks (2026-11-22, Integrations window). ORM normally makes them when the blog restarts after the upload. --->
-<cfset ensureOrmTables("Webhook,WebhookDelivery,ApiToken,ApiChange,Plugin,PluginSetting")>
-
-<!--- 0b. The home page settings 4.8 added, empty on a blog from before 4.8 until Configure Homepage is used (2026-12-02): the latest posts, as on a new blog. --->
-<cfloop list="HomepageShowPages,HomepageShowCollections,HomepageShowBlogPosts" item="homepageColumn">
-	<cfset ormExecuteQuery("UPDATE BlogOption SET #homepageColumn# = :homepageDefault WHERE #homepageColumn# IS NULL", { homepageDefault: javacast("boolean", homepageColumn eq "HomepageShowBlogPosts") })>
-</cfloop>
-<cfloop list="HomepagePageIdList,HomepageCollectionIdList" item="homepageColumn">
-	<cfset ormExecuteQuery("UPDATE BlogOption SET #homepageColumn# = :blank WHERE #homepageColumn# IS NULL", { blank: "" })>
-</cfloop>
-
-<!--- 1. Files the blog added to the old static folders go to assets/ first, so removing the old folders can't lose them. --->
-<cfloop list="js,css,fonts,images,libs" item="folderName">
-	<cfset moveLeftoverFiles("common/#folderName#", "assets/#folderName#")>
-</cfloop>
-<cfset moveLeftoverFiles("common/data", "tools/data")>
-
-<!--- 2. The old addresses saved in the database. Only these folders moved; /images/ and /enclosures/ keep their addresses. --->
-<cfset replaceSavedText(
+<cfscript>
+	ensureOrmTables("Webhook,WebhookDelivery,ApiToken,ApiChange,Plugin,PluginSetting");
+	// 0b. The home page settings 4.8 added, empty on a blog from before 4.8 until Configure Homepage is used (2026-12-02): the latest posts, as on a new blog.
+	cfloop(list="HomepageShowPages,HomepageShowCollections,HomepageShowBlogPosts", item="homepageColumn") {
+		ormExecuteQuery("UPDATE BlogOption SET #homepageColumn# = :homepageDefault WHERE #homepageColumn# IS NULL", { homepageDefault: javacast("boolean", homepageColumn eq "HomepageShowBlogPosts") });
+	}
+	cfloop(list="HomepagePageIdList,HomepageCollectionIdList", item="homepageColumn") {
+		ormExecuteQuery("UPDATE BlogOption SET #homepageColumn# = :blank WHERE #homepageColumn# IS NULL", { blank: "" });
+	}
+	// 1. Files the blog added to the old static folders go to assets/ first, so removing the old folders can't lose them.
+	cfloop(list="js,css,fonts,images,libs", item="folderName") {
+		moveLeftoverFiles("common/#folderName#", "assets/#folderName#");
+	}
+	moveLeftoverFiles("common/data", "tools/data");
+	// 2. The old addresses saved in the database. Only these folders moved; /images/ and /enclosures/ keep their addresses.
+	replaceSavedText(
 	[ "Post.Body", "Post.MoreBody", "Post.PostHeader", "Post.CSS", "Post.JavaScript", "CarouselItem.CarouselItemBody",
 	  "Container.ContainerContent", "ContentOutput.ContentOutput", "ContentOutput.ContentOutputMobile", "CustomWindowContent.Content",
 	  "ThemeSetting.CustomHeaderHtml", "ThemeSetting.FavIconHtml", "ThemeSetting.TailEndScripts", "BlogOption.KendoFolderPath",
@@ -28,14 +26,15 @@
 	[ { from: "/common/libs/", to: "/assets/libs/" }, { from: "/common/js/", to: "/assets/js/" }, { from: "/common/css/", to: "/assets/css/" },
 	  { from: "/common/fonts/", to: "/assets/fonts/" }, { from: "/common/images/", to: "/assets/images/" },
 	  { from: "/common/cfc/ProxyController.cfc", to: "/api/ProxyController.cfc" }, { from: "/common/services/", to: "/api/" } ]
-)>
-<cfif structKeyExists(application, "BlogOptionDbObj")><cfset application.kendoFolderPath = application.BlogOptionDbObj.getKendoFolderPath()></cfif>
-<cfset application.blog.flushGalaxieCache(type = "all")>
-
-<!--- 3. The old copies. common/cfc/Application.cfc stays (it keeps anything left there from being requested), and so do
-	common/services (its pages forward to api/ for addresses saved outside the blog) and org/camden/blog/blog.ini.cfm with
-	the Application.cfm next to it (an older version's settings; removeFiles never removes them). --->
-<cfset removeFiles([
+);
+	if (structKeyExists(application, "BlogOptionDbObj")) {
+		application.kendoFolderPath = application.BlogOptionDbObj.getKendoFolderPath();
+	}
+	application.blog.flushGalaxieCache(type = "all");
+	// 3. The old copies. common/cfc/Application.cfc stays (it keeps anything left there from being requested), and so do
+	// common/services (its pages forward to api/ for addresses saved outside the blog) and org/camden/blog/blog.ini.cfm with
+	// the Application.cfm next to it (an older version's settings; removeFiles never removes them).
+	removeFiles([
 	"common/cfc/AdminHome.cfc",
 	"common/cfc/AdminNotes.cfc",
 	"common/cfc/BlogPackage.cfc",
@@ -94,4 +93,5 @@
 	"common/data", "common/db", "common/function", "common/java", "common/utilities", "common/codeWriter",
 	"org/camden/blog/blog.cfc", "org/camden/blog/utils.cfc", "org/camden/blog/getPostFromWhere.cfm", "org/camden/blog/getPostOrderBy.cfm",
 	"org/captcha", "org/gregoryalexander", "xmlrpc", "tags"
-])>
+]);
+</cfscript>

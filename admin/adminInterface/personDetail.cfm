@@ -5,20 +5,22 @@ createAdminInterfaceWindow(103, personCardId); 0 makes a new one, with otherArgs
 start with. The name and the email address are required: visitors' messages from the profile are emailed there, and the email
 address is how it's matched to the person in Members. Saved by ProxyController.cfc's savePersonCard -> People.cfc saveGuest,
 which checks everything again on the server. --->
-<cfset personCardId = val(URL.optArgs)>
-<cfset person = personCardId gt 0 ? application.events.getPeople().getCard("guest:" & personCardId, true) : {}>
-<cfset isNewPerson = structIsEmpty(person)>
-<cfif isNewPerson>
-	<cfset person = { id: 0, name: "", email: "", website: "", picture: "", biography: "", facebookUrl: "", linkedInUrl: "", instagramUrl: "", twitterUrl: "", active: true }>
-	<!--- A person added from a dropdown starts with the name typed there (otherArgs). --->
-	<cfif structKeyExists(URL, "otherArgs") and len(trim(URL.otherArgs)) and not listFindNoCase("undefined,null", trim(URL.otherArgs))>
-		<cfset person.name = left(trim(URL.otherArgs), 125)>
-	</cfif>
-	<!--- From a person's page in Members: their email address too (otherArgs1). --->
-	<cfif structKeyExists(URL, "otherArgs1") and isValid("email", trim(URL.otherArgs1))>
-		<cfset person.email = left(trim(URL.otherArgs1), 255)>
-	</cfif>
-</cfif>
+<cfscript>
+	personCardId = val(URL.optArgs);
+	person = personCardId gt 0 ? application.events.getPeople().getCard("guest:" & personCardId, true) : {};
+	isNewPerson = structIsEmpty(person);
+	if (isNewPerson) {
+		person = { id: 0, name: "", email: "", website: "", picture: "", biography: "", facebookUrl: "", linkedInUrl: "", instagramUrl: "", twitterUrl: "", active: true };
+		// A person added from a dropdown starts with the name typed there (otherArgs).
+		if (structKeyExists(URL, "otherArgs") and len(trim(URL.otherArgs)) and not listFindNoCase("undefined,null", trim(URL.otherArgs))) {
+			person.name = left(trim(URL.otherArgs), 125);
+		}
+		// From a person's page in Members: their email address too (otherArgs1).
+		if (structKeyExists(URL, "otherArgs1") and isValid("email", trim(URL.otherArgs1))) {
+			person.email = left(trim(URL.otherArgs1), 255);
+		}
+	}
+</cfscript>
 
 <script>
 	$(document).ready(function() {

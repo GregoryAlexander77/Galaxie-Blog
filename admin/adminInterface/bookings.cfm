@@ -2,20 +2,23 @@
 consultation, a session, a lesson). Opened from the Bookings icon on the admin home page. Each part opens its own window:
 Locations (88), Booking types (90), Hours (92) and the Bookings list (94).
 See doc/aiDraftArticles/eventsAndFormsDesign.cfm, Part 3. --->
-<cfset bookingLocationCount = arrayLen(application.locations.getLocations())>
-<cfset bookingTypeCount = arrayLen(application.bookings.getBookingTypes())>
-<!--- A button that would open an empty list opens the window to add one instead (owner, 10-16). --->
-<!--- (Locations and Booking types below open the editor for a new one while there are none.) --->
-<cfset bookingTimeZone = application.blog.getBlogTimeZoneId()>
-<!--- Booking pages (2026-10-17): the pages visitors book on. --->
-<cfset bookingPages = application.bookings.getBookingPages()>
-<cfset bookingUpcoming = application.bookings.getBookingsForList("upcoming")>
-<cfset bookingPendingCount = 0>
-<cfloop array="#bookingUpcoming#" index="thisBooking">
-	<cfif thisBooking.status eq "pending"><cfset bookingPendingCount = bookingPendingCount + 1></cfif>
-</cfloop>
-
-<cfset blockClass = HtmlUtilsObj.getKendoClass('')>
+<cfscript>
+	bookingLocationCount = arrayLen(application.locations.getLocations());
+	bookingTypeCount = arrayLen(application.bookings.getBookingTypes());
+	// A button that would open an empty list opens the window to add one instead (owner, 10-16).
+	// (Locations and Booking types below open the editor for a new one while there are none.)
+	bookingTimeZone = application.blog.getBlogTimeZoneId();
+	// Booking pages (2026-10-17): the pages visitors book on.
+	bookingPages = application.bookings.getBookingPages();
+	bookingUpcoming = application.bookings.getBookingsForList("upcoming");
+	bookingPendingCount = 0;
+	for (thisBooking in bookingUpcoming) {
+		if (thisBooking.status eq "pending") {
+			bookingPendingCount = bookingPendingCount + 1;
+		}
+	}
+	blockClass = HtmlUtilsObj.getKendoClass('');
+</cfscript>
 <cfoutput>
 <!--- adminHub: a clearer line between the sections (owner, 10-16). See blogContentCss.cfm. --->
 <table align="center" class="k-content adminBlocks adminHub" width="100%" cellpadding="5" cellspacing="0" border="0" style="table-layout: fixed">

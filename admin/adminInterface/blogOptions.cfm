@@ -1,68 +1,70 @@
 	<!---<cfdump var="#application.BlogOptionDbObj#">--->
 			
 	<!--- Blog options --->
-	<cfset maxEntries = application.BlogOptionDbObj.getEntriesPerBlogPage()>
-	<cfset commentModeration = application.BlogOptionDbObj.getBlogModerated()>
-	<cfset UseCaptcha = application.BlogOptionDbObj.getUseCaptcha()>
-	<cfset gravatarsAllowed = application.BlogOptionDbObj.getAllowGravatar()>
-	<!--- Get the blog options from the Blog Option object --->
-	<cfset blogOptionId = application.BlogOptionDbObj.getBlogOptionId()>
-	<cfset jQueryCDNPath = application.BlogOptionDbObj.getJQueryCDNPath()>
-	<cfset kendoCommercial = application.BlogOptionDbObj.getKendoCommercial()>
-	<cfset kendoFolderPath = application.BlogOptionDbObj.getKendoFolderPath()>
-	<cfset deferKendoCommercialOnPublicSite = application.deferKendoCommercialOnPublicSite>
-	<cfset useSsl = application.BlogOptionDbObj.getUseSsl()>
-	<cfset serverRewriteRuleInPlace = application.BlogOptionDbObj.getServerRewriteRuleInPlace()>
-	<cfset deferScriptsAndCss = application.BlogOptionDbObj.getDeferScriptsAndCss()>
-	<cfset minimizeCode = application.BlogOptionDbObj.getMinimizeCode()>
-	<cfset disableCache = application.BlogOptionDbObj.getDisableCache()>
-	<cfset includeGsap = application.BlogOptionDbObj.getIncludeGsap()>
-	<cfset includeDisqus = application.BlogOptionDbObj.getIncludeDisqus()>
-	<cfset defaultMediaPlayer = application.BlogOptionDbObj.getDefaultMediaPlayer()>
-	<cfset backgroundImageResolution = application.BlogOptionDbObj.getBackgroundImageResolution()>
-	<cfset googleAnalyticsString = application.BlogOptionDbObj.getGoogleAnalyticsString()>
-	<!--- Note: the API for Disqus changed recently, now we only need the blog identifier and the API Key. I am keeping the secret field for potential future use --->
-	<cfset disqusBlogIdentifier = application.BlogOptionDbObj.getDisqusBlogIdentifier()>
-	<cfset disqusApiKey = application.BlogOptionDbObj.getDisqusApiKey()>
-	<cfset disqusApiSecret = application.BlogOptionDbObj.getDisqusApiSecret()>
-	<!--- The following 3 Disqus vars are no longer needed. --->
-	<cfset disqusAuthTokenKey = application.BlogOptionDbObj.getDisqusAuthTokenKey()>
-	<cfset disqusAuthUrl = application.BlogOptionDbObj.getDisqusAuthUrl()>
-	<cfset disqusAuthTokenUrl = application.BlogOptionDbObj.getDisqusAuthTokenUrl()>
-	<cfset azureMapsApiKey = application.BlogOptionDbObj.getAzureMapsApiKey()>
-	<cfset bingMapsApiKey = application.BlogOptionDbObj.getBingMapsApiKey()>
-	<cfset facebookAppId = application.BlogOptionDbObj.getFacebookAppId()>
-	<cfset twitterAppId = application.BlogOptionDbObj.getTwitterAppId()>
-	<cfset defaultImageQuality = application.BlogOptionDbObj.getDefaultImageQuality()>
-	<cfset videoMaxFileSizeMB = application.BlogOptionDbObj.getVideoMaxFileSizeMB()>
-	<cfset noImageFallbackMode = application.BlogOptionDbObj.getNoImageFallbackMode()>
-	<!--- 5.0: how post heroes are shown; an older 'scene' means held (Renderer.cfc getPostHeroStyle). --->
-	<cfset postHeroStyle = createObject("component", application.rendererComponentPath).getPostHeroStyle("")>
-	<cfset heroCarouselImageCount = application.BlogOptionDbObj.getHeroCarouselImageCount()>
-	<cfset heroPoolDisplayMode = application.BlogOptionDbObj.getHeroPoolDisplayMode()>
-	<!--- The generated pictures' shapes and motion (11-03): settings, read here and saved by saveBlogOptions. --->
-	<cfset fallbackArtShapes = application.events.getSetting(0, "fallbackArtShapes", "straight")>
-	<cfset fallbackArtMotion = application.events.getSetting(0, "fallbackArtMotion", "")>
-	<cfset fallbackArtSpeed = application.events.getSetting(0, "fallbackArtSpeed", "")>
-	<cfset releasedPostEmailMode = application.blog.getReleasedPostEmailMode()>
-	<!--- Payments (2026-10-14): never includes a secret - see Payments.cfc getSettings. --->
-	<cfset paymentSettings = application.payments.getSettings()>
-	<!--- Member accounts (2026-10-15) - see Members.cfc. --->
-	<cfset memberSettings = application.members.getSettings()>
-	<!--- Liked by (2026-12-07, owner): names on comment likes. Saved after the rest of Blog Options, through api/Comments.cfc saveCommentLikeNames. --->
-	<cftry>
-		<cfset commentLikeNamesOn = createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".models.CommentReactions" : "models.CommentReactions").init().namesOn()>
-		<cfcatch type="any"><cfset commentLikeNamesOn = true></cfcatch>
-	</cftry>
-	<!--- Live Updates (2026-11-07) - see blog.cfc getLiveUpdates. --->
-	<cfset liveUpdateSettings = application.blog.visitors.getLiveUpdates()>
-	<cfset paymentCurrencies = application.payments.getCurrencies()>
-	<cfset paymentStatus = application.payments.getStatus()>
-		
-	<!--- The azureMapsApiKey is a new variable and it may be null. --->
-	<cfif !isDefined("azureMapsApiKey")>
-		<cfset azureMapsApiKey = "">
-	</cfif>
+	<cfscript>
+		maxEntries = application.BlogOptionDbObj.getEntriesPerBlogPage();
+		commentModeration = application.BlogOptionDbObj.getBlogModerated();
+		UseCaptcha = application.BlogOptionDbObj.getUseCaptcha();
+		gravatarsAllowed = application.BlogOptionDbObj.getAllowGravatar();
+		// Get the blog options from the Blog Option object
+		blogOptionId = application.BlogOptionDbObj.getBlogOptionId();
+		jQueryCDNPath = application.BlogOptionDbObj.getJQueryCDNPath();
+		kendoCommercial = application.BlogOptionDbObj.getKendoCommercial();
+		kendoFolderPath = application.BlogOptionDbObj.getKendoFolderPath();
+		deferKendoCommercialOnPublicSite = application.deferKendoCommercialOnPublicSite;
+		useSsl = application.BlogOptionDbObj.getUseSsl();
+		serverRewriteRuleInPlace = application.BlogOptionDbObj.getServerRewriteRuleInPlace();
+		deferScriptsAndCss = application.BlogOptionDbObj.getDeferScriptsAndCss();
+		minimizeCode = application.BlogOptionDbObj.getMinimizeCode();
+		disableCache = application.BlogOptionDbObj.getDisableCache();
+		includeGsap = application.BlogOptionDbObj.getIncludeGsap();
+		includeDisqus = application.BlogOptionDbObj.getIncludeDisqus();
+		defaultMediaPlayer = application.BlogOptionDbObj.getDefaultMediaPlayer();
+		backgroundImageResolution = application.BlogOptionDbObj.getBackgroundImageResolution();
+		googleAnalyticsString = application.BlogOptionDbObj.getGoogleAnalyticsString();
+		// Note: the API for Disqus changed recently, now we only need the blog identifier and the API Key. I am keeping the secret field for potential future use
+		disqusBlogIdentifier = application.BlogOptionDbObj.getDisqusBlogIdentifier();
+		disqusApiKey = application.BlogOptionDbObj.getDisqusApiKey();
+		disqusApiSecret = application.BlogOptionDbObj.getDisqusApiSecret();
+		// The following 3 Disqus vars are no longer needed.
+		disqusAuthTokenKey = application.BlogOptionDbObj.getDisqusAuthTokenKey();
+		disqusAuthUrl = application.BlogOptionDbObj.getDisqusAuthUrl();
+		disqusAuthTokenUrl = application.BlogOptionDbObj.getDisqusAuthTokenUrl();
+		azureMapsApiKey = application.BlogOptionDbObj.getAzureMapsApiKey();
+		bingMapsApiKey = application.BlogOptionDbObj.getBingMapsApiKey();
+		facebookAppId = application.BlogOptionDbObj.getFacebookAppId();
+		twitterAppId = application.BlogOptionDbObj.getTwitterAppId();
+		defaultImageQuality = application.BlogOptionDbObj.getDefaultImageQuality();
+		videoMaxFileSizeMB = application.BlogOptionDbObj.getVideoMaxFileSizeMB();
+		noImageFallbackMode = application.BlogOptionDbObj.getNoImageFallbackMode();
+		// 5.0: how post heroes are shown; an older 'scene' means held (Renderer.cfc getPostHeroStyle).
+		postHeroStyle = createObject("component", application.rendererComponentPath).getPostHeroStyle("");
+		heroCarouselImageCount = application.BlogOptionDbObj.getHeroCarouselImageCount();
+		heroPoolDisplayMode = application.BlogOptionDbObj.getHeroPoolDisplayMode();
+		// The generated pictures' shapes and motion (11-03): settings, read here and saved by saveBlogOptions.
+		fallbackArtShapes = application.events.getSetting(0, "fallbackArtShapes", "straight");
+		fallbackArtMotion = application.events.getSetting(0, "fallbackArtMotion", "");
+		fallbackArtSpeed = application.events.getSetting(0, "fallbackArtSpeed", "");
+		releasedPostEmailMode = application.blog.getReleasedPostEmailMode();
+		// Payments (2026-10-14): never includes a secret - see Payments.cfc getSettings.
+		paymentSettings = application.payments.getSettings();
+		// Member accounts (2026-10-15) - see Members.cfc.
+		memberSettings = application.members.getSettings();
+		// Liked by (2026-12-07, owner): names on comment likes. Saved after the rest of Blog Options, through api/Comments.cfc saveCommentLikeNames.
+		try {
+			commentLikeNamesOn = createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".models.CommentReactions" : "models.CommentReactions").init().namesOn();
+		} catch (any cfcatch) {
+			commentLikeNamesOn = true;
+		}
+		// Live Updates (2026-11-07) - see blog.cfc getLiveUpdates.
+		liveUpdateSettings = application.blog.visitors.getLiveUpdates();
+		paymentCurrencies = application.payments.getCurrencies();
+		paymentStatus = application.payments.getStatus();
+		// The azureMapsApiKey is a new variable and it may be null.
+		if (!isDefined("azureMapsApiKey")) {
+			azureMapsApiKey = "";
+		}
+	</cfscript>
 		
 	<style>
 		<!--- Hide the default Kendo borders/lines around each item/header/content area for a flat, borderless look. Covers both the older (k-item/k-link/k-content) and newer (k-panelbar-*) Kendo class names, and resets box-shadow/background-image too since some Kendo skins draw the separator line that way instead of with a plain border. Scoped to direct structural children of each item so the real form content (tables, inputs, etc.) nested inside isn't affected. --->
@@ -322,9 +324,11 @@
 	<table align="center" class="k-content adminBlocks" width="100%" cellpadding="2" cellspacing="0">
 	  <cfsilent>
 		<!---The first content class in the table should be empty. --->
-		<cfset thisContentClass = HtmlUtilsObj.getKendoClass('')>
-		<!--- Set the colspan property for borders --->
-		<cfset thisColSpan = "2">
+		<cfscript>
+			thisContentClass = HtmlUtilsObj.getKendoClass('');
+			// Set the colspan property for borders
+			thisColSpan = "2";
+		</cfscript>
 	  </cfsilent>
 	  <tr height="1px">
 		  <td align="left" valign="top" colspan="2" class="<cfoutput>#thisContentClass#</cfoutput>"></td>
@@ -463,8 +467,10 @@
 	  unchanged. --->
 	  <!--- The copy to Galaxie Blog's developer (2026-11-04, owner): off unless checked, saved with the error email settings
 	  (saveBlogOptions developerCopy). Requests that look like bots probing for missing files never go to the developer. --->
-	  <cfset developerCopyValue = application.blog.developerCopyOn()>
-	  <cfset developerCopyHint = "Helps find bugs in Galaxie: the error, its address and the stack trace, never form values or visitors' details. Requests from bots looking for pages that don't exist are never sent. Off unless you check it.">
+	  <cfscript>
+		developerCopyValue = application.blog.developerCopyOn();
+		developerCopyHint = "Helps find bugs in Galaxie: the error, its address and the stack trace, never form values or visitors' details. Requests from bots looking for pages that don't exist are never sent. Off unless you check it.";
+	  </cfscript>
 	  <cfif session.isMobile>
 	  <tr valign="middle">
 		<td class="<cfoutput>#thisContentClass#</cfoutput>" colspan="2">Send Diagnostics?</td>
@@ -513,9 +519,11 @@
 	  </cfif>
 	  <!--- Error emails (2026-10-18): one summary a night (the default) or an email for each new error - models/ErrorDigest.cfc.
 	  Saved with the rest of Blog Options (saveBlogOptions, errorEmailMode/errorDigestHour). --->
-	  <cfset errorDigest = application.blog.getErrorDigest()>
-	  <cfset errorEmailModeValue = errorDigest.mode()>
-	  <cfset errorDigestHourValue = errorDigest.digestHour()>
+	  <cfscript>
+		errorDigest = application.blog.getErrorDigest();
+		errorEmailModeValue = errorDigest.mode();
+		errorDigestHourValue = errorDigest.digestHour();
+	  </cfscript>
 	  <cfsavecontent variable="errorEmailControls"><cfoutput>
 		<select name="errorEmailMode" id="errorEmailMode">
 			<option value="daily"<cfif errorEmailModeValue eq "daily"> selected</cfif>>A nightly summary (recommended)</option>
@@ -617,16 +625,20 @@
 	The Site Wizard's two opt-ins, for a blog that is already running: a blog that was updated, not installed, never saw the
 	wizard's last screen. Not part of the form: Send sends at once (ProxyController.cfc sendHelloNow, Setup.cfc sendHello).
 	//************************************************************************************************--->
-	<cfset helloSentOn = application.events.getSetting(0, "helloSentOn", "")>
-	<cfset cfblogsSentOn = application.events.getSetting(0, "cfblogsSentOn", "")>
+	<cfscript>
+		helloSentOn = application.events.getSetting(0, "helloSentOn", "");
+		cfblogsSentOn = application.events.getSetting(0, "cfblogsSentOn", "");
+	</cfscript>
 	<li>
 		Say Hello and cfblogs.org
 	<div class="k-content">
 	<div style="padding: 15px;">
 		<table align="center" class="k-content adminBlocks" width="100%" cellpadding="2" cellspacing="0">
 		  <cfsilent>
-			<cfset thisContentClass = HtmlUtilsObj.getKendoClass('')>
-			<cfset thisColSpan = "2">
+			<cfscript>
+				thisContentClass = HtmlUtilsObj.getKendoClass('');
+				thisColSpan = "2";
+			</cfscript>
 		  </cfsilent>
 		  <tr height="2px">
 			  <td align="left" valign="top" colspan="<cfoutput>#thisColSpan#</cfoutput>" class="<cfoutput>#thisContentClass#</cfoutput>"></td>
@@ -682,8 +694,10 @@
 	The three spots of the admin home's Up next row. Saved with the rest of Blog Options (saveBlogOptions, upNextPosted);
 	read through AdminHome.cfc getUpNextOrder(). Blog-wide for now; per person would belong in My account.
 	//************************************************************************************************--->
-	<cfset upNextChoices = application.blog.getAdminHome().upNextChoices()>
-	<cfset upNextOrder = application.blog.getAdminHome().getUpNextOrder()>
+	<cfscript>
+		upNextChoices = application.blog.getAdminHome().upNextChoices();
+		upNextOrder = application.blog.getAdminHome().getUpNextOrder();
+	</cfscript>
 	<li>
 		Admin Home
 	<div class="k-content">
@@ -724,18 +738,21 @@
 						Search Engines (2026-11-11, owner 11-09): IndexNow
 	Saved with the rest of Blog Options (saveBlogOptions, indexNowPosted); see models/IndexNow.cfc.
 	//************************************************************************************************--->
-	<cfset indexNowObj = application.blog.getIndexNow()>
-	<cfset indexNowOn = indexNowObj.isOn()>
-	<cfset indexNowTestSite = indexNowObj.isTestSite()>
-	<!--- Is Production unchecked in Blog Settings (2026-11-18): IndexNow stays off and the box can't be checked. --->
-	<cfset indexNowNotProd = not indexNowObj.isProduction()>
-	<cfset indexNowKeyUrl = "">
-	<cfif indexNowOn>
-		<cftry>
-			<cfset indexNowKeyUrl = indexNowObj.keyFileUrl()>
-			<cfcatch type="any"><cfset indexNowKeyUrl = ""></cfcatch>
-		</cftry>
-	</cfif>
+	<cfscript>
+		indexNowObj = application.blog.getIndexNow();
+		indexNowOn = indexNowObj.isOn();
+		indexNowTestSite = indexNowObj.isTestSite();
+		// Is Production unchecked in Blog Settings (2026-11-18): IndexNow stays off and the box can't be checked.
+		indexNowNotProd = not indexNowObj.isProduction();
+		indexNowKeyUrl = "";
+		if (indexNowOn) {
+			try {
+				indexNowKeyUrl = indexNowObj.keyFileUrl();
+			} catch (any cfcatch) {
+				indexNowKeyUrl = "";
+			}
+		}
+	</cfscript>
 	<li>
 		Search Engines
 	<div class="k-content">
@@ -801,9 +818,11 @@
 			
 		  <cfsilent>
 			<!---The first content class in the table should be empty. --->
-			<cfset thisContentClass = HtmlUtilsObj.getKendoClass('')>
-			<!--- Set the colspan property for borders --->
-			<cfset thisColSpan = "2">
+			<cfscript>
+				thisContentClass = HtmlUtilsObj.getKendoClass('');
+				// Set the colspan property for borders
+				thisColSpan = "2";
+			</cfscript>
 		  </cfsilent>
 	
 		  <tr height="1px">
@@ -981,9 +1000,11 @@
 		<table align="center" class="k-content adminBlocks" width="100%" cellpadding="2" cellspacing="0">
 		  <cfsilent>
 			<!---The first content class in the table should be empty. --->
-			<cfset thisContentClass = HtmlUtilsObj.getKendoClass('')>
-			<!--- Set the colspan property for borders --->
-			<cfset thisColSpan = "2">
+			<cfscript>
+				thisContentClass = HtmlUtilsObj.getKendoClass('');
+				// Set the colspan property for borders
+				thisColSpan = "2";
+			</cfscript>
 		  </cfsilent>
 
 		  <!-- Border -->
@@ -1341,11 +1362,13 @@
 		<!--- Picture cards instead of a dropdown (owner, 10-23): each plays a short scroll of its style (heroStyleCards.cfm). --->
 		  <tr>
 			<td class="<cfoutput>#thisContentClass#</cfoutput>" colspan="2" style="padding: 8px 12px;">
-				<cfset heroCardsId = "postHeroStyle">
-				<cfset heroCardsName = "postHeroStyle">
-				<cfset heroCardsValue = postHeroStyle>
-				<cfset heroCardsBlogChoice = "">
-				<cfset heroCardsSmall = false>
+				<cfscript>
+					heroCardsId = "postHeroStyle";
+					heroCardsName = "postHeroStyle";
+					heroCardsValue = postHeroStyle;
+					heroCardsBlogChoice = "";
+					heroCardsSmall = false;
+				</cfscript>
 				<cfinclude template="heroStyleCards.cfm">
 			</td>
 		  </tr>
@@ -1368,9 +1391,11 @@
 		<table align="center" class="k-content adminBlocks" width="100%" cellpadding="2" cellspacing="0">
 		  <cfsilent>
 			<!---The first content class in the table should be empty. --->
-			<cfset thisContentClass = HtmlUtilsObj.getKendoClass('')>
-			<!--- Set the colspan property for borders --->
-			<cfset thisColSpan = "2">
+			<cfscript>
+				thisContentClass = HtmlUtilsObj.getKendoClass('');
+				// Set the colspan property for borders
+				thisColSpan = "2";
+			</cfscript>
 		  </cfsilent>
 		  <!-- Border -->
 		  <tr height="2px">
@@ -1473,8 +1498,10 @@
 		</cfoutput>
 		<!--- The same three keys for each mode. --->
 		<cfloop list="Test,Live" index="paymentMode">
-			<cfset modeKeys = paymentMode eq "Test" ? paymentSettings.test : paymentSettings.live>
-			<cfset modePrefix = paymentMode eq "Test" ? "test" : "live">
+			<cfscript>
+				modeKeys = paymentMode eq "Test" ? paymentSettings.test : paymentSettings.live;
+				modePrefix = paymentMode eq "Test" ? "test" : "live";
+			</cfscript>
 		<cfoutput>
 		  <tr class="blockSpacer"><td colspan="2" class="#blockClass#"></td></tr>
 		  <cfset blockClass = HtmlUtilsObj.getKendoClass(blockClass)>
@@ -1742,9 +1769,11 @@
 			
 		  <cfsilent>
 			<!---The first content class in the table should be empty. --->
-			<cfset thisContentClass = HtmlUtilsObj.getKendoClass('')>
-			<!--- Set the colspan property for borders --->
-			<cfset thisColSpan = "2">
+			<cfscript>
+				thisContentClass = HtmlUtilsObj.getKendoClass('');
+				// Set the colspan property for borders
+				thisColSpan = "2";
+			</cfscript>
 		  </cfsilent>
 	
 		  <tr height="1px">
@@ -1943,9 +1972,11 @@
 		<table align="center" class="k-content adminBlocks" width="100%" cellpadding="2" cellspacing="0">
 		  <cfsilent>
 			<!---The first content class in the table should be empty. --->
-			<cfset thisContentClass = HtmlUtilsObj.getKendoClass('')>
-			<!--- Set the colspan property for borders --->
-			<cfset thisColSpan = "2">
+			<cfscript>
+				thisContentClass = HtmlUtilsObj.getKendoClass('');
+				// Set the colspan property for borders
+				thisColSpan = "2";
+			</cfscript>
 		  </cfsilent>
 				
 		  <!-- Border -->
@@ -2027,9 +2058,11 @@
 			
 		  <cfsilent>
 			<!---The first content class in the table should be empty. --->
-			<cfset thisContentClass = HtmlUtilsObj.getKendoClass('')>
-			<!--- Set the colspan property for borders --->
-			<cfset thisColSpan = "2">
+			<cfscript>
+				thisContentClass = HtmlUtilsObj.getKendoClass('');
+				// Set the colspan property for borders
+				thisColSpan = "2";
+			</cfscript>
 		  </cfsilent>
 			 
 		  <tr height="1px">
@@ -2086,9 +2119,11 @@
 			
 		  <cfsilent>
 			<!---The first content class in the table should be empty. --->
-			<cfset thisContentClass = HtmlUtilsObj.getKendoClass('')>
-			<!--- Set the colspan property for borders --->
-			<cfset thisColSpan = "2">
+			<cfscript>
+				thisContentClass = HtmlUtilsObj.getKendoClass('');
+				// Set the colspan property for borders
+				thisColSpan = "2";
+			</cfscript>
 		  </cfsilent>
 			 
 		  <tr height="1px">
@@ -2335,9 +2370,11 @@
 		<table align="center" class="k-content adminBlocks" width="100%" cellpadding="2" cellspacing="0">
 		  <cfsilent>
 			<!---The first content class in the table should be empty. --->
-			<cfset thisContentClass = HtmlUtilsObj.getKendoClass('')>
-			<!--- Set the colspan property for borders --->
-			<cfset thisColSpan = "2">
+			<cfscript>
+				thisContentClass = HtmlUtilsObj.getKendoClass('');
+				// Set the colspan property for borders
+				thisColSpan = "2";
+			</cfscript>
 		  </cfsilent>
 				
 		  <!-- Border -->
@@ -2383,10 +2420,12 @@
 		  </tr>
 		</cfif>
 		  <!--- Where GreenSock loads from (2026-10-20, moved here from the Scenes window): saved as soon as it is picked. --->
-		  <cfset gsapLibrarySource = application.blog.getScenes().getSetting("librarySource", "cdn")>
-		  <cfset gsapLocalFiles = application.blog.getScenes().getLocalLibraryFiles()>
-		  <cfset gsapHasLocal = arrayFind(gsapLocalFiles, "gsap.min.js") and arrayFind(gsapLocalFiles, "ScrollTrigger.min.js")>
-		  <cfset thisContentClass = HtmlUtilsObj.getKendoClass(thisContentClass)>
+		  <cfscript>
+			gsapLibrarySource = application.blog.getScenes().getSetting("librarySource", "cdn");
+			gsapLocalFiles = application.blog.getScenes().getLocalLibraryFiles();
+			gsapHasLocal = arrayFind(gsapLocalFiles, "gsap.min.js") and arrayFind(gsapLocalFiles, "ScrollTrigger.min.js");
+			thisContentClass = HtmlUtilsObj.getKendoClass(thisContentClass);
+		  </cfscript>
 		  <tr height="1px"><td colspan="2" class="border <cfoutput>#thisContentClass#</cfoutput>"></td></tr>
 		  <tr>
 			<td colspan="2" class="<cfoutput>#thisContentClass#</cfoutput>">
@@ -2436,9 +2475,11 @@
 			
 		  <cfsilent>
 			<!---The first content class in the table should be empty. --->
-			<cfset thisContentClass = HtmlUtilsObj.getKendoClass('')>
-			<!--- Set the colspan property for borders --->
-			<cfset thisColSpan = "2">
+			<cfscript>
+				thisContentClass = HtmlUtilsObj.getKendoClass('');
+				// Set the colspan property for borders
+				thisColSpan = "2";
+			</cfscript>
 		  </cfsilent>
 			 
 		  <tr height="1px">
@@ -2489,4 +2530,8 @@
 	<button id="optionsSubmit" name="optionsSubmit" class="k-button k-primary" type="button">Submit</button>
 
 	<!--- Notes (2026-10-22): a private note on these settings, at the bottom of the window. --->
-	<cfset notesKind = "blogOptions"><cfset notesItemId = 1><cfset notesLayout = "div"><cfinclude template="adminNotes.cfm">
+	<cfscript>
+		notesKind = "blogOptions";
+		notesItemId = 1;
+		notesLayout = "div";
+	</cfscript><cfinclude template="adminNotes.cfm">

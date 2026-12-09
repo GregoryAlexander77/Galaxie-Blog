@@ -3,25 +3,26 @@
 <!--- 
 ********* Content template common logic *********
 Other than setting the thisTemplate var, this logic is identical for most of the content output templates --->
-<cfset thisTemplate = "categoriesPod">
-<!--- The following logic does not need to be modified and will work with most of the content output templates --->
-<!--- Reset our display content output var --->
-<cfset displayContentOutputData = false>
-<!--- This template drives the navigation menu and is a unordered HTML list. This template uses the getContentOutputData function to determine the content. It will display custom content that is in the database or use the default code below if no custom code exists  --->
-<cfinvoke component="#application.blog.themes#" method="getContentOutputData" returnvariable="contentOutputData">
-	<cfinvokeargument name="contentTemplate" value="#thisTemplate#">
-	<cfinvokeargument name="isMobile" value="#session.isMobile#">
-	<cfif isDefined("URL.optArgs") and len(URL.optArgs)>
-		<cfinvokeargument name="themeRef" value="#URL.optArgs#">
-	</cfif>
-</cfinvoke>		
-<!--- Determine if we should display the data or use the default HTML --->
-<cfif len(contentOutputData)>
-	<cfset displayContentOutputData = true>		
-</cfif>
-<!--- ********* End content template logic *********--->
-	
-<cfset categories = application.blog.categories.getCategories(parentCategory=1)>
+<cfscript>
+	thisTemplate = "categoriesPod";
+	// The following logic does not need to be modified and will work with most of the content output templates
+	// Reset our display content output var
+	displayContentOutputData = false;
+	// This template drives the navigation menu and is a unordered HTML list. This template uses the getContentOutputData function to determine the content. It will display custom content that is in the database or use the default code below if no custom code exists
+	cfinvoke(component=application.blog.themes, method="getContentOutputData", returnvariable="contentOutputData") {
+		cfinvokeargument(name="contentTemplate", value=thisTemplate);
+		cfinvokeargument(name="isMobile", value=session.isMobile);
+		if (isDefined("URL.optArgs") and len(URL.optArgs)) {
+			cfinvokeargument(name="themeRef", value=URL.optArgs);
+		}
+	}
+	// Determine if we should display the data or use the default HTML
+	if (len(contentOutputData)) {
+		displayContentOutputData = true;
+	}
+	// ********* End content template logic *********
+	categories = application.blog.categories.getCategories(parentCategory=1);
+</cfscript>
 	
 </cfsilent>
 <cfif displayContentOutputData>
@@ -35,18 +36,19 @@ Other than setting the thisTemplate var, this logic is identical for most of the
 	</cfif>
 	<cfloop from="1" to="#arrayLen(categories)#" index="i">
 		<cfsilent>
-			<cftry>
-				<!--- Extract the values from the category array --->
-				<cfset categoryId = categories[i]["CategoryId"]>
-				<cfset categoryUuid = categories[i]["CategoryUuid"]>
-				<cfset category = categories[i]["Category"]>
-				<cfset categoryPostCount = categories[i]["PostCount"]>
-				<cfset categoryLink = #application.blog.makeCategoryLink(categoryId)#>
-				<cfparam name="categoryRowCount" default="1">
-				<cfcatch type="any">
-					<cfset error = 'Error trying to render Archive Pod'>
-				</cfcatch>
-			</cftry>
+			<cfscript>
+				try {
+					// Extract the values from the category array
+					categoryId = categories[i]["CategoryId"];
+					categoryUuid = categories[i]["CategoryUuid"];
+					category = categories[i]["Category"];
+					categoryPostCount = categories[i]["PostCount"];
+					categoryLink = #application.blog.makeCategoryLink(categoryId)#;
+					param name="categoryRowCount" default="1";
+				} catch (any cfcatch) {
+					error = 'Error trying to render Archive Pod';
+				}
+			</cfscript>
 		</cfsilent>
 		<cfoutput>
 	<cfif isNumeric(categoryPostCount) and categoryPostCount gt 0>

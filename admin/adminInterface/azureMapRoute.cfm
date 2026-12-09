@@ -1,41 +1,41 @@
 	<!---<cfdump var="#URL#">--->
-	<cfset azureMapsKey = application.azureMapsApiKey>
-	<!--- Get the accent color of the selected theme. We will use this to color the map to match the theme. --->
-	<cfset accentColor = application.blog.themes.getPrimaryColorsByTheme(kendoTheme:'default',setting:'accentColor')>
-	<!--- Instantiate the Render.cfc. This will be used to build the HTML for the image if the MediaUrl is present in the database. --->
-	<cfobject component="#application.rendererComponentPath#" name="RendererObj">
-	<!--- Same Page-Collection-vs-Post switch as enclosureImageEditor.cfm - see its comment. --->
-	<cfset isPageCollectionEnclosure = (isDefined("URL.entityType") and URL.entityType eq 'pageCollection')>
-	<!--- From the Scene editor (2026-10-21, owner): createAdminInterfaceWindow(19 or 20, mapId or 0, 'scene'). The map isn't any
-	post's: it is saved on its own and handed back to the Scene editor (window.galaxieSceneMapSaved), which places it in the scene. --->
-	<cfset isSceneMap = isDefined("URL.otherArgs") and URL.otherArgs eq "scene">
-	<cfif isSceneMap>
-		<cfset getPost = [{ "EnclosureMapId": val(URL.optArgs) gt 0 ? val(URL.optArgs) : "" }]>
-	<cfelseif isPageCollectionEnclosure>
-		<cfset getPost = application.blog.pageCollections.getPageCollectionByPageCollectionId(URL.optArgs)>
-	<cfelse>
-		<!--- Get the post ( getPostByPostId(postId, showPendingPosts, showRemovedPosts) ) --->
-		<cfset getPost = application.blog.posts.getPostByPostId(URL.optArgs,true,true)>
-	</cfif>
-	<!---<cfdump var="#getPost#">--->
-		
-	<!--- When the map already contains routes the location does not show up when submitting the form. This flag will turn off the existing directions so that the user has to fill out the form again. --->
-	<cfset showCurrentDirections = false>
-	
-	<cfset mapId = URL.optArgs>
-	<!--- Get the current routes if available --->
-	<cfset enclosureMapId = getPost[1]["EnclosureMapId"]>
-	<cfset mapRouteId = 0>
-	<cfif len(enclosureMapId)>
-		<cfset Data = application.blog.media.getMapRoutesByMapId(enclosureMapId)>
-		<!--- A static map is also an EnclosureMapId but has no route rows yet - eg. turning a static map into a route.
-		Data[1] then doesn't exist ("Key [1] doesn't exist"), so only read it when there is a route; otherwise this
-		starts a new route (mapRouteId 0), same as a post with no map at all. --->
-		<cfif arrayLen(Data)>
-			<cfset mapRouteId = Data[1]["MapRouteId"]>
-		</cfif>
-		<!---<cfdump var="#Data#">--->
-	</cfif>
+	<cfscript>
+		azureMapsKey = application.azureMapsApiKey;
+		// Get the accent color of the selected theme. We will use this to color the map to match the theme.
+		accentColor = application.blog.themes.getPrimaryColorsByTheme(kendoTheme:'default',setting:'accentColor');
+		// Instantiate the Render.cfc. This will be used to build the HTML for the image if the MediaUrl is present in the database.
+		RendererObj = createObject("component", application.rendererComponentPath);
+		// Same Page-Collection-vs-Post switch as enclosureImageEditor.cfm - see its comment.
+		isPageCollectionEnclosure = (isDefined("URL.entityType") and URL.entityType eq 'pageCollection');
+		// From the Scene editor (2026-10-21, owner): createAdminInterfaceWindow(19 or 20, mapId or 0, 'scene'). The map isn't any
+		// post's: it is saved on its own and handed back to the Scene editor (window.galaxieSceneMapSaved), which places it in the scene.
+		isSceneMap = isDefined("URL.otherArgs") and URL.otherArgs eq "scene";
+		if (isSceneMap) {
+			getPost = [{ "EnclosureMapId": val(URL.optArgs) gt 0 ? val(URL.optArgs) : "" }];
+		} else if (isPageCollectionEnclosure) {
+			getPost = application.blog.pageCollections.getPageCollectionByPageCollectionId(URL.optArgs);
+		} else {
+			// Get the post ( getPostByPostId(postId, showPendingPosts, showRemovedPosts) )
+			getPost = application.blog.posts.getPostByPostId(URL.optArgs,true,true);
+		}
+		// cfdump var="#getPost#"
+		// When the map already contains routes the location does not show up when submitting the form. This flag will turn off the existing directions so that the user has to fill out the form again.
+		showCurrentDirections = false;
+		mapId = URL.optArgs;
+		// Get the current routes if available
+		enclosureMapId = getPost[1]["EnclosureMapId"];
+		mapRouteId = 0;
+		if (len(enclosureMapId)) {
+			Data = application.blog.media.getMapRoutesByMapId(enclosureMapId);
+			// A static map is also an EnclosureMapId but has no route rows yet - eg. turning a static map into a route.
+			// Data[1] then doesn't exist ("Key [1] doesn't exist"), so only read it when there is a route; otherwise this
+			// starts a new route (mapRouteId 0), same as a post with no map at all.
+			if (arrayLen(Data)) {
+				mapRouteId = Data[1]["MapRouteId"];
+			}
+			// cfdump var="#Data#"
+		}
+	</cfscript>
 		
 	<!-- Add references to the Azure Maps Map control JavaScript and CSS files. -->
 	<link rel="stylesheet" href="<cfoutput>#application.azureMapsControllerCssUrl#</cfoutput>" type="text/css">
@@ -998,10 +998,12 @@
 		<cfloop from="3" to="12" index="i"><cfsilent>
 			
 			<!--- Determine if the row should be initially hidden or shown. This is set as a variable as I use it to populate the forms with existing records. --->
-			<cfset layerDisplay = 'none'><!--- either table-row or none --->
-			<!--- Hide the current plus (+) icon and show the next destination and plus + icon --->
-			
-			<cfset addDestinationOnClickEvent = "hideLayer('addDestinationRow#i#'); showLayer('locationRow#round(i+1)#'); showLayer('addDestinationRow#round(i+1)#');">
+			<cfscript>
+				layerDisplay = 'none';
+				// either table-row or none
+				// Hide the current plus (+) icon and show the next destination and plus + icon
+				addDestinationOnClickEvent = "hideLayer('addDestinationRow#i#'); showLayer('locationRow#round(i+1)#'); showLayer('addDestinationRow#round(i+1)#');";
+			</cfscript>
 				
 			</cfsilent><cfoutput>
 			<tr id="locationRow#i#" name="locationRow#i#" style="display:#layerDisplay#; height: 35px;">
@@ -1039,55 +1041,54 @@
 			
 	<cfsilent>
 		<!--- Determine which letter to show in the optional rows. I am using a loop from 3 to 12 and need to put its corresponding letter (c,d,e, etc.) --->
-		<cffunction name="getLetterByLoopCount" access="public" returntype="any" output="no">
-			<cfargument name="loopCount" required="true" type="numeric">
+		<cfscript>
+			public any function getLetterByLoopCount(required numeric loopCount) output="no" {
+				switch (arguments.loopCount) {
+					case "3":
+						destinationLetter = "c";
+						break;
+					case "4":
+						destinationLetter = "d";
+						break;
+					case "5":
+						destinationLetter = "e";
+						break;
+					case "6":
+						destinationLetter = "f";
+						break;
+					case "7":
+						destinationLetter = "g";
+						break;
+					case "8":
+						destinationLetter = "h";
+						break;
+					case "9":
+						destinationLetter = "i";
+						break;
+					case "10":
+						destinationLetter = "j";
+						break;
+					case "11":
+						destinationLetter = "k";
+						break;
+					case "12":
+						destinationLetter = "l";
+						break;
+					case "13":
+						destinationLetter = "m";
+						break;
+					case "14":
+						destinationLetter = "n";
+						break;
+					case "15":
+						destinationLetter = "o";
+						break;
+					case "16":
+						destinationLetter ="p";
+						break;
+				}
+				return trim(destinationLetter);
+			}
 
-			<cfswitch expression="#arguments.loopCount#">
-				<cfcase value="3">
-					<cfset destinationLetter = "c">
-				</cfcase>
-				<cfcase value="4">
-					<cfset destinationLetter = "d">
-				</cfcase>
-				<cfcase value="5">
-					<cfset destinationLetter = "e">
-				</cfcase>
-				<cfcase value="6">
-					<cfset destinationLetter = "f">
-				</cfcase>
-				<cfcase value="7">
-					<cfset destinationLetter = "g">
-				</cfcase>
-				<cfcase value="8">
-					<cfset destinationLetter = "h">
-				</cfcase>
-				<cfcase value="9">
-					<cfset destinationLetter = "i">
-				</cfcase>
-				<cfcase value="10">
-					<cfset destinationLetter = "j">
-				</cfcase>
-				<cfcase value="11">
-					<cfset destinationLetter = "k">
-				</cfcase>
-				<cfcase value="12">
-					<cfset destinationLetter = "l">
-				</cfcase>
-				<cfcase value="13">
-					<cfset destinationLetter = "m">
-				</cfcase>
-				<cfcase value="14">
-					<cfset destinationLetter = "n">
-				</cfcase>
-				<cfcase value="15">
-					<cfset destinationLetter = "o">
-				</cfcase>
-				<cfcase value="16">
-					<cfset destinationLetter ="p">
-				</cfcase>
-			</cfswitch>
-
-			<cfreturn trim(destinationLetter)>
-
-		</cffunction>	
+		</cfscript>	
 	</cfsilent>

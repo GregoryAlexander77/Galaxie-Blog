@@ -1,26 +1,26 @@
 	<!--- Instantiate the Render.cfc. This will be used to build the HTML for the image if the MediaUrl is present in the database. --->
-	<cfobject component="#application.rendererComponentPath#" name="RendererObj">
-	
-	<!--- Get the post ( getPostByPostId(postId, showPendingPosts, showRemovedPosts) ) --->
-	<cfset getPost = application.blog.posts.getPostByPostId(URL.optArgs, true, true)>
-	<!---<cfdump var="#getPost#">--->
-	<!--- Get the mapId if present. --->
-	<cfset mapId = getPost[1]["EnclosureMapId"]>
-	<cfif len(mapId)>
-		<!--- Get the map --->
-		<cfset getMap = application.blog.media.getMapByMapId(mapId)>
-		<!--- Get the current video cover URL --->
-		<cfif len(getMap[1]["CustomMarkerUrl"])>
-			<cfset imageUrl = getMap[1]["CustomMarkerUrl"]>
-		<cfelse>
-			<cfset imageUrl = application.defaultAzureMapsCursor>
-		</cfif>
-	<cfelse>
-		<cfset imageUrl = application.defaultAzureMapsCursor>
-	</cfif>
-	<cfset imageHtml = RendererObj.renderImage(imageUrl)>
-		
-	<cfset label = "Map Cursor Image">
+	<cfscript>
+		RendererObj = createObject("component", application.rendererComponentPath);
+		// Get the post ( getPostByPostId(postId, showPendingPosts, showRemovedPosts) )
+		getPost = application.blog.posts.getPostByPostId(URL.optArgs, true, true);
+		// cfdump var="#getPost#"
+		// Get the mapId if present.
+		mapId = getPost[1]["EnclosureMapId"];
+		if (len(mapId)) {
+			// Get the map
+			getMap = application.blog.media.getMapByMapId(mapId);
+			// Get the current video cover URL
+			if (len(getMap[1]["CustomMarkerUrl"])) {
+				imageUrl = getMap[1]["CustomMarkerUrl"];
+			} else {
+				imageUrl = application.defaultAzureMapsCursor;
+			}
+		} else {
+			imageUrl = application.defaultAzureMapsCursor;
+		}
+		imageHtml = RendererObj.renderImage(imageUrl);
+		label = "Map Cursor Image";
+	</cfscript>
 		
 	<style>
 		.mce-ico.mce-i-fa {
@@ -45,25 +45,26 @@
 
 	<!--- ********************************** Map Cursor Image Editor ******************************** --->
 	<cfsilent>
-	<cfset selectorId = "mapCursorEditor">
-	<cfif session.isMobile>
-		<cfset editorHeight = "325">
-	<cfelse>
-		<cfset editorHeight = "650">
-	</cfif>
-	<!--- This string is used by the tiny mce editor to handle image uploads --->
-	<cfset imageHandlerUrl = application.baseUrl & "/api/Media.cfc?method=uploadImage&mediaProcessType=mapCursor&mediaType=image&mapId=" & mapId & "&selectorId=" & selectorId & "&csrfToken=" & csrfToken>
-	<cfset contentVar = imageHtml>
-	<cfset imageMediaIdField = "mapCursorUrl">
-	<cfset imageClass = "entryImage">
-
-	<cfif session.isMobile>
-		<cfset toolbarString = "undo redo | image | editimage ">
-	<cfelse>
-		<cfset toolbarString = "undo redo | image | editimage">
-	</cfif>
-	<cfset includeGallery = false>
-	<cfset includeVideoUpload = true>
+	<cfscript>
+		selectorId = "mapCursorEditor";
+		if (session.isMobile) {
+			editorHeight = "325";
+		} else {
+			editorHeight = "650";
+		}
+		// This string is used by the tiny mce editor to handle image uploads
+		imageHandlerUrl = application.baseUrl & "/api/Media.cfc?method=uploadImage&mediaProcessType=mapCursor&mediaType=image&mapId=" & mapId & "&selectorId=" & selectorId & "&csrfToken=" & csrfToken;
+		contentVar = imageHtml;
+		imageMediaIdField = "mapCursorUrl";
+		imageClass = "entryImage";
+		if (session.isMobile) {
+			toolbarString = "undo redo | image | editimage ";
+		} else {
+			toolbarString = "undo redo | image | editimage";
+		}
+		includeGallery = false;
+		includeVideoUpload = true;
+	</cfscript>
 	</cfsilent>
 	<!--- Include the tinymce js template --->
 	<cfinclude template="#application.baseUrl#/includes/templates/js/tinyMce.cfm">
@@ -74,9 +75,11 @@
 	<table align="center" class="k-content tableBorder" width="100%" cellpadding="2" cellspacing="0" border="0">
 	  <cfsilent>
 			<!---The first content class in the table should be empty. --->
-			<cfset thisContentClass = HtmlUtilsObj.getKendoClass('')>
-			<!--- Set the colspan property for borders --->
-			<cfset thisColSpan = "2">
+			<cfscript>
+				thisContentClass = HtmlUtilsObj.getKendoClass('');
+				// Set the colspan property for borders
+				thisColSpan = "2";
+			</cfscript>
 	  </cfsilent>
 	  <tr height="2px">
 		  <td align="left" valign="top" colspan="2" class="border <cfoutput>#thisContentClass#</cfoutput>"></td>

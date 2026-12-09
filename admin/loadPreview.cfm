@@ -4,22 +4,24 @@
 <!--- <cfdump var="#URL#" label="url"> --->
 
 <!--- Send the postId in via the URL. --->
-<cfparam name="URL.previewId" default="">
-<cfparam name="URL.optArgs" default="">
-<cfparam name="URL.otherArgs" default="">
-<cfparam name="URL.otherArgs1" default="">
+<cfscript>
+	param name="URL.previewId" default="";
+	param name="URL.optArgs" default="";
+	param name="URL.otherArgs" default="";
+	param name="URL.otherArgs1" default="";
+</cfscript>
 
 <cfswitch expression="#URL.previewId#">
 	<cfcase value="1">
 		<!--- Instantiate the Render.cfc. This will be used to create video and map thumbnails --->
-		<cfobject component="#application.rendererComponentPath#" name="RendererObj">
-
-		<!--- Get the post ( getPostByPostId(postId, showPendingPosts, showRemovedPosts) ) --->
-		<cfset getPost = application.blog.posts.getPostByPostId(URL.optArgs,true,true)>
-		<!---<cfdump var="#getPost#">--->
-
-		<!--- Get the current blog theme --->
-		<cfset kendoTheme = application.blog.themes.getSelectedKendoTheme()>
+		<cfscript>
+			RendererObj = createObject("component", application.rendererComponentPath);
+			// Get the post ( getPostByPostId(postId, showPendingPosts, showRemovedPosts) )
+			getPost = application.blog.posts.getPostByPostId(URL.optArgs,true,true);
+			// cfdump var="#getPost#"
+			// Get the current blog theme
+			kendoTheme = application.blog.themes.getSelectedKendoTheme();
+		</cfscript>
 
 		<!--- The Edit Post window's hero and cover block (11-02), the same template postDetail.cfm shows first. --->
 		<cfsetting enablecfoutputonly="false">
@@ -32,29 +34,29 @@
 		reloading that whole window's content. URL.optArgs is the pageCollectionId. Mirrors pageCollectionDetail.cfm's
 		own initial render exactly (same priority order and same two data sources), so a fresh page load and a
 		lightweight reload always agree on what's showing. --->
-		<cfobject component="#application.rendererComponentPath#" name="RendererObj">
-		<cfset thisPageCollectionId = val(URL.optArgs)>
-
-		<!--- Carousel/Map/Video ids and the raw MediaUrl/MediaType live on the Enclosure ORM relationship, not on
-		the plain HeroImageUrl field - see getPageCollectionByPageCollectionId()'s own hint. --->
-		<cfset heroEnclosureData = application.blog.pageCollections.getPageCollectionByPageCollectionId(thisPageCollectionId)>
-		<!--- Bracket notation with exact case throughout below - a Lucee HQL "SELECT new Map(...)" result is a raw
-		java.util.HashMap, where dot notation is unreliable (see the case-sensitivity article this project already
-		wrote up). --->
-		<cfset heroEnclosureMapId = arrayLen(heroEnclosureData) ? heroEnclosureData[1]["EnclosureMapId"] : "">
-		<cfset heroEnclosureCarouselId = arrayLen(heroEnclosureData) ? heroEnclosureData[1]["EnclosureCarouselId"] : "">
-		<cfset heroEnclosureMediaType = arrayLen(heroEnclosureData) ? heroEnclosureData[1]["MediaType"] : "">
-		<cfset heroEnclosureMediaUrl = arrayLen(heroEnclosureData) ? heroEnclosureData[1]["MediaUrl"] : "">
-
-		<!--- The plain HeroImageUrl field only - kept as the one source of truth for the plain-image case, same as
-		pageCollectionDetail.cfm's own initial render. --->
-		<cfset allCollectionsForPreview = application.blog.pageCollections.getAllPageCollections()>
-		<cfset thisCollectionForPreview = "">
-		<cfloop array="#allCollectionsForPreview#" index="c">
-			<cfif c.pageCollectionId eq thisPageCollectionId>
-				<cfset thisCollectionForPreview = c>
-			</cfif>
-		</cfloop>
+		<cfscript>
+			RendererObj = createObject("component", application.rendererComponentPath);
+			thisPageCollectionId = val(URL.optArgs);
+			// Carousel/Map/Video ids and the raw MediaUrl/MediaType live on the Enclosure ORM relationship, not on
+			// the plain HeroImageUrl field - see getPageCollectionByPageCollectionId()'s own hint.
+			heroEnclosureData = application.blog.pageCollections.getPageCollectionByPageCollectionId(thisPageCollectionId);
+			// Bracket notation with exact case throughout below - a Lucee HQL "SELECT new Map(...)" result is a raw
+			// java.util.HashMap, where dot notation is unreliable (see the case-sensitivity article this project already
+			// wrote up).
+			heroEnclosureMapId = arrayLen(heroEnclosureData) ? heroEnclosureData[1]["EnclosureMapId"] : "";
+			heroEnclosureCarouselId = arrayLen(heroEnclosureData) ? heroEnclosureData[1]["EnclosureCarouselId"] : "";
+			heroEnclosureMediaType = arrayLen(heroEnclosureData) ? heroEnclosureData[1]["MediaType"] : "";
+			heroEnclosureMediaUrl = arrayLen(heroEnclosureData) ? heroEnclosureData[1]["MediaUrl"] : "";
+			// The plain HeroImageUrl field only - kept as the one source of truth for the plain-image case, same as
+			// pageCollectionDetail.cfm's own initial render.
+			allCollectionsForPreview = application.blog.pageCollections.getAllPageCollections();
+			thisCollectionForPreview = "";
+			for (c in allCollectionsForPreview) {
+				if (c.pageCollectionId eq thisPageCollectionId) {
+					thisCollectionForPreview = c;
+				}
+			}
+		</cfscript>
 
 		<cfoutput>
 			<!-- Rendered by the /admin/loadPreview.cfm template -->
@@ -81,8 +83,10 @@
 		<!--- The Hero editor's preview for a post with no picture, video, carousel or map (11-04): its scene, gradient, animation or
 		cover, the same as enclosureImageEditor.cfm shows when it opens. Called by galaxieRefreshHeroEditorPreview() after the moving
 		hero or the cover is saved. URL.optArgs is the postId. --->
-		<cfobject component="#application.rendererComponentPath#" name="RendererObj">
-		<cfset getPost = application.blog.posts.getPostByPostId(val(URL.optArgs),true,true)>
+		<cfscript>
+			RendererObj = createObject("component", application.rendererComponentPath);
+			getPost = application.blog.posts.getPostByPostId(val(URL.optArgs),true,true);
+		</cfscript>
 		<cfif arrayLen(getPost)>
 			<cfoutput>#RendererObj.renderHeroEditorFallback(getPost)#</cfoutput>
 		</cfif>
@@ -108,8 +112,10 @@
 	<cfcase value="4">
 		<!--- The post's cover picture, as JSON (11-04): the Moving hero wizard's cover step reads it again after the cover window saves.
 		URL.optArgs is the postId. --->
-		<cfset getPost = application.blog.posts.getPostByPostId(val(URL.optArgs),true,true)>
-		<cfcontent type="application/json" reset="true">
+		<cfscript>
+			getPost = application.blog.posts.getPostByPostId(val(URL.optArgs),true,true);
+			cfcontent(type="application/json", reset="true");
+		</cfscript>
 		<cfoutput>#serializeJSON({ "coverUrl": arrayLen(getPost) ? (getPost[1]["HeroCoverImageUrl"] ?: "") : "" })#</cfoutput>
 	</cfcase>
 </cfswitch>

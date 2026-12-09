@@ -4,14 +4,16 @@
 	The public API's docs (2026-11-23). Built from PublicApi.cfc getRoutes(), the same list the API answers from, so what this page
 	says can't drift from what the API does. Ships with every blog; the address is shown in the Integrations window.
 --->
-<cfset docsApi = application.blog.publicApi>
-<cfset docsBase = docsApi.getBaseUrl()>
-<cfset docsPathForm = docsApi.pathInfoWorks()>
-<cfset docsPostsUrl = docsApi.routeUrl("/posts")>
-<cfset docsChangesUrl = docsApi.routeUrl("/changes")>
-<cfset docsJoin = docsPathForm ? "?" : "&">
-<cfset docsBlogName = application.BlogDbObj.getBlogTitle()>
-<cfcontent reset="true" type="text/html; charset=utf-8">
+<cfscript>
+	docsApi = application.blog.publicApi;
+	docsBase = docsApi.getBaseUrl();
+	docsPathForm = docsApi.pathInfoWorks();
+	docsPostsUrl = docsApi.routeUrl("/posts");
+	docsChangesUrl = docsApi.routeUrl("/changes");
+	docsJoin = docsPathForm ? "?" : "&";
+	docsBlogName = application.BlogDbObj.getBlogTitle();
+	cfcontent(reset="true", type="text/html; charset=utf-8");
+</cfscript>
 <cfoutput><!doctype html>
 <html lang="en">
 <head>

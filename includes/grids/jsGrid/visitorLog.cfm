@@ -1,48 +1,49 @@
 <!doctype html>
 <cfsilent>
-<cfset gridName = "visitorLogGrid">
-<cfset showEditButton = false>
-<!--- Note: this grid has various arguments, the usage is return createAdminInterfaceWindow(63, anonymousUserId,IpAddressId,postId) send in by the URL. The vars are: createCustomInterfaceWindow(Id, optArgs, otherArgs, otherArgs1) You can send in a 0 for one of the arguments if you don't want to filter by one of the criteria. We will construct the URL sent to the server dyncamically --->
-<!--- 2026-10-24 (owner): one page at a time from the server (getVisitorLogForJsGrid), not up to 5000 rows at once. The window's own
-limits go as fixed* names, since the grid's filters send the plain column names. --->
-<cfset getUrl = application.baseUrl & '/api/Visitors.cfc?method=getVisitorLogForJsGrid'>
-<cfparam name="pageTitle" default="" type="string">
-
-<!--- Construct the URL --->
-<cfif structKeyExists(URL, "optArgs") and isNumeric(URL.optArgs) and URL.optArgs gt 0>
-	<cfset getUrl = getUrl & '&fixedAnonymousUserId=' & URL.optArgs>
-	<cfset pageTitle = "Visitor Statistics by User" & URL.optArgs>
-</cfif>
-<!--- Append the IpAddressId --->
-<cfif structKeyExists(URL, "otherArgs") and isNumeric(URL.otherArgs) and URL.otherArgs gt 0>
-	<cfset getUrl = getUrl & '&fixedIpAddressId=' & URL.otherArgs>
-	<cfset pageTitle = "Visitor Statistics By IP">
-</cfif>
-<!--- Append the postId --->
-<cfif structKeyExists(URL, "otherArgs1") and isNumeric(URL.otherArgs1) and URL.otherArgs1 gt 0>
-	<cfset getUrl = getUrl & '&fixedPostId=' & URL.otherArgs1>
-	<cfset pageTitle = "Visitor Statistics By Page">
-</cfif>
-<!--- Finally, attach the csrfToken --->
-<!--- From the admin home's Visitors card (2026-10-20): createAdminInterfaceWindow(48, 'people') shows people only (no bots) from the
-last 7 days, as the card counts them. --->
-<cfif structKeyExists(URL, "optArgs") and URL.optArgs eq "people">
-	<cfset getUrl = getUrl & '&peopleOnly=1&sinceDays=7'>
-	<cfset pageTitle = "Visitors this week (bots left out)">
-</cfif>
-<!--- From the admin home's Reading now card (11-07, owner): createAdminInterfaceWindow(48, 'now') shows the people in the last 15
-minutes, bots left out, as the card counts them. --->
-<cfif structKeyExists(URL, "optArgs") and URL.optArgs eq "now">
-	<cfset getUrl = getUrl & '&peopleOnly=1&sinceMinutes=15'>
-	<cfset pageTitle = "Reading now: people in the last 15 minutes (bots left out)">
-</cfif>
-<!--- From the Traffic Sources window (2026-10-25): createAdminInterfaceWindow(48, 'from:google.com:30') shows the visits people
-made from one site in the last 30 days (0 is everything in the log), bots left out, as Traffic Sources counts them. --->
-<cfif structKeyExists(URL, "optArgs") and reFind("^from:[a-z0-9][a-z0-9.-]*:(7|30|90|0)$", URL.optArgs)>
-	<cfset getUrl = getUrl & '&peopleOnly=1&referrerHost=' & listGetAt(URL.optArgs, 2, ":") & (listLast(URL.optArgs, ":") gt 0 ? '&sinceDays=' & listLast(URL.optArgs, ":") : '')>
-	<cfset pageTitle = "Visits from " & listGetAt(URL.optArgs, 2, ":") & (listLast(URL.optArgs, ":") gt 0 ? ", the last " & listLast(URL.optArgs, ":") & " days" : "") & " (bots left out)">
-</cfif>
-<cfset getUrl = getUrl & '&csrfToken=' & csrfToken>
+<cfscript>
+	gridName = "visitorLogGrid";
+	showEditButton = false;
+	// Note: this grid has various arguments, the usage is return createAdminInterfaceWindow(63, anonymousUserId,IpAddressId,postId) send in by the URL. The vars are: createCustomInterfaceWindow(Id, optArgs, otherArgs, otherArgs1) You can send in a 0 for one of the arguments if you don't want to filter by one of the criteria. We will construct the URL sent to the server dyncamically
+	// 2026-10-24 (owner): one page at a time from the server (getVisitorLogForJsGrid), not up to 5000 rows at once. The window's own
+	// limits go as fixed* names, since the grid's filters send the plain column names.
+	getUrl = application.baseUrl & '/api/Visitors.cfc?method=getVisitorLogForJsGrid';
+	param name="pageTitle" default="" type="string";
+	// Construct the URL
+	if (structKeyExists(URL, "optArgs") and isNumeric(URL.optArgs) and URL.optArgs gt 0) {
+		getUrl = getUrl & '&fixedAnonymousUserId=' & URL.optArgs;
+		pageTitle = "Visitor Statistics by User" & URL.optArgs;
+	}
+	// Append the IpAddressId
+	if (structKeyExists(URL, "otherArgs") and isNumeric(URL.otherArgs) and URL.otherArgs gt 0) {
+		getUrl = getUrl & '&fixedIpAddressId=' & URL.otherArgs;
+		pageTitle = "Visitor Statistics By IP";
+	}
+	// Append the postId
+	if (structKeyExists(URL, "otherArgs1") and isNumeric(URL.otherArgs1) and URL.otherArgs1 gt 0) {
+		getUrl = getUrl & '&fixedPostId=' & URL.otherArgs1;
+		pageTitle = "Visitor Statistics By Page";
+	}
+	// Finally, attach the csrfToken
+	// From the admin home's Visitors card (2026-10-20): createAdminInterfaceWindow(48, 'people') shows people only (no bots) from the
+	// last 7 days, as the card counts them.
+	if (structKeyExists(URL, "optArgs") and URL.optArgs eq "people") {
+		getUrl = getUrl & '&peopleOnly=1&sinceDays=7';
+		pageTitle = "Visitors this week (bots left out)";
+	}
+	// From the admin home's Reading now card (11-07, owner): createAdminInterfaceWindow(48, 'now') shows the people in the last 15
+	// minutes, bots left out, as the card counts them.
+	if (structKeyExists(URL, "optArgs") and URL.optArgs eq "now") {
+		getUrl = getUrl & '&peopleOnly=1&sinceMinutes=15';
+		pageTitle = "Reading now: people in the last 15 minutes (bots left out)";
+	}
+	// From the Traffic Sources window (2026-10-25): createAdminInterfaceWindow(48, 'from:google.com:30') shows the visits people
+	// made from one site in the last 30 days (0 is everything in the log), bots left out, as Traffic Sources counts them.
+	if (structKeyExists(URL, "optArgs") and reFind("^from:[a-z0-9][a-z0-9.-]*:(7|30|90|0)$", URL.optArgs)) {
+		getUrl = getUrl & '&peopleOnly=1&referrerHost=' & listGetAt(URL.optArgs, 2, ":") & (listLast(URL.optArgs, ":") gt 0 ? '&sinceDays=' & listLast(URL.optArgs, ":") : '');
+		pageTitle = "Visits from " & listGetAt(URL.optArgs, 2, ":") & (listLast(URL.optArgs, ":") gt 0 ? ", the last " & listLast(URL.optArgs, ":") & " days" : "") & " (bots left out)";
+	}
+	getUrl = getUrl & '&csrfToken=' & csrfToken;
+</cfscript>
 
 <!------>
 <cfdump var="#URL#" label="url">

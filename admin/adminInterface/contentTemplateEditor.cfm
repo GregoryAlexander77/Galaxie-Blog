@@ -6,11 +6,13 @@
 	--->
 	
 	<!--- Instantiate the sting utility object. We are using this to remove empty strings from the code preview. --->
-	<cfobject component="#application.stringUtilsComponentPath#" name="StringUtilsObj">
-	<!--- Instantiate the default content object to get the preview --->
-	<cfobject component="#application.defaultContentObjPath#" name="DefaultContentObj">
-	<!--- Set the default content var. --->
-	<cfparam name="contentVar" default="">
+	<cfscript>
+		StringUtilsObj = createObject("component", application.stringUtilsComponentPath);
+		// Instantiate the default content object to get the preview
+		DefaultContentObj = createObject("component", application.defaultContentObjPath);
+		// Set the default content var.
+		param name="contentVar" default="";
+	</cfscript>
 	
 	<style>
 		.mce-ico.mce-i-fa {
@@ -26,83 +28,81 @@
 	<!---********************* Generic content template editor *********************--->
 	<!--- Set the common vars for tinymce. ---> 
 	<cfsilent>
-	<cfset selectorId = "contentTemplateEditor">
-	<cfif session.isMobile>
-		<cfset editorHeight = "325">
-	<cfelse>
-		<cfset editorHeight = "650">
-	</cfif>
-	
-	<!--- The URL.otherArgs is the content template type. This string appends either 'Desktop' or 'Mobile' to the content template name and we need strip this device string to determine which content to get --->	
-	<cfif findNoCase( 'Mobile', URL.otherArgs )>
-		<cfset contentTemplateName = replaceNoCase(URL.otherArgs, 'Mobile', '')>
-		<cfset device = 'mobile'>
-	<cfelseif findNoCase( 'Desktop', URL.otherArgs ) >
-		<cfset contentTemplateName = replaceNoCase(URL.otherArgs, 'Desktop', '')>
-		<cfset device = 'desktop'>
-	</cfif>
-	<!--- Set the content var label --->	
-	<cfset contentVarLabel = StringUtilsObj.camelToSpace( contentTemplateName )>
-	<cfset contentVarLabel = StringUtilsObj.titleCase( contentVarLabel ) & " " & StringUtilsObj.titleCase( device )>
-	<cfset contentVarLabel = replaceNoCase(contentVarLabel, '&Nbsp;', ' ', 'all')>
-	
-	<!--- These vars are used by the tiny mce editor included below --->
-	<!--- Get the current content if it exists --->
-	<cfinvoke component="#application.blog.themes#" method="getContentOutputByContentTemplate" returnvariable="getOutputContent">
-		<cfinvokeargument name="pageId" value="2"><!--- Note: pageId 1 is the landing blog page, 2 is a blog post --->
-		<cfinvokeargument name="contentTemplate" value="#contentTemplateName#">
-		<cfinvokeargument name="device" value="#device#">
-		<cfif len(URL.optArgs)>
-			<cfinvokeargument name="themeRef" value="#URL.optArgs#">
-		</cfif>
-	</cfinvoke>
-	
-	<!--- If there is data, set the conet var and label --->
-	<cfif arrayLen(getOutputContent)>
-		<!--- Set the content var. The columns in the db are either ContentOutputMobile or ContentOutput. Note: the contentVar may be empty when the user reverts back to the orginal code using the revert button in the editor --->
-		<cfif findNoCase( 'Mobile', URL.otherArgs )>
-			<cfset contentVar = getOutputContent[1]["ContentOutputMobile"]>
-		<cfelseif findNoCase( 'Desktop', URL.otherArgs ) >
-			<cfset contentVar = getOutputContent[1]["ContentOutput"]>
-		</cfif>
-		<!--- Set the label --->
-		<cfset label ="Current " & contentVarLabel & " Content">
-	</cfif>
-	<!--- If the contentVar is empty- get the default content --->
-	<cfif !isDefined("contentVar") or !len(contentVar)>
-		<!--- Set the label --->
-		<cfset label ="Sample " & contentVarLabel & " Content">
-		<!--- Get the default content if the content template is not stored in the db (getTheme, type, isMobileDisplay) --->
-		<cfset contentVar = StringUtilsObj.removeEmptyLinesInStr(DefaultContentObj.getDefaultContentPreview( getTheme, URL.otherArgs, URL.otherArgs1 ) )>
-	</cfif>
-	
-	<!--- Set the toolbar string to determine what tools are availbable in the editor. --->
-	<cfif URL.otherArgs eq 'navigationMenuDesktop' or URL.otherArgs eq 'navigationMenuMobile'>
-		<!--- Set the toobar to determine what tools are availbable in the editor --->
-		<cfset toolbarString = "undo redo | link | bullist outdent indent">
-		<!--- We are not uploading images here --->
-		<cfset imageHandlerUrl = "">
-		<!--- There are no images in this editor --->
-		<cfset imageMediaIdField = "">
-		<cfset imageClass = "">
-		<!--- Don't include the common css when previewing the navigation menu --->
-		<cfset includeCommonCss = false>
-	<cfelse>
-		<!--- Set the toobar to determine what tools are availbable in the editor --->
-		<cfif session.isMobile>
-			<cfset toolbarString = "undo redo | bold italic | link | image media fancyBoxGallery">
-		<cfelse>
-			<cfset toolbarString = "insertfile undo redo | styleselect | bold italic | alignleft aligncenter alignright alignjustify | bullist numlist outdent indent | link | image editimage fancyBoxGallery | media | map mapRouting | customWindow | hr emoticons">
-		</cfif>
-		<cfset imageHandlerUrl = "#application.baseUrl#/api/Media.cfc?method=uploadImage&mediaProcessType=" & URL.otherArgs & "&csrfToken=" & csrfToken>
-		<cfset imageMediaIdField = "imageMediaId">
-		<cfset imageClass = "entryImage">
-		<!--- We want to include common CSS --->
-		<cfset includeCommonCss = true>
-	</cfif>
-			
-	<!--- We are not using video captions here --->
-	<cfset disableVideoCoverAndWebVttButtons = true>
+	<cfscript>
+		selectorId = "contentTemplateEditor";
+		if (session.isMobile) {
+			editorHeight = "325";
+		} else {
+			editorHeight = "650";
+		}
+		// The URL.otherArgs is the content template type. This string appends either 'Desktop' or 'Mobile' to the content template name and we need strip this device string to determine which content to get
+		if (findNoCase( 'Mobile', URL.otherArgs )) {
+			contentTemplateName = replaceNoCase(URL.otherArgs, 'Mobile', '');
+			device = 'mobile';
+		} else if (findNoCase( 'Desktop', URL.otherArgs )) {
+			contentTemplateName = replaceNoCase(URL.otherArgs, 'Desktop', '');
+			device = 'desktop';
+		}
+		// Set the content var label
+		contentVarLabel = StringUtilsObj.camelToSpace( contentTemplateName );
+		contentVarLabel = StringUtilsObj.titleCase( contentVarLabel ) & " " & StringUtilsObj.titleCase( device );
+		contentVarLabel = replaceNoCase(contentVarLabel, '&Nbsp;', ' ', 'all');
+		// These vars are used by the tiny mce editor included below
+		// Get the current content if it exists
+		cfinvoke(component=application.blog.themes, method="getContentOutputByContentTemplate", returnvariable="getOutputContent") {
+			cfinvokeargument(name="pageId", value="2");
+			// Note: pageId 1 is the landing blog page, 2 is a blog post
+			cfinvokeargument(name="contentTemplate", value=contentTemplateName);
+			cfinvokeargument(name="device", value=device);
+			if (len(URL.optArgs)) {
+				cfinvokeargument(name="themeRef", value=URL.optArgs);
+			}
+		}
+		// If there is data, set the conet var and label
+		if (arrayLen(getOutputContent)) {
+			// Set the content var. The columns in the db are either ContentOutputMobile or ContentOutput. Note: the contentVar may be empty when the user reverts back to the orginal code using the revert button in the editor
+			if (findNoCase( 'Mobile', URL.otherArgs )) {
+				contentVar = getOutputContent[1]["ContentOutputMobile"];
+			} else if (findNoCase( 'Desktop', URL.otherArgs )) {
+				contentVar = getOutputContent[1]["ContentOutput"];
+			}
+			// Set the label
+			label ="Current " & contentVarLabel & " Content";
+		}
+		// If the contentVar is empty- get the default content
+		if (!isDefined("contentVar") or !len(contentVar)) {
+			// Set the label
+			label ="Sample " & contentVarLabel & " Content";
+			// Get the default content if the content template is not stored in the db (getTheme, type, isMobileDisplay)
+			contentVar = StringUtilsObj.removeEmptyLinesInStr(DefaultContentObj.getDefaultContentPreview( getTheme, URL.otherArgs, URL.otherArgs1 ) );
+		}
+		// Set the toolbar string to determine what tools are availbable in the editor.
+		if (URL.otherArgs eq 'navigationMenuDesktop' or URL.otherArgs eq 'navigationMenuMobile') {
+			// Set the toobar to determine what tools are availbable in the editor
+			toolbarString = "undo redo | link | bullist outdent indent";
+			// We are not uploading images here
+			imageHandlerUrl = "";
+			// There are no images in this editor
+			imageMediaIdField = "";
+			imageClass = "";
+			// Don't include the common css when previewing the navigation menu
+			includeCommonCss = false;
+		} else {
+			// Set the toobar to determine what tools are availbable in the editor
+			if (session.isMobile) {
+				toolbarString = "undo redo | bold italic | link | image media fancyBoxGallery";
+			} else {
+				toolbarString = "insertfile undo redo | styleselect | bold italic | alignleft aligncenter alignright alignjustify | bullist numlist outdent indent | link | image editimage fancyBoxGallery | media | map mapRouting | customWindow | hr emoticons";
+			}
+			imageHandlerUrl = "#application.baseUrl#/api/Media.cfc?method=uploadImage&mediaProcessType=" & URL.otherArgs & "&csrfToken=" & csrfToken;
+			imageMediaIdField = "imageMediaId";
+			imageClass = "entryImage";
+			// We want to include common CSS
+			includeCommonCss = true;
+		}
+		// We are not using video captions here
+		disableVideoCoverAndWebVttButtons = true;
+	</cfscript>
 	</cfsilent>
 
 	<!--- Include the tinymce js template --->
@@ -218,9 +218,11 @@
 	<table align="center" class="k-content tableBorder" width="100%" cellpadding="2" cellspacing="0" border="0">
 	  	<cfsilent>
 			<!---The first content class in the table should be empty. --->
-			<cfset thisContentClass = 'k-alt'>
-			<!--- Set the colspan property for borders --->
-			<cfset thisColSpan = "2">
+			<cfscript>
+				thisContentClass = 'k-alt';
+				// Set the colspan property for borders
+				thisColSpan = "2";
+			</cfscript>
 	  	</cfsilent>		
 	  <tr height="1px">
 		  <td align="left" valign="top" colspan="2" class="border <cfoutput>#thisContentClass#</cfoutput>"></td>

@@ -2,58 +2,62 @@
 <!--- We are going to extract the map using the mapId from the db. --->
 <cfparam name="URL.mapId" default="">
 <!--- A whole number only (2026-12-06): any other value is not found, rather than an error in the Error Log. --->
-<cfif not reFind("^[0-9]{1,9}$", URL.mapId)><cfheader statuscode="404"><cfcontent type="text/plain; charset=utf-8" reset="true">Not found<cfabort></cfif>
+<cfif not reFind("^[0-9]{1,9}$", URL.mapId)><cfscript>
+	cfheader(statuscode="404");
+	cfcontent(type="text/plain; charset=utf-8", reset="true");
+</cfscript>Not found<cfabort></cfif>
 <!--- One that exists (2026-12-06, owner): a number with no Map behind it is not found too. --->
-<cfif isNull(entityLoadByPK("Map", URL.mapId))><cfheader statuscode="404"><cfcontent type="text/plain; charset=utf-8" reset="true">Not found<cfabort></cfif>
+<cfif isNull(entityLoadByPK("Map", URL.mapId))><cfscript>
+	cfheader(statuscode="404");
+	cfcontent(type="text/plain; charset=utf-8", reset="true");
+</cfscript>Not found<cfabort></cfif>
 <!--- Either 'static' or 'route' --->
-<cfparam name="URL.mapType" default="static">
-<!--- Either true or false. --->
-<cfparam name="URL.thumbnail" default="false">
-	
-<!--- Setting the mapProvider to a blank string will catch most errors when the mapId is not numeric --->
-<cfparam name="mapProvider" default="">
-	
-<cfset azureMapsKey = application.azureMapsApiKey>
-<!--- Get the accent color of the selected theme. We will use this to color the map to match the theme. --->
-<cfset accentColor = application.blog.themes.getPrimaryColorsByTheme(kendoTheme:trim(application.blog.themes.getSelectedKendoTheme()),setting:'accentColor')>
-<!--- Manually set the zoom. These maps are quite small and need to zoom out a bit --->
-<cfset previewZoomLevel = 7>
-	
-<!--- Preset our data array --->
-<cfset Data = []>
-	
-<cfif len(URL.mapId) and isNumeric(URL.mapId)>
-	<cfif URL.mapType eq 'route'>
-		<!--- Get route data --->
-		<cfset Data = application.blog.media.getMapRoutesByMapId(URL.mapId)>
-	<cfelse>
-		<!--- Get static map data --->
-		<cfset Data = application.blog.media.getMapByMapId(URL.mapId)>
-	</cfif>
-	<!---<cfdump var="#Data#">--->
-	<cfset mapProvider = Data[1]['MapProvider']>
-</cfif>
-		
-<!--- Instantiate the Render.cfc. This will be used to create video and map thumbnails --->
-<cfobject component="#application.rendererComponentPath#" name="RendererObj">
-<!--- Get the selected theme --->
-<cfset kendoTheme = application.blog.themes.getSelectedKendoTheme()>
+<cfscript>
+	param name="URL.mapType" default="static";
+	// Either true or false.
+	param name="URL.thumbnail" default="false";
+	// Setting the mapProvider to a blank string will catch most errors when the mapId is not numeric
+	param name="mapProvider" default="";
+	azureMapsKey = application.azureMapsApiKey;
+	// Get the accent color of the selected theme. We will use this to color the map to match the theme.
+	accentColor = application.blog.themes.getPrimaryColorsByTheme(kendoTheme:trim(application.blog.themes.getSelectedKendoTheme()),setting:'accentColor');
+	// Manually set the zoom. These maps are quite small and need to zoom out a bit
+	previewZoomLevel = 7;
+	// Preset our data array
+	Data = [];
+	if (len(URL.mapId) and isNumeric(URL.mapId)) {
+		if (URL.mapType eq 'route') {
+			// Get route data
+			Data = application.blog.media.getMapRoutesByMapId(URL.mapId);
+		} else {
+			// Get static map data
+			Data = application.blog.media.getMapByMapId(URL.mapId);
+		}
+		// cfdump var="#Data#"
+		mapProvider = Data[1]['MapProvider'];
+	}
+	// Instantiate the Render.cfc. This will be used to create video and map thumbnails
+	RendererObj = createObject("component", application.rendererComponentPath);
+	// Get the selected theme
+	kendoTheme = application.blog.themes.getSelectedKendoTheme();
+</cfscript>
 			
 </cfsilent>
 <cfif mapProvider eq 'Azure Maps'>
 	<cfif URL.mapType eq 'route'>
 		<cfsilent>
 			<!--- Get route data --->
-			<cfset Data = application.blog.media.getMapRoutesByMapId(#URL.mapId#)>
-			<!---<cfdump var="#Data#">---> 
-
-			<!--- Create a list of waypoints. We need this list to populate the datasource  --->
-			<cfparam name="wayPointList" default="">
-			<cfparam name="geoCoordinatesList" default="">
-			<cfloop from="1" to="#arrayLen(Data)#" index="i">
-				<cfset wayPointList = listAppend(wayPointList, 'waypoint' & i)>
-				<cfset geoCoordinatesList = listAppend(geoCoordinatesList, 'geoCoordinates' & i)>
-			</cfloop>	
+			<cfscript>
+				Data = application.blog.media.getMapRoutesByMapId(#URL.mapId#);
+				// cfdump var="#Data#"
+				// Create a list of waypoints. We need this list to populate the datasource
+				param name="wayPointList" default="";
+				param name="geoCoordinatesList" default="";
+				cfloop(from="1", to=arrayLen(Data), index="i") {
+					wayPointList = listAppend(wayPointList, 'waypoint' & i);
+					geoCoordinatesList = listAppend(geoCoordinatesList, 'geoCoordinates' & i);
+				}
+			</cfscript>	
 		</cfsilent>
 		<head>
 			<meta charset="utf-8" />
@@ -195,26 +199,25 @@
 		
 	<cfelse><!---<cfif URL.mapType eq 'route'>--->
 		<cfsilent>
-			<cfparam name="URL.mapId" default="22">
-
-			<cfset getMap = application.blog.media.getMapByMapId(URL.mapId)>
-
-			<!--- Set the vars. --->
-			<cfset mapId = getMap[1]["MapId"]>
-			<cfset location = getMap[1]["Location"]>
-			<cfset geoCoordinates = getMap[1]["GeoCoordinates"]>
-			<cfset latitude = getMap[1]["Latitude"]>
-			<cfset longitude = getMap[1]["Longitude"]>
-			<cfset zoom = getMap[1]["Zoom"]>
-			<cfset customMarkerUrl = getMap[1]["CustomMarkerUrl"]>
-			<cfset outlineMap = getMap[1]["OutlineMap"]>
-			<cfset hasMapRoutes = getMap[1]["HasMapRoutes"]>
-
-			<!--- These vars may not be present --->
-			<cfset topLeftPointLat = getMap[1]["TopLeftLatitude"]>
-			<cfset topLeftPointLon = getMap[1]["TopLeftLongitude"]>
-			<cfset btmRightPointLat = getMap[1]["BottomRightLatitude"]>
-			<cfset btmRightPointLon = getMap[1]["BottomRightLongitude"]>
+			<cfscript>
+				param name="URL.mapId" default="22";
+				getMap = application.blog.media.getMapByMapId(URL.mapId);
+				// Set the vars.
+				mapId = getMap[1]["MapId"];
+				location = getMap[1]["Location"];
+				geoCoordinates = getMap[1]["GeoCoordinates"];
+				latitude = getMap[1]["Latitude"];
+				longitude = getMap[1]["Longitude"];
+				zoom = getMap[1]["Zoom"];
+				customMarkerUrl = getMap[1]["CustomMarkerUrl"];
+				outlineMap = getMap[1]["OutlineMap"];
+				hasMapRoutes = getMap[1]["HasMapRoutes"];
+				// These vars may not be present
+				topLeftPointLat = getMap[1]["TopLeftLatitude"];
+				topLeftPointLon = getMap[1]["TopLeftLongitude"];
+				btmRightPointLat = getMap[1]["BottomRightLatitude"];
+				btmRightPointLon = getMap[1]["BottomRightLongitude"];
+			</cfscript>
 		</cfsilent>
 		<head>
 			<meta charset="utf-8" />

@@ -1,25 +1,26 @@
 	<cfsilent>
 		<!---  Replace the underscore with a comma so that we can use it in the query below. --->
-		<cfset fontIdList = replaceNoCase(URL.optArgs, '_', ',', 'all')>
-
-		<!--- Get the data from the db --->
-		<cfquery name="getUploadedFont" dbtype="hql">
-			SELECT DISTINCT new Map (
-				FontId as FontId,
-				FileName as FileName
-			)
-			FROM Font
-			WHERE FontId IN (<cfqueryparam value="#fontIdList#" cfsqltype="integer" list="yes">)
-		</cfquery>
-			
-		<!--- Make a new fontIdList from the query --->
-		<cfparam name="newFontIdList" default="" type="string">
-			
-		<cfif arrayLen(getUploadedFont)>
-			<cfloop from="1" to="#arrayLen(getUploadedFont)#" index="i">
-				<cfset newFontIdList = ListAppend(newFontIdList, getUploadedFont[i].FontId, "_")>
-			</cfloop>
-		</cfif>
+		<cfscript>
+			fontIdList = replaceNoCase(URL.optArgs, '_', ',', 'all');
+			// Get the data from the db
+			cfquery(name="getUploadedFont", dbtype="hql") {
+				writeOutput(" SELECT DISTINCT new Map (
+					FontId as FontId,
+					FileName as FileName
+					)
+					FROM Font
+					WHERE FontId IN ( ");
+				cfqueryparam(value=fontIdList, cfsqltype="integer", list="yes");
+				writeOutput(" ) ");
+			}
+			// Make a new fontIdList from the query
+			param name="newFontIdList" default="" type="string";
+			if (arrayLen(getUploadedFont)) {
+				cfloop(from="1", to=arrayLen(getUploadedFont), index="i") {
+					newFontIdList = ListAppend(newFontIdList, getUploadedFont[i].FontId, "_");
+				}
+			}
+		</cfscript>
 		
 	</cfsilent>
 	
@@ -49,32 +50,33 @@
 	<cfloop from="1" to="#arrayLen(getUploadedFont)#" index="i"><cfoutput>
 		<cfsilent>
 			<!--- Set the variable values. I want to shorten the long variable names here. --->
-			<cfset fontId = getUploadedFont[i]["FontId"]>
-			<cfset fileName = getUploadedFont[i]["FileName"]>
-
-			<!--- Inspect the file name to try to get the best defaults on the menu's --->
-			<!--- Font weight --->
-			<cfif FileName contains '100'>
-				<cfset defaultWeight = 'Thin'>
-			<cfelseif FileName contains '200' or FileName contains '300'>
-				<cfset defaultWeight = 'Light'>
-			<cfelseif FileName contains '400' or FileName contains 'Regular'>
-				<cfset defaultWeight = 'Regular'>
-			<cfelseif FileName contains '500' or FileName contains '600'>
-				<cfset defaultWeight = 'Semi-Bold'>
-			<cfelseif FileName contains '700' or FileName contains '800'>
-				<cfset defaultWeight = 'Bold'>
-			<cfelseif FileName contains '900'>
-				<cfset defaultWeight = 'Black'>
-			<cfelse>
-				<cfset defaultWeight = 'Normal'>
-			</cfif>
-			<!--- Italic --->
-			<cfif FileName contains 'italic'>
-				<cfset italic = true>
-			<cfelse>
-				<cfset italic = false>
-			</cfif>
+			<cfscript>
+				fontId = getUploadedFont[i]["FontId"];
+				fileName = getUploadedFont[i]["FileName"];
+				// Inspect the file name to try to get the best defaults on the menu's
+				// Font weight
+				if (FileName contains '100') {
+					defaultWeight = 'Thin';
+				} else if (FileName contains '200' or FileName contains '300') {
+					defaultWeight = 'Light';
+				} else if (FileName contains '400' or FileName contains 'Regular') {
+					defaultWeight = 'Regular';
+				} else if (FileName contains '500' or FileName contains '600') {
+					defaultWeight = 'Semi-Bold';
+				} else if (FileName contains '700' or FileName contains '800') {
+					defaultWeight = 'Bold';
+				} else if (FileName contains '900') {
+					defaultWeight = 'Black';
+				} else {
+					defaultWeight = 'Normal';
+				}
+				// Italic
+				if (FileName contains 'italic') {
+					italic = true;
+				} else {
+					italic = false;
+				}
+			</cfscript>
 
 		</cfsilent>
 
@@ -188,8 +190,10 @@
 				<cfloop from="1" to="#arrayLen(getUploadedFont)#" index="i">
 					<cfsilent>
 						<!--- Set the variable values. I want to shorten the long variable names here. --->
-						<cfset fontId = getUploadedFont[i]["FontId"]>
-						<cfset fileName = getUploadedFont[i]["FileName"]>
+						<cfscript>
+							fontId = getUploadedFont[i]["FontId"];
+							fileName = getUploadedFont[i]["FileName"];
+						</cfscript>
 					</cfsilent>
 					<!--- font name --->
 					font<cfoutput>#i#</cfoutput>:

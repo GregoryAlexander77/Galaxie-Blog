@@ -4,19 +4,33 @@ Cancel frees a sign-up's places, refunds what they paid online and emails the pe
 Export to CSV downloads them all (exportEventRsvps). Cancel all and refund (adminCancelAllRsvps) does Cancel for every
 confirmed sign-up at once, eg. when the event is cancelled. Paid events also show sign-ups on the payment page now (Paying) and ones
 that left without paying (Not paid). See models/Events.cfc. --->
-<cfset rsvpPostId = val(URL.optArgs)>
-<cfset rsvpEvent = application.events.getEvent(rsvpPostId)>
-<cfset rsvpPost = application.events.getPostInfo(rsvpPostId)>
+<cfscript>
+	rsvpPostId = val(URL.optArgs);
+	rsvpEvent = application.events.getEvent(rsvpPostId);
+	rsvpPost = application.events.getPostInfo(rsvpPostId);
+</cfscript>
 <cfif structIsEmpty(rsvpEvent)>
 	<p>This post isn't an event any more.</p>
 	<cfexit>
 </cfif>
-<cfset rsvpState = application.events.getRsvpState(rsvpEvent)>
-<cfset rsvpList = application.events.getRsvps(rsvpEvent.eventId)>
-<cfset rsvpConfirmed = 0>
-<cfset rsvpIsPaid = rsvpEvent.price gt 0>
-<cfset rsvpPaidTotal = 0>
-<cfloop array="#rsvpList#" index="thisRsvp"><cfif thisRsvp.status eq "confirmed"><cfset rsvpConfirmed++></cfif><cfif thisRsvp.amountPaid gt 0 and thisRsvp.paymentStatus neq "refunded"><cfset rsvpPaidTotal = rsvpPaidTotal + thisRsvp.amountPaid></cfif><cfif thisRsvp.amountPaid gt 0 or rsvpIsPaid><cfset rsvpIsPaid = true></cfif></cfloop>
+<cfscript>
+	rsvpState = application.events.getRsvpState(rsvpEvent);
+	rsvpList = application.events.getRsvps(rsvpEvent.eventId);
+	rsvpConfirmed = 0;
+	rsvpIsPaid = rsvpEvent.price gt 0;
+	rsvpPaidTotal = 0;
+	for (thisRsvp in rsvpList) {
+		if (thisRsvp.status eq "confirmed") {
+			rsvpConfirmed++;
+		}
+		if (thisRsvp.amountPaid gt 0 and thisRsvp.paymentStatus neq "refunded") {
+			rsvpPaidTotal = rsvpPaidTotal + thisRsvp.amountPaid;
+		}
+		if (thisRsvp.amountPaid gt 0 or rsvpIsPaid) {
+			rsvpIsPaid = true;
+		}
+	}
+</cfscript>
 
 <script>
 	$(document).ready(function() {
@@ -153,16 +167,18 @@ that left without paying (Not paid). See models/Events.cfc. --->
 				</cfif>
 				<tbody id="eventRsvpRows">
 				<cfloop array="#rsvpList#" index="thisRsvp">
-					<cfif thisRsvp.status eq "cancelled">
-						<cfset thisStatus = "Cancelled" & (isDate(thisRsvp.cancelledAt) ? " " & dateFormat(thisRsvp.cancelledAt, "mmm d") : "")>
-					<cfelseif thisRsvp.status eq "held" and thisRsvp.paying>
-						<cfset thisStatus = "Paying now">
-					<cfelseif listFind("held,expired", thisRsvp.status)>
-						<cfset thisStatus = "Not paid">
-					<cfelse>
-						<cfset thisStatus = "Confirmed">
-					</cfif>
-					<cfset thisPaid = thisRsvp.amountPaid gt 0 ? application.payments.formatMoney(thisRsvp.amountPaid) & (thisRsvp.paymentStatus eq "refunded" ? " (refunded)" : (thisRsvp.paymentStatus eq "partlyRefunded" ? " (partly refunded)" : "")) : "">
+					<cfscript>
+						if (thisRsvp.status eq "cancelled") {
+							thisStatus = "Cancelled" & (isDate(thisRsvp.cancelledAt) ? " " & dateFormat(thisRsvp.cancelledAt, "mmm d") : "");
+						} else if (thisRsvp.status eq "held" and thisRsvp.paying) {
+							thisStatus = "Paying now";
+						} else if (listFind("held,expired", thisRsvp.status)) {
+							thisStatus = "Not paid";
+						} else {
+							thisStatus = "Confirmed";
+						}
+						thisPaid = thisRsvp.amountPaid gt 0 ? application.payments.formatMoney(thisRsvp.amountPaid) & (thisRsvp.paymentStatus eq "refunded" ? " (refunded)" : (thisRsvp.paymentStatus eq "partlyRefunded" ? " (partly refunded)" : "")) : "";
+					</cfscript>
 					<cfif session.isMobile>
 					<!--- Mobile: each sign-up as a small card. --->
 					<tr>

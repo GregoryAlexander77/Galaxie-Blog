@@ -1,11 +1,13 @@
 	<!--- Preset the mediaHtml var --->
-	<cfparam name="mediaHtml" default="">
-	<!---<cfdump var="#URL#">--->
-	<!--- Pre-fills the quality slider below (in the <script> block just after this) - Blog Options' own site-wide
-	default, still adjustable per image. Must be set before that script block, not after it - it was originally
-	placed down near isPageCollectionEnclosure, which runs AFTER the script block that reads it, leaving
-	defaultImageQuality undefined and blanking the whole window. --->
-	<cfset defaultImageQuality = application.BlogOptionDbObj.getDefaultImageQuality()>
+	<cfscript>
+		param name="mediaHtml" default="";
+		// cfdump var="#URL#"
+		// Pre-fills the quality slider below (in the <script> block just after this) - Blog Options' own site-wide
+		// default, still adjustable per image. Must be set before that script block, not after it - it was originally
+		// placed down near isPageCollectionEnclosure, which runs AFTER the script block that reads it, leaving
+		// defaultImageQuality undefined and blanking the whole window.
+		defaultImageQuality = application.BlogOptionDbObj.getDefaultImageQuality();
+	</cfscript>
 
 	<style>
 		.mce-ico.mce-i-fa {
@@ -107,17 +109,19 @@
 	</script>
 	
 	<!--- Instantiate the Render.cfc. This will be used to build the HTML for the image if the MediaUrl is present in the database. --->
-	<cfobject component="#application.rendererComponentPath#" name="RendererObj">
-	<!--- This same editor is reused for a Page Collection's hero enclosure - URL.otherArgs='pageCollection' switches
-	the entity it loads. getPageCollectionByPageCollectionId() returns the exact same field names getPostByPostId()
-	does for every Enclosure*/MediaX field, so everything below this point needs no further branching. --->
-	<cfset isPageCollectionEnclosure = (isDefined("URL.otherArgs") and URL.otherArgs eq 'pageCollection')>
-	<cfif isPageCollectionEnclosure>
-		<cfset getPost = application.blog.pageCollections.getPageCollectionByPageCollectionId(URL.optArgs)>
-	<cfelse>
-		<!--- Get the post ( getPostByPostId(postId, showPendingPosts, showRemovedPosts) ) --->
-		<cfset getPost = application.blog.posts.getPostByPostId(URL.optArgs,true,true)>
-	</cfif>
+	<cfscript>
+		RendererObj = createObject("component", application.rendererComponentPath);
+		// This same editor is reused for a Page Collection's hero enclosure - URL.otherArgs='pageCollection' switches
+		// the entity it loads. getPageCollectionByPageCollectionId() returns the exact same field names getPostByPostId()
+		// does for every Enclosure*/MediaX field, so everything below this point needs no further branching.
+		isPageCollectionEnclosure = (isDefined("URL.otherArgs") and URL.otherArgs eq 'pageCollection');
+		if (isPageCollectionEnclosure) {
+			getPost = application.blog.pageCollections.getPageCollectionByPageCollectionId(URL.optArgs);
+		} else {
+			// Get the post ( getPostByPostId(postId, showPendingPosts, showRemovedPosts) )
+			getPost = application.blog.posts.getPostByPostId(URL.optArgs,true,true);
+		}
+	</cfscript>
 	<!--- <cfdump var="#getPost#"> --->
 
 	<!--- Tell the carousel/map creation windows (opened from the tinyMCE toolbar below, via createAdminInterfaceWindow
@@ -144,127 +148,127 @@
 
 	<!---*********************     Handle media      *********************--->
 	<!--- There are two references to the media, a path and a URL. We need to check if the mediaUrl is present and extract it from the path if it does not exist. --->
-	<cfset mediaId = getPost[1]["MediaId"]>
-	<cfset mediaUrl = getPost[1]["MediaUrl"]>
-	<cfset mediaPath = getPost[1]["MediaPath"]>
-	<cfset mediaType = getPost[1]["MediaType"]>
-	<!--- Note: for external links, the mime type will not be available (YouTube and other media sources don't  always have a easilly read extension) --->
-	<cfset mimeType = getPost[1]["MimeType"]>
-	<cfif not len(mediaUrl)>
-		<!--- We are only getting the path and not the entire URL --->
-		<cfset mediaUrl = application.blog.media.getEnclosureUrlFromMediaPath(mediaPath, true)>
-	</cfif>
-	<!--- Carousel --->
-	<cfset enclosureCarouselId = getPost[1]["EnclosureCarouselId"]>
-	<!--- Optional video stuff --->
-	<cfset providerVideoId = getPost[1]["ProviderVideoId"]>
-	<cfset mediaVideoCoverUrl = getPost[1]["MediaVideoCoverUrl"]>
-	<cfset mediaVideoVttFileUrl = getPost[1]["MediaVideoVttFileUrl"]>
-	<!--- Which hero the window opens on: the one the post shows (Hero.cfc, 2026-11-06), and only that one. An older post can still hold
-	more than one (before "last hero wins"); they were drawn one under the other. A Page Collection has its own query and keeps its
-	own order. --->
-	<cfset heroShows = isPageCollectionEnclosure ? "" : application.blog.getHeroes().getHero(getPost[1]).kind>
-		
-	<cfif len(mediaUrl) and (isPageCollectionEnclosure or listFind("picture,video", heroShows))>
-		<!--- We don't  always have a mime type. External links for example don't  always have a readable extension --->
-		<cfif mediaType eq 'Image'>
-			<!--- Render the image HTML string --->
-			<cfset mediaHtml = RendererObj.renderEnclosureImage(mediaUrl=#mediaUrl#, mediaId=#mediaId#)>
-		<!--- The media type string for video is Video - Large, Video - YouTube URL, etc. All of the video types start with 'Video' --->
-		<cfelseif left(mediaType, 5) eq 'Video'>
-			<!--- Note: this will return an iframe. --->
-			<cfinvoke component="#RendererObj#" method="renderEnclosureVideoPreview" returnvariable="mediaHtml">
-				<cfinvokeargument name="postId" value="#URL.optArgs#">
-				<cfinvokeargument name="mediaId" value="#mediaId#">
-				<cfinvokeargument name="mediaUrl" value="#mediaUrl#">
-				<cfinvokeargument name="providerVideoId" value="#providerVideoId#">
-				<cfinvokeargument name="posterUrl" value="#mediaVideoCoverUrl#">
-				<cfinvokeargument name="videoCaptionsUrl" value="#mediaVideoVttFileUrl#">
-			</cfinvoke>
-		</cfif>
-	</cfif><!---<cfif len(mediaUrl)>--->
-	<!---<cfdump var="#mediaHtml#" label="mediaHtml">--->
-		
-	<!---*********************    Handle the carousel    *********************--->
-	<cfif len(enclosureCarouselId) and (isPageCollectionEnclosure or heroShows eq "carousel")>
-		<!--- Render the routes. This returns a iframe --->
-		<!--- A post's Hero window: the carousel fills the 16:9 preview box every hero preview here has (tinyMce.cfm, 11-06). --->
-		<cfset mediaHtml = mediaHtml & RendererObj.renderCarouselPreview(enclosureCarouselId, isPageCollectionEnclosure ? 'enclosureEditor' : 'heroBox')>
-	</cfif>
-					
-	<!---*********************    Handle the map    *********************--->
-	<!--- Extract the map id --->
-	<cfset enclosureMapId = getPost[1]["EnclosureMapId"]>
-	<cfif len(enclosureMapId) and (isPageCollectionEnclosure or heroShows eq "map")>
-		<!--- Render the routes. This returns a iframe --->
-		<cfset mediaHtml = mediaHtml & RendererObj.renderMapPreview(enclosureMapId)>
-	</cfif>
-
-	<!---*********************    Handle the scene, Hero Gradient, Hero Animation and Hero Cover Image    *********************--->
-	<!--- A post with no picture, video, carousel or map: its scene (a moving hero or a full scene) as a still, else its gradient,
-	else its animation, else its cover (Renderer.cfc renderHeroEditorFallback; history: 10-01 the gradient and animation opened a
-	blank editor; 11-02 the hero comes before the cover; 11-04, owner: a cover on a post with a scene showed nothing, and neither
-	did the scene). Post-only: a Page Collection's hero has no TinyMCE editor and its query doesn't return these fields. --->
-	<!--- A scene comes first even when the post also has a picture under it (11-05, owner: the window opened on the picture while
-	the post shows its moving hero), as on the post page. --->
-	<cfif not isPageCollectionEnclosure and (mediaHtml eq '' or listFind("scene,movingHero", heroShows))>
-		<cfset mediaHtml = RendererObj.renderHeroEditorFallback(getPost)>
-	</cfif>
+	<cfscript>
+		mediaId = getPost[1]["MediaId"];
+		mediaUrl = getPost[1]["MediaUrl"];
+		mediaPath = getPost[1]["MediaPath"];
+		mediaType = getPost[1]["MediaType"];
+		// Note: for external links, the mime type will not be available (YouTube and other media sources don't  always have a easilly read extension)
+		mimeType = getPost[1]["MimeType"];
+		if (not len(mediaUrl)) {
+			// We are only getting the path and not the entire URL
+			mediaUrl = application.blog.media.getEnclosureUrlFromMediaPath(mediaPath, true);
+		}
+		// Carousel
+		enclosureCarouselId = getPost[1]["EnclosureCarouselId"];
+		// Optional video stuff
+		providerVideoId = getPost[1]["ProviderVideoId"];
+		mediaVideoCoverUrl = getPost[1]["MediaVideoCoverUrl"];
+		mediaVideoVttFileUrl = getPost[1]["MediaVideoVttFileUrl"];
+		// Which hero the window opens on: the one the post shows (Hero.cfc, 2026-11-06), and only that one. An older post can still hold
+		// more than one (before "last hero wins"); they were drawn one under the other. A Page Collection has its own query and keeps its
+		// own order.
+		heroShows = isPageCollectionEnclosure ? "" : application.blog.getHeroes().getHero(getPost[1]).kind;
+		if (len(mediaUrl) and (isPageCollectionEnclosure or listFind("picture,video", heroShows))) {
+			// We don't  always have a mime type. External links for example don't  always have a readable extension
+			if (mediaType eq 'Image') {
+				// Render the image HTML string
+				mediaHtml = RendererObj.renderEnclosureImage(mediaUrl=#mediaUrl#, mediaId=#mediaId#);
+				// The media type string for video is Video - Large, Video - YouTube URL, etc. All of the video types start with 'Video'
+			} else if (left(mediaType, 5) eq 'Video') {
+				// Note: this will return an iframe.
+				cfinvoke(component=RendererObj, method="renderEnclosureVideoPreview", returnvariable="mediaHtml") {
+					cfinvokeargument(name="postId", value=URL.optArgs);
+					cfinvokeargument(name="mediaId", value=mediaId);
+					cfinvokeargument(name="mediaUrl", value=mediaUrl);
+					cfinvokeargument(name="providerVideoId", value=providerVideoId);
+					cfinvokeargument(name="posterUrl", value=mediaVideoCoverUrl);
+					cfinvokeargument(name="videoCaptionsUrl", value=mediaVideoVttFileUrl);
+				}
+			}
+		}
+		// cfif len(mediaUrl)
+		// cfdump var="#mediaHtml#" label="mediaHtml"
+		// *********************    Handle the carousel    *********************
+		if (len(enclosureCarouselId) and (isPageCollectionEnclosure or heroShows eq "carousel")) {
+			// Render the routes. This returns a iframe
+			// A post's Hero window: the carousel fills the 16:9 preview box every hero preview here has (tinyMce.cfm, 11-06).
+			mediaHtml = mediaHtml & RendererObj.renderCarouselPreview(enclosureCarouselId, isPageCollectionEnclosure ? 'enclosureEditor' : 'heroBox');
+		}
+		// *********************    Handle the map    *********************
+		// Extract the map id
+		enclosureMapId = getPost[1]["EnclosureMapId"];
+		if (len(enclosureMapId) and (isPageCollectionEnclosure or heroShows eq "map")) {
+			// Render the routes. This returns a iframe
+			mediaHtml = mediaHtml & RendererObj.renderMapPreview(enclosureMapId);
+		}
+		// *********************    Handle the scene, Hero Gradient, Hero Animation and Hero Cover Image    *********************
+		// A post with no picture, video, carousel or map: its scene (a moving hero or a full scene) as a still, else its gradient,
+		// else its animation, else its cover (Renderer.cfc renderHeroEditorFallback; history: 10-01 the gradient and animation opened a
+		// blank editor; 11-02 the hero comes before the cover; 11-04, owner: a cover on a post with a scene showed nothing, and neither
+		// did the scene). Post-only: a Page Collection's hero has no TinyMCE editor and its query doesn't return these fields.
+		// A scene comes first even when the post also has a picture under it (11-05, owner: the window opened on the picture while
+		// the post shows its moving hero), as on the post page.
+		if (not isPageCollectionEnclosure and (mediaHtml eq '' or listFind("scene,movingHero", heroShows))) {
+			mediaHtml = RendererObj.renderHeroEditorFallback(getPost);
+		}
+	</cfscript>
 
 	<!---********************* Post Enclosure editor *********************--->
 	<!--- Set the common vars for tinymce. --->
 	<cfsilent>
-	<cfset selectorId = "enclosureEditor">
-	<cfif session.isMobile>
-		<cfset editorHeight = "325">
-	<cfelse>
-		<cfset editorHeight = "650">
-	</cfif>
-	<!--- This string is used by the tiny mce editor to handle images uploads --->
-	<cfif isPageCollectionEnclosure>
-		<cfset imageHandlerUrl = application.baseUrl & "/api/Media.cfc?method=uploadImage&mediaProcessType=enclosure&mediaType=image&pageCollectionId=" & URL.optArgs & "&selectorId=" & selectorId & "&csrfToken=" & csrfToken>
-	<cfelse>
-		<cfset imageHandlerUrl = application.baseUrl & "/api/Media.cfc?method=uploadImage&mediaProcessType=enclosure&mediaType=image&postId=" & URL.optArgs & "&selectorId=" & selectorId & "&csrfToken=" & csrfToken>
-	</cfif>
-	<cfset contentVar = mediaHtml>
-	<cfset imageMediaIdField = "mediaId">
-	<cfset imageClass = "entryImage">
-
-	<!--- PARTIALLY PAUSED 2026-09-27: for a Post/Page enclosure (this toolbarString - Page Collections don't use
-	TinyMCE at all, see below), the Uppy-cropping replacement for "image" is on hold while the Dashboard experiment
-	continues - back to TinyMCE's own plain insert-image dialog (images_upload_handler -> imageUploadHandler in
-	tinyMce.cfm) for now, same endpoint either way. The Uppy Dashboard panel and its wiring are still in this file,
-	gated on isPageCollectionEnclosure rather than removed, so picking this back up for Post/Page too doesn't mean
-	rebuilding it from scratch - see the two "UPPY PIPELINE" markers further down. "editimage" edits an image
-	already in the content (alt text, dimensions). --->
-	<cfif session.isMobile>
-		<cfset toolbarString = "undo redo | image gradient heroAnimation heroCoverImage | movingHero heroText heroStyle | media videoUpload | removeHero">
-	<cfelse>
-		<cfset toolbarString = "undo redo | image gradient heroAnimation heroCoverImage | carousel movingHero | heroText heroStyle | media videoUpload webVttUpload videoCoverUpload | map mapRouting | removeHero">
-	</cfif>
-	<!--- No TinyMCE picture tools here (11-05, owner): rotating the preview uploaded a picture of it as the hero, and it took the
-	moving hero off the post. The previews here aren't the real files (a scene's still, a cover drawn as a background), so the tools
-	are off, and Edit picture on the ribbon opens the real picture in the Upload Image window's editor instead. --->
-	<cfset pluginList = "'advlist autolink lists hr link image charmap print preview anchor', 'searchreplace visualblocks code codesample fullscreen', 'insertdatetime media table paste wordcount iconfonts textpattern toc emoticons nonbreaking'">
-	<cfset includeEditPicture = true>
-	<cfset editPictureTarget = "hero">
-	<cfset includeCarousel = true>
-	<cfset includeVideoUpload = true>
-	<cfset includeGradient = true>
-	<cfset includeHeroAnimation = true>
-	<cfset includeHeroCoverImage = true>
-	<!--- Hero text lives here since 2026-10-20 (the post editor's own button for it is gone). No Scene button on the ribbon since
-	11-02 (owner chose "two separate things"): a moving hero is made below, and a full-page scene is shown on a post from the Scenes
-	window (Show this scene on) or made with Create, Scene. --->
-	<cfset includeScene = false>
-	<!--- The Moving hero button (11-03, owner: users expect it on the ribbon like the other heroes): jumps to the Moving hero
-	section below and opens its picker (galaxieOpenMovingHero). --->
-	<cfset includeMovingHero = true>
-	<cfset includeHeroText = true>
-	<!--- Hero style (window 120) and Remove hero (11-04, owner: they were at the bottom of this window, which made it long). --->
-	<cfset includeHeroStyle = true>
-	<cfset includeRemoveHero = true>
-	<cfset disableVideoCoverAndWebVttButtons = true>
+	<cfscript>
+		selectorId = "enclosureEditor";
+		if (session.isMobile) {
+			editorHeight = "325";
+		} else {
+			editorHeight = "650";
+		}
+		// This string is used by the tiny mce editor to handle images uploads
+		if (isPageCollectionEnclosure) {
+			imageHandlerUrl = application.baseUrl & "/api/Media.cfc?method=uploadImage&mediaProcessType=enclosure&mediaType=image&pageCollectionId=" & URL.optArgs & "&selectorId=" & selectorId & "&csrfToken=" & csrfToken;
+		} else {
+			imageHandlerUrl = application.baseUrl & "/api/Media.cfc?method=uploadImage&mediaProcessType=enclosure&mediaType=image&postId=" & URL.optArgs & "&selectorId=" & selectorId & "&csrfToken=" & csrfToken;
+		}
+		contentVar = mediaHtml;
+		imageMediaIdField = "mediaId";
+		imageClass = "entryImage";
+		// PARTIALLY PAUSED 2026-09-27: for a Post/Page enclosure (this toolbarString - Page Collections don't use
+		// TinyMCE at all, see below), the Uppy-cropping replacement for "image" is on hold while the Dashboard experiment
+		// continues - back to TinyMCE's own plain insert-image dialog (images_upload_handler -> imageUploadHandler in
+		// tinyMce.cfm) for now, same endpoint either way. The Uppy Dashboard panel and its wiring are still in this file,
+		// gated on isPageCollectionEnclosure rather than removed, so picking this back up for Post/Page too doesn't mean
+		// rebuilding it from scratch - see the two "UPPY PIPELINE" markers further down. "editimage" edits an image
+		// already in the content (alt text, dimensions).
+		if (session.isMobile) {
+			toolbarString = "undo redo | image gradient heroAnimation heroCoverImage | movingHero heroText heroStyle | media videoUpload | removeHero";
+		} else {
+			toolbarString = "undo redo | image gradient heroAnimation heroCoverImage | carousel movingHero | heroText heroStyle | media videoUpload webVttUpload videoCoverUpload | map mapRouting | removeHero";
+		}
+		// No TinyMCE picture tools here (11-05, owner): rotating the preview uploaded a picture of it as the hero, and it took the
+		// moving hero off the post. The previews here aren't the real files (a scene's still, a cover drawn as a background), so the tools
+		// are off, and Edit picture on the ribbon opens the real picture in the Upload Image window's editor instead.
+		pluginList = "'advlist autolink lists hr link image charmap print preview anchor', 'searchreplace visualblocks code codesample fullscreen', 'insertdatetime media table paste wordcount iconfonts textpattern toc emoticons nonbreaking'";
+		includeEditPicture = true;
+		editPictureTarget = "hero";
+		includeCarousel = true;
+		includeVideoUpload = true;
+		includeGradient = true;
+		includeHeroAnimation = true;
+		includeHeroCoverImage = true;
+		// Hero text lives here since 2026-10-20 (the post editor's own button for it is gone). No Scene button on the ribbon since
+		// 11-02 (owner chose "two separate things"): a moving hero is made below, and a full-page scene is shown on a post from the Scenes
+		// window (Show this scene on) or made with Create, Scene.
+		includeScene = false;
+		// The Moving hero button (11-03, owner: users expect it on the ribbon like the other heroes): jumps to the Moving hero
+		// section below and opens its picker (galaxieOpenMovingHero).
+		includeMovingHero = true;
+		includeHeroText = true;
+		// Hero style (window 120) and Remove hero (11-04, owner: they were at the bottom of this window, which made it long).
+		includeHeroStyle = true;
+		includeRemoveHero = true;
+		disableVideoCoverAndWebVttButtons = true;
+	</cfscript>
 	</cfsilent>
 	<!--- TinyMCE itself is still Post/Page-only - a Page Collection's hero enclosure supports the same underlying
 	media (image, carousel, map) but through plain buttons instead of an embedded rich-text editor (see the button
@@ -588,9 +592,11 @@
 	<table align="center" class="k-content tableBorder" width="100%" cellpadding="2" cellspacing="0" border="0">
 	  <cfsilent>
 			<!---The first content class in the table should be empty. --->
-			<cfset thisContentClass = HtmlUtilsObj.getKendoClass('')>
-			<!--- Set the colspan property for borders --->
-			<cfset thisColSpan = "2">
+			<cfscript>
+				thisContentClass = HtmlUtilsObj.getKendoClass('');
+				// Set the colspan property for borders
+				thisColSpan = "2";
+			</cfscript>
 	  </cfsilent>
 	  <tr height="1px">
 		  <td align="left" valign="top" colspan="2" class="<cfoutput>#thisContentClass#</cfoutput>"></td>

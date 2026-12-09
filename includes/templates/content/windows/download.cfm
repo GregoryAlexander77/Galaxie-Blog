@@ -2,22 +2,24 @@
 	<!--- 
 ********* Content template common logic *********
 Note: the following logic should not be cached as each theme may return a different content template and it would overwhelm the cache memory. Instead, I am caching the content output which is the same for most themes. Other than setting the thisTemplate var, this logic is identical for most of the content output templates --->
-<cfset thisTemplate = "downloadWindow">
-<!--- The following logic does not need to be modified and will work with most of the content output templates --->
-<!--- Reset our display content output var --->
-<cfset displayContentOutputData = false>
-<!--- This template drives the navigation menu and is a unordered HTML list. This template uses the getContentOutputData function to determine the content. It will display custom content that is in the database or use the default code below if no custom code exists  --->
-<cfinvoke component="#application.blog.themes#" method="getContentOutputData" returnvariable="contentOutputData">
-	<cfinvokeargument name="contentTemplate" value="#thisTemplate#">
-	<cfinvokeargument name="isMobile" value="#session.isMobile#">
-	<cfif isDefined("URL.optArgs") and len(URL.optArgs)>
-		<cfinvokeargument name="themeRef" value="#URL.optArgs#">
-	</cfif>
-</cfinvoke>		
-<!--- Determine if we should display the data or use the default HTML --->
-<cfif len(contentOutputData)>
-	<cfset displayContentOutputData = true>		
-</cfif>
+<cfscript>
+	thisTemplate = "downloadWindow";
+	// The following logic does not need to be modified and will work with most of the content output templates
+	// Reset our display content output var
+	displayContentOutputData = false;
+	// This template drives the navigation menu and is a unordered HTML list. This template uses the getContentOutputData function to determine the content. It will display custom content that is in the database or use the default code below if no custom code exists
+	cfinvoke(component=application.blog.themes, method="getContentOutputData", returnvariable="contentOutputData") {
+		cfinvokeargument(name="contentTemplate", value=thisTemplate);
+		cfinvokeargument(name="isMobile", value=session.isMobile);
+		if (isDefined("URL.optArgs") and len(URL.optArgs)) {
+			cfinvokeargument(name="themeRef", value=URL.optArgs);
+		}
+	}
+	// Determine if we should display the data or use the default HTML
+	if (len(contentOutputData)) {
+		displayContentOutputData = true;
+	}
+</cfscript>
 <!--- ********* End content template logic *********--->
 
 </cfsilent>
@@ -28,19 +30,22 @@ Note: the following logic should not be cached as each theme may return a differ
 <cfelse>
 
 	<cfsilent>
-	<cfif kendoTheme contains 'material'>
-		<cfif session.isMobile>
-			<cfset kendoButtonStyle = "width:90px; font-size:0.55em;">
-		<cfelse>	
-			<cfset kendoButtonStyle = "width:125px; font-size:0.70em;">
-		</cfif>
-	<cfelse><!---<cfif kendoTheme contains 'material'>--->
-		<cfif session.isMobile>
-			<cfset kendoButtonStyle = "width:90px; font-size:0.75em;">
-		<cfelse>	
-			<cfset kendoButtonStyle = "width:125px; font-size:0.875em;">
-		</cfif>
-	</cfif><!---<cfif kendoTheme contains 'material'>--->
+	<cfscript>
+		if (kendoTheme contains 'material') {
+			if (session.isMobile) {
+				kendoButtonStyle = "width:90px; font-size:0.55em;";
+			} else {
+				kendoButtonStyle = "width:125px; font-size:0.70em;";
+			}
+		} else {
+			// cfif kendoTheme contains 'material'
+			if (session.isMobile) {
+				kendoButtonStyle = "width:90px; font-size:0.75em;";
+			} else {
+				kendoButtonStyle = "width:125px; font-size:0.875em;";
+			}
+		}
+	</cfscript><!---<cfif kendoTheme contains 'material'>--->
 	</cfsilent>
 
 	<h2>License</h2>

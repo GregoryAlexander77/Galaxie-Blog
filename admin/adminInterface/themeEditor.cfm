@@ -4,69 +4,74 @@ it), Branding (the site's own pictures, the same in every theme), Content (the w
 code. Saved through ProxyController.cfc saveThemeEditor -> models/ThemeEditor.cfc. The preview is the real site in a frame:
 each change is sent as a draft (kept in the session) and the frame reloads with ?previewTheme=<alias>&previewLook=1, so what the
 owner sees is exactly what visitors will see once saved. The old screen (window 30) stays for settings not moved here yet. --->
-<cfset themeEditorObj = application.blog.getThemeEditor()>
-<cfset editorThemes = themeEditorObj.getThemeList()>
-<cfset editorContent = themeEditorObj.getContentList()>
-<cfset editorCode = themeEditorObj.getCustomCode()>
-<cfset editorCodeByTheme = themeEditorObj.getCustomCodeByTheme()>
-<cfset editorFonts = application.blog.themes.getFont()>
-<cfquery name="editorKendoThemes" datasource="#application.dsn#">
-	SELECT KendoThemeId, KendoTheme, DarkTheme FROM KendoTheme ORDER BY KendoTheme
-</cfquery>
-
-<!--- The data for the script, with bracket keys so Adobe ColdFusion keeps their case. --->
-<cfset themeKeys = "ThemeId,ThemeAlias,ThemeName,SelectedTheme,KendoThemeId,Breakpoint,ContentWidth,MainContainerWidth,SideBarContainerWidth,SiteOpacity,AlignBlogMenuWithBlogContent,StretchHeaderAcrossPage,FontId,FontSize,FontSizeMobile,MenuFontId,BlogNameFontId,BlogNameFontSize,BlogNameFontSizeMobile,BlogNameTextColor,DisplayBlogName,IncludeBackgroundImages,BlogBackgroundImage,BlogBackgroundImageMobile,BlogBackgroundColor,BlogBackgroundImagePosition,BlogBackgroundImageRepeat,HeaderBackgroundImage,HeaderStyle,HeaderBackgroundColor,HeaderBodyDividerImage,MenuBackgroundImage,TopMenuAlign,CoverKendoMenuWithMenuBackgroundImage,LogoImage,LogoImageMobile,DefaultLogoImageForSocialMediaShare,FooterImage,LogoMobileWidth,LogoPaddingLeft,UseTheme,Font,FontType,MenuFont,MenuFontType,BlogNameFont,BlogNameFontType,DarkTheme">
-<cfset themeData = []>
-<cfloop array="#editorThemes#" index="thisTheme">
-	<cfset row = {}>
-	<cfloop list="#themeKeys#" index="thisKey">
-		<!--- Not ?: here (2026-10-20): Adobe ColdFusion took a 0 for missing, so a modern theme's Breakpoint of 0 came out empty and
-		every card showed a sidebar. --->
-		<cfset thisValue = structKeyExists(thisTheme, thisKey) and not isNull(thisTheme[thisKey]) ? thisTheme[thisKey] : "">
-		<cfif isBoolean(thisValue) and not isNumeric(thisValue)><cfset thisValue = thisValue ? "1" : "0"></cfif>
-		<cfset row[thisKey] = toString(thisValue)>
-	</cfloop>
-	<cfset arrayAppend(themeData, row)>
-</cfloop>
-<cfset kendoData = []>
-<cfloop query="editorKendoThemes">
-	<cfset arrayAppend(kendoData, { "id" = toString(editorKendoThemes.KendoThemeId), "name" = toString(editorKendoThemes.KendoTheme), "dark" = editorKendoThemes.DarkTheme eq 1 })>
-</cfloop>
-<!--- The fonts the themes use, so each card shows its own site name, menu and text fonts. --->
-<cfset cardRenderer = createObject("component", application.rendererComponentPath)>
-<cfset cardFontFaces = "">
-<cfset cardFontsDone = {}>
-<cfloop array="#editorThemes#" index="thisTheme">
-	<cfloop list="Font,MenuFont,BlogNameFont" index="thisKey">
-		<cfset thisValue = thisTheme[thisKey] ?: "">
-		<cfif len(thisValue) and not structKeyExists(cardFontsDone, thisValue)>
-			<cfset cardFontsDone[thisValue] = true>
-			<cfset cardFontFaces = cardFontFaces & cardRenderer.getOverlayFontFaceStyle(thisValue)>
-		</cfif>
-	</cfloop>
-</cfloop>
-<!--- The pictures in images/logo, offered on Customize > Logos and pictures even when no theme uses them yet (2026-12-07): the
-phone logos (a file name with "mobile" in it, like the 120px copies of the shipped theme logos) and the rest for the logo. --->
-<cfset logoMobileFiles = []>
-<cfset logoFiles = []>
-<cfset logoFolder = expandPath(application.baseUrl & "/images/logo")>
-<cfif directoryExists(logoFolder)>
-	<cfloop array="#directoryList(logoFolder, false, 'name', '*.png|*.gif|*.webp|*.svg')#" index="thisFile">
-		<cfif reFind("^[A-Za-z0-9_\-. ]+$", thisFile)>
-			<cfif findNoCase("mobile", thisFile)><cfset arrayAppend(logoMobileFiles, "/images/logo/" & thisFile)><cfelse><cfset arrayAppend(logoFiles, "/images/logo/" & thisFile)></cfif>
-		</cfif>
-	</cfloop>
-	<cfset arraySort(logoMobileFiles, "textnocase")>
-	<cfset arraySort(logoFiles, "textnocase")>
-</cfif>
-<cfset fontData = []>
-<cfloop array="#editorFonts#" index="thisFont">
-	<cfset arrayAppend(fontData, { "id" = toString(thisFont["FontId"]), "name" = toString(thisFont["Font"]) })>
-</cfloop>
-<cfset contentData = []>
-<cfloop array="#editorContent#" index="thisContent">
-	<cfset arrayAppend(contentData, { "name" = thisContent.name, "shown" = thisContent.shown ? true : false, "everyTheme" = thisContent.everyTheme ? true : false, "themeCount" = thisContent.themeCount })>
-</cfloop>
+<cfscript>
+	themeEditorObj = application.blog.getThemeEditor();
+	editorThemes = themeEditorObj.getThemeList();
+	editorContent = themeEditorObj.getContentList();
+	editorCode = themeEditorObj.getCustomCode();
+	editorCodeByTheme = themeEditorObj.getCustomCodeByTheme();
+	editorFonts = application.blog.themes.getFont();
+	editorKendoThemes = queryExecute("SELECT KendoThemeId, KendoTheme, DarkTheme FROM KendoTheme ORDER BY KendoTheme", {}, { datasource = application.dsn });
+	// The data for the script, with bracket keys so Adobe ColdFusion keeps their case.
+	themeKeys = "ThemeId,ThemeAlias,ThemeName,SelectedTheme,KendoThemeId,Breakpoint,ContentWidth,MainContainerWidth,SideBarContainerWidth,SiteOpacity,AlignBlogMenuWithBlogContent,StretchHeaderAcrossPage,FontId,FontSize,FontSizeMobile,MenuFontId,BlogNameFontId,BlogNameFontSize,BlogNameFontSizeMobile,BlogNameTextColor,DisplayBlogName,IncludeBackgroundImages,BlogBackgroundImage,BlogBackgroundImageMobile,BlogBackgroundColor,BlogBackgroundImagePosition,BlogBackgroundImageRepeat,HeaderBackgroundImage,HeaderStyle,HeaderBackgroundColor,HeaderBodyDividerImage,MenuBackgroundImage,TopMenuAlign,CoverKendoMenuWithMenuBackgroundImage,LogoImage,LogoImageMobile,DefaultLogoImageForSocialMediaShare,FooterImage,LogoMobileWidth,LogoPaddingLeft,UseTheme,Font,FontType,MenuFont,MenuFontType,BlogNameFont,BlogNameFontType,DarkTheme";
+	themeData = [];
+	for (thisTheme in editorThemes) {
+		row = {};
+		cfloop(list=themeKeys, index="thisKey") {
+			// Not ?: here (2026-10-20): Adobe ColdFusion took a 0 for missing, so a modern theme's Breakpoint of 0 came out empty and
+			// every card showed a sidebar.
+			thisValue = structKeyExists(thisTheme, thisKey) and not isNull(thisTheme[thisKey]) ? thisTheme[thisKey] : "";
+			if (isBoolean(thisValue) and not isNumeric(thisValue)) {
+				thisValue = thisValue ? "1" : "0";
+			}
+			row[thisKey] = toString(thisValue);
+		}
+		arrayAppend(themeData, row);
+	}
+	kendoData = [];
+	cfloop(query="editorKendoThemes") {
+		arrayAppend(kendoData, { "id" = toString(editorKendoThemes.KendoThemeId), "name" = toString(editorKendoThemes.KendoTheme), "dark" = editorKendoThemes.DarkTheme eq 1 });
+	}
+	// The fonts the themes use, so each card shows its own site name, menu and text fonts.
+	cardRenderer = createObject("component", application.rendererComponentPath);
+	cardFontFaces = "";
+	cardFontsDone = {};
+	for (thisTheme in editorThemes) {
+		cfloop(list="Font,MenuFont,BlogNameFont", index="thisKey") {
+			thisValue = thisTheme[thisKey] ?: "";
+			if (len(thisValue) and not structKeyExists(cardFontsDone, thisValue)) {
+				cardFontsDone[thisValue] = true;
+				cardFontFaces = cardFontFaces & cardRenderer.getOverlayFontFaceStyle(thisValue);
+			}
+		}
+	}
+	// The pictures in images/logo, offered on Customize > Logos and pictures even when no theme uses them yet (2026-12-07): the
+	// phone logos (a file name with "mobile" in it, like the 120px copies of the shipped theme logos) and the rest for the logo.
+	logoMobileFiles = [];
+	logoFiles = [];
+	logoFolder = expandPath(application.baseUrl & "/images/logo");
+	if (directoryExists(logoFolder)) {
+		for (thisFile in directoryList(logoFolder, false, 'name', '*.png|*.gif|*.webp|*.svg')) {
+			if (reFind("^[A-Za-z0-9_\-. ]+$", thisFile)) {
+				if (findNoCase("mobile", thisFile)) {
+					arrayAppend(logoMobileFiles, "/images/logo/" & thisFile);
+				} else {
+					arrayAppend(logoFiles, "/images/logo/" & thisFile);
+				}
+			}
+		}
+		arraySort(logoMobileFiles, "textnocase");
+		arraySort(logoFiles, "textnocase");
+	}
+	fontData = [];
+	for (thisFont in editorFonts) {
+		arrayAppend(fontData, { "id" = toString(thisFont["FontId"]), "name" = toString(thisFont["Font"]) });
+	}
+	contentData = [];
+	for (thisContent in editorContent) {
+		arrayAppend(contentData, { "name" = thisContent.name, "shown" = thisContent.shown ? true : false, "everyTheme" = thisContent.everyTheme ? true : false, "themeCount" = thisContent.themeCount });
+	}
+</cfscript>
 
 <style>
 	#themeEditor { display: flex; flex-direction: column; height: 100%; }
@@ -115,8 +120,10 @@ phone logos (a file name with "mobile" in it, like the 120px copies of the shipp
 </style>
 <cfoutput>#cardFontFaces#</cfoutput>
 
-<cfset blockClass = HtmlUtilsObj.getKendoClass('')>
-<cfset altClass = HtmlUtilsObj.getKendoClass(blockClass)>
+<cfscript>
+	blockClass = HtmlUtilsObj.getKendoClass('');
+	altClass = HtmlUtilsObj.getKendoClass(blockClass);
+</cfscript>
 <cfoutput>
 <div id="themeEditor">
 	<div id="themeEditorTabs" class="#blockClass#" role="tablist">
@@ -150,7 +157,12 @@ phone logos (a file name with "mobile" in it, like the 120px copies of the shipp
 				<span class="k-form-hint" id="themeLookStatus"></span>
 			</div>
 			<!--- Notes on the theme being customized (2026-10-22): startCustomize switches the box to that theme. --->
-			<cfset notesKind = "theme"><cfset notesItemId = 0><cfset notesLayout = "div"><cfset notesDomId = "themeLookNotes"><cfinclude template="adminNotes.cfm">
+			<cfscript>
+				notesKind = "theme";
+				notesItemId = 0;
+				notesLayout = "div";
+				notesDomId = "themeLookNotes";
+			</cfscript><cfinclude template="adminNotes.cfm">
 		</div>
 		<div id="themeLookPreview">
 			<iframe id="themeLookFrame" title="Preview of your site"></iframe>

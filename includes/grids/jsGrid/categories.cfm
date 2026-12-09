@@ -1,7 +1,9 @@
 <!doctype html>
 <cfsilent>
-<cfset gridName = "categoryGrid">
-<cfset showEditButton = true>
+<cfscript>
+	gridName = "categoryGrid";
+	showEditButton = true;
+</cfscript>
 </cfsilent>
 <html>
 <head><cfoutput>

@@ -3,27 +3,28 @@
 	<!--- This is the sidebar responsive navigation panel that is triggered when the screen gets to a certain size. It is a duplicate of the sidebar div above, however, I can't properly style the sidebar the way that I want to within the blog content, so it is duplicated withoout the styles here. --->
 
 	<!--- Instantiate the Render.cfc. This will be used to build the HTML for the image if the MediaUrl is present in the database. --->
-	<cfobject component="#application.rendererComponentPath#" name="RendererObj">
-	<!--- Set the default max entries. --->
-	<cfset maxEntries = application.maxEntries>
-
-	<!--- Page 2+ of the curated homepage's Blog Posts section (pageTypeId 24) caps at a flat 15 per page, instead
-	of the flat application.maxEntries every other page here uses. index.cfm already over-fetched to 15 before this
-	array arrived, so this just trims down to it.
-	2026-10-04: this used to multiply by homepageNumColumns (5 rows * 1 column on mobile = 5, vs 5 rows * 3 columns
-	= 15 on desktop) to visually match page 1's own row-capped grid - but that meant a mobile reader needed 3x as
-	many "next page" clicks as a desktop reader to get through the same content, which is worse UX on the device
-	where clicking is more friction, not less. Page 2+ has no Featured Pages/Collections competing for vertical
-	space the way page 1 does (see curatedHomepageContentHtml.cfm's 7-row budget comment), so there's no real
-	reason to cap it by row count at all here - a flat, column-independent total keeps page COUNT (not grid shape)
-	consistent between mobile and desktop: desktop still renders 5 rows of 3, mobile renders the same 15 posts
-	stacked as one column, 15 deep. --->
-	<cfif pageTypeId eq 24>
-		<cfset maxEntries = 15>
-		<cfif arrayLen(getPost) gt maxEntries>
-			<cfset getPost = arraySlice(getPost, 1, maxEntries)>
-		</cfif>
-	</cfif>
+	<cfscript>
+		RendererObj = createObject("component", application.rendererComponentPath);
+		// Set the default max entries.
+		maxEntries = application.maxEntries;
+		// Page 2+ of the curated homepage's Blog Posts section (pageTypeId 24) caps at a flat 15 per page, instead
+		// of the flat application.maxEntries every other page here uses. index.cfm already over-fetched to 15 before this
+		// array arrived, so this just trims down to it.
+		// 2026-10-04: this used to multiply by homepageNumColumns (5 rows * 1 column on mobile = 5, vs 5 rows * 3 columns
+		// = 15 on desktop) to visually match page 1's own row-capped grid - but that meant a mobile reader needed 3x as
+		// many "next page" clicks as a desktop reader to get through the same content, which is worse UX on the device
+		// where clicking is more friction, not less. Page 2+ has no Featured Pages/Collections competing for vertical
+		// space the way page 1 does (see curatedHomepageContentHtml.cfm's 7-row budget comment), so there's no real
+		// reason to cap it by row count at all here - a flat, column-independent total keeps page COUNT (not grid shape)
+		// consistent between mobile and desktop: desktop still renders 5 rows of 3, mobile renders the same 15 posts
+		// stacked as one column, 15 deep.
+		if (pageTypeId eq 24) {
+			maxEntries = 15;
+			if (arrayLen(getPost) gt maxEntries) {
+				getPost = arraySlice(getPost, 1, maxEntries);
+			}
+		}
+	</cfscript>
 
 	<!--- 
 	Wide div in the center left of page.
@@ -37,11 +38,13 @@
 	<cfif showPopularPosts><!--- showPopularPosts is only shown on the front blog page. This var is set in the coreLogic.cfm template --->
 		<cfsilent>
 		<!---Cache this for one day--->
-		<cfif session.isMobile>
-			<cfset cacheKey = 'popularPosts#themeId#Mobile'>
-		<cfelse>
-			<cfset cacheKey = 'popularPosts#themeId#'>
-		</cfif>
+		<cfscript>
+			if (session.isMobile) {
+				cacheKey = 'popularPosts#themeId#Mobile';
+			} else {
+				cacheKey = 'popularPosts#themeId#';
+			}
+		</cfscript>
 		</cfsilent>
 		<!--- Cache this for a day. Bug fix: this previously referenced the stale "cachename"/"cacheName" variable
 		left over from whatever cache was last set earlier in the request (e.g. the header/topMenu cache), not the
@@ -49,18 +52,24 @@
 		shared its server-scope cache-metadata bookkeeping (timeout/hit count) with that unrelated cache. Now uses
 		cacheKey, like it was clearly meant to. --->
 		<cfmodule template="#application.baseUrl#/includes/helpers/galaxieCache.cfm" cachename="#cacheKey#" scope="html" file="#application.baseUrl#/cache/cards/#cacheKey#.cfm" timeout="#(24*3600)#" debug="false" disabled="#application.disableCache#">
-			<cfinvoke component="#application.blog.posts#" method="getPost" returnvariable="getPosts">
-				<cfinvokeargument name="showPopularPosts" value="true">
-				<cfinvokeargument name="showPages" value="false">
-				<cfinvokeargument name="showBlogPosts" value="true">
-			</cfinvoke>
+			<cfscript>
+				cfinvoke(component=application.blog.posts, method="getPost", returnvariable="getPosts") {
+					cfinvokeargument(name="showPopularPosts", value="true");
+					cfinvokeargument(name="showPages", value="false");
+					cfinvokeargument(name="showBlogPosts", value="true");
+				}
+			</cfscript>
 		<cfif arrayLen(getPost)>
 			<cfset postScrollWidgetType = "popularPosts">
 			<cfinclude template="popularPosts.cfm"><!--- This template is used for popular posts and related posts --->
 		</cfif><!---<cfif arrayLen(getPost)>--->
 	</cfmodule>
 	</cfif><!---<cfif showPopularPosts>--->
-<cfif structKeyExists(request, "galaxieTimeIt") and request.galaxieTimeIt><cfset request.galaxieMarks &= "popularStrip=" & (getTickCount() - request.galaxieT0) & " "></cfif>
+<cfscript>
+	if (structKeyExists(request, "galaxieTimeIt") and request.galaxieTimeIt) {
+		request.galaxieMarks &= "popularStrip=" & (getTickCount() - request.galaxieT0) & " ";
+	}
+</cfscript>
 		</div>
 
 		<cfsilent><!--- Default blog modes --->
@@ -76,73 +85,73 @@
 					Handle Post Cards
 			**********************************************************************************************--->
 
-			<cfset isDebug = 0>
-
-			<cfset columnCount = 0>
-			<cfset rowCount = 1>
-			<!--- When dealing with multiple posts, there is 1 card per row with mobile clients or when the sidebar is shown, otherwise, there are 3 columns shown --->				
-			<cfif session.isMobile or showSidebar>
-				<cfset numColumns = 1>
-				<cfset loopCount = arrayLen(getPost)>
-				<cfset cardWidth = "100">
-				<cfset mainContainerWidth = 65>
-				<cfset buttonWidth = "155px">
-				<cfset renderMediumCard = true>
-			<cfelse>
-				<cfset numColumns = 3>
-				<cfset loopCount = ceiling(arrayLen(getPost)/3)>
-				<cfset cardWidth = "31">
-				<cfset mainContainerWidth = 65>
-				<cfset buttonWidth = "175px">
-				<cfset renderMediumCard = false>
-			</cfif>
-
-			<!--- If it is not already defined, preset the URL page var --->
-			<cfif not isDefined("URL.page")>
-				<cfset URL.page = 0>
-			</cfif>
-
-			<!--- Create the label for the condensed view --->
-			<cfif pageTypeId eq 21>
-				<!--- Configure Homepage set to 2+ specific Pages (the multi-select homepage feature) - this shares
-				blogContentHtml.cfm's rendering with the real "All Blogs" main listing (pageTypeId 1), but that
-				generic label is wrong here since this is a curated, ad-hoc set of Pages, not the blog itself. Same
-				name as the sidebar pod showing this same set (includes/templates/content/pods/homepagePages.cfm). --->
-				<cfset condensedCardViewLabel = "Featured Pages">
-			<cfelseif pageTypeId eq 20>
-				<!--- A Page Collection's own page (eg. /docs-writing-and-editing-posts) also renders here, and fell through to
-				getPageMode() eq 'blog' below - so its member pages were headed "All Blogs". Use the collection's own title. --->
-				<cfset labelCollection = entityLoadByPK("PageCollection", homepageCollectionId)>
-				<cfset condensedCardViewLabel = isObject(labelCollection) ? labelCollection.getTitle() : "Pages">
-			<cfelseif getPageMode() eq 'category'>
-				<!--- Get the category name and desc. --->
-				<cfset getCategory = application.blog.categories.getCategory(categoryId=URL.categoryId)>
-				<cfset condensedCardViewLabel = getCategory[1]["Category"] & " related posts">
-			<cfelseif getPageMode() eq 'postedBy'>
-				<cfset condensedCardViewLabel = "Posts by " & replace(URL.authorName, "_", " ", "all")>
-			<cfelseif getPageMode() eq 'day' or getPageMode() eq 'month' or getPageMode() eq 'year'>
-				<cfif structKeyExists(URL, "month")>
-					<cfset condensedCardViewLabel = monthAsString(URL.month)>
-				</cfif>
-				<cfif structKeyExists(URL, "day")>
-					<cfset condensedCardViewLabel = condensedCardViewLabel & ' ' & URL.day>
-				</cfif>
-				<cfif structKeyExists(URL, "year")>
-					<cfset condensedCardViewLabel = condensedCardViewLabel & ' ' & URL.year>
-				</cfif>
-				<cfset condensedCardViewLabel = "Posts made on " & condensedCardViewLabel>
-			<cfelseif getPageMode() eq 'blog'>
-				<cfset condensedCardViewLabel = "All Blogs">	
-			<cfelse>
-				<cfset condensedCardViewLabel = "">
-			</cfif> 
-
-			<!--- Determine the k-card class- when the cards are in a row, use k-card-deck, when each card is in a single column, use k-card-list. --->
-			<cfif not showSidebar>
-				<cfset kCardClass = "k-card-deck"><!--- 3x3 card grid --->
-			<cfelse>
-				<cfset kCardClass = "k-card-list"><!--- one card per row --->
-			</cfif>
+			<cfscript>
+				isDebug = 0;
+				columnCount = 0;
+				rowCount = 1;
+				// When dealing with multiple posts, there is 1 card per row with mobile clients or when the sidebar is shown, otherwise, there are 3 columns shown
+				if (session.isMobile or showSidebar) {
+					numColumns = 1;
+					loopCount = arrayLen(getPost);
+					cardWidth = "100";
+					mainContainerWidth = 65;
+					buttonWidth = "155px";
+					renderMediumCard = true;
+				} else {
+					numColumns = 3;
+					loopCount = ceiling(arrayLen(getPost)/3);
+					cardWidth = "31";
+					mainContainerWidth = 65;
+					buttonWidth = "175px";
+					renderMediumCard = false;
+				}
+				// If it is not already defined, preset the URL page var
+				if (not isDefined("URL.page")) {
+					URL.page = 0;
+				}
+				// Create the label for the condensed view
+				if (pageTypeId eq 21) {
+					// Configure Homepage set to 2+ specific Pages (the multi-select homepage feature) - this shares
+					// blogContentHtml.cfm's rendering with the real "All Blogs" main listing (pageTypeId 1), but that
+					// generic label is wrong here since this is a curated, ad-hoc set of Pages, not the blog itself. Same
+					// name as the sidebar pod showing this same set (includes/templates/content/pods/homepagePages.cfm).
+					condensedCardViewLabel = "Featured Pages";
+				} else if (pageTypeId eq 20) {
+					// A Page Collection's own page (eg. /docs-writing-and-editing-posts) also renders here, and fell through to
+					// getPageMode() eq 'blog' below - so its member pages were headed "All Blogs". Use the collection's own title.
+					labelCollection = entityLoadByPK("PageCollection", homepageCollectionId);
+					condensedCardViewLabel = isObject(labelCollection) ? labelCollection.getTitle() : "Pages";
+				} else if (getPageMode() eq 'category') {
+					// Get the category name and desc.
+					getCategory = application.blog.categories.getCategory(categoryId=URL.categoryId);
+					condensedCardViewLabel = getCategory[1]["Category"] & " related posts";
+				} else if (getPageMode() eq 'postedBy') {
+					condensedCardViewLabel = "Posts by " & replace(URL.authorName, "_", " ", "all");
+				} else if (getPageMode() eq 'day' or getPageMode() eq 'month' or getPageMode() eq 'year') {
+					if (structKeyExists(URL, "month")) {
+						condensedCardViewLabel = monthAsString(URL.month);
+					}
+					if (structKeyExists(URL, "day")) {
+						condensedCardViewLabel = condensedCardViewLabel & ' ' & URL.day;
+					}
+					if (structKeyExists(URL, "year")) {
+						condensedCardViewLabel = condensedCardViewLabel & ' ' & URL.year;
+					}
+					condensedCardViewLabel = "Posts made on " & condensedCardViewLabel;
+				} else if (getPageMode() eq 'blog') {
+					condensedCardViewLabel = "All Blogs";
+				} else {
+					condensedCardViewLabel = "";
+				}
+				// Determine the k-card class- when the cards are in a row, use k-card-deck, when each card is in a single column, use k-card-list.
+				if (not showSidebar) {
+					kCardClass = "k-card-deck";
+					// 3x3 card grid
+				} else {
+					kCardClass = "k-card-list";
+					// one card per row
+				}
+			</cfscript>
 
 			<!--- ********************************************************************************************
 				Render card output
@@ -194,7 +203,11 @@
 				</div><!---<div id="cardContainer" style="width: 100%">--->	
 			</cfloop>
 			<br/><!-- Give an extra space between the cards and pagination --->
-<cfif structKeyExists(request, "galaxieTimeIt") and request.galaxieTimeIt><cfset request.galaxieMarks &= "cards=" & (getTickCount() - request.galaxieT0) & " "></cfif>
+<cfscript>
+	if (structKeyExists(request, "galaxieTimeIt") and request.galaxieTimeIt) {
+		request.galaxieMarks &= "cards=" & (getTickCount() - request.galaxieT0) & " ";
+	}
+</cfscript>
 			<!--- End Card Cache --->
 		<cfelse><!---<cfif condensedGridView>--->	
 			<cfsilent>
@@ -206,188 +219,188 @@
 			<cfloop from="1" to="#arrayLen(getPost)#" index="i">
 				<cfsilent>
 				<!--- Set the variable values. I want to shorten the long variable names here. --->
-				<cfset postId = getPost[i]["PostId"]>
-				<!--- Read here, not where it is used: the Related Posts/Tags/etc. loops further down reuse i as their own index, so getPost[i] is no longer this post by then. --->
-				<cfset postIsPage = getPost[i]["IsPage"]>
-				<!--- No author line on a page (2026-11-07, owner): pages are the site's own content (About, Docs, Privacy, a booking page),
-				not articles someone wrote on a date - only posts have a byline. --->
-				<!--- A booking page (2026-10-17, owner): reads like a service page - no byline, author box, reactions, comments,
-				Subscribe or "posted on" line, as a booking isn't dated or discussed (models/Bookings.cfc, Booking pages). --->
-				<cfset postIsBookingPage = postIsPage and getPageMode() eq 'post' and structKeyExists(application, "bookings") and len(application.bookings.getPageOffer(postId)) gt 0>
-				<!--- A shop page (2026-10-21) reads the same way (models/Shop.cfc, Shop pages). --->
-				<cfif not postIsBookingPage and postIsPage and getPageMode() eq 'post' and structKeyExists(application, "shop")>
-					<cfset postIsBookingPage = len(application.shop.getPageOffer(postId)) gt 0>
-				</cfif>
-				<cfset postAlias = getPost[i]["PostAlias"]>
-				<cfset postUuid = getPost[i]["PostUuid"]>
-				<cfset themeId = getPost[i]["ThemeRef"]>
-				<cfset promotedPost = getPost[i]["Promoted"]>
-				<cfset title = getPost[i]["Title"]>
-				<!---<cfset description = getPost[i]["Description"]>--->
-				<cfset postHeader = getPost[i]["PostHeader"]>
-				<cfset body = getPost[i]["Body"]>
-				<cfset userId = getPost[i]["UserId"]>
-				<cfset email = getPost[i]["Email"]>
-				<cfset fullName = getPost[i]["FullName"]>
-				<cfset displayName = getPost[i]["DisplayName"]>
-				<cfset authorPicture = structKeyExists(getPost[i], "ProfilePicture") ? trim(getPost[i]["ProfilePicture"]) : "">
-				<!--- The picture is 32px and a link, as on the post cards (11-07, owner): the blog owner's opens the Bio window (About, Bio),
-				another author's goes to their posts. --->
-				<cfif len(authorPicture)>
-					<cfif not structKeyExists(request, "galaxieBlogOwnerName")>
-						<cftry>
-							<cfset blogOwnerRows = application.blog.users.getBlogOwner()>
-							<cfset request.galaxieBlogOwnerName = arrayLen(blogOwnerRows) ? (blogOwnerRows[1]["FullName"] ?: "") : "">
-							<cfcatch type="any"><cfset request.galaxieBlogOwnerName = ""></cfcatch>
-						</cftry>
-					</cfif>
-					<cfset authorPictureHref = len(request.galaxieBlogOwnerName) and fullName eq request.galaxieBlogOwnerName ? "javascript:createAboutWindow(2);" : application.blog.makeUserLink(fullName)>
-				</cfif>
-				<!--- Media (videos and images) --->
-				<cfset mediaType = getPost[1]["MediaType"]>
-				<!--- The mime type may not be available when using external sources due to forbidden errors when trying to read the file. --->
-				<cfset mimeType = getPost[i]["MimeType"]>
-				<cfset mediaHeight = getPost[i]["MediaHeight"]>
-				<cfset mediaPath = getPost[i]["MediaPath"]>
-				<cfset mediaTitle = getPost[i]["MediaTitle"]>
-				<cfset mediaUrl = getPost[i]["MediaUrl"]>
-				<cfset mediaWidth = getPost[i]["MediaWidth"]>
-				<!--- We need the providers video id (i.e. the YouTube or Vimeo video Id.) This is captured when creating or updating the enclosure --->
-				<cfset providerVideoId = getPost[i]["ProviderVideoId"]>
-				<cfset moreBody = getPost[i]["MoreBody"]>
-				<!--- Members-only posts (2026-11-19, owner, step 1): a visitor who can't read this post gets the teaser (the text before the more
-				break, or its first two paragraphs) and the members card, and never the rest: the server leaves it out of the page. A copy of
-				the row, so nothing shared is changed. Members.cfc canReadPost, Renderer.cfc getTeaserHtml and renderMembersOnlyCard. --->
-				<!--- "Show only to" blocks (step 6): taken out for this visitor before anything else reads the text; the cache name says which
-				blocks they see (postShowToKey). --->
-				<cfset postShowToKey = "">
-				<cfif RendererObj.hasShowTo(getPost[i]["Body"] & getPost[i]["MoreBody"])>
-					<cfset postShowAccess = structKeyExists(application, "members") ? application.members.searchAccess() : { all: false, members: false, groupIds: "" }>
-					<cfset postShowToKey = RendererObj.showToKey(getPost[i]["Body"] & getPost[i]["MoreBody"], postShowAccess)>
-					<cfset getPost[i] = duplicate(getPost[i])>
-					<cfset getPost[i]["Body"] = RendererObj.filterShowTo(getPost[i]["Body"], postShowAccess)>
-					<cfset getPost[i]["MoreBody"] = RendererObj.filterShowTo(getPost[i]["MoreBody"], postShowAccess)>
-					<cfset body = getPost[i]["Body"]>
-					<cfset moreBody = getPost[i]["MoreBody"]>
-					<cfheader name="Cache-Control" value="private, no-store">
-				</cfif>
-				<cfset postReadAccess = trim(structKeyExists(getPost[i], "ReadAccess") ? getPost[i]["ReadAccess"] : "")>
-				<cfset postLocked = len(postReadAccess) and not (structKeyExists(application, "members") and application.members.canReadPost(postReadAccess))>
-				<cfif postLocked>
-					<cfset getPost[i] = duplicate(getPost[i])>
-					<cfset getPost[i]["Body"] = RendererObj.getTeaserHtml(getPost[i]["Body"], moreBody)>
-					<cfset getPost[i]["MoreBody"] = "">
-					<cfset body = getPost[i]["Body"]>
-					<cfset moreBody = "">
-				</cfif>
-				<!--- Never kept by a browser or a proxy: who may see it changes when someone signs in or out. --->
-				<cfif len(postReadAccess) and getPageMode() eq 'post'>
-					<cfheader name="Cache-Control" value="private, no-store">
-				</cfif>
-				<cfset allowComment = getPost[i]["AllowComment"]>
-				<cfset released = getPost[i]["Released"]>
-				<cfset mailed = getPost[i]["Mailed"]>
-				<cfset numViews = getPost[i]["NumViews"]>
-				<cfset datePosted = getPost[i]["DatePosted"]>
-				<!--- Set the enclosureMapIdList. We only need to get the value of the first item in the list as all of the values are the same --->
-				<cfset enclosureMapIdList = getPost[1]["EnclosureMapIdList"]>
-				<!--- Get the map Id of the current row in the list. --->
-				<cfset enclosureMapId = getPost[i]["EnclosureMapId"]>
-				<!--- Get the enclosure carousel --->
-				<cfset enclosureCarouselId = getPost[i]["EnclosureCarouselId"]>
-
-				<!--- Parent link logic- if the parent site is specified in the admin site, link it to the home button. Otherwise, link to the blog. --->
-				<cfif len(application.parentSiteLink)>
-					<cfset parentSite = true>
-					<cfset parentLink = application.parentSiteLink>
-					<cfset parentLabel = application.parentSiteName>
-					<cfset parentLoopIndex = 2>
-				<cfelse>
-					<cfset parentSite = false>
-					<cfset parentLink = application.blogHostUrl>
-					<cfset parentLabel = application.BlogDbObj.getBlogTitle()>
-					<cfset parentLoopIndex = 1>
-				</cfif>
-
-				<!--- Get the categories for this post. --->
-				<cfset getCategories = application.blog.categories.getCategoriesByPostId(getPost[i]["PostId"])>
-				<!--- Parent categories first (2026-10-15), so the breadcrumb and its structured data read eg. Tech > Uppy instead of
-				Uppy > Tech, and getCategories[1] below really is the top level; categories on the same level keep their order. A
-				simple insertion sort on CategorySubLevel, which is stable (arraySort isn't guaranteed to be). Its own loop
-				variables, as i is this post loop's counter. --->
-				<cfloop from="2" to="#arrayLen(getCategories)#" index="categorySortIndex">
-					<cfset categorySortItem = getCategories[categorySortIndex]>
-					<cfset categorySortLevel = structKeyExists(categorySortItem, "CategorySubLevel") ? val(categorySortItem["CategorySubLevel"]) : 0>
-					<cfset categorySortPosition = categorySortIndex - 1>
-					<cfloop condition="categorySortPosition gte 1 and (structKeyExists(getCategories[categorySortPosition], 'CategorySubLevel') ? val(getCategories[categorySortPosition]['CategorySubLevel']) : 0) gt categorySortLevel">
-						<cfset getCategories[categorySortPosition + 1] = getCategories[categorySortPosition]>
-						<cfset categorySortPosition = categorySortPosition - 1>
-					</cfloop>
-					<cfset getCategories[categorySortPosition + 1] = categorySortItem>
-				</cfloop>
-				<!--- Get the top level category in the hiearchy --->
-				<cfif arrayLen(getCategories)>
-					<cfset parentCategory = getCategories[1]["Category"]>
-				<cfelse>
-					<cfset parentCategory = ""/>
-				</cfif>
-				<!--- Get the tags for this post. --->
-				<cfset getTags = application.blog.tags.getTagsByPostId(postId)>
-
-				<!--- Get the comment count for this post. --->
-				<cfset commentCount = application.blog.comments.getCommentCountByPostId(postId)>
-				<!--- Get the post link. The makeLink function will be used within the makeLink function for server side rewrite rules --->
-				<!--- Create the link --->
-				<cfset postLink = application.blog.makeLink(
+				<cfscript>
+					postId = getPost[i]["PostId"];
+					// Read here, not where it is used: the Related Posts/Tags/etc. loops further down reuse i as their own index, so getPost[i] is no longer this post by then.
+					postIsPage = getPost[i]["IsPage"];
+					// No author line on a page (2026-11-07, owner): pages are the site's own content (About, Docs, Privacy, a booking page),
+					// not articles someone wrote on a date - only posts have a byline.
+					// A booking page (2026-10-17, owner): reads like a service page - no byline, author box, reactions, comments,
+					// Subscribe or "posted on" line, as a booking isn't dated or discussed (models/Bookings.cfc, Booking pages).
+					postIsBookingPage = postIsPage and getPageMode() eq 'post' and structKeyExists(application, "bookings") and len(application.bookings.getPageOffer(postId)) gt 0;
+					// A shop page (2026-10-21) reads the same way (models/Shop.cfc, Shop pages).
+					if (not postIsBookingPage and postIsPage and getPageMode() eq 'post' and structKeyExists(application, "shop")) {
+						postIsBookingPage = len(application.shop.getPageOffer(postId)) gt 0;
+					}
+					postAlias = getPost[i]["PostAlias"];
+					postUuid = getPost[i]["PostUuid"];
+					themeId = getPost[i]["ThemeRef"];
+					promotedPost = getPost[i]["Promoted"];
+					title = getPost[i]["Title"];
+					// cfset description = getPost[i]["Description"]
+					postHeader = getPost[i]["PostHeader"];
+					body = getPost[i]["Body"];
+					userId = getPost[i]["UserId"];
+					email = getPost[i]["Email"];
+					fullName = getPost[i]["FullName"];
+					displayName = getPost[i]["DisplayName"];
+					authorPicture = structKeyExists(getPost[i], "ProfilePicture") ? trim(getPost[i]["ProfilePicture"]) : "";
+					// The picture is 32px and a link, as on the post cards (11-07, owner): the blog owner's opens the Bio window (About, Bio),
+					// another author's goes to their posts.
+					if (len(authorPicture)) {
+						if (not structKeyExists(request, "galaxieBlogOwnerName")) {
+							try {
+								blogOwnerRows = application.blog.users.getBlogOwner();
+								request.galaxieBlogOwnerName = arrayLen(blogOwnerRows) ? (blogOwnerRows[1]["FullName"] ?: "") : "";
+							} catch (any cfcatch) {
+								request.galaxieBlogOwnerName = "";
+							}
+						}
+						authorPictureHref = len(request.galaxieBlogOwnerName) and fullName eq request.galaxieBlogOwnerName ? "javascript:createAboutWindow(2);" : application.blog.makeUserLink(fullName);
+					}
+					// Media (videos and images)
+					mediaType = getPost[1]["MediaType"];
+					// The mime type may not be available when using external sources due to forbidden errors when trying to read the file.
+					mimeType = getPost[i]["MimeType"];
+					mediaHeight = getPost[i]["MediaHeight"];
+					mediaPath = getPost[i]["MediaPath"];
+					mediaTitle = getPost[i]["MediaTitle"];
+					mediaUrl = getPost[i]["MediaUrl"];
+					mediaWidth = getPost[i]["MediaWidth"];
+					// We need the providers video id (i.e. the YouTube or Vimeo video Id.) This is captured when creating or updating the enclosure
+					providerVideoId = getPost[i]["ProviderVideoId"];
+					moreBody = getPost[i]["MoreBody"];
+					// Members-only posts (2026-11-19, owner, step 1): a visitor who can't read this post gets the teaser (the text before the more
+					// break, or its first two paragraphs) and the members card, and never the rest: the server leaves it out of the page. A copy of
+					// the row, so nothing shared is changed. Members.cfc canReadPost, Renderer.cfc getTeaserHtml and renderMembersOnlyCard.
+					// "Show only to" blocks (step 6): taken out for this visitor before anything else reads the text; the cache name says which
+					// blocks they see (postShowToKey).
+					postShowToKey = "";
+					if (RendererObj.hasShowTo(getPost[i]["Body"] & getPost[i]["MoreBody"])) {
+						postShowAccess = structKeyExists(application, "members") ? application.members.searchAccess() : { all: false, members: false, groupIds: "" };
+						postShowToKey = RendererObj.showToKey(getPost[i]["Body"] & getPost[i]["MoreBody"], postShowAccess);
+						getPost[i] = duplicate(getPost[i]);
+						getPost[i]["Body"] = RendererObj.filterShowTo(getPost[i]["Body"], postShowAccess);
+						getPost[i]["MoreBody"] = RendererObj.filterShowTo(getPost[i]["MoreBody"], postShowAccess);
+						body = getPost[i]["Body"];
+						moreBody = getPost[i]["MoreBody"];
+						cfheader(name="Cache-Control", value="private, no-store");
+					}
+					postReadAccess = trim(structKeyExists(getPost[i], "ReadAccess") ? getPost[i]["ReadAccess"] : "");
+					postLocked = len(postReadAccess) and not (structKeyExists(application, "members") and application.members.canReadPost(postReadAccess));
+					if (postLocked) {
+						getPost[i] = duplicate(getPost[i]);
+						getPost[i]["Body"] = RendererObj.getTeaserHtml(getPost[i]["Body"], moreBody);
+						getPost[i]["MoreBody"] = "";
+						body = getPost[i]["Body"];
+						moreBody = "";
+					}
+					// Never kept by a browser or a proxy: who may see it changes when someone signs in or out.
+					if (len(postReadAccess) and getPageMode() eq 'post') {
+						cfheader(name="Cache-Control", value="private, no-store");
+					}
+					allowComment = getPost[i]["AllowComment"];
+					released = getPost[i]["Released"];
+					mailed = getPost[i]["Mailed"];
+					numViews = getPost[i]["NumViews"];
+					datePosted = getPost[i]["DatePosted"];
+					// Set the enclosureMapIdList. We only need to get the value of the first item in the list as all of the values are the same
+					enclosureMapIdList = getPost[1]["EnclosureMapIdList"];
+					// Get the map Id of the current row in the list.
+					enclosureMapId = getPost[i]["EnclosureMapId"];
+					// Get the enclosure carousel
+					enclosureCarouselId = getPost[i]["EnclosureCarouselId"];
+					// Parent link logic- if the parent site is specified in the admin site, link it to the home button. Otherwise, link to the blog.
+					if (len(application.parentSiteLink)) {
+						parentSite = true;
+						parentLink = application.parentSiteLink;
+						parentLabel = application.parentSiteName;
+						parentLoopIndex = 2;
+					} else {
+						parentSite = false;
+						parentLink = application.blogHostUrl;
+						parentLabel = application.BlogDbObj.getBlogTitle();
+						parentLoopIndex = 1;
+					}
+					// Get the categories for this post.
+					getCategories = application.blog.categories.getCategoriesByPostId(getPost[i]["PostId"]);
+					// Parent categories first (2026-10-15), so the breadcrumb and its structured data read eg. Tech > Uppy instead of
+					// Uppy > Tech, and getCategories[1] below really is the top level; categories on the same level keep their order. A
+					// simple insertion sort on CategorySubLevel, which is stable (arraySort isn't guaranteed to be). Its own loop
+					// variables, as i is this post loop's counter.
+					cfloop(from="2", to=arrayLen(getCategories), index="categorySortIndex") {
+						categorySortItem = getCategories[categorySortIndex];
+						categorySortLevel = structKeyExists(categorySortItem, "CategorySubLevel") ? val(categorySortItem["CategorySubLevel"]) : 0;
+						categorySortPosition = categorySortIndex - 1;
+						while (categorySortPosition gte 1 and (structKeyExists(getCategories[categorySortPosition], 'CategorySubLevel') ? val(getCategories[categorySortPosition]['CategorySubLevel']) : 0) gt categorySortLevel) {
+							getCategories[categorySortPosition + 1] = getCategories[categorySortPosition];
+							categorySortPosition = categorySortPosition - 1;
+						}
+						getCategories[categorySortPosition + 1] = categorySortItem;
+					}
+					// Get the top level category in the hiearchy
+					if (arrayLen(getCategories)) {
+						parentCategory = getCategories[1]["Category"];
+					} else {
+						parentCategory = "";
+					}
+					// Get the tags for this post.
+					getTags = application.blog.tags.getTagsByPostId(postId);
+					// Get the comment count for this post.
+					commentCount = application.blog.comments.getCommentCountByPostId(postId);
+					// Get the post link. The makeLink function will be used within the makeLink function for server side rewrite rules
+					// Create the link
+					postLink = application.blog.makeLink(
 					isPage=getPost[i]["IsPage"], 
 					postAlias=getPost[i]["PostAlias"], 
-					datePosted=getPost[i]["DatePosted"])>
-				<!--- We need to perform the same logic for the post author (remove the 'index.cfm' string when a rewrite rule is in place). --->
-				<cfset userLink = application.blog.makeUserLink(getPost[i]["FullName"])>
-				<!--- Render the post. This will render cfinclude and video directives if present, the encosure and the body. --->
-				<cfset post = RendererObj.renderPost(kendoTheme,getPost,i,(getPageMode() eq 'post'))>
-				<!--- Get the post content --->
-				<cfset postContent = RendererObj.renderBody(body, mediaPath, getPageMode())>
-
-				<!--- Cache the post html to disk using my new GalaxieCache custom tag. The post will be cached permently unless the post has been editted. --->
-
-				<!--- Set the cache name. The +noAnimation suffix matters even for a post that doesn't use the
-				'animation' fallback mode at all: without it, this same postId+themeId cache file would be shared
-				by every page mode that renders a full post through this loop (the post's own permalink AND the
-				blog roll/category/postedBy/month listings that also render full posts here) - whichever mode
-				rendered a given post first would "win" the cache for every other mode until the post is next
-				edited. A post viewed first via a listing would cache without its live animation and then never
-				show it on the permalink page; a post viewed first via its permalink would cache WITH a live
-				canvas that then shows up inside a multi-post listing - exactly the "more than one live animation
-				on a page" outcome the whole feature exists to prevent. Same idiom the existing +mobile suffix
-				already uses to partition this cache by device. 2026-10-03: renamed from +noVanta/vantaEligible
-				while still dev-only/unmigrated. --->
-				<cfset animationEligible = (getPageMode() eq 'post' and not session.isMobile)>
-				<!--- getPost[i] (2026-11-19): was getPost[1], which gave every post in a listing of full posts the first post's cache file.
-				A members-only post has two copies, the whole post and the teaser (+full / +teaser), so a visitor only ever gets the one they may read. --->
-				<!--- A signed-in member who still can't read it (a group post, step 3) gets Ask for access instead of Sign in: a third copy. --->
-				<cfset postMemberSignedIn = postLocked and structKeyExists(application, "members") and not structIsEmpty(application.members.getCurrentMember())>
-				<cfset postAccessSuffix = (len(postReadAccess) ? (postLocked ? (postMemberSignedIn ? '+teaserMember' : '+teaser') : '+full') : '') & postShowToKey>
-				<cfif session.isMobile>
-					<cfset cacheName = 'postId=' & getPost[i]["PostId"] & '+themeId=' & themeId & '+mobile' & postAccessSuffix>
-				<cfelse>
-					<cfset cacheName = 'postId=' & getPost[i]["PostId"] & '+themeId=' & themeId & (animationEligible ? '' : '+noAnimation') & postAccessSuffix>
-				</cfif>
+					datePosted=getPost[i]["DatePosted"]);
+					// We need to perform the same logic for the post author (remove the 'index.cfm' string when a rewrite rule is in place).
+					userLink = application.blog.makeUserLink(getPost[i]["FullName"]);
+					// Render the post. This will render cfinclude and video directives if present, the encosure and the body.
+					post = RendererObj.renderPost(kendoTheme,getPost,i,(getPageMode() eq 'post'));
+					// Get the post content
+					postContent = RendererObj.renderBody(body, mediaPath, getPageMode());
+					// Cache the post html to disk using my new GalaxieCache custom tag. The post will be cached permently unless the post has been editted.
+					// Set the cache name. The +noAnimation suffix matters even for a post that doesn't use the
+					// 'animation' fallback mode at all: without it, this same postId+themeId cache file would be shared
+					// by every page mode that renders a full post through this loop (the post's own permalink AND the
+					// blog roll/category/postedBy/month listings that also render full posts here) - whichever mode
+					// rendered a given post first would "win" the cache for every other mode until the post is next
+					// edited. A post viewed first via a listing would cache without its live animation and then never
+					// show it on the permalink page; a post viewed first via its permalink would cache WITH a live
+					// canvas that then shows up inside a multi-post listing - exactly the "more than one live animation
+					// on a page" outcome the whole feature exists to prevent. Same idiom the existing +mobile suffix
+					// already uses to partition this cache by device. 2026-10-03: renamed from +noVanta/vantaEligible
+					// while still dev-only/unmigrated.
+					animationEligible = (getPageMode() eq 'post' and not session.isMobile);
+					// getPost[i] (2026-11-19): was getPost[1], which gave every post in a listing of full posts the first post's cache file.
+					// A members-only post has two copies, the whole post and the teaser (+full / +teaser), so a visitor only ever gets the one they may read.
+					// A signed-in member who still can't read it (a group post, step 3) gets Ask for access instead of Sign in: a third copy.
+					postMemberSignedIn = postLocked and structKeyExists(application, "members") and not structIsEmpty(application.members.getCurrentMember());
+					postAccessSuffix = (len(postReadAccess) ? (postLocked ? (postMemberSignedIn ? '+teaserMember' : '+teaser') : '+full') : '') & postShowToKey;
+					if (session.isMobile) {
+						cacheName = 'postId=' & getPost[i]["PostId"] & '+themeId=' & themeId & '+mobile' & postAccessSuffix;
+					} else {
+						cacheName = 'postId=' & getPost[i]["PostId"] & '+themeId=' & themeId & (animationEligible ? '' : '+noAnimation') & postAccessSuffix;
+					}
+				</cfscript>
 				<!--- galaxieCache will read content between the cfmodule tags (or a normal tag) and save the content to the file system. This can't be in a cfsilent block --->
 				</cfsilent>
 				<cfmodule template="#application.baseUrl#/includes/helpers/galaxieCache.cfm" cachename="#cachename#" scope="html" file="#application.baseUrl#/cache/posts/#cacheName#.cfm" debug="false" disabled="#disableCache#">
 				<cfsilent>		
 				<!--- For desktop clients, handle multiple maps on a page. If there are multiple maps, we need to create a script that will load all of the maps at the top of the page. If we are using a mobile device and there are multiple maps- we will use an iframe to display the map. --->
-				<cfif not session.isMobile and i eq 1 and listLen(enclosureMapIdList) gt 1>
-					<!--- Invoke the renderLoadMapScript function --->
-					<cfinvoke component="#RendererObj#" method="renderLoadMapScript" returnvariable="loadMapScript">
-						<cfinvokeargument name="kendoTheme" value="#kendoTheme#">
-						<cfinvokeargument name="enclosureMapIdList" value="#enclosureMapIdList#">
-						<cfinvokeargument name="currentRow" value="#i#">
-					</cfinvoke>
-				<cfelse>
-					<cfset loadMapScript = ''>
-				</cfif>
+				<cfscript>
+					if (not session.isMobile and i eq 1 and listLen(enclosureMapIdList) gt 1) {
+						// Invoke the renderLoadMapScript function
+						cfinvoke(component=RendererObj, method="renderLoadMapScript", returnvariable="loadMapScript") {
+							cfinvokeargument(name="kendoTheme", value=kendoTheme);
+							cfinvokeargument(name="enclosureMapIdList", value=enclosureMapIdList);
+							cfinvokeargument(name="currentRow", value=i);
+						}
+					} else {
+						loadMapScript = '';
+					}
+				</cfscript>
 				</cfsilent>
 				<cfoutput>
 			<cfif len(loadMapScript)><!-- Load the javascript to handle multiple maps on one page -->
@@ -400,25 +413,27 @@
 				breadcrumb below: home, the page's collections (a page) or Blog (a post, when there is a parent site), the
 				categories, then this post or page. --->
 				<cfsilent>
-				<cfset crumbList = [ { name: parentLabel, url: parentLink } ]>
-				<cfif isPageMode()>
-					<cfloop array="#application.blog.pageCollections.getPageCollectionsForPost(postId)#" index="crumbCollection">
-						<cfset arrayAppend(crumbList, { name: crumbCollection.title, url: application.blog.makeCollectionLink(crumbCollection.pageCollectionId) })>
-					</cfloop>
-				<cfelseif parentSite>
-					<cfset arrayAppend(crumbList, { name: "Blog", url: application.blogHostUrl })>
-				</cfif>
-				<cfloop from="1" to="#arrayLen(getCategories)#" index="crumbIndex">
-					<cfset arrayAppend(crumbList, { name: getCategories[crumbIndex]["Category"], url: application.blog.makeCategoryLink(getCategories[crumbIndex]["CategoryId"]) })>
-				</cfloop>
-				<cfset arrayAppend(crumbList, { name: title, url: postLink })>
-				<cfset crumbJson = "">
-				<cfloop from="1" to="#arrayLen(crumbList)#" index="crumbIndex">
-					<!--- JSON strings by hand: serializeJSON would turn a name such as "2024" into a number on Adobe ColdFusion. --->
-					<cfset crumbName = replace(replace(replace(reReplace(crumbList[crumbIndex].name, "[\x00-\x1F]", " ", "all"), "\", "\\", "all"), '"', '\"', "all"), "</", "<\/", "all")>
-					<cfset crumbUrl = replace(replace(replace(reReplace(crumbList[crumbIndex].url, "[\x00-\x1F]", "", "all"), "\", "\\", "all"), '"', '\"', "all"), "</", "<\/", "all")>
-					<cfset crumbJson = crumbJson & (crumbIndex gt 1 ? "," : "") & '{"@type":"ListItem","position":' & crumbIndex & ',"name":"' & crumbName & '","item":"' & crumbUrl & '"}'>
-				</cfloop>
+				<cfscript>
+					crumbList = [ { name: parentLabel, url: parentLink } ];
+					if (isPageMode()) {
+						for (crumbCollection in application.blog.pageCollections.getPageCollectionsForPost(postId)) {
+							arrayAppend(crumbList, { name: crumbCollection.title, url: application.blog.makeCollectionLink(crumbCollection.pageCollectionId) });
+						}
+					} else if (parentSite) {
+						arrayAppend(crumbList, { name: "Blog", url: application.blogHostUrl });
+					}
+					cfloop(from="1", to=arrayLen(getCategories), index="crumbIndex") {
+						arrayAppend(crumbList, { name: getCategories[crumbIndex]["Category"], url: application.blog.makeCategoryLink(getCategories[crumbIndex]["CategoryId"]) });
+					}
+					arrayAppend(crumbList, { name: title, url: postLink });
+					crumbJson = "";
+					cfloop(from="1", to=arrayLen(crumbList), index="crumbIndex") {
+						// JSON strings by hand: serializeJSON would turn a name such as "2024" into a number on Adobe ColdFusion.
+						crumbName = replace(replace(replace(reReplace(crumbList[crumbIndex].name, "[\x00-\x1F]", " ", "all"), "\", "\\", "all"), '"', '\"', "all"), "</", "<\/", "all");
+						crumbUrl = replace(replace(replace(reReplace(crumbList[crumbIndex].url, "[\x00-\x1F]", "", "all"), "\", "\\", "all"), '"', '\"', "all"), "</", "<\/", "all");
+						crumbJson = crumbJson & (crumbIndex gt 1 ? "," : "") & '{"@type":"ListItem","position":' & crumbIndex & ',"name":"' & crumbName & '","item":"' & crumbUrl & '"}';
+					}
+				</cfscript>
 				</cfsilent>
 				<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[#crumbJson#]}</script>
 				<!-- Render the article for postId <cfoutput>#postId#</cfoutput> -->
@@ -451,9 +466,11 @@
 									<!--- Loop through the categories array. --->
 									<cfloop from="1" to="#arrayLen(getCategories)#" index="i">
 										<cfsilent>
-										<cfset category = getCategories[i]["Category"]>
-										<cfset categoryId = getCategories[i]["CategoryId"]>
-										<cfset categoryLink = application.blog.makeCategoryLink(CategoryId)>
+										<cfscript>
+											category = getCategories[i]["Category"];
+											categoryId = getCategories[i]["CategoryId"];
+											categoryLink = application.blog.makeCategoryLink(CategoryId);
+										</cfscript>
 										</cfsilent>
 										<a href="#categoryLink#" aria-label="#categoryLink#" class="k-content">#category#</a><cfif i lt arrayLen(getCategories)> > </cfif> 
 									</cfloop>
@@ -494,9 +511,11 @@
 											</cfif>
 												<cfloop from="1" to="#arrayLen(getCategories)#" index="i">
 												<cfsilent>
-												<cfset category = getCategories[i]["Category"]>
-												<cfset categoryId = getCategories[i]["CategoryId"]>
-												<cfset categoryLink = application.blog.makeCategoryLink(categoryId)>
+												<cfscript>
+													category = getCategories[i]["Category"];
+													categoryId = getCategories[i]["CategoryId"];
+													categoryLink = application.blog.makeCategoryLink(categoryId);
+												</cfscript>
 												</cfsilent>
 												<cfif i lt arrayLen(getCategories) or isPageMode()>
 												<li><a href="#categoryLink#" aria-label="#categoryLink#" class="k-content">#category#</a></li>
@@ -577,11 +596,13 @@
 								<!--- Note: this is inside of the post cache, so the html is shared by all visitors. Nothing that belongs to a visitor (their vote, the totals or their anonymous user id) can be output here, or every visitor would see and change the votes of whoever viewed the post first. The totals and the visitor's vote are requested after the page loads (see getPostReactionState in ProxyController.cfc). --->
 								<!--- Set the class for the vote buttons. The Kendo primary class indicates how the visitor voted. Otherwise, use muted buttons --->
 								<!--- Like classes --->
-								<cfset likeButtonClassSelected = 'k-icon k-primary btn btn-default like'>
-								<cfset likeButtonClassUnselected = 'k-icon k-alt btn btn-default like likeOutline'>
-								<!--- Dislike classes --->
-								<cfset dislikeButtonClassSelected = 'k-icon k-primary btn btn-default dislike'>
-								<cfset dislikeButtonClassUnselected = 'k-icon k-alt btn btn-default dislike dislikeOutline'>
+								<cfscript>
+									likeButtonClassSelected = 'k-icon k-primary btn btn-default like';
+									likeButtonClassUnselected = 'k-icon k-alt btn btn-default like likeOutline';
+									// Dislike classes
+									dislikeButtonClassSelected = 'k-icon k-primary btn btn-default dislike';
+									dislikeButtonClassUnselected = 'k-icon k-alt btn btn-default dislike dislikeOutline';
+								</cfscript>
 								</cfsilent>
 
 								<h2 class="topContent">Reactions</h2>
@@ -736,22 +757,23 @@
 							<cfset getRelatedPosts = application.blog.posts.getRelatedPosts(postId=postId) />	
 							<!---<cfdump var="#getRelatedPosts#">--->
 							<cfif arrayLen(getRelatedPosts)>
-								<cfset postIdList = ""/>
-								<cfloop from="1" to="#arrayLen(getRelatedPosts)#" index="i">
-									<cfset postIdList = listAppend(postIdList, getRelatedPosts[i]["PostId"])>
-								</cfloop>
-
-								<cfinvoke component="#application.blog.posts#" method="getPost" returnvariable="getPosts">
-									<!--- Show both layers and pages --->
-									<cfinvokeargument name="showPages" value="true">
-									<cfinvokeargument name="showBlogPosts" value="true">
-									<cfinvokeargument name="showPendingPosts" value="false">
-									<cfinvokeargument name="showRemovedPosts" value="false">
-									<cfinvokeargument name="showJsonLd" value="false">
-									<cfinvokeargument name="showPromoteAtTopOfQuery" value="false">
-									<!--- Send the postId's to be shown --->
-									<cfinvokeargument name="postIdList" value="#postIdList#">
-								</cfinvoke>
+								<cfscript>
+									postIdList = "";
+									cfloop(from="1", to=arrayLen(getRelatedPosts), index="i") {
+										postIdList = listAppend(postIdList, getRelatedPosts[i]["PostId"]);
+									}
+									cfinvoke(component=application.blog.posts, method="getPost", returnvariable="getPosts") {
+										// Show both layers and pages
+										cfinvokeargument(name="showPages", value="true");
+										cfinvokeargument(name="showBlogPosts", value="true");
+										cfinvokeargument(name="showPendingPosts", value="false");
+										cfinvokeargument(name="showRemovedPosts", value="false");
+										cfinvokeargument(name="showJsonLd", value="false");
+										cfinvokeargument(name="showPromoteAtTopOfQuery", value="false");
+										// Send the postId's to be shown
+										cfinvokeargument(name="postIdList", value=postIdList);
+									}
+								</cfscript>
 								<!--- Only when some are live (2026-10-22): related posts that are not released yet left the heading over an empty strip. --->
 								<cfif arrayLen(getPosts)>
 									<cfset postScrollWidgetType = "Related Blogs">
@@ -769,22 +791,23 @@
 							<cfif postIsPage>
 								<cfset getRelatedPages = application.blog.pageCollections.getRelatedPagesByCollection(postId=postId) />
 								<cfif arrayLen(getRelatedPages)>
-									<cfset postIdList = ""/>
-									<cfloop from="1" to="#arrayLen(getRelatedPages)#" index="i">
-										<cfset postIdList = listAppend(postIdList, getRelatedPages[i]["PostId"])>
-									</cfloop>
-
-									<cfinvoke component="#application.blog.posts#" method="getPost" returnvariable="getPosts">
-										<!--- Show both layers and pages --->
-										<cfinvokeargument name="showPages" value="true">
-										<cfinvokeargument name="showBlogPosts" value="true">
-										<cfinvokeargument name="showPendingPosts" value="false">
-										<cfinvokeargument name="showRemovedPosts" value="false">
-										<cfinvokeargument name="showJsonLd" value="false">
-										<cfinvokeargument name="showPromoteAtTopOfQuery" value="false">
-										<!--- Send the postId's to be shown --->
-										<cfinvokeargument name="postIdList" value="#postIdList#">
-									</cfinvoke>
+									<cfscript>
+										postIdList = "";
+										cfloop(from="1", to=arrayLen(getRelatedPages), index="i") {
+											postIdList = listAppend(postIdList, getRelatedPages[i]["PostId"]);
+										}
+										cfinvoke(component=application.blog.posts, method="getPost", returnvariable="getPosts") {
+											// Show both layers and pages
+											cfinvokeargument(name="showPages", value="true");
+											cfinvokeargument(name="showBlogPosts", value="true");
+											cfinvokeargument(name="showPendingPosts", value="false");
+											cfinvokeargument(name="showRemovedPosts", value="false");
+											cfinvokeargument(name="showJsonLd", value="false");
+											cfinvokeargument(name="showPromoteAtTopOfQuery", value="false");
+											// Send the postId's to be shown
+											cfinvokeargument(name="postIdList", value=postIdList);
+										}
+									</cfscript>
 									<!--- Only when some are live (2026-10-22): related posts that are not released yet left the heading over an empty strip. --->
 									<cfif arrayLen(getPosts)>
 										<cfset postScrollWidgetType = "Related Pages">
@@ -804,9 +827,11 @@
 								<!--- Loop through the tags array. --->
 								<cfloop from="1" to="#arrayLen(getTags)#" index="i">
 									<cfsilent>
-									<cfset tag = getTags[i]["Tag"]>
-									<cfset tagId = getTags[i]["TagId"]>
-									<cfset tagLink = application.blog.makeTagLink(tagId)>
+									<cfscript>
+										tag = getTags[i]["Tag"];
+										tagId = getTags[i]["TagId"];
+										tagLink = application.blog.makeTagLink(tagId);
+									</cfscript>
 									</cfsilent>
 									<a href="#tagLink#" aria-label="#tagLink#" class="k-content" rel="noindex,nofollow">#tag#</a><cfif i lt arrayLen(getTags)>, </cfif> 
 								</cfloop>
@@ -821,31 +846,31 @@
 							<cfoutput>#application.blog.getSetup().renderGettingStarted()#</cfoutput>
 						</cfif>
 						<cfsilent>
-						<cfif getPageMode() eq 'post' and application.logVisitors>
-							<!--- Log that the post has been read --->
-							<cftry>
-								<cfif isDefined("AnonymousUserDbObj")>
-									<cfset logPostRead = application.blog.posts.logPostRead(postId=postId,AnonymousUserDbObj=AnonymousUserDbObj)>
-								<cfelse>
-									<cfset logPostRead = application.blog.posts.logPostRead(postId=postId)>
-								</cfif>
-								<cfcatch type="any">
-									<!--- Do nothing --->
-								</cfcatch>
-							</cftry>
-						</cfif>
-						<!--- ********************************************************************************************
-							Author Bio
-						**********************************************************************************************--->
-						<!--- Get the author from the user table --->
-						<cfset authorData = application.blog.users.getUser(userId=userId, includeSecurityCredentials=false)>
-
-						<!--- Set the cache name --->
-						<cfif session.isMobile>
-							<cfset cacheName = 'bioUserId=' & userId & '+themeId=' & themeId & '+mobile'>
-						<cfelse>
-							<cfset cacheName = 'bioUserId=' & userId & '+themeId=' & themeId>
-						</cfif> 
+						<cfscript>
+							if (getPageMode() eq 'post' and application.logVisitors) {
+								// Log that the post has been read
+								try {
+									if (isDefined("AnonymousUserDbObj")) {
+										logPostRead = application.blog.posts.logPostRead(postId=postId,AnonymousUserDbObj=AnonymousUserDbObj);
+									} else {
+										logPostRead = application.blog.posts.logPostRead(postId=postId);
+									}
+								} catch (any cfcatch) {
+									// Do nothing
+								}
+							}
+							// ********************************************************************************************
+							// 	Author Bio
+							// **********************************************************************************************
+							// Get the author from the user table
+							authorData = application.blog.users.getUser(userId=userId, includeSecurityCredentials=false);
+							// Set the cache name
+							if (session.isMobile) {
+								cacheName = 'bioUserId=' & userId & '+themeId=' & themeId & '+mobile';
+							} else {
+								cacheName = 'bioUserId=' & userId & '+themeId=' & themeId;
+							}
+						</cfscript> 
 						<!--- galaxieCache will read content between the cfmodule tags (or a normal tag) and save the content to the file system. This can't be in a cfsilent block --->
 						</cfsilent>
 						<cfif not postIsBookingPage>
@@ -905,18 +930,24 @@
 						**********************************************************************************************--->
 							
 						<!--- We will not show the comment interface at all if this is a page and if the user did not turn on commenting when saving the page  --->
-						<cfif isPageMode()>
-							<cfif allowComment>
-								<cfset showCommentInterface = true>
-							<cfelse>
-								<cfset showCommentInterface = false>
-							</cfif>
-						<cfelse>
-							<cfset showCommentInterface = true>
-						</cfif>
-						<cfif postIsBookingPage><cfset showCommentInterface = false></cfif>
-						<!--- Comments on a members-only post are for the people who can read it (2026-11-19). --->
-						<cfif postLocked><cfset showCommentInterface = false></cfif>
+						<cfscript>
+							if (isPageMode()) {
+								if (allowComment) {
+									showCommentInterface = true;
+								} else {
+									showCommentInterface = false;
+								}
+							} else {
+								showCommentInterface = true;
+							}
+							if (postIsBookingPage) {
+								showCommentInterface = false;
+							}
+							// Comments on a members-only post are for the people who can read it (2026-11-19).
+							if (postLocked) {
+								showCommentInterface = false;
+							}
+						</cfscript>
 								
 						</cfsilent>
 						<cfoutput>
@@ -988,11 +1019,13 @@
 							<cfif len(commentCount) gt 0 and not application.includeDisqus>
 								<cfsilent>
 								<!--- Set the cache name --->
-								<cfif session.isMobile>
-									<cfset cacheName = 'commentPostId=' & postId & '+mobile'>
-								<cfelse>
-									<cfset cacheName = 'commentPostId=' & postId>
-								</cfif> 
+								<cfscript>
+									if (session.isMobile) {
+										cacheName = 'commentPostId=' & postId & '+mobile';
+									} else {
+										cacheName = 'commentPostId=' & postId;
+									}
+								</cfscript> 
 								<!--- galaxieCache will read content between the cfmodule tags (or a normal tag) and save the content to the file system. This can't be in a cfsilent block --->
 								</cfsilent>
 								<cfmodule template="#application.baseUrl#/includes/helpers/galaxieCache.cfm" cachename="#cachename#" scope="html" file="#application.baseUrl#/cache/comments/#cacheName#.cfm" debug="false" disabled="#disableCache#">
@@ -1002,9 +1035,15 @@
 							</div><!---<div id="comment#CommentId#" class="widget k-content" style="display:none;">--->
 							</cfmodule><!--- End Cache Comment --->
 							<!--- Comment reactions (2026-11-16): the counts and the visitor's own choice, filled in after the page loads. Outside the cache. --->
-							<cfif not structKeyExists(application, "commentReactionsJsVersion")>
-								<cftry><cfset application.commentReactionsJsVersion = dateTimeFormat(getFileInfo(expandPath(application.baseUrl & "/assets/js/galaxieCommentReactions.js")).lastModified, "yyyymmddHHnnss")><cfcatch type="any"><cfset application.commentReactionsJsVersion = application.blog.getVersion()></cfcatch></cftry>
-							</cfif>
+							<cfscript>
+								if (not structKeyExists(application, "commentReactionsJsVersion")) {
+									try {
+										application.commentReactionsJsVersion = dateTimeFormat(getFileInfo(expandPath(application.baseUrl & "/assets/js/galaxieCommentReactions.js")).lastModified, "yyyymmddHHnnss");
+									} catch (any cfcatch) {
+										application.commentReactionsJsVersion = application.blog.getVersion();
+									}
+								}
+							</cfscript>
 							<script src="#application.baseUrl#/assets/js/galaxieCommentReactions.js?v=#encodeForUrl(application.commentReactionsJsVersion)#" data-url="#encodeForHtmlAttribute(application.apiUrl & "/Comments.cfc")#" defer></script>
 						</cfif><!---<cfif application.includeDisqus>--->
 						</cfif><!---<cfif showCommentInterface>--->
@@ -1034,27 +1073,28 @@
 		carried onto month/category/search listings too, so a month with 4 posts worked out its pages as if page 1 held 15 and
 		offered pages 2-4 that came back empty (seen in galaxieBlogPagerNoEntries.log, 10/08). Every other listing ignores it and
 		drops it from its links. --->
-		<cfset honorFps = isDefined("isPlainBlogListing") and isPlainBlogListing>
-		<cfset effectiveFirstPageSize = (honorFps and isDefined("URL.fps") and isNumeric(URL.fps) and val(URL.fps) gt 0) ? val(URL.fps) : maxEntries>
-		<cfset totalPages = 1 + ceiling(max(0, postCount - effectiveFirstPageSize) / maxEntries)>
-
-		<!--- Set links --->
-		<!--- Get the path if not /index.cfm --->
-		<cfset path = rereplace(cgi.path_info, "(.*?)/index.cfm", "")>
-		<!--- Clean out startrow from query string --->
-		<cfset queryString = cgi.query_string>
-		<!--- Safety check. Handle: http://www.coldfusionjedi.com/forums/messages.cfm?threadid=4DF1ED1F-19B9-E658-9D12DBFBCA680CC6 --->
-		<cfset queryString = reReplace(queryString, "<.*?>", "", "all")>
-		<cfset queryString = reReplace(queryString, "[\<\>]", "", "all")>
-		<cfset queryString = reReplaceNoCase(queryString, "&*startrow=[\-0-9]+", "")>
-		<!--- Remove the page variable. This is hard coded in the datasource below. --->
-		<cfset queryString = reReplaceNoCase(queryString, "&*page=[\-0-9]+", "")>
-		<!--- Remove any existing fps too - it gets re-added below (or dropped) as this page's own links are rebuilt. --->
-		<cfset queryString = reReplaceNoCase(queryString, "&*fps=[\-0-9]+", "")>
-		<!--- If it is not already defined, preset the URL page var --->
-		<cfif not isDefined("URL.page")>
-			<cfset URL.page = 0>
-		</cfif>
+		<cfscript>
+			honorFps = isDefined("isPlainBlogListing") and isPlainBlogListing;
+			effectiveFirstPageSize = (honorFps and isDefined("URL.fps") and isNumeric(URL.fps) and val(URL.fps) gt 0) ? val(URL.fps) : maxEntries;
+			totalPages = 1 + ceiling(max(0, postCount - effectiveFirstPageSize) / maxEntries);
+			// Set links
+			// Get the path if not /index.cfm
+			path = rereplace(cgi.path_info, "(.*?)/index.cfm", "");
+			// Clean out startrow from query string
+			queryString = cgi.query_string;
+			// Safety check. Handle: http://www.coldfusionjedi.com/forums/messages.cfm?threadid=4DF1ED1F-19B9-E658-9D12DBFBCA680CC6
+			queryString = reReplace(queryString, "<.*?>", "", "all");
+			queryString = reReplace(queryString, "[\<\>]", "", "all");
+			queryString = reReplaceNoCase(queryString, "&*startrow=[\-0-9]+", "");
+			// Remove the page variable. This is hard coded in the datasource below.
+			queryString = reReplaceNoCase(queryString, "&*page=[\-0-9]+", "");
+			// Remove any existing fps too - it gets re-added below (or dropped) as this page's own links are rebuilt.
+			queryString = reReplaceNoCase(queryString, "&*fps=[\-0-9]+", "");
+			// If it is not already defined, preset the URL page var
+			if (not isDefined("URL.page")) {
+				URL.page = 0;
+			}
+		</cfscript>
 		<!---
 		Debugging:
 		url.startRow: #url.startRow# maxEntries: #maxEntries# lastPageQueryString: #lastPageQueryString# currentPage: #currentPage# totalPages: #totalPages# prevPageEnabled:#prevPageEnabled# nextPageEnabled:#nextPageEnabled#--->
@@ -1067,8 +1107,10 @@
 					var pagerDataSource = new kendo.data.DataSource({
 					data: [<!--- Page 1 always starts at row 0; every page after it steps by the standard maxEntries from wherever page 1 actually left off (effectiveFirstPageSize), not from a naive (page-1)*maxEntries - that's what keeps this correct when page 1 was an odd size. fps is carried on every link so the SAME effectiveFirstPageSize keeps being used if this pager is rebuilt again from page 3, 4, etc. --->
 					<cfloop from="1" to="#totalPages#" index="page">
-						<cfset thisStartRow = (page eq 1) ? 0 : (effectiveFirstPageSize + ((page - 2) * maxEntries))>
-						<cfset thisLink = queryString & "&startRow=" & thisStartRow & "&page=" & page & (honorFps ? "&fps=" & effectiveFirstPageSize : "")>
+						<cfscript>
+							thisStartRow = (page eq 1) ? 0 : (effectiveFirstPageSize + ((page - 2) * maxEntries));
+							thisLink = queryString & "&startRow=" & thisStartRow & "&page=" & page & (honorFps ? "&fps=" & effectiveFirstPageSize : "");
+						</cfscript>
 						{ pagerUrl: "#thisLink#", page: "#page#" }<cfif page lt totalPages>,</cfif>
 					</cfloop>
 					],
@@ -1111,23 +1153,27 @@
 			<cfsilent>
 			<!--- Get the current visitors --->
 			<!--- Determine if the visitor is on the home page --->
-			<cfif application.siteUrl contains application.blog.currentRequestUri()>
-				<cfset isHomePage = true>
-			<cfelse>
-				<cfset isHomePage = false>
-			</cfif>
+			<cfscript>
+				if (application.siteUrl contains application.blog.currentRequestUri()) {
+					isHomePage = true;
+				} else {
+					isHomePage = false;
+				}
+			</cfscript>
 			</cfsilent>
 			<!--- Only show visitors if the user agent is reading a post or visiting the home page (index.cfm) --->
 			<cfif isHomePage or structKeyExists(URL,"postId")>
 				<cfsilent>
-				<cfinvoke component="#application.blog.visitors#" method="getVisitorLog" returnvariable="getVisitorDbObj">
-					<cfif structKeyExists(URL,"postId")>
-						<cfinvokeargument name="postId" value="#URL.postId#">
-					<cfelse>
-						<cfinvokeargument name="visitingHome" value="true">
-					</cfif>
-					<cfinvokeargument name="onlyShowCurrentVisitors" value="true">
-				</cfinvoke>
+				<cfscript>
+					cfinvoke(component=application.blog.visitors, method="getVisitorLog", returnvariable="getVisitorDbObj") {
+						if (structKeyExists(URL,"postId")) {
+							cfinvokeargument(name="postId", value=URL.postId);
+						} else {
+							cfinvokeargument(name="visitingHome", value="true");
+						}
+						cfinvokeargument(name="onlyShowCurrentVisitors", value="true");
+					}
+				</cfscript>
 				<!---<cfdump var="#visitor#">--->
 				</cfsilent>		
 				<cfif arrayLen(getVisitorDbObj)>
@@ -1140,10 +1186,12 @@
 				</div></p>
 				<cfelse><!---<cfif arrayLen(getVisitorDbObj)>--->
 				<!--- The anonymous visitor may not have a stored user agent yet (for example on a new local install), so only show the browser when one exists. --->
-				<cfset currentVisitorUserAgent = "">
-				<cfif isDefined("AnonymousUserDbObj") and isObject(AnonymousUserDbObj) and isObject(AnonymousUserDbObj.getHttpUserAgentRef())>
-					<cfset currentVisitorUserAgent = AnonymousUserDbObj.getHttpUserAgentRef().getHttpUserAgent()>
-				</cfif>
+				<cfscript>
+					currentVisitorUserAgent = "";
+					if (isDefined("AnonymousUserDbObj") and isObject(AnonymousUserDbObj) and isObject(AnonymousUserDbObj.getHttpUserAgentRef())) {
+						currentVisitorUserAgent = AnonymousUserDbObj.getHttpUserAgentRef().getHttpUserAgent();
+					}
+				</cfscript>
 				<cfif len(currentVisitorUserAgent)>
 					<cfset currentVisitorBrowser = application.blog.parseBrowser(currentVisitorUserAgent)>
 					<p><div id="currentVisitors" name="currentVisitors" style="font-size: 12pt;"> Visitors: <cfoutput><a href="https://www.ipalyzer.com/#encodeForHTMLAttribute(application.blog.getIpAddress())#" target="_new">#encodeForHTML(trim(currentVisitorBrowser.family & " " & currentVisitorBrowser.major))#</a></cfoutput></div></p>
@@ -1160,13 +1208,15 @@
 			alias/day/empty-blog case never has. Wrapped in its own cftry so a logging problem can never break the
 			page itself. Safe to remove once the real cause is confirmed and fixed - this is a trap, not a
 			permanent feature. --->
-			<cftry>
-				<!--- Only an empty page 2 or later (2026-10-18): startRow is 1 on every single post, so "post not found" filled the log. --->
-				<cfif isDefined("URL.page") and val(URL.page) gt 1>
-					<cflog file="galaxieBlogPagerNoEntries" type="information" text="url.mode=#(isDefined('url.mode') ? url.mode : '')# startRow=#URL.startRow# page=#(isDefined('URL.page') ? URL.page : '')# fps=#(isDefined('URL.fps') ? URL.fps : '')# isMobile=#session.isMobile# postCount=#(isDefined('postCount') ? postCount : '')# maxEntries=#(isDefined('maxEntries') ? maxEntries : '')# themeId=#(isDefined('themeId') ? themeId : '')# referrer=#cgi.http_referer# queryString=#cgi.query_string# alias=#(isDefined('URL.alias') ? URL.alias : '')# categoryId=#(isDefined('URL.categoryId') ? URL.categoryId : '')# pathInfo=#cgi.path_info# userAgent=#cgi.http_user_agent#">
-				</cfif>
-				<cfcatch type="any"></cfcatch>
-			</cftry>
+			<cfscript>
+				try {
+					// Only an empty page 2 or later (2026-10-18): startRow is 1 on every single post, so "post not found" filled the log.
+					if (isDefined("URL.page") and val(URL.page) gt 1) {
+						cflog(file="galaxieBlogPagerNoEntries", type="information", text="url.mode=#(isDefined('url.mode') ? url.mode : '')# startRow=#URL.startRow# page=#(isDefined('URL.page') ? URL.page : '')# fps=#(isDefined('URL.fps') ? URL.fps : '')# isMobile=#session.isMobile# postCount=#(isDefined('postCount') ? postCount : '')# maxEntries=#(isDefined('maxEntries') ? maxEntries : '')# themeId=#(isDefined('themeId') ? themeId : '')# referrer=#cgi.http_referer# queryString=#cgi.query_string# alias=#(isDefined('URL.alias') ? URL.alias : '')# categoryId=#(isDefined('URL.categoryId') ? URL.categoryId : '')# pathInfo=#cgi.path_info# userAgent=#cgi.http_user_agent#");
+					}
+				} catch (any cfcatch) {
+				}
+			</cfscript>
 			<div class="blogPost widget k-content" style="font-weight: bold;">
 				<span class="innerContentContainer">
 					<h1 class="topContent">

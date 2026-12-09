@@ -3,10 +3,12 @@
 <div class="galaxieBooking" data-booking="type-alias">[Booking: Name]</div>, or data-booking="*" for every booking type (clients
 choose, grouped by category). On the site, assets/js/bookings.js shows the widget there; in a feed or an email it becomes a link
 to the post. --->
-<cfset insertableBookingTypes = [{ "bookingTypeId": 0, "alias": "*", "name": "All bookings (clients choose)" }]>
-<cfloop array="#application.bookings.getBookingTypes(activeOnly = true)#" index="thisBookingType">
-	<cfset arrayAppend(insertableBookingTypes, { "bookingTypeId": thisBookingType.bookingTypeId, "alias": thisBookingType.alias, "name": (len(thisBookingType.category) ? thisBookingType.category & ": " : "") & thisBookingType.name })>
-</cfloop>
+<cfscript>
+	insertableBookingTypes = [{ "bookingTypeId": 0, "alias": "*", "name": "All bookings (clients choose)" }];
+	for (thisBookingType in application.bookings.getBookingTypes(activeOnly = true)) {
+		arrayAppend(insertableBookingTypes, { "bookingTypeId": thisBookingType.bookingTypeId, "alias": thisBookingType.alias, "name": (len(thisBookingType.category) ? thisBookingType.category & ": " : "") & thisBookingType.name });
+	}
+</cfscript>
 
 <script>
 	// Called by the booking type editor (bookingTypeDetail.cfm) after a save, so a type added from here can be placed right away.

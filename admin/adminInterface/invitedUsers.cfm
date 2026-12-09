@@ -1,34 +1,37 @@
 	<!--- Preset params --->
-	<cfparam name="firstName" default="">
-	<cfparam name="lastName" default="">
-	<cfparam name="displayName" default="">
-	<cfparam name="email" default="">
-	<cfparam name="securityAnswer1" default="">
-	<cfparam name="securityAnswer2" default="">
-	<cfparam name="securityAnswer3" default="">
-	<cfparam name="password" default="">
-	<cfparam name="webSite" default="">
-	
-	<cfparam name="detailAction" default="newProfile">
+	<cfscript>
+		param name="firstName" default="";
+		param name="lastName" default="";
+		param name="displayName" default="";
+		param name="email" default="";
+		param name="securityAnswer1" default="";
+		param name="securityAnswer2" default="";
+		param name="securityAnswer3" default="";
+		param name="password" default="";
+		param name="webSite" default="";
+		param name="detailAction" default="newProfile";
+	</cfscript>
 	
 	<!--- Get user details by the username passed in the optArgs URL argument. The username and newUser will be in the URL --->
 	<cfif structKeyExists(URL, "optArgs")>
 		
 		<!--- Get and extract user information. The optArgs should contain the user name. --->
-		<cfset userDetails = application.blog.users.getUser(URL.optArgs)>
-		<!---<cfdump var="#userDetails#">--->
-		<!--- Extract the details. The values may not be present when importing the blog from BlogCfc or the previous version of GalaxieBlog for the first time --->
-		<cfset userName = userDetails[1]["UserName"]>
-		<cfset firstName = userDetails[1]["FirstName"]>
-		<cfset lastName = userDetails[1]["LastName"]>
-		<cfset displayName = userDetails[1]["DisplayName"]>
-		<cfset email = userDetails[1]["Email"]>
-		<cfset website = userDetails[1]["Website"]>
-		<cfset securityAnswer1 = userDetails[1]["SecurityAnswer1"]>
-		<cfset securityAnswer2 = userDetails[1]["SecurityAnswer2"]>
-		<cfset securityAnswer3 = userDetails[1]["SecurityAnswer3"]>
-		<!--- The password is needed for new users to verify on the server when populating the database --->
-		<cfset tempPassword = userDetails[1]["Password"]>
+		<cfscript>
+			userDetails = application.blog.users.getUser(URL.optArgs);
+			// cfdump var="#userDetails#"
+			// Extract the details. The values may not be present when importing the blog from BlogCfc or the previous version of GalaxieBlog for the first time
+			userName = userDetails[1]["UserName"];
+			firstName = userDetails[1]["FirstName"];
+			lastName = userDetails[1]["LastName"];
+			displayName = userDetails[1]["DisplayName"];
+			email = userDetails[1]["Email"];
+			website = userDetails[1]["Website"];
+			securityAnswer1 = userDetails[1]["SecurityAnswer1"];
+			securityAnswer2 = userDetails[1]["SecurityAnswer2"];
+			securityAnswer3 = userDetails[1]["SecurityAnswer3"];
+			// The password is needed for new users to verify on the server when populating the database
+			tempPassword = userDetails[1]["Password"];
+		</cfscript>
 			
 		<script>	
 			// !!! Note on the validators, all forms need a name attribute, otherwise the positioning of the messages will not work. --->
@@ -174,9 +177,11 @@
 		<table align="center" class="k-content tableBorder" width="100%" cellpadding="2" cellspacing="0" border="0">
 		  <cfsilent>
 				<!---The first content class in the table should be empty. --->
-				<cfset thisContentClass = HtmlUtilsObj.getKendoClass('')>
-				<!--- Set the colspan property for borders --->
-				<cfset thisColSpan = "2">
+				<cfscript>
+					thisContentClass = HtmlUtilsObj.getKendoClass('');
+					// Set the colspan property for borders
+					thisColSpan = "2";
+				</cfscript>
 		  </cfsilent>
 		  <tr height="1px">
 			  <td align="left" valign="top" colspan="2" class="<cfoutput>#thisContentClass#</cfoutput>"></td>

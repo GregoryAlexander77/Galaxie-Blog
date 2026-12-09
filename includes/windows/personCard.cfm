@@ -3,22 +3,34 @@ includes/templates/tailEndScripts.cfm). Shows the person's picture, name, links 
 contact form whose message is emailed straight to them (ProxyController.cfc sendPersonMessage -> People.cfc sendMessage).
 Their address is never shown. URL.person is a card reference, 'user:5' or 'guest:3'. --->
 <cfsilent>
-	<cfparam name="URL.person" default="">
-	<cfset personCard = application.events.getPeople().getCard(URL.person)>
-	<cfif not structIsEmpty(personCard) and not personCard.active>
-		<cfset personCard = {}>
-	</cfif>
-	<!--- The same rule as the contact form: no captcha for a signed-in admin or member. --->
-	<cfset personCaptcha = application.useCaptcha and not application.Udf.isLoggedIn()
-		and not (structKeyExists(application, "members") and not structIsEmpty(application.members.getCurrentMember()))>
-	<cfset personLinks = []>
-	<cfif not structIsEmpty(personCard)>
-		<cfif len(personCard.website)><cfset arrayAppend(personLinks, { url: personCard.website, icon: "fa-solid fa-globe", label: "Website" })></cfif>
-		<cfif len(personCard.facebookUrl)><cfset arrayAppend(personLinks, { url: personCard.facebookUrl, icon: "fa-brands fa-facebook", label: "Facebook" })></cfif>
-		<cfif len(personCard.linkedInUrl)><cfset arrayAppend(personLinks, { url: personCard.linkedInUrl, icon: "fa-brands fa-linkedin", label: "LinkedIn" })></cfif>
-		<cfif len(personCard.instagramUrl)><cfset arrayAppend(personLinks, { url: personCard.instagramUrl, icon: "fa-brands fa-instagram", label: "Instagram" })></cfif>
-		<cfif len(personCard.twitterUrl)><cfset arrayAppend(personLinks, { url: personCard.twitterUrl, icon: "fa-brands fa-x-twitter", label: "X (Twitter)" })></cfif>
-	</cfif>
+	<cfscript>
+		param name="URL.person" default="";
+		personCard = application.events.getPeople().getCard(URL.person);
+		if (not structIsEmpty(personCard) and not personCard.active) {
+			personCard = {};
+		}
+		// The same rule as the contact form: no captcha for a signed-in admin or member.
+		personCaptcha = application.useCaptcha and not application.Udf.isLoggedIn()
+		and not (structKeyExists(application, "members") and not structIsEmpty(application.members.getCurrentMember()));
+		personLinks = [];
+		if (not structIsEmpty(personCard)) {
+			if (len(personCard.website)) {
+				arrayAppend(personLinks, { url: personCard.website, icon: "fa-solid fa-globe", label: "Website" });
+			}
+			if (len(personCard.facebookUrl)) {
+				arrayAppend(personLinks, { url: personCard.facebookUrl, icon: "fa-brands fa-facebook", label: "Facebook" });
+			}
+			if (len(personCard.linkedInUrl)) {
+				arrayAppend(personLinks, { url: personCard.linkedInUrl, icon: "fa-brands fa-linkedin", label: "LinkedIn" });
+			}
+			if (len(personCard.instagramUrl)) {
+				arrayAppend(personLinks, { url: personCard.instagramUrl, icon: "fa-brands fa-instagram", label: "Instagram" });
+			}
+			if (len(personCard.twitterUrl)) {
+				arrayAppend(personLinks, { url: personCard.twitterUrl, icon: "fa-brands fa-x-twitter", label: "X (Twitter)" });
+			}
+		}
+	</cfscript>
 </cfsilent>
 <cfif structIsEmpty(personCard)>
 	<p>This person's card isn't available.</p>

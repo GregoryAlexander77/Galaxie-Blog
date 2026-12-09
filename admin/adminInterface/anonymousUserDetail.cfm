@@ -1,57 +1,57 @@
 	<cfsilent>
 		<!--- Get the data from the db --->
-		<cfset getAnnonymousUser = application.blog.visitors.getAnonymousUser(anonymousUserId=URL.optArgs)><!--- getVisitorLog--->
-		<cfset getVisitedPosts = application.blog.visitors.getVisitedPosts(anonymousUserId=URL.optArgs)>
-		<cfset getSubscribers = application.blog.comments.getSubscriber(anonymousUserId=URL.optArgs)>
-		<!--- A signed-in member (2026-10-17, owner): their picture and name, opening their page in Members (Members.cfc getVisitorMembers). --->
-		<cfset visitorMembers = structKeyExists(application, "members") ? application.members.getVisitorMembers(URL.optArgs) : {}>
-		<cfset visitorMember = structKeyExists(visitorMembers, val(URL.optArgs)) ? visitorMembers[val(URL.optArgs)] : {}>
-			
-		<cfif arrayLen(getAnnonymousUser)>
-			<!--- Set the variable values. I want to shorten the long variable names here. --->
-			<cfset anonymousUserId = getAnnonymousUser[1]["AnonymousUserId"]>
-			<cfset userId = structKeyExists(getAnnonymousUser[1], "UserId") ? getAnnonymousUser[1]["UserId"] : "">
-			<cfif structKeyExists(getAnnonymousUser[1], "FullName")>
-				<cfset fullName = getAnnonymousUser[1]["FullName"]>
-			<cfelse>
-				<cfset fullName = ''>
-			</cfif>
-			<cfset ipAddressId = getAnnonymousUser[1]["IpAddressId"]>
-			<cfset ipAddress = getAnnonymousUser[1]["IpAddress"]>
-			<cfset userAgentId = getAnnonymousUser[1]["HttpUserAgentId"]>
-			<cfset userAgent = getAnnonymousUser[1]["HttpUserAgent"]>
-			<!--- Identify the browser and check for a bot on the server. This used to be done in the browser with the ua-parser.js and isbot.js libraries. --->
-			<cfif len(userAgent)>
-				<cfset browserInfo = application.blog.parseBrowser(userAgent)>
-				<cfset browserVersion = "">
-				<cfloop list="major,minor,patch" item="versionPart">
-					<cfif len(browserInfo[versionPart])>
-						<cfset browserVersion = listAppend(browserVersion, browserInfo[versionPart], ".")>
-					</cfif>
-				</cfloop>
-				<cfset browserDisplay = trim(browserInfo.family & " " & browserVersion)>
-				<cfset isBotDisplay = application.blog.isBot(userAgent) ? "Yes" : "No">
-			<cfelse>
-				<cfset browserDisplay = "Unknown">
-				<cfset isBotDisplay = "Unknown">
-			</cfif>
-			<cfset hitCount = getAnnonymousUser[1]["HitCount"]>
-			<cfset screenHeight = getAnnonymousUser[1]["ScreenHeight"]>
-			<cfset screenWidth = getAnnonymousUser[1]["ScreenWidth"]>
-			<cfset note = "">
-			<!--- Whether this visitor's IP and/or User-Agent are currently banned (see blog.cfc's getAnonymousUser / setIpAddressBan / setHttpUserAgentBan). Used to pre-check the Ban? checkbox below and to know, on Submit, which of the two actually need to change. --->
-			<cfset ipBannedRaw = structKeyExists(getAnnonymousUser[1], "IpBanned") ? getAnnonymousUser[1]["IpBanned"] : "">
-			<cfset userAgentBannedRaw = structKeyExists(getAnnonymousUser[1], "UserAgentBanned") ? getAnnonymousUser[1]["UserAgentBanned"] : "">
-			<cfset ipBanned = len(ipBannedRaw) and (ipBannedRaw eq true or ipBannedRaw eq 1 or ipBannedRaw eq "1")>
-			<cfset userAgentBanned = len(userAgentBannedRaw) and (userAgentBannedRaw eq true or userAgentBannedRaw eq 1 or userAgentBannedRaw eq "1")>
-			<cfset isBanned = ipBanned or userAgentBanned>
-				
-			<!--- See if the IP exists in the error log. If there are any records we will show the error log button at the bottom of the page --->
-			<cfset getErrorLog = application.blog.visitors.getErrorLog(ipAddress=ipAddress)>
-			<!--- Do the same thing for reactions --->
-			<cfset getReactions = application.blog.comments.getReactions(ipAddress=ipAddress)>
-			
-		</cfif>
+		<cfscript>
+			getAnnonymousUser = application.blog.visitors.getAnonymousUser(anonymousUserId=URL.optArgs);
+			// getVisitorLog
+			getVisitedPosts = application.blog.visitors.getVisitedPosts(anonymousUserId=URL.optArgs);
+			getSubscribers = application.blog.comments.getSubscriber(anonymousUserId=URL.optArgs);
+			// A signed-in member (2026-10-17, owner): their picture and name, opening their page in Members (Members.cfc getVisitorMembers).
+			visitorMembers = structKeyExists(application, "members") ? application.members.getVisitorMembers(URL.optArgs) : {};
+			visitorMember = structKeyExists(visitorMembers, val(URL.optArgs)) ? visitorMembers[val(URL.optArgs)] : {};
+			if (arrayLen(getAnnonymousUser)) {
+				// Set the variable values. I want to shorten the long variable names here.
+				anonymousUserId = getAnnonymousUser[1]["AnonymousUserId"];
+				userId = structKeyExists(getAnnonymousUser[1], "UserId") ? getAnnonymousUser[1]["UserId"] : "";
+				if (structKeyExists(getAnnonymousUser[1], "FullName")) {
+					fullName = getAnnonymousUser[1]["FullName"];
+				} else {
+					fullName = '';
+				}
+				ipAddressId = getAnnonymousUser[1]["IpAddressId"];
+				ipAddress = getAnnonymousUser[1]["IpAddress"];
+				userAgentId = getAnnonymousUser[1]["HttpUserAgentId"];
+				userAgent = getAnnonymousUser[1]["HttpUserAgent"];
+				// Identify the browser and check for a bot on the server. This used to be done in the browser with the ua-parser.js and isbot.js libraries.
+				if (len(userAgent)) {
+					browserInfo = application.blog.parseBrowser(userAgent);
+					browserVersion = "";
+					cfloop(list="major,minor,patch", item="versionPart") {
+						if (len(browserInfo[versionPart])) {
+							browserVersion = listAppend(browserVersion, browserInfo[versionPart], ".");
+						}
+					}
+					browserDisplay = trim(browserInfo.family & " " & browserVersion);
+					isBotDisplay = application.blog.isBot(userAgent) ? "Yes" : "No";
+				} else {
+					browserDisplay = "Unknown";
+					isBotDisplay = "Unknown";
+				}
+				hitCount = getAnnonymousUser[1]["HitCount"];
+				screenHeight = getAnnonymousUser[1]["ScreenHeight"];
+				screenWidth = getAnnonymousUser[1]["ScreenWidth"];
+				note = "";
+				// Whether this visitor's IP and/or User-Agent are currently banned (see blog.cfc's getAnonymousUser / setIpAddressBan / setHttpUserAgentBan). Used to pre-check the Ban? checkbox below and to know, on Submit, which of the two actually need to change.
+				ipBannedRaw = structKeyExists(getAnnonymousUser[1], "IpBanned") ? getAnnonymousUser[1]["IpBanned"] : "";
+				userAgentBannedRaw = structKeyExists(getAnnonymousUser[1], "UserAgentBanned") ? getAnnonymousUser[1]["UserAgentBanned"] : "";
+				ipBanned = len(ipBannedRaw) and (ipBannedRaw eq true or ipBannedRaw eq 1 or ipBannedRaw eq "1");
+				userAgentBanned = len(userAgentBannedRaw) and (userAgentBannedRaw eq true or userAgentBannedRaw eq 1 or userAgentBannedRaw eq "1");
+				isBanned = ipBanned or userAgentBanned;
+				// See if the IP exists in the error log. If there are any records we will show the error log button at the bottom of the page
+				getErrorLog = application.blog.visitors.getErrorLog(ipAddress=ipAddress);
+				// Do the same thing for reactions
+				getReactions = application.blog.comments.getReactions(ipAddress=ipAddress);
+			}
+		</cfscript>
 				
 		<!--- Note: links to the visitor grid has various arguments, the usage is return createAdminInterfaceWindow(48, anonymousUserId,IpAddressId,postId) send in by the URL. The vars are: createCustomInterfaceWindow(Id, optArgs, otherArgs, otherArgs1) You can send in a 0 for one of the arguments if you don't want to filter by one of the criteria. --->
 	</cfsilent>
@@ -73,9 +73,11 @@
 	<table align="center" class="k-content" width="100%" cellpadding="2" cellspacing="0">
 	  <cfsilent>
 		<!---The first content class in the table should be empty. --->
-		<cfset thisContentClass = HtmlUtilsObj.getKendoClass('')>
-		<!--- Set the colspan property for borders --->
-		<cfset thisColSpan = "2">
+		<cfscript>
+			thisContentClass = HtmlUtilsObj.getKendoClass('');
+			// Set the colspan property for borders
+			thisColSpan = "2";
+		</cfscript>
 	  </cfsilent>
 	  <tr height="1px">
 		  <td align="left" valign="top" colspan="2" class="<cfoutput>#thisContentClass#</cfoutput>"></td>

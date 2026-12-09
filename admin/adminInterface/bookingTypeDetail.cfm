@@ -2,31 +2,33 @@
 0 makes a new one. Saved by ProxyController.cfc's saveBookingType -> application.bookings.saveBookingType (models/Bookings.cfc),
 which checks everything again on the server. How a priced type is paid - in full or a deposit online (Stripe), or at the session - and
 its refund window are in the Price section (2026-10-15). --->
-<cfset bookingTypeId = val(URL.optArgs)>
-<cfset bookingType = bookingTypeId gt 0 ? application.bookings.getBookingType(bookingTypeId = bookingTypeId) : {}>
-<cfset isNewBookingType = structIsEmpty(bookingType)>
-<cfif isNewBookingType>
-	<cfset bookingType = {
+<cfscript>
+	bookingTypeId = val(URL.optArgs);
+	bookingType = bookingTypeId gt 0 ? application.bookings.getBookingType(bookingTypeId = bookingTypeId) : {};
+	isNewBookingType = structIsEmpty(bookingType);
+	if (isNewBookingType) {
+		bookingType = {
 		bookingTypeId: 0, name: "", category: "", description: "", imageUrl: "", durationMinutes: 60, startIntervalMinutes: 30,
 		bufferBeforeMinutes: 0, bufferAfterMinutes: 0, bookingMode: "oneOnOne", groupSize: 1, price: 0, pricingUnit: "perBooking",
 		webFormId: 0, minNoticeHours: 24, maxDaysAhead: 60, dailyLimit: 0, requiresApproval: false, reminderHours: 24,
 		active: true, sortOrder: 0, locationIds: [],
 		paymentOption: "full", depositAmount: 0, depositIsPercent: false, balanceCollection: "inPerson", refundHours: 24
-	}>
-	<!--- A new booking type added from a dropdown's "not found" button starts with the name typed there (otherArgs).
-	createAdminInterfaceWindow sends the text "undefined" when no otherArgs is given. --->
-	<cfif structKeyExists(URL, "otherArgs") and len(trim(URL.otherArgs)) and not listFindNoCase("undefined,null", trim(URL.otherArgs))>
-		<cfset bookingType.name = left(trim(URL.otherArgs), 125)>
-	</cfif>
-</cfif>
-<cfset bookingTypeLocations = application.locations.getLocations()>
-<cfset bookingTypeCategories = application.bookings.getCategories()>
-<cfset bookingTypeForms = [{ "webFormId": 0, "title": "None" }]>
-<cfloop array="#application.webForms.getForms()#" index="thisWebForm">
-	<cfif thisWebForm.active or thisWebForm.webFormId eq bookingType.webFormId>
-		<cfset arrayAppend(bookingTypeForms, { "webFormId": thisWebForm.webFormId, "title": thisWebForm.title })>
-	</cfif>
-</cfloop>
+	};
+		// A new booking type added from a dropdown's "not found" button starts with the name typed there (otherArgs).
+		// createAdminInterfaceWindow sends the text "undefined" when no otherArgs is given.
+		if (structKeyExists(URL, "otherArgs") and len(trim(URL.otherArgs)) and not listFindNoCase("undefined,null", trim(URL.otherArgs))) {
+			bookingType.name = left(trim(URL.otherArgs), 125);
+		}
+	}
+	bookingTypeLocations = application.locations.getLocations();
+	bookingTypeCategories = application.bookings.getCategories();
+	bookingTypeForms = [{ "webFormId": 0, "title": "None" }];
+	for (thisWebForm in application.webForms.getForms()) {
+		if (thisWebForm.active or thisWebForm.webFormId eq bookingType.webFormId) {
+			arrayAppend(bookingTypeForms, { "webFormId": thisWebForm.webFormId, "title": thisWebForm.title });
+		}
+	}
+</cfscript>
 
 <script>
 	$(document).ready(function() {
@@ -374,8 +376,10 @@ its refund window are in the Price section (2026-10-15). --->
 	<tr class="blockSpacer bookingTypePaidRow bookingTypeOnlineRow"><td colspan="2" class="border #blockClass#"></td></tr>
 	<tr class="bookingTypePaidRow bookingTypeOnlineRow"><td colspan="2" class="#blockClass#">0 = no automatic refunds. You can always refund from the booking in Bookings.</td></tr>
 	<!--- Member group (2026-11-19, members-only step 7): who books it goes into this group (MemberGroups.cfc syncBookingGroups). --->
-	<cfset bookingTypeGroupAccess = structKeyExists(application, "memberGroups") ? application.memberGroups.parseGroupAccess(bookingType.memberGroupAccess ?: "") : { groupId: 0, until: "always" }>
-	<cfset bookingTypeGroups = structKeyExists(application, "memberGroups") ? application.memberGroups.getGroups() : []>
+	<cfscript>
+		bookingTypeGroupAccess = structKeyExists(application, "memberGroups") ? application.memberGroups.parseGroupAccess(bookingType.memberGroupAccess ?: "") : { groupId: 0, until: "always" };
+		bookingTypeGroups = structKeyExists(application, "memberGroups") ? application.memberGroups.getGroups() : [];
+	</cfscript>
 	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
 	<tr>
 		<td class="#blockClass#" align="right"><label for="bookingTypeMemberGroup">Member group:</label></td>
@@ -468,7 +472,10 @@ its refund window are in the Price section (2026-10-15). --->
 		<td class="#blockClass#"><button id="bookingTypeSubmit" type="button" class="k-button k-primary">Save</button></td>
 	</tr>
 	<!--- Notes (2026-10-22): a private note on this, at the bottom of the window. --->
-	<cfset notesKind = "bookingType"><cfset notesItemId = bookingTypeId><cfinclude template="adminNotes.cfm">
+	<cfscript>
+		notesKind = "bookingType";
+		notesItemId = bookingTypeId;
+	</cfscript><cfinclude template="adminNotes.cfm">
 </table>
 </form>
 </cfoutput>

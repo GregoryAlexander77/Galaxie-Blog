@@ -1,8 +1,10 @@
 <!doctype html>
 <cfsilent>
 <!--- jsGrid version of ../kendo/webFormSubmissions.cfm - a form's submissions (window 85, 2026-10-13). Expects webFormId to be set by webFormSubmissions.cfm. Delete uses deleteWebFormSubmission, which removes a submission for good. --->
-<cfset gridName = "webFormSubmissionsJsGrid">
-<cfset showEditButton = false>
+<cfscript>
+	gridName = "webFormSubmissionsJsGrid";
+	showEditButton = false;
+</cfscript>
 </cfsilent>
 <html>
 <head><cfoutput>

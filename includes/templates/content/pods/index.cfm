@@ -1,33 +1,34 @@
 				<cfsilent>
 				<!--- We need a sideBarType argument supplied prior to the include of this template. --->
 				<!--- Get the attributes that were sent in the cfmodule tag from the index.cfm page. --->
-				<cfset sideBarType = attributes.sideBarType>
-				<cfset scriptTypeString = attributes.scriptTypeString>
-				<cfset materialTheme = attributes.materialTheme>
-				<cfset modernTheme = attributes.modernTheme>
-				<cfset darkTheme = attributes.darktheme>
-					
-				<!--- Is there a URL rewrite rule in place? If so, we need to eliminate the 'index.cfm' string from all of our links. A rewrite rule on the server allows the blog owners to to obsfucate the 'index.cfm' string from the URL. This setting is in the application.cfc template. --->
-				<cfif application.serverRewriteRuleInPlace>
-					<cfset thisUrl = replaceNoCase(application.baseUrl, '/index.cfm', '')>
-				<cfelse>
-					<cfset thisUrl = application.baseUrl>
-				</cfif>
-				
-				<!--- Set the button styles for the pods. --->
-				<cfif materialTheme>
-					<cfif session.isMobile>
-						<cfset kendoButtonStyle = "width:90px; font-size:0.55em;">
-					<cfelse>	
-						<cfset kendoButtonStyle = "width:125px; font-size:0.70em;">
-					</cfif>
-				<cfelse><!---<cfif materialTheme>--->
-					<cfif session.isMobile>
-						<cfset kendoButtonStyle = "width:90px; font-size:0.75em;">
-					<cfelse>	
-						<cfset kendoButtonStyle = "width:125px; font-size:0.875em;">
-					</cfif>
-				</cfif><!---<cfif materialTheme>--->
+				<cfscript>
+					sideBarType = attributes.sideBarType;
+					scriptTypeString = attributes.scriptTypeString;
+					materialTheme = attributes.materialTheme;
+					modernTheme = attributes.modernTheme;
+					darkTheme = attributes.darktheme;
+					// Is there a URL rewrite rule in place? If so, we need to eliminate the 'index.cfm' string from all of our links. A rewrite rule on the server allows the blog owners to to obsfucate the 'index.cfm' string from the URL. This setting is in the application.cfc template.
+					if (application.serverRewriteRuleInPlace) {
+						thisUrl = replaceNoCase(application.baseUrl, '/index.cfm', '');
+					} else {
+						thisUrl = application.baseUrl;
+					}
+					// Set the button styles for the pods.
+					if (materialTheme) {
+						if (session.isMobile) {
+							kendoButtonStyle = "width:90px; font-size:0.55em;";
+						} else {
+							kendoButtonStyle = "width:125px; font-size:0.70em;";
+						}
+					} else {
+						// cfif materialTheme
+						if (session.isMobile) {
+							kendoButtonStyle = "width:90px; font-size:0.75em;";
+						} else {
+							kendoButtonStyle = "width:125px; font-size:0.875em;";
+						}
+					}
+				</cfscript><!---<cfif materialTheme>--->
 							
 				</cfsilent>
 				<aside>
@@ -36,16 +37,17 @@
 						Download 
 					**********************************************************************************************************--->
 					<!--- Is the template active? --->
-					<cfinvoke component="#application.blog.themes#" method="isContentTemplateActive" returnvariable="isActive">
-						<cfinvokeargument name="contentTemplate" value="downloadPod">
-					</cfinvoke>
-
-					<!--- Cache notes: We're saving this to the file system. We need to save the dark theme. The timeout is set indefinately and will be updated if the user changes the content --->
-					<cfif darkTheme>
-						<cfset cacheName = "blogDownloadDark">
-					<cfelse>
-						<cfset cacheName = "blogDownload">
-					</cfif>
+					<cfscript>
+						cfinvoke(component=application.blog.themes, method="isContentTemplateActive", returnvariable="isActive") {
+							cfinvokeargument(name="contentTemplate", value="downloadPod");
+						}
+						// Cache notes: We're saving this to the file system. We need to save the dark theme. The timeout is set indefinately and will be updated if the user changes the content
+						if (darkTheme) {
+							cacheName = "blogDownloadDark";
+						} else {
+							cacheName = "blogDownload";
+						}
+					</cfscript>
 				</cfsilent>
 				<cfif isActive>
 					<cfmodule template="#application.baseUrl#/includes/helpers/galaxieCache.cfm" cachename="#cachename#" scope="html" file="#application.baseUrl#/cache/pods/#cacheName#.cfm" disabled="#application.disableCache#">
@@ -62,9 +64,11 @@
 						Subscribe 
 					**********************************************************************************************************--->
 					<!--- Is the template active? --->
-					<cfinvoke component="#application.blog.themes#" method="isContentTemplateActive" returnvariable="isActive">
-						<cfinvokeargument name="contentTemplate" value="subscribePod">
-					</cfinvoke>
+					<cfscript>
+						cfinvoke(component=application.blog.themes, method="isContentTemplateActive", returnvariable="isActive") {
+							cfinvokeargument(name="contentTemplate", value="subscribePod");
+						}
+					</cfscript>
 				</cfsilent>
 				<cfif isActive>
 					<div class="widget k-content flexItem">
@@ -83,22 +87,26 @@
 						are upcoming events; Themes can switch it off (content template upcomingEventsPod, added by ensurePodTemplate).
 						Cached for an hour, so finished events drop off, and cleared when an event changes (Events.cfc flushListings).
 					**********************************************************************************************************--->
-					<cfset isActive = false>
-					<cfif structKeyExists(application, "events") and not application.blog.isOff("eventsPod")>
-						<cfset application.events.ensurePodTemplate()>
-						<cfinvoke component="#application.blog.themes#" method="isContentTemplateActive" returnvariable="isActive">
-							<cfinvokeargument name="contentTemplate" value="upcomingEventsPod">
-						</cfinvoke>
-					</cfif>
-					<cfset cacheName = "upcomingEventsPod" & (session.isMobile ? "Mobile" : "")>
+					<cfscript>
+						isActive = false;
+						if (structKeyExists(application, "events") and not application.blog.isOff("eventsPod")) {
+							application.events.ensurePodTemplate();
+							cfinvoke(component=application.blog.themes, method="isContentTemplateActive", returnvariable="isActive") {
+								cfinvokeargument(name="contentTemplate", value="upcomingEventsPod");
+							}
+						}
+						cacheName = "upcomingEventsPod" & (session.isMobile ? "Mobile" : "");
+					</cfscript>
 				</cfsilent>
 				<cfif isActive>
 					<cfmodule template="#application.baseUrl#/includes/helpers/galaxieCache.cfm" cachename="#cacheName#" scope="html" file="#application.baseUrl#/cache/events/#cacheName#.cfm" timeout="#(60*60)#" disabled="#application.disableCache#">
-					<cfset upcomingEventsPodHtml = "">
-					<cftry>
-						<cfset upcomingEventsPodHtml = application.events.renderPodHtml()>
-						<cfcatch type="any"></cfcatch>
-					</cftry>
+					<cfscript>
+						upcomingEventsPodHtml = "";
+						try {
+							upcomingEventsPodHtml = application.events.renderPodHtml();
+						} catch (any cfcatch) {
+						}
+					</cfscript>
 					<cfif len(upcomingEventsPodHtml)>
 					<div class="widget k-content flexItem">
 						<span class="innerContentContainer">
@@ -114,16 +122,17 @@
 						CFBlogs.org Feed 
 					**********************************************************************************************************--->
 					<!--- Is the template active? --->
-					<cfinvoke component="#application.blog.themes#" method="isContentTemplateActive" returnvariable="isActive">
-						<cfinvokeargument name="contentTemplate" value="cfBlogsFeedPod">
-					</cfinvoke>
-
-					<!--- Set up cache. We are going to store this in application scope and timeout after 30 minutes --->
-					<cfif session.isMobile>
-						<cfset cacheName = "podRssFeedMobile">
-					<cfelse>
-						<cfset cacheName = "podRssFeed">
-					</cfif>
+					<cfscript>
+						cfinvoke(component=application.blog.themes, method="isContentTemplateActive", returnvariable="isActive") {
+							cfinvokeargument(name="contentTemplate", value="cfBlogsFeedPod");
+						}
+						// Set up cache. We are going to store this in application scope and timeout after 30 minutes
+						if (session.isMobile) {
+							cacheName = "podRssFeedMobile";
+						} else {
+							cacheName = "podRssFeed";
+						}
+					</cfscript>
 				</cfsilent>
 				<cfif isActive and not application.blog.isOff("feedPod")>
 					<!--- Not cached as html (2026-10-27): feed.cfm keeps the feed in memory and refreshes it in the background, so the newest copy shows as soon as it has been read. --->
@@ -140,44 +149,42 @@
 						We will not display this pod if it there is no custom content or if there are no pages.
 					**********************************************************************************************************--->
 					<!--- Is the template active? --->
-					<cfinvoke component="#application.blog.themes#" method="isContentTemplateActive" returnvariable="isActive">
-						<cfinvokeargument name="contentTemplate" value="pagePod">
-					</cfinvoke>
-						
-					<!--- 
-					********* Content template common logic *********
-					Other than setting the thisTemplate var, this logic is identical for most of the content output templates --->
-					<cfset thisTemplate = "pagePod">
-					<!--- The following logic does not need to be modified and will work with most of the content output templates --->
-					<!--- Reset our display content output var --->
-					<cfset displayContentOutputData = false>
-					<!--- This template drives the navigation menu and is a unordered HTML list. This template uses the getContentOutputData function to determine the content. It will display custom content that is in the database or use the default code below if no custom code exists  --->
-					<cfinvoke component="#application.blog.themes#" method="getContentOutputData" returnvariable="contentOutputData">
-						<cfinvokeargument name="contentTemplate" value="#thisTemplate#">
-						<cfinvokeargument name="isMobile" value="#session.isMobile#">
-						<cfif isDefined("URL.optArgs") and len(URL.optArgs)>
-							<cfinvokeargument name="themeRef" value="#URL.optArgs#">
-						</cfif>
-					</cfinvoke>		
-					<!--- Determine if we should display the data or use the default HTML --->
-					<cfif len(contentOutputData)>
-						<cfset displayContentOutputData = true>		
-					</cfif>
-					<!--- ********* End content template logic *********--->
-
-					<!--- Pages are organized into Page Collections now, not Categories (see [[front-page-page-groups-design-rethink]]) - this pod lists every visible (2+ member) Collection, same as Configure Homepage's own picker and the /collections page. --->
-					<cfset getPages = application.blog.pageCollections.getEligiblePageCollectionsForHomepage()>
-
-					<!--- Cache notes: We're saving this indefinately to the file system and will be updated if the blog owner changes the content. We need to differentiate between the dark theme and light themes in the key. --->
-					<cfif session.isMobile>
-						<cfset cacheName = "pagePodMobile">
-					<cfelse>
-						<cfset cacheName = "pagePod">
-					</cfif>
-					<!--- Dark theme --->
-					<cfif darkTheme>
-						<cfset cacheName = "pagePodDark">
-					</cfif>
+					<cfscript>
+						cfinvoke(component=application.blog.themes, method="isContentTemplateActive", returnvariable="isActive") {
+							cfinvokeargument(name="contentTemplate", value="pagePod");
+						}
+						// ********* Content template common logic *********
+						// Other than setting the thisTemplate var, this logic is identical for most of the content output templates
+						thisTemplate = "pagePod";
+						// The following logic does not need to be modified and will work with most of the content output templates
+						// Reset our display content output var
+						displayContentOutputData = false;
+						// This template drives the navigation menu and is a unordered HTML list. This template uses the getContentOutputData function to determine the content. It will display custom content that is in the database or use the default code below if no custom code exists
+						cfinvoke(component=application.blog.themes, method="getContentOutputData", returnvariable="contentOutputData") {
+							cfinvokeargument(name="contentTemplate", value=thisTemplate);
+							cfinvokeargument(name="isMobile", value=session.isMobile);
+							if (isDefined("URL.optArgs") and len(URL.optArgs)) {
+								cfinvokeargument(name="themeRef", value=URL.optArgs);
+							}
+						}
+						// Determine if we should display the data or use the default HTML
+						if (len(contentOutputData)) {
+							displayContentOutputData = true;
+						}
+						// ********* End content template logic *********
+						// Pages are organized into Page Collections now, not Categories (see [[front-page-page-groups-design-rethink]]) - this pod lists every visible (2+ member) Collection, same as Configure Homepage's own picker and the /collections page.
+						getPages = application.blog.pageCollections.getEligiblePageCollectionsForHomepage();
+						// Cache notes: We're saving this indefinately to the file system and will be updated if the blog owner changes the content. We need to differentiate between the dark theme and light themes in the key.
+						if (session.isMobile) {
+							cacheName = "pagePodMobile";
+						} else {
+							cacheName = "pagePod";
+						}
+						// Dark theme
+						if (darkTheme) {
+							cacheName = "pagePodDark";
+						}
+					</cfscript>
 				</cfsilent>
 				<!--- Only with something to list, or the owner's own content for it (2026-10-22: gregoryalexander.com, with no collections, showed an empty Page Collections box). --->
 				<cfif displayContentOutputData or arrayLen(getPages)>
@@ -198,28 +205,30 @@
 						alphabetically - this list is always short (only ever what's on the homepage), so echoing the
 						admin's own chosen order is more useful than re-sorting a handful of items by name.
 					**********************************************************************************************************--->
-					<cfinvoke component="#application.blog.themes#" method="isContentTemplateActive" returnvariable="isActive">
-						<cfinvokeargument name="contentTemplate" value="homepagePagesPod">
-					</cfinvoke>
-					<cfset homepageSettingsForPod = application.blog.pageCollections.getHomepageSettings()>
-					<cfset homepagePagesForPod = []>
-					<!--- Only the 2+-pages case - exactly 1 page is the single-page-takeover override (pageTypeId=9), which IS the homepage itself, not a pod pointing at it. --->
-					<cfif homepageSettingsForPod.showPages and listLen(homepageSettingsForPod.pageIdList) gt 1>
-						<cfloop list="#homepageSettingsForPod.pageIdList#" index="oneHomepagePageId">
-							<cfset onePageForPod = entityLoadByPK("Post", oneHomepagePageId)>
-							<cfif isObject(onePageForPod)>
-								<cfset arrayAppend(homepagePagesForPod, { title: onePageForPod.getTitle(), link: application.blog.makeLink(postId=oneHomepagePageId) })>
-							</cfif>
-						</cfloop>
-					</cfif>
-					<cfif session.isMobile>
-						<cfset cacheName = "homepagePagesPodMobile">
-					<cfelse>
-						<cfset cacheName = "homepagePagesPod">
-					</cfif>
-					<cfif darkTheme>
-						<cfset cacheName = "homepagePagesPodDark">
-					</cfif>
+					<cfscript>
+						cfinvoke(component=application.blog.themes, method="isContentTemplateActive", returnvariable="isActive") {
+							cfinvokeargument(name="contentTemplate", value="homepagePagesPod");
+						}
+						homepageSettingsForPod = application.blog.pageCollections.getHomepageSettings();
+						homepagePagesForPod = [];
+						// Only the 2+-pages case - exactly 1 page is the single-page-takeover override (pageTypeId=9), which IS the homepage itself, not a pod pointing at it.
+						if (homepageSettingsForPod.showPages and listLen(homepageSettingsForPod.pageIdList) gt 1) {
+							cfloop(list=homepageSettingsForPod.pageIdList, index="oneHomepagePageId") {
+								onePageForPod = entityLoadByPK("Post", oneHomepagePageId);
+								if (isObject(onePageForPod)) {
+									arrayAppend(homepagePagesForPod, { title: onePageForPod.getTitle(), link: application.blog.makeLink(postId=oneHomepagePageId) });
+								}
+							}
+						}
+						if (session.isMobile) {
+							cacheName = "homepagePagesPodMobile";
+						} else {
+							cacheName = "homepagePagesPod";
+						}
+						if (darkTheme) {
+							cacheName = "homepagePagesPodDark";
+						}
+					</cfscript>
 				</cfsilent>
 				<!--- Only with pages to list (2026-10-22), not an empty box. --->
 				<cfif arrayLen(homepagePagesForPod)>
@@ -238,20 +247,21 @@
 						Recent posts
 					**********************************************************************************************************--->
 					<!--- Is the template active? --->
-					<cfinvoke component="#application.blog.themes#" method="isContentTemplateActive" returnvariable="isActive">
-						<cfinvokeargument name="contentTemplate" value="recentPostsPod">
-					</cfinvoke>
-
-					<!--- Cache notes: We're saving this indefinately to the file system and will be updated if the blog owner changes the content. We need to differentiate between the dark theme and light themes in the key. --->
-					<cfif session.isMobile>
-						<cfset cacheName = "recentPostsMobile">
-					<cfelse>
-						<cfset cacheName = "recentPosts">
-					</cfif>
-					<!--- Dark theme --->
-					<cfif darkTheme>
-						<cfset cacheName = "recentPostsDark">
-					</cfif>
+					<cfscript>
+						cfinvoke(component=application.blog.themes, method="isContentTemplateActive", returnvariable="isActive") {
+							cfinvokeargument(name="contentTemplate", value="recentPostsPod");
+						}
+						// Cache notes: We're saving this indefinately to the file system and will be updated if the blog owner changes the content. We need to differentiate between the dark theme and light themes in the key.
+						if (session.isMobile) {
+							cacheName = "recentPostsMobile";
+						} else {
+							cacheName = "recentPosts";
+						}
+						// Dark theme
+						if (darkTheme) {
+							cacheName = "recentPostsDark";
+						}
+					</cfscript>
 				</cfsilent>
 				<cfif isActive>
 					<cfmodule template="#application.baseUrl#/includes/helpers/galaxieCache.cfm" cachename="#cachename#" scope="html" file="#application.baseUrl#/cache/pods/#cacheName#.cfm" disabled="#application.disableCache#">
@@ -268,24 +278,25 @@
 						Recent comments
 					**********************************************************************************************************--->
 					<!--- Is the template active? --->
-					<cfinvoke component="#application.blog.themes#" method="isContentTemplateActive" returnvariable="isActive">
-						<cfinvokeargument name="contentTemplate" value="recentCommentsPod">
-					</cfinvoke>
-						
-					<!--- Cache notes: We're saving this to the file system and will update if a new comment has been made scope. We need to differentiate between the side bar tpe in the key. --->
-					<cfif sideBarType eq "div">
-						<cfset cacheName = "recentCommentsDiv">
-					<cfelse>
-						<cfset cacheName = "recentCommentsPanel">
-					</cfif>
-					<!--- Dark theme --->
-					<cfif darkTheme>
-						<cfset cacheName = cacheName & "Dark">
-					</cfif>
-					<!--- Moblile cache key.--->	
-					<cfif session.isMobile>
-						<cfset cacheName = cacheName & "Moblile">
-					</cfif>
+					<cfscript>
+						cfinvoke(component=application.blog.themes, method="isContentTemplateActive", returnvariable="isActive") {
+							cfinvokeargument(name="contentTemplate", value="recentCommentsPod");
+						}
+						// Cache notes: We're saving this to the file system and will update if a new comment has been made scope. We need to differentiate between the side bar tpe in the key.
+						if (sideBarType eq "div") {
+							cacheName = "recentCommentsDiv";
+						} else {
+							cacheName = "recentCommentsPanel";
+						}
+						// Dark theme
+						if (darkTheme) {
+							cacheName = cacheName & "Dark";
+						}
+						// Moblile cache key.
+						if (session.isMobile) {
+							cacheName = cacheName & "Moblile";
+						}
+					</cfscript>
 				</cfsilent>
 				<cfif isActive>
 					<cfmodule template="#application.baseUrl#/includes/helpers/galaxieCache.cfm" cachename="#cachename#" scope="html" file="#application.baseUrl#/cache/pods/#cacheName#.cfm" disabled="#application.disableCache#">
@@ -304,16 +315,17 @@
 						Categories
 					**********************************************************************************************************--->
 					<!--- Is the template active? --->
-					<cfinvoke component="#application.blog.themes#" method="isContentTemplateActive" returnvariable="isActive">
-						<cfinvokeargument name="contentTemplate" value="categoriesPod">
-					</cfinvoke>
-
-					<!--- Cache notes: We're saving this to the file sytem and will refresh it once a new post has been made. We need to save the dark theme. --->
-					<cfif darkTheme>
-						<cfset cacheName = "archivesDark">
-					<cfelse>
-						<cfset cacheName = "archives">
-					</cfif>
+					<cfscript>
+						cfinvoke(component=application.blog.themes, method="isContentTemplateActive", returnvariable="isActive") {
+							cfinvokeargument(name="contentTemplate", value="categoriesPod");
+						}
+						// Cache notes: We're saving this to the file sytem and will refresh it once a new post has been made. We need to save the dark theme.
+						if (darkTheme) {
+							cacheName = "archivesDark";
+						} else {
+							cacheName = "archives";
+						}
+					</cfscript>
 				</cfsilent>
 				<cfif isActive>
 					<cfmodule template="#application.baseUrl#/includes/helpers/galaxieCache.cfm" cachename="#cachename#" scope="html" file="#application.baseUrl#/cache/pods/#cacheName#.cfm" disabled="#application.disableCache#">
@@ -330,16 +342,17 @@
 						Monthly archives
 					**********************************************************************************************************--->
 					<!--- Is the template active? --->
-					<cfinvoke component="#application.blog.themes#" method="isContentTemplateActive" returnvariable="isActive">
-						<cfinvokeargument name="contentTemplate" value="monthlyArchivesPod">
-					</cfinvoke>
-
-					<!--- Cache notes: We're saving this to the application scope. We need to differentiate between the dark theme and light themes in the key. The timeout is set to 24 hours --->
-					<cfset cacheName = "monthyArchives">
-					<!--- Dark theme --->
-					<cfif darkTheme>
-						<cfset cacheName = cacheName & "Dark">
-					</cfif>
+					<cfscript>
+						cfinvoke(component=application.blog.themes, method="isContentTemplateActive", returnvariable="isActive") {
+							cfinvokeargument(name="contentTemplate", value="monthlyArchivesPod");
+						}
+						// Cache notes: We're saving this to the application scope. We need to differentiate between the dark theme and light themes in the key. The timeout is set to 24 hours
+						cacheName = "monthyArchives";
+						// Dark theme
+						if (darkTheme) {
+							cacheName = cacheName & "Dark";
+						}
+					</cfscript>
 				</cfsilent>
 				<cfif isActive>
 					<cfmodule template="#application.baseUrl#/includes/helpers/galaxieCache.cfm" cachename="#cachename#" scope="html" file="#application.baseUrl#/cache/pods/#cacheName#.cfm" disabled="#application.disableCache#">
@@ -360,11 +373,13 @@
 					2: the calendar widget is the last item on this page as when using touch devices, it is hard to find space to touch scroll.--->
 
 					<!--- Cache notes: We're saving this to the application scope. We need to save the sideBarPanelType. The timeout is set to 1 hour --->
-					<cfif sideBarType eq 'div'>
-						<cfset cacheName = "calendarDiv">
-					<cfelseif sideBarType eq 'panel'>
-						<cfset cacheName = "calendarPanel">
-					</cfif>
+					<cfscript>
+						if (sideBarType eq 'div') {
+							cacheName = "calendarDiv";
+						} else if (sideBarType eq 'panel') {
+							cacheName = "calendarPanel";
+						}
+					</cfscript>
 				</cfsilent>
 					<cfmodule template="#application.baseUrl#/includes/helpers/galaxieCache.cfm" cachename="#cachename#" scope="application" file="#application.baseUrl#/cache/pods/#cacheName#.cfm" timeout="#(60*60)#" debug="false" disabled="#application.disableCache#">
 					<div class="widget k-content flexItem">

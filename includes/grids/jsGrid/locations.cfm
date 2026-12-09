@@ -1,8 +1,10 @@
 <!doctype html>
 <cfsilent>
 <!--- jsGrid version of ../kendo/locations.cfm - the Locations grid (window 88, 2026-10-14), used when Kendo Professional is not loaded. Copied from the Forms grid, whose button control customization below is reused as is. Delete uses deleteLocation. --->
-<cfset gridName = "locationsJsGrid">
-<cfset showEditButton = false>
+<cfscript>
+	gridName = "locationsJsGrid";
+	showEditButton = false;
+</cfscript>
 </cfsilent>
 <html>
 <head><cfoutput>

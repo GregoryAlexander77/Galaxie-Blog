@@ -1,19 +1,21 @@
 	<!--- Note: this template is used in two spots- on the post page when the category is not found when the user types ina tag on the dropdown, and on the tag grid when the user clicks on the new tag button. On the post page, the typed in tag will appear along with the suggested alias. On the tag grid, only the tag will be shown with no alias. ---> 
 	
-	<cfif isDefined("URL.optArgs") and len(URL.optArgs)>
-		<!--- Preset the vars --->
-		<!--- Get the category from the url. --->
-		<cfset tag = URL.optArgs>
-		<!--- Make the category alias --->
-		<cfset tagAlias = application.blog.makeAlias(URL.optArgs)>
-	<cfelse>
-		<cfset tag = "">
-		<cfset tagAlias = "">
-	</cfif>
-	<!--- Get a list of tag names and aliases for validation purposes --->
-	<cfset tagList = application.blog.tags.getTagList('tagList')>
-	<!--- And get a list of the aliases --->
-	<cfset tagAliasList = application.blog.tags.getTagList('tagAliasList')>
+	<cfscript>
+		if (isDefined("URL.optArgs") and len(URL.optArgs)) {
+			// Preset the vars
+			// Get the category from the url.
+			tag = URL.optArgs;
+			// Make the category alias
+			tagAlias = application.blog.makeAlias(URL.optArgs);
+		} else {
+			tag = "";
+			tagAlias = "";
+		}
+		// Get a list of tag names and aliases for validation purposes
+		tagList = application.blog.tags.getTagList('tagList');
+		// And get a list of the aliases
+		tagAliasList = application.blog.tags.getTagList('tagAliasList');
+	</cfscript>
 		
 	<script>
 		
@@ -187,9 +189,11 @@
 	<table align="center" class="k-content tableBorder" width="100%" cellpadding="2" cellspacing="0" border="0">
 	  <cfsilent>
 			<!---The first content class in the table should be empty. --->
-			<cfset thisContentClass = HtmlUtilsObj.getKendoClass('')>
-			<!--- Set the colspan property for borders --->
-			<cfset thisColSpan = "2">
+			<cfscript>
+				thisContentClass = HtmlUtilsObj.getKendoClass('');
+				// Set the colspan property for borders
+				thisColSpan = "2";
+			</cfscript>
 	  </cfsilent>
 	  <tr height="1px">
 		  <td align="left" valign="top" colspan="2" class="<cfoutput>#thisContentClass#</cfoutput>"></td>

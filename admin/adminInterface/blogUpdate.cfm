@@ -1,19 +1,20 @@
 <cfsilent>
 	<!--- Application.cfc creates the updater when the application starts, but the application may have been running when new files were uploaded, so create it if it is not there yet. --->
-	<cfif not isDefined("application.databaseUpdater")>
-		<cfif len(application.baseProxyUrl) gt 0>
-			<cfset updaterComponentPath = application.baseComponentPath & ".models.DatabaseUpdater">
-		<cfelse>
-			<cfset updaterComponentPath = "models.DatabaseUpdater">
-		</cfif>
-		<cfset application.databaseUpdater = createObject("component", updaterComponentPath).init(application.rootDirectoryPath, application.blogIniPath)>
-	</cfif>
-
-	<!--- The status of the database and the update scripts that have not been run yet --->
-	<cfset databaseUpdateStatus = application.databaseUpdater.getStatus()>
-	<cfset dbBlogVersion = databaseUpdateStatus.databaseVersion>
-	<cfset fileSystemBlogVersion = application.blog.getVersion()>
-	<cfset csrfToken = csrfGenerateToken("admin", false)>
+	<cfscript>
+		if (not isDefined("application.databaseUpdater")) {
+			if (len(application.baseProxyUrl) gt 0) {
+				updaterComponentPath = application.baseComponentPath & ".models.DatabaseUpdater";
+			} else {
+				updaterComponentPath = "models.DatabaseUpdater";
+			}
+			application.databaseUpdater = createObject("component", updaterComponentPath).init(application.rootDirectoryPath, application.blogIniPath);
+		}
+		// The status of the database and the update scripts that have not been run yet
+		databaseUpdateStatus = application.databaseUpdater.getStatus();
+		dbBlogVersion = databaseUpdateStatus.databaseVersion;
+		fileSystemBlogVersion = application.blog.getVersion();
+		csrfToken = csrfGenerateToken("admin", false);
+	</cfscript>
 </cfsilent>
 
 	<style>

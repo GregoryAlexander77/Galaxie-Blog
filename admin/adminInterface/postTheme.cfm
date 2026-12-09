@@ -1,12 +1,13 @@
 	<!--- Instantiate the Render.cfc. This will be used to render our directives and create video and map thumbnails --->
-	<cfobject component="#application.rendererComponentPath#" name="RendererObj">
-	
-	<!--- Get the post ( getPostByPostId(postId, showPendingPosts, showRemovedPosts) ). --->
-	<cfset getPost = application.blog.posts.getPostByPostId(URL.optArgs,true,true)>
-	<!--- Get the current theme --->
-	<cfset postThemeId = getPost[1]["ThemeRef"]>
-	<!--- Get the themes. This is a HQL array --->
-	<cfset themeNames = application.blog.themes.getThemeNames()>
+	<cfscript>
+		RendererObj = createObject("component", application.rendererComponentPath);
+		// Get the post ( getPostByPostId(postId, showPendingPosts, showRemovedPosts) ).
+		getPost = application.blog.posts.getPostByPostId(URL.optArgs,true,true);
+		// Get the current theme
+		postThemeId = getPost[1]["ThemeRef"];
+		// Get the themes. This is a HQL array
+		themeNames = application.blog.themes.getThemeNames();
+	</cfscript>
 	<!---<cfdump var="#themeNames#">--->
 		
 	<script>
@@ -31,9 +32,11 @@
 	<table align="center" class="k-content tableBorder" width="100%" cellpadding="2" cellspacing="0" border="0">
 	  <cfsilent>
 			<!---The first content class in the table should be empty. --->
-			<cfset thisContentClass = HtmlUtilsObj.getKendoClass('')>
-			<!--- Set the colspan property for borders --->
-			<cfset thisColSpan = "2">
+			<cfscript>
+				thisContentClass = HtmlUtilsObj.getKendoClass('');
+				// Set the colspan property for borders
+				thisColSpan = "2";
+			</cfscript>
 	  </cfsilent>
 	  <tr height="1px">
 		  <td align="left" valign="top" colspan="2" class="<cfoutput>#thisContentClass#</cfoutput>"></td>

@@ -25,18 +25,20 @@ and "eventOverlayHtml": the event's calendar page, centred over the card's pictu
 <h2 class="topContent"><cfoutput>#cardGridHeading#</cfoutput></h2>
 <cfsilent>
 	<!--- Same column logic as blogContentHtml.cfm's condensed card grid: one card per row on mobile or when the sidebar is shown, otherwise 3 across. --->
-	<cfif session.isMobile or showSidebar>
-		<cfset cardGridNumColumns = 1>
-		<cfset cardGridCardWidth = "100">
-	<cfelse>
-		<cfset cardGridNumColumns = 3>
-		<cfset cardGridCardWidth = "31">
-	</cfif>
-	<cfif not showSidebar>
-		<cfset cardGridKCardClass = "k-card-deck">
-	<cfelse>
-		<cfset cardGridKCardClass = "k-card-list">
-	</cfif>
+	<cfscript>
+		if (session.isMobile or showSidebar) {
+			cardGridNumColumns = 1;
+			cardGridCardWidth = "100";
+		} else {
+			cardGridNumColumns = 3;
+			cardGridCardWidth = "31";
+		}
+		if (not showSidebar) {
+			cardGridKCardClass = "k-card-deck";
+		} else {
+			cardGridKCardClass = "k-card-list";
+		}
+	</cfscript>
 </cfsilent>
 <cfloop from="1" to="#ceiling(arrayLen(cardGridItems)/cardGridNumColumns)#" index="cardGridRowIndex">
 	<div id="cardContainer" style="width: 100%">
@@ -44,10 +46,12 @@ and "eventOverlayHtml": the event's calendar page, centred over the card's pictu
 			<cfloop from="1" to="#cardGridNumColumns#" index="cardGridColIndex">
 				<cfset cardGridItemIndex = ((cardGridRowIndex - 1) * cardGridNumColumns) + cardGridColIndex>
 				<cfif cardGridItemIndex lte arrayLen(cardGridItems)>
-					<cfset cardGridOneItem = cardGridItems[cardGridItemIndex]>
-					<cfset cardGridItemPromoted = structKeyExists(cardGridOneItem, "promoted") and cardGridOneItem.promoted>
-					<!--- The author and date at the bottom of the card (2026-11-19, owner), and the whole card opens it. --->
-					<cfset cardGridFooterHtml = structKeyExists(cardGridOneItem, "bylineHtml") ? RendererObj.renderCardFooter(cardGridOneItem.bylineHtml) : "">
+					<cfscript>
+						cardGridOneItem = cardGridItems[cardGridItemIndex];
+						cardGridItemPromoted = structKeyExists(cardGridOneItem, "promoted") and cardGridOneItem.promoted;
+						// The author and date at the bottom of the card (2026-11-19, owner), and the whole card opens it.
+						cardGridFooterHtml = structKeyExists(cardGridOneItem, "bylineHtml") ? RendererObj.renderCardFooter(cardGridOneItem.bylineHtml) : "";
+					</cfscript>
 					<div class="k-card galaxieCard<cfif cardGridItemPromoted> highlightedWidget</cfif>" style="width: <cfoutput>#cardGridCardWidth#</cfoutput>%;"<cfoutput>#RendererObj.cardClickAttributes(cardGridOneItem.linkUrl)#</cfoutput>>
 						<div class="k-card-body">
 							<!--- A label only when the link has just a picture in it (2026-12-06, owner). A carousel or an event sheet puts text in the link, and a label that does not match the text on the screen is an accessibility problem; without one, screen readers read that text. ---><a href="<cfoutput>#cardGridOneItem.linkUrl#</cfoutput>"<cfif not len(cardGridOneItem.mediaHtml) and not (structKeyExists(cardGridOneItem, "eventOverlayHtml") and len(cardGridOneItem.eventOverlayHtml))> aria-label="<cfoutput>#cardGridOneItem.title#</cfoutput>"</cfif>>
@@ -56,14 +60,27 @@ and "eventOverlayHtml": the event's calendar page, centred over the card's pictu
 								<!--- Priority: mediaHtml (a ready-to-insert widget, eg. a rendered hero-pool carousel) ->
 								imageUrl (plain image) -> suppressImage (NoImageFallbackMode='none', show nothing) ->
 								noMedia.png (today's unchanged default). --->
-								<!--- Count every card, with or without its own picture: the first two cards load their pictures first (2026-12-06, owner). On a phone both are on the screen, and the second is sometimes the larger. ---><cfparam name="request.galaxieCardPriority" default="0"><cfset request.galaxieCardPriority = request.galaxieCardPriority + 1>
+								<!--- Count every card, with or without its own picture: the first two cards load their pictures first (2026-12-06, owner). On a phone both are on the screen, and the second is sometimes the larger. ---><cfscript>
+	param name="request.galaxieCardPriority" default="0";
+	request.galaxieCardPriority = request.galaxieCardPriority + 1;
+</cfscript>
 								<cfif len(cardGridOneItem.mediaHtml)>
 									<cfoutput>#cardGridOneItem.mediaHtml#</cfoutput>
 								<cfelseif len(cardGridOneItem.imageUrl)>
 									<!--- The card-sized copy of the picture when there is one (2026-10-31, Image.cfc getCardImageUrl). --->
-									<cfif not structKeyExists(request, "galaxieImageObj")><cfset request.galaxieImageObj = createObject("component", application.imageComponentPath)></cfif>
-									<cfset thisCardImage = request.galaxieImageObj.getCardImageUrl(cardGridOneItem.imageUrl)>
-									<div class="img-hover-zoom img-hover-brightzoom"><cfif request.galaxieCardPriority lte 2><cfset cardImagePriority = ' fetchpriority="high"'><cfelse><cfset cardImagePriority = ""></cfif><!--- The first three cards (the top row on a computer, the first two on a phone) get a plain picture (2026-12-07, PageSpeed Insights): no fade class or data-src, so the lazy loader (defer.js, run after the page has loaded) leaves it alone. It set the same src again, and Chrome then counted the picture as shown only after the page had loaded, so Largest Contentful Paint waited for every script. Its width and height keep its space while it loads. ---><cfif request.galaxieCardPriority lte 3><cfset cardImageSize = RendererObj.getLocalImageSize(thisCardImage)><img class="k-card-image"<cfoutput>#cardImagePriority#</cfoutput> data-type="image" src="<cfoutput>#thisCardImage#</cfoutput>"<cfif len(cardImageSize.width)> width="<cfoutput>#cardImageSize.width#</cfoutput>" height="<cfoutput>#cardImageSize.height#</cfoutput>"</cfif> alt="<cfoutput>#cardGridOneItem.title#</cfoutput>"><cfelse><img class="fade lazied shown k-card-image"<cfoutput>#cardImagePriority#</cfoutput> data-type="image" data-src="<cfoutput>#thisCardImage#</cfoutput>" alt="<cfoutput>#cardGridOneItem.title#</cfoutput>" data-lazied="IMG" src="<cfoutput>#thisCardImage#</cfoutput>"></cfif></div>
+									<cfscript>
+										if (not structKeyExists(request, "galaxieImageObj")) {
+											request.galaxieImageObj = createObject("component", application.imageComponentPath);
+										}
+										thisCardImage = request.galaxieImageObj.getCardImageUrl(cardGridOneItem.imageUrl);
+									</cfscript>
+									<div class="img-hover-zoom img-hover-brightzoom"><cfscript>
+	if (request.galaxieCardPriority lte 2) {
+		cardImagePriority = ' fetchpriority="high"';
+	} else {
+		cardImagePriority = "";
+	}
+</cfscript><!--- The first three cards (the top row on a computer, the first two on a phone) get a plain picture (2026-12-07, PageSpeed Insights): no fade class or data-src, so the lazy loader (defer.js, run after the page has loaded) leaves it alone. It set the same src again, and Chrome then counted the picture as shown only after the page had loaded, so Largest Contentful Paint waited for every script. Its width and height keep its space while it loads. ---><cfif request.galaxieCardPriority lte 3><cfset cardImageSize = RendererObj.getLocalImageSize(thisCardImage)><img class="k-card-image"<cfoutput>#cardImagePriority#</cfoutput> data-type="image" src="<cfoutput>#thisCardImage#</cfoutput>"<cfif len(cardImageSize.width)> width="<cfoutput>#cardImageSize.width#</cfoutput>" height="<cfoutput>#cardImageSize.height#</cfoutput>"</cfif> alt="<cfoutput>#cardGridOneItem.title#</cfoutput>"><cfelse><img class="fade lazied shown k-card-image"<cfoutput>#cardImagePriority#</cfoutput> data-type="image" data-src="<cfoutput>#thisCardImage#</cfoutput>" alt="<cfoutput>#cardGridOneItem.title#</cfoutput>" data-lazied="IMG" src="<cfoutput>#thisCardImage#</cfoutput>"></cfif></div>
 								<cfelseif not cardGridOneItem.suppressImage>
 									<div class="img-hover-zoom img-hover-brightzoom"><cfif request.galaxieCardPriority lte 3><img class="k-card-image" data-type="image" src="<cfoutput>#application.baseUrl#</cfoutput>/images/icons/noMedia.png" alt="<cfoutput>#cardGridOneItem.title#</cfoutput>"><cfelse><img class="fade lazied shown k-card-image" data-type="image" data-src="<cfoutput>#application.baseUrl#</cfoutput>/images/icons/noMedia.png" alt="<cfoutput>#cardGridOneItem.title#</cfoutput>" data-lazied="IMG" src="<cfoutput>#application.baseUrl#</cfoutput>/images/icons/noMedia.png"></cfif></div>
 								</cfif>

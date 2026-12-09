@@ -3,12 +3,14 @@
 <!--- The Notification Log (window 128, 2026-11-16, owner: useful when debugging): every notification sent in the last 90 days -
 when, to whom, what kind, the words they saw, who caused it and from which page. Read-only; the grid filters and sorts in the
 browser (ProxyController getNotificationLogForGrid, NotificationLog.cfc). Made from ./emailLog.cfm. --->
-<cfset gridName = "notificationLogGrid">
-<cfset showEditButton = false>
-<cfset showDeleteButton = false>
-<cfparam name="pageTitle" default="" type="string">
-<cfset getUrl = application.baseUrl & '/api/Settings.cfc?method=getNotificationLogForGrid&gridType=jsGrid&csrfToken=' & csrfToken>
-<cfset exportUrl = application.baseUrl & '/api/Settings.cfc?method=exportNotificationLog&csrfToken=' & csrfToken>
+<cfscript>
+	gridName = "notificationLogGrid";
+	showEditButton = false;
+	showDeleteButton = false;
+	param name="pageTitle" default="" type="string";
+	getUrl = application.baseUrl & '/api/Settings.cfc?method=getNotificationLogForGrid&gridType=jsGrid&csrfToken=' & csrfToken;
+	exportUrl = application.baseUrl & '/api/Settings.cfc?method=exportNotificationLog&csrfToken=' & csrfToken;
+</cfscript>
 </cfsilent>
 <html>
 <head><cfoutput>

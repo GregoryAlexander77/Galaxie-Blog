@@ -1,15 +1,16 @@
 	<cfsilent>
 	<!--- Set the uppy theme. --->
-	<cfif darkTheme>
-		<cfset uppyTheme = 'dark'>
-	<cfelse>
-		<cfset uppyTheme = 'light'>
-	</cfif>
-		
-	<!--- Not used yet- Get the kendo primay button color in order to reset the uppy actionBtn--upload color --->
-	<cfset primaryButtonColor = application.blog.themes.getPrimaryColorsByTheme(kendoTheme:kendoTheme,setting:'accentColor')>
-	<!--- Set the selectorId so that we know what interface this request is coming from --->
-	<cfset selectorId = "font">
+	<cfscript>
+		if (darkTheme) {
+			uppyTheme = 'dark';
+		} else {
+			uppyTheme = 'light';
+		}
+		// Not used yet- Get the kendo primay button color in order to reset the uppy actionBtn--upload color
+		primaryButtonColor = application.blog.themes.getPrimaryColorsByTheme(kendoTheme:kendoTheme,setting:'accentColor');
+		// Set the selectorId so that we know what interface this request is coming from
+		selectorId = "font";
+	</cfscript>
 	</cfsilent>
 	<!---<cfoutput>primaryButtonColor: #primaryButtonColor#</cfoutput>--->
 	<input type="hidden" name="fontIdList" id="fontIdList" value=""/>

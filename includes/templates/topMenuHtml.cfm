@@ -4,17 +4,19 @@
 	<div id="fixedNavHeader">
 		<cfsilent>
 		<!--- Get the parent categories --->
-		<cfset parentCategories = application.blog.categories.getCategories(parentCategory=1)>
-		<!--- Get the themes. This is a HQL array --->
-		<cfset themeNames = application.blog.themes.getThemeNames()>
-		<!--- Parent link logic- if the parent site is specified in the admin site, link it to the logo. Otherwise, use the blog site. --->
-		<cfif len(application.parentSiteLink)>
-			<cfset logoLink = application.parentSiteLink>
-			<cfset logoAriaLabel = application.parentSiteName>
-		<cfelse>
-			<cfset logoLink = application.blogHostUrl>
-			<cfset logoAriaLabel = application.BlogDbObj.getBlogTitle()>	
-		</cfif>
+		<cfscript>
+			parentCategories = application.blog.categories.getCategories(parentCategory=1);
+			// Get the themes. This is a HQL array
+			themeNames = application.blog.themes.getThemeNames();
+			// Parent link logic- if the parent site is specified in the admin site, link it to the logo. Otherwise, use the blog site.
+			if (len(application.parentSiteLink)) {
+				logoLink = application.parentSiteLink;
+				logoAriaLabel = application.parentSiteName;
+			} else {
+				logoLink = application.blogHostUrl;
+				logoAriaLabel = application.BlogDbObj.getBlogTitle();
+			}
+		</cfscript>
 		<!--- We are not going to cache this template. There would be no gain due to the number of conditional blocks requred.--->
 		</cfsilent>
 		
@@ -36,9 +38,9 @@
 					them the header was about 30px shorter until the logo loaded, and the menu and posts jumped down (seen on iPhones). The size
 					comes from the file's own header (PNG, GIF, JPG, WebP or SVG), read once and kept in the application scope. --->
 					<cfsilent>
-					<cfset phoneLogoAttrs = "">
-					<cfif len(trim(logoSourcePath)) and not reFindNoCase("^[a-z]+:", logoSourcePath)>
-						<cfscript>
+					<cfscript>
+						phoneLogoAttrs = "";
+						if (len(trim(logoSourcePath)) and not reFindNoCase("^[a-z]+:", logoSourcePath)) {
 							try {
 								phoneLogoFile = expandPath(logoSourcePath);
 								if (fileExists(phoneLogoFile)) {
@@ -115,8 +117,8 @@
 							} catch (any e) {
 								phoneLogoAttrs = "";
 							}
-						</cfscript>
-					</cfif>
+						}
+					</cfscript>
 					</cfsilent>
 					<cfif len(trim(logoSourcePath))><cfoutput><a href="#logoLink#" aria-label="#logoAriaLabel#"><img src="#logoSourcePath#"#phoneLogoAttrs# style="padding-left: #logoPaddingLeft#px; max-height: #logoMobileWidth#px; width: auto;" align="left" valign="center" alt="Header Logo" /></a></cfoutput></cfif>
 				</td>

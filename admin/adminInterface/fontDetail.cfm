@@ -9,31 +9,31 @@
 
 	<cfsilent>
 		<!--- Set the variable values. I want to shorten the long variable names here. --->
-		<cfset fontId = getFont[1]["FontId"]>
-		<cfset font = getFont[1]["Font"]>
-		<cfset fileName = getFont[1]["FileName"]>
-		<cfset fontWeight = getFont[1]["FontWeight"]>
-		<cfset italic = getFont[1]["Italic"]>
-		<cfset fileName = getFont[1]["FileName"]>
-		<cfset woff = getFont[1]["Woff"]>
-		<cfset woff2 = getFont[1]["Woff2"]>	
-		<cfset selfHosted = getFont[1]["SelfHosted"]>
-		<cfset fontType = getFont[1]["FontType"]>
-		<cfset webSafeFont = getFont[1]["WebSafeFont"]>
-		<cfset googleFont = getFont[1]["GoogleFont"]>
-		<cfset useFont = getFont[1]["UseFont"]>
-			
-		<cfif woff2>
-			<cfset fontFileName = application.baseUrl & "/assets/fonts/" & fileName & ".woff2">
-		<cfelseif woff>
-			<cfset fontFileName = application.baseUrl & "/assets/fonts/" & fileName & ".woff">
-		<cfelseif len(fileName)>
-			<!--- Woff2 is our standard font --->
-
-			<cfset fontFileName = application.baseUrl & "/assets/fonts/" & fileName & ".woff2">
-		<cfelse>
-			<cfset fontFileName = "">
-		</cfif>
+		<cfscript>
+			fontId = getFont[1]["FontId"];
+			font = getFont[1]["Font"];
+			fileName = getFont[1]["FileName"];
+			fontWeight = getFont[1]["FontWeight"];
+			italic = getFont[1]["Italic"];
+			fileName = getFont[1]["FileName"];
+			woff = getFont[1]["Woff"];
+			woff2 = getFont[1]["Woff2"];
+			selfHosted = getFont[1]["SelfHosted"];
+			fontType = getFont[1]["FontType"];
+			webSafeFont = getFont[1]["WebSafeFont"];
+			googleFont = getFont[1]["GoogleFont"];
+			useFont = getFont[1]["UseFont"];
+			if (woff2) {
+				fontFileName = application.baseUrl & "/assets/fonts/" & fileName & ".woff2";
+			} else if (woff) {
+				fontFileName = application.baseUrl & "/assets/fonts/" & fileName & ".woff";
+			} else if (len(fileName)) {
+				// Woff2 is our standard font
+				fontFileName = application.baseUrl & "/assets/fonts/" & fileName & ".woff2";
+			} else {
+				fontFileName = "";
+			}
+		</cfscript>
 	</cfsilent>
 	<!---<cfoutput>woff2: #woff2# fontFileName: #fontFileName#</cfoutput> --->
 
@@ -52,9 +52,11 @@
 	<table align="center" class="k-content" width="100%" cellpadding="2" cellspacing="0">
 	  <cfsilent>
 		<!---The first content class in the table should be empty. --->
-		<cfset thisContentClass = HtmlUtilsObj.getKendoClass('')>
-		<!--- Set the colspan property for borders --->
-		<cfset thisColSpan = "2">
+		<cfscript>
+			thisContentClass = HtmlUtilsObj.getKendoClass('');
+			// Set the colspan property for borders
+			thisColSpan = "2";
+		</cfscript>
 	  </cfsilent>
 	  <tr height="1px">
 		  <td align="left" valign="top" colspan="2" class="<cfoutput>#thisContentClass#</cfoutput>"></td>

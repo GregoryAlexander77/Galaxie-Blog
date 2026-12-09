@@ -1,8 +1,9 @@
 	<!--- Get the post ( getPostByPostId(postId, showPendingPosts, showRemovedPosts) ) --->
-	<cfset getPost = application.blog.posts.getPostByPostId(URL.optArgs,true,true)>
-	
-	<!--- Get a list of titles and aliases for validation purposes --->
-	<cfset postAliasList = application.blog.posts.getPostList('postAliasList')>
+	<cfscript>
+		getPost = application.blog.posts.getPostByPostId(URL.optArgs,true,true);
+		// Get a list of titles and aliases for validation purposes
+		postAliasList = application.blog.posts.getPostList('postAliasList');
+	</cfscript>
 		
 	<script>
 		
@@ -141,9 +142,11 @@
 	<table align="center" class="k-content tableBorder" width="100%" cellpadding="2" cellspacing="0" border="0">
 	  <cfsilent>
 			<!---The first content class in the table should be empty. --->
-			<cfset thisContentClass = HtmlUtilsObj.getKendoClass('')>
-			<!--- Set the colspan property for borders --->
-			<cfset thisColSpan = "2">
+			<cfscript>
+				thisContentClass = HtmlUtilsObj.getKendoClass('');
+				// Set the colspan property for borders
+				thisColSpan = "2";
+			</cfscript>
 	  </cfsilent>
 	  <tr height="1px">
 		  <td align="left" valign="top" colspan="2" class="<cfoutput>#thisContentClass#</cfoutput>"></td>

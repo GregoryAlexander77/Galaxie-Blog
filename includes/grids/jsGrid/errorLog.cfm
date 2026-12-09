@@ -1,29 +1,29 @@
 <!doctype html>
 <cfsilent>
-<cfset gridName = "errorLogGrid">
-<!--- Don't show the edit button in the grid --->
-<cfset showEditButton = false>
-<!--- Show the delete button in the grid --->
-<!--- Error Log (2026-11-20): the Delete button only shows to people the server lets delete (ReleasePost), so nobody gets a button that fails. --->
-<cfset showDeleteButton = structKeyExists(session, "capabilityList") and (listFindNoCase(session.capabilityList, "ReleasePost")) ? "true" : "false">
-<!---
-You can view this in a couple of ways. Typically, the grid displays all records, you can limit it to the ipAddressId by passing in the optional ipAddressId.
-The arguments are: createAdminInterfaceWindow(59[,ipAddressId]) (createAdminInterfaceWindow(Id, optArgs, otherArgs, otherArgs1)
---->
-<cfparam name="pageTitle" default="" type="string">
-<cfset getUrl = application.baseUrl & '/api/Visitors.cfc?method=getErrorLogForGrid&gridType=jsGrid'>
-<!--- Append the IpAddressId --->
-<cfif structKeyExists(URL, "optArgs")  and isNumeric(URL.optArgs) and URL.optArgs gt 0>
-	<cfset getUrl = getUrl & '&ipAddressId=' & URL.optArgs>
-	<cfset pageTitle = "Error Log By IP">
-</cfif>
-<!--- Finally, attach the csrfToken --->
-<cfset getUrl = getUrl & '&csrfToken=' & csrfToken>
-<!--- Export to Excel (5.0.x, 2026-10-31, owner): the same rows as the grid, as an .xlsx file (ProxyController exportErrorLog). --->
-<cfset exportUrl = application.baseUrl & '/api/Visitors.cfc?method=exportErrorLog&csrfToken=' & csrfToken>
-<cfif structKeyExists(URL, "optArgs") and isNumeric(URL.optArgs) and URL.optArgs gt 0>
-	<cfset exportUrl = exportUrl & '&ipAddressId=' & URL.optArgs>
-</cfif>
+<cfscript>
+	gridName = "errorLogGrid";
+	// Don't show the edit button in the grid
+	showEditButton = false;
+	// Show the delete button in the grid
+	// Error Log (2026-11-20): the Delete button only shows to people the server lets delete (ReleasePost), so nobody gets a button that fails.
+	showDeleteButton = structKeyExists(session, "capabilityList") and (listFindNoCase(session.capabilityList, "ReleasePost")) ? "true" : "false";
+	// You can view this in a couple of ways. Typically, the grid displays all records, you can limit it to the ipAddressId by passing in the optional ipAddressId.
+	// The arguments are: createAdminInterfaceWindow(59[,ipAddressId]) (createAdminInterfaceWindow(Id, optArgs, otherArgs, otherArgs1)
+	param name="pageTitle" default="" type="string";
+	getUrl = application.baseUrl & '/api/Visitors.cfc?method=getErrorLogForGrid&gridType=jsGrid';
+	// Append the IpAddressId
+	if (structKeyExists(URL, "optArgs")  and isNumeric(URL.optArgs) and URL.optArgs gt 0) {
+		getUrl = getUrl & '&ipAddressId=' & URL.optArgs;
+		pageTitle = "Error Log By IP";
+	}
+	// Finally, attach the csrfToken
+	getUrl = getUrl & '&csrfToken=' & csrfToken;
+	// Export to Excel (5.0.x, 2026-10-31, owner): the same rows as the grid, as an .xlsx file (ProxyController exportErrorLog).
+	exportUrl = application.baseUrl & '/api/Visitors.cfc?method=exportErrorLog&csrfToken=' & csrfToken;
+	if (structKeyExists(URL, "optArgs") and isNumeric(URL.optArgs) and URL.optArgs gt 0) {
+		exportUrl = exportUrl & '&ipAddressId=' & URL.optArgs;
+	}
+</cfscript>
 	
 
 </cfsilent>

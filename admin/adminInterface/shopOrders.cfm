@@ -1,11 +1,13 @@
 <!--- Orders (window 113, 2026-10-21): the shop's orders, newest first. Opened with createAdminInterfaceWindow(113, view), view =
 paid (the default), toShip, or all (including checkouts that were never paid). Click an order to open it (window 114). Export
 downloads the paid orders as CSV (ProxyController.cfc's exportShopOrders). A plain table, in turn k-content and k-alt rows. --->
-<cfset ordersView = listFind("paid,toShip,all", URL.optArgs) ? URL.optArgs : "paid">
-<cfset shopOrders = application.shop.getOrdersForGrid(ordersView eq "all")>
-<cfif ordersView eq "toShip">
-	<cfset shopOrders = arrayFilter(shopOrders, function (o) { return right(o.Status, 7) eq "to ship"; })>
-</cfif>
+<cfscript>
+	ordersView = listFind("paid,toShip,all", URL.optArgs) ? URL.optArgs : "paid";
+	shopOrders = application.shop.getOrdersForGrid(ordersView eq "all");
+	if (ordersView eq "toShip") {
+		shopOrders = arrayFilter(shopOrders, function (o) { return right(o.Status, 7) eq "to ship"; });
+	}
+</cfscript>
 
 <script>
 	<!--- Called by the order window after a change, so the list stays current. --->

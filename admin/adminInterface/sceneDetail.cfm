@@ -11,15 +11,17 @@ Layer builder (2026-10-19, layout B): the layered hero's layers in a list with d
 size check; on the preview, Hold the scroll, and an Exploded view in its own Kendo window (owner's request).
 Color helper (2026-10-19, option A): a Suggest button on each color field, with colors read from the section's pictures and its
 neighbours, and the browser's eyedropper where there is one. --->
-<cfset sceneId = val(URL.optArgs)>
-<!--- A new scene for a post or page just made with Create, Scene (newPost.cfm, 11-02): optArgs is "new:{postId}". The scene is named
-after it and, when first saved, shows on it. --->
-<cfset sceneForPostId = reFind("^new:[0-9]+$", URL.optArgs ?: "") ? val(listLast(URL.optArgs, ":")) : 0>
-<cfset scene = sceneId gt 0 ? application.blog.getScenes().getScene(sceneId) : {}>
-<!--- A reusable moving hero picture (11-07, owner): "newHeroPicture" makes one, "heroPicture:{templateId}" changes one. It is kept with
-the owner's own ready-made scenes (SceneTemplate, settings.movingHeroPicture) and offered in every post's Moving hero window; it opens
-in the moving-hero mode below, and Save keeps it there instead of saving a scene. --->
-<cfset scenePictureId = reFind("^heroPicture:[0-9]+$", URL.optArgs ?: "") ? val(listLast(URL.optArgs, ":")) : ((URL.optArgs ?: "") eq "newHeroPicture" ? -1 : 0)>
+<cfscript>
+	sceneId = val(URL.optArgs);
+	// A new scene for a post or page just made with Create, Scene (newPost.cfm, 11-02): optArgs is "new:{postId}". The scene is named
+	// after it and, when first saved, shows on it.
+	sceneForPostId = reFind("^new:[0-9]+$", URL.optArgs ?: "") ? val(listLast(URL.optArgs, ":")) : 0;
+	scene = sceneId gt 0 ? application.blog.getScenes().getScene(sceneId) : {};
+	// A reusable moving hero picture (11-07, owner): "newHeroPicture" makes one, "heroPicture:{templateId}" changes one. It is kept with
+	// the owner's own ready-made scenes (SceneTemplate, settings.movingHeroPicture) and offered in every post's Moving hero window; it opens
+	// in the moving-hero mode below, and Save keeps it there instead of saving a scene.
+	scenePictureId = reFind("^heroPicture:[0-9]+$", URL.optArgs ?: "") ? val(listLast(URL.optArgs, ":")) : ((URL.optArgs ?: "") eq "newHeroPicture" ? -1 : 0);
+</cfscript>
 <cfif scenePictureId gt 0>
 	<cfset scenePictureRow = application.blog.getScenes().getTemplate(scenePictureId)>
 	<cfif structIsEmpty(scenePictureRow)><p>This moving hero picture no longer exists.</p><cfexit></cfif>
@@ -27,150 +29,161 @@ in the moving-hero mode below, and Save keeps it there instead of saving a scene
 <cfelseif scenePictureId eq -1>
 	<cfset scene = { "sceneId": 0, "alias": "", "active": 1, "json": '{"name":"My moving hero","pageColour":"##1b1b1b","settings":{"type":"heroParallax","scrub":true,"movingHeroPicture":true},"sections":[{"kind":"layeredHero","heading":"Your heading here","html":"","align":"center","shadow":"soft","textMotion":"slideInStay","layers":[]}]}' }>
 </cfif>
-<cfset isNewScene = structIsEmpty(scene)>
-<cfset sceneStarters = isNewScene ? application.blog.getScenes().getStarters() : []>
-<!--- The scene as JSON text for the script: a saved scene, or a new one from the first ready-made scene (the arch when there).
-Written as it is ("</" escaped so it can't end the script tag): serializeJSON would upper-case keys on Adobe ColdFusion. --->
-<cfif isNewScene>
-	<cfset sceneJsonText = '{"name":"New scene","pageColour":"##392630","settings":{},"sections":[]}'>
-	<cfloop array="#sceneStarters#" index="thisStarter">
-		<cfif thisStarter.key eq "arch" or sceneJsonText contains '"sections":[]'><cfset sceneJsonText = thisStarter.json></cfif>
-	</cfloop>
-	<cfset starterParts = []>
-	<cfloop array="#sceneStarters#" index="thisStarter">
-		<cfset arrayAppend(starterParts, '{"key":' & serializeJSON(toString(thisStarter.key)) & ',"name":' & serializeJSON(toString(thisStarter.name)) & ',"json":' & thisStarter.json & '}')>
-	</cfloop>
-	<cfset startersJsonText = "[" & arrayToList(starterParts, ",") & "]">
-<cfelse>
-	<cfset sceneJsonText = scene.json>
-	<cfset startersJsonText = "[]">
-</cfif>
-<!--- Nothing in the data can end the script ("</") or open an HTML comment in it ("<!--"). --->
-<cfset sceneJsonText = replace(replace(sceneJsonText, "</", "<\/", "all"), "<!--", "<\!--", "all")>
-<cfset startersJsonText = replace(replace(startersJsonText, "</", "<\/", "all"), "<!--", "<\!--", "all")>
-<!--- The blog's posts and pages (owner, 10-19): for a hero button's "Goes to" list, and for picking the posts and pages that show
-this scene. Drafts are listed too (a scene can go on a post before it is released); a button can only go to a released one. --->
-<cfquery name="sceneLinkRows" datasource="#application.dsn#">
-	SELECT PostId, Title, PostAlias, DatePosted, IsPage, Released
+<cfscript>
+	isNewScene = structIsEmpty(scene);
+	sceneStarters = isNewScene ? application.blog.getScenes().getStarters() : [];
+	// The scene as JSON text for the script: a saved scene, or a new one from the first ready-made scene (the arch when there).
+	// Written as it is ("</" escaped so it can't end the script tag): serializeJSON would upper-case keys on Adobe ColdFusion.
+	if (isNewScene) {
+		sceneJsonText = '{"name":"New scene","pageColour":"##392630","settings":{},"sections":[]}';
+		for (thisStarter in sceneStarters) {
+			if (thisStarter.key eq "arch" or sceneJsonText contains '"sections":[]') {
+				sceneJsonText = thisStarter.json;
+			}
+		}
+		starterParts = [];
+		for (thisStarter in sceneStarters) {
+			arrayAppend(starterParts, '{"key":' & serializeJSON(toString(thisStarter.key)) & ',"name":' & serializeJSON(toString(thisStarter.name)) & ',"json":' & thisStarter.json & '}');
+		}
+		startersJsonText = "[" & arrayToList(starterParts, ",") & "]";
+	} else {
+		sceneJsonText = scene.json;
+		startersJsonText = "[]";
+	}
+	// Nothing in the data can end the script ("</") or open an HTML comment in it ("<!--").
+	sceneJsonText = replace(replace(sceneJsonText, "</", "<\/", "all"), "<!--", "<\!--", "all");
+	startersJsonText = replace(replace(startersJsonText, "</", "<\/", "all"), "<!--", "<\!--", "all");
+	// The blog's posts and pages (owner, 10-19): for a hero button's "Goes to" list, and for picking the posts and pages that show
+	// this scene. Drafts are listed too (a scene can go on a post before it is released); a button can only go to a released one.
+	sceneLinkRows = queryExecute("SELECT PostId, Title, PostAlias, DatePosted, IsPage, Released
 	FROM Post
-	WHERE BlogRef = <cfqueryparam value="#application.BlogDbObj.getBlogId()#" cfsqltype="cf_sql_integer">
-	AND (Remove IS NULL OR Remove = <cfqueryparam value="0" cfsqltype="cf_sql_bit">)
+	WHERE BlogRef = :getBlogId
+	AND (Remove IS NULL OR Remove = :p)
 	AND Title IS NOT NULL AND DatePosted IS NOT NULL
-	ORDER BY Title
-</cfquery>
-<cfset sceneLinkParts = []>
-<cfloop query="sceneLinkRows">
-	<cfset thisLinkUrl = application.blog.makeLink(postId = sceneLinkRows.PostId, isPage = sceneLinkRows.IsPage eq 1, postAlias = sceneLinkRows.PostAlias, datePosted = sceneLinkRows.DatePosted)>
-	<cfif application.serverRewriteRuleInPlace><cfset thisLinkUrl = replaceNoCase(thisLinkUrl, "/index.cfm", "")></cfif>
-	<cfset arrayAppend(sceneLinkParts, '{"id":' & sceneLinkRows.PostId & ',"title":' & serializeJSON(toString(sceneLinkRows.Title)) & ',"page":' & (sceneLinkRows.IsPage eq 1 ? 'true' : 'false')
-		& ',"released":' & (sceneLinkRows.Released eq 1 ? 'true' : 'false') & ',"url":' & serializeJSON(toString(thisLinkUrl)) & '}')>
-</cfloop>
-<!--- The ready-made forms (owner, 10-20): picking one makes this scene its own copy (WebForms.cfc useReadyMade). --->
-<cfset sceneReadyParts = []>
-<cfif structKeyExists(application, "webForms")>
-	<cftry>
-		<cfloop array="#application.webForms.getReadyMadeChoices()#" index="thisReady">
-			<cfset arrayAppend(sceneReadyParts, '{"key":' & serializeJSON(toString(thisReady.key)) & ',"name":' & serializeJSON(toString(thisReady.name)) & '}')>
-		</cfloop>
-		<cfcatch type="any"></cfcatch>
-	</cftry>
-</cfif>
-<!--- The blog's maps (owner, 10-20), for a Map section: made in a post's editor (Insert > Map), shown here by title or place. --->
-<cfset sceneMapParts = []>
-<cftry>
-	<cfquery name="sceneMapRows" datasource="#application.dsn#">
-		SELECT m.MapId, m.MapTitle, m.MapName, m.Location, m.HasMapRoutes, p.Title AS PostTitle
+	ORDER BY Title", {
+		getBlogId = { value = application.BlogDbObj.getBlogId(), cfsqltype = "cf_sql_integer" },
+		p = { value = "0", cfsqltype = "cf_sql_bit" }
+	}, { datasource = application.dsn });
+	sceneLinkParts = [];
+	cfloop(query="sceneLinkRows") {
+		thisLinkUrl = application.blog.makeLink(postId = sceneLinkRows.PostId, isPage = sceneLinkRows.IsPage eq 1, postAlias = sceneLinkRows.PostAlias, datePosted = sceneLinkRows.DatePosted);
+		if (application.serverRewriteRuleInPlace) {
+			thisLinkUrl = replaceNoCase(thisLinkUrl, "/index.cfm", "");
+		}
+		arrayAppend(sceneLinkParts, '{"id":' & sceneLinkRows.PostId & ',"title":' & serializeJSON(toString(sceneLinkRows.Title)) & ',"page":' & (sceneLinkRows.IsPage eq 1 ? 'true' : 'false')
+		& ',"released":' & (sceneLinkRows.Released eq 1 ? 'true' : 'false') & ',"url":' & serializeJSON(toString(thisLinkUrl)) & '}');
+	}
+	// The ready-made forms (owner, 10-20): picking one makes this scene its own copy (WebForms.cfc useReadyMade).
+	sceneReadyParts = [];
+	if (structKeyExists(application, "webForms")) {
+		try {
+			for (thisReady in application.webForms.getReadyMadeChoices()) {
+				arrayAppend(sceneReadyParts, '{"key":' & serializeJSON(toString(thisReady.key)) & ',"name":' & serializeJSON(toString(thisReady.name)) & '}');
+			}
+		} catch (any cfcatch) {
+		}
+	}
+	// The blog's maps (owner, 10-20), for a Map section: made in a post's editor (Insert > Map), shown here by title or place.
+	sceneMapParts = [];
+	try {
+		sceneMapRows = queryExecute("SELECT m.MapId, m.MapTitle, m.MapName, m.Location, m.HasMapRoutes, p.Title AS PostTitle
 		FROM Map m LEFT JOIN Post p ON p.PostId = m.PostRef
-		ORDER BY m.MapId DESC
-	</cfquery>
-	<cfloop query="sceneMapRows">
-		<cfset thisMapName = len(trim(sceneMapRows.MapTitle)) ? sceneMapRows.MapTitle : (len(trim(sceneMapRows.Location)) ? sceneMapRows.Location : (len(trim(sceneMapRows.MapName)) ? sceneMapRows.MapName : "Map " & sceneMapRows.MapId))>
-		<cfif len(trim(sceneMapRows.PostTitle))><cfset thisMapName = thisMapName & " (in " & sceneMapRows.PostTitle & ")"></cfif>
-		<cfset arrayAppend(sceneMapParts, '{"id":' & sceneMapRows.MapId & ',"title":' & serializeJSON(toString(left(thisMapName, 150))) & ',"routes":' & (sceneMapRows.HasMapRoutes eq 1 ? 'true' : 'false') & '}')>
-	</cfloop>
-	<cfcatch type="any"></cfcatch>
-</cftry>
-<!--- The blog's forms (owner, 10-19), for a Form section. --->
-<!--- The shop's products (2026-10-21), for a Product section: { alias, name, price }. --->
-<cfset sceneProductParts = []>
-<cfif structKeyExists(application, "shop")>
-	<cftry>
-		<cfloop array="#application.shop.listProducts(activeOnly = true)#" index="thisSceneProduct">
-			<cfset arrayAppend(sceneProductParts, '{"alias":' & serializeJSON(toString(thisSceneProduct.alias)) & ',"name":' & serializeJSON(toString(thisSceneProduct.name)) & ',"price":' & serializeJSON(toString(thisSceneProduct.priceText)) & '}')>
-		</cfloop>
-		<cfcatch type="any"></cfcatch>
-	</cftry>
-</cfif>
-<!--- Every theme's Header and Body fonts (2026-10-21, owner), for "Fonts from" in Scene settings and the preview. --->
-<cfset sceneThemeFonts = []>
-<cfset sceneThemeFontFaces = "">
-<cftry>
-	<cfset sceneThemeFonts = application.blog.getScenes().getThemeFonts()>
-	<cfset sceneThemeFontFaces = application.blog.getThemeEditor().getThemeCards(false).fontFaces>
-	<cfcatch type="any"></cfcatch>
-</cftry>
-<cfset sceneFormParts = []>
-<cfif structKeyExists(application, "webForms")>
-	<cftry>
-		<cfloop array="#application.webForms.getForms()#" index="thisSceneForm">
-			<cfset arrayAppend(sceneFormParts, '{"id":' & val(thisSceneForm.webFormId) & ',"alias":' & serializeJSON(toString(thisSceneForm.alias)) & ',"title":' & serializeJSON(toString(thisSceneForm.title)) & ',"active":' & (thisSceneForm.active ? 'true' : 'false') & '}')>
-		</cfloop>
-		<cfcatch type="any"></cfcatch>
-	</cftry>
-</cfif>
-<cfset sceneShownOn = isNewScene ? [] : application.blog.getScenes().getPostIdsUsing(scene.alias)>
-<!--- The post or page from Create, Scene: { id, title, page, url }, or null. Read on its own, as it may not be in the list above yet. --->
-<cfset sceneForPostJson = "null">
-<cfif isNewScene and sceneForPostId gt 0>
-	<cfquery name="sceneForPostRow" datasource="#application.dsn#">
-		SELECT PostId, Title, PostAlias, DatePosted, IsPage
+		ORDER BY m.MapId DESC", {}, { datasource = application.dsn });
+		cfloop(query="sceneMapRows") {
+			thisMapName = len(trim(sceneMapRows.MapTitle)) ? sceneMapRows.MapTitle : (len(trim(sceneMapRows.Location)) ? sceneMapRows.Location : (len(trim(sceneMapRows.MapName)) ? sceneMapRows.MapName : "Map " & sceneMapRows.MapId));
+			if (len(trim(sceneMapRows.PostTitle))) {
+				thisMapName = thisMapName & " (in " & sceneMapRows.PostTitle & ")";
+			}
+			arrayAppend(sceneMapParts, '{"id":' & sceneMapRows.MapId & ',"title":' & serializeJSON(toString(left(thisMapName, 150))) & ',"routes":' & (sceneMapRows.HasMapRoutes eq 1 ? 'true' : 'false') & '}');
+		}
+	} catch (any cfcatch) {
+	}
+	// The blog's forms (owner, 10-19), for a Form section.
+	// The shop's products (2026-10-21), for a Product section: { alias, name, price }.
+	sceneProductParts = [];
+	if (structKeyExists(application, "shop")) {
+		try {
+			for (thisSceneProduct in application.shop.listProducts(activeOnly = true)) {
+				arrayAppend(sceneProductParts, '{"alias":' & serializeJSON(toString(thisSceneProduct.alias)) & ',"name":' & serializeJSON(toString(thisSceneProduct.name)) & ',"price":' & serializeJSON(toString(thisSceneProduct.priceText)) & '}');
+			}
+		} catch (any cfcatch) {
+		}
+	}
+	// Every theme's Header and Body fonts (2026-10-21, owner), for "Fonts from" in Scene settings and the preview.
+	sceneThemeFonts = [];
+	sceneThemeFontFaces = "";
+	try {
+		sceneThemeFonts = application.blog.getScenes().getThemeFonts();
+		sceneThemeFontFaces = application.blog.getThemeEditor().getThemeCards(false).fontFaces;
+	} catch (any cfcatch) {
+	}
+	sceneFormParts = [];
+	if (structKeyExists(application, "webForms")) {
+		try {
+			for (thisSceneForm in application.webForms.getForms()) {
+				arrayAppend(sceneFormParts, '{"id":' & val(thisSceneForm.webFormId) & ',"alias":' & serializeJSON(toString(thisSceneForm.alias)) & ',"title":' & serializeJSON(toString(thisSceneForm.title)) & ',"active":' & (thisSceneForm.active ? 'true' : 'false') & '}');
+			}
+		} catch (any cfcatch) {
+		}
+	}
+	sceneShownOn = isNewScene ? [] : application.blog.getScenes().getPostIdsUsing(scene.alias);
+	// The post or page from Create, Scene: { id, title, page, url }, or null. Read on its own, as it may not be in the list above yet.
+	sceneForPostJson = "null";
+	if (isNewScene and sceneForPostId gt 0) {
+		sceneForPostRow = queryExecute("SELECT PostId, Title, PostAlias, DatePosted, IsPage
 		FROM Post
-		WHERE PostId = <cfqueryparam value="#sceneForPostId#" cfsqltype="cf_sql_integer">
-		AND BlogRef = <cfqueryparam value="#application.BlogDbObj.getBlogId()#" cfsqltype="cf_sql_integer">
-	</cfquery>
-	<cfif sceneForPostRow.recordCount>
-		<cfset thisLinkUrl = application.blog.makeLink(postId = sceneForPostRow.PostId, isPage = sceneForPostRow.IsPage eq 1, postAlias = sceneForPostRow.PostAlias, datePosted = sceneForPostRow.DatePosted)>
-		<cfif application.serverRewriteRuleInPlace><cfset thisLinkUrl = replaceNoCase(thisLinkUrl, "/index.cfm", "")></cfif>
-		<cfset sceneForPostJson = replace(replace('{"id":' & sceneForPostRow.PostId & ',"title":' & serializeJSON(toString(sceneForPostRow.Title ?: "")) & ',"page":' & (sceneForPostRow.IsPage eq 1 ? 'true' : 'false')
-			& ',"released":false,"url":' & serializeJSON(toString(thisLinkUrl)) & '}', "</", "<\/", "all"), "<!--", "<\!--", "all")>
-	</cfif>
-</cfif>
-<cfset sceneLinksJsonText = replace(replace("[" & arrayToList(sceneLinkParts, ",") & "]", "</", "<\/", "all"), "<!--", "<\!--", "all")>
-<!--- The blog's fonts, for the heading and text font dropdowns. Each self-hosted font is declared below under its own name, so the
-dropdown shows it in its own face, the way the public pages name it (includes/templates/font.cfm). --->
-<cfset sceneFonts = []>
-<cfset sceneFontFaceCss = "">
-<cfset sceneFontExt = application.serverSupportsWoff2 ? "woff2" : "woff">
-<!--- getFont's rows are case-sensitive maps on Adobe ColdFusion (HQL "new Map"), so the keys are written exactly. --->
-<cfloop array="#application.blog.themes.getFont()#" index="thisFont">
-	<cfset thisFileName = thisFont["FileName"] ?: "">
-	<cfset thisWebSafe = isBoolean(thisFont["WebSafeFont"] ?: "") and thisFont["WebSafeFont"]>
-	<cfset arrayAppend(sceneFonts, { "id": thisFont["FontId"], "name": thisFont["Font"], "fileName": thisFileName, "webSafe": thisWebSafe, "type": thisFont["FontType"] ?: "" })>
-	<cfif not thisWebSafe and len(thisFileName)>
-		<cfset sceneFontFaceCss = sceneFontFaceCss & '@font-face{font-family:"' & replace(thisFont["Font"], '"', '', 'all') & '";src:url(' & application.baseUrl & '/assets/fonts/' & thisFileName & '.' & sceneFontExt & ') format("' & sceneFontExt & '");font-display:swap;}'>
-	</cfif>
-</cfloop>
-<cfset sceneFontsJson = replace(serializeJSON(sceneFonts), "</", "<\/", "all")>
-<!--- The drawn scenes that also come in a soft color style (images/scenes/{name}-soft/), for the Flat / Soft switch. --->
-<cfdirectory action="list" directory="#expandPath(application.baseUrl & '/images/scenes/')#" type="dir" name="sceneArtFolders">
-<cfset sceneSoftSets = []>
-<cfloop query="sceneArtFolders">
-	<cfif reFindNoCase("^[a-z0-9]+-soft$", sceneArtFolders.name)><cfset arrayAppend(sceneSoftSets, lCase(listFirst(sceneArtFolders.name, "-")))></cfif>
-</cfloop>
-<!--- Plugin effects (2026-10-19) are offered only when their plugin can be loaded: from cdnjs, or from this server when the owner
-chose "this server only" (Scenes window settings). --->
-<cfset sceneSplitText = application.blog.getScenes().getSetting("librarySource", "cdn") neq "local" or arrayFind(application.blog.getScenes().getLocalLibraryFiles(), "SplitText.min.js")>
-
-<!--- The rich text editor for a section's text: the blog's shared TinyMCE setup, without the menu bar (tinyMce.cfm, case sceneTextEditor). --->
-<cfset selectorId = "sceneTextEditor">
-<cfset editorHeight = "240">
-<cfset imageHandlerUrl = application.baseUrl & "/api/Posts.cfc?method=uploadSceneImage&csrfToken=" & csrfToken>
-<cfset contentVar = "">
-<cfset imageMediaIdField = "mediaId">
-<cfset imageClass = "entryImage">
-<cfset toolbarString = "undo redo | bold italic underline | forecolor | link | bullist numlist | alignleft aligncenter alignright | removeformat">
-<cfset includeMaps = false>
-<cfset includeCommonCss = false>
+		WHERE PostId = :sceneForPostId
+		AND BlogRef = :getBlogId", {
+			sceneForPostId = { value = sceneForPostId, cfsqltype = "cf_sql_integer" },
+			getBlogId = { value = application.BlogDbObj.getBlogId(), cfsqltype = "cf_sql_integer" }
+		}, { datasource = application.dsn });
+		if (sceneForPostRow.recordCount) {
+			thisLinkUrl = application.blog.makeLink(postId = sceneForPostRow.PostId, isPage = sceneForPostRow.IsPage eq 1, postAlias = sceneForPostRow.PostAlias, datePosted = sceneForPostRow.DatePosted);
+			if (application.serverRewriteRuleInPlace) {
+				thisLinkUrl = replaceNoCase(thisLinkUrl, "/index.cfm", "");
+			}
+			sceneForPostJson = replace(replace('{"id":' & sceneForPostRow.PostId & ',"title":' & serializeJSON(toString(sceneForPostRow.Title ?: "")) & ',"page":' & (sceneForPostRow.IsPage eq 1 ? 'true' : 'false')
+			& ',"released":false,"url":' & serializeJSON(toString(thisLinkUrl)) & '}', "</", "<\/", "all"), "<!--", "<\!--", "all");
+		}
+	}
+	sceneLinksJsonText = replace(replace("[" & arrayToList(sceneLinkParts, ",") & "]", "</", "<\/", "all"), "<!--", "<\!--", "all");
+	// The blog's fonts, for the heading and text font dropdowns. Each self-hosted font is declared below under its own name, so the
+	// dropdown shows it in its own face, the way the public pages name it (includes/templates/font.cfm).
+	sceneFonts = [];
+	sceneFontFaceCss = "";
+	sceneFontExt = application.serverSupportsWoff2 ? "woff2" : "woff";
+	// getFont's rows are case-sensitive maps on Adobe ColdFusion (HQL "new Map"), so the keys are written exactly.
+	for (thisFont in application.blog.themes.getFont()) {
+		thisFileName = thisFont["FileName"] ?: "";
+		thisWebSafe = isBoolean(thisFont["WebSafeFont"] ?: "") and thisFont["WebSafeFont"];
+		arrayAppend(sceneFonts, { "id": thisFont["FontId"], "name": thisFont["Font"], "fileName": thisFileName, "webSafe": thisWebSafe, "type": thisFont["FontType"] ?: "" });
+		if (not thisWebSafe and len(thisFileName)) {
+			sceneFontFaceCss = sceneFontFaceCss & '@font-face{font-family:"' & replace(thisFont["Font"], '"', '', 'all') & '";src:url(' & application.baseUrl & '/assets/fonts/' & thisFileName & '.' & sceneFontExt & ') format("' & sceneFontExt & '");font-display:swap;}';
+		}
+	}
+	sceneFontsJson = replace(serializeJSON(sceneFonts), "</", "<\/", "all");
+	// The drawn scenes that also come in a soft color style (images/scenes/{name}-soft/), for the Flat / Soft switch.
+	cfdirectory(action="list", directory=expandPath(application.baseUrl & '/images/scenes/'), type="dir", name="sceneArtFolders");
+	sceneSoftSets = [];
+	cfloop(query="sceneArtFolders") {
+		if (reFindNoCase("^[a-z0-9]+-soft$", sceneArtFolders.name)) {
+			arrayAppend(sceneSoftSets, lCase(listFirst(sceneArtFolders.name, "-")));
+		}
+	}
+	// Plugin effects (2026-10-19) are offered only when their plugin can be loaded: from cdnjs, or from this server when the owner
+	// chose "this server only" (Scenes window settings).
+	sceneSplitText = application.blog.getScenes().getSetting("librarySource", "cdn") neq "local" or arrayFind(application.blog.getScenes().getLocalLibraryFiles(), "SplitText.min.js");
+	// The rich text editor for a section's text: the blog's shared TinyMCE setup, without the menu bar (tinyMce.cfm, case sceneTextEditor).
+	selectorId = "sceneTextEditor";
+	editorHeight = "240";
+	imageHandlerUrl = application.baseUrl & "/api/Posts.cfc?method=uploadSceneImage&csrfToken=" & csrfToken;
+	contentVar = "";
+	imageMediaIdField = "mediaId";
+	imageClass = "entryImage";
+	toolbarString = "undo redo | bold italic underline | forecolor | link | bullist numlist | alignleft aligncenter alignright | removeformat";
+	includeMaps = false;
+	includeCommonCss = false;
+</cfscript>
 <cfinclude template="#application.baseUrl#/includes/templates/js/tinyMce.cfm">
 <!--- The scene cards (thumbnails drawn from a scene), shared with the post's Scene window (108). --->
 <cfinclude template="sceneCards.cfm">
@@ -278,20 +291,23 @@ chose "this server only" (Scenes window settings). --->
 </style>
 <style><cfoutput>#sceneFontFaceCss#</cfoutput></style>
 
-<cfset blockClass = HtmlUtilsObj.getKendoClass('')>
-<cfset altClass = HtmlUtilsObj.getKendoClass(blockClass)>
-<!--- Moving-hero mode (11-07, owner: "an advanced moving hero editor ... to change the fine details"): a post's moving hero (alias
-post-hero-{postId}) opens here with only what a moving hero has - its one section and the scene settings that change it. Nothing that
-belongs to scrolling scenes (more sections, showing it on another post, saving it as ready-made, its internal name). --->
-<cfset sceneHeroPostId = (not isNewScene and reFindNoCase("^post-hero-[0-9]+$", scene.alias ?: "")) ? val(listLast(scene.alias, "-")) : 0>
-<cfset sceneHeroPostTitle = "">
-<cfif sceneHeroPostId gt 0>
-	<cfquery name="sceneHeroPostRow" datasource="#application.dsn#">
-		SELECT Title FROM Post WHERE PostId = <cfqueryparam value="#sceneHeroPostId#" cfsqltype="cf_sql_integer">
-		AND BlogRef = <cfqueryparam value="#application.BlogDbObj.getBlogId()#" cfsqltype="cf_sql_integer">
-	</cfquery>
-	<cfset sceneHeroPostTitle = sceneHeroPostRow.recordCount ? sceneHeroPostRow.Title : "a post that was deleted">
-</cfif>
+<cfscript>
+	blockClass = HtmlUtilsObj.getKendoClass('');
+	altClass = HtmlUtilsObj.getKendoClass(blockClass);
+	// Moving-hero mode (11-07, owner: "an advanced moving hero editor ... to change the fine details"): a post's moving hero (alias
+	// post-hero-{postId}) opens here with only what a moving hero has - its one section and the scene settings that change it. Nothing that
+	// belongs to scrolling scenes (more sections, showing it on another post, saving it as ready-made, its internal name).
+	sceneHeroPostId = (not isNewScene and reFindNoCase("^post-hero-[0-9]+$", scene.alias ?: "")) ? val(listLast(scene.alias, "-")) : 0;
+	sceneHeroPostTitle = "";
+	if (sceneHeroPostId gt 0) {
+		sceneHeroPostRow = queryExecute("SELECT Title FROM Post WHERE PostId = :sceneHeroPostId
+		AND BlogRef = :getBlogId", {
+			sceneHeroPostId = { value = sceneHeroPostId, cfsqltype = "cf_sql_integer" },
+			getBlogId = { value = application.BlogDbObj.getBlogId(), cfsqltype = "cf_sql_integer" }
+		}, { datasource = application.dsn });
+		sceneHeroPostTitle = sceneHeroPostRow.recordCount ? sceneHeroPostRow.Title : "a post that was deleted";
+	}
+</cfscript>
 <cfoutput>
 <cfif sceneHeroPostId gt 0 or scenePictureId neq 0>
 <style>
@@ -367,7 +383,12 @@ belongs to scrolling scenes (more sections, showing it on another post, saving i
 				<div class="k-form-hint">It goes after the selected section.</div>
 			</div>
 			<!--- Notes on this scene (2026-10-22), at the bottom of the left column; a new scene gets its box when first saved. --->
-			<cfset notesKind = "scene"><cfset notesItemId = isNewScene ? 0 : scene.sceneId><cfset notesLayout = "div"><cfset notesDomId = "sceneNotes"><cfinclude template="adminNotes.cfm">
+			<cfscript>
+				notesKind = "scene";
+				notesItemId = isNewScene ? 0 : scene.sceneId;
+				notesLayout = "div";
+				notesDomId = "sceneNotes";
+			</cfscript><cfinclude template="adminNotes.cfm">
 		</div>
 		<div id="sceneEditorSettings" class="#blockClass#">
 			<div id="sceneSettingsTop"></div>

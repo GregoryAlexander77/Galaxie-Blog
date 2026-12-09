@@ -6,9 +6,11 @@
 	getFieldCI/isTruthy helpers used by the jsGrid version, since the same Adobe-vs-Lucee struct-key
 	casing difference (serializeJSON() uppercases keys on Adobe CF, Lucee preserves the HQL alias
 	casing) applies to Kendo template field access as well. --->
-<cfset gridName = "bannedUsersGrid">
-<cfparam name="pageTitle" default="Banned Users" type="string">
-<cfset getUrl = application.baseUrl & '/api/Visitors.cfc?method=getBannedUsersForGrid&gridType=kendo&csrfToken=' & csrfToken>
+<cfscript>
+	gridName = "bannedUsersGrid";
+	param name="pageTitle" default="Banned Users" type="string";
+	getUrl = application.baseUrl & '/api/Visitors.cfc?method=getBannedUsersForGrid&gridType=kendo&csrfToken=' & csrfToken;
+</cfscript>
 </cfsilent>
 <html>
 <head><cfoutput>

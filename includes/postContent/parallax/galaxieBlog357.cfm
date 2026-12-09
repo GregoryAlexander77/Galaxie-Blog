@@ -1,121 +1,108 @@
-<cfset scriptTypeString = "deferjs"><!---deferjs text/javascript--->
-<cfset parallaxName = "galaxie357">
-<cfset webpImageSupported = true>
-	
-<!--- Notes: this template can be reused. However, we need to keep track if the template was loaded prior to the current scene in order not to duplicate the logic. We will be setting a gsapTemplateLoaded var which will be set to true at the end of the page. --->
-<cfparam name="gsapTemplateLoaded" type="boolean" default="false">
-
-<!--- Do webp? --->
-<cfif webpImageSupported>
-	<cfset imageExtension = ".webp">
-<cfelse>
-	<cfset imageExtension = ".jpg">
-</cfif>
-<!--- We are using smaller image sizes for mobile. --->
-<cfif session.isMobile>
-	<cfset imageWidth = "640">
-<cfelse>
-	<cfset imageWidth = "980">
-</cfif>
-	
-<cfset h2FontSize = "1.8em">
-<cfset h3FontSize = "1.4em">
-<cfset paragraphFontSize = "1.2em">
-	
-<!--- Set the text and parallax images --->	
-<cfset cb01Header = "Galaxie Blog 3.57 Released...">
-<cfset cb01Text1 = "Galaxie Blog 3.57 has many new features...">
-<cfset cb01Text2 = "And works with CF2023, the latest version of ColdFusion...">
-	
-<cfset cb02Header = "Galaxie Blog is fast....">
-<cfset cb02Text1 = "Galaxie Blog consistently averages 94% in Google lighthouse scores.">
-<cfset cb02Text2 = "For comparison, the industry average performance score of the top ecommerce sites is is around 60%.">
-	
-<cfset slide02Header = "Visually Appealing With Rich Media...">
-<cfset slide02Text1 = "In addition to being fast, Galaxie Blog is visually appealing and supports a variety of rich media.">
-<cfset slide02Text2 = "You can also add Bing static maps and map routes, hardware-accelerated carousels, image galleries, videos from various sources.">
-	
-<cfset cb03Header = "User-Friendly Drag and Drop Editors...">
-<cfset cb03Text1 = "These editors allow you to craft the perfect post and use drag-and-drop interfaces to add various types of rich media.">
-<cfset cb03Text2 = "The editors can upload files, images, videos, carousels, galleries, embed Bing Maps to a post and more.">
-	
-<cfset slide03Header = "Attractive Design...">
-<cfset slide03Text1 = "Posts are laid out in an attractive card layout.">
-<cfset slide03Text2 = "The most popular posts are available at the top of the page as a scrolling widget, and you can filter the posts by category.">
-	
-<cfset cb04Header = "Stunning Mobile Interface...">
-<cfset cb04Text1 = "Galaxie Blog is a responsive website offering nearly identical functionality for desktop and mobile devices.">
-<cfset cb04Text2 = "Much emphasis has been placed on perfecting the mobile experience so you can manage the blog and create stunning posts with a tablet or a phone.">
-	
-<cfset slide04Header = "Galaxie Blog is Eminently Themeable...">
-<cfset slide04Text1 = "It has nearly 40 pre-built themes; you can edit or develop a new theme within minutes.">
-<cfset slide04Text2 = "">
-	
-<cfset cb05Header = "Supports all Modern Databases...">
-<cfset cb05Text1 = "Galaxie Blog uses Hibernate ORM underneath the hood and can support all modern databases!">
-<cfset cb05Text2 = "">
-	
-<cfset slide05Header = "Perfect Google Lighthouse SEO Scores...">
-<cfset slide05Text1 = "There is no reason to buy costly third-party plugins to promote your blog; Galaxie Blog has a perfect SEO score.">
-<cfset slide05Text2 = "Galaxie Blog is also integrated with Google Analytics to analyze traffic and trends.">
-	
-<cfset cb06Header = "Free and Open Source...">
-<cfset cb06Text1 = "Galaxie Blog includes everything needed to create a beautiful blog.">
-<cfset cb06Text2 = "Unlike other blogging platforms, there is no additional upcharge for additional functionality that should have been initially built in.">
-	
-<cfset slide06Header = "Future of Galaxie Blog...">
-<cfset slide06Text1 = "In the next version, Galaxie Blog will be a complete CMS system.">
-<cfset slide06Text2 = "And Lucee support is coming soon.">
-	
-<!--- Content block gradients. --->
-<cfset contentBlock1Gradient = "sunset-delicate-arch"><!---blueGradient--->
-<cfset contentBlock2Gradient = "sunset-delicate-arch-base">
-<cfset contentBlock3Gradient = "burntOrangeGradient">
-<cfset contentBlock4Gradient = "sunset-delicate-arch-base">
-<cfset contentBlock5Gradient = "burntOrangeGradient">
-<cfset contentBlock6Gradient = "sunset-delicate-arch-base">
-	
-<!--- Parallax images --->
-<cfset parallaxImage1 = "/images/parallax/blog/arch/1.png">
-<cfset parallaxImage2 = "/images/parallax/blog/arch/2.png">
-<cfset parallaxImage3 = "/images/parallax/blog/arch/3.png">
-<cfset parallaxImage4 = "/images/parallax/blog/arch/4.png">
-<cfset parallaxImage5 = "/images/parallax/blog/arch/5.png">
-<cfset parallaxImage6 = "/images/parallax/blog/arch/6.png">
-<!--- Set the parallax divider at the end of the scene. This is the color immediately underneath the parallax scene and should match the last image of the parallax scene and the top of the contentBlock2Gradient. --->
-<cfset parallaxDividerColor = "853800">
-	
-<!--- Background images --->
-<cfset slide02BgImage = "/blog/includes/postContent/parallax/images/canyonLands">
-<cfif session.isMobile>
-	<cfset slide02BgImage = slide02BgImage & "Small" & imageExtension>
-<cfelse>
-	<cfset slide02BgImage = slide02BgImage & "Large" & imageExtension>
-</cfif> 
-<cfset slide03BgImage = "/blog/includes/postContent/parallax/images/subway">
-<cfif session.isMobile>
-	<cfset slide03BgImage = slide03BgImage & "Small" & imageExtension>
-<cfelse>
-	<cfset slide03BgImage = slide03BgImage & "Large" & imageExtension>
-</cfif> 
-<cfset slide04BgImage = "/blog/includes/postContent/parallax/images/archangelFalls">
-<cfif session.isMobile>
-	<cfset slide04BgImage = slide04BgImage & "Small" & imageExtension>
-<cfelse>
-	<cfset slide04BgImage = slide04BgImage & "Large" & imageExtension>
-</cfif> 
-<cfset slide05BgImage = "/blog/includes/postContent/parallax/images/horseShoeBend">
-<cfif session.isMobile>
-	<cfset slide05BgImage = slide05BgImage & "Small" & imageExtension>
-<cfelse>
-	<cfset slide05BgImage = slide05BgImage & "Large" & imageExtension>
-</cfif> 
-<cfset slide06BgImage = "/blog/includes/postContent/parallax/images/monumentValley">
-<cfif session.isMobile>
-	<cfset slide06BgImage = slide06BgImage & "Small" & imageExtension>
-<cfelse>
-	<cfset slide06BgImage = slide06BgImage & "Large" & imageExtension>
-</cfif> 
+<cfscript>
+	scriptTypeString = "deferjs";
+	// deferjs text/javascript
+	parallaxName = "galaxie357";
+	webpImageSupported = true;
+	// Notes: this template can be reused. However, we need to keep track if the template was loaded prior to the current scene in order not to duplicate the logic. We will be setting a gsapTemplateLoaded var which will be set to true at the end of the page.
+	param name="gsapTemplateLoaded" type="boolean" default="false";
+	// Do webp?
+	if (webpImageSupported) {
+		imageExtension = ".webp";
+	} else {
+		imageExtension = ".jpg";
+	}
+	// We are using smaller image sizes for mobile.
+	if (session.isMobile) {
+		imageWidth = "640";
+	} else {
+		imageWidth = "980";
+	}
+	h2FontSize = "1.8em";
+	h3FontSize = "1.4em";
+	paragraphFontSize = "1.2em";
+	// Set the text and parallax images
+	cb01Header = "Galaxie Blog 3.57 Released...";
+	cb01Text1 = "Galaxie Blog 3.57 has many new features...";
+	cb01Text2 = "And works with CF2023, the latest version of ColdFusion...";
+	cb02Header = "Galaxie Blog is fast....";
+	cb02Text1 = "Galaxie Blog consistently averages 94% in Google lighthouse scores.";
+	cb02Text2 = "For comparison, the industry average performance score of the top ecommerce sites is is around 60%.";
+	slide02Header = "Visually Appealing With Rich Media...";
+	slide02Text1 = "In addition to being fast, Galaxie Blog is visually appealing and supports a variety of rich media.";
+	slide02Text2 = "You can also add Bing static maps and map routes, hardware-accelerated carousels, image galleries, videos from various sources.";
+	cb03Header = "User-Friendly Drag and Drop Editors...";
+	cb03Text1 = "These editors allow you to craft the perfect post and use drag-and-drop interfaces to add various types of rich media.";
+	cb03Text2 = "The editors can upload files, images, videos, carousels, galleries, embed Bing Maps to a post and more.";
+	slide03Header = "Attractive Design...";
+	slide03Text1 = "Posts are laid out in an attractive card layout.";
+	slide03Text2 = "The most popular posts are available at the top of the page as a scrolling widget, and you can filter the posts by category.";
+	cb04Header = "Stunning Mobile Interface...";
+	cb04Text1 = "Galaxie Blog is a responsive website offering nearly identical functionality for desktop and mobile devices.";
+	cb04Text2 = "Much emphasis has been placed on perfecting the mobile experience so you can manage the blog and create stunning posts with a tablet or a phone.";
+	slide04Header = "Galaxie Blog is Eminently Themeable...";
+	slide04Text1 = "It has nearly 40 pre-built themes; you can edit or develop a new theme within minutes.";
+	slide04Text2 = "";
+	cb05Header = "Supports all Modern Databases...";
+	cb05Text1 = "Galaxie Blog uses Hibernate ORM underneath the hood and can support all modern databases!";
+	cb05Text2 = "";
+	slide05Header = "Perfect Google Lighthouse SEO Scores...";
+	slide05Text1 = "There is no reason to buy costly third-party plugins to promote your blog; Galaxie Blog has a perfect SEO score.";
+	slide05Text2 = "Galaxie Blog is also integrated with Google Analytics to analyze traffic and trends.";
+	cb06Header = "Free and Open Source...";
+	cb06Text1 = "Galaxie Blog includes everything needed to create a beautiful blog.";
+	cb06Text2 = "Unlike other blogging platforms, there is no additional upcharge for additional functionality that should have been initially built in.";
+	slide06Header = "Future of Galaxie Blog...";
+	slide06Text1 = "In the next version, Galaxie Blog will be a complete CMS system.";
+	slide06Text2 = "And Lucee support is coming soon.";
+	// Content block gradients.
+	contentBlock1Gradient = "sunset-delicate-arch";
+	// blueGradient
+	contentBlock2Gradient = "sunset-delicate-arch-base";
+	contentBlock3Gradient = "burntOrangeGradient";
+	contentBlock4Gradient = "sunset-delicate-arch-base";
+	contentBlock5Gradient = "burntOrangeGradient";
+	contentBlock6Gradient = "sunset-delicate-arch-base";
+	// Parallax images
+	parallaxImage1 = "/images/parallax/blog/arch/1.png";
+	parallaxImage2 = "/images/parallax/blog/arch/2.png";
+	parallaxImage3 = "/images/parallax/blog/arch/3.png";
+	parallaxImage4 = "/images/parallax/blog/arch/4.png";
+	parallaxImage5 = "/images/parallax/blog/arch/5.png";
+	parallaxImage6 = "/images/parallax/blog/arch/6.png";
+	// Set the parallax divider at the end of the scene. This is the color immediately underneath the parallax scene and should match the last image of the parallax scene and the top of the contentBlock2Gradient.
+	parallaxDividerColor = "853800";
+	// Background images
+	slide02BgImage = "/blog/includes/postContent/parallax/images/canyonLands";
+	if (session.isMobile) {
+		slide02BgImage = slide02BgImage & "Small" & imageExtension;
+	} else {
+		slide02BgImage = slide02BgImage & "Large" & imageExtension;
+	}
+	slide03BgImage = "/blog/includes/postContent/parallax/images/subway";
+	if (session.isMobile) {
+		slide03BgImage = slide03BgImage & "Small" & imageExtension;
+	} else {
+		slide03BgImage = slide03BgImage & "Large" & imageExtension;
+	}
+	slide04BgImage = "/blog/includes/postContent/parallax/images/archangelFalls";
+	if (session.isMobile) {
+		slide04BgImage = slide04BgImage & "Small" & imageExtension;
+	} else {
+		slide04BgImage = slide04BgImage & "Large" & imageExtension;
+	}
+	slide05BgImage = "/blog/includes/postContent/parallax/images/horseShoeBend";
+	if (session.isMobile) {
+		slide05BgImage = slide05BgImage & "Small" & imageExtension;
+	} else {
+		slide05BgImage = slide05BgImage & "Large" & imageExtension;
+	}
+	slide06BgImage = "/blog/includes/postContent/parallax/images/monumentValley";
+	if (session.isMobile) {
+		slide06BgImage = slide06BgImage & "Small" & imageExtension;
+	} else {
+		slide06BgImage = slide06BgImage & "Large" & imageExtension;
+	}
+</cfscript> 
 	
 <!--- Note: this template should have all of the variables on the index.cfm present. --->
 <br/>

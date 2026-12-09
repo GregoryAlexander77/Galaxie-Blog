@@ -35,84 +35,87 @@ Two contexts, both flowing through window.currentEnclosureEntityType same as win
   element IDs/JS function names while still dev-only/unmigrated - the rendering library itself (Vanta.js) is
   unchanged, only our own naming wrapping around it, so this file's choice is unaffected if that library ever
   changes later (e.g. to three.js directly). --->
-<cfparam name="URL.optArgs" default="">
-<cfparam name="URL.entityType" default="">
-
-<cfset isBlogOptionContext = (isDefined("URL.entityType") and URL.entityType eq 'blogOption')>
-<cfset existingEffect = "WAVES">
-<cfset existingOptions = {color: "##4facfe", backgroundColor: "##0f2027"}>
-<cfset existingOverlayText = "">
-<cfset existingOverlayTextColor = "##ffffff">
-<cfset existingOverlayFont = "">
-<!--- 2026-10-03: same reasoning as gradientEditor.cfm's identical variable - seeded from the real render's own
-"16" fallback (Renderer.cfc), not this editor's own larger preview-box font size, which has nothing to do with
-the real rendered size. --->
-<cfset existingOverlayFontSize = "16">
-
-<cfif isBlogOptionContext>
-	<cfif len(application.BlogOptionDbObj.getAnimationEffect())>
-		<cfset existingEffect = application.BlogOptionDbObj.getAnimationEffect()>
-		<cfif len(application.BlogOptionDbObj.getAnimationOptions())>
-			<cfset existingOptions = deserializeJson(application.BlogOptionDbObj.getAnimationOptions())>
-		</cfif>
-	</cfif>
-	<!--- No overlay text/color/font for the BlogOption (site-wide default) context - same scope limit as
-	gradientEditor.cfm's own Page Collection branch, out of scope for now (see the 2026-10-01 plan). --->
-<cfelseif len(URL.optArgs) and val(URL.optArgs) gt 0>
-	<cfset editingPost = entityLoadByPK("Post", val(URL.optArgs))>
-	<cfif isObject(editingPost) and len(editingPost.getHeroAnimationEffect())>
-		<cfset existingEffect = editingPost.getHeroAnimationEffect()>
-		<cfif len(editingPost.getHeroAnimationOptions())>
-			<cfset existingOptions = deserializeJson(editingPost.getHeroAnimationOptions())>
-		</cfif>
-	</cfif>
-	<!--- 2026-10-01: overlay text/color/font are shared with Gradient on Post.cfc (see Post.cfc's own comment) -
-	restore whatever's currently saved regardless of which hero type set it last, same as gradientEditor.cfm now
-	does for its own font field. --->
-	<cfif isObject(editingPost)>
-		<cfif len(editingPost.getHeroOverlayText())>
-			<cfset existingOverlayText = editingPost.getHeroOverlayText()>
-		</cfif>
-		<cfif len(editingPost.getHeroOverlayTextColor())>
-			<cfset existingOverlayTextColor = editingPost.getHeroOverlayTextColor()>
-		</cfif>
-		<cfif len(editingPost.getHeroOverlayFont())>
-			<cfset existingOverlayFont = editingPost.getHeroOverlayFont()>
-		</cfif>
-		<cfif len(editingPost.getHeroOverlayFontSize())>
-			<cfset existingOverlayFontSize = editingPost.getHeroOverlayFontSize()>
-		</cfif>
-	</cfif>
-</cfif>
+<cfscript>
+	param name="URL.optArgs" default="";
+	param name="URL.entityType" default="";
+	isBlogOptionContext = (isDefined("URL.entityType") and URL.entityType eq 'blogOption');
+	existingEffect = "WAVES";
+	existingOptions = {color: "##4facfe", backgroundColor: "##0f2027"};
+	existingOverlayText = "";
+	existingOverlayTextColor = "##ffffff";
+	existingOverlayFont = "";
+	// 2026-10-03: same reasoning as gradientEditor.cfm's identical variable - seeded from the real render's own
+	// "16" fallback (Renderer.cfc), not this editor's own larger preview-box font size, which has nothing to do with
+	// the real rendered size.
+	existingOverlayFontSize = "16";
+	if (isBlogOptionContext) {
+		if (len(application.BlogOptionDbObj.getAnimationEffect())) {
+			existingEffect = application.BlogOptionDbObj.getAnimationEffect();
+			if (len(application.BlogOptionDbObj.getAnimationOptions())) {
+				existingOptions = deserializeJson(application.BlogOptionDbObj.getAnimationOptions());
+			}
+		}
+		// No overlay text/color/font for the BlogOption (site-wide default) context - same scope limit as
+		// gradientEditor.cfm's own Page Collection branch, out of scope for now (see the 2026-10-01 plan).
+	} else if (len(URL.optArgs) and val(URL.optArgs) gt 0) {
+		editingPost = entityLoadByPK("Post", val(URL.optArgs));
+		if (isObject(editingPost) and len(editingPost.getHeroAnimationEffect())) {
+			existingEffect = editingPost.getHeroAnimationEffect();
+			if (len(editingPost.getHeroAnimationOptions())) {
+				existingOptions = deserializeJson(editingPost.getHeroAnimationOptions());
+			}
+		}
+		// 2026-10-01: overlay text/color/font are shared with Gradient on Post.cfc (see Post.cfc's own comment) -
+		// restore whatever's currently saved regardless of which hero type set it last, same as gradientEditor.cfm now
+		// does for its own font field.
+		if (isObject(editingPost)) {
+			if (len(editingPost.getHeroOverlayText())) {
+				existingOverlayText = editingPost.getHeroOverlayText();
+			}
+			if (len(editingPost.getHeroOverlayTextColor())) {
+				existingOverlayTextColor = editingPost.getHeroOverlayTextColor();
+			}
+			if (len(editingPost.getHeroOverlayFont())) {
+				existingOverlayFont = editingPost.getHeroOverlayFont();
+			}
+			if (len(editingPost.getHeroOverlayFontSize())) {
+				existingOverlayFontSize = editingPost.getHeroOverlayFontSize();
+			}
+		}
+	}
+</cfscript>
 
 <!--- Theme-scoped font list, same application.blog.themes.getThemeFonts() call gradientEditor.cfm and tinyMce.cfm's own
 font picker already use. themeId is already in scope here (includes/windows/adminInterface.cfm). font.cfm emits
 the matching @font-face CSS so the preview can actually render the choice. Post-only, same as the fields
 themselves - no point fetching this for the BlogOption context since those rows won't render. --->
 <cfif not isBlogOptionContext>
-	<cfinvoke component="#application.blog.themes#" method="getThemeFonts" returnvariable="animationThemeFonts">
-		<cfinvokeargument name="themeId" value="#themeId#">
-		<cfinvokeargument name="selfHosted" value="1">
-		<cfinvokeargument name="includeWebSafeFonts" value="1">
-	</cfinvoke>
+	<cfscript>
+		cfinvoke(component=application.blog.themes, method="getThemeFonts", returnvariable="animationThemeFonts") {
+			cfinvokeargument(name="themeId", value=themeId);
+			cfinvokeargument(name="selfHosted", value="1");
+			cfinvokeargument(name="includeWebSafeFonts", value="1");
+		}
+	</cfscript>
 	<cfinclude template="#application.baseUrl#/includes/templates/font.cfm">
 </cfif>
 <!--- TOPOLOGY was dropped from the supported effect list (2026-09-30) - it throws a constructor error on init
 regardless of Three.js version, a real upstream bug in the vanta.js library itself for this one effect (confirmed
 against multiple Three.js revisions; multi-year history of the same class of bug in the library's own GitHub
 issues). Guard against a stale saved pick from before it was dropped. --->
-<cfif existingEffect eq "TOPOLOGY">
-	<cfset existingEffect = "WAVES">
-</cfif>
-
-<!--- 2026-10-01: pre-select the site's own Kendo theme accent color (the k-primary button color) as the
-starting swatch color instead of a generic hardcoded default, per the user's getPrimaryColorsByTheme()
-function (see doc/functionToGetKendoThemeProperties and
-https://www.gregoryalexander.com/blog/2024/1/16/extracting-kendo-theme-color-properties). kendoTheme is
-already in scope here, set by includes/windows/adminInterface.cfm before dispatching to this window. Still
-just a seed value for Pickr's setColor() below - fully editable, not locked to the theme. Has a real
-cfdefaultcase for an unrecognized theme name, so this never comes back empty. --->
-<cfset themeAccentColor = "##" & application.blog.themes.getPrimaryColorsByTheme(kendoTheme:kendoTheme, setting:'accentColor')>
+<cfscript>
+	if (existingEffect eq "TOPOLOGY") {
+		existingEffect = "WAVES";
+	}
+	// 2026-10-01: pre-select the site's own Kendo theme accent color (the k-primary button color) as the
+	// starting swatch color instead of a generic hardcoded default, per the user's getPrimaryColorsByTheme()
+	// function (see doc/functionToGetKendoThemeProperties and
+	// https://www.gregoryalexander.com/blog/2024/1/16/extracting-kendo-theme-color-properties). kendoTheme is
+	// already in scope here, set by includes/windows/adminInterface.cfm before dispatching to this window. Still
+	// just a seed value for Pickr's setColor() below - fully editable, not locked to the theme. Has a real
+	// cfdefaultcase for an unrecognized theme name, so this never comes back empty.
+	themeAccentColor = "##" & application.blog.themes.getPrimaryColorsByTheme(kendoTheme:kendoTheme, setting:'accentColor');
+</cfscript>
 
 <cfoutput>
 <script>

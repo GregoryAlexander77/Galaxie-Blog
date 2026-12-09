@@ -3,12 +3,14 @@
 <!--- The Email Log (window 118, 2026-10-31, owner): what the blog sent in the last 90 days - when, to whom, what kind, the subject, and
 whether the mail server took it. Never the message itself. Read-only; the grid filters and sorts in the browser
 (ProxyController getEmailLogForGrid, EmailLog.cfc). --->
-<cfset gridName = "emailLogGrid">
-<cfset showEditButton = false>
-<cfset showDeleteButton = false>
-<cfparam name="pageTitle" default="" type="string">
-<cfset getUrl = application.baseUrl & '/api/Settings.cfc?method=getEmailLogForGrid&gridType=jsGrid&csrfToken=' & csrfToken>
-<cfset exportUrl = application.baseUrl & '/api/Settings.cfc?method=exportEmailLog&csrfToken=' & csrfToken>
+<cfscript>
+	gridName = "emailLogGrid";
+	showEditButton = false;
+	showDeleteButton = false;
+	param name="pageTitle" default="" type="string";
+	getUrl = application.baseUrl & '/api/Settings.cfc?method=getEmailLogForGrid&gridType=jsGrid&csrfToken=' & csrfToken;
+	exportUrl = application.baseUrl & '/api/Settings.cfc?method=exportEmailLog&csrfToken=' & csrfToken;
+</cfscript>
 </cfsilent>
 <html>
 <head><cfoutput>

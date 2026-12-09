@@ -1,19 +1,21 @@
-<cfset scriptTypeString = "deferjs"><!---deferjs text/javascript--->
-<cfset parallaxName = "delicateArch">
-	
-<!--- Do webp? --->
-<cfif webpImageSupported>
-	<!---Overwrite the headerBodyDividerImage var and change the extension to .webp--->
-	<cfset imageExtension = "webp">
-<cfelse> 
-	<cfset imageExtension = "png">
-</cfif>
-<!--- We are using smaller image sizes for mobile. --->
-<cfif session.isMobile>
-	<cfset imageWidth = "640">
-<cfelse>
-	<cfset imageWidth = "980">
-</cfif>
+<cfscript>
+	scriptTypeString = "deferjs";
+	// deferjs text/javascript
+	parallaxName = "delicateArch";
+	// Do webp?
+	if (webpImageSupported) {
+		// Overwrite the headerBodyDividerImage var and change the extension to .webp
+		imageExtension = "webp";
+	} else {
+		imageExtension = "png";
+	}
+	// We are using smaller image sizes for mobile.
+	if (session.isMobile) {
+		imageWidth = "640";
+	} else {
+		imageWidth = "980";
+	}
+</cfscript>
 	
 <!--- Note: this template should have all of the variables on the index.cfm present. --->
 <br/>

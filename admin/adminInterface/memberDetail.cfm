@@ -3,33 +3,39 @@ createAdminInterfaceWindow(98, memberId) or openMembersPerson(email). Their deta
 booking, window 95), sign-ups and forms, email subscriptions and Download their data, all found by their email address; for a
 member with an account, also Block/Unblock and Delete. See models/Members.cfc getPersonForAdmin; saved by
 ProxyController.cfc's setMemberStatus, adminDeleteMember and adminExportPersonData. --->
-<cfset detailEmail = "">
-<cfif isValid("integer", URL.optArgs)>
-	<cfset detailAccount = application.members.getMember(val(URL.optArgs))>
-	<cfif not structIsEmpty(detailAccount)><cfset detailEmail = detailAccount.email></cfif>
-<cfelseif isValid("email", trim(URL.optArgs))>
-	<cfset detailEmail = trim(URL.optArgs)>
-</cfif>
-<cfset detailPerson = len(detailEmail) ? application.members.getPersonForAdmin(detailEmail) : {}>
+<cfscript>
+	detailEmail = "";
+	if (isValid("integer", URL.optArgs)) {
+		detailAccount = application.members.getMember(val(URL.optArgs));
+		if (not structIsEmpty(detailAccount)) {
+			detailEmail = detailAccount.email;
+		}
+	} else if (isValid("email", trim(URL.optArgs))) {
+		detailEmail = trim(URL.optArgs);
+	}
+	detailPerson = len(detailEmail) ? application.members.getPersonForAdmin(detailEmail) : {};
+</cfscript>
 
 <cfif structIsEmpty(detailPerson)>
 	<p>This person isn't in Members any more. They may have deleted their account.</p>
 <cfelse>
-<cfset detailMember = detailPerson.member>
-<cfset detailHasAccount = detailMember.memberId gt 0>
-<cfset memberSettings = application.members.getSettings()>
-<!--- Shown on the site (2026-10-17): their public profile (People.cfc's PersonCard), edited in window 103. --->
-<cfset detailProfile = detailPerson.personCardId gt 0 ? application.events.getPeople().getCard("guest:" & detailPerson.personCardId, true) : {}>
-<cfset detailHosts = structIsEmpty(detailProfile) ? [] : application.events.getPeople().getEventsUsing("guest:" & detailPerson.personCardId)>
-<!--- Delete (2026-10-17): what has to be done first, shown before they try (the server checks again). --->
-<cfset detailBlockers = application.members.getDeleteBlockers(detailPerson.email)>
-<!--- Booking times in the blog's own time zone, like the rest of the admin site. --->
-<cfset detailMemberInBlogZone = duplicate(detailMember)>
-<cfset detailMemberInBlogZone.timeZone = application.blog.getBlogTimeZoneId()>
-<cfset detailBookings = application.members.getAccountBookings(detailMemberInBlogZone)>
-<cfset detailSignups = application.members.getAccountSignups(detailMember)>
-<cfset detailSubscriptions = application.members.getAccountSubscriptions(detailMember)>
-<cfset detailDevices = detailHasAccount ? application.members.countRememberedDevices(detailMember.memberId) : 0>
+<cfscript>
+	detailMember = detailPerson.member;
+	detailHasAccount = detailMember.memberId gt 0;
+	memberSettings = application.members.getSettings();
+	// Shown on the site (2026-10-17): their public profile (People.cfc's PersonCard), edited in window 103.
+	detailProfile = detailPerson.personCardId gt 0 ? application.events.getPeople().getCard("guest:" & detailPerson.personCardId, true) : {};
+	detailHosts = structIsEmpty(detailProfile) ? [] : application.events.getPeople().getEventsUsing("guest:" & detailPerson.personCardId);
+	// Delete (2026-10-17): what has to be done first, shown before they try (the server checks again).
+	detailBlockers = application.members.getDeleteBlockers(detailPerson.email);
+	// Booking times in the blog's own time zone, like the rest of the admin site.
+	detailMemberInBlogZone = duplicate(detailMember);
+	detailMemberInBlogZone.timeZone = application.blog.getBlogTimeZoneId();
+	detailBookings = application.members.getAccountBookings(detailMemberInBlogZone);
+	detailSignups = application.members.getAccountSignups(detailMember);
+	detailSubscriptions = application.members.getAccountSubscriptions(detailMember);
+	detailDevices = detailHasAccount ? application.members.countRememberedDevices(detailMember.memberId) : 0;
+</cfscript>
 
 <script>
 	$(document).ready(function() {
@@ -170,22 +176,47 @@ ProxyController.cfc's setMemberStatus, adminDeleteMember and adminExportPersonDa
 		<td class="#blockClass#" align="right">What they've done:</td>
 		<td class="#blockClass#">#encodeForHtml(arrayToList(detailPerson.labels, ", "))#<cfif detailPerson.isUser><br>Also a user: they also sign in to run the blog (<a href="javascript:createAdminInterfaceWindow(28);">Users</a>).</cfif></td>
 	</tr>
-	<cfset detailLabels = detailHasAccount ? "Name,Phone,Time zone,Joined,Last seen,Signs in with,Kept signed in,Status,Trusted commenter" : "Name,Phone">
-	<!--- Signs in with (2026-11-15): their Google, Microsoft... accounts, besides the emailed link everyone has. --->
-	<cfset detailLinked = detailHasAccount ? application.members.getLinkedAccounts(detailMember.memberId) : []>
-	<cfset detailTrusted = detailHasAccount ? application.members.isTrustedCommenter(detailMember.memberId) : false>
+	<cfscript>
+		detailLabels = detailHasAccount ? "Name,Phone,Time zone,Joined,Last seen,Signs in with,Kept signed in,Status,Trusted commenter" : "Name,Phone";
+		// Signs in with (2026-11-15): their Google, Microsoft... accounts, besides the emailed link everyone has.
+		detailLinked = detailHasAccount ? application.members.getLinkedAccounts(detailMember.memberId) : [];
+		detailTrusted = detailHasAccount ? application.members.isTrustedCommenter(detailMember.memberId) : false;
+	</cfscript>
 	<cfloop list="#detailLabels#" index="thisLabel">
-		<cfswitch expression="#thisLabel#">
-			<cfcase value="Name"><cfset thisValue = detailHasAccount ? detailMember.name : detailPerson.name></cfcase>
-			<cfcase value="Phone"><cfset thisValue = detailHasAccount ? detailMember.phone : detailPerson.phone></cfcase>
-			<cfcase value="Time zone"><cfset thisValue = replace(detailMember.timeZone, "_", " ", "all")></cfcase>
-			<cfcase value="Joined"><cfset thisValue = isDate(detailMember.created) ? dateFormat(detailMember.created, "mmmm d, yyyy") : ""></cfcase>
-			<cfcase value="Last seen"><cfset thisValue = isDate(detailMember.lastSeen) ? dateFormat(detailMember.lastSeen, "mmmm d, yyyy") & " " & timeFormat(detailMember.lastSeen, "h:mm tt") : ""></cfcase>
-			<cfcase value="Signs in with"><cfset thisValue = "Emailed link"><cfloop array="#detailLinked#" index="thisLinked"><cfset thisValue &= ", " & thisLinked.label></cfloop></cfcase>
-			<cfcase value="Kept signed in"><cfset thisValue = detailDevices eq 0 ? "No devices" : detailDevices & " device" & (detailDevices eq 1 ? "" : "s")></cfcase>
-			<cfcase value="Status"><cfset thisValue = detailMember.status eq "blocked" ? "Blocked" : "Active"></cfcase>
-			<cfcase value="Trusted commenter"><cfset thisValue = detailTrusted ? "Yes: their comments appear straight away while they're signed in" : "No"></cfcase>
-		</cfswitch>
+		<cfscript>
+			switch (thisLabel) {
+				case "Name":
+					thisValue = detailHasAccount ? detailMember.name : detailPerson.name;
+					break;
+				case "Phone":
+					thisValue = detailHasAccount ? detailMember.phone : detailPerson.phone;
+					break;
+				case "Time zone":
+					thisValue = replace(detailMember.timeZone, "_", " ", "all");
+					break;
+				case "Joined":
+					thisValue = isDate(detailMember.created) ? dateFormat(detailMember.created, "mmmm d, yyyy") : "";
+					break;
+				case "Last seen":
+					thisValue = isDate(detailMember.lastSeen) ? dateFormat(detailMember.lastSeen, "mmmm d, yyyy") & " " & timeFormat(detailMember.lastSeen, "h:mm tt") : "";
+					break;
+				case "Signs in with":
+					thisValue = "Emailed link";
+					for (thisLinked in detailLinked) {
+						thisValue &= ", " & thisLinked.label;
+					}
+					break;
+				case "Kept signed in":
+					thisValue = detailDevices eq 0 ? "No devices" : detailDevices & " device" & (detailDevices eq 1 ? "" : "s");
+					break;
+				case "Status":
+					thisValue = detailMember.status eq "blocked" ? "Blocked" : "Active";
+					break;
+				case "Trusted commenter":
+					thisValue = detailTrusted ? "Yes: their comments appear straight away while they're signed in" : "No";
+					break;
+			}
+		</cfscript>
 	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
 	<tr>
 		<td class="#blockClass#" align="right">#thisLabel#:</td>
@@ -196,7 +227,13 @@ ProxyController.cfc's setMemberStatus, adminDeleteMember and adminExportPersonDa
 	<!--- Member details (2026-11-19, members-only step 2): what their sign-ins said about them, each with where it came from and when.
 	Refreshed at every sign-in; group rules will read them (Members.cfc getDetails). --->
 	<cfif detailHasAccount>
-	<cftry><cfset detailSignInDetails = application.members.getDetails(detailMember.memberId)><cfcatch type="any"><cfset detailSignInDetails = []></cfcatch></cftry>
+	<cfscript>
+		try {
+			detailSignInDetails = application.members.getDetails(detailMember.memberId);
+		} catch (any cfcatch) {
+			detailSignInDetails = [];
+		}
+	</cfscript>
 	<tr class="blockSpacer"><td colspan="2" class="#blockClass#"></td></tr>
 	<cfset blockClass = HtmlUtilsObj.getKendoClass(blockClass)>
 	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
@@ -216,7 +253,13 @@ ProxyController.cfc's setMemberStatus, adminDeleteMember and adminExportPersonDa
 	</cfif>
 	<!--- Groups (2026-11-19, members-only step 3): each way they're in a group, with how and until when. Changed in Member Groups. --->
 	<cfif detailHasAccount and structKeyExists(application, "memberGroups")>
-	<cftry><cfset detailGroups = application.memberGroups.getMemberGroups(detailMember.memberId)><cfcatch type="any"><cfset detailGroups = []></cfcatch></cftry>
+	<cfscript>
+		try {
+			detailGroups = application.memberGroups.getMemberGroups(detailMember.memberId);
+		} catch (any cfcatch) {
+			detailGroups = [];
+		}
+	</cfscript>
 	<tr class="blockSpacer"><td colspan="2" class="#blockClass#"></td></tr>
 	<cfset blockClass = HtmlUtilsObj.getKendoClass(blockClass)>
 	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>

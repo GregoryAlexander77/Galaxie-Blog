@@ -22,8 +22,10 @@
 				<table align="center" class="k-content fixedPodTableWithWrap" width="100%" cellpadding="7" cellspacing="0">
 					<cfloop from="1" to="#arrayLen(getVisibleCollections)#" index="collectionIndex">
 					<cfsilent>
-						<cfset collectionTitle = getVisibleCollections[collectionIndex]["title"]>
-						<cfset collectionLink = application.blog.makeCollectionLink(getVisibleCollections[collectionIndex]["pageCollectionId"])>
+						<cfscript>
+							collectionTitle = getVisibleCollections[collectionIndex]["title"];
+							collectionLink = application.blog.makeCollectionLink(getVisibleCollections[collectionIndex]["pageCollectionId"]);
+						</cfscript>
 					</cfsilent>
 					<cfoutput>
 						<tr class="#iif(collectionIndex MOD 2,DE('k-content'),DE('k-alt'))#">

@@ -4,13 +4,14 @@ matched by email address (Members.cfc getPeopleForAdmin; see doc/aiDraftArticles
 blog and are only noted here ("Also a user"). Commenters are left out (owner).
 Clicking a member with an account opens them (window 98: their bookings, sign-ups, emails, Delete). Block stops a member signing
 in and signs them out everywhere; Unblock lets them sign in again (ProxyController.cfc's setMemberStatus). --->
-<cfset peopleList = application.members.getPeopleForAdmin()>
-<cfset memberSettings = application.members.getSettings()>
-<!--- Up to 10 people: a plain list. More than that: a grid (Kendo when Kendo Professional is loaded, jsGrid otherwise), with
-paging, sorting and its own search. --->
-<cfset membersUseGrid = arrayLen(peopleList) gt 10>
-<!--- The filters and their counts. A person can be in several. --->
-<cfset memberFilters = [
+<cfscript>
+	peopleList = application.members.getPeopleForAdmin();
+	memberSettings = application.members.getSettings();
+	// Up to 10 people: a plain list. More than that: a grid (Kendo when Kendo Professional is loaded, jsGrid otherwise), with
+	// paging, sorting and its own search.
+	membersUseGrid = arrayLen(peopleList) gt 10;
+	// The filters and their counts. A person can be in several.
+	memberFilters = [
 	{ key: "all", label: "All", count: arrayLen(peopleList) },
 	{ key: "member", label: "Members", count: 0 },
 	{ key: "onsite", label: "On the site", count: 0 },
@@ -18,19 +19,34 @@ paging, sorting and its own search. --->
 	{ key: "booked", label: "Bookings", count: 0 },
 	{ key: "signedup", label: "Event sign-ups", count: 0 },
 	{ key: "forms", label: "Forms", count: 0 }
-]>
-<cfloop array="#peopleList#" index="thisPerson">
-	<cfset thisPerson.filterKeys = "all">
-	<cfif thisPerson.isMember><cfset thisPerson.filterKeys = listAppend(thisPerson.filterKeys, "member", " ")></cfif>
-	<cfif thisPerson.onSite><cfset thisPerson.filterKeys = listAppend(thisPerson.filterKeys, "onsite", " ")></cfif>
-	<cfif thisPerson.isSubscriber><cfset thisPerson.filterKeys = listAppend(thisPerson.filterKeys, "subscriber", " ")></cfif>
-	<cfif thisPerson.bookings><cfset thisPerson.filterKeys = listAppend(thisPerson.filterKeys, "booked", " ")></cfif>
-	<cfif thisPerson.signUps><cfset thisPerson.filterKeys = listAppend(thisPerson.filterKeys, "signedup", " ")></cfif>
-	<cfif thisPerson.forms><cfset thisPerson.filterKeys = listAppend(thisPerson.filterKeys, "forms", " ")></cfif>
-	<cfloop array="#memberFilters#" index="thisFilter">
-		<cfif thisFilter.key neq "all" and listFind(thisPerson.filterKeys, thisFilter.key, " ")><cfset thisFilter.count++></cfif>
-	</cfloop>
-</cfloop>
+];
+	for (thisPerson in peopleList) {
+		thisPerson.filterKeys = "all";
+		if (thisPerson.isMember) {
+			thisPerson.filterKeys = listAppend(thisPerson.filterKeys, "member", " ");
+		}
+		if (thisPerson.onSite) {
+			thisPerson.filterKeys = listAppend(thisPerson.filterKeys, "onsite", " ");
+		}
+		if (thisPerson.isSubscriber) {
+			thisPerson.filterKeys = listAppend(thisPerson.filterKeys, "subscriber", " ");
+		}
+		if (thisPerson.bookings) {
+			thisPerson.filterKeys = listAppend(thisPerson.filterKeys, "booked", " ");
+		}
+		if (thisPerson.signUps) {
+			thisPerson.filterKeys = listAppend(thisPerson.filterKeys, "signedup", " ");
+		}
+		if (thisPerson.forms) {
+			thisPerson.filterKeys = listAppend(thisPerson.filterKeys, "forms", " ");
+		}
+		for (thisFilter in memberFilters) {
+			if (thisFilter.key neq "all" and listFind(thisPerson.filterKeys, thisFilter.key, " ")) {
+				thisFilter.count++;
+			}
+		}
+	}
+</cfscript>
 
 <script>
 	<!--- Opens one person (window 98) by email address, so it works for people without an account too. Encoded here because
@@ -161,10 +177,12 @@ paging, sorting and its own search. --->
 				</cfif>
 				<tbody id="memberRows">
 				<cfloop array="#peopleList#" index="thisPerson">
-					<cfset personName = '<a href="##" class="memberPersonLink" data-email="#encodeForHtmlAttribute(thisPerson.email)#">' & (len(thisPerson.name) ? encodeForHtml(thisPerson.name) : "(no name)") & '</a>'>
-					<cfset personLabels = arrayToList(thisPerson.labels, ", ")>
-					<cfset personLast = len(thisPerson.lastActivityText) ? encodeForHtml(thisPerson.lastActivityText) & (isDate(thisPerson.lastActivity) ? ", " & dateFormat(thisPerson.lastActivity, "mmm d, yyyy") : "") : "">
-					<cfset personSince = isDate(thisPerson.since) ? dateFormat(thisPerson.since, "mmm yyyy") : "">
+					<cfscript>
+						personName = '<a href="##" class="memberPersonLink" data-email="#encodeForHtmlAttribute(thisPerson.email)#">' & (len(thisPerson.name) ? encodeForHtml(thisPerson.name) : "(no name)") & '</a>';
+						personLabels = arrayToList(thisPerson.labels, ", ");
+						personLast = len(thisPerson.lastActivityText) ? encodeForHtml(thisPerson.lastActivityText) & (isDate(thisPerson.lastActivity) ? ", " & dateFormat(thisPerson.lastActivity, "mmm d, yyyy") : "") : "";
+						personSince = isDate(thisPerson.since) ? dateFormat(thisPerson.since, "mmm yyyy") : "";
+					</cfscript>
 					<cfif session.isMobile>
 					<!--- Mobile: each person as a small card, so nothing runs off the screen. --->
 					<tr class="memberRow" data-filters="#thisPerson.filterKeys#">

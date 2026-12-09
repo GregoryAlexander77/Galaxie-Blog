@@ -3,32 +3,33 @@
 	to live in configurePageCollections.cfm's inline expand-in-place row: Hero Image preview/editor, Theme dropdown,
 	drag-reorderable member list, Save Order and Delete. Split out into its own window once the flat list became a
 	real grid, since a grid's search/filter/sort columns don't have room for this much per-row detail. --->
-<cfset pageCollectionId = val(URL.optArgs)>
-<cfset allCollectionsForDetail = application.blog.pageCollections.getAllPageCollections()>
-<cfset thisCollection = "">
-<cfloop array="#allCollectionsForDetail#" index="c">
-	<cfif c.pageCollectionId eq pageCollectionId>
-		<cfset thisCollection = c>
-	</cfif>
-</cfloop>
-<cfset themeNames = application.blog.themes.getThemeNames()>
-<cfset pcMembers = application.blog.pageCollections.getPageCollectionMembers(pageCollectionId)>
-<!--- 2 normally, 1 for a cross-link collection. Removing a member that leaves fewer than this deletes the collection
-(blog.cfc checkAndDissolveIfUnderMinimum), so the Remove button's confirm warns about that first. --->
-<cfset pcRequiredMinimum = application.blog.pageCollections.getPageCollectionRequiredMinimum(pageCollectionId)>
-
-<!--- getAllPageCollections() above only carries the plain HeroImageUrl field - a carousel/map hero needs its
-own ids, which only getPageCollectionByPageCollectionId() (the Enclosure ORM relationship) returns. Both are
-fetched so the hero preview below can show whichever media type is actually set, same as enclosureImageEditor.cfm
-already does for the editor window itself. --->
-<cfobject component="#application.rendererComponentPath#" name="RendererObj">
-<cfset heroEnclosureData = application.blog.pageCollections.getPageCollectionByPageCollectionId(pageCollectionId)>
-<!--- Bracket notation with exact case throughout below - a Lucee HQL "SELECT new Map(...)" result is a raw
-java.util.HashMap, where dot notation is unreliable (see the case-sensitivity article this project already wrote up). --->
-<cfset heroEnclosureMapId = arrayLen(heroEnclosureData) ? heroEnclosureData[1]["EnclosureMapId"] : "">
-<cfset heroEnclosureCarouselId = arrayLen(heroEnclosureData) ? heroEnclosureData[1]["EnclosureCarouselId"] : "">
-<cfset heroEnclosureMediaType = arrayLen(heroEnclosureData) ? heroEnclosureData[1]["MediaType"] : "">
-<cfset heroEnclosureMediaUrl = arrayLen(heroEnclosureData) ? heroEnclosureData[1]["MediaUrl"] : "">
+<cfscript>
+	pageCollectionId = val(URL.optArgs);
+	allCollectionsForDetail = application.blog.pageCollections.getAllPageCollections();
+	thisCollection = "";
+	for (c in allCollectionsForDetail) {
+		if (c.pageCollectionId eq pageCollectionId) {
+			thisCollection = c;
+		}
+	}
+	themeNames = application.blog.themes.getThemeNames();
+	pcMembers = application.blog.pageCollections.getPageCollectionMembers(pageCollectionId);
+	// 2 normally, 1 for a cross-link collection. Removing a member that leaves fewer than this deletes the collection
+	// (blog.cfc checkAndDissolveIfUnderMinimum), so the Remove button's confirm warns about that first.
+	pcRequiredMinimum = application.blog.pageCollections.getPageCollectionRequiredMinimum(pageCollectionId);
+	// getAllPageCollections() above only carries the plain HeroImageUrl field - a carousel/map hero needs its
+	// own ids, which only getPageCollectionByPageCollectionId() (the Enclosure ORM relationship) returns. Both are
+	// fetched so the hero preview below can show whichever media type is actually set, same as enclosureImageEditor.cfm
+	// already does for the editor window itself.
+	RendererObj = createObject("component", application.rendererComponentPath);
+	heroEnclosureData = application.blog.pageCollections.getPageCollectionByPageCollectionId(pageCollectionId);
+	// Bracket notation with exact case throughout below - a Lucee HQL "SELECT new Map(...)" result is a raw
+	// java.util.HashMap, where dot notation is unreliable (see the case-sensitivity article this project already wrote up).
+	heroEnclosureMapId = arrayLen(heroEnclosureData) ? heroEnclosureData[1]["EnclosureMapId"] : "";
+	heroEnclosureCarouselId = arrayLen(heroEnclosureData) ? heroEnclosureData[1]["EnclosureCarouselId"] : "";
+	heroEnclosureMediaType = arrayLen(heroEnclosureData) ? heroEnclosureData[1]["MediaType"] : "";
+	heroEnclosureMediaUrl = arrayLen(heroEnclosureData) ? heroEnclosureData[1]["MediaUrl"] : "";
+</cfscript>
 
 <script>
 

@@ -9,68 +9,78 @@ optArgs (11-07, owner: scenes go into posts from the post's side, so the wizard 
 (the Scenes window); "new:{postId}" also puts it at the top of that post or page (Create, Scene, or a post's Scene window);
 "insert:{postId}" hands it to the Insert Scene window (window 122, galaxieInsertSceneChosen), which puts it where the owner chose. --->
 <cfsilent>
-<cfset swMode = reFind("^(new|insert):[0-9]+$", URL.optArgs ?: "") ? listFirst(URL.optArgs, ":") : "">
-<cfset swForPostId = len(swMode) ? val(listLast(URL.optArgs, ":")) : 0>
-<cfset swStarters = application.blog.getScenes().getStarters()>
-<cfset swStarterParts = []>
-<cfloop array="#swStarters#" index="swStarter">
-	<cfset arrayAppend(swStarterParts, '{"key":' & serializeJSON(toString(swStarter.key)) & ',"json":' & swStarter.json & '}')>
-</cfloop>
-<cfset swStartersJson = replace(replace("[" & arrayToList(swStarterParts, ",") & "]", "</", "<\/", "all"), "<!--", "<\!--", "all")>
-<!--- The posts and pages it can show on, drafts too (a scene can go on a post before it is released). --->
-<cfquery name="swPostRows" datasource="#application.dsn#">
-	SELECT PostId, Title, PostAlias, DatePosted, IsPage
+<cfscript>
+	swMode = reFind("^(new|insert):[0-9]+$", URL.optArgs ?: "") ? listFirst(URL.optArgs, ":") : "";
+	swForPostId = len(swMode) ? val(listLast(URL.optArgs, ":")) : 0;
+	swStarters = application.blog.getScenes().getStarters();
+	swStarterParts = [];
+	for (swStarter in swStarters) {
+		arrayAppend(swStarterParts, '{"key":' & serializeJSON(toString(swStarter.key)) & ',"json":' & swStarter.json & '}');
+	}
+	swStartersJson = replace(replace("[" & arrayToList(swStarterParts, ",") & "]", "</", "<\/", "all"), "<!--", "<\!--", "all");
+	// The posts and pages it can show on, drafts too (a scene can go on a post before it is released).
+	swPostRows = queryExecute("SELECT PostId, Title, PostAlias, DatePosted, IsPage
 	FROM Post
-	WHERE BlogRef = <cfqueryparam value="#application.BlogDbObj.getBlogId()#" cfsqltype="cf_sql_integer">
-	AND (Remove IS NULL OR Remove = <cfqueryparam value="0" cfsqltype="cf_sql_bit">)
+	WHERE BlogRef = :getBlogId
+	AND (Remove IS NULL OR Remove = :p)
 	AND Title IS NOT NULL AND DatePosted IS NOT NULL
-	ORDER BY Title
-</cfquery>
-<cfset swPostParts = []>
-<cfloop query="swPostRows">
-	<cfset swUrl = application.blog.makeLink(postId = swPostRows.PostId, isPage = swPostRows.IsPage eq 1, postAlias = swPostRows.PostAlias, datePosted = swPostRows.DatePosted)>
-	<cfif application.serverRewriteRuleInPlace><cfset swUrl = replaceNoCase(swUrl, "/index.cfm", "")></cfif>
-	<cfset arrayAppend(swPostParts, '{"id":' & swPostRows.PostId & ',"title":' & serializeJSON(toString(swPostRows.Title)) & ',"page":' & (swPostRows.IsPage eq 1 ? 'true' : 'false') & ',"url":' & serializeJSON(toString(swUrl)) & '}')>
-</cfloop>
-<cfset swPostsJson = replace(replace("[" & arrayToList(swPostParts, ",") & "]", "</", "<\/", "all"), "<!--", "<\!--", "all")>
-<!--- The post's own picture, for a "This post's picture" look. --->
-<cfset swPhoto = "">
-<cfif swForPostId gt 0>
-	<cftry>
-		<cfset swPostRow = application.blog.posts.getPostByPostId(swForPostId, true, true)>
-		<cfif arrayLen(swPostRow)>
-			<cfset swPhoto = swPostRow[1]["MediaUrl"] ?: "">
-			<cfif not len(swPhoto) and len(swPostRow[1]["MediaPath"] ?: "")><cfset swPhoto = application.blog.media.getEnclosureUrlFromMediaPath(swPostRow[1]["MediaPath"], true)></cfif>
-			<cfif len(swPhoto) and not listFindNoCase("Image", swPostRow[1]["MediaType"] ?: "Image")><cfset swPhoto = ""></cfif>
-		</cfif>
-		<cfcatch type="any"><cfset swPhoto = ""></cfcatch>
-	</cftry>
-</cfif>
-<!--- The ready-made forms, and the blog's maps (made in a post's editor, Insert, Map), for Form and Map sections. --->
-<cfset swReadyParts = []>
-<cfif structKeyExists(application, "webForms")>
-	<cftry>
-		<cfloop array="#application.webForms.getReadyMadeChoices()#" index="swReady">
-			<cfset arrayAppend(swReadyParts, '{"key":' & serializeJSON(toString(swReady.key)) & ',"name":' & serializeJSON(toString(swReady.name)) & '}')>
-		</cfloop>
-		<cfcatch type="any"></cfcatch>
-	</cftry>
-</cfif>
-<cfset swMapParts = []>
-<cftry>
-	<cfquery name="swMapRows" datasource="#application.dsn#">
-		SELECT m.MapId, m.MapTitle, m.MapName, m.Location, m.HasMapRoutes, p.Title AS PostTitle
+	ORDER BY Title", {
+		getBlogId = { value = application.BlogDbObj.getBlogId(), cfsqltype = "cf_sql_integer" },
+		p = { value = "0", cfsqltype = "cf_sql_bit" }
+	}, { datasource = application.dsn });
+	swPostParts = [];
+	cfloop(query="swPostRows") {
+		swUrl = application.blog.makeLink(postId = swPostRows.PostId, isPage = swPostRows.IsPage eq 1, postAlias = swPostRows.PostAlias, datePosted = swPostRows.DatePosted);
+		if (application.serverRewriteRuleInPlace) {
+			swUrl = replaceNoCase(swUrl, "/index.cfm", "");
+		}
+		arrayAppend(swPostParts, '{"id":' & swPostRows.PostId & ',"title":' & serializeJSON(toString(swPostRows.Title)) & ',"page":' & (swPostRows.IsPage eq 1 ? 'true' : 'false') & ',"url":' & serializeJSON(toString(swUrl)) & '}');
+	}
+	swPostsJson = replace(replace("[" & arrayToList(swPostParts, ",") & "]", "</", "<\/", "all"), "<!--", "<\!--", "all");
+	// The post's own picture, for a "This post's picture" look.
+	swPhoto = "";
+	if (swForPostId gt 0) {
+		try {
+			swPostRow = application.blog.posts.getPostByPostId(swForPostId, true, true);
+			if (arrayLen(swPostRow)) {
+				swPhoto = swPostRow[1]["MediaUrl"] ?: "";
+				if (not len(swPhoto) and len(swPostRow[1]["MediaPath"] ?: "")) {
+					swPhoto = application.blog.media.getEnclosureUrlFromMediaPath(swPostRow[1]["MediaPath"], true);
+				}
+				if (len(swPhoto) and not listFindNoCase("Image", swPostRow[1]["MediaType"] ?: "Image")) {
+					swPhoto = "";
+				}
+			}
+		} catch (any cfcatch) {
+			swPhoto = "";
+		}
+	}
+	// The ready-made forms, and the blog's maps (made in a post's editor, Insert, Map), for Form and Map sections.
+	swReadyParts = [];
+	if (structKeyExists(application, "webForms")) {
+		try {
+			for (swReady in application.webForms.getReadyMadeChoices()) {
+				arrayAppend(swReadyParts, '{"key":' & serializeJSON(toString(swReady.key)) & ',"name":' & serializeJSON(toString(swReady.name)) & '}');
+			}
+		} catch (any cfcatch) {
+		}
+	}
+	swMapParts = [];
+	try {
+		swMapRows = queryExecute("SELECT m.MapId, m.MapTitle, m.MapName, m.Location, m.HasMapRoutes, p.Title AS PostTitle
 		FROM Map m LEFT JOIN Post p ON p.PostId = m.PostRef
-		ORDER BY m.MapId DESC
-	</cfquery>
-	<cfloop query="swMapRows">
-		<cfset swMapName = len(trim(swMapRows.MapTitle)) ? swMapRows.MapTitle : (len(trim(swMapRows.Location)) ? swMapRows.Location : (len(trim(swMapRows.MapName)) ? swMapRows.MapName : "Map " & swMapRows.MapId))>
-		<cfif len(trim(swMapRows.PostTitle))><cfset swMapName = swMapName & " (in " & swMapRows.PostTitle & ")"></cfif>
-		<cfset arrayAppend(swMapParts, '{"id":' & swMapRows.MapId & ',"title":' & serializeJSON(toString(left(swMapName, 150))) & ',"routes":' & (swMapRows.HasMapRoutes eq 1 ? 'true' : 'false') & '}')>
-	</cfloop>
-	<cfcatch type="any"></cfcatch>
-</cftry>
-<cfset swSplitText = application.blog.getScenes().getSetting("librarySource", "cdn") neq "local" or arrayFind(application.blog.getScenes().getLocalLibraryFiles(), "SplitText.min.js")>
+		ORDER BY m.MapId DESC", {}, { datasource = application.dsn });
+		cfloop(query="swMapRows") {
+			swMapName = len(trim(swMapRows.MapTitle)) ? swMapRows.MapTitle : (len(trim(swMapRows.Location)) ? swMapRows.Location : (len(trim(swMapRows.MapName)) ? swMapRows.MapName : "Map " & swMapRows.MapId));
+			if (len(trim(swMapRows.PostTitle))) {
+				swMapName = swMapName & " (in " & swMapRows.PostTitle & ")";
+			}
+			arrayAppend(swMapParts, '{"id":' & swMapRows.MapId & ',"title":' & serializeJSON(toString(left(swMapName, 150))) & ',"routes":' & (swMapRows.HasMapRoutes eq 1 ? 'true' : 'false') & '}');
+		}
+	} catch (any cfcatch) {
+	}
+	swSplitText = application.blog.getScenes().getSetting("librarySource", "cdn") neq "local" or arrayFind(application.blog.getScenes().getLocalLibraryFiles(), "SplitText.min.js");
+</cfscript>
 </cfsilent>
 <cfinclude template="sceneCards.cfm">
 <style>

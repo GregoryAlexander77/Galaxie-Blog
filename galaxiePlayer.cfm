@@ -1,6 +1,9 @@
 <cfsilent>
-<cfset isDebug = false><!--- Remove the cfsilent when debugging is needed --->
-<cfparam name="auth" default="false">
+<cfscript>
+	isDebug = false;
+	// Remove the cfsilent when debugging is needed
+	param name="auth" default="false";
+</cfscript>
 <!--- 
 Note: this page is mainly used to create previews on the admin page.
 Check to see we are calling this to preview or display a video within a post. If not- we will reject the request. We don't want others to use this player to host porn using a videoUrl argument! 
@@ -14,47 +17,52 @@ Check to see we are calling this to preview or display a video within a post. If
 <!--- Note: the postId must be sent in or the page will abort --->
 	
 <!--- If the mediaId is in the URL, get the file path from the database --->
-<cfparam name="URL.mediaId" default="">
-<!--- We can pass in the full video file in the videoUrl --->
-<cfparam name="URL.videoUrl" default="">
-<!--- The poster  covers the video may be passed as well. --->
-<cfparam name="URL.posterUrl" default="">
-<!--- The WebVTT file allows captions --->
-<cfparam name="URL.videoCaptionsUrl" default="">
-<!--- Set the default provider arg (local, vimeo or youtube) --->
-<cfparam name="URL.provider" default="">
-<!--- The provider video ID is necessary for YouTube and Vimeo videos. --->
-<cfparam name="URL.providerVideoId" default="">
-<!--- Our default cross origin value should be set to false --->
-<cfparam name="URL.crossOrigin" default="false">
-<!--- We are using thumbnails on the admin edit post page --->
-<cfparam name="URL.thumbnail" default="false">
-<!--- Variable to remove the height attribute for kendo cards --->
-<cfparam name="URL.kcard" default="false">
-<!--- The kendo theme should be passed in if possible. We can get it later if it is not passed in. --->
-<cfparam name="URL.kendoTheme" default="">
-	
-<cfparam name="YouTubeUrl" default="">
-<cfparam name="VimeoUrl" default="">
-<cfparam name="providerVideoId" default="">
+<cfscript>
+	param name="URL.mediaId" default="";
+	// We can pass in the full video file in the videoUrl
+	param name="URL.videoUrl" default="";
+	// The poster  covers the video may be passed as well.
+	param name="URL.posterUrl" default="";
+	// The WebVTT file allows captions
+	param name="URL.videoCaptionsUrl" default="";
+	// Set the default provider arg (local, vimeo or youtube)
+	param name="URL.provider" default="";
+	// The provider video ID is necessary for YouTube and Vimeo videos.
+	param name="URL.providerVideoId" default="";
+	// Our default cross origin value should be set to false
+	param name="URL.crossOrigin" default="false";
+	// We are using thumbnails on the admin edit post page
+	param name="URL.thumbnail" default="false";
+	// Variable to remove the height attribute for kendo cards
+	param name="URL.kcard" default="false";
+	// The kendo theme should be passed in if possible. We can get it later if it is not passed in.
+	param name="URL.kendoTheme" default="";
+	param name="YouTubeUrl" default="";
+	param name="VimeoUrl" default="";
+	param name="providerVideoId" default="";
+</cfscript>
 	
 <cfif !structKeyExists(URL, "postId") and !structKeyExists(URL, "pageCollectionId")>
 	<!--- Set the resonse header to 403 (denied) --->
-	<cfset getpagecontext().getresponse().setstatus(403)>
-	<!--- And abort --->
-	<cfabort>
+	<cfscript>
+		getpagecontext().getresponse().setstatus(403);
+		// And abort
+		abort;
+	</cfscript>
 <cfelse>
 	<!--- Get the individual post or, for a Page Collection's hero video, the collection instead -
 	getPageCollectionByPageCollectionId() returns the same MediaUrl field getPostByPostId() does, so the
 	MediaUrl-matching authorization below applies unchanged either way. A Page Collection has no PostHeader
 	(no directive system), so the PostHeader-contains checks are skipped in that case rather than erroring on a
 	key that doesn't exist. --->
-	<cfset isPageCollectionVideo = structKeyExists(URL, "pageCollectionId")>
-	<cfif isPageCollectionVideo>
-		<cfset getPost = application.blog.pageCollections.getPageCollectionByPageCollectionId(val(URL.pageCollectionId))>
-	<cfelse>
-		<cfset getPost = application.blog.posts.getPostByPostId(URL.postId,true,true)>
-	</cfif>
+	<cfscript>
+		isPageCollectionVideo = structKeyExists(URL, "pageCollectionId");
+		if (isPageCollectionVideo) {
+			getPost = application.blog.pageCollections.getPageCollectionByPageCollectionId(val(URL.pageCollectionId));
+		} else {
+			getPost = application.blog.posts.getPostByPostId(URL.postId,true,true);
+		}
+	</cfscript>
 	<cfif isDebug>
 		<cfdump var="#getPost#">
 		<cfoutput>
@@ -75,104 +83,108 @@ Check to see we are calling this to preview or display a video within a post. If
 			<cfif isDebug>
 				<cfdump var="#getMediaByUrl#">
 			</cfif>
-			<cfif len(getMediaByUrl)>
-				<cfset auth = true>
-			</cfif>
-			<!--- Finally, see if the post header contains the media URL or providerVideoId. It will when there is a Galaxie Blog Directive - not applicable to a Page Collection, which has no post header. --->
-			<cfif not isPageCollectionVideo and getPost[1]["PostHeader"] contains URL.videoUrl>
-				<cfset auth = true>
-			</cfif>
+			<cfscript>
+				if (len(getMediaByUrl)) {
+					auth = true;
+				}
+				// Finally, see if the post header contains the media URL or providerVideoId. It will when there is a Galaxie Blog Directive - not applicable to a Page Collection, which has no post header.
+				if (not isPageCollectionVideo and getPost[1]["PostHeader"] contains URL.videoUrl) {
+					auth = true;
+				}
+			</cfscript>
 		</cfif>
 	<cfelse>
-		<cfif not isPageCollectionVideo and getPost[1]["PostHeader"] contains URL.providerVideoId>
-        	<cfset auth = true>
-        </cfif>
-		<!--- Play the video if there is a mediaUrl and there is no videoUrl --->
-		<cfif len(getPost[1]["MediaUrl"])>
-			<cfset auth = true>
-		</cfif>
+		<cfscript>
+			if (not isPageCollectionVideo and getPost[1]["PostHeader"] contains URL.providerVideoId) {
+				auth = true;
+			}
+			// Play the video if there is a mediaUrl and there is no videoUrl
+			if (len(getPost[1]["MediaUrl"])) {
+				auth = true;
+			}
+		</cfscript>
 	</cfif><!---<cfif len( URL.videoUrl)>--->
 
 	<!--- Abort the request if not found --->
-	<cfif !auth>
-		<!--- Set the resonse header to 403 (denied) --->
-		<cfset getpagecontext().getresponse().setstatus(403)>
-		<!--- And abort --->
-		<cfabort>
-	</cfif>
+	<cfscript>
+		if (!auth) {
+			// Set the resonse header to 403 (denied)
+			getpagecontext().getresponse().setstatus(403);
+			// And abort
+			abort;
+		}
+	</cfscript>
 </cfif>
 	
 <!--- Get the current blog theme if it was not passed in --->
-<cfif URL.kendoTheme eq ''>
-	<cfset selectedThemeAlias = trim(application.blog.themes.getSelectedThemeAlias())>
-	<!--- Get the Theme data for this theme. --->
-	<cfset getTheme = application.blog.themes.getTheme(themeAlias=selectedThemeAlias)>	
-	<!--- Get the Kendo theme --->
-	<cfset kendoTheme = getTheme[1]["KendoTheme"]>
-</cfif>
-	
-<!--- Set the size of the video. This should be set smaller than the size of the iframe --->
-<cfif structKeyExists(URL,"thumbnail")>
-	<!--- The size of the iframe container is 235x130 --->
-	<cfset width = "213">
-	<cfset height = "110">
-<cfelse>
-	<cfset width = "768">
-	<cfset height = "432">
-</cfif>
-	
-<!--- Note: the incoming URL from youTube or vimeo is something like so: 'https://gregorysblog.org/galaxiePlayer.cfm?videoUrl=https://www.youtube.com/watch?v=fhtw7Dpntb4&posterUrl=&videoCaptionsUrl='
-We need to inspect the URL to determine the provider, ie youtube, vimeo or a local video file and adjust the code as necessary. --->
-	
-<!--- If the mediaId exists, get the URL to the video from the database --->
-<cfif URL.mediaId neq "">
-	<cfset videoUrl = application.blog.media.getMediaUrlByMediaId(URL.mediaId)>
-	<cfset provider = "local">
-<cfelse><!---<cfif URL.mediaId neq "">--->
-	<!--- Determine the provider (YouTube or Vimeo) --->
-	<cfif URL.videoUrl contains 'youtube' or URL.videoUrl contains '/youtu.be'>
-		<cfset provider = "youtube">
-	<cfelseif URL.videoUrl contains 'vimeo'>
-		<cfset provider = "vimeo">
-	<!--- The provider and videoProviderId may be sent using a Galaxie Blog Directive --->
-	<cfelseif len(URL.provider)>
-		<cfset provider = URL.provider>
-	<cfelse>
-		<cfset provider = "other">
-	</cfif>
-</cfif>
-			
-<!--- Try to get the provider video Id --->
-<cfif provider eq 'YouTube'>
-	<cfif not len(URL.providerVideoId)>
-		<!--- Get the YouTubeId --->
-		<cfset providerVideoId = application.blog.media.getYouTubeVideoId(URL.videoUrl)>
-	<cfelse>
-		<cfset providerVideoId = URL.providerVideoId>
-	</cfif>
-<cfelseif provider eq 'Vimeo'>
-	<cfif not len(URL.providerVideoId)>
-		<!--- Get the Vimeo ID --->
-		<cfset providerVideoId = application.blog.media.getVimeoVideoId(URL.videoUrl)>
-	<cfelse>
-		<cfset providerVideoId = URL.providerVideoId>
-	</cfif>
-</cfif><!---<cfif provider eq 'YouTube'>--->
-			
-<!--- Create the links to the video providers --->
-<cfif provider eq 'youtube'>
-	<cfif len(providerVideoId)>
-		<!--- The video is using the videeId --->
-		<cfset YouTubeUrl = "https://www.youtube.com/embed/" & providerVideoId & "?origin=" & application.blogHostUrl & "&iv_load_policy=3&modestbranding=1&playsinline=1&showinfo=0&rel=0&enablejsapi=1">
-	<cfelse>
-		<!--- Use the URL that was passed in. This may not work with YouTube videos. --->
-		<cfset YouTubeUrl = "https://www.youtube.com/embed/bTqVqk7FSmY?origin=https://www.gregoryalexander.com&amp;iv_load_policy=3&amp;modestbranding=1&amp;playsinline=1&amp;showinfo=0&amp;rel=0&amp;enablejsapi=1">
-	</cfif>
-	
-	<!---<cfset YouTubeUrl = "https://www.youtube.com/embed/" & URL.providerVideoId & "?origin=" & application.blogHostUrl & "&iv_load_policy=3&modestbranding=1&playsinline=1&showinfo=0&rel=0&enablejsapi=1">--->
-<cfelseif provider eq 'vimeo'>
-	<cfset vimeoUrl = "https://player.vimeo.com/video/" & URL.providerVideoId & "?loop=false&byline=false&portrait=false&title=false&speed=true&transparent=0&gesture=media">
-</cfif>
+<cfscript>
+	if (URL.kendoTheme eq '') {
+		selectedThemeAlias = trim(application.blog.themes.getSelectedThemeAlias());
+		// Get the Theme data for this theme.
+		getTheme = application.blog.themes.getTheme(themeAlias=selectedThemeAlias);
+		// Get the Kendo theme
+		kendoTheme = getTheme[1]["KendoTheme"];
+	}
+	// Set the size of the video. This should be set smaller than the size of the iframe
+	if (structKeyExists(URL,"thumbnail")) {
+		// The size of the iframe container is 235x130
+		width = "213";
+		height = "110";
+	} else {
+		width = "768";
+		height = "432";
+	}
+	// Note: the incoming URL from youTube or vimeo is something like so: 'https://gregorysblog.org/galaxiePlayer.cfm?videoUrl=https://www.youtube.com/watch?v=fhtw7Dpntb4&posterUrl=&videoCaptionsUrl='
+	// We need to inspect the URL to determine the provider, ie youtube, vimeo or a local video file and adjust the code as necessary.
+	// If the mediaId exists, get the URL to the video from the database
+	if (URL.mediaId neq "") {
+		videoUrl = application.blog.media.getMediaUrlByMediaId(URL.mediaId);
+		provider = "local";
+	} else {
+		// cfif URL.mediaId neq ""
+		// Determine the provider (YouTube or Vimeo)
+		if (URL.videoUrl contains 'youtube' or URL.videoUrl contains '/youtu.be') {
+			provider = "youtube";
+		} else if (URL.videoUrl contains 'vimeo') {
+			provider = "vimeo";
+			// The provider and videoProviderId may be sent using a Galaxie Blog Directive
+		} else if (len(URL.provider)) {
+			provider = URL.provider;
+		} else {
+			provider = "other";
+		}
+	}
+	// Try to get the provider video Id
+	if (provider eq 'YouTube') {
+		if (not len(URL.providerVideoId)) {
+			// Get the YouTubeId
+			providerVideoId = application.blog.media.getYouTubeVideoId(URL.videoUrl);
+		} else {
+			providerVideoId = URL.providerVideoId;
+		}
+	} else if (provider eq 'Vimeo') {
+		if (not len(URL.providerVideoId)) {
+			// Get the Vimeo ID
+			providerVideoId = application.blog.media.getVimeoVideoId(URL.videoUrl);
+		} else {
+			providerVideoId = URL.providerVideoId;
+		}
+	}
+	// cfif provider eq 'YouTube'
+	// Create the links to the video providers
+	if (provider eq 'youtube') {
+		if (len(providerVideoId)) {
+			// The video is using the videeId
+			YouTubeUrl = "https://www.youtube.com/embed/" & providerVideoId & "?origin=" & application.blogHostUrl & "&iv_load_policy=3&modestbranding=1&playsinline=1&showinfo=0&rel=0&enablejsapi=1";
+		} else {
+			// Use the URL that was passed in. This may not work with YouTube videos.
+			YouTubeUrl = "https://www.youtube.com/embed/bTqVqk7FSmY?origin=https://www.gregoryalexander.com&amp;iv_load_policy=3&amp;modestbranding=1&amp;playsinline=1&amp;showinfo=0&amp;rel=0&amp;enablejsapi=1";
+		}
+		// cfset YouTubeUrl = "https://www.youtube.com/embed/" & URL.providerVideoId & "?origin=" & application.blogHostUrl & "&iv_load_policy=3&modestbranding=1&playsinline=1&showinfo=0&rel=0&enablejsapi=1"
+	} else if (provider eq 'vimeo') {
+		vimeoUrl = "https://player.vimeo.com/video/" & URL.providerVideoId & "?loop=false&byline=false&portrait=false&title=false&speed=true&transparent=0&gesture=media";
+	}
+</cfscript>
 	
 </cfsilent>
 <!doctype html>

@@ -1,8 +1,10 @@
 <!doctype html>
 <cfsilent>
 <!--- jsGrid version of ../kendo/webForms.cfm - the Forms grid (window 83, 2026-10-13), used when Kendo Professional is not loaded. Same shape as ../jsGrid/pageCollections.cfm (whose button control customization below is reused as is). Delete uses deleteWebForm, which also deletes the form's submissions. --->
-<cfset gridName = "webFormsJsGrid">
-<cfset showEditButton = false>
+<cfscript>
+	gridName = "webFormsJsGrid";
+	showEditButton = false;
+</cfscript>
 </cfsilent>
 <html>
 <head><cfoutput>

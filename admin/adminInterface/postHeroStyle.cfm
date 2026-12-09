@@ -3,9 +3,11 @@ into a window of their own, opened from the Hero window's toolbar). How the hero
 heroStyleCards.cfm, as in Blog Options; a click saves it (ProxyController.cfc savePostHeroStyle). A moving hero or a full-page scene
 has its own look, so the cards don't show for one. optArgs is the postId. --->
 <cfsilent>
-<cfset heroStylePost = entityLoadByPK("Post", val(URL.optArgs))>
-<cfset heroStyleScene = isNull(heroStylePost) ? {} : application.blog.getScenes().getPostSceneStill(val(URL.optArgs))>
-<cfset blockClass = HtmlUtilsObj.getKendoClass('')>
+<cfscript>
+	heroStylePost = entityLoadByPK("Post", val(URL.optArgs));
+	heroStyleScene = isNull(heroStylePost) ? {} : application.blog.getScenes().getPostSceneStill(val(URL.optArgs));
+	blockClass = HtmlUtilsObj.getKendoClass('');
+</cfscript>
 </cfsilent>
 <cfif isNull(heroStylePost)>
 	<p>This post no longer exists.</p>
@@ -20,16 +22,20 @@ has its own look, so the cards don't show for one. optArgs is the postId. --->
 	<cfelse>
 		How the hero shows on this post's own page. Point at a card to see it move; a click saves it. Carousels, maps and videos always show as they are.
 		<span id="postHeroStyleSaved" class="k-form-hint" style="margin-left: 6px;"></span>
-		<cfset heroCardsId = "postHeroStyle">
-		<cfset heroCardsName = "">
-		<cfset heroCardsValue = heroStylePost.getHeroStyle() ?: "">
-		<cfset heroCardsBlogChoice = createObject("component", application.rendererComponentPath).getPostHeroStyle("")>
-		<cfset heroCardsSmall = true>
+		<cfscript>
+			heroCardsId = "postHeroStyle";
+			heroCardsName = "";
+			heroCardsValue = heroStylePost.getHeroStyle() ?: "";
+			heroCardsBlogChoice = createObject("component", application.rendererComponentPath).getPostHeroStyle("");
+			heroCardsSmall = true;
+		</cfscript>
 		<cfinclude template="heroStyleCards.cfm">
 		<!--- How the heading moves (5.03, 11-06, owner): the Moving hero wizard's choices, for the scene styles. The classic hero has no
 		scroll effects, so the choice is greyed out for it. Saved on change (ProxyController.cfc savePostHeroTextMotion). --->
-		<cfset heroTextMotionValue = heroStylePost.getHeroTextMotion() ?: "">
-		<cfset heroTextMotionSplit = application.blog.getScenes().getSetting("librarySource", "cdn") neq "local" or arrayFind(application.blog.getScenes().getLocalLibraryFiles(), "SplitText.min.js")>
+		<cfscript>
+			heroTextMotionValue = heroStylePost.getHeroTextMotion() ?: "";
+			heroTextMotionSplit = application.blog.getScenes().getSetting("librarySource", "cdn") neq "local" or arrayFind(application.blog.getScenes().getLocalLibraryFiles(), "SplitText.min.js");
+		</cfscript>
 		<div style="margin-top: 14px;">
 			<label for="postHeroTextMotion" class="adminBlockHeading" style="display: block; margin-bottom: 6px;">How the heading moves</label>
 			<select id="postHeroTextMotion" style="width: 360px; max-width: 95%;">

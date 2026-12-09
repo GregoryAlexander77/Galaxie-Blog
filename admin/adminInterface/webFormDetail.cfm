@@ -2,43 +2,47 @@
 0 makes a new form. Saved by ProxyController.cfc's saveWebForm -> application.webForms.saveForm (models/WebForms.cfc),
 which checks everything again on the server. A field keeps its id while it is edited, so its stored key (FieldName) - and
 the submissions already received - stay matched to it when the label changes. --->
-<cfset webFormId = val(URL.optArgs)>
-<cfset webForm = webFormId gt 0 ? application.webForms.getForm(webFormId = webFormId) : {}>
-<cfset isNewWebForm = structIsEmpty(webForm)>
-<!--- A new form starts from one of the starter templates (WebForms.cfc's getStarterTemplates): Contact until the owner picks another under "Start from". --->
-<cfset webFormStarterTemplates = isNewWebForm ? application.webForms.getStarterTemplates() : []>
-<cfset webFormTitleFromSearch = "">
-<cfif isNewWebForm>
-	<cfset webFormStarter = webFormStarterTemplates[1]>
-	<cfloop array="#webFormStarterTemplates#" index="thisStarter">
-		<cfif thisStarter.key eq "contact"><cfset webFormStarter = thisStarter></cfif>
-	</cfloop>
-	<cfset webForm = {
+<cfscript>
+	webFormId = val(URL.optArgs);
+	webForm = webFormId gt 0 ? application.webForms.getForm(webFormId = webFormId) : {};
+	isNewWebForm = structIsEmpty(webForm);
+	// A new form starts from one of the starter templates (WebForms.cfc's getStarterTemplates): Contact until the owner picks another under "Start from".
+	webFormStarterTemplates = isNewWebForm ? application.webForms.getStarterTemplates() : [];
+	webFormTitleFromSearch = "";
+	if (isNewWebForm) {
+		webFormStarter = webFormStarterTemplates[1];
+		for (thisStarter in webFormStarterTemplates) {
+			if (thisStarter.key eq "contact") {
+				webFormStarter = thisStarter;
+			}
+		}
+		webForm = {
 		webFormId: 0, title: webFormStarter.title, alias: "", description: webFormStarter.description, buttonLabel: webFormStarter.buttonLabel,
 		confirmationMessage: webFormStarter.confirmationMessage, confirmationUrl: "", notifyEmails: "",
 		offerSubscribe: webFormStarter.offerSubscribe, requireCaptcha: application.useCaptcha, active: true,
 		publicList: webFormStarter.publicList, showOnMode: webFormStarter.showOnMode, sendAccess: "", showOnPosts: [],
 		fields: webFormStarter.fields
-	}>
-	<!--- A new form built from the Insert Form window (86) starts with the title typed in its search (otherArgs), whichever template is picked. --->
-	<!--- createAdminInterfaceWindow sends the text "undefined" when no otherArgs is given. --->
-	<cfif structKeyExists(URL, "otherArgs") and len(trim(URL.otherArgs)) and not listFindNoCase("undefined,null", trim(URL.otherArgs))>
-		<cfset webFormTitleFromSearch = left(trim(URL.otherArgs), 125)>
-		<cfset webForm.title = webFormTitleFromSearch>
-	</cfif>
-</cfif>
-<cfset webFormFieldTypes = application.webForms.getFieldTypes()>
-<!--- What the script below needs: the fields as saved, and the field types for the dropdown. --->
-<cfset webFormFieldsForJs = []>
-<cfloop array="#webForm.fields#" index="thisField">
-	<cfset arrayAppend(webFormFieldsForJs, { "webFormFieldId": thisField.webFormFieldId, "label": thisField.label, "fieldType": thisField.fieldType, "required": thisField.required, "placeholder": thisField.placeholder, "helpText": thisField.helpText, "options": thisField.options, "choiceLimits": structKeyExists(thisField, "choiceLimits") ? thisField.choiceLimits : {}, "showPublic": structKeyExists(thisField, "showPublic") and thisField.showPublic })>
-</cfloop>
-<!--- On the site (2026-10-13): every post and page for "Show on", and the ones the form is on now. --->
-<cfset webFormPostChoices = application.webForms.getPostChoices()>
-<cfset webFormShowOnIds = []>
-<cfloop array="#webForm.showOnPosts#" index="thisShowOnPost">
-	<cfset arrayAppend(webFormShowOnIds, thisShowOnPost.postId)>
-</cfloop>
+	};
+		// A new form built from the Insert Form window (86) starts with the title typed in its search (otherArgs), whichever template is picked.
+		// createAdminInterfaceWindow sends the text "undefined" when no otherArgs is given.
+		if (structKeyExists(URL, "otherArgs") and len(trim(URL.otherArgs)) and not listFindNoCase("undefined,null", trim(URL.otherArgs))) {
+			webFormTitleFromSearch = left(trim(URL.otherArgs), 125);
+			webForm.title = webFormTitleFromSearch;
+		}
+	}
+	webFormFieldTypes = application.webForms.getFieldTypes();
+	// What the script below needs: the fields as saved, and the field types for the dropdown.
+	webFormFieldsForJs = [];
+	for (thisField in webForm.fields) {
+		arrayAppend(webFormFieldsForJs, { "webFormFieldId": thisField.webFormFieldId, "label": thisField.label, "fieldType": thisField.fieldType, "required": thisField.required, "placeholder": thisField.placeholder, "helpText": thisField.helpText, "options": thisField.options, "choiceLimits": structKeyExists(thisField, "choiceLimits") ? thisField.choiceLimits : {}, "showPublic": structKeyExists(thisField, "showPublic") and thisField.showPublic });
+	}
+	// On the site (2026-10-13): every post and page for "Show on", and the ones the form is on now.
+	webFormPostChoices = application.webForms.getPostChoices();
+	webFormShowOnIds = [];
+	for (thisShowOnPost in webForm.showOnPosts) {
+		arrayAppend(webFormShowOnIds, thisShowOnPost.postId);
+	}
+</cfscript>
 
 <style>
 	#webFormFieldsBody .webFormFieldRow > td { border-top: 1px solid #e2e2e2; vertical-align: top; padding-top: 8px; }
@@ -523,7 +527,10 @@ the submissions already received - stay matched to it when the label changes. --
 		<td class="#blockClass#"><button id="webFormSubmit" type="button" class="k-button k-primary">Save</button></td>
 	</tr>
 	<!--- Notes (2026-10-22): a private note on this, at the bottom of the window. --->
-	<cfset notesKind = "form"><cfset notesItemId = webFormId><cfinclude template="adminNotes.cfm">
+	<cfscript>
+		notesKind = "form";
+		notesItemId = webFormId;
+	</cfscript><cfinclude template="adminNotes.cfm">
 </table>
 </form>
 </cfoutput>

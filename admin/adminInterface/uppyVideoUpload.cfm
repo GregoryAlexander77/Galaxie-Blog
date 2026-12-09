@@ -10,27 +10,25 @@
 	<!--- Opened from enclosureImageEditor.cfm's own "Video" button for a Page Collection hero - see that file's
 	window.currentEnclosureEntityType comment, which is what puts 'pageCollection' into URL.entityType here (this
 	window's own optArgs slot is already the pageCollectionId in that case, same slot Post/Page uses for postId). --->
-	<cfset isPageCollectionEnclosure = (isDefined("URL.entityType") and URL.entityType eq 'pageCollection')>
-
-	<!--- Get the current content by the mediaId if available ( getPostByPostId(postId, showPendingPosts, showRemovedPosts) ). Not meaningful for a Page Collection - it has no TinyMCE content to pre-fill, see below. --->
-	<cfif not isPageCollectionEnclosure and len(URL.optArgs)>
-		<cfset getPost = application.blog.posts.getPostByPostId(URL.optArgs,true,true)>
-	<!---<cfdump var="#getPost#"> --->
-
-		<!---*********************     Handle media      *********************--->
-		<!--- There are two references to the media, a path and a URL. The previous versions of BlogCfc did not use the URL so we need to check if the mediaUrl is present and extract it from the path if it does not exist. --->
-		<cfset mediaId = getPost[1]["MediaId"]>
-	</cfif>
-	
-	<!--- Set the uppy theme. --->
-	<cfif darkTheme>
-		<cfset uppyTheme = 'dark'>
-	<cfelse>
-		<cfset uppyTheme = 'light'>
-	</cfif>
-		
-	<!--- Not used yet- Get the kendo primay button color in order to reset the uppy actionBtn--upload color --->
-	<cfset primaryButtonColor = application.blog.themes.getPrimaryColorsByTheme(kendoTheme:kendoTheme,setting:'accentColor')>
+	<cfscript>
+		isPageCollectionEnclosure = (isDefined("URL.entityType") and URL.entityType eq 'pageCollection');
+		// Get the current content by the mediaId if available ( getPostByPostId(postId, showPendingPosts, showRemovedPosts) ). Not meaningful for a Page Collection - it has no TinyMCE content to pre-fill, see below.
+		if (not isPageCollectionEnclosure and len(URL.optArgs)) {
+			getPost = application.blog.posts.getPostByPostId(URL.optArgs,true,true);
+			// cfdump var="#getPost#"
+			// *********************     Handle media      *********************
+			// There are two references to the media, a path and a URL. The previous versions of BlogCfc did not use the URL so we need to check if the mediaUrl is present and extract it from the path if it does not exist.
+			mediaId = getPost[1]["MediaId"];
+		}
+		// Set the uppy theme.
+		if (darkTheme) {
+			uppyTheme = 'dark';
+		} else {
+			uppyTheme = 'light';
+		}
+		// Not used yet- Get the kendo primay button color in order to reset the uppy actionBtn--upload color
+		primaryButtonColor = application.blog.themes.getPrimaryColorsByTheme(kendoTheme:kendoTheme,setting:'accentColor');
+	</cfscript>
 	</cfsilent>
 	<!---<cfoutput>primaryButtonColor: #primaryButtonColor#</cfoutput>--->
     <div id="videoUpload"></div>

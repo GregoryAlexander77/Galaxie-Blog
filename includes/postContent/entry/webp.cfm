@@ -104,13 +104,15 @@ var scenes = [{
 <p>Currently, with the exception of Safari- most modern HTML5 capable browsers support webp images. To determine if a browser supports the next generation format is relatively easy. Thankfully, nearly all modern browsers will include webp support in the header if the browser supports the webp next gen image. Here is the ColdFusion script that I developed.</p>
 <code>
 <!--- Determine if the http accept header contains webp. The getHttpRequestData().headers is a structure and we are targetting the accept element in the array. Note: nearly all modern browsers will include this if the browser supports the webp next gen image. --->
-<cfset acceptHeader = getHttpRequestData().headers["accept"]>
-<!--- Does the header accept webp? --->
-<cfif findNoCase("webp", acceptHeader) gt 0>
-	<cfset clientAcceptsWebP = true>
-<cfelse>
-	<cfset clientAcceptsWebP = false>
-</cfif>
+<cfscript>
+	acceptHeader = getHttpRequestData().headers["accept"];
+	// Does the header accept webp?
+	if (findNoCase("webp", acceptHeader) gt 0) {
+		clientAcceptsWebP = true;
+	} else {
+		clientAcceptsWebP = false;
+	}
+</cfscript>
 </code>
 		
 <p><b>A hybrid server side and client side approach</b></p>
@@ -120,21 +122,23 @@ var scenes = [{
 
 <code>
 <!--- Determine if the webP mime type is set up on the server. --->
-	<cffunction name="serverSupportsWebP" access="public" returntype="boolean" output="yes">
-		<!--- Note: we need to eliminate https from the root URL if it exists. I ran into errors trying this with https (a cryptic certificate error). --->
-		<cfset thisUrl = replaceNoCase(application.rootUrl, "https", "http")>
-		<!--- The headerBodyDivider image is a tiny .webp image (around 1k). We are going to read this, and if it was found and the mime type is correct, we will assumed that the mime type is correct. Otherwise, we will determine that the server does not support the webp mime type. --->
-		<cfhttp method="get" URL="#thisUrl#/images/divider/headerBodyDivider.webp">
-			
-		<!--- Was the webp image found? --->
-		<cfif cfhttp.mimeType contains 'webp'>
-			<cfset webp = true>
-		<cfelse>
-			<cfset webp = false>
-		</cfif>
-		<!--- Return it. --->
-		<cfreturn webp>
-	</cffunction>	
+	<cfscript>
+		public boolean function serverSupportsWebP() output="yes" {
+			// Note: we need to eliminate https from the root URL if it exists. I ran into errors trying this with https (a cryptic certificate error).
+			thisUrl = replaceNoCase(application.rootUrl, "https", "http");
+			// The headerBodyDivider image is a tiny .webp image (around 1k). We are going to read this, and if it was found and the mime type is correct, we will assumed that the mime type is correct. Otherwise, we will determine that the server does not support the webp mime type.
+			cfhttp(method="get", URL="#thisUrl#/images/divider/headerBodyDivider.webp");
+			// Was the webp image found?
+			if (cfhttp.mimeType contains 'webp') {
+				webp = true;
+			} else {
+				webp = false;
+			}
+			// Return it.
+			return webp;
+		}
+
+	</cfscript>	
 </code>
 
 <p>In my code, I either use the server side logic above to test both the server and the client for webp support, or I use a hybrid approach where I save the result of the serverSupportsWebP server side function and test for support using javascript on the client like so:</p>
@@ -165,25 +169,25 @@ var scenes = [{
 				
 <code>
 	<!--- Determine if the http accept header contains webp. The getHttpRequestData().headers is a structure and we are targetting the accept element in the array. Note: nearly all modern browsers will include this if the browser supports the webp next gen image. --->
-	<cfset acceptHeader = getHttpRequestData().headers["accept"]>
-	<!--- Does the header accept webp? --->
-	<cfif findNoCase("webp", acceptHeader) gt 0>
-		<cfset clientAcceptsWebP = true>
-	<cfelse>
-		<cfset clientAcceptsWebP = false>
-	</cfif>
-		
-	<!--- Logic to determine if the server has the necessary webp mime type was done in the application.cfc template. We will use the application.serverSupportsWebP variable that the mime type is installed on the server. Of course, both the client and the server need to support webp images before we can deliver them.---> 
-	<cfif application.serverSupportsWebP and clientAcceptsWebP>
-		<cfset webpImageSupported = true>
-	<cfelse>
-		<cfset webpImageSupported = false>
-	</cfif>
-		
-	<cfif webpImageSupported>
-		<!--- Overwrite the headerBodyDividerImage var and change the extension to .webp --->
-		<cfset headerBodyDividerImage = replaceNoCase(headerBodyDividerImage, '.png', '.webp')>
-	</cfif>
+	<cfscript>
+		acceptHeader = getHttpRequestData().headers["accept"];
+		// Does the header accept webp?
+		if (findNoCase("webp", acceptHeader) gt 0) {
+			clientAcceptsWebP = true;
+		} else {
+			clientAcceptsWebP = false;
+		}
+		// Logic to determine if the server has the necessary webp mime type was done in the application.cfc template. We will use the application.serverSupportsWebP variable that the mime type is installed on the server. Of course, both the client and the server need to support webp images before we can deliver them.
+		if (application.serverSupportsWebP and clientAcceptsWebP) {
+			webpImageSupported = true;
+		} else {
+			webpImageSupported = false;
+		}
+		if (webpImageSupported) {
+			// Overwrite the headerBodyDividerImage var and change the extension to .webp
+			headerBodyDividerImage = replaceNoCase(headerBodyDividerImage, '.png', '.webp');
+		}
+	</cfscript>
 </code>
 
 <p><b>Tips</b></p>

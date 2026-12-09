@@ -15,39 +15,35 @@
 	<cflocation url="index.cfm" addToken="false">
 </cfif>--->
 
-<cfset rootDirectory = getDirectoryFromPath(getCurrentTemplatePath())>
-<cfset rootDirectory = reReplaceNoCase(rootDirectory, "[\\/]admin", "")>
-<cfparam name="url.dir" default="/">
-
-<!--- do not allow any .. --->
-<cfif find("..", url.dir)>
-	<cfset url.dir = "/">
-</cfif>
-
-<cfset currentDirectory = rootDirectory & url.dir>
-
-<cfif structKeyExists(url, "download")>
-	<cfset fullfile = currentDirectory & url.download>
-	<cfif fileExists(fullFile)>
-		<cfheader name="Content-disposition" value="attachment;filename=#url.download#">		
-		<cfcontent file="#fullfile#" type="application/unknown">		
-	</cfif>
-</cfif>
-
-<cfif structKeyExists(url, "delete")>
-	<cfset fullfile = currentDirectory & url.delete>
-	<cfif fileExists(fullFile)>
-		<cffile action="delete" file="#fullfile#">
-	</cfif>
-</cfif>
-
-<cfif structKeyExists(form, "cancel")>
-	<cflocation url="index.cfm" addToken="false">
-</cfif>
-
-<cfif structKeyExists(form, "fileupload")>
-	<cffile action="upload" filefield="form.newfile" destination="#currentDirectory#" nameconflict="overwrite">
-</cfif>
+<cfscript>
+	rootDirectory = getDirectoryFromPath(getCurrentTemplatePath());
+	rootDirectory = reReplaceNoCase(rootDirectory, "[\\/]admin", "");
+	param name="url.dir" default="/";
+	// do not allow any ..
+	if (find("..", url.dir)) {
+		url.dir = "/";
+	}
+	currentDirectory = rootDirectory & url.dir;
+	if (structKeyExists(url, "download")) {
+		fullfile = currentDirectory & url.download;
+		if (fileExists(fullFile)) {
+			cfheader(name="Content-disposition", value="attachment;filename=#url.download#");
+			cfcontent(file=fullfile, type="application/unknown");
+		}
+	}
+	if (structKeyExists(url, "delete")) {
+		fullfile = currentDirectory & url.delete;
+		if (fileExists(fullFile)) {
+			cffile(action="delete", file=fullfile);
+		}
+	}
+	if (structKeyExists(form, "cancel")) {
+		location(url="index.cfm", addToken="false");
+	}
+	if (structKeyExists(form, "fileupload")) {
+		cffile(action="upload", filefield="form.newfile", destination=currentDirectory, nameconflict="overwrite");
+	}
+</cfscript>
 
 <!---<cfmodule template="../tags/adminlayout.cfm" title="File Manager">--->
 
@@ -92,30 +88,35 @@
 			<cfif type is "Dir">
 				<img src="#application.rooturl#/images/folder.png"> <a href="filemanager.cfm?dir=#url.dir##urlencodedformat(name)#/">#name#</a>
 			<cfelse>
-				<cfswitch expression="#listLast(name,".")#">
-					<cfcase value="xls,ods">
-						<cfset img = "page_white_excel.png">
-					</cfcase>
-					<cfcase value="ppt">
-						<cfset img = "page_white_powerpoint.png">
-					</cfcase>
-					<cfcase value="doc,odt">
-						<cfset img = "page_white_word.png">
-					</cfcase>										
-					<cfcase value="cfm">
-						<cfset img = "page_white_coldfusion.png">
-					</cfcase>
-					<cfcase value="zip">
-						<cfset img = "page_white_compressed.png">
-					</cfcase>
-					<cfcase value="gif,jpg,png">
-						<cfset img = "photo.png">
-					</cfcase>
-					<cfdefaultcase>
-						<cfset img = "page_white_text.png">
-					</cfdefaultcase>
-					
-				</cfswitch>
+				<cfscript>
+					switch (listLast(name,".")) {
+						case "xls":
+						case "ods":
+							img = "page_white_excel.png";
+							break;
+						case "ppt":
+							img = "page_white_powerpoint.png";
+							break;
+						case "doc":
+						case "odt":
+							img = "page_white_word.png";
+							break;
+						case "cfm":
+							img = "page_white_coldfusion.png";
+							break;
+						case "zip":
+							img = "page_white_compressed.png";
+							break;
+						case "gif":
+						case "jpg":
+						case "png":
+							img = "photo.png";
+							break;
+						default:
+							img = "page_white_text.png";
+							break;
+					}
+				</cfscript>
 
 				<img src="#application.rooturl#/images/#img#"> #name#
 

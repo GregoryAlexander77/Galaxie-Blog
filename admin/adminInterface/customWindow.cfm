@@ -8,10 +8,11 @@
 	--->
 	
 	<!--- Instantiate the Render.cfc. This will be used to render our directives and create video and map thumbnails --->
-	<cfobject component="#application.rendererComponentPath#" name="RendererObj">
-
-	<!--- Get all custom windows for this post. --->
-	<cfset getCustomWindows = application.blog.getCustomWindowContent(URL.optArgs)>
+	<cfscript>
+		RendererObj = createObject("component", application.rendererComponentPath);
+		// Get all custom windows for this post.
+		getCustomWindows = application.blog.getCustomWindowContent(URL.optArgs);
+	</cfscript>
 	<!---<cfdump var="#getCustomWindows#">--->
 	<style>
 		label {
@@ -49,9 +50,11 @@
 		<table align="center" class="k-content" width="100%" cellpadding="2" cellspacing="0">
 		  <cfsilent>
 			<!---The first content class in the table should be empty. --->
-			<cfset thisContentClass = HtmlUtilsObj.getKendoClass('')>
-			<!--- Set the colspan property for borders --->
-			<cfset thisColSpan = "2">
+			<cfscript>
+				thisContentClass = HtmlUtilsObj.getKendoClass('');
+				// Set the colspan property for borders
+				thisColSpan = "2";
+			</cfscript>
 		  </cfsilent>
 		  <tr height="1px">
 			  <td align="left" valign="top" colspan="2" class="<cfoutput>#thisContentClass#</cfoutput>">
@@ -82,11 +85,13 @@
 		<!--- Loop through the windows to allow the user to select the window that they want to edit --->
 		<cfloop from="1" to="#arrayLen(getCustomWindows)#" index="i">
 		  <cfsilent>
-		  <cfset customWindowId = getCustomWindows[i]['CustomWindowContentId']>
-		  <cfset title = getCustomWindows[i]['WindowTitle']>
-		  <!--- Set the class for alternating rows. --->
-		  <!--- After the first row, the content class should be the current class. --->
-		  <cfset thisContentClass = HtmlUtilsObj.getKendoClass(thisContentClass)>
+		  <cfscript>
+			customWindowId = getCustomWindows[i]['CustomWindowContentId'];
+			title = getCustomWindows[i]['WindowTitle'];
+			// Set the class for alternating rows.
+			// After the first row, the content class should be the current class.
+			thisContentClass = HtmlUtilsObj.getKendoClass(thisContentClass);
+		  </cfscript>
 		  </cfsilent>
 		  <!-- Border -->
 		  <tr height="2px">
@@ -132,44 +137,45 @@
 		
 		<!---<cfdump var="#URL#">--->
 		<!--- Get the content detail ( ( getCustomWindowContentById(customWindowId) ) ). Note: the postId here is URL.otherArgs --->
-		<cfif isDefined("URL.otherArgs") and isNumeric(URL.otherArgs)>
-			<cfset getCustomWindowContent = application.blog.getCustomWindowContentById(URL.otherArgs)>
-			<cfset otherArgs = URL.otherArgs>
-		<cfelse>
-			<cfif arrayLen(getCustomWindows) eq 1>
-				<!--- If there is only record in the getCustomWindows query, get the result --->
-				<cfset getCustomWindowContent = application.blog.getCustomWindowContentById(getCustomWindows[1]["CustomWindowContentId"])>
-				<cfset otherArgs = getCustomWindows[1]["CustomWindowContentId"]>
-			<cfelse>
-				<!--- This is a new record for the post. --->
-				<cfset otherArgs = 0>
-				<cfset getCustomWindowContent = application.blog.getCustomWindowContentById(0)>
-			</cfif>
-		</cfif>
-		<!---<cfdump var="#getCustomWindowContent#">--->
-
-		<!--- Get the Content if it exists --->
-		<cfif arrayLen(getCustomWindowContent)>
-			<cfset buttonLabel = getCustomWindowContent[1]["ButtonLabel"]>
-			<cfset windowTitle = getCustomWindowContent[1]["WindowTitle"]>
-			<cfset windowHeight = getCustomWindowContent[1]["WindowHeight"]>
-			<cfset windowWidth = getCustomWindowContent[1]["WindowWidth"]>
-			<cfset cfincludePath = getCustomWindowContent[1]["CfincludePath"]>
-			<cfset content = getCustomWindowContent[1]["Content"]>
-		<cfelse>
-			<cfset buttonLabel = "">
-			<cfset windowTitle = "">
-			<cfset windowHeight = "">
-			<cfset windowWidth = "">
-			<cfset cfincludePath = "">
-			<cfset content = "">
-		</cfif>
-		<!--- Determine the existing unit of measure. Will use pixels if nothing is present --->
-		<cfif windowWidth contains '%'>
-			<cfset userMeasurement = '%'>
-		<cfelse>
-			<cfset userMeasurement = 'px'>
-		</cfif>
+		<cfscript>
+			if (isDefined("URL.otherArgs") and isNumeric(URL.otherArgs)) {
+				getCustomWindowContent = application.blog.getCustomWindowContentById(URL.otherArgs);
+				otherArgs = URL.otherArgs;
+			} else {
+				if (arrayLen(getCustomWindows) eq 1) {
+					// If there is only record in the getCustomWindows query, get the result
+					getCustomWindowContent = application.blog.getCustomWindowContentById(getCustomWindows[1]["CustomWindowContentId"]);
+					otherArgs = getCustomWindows[1]["CustomWindowContentId"];
+				} else {
+					// This is a new record for the post.
+					otherArgs = 0;
+					getCustomWindowContent = application.blog.getCustomWindowContentById(0);
+				}
+			}
+			// cfdump var="#getCustomWindowContent#"
+			// Get the Content if it exists
+			if (arrayLen(getCustomWindowContent)) {
+				buttonLabel = getCustomWindowContent[1]["ButtonLabel"];
+				windowTitle = getCustomWindowContent[1]["WindowTitle"];
+				windowHeight = getCustomWindowContent[1]["WindowHeight"];
+				windowWidth = getCustomWindowContent[1]["WindowWidth"];
+				cfincludePath = getCustomWindowContent[1]["CfincludePath"];
+				content = getCustomWindowContent[1]["Content"];
+			} else {
+				buttonLabel = "";
+				windowTitle = "";
+				windowHeight = "";
+				windowWidth = "";
+				cfincludePath = "";
+				content = "";
+			}
+			// Determine the existing unit of measure. Will use pixels if nothing is present
+			if (windowWidth contains '%') {
+				userMeasurement = '%';
+			} else {
+				userMeasurement = 'px';
+			}
+		</cfscript>
 				
 		<!---//***************************************************************************************************************
 					TinyMce Scripts
@@ -178,25 +184,27 @@
 		<!---********************* Custom Content editor *********************--->
 		<!--- Set the common vars for tinymce. --->
 		<cfsilent>
-		<cfset selectorId = "customWindowEditor">
-		<cfif smallScreen>
-			<cfset editorHeight = "600">
-		<cfelse>
-			<cfset editorHeight = "650">
-		</cfif>
-		<!--- This string is used by the tiny mce editor to handle image uploads --->
-		<cfset imageHandlerUrl = application.baseUrl & "/api/Media.cfc?method=uploadImage&mediaProcessType=post&mediaType=image&postId=" & URL.optArgs & "&selectorId=" & selectorId & "&csrfToken=" & csrfToken>
-		<cfset contentVar = content><!---EncodeForHTMLAttribute--->
-		<cfset imageMediaIdField = "imageMediaId">
-		<cfset imageClass = "entryImage">
-
-		<cfif smallScreen>
-			<cfset toolbarString = "undo redo | bold italic | link | image media fancyBoxGallery">
-		<cfelse>
-			<cfset toolbarString = "insertfile undo redo | styleselect | bold italic | alignleft aligncenter alignright alignjustify | bullist numlist outdent indent | link | image editimage fancyBoxGallery | media | map mapRouting | customWindow | hr emoticons">
-		</cfif>
-		<cfset includeGallery = true>
-		<cfset includeCustomWindow = true>
+		<cfscript>
+			selectorId = "customWindowEditor";
+			if (smallScreen) {
+				editorHeight = "600";
+			} else {
+				editorHeight = "650";
+			}
+			// This string is used by the tiny mce editor to handle image uploads
+			imageHandlerUrl = application.baseUrl & "/api/Media.cfc?method=uploadImage&mediaProcessType=post&mediaType=image&postId=" & URL.optArgs & "&selectorId=" & selectorId & "&csrfToken=" & csrfToken;
+			contentVar = content;
+			// EncodeForHTMLAttribute
+			imageMediaIdField = "imageMediaId";
+			imageClass = "entryImage";
+			if (smallScreen) {
+				toolbarString = "undo redo | bold italic | link | image media fancyBoxGallery";
+			} else {
+				toolbarString = "insertfile undo redo | styleselect | bold italic | alignleft aligncenter alignright alignjustify | bullist numlist outdent indent | link | image editimage fancyBoxGallery | media | map mapRouting | customWindow | hr emoticons";
+			}
+			includeGallery = true;
+			includeCustomWindow = true;
+		</cfscript>
 		</cfsilent>
 
 		<!--- Include the tinymce js template --->
@@ -364,9 +372,11 @@
 		<table align="center" class="k-content" width="100%" cellpadding="2" cellspacing="0">
 		  <cfsilent>
 			<!---The first content class in the table should be empty. --->
-			<cfset thisContentClass = HtmlUtilsObj.getKendoClass('')>
-			<!--- Set the colspan property for borders --->
-			<cfset thisColSpan = "2">
+			<cfscript>
+				thisContentClass = HtmlUtilsObj.getKendoClass('');
+				// Set the colspan property for borders
+				thisColSpan = "2";
+			</cfscript>
 		  </cfsilent>
 
 		  <tr height="1px">

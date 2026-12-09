@@ -1,20 +1,22 @@
 	<!---<cfdump var="#URL#">--->
 	<!--- Note: this template is used in two spots- on the post page when the category is not found when the user types a category on the dropdown, and on the category grid when the user clicks on the new category button. On the post page, the typed in category will appear along with the suggested alias. On the category grid, only the category will be shown with no alias. ---> 
 	
-	<cfif isDefined("URL.optArgs") and len(URL.optArgs)>
-		<!--- Preset the vars --->
-		<!--- Get the category from the url. --->
-		<cfset category = URL.optArgs>
-		<!--- Make the category alias --->
-		<cfset categoryAlias = application.blog.makeAlias(URL.optArgs)>
-	<cfelse>
-		<cfset category = "">
-		<cfset categoryAlias = "">
-	</cfif>
-	<!--- Get a list of category names and aliases for validation purposes --->
-	<cfset categoryList = application.blog.categories.getCategoryList('categoryList')>
-	<!--- Get a list of the aliases --->
-	<cfset categoryAliasList = application.blog.categories.getCategoryList('categoryAliasList')>
+	<cfscript>
+		if (isDefined("URL.optArgs") and len(URL.optArgs)) {
+			// Preset the vars
+			// Get the category from the url.
+			category = URL.optArgs;
+			// Make the category alias
+			categoryAlias = application.blog.makeAlias(URL.optArgs);
+		} else {
+			category = "";
+			categoryAlias = "";
+		}
+		// Get a list of category names and aliases for validation purposes
+		categoryList = application.blog.categories.getCategoryList('categoryList');
+		// Get a list of the aliases
+		categoryAliasList = application.blog.categories.getCategoryList('categoryAliasList');
+	</cfscript>
 		
 	<script>
 		
@@ -189,9 +191,11 @@
 	<table align="center" class="k-content tableBorder" width="100%" cellpadding="2" cellspacing="0" border="0">
 	  <cfsilent>
 			<!---The first content class in the table should be empty. --->
-			<cfset thisContentClass = HtmlUtilsObj.getKendoClass('')>
-			<!--- Set the colspan property for borders --->
-			<cfset thisColSpan = "2">
+			<cfscript>
+				thisContentClass = HtmlUtilsObj.getKendoClass('');
+				// Set the colspan property for borders
+				thisColSpan = "2";
+			</cfscript>
 	  </cfsilent>
 	  <tr height="1px">
 		  <td align="left" valign="top" colspan="2" class="<cfoutput>#thisContentClass#</cfoutput>"></td>

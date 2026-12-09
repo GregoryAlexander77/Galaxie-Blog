@@ -1,8 +1,10 @@
 <cfsilent>
-<cfset qs = cgi.query_string>
-<cfset qs = reReplace(qs, "logout=[^&]+", "")>
-<!--- Include our string utils object to trim strings --->
-<cfobject component="#application.stringUtilsComponentPath#" name="StringUtilsObj">
+<cfscript>
+	qs = cgi.query_string;
+	qs = reReplace(qs, "logout=[^&]+", "");
+	// Include our string utils object to trim strings
+	StringUtilsObj = createObject("component", application.stringUtilsComponentPath);
+</cfscript>
 </cfsilent>
 <!---application.Udf.isLoggedIn():<cfoutput>#application.Udf.isLoggedIn()#</cfoutput>--->
 	
@@ -29,27 +31,32 @@
 		<!--- Two-step sign-in (2026-11-15, models/TwoStep.cfc): the password was right, now the code from their app (stage code).
 		Step 3 (2026-11-16): when the blog requires it and they haven't set it up, they set it up here first (stage setup), then see
 		their recovery codes once (stage codes), then they're signed in. --->
-		<cfset loginStage = "">
-		<cfset loginDeviceDays = 30>
-		<cftry>
-			<cfif not structKeyExists(application, "signIn") or not structKeyExists(application.signIn, "keyedHash")><cfset application.signIn = createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".models.SignIn" : "models.SignIn").init()></cfif>
-			<cfset loginTwoStep = createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".models.TwoStep" : "models.TwoStep").init(application.signIn)>
-			<cfset loginStage = loginTwoStep.pendingStage()>
-			<cfset loginDeviceDays = loginTwoStep.deviceDays()>
-			<cfcatch type="any"></cfcatch>
-		</cftry>
-		<cfset loginCodeStep = loginStage eq "code">
-		<!--- Passkeys (2026-11-19, step 9): the code step can take a passkey instead of a code; someone with only a passkey gets no code box. --->
-		<cfset loginHasCode = true>
-		<cfset loginHasPasskey = false>
-		<cfif loginCodeStep>
-			<cftry>
-				<cfset loginHasCode = loginTwoStep.pendingHasCode()>
-				<cfset loginHasPasskey = loginTwoStep.pendingHasPasskey()>
-				<cfcatch type="any"><cfset loginHasCode = true></cfcatch>
-			</cftry>
-		</cfif>
-		<cfset loginCodeMessage = (structKeyExists(request, "twoStepResult") and not request.twoStepResult.success) ? request.twoStepResult.message : "">
+		<cfscript>
+			loginStage = "";
+			loginDeviceDays = 30;
+			try {
+				if (not structKeyExists(application, "signIn") or not structKeyExists(application.signIn, "keyedHash")) {
+					application.signIn = createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".models.SignIn" : "models.SignIn").init();
+				}
+				loginTwoStep = createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".models.TwoStep" : "models.TwoStep").init(application.signIn);
+				loginStage = loginTwoStep.pendingStage();
+				loginDeviceDays = loginTwoStep.deviceDays();
+			} catch (any cfcatch) {
+			}
+			loginCodeStep = loginStage eq "code";
+			// Passkeys (2026-11-19, step 9): the code step can take a passkey instead of a code; someone with only a passkey gets no code box.
+			loginHasCode = true;
+			loginHasPasskey = false;
+			if (loginCodeStep) {
+				try {
+					loginHasCode = loginTwoStep.pendingHasCode();
+					loginHasPasskey = loginTwoStep.pendingHasPasskey();
+				} catch (any cfcatch) {
+					loginHasCode = true;
+				}
+			}
+			loginCodeMessage = (structKeyExists(request, "twoStepResult") and not request.twoStepResult.success) ? request.twoStepResult.message : "";
+		</cfscript>
 		<cfif loginStage eq "setup">
 		<cfset loginSetup = loginTwoStep.getPendingSetup()>
 		<table class="k-content" width="100%" cellpadding="3" cellspacing="0">
@@ -242,12 +249,16 @@
 				<td class="border" colspan="2"></td>
 			</tr>
 			<!--- Windows sign-in (2026-11-14): the same link as the pop-up sign-in (admin/adminInterface/ajaxLogin.cfm), when it is turned on in Sign-in Options. --->
-			<cfset loginWindowsOn = false>
-			<cftry>
-				<cfif not structKeyExists(application, "signIn")><cfset application.signIn = createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".models.SignIn" : "models.SignIn").init()></cfif>
-				<cfset loginWindowsOn = createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".models.WindowsSignIn" : "models.WindowsSignIn").init(application.signIn).isEnabled()>
-				<cfcatch type="any"></cfcatch>
-			</cftry>
+			<cfscript>
+				loginWindowsOn = false;
+				try {
+					if (not structKeyExists(application, "signIn")) {
+						application.signIn = createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".models.SignIn" : "models.SignIn").init();
+					}
+					loginWindowsOn = createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".models.WindowsSignIn" : "models.WindowsSignIn").init(application.signIn).isEnabled();
+				} catch (any cfcatch) {
+				}
+			</cfscript>
 			<cfif loginWindowsOn>
 			<tr>
 				<td></td>
@@ -273,17 +284,21 @@
 <cfif structKeyExists(URL, "pkey")>
 
 	<!--- Verify that the password is correct in the link. don't  use the ukey as it won't work. --->
-	<cfquery name="Data" dbtype="hql">
-		SELECT new Map (
-			UserName as UserName,
-			Password as Password
-		)
-		FROM Users
-		WHERE 0=0
-			AND Password = <cfqueryparam cfsqltype="cf_sql_varchar" value="#StringUtilsObj.trimStr(URL.pkey)#" maxlength="175">
-			AND Active = <cfqueryparam cfsqltype="cf_sql_bit" value="1">
-			AND BlogRef = #application.BlogDbObj.getBlogId()#
-	</cfquery>
+	<cfscript>
+		cfquery(name="Data", dbtype="hql") {
+			writeOutput(" SELECT new Map (
+				UserName as UserName,
+				Password as Password
+				)
+				FROM Users
+				WHERE 0=0
+				AND Password = ");
+			cfqueryparam(cfsqltype="cf_sql_varchar", value=StringUtilsObj.trimStr(URL.pkey), maxlength="175");
+			writeOutput(" AND Active = ");
+			cfqueryparam(cfsqltype="cf_sql_bit", value="1");
+			writeOutput(" AND BlogRef = #application.BlogDbObj.getBlogId()# ");
+		}
+	</cfscript>
 	<!---<cfdump var="#Data#">--->
 		
 	<!--- Ask the user to change the password. Note: were sending in the password as the optArgs instead of the user name in order to prevent any hacking. The userName is much easier to guess than a long salted and enrypted password. I don't know of any way to hack the URL sent to Kendo window that is hardcoded, but that you never know... --->	

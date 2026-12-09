@@ -18,10 +18,13 @@ at most once a day, one at a time, in the background. --->
 		<cfif not structKeyExists(application, "logCleanupStarted") or dateDiff("h", application.logCleanupStarted, now()) gte 24>
 			<cfset application.logCleanupStarted = now()>
 			<cfthread name="galaxieLogCleanup#getTickCount()#" action="run">
-				<cftry>
-					<cfset application.blog.visitors.cleanUpLogs()>
-					<cfcatch type="any"><cflog file="galaxieBlogErrors" type="warning" text="cleanUpLogs failed: #cfcatch.message#"></cfcatch>
-				</cftry>
+				<cfscript>
+					try {
+						application.blog.visitors.cleanUpLogs();
+					} catch (any cfcatch) {
+						cflog(file="galaxieBlogErrors", type="warning", text="cleanUpLogs failed: #cfcatch.message#");
+					}
+				</cfscript>
 			</cfthread>
 		</cfif>
 	</cflock>
@@ -29,22 +32,25 @@ at most once a day, one at a time, in the background. --->
 	
 <!--- Get roles and capabilities. This is used to determine what to display depending upon the permissions --->
 <!--- Get the list of roles (a user should only be one role at in V2). We can either extract a roleId list, or a role list. Here, we want to get the actual role name (roleList) --->
-<cfset currentUserRole = application.blog.users.getUserBlogRoles(session.userName, 'roleList')>
-<!--- Return a list of capabilities. We need this to determine whether to show the log button that displays all of the user logins (by looking at the editUser capability) --->
-<cfset currentUserCapabilityList = application.blog.users.getCapabilitiesByRole(currentUserRole, 'capabilityList')>
-<!--- The privacy page (2026-10-31, Privacy.cfc): made once, the first time someone who may change the site's pages opens the admin
-home. A failure here never stops the admin home. --->
-<cfif listFindNoCase(currentUserCapabilityList, 'EditPage') or listFindNoCase(currentUserCapabilityList, 'EditPost') or listFindNoCase(currentUserCapabilityList, 'EditServerSetting')>
-	<cftry><cfset application.blog.getPrivacy().ensurePage(val(session.userId ?: 0))><cfcatch type="any"><cflog file="galaxieBlogErrors" type="warning" text="Privacy page not made: #cfcatch.message#"></cfcatch></cftry>
-</cfif>
-	
-<!--- Determine if the post should be shown --->
-	
-<!--- An icon whose list would be empty opens the window to add the first one instead (owner, 10-16), eg. Forms opens a new
-form when there are none. One query counts them; if it fails, every icon opens its list as before. --->
-<cfset adminHomeCounts = { posts: -1, pages: -1, collections: -1, forms: -1, events: -1, categories: -1, tags: -1, subscribers: -1 }>
-<cftry>
-	<cfset adminHomeCountQuery = queryExecute("
+<cfscript>
+	currentUserRole = application.blog.users.getUserBlogRoles(session.userName, 'roleList');
+	// Return a list of capabilities. We need this to determine whether to show the log button that displays all of the user logins (by looking at the editUser capability)
+	currentUserCapabilityList = application.blog.users.getCapabilitiesByRole(currentUserRole, 'capabilityList');
+	// The privacy page (2026-10-31, Privacy.cfc): made once, the first time someone who may change the site's pages opens the admin
+	// home. A failure here never stops the admin home.
+	if (listFindNoCase(currentUserCapabilityList, 'EditPage') or listFindNoCase(currentUserCapabilityList, 'EditPost') or listFindNoCase(currentUserCapabilityList, 'EditServerSetting')) {
+		try {
+			application.blog.getPrivacy().ensurePage(val(session.userId ?: 0));
+		} catch (any cfcatch) {
+			cflog(file="galaxieBlogErrors", type="warning", text="Privacy page not made: #cfcatch.message#");
+		}
+	}
+	// Determine if the post should be shown
+	// An icon whose list would be empty opens the window to add the first one instead (owner, 10-16), eg. Forms opens a new
+	// form when there are none. One query counts them; if it fails, every icon opens its list as before.
+	adminHomeCounts = { posts: -1, pages: -1, collections: -1, forms: -1, events: -1, categories: -1, tags: -1, subscribers: -1 };
+	try {
+		adminHomeCountQuery = queryExecute("
 		SELECT
 			(SELECT COUNT(*) FROM Post WHERE BlogRef = :blogId AND IsPage = 0 AND Remove = 0) AS PostCount,
 			(SELECT COUNT(*) FROM Post WHERE BlogRef = :blogId AND IsPage = 1 AND Remove = 0) AS PageCount,
@@ -54,361 +60,358 @@ form when there are none. One query counts them; if it fails, every icon opens i
 			(SELECT COUNT(*) FROM Category WHERE BlogRef = :blogId) AS CategoryCount,
 			(SELECT COUNT(*) FROM Tag WHERE BlogRef = :blogId) AS TagCount,
 			(SELECT COUNT(*) FROM Subscriber WHERE BlogRef = :blogId) AS SubscriberCount",
-		{ blogId = { value = application.BlogDbObj.getBlogId(), cfsqltype = "cf_sql_integer" } }, { datasource = application.dsn })>
-	<cfset adminHomeCounts = {
+		{ blogId = { value = application.BlogDbObj.getBlogId(), cfsqltype = "cf_sql_integer" } }, { datasource = application.dsn });
+		adminHomeCounts = {
 		posts: val(adminHomeCountQuery.PostCount), pages: val(adminHomeCountQuery.PageCount), collections: val(adminHomeCountQuery.CollectionCount),
 		forms: val(adminHomeCountQuery.FormCount), events: val(adminHomeCountQuery.EventCount), categories: val(adminHomeCountQuery.CategoryCount),
 		tags: val(adminHomeCountQuery.TagCount), subscribers: val(adminHomeCountQuery.SubscriberCount)
-	}>
-	<cfcatch type="any"><!--- Keep the lists. ---></cfcatch>
-</cftry>
-
-<!--- Create an empty list --->
-<cfparam name="iconList" type="string" default="">
-<cfparam name="titleList" type="string" default="">
-<cfparam name="linkList" type="string" default="">
-<cfparam name="imageList" type="string" default="">
-	
-<!--- Append the values to the list --->
-<!--- See if the posts should be shown --->
-<cfif listFindNoCase(currentUserCapabilityList, 'AddPost')>
-	<cfset iconList = listAppend(iconList, 'addPost')>
-	<cfset titleList = listAppend(titleList, 'Create Post')>
-	<cfset linkList = listAppend(linkList, "javascript:createAdminInterfaceWindow(24);")>
-	<cfset imageList = listAppend(imageList, "/images/icons/post.png")>
-</cfif>
-<cfif listFindNoCase(currentUserCapabilityList, 'AddPost') or listFindNoCase(currentUserCapabilityList, 'EditPost') or listFindNoCase(currentUserCapabilityList, 'ReleasePost')>
-	<cfset iconList = listAppend(iconList, 'Posts')>
-	<cfset titleList = listAppend(titleList, 'Posts')>
-	<cfset linkList = listAppend(linkList, adminHomeCounts.posts eq 0 ? "javascript:createAdminInterfaceWindow(24);" : "javascript:createAdminInterfaceWindow(5);")>
-	<cfset imageList = listAppend(imageList, "/images/icons/posts.png")>
-</cfif>
-<!--- A direct shortcut into the same 3-way New chooser (createAdminInterfaceWindow(24,...)) used by "Create Post" above,
-pre-selecting the Page radio instead of leaving the owner to land on Post and switch it manually - was parked earlier
-("don't do it now") and is being added now. --->
-<cfif listFindNoCase(currentUserCapabilityList, 'AddPost')>
-	<cfset iconList = listAppend(iconList, 'CreatePage')>
-	<cfset titleList = listAppend(titleList, 'Create Page')>
-	<!--- iconList/titleList/linkList/imageList are plain comma-delimited lists, so a literal comma inside an appended
-	value (as in a multi-argument createAdminInterfaceWindow(24,'newPage') call) silently splits into an extra list
-	item and desyncs every icon after it by one position. Use the HTML entity &#44; instead of a literal comma - the
-	browser decodes it back to a comma when parsing the href attribute, so the executed JS is unaffected. --->
-	<cfset linkList = listAppend(linkList, "javascript:createAdminInterfaceWindow(24&##44;'newPage');")>
-	<cfset imageList = listAppend(imageList, "/images/icons/newPage.gif")>
-</cfif>
-<cfif listFindNoCase(currentUserCapabilityList, 'AddPost') or listFindNoCase(currentUserCapabilityList, 'EditPost') or listFindNoCase(currentUserCapabilityList, 'ReleasePost')>
-	<cfset iconList = listAppend(iconList, 'Pages')>
-	<cfset titleList = listAppend(titleList, 'Pages')>
-	<cfset linkList = listAppend(linkList, adminHomeCounts.pages eq 0 ? "javascript:createAdminInterfaceWindow(24&##44;'newPage');" : "javascript:createAdminInterfaceWindow(57);")>
-	<cfset imageList = listAppend(imageList, "/images/icons/contentEditor.png")>
-</cfif>
-<!--- A third shortcut into the same 3-way New chooser used by "Create Post"/"Create Page" above, pre-selecting the
-Page Collection radio - completes the Create Post/Posts, Create Page/Pages, Create Page Collection/Page Collections
-grouping. Placed right after Pages, with Page Collections (moved down from its old spot near Blog Options) right
-next to it, same &#44; comma-escaping trick "Create Page" already uses. --->
-<cfif listFindNoCase(currentUserCapabilityList, 'AddPost')>
-	<cfset iconList = listAppend(iconList, 'CreatePageCollection')>
-	<cfset titleList = listAppend(titleList, 'Create Page Collection')>
-	<cfset linkList = listAppend(linkList, "javascript:createAdminInterfaceWindow(24&##44;'newPageCollection');")>
-	<cfset imageList = listAppend(imageList, "/images/icons/newCollection.gif")>
-</cfif>
-<cfif listFindNoCase(currentUserCapabilityList, 'EditPost') gt 0>
-	<cfset iconList = listAppend(iconList, 'ConfigurePageCollections')>
-	<cfset titleList = listAppend(titleList, 'Page Collections')>
-	<cfset linkList = listAppend(linkList, adminHomeCounts.collections eq 0 ? "javascript:createAdminInterfaceWindow(24&##44;'newPageCollection');" : "javascript:createAdminInterfaceWindow(68);")>
-	<cfset imageList = listAppend(imageList, "/images/icons/pageCollection.gif")>
-</cfif>
-<!--- Configure Homepage - the global "what shows as homepage" toggle. Moved here 2026-10-18 (owner), right after Page
-Collections and before Configure Menu, so the homepage and menu settings sit together. --->
-<cfif listFindNoCase(currentUserCapabilityList, 'EditServerSetting') gt 0>
-	<cfset iconList = listAppend(iconList, 'ConfigureHomepage')>
-	<cfset titleList = listAppend(titleList, 'Configure Homepage')>
-	<cfset linkList = listAppend(linkList, "javascript:createAdminInterfaceWindow(70);")>
-	<cfset imageList = listAppend(imageList, "/images/icons/configureSite.gif")>
-</cfif>
-<!--- Configure Menu (2026-10-10, 4.8): the owner's Menu links and the top menu's names. Same capability as Themes. --->
-<cfif listFindNoCase(currentUserCapabilityList, 'EditTheme')>
-	<cfset iconList = listAppend(iconList, 'ConfigureMenu')>
-	<cfset titleList = listAppend(titleList, 'Configure Menu')>
-	<cfset linkList = listAppend(linkList, "javascript:createAdminInterfaceWindow(82);")>
-	<cfset imageList = listAppend(imageList, "/images/icons/configureMenu.gif")>
-</cfif>
-<!--- Scenes (2026-10-19, Galaxie 5): the scrolling heroes for posts and pages. Used in posts, so the same capability as editing posts. --->
-<cfif listFindNoCase(currentUserCapabilityList, 'EditPost')>
-	<cfset iconList = listAppend(iconList, 'Scenes')>
-	<cfset titleList = listAppend(titleList, 'Scenes')>
-	<cfset linkList = listAppend(linkList, "javascript:createAdminInterfaceWindow(106);")>
-	<cfset imageList = listAppend(imageList, "/images/icons/scenes.gif")>
-</cfif>
-<!--- Forms (2026-10-13): forms the blog owner builds and places in posts. They collect visitors' personal details, so the
-same capability as Blog Settings. --->
-<cfif listFindNoCase(currentUserCapabilityList, 'EditServerSetting')>
-	<cfset iconList = listAppend(iconList, 'Forms')>
-	<cfset titleList = listAppend(titleList, 'Forms')>
-	<cfset linkList = listAppend(linkList, adminHomeCounts.forms eq 0 ? "javascript:createAdminInterfaceWindow(84&##44;0);" : "javascript:createAdminInterfaceWindow(83);")>
-	<cfset imageList = listAppend(imageList, "/images/icons/forms.gif")>
-</cfif>
-<!--- Bookings (2026-10-14): appointments visitors book with the blog owner. Same capability as Forms (visitors' personal
-details). --->
-<cfif listFindNoCase(currentUserCapabilityList, 'EditServerSetting')>
-	<cfset iconList = listAppend(iconList, 'Bookings')>
-	<cfset titleList = listAppend(titleList, 'Bookings')>
-	<cfset linkList = listAppend(linkList, "javascript:createAdminInterfaceWindow(87);")>
-	<cfset imageList = listAppend(imageList, "/images/icons/bookings.gif")>
-</cfif>
-<!--- The shop (2026-10-21): products and orders. Orders hold buyers' names, emails and addresses, so the same capability as Forms. --->
-<cfif listFindNoCase(currentUserCapabilityList, 'EditServerSetting')>
-	<!--- Called Shop, not Products (owner, 10-22): the window holds the shop's settings and pages as well as its products. --->
-	<cfset iconList = listAppend(iconList, 'Shop')>
-	<cfset titleList = listAppend(titleList, 'Shop')>
-	<cfset linkList = listAppend(linkList, "javascript:createAdminInterfaceWindow(111);")>
-	<cfset imageList = listAppend(imageList, "/images/icons/shop.gif")>
-	<cfset iconList = listAppend(iconList, 'Orders')>
-	<cfset titleList = listAppend(titleList, 'Orders')>
-	<cfset linkList = listAppend(linkList, "javascript:createAdminInterfaceWindow(113&##44;'paid');")>
-	<cfset imageList = listAppend(imageList, "/images/icons/shopOrders.svg")>
-</cfif>
-<!--- Events (2026-10-15): posts that are events, and who signed up. Made from a post, so the same capability as editing posts. --->
-<cfif listFindNoCase(currentUserCapabilityList, 'EditPost')>
-	<cfset iconList = listAppend(iconList, 'Events')>
-	<cfset titleList = listAppend(titleList, 'Events')>
-	<cfset linkList = listAppend(linkList, adminHomeCounts.events eq 0 ? "javascript:createAdminInterfaceWindow(24&##44;'newEvent');" : "javascript:createAdminInterfaceWindow(101);")>
-	<cfset imageList = listAppend(imageList, "/images/icons/event.gif")>
-</cfif>
-<!--- Don't include the comment interface with Disqus --->
-<cfif not application.includeDisqus and (listFindNoCase(currentUserCapabilityList, 'EditComment') or listFindNoCase(currentUserCapabilityList, 'EditPost'))>
-	<cfset iconList = listAppend(iconList, 'Comments')>
-	<cfset titleList = listAppend(titleList, 'Comments')>
-	<cfset linkList = listAppend(linkList, "javascript:createAdminInterfaceWindow(1);")>
-	<cfset imageList = listAppend(imageList, "/images/icons/comments.png")>
-</cfif>
-<cfif listFindNoCase(currentUserCapabilityList, 'AddPost') or listFindNoCase(currentUserCapabilityList, 'EditCategory') or listFindNoCase(currentUserCapabilityList, 'EditPost') or listFindNoCase(currentUserCapabilityList, 'ReleasePost')>
-	<!--- Categories --->
-	<cfset iconList = listAppend(iconList, 'Categories')>
-	<cfset titleList = listAppend(titleList, 'Categories')>
-	<cfset linkList = listAppend(linkList, adminHomeCounts.categories eq 0 ? "javascript:createAdminInterfaceWindow(12);" : "javascript:createAdminInterfaceWindow(25);")>
-	<cfset imageList = listAppend(imageList, "/images/icons/categories.png")>
-</cfif>	
-<cfif listFindNoCase(currentUserCapabilityList, 'AddPost') or listFindNoCase(currentUserCapabilityList, 'EditCategory') or listFindNoCase(currentUserCapabilityList, 'EditPost') or listFindNoCase(currentUserCapabilityList, 'ReleasePost')>
-	<cfset iconList = listAppend(iconList, 'Tags')>
-	<cfset titleList = listAppend(titleList, 'Tags')>
-	<cfset linkList = listAppend(linkList, adminHomeCounts.tags eq 0 ? "javascript:createAdminInterfaceWindow(49);" : "javascript:createAdminInterfaceWindow(50);")>
-	<cfset imageList = listAppend(imageList, "/images/icons/tags.png")>
-</cfif>
-<cfif listFindNoCase(currentUserCapabilityList, 'EditTheme')>
-	<cfset iconList = listAppend(iconList, 'Fonts')>
-	<cfset titleList = listAppend(titleList, 'Fonts')>
-	<cfset linkList = listAppend(linkList, "javascript:createAdminInterfaceWindow(33);")>
-	<cfset imageList = listAppend(imageList, "/images/icons/fonts.png")>
-</cfif>		
-<cfif listFindNoCase(currentUserCapabilityList, 'EditSubscriber') gt 0>
-	<cfset iconList = listAppend(iconList, 'Subscriber')>
-	<cfset titleList = listAppend(titleList, 'Subscribers')>
-	<cfset linkList = listAppend(linkList, adminHomeCounts.subscribers eq 0 ? "javascript:createAdminInterfaceWindow(27);" : "javascript:createAdminInterfaceWindow(26);")>
-	<cfset imageList = listAppend(imageList, "/images/icons/subscriber.png")>
-</cfif>
-<cfif listFindNoCase(currentUserCapabilityList, 'EditUser') gt 0>
-	<cfset iconList = listAppend(iconList, 'Users')>
-	<cfset titleList = listAppend(titleList, 'Users')>
-	<cfset linkList = listAppend(linkList, "javascript:createAdminInterfaceWindow(28);")>
-	<cfset imageList = listAppend(imageList, "/images/icons/users.png")>
-</cfif>
-<!--- Sign-in Options (2026-11-13, owner): Windows sign-in (window 127). Administrators only: it decides who can become one.
-Icon: signUp.gif (owner, 11-14). --->
-<cfif listFindNoCase(session.roles ?: "", 'Administrator') gt 0>
-	<cfset iconList = listAppend(iconList, 'SignInOptions')>
-	<cfset titleList = listAppend(titleList, 'Sign-in Options (Optional)')>
-	<cfset linkList = listAppend(linkList, "javascript:createAdminInterfaceWindow(127);")>
-	<cfset imageList = listAppend(imageList, "/images/icons/signUp.gif")>
-</cfif>
-<!--- Integrations (2026-11-22, owner: public API design step 2): outgoing webhooks (window 133). Administrators only, like Sign-in Options:
-a webhook sends the blog's events to another service. Icon: resources.gif FOR NOW - the owner picks the icon. --->
-<cfif listFindNoCase(session.roles ?: "", 'Administrator') gt 0>
-	<cfset iconList = listAppend(iconList, 'Integrations')>
-	<cfset titleList = listAppend(titleList, 'Integrations (Optional)')>
-	<cfset linkList = listAppend(linkList, "javascript:createAdminInterfaceWindow(133);")>
-	<cfset imageList = listAppend(imageList, "/images/icons/resources.gif")>
-</cfif>
-<!--- Plugins (2026-11-23, owner: public API design step 4, window 134). Administrators only. Icon: resources.gif FOR NOW - the owner
-picks the icon (with Integrations, around Dec 1). --->
-<cfif listFindNoCase(session.roles ?: "", 'Administrator') gt 0>
-	<cfset iconList = listAppend(iconList, 'Plugins')>
-	<cfset titleList = listAppend(titleList, 'Plugins (Optional)')>
-	<cfset linkList = listAppend(linkList, "javascript:createAdminInterfaceWindow(134);")>
-	<cfset imageList = listAppend(imageList, "/images/icons/resources.gif")>
-</cfif>
-<!--- The People icon (2026-10-16) was removed 2026-10-17: profiles on the site are part of Members now, which uses its people.gif (owner). --->
-<!--- Members (2026-10-17): everyone who isn't running the blog - accounts, subscribers, bookings, sign-ups, forms and profiles on the site (window 97). Icon: people.gif (owner, 10-17). --->
-<cfif listFindNoCase(currentUserCapabilityList, 'EditUser') gt 0>
-	<cfset iconList = listAppend(iconList, 'Members')>
-	<cfset titleList = listAppend(titleList, 'Members')>
-	<cfset linkList = listAppend(linkList, "javascript:createAdminInterfaceWindow(97);")>
-	<cfset imageList = listAppend(imageList, "/images/icons/people.gif")>
-	<!--- Member Groups (window 132; owner, 2026-12-03). Icon: members.gif. --->
-	<cfif structKeyExists(application, "memberGroups")>
-		<cfset iconList = listAppend(iconList, 'MemberGroups')>
-		<cfset titleList = listAppend(titleList, 'Member Groups')>
-		<cfset linkList = listAppend(linkList, "javascript:createAdminInterfaceWindow(132);")>
-		<cfset imageList = listAppend(imageList, "/images/icons/members.gif")>
-	</cfif>
-</cfif>
-		
-<!--- Every user has a profile --->
-<cfset iconList = listAppend(iconList, 'userProfile')>
-<cfset titleList = listAppend(titleList, 'User Profile')>
-<cfset linkList = listAppend(linkList, "javascript:createAdminInterfaceWindow(7);")>
-<cfset imageList = listAppend(imageList, "/images/icons/userProfile.gif")>
-	
-<!--- Site Wizard (5.0, 2026-10-19): the wizard that makes a new install the owner's own site - a full page, not a window.
-The icon is a placeholder (a copy of settings.gif) until the owner makes one. --->
-<cfif listFindNoCase(currentUserCapabilityList, 'EditServerSetting') gt 0>
-	<cfset iconList = listAppend(iconList, 'SiteSetup')>
-	<cfset titleList = listAppend(titleList, 'Site Wizard')>
-	<cfset linkList = listAppend(linkList, application.baseUrl & "/admin/setup.cfm")>
-	<cfset imageList = listAppend(imageList, "/images/icons/siteSetup.gif")>
-</cfif>
-<cfif listFindNoCase(currentUserCapabilityList, 'EditServerSetting') gt 0>
-	<cfset iconList = listAppend(iconList, 'BlogSettings')>
-	<cfset titleList = listAppend(titleList, 'Blog Settings')>
-	<cfset linkList = listAppend(linkList, "javascript:createAdminInterfaceWindow(39);")>
-	<cfset imageList = listAppend(imageList, "/images/icons/serverSettings.gif")>
-</cfif>
-<cfif listFindNoCase(currentUserCapabilityList, 'EditServerSetting') gt 0>
-	<cfset iconList = listAppend(iconList, 'BlogOptions')>
-	<cfset titleList = listAppend(titleList, 'Blog Options')>
-	<cfset linkList = listAppend(linkList, "javascript:createAdminInterfaceWindow(38);")>
-	<cfset imageList = listAppend(imageList, "/images/icons/settings.gif")>
-</cfif>
-<cfif listFindNoCase(currentUserCapabilityList, 'EditTheme') gt 0>
-	<cfset iconList = listAppend(iconList, 'Themes')>
-	<cfset titleList = listAppend(titleList, 'Themes & Content')>
-	<!--- 5.0: the Themes window (110) - themes, branding, content and custom code. It links to the old screen (29) for the rest. --->
-	<cfset linkList = listAppend(linkList, "javascript:createAdminInterfaceWindow(110);")>
-	<cfset imageList = listAppend(imageList, "/images/icons/themes.png")>
-</cfif>
-<!--- There are occassional ORM lock issues on occassion since the logging requires capturing data for each visitor ---> 
-<cfif listFindNoCase(currentUserCapabilityList, 'AddPost') or listFindNoCase(currentUserCapabilityList, 'EditCategory') or listFindNoCase(currentUserCapabilityList, 'EditPost') or listFindNoCase(currentUserCapabilityList, 'ReleasePost')>
-	<!--- Visitor Log --->
-	<cfset iconList = listAppend(iconList, 'VisitorLog')>
-	<cfset titleList = listAppend(titleList, 'Visitor Log')>
-	<cfset linkList = listAppend(linkList, "javascript:createAdminInterfaceWindow(48);")>
-	<cfset imageList = listAppend(imageList, "/images/icons/visitorLog.gif")>
-</cfif>
-<!--- Traffic Sources (2026-10-25, owner): the sites people came from, the last 30 days. Its data is the Visitor Log's (EditUser). --->
-<cfif listFindNoCase(currentUserCapabilityList, 'EditUser') gt 0>
-	<cfset iconList = listAppend(iconList, 'TrafficSources')>
-	<cfset titleList = listAppend(titleList, 'Traffic Sources')>
-	<!--- No second argument: linkList is a comma list, so a comma here split the link and shifted the icons after it (the window
-	opens at 30 days by default). --->
-	<cfset linkList = listAppend(linkList, "javascript:createAdminInterfaceWindow(117);")>
-	<cfset imageList = listAppend(imageList, "/images/icons/trafficSources.gif")>
-</cfif>
-<!--- Email Log (2026-10-31, owner): what the blog sent. The same rights as the Error Log (EditUser). --->
-<cfif listFindNoCase(currentUserCapabilityList, 'EditUser') gt 0>
-	<cfset iconList = listAppend(iconList, 'EmailLog')>
-	<cfset titleList = listAppend(titleList, 'Email Log')>
-	<cfset linkList = listAppend(linkList, "javascript:createAdminInterfaceWindow(118);")>
-	<cfset imageList = listAppend(imageList, "/images/icons/emailLog.gif")>
-</cfif>
-<!--- Notification Log (2026-11-16, owner): every notification sent, for debugging. The same rights as the Email Log (EditUser).
-Icon: notificationLog.gif (owner, 11-18). --->
-<cfif listFindNoCase(currentUserCapabilityList, 'EditUser') gt 0>
-	<cfset iconList = listAppend(iconList, 'NotificationLog')>
-	<cfset titleList = listAppend(titleList, 'Notification Log')>
-	<cfset linkList = listAppend(linkList, "javascript:createAdminInterfaceWindow(128);")>
-	<cfset imageList = listAppend(imageList, "/images/icons/notificationLog.gif")>
-</cfif>
-<cfif listFindNoCase(currentUserCapabilityList, 'EditUser') gt 0>
-	<!--- Ban Visitors by IP address or HTTP User-Agent string --->
-	<cfset iconList = listAppend(iconList, 'BanVisitors')>
-	<cfset titleList = listAppend(titleList, 'Ban Visitors')>
-	<cfset linkList = listAppend(linkList, "javascript:createAdminInterfaceWindow(66);")>
-	<cfset imageList = listAppend(imageList, "/images/icons/banUser.gif")>
-</cfif>
-<cfif listFindNoCase(currentUserCapabilityList, 'EditUser') gt 0>
-	<!--- Grid of anonymous visitors currently blocked by a banned IP address or User-Agent --->
-	<cfset iconList = listAppend(iconList, 'BannedUsers')>
-	<cfset titleList = listAppend(titleList, 'Banned Users')>
-	<cfset linkList = listAppend(linkList, "javascript:createAdminInterfaceWindow(67);")>
-	<cfset imageList = listAppend(imageList, "/images/icons/banUserGrid.gif")>
-</cfif>
-<cfif listFindNoCase(currentUserCapabilityList, 'AddPost') or listFindNoCase(currentUserCapabilityList, 'EditCategory') or listFindNoCase(currentUserCapabilityList, 'EditPost') or listFindNoCase(currentUserCapabilityList, 'ReleasePost')>
-	<!--- Visitor Log --->
-	<cfset iconList = listAppend(iconList, 'AdminLog')>
-	<cfset titleList = listAppend(titleList, 'Admin Log')>
-	<cfset linkList = listAppend(linkList, "javascript:createAdminInterfaceWindow(58);")>
-	<cfset imageList = listAppend(imageList, "/images/icons/adminLog.gif")>
-</cfif>
-<!--- Member Log (2026-10-17, owner): every time a member signed in (window 105, admin/adminInterface/memberSignIns.cfm). Icon: userLog.gif (owner). --->
-<cfif listFindNoCase(currentUserCapabilityList, 'EditUser') gt 0>
-	<cfset iconList = listAppend(iconList, 'MemberLog')>
-	<cfset titleList = listAppend(titleList, 'Member Log')>
-	<!--- No comma: linkList is a comma-separated list. No member (optArgs) means everyone's sign-ins. --->
-	<cfset linkList = listAppend(linkList, "javascript:createAdminInterfaceWindow(105);")>
-	<cfset imageList = listAppend(imageList, "/images/icons/userLog.gif")>
-</cfif>
-<cfif listFindNoCase(currentUserCapabilityList, 'AddPost') or listFindNoCase(currentUserCapabilityList, 'EditCategory') or listFindNoCase(currentUserCapabilityList, 'EditPost') or listFindNoCase(currentUserCapabilityList, 'ReleasePost')>
-	<!--- Visitor Log --->
-	<cfset iconList = listAppend(iconList, 'ErrorLog')>
-	<cfset titleList = listAppend(titleList, 'Error Log')>
-	<cfset linkList = listAppend(linkList, "javascript:createAdminInterfaceWindow(59);")>
-	<cfset imageList = listAppend(imageList, "/images/icons/errorLog.gif")>
-</cfif>
-<cfif listFindNoCase(currentUserCapabilityList, 'AddPost') or listFindNoCase(currentUserCapabilityList, 'EditCategory') or listFindNoCase(currentUserCapabilityList, 'EditPost') or listFindNoCase(currentUserCapabilityList, 'ReleasePost')>
-	<!--- Reaaction Log --->
-	<cfset iconList = listAppend(iconList, 'reactionLog')>
-	<cfset titleList = listAppend(titleList, 'Reaction Log')>
-	<cfset linkList = listAppend(linkList, "javascript:createAdminInterfaceWindow(62);")>
-	<cfset imageList = listAppend(imageList, "/images/icons/likes.gif")>
-</cfif>
-<cfif listFindNoCase(currentUserCapabilityList, 'AddPost') or listFindNoCase(currentUserCapabilityList, 'EditCategory') or listFindNoCase(currentUserCapabilityList, 'EditPost') or listFindNoCase(currentUserCapabilityList, 'ReleasePost')>
-	<!--- Visitor Log --->
-	<cfset iconList = listAppend(iconList, 'SearchQuery')>
-	<cfset titleList = listAppend(titleList, 'Search Queries')>
-	<cfset linkList = listAppend(linkList, "javascript:createAdminInterfaceWindow(61);")>
-	<cfset imageList = listAppend(imageList, "/images/icons/searchQuery.gif")>
-</cfif>
-<cfif listFindNoCase(currentUserCapabilityList, 'EditServerSetting') gt 0>
-	<cfset iconList = listAppend(iconList, 'ImportData')>
-	<cfset titleList = listAppend(titleList, 'Backup&##44; Import and Export')><!--- &##44;: a comma would split the list (see above). --->
-	<cfset linkList = listAppend(linkList, "javascript:createAdminInterfaceWindow(41);")>
-	<cfset imageList = listAppend(imageList, "/images/icons/import.png")>
-</cfif>
-<cfif listFindNoCase(currentUserCapabilityList, 'EditServerSetting') gt 0>
-	<cfset iconList = listAppend(iconList, 'BlogUpdate')>
-	<!--- Let the administrator know when the files are newer than the database. See DatabaseUpdater.cfc --->
-	<cfif isDefined("application.dbBlogVersion") and val(application.dbBlogVersion) lt val(application.blog.getVersion())>
-		<cfset titleList = listAppend(titleList, 'Blog Updates (update needed)')>
-	<cfelse>
-		<cfset titleList = listAppend(titleList, 'Blog Updates')>
-	</cfif>
-	<cfset linkList = listAppend(linkList, "javascript:createAdminInterfaceWindow(40);")>
-	<cfset imageList = listAppend(imageList, "/images/icons/blogUpdates.gif")>
-</cfif>
-<!--- Note: this used to be a plain href to "#application.baseUrl#/?reinit=1", which navigated the
-	whole browser away from the admin page to reinitialize the site. It's now a javascript: call so we
-	can show a small Kendo confirmation window instead -- the refreshSite() function (defined below)
-	makes an AJAX request back to this same "?reinit=1" URL param, which Application.cfc's
-	onRequestStart still processes exactly as before, and then reports success/failure. --->
-<!--- Refresh Site and Reload ORM (2026-11-20): only for administrators who may change server settings; Application.cfc
-	allows the reload only for them. --->
-<cfif listFindNoCase(currentUserCapabilityList, 'EditServerSetting') gt 0>
-<cfset iconList = listAppend(iconList, 'RefreshSite')>
-<cfset titleList = listAppend(titleList, 'Refresh Site')>
-<cfset linkList = listAppend(linkList, "javascript:refreshSite();")>
-<cfset imageList = listAppend(imageList, "/images/icons/refresh.gif")>
-
-<!--- Reload the ColdFusion ORM (Hibernate) object metadata. Same pattern as Refresh Site above -- the
-	reloadOrmObjects() function makes an AJAX request carrying "?reloadOrm=1", which Application.cfc's
-	onRequestStart already knows how to handle, and then reports success/failure in a Kendo window. --->
-<cfset iconList = listAppend(iconList, 'ReloadOrm')>
-<cfset titleList = listAppend(titleList, 'Reload ORM Objects')>
-<cfset linkList = listAppend(linkList, "javascript:reloadOrmObjects();")>
-<cfset imageList = listAppend(imageList, "/images/icons/refreshOrm.gif")>
-</cfif>
-
-<!--- Get any new recent comments and prompt the user if they want to review them. --->
-<cfset recentCommentCount = application.blog.comments.getRecentCommentCount()>
+	};
+	} catch (any cfcatch) {
+		// Keep the lists.
+	}
+	// Create an empty list
+	param name="iconList" type="string" default="";
+	param name="titleList" type="string" default="";
+	param name="linkList" type="string" default="";
+	param name="imageList" type="string" default="";
+	// Append the values to the list
+	// See if the posts should be shown
+	if (listFindNoCase(currentUserCapabilityList, 'AddPost')) {
+		iconList = listAppend(iconList, 'addPost');
+		titleList = listAppend(titleList, 'Create Post');
+		linkList = listAppend(linkList, "javascript:createAdminInterfaceWindow(24);");
+		imageList = listAppend(imageList, "/images/icons/post.png");
+	}
+	if (listFindNoCase(currentUserCapabilityList, 'AddPost') or listFindNoCase(currentUserCapabilityList, 'EditPost') or listFindNoCase(currentUserCapabilityList, 'ReleasePost')) {
+		iconList = listAppend(iconList, 'Posts');
+		titleList = listAppend(titleList, 'Posts');
+		linkList = listAppend(linkList, adminHomeCounts.posts eq 0 ? "javascript:createAdminInterfaceWindow(24);" : "javascript:createAdminInterfaceWindow(5);");
+		imageList = listAppend(imageList, "/images/icons/posts.png");
+	}
+	// A direct shortcut into the same 3-way New chooser (createAdminInterfaceWindow(24,...)) used by "Create Post" above,
+	// pre-selecting the Page radio instead of leaving the owner to land on Post and switch it manually - was parked earlier
+	// ("don't do it now") and is being added now.
+	if (listFindNoCase(currentUserCapabilityList, 'AddPost')) {
+		iconList = listAppend(iconList, 'CreatePage');
+		titleList = listAppend(titleList, 'Create Page');
+		// iconList/titleList/linkList/imageList are plain comma-delimited lists, so a literal comma inside an appended
+		// value (as in a multi-argument createAdminInterfaceWindow(24,'newPage') call) silently splits into an extra list
+		// item and desyncs every icon after it by one position. Use the HTML entity &#44; instead of a literal comma - the
+		// browser decodes it back to a comma when parsing the href attribute, so the executed JS is unaffected.
+		linkList = listAppend(linkList, "javascript:createAdminInterfaceWindow(24&##44;'newPage');");
+		imageList = listAppend(imageList, "/images/icons/newPage.gif");
+	}
+	if (listFindNoCase(currentUserCapabilityList, 'AddPost') or listFindNoCase(currentUserCapabilityList, 'EditPost') or listFindNoCase(currentUserCapabilityList, 'ReleasePost')) {
+		iconList = listAppend(iconList, 'Pages');
+		titleList = listAppend(titleList, 'Pages');
+		linkList = listAppend(linkList, adminHomeCounts.pages eq 0 ? "javascript:createAdminInterfaceWindow(24&##44;'newPage');" : "javascript:createAdminInterfaceWindow(57);");
+		imageList = listAppend(imageList, "/images/icons/contentEditor.png");
+	}
+	// A third shortcut into the same 3-way New chooser used by "Create Post"/"Create Page" above, pre-selecting the
+	// Page Collection radio - completes the Create Post/Posts, Create Page/Pages, Create Page Collection/Page Collections
+	// grouping. Placed right after Pages, with Page Collections (moved down from its old spot near Blog Options) right
+	// next to it, same &#44; comma-escaping trick "Create Page" already uses.
+	if (listFindNoCase(currentUserCapabilityList, 'AddPost')) {
+		iconList = listAppend(iconList, 'CreatePageCollection');
+		titleList = listAppend(titleList, 'Create Page Collection');
+		linkList = listAppend(linkList, "javascript:createAdminInterfaceWindow(24&##44;'newPageCollection');");
+		imageList = listAppend(imageList, "/images/icons/newCollection.gif");
+	}
+	if (listFindNoCase(currentUserCapabilityList, 'EditPost') gt 0) {
+		iconList = listAppend(iconList, 'ConfigurePageCollections');
+		titleList = listAppend(titleList, 'Page Collections');
+		linkList = listAppend(linkList, adminHomeCounts.collections eq 0 ? "javascript:createAdminInterfaceWindow(24&##44;'newPageCollection');" : "javascript:createAdminInterfaceWindow(68);");
+		imageList = listAppend(imageList, "/images/icons/pageCollection.gif");
+	}
+	// Configure Homepage - the global "what shows as homepage" toggle. Moved here 2026-10-18 (owner), right after Page
+	// Collections and before Configure Menu, so the homepage and menu settings sit together.
+	if (listFindNoCase(currentUserCapabilityList, 'EditServerSetting') gt 0) {
+		iconList = listAppend(iconList, 'ConfigureHomepage');
+		titleList = listAppend(titleList, 'Configure Homepage');
+		linkList = listAppend(linkList, "javascript:createAdminInterfaceWindow(70);");
+		imageList = listAppend(imageList, "/images/icons/configureSite.gif");
+	}
+	// Configure Menu (2026-10-10, 4.8): the owner's Menu links and the top menu's names. Same capability as Themes.
+	if (listFindNoCase(currentUserCapabilityList, 'EditTheme')) {
+		iconList = listAppend(iconList, 'ConfigureMenu');
+		titleList = listAppend(titleList, 'Configure Menu');
+		linkList = listAppend(linkList, "javascript:createAdminInterfaceWindow(82);");
+		imageList = listAppend(imageList, "/images/icons/configureMenu.gif");
+	}
+	// Scenes (2026-10-19, Galaxie 5): the scrolling heroes for posts and pages. Used in posts, so the same capability as editing posts.
+	if (listFindNoCase(currentUserCapabilityList, 'EditPost')) {
+		iconList = listAppend(iconList, 'Scenes');
+		titleList = listAppend(titleList, 'Scenes');
+		linkList = listAppend(linkList, "javascript:createAdminInterfaceWindow(106);");
+		imageList = listAppend(imageList, "/images/icons/scenes.gif");
+	}
+	// Forms (2026-10-13): forms the blog owner builds and places in posts. They collect visitors' personal details, so the
+	// same capability as Blog Settings.
+	if (listFindNoCase(currentUserCapabilityList, 'EditServerSetting')) {
+		iconList = listAppend(iconList, 'Forms');
+		titleList = listAppend(titleList, 'Forms');
+		linkList = listAppend(linkList, adminHomeCounts.forms eq 0 ? "javascript:createAdminInterfaceWindow(84&##44;0);" : "javascript:createAdminInterfaceWindow(83);");
+		imageList = listAppend(imageList, "/images/icons/forms.gif");
+	}
+	// Bookings (2026-10-14): appointments visitors book with the blog owner. Same capability as Forms (visitors' personal
+	// details).
+	if (listFindNoCase(currentUserCapabilityList, 'EditServerSetting')) {
+		iconList = listAppend(iconList, 'Bookings');
+		titleList = listAppend(titleList, 'Bookings');
+		linkList = listAppend(linkList, "javascript:createAdminInterfaceWindow(87);");
+		imageList = listAppend(imageList, "/images/icons/bookings.gif");
+	}
+	// The shop (2026-10-21): products and orders. Orders hold buyers' names, emails and addresses, so the same capability as Forms.
+	if (listFindNoCase(currentUserCapabilityList, 'EditServerSetting')) {
+		// Called Shop, not Products (owner, 10-22): the window holds the shop's settings and pages as well as its products.
+		iconList = listAppend(iconList, 'Shop');
+		titleList = listAppend(titleList, 'Shop');
+		linkList = listAppend(linkList, "javascript:createAdminInterfaceWindow(111);");
+		imageList = listAppend(imageList, "/images/icons/shop.gif");
+		iconList = listAppend(iconList, 'Orders');
+		titleList = listAppend(titleList, 'Orders');
+		linkList = listAppend(linkList, "javascript:createAdminInterfaceWindow(113&##44;'paid');");
+		imageList = listAppend(imageList, "/images/icons/shopOrders.svg");
+	}
+	// Events (2026-10-15): posts that are events, and who signed up. Made from a post, so the same capability as editing posts.
+	if (listFindNoCase(currentUserCapabilityList, 'EditPost')) {
+		iconList = listAppend(iconList, 'Events');
+		titleList = listAppend(titleList, 'Events');
+		linkList = listAppend(linkList, adminHomeCounts.events eq 0 ? "javascript:createAdminInterfaceWindow(24&##44;'newEvent');" : "javascript:createAdminInterfaceWindow(101);");
+		imageList = listAppend(imageList, "/images/icons/event.gif");
+	}
+	// Don't include the comment interface with Disqus
+	if (not application.includeDisqus and (listFindNoCase(currentUserCapabilityList, 'EditComment') or listFindNoCase(currentUserCapabilityList, 'EditPost'))) {
+		iconList = listAppend(iconList, 'Comments');
+		titleList = listAppend(titleList, 'Comments');
+		linkList = listAppend(linkList, "javascript:createAdminInterfaceWindow(1);");
+		imageList = listAppend(imageList, "/images/icons/comments.png");
+	}
+	if (listFindNoCase(currentUserCapabilityList, 'AddPost') or listFindNoCase(currentUserCapabilityList, 'EditCategory') or listFindNoCase(currentUserCapabilityList, 'EditPost') or listFindNoCase(currentUserCapabilityList, 'ReleasePost')) {
+		// Categories
+		iconList = listAppend(iconList, 'Categories');
+		titleList = listAppend(titleList, 'Categories');
+		linkList = listAppend(linkList, adminHomeCounts.categories eq 0 ? "javascript:createAdminInterfaceWindow(12);" : "javascript:createAdminInterfaceWindow(25);");
+		imageList = listAppend(imageList, "/images/icons/categories.png");
+	}
+	if (listFindNoCase(currentUserCapabilityList, 'AddPost') or listFindNoCase(currentUserCapabilityList, 'EditCategory') or listFindNoCase(currentUserCapabilityList, 'EditPost') or listFindNoCase(currentUserCapabilityList, 'ReleasePost')) {
+		iconList = listAppend(iconList, 'Tags');
+		titleList = listAppend(titleList, 'Tags');
+		linkList = listAppend(linkList, adminHomeCounts.tags eq 0 ? "javascript:createAdminInterfaceWindow(49);" : "javascript:createAdminInterfaceWindow(50);");
+		imageList = listAppend(imageList, "/images/icons/tags.png");
+	}
+	if (listFindNoCase(currentUserCapabilityList, 'EditTheme')) {
+		iconList = listAppend(iconList, 'Fonts');
+		titleList = listAppend(titleList, 'Fonts');
+		linkList = listAppend(linkList, "javascript:createAdminInterfaceWindow(33);");
+		imageList = listAppend(imageList, "/images/icons/fonts.png");
+	}
+	if (listFindNoCase(currentUserCapabilityList, 'EditSubscriber') gt 0) {
+		iconList = listAppend(iconList, 'Subscriber');
+		titleList = listAppend(titleList, 'Subscribers');
+		linkList = listAppend(linkList, adminHomeCounts.subscribers eq 0 ? "javascript:createAdminInterfaceWindow(27);" : "javascript:createAdminInterfaceWindow(26);");
+		imageList = listAppend(imageList, "/images/icons/subscriber.png");
+	}
+	if (listFindNoCase(currentUserCapabilityList, 'EditUser') gt 0) {
+		iconList = listAppend(iconList, 'Users');
+		titleList = listAppend(titleList, 'Users');
+		linkList = listAppend(linkList, "javascript:createAdminInterfaceWindow(28);");
+		imageList = listAppend(imageList, "/images/icons/users.png");
+	}
+	// Sign-in Options (2026-11-13, owner): Windows sign-in (window 127). Administrators only: it decides who can become one.
+	// Icon: signUp.gif (owner, 11-14).
+	if (listFindNoCase(session.roles ?: "", 'Administrator') gt 0) {
+		iconList = listAppend(iconList, 'SignInOptions');
+		titleList = listAppend(titleList, 'Sign-in Options (Optional)');
+		linkList = listAppend(linkList, "javascript:createAdminInterfaceWindow(127);");
+		imageList = listAppend(imageList, "/images/icons/signUp.gif");
+	}
+	// Integrations (2026-11-22, owner: public API design step 2): outgoing webhooks (window 133). Administrators only, like Sign-in Options:
+	// a webhook sends the blog's events to another service. Icon: resources.gif FOR NOW - the owner picks the icon.
+	if (listFindNoCase(session.roles ?: "", 'Administrator') gt 0) {
+		iconList = listAppend(iconList, 'Integrations');
+		titleList = listAppend(titleList, 'Integrations (Optional)');
+		linkList = listAppend(linkList, "javascript:createAdminInterfaceWindow(133);");
+		imageList = listAppend(imageList, "/images/icons/resources.gif");
+	}
+	// Plugins (2026-11-23, owner: public API design step 4, window 134). Administrators only. Icon: resources.gif FOR NOW - the owner
+	// picks the icon (with Integrations, around Dec 1).
+	if (listFindNoCase(session.roles ?: "", 'Administrator') gt 0) {
+		iconList = listAppend(iconList, 'Plugins');
+		titleList = listAppend(titleList, 'Plugins (Optional)');
+		linkList = listAppend(linkList, "javascript:createAdminInterfaceWindow(134);");
+		imageList = listAppend(imageList, "/images/icons/resources.gif");
+	}
+	// The People icon (2026-10-16) was removed 2026-10-17: profiles on the site are part of Members now, which uses its people.gif (owner).
+	// Members (2026-10-17): everyone who isn't running the blog - accounts, subscribers, bookings, sign-ups, forms and profiles on the site (window 97). Icon: people.gif (owner, 10-17).
+	if (listFindNoCase(currentUserCapabilityList, 'EditUser') gt 0) {
+		iconList = listAppend(iconList, 'Members');
+		titleList = listAppend(titleList, 'Members');
+		linkList = listAppend(linkList, "javascript:createAdminInterfaceWindow(97);");
+		imageList = listAppend(imageList, "/images/icons/people.gif");
+		// Member Groups (window 132; owner, 2026-12-03). Icon: members.gif.
+		if (structKeyExists(application, "memberGroups")) {
+			iconList = listAppend(iconList, 'MemberGroups');
+			titleList = listAppend(titleList, 'Member Groups');
+			linkList = listAppend(linkList, "javascript:createAdminInterfaceWindow(132);");
+			imageList = listAppend(imageList, "/images/icons/members.gif");
+		}
+	}
+	// Every user has a profile
+	iconList = listAppend(iconList, 'userProfile');
+	titleList = listAppend(titleList, 'User Profile');
+	linkList = listAppend(linkList, "javascript:createAdminInterfaceWindow(7);");
+	imageList = listAppend(imageList, "/images/icons/userProfile.gif");
+	// Site Wizard (5.0, 2026-10-19): the wizard that makes a new install the owner's own site - a full page, not a window.
+	// The icon is a placeholder (a copy of settings.gif) until the owner makes one.
+	if (listFindNoCase(currentUserCapabilityList, 'EditServerSetting') gt 0) {
+		iconList = listAppend(iconList, 'SiteSetup');
+		titleList = listAppend(titleList, 'Site Wizard');
+		linkList = listAppend(linkList, application.baseUrl & "/admin/setup.cfm");
+		imageList = listAppend(imageList, "/images/icons/siteSetup.gif");
+	}
+	if (listFindNoCase(currentUserCapabilityList, 'EditServerSetting') gt 0) {
+		iconList = listAppend(iconList, 'BlogSettings');
+		titleList = listAppend(titleList, 'Blog Settings');
+		linkList = listAppend(linkList, "javascript:createAdminInterfaceWindow(39);");
+		imageList = listAppend(imageList, "/images/icons/serverSettings.gif");
+	}
+	if (listFindNoCase(currentUserCapabilityList, 'EditServerSetting') gt 0) {
+		iconList = listAppend(iconList, 'BlogOptions');
+		titleList = listAppend(titleList, 'Blog Options');
+		linkList = listAppend(linkList, "javascript:createAdminInterfaceWindow(38);");
+		imageList = listAppend(imageList, "/images/icons/settings.gif");
+	}
+	if (listFindNoCase(currentUserCapabilityList, 'EditTheme') gt 0) {
+		iconList = listAppend(iconList, 'Themes');
+		titleList = listAppend(titleList, 'Themes & Content');
+		// 5.0: the Themes window (110) - themes, branding, content and custom code. It links to the old screen (29) for the rest.
+		linkList = listAppend(linkList, "javascript:createAdminInterfaceWindow(110);");
+		imageList = listAppend(imageList, "/images/icons/themes.png");
+	}
+	// There are occassional ORM lock issues on occassion since the logging requires capturing data for each visitor
+	if (listFindNoCase(currentUserCapabilityList, 'AddPost') or listFindNoCase(currentUserCapabilityList, 'EditCategory') or listFindNoCase(currentUserCapabilityList, 'EditPost') or listFindNoCase(currentUserCapabilityList, 'ReleasePost')) {
+		// Visitor Log
+		iconList = listAppend(iconList, 'VisitorLog');
+		titleList = listAppend(titleList, 'Visitor Log');
+		linkList = listAppend(linkList, "javascript:createAdminInterfaceWindow(48);");
+		imageList = listAppend(imageList, "/images/icons/visitorLog.gif");
+	}
+	// Traffic Sources (2026-10-25, owner): the sites people came from, the last 30 days. Its data is the Visitor Log's (EditUser).
+	if (listFindNoCase(currentUserCapabilityList, 'EditUser') gt 0) {
+		iconList = listAppend(iconList, 'TrafficSources');
+		titleList = listAppend(titleList, 'Traffic Sources');
+		// No second argument: linkList is a comma list, so a comma here split the link and shifted the icons after it (the window
+		// opens at 30 days by default).
+		linkList = listAppend(linkList, "javascript:createAdminInterfaceWindow(117);");
+		imageList = listAppend(imageList, "/images/icons/trafficSources.gif");
+	}
+	// Email Log (2026-10-31, owner): what the blog sent. The same rights as the Error Log (EditUser).
+	if (listFindNoCase(currentUserCapabilityList, 'EditUser') gt 0) {
+		iconList = listAppend(iconList, 'EmailLog');
+		titleList = listAppend(titleList, 'Email Log');
+		linkList = listAppend(linkList, "javascript:createAdminInterfaceWindow(118);");
+		imageList = listAppend(imageList, "/images/icons/emailLog.gif");
+	}
+	// Notification Log (2026-11-16, owner): every notification sent, for debugging. The same rights as the Email Log (EditUser).
+	// Icon: notificationLog.gif (owner, 11-18).
+	if (listFindNoCase(currentUserCapabilityList, 'EditUser') gt 0) {
+		iconList = listAppend(iconList, 'NotificationLog');
+		titleList = listAppend(titleList, 'Notification Log');
+		linkList = listAppend(linkList, "javascript:createAdminInterfaceWindow(128);");
+		imageList = listAppend(imageList, "/images/icons/notificationLog.gif");
+	}
+	if (listFindNoCase(currentUserCapabilityList, 'EditUser') gt 0) {
+		// Ban Visitors by IP address or HTTP User-Agent string
+		iconList = listAppend(iconList, 'BanVisitors');
+		titleList = listAppend(titleList, 'Ban Visitors');
+		linkList = listAppend(linkList, "javascript:createAdminInterfaceWindow(66);");
+		imageList = listAppend(imageList, "/images/icons/banUser.gif");
+	}
+	if (listFindNoCase(currentUserCapabilityList, 'EditUser') gt 0) {
+		// Grid of anonymous visitors currently blocked by a banned IP address or User-Agent
+		iconList = listAppend(iconList, 'BannedUsers');
+		titleList = listAppend(titleList, 'Banned Users');
+		linkList = listAppend(linkList, "javascript:createAdminInterfaceWindow(67);");
+		imageList = listAppend(imageList, "/images/icons/banUserGrid.gif");
+	}
+	if (listFindNoCase(currentUserCapabilityList, 'AddPost') or listFindNoCase(currentUserCapabilityList, 'EditCategory') or listFindNoCase(currentUserCapabilityList, 'EditPost') or listFindNoCase(currentUserCapabilityList, 'ReleasePost')) {
+		// Visitor Log
+		iconList = listAppend(iconList, 'AdminLog');
+		titleList = listAppend(titleList, 'Admin Log');
+		linkList = listAppend(linkList, "javascript:createAdminInterfaceWindow(58);");
+		imageList = listAppend(imageList, "/images/icons/adminLog.gif");
+	}
+	// Member Log (2026-10-17, owner): every time a member signed in (window 105, admin/adminInterface/memberSignIns.cfm). Icon: userLog.gif (owner).
+	if (listFindNoCase(currentUserCapabilityList, 'EditUser') gt 0) {
+		iconList = listAppend(iconList, 'MemberLog');
+		titleList = listAppend(titleList, 'Member Log');
+		// No comma: linkList is a comma-separated list. No member (optArgs) means everyone's sign-ins.
+		linkList = listAppend(linkList, "javascript:createAdminInterfaceWindow(105);");
+		imageList = listAppend(imageList, "/images/icons/userLog.gif");
+	}
+	if (listFindNoCase(currentUserCapabilityList, 'AddPost') or listFindNoCase(currentUserCapabilityList, 'EditCategory') or listFindNoCase(currentUserCapabilityList, 'EditPost') or listFindNoCase(currentUserCapabilityList, 'ReleasePost')) {
+		// Visitor Log
+		iconList = listAppend(iconList, 'ErrorLog');
+		titleList = listAppend(titleList, 'Error Log');
+		linkList = listAppend(linkList, "javascript:createAdminInterfaceWindow(59);");
+		imageList = listAppend(imageList, "/images/icons/errorLog.gif");
+	}
+	if (listFindNoCase(currentUserCapabilityList, 'AddPost') or listFindNoCase(currentUserCapabilityList, 'EditCategory') or listFindNoCase(currentUserCapabilityList, 'EditPost') or listFindNoCase(currentUserCapabilityList, 'ReleasePost')) {
+		// Reaaction Log
+		iconList = listAppend(iconList, 'reactionLog');
+		titleList = listAppend(titleList, 'Reaction Log');
+		linkList = listAppend(linkList, "javascript:createAdminInterfaceWindow(62);");
+		imageList = listAppend(imageList, "/images/icons/likes.gif");
+	}
+	if (listFindNoCase(currentUserCapabilityList, 'AddPost') or listFindNoCase(currentUserCapabilityList, 'EditCategory') or listFindNoCase(currentUserCapabilityList, 'EditPost') or listFindNoCase(currentUserCapabilityList, 'ReleasePost')) {
+		// Visitor Log
+		iconList = listAppend(iconList, 'SearchQuery');
+		titleList = listAppend(titleList, 'Search Queries');
+		linkList = listAppend(linkList, "javascript:createAdminInterfaceWindow(61);");
+		imageList = listAppend(imageList, "/images/icons/searchQuery.gif");
+	}
+	if (listFindNoCase(currentUserCapabilityList, 'EditServerSetting') gt 0) {
+		iconList = listAppend(iconList, 'ImportData');
+		titleList = listAppend(titleList, 'Backup&##44; Import and Export');
+		// &##44;: a comma would split the list (see above).
+		linkList = listAppend(linkList, "javascript:createAdminInterfaceWindow(41);");
+		imageList = listAppend(imageList, "/images/icons/import.png");
+	}
+	if (listFindNoCase(currentUserCapabilityList, 'EditServerSetting') gt 0) {
+		iconList = listAppend(iconList, 'BlogUpdate');
+		// Let the administrator know when the files are newer than the database. See DatabaseUpdater.cfc
+		if (isDefined("application.dbBlogVersion") and val(application.dbBlogVersion) lt val(application.blog.getVersion())) {
+			titleList = listAppend(titleList, 'Blog Updates (update needed)');
+		} else {
+			titleList = listAppend(titleList, 'Blog Updates');
+		}
+		linkList = listAppend(linkList, "javascript:createAdminInterfaceWindow(40);");
+		imageList = listAppend(imageList, "/images/icons/blogUpdates.gif");
+	}
+	// Note: this used to be a plain href to "#application.baseUrl#/?reinit=1", which navigated the
+	// whole browser away from the admin page to reinitialize the site. It's now a javascript: call so we
+	// can show a small Kendo confirmation window instead -- the refreshSite() function (defined below)
+	// makes an AJAX request back to this same "?reinit=1" URL param, which Application.cfc's
+	// onRequestStart still processes exactly as before, and then reports success/failure.
+	// Refresh Site and Reload ORM (2026-11-20): only for administrators who may change server settings; Application.cfc
+	// allows the reload only for them.
+	if (listFindNoCase(currentUserCapabilityList, 'EditServerSetting') gt 0) {
+		iconList = listAppend(iconList, 'RefreshSite');
+		titleList = listAppend(titleList, 'Refresh Site');
+		linkList = listAppend(linkList, "javascript:refreshSite();");
+		imageList = listAppend(imageList, "/images/icons/refresh.gif");
+		// Reload the ColdFusion ORM (Hibernate) object metadata. Same pattern as Refresh Site above -- the
+		// reloadOrmObjects() function makes an AJAX request carrying "?reloadOrm=1", which Application.cfc's
+		// onRequestStart already knows how to handle, and then reports success/failure in a Kendo window.
+		iconList = listAppend(iconList, 'ReloadOrm');
+		titleList = listAppend(titleList, 'Reload ORM Objects');
+		linkList = listAppend(linkList, "javascript:reloadOrmObjects();");
+		imageList = listAppend(imageList, "/images/icons/refreshOrm.gif");
+	}
+	// Get any new recent comments and prompt the user if they want to review them.
+	recentCommentCount = application.blog.comments.getRecentCommentCount();
+</cfscript>
 </cfsilent>
 <!--- Refresh Site / Reload ORM Objects. Both follow the same shape: show a "please wait" window,
 	make an AJAX call to a ProxyController function whose URL also carries the same reinit/reloadOrm
@@ -555,49 +558,56 @@ was opened at a window from a link (?open=, 2026-10-22): the prompt would cover 
 				its own page of icons, and what needs the owner shown on the tiles. The icons, their permissions and links are the lists
 				above; this only lays them out. Room is left below the groups for charts of traffic and popular posts, some day. --->
 				<cfsilent>
-					<cfset homeGroups = [
+					<cfscript>
+						homeGroups = [
 						{ key: "posts", name: "Posts, Pages and Comments", image: "/images/icons/posts.png", what: "Write and organize", icons: "addPost,Posts,CreatePage,Pages,Comments,Scenes,CreatePageCollection,ConfigurePageCollections,Categories,Tags" },
 						{ key: "look", name: "Look and Layout", image: "/images/icons/themes.png", what: "Themes, fonts, home page and menu", icons: "Themes,Fonts,ConfigureHomepage,ConfigureMenu" },
 						{ key: "forms", name: "Forms, Bookings and Shop", image: "/images/icons/forms.gif", what: "Forms, bookings, events and the shop", icons: "Forms,Bookings,Events,Shop,Orders" },
 						{ key: "people", name: "People", image: "/images/icons/users.png", what: "Users, members, groups and subscribers", icons: "userProfile,Users,SignInOptions,Members,MemberGroups,Subscriber,BannedUsers,BanVisitors" },
 						{ key: "settings", name: "Settings", image: "/images/icons/settings.gif", what: "Set-up, settings and updates", icons: "SiteSetup,BlogSettings,BlogOptions,BlogUpdate" },
-						<!--- Tools (owner, 2026-10-20): the upkeep that isn't a setting, out of Posts and Settings. --->
+						/* Tools (owner, 2026-10-20): the upkeep that isn't a setting, out of Posts and Settings. */
 						{ key: "tools", name: "Tools", image: "/images/icons/tools.gif", what: "Import, refresh and other upkeep", icons: "ImportData,RefreshSite,ReloadOrm" },
-						<!--- Logs last (owner, 2026-10-20): Up next brings forward new errors and This week the visitors, so it is opened least. --->
+						/* Logs last (owner, 2026-10-20): Up next brings forward new errors and This week the visitors, so it is opened least. */
 						{ key: "logs", name: "Logs", image: "/images/icons/adminLog.gif", what: "What happened on the site", icons: "ErrorLog,EmailLog,NotificationLog,AdminLog,MemberLog,VisitorLog,TrafficSources,reactionLog,SearchQuery" }
-					]>
-					<!--- Hover popups on the group pages' icons whose names are upkeep terms (owner, 2026-11-20): plain title attributes. --->
-					<cfset homeIconHints = { ImportData: "Download a backup, or bring in posts from another blog", RefreshSite: "Reload the settings and clear stored pages so changes show", ReloadOrm: "Reload how the blog reads its database; useful after an update" }>
-					<!--- Up next (owner, 2026-10-20): three tiles. What goes in each spot is chosen in Blog Options, Admin Home (2026-11-11,
-					owner): Create Post, Edit Posts, Create Page, or a suggestion (AdminHome.cfc getSuggestions, most important first, each
-					with an x to hide it until something new happens, which brings up the next one). The default is Create Post, Edit Posts,
-					then a suggestion. A spot with nothing to suggest gets a card that isn't showing yet (AdminHome.cfc getUpNextTiles). --->
-					<cfset upNext = []>
-					<cftry>
-						<cfset upNext = application.blog.getAdminHome().getSuggestions(iconList, linkList, listFindNoCase(currentUserCapabilityList, "EditServerSetting") gt 0, listFindNoCase(titleList, "Blog Updates (update needed)") gt 0)>
-						<!--- Its fingerprint, so the page can tell when Up next would change (2026-10-28, see the script below). --->
-						<cfset upNextSignature = application.blog.getAdminHome().rememberSignature(upNext, iconList, linkList, listFindNoCase(currentUserCapabilityList, "EditServerSetting") gt 0, listFindNoCase(titleList, "Blog Updates (update needed)") gt 0)>
-						<cfcatch type="any"><cfset upNext = []><cfset upNextSignature = ""></cfcatch>
-					</cftry>
-					<cfset upNextIcons= { setup: "SiteSetup", devSite: "BlogSettings", bookings: "Bookings", newBookings: "Bookings", shipOrders: "Orders", comments:"Comments", update: "BlogUpdate", signups: "Forms", errors: "ErrorLog", draft: "Posts", scheduled: "Posts" }>
-					<cfset upNextTiles = []>
-					<cftry>
-						<cfset upNextTiles = application.blog.getAdminHome().getUpNextTiles(upNext, iconList)>
-						<cfcatch type="any"></cfcatch>
-					</cftry>
-					<!--- "All caught up" only when a spot was meant for a suggestion and there was none to show. --->
-					<cfset upNextWantsSuggestion = false>
-					<cfset upNextShowsSuggestion = false>
-					<cftry>
-						<cfset upNextWantsSuggestion = arrayFind(application.blog.getAdminHome().getUpNextOrder(), "suggestion") gt 0>
-						<cfcatch type="any"></cfcatch>
-					</cftry>
-					<cfloop array="#upNextTiles#" index="tile"><cfif structKeyExists(tile, "suggestion")><cfset upNextShowsSuggestion = true></cfif></cfloop>
-					<!--- What needs the owner, for the badges: comments waiting, errors in the last day, new sign-ups and bookings this week.
-					If the counts can't be read, the tiles simply show none. --->
-					<cfset homeStatus = { comments: 0, errors: 0, signUps: 0 }>
-					<cftry>
-						<cfset homeStatusQuery = queryExecute("
+					];
+						// Hover popups on the group pages' icons whose names are upkeep terms (owner, 2026-11-20): plain title attributes.
+						homeIconHints = { ImportData: "Download a backup, or bring in posts from another blog", RefreshSite: "Reload the settings and clear stored pages so changes show", ReloadOrm: "Reload how the blog reads its database; useful after an update" };
+						// Up next (owner, 2026-10-20): three tiles. What goes in each spot is chosen in Blog Options, Admin Home (2026-11-11,
+						// owner): Create Post, Edit Posts, Create Page, or a suggestion (AdminHome.cfc getSuggestions, most important first, each
+						// with an x to hide it until something new happens, which brings up the next one). The default is Create Post, Edit Posts,
+						// then a suggestion. A spot with nothing to suggest gets a card that isn't showing yet (AdminHome.cfc getUpNextTiles).
+						upNext = [];
+						try {
+							upNext = application.blog.getAdminHome().getSuggestions(iconList, linkList, listFindNoCase(currentUserCapabilityList, "EditServerSetting") gt 0, listFindNoCase(titleList, "Blog Updates (update needed)") gt 0);
+							// Its fingerprint, so the page can tell when Up next would change (2026-10-28, see the script below).
+							upNextSignature = application.blog.getAdminHome().rememberSignature(upNext, iconList, linkList, listFindNoCase(currentUserCapabilityList, "EditServerSetting") gt 0, listFindNoCase(titleList, "Blog Updates (update needed)") gt 0);
+						} catch (any cfcatch) {
+							upNext = [];
+							upNextSignature = "";
+						}
+						upNextIcons= { setup: "SiteSetup", devSite: "BlogSettings", bookings: "Bookings", newBookings: "Bookings", shipOrders: "Orders", comments:"Comments", update: "BlogUpdate", signups: "Forms", errors: "ErrorLog", draft: "Posts", scheduled: "Posts" };
+						upNextTiles = [];
+						try {
+							upNextTiles = application.blog.getAdminHome().getUpNextTiles(upNext, iconList);
+						} catch (any cfcatch) {
+						}
+						// "All caught up" only when a spot was meant for a suggestion and there was none to show.
+						upNextWantsSuggestion = false;
+						upNextShowsSuggestion = false;
+						try {
+							upNextWantsSuggestion = arrayFind(application.blog.getAdminHome().getUpNextOrder(), "suggestion") gt 0;
+						} catch (any cfcatch) {
+						}
+						for (tile in upNextTiles) {
+							if (structKeyExists(tile, "suggestion")) {
+								upNextShowsSuggestion = true;
+							}
+						}
+						// What needs the owner, for the badges: comments waiting, errors in the last day, new sign-ups and bookings this week.
+						// If the counts can't be read, the tiles simply show none.
+						homeStatus = { comments: 0, errors: 0, signUps: 0 };
+						try {
+							homeStatusQuery = queryExecute("
 							SELECT
 								(SELECT COUNT(*) FROM Comment WHERE BlogRef = :blogId AND Approved = 0 AND (Remove = 0 OR Remove IS NULL) AND (Spam = 0 OR Spam IS NULL)) AS CommentCount,
 								(SELECT COUNT(*) FROM ErrorLog WHERE Date >= :dayAgo AND (Resolved = 0 OR Resolved IS NULL)) AS ErrorCount,
@@ -605,29 +615,32 @@ was opened at a window from a link (?open=, 2026-10-22): the prompt would cover 
 								(SELECT COUNT(*) FROM Booking WHERE BlogRef = :blogId AND Created >= :weekAgo) AS BookingCount",
 							{ blogId = { value = application.BlogDbObj.getBlogId(), cfsqltype = "cf_sql_integer" },
 							  dayAgo = { value = dateAdd("d", -1, now()), cfsqltype = "cf_sql_timestamp" },
-							  weekAgo = { value = dateAdd("d", -7, now()), cfsqltype = "cf_sql_timestamp" } }, { datasource = application.dsn })>
-						<cfset homeStatus = { comments: val(homeStatusQuery.CommentCount), errors: val(homeStatusQuery.ErrorCount), signUps: val(homeStatusQuery.SubmissionCount) + val(homeStatusQuery.BookingCount) }>
-						<cfcatch type="any"></cfcatch>
-					</cftry>
-					<!--- Coming up (owner, 2026-10-21): the next bookings, for someone who may open them, once the blog has booking types. --->
-					<cfset comingUp = { show: false, total: 0, items: [] }>
-					<cfif listFindNoCase(iconList, "Bookings")>
-						<cftry>
-							<cfset comingUp = application.blog.getAdminHome().getComingUp()>
-							<cfcatch type="any"></cfcatch>
-						</cftry>
-					</cfif>
-					<!--- Paid shop orders this week count with the sign-ups (2026-10-21). --->
-					<cftry>
-						<cfif listFindNoCase(iconList, "Orders")><cfset homeStatus.signUps = homeStatus.signUps + application.shop.getAdminCounts().newThisWeek></cfif>
-						<cfcatch type="any"></cfcatch>
-					</cftry>
-					<cfset homeGroupStatus = {
+							  weekAgo = { value = dateAdd("d", -7, now()), cfsqltype = "cf_sql_timestamp" } }, { datasource = application.dsn });
+							homeStatus = { comments: val(homeStatusQuery.CommentCount), errors: val(homeStatusQuery.ErrorCount), signUps: val(homeStatusQuery.SubmissionCount) + val(homeStatusQuery.BookingCount) };
+						} catch (any cfcatch) {
+						}
+						// Coming up (owner, 2026-10-21): the next bookings, for someone who may open them, once the blog has booking types.
+						comingUp = { show: false, total: 0, items: [] };
+						if (listFindNoCase(iconList, "Bookings")) {
+							try {
+								comingUp = application.blog.getAdminHome().getComingUp();
+							} catch (any cfcatch) {
+							}
+						}
+						// Paid shop orders this week count with the sign-ups (2026-10-21).
+						try {
+							if (listFindNoCase(iconList, "Orders")) {
+								homeStatus.signUps = homeStatus.signUps + application.shop.getAdminCounts().newThisWeek;
+							}
+						} catch (any cfcatch) {
+						}
+						homeGroupStatus = {
 						forms: homeStatus.signUps ? homeStatus.signUps & " new this week" : "",
 						logs: homeStatus.errors ? homeStatus.errors & (homeStatus.errors eq 1 ? " new error" : " new errors") : "",
 						settings: listFindNoCase(titleList, "Blog Updates (update needed)") ? "Update needed" : "",
 						posts: homeStatus.comments ? homeStatus.comments & (homeStatus.comments eq 1 ? " comment waiting" : " comments waiting") : ""
-					}>
+					};
+					</cfscript>
 				</cfsilent>
 				<cfoutput>
 				<div id="adminHome">
@@ -639,8 +652,10 @@ was opened at a window from a link (?open=, 2026-10-22): the prompt would cover 
 						<div class="adminHomeGrid">
 						<cfloop array="#upNextTiles#" index="tile">
 						<cfif structKeyExists(tile, "suggestion")>
-							<cfset suggestion = tile.suggestion>
-							<cfset i = listFindNoCase(iconList, upNextIcons[suggestion.kind] ?: "")>
+							<cfscript>
+								suggestion = tile.suggestion;
+								i = listFindNoCase(iconList, upNextIcons[suggestion.kind] ?: "");
+							</cfscript>
 							<div class="adminHomeSuggestWrap">
 								<a class="adminHomeTile adminHomeSuggest k-content" href="#encodeForHtmlAttribute(suggestion.link)#">
 									<cfif i><img src="#application.baseUrl##listGetAt(imageList, i)#" alt=""></cfif>
@@ -705,8 +720,14 @@ was opened at a window from a link (?open=, 2026-10-22): the prompt would cover 
 						<h5 class="adminHomeHeading">Everything else</h5>
 						<div class="adminHomeGrid adminHomeGroups">
 						<cfloop array="#homeGroups#" index="group">
-							<cfset groupCount = 0>
-							<cfloop list="#group.icons#" index="key"><cfif listFindNoCase(iconList, key)><cfset groupCount++></cfif></cfloop>
+							<cfscript>
+								groupCount = 0;
+								cfloop(list=group.icons, index="key") {
+									if (listFindNoCase(iconList, key)) {
+										groupCount++;
+									}
+								}
+							</cfscript>
 							<cfif groupCount>
 							<button type="button" class="adminHomeTile adminHomeGroup k-content" data-group="#group.key#">
 								<img src="#application.baseUrl##group.image#" alt="">
@@ -885,12 +906,19 @@ was opened at a window from a link (?open=, 2026-10-22): the prompt would cover 
 
 		<!--- The Kendo theme's primary color (owner, 10-20), as its primary buttons use it (blog.cfc getPrimaryColorsByTheme): the
 		edge of an Up next suggestion, the new-this-week note on the groups, and the This week line and bars. Blue if it can't be read. --->
-		<cftry>
-			<cfset homeAccent = application.blog.themes.getPrimaryColorsByTheme(kendoTheme: kendoTheme, setting: "accentColor")>
-			<cfcatch type="any"><cfset homeAccent = ""></cfcatch>
-		</cftry>
-		<cfif not reFindNoCase("^##?[0-9a-f]{3,8}$|^rgba?\(", trim(homeAccent))><cfset homeAccent = "##0969da"></cfif>
-		<cfif reFindNoCase("^[0-9a-f]{3,8}$", trim(homeAccent))><cfset homeAccent = "##" & trim(homeAccent)></cfif>
+		<cfscript>
+			try {
+				homeAccent = application.blog.themes.getPrimaryColorsByTheme(kendoTheme: kendoTheme, setting: "accentColor");
+			} catch (any cfcatch) {
+				homeAccent = "";
+			}
+			if (not reFindNoCase("^##?[0-9a-f]{3,8}$|^rgba?\(", trim(homeAccent))) {
+				homeAccent = "##0969da";
+			}
+			if (reFindNoCase("^[0-9a-f]{3,8}$", trim(homeAccent))) {
+				homeAccent = "##" & trim(homeAccent);
+			}
+		</cfscript>
 		<!--- Stylesheet for the icon and tooltips. --->
 		<style>
 			<!--- The regrouped home (5.0). --->

@@ -22,10 +22,9 @@
 	Note: versions are compared as decimals (4.5 is 4.50), like the database update scripts. Never release a 4.10 after a 4.9.
 --->
 
-<cfset installedVersion = application.blog.getVersion()>
-<cfset serviceUrl = "https://www.gregoryalexander.com/api/gregorysBlog/version.xml">
-
 <cfscript>
+	installedVersion = application.blog.getVersion();
+	serviceUrl = "https://www.gregoryalexander.com/api/gregorysBlog/version.xml";
 	// Returns the text of a child node, or an empty string if it is not there.
 	function childText(node, name) {
 		if (structKeyExists(arguments.node, arguments.name)) {
@@ -59,35 +58,35 @@
 </cfscript>
 
 <cftry>
-	<cfhttp url="#serviceUrl#" result="result" method="get" timeout="10" redirect="true" throwOnError="false">
-	<cfif left(result.statusCode, 3) neq "200">
-		<cfthrow message="The update site returned '#result.statusCode#'.">
-	</cfif>
-	<!--- Remove anything before the first tag (ie a byte order mark), which the XML parser will not accept --->
-	<cfset data = xmlParse(reReplace(result.fileContent, "^[^<]+", ""))>
-
-	<!--- Read the list of releases. A file in the old flat format only describes the latest release, so use that as the only release. --->
-	<cfset releases = []>
-	<cfif structKeyExists(data.version, "releases")>
-		<cfloop array="#data.version.releases.xmlChildren#" index="releaseNode">
-			<cfset arrayAppend(releases, parseRelease(releaseNode))>
-		</cfloop>
-	<cfelse>
-		<cfset arrayAppend(releases, parseRelease(data.version))>
-	</cfif>
-	<cfif not arrayLen(releases)>
-		<cfthrow message="The update site did not list any releases.">
-	</cfif>
-	<!--- Newest first --->
-	<cfset arraySort(releases, function(a, b) { return sgn(val(b.number) - val(a.number)); })>
-
-	<cfset latest = releases[1]>
-	<cfset missedReleases = []>
-	<cfloop array="#releases#" index="release">
-		<cfif val(release.number) gt val(installedVersion)>
-			<cfset arrayAppend(missedReleases, release)>
-		</cfif>
-	</cfloop>
+	<cfscript>
+		cfhttp(url=serviceUrl, result="result", method="get", timeout="10", redirect="true", throwOnError="false");
+		if (left(result.statusCode, 3) neq "200") {
+			throw(message="The update site returned '#result.statusCode#'.");
+		}
+		// Remove anything before the first tag (ie a byte order mark), which the XML parser will not accept
+		data = xmlParse(reReplace(result.fileContent, "^[^<]+", ""));
+		// Read the list of releases. A file in the old flat format only describes the latest release, so use that as the only release.
+		releases = [];
+		if (structKeyExists(data.version, "releases")) {
+			for (releaseNode in data.version.releases.xmlChildren) {
+				arrayAppend(releases, parseRelease(releaseNode));
+			}
+		} else {
+			arrayAppend(releases, parseRelease(data.version));
+		}
+		if (not arrayLen(releases)) {
+			throw(message="The update site did not list any releases.");
+		}
+		// Newest first
+		arraySort(releases, function(a, b) { return sgn(val(b.number) - val(a.number)); });
+		latest = releases[1];
+		missedReleases = [];
+		for (release in releases) {
+			if (val(release.number) gt val(installedVersion)) {
+				arrayAppend(missedReleases, release);
+			}
+		}
+	</cfscript>
 
 	<cfif arrayLen(missedReleases)>
 		<cfoutput>

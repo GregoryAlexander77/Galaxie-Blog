@@ -4,21 +4,23 @@ post has one, owner 2026-10-20) takes it off. Saving changes only
 the <galaxieScene> line of the post's header (Scenes.cfc setPostScene, through ProxyController.cfc setPostScene). At the top, Make a
 new scene (the Scene wizard, 121) or Use a scene you've made (the cards and Save) (2026-11-16, owner). Edit this scene opens the Scene
 editor (107); when it saves, this window reloads with that scene picked. --->
-<cfset postSceneId = val(URL.optArgs)>
-<cfset postSceneScenes = application.blog.getScenes()>
-<cfset postSceneCurrent = postSceneScenes.getPostScene(postSceneId)>
-<cfset postSceneList = postSceneScenes.listScenes()>
-<!--- Scrolling scenes only (11-07, owner): a moving hero belongs to its own post, so it isn't offered for another one. --->
-<cfset postSceneList = queryFilter(postSceneList, function (row) { return not reFindNoCase("^post-hero-[0-9]+$", row.Alias); })>
-<!--- Each scene with its own data, for the cards. Put together as text so the keys keep their case on Adobe ColdFusion. --->
-<cfset postSceneParts = []>
-<cfloop query="postSceneList">
-	<cfset thisJson = postSceneScenes.getSceneJson(postSceneList.Alias, false)>
-	<cfset arrayAppend(postSceneParts, '{"id":' & postSceneList.SceneId & ',"name":' & serializeJSON(toString(postSceneList.Name)) & ',"alias":' & serializeJSON(toString(postSceneList.Alias))
-		& ',"active":' & (postSceneList.Active eq 1 ? 'true' : 'false') & ',"json":' & (isJSON(thisJson) ? thisJson : '{}') & '}')>
-</cfloop>
-<!--- Nothing in the data can end the script ("</") or open an HTML comment in it ("<!--"). --->
-<cfset postSceneJson = replace(replace("[" & arrayToList(postSceneParts, ",") & "]", "</", "<\/", "all"), "<!--", "<\!--", "all")>
+<cfscript>
+	postSceneId = val(URL.optArgs);
+	postSceneScenes = application.blog.getScenes();
+	postSceneCurrent = postSceneScenes.getPostScene(postSceneId);
+	postSceneList = postSceneScenes.listScenes();
+	// Scrolling scenes only (11-07, owner): a moving hero belongs to its own post, so it isn't offered for another one.
+	postSceneList = queryFilter(postSceneList, function (row) { return not reFindNoCase("^post-hero-[0-9]+$", row.Alias); });
+	// Each scene with its own data, for the cards. Put together as text so the keys keep their case on Adobe ColdFusion.
+	postSceneParts = [];
+	cfloop(query="postSceneList") {
+		thisJson = postSceneScenes.getSceneJson(postSceneList.Alias, false);
+		arrayAppend(postSceneParts, '{"id":' & postSceneList.SceneId & ',"name":' & serializeJSON(toString(postSceneList.Name)) & ',"alias":' & serializeJSON(toString(postSceneList.Alias))
+		& ',"active":' & (postSceneList.Active eq 1 ? 'true' : 'false') & ',"json":' & (isJSON(thisJson) ? thisJson : '{}') & '}');
+	}
+	// Nothing in the data can end the script ("</") or open an HTML comment in it ("<!--").
+	postSceneJson = replace(replace("[" & arrayToList(postSceneParts, ",") & "]", "</", "<\/", "all"), "<!--", "<\!--", "all");
+</cfscript>
 
 <!--- The card styles and thumbnails, shared with the Scene editor's gallery. --->
 <cfinclude template="sceneCards.cfm">

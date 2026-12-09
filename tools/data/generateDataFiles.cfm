@@ -1,21 +1,21 @@
 <!--- Run this template when releasing a new blog version when the database has changed (or when new stuff, like settings, or fonts, etc, have been added). This is used to dump the core db values into text files when someone is first installing GalaxieBlog --->
 
 <!--- Common destination --->
-<cfset destination = expandPath("#application.baseUrl#/tools/data/files")>
-<!--- Set the dsn --->
-<cfset dsn = "GalaxieDb">
-	
-<cfset tables = "all">
+<cfscript>
+	destination = expandPath("#application.baseUrl#/tools/data/files");
+	// Set the dsn
+	dsn = "GalaxieDb";
+	tables = "all";
+</cfscript>
 
 <!---****************************************************************************************
 Blog table
 *****************************************************************************************--->
 <cfif tables eq 'all' or listFindNoCase(tables, 'Blog')>
 	
-	<cfset dataFileName = "getBlog">
-
-	<cfquery name="Data" datasource="#dsn#">
-		SELECT TOP (1) 
+	<cfscript>
+		dataFileName = "getBlog";
+		Data = queryExecute("SELECT TOP (1) 
 		  BlogId
 		  ,1 as BlogTypeRef
 		  ,'your-new-blog' as BlogName
@@ -50,10 +50,9 @@ Blog table
 		  ,1 as IsProd
 		  ,0 as BlogInstalled
 		  ,'' as BlogInstallDate
-		FROM Blog
-	</cfquery>
-
-	<cfset blogId = Data.BlogId>
+		FROM Blog", {}, { datasource = dsn });
+		blogId = Data.BlogId;
+	</cfscript>
 
 	<!---<cfset BlogDbObj = entityLoadByPK("Blog", application.BlogDbObj.getBlogId())>--->
 	<!---Convert it to a cf query --->
@@ -75,12 +74,10 @@ Blog Option table
 *****************************************************************************************--->
 <cfif tables eq 'all' or listFindNoCase(tables, 'BlogOption')>	
 
-	<cfset dataFileName = "getBlogOption">
-		
-	<!--- BlogTypeRef is a new column in 3.57 --->
-
-	<cfquery name="Data" datasource="#dsn#">
-		SELECT 
+	<cfscript>
+		dataFileName = "getBlogOption";
+		// BlogTypeRef is a new column in 3.57
+		Data = queryExecute("SELECT 
 		  1 as BlogRef
 		  ,1 as BlogTypeRef
 		  ,'https://ajax.googleapis.com/ajax/libs/jquery/3.7.1/jquery.min.js' as JQueryCDNPath
@@ -116,8 +113,8 @@ Blog Option table
 		  ,'' as FacebookAppId
 		  ,'' as TwitterAppId
 		  ,'' as GoogleAnalyticsString
-		FROM BlogOption
-	</cfquery>
+		FROM BlogOption", {}, { datasource = dsn });
+	</cfscript>
 
 	<!---<cfset BlogDbObj = entityLoadByPK("Blog", application.BlogDbObj.getBlogId())>--->
 	<!---Convert it to a cf query --->
@@ -139,16 +136,15 @@ Blog Option table (new in 3.57)
 *****************************************************************************************--->
 <cfif tables eq 'all' or listFindNoCase(tables, 'BlogType')>	
 
-	<cfset dataFileName = "getBlogType">
-
-	<cfquery name="Data" datasource="#dsn#">
-		SELECT 
+	<cfscript>
+		dataFileName = "getBlogType";
+		Data = queryExecute("SELECT 
 			BlogTypeId,
       		BlogType,
       		Active,
       		Date
-  		FROM BlogType
-	</cfquery>
+  		FROM BlogType", {}, { datasource = dsn });
+	</cfscript>
 
 	<cfdump var="#Data#">
 
@@ -167,10 +163,9 @@ Capability table
 *****************************************************************************************--->		
 <cfif tables eq 'all' or listFindNoCase(tables, 'Capability')>	
 	
-	<cfset dataFileName = "getCapability">
-
-	<cfquery name="Data" datasource="#dsn#">
-		SELECT
+	<cfscript>
+		dataFileName = "getCapability";
+		Data = queryExecute("SELECT
 		CapabilityId
 		,1 as BlogRef
 		,'' as RoleRef
@@ -179,8 +174,8 @@ Capability table
 		,CapabilityUiLabel
 		,CapabilityDescription
 		FROM Capability
-		ORDER BY CapabilityName
-	</cfquery>
+		ORDER BY CapabilityName", {}, { datasource = dsn });
+	</cfscript>
 
 	<!---<cfset BlogDbObj = entityLoadByPK("Blog", application.BlogDbObj.getBlogId())>--->
 	<!---Convert it to a cf query --->
@@ -200,10 +195,9 @@ Capability table
 Font table
 *****************************************************************************************--->
 <cfif tables eq 'all' or listFindNoCase(tables, 'Font')>		
-	<cfset dataFileName = "getFont">
-
-	<cfquery name="Data" datasource="#dsn#">
-		SELECT
+	<cfscript>
+		dataFileName = "getFont";
+		Data = queryExecute("SELECT
 		  Font
 		  ,FontAlias
 		  ,FontWeight
@@ -219,8 +213,8 @@ Font table
 		  ,UseFont
 		FROM Font
 		WHERE Font <> ''
-		ORDER BY Font
-	</cfquery>
+		ORDER BY Font", {}, { datasource = dsn });
+	</cfscript>
 
 	<!---<cfset BlogDbObj = entityLoadByPK("Blog", application.BlogDbObj.getBlogId())>--->
 	<!---Convert it to a cf query --->
@@ -242,18 +236,17 @@ Kendo Theme Table
 *****************************************************************************************--->
 <cfif tables eq 'all' or listFindNoCase(tables, 'KendoTheme')>
 	
-	<cfset dataFileName = "getKendoTheme">
-
-	<cfquery name="Data" datasource="#dsn#">
-		SELECT
+	<cfscript>
+		dataFileName = "getKendoTheme";
+		Data = queryExecute("SELECT
 		  KendoTheme
 		  ,KendoCommonCssFileLocation
 		  ,KendoThemeCssFileLocation
 		  ,KendoThemeMobileCssFileLocation
 		  ,DarkTheme
 		FROM KendoTheme
-		ORDER BY KendoTheme
-	</cfquery>
+		ORDER BY KendoTheme", {}, { datasource = dsn });
+	</cfscript>
 
 	<!---<cfset BlogDbObj = entityLoadByPK("Blog", application.BlogDbObj.getBlogId())>--->
 	<!---Convert it to a cf query --->
@@ -275,14 +268,13 @@ Map Provider Table
 *****************************************************************************************--->
 <cfif tables eq 'all' or listFindNoCase(tables, 'MapProvider')>
 	
-	<cfset dataFileName = "getMapProvider">
-
-	<cfquery name="Data" datasource="#dsn#">
-		SELECT 
+	<cfscript>
+		dataFileName = "getMapProvider";
+		Data = queryExecute("SELECT 
 		  MapProvider
 		FROM MapProvider
-		ORDER BY MapProvider
-	</cfquery>
+		ORDER BY MapProvider", {}, { datasource = dsn });
+	</cfscript>
 
 	<!---<cfset BlogDbObj = entityLoadByPK("Blog", application.BlogDbObj.getBlogId())>--->
 	<!---Convert it to a cf query --->
@@ -303,17 +295,16 @@ Map Type Table
 *****************************************************************************************--->
 <cfif tables eq 'all' or listFindNoCase(tables, 'MapType')>	
 	
-	<cfset dataFileName = "getMapType">
-
-	<cfquery name="Data" datasource="#dsn#">
-		SELECT        
+	<cfscript>
+		dataFileName = "getMapType";
+		Data = queryExecute("SELECT        
 		dbo.MapType.MapType, 
 		dbo.MapType.MapProviderRef, 
 		dbo.MapProvider.MapProvider
 		FROM dbo.MapType INNER JOIN
 		dbo.MapProvider ON dbo.MapType.MapProviderRef = dbo.MapProvider.MapProviderId
-		ORDER BY MapType
-	</cfquery>
+		ORDER BY MapType", {}, { datasource = dsn });
+	</cfscript>
 
 	<!---<cfset BlogDbObj = entityLoadByPK("Blog", application.BlogDbObj.getBlogId())>--->
 	<!---Convert it to a cf query --->
@@ -334,16 +325,15 @@ Media Type Table
 *****************************************************************************************--->
 <cfif tables eq 'all' or listFindNoCase(tables, 'MediaType')>
 	
-	<cfset dataFileName = "getMediaType">
-
-	<cfquery name="Data" datasource="#dsn#">
-		SELECT
+	<cfscript>
+		dataFileName = "getMediaType";
+		Data = queryExecute("SELECT
 		  MediaTypeStrId
 		  ,MediaType
 		  ,Description
 		FROM MediaType
-		ORDER BY MediaType
-	</cfquery>
+		ORDER BY MediaType", {}, { datasource = dsn });
+	</cfscript>
 
 	<!---<cfset BlogDbObj = entityLoadByPK("Blog", application.BlogDbObj.getBlogId())>--->
 	<!---Convert it to a cf query --->
@@ -363,16 +353,15 @@ Media Type Table
 Mime Type Table
 *****************************************************************************************--->
 <cfif tables eq 'all' or listFindNoCase(tables, 'MimeType')>
-	<cfset dataFileName = "getMimeType">
-
-	<cfquery name="Data" datasource="#dsn#">
-		SELECT 
+	<cfscript>
+		dataFileName = "getMimeType";
+		Data = queryExecute("SELECT 
 		  MimeType
 		  ,Extension
 		  ,Description
 		FROM MimeType
-		ORDER BY MimeType
-	</cfquery>
+		ORDER BY MimeType", {}, { datasource = dsn });
+	</cfscript>
 
 	<!---<cfset BlogDbObj = entityLoadByPK("Blog", application.BlogDbObj.getBlogId())>--->
 	<!---Convert it to a cf query --->
@@ -392,17 +381,16 @@ Role Table
 *****************************************************************************************--->
 <cfif tables eq 'all' or listFindNoCase(tables, 'Role')>	
 
-	<cfset dataFileName = "getRole">
-
-	<cfquery name="Data" datasource="#dsn#">
-		SELECT
+	<cfscript>
+		dataFileName = "getRole";
+		Data = queryExecute("SELECT
 		  #BlogId# as BlogRef
 		  ,RoleUuid
 		  ,RoleName
 		  ,Description
 		FROM Role
-		ORDER BY RoleName
-	</cfquery>
+		ORDER BY RoleName", {}, { datasource = dsn });
+	</cfscript>
 
 	<!---<cfset BlogDbObj = entityLoadByPK("Blog", application.BlogDbObj.getBlogId())>--->
 	<!---Convert it to a cf query --->
@@ -422,10 +410,9 @@ Role Capability Table
 *****************************************************************************************--->
 <cfif tables eq 'all' or listFindNoCase(tables, 'RoleCapability')>	
 	
-	<cfset dataFileName = "getRoleCapability">
-
-	<cfquery name="Data" datasource="#dsn#">
-		SELECT        
+	<cfscript>
+		dataFileName = "getRoleCapability";
+		Data = queryExecute("SELECT        
 		dbo.RoleCapability.BlogRef, 
 		dbo.RoleCapability.RoleRef, 
 		dbo.Role.RoleName, 
@@ -433,8 +420,8 @@ Role Capability Table
 		dbo.Capability.CapabilityName
 		FROM dbo.Role INNER JOIN
 		dbo.RoleCapability ON dbo.Role.RoleId = dbo.RoleCapability.RoleRef INNER JOIN
-		dbo.Capability ON dbo.RoleCapability.CapabilityRef = dbo.Capability.CapabilityId
-	</cfquery>
+		dbo.Capability ON dbo.RoleCapability.CapabilityRef = dbo.Capability.CapabilityId", {}, { datasource = dsn });
+	</cfscript>
 
 	<!---<cfset BlogDbObj = entityLoadByPK("Blog", application.BlogDbObj.getBlogId())>--->
 	<!---Convert it to a cf query --->
@@ -455,10 +442,9 @@ Theme Table
 *****************************************************************************************--->
 <cfif tables eq 'all' or listFindNoCase(tables, 'Theme')>	
 	
-	<cfset dataFileName = "getTheme">
-
-	<cfquery name="Data" datasource="#dsn#">
-		SELECT        
+	<cfscript>
+		dataFileName = "getTheme";
+		Data = queryExecute("SELECT        
 		dbo.Theme.BlogRef, 
 		dbo.Theme.KendoThemeRef, 
 		dbo.KendoTheme.KendoTheme, 
@@ -471,8 +457,8 @@ Theme Table
 		dbo.Theme.DarkTheme
 		FROM dbo.Theme INNER JOIN
 		dbo.KendoTheme ON dbo.Theme.KendoThemeRef = dbo.KendoTheme.KendoThemeId
-		ORDER BY ThemeName
-	</cfquery>
+		ORDER BY ThemeName", {}, { datasource = dsn });
+	</cfscript>
 
 	<!---<cfset BlogDbObj = entityLoadByPK("Blog", application.BlogDbObj.getBlogId())>--->
 	<!---Convert it to a cf query --->
@@ -493,10 +479,9 @@ Theme Setting Table
 *****************************************************************************************--->
 <cfif tables eq 'all' or listFindNoCase(tables, 'ThemeSetting')>	
 	
-	<cfset dataFileName = "getThemeSetting">
-
-	<cfquery name="Data" datasource="#dsn#">
-		SELECT      
+	<cfscript>
+		dataFileName = "getThemeSetting";
+		Data = queryExecute("SELECT      
 		dbo.Theme.ThemeId,
 		dbo.Theme.ThemeName,
 		dbo.ThemeSetting.FontRef, 
@@ -550,8 +535,8 @@ Theme Setting Table
 		dbo.Theme ON dbo.ThemeSetting.ThemeSettingId = dbo.Theme.ThemeSettingRef INNER JOIN
 		dbo.Font ON dbo.ThemeSetting.FontRef = dbo.Font.FontId INNER JOIN
 		dbo.Font AS BlogNameFont ON dbo.ThemeSetting.BlogNameFontRef = BlogNameFont.FontId INNER JOIN
-		dbo.Font AS MenuFont ON dbo.ThemeSetting.MenuFontRef = MenuFont.FontId
-	</cfquery>
+		dbo.Font AS MenuFont ON dbo.ThemeSetting.MenuFontRef = MenuFont.FontId", {}, { datasource = dsn });
+	</cfscript>
 
 	<!---<cfset BlogDbObj = entityLoadByPK("Blog", application.BlogDbObj.getBlogId())>--->
 	<!---Convert it to a cf query --->
@@ -572,10 +557,9 @@ User Role Table
 *****************************************************************************************--->
 <cfif tables eq 'all' or listFindNoCase(tables, 'UserRole')>	
 	
-	<cfset dataFileName = "getUserRole">
-
-	<cfquery name="Data" datasource="#dsn#">
-		SELECT   
+	<cfscript>
+		dataFileName = "getUserRole";
+		Data = queryExecute("SELECT   
 			#BlogId# as BlogRef,
 			dbo.UserRole.UserRoleId, 
 			dbo.UserRole.UserRef, 
@@ -585,8 +569,8 @@ User Role Table
 			dbo.UserRole.Date
 		FROM dbo.UserRole INNER JOIN
 		dbo.Users ON dbo.UserRole.UserRef = dbo.Users.UserId INNER JOIN
-		dbo.Role ON dbo.UserRole.RoleRef = dbo.Role.RoleId
-	</cfquery>
+		dbo.Role ON dbo.UserRole.RoleRef = dbo.Role.RoleId", {}, { datasource = dsn });
+	</cfscript>
 
 	<!---<cfset BlogDbObj = entityLoadByPK("Blog", application.BlogDbObj.getBlogId())>--->
 	<!---Convert it to a cf query --->
@@ -607,10 +591,9 @@ Users Table
 *****************************************************************************************--->
 <cfif tables eq 'all' or listFindNoCase(tables, 'Users')>
 	
-	<cfset dataFileName = "getUsers">
-
-	<cfquery name="Data" datasource="#dsn#">
-		SELECT 
+	<cfscript>
+		dataFileName = "getUsers";
+		Data = queryExecute("SELECT 
 		  #BlogId# as BlogRef
 		  ,'' as MediaRef
 		  ,'MyFirstName' as FirstName
@@ -634,8 +617,8 @@ Users Table
 		  ,'' as SecurityRandomQuestion
 		  ,'' as SecurityRandomAnswer
 		FROM Users
-		ORDER BY User
-	</cfquery>
+		ORDER BY User", {}, { datasource = dsn });
+	</cfscript>
 
 	<!---<cfset BlogDbObj = entityLoadByPK("Blog", application.BlogDbObj.getBlogId())>--->
 	<!---Convert it to a cf query --->
@@ -657,16 +640,15 @@ Content Template Type
 *****************************************************************************************--->
 <cfif tables eq 'all' or listFindNoCase(tables, 'ContentTemplateType')>
 	
-	<cfset dataFileName = "getContentTemplateType">
-
-	<cfquery name="Data" datasource="#dsn#">
-		SELECT TOP (1000) ContentTemplateTypeId
+	<cfscript>
+		dataFileName = "getContentTemplateType";
+		Data = queryExecute("SELECT TOP (1000) ContentTemplateTypeId
 			,ContentTemplateType
 			,ContentTemplateTypeDesc
 			,Date
 		FROM ContentTemplateType
-		ORDER BY ContentTemplateTypeId
-	</cfquery>
+		ORDER BY ContentTemplateTypeId", {}, { datasource = dsn });
+	</cfscript>
 
 	<cfdump var="#Data#">
 
@@ -685,10 +667,9 @@ Content Template
 *****************************************************************************************--->
 <cfif tables eq 'all' or listFindNoCase(tables, 'ContentTemplate')>
 	
-	<cfset dataFileName = "getContentTemplate">
-
-	<cfquery name="Data" datasource="#dsn#">
-		SELECT ContentTemplateId
+	<cfscript>
+		dataFileName = "getContentTemplate";
+		Data = queryExecute("SELECT ContentTemplateId
 			,ContentTemplateTypeRef
 			,ParentTemplatePath
 			,ContentTemplateName
@@ -700,8 +681,8 @@ Content Template
 			,Active
 			,Date
 		FROM ContentTemplate
-		ORDER BY ContentTemplateId
-	</cfquery>
+		ORDER BY ContentTemplateId", {}, { datasource = dsn });
+	</cfscript>
 
 	<cfdump var="#Data#">
 
@@ -720,10 +701,9 @@ Content Zone
 *****************************************************************************************--->
 <cfif tables eq 'all' or listFindNoCase(tables, 'ContentZone')>
 	
-	<cfset dataFileName = "getContentZone">
-
-	<cfquery name="Data" datasource="#dsn#">
-		SELECT ContentZoneId
+	<cfscript>
+		dataFileName = "getContentZone";
+		Data = queryExecute("SELECT ContentZoneId
 			,BlogRef
 			,PageRef
 			,ContentZoneName
@@ -731,8 +711,8 @@ Content Zone
 			,DefaultZone
 			,Date
 		FROM ContentZone
-		ORDER BY ContentZoneId
-	</cfquery>
+		ORDER BY ContentZoneId", {}, { datasource = dsn });
+	</cfscript>
 
 	<cfdump var="#Data#">
 
@@ -751,16 +731,15 @@ Content Template Zone
 *****************************************************************************************--->
 <cfif tables eq 'all' or listFindNoCase(tables, 'ContentTemplateContentZone')>
 	
-	<cfset dataFileName = "getContentTemplateContentZone">
-
-	<cfquery name="Data" datasource="#dsn#">
-		SELECT ContentTemplateContentZoneId
+	<cfscript>
+		dataFileName = "getContentTemplateContentZone";
+		Data = queryExecute("SELECT ContentTemplateContentZoneId
 			,Date
 			,ContentTemplateRef
 			,ContentZoneRef
 		FROM ContentTemplateContentZone
-		ORDER BY ContentTemplateContentZoneId
-	</cfquery>
+		ORDER BY ContentTemplateContentZoneId", {}, { datasource = dsn });
+	</cfscript>
 
 	<cfdump var="#Data#">
 
@@ -779,17 +758,16 @@ Page Type
 *****************************************************************************************--->
 <cfif tables eq 'all' or listFindNoCase(tables, 'PageType')>
 	
-	<cfset dataFileName = "getPageType">
-
-	<cfquery name="Data" datasource="#dsn#">
-		SELECT PageTypeId
+	<cfscript>
+		dataFileName = "getPageType";
+		Data = queryExecute("SELECT PageTypeId
 			,BlogRef
 			,PageTypeName
 			,PageTypeDescription
 			,Date
 		FROM PageType
-		ORDER BY PageTypeId
-	</cfquery>
+		ORDER BY PageTypeId", {}, { datasource = dsn });
+	</cfscript>
 
 	<cfdump var="#Data#">
 
@@ -808,10 +786,9 @@ Page
 *****************************************************************************************--->
 <cfif tables eq 'all' or listFindNoCase(tables, 'Page')>
 	
-	<cfset dataFileName = "getPage">
-
-	<cfquery name="Data" datasource="#dsn#">
-		SELECT PageId
+	<cfscript>
+		dataFileName = "getPage";
+		Data = queryExecute("SELECT PageId
 			,BlogRef
 			,PageTypeRef
 			,PageName
@@ -821,8 +798,8 @@ Page
 			,Active
 			,Date
 		FROM Page
-		ORDER BY PageId
-	</cfquery>
+		ORDER BY PageId", {}, { datasource = dsn });
+	</cfscript>
 
 	<cfdump var="#Data#">
 
@@ -841,16 +818,15 @@ PageContentTemplate
 *****************************************************************************************--->
 <cfif tables eq 'all' or listFindNoCase(tables, 'PageContentTemplate')>
 	
-	<cfset dataFileName = "getPageContentTemplate">
-
-	<cfquery name="Data" datasource="#dsn#">
-		SELECT PageContentTemplateId
+	<cfscript>
+		dataFileName = "getPageContentTemplate";
+		Data = queryExecute("SELECT PageContentTemplateId
 			,PageRef
 			,ContentTemplateRef
 			,Date
 		FROM PageContentTemplate
-		ORDER BY PageContentTemplateId
-	</cfquery>
+		ORDER BY PageContentTemplateId", {}, { datasource = dsn });
+	</cfscript>
 
 	<cfdump var="#Data#">
 

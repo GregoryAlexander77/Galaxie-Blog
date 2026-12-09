@@ -6,15 +6,17 @@ and Page; a real request can add it to the others. Each row alternates, with its
 HtmlUtilsObj, and leaves thisContentClass ready for the row after it. Set first: pkMode, pkPart, pkSmall, and for "edit" postIsEvent, postIsBooking,
 postIsShop, postEventWhen, postBookingLabel, postShopLabel, postSceneIsFull, getPost. --->
 <cfsilent>
-<cfset pkCreate = pkMode eq "create">
-<cfif pkCreate>
-	<cfset pkOpt = URL.optArgs ?: "">
-	<cfset pkType = pkOpt eq "newPage" ? "page" : (pkOpt eq "newPageCollection" ? "pageCollection" : (pkOpt eq "newEvent" ? "event" : (pkOpt eq "newBooking" ? "booking" : (pkOpt eq "newShop" ? "shop" : "blogPost"))))>
-	<cfset pkLayout = pkOpt eq "newScene" ? "scene" : "standard">
-<cfelse>
-	<cfset pkType = postIsEvent ? "event" : (postIsBooking ? "booking" : (postIsShop ? "shop" : (getPost[1]['IsPage'] ? "page" : "blogPost")))>
-	<cfset pkLayout = postSceneIsFull ? "scene" : "standard">
-</cfif>
+<cfscript>
+	pkCreate = pkMode eq "create";
+	if (pkCreate) {
+		pkOpt = URL.optArgs ?: "";
+		pkType = pkOpt eq "newPage" ? "page" : (pkOpt eq "newPageCollection" ? "pageCollection" : (pkOpt eq "newEvent" ? "event" : (pkOpt eq "newBooking" ? "booking" : (pkOpt eq "newShop" ? "shop" : "blogPost"))));
+		pkLayout = pkOpt eq "newScene" ? "scene" : "standard";
+	} else {
+		pkType = postIsEvent ? "event" : (postIsBooking ? "booking" : (postIsShop ? "shop" : (getPost[1]['IsPage'] ? "page" : "blogPost")));
+		pkLayout = postSceneIsFull ? "scene" : "standard";
+	}
+</cfscript>
 <cfsavecontent variable="pkBlogPost"><cfoutput>
 	<div class="k-form-hint" style="display: block; margin-bottom: 6px;">Dated and listed newest first on your blog, in the RSS feed and in subscriber emails, and can have comments. An <b>event</b> is an article with a date, time and place that visitors can add to their calendar or sign up for.</div>
 	<label class="postTypeChoice"><input class="k-radio" type="radio" name="postType" <cfif pkCreate>id="blogPost"</cfif> value="blogPost" <cfif pkType eq "blogPost">checked</cfif> /> Article</label><label class="postTypeChoice"><input class="k-radio" type="radio" name="postType" <cfif pkCreate>id="event"</cfif> value="event" <cfif pkType eq "event">checked</cfif> /> Event</label>
@@ -29,17 +31,21 @@ postIsShop, postEventWhen, postBookingLabel, postShopLabel, postSceneIsFull, get
 	<label class="postTypeChoice" style="display: block; margin-bottom: 10px;"><input class="k-radio" type="radio" name="postLayout" value="standard" <cfif pkLayout neq "scene">checked</cfif> /> <b>Standard:</b> a hero at the top, then your text</label>
 	<label class="postTypeChoice" style="display: block; margin-bottom: 6px;"><input class="k-radio" type="radio" name="postLayout" value="scene" <cfif pkLayout eq "scene">checked</cfif> /> <b>Scrolling scene:</b> a full-page story that rises in as readers scroll</label>
 </cfoutput></cfsavecontent>
-<cfif pkPart eq "layout">
-	<!--- Plain, like the Title above it: only the main choices at the top are bold, in both windows (owner, 2026-11-08). --->
-	<cfset pkRows = [ { label: "<label>Layout:</label>", html: pkLayoutHtml, rowClass: "postLayoutRow" } ]>
-<cfelse>
-	<cfset pkRows = [ { label: "Blog post:", html: pkBlogPost, rowClass: "" }, { label: "Page:", html: pkPage, rowClass: "" } ]>
-</cfif>
+<cfscript>
+	if (pkPart eq "layout") {
+		// Plain, like the Title above it: only the main choices at the top are bold, in both windows (owner, 2026-11-08).
+		pkRows = [ { label: "<label>Layout:</label>", html: pkLayoutHtml, rowClass: "postLayoutRow" } ];
+	} else {
+		pkRows = [ { label: "Blog post:", html: pkBlogPost, rowClass: "" }, { label: "Page:", html: pkPage, rowClass: "" } ];
+	}
+</cfscript>
 </cfsilent>
 <cfloop from="1" to="#arrayLen(pkRows)#" index="pkIndex">
-	<cfif pkIndex gt 1>
-		<cfset thisContentClass = HtmlUtilsObj.getKendoClass(thisContentClass)>
-	</cfif>
+	<cfscript>
+		if (pkIndex gt 1) {
+			thisContentClass = HtmlUtilsObj.getKendoClass(thisContentClass);
+		}
+	</cfscript>
 	<cfoutput>
 	<cfif pkIndex gt 1><tr height="1px" class="#pkRows[pkIndex].rowClass#"><td align="left" valign="top" colspan="2" class="border #thisContentClass#"></td></tr></cfif>
 	<cfif pkSmall>

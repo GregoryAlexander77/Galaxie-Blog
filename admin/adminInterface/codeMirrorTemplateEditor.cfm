@@ -1,53 +1,42 @@
 	<!---<cfdump var="#URL#">--->
 	<!--- The URL.optArg variable determines the themeId for this setting. The URL.otherArgs is a string that indicates the setting being read or modified. --->
-	<cfset editorHeight = "420">
-	<cfset fileLines = "">
-	<!--- Get the theme --->
-	<cfset getTheme = application.blog.themes.getTheme(URL.optArgs)>	
-	
-	<!--- Some of the interfaces have no preview --->
-	<cfparam name="showPreviewButton" default="true">
-		
-	<cfif URL.otherArgs eq 'FavIconHtml' or URL.otherArgs eq 'customHeaderHtml' or URL.otherArgs eq 'customFooterHtml'>
-		<cfset showPreviewButton = false>
-	</cfif>
-	
-	<!--- 
-	Note: this template can either read a template or get the content using the default content object
-	--->
-		
-	<!--- Instantiate the sting utility object. We are using this to remove empty strings from the code preview. --->
-	<cfobject component="#application.stringUtilsComponentPath#" name="StringUtilsObj">
-	<!--- Instantiate the default content object to get the preview --->
-	<cfobject component="#application.defaultContentObjPath#" name="DefaultContentObj">
-	
-	<!--- We are not reading a file in for the composite header --->
-	<cfset templatePath = ""/>
-	<!--- Get the default content. The arguments are: getTheme HQL query, type, isMobileDevice --->
-	<cfset fileLines = StringUtilsObj.removeEmptyLinesInStr( DefaultContentObj.getDefaultContentPreview( getTheme, URL.otherArgs, URL.otherArgs1 ) )>	
-	<!--- Set the hidden form that we will stuff the the editor value with --->
-	<cfset hiddenFormName = URL.otherArgs & "Code">
-		
-	<!--- This logical branch is only excuted when reading a file --->
-	<cfif len(templatePath)>
-	
-		<!--- Preset vars --->
-		<cfset filePath = expandPath(  "#templatePath#" ) />
-		<cfset FileLines = "">
-
-		<!--- Open and read the file. --->
-		<cfset fileTemplate = fileOpen( filePath, "read" ) />
-
-		<!--- Loop through the contents of the file. --->
-		<cfloop condition="!fileIsEOF( fileTemplate )">
-			<!--- Read the line and append the data. --->
-			<cfset fileLines = fileLines & chr(10) & fileReadLine( fileTemplate ) >
-		</cfloop>
-
-		<!--- Close the file. --->
-		<cfset fileClose( fileTemplate ) />
-
-	</cfif><!---<cfif len(templatePath)>--->
+	<cfscript>
+		editorHeight = "420";
+		fileLines = "";
+		// Get the theme
+		getTheme = application.blog.themes.getTheme(URL.optArgs);
+		// Some of the interfaces have no preview
+		param name="showPreviewButton" default="true";
+		if (URL.otherArgs eq 'FavIconHtml' or URL.otherArgs eq 'customHeaderHtml' or URL.otherArgs eq 'customFooterHtml') {
+			showPreviewButton = false;
+		}
+		// Note: this template can either read a template or get the content using the default content object
+		// Instantiate the sting utility object. We are using this to remove empty strings from the code preview.
+		StringUtilsObj = createObject("component", application.stringUtilsComponentPath);
+		// Instantiate the default content object to get the preview
+		DefaultContentObj = createObject("component", application.defaultContentObjPath);
+		// We are not reading a file in for the composite header
+		templatePath = "";
+		// Get the default content. The arguments are: getTheme HQL query, type, isMobileDevice
+		fileLines = StringUtilsObj.removeEmptyLinesInStr( DefaultContentObj.getDefaultContentPreview( getTheme, URL.otherArgs, URL.otherArgs1 ) );
+		// Set the hidden form that we will stuff the the editor value with
+		hiddenFormName = URL.otherArgs & "Code";
+		// This logical branch is only excuted when reading a file
+		if (len(templatePath)) {
+			// Preset vars
+			filePath = expandPath(  "#templatePath#" );
+			FileLines = "";
+			// Open and read the file.
+			fileTemplate = fileOpen( filePath, "read" );
+			// Loop through the contents of the file.
+			while (!fileIsEOF( fileTemplate )) {
+				// Read the line and append the data.
+				fileLines = fileLines & chr(10) & fileReadLine( fileTemplate );
+			}
+			// Close the file.
+			fileClose( fileTemplate );
+		}
+	</cfscript><!---<cfif len(templatePath)>--->
 
 	<script>
 		<!--- Instantiate code mirror --->

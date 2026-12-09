@@ -6,57 +6,63 @@ https://claude.ai/artifact/9GdzwQPFeTWmFun1KCGkGb. Finish saves it all at once (
 Scenes.cfc usePostHeroParallax, alias post-hero-{postId}), then the Hero window's preview and summary line redraw. The steps run on
 assets/js/galaxieWizard.js, as the Site Wizard does. optArgs is the postId. --->
 <cfsilent>
-<cfset mhwPostId = val(URL.optArgs)>
-<cfset mhwPosts = application.blog.posts.getPostByPostId(mhwPostId, true, true)>
-<cfif arrayLen(mhwPosts)>
-	<cfset mhwPost = mhwPosts[1]>
-	<cfset mhwScenes = application.blog.getScenes()>
-	<cfset mhwState = mhwScenes.getPostHeroParallax(mhwPostId)>
-	<cfset mhwStarters = mhwScenes.getHeroParallaxStarters()>
-	<!--- A new moving hero starts from the post's hero text (owner, 11-06): saving it takes the hero text off (blog.cfc applyLastHeroWins),
-	so the heading, second line and their look carry over here instead of being lost. --->
-	<cfset mhwState["fromHeroText"] = false>
-	<cfif not mhwState.active and len(trim(mhwPost["HeroOverlayText"] ?: ""))>
-		<cfset mhwState["fromHeroText"] = true>
-		<cfset mhwState["heading"] = trim(mhwPost["HeroOverlayText"])>
-		<cfset mhwState["line"] = trim(mhwPost["HeroOverlaySubText"] ?: "")>
-		<cfset mhwState["color"] = mhwPost["HeroOverlayTextColor"] ?: "">
-		<cfset mhwState["font"] = mhwPost["HeroOverlayFont"] ?: "">
-		<cfset mhwState["fontSize"] = val(mhwPost["HeroOverlayFontSize"] ?: "")>
-		<cfset mhwState["fontSizePhone"] = val(mhwPost["HeroOverlayFontSizePhone"] ?: "")>
-		<cfset mhwState["shadow"] = mhwPost["HeroOverlayShadow"] ?: "">
-		<cfset mhwState["shadowColor"] = mhwPost["HeroOverlayShadowColor"] ?: "">
-		<cfset mhwState["glowColor"] = mhwPost["HeroOverlayGlowColor"] ?: "">
-		<cfif len(mhwState.glowColor)>
-			<cfset mhwState["glowOpacity"] = val(mhwPost["HeroOverlayGlowOpacity"] ?: "") ? val(mhwPost["HeroOverlayGlowOpacity"]) : 80>
-			<cfset mhwState["glowSoftness"] = val(mhwPost["HeroOverlayGlowSoftness"] ?: "") ? val(mhwPost["HeroOverlayGlowSoftness"]) : 24>
-		</cfif>
-		<!--- A glow is a checkbox here, as in Scenes.cfc getPostHeroParallax. --->
-		<cfif mhwState.shadow eq "glow">
-			<cfif not len(mhwState.glowColor)><cfset mhwState["glowColor"] = len(mhwState.shadowColor) ? mhwState.shadowColor : "##ffffff"></cfif>
-			<cfset mhwState["shadow"] = "none">
-		</cfif>
-	</cfif>
-	<!--- The post's own picture, for "This post's picture (gentle zoom)" and for the cover step. --->
-	<cfset mhwPhoto = application.blog.getHeroes().getHero(mhwPost).heroPictureUrl>
-	<cfset mhwCover = mhwPost["HeroCoverImageUrl"] ?: "">
-	<!--- A full-page scene shown on this post (11-02, one rule: a post shows a hero or a full scene, never both). --->
-	<cfset mhwOtherName = "">
-	<cfif len(mhwState.otherScene)>
-		<cfset mhwOtherName = mhwState.sceneId gt 0 ? (mhwScenes.getScene(mhwState.sceneId).name ?: mhwState.otherScene) : mhwState.otherScene>
-	</cfif>
-	<!--- The blog's fonts for the Font list and the preview, the same as the Hero text window. --->
-	<cfset mhwFonts = application.blog.themes.getFont()>
-	<cfset mhwFontCss = "">
-	<cfset mhwFontExt = application.serverSupportsWoff2 ? "woff2" : "woff">
-	<cfloop array="#mhwFonts#" index="mhwFont">
-		<cfif not (isBoolean(mhwFont["WebSafeFont"] ?: "") and mhwFont["WebSafeFont"]) and len(mhwFont["FileName"] ?: "")>
-			<cfset mhwFontCss = mhwFontCss & '@font-face{font-family:"' & replace(mhwFont["Font"], '"', '', 'all') & '";src:url(' & application.baseUrl & '/assets/fonts/' & mhwFont["FileName"] & '.' & mhwFontExt & ') format("' & mhwFontExt & '");font-display:swap;}'>
-		</cfif>
-	</cfloop>
-	<cfset mhwFontNames = []>
-	<cfloop array="#mhwFonts#" index="mhwFont"><cfset arrayAppend(mhwFontNames, mhwFont["Font"])></cfloop>
-</cfif>
+<cfscript>
+	mhwPostId = val(URL.optArgs);
+	mhwPosts = application.blog.posts.getPostByPostId(mhwPostId, true, true);
+	if (arrayLen(mhwPosts)) {
+		mhwPost = mhwPosts[1];
+		mhwScenes = application.blog.getScenes();
+		mhwState = mhwScenes.getPostHeroParallax(mhwPostId);
+		mhwStarters = mhwScenes.getHeroParallaxStarters();
+		// A new moving hero starts from the post's hero text (owner, 11-06): saving it takes the hero text off (blog.cfc applyLastHeroWins),
+		// so the heading, second line and their look carry over here instead of being lost.
+		mhwState["fromHeroText"] = false;
+		if (not mhwState.active and len(trim(mhwPost["HeroOverlayText"] ?: ""))) {
+			mhwState["fromHeroText"] = true;
+			mhwState["heading"] = trim(mhwPost["HeroOverlayText"]);
+			mhwState["line"] = trim(mhwPost["HeroOverlaySubText"] ?: "");
+			mhwState["color"] = mhwPost["HeroOverlayTextColor"] ?: "";
+			mhwState["font"] = mhwPost["HeroOverlayFont"] ?: "";
+			mhwState["fontSize"] = val(mhwPost["HeroOverlayFontSize"] ?: "");
+			mhwState["fontSizePhone"] = val(mhwPost["HeroOverlayFontSizePhone"] ?: "");
+			mhwState["shadow"] = mhwPost["HeroOverlayShadow"] ?: "";
+			mhwState["shadowColor"] = mhwPost["HeroOverlayShadowColor"] ?: "";
+			mhwState["glowColor"] = mhwPost["HeroOverlayGlowColor"] ?: "";
+			if (len(mhwState.glowColor)) {
+				mhwState["glowOpacity"] = val(mhwPost["HeroOverlayGlowOpacity"] ?: "") ? val(mhwPost["HeroOverlayGlowOpacity"]) : 80;
+				mhwState["glowSoftness"] = val(mhwPost["HeroOverlayGlowSoftness"] ?: "") ? val(mhwPost["HeroOverlayGlowSoftness"]) : 24;
+			}
+			// A glow is a checkbox here, as in Scenes.cfc getPostHeroParallax.
+			if (mhwState.shadow eq "glow") {
+				if (not len(mhwState.glowColor)) {
+					mhwState["glowColor"] = len(mhwState.shadowColor) ? mhwState.shadowColor : "##ffffff";
+				}
+				mhwState["shadow"] = "none";
+			}
+		}
+		// The post's own picture, for "This post's picture (gentle zoom)" and for the cover step.
+		mhwPhoto = application.blog.getHeroes().getHero(mhwPost).heroPictureUrl;
+		mhwCover = mhwPost["HeroCoverImageUrl"] ?: "";
+		// A full-page scene shown on this post (11-02, one rule: a post shows a hero or a full scene, never both).
+		mhwOtherName = "";
+		if (len(mhwState.otherScene)) {
+			mhwOtherName = mhwState.sceneId gt 0 ? (mhwScenes.getScene(mhwState.sceneId).name ?: mhwState.otherScene) : mhwState.otherScene;
+		}
+		// The blog's fonts for the Font list and the preview, the same as the Hero text window.
+		mhwFonts = application.blog.themes.getFont();
+		mhwFontCss = "";
+		mhwFontExt = application.serverSupportsWoff2 ? "woff2" : "woff";
+		for (mhwFont in mhwFonts) {
+			if (not (isBoolean(mhwFont["WebSafeFont"] ?: "") and mhwFont["WebSafeFont"]) and len(mhwFont["FileName"] ?: "")) {
+				mhwFontCss = mhwFontCss & '@font-face{font-family:"' & replace(mhwFont["Font"], '"', '', 'all') & '";src:url(' & application.baseUrl & '/assets/fonts/' & mhwFont["FileName"] & '.' & mhwFontExt & ') format("' & mhwFontExt & '");font-display:swap;}';
+			}
+		}
+		mhwFontNames = [];
+		for (mhwFont in mhwFonts) {
+			arrayAppend(mhwFontNames, mhwFont["Font"]);
+		}
+	}
+</cfscript>
 </cfsilent>
 <cfif not arrayLen(mhwPosts)>
 	<p>This post no longer exists.</p>

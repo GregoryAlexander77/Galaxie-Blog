@@ -15,26 +15,27 @@
 <!--- 
 ********* Content template common logic *********
 Other than setting the thisTemplate var, this logic is identical for most of the content output templates --->
-<cfset thisTemplate = "recentPostsPod">
-<!--- The following logic does not need to be modified and will work with most of the content output templates --->
-<!--- Reset our display content output var --->
-<cfset displayContentOutputData = false>
-<!--- This template drives the navigation menu and is a unordered HTML list. This template uses the getContentOutputData function to determine the content. It will display custom content that is in the database or use the default code below if no custom code exists  --->
-<cfinvoke component="#application.blog.themes#" method="getContentOutputData" returnvariable="contentOutputData">
-	<cfinvokeargument name="contentTemplate" value="#thisTemplate#">
-	<cfinvokeargument name="isMobile" value="#session.isMobile#">
-	<cfif isDefined("URL.optArgs") and len(URL.optArgs)>
-		<cfinvokeargument name="themeRef" value="#URL.optArgs#">
-	</cfif>
-</cfinvoke>		
-<!--- Determine if we should display the data or use the default HTML --->
-<cfif len(contentOutputData)>
-	<cfset displayContentOutputData = true>		
-</cfif>
-<!--- ********* End content template logic *********--->
-	
-<!--- Get the new recent posts --->
-<cfset recentPosts = application.blog.posts.getRecentPosts()>
+<cfscript>
+	thisTemplate = "recentPostsPod";
+	// The following logic does not need to be modified and will work with most of the content output templates
+	// Reset our display content output var
+	displayContentOutputData = false;
+	// This template drives the navigation menu and is a unordered HTML list. This template uses the getContentOutputData function to determine the content. It will display custom content that is in the database or use the default code below if no custom code exists
+	cfinvoke(component=application.blog.themes, method="getContentOutputData", returnvariable="contentOutputData") {
+		cfinvokeargument(name="contentTemplate", value=thisTemplate);
+		cfinvokeargument(name="isMobile", value=session.isMobile);
+		if (isDefined("URL.optArgs") and len(URL.optArgs)) {
+			cfinvokeargument(name="themeRef", value=URL.optArgs);
+		}
+	}
+	// Determine if we should display the data or use the default HTML
+	if (len(contentOutputData)) {
+		displayContentOutputData = true;
+	}
+	// ********* End content template logic *********
+	// Get the new recent posts
+	recentPosts = application.blog.posts.getRecentPosts();
+</cfscript>
 
 </cfsilent>
 			<cfif displayContentOutputData>
@@ -55,20 +56,20 @@ Other than setting the thisTemplate var, this logic is identical for most of the
 				<cfloop from="1" to="#arrayLen(recentPosts)#" index="i">
 					<cfsilent>
 					<!--- Set the values. --->
-					<cfset recentPostUuid = recentPosts[i]["PostUuid"]>
-					<cfset recentPostId = recentPosts[i]["PostId"]>
-					<cfset recentPostTitle = recentPosts[i]["Title"]>
-					<!---
-					<cfif application.serverRewriteRuleInPlace>
-						<cfset entryLink = replaceNoCase(application.blog.makeLink(recentPostId), '/index.cfm', '')>
-					<cfelse>
-						<cfset entryLink = application.blog.makeLink(recentPostId)>
-					</cfif>
-					--->
-					<cfset entryLink = application.blog.makeLink(
+					<cfscript>
+						recentPostUuid = recentPosts[i]["PostUuid"];
+						recentPostId = recentPosts[i]["PostId"];
+						recentPostTitle = recentPosts[i]["Title"];
+						// cfif application.serverRewriteRuleInPlace
+						// 	cfset entryLink = replaceNoCase(application.blog.makeLink(recentPostId), '/index.cfm', '')
+						// cfelse
+						// 	cfset entryLink = application.blog.makeLink(recentPostId)
+						// cfif
+						entryLink = application.blog.makeLink(
 						isPage=recentPosts[i]["IsPage"], 
 						postAlias=recentPosts[i]["PostAlias"], 
-						datePosted=recentPosts[i]["DatePosted"])>
+						datePosted=recentPosts[i]["DatePosted"]);
+					</cfscript>
 					</cfsilent>
 					<cfoutput>
 					<tr class="#iif(recentPostLoopCount MOD 2,DE('k-content'),DE('k-alt'))#">
@@ -81,8 +82,10 @@ Other than setting the thisTemplate var, this logic is identical for most of the
 						</cfif>
 						<a href="#entryLink#" aria-label="#recentPostTitle#" <cfif darkTheme>style="color:whitesmoke"</cfif>>#recentPostTitle#</a>
 						<!--- Who and when (2026-11-07, owner), as in Recent Comments: text only, no picture. --->
-						<cfset recentPostAuthor = len(recentPosts[i]["DisplayName"] ?: "") ? recentPosts[i]["DisplayName"] : (recentPosts[i]["FullName"] ?: "")>
-						<cfset recentPostDate = recentPosts[i]["DatePosted"]>
+						<cfscript>
+							recentPostAuthor = len(recentPosts[i]["DisplayName"] ?: "") ? recentPosts[i]["DisplayName"] : (recentPosts[i]["FullName"] ?: "");
+							recentPostDate = recentPosts[i]["DatePosted"];
+						</cfscript>
 						<span class="recentPostByline k-card-subtitle" style="display: block;"><cfif len(recentPostAuthor)>#encodeForHtml(recentPostAuthor)#</cfif><cfif isDate(recentPostDate)><cfif len(recentPostAuthor)> &middot; </cfif><time datetime="#dateFormat(recentPostDate, 'yyyy-mm-dd')#">#dateFormat(recentPostDate, year(recentPostDate) eq year(now()) ? 'mmm d' : 'mmm d, yyyy')#</time></cfif></span>
 						</td>
 					</tr>

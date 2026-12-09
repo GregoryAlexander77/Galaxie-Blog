@@ -1,12 +1,14 @@
 <!doctype html>
 <cfsilent>
 <!--- Note: this is used in two interfaces, the theme property and theme content grid. This is determined by the themeGridType variable --->
-<cfif themeGridType eq 'themeProperty'>
-	<cfset gridName = "themeGrid">
-<cfelseif themeGridType eq 'contentTemplate'>
-	<cfset gridName = "themeContentGrid">
-</cfif>
-<cfset showEditButton = true>
+<cfscript>
+	if (themeGridType eq 'themeProperty') {
+		gridName = "themeGrid";
+	} else if (themeGridType eq 'contentTemplate') {
+		gridName = "themeContentGrid";
+	}
+	showEditButton = true;
+</cfscript>
 
 </cfsilent>
 <html>

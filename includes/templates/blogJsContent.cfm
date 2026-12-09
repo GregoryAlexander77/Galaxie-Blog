@@ -61,11 +61,13 @@
 		//**************************************************************************************************************
 		// Contact form. We want to resuse this contact form for other purposes, so for now, we are using the URL to let the application know to open up the contact form, which is the same form used for adding comments and to subscribe. 
 		//**************************************************************************************************************
-		<cfif isDefined("URL.contact")>
-			<cfset openContactForm = true>
-		<cfelse>
-			<cfset openContactForm = false>
-		</cfif>
+		<cfscript>
+			if (isDefined("URL.contact")) {
+				openContactForm = true;
+			} else {
+				openContactForm = false;
+			}
+		</cfscript>
 		</cfsilent>
 		<cfif openContactForm>
 		// Open up the contact form.
@@ -75,11 +77,13 @@
 		//**************************************************************************************************************
 		// Subscribe
 		//**************************************************************************************************************
-		<cfif isDefined("URL.subscribe")>
-			<cfset openSubscribeForm = true>
-		<cfelse>
-			<cfset openSubscribeForm = false>
-		</cfif>
+		<cfscript>
+			if (isDefined("URL.subscribe")) {
+				openSubscribeForm = true;
+			} else {
+				openSubscribeForm = false;
+			}
+		</cfscript>
 		</cfsilent>
 		<cfif openSubscribeForm>
 		// Open up the subscribe form.
@@ -97,11 +101,13 @@
 		//**************************************************************************************************************
 		// Unsubscribe
 		//**************************************************************************************************************
-		<cfif isDefined("URL.unsubscribe")>
-			<cfset openUnsubscribeForm = true>
-		<cfelse>
-			<cfset openUnsubscribeForm = false>
-		</cfif>
+		<cfscript>
+			if (isDefined("URL.unsubscribe")) {
+				openUnsubscribeForm = true;
+			} else {
+				openUnsubscribeForm = false;
+			}
+		</cfscript>
 		</cfsilent>
 		<cfif openUnsubscribeForm>
 		// Invoke the unsubscribe script
@@ -310,12 +316,14 @@
 		customWindow = getUrlParameter('customWindow');
 	<cfloop from="1" to="#arrayLen(getCustomWindows)#" index="i">
 		<cfsilent>
-		<cftry>
-		<cfset customWindowId = getCustomWindows[i]['CustomWindowContentId']>
-		<cfset customWindowName = getCustomWindows[i]['WindowName']>
-		<cfset postId = getCustomWindows[i]['PostRef']>
-		<cfcatch type="any"></cfcatch>
-		</cftry>
+		<cfscript>
+			try {
+				customWindowId = getCustomWindows[i]['CustomWindowContentId'];
+				customWindowName = getCustomWindows[i]['WindowName'];
+				postId = getCustomWindows[i]['PostRef'];
+			} catch (any cfcatch) {
+			}
+		</cfscript>
 		</cfsilent>
 		<cfif i eq 1>// Is the customWindow URL parameter present and does it match a known window name?</cfif>
 		if (customWindow.length && customWindow == '<cfoutput>#customWindowName#</cfoutput>'){

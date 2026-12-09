@@ -7,14 +7,16 @@ Build form, the new form is handed back there (refreshInsertWebFormWindow) to be
 webFormDetail.cfm) keeps everything else: help text, error wording, going to a page instead of the message, where it shows, Active.
 optArgs is 0; otherArgs is a title typed in Insert Form's search, or empty. --->
 <cfsilent>
-<cfset fwStarters = arrayFilter(application.webForms.getStarterTemplates(), function (s) { return s.key neq "eventSignup"; })>
-<!--- Something else (the blank form) last. --->
-<cfset fwOrdered = arrayFilter(fwStarters, function (s) { return s.key neq "blank"; })>
-<cfset arrayAppend(fwOrdered, arrayFilter(fwStarters, function (s) { return s.key eq "blank"; }), true)>
-<cfset fwTitle = "">
-<cfif isDefined("URL.otherArgs") and len(trim(URL.otherArgs)) and URL.otherArgs neq "undefined">
-	<cfset fwTitle = left(trim(URL.otherArgs), 125)>
-</cfif>
+<cfscript>
+	fwStarters = arrayFilter(application.webForms.getStarterTemplates(), function (s) { return s.key neq "eventSignup"; });
+	// Something else (the blank form) last.
+	fwOrdered = arrayFilter(fwStarters, function (s) { return s.key neq "blank"; });
+	arrayAppend(fwOrdered, arrayFilter(fwStarters, function (s) { return s.key eq "blank"; }), true);
+	fwTitle = "";
+	if (isDefined("URL.otherArgs") and len(trim(URL.otherArgs)) and URL.otherArgs neq "undefined") {
+		fwTitle = left(trim(URL.otherArgs), 125);
+	}
+</cfscript>
 </cfsilent>
 <style>
 	#formWizardWindow .k-button .fontAwesomeIcon { margin-right: 6px; }

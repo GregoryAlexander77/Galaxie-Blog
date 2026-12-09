@@ -1,11 +1,13 @@
 <!--- Shop (window 111, 2026-10-21; called Products until 10-22): the shop's switches, its pages and every product. Add a product or open one (window 112). The
 switches are saved by ProxyController.cfc's saveShopSettings -> application.shop.saveSettings (models/Shop.cfc). A plain table,
 not a grid: a small shop has a handful of products. --->
-<cfset shopSettings = application.shop.getSettings()>
-<cfset shopProducts = application.shop.listProducts()>
-<cfset shopPages = application.shop.getShopPages()>
-<cfset shopLabelGroups = application.shop.getLabelGroups()>
-<cfset kindLabels = { physical: "Shipped", digital: "Download", service: "Service" }>
+<cfscript>
+	shopSettings = application.shop.getSettings();
+	shopProducts = application.shop.listProducts();
+	shopPages = application.shop.getShopPages();
+	shopLabelGroups = application.shop.getLabelGroups();
+	kindLabels = { physical: "Shipped", digital: "Download", service: "Service" };
+</cfscript>
 
 <script>
 	<!--- Called by the product window after a save or delete, so the list stays current. --->

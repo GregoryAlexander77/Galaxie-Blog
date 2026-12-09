@@ -8,7 +8,12 @@ other times does no harm: it only ever sends deliveries that are due.
 --->
 <cfif structKeyExists(application, "blog") and structKeyExists(application.blog, "webhooks")>
 	<!--- Errors counted in the last 5 minutes are told now, even when no admin page is open (2026-11-23). --->
-	<cftry><cfset application.blog.visitors.flushErrorNotice()><cfcatch type="any"></cfcatch></cftry>
-	<cfset webhooksSent = application.blog.webhooks.runDue()>
-	<cfcontent reset="true" type="text/plain"><cfoutput>webhook deliveries sent: #webhooksSent#</cfoutput>
+	<cfscript>
+		try {
+			application.blog.visitors.flushErrorNotice();
+		} catch (any cfcatch) {
+		}
+		webhooksSent = application.blog.webhooks.runDue();
+		cfcontent(reset="true", type="text/plain");
+	</cfscript><cfoutput>webhook deliveries sent: #webhooksSent#</cfoutput>
 </cfif>

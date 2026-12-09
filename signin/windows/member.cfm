@@ -6,30 +6,30 @@
 	never from the cgi scope. returnUrl only ever brings them back to a page on this site.
 --->
 <cfsetting enablecfoutputonly="true">
-<cfset windowsName = "">
-<cftry>
-	<cfset windowsName = getPageContext().getRequest().getRemoteUser() ?: "">
-	<cfcatch type="any"></cfcatch>
-</cftry>
-<cfif not len(windowsName) and application.serverProduct neq "Lucee">
-	<cfset windowsName = getAuthUser()>
-</cfif>
-<cfif not structKeyExists(application, "signIn")>
-	<cfset application.signIn = createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".models.SignIn" : "models.SignIn").init()>
-</cfif>
-<cfset windows = createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".models.WindowsSignIn" : "models.WindowsSignIn").init(application.signIn)>
-
-<!--- Only a page on this site: a path from the root, not //elsewhere or a full address. --->
-<cfset returnTo = trim(URL.returnUrl ?: "")>
-<cfif not reFind("^/[^/\\]", returnTo) or findNoCase("://", returnTo)>
-	<cfset returnTo = application.baseUrl & "/">
-</cfif>
-
-<cfset result = windows.signInMember(windowsName, cgi.remote_addr, cgi.http_user_agent)>
-<cfif result.success>
-	<cflocation url="#returnTo#" addToken="false">
-</cfif>
-<cfheader statuscode="403">
+<cfscript>
+	windowsName = "";
+	try {
+		windowsName = getPageContext().getRequest().getRemoteUser() ?: "";
+	} catch (any cfcatch) {
+	}
+	if (not len(windowsName) and application.serverProduct neq "Lucee") {
+		windowsName = getAuthUser();
+	}
+	if (not structKeyExists(application, "signIn")) {
+		application.signIn = createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".models.SignIn" : "models.SignIn").init();
+	}
+	windows = createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".models.WindowsSignIn" : "models.WindowsSignIn").init(application.signIn);
+	// Only a page on this site: a path from the root, not //elsewhere or a full address.
+	returnTo = trim(URL.returnUrl ?: "");
+	if (not reFind("^/[^/\\]", returnTo) or findNoCase("://", returnTo)) {
+		returnTo = application.baseUrl & "/";
+	}
+	result = windows.signInMember(windowsName, cgi.remote_addr, cgi.http_user_agent);
+	if (result.success) {
+		location(url=returnTo, addToken="false");
+	}
+	cfheader(statuscode="403");
+</cfscript>
 <cfoutput><!doctype html>
 <html lang="en">
 <head>

@@ -161,7 +161,8 @@
 					} else if (postType === 'booking') {
 						$("#newPostWindow").data("kendoWindow").title("Create Booking Page");
 					} else if (postType === 'shop') {
-						$("#newPostWindow").data("kendoWindow").title("Create Shop Page");
+						$("#newPostWindow").data("kendoWindow").title("Create Shop Page");
+
 					} else {
 						$("#newPostWindow").data("kendoWindow").title("Create Post");
 					}
@@ -338,18 +339,22 @@
 		<table align="center" class="k-content tableBorder" width="100%" cellpadding="2" cellspacing="0">
 		  <cfsilent>
 			<!---The first content class in the table should be empty. --->
-			<cfset thisContentClass = HtmlUtilsObj.getKendoClass('')>
-			<!--- Set the colspan property for borders --->
-			<cfset thisColSpan = "2">
+			<cfscript>
+				thisContentClass = HtmlUtilsObj.getKendoClass('');
+				// Set the colspan property for borders
+				thisColSpan = "2";
+			</cfscript>
 	  	  </cfsilent>
 		  <tr height="1px">
 			  <td align="left" valign="top" colspan="2" class="<cfoutput>#thisContentClass#</cfoutput>"></td>
 		  </tr>
 	  	  <!-- Form content --->
 		<!--- Blog post and Page: the same rows as Edit Post (postKindRows.cfm, 2026-11-08). --->
-		<cfset pkMode = "create">
-		<cfset pkPart = "kind">
-		<cfset pkSmall = session.isMobile>
+		<cfscript>
+			pkMode = "create";
+			pkPart = "kind";
+			pkSmall = session.isMobile;
+		</cfscript>
 		<cfinclude template="postKindRows.cfm">
 		  <!-- Border -->
 		  <tr height="2px">
@@ -516,9 +521,11 @@
 			  <td align="left" valign="top" colspan="2" class="border <cfoutput>#thisContentClass#</cfoutput>"></td>
 		  </tr>
 		<!--- Who can read this, as in Edit Post. A Page Collection has none. --->
-		<cfset raMode = "create">
-		<cfset raSmall = session.isMobile>
-		<cfset raValue = "">
+		<cfscript>
+			raMode = "create";
+			raSmall = session.isMobile;
+			raValue = "";
+		</cfscript>
 		<cfinclude template="postReadAccessRow.cfm">
 		  <!--- External URL - Page Collection only, hidden for Post/Page via the field-heroImage class (name kept
 		  from when Hero Image lived on this screen too - it's now set from pageCollectionDetail.cfm's own "Change

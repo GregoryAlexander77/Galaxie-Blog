@@ -7,80 +7,79 @@ duplicates in miniature below), so embedding this page in an <iframe> is the onl
 animation instead of a static placeholder in either spot. 2026-10-01. 2026-10-03: renamed from preview/vanta.cfm/
 vantaEffect/.entryVanta/data-vanta-* while still dev-only/unmigrated - the rendering library itself (Vanta.js)
 is unchanged, only our own naming wrapping around it. --->
-<cfparam name="URL.postId" default="">
-<!--- noText=1: no heading (the Hero editor draws its own heading layer over this frame). --->
-<cfparam name="URL.noText" default="0">
-
-<cfset animationEffect = "WAVES">
-<cfset animationOptionsStruct = structNew()>
-<cfset overlayText = "">
-<cfset overlayTextColor = "##ffffff">
-<cfset overlayFont = "">
-<cfset overlayFontSize = "">
-<!--- The rest of the Hero text window's choices (11-03, owner: the preview had no shadow): the second line, phone size, shadow and glow. --->
-<cfset heroTextMore = {}>
-<cfset previewPostId = val(URL.postId)>
-
-<cfif previewPostId gt 0>
-	<cfset editingPost = entityLoadByPK("Post", previewPostId)>
-	<cfif isObject(editingPost) and len(editingPost.getHeroAnimationEffect())>
-		<cfset animationEffect = editingPost.getHeroAnimationEffect()>
-		<cfif len(editingPost.getHeroAnimationOptions())>
-			<cfset animationOptionsStruct = deserializeJson(editingPost.getHeroAnimationOptions())>
-		</cfif>
-		<cfif len(editingPost.getHeroOverlayText())>
-			<cfset overlayText = editingPost.getHeroOverlayText()>
-		</cfif>
-		<cfif len(editingPost.getHeroOverlayTextColor())>
-			<cfset overlayTextColor = editingPost.getHeroOverlayTextColor()>
-		</cfif>
-		<cfif len(editingPost.getHeroOverlayFont())>
-			<cfset overlayFont = editingPost.getHeroOverlayFont()>
-		</cfif>
-		<cfif len(editingPost.getHeroOverlayFontSize())>
-			<cfset overlayFontSize = editingPost.getHeroOverlayFontSize()>
-		</cfif>
-		<cfloop list="SubText,FontSizePhone,Shadow,ShadowColor,GlowColor,GlowOpacity,GlowSoftness" index="heroTextKey">
-			<cfset heroTextMore["heroOverlay" & heroTextKey] = invoke(editingPost, "getHeroOverlay" & heroTextKey) ?: "">
-		</cfloop>
-		<cfif URL.noText eq 1><cfset overlayText = ""></cfif>
-	</cfif>
-</cfif>
-
-<!--- Guard against a stale saved pick from before TOPOLOGY was dropped (see heroAnimationEditor.cfm's header
-comment) - same fallback that editor already applies. --->
-<cfif animationEffect eq "TOPOLOGY">
-	<cfset animationEffect = "WAVES">
-</cfif>
-
-<!--- Only Vanta's TRUNK and TOPOLOGY are p5.js effects. CLOUDS is a Three.js effect (vanta.clouds.min.js reads
-THREE.Color) - loading p5 for it threw "Cannot read properties of undefined (reading 'Color')". Keep in sync with
-head.cfm's heroAnimationEngine. --->
-<cfset usesP5 = listFindNoCase("TRUNK,TOPOLOGY", animationEffect) gt 0>
-
-<cfobject component="#application.rendererComponentPath#" name="RendererObj">
-<!--- The theme's font (2026-11-04, owner: the Edit Post Hero card showed the heading in Times New Roman). With no font of its own
-from the Hero text window, the heading takes the font of the page it is on, the theme's; this frame loads no theme, so the browser
-fell back to its default. The post's own theme when it has one, as on the post's page (pageSettings.cfm), else the blog's. --->
-<cfset previewThemeFont = "">
-<cfset previewThemeFontType = "sans-serif">
-<cfset previewThemeFontCss = "">
-<cftry>
-	<cfset previewTheme = []>
-	<cfif isDefined("editingPost") and isObject(editingPost) and val(editingPost.getThemeRef() ?: 0) gt 0>
-		<cfset previewTheme = application.blog.themes.getTheme(themeId = val(editingPost.getThemeRef()))>
-	</cfif>
-	<cfif not arrayLen(previewTheme)>
-		<cfset previewTheme = application.blog.themes.getTheme(themeAlias = trim(application.blog.themes.getSelectedThemeAlias()))>
-	</cfif>
-	<cfif arrayLen(previewTheme)>
-		<cfset previewThemeFont = previewTheme[1]["Font"] ?: "">
-		<cfset previewThemeFontType = len(previewTheme[1]["FontType"] ?: "") ? previewTheme[1]["FontType"] : "sans-serif">
-		<cfset previewThemeFontCss = RendererObj.getOverlayFontFaceStyle(previewThemeFont)>
-	</cfif>
-	<cfcatch type="any"></cfcatch>
-</cftry>
-<cfset animationHtml = RendererObj.renderHeroAnimationHtml(postId=previewPostId, animationEffect=animationEffect, animationOptions=animationOptionsStruct, heroOverlayText=overlayText, heroOverlayTextColor=overlayTextColor, heroOverlayFont=overlayFont, heroOverlayFontSize=overlayFontSize, cardMode=false, argumentCollection=heroTextMore)>
+<cfscript>
+	param name="URL.postId" default="";
+	// noText=1: no heading (the Hero editor draws its own heading layer over this frame).
+	param name="URL.noText" default="0";
+	animationEffect = "WAVES";
+	animationOptionsStruct = structNew();
+	overlayText = "";
+	overlayTextColor = "##ffffff";
+	overlayFont = "";
+	overlayFontSize = "";
+	// The rest of the Hero text window's choices (11-03, owner: the preview had no shadow): the second line, phone size, shadow and glow.
+	heroTextMore = {};
+	previewPostId = val(URL.postId);
+	if (previewPostId gt 0) {
+		editingPost = entityLoadByPK("Post", previewPostId);
+		if (isObject(editingPost) and len(editingPost.getHeroAnimationEffect())) {
+			animationEffect = editingPost.getHeroAnimationEffect();
+			if (len(editingPost.getHeroAnimationOptions())) {
+				animationOptionsStruct = deserializeJson(editingPost.getHeroAnimationOptions());
+			}
+			if (len(editingPost.getHeroOverlayText())) {
+				overlayText = editingPost.getHeroOverlayText();
+			}
+			if (len(editingPost.getHeroOverlayTextColor())) {
+				overlayTextColor = editingPost.getHeroOverlayTextColor();
+			}
+			if (len(editingPost.getHeroOverlayFont())) {
+				overlayFont = editingPost.getHeroOverlayFont();
+			}
+			if (len(editingPost.getHeroOverlayFontSize())) {
+				overlayFontSize = editingPost.getHeroOverlayFontSize();
+			}
+			cfloop(list="SubText,FontSizePhone,Shadow,ShadowColor,GlowColor,GlowOpacity,GlowSoftness", index="heroTextKey") {
+				heroTextMore["heroOverlay" & heroTextKey] = invoke(editingPost, "getHeroOverlay" & heroTextKey) ?: "";
+			}
+			if (URL.noText eq 1) {
+				overlayText = "";
+			}
+		}
+	}
+	// Guard against a stale saved pick from before TOPOLOGY was dropped (see heroAnimationEditor.cfm's header
+	// comment) - same fallback that editor already applies.
+	if (animationEffect eq "TOPOLOGY") {
+		animationEffect = "WAVES";
+	}
+	// Only Vanta's TRUNK and TOPOLOGY are p5.js effects. CLOUDS is a Three.js effect (vanta.clouds.min.js reads
+	// THREE.Color) - loading p5 for it threw "Cannot read properties of undefined (reading 'Color')". Keep in sync with
+	// head.cfm's heroAnimationEngine.
+	usesP5 = listFindNoCase("TRUNK,TOPOLOGY", animationEffect) gt 0;
+	RendererObj = createObject("component", application.rendererComponentPath);
+	// The theme's font (2026-11-04, owner: the Edit Post Hero card showed the heading in Times New Roman). With no font of its own
+	// from the Hero text window, the heading takes the font of the page it is on, the theme's; this frame loads no theme, so the browser
+	// fell back to its default. The post's own theme when it has one, as on the post's page (pageSettings.cfm), else the blog's.
+	previewThemeFont = "";
+	previewThemeFontType = "sans-serif";
+	previewThemeFontCss = "";
+	try {
+		previewTheme = [];
+		if (isDefined("editingPost") and isObject(editingPost) and val(editingPost.getThemeRef() ?: 0) gt 0) {
+			previewTheme = application.blog.themes.getTheme(themeId = val(editingPost.getThemeRef()));
+		}
+		if (not arrayLen(previewTheme)) {
+			previewTheme = application.blog.themes.getTheme(themeAlias = trim(application.blog.themes.getSelectedThemeAlias()));
+		}
+		if (arrayLen(previewTheme)) {
+			previewThemeFont = previewTheme[1]["Font"] ?: "";
+			previewThemeFontType = len(previewTheme[1]["FontType"] ?: "") ? previewTheme[1]["FontType"] : "sans-serif";
+			previewThemeFontCss = RendererObj.getOverlayFontFaceStyle(previewThemeFont);
+		}
+	} catch (any cfcatch) {
+	}
+	animationHtml = RendererObj.renderHeroAnimationHtml(postId=previewPostId, animationEffect=animationEffect, animationOptions=animationOptionsStruct, heroOverlayText=overlayText, heroOverlayTextColor=overlayTextColor, heroOverlayFont=overlayFont, heroOverlayFontSize=overlayFontSize, cardMode=false, argumentCollection=heroTextMore);
+</cfscript>
 </cfsilent>
 <!DOCTYPE html>
 <html>

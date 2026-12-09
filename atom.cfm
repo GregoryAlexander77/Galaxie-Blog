@@ -8,76 +8,77 @@
 				   blog.cfc's generateAtom().
 --->
 
-<cfif isDefined("url.mode") and url.mode is "full">
-	<cfset mode = "full">
-<cfelse>
-	<cfset mode = "short">
-</cfif>
-
-<cfset params = structNew()>
-<cfset params.releasedonly = true />
-<cfset additionalTitle = "">
-
-<cfif isDefined("url.mode2")>
-	<cfif url.mode2 is "day" and isDefined("url.day") and isDefined("url.month") and isDefined("url.year")>
-		<cfset params.byDay = val(url.day)>
-		<cfset params.byMonth = val(url.month)>
-		<cfset params.byYear = val(url.year)>
-	<cfelseif url.mode2 is "month" and isDefined("url.month") and isDefined("url.year")>
-		<cfset params.byMonth = val(url.month)>
-		<cfset params.byYear = val(url.year)>
-	<cfelseif url.mode2 is "cat" and isDefined("url.catid")>
-		<cfset params.byCat = "">
-		<cfloop index="x" from="1" to="#listLen(url.catid)#">
-			<cfset categoryId = listGetAt(url.catid, x)>
-			<cfset params.byCat = listAppend(params.byCat, categoryId)>
-			<cftry>
-				<cfset additionalTitle = additionalTitle & " - " & application.blog.categories.getCategory(categoryId)[1]["CategoryName"]>
-				<cfcatch></cfcatch>
-			</cftry>
-		</cfloop>
-	<cfelseif url.mode2 is "entry" and isDefined("url.entry")>
-		<cfset params.byEntry = left(url.entry,35)>
-	</cfif>
-</cfif>
-
-<!--- Paging (2026-11-19): ?page=2 is the next set of posts, so a feed reader or another blog's feed import can go back through all of
-them. How many in a set is Blog Options' "Posts in the feed" (15 unless changed). --->
-<cfset feedPage = (structKeyExists(url, "page") and isNumeric(url.page)) ? min(max(int(url.page), 1), 1000) : 1>
-<cfset params.maxEntries = application.blog.getFeedPostCount()>
-<cfif feedPage gt 1>
-	<cfset params.startRow = (feedPage - 1) * params.maxEntries>
-</cfif>
-
-<!--- A development site (Blog Settings, Is Production unchecked; 2026-11-18) shows an empty feed: the blog's title and no posts,
-so feed readers and aggregators don't pick up a test site's posts. No post has the id 0. --->
-<cfif not application.blog.isProductionSite()>
-	<cfset params = { releasedonly: true, byEntry: 0 }>
-</cfif>
-
-<!--- The feed's own address, for Atom's rel="self" link and the feed id. --->
-<cfset selfUrl = replaceNoCase(application.blogHostUrl, "/index.cfm", "") & "/atom.cfm" & (len(cgi.query_string) ? "?" & cgi.query_string : "")>
+<cfscript>
+	if (isDefined("url.mode") and url.mode is "full") {
+		mode = "full";
+	} else {
+		mode = "short";
+	}
+	params = structNew();
+	params.releasedonly = true;
+	additionalTitle = "";
+	if (isDefined("url.mode2")) {
+		if (url.mode2 is "day" and isDefined("url.day") and isDefined("url.month") and isDefined("url.year")) {
+			params.byDay = val(url.day);
+			params.byMonth = val(url.month);
+			params.byYear = val(url.year);
+		} else if (url.mode2 is "month" and isDefined("url.month") and isDefined("url.year")) {
+			params.byMonth = val(url.month);
+			params.byYear = val(url.year);
+		} else if (url.mode2 is "cat" and isDefined("url.catid")) {
+			params.byCat = "";
+			cfloop(index="x", from="1", to=listLen(url.catid)) {
+				categoryId = listGetAt(url.catid, x);
+				params.byCat = listAppend(params.byCat, categoryId);
+				try {
+					additionalTitle = additionalTitle & " - " & application.blog.categories.getCategory(categoryId)[1]["CategoryName"];
+				} catch (any cfcatch) {
+				}
+			}
+		} else if (url.mode2 is "entry" and isDefined("url.entry")) {
+			params.byEntry = left(url.entry,35);
+		}
+	}
+	// Paging (2026-11-19): ?page=2 is the next set of posts, so a feed reader or another blog's feed import can go back through all of
+	// them. How many in a set is Blog Options' "Posts in the feed" (15 unless changed).
+	feedPage = (structKeyExists(url, "page") and isNumeric(url.page)) ? min(max(int(url.page), 1), 1000) : 1;
+	params.maxEntries = application.blog.getFeedPostCount();
+	if (feedPage gt 1) {
+		params.startRow = (feedPage - 1) * params.maxEntries;
+	}
+	// A development site (Blog Settings, Is Production unchecked; 2026-11-18) shows an empty feed: the blog's title and no posts,
+	// so feed readers and aggregators don't pick up a test site's posts. No post has the id 0.
+	if (not application.blog.isProductionSite()) {
+		params = { releasedonly: true, byEntry: 0 };
+	}
+	// The feed's own address, for Atom's rel="self" link and the feed id.
+	selfUrl = replaceNoCase(application.blogHostUrl, "/index.cfm", "") & "/atom.cfm" & (len(cgi.query_string) ? "?" & cgi.query_string : "");
+</cfscript>
 
 <cftry>
-	<cfset feedXML = application.blog.feeds.generateAtom(mode=mode, params=params, additionalTitle=additionalTitle, selfUrl=selfUrl)>
-
-	<!--- Let feed readers skip downloading an unchanged feed: the ETag changes whenever the newest entry's date does. --->
-	<cfset newestUpdated = XMLSearch(XMLParse(feedXML), "/*[local-name()='feed']/*[local-name()='updated']")>
-	<cfset eTag = '"' & hash(arrayLen(newestUpdated) ? newestUpdated[1].XmlText & mode & cgi.query_string : now()) & '"'>
-	<cfset requestHeaders = getHTTPRequestData().headers>
+	<cfscript>
+		feedXML = application.blog.feeds.generateAtom(mode=mode, params=params, additionalTitle=additionalTitle, selfUrl=selfUrl);
+		// Let feed readers skip downloading an unchanged feed: the ETag changes whenever the newest entry's date does.
+		newestUpdated = XMLSearch(XMLParse(feedXML), "/*[local-name()='feed']/*[local-name()='updated']");
+		eTag = '"' & hash(arrayLen(newestUpdated) ? newestUpdated[1].XmlText & mode & cgi.query_string : now()) & '"';
+		requestHeaders = getHTTPRequestData().headers;
+	</cfscript>
 	<cfif structKeyExists(requestHeaders, "If-None-Match") and requestHeaders["If-None-Match"] eq eTag>
 		<cfheader statuscode="304">
 		<cfexit>
 	</cfif>
-	<cfheader name="ETag" value="#eTag#">
-
-	<cfcontent type="application/atom+xml; charset=utf-8" reset="true"><cfoutput>#feedXML#</cfoutput>
+	<cfscript>
+		cfheader(name="ETag", value=eTag);
+		cfcontent(type="application/atom+xml; charset=utf-8", reset="true");
+	</cfscript><cfoutput>#feedXML#</cfoutput>
 	<cfcatch>
 		<!--- Same as rss.cfm: a bad filter falls back to the plain feed; otherwise stop. --->
-		<cfif cgi.query_string neq "">
-			<cflocation url="atom.cfm" addtoken="false">
-		<cfelse>
-			<cfabort>
-		</cfif>
+		<cfscript>
+			if (cgi.query_string neq "") {
+				location(url="atom.cfm", addtoken="false");
+			} else {
+				abort;
+			}
+		</cfscript>
 	</cfcatch>
 </cftry>

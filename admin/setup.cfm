@@ -6,22 +6,19 @@ loaded on this page only. In the admin folder, so only a signed-in user reaches 
 2026-10-20: Kendo's Wizard is only in Kendo UI Professional, which Galaxie can't ship, so this page failed on blogs installed from
 GitHub. It now runs on the free Kendo UI Core that Galaxie includes, with Galaxie's own wizard (assets/js/galaxieWizard.js), which
 takes the same options and events. --->
-<cfsetting showdebugoutput="false">
-<cfcontent type="text/html; charset=utf-8">
-<cfset canSetup = application.blog.users.isCapabilityAuthorized(session.capabilityList ?: "", "EditServerSetting")>
-<cfset csrfToken = csrfGenerateToken("admin", false)>
-<cfset setupState = application.blog.getSetup().getState()>
-<cfset rendererObj = createObject("component", application.rendererComponentPath)>
-
-<cfquery name="themes" datasource="#application.dsn#">
-	SELECT t.ThemeAlias, t.ThemeName, t.DarkTheme, ts.BlogBackgroundImage, ts.HeaderBackgroundImage
+<cfscript>
+	cfsetting(showdebugoutput="false");
+	cfcontent(type="text/html; charset=utf-8");
+	canSetup = application.blog.users.isCapabilityAuthorized(session.capabilityList ?: "", "EditServerSetting");
+	csrfToken = csrfGenerateToken("admin", false);
+	setupState = application.blog.getSetup().getState();
+	rendererObj = createObject("component", application.rendererComponentPath);
+	themes = queryExecute("SELECT t.ThemeAlias, t.ThemeName, t.DarkTheme, ts.BlogBackgroundImage, ts.HeaderBackgroundImage
 	FROM Theme t JOIN ThemeSetting ts ON ts.ThemeSettingId = t.ThemeSettingRef
 	WHERE t.UseTheme = 1
-	ORDER BY t.ThemeName
-</cfquery>
-
-<!--- The name-logo type styles: blog fonts. Each font's file is embedded in the saved SVG logo, so it shows everywhere. --->
-<cfset logoFonts = [
+	ORDER BY t.ThemeName", {}, { datasource = application.dsn });
+	// The name-logo type styles: blog fonts. Each font's file is embedded in the saved SVG logo, so it shows everywhere.
+	logoFonts = [
 	{ "font": "Playfair Display Bold", "label": "Classic", "css": "", "upper": false, "spacing": 0 },
 	{ "font": "Montserrat Black", "label": "Bold modern", "css": "text-transform:uppercase;letter-spacing:.06em;", "upper": true, "spacing": 0.06 },
 	{ "font": "Pacifico Regular", "label": "Friendly script", "css": "", "upper": false, "spacing": 0 },
@@ -30,66 +27,74 @@ takes the same options and events. --->
 	{ "font": "Josefin Sans Regular", "label": "Light and airy", "css": "text-transform:uppercase;letter-spacing:.18em;", "upper": true, "spacing": 0.18 },
 	{ "font": "Orbitron Bold", "label": "Tech", "css": "letter-spacing:.04em;", "upper": false, "spacing": 0.04 },
 	{ "font": "Eagle Lake", "label": "Storybook", "css": "", "upper": false, "spacing": 0 }
-]>
-<cfset fontExt = application.serverSupportsWoff2 ? "woff2" : "woff">
-<cfset fontFiles = {}>
-<cfloop array="#application.blog.themes.getFont()#" index="f">
-	<cfif len(f["FileName"] ?: "")><cfset fontFiles[f["Font"]] = application.baseUrl & "/assets/fonts/" & f["FileName"] & "." & fontExt></cfif>
-</cfloop>
-<cfset fontFaces = "">
-<cfset fontParts = []>
-<cfloop array="#logoFonts#" index="lf">
-	<cfset fontFaces = fontFaces & rendererObj.getOverlayFontFaceStyle(lf.font)>
-	<cfset arrayAppend(fontParts, '{"font":' & serializeJSON(lf.font) & ',"label":' & serializeJSON(lf.label) & ',"css":' & serializeJSON(lf.css)
-		& ',"upper":' & (lf.upper ? 'true' : 'false') & ',"spacing":' & lf.spacing & ',"file":' & serializeJSON(fontFiles[lf.font] ?: "") & '}')>
-</cfloop>
-<cfset fontFaces = fontFaces & rendererObj.getOverlayFontFaceStyle("Montserrat Bold")>
-<cfset markFontFile = fontFiles["Montserrat Bold"] ?: "">
-<!--- The first name-logo style follows the picked theme's own header font (2026-10-25, owner); its file comes from here. --->
-<cfset allFontFiles = {}>
-<cfloop collection="#fontFiles#" item="f"><cfset allFontFiles[f] = fontFiles[f]></cfloop>
-
-<!--- The theme cards (2026-10-20): the same small pictures of a page as the Themes window, from ThemeEditor.cfc getThemeCards(). --->
-<cfset setupThemeCards = application.blog.getThemeEditor().getThemeCards(true)>
-<cfset themeParts = []>
-<cfloop query="themes">
-	<cfset arrayAppend(themeParts, '{"alias":' & serializeJSON(toString(themes.ThemeAlias)) & ',"name":' & serializeJSON(toString(themes.ThemeName))
+];
+	fontExt = application.serverSupportsWoff2 ? "woff2" : "woff";
+	fontFiles = {};
+	for (f in application.blog.themes.getFont()) {
+		if (len(f["FileName"] ?: "")) {
+			fontFiles[f["Font"]] = application.baseUrl & "/assets/fonts/" & f["FileName"] & "." & fontExt;
+		}
+	}
+	fontFaces = "";
+	fontParts = [];
+	for (lf in logoFonts) {
+		fontFaces = fontFaces & rendererObj.getOverlayFontFaceStyle(lf.font);
+		arrayAppend(fontParts, '{"font":' & serializeJSON(lf.font) & ',"label":' & serializeJSON(lf.label) & ',"css":' & serializeJSON(lf.css)
+		& ',"upper":' & (lf.upper ? 'true' : 'false') & ',"spacing":' & lf.spacing & ',"file":' & serializeJSON(fontFiles[lf.font] ?: "") & '}');
+	}
+	fontFaces = fontFaces & rendererObj.getOverlayFontFaceStyle("Montserrat Bold");
+	markFontFile = fontFiles["Montserrat Bold"] ?: "";
+	// The first name-logo style follows the picked theme's own header font (2026-10-25, owner); its file comes from here.
+	allFontFiles = {};
+	for (f in fontFiles) {
+		allFontFiles[f] = fontFiles[f];
+	}
+	// The theme cards (2026-10-20): the same small pictures of a page as the Themes window, from ThemeEditor.cfc getThemeCards().
+	setupThemeCards = application.blog.getThemeEditor().getThemeCards(true);
+	themeParts = [];
+	cfloop(query="themes") {
+		arrayAppend(themeParts, '{"alias":' & serializeJSON(toString(themes.ThemeAlias)) & ',"name":' & serializeJSON(toString(themes.ThemeName))
 		& ',"dark":' & (themes.DarkTheme eq 1 ? 'true' : 'false') & ',"bg":' & serializeJSON(application.baseUrl & themes.BlogBackgroundImage)
-		& ',"header":' & serializeJSON(application.baseUrl & themes.HeaderBackgroundImage) & '}')>
-</cfloop>
-
-<!--- Sample logos: files in images/logo/samples/, named category-name.ext. SVGs drawn in currentColor take the color picked. --->
-<cfset sampleFolder = expandPath(application.baseUrl & "/images/logo/samples")>
-<cfset sampleParts = []>
-<cfif directoryExists(sampleFolder)>
-	<cfdirectory action="list" directory="#sampleFolder#" name="sampleFiles" type="file" sort="name asc">
-	<cfloop query="sampleFiles">
-		<cfset ext = lCase(listLast(sampleFiles.name, "."))>
-		<cfif listFind("svg,png,gif,jpg,jpeg,webp", ext)>
-			<cfset words = listToArray(reReplace(sampleFiles.name, "\.[^.]+$", ""), "-_ ")>
-			<cfset cat = arrayLen(words) gt 1 ? words[1] : "Yours">
-			<cfif arrayLen(words) gt 1><cfset arrayDeleteAt(words, 1)></cfif>
-			<cfset markName = "">
-			<cfloop array="#words#" index="w"><cfset markName = listAppend(markName, uCase(left(w, 1)) & mid(w, 2, 200), " ")></cfloop>
-			<cfset part = '{"name":' & serializeJSON(toString(markName)) & ',"cat":' & serializeJSON(toString(uCase(left(cat, 1)) & mid(cat, 2, 200)))>
-			<cfif ext eq "svg">
-				<cfset svgText = reReplace(fileRead(sampleFolder & "/" & sampleFiles.name, "utf-8"), "<\?xml[^>]*\?>|<!DOCTYPE[^>]*>|<!--.*?-->", "", "all")>
-				<cfset part = part & ',"fileSvg":' & serializeJSON(trim(svgText))>
-			<cfelse>
-				<cfset part = part & ',"src":' & serializeJSON(application.baseUrl & "/images/logo/samples/" & sampleFiles.name)>
-			</cfif>
-			<cfset arrayAppend(sampleParts, part & '}')>
-		</cfif>
-	</cfloop>
-</cfif>
-
-<!--- Time zones: the region/city ids people recognise. --->
-<cfset zoneIds = createObject("java", "java.util.TimeZone").getAvailableIDs()>
-<cfset zones = []>
-<cfloop array="#zoneIds#" index="z">
-	<cfif reFind("^(Africa|America|Antarctica|Asia|Atlantic|Australia|Europe|Indian|Pacific)/[A-Za-z_/-]+$", z)><cfset arrayAppend(zones, z)></cfif>
-</cfloop>
-<cfset arraySort(zones, "textnocase")>
+		& ',"header":' & serializeJSON(application.baseUrl & themes.HeaderBackgroundImage) & '}');
+	}
+	// Sample logos: files in images/logo/samples/, named category-name.ext. SVGs drawn in currentColor take the color picked.
+	sampleFolder = expandPath(application.baseUrl & "/images/logo/samples");
+	sampleParts = [];
+	if (directoryExists(sampleFolder)) {
+		cfdirectory(action="list", directory=sampleFolder, name="sampleFiles", type="file", sort="name asc");
+		cfloop(query="sampleFiles") {
+			ext = lCase(listLast(sampleFiles.name, "."));
+			if (listFind("svg,png,gif,jpg,jpeg,webp", ext)) {
+				words = listToArray(reReplace(sampleFiles.name, "\.[^.]+$", ""), "-_ ");
+				cat = arrayLen(words) gt 1 ? words[1] : "Yours";
+				if (arrayLen(words) gt 1) {
+					arrayDeleteAt(words, 1);
+				}
+				markName = "";
+				for (w in words) {
+					markName = listAppend(markName, uCase(left(w, 1)) & mid(w, 2, 200), " ");
+				}
+				part = '{"name":' & serializeJSON(toString(markName)) & ',"cat":' & serializeJSON(toString(uCase(left(cat, 1)) & mid(cat, 2, 200)));
+				if (ext eq "svg") {
+					svgText = reReplace(fileRead(sampleFolder & "/" & sampleFiles.name, "utf-8"), "<\?xml[^>]*\?>|<!DOCTYPE[^>]*>|<!--.*?-->", "", "all");
+					part = part & ',"fileSvg":' & serializeJSON(trim(svgText));
+				} else {
+					part = part & ',"src":' & serializeJSON(application.baseUrl & "/images/logo/samples/" & sampleFiles.name);
+				}
+				arrayAppend(sampleParts, part & '}');
+			}
+		}
+	}
+	// Time zones: the region/city ids people recognise.
+	zoneIds = createObject("java", "java.util.TimeZone").getAvailableIDs();
+	zones = [];
+	for (z in zoneIds) {
+		if (reFind("^(Africa|America|Antarctica|Asia|Atlantic|Australia|Europe|Indian|Pacific)/[A-Za-z_/-]+$", z)) {
+			arrayAppend(zones, z);
+		}
+	}
+	arraySort(zones, "textnocase");
+</cfscript>
 <!DOCTYPE html>
 <html lang="en">
 <head>

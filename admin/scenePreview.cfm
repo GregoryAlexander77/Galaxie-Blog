@@ -2,8 +2,10 @@
 iframe. It has no scene of its own: the editor posts the scene to it (window.postMessage, same site only) on every change, and
 it rebuilds the scene with assets/js/galaxieScene.js, keeping the scroll position. The editor narrows the iframe for the phone
 view, so the engine's phone settings apply as they would on a phone. In the admin folder, so only a logged-in user can open it. --->
-<cfsetting showdebugoutput="false">
-<cfcontent type="text/html; charset=utf-8">
+<cfscript>
+	cfsetting(showdebugoutput="false");
+	cfcontent(type="text/html; charset=utf-8");
+</cfscript>
 <cfoutput><!DOCTYPE html>
 <html lang="en">
 <head>
@@ -22,10 +24,12 @@ as the site does (blogContentCss.cfm sets the same two variables there). --->
 <cftry>
 	<cfset previewTheme = application.blog.themes.getTheme(themeAlias = application.blog.themes.getSelectedThemeAlias())>
 	<cfif arrayLen(previewTheme)>
-		<cfset previewRenderer = createObject("component", application.rendererComponentPath)>
-		<!--- Large headings in the theme's Text font, the text in its Menu font (owner, 2026-10-21). --->
-		<cfset previewBodyFont = trim(previewTheme[1]["MenuFont"] ?: "")>
-		<cfset previewHeaderFont = trim(previewTheme[1]["Font"] ?: "")>
+		<cfscript>
+			previewRenderer = createObject("component", application.rendererComponentPath);
+			// Large headings in the theme's Text font, the text in its Menu font (owner, 2026-10-21).
+			previewBodyFont = trim(previewTheme[1]["MenuFont"] ?: "");
+			previewHeaderFont = trim(previewTheme[1]["Font"] ?: "");
+		</cfscript>
 		#previewRenderer.getOverlayFontFaceStyle(previewBodyFont)##previewHeaderFont neq previewBodyFont ? previewRenderer.getOverlayFontFaceStyle(previewHeaderFont) : ""#
 		<style>:root {
 			<cfif len(previewBodyFont)>--galaxieSceneTextFont: '#previewBodyFont#'<cfif len(trim(previewTheme[1]["MenuFontType"] ?: ""))>, #previewTheme[1]["MenuFontType"]#</cfif>;</cfif>

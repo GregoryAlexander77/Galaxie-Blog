@@ -14,60 +14,58 @@
 	Administrator gives them a role in Users. The Windows account always comes from IIS, never from the form.
 --->
 <cfsetting enablecfoutputonly="true">
-<cfset windowsName = "">
-<cftry>
-	<cfset windowsName = getPageContext().getRequest().getRemoteUser() ?: "">
-	<cfcatch type="any"></cfcatch>
-</cftry>
-<cfif not len(windowsName) and application.serverProduct neq "Lucee">
-	<cfset windowsName = getAuthUser()>
-</cfif>
-
-<cfif not structKeyExists(application, "signIn")>
-	<cfset application.signIn = createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".models.SignIn" : "models.SignIn").init()>
-</cfif>
-<cfset windows = createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".models.WindowsSignIn" : "models.WindowsSignIn").init(application.signIn)>
-
-<cfset showForm = false>
-<cfset formError = "">
-<cfset heading = "You couldn't be signed in with Windows">
-<cfset requestFirstName = "">
-<cfset requestLastName = "">
-<cfset requestEmail = "">
-
-<cfif cgi.request_method eq "POST" and structKeyExists(form, "requestAccess")>
-	<!--- The first-time form was sent. --->
-	<cfset requestFirstName = left(trim(form.firstName ?: ""), 125)>
-	<cfset requestLastName = left(trim(form.lastName ?: ""), 125)>
-	<cfset requestEmail = left(trim(form.email ?: ""), 255)>
-	<cfif not csrfVerifyToken(form.csrfToken ?: "", "windowsRequest")>
-		<cfset showForm = true>
-		<cfset heading = "Welcome">
-		<cfset formError = "The form had expired. Please send it again.">
-	<cfelse>
-		<cfset result = windows.requestAccess(windowsName, requestFirstName, requestLastName, requestEmail)>
-		<cfif result.success>
-			<cfset heading = "Thanks">
-		<cfelseif windows.allowsRequests()>
-			<cfset showForm = true>
-			<cfset heading = "Welcome">
-			<cfset formError = result.message>
-		</cfif>
-	</cfif>
-<cfelse>
-	<cfset result = windows.signIn(windowsName, cgi.remote_addr, cgi.http_user_agent)>
-	<cfif result.success>
-		<cflocation url="#application.baseUrl#/admin/" addToken="false">
-	</cfif>
-	<cfif result.canRequest ?: false>
-		<cfset showForm = true>
-		<cfset heading = "Welcome">
-	</cfif>
-</cfif>
-
-<cfif not showForm and heading neq "Thanks">
-	<cfheader statuscode="403">
-</cfif>
+<cfscript>
+	windowsName = "";
+	try {
+		windowsName = getPageContext().getRequest().getRemoteUser() ?: "";
+	} catch (any cfcatch) {
+	}
+	if (not len(windowsName) and application.serverProduct neq "Lucee") {
+		windowsName = getAuthUser();
+	}
+	if (not structKeyExists(application, "signIn")) {
+		application.signIn = createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".models.SignIn" : "models.SignIn").init();
+	}
+	windows = createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".models.WindowsSignIn" : "models.WindowsSignIn").init(application.signIn);
+	showForm = false;
+	formError = "";
+	heading = "You couldn't be signed in with Windows";
+	requestFirstName = "";
+	requestLastName = "";
+	requestEmail = "";
+	if (cgi.request_method eq "POST" and structKeyExists(form, "requestAccess")) {
+		// The first-time form was sent.
+		requestFirstName = left(trim(form.firstName ?: ""), 125);
+		requestLastName = left(trim(form.lastName ?: ""), 125);
+		requestEmail = left(trim(form.email ?: ""), 255);
+		if (not csrfVerifyToken(form.csrfToken ?: "", "windowsRequest")) {
+			showForm = true;
+			heading = "Welcome";
+			formError = "The form had expired. Please send it again.";
+		} else {
+			result = windows.requestAccess(windowsName, requestFirstName, requestLastName, requestEmail);
+			if (result.success) {
+				heading = "Thanks";
+			} else if (windows.allowsRequests()) {
+				showForm = true;
+				heading = "Welcome";
+				formError = result.message;
+			}
+		}
+	} else {
+		result = windows.signIn(windowsName, cgi.remote_addr, cgi.http_user_agent);
+		if (result.success) {
+			location(url="#application.baseUrl#/admin/", addToken="false");
+		}
+		if (result.canRequest ?: false) {
+			showForm = true;
+			heading = "Welcome";
+		}
+	}
+	if (not showForm and heading neq "Thanks") {
+		cfheader(statuscode="403");
+	}
+</cfscript>
 <cfoutput><!doctype html>
 <html lang="en">
 <head>

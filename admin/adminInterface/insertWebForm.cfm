@@ -8,15 +8,17 @@ the new form - the same "not found, add it?" pattern as the Author dropdown on a
 Ready-made forms (2026-10-17, owner): the dropdown also lists every starter form, under "Ready-made forms", so a form can be
 placed as it is without the form editor. Each time one is placed it is made as a new form of its own, named after the post
 (2026-10-20, owner: "a copy for each use"; ProxyController.cfc useReadyMadeForm -> WebForms.cfc useReadyMade). Edit this form opens the form editor (window 84) for the one chosen. --->
-<cfset insertableWebForms = []>
-<cfloop array="#application.webForms.getForms()#" index="thisWebForm">
-	<cfif thisWebForm.active>
-		<cfset arrayAppend(insertableWebForms, { "webFormId": thisWebForm.webFormId, "alias": thisWebForm.alias, "title": thisWebForm.title, "publicList": thisWebForm.publicList, "group": "Your forms", "readyMade": "" })>
-	</cfif>
-</cfloop>
-<cfloop array="#application.webForms.getReadyMadeChoices()#" index="thisReadyMade">
-	<cfset arrayAppend(insertableWebForms, { "webFormId": 0, "alias": "readyMade:" & thisReadyMade.key, "title": thisReadyMade.name, "publicList": thisReadyMade.publicList, "group": "Ready-made forms", "readyMade": thisReadyMade.key })>
-</cfloop>
+<cfscript>
+	insertableWebForms = [];
+	for (thisWebForm in application.webForms.getForms()) {
+		if (thisWebForm.active) {
+			arrayAppend(insertableWebForms, { "webFormId": thisWebForm.webFormId, "alias": thisWebForm.alias, "title": thisWebForm.title, "publicList": thisWebForm.publicList, "group": "Your forms", "readyMade": "" });
+		}
+	}
+	for (thisReadyMade in application.webForms.getReadyMadeChoices()) {
+		arrayAppend(insertableWebForms, { "webFormId": 0, "alias": "readyMade:" & thisReadyMade.key, "title": thisReadyMade.name, "publicList": thisReadyMade.publicList, "group": "Ready-made forms", "readyMade": thisReadyMade.key });
+	}
+</cfscript>
 
 <script>
 	// Called by the form editor (webFormDetail.cfm) after a save, so a form built from here can be placed right away.

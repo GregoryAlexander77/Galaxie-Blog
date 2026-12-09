@@ -14,22 +14,24 @@ There are 3 different commenting systems: 1) the revised BlogCfc based commentin
 <!--- 
 ********* Content template common logic *********
 Other than setting the thisTemplate var, this logic is identical for most of the content output templates --->
-<cfset thisTemplate = "recentCommentsPod">
-<!--- The following logic does not need to be modified and will work with most of the content output templates --->
-<!--- Reset our display content output var --->
-<cfset displayContentOutputData = false>
-<!--- This template drives the navigation menu and is a unordered HTML list. This template uses the getContentOutputData function to determine the content. It will display custom content that is in the database or use the default code below if no custom code exists  --->
-<cfinvoke component="#application.blog.themes#" method="getContentOutputData" returnvariable="contentOutputData">
-	<cfinvokeargument name="contentTemplate" value="#thisTemplate#">
-	<cfinvokeargument name="isMobile" value="#session.isMobile#">
-	<cfif isDefined("URL.optArgs") and len(URL.optArgs)>
-		<cfinvokeargument name="themeRef" value="#URL.optArgs#">
-	</cfif>
-</cfinvoke>		
-<!--- Determine if we should display the data or use the default HTML --->
-<cfif len(contentOutputData)>
-	<cfset displayContentOutputData = true>		
-</cfif>
+<cfscript>
+	thisTemplate = "recentCommentsPod";
+	// The following logic does not need to be modified and will work with most of the content output templates
+	// Reset our display content output var
+	displayContentOutputData = false;
+	// This template drives the navigation menu and is a unordered HTML list. This template uses the getContentOutputData function to determine the content. It will display custom content that is in the database or use the default code below if no custom code exists
+	cfinvoke(component=application.blog.themes, method="getContentOutputData", returnvariable="contentOutputData") {
+		cfinvokeargument(name="contentTemplate", value=thisTemplate);
+		cfinvokeargument(name="isMobile", value=session.isMobile);
+		if (isDefined("URL.optArgs") and len(URL.optArgs)) {
+			cfinvokeargument(name="themeRef", value=URL.optArgs);
+		}
+	}
+	// Determine if we should display the data or use the default HTML
+	if (len(contentOutputData)) {
+		displayContentOutputData = true;
+	}
+</cfscript>
 <!--- ********* End content template logic *********--->		
 </cfsilent>	
 	<cfif displayContentOutputData>
@@ -38,28 +40,30 @@ Other than setting the thisTemplate var, this logic is identical for most of the
 	<cfelse>
 		<cfsilent>
 
-			<cfset numComments = 5><!--- How many comments do you want to retrived to be displayed on the sidebar? Default value is 5. --->
-
-			<!--- Comment Settings. --->
-			<!--- How long do you want the comment to be? --->
-			<cfset lenComment = "200">
-			<cfif not application.includeDisqus>
-				<!--- We will use the revised commenting interface that was built into Galaxie Blog --->
-				<cfset getRecentComments = application.blog.comments.getRecentComments(numComments)>
-			</cfif><!---<cfif application.includeDisqus>--->
-
-			<!--- Set the name of the element that will contain the recent disqus comments. --->
-			<cfif sideBarType eq "div">
-				<cfset recentCommentsElementId="recentCommentsDiv">
-			<cfelse>
-				<cfset recentCommentsElementId="recentCommentsPanel">
-			</cfif>
-			<!--- Set the padding for the avatar. Mobile is smaller than desktop. --->
-			<cfif session.isMobile>
-				<cfset avatarPadding = "3px 3px 3px 3px">
-			<cfelse>
-				<cfset avatarPadding = "6px 6px 6px 6px">
-			</cfif>
+			<cfscript>
+				numComments = 5;
+				// How many comments do you want to retrived to be displayed on the sidebar? Default value is 5.
+				// Comment Settings.
+				// How long do you want the comment to be?
+				lenComment = "200";
+				if (not application.includeDisqus) {
+					// We will use the revised commenting interface that was built into Galaxie Blog
+					getRecentComments = application.blog.comments.getRecentComments(numComments);
+				}
+				// cfif application.includeDisqus
+				// Set the name of the element that will contain the recent disqus comments.
+				if (sideBarType eq "div") {
+					recentCommentsElementId="recentCommentsDiv";
+				} else {
+					recentCommentsElementId="recentCommentsPanel";
+				}
+				// Set the padding for the avatar. Mobile is smaller than desktop.
+				if (session.isMobile) {
+					avatarPadding = "3px 3px 3px 3px";
+				} else {
+					avatarPadding = "6px 6px 6px 6px";
+				}
+			</cfscript>
 
 			<!--- Note: this template works with either the original comment interface, or disqus. The logic is similiar, but if the blog owner prefers to use disqus we need to get the comments from an external feed provided by disqus. --->
 		</cfsilent>
@@ -283,47 +287,50 @@ Other than setting the thisTemplate var, this logic is identical for most of the
 				</tr>
 			</cfif><!---<cfif not getComments.recordCount>--->
 			<!--- Set a loop counter to mimic ColdFusion's currentRow --->
-			<cfparam name="recentCommentLoopCount" default="1">
-			<!--- Members' pictures (2026-11-15): a comment posted by a signed-in member shows their picture instead of Gravatar,
-			as on the post (postComments.cfm). One query for all of them. --->
-			<cfset recentCommentPictures = {}>
-			<cfif structKeyExists(application, "members") and arrayLen(getRecentComments)>
-				<cfset recentCommentIds = []>
-				<cfloop array="#getRecentComments#" index="oneRecentComment"><cfset arrayAppend(recentCommentIds, oneRecentComment["CommentId"])></cfloop>
-				<cfset recentCommentPictures = application.members.getCommentPictures(recentCommentIds)>
-			</cfif>
+			<cfscript>
+				param name="recentCommentLoopCount" default="1";
+				// Members' pictures (2026-11-15): a comment posted by a signed-in member shows their picture instead of Gravatar,
+				// as on the post (postComments.cfm). One query for all of them.
+				recentCommentPictures = {};
+				if (structKeyExists(application, "members") and arrayLen(getRecentComments)) {
+					recentCommentIds = [];
+					for (oneRecentComment in getRecentComments) {
+						arrayAppend(recentCommentIds, oneRecentComment["CommentId"]);
+					}
+					recentCommentPictures = application.members.getCommentPictures(recentCommentIds);
+				}
+			</cfscript>
 			<!--- Loop through the array --->
 			<cfloop from="1" to="#arrayLen(getRecentComments)#" index="i">
 				<cfsilent>
 					<!--- Set the values. --->
-					<cfset commentId =  getRecentComments[i]["CommentId"]>
-					<cfset commentUuid =  getRecentComments[i]["CommentUuid"]>
-					<cfset comment =  getRecentComments[i]["Comment"]>
-					<cfset commentPostId = getRecentComments[i]["PostId"]>
-					<cfset PostDatePosted = getRecentComments[i]["PostDatePosted"]>
-					<cfset commentPostUuiId = getRecentComments[i]["PostUuid"]>
-					<cfset commentPostAlias = getRecentComments[i]["PostAlias"]>
-					<cfset commentPostTitle = getRecentComments[i]["PostTitle"]>
-					<!--- Visitors type the name, so it is encoded for the page (2026-10-14). --->
-					<cfset commenterFullName = encodeForHtml(getRecentComments[i]["CommenterFullName"])>
-					<cfset commenterEmail = getRecentComments[i]["CommenterEmail"]>
-					<cfset commentDatePosted = getRecentComments[i]["DatePosted"]>
-
-					<!--- Set the anchor link that will be wrapped around the title. There is extra logic required here as we need to grab this from various functions. --->
-
-					<!--- Set the link --->
-					<cfset commentLink = application.blog.makeCommentLink(postId=commentPostId, datePosted=PostDatePosted, postAlias=commentPostAlias, commentId=commentId)>
-
-					<!--- Shorten and format the comment.--->
-					<!--- Without the formatting marks (5.03): **, ` and code fences mean nothing in a short preview. --->
-					<cfset formattedComment = application.Udf.commentSnippet(comment)>
-					<cfif len(formattedComment) gt len(lenComment)>
-						<cfset formattedComment = left(formattedComment, lenComment)>
-					</cfif>
-					<cfset formattedComment = application.Udf.replaceLinks(formattedComment,25)>
-					<cfif len(comment) gt lenComment>
-						<cfset formattedComment = formattedComment & "...">
-					</cfif>
+					<cfscript>
+						commentId =  getRecentComments[i]["CommentId"];
+						commentUuid =  getRecentComments[i]["CommentUuid"];
+						comment =  getRecentComments[i]["Comment"];
+						commentPostId = getRecentComments[i]["PostId"];
+						PostDatePosted = getRecentComments[i]["PostDatePosted"];
+						commentPostUuiId = getRecentComments[i]["PostUuid"];
+						commentPostAlias = getRecentComments[i]["PostAlias"];
+						commentPostTitle = getRecentComments[i]["PostTitle"];
+						// Visitors type the name, so it is encoded for the page (2026-10-14).
+						commenterFullName = encodeForHtml(getRecentComments[i]["CommenterFullName"]);
+						commenterEmail = getRecentComments[i]["CommenterEmail"];
+						commentDatePosted = getRecentComments[i]["DatePosted"];
+						// Set the anchor link that will be wrapped around the title. There is extra logic required here as we need to grab this from various functions.
+						// Set the link
+						commentLink = application.blog.makeCommentLink(postId=commentPostId, datePosted=PostDatePosted, postAlias=commentPostAlias, commentId=commentId);
+						// Shorten and format the comment.
+						// Without the formatting marks (5.03): **, ` and code fences mean nothing in a short preview.
+						formattedComment = application.Udf.commentSnippet(comment);
+						if (len(formattedComment) gt len(lenComment)) {
+							formattedComment = left(formattedComment, lenComment);
+						}
+						formattedComment = application.Udf.replaceLinks(formattedComment,25);
+						if (len(comment) gt lenComment) {
+							formattedComment = formattedComment & "...";
+						}
+					</cfscript>
 
 				</cfsilent>
 			<cfoutput>

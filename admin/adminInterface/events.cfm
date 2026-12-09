@@ -63,8 +63,10 @@ post and click Event in the editor. See models/Events.cfc. --->
 				</cfif>
 				<tbody id="eventRows">
 				<cfloop array="#eventList#" index="thisEvent">
-					<cfset thisStatus = thisEvent.isPast ? "Over" : (thisEvent.status eq "scheduled" ? "Scheduled" : (thisEvent.status eq "postponed" ? "Postponed" : "Cancelled"))>
-					<cfset thisSignups = not thisEvent.hasRsvp ? "No sign-ups" : thisEvent.people & (thisEvent.capacity gt 0 ? " of " & thisEvent.capacity : "") & (thisEvent.people eq 1 and thisEvent.capacity eq 0 ? " person" : " people")>
+					<cfscript>
+						thisStatus = thisEvent.isPast ? "Over" : (thisEvent.status eq "scheduled" ? "Scheduled" : (thisEvent.status eq "postponed" ? "Postponed" : "Cancelled"));
+						thisSignups = not thisEvent.hasRsvp ? "No sign-ups" : thisEvent.people & (thisEvent.capacity gt 0 ? " of " & thisEvent.capacity : "") & (thisEvent.people eq 1 and thisEvent.capacity eq 0 ? " person" : " people");
+					</cfscript>
 					<cfif session.isMobile>
 					<!--- Mobile: each event as a small card, so nothing runs off the screen. --->
 					<tr class="eventRow" data-search="#encodeForHtmlAttribute(lCase(thisEvent.title))#">

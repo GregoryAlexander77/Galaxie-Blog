@@ -1,8 +1,10 @@
 <!doctype html>
 <cfsilent>
 <!--- jsGrid version of ../kendo/bookingTypes.cfm - the Booking types grid (window 90, 2026-10-14), used when Kendo Professional is not loaded. Copied from the Forms grid, whose button control customization below is reused as is. Delete uses deleteBookingType. --->
-<cfset gridName = "bookingTypesJsGrid">
-<cfset showEditButton = false>
+<cfscript>
+	gridName = "bookingTypesJsGrid";
+	showEditButton = false;
+</cfscript>
 </cfsilent>
 <html>
 <head><cfoutput>

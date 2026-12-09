@@ -1,31 +1,34 @@
 	<cfsilent>
 	<!--- URL.optArgs is the postId, URL.otherArgs is the calling interface --->
 	<!--- Set the uppy theme. --->
-	<cfif darkTheme>
-		<cfset uppyTheme = 'dark'>
-	<cfelse>
-		<cfset uppyTheme = 'light'>
-	</cfif>
-		
-	<!--- The URL.otherArgs specifies whether this used for a gallery (gallery) or carousel (carousel). --->
-	<cfif structKeyExists(URL, "otherArgs") and URL.otherArgs eq 'gallery'>
-		<!--- Set the selectorId so that we know what interface this request is coming from --->
-		<cfset selectorId = "gallery">
-		<cfset divId = "galleryUppyUpload">
-		<cfset adminInterfaceWindowId = 4>
-	<cfelseif structKeyExists(URL, "otherArgs") and URL.otherArgs eq 'carousel'>
-		<cfset selectorId = "carousel">
-		<cfset divId = "carouselUppyUpload">
-		<cfset adminInterfaceWindowId = 51>
-	</cfif>
+	<cfscript>
+		if (darkTheme) {
+			uppyTheme = 'dark';
+		} else {
+			uppyTheme = 'light';
+		}
+		// The URL.otherArgs specifies whether this used for a gallery (gallery) or carousel (carousel).
+		if (structKeyExists(URL, "otherArgs") and URL.otherArgs eq 'gallery') {
+			// Set the selectorId so that we know what interface this request is coming from
+			selectorId = "gallery";
+			divId = "galleryUppyUpload";
+			adminInterfaceWindowId = 4;
+		} else if (structKeyExists(URL, "otherArgs") and URL.otherArgs eq 'carousel') {
+			selectorId = "carousel";
+			divId = "carouselUppyUpload";
+			adminInterfaceWindowId = 51;
+		}
+	</cfscript>
 	</cfsilent>
 	<form>
 	<input type="hidden" name="mediaIdList" id="mediaIdList" value=""/>
 	<input type="hidden" name="uppyFileList" id="uppyFileList" value=""/>
 	</form>
 	<!--- The Image Quality slider and its size estimate at the top, the same as the Hero and Cover upload windows (11-05, owner). --->
-	<cfset sliderId = selectorId & "UploadQualitySlider">
-	<cfset estimateHint = "Pick pictures to see about how big they will be.">
+	<cfscript>
+		sliderId = selectorId & "UploadQualitySlider";
+		estimateHint = "Pick pictures to see about how big they will be.";
+	</cfscript>
 	<cfinclude template="uploadQualitySlider.cfm">
     <div id="<cfoutput>#divId#</cfoutput>"></div>
     <script>
@@ -202,4 +205,4 @@
 			createAdminInterfaceWindow(<cfoutput>#adminInterfaceWindowId#,#URL.optArgs#</cfoutput>,$("#mediaIdList").val());
 		})		
 	
-    </script>
+    </script>

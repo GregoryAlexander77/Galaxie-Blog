@@ -2,31 +2,37 @@
 heroes built by assets/js/galaxieScene.js. New scene and Edit open the Scene editor (window 107). A post shows a scene with
 <galaxieScene>name</galaxieScene> in its header. The work is done by application.blog.getScenes() (models/Scenes.cfc)
 through ProxyController.cfc. See doc/aiDraftArticles/parallaxScenesDesign.cfm. --->
-<cfset sceneAll = application.blog.getScenes().listScenes()>
-<!--- Two kinds (11-07, owner): scrolling scenes, and moving heroes (alias post-hero-{postId}, made in a post's Moving hero window, one
-per post). Radio buttons above the list pick which kind it shows. A moving hero is changed in its post's Moving hero window, never
-here, so it can't be turned into a scrolling scene or end up on another post. --->
-<cftry>
-	<cfset sceneThemeRows = application.blog.themes.getTheme(themeAlias = trim(application.blog.themes.getSelectedThemeAlias()))>
-	<cfset sceneThemeId = arrayLen(sceneThemeRows) ? val(sceneThemeRows[1]["ThemeId"]) : 0>
-	<cfcatch type="any"><cfset sceneThemeId = 0></cfcatch>
-</cftry>
-<cfset sceneList = queryFilter(sceneAll, function (row) { return not reFindNoCase("^post-hero-[0-9]+$", row.Alias); })>
-<cfset heroList = queryFilter(sceneAll, function (row) { return reFindNoCase("^post-hero-[0-9]+$", row.Alias); })>
-<cfset heroPictures = application.blog.getScenes().getHeroPictures()>
-<cfset heroPostTitles = {}>
-<cfif heroList.recordCount>
-	<cfquery name="heroPostRows" datasource="#application.dsn#">
-		SELECT PostId, Title, IsPage FROM Post
-		WHERE BlogRef = <cfqueryparam value="#application.BlogDbObj.getBlogId()#" cfsqltype="cf_sql_integer">
-		AND PostId IN (<cfqueryparam value="#arrayToList(arrayMap(listToArray(valueList(heroList.Alias)), function (a) { return val(listLast(a, '-')); }))#" cfsqltype="cf_sql_integer" list="true">)
-	</cfquery>
-	<cfloop query="heroPostRows"><cfset heroPostTitles[heroPostRows.PostId] = (heroPostRows.IsPage eq 1 ? "Page: " : "") & heroPostRows.Title></cfloop>
-</cfif>
-<!--- Where the animation library (GSAP) comes from (2026-10-19). "This server only" needs the files in assets/libs/gsap3/. --->
-<cfset sceneLibrarySource = application.blog.getScenes().getSetting("librarySource", "cdn")>
-<cfset sceneLocalFiles = application.blog.getScenes().getLocalLibraryFiles()>
-<cfset sceneHasLocal = arrayFind(sceneLocalFiles, "gsap.min.js") and arrayFind(sceneLocalFiles, "ScrollTrigger.min.js")>
+<cfscript>
+	sceneAll = application.blog.getScenes().listScenes();
+	// Two kinds (11-07, owner): scrolling scenes, and moving heroes (alias post-hero-{postId}, made in a post's Moving hero window, one
+	// per post). Radio buttons above the list pick which kind it shows. A moving hero is changed in its post's Moving hero window, never
+	// here, so it can't be turned into a scrolling scene or end up on another post.
+	try {
+		sceneThemeRows = application.blog.themes.getTheme(themeAlias = trim(application.blog.themes.getSelectedThemeAlias()));
+		sceneThemeId = arrayLen(sceneThemeRows) ? val(sceneThemeRows[1]["ThemeId"]) : 0;
+	} catch (any cfcatch) {
+		sceneThemeId = 0;
+	}
+	sceneList = queryFilter(sceneAll, function (row) { return not reFindNoCase("^post-hero-[0-9]+$", row.Alias); });
+	heroList = queryFilter(sceneAll, function (row) { return reFindNoCase("^post-hero-[0-9]+$", row.Alias); });
+	heroPictures = application.blog.getScenes().getHeroPictures();
+	heroPostTitles = {};
+	if (heroList.recordCount) {
+		heroPostRows = queryExecute("SELECT PostId, Title, IsPage FROM Post
+		WHERE BlogRef = :getBlogId
+		AND PostId IN (:arrayToList)", {
+			getBlogId = { value = application.BlogDbObj.getBlogId(), cfsqltype = "cf_sql_integer" },
+			arrayToList = { value = arrayToList(arrayMap(listToArray(valueList(heroList.Alias)), function (a) { return val(listLast(a, '-')); })), cfsqltype = "cf_sql_integer", list = true }
+		}, { datasource = application.dsn });
+		cfloop(query="heroPostRows") {
+			heroPostTitles[heroPostRows.PostId] = (heroPostRows.IsPage eq 1 ? "Page: " : "") & heroPostRows.Title;
+		}
+	}
+	// Where the animation library (GSAP) comes from (2026-10-19). "This server only" needs the files in assets/libs/gsap3/.
+	sceneLibrarySource = application.blog.getScenes().getSetting("librarySource", "cdn");
+	sceneLocalFiles = application.blog.getScenes().getLocalLibraryFiles();
+	sceneHasLocal = arrayFind(sceneLocalFiles, "gsap.min.js") and arrayFind(sceneLocalFiles, "ScrollTrigger.min.js");
+</cfscript>
 
 <script>
 	<!--- The two kinds (11-07): the radio buttons show one list or the other, and the choice is kept for the next time. --->
@@ -198,11 +204,13 @@ here, so it can't be turned into a scrolling scene or end up on another post. --
 				<tbody>
 				<cfset sceneRowClass = "">
 				<cfloop query="heroList">
-					<cfset sceneRowClass = HtmlUtilsObj.getKendoClass(sceneRowClass)>
-					<cfset thisHeroPostId = val(listLast(heroList.Alias, "-"))>
-					<cfset thisHeroOn = structKeyExists(heroPostTitles, thisHeroPostId) ? heroPostTitles[thisHeroPostId] : "A post that was deleted">
-					<!--- The picture's name, without the post's title in brackets that the list's On column shows. --->
-					<cfset thisHeroName = reReplace(heroList.Name, "\s*\(.*\)$", "")>
+					<cfscript>
+						sceneRowClass = HtmlUtilsObj.getKendoClass(sceneRowClass);
+						thisHeroPostId = val(listLast(heroList.Alias, "-"));
+						thisHeroOn = structKeyExists(heroPostTitles, thisHeroPostId) ? heroPostTitles[thisHeroPostId] : "A post that was deleted";
+						// The picture's name, without the post's title in brackets that the list's On column shows.
+						thisHeroName = reReplace(heroList.Name, "\s*\(.*\)$", "");
+					</cfscript>
 					<tr class="#sceneRowClass#">
 						<td style="border-top: 1px solid ##ddd;">#encodeForHtml(thisHeroName)#<cfif session.isMobile><br>On #encodeForHtml(thisHeroOn)#</cfif></td>
 						<cfif not session.isMobile><td style="border-top: 1px solid ##ddd;">#encodeForHtml(thisHeroOn)#</td></cfif>
@@ -240,11 +248,13 @@ here, so it can't be turned into a scrolling scene or end up on another post. --
 				<tbody>
 				<cfset sceneRowClass = "">
 				<cfloop query="sceneList">
-					<cfset sceneRowClass = HtmlUtilsObj.getKendoClass(sceneRowClass)>
-					<cfset thisUsedBy = arrayLen(application.blog.getScenes().getPostIdsUsing(sceneList.Alias))>
-					<cfset thisUsedText = thisUsedBy eq 0 ? "No posts yet" : thisUsedBy & (thisUsedBy eq 1 ? " post" : " posts")>
-					<cfset thisStatus = sceneList.Active eq 1 ? "Active" : "Inactive">
-					<cfset thisJsName = encodeForJavaScript(sceneList.Name)>
+					<cfscript>
+						sceneRowClass = HtmlUtilsObj.getKendoClass(sceneRowClass);
+						thisUsedBy = arrayLen(application.blog.getScenes().getPostIdsUsing(sceneList.Alias));
+						thisUsedText = thisUsedBy eq 0 ? "No posts yet" : thisUsedBy & (thisUsedBy eq 1 ? " post" : " posts");
+						thisStatus = sceneList.Active eq 1 ? "Active" : "Inactive";
+						thisJsName = encodeForJavaScript(sceneList.Name);
+					</cfscript>
 					<cfif session.isMobile>
 					<tr class="#sceneRowClass#">
 						<td style="border-top: 1px solid ##ddd; padding: 8px 4px;">

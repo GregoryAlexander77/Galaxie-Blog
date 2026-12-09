@@ -1,46 +1,45 @@
 <html>
 <cfsilent>
 <!--- This window is opened by the blog with URL arguments. Stop quietly when the id is missing or is not a number (a bot, for example) instead of raising an error. --->
-<cfparam name="URL.interfaceId" default="">
-<cfparam name="URL.optArgs" default="">
-<cfif not isNumeric(URL.interfaceId)><cfabort></cfif>
-<!--- Debug flag. This will print the interfaceId along with the args send via the URL --->
-<cfset debug = 0>
-	
-<!--- Get the data --->
-<cfset getCustomWindowContent = application.blog.getCustomWindowContentById(URL.interfaceId)>
-
-<!--- Get the current theme --->
-<cfset selectedThemeAlias= trim(application.blog.themes.getSelectedThemeAlias())>
-<!--- Get the Theme data for this theme. --->
-<cfset getTheme = application.blog.themes.getTheme(themeAlias=selectedThemeAlias)>
-<!--- Get the Kendo theme. --->
-<cfset kendoTheme = getTheme[1]["KendoTheme"]>
-<!--- Get the current theme Id --->
-<cfset themeId = getTheme[1]["ThemeId"]>
-<!--- Get the body font --->
-<cfset themeBodyFont = getTheme[1]["Font"]>
-<!--- Is this a dark theme (such as Orion)? --->
-<cfset darkTheme = getTheme[1]["DarkTheme"]>
-<!--- Instantiate the HTMLUtils cfc. This is used to create alternating table rows --->
-<cfobject component="#application.htmlUtilsComponentPath#" name="HtmlUtilsObj">
-	
-<!--- Get client properties. This will be used to set the interfaces depending upon the screen size --->
-<cftry>
-	<cfset screenHeight = cookie['screenHeight']>
-	<cfset screenWidth = cookie['screenWidth']>
-	<cfcatch type="any">
-		<cfset screenHeight = 9999>
-		<cfset screenWidth = 9999>	   
-	</cfcatch>
-</cftry>
-		
-<!--- Determine if we should show the interface for small screens --->
-<cfif session.isMobile or session.isTablet>
-	<cfset smallScreen = true>
-<cfelse>
-	<cfset smallScreen = false>
-</cfif>
+<cfscript>
+	param name="URL.interfaceId" default="";
+	param name="URL.optArgs" default="";
+	if (not isNumeric(URL.interfaceId)) {
+		abort;
+	}
+	// Debug flag. This will print the interfaceId along with the args send via the URL
+	debug = 0;
+	// Get the data
+	getCustomWindowContent = application.blog.getCustomWindowContentById(URL.interfaceId);
+	// Get the current theme
+	selectedThemeAlias= trim(application.blog.themes.getSelectedThemeAlias());
+	// Get the Theme data for this theme.
+	getTheme = application.blog.themes.getTheme(themeAlias=selectedThemeAlias);
+	// Get the Kendo theme.
+	kendoTheme = getTheme[1]["KendoTheme"];
+	// Get the current theme Id
+	themeId = getTheme[1]["ThemeId"];
+	// Get the body font
+	themeBodyFont = getTheme[1]["Font"];
+	// Is this a dark theme (such as Orion)?
+	darkTheme = getTheme[1]["DarkTheme"];
+	// Instantiate the HTMLUtils cfc. This is used to create alternating table rows
+	HtmlUtilsObj = createObject("component", application.htmlUtilsComponentPath);
+	// Get client properties. This will be used to set the interfaces depending upon the screen size
+	try {
+		screenHeight = cookie['screenHeight'];
+		screenWidth = cookie['screenWidth'];
+	} catch (any cfcatch) {
+		screenHeight = 9999;
+		screenWidth = 9999;
+	}
+	// Determine if we should show the interface for small screens
+	if (session.isMobile or session.isTablet) {
+		smallScreen = true;
+	} else {
+		smallScreen = false;
+	}
+</cfscript>
 </cfsilent>
 		
 <style>
@@ -137,10 +136,12 @@
 <cfif arrayLen(getCustomWindowContent)>
 	<!--- Set our vars --->
 	<!--- Using a cfinclude --->
-	<cfset customWindowId = getCustomWindowContent[1]["CustomWindowContentId"]>
-	<cfset cfincludePath = getCustomWindowContent[1]["CfincludePath"]>
-	<!--- TinyMce content --->
-	<cfset content = getCustomWindowContent[1]["Content"]>
+	<cfscript>
+		customWindowId = getCustomWindowContent[1]["CustomWindowContentId"];
+		cfincludePath = getCustomWindowContent[1]["CfincludePath"];
+		// TinyMce content
+		content = getCustomWindowContent[1]["Content"];
+	</cfscript>
 			
 	<cfif len(cfincludePath)>
 		<!--- Include the template. The URL.interfaceId is the windowId. --->

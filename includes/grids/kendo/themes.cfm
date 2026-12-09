@@ -8,11 +8,13 @@
 	deleteThemeViaKendoGrid. Note: updateThemeViaJsGrid does not declare a contentWidth argument even
 	though the jsGrid client sends one -- this version only sends the arguments the function actually
 	declares (themeId, themeSettingId, modernThemeStyle, useTheme, selectedTheme). --->
-<cfif themeGridType eq 'themeProperty'>
-	<cfset gridName = "themeGrid">
-<cfelseif themeGridType eq 'contentTemplate'>
-	<cfset gridName = "themeContentGrid">
-</cfif>
+<cfscript>
+	if (themeGridType eq 'themeProperty') {
+		gridName = "themeGrid";
+	} else if (themeGridType eq 'contentTemplate') {
+		gridName = "themeContentGrid";
+	}
+</cfscript>
 </cfsilent>
 <html>
 <head><cfoutput>

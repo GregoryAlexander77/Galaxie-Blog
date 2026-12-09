@@ -2,8 +2,10 @@
 <cfsilent>
 <!--- jsGrid version of ../kendo/memberSignIns.cfm - Member sign-ins (window 105, 2026-10-17), used when Kendo Professional is not
 	loaded. Read-only. Expects signInsMemberId (0 = everyone) from admin/adminInterface/memberSignIns.cfm. --->
-<cfset gridName = "memberSignInsJsGrid">
-<cfset showEditButton = false>
+<cfscript>
+	gridName = "memberSignInsJsGrid";
+	showEditButton = false;
+</cfscript>
 </cfsilent>
 <html>
 <head><cfoutput>

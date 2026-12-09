@@ -10,19 +10,23 @@ Before including it, set:
 	notesDomId   optional: the box's id, for a window that switches records (the Themes window): it then calls
 	             galaxieAdminNoteBoxes[notesDomId].setItem(id) and the box loads that record's note. --->
 <!--- notesPlainLabel, optional: true makes the heading a plain label, for Edit Post, where only the top two labels are bold (owner, 2026-11-08). --->
-<cfparam name="notesPlainLabel" default="false">
-<cfparam name="notesLayout" default="rows">
-<cfparam name="notesDomId" default="">
-<cfset notesItemId = val(notesItemId)>
-<cfset notesData = application.blog.getAdminNotes().getNote(notesKind, notesItemId)>
-<cfif not len(notesDomId)><cfset notesDomId = "adminNotes" & replace(createUUID(), "-", "", "all")></cfif>
-<cfif notesLayout eq "rows">
-	<!--- The next shade in the window's alternating rows. --->
-	<cfset blockClass = HtmlUtilsObj.getKendoClass(blockClass)>
-	<cfset notesClass = blockClass>
-<cfelse>
-	<cfset notesClass = "k-alt">
-</cfif>
+<cfscript>
+	param name="notesPlainLabel" default="false";
+	param name="notesLayout" default="rows";
+	param name="notesDomId" default="";
+	notesItemId = val(notesItemId);
+	notesData = application.blog.getAdminNotes().getNote(notesKind, notesItemId);
+	if (not len(notesDomId)) {
+		notesDomId = "adminNotes" & replace(createUUID(), "-", "", "all");
+	}
+	if (notesLayout eq "rows") {
+		// The next shade in the window's alternating rows.
+		blockClass = HtmlUtilsObj.getKendoClass(blockClass);
+		notesClass = blockClass;
+	} else {
+		notesClass = "k-alt";
+	}
+</cfscript>
 <cfsavecontent variable="notesBody"><cfoutput>
 	<h4 class="adminBlockHeading"><cfif notesPlainLabel><label>Notes:</label><cfelse>Notes</cfif></h4>
 	<div class="k-form-hint" style="margin: 0 0 6px 0;">Private: only shown here in the admin, never on your site.</div>
@@ -87,4 +91,7 @@ $(function () {
 });
 </script>
 <!--- Cleared, so a later include in the same request starts from its own settings. --->
-<cfset structDelete(variables, "notesLayout")><cfset structDelete(variables, "notesDomId")>
+<cfscript>
+	structDelete(variables, "notesLayout");
+	structDelete(variables, "notesDomId");
+</cfscript>

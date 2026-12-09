@@ -7,9 +7,11 @@
 	(released checkbox, batch saved) / removePostViaKendoGrid (delete). Also reused for the Pages
 	grid via cfcase 57 in adminInterface.cfm, same as the jsGrid version, by way of the showPages/
 	showBlogPosts args. --->
-<cfset gridName = "postsGrid">
-<cfparam name="showPages" default="false">
-<cfparam name="showBlogPosts" default="true">
+<cfscript>
+	gridName = "postsGrid";
+	param name="showPages" default="false";
+	param name="showBlogPosts" default="true";
+</cfscript>
 </cfsilent>
 <html>
 <head><cfoutput>

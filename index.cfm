@@ -12,24 +12,36 @@ Note: for html5, this doctype needs to be the first line on the page. (ga 10/27/
 <!---<cfset pagePoolClear()>--->
 <!--- Straight after a new install (5.0): on to the Site Wizard, which asks the new owner to sign in first. Only the one
 request that finished the install has this flag (Application.cfc), so every other visit is unaffected. --->
-<!--- Section timings (2026-10-27): ?galaxieTimings=1 adds an X-Galaxie-Timings response header with the milliseconds at the end of each part of the page (curl -sI "...?galaxieTimings=1"). Nothing is shown on the page, and without the parameter it does nothing. ---><cfset request.galaxieTimeIt = structKeyExists(url, "galaxieTimings")><cfset request.galaxieT0 = getTickCount()><cfset request.galaxieMarks = "">
-<!--- With timings on (2026-10-27): two trivial database calls first, so a slow connection (dbPing: a plain query; ormPing: Hibernate) shows apart from the page's own queries. --->
-<cfif request.galaxieTimeIt>
-	<cftry><cfset queryExecute("SELECT 1 AS x", {}, { datasource = application.dsn })><cfcatch type="any"><cfset request.galaxieMarks &= "dbPingError "></cfcatch></cftry>
-	<cfif structKeyExists(request, "galaxieTimeIt") and request.galaxieTimeIt><cfset request.galaxieMarks &= "dbPing=" & (getTickCount() - request.galaxieT0) & " "></cfif>
-	<cftry><cfset ormExecuteQuery("SELECT count(b) FROM Blog b")><cfcatch type="any"><cfset request.galaxieMarks &= "ormPingError "></cfcatch></cftry>
-	<cfif structKeyExists(request, "galaxieTimeIt") and request.galaxieTimeIt><cfset request.galaxieMarks &= "ormPing=" & (getTickCount() - request.galaxieT0) & " "></cfif>
-</cfif>
-<cfif isDefined("request.blogJustInstalled") and request.blogJustInstalled>
-	<cflocation url="#application.baseUrl#/admin/setup.cfm" addToken="false">
-</cfif>
-	
-<!--- //******************************************************************************************************************
-			Page settings.
-//********************************************************************************************************************--->
-	
-<!--- Unique page settings that may vary on each different page. --->
-<cfscript>
+<!--- Section timings (2026-10-27): ?galaxieTimings=1 adds an X-Galaxie-Timings response header with the milliseconds at the end of each part of the page (curl -sI "...?galaxieTimings=1"). Nothing is shown on the page, and without the parameter it does nothing. ---><cfscript>
+	request.galaxieTimeIt = structKeyExists(url, "galaxieTimings");
+	request.galaxieT0 = getTickCount();
+	request.galaxieMarks = "";
+	// With timings on (2026-10-27): two trivial database calls first, so a slow connection (dbPing: a plain query; ormPing: Hibernate) shows apart from the page's own queries.
+	if (request.galaxieTimeIt) {
+		try {
+			queryExecute("SELECT 1 AS x", {}, { datasource = application.dsn });
+		} catch (any cfcatch) {
+			request.galaxieMarks &= "dbPingError ";
+		}
+		if (structKeyExists(request, "galaxieTimeIt") and request.galaxieTimeIt) {
+			request.galaxieMarks &= "dbPing=" & (getTickCount() - request.galaxieT0) & " ";
+		}
+		try {
+			ormExecuteQuery("SELECT count(b) FROM Blog b");
+		} catch (any cfcatch) {
+			request.galaxieMarks &= "ormPingError ";
+		}
+		if (structKeyExists(request, "galaxieTimeIt") and request.galaxieTimeIt) {
+			request.galaxieMarks &= "ormPing=" & (getTickCount() - request.galaxieT0) & " ";
+		}
+	}
+	if (isDefined("request.blogJustInstalled") and request.blogJustInstalled) {
+		location(url="#application.baseUrl#/admin/setup.cfm", addToken="false");
+	}
+	// //******************************************************************************************************************
+	// 			Page settings.
+	// //********************************************************************************************************************
+	// Unique page settings that may vary on each different page.
 	pageId = 1;
 	pageName = "Blog"; // Blog
 	pageTypeId = 1; // Blog
@@ -58,7 +70,7 @@ request that finished the install has this flag (Application.cfc), so every othe
 		} else if (homepageSettings.showPages or homepageSettings.showCollections or homepageSettings.showBlogPosts) {
 			// The additive/curated homepage - any independent combination of Featured Pages (2+), Featured
 			// Collections, and/or recent Blog Posts, stacked in that fixed order. pageTypeId 24 is this file's own
-			// sentinel; see the <cfelseif pageTypeId eq 24> branch below and
+			// sentinel; see the cfelseif pageTypeId eq 24> branch below and
 			// includes/templates/curatedHomepageContentHtml.cfm, which reads the same getHomepageSettings() struct
 			// directly rather than through params/getPost.cfm (it needs several independent Post/Collection
 			// fetches on one page, not the shared single-array pipeline getmode.cfm/getPost.cfm assume).
@@ -157,39 +169,44 @@ customPageTemplate: path allows to use a custom template using a hardcoded cfinc
 <!--- A Page Collection's members, or an ad-hoc multi-page homepage selection, override whatever url.mode/getmode.cfm
 	decided (this is not a normal category/tag/day address) - hand getPost.cfm the ordered postId list instead, see
 	the cfscript block up top. --->
-<cfif pageTypeId eq 20 or pageTypeId eq 21>
-	<!--- parseses.cfm/getmode.cfm have already read this single-segment address as a page or category alias. If a
-	(draft/removed) page or a category shares the Collection's alias, their byAlias/byCat filter stayed in params
-	alongside byPostIdList, so no member matched both and the Collection showed "Post Not Found". Reset to the same
-	state a Collection with no clashing alias gets: no filters, mode "full". --->
-	<cfloop list="byAlias,byEntry,byDay,byMonth,byYear,byCat,byTag,byPosted,searchTerms" index="collectionClearParam">
-		<cfset structDelete(params, collectionClearParam)>
-	</cfloop>
-	<cfset url.mode = "full">
-	<cfset params.byPostIdList = homepageCollectionPostIdList>
-	<!--- Show every member on one page. getmode.cfm set maxEntries to the site's page size (application.maxEntries,
-	9 on galaxieblog.org), so a Collection with more members than that silently lost the extras - the 12-page
-	"Writing and Editing Posts" docs collection showed only 9 (2026-10-09). A Collection has no pager. --->
-	<cfset params.maxEntries = max(listLen(homepageCollectionPostIdList), 1)>
-	<cfset params.startrow = 1>
-</cfif>
-
-<!--- Page 2+ of the curated homepage's Blog Posts section (pageTypeId 24, see the cfelseif pageTypeId eq 24 branch
-further down) should show the same "up to 5 rows" the curated homepage's own page 1 shows, not the flat
-application.maxEntries (9, exactly 3 rows on desktop). The real column-aware row count isn't known yet here -
-showSidebar isn't set until pageSettings.cfm runs, further down - so this over-fetches to the max any column
-count could need (5 rows * 3 columns) and blogContentHtml.cfm trims it back down to the real column-aware count
-once showSidebar is known, the same way curatedHomepageContentHtml.cfm already sizes its own page 1. --->
-<cfif pageTypeId eq 24>
-	<cfset params.maxEntries = 15>
-</cfif>
+<cfscript>
+	if (pageTypeId eq 20 or pageTypeId eq 21) {
+		// parseses.cfm/getmode.cfm have already read this single-segment address as a page or category alias. If a
+		// (draft/removed) page or a category shares the Collection's alias, their byAlias/byCat filter stayed in params
+		// alongside byPostIdList, so no member matched both and the Collection showed "Post Not Found". Reset to the same
+		// state a Collection with no clashing alias gets: no filters, mode "full".
+		cfloop(list="byAlias,byEntry,byDay,byMonth,byYear,byCat,byTag,byPosted,searchTerms", index="collectionClearParam") {
+			structDelete(params, collectionClearParam);
+		}
+		url.mode = "full";
+		params.byPostIdList = homepageCollectionPostIdList;
+		// Show every member on one page. getmode.cfm set maxEntries to the site's page size (application.maxEntries,
+		// 9 on galaxieblog.org), so a Collection with more members than that silently lost the extras - the 12-page
+		// "Writing and Editing Posts" docs collection showed only 9 (2026-10-09). A Collection has no pager.
+		params.maxEntries = max(listLen(homepageCollectionPostIdList), 1);
+		params.startrow = 1;
+	}
+	// Page 2+ of the curated homepage's Blog Posts section (pageTypeId 24, see the cfelseif pageTypeId eq 24 branch
+	// further down) should show the same "up to 5 rows" the curated homepage's own page 1 shows, not the flat
+	// application.maxEntries (9, exactly 3 rows on desktop). The real column-aware row count isn't known yet here -
+	// showSidebar isn't set until pageSettings.cfm runs, further down - so this over-fetches to the max any column
+	// count could need (5 rows * 3 columns) and blogContentHtml.cfm trims it back down to the real column-aware count
+	// once showSidebar is known, the same way curatedHomepageContentHtml.cfm already sizes its own page 1.
+	if (pageTypeId eq 24) {
+		params.maxEntries = 15;
+	}
+</cfscript>
 
 <!--- //******************************************************************************************************************
 			Get the post(s)
 //********************************************************************************************************************--->
 
 <cfinclude template="#application.baseUrl#/includes/templates/getPost.cfm">
-<cfif structKeyExists(request, "galaxieTimeIt") and request.galaxieTimeIt><cfset request.galaxieMarks &= "getPost=" & (getTickCount() - request.galaxieT0) & " "></cfif>
+<cfscript>
+	if (structKeyExists(request, "galaxieTimeIt") and request.galaxieTimeIt) {
+		request.galaxieMarks &= "getPost=" & (getTickCount() - request.galaxieT0) & " ";
+	}
+</cfscript>
 <!---<cfdump var="#getPost#" label="getPost">--->
 	
 <!--- //******************************************************************************************************************
@@ -211,24 +228,30 @@ once showSidebar is known, the same way curatedHomepageContentHtml.cfm already s
 //********************************************************************************************************************--->
 	
 <!--- Determine whether we should disable the cache. --->
-<cfset disableCache = application.blog.getDisableCache()>	
-<!--- The Themes window's preview frame (5.0) is drawn fresh each time, with the look being edited. --->
-<cfif isDefined("url.previewTheme") and application.blog.getThemeEditor().isPreviewRequest()>
-	<cfset disableCache = true>
-</cfif>
-<!--- Site Wizard's previews of an unsaved home layout or post picture style (2026-10-20) are never cached either. --->
-<cfif (isDefined("url.previewHome") or isDefined("url.previewHeroStyle")) and application.Udf.isLoggedIn()>
-	<cfset disableCache = true>
-</cfif>
-<!--- We need to differentiate material and non-material themes to apply the right settings to the buttons. Computed once here instead of twice further down (sidebar div and sidebar panel both need it). --->
-<cfif kendoTheme contains 'material'>
-	<cfset materialTheme = true>
-<cfelse>
-	<cfset materialTheme = false>
-</cfif>
+<cfscript>
+	disableCache = application.blog.getDisableCache();
+	// The Themes window's preview frame (5.0) is drawn fresh each time, with the look being edited.
+	if (isDefined("url.previewTheme") and application.blog.getThemeEditor().isPreviewRequest()) {
+		disableCache = true;
+	}
+	// Site Wizard's previews of an unsaved home layout or post picture style (2026-10-20) are never cached either.
+	if ((isDefined("url.previewHome") or isDefined("url.previewHeroStyle")) and application.Udf.isLoggedIn()) {
+		disableCache = true;
+	}
+	// We need to differentiate material and non-material themes to apply the right settings to the buttons. Computed once here instead of twice further down (sidebar div and sidebar panel both need it).
+	if (kendoTheme contains 'material') {
+		materialTheme = true;
+	} else {
+		materialTheme = false;
+	}
+</cfscript>
 <!--- Get post information from the db --->
 <cfinclude template="#application.baseUrl#/includes/templates/coreLogic.cfm">
-<cfif structKeyExists(request, "galaxieTimeIt") and request.galaxieTimeIt><cfset request.galaxieMarks &= "coreLogic=" & (getTickCount() - request.galaxieT0) & " "></cfif>
+<cfscript>
+	if (structKeyExists(request, "galaxieTimeIt") and request.galaxieTimeIt) {
+		request.galaxieMarks &= "coreLogic=" & (getTickCount() - request.galaxieT0) & " ";
+	}
+</cfscript>
 
 <!--- //******************************************************************************************************************
 			Page output
@@ -236,7 +259,11 @@ once showSidebar is known, the same way curatedHomepageContentHtml.cfm already s
 </cfsilent>
 <cfsavecontent variable="pageHtml"><html lang="en-US"><head><cfoutput>
 <cfinclude template="#application.baseUrl#/includes/templates/head.cfm" />
-<cfif structKeyExists(request, "galaxieTimeIt") and request.galaxieTimeIt><cfset request.galaxieMarks &= "head=" & (getTickCount() - request.galaxieT0) & " "></cfif>
+<cfscript>
+	if (structKeyExists(request, "galaxieTimeIt") and request.galaxieTimeIt) {
+		request.galaxieMarks &= "head=" & (getTickCount() - request.galaxieT0) & " ";
+	}
+</cfscript>
 </head>
 </cfoutput>	
 <cfsilent>
@@ -277,7 +304,11 @@ once showSidebar is known, the same way curatedHomepageContentHtml.cfm already s
 <!--- Cache notes: this template contains dynamic images and other elements that are dependent upon the theme. It should not be cached. --->
 </cfsilent>
 <cfinclude template="#application.baseUrl#/includes/templates/blogContentCss.cfm" />
-<cfif structKeyExists(request, "galaxieTimeIt") and request.galaxieTimeIt><cfset request.galaxieMarks &= "css=" & (getTickCount() - request.galaxieT0) & " "></cfif>
+<cfscript>
+	if (structKeyExists(request, "galaxieTimeIt") and request.galaxieTimeIt) {
+		request.galaxieMarks &= "css=" & (getTickCount() - request.galaxieT0) & " ";
+	}
+</cfscript>
 <cfsilent>		
 <!---//*******************************************************************************************************************
 			Top menu html
@@ -318,7 +349,11 @@ once showSidebar is known, the same way curatedHomepageContentHtml.cfm already s
    <tr>
 	<td>
 		<cfinclude template="#application.baseUrl#/includes/templates/blogJsContent.cfm" />
-<cfif structKeyExists(request, "galaxieTimeIt") and request.galaxieTimeIt><cfset request.galaxieMarks &= "js=" & (getTickCount() - request.galaxieT0) & " "></cfif>
+<cfscript>
+	if (structKeyExists(request, "galaxieTimeIt") and request.galaxieTimeIt) {
+		request.galaxieMarks &= "js=" & (getTickCount() - request.galaxieT0) & " ";
+	}
+</cfscript>
 	<cfsilent>
 	<!---//***************************************************************************************************************
 				Blog content html
@@ -333,7 +368,11 @@ once showSidebar is known, the same way curatedHomepageContentHtml.cfm already s
 	--->
 	</cfsilent>		
 	
-<cfif structKeyExists(request, "galaxieTimeIt") and request.galaxieTimeIt><cfset request.galaxieMarks &= "beforeContent=" & (getTickCount() - request.galaxieT0) & " "></cfif>
+<cfscript>
+	if (structKeyExists(request, "galaxieTimeIt") and request.galaxieTimeIt) {
+		request.galaxieMarks &= "beforeContent=" & (getTickCount() - request.galaxieT0) & " ";
+	}
+</cfscript>
 	<!-- Blog body -->
 	<main>
 		<cfif pageTypeId eq 1>
@@ -401,7 +440,11 @@ once showSidebar is known, the same way curatedHomepageContentHtml.cfm already s
 		<cfif breakpoint gt 0>
 			<div id="sidebar">
 				<!--- The cfmodule below identical to a cfinclude and has no end tag and is not part of galaxieCache. Make sure to supply the sidebar type. This is a duplicate sidebar when using desktop and the theme type is classic --->
-				<cfif structKeyExists(request, "galaxieTimeIt") and request.galaxieTimeIt><cfset request.galaxieMarks &= "beforePodsDiv=" & (getTickCount() - request.galaxieT0) & " "></cfif>
+				<cfscript>
+					if (structKeyExists(request, "galaxieTimeIt") and request.galaxieTimeIt) {
+						request.galaxieMarks &= "beforePodsDiv=" & (getTickCount() - request.galaxieT0) & " ";
+					}
+				</cfscript>
 <cfmodule template="#application.baseUrl#/includes/templates/content/pods/index.cfm" sideBarType="div" scriptTypeString="#scriptTypeString#"  materialtheme="#materialTheme#" modernTheme="#modernTheme#" darkTheme="#darktheme#">
 			</div><!---<nav id="sidebar">--->
 		</cfif>
@@ -417,7 +460,11 @@ once showSidebar is known, the same way curatedHomepageContentHtml.cfm already s
 		<nav id="sidebarPanel" class="k-content">
 			<div id="sidebarPanelWrapper" name="sidebarPanelWrapper" class="flexScroll"> 
 				<!--- This cfmodule acts like a cfinclude and is not part of galaxieCache. Make sure to suppply the sideBarType argument. DIV --->
-				<cfif structKeyExists(request, "galaxieTimeIt") and request.galaxieTimeIt><cfset request.galaxieMarks &= "beforePodsPanel=" & (getTickCount() - request.galaxieT0) & " "></cfif>
+				<cfscript>
+					if (structKeyExists(request, "galaxieTimeIt") and request.galaxieTimeIt) {
+						request.galaxieMarks &= "beforePodsPanel=" & (getTickCount() - request.galaxieT0) & " ";
+					}
+				</cfscript>
 <cfmodule template="#application.baseUrl#/includes/templates/content/pods/index.cfm" sideBarType="panel" scriptTypeString="#scriptTypeString#"  materialTheme="#materialTheme#" modernTheme="#modernTheme#" darkTheme="#darktheme#">
 			</div>
 		</nav><!---<nav id="sidebar">--->
@@ -449,17 +496,23 @@ once showSidebar is known, the same way curatedHomepageContentHtml.cfm already s
 	//****************************************************************************************************************--->
 		
 	<!--- Set up cache. We need to save the theme and the device type (ie mobile) in the cache name. --->
-	<cfif session.isMobile>
-		<cfset cacheName = "sideBarPanelHtml#kendoTheme#Mobile">
-	<cfelse>
-		<cfset cacheName = "sideBarPanelHtml#kendoTheme#">
-	</cfif>
+	<cfscript>
+		if (session.isMobile) {
+			cacheName = "sideBarPanelHtml#kendoTheme#Mobile";
+		} else {
+			cacheName = "sideBarPanelHtml#kendoTheme#";
+		}
+	</cfscript>
 	<!--- Note: this needs to be an independent layer for the blog menu to keep the z-index intact in order to float over the top of the rest of the layers, such as the footer. This needs to refresh every 30 minutes. Notes: this is refreshed every 30 minutes. Caching is also applied to some of the individual pod templates --->
 	<!-- Side Bar Panel -->
 	</cfsilent>			
 	<cfmodule template="#application.baseUrl#/includes/helpers/galaxieCache.cfm" cachename="#cachename#" scope="application" timeout="#(60*30)#" disabled="#disableCache#">
 	<cfinclude template="#application.baseUrl#/includes/templates/sideBarPanel.cfm" />
-<cfif structKeyExists(request, "galaxieTimeIt") and request.galaxieTimeIt><cfset request.galaxieMarks &= "sideBarPanel=" & (getTickCount() - request.galaxieT0) & " "></cfif>
+<cfscript>
+	if (structKeyExists(request, "galaxieTimeIt") and request.galaxieTimeIt) {
+		request.galaxieMarks &= "sideBarPanel=" & (getTickCount() - request.galaxieT0) & " ";
+	}
+</cfscript>
 	</cfmodule>
 </cfif><!---<cfif pageTypeId gt 1>--->
 <cfsilent>
@@ -473,7 +526,11 @@ once showSidebar is known, the same way curatedHomepageContentHtml.cfm already s
 <!--- galaxieCache will read content between the cfmodule tags (or a normal tag) and save the content to the file system. This can't be in a cfsilent block --->
 <cfmodule template="#application.baseUrl#/includes/helpers/galaxieCache.cfm" cachename="#cacheName#" scope="html" file="#application.baseUrl#/cache/footer/#cacheName#.cfm" debug="false" disabled="#disableCache#">
 	<cfinclude template="#application.baseUrl#/includes/templates/content/footer/footer.cfm" />
-<cfif structKeyExists(request, "galaxieTimeIt") and request.galaxieTimeIt><cfset request.galaxieMarks &= "footer=" & (getTickCount() - request.galaxieT0) & " "></cfif>
+<cfscript>
+	if (structKeyExists(request, "galaxieTimeIt") and request.galaxieTimeIt) {
+		request.galaxieMarks &= "footer=" & (getTickCount() - request.galaxieT0) & " ";
+	}
+</cfscript>
 </cfmodule>  
 <!--- The footer above is cached for every visitor, so its "customize this footer" hint for admins is revealed here, outside the cache. --->
 <cfif application.Udf.isLoggedIn()><script>var footerHint = document.getElementById("footerCustomizeHint"); if (footerHint) { footerHint.hidden = false; }</script></cfif>
@@ -483,13 +540,21 @@ once showSidebar is known, the same way curatedHomepageContentHtml.cfm already s
 	//****************************************************************************************************************--->	
 </cfsilent>
 <cfinclude template="#application.baseUrl#/includes/templates/tailEndScripts.cfm" />
-<cfif structKeyExists(request, "galaxieTimeIt") and request.galaxieTimeIt><cfset request.galaxieMarks &= "tailEnd=" & (getTickCount() - request.galaxieT0) & " "></cfif>
+<cfscript>
+	if (structKeyExists(request, "galaxieTimeIt") and request.galaxieTimeIt) {
+		request.galaxieMarks &= "tailEnd=" & (getTickCount() - request.galaxieT0) & " ";
+	}
+</cfscript>
 <!--- 
 Note: if the Zion theme is screwed up, check the use custom theme setting in the ini file.
 --->
 </body>
 </html>
 </cfsavecontent>
-<cfif structKeyExists(request, "galaxieTimeIt") and request.galaxieTimeIt><cfheader name="X-Galaxie-Timings" value="#request.galaxieMarks#total=#getTickCount() - request.galaxieT0#"></cfif>
+<cfscript>
+	if (structKeyExists(request, "galaxieTimeIt") and request.galaxieTimeIt) {
+		cfheader(name="X-Galaxie-Timings", value="#request.galaxieMarks#total=#getTickCount() - request.galaxieT0#");
+	}
+</cfscript>
 <cfinclude template="#application.baseUrl#/includes/templates/core/pageOutput.cfm" />
 </cfprocessingdirective>

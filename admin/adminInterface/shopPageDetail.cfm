@@ -2,10 +2,12 @@
 button, New post > Shop, and the Products window. A shop page is a Page whose text is followed by products: every product shown on
 the site, or the ones picked here (models/Shop.cfc, Shop pages). Saved straight away by ProxyController.cfc's saveShopPage;
 Make it an ordinary page takes the products off (removeShopPage). --->
-<cfset shopPagePostId = val(URL.optArgs)>
-<cfset shopPagePost = application.blog.posts.getPostByPostId(postId = shopPagePostId, showPendingPosts = true, showRemovedPosts = true)>
-<cfset shopPageOffer = application.shop.getPageOffer(shopPagePostId)>
-<cfset shopPageProducts = application.shop.listProducts(activeOnly = true)>
+<cfscript>
+	shopPagePostId = val(URL.optArgs);
+	shopPagePost = application.blog.posts.getPostByPostId(postId = shopPagePostId, showPendingPosts = true, showRemovedPosts = true);
+	shopPageOffer = application.shop.getPageOffer(shopPagePostId);
+	shopPageProducts = application.shop.listProducts(activeOnly = true);
+</cfscript>
 
 <script>
 	$(document).ready(function() {

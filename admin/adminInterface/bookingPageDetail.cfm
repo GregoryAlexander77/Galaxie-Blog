@@ -2,11 +2,13 @@
 details button, New post > Booking, and the Bookings window. A booking page is a Page whose text is followed by the booking
 widget, offering every booking type, one category or one booking type (models/Bookings.cfc, Booking pages). Saved straight
 away by ProxyController.cfc's saveBookingPage; Make it an ordinary page takes the widget off (removeBookingPage). --->
-<cfset bookingPagePostId = val(URL.optArgs)>
-<cfset bookingPagePost = application.blog.posts.getPostByPostId(postId = bookingPagePostId, showPendingPosts = true, showRemovedPosts = true)>
-<cfset bookingPageOffer = application.bookings.getPageOffer(bookingPagePostId)>
-<cfset bookingPageChoices = application.bookings.getOfferChoices()>
-<cfset bookingPageTypeCount = arrayLen(application.bookings.getBookingTypes(activeOnly = true))>
+<cfscript>
+	bookingPagePostId = val(URL.optArgs);
+	bookingPagePost = application.blog.posts.getPostByPostId(postId = bookingPagePostId, showPendingPosts = true, showRemovedPosts = true);
+	bookingPageOffer = application.bookings.getPageOffer(bookingPagePostId);
+	bookingPageChoices = application.bookings.getOfferChoices();
+	bookingPageTypeCount = arrayLen(application.bookings.getBookingTypes(activeOnly = true));
+</cfscript>
 
 <script>
 	$(document).ready(function() {
@@ -85,6 +87,9 @@ away by ProxyController.cfc's saveBookingPage; Make it an ordinary page takes th
 		<td class="#blockClass#"><button type="button" class="k-button k-primary" id="bookingPageSave">Save</button><cfif len(bookingPageOffer)> <button type="button" class="k-button" id="bookingPageRemove" title="Stop taking bookings on this page">Make it an ordinary page</button></cfif></td>
 	</tr>
 	<!--- Notes (2026-10-22): a private note on this, at the bottom of the window. --->
-	<cfset notesKind = "post"><cfset notesItemId = bookingPagePostId><cfinclude template="adminNotes.cfm">
+	<cfscript>
+		notesKind = "post";
+		notesItemId = bookingPagePostId;
+	</cfscript><cfinclude template="adminNotes.cfm">
 </table>
 </cfoutput>

@@ -1,9 +1,10 @@
 	<!--- Preset the image var --->
-	<cfparam name="imageHtml" default="">
-	<cfparam name="otherArgs1" default="">
-	
-	<!--- Set the image html in order for the editor to render the current image. --->
-	<cfset imageHtml = '<img src="' & URL.otherArgs1 & '">'>
+	<cfscript>
+		param name="imageHtml" default="";
+		param name="otherArgs1" default="";
+		// Set the image html in order for the editor to render the current image.
+		imageHtml = '<img src="' & URL.otherArgs1 & '">';
+	</cfscript>
 		
 	<!--- This function is used to upload images for the themes and settings.
 	The arguments sent to this function in the URL are:
@@ -25,40 +26,40 @@
 	<!---********************* Generic image upload editor *********************--->
 	<!--- Set the common vars for tinymce. ---> 
 	<cfsilent>
-	<cfset selectorId = "imageUploadEditor">
-	<cfif session.isMobile>
-		<cfset editorHeight = "325">
-	<cfelse>
-		<cfset editorHeight = "650">
-	</cfif>
-	
-	<!--- We need to pass the theme, user, or page collection ID depending upon the upload type specified from the URL.otherArgs --->
-	<cfif URL.otherArgs eq 'profilePicture'>
-		<cfset processEntityTypeId = "userId">
-	<cfelseif URL.otherArgs eq 'pageCollectionHero'>
-		<cfset processEntityTypeId = "pageCollectionId">
-	<cfelse>
-		<!--- Standard pathway --->
-		<cfset processEntityTypeId = "themeId">
-	</cfif>
-	<!--- This string is used by the tiny mce editor to handle image uploads --->
-	<!--- The URL.otherArgs is the process type and the URL optArgs is either the theme or userId --->
-	<cfset imageHandlerUrl = application.baseUrl & "/api/Media.cfc?method=uploadImage&mediaProcessType=" & URL.otherArgs & "&mediaType=image&selectorId=" & selectorId & "&" & processEntityTypeId & "=" & URL.optArgs & "&csrfToken=" & csrfToken> 
-	<cfset contentVar = imageHtml>
-	<cfset imageMediaIdField = "mediaId">
-	<cfset imageClass = "entryImage">
-
-	<!--- PARTIALLY PAUSED 2026-09-26 (per feedback - same pattern already used in enclosureImageEditor.cfm): "image"
-	is back in the toolbar, restoring TinyMCE's own native "Insert/Edit Image" dialog. That dialog's own "Upload" tab
-	now opens a standalone Uppy popup instead (see includes/templates/js/tinyMce.cfm's OpenWindow listener and
-	admin/adminInterface/imageUploadUppyUploadWindow.cfm, window 76) - clicking the image icon no longer shows Uppy
-	immediately; it only appears once the admin explicitly clicks Upload inside that dialog. The always-visible
-	inline Uppy panel below (still present, just gated off by showInlineUppyPanel, set below) was confusing next to
-	the plain TinyMCE editor showing right underneath it, always visible with no need to click anything first.
-	"editimage" stays either way - it edits an image already in the content. --->
-	<cfset toolbarString = "undo redo | image editimage ">
-	<cfset disableVideoCoverAndWebVttButtons = true>
-	<cfset showInlineUppyPanel = false>
+	<cfscript>
+		selectorId = "imageUploadEditor";
+		if (session.isMobile) {
+			editorHeight = "325";
+		} else {
+			editorHeight = "650";
+		}
+		// We need to pass the theme, user, or page collection ID depending upon the upload type specified from the URL.otherArgs
+		if (URL.otherArgs eq 'profilePicture') {
+			processEntityTypeId = "userId";
+		} else if (URL.otherArgs eq 'pageCollectionHero') {
+			processEntityTypeId = "pageCollectionId";
+		} else {
+			// Standard pathway
+			processEntityTypeId = "themeId";
+		}
+		// This string is used by the tiny mce editor to handle image uploads
+		// The URL.otherArgs is the process type and the URL optArgs is either the theme or userId
+		imageHandlerUrl = application.baseUrl & "/api/Media.cfc?method=uploadImage&mediaProcessType=" & URL.otherArgs & "&mediaType=image&selectorId=" & selectorId & "&" & processEntityTypeId & "=" & URL.optArgs & "&csrfToken=" & csrfToken;
+		contentVar = imageHtml;
+		imageMediaIdField = "mediaId";
+		imageClass = "entryImage";
+		// PARTIALLY PAUSED 2026-09-26 (per feedback - same pattern already used in enclosureImageEditor.cfm): "image"
+		// is back in the toolbar, restoring TinyMCE's own native "Insert/Edit Image" dialog. That dialog's own "Upload" tab
+		// now opens a standalone Uppy popup instead (see includes/templates/js/tinyMce.cfm's OpenWindow listener and
+		// admin/adminInterface/imageUploadUppyUploadWindow.cfm, window 76) - clicking the image icon no longer shows Uppy
+		// immediately; it only appears once the admin explicitly clicks Upload inside that dialog. The always-visible
+		// inline Uppy panel below (still present, just gated off by showInlineUppyPanel, set below) was confusing next to
+		// the plain TinyMCE editor showing right underneath it, always visible with no need to click anything first.
+		// "editimage" stays either way - it edits an image already in the content.
+		toolbarString = "undo redo | image editimage ";
+		disableVideoCoverAndWebVttButtons = true;
+		showInlineUppyPanel = false;
+	</cfscript>
 
 	</cfsilent>
 	<!--- Include the tinymce js template --->
@@ -235,9 +236,11 @@
 	<table align="center" class="k-content tableBorder" width="100%" cellpadding="2" cellspacing="0" border="0">
 	  <cfsilent>
 			<!---The first content class in the table should be empty. --->
-			<cfset thisContentClass = HtmlUtilsObj.getKendoClass('')>
-			<!--- Set the colspan property for borders --->
-			<cfset thisColSpan = "2">
+			<cfscript>
+				thisContentClass = HtmlUtilsObj.getKendoClass('');
+				// Set the colspan property for borders
+				thisColSpan = "2";
+			</cfscript>
 	  </cfsilent>
 	  <tr height="1px">
 		  <td align="left" valign="top" colspan="2" class="<cfoutput>#thisContentClass#</cfoutput>"></td>

@@ -3,16 +3,18 @@ and the button that opens the window it is set in: the Hero text window, or for 
 is the moving hero's own. Included by enclosureImageEditor.cfm, and by admin/loadPreview.cfm (previewId=6) when the Hero text or
 the moving hero is saved. Needs getPost (getPostByPostId). --->
 <cfsilent>
-<cfset htPost = getPost[1]>
-<cfset htPostId = val(htPost["PostId"])>
-<cfset htMoving = application.blog.getScenes().getPostHeroParallax(htPostId)>
-<cfif htMoving.active>
-	<cfset htText = htMoving.heading>
-	<cfset htWindow = 119>
-<cfelse>
-	<cfset htText = structKeyExists(htPost, "HeroOverlayText") and not isNull(htPost["HeroOverlayText"]) ? trim(toString(htPost["HeroOverlayText"])) : "">
-	<cfset htWindow = 109>
-</cfif>
+<cfscript>
+	htPost = getPost[1];
+	htPostId = val(htPost["PostId"]);
+	htMoving = application.blog.getScenes().getPostHeroParallax(htPostId);
+	if (htMoving.active) {
+		htText = htMoving.heading;
+		htWindow = 119;
+	} else {
+		htText = structKeyExists(htPost, "HeroOverlayText") and not isNull(htPost["HeroOverlayText"]) ? trim(toString(htPost["HeroOverlayText"])) : "";
+		htWindow = 109;
+	}
+</cfscript>
 </cfsilent>
 <cfoutput>
 Hero text:

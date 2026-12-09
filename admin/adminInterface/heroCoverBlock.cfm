@@ -4,65 +4,65 @@ size, each with its own button; on a narrow window they stack. Included by postD
 admin/loadPreview.cfm (previewId=1), which reloadEnclosureThumbnailPreview() calls after any hero or cover window saves.
 Needs getPost (getPostByPostId), RendererObj and kendoTheme. Mock-up: test page heroCoverMock.html (owner OK 11-02). --->
 <cfsilent>
-<cfset hcPost = getPost[1]>
-<cfset hcPostId = hcPost["PostId"]>
-<!--- "page" on a page, "post" on a post (owner 11-08: a page said "At the top of the post"). --->
-<cfset hcNoun = isBoolean(hcPost["IsPage"] ?: false) and hcPost["IsPage"] ? "page" : "post">
-<!--- What the hero is, and which picture cards and sharing use, from Hero.cfc (2026-11-06, the hero pipeline: this row, the Hero
-window, the cards and sharing all give the same answer). This template only draws it. --->
-<cfset hcHero = application.blog.getHeroes().getAdminHero(hcPost)>
-<cfset hcSceneId = hcHero.sceneId>
-<cfset hcSceneName = hcHero.sceneName>
-<cfset hcIsFullScene = hcHero.kind eq "scene">
-<cfset hcCoverUrl = hcHero.coverUrl>
-<cfset hcCoverUnused = hcHero.cover.unused>
-<cfset hcCoverState = hcHero.cover.state>
-
-<!--- The hero side. --->
-<cfif hcSceneId gt 0>
-	<cfif len(hcHero.sceneArt)>
-		<cfset hcHeroHtml = '<div class="hcLayers">' & hcHero.sceneArt & '</div>'>
-	<cfelse>
-		<cfset hcHeroHtml = '<div class="hcPlaceholder k-alt"><i class="fontAwesomeIcon fas fa-layer-group"></i><span>' & encodeForHtml(hcSceneName) & '</span></div>'>
-	</cfif>
-<cfelseif hcHero.kind eq "picture">
-	<!--- The hero text on the picture, as on the post page (11-06, owner: the text didn't show here after saving it). A gradient's and an
-	animation's previews (renderMediaPreview below) already draw their own. --->
-	<cfset hcText = RendererObj.getHeroTextHtml(text = hcPost["HeroOverlayText"] ?: "", subText = hcPost["HeroOverlaySubText"] ?: "",
+<cfscript>
+	hcPost = getPost[1];
+	hcPostId = hcPost["PostId"];
+	// "page" on a page, "post" on a post (owner 11-08: a page said "At the top of the post").
+	hcNoun = isBoolean(hcPost["IsPage"] ?: false) and hcPost["IsPage"] ? "page" : "post";
+	// What the hero is, and which picture cards and sharing use, from Hero.cfc (2026-11-06, the hero pipeline: this row, the Hero
+	// window, the cards and sharing all give the same answer). This template only draws it.
+	hcHero = application.blog.getHeroes().getAdminHero(hcPost);
+	hcSceneId = hcHero.sceneId;
+	hcSceneName = hcHero.sceneName;
+	hcIsFullScene = hcHero.kind eq "scene";
+	hcCoverUrl = hcHero.coverUrl;
+	hcCoverUnused = hcHero.cover.unused;
+	hcCoverState = hcHero.cover.state;
+	// The hero side.
+	if (hcSceneId gt 0) {
+		if (len(hcHero.sceneArt)) {
+			hcHeroHtml = '<div class="hcLayers">' & hcHero.sceneArt & '</div>';
+		} else {
+			hcHeroHtml = '<div class="hcPlaceholder k-alt"><i class="fontAwesomeIcon fas fa-layer-group"></i><span>' & encodeForHtml(hcSceneName) & '</span></div>';
+		}
+	} else if (hcHero.kind eq "picture") {
+		// The hero text on the picture, as on the post page (11-06, owner: the text didn't show here after saving it). A gradient's and an
+		// animation's previews (renderMediaPreview below) already draw their own.
+		hcText = RendererObj.getHeroTextHtml(text = hcPost["HeroOverlayText"] ?: "", subText = hcPost["HeroOverlaySubText"] ?: "",
 		color = hcPost["HeroOverlayTextColor"] ?: "", font = hcPost["HeroOverlayFont"] ?: "", size = hcPost["HeroOverlayFontSize"] ?: "",
 		sizePhone = hcPost["HeroOverlayFontSizePhone"] ?: "", shadow = hcPost["HeroOverlayShadow"] ?: "", shadowColor = hcPost["HeroOverlayShadowColor"] ?: "",
 		glowColor = hcPost["HeroOverlayGlowColor"] ?: "", glowOpacity = hcPost["HeroOverlayGlowOpacity"] ?: "", glowSoftness = hcPost["HeroOverlayGlowSoftness"] ?: "",
-		positioned = true)>
-	<cfset hcHeroHtml = '<div><img src="' & encodeForHtmlAttribute(hcHero.heroPictureUrl) & '" alt="" style="width: 100%; height: 100%; object-fit: cover; display: block;">' & hcText & '</div>'>
-<cfelseif hcHero.kind neq "none">
-	<cfset hcHeroHtml = RendererObj.renderMediaPreview(kendoTheme = kendoTheme, getPost = getPost, renderThumbnail = true, includeCover = false)>
-<cfelse>
-	<cfset hcHeroHtml = '<div class="hcEmpty"><i class="fontAwesomeIcon fas fa-image"></i><span>No hero yet. The ' & hcNoun & ' starts with its title.</span></div>'>
-</cfif>
-
-<!--- The cover side. --->
-<cfif hcCoverUnused>
-	<cfset hcCoverHtml = '<img src="' & encodeForHtmlAttribute(hcCoverUrl) & '" alt="" style="opacity: .55;"><span class="hcUses k-content">' & encodeForHtml(hcHero.cover.unusedReason) & '</span>'>
-	<cfset hcCoverButton = "Change cover">
-<cfelseif len(hcCoverUrl)>
-	<cfset hcCoverHtml = '<img src="' & encodeForHtmlAttribute(hcCoverUrl) & '" alt="">'>
-	<cfset hcCoverButton = "Change cover">
-<cfelseif len(hcHero.cover.usesUrl)>
-	<cfset hcCoverHtml = '<img src="' & encodeForHtmlAttribute(hcHero.cover.usesUrl) & '" alt=""><span class="hcUses k-content">' & encodeForHtml(hcHero.cover.usesLabel) & '</span>'>
-	<cfset hcCoverButton = "Use a different cover">
-<cfelseif hcHero.cover.state eq "in the header">
-	<cfset hcCoverHtml = '<div class="hcEmpty"><i class="fontAwesomeIcon fas fa-code"></i><span>Set in the post''s header (facebookImageUrlMetaData).</span></div>'>
-	<cfset hcCoverButton = "Add a cover">
-<cfelseif hcHero.kind neq "none">
-	<!--- Cards show a video, map or carousel itself, so only sharing lacks a picture then. --->
-	<cfset hcCoverHtml = '<blockquote class="hcEmpty k-notification-warning"><i class="fontAwesomeIcon fas fa-triangle-exclamation"></i><b>No cover yet</b><span>' & (hcHero.cardShowsMedia ? "Sharing" : "Cards and sharing") & ' can''t use ' & encodeForHtml(hcHero.kind eq "movingHero" ? "a moving hero" : (hcHero.kind eq "scene" ? "a scene" : application.blog.getHeroes().describe(hcHero.kind))) & '. Add a picture for ' & (hcHero.cardShowsMedia ? "it" : "them") & '.</span></blockquote>'>
-	<cfset hcCoverButton = "Add a cover">
-<cfelse>
-	<cfset hcCoverHtml = '<div class="hcEmpty"><i class="fontAwesomeIcon fas fa-camera-retro"></i><span>No cover yet. Add a picture for cards and sharing.</span></div>'>
-	<cfset hcCoverButton = "Add a cover">
-</cfif>
-<cfset hcHeroAction = hcIsFullScene ? "createAdminInterfaceWindow(107, " & hcSceneId & ")" : "createAdminInterfaceWindow(13, " & hcPostId & ")">
-<cfset hcCoverAction = "createAdminInterfaceWindow(80, " & hcPostId & ")">
+		positioned = true);
+		hcHeroHtml = '<div><img src="' & encodeForHtmlAttribute(hcHero.heroPictureUrl) & '" alt="" style="width: 100%; height: 100%; object-fit: cover; display: block;">' & hcText & '</div>';
+	} else if (hcHero.kind neq "none") {
+		hcHeroHtml = RendererObj.renderMediaPreview(kendoTheme = kendoTheme, getPost = getPost, renderThumbnail = true, includeCover = false);
+	} else {
+		hcHeroHtml = '<div class="hcEmpty"><i class="fontAwesomeIcon fas fa-image"></i><span>No hero yet. The ' & hcNoun & ' starts with its title.</span></div>';
+	}
+	// The cover side.
+	if (hcCoverUnused) {
+		hcCoverHtml = '<img src="' & encodeForHtmlAttribute(hcCoverUrl) & '" alt="" style="opacity: .55;"><span class="hcUses k-content">' & encodeForHtml(hcHero.cover.unusedReason) & '</span>';
+		hcCoverButton = "Change cover";
+	} else if (len(hcCoverUrl)) {
+		hcCoverHtml = '<img src="' & encodeForHtmlAttribute(hcCoverUrl) & '" alt="">';
+		hcCoverButton = "Change cover";
+	} else if (len(hcHero.cover.usesUrl)) {
+		hcCoverHtml = '<img src="' & encodeForHtmlAttribute(hcHero.cover.usesUrl) & '" alt=""><span class="hcUses k-content">' & encodeForHtml(hcHero.cover.usesLabel) & '</span>';
+		hcCoverButton = "Use a different cover";
+	} else if (hcHero.cover.state eq "in the header") {
+		hcCoverHtml = '<div class="hcEmpty"><i class="fontAwesomeIcon fas fa-code"></i><span>Set in the post''s header (facebookImageUrlMetaData).</span></div>';
+		hcCoverButton = "Add a cover";
+	} else if (hcHero.kind neq "none") {
+		// Cards show a video, map or carousel itself, so only sharing lacks a picture then.
+		hcCoverHtml = '<blockquote class="hcEmpty k-notification-warning"><i class="fontAwesomeIcon fas fa-triangle-exclamation"></i><b>No cover yet</b><span>' & (hcHero.cardShowsMedia ? "Sharing" : "Cards and sharing") & ' can''t use ' & encodeForHtml(hcHero.kind eq "movingHero" ? "a moving hero" : (hcHero.kind eq "scene" ? "a scene" : application.blog.getHeroes().describe(hcHero.kind))) & '. Add a picture for ' & (hcHero.cardShowsMedia ? "it" : "them") & '.</span></blockquote>';
+		hcCoverButton = "Add a cover";
+	} else {
+		hcCoverHtml = '<div class="hcEmpty"><i class="fontAwesomeIcon fas fa-camera-retro"></i><span>No cover yet. Add a picture for cards and sharing.</span></div>';
+		hcCoverButton = "Add a cover";
+	}
+	hcHeroAction = hcIsFullScene ? "createAdminInterfaceWindow(107, " & hcSceneId & ")" : "createAdminInterfaceWindow(13, " & hcPostId & ")";
+	hcCoverAction = "createAdminInterfaceWindow(80, " & hcPostId & ")";
+</cfscript>
 </cfsilent>
 <style>
 	<!--- Two columns even when only the hero shows, so the hero keeps the same size with or without a cover. --->

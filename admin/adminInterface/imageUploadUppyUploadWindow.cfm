@@ -10,17 +10,18 @@
 
 	The actual Uppy setup/event wiring lives in createStandaloneUppyUploadWindow() (includes/templates/blogJsContent.cfm),
 	shared across all three bridge windows - this file only computes the handful of values specific to this screen. --->
-	<cfset entityId = URL.optArgs>
-	<cfset imageType = URL.otherArgs>
-	<cfif imageType eq 'profilePicture'>
-		<cfset processEntityTypeId = "userId">
-	<cfelse>
-		<cfset processEntityTypeId = "themeId">
-	</cfif>
-	<cfset imageHandlerUrl = application.baseUrl & "/api/Media.cfc?method=uploadImage&mediaProcessType=" & imageType & "&mediaType=image&selectorId=imageUploadEditor&" & processEntityTypeId & "=" & entityId & "&csrfToken=" & csrfToken>
-
-	<!--- The Image Quality slider and its size estimate, at the top like the other upload windows (11-05, owner: for consistency). --->
-	<cfset sliderId = "imageUploadQualitySlider">
+	<cfscript>
+		entityId = URL.optArgs;
+		imageType = URL.otherArgs;
+		if (imageType eq 'profilePicture') {
+			processEntityTypeId = "userId";
+		} else {
+			processEntityTypeId = "themeId";
+		}
+		imageHandlerUrl = application.baseUrl & "/api/Media.cfc?method=uploadImage&mediaProcessType=" & imageType & "&mediaType=image&selectorId=imageUploadEditor&" & processEntityTypeId & "=" & entityId & "&csrfToken=" & csrfToken;
+		// The Image Quality slider and its size estimate, at the top like the other upload windows (11-05, owner: for consistency).
+		sliderId = "imageUploadQualitySlider";
+	</cfscript>
 	<cfinclude template="uploadQualitySlider.cfm">
 
 	<div id="standaloneImageUploadUppyUpload" style="padding: 12px;"></div>

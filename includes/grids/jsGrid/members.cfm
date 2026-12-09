@@ -3,8 +3,10 @@
 <!--- jsGrid version of ../kendo/members.cfm - the Members list (window 97, 2026-10-17), used when Kendo Professional is not loaded
 	and there are more than 10 people. Read-only: a member's name opens them (window 98). The filter buttons above the grid
 	(members.cfm) call membersGridFilter(key). --->
-<cfset gridName = "membersJsGrid">
-<cfset showEditButton = false>
+<cfscript>
+	gridName = "membersJsGrid";
+	showEditButton = false;
+</cfscript>
 </cfsilent>
 <html>
 <head><cfoutput>

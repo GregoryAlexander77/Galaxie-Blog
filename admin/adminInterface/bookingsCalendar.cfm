@@ -2,8 +2,10 @@
 times (Blog Settings time zone), whatever the computer's time zone is. With Kendo UI Professional loaded it is a Kendo
 Scheduler (day, week, month and agenda views); with Kendo Core, which has no Scheduler, it is this page's own month view
 and "next 7 days" list. Clicking a booking opens it (window 95). Data: ProxyController.cfc getBookingsForCalendar. --->
-<cfset calendarZone = application.blog.getBlogTimeZoneId()>
-<cfset calendarToday = dateFormat(application.blog.blogNow(), "yyyy-mm-dd")>
+<cfscript>
+	calendarZone = application.blog.getBlogTimeZoneId();
+	calendarToday = dateFormat(application.blog.blogNow(), "yyyy-mm-dd");
+</cfscript>
 
 <style>
 	#bookingsCalendarMonth table { width: 100%; border-collapse: collapse; table-layout: fixed; }

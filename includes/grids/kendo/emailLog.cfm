@@ -2,10 +2,12 @@
 <cfsilent>
 <!--- Kendo Grid version of ../jsGrid/emailLog.cfm (2026-10-31): the Email Log (window 118), what the blog sent in the last 90 days.
 Read-only; Kendo filters and sorts in the browser (ProxyController getEmailLogForGrid, EmailLog.cfc). --->
-<cfset gridName = "emailLogGrid">
-<cfparam name="pageTitle" default="" type="string">
-<cfset getUrl = application.baseUrl & '/api/Settings.cfc?method=getEmailLogForGrid&gridType=kendo&csrfToken=' & csrfToken>
-<cfset exportUrl = application.baseUrl & '/api/Settings.cfc?method=exportEmailLog&csrfToken=' & csrfToken>
+<cfscript>
+	gridName = "emailLogGrid";
+	param name="pageTitle" default="" type="string";
+	getUrl = application.baseUrl & '/api/Settings.cfc?method=getEmailLogForGrid&gridType=kendo&csrfToken=' & csrfToken;
+	exportUrl = application.baseUrl & '/api/Settings.cfc?method=exportEmailLog&csrfToken=' & csrfToken;
+</cfscript>
 </cfsilent>
 <html>
 <head><cfoutput>

@@ -2,8 +2,10 @@
 <cfsilent><!--- Note: this page depends on the pageSettings.cfm template. And, this page is often used in a standalone environment to pass css vars to the tinymce editor. If the page is standalone, we need to include the pageSettings template, remove the style tags and set the page content as css. --->
 <cfparam name="URL.standalone" default="" type="any">
 <cfif isDefined("URL.standalone") and len(URL.standalone)>
-	<cfset standAlone = true>
-	<cfset pageTypeId = 1><!--- Blog --->
+	<cfscript>
+		standAlone = true;
+		pageTypeId = 1;
+	</cfscript><!--- Blog --->
 	<!--- Include the page functions in standalone mode --->
 	<cfinclude template="../../includes/helpers/page.cfm">	
 	<!--- Now include the pageSettings template that uses the functions in the page template --->
@@ -13,30 +15,30 @@
 </cfif>
 
 <!--- Get the theme properties --->
-<cfset theme = getTheme[1]["Theme"]>
-<cfset selectedTheme = getTheme[1]["SelectedTheme"]>
-<!--- Get Kendo Theme color properties --->
-<cfset accentColor = application.blog.themes.getPrimaryColorsByTheme(kendoTheme:kendoTheme,setting:'accentColor')>
-<cfset baseColor = application.blog.themes.getPrimaryColorsByTheme(kendoTheme:kendoTheme,setting:'baseColor')>
-<cfset headerBgColor = application.blog.themes.getPrimaryColorsByTheme(kendoTheme:kendoTheme,setting:'headerBgColor')>	
-<cfset headerTextColor = application.blog.themes.getPrimaryColorsByTheme(kendoTheme:kendoTheme,setting:'headerTextColor')>
-<cfset hoverBgColor = application.blog.themes.getPrimaryColorsByTheme(kendoTheme:kendoTheme,setting:'hoverBgColor')>
-<!--- This is the separater color on the standard breadcrumb --->
-<cfset hoverBorderColor = application.blog.themes.getPrimaryColorsByTheme(kendoTheme:kendoTheme,setting:'hoverBorderColor')>	
-<cfset textColor = application.blog.themes.getPrimaryColorsByTheme(kendoTheme:kendoTheme,setting:'textColor')>	
-<cfset selectedTextColor = application.blog.themes.getPrimaryColorsByTheme(kendoTheme:kendoTheme,setting:'selectedTextColor')>	
-<cfset contentBorderColor = application.blog.themes.getPrimaryColorsByTheme(kendoTheme:kendoTheme,setting:'contentBorderColor')>	
-<cfset contentBgColor = application.blog.themes.getPrimaryColorsByTheme(kendoTheme:kendoTheme,setting:'contentBgColor')>
-<cfset alternateBgColor = application.blog.themes.getPrimaryColorsByTheme(kendoTheme:kendoTheme,setting:'alternateBgColor')>	
-<cfset errorColor = application.blog.themes.getPrimaryColorsByTheme(kendoTheme:kendoTheme,setting:'error')>
-<cfset warningColor = application.blog.themes.getPrimaryColorsByTheme(kendoTheme:kendoTheme,setting:'warning')>
-<cfset successColor = application.blog.themes.getPrimaryColorsByTheme(kendoTheme:kendoTheme,setting:'success')>
-<cfset infoColor = application.blog.themes.getPrimaryColorsByTheme(kendoTheme:kendoTheme,setting:'info')>
-<!--- The accent color behind text in the selected text color (2026-12-06, owner): the date badge and the current breadcrumb item. Some
-Kendo themes' accent (Orange: f35800) is too light for white text (Lighthouse: under 4.5:1), so this is the accent made darker, or
-lighter for dark text, until the text can be read: 5:1, a margin over the 4.5:1 that Lighthouse asks for, which it measured as 4.42 on a page still
-fading in. A theme whose accent already passes keeps its own color. --->
 <cfscript>
+	theme = getTheme[1]["Theme"];
+	selectedTheme = getTheme[1]["SelectedTheme"];
+	// Get Kendo Theme color properties
+	accentColor = application.blog.themes.getPrimaryColorsByTheme(kendoTheme:kendoTheme,setting:'accentColor');
+	baseColor = application.blog.themes.getPrimaryColorsByTheme(kendoTheme:kendoTheme,setting:'baseColor');
+	headerBgColor = application.blog.themes.getPrimaryColorsByTheme(kendoTheme:kendoTheme,setting:'headerBgColor');
+	headerTextColor = application.blog.themes.getPrimaryColorsByTheme(kendoTheme:kendoTheme,setting:'headerTextColor');
+	hoverBgColor = application.blog.themes.getPrimaryColorsByTheme(kendoTheme:kendoTheme,setting:'hoverBgColor');
+	// This is the separater color on the standard breadcrumb
+	hoverBorderColor = application.blog.themes.getPrimaryColorsByTheme(kendoTheme:kendoTheme,setting:'hoverBorderColor');
+	textColor = application.blog.themes.getPrimaryColorsByTheme(kendoTheme:kendoTheme,setting:'textColor');
+	selectedTextColor = application.blog.themes.getPrimaryColorsByTheme(kendoTheme:kendoTheme,setting:'selectedTextColor');
+	contentBorderColor = application.blog.themes.getPrimaryColorsByTheme(kendoTheme:kendoTheme,setting:'contentBorderColor');
+	contentBgColor = application.blog.themes.getPrimaryColorsByTheme(kendoTheme:kendoTheme,setting:'contentBgColor');
+	alternateBgColor = application.blog.themes.getPrimaryColorsByTheme(kendoTheme:kendoTheme,setting:'alternateBgColor');
+	errorColor = application.blog.themes.getPrimaryColorsByTheme(kendoTheme:kendoTheme,setting:'error');
+	warningColor = application.blog.themes.getPrimaryColorsByTheme(kendoTheme:kendoTheme,setting:'warning');
+	successColor = application.blog.themes.getPrimaryColorsByTheme(kendoTheme:kendoTheme,setting:'success');
+	infoColor = application.blog.themes.getPrimaryColorsByTheme(kendoTheme:kendoTheme,setting:'info');
+	// The accent color behind text in the selected text color (2026-12-06, owner): the date badge and the current breadcrumb item. Some
+	// Kendo themes' accent (Orange: f35800) is too light for white text (Lighthouse: under 4.5:1), so this is the accent made darker, or
+	// lighter for dark text, until the text can be read: 5:1, a margin over the 4.5:1 that Lighthouse asks for, which it measured as 4.42 on a page still
+	// fading in. A theme whose accent already passes keeps its own color.
 	galaxieLuminance = function(hex) {
 		var c = 0; var i = 0; var parts = [];
 		hex = reReplace(hex, "[^0-9A-Fa-f]", "", "all");
@@ -69,27 +71,25 @@ fading in. A theme whose accent already passes keeps its own color. --->
 		return out;
 	};
 	readableAccentColor = galaxieReadableBackground(accentColor, selectedTextColor);
+	// Logic to determine what side the padding should occur when the alignBlogMenuWithBlogContent argument is true.
+	// Don't set any padding unless the stretchHeaderAcrossPage is true. Otherwise the header will be scrunched up in the center of the page.
+	if (stretchHeaderAcrossPage and alignBlogMenuWithBlogContent) {
+		if (topMenuAlign eq 'left') {
+			topWrapperCssString = "padding-left: var(--contentPaddingPixelWidth);";
+		} else if (topMenuAlign eq 'right') {
+			topWrapperCssString = "padding-right: var(--contentPaddingPixelWidth);";
+		} else {
+			topWrapperCssString = "margin: auto;";
+		}
+	} else {
+		topWrapperCssString = "margin: auto;";
+	}
+	// Breadcrumb and stepper vars.
+	customSeparater = "#application.baseUrl#/images/separator/cd-custom-separator.svg";
+	customIcon = "#application.baseUrl#/images/icons/small/cd-custom-icons-01.svg";
+	// The following sets the height of the triangles. The height includes additional padding and 15px is aproximately 45pixels in actual height.
+	breadCrumbTrianagleHeight = "15px";
 </cfscript>
-	
-<!--- Logic to determine what side the padding should occur when the alignBlogMenuWithBlogContent argument is true. --->
-<!--- Don't set any padding unless the stretchHeaderAcrossPage is true. Otherwise the header will be scrunched up in the center of the page. --->
-<cfif stretchHeaderAcrossPage and alignBlogMenuWithBlogContent>
-	<cfif topMenuAlign eq 'left'>
-		<cfset topWrapperCssString = "padding-left: var(--contentPaddingPixelWidth);">
-	<cfelseif topMenuAlign eq 'right'>
-		<cfset topWrapperCssString = "padding-right: var(--contentPaddingPixelWidth);">
-	<cfelse>
-		<cfset topWrapperCssString = "margin: auto;">
-	</cfif>
-<cfelse>
-	<cfset topWrapperCssString = "margin: auto;">
-</cfif>
-	
-<!--- Breadcrumb and stepper vars. --->
-<cfset customSeparater = "#application.baseUrl#/images/separator/cd-custom-separator.svg">
-<cfset customIcon = "#application.baseUrl#/images/icons/small/cd-custom-icons-01.svg">
-<!--- The following sets the height of the triangles. The height includes additional padding and 15px is aproximately 45pixels in actual height. --->
-<cfset breadCrumbTrianagleHeight = "15px">
 </cfsilent>
 	<!--- Minimized using https://minifycode.com/css-minifier/ --->
 <cfif not standAlone>

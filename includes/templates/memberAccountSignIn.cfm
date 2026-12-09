@@ -10,46 +10,55 @@
 	Members only: this never signs anyone in to the admin site.
 --->
 <cfsetting enablecfoutputonly="true">
-<cfparam name="memberProvider" default="">
-<cfset memberSignIn = createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".models.MemberSignIn" : "models.MemberSignIn").init()>
-<cfset provider = memberSignIn.getProvider(memberProvider)>
-<cfset message = "">
-<cfset pending = false>
-<cfset returnUrl = application.blogHostUrl & "/">
-
-<cfif structIsEmpty(provider)>
-	<cflocation url="#application.blogHostUrl#/" addToken="false">
-</cfif>
+<cfscript>
+	param name="memberProvider" default="";
+	memberSignIn = createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".models.MemberSignIn" : "models.MemberSignIn").init();
+	provider = memberSignIn.getProvider(memberProvider);
+	message = "";
+	pending = false;
+	returnUrl = application.blogHostUrl & "/";
+	if (structIsEmpty(provider)) {
+		location(url="#application.blogHostUrl#/", addToken="false");
+	}
+</cfscript>
 
 <cfif structKeyExists(url, "start")>
 	<!--- The returnUrl is checked in MemberSignIn.cfc: only a page on this blog. --->
-	<cfset started = memberSignIn.startUrl(provider.id, url.returnUrl ?: "", (url.remember ?: "") eq "1")>
-	<cfif started.success>
-		<cflocation url="#started.url#" addToken="false">
-	</cfif>
-	<cfset message = started.message>
+	<cfscript>
+		started = memberSignIn.startUrl(provider.id, url.returnUrl ?: "", (url.remember ?: "") eq "1");
+		if (started.success) {
+			location(url=started.url, addToken="false");
+		}
+		message = started.message;
+	</cfscript>
 <cfelseif structKeyExists(url, "code") or structKeyExists(url, "error")>
 	<!--- Off while finishing: Microsoft's first sign-in sends an email, and with it on the email template's HTML is dropped (2026-11-15). --->
 	<cfsetting enablecfoutputonly="false">
 	<cfset finished = memberSignIn.finish(provider.id, url, cgi.http_user_agent, cgi.remote_addr)>
 	<cfsetting enablecfoutputonly="true">
-	<cfset returnUrl = finished.returnUrl>
-	<cfif finished.success>
-		<cflocation url="#finished.returnUrl#" addToken="false">
-	</cfif>
-	<cfset message = finished.message>
-	<!--- Microsoft's first sign-in: a link was emailed to prove the address (Members.cfc requestAccountLink). --->
-	<cfset pending = finished.pending ?: false>
-	<!--- Back to their page, where members.js shows "Check your email" in a window (owner 11-15). It's after the # so it never reaches the server. --->
-	<cfif pending>
-		<cfset checkEmailUrl = listFirst(finished.returnUrl, chr(35)) & chr(35) & "memberCheckEmail=" & provider.id>
-		<cflocation url="#checkEmailUrl#" addToken="false">
-	</cfif>
+	<cfscript>
+		returnUrl = finished.returnUrl;
+		if (finished.success) {
+			location(url=finished.returnUrl, addToken="false");
+		}
+		message = finished.message;
+		// Microsoft's first sign-in: a link was emailed to prove the address (Members.cfc requestAccountLink).
+		pending = finished.pending ?: false;
+		// Back to their page, where members.js shows "Check your email" in a window (owner 11-15). It's after the # so it never reaches the server.
+		if (pending) {
+			checkEmailUrl = listFirst(finished.returnUrl, chr(35)) & chr(35) & "memberCheckEmail=" & provider.id;
+			location(url=checkEmailUrl, addToken="false");
+		}
+	</cfscript>
 <cfelse>
 	<cflocation url="#application.blogHostUrl#/" addToken="false">
 </cfif>
 
-<cfif not pending><cfheader statuscode="400"></cfif>
+<cfscript>
+	if (not pending) {
+		cfheader(statuscode="400");
+	}
+</cfscript>
 <cfoutput><!doctype html>
 <html lang="en">
 <head>

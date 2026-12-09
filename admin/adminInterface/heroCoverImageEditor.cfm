@@ -13,33 +13,35 @@ reason a Hero Cover Image upload shouldn't get the same per-upload quality contr
 upload already has. The slider itself moved to the top of the Upload Image window, window 81 (11-05, owner). --->
 
 <!--- Instantiate the Render.cfc. This will be used to build the HTML for the image if HeroCoverImageUrl is present. --->
-<cfobject component="#application.rendererComponentPath#" name="RendererObj">
-<!--- Get the post ( getPostByPostId(postId, showPendingPosts, showRemovedPosts) ) --->
-<cfset getPost = application.blog.posts.getPostByPostId(URL.optArgs,true,true)>
-
-<cfif len(getPost[1]["HeroCoverImageUrl"])>
-	<cfset mediaUrl = getPost[1]["HeroCoverImageUrl"]>
-<cfelse>
-	<cfset mediaUrl = "">
-</cfif>
-
-<!--- Render the image HTML string --->
-<cfset mediaHtml = RendererObj.renderEnclosureImage(mediaUrl)>
-
-<!--- A still of the hero as the cover (2026-11-16, owner): for a scene, a moving hero, a gradient or an animation, the hero as scene
-data, so a small live preview can show it and assets/js/galaxieHeroStill.js can make the picture from it. A scene is read as it is;
-a gradient or an animation is turned into a one-section scene the way the post page does it (Renderer.getPostHeroSceneJson). --->
-<cfset coverStillJson = "">
-<cftry>
-	<cfset coverHero = application.blog.getHeroes().getAdminHero(getPost[1])>
-	<cfif listFind("scene,movingHero", coverHero.kind) and len(coverHero.sceneAlias)>
-		<cfset coverStillJson = application.blog.getScenes().getSceneJson(coverHero.sceneAlias, false)>
-	<cfelseif listFind("gradient,animation", coverHero.kind)>
-		<cfset coverStillJson = RendererObj.getPostHeroSceneJson(getPost, 1, coverHero.kind, "held")>
-	</cfif>
-	<cfif not isJSON(coverStillJson)><cfset coverStillJson = ""></cfif>
-	<cfcatch type="any"><cfset coverStillJson = ""></cfcatch>
-</cftry>
+<cfscript>
+	RendererObj = createObject("component", application.rendererComponentPath);
+	// Get the post ( getPostByPostId(postId, showPendingPosts, showRemovedPosts) )
+	getPost = application.blog.posts.getPostByPostId(URL.optArgs,true,true);
+	if (len(getPost[1]["HeroCoverImageUrl"])) {
+		mediaUrl = getPost[1]["HeroCoverImageUrl"];
+	} else {
+		mediaUrl = "";
+	}
+	// Render the image HTML string
+	mediaHtml = RendererObj.renderEnclosureImage(mediaUrl);
+	// A still of the hero as the cover (2026-11-16, owner): for a scene, a moving hero, a gradient or an animation, the hero as scene
+	// data, so a small live preview can show it and assets/js/galaxieHeroStill.js can make the picture from it. A scene is read as it is;
+	// a gradient or an animation is turned into a one-section scene the way the post page does it (Renderer.getPostHeroSceneJson).
+	coverStillJson = "";
+	try {
+		coverHero = application.blog.getHeroes().getAdminHero(getPost[1]);
+		if (listFind("scene,movingHero", coverHero.kind) and len(coverHero.sceneAlias)) {
+			coverStillJson = application.blog.getScenes().getSceneJson(coverHero.sceneAlias, false);
+		} else if (listFind("gradient,animation", coverHero.kind)) {
+			coverStillJson = RendererObj.getPostHeroSceneJson(getPost, 1, coverHero.kind, "held");
+		}
+		if (not isJSON(coverStillJson)) {
+			coverStillJson = "";
+		}
+	} catch (any cfcatch) {
+		coverStillJson = "";
+	}
+</cfscript>
 
 <style>
 	.mce-ico.mce-i-fa {
@@ -103,27 +105,28 @@ a gradient or an animation is turned into a one-section scene the way the post p
 
 <!--- ********************************** Hero Cover Image Editor ******************************** --->
 <cfsilent>
-<cfset selectorId = "heroCoverImageEditor">
-<cfif session.isMobile>
-	<cfset editorHeight = "325">
-<cfelse>
-	<cfset editorHeight = "650">
-</cfif>
-<!--- This string is used by the tiny mce editor to handle image uploads --->
-<cfset imageHandlerUrl = application.baseUrl & "/api/Media.cfc?method=uploadImage&mediaProcessType=heroCoverImage&mediaType=image&postId=" & URL.optArgs & "&selectorId=" & selectorId & "&csrfToken=" & csrfToken>
-<cfset contentVar = mediaHtml>
-<cfset imageMediaIdField = "imageMediaId">
-<cfset imageClass = "entryImage">
-
-<!--- Edit picture pops up over the picture when it is clicked (11-05, owner: no ribbon button; the hint below says so). --->
-<cfset toolbarString = "undo redo | image">
-<!--- No TinyMCE picture tools here (11-05, owner): rotating the preview uploaded a picture of it as the hero, and it took the
-moving hero off the post. The previews here aren't the real files (a scene's still, a cover drawn as a background), so the tools
-are off, and Edit picture on the ribbon opens the real picture in the Upload Image window's editor instead. --->
-<cfset pluginList = "'advlist autolink lists hr link image charmap print preview anchor', 'searchreplace visualblocks code codesample fullscreen', 'insertdatetime media table paste wordcount iconfonts textpattern toc emoticons nonbreaking'">
-<cfset includeEditPicture = true>
-<cfset editPictureTarget = "cover">
-<cfset includeGallery = false>
+<cfscript>
+	selectorId = "heroCoverImageEditor";
+	if (session.isMobile) {
+		editorHeight = "325";
+	} else {
+		editorHeight = "650";
+	}
+	// This string is used by the tiny mce editor to handle image uploads
+	imageHandlerUrl = application.baseUrl & "/api/Media.cfc?method=uploadImage&mediaProcessType=heroCoverImage&mediaType=image&postId=" & URL.optArgs & "&selectorId=" & selectorId & "&csrfToken=" & csrfToken;
+	contentVar = mediaHtml;
+	imageMediaIdField = "imageMediaId";
+	imageClass = "entryImage";
+	// Edit picture pops up over the picture when it is clicked (11-05, owner: no ribbon button; the hint below says so).
+	toolbarString = "undo redo | image";
+	// No TinyMCE picture tools here (11-05, owner): rotating the preview uploaded a picture of it as the hero, and it took the
+	// moving hero off the post. The previews here aren't the real files (a scene's still, a cover drawn as a background), so the tools
+	// are off, and Edit picture on the ribbon opens the real picture in the Upload Image window's editor instead.
+	pluginList = "'advlist autolink lists hr link image charmap print preview anchor', 'searchreplace visualblocks code codesample fullscreen', 'insertdatetime media table paste wordcount iconfonts textpattern toc emoticons nonbreaking'";
+	includeEditPicture = true;
+	editPictureTarget = "cover";
+	includeGallery = false;
+</cfscript>
 </cfsilent>
 <!--- Include the tinymce js template --->
 <cfinclude template="#application.baseUrl#/includes/templates/js/tinyMce.cfm">

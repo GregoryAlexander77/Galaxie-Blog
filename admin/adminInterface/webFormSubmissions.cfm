@@ -1,8 +1,10 @@
 <!--- Form submissions (window 85, 2026-10-13), opened with createAdminInterfaceWindow(85, webFormId). Newest first, in a grid -
 Kendo when Kendo Professional is loaded, jsGrid otherwise (includes/grids/kendo|jsGrid/webFormSubmissions.cfm). Delete
 removes a submission for good; Export downloads them all as CSV (ProxyController.cfc's exportWebFormSubmissions). --->
-<cfset webFormId = val(URL.optArgs)>
-<cfset webForm = application.webForms.getForm(webFormId = webFormId)>
+<cfscript>
+	webFormId = val(URL.optArgs);
+	webForm = application.webForms.getForm(webFormId = webFormId);
+</cfscript>
 
 <cfif structIsEmpty(webForm)>
 	<p>That form no longer exists.</p>

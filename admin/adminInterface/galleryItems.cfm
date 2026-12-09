@@ -1,29 +1,32 @@
 	<!---  Replace the underscore with a comma so that we can use it in the query below. --->
-	<cfset mediaIdList = replaceNoCase(URL.otherArgs, '_', ',', 'all')>
-	
-	<!--- Get the data from the db --->
-	<cfquery name="getMediaUrl" dbtype="hql">
-		SELECT new Map (
-			MediaId as MediaId,
-			MediaUrl as MediaUrl,
-			MediaThumbnailUrl as MediaThumbnailUrl
-		)
-		FROM Media
-		WHERE MediaId IN (<cfqueryparam value="#mediaIdList#" cfsqltype="integer" list="yes">)
-	</cfquery>
-	<!--- Show the pictures in mediaIdList's order - the order they were picked in the upload window. The IN (...) query
-	above returns them in the database's own order, and saveCarousel/saveGallery pair each form field with mediaIdList
-	by position, so a different order here put the slides out of order (and could attach a title to the wrong picture). --->
-	<cfset orderedMedia = []>
-	<cfloop list="#mediaIdList#" index="thisOrderedMediaId">
-		<cfloop array="#getMediaUrl#" item="thisMediaRow">
-			<cfif thisMediaRow["MediaId"] eq thisOrderedMediaId>
-				<cfset arrayAppend(orderedMedia, thisMediaRow)>
-				<cfbreak>
-			</cfif>
-		</cfloop>
-	</cfloop>
-	<cfset getMediaUrl = orderedMedia>
+	<cfscript>
+		mediaIdList = replaceNoCase(URL.otherArgs, '_', ',', 'all');
+		// Get the data from the db
+		cfquery(name="getMediaUrl", dbtype="hql") {
+			writeOutput(" SELECT new Map (
+				MediaId as MediaId,
+				MediaUrl as MediaUrl,
+				MediaThumbnailUrl as MediaThumbnailUrl
+				)
+				FROM Media
+				WHERE MediaId IN ( ");
+			cfqueryparam(value=mediaIdList, cfsqltype="integer", list="yes");
+			writeOutput(" ) ");
+		}
+		// Show the pictures in mediaIdList's order - the order they were picked in the upload window. The IN (...) query
+		// above returns them in the database's own order, and saveCarousel/saveGallery pair each form field with mediaIdList
+		// by position, so a different order here put the slides out of order (and could attach a title to the wrong picture).
+		orderedMedia = [];
+		cfloop(list=mediaIdList, index="thisOrderedMediaId") {
+			for (thisMediaRow in getMediaUrl) {
+				if (thisMediaRow["MediaId"] eq thisOrderedMediaId) {
+					arrayAppend(orderedMedia, thisMediaRow);
+					break;
+				}
+			}
+		}
+		getMediaUrl = orderedMedia;
+	</cfscript>
 	<!--- 
 	Debugging:<br/>
 	<cfoutput>mediaIdList: #mediaIdList#</cfoutput>
@@ -50,15 +53,17 @@
 	<cfloop from="1" to="#arrayLen(getMediaUrl)#" index="i"><cfoutput>
 		<cfsilent>
 			<!--- Set the variable values. I want to shorten the long variable names here. --->
-			<cfset mediaId = getMediaUrl[i]["MediaId"]>
-			<cfset mediaUrl = getMediaUrl[i]["MediaUrl"]>
-			<cfset mediaThumbnailUrl = getMediaUrl[i]["MediaThumbnailUrl"]>
-			<!--- Get the thumbnail image if possible. When the blog is upgraded from version 1x, there will be no thumbnails. This is a new feature in v2. --->
-			<cfif len(mediaThumbnailUrl)>
-				<cfset imageUrl = mediaThumbnailUrl>
-			<cfelse>
-				<cfset imageUrl = mediaUrl>
-			</cfif>
+			<cfscript>
+				mediaId = getMediaUrl[i]["MediaId"];
+				mediaUrl = getMediaUrl[i]["MediaUrl"];
+				mediaThumbnailUrl = getMediaUrl[i]["MediaThumbnailUrl"];
+				// Get the thumbnail image if possible. When the blog is upgraded from version 1x, there will be no thumbnails. This is a new feature in v2.
+				if (len(mediaThumbnailUrl)) {
+					imageUrl = mediaThumbnailUrl;
+				} else {
+					imageUrl = mediaUrl;
+				}
+			</cfscript>
 		</cfsilent>
 		<!--- Pass along the imageUrl's in a hidden form  --->
 		<input type="hidden" name="mediaUrl<cfoutput>#i#</cfoutput>" id="mediaUrl<cfoutput>#i#</cfoutput>" value="<cfoutput>#mediaUrl#</cfoutput>">

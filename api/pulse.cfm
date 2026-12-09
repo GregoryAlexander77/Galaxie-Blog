@@ -8,27 +8,33 @@
 	        { "on": false } when Live Updates is off in Blog Options - the browser stops asking.
 	A channel this visitor may not read (Pulse.cfc canRead) is left out of the answer.
 --->
-<cfset pulseAnswer = { "on": false }>
-<cftry>
-	<cfset pulseSettings = application.blog.visitors.getLiveUpdates()>
-	<cfif pulseSettings.on>
-		<cfset pulseSince = {}>
-		<!--- At most 10 channels, each name letters, digits, colons, dashes and underscores. --->
-		<cfloop list="#left(URL.c ?: "", 600)#" index="pulseItem">
-			<cfset pulseName = reReplace(listDeleteAt(pulseItem, listLen(pulseItem, ":"), ":"), "[^A-Za-z0-9:_\-]", "", "all")>
-			<cfset pulseSeen = listLast(pulseItem, ":")>
-			<cfif listLen(pulseItem, ":") gt 1 and len(pulseName) and len(pulseName) le 60 and structCount(pulseSince) lt 10>
-				<cfset pulseSince[pulseName] = isNumeric(pulseSeen) ? pulseSeen : 0>
-			</cfif>
-		</cfloop>
-		<!--- Errors counted during the last 5 minutes are told to admins now, rather than at the next error (blog.cfc, 2026-11-16). --->
-		<cfif structKeyExists(pulseSince, "admin:activity")><cftry><cfset application.blog.visitors.flushErrorNotice()><cfcatch type="any"></cfcatch></cftry></cfif>
-		<cfset pulseAnswer = { "on": true, "seconds": pulseSettings.seconds, "channels": application.blog.getPulse().read(pulseSince) }>
-	</cfif>
-	<cfcatch type="any">
-		<!--- Never an error page: the browser just tries again later. --->
-		<cfset pulseAnswer = { "on": true, "seconds": 60, "channels": {} }>
-	</cfcatch>
-</cftry>
-<cfheader name="Cache-Control" value="no-store">
-<cfcontent reset="true" type="application/json; charset=utf-8"><cfoutput>#serializeJSON(pulseAnswer)#</cfoutput>
+<cfscript>
+	pulseAnswer = { "on": false };
+	try {
+		pulseSettings = application.blog.visitors.getLiveUpdates();
+		if (pulseSettings.on) {
+			pulseSince = {};
+			// At most 10 channels, each name letters, digits, colons, dashes and underscores.
+			cfloop(list=left(URL.c ?: "", 600), index="pulseItem") {
+				pulseName = reReplace(listDeleteAt(pulseItem, listLen(pulseItem, ":"), ":"), "[^A-Za-z0-9:_\-]", "", "all");
+				pulseSeen = listLast(pulseItem, ":");
+				if (listLen(pulseItem, ":") gt 1 and len(pulseName) and len(pulseName) le 60 and structCount(pulseSince) lt 10) {
+					pulseSince[pulseName] = isNumeric(pulseSeen) ? pulseSeen : 0;
+				}
+			}
+			// Errors counted during the last 5 minutes are told to admins now, rather than at the next error (blog.cfc, 2026-11-16).
+			if (structKeyExists(pulseSince, "admin:activity")) {
+				try {
+					application.blog.visitors.flushErrorNotice();
+				} catch (any cfcatch) {
+				}
+			}
+			pulseAnswer = { "on": true, "seconds": pulseSettings.seconds, "channels": application.blog.getPulse().read(pulseSince) };
+		}
+	} catch (any cfcatch) {
+		// Never an error page: the browser just tries again later.
+		pulseAnswer = { "on": true, "seconds": 60, "channels": {} };
+	}
+	cfheader(name="Cache-Control", value="no-store");
+	cfcontent(reset="true", type="application/json; charset=utf-8");
+</cfscript><cfoutput>#serializeJSON(pulseAnswer)#</cfoutput>

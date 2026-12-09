@@ -1,21 +1,21 @@
 <!doctype html>
 <cfsilent>
-<cfset gridName = "userErrorLog">
-<!--- Don't show the edit button in the grid --->
-<cfset showEditButton = false>
-<!---
-Other than the grid name, this grid is identical to the visitor log grid. I need to have a separate template in order to render it properly in a new window. You can view this in a couple of ways. Typically, the grid displays all records, you can limit it to the ipAddressId by passing in the optional ipAddressId.
-The arguments are: createAdminInterfaceWindow(59[,ipAddressId]) (createAdminInterfaceWindow(Id, optArgs, otherArgs, otherArgs1)
---->
-<cfparam name="pageTitle" default="" type="string">
-<cfset getUrl = application.baseUrl & '/api/Visitors.cfc?method=getErrorLogForGrid&gridType=jsGrid'>
-<!--- Append the IpAddressId --->
-<cfif structKeyExists(URL, "optArgs")  and isNumeric(URL.optArgs) and URL.optArgs gt 0>
-	<cfset getUrl = getUrl & '&ipAddressId=' & URL.optArgs>
-	<cfset pageTitle = "Error Log By IP">
-</cfif>
-<!--- Finally, attach the csrfToken --->
-<cfset getUrl = getUrl & '&csrfToken=' & csrfToken>
+<cfscript>
+	gridName = "userErrorLog";
+	// Don't show the edit button in the grid
+	showEditButton = false;
+	// Other than the grid name, this grid is identical to the visitor log grid. I need to have a separate template in order to render it properly in a new window. You can view this in a couple of ways. Typically, the grid displays all records, you can limit it to the ipAddressId by passing in the optional ipAddressId.
+	// The arguments are: createAdminInterfaceWindow(59[,ipAddressId]) (createAdminInterfaceWindow(Id, optArgs, otherArgs, otherArgs1)
+	param name="pageTitle" default="" type="string";
+	getUrl = application.baseUrl & '/api/Visitors.cfc?method=getErrorLogForGrid&gridType=jsGrid';
+	// Append the IpAddressId
+	if (structKeyExists(URL, "optArgs")  and isNumeric(URL.optArgs) and URL.optArgs gt 0) {
+		getUrl = getUrl & '&ipAddressId=' & URL.optArgs;
+		pageTitle = "Error Log By IP";
+	}
+	// Finally, attach the csrfToken
+	getUrl = getUrl & '&csrfToken=' & csrfToken;
+</cfscript>
 	
 </cfsilent>
 <html>
