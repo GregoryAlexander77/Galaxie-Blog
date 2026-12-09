@@ -211,16 +211,16 @@ public struct function getAdminHero(required struct post) output="false"
 	return hero;
 }
 
-	public struct function getShareCrop(required string pictureUrl, required string folder) output="false" hint="One platform's crop of an uploaded share picture (Image.cfc createSocialMediaImages, made at upload): { url (the web address, no host), path (on disk) }, or an empty struct when it isn't there. folder is facebook, twitter, pinterest, classic, google/16_9, google/4_3 or google/1_1. The crop is kept in the folder of the same name under /enclosures/ (plus the picture's own subfolder, eg. videos/ for a video's cover), in the picture's own format first (JPG or PNG: Slack, LinkedIn and older Facebook crawlers show no WebP), then WebP." {
+	public struct function getShareCrop(required string pictureUrl, required string folder) output="false" hint="One platform's crop of an uploaded share picture (Image.cfc createSocialMediaImages, made at upload): { url (the web address, no host), path (on disk) }, or an empty struct when it isn't there. folder is facebook, twitter, pinterest, classic, google/16_9, google/4_3 or google/1_1. The crop is kept in the folder of the same name under /assets/enclosures/ (plus the picture's own subfolder, eg. videos/ for a video's cover), in the picture's own format first (JPG or PNG: Slack, LinkedIn and older Facebook crawlers show no WebP), then WebP." {
 		var fileName = getFileFromPath(arguments.pictureUrl);
 		var subFolder = "";
 		var candidates = [];
 		var name = "";
 		var webPath = "";
-		if (not len(fileName) or not findNoCase("/enclosures/", arguments.pictureUrl)) {
+		if (not len(fileName) or not findNoCase("/assets/enclosures/", arguments.pictureUrl)) {
 			return {};
 		}
-		subFolder = reReplaceNoCase(reReplaceNoCase(arguments.pictureUrl, "^.*?/enclosures/", ""), "[^/]+$", "");
+		subFolder = reReplaceNoCase(reReplaceNoCase(arguments.pictureUrl, "^.*?/assets/enclosures/", ""), "[^/]+$", "");
 		// A WebP picture's crops were made from the picture it was uploaded with (2026-12-03): a JPG works everywhere, so it comes first.
 		if (reFindNoCase("\.webp$", fileName)) {
 			arrayAppend(candidates, reReplaceNoCase(fileName, "\.webp$", ".jpg"));
@@ -233,7 +233,7 @@ public struct function getAdminHero(required struct post) output="false"
 			arrayAppend(candidates, reReplaceNoCase(fileName, "\.webp$", ".png"));
 		}
 		for (name in candidates) {
-			webPath = application.baseUrl & "/enclosures/" & arguments.folder & "/" & subFolder & name;
+			webPath = application.baseUrl & "/assets/enclosures/" & arguments.folder & "/" & subFolder & name;
 			if (fileExists(expandPath(webPath))) {
 				return { "url": webPath, "path": expandPath(webPath) };
 			}

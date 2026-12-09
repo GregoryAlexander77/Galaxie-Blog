@@ -1,6 +1,6 @@
 <!--- A product (window 112, 2026-10-21), opened from Products (111) with createAdminInterfaceWindow(112, productId); 0 makes a new
 one. Saved by ProxyController.cfc's saveShopProduct -> application.shop.saveProduct (models/Shop.cfc), which checks everything
-again. The picture goes to /images/shop/ (uploadShopProductImage); a download's file goes to the shop's private folder
+again. The picture goes to /assets/images/shop/ (uploadShopProductImage); a download's file goes to the shop's private folder
 (uploadShopProductFile), so a new download product is saved first, then its file is added. --->
 <cfscript>
 	productId = val(URL.optArgs);

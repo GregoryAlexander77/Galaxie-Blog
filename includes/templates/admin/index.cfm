@@ -80,13 +80,13 @@ at most once a day, one at a time, in the background. --->
 		iconList = listAppend(iconList, 'addPost');
 		titleList = listAppend(titleList, 'Create Post');
 		linkList = listAppend(linkList, "javascript:createAdminInterfaceWindow(24);");
-		imageList = listAppend(imageList, "/images/icons/post.png");
+		imageList = listAppend(imageList, "/assets/images/icons/post.png");
 	}
 	if (listFindNoCase(currentUserCapabilityList, 'AddPost') or listFindNoCase(currentUserCapabilityList, 'EditPost') or listFindNoCase(currentUserCapabilityList, 'ReleasePost')) {
 		iconList = listAppend(iconList, 'Posts');
 		titleList = listAppend(titleList, 'Posts');
 		linkList = listAppend(linkList, adminHomeCounts.posts eq 0 ? "javascript:createAdminInterfaceWindow(24);" : "javascript:createAdminInterfaceWindow(5);");
-		imageList = listAppend(imageList, "/images/icons/posts.png");
+		imageList = listAppend(imageList, "/assets/images/icons/posts.png");
 	}
 	// A direct shortcut into the same 3-way New chooser (createAdminInterfaceWindow(24,...)) used by "Create Post" above,
 	// pre-selecting the Page radio instead of leaving the owner to land on Post and switch it manually - was parked earlier
@@ -99,13 +99,13 @@ at most once a day, one at a time, in the background. --->
 		// item and desyncs every icon after it by one position. Use the HTML entity &#44; instead of a literal comma - the
 		// browser decodes it back to a comma when parsing the href attribute, so the executed JS is unaffected.
 		linkList = listAppend(linkList, "javascript:createAdminInterfaceWindow(24&##44;'newPage');");
-		imageList = listAppend(imageList, "/images/icons/newPage.gif");
+		imageList = listAppend(imageList, "/assets/images/icons/newPage.gif");
 	}
 	if (listFindNoCase(currentUserCapabilityList, 'AddPost') or listFindNoCase(currentUserCapabilityList, 'EditPost') or listFindNoCase(currentUserCapabilityList, 'ReleasePost')) {
 		iconList = listAppend(iconList, 'Pages');
 		titleList = listAppend(titleList, 'Pages');
 		linkList = listAppend(linkList, adminHomeCounts.pages eq 0 ? "javascript:createAdminInterfaceWindow(24&##44;'newPage');" : "javascript:createAdminInterfaceWindow(57);");
-		imageList = listAppend(imageList, "/images/icons/contentEditor.png");
+		imageList = listAppend(imageList, "/assets/images/icons/contentEditor.png");
 	}
 	// A third shortcut into the same 3-way New chooser used by "Create Post"/"Create Page" above, pre-selecting the
 	// Page Collection radio - completes the Create Post/Posts, Create Page/Pages, Create Page Collection/Page Collections
@@ -115,13 +115,13 @@ at most once a day, one at a time, in the background. --->
 		iconList = listAppend(iconList, 'CreatePageCollection');
 		titleList = listAppend(titleList, 'Create Page Collection');
 		linkList = listAppend(linkList, "javascript:createAdminInterfaceWindow(24&##44;'newPageCollection');");
-		imageList = listAppend(imageList, "/images/icons/newCollection.gif");
+		imageList = listAppend(imageList, "/assets/images/icons/newCollection.gif");
 	}
 	if (listFindNoCase(currentUserCapabilityList, 'EditPost') gt 0) {
 		iconList = listAppend(iconList, 'ConfigurePageCollections');
 		titleList = listAppend(titleList, 'Page Collections');
 		linkList = listAppend(linkList, adminHomeCounts.collections eq 0 ? "javascript:createAdminInterfaceWindow(24&##44;'newPageCollection');" : "javascript:createAdminInterfaceWindow(68);");
-		imageList = listAppend(imageList, "/images/icons/pageCollection.gif");
+		imageList = listAppend(imageList, "/assets/images/icons/pageCollection.gif");
 	}
 	// Configure Homepage - the global "what shows as homepage" toggle. Moved here 2026-10-18 (owner), right after Page
 	// Collections and before Configure Menu, so the homepage and menu settings sit together.
@@ -129,21 +129,21 @@ at most once a day, one at a time, in the background. --->
 		iconList = listAppend(iconList, 'ConfigureHomepage');
 		titleList = listAppend(titleList, 'Configure Homepage');
 		linkList = listAppend(linkList, "javascript:createAdminInterfaceWindow(70);");
-		imageList = listAppend(imageList, "/images/icons/configureSite.gif");
+		imageList = listAppend(imageList, "/assets/images/icons/configureSite.gif");
 	}
 	// Configure Menu (2026-10-10, 4.8): the owner's Menu links and the top menu's names. Same capability as Themes.
 	if (listFindNoCase(currentUserCapabilityList, 'EditTheme')) {
 		iconList = listAppend(iconList, 'ConfigureMenu');
 		titleList = listAppend(titleList, 'Configure Menu');
 		linkList = listAppend(linkList, "javascript:createAdminInterfaceWindow(82);");
-		imageList = listAppend(imageList, "/images/icons/configureMenu.gif");
+		imageList = listAppend(imageList, "/assets/images/icons/configureMenu.gif");
 	}
 	// Scenes (2026-10-19, Galaxie 5): the scrolling heroes for posts and pages. Used in posts, so the same capability as editing posts.
 	if (listFindNoCase(currentUserCapabilityList, 'EditPost')) {
 		iconList = listAppend(iconList, 'Scenes');
 		titleList = listAppend(titleList, 'Scenes');
 		linkList = listAppend(linkList, "javascript:createAdminInterfaceWindow(106);");
-		imageList = listAppend(imageList, "/images/icons/scenes.gif");
+		imageList = listAppend(imageList, "/assets/images/icons/scenes.gif");
 	}
 	// Forms (2026-10-13): forms the blog owner builds and places in posts. They collect visitors' personal details, so the
 	// same capability as Blog Settings.
@@ -151,7 +151,7 @@ at most once a day, one at a time, in the background. --->
 		iconList = listAppend(iconList, 'Forms');
 		titleList = listAppend(titleList, 'Forms');
 		linkList = listAppend(linkList, adminHomeCounts.forms eq 0 ? "javascript:createAdminInterfaceWindow(84&##44;0);" : "javascript:createAdminInterfaceWindow(83);");
-		imageList = listAppend(imageList, "/images/icons/forms.gif");
+		imageList = listAppend(imageList, "/assets/images/icons/forms.gif");
 	}
 	// Bookings (2026-10-14): appointments visitors book with the blog owner. Same capability as Forms (visitors' personal
 	// details).
@@ -159,7 +159,7 @@ at most once a day, one at a time, in the background. --->
 		iconList = listAppend(iconList, 'Bookings');
 		titleList = listAppend(titleList, 'Bookings');
 		linkList = listAppend(linkList, "javascript:createAdminInterfaceWindow(87);");
-		imageList = listAppend(imageList, "/images/icons/bookings.gif");
+		imageList = listAppend(imageList, "/assets/images/icons/bookings.gif");
 	}
 	// The shop (2026-10-21): products and orders. Orders hold buyers' names, emails and addresses, so the same capability as Forms.
 	if (listFindNoCase(currentUserCapabilityList, 'EditServerSetting')) {
@@ -167,56 +167,56 @@ at most once a day, one at a time, in the background. --->
 		iconList = listAppend(iconList, 'Shop');
 		titleList = listAppend(titleList, 'Shop');
 		linkList = listAppend(linkList, "javascript:createAdminInterfaceWindow(111);");
-		imageList = listAppend(imageList, "/images/icons/shop.gif");
+		imageList = listAppend(imageList, "/assets/images/icons/shop.gif");
 		iconList = listAppend(iconList, 'Orders');
 		titleList = listAppend(titleList, 'Orders');
 		linkList = listAppend(linkList, "javascript:createAdminInterfaceWindow(113&##44;'paid');");
-		imageList = listAppend(imageList, "/images/icons/shopOrders.svg");
+		imageList = listAppend(imageList, "/assets/images/icons/shopOrders.svg");
 	}
 	// Events (2026-10-15): posts that are events, and who signed up. Made from a post, so the same capability as editing posts.
 	if (listFindNoCase(currentUserCapabilityList, 'EditPost')) {
 		iconList = listAppend(iconList, 'Events');
 		titleList = listAppend(titleList, 'Events');
 		linkList = listAppend(linkList, adminHomeCounts.events eq 0 ? "javascript:createAdminInterfaceWindow(24&##44;'newEvent');" : "javascript:createAdminInterfaceWindow(101);");
-		imageList = listAppend(imageList, "/images/icons/event.gif");
+		imageList = listAppend(imageList, "/assets/images/icons/event.gif");
 	}
 	// Don't include the comment interface with Disqus
 	if (not application.includeDisqus and (listFindNoCase(currentUserCapabilityList, 'EditComment') or listFindNoCase(currentUserCapabilityList, 'EditPost'))) {
 		iconList = listAppend(iconList, 'Comments');
 		titleList = listAppend(titleList, 'Comments');
 		linkList = listAppend(linkList, "javascript:createAdminInterfaceWindow(1);");
-		imageList = listAppend(imageList, "/images/icons/comments.png");
+		imageList = listAppend(imageList, "/assets/images/icons/comments.png");
 	}
 	if (listFindNoCase(currentUserCapabilityList, 'AddPost') or listFindNoCase(currentUserCapabilityList, 'EditCategory') or listFindNoCase(currentUserCapabilityList, 'EditPost') or listFindNoCase(currentUserCapabilityList, 'ReleasePost')) {
 		// Categories
 		iconList = listAppend(iconList, 'Categories');
 		titleList = listAppend(titleList, 'Categories');
 		linkList = listAppend(linkList, adminHomeCounts.categories eq 0 ? "javascript:createAdminInterfaceWindow(12);" : "javascript:createAdminInterfaceWindow(25);");
-		imageList = listAppend(imageList, "/images/icons/categories.png");
+		imageList = listAppend(imageList, "/assets/images/icons/categories.png");
 	}
 	if (listFindNoCase(currentUserCapabilityList, 'AddPost') or listFindNoCase(currentUserCapabilityList, 'EditCategory') or listFindNoCase(currentUserCapabilityList, 'EditPost') or listFindNoCase(currentUserCapabilityList, 'ReleasePost')) {
 		iconList = listAppend(iconList, 'Tags');
 		titleList = listAppend(titleList, 'Tags');
 		linkList = listAppend(linkList, adminHomeCounts.tags eq 0 ? "javascript:createAdminInterfaceWindow(49);" : "javascript:createAdminInterfaceWindow(50);");
-		imageList = listAppend(imageList, "/images/icons/tags.png");
+		imageList = listAppend(imageList, "/assets/images/icons/tags.png");
 	}
 	if (listFindNoCase(currentUserCapabilityList, 'EditTheme')) {
 		iconList = listAppend(iconList, 'Fonts');
 		titleList = listAppend(titleList, 'Fonts');
 		linkList = listAppend(linkList, "javascript:createAdminInterfaceWindow(33);");
-		imageList = listAppend(imageList, "/images/icons/fonts.png");
+		imageList = listAppend(imageList, "/assets/images/icons/fonts.png");
 	}
 	if (listFindNoCase(currentUserCapabilityList, 'EditSubscriber') gt 0) {
 		iconList = listAppend(iconList, 'Subscriber');
 		titleList = listAppend(titleList, 'Subscribers');
 		linkList = listAppend(linkList, adminHomeCounts.subscribers eq 0 ? "javascript:createAdminInterfaceWindow(27);" : "javascript:createAdminInterfaceWindow(26);");
-		imageList = listAppend(imageList, "/images/icons/subscriber.png");
+		imageList = listAppend(imageList, "/assets/images/icons/subscriber.png");
 	}
 	if (listFindNoCase(currentUserCapabilityList, 'EditUser') gt 0) {
 		iconList = listAppend(iconList, 'Users');
 		titleList = listAppend(titleList, 'Users');
 		linkList = listAppend(linkList, "javascript:createAdminInterfaceWindow(28);");
-		imageList = listAppend(imageList, "/images/icons/users.png");
+		imageList = listAppend(imageList, "/assets/images/icons/users.png");
 	}
 	// Sign-in Options (2026-11-13, owner): Windows sign-in (window 127). Administrators only: it decides who can become one.
 	// Icon: signUp.gif (owner, 11-14).
@@ -224,7 +224,7 @@ at most once a day, one at a time, in the background. --->
 		iconList = listAppend(iconList, 'SignInOptions');
 		titleList = listAppend(titleList, 'Sign-in Options (Optional)');
 		linkList = listAppend(linkList, "javascript:createAdminInterfaceWindow(127);");
-		imageList = listAppend(imageList, "/images/icons/signUp.gif");
+		imageList = listAppend(imageList, "/assets/images/icons/signUp.gif");
 	}
 	// Integrations (2026-11-22, owner: public API design step 2): outgoing webhooks (window 133). Administrators only, like Sign-in Options:
 	// a webhook sends the blog's events to another service. Icon: resources.gif FOR NOW - the owner picks the icon.
@@ -232,7 +232,7 @@ at most once a day, one at a time, in the background. --->
 		iconList = listAppend(iconList, 'Integrations');
 		titleList = listAppend(titleList, 'Integrations (Optional)');
 		linkList = listAppend(linkList, "javascript:createAdminInterfaceWindow(133);");
-		imageList = listAppend(imageList, "/images/icons/resources.gif");
+		imageList = listAppend(imageList, "/assets/images/icons/resources.gif");
 	}
 	// Plugins (2026-11-23, owner: public API design step 4, window 134). Administrators only. Icon: resources.gif FOR NOW - the owner
 	// picks the icon (with Integrations, around Dec 1).
@@ -240,7 +240,7 @@ at most once a day, one at a time, in the background. --->
 		iconList = listAppend(iconList, 'Plugins');
 		titleList = listAppend(titleList, 'Plugins (Optional)');
 		linkList = listAppend(linkList, "javascript:createAdminInterfaceWindow(134);");
-		imageList = listAppend(imageList, "/images/icons/resources.gif");
+		imageList = listAppend(imageList, "/assets/images/icons/resources.gif");
 	}
 	// The People icon (2026-10-16) was removed 2026-10-17: profiles on the site are part of Members now, which uses its people.gif (owner).
 	// Members (2026-10-17): everyone who isn't running the blog - accounts, subscribers, bookings, sign-ups, forms and profiles on the site (window 97). Icon: people.gif (owner, 10-17).
@@ -248,46 +248,46 @@ at most once a day, one at a time, in the background. --->
 		iconList = listAppend(iconList, 'Members');
 		titleList = listAppend(titleList, 'Members');
 		linkList = listAppend(linkList, "javascript:createAdminInterfaceWindow(97);");
-		imageList = listAppend(imageList, "/images/icons/people.gif");
+		imageList = listAppend(imageList, "/assets/images/icons/people.gif");
 		// Member Groups (window 132; owner, 2026-12-03). Icon: members.gif.
 		if (structKeyExists(application, "memberGroups")) {
 			iconList = listAppend(iconList, 'MemberGroups');
 			titleList = listAppend(titleList, 'Member Groups');
 			linkList = listAppend(linkList, "javascript:createAdminInterfaceWindow(132);");
-			imageList = listAppend(imageList, "/images/icons/members.gif");
+			imageList = listAppend(imageList, "/assets/images/icons/members.gif");
 		}
 	}
 	// Every user has a profile
 	iconList = listAppend(iconList, 'userProfile');
 	titleList = listAppend(titleList, 'User Profile');
 	linkList = listAppend(linkList, "javascript:createAdminInterfaceWindow(7);");
-	imageList = listAppend(imageList, "/images/icons/userProfile.gif");
+	imageList = listAppend(imageList, "/assets/images/icons/userProfile.gif");
 	// Site Wizard (5.0, 2026-10-19): the wizard that makes a new install the owner's own site - a full page, not a window.
 	// The icon is a placeholder (a copy of settings.gif) until the owner makes one.
 	if (listFindNoCase(currentUserCapabilityList, 'EditServerSetting') gt 0) {
 		iconList = listAppend(iconList, 'SiteSetup');
 		titleList = listAppend(titleList, 'Site Wizard');
 		linkList = listAppend(linkList, application.baseUrl & "/admin/setup.cfm");
-		imageList = listAppend(imageList, "/images/icons/siteSetup.gif");
+		imageList = listAppend(imageList, "/assets/images/icons/siteSetup.gif");
 	}
 	if (listFindNoCase(currentUserCapabilityList, 'EditServerSetting') gt 0) {
 		iconList = listAppend(iconList, 'BlogSettings');
 		titleList = listAppend(titleList, 'Blog Settings');
 		linkList = listAppend(linkList, "javascript:createAdminInterfaceWindow(39);");
-		imageList = listAppend(imageList, "/images/icons/serverSettings.gif");
+		imageList = listAppend(imageList, "/assets/images/icons/serverSettings.gif");
 	}
 	if (listFindNoCase(currentUserCapabilityList, 'EditServerSetting') gt 0) {
 		iconList = listAppend(iconList, 'BlogOptions');
 		titleList = listAppend(titleList, 'Blog Options');
 		linkList = listAppend(linkList, "javascript:createAdminInterfaceWindow(38);");
-		imageList = listAppend(imageList, "/images/icons/settings.gif");
+		imageList = listAppend(imageList, "/assets/images/icons/settings.gif");
 	}
 	if (listFindNoCase(currentUserCapabilityList, 'EditTheme') gt 0) {
 		iconList = listAppend(iconList, 'Themes');
 		titleList = listAppend(titleList, 'Themes & Content');
 		// 5.0: the Themes window (110) - themes, branding, content and custom code. It links to the old screen (29) for the rest.
 		linkList = listAppend(linkList, "javascript:createAdminInterfaceWindow(110);");
-		imageList = listAppend(imageList, "/images/icons/themes.png");
+		imageList = listAppend(imageList, "/assets/images/icons/themes.png");
 	}
 	// There are occassional ORM lock issues on occassion since the logging requires capturing data for each visitor
 	if (listFindNoCase(currentUserCapabilityList, 'AddPost') or listFindNoCase(currentUserCapabilityList, 'EditCategory') or listFindNoCase(currentUserCapabilityList, 'EditPost') or listFindNoCase(currentUserCapabilityList, 'ReleasePost')) {
@@ -295,7 +295,7 @@ at most once a day, one at a time, in the background. --->
 		iconList = listAppend(iconList, 'VisitorLog');
 		titleList = listAppend(titleList, 'Visitor Log');
 		linkList = listAppend(linkList, "javascript:createAdminInterfaceWindow(48);");
-		imageList = listAppend(imageList, "/images/icons/visitorLog.gif");
+		imageList = listAppend(imageList, "/assets/images/icons/visitorLog.gif");
 	}
 	// Traffic Sources (2026-10-25, owner): the sites people came from, the last 30 days. Its data is the Visitor Log's (EditUser).
 	if (listFindNoCase(currentUserCapabilityList, 'EditUser') gt 0) {
@@ -304,14 +304,14 @@ at most once a day, one at a time, in the background. --->
 		// No second argument: linkList is a comma list, so a comma here split the link and shifted the icons after it (the window
 		// opens at 30 days by default).
 		linkList = listAppend(linkList, "javascript:createAdminInterfaceWindow(117);");
-		imageList = listAppend(imageList, "/images/icons/trafficSources.gif");
+		imageList = listAppend(imageList, "/assets/images/icons/trafficSources.gif");
 	}
 	// Email Log (2026-10-31, owner): what the blog sent. The same rights as the Error Log (EditUser).
 	if (listFindNoCase(currentUserCapabilityList, 'EditUser') gt 0) {
 		iconList = listAppend(iconList, 'EmailLog');
 		titleList = listAppend(titleList, 'Email Log');
 		linkList = listAppend(linkList, "javascript:createAdminInterfaceWindow(118);");
-		imageList = listAppend(imageList, "/images/icons/emailLog.gif");
+		imageList = listAppend(imageList, "/assets/images/icons/emailLog.gif");
 	}
 	// Notification Log (2026-11-16, owner): every notification sent, for debugging. The same rights as the Email Log (EditUser).
 	// Icon: notificationLog.gif (owner, 11-18).
@@ -319,28 +319,28 @@ at most once a day, one at a time, in the background. --->
 		iconList = listAppend(iconList, 'NotificationLog');
 		titleList = listAppend(titleList, 'Notification Log');
 		linkList = listAppend(linkList, "javascript:createAdminInterfaceWindow(128);");
-		imageList = listAppend(imageList, "/images/icons/notificationLog.gif");
+		imageList = listAppend(imageList, "/assets/images/icons/notificationLog.gif");
 	}
 	if (listFindNoCase(currentUserCapabilityList, 'EditUser') gt 0) {
 		// Ban Visitors by IP address or HTTP User-Agent string
 		iconList = listAppend(iconList, 'BanVisitors');
 		titleList = listAppend(titleList, 'Ban Visitors');
 		linkList = listAppend(linkList, "javascript:createAdminInterfaceWindow(66);");
-		imageList = listAppend(imageList, "/images/icons/banUser.gif");
+		imageList = listAppend(imageList, "/assets/images/icons/banUser.gif");
 	}
 	if (listFindNoCase(currentUserCapabilityList, 'EditUser') gt 0) {
 		// Grid of anonymous visitors currently blocked by a banned IP address or User-Agent
 		iconList = listAppend(iconList, 'BannedUsers');
 		titleList = listAppend(titleList, 'Banned Users');
 		linkList = listAppend(linkList, "javascript:createAdminInterfaceWindow(67);");
-		imageList = listAppend(imageList, "/images/icons/banUserGrid.gif");
+		imageList = listAppend(imageList, "/assets/images/icons/banUserGrid.gif");
 	}
 	if (listFindNoCase(currentUserCapabilityList, 'AddPost') or listFindNoCase(currentUserCapabilityList, 'EditCategory') or listFindNoCase(currentUserCapabilityList, 'EditPost') or listFindNoCase(currentUserCapabilityList, 'ReleasePost')) {
 		// Visitor Log
 		iconList = listAppend(iconList, 'AdminLog');
 		titleList = listAppend(titleList, 'Admin Log');
 		linkList = listAppend(linkList, "javascript:createAdminInterfaceWindow(58);");
-		imageList = listAppend(imageList, "/images/icons/adminLog.gif");
+		imageList = listAppend(imageList, "/assets/images/icons/adminLog.gif");
 	}
 	// Member Log (2026-10-17, owner): every time a member signed in (window 105, admin/adminInterface/memberSignIns.cfm). Icon: userLog.gif (owner).
 	if (listFindNoCase(currentUserCapabilityList, 'EditUser') gt 0) {
@@ -348,35 +348,35 @@ at most once a day, one at a time, in the background. --->
 		titleList = listAppend(titleList, 'Member Log');
 		// No comma: linkList is a comma-separated list. No member (optArgs) means everyone's sign-ins.
 		linkList = listAppend(linkList, "javascript:createAdminInterfaceWindow(105);");
-		imageList = listAppend(imageList, "/images/icons/userLog.gif");
+		imageList = listAppend(imageList, "/assets/images/icons/userLog.gif");
 	}
 	if (listFindNoCase(currentUserCapabilityList, 'AddPost') or listFindNoCase(currentUserCapabilityList, 'EditCategory') or listFindNoCase(currentUserCapabilityList, 'EditPost') or listFindNoCase(currentUserCapabilityList, 'ReleasePost')) {
 		// Visitor Log
 		iconList = listAppend(iconList, 'ErrorLog');
 		titleList = listAppend(titleList, 'Error Log');
 		linkList = listAppend(linkList, "javascript:createAdminInterfaceWindow(59);");
-		imageList = listAppend(imageList, "/images/icons/errorLog.gif");
+		imageList = listAppend(imageList, "/assets/images/icons/errorLog.gif");
 	}
 	if (listFindNoCase(currentUserCapabilityList, 'AddPost') or listFindNoCase(currentUserCapabilityList, 'EditCategory') or listFindNoCase(currentUserCapabilityList, 'EditPost') or listFindNoCase(currentUserCapabilityList, 'ReleasePost')) {
 		// Reaaction Log
 		iconList = listAppend(iconList, 'reactionLog');
 		titleList = listAppend(titleList, 'Reaction Log');
 		linkList = listAppend(linkList, "javascript:createAdminInterfaceWindow(62);");
-		imageList = listAppend(imageList, "/images/icons/likes.gif");
+		imageList = listAppend(imageList, "/assets/images/icons/likes.gif");
 	}
 	if (listFindNoCase(currentUserCapabilityList, 'AddPost') or listFindNoCase(currentUserCapabilityList, 'EditCategory') or listFindNoCase(currentUserCapabilityList, 'EditPost') or listFindNoCase(currentUserCapabilityList, 'ReleasePost')) {
 		// Visitor Log
 		iconList = listAppend(iconList, 'SearchQuery');
 		titleList = listAppend(titleList, 'Search Queries');
 		linkList = listAppend(linkList, "javascript:createAdminInterfaceWindow(61);");
-		imageList = listAppend(imageList, "/images/icons/searchQuery.gif");
+		imageList = listAppend(imageList, "/assets/images/icons/searchQuery.gif");
 	}
 	if (listFindNoCase(currentUserCapabilityList, 'EditServerSetting') gt 0) {
 		iconList = listAppend(iconList, 'ImportData');
 		titleList = listAppend(titleList, 'Backup&##44; Import and Export');
 		// &##44;: a comma would split the list (see above).
 		linkList = listAppend(linkList, "javascript:createAdminInterfaceWindow(41);");
-		imageList = listAppend(imageList, "/images/icons/import.png");
+		imageList = listAppend(imageList, "/assets/images/icons/import.png");
 	}
 	if (listFindNoCase(currentUserCapabilityList, 'EditServerSetting') gt 0) {
 		iconList = listAppend(iconList, 'BlogUpdate');
@@ -387,7 +387,7 @@ at most once a day, one at a time, in the background. --->
 			titleList = listAppend(titleList, 'Blog Updates');
 		}
 		linkList = listAppend(linkList, "javascript:createAdminInterfaceWindow(40);");
-		imageList = listAppend(imageList, "/images/icons/blogUpdates.gif");
+		imageList = listAppend(imageList, "/assets/images/icons/blogUpdates.gif");
 	}
 	// Note: this used to be a plain href to "#application.baseUrl#/?reinit=1", which navigated the
 	// whole browser away from the admin page to reinitialize the site. It's now a javascript: call so we
@@ -400,14 +400,14 @@ at most once a day, one at a time, in the background. --->
 		iconList = listAppend(iconList, 'RefreshSite');
 		titleList = listAppend(titleList, 'Refresh Site');
 		linkList = listAppend(linkList, "javascript:refreshSite();");
-		imageList = listAppend(imageList, "/images/icons/refresh.gif");
+		imageList = listAppend(imageList, "/assets/images/icons/refresh.gif");
 		// Reload the ColdFusion ORM (Hibernate) object metadata. Same pattern as Refresh Site above -- the
 		// reloadOrmObjects() function makes an AJAX request carrying "?reloadOrm=1", which Application.cfc's
 		// onRequestStart already knows how to handle, and then reports success/failure in a Kendo window.
 		iconList = listAppend(iconList, 'ReloadOrm');
 		titleList = listAppend(titleList, 'Reload ORM Objects');
 		linkList = listAppend(linkList, "javascript:reloadOrmObjects();");
-		imageList = listAppend(imageList, "/images/icons/refreshOrm.gif");
+		imageList = listAppend(imageList, "/assets/images/icons/refreshOrm.gif");
 	}
 	// Get any new recent comments and prompt the user if they want to review them.
 	recentCommentCount = application.blog.comments.getRecentCommentCount();
@@ -560,15 +560,15 @@ was opened at a window from a link (?open=, 2026-10-22): the prompt would cover 
 				<cfsilent>
 					<cfscript>
 						homeGroups = [
-						{ key: "posts", name: "Posts, Pages and Comments", image: "/images/icons/posts.png", what: "Write and organize", icons: "addPost,Posts,CreatePage,Pages,Comments,Scenes,CreatePageCollection,ConfigurePageCollections,Categories,Tags" },
-						{ key: "look", name: "Look and Layout", image: "/images/icons/themes.png", what: "Themes, fonts, home page and menu", icons: "Themes,Fonts,ConfigureHomepage,ConfigureMenu" },
-						{ key: "forms", name: "Forms, Bookings and Shop", image: "/images/icons/forms.gif", what: "Forms, bookings, events and the shop", icons: "Forms,Bookings,Events,Shop,Orders" },
-						{ key: "people", name: "People", image: "/images/icons/users.png", what: "Users, members, groups and subscribers", icons: "userProfile,Users,SignInOptions,Members,MemberGroups,Subscriber,BannedUsers,BanVisitors" },
-						{ key: "settings", name: "Settings", image: "/images/icons/settings.gif", what: "Set-up, settings and updates", icons: "SiteSetup,BlogSettings,BlogOptions,BlogUpdate" },
+						{ key: "posts", name: "Posts, Pages and Comments", image: "/assets/images/icons/posts.png", what: "Write and organize", icons: "addPost,Posts,CreatePage,Pages,Comments,Scenes,CreatePageCollection,ConfigurePageCollections,Categories,Tags" },
+						{ key: "look", name: "Look and Layout", image: "/assets/images/icons/themes.png", what: "Themes, fonts, home page and menu", icons: "Themes,Fonts,ConfigureHomepage,ConfigureMenu" },
+						{ key: "forms", name: "Forms, Bookings and Shop", image: "/assets/images/icons/forms.gif", what: "Forms, bookings, events and the shop", icons: "Forms,Bookings,Events,Shop,Orders" },
+						{ key: "people", name: "People", image: "/assets/images/icons/users.png", what: "Users, members, groups and subscribers", icons: "userProfile,Users,SignInOptions,Members,MemberGroups,Subscriber,BannedUsers,BanVisitors" },
+						{ key: "settings", name: "Settings", image: "/assets/images/icons/settings.gif", what: "Set-up, settings and updates", icons: "SiteSetup,BlogSettings,BlogOptions,BlogUpdate" },
 						/* Tools (owner, 2026-10-20): the upkeep that isn't a setting, out of Posts and Settings. */
-						{ key: "tools", name: "Tools", image: "/images/icons/tools.gif", what: "Import, refresh and other upkeep", icons: "ImportData,RefreshSite,ReloadOrm" },
+						{ key: "tools", name: "Tools", image: "/assets/images/icons/tools.gif", what: "Import, refresh and other upkeep", icons: "ImportData,RefreshSite,ReloadOrm" },
 						/* Logs last (owner, 2026-10-20): Up next brings forward new errors and This week the visitors, so it is opened least. */
-						{ key: "logs", name: "Logs", image: "/images/icons/adminLog.gif", what: "What happened on the site", icons: "ErrorLog,EmailLog,NotificationLog,AdminLog,MemberLog,VisitorLog,TrafficSources,reactionLog,SearchQuery" }
+						{ key: "logs", name: "Logs", image: "/assets/images/icons/adminLog.gif", what: "What happened on the site", icons: "ErrorLog,EmailLog,NotificationLog,AdminLog,MemberLog,VisitorLog,TrafficSources,reactionLog,SearchQuery" }
 					];
 						// Hover popups on the group pages' icons whose names are upkeep terms (owner, 2026-11-20): plain title attributes.
 						homeIconHints = { ImportData: "Download a backup, or bring in posts from another blog", RefreshSite: "Reload the settings and clear stored pages so changes show", ReloadOrm: "Reload how the blog reads its database; useful after an update" };

@@ -58,7 +58,7 @@ takes the same options and events. --->
 		& ',"header":' & serializeJSON(application.baseUrl & themes.HeaderBackgroundImage) & '}');
 	}
 	// Sample logos: files in images/logo/samples/, named category-name.ext. SVGs drawn in currentColor take the color picked.
-	sampleFolder = expandPath(application.baseUrl & "/images/logo/samples");
+	sampleFolder = expandPath(application.baseUrl & "/assets/images/logo/samples");
 	sampleParts = [];
 	if (directoryExists(sampleFolder)) {
 		cfdirectory(action="list", directory=sampleFolder, name="sampleFiles", type="file", sort="name asc");
@@ -79,7 +79,7 @@ takes the same options and events. --->
 					svgText = reReplace(fileRead(sampleFolder & "/" & sampleFiles.name, "utf-8"), "<\?xml[^>]*\?>|<!DOCTYPE[^>]*>|<!--.*?-->", "", "all");
 					part = part & ',"fileSvg":' & serializeJSON(trim(svgText));
 				} else {
-					part = part & ',"src":' & serializeJSON(application.baseUrl & "/images/logo/samples/" & sampleFiles.name);
+					part = part & ',"src":' & serializeJSON(application.baseUrl & "/assets/images/logo/samples/" & sampleFiles.name);
 				}
 				arrayAppend(sampleParts, part & '}');
 			}
@@ -868,7 +868,7 @@ $(function () {
 	$("#aboutBio").val($("<div>").html((saved.biography || "").replace(/<\/p>\s*<p>/gi, "\n\n").replace(/<br\s*\/?>/gi, "\n")).text());
 	$("#aboutFacebook").val(saved.facebookUrl); $("#aboutInstagram").val(saved.instagramUrl); $("#aboutLinkedIn").val(saved.linkedInUrl); $("#aboutTwitter").val(saved.twitterUrl);
 	$("#stepAbout").on("input", "input, textarea", function () { dirty.about = true; });
-	$("#aboutPhotoPreview").attr("src", saved.profilePicture || baseUrl + "/images/defaultAvatar.jpg");
+	$("#aboutPhotoPreview").attr("src", saved.profilePicture || baseUrl + "/assets/images/defaultAvatar.jpg");
 	// The photo is made 600 pixels wide here, before it is sent (gregorysblog.org 5.0 install, 2026-10-25: a large photo didn't
 	// arrive whole - some servers limit how much a form can send). The server keeps photos at 600 pixels anyway. A GIF is sent as it
 	// is, so an animated one stays animated.

@@ -8,78 +8,78 @@ public string function getImageUploadDestination(required string mediaProcessTyp
 	// Set our final destination. To reduce potential confilict between the image names, we are saving each type of media in its own folder
 	switch (arguments.mediaProcessType) {
 		case "comment":
-			destination = expandPath("#application.baseUrl#/enclosures/comment");
+			destination = expandPath("#application.baseUrl#/assets/enclosures/comment");
 			break;
 		case "enclosure":
-			destination = expandPath("#application.baseUrl#/enclosures");
+			destination = expandPath("#application.baseUrl#/assets/enclosures");
 			break;
 		case "mediaVideoCoverUrl":
-			destination = expandPath("#application.baseUrl#/enclosures/videos");
+			destination = expandPath("#application.baseUrl#/assets/enclosures/videos");
 			break;
 		case "gallery":
-			destination = expandPath("#application.baseUrl#/enclosures/gallery");
+			destination = expandPath("#application.baseUrl#/assets/enclosures/gallery");
 			break;
 		case "carousel":
-			destination = expandPath("#application.baseUrl#/enclosures/carousel");
+			destination = expandPath("#application.baseUrl#/assets/enclosures/carousel");
 			break;
 		case "post":
-			destination = expandPath("#application.baseUrl#/enclosures/post");
+			destination = expandPath("#application.baseUrl#/assets/enclosures/post");
 			break;
 		case "profilePicture":
-			destination = expandPath("#application.baseUrl#/images/photo");
+			destination = expandPath("#application.baseUrl#/assets/images/photo");
 			break;
 		case "userBio":
-			destination = expandPath("#application.baseUrl#/images/photo");
+			destination = expandPath("#application.baseUrl#/assets/images/photo");
 			break;
 		// Theme related images
 		case "blogBackgroundImage":
-			destination = expandPath("#application.baseUrl#/images/background");
+			destination = expandPath("#application.baseUrl#/assets/images/background");
 			break;
 		case "blogBackgroundImageMobile":
-			destination = expandPath("#application.baseUrl#/images/background");
+			destination = expandPath("#application.baseUrl#/assets/images/background");
 			break;
 		case "headerBackgroundImage":
-			destination = expandPath("#application.baseUrl#/images/header");
+			destination = expandPath("#application.baseUrl#/assets/images/header");
 			break;
 		case "menuBackgroundImage":
-			destination = expandPath("#application.baseUrl#/images/header");
+			destination = expandPath("#application.baseUrl#/assets/images/header");
 			break;
 		case "logoImage":
-			destination = expandPath("#application.baseUrl#/images/logo");
+			destination = expandPath("#application.baseUrl#/assets/images/logo");
 			break;
 		case "logoImageMobile":
-			destination = expandPath("#application.baseUrl#/images/logo");
+			destination = expandPath("#application.baseUrl#/assets/images/logo");
 			break;
 		case "defaultLogoImageForSocialMediaShare":
-			destination = expandPath("#application.baseUrl#/images/logo");
+			destination = expandPath("#application.baseUrl#/assets/images/logo");
 			break;
 		case "footerImage":
-			destination = expandPath("#application.baseUrl#/images/logo");
+			destination = expandPath("#application.baseUrl#/assets/images/logo");
 			break;
 		/* Page Collection hero images share the plain enclosures folder - matches the imageUrl "Standard
 		pathway" fallback in ProxyController.cfc's uploadImage, which already assumes this exact path for any
 		mediaProcessType not explicitly listed there. Without this case, destination was left undefined and
 		every pageCollectionHero upload threw immediately at the fileExists() check that follows. */
 		case "pageCollectionHero":
-			destination = expandPath("#application.baseUrl#/enclosures");
+			destination = expandPath("#application.baseUrl#/assets/enclosures");
 			break;
 		/* 2026-10-01: same plain enclosures folder as a normal enclosure image - createSocialMediaImages()'s
 		own relative-path conventions (facebook/twitter/classic/pinterest crop folders alongside this one)
 		need the cover image to live here to keep working unmodified. */
 		case "heroCoverImage":
-			destination = expandPath("#application.baseUrl#/enclosures");
+			destination = expandPath("#application.baseUrl#/assets/enclosures");
 			break;
 	}
 
 	// The following logic uses or statements
 	if (arguments.mediaProcessType contains 'header') {
-		destination = expandPath("#application.baseUrl#/images/header");
+		destination = expandPath("#application.baseUrl#/assets/images/header");
 	} else if (arguments.mediaProcessType contains 'window') {
-		destination = expandPath("#application.baseUrl#/images/windows");
+		destination = expandPath("#application.baseUrl#/assets/images/windows");
 	} else if (arguments.mediaProcessType contains 'pod') {
-		destination = expandPath("#application.baseUrl#/images/pods");
+		destination = expandPath("#application.baseUrl#/assets/images/pods");
 	} else if (arguments.mediaProcessType contains 'footer') {
-		destination = expandPath("#application.baseUrl#/images/footer");
+		destination = expandPath("#application.baseUrl#/assets/images/footer");
 	}
 
 	// Return it.
@@ -124,8 +124,8 @@ public string function createThumbnail(required string imagePath hint="Provide t
 		// Set the destination if specified.
 		destination = expandPath(arguments.destination);
 	} else {
-		// Set the default destination (#application.baseUrl#\enclosures\thumbnails).
-		destination = expandPath("#application.baseUrl#\enclosures\thumbnails");
+		// Set the default destination (#application.baseUrl#\assets\enclosures\thumbnails).
+		destination = expandPath("#application.baseUrl#\assets\enclosures\thumbnails");
 	}
 
 	if (debug) { writeOutput("Destination:#destination#\#arguments.imageName#<br/>"); }
@@ -185,9 +185,9 @@ public string function createThumbnail(required string imagePath hint="Provide t
 }
 
 public string function createCardImage(required string imagePath hint="The full path to the uploaded picture.", numeric quality="0.8") output="false"
-		hint="The picture for a post's card on the home page and the other card lists (2026-10-31, owner: the cards showed the full-size upload - up to 1580px and 200KB - in a card a few hundred pixels wide). The picture scaled down to 640px wide, its shape kept (the card's CSS crops it), as WebP where the engine writes WebP, else in the picture's own format. Saved in /enclosures/cards/ under the picture's name. Returns its address (application.baseUrl/enclosures/cards/name), or an empty string when it could not be made. A picture already 640px wide or smaller is copied as it is." {
+		hint="The picture for a post's card on the home page and the other card lists (2026-10-31, owner: the cards showed the full-size upload - up to 1580px and 200KB - in a card a few hundred pixels wide). The picture scaled down to 640px wide, its shape kept (the card's CSS crops it), as WebP where the engine writes WebP, else in the picture's own format. Saved in /assets/enclosures/cards/ under the picture's name. Returns its address (application.baseUrl/enclosures/cards/name), or an empty string when it could not be made. A picture already 640px wide or smaller is copied as it is." {
 	var cardWidth = 640;
-	var folder = expandPath(application.baseUrl & "/enclosures/cards");
+	var folder = expandPath(application.baseUrl & "/assets/enclosures/cards");
 	var baseName = reReplaceNoCase(getFileFromPath(arguments.imagePath), "\.[^.]+$", "");
 	var extension = lCase(listLast(getFileFromPath(arguments.imagePath), "."));
 	var fileName = "";
@@ -214,7 +214,7 @@ public string function createCardImage(required string imagePath hint="The full 
 			imageWrite(picture, folder & "/" & fileName, arguments.quality, true);
 		}
 		try { fileSetAccessMode(folder & "/" & fileName, "644"); } catch (any cfcatch) {}
-		return application.baseUrl & "/enclosures/cards/" & fileName;
+		return application.baseUrl & "/assets/enclosures/cards/" & fileName;
 	} catch (any cfcatch) {
 		return "";
 	}
@@ -240,7 +240,7 @@ public string function createCardImage(required string imagePath hint="The full 
 
 	public void function saveCardCopy(required string pictureFile hint="The uploaded picture's file name.", required string cardCopy hint="The full path to the browser's WebP, or empty.") output="false" hint="Puts the WebP card the browser made (galaxiePictures.js) next to the card createCardImage made, or removes the old WebP when there is no new one. photo.png and photo.jpg share one WebP name, so with a card of the other kind there, neither gets a WebP." {
 		var baseName = reReplace(arguments.pictureFile, "\.[^.]+$", "");
-		var folder = expandPath(application.baseUrl & "/enclosures/cards");
+		var folder = expandPath(application.baseUrl & "/assets/enclosures/cards");
 		var otherKind = folder & "/" & baseName & (listLast(arguments.pictureFile, ".") eq "png" ? ".jpg" : ".png");
 		try {
 			if (len(arguments.cardCopy) and directoryExists(folder) and not fileExists(otherKind)) {
@@ -258,7 +258,7 @@ public string function createCardImage(required string imagePath hint="The full 
 		}
 	}
 
-	public string function getCardImageUrl(required string imageUrl) output="false" hint="The card-sized copy of a post's picture (createCardImage) when it exists, or else the address given. Takes a picture's address (/blog/enclosures/name.jpg) and looks for /enclosures/cards/name.webp, then name.jpg (or the picture's own format)." {
+	public string function getCardImageUrl(required string imageUrl) output="false" hint="The card-sized copy of a post's picture (createCardImage) when it exists, or else the address given. Takes a picture's address (/blog/enclosures/name.jpg) and looks for /assets/enclosures/cards/name.webp, then name.jpg (or the picture's own format)." {
 		var fileName = getFileFromPath(arguments.imageUrl);
 		var baseName = reReplaceNoCase(fileName, "\.[^.]+$", "");
 		var candidate = "";
@@ -266,17 +266,17 @@ public string function createCardImage(required string imagePath hint="The full 
 			return arguments.imageUrl;
 		}
 		cfloop(list="#baseName#.webp,#fileName#,#baseName#.jpg,#baseName#.png", index="candidate") {
-			if (fileExists(expandPath(application.baseUrl & "/enclosures/cards/" & candidate))) {
-				return application.baseUrl & "/enclosures/cards/" & candidate;
+			if (fileExists(expandPath(application.baseUrl & "/assets/enclosures/cards/" & candidate))) {
+				return application.baseUrl & "/assets/enclosures/cards/" & candidate;
 			}
 		}
 		return arguments.imageUrl;
 	}
 
 public struct function getResponsiveImage(required string imageUrl hint="The picture's address, eg. /blog/enclosures/name.jpg.", required numeric width hint="The picture's own width in pixels.", numeric quality="0.8") output="false"
-		hint="Smaller copies of the picture at the top of a post, for phones (2026-12-07, PageSpeed Insights: a 1439 pixel, 175 KB JPEG was sent to a phone that showed it 576 pixels wide, and as a JPEG, not WebP). Made the first time the post is shown, in /enclosures/sizes/ (the same folders under it as the picture's own), 640, 960 and 1280 pixels wide where the picture is wider than that, and made again when the picture changes. As WebP where the engine writes WebP, plus a full-size WebP of a JPG or PNG; else in the picture's own format (ColdFusion 2023 can't write WebP). Returns { srcset, webp }: srcset for an img (webp false) or for a WebP source in a picture element (webp true), and srcset empty when there are no copies (a picture that isn't in /enclosures/, is 640 pixels wide or less, is a GIF, or could not be read): then the page shows the picture alone, as before." {
+		hint="Smaller copies of the picture at the top of a post, for phones (2026-12-07, PageSpeed Insights: a 1439 pixel, 175 KB JPEG was sent to a phone that showed it 576 pixels wide, and as a JPEG, not WebP). Made the first time the post is shown, in /assets/enclosures/sizes/ (the same folders under it as the picture's own), 640, 960 and 1280 pixels wide where the picture is wider than that, and made again when the picture changes. As WebP where the engine writes WebP, plus a full-size WebP of a JPG or PNG; else in the picture's own format (ColdFusion 2023 can't write WebP). Returns { srcset, webp }: srcset for an img (webp false) or for a WebP source in a picture element (webp true), and srcset empty when there are no copies (a picture that isn't in /assets/enclosures/, is 640 pixels wide or less, is a GIF, or could not be read): then the page shows the picture alone, as before." {
 	var result = { srcset: "", webp: false };
-	var root = application.baseUrl & "/enclosures/";
+	var root = application.baseUrl & "/assets/enclosures/";
 	var relative = "";
 	var path = "";
 	var extension = "";
@@ -922,7 +922,7 @@ public string function generateHeroArt(required numeric postId) output="false"
 		hint="Deterministic per-post gradient SVG for BlogOption.NoImageFallbackMode='generated' (and as the graceful fallback for 'pool' mode when the pool carousel has no items yet). Seeded off postId alone, never the title, so the art never changes when a post is edited. Generated once and written to disk as a static .svg - every call after the first is just a fileExists() check, not a re-generation." {
 
 	var kendoTheme = application.blog.themes.getSelectedKendoTheme();
-	var destination = expandPath("#application.baseUrl#/images/heroArt");
+	var destination = expandPath("#application.baseUrl#/assets/images/heroArt");
 	/* 2026-10-01: the theme name is part of the cache filename (not just the postId) specifically so
 	switching the site's Kendo theme naturally produces fresh on-theme art for every post instead of silently
 	keeping stale colors from whatever theme was selected the first time a post's art was generated - no
@@ -937,7 +937,7 @@ public string function generateHeroArt(required numeric postId) output="false"
 	var shape = shapes eq "mixed" ? listGetAt("straight,round,glows", ((arguments.postId * 7) mod 3) + 1) : "straight";
 	var fileSuffix = shape eq "straight" ? "-v2" : (shape eq "round" ? "-v3round" : "-v3glows");
 	var filePath = destination & "/" & arguments.postId & "-" & kendoTheme & fileSuffix & ".svg";
-	var publicUrl = application.baseUrl & "/images/heroArt/" & arguments.postId & "-" & kendoTheme & fileSuffix & ".svg";
+	var publicUrl = application.baseUrl & "/assets/images/heroArt/" & arguments.postId & "-" & kendoTheme & fileSuffix & ".svg";
 	var svgContent = "";
 	var colorPair = "";
 	var angle = 0;

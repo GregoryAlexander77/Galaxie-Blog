@@ -1,6 +1,6 @@
 	<table>
 		<tr>
-			<td valign="top"><img src="<cfoutput>#application.baseUrl#</cfoutput>/images/icons/import.jpg"></td>
+			<td valign="top"><img src="<cfoutput>#application.baseUrl#</cfoutput>/assets/images/icons/import.jpg"></td>
 			<td>
 				<p>This template should be able to import and transform your BlogCFC or Galaxie Blog data into Galaxie Blog 3.0. However, you will need to perform several simple steps in order to transfer the original data to Galaxie Blog.</p>
 				<p>Locate the <cfoutput>#application.baseUrl#</cfoutput>/tools/data/generateBlogCfcDataFiles.cfm template in this installation and upload the entire data directory and files to a server that has access to your original BlogCFC or Galaxie Blog database. You will need to manually modify the following cfsetsettings at the very top of the template to communicate to your orginal database: </p>
@@ -19,7 +19,7 @@
 						<li>getBlogCfcSubscribers.txt</li>
 					</ol>
 					<li>Copy all of these files and upload them to this installation in the <cfoutput>#application.baseUrl#</cfoutput>/tools/data/files/blogCfcImport directory.</li>
-					<li>If you have prior enclosure images, upload all of you original images to the <cfoutput>#application.baseUrl#</cfoutput>/enclosures/ folder.</li>
+					<li>If you have prior enclosure images, upload all of you original images to the <cfoutput>#application.baseUrl#</cfoutput>/assets/enclosures/ folder.</li>
 					<li>Open the <cfoutput>#application.baseUrl#</cfoutput>/tools/data/importBlogCfc.cfm template and enter the current blogs DSN near the top of the page. We are checking the security credentials before running this, however, this extra step reduces the chance that this template may be run inadvertently.</li>
 					<li>Once your done uploading the WDDX files (and potentially the enclosures) along with entering the DSN, click on the <b>Submit</b> button below to start the database import process.</li>
 				</ol>

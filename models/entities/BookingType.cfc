@@ -9,7 +9,7 @@ component displayName="BookingType" persistent="true" table="BookingType" output
 	// Optional heading the type is listed under, eg. "Existing clients", "Pets", "Youth".
 	property name="Category" ormtype="string" length="100" default="";
 	property name="Description" ormtype="string" length="4000" default="";
-	// An optional picture shown beside the type on the booking page (2026-10-22), in /images/bookings/.
+	// An optional picture shown beside the type on the booking page (2026-10-22), in /assets/images/bookings/.
 	property name="ImageUrl" ormtype="string" length="500" default="";
 	property name="DurationMinutes" ormtype="int" default="60";
 	// How often start times are offered: 15, 30, 60, or 0 = back to back (every DurationMinutes).

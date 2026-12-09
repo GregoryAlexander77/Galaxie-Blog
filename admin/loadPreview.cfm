@@ -75,7 +75,7 @@
 			<cfelseif isStruct(thisCollectionForPreview) and len(thisCollectionForPreview.heroImageUrl)>
 				<img src="#thisCollectionForPreview.heroImageUrl#?v=#getTickCount()#" alt="">
 			<cfelse>
-				<img src="#application.baseUrl#/images/icons/noMedia.png" alt="">
+				<img src="#application.baseUrl#/assets/images/icons/noMedia.png" alt="">
 			</cfif>
 		</cfoutput>
 	</cfcase>

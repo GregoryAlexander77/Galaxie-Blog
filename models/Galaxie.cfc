@@ -465,7 +465,7 @@ component displayName="Galaxie" output="true" hint="Galaxie Blog's main cfc. Han
 					cfqueryparam(value="Azure Maps", cfsqltype="cf_sql_varchar");
 				}
 				cfloop(from="1", to=arrayLen(azureMapIds), index="azureIndex") {
-					thumbFolder = expandPath(application.baseUrl & "/enclosures/thumbnails/maps");
+					thumbFolder = expandPath(application.baseUrl & "/assets/enclosures/thumbnails/maps");
 					thumbMapId = azureMapIds[azureIndex]['MapId'];
 					if (directoryExists(thumbFolder)) {
 						cfdirectory(action="list", directory=thumbFolder, filter="map-#thumbMapId#*.png", name="azureThumbs");

@@ -1294,7 +1294,7 @@ component displayname="Renderer" hint="Functions to render client side code." na
 
 		// Insert an circular image with a line to indicate that the media does not exist for this post.
 		if (renderThumbnail and thumbnailHtml eq '') {
-			thumbnailHtml = '<a class="glightbox" aria-label="Thumnail Image Url" onClick="javascript:createAdminInterfaceWindow(13,' & URL.optArgs & ')"><img id="thumbnailImage" data-src="#application.baseUrl#/images/icons/noMedia.png" alt="" class="fade thumbnail lazied shown" data-lazied="IMG" src="#application.baseUrl#/images/icons/noMedia.png"></a>';
+			thumbnailHtml = '<a class="glightbox" aria-label="Thumnail Image Url" onClick="javascript:createAdminInterfaceWindow(13,' & URL.optArgs & ')"><img id="thumbnailImage" data-src="#application.baseUrl#/assets/images/icons/noMedia.png" alt="" class="fade thumbnail lazied shown" data-lazied="IMG" src="#application.baseUrl#/assets/images/icons/noMedia.png"></a>';
 		}
 			
 		return thumbnailHtml;
@@ -1446,7 +1446,7 @@ component displayname="Renderer" hint="Functions to render client side code." na
 			}
 		} else {
 			// Render with the noImage.jpg
-			mediaHtmlStr = "<div class=""entryImage""><img data-type=""image"" src=""#application.baseUrl#/images/thumbnails/noImage.jpg"" alt=""""></div>";
+			mediaHtmlStr = "<div class=""entryImage""><img data-type=""image"" src=""#application.baseUrl#/assets/images/thumbnails/noImage.jpg"" alt=""""></div>";
 		}
 			
 		return mediaHtmlStr;
@@ -3586,7 +3586,7 @@ component displayname="Renderer" hint="Functions to render client side code." na
 		numeric height="135"
 	) output="false" hint="Returns the URL to a cached static thumbnail image for a map preview card, generating it via the map provider's static-image REST API the first time it's needed. This is what lets renderMapPreview avoid loading the full interactive Azure/Bing Maps SDK and firing a live routing/geocoding API call just to show a small preview - that cost is now paid once per map (whenever the cache file doesn't exist yet) instead of on every listing-page view by every visitor. Returns an empty string if generation fails, so callers can fall back to the live iframe." {
 
-		thumbnailFolder = expandPath("#application.baseUrl#/enclosures/thumbnails/maps");
+		thumbnailFolder = expandPath("#application.baseUrl#/assets/enclosures/thumbnails/maps");
 		if (not directoryExists(thumbnailFolder)) {
 			try {
 				/* mode="755" so the web server can read it. On Linux, a folder created by the ColdFusion process could
@@ -3598,7 +3598,7 @@ component displayname="Renderer" hint="Functions to render client side code." na
 
 		thumbnailFileName = "map-" & arguments.mapId & "-r2.png";
 		thumbnailFilePath = thumbnailFolder & "/" & thumbnailFileName;
-		thumbnailUrl = application.baseUrl & "/enclosures/thumbnails/maps/" & thumbnailFileName;
+		thumbnailUrl = application.baseUrl & "/assets/enclosures/thumbnails/maps/" & thumbnailFileName;
 
 		// Fast path: already generated. This is the case for every request except the very first one for a given map.
 		if (fileExists(thumbnailFilePath)) {
@@ -4676,13 +4676,13 @@ component displayname="Renderer" hint="Functions to render client side code." na
 		if (len(emailMediaUrl) and right(emailMediaUrl, 5) eq ".webp") {
 			emailMediaBaseName = reReplaceNoCase(getFileFromPath(emailMediaUrl), "\.webp$", "");
 			for (emailMediaExt in listToArray("jpg,jpeg,png,gif")) {
-				if (fileExists(expandPath(application.baseUrl & "/enclosures/classic/" & emailMediaBaseName & "." & emailMediaExt))) {
-					emailMediaUrl = "enclosures/classic/" & emailMediaBaseName & "." & emailMediaExt;
+				if (fileExists(expandPath(application.baseUrl & "/assets/enclosures/classic/" & emailMediaBaseName & "." & emailMediaExt))) {
+					emailMediaUrl = application.baseUrl & "/assets/enclosures/classic/" & emailMediaBaseName & "." & emailMediaExt;
 					break;
 				}
 			}
 		}
-		mediaUrl = len(emailMediaUrl) ? 'https://' & application.blogDomain & '/' & emailMediaUrl : "";
+		mediaUrl = len(emailMediaUrl) ? 'https://' & application.blogDomain & (left(emailMediaUrl, 1) eq '/' ? '' : '/') & emailMediaUrl : "";
 		/* 2026-11-13: the email's picture is the post's share picture (Hero.cfc getHero, the same answer as the cards and
 		seoMetaTags.cfm): the hero picture, else the cover, else a picture under a scene. MediaUrl alone was empty for an animated
 		or moving hero, so the email showed a broken picture (https://domain/ with no file) and never the cover. The classic

@@ -268,7 +268,7 @@
 						HeroImageUrl are both correct. --->
 						<img src="#thisCollection.heroImageUrl#?v=#getTickCount()#" alt="">
 					<cfelse>
-						<img src="#application.baseUrl#/images/icons/noMedia.png" alt="">
+						<img src="#application.baseUrl#/assets/images/icons/noMedia.png" alt="">
 					</cfif>
 				</div>
 				<button id="pcHeroImage-#pageCollectionId#" class="k-button normalFontWeight" type="button" onclick="javascript:createAdminInterfaceWindow(13,#pageCollectionId#,'pageCollection');" title="Pick what shows at the top of the collection">Hero Image Editor</button>				

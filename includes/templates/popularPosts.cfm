@@ -115,7 +115,7 @@
 							// The same answer as the other cards (2026-11-06, the hero pipeline): Renderer.cfc renderCardMedia. The order used to
 							// differ here (the map before a picture or video), and a picture with no thumbnail got the no-picture art.
 							cardMedia = RendererObj.renderCardMedia(post = getPosts[i], renderMediumCard = false, showSidebar = showSidebar,
-							cardEvent = cardEvent, defaultImage = application.baseUrl & "/images/thumbnails/noImage.jpg");
+							cardEvent = cardEvent, defaultImage = application.baseUrl & "/assets/images/thumbnails/noImage.jpg");
 							cardMediaHtml = cardMedia.html;
 							cardImage = cardMedia.imageUrl;
 							suppressCardImage = cardMedia.suppressImage;

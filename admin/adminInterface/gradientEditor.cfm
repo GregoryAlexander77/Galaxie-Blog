@@ -662,7 +662,7 @@ its color ARE correctly restored. --->
 						is directly reachable - wrapped defensively since this window can also be reached from a
 						context where that variable was never declared (e.g. a future direct-URL open). --->
 						try { enclosureUppy.cancelAll(); } catch(e) {}
-						try { $('#enclosurePreview').html('<img src="<cfoutput>#application.baseUrl#</cfoutput>/images/icons/noMedia.png" alt="">'); } catch(e) {}
+						try { $('#enclosurePreview').html('<img src="<cfoutput>#application.baseUrl#</cfoutput>/assets/images/icons/noMedia.png" alt="">'); } catch(e) {}
 						try { reloadPageCollectionHeroPreview(<cfoutput>#URL.optArgs#</cfoutput>); } catch(e) {}
 						try { $("#configurePageCollectionsWindow").data("kendoWindow").refresh(); } catch(e) {}
 						$('#gradientEditorWindow').kendoWindow('destroy');

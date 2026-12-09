@@ -152,9 +152,9 @@ component displayName="Media" extends="GalaxieService" output="true" hint="Media
 		param name="enclosureUrl" default="";
 		// Note: the getFileFromPath is a native ColdFusion function.
 		if (arguments.returnAbsolutePath) {
-			enclosureUrl = application.baseUrl & "/enclosures/" & getFileFromPath(arguments.mediaPath);
+			enclosureUrl = application.baseUrl & "/assets/enclosures/" & getFileFromPath(arguments.mediaPath);
 		} else {
-			enclosureUrl = application.baseUrl & "/enclosures/" & arguments.mediaPath;
+			enclosureUrl = application.baseUrl & "/assets/enclosures/" & arguments.mediaPath;
 		}
 		return enclosureUrl;
 	}
@@ -720,7 +720,7 @@ component displayName="Media" extends="GalaxieService" output="true" hint="Media
 			}
 			// The route changed, so drop its cached thumbnail. Renderer rebuilds it on the next view.
 			try {
-				staleThumbnailFolder = expandPath(application.baseUrl & "/enclosures/thumbnails/maps");
+				staleThumbnailFolder = expandPath(application.baseUrl & "/assets/enclosures/thumbnails/maps");
 				if (directoryExists(staleThumbnailFolder)) {
 					cfdirectory(action="list", directory=staleThumbnailFolder, filter="map-#MapDbObj.getMapId()#*.png", name="staleThumbnails");
 					cfloop(query="staleThumbnails") {

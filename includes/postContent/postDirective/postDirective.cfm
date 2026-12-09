@@ -82,7 +82,7 @@
 			<li>Note: if you upload an enclosure when making a post, <a href="https://gregoryalexander.com/blog/2019/11/1/How-to-make-the-perfect-social-media-sharing-image--part-4-Image-Examples">Facebook and Twitter images</a> will be automatically created for you.</li>
 			<li>Enter the URL between <b>&lt;facebookImageUrlMetaData&gt;</b> and <b>&lt;/facebookImageUrlMetaData&gt;</b>:</li>
 			<li>
-			&lt;facebookImageUrlMetaData&gt;/enclosures/facebook/aspectRatio.jpg&lt;/facebookImageUrlMetaData&gt;
+			&lt;facebookImageUrlMetaData&gt;/assets/enclosures/facebook/aspectRatio.jpg&lt;/facebookImageUrlMetaData&gt;
 			</li>
 		</ul>
 	</li>
@@ -94,7 +94,7 @@
 			<li>Note: if you upload an enclosure when making a post, <a href="https://gregoryalexander.com/blog/2019/11/1/How-to-make-the-perfect-social-media-sharing-image--part-4-Image-Examples">Facebook and Twitter images</a> will be automatically created for you.</li>
 			<li>Enter the URL between <b>&lt;twitterImageUrlMetaData&gt;</b> and <b>&lt;/twitterImageUrlMetaData&gt;</b>:</li>
 			<li>
-			&lt;twitterImageUrlMetaData&gt;/enclosures/twitter/aspectRatio.jpg&lt;/twitterImageUrlMetaData&gt;
+			&lt;twitterImageUrlMetaData&gt;/assets/enclosures/twitter/aspectRatio.jpg&lt;/twitterImageUrlMetaData&gt;
 			</li>
 		</ul>
 	</li>

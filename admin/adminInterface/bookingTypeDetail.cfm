@@ -93,7 +93,7 @@ its refund window are in the Price section (2026-10-15). --->
 		$("input[name=bookingTypePaymentOption]").on("change", refreshPaymentRows);
 		refreshPaymentRows();
 
-		<!--- The picture (2026-10-22): uploaded straight away to /images/bookings/, saved with the type. --->
+		<!--- The picture (2026-10-22): uploaded straight away to /assets/images/bookings/, saved with the type. --->
 		$("#bookingTypeImageButton").on("click", function() { $("#bookingTypeImageInput").trigger("click"); });
 		$("#bookingTypeImageInput").on("change", function() {
 			var file = this.files[0];

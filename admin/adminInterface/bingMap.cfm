@@ -239,7 +239,7 @@
 					<label for="customMarker">Custom Pin Preview</label>
 				  </td>
 				  <td align="left" width="70%" class="<cfoutput>#thisContentClass#</cfoutput>">
-					<div class="squareThumbnail"><img data-src="/images/logo/logoMaterialThemeOs.gif" alt="" class="portrait lazied shown" data-lazied="IMG" src="/images/logo/logoMaterialThemeOs.gif"></a></div>
+					<div class="squareThumbnail"><img data-src="/assets/images/logo/logoMaterialThemeOs.gif" alt="" class="portrait lazied shown" data-lazied="IMG" src="/assets/images/logo/logoMaterialThemeOs.gif"></a></div>
 				  </td>
 				</tr>
 				--->

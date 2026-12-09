@@ -1232,12 +1232,12 @@ component displayName="Settings" extends="ApiBase" output="false" hint="Blog opt
 	//	Update DB
 	// ******************************************************************************************************
 
-	private any function getDatabaseUpdater() output="false"
-			hint="Returns the DatabaseUpdater. Application.cfc creates it when the application starts, but the application may have been running when new files were uploaded, so create it here if it is not there yet." {
+	private any function getDatabaseUpdater(boolean fresh=false) output="false"
+			hint="Returns the DatabaseUpdater. Application.cfc creates it when the application starts, but the application may have been running when new files were uploaded, so create it here if it is not there yet. Pass fresh to make a new one from the files on the server: the one made when the application started has the old release's code, and an update script may call a method that only the new release has." {
 
 		var updaterComponentPath = "";
 
-		if (not isDefined("application.databaseUpdater")) {
+		if (arguments.fresh or not isDefined("application.databaseUpdater")) {
 			if (len(application.baseProxyUrl) gt 0) {
 				updaterComponentPath = application.baseComponentPath & ".models.DatabaseUpdater";
 			} else {
@@ -1278,7 +1278,7 @@ component displayName="Settings" extends="ApiBase" output="false" hint="Blog opt
 		secureFunction('EditServerSetting');
 
 		if (application.Udf.isLoggedIn()) {
-			response = getDatabaseUpdater().run();
+			response = getDatabaseUpdater(fresh=true).run();
 			// The cached html was made by the old files and data, so clear it after a successful update (the same as the Refresh Site button).
 			if (response.success) {
 				try {

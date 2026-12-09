@@ -49,14 +49,14 @@ owner sees is exactly what visitors will see once saved. The old screen (window 
 	// phone logos (a file name with "mobile" in it, like the 120px copies of the shipped theme logos) and the rest for the logo.
 	logoMobileFiles = [];
 	logoFiles = [];
-	logoFolder = expandPath(application.baseUrl & "/images/logo");
+	logoFolder = expandPath(application.baseUrl & "/assets/images/logo");
 	if (directoryExists(logoFolder)) {
 		for (thisFile in directoryList(logoFolder, false, 'name', '*.png|*.gif|*.webp|*.svg')) {
 			if (reFind("^[A-Za-z0-9_\-. ]+$", thisFile)) {
 				if (findNoCase("mobile", thisFile)) {
-					arrayAppend(logoMobileFiles, "/images/logo/" & thisFile);
+					arrayAppend(logoMobileFiles, "/assets/images/logo/" & thisFile);
 				} else {
-					arrayAppend(logoFiles, "/images/logo/" & thisFile);
+					arrayAppend(logoFiles, "/assets/images/logo/" & thisFile);
 				}
 			}
 		}
@@ -545,11 +545,11 @@ $(function () {
 		return box;
 	}
 	// The picture's path, typed or changed by hand (2026-12-07): a Kendo text box under the pictures, beside the upload.
-	// A path in the blog's images folder, such as /images/logo/logoZionMobileTheme120.webp. It's used only if the picture loads.
+	// A path in the blog's images folder, such as /assets/images/logo/logoZionMobileTheme120.webp. It's used only if the picture loads.
 	var pathCount = 0;
 	function pathBox(value, allowNone, onSet) {
 		var id = "picturePath" + (++pathCount);
-		var input = $('<input type="text" class="k-textbox" spellcheck="false" placeholder="/images/logo/my-logo.webp">').attr("id", id).val(value || "");
+		var input = $('<input type="text" class="k-textbox" spellcheck="false" placeholder="/assets/images/logo/my-logo.webp">').attr("id", id).val(value || "");
 		function apply() {
 			var p = $.trim(input.val());
 			if (p === (value || "")) { return; }
@@ -560,7 +560,7 @@ $(function () {
 			if (p.charAt(0) !== "/") { p = "/" + p; }
 			if (!/^\/images\/[A-Za-z0-9_\-.\/ ]+\.(jpg|jpeg|png|gif|webp|svg)$/i.test(p) || p.indexOf("..") >= 0) {
 				input.val(value || "");
-				say("That path can't be used", "Type a path in the blog's images folder that ends in .png, .gif, .jpg, .webp or .svg, such as /images/logo/my-logo.webp.");
+				say("That path can't be used", "Type a path in the blog's images folder that ends in .png, .gif, .jpg, .webp or .svg, such as /assets/images/logo/my-logo.webp.");
 				return;
 			}
 			var test = new Image();

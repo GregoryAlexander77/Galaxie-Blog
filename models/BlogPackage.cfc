@@ -951,7 +951,7 @@ private boolean function aliasTaken(required string alias, required numeric ownI
 					}
 				}
 				if (local.sameName lte 1 and fileExists(root & local.base & ".webp") eq arguments.withCopy) {
-					arrayAppend(out, { "rel": rel, "url": (application.baseUrl ?: "") & "/enclosures/" & replace(replace(encodeForURL(local.inner), "%2F", "/", "all"), "+", "%20", "all"), "hero": structKeyExists(heroes, "p:" & local.inner) });
+					arrayAppend(out, { "rel": rel, "url": (application.baseUrl ?: "") & "/assets/enclosures/" & replace(replace(encodeForURL(local.inner), "%2F", "/", "all"), "+", "%20", "all"), "hero": structKeyExists(heroes, "p:" & local.inner) });
 				}
 			}
 		}
@@ -985,11 +985,11 @@ private boolean function aliasTaken(required string alias, required numeric ownI
 		}
 		if (arguments.hero) {
 			try {
-				if (not find("/", inner) and ImageObj.getCardImageUrl("/enclosures/" & inner) eq "/enclosures/" & inner) {
+				if (not find("/", inner) and ImageObj.getCardImageUrl("/assets/enclosures/" & inner) eq "/assets/enclosures/" & inner) {
 					ImageObj.createCardImage(picture);
 				}
-				if (structIsEmpty(application.blog.getHeroes().getShareCrop((application.baseUrl ?: "") & "/enclosures/" & inner, "classic"))) {
-					ImageObj.createSocialMediaImages(expandPath((application.baseUrl ?: "") & "/enclosures") & "\" & replace(inner, "/", "\", "all"), "classic");
+				if (structIsEmpty(application.blog.getHeroes().getShareCrop((application.baseUrl ?: "") & "/assets/enclosures/" & inner, "classic"))) {
+					ImageObj.createSocialMediaImages(expandPath((application.baseUrl ?: "") & "/assets/enclosures") & "\" & replace(inner, "/", "\", "all"), "classic");
 				}
 			} catch (any cfcatch) {
 				// The page still has its picture.
@@ -1020,6 +1020,8 @@ public boolean function isSafeEnclosurePath(required string rel) output="false" 
 		if (len(application.blogHostUrl ?: "")) {
 			local.host = reReplaceNoCase(application.blogHostUrl, "^https?://(www\.)?", "");
 			cfloop(list="https://www.,https://,http://www.,http://", index="local.start") {
+				arrayAppend(prefixes, local.start & local.host & "/assets/enclosures/");
+				// And the folder's address before it moved into assets/ (2026-12-09), for posts that still have it.
 				arrayAppend(prefixes, local.start & local.host & "/enclosures/");
 			}
 		}
@@ -1030,8 +1032,9 @@ public boolean function isSafeEnclosurePath(required string rel) output="false" 
 		for (prefix in prefixes) {
 			v = replaceNoCase(v, prefix, variables.enclosureToken, "all");
 		}
-		// The address from the site's root (/blog/enclosures/ or /enclosures/), only where an address starts: at the start, or
+		// The address from the site's root (/blog/enclosures/ or /assets/enclosures/), only where an address starts: at the start, or
 		// after a quote, a bracket, a tag (the share pictures in a post's header), an equals sign or a space.
+		v = reReplaceNoCase(v, "(^|[""'(=>\s])" & reEscape((application.baseUrl ?: "") & "/assets/enclosures/"), "\1" & variables.enclosureToken, "all");
 		v = reReplaceNoCase(v, "(^|[""'(=>\s])" & reEscape((application.baseUrl ?: "") & "/enclosures/"), "\1" & variables.enclosureToken, "all");
 		// Note each file the value points at.
 		pos = 1;
@@ -1054,7 +1057,7 @@ public boolean function isSafeEnclosurePath(required string rel) output="false" 
 		var failedPictures = arguments.failed ?: {};
 		var k = "";
 		var rel = "";
-		var target = (application.baseUrl ?: "") & "/enclosures/";
+		var target = (application.baseUrl ?: "") & "/assets/enclosures/";
 		for (k in out) {
 			if (isSimpleValue(out[k]) and find(variables.enclosureToken, out[k])) {
 				for (rel in failedPictures) {
@@ -1079,7 +1082,7 @@ public boolean function isSafeEnclosurePath(required string rel) output="false" 
 
 private string function localEnclosurePath(required string value) output="false" hint="A picture's MediaPath on this server, from its address or the package's path." {
 	var v = replace(arguments.value, "\", "/", "all");
-	var marker = "/enclosures/";
+	var marker = "/assets/enclosures/";
 	var pos = findNoCase(marker, v);
 	if (pos) {
 		return enclosureFolder() & "/" & mid(v, pos + len(marker), len(v));
@@ -1088,7 +1091,7 @@ private string function localEnclosurePath(required string value) output="false"
 }
 
 private string function enclosureFolder() output="false" {
-	return reReplace(replace(expandPath((application.baseUrl ?: "") & "/enclosures"), "\", "/", "all"), "/$", "");
+	return reReplace(replace(expandPath((application.baseUrl ?: "") & "/assets/enclosures"), "\", "/", "all"), "/$", "");
 }
 
 //***********************************************************************************************

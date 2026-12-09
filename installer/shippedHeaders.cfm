@@ -52,7 +52,7 @@ A failure is logged and skipped: the themes then simply keep their header pictur
 			shippedHeaderRows = ormExecuteQuery("SELECT t.ThemeId, t.ThemeSettingRef.ThemeSettingId FROM Theme t WHERE t.ThemeName = :name", { name = shippedHeaderTheme });
 			if (arrayLen(shippedHeaderRows)) {
 				ormExecuteQuery("UPDATE ThemeSetting SET HeaderBackgroundColor = :header, BlogNameTextColor = :nameColor, LogoImage = :logo, LogoImageMobile = :logo, FooterImage = :logo, DisplayBlogName = :showName WHERE ThemeSettingId = :id",
-				{ header = shippedHeaders[shippedHeaderTheme][1], nameColor = shippedHeaders[shippedHeaderTheme][2], logo = "/images/logo/themes/" & shippedHeaders[shippedHeaderTheme][3] & ".svg", showName = true, id = shippedHeaderRows[1][2] });
+				{ header = shippedHeaders[shippedHeaderTheme][1], nameColor = shippedHeaders[shippedHeaderTheme][2], logo = "/assets/images/logo/themes/" & shippedHeaders[shippedHeaderTheme][3] & ".svg", showName = true, id = shippedHeaderRows[1][2] });
 				shippedHeaderEditor.setHeaderStyle(shippedHeaderRows[1][1], "color");
 				shippedHeadersSet++;
 			}
@@ -61,7 +61,7 @@ A failure is logged and skipped: the themes then simply keep their header pictur
 			shippedHeaderRows = ormExecuteQuery("SELECT t.ThemeId, t.ThemeSettingRef.ThemeSettingId FROM Theme t WHERE t.ThemeName = :name", { name = shippedHeaderTheme });
 			if (arrayLen(shippedHeaderRows)) {
 				ormExecuteQuery("UPDATE ThemeSetting SET LogoImage = :logo, LogoImageMobile = :logo, FooterImage = :logo, DisplayBlogName = :showName WHERE ThemeSettingId = :id",
-				{ logo = "/images/logo/themes/" & shippedLogos[shippedHeaderTheme] & ".svg", showName = true, id = shippedHeaderRows[1][2] });
+				{ logo = "/assets/images/logo/themes/" & shippedLogos[shippedHeaderTheme] & ".svg", showName = true, id = shippedHeaderRows[1][2] });
 			}
 		}
 	} catch (any cfcatch) {

@@ -17,27 +17,27 @@
 			"fadeColour": "#180109",
 			"layers": [
 				{
-					"src": "{baseUrl}/images/scenes/space/1.png",
+					"src": "{baseUrl}/assets/images/scenes/space/1.png",
 					"depth": 100
 				},
 				{
-					"src": "{baseUrl}/images/scenes/space/2.png",
+					"src": "{baseUrl}/assets/images/scenes/space/2.png",
 					"depth": 200
 				},
 				{
-					"src": "{baseUrl}/images/scenes/space/3.png",
+					"src": "{baseUrl}/assets/images/scenes/space/3.png",
 					"depth": 300
 				},
 				{
-					"src": "{baseUrl}/images/scenes/space/4.png",
+					"src": "{baseUrl}/assets/images/scenes/space/4.png",
 					"depth": 400
 				},
 				{
-					"src": "{baseUrl}/images/scenes/space/5.png",
+					"src": "{baseUrl}/assets/images/scenes/space/5.png",
 					"depth": 500
 				},
 				{
-					"src": "{baseUrl}/images/scenes/space/6.png",
+					"src": "{baseUrl}/assets/images/scenes/space/6.png",
 					"depth": 700
 				}
 			],
@@ -55,8 +55,8 @@
 			"heading": "And a picture",
 			"html": "<p>The picture moves slower than the page.</p>",
 			"align": "center",
-			"image": "{baseUrl}/images/parallax/galaxie/background/spiralBlueGalaxy.webp",
-			"imagePhone": "{baseUrl}/images/parallax/galaxie/background/spiralBlueGalaxy640.webp"
+			"image": "{baseUrl}/assets/images/parallax/galaxie/background/spiralBlueGalaxy.webp",
+			"imagePhone": "{baseUrl}/assets/images/parallax/galaxie/background/spiralBlueGalaxy640.webp"
 		}
 	]
 }

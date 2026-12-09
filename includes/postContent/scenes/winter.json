@@ -17,27 +17,27 @@
 			"fadeColour": "#263a5c",
 			"layers": [
 				{
-					"src": "{baseUrl}/images/scenes/winter/1.svg",
+					"src": "{baseUrl}/assets/images/scenes/winter/1.svg",
 					"depth": 60
 				},
 				{
-					"src": "{baseUrl}/images/scenes/winter/2.svg",
+					"src": "{baseUrl}/assets/images/scenes/winter/2.svg",
 					"depth": 160
 				},
 				{
-					"src": "{baseUrl}/images/scenes/winter/3.svg",
+					"src": "{baseUrl}/assets/images/scenes/winter/3.svg",
 					"depth": 280
 				},
 				{
-					"src": "{baseUrl}/images/scenes/winter/4.svg",
+					"src": "{baseUrl}/assets/images/scenes/winter/4.svg",
 					"depth": 420
 				},
 				{
-					"src": "{baseUrl}/images/scenes/winter/5.svg",
+					"src": "{baseUrl}/assets/images/scenes/winter/5.svg",
 					"depth": 560
 				},
 				{
-					"src": "{baseUrl}/images/scenes/winter/6.svg",
+					"src": "{baseUrl}/assets/images/scenes/winter/6.svg",
 					"depth": 700
 				}
 			],

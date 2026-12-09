@@ -1,7 +1,7 @@
 	<cfsilent>
 	<!--- 
 		Note: to embed video from Galaxy blog use something like this:
-		<iframe src="/galaxiePlayer.cfm?postId=1&videoUrl=/enclosures/videos/weekndStarBoy.mp4&posterUrl=&videoCaptionsUrl=/enclosures/videos/test1.vtt" width="768" height="432" allowfullscreen="allowfullscreen"></iframe>
+		<iframe src="/galaxiePlayer.cfm?postId=1&videoUrl=/assets/enclosures/videos/weekndStarBoy.mp4&posterUrl=&videoCaptionsUrl=/assets/enclosures/videos/test1.vtt" width="768" height="432" allowfullscreen="allowfullscreen"></iframe>
 
 		Custom element markup example for videos:
 		<galaxie-template data-type="video" data-mediaId="" data-width="" data-length=""></galaxie-template>

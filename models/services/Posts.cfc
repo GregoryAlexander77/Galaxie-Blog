@@ -2890,7 +2890,7 @@ component displayName="Posts" extends="GalaxieService" output="true" hint="Posts
 		}
 		// Google prefers to have 3 images: a 16/9 image, 4/3 and a 1/1.
 		if (arguments.postContent contains "<includeGoogleStructuredImage16_9:" or arguments.postContent contains "<includeGoogleStructuredImage16_9>") {
-			// The 16x9 image is 1200 pixels wide and 675 wide. The Image.cfc will autormatically create this image when making a post and save it to the /enclosures/google/16_9 directory if it can.
+			// The 16x9 image is 1200 pixels wide and 675 wide. The Image.cfc will autormatically create this image when making a post and save it to the /assets/enclosures/google/16_9 directory if it can.
 			if (xmlKeyWords eq "") {
 				xmlKeyWords = "includeGoogleStructuredImage16_9";
 			} else {
@@ -2898,7 +2898,7 @@ component displayName="Posts" extends="GalaxieService" output="true" hint="Posts
 			}
 		}
 		if (arguments.postContent contains "<includeGoogleStructuredImage4_3:" or arguments.postContent contains "<includeGoogleStructuredImage4_3>") {
-			// The 16x9 image is 1100 pixels wide and 825 wide. The Image.cfc will autormatically create this image when making a post and save it to the /enclosures/google/4_3 directory if it can.
+			// The 16x9 image is 1100 pixels wide and 825 wide. The Image.cfc will autormatically create this image when making a post and save it to the /assets/enclosures/google/4_3 directory if it can.
 			if (xmlKeyWords eq "") {
 				xmlKeyWords = "includeGoogleStructuredImage4_3";
 			} else {
@@ -2906,7 +2906,7 @@ component displayName="Posts" extends="GalaxieService" output="true" hint="Posts
 			}
 		}
 		if (arguments.postContent contains "<includeGoogleStructuredImage1_1:" or arguments.postContent contains "<includeGoogleStructuredImage1_1>") {
-			// The 16x9 image is 630 pixels wide and 630 wide. The Image.cfc will autormatically create this image when making a post and save it to the /enclosures/google/1_1 directory if it can.
+			// The 16x9 image is 630 pixels wide and 630 wide. The Image.cfc will autormatically create this image when making a post and save it to the /assets/enclosures/google/1_1 directory if it can.
 			if (xmlKeyWords eq "") {
 				xmlKeyWords = "includeGoogleStructuredImage1_1";
 			} else {

@@ -20,7 +20,7 @@ COPY . /opt/galaxie/
 
 # The docker folder came along with the files; its settings file is already in place above.
 RUN rm -rf /opt/galaxie/docker \
-	&& mkdir -p /opt/galaxie/cache /opt/galaxie/enclosures \
+	&& mkdir -p /opt/galaxie/cache /opt/galaxie/assets/enclosures \
 	&& chmod -R u+rwX,go+rX /opt/galaxie
 
 EXPOSE 8888

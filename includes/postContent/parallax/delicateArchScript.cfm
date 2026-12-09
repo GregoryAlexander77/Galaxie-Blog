@@ -192,7 +192,7 @@
 	}
 	
 	#<cfoutput>#parallaxName#</cfoutput>-slide02 .bcg {
-		background: url("/images/background/gregoryalexander/blog/yellowStoneRedMedHigh.jpg") no-repeat center top;
+		background: url("/assets/images/background/gregoryalexander/blog/yellowStoneRedMedHigh.jpg") no-repeat center top;
 		background-size: cover; 
 			-webkit-background-size: cover;
 			-moz-background-size:  cover;
@@ -200,7 +200,7 @@
 	}
 
 	#<cfoutput>#parallaxName#</cfoutput>-slide03 .bcg {
-		background: url("/images/background/gregoryalexander/blog/zionValleyMedHigh.jpg") no-repeat center center;
+		background: url("/assets/images/background/gregoryalexander/blog/zionValleyMedHigh.jpg") no-repeat center center;
 		background-size: cover; 
 			-webkit-background-size: cover;
 			-moz-background-size:  cover;
@@ -208,7 +208,7 @@
 	}
 
 	#<cfoutput>#parallaxName#</cfoutput>-slide04 .bcg {
-		background: url("/images/background/gregoryalexander/blog/staircaseMedHigh.jpg") no-repeat center center;
+		background: url("/assets/images/background/gregoryalexander/blog/staircaseMedHigh.jpg") no-repeat center center;
 		background-size: cover;
 			-webkit-background-size: cover;
 			-moz-background-size:  cover;
@@ -217,7 +217,7 @@
 	}
 
 	#<cfoutput>#parallaxName#</cfoutput>-slide05 .bcg {
-		background: url("/images/background/gregoryalexander/blog/weepingRockFlippedLowRes.jpg") no-repeat center center;
+		background: url("/assets/images/background/gregoryalexander/blog/weepingRockFlippedLowRes.jpg") no-repeat center center;
 		background-size: cover;
 			-webkit-background-size: cover;
 			-moz-background-size:  cover;
@@ -226,7 +226,7 @@
 	}
 
 	#<cfoutput>#parallaxName#</cfoutput>-slide06 .bcg {
-		background: url("/images/background/gregoryalexander/bandonSunsetLowRes.jpg") no-repeat center center;
+		background: url("/assets/images/background/gregoryalexander/bandonSunsetLowRes.jpg") no-repeat center center;
 		background-size: cover;
 			-webkit-background-size: cover;
 
@@ -1008,27 +1008,27 @@
 				<div class="images">
 					<!-- The entire image. The fastest moving layer. -->
 					<div class="image-wrapper" id="first">
-						<img src="/images/parallax/blog/arch/1.png" alt=""/>
+						<img src="/assets/images/parallax/blog/arch/1.png" alt=""/>
 					</div>
 					<!--The horizon is cropped out. -->
 					<div class="image-wrapper" id="second">
-						<img src="/images/parallax/blog/arch/2.png" alt=""/>
+						<img src="/assets/images/parallax/blog/arch/2.png" alt=""/>
 					</div>
 					<!-- More of the horizon is cropped out... -->
 					<div class="image-wrapper" id="third">
-						<img src="/images/parallax/blog/arch/3.png" alt=""/>
+						<img src="/assets/images/parallax/blog/arch/3.png" alt=""/>
 					</div>
 					<!-- ... -->
 					<div class="image-wrapper" id="forth">
-						<img src="/images/parallax/blog/arch/4.png" alt=""/>
+						<img src="/assets/images/parallax/blog/arch/4.png" alt=""/>
 					</div>
 					<!-- ... -->
 					<div class="image-wrapper" id="fifth">
-						<img src="/images/parallax/blog/arch/5.png" alt=""/>
+						<img src="/assets/images/parallax/blog/arch/5.png" alt=""/>
 					</div>
 					<!-- And only the focal point is left. -->
 					<div class="image-wrapper" id="sixth">
-						<img src="/images/parallax/blog/arch/6.png" alt=""/>
+						<img src="/assets/images/parallax/blog/arch/6.png" alt=""/>
 						<div class="parallaxDivider"></div>
 					</div>
 				</div>
@@ -1169,7 +1169,7 @@
 
 	</div>
 
-	<div id="<cfoutput>#parallaxName#</cfoutput>-lowerDividerImage" style="background-image: url(/images/borders/grey.png); height: 6px;">&nbsp;</div>
+	<div id="<cfoutput>#parallaxName#</cfoutput>-lowerDividerImage" style="background-image: url(/assets/images/borders/grey.png); height: 6px;">&nbsp;</div>
 
 	<div class="footer-container">
 		<footer>
@@ -1186,7 +1186,7 @@
 			<p>Copyright &copy; 2019 Gregory Alexander</p>
 		</footer>
 		<div align="center">
-			<img src="/images/logo/gregoryAlexanderLogo125_190.png" alt="Gregory Alexander Web Design"/>
+			<img src="/assets/images/logo/gregoryAlexanderLogo125_190.png" alt="Gregory Alexander Web Design"/>
 		</div>	
 	</div>
 

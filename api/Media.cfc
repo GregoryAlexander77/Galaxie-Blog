@@ -952,45 +952,45 @@ component displayName="Media" extends="ApiBase" output="false" hint="Galleries, 
 
 					// Get the full path and the name of the file.
 					if (mediaProcessType eq 'post') {
-						imageUrl = application.baseUrl & "/enclosures/post/" & image.serverFile;
+						imageUrl = application.baseUrl & "/assets/enclosures/post/" & image.serverFile;
 					} else if (mediaProcessType eq 'gallery') {
-						imageUrl = application.baseUrl & "/enclosures/gallery/" & image.serverFile;
+						imageUrl = application.baseUrl & "/assets/enclosures/gallery/" & image.serverFile;
 					} else if (mediaProcessType eq 'carousel') {
-						imageUrl = application.baseUrl & "/enclosures/carousel/" & image.serverFile;
+						imageUrl = application.baseUrl & "/assets/enclosures/carousel/" & image.serverFile;
 					} else if (mediaProcessType eq 'headerBackgroundImage' or mediaProcessType eq 'menuBackgroundImage') {
-						imageUrl = application.baseUrl & "/images/header/" & image.serverFile;
+						imageUrl = application.baseUrl & "/assets/images/header/" & image.serverFile;
 					} else if (mediaProcessType eq 'headerBodyDividerImage') {
-						imageUrl = application.baseUrl & "/images/divider/" & image.serverFile;
+						imageUrl = application.baseUrl & "/assets/images/divider/" & image.serverFile;
 					} else if (mediaProcessType contains 'Background') {
-						imageUrl = application.baseUrl & "/images/background/" & image.serverFile;
+						imageUrl = application.baseUrl & "/assets/images/background/" & image.serverFile;
 					} else if (mediaProcessType contains 'Logo' or mediaProcessType eq 'footerImage') {
-						imageUrl = application.baseUrl & "/images/logo/" & image.serverFile;
+						imageUrl = application.baseUrl & "/assets/images/logo/" & image.serverFile;
 					} else if (arguments.mediaProcessType eq 'mediaVideoCoverUrl') {
-						imageUrl = application.baseUrl & "/enclosures/videos/" & image.serverFile;
+						imageUrl = application.baseUrl & "/assets/enclosures/videos/" & image.serverFile;
 					} else if (arguments.mediaProcessType eq 'heroCoverImage') {
-						imageUrl = application.baseUrl & "/enclosures/" & image.serverFile;
+						imageUrl = application.baseUrl & "/assets/enclosures/" & image.serverFile;
 					} else if (arguments.mediaProcessType eq 'profilePicture' or arguments.mediaProcessType eq 'userBio') {
-						imageUrl = application.baseUrl & "/images/photo/" & image.serverFile;
+						imageUrl = application.baseUrl & "/assets/images/photo/" & image.serverFile;
 					// Custom content types
 					} else if (arguments.mediaProcessType contains 'header') {
-						imageUrl = application.baseUrl & "/images/header/" & image.serverFile;
+						imageUrl = application.baseUrl & "/assets/images/header/" & image.serverFile;
 					} else if (arguments.mediaProcessType contains 'window') {
-						imageUrl = application.baseUrl & "/images/windows/" & image.serverFile;
+						imageUrl = application.baseUrl & "/assets/images/windows/" & image.serverFile;
 					} else if (arguments.mediaProcessType contains 'pod') {
-						imageUrl = application.baseUrl & "/images/pods/" & image.serverFile;
+						imageUrl = application.baseUrl & "/assets/images/pods/" & image.serverFile;
 					} else if (arguments.mediaProcessType contains 'footer') {
-						imageUrl = application.baseUrl & "/images/footer/" & image.serverFile;
+						imageUrl = application.baseUrl & "/assets/images/footer/" & image.serverFile;
 					} else {
 						// Standard pathway
-						imageUrl = application.baseUrl & "/enclosures/" & image.serverFile;
+						imageUrl = application.baseUrl & "/assets/enclosures/" & image.serverFile;
 					}
 
 					// Set the thumbnail path
 					if (createThumbnail) {
 						if (mediaProcessType contains 'Background') {
-							imageThumbnailUrl = application.baseUrl & "/images/background/thumbnails/" & image.serverFile;
+							imageThumbnailUrl = application.baseUrl & "/assets/images/background/thumbnails/" & image.serverFile;
 						} else {
-							imageThumbnailUrl = application.baseUrl & "/enclosures/thumbnails/" & image.serverFile;
+							imageThumbnailUrl = application.baseUrl & "/assets/enclosures/thumbnails/" & image.serverFile;
 						}
 					} else {
 						// There is no thumbnail
@@ -1123,7 +1123,7 @@ component displayName="Media" extends="ApiBase" output="false" hint="Galleries, 
 
 					/* B1) Update the theme setting table. 5.0 (2026-10-19): the logos too (logoImage, logoImageMobile and
 					defaultLogoImageForSocialMediaShare) - a logo uploaded in Theme Settings was saved as a file but never set on the
-					theme, so it was gone when Theme Settings reloaded. Theme pictures are stored from /images/ on, without the blog's
+					theme, so it was gone when Theme Settings reloaded. Theme pictures are stored from /assets/images/ on, without the blog's
 					base URL (as Theme Settings' own save does); with it, a blog in a folder showed /blog/blog/images/... */
 					if (arguments.mediaProcessType contains 'Background' or arguments.mediaProcessType eq 'footerImage'
 							or listFindNoCase("logoImage,logoImageMobile,defaultLogoImageForSocialMediaShare", arguments.mediaProcessType)) {
@@ -1433,7 +1433,7 @@ component displayName="Media" extends="ApiBase" output="false" hint="Galleries, 
 					mimeType = fileGetMimeType( video.ServerDirectory & '/' & video.ServerFile, true );
 
 					// Set our final destination.
-					destination = expandPath("#application.baseUrl#/enclosures/videos/");
+					destination = expandPath("#application.baseUrl#/assets/enclosures/videos/");
 
 					// Move the file to the final destination.
 					cffile(
@@ -1443,7 +1443,7 @@ component displayName="Media" extends="ApiBase" output="false" hint="Galleries, 
 						mode="644");
 
 					// Get the full path and the name of the file
-					videoUrl = application.baseUrl & "/enclosures/videos/" & video.serverFile;
+					videoUrl = application.baseUrl & "/assets/enclosures/videos/" & video.serverFile;
 
 					// See if the enclosure record already exists
 					if (len(arguments.postId)) {
@@ -1989,7 +1989,7 @@ component displayName="Media" extends="ApiBase" output="false" hint="Galleries, 
 
 					// Set our final destination.
 					if (arguments.fileType eq 'webVttFile') {
-						destination = expandPath("#application.baseUrl#/enclosures/videos/");
+						destination = expandPath("#application.baseUrl#/assets/enclosures/videos/");
 					}
 
 					// Move the file to the final destination.
@@ -2000,7 +2000,7 @@ component displayName="Media" extends="ApiBase" output="false" hint="Galleries, 
 						mode="644");
 
 					// Get the full path and the name of the file
-					fileUrl = application.baseUrl & "/enclosures/videos/" & file.serverFile;
+					fileUrl = application.baseUrl & "/assets/enclosures/videos/" & file.serverFile;
 					// Get the mediaId for this enclosure.
 					mediaId = application.blog.media.getEnclosureMediaIdByPostId(arguments.postId);
 					// Read the file. We will pass back the WebVtt file contents back to the editor

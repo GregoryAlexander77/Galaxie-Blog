@@ -31,7 +31,7 @@ Note: the following logic should not be cached as each theme may return a differ
 	showFooterLogoAboveContent = false;
 	// A logo mark (2026-10-26, owner): a theme's starting mark (images/logo/themes) or a sample mark the Site Wizard saved beside the
 	// theme's own site name (site-mark-*) shows in the footer at twice its header size - see siteFooterMark in blogContentCss.cfm.
-	footerLogoClass = "siteFooterLogo" & (findNoCase("/images/logo/themes/", footerImage) or findNoCase("/site-mark-", footerImage) ? " siteFooterMark" : "");
+	footerLogoClass = "siteFooterLogo" & (findNoCase("/assets/images/logo/themes/", footerImage) or findNoCase("/site-mark-", footerImage) ? " siteFooterMark" : "");
 	if (displayContentOutputData and len(footerImage)) {
 		try {
 			showFooterLogoAboveContent = len(application.events.getSetting(0, "setupFooterHash", "")) and hash(toString(contentOutputData)) eq application.events.getSetting(0, "setupFooterHash", "");

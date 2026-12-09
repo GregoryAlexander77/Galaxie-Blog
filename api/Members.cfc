@@ -599,9 +599,9 @@ component displayName="Members" extends="ApiBase" output="false" hint="Member ac
 	remote function uploadGuestPicture(
 		required string csrfToken = "",
 		guestPicture = "" hint="The uploaded file's form field (read with cffile upload)."
-	) returnformat="json" output="false" hint="A guest card's picture (window 103, 2026-10-16): saved to /images/photo/guest/ under a random name, so uploads never replace each other. JPG, PNG, GIF or WebP up to 5 MB, and it has to be a real image. Returns { success, url, errorMessage }; the editor puts the url in its Picture field." {
+	) returnformat="json" output="false" hint="A guest card's picture (window 103, 2026-10-16): saved to /assets/images/photo/guest/ under a random name, so uploads never replace each other. JPG, PNG, GIF or WebP up to 5 MB, and it has to be a real image. Returns { success, url, errorMessage }; the editor puts the url in its Picture field." {
 		var response = { "success": false, "url": "", "errorMessage": "" };
-		var folder = expandPath(application.baseUrl & "/images/photo/guest/");
+		var folder = expandPath(application.baseUrl & "/assets/images/photo/guest/");
 		var uploaded = {};
 		var tempFile = "";
 		var extension = "";
@@ -633,7 +633,7 @@ component displayName="Members" extends="ApiBase" output="false" hint="Member ac
 					cffile(action="move", source=tempFile, destination=folder & fileName);
 					if (not onWindows) { fileSetAccessMode(folder & fileName, "644"); }
 					response[ "success" ] = true;
-					response[ "url" ] = application.baseUrl & "/images/photo/guest/" & fileName;
+					response[ "url" ] = application.baseUrl & "/assets/images/photo/guest/" & fileName;
 				}
 				if (fileExists(tempFile)) { fileDelete(tempFile); }
 			} catch (any cfcatch) {
@@ -713,10 +713,10 @@ component displayName="Members" extends="ApiBase" output="false" hint="Member ac
 	remote function memberUploadPicture(
 		string csrf = "",
 		memberPicture = "" hint="The uploaded file's form field (read with cffile upload)."
-	) returnformat="json" output="false" hint="My account (2026-10-17): the signed-in member's own picture, saved to /images/photo/member/ under a random name. JPG, PNG, GIF or WebP up to 5 MB, and it has to be a real image. Replaces their old one. Returns { success, url, errorMessage }." {
+	) returnformat="json" output="false" hint="My account (2026-10-17): the signed-in member's own picture, saved to /assets/images/photo/member/ under a random name. JPG, PNG, GIF or WebP up to 5 MB, and it has to be a real image. Replaces their old one. Returns { success, url, errorMessage }." {
 		var response = { "success": false, "url": "", "errorMessage": "Please sign in again." };
 		var member = {};
-		var folder = expandPath(application.baseUrl & "/images/photo/member/");
+		var folder = expandPath(application.baseUrl & "/assets/images/photo/member/");
 		var uploaded = {};
 		var tempFile = "";
 		var extension = "";
@@ -746,9 +746,9 @@ component displayName="Members" extends="ApiBase" output="false" hint="Member ac
 					fileName = "member-" & lCase(left(hash(createUUID() & rand("SHA1PRNG"), "SHA-256"), 16)) & "." & extension;
 					cffile(action="move", source=tempFile, destination=folder & fileName);
 					if (not onWindows) { fileSetAccessMode(folder & fileName, "644"); }
-					application.members.setPicture(member.memberId, application.baseUrl & "/images/photo/member/" & fileName);
+					application.members.setPicture(member.memberId, application.baseUrl & "/assets/images/photo/member/" & fileName);
 					response[ "success" ] = true;
-					response[ "url" ] = application.baseUrl & "/images/photo/member/" & fileName;
+					response[ "url" ] = application.baseUrl & "/assets/images/photo/member/" & fileName;
 				}
 				if (fileExists(tempFile)) { fileDelete(tempFile); }
 			} catch (any cfcatch) {

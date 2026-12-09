@@ -27,7 +27,7 @@ Set before including:
 	// Not "Full screen" (2026-10-25): on a computer a post's hero stays in the post's width (design B, 10-22).
 	heroCardNames = { "classic": "Classic", "held": "Tall, held", "band": "Tall band", "magazine": "Magazine", "parallax": "Parallax" };
 	// A picture that ships with every blog (a theme background).
-	heroCardPicture = application.baseUrl & "/images/background/themes/antelopCanyon.webp";
+	heroCardPicture = application.baseUrl & "/assets/images/background/themes/antelopCanyon.webp";
 </cfscript>
 <cfif not structKeyExists(request, "heroStyleCardsCss")>
 <cfset request.heroStyleCardsCss = true>

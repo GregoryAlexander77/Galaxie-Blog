@@ -232,12 +232,12 @@ component displayName="Feeds" extends="GalaxieService" output="true" hint="The R
 				if (len(mediaPath)) {
 					if (mimetype neq "") {
 						writeOutput("
-				<enclosure url=""#xmlFormat( application.blogHostUrl & '/enclosures/' & getFileFromPath(mediaPath) )#"" length=""#mediaSize#"" type=""#mimetype#""></enclosure>
+				<enclosure url=""#xmlFormat( application.blogHostUrl & '/assets/enclosures/' & getFileFromPath(mediaPath) )#"" length=""#mediaSize#"" type=""#mimetype#""></enclosure>
 				");
 					} else {
 						// cfif len(mediaPath)
 						writeOutput("
-				<enclosure url=""#xmlFormat( application.blogHostUrl & '/enclosures/' & getFileFromPath(mediaPath) )#"" length=""#mediaSize#"" type=""image/jpeg""></enclosure>
+				<enclosure url=""#xmlFormat( application.blogHostUrl & '/assets/enclosures/' & getFileFromPath(mediaPath) )#"" length=""#mediaSize#"" type=""image/jpeg""></enclosure>
 				");
 					}
 					// cfif len(mimetype)
@@ -394,7 +394,7 @@ component displayName="Feeds" extends="GalaxieService" output="true" hint="The R
 					if (isNumeric(thisPost["MediaSize"])) {
 						writeOutput(" length=""#thisPost["MediaSize"]#""");
 					}
-					writeOutput(" href=""#xmlFormat(feedHostUrl & '/enclosures/' & getFileFromPath(thisPost["MediaPath"]))#""/>");
+					writeOutput(" href=""#xmlFormat(feedHostUrl & '/assets/enclosures/' & getFileFromPath(thisPost["MediaPath"]))#""/>");
 				}
 				writeOutput("
 	</entry>");

@@ -178,8 +178,8 @@ public struct function saveBookingType(required struct data) output="false" hint
 		entity.setName(name);
 		entity.setCategory(left(trim(structKeyExists(d, "category") ? d.category : ""), 100));
 		entity.setDescription(left(trim(replace(structKeyExists(d, "description") ? d.description : "", chr(13), "", "all")), 4000));
-		// The picture: only one uploaded to this blog's /images/bookings/ (uploadShopProductImage with folder bookings), or none.
-		entity.setImageUrl(structKeyExists(d, "imageUrl") and isSimpleValue(d.imageUrl) and reFind("^" & application.baseUrl & "/images/bookings/[a-z0-9]+\.(jpg|jpeg|png|webp|gif)$", d.imageUrl) ? d.imageUrl : "");
+		// The picture: only one uploaded to this blog's /assets/images/bookings/ (uploadShopProductImage with folder bookings), or none.
+		entity.setImageUrl(structKeyExists(d, "imageUrl") and isSimpleValue(d.imageUrl) and reFind("^" & application.baseUrl & "/assets/images/bookings/[a-z0-9]+\.(jpg|jpeg|png|webp|gif)$", d.imageUrl) ? d.imageUrl : "");
 		entity.setDurationMinutes(duration);
 		entity.setStartIntervalMinutes(startInterval);
 		entity.setBufferBeforeMinutes(min(wholeNumber(d, "bufferBeforeMinutes", 0), 480));

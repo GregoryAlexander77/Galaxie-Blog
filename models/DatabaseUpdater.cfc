@@ -199,6 +199,14 @@ component displayname="DatabaseUpdater" output="false" hint="Brings an existing 
 	//	Helpers for the update scripts in /installer/updates/
 	//*****************************************************************************************
 
+	public array function getRunLog() output="false" hint="The lines addToLog collected (the picture move check page shows them)." {
+		return variables.runLog;
+	}
+
+	public void function clearRunLog() output="false" {
+		variables.runLog = [];
+	}
+
 	public void function addToLog(
 		required string message
 	) output="false" hint="Adds a line to the log that is shown to the administrator when the update finishes." {
@@ -708,6 +716,369 @@ component displayname="DatabaseUpdater" output="false" hint="Brings an existing 
 		}
 		return result;
 
+	}
+
+	//****************************************************************************************
+	//	Moving a folder of pictures (2026-12-09: images/ and enclosures/ moved into assets/)
+	//*****************************************************************************************
+
+	public struct function moveFolderContents(
+		required string fromFolder hint="Relative to the blog's root directory, eg. enclosures.",
+		required string toFolder hint="Relative to the blog's root directory, eg. assets/enclosures.",
+		boolean dryRun=false hint="Only count what would be moved; nothing is changed.",
+		numeric timeLimitSeconds=1500 hint="Stops after this long; running it again goes on where it stopped."
+	) output="false" hint="Moves every file of a folder to another folder, one file at a time: copy, check that the copy is the same (size, and the bytes for files up to 50 MB), and only then remove the original. A file the new folder already has the same is removed from the old folder; one it has but different is left where it is and reported. Safe to stop and run again. Returns { files, bytes, moved, same, conflicts, failed, remaining }." {
+
+		var canonicalRoot = createObject("java", "java.io.File").init(variables.rootDirectory).getCanonicalPath();
+		var fromPath = variables.rootDirectory & reReplace(replace(trim(arguments.fromFolder), "\", "/", "all"), "/$", "");
+		var toPath = variables.rootDirectory & reReplace(replace(trim(arguments.toFolder), "\", "/", "all"), "/$", "");
+		var result = { "files": 0, "bytes": 0, "moved": 0, "same": 0, "conflicts": [], "failed": [], "remaining": 0 };
+		var files = "";
+		var source = "";
+		var target = "";
+		var relativePath = "";
+		var started = getTickCount();
+		var i = 0;
+		var folderPath = "";
+
+		for (folderPath in [fromPath, toPath]) {
+			if (find("..", folderPath) or compareNoCase(left(createObject("java", "java.io.File").init(folderPath).getCanonicalPath(), len(canonicalRoot)), canonicalRoot) neq 0) {
+				addToLog("Skipped moving #arguments.fromFolder#, it is not a folder of this blog.");
+				return result;
+			}
+		}
+		if (not directoryExists(fromPath)) {
+			return result;
+		}
+
+		cfdirectory(action="list", directory=fromPath, recurse=true, type="file", name="files");
+		result.files = files.recordCount;
+		for (i = 1; i lte files.recordCount; i++) {
+			result.bytes += files.size[i];
+		}
+		if (arguments.dryRun) {
+			for (i = 1; i lte files.recordCount; i++) {
+				relativePath = mid(replace(files.directory[i], "\", "/", "all") & "/" & files.name[i], len(replace(fromPath, "\", "/", "all")) + 2, 2000);
+				target = toPath & "/" & relativePath;
+				if (fileExists(target)) {
+					if (sameFile(files.directory[i] & "/" & files.name[i], target)) {
+						result.same++;
+					} else {
+						arrayAppend(result.conflicts, relativePath);
+					}
+				} else {
+					result.moved++;
+				}
+			}
+			return result;
+		}
+
+		for (i = 1; i lte files.recordCount; i++) {
+			if ((getTickCount() - started) / 1000 gt arguments.timeLimitSeconds) {
+				result.remaining = files.recordCount - i + 1;
+				break;
+			}
+			source = files.directory[i] & "/" & files.name[i];
+			relativePath = mid(replace(files.directory[i], "\", "/", "all") & "/" & files.name[i], len(replace(fromPath, "\", "/", "all")) + 2, 2000);
+			target = toPath & "/" & relativePath;
+			try {
+				if (fileExists(target)) {
+					if (sameFile(source, target)) {
+						fileDelete(source);
+						result.same++;
+					} else {
+						arrayAppend(result.conflicts, relativePath);
+					}
+					continue;
+				}
+				if (not directoryExists(getDirectoryFromPath(target))) {
+					cfdirectory(action="create", directory=getDirectoryFromPath(target), recurse=true);
+				}
+				fileCopy(source, target);
+				if (sameFile(source, target)) {
+					fileDelete(source);
+					result.moved++;
+				} else {
+					// The copy isn't right: take it away again and keep the original.
+					try { fileDelete(target); } catch (any cfcatch) {}
+					arrayAppend(result.failed, relativePath & " (the copy was different)");
+				}
+			} catch (any cfcatch) {
+				arrayAppend(result.failed, relativePath & " (" & cfcatch.message & ")");
+			}
+		}
+
+		// The folders the files were in, once they are empty. The old folder itself goes too when nothing is left in it.
+		if (result.remaining eq 0 and not arrayLen(result.conflicts) and not arrayLen(result.failed)) {
+			removeEmptyFolders(fromPath);
+		}
+		addToLog("#arguments.fromFolder# to #arguments.toFolder#: moved #result.moved# file#result.moved eq 1 ? '' : 's'#" & (result.same ? ", #result.same# already there" : "") & (arrayLen(result.conflicts) ? ", #arrayLen(result.conflicts)# left in #arguments.fromFolder# because #arguments.toFolder# has a different file with the same name (#arrayToList(arraySlice(result.conflicts, 1, min(10, arrayLen(result.conflicts))), ', ')#)" : "") & (arrayLen(result.failed) ? ", #arrayLen(result.failed)# could not be moved (#arrayToList(arraySlice(result.failed, 1, min(10, arrayLen(result.failed))), ', ')#)" : "") & (result.remaining ? ", #result.remaining# still to move" : "") & ".");
+		return result;
+
+	}
+
+	private boolean function sameFile(required string a, required string b) output="false" hint="The same size, and for files up to 50 MB the same bytes." {
+		var aInfo = getFileInfo(arguments.a);
+		var bInfo = getFileInfo(arguments.b);
+		if (aInfo.size neq bInfo.size) {
+			return false;
+		}
+		if (aInfo.size gt 52428800) {
+			return true;
+		}
+		return hash(fileReadBinary(arguments.a), "SHA-256") eq hash(fileReadBinary(arguments.b), "SHA-256");
+	}
+
+	private void function removeEmptyFolders(required string path) output="false" hint="Removes the folder and the folders in it that hold no files." {
+		var folders = "";
+		var i = 0;
+		if (not directoryExists(arguments.path)) {
+			return;
+		}
+		cfdirectory(action="list", directory=arguments.path, recurse=true, type="dir", name="folders");
+		// Deepest first.
+		cfquery(name="folders", dbtype="query") {
+			writeOutput("SELECT directory, name FROM folders ORDER BY directory DESC, name DESC");
+		}
+		for (i = 1; i lte folders.recordCount; i++) {
+			try {
+				if (arrayLen(directoryList(folders.directory[i] & "/" & folders.name[i])) eq 0) {
+					directoryDelete(folders.directory[i] & "/" & folders.name[i]);
+				}
+			} catch (any cfcatch) {}
+		}
+		try {
+			if (arrayLen(directoryList(arguments.path)) eq 0) {
+				directoryDelete(arguments.path);
+			}
+		} catch (any cfcatch) {}
+	}
+
+	public numeric function rewriteMediaAddresses(
+		string folders="images,enclosures" hint="The folders that moved into assets/.",
+		boolean dryRun=false hint="Only count the values that would change."
+	) output="false" hint="Changes the saved addresses of the pictures and files in images/ and enclosures/ to assets/images/ and assets/enclosures/ in every text column of every table (2026-12-09). Only this blog's own addresses change: the site address with this blog's folder (eg. https://www.example.com/blog/images/...), the folder address (/blog/images/...), {baseUrl}/images/..., the path on the server, and /images/... when this blog has that file. Other sites' addresses and code samples (pre blocks) are left alone. Safe to run more than once. Returns how many values changed." {
+
+		var entityFolder = variables.rootDirectory & "models/entities";
+		var entityFiles = directoryList(entityFolder, false, "name", "*.cfc");
+		var entityFile = "";
+		var entityName = "";
+		var meta = "";
+		var prop = "";
+		var columns = [];
+		var rows = [];
+		var row = "";
+		var value = "";
+		var newValue = "";
+		var changed = 0;
+		var total = 0;
+		var whereClause = "";
+		var params = {};
+		var folder = "";
+		var i = 0;
+		var rawTables = [
+			"PostRevision": "PostRevisionId,Snapshot",
+			"PostAutosave": "PostAutosaveId,Body,Description",
+			"MemberPicture": "MemberPictureId,Picture",
+			"PersonCard": "PersonCardId,ProfilePicture,Biography",
+			"Scene": "SceneId,SettingsJson",
+			"SceneSection": "SceneSectionId,Html,DataJson",
+			"SceneLayer": "SceneLayerId,Src,SrcPhone"
+		];
+
+		for (entityFile in entityFiles) {
+			entityName = reReplaceNoCase(entityFile, "\.cfc$", "");
+			try {
+				meta = getComponentMetadata(application.modelsComponentPath & ".entities." & entityName);
+			} catch (any cfcatch) {
+				continue;
+			}
+			if (not isBoolean(meta.persistent ?: "") or not meta.persistent) {
+				continue;
+			}
+			columns = [];
+			for (prop in (meta.properties ?: [])) {
+				if (len(prop.fieldtype ?: "") and prop.fieldtype neq "column") { continue; }
+				if (isBoolean(prop.persistent ?: "") and not prop.persistent) { continue; }
+				if (listFindNoCase("string,text,clob,varchar,char", prop.ormtype ?: "string")) {
+					arrayAppend(columns, prop.name);
+				}
+			}
+			for (prop in columns) {
+				whereClause = "";
+				params = {};
+				i = 0;
+				for (folder in listToArray(arguments.folders)) {
+					i++;
+					whereClause = listAppend(whereClause, "#prop# like :p#i#", chr(1));
+					params["p#i#"] = "%" & folder & "%";
+				}
+				whereClause = replace(whereClause, chr(1), " or ", "all");
+				try {
+					rows = ormExecuteQuery("from #entityName# where #whereClause#", params);
+				} catch (any cfcatch) {
+					continue;
+				}
+				changed = 0;
+				for (row in rows) {
+					value = invoke(row, "get#prop#");
+					if (isNull(value) or not isSimpleValue(value)) { continue; }
+					newValue = rewriteMediaText(value, arguments.folders);
+					if (compare(newValue, value) neq 0) {
+						if (not arguments.dryRun) {
+							invoke(row, "set#prop#", [newValue]);
+							entitySave(row);
+						}
+						changed++;
+					}
+				}
+				if (changed) {
+					addToLog((arguments.dryRun ? "Would update" : "Updated") & " the picture addresses in #changed# #entityName#.#prop# value#changed eq 1 ? '' : 's'#.");
+					total += changed;
+				}
+			}
+		}
+
+		// The tables that the blog makes with SQL rather than ORM (revisions, autosaves, scenes, member pictures, person cards). Each is table: "key column, text columns".
+		for (entityName in rawTables) {
+			if (not tableExists(entityName)) { continue; }
+			var rawKey = listFirst(rawTables[entityName]);
+			for (prop in listToArray(listRest(rawTables[entityName]))) {
+				whereClause = "";
+				params = {};
+				i = 0;
+				for (folder in listToArray(arguments.folders)) {
+					i++;
+					whereClause = listAppend(whereClause, "#prop# LIKE :p#i#", chr(1));
+					params["p#i#"] = { value: "%" & folder & "%", cfsqltype: "cf_sql_varchar" };
+				}
+				whereClause = replace(whereClause, chr(1), " OR ", "all");
+				try {
+					rows = queryExecute("SELECT #rawKey# AS RowKey, #prop# AS RowValue FROM #entityName# WHERE #whereClause#", params, { datasource: application.dsn });
+				} catch (database cfcatch) {
+					continue;
+				}
+				changed = 0;
+				for (row in rows) {
+					value = row.RowValue;
+					if (not len(value)) { continue; }
+					newValue = rewriteMediaText(value, arguments.folders);
+					if (compare(newValue, value) neq 0) {
+						if (not arguments.dryRun) {
+							queryExecute("UPDATE #entityName# SET #prop# = :newValue WHERE #rawKey# = :rowKey",
+								{ newValue: { value: newValue, cfsqltype: "cf_sql_longvarchar" }, rowKey: { value: row.RowKey, cfsqltype: "cf_sql_integer" } },
+								{ datasource: application.dsn });
+						}
+						changed++;
+					}
+				}
+				if (changed) {
+					addToLog((arguments.dryRun ? "Would update" : "Updated") & " the picture addresses in #changed# #entityName#.#prop# value#changed eq 1 ? '' : 's'#.");
+					total += changed;
+				}
+			}
+		}
+		return total;
+
+	}
+
+	public string function rewriteMediaText(
+		required string text,
+		string folders="images,enclosures"
+	) output="false" hint="One value of rewriteMediaAddresses: this blog's addresses of the moved folders, outside of code samples." {
+
+		var result = "";
+		var position = 1;
+		var sampleStart = 0;
+		var sampleEnd = 0;
+		var part = "";
+
+		while (position lte len(arguments.text)) {
+			sampleStart = reFindNoCase("<pre[\s>]", arguments.text, position);
+			sampleEnd = sampleStart ? findNoCase("</pre>", arguments.text, sampleStart) : 0;
+			part = sampleEnd ? mid(arguments.text, position, sampleStart - position + 1) : mid(arguments.text, position, len(arguments.text));
+			result &= rewriteMediaPart(part, arguments.folders);
+			if (not sampleEnd) { break; }
+			result &= mid(arguments.text, sampleStart + 1, sampleEnd - sampleStart - 1);
+			position = sampleEnd;
+		}
+		return result;
+
+	}
+
+	private string function rewriteMediaPart(required string text, required string folders) output="false" {
+
+		var baseUrl = application.baseUrl ?: "";
+		var domain = reReplaceNoCase(application.blogDomain ?: "", "^www\.", "");
+		var folderAlternatives = replace(arguments.folders, ",", "|", "all");
+		var patternText = "";
+		var pattern = "";
+		var matcher = "";
+		var out = createObject("java", "java.lang.StringBuffer").init();
+		var site = "";
+		var base = "";
+		var placeholder = "";
+		var folder = "";
+		var rest = "";
+		var ours = false;
+		var root = "";
+		var rootForward = "";
+		var v = arguments.text;
+		var pathFolder = "";
+
+		// The path on the server (a MediaPath), with either kind of slash.
+		root = reReplace(variables.rootDirectory, "[/\\]$", "");
+		rootForward = replace(root, "\", "/", "all");
+		for (pathFolder in listToArray(arguments.folders)) {
+			v = reReplaceNoCase(v, "(" & reEscape(root) & "|" & reEscape(rootForward) & ")([/\\])" & pathFolder & "([/\\])", "\1\2assets\2" & pathFolder & "\3", "all");
+		}
+
+		// An address: the site (optional), this blog's folder (optional) or {baseUrl}, then /images/ or /enclosures/ (a doubled
+		// slash after the blog's folder, eg. /blog//enclosures/, is made single). Not inside
+		// another address (no letter, dot, dash or slash just before it).
+		patternText = "(?i)(?<![\w.\-/])((?:https?:)?//(?:www\.)?" & javaEscape(domain) & "(?::\d+)?)?" & "(?:(\{baseUrl\}|" & javaEscape(baseUrl) & ")/+|/)" & "(" & folderAlternatives & ")/([^""'\s<>()?##\\]+)";
+		if (not len(domain)) {
+			patternText = "(?i)(?<![\w.\-/])()" & "(?:(\{baseUrl\}|" & javaEscape(baseUrl) & ")/+|/)" & "(" & folderAlternatives & ")/([^""'\s<>()?##\\]+)";
+		}
+		pattern = createObject("java", "java.util.regex.Pattern").compile(patternText);
+		matcher = pattern.matcher(javaCast("string", v));
+		while (matcher.find()) {
+			site = matcher.group(1) ?: "";
+			base = matcher.group(2) ?: "";
+			folder = matcher.group(3);
+			rest = matcher.group(4);
+			if (base eq "{baseUrl}" or (len(baseUrl) and base eq baseUrl)) {
+				ours = true;
+			} else if (len(baseUrl)) {
+				// The blog is in a folder (eg. /blog) and the address isn't: /images/ may be the main site's folder. Only when this
+				// blog has the file.
+				ours = blogHasFile(folder, rest);
+			} else {
+				// The blog is the site: /images/ is this blog's folder.
+				ours = true;
+			}
+			if (ours) {
+				matcher.appendReplacement(out, matcher.quoteReplacement(site & base & "/assets/" & folder & "/" & rest));
+			} else {
+				matcher.appendReplacement(out, matcher.quoteReplacement(matcher.group(0)));
+			}
+		}
+		matcher.appendTail(out);
+		return out.toString();
+
+	}
+
+	private boolean function blogHasFile(required string folder, required string rest) output="false" {
+		var relativePath = arguments.folder & "/" & urlDecode(arguments.rest);
+		return fileExists(variables.rootDirectory & "assets/" & relativePath) or fileExists(variables.rootDirectory & relativePath);
+	}
+
+	private string function reEscape(required string text) output="false" {
+		return reReplace(arguments.text, "([.\\+*?\[\^\]$(){}=!<>|:\-##/])", "\\\1", "all");
+	}
+
+	private string function javaEscape(required string text) output="false" {
+		return createObject("java", "java.util.regex.Pattern").quote(javaCast("string", arguments.text));
 	}
 
 	public void function removeFiles(

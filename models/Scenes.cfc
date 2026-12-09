@@ -708,7 +708,7 @@ public string function getFontFaceCss(required string sceneJson) output="false"
 
 public struct function saveUploadedImage(required string fileField) output="false"
 		hint="Saves a picture uploaded from the Scene editor to enclosures/scenes/ under a new name, plus a smaller copy for phones when it is wide. Returns { location, phoneLocation } with {baseUrl} in front, as scenes store them." {
-	var folder = expandPath(application.baseUrl & "/enclosures/scenes/");
+	var folder = expandPath(application.baseUrl & "/assets/enclosures/scenes/");
 	var tempFolder = getTempDirectory();
 	var uploaded = "";
 	var ext = "";
@@ -729,7 +729,7 @@ public struct function saveUploadedImage(required string fileField) output="fals
 			throw(type="GalaxieBlog.Scenes", message="Pick a JPG, PNG, WebP or GIF picture under 15 MB.");
 		}
 		cffile(action="move", source="#uploaded.serverDirectory#/#uploaded.serverFile#", destination="#folder##baseName#.#ext#");
-		result.location = "{baseUrl}/enclosures/scenes/" & baseName & "." & ext;
+		result.location = "{baseUrl}/assets/enclosures/scenes/" & baseName & "." & ext;
 		// A copy 800 pixels wide for phones, when the picture is wider than that (not for GIFs, which may be animated).
 		if (ext neq "gif" and (ext neq "webp" or application.imageEngineSupportsWebP)) {
 			try {
@@ -737,7 +737,7 @@ public struct function saveUploadedImage(required string fileField) output="fals
 				if (img.width gt 1000) {
 					imageResize(img, 800, "", "highestQuality");
 					imageWrite(img, folder & baseName & "-phone." & ext, 0.85, true);
-					result.phoneLocation = "{baseUrl}/enclosures/scenes/" & baseName & "-phone." & ext;
+					result.phoneLocation = "{baseUrl}/assets/enclosures/scenes/" & baseName & "-phone." & ext;
 				}
 			} catch (any cfcatch) {
 				// No phone copy; the full picture is used on phones too.

@@ -4,47 +4,47 @@ component displayname="Image" hint="Cfc to convert ColdFusion objects into prope
 		// Set our final destination. To reduce potential confilict between the image names, we are saving each type of media in its own folder
 		switch (arguments.mediaProcessType) {
 			case "comment":
-				destination = expandPath("#application.baseUrl#/enclosures/comment");
+				destination = expandPath("#application.baseUrl#/assets/enclosures/comment");
 				break;
 			case "enclosure":
-				destination = expandPath("#application.baseUrl#/enclosures");
+				destination = expandPath("#application.baseUrl#/assets/enclosures");
 				break;
 			case "mediaVideoCoverUrl":
-				destination = expandPath("#application.baseUrl#/enclosures/videos");
+				destination = expandPath("#application.baseUrl#/assets/enclosures/videos");
 				break;
 			case "gallery":
-				destination = expandPath("#application.baseUrl#/enclosures/gallery");
+				destination = expandPath("#application.baseUrl#/assets/enclosures/gallery");
 				break;
 			case "carousel":
-				destination = expandPath("#application.baseUrl#/enclosures/carousel");
+				destination = expandPath("#application.baseUrl#/assets/enclosures/carousel");
 				break;
 			case "post":
-				destination = expandPath("#application.baseUrl#/enclosures/post");
+				destination = expandPath("#application.baseUrl#/assets/enclosures/post");
 				break;
 			// Theme related images
 			case "blogBackgroundImage":
-				destination = expandPath("#application.baseUrl#/images/background");
+				destination = expandPath("#application.baseUrl#/assets/images/background");
 				break;
 			case "blogBackgroundImageMobile":
-				destination = expandPath("#application.baseUrl#/images/background");
+				destination = expandPath("#application.baseUrl#/assets/images/background");
 				break;
 			case "headerBackgroundImage":
-				destination = expandPath("#application.baseUrl#/images/header");
+				destination = expandPath("#application.baseUrl#/assets/images/header");
 				break;
 			case "menuBackgroundImage":
-				destination = expandPath("#application.baseUrl#/images/header");
+				destination = expandPath("#application.baseUrl#/assets/images/header");
 				break;
 			case "logoImage":
-				destination = expandPath("#application.baseUrl#/images/logo");
+				destination = expandPath("#application.baseUrl#/assets/images/logo");
 				break;
 			case "logoImageMobile":
-				destination = expandPath("#application.baseUrl#/images/logo");
+				destination = expandPath("#application.baseUrl#/assets/images/logo");
 				break;
 			case "defaultLogoImageForSocialMediaShare":
-				destination = expandPath("#application.baseUrl#/images/logo");
+				destination = expandPath("#application.baseUrl#/assets/images/logo");
 				break;
 			case "footerImage":
-				destination = expandPath("#application.baseUrl#/images/logo");
+				destination = expandPath("#application.baseUrl#/assets/images/logo");
 				break;
 		}
 		// Return it.
@@ -74,8 +74,8 @@ component displayname="Image" hint="Cfc to convert ColdFusion objects into prope
 		debug = false;
 		thumbNailWidth = "235";
 		thumbNailHeight = "138";
-		// Set our final destination (#application.baseUrl#\enclosures\thumbnails).
-		destination = expandPath("#application.baseUrl#\enclosures\thumbnails");
+		// Set our final destination (#application.baseUrl#\assets\enclosures\thumbnails).
+		destination = expandPath("#application.baseUrl#\assets\enclosures\thumbnails");
 		if (debug) {
 			writeOutput("Destination:");
 			writeOutput("#destination#\#arguments.imageName#");

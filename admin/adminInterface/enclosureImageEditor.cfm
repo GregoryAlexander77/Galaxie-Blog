@@ -686,7 +686,7 @@
 	  is closed and reopened. --->
 	  <tr valign="middle" style="display:none;">
 		<td align="left" class="<cfoutput>#thisContentClass#</cfoutput>" colspan="2" style="padding: 8px 12px;">
-			<div id="enclosurePreview"><cfoutput>#(len(mediaHtml) ? mediaHtml : '<img src="' & application.baseUrl & '/images/icons/noMedia.png" alt="">')#</cfoutput></div>
+			<div id="enclosurePreview"><cfoutput>#(len(mediaHtml) ? mediaHtml : '<img src="' & application.baseUrl & '/assets/images/icons/noMedia.png" alt="">')#</cfoutput></div>
 		</td>
 	  </tr>
 	  <tr valign="middle">
@@ -700,7 +700,7 @@
 			<!--- window.currentEnclosureEntityType (set 'pageCollection' above) flows into window 77's own content
 			URL automatically, same as window 14 above - see gradientEditor.cfm. --->
 			<button type="button" class="k-button normalFontWeight" onclick="javascript:createAdminInterfaceWindow(77,<cfoutput>#URL.optArgs#</cfoutput>);" title="Colors that blend into each other instead of a picture"><i class="fontAwesomeIcon fas fa-swatchbook"></i> Gradient</button>
-			<button type="button" class="k-button normalFontWeight" onclick="javascript:galaxieConfirm('Remove the picture?', 'It comes off the hero of this collection.', function () { removeMediaEnclosure(); $('#enclosurePreview').html('<img src=&quot;<cfoutput>#application.baseUrl#</cfoutput>/images/icons/noMedia.png&quot; alt=&quot;&quot;>'); });" title="Take the picture off the top of the collection"><i class="fontAwesomeIcon fas fa-trash-can"></i> Remove</button>
+			<button type="button" class="k-button normalFontWeight" onclick="javascript:galaxieConfirm('Remove the picture?', 'It comes off the hero of this collection.', function () { removeMediaEnclosure(); $('#enclosurePreview').html('<img src=&quot;<cfoutput>#application.baseUrl#</cfoutput>/assets/images/icons/noMedia.png&quot; alt=&quot;&quot;>'); });" title="Take the picture off the top of the collection"><i class="fontAwesomeIcon fas fa-trash-can"></i> Remove</button>
 		</td>
 	  </tr>
 	  <cfelse>

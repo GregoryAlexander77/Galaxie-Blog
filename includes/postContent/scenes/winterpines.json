@@ -17,34 +17,34 @@
 			"fadeColour": "#263a5c",
 			"layers": [
 				{
-					"src": "{baseUrl}/images/scenes/winterpines/1.webp",
+					"src": "{baseUrl}/assets/images/scenes/winterpines/1.webp",
 					"depth": 60,
-					"srcPhone": "{baseUrl}/images/scenes/winterpines/1-phone.webp"
+					"srcPhone": "{baseUrl}/assets/images/scenes/winterpines/1-phone.webp"
 				},
 				{
-					"src": "{baseUrl}/images/scenes/winterpines/2.webp",
+					"src": "{baseUrl}/assets/images/scenes/winterpines/2.webp",
 					"depth": 160,
-					"srcPhone": "{baseUrl}/images/scenes/winterpines/2-phone.webp"
+					"srcPhone": "{baseUrl}/assets/images/scenes/winterpines/2-phone.webp"
 				},
 				{
-					"src": "{baseUrl}/images/scenes/winterpines/3.webp",
+					"src": "{baseUrl}/assets/images/scenes/winterpines/3.webp",
 					"depth": 280,
-					"srcPhone": "{baseUrl}/images/scenes/winterpines/3-phone.webp"
+					"srcPhone": "{baseUrl}/assets/images/scenes/winterpines/3-phone.webp"
 				},
 				{
-					"src": "{baseUrl}/images/scenes/winterpines/4.webp",
+					"src": "{baseUrl}/assets/images/scenes/winterpines/4.webp",
 					"depth": 420,
-					"srcPhone": "{baseUrl}/images/scenes/winterpines/4-phone.webp"
+					"srcPhone": "{baseUrl}/assets/images/scenes/winterpines/4-phone.webp"
 				},
 				{
-					"src": "{baseUrl}/images/scenes/winterpines/5.webp",
+					"src": "{baseUrl}/assets/images/scenes/winterpines/5.webp",
 					"depth": 560,
-					"srcPhone": "{baseUrl}/images/scenes/winterpines/5-phone.webp"
+					"srcPhone": "{baseUrl}/assets/images/scenes/winterpines/5-phone.webp"
 				},
 				{
-					"src": "{baseUrl}/images/scenes/winterpines/6.webp",
+					"src": "{baseUrl}/assets/images/scenes/winterpines/6.webp",
 					"depth": 700,
-					"srcPhone": "{baseUrl}/images/scenes/winterpines/6-phone.webp"
+					"srcPhone": "{baseUrl}/assets/images/scenes/winterpines/6-phone.webp"
 				}
 			],
 			"shadow": "soft"

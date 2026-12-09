@@ -17,27 +17,27 @@
 			"fadeColour": "#173126",
 			"layers": [
 				{
-					"src": "{baseUrl}/images/scenes/forest/1.svg",
+					"src": "{baseUrl}/assets/images/scenes/forest/1.svg",
 					"depth": 60
 				},
 				{
-					"src": "{baseUrl}/images/scenes/forest/2.svg",
+					"src": "{baseUrl}/assets/images/scenes/forest/2.svg",
 					"depth": 160
 				},
 				{
-					"src": "{baseUrl}/images/scenes/forest/3.svg",
+					"src": "{baseUrl}/assets/images/scenes/forest/3.svg",
 					"depth": 280
 				},
 				{
-					"src": "{baseUrl}/images/scenes/forest/4.svg",
+					"src": "{baseUrl}/assets/images/scenes/forest/4.svg",
 					"depth": 420
 				},
 				{
-					"src": "{baseUrl}/images/scenes/forest/5.svg",
+					"src": "{baseUrl}/assets/images/scenes/forest/5.svg",
 					"depth": 560
 				},
 				{
-					"src": "{baseUrl}/images/scenes/forest/6.svg",
+					"src": "{baseUrl}/assets/images/scenes/forest/6.svg",
 					"depth": 700
 				}
 			],
