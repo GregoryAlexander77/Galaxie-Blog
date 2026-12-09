@@ -916,7 +916,8 @@ public boolean function setNewPostEmails(required boolean on) output="false" hin
 				queryExecute("UPDATE Subscriber SET SubscribeAll = 1, SubscriberVerified = 1, Active = 1 WHERE SubscriberId = :id", { id = { value = rows.SubscriberId[1], cfsqltype = "cf_sql_integer" } });
 			} else {
 				entity = entityNew("Subscriber");
-				entity.setBlogRef(application.BlogDbObj);
+				// The row from this request, not the copy Application.cfc keeps between requests (2026-12-09).
+				entity.setBlogRef(entityLoadByPK("Blog", application.BlogDbObj.getBlogId()));
 				entity.setSubscriberEmail(lCase(member.email));
 				entity.setSubscriberToken(createUUID());
 				entity.setSubscriberVerified(true);

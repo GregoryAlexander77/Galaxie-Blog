@@ -538,6 +538,7 @@ component displayName="Media" extends="ApiBase" output="false" hint="Galleries, 
 
 		var poolCarouselId = application.blog.media.getHeroImagePoolCarouselId();
 		var poolCarousel = "";
+		var poolBlogOption = "";
 		var getFont = "";
 		var defaultFont = "";
 		var newItem = "";
@@ -575,8 +576,11 @@ component displayName="Media" extends="ApiBase" output="false" hint="Galleries, 
 				poolCarousel.setDate(application.blog.blogNow());
 				entitySave(poolCarousel);
 				ormFlush();
-				application.BlogOptionDbObj.setHeroImagePoolCarouselRef(poolCarousel);
-				entitySave(application.BlogOptionDbObj);
+				// The row from this request, not the copy Application.cfc keeps between requests (2026-12-09).
+				poolBlogOption = entityLoadByPK("BlogOption", application.BlogOptionDbObj.getBlogOptionId());
+				poolBlogOption.setHeroImagePoolCarouselRef(poolCarousel);
+				entitySave(poolBlogOption);
+				application.BlogOptionDbObj = poolBlogOption;
 			}
 
 			/* blog.cfc's getCarousel() inner-joins on CarouselItemTitleFontRef, so any item missing one is

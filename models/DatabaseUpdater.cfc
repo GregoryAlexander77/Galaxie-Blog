@@ -189,6 +189,9 @@ component displayname="DatabaseUpdater" output="false" hint="Brings an existing 
 		try {
 			entityReload(application.BlogDbObj);
 		} catch (any cfcatch) {}
+		// And an update can change saved settings with a query that doesn't go through the entities (eg. 5.25's addresses):
+		// read the Blog and BlogOption rows again on the next request (2026-12-09).
+		structDelete(application, "blogRowsLoaded");
 
 	}
 

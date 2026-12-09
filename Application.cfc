@@ -120,6 +120,9 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 			this.ormSettings.secondaryCacheEnabled = false;
 			// Log SQL (set to true in dev environments)
 			this.ormsettings.logsql = false;
+			// The Blog and BlogOption entities tell the application when they are saved (postUpdate/postInsert), so the settings
+			// kept in memory between requests are read again on the next request (2026-12-09, see loadBlogRows).
+			this.ormsettings.eventhandling = true;
 			// Only use this when debugging: this.ormsettings.skipCFCWithError = true
 			// Set a flag that ORM has been initialized
 			this.ormInitialized = true;
@@ -565,6 +568,9 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 			structDelete(application, "galaxieSwitchesOff");
 			// Make Galaxie.cfc and the other components again on this request (2026-11-23: they are made once per start).
 			structDelete(application, "galaxieServicesBuilt");
+			// Read the Blog and BlogOption rows again, and check the ORM again (2026-12-09: both are kept between requests).
+			structDelete(application, "blogRowsLoaded");
+			structDelete(application, "ormHealthChecked");
 			// Set the common component paths
 			application.baseProxyUrl = getBaseProxyUrl(true);
 			application.baseComponentPath = getBaseComponentPath(true);
@@ -605,7 +611,10 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 		} // if (isDefined("URL.init") or isDefined("URL.reinit"))
 
 		// TODO Check to see if ORM needs to be reloaded. Since CF2023 I have often had errors that one of the columns is missing in one of the entities. This function will check to see if the column exists. If the logic in this function throws an error, it will return a false and we will reload the page.
-		if (len(variables.dsn)) {
+		// 2026-12-09: once per start of the blog (and after ?init, ?reinit or ?reloadOrm), not on every request: it cost a query
+		// on every page view. A missing column shows up right after new files are uploaded, which is when the blog starts again.
+		if (len(variables.dsn) and not structKeyExists(application, "ormHealthChecked")) {
+			application.ormHealthChecked = true;
 			try {
 				Data = ormExecuteQuery("
 					SELECT new Map (
@@ -624,6 +633,8 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 		if (isDefined("URL.reloadOrm") and (canReloadByUrl or variables.reinstallIni or variables.reinstallDb or not getInstalled())) {
 			// 2026-10-13: set the long text columns for this database first (see applyDatabaseOrmTypes) - it otherwise runs only when the application starts, so a newly uploaded entity kept varchar(max) and its table was not created on MySQL/MariaDB.
 			structDelete(application, "ormTypesAppliedFor");
+			structDelete(application, "blogRowsLoaded");
+			structDelete(application, "ormHealthChecked");
 			applyDatabaseOrmTypes();
 			ORMReload();
 		}
@@ -683,8 +694,9 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 		// Get the blog owner. This returns the user name who installed the blog and is used on the bio page.
 		application.blogOwner = getBlogOwner();
 
-		// Enable ORM.
-		initOrm();
+		// 2026-12-09: ORM is set up by the constructor at the top of this file (initOrm), which runs on every request before
+		// this one. It was called here a second time, where it can't change anything any more (ColdFusion reads this.ormSettings
+		// only when the application starts) and only read the settings file again.
 
 		if (variables.debug) {
 			writeOutput("
@@ -946,36 +958,46 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 		//		Load the blog Db Object
 		//****************************************************************************************
 
-		// Load the Blog Db object (there is only one record in this version)
-		application.BlogDbObj = entityLoadByPK("Blog", 1);
-		// The Blog row is normally id 1, but SQL Server and MySQL use up ids on failed or rolled back inserts, so a blog whose first install attempt failed can end up with a different id. Use the first row instead. If there is no Blog row at all while galaxie.ini.cfm says the blog is installed (for example the datasource was pointed at a new, empty database after an earlier install attempt), mark the blog as not installed and start the request again so that the starter data is inserted. Without this, the blog failed in blog.cfc's init with 'Element BLOGDBOBJ is undefined' and could not recover without editing galaxie.ini.cfm and restarting the application (found in the 4.8 install test, 2026-10-11).
-		if (isNull(application.BlogDbObj)) {
-			firstBlogRows = entityLoad("Blog", {}, "BlogId asc", {maxresults=1});
-			if (arrayLen(firstBlogRows)) {
-				application.BlogDbObj = firstBlogRows[1];
-			} else {
-				setProfileString(application.iniFile, "default", "installed", false);
-				application.installed = false;
-				location(url="#getBaseUrl()#/index.cfm", addToken=false);
+		/* The Blog and BlogOption rows are read once and kept between requests (2026-12-09), not read on every page view.
+		They are read again on the next request after either row is saved (the postUpdate and postInsert functions in
+		models/entities/Blog.cfc and BlogOption.cfc remove application.blogRowsLoaded), after ?init, ?reinit or ?reloadOrm,
+		and after Blog Updates. request.blogRowsJustLoaded tells loadBlogSettings to copy the settings again. */
+		request.blogRowsJustLoaded = false;
+		if (not structKeyExists(application, "blogRowsLoaded") or not structKeyExists(application, "BlogDbObj") or not structKeyExists(application, "BlogOptionDbObj")) {
+			// Load the Blog Db object (there is only one record in this version)
+			application.BlogDbObj = entityLoadByPK("Blog", 1);
+			// The Blog row is normally id 1, but SQL Server and MySQL use up ids on failed or rolled back inserts, so a blog whose first install attempt failed can end up with a different id. Use the first row instead. If there is no Blog row at all while galaxie.ini.cfm says the blog is installed (for example the datasource was pointed at a new, empty database after an earlier install attempt), mark the blog as not installed and start the request again so that the starter data is inserted. Without this, the blog failed in blog.cfc's init with 'Element BLOGDBOBJ is undefined' and could not recover without editing galaxie.ini.cfm and restarting the application (found in the 4.8 install test, 2026-10-11).
+			if (isNull(application.BlogDbObj)) {
+				firstBlogRows = entityLoad("Blog", {}, "BlogId asc", {maxresults=1});
+				if (arrayLen(firstBlogRows)) {
+					application.BlogDbObj = firstBlogRows[1];
+				} else {
+					setProfileString(application.iniFile, "default", "installed", false);
+					application.installed = false;
+					location(url="#getBaseUrl()#/index.cfm", addToken=false);
+				}
 			}
-		}
-		// Load the BlogOptions Db Object (there is only one record in this version)
-		application.BlogOptionDbObj = entityLoadByPK("BlogOption", 1);
-		if (isNull(application.BlogOptionDbObj)) {
-			firstBlogOptionRows = entityLoad("BlogOption", {}, "BlogOptionId asc", {maxresults=1});
-			if (arrayLen(firstBlogOptionRows)) {
-				application.BlogOptionDbObj = firstBlogOptionRows[1];
+			// Load the BlogOptions Db Object (there is only one record in this version)
+			application.BlogOptionDbObj = entityLoadByPK("BlogOption", 1);
+			if (isNull(application.BlogOptionDbObj)) {
+				firstBlogOptionRows = entityLoad("BlogOption", {}, "BlogOptionId asc", {maxresults=1});
+				if (arrayLen(firstBlogOptionRows)) {
+					application.BlogOptionDbObj = firstBlogOptionRows[1];
+				}
 			}
+			application.blogRowsLoaded = now();
+			request.blogRowsJustLoaded = true;
 		}
 
 		/* Galaxie.cfc and the other components are made ONCE per start of the blog (2026-11-23), not on every request: making
 		them (and checking four columns in the database) on every page view cost time on every request, and two visitors at once
 		could each replace the other's copy halfway through. A reinit (?init, ?reinit, ?reloadOrm) or a restart makes them again.
-		The blog's settings are read again on every request (refreshInstanceData below), so a change in Blog Options or Blog
-		Settings still shows on the next page. */
+		The blog's settings are copied into them again whenever the Blog and BlogOption rows were read again (refreshInstanceData
+		below), so a change in Blog Options or Blog Settings still shows on the next page. */
 		if (not structKeyExists(application, "galaxieServicesBuilt") or not structKeyExists(application, "blog")) {
 			buildServices(blogname = "Default");
-		} else {
+			request.blogRowsJustLoaded = true;
+		} else if (request.blogRowsJustLoaded) {
 			// The same objects as the last request: only the settings from the Blog and BlogOption rows loaded above.
 			try {
 				application.blog.refreshInstanceData();
@@ -1048,6 +1070,19 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 		var kendoSourceLocation = "";
 		var disqusAuthUrl = "";
 		var disqusAuthTokenUrl = "";
+
+		// Not signed in, so not an administrator. Per visitor, so on every request (it was further down, 2026-12-09).
+		if (not structKeyExists(session,"loggedin")) {
+			session.isAdmin = false;
+		}
+
+		/* 2026-12-09: everything below copies settings from the Blog and BlogOption rows into the application scope, so it only
+		needs to run when those rows were read again (see createServices), after ?init or ?reinit, and while installing. It
+		used to run on every request. */
+		if (structKeyExists(application, "blogSettingsCopied") and not request.blogRowsJustLoaded and not (isDefined("request.blogJustInstalled") and request.blogJustInstalled) and not isDefined("URL.init") and not isDefined("URL.reinit")) {
+			return;
+		}
+		application.blogSettingsCopied = now();
 
 		//****************************************************************************************
 		//		JQuery CDN
@@ -1265,9 +1300,7 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 
 		// 10/26/2018 Gregory Alexander added the following parameters to better customize the blog
 		// Gregory: Preset the isAdmin session var to false if the user is not logged in. We can infer if the user is not logged in that they are not an admin user. If they are logged in, the login code in the /client/admin/Application.cfm template will set the session.isAdmin to true if all conditions are met (which currently is all of the time if the user is logged in).
-		if (not structKeyExists(session,"loggedin")) {
-			session.isAdmin = false;
-		}
+		// (session.isAdmin for a visitor who isn't signed in is set at the top of this function.)
 
 		//****************************************************************************************
 		//				The following settings are set in the administrator settings page (/admin/).

@@ -45,4 +45,15 @@ component displayName="Blog" persistent="true" table="Blog" output="no" hint="OR
 	// cfproperty name="BlogComment" fieldtype="one-to-one" cfc="Comment" fkcolumn="CommentRef"
 	// One Blog to to one meta tag
 	// cfproperty name="BlogComment" fieldtype="one-to-one" cfc="Comment" fkcolumn="CommentRef"
+
+	/* 2026-12-09: Application.cfc keeps this row in memory between requests (application.BlogDbObj). Saving it, from any
+	window or service, makes the next request read it again. Needs this.ormsettings.eventhandling (Application.cfc initOrm). */
+	public void function postUpdate() {
+		structDelete(application, "blogRowsLoaded");
+	}
+
+	public void function postInsert() {
+		structDelete(application, "blogRowsLoaded");
+	}
+
 }

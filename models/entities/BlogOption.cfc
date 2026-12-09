@@ -87,4 +87,15 @@ component displayName="BlogOption" persistent="true" table="BlogOption" output="
 	// goes live, whatever this is set to. See blog.cfc's getReleasedPostEmailMode().
 	property name="ReleasedPostEmailMode" ormtype="string" length="10" default="prompt";
 	property name="Date" ormtype="timestamp";
+
+	/* 2026-12-09: Application.cfc keeps this row in memory between requests (application.BlogOptionDbObj). Saving it, from any
+	window or service, makes the next request read it again. Needs this.ormsettings.eventhandling (Application.cfc initOrm). */
+	public void function postUpdate() {
+		structDelete(application, "blogRowsLoaded");
+	}
+
+	public void function postInsert() {
+		structDelete(application, "blogRowsLoaded");
+	}
+
 }
