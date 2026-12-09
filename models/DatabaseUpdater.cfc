@@ -768,7 +768,7 @@ component displayname="DatabaseUpdater" output="false" hint="Brings an existing 
 				relativePath = mid(replace(files.directory[i], "\", "/", "all") & "/" & files.name[i], len(replace(fromPath, "\", "/", "all")) + 2, 2000);
 				target = toPath & "/" & relativePath;
 				if (fileExists(target)) {
-					if (sameFile(files.directory[i] & "/" & files.name[i], target)) {
+					if (sameContent(files.directory[i] & "/" & files.name[i], target)) {
 						result.same++;
 					} else {
 						arrayAppend(result.conflicts, relativePath);
@@ -790,7 +790,7 @@ component displayname="DatabaseUpdater" output="false" hint="Brings an existing 
 			target = toPath & "/" & relativePath;
 			try {
 				if (fileExists(target)) {
-					if (sameFile(source, target)) {
+					if (sameContent(source, target)) {
 						fileDelete(source);
 						result.same++;
 					} else {
@@ -834,6 +834,22 @@ component displayname="DatabaseUpdater" output="false" hint="Brings an existing 
 			return true;
 		}
 		return hash(fileReadBinary(arguments.a), "SHA-256") eq hash(fileReadBinary(arguments.b), "SHA-256");
+	}
+
+	// A file that is already at the new place counts as the same when only its line endings differ (2026-12-09). A release zip
+	// made on Windows can hold the stock SVG and text files with Windows line endings while the blog's copies have Unix ones (or
+	// the other way round): without this, 143 stock pictures stayed in images/ in the 5.3 test. Only for text files up to 5 MB;
+	// a copy the move itself makes is still checked byte for byte (sameFile).
+	private boolean function sameContent(required string a, required string b) output="false" hint="The same bytes, or, for a text file, the same text apart from line endings." {
+		var textExtensions = "svg,txt,css,js,json,xml,html,htm,md,csv";
+		if (sameFile(arguments.a, arguments.b)) {
+			return true;
+		}
+		if (not listFindNoCase(textExtensions, listLast(arguments.a, ".")) or getFileInfo(arguments.a).size gt 5242880 or getFileInfo(arguments.b).size gt 5242880) {
+			return false;
+		}
+		// compare(), not eq: eq ignores case.
+		return compare(replace(fileRead(arguments.a, "utf-8"), chr(13), "", "all"), replace(fileRead(arguments.b, "utf-8"), chr(13), "", "all")) eq 0;
 	}
 
 	private void function removeEmptyFolders(required string path) output="false" hint="Removes the folder and the folders in it that hold no files." {
