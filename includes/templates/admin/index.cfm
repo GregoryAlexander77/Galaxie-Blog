@@ -564,7 +564,8 @@ was opened at a window from a link (?open=, 2026-10-22): the prompt would cover 
 						{ key: "look", name: "Look and Layout", image: "/assets/images/icons/themes.png", what: "Themes, fonts, home page and menu", icons: "Themes,Fonts,ConfigureHomepage,ConfigureMenu" },
 						{ key: "forms", name: "Forms, Bookings and Shop", image: "/assets/images/icons/forms.gif", what: "Forms, bookings, events and the shop", icons: "Forms,Bookings,Events,Shop,Orders" },
 						{ key: "people", name: "People", image: "/assets/images/icons/users.png", what: "Users, members, groups and subscribers", icons: "userProfile,Users,SignInOptions,Members,MemberGroups,Subscriber,BannedUsers,BanVisitors" },
-						{ key: "settings", name: "Settings", image: "/assets/images/icons/settings.gif", what: "Set-up, settings and updates", icons: "SiteSetup,BlogSettings,BlogOptions,BlogUpdate" },
+						{ key: "settings", name: "Settings", image: "/assets/images/icons/settings.gif", what: "Set-up, settings and updates", icons: "SiteSetup,BlogSettings,BlogOptions,Integrations,Plugins,BlogUpdate" },
+						/* Integrations and Plugins (2026-12-09): they were in no group, so the grouped home page never showed them. */
 						/* Tools (owner, 2026-10-20): the upkeep that isn't a setting, out of Posts and Settings. */
 						{ key: "tools", name: "Tools", image: "/assets/images/icons/tools.gif", what: "Import, refresh and other upkeep", icons: "ImportData,RefreshSite,ReloadOrm" },
 						/* Logs last (owner, 2026-10-20): Up next brings forward new errors and This week the visitors, so it is opened least. */
