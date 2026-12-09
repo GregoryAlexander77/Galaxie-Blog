@@ -58,8 +58,8 @@ component displayName="Comments" extends="ApiBase" output="false" hint="Comments
 	// Helper functions for interfaces (addComments, addSub, etc.). Important note on function tags- they must have a returnFormat="json". Otherwise, ColdFusion will return the value wraped in a wddx tag.
 	remote boolean function validateCaptcha(
 		required any csrfToken="" hint="Pass in the csrfToken",
-		required any captchaText hint="What did the user enter into the form?",
-		required any captchaHash hint="The hashed value of the proper answer. This must match the captcha text in order to pass true.",
+		any captchaText="" hint="What did the user enter into the form? Not required (2026-12-09): a crawler (Googlebot) calls this with nothing, which logged an error; it now just answers false.",
+		any captchaHash="" hint="The hashed value of the proper answer. This must match the captcha text in order to pass true.",
 		boolean debugging="false" hint="For testing purposes, we may need to not use the session.captchValidated value to prevent a true value from being incorreclty reset."
 	) returnFormat="json" output="false" hint="Remote method accessed via ajax. Returns a boolean value to determine if the users entered value matches the captcha image." {
 

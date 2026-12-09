@@ -180,5 +180,9 @@ These aren't built yet:
   - reorder the home page and collections.
 
   These changes apply right away. Each one is logged with its old value, so you can undo it with one click. Renaming changes the name only: addresses stay the same. Deleting or merging categories and tags, deleting a collection, menu changes and pinning a post to the front page all wait for your approval.
+- **Pictures in drafts.** You can set a draft's cover picture from the library, and place library pictures in its text by their id. The blog writes the picture's address and alt text itself.
+- **Traffic stats** (a new *stats* part, read-only): views per post and page, and the top posts over a period. Totals only, so nothing identifies a visitor.
+- **Token end dates.** A token can stop working after 30, 90 or 365 days, or never. New AI tokens default to 90 days. An expired token gets `401 token_expired`.
+- **Try it first.** Add `?dryRun=1` to any change. The blog runs every check and answers with what would change, but saves nothing.
 - **Approval requests.** A program asks to publish, schedule or delete. You answer from a "Waiting for you" card on the admin home page, and you get an email too.
 - **An MCP endpoint**, so Claude and other assistants can connect to the blog directly.

@@ -85,7 +85,7 @@ component displayName="Settings" extends="ApiBase" output="false" hint="Blog opt
 	//	from other blog software. See models/BlogPackage.cfc. Only for people who can change server settings.
 	// ************************************************************************************************
 
-	remote function exportBlogPackage(required any csrfToken = "") returnformat="plain" output="false"
+	remote function exportBlogPackage(required any csrfToken = "", string downloadToken = "" hint="Sent back as the galaxieBackupDone cookie with the zip, so the page can say the download is complete (2026-12-09).") returnformat="plain" output="false"
 			hint="Downloads this blog's content as a Galaxie Blog package (a zip)." {
 		var made = "";
 		if ((not isdefined("arguments.csrfToken")) or (not verifyCsrfToken(arguments.csrfToken))) {
@@ -96,6 +96,11 @@ component displayName="Settings" extends="ApiBase" output="false" hint="Blog opt
 		cfsetting(requesttimeout="900");
 		made = createObject("component", application.modelsComponentPath & ".BlogPackage").init().exportPackage();
 		cfheader(name="Content-Disposition", value='attachment; filename="#made.fileName#"');
+		// Tells Backup, Import and Export that the zip has arrived (owner, 2026-12-09: the button now says Download complete).
+		// Letters and digits only, so nothing else can be put in the header.
+		if (reFind("^[A-Za-z0-9]{1,32}$", arguments.downloadToken)) {
+			cfheader(name="Set-Cookie", value="galaxieBackupDone=#arguments.downloadToken#; Path=/; Max-Age=600; SameSite=Lax#(cgi.https eq 'on' ? '; Secure' : '')#");
+		}
 		cfcontent(type="application/zip", file=made.path, deletefile="true");
 	}
 

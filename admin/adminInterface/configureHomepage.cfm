@@ -46,7 +46,6 @@
 			select: function(e) {
 				<!--- Auto-bound from plain <option value>text</option> tags, so Kendo's default dataItem schema is {text, value} - not {postId, title}. --->
 				var selectedId = String(this.dataItem(e.item).value);
-				syncOrderFromList("page");
 				if (pageSelectionOrder.indexOf(selectedId) === -1) {
 					pageSelectionOrder.push(selectedId);
 				}
@@ -54,7 +53,6 @@
 			},
 			deselect: function(e) {
 				var deselectedId = String(e.dataItem.value);
-				syncOrderFromList("page");
 				pageSelectionOrder = pageSelectionOrder.filter(function(id) { return id !== deselectedId; });
 				renderOrderList("page");
 			}
@@ -67,7 +65,6 @@
 			select: function(e) {
 				<!--- Same {text, value} schema as the pages multiselect above - auto-bound from plain <option value>text</option> tags. --->
 				var selectedId = String(this.dataItem(e.item).value);
-				syncOrderFromList("collection");
 				if (collectionSelectionOrder.indexOf(selectedId) === -1) {
 					collectionSelectionOrder.push(selectedId);
 				}
@@ -75,7 +72,6 @@
 			},
 			deselect: function(e) {
 				var deselectedId = String(e.dataItem.value);
-				syncOrderFromList("collection");
 				collectionSelectionOrder = collectionSelectionOrder.filter(function(id) { return id !== deselectedId; });
 				renderOrderList("collection");
 			}
@@ -85,32 +81,62 @@
 		in that case, so the wrapper is resized explicitly here instead. --->
 		homepageCollectionMultiSelect.wrapper.css("width", "60%");
 
-		<!--- Drag to order (2026-12-08). The MultiSelect's own tags can't be reordered, and it shows them in its list's
-		order, so the picks are also listed underneath, in the order they'll be on the homepage, as a Kendo Sortable (the
-		same drag list as a collection's members). The list is the order that is saved; it's shown once there are two. --->
-		function syncOrderFromList(kind) {
-			var ids = $("#homepage" + (kind === "page" ? "Page" : "Collection") + "Order li").map(function() { return String($(this).data("id")); }).get();
-			if (kind === "page") { pageSelectionOrder = ids; } else { collectionSelectionOrder = ids; }
-		}
-		function renderOrderList(kind) {
+		<!--- Ordering (2026-12-08; its own window since 2026-12-09, owner: "broken up into two interfaces to make it cleaner").
+		The MultiSelect's own tags can't be reordered, and it shows them in its list's order, so the order is kept in
+		pageSelectionOrder/collectionSelectionOrder: a pick is added at the end. With two or more picked, a Sort button under the
+		box shows the order and opens a small window to drag it (a Kendo Sortable, the same drag list as a collection's members).
+		Done keeps the new order; closing the window any other way keeps the old one. Save sends the order. --->
+		function orderedItems(kind) {
 			var multiSelect = kind === "page" ? homepagePageMultiSelect : homepageCollectionMultiSelect;
 			var order = kind === "page" ? pageSelectionOrder : collectionSelectionOrder;
-			var list = $("#homepage" + (kind === "page" ? "Page" : "Collection") + "Order");
 			var items = multiSelect.dataSource.data();
-			list.empty();
+			var out = [];
 			for (var i = 0; i < order.length; i++) {
 				for (var j = 0; j < items.length; j++) {
 					if (String(items[j].value) === order[i]) {
-						list.append($("<li></li>").attr("data-id", order[i]).text("\u2630 " + items[j].text));
+						out.push({ id: order[i], text: items[j].text });
 					}
 				}
 			}
-			list.closest(".homepageOrderBlock").toggle(order.length > 1);
+			return out;
 		}
-		$("#homepagePageOrder, #homepageCollectionOrder").kendoSortable({
-			hint: function(element) { return element.clone().addClass("k-state-hover"); },
-			placeholder: function(element) { return element.clone().css("visibility", "hidden"); }
-		});
+		function renderOrderList(kind) {
+			var block = $("#homepage" + (kind === "page" ? "Page" : "Collection") + "OrderBlock");
+			var items = orderedItems(kind);
+			block.find(".homepageOrderNow").text(items.map(function(item, i) { return (i + 1) + ". " + item.text; }).join("   "));
+			block.toggle(items.length > 1);
+		}
+		function openSortWindow(kind) {
+			var items = orderedItems(kind);
+			var box = $("<div></div>");
+			var list = $("<ul class='homepageOrder k-content'></ul>");
+			for (var i = 0; i < items.length; i++) {
+				list.append($("<li></li>").attr("data-id", items[i].id).text("\u2630 " + items[i].text));
+			}
+			var done = $("<button type='button' class='k-button k-primary'>Done</button>");
+			var cancel = $("<button type='button' class='k-button' style='margin-left: 6px;'>Cancel</button>");
+			box.append($("<p class='k-form-hint' style='display: block; margin-top: 0;'></p>").text("Drag them into the order they'll have on the homepage."), list, $("<p style='margin-bottom: 0;'></p>").append(done, cancel));
+			$("body").append(box);
+			list.kendoSortable({
+				hint: function(element) { return element.clone().addClass("k-state-hover"); },
+				placeholder: function(element) { return element.clone().css("visibility", "hidden"); }
+			});
+			var win = box.kendoWindow({
+				title: kind === "page" ? "Sort the featured pages" : "Sort the featured collections",
+				modal: true,
+				width: 420,
+				close: function() { setTimeout(function() { win.destroy(); }, 0); }
+			}).data("kendoWindow");
+			done.on("click", function() {
+				var ids = list.find("li").map(function() { return String($(this).data("id")); }).get();
+				if (kind === "page") { pageSelectionOrder = ids; } else { collectionSelectionOrder = ids; }
+				renderOrderList(kind);
+				win.close();
+			});
+			cancel.on("click", function() { win.close(); });
+			win.center().open();
+		}
+		$(".homepageSortButton").on("click", function() { openSortWindow($(this).data("kind")); });
 		renderOrderList("page");
 		renderOrderList("collection");
 
@@ -131,8 +157,6 @@
 			var showCollections = $("#homepageShowCollections").is(':checked');
 			var showBlogPosts = $("#homepageShowBlogPosts").is(':checked');
 			<!--- The dragged order. --->
-			syncOrderFromList("page");
-			syncOrderFromList("collection");
 			var pageIdList = showPages ? pageSelectionOrder.join(",") : "";
 			var collectionIdList = showCollections ? collectionSelectionOrder.join(",") : "";
 
@@ -228,7 +252,7 @@
   <tr class="blockSpacer"><td colspan="2" class="<cfoutput>#blockClass#</cfoutput>"></td></tr>
   <cfset blockClass = HtmlUtilsObj.getKendoClass(blockClass)>
   <tr class="blockSpacer"><td colspan="2" class="border <cfoutput>#blockClass#</cfoutput>"></td></tr>
-  <tr><td colspan="2" class="<cfoutput>#blockClass#</cfoutput>">Pick one page to show its full content as the entire homepage, or two or more to show them as cards, in the order you pick them. Drag them under the box to change the order.</td></tr>
+  <tr><td colspan="2" class="<cfoutput>#blockClass#</cfoutput>">Pick one page to show its full content as the entire homepage, or two or more to show them as cards, in the order you pick them. Sort them with the button under the box.</td></tr>
   <tr class="blockSpacer"><td colspan="2" class="border <cfoutput>#blockClass#</cfoutput>"></td></tr>
   <tr valign="top">
 	<td align="right" class="<cfoutput>#blockClass#</cfoutput>"><label for="homepageShowPages">Featured Pages:</label></td>
@@ -258,9 +282,9 @@
 					<option value="<cfoutput>#pg.postId#</cfoutput>" <cfif listFind(formPageIdList, pg.postId)>selected</cfif>><cfoutput>#pg.title#</cfoutput></option>
 				</cfloop>
 			</select>			
-			<div class="homepageOrderBlock" style="display: none;">
-				<div class="k-form-hint" style="display: block; margin-top: 8px;">Order on the homepage. Drag to change it.</div>
-				<ul class="homepageOrder k-content" id="homepagePageOrder"></ul>
+			<div class="homepageOrderBlock" id="homepagePageOrderBlock" style="display: none; margin-top: 8px;">
+				<div class="k-form-hint homepageOrderNow" style="display: block; margin-bottom: 6px;"></div>
+				<button type="button" class="k-button homepageSortButton" data-kind="page">Sort pages</button>
 			</div>
 			<script id="addPageNoData" type="text/x-kendo-tmpl">
 				<div>
@@ -275,7 +299,7 @@
   <tr class="blockSpacer"><td colspan="2" class="<cfoutput>#blockClass#</cfoutput>"></td></tr>
   <cfset blockClass = HtmlUtilsObj.getKendoClass(blockClass)>
   <tr class="blockSpacer"><td colspan="2" class="border <cfoutput>#blockClass#</cfoutput>"></td></tr>
-  <tr><td colspan="2" class="<cfoutput>#blockClass#</cfoutput>">One card per collection, in the order you pick them. Drag them under the box to change the order.</td></tr>
+  <tr><td colspan="2" class="<cfoutput>#blockClass#</cfoutput>">One card per collection, in the order you pick them. Sort them with the button under the box.</td></tr>
   <tr class="blockSpacer"><td colspan="2" class="border <cfoutput>#blockClass#</cfoutput>"></td></tr>
   <tr valign="top">
 	<td align="right" class="<cfoutput>#blockClass#</cfoutput>"><label for="homepageShowCollections">Featured Collections:</label></td>
@@ -303,9 +327,9 @@
 					<option value="<cfoutput>#pc.pageCollectionId#</cfoutput>" <cfif listFind(homepageSettings.collectionIdList, pc.pageCollectionId)>selected</cfif>><cfoutput>#pc.title#</cfoutput></option>
 				</cfloop>
 			</select>			
-			<div class="homepageOrderBlock" style="display: none;">
-				<div class="k-form-hint" style="display: block; margin-top: 8px;">Order on the homepage. Drag to change it.</div>
-				<ul class="homepageOrder k-content" id="homepageCollectionOrder"></ul>
+			<div class="homepageOrderBlock" id="homepageCollectionOrderBlock" style="display: none; margin-top: 8px;">
+				<div class="k-form-hint homepageOrderNow" style="display: block; margin-bottom: 6px;"></div>
+				<button type="button" class="k-button homepageSortButton" data-kind="collection">Sort collections</button>
 			</div>
 			<script id="addCollectionNoData" type="text/x-kendo-tmpl">
 				<div>

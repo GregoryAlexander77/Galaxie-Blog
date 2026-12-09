@@ -21,21 +21,9 @@ visitor. Called with attributes postUrl, title, description; cfmodule, so its va
 	.galaxieShare .galaxieShareButton { width: 40px; height: 40px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center;
 		font-size: 17px; text-decoration: none; cursor: pointer; border: 1px solid rgba(128,128,128,.45); background: transparent; color: inherit; padding: 0;
 		transition: background-color .15s, color .15s, border-color .15s; }
-	.galaxieShare .galaxieShareButton:hover, .galaxieShare .galaxieShareButton:focus-visible { color: ##fff; border-color: transparent; }
+	/* On hover, every button takes the theme's Kendo primary color (k-primary), set in blogContentCss.cfm (2026-12-09, owner). */
+	.galaxieShare .galaxieShareButton:hover, .galaxieShare .galaxieShareButton:focus-visible { background: var(--galaxieShareHover, ##5f6b7a); color: var(--galaxieShareHoverText, ##fff); border-color: transparent; }
 	.galaxieShare .galaxieShareButton:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
-	.galaxieShare [data-share="facebook"]:hover, .galaxieShare [data-share="facebook"]:focus-visible { background: ##1877f2; }
-	.galaxieShare [data-share="linkedin"]:hover, .galaxieShare [data-share="linkedin"]:focus-visible { background: ##0a66c2; }
-	.galaxieShare [data-share="x"]:hover, .galaxieShare [data-share="x"]:focus-visible { background: ##000; }
-	.galaxieShare [data-share="instagram"]:hover, .galaxieShare [data-share="instagram"]:focus-visible { background: ##d62976; }
-	.galaxieShare [data-share="bluesky"]:hover, .galaxieShare [data-share="bluesky"]:focus-visible { background: ##0085ff; }
-	.galaxieShare [data-share="threads"]:hover, .galaxieShare [data-share="threads"]:focus-visible { background: ##000; }
-	.galaxieShare [data-share="mastodon"]:hover, .galaxieShare [data-share="mastodon"]:focus-visible { background: ##6364ff; }
-	.galaxieShare [data-share="reddit"]:hover, .galaxieShare [data-share="reddit"]:focus-visible { background: ##ff4500; }
-	.galaxieShare [data-share="pinterest"]:hover, .galaxieShare [data-share="pinterest"]:focus-visible { background: ##e60023; }
-	.galaxieShare [data-share="whatsapp"]:hover, .galaxieShare [data-share="whatsapp"]:focus-visible { background: ##25d366; }
-	.galaxieShare [data-share="email"]:hover, .galaxieShare [data-share="email"]:focus-visible,
-	.galaxieShare [data-share="copy"]:hover, .galaxieShare [data-share="copy"]:focus-visible,
-	.galaxieShare [data-share="native"]:hover, .galaxieShare [data-share="native"]:focus-visible { background: ##5f6b7a; }
 	.galaxieShare [data-share="native"] { display: none; }
 	.galaxieShare.canShareNatively [data-share="native"] { display: inline-flex; }
 	.galaxieShare .galaxieShareMastodon { display: none; margin-top: 10px; align-items: center; gap: 8px; flex-wrap: wrap; }
