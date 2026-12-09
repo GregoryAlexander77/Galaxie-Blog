@@ -1308,6 +1308,8 @@
 		<!--- The comment's footer (2026-11-16): reactions on the left, Reply on the right. Small round buttons in the theme's colors;
 		the visitor's own choice uses the theme's primary color (k-primary). --->
 		.galaxieCommentFooter { clear: both; display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 10px 0 2px 0; }
+		/* Share buttons (shareButtons.cfm): the hover color is the theme's primary (k-primary) color, made dark or light enough for its text like the date badge (2026-12-09, owner). */
+		.galaxieShare { --galaxieShareHover: #<cfoutput>#readableAccentColor#</cfoutput>; --galaxieShareHoverText: #<cfoutput>#selectedTextColor#</cfoutput>; }
 		.galaxieCommentReactions { display: inline-flex; align-items: center; gap: 4px; }
 		.galaxieCommentReactions .galaxieReact { width: 28px; height: 28px; min-width: 0; padding: 0; border-radius: 50%; font-size: 13px; line-height: 1; }
 		.galaxieCommentReactions .galaxieReactCount { min-width: 18px; margin-right: 8px; font-size: 13px; }
