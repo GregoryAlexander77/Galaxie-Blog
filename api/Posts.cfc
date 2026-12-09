@@ -281,6 +281,8 @@ component displayName="Posts" extends="ApiBase" output="false" hint="Posts and p
 	) returnformat="json" output="false" hint="Updates the released column from the post grid." {
 			
 		local.releasedPostIds = [];
+		// IndexNow (2026-12-09): each row's state before the change, so a release or unrelease from the grid is sent too.
+		local.indexNowStates = {};
 		response[ "promptToEmailSubscriber" ] = false;
 			
 		// Verify the csrftoken.
@@ -329,6 +331,9 @@ component displayName="Posts" extends="ApiBase" output="false" hint="Posts and p
 				// Update the database.
 				// Load the post entity.
 				PostDbObj = entityLoad("Post", { PostId = postId }, "true" );
+				if (application.blog.getIndexNow().isOn()) {
+					local.indexNowStates[postId] = application.blog.getIndexNow().snapshot(postId);
+				}
 				// Set the approved column
 				PostDbObj.setReleased( "#released#" );
 				// Save it
@@ -340,6 +345,11 @@ component displayName="Posts" extends="ApiBase" output="false" hint="Posts and p
 
 			}
 
+		}
+
+		// IndexNow (2026-12-09): the grid didn't tell the search engines; the post editor's save does.
+		for (local.indexNowPostId in local.indexNowStates) {
+			application.blog.getIndexNow().changed(local.indexNowPostId, local.indexNowStates[local.indexNowPostId]);
 		}
 
 		// Send email if a post was just released. This read arguments.released and arguments.postId, which this function doesn't have, so
@@ -402,6 +412,9 @@ component displayName="Posts" extends="ApiBase" output="false" hint="Posts and p
 		// Secure this function. This will abort the page and set a 403 status code if the user is not logged in
 		secureFunction('ReleasePost');
 
+		// IndexNow (2026-12-09): the state before the change, so a release or unrelease from the grid is sent too.
+		local.indexNowState = application.blog.getIndexNow().isOn() ? application.blog.getIndexNow().snapshot(arguments.postId) : {};
+
 		transaction {
 
 			// Update the database.
@@ -412,6 +425,10 @@ component displayName="Posts" extends="ApiBase" output="false" hint="Posts and p
 			// Save it
 			EntitySave(PostDbObj);
 
+		}
+
+		if (not structIsEmpty(local.indexNowState)) {
+			application.blog.getIndexNow().changed(arguments.postId, local.indexNowState);
 		}
 				
 		// Send email if the post was just released.
@@ -478,6 +495,8 @@ component displayName="Posts" extends="ApiBase" output="false" hint="Posts and p
 		// Use the deserialize function to get at the underlying data.
 		thisStruct = deserializeJson(thisStr, false);
 
+		local.indexNowStates = {};
+
 		transaction {
 			/* Now that we have a clean array of structures, loop thru the array and get to the underlying values that were sent in the grid. */ 
 			// Loop thru the struct.
@@ -496,6 +515,10 @@ component displayName="Posts" extends="ApiBase" output="false" hint="Posts and p
 				// Load the entity.
 				// postId is the loop's value from the grid row. arguments.postId does not exist in this function, so using it made the lookup fail and nothing was removed.
 				PostDbObj = entityLoad("Post", { PostId = postId }, "true" );
+				// IndexNow (2026-12-09): where it was, if it was live, so the search engines drop it.
+				if (application.blog.getIndexNow().isOn()) {
+					local.indexNowStates[postId] = application.blog.getIndexNow().snapshot(postId);
+				}
 				// Set the remove column to true
 				PostDbObj.setRemove(1);
 				// Save it
@@ -507,6 +530,11 @@ component displayName="Posts" extends="ApiBase" output="false" hint="Posts and p
 
 		}
 					
+		// IndexNow (2026-12-09): the grid didn't tell the search engines; the post editor's delete does.
+		for (local.indexNowPostId in local.indexNowStates) {
+			application.blog.getIndexNow().changed(local.indexNowPostId, local.indexNowStates[local.indexNowPostId]);
+		}
+
 		// flush the cache
 		cfcache(action="flush");
 								
@@ -541,6 +569,9 @@ component displayName="Posts" extends="ApiBase" output="false" hint="Posts and p
 		// Secure this function. This will abort the page and set a 403 status code if the user is not logged in
 		secureFunction('ReleasePost');
 			
+		// IndexNow (2026-12-09): where it was, if it was live, so the search engines drop it.
+		local.indexNowState = application.blog.getIndexNow().isOn() ? application.blog.getIndexNow().snapshot(arguments.postId) : {};
+
 		transaction {
 
 			// Update the database.
@@ -551,6 +582,10 @@ component displayName="Posts" extends="ApiBase" output="false" hint="Posts and p
 			// Save it
 			EntitySave(PostDbObj);
 
+		}
+
+		if (not structIsEmpty(local.indexNowState)) {
+			application.blog.getIndexNow().changed(arguments.postId, local.indexNowState);
 		}
 
 		// flush the cache
