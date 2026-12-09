@@ -578,14 +578,6 @@
 								</cfloop>
 							</cfif>
 							</span><!--<span class="postContent">-->
-							<!--- Share buttons (2026-11-23, owner): on a post, and on a page when Blog Options says so; never on a booking or
-							shop page. models/services/Sharing.cfc, includes/templates/content/shareButtons.cfm. --->
-							<cfif getPageMode() eq 'post' and not postIsBookingPage and structKeyExists(application.blog, "sharing") and application.blog.sharing.showOn(isBoolean(postIsPage) and postIsPage)>
-								<cfmodule template="#application.baseUrl#/includes/templates/content/shareButtons.cfm"
-									postUrl="#(application.serverRewriteRuleInPlace ? replaceNoCase(postLink, '/index.cfm', '') : postLink)#"
-									title="#title#"
-									description="#getPost[i]['Description'] ?: ''#">
-							</cfif>
 							<cfsilent>
 							<!--- ********************************************************************************************
 								Like/Dislike
@@ -748,6 +740,14 @@
 									</table>
 								</div><br/><br/>
 								<h3 class="topContent"></h3>
+							</cfif>
+							<!--- Share buttons (2026-11-23, owner): on a post, and on a page when Blog Options says so; never on a booking or
+							shop page. Under the reactions (2026-12-09, owner). models/services/Sharing.cfc, includes/templates/content/shareButtons.cfm. --->
+							<cfif getPageMode() eq 'post' and not postIsBookingPage and structKeyExists(application.blog, "sharing") and application.blog.sharing.showOn(isBoolean(postIsPage) and postIsPage)>
+								<cfmodule template="#application.baseUrl#/includes/templates/content/shareButtons.cfm"
+									postUrl="#(application.serverRewriteRuleInPlace ? replaceNoCase(postLink, '/index.cfm', '') : postLink)#"
+									title="#title#"
+									description="#getPost[i]['Description'] ?: ''#">
 							</cfif>
 							<cfsilent>
 							<!--- ********************************************************************************************
