@@ -18,7 +18,10 @@
 	replaceSavedText(
 	[ "Post.Body", "Post.MoreBody", "Post.PostHeader", "Post.CSS", "Post.JavaScript", "CarouselItem.CarouselItemBody",
 	  "Container.ContainerContent", "ContentOutput.ContentOutput", "ContentOutput.ContentOutputMobile", "CustomWindowContent.Content",
-	  "ThemeSetting.CustomHeaderHtml", "ThemeSetting.FavIconHtml", "ThemeSetting.TailEndScripts", "BlogOption.KendoFolderPath", "BlogOption.JQueryCDNPath",
+	  "ThemeSetting.CustomHeaderHtml", "ThemeSetting.FavIconHtml", "ThemeSetting.TailEndScripts", "BlogOption.KendoFolderPath", "BlogOption.JQueryCDNPath", "BlogOption.GoogleAnalyticsString",
+	  "ThemeSetting.BlogBackgroundImage", "ThemeSetting.BlogBackgroundImageMobile", "ThemeSetting.HeaderBackgroundImage", "ThemeSetting.HeaderBodyDividerImage",
+	  "ThemeSetting.MenuBackgroundImage", "ThemeSetting.LogoImage", "ThemeSetting.LogoImageMobile", "ThemeSetting.DefaultLogoImageForSocialMediaShare", "ThemeSetting.FooterImage",
+	  "MenuLink.LinkUrl", "Map.CustomMarkerUrl",
 	  "Users.Biography", "WebForm.ConfirmationMessage", "WebForm.Description", "Product.Description" ],
 	[ { from: "/common/libs/", to: "/assets/libs/" }, { from: "/common/js/", to: "/assets/js/" }, { from: "/common/css/", to: "/assets/css/" },
 	  { from: "/common/fonts/", to: "/assets/fonts/" }, { from: "/common/images/", to: "/assets/images/" },
