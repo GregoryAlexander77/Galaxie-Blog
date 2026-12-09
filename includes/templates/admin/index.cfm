@@ -120,7 +120,9 @@ at most once a day, one at a time, in the background. --->
 	if (listFindNoCase(currentUserCapabilityList, 'EditPost') gt 0) {
 		iconList = listAppend(iconList, 'ConfigurePageCollections');
 		titleList = listAppend(titleList, 'Page Collections');
-		linkList = listAppend(linkList, adminHomeCounts.collections eq 0 ? "javascript:createAdminInterfaceWindow(24&##44;'newPageCollection');" : "javascript:createAdminInterfaceWindow(68);");
+		// Always the grid (owner, 2026-12-09): it has a Create New Page Collection button at the top, and the Create Page
+		// Collection icon next to this one already opens the form. Opening the form when the count was 0 confused the owner on GA.
+		linkList = listAppend(linkList, "javascript:createAdminInterfaceWindow(68);");
 		imageList = listAppend(imageList, "/assets/images/icons/pageCollection.gif");
 	}
 	// Configure Homepage - the global "what shows as homepage" toggle. Moved here 2026-10-18 (owner), right after Page
