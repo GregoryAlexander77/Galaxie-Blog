@@ -15,6 +15,9 @@ least 1 row and never showing more than 5 (the plain default when nothing else i
 inline below for the exact table this implements. --->
 <cfscript>
 	curatedHomepageSettings = application.blog.pageCollections.getHomepageSettings();
+	// The Featured Pages grid (cardGridSection.cfm) uses RendererObj too, and it comes first: made here, so the grid works
+	// when Featured Pages is on (it stopped the page with "RENDEREROBJ doesn't exist" in 5.2 as well; found 2026-12-09).
+	RendererObj = createObject("component", application.rendererComponentPath);
 	// Same column logic as cardGridSection.cfm's own internal computation - needed here too so the row-count math
 	// (below) agrees with how each section will actually render.
 	homepageNumColumns = (session.isMobile or showSidebar) ? 1 : 3;
