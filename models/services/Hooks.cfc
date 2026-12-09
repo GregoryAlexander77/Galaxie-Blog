@@ -72,7 +72,7 @@ component displayName="Hooks" output="false" hint="The blog's events: services a
 		event = { "name": key, "data": duplicate(arguments.data), "occurred": dateTimeFormat(dateConvert("local2utc", now()), "yyyy-mm-dd'T'HH:nn:ss'Z'") };
 		lock name="galaxieHooks_#application.applicationName#" type="readonly" timeout="5" {
 			// This event's own listeners, then the ones that get every event ("*", eg. webhooks).
-			copy = hasOwn ? duplicate(listeners[key], false) : [];
+			copy = hasOwn ? arrayMerge([], listeners[key]) : [];
 			if (hasAll) {
 				arrayAppend(copy, listeners["*"], true);
 			}
