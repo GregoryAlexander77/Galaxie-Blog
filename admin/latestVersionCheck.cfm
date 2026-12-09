@@ -3,7 +3,7 @@
 	Compares the installed version of the blog with the releases that are published on gregoryalexander.com.
 	This is loaded into the Blog Updates window (blogUpdate.cfm), which also shows the state of the database and has the 'Update the database' button.
 
-	There is only one file to read: /api/gregorysBlog/version.xml. It holds a list of every release and looks like this:
+	There is only one file to read: /common/services/gregorysBlog/version.xml on gregoryalexander.com. It holds a list of every release and looks like this:
 
 	<version>
 		<!-- The flat elements below describe the latest release. They are only used by versions of the blog before 4.66, which read this file the old way. -->
@@ -24,7 +24,7 @@
 
 <cfscript>
 	installedVersion = application.blog.getVersion();
-	serviceUrl = "https://www.gregoryalexander.com/api/gregorysBlog/version.xml";
+	serviceUrl = "https://www.gregoryalexander.com/common/services/gregorysBlog/version.xml";
 	// Returns the text of a child node, or an empty string if it is not there.
 	function childText(node, name) {
 		if (structKeyExists(arguments.node, arguments.name)) {

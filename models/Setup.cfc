@@ -821,7 +821,7 @@ public void function finish() output="false" hint="Applies the home page layout 
 	application.blog.flushGalaxieCache(type = "all");
 }
 
-public boolean function sendHello(boolean addToCfblogs="false", string toUrl="https://galaxieblog.org/api/newBlogHello.cfm" hint="Where the note goes; another address only for testing.") output="false"
+public boolean function sendHello(boolean addToCfblogs="false", string toUrl="https://galaxieblog.org/common/services/newBlogHello.cfm" hint="Where the note goes; another address only for testing.") output="false"
 		hint="Say hello (5.0.x, 2026-10-31, owner): on the owner's say-so (two boxes on the Site Wizard's last screen), tells Galaxie Blog's author that this blog is running - its name, address, Galaxie version, engine and database - and, with addToCfblogs, asks to be added to cfblogs.org with its feed and the owner's email. Posted to https://galaxieblog.org (no www: the www address redirects, and a redirected post arrives as a GET) - api/newBlogHello.cfm there, which emails the author. Waits at most 5 seconds; a failure never stops the wizard. Returns true when the note was taken." {
 	var engine = application.serverProduct & " " & (server.coldfusion.productVersion ?: "");
 	var result = {};
@@ -829,7 +829,7 @@ public boolean function sendHello(boolean addToCfblogs="false", string toUrl="ht
 		engine = "Lucee " & server.lucee.version;
 	}
 	// Not from a development site (Is Production unchecked, 2026-11-18): it isn't a blog people can read yet.
-	if (not application.blog.isProductionSite() and arguments.toUrl eq "https://galaxieblog.org/api/newBlogHello.cfm") {
+	if (not application.blog.isProductionSite() and arguments.toUrl eq "https://galaxieblog.org/common/services/newBlogHello.cfm") {
 		return false;
 	}
 	try {
