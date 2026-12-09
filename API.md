@@ -1,0 +1,170 @@
+# The Galaxie Blog API
+
+Draft, 2026-12-09, for the next major version (after-5.25). The blog's own page at `/api/v1/docs.cfm` stays the reference for the routes: it is built from the code, so it never goes out of date. This page explains how to use them.
+
+Galaxie Blog has a small web API. Anyone can read what is already public. With a token, a program can also read comments, the change log and backups, manage the picture library, and write drafts. **Nothing made through the API goes live on its own.** A draft waits for you to release it from the admin site.
+
+## The address
+
+Every route starts with your blog's address and `/api/v1`, for example:
+
+```
+https://www.example.com/api/v1/posts
+```
+
+Answers are JSON. A list looks like `{ "data": [ ... ], "paging": { "page": 1, "perPage": 10, "hasMore": true } }`, and one item looks like `{ "data": { ... } }`. Dates are ISO 8601 in UTC, for example `2026-11-23T17:59:52Z`.
+
+## Tokens
+
+You make tokens in the admin site, under **Integrations**, in the **API tokens** section. Each token has:
+
+- **A name**, so you know later what uses it ("Claude", "Zapier", "My backup script").
+- **Parts**: what the token may do. Tick only what the program needs.
+- **Works as**: the user the token acts for. Any token that may change something has to have one, and it can only do what that user may do in the admin site.
+- **Writes for**: the authors whose byline a draft may get. This appears when you tick *drafts:write*. If you tick nobody, drafts are written for the user the token works as.
+- **Allowed sites** (optional): the web sites whose pages may call the API with this token from a browser.
+
+The token is shown once, when you make it. It starts with `glx_`. Send it in the `Authorization` header, and never in the address:
+
+```
+curl -H "Authorization: Bearer glx_..." "https://www.example.com/api/v1/changes?since=2026-11-20"
+```
+
+| Part | What it allows |
+|---|---|
+| (none) | Released posts, pages, categories, tags and search. No token is needed for these. |
+| `comments` | The approved comments of a post. |
+| `changes` | The change log: what was published, changed, unpublished or deleted since a time. |
+| `backup` | A full backup package (a zip). The `galaxie backup` command of CommandBox uses it. |
+| `media` | Reading the picture library. |
+| `media:write` | Adding pictures, changing their alt text, caption or file name, and deleting pictures that aren't used. |
+| `drafts` | Reading posts and pages that aren't released yet. |
+| `drafts:write` | Starting drafts and changing drafts. |
+
+## Changing pictures
+
+Send a picture as the form field `file` (multipart/form-data), or send the address of a picture on another site as `url`. Pictures can be jpg, png, gif or webp, up to 10 MB. A picture gets the same copies as an upload in the admin site, WebP included.
+
+```
+curl -H "Authorization: Bearer glx_..." -F "file=@photo.jpg" -F "alt=A red bicycle" "https://www.example.com/api/v1/media"
+```
+
+- **Renaming**: `PATCH /media/{id}` with `name` renames the file. Every saved address of the picture (in posts, themes and scenes) changes with it.
+- **Deleting**: a picture that is still used isn't deleted. The answer is `409 in_use`, with the places it is used.
+- **Addresses from other sites**: local and private addresses (localhost, 10.x, 192.168.x and so on) are refused.
+
+## Writing drafts
+
+A token with *drafts:write* can start a post or page and change it until you release it.
+
+```
+curl -H "Authorization: Bearer glx_..." -H "Content-Type: application/json" \
+  -d '{"title": "My trip", "description": "Three days on the coast.", "html": "<p>Day one...</p><more/><p>Day two...</p>", "categories": ["travel"]}' \
+  "https://www.example.com/api/v1/drafts"
+```
+
+- **Starting a draft**: `POST /drafts` needs a `title` and a `description`. `html`, `type` (post or page), `authorId`, `categories` and `tags` are optional. Categories and tags are given by id or alias, as a JSON array or a comma list, and they must exist already. The answer is `201` with the draft.
+- **Changing a draft**: `PATCH /drafts/{id}` changes only what you send. Categories and tags you send are added to the ones the draft already has. Every change is kept as a revision, so you can see it and undo it in the editor.
+- **What is never done**:
+  - A draft is never released.
+  - Nobody is emailed.
+  - A post that is already live, or one set to be released at a time, can't be changed (`409`).
+- **The HTML is cleaned**:
+  - Scripts, styles, forms and event attributes (`onclick` and the like) are removed.
+  - `javascript:` and `data:` addresses are removed. Pictures sent as `data:image` are kept.
+  - Iframes are kept only from YouTube and Vimeo, over https.
+  - `<more/>` marks where the teaser ends.
+- **The byline** comes from the request's `authorId`, which must be one of the token's *Writes for* authors. If the token has only one author, that author is used. With no authors ticked, the byline is the user the token works as.
+
+## The log, and turning writes off
+
+Every change made with a token is written to a log. Refused requests are logged too. Each entry has the time, the token, the route, what it changed and the result. Draft changes also record the revisions from before and after. To see it, go to **Integrations**, then **Changes made with tokens**, then **Show the log**. Entries are kept for a year.
+
+The same section has a switch, **Tokens may change things**. Untick it and every token that changes something gets `503 writes_off` right away, while reading still works. Tick it again to turn writes back on. Nothing else needs to change.
+
+## Answers when something is wrong
+
+Problems answer `{ "error": { "code": "...", "message": "..." } }` with the HTTP status.
+
+| Status | Code | Why |
+|---|---|---|
+| 400 | `bad_request` | A required value is missing or wrong. The message says which. |
+| 400 | `author_required` | The token writes for more than one author, and no `authorId` was sent. |
+| 400 | `unknown_term` | A category or tag that doesn't exist. |
+| 401 | `token_required` / `bad_token` | No token, or a token that doesn't exist or was revoked. |
+| 403 | `not_allowed` | The token doesn't have the part the route needs, or its user may not do this. |
+| 403 | `author_not_allowed` | That author isn't one the token writes for. |
+| 403 | `no_user` | The token may change things but isn't set to work as a user. |
+| 404 | `not_found` | No such post, page, picture or draft. |
+| 405 | `method_not_allowed` | The route doesn't take that method (GET, POST, PATCH or DELETE). |
+| 409 | `title_used` | Another post already has that title. |
+| 409 | `live` / `scheduled` | The post is released, or set to be released, so it can't be changed through the API. |
+| 409 | `in_use` | The picture is used somewhere and wasn't deleted. |
+| 413 | `too_large` | The picture is over 10 MB. |
+| 415 | `not_a_picture` | The file isn't a jpg, png, gif or webp picture. |
+| 429 | `too_many_requests` | Over a limit. Wait for the time in `Retry-After`. |
+| 503 | `writes_off` | Changes through the API are turned off in Integrations. |
+
+## Limits
+
+| Who | Limit |
+|---|---|
+| Without a token, per address | 60 requests a minute |
+| With a token | 600 requests a minute |
+| Changes, per token | 60 a minute and 300 a day |
+| Uploads, per token | 50 a day |
+| Backups, per token | 2 a minute |
+| Lists | up to 50 items on a page, 10 by default |
+
+## Webhooks
+
+A webhook sends a POST to an address of yours when something happens on the blog. You add webhooks in **Integrations**, where you can also send a test, see the last deliveries and make a new secret.
+
+The events:
+
+| Event | When |
+|---|---|
+| `post.published` | A post or page went live |
+| `post.updated` | A post or page was saved |
+| `post.unpublished` | A post or page stopped being live |
+| `post.created` | A new post or page was started |
+| `post.deleted` | A post or page was deleted |
+| `comment.added` | A comment was posted |
+| `comment.approved` | A comment was approved |
+| `post.followed` | Someone follows the comments on a post |
+| `post.emailed` | A post was emailed to the subscribers |
+| `subscriber.added` | Someone subscribed |
+| `access.requested` | A member asked to read a members-only post |
+| `form.submitted` | A form was sent |
+| `booking.made` | A booking was made |
+| `rsvp.made` | Someone signed up for an event |
+| `order.paid` | An order was paid |
+| `error.summary` | Errors happened (at most once every 5 minutes) |
+
+The body:
+
+```
+{ "id": "(the event's id)", "event": "post.published", "occurred": "2026-11-22T21:15:00Z",
+  "blog": { "name": "...", "url": "..." }, "data": { "postId": 12, "isPage": false } }
+```
+
+The headers:
+
+```
+X-Galaxie-Event: post.published
+X-Galaxie-Delivery: (the event's id, the same on every try)
+X-Galaxie-Timestamp: (seconds since 1970, UTC)
+X-Galaxie-Signature: sha256=(HMAC-SHA256 of "timestamp.body" with the secret, lower-case hex)
+```
+
+To check a delivery:
+
+1. Work out the HMAC-SHA256 of the timestamp, a dot and the raw body, using your secret.
+2. Compare it with the signature.
+3. Refuse it if the timestamp is more than five minutes old.
+
+Answer with any 2xx status. A delivery that fails is tried again after 1, 5, 30 and 120 minutes. The delivery id stays the same, so you can ignore one you've already seen.
+
+## Plugins
+
+A plugin that is turned on can add its own routes under `/api/v1/plugins/{plugin}/...`. The plugin says what they answer and whether they need a token.
