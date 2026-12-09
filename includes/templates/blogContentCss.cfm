@@ -691,9 +691,12 @@ fading in. A theme whose accent already passes keeps its own color. --->
 		.k-card.galaxieCard { position: relative; transition: transform .25s ease, box-shadow .25s ease; }
 		/* The raised card's z-index stays inside its own row of cards, so the menu that sticks to the top when scrolling stays over it (11-20). */
 		:has(> .k-card.galaxieCard) { isolation: isolate; }
+		/* Kendo hides anything outside a row of cards, which cut the top and bottom border off a raised card (12-05, owner). The grid rows
+		don't scroll, so they can show it; the Popular strip scrolls sideways and keeps its own room above and below. */
+		:not(.k-card-deck-scrollwrap) > .k-card-deck:has(> .k-card.galaxieCard) { overflow: visible; }
 		@media (hover: hover) {
 		  .k-card.galaxieCard { cursor: pointer; }
-		  .k-card.galaxieCard:hover { transform: translateY(-6px) scale(1.03); box-shadow: 0 12px 28px rgba(0, 0, 0, .22); z-index: 2; }
+		  .k-card.galaxieCard:hover { transform: translateY(-3px) scale(1.015); box-shadow: 0 8px 20px rgba(0, 0, 0, .18); z-index: 2; }
 		  .k-card-deck-scrollwrap .k-card.galaxieCard:hover { transform: translateY(-4px); }
 		}
 		@media (prefers-reduced-motion: reduce) {
@@ -1260,6 +1263,8 @@ fading in. A theme whose accent already passes keeps its own color. --->
 		k-alt (HtmlUtils.cfc getKendoClass); a blockSpacer row in the old color, then one with the 'border' line in the new color,
 		divides blocks; a thin 'border' row divides rows inside a block. Long descriptions get their own row at the top of a block;
 		short hints (k-form-hint) sit under their field. Section titles are h4.adminBlockHeading. --->
+		<!--- Dropdowns with nothing to show: every Kendo theme writes it in small, pale capitals, which also changed what was typed (2026-12-03). --->
+		body .k-nodata { color: inherit; font-size: 1em; font-weight: normal; text-transform: none; }
 		table.adminBlocks > tbody > tr > td { padding: 5px 10px; }
 		table.adminBlocks > tbody > tr > td:first-child:not([colspan]) { width: 20%; }
 		<!--- Room between a right-aligned label and its field, in every admin form table. --->

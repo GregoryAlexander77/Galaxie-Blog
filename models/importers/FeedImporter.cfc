@@ -131,7 +131,7 @@ component displayName="FeedImporter" output="false" hint="Reads a blog's RSS or 
 			local.morePos = reFindNoCase("<more\s*/?>(</more>)?|<!--more(.*?)-->", local.body, 1, true);
 			if (local.morePos.pos[1]) {
 				local.more = trim(mid(local.body, local.morePos.pos[1] + local.morePos.len[1], len(local.body)));
-				local.body = trim(left(local.body, local.morePos.pos[1] - 1));
+				local.body = local.morePos.pos[1] gt 1 ? trim(left(local.body, local.morePos.pos[1] - 1)) : "";
 			}
 			local.date = item.date;
 			post = { "key": local.key, "authorKey": "", "enclosureKey": "", "categories": [], "tags": [], "related": [], "assets": [], "oldUrls": [],
@@ -420,7 +420,7 @@ component displayName="FeedImporter" output="false" hint="Reads a blog's RSS or 
 				if (arrayFindNoCase(arguments.hosts, mid(out, found.pos[3], found.len[3]))) {
 					local.picture = pictureFor((left(address, 2) eq "//" ? "https:" : "") & address, arguments.hosts, true, arguments.remote);
 					if (local.picture neq address) {
-						out = left(out, found.pos[1] - 1) & local.picture & mid(out, found.pos[1] + found.len[1], len(out));
+						out = (found.pos[1] gt 1 ? left(out, found.pos[1] - 1) : "") & local.picture & mid(out, found.pos[1] + found.len[1], len(out));
 						pos = found.pos[1] + len(local.picture);
 						continue;
 					}
@@ -558,11 +558,11 @@ component displayName="FeedImporter" output="false" hint="Reads a blog's RSS or 
 		var found = "";
 		while (reFind('&##([0-9]{2,6});', out)) {
 			found = reFind("&##([0-9]{2,6});", out, 1, true);
-			out = left(out, found.pos[1] - 1) & chr(val(mid(out, found.pos[2], found.len[2]))) & mid(out, found.pos[1] + found.len[1], len(out));
+			out = (found.pos[1] gt 1 ? left(out, found.pos[1] - 1) : "") & chr(val(mid(out, found.pos[2], found.len[2]))) & mid(out, found.pos[1] + found.len[1], len(out));
 		}
 		while (reFindNoCase('&##x([0-9a-f]{2,6});', out)) {
 			found = reFindNoCase("&##x([0-9a-f]{2,6});", out, 1, true);
-			out = left(out, found.pos[1] - 1) & chr(inputBaseN(mid(out, found.pos[2], found.len[2]), 16)) & mid(out, found.pos[1] + found.len[1], len(out));
+			out = (found.pos[1] gt 1 ? left(out, found.pos[1] - 1) : "") & chr(inputBaseN(mid(out, found.pos[2], found.len[2]), 16)) & mid(out, found.pos[1] + found.len[1], len(out));
 		}
 		out = replaceList(out, "&quot;,&lt;,&gt;,&nbsp;,&hellip;,&ndash;,&mdash;,&rsquo;,&lsquo;,&rdquo;,&ldquo;,&amp;", """,<,>, ,...,-,-,',',"","",&");
 		return out;

@@ -434,9 +434,8 @@ remote void function checkThemeBackgroundImages(string theme="" hint="Limit the 
 // *************************************************************************************************************
 // reportNonWebpEnclosures
 //
-// Lists every Post/Page whose Image-type enclosure isn't already a .webp file - the same "Swap in WebP Version"
-// tool built into enclosureImageEditor.cfm applies to each of these one at a time; this is just the inventory of
-// which ones still need it. Read-only, no dry-run/confirm needed.
+// Lists every Post/Page whose Image-type enclosure isn't already a .webp file. Uploading the picture again makes its
+// WebP copy (assets/js/galaxiePictures.js); this is the list of the ones that don't have one. Read-only, no dry-run/confirm needed.
 // *************************************************************************************************************
 remote void function reportNonWebpEnclosures() output="yes" hint="Lists every post/page whose Image-type enclosure is not already a .webp file." {
 	requireEditSiteAccess();

@@ -99,10 +99,35 @@ component displayName="Settings" extends="ApiBase" output="false" hint="Blog opt
 		cfcontent(type="application/zip", file=made.path, deletefile="true");
 	}
 
+	remote function uploadImportPart(
+		required any csrfToken = "",
+		required string uploadId,
+		required numeric offset,
+		// The piece's form field. Declared so strict argument checking accepts it; cffile reads it from the form.
+		any part = ""
+	) returnformat="json" output="false"
+			hint="One piece of a package or WordPress file, sent before openBlogPackage or readWordPress: { success, size, errorMessage }. size is how much of the file is here." {
+		var response = { "success": false, "errorMessage": "", "size": 0 };
+		var uploaded = "";
+		if ((not isdefined("arguments.csrfToken")) or (not verifyCsrfToken(arguments.csrfToken))) {
+			response = "Invalid token";
+			if (application.serverProduct eq 'Lucee') { return response; } else { return serializeJSON(response); }
+		}
+		secureFunction('EditServerSetting');
+		try {
+			cffile(action="upload", fileField="part", destination=getTempDirectory(), nameConflict="makeUnique", result="uploaded");
+			response[ "size" ] = createObject("component", application.modelsComponentPath & ".BlogPackage").init().savePart(arguments.uploadId, arguments.offset, uploaded.serverDirectory & "/" & uploaded.serverFile);
+			response[ "success" ] = true;
+		} catch (any cfcatch) { response[ "errorMessage" ] = cfcatch.message; }
+		if (isStruct(uploaded) and fileExists(uploaded.serverDirectory & "/" & uploaded.serverFile)) {
+			try { cffile(action="delete", file="#uploaded.serverDirectory#/#uploaded.serverFile#"); } catch (any cfcatch) {}
+		}
+		if (application.serverProduct eq 'Lucee') { return response; } else { return serializeJSON(response); }
+	}
+
 	remote function openBlogPackage(
 		required any csrfToken = "",
-		// The uploaded file's form field. Declared so strict argument checking accepts it; cffile reads it from the form.
-		any package = ""
+		required string uploadId hint="The file uploadImportPart put together."
 	) returnformat="json" output="false"
 			hint="Takes an uploaded package and shows what's in it: { success, jobId, preview, errorMessage }. Nothing is imported yet." {
 		var response = { "success": false, "errorMessage": "", "jobId": "", "preview": {} };
@@ -115,19 +140,15 @@ component displayName="Settings" extends="ApiBase" output="false" hint="Blog opt
 		secureFunction('EditServerSetting');
 		cfsetting(requesttimeout="600");
 		try {
-			cffile(action="upload", fileField="package", destination=getTempDirectory(), nameConflict="makeUnique", result="uploaded");
-			if (lCase(uploaded.serverFileExt) neq "zip") {
-				response[ "errorMessage" ] = "Please choose the .zip file of a Galaxie Blog package.";
-			} else {
-				opened = createObject("component", application.modelsComponentPath & ".BlogPackage").init().openPackage(uploaded.serverDirectory & "/" & uploaded.serverFile);
-				response[ "success" ] = true;
-				response[ "jobId" ] = opened.jobId;
-				response[ "preview" ] = opened.preview;
-			}
+			uploaded = createObject("component", application.modelsComponentPath & ".BlogPackage").init().uploadPath(arguments.uploadId);
+			opened = createObject("component", application.modelsComponentPath & ".BlogPackage").init().openPackage(uploaded);
+			response[ "success" ] = true;
+			response[ "jobId" ] = opened.jobId;
+			response[ "preview" ] = opened.preview;
 		} catch (GalaxiePackage cfcatch) { response[ "errorMessage" ] = cfcatch.message;
 		} catch (any cfcatch) { response[ "errorMessage" ] = "The package could not be read: " & cfcatch.message; }
-		if (isStruct(uploaded) and fileExists(uploaded.serverDirectory & "/" & uploaded.serverFile)) {
-			try { cffile(action="delete", file="#uploaded.serverDirectory#/#uploaded.serverFile#"); } catch (any cfcatch) {}
+		if (len(uploaded) and fileExists(uploaded)) {
+			try { cffile(action="delete", file=uploaded); } catch (any cfcatch) {}
 		}
 		if (application.serverProduct eq 'Lucee') { return response; } else { return serializeJSON(response); }
 	}
@@ -161,8 +182,7 @@ component displayName="Settings" extends="ApiBase" output="false" hint="Blog opt
 
 	remote function readWordPress(
 		required any csrfToken = "",
-		// The uploaded file's form field. Declared so strict argument checking accepts it; cffile reads it from the form.
-		any wordpress = "",
+		required string uploadId hint="The file uploadImportPart put together.",
 		any downloadPictures = "true"
 	) returnformat="json" output="false"
 			hint="Reads an uploaded WordPress export file (importers/WordPressImporter.cfc) into an import and shows what's in it: { success, jobId, preview, errorMessage }. Nothing is imported yet." {
@@ -176,19 +196,15 @@ component displayName="Settings" extends="ApiBase" output="false" hint="Blog opt
 		secureFunction('EditServerSetting');
 		cfsetting(requesttimeout="600");
 		try {
-			cffile(action="upload", fileField="wordpress", destination=getTempDirectory(), nameConflict="makeUnique", result="uploaded");
-			if (lCase(uploaded.serverFileExt) neq "xml") {
-				response[ "errorMessage" ] = "Please choose the .xml file WordPress made (Tools > Export > All content).";
-			} else {
-				opened = createObject("component", application.modelsComponentPath & ".importers.WordPressImporter").init().build(uploaded.serverDirectory & "/" & uploaded.serverFile, isBoolean(arguments.downloadPictures) and arguments.downloadPictures);
-				response[ "success" ] = true;
-				response[ "jobId" ] = opened.jobId;
-				response[ "preview" ] = opened.preview;
-			}
+			uploaded = createObject("component", application.modelsComponentPath & ".BlogPackage").init().uploadPath(arguments.uploadId);
+			opened = createObject("component", application.modelsComponentPath & ".importers.WordPressImporter").init().build(uploaded, isBoolean(arguments.downloadPictures) and arguments.downloadPictures);
+			response[ "success" ] = true;
+			response[ "jobId" ] = opened.jobId;
+			response[ "preview" ] = opened.preview;
 		} catch (GalaxiePackage cfcatch) { response[ "errorMessage" ] = cfcatch.message;
 		} catch (any cfcatch) { response[ "errorMessage" ] = "The WordPress file could not be read: " & cfcatch.message; }
-		if (isStruct(uploaded) and fileExists(uploaded.serverDirectory & "/" & uploaded.serverFile)) {
-			try { cffile(action="delete", file="#uploaded.serverDirectory#/#uploaded.serverFile#"); } catch (any cfcatch) {}
+		if (len(uploaded) and fileExists(uploaded)) {
+			try { cffile(action="delete", file=uploaded); } catch (any cfcatch) {}
 		}
 		if (application.serverProduct eq 'Lucee') { return response; } else { return serializeJSON(response); }
 	}
@@ -242,8 +258,8 @@ component displayName="Settings" extends="ApiBase" output="false" hint="Blog opt
 		if (application.serverProduct eq 'Lucee') { return response; } else { return serializeJSON(response); }
 	}
 
-	remote function importBlogPackageStep(required any csrfToken = "", required string jobId) returnformat="json" output="false"
-			hint="Imports the next part of an opened package. The window calls it until finished is true: { success, finished, stepLabel, percent, counts, notes, errorMessage }." {
+	remote function importBlogPackageStep(required any csrfToken = "", required string jobId, boolean makeWebp = false, boolean webpDone = false) returnformat="json" output="false"
+			hint="Imports the next part of an opened package. The window calls it until finished is true: { success, finished, stepLabel, percent, counts, notes, errorMessage }, and once pictures when it should make WebP copies." {
 		var response = { "success": false, "errorMessage": "" };
 		if ((not isdefined("arguments.csrfToken")) or (not verifyCsrfToken(arguments.csrfToken))) {
 			response = "Invalid token";
@@ -251,12 +267,46 @@ component displayName="Settings" extends="ApiBase" output="false" hint="Blog opt
 		}
 		secureFunction('EditServerSetting');
 		try {
-			response = createObject("component", application.modelsComponentPath & ".BlogPackage").init().importStep(arguments.jobId);
+			response = createObject("component", application.modelsComponentPath & ".BlogPackage").init().importStep(arguments.jobId, arguments.makeWebp, arguments.webpDone);
 			response[ "success" ] = true;
 			response[ "errorMessage" ] = "";
 		} catch (GalaxiePackage cfcatch) { response[ "errorMessage" ] = cfcatch.message;
 		} catch (any cfcatch) {
 			response[ "errorMessage" ] = "The import stopped: " & cfcatch.message & (len(cfcatch.detail) ? " " & cfcatch.detail : "") & " Press Import again to carry on from here.";
+			// Where it happened, for whoever has to look into it.
+			if (isArray(cfcatch.tagContext ?: "") and arrayLen(cfcatch.tagContext)) {
+				response[ "errorMessage" ] &= " (" & listLast(cfcatch.tagContext[1].template, "/\") & ", line " & cfcatch.tagContext[1].line & ")";
+			}
+		}
+		if (application.serverProduct eq 'Lucee') { return response; } else { return serializeJSON(response); }
+	}
+
+	remote function saveImportWebp(
+		required any csrfToken = "",
+		required string jobId,
+		required string rel,
+		any hero = "false",
+		// The copy's form field; not there when the server has to make it.
+		any webpCopy = ""
+	) returnformat="json" output="false"
+			hint="The WebP copy the browser made of an imported picture (BlogPackage.cfc saveWebpCopy): { success, errorMessage }." {
+		var response = { "success": false, "errorMessage": "" };
+		var uploaded = "";
+		var copyPath = "";
+		if ((not isdefined("arguments.csrfToken")) or (not verifyCsrfToken(arguments.csrfToken))) {
+			response = "Invalid token";
+			if (application.serverProduct eq 'Lucee') { return response; } else { return serializeJSON(response); }
+		}
+		secureFunction('EditServerSetting');
+		try {
+			if (len(arguments.webpCopy)) {
+				cffile(action="upload", fileField="webpCopy", destination=getTempDirectory(), nameConflict="makeUnique", result="uploaded");
+				copyPath = uploaded.serverDirectory & "/" & uploaded.serverFile;
+			}
+			response[ "success" ] = createObject("component", application.modelsComponentPath & ".BlogPackage").init().saveWebpCopy(arguments.jobId, arguments.rel, copyPath, isBoolean(arguments.hero) and arguments.hero);
+		} catch (any cfcatch) { response[ "errorMessage" ] = cfcatch.message; }
+		if (len(copyPath) and fileExists(copyPath)) {
+			try { cffile(action="delete", file=copyPath); } catch (any cfcatch) {}
 		}
 		if (application.serverProduct eq 'Lucee') { return response; } else { return serializeJSON(response); }
 	}

@@ -41,24 +41,32 @@ public void function setOn(required boolean on) output="false" {
 	}
 }
 
-public string function getKey() output="false" hint="The blog's key, made the first time; makes sure <key>.txt is in the blog's folder." {
-	var key = application.events.getSetting(0, "indexNowKey", "");
-	var path = "";
-	if (not reFind("^[A-Za-z0-9]{32}$", key)) {
-		lock name="galaxieIndexNowKey_#application.applicationName#" type="exclusive" timeout="10" {
-			key = application.events.getSetting(0, "indexNowKey", "");
-			if (not reFind("^[A-Za-z0-9]{32}$", key)) {
-				key = lCase(replace(createUUID(), "-", "", "all"));
-				application.events.setSetting(0, "indexNowKey", key);
+	public string function getKey() output="false" hint="The blog's key, made the first time; makes sure <key>.txt is in the blog's folder." {
+		var key = application.events.getSetting(0, "indexNowKey", "");
+		var path = "";
+		if (not reFind("^[A-Za-z0-9]{32}$", key)) {
+			lock name="galaxieIndexNowKey_#application.applicationName#" type="exclusive" timeout="10" {
+				key = application.events.getSetting(0, "indexNowKey", "");
+				if (not reFind("^[A-Za-z0-9]{32}$", key)) {
+					key = lCase(replace(createUUID(), "-", "", "all"));
+					application.events.setSetting(0, "indexNowKey", key);
+				}
 			}
 		}
+		path = keyFilePath(key);
+		// Readable by everyone (644): on Linux a file Lucee writes can come out 600, and then the web server answers the search engines'
+		// key check with 403 Forbidden and every send is refused. A key file written before this fix gets its mode set once per start.
+		if (not fileExists(path)) {
+			cffile(action="write", file=path, output=key, charset="utf-8", addnewline="false", mode="644");
+		} else if (not structKeyExists(variables, "keyFileModeChecked")) {
+			try {
+				fileSetAccessMode(path, "644");
+			} catch (any cfcatch) {
+			}
+		}
+		variables.keyFileModeChecked = true;
+		return key;
 	}
-	path = keyFilePath(key);
-	if (not fileExists(path)) {
-		cffile(action = "write", file = path, output = key, charset = "utf-8", addnewline = false);
-	}
-	return key;
-}
 
 private string function keyFilePath(required string key) output="false" {
 	return reReplace(application.rootDirectoryPath, "[\\/]+$", "") & "/" & arguments.key & ".txt";

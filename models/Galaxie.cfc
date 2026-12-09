@@ -17,9 +17,9 @@
 	//******************************************************************************************--->
 		
 	<!--- Current blog version (This is hardcoded, for now...) --->
-	<cfset version = "5.07" />
-	<cfset versionName = "5.07 (Sea Dog)" />
-	<cfset versionDate =  "November 8th 2026">
+	<cfset version = "5.2" />
+	<cfset versionName = "5.2 (Watch Dog)" />
+	<cfset versionDate =  "December 7th 2026">
 
 	<!--- Require version 9 or higher as we are using ORM --->
 	<cfset majorVersion = listFirst(server.coldfusion.productversion)>
@@ -1184,6 +1184,61 @@
 			</cfif>
 		</cfif>
 		<cfreturn reReplace(cut, "-+$", "")>
+	</cffunction>
+
+	<!---//************************************************************************************************
+			Page and Page Collection addresses (2026-12-08). A page and a collection both live at /blog/<alias>, and a
+			live page wins (index.cfm), so a collection with the same alias as a page could not be reached: its menu
+			link opened the page. A new collection gets "-collection" added when its alias is taken, a page whose
+			address is made from its title gets "-page" when a collection already has it, Change Link refuses one,
+			and fixPageCollectionAliasClashes moves the collection off any address that is already shared.
+	//**************************************************************************************************--->
+
+	<cffunction name="isAliasUsedByPage" access="public" returnType="boolean" output="false"
+			hint="True when a page that isn't removed (draft or released) has this alias.">
+		<cfargument name="alias" type="string" required="true">
+		<cfargument name="excludePostId" type="numeric" required="false" default="0">
+		<cfreturn arrayLen(ormExecuteQuery(
+			"SELECT PostId FROM Post WHERE BlogRef = #application.BlogDbObj.getBlogId()# AND IsPage = 1 AND Remove = 0 AND PostAlias = :alias AND PostId != :excludeId",
+			{ alias = arguments.alias, excludeId = javaCast("int", arguments.excludePostId) }
+		)) gt 0>
+	</cffunction>
+
+	<cffunction name="isAliasUsedByPageCollection" access="public" returnType="boolean" output="false"
+			hint="True when a Page Collection has this alias.">
+		<cfargument name="alias" type="string" required="true">
+		<cfargument name="excludePageCollectionId" type="numeric" required="false" default="0">
+		<cfreturn arrayLen(ormExecuteQuery(
+			"SELECT PageCollectionId FROM PageCollection WHERE BlogRef = #application.BlogDbObj.getBlogId()# AND CollectionAlias = :alias AND PageCollectionId != :excludeId",
+			{ alias = arguments.alias, excludeId = javaCast("int", arguments.excludePageCollectionId) }
+		)) gt 0>
+	</cffunction>
+
+	<cffunction name="makeUniqueAlias" access="public" returnType="string" output="false"
+			hint="An alias no page or collection has: the alias itself when it is free, otherwise alias-<suffix>, then alias-<suffix>-2 and so on. kind is collection or page. For a page, the alias itself only has to be free of collections, so two pages keep working as they always have.">
+		<cfargument name="alias" type="string" required="true">
+		<cfargument name="kind" type="string" required="true" hint="collection or page">
+		<cfargument name="excludeId" type="numeric" required="false" default="0" hint="The PageCollectionId or PostId being saved, so it doesn't clash with itself.">
+		<cfset var excludePostId = arguments.kind eq "page" ? arguments.excludeId : 0>
+		<cfset var excludePageCollectionId = arguments.kind eq "collection" ? arguments.excludeId : 0>
+		<cfset var ending = "">
+		<cfset var candidate = arguments.alias>
+		<cfset var n = 1>
+		<cfif not len(arguments.alias)>
+			<cfreturn arguments.alias>
+		</cfif>
+		<cfif not isAliasUsedByPageCollection(candidate, excludePageCollectionId) and (arguments.kind eq "page" or not isAliasUsedByPage(candidate, excludePostId))>
+			<cfreturn candidate>
+		</cfif>
+		<cfloop condition="n lt 100">
+			<cfset ending = "-" & arguments.kind & (n gt 1 ? "-" & n : "")>
+			<cfset candidate = fitAlias(arguments.alias, 100 - len(ending)) & ending>
+			<cfif not isAliasUsedByPageCollection(candidate, excludePageCollectionId) and not isAliasUsedByPage(candidate, excludePostId)>
+				<cfreturn candidate>
+			</cfif>
+			<cfset n = n + 1>
+		</cfloop>
+		<cfreturn fitAlias(arguments.alias, 60) & "-" & arguments.kind & "-" & left(lCase(replace(createUUID(), "-", "", "all")), 8)>
 	</cffunction>
 			
 	<!---//*****************************************************************************************

@@ -70,6 +70,7 @@
 	"common/cfc/Privacy.cfc",
 	"common/cfc/ProxyController.cfc",
 	"common/cfc/Pulse.cfc",
+	"common/cfc/ReactionsProxy.cfc",
 	"common/cfc/Renderer.cfc",
 	"common/cfc/Scenes.cfc",
 	"common/cfc/Setup.cfc",

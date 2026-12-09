@@ -228,7 +228,7 @@ ProxyController.cfc's setMemberStatus, adminDeleteMember and adminExportPersonDa
 	<cfloop array="#detailGroups#" index="thisMembership">
 	<tr>
 		<td class="#blockClass#" align="right">#encodeForHtml(thisMembership.groupName)#:</td>
-		<td class="#blockClass#"><cfswitch expression="#thisMembership.source#"><cfcase value="hand">Added by hand</cfcase><cfcase value="rule">By a rule</cfcase><cfcase value="booking">Booked</cfcase><cfcase value="purchase">Bought</cfcase><cfcase value="subscription">Subscribed</cfcase><cfdefaultcase>#encodeForHtml(thisMembership.source)#</cfdefaultcase></cfswitch><cfif len(thisMembership.sourceDetail)> #encodeForHtml(thisMembership.sourceDetail)#</cfif><cfif isDate(thisMembership.until)>, <cfif thisMembership.current>until<cfelse>ran out</cfif> #dateFormat(thisMembership.until, "mmm d, yyyy")#</cfif></td>
+		<td class="#blockClass#"><cfswitch expression="#thisMembership.source#"><cfcase value="hand">Added</cfcase><cfcase value="rule">By a rule</cfcase><cfcase value="booking">Booked</cfcase><cfcase value="purchase">Bought</cfcase><cfcase value="subscription">Subscribed</cfcase><cfdefaultcase>#encodeForHtml(thisMembership.source)#</cfdefaultcase></cfswitch><cfif len(thisMembership.sourceDetail)> #encodeForHtml(thisMembership.sourceDetail)#</cfif><cfif isDate(thisMembership.until)>, <cfif thisMembership.current>until<cfelse>ran out</cfif> #dateFormat(thisMembership.until, "mmm d, yyyy")#</cfif></td>
 	</tr>
 	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
 	</cfloop>

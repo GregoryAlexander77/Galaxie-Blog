@@ -867,31 +867,160 @@ component displayName="Comments" extends="ApiBase" output="false" hint="Comments
 	}
 
 	// Comment reactions (2026-11-16, owner): thumbs up and down on comments. See models/CommentReactions.cfc.
-	remote function getCommentReactions(
-		any postId="0"
-	) returnformat="json" output="false" hint="Every comment of a post that has reactions: { commentId: { up, down, mine } }. Asked once per post after the page loads (the comment html is cached)." {
+remote function getCommentReactions(any postId="0") returnformat="json" output="false" hint="Every comment of a post that has reactions: { commentId: { up, down, mine, names, namedUp } }, and me: { signedIn, member, named } - whether a like from this visitor shows their name (for the notice by the buttons). Asked once per post after the page loads (the comment html is cached)." {
 		var response = {};
+		var reactions = "";
+		var member = {};
 		try {
 			if (isNumeric(arguments.postId)) {
-				response = createObject("component", application.modelsComponentPath & ".CommentReactions").init().getForPost(val(arguments.postId), getReactionVisitorId());
+				reactions = createObject("component", application.modelsComponentPath & ".CommentReactions").init();
+				response = reactions.getForPost(val(arguments.postId), getReactionVisitorId());
+				member = reactionMember();
+				// member (2026-12-07): a signed-in member, who has My account; the blog's author signed in to the admin site is signedIn but not a member.
+				response["me"] = { "signedIn": not structIsEmpty(member) or val(reactionAdminUserId()) gt 0, "member": not structIsEmpty(member), "named": false, "namesOn": reactions.namesOn() };
+				if (reactions.namesOn()) {
+					if (not structIsEmpty(member)) {
+						response["me"]["named"] = len(trim(member.name ?: "")) gt 0 and reactions.getShowName(member.memberId);
+					} else if (reactionAdminUserId() gt 0) {
+						response["me"]["named"] = true;
+					}
+				}
 			}
-		} catch (any cfcatch) { response = {}; }
+		} catch (any cfcatch) {
+			cflog(file="galaxieBlogErrors", type="warning", text="Comments.getCommentReactions: #cfcatch.message#");
+			response = {};
+		}
 		cfheader(name="Cache-Control", value="no-store");
-		if (application.serverProduct eq 'Lucee') { return response; } else { return serializeJSON(response); }
+		return reactionAnswer(response);
 	}
 
-	remote function saveCommentReaction(
-		any commentId="0",
-		any vote="0"
-	) returnformat="json" output="false" hint="A visitor's thumbs up (vote=1) or down (vote=-1) on a comment; the same again takes it back. POST only; the visitor comes from the gauid cookie. { success, up, down, mine }." {
+	remote function saveCommentReaction(any commentId="0", any vote="0", any postId="0") returnformat="json" output="false" hint="A visitor's thumbs up (vote=1) or down (vote=-1) on a comment; the same again takes it back. POST only; the visitor comes from the gauid cookie, and the signed-in member (or the blog's author) is kept with it for Liked by. { success, up, down, mine, names, namedUp }." {
 		var response = { "success": false, "up": 0, "down": 0, "mine": 0 };
-		var visitorId = getReactionVisitorId();
+		var visitor = getReactionVisitorId();
+		var member = {};
+		var reactions = "";
+		var all = {};
 		try {
-			if (cgi.request_method eq "POST" and len(visitorId) and isNumeric(arguments.commentId) and listFind("1,-1", arguments.vote)) {
-				response = createObject("component", application.modelsComponentPath & ".CommentReactions").init().vote(val(arguments.commentId), val(visitorId), val(arguments.vote));
+			if (cgi.request_method eq "POST" and len(visitor) and isNumeric(arguments.commentId) and listFind("1,-1", arguments.vote)) {
+				member = reactionMember();
+				reactions = createObject("component", application.modelsComponentPath & ".CommentReactions").init();
+				response = reactions.vote(val(arguments.commentId), val(visitor), val(arguments.vote),
+					structIsEmpty(member) ? 0 : val(member.memberId), structIsEmpty(member) ? reactionAdminUserId() : 0);
+				// The names again, so the line under the comment changes at once.
+				if (response.success and isNumeric(arguments.postId) and val(arguments.postId) gt 0) {
+					all = reactions.getForPost(val(arguments.postId), visitor);
+					if (structKeyExists(all, toString(int(arguments.commentId)))) {
+						response["names"] = all[toString(int(arguments.commentId))].names;
+						response["namedUp"] = all[toString(int(arguments.commentId))].namedUp;
+					} else {
+						response["names"] = [];
+						response["namedUp"] = 0;
+					}
+				}
 			}
-		} catch (any cfcatch) {}
-		if (application.serverProduct eq 'Lucee') { return response; } else { return serializeJSON(response); }
+		} catch (any cfcatch) {
+			cflog(file="galaxieBlogErrors", type="warning", text="Comments.saveCommentReaction: #cfcatch.message#");
+		}
+		return reactionAnswer(response);
+	}
+
+	remote function memberReactions(any csrf="") returnformat="json" output="false" hint="My account > My reactions: { success, comments, posts, showName, namesOn } for the signed-in member. POST with the member's csrf." {
+		var response = { "success": false };
+		var member = {};
+		try {
+			if (cgi.request_method eq "POST" and structKeyExists(application, "members") and application.members.checkCsrfToken(arguments.csrf)) {
+				member = application.members.getCurrentMember();
+				if (not structIsEmpty(member)) {
+					response = createObject("component", application.modelsComponentPath & ".CommentReactions").init().getForMember(val(member.memberId), getReactionVisitorId());
+					response["success"] = true;
+				}
+			}
+		} catch (any cfcatch) {
+			cflog(file="galaxieBlogErrors", type="warning", text="Comments.memberReactions: #cfcatch.message#");
+			response = { "success": false };
+		}
+		cfheader(name="Cache-Control", value="no-store");
+		return reactionAnswer(response);
+	}
+
+	remote function memberRemoveReaction(any csrf="", any kind="", any id="0") returnformat="json" output="false" hint="My reactions: the signed-in member takes back a like. kind = comment or post. { success }." {
+		var response = { "success": false };
+		var member = {};
+		try {
+			if (cgi.request_method eq "POST" and structKeyExists(application, "members") and application.members.checkCsrfToken(arguments.csrf)
+				and listFind("comment,post", arguments.kind) and isNumeric(arguments.id)) {
+				member = application.members.getCurrentMember();
+				if (not structIsEmpty(member)) {
+					response["success"] = createObject("component", application.modelsComponentPath & ".CommentReactions").init().removeForMember(val(member.memberId), getReactionVisitorId(), arguments.kind, val(arguments.id));
+				}
+			}
+		} catch (any cfcatch) {
+			cflog(file="galaxieBlogErrors", type="warning", text="Comments.memberRemoveReaction: #cfcatch.message#");
+		}
+		return reactionAnswer(response);
+	}
+
+	remote function memberSetLikeName(any csrf="", any show="") returnformat="json" output="false" hint="My reactions: whether the signed-in member's name shows on the comments they like (show = 1 or 0). Changes their past likes too. { success, showName }." {
+		var response = { "success": false };
+		var member = {};
+		var reactions = "";
+		try {
+			if (cgi.request_method eq "POST" and structKeyExists(application, "members") and application.members.checkCsrfToken(arguments.csrf) and listFind("0,1", arguments.show)) {
+				member = application.members.getCurrentMember();
+				if (not structIsEmpty(member)) {
+					reactions = createObject("component", application.modelsComponentPath & ".CommentReactions").init();
+					reactions.setShowName(val(member.memberId), arguments.show eq "1");
+					response = { "success": true, "showName": reactions.getShowName(val(member.memberId)) };
+				}
+			}
+		} catch (any cfcatch) {
+			cflog(file="galaxieBlogErrors", type="warning", text="Comments.memberSetLikeName: #cfcatch.message#");
+		}
+		return reactionAnswer(response);
+	}
+
+	remote function saveCommentLikeNames(any csrfToken="", any on="") returnformat="json" output="false" hint="Blog Options > Member Accounts: show names on comment likes (on = 1 or 0). Saved when Blog Options is saved; an administrator who can edit the blog options only. { success }." {
+		var response = { "success": false };
+		try {
+			if (cgi.request_method eq "POST" and listFind("0,1", arguments.on) and len(trim(arguments.csrfToken)) and CSRFVerifyToken(trim(arguments.csrfToken), "admin")
+				and application.Udf.isLoggedIn() and structKeyExists(session, "capabilityList") and listFindNoCase(session.capabilityList, "EditServerSetting")) {
+				createObject("component", application.modelsComponentPath & ".CommentReactions").init().setNamesOn(arguments.on eq "1");
+				response["success"] = true;
+			}
+		} catch (any cfcatch) {
+			cflog(file="galaxieBlogErrors", type="warning", text="Comments.saveCommentLikeNames: #cfcatch.message#");
+		}
+		return reactionAnswer(response);
+	}
+
+	// The signed-in member, or an empty struct (comment reactions, 2026-12-07).
+	private struct function reactionMember() output="false" {
+		try {
+			if (structKeyExists(application, "members")) {
+				return application.members.getCurrentMember();
+			}
+		} catch (any cfcatch) {
+		}
+		return {};
+	}
+
+	// The blog's author or administrator, when signed in to the admin site in this browser: 0 otherwise.
+	private numeric function reactionAdminUserId() output="false" {
+		try {
+			if (application.Udf.isLoggedIn() and structKeyExists(session, "userId") and isNumeric(session.userId)) {
+				return int(session.userId);
+			}
+		} catch (any cfcatch) {
+		}
+		return 0;
+	}
+
+	private any function reactionAnswer(required struct response) output="false" {
+		if (application.serverProduct eq 'Lucee') {
+			return arguments.response;
+		} else {
+			return serializeJSON(arguments.response);
+		}
 	}
 
 	/****************************************************************************************************
@@ -1314,17 +1443,21 @@ component displayName="Comments" extends="ApiBase" output="false" hint="Comments
 				// Set the recipient
 				emailTo = getPostSubscribers[i]["SubscriberEmail"]; // Each subscriber (2026-10-22): it always used the first.
 
-				// Render the email
-				postSubscriberEmail = RendererObj.renderCommentEmailToPostSubscribers(
-					commentId = commentId,
-					emailTo = emailTo
-				);
+				// One address or mail problem doesn't stop the others, or the approval (2026-12-04). The Email Log has it.
+				try {
+					// Render the email
+					postSubscriberEmail = RendererObj.renderCommentEmailToPostSubscribers(
+						commentId = commentId,
+						emailTo = emailTo
+					);
 
-				// Email the rendered content to the post subscribers
-				UtilsObj.mail(
-					to=emailTo,
-					subject="Message sent via #application.BlogDbObj.getBlogTitle()#",
-					body=postSubscriberEmail);
+					// Email the rendered content to the post subscribers
+					UtilsObj.mail(
+						to=emailTo,
+						subject="Message sent via #application.BlogDbObj.getBlogTitle()#",
+						body=postSubscriberEmail);
+				} catch (any cfcatch) {
+				}
 
 			}
 

@@ -578,7 +578,8 @@ component displayName="Posts" extends="ApiBase" output="false" hint="Posts and p
 		required string timePosted,
 		required string author="" hint="This will be the userId of the author",
 		required string title="",
-		required string description=""
+		required string description="",
+		string readAccess="" hint="Who can read it: empty = everyone, members, or groups:,1,4,. Checked as in savePost, so a mistake never opens a post."
 	) returnformat="json" output="false" hint="Saves data from the admin user interfaces." {
 		
 		param name="error" type="boolean" default="false";
@@ -656,6 +657,10 @@ component displayName="Posts" extends="ApiBase" output="false" hint="Posts and p
 					title = arguments.title,
 					description = arguments.description
 				);
+				// Not for everyone: kept with the new post.
+				if (len(trim(arguments.readAccess))) {
+					application.blog.posts.savePostReadAccess(val(postId), structKeyExists(application, 'members') ? application.members.normalizeReadAccess(arguments.readAccess) : 'members');
+				}
 				
 				// Set the success response
 				response[ "success" ] = true;
@@ -1025,33 +1030,6 @@ component displayName="Posts" extends="ApiBase" output="false" hint="Posts and p
     	return thisResponse;
 	}
 				
-	remote function savePostReadAccess(
-		required any csrfToken="",
-		required string postId="",
-		string readAccess=""
-	) returnformat="json" output="false" hint="Saves who can read a post from the Visibility window in Edit Post (2026-11-20). Normalized the same way savePost does it, so a mistake never opens a post." {
-
-		var response = { "success": false, "errorMessage": "" };
-		var savedAccess = "";
-
-		if (not verifyCsrfToken(arguments.csrfToken)) {
-			return application.serverProduct eq 'Lucee' ? "Invalid token" : serializeJSON("Invalid token");
-		}
-
-		secureFunction('EditPost,ReleasePost');
-
-		if (application.Udf.isLoggedIn() and isNumeric(arguments.postId)) {
-			savedAccess = structKeyExists(application, 'members') ? application.members.normalizeReadAccess(arguments.readAccess) : (len(trim(arguments.readAccess)) ? 'members' : '');
-			application.blog.posts.savePostReadAccess(val(arguments.postId), savedAccess);
-			response["success"] = true;
-			response["readAccess"] = savedAccess;
-		} else {
-			response["errorMessage"] = "<ul><li>Not logged on</li></ul>";
-		}
-
-		return application.serverProduct eq 'Lucee' ? response : serializeJSON(response);
-	}
-
 	remote function savePostJavaScript(
 		required any csrfToken="",
 		// If the postId is passed, the function will update the post table. Otherwise it is an insertion.
@@ -1176,6 +1154,12 @@ component displayName="Posts" extends="ApiBase" output="false" hint="Posts and p
 			if (len(currentPostAlias)) {
 				error = true;
 				errorMessage = errorMessage & "<li>Alias already exists</li>";
+			}
+			// A page at a page collection's address would hide the collection (2026-12-08). Blog posts have their own dated addresses.
+			local.aliasPostDbObj = entityLoadByPK("Post", val(arguments.postId));
+			if (not isNull(local.aliasPostDbObj) and isBoolean(local.aliasPostDbObj.getIsPage() ?: "") and local.aliasPostDbObj.getIsPage() and application.blog.isAliasUsedByPageCollection(arguments.postAlias)) {
+				error = true;
+				errorMessage = errorMessage & "<li>A page collection already uses this address</li>";
 			}
 			
 			if (not error) {
@@ -2260,6 +2244,47 @@ component displayName="Posts" extends="ApiBase" output="false" hint="Posts and p
 				response[ "errorMessage" ] = "Choose at least one page.";
 			} else {
 				response[ "success" ] = application.blog.pageCollections.addPagesToPageCollection(val(arguments.pageCollectionId), arguments.postIdList);
+			}
+		}
+
+		if (application.serverProduct eq 'Lucee') {
+			return response;
+		} else {
+			return serializeJSON(response);
+		}
+	}
+
+	remote function removePageFromPageCollection(
+		required string csrfToken="",
+		required string pageCollectionId,
+		required string postId
+	) returnformat="json" output="false" hint="Takes one Page out of a Page Collection, from the Remove button on the Page Collection Detail window. dissolved is true when that left the Collection under its minimum and it was deleted; message then says why." {
+
+		var removeResult = "";
+		response = {};
+		response[ "success" ] = false;
+		response[ "dissolved" ] = false;
+		response[ "message" ] = "";
+		response[ "errorMessage" ] = "";
+
+		if ((not isdefined("arguments.csrfToken")) or (not verifyCsrfToken(arguments.csrfToken))) {
+			response = "Invalid token";
+			if (application.serverProduct eq 'Lucee') {
+				return response;
+			} else {
+				return serializeJSON(response);
+			}
+		}
+
+		secureFunction('EditPost,ReleasePost');
+
+		if (application.Udf.isLoggedIn()) {
+			removeResult = application.blog.pageCollections.removePageFromPageCollection(val(arguments.pageCollectionId), val(arguments.postId));
+			response[ "success" ] = removeResult["removed"];
+			response[ "dissolved" ] = removeResult["dissolved"];
+			response[ "message" ] = removeResult["message"];
+			if (not removeResult["removed"]) {
+				response[ "errorMessage" ] = "This page collection no longer exists.";
 			}
 		}
 

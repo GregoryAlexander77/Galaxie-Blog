@@ -216,7 +216,7 @@ component displayName="BlogCfcImporter" output="false" hint="Reads a BlogCFC blo
 				code = replace(replace(replace(code, "&", "&amp;", "all"), "<", "&lt;", "all"), ">", "&gt;", "all");
 			}
 			arrayAppend(blocks, '<pre class="language-markup"><code>' & code & '</code></pre>');
-			out = left(out, found.pos[1] - 1) & "%%galaxieCode" & arrayLen(blocks) & "%%" & mid(out, found.pos[1] + found.len[1], len(out));
+			out = (found.pos[1] gt 1 ? left(out, found.pos[1] - 1) : "") & "%%galaxieCode" & arrayLen(blocks) & "%%" & mid(out, found.pos[1] + found.len[1], len(out));
 		}
 		// Plain text (no paragraphs, breaks, lists, headings or divs of its own): blank lines make paragraphs, single line breaks stay.
 		if (len(trim(out)) and not reFindNoCase("<(p|br|div|ul|ol|h[1-6]|table|blockquote)[\s>/]", out)) {

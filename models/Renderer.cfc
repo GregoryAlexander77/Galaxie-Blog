@@ -4528,7 +4528,7 @@ component displayname="Renderer" hint="Functions to render client side code." na
 											<!-- Give sufficient room for a logo. -->
 											<td id="logo" name="logo" valign="middle" >									
 												<!-- Light mode logo --> 
-												<a href="https://www.gregoryalexander.com/blog" target="_blank">
+												<a href="' & application.blogHostUrl & '" target="_blank">
 													<img class="light-img" src="' & application.blogHostUrl & logoPath & '" alt="' & application.BlogDbObj.getBlogTitle() & '"
 												style="color:##4A4A4A; font-family: Arial, sans-serif; text-align:left; font-weight:bold; font-size:24px; text-decoration: none; padding: 0; padding-left: 15px"> 
 
@@ -4626,7 +4626,7 @@ component displayname="Renderer" hint="Functions to render client side code." na
 
 							  <p style="font-family: Arial, sans-serif;font-size:14px;line-height:24px;mso-line-height-rule:exactly;color:##0a080b;margin-bottom:20px;">' & application.BlogDbObj.getBlogTitle() & '<br>
 								<br>
-								<a href="' & application.blogHostUrl & '/?about" class="link" target="_blank" style="color: ##0A080B; text-decoration: underline;">About</a> &nbsp;&nbsp;|&nbsp;&nbsp;<a href="' & application.blogHostUrl & '/?contact" class="link" target="_blank" style="color: ##0a080b; text-decoration: underline;">Contact</a> &nbsp;&nbsp;|&nbsp;&nbsp;<a href="' & arguments.unSubscribeLink & '" class="link" target="_blank" style="color: ##0a080b; text-decoration: underline;">Unsubscribe</a> </p></td>
+								<a href="' & application.blogHostUrl & '/?about" class="link" target="_blank" style="color: ##0A080B; text-decoration: underline;">About</a> &nbsp;&nbsp;|&nbsp;&nbsp;<a href="' & application.blogHostUrl & '/?contact" class="link" target="_blank" style="color: ##0a080b; text-decoration: underline;">Contact</a>' & (len(arguments.unSubscribeLink) ? ' &nbsp;&nbsp;|&nbsp;&nbsp;<a href="' & arguments.unSubscribeLink & '" class="link" target="_blank" style="color: ##0a080b; text-decoration: underline;">Unsubscribe</a>' : '') & ' </p></td>
 						  </tr>
 						</table>
 					</td>

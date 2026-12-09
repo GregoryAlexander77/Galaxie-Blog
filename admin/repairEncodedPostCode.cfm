@@ -12,7 +12,7 @@
 --->
 <cfset allowed = application.Udf.isLoggedIn() and structKeyExists(session, "capabilityList") and listFindNoCase(session.capabilityList, "EditPost")>
 <cfif not allowed>
-	<cfheader statuscode="404" statustext="Not Found">
+	<cfheader statuscode="404"><!--- statuscode only: Adobe ColdFusion 2025 does not take statustext. --->
 	<cfabort>
 </cfif>
 

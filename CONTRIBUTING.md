@@ -49,7 +49,7 @@ Galaxie started from Raymond Camden's BlogCFC in 2018 and has grown a lot since.
 
 - Tables are Hibernate ORM entities in `common/cfc/db/galaxieDb/`.
 - If you add or change an entity, also change the date at the end of `this.name` in `Application.cfc` (`_yyyymmdd`, no dashes) to today's date, so that running blogs start a fresh application with the new mapping.
-- If an update needs data changes, add them to the version's script in `installer/updates/` (for example `5.07.cfm`). An update script must be safe to run twice, and a failure in it should be logged, not stop the update.
+- If an update needs data changes, add them to the version's script in `installer/updates/` (for example `5.2.cfm`). An update script must be safe to run twice, and a failure in it should be logged, not stop the update.
 
 **The admin site and themes**
 
@@ -60,7 +60,7 @@ Galaxie started from Raymond Camden's BlogCFC in 2018 and has grown a lot since.
 
 **Third-party libraries**
 
-Libraries live in `common/libs/`. Don't edit them. Add the license of a new library to [THIRD-PARTY-LICENSES.md](THIRD-PARTY-LICENSES.md).
+Libraries live in `assets/libs/`. Don't edit them. Add the license of a new library to [THIRD-PARTY-LICENSES.md](THIRD-PARTY-LICENSES.md).
 
 The post editor stays on TinyMCE 5 (5.10.9), because of the license terms of later versions and to keep the free plugins Galaxie uses. Please don't upgrade it to a newer major version.
 

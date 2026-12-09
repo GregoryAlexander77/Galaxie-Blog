@@ -244,6 +244,11 @@
 			width: (getContentPixelWidth()-25),</cfif>
 			<!--- Skin --->
 			skin: "<cfoutput>#kendoTheme#</cfoutput>",//This points to the folder in the ui directory
+		<!--- Tabs (2026-11-19), shown as tabs while editing too (2026-12-03). With the file's date, so an old cached copy isn't used. --->
+		<cftry>
+			<cfset galaxieTabsCssDate = dateTimeFormat(getFileInfo(expandPath(application.baseUrl & "/assets/css/galaxieTabs.css")).lastModified, "yyyymmddHHnnss")>
+			<cfcatch type="any"><cfset galaxieTabsCssDate = ""></cfcatch>
+		</cftry>
 		<cfif includeCommonCss>
 			<!--- The Kendo folder for the editor's stylesheets, worked out the same way as head.cfm does for the page
 			(2026-10-10): the Kendo folder from Blog Options when one is set, otherwise the built-in Kendo Core folder, and
@@ -258,13 +263,13 @@
 			content_css: ["<cfoutput>#application.baseUrl#</cfoutput>/includes/templates/blogContentCss.cfm?standalone=true",
 			"<cfoutput>#editorKendoLocation##trim(getTheme[1]['KendoCommonCssFileLocation'])#</cfoutput>",
 			"<cfoutput>#editorKendoLocation##trim(getTheme[1]['KendoThemeCssFileLocation'])#</cfoutput>",
-			<!--- Tabs (2026-11-19): in the editor each tab shows under its title, one after the other, inside a dashed box. --->
-			"<cfoutput>#application.baseUrl#</cfoutput>/assets/css/galaxieTabs.css",
+			"<cfoutput>#application.baseUrl#/assets/css/galaxieTabs.css?d=#galaxieTabsCssDate#</cfoutput>",
 			<!--- Include font awesome --->
 			"https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css"],
 		<cfelse>
 			<!--- Include font awesome --->
-			content_css: ["https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css"],
+			content_css: ["<cfoutput>#application.baseUrl#/assets/css/galaxieTabs.css?d=#galaxieTabsCssDate#</cfoutput>",
+			"https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css"],
 		</cfif>
 			//<cfoutput>#application.baseUrl#</cfoutput>/assets/libs/tinymce/skins/ui/oxide/content.css"
 			height: "<cfoutput>#editorHeight#</cfoutput>",
@@ -442,8 +447,8 @@
 					}
 				});
 				<!--- Insert, Tabs (2026-11-19, owner): tabs in a post (assets/js/galaxieTabs.js). Script and Tags puts two code blocks in
-				a CFML group, so a reader's choice switches every CFML example on the page. Each tab's title is the bold line at its top: type
-				over it to rename the tab. Inside a tab set, Add a tab and Remove this tab. A menu item only, like Callout. --->
+				a CFML group, so a reader's choice switches every CFML example on the page. Click a tab's title to open the tab, double-click
+				it to rename it. Inside a tab set, Add a tab, Rename and Remove this tab. A menu item only, like Callout. --->
 				var galaxieTabsHtml = function (group, tabs) {
 					return '<div class="galaxieTabs"' + (group ? ' data-group="' + group + '"' : '') + '>' + tabs.map(function (t) {
 						return '<div class="galaxieTab"><p class="galaxieTabTitle"><strong>' + t.title + '</strong></p>' + t.body + '</div>';
@@ -451,54 +456,250 @@
 				};
 				var galaxieTabText = function (n) { return '<p>Type the content of tab ' + n + ' here.</p>'; };
 				var galaxieTabsInsert = function (html) {
+					var before = editor.dom.select('div.galaxieTabs');
 					editor.undoManager.transact(function () { editor.insertContent(html); });
+					<!--- The cursor goes into the new set's first tab. --->
+					var added = tinymce.grep(editor.dom.select('div.galaxieTabs'), function (set) { return tinymce.inArray(before, set) < 0; })[0];
+					if (added && galaxieTabsOf(added).length) { galaxieTabInto(galaxieTabsOf(added)[0]); }
 				};
 				var galaxieTabAt = function () {
 					return editor.dom.getParent(editor.selection.getNode(), 'div.galaxieTab');
 				};
+				var galaxieTabShow = function (tab) {
+					tinymce.each(galaxieTabsOf(tab.parentNode), function (t) { t.setAttribute(galaxieTabMark, t === tab ? 'open' : 'closed'); });
+				};
+				<!--- The cursor at the start or the end of something. --->
+				var galaxieCursorAt = function (block, atEnd) {
+					<!--- A code sample is selected whole (double-click edits it). --->
+					if (block.contentEditable === 'false') { editor.selection.select(block); } else { editor.selection.select(block, true); editor.selection.collapse(!atEnd); }
+					editor.nodeChanged();
+				};
+				<!--- The cursor goes into a tab's content. Words that came with the tab ("Type the content...") are selected, ready to type over. --->
+				var galaxieTabInto = function (tab) {
+					var title = editor.dom.select('> .galaxieTabTitle', tab)[0] || tab.firstElementChild;
+					var into = title.nextElementSibling;
+					if (!into) { into = editor.dom.create('p', {}, '<br data-mce-bogus="1">'); editor.dom.insertAfter(into, title); }
+					galaxieTabShow(tab);
+					editor.focus();
+					if (!/^Type the content of /.test(into.textContent)) { galaxieCursorAt(into, false); return; }
+					editor.selection.select(into, true);
+					editor.nodeChanged();
+				};
+				var galaxieTabRename = function (tab) {
+					editor.focus();
+					var title = tab.querySelector('.galaxieTabTitle');
+					if (title) { editor.selection.select(title.firstElementChild || title, true); editor.nodeChanged(); }
+				};
+				var galaxieTabAdd = function (tab) {
+					var added;
+					editor.undoManager.transact(function () {
+						var n = galaxieTabsOf(tab.parentNode).length + 1;
+						added = editor.dom.create('div', { 'class': 'galaxieTab' }, '<p class="galaxieTabTitle"><strong>Tab ' + n + '</strong></p>' + galaxieTabText(n));
+						editor.dom.insertAfter(added, tab);
+						galaxieTabInto(added);
+					});
+				};
+				<!--- The tabs look like tabs while editing (2026-12-03, owner). The title lines are the tab row, laid out by galaxieTabs.css, so
+				nothing is added to the post. Only which tab is open is marked, with an attribute TinyMCE leaves out of the saved post and of undo. The
+				tab the cursor is in is the open one. --->
+				var galaxieTabMark = 'data-galaxie-tab';
+				var galaxieTabsOf = function (set) {
+					return tinymce.grep(set.children, function (c) { return editor.dom.hasClass(c, 'galaxieTab'); });
+				};
+				var galaxieTabOpenIn = function (set) {
+					return tinymce.grep(galaxieTabsOf(set), function (t) { return t.getAttribute(galaxieTabMark) === 'open'; })[0];
+				};
+				var galaxieTabOpened = [];<!--- The open tab's number in each tab set, to open the same ones again after undo. --->
+				var galaxieTabsRefresh = function () {
+					if (editor.removed || !editor.getBody()) { return; }
+					var sets = editor.dom.select('div.galaxieTabs');
+					if (!sets.length) { return; }
+					var at = editor.selection.getNode();
+					tinymce.each(sets, function (set, s) {
+						var tabs = galaxieTabsOf(set);
+						var open = tinymce.grep(tabs, function (t) { return t === at || editor.dom.isChildOf(at, t); })[0]
+							|| galaxieTabOpenIn(set) || tabs[Math.min(galaxieTabOpened[s] || 0, tabs.length - 1)];
+						tinymce.each(tabs, function (t, i) {
+							var mark = t === open ? 'open' : 'closed';
+							if (t === open) { galaxieTabOpened[s] = i; }
+							if (t.getAttribute(galaxieTabMark) !== mark) { t.setAttribute(galaxieTabMark, mark); }
+						});
+					});
+				};
+				editor.on('PreInit', function () { editor.serializer.addTempAttr(galaxieTabMark); });
+				editor.on('init SetContent NodeChange Undo Redo', galaxieTabsRefresh);
+				<!--- The tab colors of the blog's theme, read from its own Kendo tab strip styles on this page (the editor doesn't load them). --->
+				editor.on('init', function () {
+					var root = editor.getDoc().documentElement, probe = document.createElement('div');
+					probe.className = 'k-widget k-tabstrip k-tabstrip-top';
+					probe.innerHTML = '<ul class="k-reset k-tabstrip-items"><li class="k-item k-state-default"><span class="k-link">a</span></li><li class="k-item k-state-active"><span class="k-link">b</span></li></ul><div class="k-content k-state-active" style="display:block">c</div>';
+					document.body.appendChild(probe);
+					var read = function (name, box, link) {
+						var b = window.getComputedStyle(box), l = window.getComputedStyle(link || box);
+						root.style.setProperty('--galaxie-tab-' + name + '-back', b.backgroundImage + ', linear-gradient(' + b.backgroundColor + ', ' + b.backgroundColor + ')');
+						root.style.setProperty('--galaxie-tab-' + name + '-border', b.borderTopColor);
+						root.style.setProperty('--galaxie-tab-' + name + '-text', l.color);
+					};
+					var items = probe.querySelectorAll('.k-item');
+					read('row', probe.firstChild);
+					read('closed', items[0], items[0].firstChild);
+					read('open', items[1], items[1].firstChild);
+					read('panel', probe.lastChild);
+					<!--- "+ Add a tab": the tabs' own text color when the theme colors the whole row, otherwise the editor's. --->
+					var row = window.getComputedStyle(probe.firstChild);
+					if (row.backgroundImage !== 'none' || !/^rgba\(.*, 0\)$|^transparent$/.test(row.backgroundColor)) { root.style.setProperty('--galaxie-tab-add-text', root.style.getPropertyValue('--galaxie-tab-closed-text')); }
+					<!--- A few themes give every tab the same colors: a line under the open one. --->
+					if (root.style.getPropertyValue('--galaxie-tab-open-back') === root.style.getPropertyValue('--galaxie-tab-closed-back') && root.style.getPropertyValue('--galaxie-tab-open-text') === root.style.getPropertyValue('--galaxie-tab-closed-text')) { root.style.setProperty('--galaxie-tab-open-line', 'inset 0 -3px currentColor'); }
+					document.body.removeChild(probe);
+				});
+				<!--- A click on a title opens its tab with the cursor in the content, so typing never renames a tab by accident (2026-12-04, owner). A
+				double-click selects the title to rename it; while it is being renamed, clicks in it move the cursor as usual. --->
+				editor.on('mousedown', function (e) {
+					var title = !e.button && editor.dom.getParent(e.target, '.galaxieTabTitle');
+					if (!title || !title.parentNode.getAttribute(galaxieTabMark)) { return; }
+					if (e.detail < 2 && editor.dom.getParent(editor.selection.getStart(), '.galaxieTabTitle') === title) { return; }
+					e.preventDefault();
+					if (e.detail > 1) { galaxieTabRename(title.parentNode); } else { galaxieTabInto(title.parentNode); }
+				});
+				<!--- A tab that starts with a code sample: selected again after the click, because the editor moves the cursor out of the tab set. --->
+				editor.on('click', function (e) {
+					var title = editor.dom.getParent(e.target, '.galaxieTabTitle');
+					if (title && e.detail < 2 && title.nextElementSibling && title.nextElementSibling.contentEditable === 'false') { galaxieTabInto(title.parentNode); }
+				});
+				<!--- Blank space in a tab set. The "+ Add a tab" at the end of the tab row is drawn by the stylesheet, so a click there lands on the tab set
+				itself. Anywhere else, the cursor goes to the nearest line of the open tab (the browser would put it in the first title). --->
+				editor.on('mousedown', function (e) {
+					if (e.button || !editor.dom.hasClass(e.target, 'galaxieTabs')) { return; }
+					var set = e.target, tabs = galaxieTabsOf(set), last = tabs[tabs.length - 1], open = galaxieTabOpenIn(set);
+					var title = last && last.querySelector('.galaxieTabTitle');
+					if (!title || !open) { return; }
+					e.preventDefault();
+					editor.focus();
+					var box = title.getBoundingClientRect(), width = parseFloat(editor.getWin().getComputedStyle(set, '::after').width) || 0;
+					if (e.clientY >= box.top && e.clientY <= box.bottom && e.clientX >= box.right && e.clientX <= box.right + width) { galaxieTabAdd(last); return; }
+					var near = null, gap = Infinity, below = false;
+					tinymce.each(open.children, function (c) {
+						if (editor.dom.hasClass(c, 'galaxieTabTitle')) { return; }
+						var b = c.getBoundingClientRect(), d = Math.max(b.top - e.clientY, e.clientY - b.bottom, 0);
+						if (d <= gap) { near = c; gap = d; below = e.clientY > b.bottom || e.clientX > b.right; }
+					});
+					if (near) { galaxieCursorAt(near, below); } else { galaxieTabInto(open); }
+				});
+				<!--- The arrow keys move through the text and the open tab, never into a title from outside it. --->
+				editor.on('keydown', function (e) {
+					if (e.keyCode < 37 || e.keyCode > 40 || e.shiftKey) { return; }
+					var from = editor.selection.getStart(), fromSet = editor.dom.getParent(from, '.galaxieTabs');
+					if (editor.dom.getParent(from, '.galaxieTabTitle') || !editor.dom.select('.galaxieTabs').length) { return; }
+					var opened = tinymce.map(editor.dom.select('.galaxieTabs'), function (set) { return { set: set, tab: galaxieTabOpenIn(set) }; });
+					setTimeout(function () {
+						if (editor.removed) { return; }
+						var title = editor.dom.getParent(editor.selection.getStart(), '.galaxieTabTitle');
+						if (!title) { return; }
+						var set = title.parentNode.parentNode, back = e.keyCode === 37 || e.keyCode === 38;
+						var tab = tinymce.grep(opened, function (o) { return o.set === set; })[0].tab;
+						var out = fromSet === set && (back ? set.previousElementSibling : set.nextElementSibling);
+						if (!tab) { return; }
+						galaxieTabShow(tab);
+						if (out) { galaxieCursorAt(out, back); } else { galaxieCursorAt(back && fromSet !== set ? tab.lastElementChild : tab.children[1] || tab.lastElementChild, back && fromSet !== set); }
+					}, 0);
+				});
+				<!--- Enter in a title goes to the tab's content. Backspace and Delete never join a title with the content, or one tab with the next. --->
+				editor.on('keydown', function (e) {
+					if (e.ctrlKey && e.keyCode !== 8 && e.keyCode !== 46 || (e.keyCode !== 13 && e.keyCode !== 8 && e.keyCode !== 46)) { return; }
+					var rng = editor.selection.getRng(), node = editor.selection.getStart();
+					var title = editor.dom.getParent(node, '.galaxieTabTitle');
+					if (e.keyCode === 13) {
+						if (!title) { return; }
+						e.preventDefault();
+						galaxieTabInto(title.parentNode);
+						return;
+					}
+					if (!rng.collapsed) { return; }
+					var back = e.keyCode === 8;
+					<!--- The block the cursor is in, directly inside the tab (or beside the tab set). Not at its edge: an ordinary Backspace or Delete. --->
+					var block = node;
+					while (block && block !== editor.getBody() && block.parentNode !== editor.getBody() && !editor.dom.hasClass(block.parentNode, 'galaxieTab')) { block = block.parentNode; }
+					if (!block || block === editor.getBody() || editor.dom.hasClass(block, 'galaxieTabs')) { return; }
+					var rest = editor.getDoc().createRange();
+					rest.selectNodeContents(block);
+					if (back) { rest.setEnd(rng.startContainer, rng.startOffset); } else { rest.setStart(rng.startContainer, rng.startOffset); }
+					if (rest.toString().replace(/[\u200B\uFEFF]/g, '') || rest.cloneContents().querySelector('img,iframe,video,input,hr,table,pre')) { return; }
+					var beside = back ? block.previousElementSibling : block.nextElementSibling;
+					var inTab = editor.dom.hasClass(block.parentNode, 'galaxieTab');
+					if (title || (inTab && (!beside || editor.dom.hasClass(beside, 'galaxieTabTitle')))) {
+						<!--- An empty line at the top of a tab still goes away when there is more below it. --->
+						if (!title && back && block.nextElementSibling && editor.dom.isEmpty(block)) {
+							var below = block.nextElementSibling;
+							editor.undoManager.transact(function () { editor.dom.remove(block); editor.selection.setCursorLocation(below, 0); });
+						}
+						e.preventDefault();
+					} else if (!inTab && beside && editor.dom.hasClass(beside, 'galaxieTabs')) {
+						<!--- Beside a tab set: the cursor goes into the open tab, and an empty line there goes away. --->
+						e.preventDefault();
+						var tab = galaxieTabOpenIn(beside), into = tab && (back ? tab.lastElementChild : tab.firstElementChild.nextElementSibling || tab.firstElementChild);
+						editor.undoManager.transact(function () {
+							if (editor.dom.isEmpty(block) && (back ? block.nextElementSibling : true)) { editor.dom.remove(block); }
+							if (into) { editor.selection.select(into, true); editor.selection.collapse(!back); }
+						});
+						editor.nodeChanged();
+					}
+				}, true);
+				<!--- View, Preview: the tabs work the way they do for a reader. --->
+				editor.on('OpenWindow', function () {
+					setTimeout(function () {
+						var frame = $('.tox-dialog:visible').last().find('iframe')[0];
+						var start = function () {
+							var doc = frame.contentDocument;
+							if (!doc || !doc.body || !doc.querySelector('.galaxieTabs') || doc.getElementById('galaxieTabsScript')) { return; }
+							<!--- The theme's tab styles, which the editor doesn't load. --->
+							$('link[rel="stylesheet"][href*="kendo."]').each(function () { doc.head.insertBefore($(this).clone().attr('href', this.href)[0], doc.head.querySelector('link')); });
+							var script = doc.createElement('script');
+							script.id = 'galaxieTabsScript';
+							script.src = '<cfoutput>#application.baseUrl#</cfoutput>/assets/js/galaxieTabs.js';
+							script.onload = function () { frame.contentWindow.galaxieTabs.init(); };
+							doc.body.appendChild(script);
+						};
+						if (frame) { frame.addEventListener('load', start); start(); }
+					}, 100);
+				});
 				editor.ui.registry.addIcon('galaxieTabs', '<svg><span data-fa-symbol="galaxieTabs" class="fontAwesomeIcon far fa-folder">&nbsp;</span></svg>');
 				editor.ui.registry.addNestedMenuItem('galaxieTabs', {
 					icon: 'galaxieTabs',
 					text: 'Tabs',
 					getSubmenuItems: function () {
 						var items = [
-							{ type: 'menuitem', text: 'Script and Tags (CFML code)', onAction: function () {
-								galaxieTabsInsert(galaxieTabsHtml('cfml', [
-									{ title: 'Script', body: '<pre class="language-cfscript"><code>// The CFScript version goes here.</code></pre>' },
-									{ title: 'Tags', body: '<pre class="language-markup"><code>&lt;!--- The tag version goes here. ---&gt;</code></pre>' }
-								]));
-							} },
-							{ type: 'menuitem', text: 'Two tabs', onAction: function () {
+							{ type: 'menuitem', text: 'New tabs', onAction: function () {
 								galaxieTabsInsert(galaxieTabsHtml('', [{ title: 'Tab 1', body: galaxieTabText(1) }, { title: 'Tab 2', body: galaxieTabText(2) }]));
 							} },
-							{ type: 'menuitem', text: 'Three tabs', onAction: function () {
-								galaxieTabsInsert(galaxieTabsHtml('', [{ title: 'Tab 1', body: galaxieTabText(1) }, { title: 'Tab 2', body: galaxieTabText(2) }, { title: 'Tab 3', body: galaxieTabText(3) }]));
+							{ type: 'menuitem', text: 'Script and Tags (CFML code)', onAction: function () {
+								galaxieTabsInsert(galaxieTabsHtml('cfml', [
+									{ title: 'Script', body: '<pre class="language-cfscript"><code>// Double-click here to add the CFScript version.</code></pre>' },
+									{ title: 'Tags', body: '<pre class="language-markup"><code>&lt;!--- Double-click here to add the tag version. ---&gt;</code></pre>' }
+								]));
 							} }
 						];
 						var tab = galaxieTabAt();
 						if (tab) {
 							items.push({ type: 'separator' });
-							items.push({ type: 'menuitem', text: 'Add a tab after this one', onAction: function () {
-								editor.undoManager.transact(function () {
-									var added = editor.dom.create('div', { 'class': 'galaxieTab' }, '<p class="galaxieTabTitle"><strong>New tab</strong></p><p>Type the content of the new tab here.</p>');
-									editor.dom.insertAfter(added, tab);
-									editor.selection.select(added.firstChild.firstChild, true);
-								});
-							} });
+							items.push({ type: 'menuitem', text: 'Add a tab after this one', onAction: function () { galaxieTabAdd(tab); } });
+							items.push({ type: 'menuitem', text: 'Rename this tab', onAction: function () { galaxieTabRename(tab); } });
 							items.push({ type: 'menuitem', text: 'Remove this tab', onAction: function () {
 								editor.undoManager.transact(function () {
 									var set = tab.parentNode;
+									var beside = tab.nextElementSibling || tab.previousElementSibling;
 									editor.dom.remove(tab);
+									if (beside) { editor.selection.setCursorLocation(beside.lastElementChild || beside, 0); }
 									<!--- The last tab gone: the empty tab set goes too. --->
 									if (!editor.dom.select('div.galaxieTab', set).length) { editor.dom.remove(set); }
 								});
+								editor.nodeChanged();
 							} });
 						}
 						return items;
 					}
 				});
 				<!--- Personal pages (2026-11-19, owner, members-only step 6). Insert, Member detail: a signed-in member sees their own first
-				name (etc.) there, everyone else the words typed here (assets/js/members.js fills it in the browser). Insert, Show only to: a
+				name (etc.) there, everyone else the words typed here (assets/js/members.js fills it in the browser). Insert, Members-only section: a
 				block only some people see; the server leaves it out for everyone else (Renderer.cfc filterShowTo). Menu items only. --->
 				var galaxieDetailChoices = [
 					{ key: 'firstName', text: 'First name', fallback: 'friend' },
@@ -561,16 +762,16 @@
 				editor.ui.registry.addIcon('galaxieShowTo', '<svg><span data-fa-symbol="galaxieShowTo" class="fontAwesomeIcon far fa-eye-slash">&nbsp;</span></svg>');
 				editor.ui.registry.addNestedMenuItem('galaxieShowTo', {
 					icon: 'galaxieShowTo',
-					text: 'Show only to',
+					text: 'Members-only section',
 					getSubmenuItems: function () {
 						var items = [
-							{ type: 'menuitem', text: 'Signed-in members', onAction: function () { galaxieWrapShowTo('members', 'signed-in members'); } },
-							{ type: 'menuitem', text: "People who aren't signed in", onAction: function () { galaxieWrapShowTo('guests', "people who aren't signed in"); } }
+							{ type: 'menuitem', text: 'Only signed-in members see it', onAction: function () { galaxieWrapShowTo('members', 'signed-in members'); } },
+							{ type: 'menuitem', text: "Only people who aren't signed in see it", onAction: function () { galaxieWrapShowTo('guests', "people who aren't signed in"); } }
 						];
 						if (galaxieMemberGroupsForEditor.length) {
-							items.push({ type: 'menuitem', text: 'Members in a group...', onAction: function () {
+							items.push({ type: 'menuitem', text: 'Only members in some groups see it...', onAction: function () {
 								editor.windowManager.open({
-									title: 'Show only to members in a group',
+									title: 'Members-only section: pick the groups',
 									body: { type: 'panel', items: galaxieMemberGroupsForEditor.map(function (g) { return { type: 'checkbox', name: 'g' + g.id, label: g.name }; }) },
 									buttons: [ { type: 'cancel', text: 'Cancel' }, { type: 'submit', text: 'OK', primary: true } ],
 									onSubmit: function (api) {
@@ -1680,7 +1881,10 @@
 
 			formData = new FormData();
 			<!--- The file is the editor field --->
-			formData.append('file', blobInfo.blob(), blobInfo.filename());
+			<!--- A pasted picture is always called mceclip0.png, so it replaced the one pasted before it, even in another post (2026-12-03). --->
+			var pictureName = blobInfo.filename().replace(/^(mceclip|blobid|imagetools)(\d+)/, "picture-" + Date.now().toString(36) + "-$2");
+			var uploadSlider = $("#imageQualitySlider").data("kendoSlider");
+			var picture = galaxiePictures.fill(formData, blobInfo.blob(), pictureName, "<cfoutput>#imageHandlerUrl#</cfoutput>", uploadSlider ? uploadSlider.value() : 0);
 			<!--- The enclosure editor's quality slider (imageQualitySlider) isn't present on every screen this
 			handler serves, so check before reading it - uploadImage() falls back to Blog Options' own default
 			quality when this isn't sent at all. Restored 2026-09-27: this dropped out when the Uppy pipeline
@@ -1689,7 +1893,8 @@
 				formData.append('quality', $("#imageQualitySlider").data("kendoSlider").value());
 			}
 
-			xhr.send(formData);
+			<!--- The smaller picture is made first (galaxiePictures.js, 2026-12-03). --->
+			picture.then(function () { xhr.send(formData); }, function (e) { failure(e.message); });
 		}//function imageUploadHandler(blobInfo, success, failure) {
 		
 		<!--- Displays the editors. Used for debugging --->

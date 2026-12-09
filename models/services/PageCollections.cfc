@@ -22,9 +22,12 @@
 			<cfif arguments.pageCollectionId eq 0>
 				<cfset pc = entityNew("PageCollection")>
 				<cfset pc.setBlogRef(application.BlogDbObj)>
-				<cfset pc.setCollectionAlias(application.blog.makeAlias(arguments.title))>
+				<!--- Never an alias a page or another collection already has (2026-12-08, see makeUniqueAlias). --->
+				<cfset pc.setCollectionAlias(variables.blog.makeUniqueAlias(variables.blog.makeAlias(arguments.title), "collection"))>
 				<cfset pc.setThemeRef(0)>
 				<cfset pc.setCreated(now())>
+				<!--- Never NULL: getAllPageCollections reads it, and on Lucee a NULL leaves the key out of its row (2026-12-08). --->
+				<cfset pc.setHeroImageUrl("")>
 			<cfelse>
 				<cfset pc = entityLoadByPK("PageCollection", arguments.pageCollectionId)>
 			</cfif>
@@ -209,7 +212,7 @@
 					PageCollectionId as PageCollectionId,
 					Title as Title,
 					Description as Description,
-					HeroImageUrl as HeroImageUrl,
+					COALESCE(HeroImageUrl, '') as HeroImageUrl,
 					COALESCE(HeroGradient, '') as HeroGradient,
 					COALESCE(HeroOverlayText, '') as HeroOverlayText,
 					COALESCE(HeroOverlayTextColor, '') as HeroOverlayTextColor,
@@ -231,7 +234,7 @@
 						PageCollectionId as PageCollectionId,
 						Title as Title,
 						Description as Description,
-						HeroImageUrl as HeroImageUrl,
+						COALESCE(HeroImageUrl, '') as HeroImageUrl,
 						COALESCE(HeroGradient, '') as HeroGradient,
 						COALESCE(HeroOverlayText, '') as HeroOverlayText,
 						COALESCE(HeroOverlayTextColor, '') as HeroOverlayTextColor,
@@ -894,4 +897,92 @@
 		<cfreturn Data>
 
 	</cffunction>
+
+
+	<cffunction name="removePageFromPageCollection" access="public" returnType="struct" output="false"
+			hint="Takes one Page out of one Page Collection, from the Remove button on the Page Collection Detail window. The Page itself and its other Collection memberships are not touched. If that leaves the Collection under its required minimum (see getPageCollectionRequiredMinimum()), it is dissolved the same way setPageCollectionsForPost does it, and the notice that queues is returned here and marked shown, since the admin is looking at the window right now.">
+		<cfargument name="pageCollectionId" type="numeric" required="true">
+		<cfargument name="postId" type="numeric" required="true">
+		<cfset var result = {}>
+		<cfset var notice = "">
+		<cfset result["removed"] = false>
+		<cfset result["dissolved"] = false>
+		<cfset result["message"] = "">
+		<cfif not isObject(entityLoadByPK("PageCollection", arguments.pageCollectionId))>
+			<cfreturn result>
+		</cfif>
+		<cftransaction>
+			<cfquery datasource="#application.dsn#">
+				DELETE FROM PageCollectionMemberLookup
+				WHERE PageCollectionRef = <cfqueryparam value="#arguments.pageCollectionId#" cfsqltype="cf_sql_integer">
+				AND PostRef = <cfqueryparam value="#arguments.postId#" cfsqltype="cf_sql_integer">
+			</cfquery>
+		</cftransaction>
+		<cfset result["removed"] = true>
+		<cfif checkAndDissolveIfUnderMinimum(arguments.pageCollectionId)>
+			<cfset result["dissolved"] = true>
+			<cfset notice = getAndDismissPendingDissolveNotices()>
+			<cfset result["message"] = notice["message"]>
+		</cfif>
+		<cfset variables.blog.flushGalaxieCache('pageCollection')>
+		<cfreturn result>
+	</cffunction>
+
+	<cffunction name="fixPageCollectionAliasClashes" access="public" returnType="array" output="false"
+			hint="Gives a new alias to every Page Collection that shares its alias with a page that isn't removed, or with an older collection, and tells the admin once (the same one-time notice a dissolved collection uses). The page keeps its address, which is the one that worked. Returns what changed: an array of {title, oldAlias, newAlias}. Run once at each application start.">
+		<cfset var changes = []>
+		<cfset var collections = ormExecuteQuery("FROM PageCollection WHERE BlogRef = #application.BlogDbObj.getBlogId()# ORDER BY PageCollectionId ASC")>
+		<cfset var pc = "">
+		<cfset var oldAlias = "">
+		<cfset var newAlias = "">
+		<cfset var seenAliases = {}>
+		<cfset var change = "">
+		<cfset var message = "">
+		<cfset var sharedWith = "">
+		<cfloop array="#collections#" index="pc">
+			<cfset oldAlias = isNull(pc.getCollectionAlias()) ? "" : pc.getCollectionAlias()>
+			<cfif len(oldAlias) and (structKeyExists(seenAliases, oldAlias) or variables.blog.isAliasUsedByPage(oldAlias))>
+				<cfset sharedWith = structKeyExists(seenAliases, oldAlias) ? "collection" : "page">
+				<cfset newAlias = variables.blog.makeUniqueAlias(oldAlias, "collection", pc.getPageCollectionId())>
+				<cftransaction>
+					<cfset pc.setCollectionAlias(newAlias)>
+					<cfset EntitySave(pc)>
+				</cftransaction>
+				<cfset change = {}>
+				<cfset change["title"] = pc.getTitle()>
+				<cfset change["oldAlias"] = oldAlias>
+				<cfset change["newAlias"] = newAlias>
+				<cfset change["sharedWith"] = sharedWith>
+				<cfset arrayAppend(changes, change)>
+				<cfset seenAliases[newAlias] = true>
+			<cfelseif len(oldAlias)>
+				<cfset seenAliases[oldAlias] = true>
+			</cfif>
+		</cfloop>
+		<cfif arrayLen(changes)>
+			<cfloop array="#changes#" index="change">
+				<cfif change["sharedWith"] eq "page">
+					<cfset message = "The page collection '" & change["title"] & "' had the same address as a page (/" & change["oldAlias"] & "), so its link opened the page instead. Its address is now /" & change["newAlias"] & ". The page keeps its own address.">
+				<cfelse>
+					<cfset message = "The page collection '" & change["title"] & "' had the same address as an older page collection (/" & change["oldAlias"] & "), so its link opened the other one. Its address is now /" & change["newAlias"] & ".">
+				</cfif>
+				<cflog file="galaxieBlog" type="information" text="Page collection alias changed: #change['oldAlias']# -> #change['newAlias']#">
+				<cftransaction>
+					<cfquery datasource="#application.dsn#">
+						INSERT INTO PageCollectionDissolveNotice (BlogRef, Message, Created, Dismissed)
+						VALUES (
+							<cfqueryparam value="#application.BlogDbObj.getBlogId()#" cfsqltype="cf_sql_integer">,
+							<cfqueryparam value="#message#" cfsqltype="cf_sql_nvarchar">,
+							<cfqueryparam value="#now()#" cfsqltype="cf_sql_timestamp">,
+							0
+						)
+					</cfquery>
+				</cftransaction>
+			</cfloop>
+			<cfset variables.collectionAliasCache = structNew()>
+			<cfset variables.blog.flushGalaxieCache('all')>
+		</cfif>
+		<cfreturn changes>
+	</cffunction>
+
 </cfcomponent>

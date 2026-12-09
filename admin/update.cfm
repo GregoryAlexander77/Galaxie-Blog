@@ -66,6 +66,7 @@
 		</div>
 		<p><a href="#encodeForHTMLAttribute(blogBaseUrl)#/admin/">Go to the administrative site</a></p>
 	<cfelse>
+		<div id="updateIntro">
 		<div class="box warning">
 			<p><b>Galaxie Blog needs to finish updating.</b></p>
 			<p>The files that you uploaded are version #encodeForHTML(status.codeVersion)#, but the blog's database tables are still at version #encodeForHTML(status.databaseVersion)#. Press the button below to bring them up to date.</p>
@@ -82,6 +83,7 @@
 		</cfif>
 		<p>As with any update, please make a backup of your database first. Your posts, settings and users are not changed by the update, and it is safe to run more than once.</p>
 		<p><button type="button" id="runUpdateButton">Update Galaxie Blog's database</button></p>
+		</div>
 		<div id="updateResult"></div>
 
 		<script>
@@ -123,7 +125,11 @@
 						return;
 					}
 					if (data.success) {
-						show("success", data.message, data.log);
+						document.getElementById("updateIntro").style.display = "none";
+						<!--- Only the lines that need the owner's attention, like blogUpdate.cfm (2026-12-03) --->
+						show("success", data.message, (data.log || []).filter(function (line) {
+							return !/^Running the /.test(line) && /^Subscribers who haven't|could ?n[o']t|wasn't|not added|skipped|by hand/i.test(line);
+						}));
 						var link = document.createElement("p");
 						var anchor = document.createElement("a");
 						anchor.href = "#encodeForJavaScript(blogBaseUrl)#/admin/";

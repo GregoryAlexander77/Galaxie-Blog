@@ -370,14 +370,29 @@ component displayName="Members" extends="ApiBase" output="false" hint="Member ac
 		string csrfToken = "",
 		groupId = "0",
 		memberId = "0",
-		string until = ""
-	) returnformat="json" output="false" hint="Puts a member in a group by hand, with an optional end date." {
+		string until = "",
+		string email = "",
+		string name = ""
+	) returnformat="json" output="false" hint="Puts members (memberId: one or a list) in a group by hand, with an optional end date. With an email and no memberId, someone who isn't a member yet becomes one first." {
 		var response = { "success": false, "message": "" };
-		if (memberGroupsAdminCheck(arguments.csrfToken) and isNumeric(arguments.groupId) and isNumeric(arguments.memberId)) {
+		if (memberGroupsAdminCheck(arguments.csrfToken) and isNumeric(arguments.groupId) and not reFind("[^0-9,]", arguments.memberId)) {
+			if (not val(listFirst(arguments.memberId)) and len(trim(arguments.email))) {
+				local.newMember = application.members.addMember(arguments.email, arguments.name);
+				if (not local.newMember.success) {
+					response.message = local.newMember.message;
+					if (application.serverProduct eq 'Lucee') { return response; } else { return serializeJSON(response); }
+				}
+				arguments.memberId = local.newMember.memberId;
+			}
 			local.until = reFind("^\d{4}-\d{2}-\d{2}$", arguments.until) ? parseDateTime(arguments.until & " 23:59:59") : "";
-			local.added = application.memberGroups.addMember(groupId = val(arguments.groupId), memberId = val(arguments.memberId), source = "hand",
-				sourceDetail = "by " & (session.userName ?: "an admin"), until = local.until);
-			response = { "success": local.added.success, "message": local.added.message };
+			// Someone in the list who isn't a member any more is skipped; the others are still added.
+			cfloop(list = arguments.memberId, index = "local.thisMemberId") {
+				local.added = application.memberGroups.addMember(groupId = val(arguments.groupId), memberId = val(local.thisMemberId), source = "hand",
+					sourceDetail = "by " & (session.userName ?: "an admin"), until = local.until);
+				if (local.added.success or not response["success"]) {
+					response = { "success": local.added.success, "message": local.added.message };
+				}
+			}
 		}
 		if (application.serverProduct eq 'Lucee') { return response; } else { return serializeJSON(response); }
 	}

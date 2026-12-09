@@ -32,7 +32,7 @@
 		var uppy = Uppy.Core({
 			restrictions : {
 				maxNumberOfFiles: 12,  // limit 12 images
-				allowedFileTypes: <cfif application.imageEngineSupportsWebP>['image/*']<cfelse>['.jpg', '.jpeg', '.png', '.gif', '.bmp']</cfif><!--- No WebP where this server can't read it (2026-10-16) --->
+				allowedFileTypes: <cfif application.imageEngineSupportsWebP>['image/*']<cfelse>['.jpg', '.jpeg', '.png', '.gif', '.bmp', '.webp']</cfif><!--- The browser makes a WebP a JPG first where this server can't read it (galaxiePictures.js) --->
         	}
 		})
 		
@@ -103,50 +103,40 @@
 			kendo.ui.ExtWaitDialog.hide();
 		})
 		
-		<!--- The size estimate for all the picked pictures (11-05): each one, after any crop, scaled to the 1920px the server keeps
-		for a gallery or carousel and run through the browser's JPEG encoder at the slider's quality. An estimate; PNG and GIF are
-		counted as they are. --->
+		<!--- The size estimate for all the picked pictures (11-05): each one, after any crop, made smaller the same way as for the upload
+		(galaxiePictures.js). --->
 		;(function () {
 			var slider = $("#<cfoutput>#sliderId#</cfoutput>").data("kendoSlider");
 			var say = function (text) { $("#<cfoutput>#sliderId#</cfoutput>Estimate").text(text); };
 			var kb = function (bytes) { return Math.max(1, Math.round(bytes / 1024)).toLocaleString() + " KB"; };
-			var images = {};
 			var timer = null;
+			var last = 0;
 			var run = function () {
-				var files = uppy.getFiles();
+				var files = uppy.getFiles(), now = ++last, later = false;
 				if (!files.length) { say("<cfoutput>#estimateHint#</cfoutput>"); return; }
-				var quality = slider ? slider.value() : 0.8, before = 0, after = 0, left = files.length;
-				var done = function () {
-					if (--left > 0) { return; }
-					say((files.length === 1 ? "This picture is " : files.length + " pictures, ") + kb(before) + (files.length === 1 ? "" : " in all") + ". At " + Math.round(quality * 100) + "% about " + kb(after) + ".");
-				};
-				files.forEach(function (file) {
-					before += file.size || 0;
-					var img = images[file.id];
-					if (!img || /^image\/(png|gif)$/i.test(file.type || "")) { after += file.size || 0; done(); return; }
-					try {
-						var scale = Math.min(1, 1920 / Math.max(img.naturalWidth, img.naturalHeight));
-						var canvas = document.createElement("canvas");
-						canvas.width = Math.round(img.naturalWidth * scale);
-						canvas.height = Math.round(img.naturalHeight * scale);
-						canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
-						canvas.toBlob(function (blob) { after += blob ? blob.size : (file.size || 0); done(); }, "image/jpeg", quality);
-					} catch (e) { after += file.size || 0; done(); }
+				Promise.all(files.map(function (file) {
+					return galaxiePictures.prepare(file.data, { quality: slider ? slider.value() : 0, name: file.name }).then(function (made) { if (made.makeWebp) { later = true; } return (made.webp || made.file).size; }, function () { return file.size || 0; });
+				})).then(function (sizes) {
+					if (now !== last) { return; }
+					var add = function (a, b) { return a + b; };
+					say((files.length === 1 ? "This picture is " : files.length + " pictures, ") + kb(files.map(function (f) { return f.size || 0; }).reduce(add, 0))
+						+ (files.length === 1 ? "" : " in all") + (later ? ". Your blog will make smaller copies for your readers." : ". Your readers will get " + kb(sizes.reduce(add, 0)) + "."));
 				});
 			};
 			var soon = function () { clearTimeout(timer); timer = setTimeout(run, 250); };
-			var load = function (file) {
-				if (!file || !file.data) { return; }
-				var url = URL.createObjectURL(file.data), img = new Image();
-				img.onload = function () { URL.revokeObjectURL(url); images[file.id] = img; soon(); };
-				img.onerror = function () { URL.revokeObjectURL(url); delete images[file.id]; soon(); };
-				img.src = url;
-			};
+			var load = function () { soon(); };
 			uppy.on('file-added', load);
 			uppy.on('file-editor:complete', load);
-			uppy.on('file-removed', function (file) { delete images[file.id]; soon(); });
+			uppy.on('file-removed', soon);
 			if (slider) { slider.bind("slide", soon); slider.bind("change", soon); }
 		})();
+
+		<!--- Smaller pictures (2026-12-03): made in the browser, just before the upload. --->
+		galaxiePictures.useWith(uppy, '?method=uploadImage&mediaProcessType=<cfoutput>#selectorId#</cfoutput>', function () {
+			var slider = $("#<cfoutput>#sliderId#</cfoutput>").data("kendoSlider");
+			return slider ? slider.value() : 0;
+		});
+		galaxiePictures.sendCopies(uppy);
 
 		<!--- 3) When the upload button was pressed --->
 		uppy.on('upload', (data) => {

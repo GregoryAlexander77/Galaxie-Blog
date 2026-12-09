@@ -674,106 +674,6 @@ component displayName="Media" extends="ApiBase" output="false" hint="Galleries, 
 
 	}
 
-	remote function replaceEnclosureWithWebp(
-		required csrfToken="",
-		required numeric postId,
-		file=""
-	) output="false" returnformat="json" hint="Swaps a post's enclosure image for an already-converted WebP file the admin uploads directly (enclosureImageEditor.cfm), without cfimage touching it at all - for a server that can't read or write WebP through cfimage (eg CF2023, unlike the DefaultImageQuality/createSocialMediaImages() pipeline elsewhere, which needs cfimage to actually work with the format). Only Media.MediaUrl/MediaPath change - the existing thumbnail and any social-media crops are left exactly as they were generated from the original upload, since there's no way to regenerate them from a WebP source on a server that can't read one either." {
-
-		// Verify the token
-		if ((not isdefined("arguments.csrfToken")) or (not verifyCsrfToken(arguments.csrfToken))) {
-			response = "Invalid token";
-			if (application.serverProduct eq 'Lucee') {
-				return response;
-			} else {
-				return serializeJSON(response);
-			}
-			abort;
-		}
-
-		secureFunction('AssetEditor,EditComment,EditPost,ReleasePost');
-
-		var thisResponse = {};
-		var PostDbObj = "";
-		var MediaDbObj = "";
-		var UploadObj = "";
-		var destination = "";
-		var newFileName = "";
-		var newFilePath = "";
-		var newFileUrl = "";
-		var oldFilePath = "";
-
-		try {
-			cffile(action="uploadAll", accept="image/webp", strict="true", destination=getTempDirectory(), mode="644", nameconflict="makeunique", result="UploadObj");
-		} catch (any cfcatch) {
-			thisResponse["success"] = false;
-			thisResponse["errorMessage"] = "Upload failed - make sure the file is a .webp image.";
-			if (application.serverProduct eq 'Lucee') {
-				return thisResponse;
-			} else {
-				return serializeJSON(thisResponse);
-			}
-		}
-
-		if (not arrayLen(UploadObj) or listLast(UploadObj[1].serverFile, ".") neq "webp") {
-			thisResponse["success"] = false;
-			thisResponse["errorMessage"] = "That file isn't a .webp image.";
-			if (application.serverProduct eq 'Lucee') {
-				return thisResponse;
-			} else {
-				return serializeJSON(thisResponse);
-			}
-		}
-
-		PostDbObj = entityLoadByPK("Post", arguments.postId);
-		if (not isObject(PostDbObj) or not isObject(PostDbObj.getEnclosureMedia())) {
-			cffile(action="delete", file="#UploadObj[1].serverDirectory#/#UploadObj[1].serverFile#");
-			thisResponse["success"] = false;
-			thisResponse["errorMessage"] = "This post has no enclosure image to swap yet - upload one normally first.";
-			if (application.serverProduct eq 'Lucee') {
-				return thisResponse;
-			} else {
-				return serializeJSON(thisResponse);
-			}
-		}
-		MediaDbObj = PostDbObj.getEnclosureMedia();
-
-		transaction {
-			/* Same destination folder as a normal enclosure upload, keeping the current file's own base name -
-			only the extension changes to .webp - so this doesn't leave a second, differently-named copy floating
-			around alongside the original once the old one is cleaned up below. */
-			destination = ImageObj.getImageUploadDestination('enclosure');
-			oldFilePath = MediaDbObj.getMediaPath();
-			newFileName = listFirst(getFileFromPath(oldFilePath), ".") & ".webp";
-			newFilePath = destination & "\" & newFileName;
-			newFileUrl = application.baseUrl & "/enclosures/" & newFileName;
-
-			cffile(action="copy", source="#UploadObj[1].serverDirectory#/#UploadObj[1].serverFile#", destination=newFilePath);
-			cffile(action="delete", file="#UploadObj[1].serverDirectory#/#UploadObj[1].serverFile#");
-
-			MediaDbObj.setMediaPath(newFilePath);
-			MediaDbObj.setMediaUrl(newFileUrl);
-			EntitySave(MediaDbObj);
-
-			/* Clean up the old file, but only once the new one is confirmed in place and the DB is updated - and
-			only if it's genuinely a different file (a re-swap over an existing .webp would otherwise delete the file
-			this just wrote). */
-			if (oldFilePath neq newFilePath and fileExists(oldFilePath)) {
-				cffile(action="delete", file=oldFilePath);
-			}
-		}
-
-		thisResponse["success"] = true;
-		thisResponse["mediaUrl"] = newFileUrl;
-
-		if (application.serverProduct eq 'Lucee') {
-			return thisResponse;
-		} else {
-			return serializeJSON(thisResponse);
-		}
-
-	}
-
 	//******************************************************************************************************
 	//	Media functions
 	//******************************************************************************************************
@@ -803,7 +703,11 @@ component displayName="Media" extends="ApiBase" output="false" hint="Galleries, 
 		DefaultImageQuality but adjustable per image. Blank when not sent (eg. every OTHER caller of this function -
 		logos, backgrounds, profile pictures, theme images, etc - none of which pass this argument), in which case
 		the site default is used. Only meaningful for jpg/webp - see the mime-type check below. */
-		quality=""
+		quality="",
+		// The WebP copy the browser made of the picture (2026-12-03, assets/js/galaxiePictures.js). It comes in with the other files below.
+		webpCopy="",
+		makeWebp="" hint="1 when the browser (Safari) can't make the WebP copy, so it's made here where ColdFusion or Lucee can. Galleries and carousels send the names of those pictures, with | between them.",
+		cardCopy="" hint="The same, for the front page card, where ColdFusion can't write WebP."
 	) output="false" returnformat="json" hint="This function uploads an image and inserts a media record into the database. If the updates were successful, it returns an empty json array." {
 
 		// Make sure that output is turned on when debugging
@@ -940,8 +844,21 @@ component displayName="Media" extends="ApiBase" output="false" hint="Galleries, 
 			//  A4 If there are no errors, create thumbnails for enclosures, get image data, move the image to the desired destination and return the image path info
 			if (not error) {
 
+				// The browser's WebP copies (2026-12-03) aren't pictures of their own: set them aside, by the name of the picture they belong to.
+				local.webpCopies = {};
+				local.cardCopies = {};
+				local.uploadedPictures = [];
+				for (local.upload in UploadObj) {
+					if (findNoCase("--galaxie-copy.webp", local.upload.serverFile)) {
+						local.webpCopies[lCase(replaceNoCase(local.upload.serverFile, "--galaxie-copy.webp", ""))] = local.upload.serverDirectory & "/" & local.upload.serverFile;
+					} else if (findNoCase("--galaxie-card.webp", local.upload.serverFile)) {
+						local.cardCopies[lCase(replaceNoCase(local.upload.serverFile, "--galaxie-card.webp", ""))] = local.upload.serverDirectory & "/" & local.upload.serverFile;
+					} else {
+						arrayAppend(local.uploadedPictures, local.upload);
+					}
+				}
 				// There can be one or more images. Loop through the image array provided by cffile
-				for (image in UploadObj) {
+				for (image in local.uploadedPictures) {
 
 					/* Reject an oversized image now, before it ever reaches thumbnail/social-crop generation or
 					its permanent destination - delete the temp copy and report the error the same way an actual
@@ -977,6 +894,13 @@ component displayName="Media" extends="ApiBase" output="false" hint="Galleries, 
 					} else {
 						imageExists = false;
 					}
+					// The name of the file the page shows: the uploaded picture, or its WebP copy (set after the share pictures are made).
+					local.shownFile = image.serverFile;
+					local.shownSize = image.fileSize;
+					local.pictureBaseName = reReplace(image.serverFile, "\.[^.]+$", "");
+					local.webpCopy = structKeyExists(local.webpCopies, lCase(local.pictureBaseName)) ? local.webpCopies[lCase(local.pictureBaseName)] : "";
+					// A WebP with this name that belongs to another picture (photo.png, and now a new photo.jpg) is never replaced.
+					local.webpTaken = fileExists(destination & "/" & local.pictureBaseName & ".webp") and not fileExists(destination & "/" & image.serverFile);
 
 					// Create our thumbnail image (for presentation in the administrative interface). The thumbnails are created for enclosures (posts), carousels, and fancybox when creating a gallery (createThumbnail(source, fileName). We do not want to create thumbnails of smaller images, such as our Logos, user profile images, etc
 					if (mediaProcessType eq 'enclosure' or mediaProcessType eq 'carousel' or mediaProcessType eq 'gallery' or mediaProcessType eq 'pageCollectionHero') {
@@ -998,6 +922,11 @@ component displayName="Media" extends="ApiBase" output="false" hint="Galleries, 
 						if (len(ImageObj.createCardImage(image.ServerDirectory & '/' & image.ServerFile))) {
 							mediaActions = listAppend(mediaActions, 'Card Image');
 						}
+						// ColdFusion 2023 and older can't write the card as WebP, so the browser made it (2026-12-03). Cards use a WebP first,
+						// so one left from an older picture with this name goes away.
+						if (not application.imageEngineSupportsWebP) {
+							ImageObj.saveCardCopy(image.serverFile, local.cardCopies[lCase(local.pictureBaseName)] ?: "");
+						}
 					}
 
 					// Get image data.
@@ -1016,53 +945,6 @@ component displayName="Media" extends="ApiBase" output="false" hint="Galleries, 
 						source="#image.serverDirectory#/#image.serverFile#",
 						destination=destination,
 						mode="644");
-
-					/* Gallery and carousel pictures are shown at their full size (a gallery's enlarged view, every
-					carousel slide), and until now they were only recompressed, never resized - a 6000px camera photo
-					went to every visitor at 6000px. Scale them down so the longest side is at most 1920px, which still
-					fills a large screen. Smaller pictures are left alone, and animated GIFs are skipped (a resize keeps
-					only the first frame). The resized copy is written with the same quality the recompress below would
-					use, so the picture is only re-encoded once. */
-					imageRewritten = false;
-					maxGalleryImageSide = 1920;
-					if ((mediaProcessType eq 'gallery' or mediaProcessType eq 'carousel')
-							and (imageInfo.width gt maxGalleryImageSide or imageInfo.height gt maxGalleryImageSide)
-							and not findNoCase("gif", mimeType)) {
-						try {
-							resizedImage = imageRead(destination & image.serverFile);
-							imageScaleToFit(resizedImage, maxGalleryImageSide, maxGalleryImageSide, "highQuality");
-							// Quality only matters for lossy formats; 1 (100%) for png.
-							if (findNoCase("jpg", mimeType) or findNoCase("jpeg", mimeType) or findNoCase("webp", mimeType)) {
-								imageWrite(resizedImage, destination & image.serverFile, resolvedImageQuality, true);
-							} else {
-								imageWrite(resizedImage, destination & image.serverFile, 1, true);
-							}
-							// The width and height are saved with the picture below, so record the new size.
-							imageInfo.width = imageGetWidth(resizedImage);
-							imageInfo.height = imageGetHeight(resizedImage);
-							imageRewritten = true;
-							mediaActions = listAppend(mediaActions, 'Resized Image');
-						} catch (any cfcatch) {
-							/* Keep the original if resizing fails for any reason (eg. an engine without webp
-							read/write support) - never block the upload over this. */
-						}
-					}
-
-					/* Recompress in place, using the resolved quality (per-upload slider, or Blog Options' own
-					default) - only for lossy formats (jpg/webp), where cfimage's own "quality" attribute actually
-					does something; a no-op for png/gif source uploads (checked client-side too - see
-					enclosureImageEditor.cfm - but re-checked here since this function is called by more than one
-					UI path, and never for images already at 1.0/100%, which is the same thing as not recompressing
-					at all. */
-					if (not imageRewritten and resolvedImageQuality lt 1 and (findNoCase("jpg", mimeType) or findNoCase("jpeg", mimeType) or findNoCase("webp", mimeType))) {
-						try {
-							cfimage(action="write", source=destination & image.serverFile, destination=destination & image.serverFile, quality=resolvedImageQuality, overwrite="yes");
-						} catch (any cfcatch) {
-							/* Leave the originally-moved file as-is if recompression fails for any reason (eg.
-							an older CF/Lucee version without webp write support) - never block the upload over
-							this. */
-						}
-					}
 
 					// Get the full path and the name of the file.
 					if (mediaProcessType eq 'post') {
@@ -1196,6 +1078,42 @@ component displayName="Media" extends="ApiBase" output="false" hint="Galleries, 
 						}
 					} // cfif arguments.mediaProcessType eq 'enclosure'
 
+					// A6 The page shows the WebP copy (2026-12-03). The uploaded picture stays next to it: the share pictures, the card and the
+					// thumbnail were made from it, and emails use those.
+					if ((arguments.makeWebp eq "1" or listFindNoCase(arguments.makeWebp, local.pictureBaseName, "|")) and not len(local.webpCopy) and not local.webpTaken and application.imageEngineSupportsWebP and application.serverSupportsWebP) {
+						local.webpCopy = ImageObj.createWebpCopy(destination & "/" & image.serverFile, resolvedImageQuality);
+					}
+					if (len(local.webpCopy)) {
+						if (local.webpTaken) {
+							try {
+								fileDelete(local.webpCopy);
+							} catch (any cfcatch) {
+							}
+						} else {
+							try {
+								cffile(action="move", source=local.webpCopy, destination="#destination#/#local.pictureBaseName#.webp", mode="644", nameconflict="overwrite");
+								local.shownFile = local.pictureBaseName & ".webp";
+								local.shownSize = getFileInfo(destination & "/" & local.shownFile).size;
+								imageUrl = reReplace(imageUrl, "[^/]+$", "") & local.shownFile;
+								mimeType = "image/webp";
+							} catch (any cfcatch) {
+								// Keep the uploaded picture.
+							}
+						}
+					}
+					// A picture uploaded again under the same name can have a new size (Renderer.cfc getLocalImageSize remembers them).
+					if (structKeyExists(application, "galaxieImageSizes")) {
+						structDelete(application.galaxieImageSizes, imageUrl);
+					}
+					// The size of the picture the page shows. ColdFusion 2023 can't open a WebP; getLocalImageSize reads its first bytes.
+					if (local.shownFile neq image.serverFile) {
+						local.shownDimensions = RendererObj.getLocalImageSize(imageUrl);
+						if (isNumeric(local.shownDimensions.width)) {
+							imageInfo.width = local.shownDimensions.width;
+							imageInfo.height = local.shownDimensions.height;
+						}
+					}
+
 					// B Save images to the database
 					// There are three separate logical branches here: 1) update the theme setting, 2) update the video cover with an image in the database, and 3) to insert or update a media record.
 
@@ -1263,7 +1181,7 @@ component displayName="Media" extends="ApiBase" output="false" hint="Galleries, 
 							if (len(arguments.pageCollectionId)) {
 								local.mediaRecordArgs["pageCollectionId"] = arguments.pageCollectionId;
 							}
-							local.mediaRecordArgs["mediaPath"] = destination & "\" & image.serverFile;
+							local.mediaRecordArgs["mediaPath"] = destination & "\" & local.shownFile;
 							local.mediaRecordArgs["mediaUrl"] = imageUrl;
 							local.mediaRecordArgs["MediaThumbnailUrl"] = imageThumbnailUrl;
 							local.mediaRecordArgs["mediaTitle"] = arguments.mediaTitle;
@@ -1276,7 +1194,7 @@ component displayName="Media" extends="ApiBase" output="false" hint="Galleries, 
 							}
 							local.mediaRecordArgs["mediaHeight"] = imageInfo.height;
 							local.mediaRecordArgs["mediaWidth"] = imageInfo.width;
-							local.mediaRecordArgs["mediaSize"] = image.filesize;
+							local.mediaRecordArgs["mediaSize"] = local.shownSize;
 							local.mediaRecordArgs["facebookOptimized"] = facebookOptimized;
 							local.mediaRecordArgs["twitterOptimized"] = twitterOptimized;
 							local.mediaRecordArgs["googleOptimized"] = googleOptimized;

@@ -656,13 +656,21 @@ public struct function getActiveMemberEmails() output="false" hint="The email ad
 	return emails;
 }
 
-public boolean function canReadPostId(required any postId) output="false" hint="canReadPost for a post by its id (2026-11-19): reads its ReadAccess. A post that isn't there counts as readable, so callers keep their own not-found handling." {
-	var rows = "";
-	if (not isNumeric(arguments.postId)) {return true;}
-	rows = ormExecuteQuery("SELECT ReadAccess FROM Post WHERE PostId = :postId", { postId = javacast("int", arguments.postId) });
-	if (not arrayLen(rows) or not arrayIsDefined(rows, 1)) {return true;} // 2026-12-07: isNull(rows[1]) throws on Adobe CF for a NULL ReadAccess
-	return canReadPost(rows[1]);
-}
+	public boolean function canReadPostId(required any postId) output="false" hint="canReadPost for a post by its id (2026-11-19): reads its ReadAccess. A post that isn't there counts as readable, so callers keep their own not-found handling." {
+		var rows = "";
+		if (not isNumeric(arguments.postId)) {
+			return true;
+		}
+		rows = ormExecuteQuery("SELECT coalesce(ReadAccess, '') FROM Post WHERE PostId = :postId", { postId = javacast("int", arguments.postId) });
+		// 2026-12-07: a post whose ReadAccess is empty in the database (NULL) came back as a null element, and on Adobe ColdFusion
+		// isNull(rows[1]) throws "Element 1 is undefined" instead of answering, so every comment on such a post failed before it was saved
+		// (Lucee answers true, which is why Docker and galaxieblog.org never showed it). coalesce keeps the null out; arrayIsDefined is the
+		// check that works on both engines.
+		if (not arrayLen(rows) or not arrayIsDefined(rows, 1)) {
+			return true;
+		}
+		return canReadPost(rows[1]);
+	}
 
 public boolean function canReadPost(required string readAccess) output="false" hint="Whether this visitor can read a post with this ReadAccess (2026-11-19, owner, members-only step 1): empty = everyone; 'members' = a signed-in member. Signed-in admin users can read everything. Anything this doesn't know is closed, so a value from a newer version never opens a post." {
 	var access = trim(arguments.readAccess);
@@ -1181,6 +1189,34 @@ public numeric function countRememberedDevices(required numeric memberId) output
 	return queryExecute("SELECT COUNT(*) AS n FROM MemberRememberToken WHERE BlogRef = :blogId AND MemberRef = :memberId AND Expires > :now",
 		{ blogId = { value = application.BlogDbObj.getBlogId(), cfsqltype = "cf_sql_integer" }, memberId = { value = arguments.memberId, cfsqltype = "cf_sql_integer" }, now = { value = now(), cfsqltype = "cf_sql_timestamp" } }).n;
 }
+
+	public struct function addMember(required string email, string name="") output="false" hint="A member the site owner adds by email (2026-12-03), before they've signed in. Nothing is emailed. Their first sign-in with that address proves it's theirs. Someone who is a member already is found, not added again. { success, memberId, message }" {
+		var address = lCase(trim(arguments.email));
+		var found = [];
+		var entity = "";
+		if (not len(address) or len(address) gt 255 or not isValid("email", address)) {
+			return { success: false, memberId: 0, message: "That doesn't look like an email address." };
+		}
+		transaction {
+			found = ormExecuteQuery("FROM BlogMember WHERE BlogRef = :blogId AND Email = :email", { blogId = javacast("int", application.BlogDbObj.getBlogId()), email = address });
+			if (arrayLen(found)) {
+				entity = found[1];
+			} else {
+				entity = entityNew("BlogMember");
+				entity.setBlogRef(javacast("int", application.BlogDbObj.getBlogId()));
+				entity.setEmail(address);
+				entity.setEmailVerified(false);
+				entity.setName(left(trim(reReplace(arguments.name, "[[:cntrl:]]", " ", "all")), 125));
+				entity.setPhone("");
+				entity.setTimeZone("");
+				entity.setStatus("active");
+				entity.setCreated(now());
+				entitySave(entity);
+				ormFlush();
+			}
+		}
+		return { success: true, memberId: entity.getMemberId(), message: "" };
+	}
 
 //  ********************************************************************************************************************
 // 	Admin: the Members window

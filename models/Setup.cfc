@@ -606,10 +606,11 @@ public struct function saveStarter(boolean welcomePost="false", boolean aboutPag
 		left to set up (worked out each time, so it ticks itself off) and a short tour of the features (renderGettingStarted).
 //******************************************************************************************************/
 
-public numeric function gettingStartedPostId() output="false" hint="The getting-started post's id while it is the home page, or 0. Once another blog post is released it hides the getting-started post (Remove) and returns 0 from then on. Looked up at most once a minute." {
+public numeric function gettingStartedPostId() output="false" hint="The getting-started post's id while it is the home page, or 0. Once another blog post is released it hides the getting-started post (Remove), unless it was edited, and returns 0 from then on. Looked up at most once a minute." {
 	var id = 0;
 	var others = 0;
 	var live = 0;
+	var edited = false;
 	if (structKeyExists(application, "galaxieGettingStarted") and dateDiff("s", application.galaxieGettingStarted.checked, now()) lt 60) {
 		return application.galaxieGettingStarted.id;
 	}
@@ -638,8 +639,17 @@ public numeric function gettingStartedPostId() output="false" hint="The getting-
 					} catch (any cfcatch) {
 					}
 				} else {
-					// The first real post is out: the getting-started post steps aside (kept, as a removed post).
-					queryExecute("UPDATE Post SET Remove = :yes WHERE PostId = :id", { yes = { value = true, cfsqltype = "cf_sql_bit" }, id = { value = id, cfsqltype = "cf_sql_integer" } }, { datasource = application.dsn });
+					// The first real post is out: the getting-started post steps aside (kept, as a removed post). One the owner has edited is
+					// theirs now, so it stays as a normal post (owner, 2026-12-03). Every save in Edit Post keeps a revision.
+					edited = false;
+					try {
+						edited = queryExecute("SELECT PostRevisionId FROM PostRevision WHERE PostRef = :id AND Kind = 'Saved'", { id = { value = id, cfsqltype = "cf_sql_integer" } }, { datasource = application.dsn }).recordCount gt 0;
+					} catch (any cfcatch) {
+						// No revisions table yet: never edited.
+					}
+					if (not edited) {
+						queryExecute("UPDATE Post SET Remove = :yes WHERE PostId = :id", { yes = { value = true, cfsqltype = "cf_sql_bit" }, id = { value = id, cfsqltype = "cf_sql_integer" } }, { datasource = application.dsn });
+					}
 					application.events.setSetting(0, "gettingStartedPostId", "");
 					id = 0;
 					try {

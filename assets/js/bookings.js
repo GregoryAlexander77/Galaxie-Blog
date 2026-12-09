@@ -41,6 +41,12 @@ var galaxieBookings = (function($) {
 			".galaxieBookingNotice { padding-bottom: 10px; border-bottom: 1px solid rgba(128,128,128,0.3); }" +
 			".galaxieBookingTimes .k-button { margin: 0 0.4em 0.4em 0; min-width: 6.5em; }" +
 			".galaxieBookingField { margin: 0 0 1em 0; }" +
+			".galaxieFormRows .galaxieBookingStatus:not(:empty) { margin: 0; padding: 12px 14px; border-top: 1px solid rgba(128,128,128,0.35); }" +
+			// Rows with alternating colors and a line between them, like the administrative site (2026-12-04, owner).
+			".galaxieFormRows { border: 1px solid rgba(128,128,128,0.35); border-radius: 8px; overflow: hidden; }" +
+			".galaxieFormRows .galaxieFormRow { margin: 0; padding: 12px 14px; }" +
+			".galaxieFormRows .galaxieFormRow.galaxieFormLine { border-top: 1px solid rgba(128,128,128,0.35); }" +
+			".galaxieFormRows .galaxieFormRowAlt { background-image: linear-gradient(rgba(128,128,128,0.1), rgba(128,128,128,0.1)); }" +
 			".galaxieBookingField > label { display: block; margin-bottom: 0.3em; }" +
 			".galaxieBookingField .k-textbox, .galaxieBookingField textarea, .galaxieBookingField .k-dropdown, .galaxieBookingField .k-datepicker { width: 100%; max-width: 40em; box-sizing: border-box; }" +
 			".galaxieBookingError { display: block; position: static; margin-top: 0.3em; }" +
@@ -318,6 +324,13 @@ var galaxieBookings = (function($) {
 	}
 
 	// Step 4: the visitor's details and the type's questions.
+	// The same rows as the forms (webForms.js): the first one plain, the next one tinted, and so on, the booking type's questions too.
+	function colorRows(form) {
+		form.addClass("galaxieFormRows").find("> .galaxieBookingSummary, > .galaxieBookingField, > .galaxieBookingQuestions > .galaxieWebFormField, > .galaxieBookingActions").each(function(i) {
+			$(this).addClass("galaxieFormRow").toggleClass("galaxieFormLine", i > 0).toggleClass("galaxieFormRowAlt", i % 2 === 1);
+		});
+	}
+
 	function showDetails(state) {
 		var box = state.box.find(".galaxieBookingDetails").empty();
 		var form = $('<form class="galaxieBookingForm galaxieBookingStep" novalidate="novalidate"></form>').appendTo(box);
@@ -349,6 +362,7 @@ var galaxieBookings = (function($) {
 				.done(function(response) {
 					if (response && response.html) {
 						questions.html(response.html);
+						colorRows(form);
 						questions.find("select").each(function() { $(this).kendoDropDownList({ optionLabel: false }); });
 						questions.find("input.galaxieWebFormDate").each(function() { $(this).kendoDatePicker({ format: "yyyy-MM-dd" }); });
 					}
@@ -362,8 +376,9 @@ var galaxieBookings = (function($) {
 			form.append(captcha);
 			loadCaptcha(form);
 		}
-		form.append($('<button type="submit" class="k-button k-primary"></button>').text(state.type.paysOnline ? "Continue to payment" : (state.type.price > 0 ? "Book" : "Book now")));
+		form.append($('<div class="galaxieBookingActions"></div>').append($('<button type="submit" class="k-button k-primary"></button>').text(state.type.paysOnline ? "Continue to payment" : (state.type.price > 0 ? "Book" : "Book now"))));
 		form.append('<div class="galaxieBookingStatus" role="status" aria-live="polite"></div>');
+		colorRows(form);
 		form.on("submit", function(e) { e.preventDefault(); send(state, form); });
 		form.find("input[name=name]").focus();
 	}

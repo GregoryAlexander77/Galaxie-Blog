@@ -189,6 +189,9 @@ This section has been completely redesigned by Gregory --->
 		
 		<!--- Invoked when the submit button is clicked. Instead of using '$("form").submit(function(event) {' and 'event.preventDefault();', We are using direct binding here to speed up the event. --->
 		var addCommentSubmit = $('#addCommentSubmit');
+		<!--- The field being typed in keeps the focus while the button is clicked (2026-12-04). Otherwise leaving the image text showed its
+		message for a moment, which moved the button away from under the mouse, and the click was lost. --->
+		addCommentSubmit.on('mousedown', function(e){ e.preventDefault(); });
 		addCommentSubmit.on('click', function(e){      
 			<!--- Prevent any other action. --->
 			e.preventDefault();   
@@ -597,7 +600,7 @@ This section has been completely redesigned by Gregory --->
 		<tr height="35px" class="k-alt">
 			<td>
 				<!--- Note: the onclick event is defined in the javascript on this page. --->
-				<input id="addCommentSubmit" name="addCommentSubmit" value="#submitButtonLabel#" class="k-button k-primary" style="width: #submitButtonWidth#px;" />
+				<input type="button" id="addCommentSubmit" name="addCommentSubmit" value="#submitButtonLabel#" class="k-button k-primary" style="min-width: #submitButtonWidth#px;" />
 				<input type="reset" id="reset" value="Cancel" class="k-button" onClick="addCommentReset();"  style="width: #submitButtonWidth#px;" />
 				<!---
 				<input type="close" id="close" value="close" class="k-button" onClick="closeAddCommentSubscribeWindow();"  style="width: #submitButtonWidth#px;" />
@@ -759,7 +762,7 @@ This section has been completely redesigned by Gregory --->
 			<td></td>
 			<td>
 				<!--- Note: the onclick event is defined in the javascript on this page. --->
-				<input id="addCommentSubmit" name="addCommentSubmit" value="#submitButtonLabel#" class="k-button k-primary" style="width: #submitButtonWidth#px;" />
+				<input type="button" id="addCommentSubmit" name="addCommentSubmit" value="#submitButtonLabel#" class="k-button k-primary" style="min-width: #submitButtonWidth#px;" />
 				<input type="reset" id="reset" value="Cancel" class="k-button" onClick="addCommentReset();"  style="width: #submitButtonWidth#px;" />
 				<!---
 				<input type="close" id="close" value="close" class="k-button" onClick="closeAddCommentSubscribeWindow();"  style="width: #submitButtonWidth#px;" />
