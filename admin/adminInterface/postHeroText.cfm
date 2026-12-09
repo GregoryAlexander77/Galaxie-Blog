@@ -3,9 +3,11 @@ animated hero, with its color, font, sizes and a shadow or glow. Opened with the
 createAdminInterfaceWindow(109, postId). Saved by ProxyController.cfc savePostHeroText -> blog.cfc savePostHeroText. The same
 text shows in both post hero styles (Blog Options: classic or scene). Carousels have their own text (carousel window); maps
 and videos have none. --->
-<cfset heroTextPost = application.blog.posts.getPostByPostId(val(URL.optArgs), true, true)>
+<!--- A post's or a Page Collection's (2026-12-09, heroOwner.cfm): the same window and the same save for both. --->
+<cfinclude template="heroOwner.cfm">
+<cfset heroTextPost = heroRows>
 <cfif not arrayLen(heroTextPost)>
-	<p>This post no longer exists.</p>
+	<p>This <cfoutput>#heroOwner.noun#</cfoutput> no longer exists.</p>
 	<cfexit>
 </cfif>
 <cfscript>
@@ -39,11 +41,11 @@ and videos have none. --->
 	<colgroup><col style="width: 20%"><col></colgroup>
 	<tr><td colspan="2" class="#blockClass#">
 	<cfswitch expression="#heroKind#">
-		<cfcase value="carousel">This post's hero is a carousel. Its text (titles, fonts, colors and shadow) is set in the carousel window instead; text saved here shows if the hero changes to a picture, gradient or animation.</cfcase>
-		<cfcase value="map">This post's hero is a map, which doesn't show text. Text saved here shows if the hero changes to a picture, gradient or animation.</cfcase>
-		<cfcase value="video">This post's hero is a video, which doesn't show text. Text saved here shows if the hero changes to a picture, gradient or animation.</cfcase>
-		<cfcase value="none">This post has no hero picture, gradient or animation yet. The text shows once it has one (or over the generated hero, when Blog Options shows one).</cfcase>
-		<cfdefaultcase>The heading and second line over this post's #heroKind eq "animation" ? "animated" : heroKind# hero. Leave the heading empty for no text.</cfdefaultcase>
+		<cfcase value="carousel">This #heroOwner.noun#'s hero is a carousel. Its text (titles, fonts, colors and shadow) is set in the carousel window instead; text saved here shows if the hero changes to a picture, gradient or animation.</cfcase>
+		<cfcase value="map">This #heroOwner.noun#'s hero is a map, which doesn't show text. Text saved here shows if the hero changes to a picture, gradient or animation.</cfcase>
+		<cfcase value="video">This #heroOwner.noun#'s hero is a video, which doesn't show text. Text saved here shows if the hero changes to a picture, gradient or animation.</cfcase>
+		<cfcase value="none">This #heroOwner.noun# has no hero picture, gradient or animation yet. The text shows once it has one#heroOwnerIsPost ? ' (or over the generated hero, when Blog Options shows one)' : ''#.</cfcase>
+		<cfdefaultcase>The heading and second line over this #heroOwner.noun#'s #heroKind eq "animation" ? "animated" : heroKind# hero. Leave the heading empty for no text.</cfdefaultcase>
 	</cfswitch>
 	How the whole hero shows (classic, tall and held, tall band or magazine) is chosen in the Hero editor.
 	</td></tr>
@@ -201,7 +203,7 @@ $(document).ready(function () {
 			type: "post",
 			url: "<cfoutput>#application.baseUrl#</cfoutput>/api/Posts.cfc?method=savePostHeroText",
 			data: {
-				csrfToken: "<cfoutput>#csrfToken#</cfoutput>", postId: <cfoutput>#val(URL.optArgs)#</cfoutput>,
+				csrfToken: "<cfoutput>#csrfToken#</cfoutput>", <cfoutput>#heroOwnerJsArg#</cfoutput>,
 				heading: $.trim($("#heroTextHeading").val()), subText: $.trim($("#heroTextSub").val()),
 				colour: $("#heroTextColour").data("kendoColorPicker").value() || "", font: $("#heroTextFont").data("kendoDropDownList").value(),
 				size: $("#heroTextSize").val(), sizePhone: $("#heroTextSizePhone").val(),

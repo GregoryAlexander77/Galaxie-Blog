@@ -22,11 +22,15 @@ v1 scope note: Grapick has no "parse this CSS gradient string back into handlers
 an existing HeroGradient shows that gradient as the initial preview background, but Grapick itself always starts
 fresh with two default stops - dragging/adding a stop takes over the live preview from there. The overlay text and
 its color ARE correctly restored. --->
+<!--- 2026-12-09 (owner: every hero editor works like the post's): a Page Collection's gradient is now made exactly as a post's -
+the heading in the Hero text window, the save through savePostHeroGradient with pageCollectionId (models/services/Heroes.cfc), and
+the preview in the Hero window behind it, which a collection has too now. The collection's own text and color fields that were here
+are gone. heroOwner.cfm says whose hero it is. --->
+<cfinclude template="heroOwner.cfm">
 <cfscript>
 	param name="URL.optArgs" default="";
 	param name="URL.otherArgs" default="";
 	param name="URL.entityType" default="";
-	isPageCollectionEnclosure = (isDefined("URL.entityType") and URL.entityType eq 'pageCollection');
 	existingGradient = "linear-gradient(90deg, ##4facfe 0%, ##00f2fe 100%)";
 	existingOverlayText = "";
 	existingOverlayTextColor = "##ffffff";
@@ -37,28 +41,8 @@ its color ARE correctly restored. --->
 	// bigger than the real rendered output. Seeding the slider from the REAL render size (16), not the preview box's
 	// own unrelated 26px, so a fresh post's slider position matches what it'll actually look like once saved.
 	existingOverlayFontSize = "16";
-	if (isPageCollectionEnclosure and len(URL.optArgs)) {
-		allCollectionsForGradientEdit = application.blog.pageCollections.getAllPageCollections();
-		for (thisGradientCollection in allCollectionsForGradientEdit) {
-			if (thisGradientCollection.pageCollectionId eq val(URL.optArgs)) {
-				if (len(thisGradientCollection.heroGradient)) {
-					existingGradient = thisGradientCollection.heroGradient;
-				}
-				existingOverlayText = thisGradientCollection.heroOverlayText;
-				if (len(thisGradientCollection.heroOverlayTextColor)) {
-					existingOverlayTextColor = thisGradientCollection.heroOverlayTextColor;
-				}
-				// No HeroOverlayFont on PageCollection.cfc - the font picker is per-post only for now, see the
-				// 2026-10-01 font-picker block below.
-			}
-		}
-		// 2026-10-01: the font picker is Post-only (same scope the animation feature itself originally shipped with) - load the
-		// post's own existing HeroOverlayFont so re-opening this editor shows what was actually picked last time,
-		// same intent as the PageCollection block above for its own fields. Note this doesn't currently load the
-		// post's existing HeroGradient/HeroOverlayText/HeroOverlayTextColor either (a pre-existing gap, not something
-		// this change is fixing) - only the new font field gets real restoration here.
-	} else if (not isPageCollectionEnclosure and len(URL.optArgs) and val(URL.optArgs) gt 0) {
-		editingGradientPost = entityLoadByPK("Post", val(URL.optArgs));
+	if (heroOwner.id gt 0) {
+		editingGradientPost = entityLoadByPK(heroOwner.entity, heroOwner.id);
 		// 11-02: the post's saved gradient is the starting preview too (it wasn't loaded before), so its motion shows as picked.
 		if (isObject(editingGradientPost) and len(editingGradientPost.getHeroGradient() ?: "")) {
 			existingGradient = editingGradientPost.getHeroGradient();
@@ -211,12 +195,8 @@ its color ARE correctly restored. --->
 		<td>
 			<div id="gradientPreviewWrap">
 				<div id="gradientPreviewBg" style="background: <cfoutput>#existingGradient#</cfoutput>;"></div>
-				<cfif isPageCollectionEnclosure>
-				<input type="text" id="gradientOverlayText" class="k-textbox" placeholder="Optional overlay text" value="<cfoutput>#encodeForHTMLAttribute(existingOverlayText)#</cfoutput>">
-				<cfelse>
 				<!--- A post's heading is set in the Hero text window (11-03, owner: it has the shadow and glow); shown here as the post draws it. --->
 				<div id="gradientHeroTextPreview" style="position:absolute;inset:0;z-index:1;display:none;align-items:center;justify-content:center;pointer-events:none;overflow:hidden;font-family:Arial, Helvetica, sans-serif;"></div>
-				</cfif>
 			</div>
 		</td>
 	</tr>
@@ -244,17 +224,15 @@ its color ARE correctly restored. --->
 				<!--- Hero text (11-03, owner): a post's heading is set in the Hero text window, the same one the picture, animation and
 				moving hero use (font, size, color, shadow and glow). Saving here leaves the heading as it is. A Page Collection keeps its own
 				text and color further down. --->
-				<cfif not isPageCollectionEnclosure>
 				<cfset blockClass = HtmlUtilsObj.getKendoClass(blockClass)>
 				<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
 				<tr>
 					<td class="#blockClass#" align="right">Hero text:</td>
 					<td class="#blockClass#">
-						<button type="button" class="k-button normalFontWeight" onclick="createAdminInterfaceWindow(109, #val(URL.optArgs)#);" title="The heading and words shown over the hero"><i class="fontAwesomeIcon fas fa-heading" style="margin-right: 4px;"></i> Hero text...</button>
+						<button type="button" class="k-button normalFontWeight" onclick="createAdminInterfaceWindow(109, #heroOwner.id#);" title="The heading and words shown over the hero"><i class="fontAwesomeIcon fas fa-heading" style="margin-right: 4px;"></i> Hero text...</button>
 						<span style="margin-left: 8px; display: inline-block; max-width: 60%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: middle;" id="gradientHeroTextSummary" title="#encodeForHtmlAttribute(existingOverlayText)#">#len(existingOverlayText) ? encodeForHtml(existingOverlayText) : "None"#</span>
 					</td>
 				</tr>
-				</cfif>
 				<cfset blockClass = HtmlUtilsObj.getKendoClass(blockClass)>
 				<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
 				<tr>
@@ -330,25 +308,6 @@ its color ARE correctly restored. --->
 						</div>
 					</td>
 				</tr>
-				<cfif isPageCollectionEnclosure>
-				<cfset blockClass = HtmlUtilsObj.getKendoClass(blockClass)>
-				<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
-				<tr>
-					<td class="#blockClass#" align="right"><label for="gradientOverlayTextColor">Text Color:</label></td>
-					<td class="#blockClass#">
-						<script>
-							$("##gradientOverlayTextColor").kendoColorPicker({
-								input: false,
-								preview: false,
-								value: "#existingOverlayTextColor#",
-								buttons: false,
-								views: ["gradient"]
-							});
-						</script>
-						<input id="gradientOverlayTextColor" name="gradientOverlayTextColor">
-					</td>
-				</tr>
-				</cfif>
 				<!--- A divider between the settings and Submit (11-06, owner). --->
 				<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
 			</table>
@@ -590,7 +549,7 @@ its color ARE correctly restored. --->
 		var layer = $('#gradientHeroTextPreview');
 		if (!layer.length) { return; }
 		jQuery.ajax({ type: 'post', url: '<cfoutput>#application.baseUrl#</cfoutput>/api/Posts.cfc?method=getHeroTextPreview', dataType: 'json',
-			data: { csrfToken: '<cfoutput>#csrfToken#</cfoutput>', postId: <cfoutput>#val(URL.optArgs)#</cfoutput> } })
+			data: { csrfToken: '<cfoutput>#csrfToken#</cfoutput>', <cfoutput>#heroOwnerJsArg#</cfoutput> } })
 			.done(function (response) {
 				if (typeof response === 'string') { try { response = JSON.parse(response); } catch (e) {} }
 				var html = (response && response.html) || '';
@@ -602,12 +561,10 @@ its color ARE correctly restored. --->
 				text.css({ width: '90%', zoom: Math.max(0.35, Math.min(1, ($('#gradientPreviewWrap').width() || 600) / 1100)) });
 			});
 	}
-	<cfif not isPageCollectionEnclosure>
 	$(function () {
 		refreshGradientHeroText();
 		$(document).off('galaxieHeroTextSaved.gradientEditor').on('galaxieHeroTextSaved.gradientEditor', refreshGradientHeroText);
 	});
-	</cfif>
 
 	<!--- The settings rows alternate their shading over the rows that show (11-04): Center, Shape and Speed come and go with the type
 	and the motion. Each row's divider takes its row's shade. --->
@@ -640,38 +597,6 @@ its color ARE correctly restored. --->
 		Page Collection branch either. --->
 		var overlayFontSize = $('#gradientOverlayFontSize').val() || '';
 
-		<cfif isPageCollectionEnclosure>
-			jQuery.ajax({
-				type: 'post',
-				url: '<cfoutput>#application.baseUrl#</cfoutput>/api/Posts.cfc?method=savePageCollectionHeroGradient',
-				data: {
-					csrfToken: '<cfoutput>#csrfToken#</cfoutput>',
-					pageCollectionId: <cfoutput>#URL.optArgs#</cfoutput>,
-					heroGradient: gradientCss,
-					heroOverlayText: overlayText,
-					heroOverlayTextColor: overlayTextColor
-				},
-				dataType: "json",
-				success: function(response) {
-					if (JSON.parse(response.success) == true) {
-						<!--- A previously-uploaded hero image is still sitting in the Uppy Dashboard panel (and its
-						hidden #enclosurePreview mirror) of the still-open enclosure editor window behind this one -
-						saving a gradient here doesn't touch either, so without this they'd keep showing the old
-						image/thumbnail even though the gradient is now what's actually saved. Shares this window's
-						global JS scope (iframe: false on every createAdminInterfaceWindow popup), so enclosureUppy
-						is directly reachable - wrapped defensively since this window can also be reached from a
-						context where that variable was never declared (e.g. a future direct-URL open). --->
-						try { enclosureUppy.cancelAll(); } catch(e) {}
-						try { $('#enclosurePreview').html('<img src="<cfoutput>#application.baseUrl#</cfoutput>/assets/images/icons/noMedia.png" alt="">'); } catch(e) {}
-						try { reloadPageCollectionHeroPreview(<cfoutput>#URL.optArgs#</cfoutput>); } catch(e) {}
-						try { $("#configurePageCollectionsWindow").data("kendoWindow").refresh(); } catch(e) {}
-						$('#gradientEditorWindow').kendoWindow('destroy');
-					} else {
-						$.when(kendo.ui.ExtAlertDialog.show({ title: "Could not save", message: response.errorMessage, icon: "k-ext-warning" }));
-					}
-				}
-			});
-		<cfelse>
 			<!--- Sizing here (width:235px, height:130px, overflow:hidden, padding:10px, font-size:16px) must match
 			Renderer.cfc's renderHeroGradientHtml() exactly - this is the client-side preview shown immediately
 			after Save (before Submit persists it and a later reload renders the real server HTML). A plain fixed
@@ -703,7 +628,7 @@ its color ARE correctly restored. --->
 				url: '<cfoutput>#application.baseUrl#</cfoutput>/api/Posts.cfc?method=savePostHeroGradient',
 				data: {
 					csrfToken: '<cfoutput>#csrfToken#</cfoutput>',
-					postId: <cfoutput>#URL.optArgs#</cfoutput>,
+					<cfoutput>#heroOwnerJsArg#</cfoutput>,
 					heroGradient: gradientCss 
 				},
 				dataType: "json",
@@ -727,13 +652,13 @@ its color ARE correctly restored. --->
 						try { $('label[for="imageQualitySlider"]').closest('tr').hide(); } catch(e) {}
 						try { $('#imageQualitySlider').closest('tr').hide(); } catch(e) {}
 						try { $('#imageQualityPreviewButton').closest('tr').hide(); } catch(e) {}
-						try { reloadEnclosureThumbnailPreview(<cfoutput>#URL.optArgs#</cfoutput>); } catch(e) {}
+						<cfif heroOwnerIsPost>try { reloadEnclosureThumbnailPreview(<cfoutput>#heroOwner.id#</cfoutput>); } catch(e) {}<cfelse>try { reloadPageCollectionHeroPreview(<cfoutput>#heroOwner.id#</cfoutput>); } catch(e) {}</cfif>
+						try { window.galaxieRefreshHeroEditorPreview(); } catch (e) {}
 						$('#gradientEditorWindow').kendoWindow('destroy');
 					} else {
 						$.when(kendo.ui.ExtAlertDialog.show({ title: "Could not save", message: response.errorMessage, icon: "k-ext-warning" }));
 					}
 				}
 			});
-		</cfif>
 	}
 </script>

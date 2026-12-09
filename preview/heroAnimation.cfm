@@ -9,6 +9,8 @@ vantaEffect/.entryVanta/data-vanta-* while still dev-only/unmigrated - the rende
 is unchanged, only our own naming wrapping around it. --->
 <cfscript>
 	param name="URL.postId" default="";
+	// Or a Page Collection's hero (2026-12-09: the same columns as a post's, PageCollection.cfc).
+	param name="URL.pageCollectionId" default="";
 	// noText=1: no heading (the Hero editor draws its own heading layer over this frame).
 	param name="URL.noText" default="0";
 	animationEffect = "WAVES";
@@ -20,8 +22,9 @@ is unchanged, only our own naming wrapping around it. --->
 	// The rest of the Hero text window's choices (11-03, owner: the preview had no shadow): the second line, phone size, shadow and glow.
 	heroTextMore = {};
 	previewPostId = val(URL.postId);
-	if (previewPostId gt 0) {
-		editingPost = entityLoadByPK("Post", previewPostId);
+	previewCollectionId = val(URL.pageCollectionId);
+	if (previewPostId gt 0 or previewCollectionId gt 0) {
+		editingPost = previewCollectionId gt 0 ? entityLoadByPK("PageCollection", previewCollectionId) : entityLoadByPK("Post", previewPostId);
 		if (isObject(editingPost) and len(editingPost.getHeroAnimationEffect())) {
 			animationEffect = editingPost.getHeroAnimationEffect();
 			if (len(editingPost.getHeroAnimationOptions())) {

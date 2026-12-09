@@ -75,7 +75,7 @@
 					isEnclosure: <cfif URL.otherArgs eq 'enclosureEditor'>true<cfelse>false</cfif>,
 					mapId: $("#enclosureMapId").val(),
 					mapRouteId: $("#mapRouteId").val(),
-					postId: "<cfoutput>#URL.optArgs#</cfoutput>",
+					<cfif isDefined("URL.entityType") and URL.entityType eq 'pageCollection'>pageCollectionId<cfelse>postId</cfif>: "<cfoutput>#URL.optArgs#</cfoutput>",
 				},
 				dataType: "json",
 				success: saveMapRouteResponse, // calls the result function.
@@ -96,7 +96,7 @@
 		function saveMapRouteResponse(response){
 			
 			<!--- alert(JSON.parse(response.postId)); --->
-			var postId = JSON.parse(response.postId);
+			var postId = parseInt(response.postId, 10) || 0;
 			var mapId = JSON.parse(response.mapId);
 			
 			<!--- Create our iframe html string --->
@@ -109,7 +109,7 @@
 				<!--- Close the wait window that was launched in the calling function. --->
 				kendo.ui.ExtWaitDialog.hide();
 				<!--- Refresh the thumbnail image on the post detail page --->
-				reloadEnclosureThumbnailPreview(postId);
+				if (postId) { reloadEnclosureThumbnailPreview(postId); }
 				<!--- Close the window --->
 				$('#mapRoutingWindow').kendoWindow('destroy');
 			}, 500);

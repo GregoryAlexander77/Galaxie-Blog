@@ -9,6 +9,7 @@
 	param name="URL.optArgs" default="";
 	param name="URL.otherArgs" default="";
 	param name="URL.otherArgs1" default="";
+	param name="URL.entityType" default="";
 </cfscript>
 
 <cfswitch expression="#URL.previewId#">
@@ -29,55 +30,15 @@
 		<cfsetting enablecfoutputonly="true">
 	</cfcase>
 	<cfcase value="2">
-		<!--- Page Collection hero preview (image/carousel/map/video) - lightweight reload target for
-		pageCollectionDetail.cfm's #pcHeroPreview-<id> div, called after any hero upload/selection instead of
-		reloading that whole window's content. URL.optArgs is the pageCollectionId. Mirrors pageCollectionDetail.cfm's
-		own initial render exactly (same priority order and same two data sources), so a fresh page load and a
-		lightweight reload always agree on what's showing. --->
+		<!--- A Page Collection's hero preview: the reload target of pageCollectionDetail.cfm's #pcHeroPreview-<id> div after any hero save
+		(reloadPageCollectionHeroPreview). URL.optArgs is the pageCollectionId. The same template that window draws first. --->
 		<cfscript>
 			RendererObj = createObject("component", application.rendererComponentPath);
-			thisPageCollectionId = val(URL.optArgs);
-			// Carousel/Map/Video ids and the raw MediaUrl/MediaType live on the Enclosure ORM relationship, not on
-			// the plain HeroImageUrl field - see getPageCollectionByPageCollectionId()'s own hint.
-			heroEnclosureData = application.blog.pageCollections.getPageCollectionByPageCollectionId(thisPageCollectionId);
-			// Bracket notation with exact case throughout below - a Lucee HQL "SELECT new Map(...)" result is a raw
-			// java.util.HashMap, where dot notation is unreliable (see the case-sensitivity article this project already
-			// wrote up).
-			heroEnclosureMapId = arrayLen(heroEnclosureData) ? heroEnclosureData[1]["EnclosureMapId"] : "";
-			heroEnclosureCarouselId = arrayLen(heroEnclosureData) ? heroEnclosureData[1]["EnclosureCarouselId"] : "";
-			heroEnclosureMediaType = arrayLen(heroEnclosureData) ? heroEnclosureData[1]["MediaType"] : "";
-			heroEnclosureMediaUrl = arrayLen(heroEnclosureData) ? heroEnclosureData[1]["MediaUrl"] : "";
-			// The plain HeroImageUrl field only - kept as the one source of truth for the plain-image case, same as
-			// pageCollectionDetail.cfm's own initial render.
-			allCollectionsForPreview = application.blog.pageCollections.getAllPageCollections();
-			thisCollectionForPreview = "";
-			for (c in allCollectionsForPreview) {
-				if (c.pageCollectionId eq thisPageCollectionId) {
-					thisCollectionForPreview = c;
-				}
-			}
+			pcPreviewId = val(URL.optArgs);
 		</cfscript>
-
-		<cfoutput>
-			<!-- Rendered by the /admin/loadPreview.cfm template -->
-			<cfif len(heroEnclosureCarouselId)>
-				#RendererObj.renderCarouselPreview(heroEnclosureCarouselId, 'postEditor')#
-			<cfelseif len(heroEnclosureMapId)>
-				#RendererObj.renderMapPreview(heroEnclosureMapId, false)#
-			<cfelseif left(heroEnclosureMediaType, 5) eq 'Video' and len(heroEnclosureMediaUrl)>
-				#RendererObj.renderEnclosureVideoPreview(postId="", pageCollectionId=thisPageCollectionId, mediaUrl=heroEnclosureMediaUrl, mediaId=heroEnclosureData[1]["MediaId"], providerVideoId=heroEnclosureData[1]["ProviderVideoId"], posterUrl=heroEnclosureData[1]["MediaVideoCoverUrl"], videoCaptionsUrl=heroEnclosureData[1]["MediaVideoVttFileUrl"], renderThumbnail=true)#
-			<cfelseif isStruct(thisCollectionForPreview) and len(thisCollectionForPreview.heroGradient)>
-				<div style="width:100%;height:100%;min-height:150px;background:#thisCollectionForPreview.heroGradient#;display:flex;align-items:center;justify-content:center;box-sizing:border-box;padding:10px;">
-					<cfif len(thisCollectionForPreview.heroOverlayText)>
-						<span style="color:#(len(thisCollectionForPreview.heroOverlayTextColor) ? thisCollectionForPreview.heroOverlayTextColor : '##ffffff')#;font-size:20px;font-weight:bold;text-align:center;">#thisCollectionForPreview.heroOverlayText#</span>
-					</cfif>
-				</div>
-			<cfelseif isStruct(thisCollectionForPreview) and len(thisCollectionForPreview.heroImageUrl)>
-				<img src="#thisCollectionForPreview.heroImageUrl#?v=#getTickCount()#" alt="">
-			<cfelse>
-				<img src="#application.baseUrl#/assets/images/icons/noMedia.png" alt="">
-			</cfif>
-		</cfoutput>
+		<cfsetting enablecfoutputonly="false">
+		<cfinclude template="adminInterface/pageCollectionHeroPreview.cfm">
+		<cfsetting enablecfoutputonly="true">
 	</cfcase>
 	<cfcase value="3">
 		<!--- The Hero editor's preview for a post with no picture, video, carousel or map (11-04): its scene, gradient, animation or
@@ -85,15 +46,17 @@
 		hero or the cover is saved. URL.optArgs is the postId. --->
 		<cfscript>
 			RendererObj = createObject("component", application.rendererComponentPath);
-			getPost = application.blog.posts.getPostByPostId(val(URL.optArgs),true,true);
+			// A post's, or a Page Collection's with entityType=pageCollection (2026-12-09, Heroes.cfc: the same row for both).
+			getPost = application.blog.heroes.getHeroRows(application.blog.heroes.ownerFromRequest(URL));
 		</cfscript>
 		<cfif arrayLen(getPost)>
 			<cfoutput>#RendererObj.renderHeroEditorFallback(getPost)#</cfoutput>
 		</cfif>
 	</cfcase>
 	<cfcase value="6">
-		<!--- The Hero window's Hero text row (11-05): the heading and its window. URL.optArgs is the postId. --->
-		<cfset getPost = application.blog.posts.getPostByPostId(val(URL.optArgs),true,true)>
+		<!--- The Hero window's Hero text row (11-05): the heading and its window. URL.optArgs is the postId (or a collection's id, with
+		entityType=pageCollection). --->
+		<cfset getPost = application.blog.heroes.getHeroRows(application.blog.heroes.ownerFromRequest(URL))>
 		<cfif arrayLen(getPost)>
 			<cfsetting enablecfoutputonly="false">
 			<cfinclude template="adminInterface/heroTextLine.cfm">
@@ -101,8 +64,9 @@
 		</cfif>
 	</cfcase>
 	<cfcase value="5">
-		<!--- The Hero window's line under the preview (11-04): what the hero is, and the cover. URL.optArgs is the postId. --->
-		<cfset getPost = application.blog.posts.getPostByPostId(val(URL.optArgs),true,true)>
+		<!--- The Hero window's line under the preview (11-04): what the hero is, and the cover. URL.optArgs is the postId (or a
+		collection's id, with entityType=pageCollection). --->
+		<cfset getPost = application.blog.heroes.getHeroRows(application.blog.heroes.ownerFromRequest(URL))>
 		<cfif arrayLen(getPost)>
 			<cfsetting enablecfoutputonly="false">
 			<cfinclude template="adminInterface/heroStatusLine.cfm">
@@ -113,7 +77,7 @@
 		<!--- The post's cover picture, as JSON (11-04): the Moving hero wizard's cover step reads it again after the cover window saves.
 		URL.optArgs is the postId. --->
 		<cfscript>
-			getPost = application.blog.posts.getPostByPostId(val(URL.optArgs),true,true);
+			getPost = application.blog.heroes.getHeroRows(application.blog.heroes.ownerFromRequest(URL));
 			cfcontent(type="application/json", reset="true");
 		</cfscript>
 		<cfoutput>#serializeJSON({ "coverUrl": arrayLen(getPost) ? (getPost[1]["HeroCoverImageUrl"] ?: "") : "" })#</cfoutput>

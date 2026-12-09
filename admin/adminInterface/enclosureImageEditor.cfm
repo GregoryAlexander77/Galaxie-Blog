@@ -109,18 +109,21 @@
 	</script>
 	
 	<!--- Instantiate the Render.cfc. This will be used to build the HTML for the image if the MediaUrl is present in the database. --->
+	<!--- One Hero window for every hero (2026-12-09, owner: "all of the hero editors need to have the same functionality as the post
+	hero"): a Page Collection's hero (URL.otherArgs='pageCollection') gets the same ribbon, preview, hero text row, status line and child
+	windows as a post's. heroOwner.cfm says whose hero it is; models/services/Heroes.cfc saves either. What a collection can't have yet
+	is left out by heroOwner.features (a video's captions and cover). --->
+	<cfinclude template="heroOwner.cfm">
 	<cfscript>
 		RendererObj = createObject("component", application.rendererComponentPath);
-		// This same editor is reused for a Page Collection's hero enclosure - URL.otherArgs='pageCollection' switches
-		// the entity it loads. getPageCollectionByPageCollectionId() returns the exact same field names getPostByPostId()
-		// does for every Enclosure*/MediaX field, so everything below this point needs no further branching.
-		isPageCollectionEnclosure = (isDefined("URL.otherArgs") and URL.otherArgs eq 'pageCollection');
-		if (isPageCollectionEnclosure) {
-			getPost = application.blog.pageCollections.getPageCollectionByPageCollectionId(URL.optArgs);
-		} else {
-			// Get the post ( getPostByPostId(postId, showPendingPosts, showRemovedPosts) )
-			getPost = application.blog.posts.getPostByPostId(URL.optArgs,true,true);
-		}
+		// Still used below where a collection differs: its uploads and saves send pageCollectionId, and it refreshes the Page Collection
+		// window behind it instead of Edit Post.
+		isPageCollectionEnclosure = not heroOwnerIsPost;
+		/* The Uppy upload panel below was a Page Collection's only way to upload, as it had no editor here. Both use the Image button and
+		its Upload tab now (window 74), so the panel is off; set this to true to bring it back (see the UPPY PIPELINE notes). */
+		showUppyPanel = false;
+		// The post's row, or the collection's with the same column names (Heroes.cfc getHeroRows).
+		getPost = heroRows;
 	</cfscript>
 	<!--- <cfdump var="#getPost#"> --->
 
@@ -168,8 +171,9 @@
 		// Which hero the window opens on: the one the post shows (Hero.cfc, 2026-11-06), and only that one. An older post can still hold
 		// more than one (before "last hero wins"); they were drawn one under the other. A Page Collection has its own query and keeps its
 		// own order.
-		heroShows = isPageCollectionEnclosure ? "" : application.blog.getHeroes().getHero(getPost[1]).kind;
-		if (len(mediaUrl) and (isPageCollectionEnclosure or listFind("picture,video", heroShows))) {
+		// A Page Collection's too (2026-12-09): Hero.cfc reads its row the same way.
+		heroShows = application.blog.getHeroes().getHero(getPost[1]).kind;
+		if (len(mediaUrl) and listFind("picture,video", heroShows)) {
 			// We don't  always have a mime type. External links for example don't  always have a readable extension
 			if (mediaType eq 'Image') {
 				// Render the image HTML string
@@ -178,7 +182,10 @@
 			} else if (left(mediaType, 5) eq 'Video') {
 				// Note: this will return an iframe.
 				cfinvoke(component=RendererObj, method="renderEnclosureVideoPreview", returnvariable="mediaHtml") {
-					cfinvokeargument(name="postId", value=URL.optArgs);
+					cfinvokeargument(name="postId", value=heroOwnerIsPost ? heroOwner.id : "");
+					if (not heroOwnerIsPost) {
+						cfinvokeargument(name="pageCollectionId", value=heroOwner.id);
+					}
 					cfinvokeargument(name="mediaId", value=mediaId);
 					cfinvokeargument(name="mediaUrl", value=mediaUrl);
 					cfinvokeargument(name="providerVideoId", value=providerVideoId);
@@ -190,15 +197,15 @@
 		// cfif len(mediaUrl)
 		// cfdump var="#mediaHtml#" label="mediaHtml"
 		// *********************    Handle the carousel    *********************
-		if (len(enclosureCarouselId) and (isPageCollectionEnclosure or heroShows eq "carousel")) {
+		if (len(enclosureCarouselId) and heroShows eq "carousel") {
 			// Render the routes. This returns a iframe
-			// A post's Hero window: the carousel fills the 16:9 preview box every hero preview here has (tinyMce.cfm, 11-06).
-			mediaHtml = mediaHtml & RendererObj.renderCarouselPreview(enclosureCarouselId, isPageCollectionEnclosure ? 'enclosureEditor' : 'heroBox');
+			// The Hero window: the carousel fills the 16:9 preview box every hero preview here has (tinyMce.cfm, 11-06).
+			mediaHtml = mediaHtml & RendererObj.renderCarouselPreview(enclosureCarouselId, 'heroBox');
 		}
 		// *********************    Handle the map    *********************
 		// Extract the map id
 		enclosureMapId = getPost[1]["EnclosureMapId"];
-		if (len(enclosureMapId) and (isPageCollectionEnclosure or heroShows eq "map")) {
+		if (len(enclosureMapId) and heroShows eq "map") {
 			// Render the routes. This returns a iframe
 			mediaHtml = mediaHtml & RendererObj.renderMapPreview(enclosureMapId);
 		}
@@ -206,10 +213,10 @@
 		// A post with no picture, video, carousel or map: its scene (a moving hero or a full scene) as a still, else its gradient,
 		// else its animation, else its cover (Renderer.cfc renderHeroEditorFallback; history: 10-01 the gradient and animation opened a
 		// blank editor; 11-02 the hero comes before the cover; 11-04, owner: a cover on a post with a scene showed nothing, and neither
-		// did the scene). Post-only: a Page Collection's hero has no TinyMCE editor and its query doesn't return these fields.
+		// did the scene). A Page Collection's too since 2026-12-09.
 		// A scene comes first even when the post also has a picture under it (11-05, owner: the window opened on the picture while
 		// the post shows its moving hero), as on the post page.
-		if (not isPageCollectionEnclosure and (mediaHtml eq '' or listFind("scene,movingHero", heroShows))) {
+		if (mediaHtml eq '' or listFind("scene,movingHero", heroShows)) {
 			mediaHtml = RendererObj.renderHeroEditorFallback(getPost);
 		}
 	</cfscript>
@@ -245,6 +252,13 @@
 		} else {
 			toolbarString = "undo redo | image gradient heroAnimation heroCoverImage | carousel movingHero | heroText heroStyle | media videoUpload webVttUpload videoCoverUpload | map mapRouting | removeHero";
 		}
+		// What this owner's Hero window offers (Heroes.cfc getOwnerConfig features): a collection's video has no captions or cover window yet.
+		if (not listFind(heroOwner.features, "webVtt")) {
+			toolbarString = replace(toolbarString, " webVttUpload", "");
+		}
+		if (not listFind(heroOwner.features, "videoCover")) {
+			toolbarString = replace(toolbarString, " videoCoverUpload", "");
+		}
 		// No TinyMCE picture tools here (11-05, owner): rotating the preview uploaded a picture of it as the hero, and it took the
 		// moving hero off the post. The previews here aren't the real files (a scene's still, a cover drawn as a background), so the tools
 		// are off, and Edit picture on the ribbon opens the real picture in the Upload Image window's editor instead.
@@ -262,7 +276,7 @@
 		includeScene = false;
 		// The Moving hero button (11-03, owner: users expect it on the ribbon like the other heroes): jumps to the Moving hero
 		// section below and opens its picker (galaxieOpenMovingHero).
-		includeMovingHero = true;
+		includeMovingHero = listFind(heroOwner.features, "movingHero") gt 0;
 		includeHeroText = true;
 		// Hero style (window 120) and Remove hero (11-04, owner: they were at the bottom of this window, which made it long).
 		includeHeroStyle = true;
@@ -276,10 +290,8 @@
 	is intentionally NOT offered yet for Page Collections: renderEnclosureVideoPreview() and galaxiePlayer.cfm both
 	hard-require a real postId and have no Page Collection awareness at all, so a video "enclosure" would upload
 	fine but never actually play - that needs its own follow-up, not a client-side redirect like carousel/map got. --->
-	<cfif not isPageCollectionEnclosure>
-		<!--- Include the tinymce js template --->
-		<cfinclude template="#application.baseUrl#/includes/templates/js/tinyMce.cfm">
-	</cfif>
+	<!--- A Page Collection has the same editor since 2026-12-09 (the note above is from before). --->
+	<cfinclude template="#application.baseUrl#/includes/templates/js/tinyMce.cfm">
 
 	<!--- Include the get-video-id script. This will be used to determine the video provider and the video id --->
 	<script src="<cfoutput>#application.baseUrl#</cfoutput>/assets/libs/get-video-id/dist/get-video-id.umd.min.js"></script>
@@ -291,7 +303,7 @@
 	way to upload a hero image; it's a real dependency for that feature, not part of what's paused. Gated on
 	isPageCollectionEnclosure so it only renders there. When the Dashboard work resumes and Post/Page should get it
 	back too, change this condition back to <cfif true> (or drop it) and remove "image" from the toolbarString above. --->
-	<cfif isPageCollectionEnclosure>
+	<cfif showUppyPanel>
 	<!--- Upload an Image - Uppy + its ImageEditor plugin (crop/rotate/flip/zoom), the same cropping tool already
 	standing in production for galleries and carousels (uppyGalleryAndCarousel.cfm), used here in place of TinyMCE's
 	own plain, no-crop insert-image dialog. Single file only, since an enclosure holds exactly one image. Posts to
@@ -453,21 +465,21 @@
 											
 		function saveExternalUrlResponse(response){
 			<!--- The status line under the preview says what the hero is now (2026-11-06). --->
-			<cfif not isPageCollectionEnclosure>try { window.galaxieRefreshHeroEditorPreview(); } catch (e) {}</cfif>
+			try { window.galaxieRefreshHeroEditorPreview(); } catch (e) {}
 			<!--- Note: this does not do anything. I suspect because the tinymce editor is modal mode when it is invoked. This is only used for debugging purposes now alert(response.postId) alert(response. mediaId) alert(response.externalUrl) $("#externalImageUrl").val(response.externalUrl); --->
 		}
 		
 		<!--- Posts only (2026-10-18): it uses the post editor's selectorName, which a Page Collection's window never sets (the error broke its picture editor). --->
-		<cfif not isPageCollectionEnclosure>
+		<!--- A Page Collection too (2026-12-09): it has the same editor now. --->
 		<!--- Remove hero (11-04; a Remove picture button since 10-16): takes whatever hero the post has off it - picture, video, carousel,
 		map, gradient, animation or moving hero (ProxyController.cfc removePostHero). Asks first; the cover and hero text stay. --->
 		window.galaxieRemoveHero = function () {
-			galaxieConfirm("Remove the hero?", "This takes the hero off the post: its picture, video, carousel, map, gradient, animation or moving hero. Nothing is deleted from your media library, and the cover and hero text stay.", function () {
+			galaxieConfirm("Remove the hero?", "This takes the hero off the <cfoutput>#heroOwner.noun#</cfoutput>: its picture, video, carousel, map, gradient, animation or moving hero. Nothing is deleted from your media library, and the cover and hero text stay.", function () {
 				jQuery.ajax({
 					type: 'post',
 					url: '<cfoutput>#application.baseUrl#</cfoutput>/api/Posts.cfc?method=removePostHero',
 					dataType: "json",
-					data: { csrfToken: '<cfoutput>#csrfToken#</cfoutput>', postId: <cfoutput>#URL.optArgs#</cfoutput> }
+					data: { csrfToken: '<cfoutput>#csrfToken#</cfoutput>', <cfoutput>#heroOwnerJsArg#</cfoutput> }
 				}).done(function (response) {
 					if (typeof response === "string") { try { response = JSON.parse(response); } catch (e) {} }
 					if (!(response && response.success)) {
@@ -477,7 +489,7 @@
 					$("#externalImageUrl").val("");
 					try { tinymce.get("<cfoutput>#selectorName#</cfoutput>").setContent(""); } catch (e) {}
 					window.galaxieRefreshHeroEditorPreview();
-					try { reloadEnclosureThumbnailPreview(<cfoutput>#URL.optArgs#</cfoutput>); } catch (e) {}
+					galaxieReloadHeroOwnerPreview(<cfoutput>#heroOwner.id#</cfoutput>);
 				}).fail(function (jqXHR) {
 					if (jqXHR.status === 403) { createLoginWindow(); return; }
 					kendo.ui.ExtAlertDialog.show({ title: "The hero stays", message: "It could not be removed. Please try again.", icon: "k-ext-warning", width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>" });
@@ -490,8 +502,8 @@
 		<!--- force: redraw even over a picture or video, for when the save took it off (11-05: a moving hero clears a video). --->
 		window.galaxieRefreshHeroEditorPreview = function (force) {
 			<!--- And the Hero text row at the top, for a moving hero's heading (11-05). --->
-			$("#heroTextLine").load("<cfoutput>#application.baseUrl#</cfoutput>/admin/loadPreview.cfm?previewId=6&optArgs=<cfoutput>#URL.optArgs#</cfoutput>");
-			$("#heroStatus").load("<cfoutput>#application.baseUrl#</cfoutput>/admin/loadPreview.cfm?previewId=5&optArgs=<cfoutput>#URL.optArgs#</cfoutput>");
+			$("#heroTextLine").load("<cfoutput>#application.baseUrl#</cfoutput>/admin/loadPreview.cfm?previewId=6&optArgs=<cfoutput>#heroOwner.id#&entityType=#heroOwnerIsPost ? '' : heroOwner.type#</cfoutput>");
+			$("#heroStatus").load("<cfoutput>#application.baseUrl#</cfoutput>/admin/loadPreview.cfm?previewId=5&optArgs=<cfoutput>#heroOwner.id#&entityType=#heroOwnerIsPost ? '' : heroOwner.type#</cfoutput>");
 			var editor = window.tinymce && tinymce.get("<cfoutput>#selectorName#</cfoutput>");
 			<!--- Not when this window has closed (11-06): its editor can outlive it, with no page under it. --->
 			var editorBox = null;
@@ -501,11 +513,10 @@
 			var keep = 'img:not([data-type]), img[data-type="image"][data-id]:not([data-id=""]), [data-type="video"], [data-type="carousel"], [data-type="map"], [data-type="mapRoute"], [data-mce-p-data-type="video"], [data-mce-p-data-type="carousel"], [data-mce-p-data-type="map"], [data-mce-p-data-type="mapRoute"]';
 			<!--- A moving hero's layers are pictures too, but part of this preview, not a hero picture (11-05). --->
 			if (!force && $(editor.getBody()).find(keep).not('[data-type="movingHero"] *, [data-type="heroAndCover"] *').length) { return; }
-			jQuery.get("<cfoutput>#application.baseUrl#</cfoutput>/admin/loadPreview.cfm", { previewId: 3, optArgs: <cfoutput>#URL.optArgs#</cfoutput> }, function (html) {
+			jQuery.get("<cfoutput>#application.baseUrl#</cfoutput>/admin/loadPreview.cfm", { previewId: 3, optArgs: <cfoutput>#heroOwner.id#</cfoutput>, entityType: "<cfoutput>#heroOwnerIsPost ? '' : heroOwner.type#</cfoutput>" }, function (html) {
 				editor.setContent($.trim(html));
 			});
 		};
-		</cfif>
 
 		function removeMediaEnclosure(){
 			jQuery.ajax({
@@ -606,17 +617,14 @@
 	  for a Page Collection at all - seoMetaTags.cfm only runs for the Post/Page render path), so the whole
 	  Facebook/Twitter/Google/Pinterest crop pitch was pure noise there. Reuses the isPageCollectionEnclosure switch
 	  already used everywhere else in this file. --->
-	  <cfif isPageCollectionEnclosure>
 	  <tr height="30px">
 		<td align="left" class="<cfoutput>#thisContentClass#</cfoutput>" colspan="2">
-			The hero appears at the top of this Page Collection's listing and can take up to 100% of the content width. It can be a video or an image. Unlike a Post, a Page Collection isn't shared individually on social media, so none of the automatic Facebook/Twitter/Pinterest crops apply here - a single image (or video) is all you need. To upload media, click on the buttons below.
-		</td>
-	  </tr>
-	  <cfelse>
-	  <tr height="30px">
-		<td align="left" class="<cfoutput>#thisContentClass#</cfoutput>" colspan="2">
+			<cfif heroOwnerIsPost>
 			The hero shows at the top of the post: a picture, video, carousel, map, gradient, animation or moving hero (below). For a heading over it, use the H on the ribbon or Format, Hero text. Pictures are cropped for Facebook, X and Google automatically. To add media, use the buttons below. Click a picture to crop, rotate or flip it.
 			<div class="k-form-hint"><small>Pinterest needs a tall (portrait) picture of at least 1000&times;1500. Wide pictures are skipped.</small></div>
+			<cfelse>
+			The hero shows at the top of this collection's page and on its card: a picture, video, carousel, map, gradient, animation or moving hero. For a heading over it, use the H on the ribbon or Format, Hero text. Click a picture to crop, rotate or flip it.
+			</cfif>
 		</td>
 	  </tr>
 	  <!--- Hero text first, at the top, the same row as the gradient and animation windows (11-05, owner). heroTextLine.cfm, drawn
@@ -629,12 +637,11 @@
 			<cfinclude template="heroTextLine.cfm">
 			<script>
 				$(document).off('galaxieHeroTextSaved.heroTextLine').on('galaxieHeroTextSaved.heroTextLine', function () {
-					$("#heroTextLine").load("<cfoutput>#application.baseUrl#</cfoutput>/admin/loadPreview.cfm?previewId=6&optArgs=<cfoutput>#val(URL.optArgs)#</cfoutput>");
+					$("#heroTextLine").load("<cfoutput>#application.baseUrl#</cfoutput>/admin/loadPreview.cfm?previewId=6&optArgs=<cfoutput>#heroOwner.id#&entityType=#heroOwnerIsPost ? '' : heroOwner.type#</cfoutput>");
 				});
 			</script>
 		</td>
 	  </tr>
-	  </cfif>
 	  <!-- Border -->
 	  <tr height="2px">
 	    	<td align="left" valign="top" colspan="<cfoutput>#thisColSpan#</cfoutput>" class="<cfoutput>#thisContentClass#</cfoutput>"></td>
@@ -647,7 +654,7 @@
 	  </tr>
 	  <!--- UPPY PIPELINE - PARTIALLY PAUSED 2026-09-27: Page Collections have no TinyMCE, so this Dashboard panel
 	  stays their only way to upload a hero image - see the matching marker up near the toolbarString/script. --->
-	  <cfif isPageCollectionEnclosure>
+	  <cfif showUppyPanel>
 	  <!-- Upload an Image (Uppy + cropping) -->
 	  <tr valign="middle">
 		<td align="left" class="<cfoutput>#thisContentClass#</cfoutput>" colspan="2" style="padding: 8px 12px 0px;">
@@ -672,38 +679,8 @@
 	  </cfif>
 	  <!--- end UPPY PIPELINE - PARTIALLY PAUSED 2026-09-27 --->
 	  <!-- Form content -->
-	  <cfif isPageCollectionEnclosure>
-	  <!--- No TinyMCE for a Page Collection - buttons that open the exact same Carousel/Map/Map Routing windows the
-	  TinyMCE toolbar does, plus the Uppy upload above. Each of those windows' own completion handler already
-	  branches on window.currentEnclosureEntityType to write into #enclosurePreview instead of calling
-	  tinymce.activeEditor - see carouselItems.cfm, azureMap.cfm, azureMapRoute.cfm (and their Bing equivalents), and
-	  enclosureUppy's own 'complete' handler above. Video is deliberately left out for now - see the comment above
-	  the (skipped) tinyMce.cfm include for why.
-	  2026-09-27: the visible preview here is hidden per feedback (redundant next to the Uppy Dashboard's own file
-	  thumbnail, and the row was showing alongside the upload widget) - #enclosurePreview itself has to stay in the
-	  DOM (display:none, not removed), since the three completion handlers above still write into it by id; deleting
-	  the div would make uploading an image, or adding a carousel/map/route, silently show nothing until the window
-	  is closed and reopened. --->
-	  <tr valign="middle" style="display:none;">
-		<td align="left" class="<cfoutput>#thisContentClass#</cfoutput>" colspan="2" style="padding: 8px 12px;">
-			<div id="enclosurePreview"><cfoutput>#(len(mediaHtml) ? mediaHtml : '<img src="' & application.baseUrl & '/assets/images/icons/noMedia.png" alt="">')#</cfoutput></div>
-		</td>
-	  </tr>
-	  <tr valign="middle">
-		<td align="left" class="pcMediaButtons <cfoutput>#thisContentClass#</cfoutput>" colspan="2" style="padding: 0px 12px 12px;">
-			<button type="button" class="k-button normalFontWeight" onclick="javascript:createAdminInterfaceWindow(3,<cfoutput>#URL.optArgs#</cfoutput>,'carousel');" title="Pictures that change one after another"><i class="fontAwesomeIcon fas fa-images"></i> Carousel</button>
-			<button type="button" class="k-button normalFontWeight" onclick="javascript:createAdminInterfaceWindow(19,<cfoutput>#URL.optArgs#,'#selectorId#','#enclosureMapId#'</cfoutput>);" title="A map of a place"><i class="fontAwesomeIcon fas fa-map-location-dot"></i> Map</button>
-			<button type="button" class="k-button normalFontWeight" onclick="javascript:createAdminInterfaceWindow(20,<cfoutput>#URL.optArgs#,'#selectorId#'</cfoutput>);" title="A map with a route between places"><i class="fontAwesomeIcon fas fa-route"></i> Map Routing</button>
-			<!--- window.currentEnclosureEntityType (set 'pageCollection' above) flows into window 14's own content
-			URL automatically via createAdminInterfaceWindow()'s entityType param - see uppyVideoUpload.cfm. --->
-			<button type="button" class="k-button normalFontWeight" onclick="javascript:createAdminInterfaceWindow(14,<cfoutput>#URL.optArgs#</cfoutput>);" title="Upload a video for the top of the collection"><i class="fontAwesomeIcon fas fa-video"></i> Video</button>
-			<!--- window.currentEnclosureEntityType (set 'pageCollection' above) flows into window 77's own content
-			URL automatically, same as window 14 above - see gradientEditor.cfm. --->
-			<button type="button" class="k-button normalFontWeight" onclick="javascript:createAdminInterfaceWindow(77,<cfoutput>#URL.optArgs#</cfoutput>);" title="Colors that blend into each other instead of a picture"><i class="fontAwesomeIcon fas fa-swatchbook"></i> Gradient</button>
-			<button type="button" class="k-button normalFontWeight" onclick="javascript:galaxieConfirm('Remove the picture?', 'It comes off the hero of this collection.', function () { removeMediaEnclosure(); $('#enclosurePreview').html('<img src=&quot;<cfoutput>#application.baseUrl#</cfoutput>/assets/images/icons/noMedia.png&quot; alt=&quot;&quot;>'); });" title="Take the picture off the top of the collection"><i class="fontAwesomeIcon fas fa-trash-can"></i> Remove</button>
-		</td>
-	  </tr>
-	  <cfelse>
+	  <!--- A Page Collection had a row of buttons here instead of the editor (Carousel, Map, Map Routing, Video, Gradient, Remove). Since
+	  2026-12-09 it has the same editor and ribbon as a post, so the same windows open from the ribbon. --->
 	  <!--- 2026-10-01: a Post's Gradient/animation hero-fallback pickers are reached through TinyMCE's own toolbar
 	  icon + Insert menu (tinyMce.cfm's includeGradient/includeHeroAnimation, same pattern as carousel) - no separate
 	  button row needed here, consistent with every other media type (carousel/map/video are also TinyMCE-only
@@ -724,7 +701,7 @@
 			so only the current text shows. --->
 			<script>
 				(function () {
-					var editorId = "<cfoutput>#selectorName#</cfoutput>", postId = <cfoutput>#val(URL.optArgs)#</cfoutput>, html = "";
+					var editorId = "<cfoutput>#selectorName#</cfoutput>", html = "";
 					function frameDoc(editor) { try { return editor.getDoc(); } catch (e) { return null; } }
 					function place(editor) {
 						var doc = frameDoc(editor); if (!doc || !doc.body || !doc.defaultView) { return; }
@@ -771,7 +748,7 @@
 					}
 					function load(editor) {
 						jQuery.ajax({ type: "post", url: "<cfoutput>#application.baseUrl#</cfoutput>/api/Posts.cfc?method=getHeroTextPreview", dataType: "json",
-							data: { csrfToken: "<cfoutput>#csrfToken#</cfoutput>", postId: postId } })
+							data: { csrfToken: "<cfoutput>#csrfToken#</cfoutput>", <cfoutput>#heroOwnerJsArg#</cfoutput> } })
 							.done(function (response) {
 								if (typeof response === "string") { try { response = JSON.parse(response); } catch (e) {} }
 								html = (response && response.html) || "";
@@ -795,21 +772,16 @@
 	  </tr>
 	  <!--- What the hero is and its cover, in one line (11-04, owner: the bottom of this window had "a lot of stuff"; Remove picture is now
 	  Remove hero on the toolbar, and the moving hero and hero style have windows of their own). heroStatusLine.cfm. --->
-	  <cfif not isPageCollectionEnclosure>
 	  <tr valign="middle">
 		<td align="left" class="<cfoutput>#thisContentClass#</cfoutput>" colspan="2" style="padding: 8px 12px;" id="heroStatus"><cfinclude template="heroStatusLine.cfm"></td>
 	  </tr>
-	  </cfif>
 	  <!--- The moving hero (2026-10-25 as a section here; 11-04, owner: "the interface is quite long and can be confusing") is a wizard of
 	  its own, window 119 (movingHeroWizard.cfm), opened by the Moving hero button on the toolbar; the preview above shows it. --->
-	  <cfif not isPageCollectionEnclosure>
 	  <script>
-		window.galaxieOpenMovingHero = function () { createAdminInterfaceWindow(119, <cfoutput>#val(URL.optArgs)#</cfoutput>); };
+		window.galaxieOpenMovingHero = function () { createAdminInterfaceWindow(119, <cfoutput>#heroOwner.id#</cfoutput>); };
 		window.galaxieMovingHeroSaved = function () {};
 	  </script>
-	  </cfif>
 	  <!--- The hero's style moved to a window of its own (11-04), window 120 (postHeroStyle.cfm), on the toolbar. --->
-	  </cfif>
 	  <!-- Border -->
 	  <tr height="2px">
 	    	<td align="left" valign="top" colspan="<cfoutput>#thisColSpan#</cfoutput>" class="<cfoutput>#thisContentClass#</cfoutput>"></td>
@@ -824,7 +796,7 @@
 	  260px slider beside the label ran off the right of the screen). --->
 	  <!--- A post's slider moved to the top of the Upload Image window (window 74, enclosureUppyUploadWindow.cfm), where the
 	  picture is chosen (11-05, owner: it looked out of place here). A Page Collection keeps it: its upload panel is in this window. --->
-	  <cfif isPageCollectionEnclosure>
+	  <cfif showUppyPanel>
 	  <cfif session.isMobile>
 	  <tr valign="middle">
 		<td align="left" colspan="<cfoutput>#thisColSpan#</cfoutput>" class="<cfoutput>#thisContentClass#</cfoutput>" style="padding: 8px 12px 0 12px;">
@@ -872,7 +844,7 @@
 		</td>
 	  </tr>
 	  </cfif>
-	  </cfif><!---<cfif isPageCollectionEnclosure>--->
+	  </cfif><!---<cfif showUppyPanel>--->
 	  <!-- Border -->
 	  <tr height="2px">
 	    	<td align="left" valign="top" colspan="<cfoutput>#thisColSpan#</cfoutput>" class="<cfoutput>#thisContentClass#</cfoutput>"></td>

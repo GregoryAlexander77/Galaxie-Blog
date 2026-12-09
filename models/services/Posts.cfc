@@ -12,73 +12,8 @@ component displayName="Posts" output="true" hint="Posts and pages: reading, savi
 	}
 
 	public boolean function applyLastHeroWins(required any post hint="A Post entity.", required string newKind) output="false" hint="Last hero wins (owner, 11-05 and 11-06; the hero pipeline's write side): call on a Post entity that is getting a new hero, before the caller's own entitySave (inside its transaction). Takes every other hero off the post: the picture or video, the map, the carousel, the gradient, the animation and the post's own moving hero. Kept: the cover, the video's own cover and captions (they go with the video), a full-page scene on top, and anything else typed into the post header. The hero text (heading, second line and their look) stays when the new hero shows it (a picture, gradient or animation) and is removed when it can't (a video, map, carousel or moving hero; the Moving hero window starts from it instead). newKind: picture, video, map, carousel, gradient, animation, movingHero, or media (a picture or video: read from the post's EnclosureMedia, which the caller has set). Returns true when anything came off." {
-		var p = arguments.post;
-		var kind = arguments.newKind;
-		var media = "";
-		var mediaTypeName = "";
-		var changed = false;
-		var header = "";
-		if (kind eq "media") {
-			kind = "picture";
-			media = p.getEnclosureMedia();
-			if (not isNull(media) and not isNull(media.getMediaTypeRef())) {
-				mediaTypeName = media.getMediaTypeRef().getMediaType() ?: "";
-				if (left(mediaTypeName, 5) eq "Video") {
-					kind = "video";
-				}
-			}
-		}
-		if (not listFind("picture,video,map,carousel,gradient,animation,movingHero", kind)) {
-			throw(type="GalaxieBlog.Hero", message="Unknown hero kind: #kind#");
-		}
-		if (not listFind("picture,video", kind) and not isNull(p.getEnclosureMedia())) {
-			p.setEnclosureMedia(javaCast("null",""));
-			changed = true;
-		}
-		if (kind neq "map" and not isNull(p.getEnclosureMap())) {
-			p.setEnclosureMap(javaCast("null",""));
-			changed = true;
-		}
-		if (kind neq "carousel" and not isNull(p.getEnclosureCarousel())) {
-			p.setEnclosureCarousel(javaCast("null",""));
-			changed = true;
-		}
-		if (kind neq "gradient" and len(p.getHeroGradient() ?: "")) {
-			p.setHeroGradient("");
-			changed = true;
-		}
-		if (kind neq "animation" and (len(p.getHeroAnimationEffect() ?: "") or len(p.getHeroAnimationOptions() ?: ""))) {
-			p.setHeroAnimationEffect("");
-			p.setHeroAnimationOptions("");
-			changed = true;
-		}
-		if (kind neq "movingHero") {
-			header = p.getPostHeader() ?: "";
-			clearMovingHeroOnPost(p);
-			if ((p.getPostHeader() ?: "") neq header) {
-				changed = true;
-			}
-		}
-		if (listFind("video,map,carousel,movingHero", kind)) {
-			// Called one by one (not through invoke): ColdFusion and Lucee both make these ORM accessors, but invoke() on them isn't the same on both.
-			if (len(p.getHeroOverlayText() ?: "") or len(p.getHeroOverlaySubText() ?: "") or len(p.getHeroOverlayTextColor() ?: "") or len(p.getHeroOverlayFont() ?: "")
-				or len(p.getHeroOverlayFontSize() ?: "") or len(p.getHeroOverlayFontSizePhone() ?: "") or len(p.getHeroOverlayShadow() ?: "") or len(p.getHeroOverlayShadowColor() ?: "")
-				or len(p.getHeroOverlayGlowColor() ?: "") or len(p.getHeroOverlayGlowOpacity() ?: "") or len(p.getHeroOverlayGlowSoftness() ?: "")) {
-				p.setHeroOverlayText("");
-				p.setHeroOverlaySubText("");
-				p.setHeroOverlayTextColor("");
-				p.setHeroOverlayFont("");
-				p.setHeroOverlayFontSize("");
-				p.setHeroOverlayFontSizePhone("");
-				p.setHeroOverlayShadow("");
-				p.setHeroOverlayShadowColor("");
-				p.setHeroOverlayGlowColor("");
-				p.setHeroOverlayGlowOpacity("");
-				p.setHeroOverlayGlowSoftness("");
-				changed = true;
-			}
-		}
-		return changed;
+		// One pipeline for every hero (2026-12-09): models/services/Heroes.cfc does this for posts and Page Collections alike.
+		return variables.blog.heroes.applyLastHeroWins(arguments.post, arguments.newKind, "post");
 	}
 
 	// //*****************************************************************************************
@@ -368,23 +303,9 @@ component displayName="Posts" output="true" hint="Posts and pages: reading, savi
 			their own form now, whichever was saved most recently wins, same as HeroGradient vs
 			HeroAnimationEffect themselves already work. No flushGalaxieCache() call - unlike PageCollection, Posts
 			aren't run through that cache layer anywhere else in this file." {
-		// 11-03: the Hero text window owns the heading now; the gradient and animation editors no longer send it, so keep it.
-		var post = entityLoadByPK("Post", arguments.postId);
-		transaction {
-			// Last hero wins (applyLastHeroWins): a gradient takes the place of every other hero. An empty gradient only takes the
-			// gradient off.
-			if (len(trim(arguments.heroGradient))) {
-				applyLastHeroWins(post, "gradient");
-			}
-			post.setHeroGradient(arguments.heroGradient);
-			if (not arguments.keepHeroText) {
-				post.setHeroOverlayText(arguments.heroOverlayText);
-				post.setHeroOverlayTextColor(arguments.heroOverlayTextColor);
-				post.setHeroOverlayFont(arguments.heroOverlayFont);
-				post.setHeroOverlayFontSize(arguments.heroOverlayFontSize);
-			}
-			EntitySave(post);
-		}
+		// The Hero text window owns the heading (11-03); keepHeroText false is for an older caller that still sends it.
+		variables.blog.heroes.saveGradient(owner = variables.blog.heroes.getOwner("post", arguments.postId), heroGradient = arguments.heroGradient,
+			keepHeroText = arguments.keepHeroText, heroText = { heading: arguments.heroOverlayText, colour: arguments.heroOverlayTextColor, font: arguments.heroOverlayFont, size: arguments.heroOverlayFontSize });
 		return true;
 	}
 
@@ -400,93 +321,26 @@ component displayName="Posts" output="true" hint="Posts and pages: reading, savi
 			relies on blogContentHtml.cfm's +noAnimation cache-key component (not a cache flush) to keep the
 			single-post render separate from every other page mode's cached render of the same post. 2026-10-03:
 			renamed from savePostHeroVanta/vantaEffect/vantaOptions while still dev-only/unmigrated." {
-		// 11-03: the Hero text window owns the heading now; the gradient and animation editors no longer send it, so keep it.
-		var post = entityLoadByPK("Post", arguments.postId);
-		transaction {
-			// Last hero wins (applyLastHeroWins): an animation takes the place of every other hero. An empty one only takes the
-			// animation off.
-			if (len(trim(arguments.animationEffect))) {
-				applyLastHeroWins(post, "animation");
-			}
-			if (not arguments.keepHeroText) {
-				post.setHeroOverlayText(arguments.heroOverlayText);
-				post.setHeroOverlayTextColor(arguments.heroOverlayTextColor);
-				post.setHeroOverlayFont(arguments.heroOverlayFont);
-				post.setHeroOverlayFontSize(arguments.heroOverlayFontSize);
-			}
-			post.setHeroAnimationEffect(arguments.animationEffect);
-			post.setHeroAnimationOptions(arguments.animationOptions);
-			EntitySave(post);
-		}
+		variables.blog.heroes.saveAnimation(owner = variables.blog.heroes.getOwner("post", arguments.postId), animationEffect = arguments.animationEffect,
+			animationOptions = arguments.animationOptions, keepHeroText = arguments.keepHeroText,
+			heroText = { heading: arguments.heroOverlayText, colour: arguments.heroOverlayTextColor, font: arguments.heroOverlayFont, size: arguments.heroOverlayFontSize });
 		return true;
 	}
 
 	public void function savePostHeroStyle(required numeric postId, required string heroStyle) output="false" hint="A post's hero style (2026-10-24, owner: the style is the whole hero's, not only its text, so it is chosen in the Hero editor): classic, held, band or magazine, or empty for the blog's choice (Blog Options). Checked by the caller (ProxyController.cfc savePostHeroStyle). Updates Post.Date (dateModified) and clears the post's cached page." {
-		var post = entityLoadByPK("Post", arguments.postId);
-		if (isNull(post)) {
-			throw(type="GalaxieBlog.HeroText", message="This post no longer exists.");
-		}
-		transaction {
-			post.setHeroStyle(arguments.heroStyle);
-			post.setDate(variables.blog.blogNow());
-			entitySave(post);
-		}
-		try {
-			variables.blog.flushGalaxieCache(type = "post", postId = arguments.postId);
-		} catch (any cfcatch) {
-			// A cache that can't be cleared now is rebuilt when it expires; it mustn't fail the save.
-		}
+		// models/services/Heroes.cfc (2026-12-09): the same save for a post and a Page Collection.
+		variables.blog.heroes.saveHeroStyle(variables.blog.heroes.getOwner("post", arguments.postId), arguments.heroStyle);
 	}
 
 	public void function savePostHeroTextMotion(required numeric postId, required string textMotion) output="false" hint="How a post's hero heading moves in a scene style (5.03, 11-06, owner), from the Hero style window: slideIn, words, letters or still, or empty to rise and fade as the page scrolls. Checked by the caller (ProxyController.cfc savePostHeroTextMotion). Updates Post.Date (dateModified) and clears the post's cached page." {
-		var post = entityLoadByPK("Post", arguments.postId);
-		if (isNull(post)) {
-			throw(type="GalaxieBlog.HeroText", message="This post no longer exists.");
-		}
-		transaction {
-			post.setHeroTextMotion(arguments.textMotion);
-			post.setDate(variables.blog.blogNow());
-			entitySave(post);
-		}
-		try {
-			variables.blog.flushGalaxieCache(type = "post", postId = arguments.postId);
-		} catch (any cfcatch) {
-			// A cache that can't be cleared now is rebuilt when it expires; it mustn't fail the save.
-		}
+		variables.blog.heroes.saveHeroTextMotion(variables.blog.heroes.getOwner("post", arguments.postId), arguments.textMotion);
 	}
 
 	public void function savePostHeroText(required numeric postId, required struct heroText) output="false" hint="The text over a post's image, gradient or animated hero, from the Hero text window (109, 2026-10-19, Galaxie 5):
 			the heading and second line, colour, font (a font NAME), heading size and phone size (px digits), and a shadow
 			(none, soft, strong or glow) with its color, a glow (colour, opacity, softness), and the hero's style only when heroText has heroStyle (it is chosen in the Hero editor since 2026-10-24). Leaves the hero itself as it is. The values are checked by the caller
 			(ProxyController.cfc savePostHeroText). Updates Post.Date (dateModified) and clears the post's cached page." {
-		var post = entityLoadByPK("Post", arguments.postId);
-		if (isNull(post)) {
-			throw(type="GalaxieBlog.HeroText", message="This post no longer exists.");
-		}
-		transaction {
-			post.setHeroOverlayText(arguments.heroText.heading);
-			post.setHeroOverlaySubText(arguments.heroText.subText);
-			post.setHeroOverlayTextColor(arguments.heroText.colour);
-			post.setHeroOverlayFont(arguments.heroText.font);
-			post.setHeroOverlayFontSize(arguments.heroText.size);
-			post.setHeroOverlayFontSizePhone(arguments.heroText.sizePhone);
-			post.setHeroOverlayShadow(arguments.heroText.shadow);
-			post.setHeroOverlayShadowColor(arguments.heroText.shadowColour);
-			post.setHeroOverlayGlowColor(arguments.heroText.glowColour);
-			post.setHeroOverlayGlowOpacity(arguments.heroText.glowOpacity);
-			post.setHeroOverlayGlowSoftness(arguments.heroText.glowSoftness);
-			// The style is chosen in the Hero editor now (2026-10-24, savePostHeroStyle); only set here when given.
-			if (structKeyExists(arguments.heroText, "heroStyle")) {
-				post.setHeroStyle(arguments.heroText.heroStyle);
-			}
-			post.setDate(variables.blog.blogNow());
-			entitySave(post);
-		}
-		try {
-			variables.blog.flushGalaxieCache(type = "post", postId = arguments.postId);
-		} catch (any cfcatch) {
-			// A cache that can't be cleared now is rebuilt when it expires; it mustn't fail the save.
-		}
+		variables.blog.heroes.saveHeroText(variables.blog.heroes.getOwner("post", arguments.postId), arguments.heroText);
 	}
 
 	public boolean function savePostHeroCoverImage(required numeric postId, required string heroCoverImageUrl) output="false" hint="Updates a Post's HeroCoverImageUrl - the static uploaded photo used for cards/listings and
@@ -495,11 +349,7 @@ component displayName="Posts" output="true" hint="Posts and pages: reading, savi
 			the upload itself completes - 2026-10-01. Unlike savePostHeroGradient/savePostHeroAnimation, this never
 			touches EnclosureMedia/Map/Carousel or HeroGradient/HeroAnimationEffect - the cover image is orthogonal
 			to whichever hero type is active, not mutually exclusive with any of them." {
-		var post = entityLoadByPK("Post", arguments.postId);
-		transaction {
-			post.setHeroCoverImageUrl(arguments.heroCoverImageUrl);
-			EntitySave(post);
-		}
+		variables.blog.heroes.saveCover(variables.blog.heroes.getOwner("post", arguments.postId), arguments.heroCoverImageUrl);
 		return true;
 	}
 

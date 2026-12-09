@@ -90,6 +90,8 @@ component displayName="Galaxie" output="true" hint="Galaxie Blog's main cfc. Han
 		this.categories = createObject("component", application.modelsComponentPath & ".services.Categories").init(this);
 		this.tags = createObject("component", application.modelsComponentPath & ".services.Tags").init(this);
 		this.pageCollections = createObject("component", application.modelsComponentPath & ".services.PageCollections").init(this);
+		// The hero's saves for posts and Page Collections alike (2026-12-09): models/services/Heroes.cfc.
+		this.heroes = createObject("component", application.modelsComponentPath & ".services.Heroes").init(this);
 		this.media = createObject("component", application.modelsComponentPath & ".services.Media").init(this);
 		this.themes = createObject("component", application.modelsComponentPath & ".services.Themes").init(this);
 		this.users = createObject("component", application.modelsComponentPath & ".services.Users").init(this);

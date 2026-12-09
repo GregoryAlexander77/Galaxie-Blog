@@ -6,7 +6,9 @@ Needs getPost (getPostByPostId). --->
 <!--- From Hero.cfc (2026-11-06, the hero pipeline): the same answer as the Edit Post row, the cards and sharing. --->
 <cfscript>
 	hsHero = application.blog.getHeroes().getAdminHero(getPost[1]);
-	hsPostId = val(getPost[1]["PostId"]);
+	// A post's or a Page Collection's (2026-12-09): the windows opened from here get the collection through entityType.
+	hsPostId = val(getPost[1]["OwnerId"] ?: getPost[1]["PostId"]);
+	hsNoun = (getPost[1]["OwnerType"] ?: "post") eq "pageCollection" ? "collection" : "post";
 	hsLink = function (text) { return ' <a href="javascript:createAdminInterfaceWindow(80, ' & hsPostId & ');">' & text & '</a>'; };
 	hsHeroText = hsHero.kind eq "none" ? "none yet. Use the buttons above to add one" : hsHero.sentence;
 	if (hsHero.cover.unused) {
@@ -24,7 +26,7 @@ Needs getPost (getPostByPostId). --->
 	}
 	// A video typed into the post's header (older posts) shows on the post page instead of any hero saved here (owner, 11-06: warn, never
 	// edit the header without asking). Post Header is window 42.
-	hsHeaderVideo = hsHero.headerVideo ? ' <b>A video is typed into the post''s <a href="javascript:createAdminInterfaceWindow(42, ' & hsPostId & ');">Post Header</a>, so the post page shows that video instead of a hero added here.</b> Take it out of the header to use this window''s hero.' : '';
+	hsHeaderVideo = hsHero.headerVideo and hsNoun eq "post" ? ' <b>A video is typed into the post''s <a href="javascript:createAdminInterfaceWindow(42, ' & hsPostId & ');">Post Header</a>, so the post page shows that video instead of a hero added here.</b> Take it out of the header to use this window''s hero.' : '';
 </cfscript>
 </cfsilent>
 <cfoutput><span id="heroStatusLine">Hero: #encodeForHtml(hsHeroText)#. Cover: #hsCover##hsHeaderVideo#</span></cfoutput>

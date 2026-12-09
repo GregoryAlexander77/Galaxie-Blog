@@ -1532,12 +1532,28 @@
 
 		// Edit picture (11-05, owner): the hero picture or the cover, opened in the Upload Image window's editor (crop, rotate, flip) and
 		// saved as a new upload, so the share crops, WebP and the quality slider all apply. The Hero and Cover windows' ribbons call it.
+		<!--- Whose hero the open Hero window edits (2026-12-09, one pipeline for every hero): a Page Collection's while
+		window.currentEnclosureEntityType is 'pageCollection' (enclosureImageEditor.cfm), else a post's. Adds postId or pageCollectionId
+		to data for the api/Posts.cfc hero calls, which take either (models/services/Heroes.cfc ownerFromRequest). --->
+		function galaxieHeroOwnerData(id, data) {
+			data = data || {};
+			if (window.currentEnclosureEntityType === "pageCollection") { data.pageCollectionId = id; } else { data.postId = id; }
+			return data;
+		}
+		function galaxieReloadHeroOwnerPreview(id) {
+			if (window.currentEnclosureEntityType === "pageCollection") {
+				try { reloadPageCollectionHeroPreview(id); } catch (e) {}
+				try { $("#configurePageCollectionsWindow").data("kendoWindow").refresh(); } catch (e) {}
+			} else {
+				try { reloadEnclosureThumbnailPreview(id); } catch (e) {}
+			}
+		}
 		function galaxieEditPicture(target, postId, csrfToken) {
 			var say = function (title, message) { $.when(kendo.ui.ExtAlertDialog.show({ title: title, message: message, icon: "k-ext-information", width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>" })); };
 			jQuery.ajax({
 				type: "post", dataType: "json",
 				url: "<cfoutput>#application.baseUrl#</cfoutput>/api/Posts.cfc?method=getHeroPictures",
-				data: { csrfToken: csrfToken, postId: postId }
+				data: galaxieHeroOwnerData(postId, { csrfToken: csrfToken })
 			}).done(function (result) {
 				if (typeof result === "string") { try { result = JSON.parse(result); } catch (e) { result = {}; } }
 				var url = target === "cover" ? result.coverPicture : result.heroPicture;
@@ -1619,7 +1635,7 @@
 			jQuery.ajax({
 				type: "post",
 				url: "<cfoutput>#application.baseUrl#</cfoutput>/api/Posts.cfc?method=getCoverImageReminder",
-				data: { csrfToken: csrfToken, postId: postId },
+				data: galaxieHeroOwnerData(postId, { csrfToken: csrfToken }),
 				dataType: "json",
 				success: function (result) {
 					if (typeof result === "string") { try { result = JSON.parse(result); } catch (e) { return; } }
@@ -1636,10 +1652,10 @@
 							jQuery.ajax({
 								type: "post",
 								url: "<cfoutput>#application.baseUrl#</cfoutput>/api/Posts.cfc?method=removeHeroCoverImage",
-								data: { csrfToken: csrfToken, postId: postId },
+								data: galaxieHeroOwnerData(postId, { csrfToken: csrfToken }),
 								dataType: "json"
 							}).always(function () {
-								try { reloadEnclosureThumbnailPreview(postId); } catch (e) {}
+								galaxieReloadHeroOwnerPreview(postId);
 								try { galaxieRefreshHeroEditorPreview(); } catch (e) {}
 							});
 						});

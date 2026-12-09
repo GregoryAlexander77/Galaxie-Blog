@@ -415,8 +415,8 @@ component displayName="Media" extends="ApiBase" output="false" hint="Galleries, 
 									} else if (len(arguments.pageCollectionId)) {
 										PageCollectionDbObj = entityLoad("PageCollection", { PageCollectionId = arguments.pageCollectionId }, "true" );
 										PageCollectionDbObj.setEnclosureCarousel(CarouselDbObj);
-										PageCollectionDbObj.setEnclosureMedia(javaCast("null",""));
-										PageCollectionDbObj.setEnclosureMap(javaCast("null",""));
+										// Last hero wins, as on a post (2026-12-09, Heroes.cfc): a carousel takes the place of every other hero.
+										application.blog.heroes.applyLastHeroWins(PageCollectionDbObj, "carousel", "pageCollection");
 										EntitySave(PageCollectionDbObj);
 									}
 								}

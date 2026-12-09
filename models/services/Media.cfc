@@ -269,8 +269,8 @@ component displayName="Media" output="true" hint="Media, enclosures, videos, map
 				PageCollectionDbObj = entityLoad("PageCollection", { PageCollectionId = arguments.pageCollectionId }, "true" );
 				if (arguments.enclosure) {
 					PageCollectionDbObj.setEnclosureMedia(MediaDbObj);
-					PageCollectionDbObj.setEnclosureMap(javaCast("null",""));
-					PageCollectionDbObj.setEnclosureCarousel(javaCast("null",""));
+					// Last hero wins, as on a post (2026-12-09, Heroes.cfc): the picture or video takes the place of every other hero.
+					variables.blog.heroes.applyLastHeroWins(PageCollectionDbObj, "media", "pageCollection");
 				}
 				EntitySave(PageCollectionDbObj);
 			}
@@ -365,8 +365,8 @@ component displayName="Media" output="true" hint="Media, enclosures, videos, map
 			// Same enclosure handling for a page collection hero - no junction table, always exactly one.
 			if (arguments.enclosure and len(arguments.pageCollectionId)) {
 				PageCollectionDbObj.setEnclosureMedia(MediaDbObj);
-				PageCollectionDbObj.setEnclosureMap(javaCast("null",""));
-				PageCollectionDbObj.setEnclosureCarousel(javaCast("null",""));
+				// Last hero wins, as on a post (2026-12-09, Heroes.cfc): the picture or video takes the place of every other hero.
+				variables.blog.heroes.applyLastHeroWins(PageCollectionDbObj, "media", "pageCollection");
 			}
 			// Save the post object if this is an enclosure
 			if (arguments.enclosure and arguments.postId neq '') {
@@ -636,8 +636,8 @@ component displayName="Media" output="true" hint="Media, enclosures, videos, map
 				MapDbObj.setPageCollectionRef(PageCollectionDbObj);
 				if (arguments.isEnclosure) {
 					PageCollectionDbObj.setEnclosureMap(MapDbObj);
-					PageCollectionDbObj.setEnclosureMedia(javaCast("null",""));
-					PageCollectionDbObj.setEnclosureCarousel(javaCast("null",""));
+					// Last hero wins, as on a post (2026-12-09, Heroes.cfc): a map takes the place of every other hero.
+					variables.blog.heroes.applyLastHeroWins(PageCollectionDbObj, "map", "pageCollection");
 					EntitySave(PageCollectionDbObj);
 				}
 			}
@@ -752,8 +752,8 @@ component displayName="Media" output="true" hint="Media, enclosures, videos, map
 				MapDbObj.setPageCollectionRef(PageCollectionDbObj);
 				if (arguments.isEnclosure) {
 					PageCollectionDbObj.setEnclosureMap(MapDbObj);
-					PageCollectionDbObj.setEnclosureMedia(javaCast("null",""));
-					PageCollectionDbObj.setEnclosureCarousel(javaCast("null",""));
+					// Last hero wins, as on a post (2026-12-09, Heroes.cfc): a map takes the place of every other hero.
+					variables.blog.heroes.applyLastHeroWins(PageCollectionDbObj, "map", "pageCollection");
 				}
 				EntitySave(PageCollectionDbObj);
 			}
@@ -1034,8 +1034,9 @@ component displayName="Media" output="true" hint="Media, enclosures, videos, map
 		} else if (processType eq "pageCollectionHero") {
 			variables.blog.pageCollections.savePageCollectionHeroImage(pageCollectionId = arguments.pageCollectionId, heroImageUrl = imageUrl);
 		} else if (processType eq "heroCoverImage") {
-			// A plain field on the post (2026-10-01), for a post with no media enclosure of its own.
-			variables.blog.posts.savePostHeroCoverImage(postId = arguments.postId, heroCoverImageUrl = imageUrl);
+			// A plain field on the post (2026-10-01), for a post with no media enclosure of its own; or on a Page Collection (2026-12-09,
+			// the same cover for both: models/services/Heroes.cfc).
+			variables.blog.heroes.saveCover(variables.blog.heroes.getOwner(len(arguments.pageCollectionId) ? "pageCollection" : "post", len(arguments.pageCollectionId) ? arguments.pageCollectionId : arguments.postId), imageUrl);
 		} else {
 			// One at a time, or the mediaId may be duplicated.
 			lock type="exclusive" timeout="15" {
