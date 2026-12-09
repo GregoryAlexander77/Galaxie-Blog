@@ -414,8 +414,13 @@ public string function getPostScene(required numeric postId) output="false" hint
 
 public struct function getPostSceneStill(required numeric postId) output="false"
 		hint="The scene a post shows (a moving hero or a full scene), for previews (11-04): sceneId (0 for none), name, isMovingHero, and art: its first section drawn as a still, as img tags (its layers stacked, or its photo), or an empty string for other kinds." {
+	return getSceneStill(getPostScene(arguments.postId), "post-hero-" & arguments.postId);
+}
+
+public struct function getSceneStill(required string alias hint="The scene's alias, or empty for none.", string movingHeroAlias="" hint="The alias of the owner's own moving hero (post-hero-{id}, collection-hero-{id}).") output="false"
+		hint="A scene for previews, by its alias (2026-12-09, from getPostSceneStill, for a Page Collection's hero too): sceneId (0 for none), name, isMovingHero, and art, as getPostSceneStill." {
 	var still = { sceneId: 0, name: "", isMovingHero: false, art: "" };
-	var alias = getPostScene(arguments.postId);
+	var alias = arguments.alias;
 	var scene = "";
 	var first = "";
 	var layer = "";
@@ -428,7 +433,7 @@ public struct function getPostSceneStill(required numeric postId) output="false"
 	}
 	scene = getScene(still.sceneId);
 	still.name = scene.name ?: alias;
-	still.isMovingHero = (alias eq "post-hero-" & arguments.postId);
+	still.isMovingHero = (alias eq arguments.movingHeroAlias);
 	try {
 		first = deserializeJSON(scene.json).sections[1];
 		if ((first.kind ?: "") eq "layeredHero" and isArray(first.layers ?: "")) {
@@ -501,14 +506,19 @@ public array function getHeroParallaxStarters() output="false"
 
 public struct function getPostHeroParallax(required numeric postId) output="false"
 		hint="The post's parallax hero for the Hero editor: { active, starter, heading, line, align, textPosition, ending, otherScene, sceneId }. sceneId is the scene the post shows (its own or another), for the Scene editor shortcut, or 0. ending is empty for one that scrolls away, or how a held one gives way (edge, sharp, fade). otherScene is the alias of a scene the post shows that the panel didn't make (set in the Scene window), or empty." {
+	return getHeroParallax(getPostScene(arguments.postId), "post-hero-" & arguments.postId);
+}
+
+public struct function getHeroParallax(required string alias hint="The scene the owner shows, or empty.", required string movingHeroAlias hint="The owner's own moving hero's alias: post-hero-{id} or collection-hero-{id}.") output="false"
+		hint="getPostHeroParallax by alias (2026-12-09), for a Page Collection's moving hero too: the same struct." {
 	var result = { "active": false, "starter": "", "heading": "", "line": "", "align": "center", "textPosition": "", "ending": "", "otherScene": "", "sceneId": 0,
 		"color": "", "font": "", "fontSize": 0, "fontSizePhone": 0, "shadow": "", "shadowColor": "", "glowColor": "", "glowOpacity": 80, "glowSoftness": 24, "textMotion": "" };
-	var alias = getPostScene(arguments.postId);
+	var alias = arguments.alias;
 	var data = "";
 	var section = "";
 	if (not len(alias)) { return result; }
 	result.sceneId = getSceneIdByAlias(alias);
-	if (alias neq "post-hero-" & arguments.postId) {
+	if (alias neq arguments.movingHeroAlias) {
 		result.otherScene = alias;
 		return result;
 	}
@@ -568,30 +578,35 @@ public string function usePostHeroParallax(
 	string glowColor="" hint="Empty for no glow.",
 	string glowOpacity="" hint="10 to 100 (percent).",
 	string glowSoftness="" hint="4 to 60 (pixels).",
-	string textMotion="" hint="How the heading moves (11-05, owner): empty rises and fades as the page scrolls; slideIn slides up into place first; words or letters come in one at a time (SplitText); still stays put."
+	string textMotion="" hint="How the heading moves (11-05, owner): empty rises and fades as the page scrolls; slideIn slides up into place first; words or letters come in one at a time (SplitText); still stays put.",
+	string ownerType="post" hint="post, or pageCollection (2026-12-09): postId is then the collection's id, the alias collection-hero-{id}, and the scene goes on the collection's HeroScene."
 ) output="false"
 		hint="Makes (or changes) the post's own parallax hero and shows it on the post: starter is a ready-made picture's key, or 'photo' for the post's own picture with a slow zoom. Returns the scene's alias." {
-	var alias = "post-hero-" & arguments.postId;
+	var heroOwner = application.blog.heroes.getOwner(arguments.ownerType, arguments.postId);
+	var alias = heroOwner.movingHeroPrefix & arguments.postId;
 	var fontRows = "";
 	var fontRow = "";
 	var size = 0;
 	var held = listFind("edge,sharp,fade", arguments.ending) gt 0;
 	// The title and picture as the post page has them (the picture is in the media table, not on Post).
-	var posts = application.blog.posts.getPostByPostId(arguments.postId, true, true);
+	var posts = application.blog.heroes.getHeroRows(heroOwner);
 	var post = arrayLen(posts) ? posts[1] : {};
+	var ownerTitle = "";
 	var section = {};
 	var source = "";
 	var sourceName = "";
 	var filePath = "";
 	var scene = {};
 	if (structIsEmpty(post)) {
-		throw(type="GalaxieBlog.Scenes", message="This post no longer exists.");
+		throw(type="GalaxieBlog.Scenes", message="This #heroOwner.noun# no longer exists.");
 	}
+	// A collection's row has no Title; its entity has.
+	ownerTitle = heroOwner.type eq "pageCollection" ? application.blog.heroes.loadEntity(heroOwner).getTitle() : (post["Title"] ?: "");
 	if (arguments.starter eq "photo") {
 		// The post's picture (Hero.cfc, 2026-11-06; a video passed the old test and became the "photo").
 		section = { "kind": "photoHero", "image": application.blog.getHeroes().getHero(post).heroPictureUrl, "zoom": 1.15 };
 		if (not len(section.image)) {
-			throw(type="GalaxieBlog.Scenes", message="This post has no picture yet. Add one above, or choose one of the ready-made pictures.");
+			throw(type="GalaxieBlog.Scenes", message="This #heroOwner.noun# has no picture yet. Add one above, or choose one of the ready-made pictures.");
 		}
 		sourceName = "Photo hero";
 	} else {
@@ -659,7 +674,7 @@ public string function usePostHeroParallax(
 		};
 	}
 	scene = {
-		"name": left(sourceName & " (" & (post["Title"] ?: "") & ")", 120),
+		"name": left(sourceName & " (" & ownerTitle & ")", 120),
 		"pageColour": "auto",
 		"settings": { "type": "heroParallax", "scrub": true, "heroStarter": arguments.starter },
 		"sections": [ section ]
@@ -669,7 +684,7 @@ public string function usePostHeroParallax(
 		if (isStruct(source) and len(source.pageColour ?: "") and source.pageColour neq "auto") { scene.pageColour = source.pageColour; }
 	}
 	saveScene(alias, serializeJSON(scene));
-	setPostScene(arguments.postId, alias);
+	application.blog.heroes.setOwnerScene(heroOwner, alias);
 	return alias;
 }
 

@@ -225,7 +225,8 @@
 		form.append("file", o.blob, fileName(o.name, o.postId, o.words || o.blob.galaxieWords));
 		return $.ajax({
 			type: "post",
-			url: o.base + "/api/Media.cfc?method=uploadImage&mediaProcessType=heroCoverImage&mediaType=image&postId=" + o.postId +
+			// ownerArg (2026-12-09): "pageCollectionId=3" for a Page Collection's cover; a post's is postId.
+			url: o.base + "/api/Media.cfc?method=uploadImage&mediaProcessType=heroCoverImage&mediaType=image&" + (o.ownerArg || ("postId=" + o.postId)) +
 				"&selectorId=heroCoverImageEditor&csrfToken=" + encodeURIComponent(o.csrf),
 			data: form, processData: false, contentType: false
 		});

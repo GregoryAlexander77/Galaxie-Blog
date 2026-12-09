@@ -12,11 +12,13 @@ the #imageQualitySlider Kendo Slider UI (same markup/init as enclosureImageEdito
 reason a Hero Cover Image upload shouldn't get the same per-upload quality control every other enclosure image
 upload already has. The slider itself moved to the top of the Upload Image window, window 81 (11-05, owner). --->
 
+<!--- A post's cover, or a Page Collection's (2026-12-09, heroOwner.cfm): the same window, upload and remove for both. --->
+<cfinclude template="heroOwner.cfm">
 <!--- Instantiate the Render.cfc. This will be used to build the HTML for the image if HeroCoverImageUrl is present. --->
 <cfscript>
 	RendererObj = createObject("component", application.rendererComponentPath);
-	// Get the post ( getPostByPostId(postId, showPendingPosts, showRemovedPosts) )
-	getPost = application.blog.posts.getPostByPostId(URL.optArgs,true,true);
+	// The post's or the collection's row (Heroes.cfc getHeroRows: getPostByPostId, or the collection's with the same columns).
+	getPost = heroRows;
 	if (len(getPost[1]["HeroCoverImageUrl"])) {
 		mediaUrl = getPost[1]["HeroCoverImageUrl"];
 	} else {
@@ -59,16 +61,16 @@ upload already has. The slider itself moved to the top of the Upload Image windo
 		<!--- The picture deleted from the editor removes the cover, after asking (11-05, owner: deleting it in the preview did nothing). --->
 		var coverEditor = window.tinymce && tinymce.get($("#heroCoverImageWindow textarea").first().attr("id"));
 		if (<cfoutput>#len(mediaUrl) ? "true" : "false"#</cfoutput> && coverEditor && !$(coverEditor.getBody()).find("img").length && !onHeroCoverImageSubmit.removing) {
-			galaxieConfirm("Remove the cover?", "Cards and sharing will use the hero picture if the post has one, or your theme's logo.", function () {
+			galaxieConfirm("Remove the cover?", "Cards and sharing will use the hero picture if the <cfoutput>#heroOwner.noun#</cfoutput> has one, or your theme's logo.", function () {
 				onHeroCoverImageSubmit.removing = true;
 				jQuery.ajax({ type: "post", url: "<cfoutput>#application.baseUrl#</cfoutput>/api/Posts.cfc?method=removeHeroCoverImage", dataType: "json",
-					data: { csrfToken: "<cfoutput>#csrfToken#</cfoutput>", postId: <cfoutput>#val(URL.optArgs)#</cfoutput> } })
+					data: { csrfToken: "<cfoutput>#csrfToken#</cfoutput>", <cfoutput>#heroOwnerJsArg#</cfoutput> } })
 					.always(function () { onHeroCoverImageSubmit(); onHeroCoverImageSubmit.removing = false; });
 			});
 			return;
 		}
-		<!--- Refresh the media preview - pass in the postId --->
-		reloadEnclosureThumbnailPreview(<cfoutput>#URL.optArgs#</cfoutput>);
+		<!--- Refresh the media preview: the Edit Post window's, or the Page Collection window's. --->
+		<cfif heroOwnerIsPost>try { reloadEnclosureThumbnailPreview(<cfoutput>#heroOwner.id#</cfoutput>); } catch (e) {}<cfelse>try { reloadPageCollectionHeroPreview(<cfoutput>#heroOwner.id#</cfoutput>); } catch (e) {}</cfif>
 		<!--- And the Hero window's preview, when this was opened from it (11-04: the new cover didn't show there). --->
 		if (typeof window.galaxieRefreshHeroEditorPreview === "function") { window.galaxieRefreshHeroEditorPreview(); }
 		<!--- And anything else showing the cover, such as the Moving hero wizard's cover step (11-04). --->
@@ -82,9 +84,9 @@ upload already has. The slider itself moved to the top of the Upload Image windo
 	<!--- Remove cover (2026-11-08, owner): deleting the picture in the preview was the only way, and nobody would guess that. Asks first; on
 	success, onHeroCoverImageSubmit refreshes what shows the cover and closes this window. --->
 	function onHeroCoverImageRemove(){
-		galaxieConfirm("Remove the cover?", "Cards and sharing will use the hero picture if the post has one, or your theme's logo.", function () {
+		galaxieConfirm("Remove the cover?", "Cards and sharing will use the hero picture if the <cfoutput>#heroOwner.noun#</cfoutput> has one, or your theme's logo.", function () {
 			jQuery.ajax({ type: "post", url: "<cfoutput>#application.baseUrl#</cfoutput>/api/Posts.cfc?method=removeHeroCoverImage", dataType: "json",
-				data: { csrfToken: "<cfoutput>#csrfToken#</cfoutput>", postId: <cfoutput>#val(URL.optArgs)#</cfoutput> } })
+				data: { csrfToken: "<cfoutput>#csrfToken#</cfoutput>", <cfoutput>#heroOwnerJsArg#</cfoutput> } })
 				.done(function (response) {
 					if (typeof response === "string") { try { response = JSON.parse(response); } catch (e) {} }
 					if (!(response && response.success)) {
@@ -113,7 +115,7 @@ upload already has. The slider itself moved to the top of the Upload Image windo
 		editorHeight = "650";
 	}
 	// This string is used by the tiny mce editor to handle image uploads
-	imageHandlerUrl = application.baseUrl & "/api/Media.cfc?method=uploadImage&mediaProcessType=heroCoverImage&mediaType=image&postId=" & URL.optArgs & "&selectorId=" & selectorId & "&csrfToken=" & csrfToken;
+	imageHandlerUrl = application.baseUrl & "/api/Media.cfc?method=uploadImage&mediaProcessType=heroCoverImage&mediaType=image" & heroOwnerUrlArg & "&selectorId=" & selectorId & "&csrfToken=" & csrfToken;
 	contentVar = mediaHtml;
 	imageMediaIdField = "imageMediaId";
 	imageClass = "entryImage";
@@ -216,7 +218,10 @@ upload already has. The slider itself moved to the top of the Upload Image windo
 (function () {
 	var BASE = "<cfoutput>#application.baseUrl#</cfoutput>";
 	var CSRF = "<cfoutput>#csrfToken#</cfoutput>";
-	var POST_ID = <cfoutput>#val(URL.optArgs)#</cfoutput>;
+	var POST_ID = <cfoutput>#heroOwner.id#</cfoutput>;
+	<!--- Whose cover (2026-12-09): postId=... or pageCollectionId=... for the upload and the preview. --->
+	var OWNER_ARG = "<cfoutput>#heroOwner.idName#=#heroOwner.id#</cfoutput>";
+	var OWNER_TYPE = "<cfoutput>#heroOwnerIsPost ? '' : heroOwner.type#</cfoutput>";
 	var POST_TITLE = "<cfoutput>#encodeForJavaScript(getPost[1]["Title"] ?: "")#</cfoutput>";
 	var HERO_KINDS = { layeredHero: 1, photoHero: 1, vantaHero: 1, gradientHero: 1, videoHero: 1 };
 	var scene = <cfoutput>#replace(replace(coverStillJson, "</", "<\/", "all"), "<!--", "<\!--", "all")#</cfoutput>;
@@ -259,16 +264,16 @@ upload already has. The slider itself moved to the top of the Upload Image windo
 			return galaxieHeroStill.make(hero, { resolve: withBase, frame: f ? f[0] : null, words: $("#hcStillWords").is(":checked"), title: POST_TITLE });
 		}).then(function (blob) {
 			if (frame) { frame.remove(); frame = null; }
-			return galaxieHeroStill.saveAsCover({ base: BASE, csrf: CSRF, postId: POST_ID, blob: blob, name: scene.name || "hero" });
+			return galaxieHeroStill.saveAsCover({ base: BASE, csrf: CSRF, postId: POST_ID, ownerArg: OWNER_ARG, blob: blob, name: scene.name || "hero" });
 		}).then(function () {
-			return jQuery.getJSON(BASE + "/admin/loadPreview.cfm", { previewId: 4, optArgs: POST_ID });
+			return jQuery.getJSON(BASE + "/admin/loadPreview.cfm", { previewId: 4, optArgs: POST_ID, entityType: OWNER_TYPE });
 		}).then(function (r) {
 			<!--- The new cover in the picture box, so it can be seen (and cropped) before Submit closes the window. --->
 			var url = (r && r.coverUrl) || "";
 			var editor = window.tinymce && tinymce.get($("#heroCoverImageWindow textarea").first().attr("id"));
 			if (url && editor) { editor.setContent('<img src="' + $("<div/>").text(url).html() + '?v=' + Date.now() + '" class="entryImage" alt="">'); }
 			$("#hcStillStatus").text("Cover saved. Press Submit when you're done.");
-			try { reloadEnclosureThumbnailPreview(POST_ID); } catch (e) {}
+			try { if (OWNER_TYPE) { reloadPageCollectionHeroPreview(POST_ID); } else { reloadEnclosureThumbnailPreview(POST_ID); } } catch (e) {}
 			if (typeof window.galaxieRefreshHeroEditorPreview === "function") { window.galaxieRefreshHeroEditorPreview(); }
 			$(document).trigger("galaxieHeroCoverSaved");
 			button.prop("disabled", false);

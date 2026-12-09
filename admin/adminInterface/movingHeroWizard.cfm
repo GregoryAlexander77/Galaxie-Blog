@@ -4,15 +4,20 @@ would solve that and keep the current step in focus"). It took the place of the 
 3 where the heading sits and how it gives way to the post, 4 an optional cover picture. Mock-up the owner approved:
 https://claude.ai/artifact/9GdzwQPFeTWmFun1KCGkGb. Finish saves it all at once (ProxyController.cfc savePostHeroParallax ->
 Scenes.cfc usePostHeroParallax, alias post-hero-{postId}), then the Hero window's preview and summary line redraw. The steps run on
-assets/js/galaxieWizard.js, as the Site Wizard does. optArgs is the postId. --->
+assets/js/galaxieWizard.js, as the Site Wizard does. optArgs is the postId, or a Page Collection's id with entityType pageCollection
+(2026-12-09: its moving hero is collection-hero-{id}, on PageCollection.HeroScene - heroOwner.cfm). --->
+<cfinclude template="heroOwner.cfm">
 <cfsilent>
 <cfscript>
-	mhwPostId = val(URL.optArgs);
-	mhwPosts = application.blog.posts.getPostByPostId(mhwPostId, true, true);
+	mhwPostId = heroOwner.id;
+	mhwPosts = heroRows;
 	if (arrayLen(mhwPosts)) {
 		mhwPost = mhwPosts[1];
 		mhwScenes = application.blog.getScenes();
-		mhwState = mhwScenes.getPostHeroParallax(mhwPostId);
+		mhwState = mhwScenes.getHeroParallax(application.blog.heroes.getOwnerScene(heroOwner), application.blog.heroes.getMovingHeroAlias(heroOwner));
+		if (not heroOwnerIsPost) {
+			mhwPost["Title"] = application.blog.heroes.loadEntity(heroOwner).getTitle();
+		}
 		mhwStarters = mhwScenes.getHeroParallaxStarters();
 		// A new moving hero starts from the post's hero text (owner, 11-06): saving it takes the hero text off (blog.cfc applyLastHeroWins),
 		// so the heading, second line and their look carry over here instead of being lost.
@@ -65,12 +70,12 @@ assets/js/galaxieWizard.js, as the Site Wizard does. optArgs is the postId. --->
 </cfscript>
 </cfsilent>
 <cfif not arrayLen(mhwPosts)>
-	<p>This post no longer exists.</p>
+	<p>This <cfoutput>#heroOwner.noun#</cfoutput> no longer exists.</p>
 	<cfexit>
 </cfif>
 <cfif len(mhwOtherName)>
 	<table class="k-content adminBlocks" width="100%" cellpadding="5" cellspacing="0" border="0">
-		<tr><td class="<cfoutput>#HtmlUtilsObj.getKendoClass('')#</cfoutput>">This post shows the scene <b><cfoutput>#encodeForHtml(mhwOtherName)#</cfoutput></b>, a full-page scene, so its hero comes from the scene. To change it, or to take it off this post, open the scene from the Scenes icon on the admin home page.</td></tr>
+		<tr><td class="<cfoutput>#HtmlUtilsObj.getKendoClass('')#</cfoutput>">This <cfoutput>#heroOwner.noun#</cfoutput> shows the scene <b><cfoutput>#encodeForHtml(mhwOtherName)#</cfoutput></b>, a full-page scene, so its hero comes from the scene. To change it, or to take it off this post, open the scene from the Scenes icon on the admin home page.</td></tr>
 	</table>
 	<cfexit>
 </cfif>
@@ -117,7 +122,7 @@ assets/js/galaxieWizard.js, as the Site Wizard does. optArgs is the postId. --->
 <!--- The steps' content, moved into the wizard below. --->
 <div id="mhwSteps" style="display: none;">
 	<div id="mhwStep1">
-		<p class="mhwIntro">Pick the layered picture for the top of the post. Point at one to see it move; on the post it moves as the reader scrolls.</p>
+		<p class="mhwIntro">Pick the layered picture for the top of the #heroOwner.noun#. Point at one to see it move; on the #heroOwner.noun# it moves as the reader scrolls.</p>
 		<div id="mhwCards" class="mhwCards" role="radiogroup" aria-label="Pictures"></div>
 		<p class="k-form-hint" id="mhwPickHint" style="display: none;">Please choose a picture first.</p>
 		<!--- Remove, when the post has one (11-04: it was a button in the Hero window). --->
@@ -266,6 +271,9 @@ assets/js/galaxieWizard.js, as the Site Wizard does. optArgs is the postId. --->
 	var BASE = "<cfoutput>#application.baseUrl#</cfoutput>";
 	var CSRF = "<cfoutput>#csrfToken#</cfoutput>";
 	var postId = <cfoutput>#mhwPostId#</cfoutput>;
+	// Whose moving hero (2026-12-09): a post's, or a Page Collection's (heroOwner.cfm).
+	var NOUN = <cfoutput>"#heroOwner.noun#"</cfoutput>;
+	var ownerData = function (data) { data[<cfoutput>"#heroOwner.idName#"</cfoutput>] = postId; return data; };
 	var state = <cfoutput>#replace(serializeJSON(mhwState), "</", "<\/", "all")#</cfoutput>;
 	var starters = <cfoutput>#replace(serializeJSON(mhwStarters), "</", "<\/", "all")#</cfoutput>;
 	var photo = <cfoutput>#serializeJSON(mhwPhoto)#</cfoutput>;
@@ -291,7 +299,7 @@ assets/js/galaxieWizard.js, as the Site Wizard does. optArgs is the postId. --->
 	}
 	function withBase(v) { return String(v || "").split("{baseUrl}").join(BASE); }
 	function starterByKey(k) { for (var i = 0; i < starters.length; i++) { if (starters[i].key === k) { return starters[i]; } } return null; }
-	function pickName() { if (chosen === "photo") { return "This post's picture"; } var s = starterByKey(chosen); return s ? s.name : ""; }
+	function pickName() { if (chosen === "photo") { return "This " + NOUN + "'s picture"; } var s = starterByKey(chosen); return s ? s.name : ""; }
 	function art(key) {
 		var a = $('<span class="mhwArt" aria-hidden="true"></span>');
 		if (key === "photo") { a.addClass("mhwPhoto").css("background-image", 'url("' + String(photo).replace(/"/g, "") + '")'); }
@@ -399,7 +407,7 @@ assets/js/galaxieWizard.js, as the Site Wizard does. optArgs is the postId. --->
 	// Step 1: the pictures.
 	function drawCards() {
 		var box = $("#mhwCards").empty();
-		var picks = (photo ? [{ key: "photo", name: "This post's picture (gentle zoom)" }] : []).concat(starters);
+		var picks = (photo ? [{ key: "photo", name: "This " + NOUN + "'s picture (gentle zoom)" }] : []).concat(starters);
 		$.each(picks, function (i, p) {
 			var card = $('<button type="button" class="mhwCard" role="radio"></button>').attr("aria-checked", chosen === p.key ? "true" : "false");
 			var a = art(p.key);
@@ -469,11 +477,11 @@ assets/js/galaxieWizard.js, as the Site Wizard does. optArgs is the postId. --->
 		var artBox = $("#mhwCoverArt").removeClass("mhwHas").empty();
 		if (cover) {
 			artBox.addClass("mhwHas").append($('<img alt="">').attr("src", cover));
-			$("#mhwCoverNote").html("<p>This post has a cover picture. Cards and sharing use it.</p>");
+			$("#mhwCoverNote").html("<p>This " + NOUN + " has a cover picture. Cards and sharing use it.</p>");
 			$("#mhwCoverUpload").html('<i class="fontAwesomeIcon fas fa-camera-retro"></i> Change the cover...');
 		} else if (photo) {
 			artBox.addClass("mhwHas").append($('<img alt="">').attr("src", photo));
-			$("#mhwCoverNote").html("<p>Cards and sharing use this post's picture. Add a cover only if you want a different one.</p>");
+			$("#mhwCoverNote").html("<p>Cards and sharing use this " + NOUN + "'s picture. Add a cover only if you want a different one.</p>");
 		} else {
 			artBox.append('<span>No cover yet</span>');
 			$("#mhwCoverNote").html('<blockquote class="k-notification-warning" style="margin: 0; padding: 8px 10px;">Without a cover, a shared link shows your no-picture choice from Blog Options.</blockquote>');
@@ -483,7 +491,7 @@ assets/js/galaxieWizard.js, as the Site Wizard does. optArgs is the postId. --->
 	}
 	// The cover window (80) saved: read the post's cover again.
 	$(document).off("galaxieHeroCoverSaved.mhw").on("galaxieHeroCoverSaved.mhw", function () {
-		jQuery.getJSON(BASE + "/admin/loadPreview.cfm", { previewId: 4, optArgs: postId }, function (r) { cover = (r && r.coverUrl) || ""; drawCover(); $("#mhwCoverStatus").text(cover ? "Cover saved." : ""); });
+		jQuery.getJSON(BASE + "/admin/loadPreview.cfm", { previewId: 4, optArgs: postId, entityType: <cfoutput>"#heroOwnerIsPost ? "" : "pageCollection"#"</cfoutput> }, function (r) { cover = (r && r.coverUrl) || ""; drawCover(); $("#mhwCoverStatus").text(cover ? "Cover saved." : ""); });
 	});
 	$("#mhwCoverUpload").on("click", function () { createAdminInterfaceWindow(80, postId); });
 	// A still of the chosen picture: its layers drawn on one 1600x900 picture the way the post shows them (centered, covering the box),
@@ -493,10 +501,10 @@ assets/js/galaxieWizard.js, as the Site Wizard does. optArgs is the postId. --->
 		var button = $(this).prop("disabled", true);
 		$("#mhwCoverStatus").text("Making the picture...");
 		galaxieHeroStill.make({ kind: "layeredHero", layers: s.layers }, { resolve: withBase }).then(function (blob) {
-			return galaxieHeroStill.saveAsCover({ base: BASE, csrf: CSRF, postId: postId, blob: blob, name: chosen || "moving-hero" });
+			return galaxieHeroStill.saveAsCover({ base: BASE, csrf: CSRF, postId: postId, ownerArg: <cfoutput>"#heroOwner.idName#="</cfoutput> + postId, blob: blob, name: chosen || "moving-hero" });
 		}).then(function () {
 			$(document).trigger("galaxieHeroCoverSaved");
-			try { reloadEnclosureThumbnailPreview(postId); } catch (e) {}
+			try { galaxieReloadHeroOwnerPreview(postId); } catch (e) {}
 		}, function (err) {
 			if (err && err.status === 403) { createLoginWindow(); return; }
 			$("#mhwCoverStatus").text("");
@@ -513,8 +521,8 @@ assets/js/galaxieWizard.js, as the Site Wizard does. optArgs is the postId. --->
 		stopSway(); w.refresh();
 	});
 	$("#mhwRemove").on("click", function () {
-		galaxieConfirm("Remove the moving hero?", "The post goes back to its usual hero.", function () {
-			jQuery.ajax({ type: "post", url: BASE + "/api/Posts.cfc?method=savePostHeroParallax", dataType: "json", data: { csrfToken: CSRF, postId: postId, remove: "true" } })
+		galaxieConfirm("Remove the moving hero?", "The " + NOUN + " goes back to its usual hero.", function () {
+			jQuery.ajax({ type: "post", url: BASE + "/api/Posts.cfc?method=savePostHeroParallax", dataType: "json", data: ownerData({ csrfToken: CSRF, remove: "true" }) })
 			.done(function (response) {
 				if (typeof response === "string") { try { response = JSON.parse(response); } catch (e) {} }
 				if (response && response.success) {
@@ -538,9 +546,9 @@ assets/js/galaxieWizard.js, as the Site Wizard does. optArgs is the postId. --->
 		$("#movingHeroWizard .gw-buttons .k-primary").prop("disabled", true);
 		jQuery.ajax({
 			type: "post", url: BASE + "/api/Posts.cfc?method=savePostHeroParallax", dataType: "json",
-			data: { csrfToken: CSRF, postId: postId, starter: chosen, heading: l.heading, line: l.line, align: align, textPosition: low ? "bottom" : "",
+			data: ownerData({ csrfToken: CSRF, starter: chosen, heading: l.heading, line: l.line, align: align, textPosition: low ? "bottom" : "",
 				ending: $("#mhwEnding").data("kendoDropDownList").value(), textMotion: $("#mhwTextMotion").data("kendoDropDownList").value(), color: l.color, font: l.font, fontSize: l.size, fontSizePhone: l.sizePhone,
-				shadow: l.shadow, shadowColor: l.shadowColor, glowColor: l.glowColor, glowOpacity: l.glowOpacity, glowSoftness: l.glowSoftness, remove: "false" }
+				shadow: l.shadow, shadowColor: l.shadowColor, glowColor: l.glowColor, glowOpacity: l.glowOpacity, glowSoftness: l.glowSoftness, remove: "false" })
 		}).done(function (response) {
 			if (typeof response === "string") { try { response = JSON.parse(response); } catch (e) {} }
 			if (response && response.success) {

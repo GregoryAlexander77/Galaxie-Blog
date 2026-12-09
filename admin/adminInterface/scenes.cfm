@@ -13,8 +13,8 @@ through ProxyController.cfc. See doc/aiDraftArticles/parallaxScenesDesign.cfm. -
 	} catch (any cfcatch) {
 		sceneThemeId = 0;
 	}
-	sceneList = queryFilter(sceneAll, function (row) { return not reFindNoCase("^post-hero-[0-9]+$", row.Alias); });
-	heroList = queryFilter(sceneAll, function (row) { return reFindNoCase("^post-hero-[0-9]+$", row.Alias); });
+	sceneList = queryFilter(sceneAll, function (row) { return not reFindNoCase("^(post|collection)-hero-[0-9]+$", row.Alias); });
+	heroList = queryFilter(sceneAll, function (row) { return reFindNoCase("^(post|collection)-hero-[0-9]+$", row.Alias); });
 	heroPictures = application.blog.getScenes().getHeroPictures();
 	heroPostTitles = {};
 	if (heroList.recordCount) {
@@ -22,10 +22,14 @@ through ProxyController.cfc. See doc/aiDraftArticles/parallaxScenesDesign.cfm. -
 		WHERE BlogRef = :getBlogId
 		AND PostId IN (:arrayToList)", {
 			getBlogId = { value = application.BlogDbObj.getBlogId(), cfsqltype = "cf_sql_integer" },
-			arrayToList = { value = arrayToList(arrayMap(listToArray(valueList(heroList.Alias)), function (a) { return val(listLast(a, '-')); })), cfsqltype = "cf_sql_integer", list = true }
+			arrayToList = { value = arrayToList(arrayMap(listToArray(valueList(heroList.Alias)), function (a) { return reFindNoCase("^post-hero-", a) ? val(listLast(a, '-')) : 0; })), cfsqltype = "cf_sql_integer", list = true }
 		}, { datasource = application.dsn });
 		cfloop(query="heroPostRows") {
 			heroPostTitles[heroPostRows.PostId] = (heroPostRows.IsPage eq 1 ? "Page: " : "") & heroPostRows.Title;
+		}
+		// A Page Collection's moving hero (collection-hero-{id}, 2026-12-09): keyed "c{id}" so it never meets a post's id.
+		for (thisCollectionRow in application.blog.pageCollections.getAllPageCollections()) {
+			heroPostTitles["c" & thisCollectionRow.pageCollectionId] = "Collection: " & thisCollectionRow.title;
 		}
 	}
 	// Where the animation library (GSAP) comes from (2026-10-19). "This server only" needs the files in assets/libs/gsap3/.
@@ -207,7 +211,9 @@ through ProxyController.cfc. See doc/aiDraftArticles/parallaxScenesDesign.cfm. -
 					<cfscript>
 						sceneRowClass = HtmlUtilsObj.getKendoClass(sceneRowClass);
 						thisHeroPostId = val(listLast(heroList.Alias, "-"));
-						thisHeroOn = structKeyExists(heroPostTitles, thisHeroPostId) ? heroPostTitles[thisHeroPostId] : "A post that was deleted";
+						thisHeroIsCollection = reFindNoCase("^collection-hero-", heroList.Alias) gt 0;
+						thisHeroKey = (thisHeroIsCollection ? "c" : "") & thisHeroPostId;
+						thisHeroOn = structKeyExists(heroPostTitles, thisHeroKey) ? heroPostTitles[thisHeroKey] : (thisHeroIsCollection ? "A collection that was deleted" : "A post that was deleted");
 						// The picture's name, without the post's title in brackets that the list's On column shows.
 						thisHeroName = reReplace(heroList.Name, "\s*\(.*\)$", "");
 					</cfscript>
@@ -216,8 +222,8 @@ through ProxyController.cfc. See doc/aiDraftArticles/parallaxScenesDesign.cfm. -
 						<cfif not session.isMobile><td style="border-top: 1px solid ##ddd;">#encodeForHtml(thisHeroOn)#</td></cfif>
 						<td style="border-top: 1px solid ##ddd;">#heroList.Active eq 1 ? "Active" : "Inactive"#</td>
 						<td style="border-top: 1px solid ##ddd;" align="right" nowrap="nowrap">
-							<cfif structKeyExists(heroPostTitles, thisHeroPostId)>
-							<button type="button" class="k-button" onclick="createAdminInterfaceWindow(119, #thisHeroPostId#);" title="Opens this post's Moving hero window">Edit</button>
+							<cfif structKeyExists(heroPostTitles, thisHeroKey)>
+							<button type="button" class="k-button" onclick="window.currentEnclosureEntityType = '#thisHeroIsCollection ? "pageCollection" : ""#'; createAdminInterfaceWindow(119, #thisHeroPostId#);" title="Opens its Moving hero window">Edit</button>
 							<button type="button" class="k-button" onclick="createAdminInterfaceWindow(107, #heroList.SceneId#);" title="The layers, fades and other fine details, in the advanced editor">Advanced</button>
 							<cfelse>
 							<button type="button" class="k-button" onclick="deleteScene(#heroList.SceneId#, '#encodeForHtmlAttribute(encodeForJavaScript(thisHeroName))#', 0);">Delete</button>

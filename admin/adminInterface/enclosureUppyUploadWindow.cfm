@@ -13,9 +13,11 @@
 	shared with videoCoverUppyUploadWindow.cfm and imageUploadUppyUploadWindow.cfm - see
 	[[enclosure-insert-image-upload-tab-uppy-bridge]] for the full design reasoning. This file only computes the
 	handful of values specific to this screen. --->
+	<!--- A Page Collection's Hero window uses this too now (2026-12-09, one Hero window for every hero): heroOwner.cfm. --->
+	<cfinclude template="heroOwner.cfm">
 	<cfscript>
 		postId = URL.optArgs;
-		imageHandlerUrl = application.baseUrl & "/api/Media.cfc?method=uploadImage&mediaProcessType=enclosure&mediaType=image&postId=" & postId & "&selectorId=enclosureEditor&csrfToken=" & csrfToken;
+		imageHandlerUrl = application.baseUrl & "/api/Media.cfc?method=uploadImage&mediaProcessType=enclosure&mediaType=image" & heroOwnerUrlArg & "&selectorId=enclosureEditor&csrfToken=" & csrfToken;
 		// The Image Quality slider and its size estimate, at the top (11-05, owner).
 		sliderId = "enclosureUploadQualitySlider";
 	</cfscript>

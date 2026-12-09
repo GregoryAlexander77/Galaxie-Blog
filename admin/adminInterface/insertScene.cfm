@@ -8,7 +8,7 @@ back here (galaxieInsertSceneChosen) when it finishes. optArgs is the postId. --
 <cfscript>
 	isPostId = val(URL.optArgs);
 	isScenes = application.blog.getScenes();
-	isList = queryFilter(isScenes.listScenes(), function (row) { return row.Active eq 1 and not reFindNoCase("^post-hero-[0-9]+$", row.Alias); });
+	isList = queryFilter(isScenes.listScenes(), function (row) { return row.Active eq 1 and not reFindNoCase("^(post|collection)-hero-[0-9]+$", row.Alias); });
 	isParts = [];
 	cfloop(query="isList") {
 		isJson = isScenes.getSceneJson(isList.Alias, false);

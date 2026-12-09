@@ -136,12 +136,12 @@
 				return;
 			}
 
-		<cfif not isPageCollectionEnclosure>
+		<cfif true>
 			// After uploading the video, create the HTML and send it back to the editor. We don't  have an video image cover or webVtt file yet as this video has just been uploaded. This is the type of string that we need to create:
 			// <iframe src="https://gregoryalexander.com/blog/galaxiePlayer.cfm?postId=x&mediaId=xxx" width="768" height="432" allowfullscreen="allowfullscreen"></iframe>
 
 			// Create our iframe html string
-			var videoIframeHtml = '<iframe data-type="video" data-id=' + $("#mediaId").val() + ' src="<cfoutput>#application.baseUrl#</cfoutput>/galaxiePlayer.cfm?postId=<cfoutput>#URL.optArgs#</cfoutput>&mediaId=' + $("#mediaId").val() + '" width="768" height="432" allowfullscreen="allowfullscreen"></iframe>';
+			var videoIframeHtml = '<iframe data-type="video" data-id=' + $("#mediaId").val() + ' src="<cfoutput>#application.baseUrl#</cfoutput>/galaxiePlayer.cfm?<cfif isPageCollectionEnclosure>pageCollectionId<cfelse>postId</cfif>=<cfoutput>#URL.optArgs#</cfoutput>&mediaId=' + $("#mediaId").val() + '" width="768" height="432" allowfullscreen="allowfullscreen"></iframe>';
 			// Insert the HTML string into the active editor
 			tinymce.activeEditor.setContent(videoIframeHtml);
 		</cfif>
@@ -162,7 +162,7 @@
 			// staying open for immediate follow-up like it used to.
 			$.when(kendo.ui.ExtAlertDialog.show({ title: "Your video has been uploaded", message: "You can add video captions and an image cover for this video by reopening the enclosure editor.", icon: "k-ext-information", width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>" }) // or k-ext-error, k-ext-information, k-ext-question, k-ext-warning.  You can also specify height.
 				).done(function () {
-			<cfif not isPageCollectionEnclosure>
+			<cfif true>
 				// Then, once, the cover image reminder (owner 11-02): a video can't be a post's share picture.
 				galaxieCoverImageReminder(<cfoutput>#val(URL.optArgs)#</cfoutput>, '<cfoutput>#csrfToken#</cfoutput>');
 			</cfif>

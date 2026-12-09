@@ -17,18 +17,8 @@
 	// 2 normally, 1 for a cross-link collection. Removing a member that leaves fewer than this deletes the collection
 	// (blog.cfc checkAndDissolveIfUnderMinimum), so the Remove button's confirm warns about that first.
 	pcRequiredMinimum = application.blog.pageCollections.getPageCollectionRequiredMinimum(pageCollectionId);
-	// getAllPageCollections() above only carries the plain HeroImageUrl field - a carousel/map hero needs its
-	// own ids, which only getPageCollectionByPageCollectionId() (the Enclosure ORM relationship) returns. Both are
-	// fetched so the hero preview below can show whichever media type is actually set, same as enclosureImageEditor.cfm
-	// already does for the editor window itself.
+	// The hero preview below is drawn by pageCollectionHeroPreview.cfm (2026-12-09), which reads the collection's hero itself.
 	RendererObj = createObject("component", application.rendererComponentPath);
-	heroEnclosureData = application.blog.pageCollections.getPageCollectionByPageCollectionId(pageCollectionId);
-	// Bracket notation with exact case throughout below - a Lucee HQL "SELECT new Map(...)" result is a raw
-	// java.util.HashMap, where dot notation is unreliable (see the case-sensitivity article this project already wrote up).
-	heroEnclosureMapId = arrayLen(heroEnclosureData) ? heroEnclosureData[1]["EnclosureMapId"] : "";
-	heroEnclosureCarouselId = arrayLen(heroEnclosureData) ? heroEnclosureData[1]["EnclosureCarouselId"] : "";
-	heroEnclosureMediaType = arrayLen(heroEnclosureData) ? heroEnclosureData[1]["MediaType"] : "";
-	heroEnclosureMediaUrl = arrayLen(heroEnclosureData) ? heroEnclosureData[1]["MediaUrl"] : "";
 </cfscript>
 
 <script>
@@ -245,33 +235,13 @@
 		<tr><td colspan="2" class="#blockClass#">Also used as this collection's icon. The editor saves it by itself.</td></tr>
 		<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
 		<tr>
-			<td class="#blockClass#" align="right" valign="top">Hero Image:</td>
+			<td class="#blockClass#" align="right" valign="top">Hero:</td>
 			<td class="#blockClass#">
 				<div class="entryImage pcHeroPreview" id="pcHeroPreview-#pageCollectionId#">
-					<cfif len(heroEnclosureCarouselId)>
-						#RendererObj.renderCarouselPreview(heroEnclosureCarouselId, 'postEditor')#
-					<cfelseif len(heroEnclosureMapId)>
-						#RendererObj.renderMapPreview(heroEnclosureMapId, false)#
-					<cfelseif left(heroEnclosureMediaType, 5) eq 'Video' and len(heroEnclosureMediaUrl)>
-						#RendererObj.renderEnclosureVideoPreview(postId="", pageCollectionId=pageCollectionId, mediaUrl=heroEnclosureMediaUrl, mediaId=heroEnclosureData[1]["MediaId"], providerVideoId=heroEnclosureData[1]["ProviderVideoId"], posterUrl=heroEnclosureData[1]["MediaVideoCoverUrl"], videoCaptionsUrl=heroEnclosureData[1]["MediaVideoVttFileUrl"], renderThumbnail=true)#
-					<cfelseif len(thisCollection.heroGradient)>
-						<div style="width:100%;height:100%;min-height:150px;background:#thisCollection.heroGradient#;display:flex;align-items:center;justify-content:center;box-sizing:border-box;padding:10px;">
-							<cfif len(thisCollection.heroOverlayText)>
-								<span style="color:#(len(thisCollection.heroOverlayTextColor) ? thisCollection.heroOverlayTextColor : '##ffffff')#;font-size:20px;font-weight:bold;text-align:center;">#thisCollection.heroOverlayText#</span>
-							</cfif>
-						</div>
-					<cfelseif len(thisCollection.heroImageUrl)>
-						<!--- Cache-bust: the uploaded file keeps its original name, so re-uploading a hero image with
-						the same filename as a prior one (crop the same photo again, re-export from the same source)
-						reuses the exact same URL. Without a query string, the browser shows its cached copy of the
-						old file and the new hero image never appears to update, even though the server-side file and
-						HeroImageUrl are both correct. --->
-						<img src="#thisCollection.heroImageUrl#?v=#getTickCount()#" alt="">
-					<cfelse>
-						<img src="#application.baseUrl#/assets/images/icons/noMedia.png" alt="">
-					</cfif>
+					<cfset pcPreviewId = pageCollectionId>
+					</cfoutput><cfinclude template="pageCollectionHeroPreview.cfm"><cfoutput>
 				</div>
-				<button id="pcHeroImage-#pageCollectionId#" class="k-button normalFontWeight" type="button" onclick="javascript:createAdminInterfaceWindow(13,#pageCollectionId#,'pageCollection');" title="Pick what shows at the top of the collection">Hero Image Editor</button>				
+				<button id="pcHeroImage-#pageCollectionId#" class="k-button normalFontWeight" type="button" onclick="javascript:createAdminInterfaceWindow(13,#pageCollectionId#,'pageCollection');" title="Pick what shows at the top of the collection">Hero Editor</button>				
 			</td>
 		</tr>
 

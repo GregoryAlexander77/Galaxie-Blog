@@ -429,15 +429,9 @@ component displayName="PageCollections" output="true" hint="Page collections, th
 			(uploaded image vs. picked gradient) can't both be set at once and fight over which one renders - see
 			admin/loadPreview.cfm's previewId=2 priority chain. Does not touch EnclosureMedia/Map/Carousel, same as
 			savePageCollectionHeroImage above - those still take priority in the render chain if present." {
-		var pc = entityLoadByPK("PageCollection", arguments.pageCollectionId);
-		transaction {
-			pc.setHeroGradient(arguments.heroGradient);
-			pc.setHeroOverlayText(arguments.heroOverlayText);
-			pc.setHeroOverlayTextColor(arguments.heroOverlayTextColor);
-			pc.setHeroImageUrl("");
-			EntitySave(pc);
-		}
-		variables.blog.flushGalaxieCache('pageCollection');
+		// One pipeline for every hero (2026-12-09, models/services/Heroes.cfc): the gradient takes the place of every other hero, as on a post.
+		variables.blog.heroes.saveGradient(owner = variables.blog.heroes.getOwner("pageCollection", arguments.pageCollectionId), heroGradient = arguments.heroGradient,
+			keepHeroText = false, heroText = { heading: arguments.heroOverlayText, colour: arguments.heroOverlayTextColor });
 		return true;
 	}
 
@@ -808,7 +802,26 @@ component displayName="PageCollections" output="true" hint="Page collections, th
 				EnclosureCarousel.CarouselId as EnclosureCarouselId,
 				MediaType.MediaType as MediaType,
 				MimeType.MimeTypeId as MimeTypeId,
-				MimeType.MimeType as MimeType
+				MimeType.MimeType as MimeType,
+				pc.HeroImageUrl as HeroImageUrl,
+				pc.HeroGradient as HeroGradient,
+				pc.HeroOverlayText as HeroOverlayText,
+				pc.HeroOverlayTextColor as HeroOverlayTextColor,
+				pc.HeroOverlayFont as HeroOverlayFont,
+				pc.HeroOverlayFontSize as HeroOverlayFontSize,
+				pc.HeroOverlaySubText as HeroOverlaySubText,
+				pc.HeroOverlayFontSizePhone as HeroOverlayFontSizePhone,
+				pc.HeroOverlayShadow as HeroOverlayShadow,
+				pc.HeroOverlayShadowColor as HeroOverlayShadowColor,
+				pc.HeroOverlayGlowColor as HeroOverlayGlowColor,
+				pc.HeroOverlayGlowOpacity as HeroOverlayGlowOpacity,
+				pc.HeroOverlayGlowSoftness as HeroOverlayGlowSoftness,
+				pc.HeroStyle as HeroStyle,
+				pc.HeroTextMotion as HeroTextMotion,
+				pc.HeroAnimationEffect as HeroAnimationEffect,
+				pc.HeroAnimationOptions as HeroAnimationOptions,
+				pc.HeroCoverImageUrl as HeroCoverImageUrl,
+				pc.HeroScene as HeroScene
 				)
 				FROM PageCollection as pc
 				LEFT JOIN pc.EnclosureMedia as Enclosure
@@ -826,13 +839,26 @@ component displayName="PageCollections" output="true" hint="Page collections, th
 		// the moment it's read - normalize every field to '' here (empty string reads as "no value" everywhere this
 		// result is consumed, e.g. len(enclosureMapId), matching Post's own convention) so this is a true drop-in
 		// replacement for getPostByPostId's enclosure fields regardless of engine.
-		var normalizedFields = ["MediaId","MediaTitle","MediaPath","MediaUrl","MediaThumbnailUrl","MediaHeight","MediaSize","MediaVideoCoverUrl","MediaVideoVttFileUrl","ProviderVideoId","EnclosureMapId","EnclosureCarouselId","MediaType","MimeTypeId","MimeType"];
+		var normalizedFields = ["MediaId","MediaTitle","MediaPath","MediaUrl","MediaThumbnailUrl","MediaHeight","MediaSize","MediaVideoCoverUrl","MediaVideoVttFileUrl","ProviderVideoId","EnclosureMapId","EnclosureCarouselId","MediaType","MimeTypeId","MimeType","HeroImageUrl","HeroGradient","HeroOverlayText","HeroOverlayTextColor","HeroOverlayFont","HeroOverlayFontSize","HeroOverlaySubText","HeroOverlayFontSizePhone","HeroOverlayShadow","HeroOverlayShadowColor","HeroOverlayGlowColor","HeroOverlayGlowOpacity","HeroOverlayGlowSoftness","HeroStyle","HeroTextMotion","HeroAnimationEffect","HeroAnimationOptions","HeroCoverImageUrl","HeroScene"];
 		if (arrayLen(Data)) {
 			for (fieldName in normalizedFields) {
 				if (not structKeyExists(Data[1], fieldName) or isNull(Data[1][fieldName])) {
 					Data[1][fieldName] = "";
 				}
 			}
+			/* The hero pipeline reads a collection the way it reads a post (2026-12-09, models/services/Heroes.cfc): what it is, and the
+			post-only columns it looks for, as a post with nothing in them. A moving hero is named in a post's header; a collection keeps
+			its scene in HeroScene, written here as the same directive so Hero.cfc finds it the same way. */
+			// A collection made before its hero was a Media record has only the plain HeroImageUrl: that is its picture.
+			if (not len(Data[1]["MediaUrl"]) and not len(Data[1]["MediaPath"]) and len(Data[1]["HeroImageUrl"])) {
+				Data[1]["MediaUrl"] = Data[1]["HeroImageUrl"];
+				Data[1]["MediaType"] = "Image";
+			}
+			Data[1]["OwnerType"] = "pageCollection";
+			Data[1]["OwnerId"] = Data[1]["PageCollectionId"];
+			Data[1]["PostId"] = 0;
+			Data[1]["IsPage"] = false;
+			Data[1]["PostHeader"] = len(Data[1]["HeroScene"]) ? "<galaxieScene>" & Data[1]["HeroScene"] & "</galaxieScene>" : "";
 		}
 		return Data;
 	}

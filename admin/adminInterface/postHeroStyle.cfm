@@ -1,26 +1,28 @@
 <!--- A post's hero style (window 120, 11-04, owner: the Hero window had "a lot of stuff at the bottom", so its Hero style cards moved
 into a window of their own, opened from the Hero window's toolbar). How the hero shows on the post's own page: the cards are
 heroStyleCards.cfm, as in Blog Options; a click saves it (ProxyController.cfc savePostHeroStyle). A moving hero or a full-page scene
-has its own look, so the cards don't show for one. optArgs is the postId. --->
+has its own look, so the cards don't show for one. optArgs is the postId, or a Page Collection's id (2026-12-09, heroOwner.cfm: the same
+window and saves for a collection's hero). --->
+<cfinclude template="heroOwner.cfm">
 <cfsilent>
 <cfscript>
-	heroStylePost = entityLoadByPK("Post", val(URL.optArgs));
-	heroStyleScene = isNull(heroStylePost) ? {} : application.blog.getScenes().getPostSceneStill(val(URL.optArgs));
+	heroStylePost = entityLoadByPK(heroOwner.entity, heroOwner.id);
+	heroStyleScene = isNull(heroStylePost) ? {} : application.blog.heroes.getOwnerSceneStill(heroOwner);
 	blockClass = HtmlUtilsObj.getKendoClass('');
 </cfscript>
 </cfsilent>
 <cfif isNull(heroStylePost)>
-	<p>This post no longer exists.</p>
+	<p>This <cfoutput>#heroOwner.noun#</cfoutput> no longer exists.</p>
 	<cfexit>
 </cfif>
 <table class="k-content adminBlocks" width="100%" cellpadding="5" cellspacing="0" border="0">
 	<tr><td class="<cfoutput>#blockClass#</cfoutput>" style="padding: 8px 12px;">
 	<cfif heroStyleScene.sceneId gt 0 and heroStyleScene.isMovingHero>
-		This post's hero is a moving hero, which has its own style: where its heading sits and how it gives way to the post are chosen in the <a href="javascript:createAdminInterfaceWindow(119, <cfoutput>#val(URL.optArgs)#</cfoutput>);">Moving hero</a> wizard.
+		<cfoutput>This #heroOwner.noun#'s hero is a moving hero, which has its own style: where its heading sits and how it gives way to the #heroOwner.noun# are chosen in the <a href="javascript:createAdminInterfaceWindow(119, #heroOwner.id#);">Moving hero</a> wizard.</cfoutput>
 	<cfelseif heroStyleScene.sceneId gt 0>
 		This post shows a full-page scene, which has its own look. To change it, open the scene from the Scenes icon on the admin home page.
 	<cfelse>
-		How the hero shows on this post's own page. Point at a card to see it move; a click saves it. Carousels, maps and videos always show as they are.
+		How the hero shows on this <cfoutput>#heroOwner.noun#</cfoutput>'s own page. Point at a card to see it move; a click saves it. Carousels, maps and videos always show as they are.
 		<span id="postHeroStyleSaved" class="k-form-hint" style="margin-left: 6px;"></span>
 		<cfscript>
 			heroCardsId = "postHeroStyle";
@@ -62,7 +64,7 @@ has its own look, so the cards don't show for one. optArgs is the postId. --->
 					jQuery.ajax({
 						type: "post",
 						url: "<cfoutput>#application.baseUrl#</cfoutput>/api/Posts.cfc?method=savePostHeroTextMotion",
-						data: { csrfToken: "<cfoutput>#csrfToken#</cfoutput>", postId: <cfoutput>#val(URL.optArgs)#</cfoutput>, textMotion: this.value() },
+						data: { csrfToken: "<cfoutput>#csrfToken#</cfoutput>", <cfoutput>#heroOwnerJsArg#</cfoutput>, textMotion: this.value() },
 						dataType: "json",
 						success: function (response) {
 							if (typeof response === "string") { try { response = JSON.parse(response); } catch (e) {} }
@@ -84,7 +86,7 @@ has its own look, so the cards don't show for one. optArgs is the postId. --->
 					var classic = style === "classic";
 					list.enable(!classic);
 					$("#postHeroTextMotionHint").text(classic ? "Only for the Held, Band, Magazine and Parallax styles. The classic hero's heading stays in place."
-						: (hasHeading ? "" : "This post's hero has no heading yet: add one with Hero text in the Hero window."));
+						: (hasHeading ? "" : "This <cfoutput>#heroOwner.noun#</cfoutput>'s hero has no heading yet: add one with Hero text in the Hero window."));
 				}
 				$("#postHeroStyle").on("change.heroTextMotion", sync);
 				sync();
@@ -96,7 +98,7 @@ has its own look, so the cards don't show for one. optArgs is the postId. --->
 				jQuery.ajax({
 					type: "post",
 					url: "<cfoutput>#application.baseUrl#</cfoutput>/api/Posts.cfc?method=savePostHeroStyle",
-					data: { csrfToken: "<cfoutput>#csrfToken#</cfoutput>", postId: <cfoutput>#val(URL.optArgs)#</cfoutput>, heroStyle: $(this).val() },
+					data: { csrfToken: "<cfoutput>#csrfToken#</cfoutput>", <cfoutput>#heroOwnerJsArg#</cfoutput>, heroStyle: $(this).val() },
 					dataType: "json",
 					success: function (response) {
 						if (typeof response === "string") { try { response = JSON.parse(response); } catch (e) {} }

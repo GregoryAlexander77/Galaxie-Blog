@@ -18,6 +18,25 @@ component displayName="PageCollection" persistent="true" table="PageCollection" 
 	property name="HeroGradient" ormtype="string" length="1000" default="";
 	property name="HeroOverlayText" ormtype="string" length="500" default="";
 	property name="HeroOverlayTextColor" ormtype="string" length="20" default="";
+	/* The rest of a post's hero settings (2026-12-09, owner: every hero editor works like the post's). The same names, sizes and
+	meanings as on Post.cfc, so the hero service (models/services/Heroes.cfc), the Hero window and its child windows, and the
+	Renderer read and save a collection exactly as they do a post. See Post.cfc for what each one holds. */
+	property name="HeroOverlayFont" ormtype="string" length="100" default="";
+	property name="HeroOverlayFontSize" ormtype="string" length="10" default="";
+	property name="HeroOverlaySubText" ormtype="string" length="500" default="";
+	property name="HeroOverlayFontSizePhone" ormtype="string" length="10" default="";
+	property name="HeroOverlayShadow" ormtype="string" length="20" default="";
+	property name="HeroOverlayShadowColor" ormtype="string" length="20" default="";
+	property name="HeroOverlayGlowColor" ormtype="string" length="20" default="";
+	property name="HeroOverlayGlowOpacity" ormtype="string" length="10" default="";
+	property name="HeroOverlayGlowSoftness" ormtype="string" length="10" default="";
+	property name="HeroStyle" ormtype="string" length="20" default="";
+	property name="HeroTextMotion" ormtype="string" length="20" default="slideInStay";
+	property name="HeroAnimationEffect" ormtype="string" length="20" default="";
+	property name="HeroAnimationOptions" ormtype="string" length="1000" default="";
+	property name="HeroCoverImageUrl" ormtype="string" length="500" default="";
+	// The collection's moving hero: the alias of its scene (collection-hero-{id}), or empty. A post keeps this in its header instead.
+	property name="HeroScene" ormtype="string" length="100" default="";
 	// Full Post Enclosure/Media system parity (image, video, map, carousel) - same shape as Post's own
 	// EnclosureMedia/EnclosureMap/EnclosureCarousel below, just pointed at PageCollectionRef instead of PostRef.
 	property name="EnclosureMedia" singularname="Enclosure" ormtype="int" fieldtype="many-to-one" cfc="Media" fkcolumn="EnclosureMediaRef" inversejoincolumn="PageCollectionRef" inverse="true" cascade="all" missingRowIgnored="true";

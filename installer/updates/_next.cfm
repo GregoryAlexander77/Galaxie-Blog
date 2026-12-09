@@ -1,4 +1,4 @@
-<!--- description: Your pictures move into assets/: images/ becomes assets/images/ and enclosures/ becomes assets/enclosures/. Each file is copied, the copy is checked, and only then is the original removed. The saved addresses in your posts, themes, pictures and settings are changed to the new ones (code samples are left alone). The old addresses keep working once the redirect for your web server is in place: see installer/redirects/. --->
+<!--- description: Your pictures move into assets/: images/ becomes assets/images/ and enclosures/ becomes assets/enclosures/. Each file is copied, the copy is checked, and only then is the original removed. The saved addresses in your posts, themes, pictures and settings are changed to the new ones (code samples are left alone). The old addresses keep working once the redirect for your web server is in place: see installer/redirects/. Page Collections get the rest of a post's hero settings (hero text, style, animation, cover and moving hero). --->
 <!--- RELEASE: rename this file to the version number (eg. 5.3.cfm) when the version is set. The updater only runs files named
 	by a version number, so this one doesn't run until then (2026-12-09). --->
 <cfscript>
@@ -11,6 +11,14 @@
 	ensureColumns("ApiToken", [ { name: "UserRef", type: "int" }, { name: "AuthorIds", length: 500 } ]);
 	// The log of changes made with API tokens (the AI management design's audit table).
 	ensureOrmTables("AiAction");
+	// A collection's hero has every setting a post's hero has (2026-12-09, one hero editor for both): the same columns as Post.
+	ensureColumns("PageCollection", [
+		{ name: "HeroOverlayFont", length: 100 }, { name: "HeroOverlayFontSize", length: 10 }, { name: "HeroOverlaySubText", length: 500 },
+		{ name: "HeroOverlayFontSizePhone", length: 10 }, { name: "HeroOverlayShadow", length: 20 }, { name: "HeroOverlayShadowColor", length: 20 },
+		{ name: "HeroOverlayGlowColor", length: 20 }, { name: "HeroOverlayGlowOpacity", length: 10 }, { name: "HeroOverlayGlowSoftness", length: 10 },
+		{ name: "HeroStyle", length: 20 }, { name: "HeroTextMotion", length: 20 }, { name: "HeroAnimationEffect", length: 20 },
+		{ name: "HeroAnimationOptions", length: 1000 }, { name: "HeroCoverImageUrl", length: 500 }, { name: "HeroScene", length: 100 }
+	]);
 
 	// 1. The files.
 	for (mediaFolder in ["images", "enclosures"]) {

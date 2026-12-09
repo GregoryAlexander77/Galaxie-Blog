@@ -550,21 +550,18 @@
 		</cfif>
 
 		<!--- alert(JSON.parse(response.postId)); --->
-		var postId = JSON.parse(response.postId);
+		var postId = parseInt(response.postId, 10) || 0;
 		var mapId = JSON.parse(response.mapId);
 
 		<!--- Create our iframe html string --->
 		var mapIframeHtml = '<iframe data-type="map" data-id=' + mapId + ' src="<cfoutput>#application.baseUrl#</cfoutput>/preview/maps.cfm?mapId=' + mapId + '&mapType=route" width="768" height="432" allowfullscreen="allowfullscreen"></iframe>';
 		<!--- Insert the HTML string into the active editor If this is the enclosure content, replace the content. If it is a post editor, insert the content --->
-		<!--- A Page Collection's hero enclosure has no TinyMCE editor - write straight into its plain preview div
-		instead (window.currentEnclosureEntityType is set by enclosureImageEditor.cfm, reset to '' everywhere else). --->
+		tinymce.activeEditor.<cfif URL.otherArgs eq 'enclosureEditor'>setContent<cfelse>insertContent</cfif>(mapIframeHtml);
+		<!--- A Page Collection's hero has the same editor as a post's since 2026-12-09; its Page Collection Detail window and the grid
+		behind it are refreshed too (window.currentEnclosureEntityType is set by enclosureImageEditor.cfm). --->
 		if (window.currentEnclosureEntityType === 'pageCollection') {
-			$('#enclosurePreview').html(mapIframeHtml);
-			<!--- Refresh the Page Collection Detail window's hero preview (and the grid) so the new route shows there, same as gradientEditor.cfm does. --->
-			try { reloadPageCollectionHeroPreview(<cfoutput>#URL.optArgs#</cfoutput>); } catch(e) {}
+			try { reloadPageCollectionHeroPreview(<cfoutput>#val(URL.optArgs)#</cfoutput>); } catch(e) {}
 			try { $("#configurePageCollectionsWindow").data("kendoWindow").refresh(); } catch(e) {}
-		} else {
-			tinymce.activeEditor.<cfif URL.otherArgs eq 'enclosureEditor'>setContent<cfelse>insertContent</cfif>(mapIframeHtml);
 		}
 
 		<!--- Use a quick set timeout in order for the data to load. --->
@@ -572,7 +569,7 @@
 			<!--- Close the wait window that was launched in the calling function. --->
 			kendo.ui.ExtWaitDialog.hide();
 			<!--- Refresh the thumbnail image on the post detail page --->
-			reloadEnclosureThumbnailPreview(postId);
+			if (postId) { reloadEnclosureThumbnailPreview(postId); }
 			<!--- Close the window --->
 			$('#mapRoutingWindow').kendoWindow('destroy');
 		}, 500);

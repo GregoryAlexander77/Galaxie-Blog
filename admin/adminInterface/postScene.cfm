@@ -10,7 +10,7 @@ editor (107); when it saves, this window reloads with that scene picked. --->
 	postSceneCurrent = postSceneScenes.getPostScene(postSceneId);
 	postSceneList = postSceneScenes.listScenes();
 	// Scrolling scenes only (11-07, owner): a moving hero belongs to its own post, so it isn't offered for another one.
-	postSceneList = queryFilter(postSceneList, function (row) { return not reFindNoCase("^post-hero-[0-9]+$", row.Alias); });
+	postSceneList = queryFilter(postSceneList, function (row) { return not reFindNoCase("^(post|collection)-hero-[0-9]+$", row.Alias); });
 	// Each scene with its own data, for the cards. Put together as text so the keys keep their case on Adobe ColdFusion.
 	postSceneParts = [];
 	cfloop(query="postSceneList") {
@@ -49,7 +49,7 @@ $(document).ready(function () {
 		$("#postSceneEdit").toggle(!!sceneByAlias(picked) && mode() === "existing");
 		<!--- Save waits for a pick; Remove shows only when the post has a scene now. A moving hero uses the same header line, but it isn't a scene to remove here (2026-11-08). --->
 		$("#postSceneSave").prop("disabled", !sceneByAlias(picked)).toggleClass("k-state-disabled", !sceneByAlias(picked));
-		$("#postSceneRemove").toggle(!!current && !/^post-hero-[0-9]+$/i.test(current));
+		$("#postSceneRemove").toggle(!!current && !/^(post|collection)-hero-[0-9]+$/i.test(current));
 	}
 
 	<!--- New or existing (2026-11-16, owner: "pick a scene" had no Next, and New scene was a small button at the bottom). Making a new

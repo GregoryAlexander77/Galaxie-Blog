@@ -297,9 +297,14 @@ neighbours, and the browser's eyedropper where there is one. --->
 	// Moving-hero mode (11-07, owner: "an advanced moving hero editor ... to change the fine details"): a post's moving hero (alias
 	// post-hero-{postId}) opens here with only what a moving hero has - its one section and the scene settings that change it. Nothing that
 	// belongs to scrolling scenes (more sections, showing it on another post, saving it as ready-made, its internal name).
-	sceneHeroPostId = (not isNewScene and reFindNoCase("^post-hero-[0-9]+$", scene.alias ?: "")) ? val(listLast(scene.alias, "-")) : 0;
+	sceneHeroPostId = (not isNewScene and reFindNoCase("^(post|collection)-hero-[0-9]+$", scene.alias ?: "")) ? val(listLast(scene.alias, "-")) : 0;
+	// A Page Collection's moving hero (collection-hero-{id}, 2026-12-09).
+	sceneHeroIsCollection = sceneHeroPostId gt 0 and reFindNoCase("^collection-hero-", scene.alias) gt 0;
 	sceneHeroPostTitle = "";
-	if (sceneHeroPostId gt 0) {
+	if (sceneHeroIsCollection) {
+		sceneHeroCollection = entityLoadByPK("PageCollection", sceneHeroPostId);
+		sceneHeroPostTitle = isNull(sceneHeroCollection) ? "a collection that was deleted" : sceneHeroCollection.getTitle() & " (a page collection)";
+	} else if (sceneHeroPostId gt 0) {
 		sceneHeroPostRow = queryExecute("SELECT Title FROM Post WHERE PostId = :sceneHeroPostId
 		AND BlogRef = :getBlogId", {
 			sceneHeroPostId = { value = sceneHeroPostId, cfsqltype = "cf_sql_integer" },
@@ -327,7 +332,7 @@ neighbours, and the browser's eyedropper where there is one. --->
 	<cfelseif sceneHeroPostId gt 0>
 	<div id="sceneEditorAbout" class="#altClass#" style="padding: 8px 12px;">
 		<strong>This is the moving hero of &ldquo;#encodeForHtml(sceneHeroPostTitle)#&rdquo;, in the advanced editor.</strong> Its picture, heading and
-		style are set in its <a href="javascript:createAdminInterfaceWindow(119, #sceneHeroPostId#);">Moving hero window</a>. Come here to fine-tune
+		style are set in its <a href="javascript:window.currentEnclosureEntityType = '#sceneHeroIsCollection ? "pageCollection" : ""#'; createAdminInterfaceWindow(119, #sceneHeroPostId#);">Moving hero window</a>. Come here to fine-tune
 		the details: the layers and how far each one moves, the fade, and the heading's look.
 	</div>
 	<cfelse>

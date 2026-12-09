@@ -309,15 +309,9 @@
 			<!--- Get the numGalleries value in the hidden form. It starts at 1. This is used to determine what id we should use in our hidden inputs that are created on the fly here. --->
 			var carouselNum = $("#numCarousels").val();
 			<!--- Insert an iframe into the editor $("#dynamicGalleryLabel").append('Gallery ' + galleryNum + ' Preview'); Show the preview row and insert content into the preview div $("#dynamicGalleryInputFields").append(response); Finally insert the content into the active tinymce editor. The response here is plain HTML coming from the server $('textarea.post').html('Some contents...'); --->
-			<!--- A Page Collection's hero enclosure has no TinyMCE editor to insert into (see enclosureImageEditor.cfm) -
-			write straight into its plain preview div instead. window.currentEnclosureEntityType is set by that file
-			right before it opens this window, and reset to '' for every other caller, so this never misfires. --->
-			if (window.currentEnclosureEntityType === 'pageCollection') {
-				$('#enclosurePreview').html(response);
-				<!--- Refresh the Page Collection Detail window's hero preview (and the grid) so the new carousel shows there, same as gradientEditor.cfm does. --->
-				try { reloadPageCollectionHeroPreview(<cfoutput>#URL.optArgs#</cfoutput>); } catch(e) {}
-				try { $("#configurePageCollectionsWindow").data("kendoWindow").refresh(); } catch(e) {}
-			} else {
+			<!--- A Page Collection's hero has the same editor as a post's since 2026-12-09, so both take the same path; onPostEnclosureSubmit()
+			refreshes the Page Collection Detail window and the grid behind it for a collection. --->
+			{
 				<!--- If TinyMCE cannot take the content (for example its active editor was already removed), an uncaught error here stopped the rest of this function, so the windows below never closed. Log it and carry on. --->
 				try { tinymce.activeEditor.insertContent(response + '<br/><br/>'); } catch(e) { console.log('Carousel insert into the editor failed', e); }
 				<!--- 2026-09-26 per feedback: the Post Enclosure window itself was being left open after a

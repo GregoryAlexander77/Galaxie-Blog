@@ -35,10 +35,17 @@ Two contexts, both flowing through window.currentEnclosureEntityType same as win
   element IDs/JS function names while still dev-only/unmigrated - the rendering library itself (Vanta.js) is
   unchanged, only our own naming wrapping around it, so this file's choice is unaffected if that library ever
   changes later (e.g. to three.js directly). --->
+<!--- A third context (2026-12-09, one pipeline for every hero): URL.entityType eq 'pageCollection', a Page Collection's own hero,
+  the same as a post's (heroOwner.cfm; saved by savePostHeroAnimation with pageCollectionId). --->
 <cfscript>
 	param name="URL.optArgs" default="";
 	param name="URL.entityType" default="";
 	isBlogOptionContext = (isDefined("URL.entityType") and URL.entityType eq 'blogOption');
+</cfscript>
+<cfif not isBlogOptionContext>
+	<cfinclude template="heroOwner.cfm">
+</cfif>
+<cfscript>
 	existingEffect = "WAVES";
 	existingOptions = {color: "##4facfe", backgroundColor: "##0f2027"};
 	existingOverlayText = "";
@@ -57,8 +64,8 @@ Two contexts, both flowing through window.currentEnclosureEntityType same as win
 		}
 		// No overlay text/color/font for the BlogOption (site-wide default) context - same scope limit as
 		// gradientEditor.cfm's own Page Collection branch, out of scope for now (see the 2026-10-01 plan).
-	} else if (len(URL.optArgs) and val(URL.optArgs) gt 0) {
-		editingPost = entityLoadByPK("Post", val(URL.optArgs));
+	} else if (heroOwner.id gt 0) {
+		editingPost = entityLoadByPK(heroOwner.entity, heroOwner.id);
 		if (isObject(editingPost) and len(editingPost.getHeroAnimationEffect())) {
 			existingEffect = editingPost.getHeroAnimationEffect();
 			if (len(editingPost.getHeroAnimationOptions())) {
@@ -194,7 +201,7 @@ issues). Guard against a stale saved pick from before it was dropped. --->
 						Hero text:
 					</td>
 					<td colspan="3">
-						<button type="button" class="k-button normalFontWeight" onclick="createAdminInterfaceWindow(109, <cfoutput>#val(URL.optArgs)#</cfoutput>);" title="The heading and words shown over the hero"><i class="fontAwesomeIcon fas fa-heading" style="margin-right: 4px;"></i> Hero text...</button>
+						<button type="button" class="k-button normalFontWeight" onclick="createAdminInterfaceWindow(109, <cfoutput>#heroOwner.id#</cfoutput>);" title="The heading and words shown over the hero"><i class="fontAwesomeIcon fas fa-heading" style="margin-right: 4px;"></i> Hero text...</button>
 						<span style="margin-left: 8px; display: inline-block; max-width: 60%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: middle;" id="animationHeroTextSummary" title="<cfoutput>#encodeForHtmlAttribute(existingOverlayText)#</cfoutput>"><cfoutput>#len(existingOverlayText) ? encodeForHtml(existingOverlayText) : "None"#</cfoutput></span>
 					</td>
 				</tr>
@@ -518,7 +525,7 @@ issues). Guard against a stale saved pick from before it was dropped. --->
 	function refreshAnimationOverlayPreview() {
 		var span = $("#animationOverlayPreview");
 		jQuery.ajax({ type: "post", url: "<cfoutput>#application.baseUrl#</cfoutput>/api/Posts.cfc?method=getHeroTextPreview", dataType: "json",
-			data: { csrfToken: "<cfoutput>#csrfToken#</cfoutput>", postId: <cfoutput>#val(URL.optArgs)#</cfoutput> } })
+			data: { csrfToken: "<cfoutput>#csrfToken#</cfoutput>", <cfoutput>#heroOwnerJsArg#</cfoutput> } })
 			.done(function (response) {
 				if (typeof response === "string") { try { response = JSON.parse(response); } catch (e) {} }
 				var html = (response && response.html) || "";
@@ -709,7 +716,7 @@ issues). Guard against a stale saved pick from before it was dropped. --->
 				url: "<cfoutput>#application.baseUrl#</cfoutput>/api/Posts.cfc?method=savePostHeroAnimation",
 				data: {
 					csrfToken: "<cfoutput>#csrfToken#</cfoutput>",
-					postId: <cfoutput>#URL.optArgs#</cfoutput>,
+					<cfoutput>#heroOwnerJsArg#</cfoutput>,
 					animationEffect: effect,
 					animationOptions: optionsJson
 				},
@@ -724,10 +731,11 @@ issues). Guard against a stale saved pick from before it was dropped. --->
 						matches exactly what savePostHeroAnimation just persisted. --->
 						<!--- 2026-10-04: bumped from 235x130, same reasoning/kept in sync with
 						enclosureImageEditor.cfm's own reopen-fallback copy of this iframe string. --->
-						var animationIframeHtml = '<iframe data-type="animation" data-id="<cfoutput>#URL.optArgs#</cfoutput>" src="<cfoutput>#application.baseUrl#</cfoutput>/preview/heroAnimation.cfm?postId=<cfoutput>#URL.optArgs#</cfoutput>" width="470" height="260" style="border:0;" scrolling="no"></iframe>';
+						var animationIframeHtml = '<iframe data-type="animation" data-id="<cfoutput>#heroOwner.id#</cfoutput>" src="<cfoutput>#application.baseUrl#</cfoutput>/preview/heroAnimation.cfm?<cfoutput>#heroOwner.idName#=#heroOwner.id#</cfoutput>" width="470" height="260" style="border:0;" scrolling="no"></iframe>';
 						try { tinymce.activeEditor.setContent(animationIframeHtml); } catch(e) {}
 						try { enclosureUppy.cancelAll(); } catch(e) {}
-						try { reloadEnclosureThumbnailPreview(<cfoutput>#URL.optArgs#</cfoutput>); } catch(e) {}
+						<cfif heroOwnerIsPost>try { reloadEnclosureThumbnailPreview(<cfoutput>#heroOwner.id#</cfoutput>); } catch(e) {}<cfelse>try { reloadPageCollectionHeroPreview(<cfoutput>#heroOwner.id#</cfoutput>); } catch(e) {}</cfif>
+						try { window.galaxieRefreshHeroEditorPreview(); } catch (e) {}
 						if (liveAnimationEffect) { try { liveAnimationEffect.destroy(); } catch(e) {} }
 						$('#heroAnimationEditorWindow').kendoWindow('destroy');
 					} else {

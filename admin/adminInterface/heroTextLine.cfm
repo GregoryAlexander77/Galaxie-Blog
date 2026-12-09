@@ -5,8 +5,10 @@ the moving hero is saved. Needs getPost (getPostByPostId). --->
 <cfsilent>
 <cfscript>
 	htPost = getPost[1];
-	htPostId = val(htPost["PostId"]);
-	htMoving = application.blog.getScenes().getPostHeroParallax(htPostId);
+	// A post's or a Page Collection's (2026-12-09: Heroes.cfc rows carry OwnerType and OwnerId).
+	htOwner = application.blog.heroes.getOwner(htPost["OwnerType"] ?: "post", htPost["OwnerId"] ?: htPost["PostId"]);
+	htPostId = htOwner.id;
+	htMoving = application.blog.heroes.getOwnerHeroParallax(htOwner);
 	if (htMoving.active) {
 		htText = htMoving.heading;
 		htWindow = 119;

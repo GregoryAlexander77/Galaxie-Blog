@@ -673,7 +673,7 @@ component displayname="Renderer" hint="Functions to render client side code." na
 			tag = mid(result, match.pos[1], match.len[1]);
 			alias = reReplaceNoCase(tag, '^.*?data-scene="([A-Za-z0-9_-]{1,80})".*$', "\1");
 			replacement = "";
-			if (arguments.isSinglePostPage and alias neq tag and not reFindNoCase("^post-hero-[0-9]+$", alias)) {
+			if (arguments.isSinglePostPage and alias neq tag and not reFindNoCase("^(post|collection)-hero-[0-9]+$", alias)) {
 				n = n + 1;
 				// Its own container id per scene, so two scenes in one post don't share one.
 				replacement = renderScene(alias, reReplace(arguments.postId, "[^0-9]", "", "all") & "00" & n);
@@ -923,7 +923,8 @@ component displayname="Renderer" hint="Functions to render client side code." na
 		required any kendoTheme hint="Pass in the kendo theme",
 		required any getPost hint="Pass in the getPost HQL query",
 		any currentRow="1" hint="What row of the query to you want extracted? This is needed as the blog may have many rows. Specify 1 if there is only 1 row, otherwise, put in the current row that you want inspected. The default value is 1.",
-		boolean isSinglePostPage="false" hint="Passed from renderPost(), ultimately from blogContentHtml.cfm's getPageMode() eq 'post' check (a CFC can't see that page-scoped UDF directly). True only for a post's own permalink/page view, never the blog roll/category/postedBy/month listings that also render full posts through this same function. Gates the live hero animation per-post override below."
+		boolean isSinglePostPage="false" hint="Passed from renderPost(), ultimately from blogContentHtml.cfm's getPageMode() eq 'post' check (a CFC can't see that page-scoped UDF directly). True only for a post's own permalink/page view, never the blog roll/category/postedBy/month listings that also render full posts through this same function. Gates the live hero animation per-post override below.",
+		boolean useBlogFallback="true" hint="False for a Page Collection's hero (2026-12-09, renderPageCollectionHero): no event tile, booking check or blog-wide no-picture fallback, which belong to posts."
 	) output="false" hint="Renders the enclosure for the top of the post. This is designed to render all of the media types" {
 
 		// Preset the vars
@@ -1129,7 +1130,10 @@ component displayname="Renderer" hint="Functions to render client side code." na
 
 		/* An event with no picture of its own (2026-10-17, owner): on its own page, the large calendar tile (design A, the same
 		calendar page as on the cards) instead of the no-picture choice. The event card follows below it. */
-		if (not len(enclosureHtml) and arguments.isSinglePostPage and structKeyExists(application, "events")) {
+		if (not len(enclosureHtml) and not arguments.useBlogFallback) {
+			local.heroKind = "none";
+		}
+		if (not len(enclosureHtml) and arguments.useBlogFallback and arguments.isSinglePostPage and structKeyExists(application, "events")) {
 			try {
 				local.heroEvent = application.events.getEvent(getPost[arguments.currentRow]["PostId"]);
 				if (not structIsEmpty(local.heroEvent)) {
@@ -1141,7 +1145,7 @@ component displayname="Renderer" hint="Functions to render client side code." na
 		/* A booking or shop page with no picture of its own (2026-10-21, owner): no picture area at all on its own page, instead
 		of the no-picture stand-in, so the page's text and its booking form or products start at the top. A picture the owner adds
 		still shows. */
-		if (not len(enclosureHtml) and arguments.isSinglePostPage and isBoolean(getPost[arguments.currentRow]["IsPage"] ?: "") and getPost[arguments.currentRow]["IsPage"]) {
+		if (not len(enclosureHtml) and arguments.useBlogFallback and arguments.isSinglePostPage and isBoolean(getPost[arguments.currentRow]["IsPage"] ?: "") and getPost[arguments.currentRow]["IsPage"]) {
 			try {
 				local.servicePageId = getPost[arguments.currentRow]["PostId"];
 				if ((structKeyExists(application, "bookings") and len(application.bookings.getPageOffer(local.servicePageId)))
@@ -1170,7 +1174,7 @@ component displayname="Renderer" hint="Functions to render client side code." na
 		}
 
 		// What the hero is (2026-10-16): an event post's card goes just below a hero (Events.cfc renderCard).
-		if (arguments.isSinglePostPage) {
+		if (arguments.isSinglePostPage and arguments.useBlogFallback) {
 			request.galaxieHeroKind = local.heroKind ?: "none";
 		}
 
@@ -1569,7 +1573,9 @@ component displayname="Renderer" hint="Functions to render client side code." na
 		required array getPost
 	) output="false" hint="The Hero editor's preview for a post with no picture, video, carousel or map (11-04, owner: a cover uploaded on a post with a scene showed nothing, and neither did the scene): the scene the post shows (moving hero or full scene) as a still, else its gradient, else its animation, else its cover. Used by enclosureImageEditor.cfm when it opens and by admin/loadPreview.cfm (previewId=3) when it redraws after a save." {
 		var post = arguments.getPost[1];
-		var still = application.blog.getScenes().getPostSceneStill(val(post["PostId"]));
+		// A post's, or a Page Collection's (2026-12-09: its row carries OwnerType and OwnerId, Heroes.cfc getHeroRows).
+		var heroOwner = application.blog.heroes.getOwner(post["OwnerType"] ?: "post", post["OwnerId"] ?: post["PostId"]);
+		var still = application.blog.heroes.getOwnerSceneStill(heroOwner);
 		var hero = "";
 		var heading = "";
 		// The scene comes first: on the post it takes the place of the gradient or animation.
@@ -1578,7 +1584,7 @@ component displayname="Renderer" hint="Functions to render client side code." na
 				/* A moving hero's heading on it (11-04), placed and colored as the wizard set it, at the preview's size (the post page
 				draws it about 1100px wide; this box is 470px). */
 				if (still.isMovingHero) {
-					hero = application.blog.getScenes().getPostHeroParallax(val(post["PostId"]));
+					hero = application.blog.heroes.getOwnerHeroParallax(heroOwner);
 					if (len(hero.heading)) {
 						heading = '<div style="position: absolute; left: 7%; right: 7%; ' & (hero.textPosition eq "bottom" ? "bottom: 10%;" : "top: 50%; transform: translateY(-50%);")
 							& ' text-align: ' & hero.align & '; color: ' & (len(hero.color) ? hero.color : "##ffffff") & '; text-shadow: 0 1px 4px rgba(0,0,0,.7);'
@@ -1598,7 +1604,7 @@ component displayname="Renderer" hint="Functions to render client side code." na
 		}
 		if (len(post["HeroAnimationEffect"] ?: "")) {
 			// Keep the size in sync with heroAnimationEditor.cfm's own submit-handler iframe.
-			return '<iframe data-type="animation" data-id="' & post["PostId"] & '" src="' & application.baseUrl & '/preview/heroAnimation.cfm?postId=' & post["PostId"] & '" width="470" height="260" style="border:0;" scrolling="no"></iframe>';
+			return '<iframe data-type="animation" data-id="' & heroOwner.id & '" src="' & application.baseUrl & '/preview/heroAnimation.cfm?' & heroOwner.idName & '=' & heroOwner.id & '" width="470" height="260" style="border:0;" scrolling="no"></iframe>';
 		}
 		return "";
 	}
@@ -1884,34 +1890,56 @@ component displayname="Renderer" hint="Functions to render client side code." na
 		required numeric pageCollectionId,
 		boolean cardMode="false" hint="True for the collection cards, false for the full-width hero at the top of the collection's own page.",
 		boolean showSidebar="false" hint="Only used in card mode - picks the card size of the map/video thumbnails, same as the post cards."
-	) output="false" hint="Renders a Page Collection's carousel, map, video or gradient hero for the public pages (the collection's own page and the collection cards). Same priority order as admin/loadPreview.cfm's previewId=2. Returns an empty string when the hero is a plain image (HeroImageUrl) or there is no hero at all - the calling template renders those itself, as it did before. renderEnclosure() can't be used here since it also reads Post-only fields (PostId, HeroAnimationEffect, EnclosureMapCount, etc.)." {
+	) output="false" hint="Renders a Page Collection's hero for the public pages (the collection's own page and the collection cards). On the collection's own page (2026-12-09) it is drawn the way a post's is: its moving hero or scene, else renderEnclosure() with the collection's hero row (picture with hero text, video, carousel, map, gradient, animation, cover, and the hero style), without the post-only event, booking and blog fallback. On a card: carousel, map, video or gradient, else its cover when the hero is a scene or an animation. Returns an empty string when the hero is a plain picture on a card (the card template draws HeroImageUrl itself) or there is no hero at all." {
 		var heroData = application.blog.pageCollections.getPageCollectionByPageCollectionId(arguments.pageCollectionId);
-		var heroRow = "";
-		var pageCollectionDbObj = "";
+		var heroRow = {};
 		var heroHtml = "";
+		var key = "";
 		if (not arrayLen(heroData)) {
 			return "";
 		}
-		heroRow = heroData[1];
-		// Read with ?: "" (2026-11-19): a null column is left out of an HQL map, so a missing key means empty.
+		/* A plain, case-insensitive struct copy of the HQL row (a java.util.HashMap is case-sensitive, and renderEnclosure reads
+		enclosureCarouselId in lower case), with the keys a collection's row doesn't carry. */
+		for (key in heroData[1]) {
+			heroRow[key] = heroData[1][key] ?: "";
+		}
+		for (key in ["MediaId","MediaUrl","MediaPath","MediaType","MimeType","ProviderVideoId","MediaVideoCoverUrl","MediaVideoVttFileUrl","EnclosureMapId","EnclosureMapCount","EnclosureMapIdList","EnclosureCarouselId","HeroGradient","HeroOverlayText","HeroOverlayTextColor","HeroOverlayFont","HeroOverlayFontSize","HeroAnimationEffect","HeroAnimationOptions","HeroCoverImageUrl","HeroStyle","HeroScene"]) {
+			if (not structKeyExists(heroRow, key)) {
+				heroRow[key] = "";
+			}
+		}
+		if (len(heroRow.EnclosureMapId) and not len(heroRow.EnclosureMapIdList)) {
+			heroRow.EnclosureMapIdList = heroRow.EnclosureMapId;
+			heroRow.EnclosureMapCount = 1;
+		}
 
-		if (len((heroRow["EnclosureCarouselId"] ?: ""))) {
-			heroHtml = this.renderCarousel((heroRow["EnclosureCarouselId"] ?: ""), arguments.cardMode);
-		} else if (len((heroRow["EnclosureMapId"] ?: ""))) {
-			if (arguments.cardMode) {
-				// renderMapPreview(mapId, thumbnail, renderKCardMediaClass, renderMediumCard, showSidebar) - same call as popularPosts.cfm's map cards.
-				heroHtml = this.renderMapPreview((heroRow["EnclosureMapId"] ?: ""), true, true, false, arguments.showSidebar);
-			} else {
-				heroHtml = this.renderMap(kendoTheme=application.blog.themes.getSelectedKendoTheme(), getMap=application.blog.media.getMapByMapId((heroRow["EnclosureMapId"] ?: "")), enclosureMapIdList=(heroRow["EnclosureMapId"] ?: ""));
+		if (not arguments.cardMode) {
+			// Its moving hero or scene first, as on a post's page (the <galaxieScene> directive there).
+			if (len(heroRow.HeroScene)) {
+				heroHtml = this.renderScene(heroRow.HeroScene, arguments.pageCollectionId);
+				if (len(heroHtml)) {
+					return heroHtml;
+				}
 			}
-		} else if (left((heroRow["MediaType"] ?: ""), 5) eq 'Video' and len((heroRow["MediaUrl"] ?: ""))) {
-			heroHtml = this.renderEnclosureVideoPreview(postId="", pageCollectionId=arguments.pageCollectionId, mediaUrl=(heroRow["MediaUrl"] ?: ""), mediaId=(heroRow["MediaId"] ?: ""), providerVideoId=(heroRow["ProviderVideoId"] ?: ""), posterUrl=(heroRow["MediaVideoCoverUrl"] ?: ""), videoCaptionsUrl=(heroRow["MediaVideoVttFileUrl"] ?: ""), renderThumbnail=arguments.cardMode, renderKCardMediaClass=arguments.cardMode, showSidebar=arguments.showSidebar);
-		} else {
-			// The gradient lives on the PageCollection entity itself, not on the enclosure relationships above.
-			pageCollectionDbObj = entityLoadByPK("PageCollection", arguments.pageCollectionId);
-			if (isObject(pageCollectionDbObj) and len(pageCollectionDbObj.getHeroGradient())) {
-				heroHtml = this.renderHeroGradientHtml(heroGradient=pageCollectionDbObj.getHeroGradient(), heroOverlayText=pageCollectionDbObj.getHeroOverlayText(), heroOverlayTextColor=pageCollectionDbObj.getHeroOverlayTextColor(), cardMode=arguments.cardMode);
-			}
+			return this.renderEnclosure(kendoTheme = application.blog.themes.getSelectedKendoTheme(), getPost = [heroRow], currentRow = 1, isSinglePostPage = true, useBlogFallback = false);
+		}
+
+		// Card mode
+		if (len(heroRow.EnclosureCarouselId)) {
+			heroHtml = this.renderCarousel(heroRow.EnclosureCarouselId, true);
+		} else if (len(heroRow.EnclosureMapId)) {
+			// renderMapPreview(mapId, thumbnail, renderKCardMediaClass, renderMediumCard, showSidebar) - same call as popularPosts.cfm's map cards.
+			heroHtml = this.renderMapPreview(heroRow.EnclosureMapId, true, true, false, arguments.showSidebar);
+		} else if (left(heroRow.MediaType, 5) eq 'Video' and len(heroRow.MediaUrl)) {
+			heroHtml = this.renderEnclosureVideoPreview(postId="", pageCollectionId=arguments.pageCollectionId, mediaUrl=heroRow.MediaUrl, mediaId=heroRow.MediaId, providerVideoId=heroRow.ProviderVideoId, posterUrl=heroRow.MediaVideoCoverUrl, videoCaptionsUrl=heroRow.MediaVideoVttFileUrl, renderThumbnail=true, renderKCardMediaClass=true, showSidebar=arguments.showSidebar);
+		} else if (len(heroRow.MediaUrl)) {
+			// A plain picture: the card template draws it (HeroImageUrl, kept in step by Media.cfc).
+			heroHtml = "";
+		} else if (len(heroRow.HeroGradient)) {
+			heroHtml = this.renderHeroGradientHtml(heroGradient=heroRow.HeroGradient, heroOverlayText=heroRow.HeroOverlayText, heroOverlayTextColor=heroRow.HeroOverlayTextColor, cardMode=true);
+		} else if (len(heroRow.HeroCoverImageUrl)) {
+			// A moving hero, scene or animation can't play on a card: its cover stands in, as on a post's card.
+			heroHtml = '<a href="' & encodeForHtmlAttribute(application.blog.makeCollectionLink(arguments.pageCollectionId)) & '"><div class="img-hover-zoom img-hover-brightzoom"><img class="k-card-image" data-type="image" src="' & encodeForHtmlAttribute(heroRow.HeroCoverImageUrl) & '" alt=""></div></a>';
 		}
 		return heroHtml;
 	}

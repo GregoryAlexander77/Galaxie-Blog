@@ -1769,8 +1769,11 @@ component displayName="Posts" extends="ApiBase" output="false" hint="Posts and p
 		string heroOverlayText="",
 		string heroOverlayTextColor="",
 		string heroOverlayFont="",
-		string heroOverlayFontSize=""
-	) returnformat="json" output="false" hint="Saves the Hero Gradient (+ optional overlay text/color/font) picked in gradientEditor.cfm's Insert/Edit Gradient popup, for a Post/Page's enclosure editor." {
+		string heroOverlayFontSize="",
+		string pageCollectionId="" hint="A Page Collection's hero instead of a post's (2026-12-09, one pipeline for every hero: models/services/Heroes.cfc)."
+	) returnformat="json" output="false" hint="Saves the Hero Gradient (+ optional overlay text/color/font) picked in gradientEditor.cfm's Insert/Edit Gradient popup, for a Post/Page's enclosure editor." {		// Whose hero (2026-12-09): a post's, or a Page Collection's when pageCollectionId is sent (models/services/Heroes.cfc).
+		var heroOwner = application.blog.heroes.ownerFromRequest(arguments);
+
 
 		response = {};
 		response[ "success" ] = false;
@@ -1788,9 +1791,9 @@ component displayName="Posts" extends="ApiBase" output="false" hint="Posts and p
 
 		secureFunction('AddPost,EditPost');
 
-		if (application.Udf.isLoggedIn()) {
+		if (application.Udf.isLoggedIn() and heroOwner.id gt 0) {
 			try {
-				application.blog.posts.savePostHeroGradient(postId=val(arguments.postId), heroGradient=arguments.heroGradient, keepHeroText=not structKeyExists(form, "heroOverlayText"), heroOverlayText=arguments.heroOverlayText, heroOverlayTextColor=arguments.heroOverlayTextColor, heroOverlayFont=arguments.heroOverlayFont, heroOverlayFontSize=arguments.heroOverlayFontSize);
+				application.blog.heroes.saveGradient(owner=heroOwner, heroGradient=arguments.heroGradient, keepHeroText=not structKeyExists(form, "heroOverlayText"), heroText={ heading: arguments.heroOverlayText, colour: arguments.heroOverlayTextColor, font: arguments.heroOverlayFont, size: arguments.heroOverlayFontSize });
 				response[ "success" ] = true;
 			} catch (any cfcatch) {
 				response[ "errorMessage" ] = cfcatch.message;
@@ -1812,8 +1815,11 @@ component displayName="Posts" extends="ApiBase" output="false" hint="Posts and p
 		string heroOverlayText="",
 		string heroOverlayTextColor="",
 		string heroOverlayFont="",
-		string heroOverlayFontSize=""
-	) returnformat="json" output="false" hint="Saves the animation effect (+ its JSON options, + optional overlay text/color/font) picked in heroAnimationEditor.cfm's Choose Animation popup, for a Post's own per-post hero override. 2026-10-03: renamed from savePostHeroVanta/vantaEffect/vantaOptions while still dev-only/unmigrated." {
+		string heroOverlayFontSize="",
+		string pageCollectionId="" hint="A Page Collection's hero instead of a post's (2026-12-09, one pipeline for every hero: models/services/Heroes.cfc)."
+	) returnformat="json" output="false" hint="Saves the animation effect (+ its JSON options, + optional overlay text/color/font) picked in heroAnimationEditor.cfm's Choose Animation popup, for a Post's own per-post hero override. 2026-10-03: renamed from savePostHeroVanta/vantaEffect/vantaOptions while still dev-only/unmigrated." {		// Whose hero (2026-12-09): a post's, or a Page Collection's when pageCollectionId is sent (models/services/Heroes.cfc).
+		var heroOwner = application.blog.heroes.ownerFromRequest(arguments);
+
 
 		response = {};
 		response[ "success" ] = false;
@@ -1831,9 +1837,9 @@ component displayName="Posts" extends="ApiBase" output="false" hint="Posts and p
 
 		secureFunction('AddPost,EditPost');
 
-		if (application.Udf.isLoggedIn()) {
+		if (application.Udf.isLoggedIn() and heroOwner.id gt 0) {
 			try {
-				application.blog.posts.savePostHeroAnimation(postId=val(arguments.postId), animationEffect=arguments.animationEffect, animationOptions=arguments.animationOptions, keepHeroText=not structKeyExists(form, "heroOverlayText"), heroOverlayText=arguments.heroOverlayText, heroOverlayTextColor=arguments.heroOverlayTextColor, heroOverlayFont=arguments.heroOverlayFont, heroOverlayFontSize=arguments.heroOverlayFontSize);
+				application.blog.heroes.saveAnimation(owner=heroOwner, animationEffect=arguments.animationEffect, animationOptions=arguments.animationOptions, keepHeroText=not structKeyExists(form, "heroOverlayText"), heroText={ heading: arguments.heroOverlayText, colour: arguments.heroOverlayTextColor, font: arguments.heroOverlayFont, size: arguments.heroOverlayFontSize });
 				response[ "success" ] = true;
 			} catch (any cfcatch) {
 				response[ "errorMessage" ] = cfcatch.message;
@@ -2340,6 +2346,8 @@ component displayName="Posts" extends="ApiBase" output="false" hint="Posts and p
 				}
 				response[ "sceneId" ] = scenes.saveScene(sceneAlias, arguments.sceneJson, isBoolean(arguments.active) and arguments.active);
 				flushWebFormPosts(scenes.getPostIdsUsing(sceneAlias));
+				// A Page Collection's hero can be a scene too (PageCollection.HeroScene, 2026-12-09): its pages are kept on disk as well.
+				application.blog.heroes.flush(application.blog.heroes.getOwner("pageCollection", 0));
 				response[ "success" ] = true;
 			} catch (any cfcatch) {
 				response[ "errorMessage" ] = "The scene could not be saved: " & cfcatch.message;
@@ -2380,8 +2388,11 @@ component displayName="Posts" extends="ApiBase" output="false" hint="Posts and p
 
 	remote function getHeroTextPreview(
 		required string csrfToken="",
-		required any postId="0"
-	) returnformat="json" output="false" hint="The post's hero text drawn as the post page draws it (Renderer.cfc getHeroTextHtml), for the preview layer over the Hero editor's picture (2026-10-23, owner: the text didn't show there). Returns { success, html }; html is empty when the post has no hero text." {
+		required any postId="0",
+		string pageCollectionId="" hint="A Page Collection's hero instead of a post's (2026-12-09, one pipeline for every hero: models/services/Heroes.cfc)."
+	) returnformat="json" output="false" hint="The post's hero text drawn as the post page draws it (Renderer.cfc getHeroTextHtml), for the preview layer over the Hero editor's picture (2026-10-23, owner: the text didn't show there). Returns { success, html }; html is empty when the post has no hero text." {		// Whose hero (2026-12-09): a post's, or a Page Collection's when pageCollectionId is sent (models/services/Heroes.cfc).
+		var heroOwner = application.blog.heroes.ownerFromRequest(arguments);
+
 		var response = { "success": false, "html": "" };
 		var heroPost = [];
 		var row = {};
@@ -2390,8 +2401,8 @@ component displayName="Posts" extends="ApiBase" output="false" hint="Posts and p
 			if (application.serverProduct eq 'Lucee') { return response; } else { return serializeJSON(response); }
 		}
 		secureFunction('EditPost,ReleasePost');
-		if (application.Udf.isLoggedIn() and isNumeric(arguments.postId)) {
-			heroPost = application.blog.posts.getPostByPostId(val(arguments.postId), true, true);
+		if (application.Udf.isLoggedIn() and heroOwner.id gt 0) {
+			heroPost = application.blog.heroes.getHeroRows(heroOwner);
 			if (arrayLen(heroPost)) {
 				row = heroPost[1];
 				response[ "html" ] = createObject("component", application.rendererComponentPath).getHeroTextHtml(text = row["HeroOverlayText"] ?: "",
@@ -2407,8 +2418,11 @@ component displayName="Posts" extends="ApiBase" output="false" hint="Posts and p
 
 	remote function getCoverImageReminder(
 		required string csrfToken="",
-		required any postId="0"
-	) returnformat="json" output="false" hint="Whether to remind the owner to add a Hero Cover Image after a save (5.03, owner 11-02): the post's hero is a kind that Google and the social sites can't use as its picture (a scene, a video, a map, a carousel, a gradient or an animation), and there is no cover image or share picture set. kind names the hero, eg. 'a scene'." {
+		required any postId="0",
+		string pageCollectionId="" hint="A Page Collection's hero instead of a post's (2026-12-09, one pipeline for every hero: models/services/Heroes.cfc)."
+	) returnformat="json" output="false" hint="Whether to remind the owner to add a Hero Cover Image after a save (5.03, owner 11-02): the post's hero is a kind that Google and the social sites can't use as its picture (a scene, a video, a map, a carousel, a gradient or an animation), and there is no cover image or share picture set. kind names the hero, eg. 'a scene'." {		// Whose hero (2026-12-09): a post's, or a Page Collection's when pageCollectionId is sent (models/services/Heroes.cfc).
+		var heroOwner = application.blog.heroes.ownerFromRequest(arguments);
+
 		var response = { "success": false, "needed": false, "kind": "", "unusedCover": false };
 		var hero = {};
 		var post = {};
@@ -2419,9 +2433,9 @@ component displayName="Posts" extends="ApiBase" output="false" hint="Posts and p
 			if (application.serverProduct eq 'Lucee') { return response; } else { return serializeJSON(response); }
 		}
 		secureFunction('EditPost,ReleasePost');
-		if (application.Udf.isLoggedIn() and isNumeric(arguments.postId) and val(arguments.postId) gt 0) {
+		if (application.Udf.isLoggedIn() and heroOwner.id gt 0) {
 			try {
-				rows = application.blog.posts.getPostByPostId(val(arguments.postId), true, true);
+				rows = application.blog.heroes.getHeroRows(heroOwner);
 				if (arrayLen(rows)) {
 					post = rows[1];
 					/* From Hero.cfc (2026-11-06, the hero pipeline). Nothing to share but the theme's logo: remind. The hero is a picture and
@@ -2524,38 +2538,36 @@ component displayName="Posts" extends="ApiBase" output="false" hint="Posts and p
 		string glowColor="",
 		string glowOpacity="",
 		string glowSoftness="",
-		string textMotion=""
+		string textMotion="",
+		string pageCollectionId="" hint="A Page Collection's moving hero instead of the post's (2026-12-09)."
 	) returnformat="json" output="false" hint="The Hero editor's Parallax hero panel (2026-10-25): makes or changes the post's own parallax hero (Scenes.cfc usePostHeroParallax) - starter is a ready-made picture's key, or 'photo' for the post's own picture - or, with remove=true, takes it off the post. Clears the post's cached page." {
 		var response = { "success": false, "errorMessage": "", "sceneId": 0, "clearedVideo": false };
-		var heroPost = "";
+		var heroOwner = application.blog.heroes.ownerFromRequest(arguments);
 		if ((not isdefined("arguments.csrfToken")) or (not verifyCsrfToken(arguments.csrfToken))) {
 			response = "Invalid token";
 			if (application.serverProduct eq 'Lucee') { return response; } else { return serializeJSON(response); }
 		}
 		secureFunction('EditPost,ReleasePost');
-		if (application.Udf.isLoggedIn() and isNumeric(arguments.postId)) {
+		if (application.Udf.isLoggedIn() and heroOwner.id gt 0) {
 			try {
 				if (isBoolean(arguments.remove) and arguments.remove) {
-					application.blog.getScenes().setPostScene(val(arguments.postId), "");
+					application.blog.heroes.setOwnerScene(heroOwner, "");
+					application.blog.heroes.flush(heroOwner);
 				} else {
-					application.blog.getScenes().usePostHeroParallax(postId = val(arguments.postId), starter = arguments.starter, heading = arguments.heading,
+					application.blog.getScenes().usePostHeroParallax(postId = heroOwner.id, ownerType = heroOwner.type, starter = arguments.starter, heading = arguments.heading,
 						line = arguments.line, align = arguments.align, textPosition = arguments.textPosition, ending = arguments.ending,
 						color = arguments.color, font = arguments.font, fontSize = arguments.fontSize, fontSizePhone = arguments.fontSizePhone, shadow = arguments.shadow, shadowColor = arguments.shadowColor,
 						glowColor = arguments.glowColor, glowOpacity = arguments.glowOpacity, glowSoftness = arguments.glowSoftness, textMotion = arguments.textMotion);
-					response[ "sceneId" ] = application.blog.getScenes().getSceneIdByAlias("post-hero-" & val(arguments.postId));
+					response[ "sceneId" ] = application.blog.getScenes().getSceneIdByAlias(heroOwner.movingHeroPrefix & heroOwner.id);
 					/* Last hero wins (blog.cfc applyLastHeroWins): a moving hero takes the place of every other hero, and the hero text comes
 					off (the moving hero has its own heading; the window starts from the old text). clearedVideo (kept for the Moving hero
 					window) is true when anything came off, so the Hero window's preview is redrawn. */
-					transaction {
-						heroPost = entityLoad("Post", { postId = val(arguments.postId) }, true);
-						if (not isNull(heroPost) and application.blog.posts.applyLastHeroWins(heroPost, "movingHero")) {
-							entitySave(heroPost);
-							response[ "clearedVideo" ] = true;
-						}
-					}
-					application.blog.flushGalaxieCache(type = "post", postId = val(arguments.postId));
+					response[ "clearedVideo" ] = application.blog.heroes.saveMovingHeroWins(heroOwner);
+					application.blog.heroes.flush(heroOwner);
 				}
-				flushWebFormPosts([val(arguments.postId)]);
+				if (heroOwner.type eq "post") {
+					flushWebFormPosts([heroOwner.id]);
+				}
 				response[ "success" ] = true;
 			} catch (any cfcatch) {
 				response[ "errorMessage" ] = cfcatch.type eq "GalaxieBlog.Scenes" ? cfcatch.message : "The moving hero could not be saved: " & cfcatch.message;
@@ -2566,7 +2578,8 @@ component displayName="Posts" extends="ApiBase" output="false" hint="Posts and p
 
 	remote function getHeroPictures(
 		required string csrfToken="",
-		required any postId="0"
+		required any postId="0",
+		string pageCollectionId="" hint="A Page Collection's hero instead of a post's (2026-12-09, one pipeline for every hero: models/services/Heroes.cfc)."
 	) returnformat="json" output="false" hint="For Edit picture (11-05): heroPicture is the hero's picture when the hero is a picture (no scene, map or carousel), coverPicture the Hero Cover Image; either is empty when there is none." {
 		var response = { "success": false, "heroPicture": "", "coverPicture": "" };
 		var hero = {};
@@ -2578,9 +2591,10 @@ component displayName="Posts" extends="ApiBase" output="false" hint="Posts and p
 			if (application.serverProduct eq 'Lucee') { return response; } else { return serializeJSON(response); }
 		}
 		secureFunction('EditPost,ReleasePost');
-		if (application.Udf.isLoggedIn() and isNumeric(arguments.postId) and val(arguments.postId) gt 0) {
+		var heroOwner = application.blog.heroes.ownerFromRequest(arguments);
+		if (application.Udf.isLoggedIn() and heroOwner.id gt 0) {
 			try {
-				rows = application.blog.posts.getPostByPostId(val(arguments.postId), true, true);
+				rows = application.blog.heroes.getHeroRows(heroOwner);
 				if (arrayLen(rows)) {
 					post = rows[1];
 					// The hero's picture only when the hero is a picture (Hero.cfc, 2026-11-06).
@@ -2596,18 +2610,21 @@ component displayName="Posts" extends="ApiBase" output="false" hint="Posts and p
 
 	remote function removeHeroCoverImage(
 		required string csrfToken="",
-		required any postId="0"
-	) returnformat="json" output="false" hint="Takes the Hero Cover Image off a post (11-05, owner: deleting the picture in the Cover window did nothing). The picture's files stay; cards and sharing go back to the hero picture, a video's cover, or the theme's logo." {
+		required any postId="0",
+		string pageCollectionId="" hint="A Page Collection's hero instead of a post's (2026-12-09, one pipeline for every hero: models/services/Heroes.cfc)."
+	) returnformat="json" output="false" hint="Takes the Hero Cover Image off a post (11-05, owner: deleting the picture in the Cover window did nothing). The picture's files stay; cards and sharing go back to the hero picture, a video's cover, or the theme's logo." {		// Whose hero (2026-12-09): a post's, or a Page Collection's when pageCollectionId is sent (models/services/Heroes.cfc).
+		var heroOwner = application.blog.heroes.ownerFromRequest(arguments);
+
 		var response = { "success": false, "errorMessage": "" };
 		if ((not isdefined("arguments.csrfToken")) or (not verifyCsrfToken(arguments.csrfToken))) {
 			response = "Invalid token";
 			if (application.serverProduct eq 'Lucee') { return response; } else { return serializeJSON(response); }
 		}
 		secureFunction('EditPost,ReleasePost');
-		if (application.Udf.isLoggedIn() and isValid("integer", arguments.postId) and val(arguments.postId) gt 0) {
+		if (application.Udf.isLoggedIn() and heroOwner.id gt 0) {
 			try {
-				application.blog.posts.savePostHeroCoverImage(postId = val(arguments.postId), heroCoverImageUrl = "");
-				application.blog.flushGalaxieCache(type = "post", postId = val(arguments.postId));
+				// Heroes.cfc saveCover clears the owner's cached pages too.
+				application.blog.heroes.saveCover(heroOwner, "");
 				response[ "success" ] = true;
 			} catch (any cfcatch) {
 				response[ "errorMessage" ] = "The cover could not be removed: " & cfcatch.message;
@@ -2618,34 +2635,21 @@ component displayName="Posts" extends="ApiBase" output="false" hint="Posts and p
 
 	remote function removePostHero(
 		required string csrfToken="",
-		required any postId="0"
-	) returnformat="json" output="false" hint="The Hero window's Remove hero button (11-04): takes whatever hero the post has off it - picture, video, carousel, map, gradient, animation or its moving hero. A full-page scene, the cover and the hero text stay. Nothing is deleted from the media library." {
+		required any postId="0",
+		string pageCollectionId="" hint="A Page Collection's hero instead of a post's (2026-12-09, one pipeline for every hero: models/services/Heroes.cfc)."
+	) returnformat="json" output="false" hint="The Hero window's Remove hero button (11-04): takes whatever hero the post has off it - picture, video, carousel, map, gradient, animation or its moving hero. A full-page scene, the cover and the hero text stay. Nothing is deleted from the media library." {		// Whose hero (2026-12-09): a post's, or a Page Collection's when pageCollectionId is sent (models/services/Heroes.cfc).
+		var heroOwner = application.blog.heroes.ownerFromRequest(arguments);
+
 		var response = { "success": false, "errorMessage": "" };
-		var post = "";
 		if ((not isdefined("arguments.csrfToken")) or (not verifyCsrfToken(arguments.csrfToken))) {
 			response = "Invalid token";
 			if (application.serverProduct eq 'Lucee') { return response; } else { return serializeJSON(response); }
 		}
 		secureFunction('EditPost,ReleasePost');
-		if (application.Udf.isLoggedIn() and isValid("integer", arguments.postId)) {
+		if (application.Udf.isLoggedIn() and heroOwner.id gt 0) {
 			try {
-				transaction {
-					post = entityLoad("Post", { postId = val(arguments.postId) }, true);
-					if (isNull(post)) { throw(type="GalaxieBlog.Hero", message="This post no longer exists."); }
-					// The same fields savePostHeroGradient clears to make a gradient the only hero (blog.cfc).
-					post.setEnclosureMedia(javaCast("null",""));
-					post.setEnclosureMap(javaCast("null",""));
-					post.setEnclosureCarousel(javaCast("null",""));
-					post.setHeroGradient("");
-					post.setHeroAnimationEffect("");
-					post.setHeroAnimationOptions("");
-					entitySave(post);
-				}
-				// The post's own moving hero only; a full-page scene is taken off in the Scene editor.
-				if (application.blog.getScenes().getPostScene(val(arguments.postId)) eq "post-hero-" & val(arguments.postId)) {
-					application.blog.getScenes().setPostScene(val(arguments.postId), "");
-				}
-				application.blog.flushGalaxieCache(type = "post", postId = val(arguments.postId));
+				// The same for a post and a collection: Heroes.cfc removeHero (the fields savePostHeroGradient clears, and its own moving hero).
+				application.blog.heroes.removeHero(heroOwner);
 				response[ "success" ] = true;
 			} catch (any cfcatch) {
 				response[ "errorMessage" ] = cfcatch.type eq "GalaxieBlog.Hero" ? cfcatch.message : "The hero could not be removed: " & cfcatch.message;
@@ -2667,8 +2671,11 @@ component displayName="Posts" extends="ApiBase" output="false" hint="Posts and p
 		string shadowColour="",
 		string glowColour="" hint="Empty for no glow.",
 		string glowOpacity="" hint="10 to 100 (percent).",
-		string glowSoftness="" hint="4 to 60 (px)."
-	) returnformat="json" output="false" hint="The text over a post's image, gradient or animated hero, from the Hero text window (109, 2026-10-19, Galaxie 5). Anything out of range is dropped rather than refused: an unknown color or shadow becomes empty (the default), a size is kept between 12 and 120 px." {
+		string glowSoftness="" hint="4 to 60 (px).",
+		string pageCollectionId="" hint="A Page Collection's hero instead of a post's (2026-12-09, one pipeline for every hero: models/services/Heroes.cfc)."
+	) returnformat="json" output="false" hint="The text over a post's image, gradient or animated hero, from the Hero text window (109, 2026-10-19, Galaxie 5). Anything out of range is dropped rather than refused: an unknown color or shadow becomes empty (the default), a size is kept between 12 and 120 px." {		// Whose hero (2026-12-09): a post's, or a Page Collection's when pageCollectionId is sent (models/services/Heroes.cfc).
+		var heroOwner = application.blog.heroes.ownerFromRequest(arguments);
+
 		// No heroStyle (2026-10-24): the style is chosen in the Hero editor (savePostHeroStyle below), so saving the text leaves it alone.
 
 		var response = { "success": false, "errorMessage": "" };
@@ -2681,7 +2688,7 @@ component displayName="Posts" extends="ApiBase" output="false" hint="Posts and p
 		}
 		secureFunction('EditPost,ReleasePost');
 
-		if (application.Udf.isLoggedIn() and isNumeric(arguments.postId)) {
+		if (application.Udf.isLoggedIn() and heroOwner.id gt 0) {
 			heroText = {
 				heading = left(trim(arguments.heading), 500),
 				subText = left(trim(arguments.subText), 500),
@@ -2696,10 +2703,10 @@ component displayName="Posts" extends="ApiBase" output="false" hint="Posts and p
 				glowSoftness = isNumeric(arguments.glowSoftness) ? toString(min(max(int(arguments.glowSoftness), 4), 60)) : ""
 			};
 			try {
-				application.blog.posts.savePostHeroText(val(arguments.postId), heroText);
+				application.blog.heroes.saveHeroText(heroOwner, heroText);
 				response[ "success" ] = true;
 			} catch (any cfcatch) {
-				response[ "errorMessage" ] = cfcatch.type eq "GalaxieBlog.HeroText" ? cfcatch.message : "The hero text could not be saved: " & cfcatch.message;
+				response[ "errorMessage" ] = listFind("GalaxieBlog.HeroText,GalaxieBlog.Hero", cfcatch.type) ? cfcatch.message : "The hero text could not be saved: " & cfcatch.message;
 			}
 		}
 
@@ -2709,20 +2716,23 @@ component displayName="Posts" extends="ApiBase" output="false" hint="Posts and p
 	remote function savePostHeroStyle(
 		required string csrfToken="",
 		required string postId="",
-		string heroStyle=""
-	) returnformat="json" output="false" hint="A post's hero style from the style cards in the Hero editor (2026-10-24; it was in the Hero text window, but it is the whole hero's style): classic, held, band or magazine, or empty for the blog's choice. Saved on click." {
+		string heroStyle="",
+		string pageCollectionId="" hint="A Page Collection's hero instead of a post's (2026-12-09, one pipeline for every hero: models/services/Heroes.cfc)."
+	) returnformat="json" output="false" hint="A post's hero style from the style cards in the Hero editor (2026-10-24; it was in the Hero text window, but it is the whole hero's style): classic, held, band or magazine, or empty for the blog's choice. Saved on click." {		// Whose hero (2026-12-09): a post's, or a Page Collection's when pageCollectionId is sent (models/services/Heroes.cfc).
+		var heroOwner = application.blog.heroes.ownerFromRequest(arguments);
+
 		var response = { "success": false, "errorMessage": "" };
 		if ((not isdefined("arguments.csrfToken")) or (not verifyCsrfToken(arguments.csrfToken))) {
 			response = "Invalid token";
 			if (application.serverProduct eq 'Lucee') { return response; } else { return serializeJSON(response); }
 		}
 		secureFunction('EditPost,ReleasePost');
-		if (application.Udf.isLoggedIn() and isNumeric(arguments.postId)) {
+		if (application.Udf.isLoggedIn() and heroOwner.id gt 0) {
 			try {
-				application.blog.posts.savePostHeroStyle(val(arguments.postId), listFind("classic,held,band,magazine,parallax", arguments.heroStyle) ? arguments.heroStyle : "");
+				application.blog.heroes.saveHeroStyle(heroOwner, listFind("classic,held,band,magazine,parallax", arguments.heroStyle) ? arguments.heroStyle : "");
 				response[ "success" ] = true;
 			} catch (any cfcatch) {
-				response[ "errorMessage" ] = cfcatch.type eq "GalaxieBlog.HeroText" ? cfcatch.message : "The hero style could not be saved: " & cfcatch.message;
+				response[ "errorMessage" ] = listFind("GalaxieBlog.HeroText,GalaxieBlog.Hero", cfcatch.type) ? cfcatch.message : "The hero style could not be saved: " & cfcatch.message;
 			}
 		}
 		if (application.serverProduct eq 'Lucee') { return response; } else { return serializeJSON(response); }
@@ -2731,20 +2741,23 @@ component displayName="Posts" extends="ApiBase" output="false" hint="Posts and p
 	remote function savePostHeroTextMotion(
 		required string csrfToken="",
 		required string postId="",
-		string textMotion=""
-	) returnformat="json" output="false" hint="How a post's hero heading moves in a scene style (5.03, 11-06, owner), from the Hero style window: slideIn, words, letters or still, or empty for the default (rises and fades as the page scrolls). Saved on change." {
+		string textMotion="",
+		string pageCollectionId="" hint="A Page Collection's hero instead of a post's (2026-12-09, one pipeline for every hero: models/services/Heroes.cfc)."
+	) returnformat="json" output="false" hint="How a post's hero heading moves in a scene style (5.03, 11-06, owner), from the Hero style window: slideIn, words, letters or still, or empty for the default (rises and fades as the page scrolls). Saved on change." {		// Whose hero (2026-12-09): a post's, or a Page Collection's when pageCollectionId is sent (models/services/Heroes.cfc).
+		var heroOwner = application.blog.heroes.ownerFromRequest(arguments);
+
 		var response = { "success": false, "errorMessage": "" };
 		if ((not isdefined("arguments.csrfToken")) or (not verifyCsrfToken(arguments.csrfToken))) {
 			response = "Invalid token";
 			if (application.serverProduct eq 'Lucee') { return response; } else { return serializeJSON(response); }
 		}
 		secureFunction('EditPost,ReleasePost');
-		if (application.Udf.isLoggedIn() and isNumeric(arguments.postId)) {
+		if (application.Udf.isLoggedIn() and heroOwner.id gt 0) {
 			try {
-				application.blog.posts.savePostHeroTextMotion(val(arguments.postId), listFind("slideIn,slideInStay,slideInOut,words,letters,still", arguments.textMotion) ? arguments.textMotion : "");
+				application.blog.heroes.saveHeroTextMotion(heroOwner, listFind("slideIn,slideInStay,slideInOut,words,letters,still", arguments.textMotion) ? arguments.textMotion : "");
 				response[ "success" ] = true;
 			} catch (any cfcatch) {
-				response[ "errorMessage" ] = cfcatch.type eq "GalaxieBlog.HeroText" ? cfcatch.message : "How the heading moves could not be saved: " & cfcatch.message;
+				response[ "errorMessage" ] = listFind("GalaxieBlog.HeroText,GalaxieBlog.Hero", cfcatch.type) ? cfcatch.message : "How the heading moves could not be saved: " & cfcatch.message;
 			}
 		}
 		if (application.serverProduct eq 'Lucee') { return response; } else { return serializeJSON(response); }
@@ -2775,6 +2788,7 @@ component displayName="Posts" extends="ApiBase" output="false" hint="Posts and p
 					arrayAppend(postIds, scenes.getPostIdsUsing(list.Alias), true);
 				}
 				flushWebFormPosts(postIds);
+				application.blog.heroes.flush(application.blog.heroes.getOwner("pageCollection", 0));
 				response[ "success" ] = true;
 			} catch (any cfcatch) {
 				response[ "errorMessage" ] = "The setting could not be saved: " & cfcatch.message;
@@ -2857,6 +2871,7 @@ component displayName="Posts" extends="ApiBase" output="false" hint="Posts and p
 				if (not structIsEmpty(scene)) {
 					application.blog.getScenes().deleteScene(val(arguments.sceneId));
 					flushWebFormPosts(application.blog.getScenes().getPostIdsUsing(scene.alias));
+					application.blog.heroes.flush(application.blog.heroes.getOwner("pageCollection", 0));
 				}
 				response[ "success" ] = true;
 			} catch (any cfcatch) {

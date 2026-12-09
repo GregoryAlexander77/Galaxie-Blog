@@ -55,7 +55,9 @@ public struct function getHero(required struct post) output="false"
 		found = reMatchNoCase("<galaxieScene>\s*[A-Za-z0-9_-]{1,80}\s*</galaxieScene>", header);
 		if (arrayLen(found)) {
 			hero.sceneAlias = trim(reReplaceNoCase(found[1], "</?galaxieScene>", "", "all"));
-			hero.isMovingHero = hero.sceneAlias eq "post-hero-" & value("PostId");
+			// A Page Collection's own moving hero is collection-hero-{id} (2026-12-09; its row names it in PostHeader too, see
+			// PageCollections.getPageCollectionByPageCollectionId).
+			hero.isMovingHero = value("OwnerType") eq "pageCollection" ? hero.sceneAlias eq "collection-hero-" & value("OwnerId") : hero.sceneAlias eq "post-hero-" & value("PostId");
 		}
 		// Older posts: a video, or a share picture, typed into the header. A cheap look first; JSoup only when it is there.
 		for (key in listToArray(variables.headerVideoKeys)) {
@@ -147,7 +149,12 @@ public struct function getAdminHero(required struct post) output="false"
 	hero.sceneName = "";
 	hero.sceneArt = "";
 	if (len(hero.sceneAlias)) {
-		still = application.blog.getScenes().getPostSceneStill(val(arguments.post["PostId"]));
+		// A Page Collection's scene is its HeroScene (2026-12-09, Heroes.cfc getOwnerSceneStill).
+		if ((arguments.post["OwnerType"] ?: "") eq "pageCollection") {
+			still = application.blog.heroes.getOwnerSceneStill(application.blog.heroes.getOwner("pageCollection", arguments.post["OwnerId"]));
+		} else {
+			still = application.blog.getScenes().getPostSceneStill(val(arguments.post["PostId"]));
+		}
 		if (still.sceneId gt 0) {
 			hero.sceneId = still.sceneId;
 			hero.sceneName = still.name;
