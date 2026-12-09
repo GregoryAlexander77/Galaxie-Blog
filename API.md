@@ -168,3 +168,17 @@ Answer with any 2xx status. A delivery that fails is tried again after 1, 5, 30 
 ## Plugins
 
 A plugin that is turned on can add its own routes under `/api/v1/plugins/{plugin}/...`. The plugin says what they answer and whether they need a token.
+
+## Coming next
+
+These aren't built yet:
+
+- **Organizing.** New token parts: *categories:write*, *tags:write*, *collections:write* and *order:write*. They let a program:
+  - create and rename categories, tags and collections;
+  - set a post's categories and tags;
+  - add pages to a collection or take them out;
+  - reorder the home page and collections.
+
+  These changes apply right away. Each one is logged with its old value, so you can undo it with one click. Renaming changes the name only: addresses stay the same. Deleting or merging categories and tags, deleting a collection, menu changes and pinning a post to the front page all wait for your approval.
+- **Approval requests.** A program asks to publish, schedule or delete. You answer from a "Waiting for you" card on the admin home page, and you get an email too.
+- **An MCP endpoint**, so Claude and other assistants can connect to the blog directly.
