@@ -263,10 +263,30 @@ importBlogPackageStep, discardBlogPackage. The older two-step BlogCFC import is 
 		function plural(n, one, many) { return n + " " + (n === 1 ? one : many); }
 		function busy(on) { importing = on; if (!on) { waitDone(); } $(".sourceButton, #packageImport, #packageCancel").prop("disabled", on); }
 
-		<!--- The download is a plain link; say it's being made, since a big blog takes a moment before the browser shows it. --->
-		$("#packageExportLink").on("click", function() {
+		<!--- The download is a plain link; say it's being made, since a big blog takes a moment before the browser shows it.
+		When the zip arrives, the server sends back the token as a cookie, and the button turns into a disabled "Download complete"
+		(owner, 2026-12-09). Reopening this window gives a fresh button. If nothing arrives in 15 minutes, the button comes back. --->
+		$("#packageExportLink").on("click", function(e) {
+			var link = $(this);
+			if (link.hasClass("k-disabled")) { e.preventDefault(); return; }
+			var token = String(Date.now()) + String(Math.floor(Math.random() * 1000000));
+			var href = link.attr("href").replace(/&downloadToken=[^&]*/, "") + "&downloadToken=" + token;
+			link.attr("href", href);
+			link.addClass("k-disabled").attr("aria-disabled", "true");
 			$("#packageExportStatus").text("Making your backup. Your browser will ask where to save it.");
-			setTimeout(function() { $("#packageExportStatus").text(""); }, 20000);
+			var started = Date.now();
+			var timer = setInterval(function() {
+				if (document.cookie.indexOf("galaxieBackupDone=" + token) !== -1) {
+					clearInterval(timer);
+					document.cookie = "galaxieBackupDone=; Path=/; Max-Age=0";
+					link.html('<i class="fas fa-check"></i>&nbsp; Download complete').attr("title", "The backup was downloaded. Open this window again to make another.");
+					$("#packageExportStatus").text("Your browser has the file: look in its downloads.");
+				} else if (Date.now() - started > 15 * 60 * 1000) {
+					clearInterval(timer);
+					link.removeClass("k-disabled").removeAttr("aria-disabled");
+					$("#packageExportStatus").text("");
+				}
+			}, 1000);
 		});
 
 		<!--- What a source holds, in its own window, with the Import button. --->
