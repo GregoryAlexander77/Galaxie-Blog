@@ -18,7 +18,7 @@
 	replaceSavedText(
 	[ "Post.Body", "Post.MoreBody", "Post.PostHeader", "Post.CSS", "Post.JavaScript", "CarouselItem.CarouselItemBody",
 	  "Container.ContainerContent", "ContentOutput.ContentOutput", "ContentOutput.ContentOutputMobile", "CustomWindowContent.Content",
-	  "ThemeSetting.CustomHeaderHtml", "ThemeSetting.FavIconHtml", "ThemeSetting.TailEndScripts", "BlogOption.KendoFolderPath",
+	  "ThemeSetting.CustomHeaderHtml", "ThemeSetting.FavIconHtml", "ThemeSetting.TailEndScripts", "BlogOption.KendoFolderPath", "BlogOption.JQueryCDNPath",
 	  "Users.Biography", "WebForm.ConfirmationMessage", "WebForm.Description", "Product.Description" ],
 	[ { from: "/common/libs/", to: "/assets/libs/" }, { from: "/common/js/", to: "/assets/js/" }, { from: "/common/css/", to: "/assets/css/" },
 	  { from: "/common/fonts/", to: "/assets/fonts/" }, { from: "/common/images/", to: "/assets/images/" },
@@ -26,6 +26,8 @@
 );
 	if (structKeyExists(application, "BlogOptionDbObj")) {
 		application.kendoFolderPath = application.BlogOptionDbObj.getKendoFolderPath();
+		// The jQuery address is a setting too: a blog that keeps jQuery on its own server has /common/libs/jquery/ there (found on galaxieblog.org, 2026-12-09).
+		application.jQueryCDNPath = application.BlogOptionDbObj.getJQueryCDNPath();
 	}
 	application.blog.flushGalaxieCache(type = "all");
 	// 3. The old copies. common/cfc/Application.cfc stays (it keeps anything left there from being requested), and so do
