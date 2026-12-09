@@ -1908,6 +1908,9 @@ component displayname="Renderer" hint="Functions to render client side code." na
 				heroRow[key] = "";
 			}
 		}
+		// renderEnclosure names an animation's element and seeds its stand-in picture with the row's PostId, which a collection's row hasn't:
+		// the collection's id (found in the hero-editors test, 2026-12-09: an animation threw 'The POSTID argument ... is not of type numeric').
+		heroRow["PostId"] = arguments.pageCollectionId;
 		if (len(heroRow.EnclosureMapId) and not len(heroRow.EnclosureMapIdList)) {
 			heroRow.EnclosureMapIdList = heroRow.EnclosureMapId;
 			heroRow.EnclosureMapCount = 1;

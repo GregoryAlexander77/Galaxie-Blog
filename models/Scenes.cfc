@@ -420,7 +420,6 @@ public struct function getPostSceneStill(required numeric postId) output="false"
 public struct function getSceneStill(required string alias hint="The scene's alias, or empty for none.", string movingHeroAlias="" hint="The alias of the owner's own moving hero (post-hero-{id}, collection-hero-{id}).") output="false"
 		hint="A scene for previews, by its alias (2026-12-09, from getPostSceneStill, for a Page Collection's hero too): sceneId (0 for none), name, isMovingHero, and art, as getPostSceneStill." {
 	var still = { sceneId: 0, name: "", isMovingHero: false, art: "" };
-	var alias = arguments.alias;
 	var scene = "";
 	var first = "";
 	var layer = "";
@@ -513,7 +512,6 @@ public struct function getHeroParallax(required string alias hint="The scene the
 		hint="getPostHeroParallax by alias (2026-12-09), for a Page Collection's moving hero too: the same struct." {
 	var result = { "active": false, "starter": "", "heading": "", "line": "", "align": "center", "textPosition": "", "ending": "", "otherScene": "", "sceneId": 0,
 		"color": "", "font": "", "fontSize": 0, "fontSizePhone": 0, "shadow": "", "shadowColor": "", "glowColor": "", "glowOpacity": 80, "glowSoftness": 24, "textMotion": "" };
-	var alias = arguments.alias;
 	var data = "";
 	var section = "";
 	if (not len(alias)) { return result; }
