@@ -551,6 +551,11 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 		browser into loading the address, can't reload the site. */
 		canReloadByUrl = (structKeyExists(application, "Udf") and application.Udf.isLoggedIn()) and structKeyExists(session, "capabilityList") and listFindNoCase(session.capabilityList, "EditServerSetting");
 		if ((isDefined("URL.init") or isDefined("URL.reinit")) and (canReloadByUrl or variables.reinstallIni or variables.reinstallDb or not getInstalled())) {
+			// The ORM column types are set again on the next request (2026-12-09: their flag is in the server scope now, so it
+			// outlives the application; before, a reinit set them again too).
+			if (structKeyExists(server, "galaxieOrmTypesAppliedFor") and isStruct(server.galaxieOrmTypesAppliedFor)) {
+				structDelete(server.galaxieOrmTypesAppliedFor, this.rootDirectoryPath);
+			}
 
 			// Reset the main app vars
 			getRootDirectoryPath(true);
