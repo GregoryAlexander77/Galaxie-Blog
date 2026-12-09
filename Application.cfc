@@ -15,7 +15,7 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 	the server restarts: the running application keeps the old mapping, and reloading it from the admin (TestUtility.cfc
 	reloadOrm) needs a sign-in that may already be failing. Never set it back to an older date: that brings back the old
 	application if the server still holds it. Changing it signs everyone out once. */
-	this.name = "GalaxieBlog_" & left(hash(getDirectoryFromPath(getCurrentTemplatePath())), 10) & "_20261203";
+	this.name = "GalaxieBlog_" & left(hash(getDirectoryFromPath(getCurrentTemplatePath())), 10) & "_20261209";
 	// Preserve the case for database columns
 	this.serialization.preserveCaseForQueryColumn = true;
 	// Set the root directory. This returns the full path. Note: this will have a forward slash at the end of the string '/'
