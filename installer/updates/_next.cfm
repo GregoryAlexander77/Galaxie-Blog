@@ -8,7 +8,9 @@
 
 	// 0. New columns: a caption for pictures, and the user an API token works for (2026-12-09).
 	ensureColumns("Media", [ { name: "MediaCaption", length: 1000 } ]);
-	ensureColumns("ApiToken", [ { name: "UserRef", type: "int" } ]);
+	ensureColumns("ApiToken", [ { name: "UserRef", type: "int" }, { name: "AuthorIds", length: 500 } ]);
+	// The log of changes made with API tokens (the AI management design's audit table).
+	ensureOrmTables("AiAction");
 
 	// 1. The files.
 	for (mediaFolder in ["images", "enclosures"]) {

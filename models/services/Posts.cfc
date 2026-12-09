@@ -3406,4 +3406,87 @@ component displayName="Posts" extends="GalaxieService" output="true" hint="Posts
 		return response;
 	}
 
+	public struct function saveDraftAs(
+		required struct actor,
+		required numeric postId,
+		struct changes="#structNew()#" hint="Only what changes: title, description, html, authorId, categoryIds, tagIds (comma lists of ids). html is cleaned here (JSoup.cfc cleanUntrustedHtml)."
+	) output="false" hint="Changes a draft for a caller that isn't the editor (2026-12-09, the API): everything not in changes stays as it is, it stays unreleased, and no email goes to subscribers. A released or scheduled post isn't changed (code live or scheduled). { success, code, errorMessage, postId, beforeRevisionId, afterRevisionId }." {
+		var response = { "success": false, "code": "", "errorMessage": "", "postId": int(val(arguments.postId)), "beforeRevisionId": 0, "afterRevisionId": 0 };
+		var post = "";
+		var html = "";
+		var saved = {};
+		var collectionIds = "";
+		var relatedIds = "";
+		var item = "";
+		var revisions = variables.blog.getPostRevisions();
+		requireCapability(arguments.actor, "EditPost,ReleasePost");
+		post = entityLoadByPK("Post", javaCast("int", val(arguments.postId)));
+		if (isNull(post) or post.getBlogRef().getBlogId() neq application.BlogDbObj.getBlogId()) {
+			response.code = "not_found";
+			response.errorMessage = "There's no such draft.";
+			return response;
+		}
+		if (isBoolean(post.getReleased() ?: "") and post.getReleased()) {
+			response.code = "live";
+			response.errorMessage = "This post is released, so it isn't a draft. Changing a live post will become a request for the owner's approval in a later version.";
+			return response;
+		}
+		// A post that is set to release itself is the owner's to change: saving it would set its release again.
+		if ((not isNull(post.getDatePosted()) and dateCompare(post.getDatePosted(), variables.blog.blogNow()) eq 1) or getScheduledReleaseInfo(val(arguments.postId)).scheduled) {
+			response.code = "scheduled";
+			response.errorMessage = "This draft is set to be released at a set time, so only the blog's owner can change it now.";
+			return response;
+		}
+		if (structKeyExists(arguments.changes, "html")) {
+			html = createObject("component", application.jsoupComponentPath).cleanUntrustedHtml(arguments.changes.html);
+		} else {
+			html = (post.getBody() ?: "") & (len(post.getMoreBody() ?: "") ? "<more/>" & post.getMoreBody() : "");
+		}
+		for (item in variables.blog.pageCollections.getPageCollectionsForPost(val(arguments.postId))) {
+			collectionIds = listAppend(collectionIds, item.pageCollectionId);
+		}
+		for (item in getRelatedPosts(postId = val(arguments.postId))) {
+			relatedIds = listAppend(relatedIds, int(val(item["PostId"])));
+		}
+		revisions.keepOriginal(val(arguments.postId));
+		response.beforeRevisionId = revisions.newestId(val(arguments.postId));
+		saved = savePostAs(
+			actor = arguments.actor,
+			postId = val(arguments.postId),
+			postType = post.getIsPage() ? "page" : "blogPost",
+			datePosted = dateTimeFormat(post.getDatePosted(), "yyyy-mm-dd"),
+			timePosted = dateTimeFormat(post.getDatePosted(), "HH:nn:ss"),
+			blogSortDate = isNull(post.getBlogSortDate()) ? "" : dateTimeFormat(post.getBlogSortDate(), "yyyy-mm-dd HH:nn:ss"),
+			blogSortDateChanged = isNull(post.getBlogSortDate()) ? "false" : "true",
+			author = structKeyExists(arguments.changes, "authorId") ? arguments.changes.authorId : post.getUserRef().getUserId(),
+			title = arguments.changes.title ?: post.getTitle(),
+			// A draft's address follows its title, as in the editor before a post is released.
+			changeTitleAndLink = structKeyExists(arguments.changes, "title") and compare(arguments.changes.title, post.getTitle()) neq 0 ? "true" : "false",
+			description = arguments.changes.description ?: post.getDescription(),
+			themeId = val(post.getThemeRef() ?: 0),
+			post = html,
+			postCategories = arguments.changes.categoryIds ?: "",
+			postTags = arguments.changes.tagIds ?: "",
+			pageCollectionIdList = collectionIds,
+			relatedPosts = relatedIds,
+			released = false,
+			allowComment = isBoolean(post.getAllowComment() ?: "") ? post.getAllowComment() : true,
+			promote = isBoolean(post.getPromote() ?: "") ? post.getPromote() : false,
+			displayOnRss = isBoolean(post.getDisplayOnRss() ?: "") ? post.getDisplayOnRss() : true,
+			readAccess = "(unchanged)",
+			remove = isBoolean(post.getRemove() ?: "") ? post.getRemove() : false,
+			redirectUrl = post.getRedirectUrl() ?: "",
+			redirectType = post.getRedirectType() ?: "",
+			emailSubscriber = false
+		);
+		if (not saved.success) {
+			response.code = "bad_request";
+			response.errorMessage = trim(reReplace(reReplace(saved.errorMessage, "</li>", ". ", "all"), "<[^>]*>", "", "all"));
+			return response;
+		}
+		response.success = true;
+		response.afterRevisionId = revisions.newestId(val(arguments.postId));
+		return response;
+	}
+
 }

@@ -72,6 +72,11 @@
 	<pre><code>curl -H "Authorization: Bearer glx_..." -F "file=@photo.jpg" -F "alt=A red bicycle" "#encodeForHtml(docsApi.routeUrl("/media"))#"</code></pre>
 	<p>Changes are counted on their own: 60 a minute and 300 a day for each token, and at most 50 pictures a day.</p>
 
+	<h2>Writing drafts</h2>
+	<p>A token with the <code>drafts:write</code> part can start drafts and change them, for the authors the owner chose for it (or only its own user). A draft always carries a real author's byline. Drafts are never released and nobody is emailed: the blog's owner reads them and releases them in the admin site. A released post, or one set to be released at a time, can't be changed through the API. The HTML is cleaned: scripts, styles, forms and other active parts are taken out, and iframes may only show YouTube and Vimeo. Each change is kept as a revision of the post.</p>
+	<pre><code>curl -H "Authorization: Bearer glx_..." -H "Content-Type: application/json" -d "{""title"": ""My trip"", ""description"": ""Three days on the coast."", ""html"": ""&lt;p&gt;Day one...&lt;/p&gt;"", ""categories"": [""travel""]}" "#encodeForHtml(docsApi.routeUrl("/drafts"))#"</code></pre>
+	<p>Every change made with a token, and every refused one, is kept in a log the owner sees. The owner can also turn off all changes made with tokens at once; the answer is then 503 <code>writes_off</code>, and reading goes on.</p>
+
 	<h2>Answers</h2>
 	<p>Lists come with paging. Ask for the next page while <code>hasMore</code> is true:</p>
 	<pre><code>{ "data": [ ... ], "paging": { "page": 1, "perPage": 10, "hasMore": true } }</code></pre>
@@ -85,6 +90,10 @@
 		<tr><td><code>403</code> not_allowed</td><td>The token may not read or change this part, or its user may not do this. <code>no_user</code>: the token works as nobody, so it can't change anything.</td></tr>
 		<tr><td><code>404</code> not_found</td><td>No such route, post, page, category, tag or picture.</td></tr>
 		<tr><td><code>409</code> in_use</td><td>The picture is used, so it wasn't deleted. <code>uses</code> says where.</td></tr>
+		<tr><td><code>409</code> title_used, live, scheduled</td><td>Another post has this title; or the post is released, or set to be released at a time, so it isn't changed.</td></tr>
+		<tr><td><code>403</code> author_not_allowed</td><td>The token may not write for that author. <code>400</code> author_required: send <code>authorId</code>, the token writes for more than one.</td></tr>
+		<tr><td><code>400</code> unknown_term</td><td>A category or tag that doesn't exist.</td></tr>
+		<tr><td><code>503</code> writes_off</td><td>The owner has turned off changes made with tokens for now.</td></tr>
 		<tr><td><code>429</code> too_many_requests</td><td>Over the limit: wait the seconds in the <code>Retry-After</code> header.</td></tr>
 	</table>
 	<p>Dates are ISO 8601 in UTC, like <code>2026-11-23T17:59:52Z</code>. Field names never change within version 1: new fields may be added, nothing is removed or renamed.</p>

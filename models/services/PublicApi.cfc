@@ -33,7 +33,9 @@ component displayName="PublicApi" output="false" hint="The public API, v1 (2026-
 	variables.maxPerPage = 50;
 	variables.defaultPerPage = 10;
 	variables.keepChangesDays = 90;
-	variables.scopeList = "comments,changes,backup,media,media:write";
+	variables.scopeList = "comments,changes,backup,media,media:write,drafts,drafts:write";
+	// The log of changes made with tokens (AiAction) is kept this long.
+	variables.keepActionsDays = 365;
 	// Changes (2026-12-09): a token that may change things, at most this many a minute and a day; uploads at most this many a day.
 	variables.writesPerMinute = 60;
 	variables.writesPerDay = 300;
@@ -97,6 +99,28 @@ component displayName="PublicApi" output="false" hint="The public API, v1 (2026-
 					{ "name": "name", "about": "A new file name: letters, digits, dashes and underscores. The extension stays." }
 				] },
 			{ "path": "/media/{id}", "method": "DELETE", "handler": "routeMediaDelete", "scope": "media:write", "about": "Deletes a picture and its copies. A picture that is used (in a post, a theme, a gallery...) isn't deleted: the answer is 409 in_use, with the places.", "options": [] },
+			{ "path": "/drafts", "handler": "routeDrafts", "scope": "drafts", "about": "Posts and pages that aren't released yet, last changed first. No text: ask for one draft to get it.",
+				"options": joinArrays(paging, [ { "name": "type", "about": "Only post or page." } ]) },
+			{ "path": "/drafts/{id}", "handler": "routeDraft", "scope": "drafts", "about": "One draft, with its HTML, categories and tags.", "options": [] },
+			{ "path": "/drafts", "method": "POST", "handler": "routeDraftCreate", "scope": "drafts:write", "about": "Starts a draft (JSON or form fields). It is never released and nobody is emailed: the blog's owner releases it. The HTML is cleaned (no scripts, forms or styles; iframes only from YouTube and Vimeo). Answers 201 with the draft.",
+				"options": [
+					{ "name": "title", "about": "Required. Up to 125 characters, and not the title of another post." },
+					{ "name": "description", "about": "Required. A sentence or two: the summary search engines and the feed show." },
+					{ "name": "html", "about": "The text, as HTML. Put <more/> where the teaser ends." },
+					{ "name": "type", "about": "post (the default) or page." },
+					{ "name": "authorId", "about": "The id of the author whose byline it gets: one of the authors the token may write for. Left out, the token's only author or its own user." },
+					{ "name": "categories", "about": "Categories, by id or alias: a JSON array or a comma list. They must exist already." },
+					{ "name": "tags", "about": "Tags, by id or alias, the same way." }
+				] },
+			{ "path": "/drafts/{id}", "method": "PATCH", "handler": "routeDraftUpdate", "scope": "drafts:write", "about": "Changes a draft: only what is sent changes. A released post, or one set to be released at a time, isn't changed (409). Each change is kept as a revision.",
+				"options": [
+					{ "name": "title", "about": "A new title. The draft's address follows it." },
+					{ "name": "description", "about": "A new description." },
+					{ "name": "html", "about": "The whole text, as HTML (cleaned as for POST)." },
+					{ "name": "authorId", "about": "Another author the token may write for." },
+					{ "name": "categories", "about": "Adds these categories (by id or alias)." },
+					{ "name": "tags", "about": "Adds these tags (by id or alias)." }
+				] },
 			{ "path": "/plugins/{plugin}/...", "handler": "routePlugin", "scope": "", "about": "What a plugin that is turned on adds, under its own name. The plugin says what it answers and whether it needs a token.", "options": [] }
 		];
 	}
@@ -207,29 +231,42 @@ component displayName="PublicApi" output="false" hint="The public API, v1 (2026-
 				return problem(response, 401, "token_required", "This part of the API needs a token. The blog's owner makes them in the Integrations window.");
 			}
 			if (len(route.scope) and not scopeAllows(token.scopes, route.scope)) {
-				return problem(response, 403, "not_allowed", "This token may not " & (route.method eq "GET" ? "read " & route.scope : "make this change (it needs " & route.scope & ")") & ". The blog's owner can change that in the Integrations window.");
+				problem(response, 403, "not_allowed", "This token may not " & (route.method eq "GET" ? "read " & route.scope : "make this change (it needs " & route.scope & ")") & ". The blog's owner can change that in the Integrations window.");
+				return route.method eq "GET" ? response : finishWrite(response, token, {}, arguments.method, cleanPath);
 			}
 			if (not structIsEmpty(token)) {
 				noteTokenUsed(token);
 			}
 			// A change: the token works as its user, within limits of its own.
-			if (route.method neq "GET") {
-				route.params.actor = tokenActor(token);
-				if (structIsEmpty(route.params.actor)) {
-					return problem(response, 403, "no_user", "This token isn't set to work as a user of the blog, so it can't change anything. The blog's owner sets that in the Integrations window.");
-				}
-				limit = countWrite(token.tokenId, route.handler eq "routeMediaUpload");
-				if (len(limit.message)) {
-					response.headers["Retry-After"] = toString(limit.retryAfter);
-					return problem(response, 429, "too_many_requests", limit.message);
-				}
-				route.params.body = arguments.body;
-			}
-			try {
+			if (route.method eq "GET") {
 				return invoke(this, route.handler, { response: response, params: route.params, query: arguments.query });
-			} catch (Galaxie.NotAllowed notAllowed) {
-				return problem(response, 403, "not_allowed", "The token's user may not do this. " & notAllowed.message);
 			}
+			// A change (2026-12-09): the token works as its user, within limits of its own, while changes are on, and every
+			// change, or refusal, is kept in the log (AiAction).
+			route.params.actor = tokenActor(token);
+			route.params.token = token;
+			if (not writesAllowed()) {
+				response.headers["Retry-After"] = "3600";
+				problem(response, 503, "writes_off", "The blog's owner has turned off changes made with tokens for now. Reading still works.");
+				return finishWrite(response, token, route.params.actor, arguments.method, cleanPath);
+			}
+			if (structIsEmpty(route.params.actor)) {
+				problem(response, 403, "no_user", "This token isn't set to work as a user of the blog, so it can't change anything. The blog's owner sets that in the Integrations window.");
+				return finishWrite(response, token, route.params.actor, arguments.method, cleanPath);
+			}
+			limit = countWrite(token.tokenId, route.handler eq "routeMediaUpload");
+			if (len(limit.message)) {
+				response.headers["Retry-After"] = toString(limit.retryAfter);
+				problem(response, 429, "too_many_requests", limit.message);
+				return finishWrite(response, token, route.params.actor, arguments.method, cleanPath);
+			}
+			route.params.body = arguments.body;
+			try {
+				response = invoke(this, route.handler, { response: response, params: route.params, query: arguments.query });
+			} catch (Galaxie.NotAllowed notAllowed) {
+				problem(response, 403, "not_allowed", "The token's user may not do this. " & notAllowed.message);
+			}
+			return finishWrite(response, token, route.params.actor, arguments.method, cleanPath);
 		} catch (any apiError) {
 			try {
 				cflog(file="galaxieApi", type="error", text="#cleanPath#: #apiError.message# #left(apiError.detail ?: '', 300)#");
@@ -510,6 +547,7 @@ component displayName="PublicApi" output="false" hint="The public API, v1 (2026-
 				"tokenStart": toString(row.getTokenStart()),
 				"scopes": toString(row.getScopes()),
 				"userId": val(row.getUserRef() ?: 0),
+				"authorIds": toString(row.getAuthorIds() ?: ""),
 				"allowedOrigins": toString(row.getAllowedOrigins()),
 				"created": isNull(row.getCreated()) ? "" : dateTimeFormat(row.getCreated(), "yyyy-mm-dd HH:nn"),
 				"lastUsed": isNull(row.getLastUsed()) ? "" : dateTimeFormat(row.getLastUsed(), "yyyy-mm-dd HH:nn"),
@@ -528,14 +566,16 @@ component displayName="PublicApi" output="false" hint="The public API, v1 (2026-
 			{ "name": "changes", "label": "Changes (what was published, changed or deleted since a time)" },
 			{ "name": "backup", "label": "Backup (a copy of every post, page, picture and comment, with the commenters' email addresses: for the galaxie backup command)" },
 			{ "name": "media", "label": "Pictures: see the library (every picture, with its alt text and caption)" },
-			{ "name": "media:write", "label": "Pictures: add, change and delete (upload, change the alt text, caption and name, delete pictures that aren't used; as the user below)", "write": true }
+			{ "name": "media:write", "label": "Pictures: add, change and delete (upload, change the alt text, caption and name, delete pictures that aren't used; as the user below)", "write": true },
+			{ "name": "drafts", "label": "Drafts: read the posts and pages that aren't released yet" },
+			{ "name": "drafts:write", "label": "Drafts: start and change drafts (never released, nobody emailed; for the authors below, as the user below)", "write": true }
 		];
 	}
 
 	/**
 	 * @hint Adds a token (tokenId 0) or changes one's name, parts and web sites. A new token answers with the token, once.
 	 */
-	public struct function saveToken(numeric tokenId = 0, string name = "", string scopes = "", string allowedOrigins = "", numeric userId = 0) output="false" {
+	public struct function saveToken(numeric tokenId = 0, string name = "", string scopes = "", string allowedOrigins = "", numeric userId = 0, string authorIds = "") output="false" {
 		var result = { "success": false, "message": "", "tokenId": 0, "token": "", "allowedOrigins": "" };
 		var row = "";
 		var tokenText = "";
@@ -559,6 +599,13 @@ component displayName="PublicApi" output="false" hint="The public API, v1 (2026-
 		if (val(arguments.userId) and not arrayLen(ormExecuteQuery("SELECT u.UserId FROM Users u WHERE u.UserId = :userId AND u.Active = :active", { userId: javaCast("int", arguments.userId), active: javaCast("boolean", true) }))) {
 			result.message = "That user doesn't exist or isn't active.";
 			return result;
+		}
+		// The authors it may write drafts for: active users only.
+		local.cleanAuthors = "";
+		for (item in listToArray(arguments.authorIds)) {
+			if (reFind("^[0-9]{1,9}$", trim(item)) and not listFind(local.cleanAuthors, int(trim(item))) and arrayLen(ormExecuteQuery("SELECT u.UserId FROM Users u WHERE u.UserId = :userId AND u.Active = :active", { userId: javaCast("int", trim(item)), active: javaCast("boolean", true) }))) {
+				local.cleanAuthors = listAppend(local.cleanAuthors, int(trim(item)));
+			}
 		}
 		for (item in listToArray(arguments.allowedOrigins, ", #chr(10)##chr(13)##chr(9)#")) {
 			item = lCase(reReplace(trim(item), "/+$", ""));
@@ -588,6 +635,7 @@ component displayName="PublicApi" output="false" hint="The public API, v1 (2026-
 			row.setUserRef(javaCast("null", ""));
 		}
 		row.setAllowedOrigins(left(cleanOrigins, 1000));
+		row.setAuthorIds(left(local.cleanAuthors, 500));
 		transaction {
 			entitySave(row);
 		}
@@ -695,7 +743,7 @@ component displayName="PublicApi" output="false" hint="The public API, v1 (2026-
 			application.blog.media.updateMediaDetails(actor = actor, mediaId = saved.mediaId, caption = bodyValue(body, "caption"));
 		}
 		item = application.blog.media.getMediaItem(saved.mediaId);
-		noteChange(actor, "POST /media", item.id ?: "");
+		arguments.response.audit = { target: "media " & (item.id ?: ""), summary: "Added the picture " & (item.fileName ?: item.id ?: "") };
 		arguments.response.status = 201;
 		arguments.response.headers["Location"] = routeUrl("/media/" & (item.id ?: ""));
 		arguments.response.body = { "data": item };
@@ -728,7 +776,7 @@ component displayName="PublicApi" output="false" hint="The public API, v1 (2026-
 			details.caption = bodyValue(body, "caption");
 		}
 		arguments.response.body = { "data": application.blog.media.updateMediaDetails(argumentCollection = details) };
-		noteChange(actor, "PATCH /media/" & mediaId, mediaId);
+		arguments.response.audit = { target: "media " & mediaId, summary: "Changed the picture's " & listChangeOf(body, "alt,caption,name") };
 		return arguments.response;
 	}
 
@@ -736,7 +784,7 @@ component displayName="PublicApi" output="false" hint="The public API, v1 (2026-
 		var mediaId = reFind("^[0-9]{1,9}$", arguments.params.alias) ? arguments.params.alias : 0;
 		var result = application.blog.media.deleteMedia(actor = arguments.params.actor, mediaId = mediaId);
 		if (result.deleted) {
-			noteChange(arguments.params.actor, "DELETE /media/" & mediaId, mediaId);
+			arguments.response.audit = { target: "media " & mediaId, summary: "Deleted the picture" };
 			arguments.response.status = 204;
 			return arguments.response;
 		}
@@ -803,10 +851,425 @@ component displayName="PublicApi" output="false" hint="The public API, v1 (2026-
 		return isSimpleValue(value) ? toString(value) : "";
 	}
 
-	private void function noteChange(required struct actor, required string what, any target="") output="false" hint="Writes a line about a change made with a token to the galaxieApi log (until the audit table of the AI design is built)." {
+	private string function listChangeOf(required struct body, required string names) output="false" hint="Which of these names were sent, for the log: alt and caption." {
+		var sent = [];
+		var name = "";
+		for (name in listToArray(arguments.names)) {
+			if (structKeyExists(arguments.body, name)) {
+				arrayAppend(sent, name);
+			}
+		}
+		return arrayLen(sent) gt 1 ? arrayToList(arraySlice(sent, 1, arrayLen(sent) - 1), ", ") & " and " & sent[arrayLen(sent)] : arrayToList(sent);
+	}
+
+	private array function listValues(required struct body, required string name) output="false" hint="A list sent as a JSON array or a comma list, trimmed, empty items left out." {
+		var value = arguments.body[arguments.name] ?: "";
+		var out = [];
+		var item = "";
+		if (isSimpleValue(value)) {
+			value = listToArray(value);
+		}
+		if (not isArray(value)) {
+			return out;
+		}
+		for (item in value) {
+			if (isSimpleValue(item) and len(trim(item))) {
+				arrayAppend(out, trim(item));
+			}
+		}
+		return out;
+	}
+
+	// ********************************************************************************************
+	//	Changes on or off, and the log of changes (2026-12-09, the AI management design's kill switch and audit table)
+	// ********************************************************************************************
+
+	/**
+	 * @hint Whether tokens may change things now. The owner turns this off in the Integrations window to stop every change made with a token at once; reading goes on.
+	 */
+	public boolean function writesAllowed() output="false" {
 		try {
-			cflog(file="galaxieApi", type="information", text="#arguments.what# (#arguments.target#) by token #arguments.actor.tokenId# as #arguments.actor.userName#");
-		} catch (any logError) {}
+			return application.blog.plugins.getSetting("_galaxie", "apiWritesOff", "0") neq "1";
+		} catch (any settingError) {
+			return false;
+		}
+	}
+
+	public void function setWritesAllowed(required boolean allowed) output="false" {
+		application.blog.plugins.setSetting("_galaxie", "apiWritesOff", arguments.allowed ? "0" : "1");
+	}
+
+	private struct function finishWrite(required struct response, required struct token, required struct actor, required string method, required string path) output="false" hint="Keeps a change, or a refused one, in the log (AiAction), and answers. A handler puts { target, summary, authorId, beforeRevisionId, afterRevisionId } in response.audit; it is taken out here." {
+		var audit = arguments.response.audit ?: {};
+		var row = "";
+		var refusal = (isStruct(arguments.response.body) and structKeyExists(arguments.response.body, "error") and isStruct(arguments.response.body.error)) ? arguments.response.body.error : {};
+		structDelete(arguments.response, "audit");
+		try {
+			row = entityNew("AiAction");
+			row.setBlogRef(javaCast("int", blogId()));
+			row.setOccurred(now());
+			row.setApiTokenRef(javaCast("int", val(arguments.token.tokenId ?: 0)));
+			row.setTokenName(left(arguments.token.name ?: "", 100));
+			row.setUserRef(javaCast("int", val(arguments.actor.userId ?: 0)));
+			row.setAuthorRef(javaCast("int", val(audit.authorId ?: 0)));
+			row.setMethod(left(arguments.method, 10));
+			row.setRoute(left(arguments.path, 200));
+			row.setTarget(left(audit.target ?: "", 100));
+			row.setSummary(left(audit.summary ?: (refusal.message ?: ""), 500));
+			row.setBeforeRevisionRef(javaCast("int", val(audit.beforeRevisionId ?: 0)));
+			row.setAfterRevisionRef(javaCast("int", val(audit.afterRevisionId ?: 0)));
+			row.setStatus(javaCast("int", arguments.response.status));
+			row.setResult(left(arguments.response.status lt 400 ? "ok" : (refusal.code ?: "error"), 60));
+			row.setIpAddress(left(clientAddress(), 60));
+			transaction {
+				entitySave(row);
+			}
+		} catch (any logError) {
+			try {
+				cflog(file="galaxieApi", type="error", text="The change #arguments.method# #arguments.path# by token #arguments.token.tokenId ?: 0# was not logged: #logError.message#");
+			} catch (any cfcatch) {}
+		}
+		pruneActionsDaily();
+		return arguments.response;
+	}
+
+	/**
+	 * @hint The newest changes made with tokens, for the Integrations window: [{ id, when, token, user, author, method, route, target, summary, status, result, address, beforeRevisionId, afterRevisionId }].
+	 */
+	public array function getActions(numeric most = 50) output="false" {
+		var out = [];
+		var row = "";
+		var names = {};
+		var user = "";
+		var rows = ormExecuteQuery("FROM AiAction WHERE BlogRef = :blogId ORDER BY AiActionId DESC", { blogId: javaCast("int", blogId()) }, false, { maxresults: max(1, min(200, int(arguments.most))) });
+		for (user in ormExecuteQuery("FROM Users")) {
+			names[user.getUserId()] = trim((user.getFirstName() ?: "") & " " & (user.getLastName() ?: ""));
+			if (not len(names[user.getUserId()])) {
+				names[user.getUserId()] = user.getUserName();
+			}
+		}
+		for (row in rows) {
+			arrayAppend(out, {
+				"id": javaCast("int", row.getAiActionId()),
+				"when": dateTimeFormat(row.getOccurred(), "yyyy-mm-dd HH:nn"),
+				"token": toString(row.getTokenName()),
+				"user": names[val(row.getUserRef())] ?: "",
+				"author": names[val(row.getAuthorRef())] ?: "",
+				"method": toString(row.getMethod()),
+				"route": toString(row.getRoute()),
+				"target": toString(row.getTarget()),
+				"summary": toString(row.getSummary()),
+				"status": javaCast("int", val(row.getStatus())),
+				"result": toString(row.getResult()),
+				"address": toString(row.getIpAddress()),
+				"beforeRevisionId": javaCast("int", val(row.getBeforeRevisionRef())),
+				"afterRevisionId": javaCast("int", val(row.getAfterRevisionRef()))
+			});
+		}
+		return out;
+	}
+
+	private void function pruneActionsDaily() output="false" {
+		var today = dateFormat(now(), "yyyy-mm-dd");
+		if ((application.galaxieApiActionsPruned ?: "") eq today) {
+			return;
+		}
+		application.galaxieApiActionsPruned = today;
+		try {
+			transaction {
+				ormExecuteQuery("DELETE FROM AiAction WHERE Occurred < :oldest", { oldest: dateAdd("d", -variables.keepActionsDays, now()) });
+			}
+		} catch (any pruneError) {}
+	}
+
+	// ********************************************************************************************
+	//	Drafts (2026-12-09): models/services/Posts.cfc does the work, as the token's user, for an author the token may write for
+	// ********************************************************************************************
+
+	public struct function routeDrafts(required struct response, required struct params, required struct query) output="false" {
+		var paging = pagingFrom(arguments.query);
+		var kind = lCase(queryValue(arguments.query, "type"));
+		var where = "p.BlogRef.BlogId = :blogId AND p.Released = :no AND (p.Remove IS NULL OR p.Remove = :no)";
+		var hqlParams = { blogId: javaCast("int", blogId()), no: javaCast("boolean", false) };
+		var total = 0;
+		var rows = [];
+		var items = [];
+		var row = "";
+		if (kind eq "page") {
+			where &= " AND p.IsPage = :yes";
+			hqlParams.yes = javaCast("boolean", true);
+		} else if (kind eq "post") {
+			where &= " AND (p.IsPage IS NULL OR p.IsPage = :no)";
+		}
+		total = val(ormExecuteQuery("SELECT COUNT(p.PostId) FROM Post p WHERE " & where, hqlParams, true));
+		rows = ormExecuteQuery("FROM Post p WHERE " & where & " ORDER BY p.Date DESC, p.PostId DESC", hqlParams, false, { offset: (paging.page - 1) * paging.perPage, maxresults: paging.perPage });
+		for (row in rows) {
+			arrayAppend(items, draftSummary(row, false));
+		}
+		arguments.response.body = { "data": items, "paging": { "page": paging.page, "perPage": paging.perPage, "total": total, "hasMore": javaCast("boolean", paging.page * paging.perPage lt total) } };
+		return arguments.response;
+	}
+
+	public struct function routeDraft(required struct response, required struct params, required struct query) output="false" {
+		var post = loadDraft(arguments.params.alias);
+		if (isNull(post)) {
+			return problem(arguments.response, 404, "not_found", "There's no such draft. Released posts are at /posts and /pages.");
+		}
+		arguments.response.body = { "data": draftSummary(post, true) };
+		return arguments.response;
+	}
+
+	public struct function routeDraftCreate(required struct response, required struct params, required struct query) output="false" {
+		var body = arguments.params.body;
+		var actor = arguments.params.actor;
+		var title = trim(bodyValue(body, "title"));
+		var description = trim(bodyValue(body, "description"));
+		var kind = lCase(trim(bodyValue(body, "type")));
+		var author = {};
+		var terms = {};
+		var started = {};
+		var saved = {};
+		var changes = {};
+		var postId = 0;
+		if (not len(kind)) {
+			kind = "post";
+		}
+		if (not listFind("post,page", kind)) {
+			return problem(arguments.response, 400, "bad_request", "type is post or page.");
+		}
+		if (not len(title) or len(title) gt 125) {
+			return problem(arguments.response, 400, "bad_request", "Send a title of up to 125 characters.");
+		}
+		if (not len(description)) {
+			return problem(arguments.response, 400, "bad_request", "Send a description: a sentence or two about the post.");
+		}
+		author = draftAuthor(arguments.params.token, actor, bodyValue(body, "authorId"));
+		if (len(author.code)) {
+			return problem(arguments.response, author.status, author.code, author.message);
+		}
+		terms = termIds(body);
+		if (len(terms.message)) {
+			return problem(arguments.response, 400, "unknown_term", terms.message);
+		}
+		started = application.blog.posts.insertNewPostAs(
+			actor = actor,
+			postType = kind eq "page" ? "page" : "blogPost",
+			datePosted = dateTimeFormat(application.blog.blogNow(), "yyyy-mm-dd"),
+			timePosted = dateTimeFormat(application.blog.blogNow(), "HH:nn"),
+			author = author.userId,
+			title = title,
+			description = description
+		);
+		if (not started.success) {
+			if (findNoCase("Title already exists", started.errorMessage)) {
+				return problem(arguments.response, 409, "title_used", "Another post already has this title.");
+			}
+			return problem(arguments.response, 400, "bad_request", trim(reReplace(reReplace(started.errorMessage, "</li>", ". ", "all"), "<[^>]*>", "", "all")));
+		}
+		postId = val(started.postId);
+		// The text, categories and tags go in with a save, so they get the editor's cleaning and a revision.
+		if (structKeyExists(body, "html") or len(terms.categoryIds) or len(terms.tagIds)) {
+			changes = { html: bodyValue(body, "html"), categoryIds: terms.categoryIds, tagIds: terms.tagIds };
+			if (not len(trim(changes.html))) {
+				changes.html = "<p></p>";
+			}
+			saved = application.blog.posts.saveDraftAs(actor = actor, postId = postId, changes = changes);
+			if (not saved.success) {
+				arguments.response.audit = { target: "post " & postId, summary: "Started the draft '" & title & "' but its text wasn't saved: " & saved.errorMessage, authorId: author.userId };
+				return problem(arguments.response, 400, "bad_request", "The draft was started (id " & postId & "), but its text wasn't saved: " & saved.errorMessage);
+			}
+		}
+		arguments.response.status = 201;
+		arguments.response.headers["Location"] = routeUrl("/drafts/" & postId);
+		arguments.response.body = { "data": draftSummary(loadDraft(postId), true) };
+		arguments.response.audit = { target: "post " & postId, summary: "Started the draft '" & title & "'", authorId: author.userId, beforeRevisionId: 0, afterRevisionId: saved.afterRevisionId ?: 0 };
+		return arguments.response;
+	}
+
+	public struct function routeDraftUpdate(required struct response, required struct params, required struct query) output="false" {
+		var body = arguments.params.body;
+		var actor = arguments.params.actor;
+		var postId = reFind("^[0-9]{1,9}$", arguments.params.alias) ? int(arguments.params.alias) : 0;
+		var post = entityLoadByPK("Post", javaCast("int", postId));
+		var changes = {};
+		var author = {};
+		var terms = {};
+		var saved = {};
+		if (isNull(post) or post.getBlogRef().getBlogId() neq blogId()) {
+			return problem(arguments.response, 404, "not_found", "There's no such draft.");
+		}
+		if (structKeyExists(body, "title")) {
+			changes.title = trim(bodyValue(body, "title"));
+			if (not len(changes.title) or len(changes.title) gt 125) {
+				return problem(arguments.response, 400, "bad_request", "A title has up to 125 characters, and can't be empty.");
+			}
+			if (compare(changes.title, post.getTitle()) neq 0 and len(application.blog.posts.getPostTitle(changes.title))) {
+				return problem(arguments.response, 409, "title_used", "Another post already has this title.");
+			}
+		}
+		if (structKeyExists(body, "description")) {
+			changes.description = trim(bodyValue(body, "description"));
+			if (not len(changes.description)) {
+				return problem(arguments.response, 400, "bad_request", "A description can't be empty.");
+			}
+		}
+		if (structKeyExists(body, "html")) {
+			changes.html = bodyValue(body, "html");
+		}
+		// The byline: the author the draft has stays unless another one is asked for, and the token may write only for its authors.
+		author = draftAuthor(arguments.params.token, actor, structKeyExists(body, "authorId") ? bodyValue(body, "authorId") : post.getUserRef().getUserId());
+		if (len(author.code)) {
+			return problem(arguments.response, author.status, author.code, author.message);
+		}
+		changes.authorId = author.userId;
+		terms = termIds(body);
+		if (len(terms.message)) {
+			return problem(arguments.response, 400, "unknown_term", terms.message);
+		}
+		// Categories and tags are added to the ones it has.
+		if (len(terms.categoryIds)) {
+			changes.categoryIds = mergeIds(currentTermIds(postId, "Category"), terms.categoryIds);
+		}
+		if (len(terms.tagIds)) {
+			changes.tagIds = mergeIds(currentTermIds(postId, "Tag"), terms.tagIds);
+		}
+		if (structCount(changes) eq 1 and not structKeyExists(body, "authorId")) {
+			return problem(arguments.response, 400, "bad_request", "Send title, description, html, authorId, categories or tags.");
+		}
+		saved = application.blog.posts.saveDraftAs(actor = actor, postId = postId, changes = changes);
+		if (not saved.success) {
+			arguments.response.audit = { target: "post " & postId, summary: "Not changed: " & saved.errorMessage, authorId: author.userId };
+			if (listFind("live,scheduled", saved.code)) {
+				return problem(arguments.response, 409, saved.code, saved.errorMessage);
+			}
+			return problem(arguments.response, saved.code eq "not_found" ? 404 : 400, saved.code, saved.errorMessage);
+		}
+		arguments.response.body = { "data": draftSummary(loadDraft(postId), true) };
+		arguments.response.audit = { target: "post " & postId, summary: "Changed the draft's " & listChangeOf(body, "title,description,html,authorId,categories,tags"), authorId: author.userId, beforeRevisionId: saved.beforeRevisionId, afterRevisionId: saved.afterRevisionId };
+		return arguments.response;
+	}
+
+	private any function loadDraft(required any postId) output="false" hint="The Post entity of a draft of this blog (not released, not removed), or nothing." {
+		var post = "";
+		if (not reFind("^[0-9]{1,9}$", arguments.postId)) {
+			return;
+		}
+		post = entityLoadByPK("Post", javaCast("int", arguments.postId));
+		if (isNull(post) or post.getBlogRef().getBlogId() neq blogId() or (isBoolean(post.getReleased() ?: "") and post.getReleased()) or (isBoolean(post.getRemove() ?: "") and post.getRemove())) {
+			return;
+		}
+		return post;
+	}
+
+	private struct function draftSummary(required any post, required boolean withText) output="false" {
+		var user = arguments.post.getUserRef();
+		var out = {
+			"id": javaCast("int", arguments.post.getPostId()),
+			"type": (isBoolean(arguments.post.getIsPage() ?: "") and arguments.post.getIsPage()) ? "page" : "post",
+			"title": toString(arguments.post.getTitle() ?: ""),
+			"alias": toString(arguments.post.getPostAlias() ?: ""),
+			"description": toString(arguments.post.getDescription() ?: ""),
+			"author": isNull(user) ? {} : { "id": javaCast("int", user.getUserId()), "name": trim((user.getFirstName() ?: "") & " " & (user.getLastName() ?: "")) },
+			"datePosted": isNull(arguments.post.getDatePosted()) ? "" : isoDate(arguments.post.getDatePosted(), false),
+			// The day it was last changed (the column keeps the day only).
+			"lastChanged": isNull(arguments.post.getDate()) ? "" : dateFormat(arguments.post.getDate(), "yyyy-mm-dd"),
+			"scheduled": javaCast("boolean", not isNull(arguments.post.getDatePosted()) and dateCompare(arguments.post.getDatePosted(), application.blog.blogNow()) eq 1)
+		};
+		if (arguments.withText) {
+			out["html"] = toString(arguments.post.getBody() ?: "") & (len(arguments.post.getMoreBody() ?: "") ? "<more/>" & arguments.post.getMoreBody() : "");
+			out["categories"] = termsOf(out.id, "Category");
+			out["tags"] = termsOf(out.id, "Tag");
+		}
+		return out;
+	}
+
+	private array function termsOf(required numeric postId, required string kind hint="Category or Tag") output="false" {
+		var out = [];
+		var row = "";
+		var rows = ormExecuteQuery("SELECT t.#arguments.kind#Id, t.#arguments.kind#, t.#arguments.kind#Alias FROM Post#arguments.kind#Lookup l JOIN l.#arguments.kind#Ref t WHERE l.PostRef.PostId = :postId ORDER BY t.#arguments.kind#", { postId: javaCast("int", arguments.postId) });
+		for (row in rows) {
+			arrayAppend(out, { "id": javaCast("int", row[1]), "name": toString(row[2] ?: ""), "alias": toString(row[3] ?: "") });
+		}
+		return out;
+	}
+
+	private string function currentTermIds(required numeric postId, required string kind) output="false" {
+		var ids = "";
+		var term = "";
+		for (term in termsOf(arguments.postId, arguments.kind)) {
+			ids = listAppend(ids, term.id);
+		}
+		return ids;
+	}
+
+	private string function mergeIds(required string first, required string second) output="false" {
+		var out = arguments.first;
+		var id = "";
+		for (id in listToArray(arguments.second)) {
+			if (not listFind(out, id)) {
+				out = listAppend(out, id);
+			}
+		}
+		return out;
+	}
+
+	private struct function termIds(required struct body) output="false" hint="The categories and tags sent, as ids: { categoryIds, tagIds, message (empty, or which ones don't exist) }." {
+		var out = { categoryIds: "", tagIds: "", message: "" };
+		var missing = [];
+		var value = "";
+		var id = 0;
+		for (value in listValues(arguments.body, "categories")) {
+			id = lookupId("Category", value);
+			if (id) {
+				out.categoryIds = listFind(out.categoryIds, id) ? out.categoryIds : listAppend(out.categoryIds, id);
+			} else {
+				arrayAppend(missing, "category " & left(value, 50));
+			}
+		}
+		for (value in listValues(arguments.body, "tags")) {
+			id = lookupId("Tag", value);
+			if (id) {
+				out.tagIds = listFind(out.tagIds, id) ? out.tagIds : listAppend(out.tagIds, id);
+			} else {
+				arrayAppend(missing, "tag " & left(value, 50));
+			}
+		}
+		if (arrayLen(missing)) {
+			out.message = "These don't exist: " & arrayToList(missing, ", ") & ". Use the ids or aliases from /categories and /tags.";
+		}
+		return out;
+	}
+
+	private struct function draftAuthor(required struct token, required struct actor, any requested = "") output="false" hint="Whose byline a draft gets: one of the authors the token may write for (its AuthorIds; empty: its own user). { userId, code, status, message }." {
+		var allowed = len(arguments.token.authorIds ?: "") ? arguments.token.authorIds : toString(val(arguments.actor.userId ?: 0));
+		var out = { userId: 0, code: "", status: 200, message: "" };
+		var wanted = trim(toString(arguments.requested));
+		if (not len(wanted)) {
+			if (listLen(allowed) eq 1) {
+				wanted = allowed;
+			} else if (listFind(allowed, val(arguments.actor.userId ?: 0))) {
+				wanted = val(arguments.actor.userId);
+			} else {
+				out.code = "author_required";
+				out.status = 400;
+				out.message = "Send authorId: this token writes for more than one author (" & allowed & ").";
+				return out;
+			}
+		}
+		if (not reFind("^[0-9]{1,9}$", wanted) or not listFind(allowed, int(wanted))) {
+			out.code = "author_not_allowed";
+			out.status = 403;
+			out.message = "This token may not write for that author. The blog's owner chooses its authors in the Integrations window.";
+			return out;
+		}
+		if (not arrayLen(ormExecuteQuery("SELECT u.UserId FROM Users u WHERE u.UserId = :userId AND u.Active = :active", { userId: javaCast("int", wanted), active: javaCast("boolean", true) }))) {
+			out.code = "author_not_allowed";
+			out.status = 403;
+			out.message = "That author isn't an active user of the blog.";
+			return out;
+		}
+		out.userId = int(wanted);
+		return out;
 	}
 
 	// ********************************************************************************************
@@ -1124,7 +1587,7 @@ component displayName="PublicApi" output="false" hint="The public API, v1 (2026-
 		if (not arrayLen(rows) or not isNull(rows[1].getRevokedAt())) {
 			return {};
 		}
-		return { tokenId: rows[1].getApiTokenId(), scopes: toString(rows[1].getScopes()), allowedOrigins: toString(rows[1].getAllowedOrigins()), lastUsed: rows[1].getLastUsed(), userRef: val(rows[1].getUserRef() ?: 0) };
+		return { tokenId: rows[1].getApiTokenId(), scopes: toString(rows[1].getScopes()), allowedOrigins: toString(rows[1].getAllowedOrigins()), lastUsed: rows[1].getLastUsed(), userRef: val(rows[1].getUserRef() ?: 0), name: toString(rows[1].getName()), authorIds: toString(rows[1].getAuthorIds() ?: "") };
 	}
 
 	private void function noteTokenUsed(required struct token) output="false" hint="Sets the token's last-used time, at most every 5 minutes." {

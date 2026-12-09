@@ -90,6 +90,15 @@ component displayName="PostRevisions" output="false" hint="Revision history for 
 			{ blogId: intParam(blogId()), postId: intParam(arguments.postId) }, { datasource: application.dsn, maxrows: 1 });
 	}
 
+	public numeric function newestId(required numeric postId) output="false" hint="The id of a post's newest revision, or 0 (2026-12-09: the API's log keeps the revisions before and after a change)." {
+		try {
+			ensureTable();
+			return val(newest(arguments.postId).PostRevisionId);
+		} catch (any cfcatch) {
+			return 0;
+		}
+	}
+
 	public void function keepOriginal(required numeric postId) output="false" hint="Before a save: when a post has no revisions yet, keeps it as it is now, as Original." {
 		try {
 			ensureTable();

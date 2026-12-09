@@ -122,6 +122,13 @@ isReal = compare(signatureHeader, expected) eq 0;</pre>
 		<div><code class="igApiUrl">#encodeForHtml(application.blog.publicApi.getBaseUrl())#</code></div>
 	</td></tr>
 	<tr data-ig="api"><td colspan="2" class="#igApiClass#">
+		<h4 class="adminBlockHeading">Changes made with tokens</h4>
+		<label><input type="checkbox" class="k-checkbox" id="igWritesOn"> Tokens may change things</label><br>
+		<span class="k-form-hint">Turn this off to stop every token from adding or changing drafts and pictures at once, for example if a token or an AI tool does something you didn't expect. Reading goes on. Every change, and every refused one, is kept in the log for a year.</span>
+		<div style="margin-top: 6px"><button type="button" class="k-button normalFontWeight" id="igActionsShow" title="The last 100 changes made with tokens"><i class="fontAwesomeIcon fas fa-list"></i>Show the log</button></div>
+		<div id="igActions" style="display: none; margin-top: 6px"></div>
+	</td></tr>
+	<tr data-ig="api"><td colspan="2" class="#igApiClass#">
 		<h4 class="adminBlockHeading">Your tokens</h4>
 		<div id="igTokenList"><div class="igEmpty">Loading...</div></div>
 	</td></tr>
@@ -143,6 +150,10 @@ isReal = compare(signatureHeader, expected) eq 0;</pre>
 	<tr data-ig="apiform" class="igTokenForm igTokenUserRow" style="display: none">
 		<td class="#igTokenFormClass#" align="right" valign="top"><label for="igTokenUser">Works as:</label></td>
 		<td class="#igTokenFormClass#"><select id="igTokenUser" style="width: 95%"></select><br><span class="k-form-hint">A token that may change things works as this user, and can do only what the user may do. A user of its own with a narrow role is safest.</span></td>
+	</tr>
+	<tr data-ig="apiform" class="igTokenForm igTokenAuthorRow" style="display: none">
+		<td class="#igTokenFormClass#" align="right" valign="top">Writes for:</td>
+		<td class="#igTokenFormClass# igScopes"><div id="igAuthorList"></div><span class="k-form-hint">The authors whose byline its drafts may carry. None ticked: only the user it works as. A draft always has a real author's byline.</span></td>
 	</tr>
 	<tr data-ig="apiform" class="igTokenForm" style="display: none"><td colspan="2" class="#igTokenFormClass#"><span class="k-form-hint">Only if pages on another web site call the API from the visitor's browser: that site's address, like https://example.com, one per line. Leave it empty for apps and servers.</span></td></tr>
 	<tr data-ig="apiform" class="igTokenForm" style="display: none">
@@ -382,12 +393,16 @@ isReal = compare(signatureHeader, expected) eq 0;</pre>
 			drawScopeChoices();
 			var userBox = $("#igTokenUser").empty().append($('<option value="0"></option>').text("Nobody (it only reads)"));
 			$.each(r.users || [], function (i, u) { userBox.append($("<option></option>").val(u.userId).text(u.name)); });
+			var authorBox = $("#igAuthorList").empty();
+			$.each(r.users || [], function (i, u) { authorBox.append($("<label></label>").append($('<input type="checkbox" class="k-checkbox igAuthor">').val(u.userId), " ", document.createTextNode(u.name))); });
+			$("#igWritesOn").prop("checked", r.writesOn !== false);
 			var rows = r.tokens || [];
 			if (!rows.length) { box.append('<div class="igEmpty">None yet. The public parts work without one.</div>'); return; }
 			$.each(rows, function (i, t) {
 				var row = $('<div class="igRow"></div>');
 				var parts = t.scopes ? $.map(t.scopes.split(","), scopeLabel).join(", ") : "only the public parts";
 				var asUser = t.userId ? $("#igTokenUser option[value='" + t.userId + "']").text() : "";
+				if (asUser && t.authorIds) { asUser += ", writing for " + $.map(t.authorIds.split(","), function (id) { return $("#igTokenUser option[value='" + id + "']").text() || ("user " + id); }).join(", "); }
 				var who = $('<div class="igWho"></div>')
 					.append($("<strong></strong>").text(t.name), t.revoked ? ' <span class="k-form-hint">(revoked)</span>' : "", "<br>")
 					.append($('<span class="k-form-hint"></span>').text(t.tokenStart + "... May use " + parts.toLowerCase() + "." + (asUser ? " Works as " + asUser + "." : "")), "<br>");
@@ -418,6 +433,7 @@ isReal = compare(signatureHeader, expected) eq 0;</pre>
 	function showTokenUser() {
 		var writes = $("#igScopeList input:checked").filter(function () { return /:write$/.test(this.value); }).length > 0;
 		$(".igTokenUserRow").toggle(writes || $("#igTokenUser").val() !== "0");
+		$(".igTokenAuthorRow").toggle($("#igScopeList input[value='drafts:write']").prop("checked") === true);
 		recolor();
 	}
 
@@ -429,6 +445,8 @@ isReal = compare(signatureHeader, expected) eq 0;</pre>
 		$("#igScopeList input").each(function () { this.checked = $.inArray(this.value, list.split(",")) > -1; });
 		$("#igTokenOrigins").val(t && t.allowedOrigins ? t.allowedOrigins.split(",").join("\n") : "");
 		$("#igTokenUser").val(t && t.userId ? String(t.userId) : "0");
+		var authors = t && t.authorIds ? t.authorIds.split(",") : [];
+		$("#igAuthorList input").each(function () { this.checked = $.inArray(this.value, authors) > -1; });
 		$(".igTokenShown").hide();
 		$(".igTokenForm").show();
 		showTokenUser();
@@ -443,7 +461,7 @@ isReal = compare(signatureHeader, expected) eq 0;</pre>
 	$("#igTokenSave").on("click", function () {
 		var btn = $(this).prop("disabled", true);
 		var list = $("#igScopeList input:checked").map(function () { return this.value; }).get().join(",");
-		call("saveApiToken", { tokenId: editingTokenId, name: $.trim($("#igTokenName").val()), scopes: list, allowedOrigins: $("#igTokenOrigins").val(), userId: $("#igTokenUser").val() || 0 }, function (r) {
+		call("saveApiToken", { tokenId: editingTokenId, name: $.trim($("#igTokenName").val()), scopes: list, allowedOrigins: $("#igTokenOrigins").val(), userId: $("#igTokenUser").val() || 0, authorIds: $("#igAuthorList input:checked").map(function () { return this.value; }).get().join(",") }, function (r) {
 			btn.prop("disabled", false);
 			if (!r.success) { alert2("Not saved", r.message || "Please try again."); return; }
 			closeTokenForm();
@@ -481,6 +499,36 @@ isReal = compare(signatureHeader, expected) eq 0;</pre>
 			});
 		});
 	}
+
+	// Changes made with tokens on or off, and their log (2026-12-09).
+	$("#igWritesOn").on("change", function () {
+		var box = $(this);
+		var on = box.prop("checked");
+		call("setApiWrites", { writesOn: on }, function (r) {
+			if (!r.success) { box.prop("checked", !on); alert2("Not saved", r.message || "Please try again."); return; }
+			box.prop("checked", r.writesOn);
+			galaxieNotify("Saved", r.writesOn ? "Tokens may change things again." : "Tokens can't change anything now. Reading goes on.", "info");
+		});
+	});
+
+	$("#igActionsShow").on("click", function () {
+		var box = $("#igActions");
+		if (box.is(":visible")) { box.hide(); recolor(); return; }
+		box.html('<div class="igEmpty">Loading...</div>').show();
+		call("getApiActions", {}, function (r) {
+			box.empty();
+			if (!r.success) { box.append($('<div class="igEmpty"></div>').text(r.message || "Couldn't be loaded.")); return; }
+			if (!(r.actions || []).length) { box.append('<div class="igEmpty">No changes made with tokens yet.</div>'); recolor(); return; }
+			var table = $('<table class="igLog"><thead><tr><th>When</th><th>Token</th><th>Change</th><th>Result</th></tr></thead><tbody></tbody></table>');
+			$.each(r.actions, function (i, a) {
+				var who = a.token + (a.user ? " as " + a.user : "") + (a.author && a.author !== a.user ? " for " + a.author : "");
+				var what = $('<td class="igText"></td>').append($("<div></div>").text(a.summary || (a.method + " " + a.route)), $('<span class="k-form-hint"></span>').text(a.method + " " + a.route + (a.address ? " from " + a.address : "")));
+				$("<tr></tr>").append($("<td></td>").text(a.when), $('<td class="igText"></td>').text(who), what, $("<td></td>").text(a.status + (a.result && a.result !== "ok" ? " " + a.result : ""))).appendTo(table.find("tbody"));
+			});
+			box.append(table);
+			recolor();
+		});
+	});
 
 	recolor();
 	drawList();

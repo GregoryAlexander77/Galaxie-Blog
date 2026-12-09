@@ -419,4 +419,72 @@ component displayname="JSoup" hint="Manipulate the DOM with ColdFusion" name="JS
 		return text;
 
 	}
+
+	public string function cleanUntrustedHtml(
+		required string html hint="HTML from outside the admin's editor, eg. a draft sent with an API token.",
+		string iframeHosts="www.youtube.com,youtube.com,www.youtube-nocookie.com,youtube-nocookie.com,player.vimeo.com" hint="The only sites an iframe may show (https only)."
+	) output="false"
+			hint="Cleans HTML that a person didn't type in the admin's editor (2026-12-09, the AI management design's content rules): no scripts, styles, forms, objects or frames, iframes only from the embed list, no on... handlers, and no javascript:, vbscript: or data: addresses (a picture may still be a data: image). Everything else stays as written." {
+
+		var JSoupObj = loadJSoup();
+		var FragmentObj = JSoupObj.parseBodyFragment(arguments.html);
+		var elements = "";
+		var element = "";
+		var attributes = "";
+		var names = [];
+		var name = "";
+		var value = "";
+		var plainValue = "";
+		var source = "";
+		var host = "";
+		var i = 0;
+		var j = 0;
+
+		FragmentObj.outputSettings().prettyPrint(false);
+		FragmentObj.select("script,style,form,input,button,select,textarea,option,optgroup,object,embed,applet,base,link,meta,frame,frameset,noscript,template,svg,math,portal").remove();
+
+		// Iframes: only https pages of the sites on the list, and never with srcdoc.
+		elements = FragmentObj.select("iframe");
+		for (i = elements.size() - 1; i gte 0; i--) {
+			element = elements.get(javaCast("int", i));
+			source = trim(element.attr("src"));
+			host = lCase(reReplace(source, "^https://([^/:?##]+).*$", "\1"));
+			if (not reFindNoCase("^https://", source) or not listFindNoCase(arguments.iframeHosts, host)) {
+				element.remove();
+			}
+		}
+
+		elements = FragmentObj.body().select("*");
+		for (i = 0; i lt elements.size(); i++) {
+			element = elements.get(javaCast("int", i));
+			// Server tags (a name that starts with cf) and namespaced tags go, with what's in them.
+			if (reFindNoCase("^cf|:", element.tagName())) {
+				element.remove();
+				continue;
+			}
+			attributes = element.attributes().asList();
+			names = [];
+			for (j = 0; j lt attributes.size(); j++) {
+				arrayAppend(names, attributes.get(javaCast("int", j)).getKey());
+			}
+			for (name in names) {
+				value = element.attr(name);
+				// What a browser would read: no spaces or control characters, no entities left.
+				plainValue = lCase(reReplace(value, "[[:space:][:cntrl:]]+", "", "all"));
+				if (left(lCase(name), 2) eq "on" or listFindNoCase("srcdoc,formaction,action,xmlns,xlink:href", name)) {
+					element.removeAttr(name);
+				} else if (reFind("^(javascript|vbscript|livescript):", plainValue)) {
+					element.removeAttr(name);
+				} else if (left(plainValue, 5) eq "data:" and not (lCase(element.tagName()) eq "img" and lCase(name) eq "src" and reFind("^data:image/(png|jpe?g|gif|webp);", plainValue))) {
+					element.removeAttr(name);
+				} else if (lCase(name) eq "style" and reFind("expression\(|javascript:|behavior:|-moz-binding|@import", plainValue)) {
+					element.removeAttr(name);
+				}
+			}
+		}
+
+		// The more tag (where the teaser ends) is written back as the editor writes it.
+		return reReplaceNoCase(FragmentObj.body().html(), "<more\s*/?>(\s*</more>)?", "<more/>", "all");
+
+	}
 }

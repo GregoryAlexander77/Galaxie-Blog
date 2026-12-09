@@ -15,6 +15,8 @@ component displayName="ApiToken" persistent="true" table="ApiToken" output="no" 
 	// The user the token works for, when it may change things (2026-12-09): it can do what that user's roles allow, narrowed by its
 	// scopes. Empty for a token that only reads.
 	property name="UserRef" ormtype="int";
+	// The authors it may write drafts for (2026-12-09), a comma list of user ids. Empty: only its own user.
+	property name="AuthorIds" ormtype="string" length="500" default="";
 	property name="Created" ormtype="timestamp";
 	property name="LastUsed" ormtype="timestamp";
 	// Set when revoked; a revoked token is refused at once.
