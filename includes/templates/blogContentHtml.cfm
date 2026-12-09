@@ -190,6 +190,12 @@
 				</nav>
 				</div>
 			</cfif><!---<cfif getPageMode() eq 'category' and not session.isMobile>--->
+			<!--- A Page Collection's own page draws its hero above its title (2026-12-09, found in the hero-editors test: the collection's
+			hero only showed on its card, as nothing on this page drew it). The same hero as a post's: Renderer.renderPageCollectionHero. --->
+			<cfif pageTypeId eq 20>
+				<cfset pageCollectionHeroHtml = createObject("component", application.rendererComponentPath).renderPageCollectionHero(pageCollectionId=homepageCollectionId)>
+				<cfif len(trim(pageCollectionHeroHtml))><div class="pageCollectionHero"><cfoutput>#pageCollectionHeroHtml#</cfoutput></div></cfif>
+			</cfif>
 				<h1 class="topContent" <cfif darkTheme>style="color:ivory"</cfif>><cfoutput>#condensedCardViewLabel#</cfoutput></h1>
 			<cfloop from="1" to="#loopCount#" index="i">
 				<div id="cardContainer" style="width: 100%">
