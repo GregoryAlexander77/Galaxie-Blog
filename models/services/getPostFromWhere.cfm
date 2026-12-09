@@ -62,7 +62,7 @@
 			<cfif structKeyExists(arguments.params,"searchTerms")>
 				<cfscript>
 					if (not structKeyExists(arguments.params, "don'tlogsearch")) {
-						logSearch(arguments.params.searchTerms);
+						variables.blog.visitors.logSearch(arguments.params.searchTerms);
 					}
 					// A members-only post (2026-11-19) is found by the words of its text only by someone who can read it; anyone else finds it by its title.
 					local.searchAccess = structKeyExists(application, "members") ? application.members.searchAccess() : { all: false, members: false, groupIds: "" };
