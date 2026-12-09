@@ -318,6 +318,11 @@ component displayname="DatabaseUpdater" output="false" hint="Brings an existing 
 			createObject("component", replace(application.databaseUpdaterComponentPath, "DatabaseUpdater", "DatabaseOrmTypes")).apply(databaseType, variables.rootDirectory & "models/entities/");
 			// Application.cfc then knows the types are set for this database and does not apply them again.
 			application.ormTypesAppliedFor = databaseType & "|" & variables.rootDirectory;
+			// The flag Application.cfc reads (2026-12-09: kept in the server scope, by folder).
+			if (not structKeyExists(server, "galaxieOrmTypesAppliedFor") or not isStruct(server.galaxieOrmTypesAppliedFor)) {
+				server.galaxieOrmTypesAppliedFor = {};
+			}
+			server.galaxieOrmTypesAppliedFor[variables.rootDirectory] = databaseType;
 		}
 		ORMReload();
 

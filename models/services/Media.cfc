@@ -1,4 +1,7 @@
-component displayName="Media" extends="GalaxieService" output="true" hint="Media, enclosures, videos, maps and carousels. Split out of Galaxie.cfc (2026-11-22); reached as application.blog.media." {
+component displayName="Media" output="true" hint="Media, enclosures, videos, maps and carousels. Split out of Galaxie.cfc (2026-11-22); reached as application.blog.media." {
+	// What every service shares (galaxieServiceShared.cfm, 2026-12-09: included instead of extending a base component, which made
+	// every call with named arguments slow on Adobe ColdFusion).
+	include "galaxieServiceShared.cfm";
 
 	public function removeAllEnclosures(required any csrfToken="" hint="Pass in the csrfToken", required any postId="") output="false" returnformat="json" hint="This removes all post enclosures from a post. This function is not used yet" {
 		// Error params
@@ -845,7 +848,7 @@ component displayName="Media" extends="GalaxieService" output="true" hint="Media
 	}
 
 	public struct function saveImage(
-		required struct actor hint="Who is uploading (see GalaxieService.cfc).",
+		required struct actor hint="Who is uploading (see galaxieServiceShared.cfm).",
 		required string sourcePath hint="The picture, in a temporary folder. It is moved to the blog's folder for this kind of picture.",
 		string mediaProcessType="enclosure" hint="What the picture is for: enclosure, post, gallery, carousel, comment, heroCoverImage, pageCollectionHero, profilePicture, mediaVideoCoverUrl, a theme picture (blogBackgroundImage, logoImage...) and so on. It decides the folder and the extra copies.",
 		string mediaTitle="",

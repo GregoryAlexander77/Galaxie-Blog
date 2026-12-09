@@ -1,4 +1,7 @@
-component displayName="Themes" extends="GalaxieService" output="true" hint="Themes, fonts and the content templates and their output. Split out of Galaxie.cfc (2026-11-22); reached as application.blog.themes." {
+component displayName="Themes" output="true" hint="Themes, fonts and the content templates and their output. Split out of Galaxie.cfc (2026-11-22); reached as application.blog.themes." {
+	// What every service shares (galaxieServiceShared.cfm, 2026-12-09: included instead of extending a base component, which made
+	// every call with named arguments slow on Adobe ColdFusion).
+	include "galaxieServiceShared.cfm";
 
 	// //************************************************************************************************************
 	// 		Page content

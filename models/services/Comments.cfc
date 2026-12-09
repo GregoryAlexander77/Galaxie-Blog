@@ -1,4 +1,7 @@
-component displayName="Comments" extends="GalaxieService" output="true" hint="Comments, replies, moderation, subscribers and reactions. Split out of Galaxie.cfc (2026-11-22); reached as application.blog.comments." {
+component displayName="Comments" output="true" hint="Comments, replies, moderation, subscribers and reactions. Split out of Galaxie.cfc (2026-11-22); reached as application.blog.comments." {
+	// What every service shares (galaxieServiceShared.cfm, 2026-12-09: included instead of extending a base component, which made
+	// every call with named arguments slow on Adobe ColdFusion).
+	include "galaxieServiceShared.cfm";
 
 	// //************************************************************************************************************
 	// 		Comments

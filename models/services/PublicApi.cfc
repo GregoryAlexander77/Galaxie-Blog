@@ -804,7 +804,7 @@ component displayName="PublicApi" output="false" hint="The public API, v1 (2026-
 		return listFindNoCase(arguments.tokenScopes, arguments.routeScope) or listFindNoCase(arguments.tokenScopes, arguments.routeScope & ":write");
 	}
 
-	private struct function tokenActor(required struct token) output="false" hint="The user a token works as (models/services/GalaxieService.cfc actorForUser), or an empty struct when it has none, or the user is gone or inactive." {
+	private struct function tokenActor(required struct token) output="false" hint="The user a token works as (models/services/galaxieServiceShared.cfm actorForUser), or an empty struct when it has none, or the user is gone or inactive." {
 		var rows = [];
 		if (not val(arguments.token.userRef ?: 0)) {
 			return {};

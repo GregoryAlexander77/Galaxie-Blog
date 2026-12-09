@@ -1,4 +1,9 @@
-component displayName="GalaxieService" output="true" hint="What the services split out of Galaxie.cfc share (2026-11-22): the same helper objects Galaxie.cfc makes, the blog's settings (the same struct Galaxie.cfc keeps, so a change is seen everywhere) and Galaxie.cfc itself as variables.blog. Every service in this folder extends it and is made by Galaxie.cfc's init." {
+<!--- What the services in this folder share (2026-12-09). Each service includes this file at the top of its body instead of extending
+a base component: on Adobe ColdFusion 2025 every call with named arguments into a component that extended GalaxieService cost about
+0.15 ms more (profiled 2026-12-09: about 16 ms a page), and with the shared code included the calls cost what they did in 5.2. The
+code is the same as GalaxieService.cfc had: the helper objects Galaxie.cfc makes, its settings (the same struct, so a change is seen
+everywhere), Galaxie.cfc itself as variables.blog, announce() for the hooks, and the acting user (actor) functions. --->
+<cfscript>
 
 	variables.utils = createObject("component", application.utilsComponentPath);
 	variables.roles = structNew();
@@ -66,4 +71,4 @@ component displayName="GalaxieService" output="true" hint="What the services spl
 			throw(type="Galaxie.NotAllowed", message="It needs one of these capabilities: #replace(arguments.capabilities, ",", ", ", "all")#.");
 		}
 	}
-}
+</cfscript>

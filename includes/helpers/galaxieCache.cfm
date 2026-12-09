@@ -99,6 +99,12 @@
 	processCache = true;
 </cfscript>
 
+<!--- 2026-12-09: with caching off, the start of the tag left (exitTemplate below), but its end still ran and wrote every piece to the
+cache on every request. The end leaves too now; what the tag wraps is shown as it is. --->
+<cfif attributes.disabled and thisTag.executionMode neq "start">
+	<cfexit method="exitTag">
+</cfif>
+
 <cfif thisTag.executionMode eq "start">
 	<!--- ****************************************************************************************************************
 		Validation

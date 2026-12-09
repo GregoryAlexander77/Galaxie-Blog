@@ -1,4 +1,7 @@
-component displayName="Users" extends="GalaxieService" output="true" hint="Blog users, signing in, passwords, roles and capabilities. Split out of Galaxie.cfc (2026-11-22); reached as application.blog.users." {
+component displayName="Users" output="true" hint="Blog users, signing in, passwords, roles and capabilities. Split out of Galaxie.cfc (2026-11-22); reached as application.blog.users." {
+	// What every service shares (galaxieServiceShared.cfm, 2026-12-09: included instead of extending a base component, which made
+	// every call with named arguments slow on Adobe ColdFusion).
+	include "galaxieServiceShared.cfm";
 
 	// //*****************************************************************************************
 	// 	User Information

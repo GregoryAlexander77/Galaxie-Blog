@@ -1,4 +1,7 @@
-component displayName="Posts" extends="GalaxieService" output="true" hint="Posts and pages: reading, saving, scheduling and deleting them, related posts, the hero settings saved on a post, popular posts and JSON-LD. Split out of Galaxie.cfc (2026-11-22); reached as application.blog.posts." {
+component displayName="Posts" output="true" hint="Posts and pages: reading, saving, scheduling and deleting them, related posts, the hero settings saved on a post, popular posts and JSON-LD. Split out of Galaxie.cfc (2026-11-22); reached as application.blog.posts." {
+	// What every service shares (galaxieServiceShared.cfm, 2026-12-09: included instead of extending a base component, which made
+	// every call with named arguments slow on Adobe ColdFusion).
+	include "galaxieServiceShared.cfm";
 
 	public void function clearMovingHeroOnPost(required any post hint="A Post entity.") output="false" hint="Takes the post's own moving hero (its scene post-hero-{postId}) off a Post entity that is getting a picture, video, map, carousel, gradient or animation hero (last hero wins, owner 11-05) (11-05, owner: a post had both, and the moving hero hid the new picture). Changes the entity's header only, so it saves with the caller's own entitySave, inside the caller's transaction. A full-page scene is left alone." {
 		var header = arguments.post.getPostHeader() ?: "";
@@ -3184,7 +3187,7 @@ component displayName="Posts" extends="GalaxieService" output="true" hint="Posts
 	}
 
 	// ********************************************************************************************
-	//	The admin's post actions, for any caller (2026-12-09): each takes the acting user (an actor, see GalaxieService.cfc) instead of
+	//	The admin's post actions, for any caller (2026-12-09): each takes the acting user (an actor, see galaxieServiceShared.cfm) instead of
 	//	the session, checks it, and answers the same struct the browser got. api/Posts.cfc calls these with the signed-in user; the
 	//	API will call them with a token's user. Nothing is serialized here.
 	// ********************************************************************************************

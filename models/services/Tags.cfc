@@ -1,4 +1,7 @@
-component displayName="Tags" extends="GalaxieService" output="true" hint="Tags and which posts have them. Split out of Galaxie.cfc (2026-11-22); reached as application.blog.tags." {
+component displayName="Tags" output="true" hint="Tags and which posts have them. Split out of Galaxie.cfc (2026-11-22); reached as application.blog.tags." {
+	// What every service shares (galaxieServiceShared.cfm, 2026-12-09: included instead of extending a base component, which made
+	// every call with named arguments slow on Adobe ColdFusion).
+	include "galaxieServiceShared.cfm";
 
 	// //************************************************************************************************************
 	// 		Tags
@@ -639,7 +642,7 @@ component displayName="Tags" extends="GalaxieService" output="true" hint="Tags a
 		// Tags don't have a pod, there is nothing to flush in the cache
 	}
 
-	public struct function saveTagAs(required struct actor, required string tag, string tagAlias="") output="false" hint="Adds a tag (2026-12-09: for any caller, with the acting user; see GalaxieService.cfc). { success, tagId, tag } and errorMessage when it wasn't added." {
+	public struct function saveTagAs(required struct actor, required string tag, string tagAlias="") output="false" hint="Adds a tag (2026-12-09: for any caller, with the acting user; see galaxieServiceShared.cfm). { success, tagId, tag } and errorMessage when it wasn't added." {
 		var response = { "success": false, "tagId": "", "tag": "" };
 		var errorMessage = "";
 		var tagId = 0;

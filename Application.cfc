@@ -633,6 +633,9 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 		if (isDefined("URL.reloadOrm") and (canReloadByUrl or variables.reinstallIni or variables.reinstallDb or not getInstalled())) {
 			// 2026-10-13: set the long text columns for this database first (see applyDatabaseOrmTypes) - it otherwise runs only when the application starts, so a newly uploaded entity kept varchar(max) and its table was not created on MySQL/MariaDB.
 			structDelete(application, "ormTypesAppliedFor");
+			if (structKeyExists(server, "galaxieOrmTypesAppliedFor") and isStruct(server.galaxieOrmTypesAppliedFor)) {
+				structDelete(server.galaxieOrmTypesAppliedFor, this.rootDirectoryPath);
+			}
 			structDelete(application, "blogRowsLoaded");
 			structDelete(application, "ormHealthChecked");
 			applyDatabaseOrmTypes();
@@ -1535,7 +1538,10 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 			return;
 		}
 
-		if (not (structKeyExists(application, "ormTypesAppliedFor") and application.ormTypesAppliedFor eq databaseType & "|" & this.rootDirectoryPath)) {
+		/* 2026-12-09 (profiled on Adobe ColdFusion 2025): this runs in the constructor, before the application scope is bound, so
+		a flag in the application scope was never seen here and the entity files were read and checked on every request (about 9 ms).
+		The flag is kept in the server scope, by folder, so two blogs on one server each keep their own. ?reloadOrm clears it. */
+		if (not (structKeyExists(server, "galaxieOrmTypesAppliedFor") and isStruct(server.galaxieOrmTypesAppliedFor) and (server.galaxieOrmTypesAppliedFor[this.rootDirectoryPath] ?: "") eq databaseType)) {
 			// Build the component path from the blog's location, like the other components (application.blogComponentPath and so on). A bare 'models' path is looked up from the web root, and a site that has its own common folder (ie gregoryalexander.com/common) will not find it.
 			baseComponentPath = getBaseComponentPath(true);
 			if (len(baseComponentPath)) {
@@ -1544,7 +1550,12 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 				databaseOrmTypes = createObject("component", "models.DatabaseOrmTypes");
 			}
 			databaseOrmTypes.apply(databaseType, this.rootDirectoryPath & "models/entities/");
-			application.ormTypesAppliedFor = databaseType & "|" & this.rootDirectoryPath; // The folder is part of the flag, as the application scope that is visible here can belong to another blog (see getIniValue).
+			lock scope="server" type="exclusive" timeout="5" throwontimeout="false" {
+				if (not structKeyExists(server, "galaxieOrmTypesAppliedFor") or not isStruct(server.galaxieOrmTypesAppliedFor)) {
+					server.galaxieOrmTypesAppliedFor = {};
+				}
+				server.galaxieOrmTypesAppliedFor[this.rootDirectoryPath] = databaseType;
+			}
 		}
 
 	}

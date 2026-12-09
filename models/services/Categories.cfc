@@ -1,4 +1,7 @@
-component displayName="Categories" extends="GalaxieService" output="true" hint="Categories and which posts are in them. Split out of Galaxie.cfc (2026-11-22); reached as application.blog.categories." {
+component displayName="Categories" output="true" hint="Categories and which posts are in them. Split out of Galaxie.cfc (2026-11-22); reached as application.blog.categories." {
+	// What every service shares (galaxieServiceShared.cfm, 2026-12-09: included instead of extending a base component, which made
+	// every call with named arguments slow on Adobe ColdFusion).
+	include "galaxieServiceShared.cfm";
 
 	// //************************************************************************************************************
 	// 		Categories
@@ -925,7 +928,7 @@ component displayName="Categories" extends="GalaxieService" output="true" hint="
 		return Data;
 	}
 
-	public struct function saveCategoryAs(required struct actor, string parentCategoryId="0", required string category, string categoryAlias="") output="false" hint="Adds a category (2026-12-09: for any caller, with the acting user; see GalaxieService.cfc). { success, errorMessage, categoryId, parentCategoryRef, category }." {
+	public struct function saveCategoryAs(required struct actor, string parentCategoryId="0", required string category, string categoryAlias="") output="false" hint="Adds a category (2026-12-09: for any caller, with the acting user; see galaxieServiceShared.cfm). { success, errorMessage, categoryId, parentCategoryRef, category }." {
 		var response = { "success": false, "errorMessage": "" };
 		var errorMessage = "";
 		var categoryId = 0;

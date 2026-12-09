@@ -1,4 +1,7 @@
-component displayName="Visitors" extends="GalaxieService" output="true" hint="Visitors: the visitor, admin and error logs, IP addresses and user agents, bans and bad bots, search queries and the log clean-up. Split out of Galaxie.cfc (2026-11-22); reached as application.blog.visitors." {
+component displayName="Visitors" output="true" hint="Visitors: the visitor, admin and error logs, IP addresses and user agents, bans and bad bots, search queries and the log clean-up. Split out of Galaxie.cfc (2026-11-22); reached as application.blog.visitors." {
+	// What every service shares (galaxieServiceShared.cfm, 2026-12-09: included instead of extending a base component, which made
+	// every call with named arguments slow on Adobe ColdFusion).
+	include "galaxieServiceShared.cfm";
 
 	// //*****************************************************************************************
 	// 	Logging Functions

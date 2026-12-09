@@ -1,4 +1,7 @@
-component displayName="PageCollections" extends="GalaxieService" output="true" hint="Page collections, the menu and the homepage settings. Split out of Galaxie.cfc (2026-11-22); reached as application.blog.pageCollections." {
+component displayName="PageCollections" output="true" hint="Page collections, the menu and the homepage settings. Split out of Galaxie.cfc (2026-11-22); reached as application.blog.pageCollections." {
+	// What every service shares (galaxieServiceShared.cfm, 2026-12-09: included instead of extending a base component, which made
+	// every call with named arguments slow on Adobe ColdFusion).
+	include "galaxieServiceShared.cfm";
 
 	// //******************************************************************************************************************
 	// 			Page Collections - a themed index linking out to two or more Pages (e.g. a Portfolio). Membership is
@@ -920,7 +923,7 @@ component displayName="PageCollections" extends="GalaxieService" output="true" h
 	}
 
 	// ********************************************************************************************
-	//	The admin's page collection actions, for any caller (2026-12-09): they take the acting user (see GalaxieService.cfc) and answer
+	//	The admin's page collection actions, for any caller (2026-12-09): they take the acting user (see galaxieServiceShared.cfm) and answer
 	//	the same struct the browser got.
 	// ********************************************************************************************
 

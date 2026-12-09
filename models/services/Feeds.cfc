@@ -1,4 +1,7 @@
-component displayName="Feeds" extends="GalaxieService" output="true" hint="The RSS and Atom feeds. Split out of Galaxie.cfc (2026-11-22); reached as application.blog.feeds." {
+component displayName="Feeds" output="true" hint="The RSS and Atom feeds. Split out of Galaxie.cfc (2026-11-22); reached as application.blog.feeds." {
+	// What every service shares (galaxieServiceShared.cfm, 2026-12-09: included instead of extending a base component, which made
+	// every call with named arguments slow on Adobe ColdFusion).
+	include "galaxieServiceShared.cfm";
 
 	// //*****************************************************************************************
 	// 	RSS
