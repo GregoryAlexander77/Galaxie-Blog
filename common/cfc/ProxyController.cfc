@@ -3877,6 +3877,8 @@
 		<cfargument name="emailSubscriber" required="no" default="true" hint="Determines whether to email the subscribers">
 			
 		<cfset local.releasedPostIds = []>
+		<!--- IndexNow (2026-12-09): each row's state before the change, so a release or unrelease from the grid is sent too. --->
+		<cfset local.indexNowStates = {}>
 		<cfset response[ "promptToEmailSubscriber" ] = false />
 			
 		<!--- Verify the csrftoken. --->
@@ -3926,6 +3928,7 @@
 				<!--- Update the database. --->
 				<!--- Load the post entity. --->
 				<cfset PostDbObj = entityLoad("Post", { PostId = postId }, "true" )>
+				<cfif application.blog.getIndexNow().isOn()><cfset local.indexNowStates[postId] = application.blog.getIndexNow().snapshot(postId)></cfif>
 				<!--- Set the approved column --->
 				<cfset PostDbObj.setReleased( "#released#" )>
 				<!--- Save it --->
@@ -3938,6 +3941,11 @@
 			</cfloop>
 
 		</cftransaction>
+
+		<!--- IndexNow (2026-12-09): the grid didn't tell the search engines; the post editor's save does. --->
+		<cfloop collection="#local.indexNowStates#" item="local.indexNowPostId">
+			<cfset application.blog.getIndexNow().changed(local.indexNowPostId, local.indexNowStates[local.indexNowPostId])>
+		</cfloop>
 
 		<!--- Send email if a post was just released. This read arguments.released and arguments.postId, which this function doesn't have, so
 		every save from the Posts and Pages grids failed and was undone (2026-12-02). --->
@@ -3999,6 +4007,9 @@
 		<!--- Secure this function. This will abort the page and set a 403 status code if the user is not logged in --->
 		<cfset secureFunction('ReleasePost')>
 
+		<!--- IndexNow (2026-12-09): the state before the change, so a release or unrelease from the grid is sent too. --->
+		<cfset local.indexNowState = application.blog.getIndexNow().isOn() ? application.blog.getIndexNow().snapshot(arguments.postId) : {}>
+
 		<cftransaction>
 
 			<!--- Update the database. --->
@@ -4010,6 +4021,8 @@
 			<cfset EntitySave(PostDbObj)>
 
 		</cftransaction>
+
+		<cfif not structIsEmpty(local.indexNowState)><cfset application.blog.getIndexNow().changed(arguments.postId, local.indexNowState)></cfif>
 				
 		<!--- Send email if the post was just released. --->
 		<cfif arguments.released and emailSubscriber>
@@ -4075,6 +4088,8 @@
 		<!--- Use the deserialize function to get at the underlying data. --->
 		<cfset thisStruct = deserializeJson(thisStr, false)>
 
+		<cfset local.indexNowStates = {}>
+
 		<cftransaction>
 			<!--- Now that we have a clean array of structures, loop thru the array and get to the underlying values that were sent in the grid. ---> 
 			<!--- Loop thru the struct. --->
@@ -4094,6 +4109,8 @@
 				<!--- Load the entity. --->
 				<!--- postId is the loop's value from the grid row. arguments.postId does not exist in this function, so using it made the lookup fail and nothing was removed. --->
 				<cfset PostDbObj = entityLoad("Post", { PostId = postId }, "true" )>
+				<!--- IndexNow (2026-12-09): where it was, if it was live, so the search engines drop it. --->
+				<cfif application.blog.getIndexNow().isOn()><cfset local.indexNowStates[postId] = application.blog.getIndexNow().snapshot(postId)></cfif>
 				<!--- Set the remove column to true --->
 				<cfset PostDbObj.setRemove(1)>
 				<!--- Save it --->
@@ -4104,6 +4121,11 @@
 			</cfloop>
 
 		</cftransaction>
+
+		<!--- IndexNow (2026-12-09): the grid didn't tell the search engines; the post editor's delete does. --->
+		<cfloop collection="#local.indexNowStates#" item="local.indexNowPostId">
+			<cfset application.blog.getIndexNow().changed(local.indexNowPostId, local.indexNowStates[local.indexNowPostId])>
+		</cfloop>
 					
 		<!--- flush the cache --->
 		<cfcache action="flush"></cfcache>
@@ -4139,6 +4161,9 @@
 		<!--- Secure this function. This will abort the page and set a 403 status code if the user is not logged in --->
 		<cfset secureFunction('ReleasePost')>
 			
+		<!--- IndexNow (2026-12-09): where it was, if it was live, so the search engines drop it. --->
+		<cfset local.indexNowState = application.blog.getIndexNow().isOn() ? application.blog.getIndexNow().snapshot(arguments.postId) : {}>
+
 		<cftransaction>
 
 			<!--- Update the database. --->
@@ -4150,6 +4175,8 @@
 			<cfset EntitySave(PostDbObj)>
 
 		</cftransaction>
+
+		<cfif not structIsEmpty(local.indexNowState)><cfset application.blog.getIndexNow().changed(arguments.postId, local.indexNowState)></cfif>
 
 		<!--- flush the cache --->
 		<cfcache action="flush"></cfcache>
