@@ -263,12 +263,12 @@ at most once a day, one at a time, in the background. --->
 	linkList = listAppend(linkList, "javascript:createAdminInterfaceWindow(7);");
 	imageList = listAppend(imageList, "/assets/images/icons/userProfile.gif");
 	// Site Wizard (5.0, 2026-10-19): the wizard that makes a new install the owner's own site - a full page, not a window.
-	// The icon is a placeholder (a copy of settings.gif) until the owner makes one.
+	// Icon: siteWizard.gif, the owner's own (2026-12-09).
 	if (listFindNoCase(currentUserCapabilityList, 'EditServerSetting') gt 0) {
 		iconList = listAppend(iconList, 'SiteSetup');
 		titleList = listAppend(titleList, 'Site Wizard');
 		linkList = listAppend(linkList, application.baseUrl & "/admin/setup.cfm");
-		imageList = listAppend(imageList, "/assets/images/icons/siteSetup.gif");
+		imageList = listAppend(imageList, "/assets/images/icons/siteWizard.gif");
 	}
 	if (listFindNoCase(currentUserCapabilityList, 'EditServerSetting') gt 0) {
 		iconList = listAppend(iconList, 'BlogSettings');
