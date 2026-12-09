@@ -89,7 +89,7 @@ Posts
 	<cfoutput query="getBlogCfcPosts">
 
 		<!--- Clean up my own artifacts (only applies to GalaxieBlog v1 and not BlogCfc --->
-		<cfset body = replaceNoCase('</postData> ', body)>
+		<cfset body = replaceNoCase(body, '</postData> ', '', 'all')>
 
 		<!--- Invoke the insertNewPost function. This will return the new postId --->
 		<cfinvoke component="#application.blog.posts#" method="insertNewPost" returnvariable="postId">
