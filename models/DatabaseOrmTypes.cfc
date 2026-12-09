@@ -118,12 +118,13 @@ component displayname="DatabaseOrmTypes" output="false" hint="Sets the long text
 
 			for (propertyName in variables.longTextProperties[entityName]) {
 
-				// The property tag starts with the name, followed by the ormtype and an optional sqltype.
+				// The property starts with the name, followed by the ormtype and an optional sqltype. It is a script
+				// property (2026-12-09: the entities are in cfscript) or, in a copy changed by hand, a cfproperty tag.
 				// (The pattern is split after "<" because Lucee reads "<cf" inside a script string as the start of a tag.)
-				propertyPattern = '(<' & 'cfproperty\s+name="#propertyName#"\s+)ormtype="[^"]*"(\s+sqltype="[^"]*")?';
+				propertyPattern = '((?:<' & 'cf)?property\s+name="#propertyName#"\s+)ormtype="[^"]*"(\s+sqltype="[^"]*")?';
 
 				if (not reFind(propertyPattern, updated)) {
-					throw(type = "GalaxieBlog.DatabaseOrmTypes", message = "The #entityName#.#propertyName# property could not be found in #filePath#. The cfproperty tag must start with the name, ormtype and (optionally) sqltype attributes, in that order.");
+					throw(type = "GalaxieBlog.DatabaseOrmTypes", message = "The #entityName#.#propertyName# property could not be found in #filePath#. The property must start with the name, ormtype and (optionally) sqltype attributes, in that order.");
 				}
 
 				updated = reReplace(updated, propertyPattern, "\1" & getTypeAttributes(flavorName, entityName, propertyName), "one");
