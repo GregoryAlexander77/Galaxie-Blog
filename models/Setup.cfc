@@ -330,7 +330,10 @@ private struct function decodeDataUrl(required string dataUrl, string what="The 
 	}
 	// The type from the first bytes: PNG, JPG, GIF, WebP; SVG is text, so it is taken from the label.
 	if (arrayLen(bytes) gte 12) {
-		head = binaryEncode(createObject("java", "java.util.Arrays").copyOfRange(bytes, javacast("int", 0), javacast("int", 12)), "hex");
+		// Not java.util.Arrays.copyOfRange: Lucee 7 can't match it to a CFML binary (2026-12-10).
+		local.headBytes = createObject("java", "java.io.ByteArrayOutputStream").init();
+		local.headBytes.write(bytes, javacast("int", 0), javacast("int", 12));
+		head = binaryEncode(local.headBytes.toByteArray(), "hex");
 	}
 	if (left(head, 16) eq "89504E470D0A1A0A") {
 		ext = "png";

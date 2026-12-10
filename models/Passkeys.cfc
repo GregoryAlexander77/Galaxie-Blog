@@ -81,6 +81,12 @@ component displayName="Passkeys" output="false" hint="Passkeys (WebAuthn, 2026-1
 		return createObject("java", "java.security.MessageDigest").getInstance("SHA-256").digest(arguments.bytes);
 	}
 
+	private binary function firstBytes(required binary bytes, required numeric count) output="false" hint="The first count bytes. Not java.util.Arrays.copyOfRange: Lucee 7 can't match it to a CFML binary (argument type mismatch, 2026-12-10), so passkeys failed there." {
+		var out = createObject("java", "java.io.ByteArrayOutputStream").init();
+		out.write(arguments.bytes, javacast("int", 0), javacast("int", min(arguments.count, arrayLen(arguments.bytes))));
+		return out.toByteArray();
+	}
+
 	private binary function utf8(required string text) output="false" {
 		return charsetDecode(arguments.text, "utf-8");
 	}
@@ -140,7 +146,7 @@ component displayName="Passkeys" output="false" hint="Passkeys (WebAuthn, 2026-1
 			return "The device's answer was too short.";
 		}
 		buffer = createObject("java", "java.nio.ByteBuffer").wrap(arguments.authData);
-		rpIdHash = createObject("java", "java.util.Arrays").copyOfRange(arguments.authData, javacast("int", 0), javacast("int", 32));
+		rpIdHash = firstBytes(arguments.authData, 32);
 		if (not createObject("java", "java.security.MessageDigest").isEqual(rpIdHash, sha256(utf8(site.rpId)))) {
 			return "The passkey belongs to another site.";
 		}
