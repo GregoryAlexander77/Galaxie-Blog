@@ -494,12 +494,112 @@ at most once a day, one at a time, in the background. --->
 		return false;
 	}//..function reloadOrmObjects()
 </script>
+<!--- The passkey prompt (2026-12-10, roadmap: "Offer a passkey after two-step sign-in"). After a code and "remember this device",
+someone with no passkey is asked once whether they'd like one (models/TwoStep.cfc passkeyPromptDue). Not when the admin was opened at
+a window from a link: the prompt would cover the window they came for. The comments prompt below waits until it's closed. --->
+<cfset offerPasskeyNow = false>
+<cfif not structKeyExists(URL, "open")>
+	<cftry>
+		<cfif not structKeyExists(application, "signIn") or not structKeyExists(application.signIn, "encryptText")>
+			<cfset application.signIn = createObject("component", application.modelsComponentPath & ".SignIn").init()>
+		</cfif>
+		<cfset offerPasskeyNow = createObject("component", application.modelsComponentPath & ".TwoStep").init(application.signIn).passkeyPromptDue()>
+		<cfcatch type="any"><cfset offerPasskeyNow = false></cfcatch>
+	</cftry>
+</cfif>
+<script type="<cfoutput>#scriptTypeString#</cfoutput>">
+	// What runs when the passkey prompt is closed, or straight away when there is none.
+	var adminHomeAfterPasskeyPrompt = [];
+</script>
+<cfif offerPasskeyNow>
+<div id="passkeyPrompt" style="display: none;">
+	<p style="margin-top: 0;"><strong>Sign in faster next time?</strong></p>
+	<p>Add a passkey and you can use your fingerprint, face, PIN or phone instead of typing a code. Your password is still asked for. It only takes a moment.</p>
+	<p id="passkeyPromptMessage" style="font-weight: bold;" role="status"></p>
+	<div style="text-align: right; margin-top: 14px;">
+		<button type="button" id="passkeyPromptNever" class="k-button" title="Don't show this again. You can still add a passkey from your user window.">Don't ask again</button>
+		<button type="button" id="passkeyPromptLater" class="k-button" style="margin-left: 6px;" title="Ask me after my next sign-in with a code">Not now</button>
+		<button type="button" id="passkeyPromptAdd" class="k-button k-primary" style="margin-left: 6px;">Add a passkey</button>
+	</div>
+</div>
+<script type="<cfoutput>#scriptTypeString#</cfoutput>">
+	$(function () {
+		var url = "<cfoutput>#application.baseUrl#</cfoutput>/api/SignIn.cfc?method=";
+		var token = "<cfoutput>#csrfToken#</cfoutput>";
+		var box = $("#passkeyPrompt");
+		var note = $("#passkeyPromptMessage");
+		var answered = false;
+		function call(method, data, done) {
+			jQuery.ajax({ type: "post", url: url + method, data: $.extend({ csrfToken: token }, data || {}), dataType: "json",
+				success: function (r) { if (typeof r === "string") { try { r = JSON.parse(r); } catch (e) { r = {}; } } done(r || {}); },
+				error: function () { done({ success: false, message: "The server could not be reached. Please try again." }); } });
+		}
+		function fromB64url(v) { var s = String(v).replace(/-/g, "+").replace(/_/g, "/"); while (s.length % 4) { s += "="; } var b = atob(s), a = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) { a[i] = b.charCodeAt(i); } return a.buffer; }
+		function toB64url(buf) { var a = new Uint8Array(buf), b = ""; for (var i = 0; i < a.length; i++) { b += String.fromCharCode(a[i]); } return btoa(b).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); }
+		function runAfter() { while (adminHomeAfterPasskeyPrompt.length) { try { adminHomeAfterPasskeyPrompt.shift()(); } catch (e) {} } }
+		// A browser that can't make passkeys isn't asked; it is asked again after a sign-in on one that can.
+		if (!window.PublicKeyCredential || !navigator.credentials) { runAfter(); return; }
+		var win = box.kendoWindow({ title: "Add a passkey?", modal: true, width: "<cfoutput>#session.isMobile ? '92%' : '460px'#</cfoutput>", actions: ["Close"],
+			close: function () {
+				// Closing it with the x is the same as Not now.
+				if (!answered) { answered = true; call("passkeyPromptAnswer", { answer: "later" }, function () {}); }
+				setTimeout(function () { try { win.destroy(); } catch (e) {} runAfter(); }, 0);
+			}
+		}).data("kendoWindow");
+		function answer(value) { answered = true; call("passkeyPromptAnswer", { answer: value }, function () {}); win.close(); }
+		$("#passkeyPromptLater").on("click", function () { answer("later"); });
+		$("#passkeyPromptNever").on("click", function () { answer("never"); });
+		$("#passkeyPromptAdd").on("click", function () {
+			var buttons = box.find("button").prop("disabled", true);
+			note.text("Follow what your browser asks.");
+			call("adminPasskeyOptions", {}, function (r) {
+				if (!r.success) { note.text(r.message || "Please sign in again."); buttons.prop("disabled", false); return; }
+				var o = r.options;
+				navigator.credentials.create({ publicKey: {
+					challenge: fromB64url(o.challenge), rp: o.rp, user: { id: fromB64url(o.user.id), name: o.user.name, displayName: o.user.displayName },
+					pubKeyCredParams: [ { type: "public-key", alg: -7 }, { type: "public-key", alg: -257 } ],
+					authenticatorSelection: { residentKey: "preferred", userVerification: "preferred" },
+					excludeCredentials: $.map(o.excludeCredentials || [], function (id) { return { type: "public-key", id: fromB64url(id) }; }),
+					timeout: o.timeout, attestation: "none" } })
+				.then(function (cred) {
+					var res = cred.response;
+					if (!res.getPublicKey || !res.getAuthenticatorData || !res.getPublicKeyAlgorithm) { note.text("This browser is too old to add a passkey. Please update it, or add one later from your user window."); buttons.prop("disabled", false); return; }
+					call("adminPasskeyRegister", { credential: JSON.stringify({ id: cred.id, clientDataJSON: toB64url(res.clientDataJSON), authenticatorData: toB64url(res.getAuthenticatorData()),
+						publicKey: toB64url(res.getPublicKey()), publicKeyAlgorithm: res.getPublicKeyAlgorithm() }) }, function (r2) {
+						if (r2.success) {
+							answered = true;
+							call("passkeyPromptAnswer", { answer: "added" }, function () {});
+							note.text("Your passkey is added. Next time, use it instead of a code.");
+							box.find("#passkeyPromptNever, #passkeyPromptLater").hide();
+							$("#passkeyPromptAdd").text("Done").prop("disabled", false).off("click").on("click", function () { win.close(); });
+						} else {
+							note.text(r2.message || "The passkey couldn't be added.");
+							buttons.prop("disabled", false);
+						}
+					});
+				}, function (e) {
+					note.text(e && e.name === "NotAllowedError" ? "The passkey wasn't made (it was cancelled, or took too long). You can try again." : (e && e.name === "InvalidStateError" ? "This device already has a passkey for you." : "The passkey didn't work on this device."));
+					buttons.prop("disabled", false);
+				});
+			});
+		});
+		box.show();
+		win.center().open();
+	});
+</script>
+<cfelse>
+<script type="<cfoutput>#scriptTypeString#</cfoutput>">
+	$(function () { while (adminHomeAfterPasskeyPrompt.length) { try { adminHomeAfterPasskeyPrompt.shift()(); } catch (e) {} } });
+</script>
+</cfif>
 <!--- If there are any unapproved comments, launch a prompt asking the user if they want to review the comments. Not when the admin
-was opened at a window from a link (?open=, 2026-10-22): the prompt would cover the window they came for. --->
+was opened at a window from a link (?open=, 2026-10-22): the prompt would cover the window they came for. Since 2026-12-10 it waits
+for the passkey prompt above. --->
 <cfif recentCommentCount gt 0 and not structKeyExists(URL, "open")>
 	
 <script type="<cfoutput>#scriptTypeString#</cfoutput>">
 	// Prompt the user
+	adminHomeAfterPasskeyPrompt.push(function () {
 	$.when(kendo.ui.ExtYesNoDialog.show({ 
 		title: "Unapproved Comments.", 
 		message: "There are <cfoutput>#recentCommentCount#</cfoutput> comments that have not been approved. Do you want to review?",
@@ -510,6 +610,7 @@ was opened at a window from a link (?open=, 2026-10-22): the prompt would cover 
 			// Launch the grid
 			createAdminInterfaceWindow(1, 'recentComments');
 		}
+	});
 	});
 </script>
 </cfif><!---<cfif recentCommentCount gt 0>--->

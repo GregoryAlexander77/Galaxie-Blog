@@ -184,6 +184,15 @@ component displayName="SignIn" extends="ApiBase" output="false" hint="Signing in
 		if (application.serverProduct eq 'Lucee') { return result; } else { return serializeJSON(result); }
 	}
 
+	remote function passkeyPromptAnswer(any csrfToken = "", any answer = "later") returnformat="json" output="false" hint="The admin home's passkey prompt (2026-12-10): later (Not now), never (Don't ask again) or added. { success }." {
+		var result = { "success": false };
+		if (cgi.request_method eq "POST" and application.Udf.isLoggedIn() and verifyCsrfToken(arguments.csrfToken) and listFind("later,never,added", arguments.answer)) {
+			twoStepObj().answerPasskeyPrompt(arguments.answer);
+			result = { "success": true };
+		}
+		if (application.serverProduct eq 'Lucee') { return result; } else { return serializeJSON(result); }
+	}
+
 	remote function adminPasskeyRemove(any csrfToken = "", any passkeyId = "0") returnformat="json" output="false" hint="The user window: removes one of the signed-in user's passkeys." {
 		var result = { "success": false, "message": "Please sign in again." };
 		if (cgi.request_method eq "POST" and application.Udf.isLoggedIn() and verifyCsrfToken(arguments.csrfToken) and isNumeric(arguments.passkeyId)) {

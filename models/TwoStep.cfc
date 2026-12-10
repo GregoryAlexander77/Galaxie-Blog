@@ -119,6 +119,44 @@ component displayName="TwoStep" output="false" hint="Two-step sign-in for the ad
 		} catch (any cfcatch) { return false; }
 	}
 
+	/* ****************************************************************************************************************
+		The passkey prompt (2026-12-10, roadmap: "Offer a passkey after two-step sign-in"). Someone who types a code and ticks
+		"remember this device" and has no passkey yet gets asked, when the admin home opens, whether they'd like to add one:
+		Add a passkey, Not now (asked again after the next such sign-in) or Don't ask again (kept per user in SignInSetting).
+		The user window's Add a passkey works either way.
+	***************************************************************************************************************** */
+	public boolean function shouldOfferPasskey(required numeric userId) output="false" hint="Whether to ask this user to add a passkey: none yet, and they didn't say Don't ask again. Never stops a sign-in." {
+		try {
+			return arguments.userId gt 0 and not hasPasskeys(arguments.userId) and variables.signIn.getSetting(passkeyPromptSettingName(arguments.userId), "0") neq "1";
+		} catch (any cfcatch) {
+			return false;
+		}
+	}
+
+	public void function answerPasskeyPrompt(required string answer hint="later, never or added") output="false" hint="The signed-in user answered the prompt: it isn't shown again in this session, and never again after never." {
+		var userId = currentUserId();
+		structDelete(session, "offerPasskey");
+		if (arguments.answer eq "never" and userId gt 0) {
+			variables.signIn.setSetting(passkeyPromptSettingName(userId), "1");
+			cflog(file="galaxieSignIn", type="information", text="#session.userName#: don't offer a passkey again.");
+		}
+	}
+
+	public boolean function passkeyPromptDue() output="false" hint="For the admin home: whether to ask the signed-in user now (checked again, in case they added one in another tab)." {
+		if (not (session.offerPasskey ?: false)) {
+			return false;
+		}
+		if (not shouldOfferPasskey(currentUserId())) {
+			structDelete(session, "offerPasskey");
+			return false;
+		}
+		return true;
+	}
+
+	private string function passkeyPromptSettingName(required numeric userId) output="false" {
+		return "passkeyPromptOff_" & int(arguments.userId);
+	}
+
 	public boolean function pendingHasCode() output="false" hint="At the code step: whether this person has an authenticator app (so the code box is shown)." {
 		return pendingStage() eq "code" and isOn(session.twoStepPending.userId);
 	}
@@ -405,6 +443,10 @@ component displayName="TwoStep" output="false" hint="Two-step sign-in for the ad
 		arguments.remember = arguments.remember and deviceDays() gt 0;
 		if (arguments.remember) {
 			rememberDevice(pending.userId);
+			// The passkey prompt (2026-12-10, roadmap: "Offer a passkey after two-step sign-in"): the admin home asks once.
+			if (shouldOfferPasskey(pending.userId)) {
+				session.offerPasskey = true;
+			}
 		}
 		cflog(file="galaxieSignIn", type="information", text="#pending.userName# signed in with a two-step code#structKeyExists(checked, 'recovery') ? ' (a recovery code)' : ''##arguments.remember ? ', this device remembered for ' & deviceDays() & ' days' : ''#.");
 		return { "success": true, "message": "" };
