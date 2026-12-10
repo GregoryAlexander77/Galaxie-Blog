@@ -1508,9 +1508,9 @@
 		  </tr>
 		  <tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
 		  <tr><td colspan="2" class="#blockClass#"><blockquote class="k-notification-info"><p>While test mode is checked, the test keys are used and no real money moves: pay with Stripe's test card 4242 4242 4242 4242, any future date and any 3 digits. Uncheck it when you're ready to take real payments.</p></blockquote></td></tr>
-		  <tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+		  <!--- The callout, what's still needed and the Test mode checkbox are one section, with no line inside it, so the callout
+		  clearly goes with Test mode (2026-12-10, owner). --->
 		  <tr><td colspan="2" class="#blockClass#"><cfif paymentStatus.ready>Ready to take #paymentStatus.testMode ? 'test' : 'real'# payments.<cfelse>Still needed for #paymentStatus.testMode ? 'test' : 'real'# payments: #encodeForHtml(arrayToList(paymentStatus.missing, ', '))#.</cfif></td></tr>
-		  <tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
 		  <tr>
 			<td class="#blockClass#" align="right" valign="top"><label for="paymentTestMode">Test mode:</label></td>
 			<td class="#blockClass#">
