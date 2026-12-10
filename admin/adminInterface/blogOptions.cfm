@@ -859,6 +859,99 @@
 	</div>
 	</li>
 
+	<!---//***********************************************************************************************
+						Sharing
+	//************************************************************************************************--->
+	<!--- Share buttons (2026-11-23, owner; right after Search and Analytics since 2026-12-10): under each post, and on pages when chosen. Saved with the rest of Blog Options
+	(saveBlogOptions, sharePosted); models/services/Sharing.cfc. --->
+	<cfset shareSettings = application.blog.sharing.getSettings()>
+	<li>
+		Sharing
+	<div class="k-content">
+	<div style="padding: 15px;">
+		<input type="hidden" name="sharePosted" value="1">
+		<cfset blockClass = HtmlUtilsObj.getKendoClass('')>
+		<table id="sharingTable" align="center" class="k-content adminBlocks" width="100%" cellpadding="5" cellspacing="0" style="table-layout: fixed">
+		<colgroup><col style="width: 20%"><col></colgroup>
+		<cfoutput>
+		  <tr>
+			<td colspan="2" class="#blockClass#">Buttons under each post that let readers share it. They are plain links to each site's own share page: nothing from Facebook, X or the others is loaded on your pages, and nothing about your readers is sent anywhere until they click. The picture and words the post shows on those sites come from its title, description and cover picture.</td>
+		  </tr>
+		  <tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+		  <tr>
+			<td class="#blockClass#" align="right">Show them:</td>
+			<td class="#blockClass#">
+				<input type="checkbox" class="k-checkbox" id="sharePosts" name="sharePosts" value="1"<cfif shareSettings.posts> checked</cfif>> <label for="sharePosts">Under posts</label><br>
+				<input type="checkbox" class="k-checkbox" id="sharePages" name="sharePages" value="1"<cfif shareSettings.pages> checked</cfif>> <label for="sharePages">On pages too</label> <span class="k-form-hint">(never on booking or shop pages)</span>
+			</td>
+		  </tr>
+		  <cfset blockClass = HtmlUtilsObj.getKendoClass(blockClass)>
+		  <tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+		  <tr>
+			<td colspan="2" class="#blockClass#">The buttons, in this order. Instagram has no way to take a link from a web page: on a phone its button opens the phone's own share menu, where Instagram is; on a computer it copies the link. Mastodon asks the reader for their server once. More opens the phone's own share menu, and shows only on devices that have one.</td>
+		  </tr>
+		  <tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+		  <tr>
+			<td class="#blockClass#" align="right" valign="top">Buttons:</td>
+			<td class="#blockClass#">
+				<!--- Each site is its own tile in a grid, so they're easy to tell apart (2026-12-10, owner). A phone mark shows the
+				buttons a phone shows: the first four checked and More, or the first five where there's no share menu
+				(includes/templates/content/shareButtons.cfm, max-width 640px). --->
+				<style>
+					##shareNetworkGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 6px; margin: 2px 0 8px; }
+					##shareNetworkGrid .shareNetworkTile { display: flex; align-items: center; gap: 6px; padding: 7px 10px; border: 1px solid rgba(128,128,128,.45); border-radius: 4px; }
+					##shareNetworkGrid .shareNetworkTile.on { background-image: linear-gradient(rgba(128,128,128,.12), rgba(128,128,128,.12)); }
+					##shareNetworkGrid .shareNetworkTile label { flex: 1; cursor: pointer; }
+					##shareNetworkGrid .shareNetworkTile i.shareNetworkIcon { width: 18px; text-align: center; }
+					##shareNetworkGrid .sharePhoneMark { visibility: hidden; opacity: .75; }
+					##shareNetworkGrid .shareNetworkTile.onPhone .sharePhoneMark { visibility: visible; }
+				</style>
+				<div id="shareNetworkGrid">
+				<cfset shareXOn = false>
+				<cfloop array="#application.blog.sharing.getNetworkChoices()#" index="shareChoice">
+					<cfif shareChoice.key eq "x" and shareChoice.on><cfset shareXOn = true></cfif>
+					<div class="shareNetworkTile<cfif shareChoice.on> on</cfif>" data-key="#shareChoice.key#"><input type="checkbox" class="k-checkbox" id="share_#shareChoice.key#" name="shareNetworks" value="#shareChoice.key#"<cfif shareChoice.on> checked</cfif>> <label for="share_#shareChoice.key#"><i class="#shareChoice.icon# shareNetworkIcon" aria-hidden="true"></i> #encodeForHtml(shareChoice.label)#</label><i class="fa-solid fa-mobile-screen-button sharePhoneMark" title="Shows on phones" aria-hidden="true"></i></div>
+				</cfloop>
+				</div>
+				<span class="k-form-hint">Phones show five buttons, so the row fits on one line: the first four you check, then More, which opens the phone's own share menu with every app. Where a phone has no share menu, the first five show. <i class="fa-solid fa-mobile-screen-button" aria-hidden="true"></i> marks the ones a phone shows.</span>
+				<script>
+					(function () {
+						var grid = $("##shareNetworkGrid");
+						function markPhone() {
+							var count = 0;
+							grid.find(".shareNetworkTile").each(function () {
+								var tile = $(this), on = tile.find("input").prop("checked");
+								tile.toggleClass("on", on);
+								var onPhone = on && (tile.data("key") === "native" || count < 4);
+								if (on && tile.data("key") !== "native") { count++; }
+								tile.toggleClass("onPhone", onPhone);
+							});
+						}
+						grid.on("change", "input", markPhone);
+						// The X user name only matters while X is checked (2026-12-10, owner); hidden, it keeps its value and is still saved.
+						grid.on("change", "##share_x", function () { $(".shareXRow").toggle(this.checked); });
+						markPhone();
+					})();
+				</script>
+			</td>
+		  </tr>
+		  <cfset blockClass = HtmlUtilsObj.getKendoClass(blockClass)>
+		  <cfset shareXStyle = shareXOn ? '' : ' style="display: none;"'>
+		  <tr class="blockSpacer shareXRow"#shareXStyle#><td colspan="2" class="border #blockClass#"></td></tr>
+		  <tr class="shareXRow"#shareXStyle#>
+			<td colspan="2" class="#blockClass#">Your X user name, if you have one. A share on X then ends with "via @yourname", and X knows the post is from your account.</td>
+		  </tr>
+		  <tr class="blockSpacer shareXRow"#shareXStyle#><td colspan="2" class="border #blockClass#"></td></tr>
+		  <tr class="shareXRow"#shareXStyle#>
+			<td class="#blockClass#" align="right"><label for="shareXHandle">X user name:</label></td>
+			<td class="#blockClass#">@<input type="text" id="shareXHandle" name="shareXHandle" class="k-textbox" maxlength="16" value="#encodeForHtmlAttribute(shareSettings.xHandle)#" style="width: 200px;"></td>
+		  </tr>
+		</cfoutput>
+		</table>
+	</div>
+	</div>
+	</li>
+
 	<li>
 		Jquery Location and Kendo UI
 	<div class="k-content">
@@ -1755,99 +1848,6 @@
 	</div>
 	</li>
 			
-	<!---//***********************************************************************************************
-						Sharing
-	//************************************************************************************************--->
-	<!--- Share buttons (2026-11-23, owner): under each post, and on pages when chosen. Saved with the rest of Blog Options
-	(saveBlogOptions, sharePosted); models/services/Sharing.cfc. --->
-	<cfset shareSettings = application.blog.sharing.getSettings()>
-	<li>
-		Sharing
-	<div class="k-content">
-	<div style="padding: 15px;">
-		<input type="hidden" name="sharePosted" value="1">
-		<cfset blockClass = HtmlUtilsObj.getKendoClass('')>
-		<table id="sharingTable" align="center" class="k-content adminBlocks" width="100%" cellpadding="5" cellspacing="0" style="table-layout: fixed">
-		<colgroup><col style="width: 20%"><col></colgroup>
-		<cfoutput>
-		  <tr>
-			<td colspan="2" class="#blockClass#">Buttons under each post that let readers share it. They are plain links to each site's own share page: nothing from Facebook, X or the others is loaded on your pages, and nothing about your readers is sent anywhere until they click. The picture and words the post shows on those sites come from its title, description and cover picture.</td>
-		  </tr>
-		  <tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
-		  <tr>
-			<td class="#blockClass#" align="right">Show them:</td>
-			<td class="#blockClass#">
-				<input type="checkbox" class="k-checkbox" id="sharePosts" name="sharePosts" value="1"<cfif shareSettings.posts> checked</cfif>> <label for="sharePosts">Under posts</label><br>
-				<input type="checkbox" class="k-checkbox" id="sharePages" name="sharePages" value="1"<cfif shareSettings.pages> checked</cfif>> <label for="sharePages">On pages too</label> <span class="k-form-hint">(never on booking or shop pages)</span>
-			</td>
-		  </tr>
-		  <cfset blockClass = HtmlUtilsObj.getKendoClass(blockClass)>
-		  <tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
-		  <tr>
-			<td colspan="2" class="#blockClass#">The buttons, in this order. Instagram has no way to take a link from a web page: on a phone its button opens the phone's own share menu, where Instagram is; on a computer it copies the link. Mastodon asks the reader for their server once. More opens the phone's own share menu, and shows only on devices that have one.</td>
-		  </tr>
-		  <tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
-		  <tr>
-			<td class="#blockClass#" align="right" valign="top">Buttons:</td>
-			<td class="#blockClass#">
-				<!--- Each site is its own tile in a grid, so they're easy to tell apart (2026-12-10, owner). A phone mark shows the
-				buttons a phone shows: the first four checked and More, or the first five where there's no share menu
-				(includes/templates/content/shareButtons.cfm, max-width 640px). --->
-				<style>
-					##shareNetworkGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 6px; margin: 2px 0 8px; }
-					##shareNetworkGrid .shareNetworkTile { display: flex; align-items: center; gap: 6px; padding: 7px 10px; border: 1px solid rgba(128,128,128,.45); border-radius: 4px; }
-					##shareNetworkGrid .shareNetworkTile.on { background-image: linear-gradient(rgba(128,128,128,.12), rgba(128,128,128,.12)); }
-					##shareNetworkGrid .shareNetworkTile label { flex: 1; cursor: pointer; }
-					##shareNetworkGrid .shareNetworkTile i.shareNetworkIcon { width: 18px; text-align: center; }
-					##shareNetworkGrid .sharePhoneMark { visibility: hidden; opacity: .75; }
-					##shareNetworkGrid .shareNetworkTile.onPhone .sharePhoneMark { visibility: visible; }
-				</style>
-				<div id="shareNetworkGrid">
-				<cfset shareXOn = false>
-				<cfloop array="#application.blog.sharing.getNetworkChoices()#" index="shareChoice">
-					<cfif shareChoice.key eq "x" and shareChoice.on><cfset shareXOn = true></cfif>
-					<div class="shareNetworkTile<cfif shareChoice.on> on</cfif>" data-key="#shareChoice.key#"><input type="checkbox" class="k-checkbox" id="share_#shareChoice.key#" name="shareNetworks" value="#shareChoice.key#"<cfif shareChoice.on> checked</cfif>> <label for="share_#shareChoice.key#"><i class="#shareChoice.icon# shareNetworkIcon" aria-hidden="true"></i> #encodeForHtml(shareChoice.label)#</label><i class="fa-solid fa-mobile-screen-button sharePhoneMark" title="Shows on phones" aria-hidden="true"></i></div>
-				</cfloop>
-				</div>
-				<span class="k-form-hint">Phones show five buttons, so the row fits on one line: the first four you check, then More, which opens the phone's own share menu with every app. Where a phone has no share menu, the first five show. <i class="fa-solid fa-mobile-screen-button" aria-hidden="true"></i> marks the ones a phone shows.</span>
-				<script>
-					(function () {
-						var grid = $("##shareNetworkGrid");
-						function markPhone() {
-							var count = 0;
-							grid.find(".shareNetworkTile").each(function () {
-								var tile = $(this), on = tile.find("input").prop("checked");
-								tile.toggleClass("on", on);
-								var onPhone = on && (tile.data("key") === "native" || count < 4);
-								if (on && tile.data("key") !== "native") { count++; }
-								tile.toggleClass("onPhone", onPhone);
-							});
-						}
-						grid.on("change", "input", markPhone);
-						// The X user name only matters while X is checked (2026-12-10, owner); hidden, it keeps its value and is still saved.
-						grid.on("change", "##share_x", function () { $(".shareXRow").toggle(this.checked); });
-						markPhone();
-					})();
-				</script>
-			</td>
-		  </tr>
-		  <cfset blockClass = HtmlUtilsObj.getKendoClass(blockClass)>
-		  <cfset shareXStyle = shareXOn ? '' : ' style="display: none;"'>
-		  <tr class="blockSpacer shareXRow"#shareXStyle#><td colspan="2" class="border #blockClass#"></td></tr>
-		  <tr class="shareXRow"#shareXStyle#>
-			<td colspan="2" class="#blockClass#">Your X user name, if you have one. A share on X then ends with "via @yourname", and X knows the post is from your account.</td>
-		  </tr>
-		  <tr class="blockSpacer shareXRow"#shareXStyle#><td colspan="2" class="border #blockClass#"></td></tr>
-		  <tr class="shareXRow"#shareXStyle#>
-			<td class="#blockClass#" align="right"><label for="shareXHandle">X user name:</label></td>
-			<td class="#blockClass#">@<input type="text" id="shareXHandle" name="shareXHandle" class="k-textbox" maxlength="16" value="#encodeForHtmlAttribute(shareSettings.xHandle)#" style="width: 200px;"></td>
-		  </tr>
-		</cfoutput>
-		</table>
-	</div>
-	</div>
-	</li>
-
 	<!---//***********************************************************************************************
 						Logging
 	//************************************************************************************************--->
