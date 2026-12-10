@@ -2435,8 +2435,16 @@
 		  <tr>
 			<td colspan="2" class="<cfoutput>#thisContentClass#</cfoutput>">
 				<p>Load it from Cloudflare's network (cdnjs), which is fast, with this server as a backup; or from this server only, if you'd rather visitors' browsers didn't contact a third party.<cfif not gsapHasLocal> This server doesn't have the files yet (assets/libs/gsap3/), so that choice isn't available.</cfif></p>
-				<label><input type="radio" class="k-radio" name="gsapLibrarySource" value="cdn" onchange="saveGsapLibrarySource();"<cfif gsapLibrarySource neq "local" or not gsapHasLocal> checked</cfif>> Cloudflare (cdnjs), with this server as a backup</label><br>
-				<label><input type="radio" class="k-radio" name="gsapLibrarySource" value="local" onchange="saveGsapLibrarySource();"<cfif gsapLibrarySource eq "local" and gsapHasLocal> checked</cfif><cfif not gsapHasLocal> disabled</cfif>> This server only</label>
+			</td>
+		  </tr>
+		  <!--- The two choices are their own row, the next color, with room between them (2026-12-10, owner). --->
+		  <cfsilent><cfset thisContentClass = HtmlUtilsObj.getKendoClass(thisContentClass)></cfsilent>
+		  <tr height="1px"><td colspan="2" class="border <cfoutput>#thisContentClass#</cfoutput>"></td></tr>
+		  <tr>
+			<td align="right" valign="top" class="<cfoutput>#thisContentClass#</cfoutput>" style="width: 20%; padding-top: 10px;">Load GSAP from:</td>
+			<td class="<cfoutput>#thisContentClass#</cfoutput>" style="padding-top: 10px; padding-bottom: 10px;">
+				<label style="display: block; margin-bottom: 10px;"><input type="radio" class="k-radio" name="gsapLibrarySource" value="cdn" onchange="saveGsapLibrarySource();"<cfif gsapLibrarySource neq "local" or not gsapHasLocal> checked</cfif>> Cloudflare (cdnjs), with this server as a backup</label>
+				<label style="display: block;"><input type="radio" class="k-radio" name="gsapLibrarySource" value="local" onchange="saveGsapLibrarySource();"<cfif gsapLibrarySource eq "local" and gsapHasLocal> checked</cfif><cfif not gsapHasLocal> disabled</cfif>> This server only</label>
 				<span id="gsapLibrarySaved" class="k-form-hint"></span>
 				<script>
 					function saveGsapLibrarySource() {
