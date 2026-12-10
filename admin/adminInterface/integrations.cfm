@@ -21,14 +21,10 @@ its docs and its tokens (models/services/PublicApi.cfc). --->
 	#integrationsWindow table.igLog { width: 100%; border-collapse: collapse; }
 	#integrationsWindow table.igLog td, #integrationsWindow table.igLog th { padding: 4px 6px; border-top: 1px solid rgba(128,128,128,.25); text-align: left; vertical-align: top; }
 	#integrationsWindow table.igLog td.igText { word-break: break-word; max-width: 320px; }
-	/* Help for whoever builds the other side is an info callout, like the other admin windows' (blockquote.k-notification-info,
-	   blogContentCss.cfm); "shown only this once" is a warning callout. Code sits in its own block that scrolls sideways instead
-	   of breaking a line in the middle (2026-12-10, owner). */
+	/* "Shown only this once" is a warning callout (blockquote.k-notification-warning, blogContentCss.cfm; 2026-12-10, owner). What a
+	   receiving service gets is on galaxieblog.org (Receiving Galaxie Webhooks). */
 	#integrationsWindow blockquote.k-notification-info, #integrationsWindow blockquote.k-notification-warning { margin: 0; }
 	#integrationsWindow blockquote p { margin: 0 0 8px; }
-	#integrationsWindow pre.igCode { white-space: pre; overflow-x: auto; font-family: Consolas, "Courier New", monospace; font-size: 90%; line-height: 1.45;
-		margin: 4px 0 10px; padding: 8px 10px; border: 1px solid rgba(128,128,128,.35); border-radius: 4px; background: rgba(128,128,128,.08); }
-	#integrationsWindow blockquote > pre.igCode:last-child { margin-bottom: 0; }
 	#integrationsWindow .igScopes label { display: flex; align-items: flex-start; gap: 6px; margin: 3px 0; max-width: 95%; }
 	#integrationsWindow .igScopes label .k-checkbox { flex: none; margin-top: .25em; }
 	/* The parts a token may use, in three groups (2026-12-10, owner): each part is a box, its name, and one line about it. */
@@ -138,21 +134,9 @@ its docs and its tokens (models/services/PublicApi.cfc). --->
 	<cfset igHelpClass = HtmlUtilsObj.getKendoClass(igLogClass)>
 	<tr data-ig="help" class="blockSpacer"><td colspan="2" class="#igHelpClass# border"></td></tr>
 	<tr data-ig="help"><td colspan="2" class="#igHelpClass#">
-		<h4 class="adminBlockHeading">What the other service gets</h4>
-		<blockquote class="k-notification-info">
-			<p>A POST with a JSON body. The <code>id</code> is the same on every try, so a repeat can be ignored.</p>
-<pre class="igCode">{ "id", "event", "occurred", "blog": { "name", "url" }, "data": { ... } }</pre>
-			<p>These headers come with it:</p>
-<pre class="igCode">X-Galaxie-Event
-X-Galaxie-Delivery
-X-Galaxie-Timestamp
-X-Galaxie-Signature</pre>
-			<p>The signature is <code>sha256=</code> followed by the HMAC-SHA256 of the timestamp, a dot and the body, with the secret, in
-			lower-case hex. To check it in CFML:</p>
-<pre class="igCode">expected = "sha256=" &amp; lCase(hmac(
-    timestampHeader &amp; "." &amp; body, secret, "HmacSHA256", "utf-8"));
-isReal = compare(signatureHeader, expected) eq 0;</pre>
-		</blockquote>
+		<h4 class="adminBlockHeading">For whoever receives them</h4>
+		<a href="https://galaxieblog.org/receiving-galaxie-webhooks" target="_blank" rel="noopener">Receiving Galaxie Webhooks</a> on galaxieblog.org
+		shows what the other service gets, how it can check that a message came from your blog, and every event.
 	</td></tr>
 
 	<!--- The public API (2026-11-23): its address, docs and tokens. --->
