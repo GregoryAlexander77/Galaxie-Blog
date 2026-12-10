@@ -41,9 +41,6 @@ component displayName="Plugins" output="false" hint="Plugins (2026-11-23): finds
 	 */
 	public void function ensureLoaded(required any hooks) output="false" {
 		var row = "";
-		if (not structKeyExists(application, "galaxiePluginsCapabilityChecked")) {
-			ensureManageCapability();
-		}
 		if (structKeyExists(application, "galaxiePluginsLoaded")) {
 			return;
 		}
@@ -191,6 +188,7 @@ component displayName="Plugins" output="false" hint="Plugins (2026-11-23): finds
 		if (not structKeyExists(session, "userName") or not application.Udf.isLoggedIn()) {
 			return false;
 		}
+		ensureManageCapability();
 		try {
 			owner = application.blog.users.getBlogOwner();
 			if (arrayLen(owner) and compareNoCase(owner[1]["UserName"] ?: "", session.userName) eq 0) {
@@ -215,16 +213,26 @@ component displayName="Plugins" output="false" hint="Plugins (2026-11-23): finds
 	}
 
 	/**
-	 * @hint Makes the Manage plugins capability (ManagePlugins) when the blog doesn't have it yet (2026-12-10), once per start of the
-	 * blog. It takes the place of the owner's old checkbox: when the owner had let administrators turn plugins on and off, the
-	 * Administrator role gets the capability. Never throws: with no tables yet, it tries again at the next start.
+	 * @hint Makes the Manage plugins capability (ManagePlugins) when the blog doesn't have it yet (2026-12-10). It takes the place of
+	 * the owner's old checkbox: when the owner had let administrators turn plugins on and off, the Administrator role gets the
+	 * capability. canManage() and the Roles window call it. It is called when the windows need it, not as the blog starts: on Lucee
+	 * the first request after a restart lost what it saved. It stops checking once it finds the capability there and the old
+	 * setting carried over. Never throws.
 	 */
 	public void function ensureManageCapability() output="false" {
 		var capability = "";
 		var admins = [];
-		var link = "";
+		var oldSetting = "";
+		if (structKeyExists(application, "galaxiePluginsCapabilityChecked")) {
+			return;
+		}
 		try {
 			capability = ormExecuteQuery("FROM Capability WHERE CapabilityName = :name", { name: "ManagePlugins" });
+			oldSetting = getSetting(variables.ownSettings, "administratorsMayManage", "0");
+			if (arrayLen(capability) and oldSetting neq "1") {
+				application.galaxiePluginsCapabilityChecked = now();
+				return;
+			}
 			if (not arrayLen(capability)) {
 				transaction {
 					capability = entityNew("Capability");
@@ -238,22 +246,16 @@ component displayName="Plugins" output="false" hint="Plugins (2026-11-23): finds
 			} else {
 				capability = capability[1];
 			}
-			if (getSetting(variables.ownSettings, "administratorsMayManage", "0") eq "1") {
+			if (oldSetting eq "1") {
 				admins = ormExecuteQuery("FROM Role WHERE BlogRef.BlogId = :blogId AND RoleName = :name", { blogId: javaCast("int", blogId()), name: "Administrator" });
 				if (arrayLen(admins) and not arrayLen(ormExecuteQuery("FROM RoleCapability WHERE RoleRef = :role AND CapabilityRef = :capability", { role: admins[1], capability: capability }))) {
-					transaction {
-						link = entityNew("RoleCapability");
-						link.setBlogRef(application.BlogDbObj);
-						link.setRoleRef(admins[1]);
-						link.setCapabilityRef(capability);
-						link.setDate(now());
-						entitySave(link);
-					}
+					queryExecute("INSERT INTO RoleCapability (BlogRef, RoleRef, CapabilityRef, Date) VALUES (:blogId, :roleId, :capId, :now)", {
+						blogId: { value: blogId(), cfsqltype: "cf_sql_integer" }, roleId: { value: admins[1].getRoleId(), cfsqltype: "cf_sql_integer" },
+						capId: { value: capability.getCapabilityId(), cfsqltype: "cf_sql_integer" }, now: { value: now(), cfsqltype: "cf_sql_timestamp" } });
 				}
 				// Carried over: the old setting isn't read again.
 				setSetting(variables.ownSettings, "administratorsMayManage", "moved");
 			}
-			application.galaxiePluginsCapabilityChecked = now();
 		} catch (any capabilityError) {
 			cflog(file="galaxiePlugins", type="error", text="The Manage plugins capability couldn't be made: #capabilityError.message#");
 		}

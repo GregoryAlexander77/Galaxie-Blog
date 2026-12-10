@@ -1029,6 +1029,8 @@ component displayName="Users" output="true" hint="Blog users, signing in, passwo
 	}
 
 	public array function getRolesForWindow() output="false" hint="Every role of this blog: [{ id, name, description, builtIn, locked, capabilities (ids), users (names), groups (count) }], by name." {
+		// Manage plugins (2026-12-10) is made here and in Plugins.cfc canManage(), the first time it is needed.
+		application.blog.plugins.ensureManageCapability();
 		var blogId = application.BlogDbObj.getBlogId();
 		var roles = ormExecuteQuery("FROM Role WHERE BlogRef.BlogId = :blogId ORDER BY RoleName", { blogId: javaCast("int", blogId) });
 		var caps = queryExecute("SELECT RoleRef, CapabilityRef FROM RoleCapability WHERE BlogRef = :blogId", { blogId: { value: blogId, cfsqltype: "cf_sql_integer" } });
@@ -1075,18 +1077,20 @@ component displayName="Users" output="true" hint="Blog users, signing in, passwo
 		var wanted = [];
 		var capId = "";
 		var cap = "";
-		var link = "";
 		var same = [];
+		var roleKey = 0;
 		var pluginCap = ormExecuteQuery("SELECT CapabilityId FROM Capability WHERE CapabilityName = :name", { name: "ManagePlugins" });
 		var pluginCapId = arrayLen(pluginCap) ? val(pluginCap[1]) : 0;
 		var hadPlugins = false;
 		if (arguments.roleId) {
-			role = entityLoadByPK("Role", javaCast("int", arguments.roleId));
-			if (isNull(role)) {
+			// Read with SQL, not as an entity: see the save below.
+			role = queryExecute("SELECT RoleName FROM Role WHERE RoleId = :roleId AND BlogRef = :blogId",
+				{ roleId: { value: arguments.roleId, cfsqltype: "cf_sql_integer" }, blogId: { value: blogId, cfsqltype: "cf_sql_integer" } });
+			if (not role.recordCount) {
 				return { "success": false, "message": "That role isn't there any more. Close this window and open Roles again." };
 			}
-			if (listFindNoCase(builtInRoleNames(), role.getRoleName())) {
-				name = role.getRoleName();
+			if (listFindNoCase(builtInRoleNames(), role.RoleName)) {
+				name = role.RoleName;
 			}
 			hadPlugins = pluginCapId and queryExecute("SELECT RoleCapabilityId FROM RoleCapability WHERE RoleRef = :roleId AND CapabilityRef = :capId",
 				{ roleId: { value: arguments.roleId, cfsqltype: "cf_sql_integer" }, capId: { value: pluginCapId, cfsqltype: "cf_sql_integer" } }).recordCount gt 0;
@@ -1127,43 +1131,49 @@ component displayName="Users" output="true" hint="Blog users, signing in, passwo
 				arrayAppend(wanted, pluginCapId);
 			}
 		}
-		transaction {
-			if (not arguments.roleId) {
-				role = entityNew("Role");
-				role.setBlogRef(application.BlogDbObj);
-				role.setRoleUuid(createUUID());
-			}
+		// A new role is made through ORM; a role that is there and its capabilities are saved with plain SQL: through ORM, Lucee
+		// refused the save when the session held a second copy of the Blog entity (2026-12-10).
+		roleKey = arguments.roleId;
+		if (not arguments.roleId) {
+			role = entityNew("Role");
+			role.setBlogRef(entityLoadByPK("Blog", javaCast("int", blogId)));
+			role.setRoleUuid(createUUID());
 			role.setRoleName(name);
 			role.setDescription(left(trim(arguments.description), 125));
 			role.setDate(variables.blog.blogNow());
-			entitySave(role);
+			transaction {
+				entitySave(role);
+			}
 			ormFlush();
-			queryExecute("DELETE FROM RoleCapability WHERE RoleRef = :roleId", { roleId: { value: role.getRoleId(), cfsqltype: "cf_sql_integer" } });
+			roleKey = role.getRoleId();
+		}
+		// Nothing of this session's is saved below: clearing it keeps Lucee from flushing entities loaded earlier in the request.
+		ormClearSession();
+		transaction {
+			queryExecute("UPDATE Role SET RoleName = :name, Description = :description WHERE RoleId = :roleId", {
+				name: { value: name, cfsqltype: "cf_sql_varchar" }, description: { value: left(trim(arguments.description), 125), cfsqltype: "cf_sql_varchar" },
+				roleId: { value: roleKey, cfsqltype: "cf_sql_integer" } });
+			queryExecute("DELETE FROM RoleCapability WHERE RoleRef = :roleId", { roleId: { value: roleKey, cfsqltype: "cf_sql_integer" } });
 			for (capId in wanted) {
-				link = entityNew("RoleCapability");
-				link.setBlogRef(application.BlogDbObj);
-				link.setRoleRef(role);
-				link.setCapabilityRef(entityLoadByPK("Capability", javaCast("int", capId)));
-				link.setDate(variables.blog.blogNow());
-				entitySave(link);
+				queryExecute("INSERT INTO RoleCapability (BlogRef, RoleRef, CapabilityRef, Date) VALUES (:blogId, :roleId, :capId, :now)", {
+					blogId: { value: blogId, cfsqltype: "cf_sql_integer" }, roleId: { value: roleKey, cfsqltype: "cf_sql_integer" },
+					capId: { value: capId, cfsqltype: "cf_sql_integer" }, now: { value: variables.blog.blogNow(), cfsqltype: "cf_sql_timestamp" } });
 			}
 		}
-		ormFlush();
-		ormClearSession();
 		refreshOwnCapabilities();
-		return { "success": true, "message": name & " is saved.", "roleId": role.getRoleId() };
+		return { "success": true, "message": name & " is saved.", "roleId": javaCast("int", roleKey) };
 	}
 
 	public struct function deleteRoleFromWindow(required numeric roleId) output="false" hint="Deletes a role that isn't built in, that no user has and that no group is given: { success, message }." {
-		var role = entityLoadByPK("Role", javaCast("int", arguments.roleId));
 		var params = { roleId: { value: arguments.roleId, cfsqltype: "cf_sql_integer" } };
+		var role = queryExecute("SELECT RoleName FROM Role WHERE RoleId = :roleId", params);
 		var users = "";
 		var groups = {};
-		if (isNull(role)) {
+		if (not role.recordCount) {
 			return { "success": true, "message": "It was already deleted." };
 		}
-		if (listFindNoCase(builtInRoleNames(), role.getRoleName())) {
-			return { "success": false, "message": role.getRoleName() & " comes with Galaxie and can't be deleted." };
+		if (listFindNoCase(builtInRoleNames(), role.RoleName)) {
+			return { "success": false, "message": role.RoleName & " comes with Galaxie and can't be deleted." };
 		}
 		users = queryExecute("SELECT COUNT(*) AS Users FROM UserRole WHERE RoleRef = :roleId", params);
 		if (val(users.Users)) {
@@ -1177,8 +1187,7 @@ component displayName="Users" output="true" hint="Blog users, signing in, passwo
 			queryExecute("DELETE FROM RoleCapability WHERE RoleRef = :roleId", params);
 			queryExecute("DELETE FROM Role WHERE RoleId = :roleId", params);
 		}
-		ormClearSession();
-		return { "success": true, "message": role.getRoleName() & " is deleted." };
+		return { "success": true, "message": role.RoleName & " is deleted." };
 	}
 
 	private void function refreshOwnCapabilities() output="false" hint="The signed-in user's own capabilities come from their roles when they sign in; after a role changes, theirs are read again. Everyone else gets the change the next time they sign in." {
