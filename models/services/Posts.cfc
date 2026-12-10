@@ -1347,7 +1347,7 @@ component displayName="Posts" output="true" hint="Posts and pages: reading, savi
 					mapCount = mapCount + 1;
 				}
 				// Determine if there is a scroll magic scene. We are doing this in order to load scroll magic only when it is needed. We only know if there may be a scene if the post header contains a cfinclude, or when there is a script with the string 'new ScrollMagic'.
-				if (Data[i]["PostHeader"] contains '<' & 'cfincludeTemplate>' or Data[i]["PostHeader"] contains 'new ScrollMagic') {
+				if (structKeyExists(postRow, "PostHeader") and (Data[i]["PostHeader"] contains '<' & 'cfincludeTemplate>' or Data[i]["PostHeader"] contains 'new ScrollMagic')) {
 					loadScrollMagic = true;
 				}
 			}
