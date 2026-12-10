@@ -614,6 +614,33 @@ for the passkey prompt above. --->
 	});
 </script>
 </cfif><!---<cfif recentCommentCount gt 0>--->
+<!--- Waiting for you (2026-12-10): Approve and Decline. --->
+<script type="<cfoutput>#scriptTypeString#</cfoutput>">
+	$(function () {
+		$("#adminWaiting").on("click", ".adminWaitingApprove, .adminWaitingDecline", function () {
+			var row = $(this).closest(".adminWaitingRow");
+			var approve = $(this).hasClass("adminWaitingApprove");
+			var buttons = row.find("button").prop("disabled", true);
+			var result = row.find(".adminWaitingResult").text(approve ? "Doing it..." : "");
+			jQuery.ajax({ type: "post", url: "<cfoutput>#application.baseUrl#</cfoutput>/api/Approvals.cfc?method=decide", dataType: "json",
+				data: { csrfToken: "<cfoutput>#csrfToken#</cfoutput>", requestId: row.data("request"), decision: approve ? "approve" : "decline" },
+				success: function (r) {
+					if (typeof r === "string") { try { r = JSON.parse(r); } catch (e) { r = {}; } }
+					r = r || {};
+					var status = r.request && r.request.status;
+					if (r.success || status === "failed") {
+						row.find(".adminWaitingButtons").empty();
+						result.text(status === "declined" ? "Declined." : (r.message || (r.success ? "Done." : "It couldn't be done.")));
+					} else {
+						result.text(r.message || "Please try again.");
+						buttons.prop("disabled", false);
+					}
+				},
+				error: function (jqXHR) { if (jqXHR.status === 403) { createLoginWindow(); } else { result.text("The server could not be reached. Please try again."); buttons.prop("disabled", false); } }
+			});
+		});
+	});
+</script>
 <cfsilent>
 <!--- 
 	Debugging
@@ -760,6 +787,41 @@ for the passkey prompt above. --->
 						<div id="adminHomeSearchResults" class="adminHomeSearchResults k-content" role="list" style="display: none;"></div>
 					</div>
 					<cfset homeBlock = "k-content">
+					<!--- Waiting for you (2026-12-10, approval requests): changes a program asked for with an API token, such as publishing a
+					draft, that wait for this person's yes (models/services/Approvals.cfc). Only when there are some. Approve does the change
+					as this person; a publish under another author's name shows here for them, and as "waiting for" them to others. --->
+					<cfscript>
+						homeApprovals = [];
+						try {
+							homeApprovals = application.blog.approvals.waitingFor({ "kind": "browser", "userId": session.userId ?: 0, "userName": session.userName ?: "", "roles": session.roles ?: "", "capabilities": session.capabilityList ?: "", "tokenId": 0 });
+						} catch (any cfcatch) {
+							homeApprovals = [];
+						}
+					</cfscript>
+					<cfif arrayLen(homeApprovals)>
+					<div class="adminHomeSection #homeBlock#" id="adminWaiting">
+						<h5 class="adminHomeHeading">Waiting for you</h5>
+						<cfloop array="#homeApprovals#" index="approval">
+						<div class="adminWaitingRow k-content" data-request="#approval.id#">
+							<div class="adminWaitingText">
+								<div class="adminWaitingWhat"><cfif len(approval.link)><a href="#encodeForHtmlAttribute(approval.link)#" target="_blank" rel="noopener" title="Look at it first (opens in a new tab)">#encodeForHtml(approval.summary)#</a><cfelse>#encodeForHtml(approval.summary)#</cfif></div>
+								<div class="adminWaitingWho">Asked by #encodeForHtml(approval.token)#<cfif not structIsEmpty(approval.author)> for #encodeForHtml(approval.author.name)#</cfif>, #encodeForHtml(dateTimeFormat(application.blog.getBlogDateTime(application.blog.publicApi.parseSince(approval.asked)), "mmm d, h:nn tt"))#</div>
+								<cfif len(approval.note)><div class="adminWaitingNote">"#encodeForHtml(approval.note)#"</div></cfif>
+								<div class="adminWaitingResult" role="status"></div>
+							</div>
+							<div class="adminWaitingButtons">
+							<cfif approval.canDecide>
+								<button type="button" class="k-button k-primary adminWaitingApprove" title="Do it now, as you">Approve</button>
+								<button type="button" class="k-button adminWaitingDecline" title="Nothing changes; the program is told it was declined">Decline</button>
+							<cfelse>
+								<span class="adminWaitingFor">Waiting for #encodeForHtml(approval.waitingFor)#</span>
+							</cfif>
+							</div>
+						</div>
+						</cfloop>
+					</div>
+					<cfset homeBlock = "k-alt">
+					</cfif>
 					<div class="adminHomeSection adminHomeQuick #homeBlock#" id="adminUpNext" data-signature="#encodeForHtmlAttribute(upNextSignature ?: "")#">
 						<h5 class="adminHomeHeading">Up next</h5>
 						<cfif upNextWantsSuggestion and not upNextShowsSuggestion><p class="adminHomeCaughtUp">All caught up. Here are some things to do.</p></cfif>
@@ -1167,6 +1229,13 @@ for the passkey prompt above. --->
 			.adminComingUpRow:hover, .adminComingUpRow:focus { outline: 1px solid var(--homeAccent); }
 			.adminComingUpWhen { font-size: 13px; }
 			.adminComingUpWaiting { opacity: .75; }
+			/* Waiting for you (2026-12-10). */
+			.adminWaitingRow { display: flex; align-items: center; gap: 12px; padding: 10px 12px; margin-bottom: 8px; border-radius: 6px; text-align: left; flex-wrap: wrap; }
+			.adminWaitingText { flex: 1 1 280px; min-width: 0; }
+			.adminWaitingWhat { font-weight: bold; word-break: break-word; }
+			.adminWaitingWho, .adminWaitingNote, .adminWaitingFor { opacity: .8; font-size: 90%; margin-top: 2px; }
+			.adminWaitingResult { font-weight: bold; margin-top: 4px; }
+			.adminWaitingButtons { display: flex; gap: 6px; align-items: center; }
 			.adminComingUpRow .adminTrafficNote { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 			.adminTrafficLink { cursor: pointer; } .adminTrafficLink:hover, .adminTrafficLink:focus { border-color: var(--homeAccent); outline: none; }
 			.adminTrafficTitle { font-weight: bold; margin-bottom: 8px; }

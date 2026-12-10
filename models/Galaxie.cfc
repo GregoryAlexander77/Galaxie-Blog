@@ -97,6 +97,8 @@ component displayName="Galaxie" output="true" hint="Galaxie Blog's main cfc. Han
 		this.users = createObject("component", application.modelsComponentPath & ".services.Users").init(this);
 		this.visitors = createObject("component", application.modelsComponentPath & ".services.Visitors").init(this);
 		this.feeds = createObject("component", application.modelsComponentPath & ".services.Feeds").init(this);
+		// Approval requests (2026-12-10): changes asked for with an API token that wait for a person's yes.
+		this.approvals = createObject("component", application.modelsComponentPath & ".services.Approvals").init(this);
 		return this;
 	}
 

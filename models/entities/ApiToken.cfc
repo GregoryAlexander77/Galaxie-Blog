@@ -17,6 +17,12 @@ component displayName="ApiToken" persistent="true" table="ApiToken" output="no" 
 	property name="UserRef" ormtype="int";
 	// The authors it may write drafts for (2026-12-09), a comma list of user ids. Empty: only its own user.
 	property name="AuthorIds" ormtype="string" length="500" default="";
+	// Trusted to publish (2026-12-10, off by default, set only in the Integrations window): a publish or schedule it asks for is
+	// done at once instead of waiting for approval, but only for posts whose byline is the person who made the token, and only
+	// while the blog's "Trusted tokens may publish" switch is on. Never deletes. 1 or 0.
+	property name="Trusted" ormtype="int" default="0";
+	// The admin user who made the token (2026-12-10). A trusted token publishes in their name.
+	property name="CreatedByRef" ormtype="int" default="0";
 	property name="Created" ormtype="timestamp";
 	property name="LastUsed" ormtype="timestamp";
 	// Set when revoked; a revoked token is refused at once.

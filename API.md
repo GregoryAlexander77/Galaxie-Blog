@@ -76,6 +76,38 @@ curl -H "Authorization: Bearer glx_..." -H "Content-Type: application/json" \
   - `<more/>` marks where the teaser ends.
 - **The byline** comes from the request's `authorId`, which must be one of the token's *Writes for* authors. If the token has only one author, that author is used. With no authors ticked, the byline is the user the token works as.
 
+## Asking for approval
+
+Some changes never happen on a token's say alone. A program asks for them with `POST /requests`, and a person says yes or no. The request waits on the admin home page under **Waiting for you**, and an email goes out too. Nothing changes until someone approves it.
+
+```
+curl -H "Authorization: Bearer glx_..." -H "Content-Type: application/json" \
+  -d '{"action": "publish", "id": 42, "note": "Ready when you are."}' \
+  "https://www.example.com/api/v1/requests"
+```
+
+The answer is `202` with the request, and its `status` is `waiting`. Ask `GET /requests/{id}` later to see the answer, or listen for the `approval.decided` webhook. `GET /requests` lists the token's requests, newest first. `DELETE /requests/{id}` withdraws one that still waits. Asking for the same thing again while it waits gives back the request already there.
+
+| Action | What it does | Send too | Token part |
+|---|---|---|---|
+| `publish` | Publishes a draft now | | *publish:request* |
+| `schedule` | Publishes a draft at a time | `at`, an ISO time in the future | *publish:request* |
+| `unpublish` | Takes a live post down (it becomes a draft) | | *publish:request* |
+| `alias` | Changes a post's address | `alias` | *publish:request* |
+| `delete` | Deletes a post. It can be brought back for 30 days | | *delete:request* |
+| `deleteCategory`, `deleteTag` | Deletes a category or tag | | *categories:write*, *tags:write* |
+| `mergeCategories`, `mergeTags` | Moves every post to another one, then deletes this one | `into`, the other's id | *categories:write*, *tags:write* |
+| `deleteCollection` | Deletes a page collection | | *collections:write* |
+| `collectionMenu` | Shows or hides a collection in the menu | `show`, true or false | *collections:write* |
+| `pinPost` | Pins a post to the front page, or unpins it | `pin`, true or false | *order:write* |
+
+`id` is the post, category, tag or collection. `note` (optional, plain text) is shown to the person who decides.
+
+- **Who decides.** A publish or schedule of a post under another author's name waits for that author's own yes, if they may publish. Everything else can be approved by anyone who may make that change in the admin site. Approving does the change as the person who approved it.
+- **Trusted tokens.** In **Integrations** you can mark a token *trusted to publish*. Then a publish or schedule of your own posts is done at once: the answer is `200` with `status` `done`. It only covers your own posts, never someone else's, and never taking down, re-addressing or deleting. The switch **Trusted tokens may publish** turns this off for every token at once.
+- **Limits.** A token may have 50 requests waiting. A request nobody answers in 30 days is declined.
+- **Answers.** `status` is one of `waiting`, `approved`, `done` (a trusted token's, done at once), `declined`, `withdrawn` or `failed` (approved, but the change couldn't be made: `result` says why).
+
 ## The log, and turning writes off
 
 Every change made with a token is written to a log. Refused requests are logged too. Each entry has the time, the token, the route, what it changed and the result. Draft changes also record the revisions from before and after. To see it, go to **Integrations**, then **Changes made with tokens**, then **Show the log**. Entries are kept for a year.
@@ -139,6 +171,8 @@ The events:
 | `booking.made` | A booking was made |
 | `rsvp.made` | Someone signed up for an event |
 | `order.paid` | An order was paid |
+| `approval.requested` | A program asked for a change that waits for approval |
+| `approval.decided` | A waiting change was approved or declined |
 | `error.summary` | Errors happened (at most once every 5 minutes) |
 
 The body:
@@ -184,5 +218,4 @@ These aren't built yet:
 - **Traffic stats** (a new *stats* part, read-only): views per post and page, and the top posts over a period. Totals only, so nothing identifies a visitor.
 - **Token end dates.** A token can stop working after 30, 90 or 365 days, or never. New AI tokens default to 90 days. An expired token gets `401 token_expired`.
 - **Try it first.** Add `?dryRun=1` to any change. The blog runs every check and answers with what would change, but saves nothing.
-- **Approval requests.** A program asks to publish, schedule or delete. You answer from a "Waiting for you" card on the admin home page, and you get an email too.
 - **An MCP endpoint**, so Claude and other assistants can connect to the blog directly.

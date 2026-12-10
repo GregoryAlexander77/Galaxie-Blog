@@ -11,6 +11,9 @@
 	ensureColumns("ApiToken", [ { name: "UserRef", type: "int" }, { name: "AuthorIds", length: 500 } ]);
 	// The log of changes made with API tokens (the AI management design's audit table).
 	ensureOrmTables("AiAction");
+	// Approval requests (2026-12-10): a token may be trusted to publish its maker's own posts, and what a program asks for waits in ApprovalRequest.
+	ensureColumns("ApiToken", [ { name: "Trusted", type: "int" }, { name: "CreatedByRef", type: "int" } ]);
+	ensureOrmTables("ApprovalRequest");
 	// A collection's hero has every setting a post's hero has (2026-12-09, one hero editor for both): the same columns as Post.
 	ensureColumns("PageCollection", [
 		{ name: "HeroOverlayFont", length: 100 }, { name: "HeroOverlayFontSize", length: 10 }, { name: "HeroOverlaySubText", length: 500 },

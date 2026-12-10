@@ -3259,6 +3259,50 @@ component displayName="Posts" output="true" hint="Posts and pages: reading, savi
 		return response;
 	}
 
+	public struct function setReleasedAs(required struct actor, required numeric postId, required boolean released) output="false" hint="Publishes a draft now, or takes a live post down (2026-12-10, approval requests). Publishing sets the post's date and sort date to now, so it goes to the top as a new post. Nobody is emailed. Keeps a revision, clears the cached pages, tells IndexNow and the hooks. { success, code, errorMessage }." {
+		var response = { "success": false, "code": "", "errorMessage": "" };
+		var post = "";
+		var before = {};
+		var state = {};
+		requireCapability(arguments.actor, "ReleasePost");
+		post = entityLoadByPK("Post", javaCast("int", val(arguments.postId)));
+		if (isNull(post) or post.getBlogRef().getBlogId() neq application.BlogDbObj.getBlogId() or (isBoolean(post.getRemove() ?: "") and post.getRemove())) {
+			response.code = "not_found";
+			response.errorMessage = "The post doesn't exist any more.";
+			return response;
+		}
+		if ((isBoolean(post.getReleased() ?: "") and post.getReleased()) eq arguments.released) {
+			response.code = arguments.released ? "live" : "not_live";
+			response.errorMessage = arguments.released ? "It's already published." : "It isn't published.";
+			return response;
+		}
+		before = variables.blog.indexNowBefore(val(arguments.postId));
+		variables.blog.getPostRevisions().keepOriginal(val(arguments.postId));
+		if (arguments.released) {
+			// A pending release time is replaced by now.
+			try {
+				cfschedule(action="delete", task="schedulePost#val(arguments.postId)#");
+			} catch (any cfcatch) {
+			}
+		}
+		transaction {
+			post.setReleased(arguments.released);
+			if (arguments.released) {
+				post.setDatePosted(variables.blog.blogNow());
+				post.setBlogSortDate(variables.blog.blogNow());
+			}
+			post.setDate(variables.blog.blogNow());
+			entitySave(post);
+		}
+		variables.blog.getPostRevisions().record(val(arguments.postId), val(arguments.actor.userId), "");
+		variables.blog.flushGalaxieCache(type = "post", postId = val(arguments.postId));
+		variables.blog.indexNowAfter(val(arguments.postId), before, not arguments.released);
+		state = postLiveState(val(arguments.postId));
+		announce(arguments.released ? "post.published" : "post.unpublished", { "postId": val(arguments.postId), "isPage": state.isPage });
+		response.success = true;
+		return response;
+	}
+
 	public struct function saveDraftAs(
 		required struct actor,
 		required numeric postId,

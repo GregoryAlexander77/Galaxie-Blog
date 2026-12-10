@@ -33,7 +33,7 @@ component displayName="PublicApi" output="false" hint="The public API, v1 (2026-
 	variables.maxPerPage = 50;
 	variables.defaultPerPage = 10;
 	variables.keepChangesDays = 90;
-	variables.scopeList = "comments,changes,backup,media,media:write,drafts,drafts:write";
+	variables.scopeList = "comments,changes,backup,media,media:write,drafts,drafts:write,publish:request,delete:request,categories:write,tags:write,collections:write,order:write";
 	// The log of changes made with tokens (AiAction) is kept this long.
 	variables.keepActionsDays = 365;
 	// Changes (2026-12-09): a token that may change things, at most this many a minute and a day; uploads at most this many a day.
@@ -121,6 +121,21 @@ component displayName="PublicApi" output="false" hint="The public API, v1 (2026-
 					{ "name": "categories", "about": "Adds these categories (by id or alias)." },
 					{ "name": "tags", "about": "Adds these tags (by id or alias)." }
 				] },
+			{ "path": "/requests", "handler": "routeRequests", "scope": "requests", "about": "This token's approval requests, newest first: what it asked for, and whether it was approved, declined or is still waiting.",
+				"options": joinArrays(paging, [ { "name": "status", "about": "Only waiting, approved, declined, withdrawn, failed or done." } ]) },
+			{ "path": "/requests/{id}", "handler": "routeRequest", "scope": "requests", "about": "One of this token's approval requests.", "options": [] },
+			{ "path": "/requests", "method": "POST", "handler": "routeRequestCreate", "scope": "requests", "about": "Asks for a change that a person has to approve: publishing, scheduling, taking down, deleting or re-addressing a post, and deleting or merging categories, tags and collections. Nothing changes until someone says yes in the admin site, and they get an email. Answers 202 with the request (status waiting). A token marked trusted to publish gets a publish or schedule of its maker's own post done at once (200, status done).",
+				"options": [
+					{ "name": "action", "about": "Required. publish, schedule, unpublish, alias or delete (posts and pages; publish:request or delete:request); deleteCategory or mergeCategories (categories:write); deleteTag or mergeTags (tags:write); deleteCollection or collectionMenu (collections:write); pinPost (order:write)." },
+					{ "name": "id", "about": "Required. The id of the post, page, category, tag or collection." },
+					{ "name": "at", "about": "schedule: when, ISO 8601 with a time, eg. 2026-12-12T09:00:00Z." },
+					{ "name": "alias", "about": "alias: the new address (letters, digits and dashes)." },
+					{ "name": "into", "about": "mergeCategories, mergeTags: the id of the one to merge into." },
+					{ "name": "show", "about": "collectionMenu: true to show it in the top menu, false to hide it." },
+					{ "name": "pin", "about": "pinPost: true to put the page on the home page, false to take it off." },
+					{ "name": "note", "about": "A few words for the person who decides: why." }
+				] },
+			{ "path": "/requests/{id}", "method": "DELETE", "handler": "routeRequestWithdraw", "scope": "requests", "about": "Withdraws a request that is still waiting.", "options": [] },
 			{ "path": "/plugins/{plugin}/...", "handler": "routePlugin", "scope": "", "about": "What a plugin that is turned on adds, under its own name. The plugin says what it answers and whether it needs a token.", "options": [] }
 		];
 	}
@@ -239,6 +254,7 @@ component displayName="PublicApi" output="false" hint="The public API, v1 (2026-
 			}
 			// A change: the token works as its user, within limits of its own.
 			if (route.method eq "GET") {
+				route.params.token = token;
 				return invoke(this, route.handler, { response: response, params: route.params, query: arguments.query });
 			}
 			// A change (2026-12-09): the token works as its user, within limits of its own, while changes are on, and every
@@ -548,6 +564,8 @@ component displayName="PublicApi" output="false" hint="The public API, v1 (2026-
 				"scopes": toString(row.getScopes()),
 				"userId": val(row.getUserRef() ?: 0),
 				"authorIds": toString(row.getAuthorIds() ?: ""),
+				"trusted": javaCast("boolean", val(row.getTrusted() ?: 0) eq 1),
+				"createdBy": val(row.getCreatedByRef() ?: 0),
 				"allowedOrigins": toString(row.getAllowedOrigins()),
 				"created": isNull(row.getCreated()) ? "" : dateTimeFormat(row.getCreated(), "yyyy-mm-dd HH:nn"),
 				"lastUsed": isNull(row.getLastUsed()) ? "" : dateTimeFormat(row.getLastUsed(), "yyyy-mm-dd HH:nn"),
@@ -568,14 +586,20 @@ component displayName="PublicApi" output="false" hint="The public API, v1 (2026-
 			{ "name": "media", "label": "Pictures: see the library (every picture, with its alt text and caption)" },
 			{ "name": "media:write", "label": "Pictures: add, change and delete (upload, change the alt text, caption and name, delete pictures that aren't used; as the user below)", "write": true },
 			{ "name": "drafts", "label": "Drafts: read the posts and pages that aren't released yet" },
-			{ "name": "drafts:write", "label": "Drafts: start and change drafts (never released, nobody emailed; for the authors below, as the user below)", "write": true }
+			{ "name": "drafts:write", "label": "Drafts: start and change drafts (never released, nobody emailed; for the authors below, as the user below)", "write": true },
+			{ "name": "publish:request", "label": "Ask to publish: publish, schedule, take down or re-address a post (each waits for your yes on the admin home page)", "write": true },
+			{ "name": "delete:request", "label": "Ask to delete: posts and pages (each waits for your yes)", "write": true },
+			{ "name": "categories:write", "label": "Categories: add and rename them, and set a post's categories (deleting and merging wait for your yes)", "write": true },
+			{ "name": "tags:write", "label": "Tags: add and rename them, and set a post's tags (deleting and merging wait for your yes)", "write": true },
+			{ "name": "collections:write", "label": "Page collections: add and rename them, put pages in and take them out (deleting and menu changes wait for your yes)", "write": true },
+			{ "name": "order:write", "label": "Order: the order of the home page and of each collection (putting a page on the home page waits for your yes)", "write": true }
 		];
 	}
 
 	/**
 	 * @hint Adds a token (tokenId 0) or changes one's name, parts and web sites. A new token answers with the token, once.
 	 */
-	public struct function saveToken(numeric tokenId = 0, string name = "", string scopes = "", string allowedOrigins = "", numeric userId = 0, string authorIds = "") output="false" {
+	public struct function saveToken(numeric tokenId = 0, string name = "", string scopes = "", string allowedOrigins = "", numeric userId = 0, string authorIds = "", boolean trusted = false, numeric createdBy = 0) output="false" {
 		var result = { "success": false, "message": "", "tokenId": 0, "token": "", "allowedOrigins": "" };
 		var row = "";
 		var tokenText = "";
@@ -592,7 +616,7 @@ component displayName="PublicApi" output="false" hint="The public API, v1 (2026-
 			}
 		}
 		// A token that may change things works as a user (2026-12-09), and can do only what that user may.
-		if (reFindNoCase("(^|,)[a-z]+:write(,|$)", cleanScopes) and not val(arguments.userId)) {
+		if (reFindNoCase("(^|,)[a-z]+:(write|request)(,|$)", cleanScopes) and not val(arguments.userId)) {
 			result.message = "Choose the user the token works as: it can change only what that user may change.";
 			return result;
 		}
@@ -626,6 +650,13 @@ component displayName="PublicApi" output="false" hint="The public API, v1 (2026-
 			tokenText = newTokenText();
 			row.setTokenHash(lCase(hash(tokenText, "SHA-256", "UTF-8")));
 			row.setTokenStart(left(tokenText, 10));
+			row.setCreatedByRef(javaCast("int", val(arguments.createdBy)));
+		}
+		// Trusted to publish (2026-12-10): only a token that may ask to publish. Off unless ticked.
+		row.setTrusted(javaCast("int", arguments.trusted and listFindNoCase(cleanScopes, "publish:request") ? 1 : 0));
+		if (arguments.trusted and not val(row.getCreatedByRef() ?: 0)) {
+			// A token made before 2026-12-10 has no maker: the person ticking Trusted becomes it.
+			row.setCreatedByRef(javaCast("int", val(arguments.createdBy)));
 		}
 		row.setName(left(trim(arguments.name), 100));
 		row.setScopes(cleanScopes);
@@ -797,10 +828,72 @@ component displayName="PublicApi" output="false" hint="The public API, v1 (2026-
 	}
 
 	// ********************************************************************************************
+	//	Approval requests (2026-12-10): models/services/Approvals.cfc does the work
+	// ********************************************************************************************
+
+	public struct function routeRequests(required struct response, required struct params, required struct query) output="false" {
+		var paging = pagingFrom(arguments.query);
+		var status = lCase(queryValue(arguments.query, "status"));
+		var found = {};
+		if (len(status) and not listFind("waiting,approved,declined,withdrawn,failed,done", status)) {
+			return problem(arguments.response, 400, "bad_request", "status is waiting, approved, declined, withdrawn, failed or done.");
+		}
+		found = application.blog.approvals.listForToken(tokenId = arguments.params.token.tokenId, status = status, page = paging.page, perPage = paging.perPage);
+		arguments.response.body = { "data": found.items, "paging": { "page": paging.page, "perPage": paging.perPage, "total": found.total, "hasMore": javaCast("boolean", paging.page * paging.perPage lt found.total) } };
+		return arguments.response;
+	}
+
+	public struct function routeRequest(required struct response, required struct params, required struct query) output="false" {
+		var item = application.blog.approvals.getForToken(arguments.params.token.tokenId, val(arguments.params.alias));
+		if (structIsEmpty(item)) {
+			return problem(arguments.response, 404, "not_found", "There's no such request for this token.");
+		}
+		arguments.response.body = { "data": item };
+		return arguments.response;
+	}
+
+	public struct function routeRequestCreate(required struct response, required struct params, required struct query) output="false" {
+		var asked = application.blog.approvals.ask(arguments.params.token, arguments.params.body);
+		if (len(asked.code)) {
+			problem(arguments.response, asked.status, asked.code, asked.message);
+			if (not structIsEmpty(asked.request)) {
+				arguments.response.body.error["request"] = asked.request;
+			}
+			arguments.response.audit = { target: lCase(trim(bodyValue(arguments.params.body, "action"))) & " " & left(bodyValue(arguments.params.body, "id"), 20), summary: "Asked for approval, refused: " & asked.message };
+			return arguments.response;
+		}
+		arguments.response.status = asked.status;
+		arguments.response.headers["Location"] = routeUrl("/requests/" & asked.request.id);
+		arguments.response.body = { "data": asked.request };
+		arguments.response.audit = { target: asked.request.target.kind & " " & asked.request.target.id, summary: (asked.request.status eq "done" ? "Done at once (trusted): " : "Asked for approval: ") & asked.request.summary, authorId: asked.request.author.id ?: 0 };
+		return arguments.response;
+	}
+
+	public struct function routeRequestWithdraw(required struct response, required struct params, required struct query) output="false" {
+		var taken = application.blog.approvals.withdraw(arguments.params.token.tokenId, val(arguments.params.alias));
+		if (len(taken.code)) {
+			return problem(arguments.response, taken.status, taken.code, taken.message);
+		}
+		arguments.response.body = { "data": taken.request };
+		arguments.response.audit = { target: "request " & taken.request.id, summary: "Withdrew the request: " & taken.request.summary };
+		return arguments.response;
+	}
+
+	/**
+	 * @hint Does an approved organizing change (Approvals.cfc run): delete or merge categories and tags, delete a collection, show it in the menu or not, put a page on the home page or take it off. { success, message }.
+	 */
+	public struct function runApprovedOrganizing(required struct actor, required string action, required numeric targetId, struct details = {}) output="false" {
+		return { success: false, message: "This kind of change isn't supported yet." };
+	}
+
+	// ********************************************************************************************
 	//	Helpers: changes made with a token (2026-12-09)
 	// ********************************************************************************************
 
-	private boolean function scopeAllows(required string tokenScopes, required string routeScope) output="false" hint="Whether the token's parts cover the route's: media:write covers media too." {
+	private boolean function scopeAllows(required string tokenScopes, required string routeScope) output="false" hint="Whether the token's parts cover the route's: media:write covers media too. The approval request routes (requests) take any part that may ask: publish:request, delete:request, or an organizing part; the action itself checks its own." {
+		if (arguments.routeScope eq "requests") {
+			return reFindNoCase("(^|,)(publish:request|delete:request|categories:write|tags:write|collections:write|order:write)(,|$)", arguments.tokenScopes) gt 0;
+		}
 		return listFindNoCase(arguments.tokenScopes, arguments.routeScope) or listFindNoCase(arguments.tokenScopes, arguments.routeScope & ":write");
 	}
 
@@ -1587,7 +1680,7 @@ component displayName="PublicApi" output="false" hint="The public API, v1 (2026-
 		if (not arrayLen(rows) or not isNull(rows[1].getRevokedAt())) {
 			return {};
 		}
-		return { tokenId: rows[1].getApiTokenId(), scopes: toString(rows[1].getScopes()), allowedOrigins: toString(rows[1].getAllowedOrigins()), lastUsed: rows[1].getLastUsed(), userRef: val(rows[1].getUserRef() ?: 0), name: toString(rows[1].getName()), authorIds: toString(rows[1].getAuthorIds() ?: "") };
+		return { tokenId: rows[1].getApiTokenId(), scopes: toString(rows[1].getScopes()), allowedOrigins: toString(rows[1].getAllowedOrigins()), lastUsed: rows[1].getLastUsed(), userRef: val(rows[1].getUserRef() ?: 0), name: toString(rows[1].getName()), authorIds: toString(rows[1].getAuthorIds() ?: ""), trusted: val(rows[1].getTrusted() ?: 0), createdByRef: val(rows[1].getCreatedByRef() ?: 0) };
 	}
 
 	private void function noteTokenUsed(required struct token) output="false" hint="Sets the token's last-used time, at most every 5 minutes." {
@@ -1654,7 +1747,7 @@ component displayName="PublicApi" output="false" hint="The public API, v1 (2026-
 		return "glx_" & lCase(binaryEncode(raw, "hex"));
 	}
 
-	private any function parseSince(required string text) output="false" hint="The time as a date on this server's clock, or an empty string." {
+	public any function parseSince(required string text) output="false" hint="The time as a date on this server's clock, or an empty string." {
 		var instant = "";
 		if (reFind("^[0-9]{4}-[0-9]{2}-[0-9]{2}$", arguments.text)) {
 			arguments.text = arguments.text & "T00:00:00Z";
@@ -1673,7 +1766,7 @@ component displayName="PublicApi" output="false" hint="The public API, v1 (2026-
 		}
 	}
 
-	private string function isoDate(required any value, required boolean serverClock hint="true: the date is on this server's clock (now()); false: on the blog's clock (post dates).") output="false" {
+	public string function isoDate(required any value, required boolean serverClock hint="true: the date is on this server's clock (now()); false: on the blog's clock (post dates).") output="false" {
 		var zoneId = "";
 		var localTime = "";
 		if (isNull(arguments.value) or not isDate(arguments.value)) {

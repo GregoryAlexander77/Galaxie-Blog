@@ -369,6 +369,8 @@ component displayName="Webhooks" output="false" hint="Outgoing webhooks (2026-11
 			{ "name": "booking.made", "label": "A booking was made" },
 			{ "name": "rsvp.made", "label": "Someone signed up for an event" },
 			{ "name": "order.paid", "label": "An order was paid" },
+			{ "name": "approval.requested", "label": "A program asked for a change that waits for approval" },
+			{ "name": "approval.decided", "label": "A waiting change was approved or declined" },
 			{ "name": "error.summary", "label": "Errors happened (at most once every 5 minutes)" }
 		];
 	}
