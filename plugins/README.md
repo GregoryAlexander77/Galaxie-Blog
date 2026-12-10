@@ -4,8 +4,10 @@ A plugin adds something to Galaxie Blog without changing Galaxie's own files, so
 It can act when something happens on the blog, keep its own settings, have a settings page in the admin site, and answer in
 the blog's API.
 
-Plugins are off until the blog's owner turns them on in the admin site (Plugins). Only the owner can do that, unless the
-owner lets administrators do it too.
+Plugins are off until someone turns them on in the admin site (Plugins). Only the blog's owner can do that, and the
+roles given the Manage plugins capability in Roles (5.3).
+
+The longer guide, with examples, is [Writing a Plugin](https://galaxieblog.org/writing-a-plugin) on galaxieblog.org.
 
 **A plugin runs with all of the blog's rights.** CFML has no way to fence one folder off from the rest, so a plugin can read
 and change anything the blog can. Only install plugins you trust.

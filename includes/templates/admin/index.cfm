@@ -246,7 +246,8 @@ at most once a day, one at a time, in the background. --->
 	}
 	// Plugins (2026-11-23, owner: public API design step 4, window 134). Administrators only. Icon: resources.gif FOR NOW - the owner
 	// picks the icon (with Integrations, around Dec 1).
-	if (listFindNoCase(session.roles ?: "", 'Administrator') gt 0) {
+	// 2026-12-10: also anyone whose role has the Manage plugins capability (Roles).
+	if (listFindNoCase(session.roles ?: "", 'Administrator') gt 0 or listFindNoCase(currentUserCapabilityList, 'ManagePlugins') gt 0) {
 		iconList = listAppend(iconList, 'Plugins');
 		titleList = listAppend(titleList, 'Plugins (Optional)');
 		linkList = listAppend(linkList, "javascript:createAdminInterfaceWindow(134);");

@@ -1,12 +1,12 @@
 /*
 	Plugins (2026-11-23): what the Plugins window (window 134) calls. Seeing the list needs a signed-in user who may change server
-	settings (EditServerSetting) and the window's token; turning a plugin on or off, and the option that lets administrators do it,
-	need the blog's owner (or an administrator, when the owner allows it). The work is in models/services/Plugins.cfc.
+	settings (EditServerSetting) or the Manage plugins capability, and the window's token; turning a plugin on or off needs the blog's
+	owner or a role with the Manage plugins capability (2026-12-10, given in Roles). The work is in models/services/Plugins.cfc.
 */
 component displayName="Plugins" extends="ApiBase" output="false" hint="Plugins (2026-11-23): what the Plugins window calls. Called by the browser." {
 
 	private boolean function allowed(required string csrfToken) output="false" {
-		secureFunction("EditServerSetting");
+		secureFunction("EditServerSetting,ManagePlugins");
 		return len(arguments.csrfToken) and verifyCsrfToken(arguments.csrfToken);
 	}
 
@@ -19,7 +19,7 @@ component displayName="Plugins" extends="ApiBase" output="false" hint="Plugins (
 	}
 
 	private string function notTheOwner() output="false" {
-		return answer({ "success": false, "message": "Only the blog's owner can turn plugins on and off, unless the owner lets administrators do it." });
+		return answer({ "success": false, "message": "Only the blog's owner, and people whose role has the Manage plugins capability, can turn plugins on and off. Roles shows which roles have it." });
 	}
 
 	remote string function getPlugins(string csrfToken = "") returnformat="plain" output="false" hint="Every plugin in the plugins folder, whether it is on, and whether this user may turn them on and off." {
@@ -30,8 +30,7 @@ component displayName="Plugins" extends="ApiBase" output="false" hint="Plugins (
 			"success": true,
 			"plugins": application.blog.plugins.getPlugins(),
 			"canManage": javaCast("boolean", application.blog.plugins.canManage()),
-			"isOwner": javaCast("boolean", application.blog.plugins.isOwner()),
-			"administratorsMayManage": javaCast("boolean", application.blog.plugins.administratorsMayManage())
+			"isOwner": javaCast("boolean", application.blog.plugins.isOwner())
 		});
 	}
 
@@ -80,17 +79,6 @@ component displayName="Plugins" extends="ApiBase" output="false" hint="Plugins (
 			return answer({ "success": false, "message": "The plugin had a problem: " & pluginError.message });
 		}
 		return answer(isNull(result) or not isStruct(result) ? { "success": true } : result);
-	}
-
-	remote string function setAdministratorsMayManage(string csrfToken = "", boolean allow = false) returnformat="plain" output="false" hint="The owner's option: may administrators turn plugins on and off too?" {
-		if (not allowed(arguments.csrfToken)) {
-			return refused();
-		}
-		if (not application.blog.plugins.isOwner()) {
-			return answer({ "success": false, "message": "Only the blog's owner can change this." });
-		}
-		application.blog.plugins.setAdministratorsMayManage(arguments.allow);
-		return answer({ "success": true });
 	}
 
 }

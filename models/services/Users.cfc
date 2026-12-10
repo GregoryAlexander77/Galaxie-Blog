@@ -1009,7 +1009,8 @@ component displayName="Users" output="true" hint="Blog users, signing in, passwo
 
 	// ********************************************************************************************************
 	// 	The Roles window (window 136, 2026-12-10): every role, what it may do, and who has it. Administrators only (api/Roles.cfc).
-	// 	The eight roles Galaxie comes with keep their names and can't be deleted; the Administrator role always has every capability.
+	// 	The eight roles Galaxie comes with keep their names and can't be deleted; the Administrator role always has every capability
+	// 	but Manage plugins, and only the blog's owner gives or takes away Manage plugins (it was the owner's checkbox in Plugins).
 	// 	A role can't be deleted while a user has it, or while Sign-in Options gives it to a group.
 	// ********************************************************************************************************
 
@@ -1076,6 +1077,9 @@ component displayName="Users" output="true" hint="Blog users, signing in, passwo
 		var cap = "";
 		var link = "";
 		var same = [];
+		var pluginCap = ormExecuteQuery("SELECT CapabilityId FROM Capability WHERE CapabilityName = :name", { name: "ManagePlugins" });
+		var pluginCapId = arrayLen(pluginCap) ? val(pluginCap[1]) : 0;
+		var hadPlugins = false;
 		if (arguments.roleId) {
 			role = entityLoadByPK("Role", javaCast("int", arguments.roleId));
 			if (isNull(role)) {
@@ -1084,6 +1088,8 @@ component displayName="Users" output="true" hint="Blog users, signing in, passwo
 			if (listFindNoCase(builtInRoleNames(), role.getRoleName())) {
 				name = role.getRoleName();
 			}
+			hadPlugins = pluginCapId and queryExecute("SELECT RoleCapabilityId FROM RoleCapability WHERE RoleRef = :roleId AND CapabilityRef = :capId",
+				{ roleId: { value: arguments.roleId, cfsqltype: "cf_sql_integer" }, capId: { value: pluginCapId, cfsqltype: "cf_sql_integer" } }).recordCount gt 0;
 		}
 		if (not len(name)) {
 			return { "success": false, "message": "Give the role a name." };
@@ -1098,13 +1104,27 @@ component displayName="Users" output="true" hint="Blog users, signing in, passwo
 		if (name eq "Administrator") {
 			// The Administrator role may do everything: taking a capability away could lock everyone out of this window.
 			for (cap in ormExecuteQuery("SELECT CapabilityId FROM Capability")) {
-				arrayAppend(wanted, val(cap));
+				if (val(cap) neq pluginCapId) {
+					arrayAppend(wanted, val(cap));
+				}
+			}
+			if (pluginCapId and listFind(arguments.capabilityIds, pluginCapId)) {
+				arrayAppend(wanted, pluginCapId);
 			}
 		} else {
 			for (capId in listToArray(arguments.capabilityIds)) {
 				if (val(capId) and not isNull(entityLoadByPK("Capability", javaCast("int", val(capId)))) and not arrayFind(wanted, val(capId))) {
 					arrayAppend(wanted, val(capId));
 				}
+			}
+		}
+		// Manage plugins: only the blog's owner changes who has it. Anyone else keeps the role as it was.
+		if (pluginCapId and not application.blog.plugins.isOwner()) {
+			if (arrayFind(wanted, pluginCapId)) {
+				arrayDeleteAt(wanted, arrayFind(wanted, pluginCapId));
+			}
+			if (hadPlugins) {
+				arrayAppend(wanted, pluginCapId);
 			}
 		}
 		transaction {

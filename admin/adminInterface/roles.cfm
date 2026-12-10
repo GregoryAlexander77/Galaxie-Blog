@@ -1,7 +1,7 @@
 <!--- Roles (window 136, 2026-12-10, owner). Every role on the blog, what each may do (its capabilities) and who has it. Administrators
 only (includes/windows/adminInterface.cfm and api/Roles.cfc). One row per role, and a window to change it or to add one. The roles
-Galaxie comes with keep their names and can't be deleted, the Administrator role always has every capability, and a role can't be
-deleted while a user has it. Which role each person has is still chosen in Users (userDetail.cfm). The work is in models/services/Users.cfc.
+Galaxie comes with keep their names and can't be deleted, the Administrator role always has every capability but Manage plugins, and a
+role can't be deleted while a user has it. Only the blog's owner gives or takes away Manage plugins (it was the owner's checkbox in Plugins). Which role each person has is still chosen in Users (userDetail.cfm). The work is in models/services/Users.cfc.
 Kendo UI Core has no grid (the Grid is in the paid Kendo UI), so the list is rows like the Plugins window's. --->
 <cfsilent>
 <cfset rlBlockClass = HtmlUtilsObj.getKendoClass('')>
@@ -55,7 +55,8 @@ Kendo UI Core has no grid (the Grid is in the paid Kendo UI), so the list is row
 (function () {
 	var BASE = "<cfoutput>#application.baseUrl#</cfoutput>";
 	var CSRF = "<cfoutput>#csrfToken#</cfoutput>";
-	var roles = [], capabilities = [], editWin = null;
+	var roles = [], capabilities = [], isOwner = false, editWin = null;
+	var PLUGINS = "ManagePlugins";
 
 	function call(method, data, done) {
 		jQuery.ajax({
@@ -75,10 +76,10 @@ Kendo UI Core has no grid (the Grid is in the paid Kendo UI), so the list is row
 		call("getRoles", {}, function (r) {
 			var box = $("#rlList").empty();
 			if (!r.success) { box.append($('<div class="rlEmpty"></div>').text(r.message || "Couldn't be loaded.")); return; }
-			roles = r.roles || []; capabilities = r.capabilities || [];
+			roles = r.roles || []; capabilities = r.capabilities || []; isOwner = !!r.isOwner;
 			$.each(roles, function (i, role) {
 				var row = $('<div class="rlRow"></div>').attr("data-role", role.name);
-				var count = role.locked ? "Every capability" : plural(role.capabilities.length, "capability", "capabilities");
+				var count = !role.locked ? plural(role.capabilities.length, "capability", "capabilities") : (role.capabilities.length >= capabilities.length ? "Every capability" : "Every capability but Manage Plugins");
 				var who = $('<div class="rlWho"></div>').append(
 					$("<strong></strong>").text(role.name),
 					role.builtIn ? $('<span class="k-form-hint"></span>').text(" (comes with Galaxie)") : "",
@@ -112,12 +113,16 @@ Kendo UI Core has no grid (the Grid is in the paid Kendo UI), so the list is row
 
 		box.append($("<h4></h4>").text("What it may do"));
 		if (role.locked) {
-			box.append($('<blockquote class="k-notification-info"></blockquote>').append($("<p></p>").text("Administrators may always do everything, so that someone can always change roles and settings.")));
+			box.append($('<blockquote class="k-notification-info"></blockquote>').append($("<p></p>").text("Administrators may always do everything but manage plugins, so that someone can always change roles and settings.")));
 		}
 		$.each(capabilities, function (i, cap) {
-			var on = role.locked || $.inArray(cap.id, role.capabilities) > -1;
-			var check = $('<input type="checkbox" class="k-checkbox rlCapBox">').attr("id", "rlCap_" + cap.id).val(cap.id).prop("checked", on).prop("disabled", role.locked);
-			$('<div class="rlCap"></div>').append(check, $("<label></label>").attr("for", "rlCap_" + cap.id).text(cap.label), $('<span class="k-form-hint"></span>').text(cap.about)).appendTo(box);
+			// Manage plugins (2026-12-10): any role may have it, the Administrator role too, but only the blog's owner changes it.
+			var plugins = cap.name === PLUGINS;
+			var on = (role.locked && !plugins) || $.inArray(cap.id, role.capabilities) > -1;
+			var locked = plugins ? !isOwner : role.locked;
+			var check = $('<input type="checkbox" class="k-checkbox rlCapBox">').attr("id", "rlCap_" + cap.id).attr("data-name", cap.name).val(cap.id).prop("checked", on).prop("disabled", locked);
+			var about = cap.about + (plugins && !isOwner ? " Only the blog's owner can change this." : "");
+			$('<div class="rlCap"></div>').append(check, $("<label></label>").attr("for", "rlCap_" + cap.id).text(cap.label), $('<span class="k-form-hint"></span>').text(about)).appendTo(box);
 		});
 
 		if (id) {

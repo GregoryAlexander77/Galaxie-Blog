@@ -24,7 +24,8 @@ component displayName="Roles" extends="ApiBase" output="false" hint="Roles (2026
 		return answer({
 			"success": true,
 			"roles": application.blog.users.getRolesForWindow(),
-			"capabilities": application.blog.users.getCapabilityChoices()
+			"capabilities": application.blog.users.getCapabilityChoices(),
+			"isOwner": javaCast("boolean", application.blog.plugins.isOwner())
 		});
 	}
 

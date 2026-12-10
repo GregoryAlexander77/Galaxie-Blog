@@ -12,7 +12,11 @@
 		invitedUserMatch = ormExecuteQuery("SELECT u.UserId FROM Users u WHERE u.UserName = :userName AND u.Password = :inviteKey AND u.Active = :active", { userName = trim(URL.optArgs), inviteKey = trim(URL.otherArgs1), active = true });
 		adminWindowAllowed = arrayLen(invitedUserMatch) gt 0;
 	}
-	if (adminWindowAllowed and listFind("38,39,40,133,134,135", URL.adminInterfaceId) and not (structKeyExists(session, "capabilityList") and listFindNoCase(session.capabilityList, "EditServerSetting"))) {
+	if (adminWindowAllowed and listFind("38,39,40,133", URL.adminInterfaceId) and not (structKeyExists(session, "capabilityList") and listFindNoCase(session.capabilityList, "EditServerSetting"))) {
+		adminWindowAllowed = false;
+	}
+	// Plugins (134, 135): EditServerSetting, or a role with the Manage plugins capability (2026-12-10, Roles).
+	if (adminWindowAllowed and listFind("134,135", URL.adminInterfaceId) and not application.blog.plugins.canManage() and not (structKeyExists(session, "capabilityList") and listFindNoCase(session.capabilityList, "EditServerSetting"))) {
 		adminWindowAllowed = false;
 	}
 	// Roles (136, 2026-12-10): Administrators only.
@@ -1277,7 +1281,7 @@ window (enclosureImageEditor.cfm galaxieOpenMovingHero). --->
 	<cfinclude template="../../admin/adminInterface/deletedPosts.cfm">
 </cfcase>
 <!--- 134 Plugins (2026-11-23, public API design step 4): the plugins in the plugins folder, on and off. Administrators see it; only the
-blog's owner turns them on and off unless the owner lets administrators (Plugins.cfc canManage). 135: a plugin's own settings page. --->
+blog's owner and the roles with the Manage plugins capability turn them on and off (Plugins.cfc canManage). 135: a plugin's own settings page. --->
 <cfcase value=134>
 	<cfinclude template="../../admin/adminInterface/plugins.cfm">
 </cfcase>

@@ -41,6 +41,9 @@ component displayName="Plugins" output="false" hint="Plugins (2026-11-23): finds
 	 */
 	public void function ensureLoaded(required any hooks) output="false" {
 		var row = "";
+		if (not structKeyExists(application, "galaxiePluginsCapabilityChecked")) {
+			ensureManageCapability();
+		}
 		if (structKeyExists(application, "galaxiePluginsLoaded")) {
 			return;
 		}
@@ -179,7 +182,9 @@ component displayName="Plugins" output="false" hint="Plugins (2026-11-23): finds
 	}
 
 	/**
-	 * @hint Whether the signed-in user may turn plugins on and off: the blog's owner, or an administrator when the owner allows it.
+	 * @hint Whether the signed-in user may turn plugins on and off: the blog's owner, or someone whose role has the Manage plugins
+	 * capability (2026-12-10: it was an owner's checkbox, "Let administrators turn plugins on and off too"). The role is read
+	 * again here, so a change in Roles counts at once.
 	 */
 	public boolean function canManage() output="false" {
 		var owner = [];
@@ -192,7 +197,11 @@ component displayName="Plugins" output="false" hint="Plugins (2026-11-23): finds
 				return true;
 			}
 		} catch (any ownerError) {}
-		return administratorsMayManage() and listFindNoCase(session.roles ?: "", "Administrator") gt 0;
+		try {
+			return len(session.roles ?: "") and listFindNoCase(application.blog.users.getCapabilitiesByRole(session.roles, "capabilityList"), "ManagePlugins") gt 0;
+		} catch (any roleError) {
+			return false;
+		}
 	}
 
 	public boolean function isOwner() output="false" hint="Whether the signed-in user is the blog's owner." {
@@ -205,12 +214,49 @@ component displayName="Plugins" output="false" hint="Plugins (2026-11-23): finds
 		}
 	}
 
-	public boolean function administratorsMayManage() output="false" {
-		return getSetting(variables.ownSettings, "administratorsMayManage", "0") eq "1";
-	}
-
-	public void function setAdministratorsMayManage(required boolean allow) output="false" {
-		setSetting(variables.ownSettings, "administratorsMayManage", arguments.allow ? "1" : "0");
+	/**
+	 * @hint Makes the Manage plugins capability (ManagePlugins) when the blog doesn't have it yet (2026-12-10), once per start of the
+	 * blog. It takes the place of the owner's old checkbox: when the owner had let administrators turn plugins on and off, the
+	 * Administrator role gets the capability. Never throws: with no tables yet, it tries again at the next start.
+	 */
+	public void function ensureManageCapability() output="false" {
+		var capability = "";
+		var admins = [];
+		var link = "";
+		try {
+			capability = ormExecuteQuery("FROM Capability WHERE CapabilityName = :name", { name: "ManagePlugins" });
+			if (not arrayLen(capability)) {
+				transaction {
+					capability = entityNew("Capability");
+					capability.setCapabilityUuid(createUUID());
+					capability.setCapabilityName("ManagePlugins");
+					capability.setCapabilityUiLabel("Manage Plugins");
+					capability.setCapabilityDescription("May turn plugins on and off and change their settings. Plugins can do anything the blog can.");
+					capability.setDate(now());
+					entitySave(capability);
+				}
+			} else {
+				capability = capability[1];
+			}
+			if (getSetting(variables.ownSettings, "administratorsMayManage", "0") eq "1") {
+				admins = ormExecuteQuery("FROM Role WHERE BlogRef.BlogId = :blogId AND RoleName = :name", { blogId: javaCast("int", blogId()), name: "Administrator" });
+				if (arrayLen(admins) and not arrayLen(ormExecuteQuery("FROM RoleCapability WHERE RoleRef = :role AND CapabilityRef = :capability", { role: admins[1], capability: capability }))) {
+					transaction {
+						link = entityNew("RoleCapability");
+						link.setBlogRef(application.BlogDbObj);
+						link.setRoleRef(admins[1]);
+						link.setCapabilityRef(capability);
+						link.setDate(now());
+						entitySave(link);
+					}
+				}
+				// Carried over: the old setting isn't read again.
+				setSetting(variables.ownSettings, "administratorsMayManage", "moved");
+			}
+			application.galaxiePluginsCapabilityChecked = now();
+		} catch (any capabilityError) {
+			cflog(file="galaxiePlugins", type="error", text="The Manage plugins capability couldn't be made: #capabilityError.message#");
+		}
 	}
 
 	// ********************************************************************************************

@@ -1,5 +1,5 @@
 <!--- Plugins (window 134, 2026-11-23, public API design step 4). Lists the plugins in the plugins folder and turns them on and off.
-Administrators see the list; only the blog's owner can turn them on and off, unless the owner lets administrators do it. The work is in
+Administrators see the list; the blog's owner and the roles with the Manage plugins capability (Roles, 2026-12-10) turn them on and off. The work is in
 models/services/Plugins.cfc; this window calls api/Plugins.cfc. A plugin's own settings page opens in window 135. --->
 <cfsilent>
 <cfset plBlockClass = HtmlUtilsObj.getKendoClass('')>
@@ -40,13 +40,7 @@ models/services/Plugins.cfc; this window calls api/Plugins.cfc. A plugin's own s
 		<h4 class="adminBlockHeading">Your plugins</h4>
 		<div id="plList"><div class="plEmpty">Loading...</div></div>
 	</td></tr>
-	<cfset plOwnerClass = HtmlUtilsObj.getKendoClass(plBlockClass)>
-	<tr data-pl="owner" class="plOwnerRow blockSpacer" style="display: none"><td colspan="2" class="#plOwnerClass# border"></td></tr>
-	<tr data-pl="owner" class="plOwnerRow" style="display: none">
-		<td class="#plOwnerClass#" align="right"><input type="checkbox" class="k-checkbox" id="plAdmins"></td>
-		<td class="#plOwnerClass#"><label for="plAdmins">Let administrators turn plugins on and off too.</label> <span class="k-form-hint">Only you, the blog's owner, can change this.</span></td>
-	</tr>
-	<cfset plHelpClass = HtmlUtilsObj.getKendoClass(plOwnerClass)>
+	<cfset plHelpClass = HtmlUtilsObj.getKendoClass(plBlockClass)>
 	<tr data-pl="help" class="blockSpacer"><td colspan="2" class="#plHelpClass# border"></td></tr>
 	<tr data-pl="help"><td colspan="2" class="#plHelpClass#">
 		<h4 class="adminBlockHeading">Before you turn one on</h4>
@@ -69,7 +63,7 @@ models/services/Plugins.cfc; this window calls api/Plugins.cfc. A plugin's own s
 	// One color per section, alternating, counting only the sections that are showing (owner's rule).
 	function recolor() {
 		var color = "k-content";
-		$.each(["intro", "list", "owner", "help"], function (i, name) {
+		$.each(["intro", "list", "help"], function (i, name) {
 			var rows = $('#pluginsWindow tr[data-pl="' + name + '"]').filter(function () { return $(this).css("display") !== "none"; });
 			if (!rows.length) { return; }
 			rows.children("td").removeClass("k-content k-alt").addClass(color);
@@ -93,8 +87,6 @@ models/services/Plugins.cfc; this window calls api/Plugins.cfc. A plugin's own s
 		call("getPlugins", {}, function (r) {
 			var box = $("#plList").empty();
 			if (!r.success) { box.append($('<div class="plEmpty"></div>').text(r.message || "Couldn't be loaded.")); return; }
-			$(".plOwnerRow").toggle(!!r.isOwner);
-			$("#plAdmins").prop("checked", !!r.administratorsMayManage);
 			recolor();
 			var rows = r.plugins || [];
 			if (!rows.length) { box.append('<div class="plEmpty">There are no plugins in the plugins folder.</div>'); return; }
@@ -158,7 +150,7 @@ models/services/Plugins.cfc; this window calls api/Plugins.cfc. A plugin's own s
 				$('<button type="button" class="k-button k-primary normalFontWeight plTurnOn" title="Turn this plugin on"><i class="fontAwesomeIcon fas fa-power-off"></i>Turn on</button>').on("click", function () { turnOn(p, $(this)); }).appendTo(buttons);
 			}
 		} else {
-			buttons.append($('<span class="k-form-hint"></span>').text("Only the blog's owner can turn plugins on and off."));
+			buttons.append($('<span class="k-form-hint"></span>').text("Only the blog's owner, and roles with the Manage plugins capability, can turn plugins on and off."));
 		}
 		if (p.enabled && p.loaded && p.hasAdminPage) {
 			$('<button type="button" class="k-button normalFontWeight" title="This plugin\'s own settings"><i class="fontAwesomeIcon fas fa-sliders-h"></i>Settings</button>').on("click", function () { detailsWin.close(); createAdminInterfaceWindow(135, p.name, p.title); }).appendTo(buttons);
@@ -197,14 +189,6 @@ models/services/Plugins.cfc; this window calls api/Plugins.cfc. A plugin's own s
 			drawList();
 		});
 	}
-
-	$("#plAdmins").on("change", function () {
-		var box = $(this);
-		call("setAdministratorsMayManage", { allow: box.prop("checked") }, function (r) {
-			if (!r.success) { alert2("Not saved", r.message || "Please try again."); box.prop("checked", !box.prop("checked")); return; }
-			galaxieNotify("Saved", box.prop("checked") ? "Administrators can turn plugins on and off." : "Only you can turn plugins on and off.", "info");
-		});
-	});
 
 	recolor();
 	drawList();
