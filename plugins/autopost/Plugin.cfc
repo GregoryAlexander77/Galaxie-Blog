@@ -18,6 +18,8 @@
 		               creator account; it needs a JPEG cover picture, and links in a caption can't be clicked
 
 	Passwords and tokens are kept with plugin.setSecret (encrypted with the blog's key) and never sent back to the browser.
+	Test connection, Send a test post and Send now use what is typed in a network's card, saved or not (5.3 beta 2, 2026-12-10):
+	only Save stores it. A typed token or password is used for that one call and never logged or sent back.
 
 	Settings: paused, pages, membersOnly, template, and for each network "<key>.on", its fields ("<key>.<field>") and "<key>.account"
 	(the name the last check found); "history" (the last sends, JSON) and "sent.<key>" (the post ids already sent).
@@ -84,8 +86,11 @@ component output="false" {
 				return saveSettings(arguments.data);
 			case "check":
 				return checkNetwork(toString(arguments.data.network ?: ""), arguments.data);
+			case "test":
+				return sendTest(toString(arguments.data.network ?: ""), givenFor(arguments.data));
 			case "send":
-				return sendByHand(val(arguments.data.postId ?: 0), isBoolean(arguments.data.again ?: "") and arguments.data.again);
+				return sendByHand(val(arguments.data.postId ?: 0), isBoolean(arguments.data.again ?: "") and arguments.data.again,
+					isArray(arguments.data.networks ?: "") ? arguments.data.networks : networksOn(), isStruct(arguments.data.typed ?: "") ? arguments.data.typed : {});
 			case "clearHistory":
 				arguments.plugin.setSetting("history", "[]");
 				return { "success": true, "message": "The list is cleared." };
@@ -133,6 +138,50 @@ component output="false" {
 
 	public void function setPlugin(required any plugin) {
 		variables.plugin = arguments.plugin;
+	}
+
+	public string function getHelpUrl() {
+		return "https://galaxieblog.org/auto-post-to-social-media";
+	}
+
+	// ********************************************************************************************
+	//	What a network signs in with: what is typed in its card, or else what is saved
+	// ********************************************************************************************
+
+	private struct function givenFor(required struct data) {
+		return (structKeyExists(arguments.data, "fields") and isStruct(arguments.data.fields)) ? arguments.data.fields : {};
+	}
+
+	/**
+	 * @hint The fields and secrets of one network: each typed value, or the saved one when the box is empty. typed is true when any typed value is used.
+	 */
+	private struct function credsFor(required string key, struct given = {}) {
+		var network = networkFor(arguments.key);
+		var out = { "typed": false };
+		var field = "";
+		var value = "";
+		for (field in network.fields) {
+			value = len(trim(toString(arguments.given[field] ?: ""))) ? cleanField(arguments.key, field, toString(arguments.given[field])) : "";
+			if (len(value)) {
+				out[field] = value;
+				out.typed = out.typed or value neq variables.plugin.getSetting(arguments.key & "." & field, "");
+			} else {
+				if (len(trim(toString(arguments.given[field] ?: "")))) {
+					throw(message="The " & fieldWords(field) & " doesn't look right.");
+				}
+				out[field] = variables.plugin.getSetting(arguments.key & "." & field, "");
+			}
+		}
+		for (field in network.secrets) {
+			value = trim(toString(arguments.given[field] ?: ""));
+			if (len(value)) {
+				out[field] = left(value, 2000);
+				out.typed = true;
+			} else {
+				out[field] = variables.plugin.getSecret(arguments.key & "." & field);
+			}
+		}
+		return out;
 	}
 
 	// ********************************************************************************************
@@ -265,21 +314,26 @@ component output="false" {
 		}
 	}
 
-	private struct function sendByHand(required numeric postId, required boolean again) {
+	private struct function sendByHand(required numeric postId, required boolean again, required array networks, struct typed = {}) {
 		var post = variables.plugin.getPost(arguments.postId);
-		var keys = networksOn();
+		var keys = [];
 		var results = [];
 		var key = "";
 		var sent = 0;
 		var words = [];
+		for (key in arguments.networks) {
+			if (isSimpleValue(key) and arrayFind(variables.networks, function (n) { return n.key eq key; }) and not arrayFind(keys, key)) {
+				arrayAppend(keys, key);
+			}
+		}
 		if (structIsEmpty(post)) {
 			return { "success": false, "message": "That post isn't live." };
 		}
 		if (not arrayLen(keys)) {
-			return { "success": false, "message": "No network is turned on. Check one below and save first." };
+			return { "success": false, "message": "Tick at least one network to send it to." };
 		}
 		for (key in keys) {
-			arrayAppend(results, sendOne(post, key, arguments.again));
+			arrayAppend(results, sendOne(post, key, arguments.again, isStruct(arguments.typed[key] ?: "") ? arguments.typed[key] : {}));
 		}
 		for (key in results) {
 			if (key.skipped) {
@@ -298,23 +352,25 @@ component output="false" {
 	/**
 	 * @hint Sends one post to one network, notes it in the history, and tells the administrators when it fails. Returns { success, skipped, message, link, label }.
 	 */
-	private struct function sendOne(required struct post, required string key, required boolean again) {
+	private struct function sendOne(required struct post, required string key, required boolean again, struct given = {}, boolean isTest = false) {
 		var network = networkFor(arguments.key);
 		var result = { "success": false, "skipped": false, "message": "", "link": "", "label": network.label };
 		var answer = {};
-		if (not arguments.again and wasSent(arguments.key, arguments.post.id)) {
+		var c = {};
+		if (not arguments.isTest and not arguments.again and wasSent(arguments.key, arguments.post.id)) {
 			result.skipped = true;
 			return result;
 		}
 		try {
+			c = credsFor(arguments.key, arguments.given);
 			switch (arguments.key) {
-				case "bluesky": answer = sendBluesky(arguments.post); break;
-				case "mastodon": answer = sendMastodon(arguments.post); break;
-				case "linkedin": answer = sendLinkedIn(arguments.post); break;
-				case "x": answer = sendX(arguments.post); break;
-				case "facebook": answer = sendFacebook(arguments.post); break;
-				case "threads": answer = sendThreads(arguments.post); break;
-				case "instagram": answer = sendInstagram(arguments.post); break;
+				case "bluesky": answer = sendBluesky(arguments.post, c); break;
+				case "mastodon": answer = sendMastodon(arguments.post, c); break;
+				case "linkedin": answer = sendLinkedIn(arguments.post, c); break;
+				case "x": answer = sendX(arguments.post, c); break;
+				case "facebook": answer = sendFacebook(arguments.post, c); break;
+				case "threads": answer = sendThreads(arguments.post, c); break;
+				case "instagram": answer = sendInstagram(arguments.post, c); break;
 			}
 			result.success = true;
 			result.link = answer.link ?: "";
@@ -322,14 +378,40 @@ component output="false" {
 			result.message = left(sendError.message, 300);
 		}
 		if (result.success) {
-			markSent(arguments.key, arguments.post.id);
-			variables.plugin.log("Posted " & arguments.post.id & " to " & network.label & (len(result.link) ? ": " & result.link : "."));
+			if (not arguments.isTest) {
+				markSent(arguments.key, arguments.post.id);
+			}
+			variables.plugin.log((arguments.isTest ? "Test post" : "Posted " & arguments.post.id) & " to " & network.label & (len(result.link) ? ": " & result.link : "."));
 		} else {
-			variables.plugin.log("Couldn't post " & arguments.post.id & " to " & network.label & ": " & result.message, "error");
-			variables.plugin.notify("Couldn't post to " & network.label, chr(8220) & short(arguments.post.title, 80) & chr(8221) & " wasn't posted to " & network.label & ": " & result.message & " See Plugins, Auto-post to social media.");
+			variables.plugin.log("Couldn't " & (arguments.isTest ? "send the test post" : "post " & arguments.post.id) & " to " & network.label & ": " & result.message, "error");
+			if (not arguments.isTest) {
+				variables.plugin.notify("Couldn't post to " & network.label, chr(8220) & short(arguments.post.title, 80) & chr(8221) & " wasn't posted to " & network.label & ": " & result.message & " See Plugins, Auto-post to social media.");
+			}
 		}
-		addHistory(arguments.post, network.label, result);
+		addHistory(arguments.post, network.label & (arguments.isTest ? " (test)" : ""), result);
 		return result;
+	}
+
+	/**
+	 * @hint Sends a short test post to one network, with what is typed in its card. It links to the blog's home page and isn't noted as a post sent.
+	 */
+	private struct function sendTest(required string key, required struct given) {
+		var blog = variables.plugin.getBlog();
+		var recent = variables.plugin.getRecentPosts(1);
+		var newest = arrayLen(recent) ? variables.plugin.getPost(val(recent[1].id)) : {};
+		var post = { "id": 0, "title": "Testing auto-post from " & blog.name, "description": "A test from Galaxie Blog's Auto-post plugin. You can delete it.",
+			"url": blog.url, "image": newest.image ?: "", "tags": [], "isPage": false, "membersOnly": false };
+		var result = {};
+		try {
+			networkFor(arguments.key);
+		} catch (any unknown) {
+			return { "success": false, "message": unknown.message };
+		}
+		result = sendOne(post, arguments.key, true, arguments.given, true);
+		if (result.success) {
+			return { "success": true, "message": "Posted the test to " & result.label & ". You can delete it there.", "link": result.link };
+		}
+		return { "success": false, "message": result.message };
 	}
 
 	private struct function networkFor(required string key) {
@@ -448,16 +530,16 @@ component output="false" {
 	//	The networks
 	// ********************************************************************************************
 
-	private struct function sendBluesky(required struct post) {
-		var login = blueskySession();
-		var root = blueskyBase();
+	private struct function sendBluesky(required struct post, required struct c) {
+		var login = blueskySession(arguments.c);
+		var root = blueskyBase(arguments.c);
 		var external = { "uri": arguments.post.url, "title": left(arguments.post.title, 300), "description": left(arguments.post.description, 1000) };
 		var thumb = {};
 		var answer = {};
 		var record = {};
 		if (len(arguments.post.image)) {
 			try {
-				thumb = blueskyThumb(login, arguments.post.image);
+				thumb = blueskyThumb(login, arguments.post.image, arguments.c);
 				if (not structIsEmpty(thumb)) {
 					external["thumb"] = thumb;
 				}
@@ -477,24 +559,24 @@ component output="false" {
 		return { "link": "https://bsky.app/profile/" & login.handle & "/post/" & listLast(answer.json.uri, "/") };
 	}
 
-	private struct function blueskySession(struct given = {}) {
-		var handle = len(arguments.given.handle ?: "") ? cleanField("bluesky", "handle", arguments.given.handle) : variables.plugin.getSetting("bluesky.handle", "");
-		var password = len(trim(arguments.given.appPassword ?: "")) ? trim(arguments.given.appPassword) : variables.plugin.getSecret("bluesky.appPassword");
+	private struct function blueskySession(required struct c) {
+		var handle = arguments.c.handle;
+		var password = arguments.c.appPassword;
 		var answer = {};
 		if (not len(handle) or not len(password)) {
 			throw(message="Add the Bluesky handle and an app password.");
 		}
-		answer = call("POST", blueskyBase(arguments.given), {}, toJson({ "identifier": handle, "password": password }), "/xrpc/com.atproto.server.createSession");
+		answer = call("POST", blueskyBase(arguments.c), {}, toJson({ "identifier": handle, "password": password }), "/xrpc/com.atproto.server.createSession");
 		need(answer, "accessJwt");
 		return { "accessJwt": answer.json.accessJwt, "did": answer.json.did, "handle": answer.json.handle ?: handle };
 	}
 
-	private string function blueskyBase(struct given = {}) {
-		var service = len(arguments.given.service ?: "") ? cleanField("bluesky", "service", arguments.given.service) : variables.plugin.getSetting("bluesky.service", "");
+	private string function blueskyBase(required struct c) {
+		var service = arguments.c.service;
 		return base("bluesky", "https://" & (len(service) ? service : "bsky.social"));
 	}
 
-	private struct function blueskyThumb(required struct login, required string imageUrl) {
+	private struct function blueskyThumb(required struct login, required string imageUrl, required struct c) {
 		var picture = {};
 		var mime = "";
 		var answer = {};
@@ -509,14 +591,14 @@ component output="false" {
 		if (arrayLen(picture.fileContent) gt 976000) {
 			return {};
 		}
-		answer = call("POST", blueskyBase() & "/xrpc/com.atproto.repo.uploadBlob", { "Authorization": "Bearer " & arguments.login.accessJwt, "Content-Type": mime }, picture.fileContent);
+		answer = call("POST", blueskyBase(arguments.c) & "/xrpc/com.atproto.repo.uploadBlob", { "Authorization": "Bearer " & arguments.login.accessJwt, "Content-Type": mime }, picture.fileContent);
 		need(answer, "blob");
 		return { "$type": "blob", "ref": { "$link": answer.json.blob.ref["$link"] }, "mimeType": mime, "size": javaCast("int", arrayLen(picture.fileContent)) };
 	}
 
-	private struct function sendMastodon(required struct post) {
-		var host = variables.plugin.getSetting("mastodon.server", "");
-		var token = variables.plugin.getSecret("mastodon.token");
+	private struct function sendMastodon(required struct post, required struct c) {
+		var host = arguments.c.server;
+		var token = arguments.c.token;
 		var answer = {};
 		if (not len(host) or not len(token)) {
 			throw(message="Add the Mastodon server and an access token.");
@@ -528,9 +610,9 @@ component output="false" {
 		return { "link": answer.json.url ?: "" };
 	}
 
-	private struct function sendLinkedIn(required struct post) {
-		var token = variables.plugin.getSecret("linkedin.token");
-		var author = variables.plugin.getSetting("linkedin.author", "");
+	private struct function sendLinkedIn(required struct post, required struct c) {
+		var token = arguments.c.token;
+		var author = arguments.c.author;
 		var answer = {};
 		var urn = "";
 		if (not len(token)) {
@@ -538,7 +620,9 @@ component output="false" {
 		}
 		if (not len(author)) {
 			author = linkedInPerson(token);
-			variables.plugin.setSetting("linkedin.author", author);
+			if (not arguments.c.typed) {
+				variables.plugin.setSetting("linkedin.author", author);
+			}
 		}
 		answer = call("POST", base("linkedin", "https://api.linkedin.com") & "/rest/posts", linkedInHeaders(token), toJson({
 			"author": author,
@@ -569,19 +653,19 @@ component output="false" {
 		return reReplace(arguments.text, "([\\|{}@\[\]()<>##*_~])", "\\\1", "all");
 	}
 
-	private struct function sendX(required struct post) {
-		var keys = xKeys();
+	private struct function sendX(required struct post, required struct c) {
+		var keys = xKeys(arguments.c);
 		var address = base("x", "https://api.x.com") & "/2/tweets";
 		var answer = call("POST", address, { "Authorization": xAuthorization("POST", address, keys) }, toJson({ "text": textFor(arguments.post, "x") }));
 		need(answer, "data");
 		return { "link": "https://x.com/i/web/status/" & answer.json.data.id };
 	}
 
-	private struct function xKeys(struct given = {}) {
+	private struct function xKeys(required struct c) {
 		var out = {};
 		var field = "";
 		for (field in ["apiKey", "apiSecret", "accessToken", "accessSecret"]) {
-			out[field] = len(trim(arguments.given[field] ?: "")) ? trim(arguments.given[field]) : variables.plugin.getSecret("x." & field);
+			out[field] = arguments.c[field];
 			if (not len(out[field])) {
 				throw(message="Add all four X keys: the API key and secret, and the access token and secret.");
 			}
@@ -640,9 +724,9 @@ component output="false" {
 		return replace(replace(replace(createObject("java", "java.net.URLEncoder").encode(arguments.value, "UTF-8"), "+", "%20", "all"), "*", "%2A", "all"), "%7E", "~", "all");
 	}
 
-	private struct function sendFacebook(required struct post) {
-		var pageId = variables.plugin.getSetting("facebook.pageId", "");
-		var token = variables.plugin.getSecret("facebook.token");
+	private struct function sendFacebook(required struct post, required struct c) {
+		var pageId = arguments.c.pageId;
+		var token = arguments.c.token;
 		var answer = {};
 		if (not len(pageId) or not len(token)) {
 			throw(message="Add the Facebook Page id and a Page access token.");
@@ -653,8 +737,8 @@ component output="false" {
 		return { "link": "https://www.facebook.com/" & answer.json.id };
 	}
 
-	private struct function sendThreads(required struct post) {
-		var token = variables.plugin.getSecret("threads.token");
+	private struct function sendThreads(required struct post, required struct c) {
+		var token = arguments.c.token;
 		var root = base("threads", "https://graph.threads.net") & "/v1.0";
 		var made = {};
 		var published = {};
@@ -672,8 +756,8 @@ component output="false" {
 		return { "link": link };
 	}
 
-	private struct function sendInstagram(required struct post) {
-		var token = variables.plugin.getSecret("instagram.token");
+	private struct function sendInstagram(required struct post, required struct c) {
+		var token = arguments.c.token;
 		var root = base("instagram", "https://graph.instagram.com");
 		var made = {};
 		var published = {};
@@ -715,59 +799,61 @@ component output="false" {
 	// ********************************************************************************************
 
 	private struct function checkNetwork(required string key, required struct data) {
-		var given = (structKeyExists(arguments.data, "fields") and isStruct(arguments.data.fields)) ? arguments.data.fields : {};
+		var c = {};
 		var account = "";
 		var answer = {};
-		var keys = {};
+		var me = {};
 		var address = "";
-		var token = "";
 		var label = "";
+		var message = "";
 		try {
 			label = networkFor(arguments.key).label;
-			token = len(trim(given.token ?: "")) ? trim(given.token) : variables.plugin.getSecret(arguments.key & ".token");
+			c = credsFor(arguments.key, givenFor(arguments.data));
 			switch (arguments.key) {
 				case "bluesky":
-					account = "@" & blueskySession(given).handle;
+					account = "@" & blueskySession(c).handle;
 					break;
 				case "mastodon":
-					address = len(given.server ?: "") ? cleanField("mastodon", "server", given.server) : variables.plugin.getSetting("mastodon.server", "");
-					if (not len(address) or not len(token)) { throw(message="Add the Mastodon server and an access token."); }
-					answer = call("GET", base("mastodon", "https://" & address) & "/api/v1/accounts/verify_credentials", { "Authorization": "Bearer " & token });
+					if (not len(c.server) or not len(c.token)) { throw(message="Add the Mastodon server and an access token."); }
+					answer = call("GET", base("mastodon", "https://" & c.server) & "/api/v1/accounts/verify_credentials", { "Authorization": "Bearer " & c.token });
 					need(answer, "acct");
-					account = "@" & answer.json.acct & "@" & address;
+					account = "@" & answer.json.acct & "@" & c.server;
 					break;
 				case "linkedin":
-					if (not len(token)) { throw(message="Add a LinkedIn access token."); }
-					answer = call("GET", base("linkedin", "https://api.linkedin.com") & "/v2/userinfo", { "Authorization": "Bearer " & token });
+					if (not len(c.token)) { throw(message="Add a LinkedIn access token."); }
+					answer = call("GET", base("linkedin", "https://api.linkedin.com") & "/v2/userinfo", { "Authorization": "Bearer " & c.token });
 					need(answer, "sub");
 					account = answer.json.name ?: "your LinkedIn account";
-					if (not len(variables.plugin.getSetting("linkedin.author", "")) and not len(trim(given.author ?: ""))) {
+					if (not c.typed and not len(c.author)) {
 						variables.plugin.setSetting("linkedin.author", "urn:li:person:" & answer.json.sub);
 					}
 					break;
 				case "x":
-					keys = xKeys(given);
 					address = base("x", "https://api.x.com") & "/2/users/me";
-					answer = call("GET", address, { "Authorization": xAuthorization("GET", address, keys) });
+					answer = call("GET", address, { "Authorization": xAuthorization("GET", address, xKeys(c)) });
 					need(answer, "data");
 					account = "@" & answer.json.data.username;
 					break;
 				case "facebook":
-					address = len(given.pageId ?: "") ? cleanField("facebook", "pageId", given.pageId) : variables.plugin.getSetting("facebook.pageId", "");
-					if (not len(address) or not len(token)) { throw(message="Add the Facebook Page id and a Page access token."); }
-					answer = call("GET", base("facebook", "https://graph.facebook.com") & "/" & address & "?fields=name&access_token=" & pct(token), {});
-					need(answer, "name");
-					account = answer.json.name;
+					if (not len(c.pageId) or not len(c.token)) { throw(message="Add the Facebook Page id and a Page access token."); }
+					// A Page's own token answers /me as the Page. Any other answer is a person's token, which can't post to the Page.
+					me = call("GET", base("facebook", "https://graph.facebook.com") & "/me?fields=id,name&access_token=" & pct(c.token), {});
+					need(me, "id");
+					if (toString(me.json.id) neq c.pageId) {
+						throw(message="this token is " & (len(me.json.name ?: "") ? me.json.name & "'s" : "a person's") & " own token, not the Page's. "
+							& "In the Graph API Explorer, ask for me/accounts and use the access_token next to your Page, with that Page's id.");
+					}
+					account = me.json.name ?: c.pageId;
 					break;
 				case "threads":
-					if (not len(token)) { throw(message="Add a Threads access token."); }
-					answer = call("GET", base("threads", "https://graph.threads.net") & "/v1.0/me?fields=username&access_token=" & pct(token), {});
+					if (not len(c.token)) { throw(message="Add a Threads access token."); }
+					answer = call("GET", base("threads", "https://graph.threads.net") & "/v1.0/me?fields=username&access_token=" & pct(c.token), {});
 					need(answer, "username");
 					account = "@" & answer.json.username;
 					break;
 				case "instagram":
-					if (not len(token)) { throw(message="Add an Instagram access token."); }
-					answer = call("GET", base("instagram", "https://graph.instagram.com") & "/me?fields=username&access_token=" & pct(token), {});
+					if (not len(c.token)) { throw(message="Add an Instagram access token."); }
+					answer = call("GET", base("instagram", "https://graph.instagram.com") & "/me?fields=username&access_token=" & pct(c.token), {});
 					need(answer, "username");
 					account = "@" & answer.json.username;
 					break;
@@ -775,8 +861,11 @@ component output="false" {
 		} catch (any checkError) {
 			return { "success": false, "message": (len(label) ? label & ": " : "") & checkError.message };
 		}
-		variables.plugin.setSetting(arguments.key & ".account", left(account, 200));
-		return { "success": true, "message": label & " works: it signs in as " & account & ".", "account": account };
+		if (not c.typed) {
+			variables.plugin.setSetting(arguments.key & ".account", left(account, 200));
+		}
+		message = arguments.key eq "facebook" ? "Connected to " & account & "." : "Connected as " & account & ".";
+		return { "success": true, "message": message & (c.typed ? " Nothing is saved yet: click Save to keep it." : " Nothing was posted."), "account": account, "typed": c.typed };
 	}
 
 	// ********************************************************************************************
@@ -827,14 +916,26 @@ component output="false" {
 			throw(message="No answer from " & listGetAt(target, 2, "/") & (len(answer.errorDetail ?: "") ? " (" & answer.errorDetail & ")" : "") & ".");
 		}
 		if (out.code lt 200 or out.code ge 300) {
-			throw(message=networkWords(out));
+			throw(message=networkWords(out, target));
 		}
 		return out;
 	}
 
-	private string function networkWords(required struct answer) {
+	private string function networkWords(required struct answer, string target = "") {
 		var json = arguments.answer.json;
 		var said = "";
+		var fbCode = 0;
+		// Facebook's Graph API: its error numbers say more than the status code does.
+		if (findNoCase("facebook", arguments.target) and isStruct(json.error ?: "")) {
+			fbCode = val(json.error.code ?: 0);
+			if (fbCode eq 190) {
+				return "Facebook says the token isn't good any more (##190): it ran out, or the password or the app's access changed. Make a new Page access token.";
+			}
+			if (fbCode eq 200 or (fbCode ge 200 and fbCode lt 300) or fbCode eq 10) {
+				return "Facebook says this token can't post to the Page (##" & fbCode & "). Use the Page's own token, the access_token next to your Page in me/accounts, "
+					& "made with pages_manage_posts and pages_read_engagement. Test connection tells you which kind of token it is.";
+			}
+		}
 		if (isStruct(json.error ?: "") and len(json.error.message ?: "")) {
 			said = json.error.message;
 		} else if (len(json.message ?: "") and isSimpleValue(json.message)) {
