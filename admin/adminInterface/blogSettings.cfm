@@ -1354,7 +1354,10 @@
 		  <tr height="2px">
 			<td align="left" valign="top" colspan="<cfoutput>#thisColSpan#</cfoutput>" class="<cfoutput>#thisContentClass#</cfoutput>"></td>
 		  </tr>
-		<!--- Test button (2026-10-23, owner): tries the values typed above before they are saved (ProxyController.cfc testMailSettings). --->
+		<!--- Test button (2026-10-23, owner): tries the values typed above before they are saved (ProxyController.cfc testMailSettings).
+		  Its own color, apart from the CC address (2026-12-10, owner). --->
+		  <cfsilent><cfset thisContentClass = HtmlUtilsObj.getKendoClass(thisContentClass)></cfsilent>
+		  <tr height="1px"><td colspan="<cfoutput>#thisColSpan#</cfoutput>" class="border <cfoutput>#thisContentClass#</cfoutput>"></td></tr>
 		  <tr>
 			<td colspan="<cfoutput>#thisColSpan#</cfoutput>" class="<cfoutput>#thisContentClass#</cfoutput>" style="padding: 8px 12px;">
 				<button type="button" class="k-button settingsTest" data-test="mail" title="Email the Blog Email Address using the values above">Send a test email</button> <span class="k-form-hint">Sends a short email to the Blog Email Address with the values above, before you save.</span>
@@ -1367,8 +1370,10 @@
 	</li>
 	</ul>
 
-	<br/><br/>
-	<button id="settingsSubmit" name="settingsSubmit" class="k-button k-primary" type="button">Submit</button>
+	<!--- The Submit area has a line above it, apart from the form (2026-12-10, owner); Notes below has its own line. --->
+	<div style="margin-top: 16px; padding: 14px 0 6px; border-top: 1px solid rgba(128,128,128,.45);">
+		<button id="settingsSubmit" name="settingsSubmit" class="k-button k-primary" type="button">Submit</button>
+	</div>
 
 	<!--- Notes (2026-10-22): a private note on these settings, at the bottom of the window. --->
 	<cfscript>

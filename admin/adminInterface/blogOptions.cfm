@@ -2539,8 +2539,10 @@
 	</li>
 	</ul>
 
-	<br/><br/>
-	<button id="optionsSubmit" name="optionsSubmit" class="k-button k-primary" type="button">Submit</button>
+	<!--- The Submit area has a line above it, apart from the form (2026-12-10, owner); Notes below has its own line. --->
+	<div style="margin-top: 16px; padding: 14px 0 6px; border-top: 1px solid rgba(128,128,128,.45);">
+		<button id="optionsSubmit" name="optionsSubmit" class="k-button k-primary" type="button">Submit</button>
+	</div>
 
 	<!--- Notes (2026-10-22): a private note on these settings, at the bottom of the window. --->
 	<cfscript>
