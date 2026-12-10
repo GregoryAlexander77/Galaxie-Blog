@@ -169,12 +169,12 @@ assets/js/galaxieWizard.js, as the Site Wizard does. optArgs is the postId, or a
 			<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
 			<tr>
 				<td class="#blockClass#" align="right"><label for="mhwSize">Heading size:</label></td>
-				<td class="#blockClass#"><input type="range" id="mhwSize" min="16" max="96" step="1" value="56" style="width: 60%;"> <span id="mhwSizeValue"></span></td>
+				<td class="#blockClass#"><input type="text" id="mhwSize" min="16" max="96" step="1" value="56" style="width: 60%;"> <span id="mhwSizeValue"></span></td>
 			</tr>
 			<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
 			<tr>
 				<td class="#blockClass#" align="right"><label for="mhwSizePhone">On mobile:</label></td>
-				<td class="#blockClass#"><input type="range" id="mhwSizePhone" min="14" max="64" step="1" value="30" style="width: 60%;"> <span id="mhwSizePhoneValue"></span></td>
+				<td class="#blockClass#"><input type="text" id="mhwSizePhone" min="14" max="64" step="1" value="30" style="width: 60%;"> <span id="mhwSizePhoneValue"></span></td>
 			</tr>
 			<cfset blockClass = HtmlUtilsObj.getKendoClass(blockClass)>
 			<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
@@ -200,12 +200,12 @@ assets/js/galaxieWizard.js, as the Site Wizard does. optArgs is the postId, or a
 			<tr class="blockSpacer mhwGlowRow"><td colspan="2" class="border #blockClass#"></td></tr>
 			<tr class="mhwGlowRow">
 				<td class="#blockClass#" align="right"><label for="mhwGlowOpacity">Glow opacity:</label></td>
-				<td class="#blockClass#"><input type="range" id="mhwGlowOpacity" min="10" max="100" step="5" value="80" style="width: 60%;"> <span id="mhwGlowOpacityValue"></span></td>
+				<td class="#blockClass#"><input type="text" id="mhwGlowOpacity" min="10" max="100" step="5" value="80" style="width: 60%;"> <span id="mhwGlowOpacityValue"></span></td>
 			</tr>
 			<tr class="blockSpacer mhwGlowRow"><td colspan="2" class="border #blockClass#"></td></tr>
 			<tr class="mhwGlowRow">
 				<td class="#blockClass#" align="right"><label for="mhwGlowSoftness">Glow softness:</label></td>
-				<td class="#blockClass#"><input type="range" id="mhwGlowSoftness" min="4" max="60" step="1" value="24" style="width: 60%;"> <span id="mhwGlowSoftnessValue"></span></td>
+				<td class="#blockClass#"><input type="text" id="mhwGlowSoftness" min="4" max="60" step="1" value="24" style="width: 60%;"> <span id="mhwGlowSoftnessValue"></span></td>
 			</tr>
 		</table>
 	</div>
@@ -429,6 +429,24 @@ assets/js/galaxieWizard.js, as the Site Wizard does. optArgs is the postId, or a
 		if (ddl) { ddl.value(value); } else { $("#mhwShadow").val(value); }
 	}
 
+	// The size and glow sliders are Kendo Sliders (Kendo UI Core, 2026-12-10), like the other admin inputs. Each one is made on its
+	// input from the input's min, max and step, and writes its value back to the input, so .val() still reads it. A slider made in a
+	// hidden row or step has no size yet: resize() it once it shows.
+	function heroSlider(id, onMove) {
+		var el = $("#" + id), step = +el.attr("step") || 1;
+		var slider = el.kendoSlider({
+			min: +el.attr("min"), max: +el.attr("max"), smallStep: step, largeStep: step * 5, value: +el.val(),
+			showButtons: false, tickPlacement: "none", tooltip: { enabled: false },
+			slide: function (e) { el.val(e.value); onMove(); },
+			change: function (e) { el.val(e.value); onMove(); }
+		}).data("kendoSlider");
+		slider.wrapper.css({ width: "60%", verticalAlign: "middle" });
+		slider.resize();
+		return slider;
+	}
+	var headingSliders = [];
+	function resizeHeadingSliders() { $.each(headingSliders, function (i, s) { if (s.wrapper.is(":visible")) { s.resize(); } }); }
+
 	// Step 2: the heading. Kendo widgets made once, filled from the post's moving hero (or the defaults for a new one).
 	function initHeading() {
 		$("#mhwHeading").val(state.active || state.fromHeroText ? state.heading : postTitle);
@@ -447,8 +465,8 @@ assets/js/galaxieWizard.js, as the Site Wizard does. optArgs is the postId, or a
 			template: '<span style="font-family:&quot;#: data.name #&quot;">#: data.name #</span>',
 			value: state.font || "", change: drawHeading
 		});
-		$("#mhwGlowOn").on("change", drawHeading);
-		$("#mhwSize, #mhwSizePhone, #mhwGlowOpacity, #mhwGlowSoftness").on("input", drawHeading);
+		$("#mhwGlowOn").on("change", function () { drawHeading(); resizeHeadingSliders(); });
+		headingSliders = $.map(["mhwSize", "mhwSizePhone", "mhwGlowOpacity", "mhwGlowSoftness"], function (id) { return heroSlider(id, drawHeading); });
 		$(".mhwInput").on("input", drawHeading);
 	}
 	function drawHeading() {
@@ -583,7 +601,7 @@ assets/js/galaxieWizard.js, as the Site Wizard does. optArgs is the postId, or a
 		activate: function (e) {
 			stopSway();
 			var i = e.step.options.index;
-			if (i === 1) { drawHeading(); } else if (i === 2) { drawStyle(); } else if (i === 3) { drawCover(); }
+			if (i === 1) { drawHeading(); resizeHeadingSliders(); } else if (i === 2) { drawStyle(); } else if (i === 3) { drawCover(); }
 		},
 		done: function () { save(); }
 	}).data("galaxieWizard");

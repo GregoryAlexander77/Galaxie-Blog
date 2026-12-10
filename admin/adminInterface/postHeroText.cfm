@@ -89,12 +89,12 @@ and videos have none. --->
 	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
 	<tr>
 		<td class="#blockClass#" align="right"><label for="heroTextSize">Heading size:</label></td>
-		<td class="#blockClass#"><input type="range" id="heroTextSize" min="16" max="96" step="1" value="#val(p["HeroOverlayFontSize"] ?: "") ? val(p["HeroOverlayFontSize"]) : 40#" style="width: 60%;"> <span id="heroTextSizeValue"></span></td>
+		<td class="#blockClass#"><input type="text" id="heroTextSize" min="16" max="96" step="1" value="#val(p["HeroOverlayFontSize"] ?: "") ? val(p["HeroOverlayFontSize"]) : 40#" style="width: 60%;"> <span id="heroTextSizeValue"></span></td>
 	</tr>
 	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
 	<tr>
 		<td class="#blockClass#" align="right"><label for="heroTextSizePhone">On mobile:</label></td>
-		<td class="#blockClass#"><input type="range" id="heroTextSizePhone" min="14" max="64" step="1" value="#val(p["HeroOverlayFontSizePhone"] ?: "") ? val(p["HeroOverlayFontSizePhone"]) : 28#" style="width: 60%;"> <span id="heroTextSizePhoneValue"></span></td>
+		<td class="#blockClass#"><input type="text" id="heroTextSizePhone" min="14" max="64" step="1" value="#val(p["HeroOverlayFontSizePhone"] ?: "") ? val(p["HeroOverlayFontSizePhone"]) : 28#" style="width: 60%;"> <span id="heroTextSizePhoneValue"></span></td>
 	</tr>
 	<tr class="blockSpacer"><td colspan="2" class="#blockClass#"></td></tr>
 	<cfset blockClass = HtmlUtilsObj.getKendoClass(blockClass)>
@@ -132,12 +132,12 @@ and videos have none. --->
 	<tr class="blockSpacer heroTextGlowRow"><td colspan="2" class="border #blockClass#"></td></tr>
 	<tr class="heroTextGlowRow">
 		<td class="#blockClass#" align="right"><label for="heroTextGlowOpacity">Glow opacity:</label></td>
-		<td class="#blockClass#"><input type="range" id="heroTextGlowOpacity" min="10" max="100" step="5" value="#val(p["HeroOverlayGlowOpacity"] ?: "") ? val(p["HeroOverlayGlowOpacity"]) : 80#" style="width: 60%;"> <span id="heroTextGlowOpacityValue"></span></td>
+		<td class="#blockClass#"><input type="text" id="heroTextGlowOpacity" min="10" max="100" step="5" value="#val(p["HeroOverlayGlowOpacity"] ?: "") ? val(p["HeroOverlayGlowOpacity"]) : 80#" style="width: 60%;"> <span id="heroTextGlowOpacityValue"></span></td>
 	</tr>
 	<tr class="blockSpacer heroTextGlowRow"><td colspan="2" class="border #blockClass#"></td></tr>
 	<tr class="heroTextGlowRow">
 		<td class="#blockClass#" align="right"><label for="heroTextGlowSoftness">Glow softness:</label></td>
-		<td class="#blockClass#"><input type="range" id="heroTextGlowSoftness" min="4" max="60" step="1" value="#val(p["HeroOverlayGlowSoftness"] ?: "") ? val(p["HeroOverlayGlowSoftness"]) : 24#" style="width: 60%;"> <span id="heroTextGlowSoftnessValue"></span>
+		<td class="#blockClass#"><input type="text" id="heroTextGlowSoftness" min="4" max="60" step="1" value="#val(p["HeroOverlayGlowSoftness"] ?: "") ? val(p["HeroOverlayGlowSoftness"]) : 24#" style="width: 60%;"> <span id="heroTextGlowSoftnessValue"></span>
 			<div class="k-form-hint">Low is a tight, crisp glow; high spreads it wide and soft.</div></td>
 	</tr>
 	<!--- The Save row is always plain (k-content), not the next shade, like the other windows' Submit (11-05, owner). --->
@@ -165,8 +165,23 @@ $(document).ready(function () {
 	$("#heroTextShadowColour").kendoColorPicker({ opacity: false, buttons: false, preview: true, input: true, change: preview });
 	$("#heroTextShadow").kendoDropDownList({ change: preview });
 	$("#heroTextGlowColour").kendoColorPicker({ opacity: false, buttons: false, preview: true, input: true, change: preview });
-	$("#heroTextGlowOn").on("change", preview);
-	$("#heroTextGlowOpacity, #heroTextGlowSoftness").on("input", preview);
+	// The size and glow sliders are Kendo Sliders (Kendo UI Core, 2026-12-10), like the other admin inputs. Each one is made on its
+	// input from the input's min, max and step, and writes its value back to the input, so .val() still reads it. A slider made in a
+	// hidden row or step has no size yet: resize() it once it shows.
+	function heroSlider(id, onMove) {
+		var el = $("#" + id), step = +el.attr("step") || 1;
+		var slider = el.kendoSlider({
+			min: +el.attr("min"), max: +el.attr("max"), smallStep: step, largeStep: step * 5, value: +el.val(),
+			showButtons: false, tickPlacement: "none", tooltip: { enabled: false },
+			slide: function (e) { el.val(e.value); onMove(); },
+			change: function (e) { el.val(e.value); onMove(); }
+		}).data("kendoSlider");
+		slider.wrapper.css({ width: "60%", verticalAlign: "middle" });
+		slider.resize();
+		return slider;
+	}
+	var heroSliders = $.map(["heroTextSize", "heroTextSizePhone", "heroTextGlowOpacity", "heroTextGlowSoftness"], function (id) { return heroSlider(id, preview); });
+	$("#heroTextGlowOn").on("change", function () { preview(); $.each(heroSliders, function (i, s) { if (s.wrapper.is(":visible")) { s.resize(); } }); });
 	// The glow, the same as Renderer.cfc getGlowCss: a tight core and a wider, fainter halo.
 	function glowCss() {
 		if (!$("#heroTextGlowOn").is(":checked")) return "";
@@ -194,7 +209,7 @@ $(document).ready(function () {
 		$("#heroTextPreviewHeading").text($("#heroTextHeading").val() || "Your heading").css({ color: colour, fontSize: $("#heroTextSize").val() * 0.6 + "px", fontFamily: font ? '"' + font + '", sans-serif' : "", textShadow: textShadow });
 		$("#heroTextPreviewSub").text($("#heroTextSub").val()).css({ color: colour, fontSize: $("#heroTextSize").val() * 0.3 + "px", fontFamily: font ? '"' + font + '", sans-serif' : "", textShadow: textShadow });
 	}
-	$(".heroTextInput, #heroTextSize, #heroTextSizePhone").on("input", preview);
+	$(".heroTextInput").on("input", preview);
 	preview();
 
 	$("#heroTextSave").on("click", function () {
