@@ -77,11 +77,11 @@ component displayName="Integrations" extends="ApiBase" output="false" hint="Outg
 			"apiUrl": application.blog.publicApi.getBaseUrl(), "docsUrl": (application.blogHostUrl ?: "") & "/api/v1/docs.cfm" });
 	}
 
-	remote string function saveApiToken(string csrfToken = "", numeric tokenId = 0, string name = "", string scopes = "", string allowedOrigins = "", numeric userId = 0, string authorIds = "", boolean trusted = false) returnformat="plain" output="false" hint="Adds or changes an API token. A new one answers with the token, once. userId: the user a token that may change things works as; authorIds: the authors it may write drafts for (2026-12-09); trusted: its publish requests for the signed-in user's own posts are done at once (2026-12-10)." {
+	remote string function saveApiToken(string csrfToken = "", numeric tokenId = 0, string name = "", string scopes = "", string allowedOrigins = "", numeric userId = 0, string authorIds = "", boolean trusted = false, string ends = "keep") returnformat="plain" output="false" hint="Adds or changes an API token. A new one answers with the token, once. userId: the user a token that may change things works as; authorIds: the authors it may write drafts for (2026-12-09); trusted: its publish requests for the signed-in user's own posts are done at once (2026-12-10)." {
 		if (not allowed(arguments.csrfToken)) {
 			return refused();
 		}
-		return answer(application.blog.publicApi.saveToken(tokenId = arguments.tokenId, name = arguments.name, scopes = arguments.scopes, allowedOrigins = arguments.allowedOrigins, userId = arguments.userId, authorIds = arguments.authorIds, trusted = arguments.trusted, createdBy = val(session.userId ?: 0)));
+		return answer(application.blog.publicApi.saveToken(tokenId = arguments.tokenId, name = arguments.name, scopes = arguments.scopes, allowedOrigins = arguments.allowedOrigins, userId = arguments.userId, authorIds = arguments.authorIds, trusted = arguments.trusted, createdBy = val(session.userId ?: 0), ends = arguments.ends));
 	}
 
 	remote string function setTrustedPublishing(string csrfToken = "", boolean trustedOn = true) returnformat="plain" output="false" hint="Turns trusted publishing on or off for every token at once (2026-12-10). Off: every publish waits for approval again." {

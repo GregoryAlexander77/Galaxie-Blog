@@ -44,6 +44,9 @@ component displayName="Organizing" output="false" hint="Categories, tags, page c
 		if (termByName(arguments.kind, cleanName) neq 0) {
 			return refuse(out, 409, "name_used", "There's already a " & arguments.kind & " called '" & cleanName & "'.");
 		}
+		if (dryRun()) {
+			return wouldDo(out, "new " & arguments.kind, "Create the " & arguments.kind & " '" & cleanName & "'");
+		}
 		transaction {
 			row = entityNew(entityName(arguments.kind));
 			row.setBlogRef(application.BlogDbObj);
@@ -98,6 +101,9 @@ component displayName="Organizing" output="false" hint="Categories, tags, page c
 		if (compare(name, before.name) neq 0 and termByName(arguments.kind, name) neq 0 and termByName(arguments.kind, name) neq arguments.id) {
 			return refuse(out, 409, "name_used", "There's already a " & arguments.kind & " called '" & name & "'.");
 		}
+		if (dryRun()) {
+			return wouldDo(out, arguments.kind & " " & arguments.id, compare(name, before.name) neq 0 ? "Rename the " & arguments.kind & " '" & before.name & "' to '" & name & "'" : "Change the description of the " & arguments.kind & " '" & name & "'");
+		}
 		saveTermText(arguments.kind, arguments.id, name, description);
 		out.data = termStruct(arguments.kind, loadTerm(arguments.kind, arguments.id));
 		out.target = arguments.kind & " " & arguments.id;
@@ -119,6 +125,10 @@ component displayName="Organizing" output="false" hint="Categories, tags, page c
 		before = { "categoryIds": postTermIds(arguments.postId, "category"), "tagIds": postTermIds(arguments.postId, "tag") };
 		if (not arguments.setCategories and not arguments.setTags) {
 			return refuse(out, 400, "bad_request", "Send categories, tags or both.");
+		}
+		if (dryRun()) {
+			return wouldDo(out, "post " & arguments.postId, "Set the " & (arguments.setCategories and arguments.setTags ? "categories and tags" : (arguments.setCategories ? "categories" : "tags")) & " of '" & post.getTitle() & "'"
+				& (arguments.setCategories ? " (categories: " & (len(arguments.categoryIds) ? arguments.categoryIds : "none") & ")" : "") & (arguments.setTags ? " (tags: " & (len(arguments.tagIds) ? arguments.tagIds : "none") & ")" : ""));
 		}
 		if (arguments.setCategories) {
 			replacePostTerms(arguments.postId, "category", arguments.categoryIds);
@@ -174,6 +184,9 @@ component displayName="Organizing" output="false" hint="Categories, tags, page c
 			return refuse(out, 409, "name_used", "There's already a collection called '" & cleanTitle & "'.");
 		}
 		// Not in the top menu: showing it there waits for a person (collectionMenu).
+		if (dryRun()) {
+			return wouldDo(out, "new collection", "Create the collection '" & cleanTitle & "' (not in the top menu)");
+		}
 		id = variables.blog.pageCollections.savePageCollection(pageCollectionId = 0, title = cleanTitle, description = cleanDescription, showInMenu = "false");
 		out.status = 201;
 		out.data = getCollection(id);
@@ -207,6 +220,9 @@ component displayName="Organizing" output="false" hint="Categories, tags, page c
 		if (len(description) gt 1250) {
 			return refuse(out, 400, "bad_request", "A description has up to 1250 characters.");
 		}
+		if (dryRun()) {
+			return wouldDo(out, "collection " & arguments.id, compare(title, before.title) neq 0 ? "Rename the collection '" & before.title & "' to '" & title & "'" : "Change the description of the collection '" & title & "'");
+		}
 		saveCollectionText(arguments.id, title, description);
 		out.data = getCollection(arguments.id);
 		out.target = "collection " & arguments.id;
@@ -237,6 +253,9 @@ component displayName="Organizing" output="false" hint="Categories, tags, page c
 			if (not arrayFind(before, int(pageId))) {
 				arrayAppend(added, int(pageId));
 			}
+		}
+		if (dryRun()) {
+			return wouldDo(out, "collection " & arguments.id, arrayLen(added) ? "Add " & countWords(arrayLen(added), "page") & " (" & arrayToList(added, ", ") & ") to the collection '" & row.getTitle() & "'" : "Add nothing to the collection '" & row.getTitle() & "': the pages are in it already");
 		}
 		if (arrayLen(added)) {
 			variables.blog.pageCollections.addPagesToPageCollection(arguments.id, arrayToList(added));
@@ -282,6 +301,9 @@ component displayName="Organizing" output="false" hint="Categories, tags, page c
 		if (arrayLen(before) gte minimum and arrayLen(after) lt minimum) {
 			return refuse(out, 409, "too_few_pages", "A collection needs at least #minimum# page#minimum eq 1 ? '' : 's'#, so this would delete it. Ask to delete the collection instead (POST /requests, action deleteCollection).");
 		}
+		if (dryRun()) {
+			return wouldDo(out, "collection " & arguments.id, "Take " & countWords(arrayLen(before) - arrayLen(after), "page") & " out of the collection '" & row.getTitle() & "', leaving " & countWords(arrayLen(after), "page"));
+		}
 		setMembers(arguments.id, after);
 		out.data = getCollection(arguments.id);
 		out.target = "collection " & arguments.id;
@@ -303,6 +325,9 @@ component displayName="Organizing" output="false" hint="Categories, tags, page c
 		before = memberIds(arguments.id);
 		if (not sameIds(arguments.pageIds, before)) {
 			return refuse(out, 409, "wrong_list", "Send pages: every page of the collection once, in the new order (#arrayToList(before, ', ')#). A list with pages missing or added is refused.");
+		}
+		if (dryRun()) {
+			return wouldDo(out, "collection " & arguments.id, "Put the pages of the collection '" & row.getTitle() & "' in this order: " & arrayToList(intArray(arguments.pageIds), ", "));
 		}
 		setMembers(arguments.id, intArray(arguments.pageIds));
 		out.data = getCollection(arguments.id);
@@ -365,6 +390,9 @@ component displayName="Organizing" output="false" hint="Categories, tags, page c
 			if (dateCompare(dates[i], dates[i - 1]) neq -1) {
 				dates[i] = dateAdd("s", -1, dates[i - 1]);
 			}
+		}
+		if (dryRun()) {
+			return wouldDo(out, "home page", "Put the newest #arrayLen(arguments.postIds)# posts on the home page in this order: " & arrayToList(intArray(arguments.postIds), ", "));
 		}
 		transaction {
 			for (i = 1; i lte arrayLen(arguments.postIds); i++) {
@@ -552,6 +580,18 @@ component displayName="Organizing" output="false" hint="Categories, tags, page c
 	// ********************************************************************************************
 	//	Helpers
 	// ********************************************************************************************
+
+	private boolean function dryRun() output="false" hint="Whether this request is a dry run (the API's ?dryRun=1): everything is checked, nothing is changed." {
+		return structKeyExists(request, "galaxieApiDryRun") and request.galaxieApiDryRun is true;
+	}
+
+	private struct function wouldDo(required struct out, required string target, required string summary) output="false" hint="The answer of a dry run that passed every check." {
+		arguments.out.status = 200;
+		arguments.out.data = { "dryRun": true, "wouldDo": arguments.summary };
+		arguments.out.target = arguments.target;
+		arguments.out.summary = "Dry run: " & arguments.summary;
+		return arguments.out;
+	}
 
 	private struct function answer() output="false" {
 		return { status: 200, code: "", message: "", data: {}, target: "", summary: "", undo: {} };

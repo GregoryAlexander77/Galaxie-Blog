@@ -22,6 +22,9 @@ component displayName="ApiToken" persistent="true" table="ApiToken" output="no" 
 	// while the blog's "Trusted tokens may publish" switch is on. Never deletes. 1 or 0.
 	property name="Trusted" ormtype="int" default="0";
 	// The admin user who made the token (2026-12-10). A trusted token publishes in their name.
+	// When it stops working (2026-12-10): yyyy-mm-dd HH:nn:ss, server time; empty = never. After it, every request gets
+	// 401 token_expired.
+	property name="ExpiresAt" ormtype="string" length="20" default="";
 	property name="CreatedByRef" ormtype="int" default="0";
 	property name="Created" ormtype="timestamp";
 	property name="LastUsed" ormtype="timestamp";

@@ -14,6 +14,8 @@ component displayName="Mcp" output="false" hint="The blog's MCP endpoint (2026-1
 
 	variables.versions = [ "2026-07-28", "2025-11-25", "2025-06-18", "2025-03-26" ];
 	variables.metaVersion = "io.modelcontextprotocol/protocolVersion";
+	// The tools whose change can be tried first (the API's ?dryRun=1): they take dryRun.
+	variables.dryRunTools = "create_draft,update_draft,create_category,update_category,create_tag,update_tag,set_post_terms,create_collection,update_collection,add_collection_pages,remove_collection_pages,order_collection,order_home,request_approval";
 
 	public any function init() output="false" {
 		return this;
@@ -169,6 +171,10 @@ component displayName="Mcp" output="false" hint="The blog's MCP endpoint (2026-1
 				arguments: [ { name: "perPage", type: "integer", about: "How many posts, 1 to 50." } ] },
 			{ name: "list_changes", method: "GET", path: "/changes", title: "List recent changes", description: "What was published, changed, unpublished or deleted since a time.", readOnly: true,
 				arguments: arrayMerge([ { name: "since", type: "string", about: "ISO 8601 time or date, eg. 2026-11-20T08:00:00Z.", required: true } ], page) },
+			{ name: "get_stats", method: "GET", path: "/stats", title: "Read the most read posts", description: "The most read released posts and pages over the last days, by people (not bots): totals only.", readOnly: true,
+				arguments: [ { name: "days", type: "integer", about: "The last how many days, 1 to 365 (30 when left out)." }, { name: "type", type: "string", about: "Only post or page." }, { name: "perPage", type: "integer", about: "How many, 1 to 50." } ] },
+			{ name: "get_post_stats", method: "GET", path: "/stats/{id}", title: "Read one post's reads", description: "How often one released post or page was read, day by day.", readOnly: true,
+				arguments: [ idArg("The post's or page's id."), { name: "days", type: "integer", about: "The last how many days, 1 to 365." } ] },
 			{ name: "list_media", method: "GET", path: "/media", title: "List pictures", description: "The picture library, newest first.", readOnly: true,
 				arguments: arrayMerge(page, [ { name: "q", type: "string", about: "Words in the alt text or file name." }, { name: "type", type: "string", about: "image or video." } ]) },
 			{ name: "get_media", method: "GET", path: "/media/{id}", title: "Read a picture", description: "One picture of the library.", readOnly: true, arguments: [ idArg("The picture's id.") ] },
@@ -181,11 +187,13 @@ component displayName="Mcp" output="false" hint="The blog's MCP endpoint (2026-1
 			{ name: "get_draft", method: "GET", path: "/drafts/{id}", title: "Read a draft", description: "One draft with its HTML, categories and tags.", readOnly: true, arguments: [ idArg("The draft's id.") ] },
 			{ name: "create_draft", method: "POST", path: "/drafts", title: "Start a draft", description: "Starts a post or page as a draft. It is never released and nobody is emailed: a person publishes it. Scripts, forms and styles are removed from the HTML.", readOnly: false,
 				arguments: [ { name: "title", type: "string", about: "Up to 125 characters.", required: true }, { name: "description", type: "string", about: "A sentence or two for search engines and the feed.", required: true },
-					{ name: "html", type: "string", about: "The text as HTML. Put <more/> where the teaser ends." }, { name: "type", type: "string", about: "post (the default) or page." },
-					{ name: "authorId", type: "integer", about: "Whose byline: one of the authors the token writes for." }, { name: "categories", type: "array", about: "Category ids or aliases." }, { name: "tags", type: "array", about: "Tag ids or aliases." } ] },
+					{ name: "html", type: "string", about: "The text as HTML. Put <more/> where the teaser ends, and <media id=""12""/> where library picture 12 goes." }, { name: "type", type: "string", about: "post (the default) or page." },
+					{ name: "authorId", type: "integer", about: "Whose byline: one of the authors the token writes for." }, { name: "categories", type: "array", about: "Category ids or aliases." }, { name: "tags", type: "array", about: "Tag ids or aliases." },
+					{ name: "coverMediaId", type: "integer", about: "A library picture (list_media) for the top of the post and its cards." } ] },
 			{ name: "update_draft", method: "PATCH", path: "/drafts/{id}", title: "Change a draft", description: "Changes only what is sent. A released or scheduled post isn't changed. Each change is kept as a revision. Categories and tags sent are added.", readOnly: false,
 				arguments: [ idArg("The draft's id."), { name: "title", type: "string", about: "A new title." }, { name: "description", type: "string", about: "A new description." }, { name: "html", type: "string", about: "The whole text, as HTML." },
-					{ name: "authorId", type: "integer", about: "Another author the token writes for." }, { name: "categories", type: "array", about: "Categories to add." }, { name: "tags", type: "array", about: "Tags to add." } ] },
+					{ name: "authorId", type: "integer", about: "Another author the token writes for." }, { name: "categories", type: "array", about: "Categories to add." }, { name: "tags", type: "array", about: "Tags to add." },
+					{ name: "coverMediaId", type: "integer", about: "A library picture for the top of the post; 0 takes it off." } ] },
 			{ name: "create_category", method: "POST", path: "/categories", title: "Create a category", description: "Creates a category. It can be undone from the blog's log.", readOnly: false,
 				arguments: [ { name: "name", type: "string", about: "Up to 50 characters of plain text.", required: true }, { name: "description", type: "string", about: "Plain text." } ] },
 			{ name: "update_category", method: "PATCH", path: "/categories/{id}", title: "Rename a category", description: "Renames a category or changes its description. Its address stays.", readOnly: false,
@@ -249,6 +257,9 @@ component displayName="Mcp" output="false" hint="The blog's MCP endpoint (2026-1
 					arrayAppend(required, arg.name);
 				}
 			}
+			if (listFind(variables.dryRunTools, tool.name)) {
+				properties["dryRun"] = { "type": "boolean", "description": "true to check it without changing anything: the answer says what would happen." };
+			}
 			schema = { "type": "object", "properties": properties, "additionalProperties": false };
 			if (arrayLen(required)) {
 				schema["required"] = required;
@@ -274,6 +285,9 @@ component displayName="Mcp" output="false" hint="The blog's MCP endpoint (2026-1
 		var arg = "";
 		var allowed = {};
 		var text = "";
+		if (listFind(variables.dryRunTools, arguments.name)) {
+			allowed["dryRun"] = true;
+		}
 		for (arg in tool.arguments) {
 			allowed[arg.name] = true;
 			if ((arg.required ?: false) and not structKeyExists(arguments.args, arg.name)) {
@@ -287,7 +301,11 @@ component displayName="Mcp" output="false" hint="The blog's MCP endpoint (2026-1
 			if (isNull(arguments.args[key])) {
 				continue;
 			}
-			if (find("{" & key & "}", path)) {
+			if (key eq "dryRun") {
+				if (isBoolean(arguments.args[key]) and arguments.args[key]) {
+					query["dryRun"] = "1";
+				}
+			} else if (find("{" & key & "}", path)) {
 				if (not isSimpleValue(arguments.args[key]) or not reFind("^[A-Za-z0-9_-]{1,100}$", toString(arguments.args[key]))) {
 					return toolError(key & " isn't valid.");
 				}

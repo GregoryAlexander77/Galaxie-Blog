@@ -23,6 +23,7 @@ You make tokens in the admin site, under **Integrations**, in the **API tokens**
 - **Works as**: the user the token acts for. Any token that may change something has to have one, and it can only do what that user may do in the admin site.
 - **Writes for**: the authors whose byline a draft may get. This appears when you tick *drafts:write*. If you tick nobody, drafts are written for the user the token works as.
 - **Allowed sites** (optional): the web sites whose pages may call the API with this token from a browser.
+- **Stops working**: in 30, 90 or 365 days, or never. A new token that may change things gets 90 days unless you choose otherwise; one that only reads gets no end date. After the date every request answers `401 token_expired`, and you can give the token a new date in Integrations.
 
 The token is shown once, when you make it. It starts with `glx_`. Send it in the `Authorization` header, and never in the address:
 
@@ -35,6 +36,7 @@ curl -H "Authorization: Bearer glx_..." "https://www.example.com/api/v1/changes?
 | (none) | Released posts, pages, categories, tags and search. No token is needed for these. |
 | `comments` | The approved comments of a post. |
 | `changes` | The change log: what was published, changed, unpublished or deleted since a time. |
+| `stats` | Traffic, read-only: `GET /stats` (the most read posts and pages over the last 1 to 365 days) and `GET /stats/{id}` (one post's reads, day by day). Reads by people, not bots, and totals only: nothing about who read them. |
 | `backup` | A full backup package (a zip). The `galaxie backup` command of CommandBox uses it. |
 | `media` | Reading the picture library. |
 | `media:write` | Adding pictures, changing their alt text, caption or file name, and deleting pictures that aren't used. |
@@ -74,6 +76,10 @@ curl -H "Authorization: Bearer glx_..." -H "Content-Type: application/json" \
   - `javascript:` and `data:` addresses are removed. Pictures sent as `data:image` are kept.
   - Iframes are kept only from YouTube and Vimeo, over https.
   - `<more/>` marks where the teaser ends.
+- **Pictures from the library**:
+  - `coverMediaId` puts a library picture at the top of the post and on its cards (`0` takes it off). It takes the place of any other hero, as in the editor.
+  - `<media id="12"/>` in the HTML puts picture 12 there. The blog writes its address, size and alt text, and its caption when it has one.
+  - A picture that isn't in the library is refused with `400 unknown_media`. GET /media lists them, and `POST /media` adds one.
 - **The byline** comes from the request's `authorId`, which must be one of the token's *Writes for* authors. If the token has only one author, that author is used. With no authors ticked, the byline is the user the token works as.
 
 ## Organizing
@@ -148,7 +154,10 @@ Problems answer `{ "error": { "code": "...", "message": "..." } }` with the HTTP
 | 400 | `bad_request` | A required value is missing or wrong. The message says which. |
 | 400 | `author_required` | The token writes for more than one author, and no `authorId` was sent. |
 | 400 | `unknown_term` | A category or tag that doesn't exist. |
+| 400 | `unknown_media` | A picture that isn't in the library. |
+| 400 | `dry_run_unsupported` | `?dryRun=1` on a change that can't be tried first. |
 | 401 | `token_required` / `bad_token` | No token, or a token that doesn't exist or was revoked. |
+| 401 | `token_expired` | The token's end date has passed. |
 | 403 | `not_allowed` | The token doesn't have the part the route needs, or its user may not do this. |
 | 403 | `author_not_allowed` | That author isn't one the token writes for. |
 | 403 | `no_user` | The token may change things but isn't set to work as a user. |
@@ -238,15 +247,12 @@ Add it as a custom connector (remote MCP server) and give it a token: `Authoriza
 - **Left out on purpose:** comments (the easiest way to slip instructions to an assistant), the backup, and deleting pictures.
 - **Protocol:** Streamable HTTP with JSON answers, no sessions. Versions 2026-07-28 (with `server/discover`) and 2025-11-25, 2025-06-18 and 2025-03-26 (with `initialize`). Requests from another web site's pages (an `Origin` that isn't the blog's) are refused.
 
+## Trying a change first
+
+Add `?dryRun=1` to a change to check it without making it. Every check runs (the token, its parts, its user, the values sent), and the answer is `200` with `{ "data": { "dryRun": true, "wouldDo": "..." } }`, or the same error the change would get. Nothing is saved, nobody is emailed, and the attempt isn't logged or counted against the limits. A draft's dry run also answers with the HTML as it would be saved.
+
+These can be tried first: starting and changing drafts, the organizing routes, and `POST /requests`. The route list (`GET /api/v1/`) marks them with `"dryRun": true`. Pictures can't (`400 dry_run_unsupported`). Through MCP, these tools take `dryRun: true`.
+
 ## Plugins
 
 A plugin that is turned on can add its own routes under `/api/v1/plugins/{plugin}/...`. The plugin says what they answer and whether they need a token.
-
-## Coming next
-
-These aren't built yet:
-
-- **Pictures in drafts.** You can set a draft's cover picture from the library, and place library pictures in its text by their id. The blog writes the picture's address and alt text itself.
-- **Traffic stats** (a new *stats* part, read-only): views per post and page, and the top posts over a period. Totals only, so nothing identifies a visitor.
-- **Token end dates.** A token can stop working after 30, 90 or 365 days, or never. New AI tokens default to 90 days. An expired token gets `401 token_expired`.
-- **Try it first.** Add `?dryRun=1` to any change. The blog runs every check and answers with what would change, but saves nothing.

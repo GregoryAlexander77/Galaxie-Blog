@@ -161,6 +161,16 @@ isReal = compare(signatureHeader, expected) eq 0;</pre>
 		<td class="#igTokenFormClass#" align="right" valign="top">Trusted:</td>
 		<td class="#igTokenFormClass#"><label><input type="checkbox" class="k-checkbox" id="igTokenTrusted"> Trusted to publish</label><br><span class="k-form-hint">Its requests to publish or schedule your own posts are done at once, as you, instead of waiting on the admin home page. Posts under another author's name still wait for that author. Every publish is in the log and can be taken down. Leave it off unless you're sure.</span></td>
 	</tr>
+	<tr data-ig="apiform" class="igTokenForm" style="display: none">
+		<td class="#igTokenFormClass#" align="right" valign="top"><label for="igTokenEnds">Stops working:</label></td>
+		<td class="#igTokenFormClass#"><select id="igTokenEnds" style="width: 95%">
+			<option value="keep" id="igTokenEndsKeep">On the date it has</option>
+			<option value="30">In 30 days</option>
+			<option value="90">In 90 days</option>
+			<option value="365">In a year</option>
+			<option value="never">Never</option>
+		</select><br><span class="k-form-hint">After that it's refused, and you can give it a new date here. A token that changes things, like one for an AI assistant, is safest with an end date.</span></td>
+	</tr>
 	<tr data-ig="apiform" class="igTokenForm" style="display: none"><td colspan="2" class="#igTokenFormClass#"><span class="k-form-hint">Only if pages on another web site call the API from the visitor's browser: that site's address, like https://example.com, one per line. Leave it empty for apps and servers.</span></td></tr>
 	<tr data-ig="apiform" class="igTokenForm" style="display: none">
 		<td class="#igTokenFormClass#" align="right" valign="top"><label for="igTokenOrigins">Web sites:</label></td>
@@ -411,10 +421,10 @@ isReal = compare(signatureHeader, expected) eq 0;</pre>
 				var asUser = t.userId ? $("#igTokenUser option[value='" + t.userId + "']").text() : "";
 				if (asUser && t.authorIds) { asUser += ", writing for " + $.map(t.authorIds.split(","), function (id) { return $("#igTokenUser option[value='" + id + "']").text() || ("user " + id); }).join(", "); }
 				var who = $('<div class="igWho"></div>')
-					.append($("<strong></strong>").text(t.name), t.revoked ? ' <span class="k-form-hint">(revoked)</span>' : "", "<br>")
+					.append($("<strong></strong>").text(t.name), t.revoked ? ' <span class="k-form-hint">(revoked)</span>' : (t.expired ? ' <span class="k-form-hint">(ended)</span>' : ""), "<br>")
 					.append($('<span class="k-form-hint"></span>').text(t.tokenStart + "... May use " + parts.toLowerCase() + "." + (asUser ? " Works as " + asUser + "." : "") + (t.trusted ? " Trusted to publish." : "")), "<br>");
 				if (t.allowedOrigins) { who.append($('<span class="igUrl k-form-hint"></span>').text("Web sites: " + t.allowedOrigins.split(",").join(", ")), "<br>"); }
-				who.append($('<span class="k-form-hint"></span>').text("Made " + t.created + ". " + (t.revoked ? "Revoked " + t.revoked + "." : (t.lastUsed ? "Last used " + t.lastUsed + "." : "Not used yet."))));
+				who.append($('<span class="k-form-hint"></span>').text("Made " + t.created + ". " + (t.revoked ? "Revoked " + t.revoked + "." : (t.lastUsed ? "Last used " + t.lastUsed + "." : "Not used yet.")) + (t.revoked ? "" : (t.expires ? (t.expired ? " Ended " : " Stops working ") + t.expires + "." : " No end date."))));
 				var buttons = $('<div class="igButtons"></div>');
 				if (!t.revoked) {
 					$('<button type="button" class="k-button normalFontWeight" title="Change the name, what it may read, or the web sites"><i class="fontAwesomeIcon fas fa-pen"></i>Edit</button>').on("click", function () { openTokenForm(t); }).appendTo(buttons);
@@ -442,6 +452,10 @@ isReal = compare(signatureHeader, expected) eq 0;</pre>
 		$(".igTokenUserRow").toggle(writes || $("#igTokenUser").val() !== "0");
 		$(".igTokenAuthorRow").toggle($("#igScopeList input[value='drafts:write']").prop("checked") === true || $("#igScopeList input[value='publish:request']").prop("checked") === true);
 		$(".igTokenTrustedRow").toggle($("#igScopeList input[value='publish:request']").prop("checked") === true);
+		if (!editingTokenId && !$("#igTokenEnds").data("touched")) {
+			var changes = $("#igScopeList input:checked").filter(function () { return /:(write|request)$/.test(this.value); }).length > 0;
+			$("#igTokenEnds").val(changes ? "90" : "never");
+		}
 		recolor();
 	}
 
@@ -456,6 +470,9 @@ isReal = compare(signatureHeader, expected) eq 0;</pre>
 		var authors = t && t.authorIds ? t.authorIds.split(",") : [];
 		$("#igAuthorList input").each(function () { this.checked = $.inArray(this.value, authors) > -1; });
 		$("#igTokenTrusted").prop("checked", !!(t && t.trusted));
+		// A new token: 90 days when it may change things, set as the parts are ticked; an old one keeps its date.
+		$("#igTokenEndsKeep").toggle(!!t).text(t ? (t.expires ? "On the date it has (" + t.expires + ")" : "On the date it has (never)") : "");
+		$("#igTokenEnds").val(t ? "keep" : "never").data("touched", false);
 		$(".igTokenShown").hide();
 		$(".igTokenForm").show();
 		showTokenUser();
@@ -467,10 +484,12 @@ isReal = compare(signatureHeader, expected) eq 0;</pre>
 	$("#igTokenAdd").on("click", function () { openTokenForm(null); });
 	$("#igTokenCancel").on("click", closeTokenForm);
 
+	$("#igTokenEnds").on("change", function () { $(this).data("touched", true); });
+
 	$("#igTokenSave").on("click", function () {
 		var btn = $(this).prop("disabled", true);
 		var list = $("#igScopeList input:checked").map(function () { return this.value; }).get().join(",");
-		call("saveApiToken", { tokenId: editingTokenId, name: $.trim($("#igTokenName").val()), scopes: list, allowedOrigins: $("#igTokenOrigins").val(), userId: $("#igTokenUser").val() || 0, authorIds: $("#igAuthorList input:checked").map(function () { return this.value; }).get().join(","), trusted: $("#igTokenTrusted").prop("checked") && $("#igScopeList input[value='publish:request']").prop("checked") ? true : false }, function (r) {
+		call("saveApiToken", { tokenId: editingTokenId, name: $.trim($("#igTokenName").val()), scopes: list, allowedOrigins: $("#igTokenOrigins").val(), userId: $("#igTokenUser").val() || 0, authorIds: $("#igAuthorList input:checked").map(function () { return this.value; }).get().join(","), trusted: $("#igTokenTrusted").prop("checked") && $("#igScopeList input[value='publish:request']").prop("checked") ? true : false, ends: $("#igTokenEnds").val() || "keep" }, function (r) {
 			btn.prop("disabled", false);
 			if (!r.success) { alert2("Not saved", r.message || "Please try again."); return; }
 			closeTokenForm();

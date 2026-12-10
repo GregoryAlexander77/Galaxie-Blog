@@ -3312,7 +3312,7 @@ component displayName="Posts" output="true" hint="Posts and pages: reading, savi
 	public struct function saveDraftAs(
 		required struct actor,
 		required numeric postId,
-		struct changes="#structNew()#" hint="Only what changes: title, description, html, authorId, categoryIds, tagIds (comma lists of ids). html is cleaned here (JSoup.cfc cleanUntrustedHtml)."
+		struct changes="#structNew()#" hint="Only what changes: title, description, html, authorId, categoryIds, tagIds (comma lists of ids), coverMediaId (a library picture for the top of the post, 0 for none). html is cleaned here (JSoup.cfc cleanUntrustedHtml)."
 	) output="false" hint="Changes a draft for a caller that isn't the editor (2026-12-09, the API): everything not in changes stays as it is, it stays unreleased, and no email goes to subscribers. A released or scheduled post isn't changed (code live or scheduled). { success, code, errorMessage, postId, beforeRevisionId, afterRevisionId }." {
 		var response = { "success": false, "code": "", "errorMessage": "", "postId": int(val(arguments.postId)), "beforeRevisionId": 0, "afterRevisionId": 0 };
 		var post = "";
@@ -3387,9 +3387,37 @@ component displayName="Posts" output="true" hint="Posts and pages: reading, savi
 			response.errorMessage = trim(reReplace(reReplace(saved.errorMessage, "</li>", ". ", "all"), "<[^>]*>", "", "all"));
 			return response;
 		}
+		// The picture at the top (2026-12-10): a library picture, as the editor's enclosure; the last hero wins.
+		if (structKeyExists(arguments.changes, "coverMediaId")) {
+			setDraftCover(val(arguments.postId), val(arguments.changes.coverMediaId));
+		}
 		response.success = true;
 		response.afterRevisionId = revisions.newestId(val(arguments.postId));
 		return response;
+	}
+
+	private void function setDraftCover(required numeric postId, required numeric mediaId) output="false" hint="Puts a library picture at the top of a draft (its EnclosureMedia, linked in PostMedia), or takes it off (mediaId 0). The caller checked the picture." {
+		var post = entityLoadByPK("Post", javaCast("int", arguments.postId));
+		var media = "";
+		var link = "";
+		transaction {
+			if (arguments.mediaId) {
+				media = entityLoadByPK("Media", javaCast("int", arguments.mediaId));
+				post.setEnclosureMedia(media);
+				applyLastHeroWins(post, "media");
+				if (not arrayLen(ormExecuteQuery("SELECT pm.PostMediaId FROM PostMedia pm WHERE pm.PostRef.PostId = :postId AND pm.MediaRef.MediaId = :mediaId", { postId: javaCast("int", arguments.postId), mediaId: javaCast("int", arguments.mediaId) }))) {
+					link = entityNew("PostMedia");
+					link.setPostRef(post);
+					link.setMediaRef(media);
+					link.setDate(variables.blog.blogNow());
+					entitySave(link);
+				}
+			} else {
+				post.setEnclosureMedia(javaCast("null", ""));
+			}
+			entitySave(post);
+		}
+		variables.blog.flushGalaxieCache(type = "post", postId = arguments.postId);
 	}
 
 }

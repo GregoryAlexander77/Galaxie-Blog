@@ -33,7 +33,9 @@ component displayName="PublicApi" output="false" hint="The public API, v1 (2026-
 	variables.maxPerPage = 50;
 	variables.defaultPerPage = 10;
 	variables.keepChangesDays = 90;
-	variables.scopeList = "comments,changes,backup,media,media:write,drafts,drafts:write,publish:request,delete:request,categories:write,tags:write,collections:write,order:write";
+	// The changes that can be tried first with ?dryRun=1 (2026-12-10): every check runs, nothing changes, nothing is logged or counted.
+	variables.dryRunHandlers = "routeDraftCreate,routeDraftUpdate,routeTermCreate,routeTermUpdate,routePostTerms,routeCollectionCreate,routeCollectionUpdate,routeCollectionPagesAdd,routeCollectionPagesRemove,routeCollectionOrder,routeHomeOrder,routeRequestCreate";
+	variables.scopeList = "comments,changes,stats,backup,media,media:write,drafts,drafts:write,publish:request,delete:request,categories:write,tags:write,collections:write,order:write";
 	// The log of changes made with tokens (AiAction) is kept this long.
 	variables.keepActionsDays = 365;
 	// Changes (2026-12-09): a token that may change things, at most this many a minute and a day; uploads at most this many a day.
@@ -78,6 +80,14 @@ component displayName="PublicApi" output="false" hint="The public API, v1 (2026-
 				"options": joinArrays([ { "name": "q", "about": "The words to look for (required, 2 to 100 characters)." } ], paging) },
 			{ "path": "/changes", "handler": "routeChanges", "scope": "changes", "about": "What was published, changed, unpublished or deleted since a time, oldest first (kept 90 days).",
 				"options": joinArrays([ { "name": "since", "about": "Required. ISO 8601, eg. 2026-11-20T08:00:00Z, or a date, 2026-11-20 (UTC)." } ], paging) },
+			{ "path": "/stats", "handler": "routeStats", "scope": "stats", "about": "The most read posts and pages over a period: reads by people (not bots), totals only. Nothing about who read them.",
+				"options": [
+					{ "name": "days", "about": "The last how many days, 1 to 365. Default 30." },
+					{ "name": "type", "about": "Only post or page." },
+					{ "name": "perPage", "about": "How many, 1 to 50. Default 10." }
+				] },
+			{ "path": "/stats/{id}", "handler": "routeStatsPost", "scope": "stats", "about": "How often one released post or page was read, day by day, and in all (all time, as the blog counts its views).",
+				"options": [ { "name": "days", "about": "The last how many days, 1 to 365. Default 30." } ] },
 			{ "path": "/backup", "handler": "routeBackup", "scope": "backup", "about": "A Galaxie Blog package (a zip) of every post, page, picture and comment, the same as Import and Export makes. It isn't JSON. The galaxie backup command of CommandBox uses it.", "options": [] },
 			{ "path": "/media", "handler": "routeMediaList", "scope": "media", "about": "The picture library, newest first.",
 				"options": joinArrays(paging, [
@@ -106,11 +116,12 @@ component displayName="PublicApi" output="false" hint="The public API, v1 (2026-
 				"options": [
 					{ "name": "title", "about": "Required. Up to 125 characters, and not the title of another post." },
 					{ "name": "description", "about": "Required. A sentence or two: the summary search engines and the feed show." },
-					{ "name": "html", "about": "The text, as HTML. Put <more/> where the teaser ends." },
+					{ "name": "html", "about": "The text, as HTML. Put <more/> where the teaser ends. <media id=""12""/> puts library picture 12 there, with its alt text (and its caption, if it has one)." },
 					{ "name": "type", "about": "post (the default) or page." },
 					{ "name": "authorId", "about": "The id of the author whose byline it gets: one of the authors the token may write for. Left out, the token's only author or its own user." },
 					{ "name": "categories", "about": "Categories, by id or alias: a JSON array or a comma list. They must exist already." },
-					{ "name": "tags", "about": "Tags, by id or alias, the same way." }
+					{ "name": "tags", "about": "Tags, by id or alias, the same way." },
+					{ "name": "coverMediaId", "about": "The id of a library picture (GET /media) to show at the top of the post and on its cards." }
 				] },
 			{ "path": "/drafts/{id}", "method": "PATCH", "handler": "routeDraftUpdate", "scope": "drafts:write", "about": "Changes a draft: only what is sent changes. A released post, or one set to be released at a time, isn't changed (409). Each change is kept as a revision.",
 				"options": [
@@ -119,7 +130,8 @@ component displayName="PublicApi" output="false" hint="The public API, v1 (2026-
 					{ "name": "html", "about": "The whole text, as HTML (cleaned as for POST)." },
 					{ "name": "authorId", "about": "Another author the token may write for." },
 					{ "name": "categories", "about": "Adds these categories (by id or alias)." },
-					{ "name": "tags", "about": "Adds these tags (by id or alias)." }
+					{ "name": "tags", "about": "Adds these tags (by id or alias)." },
+					{ "name": "coverMediaId", "about": "The id of a library picture for the top of the post; 0 or empty takes it off." }
 				] },
 			{ "path": "/categories", "method": "POST", "handler": "routeTermCreate", "scope": "categories:write", "about": "Creates a category (JSON or form fields). Its address is made from the name. Answers 201 with it. Undo is in the log.",
 				"options": [ { "name": "name", "about": "Required. Up to 50 characters of plain text, not the name of another category." }, { "name": "description", "about": "Plain text, up to 1250 characters." } ] },
@@ -238,6 +250,10 @@ component displayName="PublicApi" output="false" hint="The public API, v1 (2026-
 					response.headers["WWW-Authenticate"] = 'Bearer realm="Galaxie API"';
 					return problem(response, 401, "bad_token", "That token isn't valid, or it was revoked.");
 				}
+				if (token.expired) {
+					response.headers["WWW-Authenticate"] = 'Bearer realm="Galaxie API", error="invalid_token", error_description="The token expired"';
+					return problem(response, 401, "token_expired", "This token's end date has passed. The blog's owner can give it a new one in the Integrations window.");
+				}
 				if (len(origin) and listFindNoCase(token.allowedOrigins, origin)) {
 					response.headers["Access-Control-Allow-Origin"] = origin;
 					response.headers["Vary"] = "Origin";
@@ -297,6 +313,24 @@ component displayName="PublicApi" output="false" hint="The public API, v1 (2026-
 				problem(response, 403, "no_user", "This token isn't set to work as a user of the blog, so it can't change anything. The blog's owner sets that in the Integrations window.");
 				return finishWrite(response, token, route.params.actor, arguments.method, cleanPath);
 			}
+			// A dry run (2026-12-10): the same checks, then the route stops before it changes anything. Not counted, not logged.
+			if (dryRunAsked(arguments.query)) {
+				if (not listFind(variables.dryRunHandlers, route.handler)) {
+					return problem(response, 400, "dry_run_unsupported", "This change can't be tried first. The routes that can are marked dryRun in the list at " & routeUrl("/") & ".");
+				}
+				route.params.body = arguments.body;
+				request.galaxieApiDryRun = true;
+				try {
+					response = invoke(this, route.handler, { response: response, params: route.params, query: arguments.query });
+				} catch (Galaxie.NotAllowed notAllowed) {
+					problem(response, 403, "not_allowed", "The token's user may not do this. " & notAllowed.message);
+				} finally {
+					request.galaxieApiDryRun = false;
+				}
+				response.headers["X-Galaxie-Dry-Run"] = "1";
+				structDelete(response, "audit");
+				return response;
+			}
 			limit = countWrite(token.tokenId, route.handler eq "routeMediaUpload");
 			if (len(limit.message)) {
 				response.headers["Retry-After"] = toString(limit.retryAfter);
@@ -326,7 +360,7 @@ component displayName="PublicApi" output="false" hint="The public API, v1 (2026-
 		var routes = [];
 		var route = "";
 		for (route in getRoutes()) {
-			arrayAppend(routes, { "method": route.method ?: "GET", "path": route.path, "url": routeUrl(route.path), "about": route.about, "needsToken": javaCast("boolean", len(route.scope) gt 0 or intranetMode()), "tokenPart": route.scope, "options": route.options });
+			arrayAppend(routes, { "method": route.method ?: "GET", "path": route.path, "url": routeUrl(route.path), "about": route.about, "needsToken": javaCast("boolean", len(route.scope) gt 0 or intranetMode()), "tokenPart": route.scope, "options": route.options, "dryRun": javaCast("boolean", listFind(variables.dryRunHandlers, route.handler) gt 0) });
 		}
 		arguments.response.body = { "data": { "api": "Galaxie Blog", "version": variables.version, "blog": blogInfo(), "docs": (application.blogHostUrl ?: "") & "/api/v1/docs.cfm", "routes": routes } };
 		return arguments.response;
@@ -596,7 +630,9 @@ component displayName="PublicApi" output="false" hint="The public API, v1 (2026-
 				"allowedOrigins": toString(row.getAllowedOrigins()),
 				"created": isNull(row.getCreated()) ? "" : dateTimeFormat(row.getCreated(), "yyyy-mm-dd HH:nn"),
 				"lastUsed": isNull(row.getLastUsed()) ? "" : dateTimeFormat(row.getLastUsed(), "yyyy-mm-dd HH:nn"),
-				"revoked": isNull(row.getRevokedAt()) ? "" : dateTimeFormat(row.getRevokedAt(), "yyyy-mm-dd HH:nn")
+				"revoked": isNull(row.getRevokedAt()) ? "" : dateTimeFormat(row.getRevokedAt(), "yyyy-mm-dd HH:nn"),
+				"expires": left(toString(row.getExpiresAt() ?: ""), 16),
+				"expired": javaCast("boolean", tokenExpired(row.getExpiresAt() ?: ""))
 			});
 		}
 		return out;
@@ -609,6 +645,7 @@ component displayName="PublicApi" output="false" hint="The public API, v1 (2026-
 		return [
 			{ "name": "comments", "label": "Comments (the approved comments of each post)" },
 			{ "name": "changes", "label": "Changes (what was published, changed or deleted since a time)" },
+			{ "name": "stats", "label": "Traffic: how often each post and page was read, totals only (nothing about who read it)" },
 			{ "name": "backup", "label": "Backup (a copy of every post, page, picture and comment, with the commenters' email addresses: for the galaxie backup command)" },
 			{ "name": "media", "label": "Pictures: see the library (every picture, with its alt text and caption)" },
 			{ "name": "media:write", "label": "Pictures: add, change and delete (upload, change the alt text, caption and name, delete pictures that aren't used; as the user below)", "write": true },
@@ -626,7 +663,7 @@ component displayName="PublicApi" output="false" hint="The public API, v1 (2026-
 	/**
 	 * @hint Adds a token (tokenId 0) or changes one's name, parts and web sites. A new token answers with the token, once.
 	 */
-	public struct function saveToken(numeric tokenId = 0, string name = "", string scopes = "", string allowedOrigins = "", numeric userId = 0, string authorIds = "", boolean trusted = false, numeric createdBy = 0) output="false" {
+	public struct function saveToken(numeric tokenId = 0, string name = "", string scopes = "", string allowedOrigins = "", numeric userId = 0, string authorIds = "", boolean trusted = false, numeric createdBy = 0, string ends = "keep" hint="30, 90 or 365 (days from now), never, or keep (a new token: 90 days when it may change things, else never).") output="false" {
 		var result = { "success": false, "message": "", "tokenId": 0, "token": "", "allowedOrigins": "" };
 		var row = "";
 		var tokenText = "";
@@ -694,6 +731,15 @@ component displayName="PublicApi" output="false" hint="The public API, v1 (2026-
 		}
 		row.setAllowedOrigins(left(cleanOrigins, 1000));
 		row.setAuthorIds(left(local.cleanAuthors, 500));
+		// Its end date (2026-12-10).
+		if (arguments.ends eq "keep" and not val(arguments.tokenId)) {
+			arguments.ends = reFindNoCase("(^|,)[a-z]+:(write|request)(,|$)", cleanScopes) ? "90" : "never";
+		}
+		if (listFind("30,90,365", arguments.ends)) {
+			row.setExpiresAt(dateTimeFormat(dateAdd("d", int(arguments.ends), now()), "yyyy-mm-dd HH:nn:ss"));
+		} else if (arguments.ends eq "never") {
+			row.setExpiresAt("");
+		}
 		transaction {
 			entitySave(row);
 		}
@@ -881,6 +927,10 @@ component displayName="PublicApi" output="false" hint="The public API, v1 (2026-
 
 	public struct function routeRequestCreate(required struct response, required struct params, required struct query) output="false" {
 		var asked = application.blog.approvals.ask(arguments.params.token, arguments.params.body);
+		if (structKeyExists(asked, "dryRun")) {
+			arguments.response.body = { "data": asked.dryRun };
+			return arguments.response;
+		}
 		if (len(asked.code)) {
 			problem(arguments.response, asked.status, asked.code, asked.message);
 			if (not structIsEmpty(asked.request)) {
@@ -917,6 +967,89 @@ component displayName="PublicApi" output="false" hint="The public API, v1 (2026-
 	//	Organizing (2026-12-10): categories, tags, collections and the home page order. The work is in Organizing.cfc; each change
 	//	is logged with what it replaced, so the log's Undo can put it back.
 	// ********************************************************************************************
+
+	// ********************************************************************************************
+	//	Traffic (2026-12-10, the stats part): totals of reads by people, from the visitor log. Never an address, a place, a
+	//	referrer or anything else about a reader.
+	// ********************************************************************************************
+
+	public struct function routeStats(required struct response, required struct params, required struct query) output="false" {
+		var days = statsDays(arguments.query);
+		var paging = pagingFrom(arguments.query);
+		var type = lCase(trim(queryValue(arguments.query, "type")));
+		var data = "";
+		var items = [];
+		var total = 0;
+		if (days eq 0) {
+			return problem(arguments.response, 400, "bad_request", "days is 1 to 365.");
+		}
+		if (len(type) and not listFind("post,page", type)) {
+			return problem(arguments.response, 400, "bad_request", "type is post or page.");
+		}
+		try {
+			data = queryExecute("
+				SELECT p.PostId, p.Title, p.PostAlias, p.IsPage, COUNT(*) AS ReadCount
+				FROM VisitorLog v JOIN Post p ON p.PostId = v.PostRef LEFT JOIN AnonymousUser a ON a.AnonymousUserId = v.AnonymousUserRef
+				WHERE v.Date >= :since AND p.BlogRef = :blogId AND p.Released = :yes AND p.Remove = :no AND (a.IsBot = 0 OR a.IsBot IS NULL)" & (len(type) ? " AND p.IsPage = :isPage" : "") & "
+				GROUP BY p.PostId, p.Title, p.PostAlias, p.IsPage
+				ORDER BY COUNT(*) DESC, p.PostId DESC",
+				{ since: { value: dateAdd("d", -days, application.blog.blogNow()), cfsqltype: "cf_sql_timestamp" }, blogId: { value: blogId(), cfsqltype: "cf_sql_integer" },
+					yes: { value: 1, cfsqltype: "cf_sql_bit" }, no: { value: 0, cfsqltype: "cf_sql_bit" }, isPage: { value: type eq "page" ? 1 : 0, cfsqltype: "cf_sql_bit" } },
+				{ datasource: application.dsn });
+		} catch (any statsError) {
+			cflog(file="galaxieApi", type="warning", text="/stats: #statsError.message#");
+			return problem(arguments.response, 503, "unavailable", "The traffic numbers can't be read right now.");
+		}
+		cfloop(query = "data") {
+			total += val(data.ReadCount);
+			if (arrayLen(items) lt paging.perPage) {
+				arrayAppend(items, { "id": javaCast("int", data.PostId), "title": toString(data.Title), "alias": toString(data.PostAlias), "type": (isBoolean(data.IsPage) and data.IsPage) ? "page" : "post", "reads": javaCast("int", val(data.ReadCount)) });
+			}
+		}
+		arguments.response.body = { "data": { "days": javaCast("int", days), "since": isoDate(dateAdd("d", -days, now()), true), "totalReads": javaCast("int", total), "top": items } };
+		return arguments.response;
+	}
+
+	public struct function routeStatsPost(required struct response, required struct params, required struct query) output="false" {
+		var days = statsDays(arguments.query);
+		var post = entityLoadByPK("Post", javaCast("int", val(arguments.params.alias)));
+		var data = "";
+		var byDay = [];
+		var total = 0;
+		if (days eq 0) {
+			return problem(arguments.response, 400, "bad_request", "days is 1 to 365.");
+		}
+		if (isNull(post) or post.getBlogRef().getBlogId() neq blogId() or not (isBoolean(post.getReleased() ?: "") and post.getReleased()) or (isBoolean(post.getRemove() ?: "") and post.getRemove())) {
+			return problem(arguments.response, 404, "not_found", "There's no such released post or page.");
+		}
+		try {
+			data = queryExecute("
+				SELECT CAST(v.Date AS DATE) AS ReadDay, COUNT(*) AS ReadCount
+				FROM VisitorLog v LEFT JOIN AnonymousUser a ON a.AnonymousUserId = v.AnonymousUserRef
+				WHERE v.PostRef = :postId AND v.Date >= :since AND (a.IsBot = 0 OR a.IsBot IS NULL)
+				GROUP BY CAST(v.Date AS DATE)
+				ORDER BY CAST(v.Date AS DATE)",
+				{ postId: { value: post.getPostId(), cfsqltype: "cf_sql_integer" }, since: { value: dateAdd("d", -days, application.blog.blogNow()), cfsqltype: "cf_sql_timestamp" } },
+				{ datasource: application.dsn });
+		} catch (any statsError) {
+			cflog(file="galaxieApi", type="warning", text="/stats/#post.getPostId()#: #statsError.message#");
+			return problem(arguments.response, 503, "unavailable", "The traffic numbers can't be read right now.");
+		}
+		cfloop(query = "data") {
+			total += val(data.ReadCount);
+			arrayAppend(byDay, { "day": dateFormat(data.ReadDay, "yyyy-mm-dd"), "reads": javaCast("int", val(data.ReadCount)) });
+		}
+		arguments.response.body = { "data": { "id": javaCast("int", post.getPostId()), "title": toString(post.getTitle() ?: ""), "days": javaCast("int", days), "reads": javaCast("int", total), "byDay": byDay, "allTimeViews": javaCast("int", val(post.getNumViews() ?: 0)) } };
+		return arguments.response;
+	}
+
+	private numeric function statsDays(required struct query) output="false" hint="The days asked for, 30 when none, 0 when it isn't 1 to 365." {
+		var value = trim(queryValue(arguments.query, "days"));
+		if (not len(value)) {
+			return 30;
+		}
+		return (reFind("^[0-9]{1,3}$", value) and int(value) ge 1 and int(value) le 365) ? int(value) : 0;
+	}
 
 	public struct function routeTermCreate(required struct response, required struct params, required struct query) output="false" {
 		var kind = reFindNoCase("^/categories", arguments.params.path ?: "") ? "category" : "tag";
@@ -1285,6 +1418,7 @@ component displayName="PublicApi" output="false" hint="The public API, v1 (2026-
 		var saved = {};
 		var changes = {};
 		var postId = 0;
+		var pictures = {};
 		if (not len(kind)) {
 			kind = "post";
 		}
@@ -1305,6 +1439,17 @@ component displayName="PublicApi" output="false" hint="The public API, v1 (2026-
 		if (len(terms.message)) {
 			return problem(arguments.response, 400, "unknown_term", terms.message);
 		}
+		// Library pictures (2026-12-10): the cover, and <media id="N"/> in the text.
+		pictures = draftPictures(body);
+		if (len(pictures.message)) {
+			return problem(arguments.response, 400, "unknown_media", pictures.message);
+		}
+		if (dryRun()) {
+			if (len(application.blog.posts.getPostTitle(title))) {
+				return problem(arguments.response, 409, "title_used", "Another post already has this title.");
+			}
+			return wouldDo(arguments.response, "Start the " & kind & " '" & title & "' as a draft, for author " & author.userId, pictures);
+		}
 		started = application.blog.posts.insertNewPostAs(
 			actor = actor,
 			postType = kind eq "page" ? "page" : "blogPost",
@@ -1322,8 +1467,11 @@ component displayName="PublicApi" output="false" hint="The public API, v1 (2026-
 		}
 		postId = val(started.postId);
 		// The text, categories and tags go in with a save, so they get the editor's cleaning and a revision.
-		if (structKeyExists(body, "html") or len(terms.categoryIds) or len(terms.tagIds)) {
-			changes = { html: bodyValue(body, "html"), categoryIds: terms.categoryIds, tagIds: terms.tagIds };
+		if (structKeyExists(body, "html") or len(terms.categoryIds) or len(terms.tagIds) or structKeyExists(pictures, "coverMediaId")) {
+			changes = { html: structKeyExists(pictures, "html") ? pictures.html : bodyValue(body, "html"), categoryIds: terms.categoryIds, tagIds: terms.tagIds };
+			if (structKeyExists(pictures, "coverMediaId")) {
+				changes.coverMediaId = pictures.coverMediaId;
+			}
 			if (not len(trim(changes.html))) {
 				changes.html = "<p></p>";
 			}
@@ -1349,6 +1497,7 @@ component displayName="PublicApi" output="false" hint="The public API, v1 (2026-
 		var author = {};
 		var terms = {};
 		var saved = {};
+		var pictures = {};
 		if (isNull(post) or post.getBlogRef().getBlogId() neq blogId()) {
 			return problem(arguments.response, 404, "not_found", "There's no such draft.");
 		}
@@ -1370,6 +1519,16 @@ component displayName="PublicApi" output="false" hint="The public API, v1 (2026-
 		if (structKeyExists(body, "html")) {
 			changes.html = bodyValue(body, "html");
 		}
+		pictures = draftPictures(body);
+		if (len(pictures.message)) {
+			return problem(arguments.response, 400, "unknown_media", pictures.message);
+		}
+		if (structKeyExists(pictures, "html")) {
+			changes.html = pictures.html;
+		}
+		if (structKeyExists(pictures, "coverMediaId")) {
+			changes.coverMediaId = pictures.coverMediaId;
+		}
 		// The byline: the author the draft has stays unless another one is asked for, and the token may write only for its authors.
 		author = draftAuthor(arguments.params.token, actor, structKeyExists(body, "authorId") ? bodyValue(body, "authorId") : post.getUserRef().getUserId());
 		if (len(author.code)) {
@@ -1388,7 +1547,16 @@ component displayName="PublicApi" output="false" hint="The public API, v1 (2026-
 			changes.tagIds = mergeIds(currentTermIds(postId, "Tag"), terms.tagIds);
 		}
 		if (structCount(changes) eq 1 and not structKeyExists(body, "authorId")) {
-			return problem(arguments.response, 400, "bad_request", "Send title, description, html, authorId, categories or tags.");
+			return problem(arguments.response, 400, "bad_request", "Send title, description, html, authorId, categories, tags or coverMediaId.");
+		}
+		if (dryRun()) {
+			if (isBoolean(post.getReleased() ?: "") and post.getReleased()) {
+				return problem(arguments.response, 409, "live", "This post is released, so it isn't a draft.");
+			}
+			if (not isNull(post.getDatePosted()) and dateCompare(post.getDatePosted(), application.blog.blogNow()) eq 1) {
+				return problem(arguments.response, 409, "scheduled", "This draft is set to be released at a set time, so only the blog's owner can change it now.");
+			}
+			return wouldDo(arguments.response, "Change the draft's " & listChangeOf(body, "title,description,html,authorId,categories,tags,coverMediaId"), pictures);
 		}
 		saved = application.blog.posts.saveDraftAs(actor = actor, postId = postId, changes = changes);
 		if (not saved.success) {
@@ -1399,7 +1567,7 @@ component displayName="PublicApi" output="false" hint="The public API, v1 (2026-
 			return problem(arguments.response, saved.code eq "not_found" ? 404 : 400, saved.code, saved.errorMessage);
 		}
 		arguments.response.body = { "data": draftSummary(loadDraft(postId), true) };
-		arguments.response.audit = { target: "post " & postId, summary: "Changed the draft's " & listChangeOf(body, "title,description,html,authorId,categories,tags"), authorId: author.userId, beforeRevisionId: saved.beforeRevisionId, afterRevisionId: saved.afterRevisionId };
+		arguments.response.audit = { target: "post " & postId, summary: "Changed the draft's " & listChangeOf(body, "title,description,html,authorId,categories,tags,coverMediaId"), authorId: author.userId, beforeRevisionId: saved.beforeRevisionId, afterRevisionId: saved.afterRevisionId };
 		return arguments.response;
 	}
 
@@ -1431,6 +1599,7 @@ component displayName="PublicApi" output="false" hint="The public API, v1 (2026-
 		};
 		if (arguments.withText) {
 			out["html"] = toString(arguments.post.getBody() ?: "") & (len(arguments.post.getMoreBody() ?: "") ? "<more/>" & arguments.post.getMoreBody() : "");
+			out["cover"] = isNull(arguments.post.getEnclosureMedia()) ? javaCast("null", "") : application.blog.media.mediaSummary(arguments.post.getEnclosureMedia());
 			out["categories"] = termsOf(out.id, "Category");
 			out["tags"] = termsOf(out.id, "Tag");
 		}
@@ -1465,6 +1634,81 @@ component displayName="PublicApi" output="false" hint="The public API, v1 (2026-
 			}
 		}
 		return out;
+	}
+
+	private boolean function dryRunAsked(required struct query) output="false" {
+		var value = trim(queryValue(arguments.query, "dryRun"));
+		return len(value) and (value eq "1" or value eq "true" or value eq "yes");
+	}
+
+	private boolean function dryRun() output="false" hint="Whether this request is a dry run." {
+		return structKeyExists(request, "galaxieApiDryRun") and request.galaxieApiDryRun is true;
+	}
+
+	private struct function wouldDo(required struct response, required string summary, struct pictures = {}) output="false" hint="A draft dry run's answer: what would happen, and the text as it would be saved." {
+		var data = { "dryRun": true, "wouldDo": arguments.summary };
+		if (structKeyExists(arguments.pictures, "html")) {
+			data["html"] = createObject("component", application.jsoupComponentPath).cleanUntrustedHtml(arguments.pictures.html);
+		}
+		if (structKeyExists(arguments.pictures, "coverMediaId")) {
+			data["coverMediaId"] = javaCast("int", arguments.pictures.coverMediaId);
+		}
+		arguments.response.body = { "data": data };
+		return arguments.response;
+	}
+
+	private struct function draftPictures(required struct body) output="false" hint="The library pictures a draft asks for: { message (empty, or what's wrong), coverMediaId (when sent; 0 takes it off), html (when sent, with each <media id=""N""/> made into the picture) }." {
+		var out = { message: "" };
+		var value = "";
+		var html = "";
+		var found = [];
+		var tag = "";
+		var mediaId = 0;
+		var item = {};
+		var figure = "";
+		if (structKeyExists(arguments.body, "coverMediaId")) {
+			value = trim(bodyValue(arguments.body, "coverMediaId"));
+			if (not len(value) or value eq "0") {
+				out.coverMediaId = 0;
+			} else if (not reFind("^[0-9]{1,9}$", value) or not isLibraryPicture(int(value))) {
+				out.message = "coverMediaId " & left(value, 20) & " isn't a picture in the library (GET /media lists them).";
+				return out;
+			} else {
+				out.coverMediaId = int(value);
+			}
+		}
+		if (structKeyExists(arguments.body, "html")) {
+			html = bodyValue(arguments.body, "html");
+			found = reMatchNoCase("<media\b[^>]*>(\s*</media>)?", html);
+			for (tag in found) {
+				mediaId = reReplaceNoCase(tag, "^<media\b[^>]*\bid\s*=\s*[""']?([0-9]{1,9})[""']?.*$", "\1");
+				if (not reFind("^[0-9]{1,9}$", mediaId) or not isLibraryPicture(int(mediaId))) {
+					out.message = "The text has " & left(tag, 40) & ", which isn't a picture in the library (GET /media lists them).";
+					return out;
+				}
+				item = application.blog.media.getMediaItem(int(mediaId));
+				figure = '<img src="' & encodeForHTMLAttribute(item.url) & '" alt="' & encodeForHTMLAttribute(item.alt) & '"'
+					& (item.width ? ' width="' & int(item.width) & '"' : "") & (item.height ? ' height="' & int(item.height) & '"' : "") & '>';
+				if (len(item.caption)) {
+					figure = "<figure>" & figure & "<figcaption>" & encodeForHTML(item.caption) & "</figcaption></figure>";
+				}
+				html = replace(html, tag, figure, "one");
+			}
+			if (arrayLen(found)) {
+				out.html = html;
+			}
+		}
+		return out;
+	}
+
+	private boolean function isLibraryPicture(required numeric mediaId) output="false" hint="Whether this is a picture (not a video) in the library." {
+		var media = entityLoadByPK("Media", javaCast("int", arguments.mediaId));
+		var kind = "";
+		if (isNull(media) or not len(media.getMediaUrl() ?: "")) {
+			return false;
+		}
+		kind = isNull(media.getMediaTypeRef()) ? "" : lCase(media.getMediaTypeRef().getMediaTypeStrId() ?: "");
+		return kind eq "image" or (not len(kind) and reFindNoCase("\.(jpe?g|png|gif|webp)$", media.getMediaUrl()));
 	}
 
 	private struct function termIds(required struct body) output="false" hint="The categories and tags sent, as ids: { categoryIds, tagIds, message (empty, or which ones don't exist) }." {
@@ -1841,7 +2085,14 @@ component displayName="PublicApi" output="false" hint="The public API, v1 (2026-
 		if (not arrayLen(rows) or not isNull(rows[1].getRevokedAt())) {
 			return {};
 		}
-		return { tokenId: rows[1].getApiTokenId(), scopes: toString(rows[1].getScopes()), allowedOrigins: toString(rows[1].getAllowedOrigins()), lastUsed: rows[1].getLastUsed(), userRef: val(rows[1].getUserRef() ?: 0), name: toString(rows[1].getName()), authorIds: toString(rows[1].getAuthorIds() ?: ""), trusted: val(rows[1].getTrusted() ?: 0), createdByRef: val(rows[1].getCreatedByRef() ?: 0) };
+		return { expired: tokenExpired(rows[1].getExpiresAt() ?: ""), tokenId: rows[1].getApiTokenId(), scopes: toString(rows[1].getScopes()), allowedOrigins: toString(rows[1].getAllowedOrigins()), lastUsed: rows[1].getLastUsed(), userRef: val(rows[1].getUserRef() ?: 0), name: toString(rows[1].getName()), authorIds: toString(rows[1].getAuthorIds() ?: ""), trusted: val(rows[1].getTrusted() ?: 0), createdByRef: val(rows[1].getCreatedByRef() ?: 0) };
+	}
+
+	private boolean function tokenExpired(required string expiresAt) output="false" hint="Whether a token's end date (yyyy-mm-dd HH:nn:ss) has passed. No date: never." {
+		if (not len(arguments.expiresAt) or not isDate(arguments.expiresAt)) {
+			return false;
+		}
+		return dateCompare(parseDateTime(arguments.expiresAt), now()) neq 1;
 	}
 
 	private void function noteTokenUsed(required struct token) output="false" hint="Sets the token's last-used time, at most every 5 minutes." {

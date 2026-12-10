@@ -142,6 +142,14 @@ component displayName="Approvals" output="false" hint="Approval requests (2026-1
 			out.message = "This token already has #variables.maxWaitingPerToken# requests waiting. Wait for answers, or withdraw some.";
 			return out;
 		}
+		// A dry run (the API's ?dryRun=1): every check above passed; nothing is saved, nobody is emailed.
+		if (structKeyExists(request, "galaxieApiDryRun") and request.galaxieApiDryRun is true) {
+			out.status = 200;
+			out.code = "";
+			out.dryRun = { "dryRun": true, "action": action.name, "target": { "kind": action.kind, "id": javaCast("int", target.id), "title": target.title },
+				"wouldDo": structIsEmpty(trustedActor(arguments.token, action, target)) ? "Ask for approval: it would wait on the admin home page, and the owner would get an email" : "Do it at once (the token is trusted to publish its maker's own posts)" };
+			return out;
+		}
 		row = entityNew("ApprovalRequest");
 		row.setBlogRef(javaCast("int", blogId()));
 		row.setApiTokenRef(javaCast("int", arguments.token.tokenId));
