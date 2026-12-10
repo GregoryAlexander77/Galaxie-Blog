@@ -19,7 +19,10 @@ its docs and its tokens (models/services/PublicApi.cfc). --->
 	#integrationsWindow table.igLog td, #integrationsWindow table.igLog th { padding: 4px 6px; border-top: 1px solid rgba(128,128,128,.25); text-align: left; vertical-align: top; }
 	#integrationsWindow table.igLog td.igText { word-break: break-word; max-width: 320px; }
 	#integrationsWindow pre.igCode { white-space: pre-wrap; font-size: 90%; margin: 6px 0 0; }
-	#integrationsWindow .igScopes label { display: block; margin: 3px 0; }
+	#integrationsWindow .igScopes label { display: flex; align-items: flex-start; gap: 6px; margin: 3px 0; max-width: 95%; }
+	#integrationsWindow .igScopes label .k-checkbox { flex: none; margin-top: .25em; }
+	/* The token form's help lines line up with the boxes above them (95% wide) and wrap there (2026-12-10). */
+	#integrationsWindow .igTokenForm .k-form-hint { display: block; max-width: 95%; margin-top: 4px; }
 	#integrationsWindow code.igApiUrl { word-break: break-all; }
 </style>
 <cfoutput>
@@ -151,7 +154,7 @@ isReal = compare(signatureHeader, expected) eq 0;</pre>
 	</tr>
 	<tr data-ig="apiform" class="igTokenForm igTokenUserRow" style="display: none">
 		<td class="#igTokenFormClass#" align="right" valign="top"><label for="igTokenUser">Works as:</label></td>
-		<td class="#igTokenFormClass#"><select id="igTokenUser" style="width: 95%"></select><br><span class="k-form-hint">A token that may change things works as this user, and can do only what the user may do. A user of its own with a narrow role is safest.</span></td>
+		<td class="#igTokenFormClass#"><select id="igTokenUser" style="width: 95%"></select><span class="k-form-hint">A token that may change things works as this user, and can do only what the user may do. A user of its own with a narrow role is safest.</span></td>
 	</tr>
 	<tr data-ig="apiform" class="igTokenForm igTokenAuthorRow" style="display: none">
 		<td class="#igTokenFormClass#" align="right" valign="top">Writes for:</td>
@@ -159,22 +162,15 @@ isReal = compare(signatureHeader, expected) eq 0;</pre>
 	</tr>
 	<tr data-ig="apiform" class="igTokenForm igTokenTrustedRow" style="display: none">
 		<td class="#igTokenFormClass#" align="right" valign="top">Trusted:</td>
-		<td class="#igTokenFormClass#"><label><input type="checkbox" class="k-checkbox" id="igTokenTrusted"> Trusted to publish</label><br><span class="k-form-hint">Its requests to publish or schedule your own posts are done at once, as you, instead of waiting on the admin home page. Posts under another author's name still wait for that author. Every publish is in the log and can be taken down. Leave it off unless you're sure.</span></td>
+		<td class="#igTokenFormClass#"><label><input type="checkbox" class="k-checkbox" id="igTokenTrusted"> Trusted to publish</label><span class="k-form-hint">Its requests to publish or schedule your own posts are done at once, as you, instead of waiting on the admin home page. Posts under another author's name still wait for that author. Every publish is in the log and can be taken down. Leave it off unless you're sure.</span></td>
 	</tr>
 	<tr data-ig="apiform" class="igTokenForm" style="display: none">
 		<td class="#igTokenFormClass#" align="right" valign="top"><label for="igTokenEnds">Stops working:</label></td>
-		<td class="#igTokenFormClass#"><select id="igTokenEnds" style="width: 95%">
-			<option value="keep" id="igTokenEndsKeep">On the date it has</option>
-			<option value="30">In 30 days</option>
-			<option value="90">In 90 days</option>
-			<option value="365">In a year</option>
-			<option value="never">Never</option>
-		</select><br><span class="k-form-hint">After that it's refused, and you can give it a new date here. A token that changes things, like one for an AI assistant, is safest with an end date.</span></td>
+		<td class="#igTokenFormClass#"><select id="igTokenEnds" style="width: 95%"></select><span class="k-form-hint">After that it's refused, and you can give it a new date here. A token that changes things, like one for an AI assistant, is safest with an end date.</span></td>
 	</tr>
-	<tr data-ig="apiform" class="igTokenForm" style="display: none"><td colspan="2" class="#igTokenFormClass#"><span class="k-form-hint">Only if pages on another web site call the API from the visitor's browser: that site's address, like https://example.com, one per line. Leave it empty for apps and servers.</span></td></tr>
 	<tr data-ig="apiform" class="igTokenForm" style="display: none">
 		<td class="#igTokenFormClass#" align="right" valign="top"><label for="igTokenOrigins">Web sites:</label></td>
-		<td class="#igTokenFormClass#"><textarea id="igTokenOrigins" class="k-textbox" style="width: 95%; height: 4.5em" maxlength="1000" placeholder="https://"></textarea></td>
+		<td class="#igTokenFormClass#"><textarea id="igTokenOrigins" class="k-textbox" style="width: 95%; height: 4.5em" maxlength="1000" placeholder="https://"></textarea><span class="k-form-hint">Only if pages on another web site call the API from the visitor's browser: that site's address, like https://example.com, one per line. Leave it empty for apps and servers.</span></td>
 	</tr>
 	<tr data-ig="apiform" class="igTokenForm" style="display: none">
 		<td class="#igTokenFormClass#"></td>
@@ -395,6 +391,21 @@ isReal = compare(signatureHeader, expected) eq 0;</pre>
 	// ********************************************************************************************
 	var scopes = [];
 	var editingTokenId = 0;
+	// "Works as" and "Stops working" are Kendo DropDownLists, like the other admin windows (2026-12-10). usersById gives a
+	// user's name for the token list; endsTouched is set once the owner picks an end date, so ticking parts no longer changes it.
+	var usersById = {};
+	var endsTouched = false;
+	var endChoices = [{ text: "In 30 days", value: "30" }, { text: "In 90 days", value: "90" }, { text: "In a year", value: "365" }, { text: "Never", value: "never" }];
+	var userDrop = $("#igTokenUser").kendoDropDownList({
+		dataTextField: "text", dataValueField: "value",
+		dataSource: [{ text: "Nobody (it only reads)", value: "0" }],
+		change: function () { showTokenUser(); }
+	}).data("kendoDropDownList");
+	var endsDrop = $("#igTokenEnds").kendoDropDownList({
+		dataTextField: "text", dataValueField: "value",
+		dataSource: endChoices, value: "never",
+		change: function () { endsTouched = true; }
+	}).data("kendoDropDownList");
 
 	function scopeLabel(name) {
 		for (var i = 0; i < scopes.length; i++) { if (scopes[i].name === name) { return scopes[i].label.replace(/ \(.*\)$/, ""); } }
@@ -407,8 +418,10 @@ isReal = compare(signatureHeader, expected) eq 0;</pre>
 			if (!r.success) { box.append($('<div class="igEmpty"></div>').text(r.message || "Couldn't be loaded.")); return; }
 			scopes = r.scopes || [];
 			drawScopeChoices();
-			var userBox = $("#igTokenUser").empty().append($('<option value="0"></option>').text("Nobody (it only reads)"));
-			$.each(r.users || [], function (i, u) { userBox.append($("<option></option>").val(u.userId).text(u.name)); });
+			var userChoices = [{ text: "Nobody (it only reads)", value: "0" }];
+			usersById = {};
+			$.each(r.users || [], function (i, u) { usersById[String(u.userId)] = u.name; userChoices.push({ text: u.name, value: String(u.userId) }); });
+			userDrop.setDataSource(userChoices);
 			var authorBox = $("#igAuthorList").empty();
 			$.each(r.users || [], function (i, u) { authorBox.append($("<label></label>").append($('<input type="checkbox" class="k-checkbox igAuthor">').val(u.userId), " ", document.createTextNode(u.name))); });
 			$("#igWritesOn").prop("checked", r.writesOn !== false);
@@ -418,8 +431,8 @@ isReal = compare(signatureHeader, expected) eq 0;</pre>
 			$.each(rows, function (i, t) {
 				var row = $('<div class="igRow"></div>');
 				var parts = t.scopes ? $.map(t.scopes.split(","), scopeLabel).join(", ") : "only the public parts";
-				var asUser = t.userId ? $("#igTokenUser option[value='" + t.userId + "']").text() : "";
-				if (asUser && t.authorIds) { asUser += ", writing for " + $.map(t.authorIds.split(","), function (id) { return $("#igTokenUser option[value='" + id + "']").text() || ("user " + id); }).join(", "); }
+				var asUser = t.userId ? (usersById[String(t.userId)] || "") : "";
+				if (asUser && t.authorIds) { asUser += ", writing for " + $.map(t.authorIds.split(","), function (id) { return usersById[$.trim(id)] || ("user " + id); }).join(", "); }
 				var who = $('<div class="igWho"></div>')
 					.append($("<strong></strong>").text(t.name), t.revoked ? ' <span class="k-form-hint">(revoked)</span>' : (t.expired ? ' <span class="k-form-hint">(ended)</span>' : ""), "<br>")
 					.append($('<span class="k-form-hint"></span>').text(t.tokenStart + "... May use " + parts.toLowerCase() + "." + (asUser ? " Works as " + asUser + "." : "") + (t.trusted ? " Trusted to publish." : "")), "<br>");
@@ -449,12 +462,12 @@ isReal = compare(signatureHeader, expected) eq 0;</pre>
 	// The user row only matters for a token that may change things (2026-12-09).
 	function showTokenUser() {
 		var writes = $("#igScopeList input:checked").filter(function () { return /:write$/.test(this.value); }).length > 0;
-		$(".igTokenUserRow").toggle(writes || $("#igTokenUser").val() !== "0");
+		$(".igTokenUserRow").toggle(writes || String(userDrop.value() || "0") !== "0");
 		$(".igTokenAuthorRow").toggle($("#igScopeList input[value='drafts:write']").prop("checked") === true || $("#igScopeList input[value='publish:request']").prop("checked") === true);
 		$(".igTokenTrustedRow").toggle($("#igScopeList input[value='publish:request']").prop("checked") === true);
-		if (!editingTokenId && !$("#igTokenEnds").data("touched")) {
+		if (!editingTokenId && !endsTouched) {
 			var changes = $("#igScopeList input:checked").filter(function () { return /:(write|request)$/.test(this.value); }).length > 0;
-			$("#igTokenEnds").val(changes ? "90" : "never");
+			endsDrop.value(changes ? "90" : "never");
 		}
 		recolor();
 	}
@@ -466,13 +479,14 @@ isReal = compare(signatureHeader, expected) eq 0;</pre>
 		var list = t ? t.scopes : "comments,changes";
 		$("#igScopeList input").each(function () { this.checked = $.inArray(this.value, list.split(",")) > -1; });
 		$("#igTokenOrigins").val(t && t.allowedOrigins ? t.allowedOrigins.split(",").join("\n") : "");
-		$("#igTokenUser").val(t && t.userId ? String(t.userId) : "0");
+		userDrop.value(t && t.userId ? String(t.userId) : "0");
 		var authors = t && t.authorIds ? t.authorIds.split(",") : [];
 		$("#igAuthorList input").each(function () { this.checked = $.inArray(this.value, authors) > -1; });
 		$("#igTokenTrusted").prop("checked", !!(t && t.trusted));
 		// A new token: 90 days when it may change things, set as the parts are ticked; an old one keeps its date.
-		$("#igTokenEndsKeep").toggle(!!t).text(t ? (t.expires ? "On the date it has (" + t.expires + ")" : "On the date it has (never)") : "");
-		$("#igTokenEnds").val(t ? "keep" : "never").data("touched", false);
+		endsDrop.setDataSource(t ? [{ text: "On the date it has (" + (t.expires || "never") + ")", value: "keep" }].concat(endChoices) : endChoices);
+		endsDrop.value(t ? "keep" : "never");
+		endsTouched = false;
 		$(".igTokenShown").hide();
 		$(".igTokenForm").show();
 		showTokenUser();
@@ -484,12 +498,11 @@ isReal = compare(signatureHeader, expected) eq 0;</pre>
 	$("#igTokenAdd").on("click", function () { openTokenForm(null); });
 	$("#igTokenCancel").on("click", closeTokenForm);
 
-	$("#igTokenEnds").on("change", function () { $(this).data("touched", true); });
 
 	$("#igTokenSave").on("click", function () {
 		var btn = $(this).prop("disabled", true);
 		var list = $("#igScopeList input:checked").map(function () { return this.value; }).get().join(",");
-		call("saveApiToken", { tokenId: editingTokenId, name: $.trim($("#igTokenName").val()), scopes: list, allowedOrigins: $("#igTokenOrigins").val(), userId: $("#igTokenUser").val() || 0, authorIds: $("#igAuthorList input:checked").map(function () { return this.value; }).get().join(","), trusted: $("#igTokenTrusted").prop("checked") && $("#igScopeList input[value='publish:request']").prop("checked") ? true : false, ends: $("#igTokenEnds").val() || "keep" }, function (r) {
+		call("saveApiToken", { tokenId: editingTokenId, name: $.trim($("#igTokenName").val()), scopes: list, allowedOrigins: $("#igTokenOrigins").val(), userId: userDrop.value() || 0, authorIds: $("#igAuthorList input:checked").map(function () { return this.value; }).get().join(","), trusted: $("#igTokenTrusted").prop("checked") && $("#igScopeList input[value='publish:request']").prop("checked") ? true : false, ends: endsDrop.value() || "keep" }, function (r) {
 			btn.prop("disabled", false);
 			if (!r.success) { alert2("Not saved", r.message || "Please try again."); return; }
 			closeTokenForm();
