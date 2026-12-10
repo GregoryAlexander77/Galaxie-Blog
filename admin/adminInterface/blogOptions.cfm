@@ -1426,15 +1426,17 @@
 				<p>Choose what happens when you save a blog post with Released checked. A post scheduled for a later date is always emailed to your subscribers when it goes live, whatever you choose here. Pages are never emailed.</p>
 			</td>
 		  </tr>
+		  <!--- The choice is its own row, the next color, with room between the two radio buttons (2026-12-10, owner). --->
+		  <cfsilent><cfset thisContentClass = HtmlUtilsObj.getKendoClass(thisContentClass)></cfsilent>
 		  <!-- Border -->
 		  <tr height="2px">
 			  <td align="left" valign="top" colspan="<cfoutput>#thisColSpan#</cfoutput>" class="border <cfoutput>#thisContentClass#</cfoutput>"></td>
 		  </tr>
 		  <tr>
 			<td align="right" class="<cfoutput>#thisContentClass#</cfoutput>" style="width: 20%">When a post is released:</td>
-			<td class="<cfoutput>#thisContentClass#</cfoutput>">
-				<label><input type="radio" class="k-radio" name="releasedPostEmailMode" value="prompt" <cfif releasedPostEmailMode neq "auto">checked</cfif>> Ask me each time I save a released post</label><br/>
-				<label><input type="radio" class="k-radio" name="releasedPostEmailMode" value="auto" <cfif releasedPostEmailMode eq "auto">checked</cfif>> Email my subscribers automatically the first time a post is released</label>
+			<td class="<cfoutput>#thisContentClass#</cfoutput>" style="padding-top: 10px; padding-bottom: 10px;">
+				<label style="display: block; margin-bottom: 10px;"><input type="radio" class="k-radio" name="releasedPostEmailMode" value="prompt" <cfif releasedPostEmailMode neq "auto">checked</cfif>> Ask me each time I save a released post</label>
+				<label style="display: block;"><input type="radio" class="k-radio" name="releasedPostEmailMode" value="auto" <cfif releasedPostEmailMode eq "auto">checked</cfif>> Email my subscribers automatically the first time a post is released</label>
 			</td>
 		  </tr>
 		  <!-- Border -->
