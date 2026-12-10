@@ -113,7 +113,7 @@
 			}
 			<!--- After a good update, only the lines that need the owner's attention (2026-12-03). After a problem, every line. --->
 			var lines = $.grep(data.log || [], function(line) {
-				return !data.success || (!/^Running the /.test(line) && /^Subscribers who haven't|could ?n[o']t|wasn't|not added|skipped|by hand| left in |installer\/redirects/i.test(line));
+				return !data.success || (!/^Running the /.test(line) && /^Subscribers who haven't|could ?n[o']t|wasn't|not added|skipped|by hand/i.test(line));
 			});
 			if (lines.length) {
 				var $list = $("<ul>");

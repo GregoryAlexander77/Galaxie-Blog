@@ -128,7 +128,7 @@
 						document.getElementById("updateIntro").style.display = "none";
 						<!--- Only the lines that need the owner's attention, like blogUpdate.cfm (2026-12-03) --->
 						show("success", data.message, (data.log || []).filter(function (line) {
-							return !/^Running the /.test(line) && /^Subscribers who haven't|could ?n[o']t|wasn't|not added|skipped|by hand| left in |installer\/redirects/i.test(line);
+							return !/^Running the /.test(line) && /^Subscribers who haven't|could ?n[o']t|wasn't|not added|skipped|by hand/i.test(line);
 						}));
 						var link = document.createElement("p");
 						var anchor = document.createElement("a");
