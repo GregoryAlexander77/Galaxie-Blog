@@ -1759,9 +1759,41 @@
 		  <tr>
 			<td class="#blockClass#" align="right" valign="top">Buttons:</td>
 			<td class="#blockClass#">
+				<!--- Each site is its own tile in a grid, so they're easy to tell apart (2026-12-10, owner). A phone mark shows the
+				buttons a phone shows: the first four checked and More, or the first five where there's no share menu
+				(includes/templates/content/shareButtons.cfm, max-width 640px). --->
+				<style>
+					##shareNetworkGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 6px; margin: 2px 0 8px; }
+					##shareNetworkGrid .shareNetworkTile { display: flex; align-items: center; gap: 6px; padding: 7px 10px; border: 1px solid rgba(128,128,128,.45); border-radius: 4px; }
+					##shareNetworkGrid .shareNetworkTile.on { background-image: linear-gradient(rgba(128,128,128,.12), rgba(128,128,128,.12)); }
+					##shareNetworkGrid .shareNetworkTile label { flex: 1; cursor: pointer; }
+					##shareNetworkGrid .shareNetworkTile i.shareNetworkIcon { width: 18px; text-align: center; }
+					##shareNetworkGrid .sharePhoneMark { visibility: hidden; opacity: .75; }
+					##shareNetworkGrid .shareNetworkTile.onPhone .sharePhoneMark { visibility: visible; }
+				</style>
+				<div id="shareNetworkGrid">
 				<cfloop array="#application.blog.sharing.getNetworkChoices()#" index="shareChoice">
-					<span style="display: inline-block; min-width: 150px; margin: 3px 0;"><input type="checkbox" class="k-checkbox" id="share_#shareChoice.key#" name="shareNetworks" value="#shareChoice.key#"<cfif shareChoice.on> checked</cfif>> <label for="share_#shareChoice.key#"><i class="#shareChoice.icon#" aria-hidden="true" style="width: 18px; text-align: center;"></i> #encodeForHtml(shareChoice.label)#</label></span>
+					<div class="shareNetworkTile<cfif shareChoice.on> on</cfif>" data-key="#shareChoice.key#"><input type="checkbox" class="k-checkbox" id="share_#shareChoice.key#" name="shareNetworks" value="#shareChoice.key#"<cfif shareChoice.on> checked</cfif>> <label for="share_#shareChoice.key#"><i class="#shareChoice.icon# shareNetworkIcon" aria-hidden="true"></i> #encodeForHtml(shareChoice.label)#</label><i class="fa-solid fa-mobile-screen-button sharePhoneMark" title="Shows on phones" aria-hidden="true"></i></div>
 				</cfloop>
+				</div>
+				<span class="k-form-hint">Phones show five buttons, so the row fits on one line: the first four you check, then More, which opens the phone's own share menu with every app. Where a phone has no share menu, the first five show. <i class="fa-solid fa-mobile-screen-button" aria-hidden="true"></i> marks the ones a phone shows.</span>
+				<script>
+					(function () {
+						var grid = $("##shareNetworkGrid");
+						function markPhone() {
+							var count = 0;
+							grid.find(".shareNetworkTile").each(function () {
+								var tile = $(this), on = tile.find("input").prop("checked");
+								tile.toggleClass("on", on);
+								var onPhone = on && (tile.data("key") === "native" || count < 4);
+								if (on && tile.data("key") !== "native") { count++; }
+								tile.toggleClass("onPhone", onPhone);
+							});
+						}
+						grid.on("change", "input", markPhone);
+						markPhone();
+					})();
+				</script>
 			</td>
 		  </tr>
 		  <cfset blockClass = HtmlUtilsObj.getKendoClass(blockClass)>
