@@ -315,8 +315,9 @@ Populate the Font table.
 		<cfoutput query="Data">
 
 			<cfscript>
+				// The alias makes Hibernate 6 (BoxLang) read Font as the property, not the entity (2026-12-10).
 				cfquery(name="getData", dbtype="hql") {
-					writeOutput(" SELECT FontId FROM Font WHERE Font = ");
+					writeOutput(" SELECT f.FontId FROM Font f WHERE f.Font = ");
 					cfqueryparam(value=font, cfsqltype="varchar");
 				}
 				if (arrayLen(getData) eq 0) {
@@ -374,8 +375,9 @@ Populate the Kendo Theme table.
 		<!--- Save the records into the table. --->
 		<cfscript>
 			transaction {
+				// The alias makes Hibernate 6 (BoxLang) read KendoTheme as the property, not the entity (2026-12-10).
 				cfquery(name="getData", dbtype="hql") {
-					writeOutput(" SELECT KendoThemeId FROM KendoTheme WHERE KendoTheme = ");
+					writeOutput(" SELECT kt.KendoThemeId FROM KendoTheme kt WHERE kt.KendoTheme = ");
 					cfqueryparam(value=kendoTheme, cfsqltype="varchar");
 				}
 				if (arrayLen(getData) eq 0) {
@@ -425,8 +427,9 @@ Populate the Map Provider table.
 		<!--- Save the records into the table. --->
 		<cfscript>
 			transaction {
+				// The alias makes Hibernate 6 (BoxLang) read MapProvider as the property, not the entity (2026-12-10).
 				cfquery(name="getData", dbtype="hql") {
-					writeOutput(" SELECT MapProviderId FROM MapProvider WHERE MapProvider= ");
+					writeOutput(" SELECT mp.MapProviderId FROM MapProvider mp WHERE mp.MapProvider = ");
 					cfqueryparam(value=mapProvider, cfsqltype="varchar");
 				}
 				if (arrayLen(getData) eq 0) {
@@ -472,8 +475,9 @@ Populate the Map Type table.
 		<!--- Save the records into the table. --->
 		<cfscript>
 			transaction {
+				// The alias makes Hibernate 6 (BoxLang) read MapType as the property, not the entity (2026-12-10).
 				cfquery(name="getData", dbtype="hql") {
-					writeOutput(" SELECT MapTypeId FROM MapType WHERE MapType = ");
+					writeOutput(" SELECT mt.MapTypeId FROM MapType mt WHERE mt.MapType = ");
 					cfqueryparam(value=trim(mapType), cfsqltype="varchar");
 				}
 				if (arrayLen(getData) eq 0) {
@@ -524,8 +528,9 @@ Populate the Media Type table.
 		<!--- Save the records into the table. --->
 		<cfscript>
 			transaction {
+				// The alias makes Hibernate 6 (BoxLang) read MediaType as the property, not the entity (2026-12-10).
 				cfquery(name="getData", dbtype="hql") {
-					writeOutput(" SELECT MediaTypeId FROM MediaType WHERE MediaType = ");
+					writeOutput(" SELECT mdt.MediaTypeId FROM MediaType mdt WHERE mdt.MediaType = ");
 					cfqueryparam(value=mediaType, cfsqltype="varchar");
 				}
 				if (arrayLen(getData) eq 0) {
@@ -573,8 +578,9 @@ Populate the Mime Type table.
 		<!--- Save the records into the table. --->
 		<cfscript>
 			transaction {
+				// The alias makes Hibernate 6 (BoxLang) read MimeType as the property, not the entity (2026-12-10).
 				cfquery(name="getData", dbtype="hql") {
-					writeOutput(" SELECT MimeTypeId FROM MimeType WHERE MimeType = ");
+					writeOutput(" SELECT mmt.MimeTypeId FROM MimeType mmt WHERE mmt.MimeType = ");
 					cfqueryparam(value=mimeType, cfsqltype="varchar");
 				}
 				if (arrayLen(getData) eq 0) {
@@ -763,15 +769,17 @@ Populate the Theme and Theme Setting tables at the same time. This one is tricky
 				// cfdump var="#getThemeSettingByTheme#" label="getThemeSettingByTheme"
 				// Get the new fontId's from the current database. We used an ORDER on the data files and the orignal ID is not going to be the new Id.
 				// Get the new menu FontId from the current database
+				// The alias makes Hibernate 6 (BoxLang) read Font as the property, not the entity (2026-12-10).
 				cfquery(name="getMenuFontId", dbtype="hql") {
-					writeOutput(" SELECT FontId FROM Font
-						WHERE Font = ");
+					writeOutput(" SELECT f.FontId FROM Font f
+						WHERE f.Font = ");
 					cfqueryparam(value=getThemeSettingByTheme.MenuFont, cfsqltype="varchar");
 				}
 				// Get the new blog name FontId from the current database
+				// The alias makes Hibernate 6 (BoxLang) read Font as the property, not the entity (2026-12-10).
 				cfquery(name="getBlogNameFontId", dbtype="hql") {
-					writeOutput(" SELECT FontId FROM Font
-						WHERE Font = ");
+					writeOutput(" SELECT f.FontId FROM Font f
+						WHERE f.Font = ");
 					cfqueryparam(value=getThemeSettingByTheme.BlogNameFont, cfsqltype="varchar");
 				}
 				// Try to get the themeId.
@@ -1060,9 +1068,10 @@ Populate the Content Template Type table.
 		<!--- Save the records into the table. --->
 		<cfscript>
 			transaction {
+				// The alias makes Hibernate 6 (BoxLang) read ContentTemplateType as the property, not the entity (2026-12-10).
 				cfquery(name="getData", dbtype="hql") {
-					writeOutput(" SELECT ContentTemplateTypeId FROM ContentTemplateType
-						WHERE ContentTemplateType = ");
+					writeOutput(" SELECT ctt.ContentTemplateTypeId FROM ContentTemplateType ctt
+						WHERE ctt.ContentTemplateType = ");
 					cfqueryparam(value=contentTemplateType, cfsqltype="varchar");
 				}
 				// cfdump var="#getData#"

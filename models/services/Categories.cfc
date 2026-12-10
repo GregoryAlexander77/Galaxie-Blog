@@ -263,17 +263,18 @@ component displayName="Categories" output="true" hint="Categories and which post
 	}
 
 	public string function getCategoryList(required string listType hint="Either categoryList, categoryIdList, or categoryAliasList. This is  used in the add category admin UI") output="false" hint="Returns a list of category id's or names depending upon the listType argument." {
+		// The alias makes Hibernate 6 (BoxLang) read Category as the property, not the entity (2026-12-10).
 		cfquery(name="Data", dbtype="hql") {
 			writeOutput(" SELECT new Map (
-				Category.CategoryId as CategoryId,
-				Category.Category as Category,
-				Category.CategoryDesc as CategoryDesc,
-				Category.CategoryAlias as CategoryAlias
+				c.CategoryId as CategoryId,
+				c.Category as Category,
+				c.CategoryDesc as CategoryDesc,
+				c.CategoryAlias as CategoryAlias
 				
 				)
-				FROM Category
+				FROM Category c
 				WHERE
-				BlogRef = #application.BlogDbObj.getBlogId()# ");
+				c.BlogRef = #application.BlogDbObj.getBlogId()# ");
 		}
 		if (arguments.listType eq 'categoryIdList') {
 			param name="local.categoryIdList" default="";
@@ -463,17 +464,18 @@ component displayName="Categories" output="true" hint="Categories and which post
 	}
 
 	public boolean function categoryExists(numeric categoryId, string categoryName, string categoryAlias) output="false" hint="Returns true or false if an entry exists. Used in this cfc and ProxyController.cfc to verify that the category does not exist. Also used in parses.cfm to distinquish between a category and a page when creating the param values" {
+		// The alias makes Hibernate 6 (BoxLang) read Category as the property, not the entity (2026-12-10).
 		cfquery(name="Data", dbtype="hql") {
 			writeOutput(" SELECT
-				CategoryId
-				FROM Category
+				c.CategoryId
+				FROM Category c
 				WHERE 0=0 ");
 			if (isDefined("arguments.categoryId")) {
 				writeOutput(" AND categoryId = ");
 				cfqueryparam(value=arguments.categoryId, cfsqltype="cf_sql_varchar", maxlength="35");
 			}
 			if (isDefined("arguments.categoryName")) {
-				writeOutput(" AND Category = ");
+				writeOutput(" AND c.Category = ");
 				cfqueryparam(value=arguments.categoryName, cfsqltype="cf_sql_varchar", maxlength="100");
 			}
 			if (isDefined("arguments.categoryAlias")) {

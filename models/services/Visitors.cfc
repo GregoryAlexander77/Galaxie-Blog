@@ -1438,31 +1438,33 @@ component displayName="Visitors" output="true" hint="Visitors: the visitor, admi
 	// *************************************************************************************************************
 
 	public array function getDistinctIpAddresses() output="false" hint="Returns every unique IP address logged for this blog along with its current ban status. Used to populate the Kendo MultiSelect on the Ban Visitors admin interface." {
+		// The alias makes Hibernate 6 (BoxLang) read IpAddress as the property, not the entity (2026-12-10).
 		cfquery(name="Data", dbtype="hql") {
 			writeOutput(" SELECT new Map (
 				IpAddressId as IpAddressId,
-				IpAddress as IpAddress,
+				ip.IpAddress as IpAddress,
 				Ban as Ban,
 				Note as Note
 				)
-				FROM IpAddress
-				WHERE BlogRef = #application.BlogDbObj.getBlogId()#
-				ORDER BY IpAddress ASC ");
+				FROM IpAddress ip
+				WHERE ip.BlogRef = #application.BlogDbObj.getBlogId()#
+				ORDER BY ip.IpAddress ASC ");
 		}
 		return Data;
 	}
 
 	public array function getDistinctHttpUserAgents() output="false" hint="Returns every unique HTTP User-Agent string logged for this blog along with its current ban status. Used to populate the Kendo MultiSelect on the Ban Visitors admin interface." {
+		// The alias makes Hibernate 6 (BoxLang) read HttpUserAgent as the property, not the entity (2026-12-10).
 		cfquery(name="Data", dbtype="hql") {
 			writeOutput(" SELECT new Map (
 				HttpUserAgentId as HttpUserAgentId,
-				HttpUserAgent as HttpUserAgent,
+				ua.HttpUserAgent as HttpUserAgent,
 				Ban as Ban,
 				Note as Note
 				)
-				FROM HttpUserAgent
-				WHERE BlogRef = #application.BlogDbObj.getBlogId()#
-				ORDER BY HttpUserAgent ASC ");
+				FROM HttpUserAgent ua
+				WHERE ua.BlogRef = #application.BlogDbObj.getBlogId()#
+				ORDER BY ua.HttpUserAgent ASC ");
 		}
 		return Data;
 	}
@@ -1575,12 +1577,14 @@ component displayName="Visitors" output="true" hint="Visitors: the visitor, admi
 			return application.galaxieBannedLists;
 		}
 		lists = { ips = {}, userAgents = {} };
-		for (row in ormExecuteQuery('SELECT IpAddress FROM IpAddress WHERE Ban = :yes', { yes = true })) {
+		// The alias makes Hibernate 6 (BoxLang) read IpAddress as the property, not the entity (2026-12-10).
+		for (row in ormExecuteQuery('SELECT ip.IpAddress FROM IpAddress ip WHERE ip.Ban = :yes', { yes = true })) {
 			if (not isNull(row) and len(trim(row))) {
 				lists.ips[lCase(trim(row))] = true;
 			}
 		}
-		for (row in ormExecuteQuery('SELECT HttpUserAgent FROM HttpUserAgent WHERE Ban = :yes', { yes = true })) {
+		// The alias makes Hibernate 6 (BoxLang) read HttpUserAgent as the property, not the entity (2026-12-10).
+		for (row in ormExecuteQuery('SELECT ua.HttpUserAgent FROM HttpUserAgent ua WHERE ua.Ban = :yes', { yes = true })) {
 			if (not isNull(row) and len(trim(row))) {
 				lists.userAgents[lCase(trim(row))] = true;
 			}

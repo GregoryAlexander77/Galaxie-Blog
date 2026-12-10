@@ -8,18 +8,19 @@ component displayName="Tags" output="true" hint="Tags and which posts have them.
 	// //**************************************************************************************************************
 
 	public string function getTagList(required string listType hint="Either tagList, tagIdList, or tagAliasList. This is  used in the add category admin UI") output="false" hint="Returns a list of tag id's or names depending upon the listType argument." {
+		// The alias makes Hibernate 6 (BoxLang) read Tag as the property, not the entity (2026-12-10).
 		cfquery(name="Data", dbtype="hql") {
 			writeOutput(" SELECT new Map (
-				Tag.TagId as TagId,
-				Tag.Tag as Tag,
+				t.TagId as TagId,
+				t.Tag as Tag,
 				
-				Tag.TagDesc as TagDesc,
-				Tag.TagAlias as TagAlias
+				t.TagDesc as TagDesc,
+				t.TagAlias as TagAlias
 				
 				)
-				FROM Tag
+				FROM Tag t
 				WHERE
-				BlogRef = #application.BlogDbObj.getBlogId()# ");
+				t.BlogRef = #application.BlogDbObj.getBlogId()# ");
 		}
 		if (arguments.listType eq 'tagIdList') {
 			param name="local.tagIdList" default="";
@@ -286,17 +287,18 @@ component displayName="Tags" output="true" hint="Tags and which posts have them.
 		if ((not isDefined("arguments.id") and not isDefined("arguments.name")) or (isDefined("arguments.id") and isDefined("arguments.name"))) {
 			variables.utils.throw("tagExists method must be passed id or name, but not both.");
 		}
+		// The alias makes Hibernate 6 (BoxLang) read Tag as the property, not the entity (2026-12-10).
 		cfquery(name="Data", dbtype="hql") {
 			writeOutput(" SELECT
-				TagId
-				FROM Tag
+				t.TagId
+				FROM Tag t
 				WHERE 0=0 ");
 			if (isDefined("arguments.id")) {
 				writeOutput(" AND TagUuid = ");
 				cfqueryparam(value=arguments.id, cfsqltype="cf_sql_varchar", maxlength="35");
 			}
 			if (isDefined("arguments.name")) {
-				writeOutput(" AND Tag = ");
+				writeOutput(" AND t.Tag = ");
 				cfqueryparam(value=arguments.name, cfsqltype="cf_sql_varchar", maxlength="100");
 			}
 			writeOutput(" AND BlogRef = #application.BlogDbObj.getBlogId()# ");

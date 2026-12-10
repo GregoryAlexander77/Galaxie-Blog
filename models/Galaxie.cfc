@@ -1514,8 +1514,9 @@ component displayName="Galaxie" output="true" hint="Galaxie Blog's main cfc. Han
 			// Save the records into the table.
 			transaction {
 				cfloop(query="Data") {
+					// The alias makes Hibernate 6 (BoxLang) read Font as the property, not the entity (2026-12-10).
 					cfquery(name="getData", dbtype="hql") {
-						writeOutput(" SELECT FontId FROM Font WHERE Font = ");
+						writeOutput(" SELECT f.FontId FROM Font f WHERE f.Font = ");
 						cfqueryparam(value=font, cfsqltype="varchar");
 					}
 					if (arrayLen(getData) eq 0) {
@@ -1566,8 +1567,9 @@ component displayName="Galaxie" output="true" hint="Galaxie Blog's main cfc. Han
 			cfloop(query="Data") {
 				// Save the records into the table.
 				transaction {
+					// The alias makes Hibernate 6 (BoxLang) read KendoTheme as the property, not the entity (2026-12-10).
 					cfquery(name="getData", dbtype="hql") {
-						writeOutput(" SELECT KendoThemeId FROM KendoTheme WHERE KendoTheme = ");
+						writeOutput(" SELECT kt.KendoThemeId FROM KendoTheme kt WHERE kt.KendoTheme = ");
 						cfqueryparam(value=kendoTheme, cfsqltype="varchar");
 					}
 					if (arrayLen(getData) eq 0) {
@@ -1611,8 +1613,9 @@ component displayName="Galaxie" output="true" hint="Galaxie Blog's main cfc. Han
 			cfloop(query="Data") {
 				// Save the records into the table.
 				transaction {
+					// The alias makes Hibernate 6 (BoxLang) read MapProvider as the property, not the entity (2026-12-10).
 					cfquery(name="getData", dbtype="hql") {
-						writeOutput(" SELECT MapProviderId FROM MapProvider WHERE MapProvider= ");
+						writeOutput(" SELECT mp.MapProviderId FROM MapProvider mp WHERE mp.MapProvider = ");
 						cfqueryparam(value=mapProvider, cfsqltype="varchar");
 					}
 					if (arrayLen(getData) eq 0) {
@@ -1649,8 +1652,9 @@ component displayName="Galaxie" output="true" hint="Galaxie Blog's main cfc. Han
 			cfloop(query="Data") {
 				// Save the records into the table.
 				transaction {
+					// The alias makes Hibernate 6 (BoxLang) read MapType as the property, not the entity (2026-12-10).
 					cfquery(name="getData", dbtype="hql") {
-						writeOutput(" SELECT MapTypeId FROM MapType WHERE MapType = ");
+						writeOutput(" SELECT mt.MapTypeId FROM MapType mt WHERE mt.MapType = ");
 						cfqueryparam(value=mapType, cfsqltype="varchar");
 					}
 					if (arrayLen(getData) eq 0) {
@@ -1691,8 +1695,9 @@ component displayName="Galaxie" output="true" hint="Galaxie Blog's main cfc. Han
 			cfloop(query="Data") {
 				// Save the records into the table.
 				transaction {
+					// The alias makes Hibernate 6 (BoxLang) read MediaType as the property, not the entity (2026-12-10).
 					cfquery(name="getData", dbtype="hql") {
-						writeOutput(" SELECT MediaTypeId FROM MediaType WHERE MediaType = ");
+						writeOutput(" SELECT mdt.MediaTypeId FROM MediaType mdt WHERE mdt.MediaType = ");
 						cfqueryparam(value=mediaType, cfsqltype="varchar");
 					}
 					if (arrayLen(getData) eq 0) {
@@ -1731,8 +1736,9 @@ component displayName="Galaxie" output="true" hint="Galaxie Blog's main cfc. Han
 			cfloop(query="Data") {
 				// Save the records into the table.
 				transaction {
+					// The alias makes Hibernate 6 (BoxLang) read MimeType as the property, not the entity (2026-12-10).
 					cfquery(name="getData", dbtype="hql") {
-						writeOutput(" SELECT MimeTypeId FROM MimeType WHERE MimeType = ");
+						writeOutput(" SELECT mmt.MimeTypeId FROM MimeType mmt WHERE mmt.MimeType = ");
 						cfqueryparam(value=mimeType, cfsqltype="varchar");
 					}
 					if (arrayLen(getData) eq 0) {
@@ -1893,15 +1899,17 @@ component displayName="Galaxie" output="true" hint="Galaxie Blog's main cfc. Han
 					// cfdump var="#getThemeSettingByTheme#" label="getThemeSettingByTheme"
 					// Get the new fontId's from the current database. We used an ORDER on the data files and the orignal ID is not going to be the new Id.
 					// Get the new menu FontId from the current database
+					// The alias makes Hibernate 6 (BoxLang) read Font as the property, not the entity (2026-12-10).
 					cfquery(name="getMenuFontId", dbtype="hql") {
-						writeOutput(" SELECT FontId FROM Font
-							WHERE Font = ");
+						writeOutput(" SELECT f.FontId FROM Font f
+							WHERE f.Font = ");
 						cfqueryparam(value=getThemeSettingByTheme.MenuFont, cfsqltype="varchar");
 					}
 					// Get the new blog name FontId from the current database
+					// The alias makes Hibernate 6 (BoxLang) read Font as the property, not the entity (2026-12-10).
 					cfquery(name="getBlogNameFontId", dbtype="hql") {
-						writeOutput(" SELECT FontId FROM Font
-							WHERE Font = ");
+						writeOutput(" SELECT f.FontId FROM Font f
+							WHERE f.Font = ");
 						cfqueryparam(value=getThemeSettingByTheme.BlogNameFont, cfsqltype="varchar");
 					}
 					// Try to get the themeId.
