@@ -1121,7 +1121,11 @@
 				<div class="k-form-hint">Your blog has <cfoutput>#application.blog.posts.getBlogPostCount()#</cfoutput> blog posts now.</div>
 			</td>
 		  </tr>
-<tr height="2px">
+		<!--- No-Image Fallback is its own block: the next color, so it doesn't share Popular Blogs' background (2026-12-10, owner). --->
+		<cfsilent>
+		<cfset thisContentClass = HtmlUtilsObj.getKendoClass(thisContentClass)>
+		</cfsilent>
+		  <tr height="2px">
 			  <td align="left" valign="top" colspan="2" class="border <cfoutput>#thisContentClass#</cfoutput>"></td>
 		  </tr>
 		  <tr>
