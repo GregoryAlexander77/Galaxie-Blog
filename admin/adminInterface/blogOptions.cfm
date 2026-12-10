@@ -1772,7 +1772,9 @@
 					##shareNetworkGrid .shareNetworkTile.onPhone .sharePhoneMark { visibility: visible; }
 				</style>
 				<div id="shareNetworkGrid">
+				<cfset shareXOn = false>
 				<cfloop array="#application.blog.sharing.getNetworkChoices()#" index="shareChoice">
+					<cfif shareChoice.key eq "x" and shareChoice.on><cfset shareXOn = true></cfif>
 					<div class="shareNetworkTile<cfif shareChoice.on> on</cfif>" data-key="#shareChoice.key#"><input type="checkbox" class="k-checkbox" id="share_#shareChoice.key#" name="shareNetworks" value="#shareChoice.key#"<cfif shareChoice.on> checked</cfif>> <label for="share_#shareChoice.key#"><i class="#shareChoice.icon# shareNetworkIcon" aria-hidden="true"></i> #encodeForHtml(shareChoice.label)#</label><i class="fa-solid fa-mobile-screen-button sharePhoneMark" title="Shows on phones" aria-hidden="true"></i></div>
 				</cfloop>
 				</div>
@@ -1791,18 +1793,21 @@
 							});
 						}
 						grid.on("change", "input", markPhone);
+						// The X user name only matters while X is checked (2026-12-10, owner); hidden, it keeps its value and is still saved.
+						grid.on("change", "##share_x", function () { $(".shareXRow").toggle(this.checked); });
 						markPhone();
 					})();
 				</script>
 			</td>
 		  </tr>
 		  <cfset blockClass = HtmlUtilsObj.getKendoClass(blockClass)>
-		  <tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
-		  <tr>
+		  <cfset shareXStyle = shareXOn ? '' : ' style="display: none;"'>
+		  <tr class="blockSpacer shareXRow"#shareXStyle#><td colspan="2" class="border #blockClass#"></td></tr>
+		  <tr class="shareXRow"#shareXStyle#>
 			<td colspan="2" class="#blockClass#">Your X user name, if you have one. A share on X then ends with "via @yourname", and X knows the post is from your account.</td>
 		  </tr>
-		  <tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
-		  <tr>
+		  <tr class="blockSpacer shareXRow"#shareXStyle#><td colspan="2" class="border #blockClass#"></td></tr>
+		  <tr class="shareXRow"#shareXStyle#>
 			<td class="#blockClass#" align="right"><label for="shareXHandle">X user name:</label></td>
 			<td class="#blockClass#">@<input type="text" id="shareXHandle" name="shareXHandle" class="k-textbox" maxlength="16" value="#encodeForHtmlAttribute(shareSettings.xHandle)#" style="width: 200px;"></td>
 		  </tr>
