@@ -753,7 +753,8 @@
 	</li>
 
 	<!---//***********************************************************************************************
-						Search Engines (2026-11-11, owner 11-09): IndexNow
+						Search and Analytics (2026-11-11, owner 11-09): IndexNow, the feeds, and Google Analytics
+	Search Engines until 2026-12-10, when Google Analytics moved in under IndexNow (owner); each part has its own color.
 	Saved with the rest of Blog Options (saveBlogOptions, indexNowPosted); see models/IndexNow.cfc.
 	//************************************************************************************************--->
 	<cfscript>
@@ -772,7 +773,7 @@
 		}
 	</cfscript>
 	<li>
-		Search Engines
+		Search and Analytics
 	<div class="k-content">
 	<div style="padding: 15px;">
 		<input type="hidden" name="indexNowPosted" value="1">
@@ -814,6 +815,7 @@
 			</td>
 		  </tr>
 		  <!--- Posts in the feed (2026-11-19, owner): how many posts rss.cfm and atom.cfm send at a time. --->
+		  <cfset blockClass = HtmlUtilsObj.getKendoClass(blockClass)>
 		  <tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
 		  <tr>
 			<td colspan="2" class="#blockClass#">Your <a href="#application.blogHostUrl#/rss.cfm" target="_blank" rel="noopener">RSS</a> and <a href="#application.blogHostUrl#/atom.cfm" target="_blank" rel="noopener">Atom</a> feeds send your newest posts, this many at a time (at most 50). Feed readers and other blogs can ask for older ones with <code>?page=2</code>, <code>?page=3</code> and so on.</td>
@@ -821,6 +823,35 @@
 		  <tr>
 			<td class="#blockClass#" align="right"><label for="feedPostCount">Posts in the feed:</label></td>
 			<td class="#blockClass#"><input type="number" id="feedPostCount" name="feedPostCount" min="1" max="50" step="1" value="#application.blog.getFeedPostCount()#" class="k-textbox" style="width: 90px;"></td>
+		  </tr>
+		  <!--- Google Analytics (its own section until 2026-12-10, owner): the IDs and the consent banner. --->
+		  <cfset blockClass = HtmlUtilsObj.getKendoClass(blockClass)>
+		  <tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+		  <tr>
+			<td colspan="2" class="#blockClass#"><h4 class="adminBlockHeading">Google Analytics</h4>Your Google Analytics IDs (eg. G-XXXXXX), separated by commas. That's all it needs. <a href="https://galaxieblog.org/settings-and-options-explained##google-analytics" target="_blank" rel="noopener">Learn more</a></td>
+		  </tr>
+		  <tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+		<cfif session.isMobile>
+		  <tr>
+			<td class="#blockClass#" colspan="2"><label for="googleAnalyticsString">Google GTAG String(s):</label></td>
+		  </tr>
+		  <tr>
+			<td class="#blockClass#" colspan="2"><input type="text" name="googleAnalyticsString" id="googleAnalyticsString" value="#encodeForHtmlAttribute(googleAnalyticsString)#" class="k-textbox" style="width: 95%" /></td>
+		  </tr>
+		<cfelse>
+		  <tr>
+			<td class="#blockClass#" align="right"><label for="googleAnalyticsString">Google GTAG String(s):</label></td>
+			<td class="#blockClass#"><input type="text" name="googleAnalyticsString" id="googleAnalyticsString" value="#encodeForHtmlAttribute(googleAnalyticsString)#" class="k-textbox" style="width: 50%" /></td>
+		  </tr>
+		</cfif>
+		  <!--- Ask visitors first (2026-10-31, owner; Privacy.cfc consentNeeded): on by default. The hidden field tells the save that the
+		  box was on the form, so an unchecked box (which browsers don't send) switches the banner off. --->
+		  <tr>
+			<td colspan="2" class="#blockClass#" style="padding: 8px 12px;">
+				<input type="hidden" name="analyticsConsentBannerOnForm" value="1">
+				<label><input type="checkbox" class="k-checkbox" name="analyticsConsentBanner" value="1"<cfif application.events.getSetting(0, "analyticsConsentBanner", "1") neq "0"> checked</cfif>> Ask visitors before Google Analytics runs</label>
+				<div class="k-form-hint">A small banner asks each visitor; Google Analytics loads only for those who agree, and a "Privacy choices" link in the footer lets them change their mind. Many countries require this. Uncheck it only if you have another way of asking.</div>
+			</td>
 		  </tr>
 		</cfoutput>
 		</table>
@@ -2021,91 +2052,6 @@
 	</div>		
 	</li>
 			
-	<!---//***********************************************************************************************
-						Google Analytics GTAG String
-	//************************************************************************************************--->
-	<li>
-		Google Analytics
-	<div class="k-content">
-	<div style="padding: 15px;">
-		<table align="center" class="k-content adminBlocks" width="100%" cellpadding="2" cellspacing="0">
-		  <cfsilent>
-			<!---The first content class in the table should be empty. --->
-			<cfscript>
-				thisContentClass = HtmlUtilsObj.getKendoClass('');
-				// Set the colspan property for borders
-				thisColSpan = "2";
-			</cfscript>
-		  </cfsilent>
-				
-		  <!-- Border -->
-		  <tr height="2px">
-			  <td align="left" valign="top" colspan="<cfoutput>#thisColSpan#</cfoutput>" class="<cfoutput>#thisContentClass#</cfoutput>"></td>
-		  </tr>
-		  <cfsilent>
-		  <!--- Set the class for alternating rows. --->
-		  <!---After the first row, the content class should be the current class. --->
-		  <cfset thisContentClass = HtmlUtilsObj.getKendoClass(thisContentClass)>
-		  </cfsilent>
-		  <tr height="1px">
-			  <td align="left" valign="top" colspan="2" class="border <cfoutput>#thisContentClass#</cfoutput>"></td>
-		  </tr>
-		  <tr>
-			<td colspan="2" class="<cfoutput>#thisContentClass#</cfoutput>"> 
-				<p>Google Analytics may be incorporated to determine your page traffic trends. To use Google Analytics, you must first obtain a free Google GTAG string, see <a href="https://developers.google.com/tag-platform/gtagjs/install">https://developers.google.com/tag-platform/gtagjs/install</a> for more information.</p>
-				
-				<p>Your Google Analytics IDs (eg. G-XXXXXX), separated by commas. That's all it needs. <a href="https://galaxieblog.org/settings-and-options-explained#google-analytics" target="_blank" rel="noopener">Learn more</a></p>
-			</td>
-		  </tr>
-		  <!-- Border -->
-		  <tr height="2px">
-			  <td align="left" valign="top" colspan="<cfoutput>#thisColSpan#</cfoutput>" class="border <cfoutput>#thisContentClass#</cfoutput>"></td>
-		  </tr>
-		<cfif session.isMobile>
-		  <tr valign="middle">
-			<td class="<cfoutput>#thisContentClass#</cfoutput>" colspan="2">
-				<label for="googleAnalyticsString">Google GTAG String(s):</label>
-			</td>
-		   </tr>
-		   <tr>
-			<td class="<cfoutput>#thisContentClass#</cfoutput>" colspan="2">
-				<input type="text" name="googleAnalyticsString" id="googleAnalyticsString" value="<cfoutput>#googleAnalyticsString#</cfoutput>" class="k-textbox" style="width: 50%" />
-			</td>
-		  </tr>
-		<cfelse><!---<cfif session.isMobile>--->
-		  <tr>
-			<td align="right" class="<cfoutput>#thisContentClass#</cfoutput>" style="width: 20%">
-				<label for="googleAnalyticsString">Google GTAG String(s):</label>
-			</td>
-			<td class="<cfoutput>#thisContentClass#</cfoutput>">
-				<input type="text" name="googleAnalyticsString" id="googleAnalyticsString" value="<cfoutput>#googleAnalyticsString#</cfoutput>" class="k-textbox" style="width: 50%" />
-			</td>
-		  </tr>
-		</cfif>
-		  <!--- Ask visitors first (2026-10-31, owner; Privacy.cfc consentNeeded): on by default. The hidden field tells the save that the
-		  box was on the form, so an unchecked box (which browsers don't send) switches the banner off. --->
-		  <tr>
-			<td colspan="2" class="<cfoutput>#thisContentClass#</cfoutput>" style="padding: 8px 12px;">
-				<input type="hidden" name="analyticsConsentBannerOnForm" value="1">
-				<label><input type="checkbox" class="k-checkbox" name="analyticsConsentBanner" value="1"<cfif application.events.getSetting(0, "analyticsConsentBanner", "1") neq "0"> checked</cfif>> Ask visitors before Google Analytics runs</label>
-				<div class="k-form-hint">A small banner asks each visitor; Google Analytics loads only for those who agree, and a "Privacy choices" link in the footer lets them change their mind. Many countries require this. Uncheck it only if you have another way of asking.</div>
-			</td>
-		  </tr>
-		  <!-- Border -->
-		  <tr height="2px" class="containerWidths">
-			  <td align="left" valign="top" colspan="<cfoutput>#thisColSpan#</cfoutput>" class="<cfoutput>#thisContentClass#</cfoutput>"></td>
-		  </tr>
-			  
-		  <!-- Border -->
-		  <tr height="2px">
-			<td align="left" valign="top" colspan="<cfoutput>#thisColSpan#</cfoutput>" class="<cfoutput>#thisContentClass#</cfoutput>"></td>
-		  </tr>
-		</table>
-	</div>
-	</div>
-	</li>
-		
-					
 	<!---//***********************************************************************************************
 						Azure Maps
 	//************************************************************************************************--->
