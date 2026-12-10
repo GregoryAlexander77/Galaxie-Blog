@@ -2225,7 +2225,13 @@ component displayName="Posts" output="true" hint="Posts and pages: reading, savi
 		var info = { scheduled = false, startDate = "", startTime = "" };
 		var tasks = "";
 		var getTask = "";
-		cfschedule(action="list", result="tasks");
+		// A scheduler that can't be read (2026-12-10: one on a test server answered every list with an error) means no task is
+		// known: the post isn't treated as scheduled, so drafts can still be saved.
+		try {
+			cfschedule(action="list", result="tasks");
+		} catch (any cfcatch) {
+			return info;
+		}
 		getTask = queryExecute("SELECT StartDate, StartTime FROM tasks
 			WHERE Task = :postId", { postId = { value = "schedulePost#arguments.postId#" } }, { dbtype = "query" });
 		if (getTask.recordCount) {

@@ -224,6 +224,20 @@ To check a delivery:
 
 Answer with any 2xx status. A delivery that fails is tried again after 1, 5, 30 and 120 minutes. The delivery id stays the same, so you can ignore one you've already seen.
 
+## Connecting Claude and other assistants (MCP)
+
+The blog has an MCP endpoint, so Claude and other assistants that speak the Model Context Protocol can use it directly:
+
+```
+https://www.example.com/api/mcp/
+```
+
+Add it as a custom connector (remote MCP server) and give it a token: `Authorization: Bearer glx_...`. Make the token in **Integrations** with the parts you want the assistant to have, and the user it works as. Every tool is one of the routes above, so the token's parts, the switches, the limits and the log all apply the same way. A tool the token has no part for answers with an error the assistant can read.
+
+- **Tools:** reading posts, pages, categories, tags, collections, the home page, pictures, drafts and recent changes; adding a picture from an address and changing its text; starting and changing drafts; the organizing routes; asking for approval, and reading or withdrawing those requests.
+- **Left out on purpose:** comments (the easiest way to slip instructions to an assistant), the backup, and deleting pictures.
+- **Protocol:** Streamable HTTP with JSON answers, no sessions. Versions 2026-07-28 (with `server/discover`) and 2025-11-25, 2025-06-18 and 2025-03-26 (with `initialize`). Requests from another web site's pages (an `Origin` that isn't the blog's) are refused.
+
 ## Plugins
 
 A plugin that is turned on can add its own routes under `/api/v1/plugins/{plugin}/...`. The plugin says what they answer and whether they need a token.
@@ -236,4 +250,3 @@ These aren't built yet:
 - **Traffic stats** (a new *stats* part, read-only): views per post and page, and the top posts over a period. Totals only, so nothing identifies a visitor.
 - **Token end dates.** A token can stop working after 30, 90 or 365 days, or never. New AI tokens default to 90 days. An expired token gets `401 token_expired`.
 - **Try it first.** Add `?dryRun=1` to any change. The blog runs every check and answers with what would change, but saves nothing.
-- **An MCP endpoint**, so Claude and other assistants can connect to the blog directly.
