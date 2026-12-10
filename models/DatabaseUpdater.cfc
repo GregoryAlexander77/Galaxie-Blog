@@ -1094,9 +1094,13 @@ component displayname="DatabaseUpdater" output="false" hint="Brings an existing 
 			rest = matcher.group(4);
 			if (base eq "{baseUrl}" or (len(baseUrl) and base eq baseUrl)) {
 				ours = true;
+			} else if (len(baseUrl) and len(site)) {
+				// The blog is in a folder (eg. /blog) and a full address points at the site's root (https://site/images/...): that's
+				// the main site's folder, not this blog's, even when the names match (5.3 test, 2026-12-09).
+				ours = false;
 			} else if (len(baseUrl)) {
 				// The blog is in a folder (eg. /blog) and the address isn't: /images/ may be the main site's folder. Only when this
-				// blog has the file.
+				// blog has the file. (Theme settings save /images/... without the folder and the blog adds it when it draws the page.)
 				ours = blogHasFile(folder, rest);
 			} else {
 				// The blog is the site: /images/ is this blog's folder.
