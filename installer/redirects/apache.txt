@@ -1,5 +1,0 @@
-# Apache. A blog in the site's root:
-RedirectMatch 301 ^/(images|enclosures)/(.*)$ /assets/$1/$2
-
-# A blog in a folder, eg. /blog:
-# RedirectMatch 301 ^/blog/(images|enclosures)/(.*)$ /blog/assets/$1/$2

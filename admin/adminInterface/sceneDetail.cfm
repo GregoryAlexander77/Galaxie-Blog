@@ -163,7 +163,7 @@ neighbours, and the browser's eyedropper where there is one. --->
 	}
 	sceneFontsJson = replace(serializeJSON(sceneFonts), "</", "<\/", "all");
 	// The drawn scenes that also come in a soft color style (images/scenes/{name}-soft/), for the Flat / Soft switch.
-	cfdirectory(action="list", directory=expandPath(application.baseUrl & '/assets/images/scenes/'), type="dir", name="sceneArtFolders");
+	cfdirectory(action="list", directory=expandPath(application.baseUrl & '/images/scenes/'), type="dir", name="sceneArtFolders");
 	sceneSoftSets = [];
 	cfloop(query="sceneArtFolders") {
 		if (reFindNoCase("^[a-z0-9]+-soft$", sceneArtFolders.name)) {
@@ -605,7 +605,7 @@ $(document).ready(function () {
 			{ key: "colour", label: "Color behind the pictures", type: "colour", hint: "Shows while a picture loads, and the hero before it fades into it." }
 		],
 		videoHero: [
-			{ key: "video", label: "Video file (.mp4)", type: "text", placeholder: "/assets/images/...", hint: "Video upload comes later; type the address of an .mp4 file on this site." },
+			{ key: "video", label: "Video file (.mp4)", type: "text", placeholder: "/images/...", hint: "Video upload comes later; type the address of an .mp4 file on this site." },
 			{ key: "poster", label: "Picture shown before it plays", type: "image" }
 		].concat(OVERLAY, [FADE])
 	};
@@ -897,7 +897,7 @@ $(document).ready(function () {
 			if (!art || SOFT_SETS.indexOf(art[1].toLowerCase()) < 0) { return $(); }
 			var style = $('<select></select>').attr("id", id).append('<option value="flat">Flat colors</option><option value="soft">Soft (ridges blend into each other)</option>').val(art[2] ? "soft" : "flat");
 			style.on("change", function () {
-				var from = new RegExp("/assets/images/scenes/" + art[1] + "(-soft)?/", "i"), to = "/assets/images/scenes/" + art[1] + ($(this).val() === "soft" ? "-soft" : "") + "/";
+				var from = new RegExp("/images/scenes/" + art[1] + "(-soft)?/", "i"), to = "/images/scenes/" + art[1] + ($(this).val() === "soft" ? "-soft" : "") + "/";
 				$.each(artLayers, function (i, layer) { layer.src = String(layer.src).replace(from, to); if (layer.srcPhone) { layer.srcPhone = String(layer.srcPhone).replace(from, to); } });
 				schedulePreview();
 				setTimeout(renderSettings, 0);

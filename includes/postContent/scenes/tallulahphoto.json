@@ -15,8 +15,8 @@
 			"html": "<p>A line or two to go with it.</p>",
 			"align": "center",
 			"shadow": "strong",
-			"image": "{baseUrl}/assets/images/scenes/tallulah/photo.webp",
-			"imagePhone": "{baseUrl}/assets/images/scenes/tallulah/photo640.webp",
+			"image": "{baseUrl}/images/scenes/tallulah/photo.webp",
+			"imagePhone": "{baseUrl}/images/scenes/tallulah/photo640.webp",
 			"zoom": 1.15,
 			"fadeColour": "#1f2a22"
 		},

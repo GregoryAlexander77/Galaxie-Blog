@@ -127,7 +127,7 @@ var scenes = [{
 			// Note: we need to eliminate https from the root URL if it exists. I ran into errors trying this with https (a cryptic certificate error).
 			thisUrl = replaceNoCase(application.rootUrl, "https", "http");
 			// The headerBodyDivider image is a tiny .webp image (around 1k). We are going to read this, and if it was found and the mime type is correct, we will assumed that the mime type is correct. Otherwise, we will determine that the server does not support the webp mime type.
-			cfhttp(method="get", URL="#thisUrl#/assets/images/divider/headerBodyDivider.webp");
+			cfhttp(method="get", URL="#thisUrl#/images/divider/headerBodyDivider.webp");
 			// Was the webp image found?
 			if (cfhttp.mimeType contains 'webp') {
 				webp = true;

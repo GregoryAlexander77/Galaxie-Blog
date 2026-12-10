@@ -1101,7 +1101,7 @@ component displayName="Media" extends="ApiBase" output="false" hint="Galleries, 
 					mimeType = fileGetMimeType( video.ServerDirectory & '/' & video.ServerFile, true );
 
 					// Set our final destination.
-					destination = expandPath("#application.baseUrl#/assets/enclosures/videos/");
+					destination = expandPath("#application.baseUrl#/enclosures/videos/");
 
 					// Move the file to the final destination.
 					cffile(
@@ -1111,7 +1111,7 @@ component displayName="Media" extends="ApiBase" output="false" hint="Galleries, 
 						mode="644");
 
 					// Get the full path and the name of the file
-					videoUrl = application.baseUrl & "/assets/enclosures/videos/" & video.serverFile;
+					videoUrl = application.baseUrl & "/enclosures/videos/" & video.serverFile;
 
 					// See if the enclosure record already exists
 					if (len(arguments.postId)) {
@@ -1657,7 +1657,7 @@ component displayName="Media" extends="ApiBase" output="false" hint="Galleries, 
 
 					// Set our final destination.
 					if (arguments.fileType eq 'webVttFile') {
-						destination = expandPath("#application.baseUrl#/assets/enclosures/videos/");
+						destination = expandPath("#application.baseUrl#/enclosures/videos/");
 					}
 
 					// Move the file to the final destination.
@@ -1668,7 +1668,7 @@ component displayName="Media" extends="ApiBase" output="false" hint="Galleries, 
 						mode="644");
 
 					// Get the full path and the name of the file
-					fileUrl = application.baseUrl & "/assets/enclosures/videos/" & file.serverFile;
+					fileUrl = application.baseUrl & "/enclosures/videos/" & file.serverFile;
 					// Get the mediaId for this enclosure.
 					mediaId = application.blog.media.getEnclosureMediaIdByPostId(arguments.postId);
 					// Read the file. We will pass back the WebVtt file contents back to the editor

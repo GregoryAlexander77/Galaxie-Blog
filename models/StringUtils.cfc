@@ -173,11 +173,11 @@ component displayname="StringUtils" hint="String utilities" name="StringUtils" o
 	}
 
 	// By design, the theme image locations are only using part of the file path starting from /images. This was initially done as I wanted to keep the theme images from using specific domain and blog path information. This simplifies the logic when installing the blog and allows the blog to be more portable from server to server. However, we need this information when using the editors and the full paths will be sent in. We need to remove the path info here. I may revisit this decision in future editions.
-	public string function setThemeFilePath(required any filePath hint="Pass in the file path") output="yes" hint="Removes domain and file path information from theme related images when storing the location in the database. This should only keep the information after the '/assets/images/' string" {
+	public string function setThemeFilePath(required any filePath hint="Pass in the file path") output="yes" hint="Removes domain and file path information from theme related images when storing the location in the database. This should only keep the information after the '/images/' string" {
 		param name="imageFilePath" default="";
 		if (len(arguments.filePath)) {
 			// Find the '/image' string position
-			startPos = findNoCase( '/assets/images/', arguments.filePath );
+			startPos = findNoCase( '/images/', arguments.filePath );
 			// If the start position is 1, we don't need to do anything
 			if (startPos eq 1) {
 				imageFilePath = arguments.filePath;

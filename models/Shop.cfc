@@ -245,10 +245,10 @@ public struct function saveProductFile(required numeric productId, required stri
 	return { success: true, message: "", displayName: displayName };
 }
 
-public struct function saveProductImage(required string tempPath, required string originalName, string pictureFolder="shop" hint="shop or bookings.") output="false" hint="Stores a product picture in /assets/images/shop/ (public) and returns { success, message, url }. Booking types' pictures use the same, in /assets/images/bookings/ (2026-10-22)." {
+public struct function saveProductImage(required string tempPath, required string originalName, string pictureFolder="shop" hint="shop or bookings.") output="false" hint="Stores a product picture in /images/shop/ (public) and returns { success, message, url }. Booking types' pictures use the same, in /images/bookings/ (2026-10-22)." {
 	var ext = lCase(listLast(arguments.originalName, "."));
 	var folderName = arguments.pictureFolder eq "bookings" ? "bookings" : "shop";
-	var folder = expandPath(application.baseUrl & "/assets/images/" & folderName & "/");
+	var folder = expandPath(application.baseUrl & "/images/" & folderName & "/");
 	var fileName = lCase(left(hash(createUUID()), 16)) & "." & ext;
 	if (not listFind("jpg,jpeg,png,webp,gif", ext) or not isImageFile(arguments.tempPath)) {
 		return { success: false, message: "Please choose a picture (jpg, png, webp or gif).", url: "" };
@@ -258,7 +258,7 @@ public struct function saveProductImage(required string tempPath, required strin
 	if (server.os.name does not contain "Windows") {
 		try {fileSetAccessMode(folder & fileName, "644");} catch (any cfcatch) {}
 	}
-	return { success: true, message: "", url: application.baseUrl & "/assets/images/" & folderName & "/" & fileName };
+	return { success: true, message: "", url: application.baseUrl & "/images/" & folderName & "/" & fileName };
 }
 
 public array function getProductsForPage(required string aliases hint="A comma-separated list, or * for every product shown on the site (a shop page).") output="false" hint="What a visitor's page needs to show products (by alias): name, picture, price and whether it can be bought. Nothing private (no file names, no stock count)." {

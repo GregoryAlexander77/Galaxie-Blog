@@ -9,7 +9,7 @@ gradient, animation, cover - Renderer.renderHeroEditorFallback). --->
 </cfscript>
 <cfoutput>
 <cfif not arrayLen(pcPreviewRows)>
-	<img src="#application.baseUrl#/assets/images/icons/noMedia.png" alt="">
+	<img src="#application.baseUrl#/images/icons/noMedia.png" alt="">
 <cfelseif len(pcPreviewRow["EnclosureCarouselId"] ?: "")>
 	#RendererObj.renderCarouselPreview(pcPreviewRow["EnclosureCarouselId"], 'postEditor')#
 <cfelseif len(pcPreviewRow["EnclosureMapId"] ?: "")>
@@ -22,6 +22,6 @@ gradient, animation, cover - Renderer.renderHeroEditorFallback). --->
 <cfelseif len(trim(pcPreviewFallback))>
 	#pcPreviewFallback#
 <cfelse>
-	<img src="#application.baseUrl#/assets/images/icons/noMedia.png" alt="">
+	<img src="#application.baseUrl#/images/icons/noMedia.png" alt="">
 </cfif>
 </cfoutput>

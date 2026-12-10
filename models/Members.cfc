@@ -431,13 +431,13 @@ private void function linkWaitingAccount(required string tokenHash, required num
 	} catch (any cfcatch) {cflog(file="galaxieMembers", type="warning", text="A waiting account couldn't be linked: #cfcatch.message#");}
 }
 
-private void function copyAccountPicture(required numeric memberId, required string pictureUrl, required string providerLabel) output="false" hint="Copies a member's picture from Google or GitHub into /assets/images/photo/member/, as if they had uploaded it, so pages never load it from them. Only their picture servers, 2 MB at most, and it has to be a picture. A failure is logged and never stops the sign-in." {
+private void function copyAccountPicture(required numeric memberId, required string pictureUrl, required string providerLabel) output="false" hint="Copies a member's picture from Google or GitHub into /images/photo/member/, as if they had uploaded it, so pages never load it from them. Only their picture servers, 2 MB at most, and it has to be a picture. A failure is logged and never stops the sign-in." {
 	var source = trim(arguments.pictureUrl);
 	var answer = {};
 	var mime = "";
 	var extension = "";
 	var types = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif" };
-	var folder = expandPath(application.baseUrl & "/assets/images/photo/member/");
+	var folder = expandPath(application.baseUrl & "/images/photo/member/");
 	var tempFile = "";
 	var fileName = "";
 	var onWindows = findNoCase("windows", server.os.name) gt 0;
@@ -476,7 +476,7 @@ private void function copyAccountPicture(required numeric memberId, required str
 		fileName = "member-" & lCase(left(hash(createUUID() & rand("SHA1PRNG"), "SHA-256"), 16)) & "." & extension;
 		cffile(action="move", source=tempFile, destination="#folder##fileName#");
 		if (not onWindows) {fileSetAccessMode(folder & fileName, "644");}
-		setPicture(arguments.memberId, application.baseUrl & "/assets/images/photo/member/" & fileName);
+		setPicture(arguments.memberId, application.baseUrl & "/images/photo/member/" & fileName);
 	} catch (any cfcatch) {
 		// Its own name, not cfcatch: on Lucee a nested script catch named cfcatch leaves no cfcatch for the line after it.
 		if (len(tempFile) and fileExists(tempFile)) {try {fileDelete(tempFile);} catch (any deleteError) {}}
@@ -1582,7 +1582,7 @@ public string function getCommentEmailPicture(required numeric commentId, requir
 		pictures = getCommentPictures([arguments.commentId]);
 	} catch (any cfcatch) {pictures = {};}
 	if (structKeyExists(pictures, arguments.commentId) and len(pictures[arguments.commentId])) {
-		// Saved as /assets/images/photo/member/...: an email needs the whole address.
+		// Saved as /images/photo/member/...: an email needs the whole address.
 		return left(pictures[arguments.commentId], 1) eq "/" ? application.blogHostUrl & pictures[arguments.commentId] : pictures[arguments.commentId];
 	}
 	return application.Udf.gravatarUrl(arguments.email);
@@ -1629,8 +1629,8 @@ public void function removePicture(required numeric memberId) output="false" hin
 	var old = getPicture(arguments.memberId);
 	var path = "";
 	ensurePictureTable();
-	// Only files this feature made are deleted: /assets/images/photo/member/
-	if (len(old) and findNoCase(application.baseUrl & "/assets/images/photo/member/", old) eq 1) {
+	// Only files this feature made are deleted: /images/photo/member/
+	if (len(old) and findNoCase(application.baseUrl & "/images/photo/member/", old) eq 1) {
 		path = expandPath(old);
 		try {
 			if (fileExists(path)) {fileDelete(path);}

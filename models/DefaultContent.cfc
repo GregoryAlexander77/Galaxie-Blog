@@ -511,9 +511,9 @@ remote function getDefaultContentPreview(
 				<div class="k-content">
 					<img src="');
 			if (URL.otherArgs1 eq 1) {
-				writeOutput(application.baseUrl & '/assets/images/logo/gregorysBlogMobile.png');
+				writeOutput(application.baseUrl & '/images/logo/gregorysBlogMobile.png');
 			} else {
-				writeOutput(application.baseUrl & '/assets/images/logo/gregorysBlogLogo.gif');
+				writeOutput(application.baseUrl & '/images/logo/gregorysBlogLogo.gif');
 			}
 			writeOutput('" id="about" align="left" alt="Gregory Alexander" style="margin: 15px;"/>
 

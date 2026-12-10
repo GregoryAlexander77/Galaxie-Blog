@@ -405,7 +405,7 @@ component displayName="FeedImporter" output="false" hint="Reads a blog's RSS or 
 		if (not reFind("<[a-zA-Z/!]", out)) {
 			out = textToHtml(out);
 		}
-		// src="/assets/enclosures/a.jpg" means the old site's address.
+		// src="/enclosures/a.jpg" means the old site's address.
 		if (len(variables.siteOrigin ?: "")) {
 			out = reReplaceNoCase(out, "(\s(src|href|poster)\s*=\s*[""'])/(?!/)", "\1" & variables.siteOrigin & "/", "all");
 		}

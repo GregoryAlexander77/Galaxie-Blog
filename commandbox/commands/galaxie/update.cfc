@@ -209,7 +209,7 @@ component {
 		cfzip(action = "zip", file = zipFile, overwrite = true) {
 			cfzipparam(source = rootPath, recurse = true, filter = function (path) {
 				var rel = replace(replace(arguments.path, "\", "/", "all"), rootPath, "");
-				return not reFindNoCase("^/?(assets/enclosures|enclosures|cache|\.git)(/|$)", rel);
+				return not reFindNoCase("^/?(enclosures|cache|\.git)(/|$)", rel);
 			});
 		}
 		return zipFile;

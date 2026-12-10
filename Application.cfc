@@ -1144,7 +1144,7 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 		application.azureMapsFuzzySearchUrl = "https://atlas.microsoft.com/search/fuzzy/json?typeahead=true&api-version=1.0&language=en-US&lon=0&lat=0&view=Auto";
 		application.azureMapsSearchUrl = "https://atlas.microsoft.com/search/address/json";
 		// Azure Maps Static Marker Cursor. I need to eventually put this in the db
-		application.defaultAzureMapsCursor = getBaseUrl() & "/assets/images/mapMarkers/mapMarkerButton.gif";
+		application.defaultAzureMapsCursor = getBaseUrl() & "/images/mapMarkers/mapMarkerButton.gif";
 
 		// Note: the bing maps URL changes. For example, the orginal URL was https://www.bing.com, however, Bing is now recommending to use https://sdk.virtualearth.net/ instead due to the way that the browser handles cookies.
 		application.bingMapsUrl = 'https://sdk.virtualearth.net';
@@ -2021,7 +2021,7 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 				}
 
 				// The headerBodyDivider image is a tiny .webp image (around 1k). We are going to read this, and if it was found and the mime type is correct, we will assumed that the mime type is correct. Otherwise, we will determine that the server does not support the webp mime type.
-				cfhttp(method="get", url="#trim(thisUrl)#/assets/images/divider/headerBodyDivider.webp", timeout="5", result="httpResult");
+				cfhttp(method="get", url="#trim(thisUrl)#/images/divider/headerBodyDivider.webp", timeout="5", result="httpResult");
 
 				// Was the webp image found?
 				if (httpResult.mimeType contains 'webp') {

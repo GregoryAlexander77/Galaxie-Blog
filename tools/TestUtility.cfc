@@ -622,8 +622,8 @@ remote string function verifyPaginationCoverage(
 // findReplaceThemeSettingPaths
 //
 // Generalized version of the one-off fix used 2026-09-25 to correct a batch of ThemeSetting rows that stored
-// "/assets/images/background/gregoryAlexander/..." (wrong case) instead of the real on-disk
-// "/assets/images/background/gregoryalexander/...". Useful again any time an image gets renamed/moved and a batch
+// "/images/background/gregoryAlexander/..." (wrong case) instead of the real on-disk
+// "/images/background/gregoryalexander/...". Useful again any time an image gets renamed/moved and a batch
 // of ThemeSetting string fields need updating to match (a folder rename, a re-cased filename, a logo swap
 // applied across many themes, etc).
 //
@@ -925,22 +925,22 @@ remote void function importPostsFromRss(string feedUrl="https://www.gregoryalexa
 
 				if (len(enclosureImageUrl)) {
 					imageFileName = listLast(enclosureImageUrl, "/");
-					localEnclosurePath = expandPath(application.baseUrl & "/assets/enclosures/" & imageFileName);
+					localEnclosurePath = expandPath(application.baseUrl & "/enclosures/" & imageFileName);
 					thumbnailUrl = "";
 					try {
-						cfhttp(method="get", url="#enclosureImageUrl#", path="#expandPath(application.baseUrl & '/assets/enclosures/')#", file="#imageFileName#", throwonerror="true", timeout="30");
+						cfhttp(method="get", url="#enclosureImageUrl#", path="#expandPath(application.baseUrl & '/enclosures/')#", file="#imageFileName#", throwonerror="true", timeout="30");
 						// Generate the real card/thumbnail image (235x138) - without this, widgets that read
 						// MediaThumbnailUrl (e.g. the Popular Blogs carousel) show a generic placeholder icon instead
 						// of the post's photo.
 						try {
 							ImageObj.createThumbnail(imagePath=localEnclosurePath, imageName=imageFileName);
-							thumbnailUrl = application.baseUrl & "/assets/enclosures/thumbnails/" & imageFileName;
+							thumbnailUrl = application.baseUrl & "/enclosures/thumbnails/" & imageFileName;
 						} catch (any cfcatch) {
 							// Thumbnail generation failed - proceed with the full-size enclosure only.
 						}
 						newMediaId = application.blog.media.insertMediaRecord(
 							mediaPath = localEnclosurePath,
-							mediaUrl = application.baseUrl & "/assets/enclosures/" & imageFileName,
+							mediaUrl = application.baseUrl & "/enclosures/" & imageFileName,
 							mediaThumbnailUrl = thumbnailUrl,
 							mediaType = "image",
 							enclosure = true,
@@ -2070,10 +2070,10 @@ private boolean function bitIsTrue(any value="") output="false" hint="True for a
 	}
 	return isNumeric(arguments.value) and arguments.value neq 0;
 }
-remote void function makeCardImages(boolean confirm="false") output="yes" hint="Makes the card-sized copy (Image.cfc createCardImage, 640px wide) of every picture in /assets/enclosures/ that has none yet, for the home page and the other card lists (2026-10-31, owner: the cards showed the full-size uploads). New uploads get one automatically. Without confirm it only counts. With confirm=true it works for up to 45 seconds and stops; run it again until it says nothing is left. Then reinitialize, so the saved (cached) pages pick the new pictures up." {
+remote void function makeCardImages(boolean confirm="false") output="yes" hint="Makes the card-sized copy (Image.cfc createCardImage, 640px wide) of every picture in /enclosures/ that has none yet, for the home page and the other card lists (2026-10-31, owner: the cards showed the full-size uploads). New uploads get one automatically. Without confirm it only counts. With confirm=true it works for up to 45 seconds and stops; run it again until it says nothing is left. Then reinitialize, so the saved (cached) pages pick the new pictures up." {
 	requireEditSiteAccess();
 	cfcontent(type="text/html; charset=utf-8", reset="true");
-	var enclosureFolder = expandPath(application.baseUrl & "/assets/enclosures");
+	var enclosureFolder = expandPath(application.baseUrl & "/enclosures");
 	var cardFolder = enclosureFolder & "/cards";
 	var files = directoryList(enclosureFolder, false, "name", "*.*", "name asc", "file");
 	var todo = [];
@@ -2091,7 +2091,7 @@ remote void function makeCardImages(boolean confirm="false") output="yes" hint="
 			}
 		}
 	}
-	writeOutput("<h2>Card images</h2><p>#arrayLen(todo)# picture(s) in /assets/enclosures/ have no card image yet.</p>");
+	writeOutput("<h2>Card images</h2><p>#arrayLen(todo)# picture(s) in /enclosures/ have no card image yet.</p>");
 	if (not arguments.confirm) {
 		writeOutput("<p>Nothing was changed. Add <b>&amp;confirm=true</b> to the address to make them (45 seconds at a time; run it again until none are left).</p>");
 		return;

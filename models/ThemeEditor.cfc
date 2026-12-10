@@ -317,7 +317,7 @@ component displayName="ThemeEditor" output="false" hint="The Themes window's sav
 						break;
 					case "picture":
 						// A theme picture is a path in the blog's images folder (the base URL is added when the page is drawn).
-						if (value eq "" or (reFind("^/assets/images/[A-Za-z0-9_\-./ ]+\.(jpg|jpeg|png|gif|webp|svg)$", value) and not find("..", value))) {
+						if (value eq "" or (reFind("^/images/[A-Za-z0-9_\-./ ]+\.(jpg|jpeg|png|gif|webp|svg)$", value) and not find("..", value))) {
 							clean[key] = value;
 						}
 						break;
@@ -520,9 +520,9 @@ component displayName="ThemeEditor" output="false" hint="The Themes window's sav
 		required string name,
 		numeric maxMb="4"
 	) output="false"
-			hint="Writes an uploaded picture to images/<folder>/ and returns its theme path (/assets/images/<folder>/<file>)." {
+			hint="Writes an uploaded picture to images/<folder>/ and returns its theme path (/images/<folder>/<file>)." {
 		var picture = decodeDataUrl(arguments.dataUrl);
-		var directory = expandPath(application.baseUrl & "/assets/images/" & arguments.folder);
+		var directory = expandPath(application.baseUrl & "/images/" & arguments.folder);
 		var fileName = arguments.name & "-" & dateTimeFormat(now(), "yyyymmddHHnnss") & "." & picture.ext;
 		if (arrayLen(picture.bytes) gt arguments.maxMb * 1024 * 1024) {
 			fail("That picture is larger than #arguments.maxMb# MB. Please use a smaller one.");
@@ -537,7 +537,7 @@ component displayName="ThemeEditor" output="false" hint="The Themes window's sav
 			cfdirectory(action="create", directory="#directory#");
 		}
 		cffile(action="write", file="#directory#/#fileName#", output="#picture.bytes#");
-		return "/assets/images/" & arguments.folder & "/" & fileName;
+		return "/images/" & arguments.folder & "/" & fileName;
 	}
 
 	public string function saveThemePicture(
@@ -554,7 +554,7 @@ component displayName="ThemeEditor" output="false" hint="The Themes window's sav
 	public string function saveBrandPicture(
 		required string kind hint="logo, logoMobile, social or footer",
 		required string dataUrl,
-		string path="" hint="2026-12-07: instead of an upload, the path of a picture already in the images folder, such as /assets/images/logo/logo.webp."
+		string path="" hint="2026-12-07: instead of an upload, the path of a picture already in the images folder, such as /images/logo/logo.webp."
 	) output="false"
 			hint="The site's logo, mobile logo, social media picture or footer picture: written to disk (or a path typed by the owner) and set on EVERY theme, so it stays when the theme changes. An empty dataUrl and path clears it. Returns the full address of the new picture." {
 		var field = "";
@@ -567,7 +567,7 @@ component displayName="ThemeEditor" output="false" hint="The Themes window's sav
 			picturePath = writePicture(arguments.dataUrl, field.folder, field.name, 4);
 		} else if (len(trim(arguments.path))) {
 			picturePath = trim(arguments.path);
-			if (not reFind("^/assets/images/[A-Za-z0-9_\-./ ]+\.(jpg|jpeg|png|gif|webp|svg)$", picturePath) or find("..", picturePath)) {
+			if (not reFind("^/images/[A-Za-z0-9_\-./ ]+\.(jpg|jpeg|png|gif|webp|svg)$", picturePath) or find("..", picturePath)) {
 				fail("Type a path in the blog's images folder that ends in .png, .gif, .jpg, .webp or .svg.");
 			}
 			if (not fileExists(expandPath(application.baseUrl & picturePath))) {

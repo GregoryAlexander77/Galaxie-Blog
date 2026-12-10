@@ -18,48 +18,48 @@
 			"fadeColour": "#2c0b12",
 			"layers": [
 				{
-					"src": "{baseUrl}/assets/images/scenes/wilderness/1.webp",
-					"srcPhone": "{baseUrl}/assets/images/scenes/wilderness/1-phone.webp",
+					"src": "{baseUrl}/images/scenes/wilderness/1.webp",
+					"srcPhone": "{baseUrl}/images/scenes/wilderness/1-phone.webp",
 					"depth": 2
 				},
 				{
-					"src": "{baseUrl}/assets/images/scenes/wilderness/2.webp",
-					"srcPhone": "{baseUrl}/assets/images/scenes/wilderness/2-phone.webp",
+					"src": "{baseUrl}/images/scenes/wilderness/2.webp",
+					"srcPhone": "{baseUrl}/images/scenes/wilderness/2-phone.webp",
 					"depth": 8
 				},
 				{
-					"src": "{baseUrl}/assets/images/scenes/wilderness/3.webp",
-					"srcPhone": "{baseUrl}/assets/images/scenes/wilderness/3-phone.webp",
+					"src": "{baseUrl}/images/scenes/wilderness/3.webp",
+					"srcPhone": "{baseUrl}/images/scenes/wilderness/3-phone.webp",
 					"depth": 16
 				},
 				{
-					"src": "{baseUrl}/assets/images/scenes/wilderness/4.webp",
-					"srcPhone": "{baseUrl}/assets/images/scenes/wilderness/4-phone.webp",
+					"src": "{baseUrl}/images/scenes/wilderness/4.webp",
+					"srcPhone": "{baseUrl}/images/scenes/wilderness/4-phone.webp",
 					"depth": 28
 				},
 				{
-					"src": "{baseUrl}/assets/images/scenes/wilderness/5.webp",
-					"srcPhone": "{baseUrl}/assets/images/scenes/wilderness/5-phone.webp",
+					"src": "{baseUrl}/images/scenes/wilderness/5.webp",
+					"srcPhone": "{baseUrl}/images/scenes/wilderness/5-phone.webp",
 					"depth": 42
 				},
 				{
-					"src": "{baseUrl}/assets/images/scenes/wilderness/6.webp",
-					"srcPhone": "{baseUrl}/assets/images/scenes/wilderness/6-phone.webp",
+					"src": "{baseUrl}/images/scenes/wilderness/6.webp",
+					"srcPhone": "{baseUrl}/images/scenes/wilderness/6-phone.webp",
 					"depth": 56
 				},
 				{
-					"src": "{baseUrl}/assets/images/scenes/wilderness/7.webp",
-					"srcPhone": "{baseUrl}/assets/images/scenes/wilderness/7-phone.webp",
+					"src": "{baseUrl}/images/scenes/wilderness/7.webp",
+					"srcPhone": "{baseUrl}/images/scenes/wilderness/7-phone.webp",
 					"depth": 70
 				},
 				{
-					"src": "{baseUrl}/assets/images/scenes/wilderness/8.webp",
-					"srcPhone": "{baseUrl}/assets/images/scenes/wilderness/8-phone.webp",
+					"src": "{baseUrl}/images/scenes/wilderness/8.webp",
+					"srcPhone": "{baseUrl}/images/scenes/wilderness/8-phone.webp",
 					"depth": 86
 				},
 				{
-					"src": "{baseUrl}/assets/images/scenes/wilderness/9.webp",
-					"srcPhone": "{baseUrl}/assets/images/scenes/wilderness/9-phone.webp",
+					"src": "{baseUrl}/images/scenes/wilderness/9.webp",
+					"srcPhone": "{baseUrl}/images/scenes/wilderness/9-phone.webp",
 					"depth": 100
 				}
 			]

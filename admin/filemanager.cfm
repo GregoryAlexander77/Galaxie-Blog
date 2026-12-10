@@ -76,7 +76,7 @@
 			<td align="center">
 			<cfif url.dir is not "/">
 			<cfset higherdir = replace(url.dir, "/" & listLast(currentDirectory, "/"), "")>
-			<a href="filemanager.cfm?dir=#higherdir#"><img src="#application.rooturl#/assets/images/arrow_up.png" title="Go up one directory" border="0"></a>
+			<a href="filemanager.cfm?dir=#higherdir#"><img src="#application.rooturl#/images/arrow_up.png" title="Go up one directory" border="0"></a>
 			<cfelse>
 			&nbsp;
 			</cfif>
@@ -86,7 +86,7 @@
 		<tr <cfif currentRow mod 2>bgcolor="##fffecf"</cfif>>
 			<td>
 			<cfif type is "Dir">
-				<img src="#application.rooturl#/assets/images/folder.png"> <a href="filemanager.cfm?dir=#url.dir##urlencodedformat(name)#/">#name#</a>
+				<img src="#application.rooturl#/images/folder.png"> <a href="filemanager.cfm?dir=#url.dir##urlencodedformat(name)#/">#name#</a>
 			<cfelse>
 				<cfscript>
 					switch (listLast(name,".")) {
@@ -118,7 +118,7 @@
 					}
 				</cfscript>
 
-				<img src="#application.rooturl#/assets/images/#img#"> #name#
+				<img src="#application.rooturl#/images/#img#"> #name#
 
 			</cfif>
 			</td>
@@ -126,8 +126,8 @@
 			<td>#dateFormat(datelastmodified)# #timeFormat(datelastmodified)#</td>
 			<td width="50" align="center">
 			<cfif type is not "Dir">
-				<a href="filemanager.cfm?dir=#urlencodedformat(url.dir)#&download=#urlEncodedFormat(name)#"><img src="#application.rooturl#/assets/images/disk.png" border="0" title="Download"></a>
-				<a href="filemanager.cfm?dir=#urlencodedformat(url.dir)#&delete=#urlEncodedFormat(name)#" onClick="return confirm('Are you sure?')"><img src="#application.rooturl#/assets/images/bin_closed.png" border="0" title="Delete"></a>
+				<a href="filemanager.cfm?dir=#urlencodedformat(url.dir)#&download=#urlEncodedFormat(name)#"><img src="#application.rooturl#/images/disk.png" border="0" title="Download"></a>
+				<a href="filemanager.cfm?dir=#urlencodedformat(url.dir)#&delete=#urlEncodedFormat(name)#" onClick="return confirm('Are you sure?')"><img src="#application.rooturl#/images/bin_closed.png" border="0" title="Delete"></a>
 			<cfelse>
 				&nbsp;
 			</cfif>

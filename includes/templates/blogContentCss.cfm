@@ -85,8 +85,8 @@
 		topWrapperCssString = "margin: auto;";
 	}
 	// Breadcrumb and stepper vars.
-	customSeparater = "#application.baseUrl#/assets/images/separator/cd-custom-separator.svg";
-	customIcon = "#application.baseUrl#/assets/images/icons/small/cd-custom-icons-01.svg";
+	customSeparater = "#application.baseUrl#/images/separator/cd-custom-separator.svg";
+	customIcon = "#application.baseUrl#/images/icons/small/cd-custom-icons-01.svg";
 	// The following sets the height of the triangles. The height includes additional padding and 15px is aproximately 45pixels in actual height.
 	breadCrumbTrianagleHeight = "15px";
 </cfscript>
@@ -600,7 +600,7 @@
 		  text-align: center;
 		  float: left;
 		  line-height: 100%;
-		  /* background: #fff url(<cfoutput>#application.blogCfcUrl#</cfoutput>/assets/images/date-bg.png) no-repeat left bottom; */
+		  /* background: #fff url(<cfoutput>#application.blogCfcUrl#</cfoutput>/images/date-bg.png) no-repeat left bottom; */
 		  border: 1px solid #fff;
 		}
 

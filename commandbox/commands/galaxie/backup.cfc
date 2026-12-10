@@ -99,9 +99,9 @@ component {
 				if (directoryExists(root & "plugins")) {
 					directoryCopy(root & "plugins", work & "files/plugins", true);
 				}
-				if (not arguments.noPictures and directoryExists(root & "assets/enclosures")) {
+				if (not arguments.noPictures and directoryExists(root & "enclosures")) {
 					print.line("Copying the enclosures folder ...").toConsole();
-					directoryCopy(root & "assets/enclosures", work & "files/assets/enclosures", true);
+					directoryCopy(root & "enclosures", work & "files/enclosures", true);
 				}
 				hasFiles = true;
 			}

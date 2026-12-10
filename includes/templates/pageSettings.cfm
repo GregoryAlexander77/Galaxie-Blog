@@ -169,7 +169,7 @@ Note: in order to debug- remove the cfsilent that wraps around the pageSettings.
 	topMenuAlign = getTheme[1]["TopMenuAlign"];
 	// Either left, center, or right
 	// The header background image. You can also leave this blank if you want the blogBackgroundImage to be shown instead of a colored banner on the header. If you choose to leave this blank and not display a colored banner, also leave the menuBackgroundImage blank, otherwise, a colored bar will be displayed. Note: I put a gradient on the banner image, however, the top of the image, which is darker than the bottom, can't be used for the menu as it will look off. So I am separating the background images for the banner and the menu.
-	// A theme picture's address (5.0, 2026-10-19): a path stored from /assets/images/ on gets the blog's base URL in front; a full web
+	// A theme picture's address (5.0, 2026-10-19): a path stored from /images/ on gets the blog's base URL in front; a full web
 	// address (a picture set by its URL) or a path that already starts with the base URL (saved that way by older uploads) is used as
 	// it is - adding the base URL to them gave addresses like /blog/https://... and /blog/blog/images/...
 	themeImageUrl = function (path) {

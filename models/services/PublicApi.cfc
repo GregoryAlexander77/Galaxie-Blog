@@ -2201,7 +2201,7 @@ component displayName="PublicApi" output="false" hint="The public API, v1 (2026-
 		return reReplace(application.blogHostUrl ?: "", "^(https?://[^/]+).*$", "\1");
 	}
 
-	private string function wholeAddress(required string address) output="false" hint="An address from the site's root made whole (/assets/images/x.webp to https://example.com/images/x.webp)." {
+	private string function wholeAddress(required string address) output="false" hint="An address from the site's root made whole (/images/x.webp to https://example.com/images/x.webp)." {
 		if (left(arguments.address, 1) eq "/" and left(arguments.address, 2) neq "//") {
 			return siteOrigin() & arguments.address;
 		}

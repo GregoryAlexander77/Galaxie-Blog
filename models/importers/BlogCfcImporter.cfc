@@ -114,7 +114,7 @@ component displayName="BlogCfcImporter" output="false" hint="Reads a BlogCFC blo
 			if (len(name)) {
 				if (len(arguments.enclosureFolder) and fileExists(arguments.enclosureFolder & "/" & name) and packager.isSafeEnclosurePath("enclosures/" & name)) {
 					if (not structKeyExists(files, "enclosures/" & name)) {
-						cffile(action="copy", source="#arguments.enclosureFolder#/#name#", destination="#filesFolder#/assets/enclosures/#name#");
+						cffile(action="copy", source="#arguments.enclosureFolder#/#name#", destination="#filesFolder#/enclosures/#name#");
 						files["enclosures/" & name] = true;
 					}
 					arrayAppend(pkg.media, { "key": "media:" & q.id, "mediaType": "image", "mimeType": columnOr(q, "mimetype", q.currentRow),

@@ -126,7 +126,7 @@
 		// The wider cards beside a sidebar use the full picture when there is no card-sized copy.
 		renderMediumCard = showSidebar;
 		cardMedia = RendererObj.renderCardMedia(post = getPost[i], renderMediumCard = renderMediumCard, showSidebar = showSidebar, fullPicture = showSidebar,
-		cardEvent = cardEvent, defaultImage = application.baseUrl & "/assets/images/thumbnails/noImage.jpg");
+		cardEvent = cardEvent, defaultImage = application.baseUrl & "/images/thumbnails/noImage.jpg");
 		cardMediaHtml = cardMedia.html;
 		cardImage = cardMedia.imageUrl;
 		suppressCardImage = cardMedia.suppressImage;

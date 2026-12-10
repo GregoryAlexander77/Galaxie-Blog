@@ -103,7 +103,7 @@ Posts
 			// Also remove any backslashes and forward slashes
 			imageName = replace(imageName, '\', '', 'all');
 			imageName = replace(imageName, '/', '', 'all');
-			newImageUrl = application.baseUrl & "/assets/enclosures/";
+			newImageUrl = application.baseUrl & "/enclosures/";
 			newImagePath = expandPath(newImageUrl);
 		</cfscript>
 

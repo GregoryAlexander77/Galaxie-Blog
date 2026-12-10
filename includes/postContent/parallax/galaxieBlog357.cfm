@@ -63,12 +63,12 @@
 	contentBlock5Gradient = "burntOrangeGradient";
 	contentBlock6Gradient = "sunset-delicate-arch-base";
 	// Parallax images
-	parallaxImage1 = "/assets/images/parallax/blog/arch/1.png";
-	parallaxImage2 = "/assets/images/parallax/blog/arch/2.png";
-	parallaxImage3 = "/assets/images/parallax/blog/arch/3.png";
-	parallaxImage4 = "/assets/images/parallax/blog/arch/4.png";
-	parallaxImage5 = "/assets/images/parallax/blog/arch/5.png";
-	parallaxImage6 = "/assets/images/parallax/blog/arch/6.png";
+	parallaxImage1 = "/images/parallax/blog/arch/1.png";
+	parallaxImage2 = "/images/parallax/blog/arch/2.png";
+	parallaxImage3 = "/images/parallax/blog/arch/3.png";
+	parallaxImage4 = "/images/parallax/blog/arch/4.png";
+	parallaxImage5 = "/images/parallax/blog/arch/5.png";
+	parallaxImage6 = "/images/parallax/blog/arch/6.png";
 	// Set the parallax divider at the end of the scene. This is the color immediately underneath the parallax scene and should match the last image of the parallax scene and the top of the contentBlock2Gradient.
 	parallaxDividerColor = "853800";
 	// Background images

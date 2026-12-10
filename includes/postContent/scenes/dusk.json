@@ -17,27 +17,27 @@
 			"fadeColour": "#21183a",
 			"layers": [
 				{
-					"src": "{baseUrl}/assets/images/scenes/dusk/1.svg",
+					"src": "{baseUrl}/images/scenes/dusk/1.svg",
 					"depth": 60
 				},
 				{
-					"src": "{baseUrl}/assets/images/scenes/dusk/2.svg",
+					"src": "{baseUrl}/images/scenes/dusk/2.svg",
 					"depth": 160
 				},
 				{
-					"src": "{baseUrl}/assets/images/scenes/dusk/3.svg",
+					"src": "{baseUrl}/images/scenes/dusk/3.svg",
 					"depth": 280
 				},
 				{
-					"src": "{baseUrl}/assets/images/scenes/dusk/4.svg",
+					"src": "{baseUrl}/images/scenes/dusk/4.svg",
 					"depth": 420
 				},
 				{
-					"src": "{baseUrl}/assets/images/scenes/dusk/5.svg",
+					"src": "{baseUrl}/images/scenes/dusk/5.svg",
 					"depth": 560
 				},
 				{
-					"src": "{baseUrl}/assets/images/scenes/dusk/6.svg",
+					"src": "{baseUrl}/images/scenes/dusk/6.svg",
 					"depth": 700
 				}
 			],

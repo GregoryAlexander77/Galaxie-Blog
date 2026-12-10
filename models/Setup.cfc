@@ -229,14 +229,14 @@ public struct function saveLogo(
 		boolean themeName="false"
 			hint="2026-10-26 (owner): the name is left to the theme - its own site name, in its font and color, in whatever theme is picked later. The logo is then only a mark (a sample) or empty (no picture), and every theme shows the site name."
 	) output="false" hint="Saves the logo the wizard made or the owner uploaded, and a PNG for social media, and sets them on EVERY theme (logo, mobile logo, social-share picture). Both come as data URLs. A logo with the site name in it hides the theme's own blog name text, so the name doesn't show twice." {
-	var folder = expandPath(application.baseUrl & "/assets/images/logo");
+	var folder = expandPath(application.baseUrl & "/images/logo");
 	var stamp = dateTimeFormat(now(), "yyyymmddHHnnss");
 	var hasPicture = not (arguments.themeName and not len(arguments.logo));
 	var logoData = hasPicture ? decodeDataUrl(arguments.logo) : { ext = "", bytes = [] };
 	var socialData = len(arguments.social) ? decodeDataUrl(arguments.social) : {};
 	// A mark beside the theme's name is named site-mark-*, so the footer shows it at twice its size (footer.cfm).
 	var logoFile = hasPicture ? (arguments.themeName ? "site-mark-" : "site-logo-") & stamp & "." & logoData.ext : "";
-	var logoPath = hasPicture ? "/assets/images/logo/" & logoFile : "";
+	var logoPath = hasPicture ? "/images/logo/" & logoFile : "";
 	var socialFile = "";
 	var settings = "";
 	var setting = "";
@@ -273,7 +273,7 @@ public struct function saveLogo(
 		cfdirectory(action="create", directory=folder);
 	}
 	if (local.footerMode eq "upload") {
-		local.footerPath = "/assets/images/logo/site-footer-logo-" & stamp & "." & local.footerData.ext;
+		local.footerPath = "/images/logo/site-footer-logo-" & stamp & "." & local.footerData.ext;
 		cffile(action="write", file="#folder#/site-footer-logo-#stamp#.#local.footerData.ext#", output=local.footerData.bytes);
 	} else if (local.footerMode eq "same") {
 		local.footerPath = logoPath;
@@ -292,7 +292,7 @@ public struct function saveLogo(
 			setting.setLogoImage(logoPath);
 			setting.setLogoImageMobile(logoPath);
 			if (len(socialFile)) {
-				setting.setDefaultLogoImageForSocialMediaShare("/assets/images/logo/" & socialFile);
+				setting.setDefaultLogoImageForSocialMediaShare("/images/logo/" & socialFile);
 			}
 			// The footer logo (2026-10-21): bigger, at the bottom of every page; empty for none.
 			setting.setFooterImage(local.footerPath);
@@ -307,7 +307,7 @@ public struct function saveLogo(
 	application.events.setSetting(0, "setupFooterLogo", local.footerMode);
 	markDone("logo");
 	application.blog.flushGalaxieCache(type = "all");
-	return { logo = hasPicture ? application.baseUrl & logoPath : "", social = len(socialFile) ? application.baseUrl & "/assets/images/logo/" & socialFile : "" };
+	return { logo = hasPicture ? application.baseUrl & logoPath : "", social = len(socialFile) ? application.baseUrl & "/images/logo/" & socialFile : "" };
 }
 
 private struct function decodeDataUrl(required string dataUrl, string what="The logo") output="false" hint="A base64 data URL as { ext, bytes }; ext is empty for a type that isn't a picture." {
@@ -374,7 +374,7 @@ public void function saveAbout(
 	var owner = getOwner();
 	var photoData = "";
 	var photoFile = "";
-	var photoFolder = expandPath(application.baseUrl & "/assets/images/photo");
+	var photoFolder = expandPath(application.baseUrl & "/images/photo");
 	var photoImage = "";
 	var fullName = trim(trim(arguments.firstName) & " " & trim(arguments.lastName));
 	var aboutHtml = "";
@@ -430,7 +430,7 @@ public void function saveAbout(
 		owner.setInstagramUrl(trim(arguments.instagramUrl));
 		owner.setTwitterUrl(trim(arguments.twitterUrl));
 		if (len(photoFile)) {
-			owner.setProfilePicture(application.baseUrl & "/assets/images/photo/" & photoFile);
+			owner.setProfilePicture(application.baseUrl & "/images/photo/" & photoFile);
 		}
 		entitySave(owner);
 	}

@@ -63,20 +63,20 @@
 	contentBlock5Gradient = "burntOrangeGradient";
 	contentBlock6Gradient = "greenGradient";
 	// Parallax images
-	parallaxImage1 = "/assets/images/parallax/blog/arch/1.png";
-	parallaxImage2 = "/assets/images/parallax/blog/arch/2.png";
-	parallaxImage3 = "/assets/images/parallax/blog/arch/3.png";
-	parallaxImage4 = "/assets/images/parallax/blog/arch/4.png";
-	parallaxImage5 = "/assets/images/parallax/blog/arch/5.png";
-	parallaxImage6 = "/assets/images/parallax/blog/arch/6.png";
+	parallaxImage1 = "/images/parallax/blog/arch/1.png";
+	parallaxImage2 = "/images/parallax/blog/arch/2.png";
+	parallaxImage3 = "/images/parallax/blog/arch/3.png";
+	parallaxImage4 = "/images/parallax/blog/arch/4.png";
+	parallaxImage5 = "/images/parallax/blog/arch/5.png";
+	parallaxImage6 = "/images/parallax/blog/arch/6.png";
 	// Set the parallax divider at the end of the scene.
 	parallaxDividerColor = "8F542F";
 	// Background images
-	slide02BgImage = "/assets/images/background/gregoryalexander/blog/yellowStoneRedMedHigh.jpg";
-	slide03BgImage = "/assets/images/background/gregoryalexander/blog/zionValleyMedHigh.jpg";
-	slide04BgImage = "/assets/images/background/gregoryalexander/blog/staircaseMedHigh.jpg";
-	slide05BgImage = "/assets/images/background/gregoryalexander/blog/weepingRockFlippedLowRes.jpg";
-	slide06BgImage = "/assets/images/background/gregoryalexander/bandonSunsetLowRes.jpg";
+	slide02BgImage = "/images/background/gregoryalexander/blog/yellowStoneRedMedHigh.jpg";
+	slide03BgImage = "/images/background/gregoryalexander/blog/zionValleyMedHigh.jpg";
+	slide04BgImage = "/images/background/gregoryalexander/blog/staircaseMedHigh.jpg";
+	slide05BgImage = "/images/background/gregoryalexander/blog/weepingRockFlippedLowRes.jpg";
+	slide06BgImage = "/images/background/gregoryalexander/bandonSunsetLowRes.jpg";
 	// Notes: this template can be reused. However, we need to keep track if the template was loaded prior to the current scene in order not to duplicate the logic. We will be setting a gsapTemplateLoaded var which will be set to true at the end of the page.
 	param name="gsapTemplateLoaded" type="boolean" default="false";
 	// Do webp?

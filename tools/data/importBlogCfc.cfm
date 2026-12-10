@@ -109,7 +109,7 @@
 			<cfwddx action = "wddx2cfml" input = #QueryObj# output = "getBlogCfcPosts">
 
 			<!--- Get the base template path and remove the common\data\, then append the enclosure folder --->
-			<cfset newEnclosurePath = getDirectoryFromPath( replaceNoCase( getBaseTemplatePath(), "common\data\", "" ) ) & "assets\enclosures\">
+			<cfset newEnclosurePath = getDirectoryFromPath( replaceNoCase( getBaseTemplatePath(), "common\data\", "" ) ) & "enclosures\">
 
 			<!--- Loop through the data --->
 			<cfoutput query="getBlogCfcPosts"><!---startRow="1" maxRows="10"--->
@@ -135,7 +135,7 @@
 					imageName = listLast(getBlogCfcPosts.enclosure[currentRow], '\');
 					// Get rid of the '/enclosures' if it exists
 					imageName = replaceNoCase(imageName, 'enclosures/', '');
-					newImageUrl = application.baseUrl & "/assets/enclosures/";
+					newImageUrl = application.baseUrl & "/enclosures/";
 					newImagePath = expandPath(newImageUrl);
 					// #enclosure#<br/> #imageName#<br/>#newImageUrl#<br/> #newImagePath#<br/>
 					// See if the media already exists. This will return a numeric value of the mediaId. If it does not exist, it will return a 0

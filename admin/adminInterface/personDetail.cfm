@@ -40,7 +40,7 @@ which checks everything again on the server. --->
 			};
 		}
 
-		<!--- Picture upload (2026-10-16): saved to /assets/images/photo/guest/ by ProxyController uploadGuestPicture; its address goes in the field. --->
+		<!--- Picture upload (2026-10-16): saved to /images/photo/guest/ by ProxyController uploadGuestPicture; its address goes in the field. --->
 		$("#personPictureUpload").on("click", function() { $("#personPictureFile").val("").trigger("click"); });
 		$("#personPictureFile").on("change", function() {
 			var file = this.files && this.files[0];

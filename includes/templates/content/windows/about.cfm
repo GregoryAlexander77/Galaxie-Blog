@@ -35,7 +35,7 @@ Note: the following logic should not be cached as each theme may return a differ
 	<cfif arrayLen(aboutOwner)><p>#encodeForHtml(aboutOwner[1]["FullName"] ?: "")#</p></cfif>
 	</cfoutput>
 <cfelse>
-	<img src="<cfoutput><cfif session.isMobile>#application.baseUrl#/assets/images/logo/gregorysBlogMobile.png<cfelse>#application.baseUrl#/assets/images/logo/gregorysBlogLogo.gif</cfif></cfoutput>" id="about" align="left" alt="Gregory Alexander" style="margin: 15px;"/>
+	<img src="<cfoutput><cfif session.isMobile>#application.baseUrl#/images/logo/gregorysBlogMobile.png<cfelse>#application.baseUrl#/images/logo/gregorysBlogLogo.gif</cfif></cfoutput>" id="about" align="left" alt="Gregory Alexander" style="margin: 15px;"/>
 
 	<p style="display: none;">About this blog.</p>
 

@@ -155,9 +155,9 @@ component displayName="Media" output="true" hint="Media, enclosures, videos, map
 		param name="enclosureUrl" default="";
 		// Note: the getFileFromPath is a native ColdFusion function.
 		if (arguments.returnAbsolutePath) {
-			enclosureUrl = application.baseUrl & "/assets/enclosures/" & getFileFromPath(arguments.mediaPath);
+			enclosureUrl = application.baseUrl & "/enclosures/" & getFileFromPath(arguments.mediaPath);
 		} else {
-			enclosureUrl = application.baseUrl & "/assets/enclosures/" & arguments.mediaPath;
+			enclosureUrl = application.baseUrl & "/enclosures/" & arguments.mediaPath;
 		}
 		return enclosureUrl;
 	}
@@ -723,7 +723,7 @@ component displayName="Media" output="true" hint="Media, enclosures, videos, map
 			}
 			// The route changed, so drop its cached thumbnail. Renderer rebuilds it on the next view.
 			try {
-				staleThumbnailFolder = expandPath(application.baseUrl & "/assets/enclosures/thumbnails/maps");
+				staleThumbnailFolder = expandPath(application.baseUrl & "/enclosures/thumbnails/maps");
 				if (directoryExists(staleThumbnailFolder)) {
 					cfdirectory(action="list", directory=staleThumbnailFolder, filter="map-#MapDbObj.getMapId()#*.png", name="staleThumbnails");
 					cfloop(query="staleThumbnails") {
@@ -943,9 +943,9 @@ component displayName="Media" output="true" hint="Media, enclosures, videos, map
 		imageUrl = application.baseUrl & imageFolderUrl(processType) & serverFile;
 		if (createThumbnail) {
 			if (processType contains "Background") {
-				imageThumbnailUrl = application.baseUrl & "/assets/images/background/thumbnails/" & serverFile;
+				imageThumbnailUrl = application.baseUrl & "/images/background/thumbnails/" & serverFile;
 			} else {
-				imageThumbnailUrl = application.baseUrl & "/assets/enclosures/thumbnails/" & serverFile;
+				imageThumbnailUrl = application.baseUrl & "/enclosures/thumbnails/" & serverFile;
 			}
 		}
 
@@ -1022,7 +1022,7 @@ component displayName="Media" output="true" hint="Media, enclosures, videos, map
 		// The database: a theme picture, a video's cover, a profile picture, a page collection's or post's hero, or a Media row.
 		if (processType contains "Background" or processType eq "footerImage"
 				or listFindNoCase("logoImage,logoImageMobile,defaultLogoImageForSocialMediaShare", processType)) {
-			// Theme pictures are stored from /assets/images/ on, without the blog's base URL (as Theme Settings' own save does).
+			// Theme pictures are stored from /images/ on, without the blog's base URL (as Theme Settings' own save does).
 			saveThemeArgs["themeId"] = arguments.themeId;
 			saveThemeArgs[processType] = StringUtilsObj.setThemeFilePath(imageUrl);
 			variables.blog.themes.saveTheme(argumentCollection = saveThemeArgs);
@@ -1081,39 +1081,39 @@ component displayName="Media" output="true" hint="Media, enclosures, videos, map
 		return result;
 	}
 
-	public string function imageFolderUrl(required string mediaProcessType) output="false" hint="The address of the folder for this kind of picture, after the blog's base URL, ending with a slash (eg. /assets/enclosures/gallery/)." {
+	public string function imageFolderUrl(required string mediaProcessType) output="false" hint="The address of the folder for this kind of picture, after the blog's base URL, ending with a slash (eg. /enclosures/gallery/)." {
 		var processType = arguments.mediaProcessType;
 		if (processType eq "post") {
-			return "/assets/enclosures/post/";
+			return "/enclosures/post/";
 		} else if (processType eq "gallery") {
-			return "/assets/enclosures/gallery/";
+			return "/enclosures/gallery/";
 		} else if (processType eq "carousel") {
-			return "/assets/enclosures/carousel/";
+			return "/enclosures/carousel/";
 		} else if (processType eq "headerBackgroundImage" or processType eq "menuBackgroundImage") {
-			return "/assets/images/header/";
+			return "/images/header/";
 		} else if (processType eq "headerBodyDividerImage") {
-			return "/assets/images/divider/";
+			return "/images/divider/";
 		} else if (processType contains "Background") {
-			return "/assets/images/background/";
+			return "/images/background/";
 		} else if (processType contains "Logo" or processType eq "footerImage") {
-			return "/assets/images/logo/";
+			return "/images/logo/";
 		} else if (processType eq "mediaVideoCoverUrl") {
-			return "/assets/enclosures/videos/";
+			return "/enclosures/videos/";
 		} else if (processType eq "heroCoverImage") {
-			return "/assets/enclosures/";
+			return "/enclosures/";
 		} else if (processType eq "profilePicture" or processType eq "userBio") {
-			return "/assets/images/photo/";
+			return "/images/photo/";
 		// Custom content types
 		} else if (processType contains "header") {
-			return "/assets/images/header/";
+			return "/images/header/";
 		} else if (processType contains "window") {
-			return "/assets/images/windows/";
+			return "/images/windows/";
 		} else if (processType contains "pod") {
-			return "/assets/images/pods/";
+			return "/images/pods/";
 		} else if (processType contains "footer") {
-			return "/assets/images/footer/";
+			return "/images/footer/";
 		}
-		return "/assets/enclosures/";
+		return "/enclosures/";
 	}
 
 
@@ -1517,7 +1517,7 @@ component displayName="Media" output="true" hint="Media, enclosures, videos, map
 		return "";
 	}
 
-	private array function mediaAddresses(required any media, boolean withThumbnail=true) output="false" hint="The addresses of a media row's files after the blog's base URL (eg. /assets/enclosures/photo.jpg): the picture, its WebP partner or original, and its thumbnail (left out when a picture of the same name in another folder shares it)." {
+	private array function mediaAddresses(required any media, boolean withThumbnail=true) output="false" hint="The addresses of a media row's files after the blog's base URL (eg. /enclosures/photo.jpg): the picture, its WebP partner or original, and its thumbnail (left out when a picture of the same name in another folder shares it)." {
 		var addresses = [];
 		var address = "";
 		var base = reReplace(application.baseUrl ?: "", "/$", "");
@@ -1528,7 +1528,7 @@ component displayName="Media" output="true" hint="Media, enclosures, videos, map
 				address = mid(address, len(base) + 1, len(address));
 			}
 			address = reReplace(address, "^\{baseUrl\}", "");
-			if (left(address, 8) neq "/assets/") { continue; }
+			if (not reFind("^/(images|enclosures)/", address)) { continue; }
 			arrayAppend(addresses, address);
 			if (listLast(address, ".") eq "webp") {
 				continue;
@@ -1579,14 +1579,14 @@ component displayName="Media" output="true" hint="Media, enclosures, videos, map
 		if (len(base) and left(address, len(base) + 1) eq base & "/") {
 			address = mid(address, len(base) + 1, len(address));
 		}
-		if (not reFind("^/assets/(images|enclosures)/", address) or find("..", address)) {
+		if (not reFind("^/(images|enclosures)/", address) or find("..", address)) {
 			return "";
 		}
 		return expandPath(application.baseUrl & reReplace(address, "[^/]+$", ""));
 	}
 
 	private boolean function nameUsedElsewhere(required string baseName, required string ownFolder) output="false" hint="Whether a picture with this name (any picture extension) is in another picture folder. The thumbnail, card and share copies go by the name alone, so they are shared then." {
-		var root = expandPath(application.baseUrl & "/assets/enclosures");
+		var root = expandPath(application.baseUrl & "/enclosures");
 		var folder = "";
 		var extension = "";
 		var own = reReplace(replace(arguments.ownFolder, "\", "/", "all"), "/+$", "");
@@ -1603,7 +1603,7 @@ component displayName="Media" output="true" hint="Media, enclosures, videos, map
 
 	private array function derivedCopies(required string fileNames) output="false" hint="The thumbnail, card and share copies of these files (by name) in the enclosure folders: [{ path, name }]." {
 		var copies = [];
-		var root = expandPath(application.baseUrl & "/assets/enclosures");
+		var root = expandPath(application.baseUrl & "/enclosures");
 		var folder = "";
 		var name = "";
 		for (folder in ["thumbnails", "cards", "facebook", "twitter", "google/16_9", "google/4_3", "google/1_1", "pinterest", "classic", "lowRes", "mediumRes", "preview"]) {
