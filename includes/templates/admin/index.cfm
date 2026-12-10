@@ -692,8 +692,8 @@ for the passkey prompt above. --->
 						homeGroups = [
 						{ key: "posts", name: "Posts, Pages and Comments", image: "/images/icons/posts.png", what: "Write and organize", icons: "addPost,Posts,CreatePage,Pages,Comments,Scenes,CreatePageCollection,ConfigurePageCollections,Categories,Tags" },
 						/* Look and Layout split in two (owner, 2026-12-09: the home page and menu were hard to find): Look is how the site looks,
-						Home Page and Menu is what is on it. Page Collections show in Posts too. The tile's picture is the owner's homePage.gif. */
-						{ key: "look", name: "Look", image: "/images/icons/themes.png", what: "Themes and fonts", icons: "Themes,Fonts" },
+						Home Page and Menu is what is on it. Page Collections show in Posts too. The tile's picture is the owner's homePage.gif. Renamed Themes (owner, 2026-12-10); its key stays "look". */
+						{ key: "look", name: "Themes", image: "/images/icons/themes.png", what: "Themes and fonts", icons: "Themes,Fonts" },
 						{ key: "layout", name: "Home Page and Menu", image: "/images/icons/homePage.gif", what: "The home page, the menu and page collections", icons: "ConfigureHomepage,ConfigureMenu,ConfigurePageCollections" },
 						{ key: "forms", name: "Forms, Bookings and Shop", image: "/images/icons/forms.gif", what: "Forms, bookings, events and the shop", icons: "Forms,Bookings,Events,Shop,Orders" },
 						{ key: "people", name: "People", image: "/images/icons/users.png", what: "Users, members, groups and subscribers", icons: "userProfile,Users,SignInOptions,Members,MemberGroups,Subscriber,BannedUsers,BanVisitors" },
