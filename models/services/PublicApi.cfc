@@ -35,7 +35,7 @@ component displayName="PublicApi" output="false" hint="The public API, v1 (2026-
 	variables.keepChangesDays = 90;
 	// The changes that can be tried first with ?dryRun=1 (2026-12-10): every check runs, nothing changes, nothing is logged or counted.
 	variables.dryRunHandlers = "routeDraftCreate,routeDraftUpdate,routeTermCreate,routeTermUpdate,routePostTerms,routeCollectionCreate,routeCollectionUpdate,routeCollectionPagesAdd,routeCollectionPagesRemove,routeCollectionOrder,routeHomeOrder,routeRequestCreate";
-	variables.scopeList = "comments,changes,stats,backup,media,media:write,drafts,drafts:write,publish:request,delete:request,categories:write,tags:write,collections:write,order:write";
+	variables.scopeList = "comments,changes,stats,errors,visitors,visitors:ip,backup,media,media:write,drafts,drafts:write,publish:request,delete:request,categories:write,tags:write,collections:write,order:write";
 	// The log of changes made with tokens (AiAction) is kept this long.
 	variables.keepActionsDays = 365;
 	// Changes (2026-12-09): a token that may change things, at most this many a minute and a day; uploads at most this many a day.
@@ -80,6 +80,24 @@ component displayName="PublicApi" output="false" hint="The public API, v1 (2026-
 				"options": joinArrays([ { "name": "q", "about": "The words to look for (required, 2 to 100 characters)." } ], paging) },
 			{ "path": "/changes", "handler": "routeChanges", "scope": "changes", "about": "What was published, changed, unpublished or deleted since a time, oldest first (kept 90 days).",
 				"options": joinArrays([ { "name": "since", "about": "Required. ISO 8601, eg. 2026-11-20T08:00:00Z, or a date, 2026-11-20 (UTC)." } ], paging) },
+			{ "path": "/errors", "handler": "routeErrors", "scope": "errors", "about": "The error log, newest first: when, the error's type, message and page, how many times it happened, and whether it's marked resolved. No stack traces here: ask for one error.",
+				"options": joinArrays(paging, [
+					{ "name": "since", "about": "From this time: ISO 8601 (2026-12-01T08:00:00Z) or a date." },
+					{ "name": "until", "about": "Up to this time, the same way." },
+					{ "name": "type", "about": "Only errors whose type has these words (eg. database, expression)." },
+					{ "name": "q", "about": "Only errors with these words in the message, detail, page address or file." },
+					{ "name": "resolved", "about": "true or false: only resolved, or only open, errors." }
+				]) },
+			{ "path": "/errors/{id}", "handler": "routeError", "scope": "errors", "about": "One error with its detail, file and line, the event it happened in, its stack trace and the resolution notes.", "options": [] },
+			{ "path": "/visitors", "handler": "routeVisitors", "scope": "visitors", "about": "The visitor log, newest first: each page view with its time, the post or page (or the home page), the referrer, the visitor's browser, whether it's a bot, and the visitor's IP address with its last part hidden (whole with the visitors:ip part).",
+				"options": joinArrays(paging, [
+					{ "name": "since", "about": "From this time: ISO 8601 (2026-12-01T08:00:00Z) or a date." },
+					{ "name": "until", "about": "Up to this time, the same way." },
+					{ "name": "bot", "about": "true: only bots; false: only people." },
+					{ "name": "post", "about": "Only views of this post or page (id or alias); home for the home page." },
+					{ "name": "ip", "about": "Only this IP address, or the start of one (eg. 203.0.113.). Needs the visitors:ip part." },
+					{ "name": "visitor", "about": "Only this visitor (the visitor id in the answers)." }
+				]) },
 			{ "path": "/stats", "handler": "routeStats", "scope": "stats", "about": "The most read posts and pages over a period: reads by people (not bots), totals only. Nothing about who read them.",
 				"options": [
 					{ "name": "days", "about": "The last how many days, 1 to 365. Default 30." },
@@ -646,6 +664,9 @@ component displayName="PublicApi" output="false" hint="The public API, v1 (2026-
 			{ "name": "comments", "label": "Comments (the approved comments of each post)" },
 			{ "name": "changes", "label": "Changes (what was published, changed or deleted since a time)" },
 			{ "name": "stats", "label": "Traffic: how often each post and page was read, totals only (nothing about who read it)" },
+			{ "name": "visitors", "label": "Visitor log: each page view with its time, page, referrer, browser and whether it was a bot. IP addresses are shown with their last part hidden" },
+			{ "name": "visitors:ip", "label": "Visitor log with whole IP addresses (with the part above)" },
+			{ "name": "errors", "label": "Error log: the blog's errors, with their messages and stack traces (never a visitor's address)" },
 			{ "name": "backup", "label": "Backup (a copy of every post, page, picture and comment, with the commenters' email addresses: for the galaxie backup command)" },
 			{ "name": "media", "label": "Pictures: see the library (every picture, with its alt text and caption)" },
 			{ "name": "media:write", "label": "Pictures: add, change and delete (upload, change the alt text, caption and name, delete pictures that aren't used; as the user below)", "write": true },
@@ -1041,6 +1062,214 @@ component displayName="PublicApi" output="false" hint="The public API, v1 (2026-
 		}
 		arguments.response.body = { "data": { "id": javaCast("int", post.getPostId()), "title": toString(post.getTitle() ?: ""), "days": javaCast("int", days), "reads": javaCast("int", total), "byDay": byDay, "allTimeViews": javaCast("int", val(post.getNumViews() ?: 0)) } };
 		return arguments.response;
+	}
+
+	// ********************************************************************************************
+	//	The error log (2026-12-10, owner: so an assistant can read the live error log instead of an
+	//	exported spreadsheet). Read-only. Never a visitor's IP address or browser.
+	// ********************************************************************************************
+
+	public struct function routeErrors(required struct response, required struct params, required struct query) output="false" {
+		var paging = pagingFrom(arguments.query);
+		var range = timeRange(arguments.query);
+		var where = "1 = 1";
+		var hqlParams = {};
+		var text = lCase(trim(queryValue(arguments.query, "q")));
+		var type = lCase(trim(queryValue(arguments.query, "type")));
+		var resolved = lCase(trim(queryValue(arguments.query, "resolved")));
+		var total = 0;
+		var rows = [];
+		var items = [];
+		var row = "";
+		if (len(range.message)) {
+			return problem(arguments.response, 400, "bad_request", range.message);
+		}
+		if (isDate(range.since)) {
+			where &= " AND e.Date >= :since";
+			hqlParams.since = range.since;
+		}
+		if (isDate(range.until)) {
+			where &= " AND e.Date <= :until";
+			hqlParams.until = range.until;
+		}
+		if (len(type)) {
+			where &= " AND lower(e.ErrorType) LIKE :type";
+			hqlParams.type = "%" & left(type, 100) & "%";
+		}
+		if (len(text)) {
+			where &= " AND (lower(e.ErrorMessage) LIKE :text OR lower(e.ErrorDetail) LIKE :text OR lower(e.ErrorURL) LIKE :text OR lower(e.ErrorTemplate) LIKE :text)";
+			hqlParams.text = "%" & left(text, 100) & "%";
+		}
+		if (len(resolved)) {
+			if (not isBoolean(resolved)) {
+				return problem(arguments.response, 400, "bad_request", "resolved is true or false.");
+			}
+			where &= resolved ? " AND e.Resolved = :yes" : " AND (e.Resolved IS NULL OR e.Resolved = :no)";
+			hqlParams[resolved ? "yes" : "no"] = javaCast("boolean", resolved);
+		}
+		total = val(ormExecuteQuery("SELECT COUNT(e.ErrorLogId) FROM ErrorLog e WHERE " & where, hqlParams, true));
+		rows = ormExecuteQuery("SELECT e, a.IsBot FROM ErrorLog e LEFT JOIN e.AnonymousUserRef a WHERE " & where & " ORDER BY e.Date DESC, e.ErrorLogId DESC", hqlParams, false, { offset: (paging.page - 1) * paging.perPage, maxresults: paging.perPage });
+		for (row in rows) {
+			arrayAppend(items, errorStruct(row[1], arrayIsDefined(row, 2) and isBoolean(row[2]) and row[2], false));
+		}
+		arguments.response.body = { "data": items, "paging": { "page": paging.page, "perPage": paging.perPage, "total": total, "hasMore": javaCast("boolean", paging.page * paging.perPage lt total) } };
+		return arguments.response;
+	}
+
+	public struct function routeError(required struct response, required struct params, required struct query) output="false" {
+		var row = entityLoadByPK("ErrorLog", javaCast("int", val(arguments.params.alias)));
+		var visitor = "";
+		if (isNull(row)) {
+			return problem(arguments.response, 404, "not_found", "There's no such error in the log.");
+		}
+		visitor = row.getAnonymousUserRef();
+		arguments.response.body = { "data": errorStruct(row, not isNull(visitor) and isBoolean(visitor.getIsBot() ?: "") and visitor.getIsBot(), true) };
+		return arguments.response;
+	}
+
+	private struct function errorStruct(required any row, required boolean bot, required boolean whole) output="false" {
+		var out = {
+			"id": javaCast("int", arguments.row.getErrorLogId()),
+			"time": isNull(arguments.row.getDate()) ? "" : isoDate(arguments.row.getDate(), true),
+			"type": toString(arguments.row.getErrorType() ?: ""),
+			"message": toString(arguments.row.getErrorMessage() ?: ""),
+			"url": toString(arguments.row.getErrorURL() ?: ""),
+			"count": javaCast("int", val(arguments.row.getNumErrors() ?: 1)),
+			"resolved": javaCast("boolean", isBoolean(arguments.row.getResolved() ?: "") and arguments.row.getResolved()),
+			"fromBot": javaCast("boolean", arguments.bot)
+		};
+		if (arguments.whole) {
+			out["detail"] = toString(arguments.row.getErrorDetail() ?: "");
+			out["event"] = toString(arguments.row.getErrorEvent() ?: "");
+			out["template"] = toString(arguments.row.getErrorTemplate() ?: "");
+			out["line"] = toString(arguments.row.getErrorLine() ?: "");
+			out["stackTrace"] = left(toString(arguments.row.getStacktrace() ?: ""), 20000);
+			out["resolutionNotes"] = toString(arguments.row.getResolutionNotes() ?: "");
+		} else {
+			out["detail"] = left(toString(arguments.row.getErrorDetail() ?: ""), 300);
+			out["template"] = toString(arguments.row.getErrorTemplate() ?: "");
+			out["line"] = toString(arguments.row.getErrorLine() ?: "");
+		}
+		return out;
+	}
+
+	public struct function routeVisitors(required struct response, required struct params, required struct query) output="false" {
+		var paging = pagingFrom(arguments.query);
+		var range = timeRange(arguments.query);
+		var whole = listFindNoCase(arguments.params.token.scopes ?: "", "visitors:ip") gt 0;
+		var where = "v.BlogRef.BlogId = :blogId";
+		var hqlParams = { blogId: javaCast("int", blogId()) };
+		var bot = lCase(trim(queryValue(arguments.query, "bot")));
+		var postWanted = trim(queryValue(arguments.query, "post"));
+		var ip = trim(queryValue(arguments.query, "ip"));
+		var visitor = trim(queryValue(arguments.query, "visitor"));
+		// The visitor log keeps the blog's clock; since and until are on the server's.
+		var offset = dateDiff("s", now(), application.blog.blogNow());
+		var total = 0;
+		var rows = [];
+		var items = [];
+		var row = "";
+		if (len(range.message)) {
+			return problem(arguments.response, 400, "bad_request", range.message);
+		}
+		if (isDate(range.since)) {
+			where &= " AND v.Date >= :since";
+			hqlParams.since = dateAdd("s", offset, range.since);
+		}
+		if (isDate(range.until)) {
+			where &= " AND v.Date <= :until";
+			hqlParams.until = dateAdd("s", offset, range.until);
+		}
+		if (len(bot)) {
+			if (not isBoolean(bot)) {
+				return problem(arguments.response, 400, "bad_request", "bot is true or false.");
+			}
+			where &= bot ? " AND a.IsBot = :yes" : " AND (a.IsBot IS NULL OR a.IsBot = :no)";
+			hqlParams[bot ? "yes" : "no"] = javaCast("boolean", bot);
+		}
+		if (len(postWanted)) {
+			if (postWanted eq "home") {
+				where &= " AND v.VisitingHomePage = :yes";
+				hqlParams.yes = javaCast("boolean", true);
+			} else if (reFind("^[0-9]{1,9}$", postWanted)) {
+				where &= " AND p.PostId = :postId";
+				hqlParams.postId = javaCast("int", postWanted);
+			} else if (reFind("^[A-Za-z0-9_-]{1,100}$", postWanted)) {
+				where &= " AND p.PostAlias = :alias";
+				hqlParams.alias = postWanted;
+			} else {
+				return problem(arguments.response, 400, "bad_request", "post is an id, an alias or home.");
+			}
+		}
+		if (len(ip)) {
+			// Searching by address would show hidden addresses one guess at a time, so it needs the whole-address part.
+			if (not whole) {
+				return problem(arguments.response, 403, "not_allowed", "Searching by IP address needs the visitors:ip part. The blog's owner can add it in the Integrations window.");
+			}
+			if (not reFind("^[0-9A-Fa-f.:]{2,45}$", ip)) {
+				return problem(arguments.response, 400, "bad_request", "ip is an IP address or the start of one.");
+			}
+			where &= " AND i.IpAddress LIKE :ip";
+			// A whole IPv4 address matches only itself; anything shorter is the start of one.
+			hqlParams.ip = (listLen(ip, ".") eq 4 and right(ip, 1) neq ".") ? ip : ip & "%";
+		}
+		if (len(visitor)) {
+			if (not reFind("^[0-9]{1,9}$", visitor)) {
+				return problem(arguments.response, 400, "bad_request", "visitor is the visitor id from an earlier answer.");
+			}
+			where &= " AND a.AnonymousUserId = :visitorId";
+			hqlParams.visitorId = javaCast("int", visitor);
+		}
+		local.from = " FROM VisitorLog v LEFT JOIN v.AnonymousUserRef a LEFT JOIN a.IpAddressRef i LEFT JOIN a.HttpUserAgentRef ua LEFT JOIN v.PostRef p LEFT JOIN v.HttpReferrerRef r WHERE " & where;
+		total = val(ormExecuteQuery("SELECT COUNT(v.VisitorLogId)" & local.from, hqlParams, true));
+		rows = ormExecuteQuery("SELECT v.VisitorLogId, v.Date, v.VisitingHomePage, p.PostId, p.Title, p.PostAlias, p.IsPage, r.HttpReferrer, a.AnonymousUserId, a.IsBot, i.IpAddress, ua.HttpUserAgent" & local.from & " ORDER BY v.Date DESC, v.VisitorLogId DESC",
+			hqlParams, false, { offset: (paging.page - 1) * paging.perPage, maxresults: paging.perPage });
+		for (row in rows) {
+			arrayAppend(items, {
+				"id": javaCast("int", row[1]),
+				"time": arrayIsDefined(row, 2) ? isoDate(row[2], false) : "",
+				"page": arrayIsDefined(row, 4) ? { "id": javaCast("int", row[4]), "title": arrayIsDefined(row, 5) ? toString(row[5]) : "", "alias": arrayIsDefined(row, 6) ? toString(row[6]) : "", "type": (arrayIsDefined(row, 7) and isBoolean(row[7]) and row[7]) ? "page" : "post" }
+					: ((arrayIsDefined(row, 3) and isBoolean(row[3]) and row[3]) ? { "home": true } : {}),
+				"referrer": arrayIsDefined(row, 8) ? toString(row[8]) : "",
+				"visitor": arrayIsDefined(row, 9) ? javaCast("int", row[9]) : javaCast("null", ""),
+				"bot": javaCast("boolean", arrayIsDefined(row, 10) and isBoolean(row[10]) and row[10]),
+				"ip": arrayIsDefined(row, 11) ? (whole ? toString(row[11]) : maskIp(toString(row[11]))) : "",
+				"browser": arrayIsDefined(row, 12) ? toString(row[12]) : ""
+			});
+		}
+		arguments.response.body = { "data": items, "paging": { "page": paging.page, "perPage": paging.perPage, "total": total, "hasMore": javaCast("boolean", paging.page * paging.perPage lt total) } };
+		return arguments.response;
+	}
+
+	private string function maskIp(required string ip) output="false" hint="An IP address with its last part hidden: 203.0.113.x, or the first four groups of an IPv6 address and ::x." {
+		if (find(":", arguments.ip)) {
+			return listToArray(arguments.ip, ":").len() ? arrayToList(arraySlice(listToArray(arguments.ip, ":"), 1, min(4, listLen(arguments.ip, ":"))), ":") & "::x" : "";
+		}
+		if (listLen(arguments.ip, ".") eq 4) {
+			return listDeleteAt(arguments.ip, 4, ".") & ".x";
+		}
+		return len(arguments.ip) ? "x" : "";
+	}
+
+	private struct function timeRange(required struct query) output="false" hint="since and until from the query, on the server's clock: { since, until, message (empty when good) }." {
+		var out = { since: "", until: "", message: "" };
+		var text = trim(queryValue(arguments.query, "since"));
+		if (len(text)) {
+			out.since = parseSince(text);
+			if (not isDate(out.since)) {
+				out.message = "Send since as an ISO 8601 time (2026-12-01T08:00:00Z) or a date (2026-12-01).";
+				return out;
+			}
+		}
+		text = trim(queryValue(arguments.query, "until"));
+		if (len(text)) {
+			// A date alone means up to the end of that day.
+			out.until = reFind("^[0-9]{4}-[0-9]{2}-[0-9]{2}$", text) ? parseSince(text & "T23:59:59Z") : parseSince(text);
+			if (not isDate(out.until)) {
+				out.message = "Send until as an ISO 8601 time or a date.";
+			}
+		}
+		return out;
 	}
 
 	private numeric function statsDays(required struct query) output="false" hint="The days asked for, 30 when none, 0 when it isn't 1 to 365." {

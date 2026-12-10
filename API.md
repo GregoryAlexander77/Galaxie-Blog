@@ -36,6 +36,9 @@ curl -H "Authorization: Bearer glx_..." "https://www.example.com/api/v1/changes?
 | (none) | Released posts, pages, categories, tags and search. No token is needed for these. |
 | `comments` | The approved comments of a post. |
 | `changes` | The change log: what was published, changed, unpublished or deleted since a time. |
+| `visitors` | The visitor log, read-only: `GET /visitors` (newest first; filters `since`, `until`, `bot`, `post` and `visitor`). Each view's time, page, referrer, browser, whether it was a bot, and the IP address with its last part hidden (203.0.113.x). |
+| `visitors:ip` | With `visitors`: whole IP addresses, and the `ip` filter. |
+| `errors` | The error log, read-only: `GET /errors` (newest first; filters `since`, `until`, `type`, `q` and `resolved`) and `GET /errors/{id}` (one error with its stack trace). Never a visitor's address or browser. |
 | `stats` | Traffic, read-only: `GET /stats` (the most read posts and pages over the last 1 to 365 days) and `GET /stats/{id}` (one post's reads, day by day). Reads by people, not bots, and totals only: nothing about who read them. |
 | `backup` | A full backup package (a zip). The `galaxie backup` command of CommandBox uses it. |
 | `media` | Reading the picture library. |
