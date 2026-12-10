@@ -176,7 +176,7 @@ component displayName="Mcp" output="false" hint="The blog's MCP endpoint (2026-1
 					{ name: "bot", type: "boolean", about: "true: only bots; false: only people." }, { name: "post", type: "string", about: "A post or page id or alias, or home." },
 					{ name: "ip", type: "string", about: "An IP address or its start (needs visitors:ip)." }, { name: "visitor", type: "integer", about: "A visitor id from an earlier answer." } ]) },
 			{ name: "list_errors", method: "GET", path: "/errors", title: "Read the error log", description: "The blog's error log, newest first: type, message, page, how many times, resolved or not. No stack traces: use get_error for one.", readOnly: true,
-				arguments: arrayMerge(page, [ { name: "since", type: "string", about: "From this time: ISO 8601 or a date." }, { name: "until", type: "string", about: "Up to this time." },
+				arguments: arrayMerge(page, [ { name: "limit", type: "integer", about: "The newest this many errors, 1 to 200." }, { name: "since", type: "string", about: "From this time: ISO 8601 or a date." }, { name: "until", type: "string", about: "Up to this time." },
 					{ name: "type", type: "string", about: "Only errors whose type has these words." }, { name: "q", type: "string", about: "Words in the message, detail, page address or file." },
 					{ name: "resolved", type: "boolean", about: "true: only resolved; false: only open." } ]) },
 			{ name: "get_error", method: "GET", path: "/errors/{id}", title: "Read one error", description: "One error with its detail, file and line, event and stack trace.", readOnly: true, arguments: [ idArg("The error's id (from list_errors).") ] },

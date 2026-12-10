@@ -32,6 +32,9 @@ component displayName="PublicApi" output="false" hint="The public API, v1 (2026-
 	variables.tokenPerMinute = 600;
 	variables.maxPerPage = 50;
 	variables.defaultPerPage = 10;
+	// The error log (2026-12-11): limit or perPage up to this; q is checked again in the redacted text of at most this many newest matches.
+	variables.maxErrorsPerPage = 200;
+	variables.errorSearchMost = 1000;
 	variables.keepChangesDays = 90;
 	// The changes that can be tried first with ?dryRun=1 (2026-12-10): every check runs, nothing changes, nothing is logged or counted.
 	variables.dryRunHandlers = "routeDraftCreate,routeDraftUpdate,routeTermCreate,routeTermUpdate,routePostTerms,routeCollectionCreate,routeCollectionUpdate,routeCollectionPagesAdd,routeCollectionPagesRemove,routeCollectionOrder,routeHomeOrder,routeRequestCreate";
@@ -80,15 +83,16 @@ component displayName="PublicApi" output="false" hint="The public API, v1 (2026-
 				"options": joinArrays([ { "name": "q", "about": "The words to look for (required, 2 to 100 characters)." } ], paging) },
 			{ "path": "/changes", "handler": "routeChanges", "scope": "changes", "about": "What was published, changed, unpublished or deleted since a time, oldest first (kept 90 days).",
 				"options": joinArrays([ { "name": "since", "about": "Required. ISO 8601, eg. 2026-11-20T08:00:00Z, or a date, 2026-11-20 (UTC)." } ], paging) },
-			{ "path": "/errors", "handler": "routeErrors", "scope": "errors", "about": "The error log, newest first: when, the error's type, message and page, how many times it happened, and whether it's marked resolved. No stack traces here: ask for one error.",
+			{ "path": "/errors", "handler": "routeErrors", "scope": "errors", "about": "The error log, newest first: when, the error's type, message and page, how many times it happened, and whether it's marked resolved. No stack traces here: ask for one error. Passwords, keys, tokens, session and cookie values are replaced by [redacted].",
 				"options": joinArrays(paging, [
+					{ "name": "limit", "about": "The newest this many errors, 1 to 200 (the same as perPage on page 1)." },
 					{ "name": "since", "about": "From this time: ISO 8601 (2026-12-01T08:00:00Z) or a date." },
 					{ "name": "until", "about": "Up to this time, the same way." },
 					{ "name": "type", "about": "Only errors whose type has these words (eg. database, expression)." },
 					{ "name": "q", "about": "Only errors with these words in the message, detail, page address or file." },
 					{ "name": "resolved", "about": "true or false: only resolved, or only open, errors." }
 				]) },
-			{ "path": "/errors/{id}", "handler": "routeError", "scope": "errors", "about": "One error with its detail, file and line, the event it happened in, its stack trace and the resolution notes.", "options": [] },
+			{ "path": "/errors/{id}", "handler": "routeError", "scope": "errors", "about": "One error with its detail, file and line, the event it happened in, its stack trace and the resolution notes, with secrets replaced by [redacted].", "options": [] },
 			{ "path": "/visitors", "handler": "routeVisitors", "scope": "visitors", "about": "The visitor log, newest first: each page view with its time, the post or page (or the home page), the referrer, the visitor's browser, whether it's a bot, and the visitor's IP address with its last part hidden (whole with the visitors:ip part).",
 				"options": joinArrays(paging, [
 					{ "name": "since", "about": "From this time: ISO 8601 (2026-12-01T08:00:00Z) or a date." },
@@ -668,7 +672,7 @@ component displayName="PublicApi" output="false" hint="The public API, v1 (2026-
 			{ "name": "stats", "group": "read", "label": "Traffic", "about": "How often each post and page was read. Totals only, nothing about who." },
 			{ "name": "visitors", "group": "read", "label": "Visitor log", "about": "Each page view: time, page, referrer, browser and whether it was a bot. IP addresses have their last part hidden." },
 			{ "name": "visitors:ip", "group": "read", "label": "Whole IP addresses", "about": "Shows the visitor log's IP addresses in full. Tick Visitor log too." },
-			{ "name": "errors", "group": "read", "label": "Error log", "about": "The blog's errors, with messages and stack traces. Never a visitor's address." },
+			{ "name": "errors", "group": "read", "label": "Error log", "about": "The blog's errors, with messages and stack traces, read-only. Passwords, keys, tokens and session or cookie values are taken out. Never a visitor's address." },
 			{ "name": "backup", "group": "read", "label": "Backup", "about": "Every post, page, picture and comment, with commenters' email addresses. For the galaxie backup command." },
 			{ "name": "drafts:write", "group": "change", "label": "Start and change drafts", "about": "Never released, nobody emailed. Under the authors below.", "write": true },
 			{ "name": "media:write", "group": "change", "label": "Add, change and delete pictures", "about": "Upload, change the alt text, caption and name, and delete pictures that aren't used.", "write": true },
@@ -1067,22 +1071,39 @@ component displayName="PublicApi" output="false" hint="The public API, v1 (2026-
 	// ********************************************************************************************
 	//	The error log (2026-12-10, owner: so an assistant can read the live error log instead of an
 	//	exported spreadsheet). Read-only. Never a visitor's IP address or browser.
+	//	2026-12-11: secrets are taken out of everything it answers (passwords, keys, tokens, session and
+	//	cookie values; see redactSecrets), limit=N gives the newest N (up to 200), and the q search only
+	//	counts words that are still there after that, so it can't be used to guess a secret.
 	// ********************************************************************************************
 
 	public struct function routeErrors(required struct response, required struct params, required struct query) output="false" {
-		var paging = pagingFrom(arguments.query);
+		var paging = pagingFrom(arguments.query, variables.maxErrorsPerPage);
 		var range = timeRange(arguments.query);
 		var where = "1 = 1";
 		var hqlParams = {};
 		var text = lCase(trim(queryValue(arguments.query, "q")));
 		var type = lCase(trim(queryValue(arguments.query, "type")));
 		var resolved = lCase(trim(queryValue(arguments.query, "resolved")));
+		var limit = trim(queryValue(arguments.query, "limit"));
+		var secrets = knownSecrets();
 		var total = 0;
 		var rows = [];
 		var items = [];
+		var matched = [];
 		var row = "";
+		var i = 0;
+		var capped = false;
 		if (len(range.message)) {
 			return problem(arguments.response, 400, "bad_request", range.message);
+		}
+		// limit is the newest N, the same as perPage on page 1.
+		if (len(limit)) {
+			if (not reFind("^[0-9]{1,4}$", limit) or val(limit) lt 1 or val(limit) gt variables.maxErrorsPerPage) {
+				return problem(arguments.response, 400, "bad_request", "limit is 1 to " & variables.maxErrorsPerPage & ".");
+			}
+			if (not len(queryValue(arguments.query, "perPage"))) {
+				paging.perPage = int(val(limit));
+			}
 		}
 		if (isDate(range.since)) {
 			where &= " AND e.Date >= :since";
@@ -1107,12 +1128,32 @@ component displayName="PublicApi" output="false" hint="The public API, v1 (2026-
 			where &= resolved ? " AND e.Resolved = :yes" : " AND (e.Resolved IS NULL OR e.Resolved = :no)";
 			hqlParams[resolved ? "yes" : "no"] = javaCast("boolean", resolved);
 		}
-		total = val(ormExecuteQuery("SELECT COUNT(e.ErrorLogId) FROM ErrorLog e WHERE " & where, hqlParams, true));
-		rows = ormExecuteQuery("SELECT e, a.IsBot FROM ErrorLog e LEFT JOIN e.AnonymousUserRef a WHERE " & where & " ORDER BY e.Date DESC, e.ErrorLogId DESC", hqlParams, false, { offset: (paging.page - 1) * paging.perPage, maxresults: paging.perPage });
-		for (row in rows) {
-			arrayAppend(items, errorStruct(row[1], arrayIsDefined(row, 2) and isBoolean(row[2]) and row[2], false));
+		if (len(text)) {
+			// The saved text isn't redacted, so a row counts only when the words are still in its redacted text. Otherwise
+			// q could find a password or key letter by letter.
+			rows = ormExecuteQuery("SELECT e, a.IsBot FROM ErrorLog e LEFT JOIN e.AnonymousUserRef a WHERE " & where & " ORDER BY e.Date DESC, e.ErrorLogId DESC", hqlParams, false, { maxresults: variables.errorSearchMost });
+			capped = arrayLen(rows) gte variables.errorSearchMost;
+			for (row in rows) {
+				if (findNoCase(left(text, 100), redactSecrets(toString(row[1].getErrorMessage() ?: "") & chr(10) & toString(row[1].getErrorDetail() ?: "") & chr(10) & toString(row[1].getErrorURL() ?: "") & chr(10) & toString(row[1].getErrorTemplate() ?: ""), secrets))) {
+					arrayAppend(matched, row);
+				}
+			}
+			total = arrayLen(matched);
+			for (i = (paging.page - 1) * paging.perPage + 1; i lte min(total, paging.page * paging.perPage); i++) {
+				arrayAppend(items, errorStruct(matched[i][1], arrayIsDefined(matched[i], 2) and isBoolean(matched[i][2]) and matched[i][2], false, secrets));
+			}
+		} else {
+			total = val(ormExecuteQuery("SELECT COUNT(e.ErrorLogId) FROM ErrorLog e WHERE " & where, hqlParams, true));
+			rows = ormExecuteQuery("SELECT e, a.IsBot FROM ErrorLog e LEFT JOIN e.AnonymousUserRef a WHERE " & where & " ORDER BY e.Date DESC, e.ErrorLogId DESC", hqlParams, false, { offset: (paging.page - 1) * paging.perPage, maxresults: paging.perPage });
+			for (row in rows) {
+				arrayAppend(items, errorStruct(row[1], arrayIsDefined(row, 2) and isBoolean(row[2]) and row[2], false, secrets));
+			}
 		}
-		arguments.response.body = { "data": items, "paging": { "page": paging.page, "perPage": paging.perPage, "total": total, "hasMore": javaCast("boolean", paging.page * paging.perPage lt total) } };
+		arguments.response.body = { "data": items, "paging": { "page": javaCast("int", paging.page), "perPage": javaCast("int", paging.perPage), "total": javaCast("int", total), "hasMore": javaCast("boolean", paging.page * paging.perPage lt total) } };
+		if (capped) {
+			arguments.response.body.paging["searched"] = javaCast("int", variables.errorSearchMost);
+			arguments.response.body.paging["note"] = "q looked at the newest " & variables.errorSearchMost & " errors with these words. Add since or until to look further back.";
+		}
 		return arguments.response;
 	}
 
@@ -1123,34 +1164,161 @@ component displayName="PublicApi" output="false" hint="The public API, v1 (2026-
 			return problem(arguments.response, 404, "not_found", "There's no such error in the log.");
 		}
 		visitor = row.getAnonymousUserRef();
-		arguments.response.body = { "data": errorStruct(row, not isNull(visitor) and isBoolean(visitor.getIsBot() ?: "") and visitor.getIsBot(), true) };
+		arguments.response.body = { "data": errorStruct(row, not isNull(visitor) and isBoolean(visitor.getIsBot() ?: "") and visitor.getIsBot(), true, knownSecrets()) };
 		return arguments.response;
 	}
 
-	private struct function errorStruct(required any row, required boolean bot, required boolean whole) output="false" {
+	private struct function errorStruct(required any row, required boolean bot, required boolean whole, array secrets = []) output="false" {
 		var out = {
 			"id": javaCast("int", arguments.row.getErrorLogId()),
 			"time": isNull(arguments.row.getDate()) ? "" : isoDate(arguments.row.getDate(), true),
-			"type": toString(arguments.row.getErrorType() ?: ""),
-			"message": toString(arguments.row.getErrorMessage() ?: ""),
-			"url": toString(arguments.row.getErrorURL() ?: ""),
+			"type": redactSecrets(toString(arguments.row.getErrorType() ?: ""), arguments.secrets),
+			"message": redactSecrets(toString(arguments.row.getErrorMessage() ?: ""), arguments.secrets),
+			"url": redactSecrets(toString(arguments.row.getErrorURL() ?: ""), arguments.secrets),
 			"count": javaCast("int", val(arguments.row.getNumErrors() ?: 1)),
 			"resolved": javaCast("boolean", isBoolean(arguments.row.getResolved() ?: "") and arguments.row.getResolved()),
-			"fromBot": javaCast("boolean", arguments.bot)
+			"fromBot": javaCast("boolean", arguments.bot),
+			"template": redactSecrets(toString(arguments.row.getErrorTemplate() ?: ""), arguments.secrets),
+			"line": toString(arguments.row.getErrorLine() ?: "")
 		};
 		if (arguments.whole) {
-			out["detail"] = toString(arguments.row.getErrorDetail() ?: "");
-			out["event"] = toString(arguments.row.getErrorEvent() ?: "");
-			out["template"] = toString(arguments.row.getErrorTemplate() ?: "");
-			out["line"] = toString(arguments.row.getErrorLine() ?: "");
-			out["stackTrace"] = left(toString(arguments.row.getStacktrace() ?: ""), 20000);
-			out["resolutionNotes"] = toString(arguments.row.getResolutionNotes() ?: "");
+			out["detail"] = redactSecrets(toString(arguments.row.getErrorDetail() ?: ""), arguments.secrets);
+			out["event"] = redactSecrets(toString(arguments.row.getErrorEvent() ?: ""), arguments.secrets);
+			// Redacted first, then cut, so a secret is never cut in half and left partly readable.
+			out["stackTrace"] = left(redactSecrets(toString(arguments.row.getStacktrace() ?: ""), arguments.secrets), 20000);
+			out["resolutionNotes"] = redactSecrets(toString(arguments.row.getResolutionNotes() ?: ""), arguments.secrets);
 		} else {
-			out["detail"] = left(toString(arguments.row.getErrorDetail() ?: ""), 300);
-			out["template"] = toString(arguments.row.getErrorTemplate() ?: "");
-			out["line"] = toString(arguments.row.getErrorLine() ?: "");
+			out["detail"] = left(redactSecrets(toString(arguments.row.getErrorDetail() ?: ""), arguments.secrets), 300);
 		}
 		return out;
+	}
+
+	public string function redactSecrets(required string text, array secrets = []) output="false" hint="The text with passwords, keys, tokens, session and cookie values replaced by [redacted]: first the blog's own saved secrets wherever they appear, then anything that looks like one (name=value pairs with a secret-like name, Authorization and Cookie headers, user:password@ in addresses, and well-known key and token shapes). Errs on taking out too much." {
+		var out = arguments.text;
+		var secret = "";
+		var pattern = "";
+		if (not len(out)) {
+			return out;
+		}
+		for (secret in arguments.secrets) {
+			if (find(secret, out)) {
+				out = replace(out, secret, "[redacted]", "all");
+			}
+		}
+		for (pattern in redactPatterns()) {
+			out = pattern.regex.matcher(javaCast("string", out)).replaceAll(pattern.put);
+		}
+		return out;
+	}
+
+	private array function redactPatterns() output="false" hint="The patterns redactSecrets uses, compiled once (java.util.regex, so they work the same on ColdFusion and Lucee)." {
+		var compile = "";
+		var names = "";
+		var list = [];
+		var item = "";
+		if (structKeyExists(variables, "redactPatternCache")) {
+			return variables.redactPatternCache;
+		}
+		// Names whose value is a secret: password, pwd, passphrase, secret, token, api key, access key, private key,
+		// client secret, signature, credential, authorization, session id, jsessionid, cfid, cftoken, csrf, cookie.
+		// "auth" alone too, but not author.
+		names = "[A-Za-z0-9_.\-\[\]]*(?:passw(?:or)?d|pwd|passphrase|secret|token|api[_\-]?key|access[_\-]?key|private[_\-]?key|license[_\-]?key|encryption[_\-]?(?:key|phrase)|signature|credential|authorization|auth(?!or)|session[_\-]?id|jsessionid|cfid|cftoken|csrf|cookie)[A-Za-z0-9_.\-\[\]]*";
+		list = [
+			// Cookie and Set-Cookie headers: the whole value.
+			{ find: "(?i)\b((?:set-)?cookie)(\s*[:=]\s*)[^\r\n]+", put: "$1$2[redacted]" },
+			// Authorization: Bearer xyz, Basic xyz.
+			{ find: "(?i)\b(bearer|basic)\s+[A-Za-z0-9._~+/=\-]{8,}", put: "$1 [redacted]" },
+			// name=value, name: value, "name": "value", name = 'value' (URLs, forms, JSON, SQL, dumps).
+			{ find: "(?i)(?<![A-Za-z0-9])(" & names & ")(?<!\.cfc|\.cfm|\.cfml|\.java|\.js|\.bx|\.bxs|\.bxm)([""']?\s*(?:=|:)\s*)(""[^""]*""|'[^']*'|[^\s&;,""'<>(){}\[\]]+)", put: "$1$2[redacted]" },
+			// user:password@host in an address.
+			{ find: "(?i)(\b[a-z][a-z0-9+.\-]*://[^/\s:@]+:)[^@\s/]+@", put: "$1[redacted]@" },
+			// Key and token shapes: Galaxie API tokens, Stripe, GitHub, Slack, AWS, Google, Facebook, Anthropic and
+			// OpenAI style keys, and JSON web tokens.
+			{ find: "\bglx_[A-Za-z0-9_\-]+", put: "[redacted]" },
+			{ find: "\b(?:sk|rk|pk)_(?:live|test)_[A-Za-z0-9]+", put: "[redacted]" },
+			{ find: "\bwhsec_[A-Za-z0-9]+", put: "[redacted]" },
+			{ find: "\bgh[pousr]_[A-Za-z0-9]{20,}", put: "[redacted]" },
+			{ find: "\bxox[abposr]-[A-Za-z0-9\-]+", put: "[redacted]" },
+			{ find: "\b(?:AKIA|ASIA)[0-9A-Z]{16}\b", put: "[redacted]" },
+			{ find: "\bAIza[0-9A-Za-z_\-]{30,}", put: "[redacted]" },
+			{ find: "\bEAA[A-Za-z0-9]{30,}", put: "[redacted]" },
+			{ find: "\bsk-[A-Za-z0-9_\-]{16,}", put: "[redacted]" },
+			{ find: "\beyJ[A-Za-z0-9_\-]{5,}\.[A-Za-z0-9_\-]{5,}\.[A-Za-z0-9_\-]+", put: "[redacted]" },
+			// Long random-looking strings: 32 or more hex digits, or 40 or more letters and digits with at least 4 digits.
+			{ find: "\b[0-9A-Fa-f]{32,}\b", put: "[redacted]" },
+			{ find: "(?<![A-Za-z0-9_\-])(?=(?:[A-Za-z_\-]*[0-9]){4})(?=[0-9_\-]*[A-Za-z])[A-Za-z0-9_\-]{40,}(?![A-Za-z0-9_\-])", put: "[redacted]" }
+		];
+		compile = createObject("java", "java.util.regex.Pattern");
+		for (item in list) {
+			item.regex = compile.compile(item.find);
+		}
+		variables.redactPatternCache = list;
+		return list;
+	}
+
+	private array function knownSecrets() output="false" hint="The blog's own saved secrets in plain text (the database and mail passwords, the encryption phrase, map, Disqus and Stripe keys, webhook, sign-in and plugin secrets), longest first, so redactSecrets takes them out wherever they appear. Kept for 5 minutes." {
+		var found = {};
+		var list = [];
+		var row = "";
+		var source = "";
+		var i = 0;
+		var sources = [
+			"SELECT b.BlogDsnPassword, b.BlogMailServerPassword, b.ServiceKeyEncryptionPhrase FROM Blog b",
+			"SELECT o.AddThisApiKey, o.BingMapsApiKey, o.AzureMapsApiKey, o.DisqusApiKey, o.DisqusApiSecret, o.DisqusAuthTokenKey FROM BlogOption o",
+			"SELECT p.StripeTestSecretKey, p.StripeTestWebhookSecret, p.StripeLiveSecretKey, p.StripeLiveWebhookSecret FROM PaymentSetting p",
+			"SELECT w.Secret, w.Secret FROM Webhook w",
+			"SELECT s.SettingValue, s.SettingValue FROM PluginSetting s WHERE s.SettingValue LIKE 'enc1:%'"
+		];
+		if (structKeyExists(variables, "knownSecretsCache") and dateDiff("s", variables.knownSecretsCache.at, now()) lt 300) {
+			return variables.knownSecretsCache.list;
+		}
+		for (source in sources) {
+			try {
+				for (row in ormExecuteQuery(source)) {
+					for (i = 1; i lte arrayLen(row); i++) {
+						if (arrayIsDefined(row, i) and isSimpleValue(row[i])) {
+							addKnownSecret(found, toString(row[i]));
+						}
+					}
+				}
+			} catch (any secretsError) {
+				// A table this blog doesn't have yet: nothing to add from it.
+			}
+		}
+		// Sign-in settings (directory passwords, client secrets) are plain SQL, not ORM.
+		try {
+			row = queryExecute("SELECT SettingValue FROM SignInSetting WHERE SettingValue LIKE 'enc1:%'", {}, { datasource: application.dsn });
+			cfloop(query = "row") {
+				addKnownSecret(found, toString(row.SettingValue));
+			}
+		} catch (any signInSecretsError) {
+		}
+		list = structKeyArray(found);
+		arraySort(list, function(a, b) { return len(arguments.b) - len(arguments.a); });
+		variables.knownSecretsCache = { at: now(), list: list };
+		return list;
+	}
+
+	private void function addKnownSecret(required struct found, required string value) output="false" hint="Adds a saved secret, its decrypted value when it is stored encrypted (enc1:), and the value as it looks in an address." {
+		var plain = trim(arguments.value);
+		if (left(plain, 5) eq "enc1:") {
+			// The stored (encrypted) text is a secret of its own too.
+			if (len(plain) gte 6) {
+				arguments.found[plain] = true;
+			}
+			try {
+				plain = trim(application.signIn.decryptText(plain));
+			} catch (any decryptError) {
+				plain = "";
+			}
+		}
+		// Short values (a 4-letter word) would take out too much of an ordinary message.
+		if (len(plain) gte 6) {
+			arguments.found[plain] = true;
+			if (urlEncodedFormat(plain) neq plain) {
+				arguments.found[urlEncodedFormat(plain)] = true;
+			}
+		}
 	}
 
 	public struct function routeVisitors(required struct response, required struct params, required struct query) output="false" {

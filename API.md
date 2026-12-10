@@ -38,13 +38,31 @@ curl -H "Authorization: Bearer glx_..." "https://www.example.com/api/v1/changes?
 | `changes` | The change log: what was published, changed, unpublished or deleted since a time. |
 | `visitors` | The visitor log, read-only: `GET /visitors` (newest first; filters `since`, `until`, `bot`, `post` and `visitor`). Each view's time, page, referrer, browser, whether it was a bot, and the IP address with its last part hidden (203.0.113.x). |
 | `visitors:ip` | With `visitors`: whole IP addresses, and the `ip` filter. |
-| `errors` | The error log, read-only: `GET /errors` (newest first; filters `since`, `until`, `type`, `q` and `resolved`) and `GET /errors/{id}` (one error with its stack trace). Never a visitor's address or browser. |
+| `errors` | The error log, read-only: `GET /errors` (newest first; filters `since`, `until`, `type`, `q`, `resolved` and `limit`) and `GET /errors/{id}` (one error with its stack trace). Secrets are taken out (see [Reading the error log](#reading-the-error-log)). Never a visitor's address or browser. |
 | `stats` | Traffic, read-only: `GET /stats` (the most read posts and pages over the last 1 to 365 days) and `GET /stats/{id}` (one post's reads, day by day). Reads by people, not bots, and totals only: nothing about who read them. |
 | `backup` | A full backup package (a zip). The `galaxie backup` command of CommandBox uses it. |
 | `media` | Reading the picture library. |
 | `media:write` | Adding pictures, changing their alt text, caption or file name, and deleting pictures that aren't used. |
 | `drafts` | Reading posts and pages that aren't released yet. |
 | `drafts:write` | Starting drafts and changing drafts. |
+
+## Reading the error log
+
+A token with only the *errors* part can read the error log and nothing else. It changes nothing, so it needs no *Works as* user and gets no end date unless you give it one. That makes it the token to give an assistant that helps you fix errors.
+
+```
+curl -H "Authorization: Bearer glx_..." "https://www.example.com/api/v1/errors?since=2026-12-10T00:00:00Z&limit=50"
+curl -H "Authorization: Bearer glx_..." "https://www.example.com/api/v1/errors/1234"
+```
+
+- **Newest first.** `limit=N` gives the newest N errors (1 to 200). `since` and `until` take an ISO 8601 time or a date. `type`, `q` and `resolved=false` narrow it further, and `page` goes further back.
+- **A list leaves out the stack trace.** Ask for one error (`/errors/{id}`) to get its detail, event and stack trace.
+- **Secrets are taken out.** Before an error is sent, the message, detail, page address, event, stack trace and notes have these replaced by `[redacted]`:
+  - the blog's own saved secrets wherever they appear: the database and mail passwords, the encryption phrase, map, Disqus and Stripe keys, and webhook, sign-in and plugin secrets;
+  - the value after any name like password, pwd, secret, token, api key, signature, authorization, session id, CFID, CFTOKEN, csrf or cookie, in addresses, forms, JSON and SQL;
+  - Authorization and Cookie headers, `user:password@` in addresses, and the shapes of known keys and tokens (`glx_`, Stripe, GitHub, AWS, Google, Facebook, JSON web tokens, long random strings).
+  It errs on taking out too much. `q` only finds words that are still there after this, so it can't be used to guess a secret.
+- **Reading isn't logged as a change.** The token's *last used* time shows in Integrations.
 
 ## Changing pictures
 
