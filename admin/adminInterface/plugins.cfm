@@ -11,7 +11,6 @@ models/services/Plugins.cfc; this window calls api/Plugins.cfc. A plugin's own s
 	#pluginsWindow .plWho { flex: 1 1 280px; min-width: 0; }
 	#pluginsWindow .plButtons { display: flex; gap: 6px; flex-wrap: wrap; }
 	#pluginsWindow .plEmpty { padding: 8px 4px; opacity: .8; }
-	#pluginsWindow pre.plCode { white-space: pre-wrap; font-size: 90%; margin: 6px 0 0; }
 	#pluginsWindow .plState { margin-left: 6px; }
 	/* A plugin's details window (2026-12-10, owner): one row per plugin in the list, everything else in here. */
 	.plDetails { padding: 4px 6px 8px; }
@@ -57,16 +56,8 @@ models/services/Plugins.cfc; this window calls api/Plugins.cfc. A plugin's own s
 	</td></tr>
 	<tr data-pl="help"><td colspan="2" class="#plHelpClass#">
 		<h4 class="adminBlockHeading">Writing a plugin</h4>
-		Copy the <code>example</code> folder, rename it, and change <code>plugin.json</code> and <code>Plugin.cfc</code>.
-		<code>plugins/README.md</code> explains everything a plugin can do. The smallest one:
-<pre class="plCode">component {
-    function onLoad(plugin) {
-        plugin.listen("post.published", "onPublished");
-    }
-    function onPublished(event) {
-        // event.data.postId is the post that just went live.
-    }
-}</pre>
+		<a href="https://galaxieblog.org/writing-a-plugin" target="_blank" rel="noopener">Writing a Plugin</a> on galaxieblog.org shows how to make one,
+		starting from a copy of the <code>example</code> folder.
 	</td></tr>
 </table>
 </cfoutput>
