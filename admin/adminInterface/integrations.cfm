@@ -30,6 +30,15 @@ its docs and its tokens (models/services/PublicApi.cfc). --->
 	#integrationsWindow .igScopes label .k-checkbox { flex: none; margin-top: .25em; }
 	/* The token form's help lines line up with the boxes above them (95% wide) and wrap there (2026-12-10). */
 	#integrationsWindow .igTokenForm .k-form-hint { display: block; max-width: 95%; margin-top: 4px; }
+	/* A switch with its help (2026-12-10, owner: "crowded"): the box, its name, and the help lined up under the name, with room
+	   before the next one. */
+	#integrationsWindow .igOption { display: grid; grid-template-columns: auto 1fr; column-gap: 8px; row-gap: 4px; align-items: start; max-width: 95%; margin: 0 0 16px; }
+	#integrationsWindow .igOption .k-checkbox { margin-top: .2em; }
+	#integrationsWindow .igOption .k-form-hint { grid-column: 2; display: block; margin: 0; max-width: none; }
+	#integrationsWindow .igOption:last-child { margin-bottom: 0; }
+	/* The theme gives .k-form-hint an 8px left margin, which made help lines start a little right of the text above them. */
+	#integrationsWindow .k-form-hint { margin-left: 0; }
+	#integrationsWindow .igSectionButtons { margin-top: 4px; }
 	#integrationsWindow code.igApiUrl { word-break: break-all; }
 </style>
 <cfoutput>
@@ -64,15 +73,18 @@ its docs and its tokens (models/services/PublicApi.cfc). --->
 	<!--- Add or change one --->
 	<tr data-ig="form" class="igForm blockSpacer" style="display: none"><td colspan="2" class="#igFormClass# border"></td></tr>
 	<tr data-ig="form" class="igForm" style="display: none"><td colspan="2" class="#igFormClass#"><h4 class="adminBlockHeading" id="igFormTitle">Add a webhook</h4></td></tr>
+	<tr data-ig="form" class="igForm blockSpacer" style="display: none"><td colspan="2" class="#igFormClass# border"></td></tr>
 	<tr data-ig="form" class="igForm" style="display: none">
 		<td class="#igFormClass#" align="right"><label for="igName">Name:</label></td>
 		<td class="#igFormClass#"><input type="text" id="igName" class="k-textbox" style="width: 95%" maxlength="100" placeholder="eg. Zapier, or Post to Mastodon"></td>
 	</tr>
+	<tr data-ig="form" class="igForm blockSpacer" style="display: none"><td colspan="2" class="#igFormClass# border"></td></tr>
 	<tr data-ig="form" class="igForm" style="display: none"><td colspan="2" class="#igFormClass#"><span class="k-form-hint">The address the other service gave you for webhooks. It has to start with https:// (or http://).</span></td></tr>
 	<tr data-ig="form" class="igForm" style="display: none">
 		<td class="#igFormClass#" align="right"><label for="igUrl">Address:</label></td>
 		<td class="#igFormClass#"><input type="text" id="igUrl" class="k-textbox" style="width: 95%" maxlength="500" placeholder="https://"></td>
 	</tr>
+	<tr data-ig="form" class="igForm blockSpacer" style="display: none"><td colspan="2" class="#igFormClass# border"></td></tr>
 	<tr data-ig="form" class="igForm" style="display: none">
 		<td class="#igFormClass#" align="right" valign="top">Events:</td>
 		<td class="#igFormClass# igEvents">
@@ -80,10 +92,12 @@ its docs and its tokens (models/services/PublicApi.cfc). --->
 			<div id="igEventList"></div>
 		</td>
 	</tr>
+	<tr data-ig="form" class="igForm blockSpacer" style="display: none"><td colspan="2" class="#igFormClass# border"></td></tr>
 	<tr data-ig="form" class="igForm" style="display: none">
 		<td class="#igFormClass#" align="right"><label for="igActive">On:</label></td>
-		<td class="#igFormClass#"><input type="checkbox" class="k-checkbox" id="igActive" checked> <span class="k-form-hint">Turn it off to stop sending without losing it.</span></td>
+		<td class="#igFormClass#"><div class="igOption"><input type="checkbox" class="k-checkbox" id="igActive" checked><span class="k-form-hint">Turn it off to stop sending without losing it.</span></div></td>
 	</tr>
+	<tr data-ig="form" class="igForm blockSpacer" style="display: none"><td colspan="2" class="#igFormClass# border"></td></tr>
 	<tr data-ig="form" class="igForm" style="display: none">
 		<td class="#igFormClass#"></td>
 		<td class="#igFormClass#">
@@ -141,15 +155,17 @@ isReal = compare(signatureHeader, expected) eq 0;</pre>
 		explain how to use it, for whoever builds the other side. Its address:
 		<div><code class="igApiUrl">#encodeForHtml(application.blog.publicApi.getBaseUrl())#</code></div>
 	</td></tr>
+	<tr data-ig="api" class="blockSpacer"><td colspan="2" class="#igApiClass# border"></td></tr>
 	<tr data-ig="api"><td colspan="2" class="#igApiClass#">
 		<h4 class="adminBlockHeading">Changes made with tokens</h4>
-		<label><input type="checkbox" class="k-checkbox" id="igWritesOn"> Tokens may change things</label><br>
-		<span class="k-form-hint">Turn this off to stop every token from adding or changing drafts and pictures at once, for example if a token or an AI tool does something you didn't expect. Reading goes on. Every change, and every refused one, is kept in the log for a year.</span>
-		<div style="margin-top: 8px"><label><input type="checkbox" class="k-checkbox" id="igTrustedOn"> Trusted tokens may publish</label><br>
-		<span class="k-form-hint">A token you mark "Trusted to publish" publishes or schedules your own posts at once, without waiting for your yes. Untick this to make every publish wait for approval again. Deletes always wait.</span></div>
-		<div style="margin-top: 6px"><button type="button" class="k-button normalFontWeight" id="igActionsShow" title="The last 100 changes made with tokens"><i class="fontAwesomeIcon fas fa-list"></i>Show the log</button></div>
+		<div class="igOption"><input type="checkbox" class="k-checkbox" id="igWritesOn"><label for="igWritesOn">Tokens may change things</label>
+			<span class="k-form-hint">Turn this off to stop every token from adding or changing drafts and pictures at once, for example if a token or an AI tool does something you didn't expect. Reading goes on. Every change, and every refused one, is kept in the log for a year.</span></div>
+		<div class="igOption"><input type="checkbox" class="k-checkbox" id="igTrustedOn"><label for="igTrustedOn">Trusted tokens may publish</label>
+			<span class="k-form-hint">A token you mark "Trusted to publish" publishes or schedules your own posts at once, without waiting for your yes. Untick this to make every publish wait for approval again. Deletes always wait.</span></div>
+		<div class="igSectionButtons"><button type="button" class="k-button normalFontWeight" id="igActionsShow" title="The last 100 changes made with tokens"><i class="fontAwesomeIcon fas fa-list"></i>Show the log</button></div>
 		<div id="igActions" style="display: none; margin-top: 6px"></div>
 	</td></tr>
+	<tr data-ig="api" class="blockSpacer"><td colspan="2" class="#igApiClass# border"></td></tr>
 	<tr data-ig="api"><td colspan="2" class="#igApiClass#">
 		<h4 class="adminBlockHeading">Your tokens</h4>
 		<div id="igTokenList"><div class="igEmpty">Loading...</div></div>
@@ -161,34 +177,42 @@ isReal = compare(signatureHeader, expected) eq 0;</pre>
 	<cfset igTokenFormClass = HtmlUtilsObj.getKendoClass(igApiClass)>
 	<tr data-ig="apiform" class="igTokenForm blockSpacer" style="display: none"><td colspan="2" class="#igTokenFormClass# border"></td></tr>
 	<tr data-ig="apiform" class="igTokenForm" style="display: none"><td colspan="2" class="#igTokenFormClass#"><h4 class="adminBlockHeading" id="igTokenFormTitle">Make a token</h4></td></tr>
+	<tr data-ig="apiform" class="igTokenForm blockSpacer" style="display: none"><td colspan="2" class="#igTokenFormClass# border"></td></tr>
 	<tr data-ig="apiform" class="igTokenForm" style="display: none">
 		<td class="#igTokenFormClass#" align="right"><label for="igTokenName">Name:</label></td>
 		<td class="#igTokenFormClass#"><input type="text" id="igTokenName" class="k-textbox" style="width: 95%" maxlength="100" placeholder="eg. My phone app"></td>
 	</tr>
+	<tr data-ig="apiform" class="igTokenForm blockSpacer" style="display: none"><td colspan="2" class="#igTokenFormClass# border"></td></tr>
 	<tr data-ig="apiform" class="igTokenForm" style="display: none">
 		<td class="#igTokenFormClass#" align="right" valign="top">May also:</td>
 		<td class="#igTokenFormClass# igScopes"><div id="igScopeList"></div><span class="k-form-hint">Released posts, pages, categories, tags and search need no token.</span></td>
 	</tr>
+	<tr data-ig="apiform" class="igTokenForm igTokenUserRow blockSpacer" style="display: none"><td colspan="2" class="#igTokenFormClass# border"></td></tr>
 	<tr data-ig="apiform" class="igTokenForm igTokenUserRow" style="display: none">
 		<td class="#igTokenFormClass#" align="right" valign="top"><label for="igTokenUser">Works as:</label></td>
 		<td class="#igTokenFormClass#"><select id="igTokenUser" style="width: 95%"></select><span class="k-form-hint">A token that may change things works as this user, and can do only what the user may do. A user of its own with a narrow role is safest.</span></td>
 	</tr>
+	<tr data-ig="apiform" class="igTokenForm igTokenAuthorRow blockSpacer" style="display: none"><td colspan="2" class="#igTokenFormClass# border"></td></tr>
 	<tr data-ig="apiform" class="igTokenForm igTokenAuthorRow" style="display: none">
 		<td class="#igTokenFormClass#" align="right" valign="top">Writes for:</td>
 		<td class="#igTokenFormClass# igScopes"><div id="igAuthorList"></div><span class="k-form-hint">The authors whose byline its drafts may carry, and whose posts it may ask to publish. None ticked: only the user it works as. A draft always has a real author's byline.</span></td>
 	</tr>
+	<tr data-ig="apiform" class="igTokenForm igTokenTrustedRow blockSpacer" style="display: none"><td colspan="2" class="#igTokenFormClass# border"></td></tr>
 	<tr data-ig="apiform" class="igTokenForm igTokenTrustedRow" style="display: none">
 		<td class="#igTokenFormClass#" align="right" valign="top">Trusted:</td>
-		<td class="#igTokenFormClass#"><label><input type="checkbox" class="k-checkbox" id="igTokenTrusted"> Trusted to publish</label><span class="k-form-hint">Its requests to publish or schedule your own posts are done at once, as you, instead of waiting on the admin home page. Posts under another author's name still wait for that author. Every publish is in the log and can be taken down. Leave it off unless you're sure.</span></td>
+		<td class="#igTokenFormClass#"><div class="igOption"><input type="checkbox" class="k-checkbox" id="igTokenTrusted"><label for="igTokenTrusted">Trusted to publish</label><span class="k-form-hint">Its requests to publish or schedule your own posts are done at once, as you, instead of waiting on the admin home page. Posts under another author's name still wait for that author. Every publish is in the log and can be taken down. Leave it off unless you're sure.</span></div></td>
 	</tr>
+	<tr data-ig="apiform" class="igTokenForm blockSpacer" style="display: none"><td colspan="2" class="#igTokenFormClass# border"></td></tr>
 	<tr data-ig="apiform" class="igTokenForm" style="display: none">
 		<td class="#igTokenFormClass#" align="right" valign="top"><label for="igTokenEnds">Stops working:</label></td>
 		<td class="#igTokenFormClass#"><select id="igTokenEnds" style="width: 95%"></select><span class="k-form-hint">After that it's refused, and you can give it a new date here. A token that changes things, like one for an AI assistant, is safest with an end date.</span></td>
 	</tr>
+	<tr data-ig="apiform" class="igTokenForm blockSpacer" style="display: none"><td colspan="2" class="#igTokenFormClass# border"></td></tr>
 	<tr data-ig="apiform" class="igTokenForm" style="display: none">
 		<td class="#igTokenFormClass#" align="right" valign="top"><label for="igTokenOrigins">Web sites:</label></td>
 		<td class="#igTokenFormClass#"><textarea id="igTokenOrigins" class="k-textbox" style="width: 95%; height: 4.5em" maxlength="1000" placeholder="https://"></textarea><span class="k-form-hint">Only if pages on another web site call the API from the visitor's browser: that site's address, like https://example.com, one per line. Leave it empty for apps and servers.</span></td>
 	</tr>
+	<tr data-ig="apiform" class="igTokenForm blockSpacer" style="display: none"><td colspan="2" class="#igTokenFormClass# border"></td></tr>
 	<tr data-ig="apiform" class="igTokenForm" style="display: none">
 		<td class="#igTokenFormClass#"></td>
 		<td class="#igTokenFormClass#">
