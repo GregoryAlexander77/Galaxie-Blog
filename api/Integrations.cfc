@@ -107,6 +107,17 @@ component displayName="Integrations" extends="ApiBase" output="false" hint="Outg
 		return answer({ "success": true, "actions": application.blog.publicApi.getActions(100) });
 	}
 
+	remote string function undoApiAction(string csrfToken = "", numeric actionId = 0) returnformat="plain" output="false" hint="Undoes an organizing change made with a token (2026-12-10): a category, tag or collection, a post's categories and tags, the order of a collection or the home page. { success, message }." {
+		if (not allowed(arguments.csrfToken)) {
+			return refused();
+		}
+		local.result = application.blog.publicApi.undoAction(sessionActor(), val(arguments.actionId));
+		if (local.result.success) {
+			cflog(file="galaxieApi", type="information", text="#session.userName ?: ''# undid change #val(arguments.actionId)# made with a token.");
+		}
+		return answer(local.result);
+	}
+
 	remote string function revokeApiToken(string csrfToken = "", numeric tokenId = 0) returnformat="plain" output="false" hint="Revokes an API token: refused from now on." {
 		if (not allowed(arguments.csrfToken)) {
 			return refused();

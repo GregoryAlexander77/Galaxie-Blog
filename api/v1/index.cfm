@@ -17,7 +17,7 @@
 	// What a change sends (2026-12-09): JSON, or form fields (a picture comes as the form field "file", which the route reads itself).
 	apiRequest = getHttpRequestData(false);
 	apiBody = {};
-	if (listFind("POST,PATCH,DELETE", uCase(cgi.request_method))) {
+	if (listFind("POST,PATCH,PUT,DELETE", uCase(cgi.request_method))) {
 		if (findNoCase("application/json", cgi.content_type)) {
 			apiContent = getHttpRequestData(true).content;
 			apiContent = isBinary(apiContent) ? charsetEncode(apiContent, "utf-8") : toString(apiContent);

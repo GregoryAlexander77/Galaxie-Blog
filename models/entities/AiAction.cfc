@@ -24,4 +24,9 @@ component displayName="AiAction" persistent="true" table="AiAction" output="no" 
 	property name="Status" ormtype="int" default="0";
 	property name="Result" ormtype="string" length="60" default="";
 	property name="IpAddress" ormtype="string" length="60" default="";
+	// Organizing changes (2026-12-10): what the change replaced, as JSON for Organizing.cfc undoChange, so the log's Undo can put
+	// it back. Empty when it can't be undone. UndoneAt (yyyy-mm-dd HH:nn) and UndoneByRef once a person undid it.
+	property name="UndoData" ormtype="string" length="4000" default="";
+	property name="UndoneAt" ormtype="string" length="20" default="";
+	property name="UndoneByRef" ormtype="int" default="0";
 }

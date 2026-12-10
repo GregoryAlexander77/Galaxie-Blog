@@ -538,14 +538,30 @@ isReal = compare(signatureHeader, expected) eq 0;</pre>
 			box.empty();
 			if (!r.success) { box.append($('<div class="igEmpty"></div>').text(r.message || "Couldn't be loaded.")); return; }
 			if (!(r.actions || []).length) { box.append('<div class="igEmpty">No changes made with tokens yet.</div>'); recolor(); return; }
-			var table = $('<table class="igLog"><thead><tr><th>When</th><th>Token</th><th>Change</th><th>Result</th></tr></thead><tbody></tbody></table>');
+			var table = $('<table class="igLog"><thead><tr><th>When</th><th>Token</th><th>Change</th><th>Result</th><th></th></tr></thead><tbody></tbody></table>');
 			$.each(r.actions, function (i, a) {
 				var who = a.token + (a.user ? " as " + a.user : "") + (a.author && a.author !== a.user ? " for " + a.author : "");
 				var what = $('<td class="igText"></td>').append($("<div></div>").text(a.summary || (a.method + " " + a.route)), $('<span class="k-form-hint"></span>').text(a.method + " " + a.route + (a.address ? " from " + a.address : "")));
-				$("<tr></tr>").append($("<td></td>").text(a.when), $('<td class="igText"></td>').text(who), what, $("<td></td>").text(a.status + (a.result && a.result !== "ok" ? " " + a.result : ""))).appendTo(table.find("tbody"));
+				// Undo (2026-12-10): an organizing change puts back what it replaced.
+				var undoCell = $("<td></td>");
+				if (a.canUndo) {
+					$('<button type="button" class="k-button igUndo" title="Put back what this change replaced"><i class="fontAwesomeIcon fas fa-undo"></i>Undo</button>').data("id", a.id).appendTo(undoCell);
+				} else if (a.undone) {
+					undoCell.append($('<span class="k-form-hint"></span>').text("Undone " + a.undone));
+				}
+				$("<tr></tr>").append($("<td></td>").text(a.when), $('<td class="igText"></td>').text(who), what, $("<td></td>").text(a.status + (a.result && a.result !== "ok" ? " " + a.result : "")), undoCell).appendTo(table.find("tbody"));
 			});
 			box.append(table);
 			recolor();
+		});
+	});
+
+	$("#igActions").on("click", ".igUndo", function () {
+		var button = $(this).prop("disabled", true);
+		call("undoApiAction", { actionId: button.data("id") }, function (r) {
+			if (!r.success) { button.prop("disabled", false); alert2("Not undone", r.message || "Please try again."); return; }
+			button.replaceWith($('<span class="k-form-hint"></span>').text("Undone"));
+			galaxieNotify("Undone", r.message || "It's back as it was.", "info");
 		});
 	});
 

@@ -76,6 +76,31 @@ curl -H "Authorization: Bearer glx_..." -H "Content-Type: application/json" \
   - `<more/>` marks where the teaser ends.
 - **The byline** comes from the request's `authorId`, which must be one of the token's *Writes for* authors. If the token has only one author, that author is used. With no authors ticked, the byline is the user the token works as.
 
+## Organizing
+
+Four token parts let a program tidy how the blog is organized: *categories:write*, *tags:write*, *collections:write* and *order:write*. These changes happen at once. Each one is in the log with what it replaced, and the log has an **Undo** button for it.
+
+| Route | What it does | Token part |
+|---|---|---|
+| `POST /categories`, `POST /tags` | Creates one: `name` (plain text, up to 50 characters), `description` | *categories:write*, *tags:write* |
+| `PATCH /categories/{id}`, `PATCH /tags/{id}` | Renames one or changes its description. The address stays the same | *categories:write*, *tags:write* |
+| `PUT /posts/{id}/terms` | Sets a post's `categories` and `tags` (ids or aliases). Each list sent replaces the one it has | *categories:write* (and *tags:write* for tags) |
+| `GET /collections`, `GET /collections/{id}` | The page collections and their pages, in order | none |
+| `POST /collections` | Creates a collection: `title`, `description`. It isn't in the menu | *collections:write* |
+| `PATCH /collections/{id}` | Renames it or changes its description. The address stays the same | *collections:write* |
+| `POST /collections/{id}/pages` | Adds `pages` (page ids) at the end | *collections:write* |
+| `DELETE /collections/{id}/pages` | Takes `pages` out. The pages themselves stay | *collections:write* |
+| `PUT /collections/{id}/order` | Puts its `pages` in a new order | *collections:write* |
+| `GET /home` | The pages on the home page and the newest posts, in order | none |
+| `PUT /home/order` | Puts the newest `posts` in a new order | *order:write* |
+
+- **Input is strict.** Names and descriptions are plain text: HTML is removed. Every id must exist. A list has at most 50 items.
+- **An order is the whole list.** `PUT /collections/{id}/order` takes every page of the collection once. `PUT /home/order` takes the newest 2 to 50 posts, as `GET /home` lists them. A list with something missing or added is refused (`409 wrong_list`), so nothing drops out by accident.
+- **The home page order** swaps the posts' sort dates among themselves, as **Sort Date** does in the editor. The date shown on a post never changes.
+- **A shown collection keeps two pages.** Taking out a page that would leave it with fewer gives `409 too_few_pages`, because that would delete it. Ask to delete it instead.
+- **These wait for your approval** (see below): deleting or merging categories and tags, deleting a collection, showing or hiding a collection in the top menu, and putting a page on the home page.
+- **Undo** puts back what the change replaced. If something changed it again since, that later change is replaced too. A new category or tag that is on posts by then isn't deleted.
+
 ## Asking for approval
 
 Some changes never happen on a token's say alone. A program asks for them with `POST /requests`, and a person says yes or no. The request waits on the admin home page under **Waiting for you**, and an email goes out too. Nothing changes until someone approves it.
@@ -207,13 +232,6 @@ A plugin that is turned on can add its own routes under `/api/v1/plugins/{plugin
 
 These aren't built yet:
 
-- **Organizing.** New token parts: *categories:write*, *tags:write*, *collections:write* and *order:write*. They let a program:
-  - create and rename categories, tags and collections;
-  - set a post's categories and tags;
-  - add pages to a collection or take them out;
-  - reorder the home page and collections.
-
-  These changes apply right away. Each one is logged with its old value, so you can undo it with one click. Renaming changes the name only: addresses stay the same. Deleting or merging categories and tags, deleting a collection, menu changes and pinning a post to the front page all wait for your approval.
 - **Pictures in drafts.** You can set a draft's cover picture from the library, and place library pictures in its text by their id. The blog writes the picture's address and alt text itself.
 - **Traffic stats** (a new *stats* part, read-only): views per post and page, and the top posts over a period. Totals only, so nothing identifies a visitor.
 - **Token end dates.** A token can stop working after 30, 90 or 365 days, or never. New AI tokens default to 90 days. An expired token gets `401 token_expired`.

@@ -121,6 +121,32 @@ component displayName="PublicApi" output="false" hint="The public API, v1 (2026-
 					{ "name": "categories", "about": "Adds these categories (by id or alias)." },
 					{ "name": "tags", "about": "Adds these tags (by id or alias)." }
 				] },
+			{ "path": "/categories", "method": "POST", "handler": "routeTermCreate", "scope": "categories:write", "about": "Creates a category (JSON or form fields). Its address is made from the name. Answers 201 with it. Undo is in the log.",
+				"options": [ { "name": "name", "about": "Required. Up to 50 characters of plain text, not the name of another category." }, { "name": "description", "about": "Plain text, up to 1250 characters." } ] },
+			{ "path": "/categories/{id}", "method": "PATCH", "handler": "routeTermUpdate", "scope": "categories:write", "about": "Renames a category or changes its description. Its address stays the same, so links keep working. Deleting or merging one: POST /requests.",
+				"options": [ { "name": "name", "about": "A new name." }, { "name": "description", "about": "A new description." } ] },
+			{ "path": "/tags", "method": "POST", "handler": "routeTermCreate", "scope": "tags:write", "about": "Creates a tag, the same way as a category.",
+				"options": [ { "name": "name", "about": "Required. Up to 50 characters of plain text, not the name of another tag." }, { "name": "description", "about": "Plain text, up to 1250 characters." } ] },
+			{ "path": "/tags/{id}", "method": "PATCH", "handler": "routeTermUpdate", "scope": "tags:write", "about": "Renames a tag or changes its description. Its address stays the same.",
+				"options": [ { "name": "name", "about": "A new name." }, { "name": "description", "about": "A new description." } ] },
+			{ "path": "/posts/{id}/terms", "method": "PUT", "handler": "routePostTerms", "scope": "categories:write", "about": "Sets the categories and tags of any post or page, live ones too: each list sent replaces the one it has (send an empty list to clear it). Setting tags also needs tags:write.",
+				"options": [ { "name": "categories", "about": "Categories by id or alias: a JSON array or a comma list, up to 50." }, { "name": "tags", "about": "Tags by id or alias, the same way." } ] },
+			{ "path": "/collections", "handler": "routeCollections", "scope": "", "about": "The page collections, by title, with their pages in order. A token with collections:write sees the ones that don't have enough pages to be shown yet too.", "options": [] },
+			{ "path": "/collections/{id}", "handler": "routeCollection", "scope": "", "about": "One page collection, with its pages in order.", "options": [] },
+			{ "path": "/collections", "method": "POST", "handler": "routeCollectionCreate", "scope": "collections:write", "about": "Creates a page collection. It isn't in the top menu (that waits for approval) and it's shown once it has two pages. Answers 201 with it.",
+				"options": [ { "name": "title", "about": "Required. Up to 125 characters of plain text." }, { "name": "description", "about": "Plain text, up to 1250 characters." } ] },
+			{ "path": "/collections/{id}", "method": "PATCH", "handler": "routeCollectionUpdate", "scope": "collections:write", "about": "Renames a page collection or changes its description. Its address stays the same.",
+				"options": [ { "name": "title", "about": "A new title." }, { "name": "description", "about": "A new description." } ] },
+			{ "path": "/collections/{id}/pages", "method": "POST", "handler": "routeCollectionPagesAdd", "scope": "collections:write", "about": "Adds pages to a collection, at the end. Pages already in it are left where they are.",
+				"options": [ { "name": "pages", "about": "Required. Page ids: a JSON array or a comma list, up to 50." } ] },
+			{ "path": "/collections/{id}/pages", "method": "DELETE", "handler": "routeCollectionPagesRemove", "scope": "collections:write", "about": "Takes pages out of a collection. The pages themselves stay. A shown collection can't drop under two pages this way (409 too_few_pages): ask to delete it instead.",
+				"options": [ { "name": "pages", "about": "Required. Page ids, the same way." } ] },
+			{ "path": "/collections/{id}/order", "method": "PUT", "handler": "routeCollectionOrder", "scope": "collections:write", "about": "Puts a collection's pages in a new order. Send every page of it once: a list with pages missing or added is refused (409 wrong_list).",
+				"options": [ { "name": "pages", "about": "Required. Every page id of the collection, in the new order." } ] },
+			{ "path": "/home", "handler": "routeHome", "scope": "", "about": "What the home page shows: the pages put on it, and the newest blog posts in their order.",
+				"options": [ { "name": "perPage", "about": "How many posts, 1 to 50. Default 10." } ] },
+			{ "path": "/home/order", "method": "PUT", "handler": "routeHomeOrder", "scope": "order:write", "about": "Puts the newest blog posts on the home page in a new order. Send the ids of the newest 2 to 50 posts (as GET /home lists them), each once, in the order you want: they swap places among themselves. The date shown on each post doesn't change. Putting a page on the home page waits for approval (POST /requests, action pinPost).",
+				"options": [ { "name": "posts", "about": "Required. The post ids, in the new order." } ] },
 			{ "path": "/requests", "handler": "routeRequests", "scope": "requests", "about": "This token's approval requests, newest first: what it asked for, and whether it was approved, declined or is still waiting.",
 				"options": joinArrays(paging, [ { "name": "status", "about": "Only waiting, approved, declined, withdrawn, failed or done." } ]) },
 			{ "path": "/requests/{id}", "handler": "routeRequest", "scope": "requests", "about": "One of this token's approval requests.", "options": [] },
@@ -193,16 +219,16 @@ component displayName="PublicApi" output="false" hint="The public API, v1 (2026-
 				response.status = 204;
 				if (len(origin) and originAllowedByAnyToken(origin)) {
 					response.headers["Access-Control-Allow-Origin"] = origin;
-					response.headers["Access-Control-Allow-Methods"] = "GET, POST, PATCH, DELETE, OPTIONS";
+					response.headers["Access-Control-Allow-Methods"] = "GET, POST, PATCH, PUT, DELETE, OPTIONS";
 					response.headers["Access-Control-Allow-Headers"] = "Authorization, Content-Type";
 					response.headers["Access-Control-Max-Age"] = "600";
 					response.headers["Vary"] = "Origin";
 				}
 				return response;
 			}
-			if (not listFind("GET,HEAD,POST,PATCH,DELETE", arguments.method)) {
-				response.headers["Allow"] = "GET, POST, PATCH, DELETE, OPTIONS";
-				return problem(response, 405, "method_not_allowed", "Use GET to read; POST, PATCH and DELETE change things where a route says so.");
+			if (not listFind("GET,HEAD,POST,PATCH,PUT,DELETE", arguments.method)) {
+				response.headers["Allow"] = "GET, POST, PATCH, PUT, DELETE, OPTIONS";
+				return problem(response, 405, "method_not_allowed", "Use GET to read; POST, PATCH, PUT and DELETE change things where a route says so.");
 			}
 
 			// The token, when one was sent. A wrong or revoked one is refused, never treated as no token.
@@ -234,6 +260,7 @@ component displayName="PublicApi" output="false" hint="The public API, v1 (2026-
 				response.headers["Allow"] = route.allow;
 				return problem(response, 405, "method_not_allowed", "This address takes " & route.allow & ".");
 			}
+			route.params.path = cleanPath;
 			if (route.handler eq "routeBackup") {
 				route.params.tokenId = token.tokenId ?: 0;
 			}
@@ -883,7 +910,131 @@ component displayName="PublicApi" output="false" hint="The public API, v1 (2026-
 	 * @hint Does an approved organizing change (Approvals.cfc run): delete or merge categories and tags, delete a collection, show it in the menu or not, put a page on the home page or take it off. { success, message }.
 	 */
 	public struct function runApprovedOrganizing(required struct actor, required string action, required numeric targetId, struct details = {}) output="false" {
-		return { success: false, message: "This kind of change isn't supported yet." };
+		return application.blog.organizing.runApproved(actor = arguments.actor, action = arguments.action, targetId = arguments.targetId, details = arguments.details);
+	}
+
+	// ********************************************************************************************
+	//	Organizing (2026-12-10): categories, tags, collections and the home page order. The work is in Organizing.cfc; each change
+	//	is logged with what it replaced, so the log's Undo can put it back.
+	// ********************************************************************************************
+
+	public struct function routeTermCreate(required struct response, required struct params, required struct query) output="false" {
+		var kind = reFindNoCase("^/categories", arguments.params.path ?: "") ? "category" : "tag";
+		return organized(arguments.response, application.blog.organizing.createTerm(actor = arguments.params.actor, kind = kind, name = bodyValue(arguments.params.body, "name"), description = bodyValue(arguments.params.body, "description")));
+	}
+
+	public struct function routeTermUpdate(required struct response, required struct params, required struct query) output="false" {
+		var kind = reFindNoCase("^/categories", arguments.params.path ?: "") ? "category" : "tag";
+		return organized(arguments.response, application.blog.organizing.updateTerm(actor = arguments.params.actor, kind = kind, id = val(arguments.params.alias), changes = sentOf(arguments.params.body, "name,description")));
+	}
+
+	public struct function routePostTerms(required struct response, required struct params, required struct query) output="false" {
+		var body = arguments.params.body;
+		var terms = {};
+		if (structKeyExists(body, "tags") and not listFindNoCase(arguments.params.token.scopes, "tags:write")) {
+			return problem(arguments.response, 403, "not_allowed", "Setting tags needs tags:write too. The blog's owner can change that in the Integrations window.");
+		}
+		if (arrayLen(listValues(body, "categories")) gt 50 or arrayLen(listValues(body, "tags")) gt 50) {
+			return problem(arguments.response, 400, "bad_request", "Up to 50 categories and 50 tags.");
+		}
+		terms = termIds(body);
+		if (len(terms.message)) {
+			return problem(arguments.response, 400, "unknown_term", terms.message);
+		}
+		return organized(arguments.response, application.blog.organizing.setPostTerms(actor = arguments.params.actor, postId = val(arguments.params.alias),
+			setCategories = structKeyExists(body, "categories"), categoryIds = terms.categoryIds, setTags = structKeyExists(body, "tags"), tagIds = terms.tagIds));
+	}
+
+	public struct function routeCollections(required struct response, required struct params, required struct query) output="false" {
+		arguments.response.body = { "data": application.blog.organizing.listCollections(all = listFindNoCase(arguments.params.token.scopes ?: "", "collections:write") gt 0) };
+		return arguments.response;
+	}
+
+	public struct function routeCollection(required struct response, required struct params, required struct query) output="false" {
+		var item = application.blog.organizing.getCollection(val(arguments.params.alias));
+		if (structIsEmpty(item) or (not item.shown and not listFindNoCase(arguments.params.token.scopes ?: "", "collections:write"))) {
+			return problem(arguments.response, 404, "not_found", "There's no such collection.");
+		}
+		arguments.response.body = { "data": item };
+		return arguments.response;
+	}
+
+	public struct function routeCollectionCreate(required struct response, required struct params, required struct query) output="false" {
+		return organized(arguments.response, application.blog.organizing.createCollection(actor = arguments.params.actor, title = bodyValue(arguments.params.body, "title"), description = bodyValue(arguments.params.body, "description")));
+	}
+
+	public struct function routeCollectionUpdate(required struct response, required struct params, required struct query) output="false" {
+		return organized(arguments.response, application.blog.organizing.updateCollection(actor = arguments.params.actor, id = val(arguments.params.alias), changes = sentOf(arguments.params.body, "title,description")));
+	}
+
+	public struct function routeCollectionPagesAdd(required struct response, required struct params, required struct query) output="false" {
+		return organized(arguments.response, application.blog.organizing.addCollectionPages(actor = arguments.params.actor, id = val(arguments.params.alias), pageIds = listValues(arguments.params.body, "pages")));
+	}
+
+	public struct function routeCollectionPagesRemove(required struct response, required struct params, required struct query) output="false" {
+		return organized(arguments.response, application.blog.organizing.removeCollectionPages(actor = arguments.params.actor, id = val(arguments.params.alias), pageIds = listValues(arguments.params.body, "pages")));
+	}
+
+	public struct function routeCollectionOrder(required struct response, required struct params, required struct query) output="false" {
+		return organized(arguments.response, application.blog.organizing.orderCollection(actor = arguments.params.actor, id = val(arguments.params.alias), pageIds = listValues(arguments.params.body, "pages")));
+	}
+
+	public struct function routeHome(required struct response, required struct params, required struct query) output="false" {
+		var paging = pagingFrom(arguments.query);
+		arguments.response.body = { "data": application.blog.organizing.getHome(paging.perPage) };
+		return arguments.response;
+	}
+
+	public struct function routeHomeOrder(required struct response, required struct params, required struct query) output="false" {
+		return organized(arguments.response, application.blog.organizing.orderHome(actor = arguments.params.actor, postIds = listValues(arguments.params.body, "posts")));
+	}
+
+	private struct function organized(required struct response, required struct result) output="false" hint="An Organizing.cfc answer as the API's, logged with its undo." {
+		if (len(arguments.result.code)) {
+			problem(arguments.response, arguments.result.status, arguments.result.code, arguments.result.message);
+			arguments.response.audit = { target: arguments.result.target, summary: "Not changed: " & arguments.result.message };
+			return arguments.response;
+		}
+		arguments.response.status = arguments.result.status;
+		arguments.response.body = { "data": arguments.result.data };
+		arguments.response.audit = { target: arguments.result.target, summary: arguments.result.summary, undo: arguments.result.undo };
+		return arguments.response;
+	}
+
+	private struct function sentOf(required struct body, required string names) output="false" hint="The simple values sent among these names." {
+		var out = {};
+		var name = "";
+		for (name in listToArray(arguments.names)) {
+			if (structKeyExists(arguments.body, name) and isSimpleValue(arguments.body[name])) {
+				out[name] = toString(arguments.body[name]);
+			}
+		}
+		return out;
+	}
+
+	/**
+	 * @hint Undoes an organizing change from the log, as the person who clicked Undo (the Integrations window). { success, message }.
+	 */
+	public struct function undoAction(required struct actor, required numeric actionId) output="false" {
+		var row = entityLoadByPK("AiAction", javaCast("int", arguments.actionId));
+		var result = {};
+		var data = {};
+		if (isNull(row) or row.getBlogRef() neq blogId() or not len(row.getUndoData() ?: "") or not isJson(row.getUndoData())) {
+			return { success: false, message: "This change can't be undone." };
+		}
+		if (len(row.getUndoneAt() ?: "")) {
+			return { success: false, message: "It was undone already, on " & row.getUndoneAt() & "." };
+		}
+		data = deserializeJSON(row.getUndoData());
+		result = application.blog.organizing.undoChange(actor = arguments.actor, undo = data);
+		if (result.success) {
+			transaction {
+				row.setUndoneAt(dateTimeFormat(now(), "yyyy-mm-dd HH:nn"));
+				row.setUndoneByRef(javaCast("int", val(arguments.actor.userId ?: 0)));
+				entitySave(row);
+			}
+		}
+		return result;
 	}
 
 	// ********************************************************************************************
@@ -940,7 +1091,7 @@ component displayName="PublicApi" output="false" hint="The public API, v1 (2026-
 	}
 
 	private string function bodyValue(required struct body, required string name) output="false" hint="A simple value sent in the request's JSON or form fields, or empty." {
-		var value = arguments.body[arguments.name] ?: "";
+		var value = structKeyExists(arguments.body, arguments.name) and not isNull(arguments.body[arguments.name]) ? arguments.body[arguments.name] : ""; // Not ?: : Adobe CF gives the default for a JSON false too.
 		return isSimpleValue(value) ? toString(value) : "";
 	}
 
@@ -956,7 +1107,7 @@ component displayName="PublicApi" output="false" hint="The public API, v1 (2026-
 	}
 
 	private array function listValues(required struct body, required string name) output="false" hint="A list sent as a JSON array or a comma list, trimmed, empty items left out." {
-		var value = arguments.body[arguments.name] ?: "";
+		var value = structKeyExists(arguments.body, arguments.name) and not isNull(arguments.body[arguments.name]) ? arguments.body[arguments.name] : ""; // Not ?: : Adobe CF gives the default for a JSON false too.
 		var out = [];
 		var item = "";
 		if (isSimpleValue(value)) {
@@ -1014,6 +1165,14 @@ component displayName="PublicApi" output="false" hint="The public API, v1 (2026-
 			row.setStatus(javaCast("int", arguments.response.status));
 			row.setResult(left(arguments.response.status lt 400 ? "ok" : (refusal.code ?: "error"), 60));
 			row.setIpAddress(left(clientAddress(), 60));
+			// What an organizing change replaced, for the log's Undo (2026-12-10). Too long to keep: no Undo.
+			row.setUndoData("");
+			if (arguments.response.status lt 400 and isStruct(audit.undo ?: "") and not structIsEmpty(audit.undo)) {
+				local.undoJson = serializeJSON(audit.undo);
+				row.setUndoData(len(local.undoJson) lte 4000 ? local.undoJson : "");
+			}
+			row.setUndoneAt("");
+			row.setUndoneByRef(javaCast("int", 0));
 			transaction {
 				entitySave(row);
 			}
@@ -1056,7 +1215,9 @@ component displayName="PublicApi" output="false" hint="The public API, v1 (2026-
 				"result": toString(row.getResult()),
 				"address": toString(row.getIpAddress()),
 				"beforeRevisionId": javaCast("int", val(row.getBeforeRevisionRef())),
-				"afterRevisionId": javaCast("int", val(row.getAfterRevisionRef()))
+				"afterRevisionId": javaCast("int", val(row.getAfterRevisionRef())),
+				"canUndo": javaCast("boolean", len(row.getUndoData() ?: "") gt 0 and not len(row.getUndoneAt() ?: "")),
+				"undone": toString(row.getUndoneAt() ?: "")
 			});
 		}
 		return out;

@@ -630,7 +630,7 @@ component displayName="Approvals" output="false" hint="Approval requests (2026-1
 	}
 
 	private string function simple(required struct body, required string name) output="false" {
-		var value = arguments.body[arguments.name] ?: "";
+		var value = structKeyExists(arguments.body, arguments.name) and not isNull(arguments.body[arguments.name]) ? arguments.body[arguments.name] : ""; // Not ?: : Adobe CF gives the default for a JSON false too.
 		return isSimpleValue(value) ? toString(value) : "";
 	}
 
