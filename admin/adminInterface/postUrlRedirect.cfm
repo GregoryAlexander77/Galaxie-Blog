@@ -70,7 +70,7 @@
 	  <tr>
 		<td align="left" class="<cfoutput>#thisContentClass#</cfoutput>" colspan="2"> 
 			<p>You can redirect this post to a new URL.</p> 
-			<p>If your post is already indexed by a search engine, an HTTP Status code will be sent along with the redirect to let the search engines know that the URL has changed. This will let the search engines know that there is a new URL and you should not be penalized for the URL change. Be sure not to permanently delete the post if there is a redirect otherwise this redirect will disappear.</p>
+			<p>Search engines are told the address changed, so you aren't penalized. Don't delete the post for good, or the redirect goes too. <a href="https://galaxieblog.org/post-urls-and-redirects#how-redirects-work" target="_blank" rel="noopener">Learn more</a></p>
 		</td>
 	  </tr>
 	  <!-- Border -->

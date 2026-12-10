@@ -34,7 +34,7 @@ window content is refreshed from the server after each one rather than patched c
 	}
 </style>
 
-<p style="padding: 0px 12px;">These images are the shared pool used when Blog Options' No-Image Fallback is set to "Rotating pool" - each post with no image of its own shows a small carousel of images, drawn deterministically from here so the same post always shows the same picks. Add a few photos below - there's no separate save step, each add or remove takes effect immediately.</p>
+<p style="padding: 0px 12px;">Pictures for posts that have none, when Blog Options' No-Image Fallback is the rotating pool. Each add or remove takes effect at once. <a href="https://galaxieblog.org/fallbacks-and-hero-pictures" target="_blank" rel="noopener">Learn more</a></p>
 <p style="padding: 0px 12px;" id="heroImagePoolCountMessage"><cfoutput>#arrayLen(poolItems)# of #maxHeroImagePoolItems# images used.<cfif atHeroImagePoolLimit> The pool is full - remove one before adding another.</cfif></cfoutput></p>
 
 <div id="heroImagePoolGrid">

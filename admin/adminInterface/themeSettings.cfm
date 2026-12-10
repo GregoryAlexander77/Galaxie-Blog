@@ -595,7 +595,7 @@
 	  </tr>
 	  <tr valign="middle" height="30px">
 		<td valign="bottom" align="left" class="<cfoutput>#thisContentClass#</cfoutput>" colspan="<cfoutput>#thisColSpan#</cfoutput>">
-			The Kendo Theme controls the look and feel of the interfaces that are used by the theme. You can modify the Galaxie Blog and change the underlying Kendo theme, but be aware that all of the default Galaxie Blog themes are designed with a Kendo theme in mind. As of Galaxie Blog version 3.0, we are only supporting the Kendo Less based themes, however, we will support the Kendo SASS themes in the future. You can see all of the less based Kendo themes by navigating to the Kendo Theme builder at <a href="https://demos.telerik.com/kendo-ui/themebuilder">https://demos.telerik.com/kendo-ui/themebuilder</a>
+			Kendo's colors for buttons, windows and forms. Each Galaxie theme is made with one in mind. <a href="https://galaxieblog.org/the-theme-settings-and-fonts#kendo-theme" target="_blank" rel="noopener">Learn more</a>
 		</td>
 	  </tr>
 	  <!-- Border -->
@@ -803,7 +803,7 @@
 		  <tr>
 			<td colspan="2" class="<cfoutput>#thisContentClass#</cfoutput>"> 
 				<p>The Favorite Icon will allow other devices to display your theme when bookmarking a page and will display the icon on the tab in the browser.</p>
-				<p>There are many free favicon generators on the web, for example, <a href="https://favicon.io/">https://favicon.io/</a> that will generate the necessary files for you.</p> <p>However, each generator is unique and creates different files and the standards are fluid and not consistent. Please generate your files manually or by using a generator, and paste in the code that you want the browser to render. Once you're done, you may also click on the upload FavIcon Files button below to upload your files to the root directory of your blog site.</p>
+				<p>Paste the code your favicon generator gives you, such as <a href="https://favicon.io/" target="_blank" rel="noopener">favicon.io</a>, then upload its files below. <a href="https://galaxieblog.org/the-theme-settings-and-fonts#favicon" target="_blank" rel="noopener">Learn more</a></p> <p>However, each generator is unique and creates different files and the standards are fluid and not consistent. Please generate your files manually or by using a generator, and paste in the code that you want the browser to render. Once you're done, you may also click on the upload FavIcon Files button below to upload your files to the root directory of your blog site.</p>
 				<p>If you want your Favorite Icon HTML to be applied to all themes, click on the 'Apply across all themes' checkbox.</p>
 			</td>
 		  </tr>
@@ -1237,7 +1237,7 @@
 				
 				<p>This is done as you want to have a similiar content width across various monitor sizes. The baseline content width that you set will be targetted at a screen resolution betwen 1700 and 1920 pixels wide.</p>
 				
-				<p>You should set the main container width to at least 45% when using the modern theme style, or 66% when using the classic style as you will have extra content on the right side. Setting it larger will stretch the main container accross the page making the blog content more cumbersome to read. Generally speaking, the main blog content should be no more than 140 characters wide and focus the content in the center of the page.</p>
+				<p>How wide the content is: at least 45% for the modern style, or 66% for the classic. <a href="https://galaxieblog.org/the-theme-settings-and-fonts#container-width" target="_blank" rel="noopener">Learn more</a></p>
 			</td>
 		  </tr>
 		  <!-- Border -->
@@ -1680,7 +1680,7 @@
 		  </tr>
 		  <tr class="includeBackgroundImages">
 			<td align="left" class="<cfoutput>#thisContentClass#</cfoutput>" colspan="2"> 
-				The blog background image repeat must contain css determine how a small background image will be repeated if can't fit the dimensions of the page. You can create interesting checkered tile designs that consume very little resources. See <a href="https://www.w3schools.com/cssref/pr_background-repeat.asp">https://www.w3schools.com/cssref/pr_background-repeat.asp</a> or search the web for the background-repeat css property. Unless you're after a tile based design, its suggested to leave this setting at 'no-repeat'. 
+				How a small background picture repeats. Leave it at no-repeat unless you want tiles. <a href="https://galaxieblog.org/the-theme-settings-and-fonts#background" target="_blank" rel="noopener">Learn more</a> 
 			</td>
 		  </tr>
 		  <tr height="2px" class="includeBackgroundImages">
@@ -1827,7 +1827,7 @@
 		  </tr>
 		  <tr>
 			<td colspan="2" class="<cfoutput>#thisContentClass#</cfoutput>"> 
-				The Header Background Image is at the top of the page and it covers the menu items. <i>If there is ghosting</i> on the menu after changing this, make sure to use the same image here as the Menu Background Image found in the Menu section below. This ghosting will only occur with headers that contain a gradient.
+				The picture behind the header and menu. <a href="https://galaxieblog.org/the-theme-settings-and-fonts#header-and-menu" target="_blank" rel="noopener">Learn more</a>
 			</td>
 		  </tr>
 		  <!-- Border -->
@@ -2283,7 +2283,7 @@
 		  </tr>
 		  <tr>
 			<td colspan="2" class="<cfoutput>#thisContentClass#</cfoutput>"> 
-				* The Menu Background Image is used to cover a portion of the header image when there is ghosting that occurs after changing the Header Background Image. This is generally not used unless there is a gradient on the header. It is advises to use the same image that you used for the menu backgound image to remove the ghosting.
+				Only for headers with a gradient: use the same picture as the header to stop ghosting on the menu. <a href="https://galaxieblog.org/the-theme-settings-and-fonts#header-and-menu" target="_blank" rel="noopener">Learn more</a>
 			</td>
 		  </tr>
 		  <!-- Border -->
@@ -2898,7 +2898,7 @@
 		 </tr>
 		  <tr>
 			<td colspan="2" class="<cfoutput>#thisContentClass#</cfoutput>"> 
-				The download window opens up via the navigation script at the top of the site. There is a download pod on the left side of the page when the user clicks on the hamburger icon, however, this download window is also available on every page within the site. This is an optional window and can be disabled by unchecking the enable button below.
+				A window that lists your downloads, opened from the menu. <a href="https://galaxieblog.org/the-windows-and-the-navigation-menu#the-download-window" target="_blank" rel="noopener">Learn more</a>
 			</td>
 		  </tr>
 		  <!-- Border -->
@@ -3359,7 +3359,7 @@
 		  </tr>
 		  <tr>
 			<td colspan="2" class="<cfoutput>#thisContentClass#</cfoutput>"> 
-				The default CfBlogs Feed pod is typically a aggregate feed of all ColdFusion/Lucee related sites. If you're blogging about ColdFusion, you should keep this pod as is and join the cfblogs.org community. Otherwise, you may redesign this to meet your needs to disable the pod by unchecking the enable button below. 
+				A feed of ColdFusion and Lucee blogs from cfblogs.org. Keep it if you blog about ColdFusion. <a href="https://galaxieblog.org/pods-customizing-the-sidebar#the-pods" target="_blank" rel="noopener">Learn more</a> 
 			</td>
 		  </tr>
 		  <!-- Border -->

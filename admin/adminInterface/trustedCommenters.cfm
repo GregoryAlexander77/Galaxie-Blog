@@ -23,13 +23,11 @@ The list starts empty. Only members who have signed in (so their address is conf
 <cfoutput>
 <table class="k-content adminBlocks" width="100%" cellpadding="5" cellspacing="0" border="0">
 	<tr><td class="#tcBlockClass#">
-		Comments from the people on this list appear straight away, without waiting for your approval, but only while they are signed
-		in with their member account. If they post without signing in, or someone else types their email address, the comment waits
-		for approval as usual. Nobody is on the list until you add them.
-		<cfif not tcModerated><br><br><strong>Comment moderation is off on this blog</strong>, so every comment appears straight away
-		anyway; the list only matters while comments wait for approval.</cfif>
-		<cfif not tcMembersOn><br><br><strong>Member accounts are off</strong>, so nobody can sign in as a member and the list has no effect.
-		Turn them on in <a href="javascript:createAdminInterfaceWindow(38);">Blog Options</a> (Member Accounts).</cfif>
+		Their comments skip approval while they're signed in with their member account. <a href="https://galaxieblog.org/comments-and-moderation##trusted-commenters" target="_blank" rel="noopener">Learn more</a>
+		<cfif not tcModerated><blockquote class="k-notification-info"><p><strong>Comment moderation is off on this blog</strong>, so every comment appears straight away
+		anyway; the list only matters while comments wait for approval.</p></blockquote></cfif>
+		<cfif not tcMembersOn><blockquote class="k-notification-info"><p><strong>Member accounts are off</strong>, so nobody can sign in as a member and the list has no effect.
+		Turn them on in <a href="javascript:createAdminInterfaceWindow(38);">Blog Options</a> (Member Accounts).</p></blockquote></cfif>
 	</td></tr>
 	<tr><td class="#tcBlockClass#">
 		<strong>Add a person</strong><br>

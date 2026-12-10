@@ -15,7 +15,7 @@
 		
 	<!--- See if there is a local video --->
 	<cfif getPost[1]["MediaType"] neq 'Video - Large'>
-		<p>Before adding video captions, you must have uploaded a local video. Please upload a video by clicking on the video icon in the editor.</p>
+		<blockquote class="k-notification-info"><p>Before adding video captions, you must have uploaded a local video. Please upload a video by clicking on the video icon in the editor.</p></blockquote>
 	<cfelse>	
 		<!--- Get the current video VTT file location --->
 		<cfscript>

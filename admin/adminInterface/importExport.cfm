@@ -32,7 +32,7 @@ importBlogPackageStep, discardBlogPackage. The older two-step BlogCFC import is 
 		</td>
 	</tr>
 	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
-	<tr><td colspan="2" class="#blockClass#"><span class="k-form-hint">Not in the backup yet: your settings, themes, menus, scenes, forms, users' passwords, members, bookings and the shop. Make a database backup too, as you do now.</span></td></tr>
+	<tr><td colspan="2" class="#blockClass#"><blockquote class="k-notification-warning"><p>Not in the backup yet: your settings, themes, menus, scenes, forms, users' passwords, members, bookings and the shop. Make a database backup too, as you do now. <a href="https://galaxieblog.org/backup-import-and-export##backup" target="_blank" rel="noopener">Learn more</a></p></blockquote></td></tr>
 
 </table>
 	</div></div>
@@ -98,7 +98,7 @@ importBlogPackageStep, discardBlogPackage. The older two-step BlogCFC import is 
 	<div><div class="importPanel">
 <table align="center" class="k-content adminBlocks" width="100%" cellpadding="5" cellspacing="0" border="0" style="table-layout: fixed">
 	<colgroup><col style="width: 20%"><col></colgroup>
-	<tr><td colspan="2" class="#blockClass#">In your WordPress admin, open Tools, then Export, choose All content and download the export file. Choose that .xml file here. It brings in your posts, pages, categories, tags, authors and comments. Old WordPress links to your posts are sent to their new addresses here, when this blog is on the same domain.</td></tr>
+	<tr><td colspan="2" class="#blockClass#">In WordPress, open Tools, Export, All content, and choose the .xml file it gives you here. <a href="https://galaxieblog.org/backup-import-and-export##wordpress" target="_blank" rel="noopener">Learn more</a></td></tr>
 	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
 	<tr>
 		<td class="#blockClass#" align="right">Pictures:</td>
@@ -124,7 +124,7 @@ importBlogPackageStep, discardBlogPackage. The older two-step BlogCFC import is 
 	<div><div class="importPanel">
 <table align="center" class="k-content adminBlocks" width="100%" cellpadding="5" cellspacing="0" border="0" style="table-layout: fixed">
 	<colgroup><col style="width: 20%"><col></colgroup>
-	<tr><td colspan="2" class="#blockClass#">Wix has no export file, so Galaxie reads your posts through Wix's own connection for developers. In Wix, open your account's API Keys Manager, make a key with the Wix Blog read permission for this site, and paste it here. Your site ID is in your Wix dashboard's address, right after /dashboard/. Every published post comes over with its categories, tags and pictures; drafts and comments stay on Wix. The key is used for this import only and isn't saved.</td></tr>
+	<tr><td colspan="2" class="#blockClass#">Paste a Wix API key with Wix Blog read permission, and your site ID. The key isn't saved. <a href="https://galaxieblog.org/backup-import-and-export##wix" target="_blank" rel="noopener">How to get them</a></td></tr>
 	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
 	<tr>
 		<td class="#blockClass#" align="right"><label for="wixKey">API key:</label></td>
@@ -158,7 +158,7 @@ importBlogPackageStep, discardBlogPackage. The older two-step BlogCFC import is 
 	<div><div class="importPanel">
 <table align="center" class="k-content adminBlocks" width="100%" cellpadding="5" cellspacing="0" border="0" style="table-layout: fixed">
 	<colgroup><col style="width: 20%"><col></colgroup>
-	<tr><td colspan="2" class="#blockClass#">Almost every blog has an RSS or Atom feed, so this works with blogs that have no export file, and it's a quick way to fill a test site with real posts. Paste the feed's address: on WordPress it's the blog's address followed by <code>/feed/</code>, on Galaxie Blog <code>/rss.cfm</code>. Posts come in with their title, date, author, categories and text. A feed doesn't carry comments, drafts or pages, and some blogs only put a summary of each post in it. Importing the same feed again updates the posts instead of copying them. The posts keep no redirect from their old addresses, since they still belong to the blog they came from.</td></tr>
+	<tr><td colspan="2" class="#blockClass#">Paste any blog's RSS or Atom feed address. It brings posts, not comments or pages. <a href="https://galaxieblog.org/backup-import-and-export##rss" target="_blank" rel="noopener">Learn more</a></td></tr>
 	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
 	<tr>
 		<td class="#blockClass#" align="right"><label for="feedUrl">Feed address:</label></td>
@@ -192,7 +192,7 @@ importBlogPackageStep, discardBlogPackage. The older two-step BlogCFC import is 
 <template id="packageWindowTemplate">
 <cfset blockClass = HtmlUtilsObj.getKendoClass('')>
 <table align="center" class="#blockClass#" width="100%" cellpadding="2" cellspacing="0">
-	<tr class="packagePreviewRow"><td colspan="2" class="#blockClass#">Nothing has been saved yet. Importing again later updates what this brings in; it doesn't make copies. Posts keep their addresses, and a post whose author has no user here is put under your name.</td></tr>
+	<tr class="packagePreviewRow"><td colspan="2" class="#blockClass#"><blockquote class="k-notification-info"><p>Nothing has been saved yet. Importing again later updates what this brings in; it doesn't make copies. Posts keep their addresses, and a post whose author has no user here is put under your name.</p></blockquote></td></tr>
 	<tr class="blockSpacer packagePreviewRow"><td colspan="2" class="border #blockClass#"></td></tr>
 	<tr class="packagePreviewRow">
 		<td class="#blockClass#" align="right" style="width: 20%;">Found:</td>
@@ -201,7 +201,7 @@ importBlogPackageStep, discardBlogPackage. The older two-step BlogCFC import is 
 	<cfif application.serverSupportsWebP>
 	<cfset blockClass = HtmlUtilsObj.getKendoClass(blockClass)>
 	<tr class="blockSpacer packagePreviewRow"><td colspan="2" class="border #blockClass#"></td></tr>
-	<tr class="packagePreviewRow"><td colspan="2" class="#blockClass#">WebP pictures are much smaller, so the pages load faster. The JPG and PNG pictures are kept for emails and sharing. Keep this window open while the copies are made.</td></tr>
+	<tr class="packagePreviewRow"><td colspan="2" class="#blockClass#">WebP pictures are much smaller, so the pages load faster. The JPG and PNG pictures are kept for emails and sharing.<blockquote class="k-notification-warning"><p>Keep this window open while the copies are made.</p></blockquote></td></tr>
 	<tr class="blockSpacer packagePreviewRow"><td colspan="2" class="border #blockClass#"></td></tr>
 	<tr class="packagePreviewRow">
 		<td class="#blockClass#" align="right"><label for="packageWebp">WebP copies:</label></td>

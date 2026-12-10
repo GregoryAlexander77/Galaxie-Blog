@@ -114,7 +114,7 @@ not a grid: a small shop has a handful of products. --->
 	<tr><td colspan="2" class="#blockClass#"><h4 class="adminBlockHeading">Shop settings</h4></td></tr>
 	<cfif shopSettings.paymentsReady and shopSettings.testMode>
 	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
-	<tr><td colspan="2" class="#blockClass#">Payments are in <b>test mode</b> (Blog Options &gt; Payments): orders use Stripe's test cards and no money changes hands.</td></tr>
+	<tr><td colspan="2" class="#blockClass#"><blockquote class="k-notification-info"><p>Payments are in <b>test mode</b> (Blog Options &gt; Payments): orders use Stripe's test cards and no money changes hands.</p></blockquote></td></tr>
 	</cfif>
 	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
 	<tr>

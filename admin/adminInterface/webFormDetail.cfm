@@ -402,7 +402,7 @@ the submissions already received - stay matched to it when the label changes. --
 	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
 	<tr><td colspan="2" class="#blockClass#"><h4 class="adminBlockHeading">Fields</h4></td></tr>
 	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
-	<tr><td colspan="2" class="#blockClass#">Shown in this order. Use the arrows to move a field, and the X to remove it. Changes, including removing a field, aren't saved until you click Save at the bottom; close the window without saving to undo them.</td></tr>
+	<tr><td colspan="2" class="#blockClass#"><blockquote class="k-notification-info"><p>Shown in this order. Use the arrows to move a field, and the X to remove it. Changes, including removing a field, aren't saved until you click Save at the bottom; close the window without saving to undo them.</p></blockquote></td></tr>
 	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
 	<tr>
 		<td colspan="2" class="#blockClass#">

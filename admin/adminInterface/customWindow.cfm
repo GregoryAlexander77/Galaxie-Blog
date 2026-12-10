@@ -381,9 +381,7 @@
 
 		  <tr height="1px">
 			  <td align="left" valign="top" colspan="2" class="<cfoutput>#thisContentClass#</cfoutput>">
-				This interface will create a button to launch a window. The custom window can use a ColdFusion include (cfinclude) or you can use the editor to create the window content for you. However, you can only use one of these options, either a cfinclude or the WYSIWYG editor. 
-
-				If you use a ColdFusion include, you must upload your include to the server and set the path below. Custom cfincludes may require a function or cfc to handle server operations.
+				Adds a button that opens a window of your own. Fill it with the editor below, or with a ColdFusion include, not both. <a href="https://galaxieblog.org/custom-windows-in-a-post#creating-one" target="_blank" rel="noopener">Learn more</a>
 			  </td>
 		  </tr>
 		  <cfsilent>
@@ -602,7 +600,7 @@
 		  </tr>
 		  <tr valign="middle" height="30px">
 			<td valign="bottom" align="left" class="<cfoutput>#thisContentClass#</cfoutput>" colspan="<cfoutput>#thisColSpan#</cfoutput>">
-				A cfinclude is a ColdFusion include programmed using the ColdFusion markup or cfscript langauge. You can also use plain Javascript or HTML. You must upload the template to the server and have the path to the location for this to work. Use the editor below if you want to use a WYSIWYG interface.
+				The path to a template you uploaded: CFML, JavaScript or HTML. <a href="https://galaxieblog.org/custom-windows-in-a-post#creating-one" target="_blank" rel="noopener">Learn more</a>
 			</td>
 		  </tr>
 		  <tr height="1px">

@@ -71,7 +71,7 @@
 	  </tr> 
 	  <tr valign="middle" height="30px">
 		<td valign="bottom" align="left" class="<cfoutput>#thisContentClass#</cfoutput>" colspan="<cfoutput>#thisColSpan#</cfoutput>">
-			<p>These errors are caught in the onError method in the Application.cfc. While this method should catch the majority of server errors, it's important to note that it may not catch all errors. In order to improve the blog, When an error is caught, email will be sent to the blog author (i.e. Gregory Alexander) and to the blog owner (you) if you enabled sending diagnostics. Only the error details will be sent. For transparency, you will be cc'ed on every email sent to the blog author.</p>
+			<p>Errors the blog caught. A few kinds can't be caught. <a href="https://galaxieblog.org/taming-a-new-galaxie-blogs-error-log-bots-errors-and-autoblocking#the-error-log-screen" target="_blank" rel="noopener">Learn more</a></p>
 			<p>Emails will only be send when the error originally occurs. Unless you mark the error as resolved, the hit count will be incremented if the error occurs again. This is done to reduce the amount of emails when the same error is encountered again.</p>
 		</td>
 	  </tr>

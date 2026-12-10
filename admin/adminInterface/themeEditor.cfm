@@ -80,7 +80,8 @@ owner sees is exactly what visitors will see once saved. The old screen (window 
 	.themeEditorView.selected { display: block; }
 	#themeEditorView-customize.selected { display: flex; overflow: hidden; padding: 0; }
 	.themeEditorLead { margin: 0 0 12px; max-width: 900px; }
-	.themeEditorNote { border: 1px solid rgba(128,128,128,.5); border-radius: 6px; padding: 8px 12px; margin: 0 0 14px; max-width: 900px; }
+	/* The notes are info callouts (5.3 beta 2). */
+	blockquote.themeEditorNote { margin: 0 0 14px; max-width: 900px; }
 	.themeEditorGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(<cfif session.isMobile>220<cfelse>280</cfif>px, 1fr)); gap: 14px; }
 	.themeCard { border: 1px solid rgba(128,128,128,.35); border-radius: 8px; overflow: hidden; display: flex; flex-direction: column; }
 	.themeCard.inUse { border: 3px solid currentColor; }
@@ -137,8 +138,8 @@ owner sees is exactly what visitors will see once saved. The old screen (window 
 	<!--- Themes --->
 	<div class="themeEditorView #altClass#" id="themeEditorView-themes">
 		<p class="themeEditorLead">Pick how your site looks. Customize changes only that theme's look, logos included. Rename or copy a theme here, and choose which themes visitors can switch to.</p>
-		<div class="themeEditorNote" id="themeNoneNote" style="display: none;">No theme is chosen, so your site shows a different theme each day. Pick one with <b>Use this theme</b>.</div>
-		<div class="themeEditorNote" id="themeOneNote" style="display: none;"><span id="themeOneNoteText"></span> <a href="##" id="themeUseNone">Show a different theme each day instead</a></div>
+		<blockquote class="k-notification-info themeEditorNote" id="themeNoneNote" style="display: none;">No theme is chosen, so your site shows a different theme each day. Pick one with <b>Use this theme</b>.</blockquote>
+		<blockquote class="k-notification-info themeEditorNote" id="themeOneNote" style="display: none;"><span id="themeOneNoteText"></span> <a href="##" id="themeUseNone">Show a different theme each day instead</a></blockquote>
 		<div class="themeEditorGrid" id="themeGallery"></div>
 	</div>
 
@@ -173,7 +174,7 @@ owner sees is exactly what visitors will see once saved. The old screen (window 
 	<!--- Branding --->
 	<div class="themeEditorView #altClass#" id="themeEditorView-branding">
 		<p class="themeEditorLead">Your site's own pictures. They are the same in every theme, so you set them once.</p>
-		<div class="themeEditorNote" id="brandMixedNote" style="display: none;">Your themes have different logos at the moment. A picture set here is used in every theme. To give one theme its own, use Customize &gt; Logos and pictures.</div>
+		<blockquote class="k-notification-info themeEditorNote" id="brandMixedNote" style="display: none;">Your themes have different logos at the moment. A picture set here is used in every theme. To give one theme its own, use Customize &gt; Logos and pictures.</blockquote>
 		<div class="themeEditorGrid" id="brandGallery"></div>
 	</div>
 
@@ -187,10 +188,10 @@ owner sees is exactly what visitors will see once saved. The old screen (window 
 	<div class="themeEditorView #altClass#" id="themeEditorView-code">
 		<table align="center" class="k-content adminBlocks" width="100%" cellpadding="5" cellspacing="0" border="0" style="table-layout: fixed">
 			<colgroup><col style="width: 20%"><col></colgroup>
-			<tr><td colspan="2" class="#blockClass#"><b>For advanced use.</b> This code is added to every page of your site, in every theme or only the theme you pick below. A mistake can break your site, so only add code you trust, such as an analytics, verification or chat snippet. It isn't added to the admin pages or to the preview here.</td></tr>
+			<tr><td colspan="2" class="#blockClass#"><blockquote class="k-notification-warning"><p><b>For advanced use.</b> This code is added to every page of your site, in every theme or only the theme you pick below. A mistake can break your site, so only add code you trust, such as an analytics, verification or chat snippet. It isn't added to the admin pages or to the preview here.</p></blockquote></td></tr>
 			<cfif not editorCode.same>
 			<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
-			<tr><td colspan="2" class="#blockClass#">Your themes have different code at the moment. Every theme shows the code of the theme in use, and saving it puts it in every theme. Pick a theme below to see or change only its own.</td></tr>
+			<tr><td colspan="2" class="#blockClass#"><blockquote class="k-notification-info"><p>Your themes have different code at the moment. Every theme shows the code of the theme in use, and saving it puts it in every theme. Pick a theme below to see or change only its own.</p></blockquote></td></tr>
 			</cfif>
 			<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
 			<tr id="codeThemeRow">

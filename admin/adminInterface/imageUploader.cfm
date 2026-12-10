@@ -284,7 +284,9 @@
 				</cfcase>
 
 			</cfswitch>
-			 
+			<cfif listFindNoCase("blogBackgroundImage,blogBackgroundImageMobile,logoImage,logoImageMobile,defaultLogoImageForSocialMediaShare,headerBackgroundImage,menuBackgroundImage,headerBodyDividerImage,footerImage", URL.otherArgs)>
+				<a href="https://galaxieblog.org/the-theme-settings-and-fonts#theme-pictures" target="_blank" rel="noopener">Sizes for every theme picture</a>
+			</cfif>
 		</td>
 	  </tr>
 	  <!-- Border -->

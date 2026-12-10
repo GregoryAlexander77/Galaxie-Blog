@@ -112,16 +112,8 @@ createAdminInterfaceWindow(127, 'google') opens at a panel: the key is the panel
 	<table align="center" class="k-content adminBlocks" width="100%" cellpadding="5" cellspacing="0" border="0" style="table-layout: fixed">
 	<colgroup><col style="width: 20%"><col></colgroup>
 	<tr><td colspan="2" class="#blockClass#">
-		Members can sign in with their Google account, as well as with the emailed link. This is only for members on the site: it never
-		signs anyone in to the administrative site. Your live site has to use https://.<cfif not membersOn><br><br>Member accounts are off,
-		so nobody sees this button yet. Turn them on in <a href="javascript:createAdminInterfaceWindow(38, 'memberAccounts');">Blog Options &gt; Member Accounts</a>.</cfif>
-	</td></tr>
-	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
-	<tr><td colspan="2" class="#blockClass#">
-		In the <a href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noopener">Google Cloud Console</a>, go to
-		APIs &amp; Services &gt; Credentials and create an OAuth client ID for a web application. Google asks you to fill in the consent
-		screen first: the blog's name and your email address. Paste the return address below into Authorized redirect URIs. Google then
-		shows you the client ID and the client secret.
+		Members can sign in with Google as well as with the emailed link. It never signs anyone in to the admin site, and your live site needs https. <a href="https://galaxieblog.org/sign-in-options-and-two-step-sign-in##google" target="_blank" rel="noopener">How to set it up</a>
+		<cfif not membersOn><blockquote class="k-notification-info"><p>Member accounts are off, so nobody sees this button yet. Turn them on in <a href="javascript:createAdminInterfaceWindow(38, 'memberAccounts');">Blog Options &gt; Member Accounts</a>.</p></blockquote></cfif>
 	</td></tr>
 	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
 	<tr>
@@ -167,18 +159,8 @@ createAdminInterfaceWindow(127, 'google') opens at a panel: the key is the panel
 	<table align="center" class="k-content adminBlocks" width="100%" cellpadding="5" cellspacing="0" border="0" style="table-layout: fixed">
 	<colgroup><col style="width: 20%"><col></colgroup>
 	<tr><td colspan="2" class="#blockClass#">
-		Members can sign in with their Microsoft account (Outlook, Hotmail, or a work or school account), as well as with the emailed
-		link. This is only for members on the site: it never signs anyone in to the administrative site. Microsoft doesn't promise that
-		an account's email address belongs to the person, so the first time someone signs in with Microsoft, the blog emails them a link
-		to confirm their address. After that, Microsoft signs them straight in. Your live site has to use https://.<cfif not membersOn><br><br>Member accounts are off,
-		so nobody sees this button yet. Turn them on in <a href="javascript:createAdminInterfaceWindow(38, 'memberAccounts');">Blog Options &gt; Member Accounts</a>.</cfif>
-	</td></tr>
-	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
-	<tr><td colspan="2" class="#blockClass#">
-		In the <a href="https://entra.microsoft.com/" target="_blank" rel="noopener">Microsoft Entra admin center</a>, go to App
-		registrations and choose New registration. For Supported account types, choose the same accounts as in Accounts below. Under
-		Redirect URI, choose Web and paste the return address below. Once it's made, copy its Application (client) ID, then make a client
-		secret under Certificates &amp; secrets and copy its Value.
+		Members can sign in with a Microsoft account (Outlook, Hotmail, work or school) as well as with the emailed link. The first time, the blog emails them to confirm their address. Your live site needs https. <a href="https://galaxieblog.org/sign-in-options-and-two-step-sign-in##microsoft" target="_blank" rel="noopener">How to set it up</a>
+		<cfif not membersOn><blockquote class="k-notification-info"><p>Member accounts are off, so nobody sees this button yet. Turn them on in <a href="javascript:createAdminInterfaceWindow(38, 'memberAccounts');">Blog Options &gt; Member Accounts</a>.</p></blockquote></cfif>
 	</td></tr>
 	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
 	<tr>
@@ -237,15 +219,8 @@ createAdminInterfaceWindow(127, 'google') opens at a panel: the key is the panel
 	<table align="center" class="k-content adminBlocks" width="100%" cellpadding="5" cellspacing="0" border="0" style="table-layout: fixed">
 	<colgroup><col style="width: 20%"><col></colgroup>
 	<tr><td colspan="2" class="#blockClass#">
-		Members can sign in with their GitHub account, as well as with the emailed link. This is only for members on the site: it never
-		signs anyone in to the administrative site. It suits a blog about programming. Your live site has to use https://.<cfif not membersOn><br><br>Member accounts are off,
-		so nobody sees this button yet. Turn them on in <a href="javascript:createAdminInterfaceWindow(38, 'memberAccounts');">Blog Options &gt; Member Accounts</a>.</cfif>
-	</td></tr>
-	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
-	<tr><td colspan="2" class="#blockClass#">
-		On GitHub, go to <a href="https://github.com/settings/developers" target="_blank" rel="noopener">Settings &gt; Developer settings &gt;
-		OAuth Apps</a> and choose New OAuth App. Fill in the blog's name and address, and paste the return address below into
-		Authorization callback URL. Then copy the Client ID, choose Generate a new client secret, and copy the secret.
+		Members can sign in with GitHub as well as with the emailed link. It suits a blog about programming. Your live site needs https. <a href="https://galaxieblog.org/sign-in-options-and-two-step-sign-in##github" target="_blank" rel="noopener">How to set it up</a>
+		<cfif not membersOn><blockquote class="k-notification-info"><p>Member accounts are off, so nobody sees this button yet. Turn them on in <a href="javascript:createAdminInterfaceWindow(38, 'memberAccounts');">Blog Options &gt; Member Accounts</a>.</p></blockquote></cfif>
 	</td></tr>
 	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
 	<tr>
@@ -291,16 +266,8 @@ createAdminInterfaceWindow(127, 'google') opens at a panel: the key is the panel
 	<table align="center" class="k-content adminBlocks" width="100%" cellpadding="5" cellspacing="0" border="0" style="table-layout: fixed">
 	<colgroup><col style="width: 20%"><col></colgroup>
 	<tr><td colspan="2" class="#blockClass#">
-		Members can sign in with another service that uses OpenID Connect, such as Okta, Auth0, Keycloak or your organization's own, as
-		well as with the emailed link. This is only for members on the site: it never signs anyone in to the administrative site. The blog
-		trusts the email address this service says is verified, so only use a service you trust. Your live site has to use https://.<cfif not membersOn><br><br>Member accounts are off,
-		so nobody sees this button yet. Turn them on in <a href="javascript:createAdminInterfaceWindow(38, 'memberAccounts');">Blog Options &gt; Member Accounts</a>.</cfif>
-	</td></tr>
-	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
-	<tr><td colspan="2" class="#blockClass#">
-		In the service, create a client (some call it an application) for a web app that signs people in with a code. Paste the return
-		address below into its redirect URI. Then copy its client ID, its client secret, and its discovery address: the address that ends
-		in /.well-known/openid-configuration.
+		Members can sign in with Okta, Auth0, Keycloak or another OpenID Connect service. The blog trusts the email address it gives, so use only a service you trust. <a href="https://galaxieblog.org/sign-in-options-and-two-step-sign-in##openid" target="_blank" rel="noopener">How to set it up</a>
+		<cfif not membersOn><blockquote class="k-notification-info"><p>Member accounts are off, so nobody sees this button yet. Turn them on in <a href="javascript:createAdminInterfaceWindow(38, 'memberAccounts');">Blog Options &gt; Member Accounts</a>.</p></blockquote></cfif>
 	</td></tr>
 	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
 	<tr>
@@ -365,9 +332,7 @@ createAdminInterfaceWindow(127, 'google') opens at a panel: the key is the panel
 	<tr><td colspan="2" class="#blockClass#"><h4 class="adminBlockHeading">Turn it on</h4></td></tr>
 	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
 	<tr><td colspan="2" class="#blockClass#">
-		People on your Windows network can sign in to the administrative site with their Windows account, without a password. Signing in
-		with a user name and password always keeps working, so a Windows problem can't lock you out. The web server needs one setting too:
-		Windows Authentication on the <strong>signin/windows</strong> folder (see the docs).
+		People on your network sign in to the admin site with their Windows account. Your password keeps working too, and the web server needs one setting. <a href="https://galaxieblog.org/sign-in-options-and-two-step-sign-in##windows" target="_blank" rel="noopener">How to set it up</a>
 	</td></tr>
 	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
 	<tr>
@@ -395,7 +360,7 @@ createAdminInterfaceWindow(127, 'google') opens at a panel: the key is the panel
 			<label class="sioModeChoice"><input type="radio" name="sioMode" id="sioModeSimple" value="simple" class="k-radio"> <strong>Default (simple)</strong><br>
 				<span class="k-form-hint">Give each person their Windows account in Users. They sign in with the role they have there.</span></label>
 			<label class="sioModeChoice"><input type="radio" name="sioMode" id="sioModeDirectory" value="directory" class="k-radio"> <strong>LDAP or Active Directory</strong><br>
-				<span class="k-form-hint">Each person's role comes from their groups in your directory, using the groups you map below. Setting it up takes a working knowledge of your Active Directory or LDAP server: its address, where people and groups are kept, and an account that can read them. If you're not sure, ask your IT team or choose Default (simple).</span></label>
+				<span class="k-form-hint">Each person's role comes from their groups in your directory, using the groups you map below. It needs your directory's address and an account that can read it. <a href="https://galaxieblog.org/sign-in-options-and-two-step-sign-in##windows-directory" target="_blank" rel="noopener">Learn more</a></span></label>
 		</td>
 	</tr>
 	<tr class="blockSpacer sioSimpleOnly"><td colspan="2" class="border #blockClass#"></td></tr>
@@ -494,9 +459,7 @@ createAdminInterfaceWindow(127, 'google') opens at a panel: the key is the panel
 	<tr><td colspan="2" class="#blockClass#"><h4 class="adminBlockHeading">Groups and roles</h4></td></tr>
 	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
 	<tr><td colspan="2" class="#blockClass#">
-		Which directory group gives which role. Type the group's name (eg. Web Editors) or its full name (CN=Web Editors,OU=Groups,DC=example,DC=org).
-		Someone in several mapped groups gets all of their roles. Roles are set again at every sign-in, so taking someone out of a group takes
-		effect the next time they sign in. Galaxie never makes anyone an Administrator unless a group here says so.
+		Which directory group gives which role, eg. Web Editors. Roles are set again at every sign-in. <a href="https://galaxieblog.org/sign-in-options-and-two-step-sign-in##windows-groups" target="_blank" rel="noopener">Learn more</a>
 	</td></tr>
 	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
 	<tr>
@@ -691,10 +654,11 @@ createAdminInterfaceWindow(127, 'google') opens at a panel: the key is the panel
 	function offNote(svc) {
 		var box = $("#sio" + svc.name + "Enabled");
 		var note = box.closest("td").find(".sioOffNote");
-		if (!note.length) { note = $('<div class="sioOffNote" style="margin-top: 6px;"></div>').appendTo(box.closest("td")); }
+		// A notice about the blog's state, so it is an info callout (5.3 beta 2).
+		if (!note.length) { note = $('<blockquote class="k-notification-info sioOffNote" style="margin: 8px 0 0;"><p></p></blockquote>').appendTo(box.closest("td")); }
 		var keysSaved = !!savedClientId[svc.key] && !!secretSaved[svc.key];
-		note.html("<strong>Not on yet.</strong> The client ID and secret are saved, but members won't see the " + title(svc) + " button until you check Turn on and click Save.")
-			.toggle(keysSaved && !box.is(":checked"));
+		note.find("p").html("<strong>Not on yet.</strong> The client ID and secret are saved, but members won't see the " + title(svc) + " button until you check Turn on and click Save.");
+		note.toggle(keysSaved && !box.is(":checked"));
 	}
 
 	function showTenant() { $("#sioMicrosoftTenantRow").toggle($("#sioMicrosoftAccounts").data("kendoDropDownList").value() === "one"); }

@@ -48,10 +48,8 @@
 <!---<cfmodule template="../tags/adminlayout.cfm" title="File Manager">--->
 
 	<cfoutput>
-	<p>
-	This tool lets you manage the files on your blog. <b>WARNING: Deletes are FINAL.</b> 
-	If you do not know what you are doing, step away from the browser. 
-	</p>
+	<p>This tool lets you manage the files on your blog.</p>
+	<blockquote class="k-notification-warning"><p><b>Deletes are final.</b> A deleted file can't be brought back, and deleting the wrong one can break your site.</p></blockquote>
 	</cfoutput>
 	
 	<cfif structKeyExists(variables, "errors") and arrayLen(errors)>

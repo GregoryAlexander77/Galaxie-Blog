@@ -54,13 +54,14 @@ be compared (assets/js/galaxieDiff.js). --->
 			</cfif>
 			<cfif not prDeleted or arrayLen(prList) gt 1>
 			<ul class="prIntroList">
-				<cfif not prDeleted><li><b>Restore</b> puts a copy's title, description and text back in the post editor and closes this window. Nothing is saved yet: click Submit in the post editor to keep it.</li></cfif>
+				<cfif not prDeleted><li><b>Restore</b> puts a copy's title, description and text back in the post editor and closes this window.</li></cfif>
 				<cfif arrayLen(prList) gt 1>
 				<li><b>Changes</b> shows what that save changed.</li>
 				<li>To compare any two copies, check them, then <a href="javascript:void(0);" onclick="prCompareChecked();">compare the two checked</a>.</li>
 				</cfif>
 			</ul>
 			</cfif>
+			<cfif not prDeleted><blockquote class="k-notification-info"><p>Restoring saves nothing yet: click Submit in the post editor to keep it.</p></blockquote></cfif>
 		</td></tr>
 	</table>
 	<cfif not arrayLen(prList)>

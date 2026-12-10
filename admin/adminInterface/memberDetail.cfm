@@ -393,7 +393,7 @@ ProxyController.cfc's setMemberStatus, adminDeleteMember and adminExportPersonDa
 	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
 	<tr><td colspan="2" class="#blockClass#"><h4 class="adminBlockHeading">Delete</h4></td></tr>
 	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
-	<tr><td colspan="2" class="#blockClass#">Deletes everything about them<cfif detailHasAccount>: their account (they're signed out everywhere),<cfelse>:</cfif> their email subscriptions<cfif not structIsEmpty(detailProfile)> and their profile on the site</cfif>. On past bookings, sign-ups and forms, their name, email, phone and answers become "Deleted person"; the dates and amounts stay for your records. Comments they wrote stay as they are. This can't be undone.</td></tr>
+	<tr><td colspan="2" class="#blockClass#"><blockquote class="k-notification-warning"><p>Deletes everything about them<cfif detailHasAccount>: their account (they're signed out everywhere),<cfelse>:</cfif> their email subscriptions<cfif not structIsEmpty(detailProfile)> and their profile on the site</cfif>. On past bookings, sign-ups and forms, their name, email, phone and answers become "Deleted person"; the dates and amounts stay for your records. Comments they wrote stay as they are. This can't be undone.</p></blockquote></td></tr>
 	<cfif arrayLen(detailBlockers)>
 	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
 	<tr>

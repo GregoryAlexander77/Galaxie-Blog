@@ -348,7 +348,7 @@ its refund window are in the Price section (2026-10-15). --->
 	<tr class="blockSpacer bookingTypePaidRow"><td colspan="2" class="border #blockClass#"></td></tr>
 	<cfif not application.payments.getStatus().ready>
 	<tr class="bookingTypePaidRow">
-		<td colspan="2" class="#blockClass#">Paying online needs your Stripe keys in <a href="javascript:createAdminInterfaceWindow(38, 'payments');">Blog Options &gt; Payments</a>. Until they're saved, clients see the price and pay at the session.</td>
+		<td colspan="2" class="#blockClass#"><blockquote class="k-notification-info"><p>Paying online needs your Stripe keys in <a href="javascript:createAdminInterfaceWindow(38, 'payments');">Blog Options &gt; Payments</a>. Until they're saved, clients see the price and pay at the session.</p></blockquote></td>
 	</tr>
 	<tr class="blockSpacer bookingTypePaidRow"><td colspan="2" class="border #blockClass#"></td></tr>
 	</cfif>

@@ -350,7 +350,7 @@
 	  <!-- Form content -->
 	  <tr valign="middle" height="30px">
 		<td valign="bottom" align="left" class="<cfoutput>#thisContentClass#</cfoutput>" colspan="<cfoutput>#thisColSpan#</cfoutput>">
-			If possible, you should always try to use SSL. However, this does require a certificate on the server and the site can be used without a SSL certificate. Be aware that your SEO score will suffer without SSL, and you may not be able to use any of the third party libraries that come with the blog, such as Bing maps or Disqus. Your security my also be impacted negatively.
+			Use https if your server has a certificate. Search engines and some of the blog's add-ons need it. <a href="https://galaxieblog.org/settings-and-options-explained#ssl" target="_blank" rel="noopener">Learn more</a>
 		</td>
 	  </tr>
 	  <tr height="1px">
@@ -373,7 +373,7 @@
 	  <!-- Rewrite rule -->
 	  <tr valign="middle" height="30px">
 		<td valign="bottom" align="left" class="<cfoutput>#thisContentClass#</cfoutput>" colspan="<cfoutput>#thisColSpan#</cfoutput>">
-			A 'Server Rewrite Rule' essentially removes the index.cfm from all of your public pages and makes it easier for the search engines to digest the content in a SEO friendly way. The server re-write rules are placed on the server. You may have to get your server or hosting administrator involved to get it working on the server. If you have a server rewite rule on the server, and you're sure that it works, check the box below so that Galaxie Blog can generate the proper links. Be sure that your server side rewrite rules work before checking this box as you may not be able to get bck into this site unless you have direct access to the database to disable this setting once it is checked.
+			Takes index.cfm out of your addresses. It needs a rule on your web server: check that the rule works before you check this. <a href="https://galaxieblog.org/settings-and-options-explained#rewrite-rules" target="_blank" rel="noopener">Learn more</a>
 		</td>
 	  </tr>
 	  <tr height="1px">
@@ -427,7 +427,7 @@
 	  <!-- Minimize c-->
 	  <tr valign="middle" height="30px">
 		<td valign="bottom" align="left" class="<cfoutput>#thisContentClass#</cfoutput>" colspan="<cfoutput>#thisColSpan#</cfoutput>">
-			Galaxie Blog removes the comments and unneeded white space from the html, JavaScript and CSS of the page in order to load the page quicker (see /models/HtmlMinifier.cfc). This setting should be checked when you are in a production environment to improve page performance. You may want to turn this off if you are trying to debug code as the code is much easier to read when it is not compressed.
+			Makes pages smaller and faster. Turn it off while you debug code. <a href="https://galaxieblog.org/settings-and-options-explained#minifying" target="_blank" rel="noopener">Learn more</a>
 		</td>
 	  </tr>
 	  <tr height="1px">
@@ -596,7 +596,7 @@
 	  <!-- Caching -->
 	  <tr valign="middle" height="30px">
 		<td valign="bottom" align="left" class="<cfoutput>#thisContentClass#</cfoutput>" colspan="<cfoutput>#thisColSpan#</cfoutput>">
-			Galaxie Blog's caching features enhances performance and should <b>be enabled in production environments</b>. However, you will want to disable caching until you are <b>completely</b> finished setting up your site. This option should be checked when you need to immediately see your changes reflected on the front end after making site changes or writing new code. 
+			Makes pages faster. Turn it off while you set up the site, so your changes show at once. <a href="https://galaxieblog.org/settings-and-options-explained#caching" target="_blank" rel="noopener">Learn more</a> 
 		</td>
 	  </tr>
 	  <tr height="1px">
@@ -763,7 +763,7 @@
 		<colgroup><col style="width: 20%"><col></colgroup>
 		<cfoutput>
 		  <tr>
-			<td colspan="2" class="#blockClass#">When you release, change or take down a post or page, your blog can tell Bing and the other search engines that use IndexNow (Yandex, Seznam, Naver and more), so they look at it again within minutes instead of on their next visit. Google doesn't use IndexNow; it finds your changes through your sitemap.</td>
+			<td colspan="2" class="#blockClass#">Tells Bing and other search engines right away when a post changes. <a href="https://galaxieblog.org/search-engines-and-feeds##indexnow" target="_blank" rel="noopener">Learn more</a></td>
 		  </tr>
 		  <tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
 		  <tr>
@@ -783,13 +783,13 @@
 		  <tr>
 			<td colspan="2" class="#blockClass#">
 				<cfif indexNowNotProd>
-					This is set up as a development site (Is Production isn't checked in <a href="javascript:createAdminInterfaceWindow(39);">Blog Settings</a>), so IndexNow is off. Check Is Production there first, then turn IndexNow on here.
+					<blockquote class="k-notification-info"><p>This is set up as a development site (Is Production isn't checked in <a href="javascript:createAdminInterfaceWindow(39);">Blog Settings</a>), so IndexNow is off. Check Is Production there first, then turn IndexNow on here.</p></blockquote>
 				<cfelseif indexNowTestSite>
-					This blog's address (#encodeForHtml(application.blogHostUrl)#) can't be reached from the internet, so nothing is sent from here. It works once the blog is on its own domain.
+					<blockquote class="k-notification-info"><p>This blog's address (#encodeForHtml(application.blogHostUrl)#) can't be reached from the internet, so nothing is sent from here. It works once the blog is on its own domain.</p></blockquote>
 				<cfelseif indexNowOn and len(indexNowKeyUrl)>
 					Your blog proves the changes come from it with a key file, made for you: <a href="#encodeForHtmlAttribute(indexNowKeyUrl)#" target="_blank" rel="noopener">#encodeForHtml(indexNowKeyUrl)#</a>. Keep that file where it is. Each change sent is written to the galaxieIndexNow log.
 				<cfelseif indexNowOn>
-					The key file couldn't be written to your blog's folder, so nothing can be sent yet. Check that ColdFusion or Lucee may write files there.
+					<blockquote class="k-notification-warning"><p>The key file couldn't be written to your blog's folder, so nothing can be sent yet. Check that ColdFusion or Lucee may write files there.</p></blockquote>
 				<cfelse>
 					When you turn it on, your blog makes a small key file in its folder, which tells the search engines the changes really come from your blog.
 				</cfif>
@@ -870,7 +870,7 @@
 		  </tr>
 		  <tr valign="middle" height="30px">
 			<td valign="bottom" align="left" class="<cfoutput>#thisContentClass#</cfoutput>" colspan="<cfoutput>#thisColSpan#</cfoutput>">
-				There are two Kendo UI libraries available: the open sourced version: and the Proffesional Edition which requires a license. This blog is fully functional using the open source free edition. Please check the box if you are using your own license for the commercial edition. If you change this setting, make sure to enter the path to the Kendo folder location that you're using below. 
+				Galaxie works with the free Kendo Core. Check this only if you have your own Kendo UI Professional license, and give its folder below. <a href="https://galaxieblog.org/settings-and-options-explained#kendo" target="_blank" rel="noopener">Learn more</a> 
 			</td>
 		  </tr>
 		  <tr height="1px">
@@ -912,7 +912,7 @@
 		  </tr>
 		  <tr valign="middle" height="30px">
 			<td valign="bottom" align="left" class="<cfoutput>#thisContentClass#</cfoutput>" colspan="<cfoutput>#thisColSpan#</cfoutput>">
-				Kendo UI Professional is a much larger download than Kendo Core. Since 5.0, public-facing pages always load Kendo Core, also when you are signed in, and a post that needs a Professional widget (e.g. it embeds a Kendo Grid) loads Professional by itself. The administrative pages use Kendo Professional. 
+				Public pages always load the smaller Kendo Core; a post that needs a Professional widget loads it by itself. <a href="https://galaxieblog.org/settings-and-options-explained#kendo" target="_blank" rel="noopener">Learn more</a> 
 			</td>
 		  </tr>
 		  <tr height="1px">
@@ -953,9 +953,7 @@
 		  </tr>
 		  <tr valign="middle" height="30px">
 			<td valign="bottom" align="left" class="<cfoutput>#thisContentClass#</cfoutput>" colspan="<cfoutput>#thisColSpan#</cfoutput>">
-				Only change this setting if you plan on moving the Kendo Core folder or if you use your own personal Kendo UI Professional license.<br/>
-				It is the web address of the folder that holds Kendo's js and styles folders, from the site root, eg. /blog/assets/libs/kendo/2021R1/ (or /assets/libs/kendo/2021R1/ when the blog is at the site root).<br/>
-				Note: the blog is tested with Kendo UI Professional 2021 R1 (2021.1.119). Use 2020 or later: earlier versions (eg. 2019) draw checkboxes and radio buttons differently, so the admin site shows plain ones.
+				The web address of the folder that holds Kendo's js and styles folders, eg. /assets/libs/kendo/2021R1/. Change it only if you moved Kendo or use your own Professional license (2020 or later). <a href="https://galaxieblog.org/settings-and-options-explained#kendo" target="_blank" rel="noopener">Learn more</a>
 			</td>
 		  </tr>
 		  <tr height="1px">
@@ -1019,7 +1017,7 @@
 		  </tr>
 		  <tr>
 			<td colspan="2" class="<cfoutput>#thisContentClass#</cfoutput>">
-				<p>Sets the site-wide defaults for image and video uploads. The image quality slider pre-fills the same slider shown on each upload - admins can still nudge it per image, but this is where it starts. Pictures in posts are made smaller as you upload them, and your readers get a small WebP copy. GIFs, and pictures uploaded at 100%, stay as they are. The video size limit rejects an enclosure video upload outright once it crosses this size, before it ever reaches the site's videos folder.</p>
+				<p>The starting quality and size for new uploads, and the largest video you can upload. <a href="https://galaxieblog.org/image-optimization-and-webp#quality" target="_blank" rel="noopener">Learn more</a></p>
 			</td>
 		  </tr>
 		  <!-- Border -->
@@ -1118,7 +1116,7 @@
 		  </tr>
 		  <tr>
 			<td colspan="2" class="<cfoutput>#thisContentClass#</cfoutput>">
-				<p>What shows in place of a post's missing image, for posts with no enclosure at all. "Generic" keeps today's plain placeholder image. "Generated CSS Gradients" shows a unique color-gradient banner per post - a deterministic gradient built from the post itself, not an AI-generated image, and nothing to upload or manage. "Pool Photo" shows either a single photo or a small carousel (see Pool Display below) drawn from a shared pool you upload once (Manage Hero Image Pool, elsewhere in the admin) - which image(s) a post gets is picked deterministically from the post's own ID, not randomly, so the same post always shows the same picture(s) instead of reshuffling on every visit. Pool Image Count controls how many images the carousel shows per post. "None" removes the image area entirely, for a text-only look. Pool falls back to Generated CSS Gradients automatically until that pool has at least one image in it.</p>
+				<p>What a post with no picture shows. <a href="https://galaxieblog.org/fallbacks-and-hero-pictures" target="_blank" rel="noopener">Learn more</a></p>
 			</td>
 		  </tr>
 		  <tr height="2px">
@@ -1456,7 +1454,7 @@
 		<cfif paymentSettings.secretsUnreadable>
 		  <tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
 		  <tr>
-			<td class="#blockClass#" colspan="2"><b>Your saved Stripe secrets can't be read any more</b> (galaxie.ini.cfm, which holds the key they were saved with, was replaced). Enter them again below.</td>
+			<td class="#blockClass#" colspan="2"><blockquote class="k-notification-warning"><p><b>Your saved Stripe secrets can't be read any more</b> (galaxie.ini.cfm, which holds the key they were saved with, was replaced). Enter them again below.</p></blockquote></td>
 		  </tr>
 		</cfif>
 		  <tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
@@ -1485,7 +1483,7 @@
 			</td>
 		  </tr>
 		  <tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
-		  <tr><td colspan="2" class="#blockClass#">While test mode is checked, the test keys are used and no real money moves: pay with Stripe's test card 4242 4242 4242 4242, any future date and any 3 digits. Uncheck it when you're ready to take real payments.</td></tr>
+		  <tr><td colspan="2" class="#blockClass#"><blockquote class="k-notification-info"><p>While test mode is checked, the test keys are used and no real money moves: pay with Stripe's test card 4242 4242 4242 4242, any future date and any 3 digits. Uncheck it when you're ready to take real payments.</p></blockquote></td></tr>
 		  <tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
 		  <tr><td colspan="2" class="#blockClass#"><cfif paymentStatus.ready>Ready to take #paymentStatus.testMode ? 'test' : 'real'# payments.<cfelse>Still needed for #paymentStatus.testMode ? 'test' : 'real'# payments: #encodeForHtml(arrayToList(paymentStatus.missing, ', '))#.</cfif></td></tr>
 		  <tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
@@ -1557,7 +1555,7 @@
 		  <tr><td colspan="2" class="#blockClass#"><h4 class="adminBlockHeading">Webhook</h4></td></tr>
 		  <tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
 		  <tr>
-			<td colspan="2" class="#blockClass#">Stripe tells the blog when a payment goes through by sending a signed message to the address below; a booking is only confirmed as paid when one arrives. In your Stripe dashboard, search for <b>webhooks</b> and click <b>+ Add destination</b>. Check the events checkout.session.completed, checkout.session.async_payment_succeeded, checkout.session.expired and charge.refunded (search for each one) and click Continue, choose <b>Webhook endpoint</b>, and paste this address as the Endpoint URL. On the new destination's page, click <b>Reveal</b> under Signing secret and paste the secret (whsec_...) above. Test and live mode each need their own destination.</td>
+			<td colspan="2" class="#blockClass#">Stripe tells your blog when a payment goes through. Add this address in Stripe as a webhook and paste its signing secret above. <a href="https://galaxieblog.org/taking-payments-with-stripe##the-webhook" target="_blank" rel="noopener">How to set it up</a></td>
 		  </tr>
 		  <tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
 		  <tr><td colspan="2" class="#blockClass#">Click it to select it for copying.</td></tr>
@@ -1618,7 +1616,7 @@
 		  <cfif not application.members.canSendEmail()>
 		  <tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
 		  <tr>
-			<td colspan="2" class="#blockClass#"><b>Visitors can't sign in yet:</b> sign-in links are sent by email, and the blog's email address isn't filled in. Add it in <a href="javascript:createAdminInterfaceWindow(39);">Blog Settings</a><cfif memberSettings.enabled>; member accounts appear on the site as soon as it is</cfif>.</td>
+			<td colspan="2" class="#blockClass#"><blockquote class="k-notification-warning"><p><b>Visitors can't sign in yet:</b> sign-in links are sent by email, and the blog's email address isn't filled in. Add it in <a href="javascript:createAdminInterfaceWindow(39);">Blog Settings</a><cfif memberSettings.enabled>; member accounts appear on the site as soon as it is</cfif>.</p></blockquote></td>
 		  </tr>
 		  <script>
 			$("##memberAccountsEnabled").on("change", function() {
@@ -1643,7 +1641,7 @@
 		  <tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
 		  <!--- Liked by (2026-12-07, owner): no name attribute, so it isn't sent to saveBlogOptions; postOptionsResult saves it. --->
 		  <tr>
-			<td colspan="2" class="#blockClass#">When a member likes a comment while signed in, the comment can show their name: "Liked by Ann, Bob and 3 others". Only the names people already show here are used: a member's own name, which they can turn off in My account (a notice by the like button tells them), and yours when you like a comment while signed in to the admin site. Likes from visitors who aren't signed in are counted, never named. Likes on posts never show names.</td>
+			<td colspan="2" class="#blockClass#">Show who liked a comment, eg. "Liked by Ann, Bob and 3 others". Only members who are signed in are named. <a href="https://galaxieblog.org/comments-and-moderation##comment-likes" target="_blank" rel="noopener">Learn more</a></td>
 		  </tr>
 		  <tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
 		  <tr>
@@ -1678,7 +1676,7 @@
 		<colgroup><col style="width: 20%"><col></colgroup>
 		<cfoutput>
 		  <tr>
-			<td colspan="2" class="#blockClass#">While someone is reading, the page checks every so often whether anything has changed, and shows new comments as they come in: on the post, under each post on the front page, and in Recent Comments. The open Comments grid in the admin site updates itself too. Each check is tiny: nothing is read from the database unless something changed, and nothing is checked while the page is in a hidden tab.</td>
+			<td colspan="2" class="#blockClass#">New comments show while someone is reading, without reloading the page. <a href="https://galaxieblog.org/comments-and-moderation##new-comments-appear-on-their-own" target="_blank" rel="noopener">Learn more</a></td>
 		  </tr>
 		  <tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
 		  <tr>
@@ -1995,7 +1993,7 @@
 			<td colspan="2" class="<cfoutput>#thisContentClass#</cfoutput>"> 
 				<p>Google Analytics may be incorporated to determine your page traffic trends. To use Google Analytics, you must first obtain a free Google GTAG string, see <a href="https://developers.google.com/tag-platform/gtagjs/install">https://developers.google.com/tag-platform/gtagjs/install</a> for more information.</p>
 				
-				<p>To use Google Analytics, enter in the GTAG strings below (ie G-XXXXXX). If you have more than one GTAG string, separate them with comma's. You can enter as many GTAG strings below as you need. You don't need to do anything else other than to enter in your GTAG string(s), if a string is found, Galaxie Blog will configure Google Analytics for you.</p>
+				<p>Your Google Analytics IDs (eg. G-XXXXXX), separated by commas. That's all it needs. <a href="https://galaxieblog.org/settings-and-options-explained#google-analytics" target="_blank" rel="noopener">Learn more</a></p>
 			</td>
 		  </tr>
 		  <!-- Border -->
@@ -2070,7 +2068,7 @@
 		  </tr>
 		  <tr height="1px">
 			  <td align="left" valign="top" colspan="2" class="<cfoutput>#thisContentClass#</cfoutput>">
-			  	Galaxie Blog has the ability to generate static maps and map routes using the Azure Maps API. To generate a static or route, create or edit a post and click on the <b>Enclosure Editor</b> button. This will bring up an editor and it will allow you to easilly generate both static and map routes using a wysiwyg interface.  You may also embed maps within any post. You will need to sign up for an Azure maps API key to add this functionality. With moderate usage, this key is free, however, you should check the Azure Maps site for pricing information.
+			  	Maps and routes in posts need an Azure Maps key. <a href="https://galaxieblog.org/settings-and-options-explained#maps" target="_blank" rel="noopener">Learn more</a>
 			  </td>
 		  </tr>
 		  <!-- Border -->
@@ -2131,7 +2129,7 @@
 		  </tr>
 		  <tr height="1px">
 			  <td align="left" valign="top" colspan="2" class="<cfoutput>#thisContentClass#</cfoutput>">
-			  	Disqus is an optional library that you can use to allow users to interact with your site and add comments. Disqus is fully integrated into Galaxie Blog and it only needs a few free keys provided by Disqus. There are some advantages and disadvantages to consider when using Disqus. It offers numerous tools to analyze your users and can cut down on spam significantly, however, it also requires the users to log into their own social media account to interact with your site. This may limit the number of comments that you receive on your site. It also requies loading additional external libraries that may cause a small performance hit if you choose to use it. Please see the Disqus site at <a href="https://disqus.com/">https://disqus.com/</a> for more information.
+			  	Comments through Disqus instead of Galaxie's own. It needs your free Disqus keys. <a href="https://galaxieblog.org/settings-and-options-explained#disqus" target="_blank" rel="noopener">Learn more</a>
 			  </td>
 		  </tr>
 		  <!-- Border -->
@@ -2391,7 +2389,7 @@
 		  </tr>
 		  <tr>
 			<td colspan="2" class="<cfoutput>#thisContentClass#</cfoutput>"> 
-				<p>GreenSock (GSAP) is a free animation library. Galaxie Blog uses it for scenes and for the older parallax (ScrollMagic) posts, and loads it only on pages that use an animation. When it is switched off, scenes on posts show their pictures and text without movement, and the Scenes windows explain how to switch it back on.</p>
+				<p>The animation library that scenes use. It loads only on pages that need it. <a href="https://galaxieblog.org/settings-and-options-explained#greensock" target="_blank" rel="noopener">Learn more</a></p>
 			</td>
 		  </tr>
 		  <!-- Border -->
@@ -2487,7 +2485,7 @@
 		  </tr>
 		  <tr height="1px">
 			  <td align="left" valign="top" colspan="2" class="<cfoutput>#thisContentClass#</cfoutput>">
-			  	Bing Maps will retire for free user accounts on June 30th 2025. If you have an enterprise account, Bing Maps for enterprise clients can still be used until June 30th 2028. If you're looking for map capabilities and you're not an enterprise customer, create an Azure Maps account and enter your key in the Azure Maps field above.
+			  	<blockquote class="k-notification-warning"><p>Bing Maps will retire for free user accounts on June 30th 2025. If you have an enterprise account, Bing Maps for enterprise clients can still be used until June 30th 2028. If you're looking for map capabilities and you're not an enterprise customer, create an Azure Maps account and enter your key in the Azure Maps field above.</p></blockquote>
 			  </td>
 		  </tr>
 		  <!-- Border -->

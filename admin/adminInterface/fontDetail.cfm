@@ -71,7 +71,7 @@
 	  </tr> 
 	  <tr valign="middle" height="30px">
 		<td valign="bottom" align="left" class="<cfoutput>#thisContentClass#</cfoutput>" colspan="<cfoutput>#thisColSpan#</cfoutput>">
-			<p>The fonts are loaded dynamically when a font is assigned to particular set of content of a theme. A font can be assigned to the body, the title header, and the menu script at the top of the page. Fonts can also be used when making a post in the post editor. If you are using different fonts using the theme interface you don't  need to load the font in your code, it will be loaded automatically.</p> 
+			<p>A font loads by itself wherever a theme or post uses it. <a href="https://galaxieblog.org/the-theme-settings-and-fonts#fonts-are-stored-in-the-blog" target="_blank" rel="noopener">Learn more</a></p> 
 			<p>If you are writing your own display oriented code click on the use font button to load the font automatically. However, be aware that loading too many fonts will slow the page down as they consume resources to load.</p>
 		</td>
 	  </tr>

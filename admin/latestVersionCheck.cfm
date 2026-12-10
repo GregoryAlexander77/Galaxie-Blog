@@ -90,9 +90,9 @@
 
 	<cfif arrayLen(missedReleases)>
 		<cfoutput>
-			<p class="k-block k-error-colored">Your Galaxie Blog installation is out of date. You are running version #encodeForHTML(installedVersion)# and the latest release is <b>#encodeForHTML(latest.number)#</b><cfif isDate(latest.date)>, which was released on #dateFormat(latest.date, 'long')#</cfif>.</p>
-			<p class="k-block k-warning-colored">When updating the files, be sure not to overwrite your '/config/galaxie.ini.cfm' file! Doing so will reset your blog's settings and start the installer again.<br/>
-			As with any software update, please back up the codebase and the database first.</p>
+			<blockquote id="galaxieOutOfDate" class="k-notification-warning"><p>Your Galaxie Blog installation is out of date. You are running version #encodeForHTML(installedVersion)# and the latest release is <b>#encodeForHTML(latest.number)#</b><cfif isDate(latest.date)>, which was released on #dateFormat(latest.date, 'long')#</cfif>.</p></blockquote>
+			<blockquote class="k-notification-warning"><p>When updating the files, be sure not to overwrite your '/config/galaxie.ini.cfm' file! Doing so will reset your blog's settings and start the installer again.<br/>
+			As with any software update, please back up the codebase and the database first.</p></blockquote>
 
 			<cfloop array="#missedReleases#" index="release">
 				<h4>Version #encodeForHTML(release.number)#<cfif isDate(release.date)> (#dateFormat(release.date, 'long')#)</cfif></h4>
@@ -127,12 +127,12 @@
 		</cfoutput>
 	<cfelseif val(installedVersion) eq val(latest.number)>
 		<cfoutput>
-			<p class="k-block k-success-colored">You're running Galaxie Blog version #encodeForHTML(installedVersion)#, the latest version.</p>
+			<blockquote class="k-notification-success"><p>You're running Galaxie Blog version #encodeForHTML(installedVersion)#, the latest version.</p></blockquote>
 		</cfoutput>
 	<cfelse>
 		<!--- The installed version is newer than the newest release that is published (ie a version that is being tested). --->
 		<cfoutput>
-			<p class="k-block k-success-colored">You're running Galaxie Blog version #encodeForHTML(installedVersion)#, which is newer than the latest published release (#encodeForHTML(latest.number)#).</p>
+			<blockquote class="k-notification-success"><p>You're running Galaxie Blog version #encodeForHTML(installedVersion)#, which is newer than the latest published release (#encodeForHTML(latest.number)#).</p></blockquote>
 		</cfoutput>
 	</cfif>
 

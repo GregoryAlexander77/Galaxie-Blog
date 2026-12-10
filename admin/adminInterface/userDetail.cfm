@@ -1156,9 +1156,9 @@
 	  <tr class="twoStepCodesRow" style="display: none;">
 		<td class="#twoStepClass#" align="right" valign="top">Save these:</td>
 		<td class="#twoStepClass#">
-			These are your recovery codes. If you lose your phone, each one signs you in once in place of a code from your
+			<blockquote class="k-notification-warning"><p>These are your recovery codes. If you lose your phone, each one signs you in once in place of a code from your
 			authenticator app. Keep them somewhere safe away from your phone, such as a password manager or a printed copy.
-			They won't be shown again.
+			<b>They won't be shown again.</b></p></blockquote>
 			<div id="twoStepCodeList" style="font-family: monospace; font-size: 1.1em; letter-spacing: 1px; margin: 10px 0; display: grid; grid-template-columns: repeat(2, max-content); column-gap: 40px; row-gap: 4px;"></div>
 			<button type="button" id="twoStepCopyCodes" class="k-button" title="Copy the recovery codes">Copy</button>
 			<button type="button" id="twoStepCodesSaved" class="k-button k-primary" title="Hide the codes; they are not shown again" style="margin-left: 10px;">I've saved them</button>
@@ -1830,7 +1830,7 @@
 	  </tr>
 	  <tr>
 		<td colspan="2" class="<cfoutput>#thisContentClass#</cfoutput>">
-			<strong>This person asked for access with Windows.</strong> Give them a role to let them in, or delete the user to turn them away.
+			<blockquote class="k-notification-info"><p><strong>This person asked for access with Windows.</strong> Give them a role to let them in, or delete the user to turn them away.</p></blockquote>
 		</td>
 	  </tr>
 	  </cfif>

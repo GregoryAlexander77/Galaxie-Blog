@@ -99,9 +99,9 @@
 		postRedirectType = getPost[1]['RedirectType'];
 		if (postRemoved) {
 			if (len(postRedirectUrl)) {
-				postRemovedHtml = '<div class="k-block k-error-colored" align="left"><p>This post has been removed and there is a <a href="javascript:promptForUrlRedirect()">#postRedirectType# URL redirect</a> in place.</p><p>You may permanently <a href="javascript:deletePost();">delete it</a>, however, doing so will delete the redirect as well.</p></div>';
+				postRemovedHtml = '<blockquote class="k-notification-warning"><p>This post has been removed and there is a <a href="javascript:promptForUrlRedirect()">#postRedirectType# URL redirect</a> in place.</p><p>You may permanently <a href="javascript:deletePost();">delete it</a>, however, doing so will delete the redirect as well.</p></blockquote>';
 			} else {
-				postRemovedHtml = '<p class="k-block k-error-colored" align="left">This post has been removed. You may permanently <a href="javascript:deletePost();">delete it</a>.</p>';
+				postRemovedHtml = '<blockquote class="k-notification-warning"><p>This post has been removed. You may permanently <a href="javascript:deletePost();">delete it</a>.</p></blockquote>';
 			}
 		}
 	</cfscript>

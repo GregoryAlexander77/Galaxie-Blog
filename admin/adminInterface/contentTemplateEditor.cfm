@@ -234,17 +234,15 @@
 				
 				<cfcase value="compositeHeaderDesktop">
 					<p>The blog background image will cover the background. Make sure that the image is compressed.</p>
-					<p>Note: we are not yet supporting .webp file uploads. Instead upload them manually and link to them. The webp images will also show up as a broken image in the editor unfortunately.</p>
 				</cfcase>
 				<cfcase value="compositeHeaderMobile">
 					<p>The blog background image will cover the background. Make sure that the image is compressed.</p>
-					<p>Note: we are not yet supporting .webp file uploads. Instead upload them manually and link to them. The webp images will also show up as a broken image in the editor unfortunately.</p>
 				</cfcase>
 				<cfcase value="navigationMenuDesktop">
-					The menu at the top of the blog is driven by a simple unordered HTML list. The outer bullets drive the menu and indented bullets within a menu option are the submenu's. Make sure that an anchor link surrounds each item in the list.
+					The menu is a bulleted list of links: indented bullets are the submenus. <a href="https://galaxieblog.org/the-windows-and-the-navigation-menu#the-navigation-menu" target="_blank" rel="noopener">Learn more</a>
 				</cfcase>
 				<cfcase value="navigationMenuMobile">
-					The menu at the top of the blog is driven by a simple unordered HTML list. The outer bullets drive the menu and indented bullets within a menu option are the submenu's. Make sure that an anchor link surrounds each item in the list. You will want to test any changes as mobile devices are limited in width.
+					The menu is a bulleted list of links: indented bullets are the submenus. Phones are narrow, so try it on one. <a href="https://galaxieblog.org/the-windows-and-the-navigation-menu#the-navigation-menu" target="_blank" rel="noopener">Learn more</a>
 				</cfcase>
 				
 			</cfswitch>

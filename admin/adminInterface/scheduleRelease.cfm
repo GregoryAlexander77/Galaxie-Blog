@@ -114,7 +114,7 @@
 <cfif alreadyReleased>
   <tr height="30px">
 	<td align="left" class="<cfoutput>#thisContentClass#</cfoutput>" colspan="2">
-		This post is already released, so there is nothing to schedule. Uncheck Released on the post first if you want to take it down and schedule it for later instead.
+		<blockquote class="k-notification-info"><p>This post is already released, so there is nothing to schedule. Uncheck Released on the post first if you want to take it down and schedule it for later instead.</p></blockquote>
 	</td>
   </tr>
 <cfelse>

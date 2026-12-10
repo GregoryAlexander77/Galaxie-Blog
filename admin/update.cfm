@@ -42,10 +42,12 @@
 	<title>Update the database</title>
 	<style>
 		body { font-family: Arial, Helvetica, sans-serif; max-width: 760px; margin: 40px auto; padding: 0 20px; color: #333; line-height: 1.45; }
-		.box { padding: 12px 16px; border-radius: 4px; margin: 16px 0; }
-		.warning { background: #fff4ce; border: 1px solid #e0c14a; }
-		.success { background: #e3f6e3; border: 1px solid #7cc47c; }
-		.error { background: #fde2e2; border: 1px solid #d77; }
+		/* Drawn like the admin site's callouts (5.3 beta 2): a faint wash and a strong left stripe. */
+		.box { padding: 10px 16px; border-radius: 4px; margin: 16px 0; border-style: solid; border-width: 1px 1px 1px 5px; }
+		.box > :first-child { margin-top: 0; } .box > :last-child { margin-bottom: 0; }
+		.warning { background: #fff8e1; border-color: #f0b400; }
+		.success { background: #edf7ed; border-color: #37b400; }
+		.error { background: #fdecea; border-color: #f31700; }
 		button { font-size: 16px; padding: 8px 18px; cursor: pointer; }
 		li { margin: 3px 0; }
 	</style>
@@ -81,7 +83,7 @@
 		<cfelse>
 			<p>There are no data changes in this update. The database only needs to be marked with the new version.</p>
 		</cfif>
-		<p>As with any update, please make a backup of your database first. Your posts, settings and users are not changed by the update, and it is safe to run more than once.</p>
+		<div class="box warning"><p>Make a backup of your database first. Your posts, settings and users are not changed by the update, and it is safe to run more than once.</p></div>
 		<p><button type="button" id="runUpdateButton">Update Galaxie Blog's database</button></p>
 		</div>
 		<div id="updateResult"></div>

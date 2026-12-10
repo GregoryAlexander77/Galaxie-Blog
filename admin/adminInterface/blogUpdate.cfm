@@ -39,11 +39,11 @@
 	<cfoutput>
 	<div id="databaseUpdate">
 		<cfif not databaseUpdateStatus.updateNeeded>
-			<p id="databaseUpToDate" class="k-block k-success-colored">The database is up to date (version #encodeForHTML(databaseUpdateStatus.databaseVersion)#).</p>
+			<blockquote id="databaseUpToDate" class="k-notification-success"><p>The database is up to date (version #encodeForHTML(databaseUpdateStatus.databaseVersion)#).</p></blockquote>
 		<cfelse>
 			<div id="databaseUpdateIntro">
-			<p class="k-block k-warning-colored"><b>Galaxie Blog needs to finish updating.</b><br/>
-			The files that you uploaded are version #encodeForHTML(databaseUpdateStatus.codeVersion)#, but the blog's database tables are still at version #encodeForHTML(databaseUpdateStatus.databaseVersion)#. Press the button below to bring them up to date.</p>
+			<blockquote class="k-notification-warning"><p><b>Galaxie Blog needs to finish updating.</b><br/>
+			The files that you uploaded are version #encodeForHTML(databaseUpdateStatus.codeVersion)#, but the blog's database tables are still at version #encodeForHTML(databaseUpdateStatus.databaseVersion)#. Press the button below to bring them up to date.</p></blockquote>
 			<cfif arrayLen(databaseUpdateStatus.pending)>
 				<p>These updates will be run, in order:</p>
 				<ul>
@@ -54,7 +54,7 @@
 			<cfelse>
 				<p>There are no data changes in this update. The database only needs to be marked with the new version.</p>
 			</cfif>
-			<p>As with any update, please make a backup of your database first. Your posts, settings and users are not changed by the update, and it is safe to run more than once.</p>
+			<blockquote class="k-notification-warning"><p>Make a backup of your database first. Your posts, settings and users are not changed by the update, and it is safe to run more than once.</p></blockquote>
 			<p><button type="button" id="runDatabaseUpdateButton" class="k-button k-primary" title="Bring the database up to the version of the files; asks first">Update Galaxie Blog's database</button></p>
 			</div><!---<div id="databaseUpdateIntro">--->
 			<div id="databaseUpdateResult"></div>
@@ -87,7 +87,7 @@
 						showDatabaseUpdateResult(data);
 					}).fail(function() {
 						$("#runDatabaseUpdateButton").prop("disabled", false);
-						$("#databaseUpdateResult").html("<p class='k-block k-error-colored'>The update could not be run. Please make sure that you are still logged in and try again.</p>");
+						$("#databaseUpdateResult").html("<blockquote class='k-notification-error'><p>The update could not be run. Please make sure that you are still logged in and try again.</p></blockquote>");
 					});
 				}
 			});
@@ -98,7 +98,7 @@
 			<!--- A failed token check returns a string, not an object. --->
 			if (typeof data !== 'object' || data === null) {
 				$("#runDatabaseUpdateButton").prop("disabled", false);
-				$result.append($("<p class='k-block k-error-colored'>").text("The update could not be run. Please reload the page and try again."));
+				$result.append($("<blockquote class='k-notification-error'>").text("The update could not be run. Please reload the page and try again."));
 				return;
 			}
 			if (data.success) {
@@ -106,10 +106,10 @@
 				$("#databaseUpdateIntro").remove();
 				<!--- The icon caption on the admin page said that an update was needed. --->
 				$("#BlogUpdate .caption").text("Blog Updates");
-				$result.append($("<p class='k-block k-success-colored'>").text(data.message));
+				$result.append($("<blockquote class='k-notification-success'>").text(data.message));
 			} else {
 				$("#runDatabaseUpdateButton").prop("disabled", false);
-				$result.append($("<p class='k-block k-error-colored'>").text(data.message));
+				$result.append($("<blockquote class='k-notification-error'>").text(data.message));
 			}
 			<!--- After a good update, only the lines that need the owner's attention (2026-12-03). After a problem, every line. --->
 			var lines = $.grep(data.log || [], function(line) {
@@ -138,8 +138,8 @@
 		function checkLatestRelease() {
 			$("#recentVersionCheck").show();
 			$("#upgradeDetails").html("<p>Checking to see if there is a newer version of the blog. Please wait.</p>").load("latestVersionCheck.cfm?version=<cfoutput>#fileSystemBlogVersion#</cfoutput>&dbBlogVersion=<cfoutput>#dbBlogVersion#</cfoutput>", function() {
-				<!--- The red message says that the files are out of date. --->
-				if ($("#upgradeDetails .k-error-colored").length) { $("#databaseUpToDate").hide(); }
+				<!--- The message that says the files are out of date. --->
+				if ($("#galaxieOutOfDate").length) { $("#databaseUpToDate").hide(); }
 			});
 		}
 		<cfif not databaseUpdateStatus.updateNeeded>checkLatestRelease();</cfif>

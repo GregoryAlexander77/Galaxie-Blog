@@ -20,7 +20,8 @@ window (130) for it. Opened from the Blog Posts and Pages windows. --->
 	<table class="k-content adminBlocks" width="100%" cellpadding="5" cellspacing="0">
 		<tr><td class="#dpBlockClass#">
 			Posts and pages deleted in the last #application.blog.getPostRevisions().keepDays()# days. <b>Bring back</b> puts one back with the same address,
-			its comments, categories and tags, and its revision history. After #application.blog.getPostRevisions().keepDays()# days a deleted post is gone for good.
+			its comments, categories and tags, and its revision history.
+			<blockquote class="k-notification-warning"><p>After #application.blog.getPostRevisions().keepDays()# days a deleted post is gone for good.</p></blockquote>
 		</td></tr>
 	</table>
 	<cfif not arrayLen(dpList)>
