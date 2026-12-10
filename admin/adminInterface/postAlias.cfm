@@ -154,6 +154,21 @@
 	  <tr height="30px">
 		<td align="left" class="<cfoutput>#thisContentClass#</cfoutput>" colspan="2"> 
 			The alias field is used when creating SES (Search Engine Safe) URLs. If you wish to change the alias, do not use any non-alphanumeric characters or spaces in the alias- spaces should be replaced with dashes.
+			<!--- 2026-12-10 (SEO audit): a live post keeps its old address as a permanent redirect (blog.cfc indexNowAfter). --->
+			<cfif isBoolean(getPost[1]["Released"] ?: "") and getPost[1]["Released"] and not (isBoolean(getPost[1]["Remove"] ?: "") and getPost[1]["Remove"])>
+				<p class="k-form-hint" style="display: block; margin: 8px 0 0 0;">This post is live, so its current address keeps working: visitors and search engines that use it are sent to the new one (a permanent 301 redirect).</p>
+			</cfif>
+			<cfscript>
+				try {
+					postOldAddresses = createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".models.BlogPackage" : "models.BlogPackage").init().getOldAddresses(val(getPost[1]["PostId"]));
+				} catch (any cfcatch) {
+					postOldAddresses = [];
+				}
+			</cfscript>
+			<cfif arrayLen(postOldAddresses)>
+				<p style="margin: 8px 0 0 0;">Old addresses that send visitors here:</p>
+				<ul style="margin: 4px 0 0 0;"><cfloop array="#postOldAddresses#" index="postOldAddress"><li><cfoutput>#encodeForHtml(postOldAddress.path)#</cfoutput></li></cfloop></ul>
+			</cfif>
 		</td>
 	  </tr>
 	  <!-- Border -->

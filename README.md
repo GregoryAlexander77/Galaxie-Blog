@@ -4,7 +4,7 @@ Galaxie Blog is intended to be the most beautiful and functional free, open-sour
 
 ## Documentation
 
-The Galaxie Blog documentation is at https://www.galaxieblog.org. Gregory's Blog (https://www.gregoryalexander.com/blog) runs on the same codebase found here, and many of its how-to articles discuss how we have implemented some of the logic.
+The Galaxie Blog documentation is at https://galaxieblog.org/. Gregory's Blog (https://www.gregoryalexander.com/blog) runs on the same codebase found here, and many of its how-to articles discuss how we have implemented some of the logic.
 
 Where Galaxie goes next: see the [roadmap](ROADMAP.md), or the full version at https://galaxieblog.org/roadmap. Want to help? See [CONTRIBUTING.md](CONTRIBUTING.md).
 
@@ -15,7 +15,7 @@ Your web server must have ColdFusion installed. Galaxie Blog 5.0 has been tested
 
 Theoretically, the blog may support any ColdFusion edition starting from ColdFusion 9. However, your mileage may vary.
 We have successfully tested using Apache, TomCat and IIS.
-Galaxie Blog runs on Lucee, the open-source CFML engine, as well as on Adobe ColdFusion. https://www.galaxieblog.org runs on Lucee with MariaDB.
+Galaxie Blog runs on Lucee, the open-source CFML engine, as well as on Adobe ColdFusion. https://galaxieblog.org/ runs on Lucee with MariaDB.
 
 Many ISPs offer ColdFusion servers for as low as 12 dollars a month. I use Media3.net, and they have been terrific. You can find out more by searching the web for ColdFusion hosting.
 

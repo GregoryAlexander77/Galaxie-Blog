@@ -145,6 +145,8 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 		var requestHostName = lCase(listFirst(cgi.http_host, ":"));
 		var canonicalHostName = "";
 		var requestUriForRedirect = "";
+		var requestPathForRedirect = "";
+		var requestQueryForRedirect = "";
 		var blogHostUrlParts = "";
 		var redirectProtocol = "";
 		var redirectPort = "";
@@ -170,6 +172,16 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 			if (len(cgi.query_string) and not find("?", requestUriForRedirect)) {
 				requestUriForRedirect = requestUriForRedirect & "?" & cgi.query_string;
 			}
+			// Never to /index.cfm (2026-12-10, SEO audit: www.galaxieblog.org/ went to galaxieblog.org/index.cfm, because a web server in
+			// front hands the folder's own page over as REQUEST_URI). /index.cfm becomes /, and /index.cfm/a-post becomes /a-post when a
+			// rewrite rule is in place. Inline, not blog.cfc cleanIndexPath: the blog component may not exist yet on this request.
+			requestPathForRedirect = reReplaceNoCase(listFirst(requestUriForRedirect & " ", "?"), " $", "");
+			requestQueryForRedirect = find("?", requestUriForRedirect) ? mid(requestUriForRedirect, find("?", requestUriForRedirect), len(requestUriForRedirect)) : "";
+			requestPathForRedirect = reReplaceNoCase(requestPathForRedirect, "/index\.cfm$", "/");
+			if (structKeyExists(application, "serverRewriteRuleInPlace") and isBoolean(application.serverRewriteRuleInPlace) and application.serverRewriteRuleInPlace) {
+				requestPathForRedirect = reReplaceNoCase(requestPathForRedirect, "/index\.cfm/", "/");
+			}
+			requestUriForRedirect = (len(requestPathForRedirect) ? requestPathForRedirect : "/") & requestQueryForRedirect;
 			blogHostUrlParts = parseUri(application.blogHostUrl);
 			redirectProtocol = len(blogHostUrlParts.protocol) ? blogHostUrlParts.protocol : (cgi.https eq "on" ? "https" : "http");
 			// Keep a port if the blog's own URL has one (eg. a dev server on :8500).
@@ -410,16 +422,21 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 			requestUri = requestUri & "?" & cgi.query_string;
 		}
 		if (findNoCase("/admin/", requestUri)) { return; }
-		if (not structKeyExists(application, "galaxiePackageHelper")) {
+		// Made again when it's one from before publicOldPath (2026-12-10): the application scope outlives an update.
+		if (not structKeyExists(application, "galaxiePackageHelper") or not structKeyExists(application.galaxiePackageHelper, "publicOldPath")) {
 			application.galaxiePackageHelper = createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".models.BlogPackage" : "models.BlogPackage").init();
 		}
 		key = application.galaxiePackageHelper.normalizeOldPath(requestUri);
+		// A post's own old address (a changed alias, 2026-12-10) is kept without /index.cfm, so the address works either way.
+		if (len(key) and not structKeyExists(application.galaxieOldUrls, key)) {
+			key = application.galaxiePackageHelper.publicOldPath(requestUri);
+		}
 		if (not len(key) or not structKeyExists(application.galaxieOldUrls, key)) { return; }
 		try {
 			target = application.blog.posts.getPostUrlByPostId(application.galaxieOldUrls[key]);
 		} catch (any cfcatch) { return; }
 		// Never back to the same address.
-		if (len(target) and application.galaxiePackageHelper.normalizeOldPath(target) neq key) {
+		if (len(target) and application.galaxiePackageHelper.normalizeOldPath(target) neq key and application.galaxiePackageHelper.publicOldPath(target) neq application.galaxiePackageHelper.publicOldPath(requestUri)) {
 			location(url="#target#", statusCode=301, addToken=false);
 		}
 	}

@@ -60,6 +60,22 @@
 	} else {
 		blogUrl = application.blogHostUrl;
 	}
+	// Page Collections (2026-12-10, SEO audit): a collection's own address (eg. /docs-writing-and-editing-posts) is a real page that
+	// lists its pages, and search engines only found it through links. Only ones that show (2+ pages) and aren't a link elsewhere.
+	sitemapCollections = [];
+	if (isProductionSite) {
+		try {
+			for (oneCollection in application.blog.pageCollections.getAllPageCollections()) {
+				if ((oneCollection.visible ?: false) and len(oneCollection.collectionAlias ?: "") and not len(oneCollection.externalUrl ?: "")) {
+					collectionLink = application.blog.makeCollectionLink(oneCollection.pageCollectionId);
+					if (application.serverRewriteRuleInPlace) {
+						collectionLink = replaceNoCase(collectionLink, '/index.cfm', '');
+					}
+					arrayAppend(sitemapCollections, collectionLink);
+				}
+			}
+		} catch (any cfcatch) {}
+	}
 	cfcontent(type="text/xml", reset="true");
 </cfscript><cfoutput><?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
@@ -73,7 +89,14 @@
 	</url>
 	</cfoutput></cfif>
 	<!--- Loop through the posts array --->
+	<cfloop array="#sitemapCollections#" index="collectionLink"><cfoutput>
+	<url>
+		<loc>#xmlFormat(collectionLink)#</loc>
+	</url>
+	</cfoutput></cfloop>
 	<cfloop from="1" to="#arrayLen(getPosts)#" index="i">
+		<!--- A post that sends its visitors elsewhere (Redirect in the editor) is not a page of its own (2026-12-10). --->
+		<cfif len(trim(getPosts[i]["RedirectUrl"] ?: ""))><cfcontinue></cfif>
 		<!--- Set the link to the post --->
 		<!--- The following original code required an additional query to the database
 		<cfset postLink = application.blog.makeLink(getPosts[i]["PostId"])>

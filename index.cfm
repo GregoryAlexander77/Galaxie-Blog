@@ -206,6 +206,32 @@ customPageTemplate: path allows to use a custom template using a hardcoded cfinc
 	if (structKeyExists(request, "galaxieTimeIt") and request.galaxieTimeIt) {
 		request.galaxieMarks &= "getPost=" & (getTickCount() - request.galaxieT0) & " ";
 	}
+	// The home page itself (2026-12-10, search engines): the site's root, no filter (a month, a search) and the first page only. It gets
+	// the title, description, heading and introduction set in Configure Homepage, Search engines (models/HomeSeo.cfc).
+	isSiteHome = len(urlAfterIndexCfm) eq 0 and url.mode eq "full" and (not isDefined("url.startRow") or val(url.startRow) lte 1);
+	// A real 404 for an address that isn't anything (2026-12-10, galaxieblog.org SEO audit). /about, /download or any mistyped
+	// address with no page, category or collection of that name used to show a copy of the home page with status 200, a canonical
+	// pointing at itself and "index, follow", so search engines saw hundreds of duplicate home pages ("Soft 404"). A post or page
+	// that isn't there (or isn't released) said "Post not available" but also with 200. Both now get 404, noindex, and the
+	// themed "Page not found" message. getmode.cfm sets url.mode to "full" when the address matched nothing it knows.
+	// Collections (20), the collections list (23) and the Events page (25) are their own pages and matched already.
+	addressNotFound = false;
+	if (len(urlAfterIndexCfm) and not listFind("20,23,25", pageTypeId)) {
+		if (url.mode eq "full") {
+			addressNotFound = true;
+		} else if (listFindNoCase("alias,page,entry", url.mode) and not postFound) {
+			addressNotFound = true;
+		}
+	}
+	if (addressNotFound) {
+		cfheader(statuscode="404");
+		getPost = [];
+		postFound = false;
+		postCount = 0;
+		url.mode = "notfound";
+		pageTypeId = 1;
+		request.galaxieNotFound = true;
+	}
 </cfscript>
 <!---<cfdump var="#getPost#" label="getPost">--->
 	

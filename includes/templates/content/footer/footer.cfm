@@ -59,7 +59,7 @@ Note: the following logic should not be cached as each theme may return a differ
 		</cfif>
 			<h2 style="font-size:14pt">Version:</h2>
 			<p>
-				Powered by <a href="https://www.galaxieblog.org">Galaxie Blog</a> Version <cfoutput>#application.blog.getVersionName()# #application.blog.getVersionDate()# #getTheme[1]["Theme"]# theme</cfoutput><br/>
+				Powered by <a href="https://galaxieblog.org/">Galaxie Blog</a> Version <cfoutput>#application.blog.getVersionName()# #application.blog.getVersionDate()# #getTheme[1]["Theme"]# theme</cfoutput><br/>
 				&copy; <cfoutput>#dateFormat(now(), 'yyyy')# #encodeForHtml(application.BlogDbObj.getBlogTitle())#</cfoutput>
 				<!--- Privacy (2026-10-31, Privacy.cfc): the privacy page on every blog, and "Privacy choices", which the consent banner's
 				script shows only when the banner is in use (this footer is a saved page part, the same for every visitor). --->

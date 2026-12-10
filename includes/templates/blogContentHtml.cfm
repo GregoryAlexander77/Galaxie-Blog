@@ -33,6 +33,8 @@
 	--->
 	</cfsilent>
 	<div id="blogContent">		
+		<!--- The home page's heading and introduction (Configure Homepage, Search engines; 2026-12-10): the plain blog listing as the home page. --->
+		<cfif pageTypeId eq 1><cfinclude template="homeIntro.cfm"></cfif>
 		<!--- Optional hero interface. --->
 		<div id="hero">
 	<cfif showPopularPosts><!--- showPopularPosts is only shown on the front blog page. This var is set in the coreLogic.cfm template --->
@@ -1226,10 +1228,14 @@
 			<div class="blogPost widget k-content" style="font-weight: bold;">
 				<span class="innerContentContainer">
 					<h1 class="topContent">
-						No Entries
-					</h1> 
+						<cfif url.mode is "notfound">Page not found<cfelse>No Entries</cfif>
+					</h1>
 					<span class="postContent">
-					<cfif url.mode is "day">
+					<cfif url.mode is "notfound">
+						<!--- An address that isn't a post, page, category or collection (index.cfm, 2026-12-10): sent with status 404. --->
+						There's no page at this address. It may have moved, or the link may have a typo.
+						<cfoutput><a href="#encodeForHtmlAttribute(len(application.baseUrl) ? application.baseUrl & '/' : '/')#">Go to the home page</a>, or search the blog.</cfoutput>
+					<cfelseif url.mode is "day">
 						There are no entries for the selected dates. Please select a highlighted date in the calendar control.
 						<!--- Kind of a hack. Fill the div, otherwise the side content will push to the left (see float left comment near the top of the page.)--->
 						&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;

@@ -34,6 +34,8 @@ is the id with display:table-cell in blogContentCss.cfm, which is what makes it 
 instead of the sidebar dropping below it. ONE wrapper for all three sections, not one per section, to keep that layout
 mechanism working (it needs exactly one #blogContent sibling next to #sidebar). --->
 <div id="blogContent" class="k-content">
+<!--- The home page's heading and introduction (Configure Homepage, Search engines; 2026-12-10). --->
+<cfinclude template="homeIntro.cfm">
 
 <!--- One featured page with blog posts (2026-10-20, Site Wizard's "Your About page, then your latest posts"): the page's own text is an
 introduction at the top, then the sections below. (With two or more pages they are cards, as before; one page alone is the whole

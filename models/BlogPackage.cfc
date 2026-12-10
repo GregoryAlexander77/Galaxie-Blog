@@ -881,6 +881,43 @@ private numeric function authorId(required string authorKey, required struct sta
 		return scalar("SELECT COUNT(*) AS v FROM Theme WHERE ThemeId = :id", params) gt 0;
 	}
 
+	public boolean function rememberOldAddress(required numeric postId, required string oldUrl, required string newUrl) output="false" hint="A live post's address changed (a new alias, or a new date for a post; 2026-12-10, SEO audit): its old address is kept in PostOldUrl, so a visit there gets a 301 to the new one (Application.cfc moveOldAddress), the same as an imported post's address. Changing it back takes the kept address away again. True when something was saved." {
+		var oldPath = left(publicOldPath(arguments.oldUrl), 500);
+		var newPath = left(publicOldPath(arguments.newUrl), 500);
+		var params = {};
+		if (not len(oldPath) or oldPath eq newPath or arguments.postId lte 0) {
+			return false;
+		}
+		ensureOldUrlTable();
+		params = { blogId: intParam(application.BlogDbObj.getBlogId()), postId: intParam(arguments.postId), oldPath: textParam(oldPath), newPath: textParam(newPath) };
+		// The new address is a page of its own again, never a redirect (eg. a post renamed and then renamed back).
+		queryExecute("DELETE FROM PostOldUrl WHERE BlogRef = :blogId AND OldPath = :newPath", params);
+		// Another post used to have this address: it now belongs to this post's old address, the newer meaning.
+		queryExecute("DELETE FROM PostOldUrl WHERE BlogRef = :blogId AND OldPath = :oldPath", params);
+		queryExecute("INSERT INTO PostOldUrl (BlogRef, PostRef, OldPath, Date) VALUES (:blogId, :postId, :oldPath, :d)",
+			{ blogId: params.blogId, postId: params.postId, oldPath: params.oldPath, d: { value: now(), cfsqltype: "cf_sql_timestamp" } });
+		// Read again on the next request.
+		structDelete(application, "galaxieOldUrls");
+		return true;
+	}
+
+	public string function publicOldPath(required string address) output="false" hint="normalizeOldPath, without the /index.cfm part of a blog's own address, so /index.cfm/2019/1/2/a-post and /2019/1/2/a-post are one address." {
+		return normalizeOldPath(reReplaceNoCase(arguments.address, "/index\.cfm(/|$)", "/"));
+	}
+
+	public array function getOldAddresses(required numeric postId) output="false" hint="The old addresses that send visitors to a post: [{ path, date }], newest first." {
+		var q = "";
+		var out = [];
+		try {
+			q = queryExecute("SELECT OldPath, Date FROM PostOldUrl WHERE BlogRef = :blogId AND PostRef = :postId ORDER BY Date DESC",
+				{ blogId: intParam(application.BlogDbObj.getBlogId()), postId: intParam(arguments.postId) });
+			for (var row in q) { arrayAppend(out, { path: row.OldPath, date: row.Date }); }
+		} catch (any cfcatch) {
+			// No table yet: none.
+		}
+		return out;
+	}
+
 	private boolean function oldUrlExists(required string path) output="false" {
 		var params = { blogId: intParam(application.BlogDbObj.getBlogId()), path: textParam(arguments.path) };
 		return scalar("SELECT COUNT(*) AS v FROM PostOldUrl WHERE BlogRef = :blogId AND OldPath = :path", params) gt 0;

@@ -30,7 +30,9 @@ Important note: the URL and param variables that are used in this function are s
 		 */ 
 
 		/* Return an empty struct if there are no URL vars or the number of URL variables exceeds 4 */
-		if (len(urlVars) is 0 or urlvars is "/" or len(theLen) GT 4) return r;
+		// theLen, not len(theLen) (2026-12-10): len() of the count is its number of digits, so an address with 5 or more parts was
+		// read as a post and, matching nothing, showed the home page. Now it matches nothing, and index.cfm answers 404.
+		if (len(urlVars) is 0 or urlvars is "/" or theLen GT 4) return r;
 
 		// handles categories and pages
 		if (theLen is 1) {

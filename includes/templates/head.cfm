@@ -17,20 +17,21 @@
 	// Cache this stuff
 	cfheader(name="filesMatch", value="<filesMatch '.(css|jpg|jpeg|png|gif|js|ico)$'>");
 	// Enforce ssl if necessary.
+	// 2026-12-10 (galaxieblog.org SEO audit): to the same address on https, as the visitor asked for it, with a 301 that ends the
+	// request. It sent every page to https://host/index.cfm (the script, not the address; a post's own address used an undefined
+	// variable), with a 308 header while the rest of the page was still drawn under it.
 	if (useSsl and (CGI.https eq "off")) {
-		cfheader(statuscode="308");
-		// Determine the proper URL. We need to use the alias in the URL property if it exists.
-		if (URL.mode eq "alias") {
-			cfheader(name="Location", value=application.blog.makeLink(articles.id[1]));
+		if (structKeyExists(cgi, "http_x_original_url") and len(cgi.http_x_original_url)) {
+			sslRequestUri = cgi.http_x_original_url;
+		} else if (structKeyExists(cgi, "request_uri") and len(cgi.request_uri)) {
+			sslRequestUri = cgi.request_uri;
 		} else {
-			// cfif URL.mode eq "alias"
-			if (len(cgi.query_string) gt 0) {
-				cfheader(name="Location", value="https://#cgi.http_host##cgi.script_name#?#cgi.query_string#");
-			} else {
-				cfheader(name="Location", value="https://#cgi.http_host##cgi.script_name#");
-			}
+			sslRequestUri = cgi.script_name & cgi.path_info;
 		}
-		// cfif URL.mode eq "alias"
+		sslRequestPath = listFirst(sslRequestUri & " ", "?");
+		sslRequestPath = trim(sslRequestPath);
+		sslRequestPath = application.blog.cleanIndexPath(sslRequestPath);
+		location(url="https://#cgi.http_host##sslRequestPath##len(cgi.query_string) ? '?' & cgi.query_string : ''#", statusCode=301, addToken=false);
 	}
 	// cfif useSsl and (CGI.https eq "off")
 	// Handle the title when the post is not found. Only when a single post or page was asked for: a blog with no posts yet (a brand new install) also finds no posts on the home page, and its title showed "Post Not Found" (found in the 4.8 install test, 2026-10-11).
@@ -39,10 +40,29 @@
 		titleMetaTagValue = "Post Not Found";
 	}
 	// Determine if we should disable the robots for dev sites. The no index var is already determined when in prod
+	// (2026-12-10: it was set back to false here on a production site, so the noindex seoMetaTags.cfm gives tag, author, month and
+	// day listings never reached the page. A production site now keeps it.)
+	param name="noIndex" default="false" type="boolean";
 	if (not application.BlogDbObj.getIsProd()) {
 		noIndex = true;
-	} else {
-		noIndex = false;
+	}
+	// An address that isn't anything (index.cfm, 2026-12-10): status 404, never indexed.
+	if (structKeyExists(request, "galaxieNotFound") and request.galaxieNotFound) {
+		titleMetaTagValue = "Page not found";
+		noIndex = true;
+	}
+	// The home page's own search title and description (Configure Homepage, Search engines; models/HomeSeo.cfc, 2026-12-10).
+	homeSeo = { title: "", description: "", heading: "", intro: "", jsonLd: "" };
+	if (isDefined("isSiteHome") and isSiteHome) {
+		try {
+			homeSeo = application.blog.getHomeSeo().get();
+		} catch (any cfcatch) {}
+		if (len(homeSeo.title)) {
+			titleMetaTagValue = application.blog.getHomeSeo().htmlText(homeSeo.title);
+		}
+		if (len(homeSeo.description)) {
+			descriptionMetaTagValue = application.blog.getHomeSeo().htmlText(homeSeo.description);
+		}
 	}
 </cfscript>
 </cfsilent>
@@ -141,7 +161,7 @@ Analytics is not loaded until the visitor agrees. The choice is kept in their br
 <cfoutput><title>#titleMetaTagValue#</title>
 <meta http-equiv="content-type" content="text/html; charset=utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="title" content="#titleMetaTagValue#" /><cfif len(application.BlogDbObj.getBlogMetaKeywords())>
+<meta name="title" content="#titleMetaTagValue#" /><cfif reFind("[A-Za-z0-9]", application.BlogDbObj.getBlogMetaKeywords() ?: "")><!--- Not a placeholder such as a lone hash sign (galaxieblog.org, SEO audit 2026-12-10). --->
 <meta name="keywords" content="#application.BlogDbObj.getBlogMetaKeywords()#" /></cfif>
 <meta name="robots" content="<cfif noIndex>noindex<cfelse>index, follow</cfif>" />
 <cfif len(favIconHtml)>
@@ -241,7 +261,26 @@ a hero cover image, or one typed into a directive) gets the blog's scheme and ho
 	}
 </cfscript>
 </cfsilent>
-<cfif getPageMode() eq 'blog'>
+<cfif getPageMode() eq 'blog' and isDefined("isSiteHome") and isSiteHome>
+<cfsilent>
+<!--- The home page (2026-12-10, SEO audit): WebSite, Organization and Blog in one @graph, then the owner's own block from Configure
+Homepage, Search engines (eg. a SoftwareApplication), when there is one. --->
+<cfscript>
+	homeJsonLdUrl = canonicalUrl;
+	if (reFind("^https?://[^/]+$", homeJsonLdUrl)) { homeJsonLdUrl &= "/"; }
+	homeJsonLdObj = application.blog.getHomeSeo();
+	homeJsonLdSite = homeJsonLdObj.siteJsonLd(
+		homeUrl = homeJsonLdUrl,
+		name = application.BlogDbObj.getBlogTitle(),
+		description = len(homeSeo.description) ? homeSeo.description : application.BlogDbObj.getBlogDescription());
+</cfscript>
+</cfsilent>
+<!-- Structured data (see schema.org). -->
+<script type="application/ld+json">#homeJsonLdSite#</script>
+<cfif len(homeSeo.jsonLd)>
+<script type="application/ld+json">#homeJsonLdObj.safeScriptJson(homeSeo.jsonLd)#</script>
+</cfif>
+<cfelseif getPageMode() eq 'blog'>
 <!-- Structured data (see schema.org). -->
 <script type="application/ld+json">
 {

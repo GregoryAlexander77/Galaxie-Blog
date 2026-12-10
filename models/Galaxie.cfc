@@ -294,9 +294,11 @@ component displayName="Galaxie" output="true" hint="Galaxie Blog's main cfc. Han
 	}
 
 	// IndexNow around a change to a post (2026-11-11): the state before, then the send after. Neither ever stops a save.
+	// Since 2026-12-10 the state before is taken whether IndexNow is on or not: a live post whose address changed (a new alias, or a
+	// new date) keeps its old address as a 301 to the new one (BlogPackage.rememberOldAddress, read by Application.cfc moveOldAddress).
 	public struct function indexNowBefore(required any postId) output="false" {
 		try {
-			if (isNumeric(arguments.postId) and getIndexNow().isOn()) {
+			if (isNumeric(arguments.postId) and val(arguments.postId) gt 0) {
 				return getIndexNow().snapshot(arguments.postId);
 			}
 		} catch (any cfcatch) {
@@ -305,11 +307,23 @@ component displayName="Galaxie" output="true" hint="Galaxie Blog's main cfc. Han
 	}
 
 	public void function indexNowAfter(required any postId, struct before={ live: false, url: '' }, boolean gone="false") output="false" {
+		var after = "";
 		try {
 			if (isNumeric(arguments.postId)) {
 				getIndexNow().changed(arguments.postId, arguments.before, arguments.gone);
 			}
 		} catch (any cfcatch) {
+		}
+		// The old address of a post that was live and still is, at a new address: a 301 from now on. Never stops a save.
+		try {
+			if (isNumeric(arguments.postId) and not arguments.gone and (arguments.before.live ?: false) and len(arguments.before.url ?: "")) {
+				after = getIndexNow().snapshot(arguments.postId);
+				if (after.live and len(after.url) and after.url neq arguments.before.url) {
+					createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".models.BlogPackage" : "models.BlogPackage").init().rememberOldAddress(val(arguments.postId), arguments.before.url, after.url);
+				}
+			}
+		} catch (any cfcatch) {
+			cflog(file="galaxieBlog", type="warning", text="Post #arguments.postId#: its old address was not kept: #cfcatch.message#");
 		}
 	}
 
@@ -355,6 +369,17 @@ component displayName="Galaxie" output="true" hint="Galaxie Blog's main cfc. Han
 			}
 		}
 		return variables.privacyObj;
+	}
+
+	public any function getHomeSeo() output="false" hint="The home page's own search title, description, heading, introduction and structured data (models/HomeSeo.cfc, 2026-12-10). Created on first use, like getPrivacy." {
+		if (not structKeyExists(variables, "homeSeoObj")) {
+			lock name="galaxieHomeSeoCreate_#application.applicationName#" type="exclusive" timeout="10" {
+				if (not structKeyExists(variables, "homeSeoObj")) {
+					variables.homeSeoObj = createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".models.HomeSeo" : "models.HomeSeo");
+				}
+			}
+		}
+		return variables.homeSeoObj;
 	}
 
 	public any function getPulse() output="false" hint="Live updates (models/Pulse.cfc, 2026-11-07): the in-memory change log that api/pulse.cfm answers from. Kept in the application scope itself (application.galaxiePulse), not in this component like getEmailLog: application.blog is made again on every request (Application.cfc OnRequestStart), and the log has to last between requests." {
@@ -920,6 +945,14 @@ component displayName="Galaxie" output="true" hint="Galaxie Blog's main cfc. Han
 		variables.tagAliasCache[arguments.tagId] = makeRewriteRuleSafeLink(tagLink);
 		// Return it
 		return variables.tagAliasCache[arguments.tagId];
+	}
+
+	public string function cleanIndexPath(required string path hint="A path from the root, without the query string.") output="false" hint="The public form of an address (2026-12-10, SEO audit): /index.cfm (the folder's own page) becomes /, and with a URL rewrite rule in place /index.cfm/a-post becomes /a-post. Redirects use it, so they never send a visitor or a search engine to /index.cfm." {
+		var p = reReplaceNoCase(arguments.path, "/index\.cfm$", "/");
+		if (isDefined("application.serverRewriteRuleInPlace") and isBoolean(application.serverRewriteRuleInPlace) and application.serverRewriteRuleInPlace) {
+			p = reReplaceNoCase(p, "/index\.cfm/", "/");
+		}
+		return len(p) ? p : "/";
 	}
 
 	public string function makeUserLink(required string name) output="false" hint="Generates links for viewing blog posts by user/blog poster." {

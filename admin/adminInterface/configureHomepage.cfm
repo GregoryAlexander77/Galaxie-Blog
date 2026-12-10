@@ -5,6 +5,10 @@
 	eligibleCollections = application.blog.pageCollections.getEligiblePageCollectionsForHomepage();
 	// A button that would open an empty list opens the window to add one instead (owner, 10-16).
 	homepageCollectionCount = arrayLen(application.blog.pageCollections.getAllPageCollections());
+	// Search engines (2026-12-10, SEO audit): the home page's own title, description, heading, introduction and structured data.
+	homeSeoObj = application.blog.getHomeSeo();
+	homeSeo = homeSeoObj.get();
+	homeSeoLimits = homeSeoObj.getLimits();
 	// Opened from the "Released" message (2026-11-11, owner 11-08: Yes opened this window and nothing said where the page goes):
 	// a page's id comes checked under Featured Pages with the page picked, and "blogPosts" comes with Blog Posts checked, ready to Save.
 	// Only the form starts that way; the summary at the top still says what the homepage shows now.
@@ -147,6 +151,15 @@
 			$("#homepageBlogPostsOffNote").toggle(!$("#homepageShowBlogPosts").is(':checked') && ($("#homepageShowPages").is(':checked') || $("#homepageShowCollections").is(':checked')));
 		}
 		$("#homepageShowPages, #homepageShowCollections, #homepageShowBlogPosts").on('change', togglePickerVisibility);
+		<!--- Search engines: how many characters are left in each box. --->
+		$(".homeSeoCount").each(function() {
+			var box = $("#" + $(this).data("for"));
+			var counter = $(this);
+			var max = parseInt(counter.data("max"), 10);
+			var show = function() { var left = max - box.val().length; counter.text(left + " characters left").css("color", left < 0 ? "#d9534f" : ""); };
+			box.on("input", show);
+			show();
+		});
 		togglePickerVisibility();
 
 		var configureHomepageSubmit = $('#configureHomepageSubmit');
@@ -180,7 +193,12 @@
 					homepagePageIdList: pageIdList,
 					homepageShowCollections: showCollections,
 					homepageCollectionIdList: collectionIdList,
-					homepageShowBlogPosts: showBlogPosts
+					homepageShowBlogPosts: showBlogPosts,
+					homeSeoTitle: $("#homeSeoTitle").val(),
+					homeSeoDescription: $("#homeSeoDescription").val(),
+					homeSeoHeading: $("#homeSeoHeading").val(),
+					homeSeoIntro: $("#homeSeoIntro").val(),
+					homeSeoJsonLd: $("#homeSeoJsonLd").val()
 				},
 				dataType: "json",
 				success: function(response) {
@@ -352,6 +370,50 @@
 		<input class="k-checkbox" type="checkbox" id="homepageShowBlogPosts" name="homepageShowBlogPosts" <cfif formShowBlogPosts>checked</cfif>><cfif formAddedBlogPosts><span class="k-form-hint"> Checked for you. Click Save to show your latest posts on your homepage.</span></cfif>		
 	</td>
   </tr>
+  <tr class="blockSpacer"><td colspan="2" class="<cfoutput>#blockClass#</cfoutput>"></td></tr>
+  <!--- Search engines (2026-12-10, galaxieblog.org SEO audit: the home page's title was only the blog's name and it had no H1).
+  All optional; empty keeps the blog's title and description, and no heading. models/HomeSeo.cfc. --->
+  <cfset blockClass = HtmlUtilsObj.getKendoClass(blockClass)>
+  <tr class="blockSpacer"><td colspan="2" class="border <cfoutput>#blockClass#</cfoutput>"></td></tr>
+  <tr><td colspan="2" class="<cfoutput>#blockClass#</cfoutput>"><strong>Search engines</strong><br/>What Google and other search engines show for your home page. Say what your site is, in the words people search for. Leave a box empty to use your blog's title and description.</td></tr>
+  <tr class="blockSpacer"><td colspan="2" class="border <cfoutput>#blockClass#</cfoutput>"></td></tr>
+  <cfoutput>
+  <tr valign="top">
+	<td align="right" class="#blockClass#"><label for="homeSeoTitle">Search title:</label></td>
+	<td class="#blockClass#">
+		<input type="text" class="k-textbox" id="homeSeoTitle" name="homeSeoTitle" value="#encodeForHtmlAttribute(homeSeo.title)#" placeholder="#encodeForHtmlAttribute(application.BlogDbObj.getBlogTitle())#" style="width: 95%">
+		<div class="k-form-hint" style="display: block;">The blue link in search results and the browser tab. About 50 to 60 characters, eg. "My Blog: Free ColdFusion Blog Software". <span class="homeSeoCount" data-for="homeSeoTitle" data-max="#homeSeoLimits.title#"></span></div>
+	</td>
+  </tr>
+  <tr valign="top">
+	<td align="right" class="#blockClass#"><label for="homeSeoDescription">Search description:</label></td>
+	<td class="#blockClass#">
+		<textarea class="k-textbox" id="homeSeoDescription" name="homeSeoDescription" rows="3" style="width: 95%">#encodeForHtml(homeSeo.description)#</textarea>
+		<div class="k-form-hint" style="display: block;">The text under the link in search results and on shared links. About 150 characters. <span class="homeSeoCount" data-for="homeSeoDescription" data-max="#homeSeoLimits.description#"></span></div>
+	</td>
+  </tr>
+  <tr valign="top">
+	<td align="right" class="#blockClass#"><label for="homeSeoHeading">Heading:</label></td>
+	<td class="#blockClass#">
+		<input type="text" class="k-textbox" id="homeSeoHeading" name="homeSeoHeading" value="#encodeForHtmlAttribute(homeSeo.heading)#" style="width: 95%">
+		<div class="k-form-hint" style="display: block;">A main heading (H1) at the top of your home page, above the sections. Search engines weigh it heavily. Not shown when one page is your whole homepage: that page's title is its heading. <span class="homeSeoCount" data-for="homeSeoHeading" data-max="#homeSeoLimits.heading#"></span></div>
+	</td>
+  </tr>
+  <tr valign="top">
+	<td align="right" class="#blockClass#"><label for="homeSeoIntro">Introduction:</label></td>
+	<td class="#blockClass#">
+		<textarea class="k-textbox" id="homeSeoIntro" name="homeSeoIntro" rows="4" style="width: 95%">#encodeForHtml(homeSeo.intro)#</textarea>
+		<div class="k-form-hint" style="display: block;">Two or three sentences under the heading that say what your site is about. Plain text; a blank line starts a new paragraph. <span class="homeSeoCount" data-for="homeSeoIntro" data-max="#homeSeoLimits.intro#"></span></div>
+	</td>
+  </tr>
+  <tr valign="top">
+	<td align="right" class="#blockClass#"><label for="homeSeoJsonLd">Structured data:</label></td>
+	<td class="#blockClass#">
+		<textarea class="k-textbox" id="homeSeoJsonLd" name="homeSeoJsonLd" rows="5" style="width: 95%; font-family: monospace; font-size: 12px;" placeholder='{ "@context": "https://schema.org", "@type": "SoftwareApplication", ... }'>#encodeForHtml(homeSeo.jsonLd)#</textarea>
+		<div class="k-form-hint" style="display: block;">Optional, for experts: one JSON-LD block added to your home page only, such as a SoftwareApplication, LocalBusiness or Person. Your home page already tells search engines its WebSite, Organization and Blog. <span class="homeSeoCount" data-for="homeSeoJsonLd" data-max="#homeSeoLimits.jsonLd#"></span></div>
+	</td>
+  </tr>
+  </cfoutput>
   <tr class="blockSpacer"><td colspan="2" class="<cfoutput>#blockClass#</cfoutput>"></td></tr>
   <cfset blockClass = HtmlUtilsObj.getKendoClass(blockClass)>
   <tr class="blockSpacer"><td colspan="2" class="border <cfoutput>#blockClass#</cfoutput>"></td></tr>
