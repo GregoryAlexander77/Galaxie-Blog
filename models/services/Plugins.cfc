@@ -2,7 +2,10 @@
 	Plugins (2026-11-23, public API design step 4; docs/api-public-design-2026-11-22.md, plugins/README.md for plugin writers).
 
 	A plugin is a folder plugins/<name>/ with:
-		plugin.json   { "name", "title", "version", "author", "description", "homepage", "requires": "5.1" }
+		plugin.json   { "name", "title", "version", "author", "description", "homepage", "requires": "5.1" }, and optionally (2026-12-10,
+		              for the Plugins window's details): "summary" (one line for the list), and "does", "doesNot" and "sends"
+		              (lists of short lines: what it does, what it doesn't do, and what it sends to other sites). A plugin.json
+		              without them still works: the list shows the description's first sentence.
 		Plugin.cfc    the plugin itself (see plugins/README.md and the example in plugins/example/)
 		admin.cfm     optional: its settings page, opened from the Plugins window (window 134) in window 135
 		assets/       optional: its pictures, scripts and styles, which the web may read (nothing else in plugins/ is: see
@@ -282,18 +285,33 @@ component displayName="Plugins" output="false" hint="Plugins (2026-11-23): finds
 	}
 
 	private struct function readManifest(required string name) output="false" {
-		var info = { "name": arguments.name, "title": arguments.name, "version": "", "author": "", "description": "", "homepage": "", "requires": "", "problem": "", "hasAdminPage": javaCast("boolean", hasAdminPage(arguments.name)) };
+		var info = { "name": arguments.name, "title": arguments.name, "version": "", "author": "", "description": "", "summary": "", "homepage": "", "requires": "", "does": [], "doesNot": [], "sends": [], "problem": "", "hasAdminPage": javaCast("boolean", hasAdminPage(arguments.name)) };
 		var json = {};
 		var key = "";
+		var line = "";
 		try {
 			json = deserializeJSON(fileRead(folderPath() & arguments.name & "/plugin.json", "utf-8"));
-			for (key in ["title", "version", "author", "description", "homepage", "requires"]) {
+			for (key in ["title", "version", "author", "description", "summary", "homepage", "requires"]) {
 				if (structKeyExists(json, key) and isSimpleValue(json[key])) {
 					info[key] = left(trim(json[key]), key eq "description" ? 1000 : 200);
 				}
 			}
+			// The details lists (2026-12-10): plain text, at most 12 short lines each; anything else in them is left out.
+			for (key in ["does", "doesNot", "sends"]) {
+				if (structKeyExists(json, key) and isArray(json[key])) {
+					for (line in json[key]) {
+						if (isSimpleValue(line) and len(trim(line)) and arrayLen(info[key]) lt 12) {
+							arrayAppend(info[key], left(trim(line), 300));
+						}
+					}
+				}
+			}
 		} catch (any readError) {
 			info.problem = "Its plugin.json can't be read: " & readError.message;
+		}
+		// No summary: the description's first sentence.
+		if (not len(info.summary) and len(info.description)) {
+			info.summary = reFind("^.+?[.!?](\s|$)", info.description) ? trim(reReplace(info.description, "^(.+?[.!?])(\s.*)?$", "\1")) : info.description;
 		}
 		if (not len(info.problem)) {
 			info.problem = checkFolder(arguments.name);

@@ -28,6 +28,18 @@ Make a folder in `plugins/` (letters, digits, dashes and underscores; it starts 
 }
 ```
 
+The Plugins window lists each plugin on one line and shows the rest in its Details window. These keys are optional and
+fill that window in; a plugin.json without them still works, and the list then shows the description's first sentence:
+
+```json
+	"summary": "One line for the list.",
+	"does": ["What it does, one short line each."],
+	"doesNot": ["What it doesn't do, so the owner knows what to expect."],
+	"sends": ["What it sends to other sites, and to which ones. Say \"Nothing\" if it sends nothing."]
+```
+
+Each list keeps its first 12 lines, of up to 300 characters each.
+
 `plugins/hello/Plugin.cfc`:
 
 ```cfml

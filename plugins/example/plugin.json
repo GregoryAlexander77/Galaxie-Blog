@@ -3,7 +3,20 @@
 	"title": "Example plugin",
 	"version": "1.0",
 	"author": "Galaxie Blog",
+	"summary": "Shows the blog's last ten events. A starting point for writing your own plugin.",
 	"description": "Counts the blog's events and shows the last ten, with a greeting you can change. It does nothing useful: it is here to copy when you write your own plugin.",
+	"does": [
+		"Counts every event on your blog (a post goes live, a comment comes in...) and keeps the last ten.",
+		"Shows them, with a greeting you can change, on its settings page.",
+		"Answers at /api/v1/index.cfm/plugins/example/ with the greeting and how many events it has counted."
+	],
+	"doesNot": [
+		"Change your posts, pages, comments or settings.",
+		"Show anything to your visitors."
+	],
+	"sends": [
+		"Nothing. It never contacts another site."
+	],
 	"homepage": "https://galaxieblog.org",
 	"requires": "5.07"
 }
