@@ -18,7 +18,14 @@ its docs and its tokens (models/services/PublicApi.cfc). --->
 	#integrationsWindow table.igLog { width: 100%; border-collapse: collapse; }
 	#integrationsWindow table.igLog td, #integrationsWindow table.igLog th { padding: 4px 6px; border-top: 1px solid rgba(128,128,128,.25); text-align: left; vertical-align: top; }
 	#integrationsWindow table.igLog td.igText { word-break: break-word; max-width: 320px; }
-	#integrationsWindow pre.igCode { white-space: pre-wrap; font-size: 90%; margin: 6px 0 0; }
+	/* Help for whoever builds the other side is an info callout, like the other admin windows' (blockquote.k-notification-info,
+	   blogContentCss.cfm); "shown only this once" is a warning callout. Code sits in its own block that scrolls sideways instead
+	   of breaking a line in the middle (2026-12-10, owner). */
+	#integrationsWindow blockquote.k-notification-info, #integrationsWindow blockquote.k-notification-warning { margin: 0; }
+	#integrationsWindow blockquote p { margin: 0 0 8px; }
+	#integrationsWindow pre.igCode { white-space: pre; overflow-x: auto; font-family: Consolas, "Courier New", monospace; font-size: 90%; line-height: 1.45;
+		margin: 4px 0 10px; padding: 8px 10px; border: 1px solid rgba(128,128,128,.35); border-radius: 4px; background: rgba(128,128,128,.08); }
+	#integrationsWindow blockquote > pre.igCode:last-child { margin-bottom: 0; }
 	#integrationsWindow .igScopes label { display: flex; align-items: flex-start; gap: 6px; margin: 3px 0; max-width: 95%; }
 	#integrationsWindow .igScopes label .k-checkbox { flex: none; margin-top: .25em; }
 	/* The token form's help lines line up with the boxes above them (95% wide) and wrap there (2026-12-10). */
@@ -86,10 +93,12 @@ its docs and its tokens (models/services/PublicApi.cfc). --->
 	</tr>
 	<tr data-ig="form" class="igSecretRow igSecretSpacer blockSpacer" style="display: none"><td colspan="2" class="#igFormClass# border"></td></tr>
 	<tr data-ig="form" class="igSecretRow" style="display: none"><td colspan="2" class="#igFormClass#">
-		<strong>The webhook's secret</strong>. Copy it into the other service now: it's shown only this once. Galaxie signs every message
-		with it, and the other service uses it to check the message is real. If you lose it, make a new one.
-		<div class="igSecret" id="igSecretText"></div>
-		<button type="button" class="k-button normalFontWeight" id="igCopy" title="Copy the secret"><i class="fontAwesomeIcon fas fa-copy"></i>Copy</button>
+		<blockquote class="k-notification-warning">
+			<p><strong>The webhook's secret</strong>. Copy it into the other service now: it's shown only this once. Galaxie signs every message
+			with it, and the other service uses it to check the message is real. If you lose it, make a new one.</p>
+			<div class="igSecret" id="igSecretText"></div>
+			<button type="button" class="k-button normalFontWeight" id="igCopy" title="Copy the secret"><i class="fontAwesomeIcon fas fa-copy"></i>Copy</button>
+		</blockquote>
 	</td></tr>
 
 	<!--- The delivery log --->
@@ -105,12 +114,20 @@ its docs and its tokens (models/services/PublicApi.cfc). --->
 	<tr data-ig="help" class="blockSpacer"><td colspan="2" class="#igHelpClass# border"></td></tr>
 	<tr data-ig="help"><td colspan="2" class="#igHelpClass#">
 		<h4 class="adminBlockHeading">What the other service gets</h4>
-		A POST with a JSON body: <code>{ "id", "event", "occurred", "blog": { "name", "url" }, "data": { ... } }</code>. The <code>id</code>
-		is the same on every try, so a repeat can be ignored. The headers <code>X-Galaxie-Event</code>, <code>X-Galaxie-Delivery</code>,
-		<code>X-Galaxie-Timestamp</code> and <code>X-Galaxie-Signature</code> come with it. The signature is
-		<code>sha256=</code> followed by the HMAC-SHA256 of the timestamp, a dot and the body, with the secret, in lower-case hex. In CFML:
-<pre class="igCode">expected = "sha256=" &amp; lCase(hmac(timestampHeader &amp; "." &amp; body, secret, "HmacSHA256", "utf-8"));
+		<blockquote class="k-notification-info">
+			<p>A POST with a JSON body. The <code>id</code> is the same on every try, so a repeat can be ignored.</p>
+<pre class="igCode">{ "id", "event", "occurred", "blog": { "name", "url" }, "data": { ... } }</pre>
+			<p>These headers come with it:</p>
+<pre class="igCode">X-Galaxie-Event
+X-Galaxie-Delivery
+X-Galaxie-Timestamp
+X-Galaxie-Signature</pre>
+			<p>The signature is <code>sha256=</code> followed by the HMAC-SHA256 of the timestamp, a dot and the body, with the secret, in
+			lower-case hex. To check it in CFML:</p>
+<pre class="igCode">expected = "sha256=" &amp; lCase(hmac(
+    timestampHeader &amp; "." &amp; body, secret, "HmacSHA256", "utf-8"));
 isReal = compare(signatureHeader, expected) eq 0;</pre>
+		</blockquote>
 	</td></tr>
 
 	<!--- The public API (2026-11-23): its address, docs and tokens. --->
@@ -181,9 +198,11 @@ isReal = compare(signatureHeader, expected) eq 0;</pre>
 	</tr>
 	<tr data-ig="apiform" class="igTokenShown igTokenShownSpacer blockSpacer" style="display: none"><td colspan="2" class="#igTokenFormClass# border"></td></tr>
 	<tr data-ig="apiform" class="igTokenShown" style="display: none"><td colspan="2" class="#igTokenFormClass#">
-		<strong>The token</strong>. Copy it into the other site or app now: it's shown only this once. If you lose it, revoke it and make a new one.
-		<div class="igSecret" id="igTokenText"></div>
-		<button type="button" class="k-button normalFontWeight" id="igTokenCopy" title="Copy the token"><i class="fontAwesomeIcon fas fa-copy"></i>Copy</button>
+		<blockquote class="k-notification-warning">
+			<p><strong>The token</strong>. Copy it into the other site or app now: it's shown only this once. If you lose it, revoke it and make a new one.</p>
+			<div class="igSecret" id="igTokenText"></div>
+			<button type="button" class="k-button normalFontWeight" id="igTokenCopy" title="Copy the token"><i class="fontAwesomeIcon fas fa-copy"></i>Copy</button>
+		</blockquote>
 	</td></tr>
 </table>
 </cfoutput>
