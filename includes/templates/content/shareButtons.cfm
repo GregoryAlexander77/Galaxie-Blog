@@ -16,7 +16,8 @@ visitor. Called with attributes postUrl, title, description; cfmodule, so its va
 </cfsilent>
 <cfif arrayLen(shareButtons)><cfoutput>
 <style>
-	.galaxieShare { margin: 18px 0 8px; }
+	/* A line under the buttons sets them apart from Related posts below (2026-12-10, owner). */
+	.galaxieShare { margin: 18px 0 18px; padding-bottom: 14px; border-bottom: 1px solid rgba(128,128,128,.35); }
 	.galaxieShare .galaxieShareList { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; margin: 0; padding: 0; }
 	.galaxieShare .galaxieShareButton { width: 40px; height: 40px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center;
 		font-size: 17px; text-decoration: none; cursor: pointer; border: 1px solid rgba(128,128,128,.45); background: transparent; color: inherit; padding: 0;
@@ -29,13 +30,21 @@ visitor. Called with attributes postUrl, title, description; cfmodule, so its va
 	.galaxieShare .galaxieShareMastodon { display: none; margin-top: 10px; align-items: center; gap: 8px; flex-wrap: wrap; }
 	.galaxieShare .galaxieShareMastodon.open { display: flex; }
 	.galaxieShare .galaxieShareMastodon input { max-width: 220px; }
+	/* On a phone, five buttons so the row doesn't wrap (2026-12-10, owner): the first four, then More, which opens the phone's own
+	   share sheet with every app. Where the browser has no share sheet, the first five. */
+	@media (max-width: 640px) {
+		.galaxieShare .galaxieShareList > li:nth-child(n+6) { display: none; }
+		.galaxieShare.canShareNatively .galaxieShareList > li:nth-child(n+5) { display: none; }
+		.galaxieShare.canShareNatively .galaxieShareList > li.galaxieShareNativeItem { display: list-item; }
+	}
+	.galaxieShare:not(.canShareNatively) .galaxieShareList > li.galaxieShareNativeItem { display: none; }
 	.galaxieShare .galaxieShareSaid { min-height: 1.4em; margin-top: 6px; font-size: .9em; opacity: .85; }
 </style>
 <div class="galaxieShare" data-url="#encodeForHtmlAttribute(attributes.postUrl)#" data-title="#encodeForHtmlAttribute(attributes.title)#">
 	<h2 class="topContent">Share</h2>
 	<ul class="galaxieShareList">
 		<cfloop array="#shareButtons#" index="shareButton">
-			<li>
+			<li<cfif shareButton.key eq "native"> class="galaxieShareNativeItem"</cfif>>
 				<cfif len(shareButton.href)>
 					<a class="galaxieShareButton" data-share="#shareButton.key#" href="#encodeForHtmlAttribute(shareButton.href)#"<cfif shareButton.key neq "email"> target="_blank" rel="noopener noreferrer nofollow"</cfif> title="#encodeForHtmlAttribute(shareButton.title)#" aria-label="#encodeForHtmlAttribute(shareButton.title)#"><i class="#shareButton.icon#" aria-hidden="true"></i></a>
 				<cfelse>
