@@ -40,6 +40,8 @@ its docs and its tokens (models/services/PublicApi.cfc). --->
 	   before the next one. */
 	#integrationsWindow .igOption { display: grid; grid-template-columns: auto 1fr; column-gap: 8px; row-gap: 4px; align-items: start; max-width: 95%; margin: 0 0 16px; }
 	#integrationsWindow .igOption .k-checkbox { margin-top: .2em; }
+	/* Changes made with tokens: a line between its two switches (2026-12-10, owner). */
+	#integrationsWindow .igApiSwitches .igOption + .igOption { border-top: 1px solid rgba(128,128,128,.45); padding-top: 12px; }
 	#integrationsWindow .igOption .k-form-hint { grid-column: 2; display: block; margin: 0; max-width: none; }
 	#integrationsWindow .igOption:last-child { margin-bottom: 0; }
 	/* The theme gives .k-form-hint an 8px left margin, which made help lines start a little right of the text above them. */
@@ -150,26 +152,31 @@ its docs and its tokens (models/services/PublicApi.cfc). --->
 		explain how to use it, for whoever builds the other side. Its address:
 		<div><code class="igApiUrl">#encodeForHtml(application.blog.publicApi.getBaseUrl())#</code></div>
 	</td></tr>
-	<tr data-ig="api" class="blockSpacer"><td colspan="2" class="#igApiClass# border"></td></tr>
-	<tr data-ig="api"><td colspan="2" class="#igApiClass#">
+	<!--- API, Changes made with tokens and Your tokens each have their own color (2026-12-10, owner); recolor() keeps them alternating. --->
+	<cfset igApiChangesClass = HtmlUtilsObj.getKendoClass(igApiClass)>
+	<tr data-ig="apichanges" class="blockSpacer"><td colspan="2" class="#igApiChangesClass# border"></td></tr>
+	<tr data-ig="apichanges"><td colspan="2" class="#igApiChangesClass#">
 		<h4 class="adminBlockHeading">Changes made with tokens</h4>
+		<div class="igApiSwitches">
 		<div class="igOption"><input type="checkbox" class="k-checkbox" id="igWritesOn"><label for="igWritesOn">Tokens may change things</label>
 			<span class="k-form-hint">Turn this off to stop every token from adding or changing drafts and pictures at once, for example if a token or an AI tool does something you didn't expect. Reading goes on. Every change, and every refused one, is kept in the log for a year.</span></div>
 		<div class="igOption"><input type="checkbox" class="k-checkbox" id="igTrustedOn"><label for="igTrustedOn">Trusted tokens may publish</label>
 			<span class="k-form-hint">A token you mark "Trusted to publish" publishes or schedules your own posts at once, without waiting for your yes. Untick this to make every publish wait for approval again. Deletes always wait.</span></div>
+		</div>
 		<div class="igSectionButtons"><button type="button" class="k-button normalFontWeight" id="igActionsShow" title="The last 100 changes made with tokens"><i class="fontAwesomeIcon fas fa-list"></i>Show the log</button></div>
 		<div id="igActions" style="display: none; margin-top: 6px"></div>
 	</td></tr>
-	<tr data-ig="api" class="blockSpacer"><td colspan="2" class="#igApiClass# border"></td></tr>
-	<tr data-ig="api"><td colspan="2" class="#igApiClass#">
+	<cfset igApiTokensClass = HtmlUtilsObj.getKendoClass(igApiChangesClass)>
+	<tr data-ig="apitokens" class="blockSpacer"><td colspan="2" class="#igApiTokensClass# border"></td></tr>
+	<tr data-ig="apitokens"><td colspan="2" class="#igApiTokensClass#">
 		<h4 class="adminBlockHeading">Your tokens</h4>
 		<div id="igTokenList"><div class="igEmpty">Loading...</div></div>
 	</td></tr>
-	<tr data-ig="api">
-		<td class="#igApiClass#"></td>
-		<td class="#igApiClass#"><button type="button" class="k-button k-primary normalFontWeight" id="igTokenAdd" title="Make a token for another site or app"><i class="fontAwesomeIcon fas fa-plus"></i>Make a token</button></td>
+	<tr data-ig="apitokens">
+		<td class="#igApiTokensClass#"></td>
+		<td class="#igApiTokensClass#"><button type="button" class="k-button k-primary normalFontWeight" id="igTokenAdd" title="Make a token for another site or app"><i class="fontAwesomeIcon fas fa-plus"></i>Make a token</button></td>
 	</tr>
-	<cfset igTokenFormClass = HtmlUtilsObj.getKendoClass(igApiClass)>
+	<cfset igTokenFormClass = HtmlUtilsObj.getKendoClass(igApiTokensClass)>
 	<tr data-ig="apiform" class="igTokenForm blockSpacer" style="display: none"><td colspan="2" class="#igTokenFormClass# border"></td></tr>
 	<tr data-ig="apiform" class="igTokenForm" style="display: none"><td colspan="2" class="#igTokenFormClass#"><h4 class="adminBlockHeading" id="igTokenFormTitle">Make a token</h4></td></tr>
 	<tr data-ig="apiform" class="igTokenForm blockSpacer" style="display: none"><td colspan="2" class="#igTokenFormClass# border"></td></tr>
@@ -236,7 +243,7 @@ its docs and its tokens (models/services/PublicApi.cfc). --->
 	// One color per section, alternating, counting only the sections that are showing (owner's rule): the form, the secret and
 	// the delivery log come and go, so the colors are set again each time.
 	function recolor() {
-		var order = ["intro", "list", "form", "log", "help", "api", "apiform"];
+		var order = ["intro", "list", "form", "log", "help", "api", "apichanges", "apitokens", "apiform"];
 		var color = "k-content";
 		$.each(order, function (i, name) {
 			var rows = $('#integrationsWindow tr[data-ig="' + name + '"]').filter(function () { return $(this).css("display") !== "none"; });
