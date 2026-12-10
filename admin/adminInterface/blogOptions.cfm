@@ -2500,7 +2500,7 @@
 		  </tr>
 		  <tr height="1px">
 			  <td align="left" valign="top" colspan="2" class="<cfoutput>#thisContentClass#</cfoutput>">
-			  	<blockquote class="k-notification-warning"><p>Bing Maps will retire for free user accounts on June 30th 2025. If you have an enterprise account, Bing Maps for enterprise clients can still be used until June 30th 2028. If you're looking for map capabilities and you're not an enterprise customer, create an Azure Maps account and enter your key in the Azure Maps field above.</p></blockquote>
+			  	<blockquote class="k-notification-warning"><p>Bing Maps retired for free accounts on June 30, 2025. If you have an enterprise account, Bing Maps for enterprise clients can still be used until June 30, 2028. If you're looking for map capabilities and you're not an enterprise customer, create an Azure Maps account and enter your key in the Azure Maps field above.</p></blockquote>
 			  </td>
 		  </tr>
 		  <!-- Border -->
