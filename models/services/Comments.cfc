@@ -467,6 +467,8 @@ component displayName="Comments" output="true" hint="Comments, replies, moderati
 								PostRef = #PostRefDbObj.getPostId()#
 								AND CommenterRef = #CommenterRefDbObj.getCommenterId()# ");
 						}
+						// And their follow of this post, if they had one (2026-12-10): the Subscribe box on the comment form adds one.
+						removePostSubscription(email = arguments.email, postId = PostRefDbObj.getPostId());
 					}
 					// cfif not arguments.subscribe
 					// And save the comment entity
@@ -482,28 +484,8 @@ component displayName="Comments" output="true" hint="Comments, replies, moderati
 				}
 				// Send out email to the subscribers if the comment was approved and the sendEmail argument is true (which it is by default).
 				if (approved and arguments.sendEmail) {
-					// Get the commentId from the entity
-					commentId = CommentDbObj.getCommentId();
-					// Get the comment. The comment table will have the postId
-					getComment = application.blog.comments.getComment(commentId=commentId);
-					// Get all post subscribers
-					getPostSubscribers = application.blog.comments.getSubscriber(postId=postId, verifiedOnly=true);
-					// Loop through the post subscribers
-					cfloop(from="1", to=arrayLen(getPostSubscribers), index="i") {
-						// Set the recipient
-						// 2026-10-14: [i], not [1] - it sent every email to the first subscriber and none to the others.
-						emailTo = getPostSubscribers[i]["SubscriberEmail"];
-						// Render the email
-						cfinvoke(component=RendererObj, method="renderCommentEmailToPostSubscribers", returnvariable="postSubscriberEmail") {
-							cfinvokeargument(name="commentId", value=commentId);
-							cfinvokeargument(name="emailTo", value=emailTo);
-						}
-						// Email the rendered content to the post subscribers
-						UtilsObj.mail(
-							to=#emailTo#,
-							subject="Message sent via #application.BlogDbObj.getBlogTitle()#",
-							body=postSubscriberEmail);
-					}
+					// One place for this email now (2026-12-10): emailPostSubscribers.
+					emailPostSubscribers(CommentDbObj.getCommentId());
 				}
 				// cfif arguments.approved
 				// Return the commentId
@@ -617,6 +599,57 @@ component displayName="Comments" output="true" hint="Comments, replies, moderati
 		}
 	}
 
+	public numeric function emailPostSubscribers(required numeric commentId) output="false" hint="Emails the post's confirmed subscribers about a comment that is on the page now (2026-12-10). Everyone who follows the post, site-wide subscribers and per-post ones alike, once each, and never the person who wrote it. Every path that adds or approves a comment calls this, so one comment is one email. Returns how many were sent; never stops the caller." {
+		var c = "";
+		var sent = 0;
+		var told = {};
+		var subscribers = [];
+		var subscriber = {};
+		var email = "";
+		var body = "";
+		try {
+			// The entity, not an HQL read: inside saveComment's transaction it already has the new Approved value.
+			c = entityLoadByPK("Comment", arguments.commentId);
+			if (isNull(c) or not (c.getApproved() eq true)) {
+				return 0;
+			}
+			if (not isNull(c.getCommenterRef())) {
+				email = lCase(trim(c.getCommenterRef().getEmail() ?: ""));
+				if (len(email)) {
+					told[email] = true;
+				}
+			}
+			// A reply: the person it answers has sendCommentReplyEmail's email about it, so not this one as well.
+			if (not isNull(c.getParentCommentRef()) and val(c.getParentCommentRef()) gt 0) {
+				local.parent = entityLoadByPK("Comment", val(c.getParentCommentRef()));
+				if (not isNull(local.parent) and not isNull(local.parent.getCommenterRef())) {
+					email = lCase(trim(local.parent.getCommenterRef().getEmail() ?: ""));
+					if (isValid("email", email)) {
+						told[email] = true;
+					}
+				}
+			}
+			subscribers = getSubscriber(postId = c.getPostRef().getPostId(), verifiedOnly = true);
+			for (subscriber in subscribers) {
+				email = lCase(trim(subscriber["SubscriberEmail"] ?: ""));
+				if (not len(email) or structKeyExists(told, email)) {
+					continue;
+				}
+				told[email] = true;
+				// One address or mail problem doesn't stop the others (the Email Log has it).
+				try {
+					body = RendererObj.renderCommentEmailToPostSubscribers(commentId = arguments.commentId, emailTo = subscriber["SubscriberEmail"]);
+					UtilsObj.mail(to = subscriber["SubscriberEmail"], subject = "Message sent via #application.BlogDbObj.getBlogTitle()#", body = body);
+					sent++;
+				} catch (any cfcatch) {
+				}
+			}
+		} catch (any cfcatch) {
+			cflog(file="galaxieBlogErrors", type="error", text="emailPostSubscribers: comment #arguments.commentId#: #cfcatch.message#");
+		}
+		return sent;
+	}
+
 	// ********************************************************************************************************
 	// 	Subscribers
 	// *********************************************************************************************************
@@ -656,8 +689,14 @@ component displayName="Comments" output="true" hint="Comments, replies, moderati
 		return subscriberEmailList;
 	}
 
-	public array function getSubscriber(string subscriberId="", string postId="", string anonymousUserId="", string ipAddressId="", string subscriberEmail="", string subscriberToken="", boolean verifiedOnly="false", boolean subscribeAll="true", boolean active="true") output="false" hint="Get the subscriber details." {
+	public array function getSubscriber(string subscriberId="", string postId="", string anonymousUserId="", string ipAddressId="", string subscriberEmail="", string subscriberToken="", boolean verifiedOnly="false", any subscribeAll="" hint="true or false to filter on it. Left out: true, unless a postId is given (2026-12-10), so a post's list has its per-post subscribers as well as the site-wide ones that follow it.", boolean active="true") output="false" hint="Get the subscriber details. One row a subscriber, except with a postId (2026-12-10): a subscriber who follows several posts used to come back once a post, so a new-post email reached them as many times." {
 		var Data = "[]";
+		var seen = {};
+		var row = {};
+		var result = [];
+		if (not len(arguments.subscribeAll) and not len(arguments.postId)) {
+			arguments.subscribeAll = true;
+		}
 		cfquery(name="Data", dbtype="hql") {
 			writeOutput(" SELECT new Map (
 				Subscriber.SubscriberId as SubscriberId,
@@ -705,147 +744,155 @@ component displayName="Comments" output="true" hint="Comments, replies, moderati
 				writeOutput(" AND Subscriber.SubscriberVerified = ");
 				cfqueryparam(value=arguments.verifiedOnly, cfsqltype="cf_sql_bit");
 			}
-			if (len(arguments.subscribeAll)) {
+			if (isBoolean(arguments.subscribeAll)) {
 				writeOutput(" AND Subscriber.SubscribeAll = ");
-				cfqueryparam(value=arguments.subscribeAll, cfsqltype="cf_sql_bit");
+				cfqueryparam(value=arguments.subscribeAll ? true : false, cfsqltype="cf_sql_bit");
 			}
 			if (len(arguments.postId)) {
-				if (isValid("integer", arguments.postId)) {
-					writeOutput(" AND SubscriberPosts.PostId = #arguments.postId# ");
-				}
+				// Bound (2026-12-10). A postId that isn't a number matches nothing, instead of every subscriber.
+				writeOutput(" AND SubscriberPosts.PostId = "); cfqueryparam(value=isValid("integer", arguments.postId) ? arguments.postId : 0, cfsqltype="integer"); writeOutput(" ");
 			}
 			if (len(arguments.active)) {
 				writeOutput(" AND Subscriber.Active = ");
 				cfqueryparam(value=arguments.active, cfsqltype="cf_sql_bit");
 			}
-			writeOutput(" AND Subscriber.BlogRef = #application.BlogDbObj.getBlogId()# ");
+			writeOutput(" AND Subscriber.BlogRef.BlogId = "); cfqueryparam(value=application.BlogDbObj.getBlogId(), cfsqltype="integer"); writeOutput(" ");
 			writeOutput(" ORDER BY Subscriber.Date DESC, Subscriber.SubscriberId DESC ");
 		}
-		return Data;
+		if (len(arguments.postId)) {
+			return Data;
+		}
+		for (row in Data) {
+			if (not structKeyExists(seen, row["SubscriberId"])) {
+				seen[row["SubscriberId"]] = true;
+				arrayAppend(result, row);
+			}
+		}
+		return result;
 	}
 
-	public string function addSubscriber(required string email, string postId="" hint="Allows a user to subscribe to a particular post. Only used when the user clicks on the subscribe button for a post.", string anonymousUserId="" hint="Will save the anonymousUserId if logging is enabled.") output="false" hint="Adds a subscriber to the blog." {
+	public string function addSubscriber(required string email, string postId="" hint="Subscribes them to the new comments on this post (the post's Subscribe button, or the Subscribe box on the comment form). Left out: to the whole blog.", string anonymousUserId="" hint="Will save the anonymousUserId if logging is enabled.") output="false" hint="Adds a subscriber to the blog, or to one post. Returns the subscriber's token, for the confirmation email; an empty string when nothing was added." {
+		/* Rewritten 2026-12-10 (owner: per-post subscriptions). A post subscription is a PostSubscriber row (the post and the
+		subscriber), and one Subscriber a blog and an address, whatever they follow. Before, a new post subscriber was saved with a
+		setPostRef that Subscriber doesn't have, so it stopped with an error and nothing was linked; the 'already following' check
+		asked for that missing PostRef too; and a site-wide subscriber who subscribed to a post was never linked to it. */
 		var token = createUUID();
-		var Data = "";
+		var subscribers = [];
+		var links = [];
+		var SubscriberDbObj = "";
+		var PostDbObj = "";
+		var AnonymousUserDbObj = "";
+		var isNew = false;
+		var linked = false;
 		// Only a real email address is saved (2026-12-02). An empty token means nothing was added.
 		arguments.email = trim(arguments.email);
 		if (not isValid("email", arguments.email)) {
 			return "";
 		}
-		// Load the post object if the user is only subscribing to a post.
+		// The post, when they're subscribing to one. A postId that isn't a post adds nothing.
 		if (len(arguments.postId)) {
-			// Verify the postId
 			if (isValid("integer", arguments.postId)) {
-				// Load the post entity
 				PostDbObj = entityLoadByPK("Post", arguments.postId);
+			}
+			if (isNull(PostDbObj) or isSimpleValue(PostDbObj)) {
+				return "";
 			}
 		}
 		// Load the anonymousUser object if it exists
 		if (len(arguments.anonymousUserId) and isNumeric(arguments.anonymousUserId)) {
-			// Load the anonymous user entity
 			AnonymousUserDbObj = entityLoadByPK("AnonymousUser", arguments.anonymousUserId);
 		}
-		cfquery(name="isSubscribedToAll", dbtype="hql") {
+		// Their subscriber row on this blog: with a post, any of theirs (a site-wide one first); without one, a site-wide one, as before.
+		cfquery(name="subscribers", dbtype="hql") {
 			writeOutput(" SELECT new Map (
-				SubscriberId as SubscriberId
+				Subscriber.SubscriberId as SubscriberId
 				)
-				FROM Subscriber
-				WHERE
-				SubscriberEmail = ");
-			cfqueryparam(value=arguments.email, cfsqltype="cf_sql_varchar", maxlength="50");
-			writeOutput(" AND SubscribeAll = ");
-			cfqueryparam(value="1", cfsqltype="cf_sql_bit");
-			writeOutput(" AND BlogRef = #application.BlogDbObj.getBlogId()# ");
+				FROM Subscriber as Subscriber
+				WHERE Subscriber.SubscriberEmail = ");
+			cfqueryparam(value=arguments.email, cfsqltype="cf_sql_varchar", maxlength="255");
+			if (not len(arguments.postId)) {
+				writeOutput(" AND Subscriber.SubscribeAll = true ");
+			}
+			writeOutput(" AND Subscriber.BlogRef.BlogId = "); cfqueryparam(value=application.BlogDbObj.getBlogId(), cfsqltype="integer"); writeOutput("
+				ORDER BY Subscriber.SubscribeAll DESC, Subscriber.SubscriberId ");
 		}
-		// Check to see if the user is already subscribed to everything
-		if (arrayLen(isSubscribedToAll)) {
-			// The user is already subscribed. Just update the record with the most current anonymousUserId
-			transaction {
-				// Load the entity
-				SubscriberDbObj = entityLoadByPK("Subscriber", isSubscribedToAll[1]["SubscriberId"]);
+		transaction {
+			if (arrayLen(subscribers)) {
+				// Already a subscriber: the most current anonymousUserId and date.
+				SubscriberDbObj = entityLoadByPK("Subscriber", subscribers[1]["SubscriberId"]);
 				// Their own token (2026-12-02): a new one was returned but never saved, so the confirm link in a second email didn't work.
 				if (len(SubscriberDbObj.getSubscriberToken() ?: "")) {
 					token = SubscriberDbObj.getSubscriberToken();
+				} else {
+					SubscriberDbObj.setSubscriberToken(token);
 				}
-				if (len(arguments.anonymousUserId) and isDefined("AnonymousUserDbObj")) {
-					SubscriberDbObj.setAnonymousUserRef(AnonymousUserDbObj);
-				}
-				SubscriberDbObj.setDate(now());
-				// Save it.
-				EntitySave(SubscriberDbObj);
-			}
-			// See if the user has already subscribed to this post
-		} else if (len(arguments.postId) and isDefined("PostDbObj") and isNumeric(PostDbObj.getPostId())) {
-			cfquery(name="isSubscribedToPost", dbtype="hql") {
-				writeOutput(" SELECT new Map (
-					SubscriberId as SubscriberId
-					)
-					FROM Subscriber
-					WHERE
-					SubscriberEmail = ");
-				cfqueryparam(value=arguments.email, cfsqltype="cf_sql_varchar", maxlength="50");
-				writeOutput(" AND PostRef = #PostDbObj.getPostId()#
-					AND SubscribeAll = ");
-				cfqueryparam(value="0", cfsqltype="cf_sql_bit");
-				writeOutput(" AND BlogRef = #application.BlogDbObj.getBlogId()# ");
-			}
-			if (arrayLen(isSubscribedToPost)) {
-				// The user is already subscribed to this post. Just update the record with the most current anonymousUserId
-				transaction {
-					// Load the entity
-					SubscriberDbObj = entityLoadByPK("Subscriber", isSubscribedToPost[1]["SubscriberId"]);
-					// Their own token (2026-12-02): a new one was returned but never saved, so the confirm link in a second email didn't work.
-					if (len(SubscriberDbObj.getSubscriberToken() ?: "")) {
-						token = SubscriberDbObj.getSubscriberToken();
-					}
-					if (len(arguments.anonymousUserId) and isDefined("AnonymousUserDbObj")) {
-						SubscriberDbObj.setAnonymousUserRef(AnonymousUserDbObj);
-					}
-					SubscriberDbObj.setDate(now());
-					// Save it.
-					EntitySave(SubscriberDbObj);
-				}
-			}
-			// cfif arrayLen(isSubscribedToPost)
-		} else {
-			// cfif arrayLen(isSubscribedToAll)
-			// Add the new subscriber
-			transaction {
-				// Create a new entity.
+			} else {
+				isNew = true;
 				SubscriberDbObj = entityNew("Subscriber");
-				// Use the entity objects to set the data.
-				SubscriberDbObj.setBlogRef(application.BlogDbObj);
-				// The postRef should be left blank.It's not an option in BlogCfc.
+				// The row from this request, not the copy Application.cfc keeps between requests (as Members.cfc, 2026-12-09).
+				SubscriberDbObj.setBlogRef(entityLoadByPK("Blog", application.BlogDbObj.getBlogId()));
 				SubscriberDbObj.setSubscriberEmail(arguments.email);
 				SubscriberDbObj.setSubscriberToken(token);
-				// The user has not yet been verified. The verification process is done in the administrative section
+				// Not verified until they click the link in the confirmation email.
 				SubscriberDbObj.setSubscriberVerified(false);
-				// The anonymousUser may not exist
-				if (len(arguments.anonymousUserId) and isDefined("AnonymousUserDbObj")) {
-					SubscriberDbObj.setAnonymousUserRef(AnonymousUserDbObj);
-				}
-				// The postId is optional
-				if (len(arguments.postId) and isDefined("PostDbObj")) {
-					// Subscribe to a post
-					SubscriberDbObj.setPostRef(PostDbObj);
-					// Don't subscribe to everything
-					SubscriberDbObj.setSubscribeAll(0);
-				} else {
-					// Subscribe to everything.
-					SubscriberDbObj.setSubscribeAll(1);
-				}
-				SubscriberDbObj.setActive(1);
-				SubscriberDbObj.setDate(variables.blog.blogNow());
-				// And save it.
-				EntitySave(SubscriberDbObj);
+				// A post subscriber follows that post only; the post is linked below.
+				SubscriberDbObj.setSubscribeAll(len(arguments.postId) ? false : true);
+				SubscriberDbObj.setActive(true);
 			}
-			// Admin notifications (2026-11-16, owner): a new subscriber, to the blog or to one post.
-			variables.blog.visitors.adminActivity({ "kind": "subscriber", "email": left(trim(arguments.email), 120),
-				"postTitle": len(arguments.postId) and isDefined("PostDbObj") ? PostDbObj.getTitle() : "" });
+			if (not isNull(AnonymousUserDbObj) and not isSimpleValue(AnonymousUserDbObj)) {
+				SubscriberDbObj.setAnonymousUserRef(AnonymousUserDbObj);
+			}
+			SubscriberDbObj.setDate(variables.blog.blogNow());
+			EntitySave(SubscriberDbObj);
+			// The post (2026-12-10): one PostSubscriber row a subscriber and a post.
+			if (len(arguments.postId)) {
+				cfquery(name="links", dbtype="hql") {
+					writeOutput(" SELECT new Map (
+						PostSubscriber.PostSubscriberId as PostSubscriberId
+						)
+						FROM PostSubscriber as PostSubscriber
+						WHERE PostSubscriber.SubscriberRef.SubscriberId = "); cfqueryparam(value=SubscriberDbObj.getSubscriberId(), cfsqltype="integer"); writeOutput("
+						AND PostSubscriber.PostRef.PostId = "); cfqueryparam(value=PostDbObj.getPostId(), cfsqltype="integer"); writeOutput(" ");
+				}
+				if (not arrayLen(links)) {
+					local.PostSubscriberDbObj = entityNew("PostSubscriber");
+					local.PostSubscriberDbObj.setPostRef(PostDbObj);
+					local.PostSubscriberDbObj.setSubscriberRef(SubscriberDbObj);
+					local.PostSubscriberDbObj.setDate(variables.blog.blogNow());
+					EntitySave(local.PostSubscriberDbObj);
+					linked = true;
+				}
+			}
 		}
-		// cfif arrayLen(isSubscribedToAll)
+		// Admin notifications (2026-11-16, owner): a new subscriber, to the blog or to one post (2026-12-10: and a subscriber's new post).
+		if (isNew or linked) {
+			variables.blog.visitors.adminActivity({ "kind": "subscriber", "email": left(trim(arguments.email), 120),
+				"postTitle": len(arguments.postId) ? PostDbObj.getTitle() : "" });
+		}
 		// Return the token
 		return token;
+	}
+
+	public void function removePostSubscription(required string email, required numeric postId) output="false" hint="Stops one address's new-comment emails for one post (2026-12-10): its PostSubscriber row, whichever of their subscriber rows has it. A site-wide subscription stays." {
+		cfquery(name="local.removed", dbtype="hql") {
+			writeOutput(" DELETE FROM PostSubscriber
+				WHERE PostRef.PostId = "); cfqueryparam(value=arguments.postId, cfsqltype="integer"); writeOutput("
+				AND SubscriberRef.SubscriberId IN (
+					SELECT Subscriber.SubscriberId FROM Subscriber as Subscriber
+					WHERE Subscriber.SubscriberEmail = "); cfqueryparam(value=trim(arguments.email), cfsqltype="cf_sql_varchar", maxlength="255"); writeOutput("
+					AND Subscriber.BlogRef.BlogId = "); cfqueryparam(value=application.BlogDbObj.getBlogId(), cfsqltype="integer"); writeOutput("
+				) ");
+		}
+	}
+
+	public void function deleteSubscriberById(required numeric subscriberId) output="false" hint="Deletes a subscriber and their PostSubscriber rows, the posts they follow (2026-12-10). With HQL, not entityDelete: Subscriber's SubscriberPosts is cascade=all, so deleting the entity would try to delete the posts it follows too." {
+		cfquery(name="local.removedLinks", dbtype="hql") {
+			writeOutput(" DELETE FROM PostSubscriber WHERE SubscriberRef.SubscriberId = "); cfqueryparam(value=arguments.subscriberId, cfsqltype="integer"); writeOutput(" ");
+		}
+		cfquery(name="local.removedSubscriber", dbtype="hql") {
+			writeOutput(" DELETE FROM Subscriber WHERE SubscriberId = "); cfqueryparam(value=arguments.subscriberId, cfsqltype="integer"); writeOutput("
+				AND BlogRef.BlogId = "); cfqueryparam(value=application.BlogDbObj.getBlogId(), cfsqltype="integer"); writeOutput(" ");
+		}
 	}
 
 	public void function confirmSubscription(uuid token, string email) output="false" hint="Confirms a user's subscription to the blog." {
@@ -908,13 +955,13 @@ component displayName="Comments" output="true" hint="Comments, replies, moderati
 	}
 
 	public boolean function unSubscribeFromPost(required string subscriberToken) output="false" hint="Removes a subscriber from a post. This is not used yet." {
+		// deleteSubscriberById (2026-12-10): entityDelete would cascade to the posts they follow.
+		var rows = entityLoad("Subscriber", { SubscriberToken = arguments.subscriberToken });
+		var row = "";
 		transaction {
-			// Load the entity by the subscriberToken.
-			SubscriberDbObj = entityLoad("Subscriber", { SubscriberToken = arguments.subscriberToken }, "true" );
-			// Set the anonymousUserRef to null as it may cause a constraint error
-			SubscriberDbObj.setAnonymousUserRef(javaCast("null",""));
-			// Delete the entity
-			EntityDelete(SubscriberDbObj);
+			for (row in rows) {
+				deleteSubscriberById(row.getSubscriberId());
+			}
 		}
 		return true;
 	}
@@ -933,13 +980,19 @@ component displayName="Comments" output="true" hint="Comments, replies, moderati
 			cfqueryparam(value=arguments.token, cfsqltype="cf_sql_varchar", maxlength="75");
 		}
 		if (arrayLen(Data)) {
+			/* Every row for the address on this blog, and the posts it follows (2026-12-10): with HQL in deleteSubscriberById, as
+			entityDelete would cascade to the posts. entityLoad with unique stopped with an error when an address had two rows. */
+			cfquery(name="local.rows", dbtype="hql") {
+				writeOutput(" SELECT new Map (Subscriber.SubscriberId as SubscriberId)
+					FROM Subscriber as Subscriber
+					WHERE Subscriber.SubscriberEmail = ");
+				cfqueryparam(value=arguments.email, cfsqltype="cf_sql_varchar", maxlength="255");
+				writeOutput(" AND Subscriber.BlogRef.BlogId = "); cfqueryparam(value=application.BlogDbObj.getBlogId(), cfsqltype="integer"); writeOutput(" ");
+			}
 			transaction {
-				// Load the entity by the subscriberToken.
-				SubscriberDbObj = entityLoad("Subscriber", { SubscriberEmail = arguments.email }, "true" );
-				// Set the anonymousUserRef to null as it may cause a constraint error
-				SubscriberDbObj.setAnonymousUserRef(javaCast("null",""));
-				// Delete the entity
-				EntityDelete(SubscriberDbObj);
+				for (local.row in local.rows) {
+					deleteSubscriberById(local.row["SubscriberId"]);
+				}
 			}
 			// Return true
 			return true;
@@ -953,11 +1006,17 @@ component displayName="Comments" output="true" hint="Comments, replies, moderati
 		if (not application.Udf.isLoggedIn()) {
 			variables.utils.throw("Unauthorized removal.");
 		}
-		cfquery(name="deleteSubscriber", dbtype="hql") {
-			writeOutput(" DELETE FROM Subscriber
-				WHERE Verified = ");
-			cfqueryparam(value="0", cfsqltype="bit");
-			writeOutput(" AND BlogRef = #application.BlogDbObj.getBlogId()# ");
+		// SubscriberVerified, and the posts they follow first (2026-12-10): Verified isn't a Subscriber property, so this stopped with an error.
+		cfquery(name="local.rows", dbtype="hql") {
+			writeOutput(" SELECT new Map (Subscriber.SubscriberId as SubscriberId)
+				FROM Subscriber as Subscriber
+				WHERE (Subscriber.SubscriberVerified = false OR Subscriber.SubscriberVerified IS NULL)
+				AND Subscriber.BlogRef.BlogId = "); cfqueryparam(value=application.BlogDbObj.getBlogId(), cfsqltype="integer"); writeOutput(" ");
+		}
+		transaction {
+			for (local.row in local.rows) {
+				deleteSubscriberById(local.row["SubscriberId"]);
+			}
 		}
 	}
 
@@ -1135,35 +1194,9 @@ component displayName="Comments" output="true" hint="Comments, replies, moderati
 			// comment grid's approve does).
 			if (arguments.approved and not local.wasApproved) {
 				announce("comment.approved", { "commentId": val(CommentDbObj.getCommentId()), "postId": val(CommentDbObj.getPostRef().getPostId())});
-				// 2026-11-22: an email that can't be made or sent doesn't undo the save (this runs inside the transaction).
-				try {
-					// Get the commentId from the entity
-					local.savedCommentId = CommentDbObj.getCommentId();
-					// Get the comment. The comment table will have the postId
-					local.savedComment = getComment(commentId=local.savedCommentId);
-					// Get all post subscribers
-					// 2026-11-22: getSubscriber; this called getSubscribers, which doesn't exist, so approving a comment in the comment window
-					// saved it but then stopped with an error and the subscribers were never emailed.
-					local.getPostSubscribers = getSubscriber(postId=local.savedComment[1]["PostId"], verifiedOnly=true);
-					// Loop through the post subscribers
-					cfloop(from="1", to=arrayLen(local.getPostSubscribers), index="local.i") {
-						// Set the recipient
-						// 2026-10-14: [i], not [1] - it sent every email to the first subscriber and none to the others.
-						local.emailTo = local.getPostSubscribers[local.i]["SubscriberEmail"];
-						// Render the email
-						cfinvoke(component=RendererObj, method="renderCommentEmailToPostSubscribers", returnvariable="local.postSubscriberEmail") {
-							cfinvokeargument(name="commentId", value=local.savedCommentId);
-							cfinvokeargument(name="emailTo", value=local.emailTo);
-						}
-						// Email the rendered content to the post subscribers
-						UtilsObj.mail(
-						to=#local.emailTo#,
-						subject="Message sent via #application.BlogDbObj.getBlogTitle()#",
-						body=local.postSubscriberEmail);
-					}
-				} catch (any cfcatch) {
-					cflog(file="galaxieBlogErrors", type="error", text="saveComment: the email to the post's subscribers for comment #arguments.commentId# was not sent: #cfcatch.message#");
-				}
+				// 2026-11-22: an email that can't be made or sent doesn't undo the save (this runs inside the transaction). One place for
+				// this email now (2026-12-10): emailPostSubscribers, which never stops the caller.
+				emailPostSubscribers(CommentDbObj.getCommentId());
 			}
 			// cfif arguments.approved
 			// **********************************************************************************************

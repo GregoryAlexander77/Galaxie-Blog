@@ -279,47 +279,16 @@ component displayName="Comments" extends="ApiBase" output="false" hint="Comments
 			// This subscribes a user to a given post. This allows the subscriber to be notified when there are new comments.
 			} else if (arguments.uiInterface eq 'subscribe') {
 
-				// Add the subscriber and assign them to a post. This will add the user to the subscriber table and set the PostRef. We don't  need to do anything else or email anything when a user subscribes to a post. Note: this will return the new subscriber token
+				/* Add the subscriber and link them to the post (a PostSubscriber row, 2026-12-10). With no postId (the ?subscribe link),
+				to the whole blog. Returns the subscriber's token. Then the confirmation email, unless the address is confirmed already. */
 				subscribeToPostAndReturnToken = application.blog.comments.addSubscriber(arguments.commenterEmail, arguments.postId);
 
-				// See if the user has confirmed a prior subscription (there are subscriptions to the blog as well as individual posts)
-				hasSubscriberBeenVerified = application.blog.comments.hasSubscriberBeenVerified(arguments.commenterEmail);
-
-				if (not hasSubscriberBeenVerified) {
-
-					// ************* Render email to new subscriber asking them to double opt in *************
-					email = arguments.commenterEmail;
-					emailTitle = application.BlogDbObj.getBlogTitle() & " subscription confirmation";
-					emailTitleLink = application.blogHostUrl & '/?confirmSubscription=true&token=' & subscribeToPostAndReturnToken;
-					emailDesc = "Please confirm your subscription to " & application.BlogDbObj.getBlogTitle();
-					emailBody = "Please click on the 'Confirm Subscription' button below to confirm your subscription.";
-					callToActionText = "Confirm Subscription";
-					callToActionLink = emailTitleLink;
-
-					// Render the email
-					emailBody = RendererObj.renderEmail(
-						email = email,
-						emailTitle = emailTitle,
-						emailTitleLink = emailTitleLink,
-						emailDesc = emailDesc,
-						emailBody = emailBody,
-						callToActionText = callToActionText,
-						callToActionLink = callToActionLink
-					);
-
-					// Email the subscriber asking them to confirm
-					UtilsObj.mail(
-						to=email,
-						subject="Subscription Confirmation",
-						body=emailBody);
-
+				if (sendSubscriptionConfirmation(arguments.commenterEmail, subscribeToPostAndReturnToken)) {
 					// Send a response back to the client to determine the messages shown in the popup
 					response[ "confirmationEmailSent" ] = true;
-
-				} else { // cfif not hasSubscriberBeenVerified
-					// Send a response back to the client to determine the messages shown in the popup
+				} else {
 					response[ "alreadySubscribed" ] = true;
-				} // cfif not hasSubscriberBeenVerified
+				}
 
 			// The user is adding a comment.
 			} else if (arguments.uiInterface eq 'addComment') { // cfif arguments.uiInterface eq 'contact'
@@ -346,7 +315,9 @@ component displayName="Comments" extends="ApiBase" output="false" hint="Comments
 						email = left(arguments.commenterEmail,150),
 						website = left(arguments.commenterWebSite, 255),
 						comments = arguments.comments,
-						subscribe = arguments.subscribe
+						subscribe = arguments.subscribe,
+						// The post's subscribers are emailed below (2026-12-10): addComment emailed them as well, so they had two.
+						sendEmail = false
 					};
 					if (application.Udf.isLoggedIn() or isTrustedComment) {
 						local.addCommentArgs.overrideModeration = "true";
@@ -430,44 +401,23 @@ component displayName="Comments" extends="ApiBase" output="false" hint="Comments
 					// Send a response back to the client to determine the messages shown in the popup (only when the email went out).
 					response[ "adminEmailedNewComment" ] = not application.Udf.isLoggedIn();
 
-					// ************* Render email to all post subscribers informing them of the new comment *************
-					// Note: if one of the admins is creating the comment it does not need to be approved.
-					if (not application.BlogOptionDbObj.getBlogModerated() or application.Udf.isLoggedIn() or isTrustedComment) {
+					/* The post's subscribers, if the comment is on the page now (a waiting one, when it's approved): once each, never its
+					writer (emailPostSubscribers, 2026-12-10). It has the subscriber's own unsubscribe link, which this email didn't. */
+					response[ "newCommentEmailSentToPostSubscribers" ] = application.blog.comments.emailPostSubscribers(val(commentId)) gt 0;
 
-						// Get all post subscribers
-						postSubscribers = application.blog.comments.getSubscriber(postId=arguments.postId, verifiedOnly=true);
-
-						if (arrayLen(postSubscribers)) {
-
-							// Loop through the subscribers
-							for (i = 1; i <= arrayLen(postSubscribers); i++) {
-								thisSubscriberEmail = postSubscribers[i]["SubscriberEmail"];
-
-								// Craft the email. We have already created the email content above.
-								emailBody = RendererObj.renderEmail(
-									email = thisSubscriberEmail,
-									emailTitle = "Comment added to #arguments.postTitle#",
-									emailTitleLink = "#application.blog.makeLink(arguments.postId)###c#commentId#",
-									emailDesc = "#arguments.commenterName# added a comment",
-									emailBody = contentBody,
-									callToActionText = "View on web",
-									callToActionLink = "#application.blog.makeLink(arguments.postId)###c#commentId#"
-								);
-
-								// Email the post subscriber.
-								UtilsObj.mail(
-									to=thisSubscriberEmail,
-									subject="New comment made by #arguments.commenterName#",
-									body=emailBody);
-
-							} // cfloop from="1" to="#arrayLen(postSubscribers)#" index="i"
-
-							// Send a response back to the client to determine the messages shown in the popup
-							response[ "newCommentEmailSentToPostSubscribers" ] = true;
-
-						} // cfif arrayLen(postSubscribers)
-
-					} // cfif not application.BlogOptionDbObj.getBlogModerated() or application.Udf.isLoggedIn()
+					/* The Subscribe box (2026-12-10): it only marked the comment, and nothing emailed them. Now it subscribes the address to
+					this post, with the same confirmation email as the post's Subscribe button when it isn't confirmed yet. Not for a
+					signed-in admin. Unticked, addComment stops their emails for this post. */
+					if (isBoolean(arguments.subscribe) and arguments.subscribe and not application.Udf.isLoggedIn()) {
+						try {
+							local.subscribeToken = application.blog.comments.addSubscriber(left(arguments.commenterEmail, 150), arguments.postId);
+							if (len(local.subscribeToken) and sendSubscriptionConfirmation(left(arguments.commenterEmail, 150), local.subscribeToken)) {
+								response[ "confirmationEmailSent" ] = true;
+							}
+						} catch (any cfcatch) {
+							cflog(file="galaxieBlogErrors", type="error", text="postCommentSubscribe: subscribing the commenter to post #arguments.postId#: #cfcatch.message#");
+						}
+					}
 
 				} catch (any cfcatch) {
 					valid = false;
@@ -492,6 +442,32 @@ component displayName="Comments" extends="ApiBase" output="false" hint="Comments
 			return serializedResponse;
 		}
 
+	}
+
+	private boolean function sendSubscriptionConfirmation(required string email, required string token) output="false" hint="The double opt-in email (2026-12-10: one copy, for the post's Subscribe button and the comment form's Subscribe box). Sent only when the address isn't confirmed yet; true when it was sent." {
+		var emailTitleLink = "";
+		var emailBody = "";
+		// See if the user has confirmed a prior subscription (there are subscriptions to the blog as well as individual posts)
+		if (not len(arguments.token) or application.blog.comments.hasSubscriberBeenVerified(arguments.email)) {
+			return false;
+		}
+		// ************* Render email to new subscriber asking them to double opt in *************
+		emailTitleLink = application.blogHostUrl & '/?confirmSubscription=true&token=' & arguments.token;
+		emailBody = RendererObj.renderEmail(
+			email = arguments.email,
+			emailTitle = application.BlogDbObj.getBlogTitle() & " subscription confirmation",
+			emailTitleLink = emailTitleLink,
+			emailDesc = "Please confirm your subscription to " & application.BlogDbObj.getBlogTitle(),
+			emailBody = "Please click on the 'Confirm Subscription' button below to confirm your subscription.",
+			callToActionText = "Confirm Subscription",
+			callToActionLink = emailTitleLink
+		);
+		// Email the subscriber asking them to confirm
+		UtilsObj.mail(
+			to=arguments.email,
+			subject="Subscription Confirmation",
+			body=emailBody);
+		return true;
 	}
 
 	remote function confirmSubscription(
@@ -1252,23 +1228,12 @@ remote function getCommentReactions(any postId="0") returnformat="json" output="
 		// Secure this function. This will abort the page and set a 403 status code if the user is not logged in
 		secureFunction('EditSubscriber');
 
-			transaction {
-				// Delete the association to the blog table.
-				// Load the comment entity.
-				SubscriberDbObj = entityLoad("Subscriber", { SubscriberId = arguments.subscriberId }, "true" );
-				// Remove the reference sin order to delete this record
-				SubscriberDbObj.setBlogRef(javaCast("null",""));
-				SubscriberDbObj.setPostRef(javaCast("null",""));
-				// Save it
-				EntitySave(SubscriberDbObj);
-			}
-
-			transaction {
-				// Now, in a different transaction, delete the record.
-				// Load the entity.
-				SubscriberDbObj = entityLoad("Subscriber", { SubscriberId = arguments.subscriberId }, "true" );
-				// Delete it
-				EntityDelete(SubscriberDbObj);
+			/* The subscriber and the posts they follow (2026-12-10). It called setPostRef, which Subscriber doesn't have, so Delete stopped
+			with an error; and entityDelete would cascade to the posts they follow. */
+			if (isValid("integer", arguments.subscriberId)) {
+				transaction {
+					application.blog.comments.deleteSubscriberById(arguments.subscriberId);
+				}
 			}
 			// Set the response
 			response = arguments.subscriberId;
@@ -1430,36 +1395,9 @@ remote function getCommentReactions(any postId="0") returnformat="json" output="
 		// Email the post subscribers if the comment was approved
 		if (isBoolean(arguments.approved) and arguments.approved and not local.wasApproved) { // Only when it was just approved (2026-10-22).
 
-			// Get the commentId from the entity
-			commentId = arguments.commentId;
-			// Get the comment. The comment table will have the postId
-			getComment = application.blog.comments.getComment(commentId=commentId);
-			// Get all post subscribers
-			getPostSubscribers = application.blog.comments.getSubscriber(postId=getComment[1]["PostId"], verifiedOnly=true);
-
-			// Loop through the post subscribers
-			for (i = 1; i <= arrayLen(getPostSubscribers); i++) {
-
-				// Set the recipient
-				emailTo = getPostSubscribers[i]["SubscriberEmail"]; // Each subscriber (2026-10-22): it always used the first.
-
-				// One address or mail problem doesn't stop the others, or the approval (2026-12-04). The Email Log has it.
-				try {
-					// Render the email
-					postSubscriberEmail = RendererObj.renderCommentEmailToPostSubscribers(
-						commentId = commentId,
-						emailTo = emailTo
-					);
-
-					// Email the rendered content to the post subscribers
-					UtilsObj.mail(
-						to=emailTo,
-						subject="Message sent via #application.BlogDbObj.getBlogTitle()#",
-						body=postSubscriberEmail);
-				} catch (any cfcatch) {
-				}
-
-			}
+			// Once each, never the comment's writer (emailPostSubscribers, 2026-12-10). One address or mail problem doesn't stop the
+			// others, or the approval (2026-12-04). The Email Log has it.
+			application.blog.comments.emailPostSubscribers(val(arguments.commentId));
 
 		}
 
@@ -1833,19 +1771,8 @@ remote function getCommentReactions(any postId="0") returnformat="json" output="
 			try { application.blog.hooks.announce("comment.approved", { "commentId": val(local.approvedId), "postId": val(entityLoadByPK("Comment", local.approvedId).getPostRef().getPostId()) }); } catch (any hookError) {}
 			try { application.blog.comments.sendCommentReplyEmail(local.approvedId); } catch (any cfcatch) {}
 			application.blog.comments.tellMembersAboutComment(local.approvedId, true);
-			try {
-				local.getComment = application.blog.comments.getComment(commentId = local.approvedId);
-				if (arrayLen(local.getComment)) {
-					local.subscribers = application.blog.comments.getSubscriber(postId = local.getComment[1]["PostId"], verifiedOnly = true);
-					for (local.subscriber in local.subscribers) {
-						local.postSubscriberEmail = RendererObj.renderCommentEmailToPostSubscribers(
-							commentId = local.approvedId,
-							emailTo = local.subscriber["SubscriberEmail"]
-						);
-						UtilsObj.mail(to = local.subscriber["SubscriberEmail"], subject = "Message sent via #application.BlogDbObj.getBlogTitle()#", body = local.postSubscriberEmail);
-					}
-				}
-			} catch (any cfcatch) {}
+			// Once each, never the comment's writer (emailPostSubscribers, 2026-12-10).
+			application.blog.comments.emailPostSubscribers(local.approvedId);
 		}
 
     	jsonString = []; // '{"data":null}',

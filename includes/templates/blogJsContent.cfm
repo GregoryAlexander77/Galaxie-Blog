@@ -2112,6 +2112,10 @@
 							var successMessage = 'Your comment has been posted. Refresh the page to display.';
 						}
 					}
+					// The Subscribe box (2026-12-10): a new address is asked to confirm by email before it gets the new comments.
+					if (confirmationEmailSent){
+						successMessage += ' Please check your email to confirm your subscription to this post.';
+					}
 				} else if (uiInterface == 'addComment'){
 					var windowName = "addCommentWindow";
 					var successTitle = 'Subscribed';
