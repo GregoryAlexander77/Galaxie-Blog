@@ -1006,4 +1006,165 @@ component displayName="Users" output="true" hint="Blog users, signing in, passwo
 		}
 		return capabilityAuth;
 	}
+
+	// ********************************************************************************************************
+	// 	The Roles window (window 136, 2026-12-10): every role, what it may do, and who has it. Administrators only (api/Roles.cfc).
+	// 	The eight roles Galaxie comes with keep their names and can't be deleted; the Administrator role always has every capability.
+	// 	A role can't be deleted while a user has it, or while Sign-in Options gives it to a group.
+	// ********************************************************************************************************
+
+	public string function builtInRoleNames() output="false" hint="The roles every blog comes with (installer/dataFiles/getRole.txt)." {
+		return "Administrator,Author,Designer,Editor,Guest,Moderator,Subscriber,SuperUser";
+	}
+
+	public array function getCapabilityChoices() output="false" hint="Every capability, for the Roles window: [{ id, name, label, about }], by label." {
+		var rows = ormExecuteQuery("FROM Capability ORDER BY CapabilityUiLabel");
+		var result = [];
+		var row = "";
+		for (row in rows) {
+			arrayAppend(result, { "id": row.getCapabilityId(), "name": row.getCapabilityName(), "label": row.getCapabilityUiLabel(), "about": row.getCapabilityDescription() ?: "" });
+		}
+		return result;
+	}
+
+	public array function getRolesForWindow() output="false" hint="Every role of this blog: [{ id, name, description, builtIn, locked, capabilities (ids), users (names), groups (count) }], by name." {
+		var blogId = application.BlogDbObj.getBlogId();
+		var roles = ormExecuteQuery("FROM Role WHERE BlogRef.BlogId = :blogId ORDER BY RoleName", { blogId: javaCast("int", blogId) });
+		var caps = queryExecute("SELECT RoleRef, CapabilityRef FROM RoleCapability WHERE BlogRef = :blogId", { blogId: { value: blogId, cfsqltype: "cf_sql_integer" } });
+		var people = queryExecute("SELECT ur.RoleRef, u.UserName, u.FullName FROM UserRole ur JOIN Users u ON u.UserId = ur.UserRef WHERE ur.BlogRef = :blogId ORDER BY u.UserName", { blogId: { value: blogId, cfsqltype: "cf_sql_integer" } });
+		var groups = rolesGivenToGroups();
+		var result = [];
+		var role = "";
+		var item = {};
+		for (role in roles) {
+			item = { "id": role.getRoleId(), "name": role.getRoleName(), "description": role.getDescription() ?: "", "capabilities": [], "users": [], "groups": structKeyExists(groups, role.getRoleId()) ? groups[role.getRoleId()] : 0 };
+			item["builtIn"] = listFindNoCase(builtInRoleNames(), item.name) gt 0;
+			item["locked"] = item.name eq "Administrator";
+			cfloop(query="caps") {
+				if (caps.RoleRef eq item.id and not arrayFind(item.capabilities, val(caps.CapabilityRef))) {
+					arrayAppend(item.capabilities, val(caps.CapabilityRef));
+				}
+			}
+			cfloop(query="people") {
+				if (people.RoleRef eq item.id) {
+					arrayAppend(item.users, len(trim(people.FullName)) ? trim(people.FullName) & " (" & people.UserName & ")" : people.UserName);
+				}
+			}
+			arrayAppend(result, item);
+		}
+		return result;
+	}
+
+	private struct function rolesGivenToGroups() output="false" hint="{ roleId: how many directory groups Sign-in Options maps to it }. Empty when that table isn't there yet." {
+		var result = {};
+		var rows = "";
+		try {
+			rows = queryExecute("SELECT RoleRef, COUNT(*) AS Groups FROM SignInGroupRole WHERE BlogRef = :blogId GROUP BY RoleRef", { blogId: { value: application.BlogDbObj.getBlogId(), cfsqltype: "cf_sql_integer" } });
+			cfloop(query="rows") {
+				result[val(rows.RoleRef)] = val(rows.Groups);
+			}
+		} catch (any groupError) {}
+		return result;
+	}
+
+	public struct function saveRoleFromWindow(required numeric roleId hint="0 for a new role.", required string roleName, string description="", string capabilityIds="") output="false" hint="Saves a role from the Roles window: { success, message, roleId }. A built-in role keeps its name; the Administrator role keeps every capability." {
+		var blogId = application.BlogDbObj.getBlogId();
+		var role = "";
+		var name = trim(arguments.roleName);
+		var wanted = [];
+		var capId = "";
+		var cap = "";
+		var link = "";
+		var same = [];
+		if (arguments.roleId) {
+			role = entityLoadByPK("Role", javaCast("int", arguments.roleId));
+			if (isNull(role)) {
+				return { "success": false, "message": "That role isn't there any more. Close this window and open Roles again." };
+			}
+			if (listFindNoCase(builtInRoleNames(), role.getRoleName())) {
+				name = role.getRoleName();
+			}
+		}
+		if (not len(name)) {
+			return { "success": false, "message": "Give the role a name." };
+		}
+		if (len(name) gt 50 or reFind("[,<>""]", name)) {
+			return { "success": false, "message": "A role's name can have up to 50 letters, digits and spaces, and no commas." };
+		}
+		same = ormExecuteQuery("SELECT RoleId FROM Role WHERE BlogRef.BlogId = :blogId AND lower(RoleName) = :name", { blogId: javaCast("int", blogId), name: lCase(name) });
+		if (arrayLen(same) and (not arguments.roleId or same[1] neq arguments.roleId)) {
+			return { "success": false, "message": "There's already a role called " & name & "." };
+		}
+		if (name eq "Administrator") {
+			// The Administrator role may do everything: taking a capability away could lock everyone out of this window.
+			for (cap in ormExecuteQuery("SELECT CapabilityId FROM Capability")) {
+				arrayAppend(wanted, val(cap));
+			}
+		} else {
+			for (capId in listToArray(arguments.capabilityIds)) {
+				if (val(capId) and not isNull(entityLoadByPK("Capability", javaCast("int", val(capId)))) and not arrayFind(wanted, val(capId))) {
+					arrayAppend(wanted, val(capId));
+				}
+			}
+		}
+		transaction {
+			if (not arguments.roleId) {
+				role = entityNew("Role");
+				role.setBlogRef(application.BlogDbObj);
+				role.setRoleUuid(createUUID());
+			}
+			role.setRoleName(name);
+			role.setDescription(left(trim(arguments.description), 125));
+			role.setDate(variables.blog.blogNow());
+			entitySave(role);
+			ormFlush();
+			queryExecute("DELETE FROM RoleCapability WHERE RoleRef = :roleId", { roleId: { value: role.getRoleId(), cfsqltype: "cf_sql_integer" } });
+			for (capId in wanted) {
+				link = entityNew("RoleCapability");
+				link.setBlogRef(application.BlogDbObj);
+				link.setRoleRef(role);
+				link.setCapabilityRef(entityLoadByPK("Capability", javaCast("int", capId)));
+				link.setDate(variables.blog.blogNow());
+				entitySave(link);
+			}
+		}
+		ormFlush();
+		ormClearSession();
+		refreshOwnCapabilities();
+		return { "success": true, "message": name & " is saved.", "roleId": role.getRoleId() };
+	}
+
+	public struct function deleteRoleFromWindow(required numeric roleId) output="false" hint="Deletes a role that isn't built in, that no user has and that no group is given: { success, message }." {
+		var role = entityLoadByPK("Role", javaCast("int", arguments.roleId));
+		var params = { roleId: { value: arguments.roleId, cfsqltype: "cf_sql_integer" } };
+		var users = "";
+		var groups = {};
+		if (isNull(role)) {
+			return { "success": true, "message": "It was already deleted." };
+		}
+		if (listFindNoCase(builtInRoleNames(), role.getRoleName())) {
+			return { "success": false, "message": role.getRoleName() & " comes with Galaxie and can't be deleted." };
+		}
+		users = queryExecute("SELECT COUNT(*) AS Users FROM UserRole WHERE RoleRef = :roleId", params);
+		if (val(users.Users)) {
+			return { "success": false, "message": val(users.Users) & (val(users.Users) eq 1 ? " user has" : " users have") & " this role. Give them another role in Users first." };
+		}
+		groups = rolesGivenToGroups();
+		if (structKeyExists(groups, arguments.roleId) and groups[arguments.roleId]) {
+			return { "success": false, "message": "Sign-in Options gives this role to a group. Change that first." };
+		}
+		transaction {
+			queryExecute("DELETE FROM RoleCapability WHERE RoleRef = :roleId", params);
+			queryExecute("DELETE FROM Role WHERE RoleId = :roleId", params);
+		}
+		ormClearSession();
+		return { "success": true, "message": role.getRoleName() & " is deleted." };
+	}
+
+	private void function refreshOwnCapabilities() output="false" hint="The signed-in user's own capabilities come from their roles when they sign in; after a role changes, theirs are read again. Everyone else gets the change the next time they sign in." {
+		if (structKeyExists(session, "roles") and structKeyExists(session, "capabilityList")) {
+			session.capabilityList = getCapabilitiesByRole(session.roles, "capabilityList");
+			session.capabilityIdList = getCapabilitiesByRole(session.roles, "capabilityIdList");
+		}
+	}
 }

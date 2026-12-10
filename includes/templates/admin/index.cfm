@@ -220,6 +220,14 @@ at most once a day, one at a time, in the background. --->
 		linkList = listAppend(linkList, "javascript:createAdminInterfaceWindow(28);");
 		imageList = listAppend(imageList, "/images/icons/users.png");
 	}
+	// Roles (2026-12-10, owner): what each role may do, and roles of your own (window 136). Administrators only: a role decides what
+	// people may do. Icon: users.gif FOR NOW - the owner picks the icon.
+	if (listFindNoCase(session.roles ?: "", 'Administrator') gt 0) {
+		iconList = listAppend(iconList, 'Roles');
+		titleList = listAppend(titleList, 'Roles');
+		linkList = listAppend(linkList, "javascript:createAdminInterfaceWindow(136);");
+		imageList = listAppend(imageList, "/images/icons/users.gif");
+	}
 	// Sign-in Options (2026-11-13, owner): Windows sign-in (window 127). Administrators only: it decides who can become one.
 	// Icon: signUp.gif (owner, 11-14).
 	if (listFindNoCase(session.roles ?: "", 'Administrator') gt 0) {
@@ -696,7 +704,7 @@ for the passkey prompt above. --->
 						{ key: "look", name: "Themes", image: "/images/icons/themes.png", what: "Themes and fonts", icons: "Themes,Fonts" },
 						{ key: "layout", name: "Home Page and Menu", image: "/images/icons/homePage.gif", what: "The home page, the menu and page collections", icons: "ConfigureHomepage,ConfigureMenu,ConfigurePageCollections" },
 						{ key: "forms", name: "Forms, Bookings and Shop", image: "/images/icons/forms.gif", what: "Forms, bookings, events and the shop", icons: "Forms,Bookings,Events,Shop,Orders" },
-						{ key: "people", name: "People", image: "/images/icons/users.png", what: "Users, members, groups and subscribers", icons: "userProfile,Users,SignInOptions,Members,MemberGroups,Subscriber,BannedUsers,BanVisitors" },
+						{ key: "people", name: "People", image: "/images/icons/users.png", what: "Users, members, groups and subscribers", icons: "userProfile,Users,Roles,SignInOptions,Members,MemberGroups,Subscriber,BannedUsers,BanVisitors" },
 						{ key: "settings", name: "Settings", image: "/images/icons/settings.gif", what: "Set-up, settings and updates", icons: "SiteSetup,BlogSettings,BlogOptions,Integrations,Plugins,BlogUpdate" },
 						/* Integrations and Plugins (2026-12-09): they were in no group, so the grouped home page never showed them. */
 						/* Tools (owner, 2026-10-20): the upkeep that isn't a setting, out of Posts and Settings. */
@@ -956,7 +964,7 @@ for the passkey prompt above. --->
 							ConfigureHomepage: "home homepage front page featured landing start", ConfigureMenu: "menu navigation nav top bar links",
 							Forms: "form contact survey", Bookings: "booking appointments calendar schedule", Events: "event rsvp signups",
 							Shop: "store products sell", Orders: "order sales purchases", userProfile: "profile my account password",
-							Users: "user admins authors roles", SignInOptions: "sign in login logon google microsoft passkey two step 2fa",
+							Users: "user admins authors", Roles: "role roles permissions capabilities rights access administrator editor author", SignInOptions: "sign in login logon google microsoft passkey two step 2fa",
 							Members: "member members-only accounts", MemberGroups: "groups member groups", Subscriber: "subscribers email newsletter mailing list",
 							BannedUsers: "ban block", BanVisitors: "ban block ip address", SiteSetup: "wizard set up setup start",
 							BlogSettings: "server settings database email smtp mail address url", BlogOptions: "options share sharing buttons comments captcha",

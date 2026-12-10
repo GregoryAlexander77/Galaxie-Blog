@@ -887,6 +887,12 @@
 				var windowHeight = "<cfif session.isMobile>90%<cfelse>80%</cfif>";
 				var windowWidth = "<cfif session.isMobile>95%<cfelse>60%</cfif>";
 				var windowTitle = "Plugins";
+			} else if (Id == 136){
+				// Roles (2026-12-10, owner): see admin/adminInterface/roles.cfm.
+				var windowName = "rolesWindow";
+				var windowHeight = "<cfif session.isMobile>90%<cfelse>80%</cfif>";
+				var windowWidth = "<cfif session.isMobile>95%<cfelse>50%</cfif>";
+				var windowTitle = "Roles";
 			} else if (Id == 135){
 				// A plugin's own settings page (2026-11-23): optArgs = its folder name, otherArgs = its title.
 				var windowName = "pluginSettingsWindow";

@@ -15,6 +15,10 @@
 	if (adminWindowAllowed and listFind("38,39,40,133,134,135", URL.adminInterfaceId) and not (structKeyExists(session, "capabilityList") and listFindNoCase(session.capabilityList, "EditServerSetting"))) {
 		adminWindowAllowed = false;
 	}
+	// Roles (136, 2026-12-10): Administrators only.
+	if (adminWindowAllowed and URL.adminInterfaceId eq "136" and not listFindNoCase(session.roles ?: "", "Administrator")) {
+		adminWindowAllowed = false;
+	}
 	if (not adminWindowAllowed) {
 		cfheader(statuscode="403");
 		cfcontent(reset="true");
@@ -1279,6 +1283,10 @@ blog's owner turns them on and off unless the owner lets administrators (Plugins
 </cfcase>
 <cfcase value=135>
 	<cfinclude template="../../admin/adminInterface/pluginSettings.cfm">
+</cfcase>
+<!--- 136 Roles (2026-12-10, owner): what each role may do, and roles of your own. Administrators only (above, and api/Roles.cfc). --->
+<cfcase value=136>
+	<cfinclude template="../../admin/adminInterface/roles.cfm">
 </cfcase>
 <!--- 133 Integrations (2026-11-22, owner: public API design step 2): outgoing webhooks. Administrators only (EditServerSetting). --->
 <cfcase value=133>
