@@ -13,7 +13,10 @@ its docs and its tokens (models/services/PublicApi.cfc). --->
 	#integrationsWindow .igWho .igUrl { word-break: break-all; }
 	#integrationsWindow .igButtons { display: flex; gap: 6px; flex-wrap: wrap; }
 	#integrationsWindow .igEmpty { padding: 8px 4px; opacity: .8; }
-	#integrationsWindow .igEvents label { display: block; margin: 3px 0; }
+	#integrationsWindow .igEvents .igOption { margin-bottom: 8px; }
+	#integrationsWindow .igEvents .k-form-hint.igEventHint { display: block; margin-top: 4px; }
+	/* The event picker's list (a Kendo MultiSelect, 2026-12-10): what happens, with the event's name under it. */
+	.igEventItem .k-form-hint { display: block; margin: 0; font-size: 85%; }
 	#integrationsWindow .igSecret { font-family: Consolas, "Courier New", monospace; word-break: break-all; padding: 8px; border: 1px dashed rgba(128,128,128,.6); margin: 6px 0; }
 	#integrationsWindow table.igLog { width: 100%; border-collapse: collapse; }
 	#integrationsWindow table.igLog td, #integrationsWindow table.igLog th { padding: 4px 6px; border-top: 1px solid rgba(128,128,128,.25); text-align: left; vertical-align: top; }
@@ -28,6 +31,13 @@ its docs and its tokens (models/services/PublicApi.cfc). --->
 	#integrationsWindow blockquote > pre.igCode:last-child { margin-bottom: 0; }
 	#integrationsWindow .igScopes label { display: flex; align-items: flex-start; gap: 6px; margin: 3px 0; max-width: 95%; }
 	#integrationsWindow .igScopes label .k-checkbox { flex: none; margin-top: .25em; }
+	/* The parts a token may use, in three groups (2026-12-10, owner): each part is a box, its name, and one line about it. */
+	#integrationsWindow .igScopeGroup { margin: 0 0 14px; }
+	#integrationsWindow .igScopeGroup:last-child { margin-bottom: 8px; }
+	#integrationsWindow .igScopeGroupTitle { font-weight: 600; margin: 0 0 6px; }
+	#integrationsWindow .igTokenForm .igScopeGroupTitle .k-form-hint { display: inline; font-weight: normal; margin-left: 6px; }
+	#integrationsWindow .igScopeGroup .igOption { margin: 0 0 10px; row-gap: 0; }
+	#integrationsWindow .igTokenForm .igScopeGroup .igOption .k-form-hint { margin-top: 0; }
 	/* The token form's help lines line up with the boxes above them (95% wide) and wrap there (2026-12-10). */
 	#integrationsWindow .igTokenForm .k-form-hint { display: block; max-width: 95%; margin-top: 4px; }
 	/* A switch with its help (2026-12-10, owner: "crowded"): the box, its name, and the help lined up under the name, with room
@@ -88,8 +98,9 @@ its docs and its tokens (models/services/PublicApi.cfc). --->
 	<tr data-ig="form" class="igForm" style="display: none">
 		<td class="#igFormClass#" align="right" valign="top">Events:</td>
 		<td class="#igFormClass# igEvents">
-			<label><input type="checkbox" class="k-checkbox" id="igAll" checked> <strong>All events</strong>, including ones added in later versions</label>
-			<div id="igEventList"></div>
+			<div class="igOption"><input type="checkbox" class="k-checkbox" id="igAll" checked><label for="igAll"><strong>All events</strong>, including ones added in later versions</label></div>
+			<select id="igEventList" multiple style="width: 95%"></select>
+			<span class="k-form-hint igEventHint">Untick All events to pick them. Type to find one.</span>
 		</td>
 	</tr>
 	<tr data-ig="form" class="igForm blockSpacer" style="display: none"><td colspan="2" class="#igFormClass# border"></td></tr>
@@ -303,18 +314,23 @@ isReal = compare(signatureHeader, expected) eq 0;</pre>
 		});
 	}
 
+	// The events are a Kendo MultiSelect (2026-12-10, owner): the chips show what's picked, and each choice in the list says what
+	// happens, with the event's name under it. All events (the box above it) stands for every event, also ones added later.
+	var eventPicker = null;
 	function drawEventChoices() {
-		var box = $("#igEventList");
-		if (box.children().length) { return; }
-		$.each(events, function (i, e) {
-			box.append($("<label></label>").append($('<input type="checkbox" class="k-checkbox igEvent">').val(e.name), " ", document.createTextNode(e.label), " ", $('<span class="k-form-hint"></span>').text("(" + e.name + ")")));
-		});
+		if (eventPicker) { eventPicker.setDataSource(events); return; }
+		eventPicker = $("#igEventList").kendoMultiSelect({
+			dataSource: events, dataTextField: "label", dataValueField: "name",
+			itemTemplate: '<div class="igEventItem">#: label #<span class="k-form-hint">#: name #</span></div>',
+			placeholder: "Pick the events", autoClose: false, filter: "contains", clearButton: true
+		}).data("kendoMultiSelect");
 		syncAll();
 	}
 
 	function syncAll() {
 		var all = $("#igAll").prop("checked");
-		$("#igEventList input").prop("disabled", all);
+		if (eventPicker) { eventPicker.enable(!all); }
+		$(".igEventHint").toggle(all);
 	}
 	$("#igAll").on("change", syncAll);
 
@@ -326,7 +342,7 @@ isReal = compare(signatureHeader, expected) eq 0;</pre>
 		$("#igActive").prop("checked", w ? w.active : true);
 		var list = w ? w.events : "*";
 		$("#igAll").prop("checked", list === "*");
-		$("#igEventList input").prop("checked", false).each(function () { if (list !== "*" && $.inArray(this.value, list.split(",")) > -1) { this.checked = true; } });
+		if (eventPicker) { eventPicker.value(list === "*" ? [] : list.split(",")); }
 		syncAll();
 		$(".igSecretRow").hide();
 		$(".igForm").show();
@@ -351,7 +367,7 @@ isReal = compare(signatureHeader, expected) eq 0;</pre>
 
 	$("#igSave").on("click", function () {
 		var btn = $(this).prop("disabled", true);
-		var list = $("#igAll").prop("checked") ? "*" : $("#igEventList input:checked").map(function () { return this.value; }).get().join(",");
+		var list = $("#igAll").prop("checked") ? "*" : (eventPicker ? eventPicker.value().join(",") : "");
 		call("saveWebhook", { webhookId: editingId, name: $.trim($("#igName").val()), url: $.trim($("#igUrl").val()), events: list, active: $("#igActive").prop("checked") }, function (r) {
 			btn.prop("disabled", false);
 			if (!r.success) { alert2("Not saved", r.message || "Please try again."); return; }
@@ -451,7 +467,7 @@ isReal = compare(signatureHeader, expected) eq 0;</pre>
 	}).data("kendoDropDownList");
 
 	function scopeLabel(name) {
-		for (var i = 0; i < scopes.length; i++) { if (scopes[i].name === name) { return scopes[i].label.replace(/ \(.*\)$/, ""); } }
+		for (var i = 0; i < scopes.length; i++) { if (scopes[i].name === name) { return scopes[i].label; } }
 		return name;
 	}
 
@@ -496,8 +512,24 @@ isReal = compare(signatureHeader, expected) eq 0;</pre>
 	function drawScopeChoices() {
 		var box = $("#igScopeList");
 		if (box.children().length) { return; }
-		$.each(scopes, function (i, s) {
-			box.append($("<label></label>").append($('<input type="checkbox" class="k-checkbox igScope">').val(s.name), " ", document.createTextNode(s.label)));
+		// Three groups (2026-12-10): what it may read, what it may change itself, and what it may only ask for.
+		var groups = [
+			{ key: "read", title: "Read", about: "" },
+			{ key: "change", title: "Change", about: "done at once, as the user it works as" },
+			{ key: "ask", title: "Needs your yes", about: "each waits on the admin home page" }
+		];
+		$.each(groups, function (g, group) {
+			var parts = $.grep(scopes, function (s) { return (s.group || "read") === group.key; });
+			if (!parts.length) { return; }
+			var block = $('<div class="igScopeGroup"></div>').appendTo(box);
+			var title = $('<div class="igScopeGroupTitle"></div>').text(group.title).appendTo(block);
+			if (group.about) { title.append($('<span class="k-form-hint"></span>').text(group.about)); }
+			$.each(parts, function (i, s) {
+				var id = "igScope_" + s.name.replace(/[^a-z]/gi, "_");
+				var option = $('<div class="igOption"></div>').appendTo(block);
+				option.append($('<input type="checkbox" class="k-checkbox igScope">').attr("id", id).val(s.name), $("<label></label>").attr("for", id).text(s.label));
+				if (s.about) { option.append($('<span class="k-form-hint"></span>').text(s.about)); }
+			});
 		});
 		box.on("change", "input", showTokenUser);
 	}

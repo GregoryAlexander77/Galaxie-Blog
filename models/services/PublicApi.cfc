@@ -657,27 +657,27 @@ component displayName="PublicApi" output="false" hint="The public API, v1 (2026-
 	}
 
 	/**
-	 * @hint The parts a token can be given, with a few words each (for the window).
+	 * @hint The parts a token can be given, for the window: a short label, a line about it, and its group (read; change, as the user it works as; ask, each waits for a yes). 2026-12-10: grouped and shortened.
 	 */
 	public array function getScopeList() output="false" {
 		return [
-			{ "name": "comments", "label": "Comments (the approved comments of each post)" },
-			{ "name": "changes", "label": "Changes (what was published, changed or deleted since a time)" },
-			{ "name": "stats", "label": "Traffic: how often each post and page was read, totals only (nothing about who read it)" },
-			{ "name": "visitors", "label": "Visitor log: each page view with its time, page, referrer, browser and whether it was a bot. IP addresses are shown with their last part hidden" },
-			{ "name": "visitors:ip", "label": "Visitor log with whole IP addresses (with the part above)" },
-			{ "name": "errors", "label": "Error log: the blog's errors, with their messages and stack traces (never a visitor's address)" },
-			{ "name": "backup", "label": "Backup (a copy of every post, page, picture and comment, with the commenters' email addresses: for the galaxie backup command)" },
-			{ "name": "media", "label": "Pictures: see the library (every picture, with its alt text and caption)" },
-			{ "name": "media:write", "label": "Pictures: add, change and delete (upload, change the alt text, caption and name, delete pictures that aren't used; as the user below)", "write": true },
-			{ "name": "drafts", "label": "Drafts: read the posts and pages that aren't released yet" },
-			{ "name": "drafts:write", "label": "Drafts: start and change drafts (never released, nobody emailed; for the authors below, as the user below)", "write": true },
-			{ "name": "publish:request", "label": "Ask to publish: publish, schedule, take down or re-address a post (each waits for your yes on the admin home page)", "write": true },
-			{ "name": "delete:request", "label": "Ask to delete: posts and pages (each waits for your yes)", "write": true },
-			{ "name": "categories:write", "label": "Categories: add and rename them, and set a post's categories (deleting and merging wait for your yes)", "write": true },
-			{ "name": "tags:write", "label": "Tags: add and rename them, and set a post's tags (deleting and merging wait for your yes)", "write": true },
-			{ "name": "collections:write", "label": "Page collections: add and rename them, put pages in and take them out (deleting and menu changes wait for your yes)", "write": true },
-			{ "name": "order:write", "label": "Order: the order of the home page and of each collection (putting a page on the home page waits for your yes)", "write": true }
+			{ "name": "comments", "group": "read", "label": "Comments", "about": "The approved comments of each post." },
+			{ "name": "changes", "group": "read", "label": "Changes", "about": "What was published, changed or deleted since a time." },
+			{ "name": "drafts", "group": "read", "label": "Drafts", "about": "Posts and pages that aren't released yet." },
+			{ "name": "media", "group": "read", "label": "Picture library", "about": "Every picture, with its alt text and caption." },
+			{ "name": "stats", "group": "read", "label": "Traffic", "about": "How often each post and page was read. Totals only, nothing about who." },
+			{ "name": "visitors", "group": "read", "label": "Visitor log", "about": "Each page view: time, page, referrer, browser and whether it was a bot. IP addresses have their last part hidden." },
+			{ "name": "visitors:ip", "group": "read", "label": "Whole IP addresses", "about": "Shows the visitor log's IP addresses in full. Tick Visitor log too." },
+			{ "name": "errors", "group": "read", "label": "Error log", "about": "The blog's errors, with messages and stack traces. Never a visitor's address." },
+			{ "name": "backup", "group": "read", "label": "Backup", "about": "Every post, page, picture and comment, with commenters' email addresses. For the galaxie backup command." },
+			{ "name": "drafts:write", "group": "change", "label": "Start and change drafts", "about": "Never released, nobody emailed. Under the authors below.", "write": true },
+			{ "name": "media:write", "group": "change", "label": "Add, change and delete pictures", "about": "Upload, change the alt text, caption and name, and delete pictures that aren't used.", "write": true },
+			{ "name": "categories:write", "group": "change", "label": "Categories", "about": "Add and rename them, and set a post's categories. Deleting and merging wait for your yes.", "write": true },
+			{ "name": "tags:write", "group": "change", "label": "Tags", "about": "Add and rename them, and set a post's tags. Deleting and merging wait for your yes.", "write": true },
+			{ "name": "collections:write", "group": "change", "label": "Page collections", "about": "Add and rename them, and put pages in and take them out. Deleting and menu changes wait for your yes.", "write": true },
+			{ "name": "order:write", "group": "change", "label": "Order", "about": "The order of the home page and of each collection. Putting a page on the home page waits for your yes.", "write": true },
+			{ "name": "publish:request", "group": "ask", "label": "Ask to publish", "about": "Publish, schedule, take down or re-address a post.", "write": true },
+			{ "name": "delete:request", "group": "ask", "label": "Ask to delete", "about": "Posts and pages.", "write": true }
 		];
 	}
 

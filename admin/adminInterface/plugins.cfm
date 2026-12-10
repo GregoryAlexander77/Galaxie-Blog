@@ -21,8 +21,7 @@ models/services/Plugins.cfc; this window calls api/Plugins.cfc. A plugin's own s
 		<h4 class="adminBlockHeading">Plugins</h4>
 		A plugin adds something to your blog without changing Galaxie's own files: it can act when something happens (a post goes
 		live, a comment comes in), keep its own settings, and answer in the blog's API. Each plugin is a folder in your blog's
-		<code>plugins</code> folder, put there by whoever looks after the server; this list shows the ones that are there. Each one
-		is off until you turn it on.
+		<code>plugins</code> folder, put there by whoever looks after the server; this list shows the ones that are there.
 	</td></tr>
 	<cfset plBlockClass = HtmlUtilsObj.getKendoClass(plBlockClass)>
 	<tr data-pl="list" class="blockSpacer"><td colspan="2" class="#plBlockClass# border"></td></tr>
