@@ -96,7 +96,7 @@ Keep to these. Galaxie's own components (`application.blog...`) can change betwe
 
 ## Events
 
-Each listener gets one struct: `{ name, data, occurred }`. The data holds ids and a few plain values. A listener that throws is
+Each listener gets one struct: `{ name, data, occurred, actor }`. `actor` says who made the change: `{ kind: "token", tokenId, token, userId, via }` for an API token (via is `api` or `mcp`), `{ kind: "user", userId }` for someone in the admin site, or `{ kind: "system" }`. The data holds ids and a few plain values. A listener that throws is
 written to the `galaxieHooks` log and skipped; it never stops the save that caused the event.
 
 | Event | Data |

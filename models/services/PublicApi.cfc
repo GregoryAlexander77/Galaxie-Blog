@@ -360,10 +360,15 @@ component displayName="PublicApi" output="false" hint="The public API, v1 (2026-
 				return finishWrite(response, token, route.params.actor, arguments.method, cleanPath);
 			}
 			route.params.body = arguments.body;
+			// Who is making this change (2026-12-11): the blog's events (Hooks.cfc) carry it, so webhooks and plugins can tell a
+			// change made with a token from one made in the admin site.
+			request.galaxieApiActor = { "kind": "token", "tokenId": val(token.tokenId), "token": toString(token.name ?: ""), "userId": val(token.userRef ?: 0), "via": headerValue(arguments.requestHeaders, "X-Galaxie-Via") eq "mcp" ? "mcp" : "api" };
 			try {
 				response = invoke(this, route.handler, { response: response, params: route.params, query: arguments.query });
 			} catch (Galaxie.NotAllowed notAllowed) {
 				problem(response, 403, "not_allowed", "The token's user may not do this. " & notAllowed.message);
+			} finally {
+				structDelete(request, "galaxieApiActor");
 			}
 			return finishWrite(response, token, route.params.actor, arguments.method, cleanPath);
 		} catch (any apiError) {
@@ -1882,6 +1887,7 @@ component displayName="PublicApi" output="false" hint="The public API, v1 (2026-
 		arguments.response.headers["Location"] = routeUrl("/drafts/" & postId);
 		arguments.response.body = { "data": draftSummary(loadDraft(postId), true) };
 		arguments.response.audit = { target: "post " & postId, summary: "Started the draft '" & title & "'", authorId: author.userId, beforeRevisionId: 0, afterRevisionId: saved.afterRevisionId ?: 0 };
+		tellAuthor(arguments.params.token, author.userId, postId, title, "started");
 		return arguments.response;
 	}
 
@@ -1965,6 +1971,7 @@ component displayName="PublicApi" output="false" hint="The public API, v1 (2026-
 		}
 		arguments.response.body = { "data": draftSummary(loadDraft(postId), true) };
 		arguments.response.audit = { target: "post " & postId, summary: "Changed the draft's " & listChangeOf(body, "title,description,html,authorId,categories,tags,coverMediaId"), authorId: author.userId, beforeRevisionId: saved.beforeRevisionId, afterRevisionId: saved.afterRevisionId };
+		tellAuthor(arguments.params.token, author.userId, postId, structKeyExists(changes, "title") ? changes.title : post.getTitle(), "changed");
 		return arguments.response;
 	}
 
@@ -2133,6 +2140,55 @@ component displayName="PublicApi" output="false" hint="The public API, v1 (2026-
 			out.message = "These don't exist: " & arrayToList(missing, ", ") & ". Use the ids or aliases from /categories and /tags.";
 		}
 		return out;
+	}
+
+	private void function tellAuthor(required struct token, required numeric authorId, required numeric postId, required string title, required string what hint="started or changed") output="false" hint="Emails the author whose byline a draft carries when the token wasn't made by them (2026-12-11, design: a byline is a real author's, and they hear about it). At most one email a day for one draft. Never stops the change." {
+		var maker = val(arguments.token.createdByRef ?: 0) ? val(arguments.token.createdByRef) : val(arguments.token.userRef ?: 0);
+		var key = blogId() & ":" & arguments.postId & ":" & arguments.authorId & ":" & dateFormat(now(), "yyyymmdd");
+		var rows = [];
+		var to = "";
+		var name = "";
+		var link = (application.blogHostUrl ?: "") & "/admin/index.cfm";
+		var summary = "";
+		var body = "";
+		if (not val(arguments.authorId) or arguments.authorId eq maker) {
+			return;
+		}
+		try {
+			if (not structKeyExists(application, "galaxieApiAuthorTold")) {
+				application.galaxieApiAuthorTold = {};
+			}
+			// The day's keys only: yesterday's go when the first one of today is added.
+			if (structKeyExists(application.galaxieApiAuthorTold, key)) {
+				return;
+			}
+			if (structCount(application.galaxieApiAuthorTold) gt 1000) {
+				application.galaxieApiAuthorTold = {};
+			}
+			application.galaxieApiAuthorTold[key] = true;
+			rows = ormExecuteQuery("FROM Users WHERE UserId = :userId", { userId: javaCast("int", arguments.authorId) });
+			if (not arrayLen(rows) or not (isBoolean(rows[1].getActive() ?: "") and rows[1].getActive())) {
+				return;
+			}
+			to = trim(rows[1].getEmail() ?: "");
+			// No blog email address yet: Utils.mail would write a message and stop the whole request.
+			if (not isValid("email", to) or not len(application.BlogDbObj.getBlogEmail())) {
+				return;
+			}
+			name = trim((rows[1].getFirstName() ?: "") & " " & (rows[1].getLastName() ?: ""));
+			summary = (len(arguments.token.name ?: "") ? arguments.token.name : "A program") & (arguments.what eq "started" ? " started a draft under your name: " : " changed a draft under your name: ") & arguments.title;
+			savecontent variable="body" {
+				writeOutput("<p>#encodeForHtml(len(name) ? name : rows[1].getUserName())#,</p>
+<p>#encodeForHtml(summary)#</p>
+<p>It's a draft on #encodeForHtml(application.BlogDbObj.getBlogTitle())#: nobody sees it, and it isn't released under your name unless you say yes. You'll get at most one of these emails a day for this draft.</p>");
+			}
+			body = createObject("component", application.rendererComponentPath).renderEmail(email = to, emailTitle = "A draft under your name", emailTitleLink = link, emailDesc = summary, emailBody = body, callToActionText = "Open the administration site", callToActionLink = link);
+			createObject("component", application.utilsComponentPath).mail(to = to, subject = left(summary, 150), body = body, cc = "", kind = "Draft under your name");
+		} catch (any mailError) {
+			try {
+				cflog(file="galaxieApi", type="warning", text="The email to author #arguments.authorId# about draft #arguments.postId# wasn't sent: #mailError.message#");
+			} catch (any cfcatch) {}
+		}
 	}
 
 	private struct function draftAuthor(required struct token, required struct actor, any requested = "") output="false" hint="Whose byline a draft gets: one of the authors the token may write for (its AuthorIds; empty: its own user). { userId, code, status, message }." {

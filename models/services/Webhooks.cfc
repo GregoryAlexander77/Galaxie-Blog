@@ -387,7 +387,8 @@ component displayName="Webhooks" output="false" hint="Outgoing webhooks (2026-11
 			"event": arguments.event.name,
 			"occurred": arguments.event.occurred ?: "",
 			"blog": [ "name": application.BlogDbObj.getBlogTitle(), "url": application.blogHostUrl ?: "" ],
-			"data": wholeNumbers(arguments.event.data ?: {})
+			"data": wholeNumbers(arguments.event.data ?: {}),
+			"actor": wholeNumbers(arguments.event.actor ?: { "kind": "system" })
 		]);
 		delivery.setWebhookRef(javaCast("int", arguments.webhookId));
 		delivery.setEvent(left(arguments.event.name, 60));

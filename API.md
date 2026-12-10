@@ -101,7 +101,7 @@ curl -H "Authorization: Bearer glx_..." -H "Content-Type: application/json" \
   - `coverMediaId` puts a library picture at the top of the post and on its cards (`0` takes it off). It takes the place of any other hero, as in the editor.
   - `<media id="12"/>` in the HTML puts picture 12 there. The blog writes its address, size and alt text, and its caption when it has one.
   - A picture that isn't in the library is refused with `400 unknown_media`. GET /media lists them, and `POST /media` adds one.
-- **The byline** comes from the request's `authorId`, which must be one of the token's *Writes for* authors. If the token has only one author, that author is used. With no authors ticked, the byline is the user the token works as.
+- **The byline** comes from the request's `authorId`, which must be one of the token's *Writes for* authors. If the token has only one author, that author is used. With no authors ticked, the byline is the user the token works as. When the byline is someone other than the person who made the token, that author gets an email about it (at most one a day for one draft).
 
 ## Organizing
 
@@ -234,8 +234,11 @@ The body:
 
 ```
 { "id": "(the event's id)", "event": "post.published", "occurred": "2026-11-22T21:15:00Z",
-  "blog": { "name": "...", "url": "..." }, "data": { "postId": 12, "isPage": false } }
+  "blog": { "name": "...", "url": "..." }, "data": { "postId": 12, "isPage": false },
+  "actor": { "kind": "token", "tokenId": 3, "token": "Claude", "userId": 1, "via": "mcp" } }
 ```
+
+`actor` says who made the change: `token` (with an API token, through the API or the MCP endpoint), `user` (someone in the admin site, with their `userId`) or `system` (a scheduled release, a visitor, the blog itself).
 
 The headers:
 

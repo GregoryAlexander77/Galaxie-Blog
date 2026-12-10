@@ -69,7 +69,7 @@ component displayName="Hooks" output="false" hint="The blog's events: services a
 		if (not hasOwn and not hasAll) {
 			return 0;
 		}
-		event = { "name": key, "data": duplicate(arguments.data), "occurred": dateTimeFormat(dateConvert("local2utc", now()), "yyyy-mm-dd'T'HH:nn:ss'Z'") };
+		event = { "name": key, "data": duplicate(arguments.data), "occurred": dateTimeFormat(dateConvert("local2utc", now()), "yyyy-mm-dd'T'HH:nn:ss'Z'"), "actor": actorOfRequest() };
 		lock name="galaxieHooks_#application.applicationName#" type="readonly" timeout="5" {
 			// This event's own listeners, then the ones that get every event ("*", eg. webhooks).
 			copy = [];
@@ -96,6 +96,27 @@ component displayName="Hooks" output="false" hint="The blog's events: services a
 		}
 		variables.announced++;
 		return ran;
+	}
+
+	/**
+	 * @hint Who made the change being announced (2026-12-11): { kind: "token", tokenId, token, userId, via (api or mcp) } for a change made
+	 * with an API token (PublicApi.cfc marks the request), { kind: "user", userId } for someone signed in to the admin site, otherwise
+	 * { kind: "system" } (a scheduled release, a visitor's comment, the blog itself).
+	 */
+	public struct function actorOfRequest() output="false" {
+		var userId = 0;
+		if (structKeyExists(request, "galaxieApiActor") and isStruct(request.galaxieApiActor)) {
+			return duplicate(request.galaxieApiActor);
+		}
+		try {
+			if (isDefined("session.userName") and len(session.userName) and structKeyExists(application, "blog")) {
+				userId = val(application.blog.users.getUserIdByUserName(session.userName));
+				if (userId) {
+					return { "kind": "user", "userId": userId };
+				}
+			}
+		} catch (any cfcatch) {}
+		return { "kind": "system" };
 	}
 
 	/**
