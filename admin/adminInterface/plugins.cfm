@@ -6,8 +6,11 @@ models/services/Plugins.cfc; this window calls api/Plugins.cfc. A plugin's own s
 </cfsilent>
 <style>
 	#pluginsWindow .k-button .fontAwesomeIcon { margin-right: 6px; }
-	#pluginsWindow .plRow { display: flex; align-items: center; gap: 10px; padding: 10px 4px; border-top: 1px solid rgba(128,128,128,.25); flex-wrap: wrap; }
-	#pluginsWindow .plRow:first-child { border-top: none; }
+	/* Your plugins (2026-12-10, owner): every other plugin is k-content / k-alt with a line between them, in a frame, so each one
+	stands apart. The rows are div.adminDivBlock (blogContentCss.cfm), which take the theme's colors and its dark-theme line. */
+	#pluginsWindow #plList .plFrame { border: 1px solid rgba(128,128,128,.45); border-radius: 4px; overflow: hidden; margin-top: 4px; }
+	#pluginsWindow #plList .adminDivBlock { padding: 8px 10px; }
+	#pluginsWindow .plRow { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 	#pluginsWindow .plWho { flex: 1 1 280px; min-width: 0; }
 	#pluginsWindow .plButtons { display: flex; gap: 6px; flex-wrap: wrap; }
 	#pluginsWindow .plEmpty { padding: 8px 4px; opacity: .8; }
@@ -90,9 +93,12 @@ models/services/Plugins.cfc; this window calls api/Plugins.cfc. A plugin's own s
 			recolor();
 			var rows = r.plugins || [];
 			if (!rows.length) { box.append('<div class="plEmpty">There are no plugins in the plugins folder.</div>'); return; }
+			var frame = $('<div class="plFrame"></div>').appendTo(box);
 			$.each(rows, function (i, p) {
 				// One row per plugin (2026-12-10, owner): its name, whether it's on, one line, and a button for the details window.
-				var row = $('<div class="plRow"></div>');
+				// Every other row is k-alt, with a line between rows (2026-12-10, owner).
+				var block = $('<div class="adminDivBlock"></div>').addClass(i % 2 ? "k-alt" : "k-content").appendTo(frame);
+				var row = $('<div class="plRow"></div>').appendTo(block);
 				var state = p.enabled ? "On" : (p.problem ? "Can't be turned on" : "Off");
 				var who = $('<div class="plWho"></div>')
 					.append($("<strong></strong>").text(p.title), p.version ? $('<span class="k-form-hint"></span>').text(" " + p.version) : "", $('<span class="k-form-hint plState"></span>').text("(" + state.toLowerCase() + ")"), "<br>");
@@ -100,7 +106,6 @@ models/services/Plugins.cfc; this window calls api/Plugins.cfc. A plugin's own s
 				var buttons = $('<div class="plButtons"></div>');
 				$('<button type="button" class="k-button k-primary normalFontWeight plOpen" title="What it does and doesn\'t do, and turning it on or off"><i class="fontAwesomeIcon fas fa-info-circle"></i>Details</button>').on("click", function () { openDetails(p.name); }).appendTo(buttons);
 				row.append(who, buttons);
-				box.append(row);
 			});
 			plugins = rows; canManage = !!r.canManage;
 			if (detailsFor) { openDetails(detailsFor); }
