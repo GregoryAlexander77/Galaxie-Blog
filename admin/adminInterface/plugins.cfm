@@ -127,12 +127,15 @@ models/services/Plugins.cfc; this window calls api/Plugins.cfc. A plugin's own s
 		box.append($("<h4></h4>").text("About it"), $("<p></p>").text(p.description || p.summary || "Its plugin.json doesn't say."));
 		box.append(list("What it does", p.does), list("What it doesn't do", p.doesNot), list("What it sends to other sites", p.sends));
 		var facts = [];
-		if (p.author) { facts.push("By " + p.author + "."); }
 		facts.push("Folder: plugins/" + p.name + ".");
 		if (p.requires) { facts.push("Needs Galaxie Blog " + p.requires + " or later."); }
 		facts.push(p.enabled ? "On" + (p.enabledAt ? " since " + p.enabledAt : "") + (p.enabledBy ? ", turned on by " + p.enabledBy : "") + "." : "Off.");
-		var factsBox = $('<p class="plFacts"></p>').text(facts.join(" "));
-		if (p.homepage && /^https?:\/\//i.test(p.homepage)) { factsBox.append(" ", $('<a target="_blank" rel="noopener"></a>').attr("href", p.homepage).text("Its web site")); }
+		var factsBox = $('<p class="plFacts"></p>');
+		// The author's name links to the plugin's homepage when it has one.
+		if (p.author) {
+			factsBox.append("By ", p.homepage && /^https?:\/\//i.test(p.homepage) ? $('<a target="_blank" rel="noopener"></a>').attr("href", p.homepage).text(p.author) : document.createTextNode(p.author), ". ");
+		}
+		factsBox.append(document.createTextNode(facts.join(" ")));
 		box.append($("<h4></h4>").text("Details"), factsBox);
 		if (p.problem) {
 			box.append($('<blockquote class="k-notification-error"></blockquote>').append($("<p></p>").append($("<b></b>").text("It can't be turned on. "), document.createTextNode(p.problem))));
