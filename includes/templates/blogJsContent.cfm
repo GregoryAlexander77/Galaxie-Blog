@@ -1071,7 +1071,7 @@
 				var windowTitle = "Page Collections";
 			} else if (Id == 70){
 				var windowName = "configureHomepageWindow";
-				var windowHeight = "55%";
+				var windowHeight = "75%";
 				var windowWidth = "<cfif session.isMobile>95%<cfelse>50%</cfif>";
 				var windowTitle = "Configure Homepage";
 			} else if (Id == 82){

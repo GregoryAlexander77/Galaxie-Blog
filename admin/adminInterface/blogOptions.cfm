@@ -240,8 +240,7 @@
 				type: 'post', 
 				url: '<cfoutput>#application.baseUrl#</cfoutput>/api/Settings.cfc?method=saveBlogOptions&csrfToken=<cfoutput>#csrfToken#</cfoutput>',
 				<!--- Serialize the form. The csrfToken is in the form. --->
-				<!--- The home page introduction (2026-12-11) is in a TinyMCE editor, which isn't a form field: added here. --->
-				data: $('#optionsForm').serialize() + homeIntroForPost(),
+				data: $('#optionsForm').serialize(),
 				dataType: "json",
 				success: postOptionsResult, // calls the result function.
 				error: function(ErrorMsg) {
@@ -259,13 +258,6 @@
 				});		
 			});
 		};
-
-		function homeIntroForPost(){
-			var box = $("#homeIntroEditorBox textarea");
-			if (!box.length) { return ""; }
-			var editor = window.tinymce ? tinymce.get(box.attr("id")) : null;
-			return "&homeSeoIntro=" + encodeURIComponent(editor ? editor.getContent() : box.val());
-		}
 
 		function postOptionsResult(response){
 			<!--- Close the wait window that was launched in the calling function. --->
@@ -778,8 +770,9 @@
 						Search and Analytics (2026-11-11, owner 11-09): IndexNow, the feeds, and Google Analytics
 	Search Engines until 2026-12-10, when Google Analytics moved in under IndexNow (owner); each part has its own color.
 	Saved with the rest of Blog Options (saveBlogOptions, indexNowPosted); see models/IndexNow.cfc.
-	The home page in search results (title, description, heading, introduction, structured data) moved in from Configure Homepage
-	on 2026-12-11 (owner) and comes first; saved by saveBlogOptions (homeSeoPosted), see models/HomeSeo.cfc.
+	The home page in search results (title, description, structured data) moved in from Configure Homepage on 2026-12-11 (owner)
+	and comes first; saved by saveBlogOptions (homeSeoPosted), see models/HomeSeo.cfc. The heading and introductory paragraph went
+	back to Configure Homepage the same day (owner), as they are on the page itself.
 	//************************************************************************************************--->
 	<cfscript>
 		indexNowObj = application.blog.getIndexNow();
@@ -790,17 +783,6 @@
 		homeSeoObj = application.blog.getHomeSeo();
 		homeSeo = homeSeoObj.get();
 		homeSeoLimits = homeSeoObj.getLimits();
-		// The introduction's editor (2026-12-11, owner): the blog's shared TinyMCE setup with a small toolbar and no menu bar
-		// (tinyMce.cfm, case homeIntroEditor). Saved with the form (postOptions adds it); HomeSeo cleans it.
-		selectorId = "homeIntroEditor";
-		editorHeight = "220";
-		imageHandlerUrl = "";
-		contentVar = homeSeoObj.introHtml(homeSeo.intro);
-		imageMediaIdField = "homeIntroMediaId";
-		imageClass = "entryImage";
-		toolbarString = "undo redo | bold italic underline | link unlink | removeformat";
-		includeMaps = false;
-		includeCommonCss = false;
 		indexNowKeyUrl = "";
 		if (indexNowOn) {
 			try {
@@ -810,7 +792,6 @@
 			}
 		}
 	</cfscript>
-	<cfinclude template="#application.baseUrl#/includes/templates/js/tinyMce.cfm">
 	<li>
 		Search and Analytics
 	<div class="k-content">
@@ -841,23 +822,9 @@
 				<div class="k-form-hint" style="display: block;">The text under the link in search results and on shared links. About 150 characters. <span class="homeSeoCount" data-for="homeSeoDescription" data-max="#homeSeoLimits.description#"></span></div>
 			</td>
 		  </tr>
-		  <!--- The heading and introduction are on the page itself, not only in search results (owner, 2026-12-11). --->
+		  <!--- The heading and introductory paragraph moved back to Configure Homepage (owner, 2026-12-11): they are on the page itself. --->
 		  <tr>
-			<td colspan="2" class="#blockClass#"><blockquote class="k-notification-info"><p>The heading and introduction below appear in large type at the top of your home page, for every visitor, not only in search results.</p></blockquote></td>
-		  </tr>
-		  <tr valign="top">
-			<td align="right" class="#blockClass#"><label for="homeSeoHeading">Heading:</label></td>
-			<td class="#blockClass#">
-				<input type="text" class="k-textbox" id="homeSeoHeading" name="homeSeoHeading" value="#encodeForHtmlAttribute(homeSeo.heading)#" style="width: 95%">
-				<div class="k-form-hint" style="display: block;">A main heading (H1) at the top of your home page. Search engines weigh it heavily. Not shown when one page is your whole homepage: that page's title is its heading. <span class="homeSeoCount" data-for="homeSeoHeading" data-max="#homeSeoLimits.heading#"></span></div>
-			</td>
-		  </tr>
-		  <tr valign="top">
-			<td align="right" class="#blockClass#"><label for="#selectorName#">Introduction:</label></td>
-			<td class="#blockClass#">
-				<div id="homeIntroEditorBox" style="width: 95%"><textarea id="#selectorName#"></textarea></div>
-				<div class="k-form-hint" style="display: block;">Two or three sentences under the heading that say what your site is about. Use the toolbar for bold, italic and links; other formatting is left out on the page.</div>
-			</td>
+			<td colspan="2" class="#blockClass#"><blockquote class="k-notification-info"><p>Your home page's heading and introduction are in <a href="javascript:createAdminInterfaceWindow(70);">Configure Homepage</a>, Site Introduction. With the search description below left empty, search engines are shown the introduction's first words.</p></blockquote></td>
 		  </tr>
 		  <tr valign="top">
 			<td align="right" class="#blockClass#"><label for="homeSeoJsonLd">Structured data:</label></td>

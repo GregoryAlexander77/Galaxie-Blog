@@ -5,6 +5,21 @@
 	eligibleCollections = application.blog.pageCollections.getEligiblePageCollectionsForHomepage();
 	// A button that would open an empty list opens the window to add one instead (owner, 10-16).
 	homepageCollectionCount = arrayLen(application.blog.pageCollections.getAllPageCollections());
+	// Site Introduction (2026-12-11, owner): the home page's heading (H1) and a short paragraph under it, which search
+	// engines read too. In Blog Options for a day; back here because it is on the page. The paragraph is the blog's shared TinyMCE
+	// editor with a small toolbar and no menu bar (tinyMce.cfm, case homeIntroEditor); HomeSeo.cleanIntroHtml cleans it.
+	homeSeoObj = application.blog.getHomeSeo();
+	homeSeo = homeSeoObj.get();
+	homeSeoLimits = homeSeoObj.getLimits();
+	selectorId = "homeIntroEditor";
+	editorHeight = "220";
+	imageHandlerUrl = "";
+	contentVar = homeSeoObj.introHtml(homeSeo.intro);
+	imageMediaIdField = "homeIntroMediaId";
+	imageClass = "entryImage";
+	toolbarString = "undo redo | bold italic underline | link unlink | removeformat";
+	includeMaps = false;
+	includeCommonCss = false;
 	// Opened from the "Released" message (2026-11-11, owner 11-08: Yes opened this window and nothing said where the page goes):
 	// a page's id comes checked under Featured Pages with the page picked, and "blogPosts" comes with Blog Posts checked, ready to Save.
 	// Only the form starts that way; the summary at the top still says what the homepage shows now.
@@ -28,6 +43,7 @@
 		}
 	}
 </cfscript>
+<cfinclude template="#application.baseUrl#/includes/templates/js/tinyMce.cfm">
 
 <script>
 
@@ -148,6 +164,15 @@
 		}
 		$("#homepageShowPages, #homepageShowCollections, #homepageShowBlogPosts").on('change', togglePickerVisibility);
 		togglePickerVisibility();
+		<!--- Site Introduction: how many characters are left in the heading. --->
+		$(".homeSeoCount").each(function() {
+			var box = $("#" + $(this).data("for"));
+			var counter = $(this);
+			var max = parseInt(counter.data("max"), 10);
+			var show = function() { var left = max - box.val().length; counter.text(left + " characters left").css("color", left < 0 ? "#d9534f" : ""); };
+			box.on("input", show);
+			show();
+		});
 
 		var configureHomepageSubmit = $('#configureHomepageSubmit');
 		configureHomepageSubmit.on('click', function(e) {
@@ -180,7 +205,10 @@
 					homepagePageIdList: pageIdList,
 					homepageShowCollections: showCollections,
 					homepageCollectionIdList: collectionIdList,
-					homepageShowBlogPosts: showBlogPosts
+					homepageShowBlogPosts: showBlogPosts,
+					homeIntroPosted: 1,
+					homeSeoHeading: $("#homeSeoHeading").val(),
+					homeSeoIntro: (function() { var box = $("#homeIntroEditorBox textarea"); var editor = window.tinymce ? tinymce.get(box.attr("id")) : null; return editor ? editor.getContent() : box.val(); })()
 				},
 				dataType: "json",
 				success: function(response) {
@@ -353,11 +381,31 @@
 	</td>
   </tr>
   <tr class="blockSpacer"><td colspan="2" class="<cfoutput>#blockClass#</cfoutput>"></td></tr>
-  <!--- Search engines (2026-12-10): the home page's search title, description, heading and introduction live in Blog Options,
-  Search and Analytics, with the other search settings (owner, 2026-12-11); this link opens it there. --->
+  <!--- Site Introduction (2026-12-11, owner): the heading and paragraph at the top of the home page, also read by search
+  engines. Saved with the rest of this window (saveHomepageSettings, homeIntroPosted). The search title, description and structured
+  data stay in Blog Options, Search and Analytics. --->
   <cfset blockClass = HtmlUtilsObj.getKendoClass(blockClass)>
   <tr class="blockSpacer"><td colspan="2" class="border <cfoutput>#blockClass#</cfoutput>"></td></tr>
-  <tr><td colspan="2" class="<cfoutput>#blockClass#</cfoutput>">Your home page's heading, introduction, and what search engines show for it are set in Blog Options. <a href="javascript:createAdminInterfaceWindow(38, 'searchandanalytics');">Edit search settings</a></td></tr>
+  <cfoutput>
+  <tr><td colspan="2" class="#blockClass#"><h4 class="adminBlockHeading">Site Introduction</h4>A heading and a few sentences at the top of your home page that say what your site is. Leave both empty for none.</td></tr>
+  <tr>
+	<td colspan="2" class="#blockClass#"><blockquote class="k-notification-info"><p>This shows at the top of your home page, for every visitor. It's also your site's search description: search engines show its first words under your home page's link, unless you set a search description in <a href="javascript:createAdminInterfaceWindow(38, 'searchandanalytics');">Blog Options</a>. The heading is your home page's main heading (H1). Say what your site is, in the words people search for.</p></blockquote></td>
+  </tr>
+  <tr valign="top">
+	<td align="right" class="#blockClass#"><label for="homeSeoHeading">Heading:</label></td>
+	<td class="#blockClass#">
+		<input type="text" class="k-textbox" id="homeSeoHeading" name="homeSeoHeading" value="#encodeForHtmlAttribute(homeSeo.heading)#" style="width: 95%">
+		<div class="k-form-hint" style="display: block;">Not shown when one page is your whole homepage: that page's title is its heading. <span class="homeSeoCount" data-for="homeSeoHeading" data-max="#homeSeoLimits.heading#"></span></div>
+	</td>
+  </tr>
+  <tr valign="top">
+	<td align="right" class="#blockClass#"><label for="#selectorName#">Paragraph:</label></td>
+	<td class="#blockClass#">
+		<div id="homeIntroEditorBox" style="width: 95%"><textarea id="#selectorName#"></textarea></div>
+		<div class="k-form-hint" style="display: block;">Two or three sentences. Use the toolbar for bold, italic and links; other formatting is left out on the page.</div>
+	</td>
+  </tr>
+  </cfoutput>
   <tr class="blockSpacer"><td colspan="2" class="<cfoutput>#blockClass#</cfoutput>"></td></tr>
   <cfset blockClass = HtmlUtilsObj.getKendoClass(blockClass)>
   <tr class="blockSpacer"><td colspan="2" class="border <cfoutput>#blockClass#</cfoutput>"></td></tr>

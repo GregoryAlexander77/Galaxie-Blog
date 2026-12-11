@@ -2066,8 +2066,11 @@ component displayName="Posts" extends="ApiBase" output="false" hint="Posts and p
 		string homepagePageIdList="" hint="Comma separated, ordered list of PostIds.",
 		string homepageShowCollections="false",
 		string homepageCollectionIdList="" hint="Comma separated, ordered list of PageCollectionIds.",
-		string homepageShowBlogPosts="false"
-	) returnformat="json" output="false" hint="Saves the Configure Homepage picker - three independently toggled, additive sections. The home page's search settings are saved with Blog Options (saveBlogOptions, homeSeoPosted)." {
+		string homepageShowBlogPosts="false",
+		string homeIntroPosted="" hint="Site Introduction (2026-12-11, owner): 1 when the window sent the heading and paragraph below.",
+		string homeSeoHeading="",
+		string homeSeoIntro=""
+	) returnformat="json" output="false" hint="Saves the Configure Homepage picker - three independently toggled, additive sections - and the home page's heading and introductory paragraph. Its search title, description and structured data are saved with Blog Options (saveBlogOptions, homeSeoPosted)." {
 
 		response = {};
 		response[ "success" ] = false;
@@ -2084,6 +2087,19 @@ component displayName="Posts" extends="ApiBase" output="false" hint="Posts and p
 		}
 
 		secureFunction('EditPost,ReleasePost');
+
+		// The heading and introductory paragraph (2026-12-11): checked and saved first, so one that's too long stops the save with the reason.
+		if (application.Udf.isLoggedIn() and len(arguments.homeIntroPosted)) {
+			homeIntroResult = application.blog.getHomeSeo().save(heading = arguments.homeSeoHeading, intro = arguments.homeSeoIntro);
+			if (not homeIntroResult.success) {
+				response[ "errorMessage" ] = homeIntroResult.errorMessage;
+				if (application.serverProduct eq 'Lucee') {
+					return response;
+				} else {
+					return serializeJSON(response);
+				}
+			}
+		}
 
 		if (application.Udf.isLoggedIn()) {
 			saveOk = application.blog.pageCollections.saveHomepageSettings(

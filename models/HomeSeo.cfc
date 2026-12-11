@@ -1,7 +1,7 @@
 /*
 	HomeSeo: what search engines see on the home page (2026-12-10, owner: "lets fix the search issues", from the galaxieblog.org SEO audit).
 	The audit found the home page's title was only the blog's name, it had no H1, and its words never said what the site is. These
-	settings, in Blog Options under "Search and Analytics", give the home page its own title and description, a heading (H1) with a
+	settings (title, description, structured data in Blog Options, Search and Analytics; heading and paragraph in Configure Homepage) give the home page its own title and description, a heading (H1) with a
 	short introduction above the homepage sections, and optional structured data of the owner's own (eg. a SoftwareApplication block).
 	Every value is optional: left empty, the home page is as before (the blog's title and description, no heading).
 	Kept in BlogEventSetting (application.events getSetting/setSetting, post 0), like the privacy page and IndexNow, so no schema change.
@@ -47,17 +47,24 @@ component displayName="HomeSeo" output="false" hint="The home page's own title, 
 		return s;
 	}
 
-	public struct function save(string title="", string description="", string heading="", string intro="", string jsonLd="") output="false" hint="Saves all five. { success, errorMessage }. Text is kept as typed (the page encodes it); structured data must be valid JSON." {
+	public struct function save(string title="(unchanged)", string description="(unchanged)", string heading="(unchanged)", string intro="(unchanged)", string jsonLd="(unchanged)") output="false" hint="Saves the five; one left out (""(unchanged)"") keeps its value, as Blog Options has the search title, description and structured data and Configure Homepage the heading and introductory paragraph (2026-12-11). { success, errorMessage }. Text is kept as typed (the page encodes it); structured data must be valid JSON." {
 		var result = { success: false, errorMessage: "" };
-		var values = {
+		var current = get();
+		var key = "";
+		var values = {};
+		var i = 0;
+		for (key in ["title", "description", "heading", "intro", "jsonLd"]) {
+			if (arguments[key] eq "(unchanged)") {
+				arguments[key] = current[key];
+			}
+		}
+		values = {
 			title: trimLine(arguments.title),
 			description: trimLine(arguments.description),
 			heading: trimLine(arguments.heading),
 			intro: introForSaving(arguments.intro),
 			jsonLd: trim(arguments.jsonLd)
 		};
-		var key = "";
-		var i = 0;
 		for (key in variables.limits) {
 			if (len(values[key]) gt variables.limits[key]) {
 				result.errorMessage = labelOf(key) & " can be at most " & variables.limits[key] & " characters (it has " & len(values[key]) & ").";
@@ -176,6 +183,21 @@ component displayName="HomeSeo" output="false" hint="The home page's own title, 
 			return "";
 		}
 		return trim(out);
+	}
+
+	public string function introSummary(required string intro, numeric maxLength=160) output="false" hint="The Site Introduction as plain text, cut at a word to about maxLength characters: the home page's search description when none is set in Blog Options (2026-12-11, owner)." {
+		// A paragraph or line break is a space; bold, italic and links just go.
+		var text = reReplace(reReplace(introHtml(arguments.intro), "<(/p|br/?)>", " ", "all"), "<[^>]*>", "", "all");
+		text = replaceList(text, "&amp;,&lt;,&gt;,&quot;,&##39;,&nbsp;", "&,<,>,"",',  ");
+		text = trim(reReplace(text, "\s+", " ", "all"));
+		if (len(text) gt arguments.maxLength) {
+			text = left(text, arguments.maxLength);
+			if (find(" ", text)) {
+				text = reReplace(text, "\s+\S*$", "");
+			}
+			text = reReplace(text, "[\s,;:.\-]+$", "") & "...";
+		}
+		return text;
 	}
 
 	private string function introForSaving(required string intro) output="false" {

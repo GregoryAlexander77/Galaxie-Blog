@@ -62,6 +62,9 @@
 		}
 		if (len(homeSeo.description)) {
 			descriptionMetaTagValue = application.blog.getHomeSeo().htmlText(homeSeo.description);
+		} else if (len(homeSeo.intro)) {
+			// No search description of its own: the Site Introduction's first words (Configure Homepage, 2026-12-11, owner).
+			descriptionMetaTagValue = application.blog.getHomeSeo().htmlText(application.blog.getHomeSeo().introSummary(homeSeo.intro));
 		}
 	}
 </cfscript>

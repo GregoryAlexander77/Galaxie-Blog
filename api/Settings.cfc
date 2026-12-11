@@ -709,8 +709,6 @@ component displayName="Settings" extends="ApiBase" output="false" hint="Blog opt
 		any homeSeoPosted = "",
 		any homeSeoTitle = "",
 		any homeSeoDescription = "",
-		any homeSeoHeading = "",
-		any homeSeoIntro = "",
 		any homeSeoJsonLd = "",
 		any feedPostCount = "",
 		any upNextPosted = "",
@@ -779,8 +777,6 @@ component displayName="Settings" extends="ApiBase" output="false" hint="Blog opt
 				local.homeSeoResult = application.blog.getHomeSeo().save(
 					title = arguments.homeSeoTitle,
 					description = arguments.homeSeoDescription,
-					heading = arguments.homeSeoHeading,
-					intro = arguments.homeSeoIntro,
 					jsonLd = arguments.homeSeoJsonLd);
 				if (not local.homeSeoResult.success) {
 					return { "settingErrors": [ local.homeSeoResult.errorMessage ] };
