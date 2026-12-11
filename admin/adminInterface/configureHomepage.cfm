@@ -275,10 +275,36 @@
 		Right now your homepage shows <strong><cfoutput>#homepageSummaryText#</cfoutput></strong>. You can change this below.
 	</td>
   </tr>
+  <tr class="blockSpacer"><td colspan="2" class="<cfoutput>#blockClass#</cfoutput>"></td></tr>
+  <!--- Site Introduction (2026-12-11, owner): first, above Featured Pages and Collections, as it comes first on the home page (owner, 2026-12-11). The heading and paragraph at the top of the home page, also read by search
+  engines. Saved with the rest of this window (saveHomepageSettings, homeIntroPosted). The search title, description and structured
+  data stay in Blog Options, Search and Analytics. --->
+  <cfset blockClass = HtmlUtilsObj.getKendoClass(blockClass)>
   <tr class="blockSpacer"><td colspan="2" class="border <cfoutput>#blockClass#</cfoutput>"></td></tr>
-  <tr><td colspan="2" class="<cfoutput>#blockClass#</cfoutput>">Sections appear in this order. Leave all unchecked for the plain blog listing.</td></tr>
+  <cfoutput>
+  <tr><td colspan="2" class="#blockClass#"><h4 class="adminBlockHeading">Site Introduction (optional)</h4>A heading and a few sentences at the top of your home page that say what your site is.</td></tr>
+  <tr>
+	<td colspan="2" class="#blockClass#"><blockquote class="k-notification-info"><p>This shows at the top of your home page, for every visitor. It's also your site's search description: search engines show its first words under your home page's link, unless you set a search description in <a href="javascript:createAdminInterfaceWindow(38, 'searchandanalytics');">Blog Options</a>. The heading is your home page's main heading (H1). Say what your site is, in the words people search for.</p><p>Don't want one? Leave the heading and the paragraph blank: nothing shows on your home page, not even the line under it, and search engines get your blog's own description.</p></blockquote></td>
+  </tr>
+  <tr valign="top">
+	<td align="right" class="#blockClass#"><label for="homeSeoHeading">Heading:</label></td>
+	<td class="#blockClass#">
+		<input type="text" class="k-textbox" id="homeSeoHeading" name="homeSeoHeading" value="#encodeForHtmlAttribute(homeSeo.heading)#" style="width: 95%">
+		<div class="k-form-hint" style="display: block;">Not shown when one page is your whole homepage: that page's title is its heading. <span class="homeSeoCount" data-for="homeSeoHeading" data-max="#homeSeoLimits.heading#"></span></div>
+	</td>
+  </tr>
+  <tr valign="top">
+	<td align="right" class="#blockClass#"><label for="#selectorName#">Paragraph:</label></td>
+	<td class="#blockClass#">
+		<div id="homeIntroEditorBox" style="width: 95%"><textarea id="#selectorName#"></textarea></div>
+		<div class="k-form-hint" style="display: block;">Two or three sentences. Use the toolbar for bold, italic and links; other formatting is left out on the page.</div>
+	</td>
+  </tr>
+  </cfoutput>
   <tr class="blockSpacer"><td colspan="2" class="<cfoutput>#blockClass#</cfoutput>"></td></tr>
   <cfset blockClass = HtmlUtilsObj.getKendoClass(blockClass)>
+  <tr class="blockSpacer"><td colspan="2" class="border <cfoutput>#blockClass#</cfoutput>"></td></tr>
+  <tr><td colspan="2" class="<cfoutput>#blockClass#</cfoutput>">Featured sections appear in this order, under the introduction. Leave all unchecked for the plain blog listing.</td></tr>
   <tr class="blockSpacer"><td colspan="2" class="border <cfoutput>#blockClass#</cfoutput>"></td></tr>
   <tr><td colspan="2" class="<cfoutput>#blockClass#</cfoutput>">Pick one page to show its full content as the entire homepage, or two or more to show them as cards, in the order you pick them. Sort them with the button under the box.</td></tr>
   <tr class="blockSpacer"><td colspan="2" class="border <cfoutput>#blockClass#</cfoutput>"></td></tr>
@@ -380,32 +406,6 @@
 		<input class="k-checkbox" type="checkbox" id="homepageShowBlogPosts" name="homepageShowBlogPosts" <cfif formShowBlogPosts>checked</cfif>><cfif formAddedBlogPosts><span class="k-form-hint"> Checked for you. Click Save to show your latest posts on your homepage.</span></cfif>		
 	</td>
   </tr>
-  <tr class="blockSpacer"><td colspan="2" class="<cfoutput>#blockClass#</cfoutput>"></td></tr>
-  <!--- Site Introduction (2026-12-11, owner): the heading and paragraph at the top of the home page, also read by search
-  engines. Saved with the rest of this window (saveHomepageSettings, homeIntroPosted). The search title, description and structured
-  data stay in Blog Options, Search and Analytics. --->
-  <cfset blockClass = HtmlUtilsObj.getKendoClass(blockClass)>
-  <tr class="blockSpacer"><td colspan="2" class="border <cfoutput>#blockClass#</cfoutput>"></td></tr>
-  <cfoutput>
-  <tr><td colspan="2" class="#blockClass#"><h4 class="adminBlockHeading">Site Introduction (optional)</h4>A heading and a few sentences at the top of your home page that say what your site is.</td></tr>
-  <tr>
-	<td colspan="2" class="#blockClass#"><blockquote class="k-notification-info"><p>This shows at the top of your home page, for every visitor. It's also your site's search description: search engines show its first words under your home page's link, unless you set a search description in <a href="javascript:createAdminInterfaceWindow(38, 'searchandanalytics');">Blog Options</a>. The heading is your home page's main heading (H1). Say what your site is, in the words people search for.</p><p>Don't want one? Leave the heading and the paragraph blank: nothing shows on your home page, not even the line under it, and search engines get your blog's own description.</p></blockquote></td>
-  </tr>
-  <tr valign="top">
-	<td align="right" class="#blockClass#"><label for="homeSeoHeading">Heading:</label></td>
-	<td class="#blockClass#">
-		<input type="text" class="k-textbox" id="homeSeoHeading" name="homeSeoHeading" value="#encodeForHtmlAttribute(homeSeo.heading)#" style="width: 95%">
-		<div class="k-form-hint" style="display: block;">Not shown when one page is your whole homepage: that page's title is its heading. <span class="homeSeoCount" data-for="homeSeoHeading" data-max="#homeSeoLimits.heading#"></span></div>
-	</td>
-  </tr>
-  <tr valign="top">
-	<td align="right" class="#blockClass#"><label for="#selectorName#">Paragraph:</label></td>
-	<td class="#blockClass#">
-		<div id="homeIntroEditorBox" style="width: 95%"><textarea id="#selectorName#"></textarea></div>
-		<div class="k-form-hint" style="display: block;">Two or three sentences. Use the toolbar for bold, italic and links; other formatting is left out on the page.</div>
-	</td>
-  </tr>
-  </cfoutput>
   <tr class="blockSpacer"><td colspan="2" class="<cfoutput>#blockClass#</cfoutput>"></td></tr>
   <cfset blockClass = HtmlUtilsObj.getKendoClass(blockClass)>
   <tr class="blockSpacer"><td colspan="2" class="border <cfoutput>#blockClass#</cfoutput>"></td></tr>
