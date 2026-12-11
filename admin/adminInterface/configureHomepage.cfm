@@ -387,9 +387,9 @@
   <cfset blockClass = HtmlUtilsObj.getKendoClass(blockClass)>
   <tr class="blockSpacer"><td colspan="2" class="border <cfoutput>#blockClass#</cfoutput>"></td></tr>
   <cfoutput>
-  <tr><td colspan="2" class="#blockClass#"><h4 class="adminBlockHeading">Site Introduction</h4>A heading and a few sentences at the top of your home page that say what your site is. Leave both empty for none.</td></tr>
+  <tr><td colspan="2" class="#blockClass#"><h4 class="adminBlockHeading">Site Introduction (optional)</h4>A heading and a few sentences at the top of your home page that say what your site is.</td></tr>
   <tr>
-	<td colspan="2" class="#blockClass#"><blockquote class="k-notification-info"><p>This shows at the top of your home page, for every visitor. It's also your site's search description: search engines show its first words under your home page's link, unless you set a search description in <a href="javascript:createAdminInterfaceWindow(38, 'searchandanalytics');">Blog Options</a>. The heading is your home page's main heading (H1). Say what your site is, in the words people search for.</p></blockquote></td>
+	<td colspan="2" class="#blockClass#"><blockquote class="k-notification-info"><p>This shows at the top of your home page, for every visitor. It's also your site's search description: search engines show its first words under your home page's link, unless you set a search description in <a href="javascript:createAdminInterfaceWindow(38, 'searchandanalytics');">Blog Options</a>. The heading is your home page's main heading (H1). Say what your site is, in the words people search for.</p><p>Don't want one? Leave the heading and the paragraph blank: nothing shows on your home page, not even the line under it, and search engines get your blog's own description.</p></blockquote></td>
   </tr>
   <tr valign="top">
 	<td align="right" class="#blockClass#"><label for="homeSeoHeading">Heading:</label></td>

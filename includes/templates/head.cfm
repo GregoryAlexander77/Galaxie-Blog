@@ -63,8 +63,12 @@
 		if (len(homeSeo.description)) {
 			descriptionMetaTagValue = application.blog.getHomeSeo().htmlText(homeSeo.description);
 		} else if (len(homeSeo.intro)) {
-			// No search description of its own: the Site Introduction's first words (Configure Homepage, 2026-12-11, owner).
-			descriptionMetaTagValue = application.blog.getHomeSeo().htmlText(application.blog.getHomeSeo().introSummary(homeSeo.intro));
+			// No search description of its own: the Site Introduction's first words (Configure Homepage, 2026-12-11, owner). An introduction
+			// with no words in it (an empty paragraph) leaves the blog's own description.
+			homeIntroSummary = application.blog.getHomeSeo().introSummary(homeSeo.intro);
+			if (len(trim(homeIntroSummary))) {
+				descriptionMetaTagValue = application.blog.getHomeSeo().htmlText(homeIntroSummary);
+			}
 		}
 	}
 </cfscript>
