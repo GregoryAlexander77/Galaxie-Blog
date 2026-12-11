@@ -3,7 +3,7 @@ said what the site is). Set in Configure Homepage, Site Introduction (models/Hom
 (curatedHomepageContentHtml.cfm) and the plain blog listing (blogContentHtml.cfm), only on the home page itself (index.cfm isSiteHome).
 Nothing is drawn when no heading and no introduction are set. The introduction is a little smaller than the page's text, at most
 70 characters wide (owner, 2026-12-11: it was as large as the cards' text and ran the full width), and its
-left edge lines up with the section heading and cards under it. The heading is an h1.topContent, the size of a post's title in the theme,
+left edge lines up with the section heading and cards under it. The heading is an h1.topContent the same size as the section headings under it (h2.topContent, 1.2em: Featured Collections, All Blogs; owner, 2026-12-11), its own size set here as the theme's h1 is 18pt,
 and a bottomContent line (the thin #e2e2e2 divider used under posts) closes the block (owner, 2026-12-11). Its line spacing is the normal one, the same as the cards' text (owner, 2026-12-11: 1.5 looked out of place). The cards' own class, blog-content, isn't used: its white-space: pre-wrap would turn the editor's line breaks into blank lines. The introduction is HTML from a small editor in Configure Homepage since
 2026-12-11 (paragraphs, bold, italic and links only, cleaned by HomeSeo.cleanIntroHtml); a plain-text one from before still shows. --->
 <cfscript>
@@ -21,7 +21,7 @@ and a bottomContent line (the thin #e2e2e2 divider used under posts) closes the 
 <cfoutput>
 <style>.homeIntroText p { margin: 0 0 10px; } .homeIntro .bottomContent { margin: 6px 0 0; padding: 0; border-top: 1px solid ##e2e2e2; }</style>
 <section class="homeIntro" style="padding: 10px 0 4px;">
-	<cfif len(homeIntroSettings.heading)><h1 class="homeIntroHeading topContent" style="line-height: 1.25; margin: 6px 0 10px;">#application.blog.getHomeSeo().htmlText(homeIntroSettings.heading)#</h1></cfif>
+	<cfif len(homeIntroSettings.heading)><h1 class="homeIntroHeading topContent" style="font-size: 1.2em; margin: 6px 0 10px;">#application.blog.getHomeSeo().htmlText(homeIntroSettings.heading)#</h1></cfif>
 	<cfif len(homeIntroBody)><div class="homeIntroText" style="font-size: 0.85em; max-width: 70ch;">#homeIntroBody#</div></cfif>
 	<div class="bottomContent"></div>
 </section>
