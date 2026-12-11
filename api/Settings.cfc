@@ -705,6 +705,13 @@ component displayName="Settings" extends="ApiBase" output="false" hint="Blog opt
 		// Search Engines (2026-11-11): IndexNow on or off; an unchecked box isn't sent.
 		any indexNowPosted = "",
 		any indexNow = "",
+		// The home page in search results (2026-12-10; in Blog Options since 2026-12-11, owner): only saved when its part was posted. models/HomeSeo.cfc.
+		any homeSeoPosted = "",
+		any homeSeoTitle = "",
+		any homeSeoDescription = "",
+		any homeSeoHeading = "",
+		any homeSeoIntro = "",
+		any homeSeoJsonLd = "",
 		any feedPostCount = "",
 		any upNextPosted = "",
 		any upNextCard1 = "",
@@ -764,6 +771,20 @@ component displayName="Settings" extends="ApiBase" output="false" hint="Blog opt
 			// Member accounts (2026-10-15): checked first too.
 			if (len(arguments.memberSettingsPosted) and (not isNumeric(arguments.memberRememberDays) or int(arguments.memberRememberDays) lt 1 or int(arguments.memberRememberDays) gt 365)) {
 				return { "paymentErrors": [ "Keep members signed in for 1 to 365 days." ] };
+			}
+
+			// The home page in search results (2026-12-10): checked and saved first, so a value that's too long or structured data that
+			// isn't valid JSON stops the whole save, with the reason. HomeSeo.save saves all five or none.
+			if (len(arguments.homeSeoPosted)) {
+				local.homeSeoResult = application.blog.getHomeSeo().save(
+					title = arguments.homeSeoTitle,
+					description = arguments.homeSeoDescription,
+					heading = arguments.homeSeoHeading,
+					intro = arguments.homeSeoIntro,
+					jsonLd = arguments.homeSeoJsonLd);
+				if (not local.homeSeoResult.success) {
+					return { "settingErrors": [ local.homeSeoResult.errorMessage ] };
+				}
 			}
 
 			// Set the value of the checkboxes

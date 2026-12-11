@@ -33,7 +33,7 @@
 	--->
 	</cfsilent>
 	<div id="blogContent">		
-		<!--- The home page's heading and introduction (Configure Homepage, Search engines; 2026-12-10): the plain blog listing as the home page. --->
+		<!--- The home page's heading and introduction (Blog Options, Search and Analytics; 2026-12-10): the plain blog listing as the home page. --->
 		<cfif pageTypeId eq 1><cfinclude template="homeIntro.cfm"></cfif>
 		<!--- Optional hero interface. --->
 		<div id="hero">

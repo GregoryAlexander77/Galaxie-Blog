@@ -1,7 +1,7 @@
 /*
 	HomeSeo: what search engines see on the home page (2026-12-10, owner: "lets fix the search issues", from the galaxieblog.org SEO audit).
 	The audit found the home page's title was only the blog's name, it had no H1, and its words never said what the site is. These
-	settings, in Configure Homepage under "Search engines", give the home page its own title and description, a heading (H1) with a
+	settings, in Blog Options under "Search and Analytics", give the home page its own title and description, a heading (H1) with a
 	short introduction above the homepage sections, and optional structured data of the owner's own (eg. a SoftwareApplication block).
 	Every value is optional: left empty, the home page is as before (the blog's title and description, no heading).
 	Kept in BlogEventSetting (application.events getSetting/setSetting, post 0), like the privacy page and IndexNow, so no schema change.

@@ -2066,13 +2066,8 @@ component displayName="Posts" extends="ApiBase" output="false" hint="Posts and p
 		string homepagePageIdList="" hint="Comma separated, ordered list of PostIds.",
 		string homepageShowCollections="false",
 		string homepageCollectionIdList="" hint="Comma separated, ordered list of PageCollectionIds.",
-		string homepageShowBlogPosts="false",
-		string homeSeoTitle="(unchanged)" hint="Search engines (2026-12-10): the home page's own title. Left out, the five search settings are not touched.",
-		string homeSeoDescription="",
-		string homeSeoHeading="",
-		string homeSeoIntro="",
-		string homeSeoJsonLd=""
-	) returnformat="json" output="false" hint="Saves the Configure Homepage picker - three independently toggled, additive sections - and its Search engines settings." {
+		string homepageShowBlogPosts="false"
+	) returnformat="json" output="false" hint="Saves the Configure Homepage picker - three independently toggled, additive sections. The home page's search settings are saved with Blog Options (saveBlogOptions, homeSeoPosted)." {
 
 		response = {};
 		response[ "success" ] = false;
@@ -2089,24 +2084,6 @@ component displayName="Posts" extends="ApiBase" output="false" hint="Posts and p
 		}
 
 		secureFunction('EditPost,ReleasePost');
-
-		if (application.Udf.isLoggedIn() and arguments.homeSeoTitle neq "(unchanged)") {
-			// Checked and saved first: a value that's too long or JSON that isn't valid stops the whole save, with the reason.
-			homeSeoResult = application.blog.getHomeSeo().save(
-				title = arguments.homeSeoTitle,
-				description = arguments.homeSeoDescription,
-				heading = arguments.homeSeoHeading,
-				intro = arguments.homeSeoIntro,
-				jsonLd = arguments.homeSeoJsonLd);
-			if (not homeSeoResult.success) {
-				response[ "errorMessage" ] = homeSeoResult.errorMessage;
-				if (application.serverProduct eq 'Lucee') {
-					return response;
-				} else {
-					return serializeJSON(response);
-				}
-			}
-		}
 
 		if (application.Udf.isLoggedIn()) {
 			saveOk = application.blog.pageCollections.saveHomepageSettings(

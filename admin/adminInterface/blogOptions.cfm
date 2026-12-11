@@ -267,6 +267,11 @@
 				$.when(kendo.ui.ExtAlertDialog.show({ title: "Please check the payment settings", message: $("<div>").text(response.paymentErrors.join(" ")).html(), icon: "k-ext-warning", width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>" }));
 				return;
 			}
+			<!--- Search and Analytics (2026-12-11): a home page search setting that's too long, or structured data that isn't JSON, saves nothing. --->
+			if (response && response.settingErrors && response.settingErrors.length){
+				$.when(kendo.ui.ExtAlertDialog.show({ title: "Please check the search settings", message: $("<div>").text(response.settingErrors.join(" ")).html(), icon: "k-ext-warning", width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>" }));
+				return;
+			}
 			<!--- Liked by (2026-12-07): its own call, so saveBlogOptions doesn't change; the window closes when it's done. --->
 			var likeNames = $("#commentLikeNames");
 			if (likeNames.length && likeNames.data("saved") !== likeNames.prop("checked")) {
@@ -310,6 +315,15 @@
 				section.closest(".k-window-content").one("wheel touchstart mousedown keydown", function() { clearInterval(place); });
 			})();
 			</cfif>
+			<!--- Search and Analytics, the home page in search results (2026-12-11): how many characters are left in each box. --->
+			$(".homeSeoCount").each(function() {
+				var box = $("#" + $(this).data("for"));
+				var counter = $(this);
+				var max = parseInt(counter.data("max"), 10);
+				var show = function() { var left = max - box.val().length; counter.text(left + " characters left").css("color", left < 0 ? "#d9534f" : ""); };
+				box.on("input", show);
+				show();
+			});
 			<!--- Payments: a searchable currency list (2026-10-14). --->
 			$("#paymentCurrency").kendoDropDownList({ filter: "contains" });
 
@@ -756,6 +770,8 @@
 						Search and Analytics (2026-11-11, owner 11-09): IndexNow, the feeds, and Google Analytics
 	Search Engines until 2026-12-10, when Google Analytics moved in under IndexNow (owner); each part has its own color.
 	Saved with the rest of Blog Options (saveBlogOptions, indexNowPosted); see models/IndexNow.cfc.
+	The home page in search results (title, description, heading, introduction, structured data) moved in from Configure Homepage
+	on 2026-12-11 (owner) and comes first; saved by saveBlogOptions (homeSeoPosted), see models/HomeSeo.cfc.
 	//************************************************************************************************--->
 	<cfscript>
 		indexNowObj = application.blog.getIndexNow();
@@ -763,6 +779,9 @@
 		indexNowTestSite = indexNowObj.isTestSite();
 		// Is Production unchecked in Blog Settings (2026-11-18): IndexNow stays off and the box can't be checked.
 		indexNowNotProd = not indexNowObj.isProduction();
+		homeSeoObj = application.blog.getHomeSeo();
+		homeSeo = homeSeoObj.get();
+		homeSeoLimits = homeSeoObj.getLimits();
 		indexNowKeyUrl = "";
 		if (indexNowOn) {
 			try {
@@ -777,12 +796,57 @@
 	<div class="k-content">
 	<div style="padding: 15px;">
 		<input type="hidden" name="indexNowPosted" value="1">
+		<input type="hidden" name="homeSeoPosted" value="1">
 		<cfset blockClass = HtmlUtilsObj.getKendoClass('')>
 		<table id="indexNowTable" align="center" class="k-content adminBlocks" width="100%" cellpadding="5" cellspacing="0" style="table-layout: fixed">
 		<colgroup><col style="width: 20%"><col></colgroup>
 		<cfoutput>
+		  <!--- The home page in search results (2026-12-10, galaxieblog.org SEO audit: the home page's title was only the blog's name and it had
+		  no H1). All optional; empty keeps the blog's title and description, and no heading. In Configure Homepage until 2026-12-11. --->
 		  <tr>
-			<td colspan="2" class="#blockClass#">Tells Bing and other search engines right away when a post changes. <a href="https://galaxieblog.org/search-engines-and-feeds##indexnow" target="_blank" rel="noopener">Learn more</a></td>
+			<td colspan="2" class="#blockClass#"><h4 class="adminBlockHeading">Your home page in search results</h4>What Google and other search engines show for your home page. Say what your site is, in the words people search for. Leave a box empty to use your blog's title and description.</td>
+		  </tr>
+		  <tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+		  <tr valign="top">
+			<td align="right" class="#blockClass#"><label for="homeSeoTitle">Search title:</label></td>
+			<td class="#blockClass#">
+				<input type="text" class="k-textbox" id="homeSeoTitle" name="homeSeoTitle" value="#encodeForHtmlAttribute(homeSeo.title)#" placeholder="#encodeForHtmlAttribute(application.BlogDbObj.getBlogTitle())#" style="width: 95%">
+				<div class="k-form-hint" style="display: block;">The blue link in search results and the browser tab. About 50 to 60 characters, eg. "My Blog: Free ColdFusion Blog Software". <span class="homeSeoCount" data-for="homeSeoTitle" data-max="#homeSeoLimits.title#"></span></div>
+			</td>
+		  </tr>
+		  <tr valign="top">
+			<td align="right" class="#blockClass#"><label for="homeSeoDescription">Search description:</label></td>
+			<td class="#blockClass#">
+				<textarea class="k-textbox" id="homeSeoDescription" name="homeSeoDescription" rows="3" style="width: 95%">#encodeForHtml(homeSeo.description)#</textarea>
+				<div class="k-form-hint" style="display: block;">The text under the link in search results and on shared links. About 150 characters. <span class="homeSeoCount" data-for="homeSeoDescription" data-max="#homeSeoLimits.description#"></span></div>
+			</td>
+		  </tr>
+		  <tr valign="top">
+			<td align="right" class="#blockClass#"><label for="homeSeoHeading">Heading:</label></td>
+			<td class="#blockClass#">
+				<input type="text" class="k-textbox" id="homeSeoHeading" name="homeSeoHeading" value="#encodeForHtmlAttribute(homeSeo.heading)#" style="width: 95%">
+				<div class="k-form-hint" style="display: block;">A main heading (H1) at the top of your home page. Search engines weigh it heavily. Not shown when one page is your whole homepage: that page's title is its heading. <span class="homeSeoCount" data-for="homeSeoHeading" data-max="#homeSeoLimits.heading#"></span></div>
+			</td>
+		  </tr>
+		  <tr valign="top">
+			<td align="right" class="#blockClass#"><label for="homeSeoIntro">Introduction:</label></td>
+			<td class="#blockClass#">
+				<textarea class="k-textbox" id="homeSeoIntro" name="homeSeoIntro" rows="4" style="width: 95%">#encodeForHtml(homeSeo.intro)#</textarea>
+				<div class="k-form-hint" style="display: block;">Two or three sentences under the heading that say what your site is about. Plain text; a blank line starts a new paragraph. <span class="homeSeoCount" data-for="homeSeoIntro" data-max="#homeSeoLimits.intro#"></span></div>
+			</td>
+		  </tr>
+		  <tr valign="top">
+			<td align="right" class="#blockClass#"><label for="homeSeoJsonLd">Structured data:</label></td>
+			<td class="#blockClass#">
+				<textarea class="k-textbox" id="homeSeoJsonLd" name="homeSeoJsonLd" rows="5" style="width: 95%; font-family: monospace; font-size: 12px;" placeholder='{ "@context": "https://schema.org", "@type": "SoftwareApplication", ... }'>#encodeForHtml(homeSeo.jsonLd)#</textarea>
+				<div class="k-form-hint" style="display: block;">Optional, for experts: one JSON-LD block added to your home page only, such as a SoftwareApplication, LocalBusiness or Person. Your home page already tells search engines its WebSite, Organization and Blog. <span class="homeSeoCount" data-for="homeSeoJsonLd" data-max="#homeSeoLimits.jsonLd#"></span></div>
+			</td>
+		  </tr>
+		  <!--- IndexNow --->
+		  <cfset blockClass = HtmlUtilsObj.getKendoClass(blockClass)>
+		  <tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+		  <tr>
+			<td colspan="2" class="#blockClass#"><h4 class="adminBlockHeading">IndexNow</h4>Tells Bing and other search engines right away when a post changes. <a href="https://galaxieblog.org/search-engines-and-feeds##indexnow" target="_blank" rel="noopener">Learn more</a></td>
 		  </tr>
 		  <tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
 		  <tr>

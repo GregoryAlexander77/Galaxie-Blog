@@ -51,7 +51,7 @@
 		titleMetaTagValue = "Page not found";
 		noIndex = true;
 	}
-	// The home page's own search title and description (Configure Homepage, Search engines; models/HomeSeo.cfc, 2026-12-10).
+	// The home page's own search title and description (Blog Options, Search and Analytics; models/HomeSeo.cfc, 2026-12-10).
 	homeSeo = { title: "", description: "", heading: "", intro: "", jsonLd: "" };
 	if (isDefined("isSiteHome") and isSiteHome) {
 		try {
@@ -263,8 +263,8 @@ a hero cover image, or one typed into a directive) gets the blog's scheme and ho
 </cfsilent>
 <cfif getPageMode() eq 'blog' and isDefined("isSiteHome") and isSiteHome>
 <cfsilent>
-<!--- The home page (2026-12-10, SEO audit): WebSite, Organization and Blog in one @graph, then the owner's own block from Configure
-Homepage, Search engines (eg. a SoftwareApplication), when there is one. --->
+<!--- The home page (2026-12-10, SEO audit): WebSite, Organization and Blog in one @graph, then the owner's own block from Blog Options,
+Search and Analytics (eg. a SoftwareApplication), when there is one. --->
 <cfscript>
 	homeJsonLdUrl = canonicalUrl;
 	if (reFind("^https?://[^/]+$", homeJsonLdUrl)) { homeJsonLdUrl &= "/"; }

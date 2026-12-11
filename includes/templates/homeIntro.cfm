@@ -1,5 +1,5 @@
 <!--- The home page's heading (H1) and introduction (2026-12-10, galaxieblog.org SEO audit: the home page had no H1, and nothing on it
-said what the site is). Set in Configure Homepage, Search engines (models/HomeSeo.cfc). Included at the top of the curated homepage
+said what the site is). Set in Blog Options, Search and Analytics (models/HomeSeo.cfc). Included at the top of the curated homepage
 (curatedHomepageContentHtml.cfm) and the plain blog listing (blogContentHtml.cfm), only on the home page itself (index.cfm isSiteHome).
 Nothing is drawn when no heading and no introduction are set. Plain text only: a blank line in the introduction starts a new paragraph. --->
 <cfscript>
