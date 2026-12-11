@@ -792,6 +792,8 @@ for the passkey prompt above. --->
 					the icons on this page (their names, their group and a few other words for each, below), so it only finds what this user
 					may open. Nothing is sent to the server. --->
 					<div class="adminHomeSearch">
+						<!--- A magnifying glass inside the box, on the left, like the Windows search box (owner, 2026-12-11). --->
+						<svg class="adminHomeSearchIcon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="18" height="18"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2.2"/><line x1="15.5" y1="15.5" x2="21" y2="21" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>
 						<input type="search" id="adminHomeSearch" class="k-textbox" autocomplete="off" spellcheck="false" placeholder="Find a screen: menu, backup, theme..." aria-label="Find an administration screen" aria-controls="adminHomeSearchResults">
 						<div id="adminHomeSearchResults" class="adminHomeSearchResults k-content" role="list" style="display: none;"></div>
 					</div>
@@ -1199,7 +1201,8 @@ for the passkey prompt above. --->
 			#iconNavMenu { margin-top: 0; }
 			#adminHome > .adminHomeSection:first-child .adminHomeHeading { margin-top: 4px; }
 			.adminHomeSearch { position: relative; max-width: 460px; margin: 4px 0 6px; }
-			.adminHomeSearch input { width: 100%; box-sizing: border-box; }
+			.adminHomeSearch input { width: 100%; box-sizing: border-box; padding-left: 34px !important; }
+			.adminHomeSearchIcon { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); opacity: .75; pointer-events: none; z-index: 1; }
 			.adminHomeSearchResults { position: absolute; left: 0; right: 0; top: 100%; z-index: 20; border: 1px solid rgba(128,128,128,.45); border-radius: 4px; box-shadow: 0 4px 12px rgba(0,0,0,.15); }
 			.adminHomeSearchResults a { display: flex; align-items: center; gap: 10px; padding: 6px 10px; text-decoration: none; color: inherit; }
 			.adminHomeSearchResults a img { width: 28px; height: 28px; }
