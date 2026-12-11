@@ -302,12 +302,15 @@
 				}).first();
 				if (!section.length) { return; }
 				$("#blogOptionsPanelBar").data("kendoPanelBar").expand(section, false);
+				<!--- At a field (2026-12-11, the admin home's search): otherArgs is the field's id, or "h-" and a heading's letters.
+				The field is placed at the top instead of its section, and lit up for a moment. --->
+				var spot = galaxieSettingSpot(section, <cfoutput>#serializeJson(reFind("^[A-Za-z0-9_-]+$", URL.otherArgs ?: "") ? URL.otherArgs : "")#</cfoutput>);
+				var tries = 0;
 				<!--- The window's content area is what scrolls. Opening the window puts it back at the top once more, so keep
 				placing the section at the top for a couple of seconds while the window settles. --->
-				var tries = 0;
 				var place = setInterval(function() {
 					var box = section.closest(".k-window-content");
-					var offset = section.offset().top - box.offset().top;
+					var offset = spot.offset().top - box.offset().top - (spot[0] === section[0] ? 0 : 40);
 					if (Math.abs(offset - 8) > 4) { box.scrollTop(box.scrollTop() + offset - 8); }
 					if (++tries >= 10) { clearInterval(place); }
 				}, 250);

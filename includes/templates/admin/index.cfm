@@ -788,14 +788,14 @@ for the passkey prompt above. --->
 				<cfoutput>
 				<div id="adminHome">
 					<!--- The sections take turns, k-content first, then k-alt, with a line between them, like the admin windows (owner, 2026-10-21). --->
-					<!--- Find a screen (owner, 2026-12-09): type a word, such as menu, backup or theme, and pick the screen. It searches
+					<!--- Search (owner, 2026-12-09; 2026-12-11 a Kendo AutoComplete with groups): type a word and pick a result. Screens come from
 					the icons on this page (their names, their group and a few other words for each, below), so it only finds what this user
-					may open. Nothing is sent to the server. --->
+					may open. Posts, pages, comments, people, IP addresses, orders, settings and the rest come from the server
+					(api/Search.cfc adminSearch, models/AdminSearch.cfc), which only searches what this person may open. --->
 					<div class="adminHomeSearch">
 						<!--- A magnifying glass inside the box, on the left, like the Windows search box (owner, 2026-12-11). --->
 						<svg class="adminHomeSearchIcon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="18" height="18"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2.2"/><line x1="15.5" y1="15.5" x2="21" y2="21" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>
-						<input type="search" id="adminHomeSearch" class="k-textbox" autocomplete="off" spellcheck="false" placeholder="Find a screen: menu, backup, theme..." aria-label="Find an administration screen" aria-controls="adminHomeSearchResults">
-						<div id="adminHomeSearchResults" class="adminHomeSearchResults k-content" role="list" style="display: none;"></div>
+						<input type="search" id="adminHomeSearch" autocomplete="off" spellcheck="false" placeholder="Search: posts, people, settings, screens..." aria-label="Search the administration">
 					</div>
 					<cfset homeBlock = "k-content">
 					<!--- Waiting for you (2026-12-10, approval requests): changes a program asked for with an API token, such as publishing a
@@ -954,10 +954,12 @@ for the passkey prompt above. --->
 				</cfloop>
 				</cfoutput>
 				<script>
-					<!--- Find a screen (2026-12-09): see the box above Up next. --->
+					<!--- Search (2026-12-09, a Kendo AutoComplete with groups since 2026-12-11): see the box above Up next. Screens are found here,
+					from the icons; everything else comes from api/Search.cfc adminSearch. The groups come in the order of their "NN|" prefix,
+					each with its name as a label. --->
 					(function () {
-						var input = document.getElementById("adminHomeSearch"), box = document.getElementById("adminHomeSearchResults");
-						if (!input || !box) { return; }
+						var input = $("#adminHomeSearch");
+						if (!input.length || !window.kendo || !kendo.ui.AutoComplete) { return; }
 						<!--- Other words people use for a screen, by its icon key. --->
 						var more = {
 							addPost: "new write create article blog", Posts: "articles blog entries edit", CreatePage: "new page", Pages: "static pages",
@@ -978,62 +980,102 @@ for the passkey prompt above. --->
 							AdminLog: "admin log sign ins", MemberLog: "member log", VisitorLog: "visitors visits traffic",
 							TrafficSources: "referrers where from sources", reactionLog: "likes reactions", SearchQuery: "searches search terms"
 						};
-						var seen = {}, items = [];
+						var seen = {}, screens = [];
 						Array.prototype.forEach.call(document.querySelectorAll(".adminGroupPage .adminHomeIcon"), function (a) {
 							var key = a.getAttribute("data-key") || "";
 							if (seen[key]) { return; }
 							seen[key] = true;
 							var name = (a.querySelector(".adminHomeName") || a).textContent.trim();
 							var group = a.getAttribute("data-group-name") || "";
-							items.push({ a: a, name: name, group: group, words: (name + " " + group + " " + (a.getAttribute("title") || "") + " " + (more[key] || "") + " " + key).toLowerCase() });
+							var img = a.querySelector("img");
+							screens.push({ group: "01|Screens", name: name, detail: group, img: img ? img.src : "", href: a.getAttribute("href"),
+								words: (name + " " + group + " " + (a.getAttribute("title") || "") + " " + (more[key] || "") + " " + key).toLowerCase() });
 						});
-						var shown = [], active = -1;
-						function close() { box.style.display = "none"; box.innerHTML = ""; shown = []; active = -1; }
-						function mark() { Array.prototype.forEach.call(box.querySelectorAll("a"), function (r, i) { r.classList.toggle("active", i === active); }); }
-						function find() {
-							var words = input.value.toLowerCase().replace(/[^a-z0-9 -]/g, " ").split(/\s+/).filter(Boolean);
-							if (!words.length) { close(); return; }
+						function findScreens(text) {
+							var words = text.toLowerCase().replace(/[^a-z0-9 -]/g, " ").split(/\s+/).filter(Boolean);
+							if (!words.length) { return []; }
 							var hits = [];
-							items.forEach(function (item) {
-								var score = 0;
+							screens.forEach(function (item) {
+								var score = 0, name = item.name.toLowerCase();
 								for (var i = 0; i < words.length; i++) {
 									if (item.words.indexOf(words[i]) === -1) { return; }
-									if (item.name.toLowerCase().indexOf(words[i]) === 0) { score += 3; } else if (item.name.toLowerCase().indexOf(words[i]) > 0) { score += 2; } else { score += 1; }
+									score += name.indexOf(words[i]) === 0 ? 3 : (name.indexOf(words[i]) > 0 ? 2 : 1);
 								}
 								hits.push({ item: item, score: score });
 							});
 							hits.sort(function (x, y) { return y.score - x.score || x.item.name.localeCompare(y.item.name); });
-							box.innerHTML = "";
-							shown = hits.slice(0, 8).map(function (h) { return h.item; });
-							active = shown.length ? 0 : -1;
-							if (!shown.length) {
-								var none = document.createElement("div");
-								none.className = "adminHomeSearchNone";
-								none.textContent = "Nothing found. Try another word.";
-								box.appendChild(none);
-							}
-							shown.forEach(function (item) {
-								var r = document.createElement("a");
-								r.href = item.a.getAttribute("href");
-								r.setAttribute("role", "listitem");
-								var img = item.a.querySelector("img");
-								if (img) { var copy = document.createElement("img"); copy.src = img.src; copy.alt = ""; r.appendChild(copy); }
-								var n = document.createElement("span"); n.textContent = item.name; r.appendChild(n);
-								var g = document.createElement("span"); g.className = "adminHomeSearchGroup"; g.textContent = item.group; r.appendChild(g);
-								r.addEventListener("click", function () { setTimeout(close, 0); });
-								box.appendChild(r);
-							});
-							mark();
-							box.style.display = "block";
+							return hits.slice(0, 6).map(function (h) { return h.item; });
 						}
-						input.addEventListener("input", find);
-						input.addEventListener("keydown", function (e) {
-							if (e.key === "ArrowDown" && shown.length) { e.preventDefault(); active = (active + 1) % shown.length; mark(); }
-							else if (e.key === "ArrowUp" && shown.length) { e.preventDefault(); active = (active - 1 + shown.length) % shown.length; mark(); }
-							else if (e.key === "Enter" && active > -1) { e.preventDefault(); var r = box.querySelectorAll("a")[active]; if (r) { r.click(); } input.value = ""; }
-							else if (e.key === "Escape") { input.value = ""; close(); }
+						var asked = 0;
+						var source = new kendo.data.DataSource({
+							serverFiltering: true,
+							group: { field: "group" },
+							transport: {
+								read: function (o) {
+									var f = o.data && o.data.filter && o.data.filter.filters && o.data.filter.filters[0];
+									var text = $.trim(f ? String(f.value) : input.val());
+									var mine = ++asked;
+									var found = findScreens(text);
+									if (text.length < 2) { o.success(found); return; }
+									jQuery.ajax({ type: "post", url: "<cfoutput>#application.baseUrl#</cfoutput>/api/Search.cfc?method=adminSearch",
+										data: { csrfToken: "<cfoutput>#csrfToken#</cfoutput>", term: text }, dataType: "json" })
+										.done(function (r) {
+											if (typeof r === "string") { try { r = JSON.parse(r); } catch (e) { r = null; } }
+											<!--- An answer to an older search (the person kept typing) is not shown over the newer one. --->
+											if (mine !== asked) { return; }
+											o.success(found.concat(r && r.success && r.results ? r.results : []));
+										})
+										.fail(function () { if (mine === asked) { o.success(found); } });
+								}
+							}
 						});
-						document.addEventListener("click", function (e) { if (!e.target.closest || !e.target.closest(".adminHomeSearch")) { close(); } });
+						var esc = kendo.htmlEncode;
+						function label(g) { g = String(g); return esc(g.indexOf("|") > -1 ? g.substring(g.indexOf("|") + 1) : g); }
+						function row(d) {
+							var icon = d.img ? '<img src="' + esc(d.img) + '" alt="">' : '<i class="fas ' + esc(d.icon || "fa-search") + '" aria-hidden="true"></i>';
+							return '<span class="adminSearchRow"><span class="adminSearchIcon">' + icon + '</span><span class="adminSearchText"><span class="adminSearchName">' + esc(d.name) + '</span>'
+								+ (d.detail ? '<span class="adminSearchDetail">' + esc(d.detail) + '</span>' : '') + '</span></span>';
+						}
+						function go(d) {
+							if (!d) { return; }
+							if (d.href) {
+								var a = document.createElement("a");
+								a.href = d.href;
+								document.body.appendChild(a); a.click(); a.remove();
+							} else if (d.url) {
+								window.open(d.url, "_blank", "noopener");
+							} else if (d.win) {
+								var args = [d.win];
+								<!--- A word, such as a member's email, is passed in the window's address. --->
+								var a1 = typeof d.a1 === "string" ? encodeURIComponent(d.a1) : d.a1;
+								if (d.a2 !== "" && d.a2 !== null && d.a2 !== undefined) { args.push(a1 === "" ? 0 : a1, typeof d.a2 === "string" ? encodeURIComponent(d.a2) : d.a2); }
+								else if (a1 !== "" && a1 !== null && a1 !== undefined) { args.push(a1); }
+								createAdminInterfaceWindow.apply(window, args);
+							}
+						}
+						var widget = input.kendoAutoComplete({
+							dataSource: source,
+							dataTextField: "name",
+							filter: "contains",
+							minLength: 1,
+							delay: 250,
+							height: 440,
+							highlightFirst: true,
+							clearButton: false,
+							template: row,
+							groupTemplate: label,
+							fixedGroupTemplate: label,
+							noDataTemplate: "Nothing found. Try another word.",
+							popup: { appendTo: $(".adminHomeSearch") },
+							select: function (e) {
+								e.preventDefault();
+								var d = this.dataItem(e.item);
+								var me = this;
+								setTimeout(function () { me.value(""); me.close(); go(d); }, 0);
+							}
+						}).data("kendoAutoComplete");
+						widget.list.addClass("adminHomeSearchList");
+						input.on("keydown", function (e) { if (e.key === "Escape") { widget.value(""); widget.close(); } });
 					})();
 				</script>
 				<script>
@@ -1200,15 +1242,25 @@ for the passkey prompt above. --->
 			#innerContentContainer > p.bottomContent { margin: 0; padding: 0; }
 			#iconNavMenu { margin-top: 0; }
 			#adminHome > .adminHomeSection:first-child .adminHomeHeading { margin-top: 4px; }
-			.adminHomeSearch { position: relative; max-width: 460px; margin: 4px 0 6px; }
+			.adminHomeSearch { position: relative; max-width: 520px; margin: 4px 0 6px; }
+			.adminHomeSearch .k-autocomplete { width: 100%; }
 			.adminHomeSearch input { width: 100%; box-sizing: border-box; padding-left: 34px !important; }
-			.adminHomeSearchIcon { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); opacity: .75; pointer-events: none; z-index: 1; }
-			.adminHomeSearchResults { position: absolute; left: 0; right: 0; top: 100%; z-index: 20; border: 1px solid rgba(128,128,128,.45); border-radius: 4px; box-shadow: 0 4px 12px rgba(0,0,0,.15); }
-			.adminHomeSearchResults a { display: flex; align-items: center; gap: 10px; padding: 6px 10px; text-decoration: none; color: inherit; }
-			.adminHomeSearchResults a img { width: 28px; height: 28px; }
-			.adminHomeSearchResults a .adminHomeSearchGroup { margin-left: auto; font-size: 12px; opacity: .7; }
-			.adminHomeSearchResults a:hover, .adminHomeSearchResults a.active { background: rgba(128,128,128,.15); }
-			.adminHomeSearchResults .adminHomeSearchNone { padding: 8px 10px; opacity: .75; }
+			.adminHomeSearchIcon { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); opacity: .75; pointer-events: none; z-index: 2; }
+			<!--- The results (2026-12-11): a Kendo list with a label over each group, like a header, instead of Kendo's small tag on the right. --->
+			.adminHomeSearchList .k-list .k-item { padding: 4px 10px; min-height: 0; }
+			.adminHomeSearchList .k-list .k-item.k-first { position: relative; padding-top: 31px; border-top: 1px solid rgba(128,128,128,.3); }
+			.adminHomeSearchList .k-list .k-item.k-first:first-child { border-top: 0; }
+			.adminHomeSearchList .k-list .k-item > .k-group { position: absolute; top: 0; left: 0; right: 0; padding: 7px 10px 4px; margin: 0; border-radius: 0; font-size: 11px; font-weight: 600; line-height: 1.6; text-transform: uppercase; letter-spacing: .06em; text-align: left; background: transparent; color: inherit; opacity: .7; pointer-events: none; }
+			<!--- The label of the group at the top of the list (Kendo keeps it there while the list scrolls). --->
+			.adminHomeSearchList .k-group-header { padding: 7px 10px 4px !important; font-size: 11px; font-weight: 600; line-height: 1.6; text-transform: uppercase; letter-spacing: .06em; text-align: left; opacity: .7; border: 0; color: inherit !important; background: transparent !important; }
+			.adminSearchRow { display: flex; align-items: center; gap: 10px; min-width: 0; }
+			.adminSearchIcon { flex: 0 0 28px; width: 28px; height: 28px; display: inline-flex; align-items: center; justify-content: center; }
+			.adminSearchIcon img { max-width: 28px; max-height: 28px; object-fit: cover; border-radius: 3px; }
+			.adminSearchIcon i { font-size: 16px; opacity: .8; }
+			.adminSearchText { display: flex; flex-direction: column; min-width: 0; line-height: 1.3; }
+			.adminSearchName { font-size: 14px; }
+			.adminSearchName, .adminSearchDetail { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+			.adminSearchDetail { font-size: 12px; opacity: .7; }
 			.adminHomeHeading { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; opacity: .75; margin: 18px 0 10px; text-align: left; }
 			.adminHomeGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(<cfif session.isMobile>130<cfelse>150</cfif>px, 1fr)); gap: 14px;  grid-auto-rows: 1fr; }
 			.adminHomeTile { position: relative; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 14px 8px 12px; border: 1px solid rgba(128,128,128,.35); border-radius: 8px; text-align: center; text-decoration: none; color: inherit; cursor: pointer; font: inherit; }

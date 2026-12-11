@@ -210,6 +210,29 @@
 			$("#blogSettingsPanelBar").kendoPanelBar({
 				expandMode: "multiple"
 			});
+			<!--- Opened at a section, or a field in it (2026-12-11, the admin home's search), like Blog Options:
+			createAdminInterfaceWindow(39, 'mailserversettings', 'mailServer'). The key is the section's title without spaces; the
+			field is its id, or "h-" and a heading's letters. --->
+			<cfif structKeyExists(URL, "optArgs") and reFind("^[A-Za-z]+$", URL.optArgs)>
+			(function() {
+				var wanted = <cfoutput>#serializeJson(lCase(URL.optArgs))#</cfoutput>;
+				var section = $("#blogSettingsPanelBar > li").filter(function() {
+					var title = $(this).children(".k-link, .k-panelbar-link, span").first().text();
+					return $.trim(title).replace(/[^A-Za-z]/g, "").toLowerCase() === wanted;
+				}).first();
+				if (!section.length) { return; }
+				$("#blogSettingsPanelBar").data("kendoPanelBar").expand(section, false);
+				var spot = galaxieSettingSpot(section, <cfoutput>#serializeJson(reFind("^[A-Za-z0-9_-]+$", URL.otherArgs ?: "") ? URL.otherArgs : "")#</cfoutput>);
+				var tries = 0;
+				var place = setInterval(function() {
+					var box = section.closest(".k-window-content");
+					var offset = spot.offset().top - box.offset().top - (spot[0] === section[0] ? 0 : 40);
+					if (Math.abs(offset - 8) > 4) { box.scrollTop(box.scrollTop() + offset - 8); }
+					if (++tries >= 10) { clearInterval(place); }
+				}, 250);
+				section.closest(".k-window-content").one("wheel touchstart mousedown keydown", function() { clearInterval(place); });
+			})();
+			</cfif>
 		});//..document.ready
 	</script>
 		

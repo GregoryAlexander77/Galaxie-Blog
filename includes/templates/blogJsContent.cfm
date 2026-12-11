@@ -1508,6 +1508,33 @@
 			}
 
 		}//..function createAdminInterfaceWindow(Id, optArgs, otherArgs, otherArgs1) {
+
+		<!--- A setting in Blog Options or Blog Settings opened from the admin home's search (2026-12-11): the field to show in its
+		section, which the caller has already opened. target is the field's id, or "h-" and the letters of a heading in the section.
+		Gives back the field's row (or the heading), lit up for a moment, or the section when it isn't there or is hidden. --->
+		function galaxieSettingSpot(section, target) {
+			var spot = $();
+			if (target && target.indexOf("h-") === 0) {
+				var letters = target.substring(2);
+				spot = section.find("h4.adminBlockHeading").filter(function() { return $(this).text().replace(/[^A-Za-z]/g, "").toLowerCase() === letters; }).first();
+			} else if (target) {
+				var field = document.getElementById(target);
+				if (field && section[0].contains(field)) {
+					spot = $(field).closest("tr");
+					if (!spot.length) { spot = $(field); }
+					<!--- A Kendo widget hides the input itself; its wrapper is what shows. --->
+					if (!$(field).is(":visible") && !spot.is(":visible")) { spot = $(); }
+				}
+			}
+			if (!spot.length || !spot.is(":visible")) { return section; }
+			if (!document.getElementById("galaxieSettingFoundStyle")) {
+				$("<style id='galaxieSettingFoundStyle'>.galaxieSettingFound > td, h4.galaxieSettingFound, div.galaxieSettingFound { box-shadow: inset 0 0 0 9999px rgba(0, 140, 186, .2); }</style>").appendTo("head");
+			}
+			spot.addClass("galaxieSettingFound");
+			setTimeout(function() { spot.removeClass("galaxieSettingFound"); }, 3500);
+			try { if (field && $(field).is(":visible")) { setTimeout(function() { field.focus({ preventScroll: true }); }, 600); } } catch (e) {}
+			return spot;
+		}
 		
 		// A click in a window while the focus is still in another window (owner 11-02: the Scene editor opened from the Hero
 		// editor, whose TinyMCE box kept the focus). Kendo then focuses the clicked window a moment later, and that closed a
