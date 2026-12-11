@@ -240,7 +240,8 @@
 				type: 'post', 
 				url: '<cfoutput>#application.baseUrl#</cfoutput>/api/Settings.cfc?method=saveBlogOptions&csrfToken=<cfoutput>#csrfToken#</cfoutput>',
 				<!--- Serialize the form. The csrfToken is in the form. --->
-				data: $('#optionsForm').serialize(),
+				<!--- The home page introduction (2026-12-11) is in a TinyMCE editor, which isn't a form field: added here. --->
+				data: $('#optionsForm').serialize() + homeIntroForPost(),
 				dataType: "json",
 				success: postOptionsResult, // calls the result function.
 				error: function(ErrorMsg) {
@@ -258,6 +259,13 @@
 				});		
 			});
 		};
+
+		function homeIntroForPost(){
+			var box = $("#homeIntroEditorBox textarea");
+			if (!box.length) { return ""; }
+			var editor = window.tinymce ? tinymce.get(box.attr("id")) : null;
+			return "&homeSeoIntro=" + encodeURIComponent(editor ? editor.getContent() : box.val());
+		}
 
 		function postOptionsResult(response){
 			<!--- Close the wait window that was launched in the calling function. --->
@@ -782,6 +790,17 @@
 		homeSeoObj = application.blog.getHomeSeo();
 		homeSeo = homeSeoObj.get();
 		homeSeoLimits = homeSeoObj.getLimits();
+		// The introduction's editor (2026-12-11, owner): the blog's shared TinyMCE setup with a small toolbar and no menu bar
+		// (tinyMce.cfm, case homeIntroEditor). Saved with the form (postOptions adds it); HomeSeo cleans it.
+		selectorId = "homeIntroEditor";
+		editorHeight = "220";
+		imageHandlerUrl = "";
+		contentVar = homeSeoObj.introHtml(homeSeo.intro);
+		imageMediaIdField = "homeIntroMediaId";
+		imageClass = "entryImage";
+		toolbarString = "undo redo | bold italic underline | link unlink | removeformat";
+		includeMaps = false;
+		includeCommonCss = false;
 		indexNowKeyUrl = "";
 		if (indexNowOn) {
 			try {
@@ -791,6 +810,7 @@
 			}
 		}
 	</cfscript>
+	<cfinclude template="#application.baseUrl#/includes/templates/js/tinyMce.cfm">
 	<li>
 		Search and Analytics
 	<div class="k-content">
@@ -821,6 +841,10 @@
 				<div class="k-form-hint" style="display: block;">The text under the link in search results and on shared links. About 150 characters. <span class="homeSeoCount" data-for="homeSeoDescription" data-max="#homeSeoLimits.description#"></span></div>
 			</td>
 		  </tr>
+		  <!--- The heading and introduction are on the page itself, not only in search results (owner, 2026-12-11). --->
+		  <tr>
+			<td colspan="2" class="#blockClass#"><blockquote class="k-notification-info"><p>The heading and introduction below appear in large type at the top of your home page, for every visitor, not only in search results.</p></blockquote></td>
+		  </tr>
 		  <tr valign="top">
 			<td align="right" class="#blockClass#"><label for="homeSeoHeading">Heading:</label></td>
 			<td class="#blockClass#">
@@ -829,10 +853,10 @@
 			</td>
 		  </tr>
 		  <tr valign="top">
-			<td align="right" class="#blockClass#"><label for="homeSeoIntro">Introduction:</label></td>
+			<td align="right" class="#blockClass#"><label for="#selectorName#">Introduction:</label></td>
 			<td class="#blockClass#">
-				<textarea class="k-textbox" id="homeSeoIntro" name="homeSeoIntro" rows="4" style="width: 95%">#encodeForHtml(homeSeo.intro)#</textarea>
-				<div class="k-form-hint" style="display: block;">Two or three sentences under the heading that say what your site is about. Plain text; a blank line starts a new paragraph. <span class="homeSeoCount" data-for="homeSeoIntro" data-max="#homeSeoLimits.intro#"></span></div>
+				<div id="homeIntroEditorBox" style="width: 95%"><textarea id="#selectorName#"></textarea></div>
+				<div class="k-form-hint" style="display: block;">Two or three sentences under the heading that say what your site is about. Use the toolbar for bold, italic and links; other formatting is left out on the page.</div>
 			</td>
 		  </tr>
 		  <tr valign="top">

@@ -321,7 +321,7 @@
 		</cfcase>
 		<!--- Scene text (2026-10-19, Galaxie 5): the short text over a scene section (sceneDetail.cfm). Toolbar only - none of the
 		Insert menu's galleries, maps or forms belong in it. --->
-		<cfcase value="sceneTextEditor">
+		<cfcase value="sceneTextEditor,homeIntroEditor">
 			menubar: false,
 		</cfcase>
 		<cfdefaultcase>

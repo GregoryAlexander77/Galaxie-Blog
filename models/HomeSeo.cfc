@@ -9,9 +9,14 @@
 */
 component displayName="HomeSeo" output="false" hint="The home page's own title, description, heading, introduction and structured data (2026-12-10)." {
 
-	variables.limits = { title: 70, description: 300, heading: 120, intro: 500, jsonLd: 4000 };
+	// The introduction is HTML from a small TinyMCE editor since 2026-12-11 (owner), so it takes more room: up to four settings
+	// (homeSeoIntro, then homeSeoIntro2 to 4). An introduction saved before then is plain text, and still shows as it did.
+	variables.limits = { title: 70, description: 300, heading: 120, intro: 2000, jsonLd: 4000 };
 	variables.chunk = 500;
 	variables.chunkCount = 8;
+	variables.introChunkCount = 4;
+	// What the introduction may hold: paragraphs, line breaks, bold, italic, underline and links. Everything else is taken out.
+	variables.introTags = "p,br,strong,b,em,i,u,a";
 
 	public struct function getLimits() output="false" hint="The longest value each setting takes." {
 		return duplicate(variables.limits);
@@ -29,6 +34,9 @@ component displayName="HomeSeo" output="false" hint="The home page's own title, 
 			s.description = application.events.getSetting(0, "homeSeoDescription", "");
 			s.heading = application.events.getSetting(0, "homeSeoHeading", "");
 			s.intro = application.events.getSetting(0, "homeSeoIntro", "");
+			for (i = 2; i lte variables.introChunkCount; i++) {
+				s.intro &= application.events.getSetting(0, "homeSeoIntro" & i, "");
+			}
 			for (i = 1; i lte variables.chunkCount; i++) {
 				s.jsonLd &= application.events.getSetting(0, "homeSeoJsonLd" & i, "");
 			}
@@ -45,7 +53,7 @@ component displayName="HomeSeo" output="false" hint="The home page's own title, 
 			title: trimLine(arguments.title),
 			description: trimLine(arguments.description),
 			heading: trimLine(arguments.heading),
-			intro: trim(arguments.intro),
+			intro: introForSaving(arguments.intro),
 			jsonLd: trim(arguments.jsonLd)
 		};
 		var key = "";
@@ -67,7 +75,10 @@ component displayName="HomeSeo" output="false" hint="The home page's own title, 
 		application.events.setSetting(0, "homeSeoTitle", values.title);
 		application.events.setSetting(0, "homeSeoDescription", values.description);
 		application.events.setSetting(0, "homeSeoHeading", values.heading);
-		application.events.setSetting(0, "homeSeoIntro", values.intro);
+		application.events.setSetting(0, "homeSeoIntro", mid(values.intro, 1, variables.chunk));
+		for (i = 2; i lte variables.introChunkCount; i++) {
+			application.events.setSetting(0, "homeSeoIntro" & i, mid(values.intro, (i - 1) * variables.chunk + 1, variables.chunk));
+		}
 		for (i = 1; i lte variables.chunkCount; i++) {
 			application.events.setSetting(0, "homeSeoJsonLd" & i, mid(values.jsonLd, (i - 1) * variables.chunk + 1, variables.chunk));
 		}
@@ -93,6 +104,111 @@ component displayName="HomeSeo" output="false" hint="The home page's own title, 
 
 	public string function htmlText(required string value) output="false" hint="Text for HTML: only & < > and quotes are encoded, so a title reads 'My Blog: Free Software' in the page source (encodeForHtml also encodes : ? / and such, which search engines show decoded but makes the source hard to read)." {
 		return replaceList(arguments.value, "&,<,>,"",'", "&amp;,&lt;,&gt;,&quot;,&##39;");
+	}
+
+	public boolean function isHtmlIntro(required string intro) output="false" hint="True when the introduction was made in the editor (it has tags); false for a plain-text one saved before 2026-12-11." {
+		return reFind("<\s*/?\s*[A-Za-z]", arguments.intro) gt 0;
+	}
+
+	public string function introHtml(required string intro) output="false" hint="The introduction as safe HTML for the page and the editor. HTML is cleaned again here; plain text is encoded, a blank line starting a new paragraph and a line break a new line." {
+		var paragraphs = [];
+		var part = "";
+		var lines = [];
+		var line = "";
+		if (isHtmlIntro(arguments.intro)) {
+			return cleanIntroHtml(arguments.intro);
+		}
+		for (part in listToArray(reReplace(arguments.intro, "\r\n?", chr(10), "all"), chr(10) & chr(10), false, true)) {
+			if (len(trim(part))) {
+				lines = [];
+				for (line in listToArray(trim(part), chr(10))) {
+					arrayAppend(lines, htmlText(trim(line)));
+				}
+				arrayAppend(paragraphs, "<p>" & arrayToList(lines, "<br/>") & "</p>");
+			}
+		}
+		return arrayToList(paragraphs, "");
+	}
+
+	public string function cleanIntroHtml(required string html) output="false" hint="Keeps only p, br, strong, b, em, i, u and links whose address starts with http://, https://, mailto:, ## or a single /. Every attribute but a link's href is dropped, and anything else (scripts, styles, frames, other tags) is taken out. The same on Adobe ColdFusion and Lucee." {
+		var s = arguments.html;
+		var out = "";
+		var pos = 1;
+		var found = {};
+		var tag = "";
+		var name = "";
+		var href = "";
+		var drop = "";
+		// Whole elements whose content is never wanted, and comments. One at a time: Lucee's regex doesn't take the back reference.
+		// invalidTag is what Lucee's script protection makes of an opening <script> tag (the closing one stays </script>).
+		for (drop in "script,style,iframe,object,embed,template,svg,math,textarea,select,noscript,invalidTag") {
+			s = reReplaceNoCase(s, "<" & drop & "(\s[^>]*)?>[\s\S]*?</(" & (drop eq "invalidTag" ? "invalidTag|script" : drop) & ")\s*>", "", "all");
+		}
+		s = reReplace(s, "<!--[\s\S]*?-->", "", "all");
+		while (pos lte len(s)) {
+			found = reFind("<[^<>]*>", s, pos, true);
+			if (found.pos[1] eq 0) {
+				out &= textPart(mid(s, pos, len(s) - pos + 1));
+				break;
+			}
+			if (found.pos[1] gt pos) {
+				out &= textPart(mid(s, pos, found.pos[1] - pos));
+			}
+			tag = mid(s, found.pos[1], found.len[1]);
+			pos = found.pos[1] + found.len[1];
+			name = lCase(reReplace(tag, "^<\s*/?\s*([A-Za-z0-9]*)[\s\S]*$", "\1"));
+			if (not len(name) or not listFind(variables.introTags, name)) {
+				continue;
+			}
+			if (name eq "br") {
+				out &= "<br/>";
+			} else if (reFind("^<\s*/", tag)) {
+				out &= "</" & name & ">";
+			} else if (name eq "a") {
+				href = linkAddress(tag);
+				out &= len(href) ? '<a href="' & htmlText(href) & '">' : "<a>";
+			} else {
+				out &= "<" & name & ">";
+			}
+		}
+		// An editor that was emptied leaves an empty paragraph.
+		if (not len(trim(reReplace(out, "<[^>]*>|&nbsp;", "", "all")))) {
+			return "";
+		}
+		return trim(out);
+	}
+
+	private string function introForSaving(required string intro) output="false" {
+		var value = trim(arguments.intro);
+		return isHtmlIntro(value) ? cleanIntroHtml(value) : value;
+	}
+
+	private string function textPart(required string text) output="false" {
+		// Text between tags: a stray < or > that isn't part of a tag shows as itself.
+		return replace(replace(arguments.text, "<", "&lt;", "all"), ">", "&gt;", "all");
+	}
+
+	private string function linkAddress(required string tag) output="false" {
+		var found = reFindNoCase("\shref\s*=\s*(""([^""]*)""|'([^']*)'|([^\s""'>]+))", arguments.tag, 1, true);
+		var address = "";
+		var i = 0;
+		if (found.pos[1] eq 0) {
+			return "";
+		}
+		for (i = 3; i lte 5; i++) {
+			if (arrayLen(found.pos) gte i and found.pos[i] gt 0) {
+				address = mid(arguments.tag, found.pos[i], found.len[i]);
+				break;
+			}
+		}
+		address = trim(replaceList(address, "&amp;,&quot;,&##39;,&lt;,&gt;", "&,"",',<,>"));
+		if (reFind("[\x00-\x20<>""']", address)) {
+			return "";
+		}
+		if (reFindNoCase("^(https?://|mailto:|##)", address) or (left(address, 1) eq "/" and left(address, 2) neq "//")) {
+			return address;
+		}
+		return "";
 	}
 
 	public string function safeScriptJson(required string json) output="false" hint="JSON to put inside a script tag: a </script> in a string can't end the tag early." {
