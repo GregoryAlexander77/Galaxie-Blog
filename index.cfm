@@ -264,6 +264,12 @@ customPageTemplate: path allows to use a custom template using a hardcoded cfinc
 	if ((isDefined("url.previewHome") or isDefined("url.previewHeroStyle")) and application.Udf.isLoggedIn()) {
 		disableCache = true;
 	}
+	// Configure Homepage's Preview of unsaved settings (2026-12-11) isn't cached either.
+	// In a try: right after an upload, the HomeSeo object in memory is the old one until ?reinit=1.
+	try { homePreview = application.blog.getHomeSeo().isHomePreview(); } catch (any cfcatch) { homePreview = false; }
+	if (homePreview) {
+		disableCache = true;
+	}
 	// We need to differentiate material and non-material themes to apply the right settings to the buttons. Computed once here instead of twice further down (sidebar div and sidebar panel both need it).
 	if (kendoTheme contains 'material') {
 		materialTheme = true;
@@ -309,6 +315,8 @@ customPageTemplate: path allows to use a custom template using a hardcoded cfinc
 <!---<cfdump var="#URL#">--->
 <!--- Breaks out of a frame on another site; the blog's own pages may frame it (the Site Wizard's live preview, 2026-10-19). --->
 <body onload="if (top != self) { var ownSite = false; try { ownSite = top.location.host === self.location.host; } catch (e) {} if (!ownSite) top.location.replace(self.location.href); }" onresize="setScreenProperties()">
+<!--- Configure Homepage's Preview (2026-12-11, owner): say that this is the unsaved settings, and that nothing was saved. --->
+<cfif isDefined("homePreview") and homePreview><div id="homePreviewNote" role="status" style="position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 100000; max-width: 92%; background: #fff3cd; color: #664d03; border: 1px solid #ffda6a; border-radius: 6px; padding: 8px 16px; box-shadow: 0 2px 10px rgba(0,0,0,.25); font: 15px/1.4 Arial, sans-serif;">Preview of your unsaved homepage settings. Nothing has been saved: click Save in Configure Homepage to keep them.</div></cfif>
 <cfsilent>
 <!---//*******************************************************************************************************************
 			Font .css

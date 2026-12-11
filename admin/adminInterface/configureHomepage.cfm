@@ -174,6 +174,29 @@
 			show();
 		});
 
+		<!--- Preview (2026-12-11, owner): the home page in a new tab with what's in this window, saved or not. A form posted to the
+		home page with homePreview=1 and this window's csrf token; the page shows these values only to a signed-in admin
+		(HomeSeo.isHomePreview) and saves nothing. --->
+		$('#configureHomepagePreview').on('click', function(e) {
+			e.preventDefault();
+			var showPages = $("#homepageShowPages").is(':checked');
+			var showCollections = $("#homepageShowCollections").is(':checked');
+			var values = {
+				homePreview: 1,
+				csrfToken: '<cfoutput>#csrfToken#</cfoutput>',
+				homePreviewShowPages: showPages,
+				homePreviewPageIdList: showPages ? pageSelectionOrder.join(",") : "",
+				homePreviewShowCollections: showCollections,
+				homePreviewCollectionIdList: showCollections ? collectionSelectionOrder.join(",") : "",
+				homePreviewShowBlogPosts: $("#homepageShowBlogPosts").is(':checked'),
+				homePreviewHeading: $("#homeSeoHeading").val(),
+				homePreviewIntro: (function() { var box = $("#homeIntroEditorBox textarea"); var editor = window.tinymce ? tinymce.get(box.attr("id")) : null; return editor ? editor.getContent() : box.val(); })()
+			};
+			var previewForm = $('<form method="post" target="galaxieHomePreview" style="display: none"></form>').attr('action', '<cfoutput>#application.baseUrl#</cfoutput>/index.cfm');
+			$.each(values, function(name, value) { previewForm.append($('<input type="hidden">').attr('name', name).val(value)); });
+			previewForm.appendTo('body').submit().remove();
+		});
+
 		var configureHomepageSubmit = $('#configureHomepageSubmit');
 		configureHomepageSubmit.on('click', function(e) {
 			e.preventDefault();
@@ -411,7 +434,7 @@
   <tr class="blockSpacer"><td colspan="2" class="border <cfoutput>#blockClass#</cfoutput>"></td></tr>
   <tr>
 	<td class="<cfoutput>#blockClass#</cfoutput>"></td>
-	<td class="<cfoutput>#blockClass#</cfoutput>"><button id="configureHomepageSubmit" name="configureHomepageSubmit" class="k-button k-primary" type="button">Save</button></td>
+	<td class="<cfoutput>#blockClass#</cfoutput>"><button id="configureHomepageSubmit" name="configureHomepageSubmit" class="k-button k-primary" type="button">Save</button> <button id="configureHomepagePreview" name="configureHomepagePreview" class="k-button" type="button" title="Opens your home page in a new tab with what's in this window. Nothing is saved.">Preview</button></td>
   </tr>
 </table>
 </form>

@@ -602,6 +602,18 @@ component displayName="PageCollections" output="true" hint="Page collections, th
 				showBlogPosts = url.previewHome eq "featured";
 			}
 		}
+		// Configure Homepage's Preview (2026-12-11, owner): the window's unsaved sections, for a signed-in admin (HomeSeo.isHomePreview).
+		var homePreview = false;
+		try { homePreview = variables.blog.getHomeSeo().isHomePreview(); } catch (any cfcatch) {}
+		if (homePreview) {
+			showPages = variables.blog.getHomeSeo().previewValue("homePreviewShowPages").value eq "true";
+			pageIdList = showPages ? reReplace(reReplace(variables.blog.getHomeSeo().previewValue("homePreviewPageIdList").value, "[^0-9,]", "", "all"), ",+", ",", "all") : "";
+			showCollections = variables.blog.getHomeSeo().previewValue("homePreviewShowCollections").value eq "true";
+			collectionIdList = showCollections ? reReplace(reReplace(variables.blog.getHomeSeo().previewValue("homePreviewCollectionIdList").value, "[^0-9,]", "", "all"), ",+", ",", "all") : "";
+			showBlogPosts = variables.blog.getHomeSeo().previewValue("homePreviewShowBlogPosts").value eq "true";
+			pageIdList = reReplace(pageIdList, "^,|,$", "", "all");
+			collectionIdList = reReplace(collectionIdList, "^,|,$", "", "all");
+		}
 		var oneId = "";
 		var pageTitles = "";
 		var collectionTitles = "";

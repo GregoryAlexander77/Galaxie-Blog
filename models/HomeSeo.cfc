@@ -22,7 +22,34 @@ component displayName="HomeSeo" output="false" hint="The home page's own title, 
 		return duplicate(variables.limits);
 	}
 
-	public struct function get() output="false" hint="{ title, description, heading, intro, jsonLd }, each an empty string when not set. Read once and kept until a save." {
+	public boolean function isHomePreview() output="false" hint="Configure Homepage's Preview (2026-12-11, owner): a signed-in admin's POST to the home page with homePreview=1 and the window's csrf token shows its unsaved values. Nothing is saved." {
+		try {
+			return cgi.request_method eq "POST" and isDefined("form.homePreview") and form.homePreview eq 1
+				and isDefined("form.csrfToken") and isSimpleValue(form.csrfToken) and len(form.csrfToken)
+				and application.Udf.isLoggedIn() and CSRFVerifyToken(trim(form.csrfToken), "admin");
+		} catch (any cfcatch) {
+			return false;
+		}
+	}
+
+	public struct function previewValue(required string name, string default="") output="false" hint="A Preview form value, as a string, or the default." {
+		if (isDefined("form." & arguments.name) and isSimpleValue(form[arguments.name])) {
+			return { value: form[arguments.name] };
+		}
+		return { value: arguments.default };
+	}
+
+	public struct function get() output="false" hint="{ title, description, heading, intro, jsonLd }, each an empty string when not set. Read once and kept until a save. In a Configure Homepage preview, the heading and introduction are the window's unsaved ones." {
+		var s = stored();
+		if (isHomePreview()) {
+			s = duplicate(s);
+			s.heading = left(previewValue("homePreviewHeading").value, variables.limits.heading);
+			s.intro = left(previewValue("homePreviewIntro").value, variables.limits.intro);
+		}
+		return s;
+	}
+
+	private struct function stored() output="false" hint="The saved settings, read once and kept until a save." {
 		var s = {};
 		var i = 0;
 		if (structKeyExists(application, "galaxieHomeSeo") and isStruct(application.galaxieHomeSeo)) {
