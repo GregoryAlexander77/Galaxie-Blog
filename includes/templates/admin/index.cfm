@@ -268,6 +268,15 @@ at most once a day, one at a time, in the background. --->
 			imageList = listAppend(imageList, "/images/icons/members.gif");
 		}
 	}
+	// Trusted Commenters (window 125; owner, 2026-12-12: it was only reached from Blog Options > Member Accounts and a member's detail
+	// window). Members whose comments are approved straight away. The same capability as the window's API (api/Comments.cfc: EditComment).
+	// Icon: comments.gif (Comments uses comments.png).
+	if (listFindNoCase(currentUserCapabilityList, 'EditComment') gt 0) {
+		iconList = listAppend(iconList, 'TrustedCommenters');
+		titleList = listAppend(titleList, 'Trusted Commenters');
+		linkList = listAppend(linkList, "javascript:createAdminInterfaceWindow(125);");
+		imageList = listAppend(imageList, "/images/icons/comments.gif");
+	}
 	// Every user has a profile
 	iconList = listAppend(iconList, 'userProfile');
 	titleList = listAppend(titleList, 'User Profile');
@@ -705,7 +714,7 @@ for the passkey prompt above. --->
 						{ key: "look", name: "Themes", image: "/images/icons/themes.png", what: "Themes and fonts", icons: "Themes,Fonts" },
 						{ key: "layout", name: "Home Page and Menu", image: "/images/icons/homePage.gif", what: "The home page, the menu and page collections", icons: "ConfigureHomepage,ConfigureMenu,ConfigurePageCollections" },
 						{ key: "forms", name: "Forms, Bookings and Shop", image: "/images/icons/forms.gif", what: "Forms, bookings, events and the shop", icons: "Forms,Bookings,Events,Shop,Orders" },
-						{ key: "people", name: "People", image: "/images/icons/users.png", what: "Users, members, groups and subscribers", icons: "userProfile,Users,Roles,SignInOptions,Members,MemberGroups,Subscriber,BannedUsers,BanVisitors" },
+						{ key: "people", name: "People", image: "/images/icons/users.png", what: "Users, members, groups, trusted commenters and subscribers", icons: "userProfile,Users,Roles,SignInOptions,Members,MemberGroups,TrustedCommenters,Subscriber,BannedUsers,BanVisitors" },
 						{ key: "settings", name: "Settings", image: "/images/icons/settings.gif", what: "Set-up, settings and updates", icons: "SiteSetup,BlogSettings,BlogOptions,Integrations,Plugins,BlogUpdate" },
 						/* Integrations and Plugins (2026-12-09): they were in no group, so the grouped home page never showed them. */
 						/* Tools (owner, 2026-10-20): the upkeep that isn't a setting, out of Posts and Settings. */
@@ -970,7 +979,7 @@ for the passkey prompt above. --->
 							Forms: "form contact survey", Bookings: "booking appointments calendar schedule", Events: "event rsvp signups",
 							Shop: "store products sell", Orders: "order sales purchases", userProfile: "profile my account password",
 							Users: "user admins authors", Roles: "role roles permissions capabilities rights access administrator editor author", SignInOptions: "sign in login logon google microsoft passkey two step 2fa",
-							Members: "member members-only accounts", MemberGroups: "groups member groups", Subscriber: "subscribers email newsletter mailing list",
+							Members: "member members-only accounts", MemberGroups: "groups member groups", TrustedCommenters: "trusted commenters approve approved automatically auto-approve straight away moderation", Subscriber: "subscribers email newsletter mailing list",
 							BannedUsers: "ban block", BanVisitors: "ban block ip address", SiteSetup: "wizard set up setup start",
 							BlogSettings: "server settings database email smtp mail address url", BlogOptions: "options share sharing buttons comments captcha",
 							Integrations: "api tokens webhooks ai claude social media autopost auto-post facebook mastodon bluesky linkedin twitter threads instagram zapier slack", Plugins: "plugin plugins extensions",
