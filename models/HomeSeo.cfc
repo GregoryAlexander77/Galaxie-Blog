@@ -32,11 +32,11 @@ component displayName="HomeSeo" output="false" hint="The home page's own title, 
 		}
 	}
 
-	public struct function previewValue(required string name, string default="") output="false" hint="A Preview form value, as a string, or the default." {
+	public struct function previewValue(required string name, string fallback="") output="false" hint="A Preview form value, as a string, or the fallback when the form doesn't have it. The argument isn't called default: Adobe ColdFusion leaves a typed argument named default out of the arguments scope, so a Preview POST missing a field threw (2026-12-12 scratch tests)." {
 		if (isDefined("form." & arguments.name) and isSimpleValue(form[arguments.name])) {
 			return { value: form[arguments.name] };
 		}
-		return { value: arguments.default };
+		return { value: arguments.fallback };
 	}
 
 	public struct function get() output="false" hint="{ title, description, heading, intro, jsonLd }, each an empty string when not set. Read once and kept until a save. In a Configure Homepage preview, the heading and introduction are the window's unsaved ones." {
