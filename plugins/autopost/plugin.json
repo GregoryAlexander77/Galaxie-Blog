@@ -4,17 +4,17 @@
 	"version": "1.0",
 	"author": "Gregory Alexander",
 	"summary": "Posts each new post to your social media accounts when it goes live.",
-	"description": "When a post goes live, posts it to Bluesky, Mastodon, LinkedIn, X, a Facebook Page, Threads and Instagram. Turn each one on or off in its settings.",
+	"description": "When a post goes live, posts it to Bluesky, Mastodon, LinkedIn, X, a Facebook Page, Threads and Instagram. Turn each one on or off in Integrations, Post to social media.",
 	"does": [
 		"When a post goes live, posts its title, description, hashtags, link and cover picture to each network you turn on: Bluesky, Mastodon, LinkedIn, X, a Facebook Page, Threads and Instagram.",
 		"Posts in the background, so saving a post doesn't wait.",
 		"Sends a post to each network once: putting it live again doesn't post it twice.",
-		"Lets you send a post by hand, and shows how the last ones went, on its settings page.",
+		"Lets you send a post by hand, and shows how the last ones went, in Integrations, Post to social media.",
 		"Tells the administrators when a post couldn't be sent."
 	],
 	"doesNot": [
-		"Post anything until you turn a network on and give it that network's key or token in its settings.",
-		"Post pages, unless you turn that on in its settings.",
+		"Post anything until you turn a network on and give it that network's key or token in Integrations.",
+		"Post pages, unless you turn that on in Integrations, Post to social media.",
 		"Read your social media accounts, or post anything but your blog's own posts.",
 		"Send your passwords and tokens back to the browser: they're kept encrypted with your blog's key."
 	],

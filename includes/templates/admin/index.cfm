@@ -973,7 +973,7 @@ for the passkey prompt above. --->
 							Members: "member members-only accounts", MemberGroups: "groups member groups", Subscriber: "subscribers email newsletter mailing list",
 							BannedUsers: "ban block", BanVisitors: "ban block ip address", SiteSetup: "wizard set up setup start",
 							BlogSettings: "server settings database email smtp mail address url", BlogOptions: "options share sharing buttons comments captcha",
-							Integrations: "api tokens webhooks ai claude", Plugins: "plugin autopost social media bluesky mastodon",
+							Integrations: "api tokens webhooks ai claude social media autopost auto-post facebook mastodon bluesky linkedin twitter threads instagram zapier slack", Plugins: "plugin plugins extensions",
 							BlogUpdate: "update upgrade version database", ImportData: "backup export import download restore wordpress",
 							RefreshSite: "refresh cache clear reinit reload", ReloadOrm: "orm reload database",
 							ErrorLog: "errors error log problems", EmailLog: "email log mail sent", NotificationLog: "notifications",

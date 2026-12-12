@@ -4,7 +4,7 @@
 
 	When a post goes live (the post.published event: saved as live, or released at its scheduled time), it is posted to each
 	network that is turned on in this plugin's settings, in the background so saving the post doesn't wait. A post is sent to a
-	network once: putting it live again doesn't post it twice. The settings page can send a post by hand, and shows how the last
+	network once: putting it live again doesn't post it twice. The settings (in Integrations since 2026-12-12: settings.cfm) can send a post by hand, and shows how the last
 	ones went. When one can't be sent, the administrators get a notice (plugin.notify).
 
 	The networks, and what each needs (the settings page says where to get them):
@@ -385,7 +385,7 @@ component output="false" {
 		} else {
 			variables.plugin.log("Couldn't " & (arguments.isTest ? "send the test post" : "post " & arguments.post.id) & " to " & network.label & ": " & result.message, "error");
 			if (not arguments.isTest) {
-				variables.plugin.notify("Couldn't post to " & network.label, chr(8220) & short(arguments.post.title, 80) & chr(8221) & " wasn't posted to " & network.label & ": " & result.message & " See Plugins, Auto-post to social media.");
+				variables.plugin.notify("Couldn't post to " & network.label, chr(8220) & short(arguments.post.title, 80) & chr(8221) & " wasn't posted to " & network.label & ": " & result.message & " See Integrations, Post to social media.");
 			}
 		}
 		addHistory(arguments.post, network.label & (arguments.isTest ? " (test)" : ""), result);

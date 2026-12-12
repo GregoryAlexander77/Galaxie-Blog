@@ -1,7 +1,9 @@
 <!--- Integrations (window 133, 2026-11-22, owner: public API design step 2). Outgoing webhooks: the blog tells another service when
 something happens (a post goes live, a comment is approved...). Administrators only (EditServerSetting), like Sign-in Options.
 The work is in models/services/Webhooks.cfc; this window calls api/Integrations.cfc. 2026-11-23 (step 3): the public API's address,
-its docs and its tokens (models/services/PublicApi.cfc). --->
+its docs and its tokens (models/services/PublicApi.cfc). 2026-12-12 (owner): Post to social media, above Webhooks: the Auto-post
+plugin's cards, one per network (plugins/autopost/settings.cfm), when the plugin is there. They were on the plugin's own Settings page,
+which now points here. --->
 <cfsilent>
 <cfset igBlockClass = HtmlUtilsObj.getKendoClass('')>
 </cfsilent>
@@ -49,15 +51,61 @@ its docs and its tokens (models/services/PublicApi.cfc). --->
 	#integrationsWindow .igSectionButtons { margin-top: 4px; }
 	#integrationsWindow code.igApiUrl { word-break: break-all; }
 </style>
+<cfscript>
+	// Post to social media (2026-12-12): there only when the autopost plugin is in the plugins folder. Its settings need the plugin on,
+	// and someone who may manage plugins (api/Plugins.cfc pluginAction checks the same).
+	igSocial = "";
+	if (application.blog.plugins.hasAdminPage("autopost")) {
+		if (not application.blog.plugins.canManage()) {
+			igSocial = "notAllowed";
+		} else if (not isObject(application.blog.plugins.getLoaded("autopost"))) {
+			igSocial = "off";
+		} else {
+			igSocial = "on";
+		}
+	}
+</cfscript>
 <cfoutput>
 <table class="k-content adminBlocks" width="100%" cellpadding="5" cellspacing="0" border="0" style="table-layout: fixed">
 	<colgroup><col style="width: 20%"><col></colgroup>
+</cfoutput>
+	<cfif igSocial eq "on">
+		<cftry>
+			<cfset plugin = application.blog.plugins.getContext("autopost")>
+			<cfset apClass = igBlockClass>
+			<cfinclude template="../../plugins/autopost/settings.cfm">
+			<cfcatch type="any">
+				<cflog file="galaxiePlugins" type="error" text="autopost settings in Integrations: #cfcatch.message#">
+				<cfoutput><tr data-ig="social"><td colspan="2" class="#igBlockClass#">
+					<h4 class="adminBlockHeading">Post to social media</h4>
+					The auto-post settings have a problem: #encodeForHtml(cfcatch.message)#
+				</td></tr></cfoutput>
+			</cfcatch>
+		</cftry>
+	<cfelseif len(igSocial)>
+		<cfoutput><tr data-ig="social"><td colspan="2" class="#igBlockClass#">
+			<h4 class="adminBlockHeading">Post to social media</h4>
+			<cfif igSocial eq "off">
+				Galaxie can post each new post to Bluesky, Mastodon, LinkedIn, X, a Facebook Page, Threads and Instagram when it goes live.
+				Turn on <strong>Auto-post to social media</strong> in Plugins, then open Integrations again: a card for each network shows here.
+				<div class="igSectionButtons"><button type="button" class="k-button normalFontWeight" id="igOpenPlugins" title="Open the Plugins window"><i class="fontAwesomeIcon fas fa-puzzle-piece"></i>Open Plugins</button></div>
+			<cfelse>
+				Posting to social media is set up by the blog's owner, or by someone whose role may manage plugins.
+			</cfif>
+		</td></tr></cfoutput>
+	</cfif>
+<cfoutput>
+	<cfif len(igSocial)>
+		<cfset igBlockClass = HtmlUtilsObj.getKendoClass(igBlockClass)>
+		<tr data-ig="intro" class="blockSpacer"><td colspan="2" class="#igBlockClass# border"></td></tr>
+	</cfif>
 
 	<!--- What this is --->
 	<tr data-ig="intro"><td colspan="2" class="#igBlockClass#">
 		<h4 class="adminBlockHeading">Webhooks</h4>
 		A webhook tells another service when something happens on your blog, for example when a post goes live or a comment is
-		approved, so it can post it to your social media, update a mailing list or start an automation. Galaxie sends a short message
+		approved, so it can update a mailing list, tell a Slack channel or start an automation in a service like Zapier. To post to
+		social media, use Post to social media above. Galaxie sends a short message
 		to the address you give it, signed with a secret so the other side can check it really came from your blog. If the other
 		service doesn't answer, Galaxie tries again after 1, 5, 30 and 120 minutes.
 	</td></tr>
@@ -84,7 +132,7 @@ its docs and its tokens (models/services/PublicApi.cfc). --->
 	<tr data-ig="form" class="igForm blockSpacer" style="display: none"><td colspan="2" class="#igFormClass# border"></td></tr>
 	<tr data-ig="form" class="igForm" style="display: none">
 		<td class="#igFormClass#" align="right"><label for="igName">Name:</label></td>
-		<td class="#igFormClass#"><input type="text" id="igName" class="k-textbox" style="width: 95%" maxlength="100" placeholder="eg. Zapier, or Post to Mastodon"></td>
+		<td class="#igFormClass#"><input type="text" id="igName" class="k-textbox" style="width: 95%" maxlength="100" placeholder="eg. Zapier, or Slack"></td>
 	</tr>
 	<tr data-ig="form" class="igForm blockSpacer" style="display: none"><td colspan="2" class="#igFormClass# border"></td></tr>
 	<tr data-ig="form" class="igForm" style="display: none"><td colspan="2" class="#igFormClass#"><span class="k-form-hint">The address the other service gave you for webhooks. It has to start with https:// (or http://).</span></td></tr>
@@ -243,7 +291,7 @@ its docs and its tokens (models/services/PublicApi.cfc). --->
 	// One color per section, alternating, counting only the sections that are showing (owner's rule): the form, the secret and
 	// the delivery log come and go, so the colors are set again each time.
 	function recolor() {
-		var order = ["intro", "list", "form", "log", "help", "api", "apichanges", "apitokens", "apiform"];
+		var order = ["social", "socialopts", "socialsend", "socialhist", "intro", "list", "form", "log", "help", "api", "apichanges", "apitokens", "apiform"];
 		var color = "k-content";
 		$.each(order, function (i, name) {
 			var rows = $('#integrationsWindow tr[data-ig="' + name + '"]').filter(function () { return $(this).css("display") !== "none"; });
@@ -661,6 +709,13 @@ its docs and its tokens (models/services/PublicApi.cfc). --->
 			button.replaceWith($('<span class="k-form-hint"></span>').text("Undone"));
 			galaxieNotify("Undone", r.message || "It's back as it was.", "info");
 		});
+	});
+
+	// Post to social media is off: open Plugins to turn it on (2026-12-12).
+	$("#igOpenPlugins").on("click", function () {
+		var win = $(this).closest(".k-window-content").data("kendoWindow");
+		if (win) { win.close(); }
+		createAdminInterfaceWindow(134);
 	});
 
 	recolor();
