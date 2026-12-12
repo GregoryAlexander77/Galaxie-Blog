@@ -35,6 +35,15 @@ replies one level deep. Needs: postId, postLink (the post's address) and allowCo
 										if (structKeyExists(application, "members") and arrayLen(comments)) {
 											commentPictures = application.members.getCommentPictures(structKeyArray(commentById));
 										}
+										// Edited (2026-12-12): the comments their writer changed after posting them say so (models/CommentEdits.cfc).
+										commentEdited = {};
+										if (arrayLen(comments)) {
+											try {
+												commentEdited = createObject("component", application.modelsComponentPath & ".CommentEdits").init().getEdited(structKeyArray(commentById));
+											} catch (any cfcatch) {
+												commentEdited = {};
+											}
+										}
 									 </cfscript>
 									 </cfsilent>
 									 <cfparam name="commentLoopCount" default="1">
@@ -75,7 +84,7 @@ replies one level deep. Needs: postId, postLink (the post's address) and allowCo
 												 <cfelse>
 													#commenterFullName#
 												 </cfif></b><cfif commentByAuthor> &middot; Author</cfif>
-												 on #dateFormat(commentDatePosted, "mmmm d, yyyy")# at #timeFormat(commentDatePosted, "h:mm tt")#</p>
+												 on #dateFormat(commentDatePosted, "mmmm d, yyyy")# at #timeFormat(commentDatePosted, "h:mm tt")#<cfif structKeyExists(commentEdited, commentId) and isDate(commentEdited[commentId])> &middot; <span class="galaxieCommentEdited" title="Edited #dateFormat(commentEdited[commentId], "mmmm d, yyyy")# at #timeFormat(commentEdited[commentId], "h:mm tt")#">edited</span></cfif></p>
 											</td>
 										 </tr>
 										 <tr class="#rowClass#">
@@ -85,7 +94,8 @@ replies one level deep. Needs: postId, postLink (the post's address) and allowCo
 												<cfelse>
 												<img src="#encodeForHtmlAttribute(application.Udf.gravatarUrl(commenterEmail))#" title="#commenterFullName#'s Gravatar" alt="#commenterFullName#'s Gravatar" border="0" class="avatar avatar-64 photo" height="64" width="64" align="left" style="padding: 5px"  />
 												</cfif>
-												#application.Udf.formatComment(comment)#
+												<!--- Its own div (2026-12-12), so a member's edit can show at once (assets/js/galaxieCommentEdit.js). --->
+												<div class="galaxieCommentText" data-comment-id="#commentId#">#application.Udf.formatComment(comment)#</div>
 												<!--- The comment's footer (2026-11-16, owner): reactions on the left, Reply on the right. The counts and the visitor's own
 												choice aren't in this html (it's cached and shared); assets/js/galaxieCommentReactions.js fills them in. --->
 												<div class="galaxieCommentFooter">
@@ -94,6 +104,9 @@ replies one level deep. Needs: postId, postLink (the post's address) and allowCo
 														<button type="button" class="k-button galaxieReact" data-vote="-1" aria-label="Thumbs down" aria-pressed="false"><i class="far fa-thumbs-down" aria-hidden="true"></i></button><span class="galaxieReactCount" data-vote="-1">0</span>
 													</span>
 													<!--- Reply (2026-10-22): a reply to a reply joins the same thread. --->
+													<!--- Edit (2026-12-12): hidden in this html (it's cached and shared); assets/js/galaxieCommentEdit.js shows it to the
+													comment's writer, signed in, while they can still change it, and to an admin. --->
+													<button type="button" class="k-button galaxieCommentEditLink" data-post-id="#postId#" data-comment-id="#commentId#" aria-label="Edit this comment" style="display: none;">Edit</button>
 													<cfif allowComment><button type="button" class="k-button galaxieCommentReplyLink" onclick="createAddCommentSubscribeWindow('#postId#', 'addComment', #session.isMobile#, #topComments[i]["CommentId"]#);" aria-label="Reply to #commenterFullName#">Reply</button></cfif>
 												</div>
 											</td>

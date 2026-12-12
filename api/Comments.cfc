@@ -969,6 +969,128 @@ remote function getCommentReactions(any postId="0") returnformat="json" output="
 		return reactionAnswer(response);
 	}
 
+	/****************************************************************************************************
+		Comment editing (2026-12-12, owner): see models/CommentEdits.cfc.
+	******************************************************************************************************/
+
+	remote function getCommentEditState(any postId="0") returnformat="json" output="false" hint="Who may edit which comments of a post, for the post page after it loads (the comment html is cached): { admin, minutes, comments: { commentId: seconds left } }." {
+		var response = { "admin": false, "minutes": 0, "comments": {} };
+		try {
+			if (isNumeric(arguments.postId) and val(arguments.postId) gt 0) {
+				response = commentEdits().getStateForPost(val(arguments.postId));
+			}
+		} catch (any cfcatch) {
+			cflog(file="galaxieBlogErrors", type="warning", text="Comments.getCommentEditState: #cfcatch.message#");
+			response = { "admin": false, "minutes": 0, "comments": {} };
+		}
+		cfheader(name="Cache-Control", value="no-store");
+		return reactionAnswer(response);
+	}
+
+	remote function memberEditComment(any csrf="", any commentId="0", any comment="") returnformat="json" output="false" hint="A signed-in member changes their own comment, within the time Blog Options allows. POST with the member's csrf; the text comes past Global Script Protection like a new comment's (bypassScriptProtection). { success, message, moderated, html, edited }." {
+		var response = { "success": false, "message": "Your change couldn't be saved. Please try again." };
+		var edits = "";
+		var newText = "";
+		var saved = {};
+		try {
+			if (cgi.request_method neq "POST" or not structKeyExists(application, "members") or not application.members.checkCsrfToken(arguments.csrf)) {
+				response.message = "Your session has ended. Reload the page and try again.";
+			} else if (not isNumeric(arguments.commentId)) {
+				response.message = "That comment wasn't found.";
+			} else {
+				newText = application.Udf.unpackFromBrowser(arguments.comment);
+				edits = commentEdits();
+				saved = edits.saveMemberEdit(val(arguments.commentId), newText);
+				response = { "success": saved.success, "message": saved.message, "moderated": saved.moderated, "html": saved.html, "edited": saved.edited ?: "" };
+				// The owner hears about an edit that has to be approved again, like a new comment.
+				if (saved.success and saved.moderated) {
+					try {
+						emailOwnerAboutEdit(val(arguments.commentId), saved);
+					} catch (any mailError) {
+						cflog(file="galaxieBlogErrors", type="warning", text="Comments.memberEditComment: the owner's email about comment #val(arguments.commentId)#: #mailError.message#");
+					}
+				}
+			}
+		} catch (any cfcatch) {
+			cflog(file="galaxieBlogErrors", type="error", text="Comments.memberEditComment: #cfcatch.message# #cfcatch.detail#");
+			response = { "success": false, "message": "Your change couldn't be saved. Please try again." };
+		}
+		cfheader(name="Cache-Control", value="no-store");
+		return reactionAnswer(response);
+	}
+
+	remote function adminEditComment(any csrfToken="", any commentId="0", any comment="") returnformat="json" output="false" hint="An admin changes a comment's text in the Edit Comment window (the post page's Edit button, or Edit in the Comments grid). The text comes past Global Script Protection (bypassScriptProtection) and is kept as Markdown, like a new comment. { success, message, html }." {
+		var response = { "success": false, "message": "Your change couldn't be saved. Please try again." };
+		var saved = {};
+		secureFunction('EditComment,EditPost');
+		try {
+			if (cgi.request_method neq "POST" or not verifyCsrfToken(arguments.csrfToken)) {
+				response.message = "Your session has ended. Reload the page and try again.";
+			} else if (not isNumeric(arguments.commentId)) {
+				response.message = "That comment wasn't found.";
+			} else {
+				saved = commentEdits().saveAdminEdit(val(arguments.commentId), application.Udf.unpackFromBrowser(arguments.comment));
+				response = { "success": saved.success, "message": saved.message, "moderated": false, "html": saved.html, "edited": "" };
+			}
+		} catch (any cfcatch) {
+			cflog(file="galaxieBlogErrors", type="error", text="Comments.adminEditComment: #cfcatch.message# #cfcatch.detail#");
+			response = { "success": false, "message": "Your change couldn't be saved. Please try again." };
+		}
+		cfheader(name="Cache-Control", value="no-store");
+		return reactionAnswer(response);
+	}
+
+	remote function saveCommentEditMinutes(any csrfToken="", any minutes="") returnformat="json" output="false" hint="Blog Options > Member Accounts > Edit comments: how many minutes members can change their comment (0 = they can't). Saved when Blog Options is saved; an administrator who can edit the blog options only. { success, minutes }." {
+		var response = { "success": false };
+		try {
+			if (cgi.request_method eq "POST" and isNumeric(arguments.minutes) and arguments.minutes gte 0 and len(trim(arguments.csrfToken)) and CSRFVerifyToken(trim(arguments.csrfToken), "admin")
+				and application.Udf.isLoggedIn() and structKeyExists(session, "capabilityList") and listFindNoCase(session.capabilityList, "EditServerSetting")) {
+				commentEdits().setWindowMinutes(int(arguments.minutes));
+				response = { "success": true, "minutes": commentEdits().getWindowMinutes() };
+			}
+		} catch (any cfcatch) {
+			cflog(file="galaxieBlogErrors", type="warning", text="Comments.saveCommentEditMinutes: #cfcatch.message#");
+		}
+		return reactionAnswer(response);
+	}
+
+	private any function commentEdits() output="false" {
+		return createObject("component", application.modelsComponentPath & ".CommentEdits").init();
+	}
+
+	private void function emailOwnerAboutEdit(required numeric commentId, required struct saved) output="false" hint="Tells the owner that a member changed their comment and it is waiting for approval again." {
+		var postTitle = "";
+		var contentBody = "";
+		var emailBody = "";
+		var post = entityLoadByPK("Comment", arguments.commentId).getPostRef();
+		postTitle = post.getTitle();
+		savecontent variable="contentBody" {
+			writeOutput('
+			<table cellpadding="5" cellspacing="5" border="0" align="left">
+				<tr>
+					<td>' & encodeForHtml(arguments.saved.name ?: "") & ' (' & encodeForHtml(arguments.saved.email ?: "") & ') changed their comment. It is hidden until you approve it again.</td>
+				</tr>
+				<tr>
+					<td>' & arguments.saved.html & '</td>
+				</tr>
+			</table>
+			');
+		}
+		emailBody = RendererObj.renderEmail(
+			email = application.BlogDbObj.getBlogEmail(),
+			emailTitle = "Comment changed on " & postTitle,
+			emailTitleLink = "#application.blog.makeLink(post.getPostId())###c#arguments.commentId#",
+			emailDesc = encodeForHtml(arguments.saved.name ?: "") & " changed their comment",
+			emailBody = contentBody,
+			callToActionText = "Approve Comment",
+			callToActionLink = "#application.blogHostUrl#/admin/"
+		);
+		UtilsObj.mail(
+			to = application.BlogDbObj.getBlogEmail(),
+			subject = "Comment changed by #arguments.saved.name ?: ''#",
+			body = emailBody);
+	}
+
 	// The signed-in member, or an empty struct (comment reactions, 2026-12-07).
 	private struct function reactionMember() output="false" {
 		try {
