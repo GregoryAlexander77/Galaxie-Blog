@@ -45,7 +45,9 @@
 	<div class="k-content" style="padding: 15px;">
 		<p>#encodeForHtml(editState.message)#</p>
 		<cfif editAdmin and structKeyExists(editState, "htmlComment")>
-		<button type="button" class="k-button k-primary" onclick="window.galaxieCommentEdit && galaxieCommentEdit.close(); createAdminInterfaceWindow(2, #val(URL.commentId)#);">Open the comment window</button>
+		<!--- On the post page there's no createAdminInterfaceWindow (admin pages only): the comment window opens in the admin site, in a new tab
+			(admin/index.cfm ?open=comment). --->
+			<button type="button" class="k-button k-primary" onclick="window.galaxieCommentEdit && galaxieCommentEdit.close(); if (typeof createAdminInterfaceWindow === 'function') { createAdminInterfaceWindow(2, #val(URL.commentId)#); } else { window.open('#encodeForJavaScript(application.baseUrl)#/admin/index.cfm?open=comment&commentId=#val(URL.commentId)#', '_blank'); }">Open the comment window</button>
 		</cfif>
 		<button type="button" class="k-button" onclick="window.galaxieCommentEdit && galaxieCommentEdit.close();">Close</button>
 	</div>

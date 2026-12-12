@@ -342,6 +342,17 @@ named windows, and only for someone signed in. --->
 	});
 </script>
 </cfif>
+<!--- One comment (2026-12-12): ?open=comment&commentId=N opens it in the comment window - the post page's Edit Comment window sends a
+comment with HTML in it here (includes/windows/editComment.cfm). --->
+<cfif application.Udf.isLoggedIn() and structKeyExists(URL, "open") and URL.open eq "comment" and structKeyExists(URL, "commentId") and isValid("integer", URL.commentId)>
+<script type="<cfoutput>#scriptTypeString#</cfoutput>">
+	$(function () {
+		setTimeout(function () {
+			createAdminInterfaceWindow(2, <cfoutput>#int(URL.commentId)#</cfoutput>);
+		}, 300);
+	});
+</script>
+</cfif>
 <!---
 Note: if the Zion theme is screwed up, check the use custom theme setting in the ini file.
 --->

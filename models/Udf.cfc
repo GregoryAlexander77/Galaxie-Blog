@@ -318,7 +318,8 @@ component displayname="Udf" hint="Common functions" name="Udf" {
 						break;
 					}
 				}
-				if (closing and reFind("^[a-z0-9+-]*$", lang)) {
+				// No language (```) is fine too (2026-12-12): reFind of an empty string is 0 on both engines, so those blocks showed as typed.
+				if (closing and (not len(lang) or reFind("^[a-z0-9+-]+$", lang))) {
 					block = [];
 					for (j = i + 1; j lt closing; j++) {
 						arrayAppend(block, lines[j]);

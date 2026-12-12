@@ -71,6 +71,7 @@ If TinyMCE can't be loaded, the plain comment box stays, and Markdown typed in i
 				if (n.nodeType !== 1) { return; }
 				if (tag === 'PRE') {
 					var lang = ((n.className || '').match(/language-([a-z0-9+-]+)/) || [])[1] || '';
+					if (lang === 'none') { lang = ''; }
 					blocks.push({ quote: quote, code: true, text: '```' + lang + '\n' + plain(n.textContent).replace(/\n$/, '') + '\n```' });
 					return;
 				}
