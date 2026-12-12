@@ -565,10 +565,6 @@ component displayName="Comments" output="true" hint="Comments, replies, moderati
 		var subscribers = [];
 		var i = 0;
 		try {
-			// Approved again after its writer changed it (2026-12-12): everyone was told when it first showed.
-			if (shownBeforeEdit(arguments.commentId)) {
-				return;
-			}
 			if (not structKeyExists(application, "members") or not application.members.isEnabled()) {
 				return;
 			}
@@ -582,8 +578,13 @@ component displayName="Comments" output="true" hint="Comments, replies, moderati
 			if (len(writerEmail)) {
 				told[writerEmail] = true;
 			}
+			// The writer hears that it's approved, also when an admin approves their edited comment again (2026-12-12, owner).
 			if (arguments.justApproved and len(writerEmail)) {
 				application.members.tellMember(writerEmail, { "kind": "approved", "postTitle": postTitle });
+			}
+			// Approved again after its writer changed it (2026-12-12): everyone else was told when it first showed.
+			if (shownBeforeEdit(arguments.commentId)) {
+				return;
 			}
 			if (not isNull(c.getParentCommentRef()) and val(c.getParentCommentRef()) gt 0) {
 				parent = entityLoadByPK("Comment", val(c.getParentCommentRef()));
