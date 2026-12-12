@@ -66,6 +66,38 @@ ProxyController.cfc's setMemberStatus, adminDeleteMember and adminExportPersonDa
 			});
 		});
 
+		<!--- Trusted commenter (2026-12-12, owner): ticking or clearing the box saves straight away, through the same api/Comments.cfc
+		methods as the Trusted Commenters window (125). If it doesn't save, the box goes back and the reason shows beside it. --->
+		$("#memberDetailTrusted").on("change", function() {
+			var box = $(this), on = box.prop("checked"), note = $("#memberDetailTrustedSaved");
+			box.prop("disabled", true);
+			note.text("Saving...");
+			function done(r) {
+				if (typeof r === "string") { try { r = JSON.parse(r); } catch (e) {} }
+				if (r === "Invalid token") { r = { success: false, message: "Your session has changed. Close this window and open it again." }; }
+				if (!r || typeof r !== "object") { r = { success: false, message: "Unexpected answer from the server." }; }
+				box.prop("disabled", false);
+				if (r.success) {
+					note.text("Saved");
+					setTimeout(function() { if (note.text() === "Saved") { note.text(""); } }, 2500);
+				} else {
+					box.prop("checked", !on);
+					note.text(r.message || (on ? "Not added. Please try again." : "Not removed. Please try again."));
+				}
+			}
+			jQuery.ajax({
+				type: "post",
+				url: "<cfoutput>#application.baseUrl#</cfoutput>/api/Comments.cfc?method=" + (on ? "addTrustedCommenter" : "removeTrustedCommenter"),
+				data: { csrfToken: "<cfoutput>#csrfToken#</cfoutput>", memberId: <cfoutput>#detailMember.memberId#</cfoutput> },
+				dataType: "json",
+				success: done,
+				error: function(jqXHR) {
+					if (jqXHR.status === 403) { createLoginWindow(); }
+					done({ success: false, message: "The server could not be reached." });
+				}
+			});
+		});
+
 		<!--- Download their data: the server sends a JSON file (ProxyController.cfc's adminExportPersonData), saved under the name it gives. --->
 		$("#memberDetailDownload").on("click", function() {
 			var button = $(this);
@@ -181,6 +213,29 @@ ProxyController.cfc's setMemberStatus, adminDeleteMember and adminExportPersonDa
 		// Signs in with (2026-11-15): their Google, Microsoft... accounts, besides the emailed link everyone has.
 		detailLinked = detailHasAccount ? application.members.getLinkedAccounts(detailMember.memberId) : [];
 		detailTrusted = detailHasAccount ? application.members.isTrustedCommenter(detailMember.memberId) : false;
+		/* Trusted commenter is a checkbox here (2026-12-12, owner: "we do need a shortcut on the member detail to get to the blog
+		options interface, or set the permission there"). Members.cfc addTrustedCommenter only takes an active member whose email the
+		sign-in link has confirmed, so the box can't be ticked for anyone else; someone already on the list can always be taken off. */
+		detailConfirmed = false;
+		if (detailHasAccount) {
+			detailEntity = entityLoadByPK("BlogMember", javacast("int", detailMember.memberId));
+			detailConfirmed = not isNull(detailEntity) and isBoolean(detailEntity.getEmailVerified() ?: false) and detailEntity.getEmailVerified();
+		}
+		detailTrustWhyNot = "";
+		if (not detailHasAccount) {
+			detailTrustWhyNot = "";
+		} else if (detailMember.status neq "active") {
+			detailTrustWhyNot = "They're blocked, so they can't be added. Unblock them first (below).";
+		} else if (not detailConfirmed) {
+			detailTrustWhyNot = "They haven't signed in yet, so their email address isn't confirmed. They can be added once they have.";
+		}
+		detailTrustLocked = len(detailTrustWhyNot) and not detailTrusted;
+		detailTrustNoEffect = "";
+		if (not (structKeyExists(application, "members") and application.members.isEnabled())) {
+			detailTrustNoEffect = "Member accounts are off, so nobody can sign in as a member: this has no effect until they're on, in Blog Options (Member Accounts).";
+		} else if (not application.BlogOptionDbObj.getBlogModerated()) {
+			detailTrustNoEffect = "Comment moderation is off on this blog, so every comment appears straight away anyway: this only matters while comments wait for approval.";
+		}
 	</cfscript>
 	<cfloop list="#detailLabels#" index="thisLabel">
 		<cfscript>
@@ -213,14 +268,24 @@ ProxyController.cfc's setMemberStatus, adminDeleteMember and adminExportPersonDa
 					thisValue = detailMember.status eq "blocked" ? "Blocked" : "Active";
 					break;
 				case "Trusted commenter":
-					thisValue = detailTrusted ? "Yes: their comments appear straight away while they're signed in" : "No";
+					thisValue = "";
 					break;
 			}
 		</cfscript>
 	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
 	<tr>
 		<td class="#blockClass#" align="right">#thisLabel#:</td>
-		<td class="#blockClass#">#len(thisValue) ? encodeForHtml(thisValue) : "-"#<cfif thisLabel eq "Trusted commenter"> (<a href="javascript:createAdminInterfaceWindow(125);">Trusted Commenters</a>)</cfif></td>
+		<cfif thisLabel eq "Trusted commenter">
+		<td class="#blockClass#">
+			<input type="checkbox" class="k-checkbox" id="memberDetailTrusted" value="1"<cfif detailTrusted> checked</cfif><cfif detailTrustLocked> disabled</cfif>> <label for="memberDetailTrusted">Comments appear straight away, without approval, while they're signed in</label>
+			<span id="memberDetailTrustedSaved" role="status" aria-live="polite" style="margin-left: 8px; opacity: .8;"></span>
+			<cfif len(detailTrustWhyNot)><div class="k-form-hint">#encodeForHtml(detailTrustWhyNot)#</div></cfif>
+			<cfif len(detailTrustNoEffect)><div class="k-form-hint">#encodeForHtml(detailTrustNoEffect)#</div></cfif>
+			<div class="k-form-hint"><a href="javascript:createAdminInterfaceWindow(125);">See everyone on the list</a></div>
+		</td>
+		<cfelse>
+		<td class="#blockClass#">#len(thisValue) ? encodeForHtml(thisValue) : "-"#</td>
+		</cfif>
 	</tr>
 	</cfloop>
 
