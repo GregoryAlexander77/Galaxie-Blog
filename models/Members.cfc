@@ -1863,25 +1863,35 @@ public array function getTrustedCommenters() output="false" hint="The Trusted Co
 	return list;
 }
 
-public array function findMembersToTrust(string term="") output="false" hint="The Trusted Commenters window's Add a person search: active members who have signed in at least once (their address is confirmed by the emailed link) and aren't on the list, matching a name or email. [{ memberId, name, email }], at most 20." {
+public array function findMembersToTrust(string term="") output="false" hint="The Trusted Commenters window's Add a person search: members who aren't on the list, matching a name or email. Those who can be added (active, and signed in at least once, so the emailed link has confirmed their address) come first; the others are shown too, with why they can't be added yet (2026-12-12, owner: Ben, a real member, wasn't found and nothing said why). [{ memberId, name, email, canAdd, reason }], at most 20." {
 	var rows = "";
 	var list = [];
 	// Not "term": Adobe ColdFusion won't compile a local variable with the same name as an argument.
 	var searchTerm = lCase(trim(arguments.term));
 	try {
 		ensureTrustedTable();
+		/* Verified and IsActive are worked out in SQL, so a BIT column reads the same on MariaDB (Lucee) and SQL Server (Adobe CF).
+		A member with no name still matches by email (LOWER(NULL) LIKE ... is just not true). */
 		rows = queryExecute("
-			SELECT m.MemberId, m.Name, m.Email
+			SELECT m.MemberId, m.Name, m.Email,
+				CASE WHEN m.EmailVerified = :yes THEN 1 ELSE 0 END AS Verified,
+				CASE WHEN m.Status IS NULL OR m.Status = 'active' THEN 1 ELSE 0 END AS IsActive
 			FROM BlogMember m
-			WHERE m.BlogRef = :blogId AND m.EmailVerified = :yes AND (m.Status IS NULL OR m.Status = 'active')
+			WHERE m.BlogRef = :blogId
 				AND m.MemberId NOT IN (SELECT t.MemberRef FROM TrustedCommenter t WHERE t.BlogRef = :blogId)" &
 				(len(searchTerm) ? " AND (LOWER(m.Name) LIKE :term OR LOWER(m.Email) LIKE :term)" : "") & "
-			ORDER BY m.Name, m.Email",
+			ORDER BY CASE WHEN (m.Status IS NULL OR m.Status = 'active') AND m.EmailVerified = :yes THEN 0 ELSE 1 END, m.Name, m.Email",
 			{ blogId = { value = application.BlogDbObj.getBlogId(), cfsqltype = "cf_sql_integer" }, yes = { value = 1, cfsqltype = "cf_sql_bit" },
 			  term = { value = "%" & left(searchTerm, 100) & "%", cfsqltype = "cf_sql_varchar" } },
 			{ maxrows = 20 });
 		cfloop(query="rows") {
-			arrayAppend(list, { "memberId": rows.MemberId, "name": len(trim(rows.Name)) ? trim(rows.Name) : rows.Email, "email": rows.Email });
+			arrayAppend(list, {
+				"memberId": rows.MemberId,
+				"name": len(trim(rows.Name)) ? trim(rows.Name) : rows.Email,
+				"email": rows.Email,
+				"canAdd": val(rows.IsActive) eq 1 and val(rows.Verified) eq 1,
+				"reason": val(rows.IsActive) neq 1 ? "blocked" : (val(rows.Verified) neq 1 ? "hasn't signed in yet" : "")
+			});
 		}
 	} catch (any cfcatch) {cflog(file="galaxieMembers", type="error", text="Members could not be searched for the Trusted Commenters list: #cfcatch.message#");}
 	return list;
