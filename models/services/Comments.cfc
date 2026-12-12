@@ -525,6 +525,10 @@ component displayName="Comments" output="true" hint="Comments, replies, moderati
 		if (isNull(reply) or isNull(reply.getParentCommentRef()) or val(reply.getParentCommentRef()) eq 0 or not (reply.getApproved() eq true)) {
 			return false;
 		}
+		// Approved again after its writer changed it (2026-12-12): they were told when it first showed.
+		if (shownBeforeEdit(arguments.commentId)) {
+			return false;
+		}
 		parent = entityLoadByPK("Comment", val(reply.getParentCommentRef()));
 		if (isNull(parent) or isNull(parent.getCommenterRef())) {
 			return false;
@@ -574,8 +578,13 @@ component displayName="Comments" output="true" hint="Comments, replies, moderati
 			if (len(writerEmail)) {
 				told[writerEmail] = true;
 			}
+			// The writer hears that it's approved, also when an admin approves their edited comment again (2026-12-12, owner).
 			if (arguments.justApproved and len(writerEmail)) {
 				application.members.tellMember(writerEmail, { "kind": "approved", "postTitle": postTitle });
+			}
+			// Approved again after its writer changed it (2026-12-12): everyone else was told when it first showed.
+			if (shownBeforeEdit(arguments.commentId)) {
+				return;
 			}
 			if (not isNull(c.getParentCommentRef()) and val(c.getParentCommentRef()) gt 0) {
 				parent = entityLoadByPK("Comment", val(c.getParentCommentRef()));
@@ -611,6 +620,10 @@ component displayName="Comments" output="true" hint="Comments, replies, moderati
 			// The entity, not an HQL read: inside saveComment's transaction it already has the new Approved value.
 			c = entityLoadByPK("Comment", arguments.commentId);
 			if (isNull(c) or not (c.getApproved() eq true)) {
+				return 0;
+			}
+			// Approved again after its writer changed it (2026-12-12): the subscribers were emailed when it first showed.
+			if (shownBeforeEdit(arguments.commentId)) {
 				return 0;
 			}
 			if (not isNull(c.getCommenterRef())) {
@@ -653,6 +666,14 @@ component displayName="Comments" output="true" hint="Comments, replies, moderati
 	// ********************************************************************************************************
 	// 	Subscribers
 	// *********************************************************************************************************
+
+	private boolean function shownBeforeEdit(required numeric commentId) output="false" hint="Whether the comment was on the page before its writer changed it and it went back into moderation (models/CommentEdits.cfc, 2026-12-12)." {
+		try {
+			return createObject("component", application.modelsComponentPath & ".CommentEdits").init().wasShownBefore(arguments.commentId);
+		} catch (any cfcatch) {
+			return false;
+		}
+	}
 
 	public boolean function hasSubscriberBeenVerified(required string subscriberEmail="") output="false" hint="Determines if a subscriber has previously been verified. We don't  want to have a subsriber re-verify themselves everytime they want to subscribe to a post." {
 		cfquery(name="Data", dbtype="hql") {

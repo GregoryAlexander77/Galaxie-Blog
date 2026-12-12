@@ -71,6 +71,7 @@ If TinyMCE can't be loaded, the plain comment box stays, and Markdown typed in i
 				if (n.nodeType !== 1) { return; }
 				if (tag === 'PRE') {
 					var lang = ((n.className || '').match(/language-([a-z0-9+-]+)/) || [])[1] || '';
+					if (lang === 'none') { lang = ''; }
 					blocks.push({ quote: quote, code: true, text: '```' + lang + '\n' + plain(n.textContent).replace(/\n$/, '') + '\n```' });
 					return;
 				}
@@ -187,7 +188,9 @@ If TinyMCE can't be loaded, the plain comment box stays, and Markdown typed in i
 					var sync = function () { box.value = toMarkdown(editor.getBody()); };
 					editor.on('input change keyup ExecCommand SetContent Undo Redo NodeChange', sync);
 					editor.on('init', function () {
-						if (box.value) { editor.setContent($('<div/>').text(box.value).html().replace(/\n/g, '<br>')); }
+						<!--- Edit Comment (2026-12-12, editComment.cfm): the comment as it shows on the page, so its formatting is there to change. --->
+						if (box.getAttribute('data-start-html')) { editor.setContent(box.getAttribute('data-start-html')); }
+						else if (box.value) { editor.setContent($('<div/>').text(box.value).html().replace(/\n/g, '<br>')); }
 						$(box).hide();
 					});
 				}

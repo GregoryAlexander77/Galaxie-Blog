@@ -1053,6 +1053,17 @@
 								}
 							</cfscript>
 							<script src="#application.baseUrl#/assets/js/galaxieCommentReactions.js?v=#encodeForUrl(application.commentReactionsJsVersion)#" data-url="#encodeForHtmlAttribute(application.apiUrl & "/Comments.cfc")#" defer></script>
+							<!--- Comment editing (2026-12-12): shows the Edit buttons to whoever may use them. Outside the cache. --->
+							<cfscript>
+								if (not structKeyExists(application, "commentEditJsVersion")) {
+									try {
+										application.commentEditJsVersion = dateTimeFormat(getFileInfo(expandPath(application.baseUrl & "/assets/js/galaxieCommentEdit.js")).lastModified, "yyyymmddHHnnss");
+									} catch (any cfcatch) {
+										application.commentEditJsVersion = application.blog.getVersion();
+									}
+								}
+							</cfscript>
+							<script src="#application.baseUrl#/assets/js/galaxieCommentEdit.js?v=#encodeForUrl(application.commentEditJsVersion)#" data-url="#encodeForHtmlAttribute(application.apiUrl & "/Comments.cfc")#" data-base="#encodeForHtmlAttribute(application.baseUrl)#" defer></script>
 						</cfif><!---<cfif application.includeDisqus>--->
 						</cfif><!---<cfif showCommentInterface>--->
 						</span><!---<span class="innerContentContainer">--->

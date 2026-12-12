@@ -56,6 +56,12 @@
 		} catch (any cfcatch) {
 			commentLikeNamesOn = true;
 		}
+		// Edit comments (2026-12-12, owner): how long members can change their comment. Saved after the rest of Blog Options, through api/Comments.cfc saveCommentEditMinutes.
+		try {
+			commentEditMinutes = createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".models.CommentEdits" : "models.CommentEdits").init().getWindowMinutes();
+		} catch (any cfcatch) {
+			commentEditMinutes = 60;
+		}
 		// Live Updates (2026-11-07) - see blog.cfc getLiveUpdates.
 		liveUpdateSettings = application.blog.visitors.getLiveUpdates();
 		paymentCurrencies = application.payments.getCurrencies();
@@ -272,11 +278,22 @@
 				$.when(kendo.ui.ExtAlertDialog.show({ title: "Please check the search settings", message: $("<div>").text(response.settingErrors.join(" ")).html(), icon: "k-ext-warning", width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>" }));
 				return;
 			}
-			<!--- Liked by (2026-12-07): its own call, so saveBlogOptions doesn't change; the window closes when it's done. --->
+			<!--- Liked by (2026-12-07) and Edit comments (2026-12-12): their own calls, so saveBlogOptions doesn't change; the window closes
+			when they're done. --->
+			var extraSaves = [];
 			var likeNames = $("#commentLikeNames");
 			if (likeNames.length && likeNames.data("saved") !== likeNames.prop("checked")) {
-				jQuery.ajax({ type: "post", url: "<cfoutput>#application.baseUrl#</cfoutput>/api/Comments.cfc?method=saveCommentLikeNames", dataType: "json",
-					data: { csrfToken: "<cfoutput>#csrfToken#</cfoutput>", on: likeNames.prop("checked") ? "1" : "0" } })
+				extraSaves.push(jQuery.ajax({ type: "post", url: "<cfoutput>#application.baseUrl#</cfoutput>/api/Comments.cfc?method=saveCommentLikeNames", dataType: "json",
+					data: { csrfToken: "<cfoutput>#csrfToken#</cfoutput>", on: likeNames.prop("checked") ? "1" : "0" } }));
+			}
+			var editMinutes = $("#commentEditMinutes");
+			if (editMinutes.length && String(editMinutes.data("saved")) !== String(editMinutes.val())) {
+				extraSaves.push(jQuery.ajax({ type: "post", url: "<cfoutput>#application.baseUrl#</cfoutput>/api/Comments.cfc?method=saveCommentEditMinutes", dataType: "json",
+					data: { csrfToken: "<cfoutput>#csrfToken#</cfoutput>", minutes: Math.max(0, Math.round(Number(editMinutes.val()) || 0)) } }));
+			}
+			if (extraSaves.length) {
+				<!--- Each one is waited for, whether it worked or not. --->
+				$.when.apply($, $.map(extraSaves, function (x) { return x.then(null, function () { return $.Deferred().resolve(); }); }))
 				.always(function() { $('#optionsWindow').kendoWindow('destroy'); });
 				return;
 			}
@@ -1853,6 +1870,17 @@
 		  <tr>
 			<td class="#blockClass#" align="right"><label for="commentLikeNames">Liked by:</label></td>
 			<td class="#blockClass#"><input type="checkbox" class="k-checkbox" id="commentLikeNames" value="1" data-saved="#commentLikeNamesOn ? 'true' : 'false'#"<cfif commentLikeNamesOn> checked</cfif>> <label for="commentLikeNames">Show the names of signed-in members who like a comment</label></td>
+		  </tr>
+		  <cfset blockClass = HtmlUtilsObj.getKendoClass(blockClass)>
+		  <tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+		  <!--- Edit comments (2026-12-12, owner): no name attribute, so it isn't sent to saveBlogOptions; postOptionsResult saves it. --->
+		  <tr>
+			<td colspan="2" class="#blockClass#">How long members can change their own comment after posting it, while they're signed in. The comment then says "edited". With comment moderation on, a change by a member who isn't on your <a href="javascript:createAdminInterfaceWindow(125);">Trusted Commenters</a> list waits for your approval again. 0 turns editing off. You can always edit any comment yourself.</td>
+		  </tr>
+		  <tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+		  <tr>
+			<td class="#blockClass#" align="right"><label for="commentEditMinutes">Edit comments:</label></td>
+			<td class="#blockClass#"><input type="number" id="commentEditMinutes" class="k-textbox" min="0" max="43200" step="1" value="#commentEditMinutes#" data-saved="#commentEditMinutes#" style="width: 90px;"><span class="k-form-hint">minutes (60 = one hour)</span></td>
 		  </tr>
 		  <cfset blockClass = HtmlUtilsObj.getKendoClass(blockClass)>
 		  <tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>

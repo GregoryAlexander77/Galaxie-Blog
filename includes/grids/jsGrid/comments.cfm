@@ -14,7 +14,7 @@
 	<script type="text/javascript" src="#application.baseUrl#/assets/libs/dayjs/dayjs.min.js"></script>
 	</cfoutput><!--- Font Awesome: the admin page already loads 6.7.2 (head.cfm), and 6 still answers to the 4.x name "FontAwesome" used by the buttons below, so the old 4.7 link from stackpath.bootstrapcdn.com is gone (2026-11-11). --->
 	
-	<p>All columns are sortable and most are searchable. To search, enter the search term on top of the column and click the search link at the right of the page. You can also approve a comment by clicking the edit icon, selecting the comment that you wish to approve, and click on the update checkmark on the right of the page. Additionally, you can view or edit the comment or post details by clicking on one of the links, or answer a comment with its Reply button. Comments from people on your <a href="javascript:createAdminInterfaceWindow(125);">Trusted Commenters</a> list appear without waiting for approval.</p>
+	<p>All columns are sortable and most are searchable. To search, enter the search term on top of the column and click the search link at the right of the page. You can also approve a comment by clicking the edit icon, selecting the comment that you wish to approve, and click on the update checkmark on the right of the page. Additionally, you can view or edit the comment or post details by clicking on one of the links, change what a comment says with its Edit button (a typo, a code block or a link), or answer a comment with its Reply button. Comments from people on your <a href="javascript:createAdminInterfaceWindow(125);">Trusted Commenters</a> list appear without waiting for approval.</p>
 	
 	<style>
 		body {
@@ -275,19 +275,25 @@
 						return "<input type='checkbox'>" + item.Approved;
 					}--->
 				},
-				<!--- Reply (2026-11-07): the admin answers the comment in its own window (126). --->
+				<!--- Reply (2026-11-07): the admin answers the comment in its own window (126). Edit (2026-12-12, owner: a way to edit
+				comments): the comment's text in the Markdown comment editor, like the Kendo grid's Edit (editCommentText below). --->
 				{
 					title: "",
 					sorting: false,
 					filtering: false,
 					editing: false,
 					inserting: false,
-					width: (pageWidth*(<cfif session.isMobile>6<cfelse>9</cfif>/100)),
+					width: (pageWidth*(<cfif session.isMobile>10<cfelse>16</cfif>/100)),
 					itemTemplate: function(value, item) {
-						return $('<button type="button" class="k-button normalFontWeight" title="Reply to this comment"><i class="fas fa-reply"<cfif not session.isMobile> style="margin-right: 7px"</cfif>></i><cfif not session.isMobile>Reply</cfif></button>').on("click", function(e) {
+						var edit = $('<button type="button" class="k-button normalFontWeight" title="Change what this comment says (a typo, a code block, a link)"><i class="fas fa-pen"<cfif not session.isMobile> style="margin-right: 7px"</cfif>></i><cfif not session.isMobile>Edit</cfif></button>').on("click", function(e) {
+							e.stopPropagation();
+							editCommentText(item.CommentId);
+						});
+						var reply = $('<button type="button" class="k-button normalFontWeight" title="Reply to this comment"><i class="fas fa-reply"<cfif not session.isMobile> style="margin-right: 7px"</cfif>></i><cfif not session.isMobile>Reply</cfif></button>').on("click", function(e) {
 							e.stopPropagation();
 							createAdminInterfaceWindow(126, item.CommentId);
 						});
+						return $('<span style="white-space: nowrap;"></span>').append(edit, " ", reply);
 					}
 				},
 				{
@@ -537,6 +543,25 @@
 			jsGrid.fields.control = jsGrid.ControlField = ControlField;
 
 		}(jsGrid, jQuery));
+	<!--- Edit (2026-12-12): galaxieCommentEdit.js is loaded the first time it's needed (the post pages load it themselves). The grid
+	reloads after a save, unless a row is being edited (Approved). --->
+	function editCommentText(commentId) {
+		var open = function () {
+			window.galaxieCommentEdit.open(commentId, "admin", function (answer) {
+				var grid = $("#<cfoutput>#gridName#</cfoutput>");
+				if (answer && answer.success && answer.message !== "Nothing changed." && !grid.find(".jsgrid-edit-row").length) {
+					try { grid.jsGrid("loadData"); } catch (e) {}
+				}
+			});
+		};
+		if (window.galaxieCommentEdit) { open(); return; }
+		var script = document.createElement("script");
+		script.src = "<cfoutput>#application.baseUrl#</cfoutput>/assets/js/galaxieCommentEdit.js?v=<cfoutput>#encodeForUrl(application.blog.getVersion())#</cfoutput>";
+		script.setAttribute("data-url", "<cfoutput>#encodeForJavaScript(application.apiUrl & '/Comments.cfc')#</cfoutput>");
+		script.setAttribute("data-base", "<cfoutput>#encodeForJavaScript(application.baseUrl)#</cfoutput>");
+		script.onload = open;
+		document.head.appendChild(script);
+	}
 	</script>
 
 <!--- Live updates (2026-11-07): the grid reloads itself when a comment comes in or changes (assets/js/galaxiePulse.js), except

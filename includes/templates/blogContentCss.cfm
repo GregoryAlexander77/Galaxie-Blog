@@ -1314,6 +1314,10 @@
 		.galaxieCommentReactions .galaxieReact { width: 28px; height: 28px; min-width: 0; padding: 0; border-radius: 50%; font-size: 13px; line-height: 1; }
 		.galaxieCommentReactions .galaxieReactCount { min-width: 18px; margin-right: 8px; font-size: 13px; }
 		.galaxieCommentFooter .galaxieCommentReplyLink { margin-left: auto; }
+		/* Edit (2026-12-12): shown by galaxieCommentEdit.js; it sits on the right next to Reply. "edited" after a comment's date. */
+		.galaxieCommentFooter .galaxieCommentEditLink { margin-left: auto; flex-shrink: 0; }
+		.galaxieCommentFooter .galaxieCommentEditLink + .galaxieCommentReplyLink { margin-left: 0; }
+		.galaxieCommentEdited { opacity: 0.75; font-style: italic; }
 		<!--- Callouts in posts (2026-10-22, owner): a quote block with one of Kendo's k-notification-info / -success / -warning / -error
 		classes (the editor's Styles > Callouts) keeps the theme's color as a faint wash and a strong left stripe, with the page's own
 		text color instead of Kendo's white-on-color. --->

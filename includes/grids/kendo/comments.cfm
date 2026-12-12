@@ -16,7 +16,7 @@
 <head><cfoutput>
 	<script type="text/javascript" src="#application.baseUrl#/assets/libs/dayjs/dayjs.min.js"></script>
 	</cfoutput>
-	<p>All columns are sortable and searchable/filterable. Check/uncheck Approved and click Save on the toolbar to approve or unapprove comments (in bulk if you like). Click View to see the full comment and post details, Delete to remove a comment right away, or Reply to answer it. Comments from people on your <a href="javascript:createAdminInterfaceWindow(125);">Trusted Commenters</a> list appear without waiting for approval.</p>
+	<p>All columns are sortable and searchable/filterable. Check/uncheck Approved and click Save on the toolbar to approve or unapprove comments (in bulk if you like). Click View to see the full comment and post details, Edit to fix a typo, a code block or a link in it, Delete to remove a comment right away, or Reply to answer it. Comments from people on your <a href="javascript:createAdminInterfaceWindow(125);">Trusted Commenters</a> list appear without waiting for approval.</p>
 </head>
 <body>
 
@@ -147,6 +147,9 @@
 			}, {
 				command: [
 					{ name: "edit", iconClass: "k-icon k-i-edit", text: "View", attr: 'title="Read, approve or edit this comment"', click: showCommentDetails },
+					<!--- Edit (2026-12-12, owner: a way to edit comments): the comment's text in the Markdown comment editor, so it keeps its
+					formatting (assets/js/galaxieCommentEdit.js, includes/windows/editComment.cfm). View still has everything else. --->
+					{ name: "editText", iconClass: "k-icon k-i-pencil", text: "Edit", attr: 'title="Change what this comment says (a typo, a code block, a link)"', click: editCommentText },
 					<!--- Not Kendo's own "destroy": the grid is in batch mode (for approving several comments with Save), so destroy
 					only queued the delete until Save was clicked - the row vanished, but the comment came back on the next visit
 					(2026-10-14). This deletes at once. --->
@@ -155,7 +158,7 @@
 					{ name: "replyNow", iconClass: "k-icon k-i-undo", text: "Reply", attr: 'title="Reply to this comment"', click: replyToComment }
 				],
 				title: "&nbsp;",
-				width: "<cfif session.isMobile>10<cfelse>235</cfif>px"
+				width: "<cfif session.isMobile>10<cfelse>310</cfif>px"
 			}]
 		});
 
@@ -165,6 +168,26 @@
 		e.preventDefault();
 		var dataItem = this.dataItem($(e.currentTarget).closest("tr"));
 		createAdminInterfaceWindow(126, dataItem['CommentId']);
+	}
+
+	<!--- Edit (2026-12-12): galaxieCommentEdit.js is loaded the first time it's needed (the post pages load it themselves). --->
+	function editCommentText(e) {
+		e.preventDefault();
+		var dataItem = this.dataItem($(e.currentTarget).closest("tr"));
+		var grid = this;
+		var open = function () {
+			window.galaxieCommentEdit.open(dataItem['CommentId'], "admin", function (answer) {
+				<!--- Not while Approved changes wait for Save: read() would drop them. --->
+				if (answer && answer.success && answer.message !== "Nothing changed." && !grid.dataSource.hasChanges()) { grid.dataSource.read(); }
+			});
+		};
+		if (window.galaxieCommentEdit) { open(); return; }
+		var script = document.createElement("script");
+		script.src = "<cfoutput>#application.baseUrl#</cfoutput>/assets/js/galaxieCommentEdit.js?v=<cfoutput>#encodeForUrl(application.blog.getVersion())#</cfoutput>";
+		script.setAttribute("data-url", "<cfoutput>#encodeForJavaScript(application.apiUrl & '/Comments.cfc')#</cfoutput>");
+		script.setAttribute("data-base", "<cfoutput>#encodeForJavaScript(application.baseUrl)#</cfoutput>");
+		script.onload = open;
+		document.head.appendChild(script);
 	}
 
 	function showCommentDetails(e) {
