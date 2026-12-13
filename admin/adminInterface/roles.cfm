@@ -12,6 +12,9 @@ Kendo UI Core has no grid (the Grid is in the paid Kendo UI), so the list is row
 	are div.adminDivBlock (blogContentCss.cfm), which take the theme's colors and its dark-theme line. */
 	#rolesWindow #rlList .rlFrame { border: 1px solid rgba(128,128,128,.45); border-radius: 4px; overflow: hidden; margin-top: 4px; }
 	#rolesWindow #rlList .adminDivBlock { padding: 8px 10px; }
+	/* A light tint for every other row, not the theme's darker k-alt grey (2026-12-13, owner): grey at a low opacity over the window's
+	own color, a faint shade in light themes and a faint lift in dark ones. The same tint is in the user window and Configure Menu. */
+	#rolesWindow #rlList .adminDivBlock.k-alt, .rlEdit .rlFrame .adminDivBlock.k-alt { background-color: transparent; background-image: linear-gradient(rgba(128,128,128,.06), rgba(128,128,128,.06)); }
 	#rolesWindow .rlRow { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 	#rolesWindow .rlWho { flex: 1 1 280px; min-width: 0; }
 	#rolesWindow .rlEmpty { padding: 8px 4px; opacity: .8; }

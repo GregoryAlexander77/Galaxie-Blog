@@ -20,9 +20,15 @@ See doc/aiDraftArticles/eventsAndFormsDesign.cfm, Part 3. --->
 	blockClass = HtmlUtilsObj.getKendoClass('');
 </cfscript>
 <cfoutput>
+<!--- 2026-12-13 (owner): the button column is wide enough that the labels (New booking page, Booking types) stay on one line, and
+it grows with the font size. On a phone the table is one column (blogContentCss.cfm), so the width does not apply there. Every other row has a light tint, not
+the theme's darker k-alt grey: grey at a low opacity, a faint shade in light themes and a faint lift in dark ones (as in Roles). --->
+<style>
+	table.bookingsHub > tbody > tr > td.k-alt { background-color: transparent !important; background-image: linear-gradient(rgba(128,128,128,.06), rgba(128,128,128,.06)) !important; }
+</style>
 <!--- adminHub: a clearer line between the sections (owner, 10-16). See blogContentCss.cfm. --->
-<table align="center" class="k-content adminBlocks adminHub" width="100%" cellpadding="5" cellspacing="0" border="0" style="table-layout: fixed">
-	<colgroup><col style="width: 20%"><col></colgroup>
+<table align="center" class="k-content adminBlocks adminHub bookingsHub" width="100%" cellpadding="5" cellspacing="0" border="0" style="table-layout: fixed">
+	<colgroup><col class="bookingsButtonCol" style="width: 13em"><col></colgroup>
 	<tr><td colspan="2" class="#blockClass#">Let visitors book a time with you: a consultation, a session, a lesson. Set up where you meet, the kinds of bookings you offer, and when you're available.</td></tr>
 	<!--- How visitors get to book (owner, 2026-10-17): the window only set things up, so it wasn't clear how a booking reaches the site.
 	The buttons (owner, 2026-10-17): daily use first (Bookings, Calendar), then New booking page, then the setup (Booking types, Locations, Hours). --->

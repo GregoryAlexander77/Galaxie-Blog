@@ -184,6 +184,34 @@
 			box-shadow: none !important;
 			background-image: none !important;
 		}
+		<!--- 2026-12-13 (owner): a light tint for every other row, not the theme's darker k-alt grey. A grey at a low opacity over
+		the window's own color reads as a faint shade in light themes and a faint lift in dark ones, so no theme check is needed.
+		The same tint is used in Roles, the role window and Configure Menu. --->
+		#userDetails td.k-alt,
+		#userDetails .adminDivBlock.k-alt {
+			background-color: transparent !important;
+			background-image: linear-gradient(rgba(128,128,128,.06), rgba(128,128,128,.06)) !important;
+		}
+		<!--- The section headers sit on the window's color too, with a thin line between them. --->
+		#userDetailPanelBar > li > .k-link,
+		#userDetailPanelBar > li > .k-header,
+		#userDetailPanelBar > li > .k-panelbar-link {
+			background-color: transparent !important;
+			border-bottom: 1px solid rgba(128,128,128,.3) !important;
+		}
+		#userDetailPanelBar > li > .k-link:hover,
+		#userDetailPanelBar > li > .k-link.k-state-hover,
+		#userDetailPanelBar > li > .k-link.k-state-selected,
+		#userDetailPanelBar > li > .k-link.k-state-focused {
+			background-image: linear-gradient(rgba(128,128,128,.06), rgba(128,128,128,.06)) !important;
+		}
+		<!--- The accordion has the same side margins as the table above it, so their edges line up. --->
+		#userDetailPanelBar { margin: 0 15px !important; background: transparent !important; }
+		#userDetailPanelBar > li > .k-link { padding-left: 10px; }
+		<!--- A soft frame around the table above the accordion, like Roles, instead of a black line. --->
+		#userDetails table.tableBorder { border: 1px solid rgba(128,128,128,.45) !important; }
+		<!--- The Submit button: a short footer under the last section. --->
+		#userDetails .userDetailFooter { padding: 12px 15px 6px; }
 	</style>
 
 	<script>
@@ -1572,17 +1600,25 @@
 	<table align="center" class="k-content adminBlocks" width="100%" cellpadding="5" cellspacing="0" border="0">
 		<tr><td class="<cfoutput>#notifyClass#</cfoutput>">Messages that pop up at the top right of the page while you're signed in, then fade away. Uncheck the ones you don't want.</td></tr>
 		<tr class="blockSpacer"><td class="<cfoutput>#notifyClass#</cfoutput>"></td></tr>
-		<!--- One row per kind, alternating colors (white first) with a line between rows (owner 11-19). --->
+		<!--- One row per kind, alternating colors (white first) with a line between rows (owner 11-19). 2026-12-13 (owner): in a frame
+		like Roles (div.adminDivBlock), every checkbox in the same column and every row the same height. --->
 		<cfset notifyClass = "">
-		<cfloop array="#notifyKinds#" index="notifyKind">
-		<cfset notifyClass = HtmlUtilsObj.getKendoClass(notifyClass)>
-		<tr class="blockSpacer"><td class="border <cfoutput>#notifyClass#</cfoutput>"></td></tr>
 		<tr>
-			<td class="<cfoutput>#notifyClass#</cfoutput>">
-				<label style="display: block; padding: 2px 0 2px 14px;"><input type="checkbox" class="k-checkbox notifyKind" value="<cfoutput>#encodeForHtmlAttribute(notifyKind.key)#</cfoutput>"<cfif notifyKind.on> checked</cfif>> <cfoutput>#encodeForHtml(notifyKind.label)#</cfoutput></label>
+			<td class="k-content">
+				<style>
+					#notificationsPanel .notifyFrame { border: 1px solid rgba(128,128,128,.45); border-radius: 4px; overflow: hidden; }
+					#notificationsPanel .notifyFrame .adminDivBlock { padding: 0 10px; }
+					#notificationsPanel .notifyFrame label { display: flex; align-items: center; gap: 8px; min-height: 2.6em; margin: 0; padding: 4px 0; box-sizing: border-box; cursor: pointer; }
+					#notificationsPanel .notifyFrame label .k-checkbox { flex: none; margin: 0; }
+				</style>
+				<div class="notifyFrame">
+				<cfloop array="#notifyKinds#" index="notifyKind">
+				<cfset notifyClass = HtmlUtilsObj.getKendoClass(notifyClass)>
+				<div class="adminDivBlock <cfoutput>#notifyClass#</cfoutput>"><label><input type="checkbox" class="k-checkbox notifyKind" value="<cfoutput>#encodeForHtmlAttribute(notifyKind.key)#</cfoutput>"<cfif notifyKind.on> checked</cfif>><span><cfoutput>#encodeForHtml(notifyKind.label)#</cfoutput></span></label></div>
+				</cfloop>
+				</div>
 			</td>
 		</tr>
-		</cfloop>
 		<cfset notifyClass = HtmlUtilsObj.getKendoClass(notifyClass)>
 		<tr class="blockSpacer"><td class="border <cfoutput>#notifyClass#</cfoutput>"></td></tr>
 		<tr>
@@ -1952,27 +1988,8 @@
 	</ul>
 	
 	<!---</cfif><cfif not structKeyExists(URL, "userName") or session.userName neq URL.userName>--->
-	<div style="padding: 0 15px;">
-	<table align="center" class="k-content" width="100%" cellpadding="2" cellspacing="0" border="0">
-	  <!-- Border -->
-	  <tr height="2px">
-		  <td align="left" valign="top" colspan="<cfoutput>#thisColSpan#</cfoutput>" class="<cfoutput>#thisContentClass#</cfoutput>"></td>
-	  </tr>
-	  <cfsilent>
-	  <!--- Set the class for alternating rows. --->
-	  <!---After the first row, the content class should be the current class. --->
-	  <cfset thisContentClass = HtmlUtilsObj.getKendoClass(thisContentClass)>
-	  </cfsilent>
-	  <tr height="2px">
-		  <td align="left" valign="top" colspan="2" class="border <cfoutput>#thisContentClass#</cfoutput>"></td>
-	  </tr>
-	  <!-- Submit -->
-	  <tr valign="middle" height="30px">
-		<td valign="bottom" align="right" class="<cfoutput>#thisContentClass#</cfoutput>" style="width: 20%">&nbsp;</td>
-		<td valign="bottom" align="left" class="<cfoutput>#thisContentClass#</cfoutput>">
-			<br/><br/><button id="userDetailSubmit" name="userDetailSubmit" class="k-button k-primary" type="button">Submit</button>
-		</td>
-	  </tr>
-	</table>
+	<!--- Submit (2026-12-13, owner): a short footer, not a tall shaded table row. --->
+	<div class="userDetailFooter">
+		<button id="userDetailSubmit" name="userDetailSubmit" class="k-button k-primary" type="button">Submit</button>
 	</div>
 	</form>

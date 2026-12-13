@@ -113,6 +113,16 @@ stays automatic. Saved by ProxyController.cfc's saveMenuSettings; drawn by inclu
 </script>
 
 <cfset blockClass = HtmlUtilsObj.getKendoClass('')>
+<style>
+	/* The links alternate with a light tint and a line between them, in a frame, like Roles (2026-12-13, owner). The rows move with the
+	arrows, so the tint goes by position. Grey at a low opacity reads as a faint shade in light themes and a faint lift in dark ones. */
+	#menuLinksTable { border-collapse: separate; border-spacing: 0; }
+	#menuLinksTable th { padding: 3px 8px; }
+	#menuLinksBody > tr > td { padding: 6px 8px; border-top: 1px solid rgba(128,128,128,.3); }
+	#menuLinksBody > tr:nth-child(odd) > td { background-image: linear-gradient(rgba(128,128,128,.06), rgba(128,128,128,.06)); }
+	#menuLinksBody > tr:last-child > td { border-bottom: 1px solid rgba(128,128,128,.3); }
+	#menuLinkAdd { margin-top: 8px; }
+</style>
 <cfoutput>
 <form id="configureMenuForm" action="##" method="post">
 <table align="center" class="k-content adminBlocks" width="100%" cellpadding="5" cellspacing="0" border="0" style="table-layout: fixed">
@@ -125,7 +135,7 @@ stays automatic. Saved by ProxyController.cfc's saveMenuSettings; drawn by inclu
 	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
 	<tr>
 		<td colspan="2" class="#blockClass#">
-			<table width="100%" cellpadding="3" cellspacing="0" border="0">
+			<table id="menuLinksTable" width="100%" cellpadding="3" cellspacing="0" border="0">
 				<thead>
 					<tr>
 						<th align="left" width="35%">Label</th>
