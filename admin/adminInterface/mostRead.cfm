@@ -1,69 +1,72 @@
 <!--- Most read (window 124, 11-07, owner: "the 2nd (most read) card ... open up a grid that shows the results"), from the admin home's
 Most read card: every post read in the last 7 days, most read first, with its reads this week and in the last 30 days, people only
-(AdminHome.cfc getMostRead, counted as the card counts them). Click a column heading to sort; click a post to see its visits in the
-Visitor Log. --->
+(AdminHome.cfc getMostRead, counted as the card counts them). Click a post to see its visits in the Visitor Log.
+2026-12-13 (owner): a grid, like Traffic Sources (Where they came from): the Kendo grid when the blog has Kendo's commercial
+license, jsGrid otherwise, sorted and paged in the browser (a week's posts are few). --->
 <cfsilent>
 <cfscript>
 	mrRows = application.blog.getAdminHome().getMostRead();
+	mrData = [];
+	for (mrRow in mrRows) {
+		arrayAppend(mrData, { "postId": val(mrRow.postId), "title": toString(mrRow.title), "isPage": javaCast("boolean", mrRow.isPage), "week": val(mrRow.week), "month": val(mrRow.month) });
+	}
 	blockClass = HtmlUtilsObj.getKendoClass('');
 </cfscript>
 </cfsilent>
-<style>
-	#mostReadTable { width: 100%; border-collapse: collapse; }
-	#mostReadTable th { text-align: left; padding: 6px 8px; cursor: pointer; white-space: nowrap; }
-	#mostReadTable th.mrNum, #mostReadTable td.mrNum { text-align: right; }
-	#mostReadTable td { padding: 6px 8px; border-top: 1px solid rgba(128,128,128,.3); }
-	#mostReadTable th .fontAwesomeIcon { margin-left: 4px; opacity: .6; }
-	/* Every other row has a light tint, like Roles and Orders (2026-12-13, owner); it goes by position, so it stays right after a sort.
-	The list sits on the window's own color, not the block's grey. */
-	#mostReadTable tbody tr:nth-child(odd) > td { background-image: linear-gradient(rgba(128,128,128,.06), rgba(128,128,128,.06)); }
-	#mostReadTable tbody tr:hover > td { background-image: linear-gradient(rgba(128,128,128,.12), rgba(128,128,128,.12)); }
-	#mostReadTable tbody tr:last-child > td { border-bottom: 1px solid rgba(128,128,128,.3); }
-	.k-window-content table.adminBlocks > tbody > tr > td.mrListCell { background-color: transparent !important; background-image: none !important; }
-</style>
 <cfoutput>
+<cfif not application.kendoCommercial>
+	<link type="text/css" rel="stylesheet" href="#application.baseUrl#/assets/libs/jsGrid/jsgrid.min.css" />
+	<cfinclude template="#application.baseUrl#/assets/libs/jsGrid/kendoThemeCss.cfm">
+	<script type="text/javascript" src="#application.baseUrl#/assets/libs/jsGrid/jsgrid.min.js"></script>
+</cfif>
 <table class="k-content adminBlocks" width="100%" cellpadding="5" cellspacing="0" border="0">
 	<tr><td class="#blockClass#">Every post read in the last 7 days, by people (bots left out), most read first. Click a heading to sort, or a post to see its visits in the Visitor Log.</td></tr>
-	<tr><td class="#blockClass# mrListCell">
-	<cfif not arrayLen(mrRows)>
-		No reads yet this week.
-	<cfelse>
-		<table id="mostReadTable">
-			<thead><tr>
-				<th data-sort="text">Post</th>
-				<th class="mrNum" data-sort="week">This week <i class="fontAwesomeIcon fas fa-arrow-down"></i></th>
-				<th class="mrNum" data-sort="month">Last 30 days</th>
-			</tr></thead>
-			<tbody>
-			<cfloop array="#mrRows#" index="mrRow">
-				<tr data-week="#mrRow.week#" data-month="#mrRow.month#" data-text="#encodeForHtmlAttribute(lCase(mrRow.title))#">
-					<td><a href="javascript:createAdminInterfaceWindow(48, 0, 0, #mrRow.postId#);" title="See its visits in the Visitor Log">#encodeForHtml(mrRow.title)#</a><cfif mrRow.isPage> <span class="k-form-hint">(page)</span></cfif></td>
-					<td class="mrNum">#numberFormat(mrRow.week)#</td>
-					<td class="mrNum">#numberFormat(mrRow.month)#</td>
-				</tr>
-			</cfloop>
-			</tbody>
-		</table>
-	</cfif>
-	</td></tr>
 </table>
+<div id="mostReadGrid" style="margin-top: 8px;"></div>
 </cfoutput>
 <script>
-(function () {
-	var table = $("#mostReadTable"), by = "week", down = true;
-	table.find("th").on("click", function () {
-		var key = $(this).attr("data-sort");
-		down = key === by ? !down : key !== "text";
-		by = key;
-		var rows = table.find("tbody tr").get();
-		rows.sort(function (a, b) {
-			var x = $(a).attr("data-" + by), y = $(b).attr("data-" + by);
-			var c = by === "text" ? x.localeCompare(y) : (+x) - (+y);
-			return down ? -c : c;
+	$(document).ready(function () {
+		var mostReadRows = <cfoutput>#serializeJson(mrData)#</cfoutput>;
+		function mostReadText(value) { return $("<div></div>").text(value == null ? "" : String(value)).html(); }
+		function mostReadPost(item) {
+			return '<a href="javascript:createAdminInterfaceWindow(48, 0, 0, ' + Number(item.postId) + ');" title="See its visits in the Visitor Log">' + mostReadText(item.title) + "</a>" + (item.isPage ? ' <span class="k-form-hint">(page)</span>' : "");
+		}
+	<cfif application.kendoCommercial>
+		$("#mostReadGrid").kendoGrid({
+			dataSource: new kendo.data.DataSource({
+				data: mostReadRows,
+				pageSize: 25,
+				sort: { field: "week", dir: "desc" },
+				schema: { model: { fields: { postId: { type: "number" }, title: { type: "string" }, isPage: { type: "boolean" }, week: { type: "number" }, month: { type: "number" } } } }
+			}),
+			<cfif session.isMobile>mobile: true,</cfif>
+			sortable: true,
+			filterable: true,
+			pageable: { pageSizes: [25, 50, 100] },
+			noRecords: { template: "No reads yet this week." },
+			resizable: true,
+			columns: [
+				{ field: "title", title: "Post", width: "<cfif session.isMobile>50<cfelse>64</cfif>%", template: function (item) { return mostReadPost(item); } },
+				{ field: "week", title: "This week", width: "<cfif session.isMobile>25<cfelse>18</cfif>%", filterable: false, attributes: { style: "text-align: right" }, headerAttributes: { style: "text-align: right" } },
+				{ field: "month", title: "Last 30 days", width: "<cfif session.isMobile>25<cfelse>18</cfif>%", filterable: false, attributes: { style: "text-align: right" }, headerAttributes: { style: "text-align: right" } }
+			]
 		});
-		table.find("tbody").append(rows);
-		table.find("th .fontAwesomeIcon").remove();
-		$(this).append('<i class="fontAwesomeIcon fas fa-arrow-' + (down ? "down" : "up") + '"></i>');
+	<cfelse>
+		var pageWidth = $("#mostReadGrid").parent().width() - 60;
+		mostReadRows.sort(function (a, b) { return b.week - a.week; });
+		$("#mostReadGrid").jsGrid({
+			width: "100%",
+			sorting: true,
+			paging: true,
+			pageSize: 25,
+			noDataContent: "No reads yet this week.",
+			data: mostReadRows,
+			fields: [
+				{ name: "title", title: "Post", type: "text", width: pageWidth * (<cfif session.isMobile>50<cfelse>64</cfif> / 100), itemTemplate: function (value, item) { return mostReadPost(item); } },
+				{ name: "week", title: "This week", type: "number", width: pageWidth * (<cfif session.isMobile>25<cfelse>18</cfif> / 100) },
+				{ name: "month", title: "Last 30 days", type: "number", width: pageWidth * (<cfif session.isMobile>25<cfelse>18</cfif> / 100) }
+			]
+		});
+	</cfif>
 	});
-})();
 </script>
