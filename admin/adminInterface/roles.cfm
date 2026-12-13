@@ -8,8 +8,11 @@ Kendo UI Core has no grid (the Grid is in the paid Kendo UI), so the list is row
 </cfsilent>
 <style>
 	#rolesWindow .k-button .fontAwesomeIcon, .rlEdit .k-button .fontAwesomeIcon { margin-right: 6px; }
-	#rolesWindow .rlRow { display: flex; align-items: center; gap: 10px; padding: 10px 4px; border-top: 1px solid rgba(128,128,128,.25); flex-wrap: wrap; }
-	#rolesWindow .rlRow:first-child { border-top: none; }
+	/* Every other role is k-content / k-alt with a line between them, in a frame, like the Plugins window (2026-12-13, owner). The rows
+	are div.adminDivBlock (blogContentCss.cfm), which take the theme's colors and its dark-theme line. */
+	#rolesWindow #rlList .rlFrame { border: 1px solid rgba(128,128,128,.45); border-radius: 4px; overflow: hidden; margin-top: 4px; }
+	#rolesWindow #rlList .adminDivBlock { padding: 8px 10px; }
+	#rolesWindow .rlRow { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 	#rolesWindow .rlWho { flex: 1 1 280px; min-width: 0; }
 	#rolesWindow .rlEmpty { padding: 8px 4px; opacity: .8; }
 	#rolesWindow .rlAdd { margin-top: 12px; }
@@ -23,6 +26,10 @@ Kendo UI Core has no grid (the Grid is in the paid Kendo UI), so the list is row
 	.rlEdit .rlCap { display: grid; grid-template-columns: auto 1fr; column-gap: 8px; align-items: start; margin: 0 0 10px; max-width: 95%; }
 	.rlEdit .rlCap .k-checkbox { margin-top: .2em; }
 	.rlEdit .rlCap .k-form-hint { display: block; margin: 0; grid-column: 2; }
+	/* The capabilities alternate too, in a frame, like the list of roles (2026-12-13, owner). */
+	.rlEdit .rlFrame { border: 1px solid rgba(128,128,128,.45); border-radius: 4px; overflow: hidden; max-width: 95%; }
+	.rlEdit .rlFrame .adminDivBlock { padding: 8px 10px; }
+	.rlEdit .rlFrame .rlCap { margin: 0; max-width: none; }
 	.rlEdit ul { margin: 0 0 6px; padding-left: 1.3em; }
 	.rlEdit blockquote { margin: 0 0 14px; }
 	.rlEdit blockquote p { margin: 0; }
@@ -77,6 +84,7 @@ Kendo UI Core has no grid (the Grid is in the paid Kendo UI), so the list is row
 			var box = $("#rlList").empty();
 			if (!r.success) { box.append($('<div class="rlEmpty"></div>').text(r.message || "Couldn't be loaded.")); return; }
 			roles = r.roles || []; capabilities = r.capabilities || []; isOwner = !!r.isOwner;
+			var frame = roles.length ? $('<div class="rlFrame"></div>').appendTo(box) : box;
 			$.each(roles, function (i, role) {
 				var row = $('<div class="rlRow"></div>').attr("data-role", role.name);
 				var count = !role.locked ? plural(role.capabilities.length, "capability", "capabilities") : (role.capabilities.length >= capabilities.length ? "Every capability" : "Every capability but Manage Plugins");
@@ -89,7 +97,7 @@ Kendo UI Core has no grid (the Grid is in the paid Kendo UI), so the list is row
 				);
 				var button = $('<button type="button" class="k-button k-primary normalFontWeight rlOpen" title="What this role may do, and who has it"><i class="fontAwesomeIcon fas fa-user-shield"></i>Edit</button>')
 					.on("click", function () { openRole(role.id); });
-				box.append(row.append(who, button));
+				$('<div class="adminDivBlock"></div>').addClass(i % 2 ? "k-alt" : "k-content").append(row.append(who, button)).appendTo(frame);
 			});
 			if (then) { then(); }
 		});
@@ -115,6 +123,7 @@ Kendo UI Core has no grid (the Grid is in the paid Kendo UI), so the list is row
 		if (role.locked) {
 			box.append($('<blockquote class="k-notification-info"></blockquote>').append($("<p></p>").text("Administrators may always do everything but manage plugins, so that someone can always change roles and settings.")));
 		}
+		var capFrame = $('<div class="rlFrame"></div>').appendTo(box);
 		$.each(capabilities, function (i, cap) {
 			// Manage plugins (2026-12-10): any role may have it, the Administrator role too, but only the blog's owner changes it.
 			var plugins = cap.name === PLUGINS;
@@ -122,7 +131,8 @@ Kendo UI Core has no grid (the Grid is in the paid Kendo UI), so the list is row
 			var locked = plugins ? !isOwner : role.locked;
 			var check = $('<input type="checkbox" class="k-checkbox rlCapBox">').attr("id", "rlCap_" + cap.id).attr("data-name", cap.name).val(cap.id).prop("checked", on).prop("disabled", locked);
 			var about = cap.about + (plugins && !isOwner ? " Only the blog's owner can change this." : "");
-			$('<div class="rlCap"></div>').append(check, $("<label></label>").attr("for", "rlCap_" + cap.id).text(cap.label), $('<span class="k-form-hint"></span>').text(about)).appendTo(box);
+			var capRow = $('<div class="rlCap"></div>').append(check, $("<label></label>").attr("for", "rlCap_" + cap.id).text(cap.label), $('<span class="k-form-hint"></span>').text(about));
+			$('<div class="adminDivBlock"></div>').addClass(i % 2 ? "k-alt" : "k-content").append(capRow).appendTo(capFrame);
 		});
 
 		if (id) {
