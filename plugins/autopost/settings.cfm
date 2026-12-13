@@ -28,6 +28,15 @@ stores it. Passwords and tokens are never written into this page: a saved one sh
 	};
 	apLabels = { "handle": "Handle", "service": "Server", "server": "Server", "author": "Post as", "pageId": "Page id",
 	"appPassword": "App password", "token": "Access token", "apiKey": "API key", "apiSecret": "API key secret", "accessToken": "Access token", "accessSecret": "Access token secret" };
+	// The Mastodon card is the owner's own account, posted to with a token; the blog's own fediverse account (the Fediverse plugin)
+	// sends by itself. Owner, 2026-12-13, who took one for the other: relabel it, and say so on the card when Fediverse is on.
+	apLabelOf = function (required struct net) {
+		return net.key eq "mastodon" ? net.label & " (your account)" : net.label;
+	};
+	apFediverseOn = false;
+	try {
+		apFediverseOn = application.blog.plugins.isPluginName("fediverse") and application.blog.plugins.isEnabled("fediverse");
+	} catch (any cfcatch) {}
 	apHints = { "handle": "eg. yourname.bsky.social", "service": "Leave it empty for bsky.social.", "server": "eg. mastodon.social",
 	"author": "Leave it empty to post as yourself, or urn:li:organization: and a number for a company page.", "pageId": "Only digits." };
 </cfscript>
@@ -63,12 +72,13 @@ stores it. Passwords and tokens are never written into this page: a saved one sh
 		what you typed, even before you save. <a href="#apHelpUrl#" target="_blank" rel="noopener">Learn more</a></p>
 		<div class="apCards">
 		<cfloop array="#apNetworks#" index="apNet">
-			<div class="apCard<cfif apNet.on> apIsOn</cfif>" id="apCard_#apNet.key#" data-net="#apNet.key#" data-label="#encodeForHtmlAttribute(apNet.label)#">
+			<div class="apCard<cfif apNet.on> apIsOn</cfif>" id="apCard_#apNet.key#" data-net="#apNet.key#" data-label="#encodeForHtmlAttribute(apLabelOf(apNet))#">
 				<div class="apCardHead">
-					<h4>#encodeForHtml(apNet.label)#</h4>
+					<h4>#encodeForHtml(apLabelOf(apNet))#</h4>
 					<span><input type="checkbox" class="k-checkbox apOn apTrack" id="apOn_#apNet.key#" data-net="#apNet.key#"<cfif apNet.on> checked</cfif>> <label for="apOn_#apNet.key#">On</label></span>
 				</div>
 				<p class="k-form-hint apNeeds">#encodeForHtml(apNeeds[apNet.key])# <a href="#apHelpUrl####apNet.key#" target="_blank" rel="noopener">How to get this</a></p>
+				<cfif apNet.key eq "mastodon" and apFediverseOn><p class="k-form-hint apNeeds apFediNote">The blog's own fediverse account is set up under Fediverse below, and needs no token.</p></cfif>
 				<cfloop array="#apNet.fields#" index="apField">
 					<div class="apRow">
 						<label for="ap_#apNet.key#_#apField#">#apLabels[apField]#</label>
@@ -148,7 +158,7 @@ stores it. Passwords and tokens are never written into this page: a saved one sh
 		<td class="#apClass#">
 			<div class="apSendTo">
 			<cfloop array="#apNetworks#" index="apNet">
-				<span><input type="checkbox" class="k-checkbox apTo" id="apTo_#apNet.key#" value="#apNet.key#"<cfif apNet.on> checked</cfif>> <label for="apTo_#apNet.key#">#encodeForHtml(apNet.label)#</label></span>
+				<span><input type="checkbox" class="k-checkbox apTo" id="apTo_#apNet.key#" value="#apNet.key#"<cfif apNet.on> checked</cfif>> <label for="apTo_#apNet.key#">#encodeForHtml(apLabelOf(apNet))#</label></span>
 			</cfloop>
 			</div>
 			<div class="k-form-hint">The networks that are on are ticked.</div>
