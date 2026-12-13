@@ -21,6 +21,11 @@
 	"sends": [
 		"To each network you turn on: the post's title, description, hashtags, link and cover picture, with your token for that network."
 	],
+	"integration": {
+		"title": "Post to social media",
+		"order": 10,
+		"offText": "Galaxie can post each new post to Bluesky, Mastodon, LinkedIn, X, a Facebook Page, Threads and Instagram when it goes live."
+	},
 	"homepage": "https://www.gregoryalexander.com",
 	"requires": "5.07"
 }

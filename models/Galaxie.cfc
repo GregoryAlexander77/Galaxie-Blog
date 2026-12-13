@@ -83,6 +83,8 @@ component displayName="Galaxie" output="true" hint="Galaxie Blog's main cfc. Han
 		}
 		// Plugins (2026-11-23): loaded by ensureListeners, which Application.cfc calls once application.blog is in place.
 		this.plugins = createObject("component", application.modelsComponentPath & ".services.Plugins").init();
+		// The rows plugins keep for themselves (2026-12-13, ActivityPub plan Stage 0): the PluginRecord table.
+		this.pluginRecords = createObject("component", application.modelsComponentPath & ".services.PluginRecords").init();
 		// Share buttons under posts (2026-11-23): models/services/Sharing.cfc.
 		this.sharing = createObject("component", application.modelsComponentPath & ".services.Sharing").init();
 		this.posts = createObject("component", application.modelsComponentPath & ".services.Posts").init(this);

@@ -52,53 +52,51 @@ which now points here. --->
 	#integrationsWindow code.igApiUrl { word-break: break-all; }
 </style>
 <cfscript>
-	// Post to social media (2026-12-12): there only when the autopost plugin is in the plugins folder. Its settings need the plugin on,
-	// and someone who may manage plugins (api/Plugins.cfc pluginAction checks the same).
-	igSocial = "";
-	if (application.blog.plugins.hasAdminPage("autopost")) {
-		if (not application.blog.plugins.canManage()) {
-			igSocial = "notAllowed";
-		} else if (not isObject(application.blog.plugins.getLoaded("autopost"))) {
-			igSocial = "off";
-		} else {
-			igSocial = "on";
-		}
+	// The plugins with a card here (2026-12-13, Plugins.cfc getIntegrations): Post to social media (autopost) and the Fediverse, each
+	// there only when its plugin is in the plugins folder. Their settings need the plugin on, and someone who may manage plugins
+	// (api/Plugins.cfc pluginAction checks the same). 2026-12-12: autopost's was written here by name.
+	igPlugins = [];
+	try {
+		igPlugins = application.blog.plugins.getIntegrations();
+	} catch (any cfcatch) {
+		igPlugins = [];
 	}
+	igSocial = arrayLen(igPlugins) ? "yes" : "";
 </cfscript>
 <cfoutput>
 <table class="k-content adminBlocks" width="100%" cellpadding="5" cellspacing="0" border="0" style="table-layout: fixed">
 	<colgroup><col style="width: 20%"><col></colgroup>
 </cfoutput>
-	<cfif igSocial eq "on">
-		<cftry>
-			<cfset plugin = application.blog.plugins.getContext("autopost")>
-			<cfset apClass = igBlockClass>
-			<cfinclude template="../../plugins/autopost/settings.cfm">
-			<cfcatch type="any">
-				<cflog file="galaxiePlugins" type="error" text="autopost settings in Integrations: #cfcatch.message#">
-				<cfoutput><tr data-ig="social"><td colspan="2" class="#igBlockClass#">
-					<h4 class="adminBlockHeading">Post to social media</h4>
-					The auto-post settings have a problem: #encodeForHtml(cfcatch.message)#
-				</td></tr></cfoutput>
-			</cfcatch>
-		</cftry>
-	<cfelseif len(igSocial)>
-		<cfoutput><tr data-ig="social"><td colspan="2" class="#igBlockClass#">
-			<h4 class="adminBlockHeading">Post to social media</h4>
-			<cfif igSocial eq "off">
-				Galaxie can post each new post to Bluesky, Mastodon, LinkedIn, X, a Facebook Page, Threads and Instagram when it goes live.
-				Turn on <strong>Auto-post to social media</strong> in Plugins, then open Integrations again: a card for each network shows here.
-				<div class="igSectionButtons"><button type="button" class="k-button normalFontWeight" id="igOpenPlugins" title="Open the Plugins window"><i class="fontAwesomeIcon fas fa-puzzle-piece"></i>Open Plugins</button></div>
-			<cfelse>
-				Posting to social media is set up by the blog's owner, or by someone whose role may manage plugins.
-			</cfif>
-		</td></tr></cfoutput>
-	</cfif>
-<cfoutput>
-	<cfif len(igSocial)>
+	<cfloop array="#igPlugins#" index="igPlugin">
+		<cfif igPlugin.state eq "on">
+			<cftry>
+				<cfset plugin = application.blog.plugins.getContext(igPlugin.name)>
+				<cfset apClass = igBlockClass>
+				<cfinclude template="../../plugins/#igPlugin.name#/settings.cfm">
+				<cfcatch type="any">
+					<cflog file="galaxiePlugins" type="error" text="#igPlugin.name# settings in Integrations: #cfcatch.message#">
+					<cfoutput><tr data-ig="plugin-#igPlugin.name#"><td colspan="2" class="#igBlockClass#">
+						<h4 class="adminBlockHeading">#encodeForHtml(igPlugin.title)#</h4>
+						Its settings have a problem: #encodeForHtml(cfcatch.message)#
+					</td></tr></cfoutput>
+				</cfcatch>
+			</cftry>
+		<cfelse>
+			<cfoutput><tr data-ig="plugin-#igPlugin.name#"><td colspan="2" class="#igBlockClass#">
+				<h4 class="adminBlockHeading">#encodeForHtml(igPlugin.title)#</h4>
+				<cfif igPlugin.state eq "off">
+					#encodeForHtml(igPlugin.offText)#
+					Turn on <strong>#encodeForHtml(application.blog.plugins.getPluginTitle(igPlugin.name))#</strong> in Plugins, then open Integrations again: its settings show here.
+					<div class="igSectionButtons"><button type="button" class="k-button normalFontWeight igOpenPlugins" title="Open the Plugins window"><i class="fontAwesomeIcon fas fa-puzzle-piece"></i>Open Plugins</button></div>
+				<cfelse>
+					#encodeForHtml(igPlugin.title)# is set up by the blog's owner, or by someone whose role may manage plugins.
+				</cfif>
+			</td></tr></cfoutput>
+		</cfif>
 		<cfset igBlockClass = HtmlUtilsObj.getKendoClass(igBlockClass)>
-		<tr data-ig="intro" class="blockSpacer"><td colspan="2" class="#igBlockClass# border"></td></tr>
-	</cfif>
+		<cfoutput><tr data-ig="spacer-#igPlugin.name#" class="blockSpacer"><td colspan="2" class="#igBlockClass# border"></td></tr></cfoutput>
+	</cfloop>
+<cfoutput>
 
 	<!--- What this is --->
 	<tr data-ig="intro"><td colspan="2" class="#igBlockClass#">
@@ -291,7 +289,9 @@ which now points here. --->
 	// One color per section, alternating, counting only the sections that are showing (owner's rule): the form, the secret and
 	// the delivery log come and go, so the colors are set again each time.
 	function recolor() {
-		var order = ["social", "socialopts", "socialsend", "socialhist", "intro", "list", "form", "log", "help", "api", "apichanges", "apitokens", "apiform"];
+		// Each section in the order it is in the window (2026-12-13: the plugins' cards add their own, eg. social, fedi).
+		var order = [];
+		$('#integrationsWindow tr[data-ig]').each(function () { var name = $(this).attr("data-ig"); if (name.indexOf("spacer-") !== 0 && order.indexOf(name) < 0) { order.push(name); } });
 		var color = "k-content";
 		$.each(order, function (i, name) {
 			var rows = $('#integrationsWindow tr[data-ig="' + name + '"]').filter(function () { return $(this).css("display") !== "none"; });
@@ -711,8 +711,8 @@ which now points here. --->
 		});
 	});
 
-	// Post to social media is off: open Plugins to turn it on (2026-12-12).
-	$("#igOpenPlugins").on("click", function () {
+	// A plugin with a card here is off: open Plugins to turn it on (2026-12-12; any plugin's card, 2026-12-13).
+	$("#integrationsWindow").on("click", ".igOpenPlugins", function () {
 		var win = $(this).closest(".k-window-content").data("kendoWindow");
 		if (win) { win.close(); }
 		createAdminInterfaceWindow(134);

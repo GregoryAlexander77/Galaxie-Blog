@@ -14,6 +14,16 @@
 		plugin.getPost(postId)                      a live post or page: { id, title, description, url, image, isPage, membersOnly, ... }
 		plugin.getRecentPosts(10)                   the newest live posts, the same shape, at most 50
 		plugin.notify("Title", "What happened")     a notice to the administrators who may manage plugins
+
+	2026-12-13 (ActivityPub plan, Stage 0):
+		plugin.getPost(postId, true)                the same, with "html": the post's HTML as the feeds give it
+		plugin.routeUrl("/fediverse/actor")         the address of one of the plugin's public routes (plugin.json "routes")
+		plugin.saveRecord / getRecord / findRecords / countRecords / deleteRecord / deleteRecords   rows of its own (PluginRecords.cfc)
+		plugin.every(1, "onTick")                   calls onTick(plugin) every minute (or more), from the blog's recurring task
+		plugin.http({ url, method, headers, body }) calls another site: { status, headers, body, error }; never this server's network
+		plugin.addComment({ postId, ... })          adds a comment that came from somewhere else (see addComment)
+		plugin.getComment(commentId) / changeComment(commentId, text, backToModeration) / removeComment(commentId)
+		plugin.getProfile()                         the blog's name, description, address and owner, for a profile elsewhere
 */
 component displayName="PluginContext" output="false" hint="What a plugin gets from Galaxie (2026-11-23): events, settings, its log and a few facts about the blog." {
 
@@ -65,8 +75,12 @@ component displayName="PluginContext" output="false" hint="What a plugin gets fr
 	/**
 	 * @hint A live post or page by its id, as the API gives it (without the HTML), or an empty struct when it isn't public.
 	 */
-	public struct function getPost(required numeric postId) output="false" {
-		return application.blog.publicApi.getPublicPost(arguments.postId);
+	public struct function getPost(required numeric postId, boolean withHtml = false) output="false" {
+		var post = application.blog.publicApi.getPublicPost(arguments.postId);
+		if (arguments.withHtml and not structIsEmpty(post)) {
+			post["html"] = application.blog.publicApi.getPublicPostHtml(arguments.postId);
+		}
+		return post;
 	}
 
 	public array function getRecentPosts(numeric count = 10) output="false" {
@@ -92,6 +106,177 @@ component displayName="PluginContext" output="false" hint="What a plugin gets fr
 
 	public string function getAssetUrl(required string fileName) output="false" {
 		return (application.baseUrl ?: "") & "/plugins/" & variables.name & "/assets/" & arguments.fileName;
+	}
+
+	// ********************************************************************************************
+	//	2026-12-13 (ActivityPub plan, Stage 0)
+	// ********************************************************************************************
+
+	/**
+	 * @hint The address one of this plugin's public routes (plugin.json "routes") is reached at, eg. routeUrl("/fediverse/actor").
+	 */
+	public string function routeUrl(required string path) output="false" {
+		return variables.plugins.routeUrl(arguments.path);
+	}
+
+	// Rows of the plugin's own (models/services/PluginRecords.cfc). kind: a short name of its choosing ("follower"); key: unique within the kind.
+
+	public struct function saveRecord(required string kind, required string key, required struct body, struct options = {}) output="false" hint="options: ref1, ref2 (two short values to look it up by), dueAt, attempts." {
+		return application.blog.pluginRecords.save(variables.name, arguments.kind, arguments.key, arguments.body, arguments.options);
+	}
+
+	public struct function getRecord(required string kind, required string key) output="false" hint="The record's body with _key, _ref1, _ref2, _dueAt, _attempts, _created and _updated, or {}." {
+		return application.blog.pluginRecords.get(variables.name, arguments.kind, arguments.key);
+	}
+
+	public array function findRecords(required string kind, struct filter = {}) output="false" hint="filter: key, ref1, ref2, dueBefore, olderThanDays, max (100), order (newest, oldest, created, due)." {
+		return application.blog.pluginRecords.find(variables.name, arguments.kind, arguments.filter);
+	}
+
+	public numeric function countRecords(required string kind, struct filter = {}) output="false" {
+		return application.blog.pluginRecords.count(variables.name, arguments.kind, arguments.filter);
+	}
+
+	public void function deleteRecord(required string kind, required string key) output="false" {
+		application.blog.pluginRecords.delete(variables.name, arguments.kind, arguments.key);
+	}
+
+	public numeric function deleteRecords(required string kind, struct filter = {}) output="false" hint="Every record of the kind that matches the filter (ref1, ref2, olderThanDays, dueBefore); an empty filter deletes them all." {
+		return application.blog.pluginRecords.deleteMany(variables.name, arguments.kind, arguments.filter);
+	}
+
+	public void function keepNewestRecords(required string kind, required numeric keep) output="false" hint="Deletes all but the newest records of the kind." {
+		application.blog.pluginRecords.keepNewest(variables.name, arguments.kind, arguments.keep);
+	}
+
+	/**
+	 * @hint Calls the plugin's function (by name) every few minutes, with this PluginContext: onTick(plugin). Call it in onLoad.
+	 */
+	public void function every(required numeric minutes, required string functionName) output="false" {
+		variables.plugins.every(variables.name, arguments.minutes, arguments.functionName);
+	}
+
+	/**
+	 * @hint Calls another site: { url, method, headers, body, timeout, maxBytes }. Returns { status, headers, body, error }. Never
+	 * follows a redirect, and never reaches this server's own network. Never throws.
+	 */
+	public struct function http(required struct args) output="false" {
+		return variables.plugins.http(arguments.args);
+	}
+
+	/**
+	 * @hint The blog, for a profile on another site: { name, description, url, owner, ownerUserName, version }.
+	 */
+	public struct function getProfile() output="false" {
+		var owner = "";
+		var ownerUserName = "";
+		var rows = [];
+		try {
+			rows = application.blog.users.getBlogOwner();
+			if (arrayLen(rows)) {
+				owner = toString(rows[1]["FullName"] ?: rows[1]["UserName"] ?: "");
+				ownerUserName = toString(rows[1]["UserName"] ?: "");
+			}
+		} catch (any ownerError) {}
+		return {
+			"name": toString(application.BlogDbObj.getBlogTitle()),
+			"description": toString(application.BlogDbObj.getBlogDescription() ?: ""),
+			"url": toString(application.blogHostUrl ?: ""),
+			"owner": owner,
+			"ownerUserName": ownerUserName,
+			"version": toString(application.blog.getVersion())
+		};
+	}
+
+	// Comments that come from somewhere else (a reply on the fediverse). They go through the blog's own comment code: the spam list,
+	// the admin notification, the emails to the post's subscribers once approved, and the comment.added event.
+
+	/**
+	 * @hint Adds a comment. args: postId, parentCommentId (0), name, website (their profile), text (plain text: what they wrote),
+	 * sourceKey (who they are there, eg. alice@example.social: their comments are kept under one commenter), approved (false:
+	 * it waits in moderation even when the blog doesn't moderate comments). Returns the new comment's id. Throws when the post
+	 * doesn't exist or take comments, or the spam list stops it.
+	 */
+	public numeric function addComment(required struct args) output="false" {
+		var key = left(reReplace(lCase(toString(arguments.args.sourceKey ?: createUUID())), "[^a-z0-9._-]+", ".", "all"), 90);
+		var approved = isBoolean(arguments.args.approved ?: "") and arguments.args.approved;
+		return application.blog.comments.addComment(
+			postId = int(val(arguments.args.postId ?: 0)),
+			name = left(trim(toString(arguments.args.name ?: "Someone")), 125),
+			// No address: comments from elsewhere get one that can't receive mail (.invalid), so nothing is ever sent to it.
+			email = key & "@" & lCase(variables.name) & ".invalid",
+			website = left(trim(toString(arguments.args.website ?: "")), 255),
+			comments = toString(arguments.args.text ?: ""),
+			subscribe = false,
+			overrideModeration = approved,
+			forceModeration = not approved,
+			parentCommentId = int(val(arguments.args.parentCommentId ?: 0))
+		);
+	}
+
+	/**
+	 * @hint One comment: { id, postId, parentCommentId (the comment that starts its thread, or 0), text (as stored), html (as shown),
+	 * name, website, approved, removed, byAdmin (written by someone signed in to the admin site), date }, or {} when there is none.
+	 */
+	public struct function getComment(required numeric commentId) output="false" {
+		var comment = entityLoadByPK("Comment", javaCast("int", int(val(arguments.commentId))));
+		var commenter = "";
+		if (isNull(comment)) {
+			return {};
+		}
+		commenter = comment.getCommenterRef();
+		return {
+			"id": comment.getCommentId(),
+			"postId": isNull(comment.getPostRef()) ? 0 : comment.getPostRef().getPostId(),
+			"parentCommentId": val(comment.getParentCommentRef() ?: 0),
+			"text": toString(comment.getComment() ?: ""),
+			"html": application.Udf.formatComment(toString(comment.getComment() ?: "")),
+			"name": isNull(commenter) ? "" : toString(commenter.getFullName() ?: ""),
+			"website": isNull(commenter) ? "" : toString(commenter.getWebsite() ?: ""),
+			"approved": isBoolean(comment.getApproved() ?: "") and comment.getApproved(),
+			"removed": isBoolean(comment.getRemove() ?: "") and comment.getRemove(),
+			"byAdmin": not isNull(comment.getUserRef()),
+			"date": comment.getDatePosted()
+		};
+	}
+
+	/**
+	 * @hint Changes a comment's text (plain text, as for addComment). backToModeration: it stops showing until it's approved again.
+	 */
+	public boolean function changeComment(required numeric commentId, required string text, boolean backToModeration = false) output="false" {
+		var comment = entityLoadByPK("Comment", javaCast("int", int(val(arguments.commentId))));
+		if (isNull(comment)) {
+			return false;
+		}
+		transaction {
+			comment.setComment(encodeForHTML(arguments.text));
+			if (arguments.backToModeration) {
+				comment.setApproved(false);
+			}
+			entitySave(comment);
+		}
+		try {
+			application.blog.flushGalaxieCache(type = "comment", postId = comment.getPostRef().getPostId());
+		} catch (any cacheError) {}
+		return true;
+	}
+
+	/**
+	 * @hint Takes a comment off the page (it is marked removed, as the comment window does).
+	 */
+	public boolean function removeComment(required numeric commentId) output="false" {
+		var comment = entityLoadByPK("Comment", javaCast("int", int(val(arguments.commentId))));
+		if (isNull(comment)) {
+			return false;
+		}
+		transaction {
+			comment.setRemove(true);
+			entitySave(comment);
+		}
+		try {
+			application.blog.flushGalaxieCache(type = "comment", postId = comment.getPostRef().getPostId());
+		} catch (any cacheError) {}
+		return true;
 	}
 
 }

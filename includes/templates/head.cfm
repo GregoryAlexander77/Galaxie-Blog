@@ -255,6 +255,22 @@ a hero cover image, or one typed into a directive) gets the blog's scheme and ho
 <link rel="alternate" type="application/rss+xml" title="RSS" href="#replaceNoCase(thisUrl, '/index.cfm', '')#/rss.cfm?mode=full" />
 <link rel="alternate" type="application/atom+xml" title="Atom" href="#replaceNoCase(thisUrl, '/index.cfm', '')#/atom.cfm?mode=full" />
 <cfsilent>
+<!--- What plugins add to the head (2026-12-13, Plugins.cfc headTags), eg. the Fediverse plugin's link to a post's ActivityPub version. --->
+<cfscript>
+	pluginHeadTags = "";
+	try {
+		if (structKeyExists(application, "blog") and structKeyExists(application.blog, "plugins")) {
+			pluginHeadTags = application.blog.plugins.headTags({
+				"mode": getPageMode(),
+				"postId": (getPageMode() neq "blog" and isDefined("getPost") and isArray(getPost) and arrayLen(getPost)) ? val(getPost[1]["PostId"]) : 0,
+				"url": isDefined("canonicalUrl") ? canonicalUrl : ""
+			});
+		}
+	} catch (any cfcatch) {
+		pluginHeadTags = "";
+	}
+</cfscript>
+</cfsilent>#pluginHeadTags#<cfsilent>
 <!--- We are only including the top level ld json when we are not in blog mode. The ld json will be in the body of the post.  ---->
 <cfscript>
 	if (getPageMode() eq 'blog') {

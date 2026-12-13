@@ -8,8 +8,14 @@
 		              without them still works: the list shows the description's first sentence.
 		Plugin.cfc    the plugin itself (see plugins/README.md and the example in plugins/example/)
 		admin.cfm     optional: its settings page, opened from the Plugins window (window 134) in window 135
+		settings.cfm  optional (2026-12-13): its card in Integrations, when plugin.json has "integration" (see getIntegrations)
 		assets/       optional: its pictures, scripts and styles, which the web may read (nothing else in plugins/ is: see
 		              Application.cfc stopPluginCode)
+
+	2026-12-13 (ActivityPub plan, Stage 0): plugin.json may also name "routes", public addresses the plugin answers through
+	route.cfm (findRoute, and the plugin's onRequest), and "integration", a card in Integrations. A plugin may add tags to the
+	page head (headTags), run something every few minutes (every / runTicks, through the recurring task galaxiePlugins<blogId>)
+	and call other sites with http(), which refuses this server's own network.
 
 	A plugin is off until the blog's owner turns it on in the Plugins window (or an administrator, when the owner allows it).
 	Turned on, it is made once per start of the blog (ensureLoaded, called on every request but cheap after the first) and its
@@ -49,6 +55,7 @@ component displayName="Plugins" output="false" hint="Plugins (2026-11-23): finds
 				return;
 			}
 			application.galaxiePlugins = {};
+			application.galaxiePluginTicks = {};
 			try {
 				for (row in ormExecuteQuery("FROM Plugin WHERE BlogRef = :blogId AND Enabled = :yes ORDER BY Name", { blogId: javaCast("int", blogId()), yes: true })) {
 					loadOne(row.getName(), arguments.hooks);
@@ -73,7 +80,7 @@ component displayName="Plugins" output="false" hint="Plugins (2026-11-23): finds
 			if (structKeyExists(instance, "onLoad")) {
 				instance.onLoad(context);
 			}
-			application.galaxiePlugins[arguments.name] = { instance: instance, context: context, loaded: now() };
+			application.galaxiePlugins[arguments.name] = { instance: instance, context: context, loaded: now(), manifest: readManifest(arguments.name) };
 		} catch (any pluginError) {
 			structDelete(application.galaxiePlugins, arguments.name);
 			turnOffAfterError(arguments.name, pluginError.message & (len(pluginError.detail ?: "") ? " " & pluginError.detail : ""));
@@ -292,6 +299,306 @@ component displayName="Plugins" output="false" hint="Plugins (2026-11-23): finds
 	}
 
 	// ********************************************************************************************
+	//	Public addresses (2026-12-13, ActivityPub plan Stage 0): route.cfm hands a request to the plugin that claims its path
+	// ********************************************************************************************
+
+	/**
+	 * @hint The loaded plugin that answers this path, from the "routes" in its plugin.json: { name, instance, context }, or {} when
+	 * none does. An exact route wins over a prefix ("/fediverse/*"), and a longer prefix over a shorter one.
+	 */
+	public struct function findRoute(required string path) output="false" {
+		var name = "";
+		var route = "";
+		var best = {};
+		var bestLength = -1;
+		var thisLength = 0;
+		var path = "/" & reReplace(trim(arguments.path), "^/+", "");
+		if (not structKeyExists(application, "galaxiePlugins")) {
+			return best;
+		}
+		for (name in application.galaxiePlugins) {
+			for (route in application.galaxiePlugins[name].manifest.routes ?: []) {
+				thisLength = -1;
+				if (right(route, 2) eq "/*") {
+					if (compareNoCase(path, left(route, len(route) - 2)) eq 0 or compareNoCase(left(path, len(route) - 1), left(route, len(route) - 1)) eq 0) {
+						thisLength = len(route) - 2;
+					}
+				} else if (compareNoCase(path, route) eq 0) {
+					thisLength = 100000;
+				}
+				if (thisLength gt bestLength) {
+					bestLength = thisLength;
+					best = { "name": name, "instance": application.galaxiePlugins[name].instance, "context": application.galaxiePlugins[name].context };
+				}
+			}
+		}
+		return best;
+	}
+
+	/**
+	 * @hint The address a plugin's route is reached at from outside: the blog's address and the path, as the rewrite rules give it
+	 * (eg. https://example.com/blog/fediverse/actor). A test copy without the rules can set the _galaxie setting pluginRoutesPlain
+	 * to 1, and gets <blog>/route.cfm?p=<path> instead.
+	 */
+	public string function routeUrl(required string path) output="false" {
+		var path = "/" & reReplace(trim(arguments.path), "^/+", "");
+		if (getSetting(variables.ownSettings, "pluginRoutesPlain", "0") eq "1") {
+			return (application.blogHostUrl ?: "") & "/route.cfm?p=" & path;
+		}
+		return (application.blogHostUrl ?: "") & path;
+	}
+
+	// ********************************************************************************************
+	//	The page head (2026-12-13): what plugins add to it
+	// ********************************************************************************************
+
+	/**
+	 * @hint The tags every loaded plugin with a headTags(page) function wants in the page head. page: { mode ("post" or "blog"),
+	 * postId (0 on the home and list pages), isPage, url }. A plugin that throws is left out and logged. Never throws.
+	 */
+	public string function headTags(required struct page) output="false" {
+		var out = "";
+		var name = "";
+		var item = "";
+		var tags = "";
+		if (not structKeyExists(application, "galaxiePlugins")) {
+			return out;
+		}
+		for (name in application.galaxiePlugins) {
+			item = application.galaxiePlugins[name];
+			if (structKeyExists(item.instance, "headTags")) {
+				try {
+					tags = item.instance.headTags(duplicate(arguments.page), item.context);
+					if (isSimpleValue(tags ?: "") and len(trim(tags ?: ""))) {
+						out &= trim(tags) & chr(10);
+					}
+				} catch (any tagError) {
+					cflog(file="galaxiePlugins", type="error", text="#name# headTags: #tagError.message#");
+				}
+			}
+		}
+		return out;
+	}
+
+	// ********************************************************************************************
+	//	Work every few minutes (2026-12-13): plugin.every(minutes, functionName)
+	// ********************************************************************************************
+
+	/**
+	 * @hint Asks for the plugin's function to be called every few minutes (at least 1), by the recurring task galaxiePlugins<blogId>
+	 * (api/pluginsRun.cfm, every minute). Called from a plugin's onLoad, so it is asked again each time the blog starts.
+	 */
+	public void function every(required string pluginName, required numeric minutes, required string functionName) output="false" {
+		var key = arguments.pluginName & "|" & arguments.functionName;
+		if (not structKeyExists(application, "galaxiePluginTicks")) {
+			application.galaxiePluginTicks = {};
+		}
+		application.galaxiePluginTicks[key] = {
+			"plugin": arguments.pluginName,
+			"method": arguments.functionName,
+			"minutes": max(1, int(val(arguments.minutes))),
+			"last": structKeyExists(application.galaxiePluginTicks, key) ? application.galaxiePluginTicks[key].last : ""
+		};
+		ensureTickTask();
+	}
+
+	/**
+	 * @hint Calls each plugin function that is due (see every). Each runs at most once at a time; one that throws is logged and the
+	 * others still run. Returns how many ran.
+	 */
+	public numeric function runTicks(boolean force = false) output="false" {
+		var key = "";
+		var tick = {};
+		var ran = 0;
+		var item = "";
+		if (not structKeyExists(application, "galaxiePluginTicks")) {
+			return 0;
+		}
+		for (key in structKeyArray(application.galaxiePluginTicks)) {
+			tick = application.galaxiePluginTicks[key] ?: {};
+			if (structIsEmpty(tick) or not structKeyExists(application.galaxiePlugins ?: {}, tick.plugin)) {
+				continue;
+			}
+			// A few seconds' leeway, so a task that runs every 60 seconds isn't skipped for being a second early.
+			if (not arguments.force and isDate(tick.last) and dateDiff("s", tick.last, now()) lt tick.minutes * 60 - 5) {
+				continue;
+			}
+			item = application.galaxiePlugins[tick.plugin];
+			try {
+				lock name="galaxiePluginTick_#application.applicationName#_#key#" type="exclusive" timeout="1" throwOnTimeout="true" {
+					tick.last = now();
+					invoke(item.instance, tick.method, { plugin: item.context });
+					ran++;
+				}
+			} catch (lock lockError) {
+				// Still running from the last time.
+			} catch (any tickError) {
+				cflog(file="galaxiePlugins", type="error", text="#tick.plugin# #tick.method#: #tickError.message# #tickError.detail ?: ''#");
+			}
+		}
+		return ran;
+	}
+
+	private void function ensureTickTask() output="false" hint="The recurring task that calls api/pluginsRun.cfm every minute, made once per start of the blog." {
+		var tasks = "";
+		var name = "galaxiePlugins" & blogId();
+		if (structKeyExists(application, "galaxiePluginTaskChecked")) {
+			return;
+		}
+		application.galaxiePluginTaskChecked = now();
+		try {
+			cfschedule(action="list", result="tasks");
+			local.existing = queryExecute("SELECT Task FROM tasks WHERE Task = :name", { name: { value: name, cfsqltype: "cf_sql_varchar" } }, { dbtype: "query" });
+			if (not local.existing.recordCount) {
+				cfschedule(action="update", task=name, operation="HTTPRequest", startDate=dateFormat(now()), startTime=timeFormat(now()), url="#application.blogHostUrl#/api/pluginsRun.cfm", interval="60");
+			}
+		} catch (any taskError) {
+			cflog(file="galaxiePlugins", type="error", text="The plugins' recurring task could not be made: #taskError.message#");
+		}
+	}
+
+	// ********************************************************************************************
+	//	Integrations (2026-12-13): plugins with a card there
+	// ********************************************************************************************
+
+	/**
+	 * @hint The plugins in the plugins folder whose plugin.json has "integration" and that have a settings.cfm, in their order:
+	 * { name, title, order, offText, state } where state is "on", "off" (installed, not turned on) or "notAllowed" (the signed-in
+	 * user may not manage plugins).
+	 */
+	public array function getIntegrations() output="false" {
+		var out = [];
+		var folder = "";
+		var info = {};
+		var allowed = canManage();
+		for (folder in folderNames()) {
+			info = readManifest(folder);
+			if (structIsEmpty(info.integration) or len(info.problem) or not fileExists(folderPath() & folder & "/settings.cfm")) {
+				continue;
+			}
+			arrayAppend(out, {
+				"name": folder,
+				"title": info.integration.title,
+				"order": info.integration.order,
+				"offText": info.integration.offText,
+				"state": not allowed ? "notAllowed" : (isObject(getLoaded(folder)) ? "on" : "off")
+			});
+		}
+		arraySort(out, function (a, b) {
+			return a.order eq b.order ? compareNoCase(a.title, b.title) : (a.order lt b.order ? -1 : 1);
+		});
+		return out;
+	}
+
+	public string function getPluginTitle(required string name) output="false" hint="The title in a plugin's plugin.json." {
+		return isPluginName(arguments.name) ? readManifest(arguments.name).title : "";
+	}
+
+	// ********************************************************************************************
+	//	Calling other sites (2026-12-13): plugin.http()
+	// ********************************************************************************************
+
+	/**
+	 * @hint Calls another site. args: url, method (GET), headers (struct), body (a string), timeout (seconds, 10, at most 60),
+	 * maxBytes (1,000,000). Never follows redirects; refuses addresses on this server's own network (unless the blog itself is on
+	 * one: a test copy). Returns { status (0 when there was no answer), headers (lower-case names), body, error }. Never throws.
+	 */
+	public struct function http(required struct args) output="false" {
+		var out = { "status": 0, "headers": {}, "body": "", "error": "" };
+		var address = trim(toString(arguments.args.url ?: ""));
+		var method = uCase(trim(toString(arguments.args.method ?: "GET")));
+		var headers = isStruct(arguments.args.headers ?: "") ? arguments.args.headers : {};
+		var timeout = min(60, max(1, int(val(arguments.args.timeout ?: 10))));
+		var maxBytes = max(1000, int(val(arguments.args.maxBytes ?: 1000000)));
+		var answer = {};
+		var name = "";
+		var problem = addressProblem(address);
+		if (len(problem)) {
+			out.error = problem;
+			return out;
+		}
+		if (not listFindNoCase("GET,POST,PUT,DELETE,HEAD,PATCH", method)) {
+			out.error = "Unknown method " & method & ".";
+			return out;
+		}
+		try {
+			cfhttp(method=method, url=address, timeout=timeout, redirect=false, throwOnError=false, charset="utf-8", result="answer", getAsBinary="never") {
+				for (name in headers) {
+					cfhttpparam(type="header", name=name, value=toString(headers[name]));
+				}
+				if (not structKeyExists(headers, "User-Agent")) {
+					cfhttpparam(type="header", name="User-Agent", value="Galaxie-Blog/" & application.blog.getVersion() & " (+" & (application.blogHostUrl ?: "") & ")");
+				}
+				if (len(arguments.args.body ?: "")) {
+					cfhttpparam(type="body", value=toString(arguments.args.body));
+				}
+			}
+			out.status = val(listFirst(answer.statusCode ?: "0", " "));
+			if (structKeyExists(answer, "responseHeader") and isStruct(answer.responseHeader)) {
+				for (name in answer.responseHeader) {
+					out.headers[lCase(name)] = isSimpleValue(answer.responseHeader[name]) ? toString(answer.responseHeader[name]) : "";
+				}
+			}
+			out.body = left(isSimpleValue(answer.fileContent ?: "") ? toString(answer.fileContent ?: "") : "", maxBytes);
+			if (out.status eq 0) {
+				out.error = len(answer.errorDetail ?: "") ? answer.errorDetail : "No answer from " & hostOf(address) & ".";
+			}
+		} catch (any callError) {
+			out.error = callError.message;
+		}
+		return out;
+	}
+
+	/**
+	 * @hint Why an address can't be called, or an empty string: it must be http(s), its server must be found, and it must not be on
+	 * this server's own network (unless the blog itself is: a test copy). The same rule as webhooks (Webhooks.cfc).
+	 */
+	public string function addressProblem(required string address) output="false" {
+		var host = hostOf(arguments.address);
+		var ips = "";
+		var ip = "";
+		if (not reFindNoCase("^https?://[^/ ]+", trim(arguments.address))) {
+			return "The address has to start with https:// (or http://).";
+		}
+		if (not len(host)) {
+			return "That address has no server name in it.";
+		}
+		if (blogIsOnPrivateNetwork()) {
+			return "";
+		}
+		try {
+			ips = createObject("java", "java.net.InetAddress").getAllByName(host);
+		} catch (any lookupError) {
+			return "The server name " & host & " couldn't be found.";
+		}
+		for (ip in ips) {
+			if (ip.isLoopbackAddress() or ip.isSiteLocalAddress() or ip.isLinkLocalAddress() or ip.isAnyLocalAddress() or ip.isMulticastAddress()) {
+				return "That address is on this server's own network, which a plugin isn't allowed to reach.";
+			}
+		}
+		return "";
+	}
+
+	private boolean function blogIsOnPrivateNetwork() output="false" hint="A test copy (localhost, a private address) may call its own network." {
+		var host = hostOf(application.blogHostUrl ?: "");
+		var ip = "";
+		if (not len(host)) {
+			return false;
+		}
+		try {
+			ip = createObject("java", "java.net.InetAddress").getByName(host);
+			return ip.isLoopbackAddress() or ip.isSiteLocalAddress();
+		} catch (any lookupError) {
+			return false;
+		}
+	}
+
+	public string function hostOf(required string address) output="false" {
+		var match = reFindNoCase("^https?://([^/:?##]+)", trim(arguments.address), 1, true);
+		return match.pos[1] and arrayLen(match.pos) gt 1 ? mid(trim(arguments.address), match.pos[2], match.len[2]) : "";
+	}
+
+	// ********************************************************************************************
 	//	Helpers
 	// ********************************************************************************************
 
@@ -333,7 +640,7 @@ component displayName="Plugins" output="false" hint="Plugins (2026-11-23): finds
 	}
 
 	private struct function readManifest(required string name) output="false" {
-		var info = { "name": arguments.name, "title": arguments.name, "version": "", "author": "", "description": "", "summary": "", "homepage": "", "requires": "", "does": [], "doesNot": [], "sends": [], "problem": "", "hasAdminPage": javaCast("boolean", hasAdminPage(arguments.name)) };
+		var info = { "name": arguments.name, "title": arguments.name, "version": "", "author": "", "description": "", "summary": "", "homepage": "", "requires": "", "does": [], "doesNot": [], "sends": [], "problem": "", "hasAdminPage": javaCast("boolean", hasAdminPage(arguments.name)), "routes": [], "integration": {} };
 		var json = {};
 		var key = "";
 		var line = "";
@@ -353,6 +660,23 @@ component displayName="Plugins" output="false" hint="Plugins (2026-11-23): finds
 						}
 					}
 				}
+			}
+			// Public addresses (2026-12-13): "/.well-known/webfinger" (exactly that) or "/fediverse/*" (that and anything under it).
+			// Only plain paths: letters, digits, dots, dashes, underscores and slashes, starting with a slash.
+			if (structKeyExists(json, "routes") and isArray(json.routes)) {
+				for (line in json.routes) {
+					if (isSimpleValue(line) and reFind("^/[A-Za-z0-9._/-]{1,100}(/\*)?$", trim(line)) and not find("..", line) and arrayLen(info.routes) lt 20) {
+						arrayAppend(info.routes, trim(line));
+					}
+				}
+			}
+			// A card in Integrations (2026-12-13): { "title": "...", "order": 10, "offText": "What it does, for when it's off." }.
+			if (structKeyExists(json, "integration") and isStruct(json.integration)) {
+				info.integration = {
+					"title": left(trim(toString(json.integration.title ?: info.title)), 100),
+					"order": val(json.integration.order ?: 50),
+					"offText": left(trim(toString(json.integration.offText ?: "")), 500)
+				};
 			}
 		} catch (any readError) {
 			info.problem = "Its plugin.json can't be read: " & readError.message;
@@ -430,6 +754,7 @@ component displayName="Plugins" output="false" hint="Plugins (2026-11-23): finds
 		application.blog.hooks.clear();
 		structDelete(application, "galaxiePluginsLoaded");
 		application.galaxiePlugins = {};
+		application.galaxiePluginTicks = {};
 	}
 
 	private numeric function blogId() output="false" {

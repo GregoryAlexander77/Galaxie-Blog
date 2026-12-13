@@ -326,7 +326,7 @@ component displayName="Comments" output="true" hint="Comments, replies, moderati
 		return Data;
 	}
 
-	public numeric function addComment(required numeric postId, required string name, required string email, required string website, required string comments, string user="", required boolean subscribe, boolean subscribeOnly="false", boolean overrideModeration="false", numeric parentCommentId="0" hint="A reply (2026-10-22): the comment it answers. A reply to a reply joins the same thread (one level).", boolean sendEmail="true" hint="Sometimes you will want to override sending email out, for example, when importing data when upgrading to a newer version of the blog", any datePosted="" cfsqltype="cf_sql_varchar" maxlength="210", boolean showPendingPosts="false") output="false" hint="Adds a comment." {
+	public numeric function addComment(required numeric postId, required string name, required string email, required string website, required string comments, string user="", required boolean subscribe, boolean subscribeOnly="false", boolean overrideModeration="false", numeric parentCommentId="0" hint="A reply (2026-10-22): the comment it answers. A reply to a reply joins the same thread (one level).", boolean sendEmail="true" hint="Sometimes you will want to override sending email out, for example, when importing data when upgrading to a newer version of the blog", any datePosted="" cfsqltype="cf_sql_varchar" maxlength="210", boolean showPendingPosts="false", boolean forceModeration="false" hint="2026-12-13: it waits for approval even when the blog doesn't moderate comments (a plugin's comment from elsewhere, eg. a reply on the fediverse).") output="false" hint="Adds a comment." {
 		// //*****************************************************************************************
 		// 	Prepare the arguments
 		// //******************************************************************************************
@@ -370,7 +370,9 @@ component displayName="Comments" output="true" hint="Comments, replies, moderati
 				arguments.subscribe = 0;
 			}
 			// The comment will be automatically approved if: the admin created the subscription: blog moderation is not turned on and: the override argument is set to false.
-			if (not application.Udf.isLoggedIn() and instance.moderate and not arguments.overrideModeration) {
+			if (arguments.forceModeration) {
+				approved = 0;
+			} else if (not application.Udf.isLoggedIn() and instance.moderate and not arguments.overrideModeration) {
 				approved = 0;
 			} else {
 				approved = 1;
@@ -491,7 +493,7 @@ component displayName="Comments" output="true" hint="Comments, replies, moderati
 				// Return the commentId
 				returnValue = CommentDbObj.getCommentId();
 				// The events (2026-11-22).
-				announce("comment.added", { "commentId": val(returnValue), "postId": val(arguments.postId), "approved": approved eq 1 });
+				announce("comment.added", { "commentId": val(returnValue), "postId": val(arguments.postId), "approved": approved eq 1, "repliedTo": val(arguments.parentCommentId) });
 				if (approved eq 1) {
 					announce("comment.approved", { "commentId": val(returnValue), "postId": val(arguments.postId)});
 				}
@@ -535,7 +537,8 @@ component displayName="Comments" output="true" hint="Comments, replies, moderati
 		}
 		toEmail = trim(parent.getCommenterRef().getEmail() ?: "");
 		fromName = isNull(reply.getCommenterRef()) ? "Someone" : trim(reply.getCommenterRef().getFullName() ?: "Someone");
-		if (not isValid("email", toEmail) or (not isNull(reply.getCommenterRef()) and compareNoCase(toEmail, trim(reply.getCommenterRef().getEmail() ?: "")) eq 0)) {
+		// A comment that came from elsewhere (a plugin's, eg. a fediverse reply, 2026-12-13) has an address ending in .invalid: no email.
+		if (not isValid("email", toEmail) or reFindNoCase("\.invalid$", toEmail) or (not isNull(reply.getCommenterRef()) and compareNoCase(toEmail, trim(reply.getCommenterRef().getEmail() ?: "")) eq 0)) {
 			return false;
 		}
 		try {

@@ -2272,6 +2272,20 @@ component displayName="PublicApi" output="false" hint="The public API, v1 (2026-
 	}
 
 	/**
+	 * @hint A live post's or page's HTML as the feeds give it (postHtml), or an empty string when it isn't public. For plugins
+	 * (PluginContext getPost(postId, true), 2026-12-13).
+	 */
+	public string function getPublicPostHtml(required numeric postId) output="false" {
+		var rows = [];
+		if (not val(arguments.postId)) {
+			return "";
+		}
+		rows = application.blog.posts.getPost(params = { byEntry: int(val(arguments.postId)) }, showPages = true, showBlogPosts = true,
+			showPendingPosts = false, showRemovedPosts = false, showJsonLd = false, showPromoteAtTopOfQuery = false);
+		return arrayLen(rows) ? postHtml(rows[1]) : "";
+	}
+
+	/**
 	 * @hint The newest live posts (not pages), in the API's shape, at most 50. For plugins (PluginContext getRecentPosts).
 	 */
 	public array function getRecentPublicPosts(numeric count = 10) output="false" {

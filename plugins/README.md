@@ -73,6 +73,8 @@ All are optional.
 | `onDisable(plugin)` | Once, when someone turns it off. Its settings are kept. |
 | `api(call)` | A request to `/api/v1/index.cfm/plugins/<name>/...` (see below). |
 | `adminAction(action, data, plugin)` | What its settings page sends (see below). |
+| `onRequest(req)` | A request to one of the addresses in its `routes` (see Addresses of its own, 5.3). |
+| `headTags(page, plugin)` | Tags for the `<head>` of each blog page (see Tags in the page head, 5.3). |
 
 ## The `plugin` object
 
@@ -91,6 +93,14 @@ Every function above gets a `PluginContext` for this plugin only (`models/servic
 | `plugin.getPost(postId)` | A live post or page as the API gives it (`id`, `title`, `description`, `url`, `image`, `isPage`, `membersOnly`, `categories`, `tags`...), or `{}` when it isn't public. |
 | `plugin.getRecentPosts(count)` | The newest live posts, the same way, at most 50. |
 | `plugin.notify(title, message)` | A blue notice to the administrators who may manage plugins, also kept in the Notification Log. |
+| `plugin.getPost(postId, true)` | The same, with `html`: the post's whole HTML as the blog shows it (5.3). |
+| `plugin.getProfile()` | `{ name, description, url, owner, ownerUserName, version }`, for a profile of the blog on another site (5.3). |
+| `plugin.routeUrl(path)` | The full web address of one of your routes, eg. `routeUrl("/myplugin/feed")` (5.3). |
+| `plugin.every(minutes, functionName)` | Calls your function about every so many minutes, with `{ plugin }` (see Timers, 5.3). |
+| `plugin.http({ url, method, headers, body, timeout, maxBytes })` | Calls another site. Returns `{ status, headers, body, error }`; addresses on the blog's own private network are refused (5.3). |
+| `plugin.saveRecord(kind, key, body, options)` and the other record functions | Your own rows in the blog's database (see Records, 5.3). |
+| `plugin.addComment({ postId, parentCommentId, name, website, text, sourceKey, approved })` | Adds a comment from somewhere else. It waits for approval unless `approved` is true. Returns the comment's id (5.3). |
+| `plugin.getComment(id)`, `plugin.changeComment(id, text, backToModeration)`, `plugin.removeComment(id)` | One comment as `{ id, postId, parentCommentId, text, html, name, website, approved, removed, byAdmin, date }`; change its text, or remove it (5.3). |
 
 Keep to these. Galaxie's own components (`application.blog...`) can change between versions; this object won't.
 
@@ -106,7 +116,7 @@ written to the `galaxieHooks` log and skipped; it never stops the save that caus
 | `post.updated` | `postId`, `isPage`, `live` |
 | `post.unpublished` | `postId`, `isPage` |
 | `post.deleted` | `postId` |
-| `comment.added` | `commentId`, `postId`, `approved` |
+| `comment.added` | `commentId`, `postId`, `approved`, `repliedTo` (the comment it answers, or 0; replies are kept one level deep, so this can differ from the comment's parent) |
 | `comment.approved` | `commentId`, `postId` |
 | `post.followed`, `subscriber.added`, `post.emailed`, `access.requested`, `form.submitted`, `booking.made`, `rsvp.made`, `order.paid` | The admin notification's fields, and its `title` and `message` |
 | `error.summary` | At most once every 5 minutes: `count`, `kinds`, `latest`, `title`, `message` |
@@ -121,6 +131,19 @@ page finds `plugin` (your PluginContext) and `csrfToken`. To save, post to `api/
 sends back the struct it returns, such as `{ "success": true, "message": "Saved." }`. `plugins/example/admin.cfm` does this.
 
 Only someone who may turn plugins on and off can open the page or send an action.
+
+### A card in Integrations (5.3)
+
+A plugin that connects the blog to another service can show its settings in Integrations instead, with the others. Add
+`integration` to plugin.json and put the card in `settings.cfm`:
+
+```json
+	"integration": { "title": "Fediverse", "order": 20, "offText": "What it does, shown while the plugin is off." }
+```
+
+While the plugin is on, Integrations includes `settings.cfm` (it finds `plugin` and `csrfToken`, and saves the same way as
+admin.cfm). While it's off, the card shows `offText` and a button that opens Plugins. `order` places it: Post to social media
+is 10, the fediverse 20, Webhooks always last. `plugins/autopost/` and `plugins/fediverse/` do this.
 
 ## Answering in the API
 
@@ -138,6 +161,58 @@ Return `{ status: 200, body: { data: ... } }`. Follow the API's own shapes, so y
 `{ "data": ... }`, or `{ "error": { "code", "message" } }` with a 4xx status. The API's request limits apply. To answer only
 with a token, return 401 when `call.token` is empty.
 
+## Addresses of its own (5.3)
+
+A plugin can answer at addresses outside the API, for formats other sites expect at a fixed place. List them in plugin.json:
+
+```json
+	"routes": ["/.well-known/webfinger", "/myplugin/*"]
+```
+
+A route is a path that starts with `/`; one ending in `/*` takes everything under it. At most 20 a plugin. Requests come to
+`route.cfm` at the blog's root, so the web server needs a rewrite rule for each route (the blog's `route.cfm?p=/path` also
+works without one, for testing). Galaxie calls your `onRequest(req)`:
+
+```
+req.method      "GET", "POST"...
+req.path        the route, eg. "/myplugin/feed"
+req.query       the query string as a struct; req.headers (names in lower case)
+req.body        the body as text (at most 256 KB); req.bodyBytes, the body as it came, to check a signature
+req.target      the path and query as asked for; req.rawTarget, as the web server first saw it
+req.remoteIp, req.plugin
+```
+
+Return `{ status, contentType, headers, body }`; a struct or array body is sent as JSON. `plugins/fediverse/server-rules.txt`
+has the rules for IIS, Apache and nginx.
+
+## Tags in the page head (5.3)
+
+`headTags(page, plugin)` returns HTML for the `<head>` of every blog page, eg. a `<link rel="alternate">`. `page` is
+`{ mode, postId, url }`: `mode` is `blog` on the home page and the post's mode on a post. Keep it short and fast, since it runs on
+every page; an error leaves the tags out and is logged.
+
+## Timers (5.3)
+
+`plugin.every(minutes, "functionName")` in `onLoad` calls your function about that often. A scheduled task the blog makes
+(`galaxiePlugins<blogId>`) calls `api/pluginsRun.cfm` once a minute, which runs whatever is due. A timer never runs twice at once.
+
+## Records (5.3)
+
+A plugin that keeps more than a few settings can keep rows of its own in the blog's `PluginRecord` table, made the first time
+it's used. Each record has a kind, a key (any text up to 1,000 characters), a body (a struct, kept as JSON), two short values to
+search by (`ref1`, `ref2`), and an optional time it's due (`dueAt`) with a count of tries (`attempts`).
+
+```
+plugin.saveRecord("follower", actorId, { name: "..." }, { ref1: inbox, ref2: host })   adds it or replaces the one with that key
+plugin.getRecord("follower", actorId)          the body, with _key, _ref1, _ref2, _dueAt, _attempts, _created and _updated; {} if none
+plugin.findRecords("delivery", { ref1: "queued", dueBefore: now(), max: 50, order: "due" })   order: due, newest, oldest
+plugin.countRecords(kind, filter), plugin.deleteRecord(kind, key), plugin.deleteRecords(kind, filter)
+plugin.keepNewestRecords(kind, count)          deletes all but the newest
+```
+
+A filter can have `key`, `ref1`, `ref2`, `dueBefore` and `olderThanDays`. Records belong to the plugin and stay when it's
+turned off.
+
 ## Pictures, scripts and styles
 
 Put them in `assets/`. That folder is the only part of a plugin the web can read: Galaxie answers "not found" to any
@@ -145,4 +220,4 @@ Put them in `assets/`. That folder is the only part of a plugin the web can read
 
 ## Not yet
 
-Adding blocks to the page builder, and parts to themes (the page head, after a post), come in a later version.
+Adding blocks to the page builder, and parts to themes (after a post), come in a later version.
