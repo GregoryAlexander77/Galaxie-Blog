@@ -1,0 +1,82 @@
+Fediverse plugin: web server rules (2026-12-13)
+===============================================
+
+Other servers look for the blog at fixed addresses. Each one has to reach the blog's route.cfm:
+
+  /.well-known/webfinger    finds @name@domain           at the root of the DOMAIN IN THE HANDLE, even when the blog is in a folder
+  /.well-known/host-meta    older servers ask here first  (same)
+  /.well-known/nodeinfo     what software runs the server (same)
+  <blog>/fediverse/...      the account, its inbox, outbox, followers, posts and replies
+
+Without the rules, Check my setup (Integrations > Fediverse) says the handle isn't found. route.cfm?p=/path works without any
+rule, which is enough for testing, but other servers only ever ask at the addresses above.
+
+The handle's domain is the one in Integrations > Fediverse > Domain in the handle (the blog's host without "www." unless you
+change it). The .well-known rules go on the site that answers for that domain. If that domain only redirects to www, the
+redirect is fine: servers follow it.
+
+
+IIS (Windows), blog in a folder, eg. https://www.example.com/blog
+-----------------------------------------------------------------
+Needs the URL Rewrite module. Put these in the web.config at the SITE's root (not the blog's folder), inside
+<system.webServer><rewrite><rules>, ABOVE any rule that sends everything to another place. Change "blog" to the folder's name.
+
+  <rule name="Galaxie fediverse well-known" stopProcessing="true">
+    <match url="^\.well-known/(webfinger|host-meta|nodeinfo)$" />
+    <action type="Rewrite" url="blog/route.cfm?p=/.well-known/{R:1}" appendQueryString="true" />
+  </rule>
+  <rule name="Galaxie fediverse" stopProcessing="true">
+    <match url="^blog/fediverse(/.*)?$" />
+    <action type="Rewrite" url="blog/route.cfm?p=/fediverse{R:1}" appendQueryString="true" />
+  </rule>
+
+If the root web.config has no <rewrite> section yet, the whole file can be:
+
+  <?xml version="1.0" encoding="UTF-8"?>
+  <configuration>
+    <system.webServer>
+      <rewrite>
+        <rules>
+          (the two rules above)
+        </rules>
+      </rewrite>
+    </system.webServer>
+  </configuration>
+
+IIS, blog at the site's root: the same two rules without "blog/":
+  <match url="^\.well-known/(webfinger|host-meta|nodeinfo)$" />  ->  url="route.cfm?p=/.well-known/{R:1}"
+  <match url="^fediverse(/.*)?$" />                              ->  url="route.cfm?p=/fediverse{R:1}"
+
+
+Apache (Virtualmin, cPanel...), blog at the site's root
+-------------------------------------------------------
+In the site's <VirtualHost> for port 443 (Virtualmin: Web Configuration > Edit Directives), or in .htaccess at the root:
+
+  RewriteEngine On
+  RewriteRule ^/?\.well-known/(webfinger|host-meta|nodeinfo)$ /route.cfm?p=/.well-known/$1 [QSA,PT,L]
+  RewriteRule ^/?fediverse(/.*)?$ /route.cfm?p=/fediverse$1 [QSA,PT,L]
+
+Put them above other RewriteRules that would catch these paths (eg. a rule for /.well-known/acme-challenge is fine: it is a
+different path). PT passes the new address on, so a ProxyPass or ProxyPassMatch that sends .cfm to Lucee still applies
+(tested with both). "ProxyPreserveHost On" in the same VirtualHost is best; without it the plugin checks signatures against
+the X-Forwarded-Host that Apache adds, which also works. Then:
+  apachectl configtest && systemctl reload apache2    (or httpd)
+
+Blog in a folder, eg. /blog: the .well-known rules still go at the site's root, pointing to /blog/route.cfm, and the second
+rule becomes  RewriteRule ^/?blog/fediverse(/.*)?$ /blog/route.cfm?p=/fediverse$1 [QSA,PT,L]
+
+
+nginx
+-----
+  location ~ ^/\.well-known/(webfinger|host-meta|nodeinfo)$ { rewrite ^/(.*)$ /route.cfm?p=/$1 last; }
+  location ~ ^/fediverse(/.*)?$ { rewrite ^/fediverse(.*)$ /route.cfm?p=/fediverse$1 last; }
+(rewrite keeps the query string). The .cfm location that passes requests to Lucee or ColdFusion then handles route.cfm.
+
+
+Checking by hand
+----------------
+  curl -i "https://example.com/.well-known/webfinger?resource=acct:name@example.com"
+    -> 200, Content-Type application/jrd+json, and a "self" link to .../fediverse/actor
+  curl -i -H "Accept: application/activity+json" https://example.com/fediverse/actor        (or /blog/fediverse/actor)
+    -> 200, the account as JSON with a publicKey
+  Then search for @name@example.com on Mastodon and follow it.

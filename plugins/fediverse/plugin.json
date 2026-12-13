@@ -1,0 +1,34 @@
+{
+	"name": "fediverse",
+	"title": "Fediverse (ActivityPub)",
+	"version": "1.0",
+	"author": "Gregory Alexander",
+	"summary": "People on Mastodon and the rest of the fediverse can follow the blog, see new posts and reply.",
+	"description": "Gives the blog a fediverse handle, such as @gregory@gregoryalexander.com. People on Mastodon, Pixelfed, Misskey, Threads and other fediverse sites can follow it, new posts reach their feed, and their replies come back as comments. Set it up in Integrations, Fediverse.",
+	"does": [
+		"Gives the blog a fediverse handle that anyone on Mastodon or another fediverse site can search for and follow.",
+		"Sends each new public post to the followers' servers a couple of minutes after it goes live, and an update or a removal when it changes.",
+		"Turns replies to the blog's posts into comments: they wait for approval, unless the account is on your Trusted fediverse accounts list.",
+		"Sends your reply to a fediverse comment back to the person who wrote it.",
+		"Counts likes and boosts of each post.",
+		"Signs everything it sends with the blog's own key, and refuses anything sent to it without a valid signature."
+	],
+	"doesNot": [
+		"Send members-only posts, drafts or pages (pages only if you turn that on).",
+		"Need an account or a token anywhere.",
+		"Post as you on your own Mastodon account: that is Post to social media.",
+		"Send the blog's private key to the browser: it's kept encrypted with your blog's key."
+	],
+	"sends": [
+		"To the servers of the people who follow the blog: each public post's title, text, link, picture and tags, and your replies to their comments.",
+		"To any fediverse server that asks: the blog's name, description, pictures and public key, and its recent public posts."
+	],
+	"routes": ["/.well-known/webfinger", "/.well-known/host-meta", "/.well-known/nodeinfo", "/fediverse/*"],
+	"integration": {
+		"title": "Fediverse",
+		"order": 20,
+		"offText": "People on Mastodon and the rest of the fediverse can follow the blog as an account: new posts reach their feed and their replies come back as comments."
+	},
+	"homepage": "https://galaxieblog.org/fediverse",
+	"requires": "5.07"
+}
