@@ -27,7 +27,9 @@ models/services/Plugins.cfc; this window calls api/Plugins.cfc. A plugin's own s
 	.plDetails blockquote.k-notification-warning, .plDetails blockquote.k-notification-error { margin: 14px 0 0; }
 	.plDetails blockquote p { margin: 0; }
 	.plDetails .plDetailButtons { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 18px; position: sticky; bottom: -1em; padding: 10px 0 1em; background-color: inherit; border-top: 1px solid rgba(128,128,128,.3); }
-	#pluginDetailsWindow { overflow-y: auto; background-color: inherit; }
+	/* The details window is never taller than the screen, and follows the browser when it is made smaller (2026-12-13, owner): the
+	limit is CSS (vh), not a Kendo option, so no Kendo version can turn it into a few pixels. The text scrolls; the buttons stay at the bottom. */
+	#pluginDetailsWindow { overflow-y: auto !important; height: auto !important; max-height: calc(88vh - 60px) !important; min-height: 120px; background-color: inherit; }
 	#pluginDetailsWindow .plDetails { background-color: inherit; }
 	.plDetails .k-button .fontAwesomeIcon { margin-right: 6px; }
 </style>
@@ -185,18 +187,15 @@ models/services/Plugins.cfc; this window calls api/Plugins.cfc. A plugin's own s
 			detailsWin.content(box); detailsWin.title(title);
 		} else {
 			detailsWin = $('<div id="pluginDetailsWindow"></div>').appendTo("body").append(box).kendoWindow({
-				title: title, modal: true, width: "<cfoutput>#session.isMobile ? '92%' : '640px'#</cfoutput>", maxHeight: plDetailsMaxHeight(), actions: ["Close"],
+				title: title, modal: true, width: "<cfoutput>#session.isMobile ? '92%' : '640px'#</cfoutput>", actions: ["Close"],
 				close: function () { detailsFor = ""; var w = detailsWin; detailsWin = null; setTimeout(function () { try { w.destroy(); } catch (e) {} }, 0); }
 			}).data("kendoWindow");
 		}
-		detailsWin.setOptions({ maxHeight: plDetailsMaxHeight() });
 		detailsWin.center().open();
 	}
 
-	// The details window is never taller than the screen (2026-12-13, owner: a long plugin's window ran off the screen and couldn't
-	// scroll). Kendo takes maxHeight in pixels; a percentage was read as that many pixels on some Kendo versions. The text scrolls
-	// inside the window and the buttons stay at its bottom.
-	function plDetailsMaxHeight() { return Math.max(260, Math.round($(window).height() * 0.85) - 50); }
+	// Kept centered when the browser is resized (its height limit is in the CSS above).
+	$(window).off("resize.plDetails").on("resize.plDetails", function () { if (detailsWin) { detailsWin.center(); } });
 
 	// The details window says what a plugin may do (the warning above its Turn on button), so turning one on asks nothing more
 	// (2026-12-10). The list is drawn again and the window shows the plugin as it is now.
