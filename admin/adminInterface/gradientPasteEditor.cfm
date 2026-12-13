@@ -15,7 +15,6 @@ global JS scope (iframe: false, same as every createAdminInterfaceWindow popup).
 		height: 140px;
 		box-sizing: border-box;
 		font-family: monospace;
-		font-size: 13px;
 	}
 	#gradientPasteError {
 		color: #d9534f;

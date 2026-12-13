@@ -849,7 +849,7 @@
 		  <tr valign="top">
 			<td align="right" class="#blockClass#"><label for="homeSeoJsonLd">Structured data:</label></td>
 			<td class="#blockClass#">
-				<textarea class="k-textbox" id="homeSeoJsonLd" name="homeSeoJsonLd" rows="5" style="width: 95%; font-family: monospace; font-size: 12px;" placeholder='{ "@context": "https://schema.org", "@type": "SoftwareApplication", ... }'>#encodeForHtml(homeSeo.jsonLd)#</textarea>
+				<textarea class="k-textbox" id="homeSeoJsonLd" name="homeSeoJsonLd" rows="5" style="width: 95%;" placeholder='{ "@context": "https://schema.org", "@type": "SoftwareApplication", ... }'>#encodeForHtml(homeSeo.jsonLd)#</textarea>
 				<div class="k-form-hint" style="display: block;">Optional, for experts: one JSON-LD block added to your home page only, such as a SoftwareApplication, LocalBusiness or Person. Your home page already tells search engines its WebSite, Organization and Blog. <span class="homeSeoCount" data-for="homeSeoJsonLd" data-max="#homeSeoLimits.jsonLd#"></span></div>
 			</td>
 		  </tr>
