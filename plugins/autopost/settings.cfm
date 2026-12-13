@@ -60,21 +60,10 @@ stores it. Passwords and tokens are never written into this page: a saved one sh
 	#apSettings .apButtons { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
 	#apSettings .apResult blockquote { margin: 10px 0 0; }
 	#apSettings .apResult a { word-break: break-all; }
-	/* Send a post now: the networks as buttons with their icon, like the round social icons of Your profiles and the footer (owner,
-	   2026-12-13: "the checkboxes are hard to read and crowded"). A real checkbox under each, out of sight, so the keyboard and the
-	   values sent are as before; ticked is filled blue with a check, unticked is outlined. */
-	#apSettings .apSendTo { display: flex; flex-wrap: wrap; gap: 8px; max-width: 95%; margin: 6px 0 4px; }
-	#apSettings .apToTile { position: relative; display: inline-flex; align-items: center; gap: 8px; padding: 4px 12px 4px 4px; margin: 0;
-		border: 1px solid rgba(128,128,128,.5); border-radius: 999px; cursor: pointer; user-select: none; white-space: nowrap; line-height: 1.2; }
-	#apSettings .apToTile:hover { border-color: rgba(60,140,231,.9); }
-	#apSettings .apToBox { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; pointer-events: none; }
-	#apSettings .apToIcon { width: 30px; height: 30px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center;
-		border: 1px solid rgba(128,128,128,.5); font-size: 15px; }
-	#apSettings .apToCheck { display: none; font-size: .85em; }
-	#apSettings .apToTile:has(.apToBox:checked) { background: #2f78d0; border-color: #2f78d0; color: #fff; }
-	#apSettings .apToTile:has(.apToBox:checked) .apToIcon { background: #fff; color: #2f78d0; border-color: #fff; }
-	#apSettings .apToTile:has(.apToBox:checked) .apToCheck { display: inline; }
-	#apSettings .apToTile:has(.apToBox:focus-visible) { outline: 2px solid #2f78d0; outline-offset: 2px; }
+	/* Send a post now: the networks as tiles, the same as Blog Options > Sharing > Buttons (blogContentCss.cfm .galaxieChoiceTiles):
+	   a thin border, the checkbox, the icon and the name; a picked tile is shaded a little (owner, 2026-12-13: plainer, no blue).
+	   The shading follows the checkbox, so it updates when a card's switch ticks it too. */
+	#apSettings .apSendTo { max-width: 95%; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); grid-auto-rows: 1fr; }
 	#apSettings .apUnsaved { margin: 0 0 10px; }
 	#apSettings .apCardsSave { margin-top: 14px; }
 </style>
@@ -171,14 +160,14 @@ stores it. Passwords and tokens are never written into this page: a saved one sh
 		</td>
 	</tr>
 	<tr data-ig="socialsend">
-		<td class="#apClass#" align="right">To:</td>
+		<td class="#apClass#" align="right" valign="top" style="padding-top: 12px;">To:</td>
 		<td class="#apClass#">
-			<div class="apSendTo">
+			<div class="apSendTo galaxieChoiceTiles">
 			<cfloop array="#apNetworks#" index="apNet">
-				<label class="apToTile" for="apTo_#apNet.key#"><input type="checkbox" class="apTo apToBox" id="apTo_#apNet.key#" value="#apNet.key#"<cfif apNet.on> checked</cfif>><span class="apToIcon" aria-hidden="true"><i class="#structKeyExists(apIcons, apNet.key) ? apIcons[apNet.key] : 'fa-solid fa-share-nodes'#"></i></span><span class="apToName">#encodeForHtml(apLabelOf(apNet))#</span><i class="fa-solid fa-check apToCheck" aria-hidden="true"></i></label>
+				<div class="shareNetworkTile"><input type="checkbox" class="k-checkbox apTo" id="apTo_#apNet.key#" value="#apNet.key#"<cfif apNet.on> checked</cfif>> <label for="apTo_#apNet.key#"><i class="#structKeyExists(apIcons, apNet.key) ? apIcons[apNet.key] : 'fa-solid fa-share-nodes'# shareNetworkIcon" aria-hidden="true"></i> #encodeForHtml(apLabelOf(apNet))#</label></div>
 			</cfloop>
 			</div>
-			<div class="k-form-hint">Click a network to pick it or leave it out. The ones that are on start picked.</div>
+			<div class="k-form-hint">Tick the networks to send it to. The ones that are on start ticked.</div>
 		</td>
 	</tr>
 	<tr data-ig="socialsend">

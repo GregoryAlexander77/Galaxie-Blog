@@ -1308,6 +1308,22 @@
 		<!--- The comment's footer (2026-11-16): reactions on the left, Reply on the right. Small round buttons in the theme's colors;
 		the visitor's own choice uses the theme's primary color (k-primary). --->
 		.galaxieCommentFooter { clear: both; display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 10px 0 2px 0; }
+		/* Sliders (Blog Options' Default Image Quality, the Image Quality slider of the upload windows, the hero text sliders): the filled part and
+		   the handle in the theme's primary (k-primary) color, like the primary buttons; some Kendo themes draw them grey on grey (owner, 2026-12-13). */
+		.k-slider .k-slider-selection { background-color: #<cfoutput>#accentColor#</cfoutput> !important; background-image: none !important; }
+		.k-slider .k-draghandle, .k-slider .k-draghandle:hover, .k-slider .k-draghandle.k-state-focused, .k-slider .k-draghandle.k-state-selected {
+			background-color: #<cfoutput>#accentColor#</cfoutput> !important; background-image: none !important; border-color: <cfif darkTheme>rgba(255,255,255,0.85)<cfelse>#ffffff</cfif> !important;
+			box-shadow: 0 0 0 1px #<cfoutput>#accentColor#</cfoutput>, 0 1px 3px rgba(0,0,0,0.35) !important; }
+		.k-slider .k-slider-track { background-color: <cfif darkTheme>rgba(255,255,255,0.22)<cfelse>rgba(0,0,0,0.14)</cfif> !important; }
+		/* Tiles of network choices with a checkbox (Blog Options > Sharing > Buttons, Post to social media > Send a post now): a thin border,
+		   a plain background so every tile looks alike wherever it sits, and a picked one shaded only a little (owner, 2026-12-13: Threads looked
+		   too dark beside the unpicked ones next to it). */
+		.galaxieChoiceTiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; margin: 2px 0 10px; }
+		.galaxieChoiceTiles .shareNetworkTile { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 4px;
+			border: 1px solid <cfif darkTheme>rgba(255,255,255,0.25)<cfelse>rgba(128,128,128,0.45)</cfif>; background-color: #<cfoutput>#contentBgColor#</cfoutput>; }
+		.galaxieChoiceTiles .shareNetworkTile:has(input:checked) { background-image: linear-gradient(<cfif darkTheme>rgba(255,255,255,0.07), rgba(255,255,255,0.07)<cfelse>rgba(0,0,0,0.045), rgba(0,0,0,0.045)</cfif>); }
+		.galaxieChoiceTiles .shareNetworkTile label { flex: 1; cursor: pointer; }
+		.galaxieChoiceTiles .shareNetworkTile i.shareNetworkIcon { width: 18px; text-align: center; }
 		/* Share buttons (shareButtons.cfm): the hover color is the theme's primary (k-primary) color, made dark or light enough for its text like the date badge (2026-12-09, owner). */
 		.galaxieShare { --galaxieShareHover: #<cfoutput>#readableAccentColor#</cfoutput>; --galaxieShareHoverText: #<cfoutput>#selectedTextColor#</cfoutput>; }
 		/* The Follow pod (2026-12-13, pods/follow.cfm): the blog's profiles, round icons like the share buttons, or a list with their names.

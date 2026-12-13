@@ -973,22 +973,24 @@
 				<!--- Each site is its own tile in a grid, so they're easy to tell apart (2026-12-10, owner). A phone mark shows the
 				buttons a phone shows: the first four checked and More, or the first five where there's no share menu
 				(includes/templates/content/shareButtons.cfm, max-width 640px). --->
+				<!--- The tiles' look is shared with Post to social media's Send a post now (blogContentCss.cfm .galaxieChoiceTiles). --->
 				<style>
-					##shareNetworkGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; margin: 2px 0 10px; }
-					##shareNetworkGrid .shareNetworkTile { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid rgba(128,128,128,.45); border-radius: 4px; }
-					##shareNetworkGrid .shareNetworkTile.on { background-image: linear-gradient(rgba(128,128,128,.12), rgba(128,128,128,.12)); }
-					##shareNetworkGrid .shareNetworkTile label { flex: 1; cursor: pointer; }
-					##shareNetworkGrid .shareNetworkTile i.shareNetworkIcon { width: 18px; text-align: center; }
 					##shareNetworkGrid .sharePhoneMark { visibility: hidden; opacity: .75; }
 					##shareNetworkGrid .shareNetworkTile.onPhone .sharePhoneMark { visibility: visible; }
+					##shareNetworkGrid .shareXEdit { display: none; padding: 0 2px; text-decoration: none; opacity: .8; }
+					##shareNetworkGrid .shareXEdit:hover, ##shareNetworkGrid .shareXEdit:focus-visible { opacity: 1; }
+					##shareNetworkGrid .shareNetworkTile:has(##share_x:checked) .shareXEdit { display: inline; }
+					##shareXWindow .k-form-hint { display: block; margin-top: 6px; }
+					##shareXWindow .shareXButtons { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
 				</style>
-				<div id="shareNetworkGrid">
-				<cfset shareXOn = false>
+				<div id="shareNetworkGrid" class="galaxieChoiceTiles">
 				<cfloop array="#application.blog.sharing.getNetworkChoices()#" index="shareChoice">
-					<cfif shareChoice.key eq "x" and shareChoice.on><cfset shareXOn = true></cfif>
-					<div class="shareNetworkTile<cfif shareChoice.on> on</cfif>" data-key="#shareChoice.key#"><input type="checkbox" class="k-checkbox" id="share_#shareChoice.key#" name="shareNetworks" value="#shareChoice.key#"<cfif shareChoice.on> checked</cfif>> <label for="share_#shareChoice.key#"><i class="#shareChoice.icon# shareNetworkIcon" aria-hidden="true"></i> #encodeForHtml(shareChoice.label)#</label><i class="fa-solid fa-mobile-screen-button sharePhoneMark" title="Shows on phones" aria-hidden="true"></i></div>
+					<div class="shareNetworkTile<cfif shareChoice.on> on</cfif>" data-key="#shareChoice.key#"><input type="checkbox" class="k-checkbox" id="share_#shareChoice.key#" name="shareNetworks" value="#shareChoice.key#"<cfif shareChoice.on> checked</cfif>> <label for="share_#shareChoice.key#"><i class="#shareChoice.icon# shareNetworkIcon" aria-hidden="true"></i> #encodeForHtml(shareChoice.label)#</label><cfif shareChoice.key eq "x"><a href="##" class="shareXEdit" title="X user name" aria-label="X user name"><i class="fa-solid fa-pen" aria-hidden="true"></i></a></cfif><i class="fa-solid fa-mobile-screen-button sharePhoneMark" title="Shows on phones" aria-hidden="true"></i></div>
 				</cfloop>
 				</div>
+				<!--- The X user name (2026-12-13, owner): not shown in the form; it is asked for in a small window as soon as X is ticked, and the
+				pencil on the X tile opens it again. It's kept here and saved with the rest of Blog Options, also while X is unticked. --->
+				<input type="hidden" id="shareXHandle" name="shareXHandle" value="#encodeForHtmlAttribute(shareSettings.xHandle)#">
 				<span class="k-form-hint">Phones show five buttons, so the row fits on one line: the first four you check, then More, which opens the phone's own share menu with every app. Where a phone has no share menu, the first five show. <i class="fa-solid fa-mobile-screen-button" aria-hidden="true"></i> marks the ones a phone shows.</span>
 				<script>
 					(function () {
@@ -1004,23 +1006,33 @@
 							});
 						}
 						grid.on("change", "input", markPhone);
-						// The X user name only matters while X is checked (2026-12-10, owner); hidden, it keeps its value and is still saved.
-						grid.on("change", "##share_x", function () { $(".shareXRow").toggle(this.checked); });
+						// The X user name, in a small window (2026-12-13, owner: "pop that form up in a new Kendo window as soon as X is checked").
+						// OK puts it in the hidden shareXHandle field, saved with Blog Options' Save; Cancel changes nothing and leaves X ticked.
+						var xWin = null;
+						function openXName() {
+							var box = $('<div style="padding: 4px 2px;"></div>');
+							box.append('<p style="margin: 0 0 10px;">Your X user name, if you have one. A share on X then ends with "via @yourname", and X knows the post is from your account.</p>');
+							var row = $('<div style="display: flex; align-items: center; gap: 4px;"><label for="shareXHandleBox">@</label></div>').appendTo(box);
+							var input = $('<input type="text" id="shareXHandleBox" class="k-textbox" maxlength="16" style="width: 220px; max-width: 100%;">').val($("##shareXHandle").val()).appendTo(row);
+							box.append('<span class="k-form-hint">Leave it empty if the blog has no X account. It is saved when you save Blog Options.</span>');
+							var buttons = $('<div class="shareXButtons"></div>').appendTo(box);
+							function done() { $("##shareXHandle").val($.trim(input.val()).replace(/^@+/, "")); xWin.close(); }
+							$('<button type="button" class="k-button k-primary">OK</button>').on("click", done).appendTo(buttons);
+							$('<button type="button" class="k-button">Cancel</button>').on("click", function () { xWin.close(); }).appendTo(buttons);
+							input.on("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); done(); } });
+							xWin = $('<div id="shareXWindow"></div>').appendTo("body").append(box).kendoWindow({
+								title: "X user name", modal: true, width: "#session.isMobile ? '92%' : '440px'#", actions: ["Close"],
+								close: function () { var w = xWin; xWin = null; setTimeout(function () { try { w.destroy(); } catch (e) {} }, 0); $("##share_x").trigger("focus"); }
+							}).data("kendoWindow");
+							xWin.center().open();
+							setTimeout(function () { input.trigger("focus").trigger("select"); }, 50);
+						}
+						grid.on("change", "##share_x", function () { if (this.checked && !xWin) { openXName(); } });
+						grid.on("click", ".shareXEdit", function (e) { e.preventDefault(); if (!xWin) { openXName(); } });
 						markPhone();
 					})();
 				</script>
 			</td>
-		  </tr>
-		  <cfset blockClass = HtmlUtilsObj.getKendoClass(blockClass)>
-		  <cfset shareXStyle = shareXOn ? '' : ' style="display: none;"'>
-		  <tr class="blockSpacer shareXRow"#shareXStyle#><td colspan="2" class="border #blockClass#"></td></tr>
-		  <tr class="shareXRow"#shareXStyle#>
-			<td colspan="2" class="#blockClass#">Your X user name, if you have one. A share on X then ends with "via @yourname", and X knows the post is from your account.</td>
-		  </tr>
-		  <tr class="blockSpacer shareXRow"#shareXStyle#><td colspan="2" class="border #blockClass#"></td></tr>
-		  <tr class="shareXRow"#shareXStyle#>
-			<td class="#blockClass#" align="right"><label for="shareXHandle">X user name:</label></td>
-			<td class="#blockClass#">@<input type="text" id="shareXHandle" name="shareXHandle" class="k-textbox" maxlength="16" value="#encodeForHtmlAttribute(shareSettings.xHandle)#" style="width: 200px;"></td>
 		  </tr>
 		</cfoutput>
 		</table>
