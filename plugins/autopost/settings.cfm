@@ -4,7 +4,10 @@ table rows only (in a tbody, #apSettings), so Integrations puts them in its own 
 its recolor(). admin.cfm (the plugin's own Settings button) points to Integrations, or wraps these rows in a table of its own for
 someone who may manage plugins but not open Integrations. It finds plugin (this plugin's PluginContext) and csrfToken, and talks to
 Plugin.cfc adminAction through api/Plugins.cfc pluginAction. Test connection, Send a test post and Send now use what is typed in a card, saved or not; only Save
-stores it. Passwords and tokens are never written into this page: a saved one shows as "Saved", and an empty box keeps it. --->
+stores it. Passwords and tokens are never written into this page: a saved one shows as "Saved", and an empty box keeps it.
+2026-12-13 (owner: which posts go to which network): "Which posts go where" lists the networks, each with the categories it takes (a
+Kendo MultiSelect; empty = every category), in light alternating rows; Save keeps them with the rest. Send a post now starts with the
+networks the chosen post would go to: its own picks from the post editor (postEditor.cfm), or else these rules. --->
 <!--- Only from Integrations or admin.cfm, which give it plugin: opened by itself, it writes nothing. --->
 <cfif not structKeyExists(variables, "plugin") or not isObject(variables.plugin)><cfexit method="exitTemplate"></cfif>
 <cfsilent>
@@ -37,8 +40,22 @@ stores it. Passwords and tokens are never written into this page: a saved one sh
 	try {
 		apFediverseOn = application.blog.plugins.isPluginName("fediverse") and application.blog.plugins.isEnabled("fediverse");
 	} catch (any cfcatch) {}
-	apIcons = { "bluesky": "fa-brands fa-bluesky", "mastodon": "fa-brands fa-mastodon", "linkedin": "fa-brands fa-linkedin-in", "x": "fa-brands fa-x-twitter",
-		"facebook": "fa-brands fa-facebook-f", "threads": "fa-brands fa-threads", "instagram": "fa-brands fa-instagram" };
+	apIcons = {};
+	for (apNet in apNetworks) {
+		apIcons[apNet.key] = apNet.icon ?: "fa-solid fa-share-nodes";
+	}
+	// The blog's categories, for Which posts go where.
+	apCategories = [];
+	try {
+		apCategories = plugin.getCategories();
+	} catch (any cfcatch) {
+		apCategories = [];
+	}
+	// The rules as the page starts, for its script: { network: [category ids] }.
+	apRules = {};
+	for (apNet in apNetworks) {
+		apRules[apNet.key] = listToArray(apNet.categories ?: "");
+	}
 	apHints = { "handle": "eg. yourname.bsky.social", "service": "Leave it empty for bsky.social.", "server": "eg. mastodon.social",
 	"author": "Leave it empty to post as yourself, or urn:li:organization: and a number for a company page.", "pageId": "Only digits." };
 </cfscript>
@@ -66,6 +83,20 @@ stores it. Passwords and tokens are never written into this page: a saved one sh
 	#apSettings .apSendTo { max-width: 95%; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); grid-auto-rows: 1fr; }
 	#apSettings .apUnsaved { margin: 0 0 10px; }
 	#apSettings .apCardsSave { margin-top: 14px; }
+	/* Which posts go where (2026-12-13): one row a network, every other one lightly tinted (.galaxieAltRows, blogContentCss.cfm); the name on the
+	   left and the categories beside it, one under the other in a narrow window. */
+	#apSettings .apRules { max-width: 95%; margin: 4px 0 8px; }
+	#apSettings .apRule { display: grid; grid-template-columns: 16em minmax(0, 1fr); column-gap: 12px; align-items: center; padding: 7px 8px; border-radius: 4px; }
+	#apSettings .apRuleName { display: flex; align-items: center; gap: 8px; min-width: 0; white-space: nowrap; }
+	#apSettings .apRuleName i.apRuleIcon { width: 18px; text-align: center; flex: none; }
+	#apSettings .apRuleName .apRuleText { overflow: hidden; text-overflow: ellipsis; }
+	/* A network that is off: its name, icon and "(off)" a little lighter, all alike. */
+	#apSettings .apRule.apIsOff .apRuleName { opacity: .65; }
+	#apSettings .apRuleCats .k-multiselect { width: 100%; }
+	#apSettings .apRulesHint { display: block; max-width: 95%; }
+	@media (max-width: 640px) {
+		#apSettings .apRule { grid-template-columns: 1fr; row-gap: 6px; }
+	}
 </style>
 <cfoutput>
 <tbody id="apSettings">
@@ -108,8 +139,30 @@ stores it. Passwords and tokens are never written into this page: a saved one sh
 		</div>
 		<div class="apCardsSave igEndButtons">
 			<blockquote class="k-notification-info apUnsaved" style="display: none"><p>Nothing is saved yet: click Save to keep your changes.</p></blockquote>
-			<button type="button" class="k-button k-primary normalFontWeight apSave" title="Save the networks and the settings under What to post">Save</button>
+			<button type="button" class="k-button k-primary normalFontWeight apSave" title="Save the networks, which posts go where, and the settings under What to post">Save</button>
 		</div>
+	</td></tr>
+
+	<!--- Which posts go where (2026-12-13, owner): the categories each network takes. The post editor's tiles start from these. --->
+	<cfset apClass = HtmlUtilsObj.getKendoClass(apClass)>
+	<tr data-ig="socialroutes" class="blockSpacer"><td colspan="2" class="#apClass# border"></td></tr>
+	<tr data-ig="socialroutes"><td colspan="2" class="#apClass#">
+		<h4 class="adminBlockHeading">Which posts go where</h4>
+		<p>Choose the categories each network gets. A post goes to a network when it's in one of them; leave a network on All categories
+		to send it every post. In the post editor, you can still change the networks for one post.</p>
+		<cfif arrayLen(apCategories)>
+		<div class="apRules galaxieAltRows">
+		<cfloop array="#apNetworks#" index="apNet">
+			<div class="apRule<cfif not apNet.on> apIsOff</cfif>" id="apRule_#apNet.key#" data-net="#apNet.key#">
+				<div class="apRuleName"><i class="#apIcons[apNet.key]# apRuleIcon" aria-hidden="true"></i><span class="apRuleText">#encodeForHtml(apLabelOf(apNet))#<span class="apRuleOff"<cfif apNet.on> style="display: none"</cfif>> (off)</span></span></div>
+				<div class="apRuleCats"><select class="apCats" id="apCats_#apNet.key#" data-net="#apNet.key#" multiple="multiple" aria-label="Categories #encodeForHtmlAttribute(apLabelOf(apNet))# gets"></select></div>
+			</div>
+		</cfloop>
+		</div>
+		<span class="k-form-hint apRulesHint">Pages have no categories: with Pages too on (below), they go only to the networks on All categories.</span>
+		<cfelse>
+		<p class="k-form-hint">The blog has no categories yet, so every network gets every post.</p>
+		</cfif>
 	</td></tr>
 
 	<!--- What to post, and Save (it saves the cards too). --->
@@ -141,7 +194,7 @@ stores it. Passwords and tokens are never written into this page: a saved one sh
 		<td class="#apClass#"></td>
 		<td class="#apClass#">
 			<blockquote class="k-notification-info apUnsaved" style="display: none"><p>Nothing is saved yet: click Save to keep your changes.</p></blockquote>
-			<button type="button" class="k-button k-primary normalFontWeight apSave" title="Save these settings and the networks above">Save</button>
+			<button type="button" class="k-button k-primary normalFontWeight apSave" title="Save these settings, which posts go where, and the networks above">Save</button>
 		</td>
 	</tr>
 
@@ -167,7 +220,7 @@ stores it. Passwords and tokens are never written into this page: a saved one sh
 				<div class="shareNetworkTile"><input type="checkbox" class="k-checkbox apTo" id="apTo_#apNet.key#" value="#apNet.key#"<cfif apNet.on> checked</cfif>> <label for="apTo_#apNet.key#"><i class="#structKeyExists(apIcons, apNet.key) ? apIcons[apNet.key] : 'fa-solid fa-share-nodes'# shareNetworkIcon" aria-hidden="true"></i> #encodeForHtml(apLabelOf(apNet))#</label></div>
 			</cfloop>
 			</div>
-			<div class="k-form-hint">Tick the networks to send it to. The ones that are on start ticked.</div>
+			<div class="k-form-hint" id="apToHint">Tick the networks to send it to. The ones the post would go to start ticked.</div>
 		</td>
 	</tr>
 	<tr data-ig="socialsend">
@@ -218,7 +271,57 @@ stores it. Passwords and tokens are never written into this page: a saved one sh
 (function () {
 	var box = $("#apSettings");
 	var toTouched = false;
-	$("#apPost").kendoDropDownList({ filter: "contains" });
+	var categoryList = <cfoutput>#serializeJSON(apCategories)#</cfoutput>;
+	var startRules = <cfoutput>#serializeJSON(apRules)#</cfoutput>;
+	// The chosen post in Send a post now: { picks: { chosen, networks }, categories, isPage }, from postPicks.
+	var sendPost = null;
+	$.each(categoryList, function (i, c) { c.id = String(c.id || c.ID); c.name = c.name || c.NAME; });
+	box.find(".apCats").each(function () {
+		var net = $(this).data("net");
+		$(this).kendoMultiSelect({
+			dataSource: categoryList, dataTextField: "name", dataValueField: "id", valuePrimitive: true, autoClose: false,
+			placeholder: "All categories", filter: "contains",
+			value: $.map(startRules[net] || [], function (id) { return String(id); }),
+			change: function () { unsaved(true); sendDefaults(); }
+		});
+	});
+	function rulesOf(net) {
+		var picker = $("#apCats_" + net).data("kendoMultiSelect");
+		return picker ? picker.value() : $.map(startRules[net] || [], function (id) { return String(id); });
+	}
+	// Send a post now ticks the networks that are on and that the post would go to: its own picks from the post editor, or else the rules
+	// as they are on this page (saved or not). Once you change a tick yourself, it's left alone.
+	function sendDefaults() {
+		if (toTouched) { return; }
+		box.find(".apOn").each(function () {
+			var net = $(this).data("net");
+			var go = this.checked;
+			if (go && sendPost) {
+				if (sendPost.picks && sendPost.picks.chosen) {
+					go = $.inArray(net, sendPost.picks.networks || []) >= 0;
+				} else {
+					var rule = rulesOf(net);
+					var cats = $.map(sendPost.categories || [], function (id) { return String(id); });
+					go = !rule.length || (!sendPost.isPage && $.grep(cats, function (id) { return $.inArray(id, rule) >= 0; }).length > 0);
+				}
+			}
+			$("#apTo_" + net).prop("checked", go);
+		});
+	}
+	function loadSendPost() {
+		var id = $("#apPost").val();
+		sendPost = null;
+		if (!id) { return; }
+		send("postPicks", { postId: id }, function (r) {
+			if (r.success && String($("#apPost").val()) === String(id)) {
+				sendPost = { picks: r.picks || {}, categories: r.categories || [], isPage: !!r.isPage };
+				sendDefaults();
+				$("#apToHint").text(sendPost.picks.chosen ? "Tick the networks to send it to. This post's own picks (from the post editor) start ticked."
+					: "Tick the networks to send it to. The ones it would go to by your category rules start ticked.");
+			}
+		});
+	}
+	$("#apPost").kendoDropDownList({ filter: "contains", change: function () { toTouched = false; loadSendPost(); } });
 	function send(action, data, done) {
 		jQuery.post("<cfoutput>#application.baseUrl#</cfoutput>/api/Plugins.cfc?method=pluginAction", {
 			csrfToken: "<cfoutput>#csrfToken#</cfoutput>", name: "autopost", action: action, data: JSON.stringify(data || {})
@@ -248,7 +351,8 @@ stores it. Passwords and tokens are never written into this page: a saved one sh
 	box.on("change", ".apOn", function () {
 		var net = $(this).data("net");
 		$("#apCard_" + net).toggleClass("apIsOn", this.checked);
-		if (!toTouched) { $("#apTo_" + net).prop("checked", this.checked); }
+		$("#apRule_" + net).toggleClass("apIsOff", !this.checked).find(".apRuleOff").toggle(!this.checked);
+		sendDefaults();
 	});
 	box.on("change", ".apTo", function () { toTouched = true; });
 
@@ -260,6 +364,7 @@ stores it. Passwords and tokens are never written into this page: a saved one sh
 			var net = $(this).data("net");
 			networks[net] = fieldsOf(net);
 			networks[net].on = this.checked;
+			if ($("#apCats_" + net).data("kendoMultiSelect")) { networks[net].categories = rulesOf(net); }
 		});
 		busy(button, true, "Saving...");
 		send("save", { paused: $("#apPaused").prop("checked"), pages: $("#apPages").prop("checked"), membersOnly: $("#apMembers").prop("checked"),
@@ -352,5 +457,6 @@ stores it. Passwords and tokens are never written into this page: a saved one sh
 			if (r.success) { $("#apHistoryBox").html("None yet."); $("#apClear").closest("tr").remove(); }
 		});
 	});
+	loadSendPost();
 })();
 </script>

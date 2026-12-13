@@ -193,6 +193,9 @@
 	</cfsilent>
 	
 	<script>
+		<!--- Plugins' sections in this window (postEditor.cfm, 2026-12-13) add a function here that saves their part before the post is
+		saved: function (postId) { return a jQuery promise }. Started again each time the window opens. --->
+		window.galaxiePostEditorBeforeSave = [];
 		
 		<!--- Raise a dialog when the post has been released and the title has changed. Chaning the title can be detrimental to SEO once the post is released, however, there are times when the user may want to change it. --->
 		function checkTitle(){
@@ -690,6 +693,19 @@
 			//  Bypass ColdFusions global script protection to allow JavaScripts in a post. This is done by replacing '<script', '<style' and '<meta' with '<attachScript', '<attachStyle' and '<attachMeta' before the post content gets processed by the server. This JavaScript is in the blogJsContent.cfm template.
 			var postContentNoScripts = bypassScriptProtection(postContent);
 
+			<!--- The plugins' sections save their part first (2026-12-13; eg. which social networks the post goes to), so it's there when
+			saving the post puts it live. One that fails or doesn't answer never stops the post from being saved. --->
+			var pluginSaves = $.map(window.galaxiePostEditorBeforeSave || [], function (saveOne) {
+				var done = $.Deferred();
+				try {
+					$.when(saveOne($("#postId").val())).always(function () { done.resolve(); });
+				} catch (pluginError) {
+					done.resolve();
+				}
+				setTimeout(function () { done.resolve(); }, 10000);
+				return done.promise();
+			});
+			$.when.apply($, pluginSaves).always(function () {
 			jQuery.ajax({
 				type: 'post', 
 				url: '<cfoutput>#application.baseUrl#</cfoutput>/api/Posts.cfc?method=savePost',
@@ -756,6 +772,7 @@
 					});
 				}//...if (jqXHR.status === 403) { 
 			});//...jQuery.ajax({
+			});//...$.when.apply($, pluginSaves)
 		};
 		
 		function postDetailsResult(response){
@@ -1774,6 +1791,31 @@
 	</cfif>
 	<!--- Pages have no related-posts concept. --->
 	</cfif><!---<cfif not getPost[1]['IsPage']>--->
+	<!--- Plugins' sections (2026-12-13, models/services/Plugins.cfc getPostEditorSections): each plugin that is on and has a postEditor.cfm
+	writes its own rows here, eg. Auto-post's "Post to social media" tiles. It finds plugin (its PluginContext), postEditorPost ({ id,
+	isPage, released, categoryIds }), thisContentClass and thisColSpan (it moves thisContentClass on for each row it adds, so the colors
+	keep alternating), smallScreen and csrfToken. A section that fails is left out and logged; the window still opens. --->
+	<cfscript>
+		postEditorSections = [];
+		try {
+			postEditorSections = application.blog.plugins.getPostEditorSections();
+		} catch (any cfcatch) {
+			postEditorSections = [];
+		}
+		postEditorPost = { "id": val(getPost[1]['PostId']), "isPage": isBoolean(getPost[1]['IsPage']) and getPost[1]['IsPage'],
+			"released": isBoolean(getPost[1]['Released']) and getPost[1]['Released'], "categoryIds": thisSelectedCategoryIdList };
+	</cfscript>
+	<cfloop array="#postEditorSections#" index="postEditorSection">
+		<cfset postEditorClassBefore = thisContentClass>
+		<cftry>
+			<cfsavecontent variable="postEditorSectionHtml"><cfset plugin = postEditorSection.context><cfinclude template="../../plugins/#postEditorSection.name#/postEditor.cfm"></cfsavecontent>
+			<cfoutput>#postEditorSectionHtml#</cfoutput>
+			<cfcatch type="any">
+				<cfset thisContentClass = postEditorClassBefore>
+				<cflog file="galaxiePlugins" type="error" text="#postEditorSection.name# postEditor.cfm (post #getPost[1]['PostId']#): #cfcatch.message#">
+			</cfcatch>
+		</cftry>
+	</cfloop>
 	  <!-- Border -->
 	  <tr height="2px">
 		  <td align="left" valign="top" colspan="<cfoutput>#thisColSpan#</cfoutput>" class="<cfoutput>#thisContentClass#</cfoutput>"></td>

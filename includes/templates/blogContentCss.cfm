@@ -1324,6 +1324,9 @@
 		.galaxieChoiceTiles .shareNetworkTile:has(input:checked) { background-image: linear-gradient(<cfif darkTheme>rgba(255,255,255,0.07), rgba(255,255,255,0.07)<cfelse>rgba(0,0,0,0.045), rgba(0,0,0,0.045)</cfif>); }
 		.galaxieChoiceTiles .shareNetworkTile label { flex: 1; cursor: pointer; }
 		.galaxieChoiceTiles .shareNetworkTile i.shareNetworkIcon { width: 18px; text-align: center; }
+		/* Light alternating rows for a list of settings (2026-12-13, owner: "alternating rows"; Post to social media > Which posts go where): every
+		   other row a little darker, or in a dark theme a little lighter, so the tint shows on any theme. */
+		.galaxieAltRows > :nth-child(odd) { background-image: linear-gradient(<cfif darkTheme>rgba(255,255,255,0.06), rgba(255,255,255,0.06)<cfelse>rgba(0,0,0,0.04), rgba(0,0,0,0.04)</cfif>); }
 		/* Share buttons (shareButtons.cfm): the hover color is the theme's primary (k-primary) color, made dark or light enough for its text like the date badge (2026-12-09, owner). */
 		.galaxieShare { --galaxieShareHover: #<cfoutput>#readableAccentColor#</cfoutput>; --galaxieShareHoverText: #<cfoutput>#selectedTextColor#</cfoutput>; }
 		/* The Follow pod (2026-12-13, pods/follow.cfm): the blog's profiles, round icons like the share buttons, or a list with their names.

@@ -411,6 +411,25 @@ component displayName="Plugins" output="false" hint="Plugins (2026-11-23): finds
 		return out;
 	}
 
+	/**
+	 * @hint The plugins with a section in the post editor (2026-12-13): each loaded plugin with a postEditor.cfm in its folder, as
+	 * [{ name, context }]. admin/adminInterface/postDetail.cfm includes each one above its Submit button.
+	 */
+	public array function getPostEditorSections() output="false" {
+		var out = [];
+		var name = "";
+		if (not structKeyExists(application, "galaxiePlugins")) {
+			return out;
+		}
+		for (name in application.galaxiePlugins) {
+			if (isPluginName(name) and fileExists(folderPath() & name & "/postEditor.cfm")) {
+				arrayAppend(out, { "name": name, "context": application.galaxiePlugins[name].context });
+			}
+		}
+		arraySort(out, function (a, b) { return compareNoCase(a.name, b.name); });
+		return out;
+	}
+
 	// ********************************************************************************************
 	//	Work every few minutes (2026-12-13): plugin.every(minutes, functionName)
 	// ********************************************************************************************

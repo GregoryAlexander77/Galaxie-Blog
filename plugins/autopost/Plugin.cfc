@@ -24,19 +24,26 @@
 	Settings: paused, pages, membersOnly, template, and for each network "<key>.on", its fields ("<key>.<field>") and "<key>.account"
 	(the name the last check found); "history" (the last sends, JSON) and "sent.<key>" (the post ids already sent).
 
+	Which posts go where (2026-12-13, owner: "allow the author to select what posts go to what service", and by category):
+		"<key>.categories"   the category ids a network takes (a list). Empty: every category. A page has no categories, so it goes
+		                     only to the networks that take every category (and only with "Pages too" on).
+		postNetworks record  the author's own picks for one post (key: the post id; body { networks: [...], chosen: true }), saved by
+		                     the post editor's Post to social media tiles (postEditor.cfm, through postEditorAction). When a post has
+		                     picks, it goes to those networks that are on; without, to the ones whose categories match.
+
 	For testing on a copy at localhost only: the setting "testBase" (eg. http://127.0.0.1:8765) sends every call there instead,
 	as <testBase>/<network>/<the network's own path>. It is ignored on any other blog.
 */
 component output="false" {
 
 	variables.networks = [
-		{ "key": "bluesky", "label": "Bluesky", "fields": ["handle", "service"], "secrets": ["appPassword"], "limit": 300 },
-		{ "key": "mastodon", "label": "Mastodon", "fields": ["server"], "secrets": ["token"], "limit": 500 },
-		{ "key": "linkedin", "label": "LinkedIn", "fields": ["author"], "secrets": ["token"], "limit": 3000 },
-		{ "key": "x", "label": "X", "fields": [], "secrets": ["apiKey", "apiSecret", "accessToken", "accessSecret"], "limit": 280 },
-		{ "key": "facebook", "label": "Facebook Page", "fields": ["pageId"], "secrets": ["token"], "limit": 5000 },
-		{ "key": "threads", "label": "Threads", "fields": [], "secrets": ["token"], "limit": 500 },
-		{ "key": "instagram", "label": "Instagram", "fields": [], "secrets": ["token"], "limit": 2200 }
+		{ "key": "bluesky", "label": "Bluesky", "fields": ["handle", "service"], "secrets": ["appPassword"], "limit": 300, "icon": "fa-brands fa-bluesky" },
+		{ "key": "mastodon", "label": "Mastodon", "fields": ["server"], "secrets": ["token"], "limit": 500, "icon": "fa-brands fa-mastodon" },
+		{ "key": "linkedin", "label": "LinkedIn", "fields": ["author"], "secrets": ["token"], "limit": 3000, "icon": "fa-brands fa-linkedin-in" },
+		{ "key": "x", "label": "X", "fields": [], "secrets": ["apiKey", "apiSecret", "accessToken", "accessSecret"], "limit": 280, "icon": "fa-brands fa-x-twitter" },
+		{ "key": "facebook", "label": "Facebook Page", "fields": ["pageId"], "secrets": ["token"], "limit": 5000, "icon": "fa-brands fa-facebook-f" },
+		{ "key": "threads", "label": "Threads", "fields": [], "secrets": ["token"], "limit": 500, "icon": "fa-brands fa-threads" },
+		{ "key": "instagram", "label": "Instagram", "fields": [], "secrets": ["token"], "limit": 2200, "icon": "fa-brands fa-instagram" }
 	];
 	variables.defaultTemplate = "{title}" & chr(10) & chr(10) & "{description}";
 	variables.keepHistory = 15;
@@ -72,11 +79,56 @@ component output="false" {
 		if (structIsEmpty(post) or not wanted(post)) {
 			return;
 		}
-		keys = networksOn();
+		keys = networksFor(post);
 		if (not arrayLen(keys)) {
 			return;
 		}
 		sendInBackground(post, keys);
+	}
+
+	/**
+	 * @hint The networks a post goes to when it goes live: the author's picks (of the networks that are on), or else each network
+	 * that is on and whose categories match the post's.
+	 */
+	public array function networksFor(required struct post) {
+		var picks = picksFor(val(arguments.post.id ?: 0));
+		var out = [];
+		var key = "";
+		var categoryIds = postCategoryIds(arguments.post);
+		for (key in networksOn()) {
+			if (picks.chosen ? arrayFind(picks.networks, key) gt 0 : matchesRules(key, categoryIds, isTrue(arguments.post.isPage ?: false))) {
+				arrayAppend(out, key);
+			}
+		}
+		return out;
+	}
+
+	/**
+	 * @hint What the post editor's Post to social media tiles send (api/Plugins.cfc postEditorAction: anyone who may edit posts).
+	 */
+	public struct function postEditorAction(required string action, required struct data, required any plugin) {
+		var postId = int(val(arguments.data.postId ?: 0));
+		var keys = [];
+		var key = "";
+		variables.plugin = arguments.plugin;
+		if (arguments.action neq "savePicks") {
+			return { "success": false, "message": "The auto-post plugin doesn't know " & arguments.action & "." };
+		}
+		if (postId le 0) {
+			return { "success": false, "message": "Which post?" };
+		}
+		if (not isTrue(arguments.data.chosen ?: "")) {
+			// The author didn't change the tiles: the category rules decide when it goes live.
+			arguments.plugin.deleteRecord("postNetworks", postId);
+			return { "success": true, "message": "The category rules decide." };
+		}
+		for (key in (isArray(arguments.data.networks ?: "") ? arguments.data.networks : [])) {
+			if (isSimpleValue(key) and isNetwork(key) and not arrayFind(keys, key)) {
+				arrayAppend(keys, toString(key));
+			}
+		}
+		arguments.plugin.saveRecord("postNetworks", postId, { "networks": keys, "chosen": true });
+		return { "success": true, "message": "Saved.", "networks": keys };
 	}
 
 	public struct function adminAction(required string action, required struct data, required any plugin) {
@@ -94,6 +146,8 @@ component output="false" {
 			case "clearHistory":
 				arguments.plugin.setSetting("history", "[]");
 				return { "success": true, "message": "The list is cleared." };
+			case "postPicks":
+				return postPicksForSending(val(arguments.data.postId ?: 0));
 		}
 		return { "success": false, "message": "The auto-post plugin doesn't know " & arguments.action & "." };
 	}
@@ -111,6 +165,7 @@ component output="false" {
 			item = duplicate(network);
 			item["on"] = variables.plugin.getSetting(network.key & ".on", "0") eq "1";
 			item["account"] = variables.plugin.getSetting(network.key & ".account", "");
+			item["categories"] = rulesFor(network.key);
 			item["values"] = {};
 			for (field in network.fields) {
 				item.values[field] = variables.plugin.getSetting(network.key & "." & field, "");
@@ -142,6 +197,127 @@ component output="false" {
 
 	public string function getHelpUrl() {
 		return "https://galaxieblog.org/auto-post-to-social-media";
+	}
+
+	/**
+	 * @hint For the post editor's Post to social media tiles (postEditor.cfm): the networks that are on, each with its category rule and
+	 * whether this post went there already; the author's picks for it ({ chosen, networks }); and the settings that decide whether it goes.
+	 */
+	public struct function getEditorState(required numeric postId) {
+		var out = { "networks": [], "picks": picksFor(arguments.postId), "paused": variables.plugin.getSetting("paused", "0") eq "1",
+			"pages": variables.plugin.getSetting("pages", "0") eq "1", "membersOnly": variables.plugin.getSetting("membersOnly", "1") eq "1" };
+		var network = "";
+		for (network in variables.networks) {
+			if (variables.plugin.getSetting(network.key & ".on", "0") eq "1") {
+				arrayAppend(out.networks, { "key": network.key, "label": network.label, "icon": network.icon,
+					"categories": listToArray(rulesFor(network.key)), "sent": wasSent(network.key, arguments.postId) });
+			}
+		}
+		return out;
+	}
+
+	// ********************************************************************************************
+	//	Which posts go where: the category rules and the author's picks
+	// ********************************************************************************************
+
+	/**
+	 * @hint The category ids a network takes, as a list; empty when it takes every category.
+	 */
+	private string function rulesFor(required string key) {
+		return cleanIdList(variables.plugin.getSetting(arguments.key & ".categories", ""));
+	}
+
+	/**
+	 * @hint Whether a network's category rule takes a post with these categories. A network that takes every category takes any post
+	 * or page; one limited to some categories takes a post in at least one of them, and never a page (a page has no categories).
+	 */
+	private boolean function matchesRules(required string key, required array categoryIds, required boolean isPage) {
+		var rule = rulesFor(arguments.key);
+		var id = "";
+		if (not len(rule)) {
+			return true;
+		}
+		if (arguments.isPage) {
+			return false;
+		}
+		for (id in arguments.categoryIds) {
+			if (listFind(rule, int(val(id)))) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	private array function postCategoryIds(required struct post) {
+		var out = [];
+		var item = "";
+		for (item in (isArray(arguments.post.categories ?: "") ? arguments.post.categories : [])) {
+			arrayAppend(out, isStruct(item) ? val(item.id ?: 0) : val(item));
+		}
+		return out;
+	}
+
+	/**
+	 * @hint The author's picks for one post: { chosen: true, networks: [...] }, or { chosen: false, networks: [] } when there are none.
+	 */
+	private struct function picksFor(required numeric postId) {
+		var record = {};
+		if (arguments.postId le 0) {
+			return { "chosen": false, "networks": [] };
+		}
+		try {
+			record = variables.plugin.getRecord("postNetworks", int(arguments.postId));
+		} catch (any readError) {
+			variables.plugin.log("Couldn't read the picks of post " & arguments.postId & ": " & readError.message, "warning");
+			record = {};
+		}
+		if (structIsEmpty(record) or not isTrue(record.chosen ?: "")) {
+			return { "chosen": false, "networks": [] };
+		}
+		return { "chosen": true, "networks": isArray(record.networks ?: "") ? record.networks : [] };
+	}
+
+	/**
+	 * @hint For Send a post now: the networks a live post would go to (its picks, or the category rules), and the ones that have it already.
+	 */
+	private struct function postPicksForSending(required numeric postId) {
+		var post = variables.plugin.getPost(arguments.postId);
+		var sent = [];
+		var network = "";
+		if (structIsEmpty(post)) {
+			return { "success": false, "message": "That post isn't live." };
+		}
+		for (network in variables.networks) {
+			if (wasSent(network.key, post.id)) {
+				arrayAppend(sent, network.key);
+			}
+		}
+		return { "success": true, "picks": picksFor(post.id), "categories": postCategoryIds(post), "isPage": javaCast("boolean", isTrue(post.isPage ?: false)),
+			"networks": networksFor(post), "sent": sent };
+	}
+
+	private boolean function isNetwork(required string key) {
+		var network = "";
+		for (network in variables.networks) {
+			if (network.key eq arguments.key) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * @hint A list of whole numbers (category ids), from a list or an array: anything else is left out, and each is there once.
+	 */
+	private string function cleanIdList(required any value) {
+		var out = "";
+		var item = "";
+		for (item in (isArray(arguments.value) ? arguments.value : listToArray(toString(arguments.value)))) {
+			if (isSimpleValue(item) and reFind("^\s*[0-9]{1,9}\s*$", item) and int(trim(item)) gt 0 and not listFind(out, int(trim(item)))) {
+				out = listAppend(out, int(trim(item)));
+			}
+		}
+		return out;
 	}
 
 	// ********************************************************************************************
@@ -230,6 +406,9 @@ component output="false" {
 				}
 			}
 			variables.plugin.setSetting(network.key & ".on", isTrue(given.on ?: "") ? "1" : "0");
+			if (structKeyExists(given, "categories")) {
+				variables.plugin.setSetting(network.key & ".categories", cleanIdList(given.categories));
+			}
 		}
 		if (arrayLen(problems)) {
 			return { "success": false, "message": "Saved, but: " & arrayToList(problems, " ") };

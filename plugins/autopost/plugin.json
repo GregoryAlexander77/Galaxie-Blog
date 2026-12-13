@@ -9,6 +9,8 @@
 		"When a post goes live, posts its title, description, hashtags, link and cover picture to each network you turn on: Bluesky, Mastodon, LinkedIn, X, a Facebook Page, Threads and Instagram.",
 		"Posts in the background, so saving a post doesn't wait.",
 		"Sends a post to each network once: putting it live again doesn't post it twice.",
+		"Sends each network only the categories you choose for it, such as Tech to LinkedIn and Photography to Instagram (Which posts go where).",
+		"Shows the networks in the post editor, ticked from those rules, so you can change where one post goes.",
 		"Lets you send a post by hand, and shows how the last ones went, in Integrations, Post to social media.",
 		"Tells the administrators when a post couldn't be sent."
 	],

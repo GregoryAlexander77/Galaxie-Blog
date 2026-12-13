@@ -101,6 +101,7 @@ Every function above gets a `PluginContext` for this plugin only (`models/servic
 | `plugin.saveRecord(kind, key, body, options)` and the other record functions | Your own rows in the blog's database (see Records, 5.3). |
 | `plugin.addComment({ postId, parentCommentId, name, website, text, sourceKey, approved })` | Adds a comment from somewhere else. It waits for approval unless `approved` is true. Returns the comment's id (5.3). |
 | `plugin.getComment(id)`, `plugin.changeComment(id, text, backToModeration)`, `plugin.removeComment(id)` | One comment as `{ id, postId, parentCommentId, text, html, name, website, approved, removed, byAdmin, date }`; change its text, or remove it (5.3). |
+| `plugin.getCategories()` | The blog's categories, by name: `[{ id, name }]` (5.3). |
 
 Keep to these. Galaxie's own components (`application.blog...`) can change between versions; this object won't.
 
@@ -144,6 +145,20 @@ A plugin that connects the blog to another service can show its settings in Inte
 While the plugin is on, Integrations includes `settings.cfm` (it finds `plugin` and `csrfToken`, and saves the same way as
 admin.cfm). While it's off, the card shows `offText` and a button that opens Plugins. `order` places it: Post to social media
 is 10, the fediverse 20, Webhooks always last. `plugins/autopost/` and `plugins/fediverse/` do this.
+
+### A section in the post editor (5.3)
+
+Put `postEditor.cfm` in your folder, and while the plugin is on, the post editor (Edit Post) includes it just above its Submit
+button. It finds `plugin`, `csrfToken`, `smallScreen` (a phone or tablet), and `postEditorPost`:
+`{ id, isPage, released, categoryIds }` (the post always has its id, even when it's new). Write table rows with two cells,
+like the editor's own: before each row, set `thisContentClass = HtmlUtilsObj.getKendoClass(thisContentClass)` and use it as the
+cells' class, so the colors keep alternating. A section that throws is left out and logged.
+
+To save with the post, add a function to `window.galaxiePostEditorBeforeSave`. It gets the post id and returns a jQuery
+promise; the editor waits for it (at most 10 seconds) before saving the post, so what you save is there when the post goes live.
+Post to `api/Plugins.cfc?method=postEditorAction` with `csrfToken`, `name`, `action` and `data` (JSON): Galaxie calls your
+`postEditorAction(action, data, plugin)`. Anyone who may edit or release posts can send it, so check what you're given.
+`plugins/autopost/postEditor.cfm` (Post to social media) does this.
 
 ## Answering in the API
 

@@ -81,4 +81,26 @@ component displayName="Plugins" extends="ApiBase" output="false" hint="Plugins (
 		return answer(isNull(result) or not isStruct(result) ? { "success": true } : result);
 	}
 
+	remote string function postEditorAction(string csrfToken = "", string name = "", string action = "", string data = "{}") returnformat="plain" output="false" hint="What a plugin's section in the post editor (postEditor.cfm, 2026-12-13) sends: calls the plugin's postEditorAction(action, data, plugin). Anyone who may edit or release posts may send it." {
+		var instance = "";
+		var input = {};
+		var result = {};
+		secureFunction("EditPost,ReleasePost");
+		if (not len(arguments.csrfToken) or not verifyCsrfToken(arguments.csrfToken)) {
+			return refused();
+		}
+		instance = application.blog.plugins.getLoaded(arguments.name);
+		if (not isObject(instance) or not structKeyExists(instance, "postEditorAction") or not reFind("^[A-Za-z][A-Za-z0-9_]{0,49}$", arguments.action)) {
+			return answer({ "success": false, "message": "The plugin isn't on, or it doesn't take that." });
+		}
+		try {
+			input = isJSON(arguments.data) ? deserializeJSON(arguments.data) : {};
+			result = instance.postEditorAction(arguments.action, isStruct(input) ? input : {}, application.blog.plugins.getContext(arguments.name));
+		} catch (any pluginError) {
+			cflog(file="galaxiePlugins", type="error", text="#arguments.name# postEditorAction #arguments.action#: #pluginError.message#");
+			return answer({ "success": false, "message": "The plugin had a problem: " & pluginError.message });
+		}
+		return answer(isNull(result) or not isStruct(result) ? { "success": true } : result);
+	}
+
 }
