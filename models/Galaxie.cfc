@@ -2179,7 +2179,13 @@ component displayName="Galaxie" output="true" hint="Galaxie Blog's main cfc. Han
 		var httpHeaders = "";
 		var ipAddress = "";
 		// Get the HTTP Headers
-		httpHeaders = getHTTPRequestData()["headers"];
+		// Inside a cfthread (eg. a plugin adding a comment in the background) Adobe ColdFusion has no request to read: no headers then,
+		// and cgi.remote_addr below.
+		try {
+			httpHeaders = getHTTPRequestData()["headers"];
+		} catch (any requestError) {
+			httpHeaders = {};
+		}
 		// If you already know what key you want, and that your server supports the the key, you can skip this step and use:
 		// cfset ipAddress = getHTTPRequestData()["headers"]["x-forwarded-for"] replace x-forwarded-for with your own desired key.
 		// Determine if the x-forwarded-for key exists.
@@ -2398,6 +2404,8 @@ component displayName="Galaxie" output="true" hint="Galaxie Blog's main cfc. Han
 		}
 		try {
 			this.plugins.ensureLoaded(this.hooks);
+			// Plugin timers, when the minute task hasn't run lately (no scheduler): a few date checks, then a background thread.
+			this.plugins.runTicksIfLate();
 		} catch (any cfcatch) {
 		}
 	}

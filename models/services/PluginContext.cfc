@@ -160,6 +160,13 @@ component displayName="PluginContext" output="false" hint="What a plugin gets fr
 	 * @hint Calls another site: { url, method, headers, body, timeout, maxBytes }. Returns { status, headers, body, error }. Never
 	 * follows a redirect, and never reaches this server's own network. Never throws.
 	 */
+	/**
+	 * @hint Whether the timers ran in the last 3 minutes (the minute task, or page views when there's no scheduler).
+	 */
+	public boolean function timersRunning() output="false" {
+		return variables.plugins.ticksRunning();
+	}
+
 	public struct function http(required struct args) output="false" {
 		return variables.plugins.http(arguments.args);
 	}

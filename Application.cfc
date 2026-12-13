@@ -609,6 +609,10 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 			// ErrorDigest.cfc are used at once (2026-11-04), not only after the server restarts.
 			structDelete(application, "errorDigest");
 			structDelete(application, "galaxieDeveloperCopy");
+			// Plugins load again from their files (2026-12-13), so an uploaded plugin is used at once, and its timers and the
+			// minute task are asked for again.
+			structDelete(application, "galaxiePluginsLoaded");
+			structDelete(application, "galaxiePluginTaskChecked");
 
 			// Flush our cache. It will not exist when first installing the blog
 			try {

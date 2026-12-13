@@ -1337,6 +1337,8 @@ component output="false" {
 		answer = variables.plugin.http({ url: variables.plugin.routeUrl("/fediverse/inbox"), method: "POST", headers: { "Content-Type": "application/activity+json" }, body: '{"type":"Follow","actor":"https://example.invalid/users/check","object":"' & actorUrl() & '"}' });
 		arrayAppend(checks, { "ok": answer.status eq 401, "label": "The inbox refuses an unsigned message",
 			"detail": answer.status eq 401 ? "As it should." : "Got " & (answer.status ? answer.status : answer.error) & " instead of 401." });
+		arrayAppend(checks, { "ok": variables.plugin.timersRunning(), "label": "Sending runs every minute",
+			"detail": variables.plugin.timersRunning() ? "" : "The blog's once-a-minute task (galaxiePlugins) hasn't run in the last 3 minutes. Until it does, sending waits for someone to open a page. Check Scheduled Tasks in the ColdFusion or Lucee administrator, and that the server can open " & variables.plugin.getBlog().url & "/api/pluginsRun.cfm. Just turned on? Wait a minute and check again." });
 		arrayAppend(checks, { "ok": len(privateKey()) gt 0, "label": "The blog's private key can be read", "detail": len(privateKey()) ? "" : "Turn the plugin off and on again to make a new key (followers would have to follow again)." });
 		return { "success": true, "checks": checks, "message": "" };
 	}
@@ -1423,7 +1425,7 @@ component output="false" {
 	private boolean function inList(required string list, required string actorId, required string handle, required boolean servers) {
 		var line = "";
 		var host = hostOf(arguments.actorId);
-		var handle = reReplace(lCase(arguments.handle), "^@", "");
+		local.handle = reReplace(lCase(arguments.handle), "^@", "");
 		for (line in listToArray(arguments.list, chr(10) & chr(13) & ",")) {
 			line = lCase(reReplace(trim(line), "^@", ""));
 			if (not len(line)) {

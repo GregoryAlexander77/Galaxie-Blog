@@ -60,6 +60,10 @@ doesn't claim is "not found". The code in plugins/ itself is still never reachab
 			routeRawTarget = cgi.http_x_original_url;
 		} else if (len(cgi.request_uri ?: "")) {
 			routeRawTarget = cgi.request_uri;
+			// Adobe ColdFusion leaves the query string out of request_uri.
+			if (not find("?", routeRawTarget) and len(cgi.query_string)) {
+				routeRawTarget &= "?" & cgi.query_string;
+			}
 		} else {
 			routeRawTarget = cgi.script_name & cgi.path_info & (len(cgi.query_string) ? "?" & cgi.query_string : "");
 		}

@@ -175,7 +175,7 @@ component output="false" {
 	public struct function verify(required struct req, required struct sig, required string publicKeyPem, string target = "") {
 		var lines = [];
 		var name = "";
-		var target = len(arguments.target) ? arguments.target : arguments.req.target;
+		local.target = len(arguments.target) ? arguments.target : arguments.req.target;
 		var when = "";
 		if (not listFindNoCase(arguments.sig.headers, "(request-target)", " ") and uCase(arguments.req.method) eq "POST") {
 			return { "ok": false, "message": "The signature doesn't cover the address." };

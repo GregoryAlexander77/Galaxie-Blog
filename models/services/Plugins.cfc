@@ -312,7 +312,7 @@ component displayName="Plugins" output="false" hint="Plugins (2026-11-23): finds
 		var best = {};
 		var bestLength = -1;
 		var thisLength = 0;
-		var path = "/" & reReplace(trim(arguments.path), "^/+", "");
+		local.path = "/" & reReplace(trim(arguments.path), "^/+", "");
 		if (not structKeyExists(application, "galaxiePlugins")) {
 			return best;
 		}
@@ -341,7 +341,7 @@ component displayName="Plugins" output="false" hint="Plugins (2026-11-23): finds
 	 * to 1, and gets <blog>/route.cfm?p=<path> instead.
 	 */
 	public string function routeUrl(required string path) output="false" {
-		var path = "/" & reReplace(trim(arguments.path), "^/+", "");
+		local.path = "/" & reReplace(trim(arguments.path), "^/+", "");
 		if (getSetting(variables.ownSettings, "pluginRoutesPlain", "0") eq "1") {
 			return (application.blogHostUrl ?: "") & "/route.cfm?p=" & path;
 		}
@@ -414,6 +414,7 @@ component displayName="Plugins" output="false" hint="Plugins (2026-11-23): finds
 		if (not structKeyExists(application, "galaxiePluginTicks")) {
 			return 0;
 		}
+		application.galaxiePluginTicksRan = now();
 		for (key in structKeyArray(application.galaxiePluginTicks)) {
 			tick = application.galaxiePluginTicks[key] ?: {};
 			if (structIsEmpty(tick) or not structKeyExists(application.galaxiePlugins ?: {}, tick.plugin)) {
@@ -439,6 +440,42 @@ component displayName="Plugins" output="false" hint="Plugins (2026-11-23): finds
 		return ran;
 	}
 
+	/**
+	 * @hint When the minute task hasn't run for 3 minutes (no scheduler, or it was removed), any request runs the timers in the
+	 * background instead, at most once a minute (Galaxie.cfc ensureListeners, on every request).
+	 */
+	public void function runTicksIfLate() output="false" {
+		var threadName = "";
+		if (structIsEmpty(application.galaxiePluginTicks ?: {})) {
+			return;
+		}
+		if (isDate(application.galaxiePluginTicksRan ?: "") and dateDiff("s", application.galaxiePluginTicksRan, now()) lt 180) {
+			return;
+		}
+		if (isDate(application.galaxiePluginTicksNudged ?: "") and dateDiff("s", application.galaxiePluginTicksNudged, now()) lt 60) {
+			return;
+		}
+		application.galaxiePluginTicksNudged = now();
+		threadName = "galaxiePluginTicks_" & replace(createUUID(), "-", "", "all");
+		try {
+			thread name=threadName action="run" {
+				try {
+					runTicks();
+				} catch (any tickError) {
+					cflog(file="galaxiePlugins", type="error", text="Timers from a page view: #tickError.message#");
+				}
+			}
+		} catch (any threadError) {
+		}
+	}
+
+	/**
+	 * @hint Whether the minute task has run in the last 3 minutes (for a setup check).
+	 */
+	public boolean function ticksRunning() output="false" {
+		return isDate(application.galaxiePluginTicksRan ?: "") and dateDiff("s", application.galaxiePluginTicksRan, now()) lt 180;
+	}
+
 	private void function ensureTickTask() output="false" hint="The recurring task that calls api/pluginsRun.cfm every minute, made once per start of the blog." {
 		var tasks = "";
 		var name = "galaxiePlugins" & blogId();
@@ -446,14 +483,19 @@ component displayName="Plugins" output="false" hint="Plugins (2026-11-23): finds
 			return;
 		}
 		application.galaxiePluginTaskChecked = now();
+		local.found = false;
 		try {
+			// Adobe ColdFusion can throw here when it has no tasks yet; then the task is made below anyway (update replaces one).
 			cfschedule(action="list", result="tasks");
-			local.existing = queryExecute("SELECT Task FROM tasks WHERE Task = :name", { name: { value: name, cfsqltype: "cf_sql_varchar" } }, { dbtype: "query" });
-			if (not local.existing.recordCount) {
+			local.found = queryExecute("SELECT Task FROM tasks WHERE Task = :name", { name: { value: name, cfsqltype: "cf_sql_varchar" } }, { dbtype: "query" }).recordCount gt 0;
+		} catch (any listError) {
+		}
+		if (not local.found) {
+			try {
 				cfschedule(action="update", task=name, operation="HTTPRequest", startDate=dateFormat(now()), startTime=timeFormat(now()), url="#application.blogHostUrl#/api/pluginsRun.cfm", interval="60");
+			} catch (any taskError) {
+				cflog(file="galaxiePlugins", type="error", text="The plugins' recurring task could not be made (page views run the timers instead): #taskError.message#");
 			}
-		} catch (any taskError) {
-			cflog(file="galaxiePlugins", type="error", text="The plugins' recurring task could not be made: #taskError.message#");
 		}
 	}
 

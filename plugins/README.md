@@ -195,6 +195,9 @@ every page; an error leaves the tags out and is logged.
 
 `plugin.every(minutes, "functionName")` in `onLoad` calls your function about that often. A scheduled task the blog makes
 (`galaxiePlugins<blogId>`) calls `api/pluginsRun.cfm` once a minute, which runs whatever is due. A timer never runs twice at once.
+When that task hasn't run for 3 minutes (a server whose scheduler is off), the next request to the blog runs the timers in the
+background instead. `plugin.timersRunning()` says whether they ran in the last 3 minutes. `?reinit=1` loads the plugins again
+from their files.
 
 ## Records (5.3)
 
