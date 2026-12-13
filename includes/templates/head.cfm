@@ -269,8 +269,22 @@ a hero cover image, or one typed into a directive) gets the blog's scheme and ho
 	} catch (any cfcatch) {
 		pluginHeadTags = "";
 	}
+	// Your profiles (2026-12-13): a <link rel="me"> for each of the blog's profiles on other sites (Integrations > Your profiles), on
+	// every page. Mastodon looks for it to give the profile its green check, and IndieAuth and others read it too. The same
+	// addresses are the Organization's sameAs in the structured data below.
+	profileHeadLinks = "";
+	profileSameAs = [];
+	try {
+		if (structKeyExists(application.blog, "socialProfiles")) {
+			profileHeadLinks = application.blog.socialProfiles.headLinks();
+			profileSameAs = application.blog.socialProfiles.sameAs();
+		}
+	} catch (any cfcatch) {
+		profileHeadLinks = "";
+		profileSameAs = [];
+	}
 </cfscript>
-</cfsilent>#pluginHeadTags#<cfsilent>
+</cfsilent>#pluginHeadTags##profileHeadLinks#<cfsilent>
 <!--- We are only including the top level ld json when we are not in blog mode. The ld json will be in the body of the post.  ---->
 <cfscript>
 	if (getPageMode() eq 'blog') {
@@ -295,7 +309,8 @@ Search and Analytics (eg. a SoftwareApplication), when there is one. --->
 	homeJsonLdSite = homeJsonLdObj.siteJsonLd(
 		homeUrl = homeJsonLdUrl,
 		name = application.BlogDbObj.getBlogTitle(),
-		description = len(homeSeo.description) ? homeSeo.description : application.BlogDbObj.getBlogDescription());
+		description = len(homeSeo.description) ? homeSeo.description : application.BlogDbObj.getBlogDescription(),
+		sameAs = profileSameAs);
 </cfscript>
 </cfsilent>
 <!-- Structured data (see schema.org). -->
@@ -318,7 +333,8 @@ Search and Analytics (eg. a SoftwareApplication), when there is one. --->
 	"description": "#descriptionMetaTagValue#",
 	"publisher": {
 		"@type": "Organization",
-		"name": "#application.BlogDbObj.getBlogTitle()#"
+		"name": "#application.BlogDbObj.getBlogTitle()#"<cfif arrayLen(profileSameAs)>,
+		"sameAs": #replace(serializeJSON(profileSameAs), "</", "<\/", "all")#</cfif>
 	}
 }
 </script>

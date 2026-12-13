@@ -17,12 +17,42 @@ Note: the following logic should not be cached as each theme may return a differ
 	}
 </cfscript>		
 		
+<!--- Your profiles (2026-12-13, owner): the blog's profiles on other sites, from Integrations > Your profiles, when "As icons in the
+menu" is ticked (models/services/SocialProfiles.cfc). On computers, an icon each, in the owner's order; when the menu wraps (a narrow
+window or a tablet), the script in topMenu.cfm shows one Follow item with them all instead. On phones, only that one item. rel="me",
+like the <link rel="me"> in the head. Made here so it goes into the owner's own menu too (a menu saved in Themes, Content), before
+its Search item, or at its end. --->
+<cfscript>
+	menuProfiles = [];
+	try {
+		if (structKeyExists(application.blog, "socialProfiles") and application.blog.socialProfiles.showInMenu()) {
+			menuProfiles = application.blog.socialProfiles.getProfiles();
+		}
+	} catch (any cfcatch) {
+		menuProfiles = [];
+	}
+</cfscript>
+<cfsavecontent variable="menuFollowHtml"><cfif arrayLen(menuProfiles)><cfif not session.isMobile><cfloop array="#menuProfiles#" index="menuProfile"><cfoutput><li class="galaxieFollowMenuItem"><a href="#encodeForHtmlAttribute(menuProfile.url)#" target="_blank" rel="me noopener" title="#encodeForHtmlAttribute(menuProfile.label)#" aria-label="#encodeForHtmlAttribute(menuProfile.label)#"><i class="#menuProfile.icon#" aria-hidden="true"></i></a></li>
+</cfoutput></cfloop></cfif><li class="galaxieFollowMenuCombined"<cfif not session.isMobile> style="display: none;"</cfif>><cfif session.isMobile><span class="fa-solid fa-user-plus" aria-label="Follow" title="Follow"></span><cfelse>Follow</cfif>
+<ul>
+<cfloop array="#menuProfiles#" index="menuProfile"><cfoutput><li><a href="#encodeForHtmlAttribute(menuProfile.url)#" target="_blank" rel="me noopener"><i class="#menuProfile.icon# galaxieFollowMenuIcon" aria-hidden="true"></i> #encodeForHtml(menuProfile.label)#</a></li>
+</cfoutput></cfloop></ul>
+</li>
+</cfif></cfsavecontent>
 <!--- Determine if we should display the data or use the default HTML --->
 <cfif len(contentOutputData)>
 	<!-- Replace the menuDivName and layerNumber strings with the actual strings specified by the menuDivName and layerNumber CF variables. This logic is a one off --->
 	<cfscript>
 		contentOutputData = replace(contentOutputData, 'menuDivName', menuDivName, 'one');
 		contentOutputData = replace(contentOutputData, 'layerNumber', layerNumber, 'one');
+		// Your profiles' icons in the owner's own menu (2026-12-13): before its Search item, or else before its last </ul>.
+		if (len(menuFollowHtml)) {
+			if (findNoCase('<li class="siteSearchButton"', contentOutputData)) {
+				contentOutputData = replaceNoCase(contentOutputData, '<li class="siteSearchButton"', menuFollowHtml & '<li class="siteSearchButton"', 'one');
+			} else if (reFindNoCase("</ul>\s*$", trim(contentOutputData))) {
+				contentOutputData = reReplaceNoCase(trim(contentOutputData), "</ul>\s*$", menuFollowHtml & "</ul>");
+			}
+		}
 		displayContentOutputData = true;
 	</cfscript>		
 </cfif>
@@ -173,6 +203,7 @@ Note: the following logic should not be cached as each theme may return a differ
 										</ul>
 									</li>
 									</cfif>
+									<cfoutput>#menuFollowHtml#</cfoutput>
 									<!--- Don't show the admin link with mobile. There is not enough room. --->
 									<cfif not session.isMobile>
 									<li class="galaxieAdminMenuItem">

@@ -83,6 +83,39 @@
 				</cfif>
 				<cfsilent>
 					<!--- *******************************************************************************************************
+						Follow (2026-12-13, owner): the blog's profiles on other sites, from Integrations > Your profiles
+						(models/services/SocialProfiles.cfc), in the owner's order. Shown or hidden there or in Themes > Content
+						(content template followPod, added by ensurePodTemplate, off until the owner turns it on). Only with a profile
+						to show. Not cached: the profiles are kept in memory, and this is a short list of links.
+					**********************************************************************************************************--->
+					<cfscript>
+						isActive = false;
+						followProfiles = [];
+						followNames = false;
+						try {
+							if (structKeyExists(application.blog, "socialProfiles")) {
+								application.blog.socialProfiles.ensurePodTemplate();
+								cfinvoke(component=application.blog.themes, method="isContentTemplateActive", returnvariable="isActive") {
+									cfinvokeargument(name="contentTemplate", value="followPod");
+								}
+								followProfiles = application.blog.socialProfiles.getProfiles();
+								followNames = application.blog.socialProfiles.getSettings().followNames;
+							}
+						} catch (any cfcatch) {
+							isActive = false;
+						}
+					</cfscript>
+				</cfsilent>
+				<cfif isActive and arrayLen(followProfiles)>
+					<div class="widget k-content flexItem">
+						<span class="innerContentContainer">
+							<h3 class="topContent"><i class="fas fa-user-plus"></i> Follow</h3>
+							<cfinclude template="follow.cfm">
+						</span>
+					</div>
+				</cfif>
+				<cfsilent>
+					<!--- *******************************************************************************************************
 						Upcoming Events (2026-10-15): the next few events (models/Events.cfc renderPodHtml). Shown only when there
 						are upcoming events; Themes can switch it off (content template upcomingEventsPod, added by ensurePodTemplate).
 						Cached for an hour, so finished events drop off, and cleared when an event changes (Events.cfc flushListings).

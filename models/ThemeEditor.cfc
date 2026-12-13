@@ -70,7 +70,7 @@ component displayName="ThemeEditor" output="false" hint="The Themes window's sav
 	};
 
 	// The content the Content tab lists, in the order shown.
-	variables.contentNames = "aboutWindow,bioWindow,downloadWindow,compositeFooter,navigationMenu,subscribePod,recentPostsPod,recentCommentsPod,categoriesPod,monthlyArchivesPod,blogPostCalendarPod,upcomingEventsPod,downloadPod,cfblogsFeedPod";
+	variables.contentNames = "aboutWindow,bioWindow,downloadWindow,compositeFooter,navigationMenu,subscribePod,recentPostsPod,recentCommentsPod,categoriesPod,monthlyArchivesPod,blogPostCalendarPod,upcomingEventsPod,downloadPod,cfblogsFeedPod,followPod";
 
 	private void function fail(
 		required string message
@@ -149,6 +149,12 @@ component displayName="ThemeEditor" output="false" hint="The Themes window's sav
 		var themes = "";
 		var everyTheme = false;
 		var row = "";
+		// The Follow pod's row is made the first time it's needed (2026-12-13, SocialProfiles.cfc).
+		try {
+			if (structKeyExists(application.blog, "socialProfiles")) {
+				application.blog.socialProfiles.ensurePodTemplate();
+			}
+		} catch (any podError) {}
 		for (name in listToArray(variables.contentNames)) {
 			active = ormExecuteQuery("SELECT Active FROM ContentTemplate WHERE ContentTemplateName = :name", { name = name });
 			themes = queryExecute("

@@ -1310,6 +1310,23 @@
 		.galaxieCommentFooter { clear: both; display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 10px 0 2px 0; }
 		/* Share buttons (shareButtons.cfm): the hover color is the theme's primary (k-primary) color, made dark or light enough for its text like the date badge (2026-12-09, owner). */
 		.galaxieShare { --galaxieShareHover: #<cfoutput>#readableAccentColor#</cfoutput>; --galaxieShareHoverText: #<cfoutput>#selectedTextColor#</cfoutput>; }
+		/* The Follow pod (2026-12-13, pods/follow.cfm): the blog's profiles, round icons like the share buttons, or a list with their names.
+		   The menu's profile icons (navigationMenu.cfm) sit a little closer together than the other menu items. */
+		.galaxieFollow { --galaxieShareHover: #<cfoutput>#readableAccentColor#</cfoutput>; --galaxieShareHoverText: #<cfoutput>#selectedTextColor#</cfoutput>;
+			display: flex; flex-wrap: wrap; gap: 8px; list-style: none; margin: 6px 0 12px; padding: 0; }
+		.galaxieFollow .galaxieFollowLink { width: 40px; height: 40px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center;
+			font-size: 17px; text-decoration: none; color: inherit; border: 1px solid <cfif darkTheme>rgba(255,255,255,0.3)<cfelse>rgba(128,128,128,0.45)</cfif>;
+			transition: background-color .15s, color .15s, border-color .15s; }
+		.galaxieFollow .galaxieFollowLink:hover, .galaxieFollow .galaxieFollowLink:focus-visible { background: var(--galaxieShareHover); color: var(--galaxieShareHoverText); border-color: transparent; }
+		.galaxieFollow .galaxieFollowLink:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+		.galaxieFollow.galaxieFollowNames { display: block; }
+		.galaxieFollow.galaxieFollowNames li + li { margin-top: 6px; }
+		.galaxieFollow.galaxieFollowNames .galaxieFollowLink { width: auto; height: auto; border: none; border-radius: 4px; justify-content: flex-start; gap: 10px; padding: 4px 6px; font-size: inherit; }
+		.galaxieFollow.galaxieFollowNames .galaxieFollowLink i { width: 1.3em; text-align: center; font-size: 1.1em; }
+		.galaxieFollow.galaxieFollowNames .galaxieFollowLink:hover span, .galaxieFollow.galaxieFollowNames .galaxieFollowLink:focus-visible span { text-decoration: none; }
+		#topMenu > li.galaxieFollowMenuItem > .k-link, #fixedNavMenu > li.galaxieFollowMenuItem > .k-link { padding-left: .5em; padding-right: .5em; }
+		li.galaxieFollowMenuItem i { font-size: .9em; }
+		i.galaxieFollowMenuIcon { width: 1.3em; text-align: center; }
 		.galaxieCommentReactions { display: inline-flex; align-items: center; gap: 4px; }
 		.galaxieCommentReactions .galaxieReact { width: 28px; height: 28px; min-width: 0; padding: 0; border-radius: 50%; font-size: 13px; line-height: 1; }
 		.galaxieCommentReactions .galaxieReactCount { min-width: 18px; margin-right: 8px; font-size: 13px; }

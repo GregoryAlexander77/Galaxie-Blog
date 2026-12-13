@@ -87,6 +87,8 @@ component displayName="Galaxie" output="true" hint="Galaxie Blog's main cfc. Han
 		this.pluginRecords = createObject("component", application.modelsComponentPath & ".services.PluginRecords").init();
 		// Share buttons under posts (2026-11-23): models/services/Sharing.cfc.
 		this.sharing = createObject("component", application.modelsComponentPath & ".services.Sharing").init();
+		// Your profiles (2026-12-13): the blog's own accounts elsewhere, for the menu, the Follow pod, rel=me and sameAs.
+		this.socialProfiles = createObject("component", application.modelsComponentPath & ".services.SocialProfiles").init();
 		this.posts = createObject("component", application.modelsComponentPath & ".services.Posts").init(this);
 		this.comments = createObject("component", application.modelsComponentPath & ".services.Comments").init(this);
 		this.categories = createObject("component", application.modelsComponentPath & ".services.Categories").init(this);

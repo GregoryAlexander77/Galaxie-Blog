@@ -62,8 +62,16 @@
 												var menu = $(this), isTop = this.id === "topMenu";
 												menu.find("> li.galaxieMenuSplit, > li.galaxieAdminMenuItem").show();
 												menu.find("> li.galaxieMenuCombined").hide();
+												<!--- Your profiles' icons (2026-12-13): the first to go when the menu wraps, for one Follow item with them all. --->
+												menu.find("> li.galaxieFollowMenuItem").show();
+												menu.find("> li.galaxieFollowMenuCombined").toggle(!menu.find("> li.galaxieFollowMenuItem").length);
 												if (isTop) { menuBelowLogo(false); }
 												if (!wraps(menu)) { return; }
+												if (menu.find("> li.galaxieFollowMenuItem").length) {
+													menu.find("> li.galaxieFollowMenuItem").hide();
+													menu.find("> li.galaxieFollowMenuCombined").show();
+													if (!wraps(menu)) { return; }
+												}
 												if (menu.find("> li.galaxieMenuCombined").length) {
 													menu.find("> li.galaxieMenuSplit").hide();
 													menu.find("> li.galaxieMenuCombined").show();

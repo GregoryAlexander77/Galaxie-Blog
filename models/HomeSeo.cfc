@@ -121,15 +121,23 @@ component displayName="HomeSeo" output="false" hint="The home page's own title, 
 		return result;
 	}
 
-	public string function siteJsonLd(required string homeUrl, required string name, string description="", string logoUrl="") output="false" hint="The home page's WebSite, Organization and Blog structured data, as one JSON-LD @graph. Every blog gets it." {
+	public string function siteJsonLd(required string homeUrl, required string name, string description="", string logoUrl="", array sameAs=[]) output="false" hint="The home page's WebSite, Organization and Blog structured data, as one JSON-LD @graph. Every blog gets it. sameAs (2026-12-13): the blog's profiles on other sites (Integrations > Your profiles), on the Organization." {
 		var home = arguments.homeUrl;
 		var org = home & "##organization";
 		var parts = [];
+		var sameAsJson = [];
+		var profileUrl = "";
+		for (profileUrl in arguments.sameAs) {
+			if (isSimpleValue(profileUrl) and len(profileUrl) and not arrayFind(sameAsJson, jsonString(profileUrl))) {
+				arrayAppend(sameAsJson, jsonString(profileUrl));
+			}
+		}
 		arrayAppend(parts, '{"@type":"WebSite","@id":' & jsonString(home & "##website") & ',"url":' & jsonString(home) & ',"name":' & jsonString(arguments.name)
 			& (len(arguments.description) ? ',"description":' & jsonString(arguments.description) : '')
 			& ',"inLanguage":"en-US","publisher":{"@id":' & jsonString(org) & '}}');
 		arrayAppend(parts, '{"@type":"Organization","@id":' & jsonString(org) & ',"name":' & jsonString(arguments.name) & ',"url":' & jsonString(home)
-			& (len(arguments.logoUrl) ? ',"logo":' & jsonString(arguments.logoUrl) : '') & '}');
+			& (len(arguments.logoUrl) ? ',"logo":' & jsonString(arguments.logoUrl) : '')
+			& (arrayLen(sameAsJson) ? ',"sameAs":[' & arrayToList(sameAsJson, ",") & ']' : '') & '}');
 		arrayAppend(parts, '{"@type":"Blog","@id":' & jsonString(home & "##blog") & ',"url":' & jsonString(home) & ',"name":' & jsonString(arguments.name)
 			& (len(arguments.description) ? ',"description":' & jsonString(arguments.description) : '')
 			& ',"publisher":{"@id":' & jsonString(org) & '},"isPartOf":{"@id":' & jsonString(home & "##website") & '}}');

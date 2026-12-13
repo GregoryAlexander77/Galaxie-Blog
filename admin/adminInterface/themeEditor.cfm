@@ -762,7 +762,7 @@ $(function () {
 		navigationMenu: ["Menu", "The links in the top menu. Their order is in Configure Menu."],
 		subscribePod: ["Sidebar: Subscribe", ""], recentPostsPod: ["Sidebar: Recent posts", ""], recentCommentsPod: ["Sidebar: Recent comments", ""],
 		categoriesPod: ["Sidebar: Categories", ""], monthlyArchivesPod: ["Sidebar: Monthly archives", ""], blogPostCalendarPod: ["Sidebar: Calendar", "Nothing to edit; show or hide it."],
-		upcomingEventsPod: ["Sidebar: Upcoming events", ""], downloadPod: ["Sidebar: Download", ""], cfblogsFeedPod: ["Sidebar: CfBlogs feed", "Posts from other ColdFusion blogs."]
+		upcomingEventsPod: ["Sidebar: Upcoming events", ""], downloadPod: ["Sidebar: Download", ""], cfblogsFeedPod: ["Sidebar: CfBlogs feed", "Posts from other ColdFusion blogs."], followPod: ["Sidebar: Follow", "Your profiles on other sites, from Integrations, Your profiles."]
 	};
 	function drawContent() {
 		var box = $("#contentGallery").empty(), themeForEdit = (inUse() || THEMES[0]).ThemeId;
@@ -771,13 +771,16 @@ $(function () {
 			var status = c.everyTheme ? "Your own text, every theme" : (c.themeCount ? "Your own text in " + c.themeCount + (c.themeCount > 1 ? " themes" : " theme") : "Built-in text");
 			var card = $('<div class="brandCard"></div>').append($('<div class="brandCardTitle"></div>').text(label[0]));
 			if (label[1]) { card.append($("<div></div>").text(label[1])); }
-			if (c.name !== "blogPostCalendarPod") { card.append($('<div class="contentStatus"></div>').text(status)); }
+			if (c.name !== "blogPostCalendarPod" && c.name !== "followPod") { card.append($('<div class="contentStatus"></div>').text(status)); }
 			var shown = $('<input type="checkbox" class="k-checkbox">').attr("id", id).prop("checked", c.shown).on("change", function () {
 				var box = this, on = this.checked;
 				post("shown", { name: c.name, shown: on }, function () { c.shown = on; }, function () { box.checked = !on; });
 			});
 			var buttons = $('<div class="brandCardButtons" style="align-items: center;"></div>').append(shown, $('<label class="k-checkbox-label"></label>').attr("for", id).text(" Show"));
-			if (c.name !== "blogPostCalendarPod") {
+			if (c.name === "followPod") {
+				// Its links are set in Integrations, Your profiles (2026-12-13).
+				buttons.append($('<button type="button" class="k-button" title="Your profiles on other sites, and their order">Your profiles</button>').on("click", function () { createAdminInterfaceWindow(133, 'profiles'); }));
+			} else if (c.name !== "blogPostCalendarPod") {
 				buttons.append($('<button type="button" class="k-button" title="Change its text in the theme in use">Edit</button>').on("click", function () { createAdminInterfaceWindow(53, themeForEdit, c.name + 'Desktop', false); }));
 				buttons.append($('<button type="button" class="k-button" title="Change the text shown on phones">Mobile version</button>').on("click", function () { createAdminInterfaceWindow(53, themeForEdit, c.name + 'Mobile', true); }));
 			}

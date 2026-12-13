@@ -60,6 +60,24 @@ createAdminInterfaceWindow(133, 'fediverse') opens at a section: a plugin's fold
 	#integrationsPanelBar .igPanel { padding: 15px; }
 	/* The section's title is on its bar, so the same heading at the top of the section isn't shown again. */
 	#integrationsPanelBar table.igTable > tbody:first-of-type > tr:first-child > td > h4.adminBlockHeading:first-child { display: none; }
+	/* Your profiles (2026-12-13): one row a network, its icon and name on the left; the address, the arrows that set the order and
+	   an Open button on the right, with its help (or a suggestion) under them. */
+	/* The same padding on every row: the theme pads a k-alt cell and not a k-content one, which made every other row's box start further right. */
+	#integrationsWindow tr[data-key] > td, #integrationsWindow tr[data-ig="pfshow"]:not(.blockSpacer) > td { padding: 8px 6px !important; }
+	#integrationsWindow .pfName { white-space: nowrap; }
+	#integrationsWindow .pfName i { width: 1.25em; text-align: center; margin-right: 4px; }
+	#integrationsWindow .pfLine { display: flex; align-items: center; gap: 6px; max-width: 95%; }
+	#integrationsWindow .pfLine .k-textbox { flex: 1 1 auto; min-width: 0; width: auto; }
+	#integrationsWindow .pfLine .k-button { flex: none; padding-left: 8px; padding-right: 8px; }
+	#integrationsWindow .pfLine .k-button .fontAwesomeIcon { margin-right: 0; }
+	#integrationsWindow .pfLine .k-textbox.pfSuggested { font-style: italic; }
+	#integrationsWindow .pfHelp { display: block; max-width: 95%; margin-top: 4px; }
+	#integrationsWindow .pfSuggestion { display: block; max-width: 95%; margin-top: 4px; }
+	#integrationsWindow .pfSuggestion .k-button { margin-left: 6px; padding: 0 8px; }
+	#integrationsWindow .pfProblem { display: block; max-width: 95%; margin-top: 4px; color: #c0392b; }
+	@media (max-width: 640px) {
+		#integrationsWindow .pfName span.pfLabel { display: none; }
+	}
 </style>
 <cfscript>
 	// The plugins with a card here (2026-12-13, Plugins.cfc getIntegrations): Post to social media (autopost) and the Fediverse, each
@@ -75,9 +93,55 @@ createAdminInterfaceWindow(133, 'fediverse') opens at a section: a plugin's fold
 </cfscript>
 <cfsavecontent variable="igTableStart"><table class="k-content adminBlocks igTable" width="100%" cellpadding="5" cellspacing="0" border="0" style="table-layout: fixed">
 	<colgroup><col style="width: 20%"><col></colgroup></cfsavecontent>
-<!--- Section order (2026-12-13, owner): what works with every post first (Post to social media, then the Fediverse: the plugins'
-cards, in their plugin.json order), then Webhooks, then API and tokens. --->
+<!--- Your profiles (2026-12-13, owner): the blog's own accounts on other sites, for the menu, the Follow box in the sidebar, rel="me"
+and the structured data (models/services/SocialProfiles.cfc). The networks' rows are drawn by the script below, in the owner's order. --->
+<cfsavecontent variable="igProfilesSection"><cfoutput>
+	<li data-section="profiles">Your profiles
+	<div class="k-content"><div class="igPanel">#igTableStart#
+	<cfset igPfClass = HtmlUtilsObj.getKendoClass('')>
+	<tr data-ig="pfintro"><td colspan="2" class="#igPfClass#">
+		<h4 class="adminBlockHeading">Your profiles</h4>
+		Your accounts on other sites. Galaxie links to them from the menu and from a Follow box in the sidebar, and tells Mastodon and
+		search engines that they're yours. Type the address, or just the name: <em>@you@mastodon.social</em>, <em>you.bsky.social</em> or a
+		GitHub name each become the full address when you save. Leave a site empty to skip it. The arrows set the order they're shown in.
+	</td></tr>
+	<tr data-ig="pfloading"><td colspan="2" class="#igPfClass#"><div class="igEmpty" id="pfLoading">Loading...</div></td></tr>
+	<cfset igPfShowClass = HtmlUtilsObj.getKendoClass(igPfClass)>
+	<tr data-ig="pfshow" class="blockSpacer"><td colspan="2" class="#igPfShowClass# border"></td></tr>
+	<tr data-ig="pfshow">
+		<td class="#igPfShowClass#" align="right" valign="top">Show them:</td>
+		<td class="#igPfShowClass#">
+			<div class="igOption"><input type="checkbox" class="k-checkbox" id="pfInMenu"><label for="pfInMenu">As icons in the menu</label>
+				<span class="k-form-hint">Small icons at the end of the menu, in this order. On phones, and when the menu runs out of room, they're under one Follow item.</span></div>
+			<div class="igOption"><input type="checkbox" class="k-checkbox" id="pfFollowPod"><label for="pfFollowPod">In a Follow box in the sidebar</label>
+				<span class="k-form-hint">The same switch as Sidebar: Follow in Themes, Content. It shows near the top of the sidebar, under Subscribe.</span></div>
+			<div class="igOption"><input type="checkbox" class="k-checkbox" id="pfFollowNames"><label for="pfFollowNames">With their names in the Follow box</label>
+				<span class="k-form-hint">A list with each site's name beside its icon, instead of a row of icons.</span></div>
+		</td>
+	</tr>
+	<tr data-ig="pfshow" class="blockSpacer"><td colspan="2" class="#igPfShowClass# border"></td></tr>
+	<tr data-ig="pfshow">
+		<td class="#igPfShowClass#"></td>
+		<td class="#igPfShowClass#"><button type="button" class="k-button k-primary normalFontWeight" id="pfSave" title="Save your profiles"><i class="fontAwesomeIcon fas fa-check"></i>Save</button></td>
+	</tr>
+	<cfset igPfMeClass = HtmlUtilsObj.getKendoClass(igPfShowClass)>
+	<tr data-ig="pfme" class="blockSpacer"><td colspan="2" class="#igPfMeClass# border"></td></tr>
+	<tr data-ig="pfme"><td colspan="2" class="#igPfMeClass#">
+		<h4 class="adminBlockHeading">The green check on Mastodon</h4>
+		Every page links to your profiles with rel="me", whether or not they're shown. To have Mastodon show your blog's address with a green
+		check on your profile, also put your blog's address, <em>#encodeForHtml(reReplace(application.blogHostUrl, "/$", "") & "/")#</em>, in one of your
+		Mastodon profile's extra fields (Edit profile, Extra fields), and save it there after you save here.
+	</td></tr>
+	</table></div></div></li>
+</cfoutput></cfsavecontent>
+<cfscript>
+	// Right after Post to social media (2026-12-13), or first when that plugin isn't there.
+	igProfilesFirst = not arrayLen(arrayFilter(igPlugins, function (p) { return p.name eq "autopost"; }));
+</cfscript>
+<!--- Section order (2026-12-13, owner): what works with every post first (Post to social media, Your profiles, then the Fediverse: the
+plugins' cards, in their plugin.json order), then Webhooks, then API and tokens. --->
 <ul id="integrationsPanelBar">
+	<cfif igProfilesFirst><cfoutput>#igProfilesSection#</cfoutput></cfif>
 	<cfloop array="#igPlugins#" index="igPlugin">
 		<cfset igBlockClass = HtmlUtilsObj.getKendoClass('')>
 		<cfoutput><li data-section="#encodeForHtmlAttribute(lCase(igPlugin.name))#">#encodeForHtml(igPlugin.title)#
@@ -108,6 +172,7 @@ cards, in their plugin.json order), then Webhooks, then API and tokens. --->
 			</td></tr></cfoutput>
 		</cfif>
 		</table></div></div></li>
+		<cfif igPlugin.name eq "autopost"><cfoutput>#igProfilesSection#</cfoutput></cfif>
 	</cfloop>
 
 <cfoutput>
@@ -753,7 +818,121 @@ cards, in their plugin.json order), then Webhooks, then API and tokens. --->
 		if (section.length) { panelBar.expand(section, false); }
 	}
 
+	// ---------- Your profiles (2026-12-13) ----------
+	// One row a network, in the owner's order: its icon and name, the address, Up and Down, and Open to try the address. Before the
+	// first save, what Galaxie already knows is filled in, in italics and marked as a suggestion; after that, a suggestion for an empty
+	// row has a Use button instead, so a profile the owner cleared on purpose doesn't come back.
+	var pfNetworks = [];
+	function pfRowsOf(key) { return $('#integrationsPanelBar tr[data-ig="pf-' + key + '"]'); }
+	function pfIsUrl(v) { return /^https:\/\/[^\s<>"']+$/i.test(v); }
+	function pfSyncOpen(row) {
+		var v = $.trim(row.find(".pfUrl").val());
+		row.find(".pfOpen").prop("disabled", !pfIsUrl(v)).toggleClass("k-state-disabled", !pfIsUrl(v));
+	}
+	function pfDraw(settings) {
+		$('#integrationsPanelBar tr[data-ig^="pf-"]').remove();
+		$('#integrationsPanelBar tr[data-ig="pfloading"]').hide();
+		pfNetworks = settings.networks || [];
+		var after = $('#integrationsPanelBar tr[data-ig="pfloading"]');
+		$.each(pfNetworks, function (i, n) {
+			var id = "pfUrl_" + n.key;
+			var spacer = $('<tr class="blockSpacer"><td colspan="2" class="border"></td></tr>').attr("data-ig", "pf-" + n.key);
+			var row = $("<tr></tr>").attr({ "data-ig": "pf-" + n.key, "data-key": n.key });
+			var name = $('<td align="right" valign="top" class="pfName"></td>').append($('<label></label>').attr({ "for": id, "title": n.label })
+				.append($('<i aria-hidden="true"></i>').addClass(n.icon), $('<span class="pfLabel"></span>').text(n.label)));
+			var input = $('<input type="text" class="k-textbox pfUrl" maxlength="300" autocomplete="off" spellcheck="false">').attr({ id: id, placeholder: "https://", "aria-label": n.label + " profile" }).val(n.url);
+			var line = $('<div class="pfLine"></div>').append(input,
+				$('<button type="button" class="k-button pfUp" title="Move up"><i class="fontAwesomeIcon fas fa-arrow-up"></i></button>').attr("aria-label", "Move " + n.label + " up"),
+				$('<button type="button" class="k-button pfDown" title="Move down"><i class="fontAwesomeIcon fas fa-arrow-down"></i></button>').attr("aria-label", "Move " + n.label + " down"),
+				$('<button type="button" class="k-button pfOpen" title="Open this address in a new tab"><i class="fontAwesomeIcon fas fa-arrow-up-right-from-square"></i></button>').attr("aria-label", "Open the " + n.label + " address"));
+			var cell = $('<td></td>').append(line, $('<span class="k-form-hint pfHelp"></span>').text(n.hint));
+			if (n.suggestion && !n.url) {
+				if (!settings.saved) {
+					input.val(n.suggestion).addClass("pfSuggested");
+					cell.append($('<span class="k-form-hint pfSuggestion"></span>').text("Suggested: " + n.suggestedBy + ". Save to keep it, or clear it."));
+				} else {
+					cell.append($('<span class="k-form-hint pfSuggestion"></span>').text("Suggestion: " + n.suggestion + " (" + n.suggestedBy + ")")
+						.append($('<button type="button" class="k-button pfUse" title="Put the suggestion in the box">Use</button>').data("url", n.suggestion)));
+				}
+			}
+			row.append(name, cell);
+			after.after(spacer, row);
+			after = row;
+			pfSyncOpen(row);
+		});
+		$("#pfInMenu").prop("checked", !!settings.inMenu);
+		$("#pfFollowPod").prop("checked", !!settings.followPod);
+		$("#pfFollowNames").prop("checked", !!settings.followNames);
+		pfSyncArrows();
+		recolor();
+	}
+	// The first row has no Up, the last no Down.
+	function pfSyncArrows() {
+		var keys = pfOrder();
+		$.each(keys, function (i, key) {
+			var row = pfRowsOf(key).not(".blockSpacer");
+			row.find(".pfUp").prop("disabled", i === 0).toggleClass("k-state-disabled", i === 0);
+			row.find(".pfDown").prop("disabled", i === keys.length - 1).toggleClass("k-state-disabled", i === keys.length - 1);
+		});
+	}
+	function pfOrder() {
+		return $('#integrationsPanelBar tr[data-key]').map(function () { return $(this).attr("data-key"); }).get();
+	}
+	function pfMove(key, step) {
+		var keys = pfOrder(), at = keys.indexOf(key), to = at + step;
+		if (at < 0 || to < 0 || to >= keys.length) { return; }
+		var rows = pfRowsOf(key), other = pfRowsOf(keys[to]);
+		if (step < 0) { other.first().before(rows); } else { other.last().after(rows); }
+		pfSyncArrows();
+		recolor();
+		rows.not(".blockSpacer").find(step < 0 ? ".pfUp" : ".pfDown").filter(":enabled").focus();
+	}
+	function pfLoad() {
+		call("getProfiles", {}, function (r) {
+			if (!r.success) { $("#pfLoading").text(r.message || "Couldn't be loaded."); return; }
+			pfDraw(r.settings || {});
+		});
+	}
+	var pfTable = $('#integrationsPanelBar li[data-section="profiles"] table.igTable');
+	pfTable.on("click", ".pfUp", function () { pfMove($(this).closest("tr").attr("data-key"), -1); });
+	pfTable.on("click", ".pfDown", function () { pfMove($(this).closest("tr").attr("data-key"), 1); });
+	pfTable.on("click", ".pfOpen", function () {
+		var v = $.trim($(this).closest("tr").find(".pfUrl").val());
+		if (pfIsUrl(v)) { window.open(v, "_blank", "noopener"); }
+	});
+	pfTable.on("click", ".pfUse", function () {
+		var row = $(this).closest("tr");
+		row.find(".pfUrl").val($(this).data("url")).focus();
+		pfSyncOpen(row);
+	});
+	pfTable.on("input", ".pfUrl", function () {
+		var row = $(this).closest("tr");
+		$(this).removeClass("pfSuggested");
+		row.find(".pfProblem").remove();
+		pfSyncOpen(row);
+	});
+	$("#pfSave").on("click", function () {
+		var btn = $(this).prop("disabled", true), urls = {};
+		$('#integrationsPanelBar tr[data-key]').each(function () { urls[$(this).attr("data-key")] = $.trim($(this).find(".pfUrl").val()); });
+		call("saveProfiles", { urls: JSON.stringify(urls), order: pfOrder().join(","), inMenu: $("#pfInMenu").prop("checked"), followPod: $("#pfFollowPod").prop("checked"), followNames: $("#pfFollowNames").prop("checked") }, function (r) {
+			btn.prop("disabled", false);
+			if (r.settings) { pfDraw(r.settings); }
+			if (r.problems && r.problems.length) {
+				$.each(r.problems, function (i, p) {
+					if (p.key) {
+						pfRowsOf(p.key).not(".blockSpacer").find(".pfUrl").val(urls[p.key]).closest("td").append($('<span class="k-form-hint pfProblem"></span>').text(p.message));
+					}
+				});
+				alert2("Not all saved", r.message || "Please check the boxes marked in red.");
+				return;
+			}
+			if (!r.success) { alert2("Not saved", r.message || "Please try again."); return; }
+			galaxieNotify("Saved", "Your profiles were saved. The menu and the sidebar show them now.", "info");
+		});
+	});
+
 	recolor();
+	pfLoad();
 	drawList();
 	drawTokens();
 })();

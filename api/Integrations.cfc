@@ -139,4 +139,38 @@ component displayName="Integrations" extends="ApiBase" output="false" hint="Outg
 		return answer(application.blog.webhooks.sendAgain(arguments.deliveryId));
 	}
 
+	// Your profiles (2026-12-13): the blog's own accounts elsewhere (models/services/SocialProfiles.cfc).
+
+	remote string function getProfiles(string csrfToken = "") returnformat="plain" output="false" hint="Every network in the owner's order with its saved address and a suggestion, and the switches." {
+		if (not allowed(arguments.csrfToken)) {
+			return refused();
+		}
+		if (not structKeyExists(application.blog, "socialProfiles")) {
+			return answer({ "success": false, "message": "Open the site with ?reinit=1 once, so the new files are used." });
+		}
+		return answer({ "success": true, "settings": application.blog.socialProfiles.getForAdmin() });
+	}
+
+	remote string function saveProfiles(string csrfToken = "", string urls = "{}", string order = "", boolean inMenu = false, boolean followNames = false, boolean followPod = false) returnformat="plain" output="false" hint="Saves the profiles (urls: JSON, { key: what was typed }), their order (a list of keys) and the switches. { success, message, problems, settings }." {
+		var typed = {};
+		var result = {};
+		if (not allowed(arguments.csrfToken)) {
+			return refused();
+		}
+		if (not structKeyExists(application.blog, "socialProfiles")) {
+			return answer({ "success": false, "message": "Open the site with ?reinit=1 once, so the new files are used." });
+		}
+		try {
+			typed = deserializeJSON(arguments.urls);
+		} catch (any jsonError) {
+			typed = {};
+		}
+		if (not isStruct(typed)) {
+			typed = {};
+		}
+		result = application.blog.socialProfiles.save(typed, arguments.order, arguments.inMenu, arguments.followNames, arguments.followPod);
+		result[ "settings" ] = application.blog.socialProfiles.getForAdmin();
+		return answer(result);
+	}
+
 }
