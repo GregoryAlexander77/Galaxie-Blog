@@ -10,6 +10,8 @@ models/services/Plugins.cfc; this window calls api/Plugins.cfc. A plugin's own s
 	stands apart. The rows are div.adminDivBlock (blogContentCss.cfm), which take the theme's colors and its dark-theme line. */
 	#pluginsWindow #plList .plFrame { border: 1px solid rgba(128,128,128,.45); border-radius: 4px; overflow: hidden; margin-top: 4px; }
 	#pluginsWindow #plList .adminDivBlock { padding: 8px 10px; }
+	/* The same light tint as Roles (2026-12-13, owner), not the theme's darker k-alt grey. */
+	#pluginsWindow #plList .adminDivBlock.k-alt { background-color: transparent; background-image: linear-gradient(rgba(128,128,128,.06), rgba(128,128,128,.06)); }
 	#pluginsWindow .plRow { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 	#pluginsWindow .plWho { flex: 1 1 280px; min-width: 0; }
 	#pluginsWindow .plButtons { display: flex; gap: 6px; flex-wrap: wrap; }
@@ -59,6 +61,14 @@ models/services/Plugins.cfc; this window calls api/Plugins.cfc. A plugin's own s
 </table>
 </cfoutput>
 <script>
+	// A plugin with a card in Integrations (plugin.json "integration") keeps its settings there. Its Settings button opens Integrations
+	// at that card, with no window in between, for anyone who may open Integrations (2026-12-13, owner: it took three clicks).
+	var plCanOpenIntegrations = <cfoutput>#(structKeyExists(session, "capabilityList") and listFindNoCase(session.capabilityList, "EditServerSetting")) ? "true" : "false"#</cfoutput>;
+	function plHasSettings(p) { return p.enabled && p.loaded && (p.hasAdminPage || plInIntegrations(p)); }
+	function plInIntegrations(p) { return plCanOpenIntegrations && p.integration && !!p.integration.title; }
+	function plOpenSettings(p) {
+		if (plInIntegrations(p)) { createAdminInterfaceWindow(133, p.name); } else { createAdminInterfaceWindow(135, p.name, p.title); }
+	}
 (function () {
 	var BASE = "<cfoutput>#application.baseUrl#</cfoutput>";
 	var CSRF = "<cfoutput>#csrfToken#</cfoutput>";
@@ -105,6 +115,10 @@ models/services/Plugins.cfc; this window calls api/Plugins.cfc. A plugin's own s
 				if (p.summary || p.description) { who.append($("<span></span>").text(p.summary || p.description)); }
 				var buttons = $('<div class="plButtons"></div>');
 				$('<button type="button" class="k-button k-primary normalFontWeight plOpen" title="What it does and doesn\'t do, and turning it on or off"><i class="fontAwesomeIcon fas fa-info-circle"></i>Details</button>').on("click", function () { openDetails(p.name); }).appendTo(buttons);
+				// Settings right on the row (2026-12-13, owner), so a plugin that's on is one click from its settings.
+				if (plHasSettings(p)) {
+					$('<button type="button" class="k-button normalFontWeight plSettings" title="This plugin\'s settings"><i class="fontAwesomeIcon fas fa-sliders-h"></i>Settings</button>').on("click", function () { plOpenSettings(p); }).appendTo(buttons);
+				}
 				row.append(who, buttons);
 			});
 			plugins = rows; canManage = !!r.canManage;
@@ -160,8 +174,8 @@ models/services/Plugins.cfc; this window calls api/Plugins.cfc. A plugin's own s
 		} else {
 			buttons.append($('<span class="k-form-hint"></span>').text("Only the blog's owner, and roles with the Manage plugins capability, can turn plugins on and off."));
 		}
-		if (p.enabled && p.loaded && p.hasAdminPage) {
-			$('<button type="button" class="k-button normalFontWeight" title="This plugin\'s own settings"><i class="fontAwesomeIcon fas fa-sliders-h"></i>Settings</button>').on("click", function () { detailsWin.close(); createAdminInterfaceWindow(135, p.name, p.title); }).appendTo(buttons);
+		if (plHasSettings(p)) {
+			$('<button type="button" class="k-button normalFontWeight" title="This plugin\'s own settings"><i class="fontAwesomeIcon fas fa-sliders-h"></i>Settings</button>').on("click", function () { detailsWin.close(); plOpenSettings(p); }).appendTo(buttons);
 		}
 		$('<button type="button" class="k-button normalFontWeight">Close</button>').on("click", function () { detailsWin.close(); }).appendTo(buttons);
 		var title = p.title + (p.version ? " " + p.version : "");

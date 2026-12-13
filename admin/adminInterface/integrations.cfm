@@ -745,8 +745,11 @@ cards, in their plugin.json order), then Webhooks, then API and tokens. --->
 	// The accordion (2026-12-13), like Blog Options. Opened at a section when asked (optArgs: a plugin's folder name, api or webhooks).
 	var panelBar = $("#integrationsPanelBar").kendoPanelBar({ expandMode: "multiple" }).data("kendoPanelBar");
 	var wanted = <cfoutput>#serializeJson(reFind("^[A-Za-z0-9_-]+$", URL.optArgs ?: "") ? lCase(URL.optArgs) : "")#</cfoutput>;
-	if (wanted && wanted !== "undefined" && panelBar) {
-		var section = $('#integrationsPanelBar > li[data-section="' + wanted + '"]');
+	// Opened with no section (the Integrations icon, admin search), the first one, Post to social media, opens, so the auto-post
+	// settings are one click away (2026-12-13, owner).
+	if (panelBar) {
+		var section = (wanted && wanted !== "undefined") ? $('#integrationsPanelBar > li[data-section="' + wanted + '"]') : $();
+		if (!section.length) { section = $('#integrationsPanelBar > li').first(); }
 		if (section.length) { panelBar.expand(section, false); }
 	}
 
