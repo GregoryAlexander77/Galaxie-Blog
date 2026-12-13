@@ -956,8 +956,9 @@
 		  <tr>
 			<td class="#blockClass#" align="right">Show them:</td>
 			<td class="#blockClass#">
-				<input type="checkbox" class="k-checkbox" id="sharePosts" name="sharePosts" value="1"<cfif shareSettings.posts> checked</cfif>> <label for="sharePosts">Under posts</label><br>
-				<input type="checkbox" class="k-checkbox" id="sharePages" name="sharePages" value="1"<cfif shareSettings.pages> checked</cfif>> <label for="sharePages">On pages too</label> <span class="k-form-hint">(never on booking or shop pages)</span>
+				<!--- One checkbox a line, with room between them (2026-12-13, owner). --->
+				<div style="display: flex; align-items: center; gap: 8px; padding: 4px 0 6px;"><input type="checkbox" class="k-checkbox" id="sharePosts" name="sharePosts" value="1"<cfif shareSettings.posts> checked</cfif>> <label for="sharePosts">Under posts</label></div>
+				<div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 6px 0 4px;"><input type="checkbox" class="k-checkbox" id="sharePages" name="sharePages" value="1"<cfif shareSettings.pages> checked</cfif>> <label for="sharePages">On pages too</label> <span class="k-form-hint" style="margin: 0;">(never on booking or shop pages)</span></div>
 			</td>
 		  </tr>
 		  <cfset blockClass = HtmlUtilsObj.getKendoClass(blockClass)>
@@ -973,8 +974,8 @@
 				buttons a phone shows: the first four checked and More, or the first five where there's no share menu
 				(includes/templates/content/shareButtons.cfm, max-width 640px). --->
 				<style>
-					##shareNetworkGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 6px; margin: 2px 0 8px; }
-					##shareNetworkGrid .shareNetworkTile { display: flex; align-items: center; gap: 6px; padding: 7px 10px; border: 1px solid rgba(128,128,128,.45); border-radius: 4px; }
+					##shareNetworkGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; margin: 2px 0 10px; }
+					##shareNetworkGrid .shareNetworkTile { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid rgba(128,128,128,.45); border-radius: 4px; }
 					##shareNetworkGrid .shareNetworkTile.on { background-image: linear-gradient(rgba(128,128,128,.12), rgba(128,128,128,.12)); }
 					##shareNetworkGrid .shareNetworkTile label { flex: 1; cursor: pointer; }
 					##shareNetworkGrid .shareNetworkTile i.shareNetworkIcon { width: 18px; text-align: center; }
