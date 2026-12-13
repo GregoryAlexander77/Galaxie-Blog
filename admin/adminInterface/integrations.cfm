@@ -35,7 +35,9 @@ createAdminInterfaceWindow(133, 'fediverse') opens at a section: a plugin's fold
 	#integrationsWindow .igScopeGroup:last-child { margin-bottom: 8px; }
 	#integrationsWindow .igScopeGroupTitle { font-weight: 600; margin: 0 0 6px; }
 	#integrationsWindow .igTokenForm .igScopeGroupTitle .k-form-hint { display: inline; font-weight: normal; margin-left: 6px; }
-	#integrationsWindow .igScopeGroup .igOption { margin: 0 0 10px; row-gap: 0; }
+	#integrationsWindow .igScopeGroup .igOption { margin: 0; padding: 7px 8px; row-gap: 0; border-radius: 4px; }
+	/* Every other part tinted, like the lists (owner, 2026-12-13: "can make a token have alternating rows"); the group's title is the first child. */
+	#integrationsWindow .igScopeGroup .igOption:nth-child(odd) { background-image: linear-gradient(rgba(128,128,128,.07), rgba(128,128,128,.07)); }
 	#integrationsWindow .igTokenForm .igScopeGroup .igOption .k-form-hint { margin-top: 0; }
 	/* The token form's help lines line up with the boxes above them (95% wide) and wrap there (2026-12-10). */
 	#integrationsWindow .igTokenForm .k-form-hint { display: block; max-width: 95%; margin-top: 4px; }
@@ -62,6 +64,8 @@ createAdminInterfaceWindow(133, 'fediverse') opens at a section: a plugin's fold
 	   underneath"), in every section: a row of buttons (tr.igButtonRow) has a dividing line above it like the other rows and room
 	   below before the next bar; buttons under text in the same cell (.igEndButtons) get the same line and room. */
 	#integrationsPanelBar tr.igButtonRow > td { padding-top: 10px !important; padding-bottom: 22px !important; }
+	/* Make a token (owner, 2026-12-13: "this button needs some room at the bottom"): the token form opens right under it, so more room there. */
+	#integrationsPanelBar tr.igButtonRow:has(#igTokenAdd) > td { padding-bottom: 32px !important; }
 	/* The lists (owner, 2026-12-13: "Use alternating colors in these rows and make the buttons wider so they don't wrap"): Fediverse's
 	   Recent posts, Followers and messages sent, The last ones sent to social media, the webhooks, tokens, deliveries and changes.
 	   The light tint of Roles and Configure Menu on every other row, cells centred, buttons on one line. */
