@@ -105,5 +105,12 @@ doesn't claim is "not found". The code in plugins/ itself is still never reachab
 	if (not isSimpleValue(routeBody)) {
 		routeBody = serializeJSON(routeBody);
 	}
-	cfcontent(type=reReplace(toString(routeAnswer.contentType ?: "text/plain; charset=utf-8"), "[\r\n]", "", "all"), reset="true");
-</cfscript><cfif cgi.request_method neq "HEAD"><cfoutput>#routeBody#</cfoutput></cfif>
+	// The body goes out as bytes with a Content-Length (2026-12-13). Without one, IIS ends an answer to a "Connection: close"
+	// request by closing the connection, and Mastodon (Ruby on OpenSSL 3) takes a close without a TLS close_notify as an error
+	// ("unexpected eof while reading") and throws the answer away: the account was never found. Apache adds a length itself.
+	routeBytes = charsetDecode(toString(routeBody), "utf-8");
+	cfheader(name="Content-Length", value=arrayLen(routeBytes));
+	routeType = reReplace(toString(routeAnswer.contentType ?: "text/plain; charset=utf-8"), "[\r\n]", "", "all");
+	// For HEAD the server itself leaves the body out (Lucee otherwise sets its own, wrong, length).
+	cfcontent(type=routeType, variable=routeBytes);
+</cfscript>

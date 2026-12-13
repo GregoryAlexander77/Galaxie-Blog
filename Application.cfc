@@ -154,10 +154,13 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 			return;
 		}
 		canonicalHostName = lCase(application.blogDomain);
+		// Not for plugin addresses (route.cfm, 2026-12-13): a fediverse handle is often on the bare domain while the blog is on www,
+		// and the 301 had no length, which Mastodon reads as a broken connection. route.cfm answers on either host.
 		if (len(canonicalHostName) and requestHostName neq canonicalHostName
 				and (requestHostName eq "www." & canonicalHostName or "www." & requestHostName eq canonicalHostName)
 				and listFindNoCase("GET,HEAD", cgi.request_method)
-				and listLast(cgi.script_name, ".") neq "cfc") {
+				and listLast(cgi.script_name, ".") neq "cfc"
+				and listLast(cgi.script_name, "/") neq "route.cfm") {
 			/* The address as the visitor typed it, before any URL rewrite: IIS's URL Rewrite keeps it in
 			HTTP_X_ORIGINAL_URL, Apache in REQUEST_URI. Otherwise fall back to the script plus path info, which serves the
 			same page (eg. /index.cfm/docs-page). */
