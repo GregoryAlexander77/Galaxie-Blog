@@ -101,7 +101,7 @@ stores it. Passwords and tokens are never written into this page: a saved one sh
 			</div>
 		</cfloop>
 		</div>
-		<div class="apCardsSave">
+		<div class="apCardsSave igEndButtons">
 			<blockquote class="k-notification-info apUnsaved" style="display: none"><p>Nothing is saved yet: click Save to keep your changes.</p></blockquote>
 			<button type="button" class="k-button k-primary normalFontWeight apSave" title="Save the networks and the settings under What to post">Save</button>
 		</div>
@@ -131,7 +131,8 @@ stores it. Passwords and tokens are never written into this page: a saved one sh
 		</td>
 	</tr>
 
-	<tr data-ig="socialopts">
+	<tr data-ig="socialopts" class="blockSpacer"><td colspan="2" class="#apClass# border"></td></tr>
+	<tr data-ig="socialopts" class="igButtonRow">
 		<td class="#apClass#"></td>
 		<td class="#apClass#">
 			<blockquote class="k-notification-info apUnsaved" style="display: none"><p>Nothing is saved yet: click Save to keep your changes.</p></blockquote>
@@ -168,7 +169,9 @@ stores it. Passwords and tokens are never written into this page: a saved one sh
 		<td class="#apClass#" align="right"><input type="checkbox" class="k-checkbox" id="apAgain"></td>
 		<td class="#apClass#"><label for="apAgain">Even to a network that already has it</label></td>
 	</tr>
-	<tr data-ig="socialsend">
+	<!--- A line above the button, and room below it (owner, 2026-12-13; igButtonRow, in integrations.cfm). --->
+	<tr data-ig="socialsend" class="blockSpacer"><td colspan="2" class="#apClass# border"></td></tr>
+	<tr data-ig="socialsend" class="igButtonRow">
 		<td class="#apClass#"></td>
 		<td class="#apClass#">
 			<button type="button" class="k-button normalFontWeight" id="apSend" title="Post it to the ticked networks">Send now</button>
@@ -198,7 +201,8 @@ stores it. Passwords and tokens are never written into this page: a saved one sh
 		</div>
 	</td></tr>
 	<cfif arrayLen(apHistory)>
-		<tr data-ig="socialhist">
+		<tr data-ig="socialhist" class="blockSpacer"><td colspan="2" class="#apClass# border"></td></tr>
+		<tr data-ig="socialhist" class="igButtonRow">
 			<td class="#apClass#"></td>
 			<td class="#apClass#"><button type="button" class="k-button normalFontWeight" id="apClear" title="Empty this list">Clear the list</button></td>
 		</tr>

@@ -58,12 +58,27 @@ createAdminInterfaceWindow(133, 'fediverse') opens at a section: a plugin's fold
 	#integrationsPanelBar > .k-item > *, #integrationsPanelBar > .k-item > * > * { border: none !important; box-shadow: none !important; background-image: none !important; }
 	#integrationsPanelBar td.border { border-top: 1px solid #ddd !important; }
 	#integrationsPanelBar .igPanel { padding: 15px; }
+	/* Buttons at the end of a block (owner, 2026-12-13: "a divider between this submit button and the body above it", "some space
+	   underneath"), in every section: a row of buttons (tr.igButtonRow) has a dividing line above it like the other rows and room
+	   below before the next bar; buttons under text in the same cell (.igEndButtons) get the same line and room. */
+	#integrationsPanelBar tr.igButtonRow > td { padding-top: 10px !important; padding-bottom: 22px !important; }
+	/* The lists (owner, 2026-12-13: "Use alternating colors in these rows and make the buttons wider so they don't wrap"): Fediverse's
+	   Recent posts, Followers and messages sent, The last ones sent to social media, the webhooks, tokens, deliveries and changes.
+	   The light tint of Roles and Configure Menu on every other row, cells centred, buttons on one line. */
+	#integrationsWindow table.fvList > tbody > tr:nth-child(even) > td, #integrationsWindow table.apHistory > tbody > tr:nth-child(odd) > td,
+	#integrationsWindow table.igLog > tbody > tr:nth-child(odd) > td, #integrationsWindow .igRow:nth-child(odd) { background-image: linear-gradient(rgba(128,128,128,.07), rgba(128,128,128,.07)); }
+	#integrationsWindow table.fvList td, #integrationsWindow table.fvList th, #integrationsWindow table.apHistory td,
+	#integrationsWindow table.igLog td, #integrationsWindow table.igLog th { vertical-align: middle !important; padding-top: 6px !important; padding-bottom: 6px !important; }
+	#integrationsWindow table.fvList .k-button, #integrationsWindow table.apHistory .k-button, #integrationsWindow table.igLog .k-button,
+	#integrationsWindow .igRow .k-button { white-space: nowrap; min-width: max-content; }
+	#integrationsWindow table.fvList td:last-child, #integrationsWindow table.igLog td:last-child { width: 1%; white-space: nowrap; }
+	#integrationsPanelBar .igEndButtons { border-top: 1px solid #ddd; margin-top: 12px; padding-top: 12px; padding-bottom: 14px; }
 	/* The section's title is on its bar, so the same heading at the top of the section isn't shown again. */
 	#integrationsPanelBar table.igTable > tbody:first-of-type > tr:first-child > td > h4.adminBlockHeading:first-child { display: none; }
 	/* Your profiles (2026-12-13): one row a network, its icon and name on the left; the address, the arrows that set the order and
 	   an Open button on the right, with its help (or a suggestion) under them. */
 	/* The same padding on every row: the theme pads a k-alt cell and not a k-content one, which made every other row's box start further right. */
-	#integrationsWindow tr[data-key] > td, #integrationsWindow tr[data-ig="pfshow"]:not(.blockSpacer) > td { padding: 8px 6px !important; }
+	#integrationsWindow tr[data-key] > td, #integrationsWindow tr[data-ig="pfshow"]:not(.blockSpacer):not(.igButtonRow) > td { padding: 8px 6px !important; }
 	#integrationsWindow .pfName { white-space: nowrap; }
 	#integrationsWindow .pfName i { width: 1.25em; text-align: center; margin-right: 4px; }
 	#integrationsWindow .pfLine { display: flex; align-items: center; gap: 6px; max-width: 95%; }
@@ -138,7 +153,7 @@ and the structured data (models/services/SocialProfiles.cfc). The networks' rows
 		</td>
 	</tr>
 	<tr data-ig="pfshow" class="blockSpacer"><td colspan="2" class="#igPfShowClass# border"></td></tr>
-	<tr data-ig="pfshow">
+	<tr data-ig="pfshow" class="igButtonRow">
 		<td class="#igPfShowClass#"></td>
 		<td class="#igPfShowClass#"><button type="button" class="k-button k-primary normalFontWeight" id="pfSave" title="Save your profiles"><i class="fontAwesomeIcon fas fa-check"></i>Save</button></td>
 	</tr>
@@ -183,7 +198,7 @@ plugins' cards, in their plugin.json order), then Webhooks, then API and tokens.
 				<cfif igPlugin.state eq "off">
 					#encodeForHtml(igPlugin.offText)#
 					Turn on <strong>#encodeForHtml(application.blog.plugins.getPluginTitle(igPlugin.name))#</strong> in Plugins, then open Integrations again: its settings show here.
-					<div class="igSectionButtons"><button type="button" class="k-button normalFontWeight igOpenPlugins" title="Open the Plugins window"><i class="fontAwesomeIcon fas fa-puzzle-piece"></i>Open Plugins</button></div>
+					<div class="igSectionButtons igEndButtons"><button type="button" class="k-button normalFontWeight igOpenPlugins" title="Open the Plugins window"><i class="fontAwesomeIcon fas fa-puzzle-piece"></i>Open Plugins</button></div>
 				<cfelse>
 					#encodeForHtml(igPlugin.title)# is set up by the blog's owner, or by someone whose role may manage plugins.
 				</cfif>
@@ -214,7 +229,8 @@ plugins' cards, in their plugin.json order), then Webhooks, then API and tokens.
 		<h4 class="adminBlockHeading">Your webhooks</h4>
 		<div id="igList"><div class="igEmpty">Loading...</div></div>
 	</td></tr>
-	<tr data-ig="list">
+	<tr data-ig="list" class="blockSpacer"><td colspan="2" class="#igBlockClass# border"></td></tr>
+	<tr data-ig="list" class="igButtonRow">
 		<td class="#igBlockClass#"></td>
 		<td class="#igBlockClass#"><button type="button" class="k-button k-primary normalFontWeight" id="igAdd" title="Add a webhook"><i class="fontAwesomeIcon fas fa-plus"></i>Add a webhook</button></td>
 	</tr>
@@ -252,7 +268,7 @@ plugins' cards, in their plugin.json order), then Webhooks, then API and tokens.
 		<td class="#igFormClass#"><div class="igOption"><input type="checkbox" class="k-checkbox" id="igActive" checked><span class="k-form-hint">Turn it off to stop sending without losing it.</span></div></td>
 	</tr>
 	<tr data-ig="form" class="igForm blockSpacer" style="display: none"><td colspan="2" class="#igFormClass# border"></td></tr>
-	<tr data-ig="form" class="igForm" style="display: none">
+	<tr data-ig="form" class="igForm igButtonRow" style="display: none">
 		<td class="#igFormClass#"></td>
 		<td class="#igFormClass#">
 			<button type="button" class="k-button k-primary normalFontWeight" id="igSave" title="Save this webhook"><i class="fontAwesomeIcon fas fa-check"></i>Save</button>
@@ -311,7 +327,7 @@ plugins' cards, in their plugin.json order), then Webhooks, then API and tokens.
 		<div class="igOption"><input type="checkbox" class="k-checkbox" id="igTrustedOn"><label for="igTrustedOn">Trusted tokens may publish</label>
 			<span class="k-form-hint">A token you mark "Trusted to publish" publishes or schedules your own posts at once, without waiting for your yes. Untick this to make every publish wait for approval again. Deletes always wait.</span></div>
 		</div>
-		<div class="igSectionButtons"><button type="button" class="k-button normalFontWeight" id="igActionsShow" title="The last 100 changes made with tokens"><i class="fontAwesomeIcon fas fa-list"></i>Show the log</button></div>
+		<div class="igSectionButtons igEndButtons"><button type="button" class="k-button normalFontWeight" id="igActionsShow" title="The last 100 changes made with tokens"><i class="fontAwesomeIcon fas fa-list"></i>Show the log</button></div>
 		<div id="igActions" style="display: none; margin-top: 6px"></div>
 	</td></tr>
 	<cfset igApiTokensClass = HtmlUtilsObj.getKendoClass(igApiChangesClass)>
@@ -320,7 +336,8 @@ plugins' cards, in their plugin.json order), then Webhooks, then API and tokens.
 		<h4 class="adminBlockHeading">Your tokens</h4>
 		<div id="igTokenList"><div class="igEmpty">Loading...</div></div>
 	</td></tr>
-	<tr data-ig="apitokens">
+	<tr data-ig="apitokens" class="blockSpacer"><td colspan="2" class="#igApiTokensClass# border"></td></tr>
+	<tr data-ig="apitokens" class="igButtonRow">
 		<td class="#igApiTokensClass#"></td>
 		<td class="#igApiTokensClass#"><button type="button" class="k-button k-primary normalFontWeight" id="igTokenAdd" title="Make a token for another site or app"><i class="fontAwesomeIcon fas fa-plus"></i>Make a token</button></td>
 	</tr>
@@ -363,7 +380,7 @@ plugins' cards, in their plugin.json order), then Webhooks, then API and tokens.
 		<td class="#igTokenFormClass#"><textarea id="igTokenOrigins" class="k-textbox" style="width: 95%; height: 4.5em" maxlength="1000" placeholder="https://"></textarea><span class="k-form-hint">Only if pages on another web site call the API from the visitor's browser: that site's address, like https://example.com, one per line. Leave it empty for apps and servers.</span></td>
 	</tr>
 	<tr data-ig="apiform" class="igTokenForm blockSpacer" style="display: none"><td colspan="2" class="#igTokenFormClass# border"></td></tr>
-	<tr data-ig="apiform" class="igTokenForm" style="display: none">
+	<tr data-ig="apiform" class="igTokenForm igButtonRow" style="display: none">
 		<td class="#igTokenFormClass#"></td>
 		<td class="#igTokenFormClass#">
 			<button type="button" class="k-button k-primary normalFontWeight" id="igTokenSave" title="Save this token"><i class="fontAwesomeIcon fas fa-check"></i>Save</button>
@@ -826,7 +843,9 @@ plugins' cards, in their plugin.json order), then Webhooks, then API and tokens.
 	});
 
 	// The accordion (2026-12-13), like Blog Options. Opened at a section when asked (optArgs: a plugin's folder name, api or webhooks).
-	var panelBar = $("#integrationsPanelBar").kendoPanelBar({ expandMode: "multiple" }).data("kendoPanelBar");
+	// No opening and closing animation (2026-12-13): a click while a tall section was still sliding was ignored, so a bar sometimes
+	// took several clicks to open.
+	var panelBar = $("#integrationsPanelBar").kendoPanelBar({ expandMode: "multiple", animation: false }).data("kendoPanelBar");
 	var wanted = <cfoutput>#serializeJson(reFind("^[A-Za-z0-9_-]+$", URL.optArgs ?: "") ? lCase(URL.optArgs) : "")#</cfoutput>;
 	// Opened with no section (the Integrations icon, admin search), the first one, Post to social media, opens, so the auto-post
 	// settings are one click away (2026-12-13, owner).
@@ -834,6 +853,15 @@ plugins' cards, in their plugin.json order), then Webhooks, then API and tokens.
 		var section = (wanted && wanted !== "undefined") ? $('#integrationsPanelBar > li[data-section="' + wanted + '"]') : $();
 		if (!section.length) { section = $('#integrationsPanelBar > li').first(); }
 		if (section.length) { panelBar.expand(section, false); }
+		// A section opened lower down opened below what the window showed, so it looked as if nothing happened, and a second click
+		// closed it again (owner, 2026-12-13: "when i click on this button the ui does not expand"). Once it has opened, its bar goes
+		// to the top of the window, with what it holds under it.
+		panelBar.bind("activate", function (e) {
+			var item = $(e.item), box = item.closest(".k-window-content");
+			if (!item.is("#integrationsPanelBar > li") || !box.length) { return; }
+			var top = item.offset().top - box.offset().top + box.scrollTop();
+			box.stop(true).animate({ scrollTop: Math.max(0, top - 4) }, 250);
+		});
 	}
 
 	// ---------- Your profiles (2026-12-13) ----------

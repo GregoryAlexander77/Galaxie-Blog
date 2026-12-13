@@ -47,7 +47,7 @@ It finds plugin (this plugin's PluginContext) and csrfToken, and talks to Plugin
 		<p>The blog's handle: <span class="fvHandle">#encodeForHtml(fvStatus.handle)#</span>
 		<button type="button" class="k-button normalFontWeight" id="fvCopy" title="Copy the handle">Copy</button></p>
 		<p>#fvStatus.followers# follower<cfif fvStatus.followers neq 1>s</cfif><cfif fvStatus.queued> &middot; #fvStatus.queued# message<cfif fvStatus.queued neq 1>s</cfif> waiting to be sent</cfif>.</p>
-		<div class="fvButtons">
+		<div class="fvButtons igEndButtons">
 			<button type="button" class="k-button normalFontWeight" id="fvCheck" title="Check what other servers see">Check my setup</button>
 			<button type="button" class="k-button normalFontWeight" id="fvRun" title="Send what is waiting now">Send what's waiting</button>
 		</div>
@@ -110,7 +110,7 @@ It finds plugin (this plugin's PluginContext) and csrfToken, and talks to Plugin
 				<span class="k-form-hint">One a line. Nothing from them is taken: no follows, replies or likes.</span>
 			</div>
 		</div>
-		<div class="fvButtons"><button type="button" class="k-button k-primary normalFontWeight" id="fvSave">Save</button></div>
+		<div class="fvButtons igEndButtons"><button type="button" class="k-button k-primary normalFontWeight" id="fvSave">Save</button></div>
 		<div class="fvResult" id="fvSaveResult"></div>
 	</td></tr>
 	<cfset fvClass = HtmlUtilsObj.getKendoClass(fvClass)>

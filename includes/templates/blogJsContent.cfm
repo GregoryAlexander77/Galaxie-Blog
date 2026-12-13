@@ -903,7 +903,8 @@
 				// Integrations (2026-11-22, owner): outgoing webhooks. See admin/adminInterface/integrations.cfm.
 				var windowName = "integrationsWindow";
 				var windowHeight = "<cfif session.isMobile>90%<cfelse>80%</cfif>";
-				var windowWidth = "<cfif session.isMobile>95%<cfelse>65%</cfif>";
+				// Wider (2026-12-13, owner: "make the buttons wider so they don't wrap. If you need to, make the window wider").
+				var windowWidth = "<cfif session.isMobile>95%<cfelse>75%</cfif>";
 				var windowTitle = "Integrations";
 			} else if (Id == 132){
 				// Member Groups (2026-11-19, owner, members-only step 3): admin/adminInterface/memberGroups.cfm.
