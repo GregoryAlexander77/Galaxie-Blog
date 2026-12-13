@@ -4,7 +4,7 @@ It finds plugin (this plugin's PluginContext) and csrfToken, and talks to Plugin
 <cfif not structKeyExists(variables, "plugin") or not isObject(variables.plugin)><cfexit method="exitTemplate"></cfif>
 <cfsilent>
 <cfscript>
-	fvInstance = application.blog.plugins.getLoaded(plugin.getName());
+	fvInstance = application.blog.plugins.getSettingsInstance(plugin.getName());
 	fvInstance.setPlugin(plugin);
 	fvStatus = fvInstance.getStatus();
 	fvFollowers = fvInstance.getFollowers(50);

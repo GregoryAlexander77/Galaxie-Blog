@@ -181,11 +181,33 @@ plugins' cards, in their plugin.json order), then Webhooks, then API and tokens.
 	<cfif igProfilesFirst><cfoutput>#igProfilesSection#</cfoutput></cfif>
 	<cfloop array="#igPlugins#" index="igPlugin">
 		<cfset igBlockClass = HtmlUtilsObj.getKendoClass('')>
-		<cfoutput><li data-section="#encodeForHtmlAttribute(lCase(igPlugin.name))#">#encodeForHtml(igPlugin.title)#
-		<div class="k-content"><div class="igPanel">#igTableStart#</cfoutput>
-		<cfif igPlugin.state eq "on">
+		<cfset igPluginTitle = application.blog.plugins.getPluginTitle(igPlugin.name)>
+		<!--- 2026-12-13 (owner): while the plugin is off, its settings show locked, under a notice with a Turn on button
+		(pluginOffLock.cfm). They used to be left out, with only the notice. --->
+		<cfset igShowLocked = false>
+		<cfif igPlugin.state eq "off">
 			<cftry>
-				<cfset plugin = application.blog.plugins.getContext(igPlugin.name)>
+				<cfset plugin = application.blog.plugins.getSettingsContext(igPlugin.name)>
+				<cfset igShowLocked = isObject(plugin) and isObject(application.blog.plugins.getSettingsInstance(igPlugin.name))>
+				<cfcatch type="any"><cfset igShowLocked = false></cfcatch>
+			</cftry>
+		</cfif>
+		<cfoutput><li data-section="#encodeForHtmlAttribute(lCase(igPlugin.name))#"<cfif igShowLocked> class="igPluginOff" data-plugin="#encodeForHtmlAttribute(igPlugin.name)#" data-title="#encodeForHtmlAttribute(igPluginTitle)#"</cfif>>#encodeForHtml(igPlugin.title)#
+		<div class="k-content"><div class="igPanel">
+		<cfif igShowLocked>
+			<div class="#igBlockClass# plOffNotice" style="padding: 12px; margin-bottom: 12px">
+				<strong>#encodeForHtml(igPluginTitle)# is off.</strong> #encodeForHtml(igPlugin.offText)#
+				Its settings are below, but they can't be changed until it is turned on.
+				<div class="plOffButtons">
+					<button type="button" class="k-button k-primary normalFontWeight igTurnOn" title="Turn this plugin on"><i class="fontAwesomeIcon fas fa-power-off"></i>Turn on #encodeForHtml(igPluginTitle)#</button>
+					<button type="button" class="k-button normalFontWeight igOpenPlugins" title="Open the Plugins window"><i class="fontAwesomeIcon fas fa-puzzle-piece"></i>Open Plugins</button>
+				</div>
+			</div>
+		</cfif>
+		#igTableStart#</cfoutput>
+		<cfif igPlugin.state eq "on" or igShowLocked>
+			<cftry>
+				<cfif not igShowLocked><cfset plugin = application.blog.plugins.getContext(igPlugin.name)></cfif>
 				<cfset apClass = igBlockClass>
 				<cfinclude template="../../plugins/#igPlugin.name#/settings.cfm">
 				<cfcatch type="any">
@@ -201,7 +223,7 @@ plugins' cards, in their plugin.json order), then Webhooks, then API and tokens.
 				<h4 class="adminBlockHeading">#encodeForHtml(igPlugin.title)#</h4>
 				<cfif igPlugin.state eq "off">
 					#encodeForHtml(igPlugin.offText)#
-					Turn on <strong>#encodeForHtml(application.blog.plugins.getPluginTitle(igPlugin.name))#</strong> in Plugins, then open Integrations again: its settings show here.
+					Turn on <strong>#encodeForHtml(igPluginTitle)#</strong> in Plugins, then open Integrations again: its settings show here.
 					<div class="igSectionButtons igEndButtons"><button type="button" class="k-button normalFontWeight igOpenPlugins" title="Open the Plugins window"><i class="fontAwesomeIcon fas fa-puzzle-piece"></i>Open Plugins</button></div>
 				<cfelse>
 					#encodeForHtml(igPlugin.title)# is set up by the blog's owner, or by someone whose role may manage plugins.
@@ -402,6 +424,7 @@ plugins' cards, in their plugin.json order), then Webhooks, then API and tokens.
 	</table></div></div></li>
 </ul>
 </cfoutput>
+<cfinclude template="pluginOffLock.cfm">
 <script>
 (function () {
 	var BASE = "<cfoutput>#application.baseUrl#</cfoutput>";
@@ -840,6 +863,27 @@ plugins' cards, in their plugin.json order), then Webhooks, then API and tokens.
 	});
 
 	// A plugin with a card here is off: open Plugins to turn it on (2026-12-12; any plugin's card, 2026-12-13).
+	// A plugin that is off (2026-12-13, owner): its settings are locked; its notice turns it on, then opens Integrations again there.
+	$("#integrationsPanelBar > li.igPluginOff").each(function () {
+		galaxiePluginOffLock($(this).find(".igPanel > table.igTable"), $(this).data("title"));
+	});
+	$("#integrationsWindow").on("click", ".igTurnOn", function () {
+		var btn = $(this), li = btn.closest("li.igPluginOff"), name = li.data("plugin"), title = li.data("title");
+		btn.prop("disabled", true);
+		jQuery.ajax({
+			type: "post", url: BASE + "/api/Plugins.cfc?method=enablePlugin", dataType: "json", data: { csrfToken: CSRF, name: name },
+			success: function (r) {
+				if (typeof r === "string") { try { r = JSON.parse(r); } catch (e) { r = {}; } }
+				btn.prop("disabled", false);
+				if (!r || !r.success) { alert2("Not turned on", (r && r.message) || "Please try again."); return; }
+				galaxieNotify("Turned on", title + " is on.", "info");
+				var win = btn.closest(".k-window-content").data("kendoWindow");
+				if (win) { win.close(); }
+				createAdminInterfaceWindow(133, name);
+			},
+			error: function (jqXHR) { btn.prop("disabled", false); if (jqXHR.status === 403) { createLoginWindow(); } else { alert2("Not turned on", "The server could not be reached."); } }
+		});
+	});
 	$("#integrationsWindow").on("click", ".igOpenPlugins", function () {
 		var win = $(this).closest(".k-window-content").data("kendoWindow");
 		if (win) { win.close(); }

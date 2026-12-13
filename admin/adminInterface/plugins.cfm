@@ -68,7 +68,8 @@ models/services/Plugins.cfc; this window calls api/Plugins.cfc. A plugin's own s
 	// A plugin with a card in Integrations (plugin.json "integration") keeps its settings there. Its Settings button opens Integrations
 	// at that card, with no window in between, for anyone who may open Integrations (2026-12-13, owner: it took three clicks).
 	var plCanOpenIntegrations = <cfoutput>#(structKeyExists(session, "capabilityList") and listFindNoCase(session.capabilityList, "EditServerSetting")) ? "true" : "false"#</cfoutput>;
-	function plHasSettings(p) { return p.enabled && p.loaded && (p.hasAdminPage || plInIntegrations(p)); }
+	// 2026-12-13 (owner): Settings shows while a plugin is off too; its settings open locked, with a Turn on button.
+	function plHasSettings(p) { return !p.problem && (p.hasAdminPage || plInIntegrations(p)); }
 	function plInIntegrations(p) { return plCanOpenIntegrations && p.integration && !!p.integration.title; }
 	function plOpenSettings(p) {
 		if (plInIntegrations(p)) { createAdminInterfaceWindow(133, p.name); } else { createAdminInterfaceWindow(135, p.name, p.title); }
@@ -191,6 +192,8 @@ models/services/Plugins.cfc; this window calls api/Plugins.cfc. A plugin's own s
 				close: function () { detailsFor = ""; var w = detailsWin; detailsWin = null; setTimeout(function () { try { w.destroy(); } catch (e) {} }, 0); }
 			}).data("kendoWindow");
 		}
+		// Its wrapper never keeps a fixed height (an older build set one, and the content ran out of it on some themes).
+		detailsWin.wrapper.css({ height: "auto", maxHeight: "none" });
 		detailsWin.center().open();
 	}
 

@@ -97,6 +97,37 @@ component displayName="Plugins" output="false" hint="Plugins (2026-11-23): finds
 		return "";
 	}
 
+	/**
+	 * @hint For a plugin's settings page while the plugin is off (2026-12-13, owner: its settings show, locked, until it is turned
+	 * on): the loaded plugin when it is on, otherwise a new instance of its Plugin.cfc that isn't started (no onLoad, so it listens
+	 * to nothing). An empty string when the folder has a problem.
+	 */
+	public any function getSettingsInstance(required string name) output="false" {
+		var instance = getLoaded(arguments.name);
+		if (isObject(instance)) {
+			return instance;
+		}
+		if (not isPluginName(arguments.name) or len(checkFolder(arguments.name))) {
+			return "";
+		}
+		return createObject("component", componentPath(arguments.name));
+	}
+
+	/**
+	 * @hint The PluginContext for a plugin's settings page: the loaded plugin's, or, while it is off, a new one (it reads the saved
+	 * settings; nothing listens through it). An empty string when the folder has a problem.
+	 */
+	public any function getSettingsContext(required string name) output="false" {
+		var context = getContext(arguments.name);
+		if (isObject(context)) {
+			return context;
+		}
+		if (not isPluginName(arguments.name) or len(checkFolder(arguments.name))) {
+			return "";
+		}
+		return newContext(arguments.name, application.blog.hooks);
+	}
+
 	public any function getContext(required string name) output="false" hint="The PluginContext of a loaded plugin, or an empty string." {
 		if (structKeyExists(application, "galaxiePlugins") and structKeyExists(application.galaxiePlugins, arguments.name)) {
 			return application.galaxiePlugins[arguments.name].context;

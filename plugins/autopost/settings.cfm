@@ -9,7 +9,7 @@ stores it. Passwords and tokens are never written into this page: a saved one sh
 <cfif not structKeyExists(variables, "plugin") or not isObject(variables.plugin)><cfexit method="exitTemplate"></cfif>
 <cfsilent>
 <cfscript>
-	apInstance = application.blog.plugins.getLoaded(plugin.getName());
+	apInstance = application.blog.plugins.getSettingsInstance(plugin.getName());
 	apInstance.setPlugin(plugin);
 	apNetworks = apInstance.getNetworks();
 	apHistory = apInstance.getHistory();
