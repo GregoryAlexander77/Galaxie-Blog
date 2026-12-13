@@ -14,11 +14,17 @@ Visitor Log. --->
 	#mostReadTable th.mrNum, #mostReadTable td.mrNum { text-align: right; }
 	#mostReadTable td { padding: 6px 8px; border-top: 1px solid rgba(128,128,128,.3); }
 	#mostReadTable th .fontAwesomeIcon { margin-left: 4px; opacity: .6; }
+	/* Every other row has a light tint, like Roles and Orders (2026-12-13, owner); it goes by position, so it stays right after a sort.
+	The list sits on the window's own color, not the block's grey. */
+	#mostReadTable tbody tr:nth-child(odd) > td { background-image: linear-gradient(rgba(128,128,128,.06), rgba(128,128,128,.06)); }
+	#mostReadTable tbody tr:hover > td { background-image: linear-gradient(rgba(128,128,128,.12), rgba(128,128,128,.12)); }
+	#mostReadTable tbody tr:last-child > td { border-bottom: 1px solid rgba(128,128,128,.3); }
+	.k-window-content table.adminBlocks > tbody > tr > td.mrListCell { background-color: transparent !important; background-image: none !important; }
 </style>
 <cfoutput>
 <table class="k-content adminBlocks" width="100%" cellpadding="5" cellspacing="0" border="0">
 	<tr><td class="#blockClass#">Every post read in the last 7 days, by people (bots left out), most read first. Click a heading to sort, or a post to see its visits in the Visitor Log.</td></tr>
-	<tr><td class="#blockClass#">
+	<tr><td class="#blockClass# mrListCell">
 	<cfif not arrayLen(mrRows)>
 		No reads yet this week.
 	<cfelse>
