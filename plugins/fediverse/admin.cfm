@@ -18,7 +18,7 @@ someone who may manage plugins but not open Integrations gets the same settings 
 	$("#fvOpenIntegrations").on("click", function () {
 		var win = $(this).closest(".k-window-content").data("kendoWindow");
 		if (win) { win.close(); }
-		createAdminInterfaceWindow(133);
+		createAdminInterfaceWindow(133, "fediverse");
 	});
 	</script>
 <cfelse>

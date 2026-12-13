@@ -19,7 +19,7 @@ with only Manage plugins) gets the same settings here, in a table of their own, 
 	$("#apOpenIntegrations").on("click", function () {
 		var win = $(this).closest(".k-window-content").data("kendoWindow");
 		if (win) { win.close(); }
-		createAdminInterfaceWindow(133);
+		createAdminInterfaceWindow(133, "autopost");
 	});
 	</script>
 <cfelse>

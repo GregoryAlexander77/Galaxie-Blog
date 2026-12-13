@@ -3,7 +3,8 @@ something happens (a post goes live, a comment is approved...). Administrators o
 The work is in models/services/Webhooks.cfc; this window calls api/Integrations.cfc. 2026-11-23 (step 3): the public API's address,
 its docs and its tokens (models/services/PublicApi.cfc). 2026-12-12 (owner): Post to social media, above Webhooks: the Auto-post
 plugin's cards, one per network (plugins/autopost/settings.cfm), when the plugin is there. They were on the plugin's own Settings page,
-which now points here. --->
+which now points here. 2026-12-13 (owner): an accordion like Blog Options, one section each (see the order below).
+createAdminInterfaceWindow(133, 'fediverse') opens at a section: a plugin's folder name, api or webhooks. --->
 <cfsilent>
 <cfset igBlockClass = HtmlUtilsObj.getKendoClass('')>
 </cfsilent>
@@ -50,6 +51,15 @@ which now points here. --->
 	#integrationsWindow .k-form-hint { margin-left: 0; }
 	#integrationsWindow .igSectionButtons { margin-top: 4px; }
 	#integrationsWindow code.igApiUrl { word-break: break-all; }
+	/* The accordion (2026-12-13), flat like Blog Options': Kendo's own lines off, the rows' dividing lines back on. */
+	#integrationsPanelBar, #integrationsPanelBar .k-item, #integrationsPanelBar .k-link, #integrationsPanelBar .k-header,
+	#integrationsPanelBar .k-content, #integrationsPanelBar .k-panelbar-content, #integrationsPanelBar .k-panelbar-item,
+	#integrationsPanelBar .k-panelbar-link, #integrationsPanelBar .k-group,
+	#integrationsPanelBar > .k-item > *, #integrationsPanelBar > .k-item > * > * { border: none !important; box-shadow: none !important; background-image: none !important; }
+	#integrationsPanelBar td.border { border-top: 1px solid #ddd !important; }
+	#integrationsPanelBar .igPanel { padding: 15px; }
+	/* The section's title is on its bar, so the same heading at the top of the section isn't shown again. */
+	#integrationsPanelBar table.igTable > tbody:first-of-type > tr:first-child > td > h4.adminBlockHeading:first-child { display: none; }
 </style>
 <cfscript>
 	// The plugins with a card here (2026-12-13, Plugins.cfc getIntegrations): Post to social media (autopost) and the Fediverse, each
@@ -63,11 +73,15 @@ which now points here. --->
 	}
 	igSocial = arrayLen(igPlugins) ? "yes" : "";
 </cfscript>
-<cfoutput>
-<table class="k-content adminBlocks" width="100%" cellpadding="5" cellspacing="0" border="0" style="table-layout: fixed">
-	<colgroup><col style="width: 20%"><col></colgroup>
-</cfoutput>
+<cfsavecontent variable="igTableStart"><table class="k-content adminBlocks igTable" width="100%" cellpadding="5" cellspacing="0" border="0" style="table-layout: fixed">
+	<colgroup><col style="width: 20%"><col></colgroup></cfsavecontent>
+<!--- Section order (2026-12-13, owner): what works with every post first (Post to social media, then the Fediverse: the plugins'
+cards, in their plugin.json order), then Webhooks, then API and tokens. --->
+<ul id="integrationsPanelBar">
 	<cfloop array="#igPlugins#" index="igPlugin">
+		<cfset igBlockClass = HtmlUtilsObj.getKendoClass('')>
+		<cfoutput><li data-section="#encodeForHtmlAttribute(lCase(igPlugin.name))#">#encodeForHtml(igPlugin.title)#
+		<div class="k-content"><div class="igPanel">#igTableStart#</cfoutput>
 		<cfif igPlugin.state eq "on">
 			<cftry>
 				<cfset plugin = application.blog.plugins.getContext(igPlugin.name)>
@@ -93,17 +107,19 @@ which now points here. --->
 				</cfif>
 			</td></tr></cfoutput>
 		</cfif>
-		<cfset igBlockClass = HtmlUtilsObj.getKendoClass(igBlockClass)>
-		<cfoutput><tr data-ig="spacer-#igPlugin.name#" class="blockSpacer"><td colspan="2" class="#igBlockClass# border"></td></tr></cfoutput>
+		</table></div></div></li>
 	</cfloop>
-<cfoutput>
 
+<cfoutput>
+	<li data-section="webhooks">Webhooks
+	<div class="k-content"><div class="igPanel">#igTableStart#
 	<!--- What this is --->
+	<cfset igBlockClass = HtmlUtilsObj.getKendoClass('')>
 	<tr data-ig="intro"><td colspan="2" class="#igBlockClass#">
 		<h4 class="adminBlockHeading">Webhooks</h4>
 		A webhook tells another service when something happens on your blog, for example when a post goes live or a comment is
 		approved, so it can update a mailing list, tell a Slack channel or start an automation in a service like Zapier. To post to
-		social media, use Post to social media above. Galaxie sends a short message
+		social media, use Post to social media at the top. Galaxie sends a short message
 		to the address you give it, signed with a secret so the other side can check it really came from your blog. If the other
 		service doesn't answer, Galaxie tries again after 1, 5, 30 and 120 minutes.
 	</td></tr>
@@ -187,9 +203,12 @@ which now points here. --->
 		shows what the other service gets, how it can check that a message came from your blog, and every event.
 	</td></tr>
 
+	</table></div></div></li>
+
+	<li data-section="api">API and tokens
+	<div class="k-content"><div class="igPanel">#igTableStart#
 	<!--- The public API (2026-11-23): its address, docs and tokens. --->
-	<cfset igApiClass = HtmlUtilsObj.getKendoClass(igHelpClass)>
-	<tr data-ig="api" class="blockSpacer"><td colspan="2" class="#igApiClass# border"></td></tr>
+	<cfset igApiClass = HtmlUtilsObj.getKendoClass('')>
 	<tr data-ig="api"><td colspan="2" class="#igApiClass#">
 		<h4 class="adminBlockHeading">API</h4>
 		Other sites and apps can read your released posts and pages, categories and tags as JSON, the same things your RSS feed
@@ -276,7 +295,8 @@ which now points here. --->
 			<button type="button" class="k-button normalFontWeight" id="igTokenCopy" title="Copy the token"><i class="fontAwesomeIcon fas fa-copy"></i>Copy</button>
 		</blockquote>
 	</td></tr>
-</table>
+	</table></div></div></li>
+</ul>
 </cfoutput>
 <script>
 (function () {
@@ -289,15 +309,19 @@ which now points here. --->
 	// One color per section, alternating, counting only the sections that are showing (owner's rule): the form, the secret and
 	// the delivery log come and go, so the colors are set again each time.
 	function recolor() {
-		// Each section in the order it is in the window (2026-12-13: the plugins' cards add their own, eg. social, fedi).
-		var order = [];
-		$('#integrationsWindow tr[data-ig]').each(function () { var name = $(this).attr("data-ig"); if (name.indexOf("spacer-") !== 0 && order.indexOf(name) < 0) { order.push(name); } });
-		var color = "k-content";
-		$.each(order, function (i, name) {
-			var rows = $('#integrationsWindow tr[data-ig="' + name + '"]').filter(function () { return $(this).css("display") !== "none"; });
-			if (!rows.length) { return; }
-			rows.children("td").removeClass("k-content k-alt").addClass(color);
-			color = color === "k-content" ? "k-alt" : "k-content";
+		// Each accordion section starts again (2026-12-13); inside it, each part in its order (the plugins' cards add their own,
+		// eg. social, fedi). Hidden rows of a closed section still count, so the colors are right when it opens.
+		$("#integrationsPanelBar table.igTable").each(function () {
+			var table = $(this);
+			var order = [];
+			table.find("tr[data-ig]").each(function () { var name = $(this).attr("data-ig"); if (order.indexOf(name) < 0) { order.push(name); } });
+			var color = "k-content";
+			$.each(order, function (i, name) {
+				var rows = table.find('tr[data-ig="' + name + '"]').filter(function () { return this.style.display !== "none"; });
+				if (!rows.length) { return; }
+				rows.children("td").removeClass("k-content k-alt").addClass(color);
+				color = color === "k-content" ? "k-alt" : "k-content";
+			});
 		});
 	}
 
@@ -717,6 +741,14 @@ which now points here. --->
 		if (win) { win.close(); }
 		createAdminInterfaceWindow(134);
 	});
+
+	// The accordion (2026-12-13), like Blog Options. Opened at a section when asked (optArgs: a plugin's folder name, api or webhooks).
+	var panelBar = $("#integrationsPanelBar").kendoPanelBar({ expandMode: "multiple" }).data("kendoPanelBar");
+	var wanted = <cfoutput>#serializeJson(reFind("^[A-Za-z0-9_-]+$", URL.optArgs ?: "") ? lCase(URL.optArgs) : "")#</cfoutput>;
+	if (wanted && wanted !== "undefined" && panelBar) {
+		var section = $('#integrationsPanelBar > li[data-section="' + wanted + '"]');
+		if (section.length) { panelBar.expand(section, false); }
+	}
 
 	recolor();
 	drawList();
