@@ -20,7 +20,10 @@ It finds plugin (this plugin's PluginContext) and csrfToken, and talks to Plugin
 </cfscript>
 </cfsilent>
 <style>
-	#fvSettings .fvHandle { font-size: 1.25em; font-weight: 600; word-break: break-all; }
+	#fvSettings .fvHandle { display: inline-block; font-weight: 600; word-break: break-all; padding: 3px 10px; border: 1px solid rgba(128,128,128,.45); border-radius: 4px; background-image: linear-gradient(rgba(128,128,128,.06), rgba(128,128,128,.06)); vertical-align: middle; }
+	#fvSettings .fvPicture { display: flex; gap: 6px; align-items: center; }
+	#fvSettings .fvPicture input[type=text] { flex: 1; min-width: 0; }
+	#fvSettings .fvPicture img { width: 34px; height: 34px; object-fit: cover; border-radius: 4px; border: 1px solid rgba(128,128,128,.45); }
 	#fvSettings .fvRow { margin: 0 0 10px; max-width: 95%; }
 	#fvSettings .fvRow label { display: block; margin-bottom: 2px; }
 	#fvSettings .fvRow input[type=text], #fvSettings .fvRow textarea { width: 100%; box-sizing: border-box; }
@@ -68,11 +71,13 @@ It finds plugin (this plugin's PluginContext) and csrfToken, and talks to Plugin
 			</div>
 			<div class="fvRow">
 				<label for="fvAvatarUrl">Profile picture (address)</label>
-				<input type="text" class="k-textbox" id="fvAvatarUrl" maxlength="500" value="#encodeForHtmlAttribute(fvSet.avatarUrl)#" placeholder="https://... a square picture, 400 by 400">
+				<div class="fvPicture"><input type="text" class="k-textbox" id="fvAvatarUrl" maxlength="500" value="#encodeForHtmlAttribute(fvSet.avatarUrl)#" placeholder="https://... a square picture, 400 by 400">
+				<button type="button" class="k-button normalFontWeight fvUpload" data-which="avatar" data-for="fvAvatarUrl" data-width="400" data-height="400" title="Upload a picture; it is cut to a 400 by 400 square">Upload</button></div>
 			</div>
 			<div class="fvRow">
 				<label for="fvHeaderUrl">Header picture (address)</label>
-				<input type="text" class="k-textbox" id="fvHeaderUrl" maxlength="500" value="#encodeForHtmlAttribute(fvSet.headerUrl)#" placeholder="https://... a wide picture, 1500 by 500">
+				<div class="fvPicture"><input type="text" class="k-textbox" id="fvHeaderUrl" maxlength="500" value="#encodeForHtmlAttribute(fvSet.headerUrl)#" placeholder="https://... a wide picture, 1500 by 500">
+				<button type="button" class="k-button normalFontWeight fvUpload" data-which="header" data-for="fvHeaderUrl" data-width="1500" data-height="500" title="Upload a picture; it is cut to 1500 by 500">Upload</button></div>
 			</div>
 		</div>
 		<div class="fvRow">
@@ -181,6 +186,42 @@ It finds plugin (this plugin's PluginContext) and csrfToken, and talks to Plugin
 		if (on) { button.data("words", button.text()).text(text || button.text()); } else if (button.data("words")) { button.text(button.data("words")); }
 		button.prop("disabled", on);
 	}
+	// Upload (2026-12-13, owner): the picture is cut to the size Mastodon shows (centered) and made a JPEG here in the browser, then
+	// saved by the plugin (adminAction "upload"), which answers with its address for the field.
+	box.on("click", ".fvUpload", function () {
+		var button = $(this);
+		var picker = $('<input type="file" accept="image/jpeg,image/png,image/webp,image/gif" style="display:none">').appendTo(box);
+		picker.on("change", function () {
+			var file = this.files && this.files[0];
+			picker.remove();
+			if (!file) { return; }
+			if (!/^image\//.test(file.type) || file.size > 10 * 1024 * 1024) { show("#fvSaveResult", false, "Choose a JPEG, PNG, WebP or GIF picture under 10 MB."); return; }
+			var reader = new FileReader();
+			reader.onload = function () {
+				var img = new Image();
+				img.onload = function () {
+					var w = +button.data("width"), h = +button.data("height");
+					var scale = Math.max(w / img.width, h / img.height);
+					var sw = w / scale, sh = h / scale;
+					var canvas = document.createElement("canvas");
+					canvas.width = w; canvas.height = h;
+					var ctx = canvas.getContext("2d");
+					ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, w, h);
+					ctx.drawImage(img, (img.width - sw) / 2, (img.height - sh) / 2, sw, sh, 0, 0, w, h);
+					busy(button, true, "Uploading...");
+					send("upload", { which: button.data("which"), image: canvas.toDataURL("image/jpeg", 0.88) }, function (r) {
+						busy(button, false);
+						if (r.success && r.url) { $("#" + button.data("for")).val(r.url); }
+						show("#fvSaveResult", r.success, r.message);
+					});
+				};
+				img.onerror = function () { show("#fvSaveResult", false, "That picture couldn't be read."); };
+				img.src = reader.result;
+			};
+			reader.readAsDataURL(file);
+		});
+		picker.trigger("click");
+	});
 	$("#fvCopy").on("click", function () {
 		var handle = box.find(".fvHandle").text();
 		try { navigator.clipboard.writeText(handle); galaxieNotify("Copied", handle, "info"); } catch (e) {}

@@ -1220,8 +1220,44 @@ component output="false" {
 				return { "success": true, "message": "Removed. They can follow again." };
 			case "trust":
 				return addToList("trusted", toString(arguments.data.who ?: ""));
+			case "upload":
+				return savePicture(toString(arguments.data.which ?: ""), toString(arguments.data.image ?: ""));
 		}
 		return { "success": false, "message": "The Fediverse plugin doesn't know " & arguments.action & "." };
+	}
+
+	/**
+	 * @hint The profile or header picture from the card's Upload button (2026-12-13, owner). The browser has already cut it to size
+	 * (400 by 400, or 1500 by 500) and made it a JPEG; it comes as a data: address. It is saved under enclosures/fediverse with a new
+	 * name each time, so followers' servers fetch the new one, and its address is returned for the card's field.
+	 */
+	private struct function savePicture(required string which, required string image) {
+		var prefix = "data:image/jpeg;base64,";
+		var bytes = "";
+		var folder = "";
+		var fileName = "";
+		if (not listFind("avatar,header", arguments.which)) {
+			return { "success": false, "message": "Unknown picture." };
+		}
+		if (left(arguments.image, len(prefix)) neq prefix or len(arguments.image) gt 4000000) {
+			return { "success": false, "message": "That picture couldn't be read. Try a JPEG or PNG under 10 MB." };
+		}
+		try {
+			bytes = binaryDecode(mid(arguments.image, len(prefix) + 1, len(arguments.image)), "base64");
+		} catch (any decodeError) {
+			return { "success": false, "message": "That picture couldn't be read." };
+		}
+		// A JPEG starts with FF D8 FF, which is "/9j/" in base64.
+		if (left(mid(arguments.image, len(prefix) + 1, 4), 4) neq "/9j/" or len(bytes) lt 100) {
+			return { "success": false, "message": "That isn't a picture the blog can use." };
+		}
+		folder = expandPath((application.baseUrl ?: "") & "/enclosures/fediverse/");
+		if (not directoryExists(folder)) {
+			directoryCreate(folder);
+		}
+		fileName = arguments.which & "-" & dateTimeFormat(now(), "yyyymmddHHnnss") & "-" & lCase(left(replace(createUUID(), "-", "", "all"), 6)) & ".jpg";
+		fileWrite(folder & fileName, bytes);
+		return { "success": true, "url": variables.plugin.getBlog().url & "/enclosures/fediverse/" & fileName, "message": "Uploaded. Click Save to send it to your followers' servers." };
 	}
 
 	private struct function saveSettings(required struct data) {
