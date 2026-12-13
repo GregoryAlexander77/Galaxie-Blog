@@ -118,7 +118,8 @@ component displayName="SocialProfiles" output="false" hint="Your profiles (2026-
 		var out = "";
 		var profile = "";
 		for (profile in getProfiles()) {
-			out &= '<link rel="me" href="' & encodeForHtmlAttribute(profile.url) & '" />' & chr(10);
+			// Only & < > and quotes encoded, so the address reads as it is in the page source (encodeForHtmlAttribute also encodes : and /).
+			out &= '<link rel="me" href="' & replaceList(profile.url, "&,<,>,"",'", "&amp;,&lt;,&gt;,&quot;,&##39;") & '" />' & chr(10);
 		}
 		return out;
 	}
