@@ -45,7 +45,7 @@ may edit posts) and Plugin.cfc postEditorAction "savePicks": a postNetworks reco
 			<div class="shareNetworkTile apPostTile<cfif peNet.sent> apSent</cfif>" data-net="#peNet.key#" title="#encodeForHtmlAttribute(peNet.sent ? peLabelOf(peNet) & ' has this post already.' : (arrayLen(peNet.categories) ? peLabelOf(peNet) & ' takes some categories only (Integrations, Post to social media).' : peLabelOf(peNet) & ' takes every category.'))#">
 				<input type="checkbox" class="k-checkbox apPick" id="apPick_#peNet.key#" value="#peNet.key#"<cfif peNet.sent or pePicked[peNet.key]> checked</cfif><cfif peNet.sent> disabled</cfif>>
 				<label for="apPick_#peNet.key#"><i class="#peNet.icon# shareNetworkIcon" aria-hidden="true"></i> #encodeForHtml(peLabelOf(peNet))#</label>
-				<cfif peNet.sent><span class="apSentTag"><i class="fa-solid fa-check" aria-hidden="true"></i> Sent</span></cfif>
+				<cfif peNet.sent><span class="apSentTag" title="Sent: #encodeForHtmlAttribute(peLabelOf(peNet))# has this post already"><i class="fa-solid fa-circle-check" aria-hidden="true"></i><span class="apSentWord"> Sent</span></span></cfif>
 			</div>
 		</cfloop>
 		</div>
@@ -75,6 +75,8 @@ may edit posts) and Plugin.cfc postEditorAction "savePicks": a postNetworks reco
 	#apPostTo .shareNetworkTile label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 	#apPostTo .apSentTag { margin-left: auto; font-size: .85em; opacity: .8; white-space: nowrap; }
 	#apPostTo .apSent label { cursor: default; opacity: .8; }
+	/* A tile too narrow for its name and the word Sent shows only the check (its title says Sent); fitSent below decides. */
+	#apPostTo .apSentTight .apSentWord { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 	/* The label lines up with the names in the first row of tiles. */
 	td.apPostToLabelCell { padding-top: 19px; }
 	.apPostToHint { max-width: 95%; margin: 0 0 6px; }
@@ -138,10 +140,22 @@ may edit posts) and Plugin.cfc postEditorAction "savePicks": a postNetworks reco
 		var picker = $("#postCategories").data("kendoMultiSelect");
 		if (picker) { picker.bind("change", function () { setTimeout(follow, 0); }); } else if (tries++ < 50) { setTimeout(bind, 200); }
 	})();
+	// The Sent tiles keep the word Sent while every name fits beside it; when one would be cut off, they all show only the check
+	// (all alike, so the row looks even).
+	function fitSent() {
+		var tiles = box.find(".apSent"), tight = false;
+		if (!tiles.length || !box[0].clientWidth) { return; }
+		tiles.removeClass("apSentTight").find("label").each(function () {
+			if (this.scrollWidth > this.clientWidth + 1) { tight = true; }
+		});
+		tiles.toggleClass("apSentTight", tight);
+	}
 	var watch = setInterval(function () {
 		if (!document.body.contains(box[0])) { clearInterval(watch); return; }
 		follow();
+		fitSent();
 	}, 700);
+	fitSent();
 	if (!chosen) { useRules(); }
 	tell();
 

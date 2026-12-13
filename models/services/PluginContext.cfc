@@ -53,7 +53,7 @@ component displayName="PluginContext" output="false" hint="What a plugin gets fr
 			if (structKeyExists(application, "galaxiePlugins") and structKeyExists(application.galaxiePlugins, pluginName)) {
 				invoke(application.galaxiePlugins[pluginName].instance, method, { event: arguments.event });
 			}
-		});
+		}, "", "plugin:" & lcase(pluginName) & ":" & lcase(method));
 	}
 
 	public string function getSetting(required string settingName, string defaultValue = "") output="false" {

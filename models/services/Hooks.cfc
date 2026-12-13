@@ -26,14 +26,24 @@ component displayName="Hooks" output="false" hint="The blog's events: services a
 
 	public any function init(required any blog hint="Galaxie.cfc (application.blog).") output="false" {
 		variables.blog = arguments.blog;
+		// Made at each start and reinit, before Galaxie.cfc ensureListeners: drops listeners kept in an older form (see registry).
+		try {
+			registry();
+		} catch (any cfcatch) {}
 		return this;
 	}
 
 	private struct function registry() output="false" hint="The listeners, in the application scope (see the note at the top)." {
-		if (not structKeyExists(application, "galaxieHookListeners")) {
+		// 2: listeners can have an id (2026-12-13). Listeners kept before that (a plugin's, once per reinit) are dropped once, and
+		// Galaxie.cfc ensureListeners and Plugins.cfc ensureLoaded add them back, each once.
+		if (not structKeyExists(application, "galaxieHookListeners") or not structKeyExists(application, "galaxieHookListenersVersion") or application.galaxieHookListenersVersion neq 2) {
 			lock name="galaxieHooks_#application.applicationName#" type="exclusive" timeout="5" {
-				if (not structKeyExists(application, "galaxieHookListeners")) {
+				if (not structKeyExists(application, "galaxieHookListeners") or not structKeyExists(application, "galaxieHookListenersVersion") or application.galaxieHookListenersVersion neq 2) {
 					application.galaxieHookListeners = {};
+					application.galaxieHookListenersVersion = 2;
+					structDelete(application, "galaxieWebhooksListening");
+					structDelete(application, "galaxieApiChangesListening");
+					structDelete(application, "galaxiePluginsLoaded");
 				}
 			}
 		}
@@ -42,15 +52,26 @@ component displayName="Hooks" output="false" hint="The blog's events: services a
 
 	/**
 	 * @hint Adds a listener for an event. handler is a closure or function that takes one struct, or a component with method the name of its function.
+	 * id (optional) names the listener: one added again with the same id replaces the old one.
 	 */
-	public void function listen(required string name, required any handler, string method = "") output="false" {
+	public void function listen(required string name, required any handler, string method = "", string id = "") output="false" {
 		var key = lcase(trim(arguments.name));
 		var listeners = registry();
+		var i = 0;
 		lock name="galaxieHooks_#application.applicationName#" type="exclusive" timeout="5" {
 			if (not structKeyExists(listeners, key)) {
 				listeners[key] = [];
 			}
-			arrayAppend(listeners[key], { handler: arguments.handler, method: arguments.method });
+			// A listener with an id replaces the one already kept with that id (2026-12-13), so a listener added again (eg. the
+			// plugins, loaded again after a reinit) runs once, not once per load.
+			if (len(arguments.id)) {
+				for (i = arrayLen(listeners[key]); i gte 1; i--) {
+					if (structKeyExists(listeners[key][i], "id") and listeners[key][i].id eq arguments.id) {
+						arrayDeleteAt(listeners[key], i);
+					}
+				}
+			}
+			arrayAppend(listeners[key], { handler: arguments.handler, method: arguments.method, id: arguments.id });
 		}
 	}
 
