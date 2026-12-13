@@ -1324,6 +1324,9 @@
 		.galaxieFollow.galaxieFollowNames .galaxieFollowLink { width: auto; height: auto; border: none; border-radius: 4px; justify-content: flex-start; gap: 10px; padding: 4px 6px; font-size: inherit; }
 		.galaxieFollow.galaxieFollowNames .galaxieFollowLink i { width: 1.3em; text-align: center; font-size: 1.1em; }
 		.galaxieFollow.galaxieFollowNames .galaxieFollowLink:hover span, .galaxieFollow.galaxieFollowNames .galaxieFollowLink:focus-visible span { text-decoration: none; }
+		<!--- Near the top of the footer (owner, 2026-12-13): a centred row, like the footer logo. --->
+		#footerInnerContainer .galaxieFollowFooter { justify-content: center; margin: 0 0 14px; }
+		#footerInnerContainer .galaxieFollowFooter .galaxieFollowLink, #footerInnerContainer .galaxieFollowFooter .galaxieFollowLink:hover { text-decoration: none; }
 		#topMenu > li.galaxieFollowMenuItem > .k-link, #fixedNavMenu > li.galaxieFollowMenuItem > .k-link { padding-left: .5em; padding-right: .5em; }
 		li.galaxieFollowMenuItem i { font-size: .9em; }
 		i.galaxieFollowMenuIcon { width: 1.3em; text-align: center; }

@@ -24,7 +24,8 @@ Other than setting the thisTemplate var, this logic is identical for most of the
 <!--- ********* End content template logic *********--->
 </cfsilent>
 	<cfif displayContentOutputData>
-		<!--- Include the custom user defined content from the database --->
+		<!--- Include the custom user defined content from the database, without a second box and title (podCustomContent.cfm) --->
+		<cfinclude template="podCustomContent.cfm">
 		<cfoutput>#contentOutputData#</cfoutput>
 	<cfelse>
 		<cfsilent>

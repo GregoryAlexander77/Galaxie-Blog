@@ -151,7 +151,7 @@ component displayName="Integrations" extends="ApiBase" output="false" hint="Outg
 		return answer({ "success": true, "settings": application.blog.socialProfiles.getForAdmin() });
 	}
 
-	remote string function saveProfiles(string csrfToken = "", string urls = "{}", string order = "", boolean inMenu = false, boolean followNames = false, boolean followPod = false) returnformat="plain" output="false" hint="Saves the profiles (urls: JSON, { key: what was typed }), their order (a list of keys) and the switches. { success, message, problems, settings }." {
+	remote string function saveProfiles(string csrfToken = "", string urls = "{}", string order = "", boolean inMenu = false, boolean followNames = false, boolean followPod = false, boolean inFooter = false) returnformat="plain" output="false" hint="Saves the profiles (urls: JSON, { key: what was typed }), their order (a list of keys) and the switches. { success, message, problems, settings }." {
 		var typed = {};
 		var result = {};
 		if (not allowed(arguments.csrfToken)) {
@@ -168,7 +168,7 @@ component displayName="Integrations" extends="ApiBase" output="false" hint="Outg
 		if (not isStruct(typed)) {
 			typed = {};
 		}
-		result = application.blog.socialProfiles.save(typed, arguments.order, arguments.inMenu, arguments.followNames, arguments.followPod);
+		result = application.blog.socialProfiles.save(typed, arguments.order, arguments.inMenu, arguments.followNames, arguments.followPod, arguments.inFooter);
 		result[ "settings" ] = application.blog.socialProfiles.getForAdmin();
 		return answer(result);
 	}

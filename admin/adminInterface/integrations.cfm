@@ -73,6 +73,9 @@ createAdminInterfaceWindow(133, 'fediverse') opens at a section: a plugin's fold
 	#integrationsWindow .pfLine .k-textbox.pfSuggested { font-style: italic; }
 	#integrationsWindow .pfHelp { display: block; max-width: 95%; margin-top: 4px; }
 	#integrationsWindow .pfSuggestion { display: block; max-width: 95%; margin-top: 4px; }
+	/* Past the first five (owner, 2026-12-13: "only put 5 in the sidebar"): not in the Follow box or the footer. */
+	#integrationsWindow tr.pfBeyond .pfName { opacity: .55; }
+	#integrationsWindow .pfBeyondHint { display: block; max-width: 95%; margin-top: 4px; font-style: italic; }
 	#integrationsWindow .pfSuggestion .k-button { margin-left: 6px; padding: 0 8px; }
 	#integrationsWindow .pfProblem { display: block; max-width: 95%; margin-top: 4px; color: #c0392b; }
 	@media (max-width: 640px) {
@@ -93,17 +96,29 @@ createAdminInterfaceWindow(133, 'fediverse') opens at a section: a plugin's fold
 </cfscript>
 <cfsavecontent variable="igTableStart"><table class="k-content adminBlocks igTable" width="100%" cellpadding="5" cellspacing="0" border="0" style="table-layout: fixed">
 	<colgroup><col style="width: 20%"><col></colgroup></cfsavecontent>
-<!--- Your profiles (2026-12-13, owner): the blog's own accounts on other sites, for the menu, the Follow box in the sidebar, rel="me"
+<!--- Your profiles (2026-12-13, owner): the blog's own accounts on other sites, for the menu, the Follow box in the sidebar, the footer, rel="me"
 and the structured data (models/services/SocialProfiles.cfc). The networks' rows are drawn by the script below, in the owner's order. --->
+<cfscript>
+	// The numbers for the hints (before a reinit, the service isn't there yet: its own defaults).
+	pfMenuIconMax = 3;
+	pfPodMax = 5;
+	pfFollowLabel = "Follow us on";
+	try {
+		pfMenuIconMax = application.blog.socialProfiles.getMenuIconMax();
+		pfPodMax = application.blog.socialProfiles.getPodMax();
+		pfFollowLabel = application.blog.socialProfiles.getFollowMenu().label;
+	} catch (any cfcatch) {}
+</cfscript>
 <cfsavecontent variable="igProfilesSection"><cfoutput>
 	<li data-section="profiles">Your profiles
 	<div class="k-content"><div class="igPanel">#igTableStart#
 	<cfset igPfClass = HtmlUtilsObj.getKendoClass('')>
 	<tr data-ig="pfintro"><td colspan="2" class="#igPfClass#">
 		<h4 class="adminBlockHeading">Your profiles</h4>
-		Your accounts on other sites. Galaxie links to them from the menu and from a Follow box in the sidebar, and tells Mastodon and
-		search engines that they're yours. Type the address, or just the name: <em>@you@mastodon.social</em>, <em>you.bsky.social</em> or a
+		Your accounts on other sites. Galaxie links to them from the menu, a Follow box in the sidebar and the footer, and tells
+		Mastodon and search engines that they're yours. Type the address, or just the name: <em>@you@mastodon.social</em>, <em>you.bsky.social</em> or a
 		GitHub name each become the full address when you save. Leave a site empty to skip it. The arrows set the order they're shown in.
+		<span class="k-form-hint" style="display: block; margin-top: 6px;">The first #pfPodMax# you fill in show in the Follow box and the footer; the menu's #encodeForHtml(pfFollowLabel)# submenu has them all.</span>
 	</td></tr>
 	<tr data-ig="pfloading"><td colspan="2" class="#igPfClass#"><div class="igEmpty" id="pfLoading">Loading...</div></td></tr>
 	<cfset igPfShowClass = HtmlUtilsObj.getKendoClass(igPfClass)>
@@ -111,12 +126,15 @@ and the structured data (models/services/SocialProfiles.cfc). The networks' rows
 	<tr data-ig="pfshow">
 		<td class="#igPfShowClass#" align="right" valign="top">Show them:</td>
 		<td class="#igPfShowClass#">
-			<div class="igOption"><input type="checkbox" class="k-checkbox" id="pfInMenu"><label for="pfInMenu">As icons in the menu</label>
-				<span class="k-form-hint">Small icons at the end of the menu, in this order. On phones, and when the menu runs out of room, they're under one Follow item.</span></div>
+			<div class="igOption"><input type="checkbox" class="k-checkbox" id="pfInMenu"><label for="pfInMenu">Show icons in the menu</label>
+				<span class="k-form-hint">Small icons at the end of the menu bar, on computers, only while you have #pfMenuIconMax# or fewer. With more, and on phones, they're under About, #encodeForHtml(pfFollowLabel)#.</span></div>
 			<div class="igOption"><input type="checkbox" class="k-checkbox" id="pfFollowPod"><label for="pfFollowPod">In a Follow box in the sidebar</label>
-				<span class="k-form-hint">The same switch as Sidebar: Follow in Themes, Content. It shows near the top of the sidebar, under Subscribe.</span></div>
+				<span class="k-form-hint">The first #pfPodMax#. The same switch as Sidebar: Follow in Themes, Content. It shows near the top of the sidebar, under Subscribe.</span></div>
 			<div class="igOption"><input type="checkbox" class="k-checkbox" id="pfFollowNames"><label for="pfFollowNames">With their names in the Follow box</label>
 				<span class="k-form-hint">A list with each site's name beside its icon, instead of a row of icons.</span></div>
+			<div class="igOption"><input type="checkbox" class="k-checkbox" id="pfInFooter"><label for="pfInFooter">Show icons in the footer</label>
+				<span class="k-form-hint">The same first #pfPodMax#, as a row of round icons near the top of the footer, on every page.</span></div>
+			<div class="igOption" style="margin-top: 8px;"><span class="k-form-hint" id="pfFollowMenuHint" style="display: block;"></span></div>
 		</td>
 	</tr>
 	<tr data-ig="pfshow" class="blockSpacer"><td colspan="2" class="#igPfShowClass# border"></td></tr>
@@ -822,7 +840,7 @@ plugins' cards, in their plugin.json order), then Webhooks, then API and tokens.
 	// One row a network, in the owner's order: its icon and name, the address, Up and Down, and Open to try the address. Before the
 	// first save, what Galaxie already knows is filled in, in italics and marked as a suggestion; after that, a suggestion for an empty
 	// row has a Use button instead, so a profile the owner cleared on purpose doesn't come back.
-	var pfNetworks = [];
+	var pfNetworks = [], pfPodMax = 5;
 	function pfRowsOf(key) { return $('#integrationsPanelBar tr[data-ig="pf-' + key + '"]'); }
 	function pfIsUrl(v) { return /^https:\/\/[^\s<>"']+$/i.test(v); }
 	function pfSyncOpen(row) {
@@ -863,16 +881,28 @@ plugins' cards, in their plugin.json order), then Webhooks, then API and tokens.
 		$("#pfInMenu").prop("checked", !!settings.inMenu);
 		$("#pfFollowPod").prop("checked", !!settings.followPod);
 		$("#pfFollowNames").prop("checked", !!settings.followNames);
+		$("#pfInFooter").prop("checked", !!settings.inFooter);
+		pfPodMax = settings.podMax || 5;
+		var where = { about: "under About", menu: "under Menu" }[settings.followMenu];
+		$("#pfFollowMenuHint").text(where ? "All of them are in the menu " + where + ", in a submenu named " + settings.followLabel + ". Configure Menu moves it or takes it out." : "The " + settings.followLabel + " submenu is off. Configure Menu puts it back.");
 		pfSyncArrows();
 		recolor();
 	}
-	// The first row has no Up, the last no Down.
+	// The first row has no Up, the last no Down. A filled-in row past the first five is marked: it isn't in the Follow box or the footer.
 	function pfSyncArrows() {
-		var keys = pfOrder();
+		var keys = pfOrder(), filled = 0;
 		$.each(keys, function (i, key) {
 			var row = pfRowsOf(key).not(".blockSpacer");
 			row.find(".pfUp").prop("disabled", i === 0).toggleClass("k-state-disabled", i === 0);
 			row.find(".pfDown").prop("disabled", i === keys.length - 1).toggleClass("k-state-disabled", i === keys.length - 1);
+			var beyond = false;
+			if ($.trim(row.find(".pfUrl").val()).length) { filled++; beyond = filled > pfPodMax; }
+			row.toggleClass("pfBeyond", beyond);
+			if (beyond && !row.find(".pfBeyondHint").length) {
+				row.find(".pfHelp").after($('<span class="k-form-hint pfBeyondHint"></span>').text("Not in the Follow box or the footer: only the first " + pfPodMax + " are. It's still in the menu's submenu. Move it up to show it."));
+			} else if (!beyond) {
+				row.find(".pfBeyondHint").remove();
+			}
 		});
 	}
 	function pfOrder() {
@@ -904,17 +934,19 @@ plugins' cards, in their plugin.json order), then Webhooks, then API and tokens.
 		var row = $(this).closest("tr");
 		row.find(".pfUrl").val($(this).data("url")).focus();
 		pfSyncOpen(row);
+		pfSyncArrows();
 	});
 	pfTable.on("input", ".pfUrl", function () {
 		var row = $(this).closest("tr");
 		$(this).removeClass("pfSuggested");
 		row.find(".pfProblem").remove();
 		pfSyncOpen(row);
+		pfSyncArrows();
 	});
 	$("#pfSave").on("click", function () {
 		var btn = $(this).prop("disabled", true), urls = {};
 		$('#integrationsPanelBar tr[data-key]').each(function () { urls[$(this).attr("data-key")] = $.trim($(this).find(".pfUrl").val()); });
-		call("saveProfiles", { urls: JSON.stringify(urls), order: pfOrder().join(","), inMenu: $("#pfInMenu").prop("checked"), followPod: $("#pfFollowPod").prop("checked"), followNames: $("#pfFollowNames").prop("checked") }, function (r) {
+		call("saveProfiles", { urls: JSON.stringify(urls), order: pfOrder().join(","), inMenu: $("#pfInMenu").prop("checked"), followPod: $("#pfFollowPod").prop("checked"), followNames: $("#pfFollowNames").prop("checked"), inFooter: $("#pfInFooter").prop("checked") }, function (r) {
 			btn.prop("disabled", false);
 			if (r.settings) { pfDraw(r.settings); }
 			if (r.problems && r.problems.length) {
@@ -927,7 +959,7 @@ plugins' cards, in their plugin.json order), then Webhooks, then API and tokens.
 				return;
 			}
 			if (!r.success) { alert2("Not saved", r.message || "Please try again."); return; }
-			galaxieNotify("Saved", "Your profiles were saved. The menu and the sidebar show them now.", "info");
+			galaxieNotify("Saved", "Your profiles were saved. The menu, the sidebar and the footer show them now.", "info");
 		});
 	});
 

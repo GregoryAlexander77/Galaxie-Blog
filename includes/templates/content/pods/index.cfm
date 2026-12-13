@@ -86,7 +86,7 @@
 						Follow (2026-12-13, owner): the blog's profiles on other sites, from Integrations > Your profiles
 						(models/services/SocialProfiles.cfc), in the owner's order. Shown or hidden there or in Themes > Content
 						(content template followPod, added by ensurePodTemplate, off until the owner turns it on). Only with a profile
-						to show. Not cached: the profiles are kept in memory, and this is a short list of links.
+						to show, and at most five. Not cached: the profiles are kept in memory, and this is a short list of links.
 					**********************************************************************************************************--->
 					<cfscript>
 						isActive = false;
@@ -98,7 +98,8 @@
 								cfinvoke(component=application.blog.themes, method="isContentTemplateActive", returnvariable="isActive") {
 									cfinvokeargument(name="contentTemplate", value="followPod");
 								}
-								followProfiles = application.blog.socialProfiles.getProfiles();
+								// The first five (owner, 2026-12-13: "only put 5 in the sidebar"); About > Follow us on has them all.
+								followProfiles = application.blog.socialProfiles.getPodProfiles();
 								followNames = application.blog.socialProfiles.getSettings().followNames;
 							}
 						} catch (any cfcatch) {

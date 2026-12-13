@@ -11,6 +11,15 @@ stays automatic. Saved by ProxyController.cfc's saveMenuSettings; drawn by inclu
 	savedCollectionsLabel = isNull(application.BlogOptionDbObj.getCollectionsMenuLabel()) ? "" : application.BlogOptionDbObj.getCollectionsMenuLabel();
 	savedMobileLabel = isNull(application.BlogOptionDbObj.getMobileMenuLabel()) ? "" : application.BlogOptionDbObj.getMobileMenuLabel();
 	savedCombined = application.blog.pageCollections.getMenuLabels().combined;
+	// Your profiles' Follow us on submenu (2026-12-13, owner: "put them all in either menu or about > follow us on"). Before a reinit
+	// the service isn't there yet, and the section isn't shown.
+	followMenuReady = structKeyExists(application.blog, "socialProfiles");
+	if (followMenuReady) {
+		followMenuSaved = application.blog.socialProfiles.getFollowMenu();
+		followMenuLabelSaved = application.events.getSetting(0, "profilesFollowLabel", "");
+		followMenuCount = arrayLen(application.blog.socialProfiles.getProfiles());
+		followMenuDefault = application.blog.socialProfiles.getFollowMenuDefaultLabel();
+	}
 </cfscript>
 
 <script>
@@ -85,7 +94,9 @@ stays automatic. Saved by ProxyController.cfc's saveMenuSettings; drawn by inclu
 					linksJson: JSON.stringify(links),
 					collectionsMenuLabel: $("#collectionsMenuLabel").val(),
 					mobileMenuLabel: $("#mobileMenuLabel").val(),
-					combineMenus: $("#combineMenus").is(":checked")
+					combineMenus: $("#combineMenus").is(":checked"),
+					followMenuPlace: $("#followMenuPlace").length ? $("#followMenuPlace").val() : "",
+					followMenuLabel: $("#followMenuLabel").length ? $("#followMenuLabel").val() : ""
 				},
 				dataType: "json",
 				success: function(response) {
@@ -108,6 +119,8 @@ stays automatic. Saved by ProxyController.cfc's saveMenuSettings; drawn by inclu
 				}
 			});
 		});
+
+		if ($("#followMenuPlace").length) { $("#followMenuPlace").kendoDropDownList(); }
 
 	});//...document.ready
 </script>
@@ -188,6 +201,35 @@ stays automatic. Saved by ProxyController.cfc's saveMenuSettings; drawn by inclu
 		<td class="#blockClass#"></td>
 		<td class="#blockClass#"><label><input type="checkbox" id="combineMenus" class="k-checkbox"<cfif savedCombined> checked</cfif>> Use this one menu on computers too, instead of Categories and the collections menu side by side</label></td>
 	</tr>
+	<cfif followMenuReady>
+	<tr class="blockSpacer"><td colspan="2" class="#blockClass#"></td></tr>
+	<cfset blockClass = HtmlUtilsObj.getKendoClass(blockClass)>
+	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+	<tr><td colspan="2" class="#blockClass#"><h4 class="adminBlockHeading">Follow us on</h4></td></tr>
+	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+	<tr>
+		<td colspan="2" class="#blockClass#">A submenu with all of your profiles on other sites, each with its icon and name<cfif followMenuCount> (#followMenuCount# now)<cfelse> (none yet - add them in Integrations, Your profiles)</cfif>. It's made from Integrations, Your profiles, in that order; here you choose where it goes and what it's called.</td>
+	</tr>
+	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+	<tr>
+		<td class="#blockClass#" align="right"><label for="followMenuPlace">Put it:</label></td>
+		<td class="#blockClass#">
+			<select id="followMenuPlace" style="width: 220px;">
+				<option value="about"<cfif followMenuSaved.place eq "about"> selected</cfif>>Under About</option>
+				<option value="menu"<cfif followMenuSaved.place eq "menu"> selected</cfif>>Under Menu</option>
+				<option value="off"<cfif followMenuSaved.place eq "off"> selected</cfif>>Not in the menu</option>
+			</select>
+		</td>
+	</tr>
+	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+	<tr>
+		<td class="#blockClass#" align="right"><label for="followMenuLabel">Its name:</label></td>
+		<td class="#blockClass#">
+			<input type="text" id="followMenuLabel" class="k-textbox" maxlength="50" placeholder="#encodeForHtmlAttribute(followMenuDefault)#" value="#encodeForHtmlAttribute(followMenuLabelSaved)#" style="width: 220px;">
+			<div class="k-form-hint">Leave blank for "#encodeForHtml(followMenuDefault)#".</div>
+		</td>
+	</tr>
+	</cfif>
 	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
 	<tr>
 		<td class="#blockClass#"></td>

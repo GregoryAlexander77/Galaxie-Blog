@@ -17,25 +17,40 @@ Note: the following logic should not be cached as each theme may return a differ
 	}
 </cfscript>		
 		
-<!--- Your profiles (2026-12-13, owner): the blog's profiles on other sites, from Integrations > Your profiles, when "As icons in the
-menu" is ticked (models/services/SocialProfiles.cfc). On computers, an icon each, in the owner's order; when the menu wraps (a narrow
-window or a tablet), the script in topMenu.cfm shows one Follow item with them all instead. On phones, only that one item. rel="me",
-like the <link rel="me"> in the head. Made here so it goes into the owner's own menu too (a menu saved in Themes, Content), before
-its Search item, or at its end. --->
+<!--- Your profiles (2026-12-13, owner): the blog's profiles on other sites, from Integrations > Your profiles
+(models/services/SocialProfiles.cfc). Owner, having seen the first version: "if it's 3 or less we can put them in the header ...
+put them all in either menu or about > follow us on", "on desktop".
+- menuIconsHtml: an icon each in the menu bar, on computers only, when "Show icons in the menu" is ticked and there are three or
+  fewer (getMenuIcons). When the menu wraps (a narrow window or a tablet), the script in topMenu.cfm hides them first.
+- menuFollowHtml: "Follow us on", a submenu with every profile, its icon and name, under About, or under Menu, or nowhere
+  (Configure Menu; getFollowMenu). On computers and phones.
+Both rel="me", like the <link rel="me"> in the head, and open in a new tab. Made here so they go into the owner's own menu too (a
+menu saved in Themes, Content): the icons before its Search item (or at its end), the submenu at the end of its About (or Menu)
+dropdown, or as its own item at the end when it has neither. --->
 <cfscript>
-	menuProfiles = [];
+	menuIcons = [];
+	menuFollowProfiles = [];
+	menuFollow = { "place": "off", "label": "" };
 	try {
-		if (structKeyExists(application.blog, "socialProfiles") and application.blog.socialProfiles.showInMenu()) {
-			menuProfiles = application.blog.socialProfiles.getProfiles();
+		if (structKeyExists(application.blog, "socialProfiles")) {
+			if (not session.isMobile) {
+				menuIcons = application.blog.socialProfiles.getMenuIcons();
+			}
+			menuFollow = application.blog.socialProfiles.getFollowMenu();
+			if (menuFollow.place neq "off") {
+				menuFollowProfiles = application.blog.socialProfiles.getProfiles();
+			}
 		}
 	} catch (any cfcatch) {
-		menuProfiles = [];
+		menuIcons = [];
+		menuFollowProfiles = [];
 	}
 </cfscript>
-<cfsavecontent variable="menuFollowHtml"><cfif arrayLen(menuProfiles)><cfif not session.isMobile><cfloop array="#menuProfiles#" index="menuProfile"><cfoutput><li class="galaxieFollowMenuItem"><a href="#encodeForHtmlAttribute(menuProfile.url)#" target="_blank" rel="me noopener" title="#encodeForHtmlAttribute(menuProfile.label)#" aria-label="#encodeForHtmlAttribute(menuProfile.label)#"><i class="#menuProfile.icon#" aria-hidden="true"></i></a></li>
-</cfoutput></cfloop></cfif><li class="galaxieFollowMenuCombined"<cfif not session.isMobile> style="display: none;"</cfif>><cfif session.isMobile><span class="fa-solid fa-user-plus" aria-label="Follow" title="Follow"></span><cfelse>Follow</cfif>
+<cfsavecontent variable="menuIconsHtml"><cfloop array="#menuIcons#" index="menuProfile"><cfoutput><li class="galaxieFollowMenuItem"><a href="#encodeForHtmlAttribute(menuProfile.url)#" target="_blank" rel="me noopener" title="#encodeForHtmlAttribute(menuProfile.label)#" aria-label="#encodeForHtmlAttribute(menuProfile.label)#"><i class="#menuProfile.icon#" aria-hidden="true"></i></a></li>
+</cfoutput></cfloop></cfsavecontent>
+<cfsavecontent variable="menuFollowHtml"><cfif arrayLen(menuFollowProfiles)><cfoutput><li class="galaxieFollowSubmenu"><i class="fa-solid fa-user-plus galaxieFollowMenuIcon" aria-hidden="true"></i> #encodeForHtml(menuFollow.label)#
 <ul>
-<cfloop array="#menuProfiles#" index="menuProfile"><cfoutput><li><a href="#encodeForHtmlAttribute(menuProfile.url)#" target="_blank" rel="me noopener"><i class="#menuProfile.icon# galaxieFollowMenuIcon" aria-hidden="true"></i> #encodeForHtml(menuProfile.label)#</a></li>
+</cfoutput><cfloop array="#menuFollowProfiles#" index="menuProfile"><cfoutput><li><a href="#encodeForHtmlAttribute(menuProfile.url)#" target="_blank" rel="me noopener"><i class="#menuProfile.icon# galaxieFollowMenuIcon" aria-hidden="true"></i> #encodeForHtml(menuProfile.label)#</a></li>
 </cfoutput></cfloop></ul>
 </li>
 </cfif></cfsavecontent>
@@ -45,12 +60,25 @@ its Search item, or at its end. --->
 	<cfscript>
 		contentOutputData = replace(contentOutputData, 'menuDivName', menuDivName, 'one');
 		contentOutputData = replace(contentOutputData, 'layerNumber', layerNumber, 'one');
-		// Your profiles' icons in the owner's own menu (2026-12-13): before its Search item, or else before its last </ul>.
+		// Your profiles in the owner's own menu (2026-12-13). The submenu at the end of the About dropdown (or Menu, as Configure Menu
+		// says), found by its name; with no such dropdown, as its own item at the end. The icons before the Search item, or at the end.
 		if (len(menuFollowHtml)) {
+			menuFollowAt = 0;
+			menuFollowFound = reFindNoCase("<li[^>]*>\s*" & (menuFollow.place eq "menu" ? "Menu" : "About") & "\s*<ul[^>]*>", contentOutputData, 1, true);
+			if (menuFollowFound.pos[1]) {
+				menuFollowAt = findNoCase("</ul>", contentOutputData, menuFollowFound.pos[1] + menuFollowFound.len[1]);
+			}
+			if (menuFollowAt) {
+				contentOutputData = insert(menuFollowHtml, contentOutputData, menuFollowAt - 1);
+			} else {
+				menuIconsHtml &= menuFollowHtml;
+			}
+		}
+		if (len(menuIconsHtml)) {
 			if (findNoCase('<li class="siteSearchButton"', contentOutputData)) {
-				contentOutputData = replaceNoCase(contentOutputData, '<li class="siteSearchButton"', menuFollowHtml & '<li class="siteSearchButton"', 'one');
+				contentOutputData = replaceNoCase(contentOutputData, '<li class="siteSearchButton"', menuIconsHtml & '<li class="siteSearchButton"', 'one');
 			} else if (reFindNoCase("</ul>\s*$", trim(contentOutputData))) {
-				contentOutputData = reReplaceNoCase(trim(contentOutputData), "</ul>\s*$", menuFollowHtml & "</ul>");
+				contentOutputData = reReplaceNoCase(trim(contentOutputData), "</ul>\s*$", menuIconsHtml & "</ul>");
 			}
 		}
 		displayContentOutputData = true;
@@ -108,6 +136,7 @@ its Search item, or at its end. --->
 										</cfif>
 											<!--- Only when the blog can send email (2026-10-27): the contact window emails the message, and a new blog without
 											mail settings hung, then lost it (blog.cfc mailIsSetUp). --->
+											<cfif menuFollow.place eq "menu"><cfoutput>#menuFollowHtml#</cfoutput></cfif>
 											<cfif application.blog.mailIsSetUp()><li><a href="javascript:createAddCommentSubscribeWindow('', 'contact', <cfoutput>#session.isMobile#</cfoutput>);">Contact</a></li></cfif>
 											<cfif menuDivName eq 'fixedNavMenu'><li onclick="javascript:scrollToBottom();"><span class="fa fa-arrow-circle-down"></span> Bottom</li></cfif>
 										</ul>
@@ -192,6 +221,7 @@ its Search item, or at its end. --->
 											<li><a href="javascript:createAboutWindow(1);">About this Blog</a></li>
 											<li><a href="javascript:createAboutWindow(2);">Biography</a></li>
 											<li><a href="javascript:createAboutWindow(3);">Download</a></li>
+											<cfif menuFollow.place eq "about"><cfoutput>#menuFollowHtml#</cfoutput></cfif>
 										</ul>
 									</li>
 									<!--- Only show the theme menu when a theme has not yet been selected. Once a theme has been selected, that becomes the only available theme. Also, the themes are not shown on mobile clients --->
@@ -203,7 +233,7 @@ its Search item, or at its end. --->
 										</ul>
 									</li>
 									</cfif>
-									<cfoutput>#menuFollowHtml#</cfoutput>
+									<cfoutput>#menuIconsHtml#</cfoutput>
 									<!--- Don't show the admin link with mobile. There is not enough room. --->
 									<cfif not session.isMobile>
 									<li class="galaxieAdminMenuItem">

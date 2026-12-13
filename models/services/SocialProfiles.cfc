@@ -1,13 +1,19 @@
 /*
 	Your profiles (2026-12-13, owner: "a new ui to fill out the various social media sites ... to automatically create links to them
-	in the menu", and "menu and sidebar").
+	in the menu", and "menu and sidebar"; then, having seen it: "if it's 3 or less we can put them in the header, and only put 5 in
+	the sidebar. Additionally, put them all in either menu or about > follow us on", "on desktop").
 
-	The blog's own accounts elsewhere: Mastodon or another fediverse server, Bluesky, Facebook, X, LinkedIn, GitHub, YouTube and so on.
+	The blog's own accounts elsewhere: Mastodon or another fediverse server, Bluesky, Facebook, Nextdoor, X, LinkedIn, GitHub, YouTube and so on.
 	The owner fills them in under Integrations > Your profiles (admin/adminInterface/integrations.cfm, api/Integrations.cfc), in the
 	order they want them shown. Galaxie then shows them:
-	- as icons in the site menu, when "Show the icons in the menu" is ticked (includes/templates/content/header/navigationMenu.cfm);
-	- in a Follow box in the sidebar, a pod like the others (includes/templates/content/pods/index.cfm, content template followPod,
-	  shown or hidden here or in Themes > Content);
+	- as icons in the site menu bar, when "Show icons in the menu" is ticked, on computers only and only while there are three or
+	  fewer (variables.menuIconMax, getMenuIcons; includes/templates/content/header/navigationMenu.cfm);
+	- all of them, with their names, in a "Follow us on" submenu under About (or under Menu, or not at all: Configure Menu sets it,
+	  getFollowMenu, saveFollowMenu), on computers and phones;
+	- in a Follow box in the sidebar, a pod like the others, the first five (variables.podMax, getPodProfiles;
+	  includes/templates/content/pods/index.cfm, content template followPod, shown or hidden here or in Themes > Content);
+	- as a row of icons near the top of the footer, the same first five (owner: "we should put them in the footer near the top as
+	  well"), when "Show icons in the footer" is ticked, which it is until the owner unticks it (getFooterProfiles; footer.cfm);
 	- in the page head, as <link rel="me"> for each one (head.cfm): Mastodon checks this and gives the profile its green
 	  "verified" link to the blog;
 	- in the home page's structured data, as the Organization's sameAs (HomeSeo.cfc siteJsonLd), so search engines tie the
@@ -17,7 +23,7 @@
 	becomes https://mastodon.social/@user, a Bluesky handle https://bsky.app/profile/handle, a GitHub name https://github.com/name.
 
 	Settings in BlogEventSetting (post 0), like Blog Options' Sharing and Live Updates, so there's no table to add: profileUrl_<key>
-	for each network, profileOrder (the keys in the owner's order), profilesInMenu and profilesFollowNames (1 or 0). Read once into
+	for each network, profileOrder (the keys in the owner's order), profilesInMenu, profilesInFooter and profilesFollowNames (1 or 0), profilesFollowMenu (about, menu or off) and profilesFollowLabel. Read once into
 	application.galaxieProfiles and kept until they are saved. Reached as application.blog.socialProfiles.
 
 	Suggestions: what Galaxie already knows, offered (not saved) until the owner saves: the blog's own fediverse account (the
@@ -34,6 +40,8 @@ component displayName="SocialProfiles" output="false" hint="Your profiles (2026-
 		{ "key": "mastodon", "label": "Mastodon", "icon": "fa-brands fa-mastodon", "hint": "@you@mastodon.social, or your profile's address. Any fediverse server works." },
 		{ "key": "bluesky", "label": "Bluesky", "icon": "fa-brands fa-bluesky", "hint": "Your handle, like you.bsky.social" },
 		{ "key": "facebook", "label": "Facebook", "icon": "fa-brands fa-facebook-f", "hint": "Your Page's or profile's name, or its address" },
+		// Nextdoor (owner, 2026-12-13, from the "Find us on" menu of a site he made): Font Awesome has no Nextdoor mark, so a house.
+		{ "key": "nextdoor", "label": "Nextdoor", "icon": "fa-solid fa-house-chimney", "hint": "Your business page's address, like nextdoor.com/pages/yourbusiness" },
 		{ "key": "x", "label": "X", "icon": "fa-brands fa-x-twitter", "hint": "@yourname" },
 		{ "key": "linkedin", "label": "LinkedIn", "icon": "fa-brands fa-linkedin-in", "hint": "Your profile's address, or in/yourname or company/yourcompany" },
 		{ "key": "github", "label": "GitHub", "icon": "fa-brands fa-github", "hint": "Your user or organization name" },
@@ -46,6 +54,12 @@ component displayName="SocialProfiles" output="false" hint="Your profiles (2026-
 		{ "key": "twitch", "label": "Twitch", "icon": "fa-brands fa-twitch", "hint": "Your channel name" },
 		{ "key": "discord", "label": "Discord", "icon": "fa-brands fa-discord", "hint": "Your server's invite link, like discord.gg/abc123" }
 	];
+
+	// Owner, 2026-12-13: "if it's 3 or less we can put them in the header, and only put 5 in the sidebar". rel="me" and sameAs keep
+	// every profile: nobody sees them, and each one verified is worth having.
+	variables.menuIconMax = 3;
+	variables.podMax = 5;
+	variables.followMenuDefaultLabel = "Follow us on";
 
 	public any function init() output="false" {
 		// Made again by a reinit: read the settings again too.
@@ -68,7 +82,7 @@ component displayName="SocialProfiles" output="false" hint="Your profiles (2026-
 		if (structKeyExists(application, "galaxieProfiles")) {
 			return application.galaxieProfiles;
 		}
-		settings = { "profiles": [], "inMenu": false, "followNames": false };
+		settings = { "profiles": [], "inMenu": false, "followNames": false, "inFooter": true, "followMenu": "about", "followLabel": variables.followMenuDefaultLabel };
 		try {
 			for (network in variables.networks) {
 				urls[network.key] = toString(application.events.getSetting(0, "profileUrl_" & network.key, ""));
@@ -81,6 +95,9 @@ component displayName="SocialProfiles" output="false" hint="Your profiles (2026-
 			}
 			settings.inMenu = application.events.getSetting(0, "profilesInMenu", "0") eq "1";
 			settings.followNames = application.events.getSetting(0, "profilesFollowNames", "0") eq "1";
+			settings.inFooter = application.events.getSetting(0, "profilesInFooter", "1") eq "1";
+			settings.followMenu = listFindNoCase("about,menu,off", application.events.getSetting(0, "profilesFollowMenu", "about")) ? lCase(application.events.getSetting(0, "profilesFollowMenu", "about")) : "about";
+			settings.followLabel = len(trim(application.events.getSetting(0, "profilesFollowLabel", ""))) ? trim(application.events.getSetting(0, "profilesFollowLabel", "")) : variables.followMenuDefaultLabel;
 		} catch (any readError) {}
 		application.galaxieProfiles = settings;
 		return settings;
@@ -94,11 +111,47 @@ component displayName="SocialProfiles" output="false" hint="Your profiles (2026-
 		return getSettings().inMenu and arrayLen(getSettings().profiles) gt 0;
 	}
 
+	public array function getMenuIcons() output="false" hint="The icons for the menu bar: every profile while there are three or fewer and the owner ticked Show icons in the menu; none otherwise (About > Follow us on has them). The menu leaves them out on phones." {
+		var all = getProfiles();
+		return (getSettings().inMenu and arrayLen(all) and arrayLen(all) lte variables.menuIconMax) ? all : [];
+	}
+
+	public array function getPodProfiles() output="false" hint="The profiles for the Follow box: the first five, in the owner's order." {
+		var all = getProfiles();
+		return arrayLen(all) gt variables.podMax ? arraySlice(all, 1, variables.podMax) : all;
+	}
+
+	public array function getFooterProfiles() output="false" hint="The icons near the top of the footer: the same first five as the Follow box, when Show icons in the footer is ticked." {
+		return getSettings().inFooter ? getPodProfiles() : [];
+	}
+
+	public struct function getFollowMenu() output="false" hint="The Follow us on submenu: { place: about, menu or off; label }." {
+		return { "place": getSettings().followMenu, "label": getSettings().followLabel };
+	}
+
+	public string function getFollowMenuDefaultLabel() output="false" {
+		return variables.followMenuDefaultLabel;
+	}
+
+	public numeric function getMenuIconMax() output="false" {
+		return variables.menuIconMax;
+	}
+
+	public numeric function getPodMax() output="false" {
+		return variables.podMax;
+	}
+
+	public void function saveFollowMenu(required string place, string label = "") output="false" hint="From Configure Menu: where the Follow us on submenu goes (about, menu or off) and its name (blank for Follow us on). The caller clears the menu cache." {
+		application.events.setSetting(0, "profilesFollowMenu", listFindNoCase("about,menu,off", arguments.place) ? lCase(arguments.place) : "about");
+		application.events.setSetting(0, "profilesFollowLabel", left(trim(arguments.label), 50));
+		structDelete(application, "galaxieProfiles");
+	}
+
 	/**
 	 * @hint For the Integrations window: every network in the owner's order, each with its saved address and a suggestion, and the switches.
 	 */
 	public struct function getForAdmin() output="false" {
-		var out = { "networks": [], "inMenu": javaCast("boolean", getSettings().inMenu), "followNames": javaCast("boolean", getSettings().followNames), "followPod": javaCast("boolean", isFollowPodShown()), "saved": javaCast("boolean", hasSaved()) };
+		var out = { "networks": [], "inMenu": javaCast("boolean", getSettings().inMenu), "followNames": javaCast("boolean", getSettings().followNames), "inFooter": javaCast("boolean", getSettings().inFooter), "followPod": javaCast("boolean", isFollowPodShown()), "menuIconMax": javaCast("int", variables.menuIconMax), "podMax": javaCast("int", variables.podMax), "followMenu": getSettings().followMenu, "followLabel": getSettings().followLabel, "saved": javaCast("boolean", hasSaved()) };
 		var suggestions = getSuggestions();
 		var key = "";
 		var network = "";
@@ -142,7 +195,7 @@ component displayName="SocialProfiles" output="false" hint="Your profiles (2026-
 	/**
 	 * @hint Saves every network's address (urls: { key: what was typed }), their order (a list of keys), and the switches. Answers { success, message, problems: [{ key, message }], profiles: the saved addresses by key }.
 	 */
-	public struct function save(required struct urls, required string order, required boolean inMenu, required boolean followNames, required boolean followPod) output="false" {
+	public struct function save(required struct urls, required string order, required boolean inMenu, required boolean followNames, required boolean followPod, boolean inFooter = true) output="false" {
 		var result = { "success": true, "message": "Saved.", "problems": [], "profiles": {} };
 		var network = "";
 		var typed = "";
@@ -161,6 +214,7 @@ component displayName="SocialProfiles" output="false" hint="Your profiles (2026-
 		application.events.setSetting(0, "profileOrder", cleanOrder(arguments.order));
 		application.events.setSetting(0, "profilesInMenu", arguments.inMenu ? "1" : "0");
 		application.events.setSetting(0, "profilesFollowNames", arguments.followNames ? "1" : "0");
+		application.events.setSetting(0, "profilesInFooter", arguments.inFooter ? "1" : "0");
 		application.events.setSetting(0, "profilesSaved", "1");
 		structDelete(application, "galaxieProfiles");
 		try {
@@ -293,6 +347,13 @@ component displayName="SocialProfiles" output="false" hint="Your profiles (2026-
 				return reFindNoCase("^[a-z0-9_-]{3,20}$", name) ? "https://www.reddit.com/user/" & name : "";
 			case "twitch":
 				return reFindNoCase("^[a-z0-9_]{3,25}$", name) ? "https://www.twitch.tv/" & lCase(name) : "";
+			case "nextdoor":
+				// pages/name or profile/id, or a page's name: its business page.
+				name = reReplace(name, "^/|/$", "", "all");
+				if (reFindNoCase("^(pages|profile|p)/[a-z0-9_-]{2,100}$", name)) {
+					return "https://nextdoor.com/" & name & "/";
+				}
+				return reFindNoCase("^[a-z0-9_-]{2,100}$", name) ? "https://nextdoor.com/pages/" & lCase(name) & "/" : "";
 			case "discord":
 				return reFind("^[A-Za-z0-9-]{2,40}$", name) ? "https://discord.gg/" & name : "";
 		}

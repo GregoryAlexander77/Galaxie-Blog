@@ -2127,7 +2127,9 @@ component displayName="Posts" extends="ApiBase" output="false" hint="Posts and p
 		string linksJson="[]" hint="JSON array of {label, linkUrl, newWindow}, in display order.",
 		string collectionsMenuLabel="",
 		string mobileMenuLabel="",
-		string combineMenus="" hint="true: Categories and the collections menu are one menu on computers too (2026-10-24)."
+		string combineMenus="" hint="true: Categories and the collections menu are one menu on computers too (2026-10-24).",
+		string followMenuPlace="" hint="Your profiles' Follow us on submenu (2026-12-13): about, menu or off. Blank leaves it as it is.",
+		string followMenuLabel="" hint="Its name; blank for Follow us on."
 	) returnformat="json" output="false" hint="Saves the Configure Menu window (2026-10-10, 4.8): the owner's Menu links and the two top menu labels. See blog.cfc's saveMenuSettings." {
 
 		response = {};
@@ -2156,6 +2158,9 @@ component displayName="Posts" extends="ApiBase" output="false" hint="Posts and p
 				// Saved first: saveMenuSettings clears the cached menus.
 				if (structKeyExists(application, "events")) {
 					application.events.setSetting(0, "menuCombined", isBoolean(arguments.combineMenus) and arguments.combineMenus ? "1" : "0");
+				}
+				if (len(arguments.followMenuPlace) and structKeyExists(application.blog, "socialProfiles")) {
+					application.blog.socialProfiles.saveFollowMenu(arguments.followMenuPlace, arguments.followMenuLabel);
 				}
 				saveResult = application.blog.pageCollections.saveMenuSettings(links=menuLinks, collectionsMenuLabel=arguments.collectionsMenuLabel, mobileMenuLabel=arguments.mobileMenuLabel);
 				response[ "success" ] = saveResult.success;
