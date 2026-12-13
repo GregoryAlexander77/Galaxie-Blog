@@ -228,12 +228,12 @@ takes the same options and events. --->
 </head>
 <body>
 <cfif not canSetup>
-	<div class="denied"><cfoutput>Setting up the site needs permission to change the blog's settings. Please ask the blog's owner, or <a href="#application.baseUrl#/admin/">go back to the administration page</a>.</cfoutput></div>
+	<div class="denied"><cfoutput>Setting up the site needs permission to change the blog's settings. Please ask the blog's owner, or <a href="#application.baseUrl#/admin/" target="_top">go back to the administration page</a>.</cfoutput></div>
 <cfelse>
 <div class="shell">
 	<div class="stepSide">
 		<h1>Set up your site</h1>
-		<p class="sub"><cfoutput>Seven short steps. Skip anything and come back to it later from the administration page. <a href="#application.baseUrl#/admin/">Back to administration</a></cfoutput></p>
+		<p class="sub"><cfoutput>Seven short steps. Skip anything and come back to it later from the administration page. <a href="#application.baseUrl#/admin/" id="backToAdmin" target="_top">Back to administration</a></cfoutput></p>
 		<div id="wizard"></div>
 	</div>
 	<div class="previewSide">
@@ -405,7 +405,16 @@ $(function () {
 	<cfoutput>
 	var baseUrl = "#jsStringFormat(application.baseUrl)#";
 	var csrfToken = "#csrfToken#";
-	var themes = [#arrayToList(themeParts, ",")#];
+	</cfoutput>
+	// Opened from the administration page, the wizard sits in a Kendo window (an iframe). It then tells the admin page
+	// what happened instead of leaving the page: "close" for Back to administration, "saved" after a step is saved, and
+	// "done" when it is finished. Opened on its own (first run after install), it works as a full page as before (2026-12-13).
+	var inWindow = false;
+	try { inWindow = window.self !== window.top && window.parent.location.origin === window.location.origin; } catch (e) { inWindow = false; }
+	function tellAdmin(what) { if (inWindow) { try { window.parent.postMessage({ galaxieSiteWizard: what }, window.location.origin); } catch (e) {} } }
+	if (inWindow) { $("#backToAdmin").on("click", function (e) { e.preventDefault(); tellAdmin("close"); }); }
+	<cfoutput>
+	var themes =[#arrayToList(themeParts, ",")#];
 	var themeCards = {};
 	#serializeJSON(setupThemeCards.themes)#.forEach(function (c) { themeCards[c.ThemeAlias] = c; });
 	var fonts = [#arrayToList(fontParts, ",")#];
@@ -962,7 +971,7 @@ $(function () {
 				data: $.extend({ csrfToken: csrfToken, step: step }, data) })
 				.done(function (r) {
 					if (typeof r === "string") { try { r = JSON.parse(r); } catch (e) {} }
-					if (r && r.success) { if (r.stepsDone !== undefined) { saved.stepsDone = r.stepsDone; } resolve(r); }
+					if (r && r.success) { if (r.stepsDone !== undefined) { saved.stepsDone = r.stepsDone; } tellAdmin("saved"); resolve(r); }
 					else { reject((r && r.errorMessage) || "This step could not be saved."); }
 				})
 				.fail(function (x) { reject(x.status === 403 ? "Your session has ended. Please sign in again." : "This step could not be saved (" + x.status + ")."); });
@@ -1024,7 +1033,7 @@ $(function () {
 		activate: function (e) { fillHolders(); if (e.step.options.index === 2) { drawLogos(); } if (e.step.options.index === 6) { drawSummary(); } previewForStep(e.step.options.index); },
 		done: function (e) {
 			e.preventDefault();
-			save("finish", { sayHello: $("#doneSayHello").is(":checked"), addToCfblogs: $("#doneCfblogs").is(":checked") }).then(function () { window.location.href = baseUrl + "/"; }, function (message) { $("[data-note=6]").css("color", "#b00020").text(message); });
+			save("finish", { sayHello: $("#doneSayHello").is(":checked"), addToCfblogs: $("#doneCfblogs").is(":checked") }).then(function () { if (inWindow) { tellAdmin("done"); } else { window.location.href = baseUrl + "/"; } }, function (message) { $("[data-note=6]").css("color", "#b00020").text(message); });
 		}
 	}).data("galaxieWizard");
 	function fillHolders() { $("#wizard .stepHolder").each(function () { if (!$(this).children().length) { $(this).append($("#" + $(this).data("id"))); } }); }
@@ -1035,8 +1044,8 @@ $(function () {
 			return '<li><span>' + s.title + '</span><span><span class="state' + (ok ? " done" : "") + '">' + (ok ? "Done" : "Skipped") + '</span><a href="#" data-go="' + i + '">Change</a></span></li>';
 		}).join("")
 			// The starter posts, straight into the editor (2026-10-20).
-			+ (saved.welcomePostId ? '<li><span>Your getting-started post</span><span><a href="' + baseUrl + '/">See it</a></span></li>' : "")
-			+ (saved.aboutPageId ? '<li><span>Your About page</span><span><a href="' + baseUrl + '/admin/?editPost=' + saved.aboutPageId + '">Edit it</a></span></li>' : ""));
+			+ (saved.welcomePostId ? '<li><span>Your getting-started post</span><span><a href="' + baseUrl + '/" target="_top">See it</a></span></li>' : "")
+			+ (saved.aboutPageId ? '<li><span>Your About page</span><span><a href="' + baseUrl + '/admin/?editPost=' + saved.aboutPageId + '" target="_top">Edit it</a></span></li>' : ""));
 	}
 	$("#doneSummary").on("click", "a[data-go]", function (e) { e.preventDefault(); wizard.select(+$(this).data("go")); });
 	fillHolders();

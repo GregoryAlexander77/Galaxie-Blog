@@ -1510,6 +1510,45 @@
 
 		}//..function createAdminInterfaceWindow(Id, optArgs, otherArgs, otherArgs1) {
 
+		<!--- The Site Wizard in a window over the administration page (owner, 2026-12-13: "make the site wizard pop up in a new window").
+		admin/setup.cfm is its own page (it loads a newer Kendo UI than the admin), so the window shows it in a frame (?inWindow=1).
+		Its Back to administration link, the window's X and Done close it; when the wizard saved anything, the admin page reloads
+		so it shows the new name, look and Up next. Every link to admin/setup.cfm on the page opens it here. A brand new blog's first
+		visit still goes to the full page (includes/templates/admin/index.cfm). --->
+		var galaxieSiteWizardChanged = false;
+		function openSiteWizard() {
+			var existing = $("#siteWizardWindow").data("kendoWindow");
+			if (existing) { existing.toFront(); return; }
+			galaxieSiteWizardChanged = false;
+			var win = $('<div id="siteWizardWindow"></div>').appendTo("body").kendoWindow({
+				title: "Site Wizard",
+				iframe: true,
+				content: "<cfoutput>#application.baseUrl#</cfoutput>/admin/setup.cfm?inWindow=1",
+				width: "95%",
+				height: "92%",
+				modal: true,
+				actions: ["Maximize", "Close"],
+				close: function () {
+					var w = this, reload = galaxieSiteWizardChanged;
+					setTimeout(function () { try { w.destroy(); } catch (e) {} if (reload) { window.location.reload(); } }, 0);
+				}
+			}).data("kendoWindow");
+			win.center().open();
+			<cfif session.isMobile>win.maximize();</cfif>
+		}
+		window.addEventListener("message", function (e) {
+			if (e.origin !== window.location.origin || !e.data || typeof e.data !== "object") { return; }
+			if (e.data.galaxieSiteWizard === "saved") { galaxieSiteWizardChanged = true; }
+			if (e.data.galaxieSiteWizard === "close" || e.data.galaxieSiteWizard === "done") {
+				if (e.data.galaxieSiteWizard === "done") { galaxieSiteWizardChanged = true; }
+				var w = $("#siteWizardWindow").data("kendoWindow"); if (w) { w.close(); }
+			}
+		});
+		$(document).on("click", 'a[href$="/admin/setup.cfm"]', function (e) {
+			if (e.ctrlKey || e.metaKey || e.shiftKey || e.button === 1) { return; }
+			e.preventDefault(); openSiteWizard();
+		});
+
 		<!--- A setting in Blog Options or Blog Settings opened from the admin home's search (2026-12-11): the field to show in its
 		section, which the caller has already opened. target is the field's id, or "h-" and the letters of a heading in the section.
 		Gives back the field's row (or the heading), lit up for a moment, or the section when it isn't there or is hidden. --->

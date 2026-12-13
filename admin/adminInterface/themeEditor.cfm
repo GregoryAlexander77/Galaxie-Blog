@@ -734,7 +734,7 @@ $(function () {
 			var buttons = $('<div class="brandCardButtons"></div>').append(file,
 				$('<button type="button" class="k-button" title="Pick a new picture from your computer">Change</button>').on("click", function () { file.trigger("click"); }));
 			if (value) { buttons.append($('<button type="button" class="k-button" title="Take it off every theme">Remove</button>').on("click", function () { galaxieConfirm("Remove the " + b[2].toLowerCase() + "?", "It comes off every theme.", function () { saveBrand(b, ""); }); })); }
-			if (b[0] === "logo") { buttons.append($('<button type="button" class="k-button" title="The Site Wizard\'s logo maker">Make one from my site name</button>').on("click", function () { window.location.href = BASE + "/admin/setup.cfm"; })); }
+			if (b[0] === "logo") { buttons.append($('<button type="button" class="k-button" title="The Site Wizard\'s logo maker">Make one from my site name</button>').on("click", function () { if (typeof openSiteWizard === "function") { openSiteWizard(); } else { window.location.href = BASE + "/admin/setup.cfm"; } })); }
 			var brandPath = pathBox(value, true, function (p) { saveBrand(b, "", p); });
 			box.append($('<div class="brandCard"></div>').append(art, $('<div class="brandCardTitle"></div>').text(b[2]), $("<div></div>").text(b[3]), brandPath, buttons));
 		});
