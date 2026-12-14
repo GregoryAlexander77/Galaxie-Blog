@@ -2286,11 +2286,12 @@ component displayName="PublicApi" output="false" hint="The public API, v1 (2026-
 	}
 
 	/**
-	 * @hint The newest live posts (not pages), in the API's shape, at most 50. For plugins (PluginContext getRecentPosts).
+	 * @hint The newest live posts (not pages), newest first by the date they went live, in the API's shape, at most 50. For plugins (PluginContext getRecentPosts).
 	 */
 	public array function getRecentPublicPosts(numeric count = 10) output="false" {
 		var perPage = max(1, min(50, int(val(arguments.count))));
-		var items = readPosts({}, { page: 1, perPage: perPage }, true, false);
+		// By the date they went live, not the home page's order (Sort Date), 2026-12-14.
+		var items = readPosts({ newestFirst: true }, { page: 1, perPage: perPage }, true, false);
 		return arrayLen(items) gt perPage ? arraySlice(items, 1, perPage) : items;
 	}
 
