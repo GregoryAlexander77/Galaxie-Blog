@@ -15,7 +15,10 @@
 		Facebook       a Page id + a Page access token; Facebook doesn't let apps post to a person's own timeline
 		Threads        an access token (Threads API, threads_basic + threads_content_publish)
 		Instagram      an access token (Instagram API with Instagram Login, instagram_business_content_publish); a business or
-		               creator account; it needs a JPEG cover picture, and links in a caption can't be clicked
+		               creator account; it needs a JPEG cover picture, and links in a caption can't be clicked. Or (2026-12-14,
+		               owner, whose Meta app offered only "API setup with Unified login") a Facebook-login token (EAA..., eg. a
+		               system user's, instagram_basic + instagram_content_publish): it posts through graph.facebook.com, to the
+		               Instagram account linked to the token's Facebook Page, or to the "Instagram account id" typed on the card
 
 	Passwords and tokens are kept with plugin.setSecret (encrypted with the blog's key) and never sent back to the browser.
 	Test connection, Send a test post and Send now use what is typed in a network's card, saved or not (5.3 beta 2, 2026-12-10):
@@ -39,6 +42,9 @@
 */
 component output="false" {
 
+	// The Graph API version for an Instagram account reached with a Facebook-login token (2026-12-14).
+	variables.facebookGraphVersion = "v21.0";
+
 	variables.networks = [
 		{ "key": "bluesky", "label": "Bluesky", "fields": ["handle", "service"], "secrets": ["appPassword"], "limit": 300, "icon": "fa-brands fa-bluesky" },
 		{ "key": "mastodon", "label": "Mastodon", "fields": ["server"], "secrets": ["token"], "limit": 500, "icon": "fa-brands fa-mastodon" },
@@ -46,7 +52,7 @@ component output="false" {
 		{ "key": "x", "label": "X", "fields": [], "secrets": ["apiKey", "apiSecret", "accessToken", "accessSecret"], "limit": 280, "icon": "fa-brands fa-x-twitter" },
 		{ "key": "facebook", "label": "Facebook", "fields": ["pageId"], "secrets": ["token"], "limit": 5000, "icon": "fa-brands fa-facebook-f" },
 		{ "key": "threads", "label": "Threads", "fields": [], "secrets": ["token"], "limit": 500, "icon": "fa-brands fa-threads" },
-		{ "key": "instagram", "label": "Instagram", "fields": [], "secrets": ["token"], "limit": 2200, "icon": "fa-brands fa-instagram" }
+		{ "key": "instagram", "label": "Instagram", "fields": ["accountId"], "secrets": ["token"], "limit": 2200, "icon": "fa-brands fa-instagram" }
 	];
 	variables.defaultTemplate = "{title}" & chr(10) & chr(10) & "{description}";
 	variables.keepHistory = 15;
@@ -463,13 +469,14 @@ component output="false" {
 			case "author":
 				return reFind("^urn:li:(person|organization):[A-Za-z0-9_-]{1,100}$", clean) ? clean : "";
 			case "pageId":
+			case "accountId":
 				return reFind("^[0-9]{5,30}$", clean) ? clean : "";
 		}
 		return left(clean, 200);
 	}
 
 	private string function fieldWords(required string field) {
-		var words = { "handle": "handle", "service": "server", "server": "server", "author": "author", "pageId": "Page id" };
+		var words = { "handle": "handle", "service": "server", "server": "server", "author": "author", "pageId": "Page id", "accountId": "Instagram account id" };
 		return words[arguments.field] ?: arguments.field;
 	}
 
@@ -969,9 +976,40 @@ component output="false" {
 		return { "link": link };
 	}
 
+	/**
+	 * @hint Where an Instagram token posts (2026-12-14): an Instagram-login token (IG...) to graph.instagram.com as /me; a Facebook-login
+	 * token (EAA..., Meta's "API setup with Unified login" or "with Facebook login", eg. a system user's) to graph.facebook.com as the
+	 * Instagram account: the one typed on the card, or the one linked to the token's Facebook Page. { root, id, facebook }.
+	 */
+	private struct function instagramRoute(required struct c) {
+		var out = { "root": base("instagram", "https://graph.instagram.com"), "id": "me", "facebook": false };
+		var pages = {};
+		var page = "";
+		if (not reFind("^EAA", arguments.c.token)) {
+			return out;
+		}
+		out.facebook = true;
+		out.root = base("instagramfb", "https://graph.facebook.com") & "/" & variables.facebookGraphVersion;
+		if (len(arguments.c.accountId ?: "")) {
+			out.id = arguments.c.accountId;
+			return out;
+		}
+		pages = call("GET", out.root & "/me/accounts?fields=name,instagram_business_account%7Bid,username%7D&limit=100&access_token=" & pct(arguments.c.token), {});
+		if (isStruct(pages.json) and isArray(pages.json.data ?: "")) {
+			for (page in pages.json.data) {
+				if (isStruct(page.instagram_business_account ?: "") and len(page.instagram_business_account.id ?: "")) {
+					out.id = toString(page.instagram_business_account.id);
+					return out;
+				}
+			}
+		}
+		throw(message="this is a Facebook-login token, and none of its Facebook Pages has an Instagram account linked. Link it in the Page's settings (Linked accounts), or type the Instagram account id.");
+	}
+
 	private struct function sendInstagram(required struct post, required struct c) {
 		var token = arguments.c.token;
-		var root = base("instagram", "https://graph.instagram.com");
+		var route = {};
+		var root = "";
 		var made = {};
 		var published = {};
 		var link = "";
@@ -985,14 +1023,16 @@ component output="false" {
 		if (not reFindNoCase("\.jpe?g$", listFirst(arguments.post.image, "?"))) {
 			throw(message="Instagram takes only JPEG pictures, and this post's cover is a ." & lCase(listLast(listFirst(arguments.post.image, "?"), ".")) & ".");
 		}
-		made = call("POST", root & "/me/media", {}, { "image_url": arguments.post.image, "caption": textFor(arguments.post, "instagram"), "access_token": token });
+		route = instagramRoute(arguments.c);
+		root = route.root;
+		made = call("POST", root & "/" & route.id & "/media", {}, { "image_url": arguments.post.image, "caption": textFor(arguments.post, "instagram"), "access_token": token });
 		need(made, "id");
 		// Instagram fetches the picture first; publishing too soon answers "not ready".
 		while (true) {
 			tries++;
 			sleep(tries eq 1 ? 2000 : 5000);
 			try {
-				published = call("POST", root & "/me/media_publish", {}, { "creation_id": made.json.id, "access_token": token });
+				published = call("POST", root & "/" & route.id & "/media_publish", {}, { "creation_id": made.json.id, "access_token": token });
 				need(published, "id");
 				break;
 			} catch (any notReady) {
@@ -1016,6 +1056,7 @@ component output="false" {
 		var account = "";
 		var answer = {};
 		var me = {};
+		var route = {};
 		var address = "";
 		var label = "";
 		var message = "";
@@ -1066,9 +1107,14 @@ component output="false" {
 					break;
 				case "instagram":
 					if (not len(c.token)) { throw(message="Add an Instagram access token."); }
-					answer = call("GET", base("instagram", "https://graph.instagram.com") & "/me?fields=username&access_token=" & pct(c.token), {});
+					route = instagramRoute(c);
+					answer = call("GET", route.root & "/" & route.id & "?fields=username&access_token=" & pct(c.token), {});
 					need(answer, "username");
 					account = "@" & answer.json.username;
+					// A Facebook-login token: the account found through the Page is kept, so sending doesn't look it up each time.
+					if (route.facebook and not c.typed and not len(c.accountId ?: "")) {
+						variables.plugin.setSetting("instagram.accountId", route.id);
+					}
 					break;
 			}
 		} catch (any checkError) {

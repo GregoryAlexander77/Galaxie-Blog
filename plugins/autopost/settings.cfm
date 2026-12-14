@@ -27,9 +27,9 @@ networks the chosen post would go to: its own picks from the post editor (postEd
 		"x": "The four keys of an X developer app with Read and write. X may charge for its API.",
 		"facebook": "Your Page's id and the Page's own access token. Facebook doesn't let apps post to a person's timeline.",
 		"threads": "A long-lived access token with threads_basic and threads_content_publish. It lasts 60 days.",
-		"instagram": "A business or creator account's token. A post needs a JPEG cover picture."
+		"instagram": "A business or creator account's token, from Instagram login or Facebook login (Unified login). A post needs a JPEG cover picture."
 	};
-	apLabels = { "handle": "Handle", "service": "Server", "server": "Server", "author": "Post as", "pageId": "Page id",
+	apLabels = { "handle": "Handle", "service": "Server", "server": "Server", "author": "Post as", "pageId": "Page id", "accountId": "Account id",
 	"appPassword": "App password", "token": "Access token", "apiKey": "API key", "apiSecret": "API key secret", "accessToken": "Access token", "accessSecret": "Access token secret" };
 	// The Mastodon card is the owner's own account, posted to with a token; the blog's own fediverse account (the Fediverse plugin)
 	// sends by itself. Owner, 2026-12-13, who took one for the other: relabel it, and say so on the card when Fediverse is on.
@@ -66,7 +66,8 @@ networks the chosen post would go to: its own picks from the post editor (postEd
 		apTagRules[apNet.key] = listToArray(apNet.tags ?: "");
 	}
 	apHints = { "handle": "eg. yourname.bsky.social", "service": "Leave it empty for bsky.social.", "server": "eg. mastodon.social",
-	"author": "Leave it empty to post as yourself, or urn:li:organization: and a number for a company page.", "pageId": "Only digits." };
+	"author": "Leave it empty to post as yourself, or urn:li:organization: and a number for a company page.", "pageId": "Only digits.",
+	"accountId": "Optional: found from your Page" };
 </cfscript>
 </cfsilent>
 <style>
