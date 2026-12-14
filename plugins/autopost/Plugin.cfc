@@ -44,7 +44,7 @@ component output="false" {
 		{ "key": "mastodon", "label": "Mastodon", "fields": ["server"], "secrets": ["token"], "limit": 500, "icon": "fa-brands fa-mastodon" },
 		{ "key": "linkedin", "label": "LinkedIn", "fields": ["author"], "secrets": ["token"], "limit": 3000, "icon": "fa-brands fa-linkedin-in" },
 		{ "key": "x", "label": "X", "fields": [], "secrets": ["apiKey", "apiSecret", "accessToken", "accessSecret"], "limit": 280, "icon": "fa-brands fa-x-twitter" },
-		{ "key": "facebook", "label": "Facebook Page", "fields": ["pageId"], "secrets": ["token"], "limit": 5000, "icon": "fa-brands fa-facebook-f" },
+		{ "key": "facebook", "label": "Facebook", "fields": ["pageId"], "secrets": ["token"], "limit": 5000, "icon": "fa-brands fa-facebook-f" },
 		{ "key": "threads", "label": "Threads", "fields": [], "secrets": ["token"], "limit": 500, "icon": "fa-brands fa-threads" },
 		{ "key": "instagram", "label": "Instagram", "fields": [], "secrets": ["token"], "limit": 2200, "icon": "fa-brands fa-instagram" }
 	];
