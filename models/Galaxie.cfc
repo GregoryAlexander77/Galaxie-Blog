@@ -90,7 +90,19 @@ component displayName="Galaxie" output="true" hint="Galaxie Blog's main cfc. Han
 		// Your profiles (2026-12-13): the blog's own accounts elsewhere, for the menu, the Follow pod, the footer, rel=me and sameAs.
 		this.socialProfiles = createObject("component", application.modelsComponentPath & ".services.SocialProfiles").init();
 		// Custom feeds (2026-12-14): RSS feeds of the posts with some categories or tags, at <blog>/feed/<name>.
-		this.customFeeds = createObject("component", application.modelsComponentPath & ".services.CustomFeeds").init();
+		// 2026-12-14 (GA): when CustomFeeds.cfc can't be compiled or started, the rest of the blog still runs (everything that uses it
+		// first checks that it's there), and the real reason (file and line) goes to galaxieBlogErrors.log.
+		try {
+			this.customFeeds = createObject("component", application.modelsComponentPath & ".services.CustomFeeds").init();
+		} catch (any cfcatch) {
+			structDelete(this, "customFeeds");
+			local.customFeedsWhere = "";
+			if (isArray(cfcatch.tagContext ?: "") and arrayLen(cfcatch.tagContext)) {
+				local.customFeedsWhere = (cfcatch.tagContext[1].template ?: "") & " line " & (cfcatch.tagContext[1].line ?: "");
+			}
+			application.customFeedsStartError = cfcatch.message & " " & (cfcatch.detail ?: "") & " " & local.customFeedsWhere;
+			cflog(file="galaxieBlogErrors", type="error", text="Custom feeds could not start (the blog runs without them): " & application.customFeedsStartError);
+		}
 		this.posts = createObject("component", application.modelsComponentPath & ".services.Posts").init(this);
 		this.comments = createObject("component", application.modelsComponentPath & ".services.Comments").init(this);
 		this.categories = createObject("component", application.modelsComponentPath & ".services.Categories").init(this);
