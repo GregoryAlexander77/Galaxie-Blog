@@ -27,6 +27,7 @@
 
 	2026-12-13 (owner: which posts go to which social network):
 		plugin.getCategories()                      the blog's categories: [{ id, name }], by name
+		plugin.getTags()                            the blog's tags: [{ id, name }], by name
 		postEditor.cfm in the plugin's folder       a section of its own in the post editor (see plugins/README.md)
 */
 component displayName="PluginContext" output="false" hint="What a plugin gets from Galaxie (2026-11-23): events, settings, its log and a few facts about the blog." {
@@ -99,6 +100,19 @@ component displayName="PluginContext" output="false" hint="What a plugin gets fr
 		var row = "";
 		for (row in ormExecuteQuery("SELECT new Map (Category.CategoryId as Id, Category.Category as Name) FROM Category as Category
 				WHERE Category.BlogRef = #int(application.BlogDbObj.getBlogId())# ORDER BY Category.Category")) {
+			arrayAppend(out, { "id": javaCast("int", row["Id"]), "name": toString(row["Name"] ?: "") });
+		}
+		return out;
+	}
+
+	/**
+	 * @hint The blog's tags, by name: [{ id, name }] (2026-12-13).
+	 */
+	public array function getTags() output="false" {
+		var out = [];
+		var row = "";
+		for (row in ormExecuteQuery("SELECT new Map (Tag.TagId as Id, Tag.Tag as Name) FROM Tag as Tag
+				WHERE Tag.BlogRef = #int(application.BlogDbObj.getBlogId())# ORDER BY Tag.Tag")) {
 			arrayAppend(out, { "id": javaCast("int", row["Id"]), "name": toString(row["Name"] ?: "") });
 		}
 		return out;

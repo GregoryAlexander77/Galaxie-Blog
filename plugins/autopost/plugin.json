@@ -6,22 +6,22 @@
 	"summary": "Posts each new post to your social media accounts when it goes live.",
 	"description": "When a post goes live, posts it to Bluesky, Mastodon, LinkedIn, X, a Facebook Page, Threads and Instagram. Turn each one on or off in Integrations, Post to social media.",
 	"does": [
-		"When a post goes live, posts its title, description, hashtags, link and cover picture to each network you turn on: Bluesky, Mastodon, LinkedIn, X, a Facebook Page, Threads and Instagram.",
+		"When a post goes live, posts its title, description, hashtags, link and cover picture to each network you enable: Bluesky, Mastodon, LinkedIn, X, a Facebook Page, Threads and Instagram.",
 		"Posts in the background, so saving a post doesn't wait.",
 		"Sends a post to each network once: putting it live again doesn't post it twice.",
-		"Sends each network only the categories you choose for it, such as Tech to LinkedIn and Photography to Instagram (Which posts go where).",
+		"Sends each network only the categories and tags you choose for it, such as Tech to LinkedIn and a tag of your own to Instagram (Which posts go where).",
 		"Shows the networks in the post editor, ticked from those rules, so you can change where one post goes.",
 		"Lets you send a post by hand, and shows how the last ones went, in Integrations, Post to social media.",
 		"Tells the administrators when a post couldn't be sent."
 	],
 	"doesNot": [
-		"Post anything until you turn a network on and give it that network's key or token in Integrations.",
+		"Post anything until you enable a network and give it that network's key or token in Integrations.",
 		"Post pages, unless you turn that on in Integrations, Post to social media.",
 		"Read your social media accounts, or post anything but your blog's own posts.",
 		"Send your passwords and tokens back to the browser: they're kept encrypted with your blog's key."
 	],
 	"sends": [
-		"To each network you turn on: the post's title, description, hashtags, link and cover picture, with your token for that network."
+		"To each network you enable: the post's title, description, hashtags, link and cover picture, with your token for that network."
 	],
 	"integration": {
 		"title": "Post to social media",

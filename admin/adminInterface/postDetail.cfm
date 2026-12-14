@@ -1262,6 +1262,9 @@
 		</td>
 	  </tr>
 	</cfif>
+	<!--- Categories right under Description (owner, 2026-12-14: "more logical in the way that the posts are constructed"; Tags stay lower down, near Related Posts). --->
+	<!--- Border + Categories together (Post only) - a Page uses Page Collections exclusively, not both, to avoid reintroducing the tangled category-based membership the redesign replaced. --->
+	<cfif not getPost[1]['IsPage']>
 	  <!-- Border -->
 	  <tr height="2px">
 		  <td align="left" valign="top" colspan="<cfoutput>#thisColSpan#</cfoutput>" class="<cfoutput>#thisContentClass#</cfoutput>"></td>
@@ -1274,7 +1277,64 @@
 	  <tr height="2px">
 		  <td align="left" valign="top" colspan="2" class="border <cfoutput>#thisContentClass#</cfoutput>"></td>
 	  </tr>
-	<!--- Who can read this, right under Description (owner, 2026-12-03). --->
+	  <!-- Form content -->
+	<cfif smallScreen>
+	  <tr valign="middle">
+		<td class="<cfoutput>#thisContentClass#</cfoutput>" colspan="2">
+			<label for="postCategories">Categories:</label>
+		</td>
+	   </tr>
+	   <tr>
+		<td class="<cfoutput>#thisContentClass#</cfoutput>" colspan="2">
+			<!--- Inline template to add a new category. --->
+			<select id="postCategories" style="width: 95%"></select>
+			<!--- Inline template to add a new category. Note: the noData templates are different depending upon the widget.--->
+			<script id="addCategoryNoData" type="text/x-kendo-tmpl">
+				# var value = instance.input.val(); #
+				# var id = instance.element[0].id; #
+				<div>
+					Category not found. Do you want to add new category - '#: value #' ?
+				</div>
+				<br />
+				 <button class="k-button" onclick="createAdminInterfaceWindow(12,#= kendo.htmlEncode(JSON.stringify(value)) #)" ontouchend="createAdminInterfaceWindow(12,#= kendo.htmlEncode(JSON.stringify(value)) #)" title="Make a new category with this name">Add new item</button>
+			</script>
+		</td>
+	  </tr>
+	<cfelse><!---<cfif smallScreen>--->
+	  <tr valign="middle" height="35">
+		<td align="right" valign="middle" class="<cfoutput>#thisContentClass#</cfoutput>" style="width: 10%">
+			<label for="postCategories">Categories:</label>
+		</td>
+		<td align="left" class="<cfoutput>#thisContentClass#</cfoutput>">
+			<!--- Inline template to add a new category. --->
+			<select id="postCategories" style="width: 95%"></select>
+			<!--- Inline template to add a new category. Note: the noData templates are different depending upon the widget.--->
+			<script id="addCategoryNoData" type="text/x-kendo-tmpl">
+				# var value = instance.input.val(); #
+				# var id = instance.element[0].id; #
+				<div>
+					Category not found. Do you want to add new category - '#: value #' ?
+				</div>
+				<br />
+				 <button class="k-button" onclick="createAdminInterfaceWindow(12,#= kendo.htmlEncode(JSON.stringify(value)) #)" ontouchend="createAdminInterfaceWindow(12,#= kendo.htmlEncode(JSON.stringify(value)) #)" title="Make a new category with this name">Add new item</button>
+			</script>
+		</td>
+	  </tr>
+	</cfif>
+	</cfif><!---<cfif not getPost[1]['IsPage']> (Categories) ---->
+	  <!-- Border -->
+	  <tr height="2px">
+		  <td align="left" valign="top" colspan="<cfoutput>#thisColSpan#</cfoutput>" class="<cfoutput>#thisContentClass#</cfoutput>"></td>
+	  </tr>
+	  <cfsilent>
+	  <!--- Set the class for alternating rows. --->
+	  <!---After the first row, the content class should be the current class. --->
+	  <cfset thisContentClass = HtmlUtilsObj.getKendoClass(thisContentClass)>
+	  </cfsilent>
+	  <tr height="2px">
+		  <td align="left" valign="top" colspan="2" class="border <cfoutput>#thisContentClass#</cfoutput>"></td>
+	  </tr>
+	<!--- Who can read this, under Description (owner, 2026-12-03), and on a post under its Categories. --->
 	<cfscript>
 		raMode = "edit";
 		raSmall = smallScreen;
@@ -1632,65 +1692,6 @@
 			</table>
 		</td>
 	  </tr>			
-	<!--- Border + Categories together (Post only) - a Page uses Page Collections exclusively, not both, to avoid reintroducing the tangled category-based membership the redesign replaced. --->
-	<cfif not getPost[1]['IsPage']>
-	  <!-- Border -->
-	  <tr height="2px">
-		  <td align="left" valign="top" colspan="<cfoutput>#thisColSpan#</cfoutput>" class="<cfoutput>#thisContentClass#</cfoutput>"></td>
-	  </tr>
-	  <cfsilent>
-	  <!--- Set the class for alternating rows. --->
-	  <!---After the first row, the content class should be the current class. --->
-	  <cfset thisContentClass = HtmlUtilsObj.getKendoClass(thisContentClass)>
-	  </cfsilent>
-	  <tr height="2px">
-		  <td align="left" valign="top" colspan="2" class="border <cfoutput>#thisContentClass#</cfoutput>"></td>
-	  </tr>
-	  <!-- Form content -->
-	<cfif smallScreen>
-	  <tr valign="middle">
-		<td class="<cfoutput>#thisContentClass#</cfoutput>" colspan="2">
-			<label for="postCategories">Categories:</label>
-		</td>
-	   </tr>
-	   <tr>
-		<td class="<cfoutput>#thisContentClass#</cfoutput>" colspan="2">
-			<!--- Inline template to add a new category. --->
-			<select id="postCategories" style="width: 95%"></select>
-			<!--- Inline template to add a new category. Note: the noData templates are different depending upon the widget.--->
-			<script id="addCategoryNoData" type="text/x-kendo-tmpl">
-				# var value = instance.input.val(); #
-				# var id = instance.element[0].id; #
-				<div>
-					Category not found. Do you want to add new category - '#: value #' ?
-				</div>
-				<br />
-				 <button class="k-button" onclick="createAdminInterfaceWindow(12,#= kendo.htmlEncode(JSON.stringify(value)) #)" ontouchend="createAdminInterfaceWindow(12,#= kendo.htmlEncode(JSON.stringify(value)) #)" title="Make a new category with this name">Add new item</button>
-			</script>
-		</td>
-	  </tr>
-	<cfelse><!---<cfif smallScreen>--->
-	  <tr valign="middle" height="35">
-		<td align="right" valign="middle" class="<cfoutput>#thisContentClass#</cfoutput>" style="width: 10%">
-			<label for="postCategories">Categories:</label>
-		</td>
-		<td align="left" class="<cfoutput>#thisContentClass#</cfoutput>">
-			<!--- Inline template to add a new category. --->
-			<select id="postCategories" style="width: 95%"></select>
-			<!--- Inline template to add a new category. Note: the noData templates are different depending upon the widget.--->
-			<script id="addCategoryNoData" type="text/x-kendo-tmpl">
-				# var value = instance.input.val(); #
-				# var id = instance.element[0].id; #
-				<div>
-					Category not found. Do you want to add new category - '#: value #' ?
-				</div>
-				<br />
-				 <button class="k-button" onclick="createAdminInterfaceWindow(12,#= kendo.htmlEncode(JSON.stringify(value)) #)" ontouchend="createAdminInterfaceWindow(12,#= kendo.htmlEncode(JSON.stringify(value)) #)" title="Make a new category with this name">Add new item</button>
-			</script>
-		</td>
-	  </tr>
-	</cfif>
-	</cfif><!---<cfif not getPost[1]['IsPage']> (Categories) ---->
 	<!--- Border + Tags together, so a Page (which has no tags) doesn't get an orphaned empty divider here. --->
 	<cfif not getPost[1]['IsPage']>
 	  <!-- Border -->
@@ -1802,8 +1803,12 @@
 		} catch (any cfcatch) {
 			postEditorSections = [];
 		}
+		postEditorTagIds = "";
+		for (postEditorTag in (isArray(getSelectedTags ?: "") ? getSelectedTags : [])) {
+			postEditorTagIds = listAppend(postEditorTagIds, postEditorTag['TagId']);
+		}
 		postEditorPost = { "id": val(getPost[1]['PostId']), "isPage": isBoolean(getPost[1]['IsPage']) and getPost[1]['IsPage'],
-			"released": isBoolean(getPost[1]['Released']) and getPost[1]['Released'], "categoryIds": thisSelectedCategoryIdList };
+			"released": isBoolean(getPost[1]['Released']) and getPost[1]['Released'], "categoryIds": thisSelectedCategoryIdList, "tagIds": postEditorTagIds };
 	</cfscript>
 	<cfloop array="#postEditorSections#" index="postEditorSection">
 		<cfset postEditorClassBefore = thisContentClass>

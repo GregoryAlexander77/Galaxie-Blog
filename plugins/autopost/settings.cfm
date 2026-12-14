@@ -51,10 +51,19 @@ networks the chosen post would go to: its own picks from the post editor (postEd
 	} catch (any cfcatch) {
 		apCategories = [];
 	}
-	// The rules as the page starts, for its script: { network: [category ids] }.
+	// And its tags (2026-12-13, owner: "add tags ... a unique tag instead of a category").
+	apTags = [];
+	try {
+		apTags = plugin.getTags();
+	} catch (any cfcatch) {
+		apTags = [];
+	}
+	// The rules as the page starts, for its script: { network: [category ids] } and { network: [tag ids] }.
 	apRules = {};
+	apTagRules = {};
 	for (apNet in apNetworks) {
 		apRules[apNet.key] = listToArray(apNet.categories ?: "");
+		apTagRules[apNet.key] = listToArray(apNet.tags ?: "");
 	}
 	apHints = { "handle": "eg. yourname.bsky.social", "service": "Leave it empty for bsky.social.", "server": "eg. mastodon.social",
 	"author": "Leave it empty to post as yourself, or urn:li:organization: and a number for a company page.", "pageId": "Only digits." };
@@ -86,16 +95,26 @@ networks the chosen post would go to: its own picks from the post editor (postEd
 	/* Which posts go where (2026-12-13): one row a network, every other one lightly tinted (.galaxieAltRows, blogContentCss.cfm); the name on the
 	   left and the categories beside it, one under the other in a narrow window. */
 	#apSettings .apRules { max-width: 95%; margin: 4px 0 8px; }
-	#apSettings .apRule { display: grid; grid-template-columns: 16em minmax(0, 1fr); column-gap: 12px; align-items: center; padding: 7px 8px; border-radius: 4px; }
-	#apSettings .apRuleName { display: flex; align-items: center; gap: 8px; min-width: 0; white-space: nowrap; }
+	/* The pickers sit beside the name while there's room for both, and go under it (still side by side where they fit) when there isn't. */
+	#apSettings .apRule { display: flex; flex-wrap: wrap; column-gap: 12px; row-gap: 6px; align-items: center; padding: 7px 8px; border-radius: 4px; }
+	#apSettings .apRuleName { flex: 0 0 16em; display: flex; align-items: center; gap: 8px; min-width: 0; white-space: nowrap; }
 	#apSettings .apRuleName i.apRuleIcon { width: 18px; text-align: center; flex: none; }
-	#apSettings .apRuleName .apRuleText { overflow: hidden; text-overflow: ellipsis; }
-	/* A network that is off: its name, icon and "(off)" a little lighter, all alike. */
+	#apSettings .apRuleName .apRuleText { display: flex; flex-direction: column; min-width: 0; }
+	#apSettings .apRuleName .apRuleLabel { overflow: hidden; text-overflow: ellipsis; }
+	/* A network that isn't enabled: its name and icon a little lighter, "Not enabled" under the name, and its pickers locked (owner,
+	   2026-12-13: "disable the forms that are not enabled"); they open as soon as Enabled is ticked in its card. */
 	#apSettings .apRule.apIsOff .apRuleName { opacity: .65; }
-	#apSettings .apRuleCats .k-multiselect { width: 100%; }
+	#apSettings .apRuleOff { font-size: .85em; line-height: 1.2; }
+	/* Categories and tags side by side, each with its icon; one under the other in a narrow window. */
+	#apSettings .apRulePickers { flex: 1 1 24em; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(11em, 100%), 1fr)); gap: 8px; min-width: 0; }
+	#apSettings .apRulePicker { display: flex; align-items: center; gap: 8px; min-width: 0; }
+	#apSettings .apRulePicker > i { width: 16px; text-align: center; flex: none; opacity: .7; }
+	#apSettings .apRulePicker .k-multiselect { flex: 1; min-width: 0; width: 100%; }
+	/* A box with a category or tag in it keeps its typing space small until it's clicked, so a long name doesn't push it onto a second line. */
+	#apSettings .apRulePicker .k-multiselect-wrap:has(li) > input.k-input:not(:focus) { position: absolute; width: 1px !important; height: 1px; min-width: 0; opacity: 0; }
 	#apSettings .apRulesHint { display: block; max-width: 95%; }
 	@media (max-width: 640px) {
-		#apSettings .apRule { grid-template-columns: 1fr; row-gap: 6px; }
+		#apSettings .apRuleName, #apSettings .apRulePickers { flex: 1 1 100%; }
 	}
 </style>
 <cfoutput>
@@ -103,15 +122,15 @@ networks the chosen post would go to: its own picks from the post editor (postEd
 	<!--- The networks first (owner, 2026-12-12): one card each, with its keys, On, and Test. --->
 	<tr data-ig="social"><td colspan="2" class="#apClass#">
 		<h4 class="adminBlockHeading">Post to social media</h4>
-		<p>When a post goes live, Galaxie posts it to each network that is on, a few seconds later, with its title, description, hashtags,
-		link and cover picture. A post goes to each network once. Turn a network on, give it its keys, and click Test connection; it uses
-		what you typed, even before you save. <a href="#apHelpUrl#" target="_blank" rel="noopener">Learn more</a></p>
+		<p>When a post goes live, Galaxie posts it to each enabled network, a few seconds later, with its title, description, hashtags,
+		link and cover picture. A post goes to each network once. Give a network its keys, click Test connection, and tick Enabled; the
+		test uses what you typed, even before you save. <a href="#apHelpUrl#" target="_blank" rel="noopener">Learn more</a></p>
 		<div class="apCards">
 		<cfloop array="#apNetworks#" index="apNet">
 			<div class="apCard<cfif apNet.on> apIsOn</cfif>" id="apCard_#apNet.key#" data-net="#apNet.key#" data-label="#encodeForHtmlAttribute(apLabelOf(apNet))#">
 				<div class="apCardHead">
 					<h4>#encodeForHtml(apLabelOf(apNet))#</h4>
-					<span><input type="checkbox" class="k-checkbox apOn apTrack" id="apOn_#apNet.key#" data-net="#apNet.key#"<cfif apNet.on> checked</cfif>> <label for="apOn_#apNet.key#">On</label></span>
+					<span><input type="checkbox" class="k-checkbox apOn apTrack" id="apOn_#apNet.key#" data-net="#apNet.key#"<cfif apNet.on> checked</cfif>> <label for="apOn_#apNet.key#">Enabled</label></span>
 				</div>
 				<p class="k-form-hint apNeeds">#encodeForHtml(apNeeds[apNet.key])# <a href="#apHelpUrl####apNet.key#" target="_blank" rel="noopener">How to get this</a></p>
 				<cfif apNet.key eq "mastodon" and apFediverseOn><p class="k-form-hint apNeeds apFediNote">The blog's own fediverse account is set up under Fediverse below, and needs no token.</p></cfif>
@@ -148,20 +167,23 @@ networks the chosen post would go to: its own picks from the post editor (postEd
 	<tr data-ig="socialroutes" class="blockSpacer"><td colspan="2" class="#apClass# border"></td></tr>
 	<tr data-ig="socialroutes"><td colspan="2" class="#apClass#">
 		<h4 class="adminBlockHeading">Which posts go where</h4>
-		<p>Choose the categories each network gets. A post goes to a network when it's in one of them; leave a network on All categories
-		to send it every post. In the post editor, you can still change the networks for one post.</p>
-		<cfif arrayLen(apCategories)>
+		<p>Choose the categories and tags each network gets. A post goes to a network when it has one of its categories or one of its
+		tags; leave both empty to send it every post. In the post editor, you can still change the networks for one post.</p>
+		<cfif arrayLen(apCategories) or arrayLen(apTags)>
 		<div class="apRules galaxieAltRows">
 		<cfloop array="#apNetworks#" index="apNet">
 			<div class="apRule<cfif not apNet.on> apIsOff</cfif>" id="apRule_#apNet.key#" data-net="#apNet.key#">
-				<div class="apRuleName"><i class="#apIcons[apNet.key]# apRuleIcon" aria-hidden="true"></i><span class="apRuleText">#encodeForHtml(apLabelOf(apNet))#<span class="apRuleOff"<cfif apNet.on> style="display: none"</cfif>> (off)</span></span></div>
-				<div class="apRuleCats"><select class="apCats" id="apCats_#apNet.key#" data-net="#apNet.key#" multiple="multiple" aria-label="Categories #encodeForHtmlAttribute(apLabelOf(apNet))# gets"></select></div>
+				<div class="apRuleName"><i class="#apIcons[apNet.key]# apRuleIcon" aria-hidden="true"></i><span class="apRuleText"><span class="apRuleLabel">#encodeForHtml(apLabelOf(apNet))#</span><span class="apRuleOff"<cfif apNet.on> style="display: none"</cfif>>Not enabled</span></span></div>
+				<div class="apRuleCats apRulePickers">
+					<cfif arrayLen(apCategories)><div class="apRulePicker" title="Categories"><i class="fa-solid fa-folder-open" aria-hidden="true"></i><select class="apCats" id="apCats_#apNet.key#" data-net="#apNet.key#" multiple="multiple" aria-label="Categories #encodeForHtmlAttribute(apLabelOf(apNet))# gets"></select></div></cfif>
+					<cfif arrayLen(apTags)><div class="apRulePicker" title="Tags"><i class="fa-solid fa-tag" aria-hidden="true"></i><select class="apTags" id="apTags_#apNet.key#" data-net="#apNet.key#" multiple="multiple" aria-label="Tags #encodeForHtmlAttribute(apLabelOf(apNet))# gets"></select></div></cfif>
+				</div>
 			</div>
 		</cfloop>
 		</div>
-		<span class="k-form-hint apRulesHint">Pages have no categories: with Pages too on (below), they go only to the networks on All categories.</span>
+		<span class="k-form-hint apRulesHint">Pages have no categories or tags: with Pages too on (below), they go only to the networks with neither picked.</span>
 		<cfelse>
-		<p class="k-form-hint">The blog has no categories yet, so every network gets every post.</p>
+		<p class="k-form-hint">The blog has no categories or tags yet, so every network gets every post.</p>
 		</cfif>
 	</td></tr>
 
@@ -273,22 +295,49 @@ networks the chosen post would go to: its own picks from the post editor (postEd
 	var toTouched = false;
 	var categoryList = <cfoutput>#serializeJSON(apCategories)#</cfoutput>;
 	var startRules = <cfoutput>#serializeJSON(apRules)#</cfoutput>;
-	// The chosen post in Send a post now: { picks: { chosen, networks }, categories, isPage }, from postPicks.
+	var tagList = <cfoutput>#serializeJSON(apTags)#</cfoutput>;
+	var startTagRules = <cfoutput>#serializeJSON(apTagRules)#</cfoutput>;
+	// The chosen post in Send a post now: { picks: { chosen, networks }, categories, tags, isPage }, from postPicks.
 	var sendPost = null;
+	function ids(list) { return $.map(list || [], function (id) { return String(id); }); }
 	$.each(categoryList, function (i, c) { c.id = String(c.id || c.ID); c.name = c.name || c.NAME; });
-	box.find(".apCats").each(function () {
-		var net = $(this).data("net");
-		$(this).kendoMultiSelect({
-			dataSource: categoryList, dataTextField: "name", dataValueField: "id", valuePrimitive: true, autoClose: false,
-			placeholder: "All categories", filter: "contains",
-			value: $.map(startRules[net] || [], function (id) { return String(id); }),
-			change: function () { unsaved(true); sendDefaults(); }
+	$.each(tagList, function (i, c) { c.id = String(c.id || c.ID); c.name = c.name || c.NAME; });
+	function picker(kind, net, list, start) {
+		box.find(kind + '[data-net="' + net + '"]').kendoMultiSelect({
+			dataSource: list, dataTextField: "name", dataValueField: "id", valuePrimitive: true, autoClose: false, filter: "contains",
+			placeholder: "", value: ids(start[net]),
+			change: function () { unsaved(true); placeholders(net); sendDefaults(); }
 		});
-	});
-	function rulesOf(net) {
-		var picker = $("#apCats_" + net).data("kendoMultiSelect");
-		return picker ? picker.value() : $.map(startRules[net] || [], function (id) { return String(id); });
 	}
+	box.find(".apCats").each(function () { picker(".apCats", $(this).data("net"), categoryList, startRules); });
+	box.find(".apTags").each(function () { picker(".apTags", $(this).data("net"), tagList, startTagRules); });
+	function rulesOf(net) {
+		var ms = $("#apCats_" + net).data("kendoMultiSelect");
+		return ms ? ms.value() : ids(startRules[net]);
+	}
+	function tagRulesOf(net) {
+		var ms = $("#apTags_" + net).data("kendoMultiSelect");
+		return ms ? ms.value() : ids(startTagRules[net]);
+	}
+	// What an empty box says: with nothing picked in either, the network gets every post ("All categories", "All tags"); once one
+	// has something, the other's empty box takes none ("No categories", "No tags").
+	function setPlaceholder(ms, text) {
+		if (!ms || ms.options.placeholder === text) { return; }
+		ms.options.placeholder = text;
+		try { if (ms._placeholder) { ms._placeholder(); } } catch (e) {}
+		if (!ms.value().length) { ms.input.attr("placeholder", text); if (ms.input.hasClass("k-readonly")) { ms.input.val(text); } }
+	}
+	function placeholders(net) {
+		var all = !rulesOf(net).length && !tagRulesOf(net).length;
+		setPlaceholder($("#apCats_" + net).data("kendoMultiSelect"), all ? "All categories" : "No categories");
+		setPlaceholder($("#apTags_" + net).data("kendoMultiSelect"), all ? "All tags" : "No tags");
+	}
+	// A network that isn't enabled has its pickers locked (what's picked stays, greyed); Enabled in its card unlocks them at once.
+	function lockRule(net, on) {
+		$("#apRule_" + net).toggleClass("apIsOff", !on).find(".apRuleOff").toggle(!on);
+		$.each(["#apCats_", "#apTags_"], function (i, kind) { var ms = $(kind + net).data("kendoMultiSelect"); if (ms) { ms.enable(on); } });
+	}
+	box.find(".apOn").each(function () { var net = $(this).data("net"); placeholders(net); lockRule(net, this.checked); });
 	// Send a post now ticks the networks that are on and that the post would go to: its own picks from the post editor, or else the rules
 	// as they are on this page (saved or not). Once you change a tick yourself, it's left alone.
 	function sendDefaults() {
@@ -300,9 +349,10 @@ networks the chosen post would go to: its own picks from the post editor (postEd
 				if (sendPost.picks && sendPost.picks.chosen) {
 					go = $.inArray(net, sendPost.picks.networks || []) >= 0;
 				} else {
-					var rule = rulesOf(net);
-					var cats = $.map(sendPost.categories || [], function (id) { return String(id); });
-					go = !rule.length || (!sendPost.isPage && $.grep(cats, function (id) { return $.inArray(id, rule) >= 0; }).length > 0);
+					var rule = rulesOf(net), tagRule = tagRulesOf(net);
+					var cats = ids(sendPost.categories), tags = ids(sendPost.tags);
+					go = (!rule.length && !tagRule.length) || (!sendPost.isPage && ($.grep(cats, function (id) { return $.inArray(id, rule) >= 0; }).length > 0
+						|| $.grep(tags, function (id) { return $.inArray(id, tagRule) >= 0; }).length > 0));
 				}
 			}
 			$("#apTo_" + net).prop("checked", go);
@@ -314,10 +364,10 @@ networks the chosen post would go to: its own picks from the post editor (postEd
 		if (!id) { return; }
 		send("postPicks", { postId: id }, function (r) {
 			if (r.success && String($("#apPost").val()) === String(id)) {
-				sendPost = { picks: r.picks || {}, categories: r.categories || [], isPage: !!r.isPage };
+				sendPost = { picks: r.picks || {}, categories: r.categories || [], tags: r.tags || [], isPage: !!r.isPage };
 				sendDefaults();
 				$("#apToHint").text(sendPost.picks.chosen ? "Tick the networks to send it to. This post's own picks (from the post editor) start ticked."
-					: "Tick the networks to send it to. The ones it would go to by your category rules start ticked.");
+					: "Tick the networks to send it to. The ones it would go to by your rules (Which posts go where) start ticked.");
 			}
 		});
 	}
@@ -351,7 +401,7 @@ networks the chosen post would go to: its own picks from the post editor (postEd
 	box.on("change", ".apOn", function () {
 		var net = $(this).data("net");
 		$("#apCard_" + net).toggleClass("apIsOn", this.checked);
-		$("#apRule_" + net).toggleClass("apIsOff", !this.checked).find(".apRuleOff").toggle(!this.checked);
+		lockRule(net, this.checked);
 		sendDefaults();
 	});
 	box.on("change", ".apTo", function () { toTouched = true; });
@@ -365,6 +415,7 @@ networks the chosen post would go to: its own picks from the post editor (postEd
 			networks[net] = fieldsOf(net);
 			networks[net].on = this.checked;
 			if ($("#apCats_" + net).data("kendoMultiSelect")) { networks[net].categories = rulesOf(net); }
+			if ($("#apTags_" + net).data("kendoMultiSelect")) { networks[net].tags = tagRulesOf(net); }
 		});
 		busy(button, true, "Saving...");
 		send("save", { paused: $("#apPaused").prop("checked"), pages: $("#apPages").prop("checked"), membersOnly: $("#apMembers").prop("checked"),

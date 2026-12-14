@@ -25,11 +25,14 @@
 	(the name the last check found); "history" (the last sends, JSON) and "sent.<key>" (the post ids already sent).
 
 	Which posts go where (2026-12-13, owner: "allow the author to select what posts go to what service", and by category):
-		"<key>.categories"   the category ids a network takes (a list). Empty: every category. A page has no categories, so it goes
-		                     only to the networks that take every category (and only with "Pages too" on).
+		"<key>.categories"   the category ids a network takes (a list).
+		"<key>.tags"         the tag ids it takes (a list; owner, 2026-12-13: "a unique tag instead of a category"). A post goes to a
+		                     network when it has one of its categories or one of its tags; with neither picked, the network takes every
+		                     post. A page has no categories or tags, so it goes only to the networks with neither (and only with
+		                     "Pages too" on).
 		postNetworks record  the author's own picks for one post (key: the post id; body { networks: [...], chosen: true }), saved by
 		                     the post editor's Post to social media tiles (postEditor.cfm, through postEditorAction). When a post has
-		                     picks, it goes to those networks that are on; without, to the ones whose categories match.
+		                     picks, it goes to those networks that are on; without, to the ones whose categories or tags match.
 
 	For testing on a copy at localhost only: the setting "testBase" (eg. http://127.0.0.1:8765) sends every call there instead,
 	as <testBase>/<network>/<the network's own path>. It is ignored on any other blog.
@@ -95,8 +98,9 @@ component output="false" {
 		var out = [];
 		var key = "";
 		var categoryIds = postCategoryIds(arguments.post);
+		var tagIds = postTagIds(arguments.post);
 		for (key in networksOn()) {
-			if (picks.chosen ? arrayFind(picks.networks, key) gt 0 : matchesRules(key, categoryIds, isTrue(arguments.post.isPage ?: false))) {
+			if (picks.chosen ? arrayFind(picks.networks, key) gt 0 : matchesRules(key, categoryIds, tagIds, isTrue(arguments.post.isPage ?: false))) {
 				arrayAppend(out, key);
 			}
 		}
@@ -166,6 +170,7 @@ component output="false" {
 			item["on"] = variables.plugin.getSetting(network.key & ".on", "0") eq "1";
 			item["account"] = variables.plugin.getSetting(network.key & ".account", "");
 			item["categories"] = rulesFor(network.key);
+			item["tags"] = tagRulesFor(network.key);
 			item["values"] = {};
 			for (field in network.fields) {
 				item.values[field] = variables.plugin.getSetting(network.key & "." & field, "");
@@ -210,7 +215,7 @@ component output="false" {
 		for (network in variables.networks) {
 			if (variables.plugin.getSetting(network.key & ".on", "0") eq "1") {
 				arrayAppend(out.networks, { "key": network.key, "label": network.label, "icon": network.icon,
-					"categories": listToArray(rulesFor(network.key)), "sent": wasSent(network.key, arguments.postId) });
+					"categories": listToArray(rulesFor(network.key)), "tags": listToArray(tagRulesFor(network.key)), "sent": wasSent(network.key, arguments.postId) });
 			}
 		}
 		return out;
@@ -228,13 +233,21 @@ component output="false" {
 	}
 
 	/**
-	 * @hint Whether a network's category rule takes a post with these categories. A network that takes every category takes any post
-	 * or page; one limited to some categories takes a post in at least one of them, and never a page (a page has no categories).
+	 * @hint The tag ids a network takes, as a list (2026-12-13, owner: "add tags ... a unique tag instead of a category").
 	 */
-	private boolean function matchesRules(required string key, required array categoryIds, required boolean isPage) {
+	private string function tagRulesFor(required string key) {
+		return cleanIdList(variables.plugin.getSetting(arguments.key & ".tags", ""));
+	}
+
+	/**
+	 * @hint Whether a network's rule takes a post. With no categories and no tags picked it takes every post and page; otherwise a
+	 * post in one of its categories or with one of its tags, and never a page (a page has neither).
+	 */
+	private boolean function matchesRules(required string key, required array categoryIds, required array tagIds, required boolean isPage) {
 		var rule = rulesFor(arguments.key);
+		var tagRule = tagRulesFor(arguments.key);
 		var id = "";
-		if (not len(rule)) {
+		if (not len(rule) and not len(tagRule)) {
 			return true;
 		}
 		if (arguments.isPage) {
@@ -245,7 +258,25 @@ component output="false" {
 				return true;
 			}
 		}
+		for (id in arguments.tagIds) {
+			if (listFind(tagRule, int(val(id)))) {
+				return true;
+			}
+		}
 		return false;
+	}
+
+	private array function postTagIds(required struct post) {
+		var out = [];
+		var item = "";
+		for (item in (isArray(arguments.post.tags ?: "") ? arguments.post.tags : [])) {
+			if (isStruct(item) and val(item.id ?: 0)) {
+				arrayAppend(out, val(item.id));
+			} else if (not isStruct(item) and isNumeric(item)) {
+				arrayAppend(out, val(item));
+			}
+		}
+		return out;
 	}
 
 	private array function postCategoryIds(required struct post) {
@@ -292,7 +323,7 @@ component output="false" {
 				arrayAppend(sent, network.key);
 			}
 		}
-		return { "success": true, "picks": picksFor(post.id), "categories": postCategoryIds(post), "isPage": javaCast("boolean", isTrue(post.isPage ?: false)),
+		return { "success": true, "picks": picksFor(post.id), "categories": postCategoryIds(post), "tags": postTagIds(post), "isPage": javaCast("boolean", isTrue(post.isPage ?: false)),
 			"networks": networksFor(post), "sent": sent };
 	}
 
@@ -408,6 +439,9 @@ component output="false" {
 			variables.plugin.setSetting(network.key & ".on", isTrue(given.on ?: "") ? "1" : "0");
 			if (structKeyExists(given, "categories")) {
 				variables.plugin.setSetting(network.key & ".categories", cleanIdList(given.categories));
+			}
+			if (structKeyExists(given, "tags")) {
+				variables.plugin.setSetting(network.key & ".tags", cleanIdList(given.tags));
 			}
 		}
 		if (arrayLen(problems)) {

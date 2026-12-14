@@ -102,6 +102,7 @@ Every function above gets a `PluginContext` for this plugin only (`models/servic
 | `plugin.addComment({ postId, parentCommentId, name, website, text, sourceKey, approved })` | Adds a comment from somewhere else. It waits for approval unless `approved` is true. Returns the comment's id (5.3). |
 | `plugin.getComment(id)`, `plugin.changeComment(id, text, backToModeration)`, `plugin.removeComment(id)` | One comment as `{ id, postId, parentCommentId, text, html, name, website, approved, removed, byAdmin, date }`; change its text, or remove it (5.3). |
 | `plugin.getCategories()` | The blog's categories, by name: `[{ id, name }]` (5.3). |
+| `plugin.getTags()` | The blog's tags, by name: `[{ id, name }]` (5.3). |
 
 Keep to these. Galaxie's own components (`application.blog...`) can change between versions; this object won't.
 
@@ -150,7 +151,7 @@ is 10, the fediverse 20, Webhooks always last. `plugins/autopost/` and `plugins/
 
 Put `postEditor.cfm` in your folder, and while the plugin is on, the post editor (Edit Post) includes it just above its Submit
 button. It finds `plugin`, `csrfToken`, `smallScreen` (a phone or tablet), and `postEditorPost`:
-`{ id, isPage, released, categoryIds }` (the post always has its id, even when it's new). Write table rows with two cells,
+`{ id, isPage, released, categoryIds, tagIds }` (the post always has its id, even when it's new). Write table rows with two cells,
 like the editor's own: before each row, set `thisContentClass = HtmlUtilsObj.getKendoClass(thisContentClass)` and use it as the
 cells' class, so the colors keep alternating. A section that throws is left out and logged.
 
