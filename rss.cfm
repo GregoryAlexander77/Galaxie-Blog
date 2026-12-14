@@ -48,6 +48,32 @@
 			params.byEntry = left(url.entry,35);
 		}
 	}
+	// A custom feed (2026-12-14, Integrations > Custom feeds; models/services/CustomFeeds.cfc): ?feed=photography, or its address
+	// /feed/photography (Application.cfc customFeedRequest sets url.feed). Its own posts (any of its categories or any of its tags),
+	// whole posts or summaries as the feed says, its name after the blog's in the title, and its own address as the rel=self link.
+	// The blog's other feeds don't change. A feed that doesn't exist (or was deleted) is "not found", never the whole blog.
+	customFeed = {};
+	selfUrl = "";
+	if (structKeyExists(url, "feed") and len(trim(url.feed))) {
+		if (structKeyExists(application.blog, "customFeeds")) {
+			customFeed = application.blog.customFeeds.findFeed(url.feed);
+		}
+		if (structIsEmpty(customFeed)) {
+			cfheader(statuscode="404");
+			cfcontent(type="text/plain; charset=utf-8", reset="true");
+			writeOutput("No feed has this address.");
+			abort;
+		}
+		mode = customFeed.full ? "full" : "short";
+		structDelete(params, "byCat");
+		structDelete(params, "byDay");
+		structDelete(params, "byMonth");
+		structDelete(params, "byYear");
+		structDelete(params, "byEntry");
+		structAppend(params, application.blog.customFeeds.postParams(customFeed), true);
+		additionalTitle = " - " & customFeed.name;
+		selfUrl = application.blog.customFeeds.feedUrl(customFeed.slug);
+	}
 	// Paging (2026-11-19): ?page=2 is the next set of posts, so a feed reader or another blog's feed import can go back through all of
 	// them. How many in a set is Blog Options' "Posts in the feed" (15 unless changed).
 	feedPage = (structKeyExists(url, "page") and isNumeric(url.page)) ? min(max(int(url.page), 1), 1000) : 1;
@@ -75,7 +101,7 @@
 <cfsavecontent variable="variables.feedXML">
 	<!---<cfmodule template="#application.baseUrl#/includes/helpers/galaxieCache.cfm" cachename="#cachename#" scope="html" file="#application.baseUrl#/cache/rss/#cacheName#.cfm" timeout="#application.timeout#" disabled="#disabled#">--->
 		<cfoutput>
-			#application.blog.feeds.generateRSS(mode=mode,params=params,version=version,additionalTitle=additionalTitle)#
+			#application.blog.feeds.generateRSS(mode=mode,params=params,version=version,additionalTitle=additionalTitle,selfUrl=selfUrl)#
 		</cfoutput>
 	<!---</cfmodule>--->
 </cfsavecontent> 
@@ -116,7 +142,7 @@ fail with an error page; atom.cfm already does this inside its cftry). --->
 	<cfcatch>
 		<!--- Logic is - if they filtered incorrectly, revert to default, if not, abort --->
 		<cfscript>
-			if (cgi.query_string neq "") {
+			if (cgi.query_string neq "" and structIsEmpty(customFeed)) {
 				location(url="rss.cfm", addToken="false");
 			} else {
 				abort;

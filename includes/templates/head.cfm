@@ -283,8 +283,18 @@ a hero cover image, or one typed into a directive) gets the blog's scheme and ho
 		profileHeadLinks = "";
 		profileSameAs = [];
 	}
+	// Custom feeds (2026-12-14): a <link rel="alternate"> for each one ticked Show on the site (Integrations > Custom feeds), so feed
+	// readers offer it when someone adds the blog's address.
+	customFeedHeadLinks = "";
+	try {
+		if (structKeyExists(application.blog, "customFeeds")) {
+			customFeedHeadLinks = application.blog.customFeeds.headLinks();
+		}
+	} catch (any cfcatch) {
+		customFeedHeadLinks = "";
+	}
 </cfscript>
-</cfsilent>#pluginHeadTags##profileHeadLinks#<cfsilent>
+</cfsilent>#pluginHeadTags##profileHeadLinks##customFeedHeadLinks#<cfsilent>
 <!--- We are only including the top level ld json when we are not in blog mode. The ld json will be in the body of the post.  ---->
 <cfscript>
 	if (getPageMode() eq 'blog') {

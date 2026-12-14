@@ -1,6 +1,6 @@
 /*
 	Integrations (2026-11-22): what the Integrations window (window 133) calls. Outgoing webhooks, and the public
-	API's tokens (2026-11-23). Every function needs a signed-in user who may change server settings (EditServerSetting) and the
+	API's tokens (2026-11-23). Custom feeds (2026-12-14). Every function needs a signed-in user who may change server settings (EditServerSetting) and the
 	window's token. The answers are JSON made here (returnformat plain), so they look the same on Lucee and Adobe ColdFusion.
 	The work is in models/services/Webhooks.cfc (application.blog.webhooks) and PublicApi.cfc (application.blog.publicApi).
 */
@@ -170,6 +170,52 @@ component displayName="Integrations" extends="ApiBase" output="false" hint="Outg
 		}
 		result = application.blog.socialProfiles.save(typed, arguments.order, arguments.inMenu, arguments.followNames, arguments.followPod, arguments.inFooter);
 		result[ "settings" ] = application.blog.socialProfiles.getForAdmin();
+		return answer(result);
+	}
+
+	// Custom feeds (2026-12-14): RSS feeds of the posts with some categories or tags (models/services/CustomFeeds.cfc).
+
+	remote string function getCustomFeeds(string csrfToken = "") returnformat="plain" output="false" hint="Every custom feed with its address and how many posts it has, and the blog's categories and tags." {
+		if (not allowed(arguments.csrfToken)) {
+			return refused();
+		}
+		if (not structKeyExists(application.blog, "customFeeds")) {
+			return answer({ "success": false, "message": "Open the site with ?reinit=1 once, so the new files are used." });
+		}
+		return answer({ "success": true, "settings": application.blog.customFeeds.getForAdmin() });
+	}
+
+	remote string function countCustomFeedPosts(string csrfToken = "", string cats = "", string tags = "") returnformat="plain" output="false" hint="How many posts a feed with these categories and tags (lists of ids) would have, while it's being changed. { success, count }." {
+		if (not allowed(arguments.csrfToken)) {
+			return refused();
+		}
+		if (not structKeyExists(application.blog, "customFeeds")) {
+			return answer({ "success": false, "count": 0 });
+		}
+		return answer({ "success": true, "count": javaCast("int", application.blog.customFeeds.countPosts(arguments.cats, arguments.tags)) });
+	}
+
+	remote string function saveCustomFeeds(string csrfToken = "", string feeds = "[]") returnformat="plain" output="false" hint="Saves every custom feed at once, in this order (feeds: JSON, [{ name, slug, cats, tags, full, show }]). { success, message, problems, settings }." {
+		var typed = [];
+		var result = {};
+		if (not allowed(arguments.csrfToken)) {
+			return refused();
+		}
+		if (not structKeyExists(application.blog, "customFeeds")) {
+			return answer({ "success": false, "message": "Open the site with ?reinit=1 once, so the new files are used." });
+		}
+		try {
+			typed = deserializeJSON(arguments.feeds);
+		} catch (any jsonError) {
+			typed = [];
+		}
+		if (not isArray(typed)) {
+			typed = [];
+		}
+		result = application.blog.customFeeds.save(typed);
+		if (result.success) {
+			result[ "settings" ] = application.blog.customFeeds.getForAdmin();
+		}
 		return answer(result);
 	}
 

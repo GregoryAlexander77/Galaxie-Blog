@@ -56,6 +56,18 @@
 					WHERE TagRef IN (#replaceNoCase(arguments.params.byTag,'all,','')#)
 				)
 			</cfif>
+			<!--- A custom feed (2026-12-14, CustomFeeds.cfc): a post with ANY of these categories OR ANY of these tags (byCat and byTag
+			above need both). Only whole numbers get into the query. --->
+			<cfif structKeyExists(arguments.params,"anyCat") or structKeyExists(arguments.params,"anyTag")>
+				<cfset anyCatList = reReplace(reReplace(arguments.params.anyCat ?: "", "[^0-9,]", "", "all"), ",{2,}|^,|,$", "", "all")>
+				<cfset anyTagList = reReplace(reReplace(arguments.params.anyTag ?: "", "[^0-9,]", "", "all"), ",{2,}|^,|,$", "", "all")>
+				<cfif len(anyCatList) or len(anyTagList)>
+				AND (1 = 0
+					<cfif len(anyCatList)>OR Post.PostId IN (SELECT PostRef FROM PostCategoryLookup WHERE CategoryRef IN (#anyCatList#))</cfif>
+					<cfif len(anyTagList)>OR Post.PostId IN (SELECT PostRef FROM PostTagLookup WHERE TagRef IN (#anyTagList#))</cfif>
+				)
+				</cfif>
+			</cfif>
 			<cfif structKeyExists(arguments.params,"byPosted")>
 				AND User.UserName =  <cfqueryparam value="#arguments.params.byPosted#" cfsqltype="cf_sql_varchar" maxlength="50" list=true>
 			</cfif>

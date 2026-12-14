@@ -348,6 +348,29 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 		abort;
 	}
 
+	// Custom feeds (2026-12-14, models/services/CustomFeeds.cfc). The site's rewrite rule hands /feed/photography to
+	// index.cfm/feed/photography; without one, /index.cfm/feed/photography is the same. When a custom feed has that address, rss.cfm
+	// makes it here (?feed= is how rss.cfm is told which); any other /feed/... address goes on to index.cfm as before.
+	private void function customFeedRequest() output="true" {
+		var afterPage = "";
+		var found = [];
+		if (listLast(cgi.script_name, "/") neq "index.cfm" or not structKeyExists(application, "blog") or not structKeyExists(application.blog, "customFeeds")) {
+			return;
+		}
+		afterPage = reReplaceNoCase(trim(cgi.path_info), "^.*?index\.cfm", "");
+		found = reMatchNoCase("^/+feed/+[a-z0-9-]{1,60}/*$", afterPage);
+		if (not arrayLen(found)) {
+			return;
+		}
+		afterPage = lCase(reReplace(reReplaceNoCase(afterPage, "^/+feed/+", ""), "/+$", ""));
+		if (structIsEmpty(application.blog.customFeeds.findFeed(afterPage))) {
+			return;
+		}
+		url.feed = afterPage;
+		include "rss.cfm";
+		abort;
+	}
+
 	private void function stopFileProbes() output="true" {
 		// Only what comes after the page: behind a rewrite rule (IIS), path_info can carry the page itself, eg.
 		// /blog/index.cfm/2026/11/16/my-post, so the ".cfm/" part is taken off first, as index.cfm does.
@@ -509,6 +532,9 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 		// Closing half of the pair at the top of this function - restore normal output before the real
 		// (non-admin) page template takes over, which relies on plain HTML output throughout.
 		setting enablecfoutputonly="false";
+
+		// A custom feed's address (2026-12-14), eg. /feed/photography: answered here, before index.cfm starts the page.
+		customFeedRequest();
 
 	}
 

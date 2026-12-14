@@ -100,6 +100,49 @@ createAdminInterfaceWindow(133, 'fediverse') opens at a section: a plugin's fold
 	@media (max-width: 640px) {
 		#integrationsWindow .pfName span.pfLabel { display: none; }
 	}
+	/* Custom feeds (2026-12-14): one row a feed, its name on the left; on the right its name, address, categories and tags, whole posts
+	   or summaries and Show on the site, then how many posts it has and its buttons. The same padding on every row, as for Your profiles. */
+	#integrationsWindow tr[data-cf] > td { padding: 10px 6px !important; }
+	#integrationsWindow .cfTitle { word-break: break-word; }
+	#integrationsWindow .cfTitle i { width: 1.25em; text-align: center; margin-right: 4px; color: #f26522; }
+	#integrationsWindow .cfGrid { display: grid; grid-template-columns: max-content minmax(0, 1fr); column-gap: 12px; row-gap: 9px; align-items: center; max-width: 95%; }
+	#integrationsWindow .cfGrid > .cfLabel { text-align: right; }
+	#integrationsWindow .cfGrid .k-textbox { width: 100%; box-sizing: border-box; }
+	/* The blog's part of the address, then the box for the feed's own part; on a narrow screen the box goes under it. */
+	#integrationsWindow .cfAddress { display: flex; flex-wrap: wrap; align-items: center; column-gap: 4px; row-gap: 4px; min-width: 0; }
+	#integrationsWindow .cfAddressStart { flex: 0 1 auto; min-width: 0; overflow-wrap: anywhere; opacity: .75; }
+	#integrationsWindow .cfAddress .k-textbox { flex: 1 1 10em; width: auto; min-width: 8em; }
+	#integrationsWindow .cfPickers { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(12em, 100%), 1fr)); gap: 8px; min-width: 0; }
+	#integrationsWindow .cfPicker { display: flex; align-items: center; gap: 6px; min-width: 0; }
+	#integrationsWindow .cfPicker > i { flex: none; width: 16px; text-align: center; opacity: .7; }
+	#integrationsWindow .cfPicker .k-multiselect { flex: 1; min-width: 0; width: 100%; }
+	/* A box with a category or tag in it keeps its typing space out of the way until it's clicked, so a long name doesn't make it two lines. */
+	#integrationsWindow .cfPicker .k-multiselect-wrap:has(li) > input.k-input:not(:focus) { position: absolute; width: 1px !important; height: 1px; min-width: 0; opacity: 0; }
+	#integrationsWindow .cfChoices { display: flex; flex-wrap: wrap; align-items: center; column-gap: 18px; row-gap: 6px; }
+	#integrationsWindow .cfChoices label { margin: 0; }
+	#integrationsWindow .cfShowHint { display: block; margin-top: 3px; }
+	#integrationsWindow .cfLine { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; max-width: 95%; margin-top: 12px; }
+	#integrationsWindow .cfCount { flex: 1 1 12em; margin: 0; }
+	#integrationsWindow .cfLine .k-button { flex: none; white-space: nowrap; }
+	#integrationsWindow .cfLine .k-button.cfIcon { padding-left: 8px; padding-right: 8px; }
+	#integrationsWindow .cfLine .k-button.cfIcon .fontAwesomeIcon { margin-right: 0; }
+	#integrationsWindow .cfProblem { display: block; max-width: 95%; margin-top: 6px; color: #c0392b; }
+	#integrationsWindow .cfBad { border-color: #c0392b !important; }
+	@media (max-width: 640px) {
+		#integrationsWindow .cfTitle .cfTitleText { display: none; }
+		#integrationsWindow .cfGrid { grid-template-columns: minmax(0, 1fr); row-gap: 4px; }
+		#integrationsWindow .cfGrid > .cfLabel { text-align: left; margin-top: 6px; }
+		#integrationsWindow .cfGrid > .cfLabel:empty { display: none; }
+		/* On a phone the buttons are their icons (each still has its name for screen readers and as its tip), so they fit on one line. */
+		#integrationsWindow .cfLine .k-button .cfButtonText { display: none; }
+		#integrationsWindow .cfLine { gap: 4px; }
+		#integrationsWindow .cfLine .k-button, #integrationsWindow .cfLine .k-button.cfIcon { padding-left: 7px; padding-right: 7px; min-width: 0; }
+		#integrationsWindow .cfLine .k-button .fontAwesomeIcon { margin-right: 0; }
+		#integrationsWindow .cfCount { flex-basis: 100%; }
+		/* The left column holds only each feed's icon on a phone: narrow, so the boxes and buttons get the room. */
+		#integrationsPanelBar li[data-section="feeds"] table.igTable col:first-child { width: 34px !important; }
+		#integrationsWindow tr[data-cf] > td.cfTitle { padding-left: 2px !important; padding-right: 2px !important; text-align: center; }
+	}
 </style>
 <cfscript>
 	// The plugins with a card here (2026-12-13, Plugins.cfc getIntegrations): Post to social media (autopost) and the Fediverse, each
@@ -171,14 +214,39 @@ and the structured data (models/services/SocialProfiles.cfc). The networks' rows
 	</td></tr>
 	</table></div></div></li>
 </cfoutput></cfsavecontent>
+<!--- Custom feeds (2026-12-14, owner: "allow blog authors to create custom RSS feeds"): RSS feeds of the posts with some categories or
+tags, each at its own address (models/services/CustomFeeds.cfc). The feeds' rows are drawn by the script below, in the owner's order. --->
+<cfsavecontent variable="igFeedsSection"><cfoutput>
+	<li data-section="feeds">Custom feeds
+	<div class="k-content"><div class="igPanel">#igTableStart#
+	<cfset igCfClass = HtmlUtilsObj.getKendoClass('')>
+	<tr data-ig="cfintro"><td colspan="2" class="#igCfClass#">
+		<h4 class="adminBlockHeading">Custom feeds</h4>
+		Make an RSS feed of only some of your posts, such as one for your photography, for readers who don't want everything. A post is
+		in a feed when it has one of the feed's categories or one of its tags; leave both empty for every post. Each feed has its own
+		address, to share or put in a link.
+		<span class="k-form-hint" style="display: block; margin-top: 6px;">Your blog's usual feed, which has every post, stays as it is.</span>
+	</td></tr>
+	<tr data-ig="cfloading"><td colspan="2" class="#igCfClass#"><div class="igEmpty" id="cfLoading">Loading...</div></td></tr>
+	<tr data-ig="cfnone" style="display: none"><td colspan="2" class="#igCfClass#"><div class="igEmpty">No custom feeds yet. Click Add a feed to make one.</div></td></tr>
+	<tr data-ig="cfbuttons" class="blockSpacer"><td colspan="2" class="#igCfClass# border"></td></tr>
+	<tr data-ig="cfbuttons" class="igButtonRow">
+		<td class="#igCfClass#"></td>
+		<td class="#igCfClass#">
+			<button type="button" class="k-button normalFontWeight" id="cfAdd" title="Add a feed to the list"><i class="fontAwesomeIcon fas fa-plus"></i>Add a feed</button>
+			<button type="button" class="k-button k-primary normalFontWeight" id="cfSave" title="Save the feeds"><i class="fontAwesomeIcon fas fa-check"></i>Save</button>
+		</td>
+	</tr>
+	</table></div></div></li>
+</cfoutput></cfsavecontent>
 <cfscript>
 	// Right after Post to social media (2026-12-13), or first when that plugin isn't there.
 	igProfilesFirst = not arrayLen(arrayFilter(igPlugins, function (p) { return p.name eq "autopost"; }));
 </cfscript>
-<!--- Section order (2026-12-13, owner): what works with every post first (Post to social media, Your profiles, then the Fediverse: the
+<!--- Section order (2026-12-13, owner): what works with every post first (Post to social media, Your profiles, Custom feeds (2026-12-14), then the Fediverse: the
 plugins' cards, in their plugin.json order), then Webhooks, then API and tokens. --->
 <ul id="integrationsPanelBar">
-	<cfif igProfilesFirst><cfoutput>#igProfilesSection#</cfoutput></cfif>
+	<cfif igProfilesFirst><cfoutput>#igProfilesSection##igFeedsSection#</cfoutput></cfif>
 	<cfloop array="#igPlugins#" index="igPlugin">
 		<cfset igBlockClass = HtmlUtilsObj.getKendoClass('')>
 		<cfset igPluginTitle = application.blog.plugins.getPluginTitle(igPlugin.name)>
@@ -231,7 +299,7 @@ plugins' cards, in their plugin.json order), then Webhooks, then API and tokens.
 			</td></tr></cfoutput>
 		</cfif>
 		</table></div></div></li>
-		<cfif igPlugin.name eq "autopost"><cfoutput>#igProfilesSection#</cfoutput></cfif>
+		<cfif igPlugin.name eq "autopost"><cfoutput>#igProfilesSection##igFeedsSection#</cfoutput></cfif>
 	</cfloop>
 
 <cfoutput>
@@ -1039,8 +1107,203 @@ plugins' cards, in their plugin.json order), then Webhooks, then API and tokens.
 		});
 	});
 
+	// ---------- Custom feeds (2026-12-14) ----------
+	// One row a feed, in the owner's order: its name, its address, its categories and tags (a post with any of them is in the feed;
+	// neither picked: every post), whole posts or summaries, and Show on the site. Under them, how many posts it has (counted again as
+	// the boxes change), Copy and Open for its address, Up, Down and Delete. Nothing is kept until Save, which saves them all.
+	var cfData = { categories: [], tags: [], max: 20, addressStart: "" }, cfNext = 0, cfCountTimers = {};
+	var cfTable = $('#integrationsPanelBar li[data-section="feeds"] table.igTable');
+	function cfRowsOf(uid) { return cfTable.find('tr[data-ig="cf-' + uid + '"]'); }
+	function cfRow(uid) { return cfTable.find('tr[data-cf="' + uid + '"]'); }
+	function cfUids() { return cfTable.find("tr[data-cf]").map(function () { return $(this).attr("data-cf"); }).get(); }
+	function cfSlugOf(text) { return $.trim(String(text || "")).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").substr(0, 40).replace(/-+$/, ""); }
+	function cfPicker(uid, kind) { return cfRow(uid).find("select.cf" + kind).data("kendoMultiSelect"); }
+	function cfValues(uid, kind) { var ms = cfPicker(uid, kind); return ms ? $.map(ms.value(), function (v) { return parseInt(v, 10); }) : []; }
+	// The empty boxes say what empty means: with nothing in either, every post; once one has something, the other adds nothing.
+	function cfPlaceholders(uid) {
+		var any = cfValues(uid, "Cats").length || cfValues(uid, "Tags").length;
+		$.each([["Cats", "categories"], ["Tags", "tags"]], function (i, k) {
+			var ms = cfPicker(uid, k[0]);
+			if (!ms) { return; }
+			var text = (any ? "No " : "All ") + k[1];
+			if (ms.options.placeholder !== text) { ms.options.placeholder = text; ms.input.attr("placeholder", text); if (ms._placeholder) { ms._placeholder(); } }
+		});
+	}
+	function cfShowCount(uid, count) {
+		var any = cfValues(uid, "Cats").length || cfValues(uid, "Tags").length;
+		var text = count === 1 ? "1 post" : count + " posts";
+		cfRow(uid).find(".cfCount").text(any ? text + " with these categories or tags." : "Every post: " + text + ".");
+	}
+	function cfRecount(uid) {
+		clearTimeout(cfCountTimers[uid]);
+		cfRow(uid).find(".cfCount").text("Counting...");
+		cfCountTimers[uid] = setTimeout(function () {
+			call("countCustomFeedPosts", { cats: cfValues(uid, "Cats").join(","), tags: cfValues(uid, "Tags").join(",") }, function (r) {
+				if (r && r.success) { cfShowCount(uid, r.count); } else { cfRow(uid).find(".cfCount").text(""); }
+			});
+		}, 300);
+	}
+	// Copy and Open use the saved address: a new feed, or one whose address was changed, works at its address once saved.
+	function cfSyncAddress(uid) {
+		var row = cfRow(uid), slug = cfSlugOf(row.find(".cfSlug").val()), saved = row.attr("data-saved-slug") || "";
+		var ready = saved && slug === saved;
+		row.find(".cfCopy, .cfOpen").prop("disabled", !ready).toggleClass("k-state-disabled", !ready)
+			.attr("title", ready ? null : "Save first: the address works once it's saved");
+		row.find(".cfCopy").attr("title", ready ? "Copy the feed's address" : row.find(".cfCopy").attr("title"));
+		row.find(".cfOpen").attr("title", ready ? "Open the feed in a new tab" : row.find(".cfOpen").attr("title"));
+	}
+	function cfUrlOf(uid) { return cfData.addressStart + cfSlugOf(cfRow(uid).find(".cfSlug").val()); }
+	function cfAddRow(feed, after) {
+		var uid = String(++cfNext), isNew = !feed;
+		feed = feed || { name: "", slug: "", cats: [], tags: [], full: true, show: true };
+		var spacer = $('<tr class="blockSpacer"><td colspan="2" class="border"></td></tr>').attr("data-ig", "cf-" + uid);
+		var row = $("<tr></tr>").attr({ "data-ig": "cf-" + uid, "data-cf": uid, "data-saved-slug": feed.slug || "" });
+		var title = $('<td align="right" valign="top" class="cfTitle"></td>').append('<i class="fas fa-rss" aria-hidden="true"></i>', $('<span class="cfTitleText"></span>').text(feed.name || "New feed"));
+		var grid = $('<div class="cfGrid"></div>');
+		grid.append($('<label class="cfLabel"></label>').attr("for", "cfName_" + uid).text("Name"),
+			$('<input type="text" class="k-textbox cfName" maxlength="60" autocomplete="off">').attr({ id: "cfName_" + uid, placeholder: "Photography" }).val(feed.name));
+		grid.append($('<label class="cfLabel"></label>').attr("for", "cfSlug_" + uid).text("Address"),
+			$('<div class="cfAddress"></div>').append($('<span class="cfAddressStart"></span>').text(cfData.addressStart.replace(/([\/?])/g, "$1\u200B")).attr("title", cfData.addressStart),
+				$('<input type="text" class="k-textbox cfSlug" maxlength="40" autocomplete="off" spellcheck="false">').attr({ id: "cfSlug_" + uid, placeholder: "photography", "aria-label": "The end of the feed's address" }).val(feed.slug)));
+		grid.append($('<span class="cfLabel">Posts</span>'),
+			$('<div class="cfPickers"></div>').append(
+				$('<div class="cfPicker" title="Categories"></div>').append('<i class="fas fa-folder-open" aria-hidden="true"></i>', $('<select multiple class="cfCats"></select>').attr({ id: "cfCats_" + uid, "aria-label": "The categories this feed has" })),
+				$('<div class="cfPicker" title="Tags"></div>').append('<i class="fas fa-tag" aria-hidden="true"></i>', $('<select multiple class="cfTags"></select>').attr({ id: "cfTags_" + uid, "aria-label": "The tags this feed has" }))));
+		grid.append($('<span class="cfLabel">Each post</span>'),
+			$('<div class="cfChoices"></div>').append(
+				$('<span></span>').append($('<input type="radio" class="k-radio cfFull" value="full">').attr({ id: "cfFull_" + uid, name: "cfMode_" + uid }).prop("checked", feed.full !== false), " ", $("<label></label>").attr("for", "cfFull_" + uid).text("The whole post")),
+				$('<span></span>').append($('<input type="radio" class="k-radio cfShort" value="short">').attr({ id: "cfShort_" + uid, name: "cfMode_" + uid }).prop("checked", feed.full === false), " ", $("<label></label>").attr("for", "cfShort_" + uid).text("A summary"))));
+		grid.append($('<span class="cfLabel"></span>'),
+			$('<div></div>').append($('<input type="checkbox" class="k-checkbox cfShow">').attr("id", "cfShow_" + uid).prop("checked", !!feed.show), " ",
+				$("<label></label>").attr("for", "cfShow_" + uid).text("Show on the site"),
+				$('<span class="k-form-hint cfShowHint">In the Subscribe box in the sidebar, and in each page\'s head, where feed readers look for feeds.</span>')));
+		var line = $('<div class="cfLine"></div>').append($('<span class="k-form-hint cfCount"></span>'),
+			$('<button type="button" class="k-button normalFontWeight cfCopy"><i class="fontAwesomeIcon fas fa-copy"></i><span class="cfButtonText">Copy</span></button>').attr("aria-label", "Copy this feed's address"),
+			$('<button type="button" class="k-button normalFontWeight cfOpen"><i class="fontAwesomeIcon fas fa-arrow-up-right-from-square"></i><span class="cfButtonText">Open</span></button>').attr("aria-label", "Open this feed in a new tab"),
+			$('<button type="button" class="k-button cfIcon cfUp" title="Move up"><i class="fontAwesomeIcon fas fa-arrow-up"></i></button>').attr("aria-label", "Move this feed up"),
+			$('<button type="button" class="k-button cfIcon cfDown" title="Move down"><i class="fontAwesomeIcon fas fa-arrow-down"></i></button>').attr("aria-label", "Move this feed down"),
+			$('<button type="button" class="k-button normalFontWeight cfDelete" title="Take this feed off the list"><i class="fontAwesomeIcon fas fa-trash-can"></i><span class="cfButtonText">Delete</span></button>').attr("aria-label", "Delete this feed"));
+		row.append(title, $("<td></td>").append(grid, line));
+		after.after(spacer, row);
+		$.each([["Cats", cfData.categories, feed.cats, "categories"], ["Tags", cfData.tags, feed.tags, "tags"]], function (i, k) {
+			row.find("select.cf" + k[0]).kendoMultiSelect({
+				dataTextField: "name", dataValueField: "id", dataSource: k[1], value: k[2] || [], autoClose: false, filter: "contains",
+				placeholder: "All " + k[3], noDataTemplate: "The blog has no " + k[3] + " yet.",
+				change: function () { cfPlaceholders(uid); cfRecount(uid); }
+			});
+		});
+		row.attr("data-slug-follows", isNew ? "1" : (cfSlugOf(feed.name) === feed.slug ? "1" : "0"));
+		cfPlaceholders(uid);
+		if (typeof feed.count === "number") { cfShowCount(uid, feed.count); } else { cfRecount(uid); }
+		cfSyncAddress(uid);
+		return row;
+	}
+	function cfSync() {
+		var uids = cfUids();
+		$.each(uids, function (i, uid) {
+			var row = cfRow(uid);
+			row.find(".cfUp").prop("disabled", i === 0).toggleClass("k-state-disabled", i === 0);
+			row.find(".cfDown").prop("disabled", i === uids.length - 1).toggleClass("k-state-disabled", i === uids.length - 1);
+		});
+		cfTable.find('tr[data-ig="cfnone"]').toggle(!uids.length);
+		$("#cfAdd").prop("disabled", uids.length >= cfData.max).toggleClass("k-state-disabled", uids.length >= cfData.max)
+			.attr("title", uids.length >= cfData.max ? "A blog can have up to " + cfData.max + " custom feeds" : "Add a feed to the list");
+		recolor();
+	}
+	function cfDraw(settings) {
+		cfTable.find("tr[data-cf]").each(function () { $(this).find("select").each(function () { var ms = $(this).data("kendoMultiSelect"); if (ms) { ms.destroy(); } }); });
+		cfTable.find('tr[data-ig^="cf-"]').remove();
+		cfTable.find('tr[data-ig="cfloading"]').hide();
+		cfData = settings;
+		var after = cfTable.find('tr[data-ig="cfnone"]');
+		$.each(settings.feeds || [], function (i, feed) { after = cfAddRow(feed, after); });
+		cfSync();
+	}
+	function cfMove(uid, step) {
+		var uids = cfUids(), at = uids.indexOf(uid), to = at + step;
+		if (at < 0 || to < 0 || to >= uids.length) { return; }
+		var rows = cfRowsOf(uid), other = cfRowsOf(uids[to]);
+		if (step < 0) { other.first().before(rows); } else { other.last().after(rows); }
+		cfSync();
+		cfRow(uid).find(step < 0 ? ".cfUp" : ".cfDown").filter(":enabled").focus();
+	}
+	function cfLoad() {
+		call("getCustomFeeds", {}, function (r) {
+			if (!r.success) { $("#cfLoading").text(r.message || "Couldn't be loaded."); return; }
+			cfDraw(r.settings || {});
+		});
+	}
+	$("#cfAdd").on("click", function () {
+		if (cfUids().length >= cfData.max) { return; }
+		var last = cfTable.find('tr[data-ig^="cf-"]').last();
+		var row = cfAddRow(null, last.length ? last : cfTable.find('tr[data-ig="cfnone"]'));
+		cfSync();
+		row.find(".cfName").focus();
+	});
+	cfTable.on("input", ".cfName", function () {
+		var row = $(this).closest("tr"), uid = row.attr("data-cf"), name = $(this).val();
+		row.find(".cfTitleText").text($.trim(name) || "New feed");
+		// The address follows the name until it's changed by hand.
+		if (row.attr("data-slug-follows") === "1") { row.find(".cfSlug").val(cfSlugOf(name)); cfSyncAddress(uid); }
+		$(this).removeClass("cfBad");
+		row.find(".cfProblem").remove();
+	});
+	cfTable.on("input", ".cfSlug", function () {
+		var row = $(this).closest("tr");
+		row.attr("data-slug-follows", "0");
+		$(this).removeClass("cfBad");
+		row.find(".cfProblem").remove();
+		cfSyncAddress(row.attr("data-cf"));
+	});
+	// Tidied as it's left: lower case, dashes for spaces, so what's shown is the address it will have.
+	cfTable.on("change", ".cfSlug", function () { $(this).val(cfSlugOf($(this).val())); cfSyncAddress($(this).closest("tr").attr("data-cf")); });
+	cfTable.on("click", ".cfUp", function () { cfMove($(this).closest("tr").attr("data-cf"), -1); });
+	cfTable.on("click", ".cfDown", function () { cfMove($(this).closest("tr").attr("data-cf"), 1); });
+	cfTable.on("click", ".cfCopy", function () {
+		var text = cfUrlOf($(this).closest("tr").attr("data-cf"));
+		if (navigator.clipboard) { navigator.clipboard.writeText(text).then(function () { galaxieNotify("Copied", "The feed's address is on your clipboard.", "info"); }); }
+	});
+	cfTable.on("click", ".cfOpen", function () { window.open(cfUrlOf($(this).closest("tr").attr("data-cf")), "_blank", "noopener"); });
+	cfTable.on("click", ".cfDelete", function () {
+		var row = $(this).closest("tr"), uid = row.attr("data-cf"), name = $.trim(row.find(".cfName").val()) || "this feed";
+		var saved = !!row.attr("data-saved-slug");
+		var remove = function () {
+			row.find("select").each(function () { var ms = $(this).data("kendoMultiSelect"); if (ms) { ms.destroy(); } });
+			cfRowsOf(uid).remove();
+			cfSync();
+			if (saved) { galaxieNotify("Taken off the list", "Click Save to delete it for good.", "info"); }
+		};
+		if (!saved) { remove(); return; }
+		galaxieConfirm("Delete " + name + "?", "Once you save, its address stops working, and anyone following it gets no new posts.", remove);
+	});
+	$("#cfSave").on("click", function () {
+		var btn = $(this).prop("disabled", true), feeds = [], uids = cfUids();
+		cfTable.find(".cfProblem").remove();
+		cfTable.find(".cfBad").removeClass("cfBad");
+		$.each(uids, function (i, uid) {
+			var row = cfRow(uid);
+			feeds.push({ name: $.trim(row.find(".cfName").val()), slug: cfSlugOf(row.find(".cfSlug").val()), cats: cfValues(uid, "Cats"), tags: cfValues(uid, "Tags"), full: row.find(".cfFull").prop("checked"), show: row.find(".cfShow").prop("checked") });
+		});
+		call("saveCustomFeeds", { feeds: JSON.stringify(feeds) }, function (r) {
+			btn.prop("disabled", false);
+			if (r.problems && r.problems.length) {
+				$.each(r.problems, function (i, p) {
+					var row = cfRow(uids[p.index]);
+					row.find(p.field === "slug" ? ".cfSlug" : ".cfName").addClass("cfBad");
+					row.find(".cfLine").before($('<span class="k-form-hint cfProblem"></span>').text(p.message));
+				});
+				alert2("Not saved", r.message || "Please check the feeds marked in red.");
+				return;
+			}
+			if (!r.success) { alert2("Not saved", r.message || "Please try again."); return; }
+			if (r.settings) { cfDraw(r.settings); }
+			galaxieNotify("Saved", "Your feeds were saved. The ones shown on the site are in the Subscribe box now.", "info");
+		});
+	});
+
 	recolor();
 	pfLoad();
+	cfLoad();
 	drawList();
 	drawTokens();
 })();

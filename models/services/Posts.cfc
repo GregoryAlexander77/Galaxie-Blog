@@ -1714,6 +1714,21 @@ component displayName="Posts" output="true" hint="Posts and pages: reading, savi
 					WHERE TagRef IN (#arguments.params.byTag#)
 					) ");
 			}
+			// A custom feed (2026-12-14): any of these categories or tags, as in getPostFromWhere.cfm.
+			if (structKeyExists(arguments.params,"anyCat") or structKeyExists(arguments.params,"anyTag")) {
+				local.anyCatList = reReplace(reReplace(arguments.params.anyCat ?: "", "[^0-9,]", "", "all"), ",{2,}|^,|,$", "", "all");
+				local.anyTagList = reReplace(reReplace(arguments.params.anyTag ?: "", "[^0-9,]", "", "all"), ",{2,}|^,|,$", "", "all");
+				if (len(local.anyCatList) or len(local.anyTagList)) {
+					writeOutput(" AND (1 = 0 ");
+					if (len(local.anyCatList)) {
+						writeOutput(" OR Post.PostId IN (SELECT PostRef FROM PostCategoryLookup WHERE CategoryRef IN (#local.anyCatList#)) ");
+					}
+					if (len(local.anyTagList)) {
+						writeOutput(" OR Post.PostId IN (SELECT PostRef FROM PostTagLookup WHERE TagRef IN (#local.anyTagList#)) ");
+					}
+					writeOutput(" ) ");
+				}
+			}
 			if (structKeyExists(arguments.params,"byPosted")) {
 				writeOutput(" AND User.UserName = ");
 				cfqueryparam(value=arguments.params.byPosted, cfsqltype="cf_sql_varchar", maxlength="50", list="true");

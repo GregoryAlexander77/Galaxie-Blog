@@ -80,3 +80,34 @@ Other than setting the thisTemplate var, this logic is identical for most of the
 					</form>
 					</cfoutput>
 				</cfif>
+					<!--- Custom feeds (2026-12-14, Integrations > Custom feeds): the ones ticked Show on the site, after the blog's own feed,
+					for anyone who reads with a feed reader instead of email. Only when there's at least one. After the pod's content, whether that's
+					the form above or the theme's own (most themes keep the pod's content in the database, DefaultContent.cfc). --->
+					<cfscript>
+						subscribeFeeds = [];
+						try {
+							if (structKeyExists(application.blog, "customFeeds")) {
+								subscribeFeeds = application.blog.customFeeds.getShownFeeds();
+							}
+						} catch (any cfcatch) {
+							subscribeFeeds = [];
+						}
+					</cfscript>
+					<cfif arrayLen(subscribeFeeds)>
+						<style>
+							.subscribeFeeds { margin: 14px 0 0; padding: 0; list-style: none; }
+							.subscribeFeeds li { padding: 5px 6px; border-radius: 3px; }
+							.subscribeFeeds li:nth-child(even) { background-image: linear-gradient(rgba(128,128,128,.09), rgba(128,128,128,.09)); }
+							.subscribeFeeds i { width: 1.2em; margin-right: 4px; color: #f26522; }
+							.subscribeFeedsTitle { margin: 14px 0 0; }
+						</style>
+						<cfoutput>
+						<div class="subscribeFeedsTitle">Or follow a feed in your feed reader:</div>
+						<ul class="subscribeFeeds">
+							<li><a href="#replaceList(reReplace(application.blogHostUrl, '/+$', '') & '/rss.cfm?mode=full', '&,<,>,"', '&amp;,&lt;,&gt;,&quot;')#" <cfif darkTheme>style="color:whitesmoke"</cfif>><i class="fas fa-rss" aria-hidden="true"></i>Every post</a></li>
+							<cfloop array="#subscribeFeeds#" index="subscribeFeed">
+							<li><a href="#replaceList(subscribeFeed.url, '&,<,>,"', '&amp;,&lt;,&gt;,&quot;')#" title="#encodeForHtml(subscribeFeed.title)#" <cfif darkTheme>style="color:whitesmoke"</cfif>><i class="fas fa-rss" aria-hidden="true"></i>#encodeForHtml(subscribeFeed.name)#</a></li>
+							</cfloop>
+						</ul>
+						</cfoutput>
+					</cfif>

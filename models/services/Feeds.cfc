@@ -17,7 +17,7 @@ component displayName="Feeds" output="true" hint="The RSS and Atom feeds. Split 
 		return javaCast("string", arguments.text).replaceAll("[\x00-\x08\x0B\x0C\x0E-\x1F￾￿]", "");
 	}
 
-	public string function generateRSS(string mode="short" hint="If mode=short, show EXCERPT chars of entries. Otherwise, show all. Note: don't confuse this with the URL.mode for posts. This particular argument only applies to the RSS feed.", numeric excerpt="750" hint="If mode=short, this how many chars to show. The excerpt only applies to the body.", struct params=structNew() hint="Passed to getPost. Note, maxEntries can't be bigger than 30 and is always 9 on the landing page with the card layout.", numeric version="2" hint="Depracated. No longer supporting version 1", string additionalTitle="" hint="Adds a title to the end of your blog title. Used mainly by the cat view.") output="true" hint="Generates RSSa 2 feeds. This was updated and validated in Galaxie Blog 3.0" {
+	public string function generateRSS(string mode="short" hint="If mode=short, show EXCERPT chars of entries. Otherwise, show all. Note: don't confuse this with the URL.mode for posts. This particular argument only applies to the RSS feed.", numeric excerpt="750" hint="If mode=short, this how many chars to show. The excerpt only applies to the body.", struct params=structNew() hint="Passed to getPost. Note, maxEntries can't be bigger than 30 and is always 9 on the landing page with the card layout.", numeric version="2" hint="Depracated. No longer supporting version 1", string additionalTitle="" hint="Adds a title to the end of your blog title. Used mainly by the cat view.", string selfUrl="" hint="A custom feed's own address (2026-12-14, CustomFeeds.cfc), for the atom:link rel=self that feed validators look for. Empty for the blog's usual feeds, which stay exactly as they were.") output="true" hint="Generates RSSa 2 feeds. This was updated and validated in Galaxie Blog 3.0" {
 		// Local to this function. These were in the component's variables scope, which every request shares, and two visitors at the same time overwrote each other's values.
 		var blogTimeZone = "";
 		var blogTimeZoneId = "";
@@ -74,6 +74,8 @@ component displayName="Feeds" output="true" hint="The RSS and Atom feeds. Split 
 			arguments.params.maxEntries = variables.blog.getFeedPostCount();
 		}
 		arguments.params.maxEntries = min(val(arguments.params.maxEntries), 50);
+		// Newest first by the date each post went live (2026-12-14), not the home page's order (Sort Date): see getPostOrderBy.cfm.
+		arguments.params.newestFirst = true;
 		// Allow the feed to be queried by the category alias. This is a new feature added in version GB 3.57. Note: this must use the categoryId, not the category name! This may be a list.
 		if (structKeyExists(url, 'category') and trim(url.category) neq "") {
 			arguments.params.byCat = URL.category;
@@ -127,14 +129,17 @@ component displayName="Feeds" output="true" hint="The RSS and Atom feeds. Split 
 				break;
 			}
 		}
+		// A custom feed's rel=self link (2026-12-14). Nothing at all for the usual feeds.
+		var atomNamespace = len(arguments.selfUrl) ? ' xmlns:atom="http://www.w3.org/2005/Atom"' : "";
+		var atomSelfLink = len(arguments.selfUrl) ? '<atom:link href="' & xmlFormat(arguments.selfUrl) & '" rel="self" type="application/rss+xml" />' : "";
 		savecontent variable="header" {
 			writeOutput("<?xml version=""1.0"" encoding=""utf-8""?>
 
-			<rss version=""2.0"" xmlns:rdf=""http://www.w3.org/1999/02/22-rdf-syntax-ns##"" xmlns:cc=""http://web.resource.org/cc/"" xmlns:itunes=""http://www.itunes.com/dtds/podcast-1.0.dtd"" xmlns:content=""http://purl.org/rss/1.0/modules/content/"">
+			<rss version=""2.0"" xmlns:rdf=""http://www.w3.org/1999/02/22-rdf-syntax-ns##"" xmlns:cc=""http://web.resource.org/cc/"" xmlns:itunes=""http://www.itunes.com/dtds/podcast-1.0.dtd"" xmlns:content=""http://purl.org/rss/1.0/modules/content/""#atomNamespace#>
 
 			<channel>
 			<title>#xmlFormat(instance.blogTitle)##xmlFormat(arguments.additionalTitle)#</title>
-			<link>#StringUtilsObj.trimStr(xmlFormat(application.blogHostUrl))#</link>
+			<link>#StringUtilsObj.trimStr(xmlFormat(application.blogHostUrl))#</link>#atomSelfLink#
 			<description>#xmlFormat(instance.blogDescription)#</description>
 			<language>en</language>
 			<pubDate>#dateFormat(variables.blog.blogNow(),"ddd, dd mmm yyyy") & " " & timeFormat(variables.blog.blogNow(),"HH:mm:ss") & " " & formatRSSOffset(variables.blog.blogNow())#</pubDate>
@@ -303,6 +308,8 @@ component displayName="Feeds" output="true" hint="The RSS and Atom feeds. Split 
 			arguments.params.maxEntries = variables.blog.getFeedPostCount();
 		}
 		arguments.params.maxEntries = min(val(arguments.params.maxEntries), 50);
+		// Newest first by the date each post went live (2026-12-14), not the home page's order (Sort Date): see getPostOrderBy.cfm.
+		arguments.params.newestFirst = true;
 		// ?category= and ?tag= work on this feed too, same as rss.cfm.
 		if (structKeyExists(url, "category") and trim(url.category) neq "") {
 			arguments.params.byCat = url.category;

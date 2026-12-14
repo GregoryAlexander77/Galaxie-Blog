@@ -89,6 +89,8 @@ component displayName="Galaxie" output="true" hint="Galaxie Blog's main cfc. Han
 		this.sharing = createObject("component", application.modelsComponentPath & ".services.Sharing").init();
 		// Your profiles (2026-12-13): the blog's own accounts elsewhere, for the menu, the Follow pod, the footer, rel=me and sameAs.
 		this.socialProfiles = createObject("component", application.modelsComponentPath & ".services.SocialProfiles").init();
+		// Custom feeds (2026-12-14): RSS feeds of the posts with some categories or tags, at <blog>/feed/<name>.
+		this.customFeeds = createObject("component", application.modelsComponentPath & ".services.CustomFeeds").init();
 		this.posts = createObject("component", application.modelsComponentPath & ".services.Posts").init(this);
 		this.comments = createObject("component", application.modelsComponentPath & ".services.Comments").init(this);
 		this.categories = createObject("component", application.modelsComponentPath & ".services.Categories").init(this);
