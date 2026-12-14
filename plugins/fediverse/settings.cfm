@@ -20,7 +20,9 @@ It finds plugin (this plugin's PluginContext) and csrfToken, and talks to Plugin
 </cfscript>
 </cfsilent>
 <style>
-	#fvSettings .fvHandle { display: inline-block; font-weight: 600; word-break: break-all; padding: 3px 10px; border: 1px solid rgba(128,128,128,.45); border-radius: 4px; background-image: linear-gradient(rgba(128,128,128,.06), rgba(128,128,128,.06)); vertical-align: middle; }
+	/* The handle at the text's own size and weight, in a soft box, centred with Copy beside it (owner, 2026-12-14: "this text is still too big"). */
+	#fvSettings .fvHandleLine { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+	#fvSettings .fvHandle { display: inline-block; font: inherit; font-weight: normal; line-height: 1.4; word-break: break-all; padding: 2px 8px; border: 1px solid rgba(128,128,128,.45); border-radius: 4px; background-image: linear-gradient(rgba(128,128,128,.06), rgba(128,128,128,.06)); }
 	#fvSettings .fvPicture { display: flex; gap: 6px; align-items: center; }
 	#fvSettings .fvPicture input[type=text] { flex: 1; min-width: 0; }
 	#fvSettings .fvPicture img { width: 34px; height: 34px; object-fit: cover; border-radius: 4px; border: 1px solid rgba(128,128,128,.45); }
@@ -44,7 +46,7 @@ It finds plugin (this plugin's PluginContext) and csrfToken, and talks to Plugin
 		<h4 class="adminBlockHeading">Fediverse</h4>
 		<p>People on Mastodon and the rest of the fediverse can follow the blog as an account. New public posts reach their feed a couple
 		of minutes after they go live, and their replies come back as comments. <a href="#fvStatus.helpUrl#" target="_blank" rel="noopener">Learn more</a></p>
-		<p>The blog's handle: <span class="fvHandle">#encodeForHtml(fvStatus.handle)#</span>
+		<p class="fvHandleLine"><span>The blog's handle:</span> <span class="fvHandle">#encodeForHtml(fvStatus.handle)#</span>
 		<button type="button" class="k-button normalFontWeight" id="fvCopy" title="Copy the handle">Copy</button></p>
 		<p>#fvStatus.followers# follower<cfif fvStatus.followers neq 1>s</cfif><cfif fvStatus.queued> &middot; #fvStatus.queued# message<cfif fvStatus.queued neq 1>s</cfif> waiting to be sent</cfif>.</p>
 		<div class="fvButtons igEndButtons">
