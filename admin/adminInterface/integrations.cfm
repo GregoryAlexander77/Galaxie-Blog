@@ -1138,7 +1138,7 @@ plugins' cards, in their plugin.json order), then Webhooks, then API and tokens.
 		clearTimeout(cfCountTimers[uid]);
 		cfRow(uid).find(".cfCount").text("Counting...");
 		cfCountTimers[uid] = setTimeout(function () {
-			call("countCustomFeedPosts", { cats: cfValues(uid, "Cats").join(","), tags: cfValues(uid, "Tags").join(",") }, function (r) {
+			call("countCustomFeedPosts", { cats: cfValues(uid, "Cats").join(","), tags: cfValues(uid, "Tags").join(","), feedId: cfRow(uid).attr("data-feed-id") || "" }, function (r) {
 				if (r && r.success) { cfShowCount(uid, r.count); } else { cfRow(uid).find(".cfCount").text(""); }
 			});
 		}, 300);
@@ -1157,7 +1157,7 @@ plugins' cards, in their plugin.json order), then Webhooks, then API and tokens.
 		var uid = String(++cfNext), isNew = !feed;
 		feed = feed || { name: "", slug: "", cats: [], tags: [], full: true, show: true };
 		var spacer = $('<tr class="blockSpacer"><td colspan="2" class="border"></td></tr>').attr("data-ig", "cf-" + uid);
-		var row = $("<tr></tr>").attr({ "data-ig": "cf-" + uid, "data-cf": uid, "data-saved-slug": feed.slug || "" });
+		var row = $("<tr></tr>").attr({ "data-ig": "cf-" + uid, "data-cf": uid, "data-saved-slug": feed.slug || "", "data-feed-id": feed.id || "" });
 		var title = $('<td align="right" valign="top" class="cfTitle"></td>').append('<i class="fas fa-rss" aria-hidden="true"></i>', $('<span class="cfTitleText"></span>').text(feed.name || "New feed"));
 		var grid = $('<div class="cfGrid"></div>');
 		grid.append($('<label class="cfLabel"></label>').attr("for", "cfName_" + uid).text("Name"),
@@ -1282,7 +1282,7 @@ plugins' cards, in their plugin.json order), then Webhooks, then API and tokens.
 		cfTable.find(".cfBad").removeClass("cfBad");
 		$.each(uids, function (i, uid) {
 			var row = cfRow(uid);
-			feeds.push({ name: $.trim(row.find(".cfName").val()), slug: cfSlugOf(row.find(".cfSlug").val()), cats: cfValues(uid, "Cats"), tags: cfValues(uid, "Tags"), full: row.find(".cfFull").prop("checked"), show: row.find(".cfShow").prop("checked") });
+			feeds.push({ id: row.attr("data-feed-id") || "", name: $.trim(row.find(".cfName").val()), slug: cfSlugOf(row.find(".cfSlug").val()), cats: cfValues(uid, "Cats"), tags: cfValues(uid, "Tags"), full: row.find(".cfFull").prop("checked"), show: row.find(".cfShow").prop("checked") });
 		});
 		call("saveCustomFeeds", { feeds: JSON.stringify(feeds) }, function (r) {
 			btn.prop("disabled", false);

@@ -1714,10 +1714,21 @@ component displayName="Posts" output="true" hint="Posts and pages: reading, savi
 					WHERE TagRef IN (#arguments.params.byTag#)
 					) ");
 			}
-			// A custom feed (2026-12-14): any of these categories or tags, as in getPostFromWhere.cfm.
-			if (structKeyExists(arguments.params,"anyCat") or structKeyExists(arguments.params,"anyTag")) {
+			// A custom feed (2026-12-14): any of these categories or tags and in the main feed, or picked into it in Edit Post, never one
+			// picked out of it: as in getPostFromWhere.cfm.
+			if (structKeyExists(arguments.params,"customFeed") or structKeyExists(arguments.params,"anyCat") or structKeyExists(arguments.params,"anyTag")) {
 				local.anyCatList = reReplace(reReplace(arguments.params.anyCat ?: "", "[^0-9,]", "", "all"), ",{2,}|^,|,$", "", "all");
 				local.anyTagList = reReplace(reReplace(arguments.params.anyTag ?: "", "[^0-9,]", "", "all"), ",{2,}|^,|,$", "", "all");
+				local.feedAddList = reReplace(reReplace(arguments.params.feedAdd ?: "", "[^0-9,]", "", "all"), ",{2,}|^,|,$", "", "all");
+				local.feedDropList = reReplace(reReplace(arguments.params.feedDrop ?: "", "[^0-9,]", "", "all"), ",{2,}|^,|,$", "", "all");
+				writeOutput(" AND (( ");
+				if (structKeyExists(arguments.params,"customFeed")) {
+					writeOutput(" (Post.DisplayOnRss IS NULL OR Post.DisplayOnRss = ");
+					cfqueryparam(value="1", cfsqltype="cf_sql_bit");
+					writeOutput(") ");
+				} else {
+					writeOutput(" 1 = 1 ");
+				}
 				if (len(local.anyCatList) or len(local.anyTagList)) {
 					writeOutput(" AND (1 = 0 ");
 					if (len(local.anyCatList)) {
@@ -1727,6 +1738,14 @@ component displayName="Posts" output="true" hint="Posts and pages: reading, savi
 						writeOutput(" OR Post.PostId IN (SELECT PostRef FROM PostTagLookup WHERE TagRef IN (#local.anyTagList#)) ");
 					}
 					writeOutput(" ) ");
+				}
+				writeOutput(" ) ");
+				if (len(local.feedAddList)) {
+					writeOutput(" OR Post.PostId IN (#local.feedAddList#) ");
+				}
+				writeOutput(" ) ");
+				if (len(local.feedDropList)) {
+					writeOutput(" AND Post.PostId NOT IN (#local.feedDropList#) ");
 				}
 			}
 			if (structKeyExists(arguments.params,"byPosted")) {

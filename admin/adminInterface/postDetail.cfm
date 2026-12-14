@@ -733,7 +733,9 @@
 					allowComment: $('#allowComment').is(':checked'), // checkbox boolean value.
 					promote: $('#promote').is(':checked'), // checkbox boolean value.
 					<!--- Only present in the DOM for a Post, same as promote above - jQuery on a missing selector safely returns false rather than throwing. --->
-					displayOnRss: $('#displayOnRss').is(':checked'), // checkbox boolean value.
+					displayOnRss: $('#displayOnRss').is(':checked'), // checkbox boolean value (the Feeds row's Main feed tile since 2026-12-14).
+					<!--- The Feeds row's custom feed picks (2026-12-14); none for a page. --->
+					postFeeds: typeof window.galaxiePostFeeds === "function" && $("#pfFeeds").length ? window.galaxiePostFeeds() : "",
 					// Who can read this (2026-11-19): '' = everyone, members, or groups:,1,4, (step 3; checked again on the server).
 					readAccess: galaxieReadAccess('readAccess'),
 					remove: $('#remove').is(':checked'), // checkbox boolean value.
@@ -1600,7 +1602,7 @@
 		<td align="center" class="<cfoutput>#thisContentClass#</cfoutput>" <cfif smallScreen>colspan="2"</cfif>>
 			<table align="center" class="<cfoutput>#thisContentClass#</cfoutput>" width="100%" cellpadding="5" cellspacing="0" border="0">
 				<tr>
-					<td width="20%" align="left">
+					<td width="25%" align="left">
 						<cfsilent>
 							<!--- This field may not be defined (it may be null in the database) --->
 							<cfscript>
@@ -1614,7 +1616,7 @@
 						<input class="k-checkbox" id="released" name="released" type="checkbox" <cfif released>checked</cfif> class="normalFontWeight">
 						<label for="released">Released</label>
 					</td>
-					<td width="20%" align="left">
+					<td width="25%" align="left">
 						<cfsilent>
 							<!--- This field may not be defined (it may be null in the database) --->
 							<cfscript>
@@ -1634,8 +1636,8 @@
 						<label for="allowComment">Allow Comments</label>
 					</td>
 				<cfif not getPost[1]['IsPage']>
-					<!--- RSS/Promote only apply to a blog post, not a Page. Promote comes before Include in Feed (owner, 2026-11-20; it was the other way round). --->
-					<td width="20%" align="left">
+					<!--- Promote only applies to a blog post, not a Page. Include in Feed is in the Feeds row now, as the Main feed tile (owner, 2026-12-14). --->
+					<td width="25%" align="left">
 						<cfsilent>
 						<!--- This field may not be defined (it may be null in the database) --->
 						<cfscript>
@@ -1649,26 +1651,8 @@
 						<input class="k-checkbox" id="promote" name="promote" type="checkbox" <cfif promote>checked</cfif> class="normalFontWeight">
 						<label for="promote">Promote</label>
 					</td>
-					<td width="20%" align="left" <cfif smallScreen>style="display:none;"</cfif>>
-						<cfsilent>
-							<!--- This field may not be defined (it may be null in the database) --->
-							<cfscript>
-								if (structKeyExists(getPost[1], "DisplayOnRss")) {
-									displayOnRss = getPost[1]["DisplayOnRss"];
-								} else {
-									displayOnRss = true;
-								}
-							</cfscript>
-						</cfsilent>
-						<!--- Hidden (not removed) on mobile, per feedback - no room there, but the checkbox still needs
-						to exist in the DOM so its current value keeps submitting unchanged; removing it outright would
-						make $('#displayOnRss').is(':checked') always read false and silently turn RSS off on every
-						save made from a phone. --->
-						<input class="k-checkbox" id="displayOnRss" name="displayOnRss" type="checkbox" <cfif displayOnRss>checked</cfif> class="normalFontWeight">
-						<label for="displayOnRss">Include in Feed</label>
-					</td>
 				</cfif><!---<cfif not getPost[1]['IsPage']>--->
-					<td width="20%" align="left">
+					<td width="25%" align="left">
 						<cfsilent>
 							<!--- This field may not be defined (it may be null in the database) --->
 							<cfscript>
@@ -1683,10 +1667,9 @@
 						<input class="k-checkbox" id="remove" name="remove" type="checkbox" <cfif remove>checked</cfif> class="normalFontWeight" <cfif !postRemoved>onClick="confirmPostRemoval()"</cfif>>
 						<label for="remove">Remove</label>
 					</td>
-					<!--- Put 2 empty cells for pages, since they skip both the RSS and Promote cells above. --->
+					<!--- An empty cell for pages, since they skip the Promote cell above, so the boxes line up the same. --->
 				<cfif getPost[1]['IsPage']>
-					<td width="20%" align="left"></td>
-					<td width="20%" align="left"></td>
+					<td width="25%" align="left"></td>
 				</cfif>
 				</tr>
 			</table>
@@ -1792,6 +1775,171 @@
 	</cfif>
 	<!--- Pages have no related-posts concept. --->
 	</cfif><!---<cfif not getPost[1]['IsPage']>--->
+	<!--- Feeds (2026-12-14, owner: "can we add an individual post to a feed or a group of feeds in the post editor?" and "take the
+	include in feed checkbox off as long as the main feed is checked in the new ui"). A blog post's row of tiles, like Social media below:
+	Main feed first, which is the post's Include in feed (Post.DisplayOnRss: the blog's RSS and Atom feeds, rss.cfm and atom.cfm, and
+	nothing else), then a tile for each custom feed (Integrations > Custom feeds; models/services/CustomFeeds.cfc). The custom tiles
+	start ticked from each feed's categories and tags (and Main feed: a post left out of the main feed is left out of them too) and
+	follow the Categories and Tags boxes until the author changes one; then the author's picks are kept, and "Use the feed rules" brings
+	the rules back. Saved with the post (savePost's postFeeds). --->
+	<cfif not getPost[1]['IsPage']>
+	<cfsilent>
+	<cfscript>
+		if (structKeyExists(getPost[1], "DisplayOnRss") and isBoolean(getPost[1]["DisplayOnRss"])) {
+			displayOnRss = getPost[1]["DisplayOnRss"];
+		} else {
+			displayOnRss = true;
+		}
+		pfState = { "feeds": [], "chosen": false, "picks": {} };
+		try {
+			if (structKeyExists(application.blog, "customFeeds")) {
+				pfState = application.blog.customFeeds.getPostState(val(getPost[1]['PostId']));
+			}
+		} catch (any cfcatch) {
+			pfState = { "feeds": [], "chosen": false, "picks": {} };
+		}
+		pfTagIds = "";
+		for (pfTag in (isArray(getSelectedTags ?: "") ? getSelectedTags : [])) {
+			pfTagIds = listAppend(pfTagIds, pfTag['TagId']);
+		}
+	</cfscript>
+	</cfsilent>
+	<cfoutput>
+	  <!-- Border -->
+	  <tr height="2px">
+		  <td align="left" valign="top" colspan="#thisColSpan#" class="#thisContentClass#"></td>
+	  </tr>
+	  <cfset thisContentClass = HtmlUtilsObj.getKendoClass(thisContentClass)>
+	  <tr height="2px">
+		  <td align="left" valign="top" colspan="2" class="border #thisContentClass#"></td>
+	  </tr>
+	  <cfsavecontent variable="pfTiles">
+		<div class="galaxieChoiceTiles<cfif smallScreen> pfSmall</cfif>" id="pfFeeds" role="group" aria-label="Feeds">
+			<div class="shareNetworkTile pfTile pfMain" title="The blog's own feed (RSS and Atom), which has every post you leave ticked here. Social media, the fediverse and search engines have their own settings.">
+				<input class="k-checkbox" id="displayOnRss" name="displayOnRss" type="checkbox"<cfif displayOnRss> checked</cfif>>
+				<label for="displayOnRss"><i class="fas fa-rss shareNetworkIcon" aria-hidden="true"></i> Main feed</label>
+			</div>
+		<cfloop array="#pfState.feeds#" index="pfFeed">
+			<div class="shareNetworkTile pfTile" data-feed="#encodeForHtmlAttribute(pfFeed.id)#" title="#encodeForHtmlAttribute(arrayLen(pfFeed.cats) or arrayLen(pfFeed.tags) ? pfFeed.name & ' takes some categories or tags only (Integrations, Custom feeds).' : pfFeed.name & ' takes every post in the main feed.')#">
+				<input type="checkbox" class="k-checkbox pfPick" id="pfPick_#encodeForHtmlAttribute(pfFeed.id)#" value="#encodeForHtmlAttribute(pfFeed.id)#"<cfif pfState.chosen and structKeyExists(pfState.picks, pfFeed.id) and pfState.picks[pfFeed.id]> checked</cfif>>
+				<label for="pfPick_#encodeForHtmlAttribute(pfFeed.id)#"><i class="fas fa-rss-square shareNetworkIcon" aria-hidden="true"></i> #encodeForHtml(pfFeed.name)#</label>
+			</div>
+		</cfloop>
+			<div class="k-form-hint pfHint">
+				<span id="pfWhy"></span>
+				<a href="##" id="pfReset" style="display: none" title="Tick the custom feeds again from their categories and tags (Integrations, Custom feeds)">Use the feed rules</a>
+			</div>
+		</div>
+	  </cfsavecontent>
+	<cfif smallScreen>
+	  <tr valign="middle">
+		<td class="#thisContentClass#" colspan="2"><span class="pfLabel">Feeds:</span></td>
+	  </tr>
+	  <tr>
+		<td class="#thisContentClass#" colspan="2">#pfTiles#</td>
+	  </tr>
+	<cfelse>
+	  <tr valign="middle">
+		<td align="right" valign="top" class="#thisContentClass# pfLabelCell" style="width: 10%"><span class="pfLabel">Feeds:</span></td>
+		<td align="left" class="#thisContentClass#">#pfTiles#</td>
+	  </tr>
+	</cfif>
+	</cfoutput>
+	<style>
+		/* As Social media's tiles (plugins/autopost/postEditor.cfm): one row, the note beside the tiles, under them when there's no room. */
+		#pfFeeds { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; max-width: 95%; margin-bottom: 6px; }
+		#pfFeeds .shareNetworkTile { flex: 0 1 auto; min-width: min(11em, 100%); box-sizing: border-box; }
+		#pfFeeds .pfHint { flex: 1 1 14em; margin: 0; }
+		#pfFeeds.pfSmall .shareNetworkTile, #pfFeeds.pfSmall .pfHint { flex: 1 1 100%; }
+		#pfFeeds .shareNetworkTile label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+		td.pfLabelCell { padding-top: 19px; }
+		.pfHint a { display: inline-block; margin-left: 4px; white-space: nowrap; }
+	</style>
+	<script>
+	(function () {
+		var box = $("#pfFeeds");
+		var feeds = <cfoutput>#serializeJSON(pfState.feeds)#</cfoutput>;
+		var startCategories = "<cfoutput>#encodeForJavaScript(thisSelectedCategoryIdList)#</cfoutput>";
+		var startTags = "<cfoutput>#encodeForJavaScript(pfTagIds)#</cfoutput>";
+		var chosen = <cfoutput>#pfState.chosen ? "true" : "false"#</cfoutput>;
+		var lastTerms = null;
+		function idsOf(which, start, field) {
+			var picker = $(which).data("kendoMultiSelect");
+			var ids = picker ? picker.value() : start.split(",");
+			return $.grep($.map(ids, function (id) { return String(id !== null && typeof id === "object" ? id[field] : id); }), function (id) { return id !== "" && id !== "undefined"; });
+		}
+		function categories() { return idsOf("#postCategories", startCategories, "CategoryId"); }
+		function tags() { return idsOf("#postTags", startTags, "TagId"); }
+		function main() { return $("#displayOnRss").is(":checked"); }
+		function terms() { return categories().join(",") + "|" + tags().join(",") + "|" + main(); }
+		// A feed's rule: in the main feed, and one of its categories or tags (every such post when it has neither).
+		function takes(feed, cats, tagIds) {
+			var rule = $.map(feed.cats || [], function (id) { return String(id); });
+			var tagRule = $.map(feed.tags || [], function (id) { return String(id); });
+			var i;
+			if (!main()) { return false; }
+			if (!rule.length && !tagRule.length) { return true; }
+			for (i = 0; i < cats.length; i++) { if (rule.indexOf(cats[i]) >= 0) { return true; } }
+			for (i = 0; i < tagIds.length; i++) { if (tagRule.indexOf(tagIds[i]) >= 0) { return true; } }
+			return false;
+		}
+		function tell() {
+			var words;
+			if (!feeds.length) {
+				words = main() ? "In the blog's feed (RSS and Atom). Untick to leave this post out of it." : "Left out of the blog's feed (RSS and Atom).";
+			} else if (chosen) {
+				words = "Your own picks for the custom feeds.";
+			} else if (!main()) {
+				words = "Left out of the blog's feed, so out of the custom feeds too, unless you tick one.";
+			} else {
+				words = "Custom feeds ticked from their categories and tags; change them for this post if you like.";
+			}
+			$("#pfWhy").text(words);
+			$("#pfReset").toggle(chosen && feeds.length > 0);
+		}
+		function useRules() {
+			var cats = categories(), tagIds = tags();
+			lastTerms = terms();
+			$.each(feeds, function (i, feed) { box.find('.pfPick[value="' + feed.id + '"]').prop("checked", takes(feed, cats, tagIds)); });
+		}
+		function follow() { if (!chosen && terms() !== lastTerms) { useRules(); } tell(); }
+		box.on("change", ".pfPick", function () { chosen = true; tell(); });
+		$("#displayOnRss").on("change", function () { follow(); });
+		$("#pfReset").on("click", function (e) { e.preventDefault(); chosen = false; useRules(); tell(); });
+		$.each(["#postCategories", "#postTags"], function (i, which) {
+			var tries = 0;
+			(function bind() {
+				var picker = $(which).data("kendoMultiSelect");
+				if (picker) { picker.bind("change", function () { setTimeout(follow, 0); }); } else if (tries++ < 50 && $(which).length) { setTimeout(bind, 200); }
+			})();
+		});
+		// "Feeds:" lines up with the middle of the first row of tiles.
+		function alignLabel() {
+			var cell = $("td.pfLabelCell"), label = cell.find(".pfLabel")[0], tile = box.find(".pfTile")[0];
+			if (!label || !tile || !tile.offsetHeight) { return; }
+			var t = tile.getBoundingClientRect(), l = label.getBoundingClientRect();
+			var shift = Math.round((t.top + t.height / 2) - (l.top + l.height / 2));
+			if (Math.abs(shift) > 1) { cell.css("padding-top", Math.max(0, parseFloat(cell.css("padding-top")) + shift) + "px"); }
+		}
+		var watch = setInterval(function () {
+			if (!document.body.contains(box[0])) { clearInterval(watch); return; }
+			if (!chosen && terms() !== lastTerms) { useRules(); tell(); }
+			alignLabel();
+		}, 700);
+		alignLabel();
+		if (!chosen) { useRules(); }
+		tell();
+		// Read by postDetails() when the post is saved.
+		window.galaxiePostFeeds = function () {
+			var picks = {};
+			box.find(".pfPick").each(function () { picks[this.value] = this.checked; });
+			return JSON.stringify({ chosen: chosen, feeds: picks });
+		};
+	})();
+	</script>
+	<cfelse>
+	<cfset displayOnRss = false>
+	</cfif>
 	<!--- Plugins' sections (2026-12-13, models/services/Plugins.cfc getPostEditorSections): each plugin that is on and has a postEditor.cfm
 	writes its own rows here, eg. Auto-post's "Post to social media" tiles. It finds plugin (its PluginContext), postEditorPost ({ id,
 	isPage, released, categoryIds }), thisContentClass and thisColSpan (it moves thisContentClass on for each row it adds, so the colors

@@ -185,14 +185,14 @@ component displayName="Integrations" extends="ApiBase" output="false" hint="Outg
 		return answer({ "success": true, "settings": application.blog.customFeeds.getForAdmin() });
 	}
 
-	remote string function countCustomFeedPosts(string csrfToken = "", string cats = "", string tags = "") returnformat="plain" output="false" hint="How many posts a feed with these categories and tags (lists of ids) would have, while it's being changed. { success, count }." {
+	remote string function countCustomFeedPosts(string csrfToken = "", string cats = "", string tags = "", string feedId = "") returnformat="plain" output="false" hint="How many posts a feed with these categories and tags (lists of ids) would have, while it's being changed. { success, count }." {
 		if (not allowed(arguments.csrfToken)) {
 			return refused();
 		}
 		if (not structKeyExists(application.blog, "customFeeds")) {
 			return answer({ "success": false, "count": 0 });
 		}
-		return answer({ "success": true, "count": javaCast("int", application.blog.customFeeds.countPosts(arguments.cats, arguments.tags)) });
+		return answer({ "success": true, "count": javaCast("int", application.blog.customFeeds.countPosts(arguments.cats, arguments.tags, reFind("^[a-z0-9-]{1,50}$", arguments.feedId) ? arguments.feedId : "")) });
 	}
 
 	remote string function saveCustomFeeds(string csrfToken = "", string feeds = "[]") returnformat="plain" output="false" hint="Saves every custom feed at once, in this order (feeds: JSON, [{ name, slug, cats, tags, full, show }]). { success, message, problems, settings }." {

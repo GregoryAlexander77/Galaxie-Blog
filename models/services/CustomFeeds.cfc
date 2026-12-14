@@ -18,10 +18,22 @@
 	so each feed is several settings: customFeedCount, and for each feed n (1, 2... in the owner's order) customFeed_<n>_name,
 	_slug, _cats and _tags (lists of ids), _full (1 or 0) and _show (1 or 0). Read once into application.galaxieCustomFeeds and kept
 	until they are saved. Reached as application.blog.customFeeds.
+
+	Each feed also has an id (customFeed_<n>_id) that stays the same when it is renamed or moved, for the posts' own picks below.
+	A feed saved before ids existed goes by "s-" and its address until it is next saved.
+
+	A post's own picks (2026-12-14, owner: "add an individual post to a feed or a group of feeds in the post editor"): Edit Post has a
+	Feeds row, a tile for the blog's main feed (the post's Include in feed, Post.DisplayOnRss) and one for each custom feed. The custom
+	tiles start from each feed's rule; when the author changes one, the post's picks are kept, one record a feed (the plugin record store,
+	models/services/PluginRecords.cfc, owner "galaxie-customfeeds", kind postFeed, key <postId>-<feedId>, ref1 the feed's id, ref2 the
+	post's id, body { in: true|false }). A pick of true puts the post in that feed even when the rule doesn't take it; false keeps it out
+	even when the rule does. With no picks, the rule decides, and a post left out of the main feed is left out of the custom feeds too
+	(as before). The feed itself (rss.cfm, getPostFromWhere.cfm) and the count in Integrations both go by the picks.
 */
 component displayName="CustomFeeds" output="false" hint="Custom feeds (2026-12-14): RSS feeds of the posts with some categories or tags, at <blog>/feed/<name>. Reached as application.blog.customFeeds." {
 
 	variables.maxFeeds = 20;
+	variables.recordOwner = "galaxie-customfeeds";
 
 	public any function init() output="false" {
 		// Made again by a reinit: read the settings again too.
@@ -50,7 +62,9 @@ component displayName="CustomFeeds" output="false" hint="Custom feeds (2026-12-1
 				if (not len(slug)) {
 					continue;
 				}
+				var feedId = lCase(trim(toString(application.events.getSetting(0, "customFeed_" & n & "_id", ""))));
 				arrayAppend(feeds, {
+					"id": reFind("^[a-z0-9-]{1,50}$", feedId) ? feedId : "s-" & slug,
 					"name": toString(application.events.getSetting(0, "customFeed_" & n & "_name", slug)),
 					"slug": slug,
 					"cats": idArray(application.events.getSetting(0, "customFeed_" & n & "_cats", "")),
@@ -136,10 +150,12 @@ component displayName="CustomFeeds" output="false" hint="Custom feeds (2026-12-1
 	}
 
 	/**
-	 * @hint What getPost needs to choose a feed's posts (getPostFromWhere.cfm anyCat and anyTag): nothing when neither is picked.
+	 * @hint What getPost needs to choose a feed's posts (getPostFromWhere.cfm): anyCat and anyTag (the rule; neither when it takes every
+	 * post), feedAdd and feedDrop (the posts' own picks, lists of post ids) and customFeed.
 	 */
 	public struct function postParams(required struct feed) output="false" {
-		var out = {};
+		var picks = feedPicks(arguments.feed.id ?: "");
+		var out = { "customFeed": true, "feedAdd": arrayToList(picks.add), "feedDrop": arrayToList(picks.drop) };
 		if (arrayLen(arguments.feed.cats) or arrayLen(arguments.feed.tags)) {
 			out.anyCat = arrayToList(arguments.feed.cats);
 			out.anyTag = arrayToList(arguments.feed.tags);
@@ -148,25 +164,100 @@ component displayName="CustomFeeds" output="false" hint="Custom feeds (2026-12-1
 	}
 
 	/**
-	 * @hint How many posts a feed with these categories and tags has: live blog posts (not pages), not left out of feeds (the post's
-	 * Display on RSS box), with one of the categories or one of the tags; every such post when neither is given.
+	 * @hint The posts picked into a feed and out of it in Edit Post: { add: [post ids], drop: [post ids] }.
 	 */
-	public numeric function countPosts(any cats = [], any tags = []) output="false" {
+	public struct function feedPicks(required string feedId) output="false" {
+		var out = { "add": [], "drop": [] };
+		var row = "";
+		if (not len(arguments.feedId)) {
+			return out;
+		}
+		try {
+			for (row in application.blog.pluginRecords.find(variables.recordOwner, "postFeed", { ref1: arguments.feedId, max: 1000 })) {
+				if (reFind("^[0-9]{1,9}$", row._ref2 ?: "")) {
+					if (structKeyExists(row, "in") and isBoolean(row["in"]) and row["in"]) {
+						arrayAppend(out.add, int(row._ref2));
+					} else {
+						arrayAppend(out.drop, int(row._ref2));
+					}
+				}
+			}
+		} catch (any cfcatch) {
+			cflog(file = "galaxieBlogErrors", type = "warning", text = "Custom feeds: the posts' picks could not be read: #cfcatch.message#");
+		}
+		return out;
+	}
+
+	/**
+	 * @hint For Edit Post's Feeds row: every feed ({ id, name, cats, tags }) and this post's own picks ({ chosen, feeds: { id: true|false } }).
+	 */
+	public struct function getPostState(required numeric postId) output="false" {
+		var out = { "feeds": [], "chosen": javaCast("boolean", false), "picks": {} };
+		var feed = "";
+		var row = "";
+		for (feed in getFeeds()) {
+			arrayAppend(out.feeds, { "id": feed.id, "name": feed.name, "cats": feed.cats, "tags": feed.tags });
+		}
+		if (arguments.postId gt 0 and arrayLen(out.feeds)) {
+			try {
+				for (row in application.blog.pluginRecords.find(variables.recordOwner, "postFeed", { ref2: int(arguments.postId), max: 1000 })) {
+					out.picks[row._ref1] = javaCast("boolean", structKeyExists(row, "in") and isBoolean(row["in"]) and row["in"]);
+					out.chosen = javaCast("boolean", true);
+				}
+			} catch (any cfcatch) {}
+		}
+		return out;
+	}
+
+	/**
+	 * @hint Saves a post's own picks from Edit Post: picks = { chosen, feeds: { feedId: true|false } }. Not chosen ("Use the feed rules")
+	 * removes them, so the feeds' rules decide again.
+	 */
+	public void function savePostPicks(required numeric postId, required struct picks) output="false" {
+		var feed = "";
+		var id = int(arguments.postId);
+		var wanted = isStruct(arguments.picks.feeds ?: "") ? arguments.picks.feeds : {};
+		if (id le 0) {
+			return;
+		}
+		application.blog.pluginRecords.deleteMany(variables.recordOwner, "postFeed", { ref2: id });
+		if (not (isBoolean(arguments.picks.chosen ?: "") and arguments.picks.chosen)) {
+			return;
+		}
+		for (feed in getFeeds()) {
+			if (structKeyExists(wanted, feed.id) and isBoolean(wanted[feed.id])) {
+				application.blog.pluginRecords.save(variables.recordOwner, "postFeed", id & "-" & feed.id, { "in": javaCast("boolean", wanted[feed.id]) }, { ref1: feed.id, ref2: id });
+			}
+		}
+	}
+
+	/**
+	 * @hint How many posts a feed with these categories and tags has: live blog posts (not pages), in the main feed (the post's
+	 * Include in feed), with one of the categories or one of the tags (every such post when neither is given); and, for a saved feed
+	 * (feedId), the posts picked into it in Edit Post, less the ones picked out of it.
+	 */
+	public numeric function countPosts(any cats = [], any tags = [], string feedId = "") output="false" {
 		var catList = arrayToList(idArray(arguments.cats));
 		var tagList = arrayToList(idArray(arguments.tags));
+		var picks = feedPicks(arguments.feedId);
 		var hql = "SELECT count(Post.PostId) FROM Post as Post WHERE Post.BlogRef = #int(application.BlogDbObj.getBlogId())#
 			AND Post.Remove = :no AND Post.Released = :yes AND (Post.IsPage = :no OR Post.IsPage IS NULL) AND Post.IsBlogPost = :yes
-			AND Post.Title IS NOT NULL AND Post.DatePosted IS NOT NULL AND (Post.DisplayOnRss IS NULL OR Post.DisplayOnRss = :yes)";
+			AND Post.Title IS NOT NULL AND Post.DatePosted IS NOT NULL";
+		var rule = "(Post.DisplayOnRss IS NULL OR Post.DisplayOnRss = :yes)";
 		var rows = [];
 		if (len(catList) or len(tagList)) {
-			hql &= " AND (1 = 0";
+			rule &= " AND (1 = 0";
 			if (len(catList)) {
-				hql &= " OR Post.PostId IN (SELECT PostRef FROM PostCategoryLookup WHERE CategoryRef IN (#catList#))";
+				rule &= " OR Post.PostId IN (SELECT PostRef FROM PostCategoryLookup WHERE CategoryRef IN (#catList#))";
 			}
 			if (len(tagList)) {
-				hql &= " OR Post.PostId IN (SELECT PostRef FROM PostTagLookup WHERE TagRef IN (#tagList#))";
+				rule &= " OR Post.PostId IN (SELECT PostRef FROM PostTagLookup WHERE TagRef IN (#tagList#))";
 			}
-			hql &= ")";
+			rule &= ")";
+		}
+		hql &= " AND ((" & rule & ")" & (arrayLen(picks.add) ? " OR Post.PostId IN (#arrayToList(picks.add)#)" : "") & ")";
+		if (arrayLen(picks.drop)) {
+			hql &= " AND Post.PostId NOT IN (#arrayToList(picks.drop)#)";
 		}
 		try {
 			rows = ormExecuteQuery(hql, { "yes": true, "no": false });
@@ -191,9 +282,9 @@ component displayName="CustomFeeds" output="false" hint="Custom feeds (2026-12-1
 		out.addressStart = reReplace(feedUrl("x"), "x$", "");
 		for (feed in getFeeds()) {
 			arrayAppend(out.feeds, {
-				"name": feed.name, "slug": feed.slug, "cats": feed.cats, "tags": feed.tags,
+				"id": feed.id, "name": feed.name, "slug": feed.slug, "cats": feed.cats, "tags": feed.tags,
 				"full": javaCast("boolean", feed.full), "show": javaCast("boolean", feed.show),
-				"url": feedUrl(feed.slug), "count": javaCast("int", countPosts(feed.cats, feed.tags))
+				"url": feedUrl(feed.slug), "count": javaCast("int", countPosts(feed.cats, feed.tags, feed.id))
 			});
 		}
 		return out;
@@ -215,6 +306,10 @@ component displayName="CustomFeeds" output="false" hint="Custom feeds (2026-12-1
 		var n = 0;
 		var knownCats = idSet("Category");
 		var knownTags = idSet("Tag");
+		var ids = {};
+		var oldIds = {};
+		var nextId = val(application.events.getSetting(0, "customFeedNextId", "0"));
+		var feedId = "";
 		if (arrayLen(arguments.typed) gt variables.maxFeeds) {
 			return { "success": false, "message": "A blog can have up to #variables.maxFeeds# custom feeds.", "problems": [] };
 		}
@@ -236,7 +331,15 @@ component displayName="CustomFeeds" output="false" hint="Custom feeds (2026-12-1
 				continue;
 			}
 			seen[slug] = true;
+			// The feed's id: the one it had (sent back by Integrations), or a new one.
+			feedId = lCase(trim(structKeyExists(row, "id") ? toString(row.id) : ""));
+			if (not reFind("^[a-z0-9-]{1,50}$", feedId) or structKeyExists(ids, feedId)) {
+				nextId++;
+				feedId = "f" & nextId;
+			}
+			ids[feedId] = true;
 			arrayAppend(clean, {
+				"id": feedId,
 				"name": name,
 				"slug": slug,
 				"cats": arrayFilter(idArray(structKeyExists(row, "cats") ? row.cats : []), function (id) { return structKeyExists(knownCats, id); }),
@@ -249,7 +352,11 @@ component displayName="CustomFeeds" output="false" hint="Custom feeds (2026-12-1
 			return { "success": false, "message": "Please check the feeds marked in red.", "problems": problems };
 		}
 		oldCount = val(application.events.getSetting(0, "customFeedCount", "0"));
+		for (row in getFeeds()) {
+			oldIds[row.id] = true;
+		}
 		for (n = 1; n le arrayLen(clean); n++) {
+			application.events.setSetting(0, "customFeed_" & n & "_id", clean[n].id);
 			application.events.setSetting(0, "customFeed_" & n & "_name", clean[n].name);
 			application.events.setSetting(0, "customFeed_" & n & "_slug", clean[n].slug);
 			application.events.setSetting(0, "customFeed_" & n & "_cats", arrayToList(clean[n].cats));
@@ -259,11 +366,20 @@ component displayName="CustomFeeds" output="false" hint="Custom feeds (2026-12-1
 		}
 		// The feeds that were deleted leave no settings behind.
 		for (n = arrayLen(clean) + 1; n le oldCount; n++) {
-			for (var part in ["name", "slug", "cats", "tags", "full", "show"]) {
+			for (var part in ["id", "name", "slug", "cats", "tags", "full", "show"]) {
 				application.events.deleteSetting(0, "customFeed_" & n & "_" & part);
 			}
 		}
 		application.events.setSetting(0, "customFeedCount", arrayLen(clean));
+		application.events.setSetting(0, "customFeedNextId", nextId);
+		// A deleted feed's picks in posts go with it.
+		for (feedId in oldIds) {
+			if (not structKeyExists(ids, feedId)) {
+				try {
+					application.blog.pluginRecords.deleteMany(variables.recordOwner, "postFeed", { ref1: feedId });
+				} catch (any cfcatch) {}
+			}
+		}
 		structDelete(application, "galaxieCustomFeeds");
 		// The page head and the Subscribe box are in the page cache.
 		try {

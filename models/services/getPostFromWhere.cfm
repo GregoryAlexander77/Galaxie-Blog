@@ -57,16 +57,23 @@
 				)
 			</cfif>
 			<!--- A custom feed (2026-12-14, CustomFeeds.cfc): a post with ANY of these categories OR ANY of these tags (byCat and byTag
-			above need both). Only whole numbers get into the query. --->
-			<cfif structKeyExists(arguments.params,"anyCat") or structKeyExists(arguments.params,"anyTag")>
+			above need both), and in the main feed (Include in feed); or a post picked into this feed in Edit Post (feedAdd), but never one
+			picked out of it (feedDrop). Only whole numbers get into the query. --->
+			<cfif structKeyExists(arguments.params,"customFeed") or structKeyExists(arguments.params,"anyCat") or structKeyExists(arguments.params,"anyTag")>
 				<cfset anyCatList = reReplace(reReplace(arguments.params.anyCat ?: "", "[^0-9,]", "", "all"), ",{2,}|^,|,$", "", "all")>
 				<cfset anyTagList = reReplace(reReplace(arguments.params.anyTag ?: "", "[^0-9,]", "", "all"), ",{2,}|^,|,$", "", "all")>
-				<cfif len(anyCatList) or len(anyTagList)>
-				AND (1 = 0
-					<cfif len(anyCatList)>OR Post.PostId IN (SELECT PostRef FROM PostCategoryLookup WHERE CategoryRef IN (#anyCatList#))</cfif>
-					<cfif len(anyTagList)>OR Post.PostId IN (SELECT PostRef FROM PostTagLookup WHERE TagRef IN (#anyTagList#))</cfif>
-				)
-				</cfif>
+				<cfset feedAddList = reReplace(reReplace(arguments.params.feedAdd ?: "", "[^0-9,]", "", "all"), ",{2,}|^,|,$", "", "all")>
+				<cfset feedDropList = reReplace(reReplace(arguments.params.feedDrop ?: "", "[^0-9,]", "", "all"), ",{2,}|^,|,$", "", "all")>
+				AND ((
+					<cfif structKeyExists(arguments.params,"customFeed")>(Post.DisplayOnRss IS NULL OR Post.DisplayOnRss = <cfqueryparam value="1" cfsqltype="cf_sql_bit">)<cfelse>1 = 1</cfif>
+					<cfif len(anyCatList) or len(anyTagList)>
+					AND (1 = 0
+						<cfif len(anyCatList)>OR Post.PostId IN (SELECT PostRef FROM PostCategoryLookup WHERE CategoryRef IN (#anyCatList#))</cfif>
+						<cfif len(anyTagList)>OR Post.PostId IN (SELECT PostRef FROM PostTagLookup WHERE TagRef IN (#anyTagList#))</cfif>
+					)
+					</cfif>
+				)<cfif len(feedAddList)> OR Post.PostId IN (#feedAddList#)</cfif>)
+				<cfif len(feedDropList)>AND Post.PostId NOT IN (#feedDropList#)</cfif>
 			</cfif>
 			<cfif structKeyExists(arguments.params,"byPosted")>
 				AND User.UserName =  <cfqueryparam value="#arguments.params.byPosted#" cfsqltype="cf_sql_varchar" maxlength="50" list=true>

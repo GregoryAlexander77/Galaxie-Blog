@@ -687,6 +687,7 @@ component displayName="Posts" extends="ApiBase" output="false" hint="Posts and p
 		boolean allowComment="true",
 		boolean promote="false",
 		boolean displayOnRss="true",
+		string postFeeds="" hint="Edit Post's Feeds row (2026-12-14): JSON { chosen, feeds: { feedId: true|false } }, the post's own custom feed picks. Left out, they don't change.",
 		string readAccess="(unchanged)" hint="Who can read it (2026-11-19, members-only step 1): empty = everyone, members = signed-in members. Anything else is saved as members, so a mistake never opens a post; left out, the post keeps what it has.",
 		boolean remove="false",
 		string redirectUrl="",
@@ -728,8 +729,21 @@ component displayName="Posts" extends="ApiBase" output="false" hint="Posts and p
 		// The work is in application.blog.posts.savePostAs (2026-12-09), the same for the browser and the API; here it is the signed-in user's.
 		local.actionArgs = duplicate(arguments);
 		structDelete(local.actionArgs, "csrfToken");
+		structDelete(local.actionArgs, "postFeeds");
 		local.actionArgs["actor"] = sessionActor();
 		response = application.blog.posts.savePostAs(argumentCollection = local.actionArgs);
+		// The post's own custom feed picks (2026-12-14, Edit Post's Feeds row), once the post is saved. A problem here is logged and never
+		// stops the post from being saved.
+		if (len(trim(arguments.postFeeds)) and isJSON(arguments.postFeeds) and isStruct(response) and (response.success ?: false) eq true and structKeyExists(application.blog, "customFeeds")) {
+			try {
+				local.feedPicks = deserializeJSON(arguments.postFeeds);
+				if (isStruct(local.feedPicks)) {
+					application.blog.customFeeds.savePostPicks(val(response.postId ?: arguments.postId), local.feedPicks);
+				}
+			} catch (any feedError) {
+				cflog(file = "galaxieBlogErrors", type = "warning", text = "Custom feeds: post #val(arguments.postId)#'s picks were not saved: #feedError.message#");
+			}
+		}
 		// Lucee serializes JSON twice when using it with AJAX, so its answer is sent as it is.
 		if (application.serverProduct eq 'Lucee') {
 			return response;

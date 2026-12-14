@@ -124,7 +124,8 @@ component displayName="Feeds" output="true" hint="The RSS and Atom feeds. Split 
 		// header even though it isn't in the item list below, out of sync with what readers actually see.
 		firstVisiblePost = "";
 		cfloop(from="1", to=arrayLen(getPost), index="i") {
-			if (not (structKeyExists(getPost[i], "DisplayOnRss") and not getPost[i]["DisplayOnRss"])) {
+			// A custom feed's posts were chosen by the query already, Include in feed and the posts' own picks with them (2026-12-14).
+			if (structKeyExists(arguments.params, "customFeed") or not (structKeyExists(getPost[i], "DisplayOnRss") and not getPost[i]["DisplayOnRss"])) {
 				firstVisiblePost = getPost[i];
 				break;
 			}
@@ -161,7 +162,7 @@ component displayName="Feeds" output="true" hint="The RSS and Atom feeds. Split 
 		savecontent variable="items" {
 			cfloop(from="1", to=arrayLen(getPost), index="i") {
 				// Skip posts explicitly marked out of the RSS feed (Post.DisplayOnRss, admin checkbox in postDetail.cfm) - structKeyExists guards a pre-existing row from before this column existed, same defensive pattern already used for Promoted/AllowComment elsewhere in this file.
-				if (structKeyExists(getPost[i], "DisplayOnRss") and not getPost[i]["DisplayOnRss"]) {
+				if (not structKeyExists(arguments.params, "customFeed") and structKeyExists(getPost[i], "DisplayOnRss") and not getPost[i]["DisplayOnRss"]) {
 					continue;
 				}
 				// Extract data from the post
