@@ -30,6 +30,7 @@ public array function search(required string term, string capabilities = "", str
 
 	if (can("EditServerSetting")) {
 		results = tryAdd(results, function() { return findSettings(text); });
+		results = tryAdd(results, function() { return findIntegrations(text); });
 	}
 	if (postEditor) {
 		results = tryAdd(results, function() { return findPosts(like, blogId, false); });
@@ -454,6 +455,93 @@ private array function findSettings(required string text) output="false" {
 		if (arrayLen(out) gte variables.perGroup + 1) { break; }
 		var detail = h.s.screen & (len(h.s.target) ? " > " & h.s.section : "");
 		arrayAppend(out, makeItem("02|Settings", h.s.name, detail, "fa-sliders-h", h.s.win, h.s.key, h.s.target));
+	}
+	return out;
+}
+
+/* Integrations (owner, 2026-12-14: "Fediverse" found nothing). Each section of the Integrations window (Your profiles, Custom feeds,
+Webhooks, API and tokens, and a card for each plugin that has one, eg. Post to social media and Fediverse), and the headings and
+fields inside a plugin's card, read from its settings.cfm, so a part added there is found without a change here. A result opens
+Integrations (window 133) at that section. A plugin that is installed but off says so: it is turned on in Plugins. */
+variables.integrationWords = {
+	"profiles": "your profiles accounts follow us on social links rel me sameas mastodon bluesky facebook x twitter linkedin github youtube instagram threads nextdoor",
+	"feeds": "custom feeds rss feed atom subscribe reader category tag photography",
+	"webhooks": "webhooks webhook zapier make slack discord notify outgoing",
+	"api": "api tokens token keys ai claude assistant mcp programs approvals",
+	"autopost": "post to social media social auto-post autopost auto post share facebook bluesky mastodon linkedin x twitter threads instagram send now which posts go where rules",
+	"fediverse": "fediverse activitypub mastodon follow followers following federation federated handle pixelfed misskey boosts likes replies blocked servers trusted accounts"
+};
+
+private array function getIntegrationsIndex() output="false" {
+	var folder = getDirectoryFromPath(getCurrentTemplatePath()) & "../";
+	var cards = [];
+	try {
+		for (var c in application.blog.plugins.getIntegrations()) {
+			if (c.state neq "notAllowed") { arrayAppend(cards, c); }
+		}
+	} catch (any cfcatch) {}
+	var stamp = "";
+	for (var c in cards) {
+		var f = folder & "plugins/" & c.name & "/settings.cfm";
+		stamp &= c.name & "=" & c.state & ":" & (fileExists(f) ? getFileInfo(f).lastModified : "") & ";";
+	}
+	if (structKeyExists(application, "galaxieAdminSearchIntegrations") and application.galaxieAdminSearchIntegrations.stamp eq stamp) {
+		return application.galaxieAdminSearchIntegrations.items;
+	}
+	var items = [];
+	for (var core in [ { key: "profiles", title: "Your profiles" }, { key: "feeds", title: "Custom feeds" }, { key: "webhooks", title: "Webhooks" }, { key: "api", title: "API and tokens" } ]) {
+		arrayAppend(items, { name: core.title, detail: "Integrations", section: core.key, words: lCase(core.title & " integrations " & variables.integrationWords[core.key]) });
+	}
+	var Pattern = createObject("java", "java.util.regex.Pattern");
+	var heading = Pattern.compile("(?is)<h4 class=""adminBlockHeading""[^>]*>(.*?)</h4>");
+	var labelFor = Pattern.compile("(?is)<label for=""([A-Za-z0-9_]+)""[^>]*>(.*?)</label>");
+	for (var c in cards) {
+		var key = lCase(c.name);
+		var off = c.state eq "off";
+		var extra = structKeyExists(variables.integrationWords, key) ? variables.integrationWords[key] : "";
+		var where = "Integrations" & (off ? " (off: turn it on in Plugins)" : "");
+		arrayAppend(items, { name: c.title, detail: where, section: key, words: lCase(c.title & " " & key & " integrations plugin " & extra) });
+		var f = folder & "plugins/" & c.name & "/settings.cfm";
+		if (not fileExists(f)) { continue; }
+		var source = fileRead(f, "utf-8");
+		var seen = {};
+		seen[lCase(c.title)] = true;
+		for (var p in [heading, labelFor]) {
+			var m = p.matcher(source);
+			while (m.find()) {
+				var label = plain(m.group(m.groupCount()));
+				if (find("##", label) or len(label) lt 3 or len(label) gt 60 or structKeyExists(seen, lCase(label))) { continue; }
+				seen[lCase(label)] = true;
+				arrayAppend(items, { name: label, detail: where & " > " & c.title, section: key, words: lCase(label & " " & c.title & " " & key & " " & extra) });
+			}
+		}
+	}
+	application.galaxieAdminSearchIntegrations = { stamp: stamp, items: items };
+	return items;
+}
+
+private array function findIntegrations(required string text) output="false" {
+	var words = listToArray(lCase(reReplace(arguments.text, "[^A-Za-z0-9 -]", " ", "all")), " ");
+	var hits = [];
+	if (not arrayLen(words)) { return []; }
+	for (var s in getIntegrationsIndex()) {
+		var score = 0;
+		var name = lCase(s.name);
+		var ok = true;
+		for (var w in words) {
+			if (not find(w, s.words)) { ok = false; break; }
+			score += (left(name, len(w)) eq w ? 3 : (find(w, name) ? 2 : 1));
+		}
+		if (ok) {
+			// A section above the parts in it when only its other words matched (fediverse: the Fediverse card first).
+			arrayAppend(hits, { s: s, score: score * 10 + (find(">", s.detail) ? 0 : 1) });
+		}
+	}
+	arraySort(hits, function(a, b) { return b.score - a.score; });
+	var out = [];
+	for (var h in hits) {
+		if (arrayLen(out) gte variables.perGroup + 1) { break; }
+		arrayAppend(out, makeItem("02|Settings", h.s.name, h.s.detail, "fa-plug", 133, h.s.section));
 	}
 	return out;
 }
