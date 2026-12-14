@@ -70,6 +70,14 @@ networks the chosen post would go to: its own picks from the post editor (postEd
 </cfscript>
 </cfsilent>
 <style>
+	/* The follow prompt (2026-12-14), like Blog Options' X user name window. */
+	#apFollowWindow .apFollowAsk { padding: 4px 2px; }
+	#apFollowWindow .apFollowAsk p { margin: 0 0 10px; }
+	#apFollowWindow .apFollowRow { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+	#apFollowWindow .apFollowRow label { white-space: nowrap; }
+	#apFollowWindow .apFollowRow .k-textbox { flex: 1 1 14em; min-width: 0; width: auto; }
+	#apFollowWindow .apFollowProblem { display: block; min-height: 1.2em; margin-top: 4px; color: #c0392b; }
+	#apFollowWindow .apFollowButtons { display: flex; gap: 8px; margin-top: 10px; }
 	#apSettings .apHistory { width: 100%; border-collapse: collapse; }
 	#apSettings .apHistory td { padding: 4px 6px; border-top: 1px solid rgba(128,128,128,.25); vertical-align: top; }
 	#apSettings .apHistory tr:first-child td { border-top: none; }
@@ -425,11 +433,71 @@ networks the chosen post would go to: its own picks from the post editor (postEd
 				box.find(".apSecret").each(function () { if ($(this).val()) { $(this).val("").attr("placeholder", "Saved. Type a new one to change it."); } });
 				unsaved(false);
 				galaxieNotify("Auto-post", r.message || "Saved.", "info");
+				askFollow($.grep(Object.keys(networks), function (net) { return networks[net].on; }));
 			} else {
 				alert2("Auto-post", r.message || "Please try again.");
 			}
 		});
 	});
+
+	// After a Save: for each enabled network with no address in Your profiles yet, one at a time, "Also show a Follow icon...?" with
+	// the address this card knows filled in (2026-12-14, owner: "if I fill out an auto post to lets say facebook, there is a prompt to
+	// also create a follow me", then "just a simple cancel or no"). Add saves it to Your profiles; Cancel, or closing the window, says
+	// no. Either way, that network isn't asked about again. A small window like Blog Options' X user name.
+	var followWin = null;
+	function askFollow(nets) {
+		if (!nets.length || followWin) { return; }
+		jQuery.post("<cfoutput>#application.baseUrl#</cfoutput>/api/Integrations.cfc?method=getFollowPrompts", { csrfToken: "<cfoutput>#csrfToken#</cfoutput>", keys: nets.join(",") }, function (r) {
+			if (typeof r === "string") { try { r = JSON.parse(r); } catch (e) { r = {}; } }
+			if (r && r.success && r.prompts && r.prompts.length) { followNext(r.prompts); }
+		});
+	}
+	function followNext(prompts) {
+		var one = prompts.shift();
+		if (!one) { return; }
+		var name = one.key === "facebook" ? "Facebook Page" : one.label;
+		var body = $('<div class="apFollowAsk"></div>');
+		$('<p></p>').text("Also show a Follow icon for your " + name + "? Visitors then find it in Follow us on, the Follow box and the footer (Integrations, Your profiles).").appendTo(body);
+		var row = $('<div class="apFollowRow"></div>').appendTo(body);
+		$('<label for="apFollowUrl"></label>').append($('<i aria-hidden="true"></i>').addClass(one.icon), " Address").appendTo(row);
+		var input = $('<input type="text" id="apFollowUrl" class="k-textbox" maxlength="300" autocomplete="off">').attr("placeholder", one.hint || "").val(one.url || "").appendTo(row);
+		var problem = $('<span class="k-form-hint apFollowProblem"></span>').appendTo(body);
+		var buttons = $('<div class="apFollowButtons"></div>').appendTo(body);
+		var answered = false;
+		function answer(add) {
+			if (add && !$.trim(input.val())) { problem.text("Type the address, or choose Cancel."); input.trigger("focus"); return; }
+			buttons.find("button").prop("disabled", true);
+			jQuery.post("<cfoutput>#application.baseUrl#</cfoutput>/api/Integrations.cfc?method=answerFollowPrompt", { csrfToken: "<cfoutput>#csrfToken#</cfoutput>", key: one.key, add: add, url: $.trim(input.val()) }, function (a) {
+				if (typeof a === "string") { try { a = JSON.parse(a); } catch (e) { a = {}; } }
+				buttons.find("button").prop("disabled", false);
+				if (add && !(a && a.success) && !/already/.test((a && a.message) || "")) { problem.text((a && a.message) || "Please try again."); return; }
+				if (add && a && a.message) { galaxieNotify("Your profiles", a.message, a.success ? "info" : "warning"); }
+				if (add && typeof window.galaxieReloadProfiles === "function") { window.galaxieReloadProfiles(); }
+				answered = true;
+				followWin.close();
+				setTimeout(function () { followNext(prompts); }, 300);
+			}).fail(function () { buttons.find("button").prop("disabled", false); problem.text("The server didn't answer. Please try again."); });
+		}
+		$('<button type="button" class="k-button k-primary">Add</button>').on("click", function () { answer(true); }).appendTo(buttons);
+		$('<button type="button" class="k-button">Cancel</button>').on("click", function () { answer(false); }).appendTo(buttons);
+		input.on("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); answer(true); } });
+		followWin = $('<div id="apFollowWindow"></div>').appendTo("body").append(body).kendoWindow({
+			title: "Follow icon for " + one.label, modal: true, width: "<cfoutput>#session.isMobile ? '92%' : '460px'#</cfoutput>", actions: ["Close"],
+			close: function () {
+				var w = followWin;
+				followWin = null;
+				setTimeout(function () { try { w.destroy(); } catch (e) {} }, 0);
+				// The window's X: the same as Cancel.
+				if (!answered) {
+					answered = true;
+					jQuery.post("<cfoutput>#application.baseUrl#</cfoutput>/api/Integrations.cfc?method=answerFollowPrompt", { csrfToken: "<cfoutput>#csrfToken#</cfoutput>", key: one.key, add: false });
+					setTimeout(function () { followNext(prompts); }, 300);
+				}
+			}
+		}).data("kendoWindow");
+		followWin.center().open();
+		setTimeout(function () { input.trigger("focus"); }, 50);
+	}
 
 	box.on("click", ".apCheck", function () {
 		var button = $(this);

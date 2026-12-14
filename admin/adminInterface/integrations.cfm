@@ -1061,6 +1061,8 @@ plugins' cards, in their plugin.json order), then Webhooks, then API and tokens.
 		recolor();
 		rows.not(".blockSpacer").find(step < 0 ? ".pfUp" : ".pfDown").filter(":enabled").focus();
 	}
+	// Post to social media's follow prompt adds a profile (2026-12-14): it draws this section again.
+	window.galaxieReloadProfiles = function () { pfLoad(); };
 	function pfLoad() {
 		call("getProfiles", {}, function (r) {
 			if (!r.success) { $("#pfLoading").text(r.message || "Couldn't be loaded."); return; }

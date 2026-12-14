@@ -151,6 +151,27 @@ component displayName="Integrations" extends="ApiBase" output="false" hint="Outg
 		return answer({ "success": true, "settings": application.blog.socialProfiles.getForAdmin() });
 	}
 
+	// Post to social media's follow prompt (2026-12-14): after its Save, offer each enabled network that isn't in Your profiles yet.
+	remote string function getFollowPrompts(string csrfToken = "", string keys = "") returnformat="plain" output="false" hint="The networks (a list of keys) to offer a Your profiles address for: { success, prompts: [{ key, label, icon, hint, url }] }." {
+		if (not allowed(arguments.csrfToken)) {
+			return refused();
+		}
+		if (not structKeyExists(application.blog, "socialProfiles")) {
+			return answer({ "success": false, "prompts": [] });
+		}
+		return answer({ "success": true, "prompts": application.blog.socialProfiles.getFollowPrompts(left(arguments.keys, 300)) });
+	}
+
+	remote string function answerFollowPrompt(string csrfToken = "", string key = "", boolean add = false, string url = "") returnformat="plain" output="false" hint="Add (the address typed) or Cancel; that network isn't asked about again. { success, message, url }." {
+		if (not allowed(arguments.csrfToken)) {
+			return refused();
+		}
+		if (not structKeyExists(application.blog, "socialProfiles")) {
+			return answer({ "success": false, "message": "Open the site with ?reinit=1 once, so the new files are used." });
+		}
+		return answer(application.blog.socialProfiles.answerFollowPrompt(arguments.key, arguments.add, left(arguments.url, 500)));
+	}
+
 	remote string function saveProfiles(string csrfToken = "", string urls = "{}", string order = "", boolean inMenu = false, boolean followNames = false, boolean followPod = false, boolean inFooter = false) returnformat="plain" output="false" hint="Saves the profiles (urls: JSON, { key: what was typed }), their order (a list of keys) and the switches. { success, message, problems, settings }." {
 		var typed = {};
 		var result = {};

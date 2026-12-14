@@ -235,6 +235,92 @@ component displayName="SocialProfiles" output="false" hint="Your profiles (2026-
 		return result;
 	}
 
+	/**
+	 * @hint Post to social media's follow prompt (2026-12-14, owner: when a network is filled in there, offer "a follow me" link too).
+	 * For each of these networks (a list of keys) that has no address in Your profiles and hasn't been asked about: { key, label, icon,
+	 * hint, url }, url being the address Post to social media knows (the Facebook Page, the Bluesky handle, the account names its
+	 * Test found), or empty.
+	 */
+	public array function getFollowPrompts(required string keys) output="false" {
+		var out = [];
+		var key = "";
+		var network = "";
+		for (key in listToArray(lCase(arguments.keys))) {
+			network = networkFor(trim(key));
+			if (structIsEmpty(network) or len(application.events.getSetting(0, "profileUrl_" & network.key, ""))
+					or application.events.getSetting(0, "profilePromptAnswered_" & network.key, "0") eq "1") {
+				continue;
+			}
+			arrayAppend(out, { "key": network.key, "label": network.label, "icon": network.icon, "hint": network.hint, "url": autopostAddress(network.key) });
+		}
+		return out;
+	}
+
+	/**
+	 * @hint The answer to the follow prompt: add (Add) with what was typed, or not (Cancel, or the window closed). Either way that network isn't asked
+	 * about again. Add never replaces an address that is there already, and puts the new one after the profiles already filled in.
+	 * { success, message, url }.
+	 */
+	public struct function answerFollowPrompt(required string key, required boolean add, string typed = "") output="false" {
+		var network = networkFor(lCase(trim(arguments.key)));
+		var clean = "";
+		var order = "";
+		var filled = "";
+		var item = "";
+		if (structIsEmpty(network)) {
+			return { "success": false, "message": "That network isn't one of Your profiles.", "url": "" };
+		}
+		if (not arguments.add) {
+			application.events.setSetting(0, "profilePromptAnswered_" & network.key, "1");
+			return { "success": true, "message": "", "url": "" };
+		}
+		if (len(application.events.getSetting(0, "profileUrl_" & network.key, ""))) {
+			application.events.setSetting(0, "profilePromptAnswered_" & network.key, "1");
+			return { "success": false, "message": "Your profiles has a " & network.label & " address already, so it was left as it is.", "url": "" };
+		}
+		clean = normalize(network.key, trim(arguments.typed));
+		if (not len(clean)) {
+			return { "success": false, "message": "That doesn't look like a " & network.label & " profile's address or name.", "url": "" };
+		}
+		application.events.setSetting(0, "profileUrl_" & network.key, clean);
+		application.events.setSetting(0, "profilePromptAnswered_" & network.key, "1");
+		// After the profiles already filled in, before the empty ones.
+		for (item in listToArray(cleanOrder(application.events.getSetting(0, "profileOrder", "")))) {
+			if (item eq network.key) {
+				continue;
+			}
+			if (len(application.events.getSetting(0, "profileUrl_" & item, ""))) {
+				filled = listAppend(filled, item);
+			} else {
+				order = listAppend(order, item);
+			}
+		}
+		application.events.setSetting(0, "profileOrder", cleanOrder(listAppend(listAppend(filled, network.key), order)));
+		structDelete(application, "galaxieProfiles");
+		try {
+			application.blog.flushGalaxieCache(type = "all");
+		} catch (any flushError) {}
+		structDelete(application, "galaxieCache");
+		return { "success": true, "message": network.label & " was added to Your profiles.", "url": clean };
+	}
+
+	private string function autopostAddress(required string key) output="false" {
+		var value = "";
+		try {
+			if (arguments.key eq "facebook") {
+				value = trim(application.blog.plugins.getSetting("autopost", "facebook.pageId", ""));
+				return reFind("^[0-9]{5,30}$", value) ? "https://www.facebook.com/" & value : "";
+			}
+			if (arguments.key eq "bluesky") {
+				value = reReplace(trim(application.blog.plugins.getSetting("autopost", "bluesky.handle", "")), "^@", "");
+				return len(value) ? normalize("bluesky", value) : "";
+			}
+			value = trim(application.blog.plugins.getSetting("autopost", arguments.key & ".account", ""));
+			return reFind("^@", value) ? normalize(arguments.key, value) : "";
+		} catch (any cfcatch) {}
+		return "";
+	}
+
 	public boolean function hasSaved() output="false" hint="Whether the owner has saved this section at least once (until then, the suggestions are offered)." {
 		return application.events.getSetting(0, "profilesSaved", "0") eq "1";
 	}
