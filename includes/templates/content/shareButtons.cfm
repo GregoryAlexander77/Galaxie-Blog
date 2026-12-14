@@ -39,6 +39,9 @@ visitor. Called with attributes postUrl, title, description; cfmodule, so its va
 	}
 	.galaxieShare:not(.canShareNatively) .galaxieShareList > li.galaxieShareNativeItem { display: none; }
 	.galaxieShare .galaxieShareSaid { min-height: 1.4em; margin-top: 6px; font-size: .9em; opacity: .85; }
+	/* Until it says something (eg. "Link copied"), it takes no room, so the space under the buttons matches the space above them
+	   (2026-12-14, owner: "there seems like there is a blank line underneath the share icons"). */
+	.galaxieShare .galaxieShareSaid:empty { min-height: 0; margin-top: 0; }
 </style>
 <div class="galaxieShare" data-url="#encodeForHtmlAttribute(attributes.postUrl)#" data-title="#encodeForHtmlAttribute(attributes.title)#">
 	<h2 class="topContent">Share</h2>
