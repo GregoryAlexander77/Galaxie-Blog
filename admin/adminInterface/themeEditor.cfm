@@ -778,8 +778,8 @@ $(function () {
 			});
 			var buttons = $('<div class="brandCardButtons" style="align-items: center;"></div>').append(shown, $('<label class="k-checkbox-label"></label>').attr("for", id).text(" Show"));
 			if (c.name === "followPod") {
-				// Its links are set in Integrations, Your profiles (2026-12-13).
-				buttons.append($('<button type="button" class="k-button" title="Your profiles on other sites, and their order">Your profiles</button>').on("click", function () { createAdminInterfaceWindow(133, 'profiles'); }));
+				// Its links are set in Your profiles (2026-12-13), in Blog Options since 2026-12-14.
+				buttons.append($('<button type="button" class="k-button" title="Your profiles on other sites, and their order">Your profiles</button>').on("click", function () { createAdminInterfaceWindow(38, 'yourprofiles'); }));
 			} else if (c.name !== "blogPostCalendarPod") {
 				buttons.append($('<button type="button" class="k-button" title="Change its text in the theme in use">Edit</button>').on("click", function () { createAdminInterfaceWindow(53, themeForEdit, c.name + 'Desktop', false); }));
 				buttons.append($('<button type="button" class="k-button" title="Change the text shown on phones">Mobile version</button>').on("click", function () { createAdminInterfaceWindow(53, themeForEdit, c.name + 'Mobile', true); }));

@@ -78,6 +78,8 @@ networks the chosen post would go to: its own picks from the post editor (postEd
 	#apFollowWindow .apFollowRow .k-textbox { flex: 1 1 14em; min-width: 0; width: auto; }
 	#apFollowWindow .apFollowProblem { display: block; min-height: 1.2em; margin-top: 4px; color: #c0392b; }
 	#apFollowWindow .apFollowButtons { display: flex; gap: 8px; margin-top: 10px; }
+	/* A phone: the address on a line of its own, so all of it shows. */
+	@media (max-width: 600px) { #apFollowWindow .apFollowRow .k-textbox { flex-basis: 100%; } }
 	#apSettings .apHistory { width: 100%; border-collapse: collapse; }
 	#apSettings .apHistory td { padding: 4px 6px; border-top: 1px solid rgba(128,128,128,.25); vertical-align: top; }
 	#apSettings .apHistory tr:first-child td { border-top: none; }
@@ -97,7 +99,7 @@ networks the chosen post would go to: its own picks from the post editor (postEd
 	/* Send a post now: the networks as tiles, the same as Blog Options > Sharing > Buttons (blogContentCss.cfm .galaxieChoiceTiles):
 	   a thin border, the checkbox, the icon and the name; a picked tile is shaded a little (owner, 2026-12-13: plainer, no blue).
 	   The shading follows the checkbox, so it updates when a card's switch ticks it too. */
-	#apSettings .apSendTo { max-width: 95%; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); grid-auto-rows: 1fr; }
+	#apSettings .apSendTo { max-width: 95%; grid-template-columns: repeat(auto-fill, minmax(min(200px, 100%), 1fr)); grid-auto-rows: 1fr; }
 	#apSettings .apUnsaved { margin: 0 0 10px; }
 	#apSettings .apCardsSave { margin-top: 14px; }
 	/* Which posts go where (2026-12-13): one row a network, every other one lightly tinted (.galaxieAltRows, blogContentCss.cfm); the name on the
@@ -457,7 +459,7 @@ networks the chosen post would go to: its own picks from the post editor (postEd
 		if (!one) { return; }
 		var name = one.key === "facebook" ? "Facebook Page" : one.label;
 		var body = $('<div class="apFollowAsk"></div>');
-		$('<p></p>').text("Also show a Follow icon for your " + name + "? Visitors then find it in Follow us on, the Follow box and the footer (Integrations, Your profiles).").appendTo(body);
+		$('<p></p>').text("Also show a Follow icon for your " + name + "? Visitors then find it in Follow us on, the Follow box and the footer (Blog Options, Your profiles).").appendTo(body);
 		var row = $('<div class="apFollowRow"></div>').appendTo(body);
 		$('<label for="apFollowUrl"></label>').append($('<i aria-hidden="true"></i>').addClass(one.icon), " Address").appendTo(row);
 		var input = $('<input type="text" id="apFollowUrl" class="k-textbox" maxlength="300" autocomplete="off">').attr("placeholder", one.hint || "").val(one.url || "").appendTo(row);

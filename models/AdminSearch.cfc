@@ -489,7 +489,9 @@ private array function getIntegrationsIndex() output="false" {
 		return application.galaxieAdminSearchIntegrations.items;
 	}
 	var items = [];
-	for (var core in [ { key: "profiles", title: "Your profiles" }, { key: "feeds", title: "Custom feeds" }, { key: "webhooks", title: "Webhooks" }, { key: "api", title: "API and tokens" } ]) {
+	// Your profiles moved to Blog Options (2026-12-14, owner); it's still found here, by the same words, and opens there.
+	arrayAppend(items, { name: "Your profiles", detail: "Blog Options", section: "yourprofiles", win: 38, words: lCase("Your profiles blog options " & variables.integrationWords.profiles) });
+	for (var core in [ { key: "feeds", title: "Custom feeds" }, { key: "webhooks", title: "Webhooks" }, { key: "api", title: "API and tokens" } ]) {
 		arrayAppend(items, { name: core.title, detail: "Integrations", section: core.key, words: lCase(core.title & " integrations " & variables.integrationWords[core.key]) });
 	}
 	var Pattern = createObject("java", "java.util.regex.Pattern");
@@ -541,7 +543,7 @@ private array function findIntegrations(required string text) output="false" {
 	var out = [];
 	for (var h in hits) {
 		if (arrayLen(out) gte variables.perGroup + 1) { break; }
-		arrayAppend(out, makeItem("02|Settings", h.s.name, h.s.detail, "fa-plug", 133, h.s.section));
+		arrayAppend(out, makeItem("02|Settings", h.s.name, h.s.detail, structKeyExists(h.s, "win") ? "fa-sliders-h" : "fa-plug", structKeyExists(h.s, "win") ? h.s.win : 133, h.s.section));
 	}
 	return out;
 }

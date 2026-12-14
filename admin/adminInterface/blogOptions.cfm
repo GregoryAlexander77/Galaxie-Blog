@@ -652,7 +652,9 @@
 	<br/>
 		
 	<!--- Section order (2026-10-15): set-up first (Kendo, media, email, payments), then optional services, retired ones last.
-	2026-11-11 (owner): Say Hello and cfblogs.org first, so a blog that was updated rather than installed sees it; Admin Home next. --->
+	2026-11-11 (owner): Say Hello and cfblogs.org first, so a blog that was updated rather than installed sees it; Admin Home next.
+	2026-12-14 (owner): the rest in this order: Search and Analytics, Sharing, Your profiles (yourProfiles.cfm), Subscriber Email, Member Accounts, Payments, Media
+	Uploads, Live Updates, Logging, Jquery Location and Kendo UI, then the libraries. Sections are found by their titles, not their place. --->
 	<ul id="blogOptionsPanelBar">
 	<!---//***********************************************************************************************
 						Say hello (2026-11-04, owner)
@@ -1040,12 +1042,19 @@
 	</div>
 	</li>
 
+	<!---//***********************************************************************************************
+						Your profiles (2026-12-14: moved here from Integrations, owner)
+	//************************************************************************************************--->
+	<cfinclude template="yourProfiles.cfm">
+
+	<!---//***********************************************************************************************
+						Subscriber Email (2026-10-12)
+	//************************************************************************************************--->
 	<li>
-		Jquery Location and Kendo UI
+		Subscriber Email
 	<div class="k-content">
 	<div style="padding: 15px;">
 		<table align="center" class="k-content adminBlocks" width="100%" cellpadding="2" cellspacing="0">
-			
 		  <cfsilent>
 			<!---The first content class in the table should be empty. --->
 			<cfscript>
@@ -1054,170 +1063,285 @@
 				thisColSpan = "2";
 			</cfscript>
 		  </cfsilent>
-	
-		  <tr height="1px">
-			  <td align="left" valign="top" colspan="2" class="<cfoutput>#thisContentClass#</cfoutput>">
-			  	It is generally recommended to use the google JQuery CDN. You should only change this if you want to change the JQuery version or if you want to host JQuery on your own server.
-			  </td>
+		  <!-- Border -->
+		  <tr height="2px">
+			  <td align="left" valign="top" colspan="<cfoutput>#thisColSpan#</cfoutput>" class="<cfoutput>#thisContentClass#</cfoutput>"></td>
 		  </tr>
+		  <tr>
+			<td colspan="2" class="<cfoutput>#thisContentClass#</cfoutput>">
+				<p>Choose what happens when you save a blog post with Released checked. A post scheduled for a later date is always emailed to your subscribers when it goes live, whatever you choose here. Pages are never emailed.</p>
+			</td>
+		  </tr>
+		  <!--- The choice is its own row, the next color, with room between the two radio buttons (2026-12-10, owner). --->
+		  <cfsilent><cfset thisContentClass = HtmlUtilsObj.getKendoClass(thisContentClass)></cfsilent>
 		  <!-- Border -->
 		  <tr height="2px">
 			  <td align="left" valign="top" colspan="<cfoutput>#thisColSpan#</cfoutput>" class="border <cfoutput>#thisContentClass#</cfoutput>"></td>
 		  </tr>
 		  <tr>
-		<cfif session.isMobile>
-		  <tr valign="middle">
-			<td class="<cfoutput>#thisContentClass#</cfoutput>" colspan="2">
-				<label for="jQueryCDNPath">JQuery CDN Location:</label>
-			</td>
-		   </tr>
-		   <tr>
-			<td class="<cfoutput>#thisContentClass#</cfoutput>" colspan="2">
-				<input id="jQueryCDNPath" name="jQueryCDNPath" type="text" value="<cfoutput>#jQueryCDNPath#</cfoutput>" class="k-textbox" style="width: 95%" />    
+			<td align="right" class="<cfoutput>#thisContentClass#</cfoutput>" style="width: 20%">When a post is released:</td>
+			<td class="<cfoutput>#thisContentClass#</cfoutput>" style="padding-top: 10px; padding-bottom: 10px;">
+				<label style="display: block; margin-bottom: 10px;"><input type="radio" class="k-radio" name="releasedPostEmailMode" value="prompt" <cfif releasedPostEmailMode neq "auto">checked</cfif>> Ask me each time I save a released post</label>
+				<label style="display: block;"><input type="radio" class="k-radio" name="releasedPostEmailMode" value="auto" <cfif releasedPostEmailMode eq "auto">checked</cfif>> Email my subscribers automatically the first time a post is released</label>
 			</td>
 		  </tr>
-		<cfelse><!---<cfif session.isMobile>--->
-			<td align="right" class="<cfoutput>#thisContentClass#</cfoutput>" style="width: 20%"> 
-				<label for="jQueryCDNPath">JQuery CDN Location:</label>
-			</td>
-			<td class="<cfoutput>#thisContentClass#</cfoutput>"  style="width: 80%">
-				<input id="jQueryCDNPath" name="jQueryCDNPath" type="text" value="<cfoutput>#jQueryCDNPath#</cfoutput>" class="k-textbox" style="width: 95%" />    
-			</td>
-		  </tr>
-		</cfif>
 		  <!-- Border -->
 		  <tr height="2px">
 			  <td align="left" valign="top" colspan="<cfoutput>#thisColSpan#</cfoutput>" class="<cfoutput>#thisContentClass#</cfoutput>"></td>
-		  </tr>
-		  <cfsilent>
-		  <!--- Set the class for alternating rows. --->
-		  <!---After the first row, the content class should be the current class. --->
-		  <cfset thisContentClass = HtmlUtilsObj.getKendoClass(thisContentClass)>
-		  </cfsilent>
-			 
-		  <tr height="2px">
-		  	<td align="left" valign="bottom" colspan="2" class="border <cfoutput>#thisContentClass#</cfoutput>"></td>
-		  </tr>
-		  <tr valign="middle" height="30px">
-			<td valign="bottom" align="left" class="<cfoutput>#thisContentClass#</cfoutput>" colspan="<cfoutput>#thisColSpan#</cfoutput>">
-				Galaxie works with the free Kendo Core. Check this only if you have your own Kendo UI Professional license, and give its folder below. <a href="https://galaxieblog.org/settings-and-options-explained#kendo" target="_blank" rel="noopener">Learn more</a> 
-			</td>
-		  </tr>
-		  <tr height="1px">
-			  <td align="left" valign="top" colspan="2" class="border <cfoutput>#thisContentClass#</cfoutput>"></td>
-		  </tr>
-		<cfif session.isMobile>
-		  <tr valign="middle">
-			<td class="<cfoutput>#thisContentClass#</cfoutput>" colspan="2">
-				<label for="kendoCommercial">Commercial Kendo UI Edition?</label>
-			</td>
-		   </tr>
-		   <tr>
-			<td class="<cfoutput>#thisContentClass#</cfoutput>" colspan="2">
-				<input type="checkbox" class="k-checkbox" name="kendoCommercial" id="kendoCommercial" <cfif kendoCommercial>checked</cfif>>
-			</td>
-		  </tr>
-		<cfelse><!---<cfif session.isMobile>--->
-		  <tr valign="middle" height="30px">
-			<td valign="bottom" align="right" class="<cfoutput>#thisContentClass#</cfoutput>" style="width:20%">
-				<label for="kendoCommercial">Commercial Kendo UI Edition?</label>
-			</td>
-			<td valign="bottom" align="left" class="<cfoutput>#thisContentClass#</cfoutput>" style="width:80%">
-				<input type="checkbox" class="k-checkbox" name="kendoCommercial" id="kendoCommercial" <cfif kendoCommercial>checked</cfif>>
-			</td>
-		  </tr>
-		</cfif>
-		  <!-- Border -->
-		  <tr height="2px">
-			  <td align="left" valign="top" colspan="<cfoutput>#thisColSpan#</cfoutput>" class="<cfoutput>#thisContentClass#</cfoutput>"></td>
-		  </tr>
-		  <cfsilent>
-		  <!--- Set the class for alternating rows. --->
-		  <!---After the first row, the content class should be the current class. --->
-		  <cfset thisContentClass = HtmlUtilsObj.getKendoClass(thisContentClass)>
-		  </cfsilent>
-			 
-		  <tr height="2px">
-		  	<td align="left" valign="bottom" colspan="2" class="border <cfoutput>#thisContentClass#</cfoutput>"></td>
-		  </tr>
-		  <tr valign="middle" height="30px">
-			<td valign="bottom" align="left" class="<cfoutput>#thisContentClass#</cfoutput>" colspan="<cfoutput>#thisColSpan#</cfoutput>">
-				Public pages always load the smaller Kendo Core; a post that needs a Professional widget loads it by itself. <a href="https://galaxieblog.org/settings-and-options-explained#kendo" target="_blank" rel="noopener">Learn more</a> 
-			</td>
-		  </tr>
-		  <tr height="1px">
-			  <td align="left" valign="top" colspan="2" class="border <cfoutput>#thisContentClass#</cfoutput>"></td>
-		  </tr>
-		<cfif session.isMobile>
-		  <tr valign="middle">
-			<td class="<cfoutput>#thisContentClass#</cfoutput>" colspan="2">
-				<label for="deferKendoCommercialOnPublicSite">Defer Kendo Commercial on Public Site?</label>
-			</td>
-		   </tr>
-		   <tr>
-			<td class="<cfoutput>#thisContentClass#</cfoutput>" colspan="2">
-				<input type="checkbox" class="k-checkbox" name="deferKendoCommercialOnPublicSite" id="deferKendoCommercialOnPublicSite" checked disabled title="Always on since 5.0">
-			</td>
-		  </tr>
-		<cfelse><!---<cfif session.isMobile>--->
-		  <tr valign="middle" height="30px">
-			<td valign="bottom" align="right" class="<cfoutput>#thisContentClass#</cfoutput>" style="width:20%">
-				<label for="deferKendoCommercialOnPublicSite">Defer Kendo Commercial on Public Site?</label>
-			</td>
-			<td valign="bottom" align="left" class="<cfoutput>#thisContentClass#</cfoutput>" style="width:80%">
-				<input type="checkbox" class="k-checkbox" name="deferKendoCommercialOnPublicSite" id="deferKendoCommercialOnPublicSite" checked disabled title="Always on since 5.0">
-			</td>
-		  </tr>
-		</cfif>
-		  <!-- Border -->
-		  <tr height="2px">
-			<td align="left" valign="top" colspan="<cfoutput>#thisColSpan#</cfoutput>" class="<cfoutput>#thisContentClass#</cfoutput>"></td>
-		  </tr>
-		  <cfsilent>
-		  <!--- Set the class for alternating rows. --->
-		  <!---After the first row, the content class should be the current class. --->
-		  <cfset thisContentClass = HtmlUtilsObj.getKendoClass(thisContentClass)>
-		  </cfsilent>
-		  <tr height="2px">
-			  <td align="left" valign="bottom" colspan="2" class="border <cfoutput>#thisContentClass#</cfoutput>"></td>
-		  </tr>
-		  <tr valign="middle" height="30px">
-			<td valign="bottom" align="left" class="<cfoutput>#thisContentClass#</cfoutput>" colspan="<cfoutput>#thisColSpan#</cfoutput>">
-				The web address of the folder that holds Kendo's js and styles folders, eg. /assets/libs/kendo/2021R1/. Change it only if you moved Kendo or use your own Professional license (2020 or later). <a href="https://galaxieblog.org/settings-and-options-explained#kendo" target="_blank" rel="noopener">Learn more</a>
-			</td>
-		  </tr>
-		  <tr height="1px">
-			  <td align="left" valign="top" colspan="2" class="border <cfoutput>#thisContentClass#</cfoutput>"></td>
-		  </tr>
-		<cfif session.isMobile>
-		  <tr valign="middle">
-			<td class="<cfoutput>#thisContentClass#</cfoutput>" colspan="2">
-				<label for="kendoFolderPath">Kendo Folder Path:</label>
-			</td>
-		   </tr>
-		   <tr>
-			<td class="<cfoutput>#thisContentClass#</cfoutput>" colspan="2">
-				<input type="text" name="kendoFolderPath" id="kendoFolderPath" value="<cfoutput>#kendoFolderPath#</cfoutput>" class="k-textbox" style="width: 95%" />
-			</td>
-		  </tr>
-		<cfelse><!---<cfif session.isMobile>--->
-		  <tr valign="middle" height="30px">
-			<td valign="bottom" align="right" class="<cfoutput>#thisContentClass#</cfoutput>" style="width:20%">
-				<label for="kendoFolderPath">Kendo Folder Path:</label>
-			</td>
-			<td valign="bottom" align="left" class="<cfoutput>#thisContentClass#</cfoutput>" style="width:80%">
-				<input type="text" name="kendoFolderPath" id="kendoFolderPath" value="<cfoutput>#kendoFolderPath#</cfoutput>" class="k-textbox" style="width: 50%" />
-			</td>
-		  </tr>
-		</cfif>
-		  <!-- Border -->
-		  <tr height="2px">
-			<td align="left" valign="top" colspan="<cfoutput>#thisColSpan#</cfoutput>" class="<cfoutput>#thisContentClass#</cfoutput>"></td>
 		  </tr>
 		</table>
 	</div>
 	</div>
 	</li>
+
+	<!---//***********************************************************************************************
+						Member Accounts
+	//************************************************************************************************--->
+	<!--- Member accounts (2026-10-15): visitors sign in with a one-time emailed link, no passwords - see models/Members.cfc.
+	Saved with the rest of Blog Options (saveBlogOptions, memberSettingsPosted). --->
+	<li>
+		Member Accounts
+	<div class="k-content">
+	<div style="padding: 15px;">
+		<input type="hidden" name="memberSettingsPosted" value="1">
+		<cfset blockClass = HtmlUtilsObj.getKendoClass('')>
+		<table id="memberSettingsTable" align="center" class="k-content adminBlocks" width="100%" cellpadding="5" cellspacing="0" style="table-layout: fixed">
+		<colgroup><col style="width: 20%"><col></colgroup>
+		<cfoutput>
+		  <tr>
+			<td colspan="2" class="#blockClass#">Let visitors sign in to see their bookings and sign-ups in one place, and have their name, email and phone filled in for them. There are no passwords: a visitor enters their email address and clicks the one-time link the blog emails them. Members never have access to the admin site.</td>
+		  </tr>
+		  <!--- 2026-12-07 (owner): each setting is its own band, alternating with the one before, like the rest of Blog Options. --->
+		  <cfset blockClass = HtmlUtilsObj.getKendoClass(blockClass)>
+		  <tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+		  <tr>
+			<td colspan="2" class="#blockClass#">When this is on, a "Sign in" link appears in the menu. Sign-in emails use the blog's email settings in <a href="javascript:createAdminInterfaceWindow(39);">Blog Settings</a>.</td>
+		  </tr>
+		  <tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+		  <tr>
+			<td colspan="2" class="#blockClass#">Members you choose in <a href="javascript:createAdminInterfaceWindow(125);">Trusted Commenters</a> have their comments appear straight away, without waiting for your approval, while they're signed in.</td>
+		  </tr>
+		  <tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+		  <tr>
+			<!--- Sign-in Options opens for Administrators only (2026-11-15). --->
+			<td colspan="2" class="#blockClass#">Members can also sign in with their Google, Microsoft or GitHub account.<cfif listFindNoCase(session.roles ?: "", "Administrator")> Set it up in <a href="javascript:createAdminInterfaceWindow(127, 'google');">Sign-in Options</a>.<cfelse> An Administrator can set it up in Sign-in Options.</cfif></td>
+		  </tr>
+		  <tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+		  <tr>
+			<td class="#blockClass#" align="right"><label for="memberAccountsEnabled">Member accounts:</label></td>
+			<td class="#blockClass#"><input type="checkbox" class="k-checkbox" id="memberAccountsEnabled" name="memberAccountsEnabled" value="1"<cfif memberSettings.enabled> checked</cfif>></td>
+		  </tr>
+		  <!--- No blog email address (2026-10-17): sign-in links can't be sent, so member accounts stay hidden from visitors
+		  (Members.cfc isEnabled) - said here, and asked when the box is checked. --->
+		  <cfif not application.members.canSendEmail()>
+		  <tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+		  <tr>
+			<td colspan="2" class="#blockClass#"><blockquote class="k-notification-warning"><p><b>Visitors can't sign in yet:</b> sign-in links are sent by email, and the blog's email address isn't filled in. Add it in <a href="javascript:createAdminInterfaceWindow(39);">Blog Settings</a><cfif memberSettings.enabled>; member accounts appear on the site as soon as it is</cfif>.</p></blockquote></td>
+		  </tr>
+		  <script>
+			$("##memberAccountsEnabled").on("change", function() {
+				if (!this.checked) { return; }
+				$.when(kendo.ui.ExtYesNoDialog.show({ title: "Email isn't set up", message: "Sign-in links are sent by email, and the blog's email address isn't filled in yet. Member accounts stay hidden from visitors until it is. Open Blog Settings to fill it in now?", icon: "k-ext-question", width: "#application.kendoExtendedUiWindowWidth#" })).done(function(answer) {
+					if (answer['button'] === 'Yes') { createAdminInterfaceWindow(39); }
+				});
+			});
+		  </script>
+		  </cfif>
+		  <cfset blockClass = HtmlUtilsObj.getKendoClass(blockClass)>
+		  <tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+		  <tr>
+			<td colspan="2" class="#blockClass#">Members can choose "Keep me signed in on this device" when they sign in. This is how long that lasts before they're asked to sign in again.</td>
+		  </tr>
+		  <tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+		  <tr>
+			<td class="#blockClass#" align="right"><label for="memberRememberDays">Keep signed in:</label></td>
+			<td class="#blockClass#"><input type="number" id="memberRememberDays" name="memberRememberDays" class="k-textbox" min="1" max="365" value="#memberSettings.rememberDays#" style="width: 90px;"><span class="k-form-hint">days</span></td>
+		  </tr>
+		  <cfset blockClass = HtmlUtilsObj.getKendoClass(blockClass)>
+		  <tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+		  <!--- Liked by (2026-12-07, owner): no name attribute, so it isn't sent to saveBlogOptions; postOptionsResult saves it. --->
+		  <tr>
+			<td colspan="2" class="#blockClass#">Show who liked a comment, eg. "Liked by Ann, Bob and 3 others". Only members who are signed in are named. <a href="https://galaxieblog.org/comments-and-moderation##comment-likes" target="_blank" rel="noopener">Learn more</a></td>
+		  </tr>
+		  <tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+		  <tr>
+			<td class="#blockClass#" align="right"><label for="commentLikeNames">Liked by:</label></td>
+			<td class="#blockClass#"><input type="checkbox" class="k-checkbox" id="commentLikeNames" value="1" data-saved="#commentLikeNamesOn ? 'true' : 'false'#"<cfif commentLikeNamesOn> checked</cfif>> <label for="commentLikeNames">Show the names of signed-in members who like a comment</label></td>
+		  </tr>
+		  <cfset blockClass = HtmlUtilsObj.getKendoClass(blockClass)>
+		  <tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+		  <!--- Edit comments (2026-12-12, owner): no name attribute, so it isn't sent to saveBlogOptions; postOptionsResult saves it. --->
+		  <tr>
+			<td colspan="2" class="#blockClass#">How long members can change their own comment after posting it, while they're signed in. The comment then says "edited". With comment moderation on, a change by a member who isn't on your <a href="javascript:createAdminInterfaceWindow(125);">Trusted Commenters</a> list waits for your approval again. 0 turns editing off. You can always edit any comment yourself.</td>
+		  </tr>
+		  <tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+		  <tr>
+			<td class="#blockClass#" align="right"><label for="commentEditMinutes">Edit comments:</label></td>
+			<td class="#blockClass#"><input type="number" id="commentEditMinutes" class="k-textbox" min="0" max="43200" step="1" value="#commentEditMinutes#" data-saved="#commentEditMinutes#" style="width: 90px;"><span class="k-form-hint">minutes (60 = one hour)</span></td>
+		  </tr>
+		  <cfset blockClass = HtmlUtilsObj.getKendoClass(blockClass)>
+		  <tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+		  <tr>
+			<td class="#blockClass#" align="right">Members:</td>
+			<td class="#blockClass#"><button type="button" class="k-button" onclick="createAdminInterfaceWindow(97);">See members</button></td>
+		  </tr>
+		</cfoutput>
+		</table>
+	</div>
+	</div>
+	</li>
+
+	<!--- Payments (2026-10-14): the currency, tax, test or live mode, and the owner's own Stripe keys - see models/Payments.cfc.
+	Saved with the rest of Blog Options (saveBlogOptions; moved here from Blog Settings at the owner's request). The secret fields are always empty here: a saved secret is never
+	sent to the browser, only that it is saved and its last 4 characters, and a blank field keeps it. --->
+	<li>
+		Payments
+	<div class="k-content">
+	<div style="padding: 15px;">
+		<input type="hidden" name="paymentSettingsPosted" value="1">
+		<!--- The admin block look is in blogContentCss.cfm (table.adminBlocks). The panel bar style at the top of this page clears
+		borders and padding inside Blog Options by id, so the block rules need the id here. --->
+		<style>
+			#blogOptionsPanelBar table.adminBlocks td { padding: 5px 10px !important; }
+			#blogOptionsPanelBar table.adminBlocks > tbody > tr > td[align="right"]:not([colspan]) { padding-right: 7px !important; }
+			#blogOptionsPanelBar table.adminBlocks tr.blockSpacer td { padding: 0 !important; }
+			<!--- The older sections' spacer rows (<tr height="2px"> with an empty cell) stay thin too. --->
+			#blogOptionsPanelBar table.adminBlocks > tbody > tr[height] > td:empty, #blogOptionsPanelBar table.adminBlocks td.border:empty { padding: 0 !important; height: 4px; }
+			<!--- A grey that shows on light and dark themes alike (owner, 10-16: #ddd was too faint). --->
+			#blogOptionsPanelBar table.adminBlocks td.border { border-top: 1px solid rgba(128,128,128,0.45) !important; }
+		</style>
+		<cfset blockClass = HtmlUtilsObj.getKendoClass('')>
+		<table id="paymentSettingsTable" align="center" class="k-content adminBlocks" width="100%" cellpadding="5" cellspacing="0" style="table-layout: fixed">
+		<colgroup><col style="width: 20%"><col></colgroup>
+		<cfoutput>
+		  <tr>
+			<td class="#blockClass#" colspan="2">
+				Take payment for bookings through your own Stripe account. The money goes straight to your account; Galaxie Blog takes no cut, and only Stripe's normal fees apply. Visitors pay on Stripe's own checkout page, so card details never reach your server.
+			</td>
+		  </tr>
+		<cfif paymentSettings.secretsUnreadable>
+		  <tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+		  <tr>
+			<td class="#blockClass#" colspan="2"><blockquote class="k-notification-warning"><p><b>Your saved Stripe secrets can't be read any more</b> (galaxie.ini.cfm, which holds the key they were saved with, was replaced). Enter them again below.</p></blockquote></td>
+		  </tr>
+		</cfif>
+		  <tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+		  <tr><td colspan="2" class="#blockClass#">Every price on the blog is in this currency.</td></tr>
+		  <tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+		  <tr>
+			<td class="#blockClass#" align="right"><label for="paymentCurrency">Currency:</label></td>
+			<td class="#blockClass#">
+				<select id="paymentCurrency" name="paymentCurrency" style="width: #session.isMobile ? '95%' : '50%'#">
+				<cfloop array="#paymentCurrencies#" index="thisCurrency">
+					<option value="#thisCurrency.code#"<cfif thisCurrency.code eq paymentSettings.currency> selected</cfif>>#encodeForHtml(thisCurrency.name)#</option>
+				</cfloop>
+				</select>				
+			</td>
+		  </tr>
+		  <tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+		  <tr><td colspan="2" class="#blockClass#">Whether your sessions or events are taxable depends on where you and your clients are; check with your accountant.</td></tr>
+		  <tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+		  <tr>
+			<td class="#blockClass#" align="right" valign="top">Tax:</td>
+			<td class="#blockClass#">
+				<label><input type="radio" class="k-radio" name="paymentTaxMode" value="included"<cfif paymentSettings.taxMode neq "add"> checked</cfif>> Prices include tax</label><br>
+				<label><input type="radio" class="k-radio" name="paymentTaxMode" value="add"<cfif paymentSettings.taxMode eq "add"> checked</cfif>> Add tax at checkout:</label>
+				<input type="text" id="paymentTaxName" name="paymentTaxName" value="#encodeForHtmlAttribute(paymentSettings.taxName)#" maxlength="50" placeholder="Sales tax" class="k-textbox" style="width: 200px;" aria-label="Tax name">
+				<input type="number" id="paymentTaxRate" name="paymentTaxRate" value="#paymentSettings.taxRate gt 0 ? paymentSettings.taxRate : ''#" min="0" max="99.999" step="0.001" placeholder="8.25" class="k-textbox" style="width: 90px;" aria-label="Tax rate in percent"> %
+			</td>
+		  </tr>
+		  <tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+		  <tr><td colspan="2" class="#blockClass#"><blockquote class="k-notification-info"><p>While test mode is checked, the test keys are used and no real money moves: pay with Stripe's test card 4242 4242 4242 4242, any future date and any 3 digits. Uncheck it when you're ready to take real payments.</p></blockquote></td></tr>
+		  <!--- The callout, what's still needed and the Test mode checkbox are one section, with no line inside it, so the callout
+		  clearly goes with Test mode (2026-12-10, owner). --->
+		  <tr><td colspan="2" class="#blockClass#"><cfif paymentStatus.ready>Ready to take #paymentStatus.testMode ? 'test' : 'real'# payments.<cfelse>Still needed for #paymentStatus.testMode ? 'test' : 'real'# payments: #encodeForHtml(arrayToList(paymentStatus.missing, ', '))#.</cfif></td></tr>
+		  <tr>
+			<td class="#blockClass#" align="right" valign="top"><label for="paymentTestMode">Test mode:</label></td>
+			<td class="#blockClass#">
+				<input type="checkbox" class="k-checkbox" id="paymentTestMode" name="paymentTestMode" value="1"<cfif paymentSettings.testMode> checked</cfif>>				
+			</td>
+		  </tr>
+		</cfoutput>
+		<!--- The same three keys for each mode. --->
+		<cfloop list="Test,Live" index="paymentMode">
+			<cfscript>
+				modeKeys = paymentMode eq "Test" ? paymentSettings.test : paymentSettings.live;
+				modePrefix = paymentMode eq "Test" ? "test" : "live";
+			</cfscript>
+		<cfoutput>
+		  <tr class="blockSpacer"><td colspan="2" class="#blockClass#"></td></tr>
+		  <cfset blockClass = HtmlUtilsObj.getKendoClass(blockClass)>
+		  <tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+		  <tr><td colspan="2" class="#blockClass#"><h4 class="adminBlockHeading">Stripe #lCase(paymentMode)# keys</h4></td></tr>
+		<cfif paymentMode eq "Test">
+		  <tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+		  <tr>
+			<td class="#blockClass#" colspan="2">In your Stripe dashboard, under Developers &gt; API keys, with "Test mode" switched on. The test and live keys are separate, so you can try everything with the test keys first.</td>
+		  </tr>
+		</cfif>
+		  <tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+		  <tr>
+			<td class="#blockClass#" align="right"><label for="stripe#paymentMode#PublishableKey">Publishable key:</label></td>
+			<td class="#blockClass#"><!--- A textarea: the key is about 107 characters and would be cut off in a one-line box. ---><textarea id="stripe#paymentMode#PublishableKey" name="stripe#paymentMode#PublishableKey" rows="3" placeholder="pk_#modePrefix#_..." autocomplete="off" spellcheck="false" class="k-textbox" style="width: 95%; resize: none; word-break: break-all;">#encodeForHtml(modeKeys.publishableKey)#</textarea></td>
+		  </tr>
+		  <tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+		  <tr>
+			<td class="#blockClass#" align="right"><label for="stripe#paymentMode#SecretKey">Secret key:</label></td>
+			<td class="#blockClass#">
+				<input type="password" id="stripe#paymentMode#SecretKey" name="stripe#paymentMode#SecretKey" value="" placeholder="<cfif modeKeys.hasSecretKey and len(modeKeys.secretKeyHint)>Saved, #modeKeys.secretKeyHint# - leave blank to keep it<cfelse>sk_#modePrefix#_...</cfif>" autocomplete="new-password" spellcheck="false" class="k-textbox" style="width: 95%">
+			</td>
+		  </tr>
+		  <tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+		  <tr>
+			<td class="#blockClass#" align="right"><label for="stripe#paymentMode#WebhookSecret">Webhook signing secret:</label></td>
+			<td class="#blockClass#">
+				<input type="password" id="stripe#paymentMode#WebhookSecret" name="stripe#paymentMode#WebhookSecret" value="" placeholder="<cfif modeKeys.hasWebhookSecret and len(modeKeys.webhookSecretHint)>Saved, #modeKeys.webhookSecretHint# - leave blank to keep it<cfelse>whsec_...</cfif>" autocomplete="new-password" spellcheck="false" class="k-textbox" style="width: 95%">
+			</td>
+		  </tr>
+		  <!--- Test button (2026-10-23, owner): asks Stripe about the keys typed above, before they are saved (Payments.cfc testKeys). --->
+		  <tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+		  <tr>
+			<td class="#blockClass#" align="right"></td>
+			<td class="#blockClass#">
+				<button type="button" class="k-button stripeKeyTest" data-mode="#paymentMode#" title="Ask Stripe whether the keys and webhook above work">Test the #lCase(paymentMode)# keys</button> <span class="k-form-hint">Checks the keys and the webhook with Stripe. Nothing is changed.</span>
+				<div id="stripe#paymentMode#TestResult"></div>
+			</td>
+		  </tr>
+		<cfif len(modeKeys.publishableKey) or modeKeys.hasSecretKey or modeKeys.hasWebhookSecret>
+		  <tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+		  <tr>
+			<td class="#blockClass#" align="right"></td>
+			<td class="#blockClass#"><label><input type="checkbox" class="k-checkbox" name="clear#paymentMode#Keys" value="1"> Remove the saved #lCase(paymentMode)# keys</label></td>
+		  </tr>
+		</cfif>
+		</cfoutput>
+		</cfloop>
+		<cfoutput>
+		  <tr class="blockSpacer"><td colspan="2" class="#blockClass#"></td></tr>
+		  <cfset blockClass = HtmlUtilsObj.getKendoClass(blockClass)>
+		  <tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+		  <tr><td colspan="2" class="#blockClass#"><h4 class="adminBlockHeading">Webhook</h4></td></tr>
+		  <tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+		  <tr>
+			<td colspan="2" class="#blockClass#">Stripe tells your blog when a payment goes through. Add this address in Stripe as a webhook and paste its signing secret above. <a href="https://galaxieblog.org/taking-payments-with-stripe##the-webhook" target="_blank" rel="noopener">How to set it up</a></td>
+		  </tr>
+		  <tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+		  <tr><td colspan="2" class="#blockClass#">Click it to select it for copying.</td></tr>
+		  <tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+		  <tr>
+			<td class="#blockClass#" align="right"><label for="paymentWebhookUrl">Webhook address:</label></td>
+			<td class="#blockClass#"><textarea id="paymentWebhookUrl" rows="2" readonly class="k-textbox" style="width: 95%; resize: none; word-break: break-all;" onclick="this.select();">#encodeForHtml(paymentSettings.webhookUrl)#</textarea></td>
+		  </tr>
+		  <tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+		  <tr>
+			<td colspan="2" class="#blockClass#">Testing on your own computer? Stripe can't reach it, so use the Stripe CLI instead. This command prints the signing secret to use for testing:<br><code style="word-break: break-all; white-space: normal;">stripe listen --forward-to #encodeForHtml(paymentSettings.webhookUrl)#</code></td>
+		  </tr>
+		</cfoutput>
+		</table>
+	</div>
+	</div>
+	</li>
+
 	<!---//***********************************************************************************************
 						Media Uploads
 	//************************************************************************************************--->
@@ -1614,300 +1738,6 @@
 	</li>
 
 	<!---//***********************************************************************************************
-						Subscriber Email (2026-10-12)
-	//************************************************************************************************--->
-	<li>
-		Subscriber Email
-	<div class="k-content">
-	<div style="padding: 15px;">
-		<table align="center" class="k-content adminBlocks" width="100%" cellpadding="2" cellspacing="0">
-		  <cfsilent>
-			<!---The first content class in the table should be empty. --->
-			<cfscript>
-				thisContentClass = HtmlUtilsObj.getKendoClass('');
-				// Set the colspan property for borders
-				thisColSpan = "2";
-			</cfscript>
-		  </cfsilent>
-		  <!-- Border -->
-		  <tr height="2px">
-			  <td align="left" valign="top" colspan="<cfoutput>#thisColSpan#</cfoutput>" class="<cfoutput>#thisContentClass#</cfoutput>"></td>
-		  </tr>
-		  <tr>
-			<td colspan="2" class="<cfoutput>#thisContentClass#</cfoutput>">
-				<p>Choose what happens when you save a blog post with Released checked. A post scheduled for a later date is always emailed to your subscribers when it goes live, whatever you choose here. Pages are never emailed.</p>
-			</td>
-		  </tr>
-		  <!--- The choice is its own row, the next color, with room between the two radio buttons (2026-12-10, owner). --->
-		  <cfsilent><cfset thisContentClass = HtmlUtilsObj.getKendoClass(thisContentClass)></cfsilent>
-		  <!-- Border -->
-		  <tr height="2px">
-			  <td align="left" valign="top" colspan="<cfoutput>#thisColSpan#</cfoutput>" class="border <cfoutput>#thisContentClass#</cfoutput>"></td>
-		  </tr>
-		  <tr>
-			<td align="right" class="<cfoutput>#thisContentClass#</cfoutput>" style="width: 20%">When a post is released:</td>
-			<td class="<cfoutput>#thisContentClass#</cfoutput>" style="padding-top: 10px; padding-bottom: 10px;">
-				<label style="display: block; margin-bottom: 10px;"><input type="radio" class="k-radio" name="releasedPostEmailMode" value="prompt" <cfif releasedPostEmailMode neq "auto">checked</cfif>> Ask me each time I save a released post</label>
-				<label style="display: block;"><input type="radio" class="k-radio" name="releasedPostEmailMode" value="auto" <cfif releasedPostEmailMode eq "auto">checked</cfif>> Email my subscribers automatically the first time a post is released</label>
-			</td>
-		  </tr>
-		  <!-- Border -->
-		  <tr height="2px">
-			  <td align="left" valign="top" colspan="<cfoutput>#thisColSpan#</cfoutput>" class="<cfoutput>#thisContentClass#</cfoutput>"></td>
-		  </tr>
-		</table>
-	</div>
-	</div>
-	</li>
-	<!--- Payments (2026-10-14): the currency, tax, test or live mode, and the owner's own Stripe keys - see models/Payments.cfc.
-	Saved with the rest of Blog Options (saveBlogOptions; moved here from Blog Settings at the owner's request). The secret fields are always empty here: a saved secret is never
-	sent to the browser, only that it is saved and its last 4 characters, and a blank field keeps it. --->
-	<li>
-		Payments
-	<div class="k-content">
-	<div style="padding: 15px;">
-		<input type="hidden" name="paymentSettingsPosted" value="1">
-		<!--- The admin block look is in blogContentCss.cfm (table.adminBlocks). The panel bar style at the top of this page clears
-		borders and padding inside Blog Options by id, so the block rules need the id here. --->
-		<style>
-			#blogOptionsPanelBar table.adminBlocks td { padding: 5px 10px !important; }
-			#blogOptionsPanelBar table.adminBlocks > tbody > tr > td[align="right"]:not([colspan]) { padding-right: 7px !important; }
-			#blogOptionsPanelBar table.adminBlocks tr.blockSpacer td { padding: 0 !important; }
-			<!--- The older sections' spacer rows (<tr height="2px"> with an empty cell) stay thin too. --->
-			#blogOptionsPanelBar table.adminBlocks > tbody > tr[height] > td:empty, #blogOptionsPanelBar table.adminBlocks td.border:empty { padding: 0 !important; height: 4px; }
-			<!--- A grey that shows on light and dark themes alike (owner, 10-16: #ddd was too faint). --->
-			#blogOptionsPanelBar table.adminBlocks td.border { border-top: 1px solid rgba(128,128,128,0.45) !important; }
-		</style>
-		<cfset blockClass = HtmlUtilsObj.getKendoClass('')>
-		<table id="paymentSettingsTable" align="center" class="k-content adminBlocks" width="100%" cellpadding="5" cellspacing="0" style="table-layout: fixed">
-		<colgroup><col style="width: 20%"><col></colgroup>
-		<cfoutput>
-		  <tr>
-			<td class="#blockClass#" colspan="2">
-				Take payment for bookings through your own Stripe account. The money goes straight to your account; Galaxie Blog takes no cut, and only Stripe's normal fees apply. Visitors pay on Stripe's own checkout page, so card details never reach your server.
-			</td>
-		  </tr>
-		<cfif paymentSettings.secretsUnreadable>
-		  <tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
-		  <tr>
-			<td class="#blockClass#" colspan="2"><blockquote class="k-notification-warning"><p><b>Your saved Stripe secrets can't be read any more</b> (galaxie.ini.cfm, which holds the key they were saved with, was replaced). Enter them again below.</p></blockquote></td>
-		  </tr>
-		</cfif>
-		  <tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
-		  <tr><td colspan="2" class="#blockClass#">Every price on the blog is in this currency.</td></tr>
-		  <tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
-		  <tr>
-			<td class="#blockClass#" align="right"><label for="paymentCurrency">Currency:</label></td>
-			<td class="#blockClass#">
-				<select id="paymentCurrency" name="paymentCurrency" style="width: #session.isMobile ? '95%' : '50%'#">
-				<cfloop array="#paymentCurrencies#" index="thisCurrency">
-					<option value="#thisCurrency.code#"<cfif thisCurrency.code eq paymentSettings.currency> selected</cfif>>#encodeForHtml(thisCurrency.name)#</option>
-				</cfloop>
-				</select>				
-			</td>
-		  </tr>
-		  <tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
-		  <tr><td colspan="2" class="#blockClass#">Whether your sessions or events are taxable depends on where you and your clients are; check with your accountant.</td></tr>
-		  <tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
-		  <tr>
-			<td class="#blockClass#" align="right" valign="top">Tax:</td>
-			<td class="#blockClass#">
-				<label><input type="radio" class="k-radio" name="paymentTaxMode" value="included"<cfif paymentSettings.taxMode neq "add"> checked</cfif>> Prices include tax</label><br>
-				<label><input type="radio" class="k-radio" name="paymentTaxMode" value="add"<cfif paymentSettings.taxMode eq "add"> checked</cfif>> Add tax at checkout:</label>
-				<input type="text" id="paymentTaxName" name="paymentTaxName" value="#encodeForHtmlAttribute(paymentSettings.taxName)#" maxlength="50" placeholder="Sales tax" class="k-textbox" style="width: 200px;" aria-label="Tax name">
-				<input type="number" id="paymentTaxRate" name="paymentTaxRate" value="#paymentSettings.taxRate gt 0 ? paymentSettings.taxRate : ''#" min="0" max="99.999" step="0.001" placeholder="8.25" class="k-textbox" style="width: 90px;" aria-label="Tax rate in percent"> %
-			</td>
-		  </tr>
-		  <tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
-		  <tr><td colspan="2" class="#blockClass#"><blockquote class="k-notification-info"><p>While test mode is checked, the test keys are used and no real money moves: pay with Stripe's test card 4242 4242 4242 4242, any future date and any 3 digits. Uncheck it when you're ready to take real payments.</p></blockquote></td></tr>
-		  <!--- The callout, what's still needed and the Test mode checkbox are one section, with no line inside it, so the callout
-		  clearly goes with Test mode (2026-12-10, owner). --->
-		  <tr><td colspan="2" class="#blockClass#"><cfif paymentStatus.ready>Ready to take #paymentStatus.testMode ? 'test' : 'real'# payments.<cfelse>Still needed for #paymentStatus.testMode ? 'test' : 'real'# payments: #encodeForHtml(arrayToList(paymentStatus.missing, ', '))#.</cfif></td></tr>
-		  <tr>
-			<td class="#blockClass#" align="right" valign="top"><label for="paymentTestMode">Test mode:</label></td>
-			<td class="#blockClass#">
-				<input type="checkbox" class="k-checkbox" id="paymentTestMode" name="paymentTestMode" value="1"<cfif paymentSettings.testMode> checked</cfif>>				
-			</td>
-		  </tr>
-		</cfoutput>
-		<!--- The same three keys for each mode. --->
-		<cfloop list="Test,Live" index="paymentMode">
-			<cfscript>
-				modeKeys = paymentMode eq "Test" ? paymentSettings.test : paymentSettings.live;
-				modePrefix = paymentMode eq "Test" ? "test" : "live";
-			</cfscript>
-		<cfoutput>
-		  <tr class="blockSpacer"><td colspan="2" class="#blockClass#"></td></tr>
-		  <cfset blockClass = HtmlUtilsObj.getKendoClass(blockClass)>
-		  <tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
-		  <tr><td colspan="2" class="#blockClass#"><h4 class="adminBlockHeading">Stripe #lCase(paymentMode)# keys</h4></td></tr>
-		<cfif paymentMode eq "Test">
-		  <tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
-		  <tr>
-			<td class="#blockClass#" colspan="2">In your Stripe dashboard, under Developers &gt; API keys, with "Test mode" switched on. The test and live keys are separate, so you can try everything with the test keys first.</td>
-		  </tr>
-		</cfif>
-		  <tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
-		  <tr>
-			<td class="#blockClass#" align="right"><label for="stripe#paymentMode#PublishableKey">Publishable key:</label></td>
-			<td class="#blockClass#"><!--- A textarea: the key is about 107 characters and would be cut off in a one-line box. ---><textarea id="stripe#paymentMode#PublishableKey" name="stripe#paymentMode#PublishableKey" rows="3" placeholder="pk_#modePrefix#_..." autocomplete="off" spellcheck="false" class="k-textbox" style="width: 95%; resize: none; word-break: break-all;">#encodeForHtml(modeKeys.publishableKey)#</textarea></td>
-		  </tr>
-		  <tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
-		  <tr>
-			<td class="#blockClass#" align="right"><label for="stripe#paymentMode#SecretKey">Secret key:</label></td>
-			<td class="#blockClass#">
-				<input type="password" id="stripe#paymentMode#SecretKey" name="stripe#paymentMode#SecretKey" value="" placeholder="<cfif modeKeys.hasSecretKey and len(modeKeys.secretKeyHint)>Saved, #modeKeys.secretKeyHint# - leave blank to keep it<cfelse>sk_#modePrefix#_...</cfif>" autocomplete="new-password" spellcheck="false" class="k-textbox" style="width: 95%">
-			</td>
-		  </tr>
-		  <tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
-		  <tr>
-			<td class="#blockClass#" align="right"><label for="stripe#paymentMode#WebhookSecret">Webhook signing secret:</label></td>
-			<td class="#blockClass#">
-				<input type="password" id="stripe#paymentMode#WebhookSecret" name="stripe#paymentMode#WebhookSecret" value="" placeholder="<cfif modeKeys.hasWebhookSecret and len(modeKeys.webhookSecretHint)>Saved, #modeKeys.webhookSecretHint# - leave blank to keep it<cfelse>whsec_...</cfif>" autocomplete="new-password" spellcheck="false" class="k-textbox" style="width: 95%">
-			</td>
-		  </tr>
-		  <!--- Test button (2026-10-23, owner): asks Stripe about the keys typed above, before they are saved (Payments.cfc testKeys). --->
-		  <tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
-		  <tr>
-			<td class="#blockClass#" align="right"></td>
-			<td class="#blockClass#">
-				<button type="button" class="k-button stripeKeyTest" data-mode="#paymentMode#" title="Ask Stripe whether the keys and webhook above work">Test the #lCase(paymentMode)# keys</button> <span class="k-form-hint">Checks the keys and the webhook with Stripe. Nothing is changed.</span>
-				<div id="stripe#paymentMode#TestResult"></div>
-			</td>
-		  </tr>
-		<cfif len(modeKeys.publishableKey) or modeKeys.hasSecretKey or modeKeys.hasWebhookSecret>
-		  <tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
-		  <tr>
-			<td class="#blockClass#" align="right"></td>
-			<td class="#blockClass#"><label><input type="checkbox" class="k-checkbox" name="clear#paymentMode#Keys" value="1"> Remove the saved #lCase(paymentMode)# keys</label></td>
-		  </tr>
-		</cfif>
-		</cfoutput>
-		</cfloop>
-		<cfoutput>
-		  <tr class="blockSpacer"><td colspan="2" class="#blockClass#"></td></tr>
-		  <cfset blockClass = HtmlUtilsObj.getKendoClass(blockClass)>
-		  <tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
-		  <tr><td colspan="2" class="#blockClass#"><h4 class="adminBlockHeading">Webhook</h4></td></tr>
-		  <tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
-		  <tr>
-			<td colspan="2" class="#blockClass#">Stripe tells your blog when a payment goes through. Add this address in Stripe as a webhook and paste its signing secret above. <a href="https://galaxieblog.org/taking-payments-with-stripe##the-webhook" target="_blank" rel="noopener">How to set it up</a></td>
-		  </tr>
-		  <tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
-		  <tr><td colspan="2" class="#blockClass#">Click it to select it for copying.</td></tr>
-		  <tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
-		  <tr>
-			<td class="#blockClass#" align="right"><label for="paymentWebhookUrl">Webhook address:</label></td>
-			<td class="#blockClass#"><textarea id="paymentWebhookUrl" rows="2" readonly class="k-textbox" style="width: 95%; resize: none; word-break: break-all;" onclick="this.select();">#encodeForHtml(paymentSettings.webhookUrl)#</textarea></td>
-		  </tr>
-		  <tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
-		  <tr>
-			<td colspan="2" class="#blockClass#">Testing on your own computer? Stripe can't reach it, so use the Stripe CLI instead. This command prints the signing secret to use for testing:<br><code style="word-break: break-all; white-space: normal;">stripe listen --forward-to #encodeForHtml(paymentSettings.webhookUrl)#</code></td>
-		  </tr>
-		</cfoutput>
-		</table>
-	</div>
-	</div>
-	</li>
-			
-	<!---//***********************************************************************************************
-						Member Accounts
-	//************************************************************************************************--->
-	<!--- Member accounts (2026-10-15): visitors sign in with a one-time emailed link, no passwords - see models/Members.cfc.
-	Saved with the rest of Blog Options (saveBlogOptions, memberSettingsPosted). --->
-	<li>
-		Member Accounts
-	<div class="k-content">
-	<div style="padding: 15px;">
-		<input type="hidden" name="memberSettingsPosted" value="1">
-		<cfset blockClass = HtmlUtilsObj.getKendoClass('')>
-		<table id="memberSettingsTable" align="center" class="k-content adminBlocks" width="100%" cellpadding="5" cellspacing="0" style="table-layout: fixed">
-		<colgroup><col style="width: 20%"><col></colgroup>
-		<cfoutput>
-		  <tr>
-			<td colspan="2" class="#blockClass#">Let visitors sign in to see their bookings and sign-ups in one place, and have their name, email and phone filled in for them. There are no passwords: a visitor enters their email address and clicks the one-time link the blog emails them. Members never have access to the admin site.</td>
-		  </tr>
-		  <!--- 2026-12-07 (owner): each setting is its own band, alternating with the one before, like the rest of Blog Options. --->
-		  <cfset blockClass = HtmlUtilsObj.getKendoClass(blockClass)>
-		  <tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
-		  <tr>
-			<td colspan="2" class="#blockClass#">When this is on, a "Sign in" link appears in the menu. Sign-in emails use the blog's email settings in <a href="javascript:createAdminInterfaceWindow(39);">Blog Settings</a>.</td>
-		  </tr>
-		  <tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
-		  <tr>
-			<td colspan="2" class="#blockClass#">Members you choose in <a href="javascript:createAdminInterfaceWindow(125);">Trusted Commenters</a> have their comments appear straight away, without waiting for your approval, while they're signed in.</td>
-		  </tr>
-		  <tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
-		  <tr>
-			<!--- Sign-in Options opens for Administrators only (2026-11-15). --->
-			<td colspan="2" class="#blockClass#">Members can also sign in with their Google, Microsoft or GitHub account.<cfif listFindNoCase(session.roles ?: "", "Administrator")> Set it up in <a href="javascript:createAdminInterfaceWindow(127, 'google');">Sign-in Options</a>.<cfelse> An Administrator can set it up in Sign-in Options.</cfif></td>
-		  </tr>
-		  <tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
-		  <tr>
-			<td class="#blockClass#" align="right"><label for="memberAccountsEnabled">Member accounts:</label></td>
-			<td class="#blockClass#"><input type="checkbox" class="k-checkbox" id="memberAccountsEnabled" name="memberAccountsEnabled" value="1"<cfif memberSettings.enabled> checked</cfif>></td>
-		  </tr>
-		  <!--- No blog email address (2026-10-17): sign-in links can't be sent, so member accounts stay hidden from visitors
-		  (Members.cfc isEnabled) - said here, and asked when the box is checked. --->
-		  <cfif not application.members.canSendEmail()>
-		  <tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
-		  <tr>
-			<td colspan="2" class="#blockClass#"><blockquote class="k-notification-warning"><p><b>Visitors can't sign in yet:</b> sign-in links are sent by email, and the blog's email address isn't filled in. Add it in <a href="javascript:createAdminInterfaceWindow(39);">Blog Settings</a><cfif memberSettings.enabled>; member accounts appear on the site as soon as it is</cfif>.</p></blockquote></td>
-		  </tr>
-		  <script>
-			$("##memberAccountsEnabled").on("change", function() {
-				if (!this.checked) { return; }
-				$.when(kendo.ui.ExtYesNoDialog.show({ title: "Email isn't set up", message: "Sign-in links are sent by email, and the blog's email address isn't filled in yet. Member accounts stay hidden from visitors until it is. Open Blog Settings to fill it in now?", icon: "k-ext-question", width: "#application.kendoExtendedUiWindowWidth#" })).done(function(answer) {
-					if (answer['button'] === 'Yes') { createAdminInterfaceWindow(39); }
-				});
-			});
-		  </script>
-		  </cfif>
-		  <cfset blockClass = HtmlUtilsObj.getKendoClass(blockClass)>
-		  <tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
-		  <tr>
-			<td colspan="2" class="#blockClass#">Members can choose "Keep me signed in on this device" when they sign in. This is how long that lasts before they're asked to sign in again.</td>
-		  </tr>
-		  <tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
-		  <tr>
-			<td class="#blockClass#" align="right"><label for="memberRememberDays">Keep signed in:</label></td>
-			<td class="#blockClass#"><input type="number" id="memberRememberDays" name="memberRememberDays" class="k-textbox" min="1" max="365" value="#memberSettings.rememberDays#" style="width: 90px;"><span class="k-form-hint">days</span></td>
-		  </tr>
-		  <cfset blockClass = HtmlUtilsObj.getKendoClass(blockClass)>
-		  <tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
-		  <!--- Liked by (2026-12-07, owner): no name attribute, so it isn't sent to saveBlogOptions; postOptionsResult saves it. --->
-		  <tr>
-			<td colspan="2" class="#blockClass#">Show who liked a comment, eg. "Liked by Ann, Bob and 3 others". Only members who are signed in are named. <a href="https://galaxieblog.org/comments-and-moderation##comment-likes" target="_blank" rel="noopener">Learn more</a></td>
-		  </tr>
-		  <tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
-		  <tr>
-			<td class="#blockClass#" align="right"><label for="commentLikeNames">Liked by:</label></td>
-			<td class="#blockClass#"><input type="checkbox" class="k-checkbox" id="commentLikeNames" value="1" data-saved="#commentLikeNamesOn ? 'true' : 'false'#"<cfif commentLikeNamesOn> checked</cfif>> <label for="commentLikeNames">Show the names of signed-in members who like a comment</label></td>
-		  </tr>
-		  <cfset blockClass = HtmlUtilsObj.getKendoClass(blockClass)>
-		  <tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
-		  <!--- Edit comments (2026-12-12, owner): no name attribute, so it isn't sent to saveBlogOptions; postOptionsResult saves it. --->
-		  <tr>
-			<td colspan="2" class="#blockClass#">How long members can change their own comment after posting it, while they're signed in. The comment then says "edited". With comment moderation on, a change by a member who isn't on your <a href="javascript:createAdminInterfaceWindow(125);">Trusted Commenters</a> list waits for your approval again. 0 turns editing off. You can always edit any comment yourself.</td>
-		  </tr>
-		  <tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
-		  <tr>
-			<td class="#blockClass#" align="right"><label for="commentEditMinutes">Edit comments:</label></td>
-			<td class="#blockClass#"><input type="number" id="commentEditMinutes" class="k-textbox" min="0" max="43200" step="1" value="#commentEditMinutes#" data-saved="#commentEditMinutes#" style="width: 90px;"><span class="k-form-hint">minutes (60 = one hour)</span></td>
-		  </tr>
-		  <cfset blockClass = HtmlUtilsObj.getKendoClass(blockClass)>
-		  <tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
-		  <tr>
-			<td class="#blockClass#" align="right">Members:</td>
-			<td class="#blockClass#"><button type="button" class="k-button" onclick="createAdminInterfaceWindow(97);">See members</button></td>
-		  </tr>
-		</cfoutput>
-		</table>
-	</div>
-	</div>
-	</li>
-
-	<!---//***********************************************************************************************
 						Live Updates
 	//************************************************************************************************--->
 	<!--- Live updates (2026-11-07, owner): pages check every so often whether anything changed (api/pulse.cfm), and show
@@ -1946,7 +1776,7 @@
 	</div>
 	</div>
 	</li>
-			
+
 	<!---//***********************************************************************************************
 						Logging
 	//************************************************************************************************--->
@@ -2150,7 +1980,186 @@
 	</div>
 	</div>		
 	</li>
+
+	<li>
+		Jquery Location and Kendo UI
+	<div class="k-content">
+	<div style="padding: 15px;">
+		<table align="center" class="k-content adminBlocks" width="100%" cellpadding="2" cellspacing="0">
 			
+		  <cfsilent>
+			<!---The first content class in the table should be empty. --->
+			<cfscript>
+				thisContentClass = HtmlUtilsObj.getKendoClass('');
+				// Set the colspan property for borders
+				thisColSpan = "2";
+			</cfscript>
+		  </cfsilent>
+	
+		  <tr height="1px">
+			  <td align="left" valign="top" colspan="2" class="<cfoutput>#thisContentClass#</cfoutput>">
+			  	It is generally recommended to use the google JQuery CDN. You should only change this if you want to change the JQuery version or if you want to host JQuery on your own server.
+			  </td>
+		  </tr>
+		  <!-- Border -->
+		  <tr height="2px">
+			  <td align="left" valign="top" colspan="<cfoutput>#thisColSpan#</cfoutput>" class="border <cfoutput>#thisContentClass#</cfoutput>"></td>
+		  </tr>
+		  <tr>
+		<cfif session.isMobile>
+		  <tr valign="middle">
+			<td class="<cfoutput>#thisContentClass#</cfoutput>" colspan="2">
+				<label for="jQueryCDNPath">JQuery CDN Location:</label>
+			</td>
+		   </tr>
+		   <tr>
+			<td class="<cfoutput>#thisContentClass#</cfoutput>" colspan="2">
+				<input id="jQueryCDNPath" name="jQueryCDNPath" type="text" value="<cfoutput>#jQueryCDNPath#</cfoutput>" class="k-textbox" style="width: 95%" />    
+			</td>
+		  </tr>
+		<cfelse><!---<cfif session.isMobile>--->
+			<td align="right" class="<cfoutput>#thisContentClass#</cfoutput>" style="width: 20%"> 
+				<label for="jQueryCDNPath">JQuery CDN Location:</label>
+			</td>
+			<td class="<cfoutput>#thisContentClass#</cfoutput>"  style="width: 80%">
+				<input id="jQueryCDNPath" name="jQueryCDNPath" type="text" value="<cfoutput>#jQueryCDNPath#</cfoutput>" class="k-textbox" style="width: 95%" />    
+			</td>
+		  </tr>
+		</cfif>
+		  <!-- Border -->
+		  <tr height="2px">
+			  <td align="left" valign="top" colspan="<cfoutput>#thisColSpan#</cfoutput>" class="<cfoutput>#thisContentClass#</cfoutput>"></td>
+		  </tr>
+		  <cfsilent>
+		  <!--- Set the class for alternating rows. --->
+		  <!---After the first row, the content class should be the current class. --->
+		  <cfset thisContentClass = HtmlUtilsObj.getKendoClass(thisContentClass)>
+		  </cfsilent>
+			 
+		  <tr height="2px">
+		  	<td align="left" valign="bottom" colspan="2" class="border <cfoutput>#thisContentClass#</cfoutput>"></td>
+		  </tr>
+		  <tr valign="middle" height="30px">
+			<td valign="bottom" align="left" class="<cfoutput>#thisContentClass#</cfoutput>" colspan="<cfoutput>#thisColSpan#</cfoutput>">
+				Galaxie works with the free Kendo Core. Check this only if you have your own Kendo UI Professional license, and give its folder below. <a href="https://galaxieblog.org/settings-and-options-explained#kendo" target="_blank" rel="noopener">Learn more</a> 
+			</td>
+		  </tr>
+		  <tr height="1px">
+			  <td align="left" valign="top" colspan="2" class="border <cfoutput>#thisContentClass#</cfoutput>"></td>
+		  </tr>
+		<cfif session.isMobile>
+		  <tr valign="middle">
+			<td class="<cfoutput>#thisContentClass#</cfoutput>" colspan="2">
+				<label for="kendoCommercial">Commercial Kendo UI Edition?</label>
+			</td>
+		   </tr>
+		   <tr>
+			<td class="<cfoutput>#thisContentClass#</cfoutput>" colspan="2">
+				<input type="checkbox" class="k-checkbox" name="kendoCommercial" id="kendoCommercial" <cfif kendoCommercial>checked</cfif>>
+			</td>
+		  </tr>
+		<cfelse><!---<cfif session.isMobile>--->
+		  <tr valign="middle" height="30px">
+			<td valign="bottom" align="right" class="<cfoutput>#thisContentClass#</cfoutput>" style="width:20%">
+				<label for="kendoCommercial">Commercial Kendo UI Edition?</label>
+			</td>
+			<td valign="bottom" align="left" class="<cfoutput>#thisContentClass#</cfoutput>" style="width:80%">
+				<input type="checkbox" class="k-checkbox" name="kendoCommercial" id="kendoCommercial" <cfif kendoCommercial>checked</cfif>>
+			</td>
+		  </tr>
+		</cfif>
+		  <!-- Border -->
+		  <tr height="2px">
+			  <td align="left" valign="top" colspan="<cfoutput>#thisColSpan#</cfoutput>" class="<cfoutput>#thisContentClass#</cfoutput>"></td>
+		  </tr>
+		  <cfsilent>
+		  <!--- Set the class for alternating rows. --->
+		  <!---After the first row, the content class should be the current class. --->
+		  <cfset thisContentClass = HtmlUtilsObj.getKendoClass(thisContentClass)>
+		  </cfsilent>
+			 
+		  <tr height="2px">
+		  	<td align="left" valign="bottom" colspan="2" class="border <cfoutput>#thisContentClass#</cfoutput>"></td>
+		  </tr>
+		  <tr valign="middle" height="30px">
+			<td valign="bottom" align="left" class="<cfoutput>#thisContentClass#</cfoutput>" colspan="<cfoutput>#thisColSpan#</cfoutput>">
+				Public pages always load the smaller Kendo Core; a post that needs a Professional widget loads it by itself. <a href="https://galaxieblog.org/settings-and-options-explained#kendo" target="_blank" rel="noopener">Learn more</a> 
+			</td>
+		  </tr>
+		  <tr height="1px">
+			  <td align="left" valign="top" colspan="2" class="border <cfoutput>#thisContentClass#</cfoutput>"></td>
+		  </tr>
+		<cfif session.isMobile>
+		  <tr valign="middle">
+			<td class="<cfoutput>#thisContentClass#</cfoutput>" colspan="2">
+				<label for="deferKendoCommercialOnPublicSite">Defer Kendo Commercial on Public Site?</label>
+			</td>
+		   </tr>
+		   <tr>
+			<td class="<cfoutput>#thisContentClass#</cfoutput>" colspan="2">
+				<input type="checkbox" class="k-checkbox" name="deferKendoCommercialOnPublicSite" id="deferKendoCommercialOnPublicSite" checked disabled title="Always on since 5.0">
+			</td>
+		  </tr>
+		<cfelse><!---<cfif session.isMobile>--->
+		  <tr valign="middle" height="30px">
+			<td valign="bottom" align="right" class="<cfoutput>#thisContentClass#</cfoutput>" style="width:20%">
+				<label for="deferKendoCommercialOnPublicSite">Defer Kendo Commercial on Public Site?</label>
+			</td>
+			<td valign="bottom" align="left" class="<cfoutput>#thisContentClass#</cfoutput>" style="width:80%">
+				<input type="checkbox" class="k-checkbox" name="deferKendoCommercialOnPublicSite" id="deferKendoCommercialOnPublicSite" checked disabled title="Always on since 5.0">
+			</td>
+		  </tr>
+		</cfif>
+		  <!-- Border -->
+		  <tr height="2px">
+			<td align="left" valign="top" colspan="<cfoutput>#thisColSpan#</cfoutput>" class="<cfoutput>#thisContentClass#</cfoutput>"></td>
+		  </tr>
+		  <cfsilent>
+		  <!--- Set the class for alternating rows. --->
+		  <!---After the first row, the content class should be the current class. --->
+		  <cfset thisContentClass = HtmlUtilsObj.getKendoClass(thisContentClass)>
+		  </cfsilent>
+		  <tr height="2px">
+			  <td align="left" valign="bottom" colspan="2" class="border <cfoutput>#thisContentClass#</cfoutput>"></td>
+		  </tr>
+		  <tr valign="middle" height="30px">
+			<td valign="bottom" align="left" class="<cfoutput>#thisContentClass#</cfoutput>" colspan="<cfoutput>#thisColSpan#</cfoutput>">
+				The web address of the folder that holds Kendo's js and styles folders, eg. /assets/libs/kendo/2021R1/. Change it only if you moved Kendo or use your own Professional license (2020 or later). <a href="https://galaxieblog.org/settings-and-options-explained#kendo" target="_blank" rel="noopener">Learn more</a>
+			</td>
+		  </tr>
+		  <tr height="1px">
+			  <td align="left" valign="top" colspan="2" class="border <cfoutput>#thisContentClass#</cfoutput>"></td>
+		  </tr>
+		<cfif session.isMobile>
+		  <tr valign="middle">
+			<td class="<cfoutput>#thisContentClass#</cfoutput>" colspan="2">
+				<label for="kendoFolderPath">Kendo Folder Path:</label>
+			</td>
+		   </tr>
+		   <tr>
+			<td class="<cfoutput>#thisContentClass#</cfoutput>" colspan="2">
+				<input type="text" name="kendoFolderPath" id="kendoFolderPath" value="<cfoutput>#kendoFolderPath#</cfoutput>" class="k-textbox" style="width: 95%" />
+			</td>
+		  </tr>
+		<cfelse><!---<cfif session.isMobile>--->
+		  <tr valign="middle" height="30px">
+			<td valign="bottom" align="right" class="<cfoutput>#thisContentClass#</cfoutput>" style="width:20%">
+				<label for="kendoFolderPath">Kendo Folder Path:</label>
+			</td>
+			<td valign="bottom" align="left" class="<cfoutput>#thisContentClass#</cfoutput>" style="width:80%">
+				<input type="text" name="kendoFolderPath" id="kendoFolderPath" value="<cfoutput>#kendoFolderPath#</cfoutput>" class="k-textbox" style="width: 50%" />
+			</td>
+		  </tr>
+		</cfif>
+		  <!-- Border -->
+		  <tr height="2px">
+			<td align="left" valign="top" colspan="<cfoutput>#thisColSpan#</cfoutput>" class="<cfoutput>#thisContentClass#</cfoutput>"></td>
+		  </tr>
+		</table>
+	</div>
+	</div>
+	</li>
+
 	<!---//***********************************************************************************************
 						Azure Maps
 	//************************************************************************************************--->
@@ -2211,7 +2220,7 @@
 	</div>
 	</div>
 	</li>
-			  
+
 	<!---//***********************************************************************************************
 						Disqus
 	//************************************************************************************************--->
@@ -2463,7 +2472,7 @@
 	</div>
 	</div>
 	</li>
-			  
+
 	<!---//***********************************************************************************************
 						Greensock
 	//************************************************************************************************--->
@@ -2575,7 +2584,7 @@
 	</div>
 	</div>
 	</li>
-			  
+
 	<!---//***********************************************************************************************
 						Bing Maps
 	//************************************************************************************************--->

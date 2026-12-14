@@ -208,7 +208,7 @@ stays automatic. Saved by ProxyController.cfc's saveMenuSettings; drawn by inclu
 	<tr><td colspan="2" class="#blockClass#"><h4 class="adminBlockHeading">Follow us on</h4></td></tr>
 	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
 	<tr>
-		<td colspan="2" class="#blockClass#">A submenu with all of your profiles on other sites, each with its icon and name<cfif followMenuCount> (#followMenuCount# now)<cfelse> (none yet - add them in Integrations, Your profiles)</cfif>. It's made from Integrations, Your profiles, in that order; here you choose where it goes and what it's called.</td>
+		<td colspan="2" class="#blockClass#">A submenu with all of your profiles on other sites, each with its icon and name<cfif followMenuCount> (#followMenuCount# now)<cfelse> (none yet - add them in Blog Options, Your profiles)</cfif>. It's made from Blog Options, Your profiles, in that order; here you choose where it goes and what it's called.</td>
 	</tr>
 	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
 	<tr>
