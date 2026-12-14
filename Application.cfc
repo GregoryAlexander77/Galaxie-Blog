@@ -619,6 +619,15 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 			structDelete(application, "galaxieSwitchesOff");
 			// Make Galaxie.cfc and the other components again on this request (2026-11-23: they are made once per start).
 			structDelete(application, "galaxieServicesBuilt");
+			// The plugins are made again too (2026-12-14): a plugin is made once per start of the blog, so before, an uploaded
+			// Plugin.cfc was used only after the plugin was turned off and on, or the server restarted. Same as Hooks.cfc clear():
+			// every listener goes, and the next request adds back the webhooks, the API's change log and the plugins that are on.
+			lock name="galaxieHooks_#application.applicationName#" type="exclusive" timeout="5" {
+				application.galaxieHookListeners = {};
+				structDelete(application, "galaxieWebhooksListening");
+				structDelete(application, "galaxieApiChangesListening");
+				structDelete(application, "galaxiePluginsLoaded");
+			}
 			// Read the Blog and BlogOption rows again, and check the ORM again (2026-12-09: both are kept between requests).
 			structDelete(application, "blogRowsLoaded");
 			structDelete(application, "ormHealthChecked");

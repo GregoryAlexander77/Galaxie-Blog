@@ -387,11 +387,17 @@ component output="false" {
 		}
 		for (field in network.secrets) {
 			value = trim(toString(arguments.given[field] ?: ""));
+			if (field eq "token") {
+				value = cleanToken(value);
+			}
 			if (len(value)) {
 				out[field] = left(value, 2000);
 				out.typed = true;
 			} else {
 				out[field] = variables.plugin.getSecret(arguments.key & "." & field);
+				if (field eq "token") {
+					out[field] = cleanToken(out[field]);
+				}
 			}
 		}
 		return out;
@@ -437,6 +443,9 @@ component output="false" {
 			}
 			for (field in network.secrets) {
 				value = trim(toString(given[field] ?: ""));
+				if (field eq "token") {
+					value = cleanToken(value);
+				}
 				if (len(value)) {
 					variables.plugin.setSecret(network.key & "." & field, left(value, 2000));
 					variables.plugin.setSetting(network.key & ".account", "");
@@ -454,6 +463,26 @@ component output="false" {
 			return { "success": false, "message": "Saved, but: " & arrayToList(problems, " ") };
 		}
 		return { "success": true, "message": "Saved." };
+	}
+
+	/**
+	 * @hint An access token as pasted, without what copying can add (2026-12-14): spaces and line breaks, invisible characters
+	 * (no-break and zero-width spaces, a byte order mark), quotes around it, "Bearer " or "access_token=" in front. A token has none of these.
+	 */
+	private string function cleanToken(required string value) {
+		var out = arguments.value;
+		var hidden = [chr(160), chr(8203), chr(8204), chr(8205), chr(8288), chr(65279)];
+		var i = 0;
+		for (i = 1; i lte arrayLen(hidden); i++) {
+			out = replace(out, hidden[i], "", "all");
+		}
+		out = trim(out);
+		out = reReplace(out, "^[""']+", "");
+		out = reReplace(out, "[""']+$", "");
+		out = reReplaceNoCase(out, "^bearer\s+", "");
+		out = reReplaceNoCase(out, "^access_token=", "");
+		out = reReplace(out, "\s+", "", "all");
+		return out;
 	}
 
 	private string function cleanField(required string network, required string field, required string value) {
@@ -1118,6 +1147,12 @@ component output="false" {
 					break;
 			}
 		} catch (any checkError) {
+			// Instagram (2026-12-14b): say where the token went and what kind it is (never the token), to tell which code is running.
+			if (arguments.key eq "instagram" and len(c.token ?: "")) {
+				return { "success": false, "message": label & ": " & checkError.message & " [plugin 2026-12-14b; sent to "
+					& (isStruct(route) and len(route.root ?: "") ? listGetAt(route.root, 2, "/") : (reFind("^EAA", c.token) ? "graph.facebook.com, looking up the Page" : "not sent")) & "; the token starts with "
+					& left(c.token, 3) & " and is " & len(c.token) & " characters long]" };
+			}
 			return { "success": false, "message": (len(label) ? label & ": " : "") & checkError.message };
 		}
 		if (not c.typed) {
@@ -1194,6 +1229,11 @@ component output="false" {
 				return "Facebook says this token can't post to the Page (##" & fbCode & "). Use the Page's own token, the access_token next to your Page in me/accounts, "
 					& "made with pages_manage_posts and pages_read_engagement. Test connection tells you which kind of token it is.";
 			}
+		}
+		// graph.instagram.com reads only Instagram-login tokens (IG...); a Facebook-login token (EAA...) answers "Cannot parse access token" there.
+		if (findNoCase("graph.instagram.com", arguments.target) and isStruct(json.error ?: "") and findNoCase("parse access token", json.error.message ?: "")) {
+			return "Instagram couldn't read this token (it answered " & arguments.answer.code & ": Cannot parse access token). An Instagram-login token starts with IG; "
+				& "a Facebook-login token starts with EAA and is sent to graph.facebook.com instead. Check that the whole token was copied, from the first letter to the last.";
 		}
 		if (isStruct(json.error ?: "") and len(json.error.message ?: "")) {
 			said = json.error.message;
