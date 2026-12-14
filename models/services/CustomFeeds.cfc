@@ -310,6 +310,11 @@ component displayName="CustomFeeds" output="false" hint="Custom feeds (2026-12-1
 		var oldIds = {};
 		var nextId = val(application.events.getSetting(0, "customFeedNextId", "0"));
 		var feedId = "";
+		var rowCats = [];
+		var rowTags = [];
+		var rowFull = true;
+		var rowShow = false;
+		var cleanRow = {};
 		if (arrayLen(arguments.typed) gt variables.maxFeeds) {
 			return { "success": false, "message": "A blog can have up to #variables.maxFeeds# custom feeds.", "problems": [] };
 		}
@@ -338,15 +343,14 @@ component displayName="CustomFeeds" output="false" hint="Custom feeds (2026-12-1
 				feedId = "f" & nextId;
 			}
 			ids[feedId] = true;
-			arrayAppend(clean, {
-				"id": feedId,
-				"name": name,
-				"slug": slug,
-				"cats": arrayFilter(idArray(structKeyExists(row, "cats") ? row.cats : []), function (id) { return structKeyExists(knownCats, id); }),
-				"tags": arrayFilter(idArray(structKeyExists(row, "tags") ? row.tags : []), function (id) { return structKeyExists(knownTags, id); }),
-				"full": structKeyExists(row, "full") and isBoolean(row.full) ? row.full : true,
-				"show": structKeyExists(row, "show") and isBoolean(row.show) and row.show
-			});
+			// Worked out first, then the struct made from them (2026-12-14): Adobe ColdFusion 2023 can't compile a closure inside a
+			// struct written in a function's arguments ("Either argument or name is missing"), so GA couldn't start custom feeds.
+			rowCats = arrayFilter(idArray(structKeyExists(row, "cats") ? row.cats : []), function (id) { return structKeyExists(knownCats, id); });
+			rowTags = arrayFilter(idArray(structKeyExists(row, "tags") ? row.tags : []), function (id) { return structKeyExists(knownTags, id); });
+			rowFull = structKeyExists(row, "full") and isBoolean(row.full) ? row.full : true;
+			rowShow = structKeyExists(row, "show") and isBoolean(row.show) and row.show;
+			cleanRow = { "id": feedId, "name": name, "slug": slug, "cats": rowCats, "tags": rowTags, "full": rowFull, "show": rowShow };
+			arrayAppend(clean, cleanRow);
 		}
 		if (arrayLen(problems)) {
 			return { "success": false, "message": "Please check the feeds marked in red.", "problems": problems };
