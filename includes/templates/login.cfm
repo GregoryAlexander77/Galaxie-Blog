@@ -148,16 +148,28 @@
 			});
 		</script>
 		<cfelseif loginCodeStep>
-		<table class="k-content" width="100%" cellpadding="3" cellspacing="0">
-			<tr>
+		<!--- Passkey first (2026-12-16): someone with a passkey gets the passkey prompt straight away, as Google, GitHub and Microsoft
+		do. Cancelling it, or a passkey that doesn't work, shows the code box; "Use a code instead" shows it too. After a wrong code the
+		page opens on the code box. Without JavaScript, or in a browser that can't use passkeys, the code box shows as before. --->
+		<cfset loginPasskeyFirst = loginHasPasskey and loginHasCode and not len(loginCodeMessage)>
+		<cfif loginPasskeyFirst><noscript><style>#twoStepForm .twoStepPasskeyOnly { display: none !important; } #twoStepForm tr.twoStepCodeOnly { display: table-row !important; } #twoStepForm input.twoStepCodeOnly { display: inline-block !important; }</style></noscript></cfif>
+		<table id="twoStepForm" class="k-content" width="100%" cellpadding="3" cellspacing="0">
+			<cfif loginHasCode>
+			<tr class="twoStepCodeOnly"<cfif loginPasskeyFirst> style="display: none;"</cfif>>
 				<td></td>
-				<td align="left"><cfif loginHasCode>Open the authenticator app on your phone and type in the 6-digit code it shows for this blog.
-					Lost your phone? Type in one of your recovery codes instead.<cfif loginHasPasskey> Or use your passkey.</cfif><cfelse>Use your passkey: your fingerprint, face, PIN or phone unlock.</cfif></td>
+				<td align="left">Open the authenticator app on your phone and type in the 6-digit code it shows for this blog.
+					Lost your phone? Type in one of your recovery codes instead.<cfif loginHasPasskey> Or use your passkey.</cfif></td>
 			</tr>
+			</cfif>
 			<cfif loginHasPasskey>
+			<tr<cfif loginHasCode> class="twoStepPasskeyOnly"<cfif not loginPasskeyFirst> style="display: none;"</cfif></cfif>>
+				<td></td>
+				<td align="left">Use your passkey: your fingerprint, face, PIN or phone unlock.</td>
+			</tr>
 			<tr>
 				<td></td>
-				<td align="left"><button type="button" id="twoStepPasskey" class="k-button<cfif not loginHasCode> k-primary</cfif>"><cfif loginHasCode>Use a passkey instead<cfelse>Use your passkey</cfif></button>
+				<td align="left"><button type="button" id="twoStepPasskey" class="k-button<cfif loginPasskeyFirst or not loginHasCode> k-primary</cfif>"><cfif loginHasCode and not loginPasskeyFirst>Use a passkey instead<cfelse>Use your passkey</cfif></button>
+					<cfif loginHasCode><a href="#" id="twoStepUseCode" class="twoStepPasskeyOnly" style="margin-left: 10px;<cfif not loginPasskeyFirst> display: none;</cfif>">Use a code instead</a></cfif>
 					<div id="twoStepPasskeyMessage" style="margin-top: 6px;"></div></td>
 			</tr>
 			</cfif>
@@ -168,9 +180,9 @@
 			</tr>
 			</cfif>
 			<cfif loginHasCode>
-			<tr height="30px">
+			<tr height="30px" class="twoStepCodeOnly"<cfif loginPasskeyFirst> style="display: none;"</cfif>>
 				<td align="right" width="30%"><label for="twoStepCode">Code:</label></td>
-				<td align="left" width="*"><input id="twoStepCode" name="twoStepCode" class="k-textbox" style="width: 150px; letter-spacing: 2px;" inputmode="numeric" autocomplete="one-time-code" maxlength="12" required autofocus /></td>
+				<td align="left" width="*"><input id="twoStepCode" name="twoStepCode" class="k-textbox" style="width: 150px; letter-spacing: 2px;" inputmode="numeric" autocomplete="one-time-code" maxlength="12"<cfif not loginPasskeyFirst> required autofocus</cfif> /></td>
 			</tr>
 			</cfif>
 			<cfif loginDeviceDays gt 0>
@@ -184,7 +196,7 @@
 			</tr>
 			<tr>
 				<td></td>
-				<td><cfif loginHasCode><input type="submit" id="login" name="login" value="Sign in" class="k-button k-primary" style="width: <cfif session.isMobile>115px<cfelse>85px</cfif>" /></cfif>
+				<td><cfif loginHasCode><input type="submit" id="login" name="login" value="Sign in" class="k-button k-primary twoStepCodeOnly" style="width: <cfif session.isMobile>115px<cfelse>85px</cfif>;<cfif loginPasskeyFirst> display: none;</cfif>" /></cfif>
 					<input type="submit" name="twoStepCancel" value="Start over" class="k-button" formnovalidate /></td>
 			</tr>
 		</table>
@@ -193,16 +205,35 @@
 			(function () {
 				var button = document.getElementById("twoStepPasskey");
 				var note = document.getElementById("twoStepPasskeyMessage");
+				var useCode = document.getElementById("twoStepUseCode");
+				var hasCode = <cfoutput>#loginHasCode ? "true" : "false"#</cfoutput>;
+				var passkeyFirst = <cfoutput>#loginPasskeyFirst ? "true" : "false"#</cfoutput>;
 				var proxy = "<cfoutput>#application.baseUrl#</cfoutput>/api/SignIn.cfc?method=";
 				function fromB64url(v) { var s = String(v).replace(/-/g, "+").replace(/_/g, "/"); while (s.length % 4) { s += "="; } var b = atob(s), a = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) { a[i] = b.charCodeAt(i); } return a.buffer; }
 				function toB64url(buf) { var a = new Uint8Array(buf), b = ""; for (var i = 0; i < a.length; i++) { b += String.fromCharCode(a[i]); } return btoa(b).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); }
 				function post(method, data) { return fetch(proxy + method, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams(data) }).then(function (r) { return r.json(); }); }
-				if (!window.PublicKeyCredential) { button.disabled = true; note.textContent = "This browser can't use passkeys."; return; }
-				button.addEventListener("click", function () {
+				// The code box, or the passkey (only when they have both).
+				function showCode(focus) {
+					if (!hasCode) { return; }
+					var form = document.getElementById("twoStepForm"), i, list;
+					list = form.querySelectorAll(".twoStepCodeOnly"); for (i = 0; i < list.length; i++) { list[i].style.display = ""; }
+					list = form.querySelectorAll(".twoStepPasskeyOnly"); for (i = 0; i < list.length; i++) { list[i].style.display = "none"; }
+					button.textContent = "Use a passkey instead"; button.className = "k-button";
+					var input = document.getElementById("twoStepCode");
+					if (input) { input.required = true; if (focus) { input.focus(); } }
+				}
+				if (!window.PublicKeyCredential || !navigator.credentials) {
+					button.disabled = true; note.textContent = "This browser can't use passkeys."; showCode(true); return;
+				}
+				if (useCode) { useCode.addEventListener("click", function (e) { e.preventDefault(); note.textContent = ""; showCode(true); }); }
+				function failed(message) { note.textContent = message; button.disabled = false; showCode(true); }
+				function usePasskey(automatic) {
+					var started = Date.now();
 					button.disabled = true; note.textContent = "";
 					post("adminPasskeyPendingOptions", {}).then(function (r) {
 						if (!r || !r.success) { throw new Error((r && r.message) || "That took too long. Please sign in again."); }
 						var o = r.options;
+						started = Date.now();
 						return navigator.credentials.get({ publicKey: { challenge: fromB64url(o.challenge), rpId: o.rpId, timeout: o.timeout, userVerification: "preferred",
 							allowCredentials: (o.allowCredentials || []).map(function (id) { return { type: "public-key", id: fromB64url(id) }; }) } });
 					}).then(function (cred) {
@@ -211,12 +242,21 @@
 							id: cred.id, clientDataJSON: toB64url(cred.response.clientDataJSON), authenticatorData: toB64url(cred.response.authenticatorData), signature: toB64url(cred.response.signature) }) });
 					}).then(function (r) {
 						if (r && r.success) { window.location.href = "<cfoutput>#application.baseUrl#</cfoutput>/admin/"; return; }
-						note.textContent = (r && r.message) || "That passkey couldn't sign you in."; button.disabled = false;
+						failed((r && r.message) || "That passkey couldn't sign you in.");
 					}).catch(function (e) {
-						note.textContent = e && e.name === "NotAllowedError" ? "The passkey wasn't used (it was cancelled, or took too long)." : ((e && e.message) || "The passkey didn't work.");
-						button.disabled = false;
+						var cancelled = e && e.name === "NotAllowedError";
+						// A browser that won't open the prompt without a click (some Safari versions) refuses at once: keep the passkey
+						// button for them to click instead of calling that a cancel.
+						if (automatic && cancelled && Date.now() - started < 1000) { button.disabled = false; note.textContent = ""; return; }
+						failed(cancelled ? "The passkey wasn't used (it was cancelled, or took too long). Type in a code instead, or use your passkey again." : ((e && e.message) || "The passkey didn't work."));
 					});
-				});
+				}
+				button.addEventListener("click", function () { usePasskey(false); });
+				if (passkeyFirst || !hasCode) {
+					// Browsers open the passkey prompt only for the tab in front: wait for it if this one isn't.
+					if (document.hasFocus()) { usePasskey(true); }
+					else { window.addEventListener("focus", function once() { window.removeEventListener("focus", once); usePasskey(true); }); }
+				}
 			})();
 		</script>
 		</cfif>
