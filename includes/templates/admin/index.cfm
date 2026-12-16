@@ -226,12 +226,12 @@ at most once a day, one at a time, in the background. --->
 		imageList = listAppend(imageList, "/images/icons/users.png");
 	}
 	// Roles (2026-12-10, owner): what each role may do, and roles of your own (window 136). Administrators only: a role decides what
-	// people may do. Icon: users.gif FOR NOW - the owner picks the icon.
+	// people may do. Icon: role.gif (owner, 12-16).
 	if (application.blog.users.windowOpens(136)) {
 		iconList = listAppend(iconList, 'Roles');
 		titleList = listAppend(titleList, 'Roles');
 		linkList = listAppend(linkList, "javascript:createAdminInterfaceWindow(136);");
-		imageList = listAppend(imageList, "/images/icons/users.gif");
+		imageList = listAppend(imageList, "/images/icons/role.gif");
 	}
 	// Sign-in Options (2026-11-13, owner): Windows sign-in (window 127). Administrators only: it decides who can become one.
 	// Icon: signUp.gif (owner, 11-14).
