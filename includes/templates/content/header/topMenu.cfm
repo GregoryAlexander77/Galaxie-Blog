@@ -58,18 +58,28 @@
 												logo.rowSpan = below ? 1 : 2;
 												holder.colSpan = below ? 2 : 1;
 											}
+											<!--- The follow icons at the right side of the header (topMenuHtml.cfm, 2026-12-16): level with the menu and in its
+											color, or not shown when the menu needs the room. The scrolling bar is measured while it is still hidden;
+											its icons show once its menu does, which is at the first scroll (tailEndScripts.cfm). --->
+											function placeFollow(menu, list) {
+												if (!menu.length || !list.length) { return; }
+												var bar = document.getElementById("fixedNavHeader"), inBar = list.parent()[0] === bar, kept = null;
+												if (inBar && getComputedStyle(bar).display === "none") { kept = bar.style.cssText; bar.style.display = "block"; bar.style.opacity = "0"; }
+												var items = menu.children("li:visible"), holder = list.parent()[0].getBoundingClientRect(), icons = list[0].getBoundingClientRect();
+												if (items.length) {
+													var row = items[0].getBoundingClientRect(), right = 0;
+													items.each(function() { right = Math.max(right, this.getBoundingClientRect().right); });
+													list.css({ top: (row.top + row.height / 2 - holder.top - icons.height / 2) + "px", color: getComputedStyle(items.children(".k-link")[0] || items[0]).color,
+														visibility: right + 10 <= icons.left && menu.css("visibility") === "visible" ? "visible" : "hidden" });
+												}
+												if (kept !== null) { bar.style.cssText = kept; }
+											}
 											$("#topMenu, #fixedNavMenu").each(function() {
 												var menu = $(this), isTop = this.id === "topMenu";
 												menu.find("> li.galaxieMenuSplit, > li.galaxieAdminMenuItem").show();
 												menu.find("> li.galaxieMenuCombined").hide();
-												<!--- Your profiles' icons (2026-12-13): the first to go when the menu wraps; About > Follow us on still has them all. --->
-												menu.find("> li.galaxieFollowMenuItem").show();
 												if (isTop) { menuBelowLogo(false); }
 												if (!wraps(menu)) { return; }
-												if (menu.find("> li.galaxieFollowMenuItem").length) {
-													menu.find("> li.galaxieFollowMenuItem").hide();
-													if (!wraps(menu)) { return; }
-												}
 												if (menu.find("> li.galaxieMenuCombined").length) {
 													menu.find("> li.galaxieMenuSplit").hide();
 													menu.find("> li.galaxieMenuCombined").show();
@@ -79,8 +89,13 @@
 												}
 												if (isTop && wraps(menu)) { menuBelowLogo(true); }
 											});
+											placeFollow($("#topMenu"), $(".galaxieHeaderEnd > .galaxieHeaderFollow"));
+											placeFollow($("#fixedNavMenu"), $("#fixedNavHeader > .galaxieHeaderFollow"));
 										};
 										var galaxieCompactTimer = null;
+										$(document).on("scroll.galaxieFollow", function() {
+											if ($(document).scrollTop() > 40) { $(document).off("scroll.galaxieFollow"); setTimeout(galaxieCompactMenus, 0); }
+										});
 										$(window).on("load", function() { galaxieCompactMenus(); setTimeout(galaxieCompactMenus, 1500); });
 										$(window).on("resize", function() { clearTimeout(galaxieCompactTimer); galaxieCompactTimer = setTimeout(galaxieCompactMenus, 250); });
 									}

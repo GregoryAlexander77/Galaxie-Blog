@@ -1,14 +1,14 @@
 <!--- Your profiles (2026-12-13; in Blog Options since 2026-12-14, owner: "why is this in integrations? I initially looked in the blog
 settings ... Profile is more generic"). A section of Blog Options (admin/adminInterface/blogOptions.cfm includes it after Sharing): the
-blog's own accounts on other sites, for the menu, the Follow box, the footer, rel="me" and sameAs (models/services/SocialProfiles.cfc).
+blog's own accounts on other sites, for the menu, the Follow box, rel="me" and sameAs (models/services/SocialProfiles.cfc).
 The same rows, order, suggestions and checks as it had in Integrations, through the same api/Integrations.cfc getProfiles and
 saveProfiles, so nothing saved changes. It has its own Save; Blog Options' Submit saves it too when it was changed.
 createAdminInterfaceWindow(38, 'yourprofiles') opens Blog Options here. --->
-<!--- Your profiles (2026-12-13, owner): the blog's own accounts on other sites, for the menu, the Follow box in the sidebar, the footer, rel="me"
+<!--- Your profiles (2026-12-13, owner): the blog's own accounts on other sites, for the menu, the Follow box in the sidebar, rel="me"
 and the structured data (models/services/SocialProfiles.cfc). The networks' rows are drawn by the script below, in the owner's order. --->
 <cfscript>
 	// The numbers for the hints (before a reinit, the service isn't there yet: its own defaults).
-	pfMenuIconMax = 3;
+	pfMenuIconMax = 2;
 	pfPodMax = 5;
 	pfFollowLabel = "Follow us on";
 	try {
@@ -44,7 +44,7 @@ and the structured data (models/services/SocialProfiles.cfc). The networks' rows
 	#yourProfiles .pfLine .k-textbox.pfSuggested { font-style: italic; }
 	#yourProfiles .pfHelp { display: block; max-width: 95%; margin-top: 4px; }
 	#yourProfiles .pfSuggestion { display: block; max-width: 95%; margin-top: 4px; }
-	/* Past the first five (owner, 2026-12-13: "only put 5 in the sidebar"): not in the Follow box or the footer. */
+	/* Past the first five (owner, 2026-12-13: "only put 5 in the sidebar"): not in the Follow box. */
 	#yourProfiles tr.pfBeyond .pfName { opacity: .55; }
 	#yourProfiles .pfBeyondHint { display: block; max-width: 95%; margin-top: 4px; font-style: italic; }
 	#yourProfiles .pfSuggestion .k-button { margin-left: 6px; padding: 0 8px; }
@@ -69,10 +69,10 @@ and the structured data (models/services/SocialProfiles.cfc). The networks' rows
 	<colgroup><col style="width: 20%"><col></colgroup>
 	<cfset igPfClass = HtmlUtilsObj.getKendoClass('')>
 	<tr data-ig="pfintro"><td colspan="2" class="#igPfClass#">
-		Your accounts on other sites. Galaxie links to them from the menu, a Follow box in the sidebar and the footer, and tells
+		Your accounts on other sites. Galaxie links to them from the menu and a Follow box in the sidebar, and tells
 		Mastodon and search engines that they're yours. Type the address, or just the name: <em>@you@mastodon.social</em>, <em>you.bsky.social</em> or a
 		GitHub name each become the full address when you save. Leave a site empty to skip it. The arrows set the order they're shown in.
-		<span class="k-form-hint" style="display: block; margin-top: 6px;">The first #pfPodMax# you fill in show in the Follow box and the footer; the menu's #encodeForHtml(pfFollowLabel)# submenu has them all.</span>
+		<span class="k-form-hint" style="display: block; margin-top: 6px;">The first #pfPodMax# you fill in show in the Follow box; the menu's #encodeForHtml(pfFollowLabel)# submenu has them all.</span>
 	</td></tr>
 	<tr data-ig="pfloading"><td colspan="2" class="#igPfClass#"><div class="igEmpty" id="pfLoading">Loading...</div></td></tr>
 	<cfset igPfShowClass = HtmlUtilsObj.getKendoClass(igPfClass)>
@@ -81,13 +81,11 @@ and the structured data (models/services/SocialProfiles.cfc). The networks' rows
 		<td class="#igPfShowClass#" align="right" valign="top">Show them:</td>
 		<td class="#igPfShowClass#">
 			<div class="igOption"><input type="checkbox" class="k-checkbox" id="pfInMenu"><label for="pfInMenu">Show icons in the menu</label>
-				<span class="k-form-hint">Small icons at the end of the menu bar, on computers, only while you have #pfMenuIconMax# or fewer. With more, and on phones, they're under About, #encodeForHtml(pfFollowLabel)#.</span></div>
+				<span class="k-form-hint">Small icons at the right side of the header, on computers, only while you have #pfMenuIconMax# or fewer. With more, and on phones, they're under About, #encodeForHtml(pfFollowLabel)#.</span></div>
 			<div class="igOption"><input type="checkbox" class="k-checkbox" id="pfFollowPod"><label for="pfFollowPod">In a Follow box in the sidebar</label>
 				<span class="k-form-hint">The first #pfPodMax#. The same switch as Sidebar: Follow in Themes, Content. It shows near the top of the sidebar, under Subscribe.</span></div>
 			<div class="igOption"><input type="checkbox" class="k-checkbox" id="pfFollowNames"><label for="pfFollowNames">With their names in the Follow box</label>
 				<span class="k-form-hint">A list with each site's name beside its icon, instead of a row of icons.</span></div>
-			<div class="igOption"><input type="checkbox" class="k-checkbox" id="pfInFooter"><label for="pfInFooter">Show icons in the footer</label>
-				<span class="k-form-hint">The same first #pfPodMax#, as a row of round icons near the top of the footer, on every page.</span></div>
 			<div class="igOption" style="margin-top: 8px;"><span class="k-form-hint" id="pfFollowMenuHint" style="display: block;"></span></div>
 		</td>
 	</tr>
@@ -179,14 +177,13 @@ and the structured data (models/services/SocialProfiles.cfc). The networks' rows
 		$("#pfInMenu").prop("checked", !!settings.inMenu);
 		$("#pfFollowPod").prop("checked", !!settings.followPod);
 		$("#pfFollowNames").prop("checked", !!settings.followNames);
-		$("#pfInFooter").prop("checked", !!settings.inFooter);
 		pfPodMax = settings.podMax || 5;
 		var where = { about: "under About", menu: "under Menu" }[settings.followMenu];
 		$("#pfFollowMenuHint").text(where ? "All of them are in the menu " + where + ", in a submenu named " + settings.followLabel + ". Configure Menu moves it or takes it out." : "The " + settings.followLabel + " submenu is off. Configure Menu puts it back.");
 		pfSyncArrows();
 		pfRecolor();
 	}
-	// The first row has no Up, the last no Down. A filled-in row past the first five is marked: it isn't in the Follow box or the footer.
+	// The first row has no Up, the last no Down. A filled-in row past the first five is marked: it isn't in the Follow box.
 	function pfSyncArrows() {
 		var keys = pfOrder(), filled = 0;
 		$.each(keys, function (i, key) {
@@ -197,7 +194,7 @@ and the structured data (models/services/SocialProfiles.cfc). The networks' rows
 			if ($.trim(row.find(".pfUrl").val()).length) { filled++; beyond = filled > pfPodMax; }
 			row.toggleClass("pfBeyond", beyond);
 			if (beyond && !row.find(".pfBeyondHint").length) {
-				row.find(".pfHelp").after($('<span class="k-form-hint pfBeyondHint"></span>').text("Not in the Follow box or the footer: only the first " + pfPodMax + " are. It's still in the menu's submenu. Move it up to show it."));
+				row.find(".pfHelp").after($('<span class="k-form-hint pfBeyondHint"></span>').text("Not in the Follow box: only the first " + pfPodMax + " are. It's still in the menu's submenu. Move it up to show it."));
 			} else if (!beyond) {
 				row.find(".pfBeyondHint").remove();
 			}
@@ -251,7 +248,7 @@ and the structured data (models/services/SocialProfiles.cfc). The networks' rows
 		var btn = button.prop("disabled", true), urls = {};
 		pfDirty = false;
 		$('#yourProfiles tr[data-key]').each(function () { urls[$(this).attr("data-key")] = $.trim($(this).find(".pfUrl").val()); });
-		pfCall("saveProfiles", { urls: JSON.stringify(urls), order: pfOrder().join(","), inMenu: $("#pfInMenu").prop("checked"), followPod: $("#pfFollowPod").prop("checked"), followNames: $("#pfFollowNames").prop("checked"), inFooter: $("#pfInFooter").prop("checked") }, function (r) {
+		pfCall("saveProfiles", { urls: JSON.stringify(urls), order: pfOrder().join(","), inMenu: $("#pfInMenu").prop("checked"), followPod: $("#pfFollowPod").prop("checked"), followNames: $("#pfFollowNames").prop("checked") }, function (r) {
 			btn.prop("disabled", false);
 			if (r.settings) { pfDraw(r.settings); }
 			if (r.problems && r.problems.length) {
@@ -264,7 +261,7 @@ and the structured data (models/services/SocialProfiles.cfc). The networks' rows
 				return;
 			}
 			if (!r.success) { alert2("Not saved", r.message || "Please try again."); return; }
-			galaxieNotify("Saved", "Your profiles were saved. The menu, the sidebar and the footer show them now.", "info");
+			galaxieNotify("Saved", "Your profiles were saved. The menu and the sidebar show them now.", "info");
 		});
 	}
 

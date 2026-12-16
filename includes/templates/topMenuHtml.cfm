@@ -1,4 +1,22 @@
 	<cfset menuDivName = "fixedNavMenu">
+	<!--- Follow icons at the right side of the header (owner, 2026-12-16: "on the right side of the header if there [are] two or less"):
+	the blog's profiles on other sites, with "Show icons in the menu" ticked in Your profiles and two or fewer filled in
+	(models/services/SocialProfiles.cfc getMenuIcons), on computers only. Once in the bar that shows when scrolling, once in the header.
+	The script in topMenu.cfm lines them up with the menu, in its color, and leaves them out when there's no room beside it: About,
+	Follow us on always has every profile. --->
+	<cfsilent>
+	<cfscript>
+		headerFollow = [];
+		try {
+			if (not session.isMobile and structKeyExists(application.blog, "socialProfiles")) {
+				headerFollow = application.blog.socialProfiles.getMenuIcons();
+			}
+		} catch (any cfcatch) {
+			headerFollow = [];
+		}
+	</cfscript>
+	<cfsavecontent variable="headerFollowHtml"><cfif arrayLen(headerFollow)><ul class="galaxieHeaderFollow" aria-label="Follow"><cfloop array="#headerFollow#" index="headerProfile"><cfoutput><li><a href="#encodeForHtmlAttribute(headerProfile.url)#" target="_blank" rel="me noopener" title="#encodeForHtmlAttribute(headerProfile.label)#" aria-label="#encodeForHtmlAttribute(headerProfile.label)#"><i class="#headerProfile.icon#" aria-hidden="true"></i></a></li></cfoutput></cfloop></ul></cfif></cfsavecontent>
+	</cfsilent>
 	<header>
 	<!--- This container will be displayed when the user scrolls down past the header. It is intended to allow for navigation when the user is down the page.--->
 	<div id="fixedNavHeader">
@@ -22,6 +40,7 @@
 		
 		<!--- Include the topMenu template. Note: even though there is not much logic in this template- it is included as it is included in other templates and I am designing this so I don't have to edit duplicate code in multiple locations. I want one location for the code even if it is located in several sections of the code. --->
 		<cfinclude template="#application.baseUrl#/includes/templates/content/header/topMenu.cfm">
+		<cfoutput>#headerFollowHtml#</cfoutput>
 	</div>
 <cfif session.isMobile>			
 	<table id="headerContainer" cellpadding="0" cellspacing="0" align="center" class="flexHeader headerBackground">
@@ -178,8 +197,7 @@
 		  </tr>
 		</table>
 		</td>
-		<td>
-		</td>
+		<td class="galaxieHeaderEnd"><cfoutput>#headerFollowHtml#</cfoutput></td>
 	  </tr>
 	  <!--- Note: the headerBodyDividerImage has a bug and is the same as the headerBackgroundImage 
 	  <tr>

@@ -46,23 +46,6 @@ Note: the following logic should not be cached as each theme may return a differ
 <div id="footerDiv" name="footerDiv" class="k-content">
 	<footer>
 		<span id="footerInnerContainer">
-		<!--- Your profiles (2026-12-13, owner: "we should put them in the footer near the top as well"): the first five of the blog's
-		profiles on other sites, as round icons, when "Show icons in the footer" is ticked in Integrations > Your profiles
-		(models/services/SocialProfiles.cfc getFooterProfiles). rel="me", like the <link rel="me"> in the head. Saving there clears
-		this cached footer. The look is in blogContentCss.cfm (.galaxieFollow). --->
-		<cfscript>
-			footerProfiles = [];
-			try {
-				if (structKeyExists(application.blog, "socialProfiles")) {
-					footerProfiles = application.blog.socialProfiles.getFooterProfiles();
-				}
-			} catch (any cfcatch) {
-				footerProfiles = [];
-			}
-		</cfscript>
-		<cfif arrayLen(footerProfiles)>
-			<ul class="galaxieFollow galaxieFollowFooter" aria-label="Follow"><cfloop array="#footerProfiles#" index="footerProfile"><cfoutput><li><a class="galaxieFollowLink" href="#encodeForHtmlAttribute(footerProfile.url)#" target="_blank" rel="me noopener" title="#encodeForHtmlAttribute(footerProfile.label)#" aria-label="#encodeForHtmlAttribute(footerProfile.label)#"><i class="#footerProfile.icon#" aria-hidden="true"></i></a></li></cfoutput></cfloop></ul>
-		</cfif>
 		<cfif displayContentOutputData>
 			<!--- The owner's own footer from the Composite Footer content template. Note: the footer and span tags are removed by tinymce so we need to manually include them --->
 			<cfif showFooterLogoAboveContent><a href="<cfoutput>#application.blogHostUrl#</cfoutput>"><img class="<cfoutput>#footerLogoClass#</cfoutput>" src="<cfoutput>#application.baseUrl##footerImage#</cfoutput>" alt="Footer Logo"/></a></cfif>
