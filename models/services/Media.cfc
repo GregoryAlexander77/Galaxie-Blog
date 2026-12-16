@@ -897,7 +897,9 @@ component displayName="Media" output="true" hint="Media, enclosures, videos, map
 		var saveThemeArgs = {};
 		var mediaRecordArgs = {};
 
-		requireCapability(arguments.actor, "AssetEditor,EditComment,EditPost,ReleasePost");
+		if (not variables.blog.users.mayAddMedia(arguments.actor, arguments)) {
+			requireCapability(arguments.actor, "AssetEditor,EditComment,EditPost,ReleasePost");
+		}
 
 		// Reject an oversized picture before any copies are made.
 		if (fileSize gt getImageMaxFileSize()) {

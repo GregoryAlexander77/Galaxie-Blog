@@ -125,6 +125,28 @@ component displayName="ApiBase" output="false" hint="What the api/ components sh
 		};
 	}
 
+	// Posts (2026-12-16). The rules are in models/services/Users.cfc ("Who may work on a post"); these stop the request as secureFunction does.
+
+	package void function securePost(required any postId, string capabilities="EditPost,ReleasePost") output="true" hint="For a function that works on one post: these capabilities, or an Author's own post." {
+		if (not application.Udf.isLoggedIn() or not application.blog.users.mayEditPost(sessionActor(), arguments.postId, arguments.capabilities)) {
+			secureFunction(arguments.capabilities);
+		}
+	}
+
+	package void function secureHero(required struct owner hint="From Heroes.cfc ownerFromRequest.", string capabilities="EditPost,ReleasePost" hint="For a page collection's.") output="true" hint="For a function that works on a post's hero, or a page collection's." {
+		if (arguments.owner.type eq "post") {
+			securePost(arguments.owner.id);
+		} else {
+			secureFunction(arguments.capabilities);
+		}
+	}
+
+	package void function secureMedia(required struct request hint="The function's arguments.") output="true" hint="For an upload: the capabilities it always had, or an Author's own post." {
+		if (not application.Udf.isLoggedIn() or not application.blog.users.mayAddMedia(sessionActor(), arguments.request)) {
+			secureFunction('AssetEditor,EditComment,EditPost,ReleasePost');
+		}
+	}
+
 	public boolean function authorizedCapability(
 		required any authorizedCapabilities="" hint="What are capabilities required to execute this function?"
 	) hint="Verifies the capabilities for a given function" {

@@ -1810,7 +1810,7 @@ remote function getCommentReactions(any postId="0") returnformat="json" output="
 			abort;
 		}
 
-		secureFunction('ReleasePost');
+		securePost(arguments.postId, 'ReleasePost');
 
 		emailSent = application.blog.posts.sendPostEmailToSubscribers(
 			postId = arguments.postId

@@ -3992,21 +3992,46 @@ component displayname="Renderer" hint="Functions to render client side code." na
 			
 	public string function renderScriptsToTinyMce(
 		required string str
-	) output="false" hint="Renders script tags surrounded by HTML comments before sending to TinyMce. TinyMce does not allow scripts to be inside of the setContent method and we need to escape them." {
-			
-		if (str contains '<script' and str contains '</script>') {
-			// Put comments around the opening tag
-			str = replaceNoCase(str,'<script','<!--<script','all');
-			// and the closing tag
-			str = replaceNoCase(str,'</script>','</script>-->','all');
+	) output="false" hint="Hides scripts from TinyMce, which can't have them in setContent: each one goes in a comment of its own, and an on... attribute gets a data- name, as the editor takes those out. StringUtils sanitizeStrForDb puts them back when the post is saved (2026-12-16; until then they were saved as comments, so editing a post turned its scripts off). A comment stays as it is, so this can run twice." {
+
+		var parts = [];
+		var found = "";
+		var piece = "";
+		var start = 1;
+		var pattern = "<!--[\s\S]*?-->|<script\b[\s\S]*?</script\s*>";
+
+		while (true) {
+			found = reFindNoCase(pattern, arguments.str, start, true);
+			piece = found.pos[1] ? mid(arguments.str, start, found.pos[1] - start) : mid(arguments.str, start, len(arguments.str));
+			arrayAppend(parts, hideHandlers(piece));
+			if (not found.pos[1]) {
+				break;
+			}
+			piece = mid(arguments.str, found.pos[1], found.len[1]);
+			if (left(piece, 4) neq "<!--") {
+				piece = "<!--galaxieScript " & replace(piece, "-->", "--galaxie>", "all") & "-->";
+			}
+			arrayAppend(parts, piece);
+			start = found.pos[1] + found.len[1];
+			if (start gt len(arguments.str)) {
+				break;
+			}
 		}
 		// We need to sanitize any literal template strings
-		str = replaceNoCase(str,'`','"','all');
-		return str;
-			
+		return replace(arrayToList(parts, ""), "`", """", "all");
+
 	}
-			
-	// Fix tinymce limitations that require us to use comments and symbols around custom HTML tags.
+
+	private string function hideHandlers(required string html) output="false" hint="on... attributes as data-galaxie-on..., for renderScriptsToTinyMce. Buttons and the other tags the editor keeps whole are left alone." {
+		var before = "";
+		var now = arguments.html;
+		while (compare(before, now) neq 0) {
+			before = now;
+			now = reReplaceNoCase(now, "(<(?!button|input|span|i\b)[a-z][^<>]*?\s)(on[a-z]+\s*=)", "\1data-galaxie-\2", "all");
+		}
+		return now;
+	}
+
 	public string function renderMoreTagFromTinyMce(
 		required string str
 	) output="false" hint="Renders the more tag when it is encountered. We can't use <more> in the tinymce editor as it will remove it, so we are surrounding the more tag with &lt; and &gt;. We also can surround it using an HTML comment" {

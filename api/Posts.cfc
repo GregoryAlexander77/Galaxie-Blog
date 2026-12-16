@@ -58,7 +58,7 @@ component displayName="Posts" extends="ApiBase" output="false" hint="Posts and p
 		}
 			
 		// Secure this function. This will abort the page and set a 403 status code if the user is not logged in
-		secureFunction('AssetEditor,EditComment,EditPost,ReleasePost');
+		secureFunction('AddPost,AssetEditor,EditComment,EditPost,ReleasePost');
 			
 		// Get the categories, don't use the cached values.
 		Data = application.blog.tags.getTags(false);
@@ -106,7 +106,7 @@ component displayName="Posts" extends="ApiBase" output="false" hint="Posts and p
 		}
 			
 		// Secure this function. This will abort the page and set a 403 status code if the user is not logged in
-		secureFunction('AssetEditor,EditComment,EditPost,ReleasePost');
+		secureFunction('AddPost,AssetEditor,EditComment,EditPost,ReleasePost');
 			
 		// Get the related posts, don't  use the cached values.
 		Data = application.blog.posts.getRelatedPosts(postId=arguments.postId);
@@ -150,7 +150,7 @@ component displayName="Posts" extends="ApiBase" output="false" hint="Posts and p
 		}
 			
 		// Secure this function. This will abort the page and set a 403 status code if the user is not logged in
-		secureFunction('AssetEditor,EditComment,EditPost,ReleasePost');
+		secureFunction('AddPost,AssetEditor,EditComment,EditPost,ReleasePost');
 			
 		// Get the related posts, even ones that are not yet released
 		Data = application.blog.posts.getPostsTitleAndId(released=false);
@@ -243,6 +243,14 @@ component displayName="Posts" extends="ApiBase" output="false" hint="Posts and p
 		local.invokeArgs["showBlogPosts"] = arguments.showBlogPosts;
 		local.invokeArgs["released"] = arguments.released;
 		Data = application.blog.posts.getPosts(argumentCollection = local.invokeArgs);
+		// An Author works on their own posts (2026-12-16).
+		if (application.blog.users.onlyOwnPosts(sessionActor())) {
+			local.ownPosts = [];
+			for (local.gridPost in Data) {
+				if (val(local.gridPost["UserId"]) eq val(session.userId)) { arrayAppend(local.ownPosts, local.gridPost); }
+			}
+			Data = local.ownPosts;
+		}
 		
 		// Return the data as a json object.
 		local.invokeArgs = {};
@@ -304,7 +312,7 @@ component displayName="Posts" extends="ApiBase" output="false" hint="Posts and p
 		}
 			
 		// Secure this function. This will abort the page and set a 403 status code if the user is not logged in
-		secureFunction('ReleasePost');
+		secureFunction('AddPost,ReleasePost');
 
 		/* Remove the models in the string */ 
 		thisStr = replaceNoCase(models, 'models=', '', 'one');
@@ -312,6 +320,10 @@ component displayName="Posts" extends="ApiBase" output="false" hint="Posts and p
 		thisStr = urlDecode(thisStr);
 		// Use the deserialize function to get at the underlying data.
 		thisStruct = deserializeJson(thisStr, false);
+		// Every row first, so that nothing is saved when one isn't theirs (2026-12-16).
+		for (local.row in thisStruct) {
+			securePost(local.row['postId'] ?: 0, 'ReleasePost');
+		}
 		/* Now that we have a clean array of structures, loop thru the array and get to the underlying values that were sent in the grid. */ 
 
 		transaction {
@@ -410,7 +422,7 @@ component displayName="Posts" extends="ApiBase" output="false" hint="Posts and p
 		}
 			
 		// Secure this function. This will abort the page and set a 403 status code if the user is not logged in
-		secureFunction('ReleasePost');
+		securePost(arguments.postId, 'ReleasePost');
 
 		// IndexNow (2026-12-09): the state before the change, so a release or unrelease from the grid is sent too.
 		local.indexNowState = application.blog.getIndexNow().isOn() ? application.blog.getIndexNow().snapshot(arguments.postId) : {};
@@ -486,7 +498,7 @@ component displayName="Posts" extends="ApiBase" output="false" hint="Posts and p
 		}
 			
 		// Secure this function. This will abort the page and set a 403 status code if the user is not logged in
-		secureFunction('ReleasePost');
+		secureFunction('AddPost,ReleasePost');
 
 		/* Remove the models in the string */ 
 		thisStr = replaceNoCase(models, 'models=', '', 'one');
@@ -494,6 +506,10 @@ component displayName="Posts" extends="ApiBase" output="false" hint="Posts and p
 		thisStr = urlDecode(thisStr);
 		// Use the deserialize function to get at the underlying data.
 		thisStruct = deserializeJson(thisStr, false);
+		// Every row first, so that nothing is saved when one isn't theirs (2026-12-16).
+		for (local.row in thisStruct) {
+			securePost(local.row['postId'] ?: 0, 'ReleasePost');
+		}
 
 		local.indexNowStates = {};
 
@@ -567,7 +583,7 @@ component displayName="Posts" extends="ApiBase" output="false" hint="Posts and p
 		}
 			
 		// Secure this function. This will abort the page and set a 403 status code if the user is not logged in
-		secureFunction('ReleasePost');
+		securePost(arguments.postId, 'ReleasePost');
 			
 		// IndexNow (2026-12-09): where it was, if it was live, so the search engines drop it.
 		local.indexNowState = application.blog.getIndexNow().isOn() ? application.blog.getIndexNow().snapshot(arguments.postId) : {};
@@ -643,7 +659,7 @@ component displayName="Posts" extends="ApiBase" output="false" hint="Posts and p
 		}
 			
 		// Secure this function. This will abort the page and set a 403 status code if the user is not logged in. Note: the user can edit their own profile when a new user is required to change their password
-		secureFunction('EditPost,ReleasePost');
+		secureFunction('AddPost,EditPost,ReleasePost');
 
 		// The work is in application.blog.posts.insertNewPostAs (2026-12-09), the same for the browser and the API; here it is the signed-in user's.
 		local.actionArgs = duplicate(arguments);
@@ -724,7 +740,7 @@ component displayName="Posts" extends="ApiBase" output="false" hint="Posts and p
 		}
 			
 		// Secure this function. This will abort the page and set a 403 status code if the user is not logged in. Note: the user can edit their own profile when a new user is required to change their password
-		secureFunction('EditPost,ReleasePost');
+		securePost(arguments.postId);
 
 		// The work is in application.blog.posts.savePostAs (2026-12-09), the same for the browser and the API; here it is the signed-in user's.
 		local.actionArgs = duplicate(arguments);
@@ -785,13 +801,13 @@ component displayName="Posts" extends="ApiBase" output="false" hint="Posts and p
 		}
 			
 		// Secure this function. This will abort the page and set a 403 status code if the user is not logged in. Note: the user can edit their own profile when a new user is required to change their password
-		secureFunction('EditPost,ReleasePost');
+		securePost(arguments.postId);
 
-		// A template runs on the server, so choosing one needs Manage Settings, as in Custom Window (2026-12-16). A header that
-		// already has this one can still be changed.
-		if (not authorizedCapability('EditServerSetting') and not sameHeaderTemplate(val(arguments.postId), arguments.postHeader)) {
+		// Scripts and templates need Manage Settings (2026-12-16).
+		local.refusal = scriptRefusal(arguments.postId, "PostHeader", application.Udf.unpackFromBrowser(arguments.postHeader), "header");
+		if (len(local.refusal)) {
 			error = true;
-			errorMessage = errorMessage & "<li>Only someone with Manage Settings can add or change the template a post runs (cfincludeTemplate)</li>";
+			errorMessage = errorMessage & "<li>" & encodeForHtml(local.refusal) & "</li>";
 		}
 
 		// Only admins can update this.
@@ -867,7 +883,14 @@ component displayName="Posts" extends="ApiBase" output="false" hint="Posts and p
 		}
 			
 		// Secure this function. This will abort the page and set a 403 status code if the user is not logged in. Note: the user can edit their own profile when a new user is required to change their password
-		secureFunction('EditPost,ReleasePost');
+		securePost(arguments.postId);
+
+		// Scripts and templates need Manage Settings (2026-12-16).
+		local.refusal = scriptRefusal(arguments.postId, "CSS", application.Udf.unpackFromBrowser(arguments.postCss), "css");
+		if (len(local.refusal)) {
+			error = true;
+			errorMessage = errorMessage & "<li>" & encodeForHtml(local.refusal) & "</li>";
+		}
 
 		// Only admins can update this.
 		if (application.Udf.isLoggedIn()) {
@@ -941,7 +964,14 @@ component displayName="Posts" extends="ApiBase" output="false" hint="Posts and p
 		}
 			
 		// Secure this function. This will abort the page and set a 403 status code if the user is not logged in. Note: the user can edit their own profile when a new user is required to change their password
-		secureFunction('EditPost,ReleasePost');
+		securePost(arguments.postId);
+
+		// Scripts and templates need Manage Settings (2026-12-16).
+		local.refusal = scriptRefusal(arguments.postId, "JavaScript", application.Udf.unpackFromBrowser(arguments.postJavaScript), "javascript");
+		if (len(local.refusal)) {
+			error = true;
+			errorMessage = errorMessage & "<li>" & encodeForHtml(local.refusal) & "</li>";
+		}
 
 		// Only admins can update this.
 		if (application.Udf.isLoggedIn()) {
@@ -1016,7 +1046,7 @@ component displayName="Posts" extends="ApiBase" output="false" hint="Posts and p
 		}
 			
 		// Secure this function. This will abort the page and set a 403 status code if the user is not logged in. Note: the user can edit their own profile when a new user is required to change their password
-		secureFunction('EditPost,ReleasePost');
+		securePost(arguments.postId);
 
 		// The work is in application.blog.posts.savePostAliasAs (2026-12-09), the same for the browser and the API; here it is the signed-in user's.
 		local.actionArgs = duplicate(arguments);
@@ -1810,7 +1840,7 @@ component displayName="Posts" extends="ApiBase" output="false" hint="Posts and p
 			abort;
 		}
 
-		secureFunction('AddPost,EditPost');
+		secureHero(heroOwner, 'AddPost,EditPost');
 
 		if (application.Udf.isLoggedIn() and heroOwner.id gt 0) {
 			try {
@@ -1856,7 +1886,7 @@ component displayName="Posts" extends="ApiBase" output="false" hint="Posts and p
 			abort;
 		}
 
-		secureFunction('AddPost,EditPost');
+		secureHero(heroOwner, 'AddPost,EditPost');
 
 		if (application.Udf.isLoggedIn() and heroOwner.id gt 0) {
 			try {
@@ -1926,7 +1956,7 @@ component displayName="Posts" extends="ApiBase" output="false" hint="Posts and p
 			abort;
 		}
 
-		secureFunction('AddPost,EditPost');
+		securePost(arguments.postId);
 
 		// The work is in application.blog.pageCollections.setPageCollectionsForPostAs (2026-12-09), the same for the browser and the API; here it is the signed-in user's.
 		local.actionArgs = duplicate(arguments);
@@ -2245,7 +2275,7 @@ component displayName="Posts" extends="ApiBase" output="false" hint="Posts and p
 			response = "Invalid token";
 			if (application.serverProduct eq 'Lucee') { return response; } else { return serializeJSON(response); }
 		}
-		secureFunction('EditPost,ReleasePost');
+		securePost(arguments.postId);
 		if (application.Udf.isLoggedIn() and val(arguments.postId) and val(arguments.revisionId)) {
 			rev = application.blog.getPostRevisions().get(val(arguments.postId), val(arguments.revisionId));
 			if (not structIsEmpty(rev)) {
@@ -2320,7 +2350,7 @@ component displayName="Posts" extends="ApiBase" output="false" hint="Posts and p
 			response = "Invalid token";
 			if (application.serverProduct eq 'Lucee') { return response; } else { return serializeJSON(response); }
 		}
-		secureFunction('EditPost,ReleasePost');
+		securePost(arguments.postId);
 		if (application.Udf.isLoggedIn() and val(arguments.postId)) {
 			application.blog.getPostAutosave().save(
 				postId = val(arguments.postId),
@@ -2343,7 +2373,7 @@ component displayName="Posts" extends="ApiBase" output="false" hint="Posts and p
 			response = "Invalid token";
 			if (application.serverProduct eq 'Lucee') { return response; } else { return serializeJSON(response); }
 		}
-		secureFunction('EditPost,ReleasePost');
+		securePost(arguments.postId);
 		if (application.Udf.isLoggedIn() and val(arguments.postId)) {
 			application.blog.getPostAutosave().discard(val(arguments.postId), val(application.blog.users.getUserIdByUserName(session.userName)));
 			response[ "success" ] = true;
@@ -2385,6 +2415,10 @@ component displayName="Posts" extends="ApiBase" output="false" hint="Posts and p
 					throw(type="GalaxieBlog.Scenes", message="The name used in posts can only have letters, numbers, dashes and underscores.");
 				} else if (scenes.aliasExists(sceneAlias)) {
 					throw(type="GalaxieBlog.Scenes", message="Another scene already uses the name '#sceneAlias#' in posts. Pick another one.");
+				}
+				local.refusal = application.blog.users.postScriptRefusal(sessionActor(), existing.json ?: "", arguments.sceneJson, "scene");
+				if (len(local.refusal)) {
+					throw(type="GalaxieBlog.Scenes", message=local.refusal & ".");
 				}
 				response[ "sceneId" ] = scenes.saveScene(sceneAlias, arguments.sceneJson, isBoolean(arguments.active) and arguments.active);
 				flushWebFormPosts(scenes.getPostIdsUsing(sceneAlias));
@@ -2442,7 +2476,7 @@ component displayName="Posts" extends="ApiBase" output="false" hint="Posts and p
 			response = "Invalid token";
 			if (application.serverProduct eq 'Lucee') { return response; } else { return serializeJSON(response); }
 		}
-		secureFunction('EditPost,ReleasePost');
+		secureHero(application.blog.heroes.ownerFromRequest(arguments));
 		if (application.Udf.isLoggedIn() and heroOwner.id gt 0) {
 			heroPost = application.blog.heroes.getHeroRows(heroOwner);
 			if (arrayLen(heroPost)) {
@@ -2474,7 +2508,7 @@ component displayName="Posts" extends="ApiBase" output="false" hint="Posts and p
 			response = "Invalid token";
 			if (application.serverProduct eq 'Lucee') { return response; } else { return serializeJSON(response); }
 		}
-		secureFunction('EditPost,ReleasePost');
+		secureHero(application.blog.heroes.ownerFromRequest(arguments));
 		if (application.Udf.isLoggedIn() and heroOwner.id gt 0) {
 			try {
 				rows = application.blog.heroes.getHeroRows(heroOwner);
@@ -2510,7 +2544,7 @@ component displayName="Posts" extends="ApiBase" output="false" hint="Posts and p
 			response = "Invalid token";
 			if (application.serverProduct eq 'Lucee') { return response; } else { return serializeJSON(response); }
 		}
-		secureFunction('EditPost,ReleasePost');
+		securePost(arguments.postId);
 		if (application.Udf.isLoggedIn() and isNumeric(arguments.postId)) {
 			try {
 				sceneAlias = application.blog.getScenes().getPostScene(val(arguments.postId));
@@ -2545,7 +2579,7 @@ component displayName="Posts" extends="ApiBase" output="false" hint="Posts and p
 			response = "Invalid token";
 			if (application.serverProduct eq 'Lucee') { return response; } else { return serializeJSON(response); }
 		}
-		secureFunction('EditPost,ReleasePost');
+		securePost(arguments.postId);
 
 		if (application.Udf.isLoggedIn() and isNumeric(arguments.postId)) {
 			try {
@@ -2589,7 +2623,7 @@ component displayName="Posts" extends="ApiBase" output="false" hint="Posts and p
 			response = "Invalid token";
 			if (application.serverProduct eq 'Lucee') { return response; } else { return serializeJSON(response); }
 		}
-		secureFunction('EditPost,ReleasePost');
+		secureHero(application.blog.heroes.ownerFromRequest(arguments));
 		if (application.Udf.isLoggedIn() and heroOwner.id gt 0) {
 			try {
 				if (isBoolean(arguments.remove) and arguments.remove) {
@@ -2632,7 +2666,7 @@ component displayName="Posts" extends="ApiBase" output="false" hint="Posts and p
 			response = "Invalid token";
 			if (application.serverProduct eq 'Lucee') { return response; } else { return serializeJSON(response); }
 		}
-		secureFunction('EditPost,ReleasePost');
+		secureHero(application.blog.heroes.ownerFromRequest(arguments));
 		var heroOwner = application.blog.heroes.ownerFromRequest(arguments);
 		if (application.Udf.isLoggedIn() and heroOwner.id gt 0) {
 			try {
@@ -2662,7 +2696,7 @@ component displayName="Posts" extends="ApiBase" output="false" hint="Posts and p
 			response = "Invalid token";
 			if (application.serverProduct eq 'Lucee') { return response; } else { return serializeJSON(response); }
 		}
-		secureFunction('EditPost,ReleasePost');
+		secureHero(application.blog.heroes.ownerFromRequest(arguments));
 		if (application.Udf.isLoggedIn() and heroOwner.id gt 0) {
 			try {
 				// Heroes.cfc saveCover clears the owner's cached pages too.
@@ -2687,7 +2721,7 @@ component displayName="Posts" extends="ApiBase" output="false" hint="Posts and p
 			response = "Invalid token";
 			if (application.serverProduct eq 'Lucee') { return response; } else { return serializeJSON(response); }
 		}
-		secureFunction('EditPost,ReleasePost');
+		secureHero(application.blog.heroes.ownerFromRequest(arguments));
 		if (application.Udf.isLoggedIn() and heroOwner.id gt 0) {
 			try {
 				// The same for a post and a collection: Heroes.cfc removeHero (the fields savePostHeroGradient clears, and its own moving hero).
@@ -2728,7 +2762,7 @@ component displayName="Posts" extends="ApiBase" output="false" hint="Posts and p
 			response = "Invalid token";
 			if (application.serverProduct eq 'Lucee') { return response; } else { return serializeJSON(response); }
 		}
-		secureFunction('EditPost,ReleasePost');
+		secureHero(application.blog.heroes.ownerFromRequest(arguments));
 
 		if (application.Udf.isLoggedIn() and heroOwner.id gt 0) {
 			heroText = {
@@ -2768,7 +2802,7 @@ component displayName="Posts" extends="ApiBase" output="false" hint="Posts and p
 			response = "Invalid token";
 			if (application.serverProduct eq 'Lucee') { return response; } else { return serializeJSON(response); }
 		}
-		secureFunction('EditPost,ReleasePost');
+		secureHero(application.blog.heroes.ownerFromRequest(arguments));
 		if (application.Udf.isLoggedIn() and heroOwner.id gt 0) {
 			try {
 				application.blog.heroes.saveHeroStyle(heroOwner, listFind("classic,held,band,magazine,parallax", arguments.heroStyle) ? arguments.heroStyle : "");
@@ -2793,7 +2827,7 @@ component displayName="Posts" extends="ApiBase" output="false" hint="Posts and p
 			response = "Invalid token";
 			if (application.serverProduct eq 'Lucee') { return response; } else { return serializeJSON(response); }
 		}
-		secureFunction('EditPost,ReleasePost');
+		secureHero(application.blog.heroes.ownerFromRequest(arguments));
 		if (application.Udf.isLoggedIn() and heroOwner.id gt 0) {
 			try {
 				application.blog.heroes.saveHeroTextMotion(heroOwner, listFind("slideIn,slideInStay,slideInOut,words,letters,still", arguments.textMotion) ? arguments.textMotion : "");
@@ -2858,6 +2892,11 @@ component displayName="Posts" extends="ApiBase" output="false" hint="Posts and p
 
 		if (application.Udf.isLoggedIn()) {
 			try {
+				local.savedTemplate = val(arguments.templateId) gt 0 ? application.blog.getScenes().getTemplate(val(arguments.templateId)) : {};
+				local.refusal = application.blog.users.postScriptRefusal(sessionActor(), local.savedTemplate.json ?: "", arguments.sceneJson, "scene");
+				if (len(local.refusal)) {
+					throw(type="GalaxieBlog.Scenes", message=local.refusal & ".");
+				}
 				response[ "templateId" ] = application.blog.getScenes().saveTemplate(arguments.name, arguments.description, arguments.sceneJson, val(arguments.templateId));
 				response[ "success" ] = true;
 			} catch (any cfcatch) {
@@ -3012,7 +3051,7 @@ component displayName="Posts" extends="ApiBase" output="false" hint="Posts and p
 			abort;
 		}
 
-		secureFunction('AddPost,EditPost,ReleasePost');
+		securePost(arguments.postId);
 
 		if (application.Udf.isLoggedIn()) {
 			info = application.blog.posts.getScheduledReleaseInfo(arguments.postId);
@@ -3047,7 +3086,7 @@ component displayName="Posts" extends="ApiBase" output="false" hint="Posts and p
 			abort;
 		}
 
-		secureFunction('AddPost,EditPost,ReleasePost');
+		securePost(arguments.postId);
 
 		// The work is in application.blog.posts.scheduleReleaseAs (2026-12-09), the same for the browser and the API; here it is the signed-in user's.
 		local.actionArgs = duplicate(arguments);
@@ -3080,7 +3119,7 @@ component displayName="Posts" extends="ApiBase" output="false" hint="Posts and p
 			abort;
 		}
 
-		secureFunction('AddPost,EditPost,ReleasePost');
+		securePost(arguments.postId);
 
 		// The work is in application.blog.posts.cancelScheduledReleaseAs (2026-12-09), the same for the browser and the API; here it is the signed-in user's.
 		local.actionArgs = duplicate(arguments);
@@ -3142,55 +3181,13 @@ component displayName="Posts" extends="ApiBase" output="false" hint="Posts and p
 		if (application.serverProduct eq 'Lucee') { return response; } else { return serializeJSON(response); }
 	}
 
-	private boolean function sameHeaderTemplate(required numeric postId, required string postHeader) output="false" hint="Whether a post header asks for no template, or for the one the post already has (2026-12-16, savePostHeader)." {
-		var asked = "";
-		var row = "";
-		var has = "";
-		try {
-			asked = headerTemplates(arguments.postHeader);
-			if (not len(asked)) {
-				return true;
-			}
-			row = queryExecute("SELECT PostHeader FROM Post WHERE PostId = :postId", { postId: { value: arguments.postId, cfsqltype: "cf_sql_integer" } });
-			has = row.recordCount ? headerTemplates(row.PostHeader ?: "") : "";
-			return compare(asked, has) eq 0;
-		} catch (any cfcatch) {
-			// It can't be read: not by someone who may not choose a template.
-			return false;
+	private string function scriptRefusal(required any postId, required string column, required string text, required string kind) output="false" hint="Why the signed-in user can't save this text in this column of a post (services/Users.cfc postScriptRefusal), or an empty string." {
+		var post = entityLoadByPK("Post", javaCast("int", val(arguments.postId)));
+		var stored = "";
+		if (not isNull(post)) {
+			stored = arguments.column eq "PostHeader" ? post.getPostHeader() : (arguments.column eq "CSS" ? post.getCSS() : post.getJavaScript());
 		}
-	}
-
-	private string function headerTemplates(required string postHeader) output="false" hint="The part of a header that chooses templates, or an empty string. Read the way the post page does (Renderer.cfc renderPost: StringUtils sanitizeStrForDb), and again without the scene directives, which other windows take out of a header later, until nothing changes." {
-		var stringUtils = createObject("component", application.stringUtilsComponentPath);
-		var text = arguments.postHeader;
-		var before = "";
-		var plain = "";
-		var first = 0;
-		var last = 0;
-		var i = 0;
-		var found = "";
-		for (i = 1; i lte 20; i++) {
-			before = text;
-			plain = stringUtils.sanitizeStrForDb(text);
-			first = findNoCase("cfincludeTemplate", plain);
-			if (first) {
-				last = len(plain) - findNoCase(reverse("cfincludeTemplate"), reverse(plain)) + 1;
-				// Without a closing tag at the end, the path can be anything that follows.
-				if (last - len("cfincludeTemplate") lt 2 or mid(plain, last - len("cfincludeTemplate") - 1, 2) neq "</") {
-					last = len(plain);
-				}
-				found = mid(plain, first, last - first + 1);
-				break;
-			}
-			text = reReplaceNoCase(plain, "\s*<galaxieScene>[^<]*</galaxieScene>", "", "all");
-			if (compare(text, before) eq 0) {
-				return "";
-			}
-		}
-		if (not len(found)) {
-			throw(type="Galaxie.PostHeader", message="The post header could not be read.");
-		}
-		return found;
+		return application.blog.users.postScriptRefusal(sessionActor(), stored ?: "", arguments.text, arguments.kind);
 	}
 
 }

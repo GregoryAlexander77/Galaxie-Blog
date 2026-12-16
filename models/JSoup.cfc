@@ -420,6 +420,86 @@ component displayname="JSoup" hint="Manipulate the DOM with ColdFusion" name="JS
 
 	}
 
+	public struct function scriptsIn(
+		required string html hint="HTML as it is stored."
+	) output="false" hint="Every script in a piece of HTML (2026-12-16; who may add one is in services/Users.cfc postScriptRefusal): { blocks, handlers }, each a struct whose keys are the scripts. blocks: script, ColdFusion, object, embed, applet, base and meta refresh tags, and the old tags that hide code from a parser. handlers: on... attributes, srcdoc, and addresses that run code. Calls to the blog's own create...Window functions are left out: the editor's own buttons have them." {
+		var JSoupObj = loadJSoup();
+		var found = { "blocks": {}, "handlers": {} };
+		var runs = "<\s*script|<\s*cf|[\s""'/]on[a-z]+\s*=|(java|vb)\s*script\s*:|srcdoc";
+		var texts = [ arguments.html ];
+		var fragment = "";
+		var elements = "";
+		var element = "";
+		var attributes = "";
+		var text = "";
+		var ending = "";
+		var tag = "";
+		var name = "";
+		var value = "";
+		var plain = "";
+		var i = 0;
+		var j = 0;
+		if (not len(trim(arguments.html))) {
+			return found;
+		}
+		// The page leaves the blog's own tags out, and what was on either side of one comes together.
+		text = reReplaceNoCase(arguments.html, "</?(more|showTo|galaxieScene)\b[^>]*>", "", "all");
+		if (compare(text, arguments.html) neq 0) {
+			arrayAppend(texts, text);
+		}
+		for (text in texts) {
+			// A tag left open at the end is closed by the rest of the page.
+			for (ending in [ "", ">", """>", "'>" ]) {
+				fragment = JSoupObj.parseBodyFragment(text & ending);
+				fragment.outputSettings().prettyPrint(false);
+				elements = fragment.select("*");
+				for (i = 0; i lt elements.size(); i++) {
+					element = elements.get(javaCast("int", i));
+					tag = lCase(element.tagName());
+					if (listFind("script,object,embed,applet,base", tag) or left(tag, 2) eq "cf" or (tag eq "meta" and len(element.attr("http-equiv")))
+							or (listFind("svg,math,noscript,noembed,noframes,xmp,plaintext,template", tag) and reFindNoCase(runs, element.outerHtml()))) {
+						found.blocks[oneLine(element.outerHtml())] = true;
+					}
+					attributes = element.attributes().asList();
+					for (j = 0; j lt attributes.size(); j++) {
+						name = lCase(attributes.get(javaCast("int", j)).getKey());
+						value = attributes.get(javaCast("int", j)).getValue() ?: "";
+						// Browsers skip spaces and control characters in an address.
+						plain = lCase(reReplace(value, "[[:cntrl:][:space:]]", "", "all"));
+						if (runsCode(tag, name, plain) and not reFindNoCase("^\s*(javascript:)?\s*create[A-Za-z]*Window\([0-9\s,]*\)\s*;?\s*$", value)) {
+							found.handlers[name & "=" & oneLine(value)] = true;
+						}
+					}
+				}
+			}
+			// Browsers end comments in more ways than one, so a comment with code in it counts.
+			for (value in reMatch("<!--[\s\S]*?(-->|$)", text)) {
+				if (reFindNoCase(runs, value)) {
+					found.blocks[oneLine(value)] = true;
+				}
+			}
+		}
+		return found;
+	}
+
+	private boolean function runsCode(required string tag, required string name, required string plain) output="false" hint="Whether this attribute runs code (scriptsIn)." {
+		if (reFind("^on[a-z]", arguments.name) or arguments.name eq "srcdoc") {
+			return len(arguments.plain) gt 0;
+		}
+		if (listFind("title,alt,content,placeholder", arguments.name) or left(arguments.name, 5) eq "aria-") {
+			return false;
+		}
+		if (find("javascript:", arguments.plain) or find("vbscript:", arguments.plain)) {
+			return true;
+		}
+		// A picture written into the address is fine, but a page isn't.
+		return left(arguments.plain, 5) eq "data:" and arguments.tag neq "img" and (left(arguments.plain, 11) neq "data:image/" or find("svg", arguments.plain) gt 0);
+	}
+
+	private string function oneLine(required string text) output="false" {
+		return trim(reReplace(arguments.text, "\s+", " ", "all"));
+	}
+
 	public string function cleanUntrustedHtml(
 		required string html hint="HTML from outside the admin's editor, eg. a draft sent with an API token.",
 		string iframeHosts="www.youtube.com,youtube.com,www.youtube-nocookie.com,youtube-nocookie.com,player.vimeo.com" hint="The only sites an iframe may show (https only)."

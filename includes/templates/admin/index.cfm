@@ -69,6 +69,8 @@ at most once a day, one at a time, in the background. --->
 	} catch (any cfcatch) {
 		// Keep the lists.
 	}
+	// An Author writes articles, not pages (2026-12-16).
+	adminHomeOwnPostsOnly = application.blog.users.sessionPostRights().ownOnly;
 	// Create an empty list
 	param name="iconList" type="string" default="";
 	param name="titleList" type="string" default="";
@@ -91,7 +93,7 @@ at most once a day, one at a time, in the background. --->
 	// A direct shortcut into the same 3-way New chooser (createAdminInterfaceWindow(24,...)) used by "Create Post" above,
 	// pre-selecting the Page radio instead of leaving the owner to land on Post and switch it manually - was parked earlier
 	// ("don't do it now") and is being added now.
-	if (listFindNoCase(currentUserCapabilityList, 'AddPost')) {
+	if (not adminHomeOwnPostsOnly and (listFindNoCase(currentUserCapabilityList, 'AddPost'))) {
 		iconList = listAppend(iconList, 'CreatePage');
 		titleList = listAppend(titleList, 'Create Page');
 		// iconList/titleList/linkList/imageList are plain comma-delimited lists, so a literal comma inside an appended
@@ -101,7 +103,7 @@ at most once a day, one at a time, in the background. --->
 		linkList = listAppend(linkList, "javascript:createAdminInterfaceWindow(24&##44;'newPage');");
 		imageList = listAppend(imageList, "/images/icons/newPage.gif");
 	}
-	if (listFindNoCase(currentUserCapabilityList, 'AddPost') or listFindNoCase(currentUserCapabilityList, 'EditPost') or listFindNoCase(currentUserCapabilityList, 'ReleasePost')) {
+	if (not adminHomeOwnPostsOnly and (listFindNoCase(currentUserCapabilityList, 'AddPost') or listFindNoCase(currentUserCapabilityList, 'EditPost') or listFindNoCase(currentUserCapabilityList, 'ReleasePost'))) {
 		iconList = listAppend(iconList, 'Pages');
 		titleList = listAppend(titleList, 'Pages');
 		linkList = listAppend(linkList, adminHomeCounts.pages eq 0 ? "javascript:createAdminInterfaceWindow(24&##44;'newPage');" : "javascript:createAdminInterfaceWindow(57);");

@@ -277,6 +277,11 @@
 		// The Moving hero button (11-03, owner: users expect it on the ribbon like the other heroes): jumps to the Moving hero
 		// section below and opens its picker (galaxieOpenMovingHero).
 		includeMovingHero = listFind(heroOwner.features, "movingHero") gt 0;
+		// A moving hero and captions are saved with Edit Posts (2026-12-16), so an Author isn't offered them.
+		if (application.blog.users.sessionPostRights().ownOnly) {
+			includeMovingHero = false;
+			toolbarString = replace(replace(toolbarString, " movingHero", ""), " webVttUpload", "");
+		}
 		includeHeroText = true;
 		// Hero style (window 120) and Remove hero (11-04, owner: they were at the bottom of this window, which made it long).
 		includeHeroStyle = true;

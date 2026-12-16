@@ -133,6 +133,7 @@
 	  <tr height="30px">
 		<td align="left" class="<cfoutput>#thisContentClass#</cfoutput>" colspan="2"> 
 			<cfoutput>#description#</cfoutput>
+			<cfif postFunctionName eq "SavePostHeader" and not application.blog.users.sessionPostRights().scripts><div class="k-form-hint">Scripts and templates here can only be changed by someone with Manage Settings.</div></cfif>
 		</td>
 	  </tr>
 	</cfif>

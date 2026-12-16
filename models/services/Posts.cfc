@@ -3082,6 +3082,12 @@ component displayName="Posts" output="true" hint="Posts and pages: reading, savi
 	//	API will call them with a token's user. Nothing is serialized here.
 	// ********************************************************************************************
 
+	private void function requirePost(required struct actor, required any postId) output="false" hint="Stops with a Galaxie.NotAllowed error unless the actor may work on this post (Users.cfc mayEditPost, 2026-12-16)." {
+		if (not variables.blog.users.mayEditPost(arguments.actor, arguments.postId)) {
+			requireCapability(arguments.actor, "EditPost,ReleasePost");
+		}
+	}
+
 	public struct function insertNewPostAs(
 		required struct actor,
 		string postType="blogPost",
@@ -3095,7 +3101,15 @@ component displayName="Posts" output="true" hint="Posts and pages: reading, savi
 		var response = { "success": false, "errorMessage": "" };
 		var errorMessage = "";
 		var postId = 0;
-		requireCapability(arguments.actor, "EditPost,ReleasePost");
+		var scriptRefusal = "";
+		requireCapability(arguments.actor, "AddPost,EditPost,ReleasePost");
+		// An Author's post is their own (2026-12-16).
+		if (variables.blog.users.onlyOwnPosts(arguments.actor)) {
+			arguments.author = arguments.actor.userId;
+			if (arguments.postType neq "blogPost") { errorMessage &= "<li>Your role can write articles. A page or an event needs Edit Posts</li>"; }
+		}
+		scriptRefusal = variables.blog.users.postScriptRefusal(arguments.actor, "", arguments.title & chr(10) & arguments.description, "title");
+		if (len(scriptRefusal)) { errorMessage &= "<li>" & encodeForHtml(scriptRefusal) & "</li>"; }
 		if (not len(arguments.postType)) { errorMessage &= "<li>Post type is required</li>"; }
 		if (not len(arguments.datePosted)) { errorMessage &= "<li>Date posted is required</li>"; }
 		if (not len(arguments.timePosted)) { errorMessage &= "<li>Time posted is required</li>"; }
@@ -3166,7 +3180,11 @@ component displayName="Posts" output="true" hint="Posts and pages: reading, savi
 		var postContent = "";
 		var invokeArgs = {};
 		var savedPostId = 0;
-		requireCapability(arguments.actor, "EditPost,ReleasePost");
+		var onlyOwn = variables.blog.users.onlyOwnPosts(arguments.actor);
+		var scriptRefusal = "";
+		requirePost(arguments.actor, arguments.postId);
+		// An Author's post stays their own (2026-12-16).
+		if (onlyOwn) { arguments.author = arguments.actor.userId; }
 		if (not len(arguments.datePosted)) { errorMessage &= "<li>Date posted is required</li>"; }
 		if (not len(arguments.timePosted)) { errorMessage &= "<li>Time posted is required</li>"; }
 		if (not len(arguments.author)) { errorMessage &= "<li>Author is required</li>"; }
@@ -3175,6 +3193,9 @@ component displayName="Posts" output="true" hint="Posts and pages: reading, savi
 		// A post may have no text when its header has a cfinclude or shows a scene.
 		getPost = getPostByPostId(arguments.postId, true, true);
 		postHeader = getPost[1]["PostHeader"];
+		if (onlyOwn and not listFind("blogPost,event", arguments.postType) and not getPost[1]["IsPage"]) {
+			errorMessage &= "<li>Your role can write articles. A page needs Edit Posts</li>";
+		}
 		if (not len(postText) and not len(postHeader)) {
 			errorMessage &= "<li>Post is required</li>";
 		}
@@ -3184,6 +3205,17 @@ component displayName="Posts" output="true" hint="Posts and pages: reading, savi
 		postText = createObject("component", application.rendererComponentPath).renderMoreTagFromTinyMce(postText);
 		if (len(postText)) {
 			postContent = createObject("component", application.jsoupComponentPath).removeGalleryIframes(post = postText);
+		}
+		// Scripts need Manage Settings (2026-12-16). Compared with what is stored, and nothing is taken out.
+		scriptRefusal = variables.blog.users.postScriptRefusal(arguments.actor, (getPost[1]["Body"] ?: "") & (len(getPost[1]["MoreBody"] ?: "") ? "<more/>" & getPost[1]["MoreBody"] : ""), postText);
+		if (not len(scriptRefusal)) {
+			scriptRefusal = variables.blog.users.postScriptRefusal(arguments.actor, (getPost[1]["Title"] ?: "") & chr(10) & (getPost[1]["Description"] ?: ""), arguments.title & chr(10) & arguments.description, "title");
+		}
+		if (not len(scriptRefusal) and len(arguments.jsonLd)) {
+			scriptRefusal = variables.blog.users.postScriptRefusal(arguments.actor, getPost[1]["JsonLd"] ?: "", arguments.jsonLd, "json");
+		}
+		if (len(scriptRefusal)) {
+			errorMessage &= "<li>" & encodeForHtml(scriptRefusal) & "</li>";
 		}
 		if (len(errorMessage)) {
 			response[ "errorMessage" ] = "<ul>" & errorMessage & "</ul>";
@@ -3223,8 +3255,8 @@ component displayName="Posts" output="true" hint="Posts and pages: reading, savi
 		invokeArgs["redirectUrl"] = arguments.redirectUrl;
 		invokeArgs["redirectType"] = arguments.redirectType;
 		invokeArgs["emailSubscriber"] = arguments.emailSubscriber;
-		// Only someone who may release posts can release one that isn't released yet.
-		invokeArgs["releaseCapabilities"] = arguments.actor.capabilities;
+		// Only someone who may release posts can release one that isn't released yet, and an Author their own (2026-12-16).
+		invokeArgs["releaseCapabilities"] = onlyOwn ? listAppend(arguments.actor.capabilities, "ReleasePost") : arguments.actor.capabilities;
 		savedPostId = savePost(argumentCollection = invokeArgs);
 		response[ "success" ] = true;
 		response[ "postId" ] = savedPostId;
@@ -3245,7 +3277,10 @@ component displayName="Posts" output="true" hint="Posts and pages: reading, savi
 		var response = { "success": false, "errorMessage": "" };
 		var errorMessage = "";
 		var aliasPost = "";
-		requireCapability(arguments.actor, "EditPost,ReleasePost");
+		var scriptRefusal = "";
+		requirePost(arguments.actor, arguments.postId);
+		scriptRefusal = variables.blog.users.postScriptRefusal(arguments.actor, "", arguments.postAlias, "title");
+		if (len(scriptRefusal)) { errorMessage &= "<li>" & encodeForHtml(scriptRefusal) & "</li>"; }
 		if (not len(arguments.postAlias)) { errorMessage &= "<li>Alias is required</li>"; }
 		if (len(getPostAlias(arguments.postAlias))) { errorMessage &= "<li>Alias already exists</li>"; }
 		// A page at a page collection's address would hide the collection (2026-12-08). Blog posts have their own dated addresses.
@@ -3278,7 +3313,7 @@ component displayName="Posts" output="true" hint="Posts and pages: reading, savi
 		var response = { "success": false, "errorMessage": "" };
 		var releaseDateTime = "";
 		var scheduleResult = {};
-		requireCapability(arguments.actor, "AddPost,EditPost,ReleasePost");
+		requirePost(arguments.actor, arguments.postId);
 		try {
 			releaseDateTime = createDateTime(
 				year(arguments.releaseDate), month(arguments.releaseDate), day(arguments.releaseDate),
@@ -3294,7 +3329,7 @@ component displayName="Posts" output="true" hint="Posts and pages: reading, savi
 
 	public struct function cancelScheduledReleaseAs(required struct actor, required string postId) output="false" hint="Cancels a post's scheduled release. { success, errorMessage }." {
 		var response = { "success": false, "errorMessage": "" };
-		requireCapability(arguments.actor, "AddPost,EditPost,ReleasePost");
+		requirePost(arguments.actor, arguments.postId);
 		response[ "success" ] = cancelScheduledRelease(arguments.postId);
 		return response;
 	}
@@ -3356,7 +3391,7 @@ component displayName="Posts" output="true" hint="Posts and pages: reading, savi
 		var relatedIds = "";
 		var item = "";
 		var revisions = variables.blog.getPostRevisions();
-		requireCapability(arguments.actor, "EditPost,ReleasePost");
+		requirePost(arguments.actor, arguments.postId);
 		post = entityLoadByPK("Post", javaCast("int", val(arguments.postId)));
 		if (isNull(post) or post.getBlogRef().getBlogId() neq application.BlogDbObj.getBlogId()) {
 			response.code = "not_found";

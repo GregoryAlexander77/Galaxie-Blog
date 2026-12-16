@@ -506,6 +506,17 @@ component displayName="Settings" extends="ApiBase" output="false" hint="Blog opt
 					errorMessage = errorMessage & "<li>The Cfinclude Path can only be set by someone with Manage Settings. Leave it empty and use the content editor</li>";
 				}
 			}
+			// So do scripts in what the window shows (2026-12-16).
+			local.savedContent = "";
+			if (val(arguments.customWindowId) gt 0) {
+				local.savedWindow = entityLoadByPK("CustomWindowContent", javaCast("int", val(arguments.customWindowId)));
+				if (not isNull(local.savedWindow)) { local.savedContent = (local.savedWindow.getContent() ?: "") & chr(10) & (local.savedWindow.getButtonLabel() ?: "") & chr(10) & (local.savedWindow.getWindowTitle() ?: ""); }
+			}
+			local.refusal = application.blog.users.postScriptRefusal(sessionActor(), local.savedContent, arguments.windowContent & chr(10) & arguments.buttonLabel & chr(10) & arguments.windowTitle);
+			if (len(local.refusal)) {
+				error = true;
+				errorMessage = errorMessage & "<li>" & encodeForHtml(local.refusal) & "</li>";
+			}
 			/*
 			if (len(arguments.cfincludePath) and not fileExists(expandPath(arguments.cfincludePath))) {
 				error = true;
@@ -620,9 +631,18 @@ component displayName="Settings" extends="ApiBase" output="false" hint="Blog opt
 		}
 
 		// Secure this function. This will abort the page and set a 403 status code if the user is not logged in
-		secureFunction('EditPost,ReleasePost');
+		securePost(arguments.postId);
 
 		if (application.Udf.isLoggedIn()) {
+
+			// A script needs Manage Settings (2026-12-16).
+			local.jsonLdPost = entityLoadByPK("Post", javaCast("int", val(arguments.postId)));
+			if (not isNull(local.jsonLdPost)) { local.storedJsonLd = local.jsonLdPost.getJsonLd(); }
+			local.refusal = application.blog.users.postScriptRefusal(sessionActor(), local.storedJsonLd ?: "", application.Udf.unpackFromBrowser(arguments.jsonLd), "json");
+			if (len(local.refusal)) {
+				local.refused = { "success": false, "errorMessage": "<ul><li>" & encodeForHtml(local.refusal) & "</li></ul>" };
+				return application.serverProduct eq 'Lucee' ? local.refused : serializeJSON(local.refused);
+			}
 
 			// Update the Json Ld
 			// Decoded first (2026-12-06): the JSON-LD window sends it as galaxie64: and base64 (bypassScriptProtection), and it was saved that way.

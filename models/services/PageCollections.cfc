@@ -967,7 +967,9 @@ component displayName="PageCollections" output="true" hint="Page collections, th
 
 	public struct function setPageCollectionsForPostAs(required struct actor, required string postId, string pageCollectionIdList="") output="false" hint="Which page collections a page belongs to. { success, errorMessage }." {
 		var response = { "success": false, "errorMessage": "" };
-		requireCapability(arguments.actor, "AddPost,EditPost");
+		if (not variables.blog.users.mayEditPost(arguments.actor, arguments.postId)) {
+			requireCapability(arguments.actor, "EditPost");
+		}
 		response[ "success" ] = setPageCollectionsForPost(val(arguments.postId), arguments.pageCollectionIdList);
 		return response;
 	}

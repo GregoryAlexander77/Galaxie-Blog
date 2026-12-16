@@ -51,7 +51,12 @@ component displayName="Users" extends="ApiBase" output="false" hint="Blog users 
 		}
 
 		// Secure this function. This will abort the page and set a 403 status code if the user is not logged in
-		secureFunction('AddPost,ReleasePost');
+		// Edit Posts too (2026-12-16): the post editor asks for this, and an Editor got the sign-in window over it.
+		secureFunction('AddPost,EditPost,ReleasePost');
+		// An Author's posts are their own (2026-12-16), so theirs is the only name.
+		if (application.blog.users.onlyOwnPosts(sessionActor())) {
+			arguments.userId = session.userId;
+		}
 
 		local.hqlParams = {};
 		local.hql = "

@@ -1,5 +1,7 @@
 	<cfsilent>
 	<!--- The URL.optArgs will either be newPost or newPage. --->
+	<!--- What this user may do here (2026-12-16, services/Users.cfc). --->
+	<cfset postRights = application.blog.users.sessionPostRights()>
 	</cfsilent>
 	<script>
 		$(document).ready(function() {
@@ -414,10 +416,10 @@
 			<!--- Inline template to add a new user. --->
 			<script id="addUser" type="text/x-kendo-tmpl">
 				<div>
-					Author not found. Do you want to add '#: instance.filterInput.val() #'?
-				</div>
+					Author not found.<cfif postRights.users> Do you want to add '#: instance.filterInput.val() #'?</cfif>
+				</div><cfif postRights.users>
 				<br />
-				<button class="k-button" onclick="createAdminInterfaceWindow(7, #= kendo.htmlEncode(JSON.stringify(instance.filterInput.val())) #, 'addUser')">Add Author</button>
+				<button class="k-button" onclick="createAdminInterfaceWindow(7, #= kendo.htmlEncode(JSON.stringify(instance.filterInput.val())) #, 'addUser')">Add Author</button></cfif>
 			</script>   
 			</td>
 		  </tr>
@@ -431,10 +433,10 @@
 				<!--- Inline template to add a new user. --->
 				<script id="addUser" type="text/x-kendo-tmpl">
 					<div>
-						Author not found. Do you want to add '#: instance.filterInput.val() #'?
-					</div>
+						Author not found.<cfif postRights.users> Do you want to add '#: instance.filterInput.val() #'?</cfif>
+					</div><cfif postRights.users>
 					<br />
-					<button class="k-button" onclick="createAdminInterfaceWindow(7, #= kendo.htmlEncode(JSON.stringify(instance.filterInput.val())) #, 'addUser')">Add Author</button>
+					<button class="k-button" onclick="createAdminInterfaceWindow(7, #= kendo.htmlEncode(JSON.stringify(instance.filterInput.val())) #, 'addUser')">Add Author</button></cfif>
 				</script>  
 			</td>
 		  </tr>

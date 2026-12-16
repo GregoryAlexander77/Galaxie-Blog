@@ -342,6 +342,10 @@ component displayName="Media" extends="ApiBase" output="false" hint="Galleries, 
 
 		// Secure this function. This will abort the page and set a 403 status code if the user is not logged in
 		secureFunction('AddPost,AssetEditor,EditComment,ReleasePost');
+		// An Author's own post only (2026-12-16).
+		if (application.blog.users.onlyOwnPosts(sessionActor())) {
+			secureMedia(arguments);
+		}
 
 		// Set the default response objects.
 		response[ "success" ] = false;
@@ -502,7 +506,7 @@ component displayName="Media" extends="ApiBase" output="false" hint="Galleries, 
 			abort;
 		}
 
-		secureFunction('AssetEditor,EditComment,EditPost,ReleasePost');
+		secureFunction('AddPost,AssetEditor,EditComment,EditPost,ReleasePost');
 
 		var poolCarouselId = application.blog.media.getHeroImagePoolCarouselId();
 		var getPoolItems = [];
@@ -755,7 +759,7 @@ component displayName="Media" extends="ApiBase" output="false" hint="Galleries, 
 		}
 
 		// Secure this function. This will abort the page and set a 403 status code if the user is not logged in
-		secureFunction('AssetEditor,EditComment,EditPost,ReleasePost');
+		secureMedia(arguments);
 
 		if (application.Udf.isLoggedIn()) {
 
@@ -1003,7 +1007,7 @@ component displayName="Media" extends="ApiBase" output="false" hint="Galleries, 
 		}
 
 		// Secure this function. This will abort the page and set a 403 status code if the user is not logged in
-		secureFunction('AssetEditor,EditComment,EditPost,ReleasePost');
+		secureMedia(arguments);
 
 		if (application.Udf.isLoggedIn()) {
 
@@ -1265,7 +1269,7 @@ component displayName="Media" extends="ApiBase" output="false" hint="Galleries, 
 		}
 
 		// Secure this function. This will abort the page and set a 403 status code if the user is not logged in
-		secureFunction('AssetEditor,EditComment,EditPost,ReleasePost');
+		secureMedia(arguments);
 
 		// &lt;cfoutput&gt;arguments.externalUrl: #arguments.externalUrl#&lt;/cfoutput&gt;
 
@@ -1531,7 +1535,7 @@ component displayName="Media" extends="ApiBase" output="false" hint="Galleries, 
 		}
 
 		// Secure this function. This will abort the page and set a 403 status code if the user is not logged in
-		secureFunction('AssetEditor,EditComment,EditPost,ReleasePost');
+		secureMedia(arguments);
 
 		// &lt;cfoutput&gt;arguments.externalUrl: #arguments.externalUrl#&lt;/cfoutput&gt;
 
@@ -1812,7 +1816,7 @@ component displayName="Media" extends="ApiBase" output="false" hint="Galleries, 
 		}
 
 		// Secure this function. This will abort the page and set a 403 status code if the user is not logged in
-		secureFunction('AssetEditor,EditComment,EditPost,ReleasePost');
+		secureMedia(arguments);
 
 		if (application.Udf.isLoggedIn()) {
 
@@ -1903,7 +1907,7 @@ component displayName="Media" extends="ApiBase" output="false" hint="Galleries, 
 		}
 
 		// Secure this function. This will abort the page and set a 403 status code if the user is not logged in
-		secureFunction('AssetEditor,EditComment,EditPost,ReleasePost');
+		secureMedia(arguments);
 
 		if (application.Udf.isLoggedIn()) {
 

@@ -1085,6 +1085,199 @@ component displayName="Users" output="true" hint="Blog users, signing in, passwo
 	}
 
 	// ********************************************************************************************************
+	// 	Who may work on a post, and who may put scripts in one (2026-12-16, owner). THE RULES ARE HERE AND NOWHERE ELSE:
+	// 	- Edit Posts or Release Posts: every post, as before. Add Posts alone (an Author): they make posts, and edit and publish
+	// 	  their own; never anyone else's.
+	// 	- Scripts and templates in a post need Manage Settings, or being the blog's owner. Anyone else who edits the post keeps the
+	// 	  ones it has as they are.
+	// 	api/*.cfc asks with ApiBase.cfc securePost, secureHero and secureMedia, the services with requirePost, the screens directly.
+	// ********************************************************************************************************
+
+	public boolean function mayEditPost(required struct actor, required any postId, string capabilities = "EditPost,ReleasePost" hint="What does for every post.") output="false" hint="Whether the actor (galaxieServiceShared.cfm) may work on this post." {
+		return actorMay(arguments.actor, arguments.capabilities)
+			or (onlyOwnPosts(arguments.actor) and isOwnPost(arguments.actor, arguments.postId));
+	}
+
+	public boolean function onlyOwnPosts(required struct actor) output="false" hint="Add Posts without Edit Posts or Release Posts: an Author." {
+		return actorMay(arguments.actor, "AddPost") and not actorMay(arguments.actor, "EditPost,ReleasePost");
+	}
+
+	public struct function sessionPostRights() output="false" hint="For the screens: { ownOnly, scripts, terms, users }, whether the signed-in user is an Author, may use scripts in posts, may make categories and tags, and may make users." {
+		var actor = { "userId": session.userId ?: 0, "userName": session.userName ?: "", "capabilities": session.capabilityList ?: "" };
+		return { "ownOnly": onlyOwnPosts(actor), "scripts": mayUseScripts(actor), "terms": actorMay(actor, "EditPost,EditPage,ReleasePost"), "users": actorMay(actor, "EditUser") };
+	}
+
+	public boolean function isOwnPost(required struct actor, required any postId) output="false" {
+		return isNumeric(arguments.postId) and val(arguments.postId) gt 0 and val(arguments.actor.userId ?: 0) gt 0
+			and arrayLen(ormExecuteQuery("SELECT p.PostId FROM Post p WHERE p.PostId = :postId AND p.UserRef.UserId = :userId", { postId: javaCast("int", val(arguments.postId)), userId: javaCast("int", val(arguments.actor.userId)) })) gt 0;
+	}
+
+	public boolean function mayAddMedia(required struct actor, required struct request hint="The upload's arguments.") output="false" hint="Whether an Author may make this upload: for their own post, or a picture in a text, and nothing else (no theme, profile, comment or page collection)." {
+		var name = "";
+		var postId = trim(arguments.request.postId ?: "");
+		var mediaId = trim(arguments.request.mediaId ?: "");
+		var mapId = trim(arguments.request.mapId ?: "");
+		if (not onlyOwnPosts(arguments.actor)) {
+			return false;
+		}
+		if (structKeyExists(arguments.request, "mediaProcessType") and not listFindNoCase("enclosure,post,gallery,carousel,heroCoverImage,mediaVideoCoverUrl", arguments.request.mediaProcessType)) {
+			return false;
+		}
+		for (name in [ "themeId", "userId", "commentId", "pageCollectionId", "mapRouteId" ]) {
+			if (structKeyExists(arguments.request, name) and len(trim(arguments.request[name])) and trim(arguments.request[name]) neq "0") {
+				return false;
+			}
+		}
+		if (len(postId) and not isOwnPost(arguments.actor, postId)) {
+			return false;
+		}
+		// An existing picture, video or map is changed only when it's this post's.
+		if (len(mediaId) and mediaId neq "0" and not postHas("EnclosureMedia.MediaId", postId, mediaId)) {
+			return false;
+		}
+		return not len(mapId) or mapId eq "0" or postHas("EnclosureMap.MapId", postId, mapId);
+	}
+
+	private boolean function postHas(required string what, required string postId, required string id) output="false" {
+		return isNumeric(arguments.postId) and isNumeric(arguments.id)
+			and arrayLen(ormExecuteQuery("SELECT p.PostId FROM Post p WHERE p.PostId = :postId AND p." & arguments.what & " = :id", { postId: javaCast("int", val(arguments.postId)), id: javaCast("int", val(arguments.id)) })) gt 0;
+	}
+
+	public boolean function mayUseScripts(required struct actor) output="false" hint="Whether the actor may add, change or remove scripts and templates in posts." {
+		var owner = [];
+		if (actorMay(arguments.actor, "EditServerSetting")) {
+			return true;
+		}
+		owner = getBlogOwner();
+		return arrayLen(owner) gt 0 and val(arguments.actor.userId ?: 0) gt 0 and val(owner[1]["UserId"]) eq val(arguments.actor.userId);
+	}
+
+	public string function postScriptRefusal(required struct actor, required string before hint="What is stored now.", required string after hint="What they want to store.", string kind = "html" hint="html, title (plain text: a title, description or address), header (a post header), css, json (JSON-LD), javascript, or scene (a scene's JSON).") output="false" hint="Why the actor can't save this, as a sentence; empty when they can. Nothing is ever taken out of the text." {
+		var had = {};
+		var has = {};
+		var script = "";
+		if (mayUseScripts(arguments.actor)) {
+			return "";
+		}
+		try {
+			had = scriptsOf(arguments.before, arguments.kind);
+			has = scriptsOf(arguments.after, arguments.kind);
+		} catch (any cfcatch) {
+			cflog(file="galaxieBlogErrors", type="warning", text="A post couldn't be checked for scripts: #cfcatch.message# #cfcatch.detail#");
+			return "It couldn't be checked for scripts, so it wasn't saved";
+		}
+		// arrayFind and not structKeyExists: the same letters in another case are another script.
+		had = { "blocks": structKeyArray(had.blocks), "handlers": structKeyArray(had.handlers) };
+		for (script in structKeyArray(has.blocks)) {
+			if (not arrayFind(had.blocks, script)) {
+				return arguments.kind eq "header"
+					? "Only someone with Manage Settings can add or change scripts and templates (cfincludeTemplate) in a post"
+					: "Only someone with Manage Settings can add or change scripts in a post";
+			}
+		}
+		for (script in structKeyArray(has.handlers)) {
+			if (not arrayFind(had.handlers, script)) {
+				return "Only someone with Manage Settings can add or change scripts in a post. This is one: " & left(script, 80);
+			}
+		}
+		has = arrayToList(structKeyArray(has.blocks), chr(31)) & chr(31) & arrayToList(structKeyArray(has.handlers), chr(31));
+		has = listToArray(has, chr(31));
+		arrayAppend(had.blocks, had.handlers, true);
+		for (script in had.blocks) {
+			if (not arrayFind(has, script)) {
+				return "This has a script or template that only someone with Manage Settings can change or remove, and it's missing now. Put it back, or close this without saving";
+			}
+		}
+		return "";
+	}
+
+	private struct function scriptsOf(required string text, required string kind) output="false" hint="{ blocks, handlers } of a text of this kind (JSoup.cfc scriptsIn), read the way the page reads it." {
+		var stringUtils = createObject("component", application.stringUtilsComponentPath);
+		var jsoup = createObject("component", application.jsoupComponentPath);
+		var found = { "blocks": {}, "handlers": {} };
+		var thisText = arguments.text;
+		var before = "";
+		var template = "";
+		var settled = false;
+		var i = 0;
+		if (not len(trim(thisText))) {
+			return found;
+		}
+		if (arguments.kind eq "scene" and isJSON(thisText)) {
+			thisText = arrayToList(textsIn(deserializeJSON(thisText)), chr(10));
+		}
+		// What the page does to it first (StringUtils sanitizeStrForDb), and without the scene directives that other windows take out
+		// of a header later, until nothing changes.
+		for (i = 1; i lte 20 and not settled; i++) {
+			before = thisText;
+			thisText = stringUtils.sanitizeStrForDb(thisText);
+			if (arguments.kind eq "header") {
+				template = headerTemplate(thisText);
+				if (not len(template)) {
+					thisText = trim(reReplaceNoCase(thisText, "\s*<galaxieScene>[^<]*</galaxieScene>", "", "all"));
+				}
+			}
+			settled = compare(thisText, before) eq 0;
+		}
+		if (not settled) {
+			throw(type="Galaxie.PostScripts", message="It is packed too many times.");
+		}
+		if (arguments.kind eq "javascript") {
+			found.blocks[trim(replace(thisText, chr(13), "", "all"))] = true;
+		} else if (arguments.kind eq "css") {
+			// In a style tag on the page: only the tag's end, or another tag, can start something else.
+			if (reFindNoCase("<\s*/?\s*(style|script|!--)", thisText)) { found.blocks[thisText] = true; }
+		} else if (arguments.kind eq "json") {
+			if (reFindNoCase("<\s*/?\s*(script|!--)", thisText)) { found.blocks[thisText] = true; }
+		} else {
+			found = jsoup.scriptsIn(thisText);
+			if (arguments.kind eq "title") {
+				// Shown between tags, in an attribute and in the editor's own scripts, so getting out of those counts too.
+				structAppend(found.handlers, jsoup.scriptsIn("<img alt=""" & thisText & """>").handlers);
+				structAppend(found.handlers, jsoup.scriptsIn("<img alt='" & thisText & "'>").handlers);
+				if (reFindNoCase("<\s*/?\s*(style|script|textarea|title|!--)", thisText)) { found.blocks[thisText] = true; }
+			}
+			if (len(template)) { found.blocks["cfincludeTemplate " & template] = true; }
+		}
+		return found;
+	}
+
+	private string function headerTemplate(required string text) output="false" hint="The part of a post header that chooses a template, or an empty string." {
+		var tag = "cfincludeTemplate";
+		var first = findNoCase(tag, arguments.text);
+		var last = 0;
+		if (not first) {
+			return "";
+		}
+		last = len(arguments.text) - findNoCase(reverse(tag), reverse(arguments.text)) + 1;
+		// Without a closing tag at the end, the path can be anything that follows.
+		if (last - len(tag) lt 2 or mid(arguments.text, last - len(tag) - 1, 2) neq "</") {
+			last = len(arguments.text);
+		}
+		return mid(arguments.text, first, last - first + 1);
+	}
+
+	private array function textsIn(required any value) output="false" hint="Every text in a structure, also inside its arrays and structs." {
+		var texts = [];
+		var inner = [];
+		var item = "";
+		var key = "";
+		if (isStruct(arguments.value)) {
+			for (key in arguments.value) {
+				if (structKeyExists(arguments.value, key)) { arrayAppend(inner, arguments.value[key]); }
+			}
+		} else if (isArray(arguments.value)) {
+			inner = arguments.value;
+		} else if (isSimpleValue(arguments.value)) {
+			arrayAppend(texts, arguments.value);
+		}
+		for (item in inner) {
+			if (not isNull(item)) { arrayAppend(texts, textsIn(item), true); }
+		}
+		return texts;
+	}
+
+	// ********************************************************************************************************
 	// 	What each admin window needs (2026-12-16). Read by includes/windows/adminInterface.cfm before a window opens. Any one of
 	// 	the capabilities will do. A window that isn't listed doesn't open, so a new window has to be added here.
 	// ********************************************************************************************************
@@ -1094,8 +1287,11 @@ component displayName="Users" output="true" hint="Blog users, signing in, passwo
 			// The user profile checks whose it is (adminWindowRefusal). 9 asks for a new password again, 35 uploads a picture (the server checks that too).
 			[ "7,9,35", "anyone" ],
 			// Posts and pages, their settings, page collections.
-			[ "5,6,15,22,23,24,42,43,44,46,47,56,57,68,69,71,72", "AddPost,EditPage,EditPost,ReleasePost" ],
-			[ "130,131", "EditPost,ReleasePost" ],
+			[ "5,6,15,22,23,24,42,43,44,46,56,57,68,69,71,72", "AddPost,EditPage,EditPost,ReleasePost" ],
+			[ "130", "AddPost,EditPost,ReleasePost" ],
+			[ "131", "EditPost,ReleasePost" ],
+			// A post's JavaScript.
+			[ "47", "scripts" ],
 			[ "12,25,49,50", "AddPost,EditCategory,EditPage,EditPost,ReleasePost" ],
 			[ "55", "EditPage,EditPost,EditTheme,ReleasePost" ],
 			// The editor's own windows: pictures, video, maps, galleries, scenes, inserts. Every screen with an editor opens them.
@@ -1131,6 +1327,7 @@ component displayName="Users" output="true" hint="Blog users, signing in, passwo
 		var needs = structKeyExists(windows, arguments.windowId) ? windows[arguments.windowId] : "";
 		var labels = [];
 		var choice = {};
+		var windowActor = { "userId": session.userId ?: 0, "userName": session.userName ?: "", "capabilities": has };
 		if (arguments.windowId eq "7" and (arguments.otherArgs eq "addUser" or isNumeric(arguments.optArgs))) {
 			// Another user's window, or a new user. (Without an id the window shows the signed-in user's own profile.)
 			if (arguments.otherArgs neq "addUser" and val(arguments.optArgs) gt 0 and val(arguments.optArgs) eq ownUserId()) {
@@ -1146,6 +1343,17 @@ component displayName="Users" output="true" hint="Blog users, signing in, passwo
 		}
 		if (needs eq "Administrator") {
 			return listFindNoCase(session.roles ?: "", "Administrator") ? "" : "Only an Administrator can open this window.";
+		}
+		if (needs eq "scripts") {
+			if (mayUseScripts(windowActor)) {
+				return "";
+			}
+			needs = "EditServerSetting";
+		}
+		// These open one post (optArgs is its id): an Author opens their own.
+		if (listFind("6,13,15,22,23,42,43,44,46,56,69,108,109,119,120,130", arguments.windowId) and val(arguments.optArgs) gt 0 and arguments.otherArgs neq "pageCollection"
+				and onlyOwnPosts(windowActor) and not isOwnPost(windowActor, arguments.optArgs)) {
+			return "This is someone else's post. Your role can edit and publish your own.";
 		}
 		if (needs eq "plugins") {
 			if (application.blog.plugins.canManage()) {

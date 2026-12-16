@@ -18,6 +18,12 @@ component displayname="StringUtils" hint="String utilities" name="StringUtils" o
 		s = replaceNoCase(s, "<!--<attachScript", "<script", "all");
 		// Replace the end comment
 		s = replaceNoCase(s, "</attachScript>-->", "</script>", "all");
+		// The editor's own wrapping (Renderer.cfc renderScriptsToTinyMce, 2026-12-16).
+		if (findNoCase("galaxieScript", s)) {
+			s = reReplaceNoCase(s, "<!--galaxieScript (<script\b[\s\S]*?</script\s*>)-->", "\1", "all");
+			s = replaceNoCase(s, "--galaxie>", "-->", "all");
+		}
+		s = reReplaceNoCase(s, "(\s)data-galaxie-(on[a-z]+\s*=)", "\1\2", "all");
 		// Clean up 'attachScript'
 		s = replaceNoCase(s, "attachScript", "script", "all");
 		// ...'attachStyle'...

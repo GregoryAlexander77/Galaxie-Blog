@@ -7,7 +7,7 @@ be compared (assets/js/galaxieDiff.js). --->
 <cfsilent>
 <cfscript>
 	prPostId = val(URL.optArgs ?: 0);
-	prAllowed = structKeyExists(session, "capabilityList") and (listFindNoCase(session.capabilityList, "EditPost") or listFindNoCase(session.capabilityList, "ReleasePost"));
+	prAllowed = structKeyExists(session, "capabilityList") and (listFindNoCase(session.capabilityList, "EditPost") or listFindNoCase(session.capabilityList, "ReleasePost") or application.blog.users.sessionPostRights().ownOnly);
 	prPost = prPostId ? application.blog.posts.getPostByPostId(prPostId, true, true) : [];
 	// A deleted post's history too (2026-11-18), from Deleted posts and pages: no Restore, and Bring back instead.
 	prDeleted = prAllowed and not arrayLen(prPost) and prPostId and application.blog.getPostRevisions().isDeleted(prPostId);

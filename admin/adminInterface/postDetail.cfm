@@ -95,13 +95,15 @@
 		}
 		// When a post is being removed, we will warn the user that the post will be removed. If the user accepts, we will prompt the user again to ask them if they want to redirect the URL.
 		postRemoved = getPost[1]['Remove'];
+		// What this user may do here (2026-12-16, services/Users.cfc): an Author can't delete a post for good, and scripts need Manage Settings.
+		postRights = application.blog.users.sessionPostRights();
 		postRedirectUrl = getPost[1]['RedirectUrl'];
 		postRedirectType = getPost[1]['RedirectType'];
 		if (postRemoved) {
 			if (len(postRedirectUrl)) {
-				postRemovedHtml = '<blockquote class="k-notification-warning"><p>This post has been removed and there is a <a href="javascript:promptForUrlRedirect()">#postRedirectType# URL redirect</a> in place.</p><p>You may permanently <a href="javascript:deletePost();">delete it</a>, however, doing so will delete the redirect as well.</p></blockquote>';
+				postRemovedHtml = '<blockquote class="k-notification-warning"><p>This post has been removed and there is a <a href="javascript:promptForUrlRedirect()">#postRedirectType# URL redirect</a> in place.</p>#postRights.ownOnly ? "" : '<p>You may permanently <a href="javascript:deletePost();">delete it</a>, however, doing so will delete the redirect as well.</p>'#</blockquote>';
 			} else {
-				postRemovedHtml = '<blockquote class="k-notification-warning"><p>This post has been removed. You may permanently <a href="javascript:deletePost();">delete it</a>.</p></blockquote>';
+				postRemovedHtml = '<blockquote class="k-notification-warning"><p>This post has been removed.#postRights.ownOnly ? "" : ' You may permanently <a href="javascript:deletePost();">delete it</a>.'#</p></blockquote>';
 			}
 		}
 	</cfscript>
@@ -202,7 +204,7 @@
 			<!--- Set a var to determine if the post has been released. We also want to check the dates when the post is first released, but not afterward --->
 			var postReleased = <cfif getPost[1]["Released"]>true<cfelse>false</cfif>;
 			
-			if ( postReleased && ( $("#title").val() != '<cfoutput>#getPost[1]["Title"]#</cfoutput>' ) ) {
+			if ( postReleased && ( $("#title").val() != $("#title").prop("defaultValue") ) ) {
 				<!--- If the title has changed, raise an alert --->
 				$.when(kendo.ui.ExtYesNoDialog.show({ 
 						title: "Change Title and Link?",
@@ -977,7 +979,7 @@
 	<!--- Autosave (2026-11-18): shown when changes that weren't saved were left behind (script at the end of this file). --->
 	<div id="postAutosaveBar" style="display: none; margin: 0 0 10px 0;"><blockquote class="k-notification-info"><p id="postAutosaveText"></p></blockquote><div id="postAutosaveCompare" style="display: none; margin-top: 8px;"></div></div>
 	<!--- Pass the current alias --->
-	<input type="hidden" name="postAlias" id="postAlias" value="<cfoutput>#getPost[1]['PostAlias']#</cfoutput>" />
+	<input type="hidden" name="postAlias" id="postAlias" value="<cfoutput>#replace(getPost[1]['PostAlias'], '"', '&quot;', 'all')#</cfoutput>" />
 	<!--- Pass a form to determine if we can change the title and the link when the title is changed. --->
 	<!--- Before release the link follows the title, unless the alias was set by hand (2026-11-11, owner hit it 11-08 publishing /roadmap: a
 	custom alias went back to the title's on every save). An alias that isn't the title's own is kept; the Alias window sets this to 0 too. --->
@@ -999,7 +1001,7 @@
 	<!--- We need to store the categories since the postCategories Kendo multiselect widget does not pass them in order --->
 	<input type="hidden" name="selectedPostCategories" id="selectedPostCategories" value="<cfoutput>#thisSelectedCategoryIdList#</cfoutput>" />
 	<!--- Redirects. These values are only used when the post is being removed and there is a new URL --->
-	<input type="hidden" name="redirectUrl" id="redirectUrl" value="<cfoutput>#getPost[1]['RedirectUrl']#</cfoutput>" />
+	<input type="hidden" name="redirectUrl" id="redirectUrl" value="<cfoutput>#replace(getPost[1]['RedirectUrl'] ?: "", '"', '&quot;', 'all')#</cfoutput>" />
 	<!--- We need to store the categories since the postCategories Kendo multiselect widget does not pass them in order --->
 	<input type="hidden" name="redirectType" id="redirectType" value="<cfoutput>#getPost[1]['RedirectType']#</cfoutput>" />
 	
@@ -1025,7 +1027,7 @@
 	   </tr>
 	<cfelse><!---<cfif session.isMobile or session.isTablet>--->
 	  <tr>
-		<td align="right" class="<cfoutput>#thisContentClass#</cfoutput>" colspan="2">
+		<td align="left" class="<cfoutput>#thisContentClass#</cfoutput>" colspan="2">
 			<cfoutput>#postRemovedHtml#</cfoutput>
 		</td>
 	  </tr>
@@ -1148,10 +1150,10 @@
 			<!--- Inline template to add a new user. --->
 			<script id="addUser" type="text/x-kendo-tmpl">
 				<div>
-					Author not found. Do you want to add '#: instance.filterInput.val() #'?
-				</div>
+					Author not found.<cfif postRights.users> Do you want to add '#: instance.filterInput.val() #'?</cfif>
+				</div><cfif postRights.users>
 				<br />
-				<button class="k-button" onclick="createAdminInterfaceWindow(7, #= kendo.htmlEncode(JSON.stringify(instance.filterInput.val())) #, 'addUser')">Add Author</button>
+				<button class="k-button" onclick="createAdminInterfaceWindow(7, #= kendo.htmlEncode(JSON.stringify(instance.filterInput.val())) #, 'addUser')">Add Author</button></cfif>
 			</script> 
 		</td>
 	  </tr>
@@ -1166,10 +1168,10 @@
 			<!--- Inline template to add a new user. --->
 			<script id="addUser" type="text/x-kendo-tmpl">
 				<div>
-					Author not found. Do you want to add '#: instance.filterInput.val() #'?
-				</div>
+					Author not found.<cfif postRights.users> Do you want to add '#: instance.filterInput.val() #'?</cfif>
+				</div><cfif postRights.users>
 				<br />
-				<button class="k-button" onclick="createAdminInterfaceWindow(7, #= kendo.htmlEncode(JSON.stringify(instance.filterInput.val())) #, 'addUser')">Add Author</button>
+				<button class="k-button" onclick="createAdminInterfaceWindow(7, #= kendo.htmlEncode(JSON.stringify(instance.filterInput.val())) #, 'addUser')">Add Author</button></cfif>
 			</script>  
 		</td>
 	  </tr>
@@ -1197,7 +1199,7 @@
 	   </tr>
 	   <tr>
 		<td class="<cfoutput>#thisContentClass#</cfoutput>" colspan="2">
-			<input type="text" id="title" name="title" value="<cfoutput>#getPost[1]['Title']#</cfoutput>" placeholder="The heading of your post or page" class="k-textbox" style="width: calc(95% - 80px)" onChange="javascript:checkTitle();" /><button id="changeAlias" class="k-button normalFontWeight" type="button" style="margin-left: 4px;" onClick="createAdminInterfaceWindow(23,<cfoutput>#getPost[1]['PostId']#</cfoutput>)" title="The last part of the post's address (its link)">Alias</button>
+			<input type="text" id="title" name="title" value="<cfoutput>#replace(getPost[1]['Title'], '"', '&quot;', 'all')#</cfoutput>" placeholder="The heading of your post or page" class="k-textbox" style="width: calc(95% - 80px)" onChange="javascript:checkTitle();" /><button id="changeAlias" class="k-button normalFontWeight" type="button" style="margin-left: 4px;" onClick="createAdminInterfaceWindow(23,<cfoutput>#getPost[1]['PostId']#</cfoutput>)" title="The last part of the post's address (its link)">Alias</button>
 		</td>
 	  </tr>
 	<cfelse><!---<cfif smallScreen>--->
@@ -1206,7 +1208,7 @@
 		<label for="post">Title:</label>
 		</td>
 		<td align="left" class="<cfoutput>#thisContentClass#</cfoutput>">
-			<input type="text" id="title" name="title" value="<cfoutput>#getPost[1]['Title']#</cfoutput>" placeholder="The heading of your post or page" class="k-textbox" style="width: 66%" onChange="javascript:checkTitle();" /><button id="changeAlias" class="k-button normalFontWeight" type="button" style="margin-left: 4px;" onClick="createAdminInterfaceWindow(23,<cfoutput>#getPost[1]['PostId']#</cfoutput>)" title="The last part of the post's address (its link)">Alias</button>
+			<input type="text" id="title" name="title" value="<cfoutput>#replace(getPost[1]['Title'], '"', '&quot;', 'all')#</cfoutput>" placeholder="The heading of your post or page" class="k-textbox" style="width: 66%" onChange="javascript:checkTitle();" /><button id="changeAlias" class="k-button normalFontWeight" type="button" style="margin-left: 4px;" onClick="createAdminInterfaceWindow(23,<cfoutput>#getPost[1]['PostId']#</cfoutput>)" title="The last part of the post's address (its link)">Alias</button>
 		</td>
 	  </tr>
 	</cfif>
@@ -1295,10 +1297,10 @@
 				# var value = instance.input.val(); #
 				# var id = instance.element[0].id; #
 				<div>
-					Category not found. Do you want to add new category - '#: value #' ?
-				</div>
+					Category not found.<cfif postRights.terms> Do you want to add new category - '#: value #' ?</cfif>
+				</div><cfif postRights.terms>
 				<br />
-				 <button class="k-button" onclick="createAdminInterfaceWindow(12,#= kendo.htmlEncode(JSON.stringify(value)) #)" ontouchend="createAdminInterfaceWindow(12,#= kendo.htmlEncode(JSON.stringify(value)) #)" title="Make a new category with this name">Add new item</button>
+				 <button class="k-button" onclick="createAdminInterfaceWindow(12,#= kendo.htmlEncode(JSON.stringify(value)) #)" ontouchend="createAdminInterfaceWindow(12,#= kendo.htmlEncode(JSON.stringify(value)) #)" title="Make a new category with this name">Add new item</button></cfif>
 			</script>
 		</td>
 	  </tr>
@@ -1315,10 +1317,10 @@
 				# var value = instance.input.val(); #
 				# var id = instance.element[0].id; #
 				<div>
-					Category not found. Do you want to add new category - '#: value #' ?
-				</div>
+					Category not found.<cfif postRights.terms> Do you want to add new category - '#: value #' ?</cfif>
+				</div><cfif postRights.terms>
 				<br />
-				 <button class="k-button" onclick="createAdminInterfaceWindow(12,#= kendo.htmlEncode(JSON.stringify(value)) #)" ontouchend="createAdminInterfaceWindow(12,#= kendo.htmlEncode(JSON.stringify(value)) #)" title="Make a new category with this name">Add new item</button>
+				 <button class="k-button" onclick="createAdminInterfaceWindow(12,#= kendo.htmlEncode(JSON.stringify(value)) #)" ontouchend="createAdminInterfaceWindow(12,#= kendo.htmlEncode(JSON.stringify(value)) #)" title="Make a new category with this name">Add new item</button></cfif>
 			</script>
 		</td>
 	  </tr>
@@ -1458,7 +1460,7 @@
 	   <tr>
 		<td class="<cfoutput>#thisContentClass#</cfoutput>" colspan="2">
 			<button id="jsonLd" class="k-button normalFontWeight" type="button" style="width: 175px" onClick="createAdminInterfaceWindow(46,<cfoutput>#getPost[1]['PostId']#</cfoutput>)" title="CSS for this post only">CSS</button>
-			<button id="changeAlias" class="k-button normalFontWeight" type="button" style="width: 175px" onClick="createAdminInterfaceWindow(47,<cfoutput>#getPost[1]['PostId']#</cfoutput>)" title="JavaScript for this post only">JavaScript</button>
+<cfif postRights.scripts>			<button id="changeAlias" class="k-button normalFontWeight" type="button" style="width: 175px" onClick="createAdminInterfaceWindow(47,<cfoutput>#getPost[1]['PostId']#</cfoutput>)" title="JavaScript for this post only">JavaScript</button></cfif>
 			<button id="jsonLdTop" class="k-button normalFontWeight" type="button" style="width: 175px" onClick="createAdminInterfaceWindow(15,<cfoutput>#getPost[1]['PostId']#</cfoutput>)" title="Structured data that helps search engines understand this post">JSON-LD (SEO)</button>
 			<!--- Scene and Hero text moved into the Hero editor's ribbon and menus (2026-10-20). --->
 		</td>
@@ -1479,9 +1481,9 @@
 					<td width="20%">
 						<button id="cssButton" class="k-button normalFontWeight" type="button" style="width: 125px" onClick="createAdminInterfaceWindow(46,<cfoutput>#getPost[1]['PostId']#</cfoutput>)" title="CSS for this post only">CSS</button>
 					</td>
-					<td width="20%">
+<cfif postRights.scripts>					<td width="20%">
 						<button id="javascriptButton" class="k-button normalFontWeight" type="button" style="width: 125px" onClick="createAdminInterfaceWindow(47,<cfoutput>#getPost[1]['PostId']#</cfoutput>)" title="JavaScript for this post only">JavaScript</button>
-					</td>
+					</td></cfif>
 					<td width="20%">
 						<button id="jsonLd" class="k-button normalFontWeight" type="button" style="width: 165px" onClick="createAdminInterfaceWindow(15,<cfoutput>#getPost[1]['PostId']#</cfoutput>)" title="Structured data that helps search engines understand this post">JSON-LD (SEO)</button>
 					</td>
@@ -1706,10 +1708,10 @@
 				# var value = instance.input.val(); #
 				# var id = instance.element[0].id; #
 				<div>
-					Tag not found. Do you want to add new tag - '#: value #' ?
-				</div>
+					Tag not found.<cfif postRights.terms> Do you want to add new tag - '#: value #' ?</cfif>
+				</div><cfif postRights.terms>
 				<br />
-				 <button class="k-button" onclick="createAdminInterfaceWindow(49,#= kendo.htmlEncode(JSON.stringify(value)) #)" ontouchend="createAdminInterfaceWindow(49,#= kendo.htmlEncode(JSON.stringify(value)) #)" title="Make a new tag with this name">Add new item</button>
+				 <button class="k-button" onclick="createAdminInterfaceWindow(49,#= kendo.htmlEncode(JSON.stringify(value)) #)" ontouchend="createAdminInterfaceWindow(49,#= kendo.htmlEncode(JSON.stringify(value)) #)" title="Make a new tag with this name">Add new item</button></cfif>
 			</script>    
 		</td>
 	  </tr>
@@ -1726,10 +1728,10 @@
 				# var value = instance.input.val(); #
 				# var id = instance.element[0].id; #
 				<div>
-					Tag not found. Do you want to add new tag - '#: value #' ?
-				</div>
+					Tag not found.<cfif postRights.terms> Do you want to add new tag - '#: value #' ?</cfif>
+				</div><cfif postRights.terms>
 				<br />
-				 <button class="k-button" onclick="createAdminInterfaceWindow(49,#= kendo.htmlEncode(JSON.stringify(value)) #)" ontouchend="createAdminInterfaceWindow(49,#= kendo.htmlEncode(JSON.stringify(value)) #)" title="Make a new tag with this name">Add new item</button>
+				 <button class="k-button" onclick="createAdminInterfaceWindow(49,#= kendo.htmlEncode(JSON.stringify(value)) #)" ontouchend="createAdminInterfaceWindow(49,#= kendo.htmlEncode(JSON.stringify(value)) #)" title="Make a new tag with this name">Add new item</button></cfif>
 			</script> 
 		</td>
 	  </tr>

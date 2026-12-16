@@ -8,10 +8,16 @@ postIsShop, postEventWhen, postBookingLabel, postShopLabel, postSceneIsFull, get
 <cfsilent>
 <cfscript>
 	pkCreate = pkMode eq "create";
+	// An Author writes articles (2026-12-16): no pages, events, bookings, shops or scrolling scenes to choose.
+	pkOwnOnly = application.blog.users.sessionPostRights().ownOnly;
 	if (pkCreate) {
 		pkOpt = URL.optArgs ?: "";
 		pkType = pkOpt eq "newPage" ? "page" : (pkOpt eq "newPageCollection" ? "pageCollection" : (pkOpt eq "newEvent" ? "event" : (pkOpt eq "newBooking" ? "booking" : (pkOpt eq "newShop" ? "shop" : "blogPost"))));
 		pkLayout = pkOpt eq "newScene" ? "scene" : "standard";
+		if (pkOwnOnly) {
+			pkType = "blogPost";
+			pkLayout = "standard";
+		}
 	} else {
 		pkType = postIsEvent ? "event" : (postIsBooking ? "booking" : (postIsShop ? "shop" : (getPost[1]['IsPage'] ? "page" : "blogPost")));
 		pkLayout = postSceneIsFull ? "scene" : "standard";
@@ -19,7 +25,7 @@ postIsShop, postEventWhen, postBookingLabel, postShopLabel, postSceneIsFull, get
 </cfscript>
 <cfsavecontent variable="pkBlogPost"><cfoutput>
 	<div class="k-form-hint" style="display: block; margin-bottom: 6px;">Dated and listed newest first on your blog, in the RSS feed and in subscriber emails, and can have comments. An <b>event</b> is an article with a date, time and place that visitors can add to their calendar or sign up for.</div>
-	<label class="postTypeChoice"><input class="k-radio" type="radio" name="postType" <cfif pkCreate>id="blogPost"</cfif> value="blogPost" <cfif pkType eq "blogPost">checked</cfif> /> Article</label><label class="postTypeChoice"><input class="k-radio" type="radio" name="postType" <cfif pkCreate>id="event"</cfif> value="event" <cfif pkType eq "event">checked</cfif> /> Event</label>
+	<label class="postTypeChoice"><input class="k-radio" type="radio" name="postType" <cfif pkCreate>id="blogPost"</cfif> value="blogPost" <cfif pkType eq "blogPost">checked</cfif> /> Article</label><cfif not pkOwnOnly or pkType eq "event"><label class="postTypeChoice"><input class="k-radio" type="radio" name="postType" <cfif pkCreate>id="event"</cfif> value="event" <cfif pkType eq "event">checked</cfif> /> Event</label></cfif>
 	<cfif not pkCreate><span class="postEventRow"><button type="button" class="k-button" id="postEventDetails" title="When and where the event is, and who can sign up">Event details</button> <span class="k-form-hint" id="postEventSummary">#encodeForHtml(postEventWhen)#</span></span></cfif>
 </cfoutput></cfsavecontent>
 <cfsavecontent variable="pkPage"><cfoutput>
@@ -37,6 +43,9 @@ postIsShop, postEventWhen, postBookingLabel, postShopLabel, postSceneIsFull, get
 		pkRows = [ { label: "<label>Layout:</label>", html: pkLayoutHtml, rowClass: "postLayoutRow" } ];
 	} else {
 		pkRows = [ { label: "Blog post:", html: pkBlogPost, rowClass: "" }, { label: "Page:", html: pkPage, rowClass: "" } ];
+		if (pkOwnOnly) {
+			pkRows = [ pkRows[listFind("blogPost,event", pkType) ? 1 : 2] ];
+		}
 	}
 </cfscript>
 </cfsilent>
@@ -64,7 +73,7 @@ postIsShop, postEventWhen, postBookingLabel, postShopLabel, postSceneIsFull, get
 	<!--- Layout is for articles and pages. With its row hidden, the rows below it swap shades, so the colors still alternate. --->
 	window.galaxiePostLayoutRowSync = function () {
 		var chosen = $("input[name=postType]:checked").val();
-		var show = chosen === "blogPost" || chosen === "page";
+		var show = <cfif pkOwnOnly>false<cfelse>chosen === "blogPost" || chosen === "page"</cfif>;
 		var rows = $(".postLayoutRow");
 		var wasHidden = rows.first().data("layoutHidden") === true;
 		rows.toggle(show);
