@@ -1,8 +1,10 @@
 <!doctype html>
 <cfsilent>
+<!--- Changing and deleting need Manage Categories (2026-12-16). --->
+<cfset mayChangeTerms = application.blog.users.sessionMay("EditCategory")>
 <cfscript>
 	gridName = "categoryGrid";
-	showEditButton = true;
+	showEditButton = mayChangeTerms ? "true" : "false";
 </cfscript>
 </cfsilent>
 <html>
@@ -15,7 +17,7 @@
 	</cfoutput><!--- Font Awesome: the admin page already loads 6.7.2 (head.cfm), and 6 still answers to the 4.x name "FontAwesome" used by the buttons below, so the old 4.7 link from stackpath.bootstrapcdn.com is gone (2026-11-11). --->
 	
 	<p>Categories are the main subjects of your blog, such as News or Tutorials. A post can be in one or more, and each category gets its own page of its posts, listed in the site's menu and archives. Keep them few and broad.</p>
-	<p>All columns are sortable and most are searchable. To search, enter the search term on top of the column and click the search link at the right of the page. To change a category, click on a row, enter text, and click on the update checkmark on the right of the page.</p>
+	<p>All columns are sortable and most are searchable. To search, enter the search term on top of the column and click the search link at the right of the page.<cfif mayChangeTerms> To change a category, click on a row, enter text, and click on the update checkmark on the right of the page.</cfif></p>
 	
 	<style>
 		body {
@@ -153,8 +155,8 @@
 			height: "720px",
 			width: "100%",
 			filtering: true,
-			editing: true,
-			inserting: true,
+			editing: <cfoutput>#mayChangeTerms ? "true" : "false"#</cfoutput>,
+			inserting: <cfoutput>#mayChangeTerms ? "true" : "false"#</cfoutput>,
 			sorting: true,
 			paging: true,
 			autoload: true,
@@ -368,7 +370,7 @@
 				cancelEditButtonTooltip: "Throw away the changes to this row",
 
 				editButton: <cfoutput>#showEditButton#</cfoutput>,
-				deleteButton: true,
+				deleteButton: <cfoutput>#mayChangeTerms ? "true" : "false"#</cfoutput>,
 				clearFilterButton: true,
 				modeSwitchButton: true,
 

@@ -648,7 +648,7 @@ component displayName="Tags" output="true" hint="Tags and which posts have them.
 		var response = { "success": false, "tagId": "", "tag": "" };
 		var errorMessage = "";
 		var tagId = 0;
-		requireCapability(arguments.actor, "EditPost,EditPage,ReleasePost");
+		requireCapability(arguments.actor, "EditCategory,EditPost,EditPage,ReleasePost");
 		if (not len(arguments.tag)) { errorMessage &= "<li>Tag is required</li>"; }
 		if (arrayLen(getTag(tag = arguments.tag))) { errorMessage &= "<li>Tag already exists</li>"; }
 		if (len(arguments.tagAlias) and arrayLen(getTag(tagAlias = arguments.tagAlias))) { errorMessage &= "<li>Tag Alias already exists</li>"; }

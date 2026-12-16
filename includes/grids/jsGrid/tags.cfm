@@ -1,8 +1,10 @@
 <!doctype html>
 <cfsilent>
+<!--- Changing and deleting need Manage Categories (2026-12-16). --->
+<cfset mayChangeTerms = application.blog.users.sessionMay("EditCategory")>
 <cfscript>
 	gridName = "tagGrid";
-	showEditButton = true;
+	showEditButton = mayChangeTerms ? "true" : "false";
 </cfscript>
 </cfsilent>
 <html>
@@ -15,7 +17,7 @@
 	</cfoutput><!--- Font Awesome: the admin page already loads 6.7.2 (head.cfm), and 6 still answers to the 4.x name "FontAwesome" used by the buttons below, so the old 4.7 link from stackpath.bootstrapcdn.com is gone (2026-11-11). --->
 	
 	<p>Tags are smaller labels for what a post mentions, such as a product or a person. Each tag gets its own page of the posts that use it, so use them sparingly. Lots of tags with only a post or two each make thin pages that search engines rank poorly and can drag down the rest of your site. Use categories for the big subjects and tags for the details.</p>
-	<p>All columns are sortable and most are searchable. To search, enter the search term on top of the column and click the search link at the right of the page. To change a tag, click on a row, enter text, and click on the update checkmark on the right of the page.</p>
+	<p>All columns are sortable and most are searchable. To search, enter the search term on top of the column and click the search link at the right of the page.<cfif mayChangeTerms> To change a tag, click on a row, enter text, and click on the update checkmark on the right of the page.</cfif></p>
 	
 	<style>
 		body {
@@ -153,8 +155,8 @@
 			height: "720px",
 			width: "100%",
 			filtering: true,
-			editing: true,
-			inserting: true,
+			editing: <cfoutput>#mayChangeTerms ? "true" : "false"#</cfoutput>,
+			inserting: <cfoutput>#mayChangeTerms ? "true" : "false"#</cfoutput>,
 			sorting: true,
 			paging: true,
 			autoload: true,
@@ -368,7 +370,7 @@
 				cancelEditButtonTooltip: "Throw away the changes to this row",
 
 				editButton: <cfoutput>#showEditButton#</cfoutput>,
-				deleteButton: true,
+				deleteButton: <cfoutput>#mayChangeTerms ? "true" : "false"#</cfoutput>,
 				clearFilterButton: true,
 				modeSwitchButton: true,
 

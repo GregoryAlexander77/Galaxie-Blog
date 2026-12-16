@@ -1098,7 +1098,7 @@
 		<td class="<cfoutput>#thisContentClass#</cfoutput>" colspan="2">
 			<input id="datePosted" name="datePosted" value="<cfoutput>#dateTimeFormat(getPost[1]['DatePosted'], "medium")#</cfoutput>" style="width: 58%" />
 				<!--- Moved here from the Misc section at the bottom of the form, right next to the date picker where it's more visible, and sized small to fit alongside it on mobile too. --->
-				<button id="scheduleRelease" class="k-button normalFontWeight" type="button" style="width: 36%; min-width: 78px;" onClick="createAdminInterfaceWindow(69,<cfoutput>#getPost[1]['PostId']#</cfoutput>)" title="Pick a date and time for it to go live">Schedule</button>
+				<cfif postRights.release><button id="scheduleRelease" class="k-button normalFontWeight" type="button" style="width: 36%; min-width: 78px;" onClick="createAdminInterfaceWindow(69,<cfoutput>#getPost[1]['PostId']#</cfoutput>)" title="Pick a date and time for it to go live">Schedule</button></cfif>
 		</td>
 	  </tr>
 	<cfelse><!---<cfif smallScreen>--->
@@ -1115,7 +1115,7 @@
 					</td>
 					<td width="60%">
 						<!--- Moved here from the Misc section at the bottom of the form, right next to Sort Date where it's more visible. Placed first/ahead of Sort Date since it's expected to be used more often. --->
-						<button id="scheduleRelease" class="k-button normalFontWeight" type="button" style="width: 100px" onClick="createAdminInterfaceWindow(69,<cfoutput>#getPost[1]['PostId']#</cfoutput>)" title="Pick a date and time for it to go live">Schedule</button>
+						<cfif postRights.release><button id="scheduleRelease" class="k-button normalFontWeight" type="button" style="width: 100px" onClick="createAdminInterfaceWindow(69,<cfoutput>#getPost[1]['PostId']#</cfoutput>)" title="Pick a date and time for it to go live">Schedule</button></cfif>
 						<button id="sortDate" class="k-button normalFontWeight" type="button" style="width: 115px; margin-left: 4px;" onClick="createAdminInterfaceWindow(43,<cfoutput>#getPost[1]['PostId']#</cfoutput>)" title="Change where it falls in the order of posts, not its date">Sort Date</button>
 					</td>
 				</tr>
@@ -1615,8 +1615,11 @@
 								}
 							</cfscript>
 						</cfsilent>
+						<!--- Without Release Posts (2026-12-16) it says where the post stands; the box stays, hidden, for the code that reads it. --->
+						<cfif not postRights.release><span style="display: none;"></cfif>
 						<input class="k-checkbox" id="released" name="released" type="checkbox" <cfif released>checked</cfif> class="normalFontWeight">
 						<label for="released">Released</label>
+						<cfif not postRights.release></span><cfif released>Released<cfelse>Draft<div class="k-form-hint" style="display: block;">Your role can't publish. Someone who can will release it.</div></cfif></cfif>
 					</td>
 					<td width="25%" align="left">
 						<cfsilent>

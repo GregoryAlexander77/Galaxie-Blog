@@ -158,7 +158,7 @@ through ProxyController.cfc. See doc/aiDraftArticles/parallaxScenesDesign.cfm. -
 	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
 	<!--- The modern theme style is the setting that hides the sidebar (11-07, owner: link it): Theme Settings for the theme in use,
 	scrolled to Blog Theme Style. --->
-	<tr><td colspan="2" class="#blockClass#">Scenes look best with a <a href="javascript:galaxieOpenThemeStyle(#sceneThemeId#);">modern theme</a>, which hides the sidebar.</td></tr>
+	<tr><td colspan="2" class="#blockClass#">Scenes look best with a <cfif application.blog.users.windowOpens(30)><a href="javascript:galaxieOpenThemeStyle(#sceneThemeId#);">modern theme</a><cfelse>modern theme</cfif>, which hides the sidebar.</td></tr>
 	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
 	<tr><td colspan="2" class="#blockClass#">
 		<div id="sceneKinds" role="radiogroup" aria-label="Which scenes to show" style="display: flex; flex-wrap: wrap; gap: 6px 18px; margin-bottom: 10px;">
@@ -296,6 +296,6 @@ through ProxyController.cfc. See doc/aiDraftArticles/parallaxScenesDesign.cfm. -
 	<tr><td colspan="2" class="#blockClass#"><h4 class="adminBlockHeading">Animation library</h4></td></tr>
 	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
 	<!--- Moved to Blog Options (2026-10-20): GreenSock on or off, and where it loads from, are set in one place. --->
-	<tr><td colspan="2" class="#blockClass#">Scenes move with GreenSock (GSAP), a free animation library. Whether it is on, and whether it loads from Cloudflare or from this server, is set by the <a href="javascript:galaxieOpenGsapSetting();">GreenSock setting</a> in Blog Options.</td></tr>
+	<tr><td colspan="2" class="#blockClass#">Scenes move with GreenSock (GSAP), a free animation library. Whether it is on, and whether it loads from Cloudflare or from this server, is set by the <cfif application.blog.users.windowOpens(38)><a href="javascript:galaxieOpenGsapSetting();">GreenSock setting</a><cfelse>GreenSock setting</cfif> in Blog Options.</td></tr>
 </table>
 </cfoutput>

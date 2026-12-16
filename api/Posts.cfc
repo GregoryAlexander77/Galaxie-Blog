@@ -1285,7 +1285,8 @@ component displayName="Posts" extends="ApiBase" output="false" hint="Posts and p
 		}
 			
 		// Secure this function. This will abort the page and set a 403 status code if the user is not logged in
-		secureFunction('EditComment,EditPost,ReleasePost');
+		// The same as the other grid's Delete (2026-12-16).
+		secureFunction('EditCategory');
 
 		/* Remove the models in the string */ 
 		thisStr = replaceNoCase(models, 'models=', '', 'one');
@@ -1404,7 +1405,7 @@ component displayName="Posts" extends="ApiBase" output="false" hint="Posts and p
 		}
 			
 		// Secure this function. This will abort the page and set a 403 status code if the user is not logged in. Note: the user can edit their own profile when a new user is required to change their password
-		secureFunction('EditPost,EditPage,ReleasePost');
+		secureFunction('EditCategory,EditPost,EditPage,ReleasePost');
 
 		// The work is in application.blog.categories.saveCategoryAs (2026-12-09), the same for the browser and the API; here it is the signed-in user's.
 		local.actionArgs = duplicate(arguments);
@@ -1591,7 +1592,8 @@ component displayName="Posts" extends="ApiBase" output="false" hint="Posts and p
 		}
 			
 		// Secure this function. This will abort the page and set a 403 status code if the user is not logged in
-		secureFunction('EditComment,EditPost,ReleasePost');
+		// The same as the other grid's Delete (2026-12-16).
+		secureFunction('EditCategory');
 
 		/* Remove the models in the string */ 
 		thisStr = replaceNoCase(models, 'models=', '', 'one');
@@ -1706,7 +1708,7 @@ component displayName="Posts" extends="ApiBase" output="false" hint="Posts and p
 		}
 			
 		// Secure this function. This will abort the page and set a 403 status code if the user is not logged in. Note: the user can edit their own profile when a new user is required to change their password
-		secureFunction('EditPost,EditPage,ReleasePost');
+		secureFunction('EditCategory,EditPost,EditPage,ReleasePost');
 
 		// The work is in application.blog.tags.saveTagAs (2026-12-09), the same for the browser and the API; here it is the signed-in user's.
 		local.actionArgs = duplicate(arguments);
@@ -3086,7 +3088,7 @@ component displayName="Posts" extends="ApiBase" output="false" hint="Posts and p
 			abort;
 		}
 
-		securePost(arguments.postId);
+		securePost(arguments.postId, 'ReleasePost');
 
 		// The work is in application.blog.posts.scheduleReleaseAs (2026-12-09), the same for the browser and the API; here it is the signed-in user's.
 		local.actionArgs = duplicate(arguments);

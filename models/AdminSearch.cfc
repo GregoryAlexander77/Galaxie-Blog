@@ -26,45 +26,56 @@ public array function search(required string term, string capabilities = "", str
 	var like = { value = "%" & likeEscape(text) & "%", cfsqltype = "cf_sql_varchar" };
 	var blogId = { value = application.BlogDbObj.getBlogId(), cfsqltype = "cf_sql_integer" };
 	var number = reFind("^[0-9]{1,9}$", text) ? val(text) : 0;
-	var postEditor = can("AddPost,EditPost,ReleasePost");
+	// A kind is searched when the window its results open does, by the same rules (Users.cfc adminWindowCapabilities, 2026-12-16).
+	var users = application.blog.users;
+	var ownOnly = users.sessionPostRights().ownOnly;
+	var kept = [];
+	var item = {};
 
-	if (can("EditServerSetting")) {
+	if (users.windowOpens(38)) {
 		results = tryAdd(results, function() { return findSettings(text); });
 		results = tryAdd(results, function() { return findIntegrations(text); });
 	}
-	if (postEditor) {
-		results = tryAdd(results, function() { return findPosts(like, blogId, false); });
-		results = tryAdd(results, function() { return findPosts(like, blogId, true); });
+	if (users.windowOpens(6)) {
+		results = tryAdd(results, function() { return findPosts(like, blogId, false, ownOnly); });
+		results = tryAdd(results, function() { return findPosts(like, blogId, true, ownOnly); });
 	}
-	if (can("EditPost")) {
+	if (users.windowOpens(72)) {
 		results = tryAdd(results, function() { return findPageCollections(like, blogId); });
 	}
-	if (not application.includeDisqus and can("EditComment,EditPost")) {
+	if (not application.includeDisqus and users.windowOpens(2)) {
 		results = tryAdd(results, function() { return findComments(like, blogId); });
 	}
-	if (can("AddPost,EditCategory,EditPost,ReleasePost")) {
+	if (users.windowOpens(25)) {
 		results = tryAdd(results, function() { return findCategories(like, blogId); });
 		results = tryAdd(results, function() { return findTags(like, blogId); });
 	}
-	if (postEditor) {
+	if (users.windowOpens(6)) {
 		results = tryAdd(results, function() { return findMedia(like); });
 	}
-	if (can("EditUser")) {
+	if (users.windowOpens(28)) {
 		results = tryAdd(results, function() { return findUsers(like, blogId); });
 		results = tryAdd(results, function() { return findMembers(like, blogId, can("EditSubscriber")); });
-	} else if (can("EditSubscriber")) {
+	} else if (users.windowOpens(26)) {
 		results = tryAdd(results, function() { return findMembers(like, blogId, true, true); });
 	}
-	// IP addresses: the Visitor Log's own capabilities. Only when the words could be part of an address.
-	if (can("AddPost,EditCategory,EditPost,ReleasePost") and reFind("^[0-9a-fA-F.:]+$", text) and reFind("[.:]|^[0-9]+$", text)) {
+	// IP addresses: they open the Visitor Log. Only when the words could be part of an address.
+	if (users.windowOpens(48) and reFind("^[0-9a-fA-F.:]+$", text) and reFind("[.:]|^[0-9]+$", text)) {
 		results = tryAdd(results, function() { return findIpAddresses(like, blogId); });
 	}
-	if (can("EditServerSetting")) {
+	if (users.windowOpens(112)) {
 		results = tryAdd(results, function() { return findProducts(like, blogId); });
 		results = tryAdd(results, function() { return findOrders(like, blogId, number); });
 		results = tryAdd(results, function() { return findBookings(like, blogId, number); });
 		results = tryAdd(results, function() { return findFormEntries(like, blogId); });
 	}
+	// One thing can still be refused where its kind isn't: someone else's post, or an Administrator's user window.
+	for (item in results) {
+		if (not item.win or users.windowOpens(item.win, item.a1)) {
+			arrayAppend(kept, item);
+		}
+	}
+	results = kept;
 	return results;
 }
 
@@ -108,15 +119,17 @@ private query function runQuery(required string sql, struct params = {}) output=
 	return queryExecute(arguments.sql, arguments.params, { datasource = application.dsn, maxrows = variables.perGroup });
 }
 
-private array function findPosts(required struct like, required struct blogId, required boolean pages) output="false" {
+private array function findPosts(required struct like, required struct blogId, required boolean pages, boolean ownOnly = false hint="Only the signed-in user's own (an Author).") output="false" {
 	var out = [];
+	var params = { blogId = arguments.blogId, term = arguments.like };
+	if (arguments.ownOnly) { params.userId = { value = val(session.userId ?: 0), cfsqltype = "cf_sql_integer" }; }
 	var q = runQuery("
 		SELECT PostId, Title, PostAlias, Released, DatePosted
 		FROM Post
 		WHERE BlogRef = :blogId AND (Remove = 0 OR Remove IS NULL)
-			AND " & (arguments.pages ? "IsPage = 1" : "(IsPage = 0 OR IsPage IS NULL)") & "
+			AND " & (arguments.pages ? "IsPage = 1" : "(IsPage = 0 OR IsPage IS NULL)") & (arguments.ownOnly ? " AND UserRef = :userId" : "") & "
 			AND (Title LIKE :term ESCAPE '!' OR PostAlias LIKE :term ESCAPE '!' OR Description LIKE :term ESCAPE '!')
-		ORDER BY DatePosted DESC", { blogId = arguments.blogId, term = arguments.like });
+		ORDER BY DatePosted DESC", params);
 	for (var r = 1; r lte q.recordCount; r++) {
 		var detail = (q.Released[r] eq 1 ? "Released" : "Draft");
 		if (len(shortDate(q.DatePosted[r]))) { detail &= ", " & shortDate(q.DatePosted[r]); }
@@ -472,6 +485,16 @@ variables.integrationWords = {
 	"fediverse": "fediverse activitypub mastodon follow followers following federation federated handle pixelfed misskey boosts likes replies blocked servers trusted accounts"
 };
 
+variables.autopostNetworks = [
+	{ name: "Bluesky", words: "bsky app password handle" },
+	{ name: "Mastodon (your account)", words: "fediverse server access token" },
+	{ name: "LinkedIn", words: "linked in access token" },
+	{ name: "X", words: "twitter api keys" },
+	{ name: "Facebook", words: "page id page access token meta" },
+	{ name: "Threads", words: "meta access token" },
+	{ name: "Instagram", words: "meta facebook login unified login account id business creator" }
+];
+
 private array function getIntegrationsIndex() output="false" {
 	var folder = getDirectoryFromPath(getCurrentTemplatePath()) & "../";
 	var cards = [];
@@ -480,7 +503,8 @@ private array function getIntegrationsIndex() output="false" {
 			if (c.state neq "notAllowed") { arrayAppend(cards, c); }
 		}
 	} catch (any cfcatch) {}
-	var stamp = "";
+	// "v2": the network cards (2026-12-15), so a list kept from before them is made again.
+	var stamp = "v2;";
 	for (var c in cards) {
 		var f = folder & "plugins/" & c.name & "/settings.cfm";
 		stamp &= c.name & "=" & c.state & ":" & (fileExists(f) ? getFileInfo(f).lastModified : "") & ";";
@@ -515,6 +539,13 @@ private array function getIntegrationsIndex() output="false" {
 				if (find("##", label) or len(label) lt 3 or len(label) gt 60 or structKeyExists(seen, lCase(label))) { continue; }
 				seen[lCase(label)] = true;
 				arrayAppend(items, { name: label, detail: where & " > " & c.title, section: key, words: lCase(label & " " & c.title & " " & key & " " & extra) });
+			}
+		}
+		// Post to social media's network cards (Instagram, Bluesky...) are drawn in a loop, so their names aren't in the file as
+		// headings: one result each (2026-12-15, owner: the new parts weren't all found).
+		if (key eq "autopost") {
+			for (var net in variables.autopostNetworks) {
+				arrayAppend(items, { name: net.name, detail: where & " > " & c.title, section: key, words: lCase(net.name & " " & net.words & " " & c.title & " card token account") });
 			}
 		}
 	}

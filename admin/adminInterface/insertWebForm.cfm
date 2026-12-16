@@ -15,8 +15,12 @@ placed as it is without the form editor. Each time one is placed it is made as a
 			arrayAppend(insertableWebForms, { "webFormId": thisWebForm.webFormId, "alias": thisWebForm.alias, "title": thisWebForm.title, "publicList": thisWebForm.publicList, "group": "Your forms", "readyMade": "" });
 		}
 	}
-	for (thisReadyMade in application.webForms.getReadyMadeChoices()) {
-		arrayAppend(insertableWebForms, { "webFormId": 0, "alias": "readyMade:" & thisReadyMade.key, "title": thisReadyMade.name, "publicList": thisReadyMade.publicList, "group": "Ready-made forms", "readyMade": thisReadyMade.key });
+	// Making and changing forms needs Manage Settings (2026-12-16): a ready-made form is made as a new one when it's placed.
+	mayMakeForms = application.blog.users.sessionMay("EditServerSetting");
+	if (mayMakeForms) {
+		for (thisReadyMade in application.webForms.getReadyMadeChoices()) {
+			arrayAppend(insertableWebForms, { "webFormId": 0, "alias": "readyMade:" & thisReadyMade.key, "title": thisReadyMade.name, "publicList": thisReadyMade.publicList, "group": "Ready-made forms", "readyMade": thisReadyMade.key });
+		}
 	}
 </cfscript>
 
@@ -124,7 +128,7 @@ placed as it is without the form editor. Each time one is placed it is made as a
 <script id="insertWebFormNoData" type="text/x-kendo-tmpl">
 	<div>
 		# if (instance.filterInput && instance.filterInput.val()) { #
-			Form not found. Do you want to build '#: instance.filterInput.val() #'?
+			Form not found.<cfif mayMakeForms> Do you want to build '#: instance.filterInput.val() #'?</cfif>
 		# } else { #
 			There are no forms yet.
 		# } #
@@ -137,11 +141,11 @@ placed as it is without the form editor. Each time one is placed it is made as a
 <cfoutput>
 <table align="center" class="k-content adminBlocks" width="100%" cellpadding="5" cellspacing="0" border="0" style="table-layout: fixed">
 	<colgroup><col style="width: 20%"><col></colgroup>
-	<tr><td colspan="2" class="#blockClass#">Choose a form and click Insert. The ready-made forms work as they are: messages are emailed to you, and the spam check is on. To change a form's questions or wording, click Edit this form. Move or delete it in the post like any other paragraph.</td></tr>
+	<tr><td colspan="2" class="#blockClass#">Choose a form and click Insert.<cfif mayMakeForms> The ready-made forms work as they are: messages are emailed to you, and the spam check is on. To change a form's questions or wording, click Edit this form.</cfif> Move or delete it in the post like any other paragraph.</td></tr>
 	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
 	<tr>
 		<td class="#blockClass#" align="right"><label for="insertWebFormChoice">Form:</label></td>
-		<td class="#blockClass#"><input id="insertWebFormChoice" style="width: 70%;"> <button id="insertWebFormEdit" type="button" class="k-button">Edit this form</button></td>
+		<td class="#blockClass#"><input id="insertWebFormChoice" style="width: 70%;"><cfif mayMakeForms> <button id="insertWebFormEdit" type="button" class="k-button">Edit this form</button></cfif></td>
 	</tr>
 	<tr class="blockSpacer insertWebFormWhatRow" style="display: none;"><td colspan="2" class="border #blockClass#"></td></tr>
 	<tr class="insertWebFormWhatRow"><td colspan="2" class="#blockClass#">This form shows its sign-ups publicly, so you can place the list too.</td></tr>

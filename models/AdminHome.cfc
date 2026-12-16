@@ -461,9 +461,11 @@ public array function getSuggestions(required string iconList, required string l
 	var blogTime = application.blog.blogNow();
 	if (listFindNoCase(arguments.iconList, "Posts")) {
 		try {
+			// An Author's own drafts only (2026-12-16).
+			var ownOnly = application.blog.users.sessionPostRights().ownOnly;
 			q = queryExecute("
 				SELECT PostId, Title, DatePosted, Date FROM Post
-				WHERE BlogRef = :blogId AND (Released = 0 OR Released IS NULL) AND (Remove = 0 OR Remove IS NULL) AND Date >= :monthAgo
+				WHERE " & (ownOnly ? "UserRef = " & val(session.userId ?: 0) & " AND " : "") & "BlogRef = :blogId AND (Released = 0 OR Released IS NULL) AND (Remove = 0 OR Remove IS NULL) AND Date >= :monthAgo
 				ORDER BY Date DESC",
 				{ blogId = { value = blogId, cfsqltype = "cf_sql_integer" }, monthAgo = { value = dateAdd("d", -30, blogTime), cfsqltype = "cf_sql_timestamp" } }, { datasource = application.dsn });
 			cfloop(query="q") {

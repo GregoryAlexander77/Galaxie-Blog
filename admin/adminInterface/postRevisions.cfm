@@ -105,7 +105,7 @@ be compared (assets/js/galaxieDiff.js). --->
 		<div id="prViewExtras"></div>
 	</div>
 	<!--- At the very bottom, between two lines (owner 11-19). --->
-	<cfif not prDeleted>
+	<cfif not prDeleted and application.blog.users.sessionMay("EditPost,ReleasePost")>
 	<div id="prDownload"><i class="fa-solid fa-floppy-disk"></i>&nbsp;<a href="#application.baseUrl#/api/Posts.cfc?method=exportPostPackage&postId=#prPostId#&csrfToken=#encodeForUrl(csrfToken)#">Download this #prNoun#</a> as a Galaxie Blog package (a .zip) to keep a copy or move it to another Galaxie blog with Backup, Import and Export.</div>
 	</cfif>
 </cfif>

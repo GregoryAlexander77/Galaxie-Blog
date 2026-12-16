@@ -1,5 +1,7 @@
 <!doctype html>
 <cfsilent>
+<!--- Changing and deleting need Manage Categories (2026-12-16). --->
+<cfset mayChangeTerms = application.blog.users.sessionMay("EditCategory")>
 <!--- Kendo Grid version of ../jsGrid/tags.cfm. Tag/Alias are inline editable (batch:false, single-row
 	updateTagViaJsGrid, same reasoning as categories.cfm). Delete reuses the already-correct
 	deleteTagViaKendoGrid. Like categories.cfm, the jsGrid version's inserting:true/insertItem was a
@@ -11,7 +13,7 @@
 	<script type="text/javascript" src="#application.baseUrl#/assets/libs/dayjs/dayjs.min.js"></script>
 	</cfoutput>
 	<p>Tags are smaller labels for what a post mentions, such as a product or a person. Each tag gets its own page of the posts that use it, so use them sparingly. Lots of tags with only a post or two each make thin pages that search engines rank poorly and can drag down the rest of your site. Use categories for the big subjects and tags for the details.</p>
-	<p>All columns are sortable and searchable/filterable. To change a tag, edit the Tag or Alias cell and click Save on the toolbar.</p>
+	<p>All columns are sortable and searchable/filterable.<cfif mayChangeTerms> To change a tag, edit the Tag or Alias cell and click Save on the toolbar.</cfif></p>
 	<button id="newTagBtn" class="k-button k-primary" type="button" onclick="createAdminInterfaceWindow(49);">Create New Tag</button>
 </head>
 
@@ -83,8 +85,8 @@
 		galaxieGridKeepRow(tagsDs);
 		$("#<cfoutput>#gridName#</cfoutput>").kendoGrid({
 			dataSource: tagsDs,
-			editable: true,
-			toolbar: ["save", "cancel"],
+			editable: <cfoutput>#mayChangeTerms ? "true" : "false"#</cfoutput>,
+			<cfif mayChangeTerms>toolbar: ["save", "cancel"],</cfif>
 			excel: {
 				fileName: "tags.xlsx",
 				filterable: true,
@@ -125,6 +127,7 @@
 				template: "#= Date ? dayjs(Date).format('MM/DD/YYYY h:mm A') : '' #"</cfif>
 			}, {
 				command: [galaxieGridDeleteCommand("tag", ["Tag"])],
+				hidden: <cfoutput>#mayChangeTerms ? "false" : "true"#</cfoutput>,
 				title: "&nbsp;",
 				width: "<cfif session.isMobile>20<cfelse>10</cfif>%"
 			}]

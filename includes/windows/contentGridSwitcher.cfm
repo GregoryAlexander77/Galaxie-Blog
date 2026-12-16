@@ -21,9 +21,9 @@ Include with currentGridWindowId set to 5, 57 or 68. --->
 </cfscript>
 </cfsilent>
 <div class="k-button-group" role="group" aria-label="Switch grid">
-<cfoutput><cfloop array="#contentGrids#" item="thisGrid">
+<cfoutput><cfloop array="#contentGrids#" item="thisGrid"><cfif application.blog.users.windowOpens(thisGrid.id) and not (thisGrid.id eq 57 and application.blog.users.sessionPostRights().ownOnly)>
 	<button type="button" class="k-button<cfif thisGrid.id eq currentGridWindowId> k-state-active</cfif>"<cfif thisGrid.id eq currentGridWindowId> aria-pressed="true"<cfelse> onclick="switchContentGrid(#thisGrid.id#, '#currentGridWindowName#');"</cfif> title="#thisGrid.tip#">#thisGrid.label#</button>
-</cfloop></cfoutput>
+</cfif></cfloop></cfoutput>
 </div>
 <br/><br/>
 <script>

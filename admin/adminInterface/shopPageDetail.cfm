@@ -80,7 +80,7 @@ Make it an ordinary page takes the products off (removeShopPage). --->
 	<tr class="blockSpacer"><td colspan="2" class="#blockClass#"></td></tr>
 	<cfset blockClass = HtmlUtilsObj.getKendoClass(blockClass)>
 	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
-	<tr><td colspan="2" class="#blockClass#">What the page shows: every product (new ones join it by themselves), or only the ones you pick. <a href="javascript:createAdminInterfaceWindow(111);">Shop</a></td></tr>
+	<tr><td colspan="2" class="#blockClass#">What the page shows: every product (new ones join it by themselves), or only the ones you pick.<cfif application.blog.users.sessionMay("EditServerSetting")> <a href="javascript:createAdminInterfaceWindow(111);">Shop</a></cfif></td></tr>
 	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
 	<tr>
 		<td class="#blockClass#" align="right">Shows:</td>
@@ -94,7 +94,7 @@ Make it an ordinary page takes the products off (removeShopPage). --->
 		<td class="#blockClass#"></td>
 		<td class="#blockClass#">
 		<cfif not arrayLen(shopPageProducts)>
-			You have no products shown on the site yet. <a href="javascript:createAdminInterfaceWindow(112, 0);">Add a product</a>.
+			You have no products shown on the site yet.<cfif application.blog.users.sessionMay("EditServerSetting")> <a href="javascript:createAdminInterfaceWindow(112, 0);">Add a product</a>.</cfif>
 		<cfelse>
 			<cfloop array="#shopPageProducts#" index="thisProduct">
 				<label><input type="checkbox" class="k-checkbox shopPageProduct" value="#encodeForHtmlAttribute(thisProduct.alias)#"<cfif shopPageOffer neq "*" and listFind(shopPageOffer, thisProduct.alias)> checked</cfif>> #encodeForHtml(thisProduct.name)# (#thisProduct.priceText#)</label><br/>

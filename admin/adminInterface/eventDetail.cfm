@@ -66,7 +66,7 @@ enough) need Payments set up in Blog Options. See models/Events.cfc. --->
 			data: { csrfToken: "<cfoutput>#csrfToken#</cfoutput>" },
 			dataType: "json",
 			success: function(result) {
-				if (!result || !result.success) { createAdminInterfaceWindow(83); return; }
+				if (!result || !result.success) { <cfif application.blog.users.sessionMay("EditServerSetting")>createAdminInterfaceWindow(83);</cfif> return; }
 				var formList = $("#eventRsvpForm").data("kendoDropDownList");
 				var id = String(result.webFormId);
 				if (formList) {
@@ -75,7 +75,7 @@ enough) need Payments set up in Blog Options. See models/Events.cfc. --->
 					formList.value(id);
 					formList.trigger("change");
 				}
-				createAdminInterfaceWindow(84, result.webFormId);
+				<cfif application.blog.users.sessionMay("EditServerSetting")>createAdminInterfaceWindow(84, result.webFormId);</cfif>
 			},
 			error: function(jqXHR) { if (jqXHR.status === 403) { createLoginWindow(); } }
 		});
@@ -353,7 +353,7 @@ enough) need Payments set up in Blog Options. See models/Events.cfc. --->
 	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
 	<tr><td colspan="2" class="#blockClass#"><h4 class="adminBlockHeading">Details</h4></td></tr>
 	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
-	<tr><td colspan="2" class="#blockClass#">Who runs the event. A person's name on the event opens their profile: picture, biography and a form that emails them directly. Choose one of your users, or someone in <a href="javascript:createAdminInterfaceWindow(97);">Members</a> who's shown on the site; Add a person adds someone new, eg. a presenter.</td></tr>
+	<tr><td colspan="2" class="#blockClass#">Who runs the event. A person's name on the event opens their profile: picture, biography and a form that emails them directly. Choose one of your users, or someone in <a href="javascript:createAdminInterfaceWindow(97);">Members</a> who's shown on the site<cfif application.blog.users.sessionMay("EditUser")>; Add a person adds someone new, eg. a presenter</cfif>.</td></tr>
 	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
 	<tr>
 		<td class="#blockClass#" align="right">Organizer:</td>
@@ -366,7 +366,7 @@ enough) need Payments set up in Blog Options. See models/Events.cfc. --->
 	<tr class="blockSpacer eventOrganizerPersonRow"><td colspan="2" class="border #blockClass#"></td></tr>
 	<tr class="eventOrganizerPersonRow">
 		<td class="#blockClass#" align="right"><label for="eventOrganizerPerson">Person:</label></td>
-		<td class="#blockClass#"><input id="eventOrganizerPerson" style="width: 300px;"> <a href="javascript:galaxieAddRequest('eventOrganizerPerson'); createAdminInterfaceWindow(103, 0);">Add a person</a></td>
+		<td class="#blockClass#"><input id="eventOrganizerPerson" style="width: 300px;"><cfif application.blog.users.sessionMay("EditUser")> <a href="javascript:galaxieAddRequest('eventOrganizerPerson'); createAdminInterfaceWindow(103, 0);">Add a person</a></cfif></td>
 	</tr>
 	<tr class="blockSpacer eventOrganizerOtherRow"><td colspan="2" class="border #blockClass#"></td></tr>
 	<tr class="eventOrganizerOtherRow">
@@ -411,8 +411,8 @@ enough) need Payments set up in Blog Options. See models/Events.cfc. --->
 			</select>
 			<!--- The blog's own sign-up form (owner, 10-16): made the first time (Events.cfc getSignupFormId), chosen here, and opened so
 			it can be changed. Forms lists every form. --->
-			<button type="button" class="k-button" onclick="eventUseSignupForm();" title="Pick the blog's sign-up form for this event and open it to change">Use the sign-up form</button>
-			<a href="javascript:createAdminInterfaceWindow(83);">All forms</a>
+			<button type="button" class="k-button" onclick="eventUseSignupForm();" title="Pick the blog's sign-up form for this event<cfif application.blog.users.sessionMay("EditServerSetting")> and open it to change</cfif>">Use the sign-up form</button>
+			<cfif application.blog.users.sessionMay("EditServerSetting")><a href="javascript:createAdminInterfaceWindow(83);">All forms</a></cfif>
 		</td>
 	</tr>
 	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
@@ -457,7 +457,7 @@ enough) need Payments set up in Blog Options. See models/Events.cfc. --->
 				<option value="end"<cfif eventGroupAccess.until eq "end"> selected</cfif>>Until the event ends</option>
 				<cfloop list="7,30,90,365" index="eventDays"><option value="days:#eventDays#"<cfif eventGroupAccess.until eq "days:" & eventDays> selected</cfif>>#eventDays# days after it ends</option></cfloop>
 			</select>
-			<div class="k-form-hint" style="display: block;">Pages and posts limited to the group open for them while it lasts. Someone without an account gets it the first time they sign in: the confirmation email invites them. <a href="javascript:createAdminInterfaceWindow(132);">Member Groups</a></div>
+			<div class="k-form-hint" style="display: block;">Pages and posts limited to the group open for them while it lasts. Someone without an account gets it the first time they sign in: the confirmation email invites them.<cfif application.blog.users.sessionMay("EditUser")> <a href="javascript:createAdminInterfaceWindow(132);">Member Groups</a></cfif></div>
 		</td>
 	</tr>
 	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
@@ -495,7 +495,7 @@ enough) need Payments set up in Blog Options. See models/Events.cfc. --->
 <!--- "Not found? Add it" template for the sign-up form dropdown (assets/js/adminDropDowns.js). Outside cfoutput: Kendo templates use #. --->
 <script id="eventRsvpFormNoData" type="text/x-kendo-tmpl">
 	# var value = galaxieTypedText(instance); #
-	<div># if (value.length) { #Form not found. Do you want to build '#: value #'?# } else { #There are no forms yet.# } #</div>
+	<div># if (value.length) { #Form not found.<cfif application.blog.users.sessionMay("EditServerSetting")> Do you want to build '#: value #'?</cfif># } else { #There are no forms yet.# } #</div>
 	<br />
 	<button type="button" class="k-button" onclick="galaxieAddRequest('eventRsvpForm'); createAdminInterfaceWindow(84, 0, #= kendo.htmlEncode(JSON.stringify(encodeURIComponent(value))) #)" title="Make a new form with this name">Build Form</button>
 </script>

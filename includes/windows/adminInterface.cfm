@@ -33,6 +33,9 @@
 	}
 </cfscript>
 <html> 
+<!--- Buttons and links to windows this role can't open (2026-12-16, Users.cfc). --->
+<cfset closedWindowCss = application.blog.users.closedWindowCss()>
+<cfif len(closedWindowCss)><style><cfoutput>#closedWindowCss#</cfoutput></style></cfif>
 <cfsilent>
 <!--- Debug flag. This will print the interfaceId along with the args send via the URL --->
 <cfscript>

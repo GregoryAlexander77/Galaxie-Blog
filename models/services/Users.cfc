@@ -1102,9 +1102,9 @@ component displayName="Users" output="true" hint="Blog users, signing in, passwo
 		return actorMay(arguments.actor, "AddPost") and not actorMay(arguments.actor, "EditPost,ReleasePost");
 	}
 
-	public struct function sessionPostRights() output="false" hint="For the screens: { ownOnly, scripts, terms, users }, whether the signed-in user is an Author, may use scripts in posts, may make categories and tags, and may make users." {
+	public struct function sessionPostRights() output="false" hint="For the screens: { ownOnly, scripts, terms, users, release, create }, whether the signed-in user is an Author, may use scripts in posts, may make categories and tags, may make users, may publish and schedule, and may make posts." {
 		var actor = { "userId": session.userId ?: 0, "userName": session.userName ?: "", "capabilities": session.capabilityList ?: "" };
-		return { "ownOnly": onlyOwnPosts(actor), "scripts": mayUseScripts(actor), "terms": actorMay(actor, "EditPost,EditPage,ReleasePost"), "users": actorMay(actor, "EditUser") };
+		return { "ownOnly": onlyOwnPosts(actor), "scripts": mayUseScripts(actor), "terms": actorMay(actor, "EditCategory,EditPost,EditPage,ReleasePost"), "users": actorMay(actor, "EditUser"), "release": onlyOwnPosts(actor) or actorMay(actor, "ReleasePost"), "create": actorMay(actor, "AddPost") };
 	}
 
 	public boolean function isOwnPost(required struct actor, required any postId) output="false" {
@@ -1287,15 +1287,19 @@ component displayName="Users" output="true" hint="Blog users, signing in, passwo
 			// The user profile checks whose it is (adminWindowRefusal). 9 asks for a new password again, 35 uploads a picture (the server checks that too).
 			[ "7,9,35", "anyone" ],
 			// Posts and pages, their settings, page collections.
-			[ "5,6,15,22,23,24,42,43,44,46,56,57,68,69,71,72", "AddPost,EditPage,EditPost,ReleasePost" ],
+			[ "5,6,15,22,23,24,42,43,44,46,56,57,69,108,109,119,120", "AddPost,EditPost,ReleasePost" ],
+			// Page collections, and the library of scenes.
+			[ "68,71,72", "EditPost" ],
+			[ "106,107,121", "EditPost,ReleasePost" ],
 			[ "130", "AddPost,EditPost,ReleasePost" ],
 			[ "131", "EditPost,ReleasePost" ],
 			// A post's JavaScript.
 			[ "47", "scripts" ],
-			[ "12,25,49,50", "AddPost,EditCategory,EditPage,EditPost,ReleasePost" ],
+			[ "12,49", "EditCategory,EditPage,EditPost,ReleasePost" ],
+			[ "25,50", "EditCategory,EditPost,ReleasePost" ],
 			[ "55", "EditPage,EditPost,EditTheme,ReleasePost" ],
 			// The editor's own windows: pictures, video, maps, galleries, scenes, inserts. Every screen with an editor opens them.
-			[ "3,4,13,14,16,17,18,19,20,21,45,51,73,74,75,76,77,78,79,80,81,86,93,106,107,108,109,115,119,120,121,122", "AddPost,AssetEditor,EditCategory,EditComment,EditPage,EditPost,EditServerSetting,EditTemplate,EditTheme,EditUser,ReleasePost" ],
+			[ "3,4,13,14,16,17,18,19,20,21,45,51,73,74,75,76,77,78,79,80,81,86,93,115,122", "AddPost,AssetEditor,EditCategory,EditComment,EditPage,EditPost,EditServerSetting,EditTemplate,EditTheme,EditUser,ReleasePost" ],
 			[ "1,2,62,65,126", "EditComment,EditPost,ReleasePost" ],
 			[ "125", "EditComment" ],
 			[ "26,27", "EditSubscriber" ],
@@ -1372,6 +1376,38 @@ component displayName="Users" output="true" hint="Blog users, signing in, passwo
 		}
 		// A long list helps nobody.
 		return ((arrayLen(labels) and arrayLen(labels) lte 4) ? "Your role doesn't include " & arrayToList(labels, " or ") : "Your role doesn't include what this needs") & ". Ask the blog's owner or an Administrator.";
+	}
+
+	public boolean function windowOpens(required string windowId, string optArgs = "", string otherArgs = "") output="false" hint="Whether the signed-in user can open this admin window. For tiles, buttons and search results, so that what is shown and what opens are the same rule (2026-12-16)." {
+		return not len(adminWindowRefusal(arguments.windowId, arguments.optArgs, arguments.otherArgs));
+	}
+
+	public boolean function sessionMay(required string capabilities) output="false" hint="Whether the signed-in user has any one of these capabilities. For drawing a page: hide what the api would refuse." {
+		return isCapabilityAuthorized(session.capabilityList ?: "", arguments.capabilities);
+	}
+
+	public string function closedWindowCss() output="false" hint="CSS that hides every button for a window the signed-in user can't open, and makes a link to one plain text (2026-12-16). adminInterface.cfm sends it with each window, so it also covers the rows a grid draws later. The window itself refuses anyway." {
+		var id = "";
+		var buttons = [];
+		var links = [];
+		var ending = "";
+		for (id in adminWindowCapabilities()) {
+			// The user profile (7) and one's own post depend on which one it is.
+			if (id eq "7" or windowOpens(id)) {
+				continue;
+			}
+			for (ending in [ ")", "," ]) {
+				arrayAppend(buttons, 'button[onclick*="createAdminInterfaceWindow(' & id & ending & '"]');
+				arrayAppend(buttons, 'a.k-button[href*="createAdminInterfaceWindow(' & id & ending & '"]');
+				arrayAppend(links, 'a:not(.k-button)[href*="createAdminInterfaceWindow(' & id & ending & '"]');
+				arrayAppend(links, 'a:not(.k-button)[onclick*="createAdminInterfaceWindow(' & id & ending & '"]');
+			}
+		}
+		if (not arrayLen(buttons)) {
+			return "";
+		}
+		return arrayToList(buttons) & " { display: none !important; } "
+			& arrayToList(links) & " { pointer-events: none !important; color: inherit !important; text-decoration: none !important; font-weight: inherit !important; }";
 	}
 
 	public string function administratorLossRefusal(string userId = "", string userName = "", string newRoleId = "", string newRole = "") output="false" hint="Why this user can't lose the Administrator role (2026-12-16), as a sentence; empty when they can, or when they don't. Asked before a role is changed (newRoleId, or newRole for a new one) and before a user is deleted (neither). The blog's owner keeps it, and so does the last Administrator." {

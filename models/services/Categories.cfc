@@ -934,7 +934,7 @@ component displayName="Categories" output="true" hint="Categories and which post
 		var response = { "success": false, "errorMessage": "" };
 		var errorMessage = "";
 		var categoryId = 0;
-		requireCapability(arguments.actor, "EditPost,EditPage,ReleasePost");
+		requireCapability(arguments.actor, "EditCategory,EditPost,EditPage,ReleasePost");
 		if (not len(arguments.category)) { errorMessage &= "<li>Category is required</li>"; }
 		// Checked under its parent category.
 		if (arrayLen(getCategory(parentCategoryId = arguments.parentCategoryId, category = arguments.category))) {

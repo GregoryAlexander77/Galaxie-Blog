@@ -1,3 +1,4 @@
+<cfset mayChangePool = application.blog.users.sessionMay("AssetEditor,EditComment,EditPost,ReleasePost")>
 <!--- Hero Image Pool management - the blog-wide shared photo pool for BlogOption.NoImageFallbackMode='pool'
 (see Renderer.cfc's getHeroFallbackHtml()). Each post with no image of its own shows a small carousel of
 HeroCarouselImageCount images, deterministically drawn from this pool by PostId. This screen is a standalone
@@ -39,12 +40,12 @@ window content is refreshed from the server after each one rather than patched c
 
 <div id="heroImagePoolGrid">
 	<cfif not arrayLen(poolItems)>
-		<p id="heroImagePoolEmptyMessage">No images in the pool yet - add one below.</p>
+		<p id="heroImagePoolEmptyMessage">No images in the pool yet<cfif mayChangePool> - add one below</cfif>.</p>
 	<cfelse>
 		<cfloop array="#poolItems#" index="poolItem">
 			<div class="heroImagePoolItem" data-carousel-item-id="<cfoutput>#poolItem["CarouselItemId"]#</cfoutput>">
 				<img src="<cfoutput>#len(poolItem["MediaThumbnailUrl"]) ? poolItem["MediaThumbnailUrl"] : poolItem["MediaUrl"]#</cfoutput>" alt="">
-				<button type="button" class="k-button heroImagePoolDeleteBtn" data-id="<cfoutput>#poolItem["CarouselItemId"]#</cfoutput>" title="Take this photo out of the pool">Remove</button>
+<cfif mayChangePool><button type="button" class="k-button heroImagePoolDeleteBtn" data-id="<cfoutput>#poolItem["CarouselItemId"]#</cfoutput>" title="Take this photo out of the pool">Remove</button></cfif>
 			</div>
 		</cfloop>
 	</cfif>
@@ -53,7 +54,7 @@ window content is refreshed from the server after each one rather than patched c
 <div style="padding: 12px;">
 	<!--- No WebP where this server can't read it (2026-10-16). --->
 	<input type="file" id="heroImagePoolFile" accept="<cfif application.imageEngineSupportsWebP>image/*<cfelse>image/jpeg,image/png,image/gif,image/bmp</cfif>" style="display: none;">
-	<button type="button" id="heroImagePoolAddBtn" class="k-button k-primary" title="Add a photo for posts that have no picture of their own" <cfif atHeroImagePoolLimit>disabled</cfif>>Add Photo</button>
+<cfif mayChangePool><button type="button" id="heroImagePoolAddBtn" class="k-button k-primary" title="Add a photo for posts that have no picture of their own" <cfif atHeroImagePoolLimit>disabled</cfif>>Add Photo</button></cfif>
 	<span id="heroImagePoolStatus" style="margin-left: 10px;"></span>
 </div>
 

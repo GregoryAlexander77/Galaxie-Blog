@@ -1,10 +1,12 @@
 <!doctype html>
 <cfsilent>
+<!--- Publishing and taking off the site need Release Posts, or an Author's own post (2026-12-16). --->
+<cfset gridRights = application.blog.users.sessionPostRights()>
 	
 <!--- The pages and post grids are nearly identical and need the following vars  --->
 <cfscript>
 	gridName = "pageGrid";
-	showEditButton = true;
+	showEditButton = gridRights.release ? "true" : "false";
 	// There are two types of data in the post table- posts and pages. These args only apply to post or page data
 	showPages = true;
 	showBlogPosts = false;
@@ -23,7 +25,7 @@ New Errors in June 2025: CF update 14 tightened down strict argument matching an
 	<script type="text/javascript" src="#application.baseUrl#/assets/libs/dayjs/dayjs.min.js"></script>
 	</cfoutput><!--- Font Awesome: the admin page already loads 6.7.2 (head.cfm), and 6 still answers to the 4.x name "FontAwesome" used by the buttons below, so the old 4.7 link from stackpath.bootstrapcdn.com is gone (2026-11-11). --->
 	
-	<p>All columns are sortable and most are searchable. To search, enter the search term on top of the column and click the search link at the right of the page. <cfif not session.isMobile>Pages are different than blog posts as they don't have a date and are not placed on the main blog page. To release a page, click on the released checkbox and click on the update checkmark on the right of the page.</cfif> There are extensive post details available by clicking on the post links. Delete here takes a page off your site; to show it again, open it and uncheck Remove. A page deleted for good from its details can be brought back for 30 days from <a href="javascript:createAdminInterfaceWindow(131);">Deleted posts and pages</a>.</p>
+	<p>All columns are sortable and most are searchable. To search, enter the search term on top of the column and click the search link at the right of the page. <cfif not session.isMobile>Pages are different than blog posts as they don't have a date and are not placed on the main blog page.<cfif gridRights.release> To release a page, click on the released checkbox and click on the update checkmark on the right of the page.<cfelse> Your role can change a page but not publish it.</cfif></cfif> There are extensive post details available by clicking on the post links.<cfif gridRights.release> Delete here takes a page off your site; to show it again, open it and uncheck Remove.</cfif><cfif application.blog.users.windowOpens(131)> A page deleted for good from its details can be brought back for 30 days from <a href="javascript:createAdminInterfaceWindow(131);">Deleted posts and pages</a>.</cfif></p>
 	
 	<style>
 		body {
@@ -92,7 +94,7 @@ New Errors in June 2025: CF update 14 tightened down strict argument matching an
 	  <!-- Form content -->
 	  <tr valign="middle" height="30px">
 		<td align="left" width="75%" class="<cfoutput>#thisContentClass#</cfoutput>">
-			<button id="newPage" name="newPage" class="k-button k-primary" type="button" onClick="createAdminInterfaceWindow(24,'newPage');">Create New Page</button>
+<cfif gridRights.create><button id="newPage" name="newPage" class="k-button k-primary" type="button" onClick="createAdminInterfaceWindow(24,'newPage');">Create New Page</button></cfif>
 		</td>
 	  </tr>
 	  <cfsilent>
@@ -161,7 +163,7 @@ New Errors in June 2025: CF update 14 tightened down strict argument matching an
 			height: "720px",
 			width: "100%",
 			filtering: true,
-			editing: true,
+			editing: <cfoutput>#gridRights.release ? "true" : "false"#</cfoutput>,
 			sorting: true,
 			paging: true,
 			autoload: true,
@@ -412,7 +414,7 @@ New Errors in June 2025: CF update 14 tightened down strict argument matching an
 			cancelEditButtonTooltip: "Throw away the changes to this row",
 
 			editButton: <cfoutput>#showEditButton#</cfoutput>,
-			deleteButton: true,
+			deleteButton: <cfoutput>#gridRights.release ? "true" : "false"#</cfoutput>,
 			clearFilterButton: true,
 			modeSwitchButton: true,
 

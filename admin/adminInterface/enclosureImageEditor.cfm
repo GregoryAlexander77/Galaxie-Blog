@@ -253,7 +253,8 @@
 			toolbarString = "undo redo | image gradient heroAnimation heroCoverImage | carousel movingHero | heroText heroStyle | media videoUpload webVttUpload videoCoverUpload | map mapRouting | removeHero";
 		}
 		// What this owner's Hero window offers (Heroes.cfc getOwnerConfig features): a collection's video has no captions or cover window yet.
-		if (not listFind(heroOwner.features, "webVtt")) {
+		// Uploading captions: what api/Media.cfc uploadFile asks (2026-12-16).
+		if (not listFind(heroOwner.features, "webVtt") or not application.blog.users.sessionMay("AssetEditor,EditComment,EditPost,ReleasePost")) {
 			toolbarString = replace(toolbarString, " webVttUpload", "");
 		}
 		if (not listFind(heroOwner.features, "videoCover")) {

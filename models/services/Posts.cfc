@@ -2147,7 +2147,8 @@ component displayName="Posts" output="true" hint="Posts and pages: reading, savi
 		}
 		// cfif arguments.emailSubscriber
 		// Handle future posts.
-		if (dateCompare(dateTimePosted, variables.blog.blogNow()) is 1) {
+		// Not for someone who can't release posts: the task would publish it for them (2026-12-16).
+		if (dateCompare(dateTimePosted, variables.blog.blogNow()) is 1 and (released or application.blog.users.isCapabilityAuthorized(arguments.releaseCapabilities eq "(session)" ? (session.capabilityList ?: "ReleasePost") : arguments.releaseCapabilities, "ReleasePost"))) {
 			// Delete any previous tasks.
 			try {
 				cfschedule(action="delete", task="schedulePost#URL.postId#");
@@ -3313,7 +3314,10 @@ component displayName="Posts" output="true" hint="Posts and pages: reading, savi
 		var response = { "success": false, "errorMessage": "" };
 		var releaseDateTime = "";
 		var scheduleResult = {};
-		requirePost(arguments.actor, arguments.postId);
+		// Scheduling a post publishes it later, so it needs what publishing needs (2026-12-16).
+		if (not variables.blog.users.mayEditPost(arguments.actor, arguments.postId, "ReleasePost")) {
+			requireCapability(arguments.actor, "ReleasePost");
+		}
 		try {
 			releaseDateTime = createDateTime(
 				year(arguments.releaseDate), month(arguments.releaseDate), day(arguments.releaseDate),

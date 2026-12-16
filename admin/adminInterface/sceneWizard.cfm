@@ -57,7 +57,8 @@ optArgs (11-07, owner: scenes go into posts from the post's side, so the wizard 
 	}
 	// The ready-made forms, and the blog's maps (made in a post's editor, Insert, Map), for Form and Map sections.
 	swReadyParts = [];
-	if (structKeyExists(application, "webForms")) {
+	// Making a form needs Manage Settings (2026-12-16).
+	if (structKeyExists(application, "webForms") and application.blog.users.sessionMay("EditServerSetting")) {
 		try {
 			for (swReady in application.webForms.getReadyMadeChoices()) {
 				arrayAppend(swReadyParts, '{"key":' & serializeJSON(toString(swReady.key)) & ',"name":' & serializeJSON(toString(swReady.name)) & '}');
@@ -145,7 +146,7 @@ optArgs (11-07, owner: scenes go into posts from the post's side, so the wizard 
 			<span>Add a section:</span>
 			<button type="button" class="k-button normalFontWeight" data-add="text" title="Add a section of words"><i class="fontAwesomeIcon fas fa-align-left"></i>Text</button>
 			<button type="button" class="k-button normalFontWeight" data-add="imageSlide" title="Add a section with a picture"><i class="fontAwesomeIcon fas fa-image"></i>Picture</button>
-			<button type="button" class="k-button normalFontWeight" data-add="form" title="Add a section with a form readers fill in"><i class="fontAwesomeIcon fab fa-wpforms"></i>Form</button>
+			<cfif application.blog.users.sessionMay("EditServerSetting")><button type="button" class="k-button normalFontWeight" data-add="form" title="Add a section with a form readers fill in"><i class="fontAwesomeIcon fab fa-wpforms"></i>Form</button></cfif>
 			<button type="button" class="k-button normalFontWeight" data-add="map" id="swAddMap" title="Add a section with a map"><i class="fontAwesomeIcon fas fa-map-location-dot"></i>Map</button>
 		</div>
 		<p class="k-form-hint" id="swNoMaps" style="display: none;">A Map section shows a map made in a post's editor (Insert, Map). Make one there first.</p>
@@ -314,7 +315,9 @@ optArgs (11-07, owner: scenes go into posts from the post's side, so the wizard 
 				file.on("change", function () { upload(this.files && this.files[0], status, function (r) { s.image = r.location; if (r.phoneLocation) { s.imagePhone = r.phoneLocation; } drawSections(); sendPreview(); }); });
 				row.append($("<label></label>").text("Picture"), pick, status, file, thumb);
 			}
-			if (s.kind === "form") {
+			if (s.kind === "form" && !READY_FORMS.length) {
+				row.append($('<div class="k-form-hint"></div>').text(s.form ? (s.formTitle || "This scene's form") : "Your role can't make forms. Someone with Manage Settings can add one to the scene later."));
+			} else if (s.kind === "form") {
 				var sel = $("<select></select>").css("width", "95%");
 				if (s.form && !s.pendingReadyMade) { sel.append($("<option></option>").attr("value", "").text(s.formTitle || "This scene's form")); }
 				$.each(READY_FORMS, function (j, r) { sel.append($("<option></option>").attr("value", r.key).text(r.name)); });

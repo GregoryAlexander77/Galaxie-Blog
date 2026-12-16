@@ -1,5 +1,7 @@
 <!doctype html>
 <cfsilent>
+<!--- Changing and deleting need Manage Categories (2026-12-16). --->
+<cfset mayChangeTerms = application.blog.users.sessionMay("EditCategory")>
 <!--- Kendo Grid version of ../jsGrid/categories.cfm. Category/Alias are inline editable (batch saved
 	via the toolbar). There is no batch-capable *ViaKendoGrid update endpoint for categories, only
 	the single-row updateCategoryViaJsGrid (which the jsGrid version already uses), so this grid uses
@@ -16,7 +18,7 @@
 	<script type="text/javascript" src="#application.baseUrl#/assets/libs/dayjs/dayjs.min.js"></script>
 	</cfoutput>
 	<p>Categories are the main subjects of your blog, such as News or Tutorials. A post can be in one or more, and each category gets its own page of its posts, listed in the site's menu and archives. Keep them few and broad.</p>
-	<p>All columns are sortable and searchable/filterable. To change a category, edit the Category or Alias cell and click Save on the toolbar.</p>
+	<p>All columns are sortable and searchable/filterable.<cfif mayChangeTerms> To change a category, edit the Category or Alias cell and click Save on the toolbar.</cfif></p>
 	<button id="newCategoryBtn" class="k-button k-primary" type="button" onclick="createAdminInterfaceWindow(12);">Create New Category</button>
 </head>
 
@@ -88,8 +90,8 @@
 		galaxieGridKeepRow(categoriesDs);
 		$("#<cfoutput>#gridName#</cfoutput>").kendoGrid({
 			dataSource: categoriesDs,
-			editable: true,
-			toolbar: ["save", "cancel"],
+			editable: <cfoutput>#mayChangeTerms ? "true" : "false"#</cfoutput>,
+			<cfif mayChangeTerms>toolbar: ["save", "cancel"],</cfif>
 			excel: {
 				fileName: "categories.xlsx",
 				filterable: true,
@@ -130,6 +132,7 @@
 				template: "#= Date ? dayjs(Date).format('MM/DD/YYYY h:mm A') : '' #"</cfif>
 			}, {
 				command: [galaxieGridDeleteCommand("category", ["Category"])],
+				hidden: <cfoutput>#mayChangeTerms ? "false" : "true"#</cfoutput>,
 				title: "&nbsp;",
 				width: "<cfif session.isMobile>20<cfelse>10</cfif>%"
 			}]

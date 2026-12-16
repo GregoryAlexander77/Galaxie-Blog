@@ -41,7 +41,7 @@ shop page). On the site, assets/js/shop.js shows the card there; in a feed or an
 <table align="center" class="k-content adminBlocks" width="100%" cellpadding="5" cellspacing="0" border="0" style="table-layout: fixed">
 	<colgroup><col style="width: 20%"><col></colgroup>
 <cfif arrayLen(insertableProducts) eq 1>
-	<tr><td colspan="2" class="#blockClass#">There are no products shown on the site yet. <a href="javascript:createAdminInterfaceWindow(112, 0);">Add a product</a>, then open this window again to place it.</td></tr>
+	<tr><td colspan="2" class="#blockClass#">There are no products shown on the site yet. <cfif application.blog.users.sessionMay("EditServerSetting")><a href="javascript:createAdminInterfaceWindow(112, 0);">Add a product</a>, then open this window again to place it.<cfelse>Someone with Manage Settings can add one.</cfif></td></tr>
 <cfelse>
 	<tr><td colspan="2" class="#blockClass#">Choose a product to show its card, with its picture, price and an Add to cart button. Or choose "All products" for a list of everything for sale. The post shows "[Product: name]" while you edit it.</td></tr>
 	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>

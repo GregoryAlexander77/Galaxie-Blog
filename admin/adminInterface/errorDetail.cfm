@@ -705,8 +705,10 @@
 	  <tr valign="middle" height="30px">
 		<td align="right" class="<cfoutput>#thisContentClass#</cfoutput>" style="width: 20%"></td>
 		<td align="left" class="<cfoutput>#thisContentClass#</cfoutput>">
+			<cfif application.blog.users.sessionMay("ReleasePost")>
 			<button id="errorDetailSubmit" name="errorDetailSubmit" class="k-button k-primary" type="button">Submit</button>
 			<button id="errorDetailDelete" name="errorDetailDelete" class="k-button" type="button" title="Delete this error from the log; asks first">Delete</button>
+			<cfelse><span class="k-form-hint">Your role can read the log, but not change it.</span></cfif>
 		</td>
 	  </tr>
 	</table>

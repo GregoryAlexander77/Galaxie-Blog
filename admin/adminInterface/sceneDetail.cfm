@@ -75,7 +75,8 @@ neighbours, and the browser's eyedropper where there is one. --->
 	}
 	// The ready-made forms (owner, 10-20): picking one makes this scene its own copy (WebForms.cfc useReadyMade).
 	sceneReadyParts = [];
-	if (structKeyExists(application, "webForms")) {
+	// Making a form needs Manage Settings (2026-12-16).
+	if (structKeyExists(application, "webForms") and application.blog.users.sessionMay("EditServerSetting")) {
 		try {
 			for (thisReady in application.webForms.getReadyMadeChoices()) {
 				arrayAppend(sceneReadyParts, '{"key":' & serializeJSON(toString(thisReady.key)) & ',"name":' & serializeJSON(toString(thisReady.name)) & '}');
@@ -987,7 +988,7 @@ $(document).ready(function () {
 				return wrap;
 			}
 			var picked = $.grep(FORMS, function (x) { return x.alias === value; })[0];
-			if (picked) { wrap.append(quickEditForm(picked)); }
+			if (picked<cfif not application.blog.users.sessionMay("EditServerSetting")> && false</cfif>) { wrap.append(quickEditForm(picked)); }
 			return wrap;
 		}
 		if (field.type === "link") {
