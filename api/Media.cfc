@@ -759,7 +759,11 @@ component displayName="Media" extends="ApiBase" output="false" hint="Galleries, 
 		}
 
 		// Secure this function. This will abort the page and set a 403 status code if the user is not logged in
-		secureMedia(arguments);
+		if (arguments.mediaProcessType eq "profilePicture") {
+			secureProfilePicture(arguments.userId);
+		} else {
+			secureMedia(arguments);
+		}
 
 		if (application.Udf.isLoggedIn()) {
 
@@ -1230,6 +1234,7 @@ component displayName="Media" extends="ApiBase" output="false" hint="Galleries, 
 		mimeType="" hint="Pass in the mime type if available",
 		postId="",
 		themeId="",
+		userId="" hint="Whose profile picture it is",
 		pageCollectionId="",
 		mediaType="image" hint="Either image or video",
 		imageType="image" hint="Used to determine the image type when updating a user profile image or a theme type image. Only used for users and themes",
@@ -1269,7 +1274,13 @@ component displayName="Media" extends="ApiBase" output="false" hint="Galleries, 
 		}
 
 		// Secure this function. This will abort the page and set a 403 status code if the user is not logged in
-		secureMedia(arguments);
+		// The address of a profile picture (imageUploader.cfm).
+		local.isProfilePicture = arguments.selectorId eq "imageUploadEditor" and arguments.imageType eq "profilePicture";
+		if (local.isProfilePicture) {
+			secureProfilePicture(arguments.userId);
+		} else {
+			secureMedia(arguments);
+		}
 
 		// &lt;cfoutput&gt;arguments.externalUrl: #arguments.externalUrl#&lt;/cfoutput&gt;
 
@@ -1290,6 +1301,9 @@ component displayName="Media" extends="ApiBase" output="false" hint="Galleries, 
 
 			if (len(arguments.mimeType)) {
 				mimeType = arguments.mimeType;
+			} else if (local.isProfilePicture) {
+				// Not stored, so the server doesn't visit the address.
+				mimeType = "";
 			} else {
 				// Try to get the mime type. It may not be available due to a 403 forbidden error.
 				try {

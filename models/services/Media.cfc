@@ -897,7 +897,12 @@ component displayName="Media" output="true" hint="Media, enclosures, videos, map
 		var saveThemeArgs = {};
 		var mediaRecordArgs = {};
 
-		if (not variables.blog.users.mayAddMedia(arguments.actor, arguments)) {
+		if (processType eq "profilePicture") {
+			// Everyone their own; someone else's with Manage Users.
+			if ((arguments.actor.kind ?: "") neq "browser" or not variables.blog.users.mayChangePicture(arguments.userId)) {
+				throw(type="Galaxie.NotAllowed", message="You can change only your own picture. Someone else's needs Manage Users.");
+			}
+		} else if (not variables.blog.users.mayAddMedia(arguments.actor, arguments)) {
 			requireCapability(arguments.actor, "AssetEditor,EditComment,EditPost,ReleasePost");
 		}
 
@@ -914,6 +919,27 @@ component displayName="Media" output="true" hint="Media, enclosures, videos, map
 
 		// Each kind of picture has its own folder, so names don't clash.
 		destination = ImageObj.getImageUploadDestination(processType);
+		if (processType eq "profilePicture") {
+			// Everyone can upload one (2026-12-16): only a picture's own extension, and never over a picture that is already there.
+			if (not listFindNoCase("jpg,jpeg,png,gif,webp", listLast(serverFile, "."))) {
+				try {
+					fileDelete(arguments.sourcePath);
+				} catch (any cfcatch) {
+				}
+				result.error = true;
+				result.errorMessage = "<li>A profile picture has to be a jpg, png, gif or webp file.</li>";
+				return result;
+			}
+			pictureBaseName = left(reReplace(pictureBaseName, "[^A-Za-z0-9_-]+", "-", "all"), 80);
+			if (fileExists(destination & "/" & pictureBaseName & "." & listLast(serverFile, ".")) or fileExists(destination & "/" & pictureBaseName & ".webp")) {
+				pictureBaseName = pictureBaseName & "-" & lCase(left(replace(createUUID(), "-", "", "all"), 12));
+			}
+			serverFile = pictureBaseName & "." & lCase(listLast(serverFile, "."));
+			if (compare(serverFile, getFileFromPath(arguments.sourcePath)) neq 0) {
+				fileMove(arguments.sourcePath, sourceDirectory & "/" & serverFile);
+			}
+			shownFile = serverFile;
+		}
 		imageExists = fileExists(destination & serverFile);
 		// A WebP with this name that belongs to another picture (photo.png, and now a new photo.jpg) is never replaced.
 		webpTaken = fileExists(destination & "/" & pictureBaseName & ".webp") and not fileExists(destination & "/" & serverFile);

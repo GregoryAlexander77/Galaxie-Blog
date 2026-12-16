@@ -1342,6 +1342,10 @@ component displayName="Users" output="true" hint="Blog users, signing in, passwo
 			}
 			needs = "EditUser";
 		}
+		// The two upload windows of a profile picture.
+		if (listFind("35,76", arguments.windowId) and arguments.otherArgs eq "profilePicture") {
+			return mayChangePicture(arguments.optArgs) ? "" : "You can change only your own picture. Someone else's needs Manage Users.";
+		}
 		if (needs eq "anyone") {
 			return "";
 		}
@@ -1447,6 +1451,13 @@ component displayName="Users" output="true" hint="Blog users, signing in, passwo
 
 	public boolean function roleExists(required string roleId) output="false" {
 		return isNumeric(arguments.roleId) and arrayLen(ormExecuteQuery("SELECT r.RoleId FROM Role r WHERE r.RoleId = :roleId", { roleId: javaCast("int", arguments.roleId) })) gt 0;
+	}
+
+	public boolean function mayChangePicture(string userId = "") output="false" hint="Whether the signed-in user may change this user's profile picture (2026-12-16, owner): everyone their own, whatever their role; someone else's only with Manage Users, and not an Administrator's unless they are one (canManageUser)." {
+		if (not reFind("^[1-9][0-9]{0,8}$", trim(arguments.userId))) {
+			return false;
+		}
+		return val(arguments.userId) eq ownUserId() or (sessionMay("EditUser") and canManageUser(userId = trim(arguments.userId)));
 	}
 
 	private numeric function ownUserId() output="false" hint="The signed-in user's id (the session has only the user name)." {

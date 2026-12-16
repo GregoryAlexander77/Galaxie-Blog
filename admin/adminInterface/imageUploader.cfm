@@ -3,7 +3,7 @@
 		param name="imageHtml" default="";
 		param name="otherArgs1" default="";
 		// Set the image html in order for the editor to render the current image.
-		imageHtml = '<img src="' & URL.otherArgs1 & '">';
+		imageHtml = '<img src="' & encodeForHtmlAttribute(URL.otherArgs1) & '">';
 	</cfscript>
 		
 	<!--- This function is used to upload images for the themes and settings.

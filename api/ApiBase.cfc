@@ -141,6 +141,15 @@ component displayName="ApiBase" output="false" hint="What the api/ components sh
 		}
 	}
 
+	package void function secureProfilePicture(string userId = "") output="true" hint="For a profile picture: one's own, or someone else's with Manage Users (models/services/Users.cfc mayChangePicture)." {
+		if (not application.Udf.isLoggedIn() or not application.blog.users.mayChangePicture(arguments.userId)) {
+			if (isAjaxRequest()) {
+				getpagecontext().getresponse().setstatus(403);
+			}
+			abort;
+		}
+	}
+
 	package void function secureMedia(required struct request hint="The function's arguments.") output="true" hint="For an upload: the capabilities it always had, or an Author's own post." {
 		if (not application.Udf.isLoggedIn() or not application.blog.users.mayAddMedia(sessionActor(), arguments.request)) {
 			secureFunction('AssetEditor,EditComment,EditPost,ReleasePost');

@@ -7,8 +7,6 @@
 	
 	<!--- Preset params --->
 	<cfscript>
-		// What api/Media.cfc uploadImage asks for a picture of a user (2026-12-16).
-		mayUploadPicture = application.blog.users.sessionMay("AssetEditor,EditComment,EditPost,ReleasePost");
 		param name="userId" default="";
 		param name="firstName" default="";
 		param name="lastName" default="";
@@ -1044,14 +1042,14 @@
 	   <tr>
 		<td class="<cfoutput>#thisContentClass#</cfoutput>" colspan="2">
 			<cfoutput>
-			<input type="text" id="profilePicture" name="profilePicture" value="#profilePicture#" class="k-textbox" style="width:95%"<cfif mayUploadPicture> onclick="createAdminInterfaceWindow(35, #userId#,'profilePicture','#profilePicture#');"</cfif>>
-			<div class="k-form-hint">#mayUploadPicture ? "Click to choose a picture." : "Your role can't upload pictures. You can type the address of one."#</div>
+			<input type="text" id="profilePicture" name="profilePicture" value="#encodeForHtmlAttribute(profilePicture)#" class="k-textbox" style="width:95%" onclick="createAdminInterfaceWindow(35, #val(userId)#,'profilePicture','#encodeForJavaScript(profilePicture)#');">
+			<div class="k-form-hint">Click to choose a picture.</div>
 			</cfoutput>
 		</td>
 	  </tr>
 	<cfelse><!---<cfif session.isMobile>--->
 	  <tr>
-	  	<td colspan="2" class="<cfoutput>#thisContentClass#</cfoutput>"><cfif mayUploadPicture>Click to choose a picture.<cfelse>Your role can't upload pictures. You can type the address of one.</cfif></td>
+	  	<td colspan="2" class="<cfoutput>#thisContentClass#</cfoutput>">Click to choose a picture.</td>
 	  </tr>
 	  <tr height="2px">
 	  	<td align="left" valign="top" colspan="2" class="border <cfoutput>#thisContentClass#</cfoutput>"></td>
@@ -1062,7 +1060,7 @@
 		</td>
 		<td align="left" class="<cfoutput>#thisContentClass#</cfoutput>">
 			<cfoutput>
-			<input type="text" id="profilePicture" name="profilePicture" value="#profilePicture#" class="k-textbox" style="width:95%"<cfif mayUploadPicture> onclick="createAdminInterfaceWindow(35, #userId#,'profilePicture','#profilePicture#');"</cfif>>			
+			<input type="text" id="profilePicture" name="profilePicture" value="#encodeForHtmlAttribute(profilePicture)#" class="k-textbox" style="width:95%" onclick="createAdminInterfaceWindow(35, #val(userId)#,'profilePicture','#encodeForJavaScript(profilePicture)#');">			
 			</cfoutput>
 		</td>
 	  </tr>
