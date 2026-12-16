@@ -1300,7 +1300,8 @@ component displayName="Visitors" extends="ApiBase" output="false" hint="The visi
 			response = "Invalid token";
 			if (application.serverProduct eq 'Lucee') { return response; } else { return serializeJSON(response); }
 		}
-		if (application.Udf.isLoggedIn()) {
+		// Who may open the Visitor Log (2026-12-16): it was anyone signed in, and it has the top countries now.
+		if (application.Udf.isLoggedIn() and application.blog.users.windowOpens(48)) {
 			try {
 				response[ "traffic" ] = application.blog.getAdminHome().getTraffic();
 				response[ "success" ] = true;

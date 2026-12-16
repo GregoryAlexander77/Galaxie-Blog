@@ -284,7 +284,8 @@ component output="false" {
 			fail(len(check.error ?: "") ? "DB-IP couldn't be reached: " & check.error : "DB-IP's file for this month isn't out yet (it answered " & check.status & ").");
 			return;
 		}
-		if (file eq currentFile(variables.plugin)) {
+		// The same month under a second name (install) is the same file: without this it was downloaded again every day.
+		if (file eq reReplace(currentFile(variables.plugin), "-[0-9a-f]{6}\.mmdb$", ".mmdb")) {
 			done("Checked " & stamp(now()) & ": " & file & " is the newest.");
 			return;
 		}
@@ -325,6 +326,10 @@ component output="false" {
 			target = "uploaded-" & replace(replace(isoStamp(now()), " ", "-"), ":", "", "all") & ".mmdb";
 		}
 		install(inbox & name, target);
+		// The kind that was uploaded is the kind that's checked each day, or a Country file would be replaced by the City file.
+		if (reFindNoCase("^dbip-(city|country)-lite-", target)) {
+			variables.plugin.setSetting("edition", lCase(listGetAt(target, 2, "-")));
+		}
 		return true;
 	}
 
@@ -342,7 +347,15 @@ component output="false" {
 			} else {
 				moveFile(arguments.source, temp);
 			}
-			test = openFile(temp);
+			// The same name again (the same month uploaded twice): a new name, so the file in use is never written over.
+			while (fileExists(folder & arguments.finalName)) {
+				arguments.finalName = reReplace(arguments.finalName, "(-[0-9a-f]{6})?\.mmdb$", "") & "-" & lCase(left(replace(createUUID(), "-", "", "all"), 6)) & ".mmdb";
+			}
+			// Its final name before it is opened (2026-12-16): Windows keeps a file that was opened locked for a while, also after
+			// it is closed, so it couldn't be renamed after the test. It isn't in use until currentFile names it, below.
+			application.galaxieGeoInstalling = arguments.finalName;
+			moveFile(temp, folder & arguments.finalName);
+			test = openFile(folder & arguments.finalName);
 			try {
 				meta = test.getMetadata();
 				if (not passesTest(test)) {
@@ -351,22 +364,21 @@ component output="false" {
 			} finally {
 				test.close();
 			}
-			// The same name again (the same month uploaded twice): a new name, so the file in use is never written over.
-			while (fileExists(folder & arguments.finalName)) {
-				arguments.finalName = reReplace(arguments.finalName, "(-[0-9a-f]{6})?\.mmdb$", "") & "-" & lCase(left(replace(createUUID(), "-", "", "all"), 6)) & ".mmdb";
-			}
-			moveFile(temp, folder & arguments.finalName);
+			variables.plugin.setSetting("currentFile", arguments.finalName);
 		} catch (any installError) {
-			if (fileExists(temp)) {
-				try { fileDelete(temp); } catch (any cleanError) {}
+			// On Windows the refused file can still be locked: deleteOldFiles() takes it away on a later minute.
+			for (var leftover in [temp, folder & arguments.finalName]) {
+				if (fileExists(leftover)) {
+					try { fileDelete(leftover); } catch (any cleanError) {}
+				}
 			}
 			rethrow;
 		} finally {
+			structDelete(application, "galaxieGeoInstalling");
 			if (fileExists(arguments.source)) {
 				try { fileDelete(arguments.source); } catch (any cleanError) {}
 			}
 		}
-		variables.plugin.setSetting("currentFile", arguments.finalName);
 		openReader(variables.plugin);
 		done("In use since " & stamp(now()) & ": " & arguments.finalName
 			& (isObject(meta) ? " (" & meta.getDatabaseType() & ", built " & stamp(meta.getBuildDate(), false) & ")" : "") & ".");
@@ -422,7 +434,7 @@ component output="false" {
 			return;
 		}
 		for (row in directoryList(folder, false, "query", "", "name asc", "file")) {
-			if (row.name neq keep and (reFindNoCase("\.mmdb$", row.name) or (reFindNoCase("\.part$", row.name) and dateDiff("h", row.dateLastModified, now()) ge 2 and not isRunning()))) {
+			if (row.name neq keep and row.name neq (application.galaxieGeoInstalling ?: "") and (reFindNoCase("\.mmdb$", row.name) or (reFindNoCase("\.part$", row.name) and dateDiff("h", row.dateLastModified, now()) ge 2 and not isRunning()))) {
 				try { fileDelete(folder & row.name); } catch (any lockedError) {}
 			}
 		}

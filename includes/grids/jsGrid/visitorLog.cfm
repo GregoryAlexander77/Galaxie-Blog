@@ -49,6 +49,7 @@
 	}
 	// A Country column while a plugin provides locations (2026-12-16, Visitor locations).
 	showGeo = application.blog.plugins.hasGeo() and not session.isMobile;
+	geoCredit = application.blog.plugins.geoCredit();
 	getUrl = getUrl & '&csrfToken=' & csrfToken;
 </cfscript>
 
@@ -131,6 +132,7 @@
 <cfset exportUrl = replace(getUrl, 'method=getVisitorLogForJsGrid', 'method=exportVisitorLog')>
 <cfinclude template="../exportButton.cfm">
 <div id="<cfoutput>#gridName#</cfoutput>"></div>
+<cfif showGeo and not structIsEmpty(geoCredit)><p class="k-form-hint" style="margin-top: 6px"><cfoutput><a href="#encodeForHtmlAttribute(geoCredit.url)#" target="_blank" rel="noopener">#encodeForHtml(geoCredit.text)#</a></cfoutput></p></cfif>
 
 	<script>
 	<!--- Get the page width. This is necessary to use percentage based widths in the columns. --->
@@ -264,7 +266,7 @@
 					width: (pageWidth*(<cfif session.isMobile>25<cfelse>12</cfif>/100)),
 					itemTemplate: function(value, item) {
 						<!--- Link to this page using the ipAddressId (createAdminInterfaceWindow(48,[anonymousUserId,ipAddressId,postId]). This will show all of the pages that the ip has visited, not necessarilly the anonymous user which is a unique combination of the user agent and ip. --->
-					  	return '<a href="javascript:createAdminInterfaceWindow(64,0,' + item.IpAddressId + ',0);">' + value + '</a>';
+					  	return '<a href="javascript:createAdminInterfaceWindow(64,0,' + item.IpAddressId + ',0);" style="overflow-wrap: anywhere">' + value + '</a>';
 					}
 				},
 				<cfif showGeo>
@@ -273,7 +275,7 @@
 					type: "text",
 					title: "Country",
 					editing: false,
-					width: (pageWidth*(8/100)),
+					width: (pageWidth*(12/100)),
 					itemTemplate: function(value, item) { return $("<div/>").text([item.City, value].filter(function (v) { return v; }).join(", ")).html(); }
 				},
 				</cfif>
@@ -292,7 +294,7 @@
 					type: "text",
 					title: "Post",
 					editing: false,
-					width: (pageWidth*(28/100)),
+					width: (pageWidth*(<cfif showGeo>20<cfelse>28</cfif>/100)),
 					itemTemplate: function(value, item) {
 						<!--- Don't show null posts --->
 						if (item.VisitingHomePage) {

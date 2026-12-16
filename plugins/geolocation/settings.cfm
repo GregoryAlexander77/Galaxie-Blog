@@ -50,7 +50,8 @@ plugin (this plugin's PluginContext) and csrfToken, and talks to Plugin.cfc admi
 		<p class="k-form-hint">Can't download from your server? Get the MMDB file of <a href="https://db-ip.com/db/download/ip-to-city-lite" target="_blank" rel="noopener">IP to City Lite</a>
 		(or IP to Country Lite) from DB-IP, then <cfif geoFiles>upload the .mmdb.gz or .mmdb file to #encodeForHtml(geoStatus.inbox)# with Files. It's a data
 		file, so it works with code uploads off.<cfelse>ask someone who can open Files to upload the .mmdb.gz or .mmdb file to
-		#encodeForHtml(geoStatus.inbox)#.</cfif></p>
+		#encodeForHtml(geoStatus.inbox)#.</cfif> If your server won't take a file that large (the City file is about 60 MB), copy it to that folder
+		over FTP or Remote Desktop, then press Check the file.</p>
 		<div id="geoResult"></div>
 	</td></tr>
 	<cfset geoClass = HtmlUtilsObj.getKendoClass(geoClass)>

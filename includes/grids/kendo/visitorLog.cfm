@@ -71,7 +71,7 @@
 	<a href="javascript:createAdminInterfaceWindow(63, #: AnonymousUserId #);">#: AnonymousUserId #</a>
 </script>
 <script type="text/x-kendo-template" id="ipAddressTemplate">
-	<a href="javascript:createAdminInterfaceWindow(64,0,#: IpAddressId #,0);">#: IpAddress #</a>
+	<a href="javascript:createAdminInterfaceWindow(64,0,#: IpAddressId #,0);" style="overflow-wrap: anywhere">#: IpAddress #</a>
 </script>
 <cfif not session.isMobile>
 <script type="text/x-kendo-template" id="postTitleTemplate">

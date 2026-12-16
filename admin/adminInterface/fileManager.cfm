@@ -454,6 +454,8 @@ callout (the blog's own, blockquote.k-notification-info) when a view would be em
 		next();
 	}
 	function send(f, folder, unzip, cb) {
+		// A server's own limit ends a large upload before Files sees it, so this is the only place that can say so.
+		var tooLarge = f.size > 18 * 1024 * 1024 ? " It may be larger than the server takes in one upload (ColdFusion's Maximum size of post data, or 30 MB on IIS)." : "";
 		var data = new FormData();
 		data.append("csrfToken", CSRF); data.append("folder", folder); data.append("unzip", unzip ? "true" : "false"); data.append("file", f, f.name);
 		status("Uploading " + f.name + "...");
@@ -461,12 +463,12 @@ callout (the blog's own, blockquote.k-notification-info) when a view would be em
 		xhr.open("POST", API + "upload");
 		xhr.upload.onprogress = function (e) { if (e.lengthComputable) { progress(Math.round(e.loaded / e.total * 100)); } };
 		xhr.onload = function () {
-			var r; try { r = JSON.parse(xhr.responseText); } catch (e) { r = { success: false, message: xhr.status === 403 ? "Your session ran out." : "The server didn't take it." }; }
+			var r; try { r = JSON.parse(xhr.responseText); } catch (e) { r = { success: false, message: xhr.status === 403 ? "Your session ran out." : "The server didn't take it." + tooLarge }; }
 			if (r.needsTwoStep) { showNeedsTwoStep(r.message); return; }
 			if (r.fresh && !r.success) { askFresh(function () { send(f, folder, unzip, cb); }); return; }
 			cb(r);
 		};
-		xhr.onerror = function () { cb({ success: false, message: "The upload didn't reach the server." }); };
+		xhr.onerror = function () { cb({ success: false, message: "The upload didn't reach the server." + tooLarge }); };
 		xhr.send(data);
 	}
 	function askUnzip(zips) {
