@@ -27,6 +27,9 @@
 		param name="securityAnswer3" default="";
 		param name="roles" default="";
 		param name="securityAnswersRequired" default="true";
+		// What the password box gets. Another user's stored password and security answers aren't sent to the browser (2026-12-16).
+		shownPassword = "";
+		otherUser = false;
 		// The URL.otherArgs specifies whether this is an edit, or an insert. When editing, the URL.optArgs should be the User.UserId.
 		// Get the current role for this user (if they already exist)
 		if (structKeyExists(URL, "otherArgs") and URL.otherArgs eq 'addUser') {
@@ -96,6 +99,16 @@
 			// A user made by Windows sign-in (2026-11-14) has no password to recover, so it has no security answers. They aren't
 			// required for that user here, or nobody could save them (eg. to give them a role).
 			if (left(password, 9) eq "!outside:") {
+				securityAnswersRequired = false;
+			}
+			shownPassword = password;
+			otherUser = detailAction eq "update" and compareNoCase(trim(userName), trim(session.userName ?: "")) neq 0;
+			if (otherUser) {
+				// api/Users.cfc saveUser leaves the password alone when it gets this word back, and the answers when they're empty.
+				shownPassword = "galaxie-password-unchanged";
+				securityAnswer1 = "";
+				securityAnswer2 = "";
+				securityAnswer3 = "";
 				securityAnswersRequired = false;
 			}
 			// Get roles and capabilities
@@ -847,7 +860,7 @@
 		<td class="<cfoutput>#thisContentClass#</cfoutput>" colspan="2">
 			<!--- Flags that the password is being changed, which opens the confirm password window (the same as on desktop). --->
 			<input type="hidden" name="updatePassword" id="updatePassword" value="0"/>
-			<input id="password" name="password" type="password" value="<cfoutput>#password#</cfoutput>" required validationMessage="Password is required" autocomplete="new-password" class="k-textbox" style="width: 66%" <cfif detailAction neq 'insert'>onClick="showPasswordNote()"</cfif> />
+			<input id="password" name="password" type="password" value="<cfoutput>#shownPassword#</cfoutput>" required validationMessage="Password is required" autocomplete="new-password" class="k-textbox" style="width: 66%" <cfif detailAction neq 'insert'>onClick="showPasswordNote()"</cfif> />
 		</td>
 	  </tr>
 	<cfelse><!---<cfif session.isMobile>--->
@@ -864,7 +877,7 @@
 		<td align="left" class="<cfoutput>#thisContentClass#</cfoutput>">
 			<!--- Create a hidden form to flag that a password is being changed. This will be used to launch a confirm password window. --->
 			<input type="hidden" name="updatePassword" id="updatePassword" value="0"/>
-			<input id="password" name="password" type="password" value="<cfoutput>#password#</cfoutput>" required validationMessage="Password is required" autocomplete="new-password" class="k-textbox" style="width: 33%" <cfif detailAction neq 'insert'>onClick="showPasswordNote()"</cfif> />
+			<input id="password" name="password" type="password" value="<cfoutput>#shownPassword#</cfoutput>" required validationMessage="Password is required" autocomplete="new-password" class="k-textbox" style="width: 33%" <cfif detailAction neq 'insert'>onClick="showPasswordNote()"</cfif> />
 		</td>
 	  </tr>
 	</cfif><!---<cfif session.isMobile>--->
@@ -1488,6 +1501,11 @@
 		  <td align="left" valign="top" colspan="2" class="border <cfoutput>#thisContentClass#</cfoutput>"></td>
 	  </tr>
 	  <!-- Form content -->
+	<cfif otherUser>
+	  <tr>
+		<td class="<cfoutput>#thisContentClass#</cfoutput>" colspan="2">Their answers aren't shown. Leave these empty to keep them as they are.</td>
+	  </tr>
+	</cfif>
 	<cfif session.isMobile>
 	  <tr valign="middle">
 		<td class="<cfoutput>#thisContentClass#</cfoutput>" colspan="2">

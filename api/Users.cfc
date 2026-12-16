@@ -317,6 +317,7 @@ component displayName="Users" extends="ApiBase" output="false" hint="Blog users 
 
 			// Secure this function. This will abort the page and set a 403 status code if the user is not logged in
 			secureFunction('editUser');
+			refuseUnlessManages(arguments.userId);
 
 			transaction {
 
@@ -426,6 +427,7 @@ component displayName="Users" extends="ApiBase" output="false" hint="Blog users 
 
 		// Secure this function. This will abort the page and set a 403 status code if the user is not logged in
 		secureFunction('EditUser');
+		refuseUnlessManages(arguments.userId);
 
 			// Update the database.
 			transaction {
@@ -563,6 +565,19 @@ component displayName="Users" extends="ApiBase" output="false" hint="Blog users 
 			abort;
 		}
 
+		// Who may manage whom (2026-12-16; the rule is in models/services/Users.cfc). Asked by user name, as the save finds the user by it.
+		local.ownProfile = arguments.action eq 'updateProfile' and compareNoCase(trim(arguments.userName), trim(session.userName ?: "")) eq 0;
+		if (application.Udf.isLoggedIn() and not local.ownProfile) {
+			if (not application.blog.users.canManageUser(userName=arguments.userName)) {
+				error = true;
+				errorMessage = errorMessage & "<li>Only an Administrator can change this user</li>";
+			}
+			if (arguments.action neq 'updateProfile' and not application.blog.users.canGiveRole(arguments.roleId ?: "", arguments.newRole ?: "", arguments.userName)) {
+				error = true;
+				errorMessage = errorMessage & "<li>Only an Administrator can give this role, or make a new one</li>";
+			}
+		}
+
 		// Only admins or authenticated new users can update this.
 		if (application.Udf.isLoggedIn()) {
 
@@ -578,7 +593,7 @@ component displayName="Users" extends="ApiBase" output="false" hint="Blog users 
 			}
 			if (not isValid("email", arguments.email)) {
 				error = true;
-				errorMessage = "<li>Email is not valid</li>";
+				errorMessage = errorMessage & "<li>Email is not valid</li>";
 			}
 			if (len(website) and not isValid("url", arguments.website)) {
 				error = true;
@@ -654,7 +669,8 @@ component displayName="Users" extends="ApiBase" output="false" hint="Blog users 
 					local.saveArgs["twitterUrl"] = arguments.twitterUrl;
 				} // cfif action neq 'insert'
 				local.saveArgs["userName"] = arguments.userName;
-				local.saveArgs["password"] = arguments.password;
+				// Another user's window doesn't get their stored password (2026-12-16): this word back means it wasn't changed.
+				local.saveArgs["password"] = (action neq 'insert' and arguments.password eq "galaxie-password-unchanged") ? "" : arguments.password;
 				local.saveArgs["confirmedPasword"] = arguments.confirmedPasword;
 				local.saveArgs["securityAnswer1"] = arguments.securityAnswer1;
 				local.saveArgs["securityAnswer2"] = arguments.securityAnswer2;
@@ -693,5 +709,11 @@ component displayName="Users" extends="ApiBase" output="false" hint="Blog users 
 		return thisResponse;
 	}
 
-}
+	private void function refuseUnlessManages(required any userId) output="false" hint="Stops the request with a 403 when the signed-in user may not manage this user (2026-12-16; the rule is in models/services/Users.cfc canManageUser)." {
+		if (not application.blog.users.canManageUser(userId=arguments.userId)) {
+			cfheader(statuscode="403");
+			abort;
+		}
+	}
 
+}

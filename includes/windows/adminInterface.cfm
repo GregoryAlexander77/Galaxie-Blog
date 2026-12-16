@@ -1,27 +1,30 @@
 <!--- Which windows can be shown (2026-10-14):
-	- a logged-in user: any window; Blog Options (38) and Blog Settings (39) need the EditServerSetting capability, and so does Integrations (133);
+	- a logged-in user: the windows their role has the capability for (2026-12-16; the list is in models/services/Users.cfc
+	  adminWindowCapabilities). For the others, a note saying what's missing;
 	- otherwise: the login window (0), and the new-user profile (11) when opened from the invite link (login.cfm passes the
 	  invite key as otherArgs1). --->
 <cfscript>
 	param name="URL.adminInterfaceId" default="";
-	adminWindowAllowed = application.Udf.isLoggedIn();
-	if (not adminWindowAllowed and URL.adminInterfaceId eq "0") {
-		adminWindowAllowed = true;
-	}
-	if (not adminWindowAllowed and URL.adminInterfaceId eq "11" and structKeyExists(URL, "optArgs") and structKeyExists(URL, "otherArgs1") and len(trim(URL.otherArgs1)) gte 20) {
+	adminWindowAllowed = URL.adminInterfaceId eq "0";
+	adminWindowRefusal = "";
+	if (URL.adminInterfaceId eq "11" and structKeyExists(URL, "optArgs") and structKeyExists(URL, "otherArgs1") and len(trim(URL.otherArgs1)) gte 20) {
 		invitedUserMatch = ormExecuteQuery("SELECT u.UserId FROM Users u WHERE u.UserName = :userName AND u.Password = :inviteKey AND u.Active = :active", { userName = trim(URL.optArgs), inviteKey = trim(URL.otherArgs1), active = true });
 		adminWindowAllowed = arrayLen(invitedUserMatch) gt 0;
 	}
-	if (adminWindowAllowed and listFind("38,39,40,133", URL.adminInterfaceId) and not (structKeyExists(session, "capabilityList") and listFindNoCase(session.capabilityList, "EditServerSetting"))) {
-		adminWindowAllowed = false;
+	if (not adminWindowAllowed and application.Udf.isLoggedIn()) {
+		// The user window reads this id; a plain whole number, so that it is the same one that is checked.
+		if (URL.adminInterfaceId eq "7" and structKeyExists(URL, "optArgs") and isNumeric(URL.optArgs)) {
+			URL.optArgs = int(URL.optArgs);
+		}
+		adminWindowRefusal = application.blog.users.adminWindowRefusal(URL.adminInterfaceId, URL.optArgs ?: "", URL.otherArgs ?: "");
+		adminWindowAllowed = not len(adminWindowRefusal);
 	}
-	// Plugins (134, 135): EditServerSetting, or a role with the Manage plugins capability (2026-12-10, Roles).
-	if (adminWindowAllowed and listFind("134,135", URL.adminInterfaceId) and not application.blog.plugins.canManage() and not (structKeyExists(session, "capabilityList") and listFindNoCase(session.capabilityList, "EditServerSetting"))) {
-		adminWindowAllowed = false;
-	}
-	// Roles (136, 2026-12-10): Administrators only.
-	if (adminWindowAllowed and URL.adminInterfaceId eq "136" and not listFindNoCase(session.roles ?: "", "Administrator")) {
-		adminWindowAllowed = false;
+	if (len(adminWindowRefusal)) {
+		// Signed in, without the right: say so in the window. (With a 403 the window would stay empty.)
+		cfcontent(reset="true");
+		cfheader(name="X-Galaxie-Refused", value="1");
+		writeOutput('<blockquote class="k-notification-info" style="margin: 20px;"><p><strong>You can''t open this.</strong> ' & encodeForHtml(adminWindowRefusal) & '</p></blockquote>');
+		abort;
 	}
 	if (not adminWindowAllowed) {
 		cfheader(statuscode="403");

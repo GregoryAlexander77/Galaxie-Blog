@@ -498,6 +498,14 @@ component displayName="Settings" extends="ApiBase" output="false" hint="Blog opt
 				error = true;
 				errorMessage = "<li>Either a cfinclude or content must be filled out</li>";
 			}
+			// A template runs on the server, so choosing one needs Manage Settings (2026-12-16). A window that already has this one can still be saved.
+			if (len(trim(arguments.cfincludePath)) and not authorizedCapability('EditServerSetting')) {
+				local.savedPaths = val(arguments.customWindowId) gt 0 ? ormExecuteQuery("SELECT w.CfincludePath FROM CustomWindowContent w WHERE w.CustomWindowContentId = :id", { id: javaCast("int", val(arguments.customWindowId)) }) : [];
+				if (not arrayLen(local.savedPaths) or compare(local.savedPaths[1] ?: "", arguments.cfincludePath) neq 0) {
+					error = true;
+					errorMessage = errorMessage & "<li>The Cfinclude Path can only be set by someone with Manage Settings. Leave it empty and use the content editor</li>";
+				}
+			}
 			/*
 			if (len(arguments.cfincludePath) and not fileExists(expandPath(arguments.cfincludePath))) {
 				error = true;

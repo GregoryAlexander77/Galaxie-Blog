@@ -998,14 +998,182 @@ component displayName="Users" output="true" hint="Blog users, signing in, passwo
 		}
 	}
 
-	public boolean function isCapabilityAuthorized(required string userCapabilities hint="Typically the session capabilities is passed in.", required string authorizedCapability hint="What capability do you want to test.") output="false" hint="Simple wrapper to check session capabilities for authorization." {
-		if (arguments.userCapabilities contains arguments.authorizedCapability) {
-			capabilityAuth = true;
-		} else {
-			capabilityAuth = false;
+	public boolean function isCapabilityAuthorized(required string userCapabilities hint="Typically the session capabilities is passed in.", required string authorizedCapability hint="What capability do you want to test? In a list, any one of them will do (2026-12-16).") output="false" hint="Simple wrapper to check session capabilities for authorization. For drawing a page; api methods use secureFunction (ApiBase.cfc), with the same names." {
+		// Whole names, and its own variable (2026-12-16): it matched part of a name, and two requests at once shared the answer.
+		var capability = "";
+		for (capability in listToArray(arguments.authorizedCapability)) {
+			if (listFindNoCase(arguments.userCapabilities, trim(capability))) {
+				return true;
+			}
 		}
-		return capabilityAuth;
+		return false;
 	}
+
+	// ********************************************************************************************************
+	// 	Who may manage whom (2026-12-16). THE RULE FOR MANAGE USERS (EditUser) IS HERE AND NOWHERE ELSE:
+	// 	an Administrator, and the blog's owner, may manage everyone. Anyone else with Manage Users (eg. a Moderator) may manage every
+	// 	user but the owner, the Administrators, and users whose role has one of protectedCapabilities(); and can't give such a role
+	// 	or make a new one. api/Users.cfc asks before it saves, and the user window (adminWindowRefusal) before it opens.
+	// 	To change the rule, change these functions.
+	// ********************************************************************************************************
+
+	private string function protectedCapabilities() output="false" hint="A role with any of these is treated like the Administrator role: they change the whole site." {
+		return "EditServerSetting,ManagePlugins";
+	}
+
+	public boolean function managesEveryone() output="false" hint="Whether the signed-in user is an Administrator or the blog's owner." {
+		return listFindNoCase(session.roles ?: "", "Administrator") gt 0 or application.blog.plugins.isOwner();
+	}
+
+	private boolean function isProtectedRole(required string roleId) output="false" hint="The Administrator role, or one with a protected capability." {
+		var names = [];
+		if (not isNumeric(arguments.roleId)) {
+			return false;
+		}
+		names = ormExecuteQuery("SELECT r.RoleName FROM Role r WHERE r.RoleId = :roleId", { roleId: javaCast("int", arguments.roleId) });
+		if (arrayLen(names) and names[1] eq "Administrator") {
+			return true;
+		}
+		names = ormExecuteQuery("SELECT rc.CapabilityRef.CapabilityName FROM RoleCapability rc WHERE rc.RoleRef.RoleId = :roleId", { roleId: javaCast("int", arguments.roleId) });
+		return isCapabilityAuthorized(arrayToList(names), protectedCapabilities());
+	}
+
+	private array function roleIdsOfUser(required numeric userId) output="false" {
+		return ormExecuteQuery("SELECT ur.RoleRef.RoleId FROM UserRole ur WHERE ur.UserRef.UserId = :userId", { userId: javaCast("int", arguments.userId) });
+	}
+
+	public boolean function canManageUser(string userId = "", string userName = "") output="false" hint="Whether the signed-in user, who has Manage Users, may open, change or delete this user. Give the id or the user name; a name nobody has is a new user." {
+		var ids = [];
+		var id = 0;
+		var roleId = 0;
+		var owner = [];
+		var ownId = 0;
+		if (managesEveryone()) {
+			return true;
+		}
+		if (len(arguments.userName)) {
+			// Every user of that name, also one that was deleted (inactive).
+			ids = ormExecuteQuery("SELECT u.UserId FROM Users u WHERE lower(u.UserName) = :userName", { userName: lCase(trim(arguments.userName)) });
+		}
+		if (isNumeric(arguments.userId)) {
+			arrayAppend(ids, arguments.userId);
+		}
+		owner = getBlogOwner();
+		ownId = ownUserId();
+		for (id in ids) {
+			if (val(id) eq ownId) {
+				continue;
+			}
+			if (arrayLen(owner) and val(owner[1]["UserId"]) eq val(id)) {
+				return false;
+			}
+			for (roleId in roleIdsOfUser(val(id))) {
+				if (isProtectedRole(roleId)) {
+					return false;
+				}
+			}
+		}
+		return true;
+	}
+
+	public boolean function canGiveRole(string roleId = "", string newRole = "", string userName = "") output="false" hint="Whether the signed-in user, who has Manage Users, may give this user this role, or make a new role while doing so. Their own role can stay as it is." {
+		if (managesEveryone()) {
+			return true;
+		}
+		if (len(trim(arguments.newRole))) {
+			return false;
+		}
+		return not isProtectedRole(arguments.roleId)
+			or (compareNoCase(trim(arguments.userName), trim(session.userName ?: "")) eq 0 and arrayFind(roleIdsOfUser(ownUserId()), val(arguments.roleId)) gt 0);
+	}
+
+	// ********************************************************************************************************
+	// 	What each admin window needs (2026-12-16). Read by includes/windows/adminInterface.cfm before a window opens. Any one of
+	// 	the capabilities will do. A window that isn't listed doesn't open, so a new window has to be added here.
+	// ********************************************************************************************************
+
+	private struct function adminWindowCapabilities() output="false" hint="{ window id: capabilities }. anyone = every signed-in user; Administrator = that role; plugins = who may manage plugins." {
+		var groups = [
+			// The user profile checks whose it is (adminWindowRefusal). 9 asks for a new password again, 35 uploads a picture (the server checks that too).
+			[ "7,9,35", "anyone" ],
+			// Posts and pages, their settings, page collections.
+			[ "5,6,15,22,23,24,42,43,44,46,47,56,57,68,69,71,72", "AddPost,EditPage,EditPost,ReleasePost" ],
+			[ "130,131", "EditPost,ReleasePost" ],
+			[ "12,25,49,50", "AddPost,EditCategory,EditPage,EditPost,ReleasePost" ],
+			[ "55", "EditPage,EditPost,EditTheme,ReleasePost" ],
+			// The editor's own windows: pictures, video, maps, galleries, scenes, inserts. Every screen with an editor opens them.
+			[ "3,4,13,14,16,17,18,19,20,21,45,51,73,74,75,76,77,78,79,80,81,86,93,106,107,108,109,115,119,120,121,122", "AddPost,AssetEditor,EditCategory,EditComment,EditPage,EditPost,EditServerSetting,EditTemplate,EditTheme,EditUser,ReleasePost" ],
+			[ "1,2,62,65,126", "EditComment,EditPost,ReleasePost" ],
+			[ "125", "EditComment" ],
+			[ "26,27", "EditSubscriber" ],
+			// Users, members, bans and the logs.
+			[ "10,28,48,58,59,60,61,63,64,66,67,97,98,103,105,117,118,128,132", "EditUser" ],
+			[ "124", "AddPost,EditCategory,EditPost,EditUser,ReleasePost" ],
+			[ "29,30,31,32,33,34,36,37,52,53,54,82,110", "EditTheme" ],
+			[ "70", "EditPost,EditServerSetting,ReleasePost" ],
+			[ "99,100,101,104,116", "EditPost,ReleasePost" ],
+			// Settings, import, forms, bookings, the shop, integrations.
+			[ "38,39,40,41,83,84,85,87,88,89,90,91,92,94,95,96,111,112,113,114,123,129,133", "EditServerSetting" ],
+			[ "134,135", "plugins" ],
+			[ "8,127,136", "Administrator" ]
+		];
+		var windows = {};
+		var group = [];
+		var id = "";
+		for (group in groups) {
+			for (id in listToArray(group[1])) {
+				windows[id] = group[2];
+			}
+		}
+		return windows;
+	}
+
+	public string function adminWindowRefusal(required string windowId, string optArgs = "", string otherArgs = "") output="false" hint="Why the signed-in user can't open this admin window, as a sentence for them; empty when they can." {
+		var windows = adminWindowCapabilities();
+		var has = session.capabilityList ?: "";
+		var needs = structKeyExists(windows, arguments.windowId) ? windows[arguments.windowId] : "";
+		var labels = [];
+		var choice = {};
+		if (arguments.windowId eq "7" and (arguments.otherArgs eq "addUser" or isNumeric(arguments.optArgs))) {
+			// Another user's window, or a new user. (Without an id the window shows the signed-in user's own profile.)
+			if (arguments.otherArgs neq "addUser" and val(arguments.optArgs) gt 0 and val(arguments.optArgs) eq ownUserId()) {
+				return "";
+			}
+			if (isCapabilityAuthorized(has, "EditUser") and arguments.otherArgs neq "addUser" and not canManageUser(userId = arguments.optArgs)) {
+				return "Only an Administrator can open this user.";
+			}
+			needs = "EditUser";
+		}
+		if (needs eq "anyone") {
+			return "";
+		}
+		if (needs eq "Administrator") {
+			return listFindNoCase(session.roles ?: "", "Administrator") ? "" : "Only an Administrator can open this window.";
+		}
+		if (needs eq "plugins") {
+			if (application.blog.plugins.canManage()) {
+				return "";
+			}
+			// They may look, as before; turning plugins on and off needs Manage Plugins.
+			needs = "EditServerSetting";
+		}
+		if (len(needs) and isCapabilityAuthorized(has, needs)) {
+			return "";
+		}
+		for (choice in getCapabilityChoices()) {
+			if (listFindNoCase(needs, choice.name)) {
+				arrayAppend(labels, choice.label);
+			}
+		}
+		// A long list helps nobody.
+		return ((arrayLen(labels) and arrayLen(labels) lte 4) ? "Your role doesn't include " & arrayToList(labels, " or ") : "Your role doesn't include what this needs") & ". Ask the blog's owner or an Administrator.";
+	}
+
+	private numeric function ownUserId() output="false" hint="The signed-in user's id (the session has only the user name)." {
+		var ids = ormExecuteQuery("SELECT u.UserId FROM Users u WHERE u.UserName = :userName AND u.Active = :active", { userName: session.userName ?: "", active: javaCast("boolean", true) });
+		return arrayLen(ids) ? val(ids[1]) : 0;
+	}
+
 
 	// ********************************************************************************************************
 	// 	The Roles window (window 136, 2026-12-10): every role, what it may do, and who has it. Administrators only (api/Roles.cfc).
