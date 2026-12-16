@@ -84,6 +84,19 @@ component displayName="SignIn" extends="ApiBase" output="false" hint="Signing in
 		if (application.serverProduct eq 'Lucee') { return result; } else { return serializeJSON(result); }
 	}
 
+	remote function ajaxTwoStepMethods() returnformat="json" output="false" hint="The sign-in window's second step (2026-12-16): which ways the person whose password was right has, so the window can offer the passkey. { pending, hasCode, hasPasskey }." {
+		var result = { "pending": false, "hasCode": true, "hasPasskey": false };
+		try {
+			local.twoStep = twoStepObj();
+			if (local.twoStep.pendingStage() eq "code") {
+				result = { "pending": true, "hasCode": local.twoStep.pendingHasCode(), "hasPasskey": local.twoStep.pendingHasPasskey() };
+			}
+		} catch (any cfcatch) {
+		}
+		cfheader(name="Cache-Control", value="no-store");
+		if (application.serverProduct eq 'Lucee') { return result; } else { return serializeJSON(result); }
+	}
+
 	remote function twoStepStatus(any csrfToken = "") returnformat="json" output="false" hint="The user window: whether the signed-in user has two-step sign-in on. { success, on, since }." {
 		var result = { "success": false };
 		if (application.Udf.isLoggedIn() and verifyCsrfToken(arguments.csrfToken)) {

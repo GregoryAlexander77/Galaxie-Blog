@@ -77,7 +77,7 @@
 	  </cfif>
 	</cfif><!---<cfif session.isMobile>--->
 	</table>
-	<!--- Two-step sign-in (2026-11-15, models/TwoStep.cfc): shown instead of the table above once the password is right. --->
+	<!--- Two-step sign-in (2026-11-15, models/TwoStep.cfc): the device days for the window's second step. --->
 	<cfscript>
 		blockClass = HtmlUtilsObj.getKendoClass('');
 		// How long Don't ask again on this device lasts (Sign-in Options, 2026-11-16); 0 hides it.
@@ -90,33 +90,70 @@
 		} catch (any cfcatch) {
 		}
 	</cfscript>
+	<!--- Two-step sign-in (2026-11-15, models/TwoStep.cfc): shown instead of the table above once the password is right.
+	Passkeys (2026-12-16): someone with a passkey gets the passkey card, as on the sign-in page (includes/templates/login.cfm): the
+	prompt opens by itself; a cancelled or failed passkey shows a message and "Retry passkey"; "More options" opens "Authenticator app"
+	and "Recovery code", which show the code box. Someone with only an authenticator app gets the code box straight away. --->
 	<table id="twoStepTable" align="center" class="k-content adminBlocks" width="100%" cellpadding="5" cellspacing="0" border="0" style="table-layout: fixed; display: none;">
 	<colgroup><col style="width: 20%"><col></colgroup>
-	  <tr>
-		<td colspan="2" class="#blockClass#">Open the authenticator app on your phone and type in the 6-digit code it shows for this blog.
+	  <tr class="twoStepWinPasskeyRow" style="display: none;">
+		<td colspan="2" class="#blockClass#"><div class="twoStepWinCard">
+			<div class="twoStepWinIntro">Sign in with your passkey: your fingerprint, face, PIN or phone unlock.</div>
+			<div id="twoStepWinMessage" class="twoStepWinAlert" role="alert"></div>
+			<button type="button" id="twoStepWinPasskey" class="k-button k-primary twoStepWinBig">Use your passkey</button>
+			<div id="twoStepWinMoreBox">
+				<button type="button" id="twoStepWinMore" class="k-button" aria-expanded="false" aria-controls="twoStepWinOptions">More options <span id="twoStepWinMoreArrow">&##9662;</span></button>
+				<div id="twoStepWinOptions" class="twoStepWinOptions" style="display: none;">
+					<button type="button" id="twoStepWinUseApp" class="k-button">Authenticator app</button>
+					<button type="button" id="twoStepWinUseRecovery" class="k-button">Recovery code</button>
+				</div>
+			</div>
+		</div></td>
+	  </tr>
+	  <tr class="twoStepWinCodeRow">
+		<td colspan="2" class="#blockClass#" id="twoStepWinCodeIntro">Open the authenticator app on your phone and type in the 6-digit code it shows for this blog.
 			Lost your phone? Type in one of your recovery codes instead.</td>
 	  </tr>
-	  <tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
-	  <tr>
-		<td class="#blockClass#" align="right"><label for="twoStepCode">Code:</label></td>
+	  <tr class="blockSpacer twoStepWinCodeRow"><td colspan="2" class="border #blockClass#"></td></tr>
+	  <tr class="twoStepWinCodeRow">
+		<td class="#blockClass#" align="right"><label for="twoStepCode" id="twoStepWinCodeLabel">Code:</label></td>
 		<td class="#blockClass#">
 			<!--- No name (2026-11-17): the password step sends this whole form to ajaxLogin, and Adobe ColdFusion refused the extra field. The code is sent on its own by postCode(). --->
 			<input type="text" id="twoStepCode" value="" class="k-textbox" style="width: 150px; letter-spacing: 2px;" inputmode="numeric" autocomplete="one-time-code" maxlength="12" />
-			<cfif ajaxDeviceDays gt 0><div style="margin-top: 6px;"><label><input type="checkbox" id="twoStepRemember" /> Don't ask again on this device for #ajaxDeviceDays# days</label></div></cfif>
 			<div id="twoStepMessage" style="margin-top: 6px; font-weight: bold;"></div>
 		</td>
 	  </tr>
+	  <cfif ajaxDeviceDays gt 0>
+	  <tr>
+		<td class="#blockClass#"></td>
+		<td class="#blockClass#"><label><input type="checkbox" id="twoStepRemember" /> Don't ask again on this device for #ajaxDeviceDays# days</label></td>
+	  </tr>
+	  </cfif>
 	  <tr class="blockSpacer"><td colspan="2" class="#blockClass#"></td></tr>
 	  <cfset blockClass = HtmlUtilsObj.getKendoClass(blockClass)>
 	  <tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
-	  <tr>
+	  <tr class="twoStepWinCodeRow">
 		<td class="#blockClass#"></td>
-		<td class="#blockClass#"><button id="twoStepButton" class="k-button k-primary" type="button">Sign in</button></td>
+		<td class="#blockClass#"><button id="twoStepButton" class="k-button k-primary" type="button">Sign in</button>
+			<button id="twoStepWinBackToPasskey" class="k-button" type="button" style="display: none;">Use a passkey instead</button></td>
 	  </tr>
 	</table>
 	</cfoutput>
 	</form>
 	
+	<style>
+		/* The passkey card (2026-12-16), as on the sign-in page. */
+		#twoStepTable .twoStepWinCard { max-width: 380px; margin: 0 auto; }
+		#twoStepTable .twoStepWinCard .k-button { display: block; width: 100%; box-sizing: border-box; margin: 0 0 10px 0; padding: 9px 12px; font-size: 1.05em; }
+		#twoStepTable .twoStepWinCard .twoStepWinBig { padding: 12px; font-weight: bold; }
+		#twoStepTable .twoStepWinAlert { display: flex; align-items: center; gap: 10px; margin: 0 0 12px 0; padding: 10px 12px; border-radius: 4px;
+			border: 1px solid rgba(205, 45, 60, .45); background: rgba(205, 45, 60, .09); }
+		#twoStepTable .twoStepWinAlert:empty { display: none; }
+		#twoStepTable .twoStepWinAlert::before { content: "!"; flex: none; width: 20px; height: 20px; line-height: 20px; text-align: center; border-radius: 50%;
+			background: #cd2d3c; color: #fff; font-weight: bold; font-size: 14px; }
+		#twoStepTable .twoStepWinOptions { border-top: 1px solid rgba(128, 128, 128, .35); margin-top: 6px; padding-top: 16px; }
+		#twoStepTable .twoStepWinIntro { margin: 0 0 12px 0; }
+	</style>
 	<script>
 		$(document).ready(function() {
 			// !!! Note on the validators, all forms need a name attribute, otherwise the positioning of the messages will not work. --->
@@ -189,12 +226,101 @@
 			});
 		};
 		
-		<!--- Two-step sign-in (2026-11-15): the code step, in the same window. --->
+		<!--- Two-step sign-in (2026-11-15): the code step, in the same window. Passkeys (2026-12-16): the server says which ways this
+		person has (ajaxTwoStepMethods); with a passkey the window shows the passkey card and opens the prompt. --->
+		var twoStepWin = { hasCode: true, hasPasskey: false, busy: false };
+		function twoStepWinShowCode(kind) {
+			$("#twoStepTable .twoStepWinPasskeyRow").hide();
+			$("#twoStepTable .twoStepWinCodeRow").show();
+			$("#twoStepWinBackToPasskey").toggle(twoStepWin.hasPasskey);
+			if (kind === "app") {
+				$("#twoStepWinCodeIntro").text("Open the authenticator app on your phone and type in the 6-digit code it shows for this blog.");
+				$("#twoStepWinCodeLabel").text("Code:"); $("#twoStepCode").attr({ inputmode: "numeric", autocomplete: "one-time-code" });
+			} else if (kind === "") {
+				$("#twoStepWinCodeIntro").text("Open the authenticator app on your phone and type in the 6-digit code it shows for this blog. Lost your phone? Type in one of your recovery codes instead.");
+				$("#twoStepWinCodeLabel").text("Code:"); $("#twoStepCode").attr({ inputmode: "numeric", autocomplete: "one-time-code" });
+			} else if (kind === "recovery") {
+				$("#twoStepWinCodeIntro").text("Type in one of your recovery codes. Each one signs you in once.");
+				$("#twoStepWinCodeLabel").text("Recovery code:"); $("#twoStepCode").attr({ inputmode: "text", autocomplete: "off" });
+			}
+			$("#twoStepMessage").text("");
+			$("#twoStepCode").val("").focus();
+		}
+		function twoStepWinShowPasskey() {
+			$("#twoStepTable .twoStepWinCodeRow").hide();
+			$("#twoStepTable .twoStepWinPasskeyRow").show();
+			$("#twoStepWinMoreBox").toggle(twoStepWin.hasCode);
+			twoStepWinToggleMore(false);
+		}
+		function twoStepWinToggleMore(open) {
+			$("#twoStepWinOptions").toggle(open);
+			$("#twoStepWinMore").attr("aria-expanded", open ? "true" : "false");
+			$("#twoStepWinMoreArrow").html(open ? "&#9652;" : "&#9662;");
+		}
 		function showCodeStep() {
 			$("#ajaxLogin > table").first().hide();
 			$("#twoStepTable").show();
-			$("#twoStepCode").val("").focus();
+			$("#twoStepWinMessage").text(""); $("#twoStepWinPasskey").text("Use your passkey").prop("disabled", false);
+			twoStepWin.hasCode = true; twoStepWin.hasPasskey = false;
+			jQuery.ajax({ type: "post", url: "<cfoutput>#application.baseUrl#</cfoutput>/api/SignIn.cfc?method=ajaxTwoStepMethods", dataType: "json" })
+				.done(function (r) {
+					if (typeof r === "string") { try { r = JSON.parse(r); } catch (e) { r = {}; } }
+					if (r && r.pending) { twoStepWin.hasCode = !!r.hasCode; twoStepWin.hasPasskey = !!r.hasPasskey; }
+				})
+				.always(function () {
+					var canUse = !!(window.PublicKeyCredential && navigator.credentials);
+					if (twoStepWin.hasPasskey && canUse) { twoStepWinShowPasskey(); twoStepWinUsePasskey(true); }
+					else if (twoStepWin.hasPasskey && !twoStepWin.hasCode) { twoStepWinShowPasskey(); $("#twoStepWinPasskey").prop("disabled", true); $("#twoStepWinMessage").text("This browser can't use passkeys."); }
+					else { twoStepWin.hasPasskey = twoStepWin.hasPasskey && canUse; twoStepWinShowCode(""); }
+				});
 		}
+		function twoStepWinB64(v) { var s = String(v).replace(/-/g, "+").replace(/_/g, "/"); while (s.length % 4) { s += "="; } var b = atob(s), a = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) { a[i] = b.charCodeAt(i); } return a.buffer; }
+		function twoStepWinB64url(buf) { var a = new Uint8Array(buf), b = ""; for (var i = 0; i < a.length; i++) { b += String.fromCharCode(a[i]); } return btoa(b).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); }
+		function twoStepWinPost(method, data) {
+			return fetch("<cfoutput>#application.baseUrl#</cfoutput>/api/SignIn.cfc?method=" + method, { method: "POST", credentials: "same-origin",
+				headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams(data) })
+				.then(function (r) { return r.json(); }).then(function (r) { if (typeof r === "string") { try { r = JSON.parse(r); } catch (e) { r = {}; } } return r; });
+		}
+		function twoStepWinFailed(message) {
+			twoStepWin.busy = false;
+			// The code step ran out or had too many tries: back to the user name and password.
+			if (/sign in again/i.test(message)) { backToPassword(message); return; }
+			$("#twoStepWinMessage").text(message); $("#twoStepWinPasskey").text("Retry passkey").prop("disabled", false);
+		}
+		function twoStepWinUsePasskey(automatic) {
+			if (twoStepWin.busy) { return; }
+			var started = Date.now(), button = $("#twoStepWinPasskey");
+			twoStepWin.busy = true; button.prop("disabled", true).text("Waiting for your passkey..."); $("#twoStepWinMessage").text("");
+			twoStepWinPost("adminPasskeyPendingOptions", {}).then(function (r) {
+				if (!r || !r.success) { throw new Error((r && r.message) || "That took too long. Please sign in again."); }
+				var o = r.options;
+				started = Date.now();
+				return navigator.credentials.get({ publicKey: { challenge: twoStepWinB64(o.challenge), rpId: o.rpId, timeout: o.timeout, userVerification: "preferred",
+					allowCredentials: (o.allowCredentials || []).map(function (id) { return { type: "public-key", id: twoStepWinB64(id) }; }) } });
+			}).then(function (cred) {
+				return twoStepWinPost("adminPasskeyPendingFinish", { remember: $("#twoStepRemember").is(":checked") ? "true" : "false", credential: JSON.stringify({
+					id: cred.id, clientDataJSON: twoStepWinB64url(cred.response.clientDataJSON), authenticatorData: twoStepWinB64url(cred.response.authenticatorData), signature: twoStepWinB64url(cred.response.signature) }) });
+			}).then(function (r) {
+				if (r && r.success) {
+					twoStepWin.busy = false;
+					jQuery('#loginWindow').kendoWindow('destroy');
+					if (typeof window.galaxieSignedBackIn === "function") { window.galaxieSignedBackIn(); }
+					return;
+				}
+				twoStepWinFailed((r && r.message) || "That passkey couldn't sign you in.");
+			}).catch(function (e) {
+				var cancelled = e && e.name === "NotAllowedError";
+				// A browser that won't open the prompt without a click (some Safari versions) refuses at once: the button is there to click.
+				if (automatic && cancelled && Date.now() - started < 1000) { twoStepWin.busy = false; button.prop("disabled", false).text("Use your passkey"); return; }
+				twoStepWinFailed(cancelled ? "The passkey wasn't used: it was cancelled, or took too long." : ((e && e.message) || "The passkey didn't work."));
+			});
+		}
+		$(document).off(".twoStepWin")
+			.on("click.twoStepWin", "#twoStepWinPasskey", function (e) { e.preventDefault(); twoStepWinUsePasskey(false); })
+			.on("click.twoStepWin", "#twoStepWinMore", function (e) { e.preventDefault(); twoStepWinToggleMore(!$("#twoStepWinOptions").is(":visible")); })
+			.on("click.twoStepWin", "#twoStepWinUseApp", function (e) { e.preventDefault(); twoStepWinShowCode("app"); })
+			.on("click.twoStepWin", "#twoStepWinUseRecovery", function (e) { e.preventDefault(); twoStepWinShowCode("recovery"); })
+			.on("click.twoStepWin", "#twoStepWinBackToPasskey", function (e) { e.preventDefault(); twoStepWinShowPasskey(); twoStepWinUsePasskey(false); });
 		function backToPassword(message) {
 			$("#twoStepTable").hide();
 			$("#ajaxLogin > table").first().show();
