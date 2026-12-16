@@ -479,7 +479,6 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 		before handing off to anything that relies on plain (non-cfoutput) HTML output, or that output would be
 		silently swallowed too. */
 		var outputSuppressionEnabled = true;
-		var init = "";
 		if (structKeyExists(session, "outputSuppressionEnabled")) {
 			outputSuppressionEnabled = session.outputSuppressionEnabled;
 		}
@@ -492,6 +491,15 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 
 		// Requests for templates in the /admin/ folder are handled by the admin logic (logon, session flags, etc.) instead of the site logic below.
 		if (isAdminRequest()) {
+			/* The first page opened after a restart can be an admin page (2026-12-16). Nothing had been set up yet then, so the admin
+			answered "This site is not available right now" (503) until someone opened the home page. */
+			if (not structKeyExists(application, "init") or not structKeyExists(application, "Udf")) {
+				// A blog that isn't installed yet: the home page leads to the installer. Its folder comes from this address, as getBaseUrl() doesn't know it before the installation.
+				if (variables.reinstallIni or variables.reinstallDb or not isBoolean(getInstalled()) or not getInstalled()) {
+					location(url="#reReplaceNoCase(cgi.script_name, '^(.*)/admin/.*$', '\1')#/index.cfm", addToken=false);
+				}
+				prepareBlog();
+			}
 			/* adminRequestStart() (and everything the admin interface renders afterward) relies on plain HTML
 			output throughout, not exclusively cfoutput-wrapped content - reset before handing off, so none of
 			that gets silently suppressed by the setting above. */
@@ -501,6 +509,30 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 			adminRequestStart();
 			return true;
 		}
+
+		// The settings, the Blog and BlogOption rows and the application's components.
+		prepareBlog();
+
+		// If the database is too old for the site to run (see the function), visitors get a 'being updated' page until the database is updated. This is done last, after every application setting has been read, as the administrative site (which the administrator is sent to) and the error handler need those settings.
+		databaseUpdateGate();
+
+		// A post's address on the blog it was imported from (WordPress and others) sends visitors to its new address.
+		moveOldAddress();
+
+		// Intranet mode (2026-11-19, members-only step 5): the whole site only for signed-in people.
+		intranetGate();
+
+		// Closing half of the pair at the top of this function - restore normal output before the real
+		// (non-admin) page template takes over, which relies on plain HTML output throughout.
+		setting enablecfoutputonly="false";
+
+		// A custom feed's address (2026-12-14), eg. /feed/photography: answered here, before index.cfm starts the page.
+		customFeedRequest();
+
+	}
+
+	private void function prepareBlog() output="true" hint="Everything the blog needs before a page can run. Every page of the site runs it; an admin page runs it only when it is the first page after a start (2026-12-16)." {
+		var init = "";
 
 		// Error emails and the error/lock storm trackers.
 		setUpErrorThrottle();
@@ -519,22 +551,6 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 		if (not isDefined("application.init")) {
 			init = this.applicationInit();
 		}
-
-		// If the database is too old for the site to run (see the function), visitors get a 'being updated' page until the database is updated. This is done last, after every application setting has been read, as the administrative site (which the administrator is sent to) and the error handler need those settings.
-		databaseUpdateGate();
-
-		// A post's address on the blog it was imported from (WordPress and others) sends visitors to its new address.
-		moveOldAddress();
-
-		// Intranet mode (2026-11-19, members-only step 5): the whole site only for signed-in people.
-		intranetGate();
-
-		// Closing half of the pair at the top of this function - restore normal output before the real
-		// (non-admin) page template takes over, which relies on plain HTML output throughout.
-		setting enablecfoutputonly="false";
-
-		// A custom feed's address (2026-12-14), eg. /feed/photography: answered here, before index.cfm starts the page.
-		customFeedRequest();
 
 	}
 
@@ -748,11 +764,14 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 		redirectToCanonicalHost();
 		// And get the base URL
 		application.baseUrl = getBaseUrl();
-		// ?theme= belongs on the home page only - see moveThemeToHomeOnly() above OnRequestStart.
-		moveThemeToHomeOnly();
-		// A month archive belongs on the home page, and file probes through index.cfm stop here - see the functions above OnRequestStart.
-		moveMonthArchiveToHome();
-		stopFileProbes();
+		// These are about the site's own pages, not the admin's.
+		if (not isAdminRequest()) {
+			// ?theme= belongs on the home page only - see moveThemeToHomeOnly() above OnRequestStart.
+			moveThemeToHomeOnly();
+			// A month archive belongs on the home page, and file probes through index.cfm stop here - see the functions above OnRequestStart.
+			moveMonthArchiveToHome();
+			stopFileProbes();
+		}
 		application.baseTemplatePath = getBaseTemplatePath();
 		// Set the common component paths
 		application.baseProxyUrl = getBaseProxyUrl();
