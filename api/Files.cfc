@@ -1,6 +1,6 @@
 /*
 	Files (2026-12-16): what the file manager window (Tools > Files, window 137, admin/adminInterface/fileManager.cfm) calls. Every
-	call needs a signed-in user with the Edit Site capability (EditServerSetting), the window's CSRF token, and two-step sign-in
+	call needs a signed-in user with the Manage Files capability (EditFile), the window's CSRF token, and two-step sign-in
 	set up (an authenticator app or a passkey). Who may write where, the code level, backups and the log are in
 	models/services/FileManager.cfc; the template cache in models/services/TemplateCache.cfc.
 */
@@ -15,7 +15,7 @@ component displayName="Files" extends="ApiBase" output="false" hint="The file ma
 	}
 
 	private string function gate(required string csrfToken) output="false" hint="Empty when the call may go on, otherwise the answer to send." {
-		secureFunction("EditServerSetting");
+		secureFunction("EditFile");
 		if (not len(arguments.csrfToken) or not verifyCsrfToken(arguments.csrfToken)) {
 			return answer({ "success": false, "message": "Your session ran out. Sign in again and try once more." });
 		}
@@ -39,7 +39,7 @@ component displayName="Files" extends="ApiBase" output="false" hint="The file ma
 		fm = files();
 		ctx = fm.context();
 		return answer({
-			"success": true, "owner": ctx.owner, "fresh": ctx.fresh, "level": fm.level(),
+			"success": true, "owner": ctx.owner, "themes": ctx.themes, "plugins": ctx.plugins, "fresh": ctx.fresh, "level": fm.level(),
 			"hasCode": fm.twoStep().isOn(val(session.userId ?: 0)), "hasPasskey": fm.twoStep().hasPasskeys(val(session.userId ?: 0)),
 			"engine": fm.templateCache().engine(), "backupFolder": ctx.owner ? fm.backupRoot() : ""
 		});
@@ -130,7 +130,7 @@ component displayName="Files" extends="ApiBase" output="false" hint="The file ma
 
 	remote void function download(string ticket = "") output="true" hint="Sends what a ticket stands for. The ticket belongs to this session and works once." {
 		var ready = {};
-		secureFunction("EditServerSetting");
+		secureFunction("EditFile");
 		setting requesttimeout="600";
 		ready = files().takeTicket(reReplace(arguments.ticket, "[^a-f0-9]", "", "all"));
 		if (not ready.success) {
@@ -177,7 +177,7 @@ component displayName="Files" extends="ApiBase" output="false" hint="The file ma
 	remote string function readLog(string csrfToken = "") returnformat="plain" output="false" {
 		var stop = gate(arguments.csrfToken);
 		if (len(stop)) { return stop; }
-		return answer({ "success": true, "rows": files().readLog(300) });
+		return answer({ "success": true, "rows": files().readLog(300, files().context().owner ? "" : (session.userName ?: "-")) });
 	}
 
 	/* A fresh second step: a code from the app, or a passkey. */
@@ -226,7 +226,7 @@ component displayName="Files" extends="ApiBase" output="false" hint="The file ma
 	}
 
 	remote string function confirmLevel(string csrfToken = "", string token = "") returnformat="plain" output="false" hint="The emailed link's page (admin/fileManagerConfirm.cfm) posts here." {
-		secureFunction("EditServerSetting");
+		secureFunction("EditFile");
 		if (not len(arguments.csrfToken) or not verifyCsrfToken(arguments.csrfToken)) {
 			return answer({ "success": false, "message": "Your session ran out. Sign in again and open the link once more." });
 		}

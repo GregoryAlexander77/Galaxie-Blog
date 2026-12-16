@@ -35,9 +35,9 @@ to check them, so the owner presses Confirm, which posts to api/Files.cfc confir
 	<cfelse>
 		<p>Turn code uploads in Files up to <b>#encodeForHtml(fmPending.label)#</b>?</p>
 		<cfif fmPending.level eq "everywhere">
-			<p>Whole site lets you change any file of the blog with Files. It turns itself off after 60 minutes, and you can turn it off sooner in Files.</p>
+			<p>Whole site lets you change any file of the blog with Files. People whose role has Manage Plugins can change plugins, and those with Manage Themes can change styles and scripts in the theme folders. It turns itself off after 60 minutes, and you can turn it off sooner in Files.</p>
 		<cfelse>
-			<p>You will be able to upload and change files in the plugins folder. The template cache is cleared and the plugins are made again after each upload.</p>
+			<p>You, and people whose role has Manage Plugins, will be able to upload and change files in the plugins folder. The template cache is cleared and the plugins are made again after each upload.</p>
 		</cfif>
 		<p>If you didn't ask for this, close this page: nothing changes. Then change your password.</p>
 		<p><button type="button" id="fmConfirm">Confirm</button></p>

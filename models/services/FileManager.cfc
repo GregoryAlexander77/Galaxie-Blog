@@ -3,12 +3,19 @@
 	upload by drag and drop, unzip a zip after a preview, download files, folders and backups, rename, move and delete, and clear
 	the template cache for files. It replaces Raymond Camden's admin/filemanager.cfm from BlogCFC (removed in 5.3).
 
-	Who may do what. api/Files.cfc checks the CSRF token, the Edit Site capability (EditServerSetting) and that the user has
-	two-step sign-in (an authenticator app or a passkey) before it calls anything here.
-		Media      pictures, fonts, video, sound, captions, PDFs and zips, in the media folders (enclosures, images, assets/images,
-		           assets/fonts, assets/enclosures). Anyone who may open Files.
-		Code       .cfm, .cfc, .bx, .js, .css, .json and the like. Only the blog's owner, only after a fresh second step (a code
-		           from their app or a passkey, good for 15 minutes, TwoStep.cfc isFresh), and only where the code level reaches:
+	Who may do what. api/Files.cfc checks the CSRF token, the Manage Files capability (EditFile, in Roles) and that the user has
+	two-step sign-in (an authenticator app or a passkey) before it calls anything here. Roles (2026-12-16, owner) then say which
+	folders a person works in. The other folders aren't listed for them, and the server refuses them too (canSee, writeProblem):
+		Manage Files    (EditFile)       the media folders: enclosures, images, assets/images, assets/enclosures
+		Manage Themes   (EditTheme)      also the theme folders (themeRoots): CSS, fonts and the themes' own pictures
+		Manage Plugins  (ManagePlugins)  also plugins/
+		The owner                        everything; alone in the code level, backups, restore, export, and downloading CFML source
+	And what they may put there:
+		Media      pictures, fonts, video, sound, captions, PDFs and zips, in the media and theme folders.
+		Code       .cfm, .cfc, .bx, .js, .css, .json and the like, only after a fresh second step (a code from their app or a
+		           passkey, good for 15 minutes, TwoStep.cfc isFresh), and only where the code level reaches. Manage Plugins: in
+		           plugins/. Manage Themes: styles and scripts (never CFML) in the theme folders, with Whole site on. Anywhere
+		           else: the owner.
 		               off         nowhere (the default)
 		               plugins     the plugins folder
 		               everywhere  the whole blog folder (Whole site). It turns itself off after 60 minutes.
@@ -34,7 +41,9 @@ component displayName="FileManager" output="false" hint="The file manager (Tools
 	variables.neverExtensions = "jsp,jspx,jsw,jsv,jspf,class,jar,war,ear,exe,dll,com,bat,cmd,ps1,psm1,vbs,sh,php,php3,php4,php5,phtml,phar,asp,aspx,ascx,ashx,asmx,axd,cer,cshtml,vbhtml,shtml,shtm,stm,pl,py,cgi,rb,config,ini,htaccess,htpasswd,key,pem,pfx,p12,crt,env,log";
 	variables.neverNames = "web.config,.htaccess,.htpasswd,.user.ini,cfadmin.json,galaxie.ini.cfm,galaxie.ini,.env,server.json,.cfconfig.json";
 	variables.neverFolders = "config,.git,.github,WEB-INF,META-INF,cache,lucee-server,lucee-web,.cfusion,node_modules";
-	variables.mediaRoots = "enclosures,images,assets/images,assets/fonts,assets/enclosures";
+	variables.mediaRoots = "enclosures,images,assets/images,assets/enclosures";
+	// The themes' own folders, also those inside a media folder: Manage Themes. images/footer is made by the theme editor.
+	variables.themeRoots = "assets/css,assets/fonts,images/background,images/bg,images/borders,images/corner,images/divider,images/footer,images/header,images/logo,images/separator";
 	variables.maxFileBytes = 100 * 1024 * 1024;
 	variables.maxZipFiles = 3000;
 	variables.maxZipBytes = 300 * 1024 * 1024;
@@ -145,15 +154,48 @@ component displayName="FileManager" output="false" hint="The file manager (Tools
 		return "refused";
 	}
 
-	public boolean function inMediaFolder(required string rel) output="false" {
+	public boolean function inMediaFolder(required string rel) output="false" hint="In a folder for media: a media folder or a theme folder." {
+		return len(rootOf(clean(arguments.rel))) gt 0;
+	}
+
+	public string function areaOf(required string rel) output="false" hint="media, theme, plugins or other: which capability a path belongs to." {
 		var p = clean(arguments.rel);
+		var r = rootOf(p);
+		if (p eq "plugins" or inPlugins(p)) {
+			return "plugins";
+		}
+		return not len(r) ? "other" : (listFindNoCase(variables.themeRoots, r) ? "theme" : "media");
+	}
+
+	public boolean function canSee(required string rel, required boolean isFolder, struct ctx = {}) output="false" hint="Whether the signed-in user's role includes this file or folder. What it doesn't include isn't listed." {
+		var p = clean(arguments.rel);
+		var c = structIsEmpty(arguments.ctx) ? context() : arguments.ctx;
 		var r = "";
-		for (r in listToArray(variables.mediaRoots)) {
-			if (p eq r or left(p, len(r) + 1) eq r & "/") {
-				return true;
+		if (c.owner or (arguments.isFolder and not len(p))) {
+			return true;
+		}
+		switch (areaOf(p)) {
+			case "media": return true;
+			case "theme": return c.themes;
+			case "plugins": return c.plugins;
+		}
+		// A folder on the way to one they may see (assets, for assets/images).
+		if (arguments.isFolder) {
+			for (r in listToArray(variables.mediaRoots & (c.themes ? "," & variables.themeRoots : ""))) {
+				if (left(r, len(p) + 1) eq p & "/") {
+					return true;
+				}
 			}
 		}
 		return false;
+	}
+
+	public string function roleProblem(required string rel) output="false" hint="Why this path isn't in the signed-in user's role, and who can open it." {
+		switch (areaOf(arguments.rel)) {
+			case "theme": return "Your role doesn't include the theme folders. An administrator can add Manage Themes to it in Roles.";
+			case "plugins": return "Your role doesn't include the plugins folder. The blog's owner can add Manage Plugins to it in Roles.";
+		}
+		return "Only the blog's owner can work in that folder.";
 	}
 
 	public boolean function inPlugins(required string rel) output="false" {
@@ -174,10 +216,25 @@ component displayName="FileManager" output="false" hint="The file manager (Tools
 		Who may write where
 	***************************************************************************************************************** */
 
-	public struct function context() output="false" hint="{ owner, fresh, level } for the signed-in user." {
+	public struct function context() output="false" hint="{ owner, files, themes, plugins, fresh, level } for the signed-in user." {
 		var owner = false;
 		try { owner = application.blog.plugins.isOwner(); } catch (any ownerError) {}
-		return { "owner": owner, "fresh": owner and twoStep().isFresh("files"), "level": level().effective };
+		return {
+			"owner": owner, "files": hasCapability("EditFile"),
+			"themes": owner or hasCapability("EditTheme"),
+			"plugins": hasCapability("ManagePlugins"),
+			"fresh": twoStep().isFresh("files"), "level": level().effective
+		};
+	}
+
+	private boolean function hasCapability(required string capability) output="false" hint="The only place Files asks about a role. It asks the blog's own checks: Plugins.cfc canManage() for Manage Plugins (the owner always may), otherwise the one behind secureFunction (api/ApiBase.cfc authorizedCapability). Not Users.cfc isCapabilityAuthorized: it keeps its answer in a variable that every request shares." {
+		if (arguments.capability eq "ManagePlugins") {
+			return application.blog.plugins.canManage();
+		}
+		if (not structKeyExists(request, "galaxieCapabilityCheck")) {
+			request.galaxieCapabilityCheck = createObject("component", application.apiComponentPath & ".ApiBase");
+		}
+		return application.Udf.isLoggedIn() and request.galaxieCapabilityCheck.authorizedCapability(arguments.capability);
 	}
 
 	public string function writeProblem(required string rel, required boolean isFolder, struct ctx = {}) output="false" hint="Empty when the signed-in user may write (add, replace, rename, move or delete) this path, otherwise why not." {
@@ -190,8 +247,11 @@ component displayName="FileManager" output="false" hint="The file manager (Tools
 		if (isHidden(p)) {
 			return "Files can't change anything in that folder.";
 		}
+		if (not canSee(p, arguments.isFolder, c)) {
+			return roleProblem(p);
+		}
 		if (arguments.isFolder) {
-			if (inMediaFolder(p) and listLen(p, "/") gt listLen(mediaRootOf(p), "/")) {
+			if (inMediaFolder(p) and listLen(p, "/") gt listLen(rootOf(p), "/")) {
 				return "";
 			}
 			return codeProblem(p, c);
@@ -206,10 +266,10 @@ component displayName="FileManager" output="false" hint="The file manager (Tools
 		return codeProblem(p, c);
 	}
 
-	private string function mediaRootOf(required string rel) output="false" {
+	private string function rootOf(required string rel) output="false" hint="The media or theme folder that a path is in (the deepest one), or empty." {
 		var r = "";
 		var best = "";
-		for (r in listToArray(variables.mediaRoots)) {
+		for (r in listToArray(variables.mediaRoots & "," & variables.themeRoots)) {
 			if ((arguments.rel eq r or left(arguments.rel, len(r) + 1) eq r & "/") and len(r) gt len(best)) {
 				best = r;
 			}
@@ -218,11 +278,21 @@ component displayName="FileManager" output="false" hint="The file manager (Tools
 	}
 
 	private string function codeProblem(required string rel, required struct ctx) output="false" {
+		var area = areaOf(arguments.rel);
 		if (not arguments.ctx.owner) {
-			return "Only the blog's owner can change files outside the media folders.";
+			// Roles open plugins/ and the theme folders to code, never further than the owner's code level.
+			if (area eq "media" or area eq "other") {
+				return "Only the blog's owner can change code files here.";
+			}
+			if (area eq "theme" and listFindNoCase(variables.sourceExtensions, extOf(arguments.rel))) {
+				return "Only the blog's owner can put .cfm and .cfc files in the theme folders.";
+			}
+			if (area eq "theme" and arguments.ctx.level neq "everywhere") {
+				return "Style and script files in the theme folders can be changed only while the blog's owner has Whole site on (Files, Settings).";
+			}
 		}
 		if (arguments.ctx.level eq "off") {
-			return "Code uploads are off. The owner can turn them on in Files, Settings.";
+			return area eq "plugins" and not arguments.ctx.owner ? "Plugin uploads are off. The blog's owner can turn them on in Files, Settings." : "Code uploads are off. The owner can turn them on in Files, Settings.";
 		}
 		if (arguments.ctx.level eq "plugins" and not inPlugins(arguments.rel)) {
 			return "Code uploads reach the plugins folder only. Turn on Whole site in Files, Settings, to change other folders.";
@@ -235,7 +305,7 @@ component displayName="FileManager" output="false" hint="The file manager (Tools
 
 	public boolean function canDownload(required string rel, struct ctx = {}) output="false" {
 		var c = structIsEmpty(arguments.ctx) ? context() : arguments.ctx;
-		if (isHidden(arguments.rel) or not len(fullPath(arguments.rel))) {
+		if (isHidden(arguments.rel) or not len(fullPath(arguments.rel)) or not canSee(arguments.rel, directoryExists(fullPath(arguments.rel)), c)) {
 			return false;
 		}
 		if (listFindNoCase(variables.sourceExtensions, extOf(arguments.rel))) {
@@ -254,10 +324,15 @@ component displayName="FileManager" output="false" hint="The file manager (Tools
 		var rows = "";
 		var out = { "success": true, "path": p, "folders": [], "files": [], "message": "", "canAdd": false, "canAddCode": false };
 		var c = context();
+		var leftOut = false;
+		var codeHere = "";
 		var childRel = "";
 		var problem = "";
 		if (not len(full) or not directoryExists(full) or (len(p) and isHidden(p))) {
 			return { "success": false, "message": "That folder isn't there." };
+		}
+		if (not canSee(p, true, c)) {
+			return { "success": false, "message": roleProblem(p) };
 		}
 		rows = directoryList(full, false, "query");
 		cfloop(query="rows") {
@@ -265,8 +340,14 @@ component displayName="FileManager" output="false" hint="The file manager (Tools
 			if (isHidden(childRel)) {
 				continue;
 			}
+			// Not in their role: not shown at all (2026-12-16, owner).
+			if (not canSee(childRel, rows.type eq "Dir", c)) {
+				leftOut = true;
+				continue;
+			}
 			if (rows.type eq "Dir") {
-				arrayAppend(out.folders, { "name": rows.name, "path": childRel, "writable": not len(writeProblem(childRel, true, c)) });
+				problem = writeProblem(childRel, true, c);
+				arrayAppend(out.folders, { "name": rows.name, "path": childRel, "writable": not len(problem) or problem eq "fresh", "download": true });
 			} else {
 				problem = writeProblem(childRel, false, c);
 				arrayAppend(out.files, {
@@ -281,9 +362,19 @@ component displayName="FileManager" output="false" hint="The file manager (Tools
 		arraySort(out.folders, function (a, b) { return compareNoCase(a.name, b.name); });
 		arraySort(out.files, function (a, b) { return compareNoCase(a.name, b.name); });
 		// What may be added here: media in a media folder; code where the code level reaches.
-		out.canAdd = inMediaFolder(p) or not len(codeProblem(p & "/x", c)) or codeProblem(p & "/x", c) eq "fresh";
-		out.canAddCode = not len(codeProblem(p & "/x", c)) or codeProblem(p & "/x", c) eq "fresh";
-		out["needsFresh"] = codeProblem(p & "/x", c) eq "fresh";
+		codeHere = codeProblem(p & "/x", c);
+		out.canAddCode = not len(codeHere) or codeHere eq "fresh";
+		out.canAdd = inMediaFolder(p) or out.canAddCode;
+		out["needsFresh"] = codeHere eq "fresh";
+		// Why something is missing here, for the window to say: only when it matters.
+		out["hint"] = "";
+		if (not c.owner) {
+			if (areaOf(p) eq "plugins" and not out.canAddCode) {
+				out["hint"] = codeHere;
+			} else if (leftOut and not arrayLen(out.folders) and not arrayLen(out.files)) {
+				out["hint"] = "What is in this folder isn't included in your role. An administrator can change that in Roles.";
+			}
+		}
 		return out;
 	}
 
@@ -291,12 +382,13 @@ component displayName="FileManager" output="false" hint="The file manager (Tools
 		var p = clean(arguments.rel);
 		var full = fullPath(p);
 		var info = {};
-		if (not len(full) or isHidden(p) or not fileExists(full)) {
+		var c = context();
+		if (not len(full) or isHidden(p) or not fileExists(full) or not canSee(p, false, c)) {
 			return { "success": false, "message": "That file isn't there." };
 		}
 		info = getFileInfo(full);
 		return { "success": true, "name": listLast(p, "/"), "path": p, "size": javaCast("long", info.size), "modified": iso(info.lastModified),
-			"kind": kindOf(p), "backups": backupsOf(p) };
+			"kind": kindOf(p), "backups": c.owner ? backupsOf(p) : [] };
 	}
 
 	/* ****************************************************************************************************************
@@ -688,9 +780,18 @@ component displayName="FileManager" output="false" hint="The file manager (Tools
 		var p = "";
 		var plugins = false;
 		var result = {};
+		var c = context();
+		var problem = "";
 		for (p in arguments.rels) {
 			p = clean(p);
 			if (len(p) and not isHidden(p) and len(fullPath(p))) {
+				// The owner may clear any file. Anyone else: what they may change.
+				if (not c.owner) {
+					problem = writeProblem(p eq "plugins" ? "plugins/x.cfm" : p, p neq "plugins" and directoryExists(fullPath(p)), c);
+					if (len(problem) and problem neq "fresh") {
+						return { "success": false, "message": "You can clear the cache only for files you can change." };
+					}
+				}
 				arrayAppend(picked, p);
 				if (inPlugins(p) or p eq "plugins") { plugins = true; }
 			}
@@ -704,6 +805,9 @@ component displayName="FileManager" output="false" hint="The file manager (Tools
 	}
 
 	public struct function reloadPlugins() output="false" {
+		if (not context().plugins) {
+			return { "success": false, "message": roleProblem("plugins") };
+		}
 		templateCache().reloadPlugins();
 		logAction("reload-plugins", "plugins", 0, "", "");
 		return { "success": true, "message": "The plugins are made again on the next request." };
@@ -730,8 +834,12 @@ component displayName="FileManager" output="false" hint="The file manager (Tools
 				arrayAppend(picked, p);
 				continue;
 			}
+			// First: a path that doesn't resolve is refused. BoxLang says an empty path exists, and would list some other folder.
+			if (not len(fullPath(p))) {
+				return { "success": false, "message": "You can't download that." };
+			}
 			if (len(p) and not canDownload(p, c)) {
-				return { "success": false, "message": "You can't download " & p & "." };
+				return { "success": false, "message": canSee(p, directoryExists(fullPath(p)), c) ? "You can't download " & p & "." : roleProblem(p) };
 			}
 			if (not fileExists(fullPath(p)) and not directoryExists(fullPath(p))) {
 				return { "success": false, "message": p & " isn't there." };
@@ -1288,12 +1396,12 @@ component displayName="FileManager" output="false" hint="The file manager (Tools
 		}
 	}
 
-	public array function readLog(numeric limit = 200) output="false" hint="The newest first: [{ when, user, ip, action, path, bytes, detail }]" {
+	public array function readLog(numeric limit = 200, string onlyUser = "") output="false" hint="The newest first: [{ when, user, ip, action, path, bytes, detail }]. onlyUser: that person's own entries." {
 		var rows = "";
 		var out = [];
 		ensureTable();
-		rows = queryExecute("SELECT FileLogId, UserName, IpAddress, Action, Path, Bytes, Detail, Created FROM FileLog WHERE BlogRef = :blogId ORDER BY FileLogId DESC",
-			{ blogId = { value = application.BlogDbObj.getBlogId(), cfsqltype = "cf_sql_integer" } }, { maxrows = arguments.limit });
+		rows = queryExecute("SELECT FileLogId, UserName, IpAddress, Action, Path, Bytes, Detail, Created FROM FileLog WHERE BlogRef = :blogId" & (len(arguments.onlyUser) ? " AND UserName = :onlyUser" : "") & " ORDER BY FileLogId DESC",
+			len(arguments.onlyUser) ? { blogId = { value = application.BlogDbObj.getBlogId(), cfsqltype = "cf_sql_integer" }, onlyUser = { value = arguments.onlyUser, cfsqltype = "cf_sql_varchar" } } : { blogId = { value = application.BlogDbObj.getBlogId(), cfsqltype = "cf_sql_integer" } }, { maxrows = arguments.limit });
 		cfloop(query="rows") {
 			arrayAppend(out, { "when": iso(rows.Created), "user": rows.UserName, "ip": rows.IpAddress, "action": rows.Action, "path": rows.Path, "bytes": javaCast("long", val(rows.Bytes)), "detail": rows.Detail ?: "" });
 		}

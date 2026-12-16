@@ -2,10 +2,17 @@
 breadcrumb, folders on the left, files in the middle as a list or tiles, details on the right), built from Kendo Core's Splitter,
 ContextMenu and buttons, since the FileManager widget itself is in the paid Kendo UI. Drop files from your computer on the files to
 upload them; a zip shows what it would add and replace before it is unzipped. Everything is done by api/Files.cfc; who may change
-what, backups and the log are in models/services/FileManager.cfc. Opened from Tools > Files. --->
+what, backups and the log are in models/services/FileManager.cfc. Opened from Tools > Files.
+What a person's role doesn't include isn't shown (2026-12-16, owner): no locked folders, no buttons that only refuse. A hint, or a
+callout (the blog's own, blockquote.k-notification-info) when a view would be empty, says what would open it. --->
 <cfsilent>
-<cfset fmCanAccess = true>
+<cfset fmCanAccess = createObject("component", application.modelsComponentPath & ".services.FileManager").init(application.rootDirectoryPath).context().files>
 </cfsilent>
+<cfif not fmCanAccess>
+<div style="padding: 16px 20px">
+	<blockquote class="k-notification-info"><p><b>Files isn't part of your role.</b></p><p>An administrator can add <b>Manage Files</b> to it in Roles.</p></blockquote>
+</div>
+<cfelse>
 <style>
 	#fileManagerWindow { padding: 0 !important; }
 	#fm { display: flex; flex-direction: column; height: 100%; min-height: 420px; font-size: 14px; }
@@ -48,6 +55,7 @@ what, backups and the log are in models/services/FileManager.cfc. Opened from To
 	#fm .fmTile .fmThumb img { max-width: 100%; max-height: 70px; }
 	#fm .fmTile .fmThumb .fontAwesomeIcon { font-size: 34px; opacity: .8; }
 	#fm .fmEmpty { padding: 20px; opacity: .75; }
+	#fm blockquote { margin: 14px; }
 	#fm .fmDrop { display: none; position: absolute; inset: 8px; border: 3px dashed #1d6fa8; border-radius: 8px; background: rgba(29,111,168,.12); z-index: 5; place-items: center; text-align: center; font-size: 18px; font-weight: 600; pointer-events: none; }
 	#fm .fmFiles.fmDragging .fmDrop { display: grid; }
 	#fm .fmDetails { padding: 12px; font-size: 13px; }
@@ -123,7 +131,7 @@ what, backups and the log are in models/services/FileManager.cfc. Opened from To
 	var CSRF = "#csrfToken#";
 	var API = BASE + "/api/Files.cfc?method=";
 	var root = $("##fm");
-	var state = { path: "", files: [], folders: [], picked: [], view: "list", sort: "name", asc: true, owner: false, fresh: false, level: {}, search: "" };
+	var state = { path: "", files: [], folders: [], picked: [], view: "list", sort: "name", asc: true, owner: false, fresh: false, level: {}, search: "", hint: "" };
 	try { state.view = localStorage.getItem("galaxieFilesView") || "list"; } catch (e) {}
 
 	function esc(s) { return $("<div>").text(s == null ? "" : String(s)).html(); }
@@ -210,9 +218,15 @@ what, backups and the log are in models/services/FileManager.cfc. Opened from To
 		} else if (l.effective === "plugins") {
 			text = "Code uploads: the plugins folder only.";
 		} else {
-			text = state.owner ? "Code uploads are off. Pictures, fonts and other media can be uploaded to the media folders." : "You can upload pictures, fonts and other media to the media folders. Code files are for the blog's owner.";
+			text = "Code uploads are off. Pictures, fonts and other media can be uploaded to the media folders.";
 		}
-		bar.toggleClass("fmWhole", l.effective === "everywhere").html(esc(text) + (state.owner ? " <a href='##' class='fmLevelLink'>" + (l.effective === "everywhere" ? "Turn it off now" : "Settings") + "</a>" : ""));
+		// Anyone but the owner: only when the level is about something their role includes.
+		if (!state.owner) {
+			text = "";
+			if (state.plugins) { text = l.effective === "off" ? "Plugin uploads are off. The blog's owner can turn them on." : "You can upload and change plugins."; }
+			if (state.themes && l.effective === "everywhere") { text += (text ? " " : "") + "Styles and scripts in the theme folders can be changed while the owner has Whole site on."; }
+		}
+		bar.toggle(!!text).toggleClass("fmWhole", state.owner && l.effective === "everywhere").html(esc(text) + (state.owner ? " <a href='##' class='fmLevelLink'>" + (l.effective === "everywhere" ? "Turn it off now" : "Settings") + "</a>" : ""));
 		bar.find(".fmLevelLink").on("click", function (e) { e.preventDefault(); if (l.effective === "everywhere") { setLevel(l.base === "plugins" ? "plugins" : "off"); } else { openSettings(); } });
 		root.find("[data-owner]").toggle(state.owner);
 		fit();
@@ -220,7 +234,7 @@ what, backups and the log are in models/services/FileManager.cfc. Opened from To
 	function loadState(then) {
 		call("getState", {}, function (r) {
 			if (!r.success) { status(r.message, false); return; }
-			state.owner = r.owner; state.fresh = r.fresh; state.level = r.level; state.hasCode = r.hasCode; state.hasPasskey = r.hasPasskey; state.engine = r.engine; state.backupFolder = r.backupFolder;
+			state.owner = r.owner; state.themes = r.themes; state.plugins = r.plugins; state.fresh = r.fresh; state.level = r.level; state.hasCode = r.hasCode; state.hasPasskey = r.hasPasskey; state.engine = r.engine; state.backupFolder = r.backupFolder;
 			drawLevel();
 			if (then) { then(); }
 		});
@@ -229,7 +243,7 @@ what, backups and the log are in models/services/FileManager.cfc. Opened from To
 		var l = state.level || {};
 		var cur = l.effective || "off";
 		var choice = function (v, title, text) { return "<label class='fmChoice'><input type='radio' name='fmLevel' value='" + v + "'" + (cur === v ? " checked" : "") + (l.cap && ["off","plugins","everywhere"].indexOf(v) > ["off","plugins","everywhere"].indexOf(l.cap) ? " disabled" : "") + "><b>" + title + "</b><br><span>" + text + "</span></label>"; };
-		var p = openPanel("<h4>Code uploads</h4><p>Who changes code: only you, the blog's owner. Pictures, fonts and other media can always be uploaded to the media folders.</p>"
+		var p = openPanel("<h4>Code uploads</h4><p>Who changes code: you, the blog's owner. People whose role has Manage Plugins can also change the plugins folder when this is on, and with Whole site on, people with Manage Themes can change styles and scripts in the theme folders. They need a fresh code or passkey too. Pictures, fonts and other media can always be uploaded to the media folders.</p>"
 			+ choice("off", "Off", "No .cfm, .cfc, .js or .css files can be changed with Files.")
 			+ choice("plugins", "Plugins folder", "Upload and change plugins. The template cache is cleared and the plugins are made again after each upload.")
 			+ choice("everywhere", "Whole site", "Change any file of the blog, for a quick fix. It turns itself off after 60 minutes.")
@@ -248,7 +262,8 @@ what, backups and the log are in models/services/FileManager.cfc. Opened from To
 	function treeNode(f) {
 		var li = $("<li>").attr("data-path", f.path);
 		var div = $("<div>").html("<span class='fmToggle'>&##9656;</span><i class='fontAwesomeIcon fas fa-folder fmFolderIcon'></i>" + esc(f.name)).appendTo(li);
-		if (!f.writable) { div.addClass("fmLocked").attr("title", "Read only for you"); }
+		// Only the owner sees folders that can't be changed now: the code switch is theirs.
+		if (!f.writable && state.owner) { div.addClass("fmLocked").attr("title", "Code uploads (Settings) don't reach this folder now"); }
 		div.on("click", function (e) { e.stopPropagation(); if ($(e.target).hasClass("fmToggle")) { toggle(li); } else { load(f.path); } });
 		dropTarget(div, f.path);
 		return li;
@@ -278,9 +293,28 @@ what, backups and the log are in models/services/FileManager.cfc. Opened from To
 	function load(path) {
 		call("list", { path: path }, function (r) {
 			if (!r.success) { status(r.message, false); return; }
-			state.path = r.path; state.files = r.files; state.folders = r.folders; state.picked = []; state.canAdd = r.canAdd; state.needsFresh = r.needsFresh;
+			state.path = r.path; state.files = r.files; state.folders = r.folders; state.picked = []; state.canAdd = r.canAdd; state.needsFresh = r.needsFresh; state.hint = r.hint || "";
 			drawCrumb(); drawFiles(); drawDetails(); markTree();
 		});
+	}
+	function callout(text) { return "<blockquote class='k-notification-info'><p>" + esc(text) + "</p></blockquote>"; }
+	// The buttons and menu items that can do something here, for this person. Server: the same rules, whatever is shown.
+	function isCode(x) { return x.folder || /^(cfm|cfc|cfml|bx|bxs|bxm)$/i.test(x.ext || ""); }
+	function canClear(x) { return state.owner || (state.plugins && x.writable && /^plugins(\/|$)/i.test(x.path)); }
+	function drawButtons() {
+		var all = items(), some = function (f) { return $.grep(all, f).length > 0; };
+		function show(act, on) { root.find(".fmBar [data-act='" + act + "']").toggle(!!on); }
+		show("newFolder", state.canAdd); show("upload", state.canAdd);
+		show("rename", some(function (x) { return x.writable; })); show("delete", some(function (x) { return x.writable; }));
+		show("download", some(function (x) { return x.download; }));
+		show("clearCache", state.owner || some(function (x) { return isCode(x) && canClear(x); }));
+	}
+	function drawMenu() {
+		var sel = pickedItems(), every = function (f) { return sel.length > 0 && $.grep(sel, f).length === sel.length; };
+		function show(act, on) { root.add(document.body).find(".fmMenu [data-act='" + act + "'], .fmMenu[data-act='" + act + "']").toggle(!!on); }
+		show("open", sel.length === 1); show("download", every(function (x) { return x.download; }));
+		show("rename", sel.length === 1 && sel[0].writable); show("delete", every(function (x) { return x.writable; }));
+		show("clearCache", every(function (x) { return isCode(x) && canClear(x); }));
 	}
 	function drawCrumb() {
 		var parts = state.path ? state.path.split("/") : [], html = "<a data-p=''><i class='fontAwesomeIcon fas fa-home'></i> blog</a>", acc = "";
@@ -302,6 +336,9 @@ what, backups and the log are in models/services/FileManager.cfc. Opened from To
 	function fileUrl(x) { return BASE + "/" + x.path.split("/").map(encodeURIComponent).join("/"); }
 	function drawFiles() {
 		var view = root.find(".fmView").empty(), list = items();
+		drawButtons();
+		if (state.hint) { view.append(callout(state.hint)); }
+		if (!list.length && state.hint && !state.search) { return; }
 		if (!list.length) { view.html("<div class='fmEmpty'>" + (state.search ? "Nothing here matches." : "This folder is empty." + (state.canAdd ? " Drop files here to upload them." : "")) + "</div>"); return; }
 		if (state.view === "tiles") {
 			var grid = $("<div class='fmTiles'>").appendTo(view);
@@ -351,15 +388,15 @@ what, backups and the log are in models/services/FileManager.cfc. Opened from To
 	/* ---------- Details on the right ---------- */
 	function drawDetails() {
 		var pane = root.find(".fmDetails"), sel = pickedItems();
-		if (!sel.length) { pane.html("<div class='fmEmpty'>Pick a file to see its details.<br><br>" + (state.canAdd ? "Drop files on the middle to upload them to <b>" + esc(state.path || "blog") + "</b>." : "This folder is read only for you.") + "</div>"); return; }
-		if (sel.length > 1) { pane.html("<p><b>" + sel.length + " picked</b></p><p>Download them as a zip, delete them, or clear the cache for them with the toolbar.</p>"); return; }
+		if (!sel.length) { pane.html("<div class='fmEmpty'>Pick a file to see its details.<br><br>" + (state.canAdd ? "Drop files on the middle to upload them to <b>" + esc(state.path || "blog") + "</b>." : "") + "</div>"); return; }
+		if (sel.length > 1) { pane.html("<p><b>" + sel.length + " picked</b></p><p>The toolbar and the right-click menu work on all of them.</p>"); return; }
 		var x = sel[0];
 		if (x.folder) { pane.html("<div class='fmBig'><i class='fontAwesomeIcon fas fa-folder fmFolderIcon' style='font-size:48px'></i></div><dl><dt>Folder</dt><dd>" + esc(x.path) + "</dd></dl><button type='button' class='k-button fmOpen'>Open</button>"); pane.find(".fmOpen").on("click", function () { load(x.path); }); return; }
 		pane.html("<div class='fmBig'>" + (isPicture(x) && x.download ? "<img alt='' src='" + esc(fileUrl(x)) + "'>" : "<span class='fmExt " + esc(x.kind) + "' style='font-size:20px;padding:6px 10px'>." + esc(x.ext) + "</span>") + "</div>"
 			+ "<dl><dt>Name</dt><dd>" + esc(x.name) + "</dd><dt>Size</dt><dd>" + size(x.size) + "</dd><dt>Modified</dt><dd>" + esc(when(x.modified)) + "</dd><dt>Path</dt><dd>" + esc(x.path) + "</dd>"
-			+ "<dt>You may</dt><dd>" + (x.writable ? (x.needsFresh ? "change it, after confirming it's you" : "change it") : "read it only") + "</dd></dl>"
+			+ (x.writable && x.needsFresh ? "<dt>To change it</dt><dd>Confirm it's you first</dd>" : "") + "</dl>"
 			+ (x.download ? "<button type='button' class='k-button' data-d='download'><i class='fontAwesomeIcon fas fa-download'></i> Download</button>" : "")
-			+ (/^(cfm|cfc|cfml|bx|bxs|bxm)$/i.test(x.ext) ? "<button type='button' class='k-button' data-d='clearCache'><i class='fontAwesomeIcon fas fa-broom'></i> Clear cache</button>" : "")
+			+ (isCode(x) && canClear(x) ? "<button type='button' class='k-button' data-d='clearCache'><i class='fontAwesomeIcon fas fa-broom'></i> Clear cache</button>" : "")
 			+ "<div class='fmBackups'></div>");
 		pane.find("[data-d]").on("click", function () { act($(this).attr("data-d")); });
 		if (state.owner) {
@@ -501,7 +538,7 @@ what, backups and the log are in models/services/FileManager.cfc. Opened from To
 	try {
 		root.find(".fmMenu").show().kendoContextMenu({
 			target: root.find(".fmView"), filter: ".fmRow",
-			open: function (e) { var x = $(e.target).data("item"); if (x && state.picked.indexOf(x.path) < 0) { pick(x, false, false); } },
+			open: function (e) { var x = $(e.target).data("item"); if (x && state.picked.indexOf(x.path) < 0) { pick(x, false, false); } drawMenu(); },
 			select: function (e) { act($(e.item).attr("data-act")); }
 		});
 	} catch (menuError) {}
@@ -573,3 +610,4 @@ what, backups and the log are in models/services/FileManager.cfc. Opened from To
 })();
 </script>
 </cfoutput>
+</cfif>
