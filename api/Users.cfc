@@ -428,6 +428,15 @@ component displayName="Users" extends="ApiBase" output="false" hint="Blog users 
 		// Secure this function. This will abort the page and set a 403 status code if the user is not logged in
 		secureFunction('EditUser');
 		refuseUnlessManages(arguments.userId);
+		// The owner and the last Administrator can't be deleted (2026-12-16).
+		local.refusal = application.blog.users.administratorLossRefusal(userId=arguments.userId);
+		if (len(local.refusal)) {
+			// Not a 403: the grid would ask them to sign in. It shows this text.
+			cfheader(statuscode="409");
+			cfcontent(type="text/plain; charset=utf-8", reset="true");
+			writeOutput(local.refusal & ".");
+			abort;
+		}
 
 			// Update the database.
 			transaction {
@@ -575,6 +584,18 @@ component displayName="Users" extends="ApiBase" output="false" hint="Blog users 
 			if (arguments.action neq 'updateProfile' and not application.blog.users.canGiveRole(arguments.roleId ?: "", arguments.newRole ?: "", arguments.userName)) {
 				error = true;
 				errorMessage = errorMessage & "<li>Only an Administrator can give this role, or make a new one</li>";
+			}
+			// The role takes the place of the one they had (2026-12-16), so it has to exist, and the blog keeps its owner and an Administrator.
+			if (arguments.action eq 'update') {
+				if (not len(trim(arguments.newRole ?: "")) and len(arguments.roleId ?: "") and not application.blog.users.roleExists(arguments.roleId)) {
+					error = true;
+					errorMessage = errorMessage & "<li>That role isn't there any more. Choose another one</li>";
+				}
+				local.refusal = application.blog.users.administratorLossRefusal(userName=arguments.userName, newRoleId=arguments.roleId ?: "", newRole=arguments.newRole ?: "");
+				if (len(local.refusal)) {
+					error = true;
+					errorMessage = errorMessage & "<li>" & encodeForHtml(local.refusal) & "</li>";
+				}
 			}
 		}
 

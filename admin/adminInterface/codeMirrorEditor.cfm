@@ -87,6 +87,11 @@
 			};
 
 			function postCodeMirrorResult(response){
+				<!--- Not saved: say why and keep the window, with what was typed (2026-12-16; it closed as if it had been saved). --->
+				if (response && response.success === false){
+					$.when(kendo.ui.ExtAlertDialog.show({ title: "Not saved", message: response.errorMessage || "It couldn't be saved.", icon: "k-ext-warning", width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>" })).done(function () {});
+					return;
+				}
 				<!--- Close this window. --->
 				$('#<cfoutput>#windowInterfaceName#</cfoutput>').kendoWindow('destroy');
 			}

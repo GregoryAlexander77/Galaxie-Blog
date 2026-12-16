@@ -571,15 +571,12 @@ component displayName="Users" output="true" hint="Blog users, signing in, passwo
 					RoleDbObj.setDate(variables.blog.blogNow());
 				}
 				// ******************** Save the user role ********************
-				// Does the user role exist?
-				getUserRole = getUserBlogRoles(arguments.roleId);
-				if (arrayLen(getUserRole)) {
-					// Load the user role object with the users and role objects as filters.
-					UserRoleDbObj = entityLoadByPK("UserRole", arguments.roleId);
-				} else {
-					// Create a new entity
-					UserRoleDbObj = entityNew("UserRole");
+				// The new role takes the place of every role the user had (2026-12-16; it used to be added to them). A delete by query:
+				// deleting the UserRole entity would also delete the user and the role (cascade="all").
+				if (arrayLen(getUserIdAndPassword)) {
+					ormExecuteQuery("DELETE FROM UserRole WHERE UserRef = :user", { user: UserDbObj });
 				}
+				var UserRoleDbObj = entityNew("UserRole");
 				UserRoleDbObj.setBlogRef(BlogDbObj);
 				UserRoleDbObj.setRoleRef(RoleDbObj);
 				UserRoleDbObj.setUserRef(UserDbObj);
@@ -1167,6 +1164,45 @@ component displayName="Users" output="true" hint="Blog users, signing in, passwo
 		}
 		// A long list helps nobody.
 		return ((arrayLen(labels) and arrayLen(labels) lte 4) ? "Your role doesn't include " & arrayToList(labels, " or ") : "Your role doesn't include what this needs") & ". Ask the blog's owner or an Administrator.";
+	}
+
+	public string function administratorLossRefusal(string userId = "", string userName = "", string newRoleId = "", string newRole = "") output="false" hint="Why this user can't lose the Administrator role (2026-12-16), as a sentence; empty when they can, or when they don't. Asked before a role is changed (newRoleId, or newRole for a new one) and before a user is deleted (neither). The blog's owner keeps it, and so does the last Administrator." {
+		var ids = len(arguments.userName)
+			? ormExecuteQuery("SELECT u.UserId FROM Users u WHERE lower(u.UserName) = :userName AND u.Active = :active", { userName: lCase(trim(arguments.userName)), active: javaCast("boolean", true) })
+			: [ val(arguments.userId) ];
+		var administrators = ormExecuteQuery("SELECT DISTINCT ur.UserRef.UserId FROM UserRole ur WHERE lower(ur.RoleRef.RoleName) = 'administrator' AND ur.UserRef.Active = :active", { active: javaCast("boolean", true) });
+		var owner = getBlogOwner();
+		var names = [];
+		var id = 0;
+		var other = 0;
+		var others = 0;
+		if (not len(trim(arguments.newRole)) and isNumeric(arguments.newRoleId)) {
+			names = ormExecuteQuery("SELECT r.RoleName FROM Role r WHERE r.RoleId = :roleId", { roleId: javaCast("int", arguments.newRoleId) });
+			if (arrayLen(names) and names[1] eq "Administrator") {
+				return "";
+			}
+		}
+		for (id in ids) {
+			others = 0;
+			for (other in administrators) {
+				if (val(other) neq val(id)) { others++; }
+			}
+			// Not an Administrator: nothing to lose.
+			if (others eq arrayLen(administrators)) {
+				continue;
+			}
+			if (arrayLen(owner) and val(owner[1]["UserId"]) eq val(id)) {
+				return "The blog's owner has to stay an Administrator";
+			}
+			if (others eq 0) {
+				return "This is the blog's only Administrator. Make someone else an Administrator first";
+			}
+		}
+		return "";
+	}
+
+	public boolean function roleExists(required string roleId) output="false" {
+		return isNumeric(arguments.roleId) and arrayLen(ormExecuteQuery("SELECT r.RoleId FROM Role r WHERE r.RoleId = :roleId", { roleId: javaCast("int", arguments.roleId) })) gt 0;
 	}
 
 	private numeric function ownUserId() output="false" hint="The signed-in user's id (the session has only the user name)." {

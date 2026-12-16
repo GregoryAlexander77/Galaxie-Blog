@@ -253,8 +253,8 @@
 						if (jqXHR.status === 403) { 
 							createLoginWindow(); 
 						} else {//...if (jqXHR.status === 403) { 
-							<!--- The full response is: jqXHR.responseText, but we just want to extract the error. --->
-							$.when(kendo.ui.ExtAlertDialog.show({ title: "Error while consuming the deleteUserViaGrid function", message: error, icon: "k-ext-error", width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>" }) // or k-ext-error, k-ext-information, k-ext-question, k-ext-warning.  You can also specify height.
+							<!--- The full response is: jqXHR.responseText, but we just want to extract the error. A 409 (2026-12-16: the owner or the last Administrator) is a sentence for the reader. --->
+							$.when(kendo.ui.ExtAlertDialog.show({ title: jqXHR.status === 409 ? "Not deleted" : "Error while consuming the deleteUserViaGrid function", message: jqXHR.status === 409 ? jqXHR.responseText : error, icon: "k-ext-error", width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>" }) // or k-ext-error, k-ext-information, k-ext-question, k-ext-warning.  You can also specify height.
 								).done(function () {
 								<!--- Do nothing --->
 							});

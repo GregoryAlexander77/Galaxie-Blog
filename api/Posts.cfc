@@ -787,6 +787,13 @@ component displayName="Posts" extends="ApiBase" output="false" hint="Posts and p
 		// Secure this function. This will abort the page and set a 403 status code if the user is not logged in. Note: the user can edit their own profile when a new user is required to change their password
 		secureFunction('EditPost,ReleasePost');
 
+		// A template runs on the server, so choosing one needs Manage Settings, as in Custom Window (2026-12-16). A header that
+		// already has this one can still be changed.
+		if (not authorizedCapability('EditServerSetting') and not sameHeaderTemplate(val(arguments.postId), arguments.postHeader)) {
+			error = true;
+			errorMessage = errorMessage & "<li>Only someone with Manage Settings can add or change the template a post runs (cfincludeTemplate)</li>";
+		}
+
 		// Only admins can update this.
 		if (application.Udf.isLoggedIn()) {
 			
@@ -3135,5 +3142,55 @@ component displayName="Posts" extends="ApiBase" output="false" hint="Posts and p
 		if (application.serverProduct eq 'Lucee') { return response; } else { return serializeJSON(response); }
 	}
 
+	private boolean function sameHeaderTemplate(required numeric postId, required string postHeader) output="false" hint="Whether a post header asks for no template, or for the one the post already has (2026-12-16, savePostHeader)." {
+		var asked = "";
+		var row = "";
+		var has = "";
+		try {
+			asked = headerTemplates(arguments.postHeader);
+			if (not len(asked)) {
+				return true;
+			}
+			row = queryExecute("SELECT PostHeader FROM Post WHERE PostId = :postId", { postId: { value: arguments.postId, cfsqltype: "cf_sql_integer" } });
+			has = row.recordCount ? headerTemplates(row.PostHeader ?: "") : "";
+			return compare(asked, has) eq 0;
+		} catch (any cfcatch) {
+			// It can't be read: not by someone who may not choose a template.
+			return false;
+		}
+	}
+
+	private string function headerTemplates(required string postHeader) output="false" hint="The part of a header that chooses templates, or an empty string. Read the way the post page does (Renderer.cfc renderPost: StringUtils sanitizeStrForDb), and again without the scene directives, which other windows take out of a header later, until nothing changes." {
+		var stringUtils = createObject("component", application.stringUtilsComponentPath);
+		var text = arguments.postHeader;
+		var before = "";
+		var plain = "";
+		var first = 0;
+		var last = 0;
+		var i = 0;
+		var found = "";
+		for (i = 1; i lte 20; i++) {
+			before = text;
+			plain = stringUtils.sanitizeStrForDb(text);
+			first = findNoCase("cfincludeTemplate", plain);
+			if (first) {
+				last = len(plain) - findNoCase(reverse("cfincludeTemplate"), reverse(plain)) + 1;
+				// Without a closing tag at the end, the path can be anything that follows.
+				if (last - len("cfincludeTemplate") lt 2 or mid(plain, last - len("cfincludeTemplate") - 1, 2) neq "</") {
+					last = len(plain);
+				}
+				found = mid(plain, first, last - first + 1);
+				break;
+			}
+			text = reReplaceNoCase(plain, "\s*<galaxieScene>[^<]*</galaxieScene>", "", "all");
+			if (compare(text, before) eq 0) {
+				return "";
+			}
+		}
+		if (not len(found)) {
+			throw(type="Galaxie.PostHeader", message="The post header could not be read.");
+		}
+		return found;
+	}
+
 }
-	

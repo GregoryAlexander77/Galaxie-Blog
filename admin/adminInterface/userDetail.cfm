@@ -121,6 +121,12 @@
 			if (not len(currentUserRole)) {
 				currentUserRoleId = "";
 			}
+			// A user can have more than one role: changing it used to add the new one to the old (until 2026-12-16), and directory groups
+			// can give several. The menu shows Administrator when it's one of them, so that saving something else never takes it away.
+			severalRoles = listLen(currentUserRole) gt 1;
+			if (severalRoles) {
+				currentUserRoleId = listGetAt(currentUserRoleId, max(1, listFindNoCase(currentUserRole, "Administrator")));
+			}
 			// Return a list of capabilities. We need this to determine whether to show the log button that displays all of the user logins (by looking at the editUser capability)
 			currentUserCapabilityList = application.blog.users.getCapabilitiesByRole(currentUserRole, 'capabilityList');
 			// Get a list of the users capability id's. capabilityIdList is an argument to return a list of capability id's
@@ -1845,6 +1851,11 @@
 	  <tr height="2px">
 		  <td align="left" valign="top" colspan="2" class="border <cfoutput>#thisContentClass#</cfoutput>"></td>
 	  </tr>
+	<cfif severalRoles>
+	  <tr>
+		<td class="<cfoutput>#thisContentClass#</cfoutput>" colspan="2"><cfoutput>This user has more than one role: #encodeForHtml(replace(currentUserRole, ",", ", ", "all"))#. When you save, they keep only the one chosen here.</cfoutput></td>
+	  </tr>
+	</cfif>
 	<cfif session.isMobile>
 	  <tr valign="middle">
 		<td class="<cfoutput>#thisContentClass#</cfoutput>" colspan="2">

@@ -89,6 +89,14 @@
 			}
 		});
 
+		<!--- The owner and the last Administrator can't be deleted (2026-12-16): say so, and bring the row back. --->
+		usersDs.bind("error", function(e) {
+			if (e.xhr && e.xhr.status === 409) {
+				usersDs.cancelChanges();
+				$.when(kendo.ui.ExtAlertDialog.show({ title: "Not deleted", message: e.xhr.responseText, icon: "k-ext-warning", width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>" })).done(function () {});
+			}
+		});
+
 		galaxieGridKeepRow(usersDs);
 		$("#<cfoutput>#gridName#</cfoutput>").kendoGrid({
 			dataSource: usersDs,
