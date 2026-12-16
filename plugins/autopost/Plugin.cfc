@@ -1023,16 +1023,25 @@ component output="false" {
 			out.id = arguments.c.accountId;
 			return out;
 		}
-		pages = call("GET", out.root & "/me/accounts?fields=name,instagram_business_account%7Bid,username%7D&limit=100&access_token=" & pct(arguments.c.token), {});
+		// connected_instagram_account too (2026-12-16): a Page linked through Accounts Center can have only that one.
+		pages = call("GET", out.root & "/me/accounts?fields=name,instagram_business_account%7Bid%7D,connected_instagram_account%7Bid%7D&limit=100&access_token=" & pct(arguments.c.token), {});
 		if (isStruct(pages.json) and isArray(pages.json.data ?: "")) {
 			for (page in pages.json.data) {
 				if (isStruct(page.instagram_business_account ?: "") and len(page.instagram_business_account.id ?: "")) {
 					out.id = toString(page.instagram_business_account.id);
 					return out;
 				}
+				if (isStruct(page.connected_instagram_account ?: "") and len(page.connected_instagram_account.id ?: "")) {
+					out.id = toString(page.connected_instagram_account.id);
+					return out;
+				}
 			}
 		}
-		throw(message="this is a Facebook-login token, and none of its Facebook Pages has an Instagram account linked. Link it in the Page's settings (Linked accounts), or type the Instagram account id.");
+		// 2026-12-16: say which it is. No Pages at all is the token's permissions (pages_show_list), not the link.
+		if (not (isStruct(pages.json) and isArray(pages.json.data ?: "") and arrayLen(pages.json.data))) {
+			throw(message="this Facebook-login token can't see any Facebook Page. Make the token again with pages_show_list (and pages_read_engagement) ticked, with the Page assigned to the system user, or type the Instagram account id (17 digits, starting 1784, in Business settings > Instagram accounts).");
+		}
+		throw(message="this token sees " & arrayLen(pages.json.data) & " Facebook Page" & (arrayLen(pages.json.data) eq 1 ? "" : "s") & ", and none has an Instagram account linked. Link it in the Page's settings (Linked accounts), or type the Instagram account id (17 digits, starting 1784, in Business settings > Instagram accounts).");
 	}
 
 	private struct function sendInstagram(required struct post, required struct c) {
@@ -1149,7 +1158,7 @@ component output="false" {
 		} catch (any checkError) {
 			// Instagram (2026-12-14b): say where the token went and what kind it is (never the token), to tell which code is running.
 			if (arguments.key eq "instagram" and len(c.token ?: "")) {
-				return { "success": false, "message": label & ": " & checkError.message & " [plugin 2026-12-14b; sent to "
+				return { "success": false, "message": label & ": " & checkError.message & " [plugin 2026-12-16; sent to "
 					& (isStruct(route) and len(route.root ?: "") ? listGetAt(route.root, 2, "/") : (reFind("^EAA", c.token) ? "graph.facebook.com, looking up the Page" : "not sent")) & "; the token starts with "
 					& left(c.token, 3) & " and is " & len(c.token) & " characters long]" };
 			}
@@ -1222,6 +1231,10 @@ component output="false" {
 		// Facebook's Graph API: its error numbers say more than the status code does.
 		if (findNoCase("facebook", arguments.target) and isStruct(json.error ?: "")) {
 			fbCode = val(json.error.code ?: 0);
+			// 2026-12-16: an Instagram account id that is really a Facebook person's or Page's id answers #12 ("username field is deprecated").
+			if (fbCode eq 12 and findNoCase("username", json.error.message ?: "")) {
+				return "the Account id isn't an Instagram account's id (Facebook answered ##12 for it). Use the Instagram account's id, 17 digits starting 1784 (Business settings > Instagram accounts), or leave the box empty to find it from your Page.";
+			}
 			if (fbCode eq 190) {
 				return "Facebook says the token isn't good any more (##190): it ran out, or the password or the app's access changed. Make a new Page access token.";
 			}
