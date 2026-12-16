@@ -152,24 +152,31 @@ component displayName="Integrations" extends="ApiBase" output="false" hint="Outg
 	}
 
 	// Post to social media's follow prompt (2026-12-14): after its Save, offer each enabled network that isn't in Your profiles yet.
-	remote string function getFollowPrompts(string csrfToken = "", string keys = "") returnformat="plain" output="false" hint="The networks (a list of keys) to offer a Your profiles address for: { success, prompts: [{ key, label, icon, hint, url }] }." {
+	remote string function getFollowPrompts(string csrfToken = "", string keys = "", string accounts = "{}", boolean knownOnly = false) returnformat="plain" output="false" hint="The networks (a list of keys) to offer a Your profiles address for: { success, prompts: [{ key, label, icon, hint, url }] }." {
+		var found = {};
 		if (not allowed(arguments.csrfToken)) {
 			return refused();
 		}
 		if (not structKeyExists(application.blog, "socialProfiles")) {
 			return answer({ "success": false, "prompts": [] });
 		}
-		return answer({ "success": true, "prompts": application.blog.socialProfiles.getFollowPrompts(left(arguments.keys, 300)) });
+		// accounts: the names Test connection just found, { network: "@name" }. knownOnly: only the networks with an address to offer.
+		try {
+			found = deserializeJSON(left(arguments.accounts, 3000));
+		} catch (any jsonError) {
+			found = {};
+		}
+		return answer({ "success": true, "prompts": application.blog.socialProfiles.getFollowPrompts(left(arguments.keys, 300), isStruct(found) ? found : {}, arguments.knownOnly) });
 	}
 
-	remote string function answerFollowPrompt(string csrfToken = "", string key = "", boolean add = false, string url = "") returnformat="plain" output="false" hint="Add (the address typed) or Cancel; that network isn't asked about again. { success, message, url }." {
+	remote string function answerFollowPrompt(string csrfToken = "", string key = "", boolean add = false, string url = "", boolean offered = true) returnformat="plain" output="false" hint="Add (the address typed) or Cancel; that network isn't asked about again. { success, message, url }." {
 		if (not allowed(arguments.csrfToken)) {
 			return refused();
 		}
 		if (not structKeyExists(application.blog, "socialProfiles")) {
 			return answer({ "success": false, "message": "Open the site with ?reinit=1 once, so the new files are used." });
 		}
-		return answer(application.blog.socialProfiles.answerFollowPrompt(arguments.key, arguments.add, left(arguments.url, 500)));
+		return answer(application.blog.socialProfiles.answerFollowPrompt(arguments.key, arguments.add, left(arguments.url, 500), arguments.offered));
 	}
 
 	remote string function saveProfiles(string csrfToken = "", string urls = "{}", string order = "", boolean inMenu = false, boolean followNames = false, boolean followPod = false, boolean inFooter = false) returnformat="plain" output="false" hint="Saves the profiles (urls: JSON, { key: what was typed }), their order (a list of keys) and the switches. { success, message, problems, settings }." {

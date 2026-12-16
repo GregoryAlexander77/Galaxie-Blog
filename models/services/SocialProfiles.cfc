@@ -239,19 +239,33 @@ component displayName="SocialProfiles" output="false" hint="Your profiles (2026-
 	 * @hint Post to social media's follow prompt (2026-12-14, owner: when a network is filled in there, offer "a follow me" link too).
 	 * For each of these networks (a list of keys) that has no address in Your profiles and hasn't been asked about: { key, label, icon,
 	 * hint, url }, url being the address Post to social media knows (the Facebook Page, the Bluesky handle, the account names its
-	 * Test found), or empty.
+	 * Test found), or empty. accounts (2026-12-16): { key: the name a Test just found }, used when the saved one isn't there. knownOnly:
+	 * leave out the networks whose address isn't known. A Cancel of a window that had no address to offer counts only until there is one.
 	 */
-	public array function getFollowPrompts(required string keys) output="false" {
+	public array function getFollowPrompts(required string keys, struct accounts = {}, boolean knownOnly = false) output="false" {
 		var out = [];
 		var key = "";
 		var network = "";
+		var address = "";
+		var answered = "";
 		for (key in listToArray(lCase(arguments.keys))) {
 			network = networkFor(trim(key));
-			if (structIsEmpty(network) or len(application.events.getSetting(0, "profileUrl_" & network.key, ""))
-					or application.events.getSetting(0, "profilePromptAnswered_" & network.key, "0") eq "1") {
+			if (structIsEmpty(network) or len(application.events.getSetting(0, "profileUrl_" & network.key, ""))) {
 				continue;
 			}
-			arrayAppend(out, { "key": network.key, "label": network.label, "icon": network.icon, "hint": network.hint, "url": autopostAddress(network.key) });
+			answered = application.events.getSetting(0, "profilePromptAnswered_" & network.key, "0");
+			if (answered eq "1") {
+				continue;
+			}
+			address = autopostAddress(network.key);
+			if (not len(address) and structKeyExists(arguments.accounts, network.key) and isSimpleValue(arguments.accounts[network.key])
+					and reFind("^@", trim(arguments.accounts[network.key]))) {
+				address = normalize(network.key, left(trim(arguments.accounts[network.key]), 200));
+			}
+			if (not len(address) and (arguments.knownOnly or answered eq "noaddress")) {
+				continue;
+			}
+			arrayAppend(out, { "key": network.key, "label": network.label, "icon": network.icon, "hint": network.hint, "url": address });
 		}
 		return out;
 	}
@@ -261,7 +275,7 @@ component displayName="SocialProfiles" output="false" hint="Your profiles (2026-
 	 * about again. Add never replaces an address that is there already, and puts the new one after the profiles already filled in.
 	 * { success, message, url }.
 	 */
-	public struct function answerFollowPrompt(required string key, required boolean add, string typed = "") output="false" {
+	public struct function answerFollowPrompt(required string key, required boolean add, string typed = "", boolean offered = true) output="false" {
 		var network = networkFor(lCase(trim(arguments.key)));
 		var clean = "";
 		var order = "";
@@ -271,7 +285,7 @@ component displayName="SocialProfiles" output="false" hint="Your profiles (2026-
 			return { "success": false, "message": "That network isn't one of Your profiles.", "url": "" };
 		}
 		if (not arguments.add) {
-			application.events.setSetting(0, "profilePromptAnswered_" & network.key, "1");
+			application.events.setSetting(0, "profilePromptAnswered_" & network.key, arguments.offered ? "1" : "noaddress");
 			return { "success": true, "message": "", "url": "" };
 		}
 		if (len(application.events.getSetting(0, "profileUrl_" & network.key, ""))) {

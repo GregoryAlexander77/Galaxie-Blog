@@ -417,13 +417,18 @@ networks the chosen post would go to: its own picks from the post editor (postEd
 	});
 	box.on("change", ".apTo", function () { toTouched = true; });
 
+	// The account each card's last good Test found, with what was in its boxes then (2026-12-16): Save forgets the account of a network
+	// whose keys changed, so the follow prompt gets it from here.
+	var tested = {};
+
 	// Two Save buttons, under the cards and under What to post: each saves everything.
 	box.on("click", ".apSave", function () {
 		var button = $(this);
-		var networks = {};
+		var networks = {}, accounts = {};
 		box.find(".apOn").each(function () {
 			var net = $(this).data("net");
 			networks[net] = fieldsOf(net);
+			if (tested[net] && tested[net].fields === JSON.stringify(networks[net])) { accounts[net] = tested[net].account; }
 			networks[net].on = this.checked;
 			if ($("#apCats_" + net).data("kendoMultiSelect")) { networks[net].categories = rulesOf(net); }
 			if ($("#apTags_" + net).data("kendoMultiSelect")) { networks[net].tags = tagRulesOf(net); }
@@ -436,7 +441,7 @@ networks the chosen post would go to: its own picks from the post editor (postEd
 				box.find(".apSecret").each(function () { if ($(this).val()) { $(this).val("").attr("placeholder", "Saved. Type a new one to change it."); } });
 				unsaved(false);
 				galaxieNotify("Auto-post", r.message || "Saved.", "info");
-				askFollow($.grep(Object.keys(networks), function (net) { return networks[net].on; }));
+				askFollow($.grep(Object.keys(networks), function (net) { return networks[net].on; }), accounts, false);
 			} else {
 				alert2("Auto-post", r.message || "Please try again.");
 			}
@@ -447,10 +452,12 @@ networks the chosen post would go to: its own picks from the post editor (postEd
 	// the address this card knows filled in (2026-12-14, owner: "if I fill out an auto post to lets say facebook, there is a prompt to
 	// also create a follow me", then "just a simple cancel or no"). Add saves it to Your profiles; Cancel, or closing the window, says
 	// no. Either way, that network isn't asked about again. A small window like Blog Options' X user name.
+	// Also after a Test connection with saved keys (2026-12-16, owner: none came for Instagram), then only with an address to offer.
+	// accounts: { network: the name its Test found }.
 	var followWin = null;
-	function askFollow(nets) {
+	function askFollow(nets, accounts, afterTest) {
 		if (!nets.length || followWin) { return; }
-		jQuery.post("<cfoutput>#application.baseUrl#</cfoutput>/api/Integrations.cfc?method=getFollowPrompts", { csrfToken: "<cfoutput>#csrfToken#</cfoutput>", keys: nets.join(",") }, function (r) {
+		jQuery.post("<cfoutput>#application.baseUrl#</cfoutput>/api/Integrations.cfc?method=getFollowPrompts", { csrfToken: "<cfoutput>#csrfToken#</cfoutput>", keys: nets.join(","), accounts: JSON.stringify(accounts || {}), knownOnly: !!afterTest }, function (r) {
 			if (typeof r === "string") { try { r = JSON.parse(r); } catch (e) { r = {}; } }
 			if (r && r.success && r.prompts && r.prompts.length) { followNext(r.prompts); }
 		});
@@ -470,7 +477,7 @@ networks the chosen post would go to: its own picks from the post editor (postEd
 		function answer(add) {
 			if (add && !$.trim(input.val())) { problem.text("Type the address, or choose Cancel."); input.trigger("focus"); return; }
 			buttons.find("button").prop("disabled", true);
-			jQuery.post("<cfoutput>#application.baseUrl#</cfoutput>/api/Integrations.cfc?method=answerFollowPrompt", { csrfToken: "<cfoutput>#csrfToken#</cfoutput>", key: one.key, add: add, url: $.trim(input.val()) }, function (a) {
+			jQuery.post("<cfoutput>#application.baseUrl#</cfoutput>/api/Integrations.cfc?method=answerFollowPrompt", { csrfToken: "<cfoutput>#csrfToken#</cfoutput>", key: one.key, add: add, url: $.trim(input.val()), offered: !!one.url }, function (a) {
 				if (typeof a === "string") { try { a = JSON.parse(a); } catch (e) { a = {}; } }
 				buttons.find("button").prop("disabled", false);
 				if (add && !(a && a.success) && !/already/.test((a && a.message) || "")) { problem.text((a && a.message) || "Please try again."); return; }
@@ -493,7 +500,7 @@ networks the chosen post would go to: its own picks from the post editor (postEd
 				// The window's X: the same as Cancel.
 				if (!answered) {
 					answered = true;
-					jQuery.post("<cfoutput>#application.baseUrl#</cfoutput>/api/Integrations.cfc?method=answerFollowPrompt", { csrfToken: "<cfoutput>#csrfToken#</cfoutput>", key: one.key, add: false });
+					jQuery.post("<cfoutput>#application.baseUrl#</cfoutput>/api/Integrations.cfc?method=answerFollowPrompt", { csrfToken: "<cfoutput>#csrfToken#</cfoutput>", key: one.key, add: false, offered: !!one.url });
 					setTimeout(function () { followNext(prompts); }, 300);
 				}
 			}
@@ -505,11 +512,18 @@ networks the chosen post would go to: its own picks from the post editor (postEd
 	box.on("click", ".apCheck", function () {
 		var button = $(this);
 		var net = button.data("net");
+		var fields = fieldsOf(net);
 		busy(button, true, "Testing...");
-		send("check", { network: net, fields: fieldsOf(net) }, function (r) {
+		send("check", { network: net, fields: fields }, function (r) {
 			busy(button, false);
 			if (r.success) { $("#apAccount_" + net).text("Connected: " + r.account); }
 			show("#apResult_" + net, r.success, r.message);
+			delete tested[net];
+			if (r.success) {
+				tested[net] = { account: r.account, fields: JSON.stringify(fields) };
+				// Keys that aren't saved yet: Save asks.
+				if (!r.typed) { var accounts = {}; accounts[net] = r.account; askFollow([net], accounts, true); }
+			}
 		});
 	});
 
