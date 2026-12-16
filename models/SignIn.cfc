@@ -301,17 +301,28 @@ component displayName="SignIn" output="false" hint="Starts a signed-in administr
 		return application.BlogDbObj.getBlogId();
 	}
 
+	private string function storedEncryptionKey() output="false" hint="The key in galaxie.ini.cfm, or an empty string. BoxLang throws when the file has no [signIn] section yet; the other engines return an empty string." {
+		try {
+			return getProfileString(application.blogIniPath, "signIn", "encryptionKey");
+		} catch (any cfcatch) {
+			if (findNoCase("does not exist", cfcatch.message)) {
+				return "";
+			}
+			rethrow;
+		}
+	}
+
 	private string function getEncryptionKey() output="false" hint="The key for secret settings, kept in galaxie.ini.cfm ([signIn] encryptionKey). Made the first time it's needed." {
 		var key = "";
 		if (structKeyExists(variables, "encryptionKey") and len(variables.encryptionKey)) {
 			return variables.encryptionKey;
 		}
-		key = getProfileString(application.blogIniPath, "signIn", "encryptionKey");
+		key = storedEncryptionKey();
 		if (not len(key)) {
 			key = generateSecretKey("AES");
 			setProfileString(application.blogIniPath, "signIn", "encryptionKey", key);
 			// Read back: never encrypt with a key that didn't reach the file.
-			if (getProfileString(application.blogIniPath, "signIn", "encryptionKey") neq key) {
+			if (storedEncryptionKey() neq key) {
 				throw(message="The sign-in settings couldn't be saved: galaxie.ini.cfm can't be written.");
 			}
 		}

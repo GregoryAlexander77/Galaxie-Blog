@@ -24,7 +24,7 @@ what, backups and the log are in models/services/FileManager.cfc. Opened from To
 	#fm .fmCrumb { padding: 6px 12px; font-size: 13px; border-bottom: 1px solid rgba(128,128,128,.35); }
 	#fm .fmCrumb a { cursor: pointer; text-decoration: none; }
 	#fm .fmCrumb a:hover { text-decoration: underline; }
-	#fm #fmSplit { flex: 1 1 auto; min-height: 300px; border: 0; }
+	#fm #fmSplit { flex: 1 1 auto; min-height: 300px; border: 0; isolation: isolate; }
 	#fm .fmPane { overflow: auto; height: 100%; }
 	#fm .fmTree ul { list-style: none; margin: 0; padding: 0 0 0 14px; }
 	#fm .fmTree > ul { padding: 6px 0; }
@@ -73,7 +73,7 @@ what, backups and the log are in models/services/FileManager.cfc. Opened from To
 	#fm .fmPanel label.fmChoice { display: block; padding: 8px 10px; border: 1px solid rgba(128,128,128,.35); border-radius: 4px; margin-bottom: 8px; cursor: pointer; }
 	#fm .fmPanel label.fmChoice input { margin-right: 8px; }
 	#fm .fmPanel input.fmCode { font-size: 18px; letter-spacing: 3px; width: 10em; }
-	#fm .fmWrap { position: relative; flex: 1 1 auto; display: flex; flex-direction: column; min-height: 0; }
+	#fm .fmWrap { position: relative; flex: 1 1 auto; display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
 	@media (max-width: 700px) { #fm .fmBar .fmLabel { display: none; } }
 </style>
 <cfoutput>
@@ -140,10 +140,11 @@ what, backups and the log are in models/services/FileManager.cfc. Opened from To
 			error: function (x) { if (x.status === 403) { createLoginWindow(); } else { done({ success: false, message: "The server could not be reached." }); } }
 		});
 	}
+	// getState also says fresh (with success) when the second step is still in force: that isn't a question.
 	// An answer that asks for a fresh second step opens it, and the call is made again once it passes.
 	function handle(r, method, data, done) {
 		if (r && r.needsTwoStep) { showNeedsTwoStep(r.message); return; }
-		if (r && r.fresh) { askFresh(function () { call(method, data, done); }); return; }
+		if (r && r.fresh && !r.success) { askFresh(function () { call(method, data, done); }); return; }
 		done(r || { success: false, message: "No answer." });
 	}
 
@@ -214,6 +215,7 @@ what, backups and the log are in models/services/FileManager.cfc. Opened from To
 		bar.toggleClass("fmWhole", l.effective === "everywhere").html(esc(text) + (state.owner ? " <a href='##' class='fmLevelLink'>" + (l.effective === "everywhere" ? "Turn it off now" : "Settings") + "</a>" : ""));
 		bar.find(".fmLevelLink").on("click", function (e) { e.preventDefault(); if (l.effective === "everywhere") { setLevel(l.base === "plugins" ? "plugins" : "off"); } else { openSettings(); } });
 		root.find("[data-owner]").toggle(state.owner);
+		fit();
 	}
 	function loadState(then) {
 		call("getState", {}, function (r) {
@@ -421,7 +423,7 @@ what, backups and the log are in models/services/FileManager.cfc. Opened from To
 		xhr.onload = function () {
 			var r; try { r = JSON.parse(xhr.responseText); } catch (e) { r = { success: false, message: xhr.status === 403 ? "Your session ran out." : "The server didn't take it." }; }
 			if (r.needsTwoStep) { showNeedsTwoStep(r.message); return; }
-			if (r.fresh) { askFresh(function () { send(f, folder, unzip, cb); }); return; }
+			if (r.fresh && !r.success) { askFresh(function () { send(f, folder, unzip, cb); }); return; }
 			cb(r);
 		};
 		xhr.onerror = function () { cb({ success: false, message: "The upload didn't reach the server." }); };

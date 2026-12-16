@@ -43,6 +43,8 @@ component displayName="FileManager" output="false" hint="The file manager (Tools
 	variables.wholeSiteMinutes = 60;
 	variables.confirmMinutes = 15;
 	variables.levels = "off,plugins,everywhere";
+	// Keys of the answers that are added later are written result["cache"], not result.cache: Adobe ColdFusion sends the
+	// second as CACHE, which the window doesn't find.
 
 	public any function init(string rootDirectory = "") output="false" {
 		var rootPath = len(arguments.rootDirectory) ? arguments.rootDirectory : application.rootDirectoryPath;
@@ -73,6 +75,11 @@ component displayName="FileManager" output="false" hint="The file manager (Tools
 		}
 		full = createObject("java", "java.io.File").init(variables.root, p).getCanonicalPath();
 		if (full neq variables.root and left(full, len(variables.root) + 1) neq variables.root & variables.sep) {
+			return "";
+		}
+		// The path has to be the file's own name for itself: no . folders, no names ending in a dot or a space (Windows drops
+		// those), no short names like GALAXI~1.CFM and no links. Otherwise config./galaxie.ini.cfm. would get past isHidden().
+		if (compareNoCase(relOf(full), p) neq 0) {
 			return "";
 		}
 		return full;
@@ -118,6 +125,10 @@ component displayName="FileManager" output="false" hint="The file manager (Tools
 			return true;
 		}
 		return false;
+	}
+
+	public string function uploadExtensions() output="false" hint="What cffile may take into the temp folder. The engines refuse .cfm, .cfc, .js and others by default, so the kinds that Files knows are named. Adobe ColdFusion takes * for any; Lucee doesn't." {
+		return templateCache().engine() eq "adobe" ? "*" : listRemoveDuplicates(variables.mediaExtensions & "," & variables.codeExtensions);
 	}
 
 	public string function kindOf(required string name) output="false" hint="media, code or refused." {
@@ -272,7 +283,7 @@ component displayName="FileManager" output="false" hint="The file manager (Tools
 		// What may be added here: media in a media folder; code where the code level reaches.
 		out.canAdd = inMediaFolder(p) or not len(codeProblem(p & "/x", c)) or codeProblem(p & "/x", c) eq "fresh";
 		out.canAddCode = not len(codeProblem(p & "/x", c)) or codeProblem(p & "/x", c) eq "fresh";
-		out.needsFresh = codeProblem(p & "/x", c) eq "fresh";
+		out["needsFresh"] = codeProblem(p & "/x", c) eq "fresh";
 		return out;
 	}
 
@@ -335,7 +346,7 @@ component displayName="FileManager" output="false" hint="The file manager (Tools
 			}
 			cffile(action="move", source=arguments.tempPath, destination=full, mode="644");
 			result = { "success": true, "path": rel, "name": name, "replaced": replaced, "message": "" };
-			result.cache = afterWrite([rel]);
+			result["cache"] = afterWrite([rel]);
 			logAction(replaced ? "replace" : "upload", rel, bytes, hashOf(full), result.cache.summary);
 			return result;
 		} catch (any writeError) {
@@ -487,7 +498,7 @@ component displayName="FileManager" output="false" hint="The file manager (Tools
 				finishBackupSet(set);
 			}
 			result = { "success": true, "written": written, "refused": refused, "backupSet": hasSet ? set.id : "", "message": "" };
-			result.cache = afterWrite(written);
+			result["cache"] = afterWrite(written);
 			logAction("unzip", job.folder, arrayLen(written), "", arrayLen(written) & " files written, " & arrayLen(refused) & " refused. " & result.cache.summary);
 			for (rel in written) {
 				logAction("unzip-file", rel, getFileInfo(fullPath(rel)).size, hashOf(fullPath(rel)), "");
@@ -577,7 +588,7 @@ component displayName="FileManager" output="false" hint="The file manager (Tools
 		finishBackupSet(set);
 		cffile(action="rename", source=fromFull, destination=fullPath(toP));
 		result = { "success": true, "path": toP, "message": "" };
-		result.cache = afterWrite([fromP, toP]);
+		result["cache"] = afterWrite([fromP, toP]);
 		logAction("move", fromP & " -> " & toP, getFileInfo(fullPath(toP)).size, "", result.cache.summary);
 		return result;
 	}
@@ -633,7 +644,7 @@ component displayName="FileManager" output="false" hint="The file manager (Tools
 			finishBackupSet(set);
 		}
 		result = { "success": true, "removed": removed, "refused": refused, "message": "" };
-		result.cache = afterWrite(removed);
+		result["cache"] = afterWrite(removed);
 		return result;
 	}
 
@@ -802,12 +813,10 @@ component displayName="FileManager" output="false" hint="The file manager (Tools
 	public array function zipEntries(required string zipPath) output="false" hint="[{ name, size, folder }] for every entry, sizes as the zip says them." {
 		var out = [];
 		var zip = createObject("java", "java.util.zip.ZipFile").init(arguments.zipPath);
-		var list = "";
 		var entry = "";
 		try {
-			list = zip.entries();
-			while (list.hasMoreElements()) {
-				entry = list.nextElement();
+			// Collections.list: Adobe ColdFusion may not call the private class that entries() gives back.
+			for (entry in createObject("java", "java.util.Collections").list(zip.entries())) {
 				arrayAppend(out, { "name": entry.getName(), "size": max(0, entry.getSize()), "folder": entry.isDirectory() });
 			}
 		} finally {
@@ -829,9 +838,10 @@ component displayName="FileManager" output="false" hint="The file manager (Tools
 				return;
 			}
 			if (not directoryExists(getDirectoryFromPath(arguments.destination))) {
-				directoryCreate(getDirectoryFromPath(arguments.destination), true);
+				makeDir(getDirectoryFromPath(arguments.destination));
 			}
-			input = zip.getInputStream(entry);
+			// In a public class of Java's: Adobe ColdFusion may not read from the private one that getInputStream() gives back.
+			input = createObject("java", "java.io.BufferedInputStream").init(zip.getInputStream(entry));
 			output = createObject("java", "java.io.FileOutputStream").init(arguments.destination);
 			buffer = createObject("java", "java.lang.reflect.Array").newInstance(createObject("java", "java.lang.Byte").TYPE, 65536);
 			count = input.read(buffer);
@@ -885,9 +895,10 @@ component displayName="FileManager" output="false" hint="The file manager (Tools
 		The .bak ending keeps the web server from running a backed-up .cfm, when the folder has to be inside the web root.
 	***************************************************************************************************************** */
 
-	public string function backupRoot() output="false" hint="Where the sets are kept: fileBackupFolder in galaxie.ini, else a folder beside the blog's folder, else cache/fileBackups." {
+	public string function backupRoot() output="false" hint="Where the sets are kept: fileBackupFolder in galaxie.ini, else galaxie-backups beside the website's folder (off the web), else cache/fileBackups." {
 		var named = "";
 		var outside = "";
+		var site = "";
 		if (structKeyExists(application, "galaxieFileBackupRoot") and len(application.galaxieFileBackupRoot)) {
 			return application.galaxieFileBackupRoot;
 		}
@@ -895,11 +906,17 @@ component displayName="FileManager" output="false" hint="The file manager (Tools
 			named = trim(getProfileString(application.blogIniPath, "default", "fileBackupFolder"));
 		} catch (any iniError) {}
 		if (not len(named)) {
-			outside = createObject("java", "java.io.File").init(variables.root).getParent();
+			// A blog in a folder of the site (example.com/blog): beside the blog would still be on the web, so go above the site's
+			// own folder. The hash keeps two blogs with the same folder name on one server apart.
+			site = createObject("java", "java.io.File").init(expandPath("/")).getCanonicalPath();
+			if (compareNoCase(left(variables.root & variables.sep, len(site) + 1), site & variables.sep) neq 0) {
+				site = variables.root;
+			}
+			outside = createObject("java", "java.io.File").init(site).getParent();
 			if (len(outside ?: "")) {
-				named = outside & variables.sep & "galaxie-backups" & variables.sep & reReplace(listLast(variables.root, "/\"), "[^A-Za-z0-9_-]", "", "all") & "-files";
+				named = outside & variables.sep & "galaxie-backups" & variables.sep & reReplace(listLast(variables.root, "/\"), "[^A-Za-z0-9_-]", "", "all") & "-" & left(lCase(hash(variables.root, "SHA-256")), 8) & "-files";
 				try {
-					if (not directoryExists(named)) { directoryCreate(named, true); }
+					if (not directoryExists(named)) { makeDir(named); }
 				} catch (any outsideError) {
 					named = "";
 				}
@@ -909,10 +926,26 @@ component displayName="FileManager" output="false" hint="The file manager (Tools
 			named = variables.root & variables.sep & "cache" & variables.sep & "fileBackups";
 		}
 		if (not directoryExists(named)) {
-			directoryCreate(named, true);
+			makeDir(named);
 		}
-		application.galaxieFileBackupRoot = createObject("java", "java.io.File").init(named).getCanonicalPath();
+		named = createObject("java", "java.io.File").init(named).getCanonicalPath();
+		hideBackupsFromWeb(named);
+		application.galaxieFileBackupRoot = named;
 		return application.galaxieFileBackupRoot;
+	}
+
+	private void function hideBackupsFromWeb(required string dir) output="false" hint="When the backups folder is inside the website: stops the web server from listing it. The sets' names are random, but ColdFusion's own web server lists a folder with no index page, and a listing would give them, and so the saved source, to anyone." {
+		var site = createObject("java", "java.io.File").init(expandPath("/")).getCanonicalPath();
+		var d = arguments.dir & variables.sep;
+		if (compareNoCase(left(d, len(site) + 1), site & variables.sep) neq 0 and compareNoCase(left(d, len(variables.root) + 1), variables.root & variables.sep) neq 0) {
+			return;
+		}
+		if (not fileExists(d & "index.cfm")) {
+			fileWrite(d & "index.cfm", "<" & "cfheader statuscode=""404""><" & "cfabort>", "utf-8");
+		}
+		if (not fileExists(d & ".htaccess")) {
+			fileWrite(d & ".htaccess", "Require all denied" & chr(10), "utf-8");
+		}
 	}
 
 	private string function backupRootRel() output="false" hint="The backups folder relative to the blog folder, when it is inside it." {
@@ -924,10 +957,11 @@ component displayName="FileManager" output="false" hint="The file manager (Tools
 	}
 
 	public struct function newBackupSet(required string action, string note = "") output="false" {
-		// Milliseconds after the time, so sets made in the same second still sort in the order they were made.
-		var id = dateFormat(now(), "yyyymmdd") & "-" & timeFormat(now(), "HHmmss") & "-" & numberFormat(getTickCount() mod 1000, "000") & left(lCase(hash(createUUID() & rand("SHA1PRNG"), "SHA-256")), 21);
+		// Milliseconds after the time, so sets made in the same second still sort in the order they were made. Java writes all of
+		// it from one clock reading (getTickCount() mod 1000 doesn't fit in Adobe ColdFusion's integer).
+		var id = createObject("java", "java.text.SimpleDateFormat").init("yyyyMMdd-HHmmss-SSS").format(createObject("java", "java.util.Date").init()) & left(lCase(hash(createUUID() & rand("SHA1PRNG"), "SHA-256")), 21);
 		var dir = backupRoot() & variables.sep & id;
-		directoryCreate(dir & variables.sep & "files", true);
+		makeDir(dir & variables.sep & "files");
 		return { "id": id, "dir": dir, "created": iso(now()), "user": session.userName ?: "", "action": arguments.action, "note": arguments.note, "files": [] };
 	}
 
@@ -938,7 +972,7 @@ component displayName="FileManager" output="false" hint="The file manager (Tools
 			return;
 		}
 		if (not directoryExists(getDirectoryFromPath(dest))) {
-			directoryCreate(getDirectoryFromPath(dest), true);
+			makeDir(getDirectoryFromPath(dest));
 		}
 		cffile(action="copy", source=source, destination=dest);
 		arrayAppend(arguments.set.files, { "path": arguments.rel, "size": javaCast("long", getFileInfo(source).size) });
@@ -966,7 +1000,7 @@ component displayName="FileManager" output="false" hint="The file manager (Tools
 		var d = "";
 		var info = {};
 		try {
-			dirs = directoryList(backupRoot(), false, "name", "", "name desc", "dir");
+			dirs = setFolders();
 		} catch (any listError) {
 			return out;
 		}
@@ -1041,7 +1075,7 @@ component displayName="FileManager" output="false" hint="The file manager (Tools
 				addToBackupSet(set, f.path);
 			}
 			if (not directoryExists(getDirectoryFromPath(fullPath(f.path)))) {
-				directoryCreate(getDirectoryFromPath(fullPath(f.path)), true);
+				makeDir(getDirectoryFromPath(fullPath(f.path)));
 			}
 			cffile(action="copy", source=source, destination=fullPath(f.path));
 			arrayAppend(restored, f.path);
@@ -1050,7 +1084,7 @@ component displayName="FileManager" output="false" hint="The file manager (Tools
 			finishBackupSet(set);
 		}
 		result = { "success": true, "restored": restored, "refused": refused, "message": "" };
-		result.cache = afterWrite(restored);
+		result["cache"] = afterWrite(restored);
 		logAction("restore", arguments.setId & (len(arguments.onlyPath) ? " " & arguments.onlyPath : ""), arrayLen(restored), "", result.cache.summary);
 		return result;
 	}
@@ -1067,11 +1101,21 @@ component displayName="FileManager" output="false" hint="The file manager (Tools
 		return { "success": true, "setId": set.id, "message": "The content export is kept in Backups." };
 	}
 
+	private array function setFolders() output="false" hint="The names of the sets' folders, newest first. Sorted here: Lucee doesn't sort directoryList's names the way Adobe ColdFusion does, and pruneBackups deletes from the end." {
+		var dirs = [];
+		var d = "";
+		for (d in directoryList(backupRoot(), false, "name", "", "", "dir")) {
+			arrayAppend(dirs, listLast(d, "/\"));
+		}
+		arraySort(dirs, "textnocase", "desc");
+		return dirs;
+	}
+
 	private void function pruneBackups() output="false" {
 		var dirs = [];
 		var i = 0;
 		try {
-			dirs = directoryList(backupRoot(), false, "name", "", "name desc", "dir");
+			dirs = setFolders();
 			for (i = variables.maxBackupSets + 1; i lte arrayLen(dirs); i++) {
 				if (len(backupSetPath(dirs[i]))) {
 					directoryDelete(backupSetPath(dirs[i]), true);
@@ -1325,6 +1369,13 @@ component displayName="FileManager" output="false" hint="The file manager (Tools
 	/* ****************************************************************************************************************
 		Helpers
 	***************************************************************************************************************** */
+
+	private void function makeDir(required string full) output="false" hint="A folder and the ones above it. directoryCreate() takes only the path on Adobe ColdFusion 2023, so Java makes them, the same on every engine." {
+		var dir = createObject("java", "java.io.File").init(arguments.full);
+		if (not dir.isDirectory() and not dir.mkdirs() and not dir.isDirectory()) {
+			throw(message="The folder #arguments.full# couldn't be made. Check that ColdFusion may write there.");
+		}
+	}
 
 	public any function templateCache() output="false" {
 		if (not structKeyExists(variables, "cacheObj")) {

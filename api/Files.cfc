@@ -57,15 +57,18 @@ component displayName="Files" extends="ApiBase" output="false" hint="The file ma
 		return answer(files().details(arguments.path));
 	}
 
-	remote string function upload(string csrfToken = "", string folder = "", string unzip = "false") returnformat="plain" output="false" hint="One file from the window's Uppy (field name file). A zip with unzip=true is listed for a preview instead of being saved." {
+	remote string function upload(string csrfToken = "", string folder = "", string unzip = "false", any file = "" hint="The upload itself. Adobe ColdFusion refuses the call when a form field isn't an argument.") returnformat="plain" output="false" hint="One file from the window's Uppy (field name file). A zip with unzip=true is listed for a preview instead of being saved." {
 		var stop = gate(arguments.csrfToken);
 		var temp = "";
 		if (len(stop)) { return stop; }
 		try {
-			// To the temp folder first, under a name of the server's own; FileManager checks it and moves it into place. The result
-			// isn't a var: the engines don't all write a tag's result into a function's local scope (as Themes.cfc uploadFont does).
-			cffile(action="upload", filefield="file", destination=getTempDirectory(), nameconflict="makeunique", mode="600", result="filesUploaded");
+			// To the temp folder first (it isn't on the web), under a name of the server's own; FileManager checks it by the name it
+			// will have, and moves it into place. allowedextensions: the engines refuse .cfm and .cfc by default. The result isn't a var: the engines don't all write a tag's result into a function's local scope (as Themes.cfc uploadFont does).
+			cffile(action="upload", filefield="file", destination=getTempDirectory(), nameconflict="makeunique", mode="600", allowedextensions=files().uploadExtensions(), result="filesUploaded");
 		} catch (any uploadError) {
+			if (findNoCase("extension", uploadError.message)) {
+				return answer({ "success": false, "message": "That kind of file can't be put on the blog with Files." });
+			}
 			return answer({ "success": false, "message": "The file didn't arrive: " & uploadError.message });
 		}
 		temp = filesUploaded.serverDirectory & "/" & filesUploaded.serverFile;
