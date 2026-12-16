@@ -1,0 +1,1350 @@
+/*
+	File manager (2026-12-16, owner; the proposal "Galaxie file manager", Tools > Files, window 137). Browse the blog's folders,
+	upload by drag and drop, unzip a zip after a preview, download files, folders and backups, rename, move and delete, and clear
+	the template cache for files. It replaces Raymond Camden's admin/filemanager.cfm from BlogCFC (removed in 5.3).
+
+	Who may do what. api/Files.cfc checks the CSRF token, the Edit Site capability (EditServerSetting) and that the user has
+	two-step sign-in (an authenticator app or a passkey) before it calls anything here.
+		Media      pictures, fonts, video, sound, captions, PDFs and zips, in the media folders (enclosures, images, assets/images,
+		           assets/fonts, assets/enclosures). Anyone who may open Files.
+		Code       .cfm, .cfc, .bx, .js, .css, .json and the like. Only the blog's owner, only after a fresh second step (a code
+		           from their app or a passkey, good for 15 minutes, TwoStep.cfc isFresh), and only where the code level reaches:
+		               off         nowhere (the default)
+		               plugins     the plugins folder
+		               everywhere  the whole blog folder (Whole site). It turns itself off after 60 minutes.
+		           The owner sets the level in the window. Raising it also needs a click on a link emailed to the owner's address
+		           (admin/fileManagerConfirm.cfm), so a stolen session can't raise it. Lowering it is instant. codeUploads in
+		           galaxie.ini (off, plugins or everywhere) caps the level for hosts who want that; nobody has to set it.
+		Never      config/, .git, WEB-INF, cache/, the backups folder, galaxie.ini and other settings and key files, anything
+		           outside the blog folder, and server-side types other than CFML (.jsp, .class, .jar, .exe, .php, web.config...).
+		           They aren't shown, written or sent. Every path is resolved with getCanonicalPath() and must stay in the blog
+		           folder, so .., drive letters and links can't leave it.
+
+	Before a file is replaced, moved or deleted it is copied to a backup set (one set per action, so a whole zip is restored in
+	one step). Sets live outside the web root when the server allows it (fileBackupFolder in galaxie.ini names the folder). Every
+	write and download is in the FileLog table and the galaxieFiles log. After .cfm and .cfc files are written, their compiled
+	copies are cleared (TemplateCache.cfc) and the plugins are made again when one of them was in plugins/.
+*/
+component displayName="FileManager" output="false" hint="The file manager (Tools > Files, 2026-12-16): folders, uploads, zips, downloads, backups and the code level." {
+
+	variables.mediaExtensions = "jpg,jpeg,png,gif,webp,avif,ico,bmp,mp4,webm,mov,m4v,mp3,wav,ogg,oga,m4a,vtt,srt,pdf,txt,csv,woff,woff2,ttf,otf,eot,zip";
+	variables.codeExtensions = "cfm,cfc,cfml,bx,bxs,bxm,js,mjs,css,json,html,htm,xml,md,svg,map,txt";
+	// CFML source: only the owner sees inside it (download).
+	variables.sourceExtensions = "cfm,cfc,cfml,bx,bxs,bxm";
+	variables.neverExtensions = "jsp,jspx,jsw,jsv,jspf,class,jar,war,ear,exe,dll,com,bat,cmd,ps1,psm1,vbs,sh,php,php3,php4,php5,phtml,phar,asp,aspx,ascx,ashx,asmx,axd,cer,cshtml,vbhtml,shtml,shtm,stm,pl,py,cgi,rb,config,ini,htaccess,htpasswd,key,pem,pfx,p12,crt,env,log";
+	variables.neverNames = "web.config,.htaccess,.htpasswd,.user.ini,cfadmin.json,galaxie.ini.cfm,galaxie.ini,.env,server.json,.cfconfig.json";
+	variables.neverFolders = "config,.git,.github,WEB-INF,META-INF,cache,lucee-server,lucee-web,.cfusion,node_modules";
+	variables.mediaRoots = "enclosures,images,assets/images,assets/fonts,assets/enclosures";
+	variables.maxFileBytes = 100 * 1024 * 1024;
+	variables.maxZipFiles = 3000;
+	variables.maxZipBytes = 300 * 1024 * 1024;
+	variables.maxDownloadBytes = 500 * 1024 * 1024;
+	variables.maxBackupSets = 200;
+	variables.wholeSiteMinutes = 60;
+	variables.confirmMinutes = 15;
+	variables.levels = "off,plugins,everywhere";
+
+	public any function init(string rootDirectory = "") output="false" {
+		var rootPath = len(arguments.rootDirectory) ? arguments.rootDirectory : application.rootDirectoryPath;
+		variables.root = createObject("java", "java.io.File").init(rootPath).getCanonicalPath();
+		variables.sep = createObject("java", "java.io.File").separator;
+		return this;
+	}
+
+	/* ****************************************************************************************************************
+		Paths
+	***************************************************************************************************************** */
+
+	public string function clean(required string rel) output="false" hint="A relative path with forward slashes, no leading or trailing slash." {
+		var p = trim(replace(arguments.rel, "\", "/", "all"));
+		p = reReplace(p, "/{2,}", "/", "all");
+		p = reReplace(p, "^/+|/+$", "", "all");
+		return p;
+	}
+
+	public string function fullPath(required string rel) output="false" hint="The canonical full path, or empty when it would leave the blog folder." {
+		var p = clean(arguments.rel);
+		var full = "";
+		if (find("..", p) or find(":", p) or reFind("[[:cntrl:]]", p)) {
+			return "";
+		}
+		if (not len(p)) {
+			return variables.root;
+		}
+		full = createObject("java", "java.io.File").init(variables.root, p).getCanonicalPath();
+		if (full neq variables.root and left(full, len(variables.root) + 1) neq variables.root & variables.sep) {
+			return "";
+		}
+		return full;
+	}
+
+	public string function relOf(required string full) output="false" hint="The relative path of a full path in the blog folder." {
+		var f = createObject("java", "java.io.File").init(arguments.full).getCanonicalPath();
+		if (f eq variables.root) {
+			return "";
+		}
+		return replace(mid(f, len(variables.root) + 2, len(f)), "\", "/", "all");
+	}
+
+	public string function extOf(required string name) output="false" {
+		var n = listLast(arguments.name, "/");
+		return find(".", n) ? lCase(listLast(n, ".")) : "";
+	}
+
+	public boolean function isHidden(required string rel) output="false" hint="Never shown, written or sent: secret files and the folders that hold the server's own things." {
+		var p = clean(arguments.rel);
+		var segments = listToArray(p, "/");
+		var name = "";
+		var i = 0;
+		var backupRel = "";
+		if (not arrayLen(segments)) {
+			return false;
+		}
+		if (listFindNoCase(variables.neverFolders, segments[1])) {
+			return true;
+		}
+		for (i = 1; i lte arrayLen(segments); i++) {
+			if (segments[i] eq ".git" or segments[i] eq "WEB-INF") {
+				return true;
+			}
+		}
+		name = lCase(segments[arrayLen(segments)]);
+		if (listFindNoCase(variables.neverNames, name) or left(name, 4) eq ".env" or reFind("\.ini(\.cfm)?$", name)
+			or listFindNoCase("key,pem,pfx,p12,crt,env", extOf(name))) {
+			return true;
+		}
+		backupRel = backupRootRel();
+		if (len(backupRel) and (p eq backupRel or left(p, len(backupRel) + 1) eq backupRel & "/")) {
+			return true;
+		}
+		return false;
+	}
+
+	public string function kindOf(required string name) output="false" hint="media, code or refused." {
+		var e = extOf(arguments.name);
+		if (not len(e) or listFindNoCase(variables.neverExtensions, e) or listFindNoCase(variables.neverNames, lCase(listLast(arguments.name, "/")))) {
+			return "refused";
+		}
+		if (listFindNoCase(variables.mediaExtensions, e)) {
+			return "media";
+		}
+		if (listFindNoCase(variables.codeExtensions, e)) {
+			return "code";
+		}
+		return "refused";
+	}
+
+	public boolean function inMediaFolder(required string rel) output="false" {
+		var p = clean(arguments.rel);
+		var r = "";
+		for (r in listToArray(variables.mediaRoots)) {
+			if (p eq r or left(p, len(r) + 1) eq r & "/") {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	public boolean function inPlugins(required string rel) output="false" {
+		var p = clean(arguments.rel);
+		return left(p, 8) eq "plugins/";
+	}
+
+	public string function safeName(required string name) output="false" hint="A file or folder name with only letters, digits, spaces and . _ - ( ) +. Empty when nothing is left." {
+		var n = trim(listLast(replace(arguments.name, "\", "/", "all"), "/"));
+		n = reReplace(n, "[^A-Za-z0-9 ._()+-]", "-", "all");
+		n = reReplace(n, "-{2,}", "-", "all");
+		n = reReplace(n, "^[ .-]+", "", "all");
+		n = reReplace(n, "[ .]+$", "", "all");
+		return left(n, 150);
+	}
+
+	/* ****************************************************************************************************************
+		Who may write where
+	***************************************************************************************************************** */
+
+	public struct function context() output="false" hint="{ owner, fresh, level } for the signed-in user." {
+		var owner = false;
+		try { owner = application.blog.plugins.isOwner(); } catch (any ownerError) {}
+		return { "owner": owner, "fresh": owner and twoStep().isFresh("files"), "level": level().effective };
+	}
+
+	public string function writeProblem(required string rel, required boolean isFolder, struct ctx = {}) output="false" hint="Empty when the signed-in user may write (add, replace, rename, move or delete) this path, otherwise why not." {
+		var p = clean(arguments.rel);
+		var kind = "";
+		var c = structIsEmpty(arguments.ctx) ? context() : arguments.ctx;
+		if (not len(p) or not len(fullPath(p))) {
+			return "That path isn't in the blog's folder.";
+		}
+		if (isHidden(p)) {
+			return "Files can't change anything in that folder.";
+		}
+		if (arguments.isFolder) {
+			if (inMediaFolder(p) and listLen(p, "/") gt listLen(mediaRootOf(p), "/")) {
+				return "";
+			}
+			return codeProblem(p, c);
+		}
+		kind = kindOf(p);
+		if (kind eq "refused") {
+			return "That kind of file (." & extOf(p) & ") can't be put on the blog with Files.";
+		}
+		if (kind eq "media" and inMediaFolder(p)) {
+			return "";
+		}
+		return codeProblem(p, c);
+	}
+
+	private string function mediaRootOf(required string rel) output="false" {
+		var r = "";
+		var best = "";
+		for (r in listToArray(variables.mediaRoots)) {
+			if ((arguments.rel eq r or left(arguments.rel, len(r) + 1) eq r & "/") and len(r) gt len(best)) {
+				best = r;
+			}
+		}
+		return best;
+	}
+
+	private string function codeProblem(required string rel, required struct ctx) output="false" {
+		if (not arguments.ctx.owner) {
+			return "Only the blog's owner can change files outside the media folders.";
+		}
+		if (arguments.ctx.level eq "off") {
+			return "Code uploads are off. The owner can turn them on in Files, Settings.";
+		}
+		if (arguments.ctx.level eq "plugins" and not inPlugins(arguments.rel)) {
+			return "Code uploads reach the plugins folder only. Turn on Whole site in Files, Settings, to change other folders.";
+		}
+		if (not arguments.ctx.fresh) {
+			return "fresh";
+		}
+		return "";
+	}
+
+	public boolean function canDownload(required string rel, struct ctx = {}) output="false" {
+		var c = structIsEmpty(arguments.ctx) ? context() : arguments.ctx;
+		if (isHidden(arguments.rel) or not len(fullPath(arguments.rel))) {
+			return false;
+		}
+		if (listFindNoCase(variables.sourceExtensions, extOf(arguments.rel))) {
+			return c.owner;
+		}
+		return true;
+	}
+
+	/* ****************************************************************************************************************
+		Browsing
+	***************************************************************************************************************** */
+
+	public struct function listFolder(string rel = "") output="false" hint="{ success, path, folders: [{ name, path }], files: [{ name, path, size, modified, kind, writable, download }], message }" {
+		var p = clean(arguments.rel);
+		var full = fullPath(p);
+		var rows = "";
+		var out = { "success": true, "path": p, "folders": [], "files": [], "message": "", "canAdd": false, "canAddCode": false };
+		var c = context();
+		var childRel = "";
+		var problem = "";
+		if (not len(full) or not directoryExists(full) or (len(p) and isHidden(p))) {
+			return { "success": false, "message": "That folder isn't there." };
+		}
+		rows = directoryList(full, false, "query");
+		cfloop(query="rows") {
+			childRel = (len(p) ? p & "/" : "") & rows.name;
+			if (isHidden(childRel)) {
+				continue;
+			}
+			if (rows.type eq "Dir") {
+				arrayAppend(out.folders, { "name": rows.name, "path": childRel, "writable": not len(writeProblem(childRel, true, c)) });
+			} else {
+				problem = writeProblem(childRel, false, c);
+				arrayAppend(out.files, {
+					"name": rows.name, "path": childRel, "size": javaCast("long", val(rows.size)),
+					"modified": iso(rows.dateLastModified),
+					"ext": extOf(rows.name), "kind": kindOf(rows.name),
+					"writable": not len(problem) or problem eq "fresh", "needsFresh": problem eq "fresh",
+					"download": canDownload(childRel, c)
+				});
+			}
+		}
+		arraySort(out.folders, function (a, b) { return compareNoCase(a.name, b.name); });
+		arraySort(out.files, function (a, b) { return compareNoCase(a.name, b.name); });
+		// What may be added here: media in a media folder; code where the code level reaches.
+		out.canAdd = inMediaFolder(p) or not len(codeProblem(p & "/x", c)) or codeProblem(p & "/x", c) eq "fresh";
+		out.canAddCode = not len(codeProblem(p & "/x", c)) or codeProblem(p & "/x", c) eq "fresh";
+		out.needsFresh = codeProblem(p & "/x", c) eq "fresh";
+		return out;
+	}
+
+	public struct function details(required string rel) output="false" hint="One file: { success, name, path, size, modified, kind, backups: [{ setId, created, user, action }] }" {
+		var p = clean(arguments.rel);
+		var full = fullPath(p);
+		var info = {};
+		if (not len(full) or isHidden(p) or not fileExists(full)) {
+			return { "success": false, "message": "That file isn't there." };
+		}
+		info = getFileInfo(full);
+		return { "success": true, "name": listLast(p, "/"), "path": p, "size": javaCast("long", info.size), "modified": iso(info.lastModified),
+			"kind": kindOf(p), "backups": backupsOf(p) };
+	}
+
+	/* ****************************************************************************************************************
+		Writing files: one at a time (an upload), a zip (preview, then apply), folders, rename and move, delete.
+	***************************************************************************************************************** */
+
+	public struct function placeFile(required string tempPath, required string folderRel, required string fileName) output="false" hint="An uploaded file, from the temp folder to its place. { success, path, replaced, message, cache }" {
+		var folder = clean(arguments.folderRel);
+		var name = safeName(arguments.fileName);
+		var rel = (len(folder) ? folder & "/" : "") & name;
+		var full = "";
+		var problem = "";
+		var replaced = false;
+		var set = {};
+		var bytes = 0;
+		var result = {};
+		try {
+			if (not len(name)) {
+				return { "success": false, "message": "That file name can't be used." };
+			}
+			problem = writeProblem(rel, false);
+			if (problem eq "fresh") {
+				return { "success": false, "fresh": true, "message": "Confirm it's you first: a code from your authenticator app, or a passkey." };
+			}
+			if (len(problem)) {
+				return { "success": false, "message": problem };
+			}
+			full = fullPath(rel);
+			if (not directoryExists(getDirectoryFromPath(full))) {
+				return { "success": false, "message": "That folder isn't there." };
+			}
+			bytes = getFileInfo(arguments.tempPath).size;
+			if (bytes gt variables.maxFileBytes) {
+				return { "success": false, "message": "That file is larger than 100 MB." };
+			}
+			if (kindOf(rel) eq "media" and not looksRight(arguments.tempPath, rel)) {
+				return { "success": false, "message": "That isn't a picture, though its name says it is." };
+			}
+			if (directoryExists(full)) {
+				return { "success": false, "message": "There is a folder with that name." };
+			}
+			replaced = fileExists(full);
+			if (replaced) {
+				set = newBackupSet("upload", rel);
+				addToBackupSet(set, rel);
+				finishBackupSet(set);
+			}
+			cffile(action="move", source=arguments.tempPath, destination=full, mode="644");
+			result = { "success": true, "path": rel, "name": name, "replaced": replaced, "message": "" };
+			result.cache = afterWrite([rel]);
+			logAction(replaced ? "replace" : "upload", rel, bytes, hashOf(full), result.cache.summary);
+			return result;
+		} catch (any writeError) {
+			return { "success": false, "message": "The file wasn't saved: " & writeError.message };
+		} finally {
+			if (fileExists(arguments.tempPath)) {
+				try { fileDelete(arguments.tempPath); } catch (any cleanError) {}
+			}
+		}
+	}
+
+	public struct function zipPreview(required string tempZip, required string folderRel) output="false" hint="What a zip would add and replace, before anything is written. Keeps it in this session. { success, jobId, entries: [{ path, size, status, message }], message }" {
+		var folder = clean(arguments.folderRel);
+		var rows = [];
+		var c = context();
+		var name = "";
+		var rel = "";
+		var problem = "";
+		var total = 0;
+		var jobId = lCase(replace(createUUID(), "-", "", "all"));
+		var keep = getTempDirectory() & "galaxie-files-zip-" & jobId & ".zip";
+		var anyFresh = false;
+		if (not len(fullPath(folder)) or not directoryExists(fullPath(folder)) or (len(folder) and isHidden(folder))) {
+			fileDelete(arguments.tempZip);
+			return { "success": false, "message": "That folder isn't there." };
+		}
+		try {
+			local.entries = zipEntries(arguments.tempZip);
+		} catch (any zipError) {
+			fileDelete(arguments.tempZip);
+			return { "success": false, "message": "That zip can't be read: " & zipError.message };
+		}
+		if (arrayLen(local.entries) gt variables.maxZipFiles) {
+			fileDelete(arguments.tempZip);
+			return { "success": false, "message": "That zip has more than " & variables.maxZipFiles & " files." };
+		}
+		for (local.entry in local.entries) {
+			name = replace(local.entry.name, "\", "/", "all");
+			if (local.entry.folder or right(name, 1) eq "/") {
+				continue;
+			}
+			total += val(local.entry.size);
+			rel = (len(folder) ? folder & "/" : "") & name;
+			// Zip slip: a name with .., a drive or a leading slash, or one that resolves outside the folder it was dropped on.
+			if (find("..", name) or find(":", name) or left(name, 1) eq "/" or not len(fullPath(rel))
+				or (len(folder) and left(relOf(fullPath(rel)), len(folder) + 1) neq folder & "/")) {
+				arrayAppend(rows, { "path": name, "size": javaCast("long", val(local.entry.size)), "status": "refused", "message": "It would land outside this folder." });
+				continue;
+			}
+			if (clean(rel) neq rel or safeName(listLast(name, "/")) neq listLast(name, "/")) {
+				arrayAppend(rows, { "path": name, "size": javaCast("long", val(local.entry.size)), "status": "refused", "message": "Its name has characters Files doesn't use." });
+				continue;
+			}
+			problem = writeProblem(rel, false, c);
+			if (problem eq "fresh") {
+				anyFresh = true;
+				problem = "";
+			}
+			if (len(problem)) {
+				arrayAppend(rows, { "path": name, "size": javaCast("long", val(local.entry.size)), "status": "refused", "message": problem });
+			} else {
+				arrayAppend(rows, { "path": name, "size": javaCast("long", val(local.entry.size)), "status": fileExists(fullPath(rel)) ? "replaces" : "new", "message": "" });
+			}
+		}
+		if (total gt variables.maxZipBytes) {
+			fileDelete(arguments.tempZip);
+			return { "success": false, "message": "Unzipped, that would be more than 300 MB." };
+		}
+		cffile(action="move", source=arguments.tempZip, destination=keep);
+		if (not structKeyExists(session, "fileManagerZips")) {
+			session.fileManagerZips = {};
+		}
+		session.fileManagerZips[jobId] = { "zip": keep, "folder": folder, "created": now() };
+		return { "success": true, "jobId": jobId, "folder": folder, "entries": rows, "needsFresh": anyFresh, "message": "" };
+	}
+
+	public struct function zipApply(required string jobId, required array paths) output="false" hint="Unzips the files picked in the preview. One backup set for everything it replaces; the cache is cleared once. { success, written, refused, message, cache }" {
+		var job = {};
+		var work = "";
+		var c = context();
+		var written = [];
+		var refused = [];
+		var set = {};
+		var hasSet = false;
+		var name = "";
+		var rel = "";
+		var problem = "";
+		var full = "";
+		var source = "";
+		var result = {};
+		if (not structKeyExists(session, "fileManagerZips") or not structKeyExists(session.fileManagerZips, arguments.jobId)) {
+			return { "success": false, "message": "That zip is no longer waiting. Drop it again." };
+		}
+		job = session.fileManagerZips[arguments.jobId];
+		// A fresh second step is checked before anything is written, so a zip is never left half done for it.
+		for (name in arguments.paths) {
+			if (writeProblem((len(job.folder) ? job.folder & "/" : "") & replace(name, "\", "/", "all"), false, c) eq "fresh") {
+				return { "success": false, "fresh": true, "message": "Confirm it's you first: a code from your authenticator app, or a passkey." };
+			}
+		}
+		structDelete(session.fileManagerZips, arguments.jobId);
+		work = getTempDirectory() & "galaxie-files-unzip-" & arguments.jobId;
+		try {
+			cfdirectory(action="create", directory=work, recurse="true");
+			for (name in arguments.paths) {
+				name = replace(name, "\", "/", "all");
+				rel = (len(job.folder) ? job.folder & "/" : "") & name;
+				// Checked again: nothing the preview showed is trusted.
+				if (find("..", name) or find(":", name) or left(name, 1) eq "/" or not len(fullPath(rel)) or clean(rel) neq rel
+					or (len(job.folder) and left(relOf(fullPath(rel)), len(job.folder) + 1) neq job.folder & "/")) {
+					arrayAppend(refused, { "path": name, "message": "It would land outside this folder." });
+					continue;
+				}
+				problem = writeProblem(rel, false, c);
+				if (problem eq "fresh") {
+					return { "success": false, "fresh": true, "message": "Confirm it's you first: a code from your authenticator app, or a passkey." };
+				}
+				if (len(problem)) {
+					arrayAppend(refused, { "path": name, "message": problem });
+					continue;
+				}
+				source = createObject("java", "java.io.File").init(work, name).getCanonicalPath();
+				if (left(source, len(createObject("java", "java.io.File").init(work).getCanonicalPath()) + 1) eq createObject("java", "java.io.File").init(work).getCanonicalPath() & variables.sep) {
+					unzipOne(job.zip, name, source);
+				}
+				if (not fileExists(source) or left(source, len(createObject("java", "java.io.File").init(work).getCanonicalPath()) + 1) neq createObject("java", "java.io.File").init(work).getCanonicalPath() & variables.sep) {
+					arrayAppend(refused, { "path": name, "message": "It wasn't in the zip." });
+					continue;
+				}
+				if (kindOf(rel) eq "media" and not looksRight(source, rel)) {
+					arrayAppend(refused, { "path": name, "message": "That isn't a picture, though its name says it is." });
+					continue;
+				}
+				full = fullPath(rel);
+				if (fileExists(full)) {
+					if (not hasSet) {
+						set = newBackupSet("unzip", job.folder & " (" & listLast(job.zip, "/\") & ")");
+						hasSet = true;
+					}
+					addToBackupSet(set, rel);
+				}
+				if (not directoryExists(getDirectoryFromPath(full))) {
+					cfdirectory(action="create", directory=getDirectoryFromPath(full), recurse="true");
+				}
+				cffile(action="move", source=source, destination=full, mode="644");
+				arrayAppend(written, rel);
+			}
+			if (hasSet) {
+				finishBackupSet(set);
+			}
+			result = { "success": true, "written": written, "refused": refused, "backupSet": hasSet ? set.id : "", "message": "" };
+			result.cache = afterWrite(written);
+			logAction("unzip", job.folder, arrayLen(written), "", arrayLen(written) & " files written, " & arrayLen(refused) & " refused. " & result.cache.summary);
+			for (rel in written) {
+				logAction("unzip-file", rel, getFileInfo(fullPath(rel)).size, hashOf(fullPath(rel)), "");
+			}
+			return result;
+		} catch (any unzipError) {
+			if (hasSet) {
+				try { finishBackupSet(set); } catch (any setError) {}
+			}
+			return { "success": false, "written": written, "message": "The zip stopped part way: " & unzipError.message & (arrayLen(written) ? " " & arrayLen(written) & " files were written; their backups are in Backups." : "") };
+		} finally {
+			try { if (directoryExists(work)) { directoryDelete(work, true); } } catch (any cleanError) {}
+			try { if (fileExists(job.zip)) { fileDelete(job.zip); } } catch (any cleanZipError) {}
+		}
+	}
+
+	public struct function zipDiscard(required string jobId) output="false" {
+		if (structKeyExists(session, "fileManagerZips") and structKeyExists(session.fileManagerZips, arguments.jobId)) {
+			try { fileDelete(session.fileManagerZips[arguments.jobId].zip); } catch (any cleanError) {}
+			structDelete(session.fileManagerZips, arguments.jobId);
+		}
+		return { "success": true };
+	}
+
+	public struct function makeFolder(required string parentRel, required string name) output="false" {
+		var n = safeName(arguments.name);
+		var rel = (len(clean(arguments.parentRel)) ? clean(arguments.parentRel) & "/" : "") & n;
+		var problem = "";
+		if (not len(n) or find(".", n) eq 1) {
+			return { "success": false, "message": "That folder name can't be used." };
+		}
+		problem = writeProblem(rel, true);
+		if (problem eq "fresh") {
+			return { "success": false, "fresh": true, "message": "Confirm it's you first." };
+		}
+		if (len(problem)) {
+			return { "success": false, "message": problem };
+		}
+		if (directoryExists(fullPath(rel)) or fileExists(fullPath(rel))) {
+			return { "success": false, "message": "There's already something with that name." };
+		}
+		cfdirectory(action="create", directory=fullPath(rel));
+		logAction("new-folder", rel, 0, "", "");
+		return { "success": true, "path": rel };
+	}
+
+	public struct function move(required string fromRel, required string toRel) output="false" hint="Rename or move a file, or rename or move an empty folder. The file is backed up first. { success, path, message, cache }" {
+		var fromP = clean(arguments.fromRel);
+		var toP = clean(arguments.toRel);
+		var fromFull = fullPath(fromP);
+		var isFolder = len(fromFull) and directoryExists(fromFull);
+		var problem = "";
+		var set = {};
+		var result = {};
+		if (safeName(listLast(toP, "/")) neq listLast(toP, "/") or not len(listLast(toP, "/"))) {
+			return { "success": false, "message": "That name can't be used." };
+		}
+		if (not len(fromFull) or not (isFolder or fileExists(fromFull))) {
+			return { "success": false, "message": "That isn't there any more." };
+		}
+		for (problem in [writeProblem(fromP, isFolder), writeProblem(toP, isFolder)]) {
+			if (problem eq "fresh") {
+				return { "success": false, "fresh": true, "message": "Confirm it's you first." };
+			}
+			if (len(problem)) {
+				return { "success": false, "message": problem };
+			}
+		}
+		if (directoryExists(fullPath(toP)) or fileExists(fullPath(toP))) {
+			return { "success": false, "message": "There's already something with that name there." };
+		}
+		if (not directoryExists(getDirectoryFromPath(fullPath(toP)))) {
+			return { "success": false, "message": "That folder isn't there." };
+		}
+		if (isFolder) {
+			if (arrayLen(directoryList(fromFull, false, "name"))) {
+				return { "success": false, "message": "Only an empty folder can be renamed or moved here. Move what is in it first." };
+			}
+			if (not createObject("java", "java.io.File").init(fromFull).renameTo(createObject("java", "java.io.File").init(fullPath(toP)))) {
+				return { "success": false, "message": "The folder couldn't be renamed (is something using it?)." };
+			}
+			logAction("move-folder", fromP & " -> " & toP, 0, "", "");
+			return { "success": true, "path": toP, "message": "" };
+		}
+		set = newBackupSet("move", fromP & " -> " & toP);
+		addToBackupSet(set, fromP);
+		finishBackupSet(set);
+		cffile(action="rename", source=fromFull, destination=fullPath(toP));
+		result = { "success": true, "path": toP, "message": "" };
+		result.cache = afterWrite([fromP, toP]);
+		logAction("move", fromP & " -> " & toP, getFileInfo(fullPath(toP)).size, "", result.cache.summary);
+		return result;
+	}
+
+	public struct function remove(required array rels) output="false" hint="Deletes files and empty folders. Files are backed up first, in one set. { success, removed, refused, message, cache }" {
+		var c = context();
+		var removed = [];
+		var refused = [];
+		var set = {};
+		var hasSet = false;
+		var p = "";
+		var full = "";
+		var problem = "";
+		var result = {};
+		for (p in arguments.rels) {
+			if (len(fullPath(clean(p))) and writeProblem(clean(p), directoryExists(fullPath(clean(p))), c) eq "fresh") {
+				return { "success": false, "fresh": true, "message": "Confirm it's you first." };
+			}
+		}
+		for (p in arguments.rels) {
+			p = clean(p);
+			full = fullPath(p);
+			if (not len(p) or not len(full) or not (fileExists(full) or directoryExists(full))) {
+				arrayAppend(refused, { "path": p, "message": "It isn't there." });
+				continue;
+			}
+			problem = writeProblem(p, directoryExists(full), c);
+			if (problem eq "fresh") {
+				return { "success": false, "fresh": true, "message": "Confirm it's you first." };
+			}
+			if (len(problem)) {
+				arrayAppend(refused, { "path": p, "message": problem });
+				continue;
+			}
+			if (directoryExists(full)) {
+				if (arrayLen(directoryList(full, false, "name"))) {
+					arrayAppend(refused, { "path": p, "message": "Only an empty folder can be deleted. Delete what is in it first." });
+					continue;
+				}
+				directoryDelete(full);
+			} else {
+				if (not hasSet) {
+					set = newBackupSet("delete", arrayLen(arguments.rels) eq 1 ? p : arrayLen(arguments.rels) & " items");
+					hasSet = true;
+				}
+				addToBackupSet(set, p);
+				fileDelete(full);
+			}
+			arrayAppend(removed, p);
+			logAction("delete", p, 0, "", "");
+		}
+		if (hasSet) {
+			finishBackupSet(set);
+		}
+		result = { "success": true, "removed": removed, "refused": refused, "message": "" };
+		result.cache = afterWrite(removed);
+		return result;
+	}
+
+	/* ****************************************************************************************************************
+		The template cache: cleared after .cfm and .cfc files are written, and by hand for the files picked.
+	***************************************************************************************************************** */
+
+	public struct function afterWrite(required array rels) output="false" hint="{ cleared, reloadedPlugins, ormReload, reinit, summary }" {
+		var templates = [];
+		var rel = "";
+		var plugins = false;
+		var out = { "cleared": 0, "reloadedPlugins": false, "ormReload": false, "reinit": false, "summary": "", "message": "" };
+		var cleared = {};
+		for (rel in arguments.rels) {
+			if (templateCache().isTemplate(rel)) {
+				if (fileExists(fullPath(rel))) {
+					arrayAppend(templates, rel);
+				}
+				if (inPlugins(rel)) { plugins = true; }
+				if (left(rel, 16) eq "models/entities/") { out.ormReload = true; }
+				if (listFindNoCase("Application.cfc,Application.cfm", rel)) { out.reinit = true; }
+			}
+		}
+		if (arrayLen(templates)) {
+			cleared = templateCache().clear(templates, plugins);
+			out.cleared = cleared.success ? arrayLen(templates) : 0;
+			out.reloadedPlugins = plugins and cleared.success;
+			out.message = cleared.message;
+			out.summary = cleared.message;
+		} else if (plugins) {
+			templateCache().reloadPlugins();
+			out.reloadedPlugins = true;
+			out.summary = "The plugins are made again on the next request.";
+			out.message = out.summary;
+		}
+		return out;
+	}
+
+	public struct function clearCache(required array rels) output="false" hint="By hand: the files or folders picked. { success, message }" {
+		var picked = [];
+		var p = "";
+		var plugins = false;
+		var result = {};
+		for (p in arguments.rels) {
+			p = clean(p);
+			if (len(p) and not isHidden(p) and len(fullPath(p))) {
+				arrayAppend(picked, p);
+				if (inPlugins(p) or p eq "plugins") { plugins = true; }
+			}
+		}
+		if (not arrayLen(picked)) {
+			return { "success": false, "message": "Pick the .cfm and .cfc files, or folders, to clear." };
+		}
+		result = templateCache().clear(picked, plugins);
+		logAction("clear-cache", arrayToList(picked, ", "), result.cleared, "", result.message);
+		return { "success": result.success, "message": result.message, "engine": result.engine };
+	}
+
+	public struct function reloadPlugins() output="false" {
+		templateCache().reloadPlugins();
+		logAction("reload-plugins", "plugins", 0, "", "");
+		return { "success": true, "message": "The plugins are made again on the next request." };
+	}
+
+	/* ****************************************************************************************************************
+		Downloads: a one-time ticket, made by a POST with the CSRF token, good for a minute.
+	***************************************************************************************************************** */
+
+	public struct function downloadTicket(required array rels) output="false" hint="{ success, ticket, message }" {
+		var c = context();
+		var picked = [];
+		var p = "";
+		var ticket = lCase(replace(createUUID(), "-", "", "all")) & lCase(replace(createUUID(), "-", "", "all"));
+		for (p in arguments.rels) {
+			p = clean(p);
+			if (left(p, 9) eq "@backups/") {
+				if (not c.owner) {
+					return { "success": false, "message": "Only the blog's owner can download backups." };
+				}
+				if (not len(backupSetPath(mid(p, 10, 100)))) {
+					return { "success": false, "message": "That backup isn't there." };
+				}
+				arrayAppend(picked, p);
+				continue;
+			}
+			if (len(p) and not canDownload(p, c)) {
+				return { "success": false, "message": "You can't download " & p & "." };
+			}
+			if (not fileExists(fullPath(p)) and not directoryExists(fullPath(p))) {
+				return { "success": false, "message": p & " isn't there." };
+			}
+			arrayAppend(picked, p);
+		}
+		if (not arrayLen(picked)) {
+			return { "success": false, "message": "Pick what to download." };
+		}
+		if (not structKeyExists(session, "fileManagerTickets")) {
+			session.fileManagerTickets = {};
+		}
+		session.fileManagerTickets[ticket] = { "paths": picked, "until": dateAdd("n", 1, now()) };
+		return { "success": true, "ticket": ticket, "message": "" };
+	}
+
+	public struct function takeTicket(required string ticket) output="false" hint="The download a ticket stands for, made ready: { success, path, fileName, temporary, message }. The ticket is used up." {
+		var t = {};
+		var c = context();
+		var work = "";
+		var zipPath = "";
+		var p = "";
+		var total = 0;
+		var copied = 0;
+		var f = "";
+		var found = [];
+		if (not structKeyExists(session, "fileManagerTickets") or not structKeyExists(session.fileManagerTickets, arguments.ticket)) {
+			return { "success": false, "message": "That download link has been used or has run out. Press Download again." };
+		}
+		t = session.fileManagerTickets[arguments.ticket];
+		structDelete(session.fileManagerTickets, arguments.ticket);
+		if (dateCompare(now(), t.until) gt 0) {
+			return { "success": false, "message": "That download link has run out. Press Download again." };
+		}
+		// One file: sent as it is.
+		if (arrayLen(t.paths) eq 1 and left(t.paths[1], 9) neq "@backups/" and fileExists(fullPath(t.paths[1]))) {
+			logAction("download", t.paths[1], getFileInfo(fullPath(t.paths[1])).size, "", "");
+			return { "success": true, "path": fullPath(t.paths[1]), "fileName": listLast(t.paths[1], "/"), "temporary": false };
+		}
+		// Anything else: a zip, made in the temp folder and deleted after it is sent. Hidden files are left out of folders.
+		work = getTempDirectory() & "galaxie-files-download-" & arguments.ticket;
+		cfdirectory(action="create", directory=work, recurse="true");
+		try {
+			for (p in t.paths) {
+				if (left(p, 9) eq "@backups/") {
+					copyFolder(backupSetPath(mid(p, 10, 100)), work & "/backup-" & mid(p, 10, 100));
+					continue;
+				}
+				if (fileExists(fullPath(p))) {
+					total += getFileInfo(fullPath(p)).size;
+					copyOne(fullPath(p), work & "/" & listLast(p, "/"));
+					copied++;
+					continue;
+				}
+				found = directoryList(fullPath(p), true, "path", "", "", "file");
+				for (f in found) {
+					local.rel = relOf(f);
+					if (canDownload(local.rel, c)) {
+						total += getFileInfo(f).size;
+						if (total gt variables.maxDownloadBytes) {
+							return { "success": false, "message": "That is more than 500 MB. Download a smaller folder or fewer files." };
+						}
+						copyOne(f, work & "/" & listLast(p, "/") & "/" & mid(local.rel, len(p) + 2, len(local.rel)));
+						copied++;
+					}
+				}
+			}
+			zipPath = getTempDirectory() & "galaxie-files-" & arguments.ticket & ".zip";
+			zipFolder(work, zipPath);
+		} finally {
+			try { directoryDelete(work, true); } catch (any cleanError) {}
+		}
+		logAction("download-zip", arrayToList(t.paths, ", "), total, "", copied & " files");
+		return { "success": true, "path": zipPath, "fileName": (arrayLen(t.paths) eq 1 ? reReplace(listLast(t.paths[1], "/"), "^@backups/", "backup-") : "galaxie-files") & "-" & dateFormat(now(), "yyyy-mm-dd") & ".zip", "temporary": true };
+	}
+
+	/* Zips are read and written with java.util.zip, the same on Adobe ColdFusion, Lucee and BoxLang. */
+
+	public array function zipEntries(required string zipPath) output="false" hint="[{ name, size, folder }] for every entry, sizes as the zip says them." {
+		var out = [];
+		var zip = createObject("java", "java.util.zip.ZipFile").init(arguments.zipPath);
+		var list = "";
+		var entry = "";
+		try {
+			list = zip.entries();
+			while (list.hasMoreElements()) {
+				entry = list.nextElement();
+				arrayAppend(out, { "name": entry.getName(), "size": max(0, entry.getSize()), "folder": entry.isDirectory() });
+			}
+		} finally {
+			zip.close();
+		}
+		return out;
+	}
+
+	private void function unzipOne(required string zipPath, required string name, required string destination) output="false" hint="One entry to a file. Stops at maxFileBytes, whatever the zip claims the size is." {
+		var zip = createObject("java", "java.util.zip.ZipFile").init(arguments.zipPath);
+		var entry = zip.getEntry(arguments.name);
+		var input = "";
+		var output = "";
+		var buffer = "";
+		var count = 0;
+		var total = 0;
+		try {
+			if (isNull(entry) or entry.isDirectory()) {
+				return;
+			}
+			if (not directoryExists(getDirectoryFromPath(arguments.destination))) {
+				directoryCreate(getDirectoryFromPath(arguments.destination), true);
+			}
+			input = zip.getInputStream(entry);
+			output = createObject("java", "java.io.FileOutputStream").init(arguments.destination);
+			buffer = createObject("java", "java.lang.reflect.Array").newInstance(createObject("java", "java.lang.Byte").TYPE, 65536);
+			count = input.read(buffer);
+			while (count gt 0) {
+				total += count;
+				if (total gt variables.maxFileBytes) {
+					throw(message="#arguments.name# is larger than 100 MB unzipped.");
+				}
+				output.write(buffer, 0, count);
+				count = input.read(buffer);
+			}
+		} finally {
+			if (isObject(output)) { output.close(); }
+			if (isObject(input)) { input.close(); }
+			zip.close();
+		}
+	}
+
+	private void function zipFolder(required string folder, required string zipPath) output="false" hint="Every file under folder, with paths relative to it." {
+		var base = createObject("java", "java.io.File").init(arguments.folder).getCanonicalPath();
+		var output = createObject("java", "java.util.zip.ZipOutputStream").init(createObject("java", "java.io.FileOutputStream").init(arguments.zipPath));
+		var f = "";
+		try {
+			for (f in directoryList(arguments.folder, true, "path", "", "", "file")) {
+				output.putNextEntry(createObject("java", "java.util.zip.ZipEntry").init(replace(mid(f, len(base) + 2, len(f)), "\", "/", "all")));
+				createObject("java", "java.nio.file.Files").copy(createObject("java", "java.io.File").init(f).toPath(), output);
+				output.closeEntry();
+			}
+		} finally {
+			output.close();
+		}
+	}
+
+	private void function copyOne(required string source, required string destination) output="false" {
+		if (not directoryExists(getDirectoryFromPath(arguments.destination))) {
+			cfdirectory(action="create", directory=getDirectoryFromPath(arguments.destination), recurse="true");
+		}
+		cffile(action="copy", source=arguments.source, destination=arguments.destination);
+	}
+
+	private void function copyFolder(required string source, required string destination) output="false" {
+		var f = "";
+		var base = createObject("java", "java.io.File").init(arguments.source).getCanonicalPath();
+		for (f in directoryList(arguments.source, true, "path", "", "", "file")) {
+			copyOne(f, arguments.destination & "/" & replace(mid(f, len(base) + 2, len(f)), "\", "/", "all"));
+		}
+	}
+
+	/* ****************************************************************************************************************
+		Backups. A set is a folder: set.json ({ id, created, user, action, note, files: [{ path, size }] }) and files/<path>.bak.
+		The .bak ending keeps the web server from running a backed-up .cfm, when the folder has to be inside the web root.
+	***************************************************************************************************************** */
+
+	public string function backupRoot() output="false" hint="Where the sets are kept: fileBackupFolder in galaxie.ini, else a folder beside the blog's folder, else cache/fileBackups." {
+		var named = "";
+		var outside = "";
+		if (structKeyExists(application, "galaxieFileBackupRoot") and len(application.galaxieFileBackupRoot)) {
+			return application.galaxieFileBackupRoot;
+		}
+		try {
+			named = trim(getProfileString(application.blogIniPath, "default", "fileBackupFolder"));
+		} catch (any iniError) {}
+		if (not len(named)) {
+			outside = createObject("java", "java.io.File").init(variables.root).getParent();
+			if (len(outside ?: "")) {
+				named = outside & variables.sep & "galaxie-backups" & variables.sep & reReplace(listLast(variables.root, "/\"), "[^A-Za-z0-9_-]", "", "all") & "-files";
+				try {
+					if (not directoryExists(named)) { directoryCreate(named, true); }
+				} catch (any outsideError) {
+					named = "";
+				}
+			}
+		}
+		if (not len(named)) {
+			named = variables.root & variables.sep & "cache" & variables.sep & "fileBackups";
+		}
+		if (not directoryExists(named)) {
+			directoryCreate(named, true);
+		}
+		application.galaxieFileBackupRoot = createObject("java", "java.io.File").init(named).getCanonicalPath();
+		return application.galaxieFileBackupRoot;
+	}
+
+	private string function backupRootRel() output="false" hint="The backups folder relative to the blog folder, when it is inside it." {
+		var r = application.galaxieFileBackupRoot ?: "";
+		if (len(r) and left(r, len(variables.root) + 1) eq variables.root & variables.sep) {
+			return relOf(r);
+		}
+		return "";
+	}
+
+	public struct function newBackupSet(required string action, string note = "") output="false" {
+		// Milliseconds after the time, so sets made in the same second still sort in the order they were made.
+		var id = dateFormat(now(), "yyyymmdd") & "-" & timeFormat(now(), "HHmmss") & "-" & numberFormat(getTickCount() mod 1000, "000") & left(lCase(hash(createUUID() & rand("SHA1PRNG"), "SHA-256")), 21);
+		var dir = backupRoot() & variables.sep & id;
+		directoryCreate(dir & variables.sep & "files", true);
+		return { "id": id, "dir": dir, "created": iso(now()), "user": session.userName ?: "", "action": arguments.action, "note": arguments.note, "files": [] };
+	}
+
+	public void function addToBackupSet(required struct set, required string rel) output="false" {
+		var source = fullPath(arguments.rel);
+		var dest = arguments.set.dir & variables.sep & "files" & variables.sep & replace(arguments.rel, "/", variables.sep, "all") & ".bak";
+		if (not len(source) or not fileExists(source)) {
+			return;
+		}
+		if (not directoryExists(getDirectoryFromPath(dest))) {
+			directoryCreate(getDirectoryFromPath(dest), true);
+		}
+		cffile(action="copy", source=source, destination=dest);
+		arrayAppend(arguments.set.files, { "path": arguments.rel, "size": javaCast("long", getFileInfo(source).size) });
+	}
+
+	public void function finishBackupSet(required struct set) output="false" {
+		var saved = duplicate(arguments.set);
+		structDelete(saved, "dir");
+		fileWrite(arguments.set.dir & variables.sep & "set.json", serializeJSON(saved), "utf-8");
+		pruneBackups();
+	}
+
+	public string function backupSetPath(required string id) output="false" hint="The folder of a set, or empty when there's no such set." {
+		var dir = "";
+		if (not reFind("^[0-9]{8}-[0-9]{6}-[0-9]{3}[0-9a-f]{21}$", arguments.id)) {
+			return "";
+		}
+		dir = backupRoot() & variables.sep & arguments.id;
+		return fileExists(dir & variables.sep & "set.json") ? dir : "";
+	}
+
+	public array function listBackups(numeric limit = 100) output="false" hint="The newest sets first: [{ id, created, user, action, note, files: [{ path, size }] }]" {
+		var out = [];
+		var dirs = [];
+		var d = "";
+		var info = {};
+		try {
+			dirs = directoryList(backupRoot(), false, "name", "", "name desc", "dir");
+		} catch (any listError) {
+			return out;
+		}
+		for (d in dirs) {
+			if (arrayLen(out) gte arguments.limit) { break; }
+			if (len(backupSetPath(d))) {
+				try {
+					info = deserializeJSON(fileRead(backupSetPath(d) & variables.sep & "set.json", "utf-8"));
+					arrayAppend(out, info);
+				} catch (any readError) {}
+			}
+		}
+		return out;
+	}
+
+	public array function backupsOf(required string rel) output="false" hint="The sets that hold a copy of this file, newest first." {
+		var out = [];
+		var s = {};
+		var f = {};
+		for (s in listBackups(variables.maxBackupSets)) {
+			for (f in s.files) {
+				if (f.path eq arguments.rel) {
+					arrayAppend(out, { "setId": s.id, "created": s.created, "user": s.user, "action": s.action, "size": f.size });
+					break;
+				}
+			}
+		}
+		return out;
+	}
+
+	public struct function restore(required string setId, string onlyPath = "") output="false" hint="Puts the files of a set back (or only one of them). What they replace is backed up first, in a new set. { success, restored, message, cache }" {
+		var dir = backupSetPath(arguments.setId);
+		var info = {};
+		var c = context();
+		var restored = [];
+		var refused = [];
+		var f = {};
+		var problem = "";
+		var set = {};
+		var hasSet = false;
+		var source = "";
+		var result = {};
+		if (not c.owner) {
+			return { "success": false, "message": "Only the blog's owner can restore backups." };
+		}
+		if (not len(dir)) {
+			return { "success": false, "message": "That backup isn't there." };
+		}
+		info = deserializeJSON(fileRead(dir & variables.sep & "set.json", "utf-8"));
+		for (f in info.files) {
+			if (len(arguments.onlyPath) and f.path neq arguments.onlyPath) {
+				continue;
+			}
+			problem = writeProblem(f.path, false, c);
+			if (problem eq "fresh") {
+				return { "success": false, "fresh": true, "message": "Confirm it's you first." };
+			}
+			if (len(problem)) {
+				arrayAppend(refused, { "path": f.path, "message": problem });
+				continue;
+			}
+			source = dir & variables.sep & "files" & variables.sep & replace(f.path, "/", variables.sep, "all") & ".bak";
+			if (not fileExists(source)) {
+				arrayAppend(refused, { "path": f.path, "message": "The copy is missing from the backup." });
+				continue;
+			}
+			if (fileExists(fullPath(f.path))) {
+				if (not hasSet) {
+					set = newBackupSet("restore", "before restoring " & arguments.setId);
+					hasSet = true;
+				}
+				addToBackupSet(set, f.path);
+			}
+			if (not directoryExists(getDirectoryFromPath(fullPath(f.path)))) {
+				directoryCreate(getDirectoryFromPath(fullPath(f.path)), true);
+			}
+			cffile(action="copy", source=source, destination=fullPath(f.path));
+			arrayAppend(restored, f.path);
+		}
+		if (hasSet) {
+			finishBackupSet(set);
+		}
+		result = { "success": true, "restored": restored, "refused": refused, "message": "" };
+		result.cache = afterWrite(restored);
+		logAction("restore", arguments.setId & (len(arguments.onlyPath) ? " " & arguments.onlyPath : ""), arrayLen(restored), "", result.cache.summary);
+		return result;
+	}
+
+	public struct function exportContent() output="false" hint="The blog's content (Backup, Import and Export's export) kept as a backup set. { success, setId, message }" {
+		var pkgObj = createObject("component", application.modelsComponentPath & ".BlogPackage").init();
+		var made = pkgObj.exportPackage(0);
+		var set = newBackupSet("content-export", made.fileName);
+		var dest = set.dir & variables.sep & "files" & variables.sep & made.fileName & ".bak";
+		cffile(action="move", source=made.path, destination=dest);
+		arrayAppend(set.files, { "path": made.fileName, "size": javaCast("long", getFileInfo(dest).size), "export": true });
+		finishBackupSet(set);
+		logAction("export-content", made.fileName, getFileInfo(dest).size, "", "");
+		return { "success": true, "setId": set.id, "message": "The content export is kept in Backups." };
+	}
+
+	private void function pruneBackups() output="false" {
+		var dirs = [];
+		var i = 0;
+		try {
+			dirs = directoryList(backupRoot(), false, "name", "", "name desc", "dir");
+			for (i = variables.maxBackupSets + 1; i lte arrayLen(dirs); i++) {
+				if (len(backupSetPath(dirs[i]))) {
+					directoryDelete(backupSetPath(dirs[i]), true);
+				}
+			}
+		} catch (any pruneError) {}
+	}
+
+	/* ****************************************************************************************************************
+		The code level and its switch
+	***************************************************************************************************************** */
+
+	public struct function level() output="false" hint="{ base: off|plugins, wholeSiteUntil, cap, effective: off|plugins|everywhere, pending }" {
+		var base = signIn().getSetting("fileManagerLevel", "off");
+		var until = signIn().getSetting("fileManagerWholeSiteUntil", "");
+		var cap = "everywhere";
+		var effective = "";
+		var pending = {};
+		try {
+			if (structKeyExists(application, "blogIniPath")) {
+				cap = lCase(trim(getProfileString(application.blogIniPath, "default", "codeUploads")));
+			}
+		} catch (any iniError) {}
+		if (not listFindNoCase(variables.levels, cap)) { cap = "everywhere"; }
+		if (not listFindNoCase("off,plugins", base)) { base = "off"; }
+		effective = base;
+		if (len(until) and isDate(until) and dateCompare(now(), parseDateTime(until)) lt 0) {
+			effective = "everywhere";
+		} else {
+			until = "";
+		}
+		if (listFind(variables.levels, effective) gt listFind(variables.levels, cap)) {
+			effective = cap;
+		}
+		try {
+			pending = deserializeJSON(signIn().getSetting("fileManagerPending", "{}"));
+			if (not isStruct(pending) or not structKeyExists(pending, "until") or dateCompare(now(), parseDateTime(pending.until)) gt 0) {
+				pending = {};
+			}
+		} catch (any pendingError) { pending = {}; }
+		return { "base": base, "wholeSiteUntil": until, "cap": cap, "effective": effective, "pending": structIsEmpty(pending) ? "" : pending.level };
+	}
+
+	public struct function lower(required string newLevel) output="false" hint="Lowering is instant: plugins or off; it also ends Whole site." {
+		var before = level();
+		if (not listFindNoCase("off,plugins", arguments.newLevel)) {
+			return { "success": false, "message": "That isn't a level." };
+		}
+		if (listFind(variables.levels, arguments.newLevel) gt listFind("off,plugins", before.base) and before.effective neq "everywhere") {
+			return { "success": false, "message": "Raising the level needs the emailed link." };
+		}
+		signIn().setSetting("fileManagerLevel", arguments.newLevel);
+		signIn().setSetting("fileManagerWholeSiteUntil", "");
+		signIn().setSetting("fileManagerPending", "{}");
+		logAction("level", arguments.newLevel, 0, "", "lowered from " & before.effective);
+		notifyOwner("Code uploads are now " & labelOf(arguments.newLevel), "The code-upload level in Files was set to " & labelOf(arguments.newLevel) & " by " & (session.userName ?: "?") & " from " & cgi.remote_addr & ".");
+		return { "success": true, "level": level(), "message": "Code uploads are now " & labelOf(arguments.newLevel) & "." };
+	}
+
+	public struct function requestRaise(required string newLevel) output="false" hint="The owner, after a fresh second step, asks to raise the level: a link is emailed to the owner's address. { success, message }" {
+		var current = level();
+		var token = "";
+		var owner = [];
+		var link = "";
+		if (not listFindNoCase("plugins,everywhere", arguments.newLevel)) {
+			return { "success": false, "message": "That isn't a level." };
+		}
+		if (listFind(variables.levels, arguments.newLevel) gt listFind(variables.levels, current.cap)) {
+			return { "success": false, "message": "This server's galaxie.ini (codeUploads=" & current.cap & ") doesn't allow " & labelOf(arguments.newLevel) & "." };
+		}
+		owner = application.blog.users.getBlogOwner();
+		if (not arrayLen(owner) or not len(owner[1]["Email"] ?: "") or not isValid("email", owner[1]["Email"])) {
+			return { "success": false, "message": "The owner's account has no email address to send the link to. Add one in your profile first." };
+		}
+		token = lCase(hash(createUUID() & rand("SHA1PRNG") & now(), "SHA-256"));
+		signIn().setSetting("fileManagerPending", serializeJSON({ "hash": hash(token, "SHA-256"), "level": arguments.newLevel, "user": session.userName ?: "", "until": iso(dateAdd("n", variables.confirmMinutes, now()), " ") }));
+		link = (application.blogHostUrl ?: "") & "/admin/fileManagerConfirm.cfm?token=" & token;
+		createObject("component", application.utilsComponentPath).mail(
+			to = owner[1]["Email"],
+			subject = "Confirm: " & labelOf(arguments.newLevel) & " code uploads in Files",
+			body = "<p>Someone signed in as <b>" & encodeForHtml(session.userName ?: "") & "</b> from " & encodeForHtml(cgi.remote_addr) & " asked to turn code uploads up to <b>" & labelOf(arguments.newLevel) & "</b> in Files.</p>"
+				& (arguments.newLevel eq "everywhere" ? "<p>Whole site lets the owner change any file of the blog, and turns itself off after " & variables.wholeSiteMinutes & " minutes.</p>" : "")
+				& "<p><a href=""" & link & """>Confirm it</a> within " & variables.confirmMinutes & " minutes, signed in as the owner. The page asks once more before anything changes.</p>"
+				& "<p>If this wasn't you, don't open the link: nothing changes. Then change your password.</p>",
+			cc = "",
+			kind = "File manager"
+		);
+		logAction("level-requested", arguments.newLevel, 0, "", "link emailed to the owner");
+		return { "success": true, "message": "We emailed a link to the owner's address. Open it within " & variables.confirmMinutes & " minutes, signed in as the owner, to turn on " & labelOf(arguments.newLevel) & "." };
+	}
+
+	public struct function pendingFor(required string token) output="false" hint="For the confirmation page: { success, level, message } without using the link up." {
+		var pending = {};
+		try { pending = deserializeJSON(signIn().getSetting("fileManagerPending", "{}")); } catch (any readError) { pending = {}; }
+		if (not isStruct(pending) or not structKeyExists(pending, "hash") or not len(arguments.token)
+			or compare(pending.hash, hash(arguments.token, "SHA-256")) neq 0) {
+			return { "success": false, "message": "This link isn't valid any more. Ask for a new one in Files, Settings." };
+		}
+		if (dateCompare(now(), parseDateTime(pending.until)) gt 0) {
+			return { "success": false, "message": "This link has run out. Ask for a new one in Files, Settings." };
+		}
+		return { "success": true, "level": pending.level, "label": labelOf(pending.level), "message": "" };
+	}
+
+	public struct function confirmRaise(required string token) output="false" hint="The emailed link, confirmed by the owner, signed in. The link works once." {
+		var pending = pendingFor(arguments.token);
+		if (not pending.success) {
+			return pending;
+		}
+		if (not context().owner) {
+			return { "success": false, "message": "Sign in as the blog's owner to confirm." };
+		}
+		signIn().setSetting("fileManagerPending", "{}");
+		if (pending.level eq "everywhere") {
+			if (level().base eq "off") {
+				// Whole site ends back at off, where it started.
+				signIn().setSetting("fileManagerLevel", "off");
+			}
+			signIn().setSetting("fileManagerWholeSiteUntil", iso(dateAdd("n", variables.wholeSiteMinutes, now()), " "));
+		} else {
+			signIn().setSetting("fileManagerLevel", "plugins");
+			signIn().setSetting("fileManagerWholeSiteUntil", "");
+		}
+		logAction("level", pending.level, 0, "", "raised with the emailed link");
+		notifyOwner("Code uploads are now " & pending.label, "Code uploads in Files were turned up to " & pending.label & " by " & (session.userName ?: "?") & " from " & cgi.remote_addr & (pending.level eq "everywhere" ? ". Whole site turns itself off after " & variables.wholeSiteMinutes & " minutes." : "."));
+		return { "success": true, "level": pending.level, "label": pending.label, "message": "Code uploads are now " & pending.label & (pending.level eq "everywhere" ? ", for " & variables.wholeSiteMinutes & " minutes." : ".") };
+	}
+
+	public string function labelOf(required string lvl) output="false" {
+		switch (arguments.lvl) {
+			case "plugins": return "Plugins folder";
+			case "everywhere": return "Whole site";
+		}
+		return "Off";
+	}
+
+	private void function notifyOwner(required string subject, required string text) output="false" {
+		var owner = [];
+		try {
+			owner = application.blog.users.getBlogOwner();
+			if (arrayLen(owner) and isValid("email", owner[1]["Email"] ?: "")) {
+				createObject("component", application.utilsComponentPath).mail(to = owner[1]["Email"], subject = arguments.subject, body = "<p>" & encodeForHtml(arguments.text) & "</p><p>Files keeps a log of every change (Tools, Files, Log).</p>", cc = "", kind = "File manager");
+			}
+		} catch (any mailError) {
+			cflog(file="galaxieFiles", type="warning", text="The owner couldn't be emailed: #mailError.message#");
+		}
+	}
+
+	/* ****************************************************************************************************************
+		The log: FileLog, and the galaxieFiles log file.
+	***************************************************************************************************************** */
+
+	public void function logAction(required string action, required string path, numeric bytes = 0, string sha = "", string detail = "") output="false" {
+		cflog(file="galaxieFiles", type="information", text="#session.userName ?: '?'# #cgi.remote_addr# #arguments.action# #left(arguments.path, 500)# #arguments.detail#");
+		try {
+			ensureTable();
+			queryExecute("INSERT INTO FileLog (BlogRef, UserName, IpAddress, Action, Path, Bytes, Sha256, Detail, Created) VALUES (:blogId, :userName, :ip, :action, :path, :bytes, :sha, :detail, :created)", {
+				blogId = { value = application.BlogDbObj.getBlogId(), cfsqltype = "cf_sql_integer" },
+				userName = { value = left(session.userName ?: "", 100), cfsqltype = "cf_sql_varchar" },
+				ip = { value = left(cgi.remote_addr, 64), cfsqltype = "cf_sql_varchar" },
+				action = { value = left(arguments.action, 30), cfsqltype = "cf_sql_varchar" },
+				path = { value = left(arguments.path, 1000), cfsqltype = "cf_sql_varchar" },
+				bytes = { value = arguments.bytes, cfsqltype = "cf_sql_bigint" },
+				sha = { value = left(arguments.sha, 64), cfsqltype = "cf_sql_varchar" },
+				detail = { value = left(arguments.detail, 2000), cfsqltype = "cf_sql_varchar" },
+				created = { value = now(), cfsqltype = "cf_sql_timestamp" }
+			});
+		} catch (any logError) {
+			cflog(file="galaxieFiles", type="error", text="FileLog: #logError.message#");
+		}
+	}
+
+	public array function readLog(numeric limit = 200) output="false" hint="The newest first: [{ when, user, ip, action, path, bytes, detail }]" {
+		var rows = "";
+		var out = [];
+		ensureTable();
+		rows = queryExecute("SELECT FileLogId, UserName, IpAddress, Action, Path, Bytes, Detail, Created FROM FileLog WHERE BlogRef = :blogId ORDER BY FileLogId DESC",
+			{ blogId = { value = application.BlogDbObj.getBlogId(), cfsqltype = "cf_sql_integer" } }, { maxrows = arguments.limit });
+		cfloop(query="rows") {
+			arrayAppend(out, { "when": iso(rows.Created), "user": rows.UserName, "ip": rows.IpAddress, "action": rows.Action, "path": rows.Path, "bytes": javaCast("long", val(rows.Bytes)), "detail": rows.Detail ?: "" });
+		}
+		return out;
+	}
+
+	public boolean function looksRight(required string full, required string name) output="false" hint="A picture's first bytes match its ending (jpg, png, gif, webp, bmp); other files aren't checked." {
+		var e = extOf(arguments.name);
+		var stream = "";
+		var bytes = [];
+		var b = 0;
+		var i = 0;
+		var hex = "";
+		if (not listFindNoCase("jpg,jpeg,png,gif,webp,bmp", e)) {
+			return true;
+		}
+		try {
+			stream = createObject("java", "java.io.FileInputStream").init(arguments.full);
+			for (i = 1; i lte 12; i++) {
+				b = stream.read();
+				if (b lt 0) { break; }
+				hex = hex & right("0" & formatBaseN(b, 16), 2);
+			}
+		} catch (any readError) {
+			return false;
+		} finally {
+			if (isObject(stream)) { try { stream.close(); } catch (any closeError) {} }
+		}
+		hex = uCase(hex);
+		switch (e) {
+			case "jpg": case "jpeg": return left(hex, 6) eq "FFD8FF";
+			case "png": return left(hex, 16) eq "89504E470D0A1A0A";
+			case "gif": return left(hex, 8) eq "47494638";
+			case "webp": return left(hex, 8) eq "52494646" and mid(hex, 17, 8) eq "57454250";
+			case "bmp": return left(hex, 4) eq "424D";
+		}
+		return true;
+	}
+
+	public string function iso(required date d, string between = "T") output="false" hint="2026-12-16T21:05:00. dateFormat and timeFormat read their masks the same way on every engine." {
+		return dateFormat(arguments.d, "yyyy-mm-dd") & arguments.between & timeFormat(arguments.d, "HH:mm:ss");
+	}
+
+	private string function hashOf(required string full) output="false" {
+		try {
+			return lCase(hash(fileReadBinary(arguments.full), "SHA-256"));
+		} catch (any hashError) {
+			return "";
+		}
+	}
+
+	private void function ensureTable() output="false" hint="Creates FileLog the first time it's needed, once per application start." {
+		var updater = "";
+		if (structKeyExists(application, "fileLogTableReady")) {
+			return;
+		}
+		lock name="galaxieFileLogTable_#application.applicationName#" type="exclusive" timeout="30" {
+			if (not structKeyExists(application, "fileLogTableReady")) {
+				updater = createObject("component", application.modelsComponentPath & ".DatabaseUpdater").init(application.rootDirectoryPath, application.blogIniPath);
+				if (not len(application.databaseType ?: "")) {
+					application.databaseType = getProfileString(application.blogIniPath, "default", "databaseType");
+				}
+				updater.createTableIfMissing("FileLog", {
+					sqlServer: "CREATE TABLE FileLog (FileLogId INT IDENTITY(1,1) NOT NULL PRIMARY KEY, BlogRef INT NOT NULL, UserName NVARCHAR(100) NULL, IpAddress NVARCHAR(64) NULL, Action NVARCHAR(30) NOT NULL, Path NVARCHAR(1000) NULL, Bytes BIGINT NULL, Sha256 NVARCHAR(64) NULL, Detail NVARCHAR(2000) NULL, Created DATETIME NOT NULL)",
+					mySql: "CREATE TABLE FileLog (FileLogId INT NOT NULL AUTO_INCREMENT PRIMARY KEY, BlogRef INT NOT NULL, UserName VARCHAR(100) NULL, IpAddress VARCHAR(64) NULL, Action VARCHAR(30) NOT NULL, Path VARCHAR(1000) NULL, Bytes BIGINT NULL, Sha256 VARCHAR(64) NULL, Detail VARCHAR(2000) NULL, Created DATETIME NOT NULL) DEFAULT CHARSET=utf8mb4",
+					postgre: "CREATE TABLE FileLog (FileLogId SERIAL PRIMARY KEY, BlogRef INT NOT NULL, UserName VARCHAR(100) NULL, IpAddress VARCHAR(64) NULL, Action VARCHAR(30) NOT NULL, Path VARCHAR(1000) NULL, Bytes BIGINT NULL, Sha256 VARCHAR(64) NULL, Detail VARCHAR(2000) NULL, Created TIMESTAMP NOT NULL)"
+				});
+				application.fileLogTableReady = true;
+			}
+		}
+	}
+
+	/* ****************************************************************************************************************
+		Helpers
+	***************************************************************************************************************** */
+
+	public any function templateCache() output="false" {
+		if (not structKeyExists(variables, "cacheObj")) {
+			variables.cacheObj = createObject("component", application.modelsComponentPath & ".services.TemplateCache").init(variables.root);
+		}
+		return variables.cacheObj;
+	}
+
+	public any function signIn() output="false" {
+		if (not structKeyExists(application, "signIn") or not structKeyExists(application.signIn, "encryptText") or not structKeyExists(application.signIn, "setSetting")) {
+			application.signIn = createObject("component", application.modelsComponentPath & ".SignIn").init();
+		}
+		return application.signIn;
+	}
+
+	public any function twoStep() output="false" {
+		if (not structKeyExists(variables, "twoStepObj")) {
+			variables.twoStepObj = createObject("component", application.modelsComponentPath & ".TwoStep").init(signIn());
+		}
+		return variables.twoStepObj;
+	}
+
+}

@@ -218,102 +218,24 @@ remote string function reloadOrm() output="false" returnformat="plain" hint="For
 // cache-clear page already uses ({ "password": "...", "username": "..." }; username only if CF Admin has user names).
 // Only files inside this blog's folder can be cleared. Adobe ColdFusion only: Lucee has no cfide.adminapi.
 // *************************************************************************************************************
-variables.cfAdminSecretFile = "C:\inetpub\services\secret\cfadmin\cfadmin.json";
+// The work is in models/services/TemplateCache.cfc (2026-12-16), which the file manager (Tools > Files) uses too: Adobe ColdFusion
+// through the CF Administrator API, Lucee and BoxLang with their own functions. The CF Administrator password file is named by
+// cfAdminSecretFile in galaxie.ini, or C:\inetpub\services\secret\cfadmin\cfadmin.json as before.
+
+private any function templateCache() output="false" {
+	return createObject("component", application.modelsComponentPath & ".services.TemplateCache").init(application.rootDirectoryPath);
+}
 
 remote string function clearTemplateCache(string files="" hint="Optional: paths relative to the blog folder, comma separated. Empty: every .cfm and .cfc of the blog.") output="false" returnformat="plain" hint="Clears ColdFusion's Trusted Cache for this blog's files (or the files listed), then reloads the plugins. Signed-in EditServerSetting only." {
 	requireEditSiteAccess();
 	setting requesttimeout="300";
-	var root = createObject("java", "java.io.File").init(getDirectoryFromPath(getCurrentTemplatePath()) & "..").getCanonicalPath();
-	var templates = [];
-	var skipped = [];
-	var relativePath = "";
-	var fullPath = "";
-	var secret = {};
-	var admin = "";
-	var runtime = "";
-	var loggedIn = false;
-	var batch = "";
-	var template = "";
-	var i = 0;
-	var parts = listToArray(arguments.files, ",");
-	for (i = 1; i lte arrayLen(parts); i++) {
-		relativePath = trim(replace(parts[i], "/", "\", "all"));
-		if (not len(relativePath)) {
-			continue;
-		}
-		fullPath = createObject("java", "java.io.File").init(root, relativePath).getCanonicalPath();
-		if (find("..", relativePath) or find(":", relativePath) or left(relativePath, 1) eq "\"
-			or left(fullPath, len(root) + 1) neq root & "\"
-			or not listFindNoCase("cfm,cfc", listLast(fullPath, "."))
-			or not fileExists(fullPath)) {
-			arrayAppend(skipped, relativePath);
-		} else {
-			arrayAppend(templates, fullPath);
-		}
-	}
-	if (len(trim(arguments.files)) and not arrayLen(templates)) {
-		return "Nothing cleared: none of these is a .cfm or .cfc in the blog folder (" & arrayToList(skipped, ", ") & ").";
-	}
-	if (not arrayLen(templates)) {
-		templates = directoryList(root, true, "path", "*.cfm|*.cfc");
-	}
-	if (not fileExists(variables.cfAdminSecretFile)) {
-		return "Nothing cleared: there is no " & variables.cfAdminSecretFile & " on this server.";
-	}
-	try {
-		// Notepad can save the file with a byte order mark, which deserializeJSON doesn't accept.
-		secret = deserializeJSON(trim(replace(fileRead(variables.cfAdminSecretFile, "utf-8"), chr(65279), "", "all")));
-	} catch (any readError) {
-		return "Nothing cleared: " & variables.cfAdminSecretFile & " isn't valid JSON.";
-	}
-	try {
-		admin = createObject("component", "cfide.adminapi.administrator");
-	} catch (any apiError) {
-		return "Nothing cleared: this server has no CF Administrator API (cfide.adminapi), eg. Lucee. Plugins not reloaded either.";
-	}
-	if (len(secret.username ?: "")) {
-		loggedIn = admin.login(secret.password ?: "", secret.username);
-	} else {
-		loggedIn = admin.login(secret.password ?: "");
-	}
-	if (not loggedIn) {
-		return "Nothing cleared: the CF Administrator didn't accept the password in " & variables.cfAdminSecretFile & ".";
-	}
-	runtime = createObject("component", "cfide.adminapi.runtime");
-	// The Administrator API takes at most 4000 characters a call, so the list goes in batches. Only these templates are
-	// cleared, never the server-wide component cache (clearing that is what made the first cfbloggers page hang).
-	for (i = 1; i lte arrayLen(templates); i++) {
-		template = templates[i];
-		if (len(batch) and len(batch) + len(template) + 1 gt 3900) {
-			runtime.clearTrustedCache(templateList = batch);
-			batch = "";
-		}
-		batch = listAppend(batch, template);
-	}
-	if (len(batch)) {
-		runtime.clearTrustedCache(templateList = batch);
-	}
-	admin.logout();
-	cflog(file="galaxiePlugins", type="information", text="clearTemplateCache: " & arrayLen(templates) & " templates cleared by " & (session.userName ?: "?") & (arrayLen(skipped) ? "; skipped " & arrayToList(skipped, ", ") : ""));
-	reloadPluginsNow();
-	return "Cleared " & arrayLen(templates) & " templates" & (arrayLen(skipped) ? " (skipped, not found in the blog folder: " & arrayToList(skipped, ", ") & ")" : "")
-		& ". The plugins are made again on the next request.";
+	return templateCache().clear(arguments.files, true).message;
 }
 
 remote string function reloadPlugins() output="false" returnformat="plain" hint="Makes every plugin that is on again on the next request, from the Plugin.cfc on disk (same as turning one off and on). Signed-in EditServerSetting only." {
 	requireEditSiteAccess();
-	reloadPluginsNow();
+	templateCache().reloadPlugins();
 	return "The plugins are made again on the next request.";
-}
-
-private void function reloadPluginsNow() output="false" {
-	// Hooks.cfc clear(): every listener goes, and the next request adds back the webhooks, the API's change log and the plugins that are on.
-	lock name="galaxieHooks_#application.applicationName#" type="exclusive" timeout="5" {
-		application.galaxieHookListeners = {};
-		structDelete(application, "galaxieWebhooksListening");
-		structDelete(application, "galaxieApiChangesListening");
-		structDelete(application, "galaxiePluginsLoaded");
-	}
 }
 
 remote string function simulateStripeCheckoutPaid(required string sessionId) output="false" returnformat="plain" hint="Local testing of paid bookings and event sign-ups (2026-10-15) without typing a card on Stripe's page, and without the Stripe CLI forwarding webhooks. TEST MODE ONLY. For a checkout this blog started (a pending Payment with that Checkout Session id): makes a real test-mode payment with Stripe's published test card token pm_card_visa (so refunds can be tested for real afterwards), then sends this blog's own webhook (api/stripeWebhook.cfm) a checkout.session.completed message for the session, signed with the saved webhook signing secret exactly as Stripe signs it. The Checkout Session itself stays unpaid at Stripe and simply expires. eg. TestUtility.cfc?method=simulateStripeCheckoutPaid&sessionId=cs_test_..." {

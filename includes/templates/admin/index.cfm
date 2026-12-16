@@ -433,6 +433,14 @@ at most once a day, one at a time, in the background. --->
 		linkList = listAppend(linkList, "javascript:reloadOrmObjects();");
 		imageList = listAppend(imageList, "/images/icons/refreshOrm.gif");
 	}
+	// Files (2026-12-16, owner): the file manager (window 137, admin/adminInterface/fileManager.cfm), in Tools. Edit Site; code files
+	// for the owner only. Icon: fileManager.gif, which was already in images/icons.
+	if (listFindNoCase(currentUserCapabilityList, 'EditServerSetting') gt 0) {
+		iconList = listAppend(iconList, 'Files');
+		titleList = listAppend(titleList, 'Files');
+		linkList = listAppend(linkList, "javascript:createAdminInterfaceWindow(137);");
+		imageList = listAppend(imageList, "/images/icons/fileManager.gif");
+	}
 	// Get any new recent comments and prompt the user if they want to review them.
 	recentCommentCount = application.blog.comments.getRecentCommentCount();
 </cfscript>
@@ -722,7 +730,7 @@ for the passkey prompt above. --->
 						{ key: "settings", name: "Settings", image: "/images/icons/settings.gif", what: "Set-up, settings and updates", icons: "SiteSetup,BlogSettings,BlogOptions,Integrations,Plugins,BlogUpdate" },
 						/* Integrations and Plugins (2026-12-09): they were in no group, so the grouped home page never showed them. */
 						/* Tools (owner, 2026-10-20): the upkeep that isn't a setting, out of Posts and Settings. */
-						{ key: "tools", name: "Tools", image: "/images/icons/tools.gif", what: "Import, refresh and other upkeep", icons: "ImportData,RefreshSite,ReloadOrm" },
+						{ key: "tools", name: "Tools", image: "/images/icons/tools.gif", what: "Files, import, refresh and other upkeep", icons: "Files,ImportData,RefreshSite,ReloadOrm" },
 						/* Logs last (owner, 2026-10-20): Up next brings forward new errors and This week the visitors, so it is opened least. */
 						{ key: "logs", name: "Logs", image: "/images/icons/adminLog.gif", what: "What happened on the site", icons: "ErrorLog,EmailLog,NotificationLog,AdminLog,MemberLog,VisitorLog,TrafficSources,reactionLog,SearchQuery" }
 					];
@@ -746,7 +754,7 @@ for the passkey prompt above. --->
 							}
 						}
 						// Hover popups on the group pages' icons whose names are upkeep terms (owner, 2026-11-20): plain title attributes.
-						homeIconHints = { ImportData: "Download a backup, or bring in posts from another blog", RefreshSite: "Reload the settings and clear stored pages so changes show", ReloadOrm: "Reload how the blog reads its database; useful after an update" };
+						homeIconHints = { Files: "Upload, download and back up the blog's files", ImportData: "Download a backup, or bring in posts from another blog", RefreshSite: "Reload the settings and clear stored pages so changes show", ReloadOrm: "Reload how the blog reads its database; useful after an update" };
 						// Up next (owner, 2026-10-20): three tiles. What goes in each spot is chosen in Blog Options, Admin Home (2026-11-11,
 						// owner): Create Post, Edit Posts, Create Page, or a suggestion (AdminHome.cfc getSuggestions, most important first, each
 						// with an x to hide it until something new happens, which brings up the next one). The default is Create Post, Edit Posts,
@@ -1011,7 +1019,7 @@ for the passkey prompt above. --->
 							BlogSettings: "server settings database email smtp mail address url", BlogOptions: "options share sharing buttons comments captcha profiles your profiles follow social icons rel me",
 							Integrations: "api tokens webhooks ai claude social media autopost auto-post facebook mastodon bluesky linkedin twitter threads instagram zapier slack fediverse activitypub followers rss feed feeds custom atom", Plugins: "plugin plugins extensions add-ons addons fediverse autopost",
 							BlogUpdate: "update upgrade version database", ImportData: "backup export import download restore wordpress",
-							RefreshSite: "refresh cache clear reinit reload", ReloadOrm: "orm reload database",
+							RefreshSite: "refresh cache clear reinit reload", Files: "files file manager upload uploads download folders folder ftp drag drop zip unzip plugin code cfm cfc template cache clear trusted backup restore pictures images", ReloadOrm: "orm reload database",
 							ErrorLog: "errors error log problems", EmailLog: "email log mail sent", NotificationLog: "notifications",
 							AdminLog: "admin log sign ins", MemberLog: "member log", VisitorLog: "visitors visits traffic",
 							TrafficSources: "referrers where from sources", reactionLog: "likes reactions", SearchQuery: "searches search terms"

@@ -10,6 +10,8 @@ component displayName="TwoStep" output="false" hint="Two-step sign-in for the ad
 	// Wrong codes in a row before a pause, and how long the pause is.
 	variables.maxWrong = 5;
 	variables.pauseMinutes = 15;
+	// A fresh second step (the file manager, 2026-12-16) lasts this long.
+	variables.freshMinutes = 15;
 	// How long the code step waits after the password.
 	variables.pendingMinutes = 5;
 	variables.base32Alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
@@ -198,6 +200,71 @@ component displayName="TwoStep" output="false" hint="Two-step sign-in for the ad
 		if (arguments.remember) { rememberDevice(pending.userId); }
 		cflog(file="galaxieSignIn", type="information", text="#pending.userName# signed in with a passkey#arguments.remember ? ', this browser remembered' : ''#.");
 		return { "success": true, "message": "" };
+	}
+
+	/* ****************************************************************************************************************
+		A fresh second step (2026-12-16, the file manager): the signed-in user proves again, with a code from their app or one
+		of their passkeys, that it is them, before something risky (code uploads, Whole site). A remembered device doesn't
+		count. The proof lasts freshMinutes, for this session only.
+	***************************************************************************************************************** */
+
+
+	public boolean function hasSecondStep() output="false" hint="Whether the signed-in user has an authenticator app or a passkey." {
+		var userId = currentUserId();
+		return userId gt 0 and (isOn(userId) or hasPasskeys(userId));
+	}
+
+	public boolean function isFresh(string purpose = "files") output="false" hint="Whether the signed-in user passed a fresh second step for this purpose in the last freshMinutes." {
+		var key = "twoStepFresh_" & arguments.purpose;
+		return structKeyExists(session, key) and isDate(session[key]) and dateCompare(now(), session[key]) lt 0
+			and (session.twoStepFreshUser ?: "") eq (session.userName ?: "-");
+	}
+
+	public struct function freshWithCode(required string code, string purpose = "files") output="false" hint="A code from the signed-in user's app (or a recovery code). { success, message, until }" {
+		var userId = currentUserId();
+		var checked = {};
+		if (not userId or not isOn(userId)) {
+			return { "success": false, "message": "You don't have an authenticator app set up. Use a passkey, or set up two-step sign-in in your profile." };
+		}
+		checked = checkCode(userId, left(trim(arguments.code), 20));
+		if (not checked.success) {
+			return { "success": false, "message": checked.message };
+		}
+		return markFresh(arguments.purpose, "code");
+	}
+
+	public struct function freshPasskeyOptions() output="false" hint="What the browser needs to use one of the signed-in user's passkeys. Empty when they have none." {
+		var userId = currentUserId();
+		var ids = [];
+		var k = "";
+		if (not userId or not hasPasskeys(userId)) { return {}; }
+		for (k in passkeyService().listFor('user', userId)) { arrayAppend(ids, k.credentialId); }
+		return passkeyService().signInOptions("user", ids);
+	}
+
+	public struct function freshWithPasskey(required struct data, string purpose = "files") output="false" hint="One of the signed-in user's passkeys. { success, message, until }" {
+		var userId = currentUserId();
+		var checked = {};
+		if (not userId) {
+			return { "success": false, "message": "Please sign in again." };
+		}
+		checked = passkeyService().verifySignIn("user", arguments.data);
+		if (not checked.success or checked.ownerId neq userId) {
+			return { "success": false, "message": checked.success ? "That passkey isn't one of yours." : checked.message };
+		}
+		return markFresh(arguments.purpose, "passkey");
+	}
+
+	public void function forgetFresh(string purpose = "files") output="false" {
+		structDelete(session, "twoStepFresh_" & arguments.purpose);
+	}
+
+	private struct function markFresh(required string purpose, required string how) output="false" {
+		var until = dateAdd("n", variables.freshMinutes, now());
+		session["twoStepFresh_" & arguments.purpose] = until;
+		session.twoStepFreshUser = session.userName ?: "";
+		cflog(file="galaxieSignIn", type="information", text="#session.userName ?: '?'# passed a fresh second step (#arguments.how#) for #arguments.purpose#, #cgi.remote_addr#.");
+		return { "success": true, "message": "", "until": dateFormat(until, "yyyy-mm-dd") & "T" & timeFormat(until, "HH:mm:ss") };
 	}
 
 	/* ****************************************************************************************************************

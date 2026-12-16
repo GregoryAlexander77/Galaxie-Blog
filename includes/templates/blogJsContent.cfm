@@ -887,6 +887,12 @@
 				var windowHeight = "<cfif session.isMobile>90%<cfelse>80%</cfif>";
 				var windowWidth = "<cfif session.isMobile>95%<cfelse>60%</cfif>";
 				var windowTitle = "Plugins";
+			} else if (Id == 137){
+				// Files (2026-12-16, owner): the file manager. See admin/adminInterface/fileManager.cfm.
+				var windowName = "fileManagerWindow";
+				var windowHeight = "<cfif session.isMobile>92%<cfelse>85%</cfif>";
+				var windowWidth = "<cfif session.isMobile>98%<cfelse>88%</cfif>";
+				var windowTitle = "Files";
 			} else if (Id == 136){
 				// Roles (2026-12-10, owner): see admin/adminInterface/roles.cfm.
 				var windowName = "rolesWindow";
