@@ -149,40 +149,68 @@
 		</script>
 		<cfelseif loginCodeStep>
 		<!--- Passkey first (2026-12-16): someone with a passkey gets the passkey prompt straight away, as Google, GitHub and Microsoft
-		do. Cancelling it, or a passkey that doesn't work, shows the code box; "Use a code instead" shows it too. After a wrong code the
-		page opens on the code box. Without JavaScript, or in a browser that can't use passkeys, the code box shows as before. --->
+		do, on a card with one big passkey button. Cancelling the prompt or a passkey that doesn't work keeps the card, with a message
+		and "Retry passkey". "More options" offers the authenticator app and a recovery code, which open the code box. After a wrong
+		code the page opens on the code box. Without JavaScript, or in a browser that can't use passkeys, the code box shows as before. --->
 		<cfset loginPasskeyFirst = loginHasPasskey and loginHasCode and not len(loginCodeMessage)>
+		<style>
+			#twoStepForm .twoStepCard { max-width: 380px; }
+			#twoStepForm .twoStepCard .k-button { display: block; width: 100%; box-sizing: border-box; margin: 0 0 10px 0; padding: 9px 12px; font-size: 1.05em; }
+			#twoStepForm .twoStepCard .twoStepBig { padding: 12px; font-weight: bold; }
+			#twoStepForm .twoStepAlert { display: flex; align-items: center; gap: 10px; margin: 0 0 12px 0; padding: 10px 12px; border-radius: 4px;
+				border: 1px solid rgba(205, 45, 60, .45); background: rgba(205, 45, 60, .09); }
+			#twoStepForm .twoStepAlert:empty { display: none; }
+			#twoStepForm .twoStepAlert::before { content: "!"; flex: none; width: 20px; height: 20px; line-height: 20px; text-align: center; border-radius: 50%;
+				background: #cd2d3c; color: #fff; font-weight: bold; font-size: 14px; }
+			#twoStepForm .twoStepOptions { border-top: 1px solid rgba(128, 128, 128, .35); margin-top: 6px; padding-top: 16px; }
+			#twoStepForm .twoStepIntro { margin: 0 0 12px 0; }
+		</style>
 		<cfif loginPasskeyFirst><noscript><style>#twoStepForm .twoStepPasskeyOnly { display: none !important; } #twoStepForm tr.twoStepCodeOnly { display: table-row !important; } #twoStepForm input.twoStepCodeOnly { display: inline-block !important; }</style></noscript></cfif>
 		<table id="twoStepForm" class="k-content" width="100%" cellpadding="3" cellspacing="0">
+			<cfif loginHasPasskey>
+			<tr<cfif loginHasCode> class="twoStepPasskeyOnly"<cfif not loginPasskeyFirst> style="display: none;"</cfif></cfif>>
+				<td width="30%"></td>
+				<td align="left" width="*"><div class="twoStepCard">
+					<div class="twoStepIntro">Sign in with your passkey: your fingerprint, face, PIN or phone unlock.</div>
+					<div id="twoStepPasskeyMessage" class="twoStepAlert" role="alert"></div>
+					<button type="button" id="twoStepPasskey" class="k-button k-primary twoStepBig">Use your passkey</button>
+					<cfif loginHasCode>
+					<button type="button" id="twoStepMore" class="k-button" aria-expanded="false" aria-controls="twoStepOptions">More options <span id="twoStepMoreArrow">&#9662;</span></button>
+					<div id="twoStepOptions" class="twoStepOptions" style="display: none;">
+						<button type="button" id="twoStepUseApp" class="k-button">Authenticator app</button>
+						<button type="button" id="twoStepUseRecovery" class="k-button">Recovery code</button>
+					</div>
+					</cfif>
+				</div></td>
+			</tr>
+			</cfif>
 			<cfif loginHasCode>
 			<tr class="twoStepCodeOnly"<cfif loginPasskeyFirst> style="display: none;"</cfif>>
 				<td></td>
-				<td align="left">Open the authenticator app on your phone and type in the 6-digit code it shows for this blog.
+				<td align="left" id="twoStepCodeIntro">Open the authenticator app on your phone and type in the 6-digit code it shows for this blog.
 					Lost your phone? Type in one of your recovery codes instead.<cfif loginHasPasskey> Or use your passkey.</cfif></td>
 			</tr>
-			</cfif>
-			<cfif loginHasPasskey>
-			<tr<cfif loginHasCode> class="twoStepPasskeyOnly"<cfif not loginPasskeyFirst> style="display: none;"</cfif></cfif>>
-				<td></td>
-				<td align="left">Use your passkey: your fingerprint, face, PIN or phone unlock.</td>
-			</tr>
-			<tr>
-				<td></td>
-				<td align="left"><button type="button" id="twoStepPasskey" class="k-button<cfif loginPasskeyFirst or not loginHasCode> k-primary</cfif>"><cfif loginHasCode and not loginPasskeyFirst>Use a passkey instead<cfelse>Use your passkey</cfif></button>
-					<cfif loginHasCode><a href="#" id="twoStepUseCode" class="twoStepPasskeyOnly" style="margin-left: 10px;<cfif not loginPasskeyFirst> display: none;</cfif>">Use a code instead</a></cfif>
-					<div id="twoStepPasskeyMessage" style="margin-top: 6px;"></div></td>
-			</tr>
-			</cfif>
 			<cfif len(loginCodeMessage)>
-			<tr>
+			<tr class="twoStepCodeOnly">
 				<td></td>
 				<td align="left"><strong><cfoutput>#encodeForHtml(loginCodeMessage)#</cfoutput></strong></td>
 			</tr>
 			</cfif>
-			<cfif loginHasCode>
 			<tr height="30px" class="twoStepCodeOnly"<cfif loginPasskeyFirst> style="display: none;"</cfif>>
-				<td align="right" width="30%"><label for="twoStepCode">Code:</label></td>
+				<td align="right" width="30%"><label for="twoStepCode" id="twoStepCodeLabel">Code:</label></td>
 				<td align="left" width="*"><input id="twoStepCode" name="twoStepCode" class="k-textbox" style="width: 150px; letter-spacing: 2px;" inputmode="numeric" autocomplete="one-time-code" maxlength="12"<cfif not loginPasskeyFirst> required autofocus</cfif> /></td>
+			</tr>
+			<cfif loginHasPasskey>
+			<tr class="twoStepCodeOnly twoStepScriptOnly"<cfif loginPasskeyFirst> style="display: none;"</cfif>>
+				<td></td>
+				<td align="left"><button type="button" id="twoStepBackToPasskey" class="k-button">Use a passkey instead</button></td>
+			</tr>
+			</cfif>
+			</cfif>
+			<cfif not loginHasCode and len(loginCodeMessage)>
+			<tr>
+				<td></td>
+				<td align="left"><strong><cfoutput>#encodeForHtml(loginCodeMessage)#</cfoutput></strong></td>
 			</tr>
 			</cfif>
 			<cfif loginDeviceDays gt 0>
@@ -201,35 +229,54 @@
 			</tr>
 		</table>
 		<cfif loginHasPasskey>
+		<noscript><style>#twoStepForm tr.twoStepScriptOnly { display: none !important; }</style></noscript>
 		<script>
 			(function () {
 				var button = document.getElementById("twoStepPasskey");
 				var note = document.getElementById("twoStepPasskeyMessage");
-				var useCode = document.getElementById("twoStepUseCode");
 				var hasCode = <cfoutput>#loginHasCode ? "true" : "false"#</cfoutput>;
 				var passkeyFirst = <cfoutput>#loginPasskeyFirst ? "true" : "false"#</cfoutput>;
 				var proxy = "<cfoutput>#application.baseUrl#</cfoutput>/api/SignIn.cfc?method=";
+				var form = document.getElementById("twoStepForm");
+				function byId(id) { return document.getElementById(id); }
 				function fromB64url(v) { var s = String(v).replace(/-/g, "+").replace(/_/g, "/"); while (s.length % 4) { s += "="; } var b = atob(s), a = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) { a[i] = b.charCodeAt(i); } return a.buffer; }
 				function toB64url(buf) { var a = new Uint8Array(buf), b = ""; for (var i = 0; i < a.length; i++) { b += String.fromCharCode(a[i]); } return btoa(b).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); }
 				function post(method, data) { return fetch(proxy + method, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams(data) }).then(function (r) { return r.json(); }); }
-				// The code box, or the passkey (only when they have both).
-				function showCode(focus) {
+				function setAll(selector, display) { var list = form.querySelectorAll(selector); for (var i = 0; i < list.length; i++) { list[i].style.display = display; } }
+				// The passkey card, or the code box (kind "app", "recovery", or "" for the text that covers both).
+				function showPasskey() { setAll(".twoStepCodeOnly", "none"); setAll(".twoStepPasskeyOnly", ""); var input = byId("twoStepCode"); if (input) { input.required = false; } }
+				function showCode(kind) {
 					if (!hasCode) { return; }
-					var form = document.getElementById("twoStepForm"), i, list;
-					list = form.querySelectorAll(".twoStepCodeOnly"); for (i = 0; i < list.length; i++) { list[i].style.display = ""; }
-					list = form.querySelectorAll(".twoStepPasskeyOnly"); for (i = 0; i < list.length; i++) { list[i].style.display = "none"; }
-					button.textContent = "Use a passkey instead"; button.className = "k-button";
-					var input = document.getElementById("twoStepCode");
-					if (input) { input.required = true; if (focus) { input.focus(); } }
+					setAll(".twoStepPasskeyOnly", "none"); setAll(".twoStepCodeOnly", "");
+					var input = byId("twoStepCode"), intro = byId("twoStepCodeIntro"), label = byId("twoStepCodeLabel");
+					if (kind === "app") {
+						intro.textContent = "Open the authenticator app on your phone and type in the 6-digit code it shows for this blog.";
+						label.textContent = "Code:"; input.setAttribute("inputmode", "numeric"); input.setAttribute("autocomplete", "one-time-code");
+					} else if (kind === "recovery") {
+						intro.textContent = "Type in one of your recovery codes. Each one signs you in once.";
+						label.textContent = "Recovery code:"; input.setAttribute("inputmode", "text"); input.setAttribute("autocomplete", "off");
+					}
+					input.required = true; input.focus();
+				}
+				function toggleMore(open) {
+					var more = byId("twoStepMore"); if (!more) { return; }
+					byId("twoStepOptions").style.display = open ? "" : "none";
+					more.setAttribute("aria-expanded", open ? "true" : "false");
+					byId("twoStepMoreArrow").innerHTML = open ? "&#9652;" : "&#9662;";
 				}
 				if (!window.PublicKeyCredential || !navigator.credentials) {
-					button.disabled = true; note.textContent = "This browser can't use passkeys."; showCode(true); return;
+					button.disabled = true; note.textContent = "This browser can't use passkeys."; showCode(""); return;
 				}
-				if (useCode) { useCode.addEventListener("click", function (e) { e.preventDefault(); note.textContent = ""; showCode(true); }); }
-				function failed(message) { note.textContent = message; button.disabled = false; showCode(true); }
+				if (byId("twoStepMore")) {
+					byId("twoStepMore").addEventListener("click", function () { toggleMore(byId("twoStepOptions").style.display === "none"); });
+					byId("twoStepUseApp").addEventListener("click", function () { showCode("app"); });
+					byId("twoStepUseRecovery").addEventListener("click", function () { showCode("recovery"); });
+				}
+				if (byId("twoStepBackToPasskey")) { byId("twoStepBackToPasskey").addEventListener("click", function () { showPasskey(); toggleMore(false); usePasskey(false); }); }
+				function failed(message) { note.textContent = message; button.textContent = "Retry passkey"; button.disabled = false; }
 				function usePasskey(automatic) {
 					var started = Date.now();
-					button.disabled = true; note.textContent = "";
+					button.disabled = true; note.textContent = ""; button.textContent = "Waiting for your passkey...";
 					post("adminPasskeyPendingOptions", {}).then(function (r) {
 						if (!r || !r.success) { throw new Error((r && r.message) || "That took too long. Please sign in again."); }
 						var o = r.options;
@@ -241,14 +288,14 @@
 						return post("adminPasskeyPendingFinish", { remember: remember && remember.checked ? "true" : "false", credential: JSON.stringify({
 							id: cred.id, clientDataJSON: toB64url(cred.response.clientDataJSON), authenticatorData: toB64url(cred.response.authenticatorData), signature: toB64url(cred.response.signature) }) });
 					}).then(function (r) {
-						if (r && r.success) { window.location.href = "<cfoutput>#application.baseUrl#</cfoutput>/admin/"; return; }
+						if (r && r.success) { button.textContent = "Signing you in..."; window.location.href = "<cfoutput>#application.baseUrl#</cfoutput>/admin/"; return; }
 						failed((r && r.message) || "That passkey couldn't sign you in.");
 					}).catch(function (e) {
 						var cancelled = e && e.name === "NotAllowedError";
-						// A browser that won't open the prompt without a click (some Safari versions) refuses at once: keep the passkey
-						// button for them to click instead of calling that a cancel.
-						if (automatic && cancelled && Date.now() - started < 1000) { button.disabled = false; note.textContent = ""; return; }
-						failed(cancelled ? "The passkey wasn't used (it was cancelled, or took too long). Type in a code instead, or use your passkey again." : ((e && e.message) || "The passkey didn't work."));
+						// A browser that won't open the prompt without a click (some Safari versions) refuses at once: that isn't a
+						// failure, the button is there to click.
+						if (automatic && cancelled && Date.now() - started < 1000) { button.textContent = "Use your passkey"; button.disabled = false; return; }
+						failed(cancelled ? "The passkey wasn't used: it was cancelled, or took too long." : ((e && e.message) || "The passkey didn't work."));
 					});
 				}
 				button.addEventListener("click", function () { usePasskey(false); });
