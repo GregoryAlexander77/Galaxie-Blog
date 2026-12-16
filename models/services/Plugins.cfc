@@ -251,24 +251,25 @@ component displayName="Plugins" output="false" hint="Plugins (2026-11-23): finds
 	}
 
 	/**
-	 * @hint Makes the Manage plugins capability (ManagePlugins) when the blog doesn't have it yet (2026-12-10). It takes the place of
-	 * the owner's old checkbox: when the owner had let administrators turn plugins on and off, the Administrator role gets the
-	 * capability. canManage() and the Roles window call it. It is called when the windows need it, not as the blog starts: on Lucee
-	 * the first request after a restart lost what it saved. It stops checking once it finds the capability there and the old
-	 * setting carried over. Never throws.
+	 * @hint Makes the Manage plugins capability (ManagePlugins) when the blog doesn't have it yet (2026-12-10), and gives it to the
+	 * Administrator role, once (2026-12-16, owner: administrators didn't have it unless the old checkbox was on). The setting
+	 * administratorsGivenManage says it was given, so when the owner takes it away in Roles it stays away. canManage() and the
+	 * Roles window call it. It is called when the windows need it, not as the blog starts: on Lucee the first request after a
+	 * restart lost what it saved. It stops checking once it finds both saved. (A reinit doesn't clear application variables, so
+	 * the flag has its own name: the earlier code's was already set on a running blog.) Never throws.
 	 */
 	public void function ensureManageCapability() output="false" {
 		var capability = "";
 		var admins = [];
-		var oldSetting = "";
-		if (structKeyExists(application, "galaxiePluginsCapabilityChecked")) {
+		var given = false;
+		if (structKeyExists(application, "galaxieManagePluginsChecked")) {
 			return;
 		}
 		try {
 			capability = ormExecuteQuery("FROM Capability WHERE CapabilityName = :name", { name: "ManagePlugins" });
-			oldSetting = getSetting(variables.ownSettings, "administratorsMayManage", "0");
-			if (arrayLen(capability) and oldSetting neq "1") {
-				application.galaxiePluginsCapabilityChecked = now();
+			given = getSetting(variables.ownSettings, "administratorsGivenManage", "0") eq "1";
+			if (arrayLen(capability) and given) {
+				application.galaxieManagePluginsChecked = now();
 				return;
 			}
 			if (not arrayLen(capability)) {
@@ -284,15 +285,16 @@ component displayName="Plugins" output="false" hint="Plugins (2026-11-23): finds
 			} else {
 				capability = capability[1];
 			}
-			if (oldSetting eq "1") {
+			if (not given) {
 				admins = ormExecuteQuery("FROM Role WHERE BlogRef.BlogId = :blogId AND RoleName = :name", { blogId: javaCast("int", blogId()), name: "Administrator" });
 				if (arrayLen(admins) and not arrayLen(ormExecuteQuery("FROM RoleCapability WHERE RoleRef = :role AND CapabilityRef = :capability", { role: admins[1], capability: capability }))) {
 					queryExecute("INSERT INTO RoleCapability (BlogRef, RoleRef, CapabilityRef, Date) VALUES (:blogId, :roleId, :capId, :now)", {
 						blogId: { value: blogId(), cfsqltype: "cf_sql_integer" }, roleId: { value: admins[1].getRoleId(), cfsqltype: "cf_sql_integer" },
 						capId: { value: capability.getCapabilityId(), cfsqltype: "cf_sql_integer" }, now: { value: now(), cfsqltype: "cf_sql_timestamp" } });
 				}
-				// Carried over: the old setting isn't read again.
-				setSetting(variables.ownSettings, "administratorsMayManage", "moved");
+				if (arrayLen(admins)) {
+					setSetting(variables.ownSettings, "administratorsGivenManage", "1");
+				}
 			}
 		} catch (any capabilityError) {
 			cflog(file="galaxiePlugins", type="error", text="The Manage plugins capability couldn't be made: #capabilityError.message#");

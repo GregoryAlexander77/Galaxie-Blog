@@ -1,6 +1,6 @@
 <!--- Roles (window 136, 2026-12-10, owner). Every role on the blog, what each may do (its capabilities) and who has it. Administrators
 only (includes/windows/adminInterface.cfm and api/Roles.cfc). One row per role, and a window to change it or to add one. The roles
-Galaxie comes with keep their names and can't be deleted, the Administrator role always has every capability but Manage plugins, and a
+Galaxie comes with keep their names and can't be deleted, the Administrator role always has every capability (Manage plugins too, unless the owner takes it away), and a
 role can't be deleted while a user has it. Only the blog's owner gives or takes away Manage plugins (it was the owner's checkbox in Plugins). Which role each person has is still chosen in Users (userDetail.cfm). The work is in models/services/Users.cfc.
 Kendo UI Core has no grid (the Grid is in the paid Kendo UI), so the list is rows like the Plugins window's. --->
 <cfsilent>
@@ -124,7 +124,7 @@ Kendo UI Core has no grid (the Grid is in the paid Kendo UI), so the list is row
 
 		box.append($("<h4></h4>").text("What it may do"));
 		if (role.locked) {
-			box.append($('<blockquote class="k-notification-info"></blockquote>').append($("<p></p>").text("Administrators may always do everything but manage plugins, so that someone can always change roles and settings.")));
+			box.append($('<blockquote class="k-notification-info"></blockquote>').append($("<p></p>").text("Administrators may always do everything, so that someone can always change roles and settings. Only Manage Plugins can be taken away, and only by the blog's owner.")));
 		}
 		var capFrame = $('<div class="rlFrame"></div>').appendTo(box);
 		$.each(capabilities, function (i, cap) {
