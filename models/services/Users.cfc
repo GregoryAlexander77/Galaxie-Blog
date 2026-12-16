@@ -1312,6 +1312,8 @@ component displayName="Users" output="true" hint="Blog users, signing in, passwo
 			// Settings, import, forms, bookings, the shop, integrations.
 			[ "38,39,40,41,83,84,85,87,88,89,90,91,92,94,95,96,111,112,113,114,123,129,133", "EditServerSetting" ],
 			[ "134,135", "plugins" ],
+			// Files. Which folders, and what may be done there: FileManager.cfc.
+			[ "137", "EditFile" ],
 			[ "8,127,136", "Administrator" ]
 		];
 		var windows = {};

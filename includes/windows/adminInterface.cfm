@@ -1286,12 +1286,12 @@ window (enclosureImageEditor.cfm galaxieOpenMovingHero). --->
 <cfcase value=131>
 	<cfinclude template="../../admin/adminInterface/deletedPosts.cfm">
 </cfcase>
-<!--- 134 Plugins (2026-11-23, public API design step 4): the plugins in the plugins folder, on and off. Administrators see it; only the
-blog's owner and the roles with the Manage plugins capability turn them on and off (Plugins.cfc canManage). 135: a plugin's own settings page. --->
 <!--- 137 Files (2026-12-16, owner): the file manager. Manage Files (EditFile); see models/services/FileManager.cfc for who may work in which folder. --->
 <cfcase value=137>
 	<cfinclude template="../../admin/adminInterface/fileManager.cfm">
 </cfcase>
+<!--- 134 Plugins (2026-11-23, public API design step 4): the plugins in the plugins folder, on and off. Administrators see it; only the
+blog's owner and the roles with the Manage plugins capability turn them on and off (Plugins.cfc canManage). 135: a plugin's own settings page. --->
 <cfcase value=134>
 	<cfinclude template="../../admin/adminInterface/plugins.cfm">
 </cfcase>

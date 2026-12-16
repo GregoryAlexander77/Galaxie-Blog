@@ -227,14 +227,11 @@ component displayName="FileManager" output="false" hint="The file manager (Tools
 		};
 	}
 
-	private boolean function hasCapability(required string capability) output="false" hint="The only place Files asks about a role. It asks the blog's own checks: Plugins.cfc canManage() for Manage Plugins (the owner always may), otherwise the one behind secureFunction (api/ApiBase.cfc authorizedCapability). Not Users.cfc isCapabilityAuthorized: it keeps its answer in a variable that every request shares." {
+	private boolean function hasCapability(required string capability) output="false" hint="The only place Files asks about a role. It asks the blog's own checks: Plugins.cfc canManage() for Manage Plugins (the owner always may), otherwise Users.cfc isCapabilityAuthorized." {
 		if (arguments.capability eq "ManagePlugins") {
 			return application.blog.plugins.canManage();
 		}
-		if (not structKeyExists(request, "galaxieCapabilityCheck")) {
-			request.galaxieCapabilityCheck = createObject("component", application.apiComponentPath & ".ApiBase");
-		}
-		return application.Udf.isLoggedIn() and request.galaxieCapabilityCheck.authorizedCapability(arguments.capability);
+		return application.Udf.isLoggedIn() and application.blog.users.isCapabilityAuthorized(session.capabilityList ?: "", arguments.capability);
 	}
 
 	public string function writeProblem(required string rel, required boolean isFolder, struct ctx = {}) output="false" hint="Empty when the signed-in user may write (add, replace, rename, move or delete) this path, otherwise why not." {
