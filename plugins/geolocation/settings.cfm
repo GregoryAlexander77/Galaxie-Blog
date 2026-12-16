@@ -40,6 +40,7 @@ plugin (this plugin's PluginContext) and csrfToken, and talks to Plugin.cfc admi
 			<cfif len(geoStatus.lastError)><li class="geoError">#encodeForHtml(geoStatus.lastError)#</li></cfif>
 			<cfif geoStatus.updating and len(geoStatus.file)><li>Checking for a newer file now.</li></cfif>
 			<li>Kept in #encodeForHtml(geoStatus.folder)#</li>
+			<cfif not geoStatus.inboxReady><li class="geoError">The server can't make the folder #encodeForHtml(geoStatus.inbox)#, so a file can't be uploaded there. Downloads don't need it.</li></cfif>
 			<cfif not geoStatus.timersRunning><li>The blog's timers aren't running on a schedule, so downloads start with the next page view.</li></cfif>
 		</ul>
 		<div class="geoButtons igEndButtons">

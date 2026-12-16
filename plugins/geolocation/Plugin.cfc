@@ -186,6 +186,8 @@ component output="false" {
 			"bytes": bytes,
 			"folder": folder,
 			"inbox": "plugins/" & variables.plugin.getName() & "/data",
+			// Whether the server could make it: not when the plugin's folder belongs to someone else (files put there as root).
+			"inboxReady": directoryExists(variables.plugin.inboxFolder()),
 			"edition": edition(),
 			"keep": variables.plugin.getSetting("keep", "city"),
 			"coordinates": variables.plugin.getSetting("coordinates", "") eq "1",
