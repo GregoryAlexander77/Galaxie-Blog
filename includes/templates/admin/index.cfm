@@ -435,7 +435,7 @@ at most once a day, one at a time, in the background. --->
 	}
 	// Files (2026-12-16, owner): the file manager (window 137, admin/adminInterface/fileManager.cfm), in Tools. Manage Files (EditFile);
 	// the other roles and the owner's switch say which folders (models/services/FileManager.cfc). Icon: fileManager.gif, which was already in images/icons.
-	if (listFindNoCase(currentUserCapabilityList, 'EditFile') gt 0) {
+	if (application.blog.users.windowOpens(137)) {
 		iconList = listAppend(iconList, 'Files');
 		titleList = listAppend(titleList, 'Files');
 		linkList = listAppend(linkList, "javascript:createAdminInterfaceWindow(137);");

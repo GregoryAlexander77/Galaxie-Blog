@@ -223,7 +223,8 @@ callout (the blog's own, blockquote.k-notification-info) when a view would be em
 		// Anyone but the owner: only when the level is about something their role includes.
 		if (!state.owner) {
 			text = "";
-			if (state.plugins) { text = l.effective === "off" ? "Plugin uploads are off. The blog's owner can turn them on." : "You can upload and change plugins."; }
+			// When they are off, the callout in the plugins folder says so.
+			if (state.plugins && l.effective !== "off") { text = "You can upload and change plugins."; }
 			if (state.themes && l.effective === "everywhere") { text += (text ? " " : "") + "Styles and scripts in the theme folders can be changed while the owner has Whole site on."; }
 		}
 		bar.toggle(!!text).toggleClass("fmWhole", state.owner && l.effective === "everywhere").html(esc(text) + (state.owner ? " <a href='##' class='fmLevelLink'>" + (l.effective === "everywhere" ? "Turn it off now" : "Settings") + "</a>" : ""));
