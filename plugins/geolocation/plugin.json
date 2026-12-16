@@ -1,0 +1,32 @@
+{
+	"name": "geolocation",
+	"title": "Visitor locations",
+	"version": "1.0",
+	"author": "Gregory Alexander",
+	"summary": "Shows the country, region and city each visitor comes from, looked up on your own server.",
+	"description": "Adds where your visitors come from to the visitor log, Traffic Sources, the admin home page and the visitor API. Each visitor's IP address is looked up once, on your own server, in the free DB-IP Lite database, so no visitor's address is sent anywhere and pages don't get slower. Set it up in Integrations, Visitor locations.",
+	"does": [
+		"Looks up the country, region and city of each new IP address in the visitor log, once, when it's first seen.",
+		"Downloads the free DB-IP Lite database (about 120 MB for cities, under 10 MB for countries only) and checks each day for the new month's file.",
+		"Lets you upload the database with Files instead, when your server can't download it.",
+		"Looks up the visitors you already have, 500 addresses a minute, when you ask.",
+		"Saves the approximate coordinates too, only if you turn that on."
+	],
+	"doesNot": [
+		"Send any visitor's IP address to another site: every lookup happens on your server.",
+		"Put the database in your blog's code: it's kept in a data folder, outside the blog's folder when the server allows it.",
+		"Show locations to your visitors: only the administrative site shows them, with the credit DB-IP asks for."
+	],
+	"sends": [
+		"Nothing. It downloads the DB-IP Lite file from download.db-ip.com: once when it's turned on, then when a new month's file is out."
+	],
+	"provides": ["geo"],
+	"downloads": ["download.db-ip.com"],
+	"integration": {
+		"title": "Visitor locations",
+		"order": 30,
+		"offText": "See the country, region and city your visitors come from, looked up on your own server in the free DB-IP Lite database. No visitor's address is sent anywhere."
+	},
+	"homepage": "https://galaxieblog.org/visitor-locations",
+	"requires": "5.07"
+}

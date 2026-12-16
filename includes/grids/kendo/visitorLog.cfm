@@ -40,6 +40,15 @@
 		getUrl = getUrl & '&peopleOnly=1&referrerHost=' & listGetAt(URL.optArgs, 2, ":") & (listLast(URL.optArgs, ":") gt 0 ? '&sinceDays=' & listLast(URL.optArgs, ":") : '');
 		pageTitle = "Visits from " & listGetAt(URL.optArgs, 2, ":") & (listLast(URL.optArgs, ":") gt 0 ? ", the last " & listLast(URL.optArgs, ":") & " days" : "") & " (bots left out)";
 	}
+	// From Traffic Sources' Countries (2026-12-16, Visitor locations): createAdminInterfaceWindow(48, 'country:DE:30') shows the visits
+	// people from one country made in the last 30 days (0 is everything in the log), bots left out.
+	if (structKeyExists(URL, "optArgs") and reFind("^country:[A-Z]{2}:(7|30|90|0)$", URL.optArgs)) {
+		getUrl = getUrl & '&peopleOnly=1&countryCode=' & listGetAt(URL.optArgs, 2, ":") & (listLast(URL.optArgs, ":") gt 0 ? '&sinceDays=' & listLast(URL.optArgs, ":") : '');
+		pageTitle = "Visits from people in " & listGetAt(URL.optArgs, 2, ":") & (listLast(URL.optArgs, ":") gt 0 ? ", the last " & listLast(URL.optArgs, ":") & " days" : "") & " (bots left out)";
+	}
+	// Country and City columns while a plugin provides locations (2026-12-16, Visitor locations), with the credit its data needs.
+	showGeo = application.blog.plugins.hasGeo() and not session.isMobile;
+	geoCredit = application.blog.plugins.geoCredit();
 	getUrl = getUrl & '&csrfToken=' & csrfToken;
 </cfscript>
 </cfsilent>
@@ -56,6 +65,7 @@
 <cfset exportUrl = replace(getUrl, 'method=getVisitorLogForVirtualGrid', 'method=exportVisitorLog')>
 <cfinclude template="../exportButton.cfm">
 <div id="<cfoutput>#gridName#</cfoutput>"></div>
+<cfif showGeo and not structIsEmpty(geoCredit)><p class="k-form-hint" style="margin-top: 6px"><cfoutput><a href="#encodeForHtmlAttribute(geoCredit.url)#" target="_blank" rel="noopener">#encodeForHtml(geoCredit.text)#</a></cfoutput></p></cfif>
 
 <script type="text/x-kendo-template" id="anonymousUserIdTemplate">
 	<a href="javascript:createAdminInterfaceWindow(63, #: AnonymousUserId #);">#: AnonymousUserId #</a>
@@ -135,6 +145,8 @@
 						AnonymousUserId: { type: "number", editable: false, nullable: true },
 						IpAddress: { type: "string", editable: false, nullable: true },
 						IpAddressId: { type: "number", editable: false, nullable: true },
+						Country: { type: "string", editable: false, nullable: true },
+						City: { type: "string", editable: false, nullable: true },
 						FullName: { type: "string", editable: false, nullable: true },
 						PostTitle: { type: "string", editable: false, nullable: true },
 						PostId: { type: "number", editable: false, nullable: true },
@@ -175,7 +187,19 @@
 				filterable: true,
 				width: "<cfif session.isMobile>25<cfelse>12</cfif>%",
 				template: kendo.template($("#ipAddressTemplate").html())
+			<cfif showGeo>}, {
+				field: "Country",
+				title: "Country",
+				filterable: true,
+				width: "7%",
+				template: function(item) { return $("<div/>").text(item.Country || "").html(); }
 			}, {
+				field: "City",
+				title: "City",
+				filterable: true,
+				width: "7%",
+				template: function(item) { return $("<div/>").text([item.City, item.Region].filter(function (v) { return v; }).join(", ")).attr("title", "").html(); }
+			</cfif>}, {
 				field: "FullName",
 				title: "Signed in as",
 				filterable: true,
@@ -185,13 +209,13 @@
 				field: "PostTitle",
 				title: "Post",
 				filterable: true,
-				width: "28%",
+				width: "<cfif showGeo>20<cfelse>28</cfif>%",
 				template: kendo.template($("#postTitleTemplate").html())
 			}, {
 				field: "HttpReferrer",
 				title: "Came from",
 				filterable: true,
-				width: "20%",
+				width: "<cfif showGeo>14<cfelse>20</cfif>%",
 				template: function(item) { return visitorReferrer(item); }</cfif>
 			}, {
 				field: "IsBot",

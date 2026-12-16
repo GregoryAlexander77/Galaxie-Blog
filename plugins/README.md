@@ -232,6 +232,31 @@ plugin.keepNewestRecords(kind, count)          deletes all but the newest
 A filter can have `key`, `ref1`, `ref2`, `dueBefore` and `olderThanDays`. Records belong to the plugin and stay when it's
 turned off.
 
+## Large files, data and Java libraries (5.3)
+
+For a plugin that keeps a large data file, such as a database it downloads (`plugins/geolocation`, Visitor locations, does all of
+this):
+
+```
+plugin.dataFolder()        where to keep it, with a slash at the end: outside the blog's folder when the server allows it
+                           (pluginDataFolder in galaxie.ini, else galaxie-data/<the blog's folder>/<plugin> beside it)
+plugin.inboxFolder()       plugins/<name>/data/: Files lets whoever may manage plugins upload a data file (.mmdb,
+                           .mmdb.gz) there, even with code uploads off, and the web server is told not to send what's in it
+plugin.download({ url, toFile, maxBytes, timeout })   streams a file to dataFolder() & toFile: https only, from the hosts listed
+                           in plugin.json "downloads", 300 MB and 600 seconds at most by default. { status, bytes, file, error }
+plugin.javaClass("com.example.Thing") / plugin.newJava("com.example.Thing", [args])   classes from the .jar files in lib/,
+                           with a class loader of the plugin's own (no change to Application.cfc, no restart)
+```
+
+Keep data files out of git: `.gitignore` already leaves out `plugins/*/data/`, `galaxie-data/` and `*.mmdb`.
+
+## What a plugin provides (5.3)
+
+`"provides": ["geo"]` in plugin.json, with a `geoLookup(ip, plugin)` function that returns `{ countryCode, country, region, city,
+latitude, longitude, source }` (or `{}`), makes the plugin where the blog gets visitor locations: Galaxie calls it once for each
+new IP address in the visitor log, and shows the Country and City columns while it's on. `geoCredit()` returns `{ text, url }`,
+the credit the data needs wherever it's shown.
+
 ## Pictures, scripts and styles
 
 Put them in `assets/`. That folder is the only part of a plugin the web can read: Galaxie answers "not found" to any

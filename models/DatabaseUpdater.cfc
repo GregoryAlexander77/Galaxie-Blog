@@ -393,6 +393,67 @@ component displayname="DatabaseUpdater" output="false" hint="Brings an existing 
 
 	}
 
+	public void function widenColumn(
+		required string tableName,
+		required string columnName,
+		required numeric length,
+		string indexName = "" hint="An index on the column that SQL Server must drop before it can change it; ensureLogIndexes() makes it again."
+	) output="false" hint="Makes a text column longer, when it is shorter (2026-12-16: IpAddress.IpAddress from 25 to 45, for IPv6). ORM never widens a column it already made. Never makes one shorter, never fails the caller: a column it can't change is written to the update log." {
+
+		var flavorName = "";
+		var current = "";
+		var dataType = "";
+		try {
+			if (not reFind("^[A-Za-z][A-Za-z0-9_]*$", arguments.tableName) or not reFind("^[A-Za-z][A-Za-z0-9_]*$", arguments.columnName) or not tableExists(arguments.tableName)) {
+				return;
+			}
+			if (not len(application.databaseType ?: "")) {
+				application.databaseType = getProfileString(variables.iniPath, "default", "databaseType");
+			}
+			flavorName = createObject("component", replace(application.databaseUpdaterComponentPath, "DatabaseUpdater", "DatabaseOrmTypes")).getFlavorName(application.databaseType);
+			switch (flavorName) {
+				case "sqlServer":
+					current = queryExecute("SELECT DATA_TYPE, CHARACTER_MAXIMUM_LENGTH AS Len FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_NAME = :t AND COLUMN_NAME = :c",
+						{ t: arguments.tableName, c: arguments.columnName }, { datasource: application.dsn });
+					break;
+				case "mySql":
+					current = queryExecute("SELECT DATA_TYPE, CHARACTER_MAXIMUM_LENGTH AS Len FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = :t AND COLUMN_NAME = :c",
+						{ t: arguments.tableName, c: arguments.columnName }, { datasource: application.dsn });
+					break;
+				case "postgre":
+					current = queryExecute("SELECT data_type AS DATA_TYPE, character_maximum_length AS Len FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = :t AND column_name = :c",
+						{ t: arguments.tableName, c: arguments.columnName }, { datasource: application.dsn });
+					break;
+				default:
+					addToLog("Left #arguments.tableName#.#arguments.columnName# as it is on this database (#application.databaseType#).");
+					return;
+			}
+			if (not current.recordCount or not isNumeric(current.Len) or current.Len lt 0 or current.Len ge arguments.length) {
+				return;
+			}
+			dataType = lCase(current.DATA_TYPE) eq "nvarchar" ? "NVARCHAR" : "VARCHAR";
+			switch (flavorName) {
+				case "sqlServer":
+					if (len(arguments.indexName) and reFind("^[A-Za-z][A-Za-z0-9_]*$", arguments.indexName)) {
+						queryExecute("IF EXISTS (SELECT 1 FROM sys.indexes WHERE name = :i AND object_id = OBJECT_ID(:t)) DROP INDEX #arguments.indexName# ON #arguments.tableName#",
+							{ i: arguments.indexName, t: arguments.tableName }, { datasource: application.dsn });
+					}
+					queryExecute("ALTER TABLE #arguments.tableName# ALTER COLUMN #arguments.columnName# #dataType#(#int(arguments.length)#) NULL", {}, { datasource: application.dsn });
+					break;
+				case "mySql":
+					queryExecute("ALTER TABLE #arguments.tableName# MODIFY COLUMN #arguments.columnName# VARCHAR(#int(arguments.length)#) NULL", {}, { datasource: application.dsn });
+					break;
+				case "postgre":
+					queryExecute('ALTER TABLE "#arguments.tableName#" ALTER COLUMN "#arguments.columnName#" TYPE VARCHAR(#int(arguments.length)#)', {}, { datasource: application.dsn });
+					break;
+			}
+			addToLog("Made #arguments.tableName#.#arguments.columnName# #int(arguments.length)# characters long (it was #current.Len#).");
+		} catch (any widenError) {
+			addToLog("Couldn't make #arguments.tableName#.#arguments.columnName# longer: #widenError.message#");
+		}
+
+	}
+
 	public void function ensureLogIndexes() output="false" hint="The indexes the visitor log and its lookups need (2026-10-27). ORM creates these tables with primary keys only, so a blog's visitor tracking, ban checks, traffic cards and log clean-up read through whole tables, and got slower as the logs grew (gregoryalexander.com and galaxieblog.org, 10-23 to 10-27). Run by a new install and by the 5.0 update; adds only what is missing, never fails the caller." {
 		ensureIndexes([
 			{ name: "IX_IpAddress_IpAddress", table: "IpAddress", columns: [ { name: "IpAddress", prefix: 64 } ] },

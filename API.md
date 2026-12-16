@@ -36,8 +36,8 @@ curl -H "Authorization: Bearer glx_..." "https://www.example.com/api/v1/changes?
 | (none) | Released posts, pages, categories, tags and search. No token is needed for these. |
 | `comments` | The approved comments of a post. |
 | `changes` | The change log: what was published, changed, unpublished or deleted since a time. |
-| `visitors` | The visitor log, read-only: `GET /visitors` (newest first; filters `since`, `until`, `bot`, `post` and `visitor`). Each view's time, page, referrer, browser, whether it was a bot, and the IP address with its last part hidden (203.0.113.x). |
-| `visitors:ip` | With `visitors`: whole IP addresses, and the `ip` filter. |
+| `visitors` | The visitor log, read-only: `GET /visitors` (newest first; filters `since`, `until`, `bot`, `post`, `visitor` and `country`). Each view's time, page, referrer, browser, whether it was a bot, and the IP address with its last part hidden (203.0.113.x). While the Visitor locations plugin is on, each view also has `location`: `{ code, name }` of the country, and the answer has `meta.attribution`, the credit DB-IP asks for. |
+| `visitors:ip` | With `visitors`: whole IP addresses, the `ip` filter, and the region, city and (when the owner saves them) coordinates in `location`. |
 | `errors` | The error log, read-only: `GET /errors` (newest first; filters `since`, `until`, `type`, `q`, `resolved` and `limit`) and `GET /errors/{id}` (one error with its stack trace). Secrets are taken out (see [Reading the error log](#reading-the-error-log)). Never a visitor's address or browser. |
 | `stats` | Traffic, read-only: `GET /stats` (the most read posts and pages over the last 1 to 365 days) and `GET /stats/{id}` (one post's reads, day by day). Reads by people, not bots, and totals only: nothing about who read them. |
 | `backup` | A full backup package (a zip). The `galaxie backup` command of CommandBox uses it. |

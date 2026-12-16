@@ -7,6 +7,8 @@ What a person's role doesn't include isn't shown (2026-12-16, owner): no locked 
 callout (the blog's own, blockquote.k-notification-info) when a view would be empty, says what would open it. --->
 <cfsilent>
 <cfset fmCanAccess = createObject("component", application.modelsComponentPath & ".services.FileManager").init(application.rootDirectoryPath).context().files>
+<!--- Where it opens (2026-12-16): a plugin's data folder, when a plugin's card asks (eg. Visitor locations' "Upload it in Files"). --->
+<cfset fmStart = (structKeyExists(URL, "optArgs") and reFind("^plugins/[A-Za-z][A-Za-z0-9_-]{0,49}/data$", URL.optArgs)) ? URL.optArgs : "">
 </cfsilent>
 <cfif not fmCanAccess>
 <div style="padding: 16px 20px">
@@ -294,7 +296,7 @@ callout (the blog's own, blockquote.k-notification-info) when a view would be em
 	function load(path) {
 		call("list", { path: path }, function (r) {
 			if (!r.success) { status(r.message, false); return; }
-			state.path = r.path; state.files = r.files; state.folders = r.folders; state.picked = []; state.canAdd = r.canAdd; state.needsFresh = r.needsFresh; state.hint = r.hint || "";
+			state.path = r.path; state.files = r.files; state.folders = r.folders; state.picked = []; state.canAdd = r.canAdd; state.canAddFolder = r.canAddFolder; state.needsFresh = r.needsFresh; state.hint = r.hint || "";
 			drawCrumb(); drawFiles(); drawDetails(); markTree();
 		});
 	}
@@ -305,7 +307,7 @@ callout (the blog's own, blockquote.k-notification-info) when a view would be em
 	function drawButtons() {
 		var all = items(), some = function (f) { return $.grep(all, f).length > 0; };
 		function show(act, on) { root.find(".fmBar [data-act='" + act + "']").toggle(!!on); }
-		show("newFolder", state.canAdd); show("upload", state.canAdd);
+		show("newFolder", state.canAddFolder); show("upload", state.canAdd);
 		show("rename", some(function (x) { return x.writable; })); show("delete", some(function (x) { return x.writable; }));
 		show("download", some(function (x) { return x.download; }));
 		show("clearCache", state.owner || some(function (x) { return isCode(x) && canClear(x); }));
@@ -607,7 +609,7 @@ callout (the blog's own, blockquote.k-notification-info) when a view would be em
 	function fit() { try { var s = root.find("##fmSplit"); s.height(root.find(".fmWrap").height()); s.data("kendoSplitter") && s.data("kendoSplitter").resize(true); } catch (e) {} }
 	$(window).on("resize", fit);
 	$("##fileManagerWindow").closest(".k-window").on("resize", fit);
-	loadState(function () { drawTreeRoot(); load(""); setTimeout(fit, 50); });
+	loadState(function () { drawTreeRoot(); load(#serializeJSON(fmStart)#); setTimeout(fit, 50); });
 })();
 </script>
 </cfoutput>

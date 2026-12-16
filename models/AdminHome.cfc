@@ -633,6 +633,14 @@ private struct function buildTraffic() output="false"
 	q = getTrafficSources(days = 7).types;
 	sources = { "search": q["Search"], "social": q["Social"], "sites": q["Other site"], "direct": q["Straight in"] };
 	result.sources = sources;
+	// The top countries this week (2026-12-16), while the Visitor locations plugin is on.
+	result[ "countries" ] = [];
+	try {
+		if (application.blog.plugins.hasGeo()) {
+			result[ "countries" ] = application.blog.visitors.getTopCountries(sinceDays = 7, max = 3);
+			result[ "geoCredit" ] = application.blog.plugins.geoCredit();
+		}
+	} catch (any countryError) {}
 	return result;
 }
 

@@ -3,3 +3,12 @@
 
 # The blog's own settings, made from config/galaxie.ini.example.cfm on the first start; never committed or shipped.
 config/galaxie.ini.cfm
+
+# Visitor locations (plugins/geolocation, 2026-12-16): the DB-IP database each blog downloads or uploads itself. Never committed
+# or shipped in a release.
+*.mmdb
+*.mmdb.gz
+*.mmdb.part
+*.mmdb.gz.part
+plugins/*/data/
+galaxie-data/

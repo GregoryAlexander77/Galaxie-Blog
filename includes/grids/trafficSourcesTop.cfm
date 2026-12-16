@@ -25,6 +25,9 @@ createAdminInterfaceWindow(117, days); days is 7, 30, 90 or 0 (everything in the
 	#trafficSourcesTop .trafficPeriods .k-button { margin: 0 6px 6px 0; }
 	#trafficSourcesTop .trafficStack { display: flex; height: 12px; border-radius: 6px; overflow: hidden; background: rgba(128,128,128,.2); margin: 6px 0; }
 	#trafficSourcesTop .trafficLegend span { display: inline-block; margin-right: 14px; }
+	#trafficSourcesTop .trafficCountries h4 { margin: 12px 0 6px; }
+	#trafficSourcesTop .trafficCountry { display: grid; grid-template-columns: minmax(90px, 180px) 1fr auto; gap: 8px; align-items: center; margin: 3px 0; font-size: 13px; }
+	#trafficSourcesTop .trafficCountry .trafficBar { height: 10px; border-radius: 5px; background: var(--trafficAccent); min-width: 2px; }
 	#trafficSourcesTop .trafficDot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 4px; }
 	.trafficPart0 { background: var(--trafficAccent); } .trafficPart1 { background: color-mix(in srgb, var(--trafficAccent) 55%, #ffffff); }
 	.trafficPart2 { background: color-mix(in srgb, var(--trafficAccent) 60%, #000000); } .trafficPart3 { background: #9aa4ae; }
@@ -36,6 +39,8 @@ createAdminInterfaceWindow(117, days); days is 7, 30, 90 or 0 (everything in the
 	<div class="trafficStack"></div>
 	<div class="trafficLegend"></div>
 	<p>People, not visits, and no bots. Click a site to see its visits in the Visitor Log.</p>
+	<!--- Countries (2026-12-16): filled in while the Visitor locations plugin is on. --->
+	<div class="trafficCountries"></div>
 </div>
 <script>
 	var trafficSourcesDays = <cfoutput>#trafficDays#</cfoutput>;
@@ -63,9 +68,30 @@ createAdminInterfaceWindow(117, days); days is 7, 30, 90 or 0 (everything in the
 			$("#trafficSourcesTop .trafficLegend").html($.map(trafficSourcesTypes, function (t, i) {
 				return '<span><i class="trafficDot trafficPart' + i + '"></i>' + t + " " + Number(types[t] || 0) + "</span>";
 			}).join(""));
+			trafficSourcesCountries(result.countries, result.geoCredit, days);
 			render(result.rows || []);
 		}).fail(function () { $("#trafficSourcesTop .trafficLegend").text("The traffic sources couldn't be read."); });
 	}
+	// Where people came from (2026-12-16, the Visitor locations plugin): the top countries, each a link to its visits in the Visitor Log.
+	function trafficSourcesCountries(countries, credit, days) {
+		var box = $("#trafficSourcesTop .trafficCountries").empty(), most = 0;
+		if (!countries) { return; }
+		box.append("<h4>Countries</h4>");
+		if (!countries.length) { box.append("<p class='k-form-hint'>No locations yet for this period. New visitors get one as they arrive; Integrations, Visitor locations can look up the ones you already have.</p>"); }
+		$.each(countries, function (i, c) { most = Math.max(most, Number(c.people || 0)); });
+		$.each(countries, function (i, c) {
+			var row = $("<div class='trafficCountry'></div>");
+			row.append($("<a href='javascript:void(0)' class='trafficCountryLink'></a>").attr("data-country", c.countryCode).text(c.country || c.countryCode));
+			row.append($("<span class='trafficBar'></span>").css("width", (most ? Number(c.people) / most * 100 : 0) + "%"));
+			row.append($("<span></span>").text(Number(c.people) + (Number(c.people) === 1 ? " person" : " people")));
+			box.append(row);
+		});
+		if (credit && credit.text) { box.append($("<p class='k-form-hint'></p>").append($("<a target='_blank' rel='noopener'></a>").attr("href", credit.url).text(credit.text))); }
+	}
+	$(document).off("click.trafficCountry").on("click.trafficCountry", ".trafficCountryLink", function (event) {
+		event.preventDefault();
+		if (/^[A-Z]{2}$/.test($(this).attr("data-country"))) { createAdminInterfaceWindow(48, "country:" + $(this).attr("data-country") + ":" + trafficSourcesDays); }
+	});
 	$(document).off("click.trafficSite").on("click.trafficSite", ".trafficSiteLink", function (event) {
 		event.preventDefault();
 		createAdminInterfaceWindow(48, "from:" + $(this).attr("data-site") + ":" + trafficSourcesDays);

@@ -208,13 +208,16 @@ component displayName="Visitors" output="true" hint="Visitors: the visitor, admi
 		return Data;
 	}
 
-	public struct function getVisitorLogPage(numeric skip="0", numeric take="100", array sort=[] hint="Kendo's sort: [{ field, dir }].", any filter="" hint="Kendo's filter: { logic, filters: [{ field, operator, value } or a nested filter] }.", string anonymousUserId="", string ipAddressId="", string postId="", boolean peopleOnly="false", numeric sinceDays="0", numeric sinceMinutes="0" hint="11-07: the admin home's Reading now card.", string referrerHost="", numeric maxTake="500") output="false" hint="One page of the visitor log for the virtual grid (2026-10-23, owner: the Visitors grid was slow because it loaded up to 5000 rows at once). The grid asks for rows skip+1..skip+take, sorted and filtered on the server; returns { rows, total }. Filters and sorting only use the columns listed below, and every value is a bound parameter. Works on every database ORM supports (HQL paging)." {
+	public struct function getVisitorLogPage(numeric skip="0", numeric take="100", array sort=[] hint="Kendo's sort: [{ field, dir }].", any filter="" hint="Kendo's filter: { logic, filters: [{ field, operator, value } or a nested filter] }.", string anonymousUserId="", string ipAddressId="", string postId="", boolean peopleOnly="false", numeric sinceDays="0", numeric sinceMinutes="0" hint="11-07: the admin home's Reading now card.", string referrerHost="", numeric maxTake="500", string countryCode="" hint="2026-12-16: the visits from one country (Visitor locations).") output="false" hint="One page of the visitor log for the virtual grid (2026-10-23, owner: the Visitors grid was slow because it loaded up to 5000 rows at once). The grid asks for rows skip+1..skip+take, sorted and filtered on the server; returns { rows, total }. Filters and sorting only use the columns listed below, and every value is a bound parameter. Works on every database ORM supports (HQL paging)." {
 		// The window's own limits (a visitor, an IP address, a post, or the admin home's people-this-week).
 		// Visits from one site (2026-10-25, the Traffic Sources window): google.com matches https://google.com/... and https://www.google.com/...
 		// The most rows one call returns: 500 for the grid's pages, up to 10,000 for the Excel export (2026-10-31).
 		var columns = {
 			AnonymousUserId: { path: "AnonymousUser.AnonymousUserId", type: "int" },
 			IpAddress: { path: "IpAddress.IpAddress", type: "string" },
+			// Where the address is (2026-12-16, the Visitor locations plugin).
+			Country: { path: "IpAddress.Country", type: "string" },
+			City: { path: "IpAddress.City", type: "string" },
 			FullName: { path: "Users.FullName", type: "string" },
 			PostTitle: { path: "Post.Title", type: "string" },
 			VisitingHomePage: { path: "VisitorLog.VisitingHomePage", type: "boolean" },
@@ -260,6 +263,10 @@ component displayName="Visitors" output="true" hint="Visitors: the visitor, admi
 			params.fromHostA = "%://" & arguments.referrerHost & "%";
 			params.fromHostB = "%://www." & arguments.referrerHost & "%";
 		}
+		if (reFind("^[A-Z]{2}$", arguments.countryCode)) {
+			arrayAppend(where, "IpAddress.CountryCode = :fixedCountryCode");
+			params.fixedCountryCode = arguments.countryCode;
+		}
 		if (arguments.sinceDays gt 0) {
 			arrayAppend(where, "VisitorLog.Date >= :sinceDate");
 			params.sinceDate = dateAdd("d", -int(arguments.sinceDays), variables.blog.blogNow());
@@ -292,7 +299,8 @@ component displayName="Visitors" output="true" hint="Visitors: the visitor, admi
 				HttpUserAgent.HttpUserAgentId as HttpUserAgentId, HttpUserAgent.HttpUserAgent as HttpUserAgent, AnonymousUser.IsBot as IsBot,
 				HttpReferrer.HttpReferrer as HttpReferrer, AnonymousUser.AnonymousUserId as AnonymousUserId, AnonymousUser.HitCount as HitCount,
 				Users.UserId as UserId, Users.FullName as FullName, Post.PostId as PostId, Post.Title as PostTitle,
-				VisitorLog.VisitingHomePage as VisitingHomePage, VisitorLog.Date as Date
+				VisitorLog.VisitingHomePage as VisitingHomePage, VisitorLog.Date as Date,
+				IpAddress.CountryCode as CountryCode, IpAddress.Country as Country, IpAddress.Region as Region, IpAddress.City as City
 			)" & fromClause & whereSql & " ORDER BY " & arrayToList(orderBy, ", "), params, false,
 			{ offset = max(0, int(arguments.skip)), maxresults = min(max(1, int(arguments.take)), min(max(1, int(arguments.maxTake)), 10000)) });
 		return { rows: rows, total: val(total) };
@@ -1371,6 +1379,8 @@ component displayName="Visitors" output="true" hint="Visitors: the visitor, admi
 				IpAddressDbObj.setBlogRef(BlogDbObj);
 				IpAddressDbObj.setIpAddress(arguments.ipAddress);
 				IpAddressDbObj.setDate(variables.blog.blogNow());
+				// Where it is (2026-12-16): once, now, from the Visitor locations plugin when it's on. Never per page view.
+				setLocation(IpAddressDbObj, arguments.ipAddress);
 				EntitySave(IpAddressDbObj);
 				// Get the new Ip Address ID
 				ipAddressId = IpAddressDbObj.getIpAddressId();
@@ -1380,6 +1390,94 @@ component displayName="Visitors" output="true" hint="Visitors: the visitor, admi
 		} catch (any cfcatch) {
 			return "IP Error";
 		}
+	}
+
+	/**
+	 * @hint Sets an IpAddress entity's location from the plugin that provides geo (2026-12-16). Does nothing when none is on, and never
+	 * throws: a visit is always logged.
+	 */
+	public void function setLocation(required any ipAddressDbObj, required string ipAddress) output="false" {
+		var place = {};
+		try {
+			place = variables.blog.plugins.geo(arguments.ipAddress);
+			if (structIsEmpty(place)) {
+				return;
+			}
+			arguments.ipAddressDbObj.setCountryCode(left(uCase(toString(place.countryCode ?: "")), 2));
+			arguments.ipAddressDbObj.setCountry(left(toString(place.country ?: ""), 80));
+			arguments.ipAddressDbObj.setRegion(left(toString(place.region ?: ""), 100));
+			arguments.ipAddressDbObj.setCity(left(toString(place.city ?: ""), 100));
+			arguments.ipAddressDbObj.setLatitude(left(toString(place.latitude ?: ""), 20));
+			arguments.ipAddressDbObj.setLongitude(left(toString(place.longitude ?: ""), 20));
+			arguments.ipAddressDbObj.setGeoSource(left(toString(place.source ?: "unknown"), 40));
+		} catch (any placeError) {}
+	}
+
+	/**
+	 * @hint Looks up addresses logged before locations were on (2026-12-16, the plugin's "Look up past visitors"): up to max that have
+	 * never been looked up, newest first. Returns how many were done. Every one gets a GeoSource, found or not, so none comes back.
+	 */
+	public numeric function fillLocations(numeric max = 500) output="false" {
+		var rows = [];
+		var row = "";
+		var done = 0;
+		if (not variables.blog.plugins.hasGeo()) {
+			return 0;
+		}
+		rows = ormExecuteQuery("FROM IpAddress WHERE GeoSource IS NULL ORDER BY IpAddressId DESC", {}, false, { maxresults: int(arguments.max) });
+		transaction {
+			for (row in rows) {
+				setLocation(row, toString(row.getIpAddress() ?: ""));
+				if (not len(row.getGeoSource() ?: "")) {
+					row.setGeoSource("none");
+				}
+				entitySave(row);
+				done++;
+			}
+		}
+		return done;
+	}
+
+	public numeric function countWithoutLocation() output="false" hint="How many logged addresses have never been looked up." {
+		var rows = ormExecuteQuery("SELECT COUNT(*) FROM IpAddress WHERE GeoSource IS NULL");
+		return arrayLen(rows) ? val(rows[1]) : 0;
+	}
+
+	public numeric function countWithLocation() output="false" hint="How many logged addresses have a country." {
+		var rows = ormExecuteQuery("SELECT COUNT(*) FROM IpAddress WHERE CountryCode IS NOT NULL AND CountryCode <> ''");
+		return arrayLen(rows) ? val(rows[1]) : 0;
+	}
+
+	public void function clearLocations() output="false" hint="Removes every location (the plugin's Remove all locations). They're looked up again only by Look up past visitors." {
+		transaction {
+			ormExecuteQuery("UPDATE IpAddress SET CountryCode = NULL, Country = NULL, Region = NULL, City = NULL, Latitude = NULL, Longitude = NULL, GeoSource = NULL");
+		}
+	}
+
+	public void function clearCoordinates() output="false" hint="Removes the coordinates only (when Save coordinates too is turned off)." {
+		transaction {
+			ormExecuteQuery("UPDATE IpAddress SET Latitude = NULL, Longitude = NULL");
+		}
+	}
+
+	/**
+	 * @hint Where the people (not bots) who visited came from (2026-12-16): [{ countryCode, country, people, views }], most people
+	 * first, since sinceDays ago. Empty when no locations have been looked up.
+	 */
+	public array function getTopCountries(numeric sinceDays = 30, numeric max = 10) output="false" {
+		var out = [];
+		var row = "";
+		var rows = ormExecuteQuery("SELECT IpAddress.CountryCode, MAX(IpAddress.Country), COUNT(DISTINCT AnonymousUser.AnonymousUserId), COUNT(VisitorLog.VisitorLogId)
+			FROM VisitorLog as VisitorLog JOIN VisitorLog.AnonymousUserRef as AnonymousUser JOIN AnonymousUser.IpAddressRef as IpAddress
+			WHERE VisitorLog.Date >= :since AND (AnonymousUser.IsBot = :no OR AnonymousUser.IsBot IS NULL)
+				AND IpAddress.CountryCode IS NOT NULL AND IpAddress.CountryCode <> ''
+			GROUP BY IpAddress.CountryCode
+			ORDER BY COUNT(DISTINCT AnonymousUser.AnonymousUserId) DESC",
+			{ since: dateAdd("d", -int(arguments.sinceDays), variables.blog.blogNow()), no: false }, false, { maxresults: int(arguments.max) });
+		for (row in rows) {
+			arrayAppend(out, { "countryCode": toString(row[1] ?: ""), "country": toString(row[2] ?: ""), "people": val(row[3]), "views": val(row[4]) });
+		}
+		return out;
 	}
 
 	// ************************** Http User Agent strings for logging (visits, comments, and admin logins) **************************

@@ -212,6 +212,7 @@ component displayName="Plugins" output="false" hint="Plugins (2026-11-23): finds
 			} catch (any pluginError) {}
 		}
 		saveRow(arguments.name, false, arguments.byUser, "");
+		forgetJava(arguments.name);
 		reloadAll();
 		return { "success": true, "message": "" };
 	}
@@ -693,6 +694,303 @@ component displayName="Plugins" output="false" hint="Plugins (2026-11-23): finds
 	}
 
 	// ********************************************************************************************
+	//	What plugins provide to the blog (2026-12-16): "provides" in plugin.json
+	// ********************************************************************************************
+
+	/**
+	 * @hint Where an IP address is, from the plugin that provides "geo" (Visitor locations): { countryCode, country, region, city,
+	 * latitude, longitude, source }, or {} when no plugin that is on provides it, or it doesn't know. Never throws, and is meant to be
+	 * fast: it is called when a new IP address is logged (Visitors.cfc saveIpAddress).
+	 */
+	public struct function geo(required string ip) output="false" {
+		var name = geoProvider();
+		var answer = {};
+		if (not len(name) or not len(trim(arguments.ip))) {
+			return {};
+		}
+		try {
+			answer = invoke(application.galaxiePlugins[name].instance, "geoLookup", { ip: trim(arguments.ip), plugin: application.galaxiePlugins[name].context });
+			return isStruct(answer ?: "") ? answer : {};
+		} catch (any geoError) {
+			// At most one line a minute, so a broken database doesn't fill the log on a busy blog.
+			if (not isDate(application.galaxieGeoErrorLogged ?: "") or dateDiff("s", application.galaxieGeoErrorLogged, now()) gt 60) {
+				application.galaxieGeoErrorLogged = now();
+				cflog(file="galaxiePlugins", type="error", text="#name# geoLookup: #geoError.message#");
+			}
+			return {};
+		}
+	}
+
+	public string function geoProvider() output="false" hint="The name of the loaded plugin that provides geo, or an empty string." {
+		var name = "";
+		for (name in application.galaxiePlugins ?: {}) {
+			if (arrayFindNoCase(application.galaxiePlugins[name].manifest.provides ?: [], "geo") and structKeyExists(application.galaxiePlugins[name].instance, "geoLookup")) {
+				return name;
+			}
+		}
+		return "";
+	}
+
+	public boolean function hasGeo() output="false" hint="Whether a plugin that provides visitor locations is on (the grids show their Country and City columns then)." {
+		return len(geoProvider()) gt 0;
+	}
+
+	public struct function geoCredit() output="false" hint="The credit the location data needs where it's shown: { text, url }, or {} (the provider's geoCredit())." {
+		var name = geoProvider();
+		var credit = {};
+		if (not len(name) or not structKeyExists(application.galaxiePlugins[name].instance, "geoCredit")) {
+			return {};
+		}
+		try {
+			credit = application.galaxiePlugins[name].instance.geoCredit();
+		} catch (any creditError) {}
+		return isStruct(credit) and len(credit.text ?: "") ? { "text": toString(credit.text), "url": toString(credit.url ?: "") } : {};
+	}
+
+	// ********************************************************************************************
+	//	Large files and data of a plugin's own (2026-12-16): plugin.download(), plugin.dataFolder()
+	// ********************************************************************************************
+
+	/**
+	 * @hint Downloads a large file straight to disk, for the plugin named. args: url (https, on a host in its plugin.json
+	 * "downloads"), toFile (a file name: it is saved in the plugin's data folder), maxBytes (300 MB), timeout (seconds, 600). Follows
+	 * up to three redirects, each to an allowed host. Returns { status, bytes, file (its full path), error }. Never throws; a
+	 * download that fails or is too large leaves no file.
+	 */
+	public struct function download(required string pluginName, required struct args) output="false" {
+		var out = { "status": 0, "bytes": 0, "file": "", "error": "" };
+		var address = trim(toString(arguments.args.url ?: ""));
+		var fileName = trim(toString(arguments.args.toFile ?: ""));
+		var maxBytes = max(1000, int(val(arguments.args.maxBytes ?: 300 * 1024 * 1024)));
+		var timeout = min(3600, max(10, int(val(arguments.args.timeout ?: 600))));
+		var allowed = readManifest(arguments.pluginName).downloads;
+		var folder = dataFolder(arguments.pluginName);
+		var target = "";
+		var answer = {};
+		var hops = 0;
+		var problem = "";
+		if (not reFind("^[A-Za-z0-9][A-Za-z0-9._-]{0,150}$", fileName) or find("..", fileName)) {
+			out.error = "That file name can't be used.";
+			return out;
+		}
+		target = folder & fileName;
+		out.file = target;
+		try {
+			while (true) {
+				if (not reFindNoCase("^https://", address)) {
+					out.error = "A download has to use https://.";
+					return out;
+				}
+				if (not arrayFindNoCase(allowed, hostOf(address))) {
+					out.error = hostOf(address) & " isn't one of the places this plugin may download from (""downloads"" in its plugin.json).";
+					return out;
+				}
+				problem = addressProblem(address);
+				if (len(problem)) {
+					out.error = problem;
+					return out;
+				}
+				if (fileExists(target)) {
+					fileDelete(target);
+				}
+				cfhttp(method="GET", url=address, timeout=timeout, redirect=false, throwOnError=false, getAsBinary="yes", result="answer", path=folder, file=fileName) {
+					cfhttpparam(type="header", name="User-Agent", value="Galaxie-Blog/" & application.blog.getVersion());
+				}
+				out.status = val(listFirst(answer.statusCode ?: "0", " "));
+				if (listFind("301,302,303,307,308", out.status) and hops lt 3) {
+					hops++;
+					address = toString(answer.responseHeader.location ?: "");
+					continue;
+				}
+				break;
+			}
+			if (out.status neq 200) {
+				out.error = out.status eq 0 ? (len(answer.errorDetail ?: "") ? answer.errorDetail : "No answer from " & hostOf(address) & ".") : hostOf(address) & " answered " & (answer.statusCode ?: out.status) & ".";
+			} else if (not fileExists(target)) {
+				out.error = "The file wasn't saved in " & folder & ".";
+			} else {
+				out.bytes = getFileInfo(target).size;
+				if (out.bytes gt maxBytes) {
+					out.error = "The file is larger than " & numberFormat(maxBytes / 1048576) & " MB.";
+				}
+			}
+		} catch (any downloadError) {
+			out.error = downloadError.message;
+		}
+		if (len(out.error) and fileExists(target)) {
+			try { fileDelete(target); } catch (any cleanError) {}
+		}
+		return out;
+	}
+
+	/**
+	 * @hint The folder where a plugin keeps large data files of its own (a database it downloads), with a slash at the end. Outside
+	 * the blog's folder when the server allows it: pluginDataFolder in galaxie.ini, else galaxie-data\<the blog's folder> beside the
+	 * blog's folder (where Files keeps its backups, galaxie-backups). Else inside the plugin's data folder, in a folder with a name
+	 * nobody can guess and with rules that stop the web server sending it. Made when it's missing. Never in git: see .gitignore.
+	 */
+	public string function dataFolder(required string pluginName) output="false" {
+		var base = "";
+		var root = "";
+		var parent = "";
+		var probe = "";
+		var name = arguments.pluginName;
+		if (not isPluginName(name)) {
+			throw(message="Not a plugin name.");
+		}
+		if (structKeyExists(application, "galaxiePluginDataFolders") and structKeyExists(application.galaxiePluginDataFolders, name) and directoryExists(application.galaxiePluginDataFolders[name])) {
+			return application.galaxiePluginDataFolders[name];
+		}
+		try {
+			base = trim(getProfileString(application.blogIniPath, "default", "pluginDataFolder"));
+		} catch (any iniError) {}
+		if (not len(base)) {
+			root = createObject("java", "java.io.File").init(application.rootDirectoryPath).getCanonicalFile();
+			parent = root.getParent();
+			if (not isNull(parent)) {
+				base = reReplace(replace(parent, "\", "/", "all"), "/+$", "") & "/galaxie-data/" & reReplace(root.getName(), "[^A-Za-z0-9_-]", "", "all");
+			}
+		}
+		if (len(base)) {
+			base = replace(base, "\", "/", "all");
+			base = (right(base, 1) eq "/" ? base : base & "/") & name & "/";
+			// Java, not directoryCreate and fileWrite: BoxLang reads a path that starts with / and doesn't exist yet as one under the
+			// web root.
+			try {
+				createObject("java", "java.io.File").init(base).mkdirs();
+				probe = createObject("java", "java.io.File").init(base & ".write-check-" & replace(createUUID(), "-", "", "all"));
+				if (not probe.createNewFile()) {
+					throw(message="Can't write there.");
+				}
+				probe.delete();
+			} catch (any outsideError) {
+				base = "";
+			}
+		}
+		if (not len(base)) {
+			base = inboxFolder(name) & "store-" & lCase(left(hash(application.applicationName & name & (application.rootDirectoryPath ?: ""), "SHA-256"), 24)) & "/";
+			createObject("java", "java.io.File").init(base).mkdirs();
+		}
+		if (not structKeyExists(application, "galaxiePluginDataFolders")) {
+			application.galaxiePluginDataFolders = {};
+		}
+		application.galaxiePluginDataFolders[name] = base;
+		return base;
+	}
+
+	/**
+	 * @hint plugins/<name>/data/, with a slash at the end: where Files may put a data file for the plugin (an .mmdb the owner
+	 * uploads), even with code uploads off. Made when it's missing, with web.config and .htaccess rules so the web server won't
+	 * send what's in it.
+	 */
+	public string function inboxFolder(required string pluginName) output="false" {
+		var folder = "";
+		if (not isPluginName(arguments.pluginName)) {
+			throw(message="Not a plugin name.");
+		}
+		folder = folderPath() & arguments.pluginName & "/data/";
+		createObject("java", "java.io.File").init(folder).mkdirs();
+		try {
+			if (not fileExists(folder & "web.config")) {
+				fileWrite(folder & "web.config", '<?xml version="1.0" encoding="UTF-8"?>' & chr(10) & '<configuration><system.webServer><authorization><deny users="*" /></authorization><security><requestFiltering><fileExtensions allowUnlisted="false" /></requestFiltering></security></system.webServer></configuration>' & chr(10));
+			}
+			if (not fileExists(folder & ".htaccess")) {
+				fileWrite(folder & ".htaccess", "Require all denied" & chr(10));
+			}
+		} catch (any ruleError) {}
+		return folder;
+	}
+
+	/**
+	 * @hint A Java class from the jars in the plugin's lib folder (2026-12-16), through a class loader of its own, so it works on
+	 * Adobe ColdFusion, Lucee and BoxLang without changing Application.cfc or restarting the server. Kept for the life of the blog.
+	 */
+	public any function javaClass(required string pluginName, required string className) output="false" {
+		var key = arguments.pluginName;
+		var jars = [];
+		var urls = "";
+		var i = 0;
+		var urlClass = "";
+		if (not isPluginName(key)) {
+			throw(message="Not a plugin name.");
+		}
+		if (not structKeyExists(application, "galaxiePluginLoaders")) {
+			application.galaxiePluginLoaders = {};
+		}
+		if (not structKeyExists(application.galaxiePluginLoaders, key)) {
+			lock name="galaxiePluginLoader_#application.applicationName#_#key#" type="exclusive" timeout="20" {
+				if (not structKeyExists(application.galaxiePluginLoaders, key)) {
+					jars = directoryExists(folderPath() & key & "/lib") ? directoryList(folderPath() & key & "/lib", false, "path", "*.jar", "name asc") : [];
+					if (not arrayLen(jars)) {
+						throw(message="The plugin's lib folder has no .jar files.");
+					}
+					// The class of a real URL (a class proxy's getClass() differs between engines).
+					urlClass = createObject("java", "java.io.File").init(jars[1]).toURI().toURL().getClass();
+					urls = createObject("java", "java.lang.reflect.Array").newInstance(urlClass, javaCast("int", arrayLen(jars)));
+					for (i = 1; i lte arrayLen(jars); i++) {
+						createObject("java", "java.lang.reflect.Array").set(urls, javaCast("int", i - 1), createObject("java", "java.io.File").init(jars[i]).toURI().toURL());
+					}
+					application.galaxiePluginLoaders[key] = createObject("java", "java.net.URLClassLoader").init(urls, createObject("java", "java.lang.Thread").currentThread().getContextClassLoader());
+				}
+			}
+		}
+		return application.galaxiePluginLoaders[key].loadClass(arguments.className);
+	}
+
+	/**
+	 * @hint A new object of a class from the plugin's lib folder: the public constructor that takes exactly these arguments.
+	 */
+	public any function newJava(required string pluginName, required string className, array args = []) output="false" {
+		var cls = javaClass(arguments.pluginName, arguments.className);
+		var ctor = "";
+		var lastError = "";
+		var types = "";
+		var fits = true;
+		var i = 0;
+		for (ctor in cls.getConstructors()) {
+			fits = ctor.getParameterCount() eq arrayLen(arguments.args);
+			if (fits) {
+				// Only a constructor whose parameters take these arguments (a File isn't an InputStream), so its error is the real one.
+				types = ctor.getParameterTypes();
+				for (i = 1; i lte arrayLen(arguments.args); i++) {
+					if (not types[i].isPrimitive() and not types[i].isInstance(arguments.args[i])) {
+						fits = false;
+					}
+				}
+			}
+			if (fits) {
+				try {
+					return ctor.newInstance(arguments.args);
+				} catch (any ctorError) {
+					// The constructor's own error (eg. "not a valid database") rather than the reflection wrapper's.
+					lastError = len(ctorError.message ?: "") ? ctorError.message : (ctorError.detail ?: "");
+					try {
+						// Adobe CF and BoxLang hand back the reflection wrapper: the real message is down its causes.
+						var cause = ctorError.getCause();
+						var depth = 0;
+						while (not isNull(cause) and depth lt 10) {
+							var causeMessage = cause.getMessage();
+							if (not isNull(causeMessage) and len(causeMessage)) {
+								lastError = causeMessage;
+							}
+							cause = cause.getCause();
+							depth++;
+						}
+					} catch (any noCause) {}
+				}
+			}
+		}
+		throw(message=len(lastError) ? lastError : "#arguments.className# has no constructor that takes #arrayLen(arguments.args)# arguments.");
+	}
+
+	public void function forgetJava(required string pluginName) output="false" hint="Drops the plugin's class loader (when it is turned off), so new jars are read next time." {
+		if (structKeyExists(application, "galaxiePluginLoaders") and structKeyExists(application.galaxiePluginLoaders, arguments.pluginName)) {
+			try { application.galaxiePluginLoaders[arguments.pluginName].close(); } catch (any closeError) {}
+			structDelete(application.galaxiePluginLoaders, arguments.pluginName);
+		}
+	}
+
+	// ********************************************************************************************
 	//	Helpers
 	// ********************************************************************************************
 
@@ -734,7 +1032,7 @@ component displayName="Plugins" output="false" hint="Plugins (2026-11-23): finds
 	}
 
 	private struct function readManifest(required string name) output="false" {
-		var info = { "name": arguments.name, "title": arguments.name, "version": "", "author": "", "description": "", "summary": "", "homepage": "", "requires": "", "does": [], "doesNot": [], "sends": [], "problem": "", "hasAdminPage": javaCast("boolean", hasAdminPage(arguments.name)), "routes": [], "integration": {} };
+		var info = { "name": arguments.name, "title": arguments.name, "version": "", "author": "", "description": "", "summary": "", "homepage": "", "requires": "", "does": [], "doesNot": [], "sends": [], "problem": "", "hasAdminPage": javaCast("boolean", hasAdminPage(arguments.name)), "routes": [], "integration": {}, "provides": [], "downloads": [] };
 		var json = {};
 		var key = "";
 		var line = "";
@@ -761,6 +1059,22 @@ component displayName="Plugins" output="false" hint="Plugins (2026-11-23): finds
 				for (line in json.routes) {
 					if (isSimpleValue(line) and reFind("^/[A-Za-z0-9._/-]{1,100}(/\*)?$", trim(line)) and not find("..", line) and arrayLen(info.routes) lt 20) {
 						arrayAppend(info.routes, trim(line));
+					}
+				}
+			}
+			// What the plugin provides to the blog (2026-12-16): "geo" (geoLookup(ip, plugin), see geo()). Short lower-case names.
+			if (structKeyExists(json, "provides") and isArray(json.provides)) {
+				for (line in json.provides) {
+					if (isSimpleValue(line) and reFind("^[a-z]{1,30}$", trim(line)) and arrayLen(info.provides) lt 5) {
+						arrayAppend(info.provides, trim(line));
+					}
+				}
+			}
+			// The only hosts plugin.download() may fetch large files from (2026-12-16), eg. ["download.db-ip.com"].
+			if (structKeyExists(json, "downloads") and isArray(json.downloads)) {
+				for (line in json.downloads) {
+					if (isSimpleValue(line) and reFind("^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$", lCase(trim(line))) and arrayLen(info.downloads) lt 10) {
+						arrayAppend(info.downloads, lCase(trim(line)));
 					}
 				}
 			}

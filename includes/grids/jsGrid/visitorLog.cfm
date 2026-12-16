@@ -42,6 +42,13 @@
 		getUrl = getUrl & '&peopleOnly=1&referrerHost=' & listGetAt(URL.optArgs, 2, ":") & (listLast(URL.optArgs, ":") gt 0 ? '&sinceDays=' & listLast(URL.optArgs, ":") : '');
 		pageTitle = "Visits from " & listGetAt(URL.optArgs, 2, ":") & (listLast(URL.optArgs, ":") gt 0 ? ", the last " & listLast(URL.optArgs, ":") & " days" : "") & " (bots left out)";
 	}
+	// From Traffic Sources' Countries (2026-12-16, Visitor locations): createAdminInterfaceWindow(48, 'country:DE:30').
+	if (structKeyExists(URL, "optArgs") and reFind("^country:[A-Z]{2}:(7|30|90|0)$", URL.optArgs)) {
+		getUrl = getUrl & '&peopleOnly=1&countryCode=' & listGetAt(URL.optArgs, 2, ":") & (listLast(URL.optArgs, ":") gt 0 ? '&sinceDays=' & listLast(URL.optArgs, ":") : '');
+		pageTitle = "Visits from people in " & listGetAt(URL.optArgs, 2, ":") & (listLast(URL.optArgs, ":") gt 0 ? ", the last " & listLast(URL.optArgs, ":") & " days" : "") & " (bots left out)";
+	}
+	// A Country column while a plugin provides locations (2026-12-16, Visitor locations).
+	showGeo = application.blog.plugins.hasGeo() and not session.isMobile;
 	getUrl = getUrl & '&csrfToken=' & csrfToken;
 </cfscript>
 
@@ -260,6 +267,16 @@
 					  	return '<a href="javascript:createAdminInterfaceWindow(64,0,' + item.IpAddressId + ',0);">' + value + '</a>';
 					}
 				},
+				<cfif showGeo>
+				{
+					name: "Country",
+					type: "text",
+					title: "Country",
+					editing: false,
+					width: (pageWidth*(8/100)),
+					itemTemplate: function(value, item) { return $("<div/>").text([item.City, value].filter(function (v) { return v; }).join(", ")).html(); }
+				},
+				</cfif>
 				{ 
 					name: "FullName", 
 					type: "text",

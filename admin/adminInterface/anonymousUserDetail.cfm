@@ -19,6 +19,21 @@
 				}
 				ipAddressId = getAnnonymousUser[1]["IpAddressId"];
 				ipAddress = getAnnonymousUser[1]["IpAddress"];
+				// Where the address is (2026-12-16, the Visitor locations plugin), with the credit its data needs.
+				geoPlace = "";
+				geoCredit = {};
+				try {
+					if (isNumeric(ipAddressId)) {
+						geoIp = entityLoadByPK("IpAddress", javaCast("int", ipAddressId));
+						if (not isNull(geoIp) and len(geoIp.getCountry() ?: "")) {
+							geoPlace = arrayToList(arrayFilter([geoIp.getCity() ?: "", geoIp.getRegion() ?: "", geoIp.getCountry() ?: ""], function (v) { return len(v) gt 0; }), ", ");
+							if (len(geoIp.getLatitude() ?: "")) {
+								geoPlace &= " (near " & geoIp.getLatitude() & ", " & geoIp.getLongitude() & ")";
+							}
+							geoCredit = application.blog.plugins.geoCredit();
+						}
+					}
+				} catch (any geoError) {}
 				userAgentId = getAnnonymousUser[1]["HttpUserAgentId"];
 				userAgent = getAnnonymousUser[1]["HttpUserAgent"];
 				// Identify the browser and check for a bot on the server. This used to be done in the browser with the ua-parser.js and isbot.js libraries.
@@ -140,6 +155,7 @@
 			<cfif len(ipAddress)>
 				<cfoutput><a href="https://www.ipalyzer.com/#ipAddress#" target="_blank">#ipAddress#</a></cfoutput>
 			</cfif>
+			<cfif len(geoPlace ?: "")><cfoutput> &middot; #encodeForHtml(geoPlace)#<cfif not structIsEmpty(geoCredit)> <span class="k-form-hint" style="display: inline">(<a href="#encodeForHtmlAttribute(geoCredit.url)#" target="_blank" rel="noopener">#encodeForHtml(geoCredit.text)#</a>)</span></cfif></cfoutput></cfif>
 		</td>
 	  </tr>
 	<cfelse><!---<cfif session.isMobile>--->
@@ -151,6 +167,7 @@
 			<cfif len(ipAddress)>
 				<cfoutput><a href="https://www.ipalyzer.com/#ipAddress#" target="_blank">#ipAddress#</a></cfoutput>
 			</cfif>
+			<cfif len(geoPlace ?: "")><cfoutput> &middot; #encodeForHtml(geoPlace)#<cfif not structIsEmpty(geoCredit)> <span class="k-form-hint" style="display: inline">(<a href="#encodeForHtmlAttribute(geoCredit.url)#" target="_blank" rel="noopener">#encodeForHtml(geoCredit.text)#</a>)</span></cfif></cfoutput></cfif>
 		</td>
 	  </tr>
 	</cfif>

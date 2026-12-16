@@ -232,7 +232,8 @@ component displayName="Visitors" extends="ApiBase" output="false" hint="The visi
 		peopleOnly="",
 		sinceDays="",
 		sinceMinutes="" hint="11-07: the admin home's Reading now card (whole minutes, at most a day).",
-		referrerHost=""
+		referrerHost="",
+		countryCode="" hint="2026-12-16: visits from one country (Visitor locations)."
 	) returnformat="json" output="false"
 			hint="One page of the visitor log for the Kendo virtual grid (2026-10-23, owner; the approach of 'Implementing a Kendo Virtualized Grid with ColdFusion'). The grid posts { take, skip, sort, filter } as JSON in the request body; the window's own limits come in the URL. Returns { data, total }." {
 		var response = { "data": [], "total": 0 };
@@ -259,7 +260,8 @@ component displayName="Visitors" extends="ApiBase" output="false" hint="The visi
 			peopleOnly = isBoolean(arguments.peopleOnly) and arguments.peopleOnly,
 			sinceDays = isNumeric(arguments.sinceDays) ? min(int(arguments.sinceDays), 366) : 0,
 			sinceMinutes = isNumeric(arguments.sinceMinutes) ? max(0, min(int(arguments.sinceMinutes), 1440)) : 0,
-			referrerHost = lCase(trim(arguments.referrerHost))
+			referrerHost = lCase(trim(arguments.referrerHost)),
+			countryCode = uCase(trim(arguments.countryCode))
 		);
 		response[ "data" ] = visitorLogGridRows(page.rows);
 		response[ "total" ] = page.total;
@@ -289,6 +291,11 @@ component displayName="Visitors" extends="ApiBase" output="false" hint="The visi
 				"AnonymousUserId": visitorRow["AnonymousUserId"] ?: "",
 				"IpAddressId": visitorRow["IpAddressId"] ?: "",
 				"IpAddress": visitorRow["IpAddress"] ?: "",
+				// Where the address is (2026-12-16, the Visitor locations plugin); empty when it's off or wasn't found.
+				"CountryCode": visitorRow["CountryCode"] ?: "",
+				"Country": visitorRow["Country"] ?: "",
+				"Region": visitorRow["Region"] ?: "",
+				"City": visitorRow["City"] ?: "",
 				"HttpUserAgent": visitorRow["HttpUserAgent"] ?: "",
 				"HttpReferrer": visitorRow["HttpReferrer"] ?: "",
 				"HitCount": visitorRow["HitCount"] ?: "",
@@ -321,6 +328,7 @@ component displayName="Visitors" extends="ApiBase" output="false" hint="The visi
 		isBot="",
 		dateVisited="",
 		httpReferrer="",
+		country="" hint="2026-12-16: the Country column's filter (Visitor locations).",
 		// The window's limits (a visitor, an IP address, a post, or the admin home's people-this-week).
 		fixedAnonymousUserId="",
 		fixedIpAddressId="",
@@ -328,7 +336,8 @@ component displayName="Visitors" extends="ApiBase" output="false" hint="The visi
 		peopleOnly="",
 		sinceMinutes="" hint="11-07: the admin home's Reading now card.",
 		sinceDays="",
-		referrerHost=""
+		referrerHost="",
+		countryCode=""
 	) returnformat="json" output="false"
 			hint="One page of the visitor log for the jsGrid (2026-10-24, owner: like the Kendo grid, it loaded up to 5000 rows at once). With pageLoading on, jsGrid sends pageIndex, pageSize, sortField, sortOrder and each column's filter value; they become getVisitorLogPage's skip, take, sort and filter, so both grids share one query. The window's own limits come in the URL as fixed* names, since the filters use the plain column names. Returns { data, itemsCount }." {
 		var response = { "data": [], "itemsCount": 0 };
@@ -351,6 +360,7 @@ component displayName="Visitors" extends="ApiBase" output="false" hint="The visi
 		if (isBoolean(arguments.isBot)) { arrayAppend(filters, { field: "IsBot", operator: "eq", value: arguments.isBot }); }
 		if (isDate(arguments.dateVisited)) { arrayAppend(filters, { field: "Date", operator: "eq", value: arguments.dateVisited }); }
 		if (len(trim(arguments.httpReferrer))) { arrayAppend(filters, { field: "HttpReferrer", operator: "contains", value: trim(arguments.httpReferrer) }); }
+		if (len(trim(arguments.country))) { arrayAppend(filters, { field: "Country", operator: "contains", value: trim(arguments.country) }); }
 		page = application.blog.visitors.getVisitorLogPage(
 			skip = (pageNumber - 1) * size,
 			take = size,
@@ -362,7 +372,8 @@ component displayName="Visitors" extends="ApiBase" output="false" hint="The visi
 			peopleOnly = isBoolean(arguments.peopleOnly) and arguments.peopleOnly,
 			sinceDays = isNumeric(arguments.sinceDays) ? min(int(arguments.sinceDays), 366) : 0,
 			sinceMinutes = isNumeric(arguments.sinceMinutes) ? max(0, min(int(arguments.sinceMinutes), 1440)) : 0,
-			referrerHost = lCase(trim(arguments.referrerHost))
+			referrerHost = lCase(trim(arguments.referrerHost)),
+			countryCode = uCase(trim(arguments.countryCode))
 		);
 		response[ "data" ] = visitorLogGridRows(page.rows);
 		response[ "itemsCount" ] = page.total;
@@ -385,6 +396,16 @@ component displayName="Visitors" extends="ApiBase" output="false" hint="The visi
 			days = listFind("7,30,90,0", arguments.days) ? arguments.days : 30,
 			anonymousUserId = isNumeric(arguments.anonymousUserId) ? max(0, int(arguments.anonymousUserId)) : 0
 		);
+		// The countries people came from (2026-12-16), while the Visitor locations plugin is on, with the credit its data needs.
+		if (not (isNumeric(arguments.anonymousUserId) and arguments.anonymousUserId gt 0) and application.blog.plugins.hasGeo()) {
+			response = duplicate(response);
+			try {
+				response["countries"] = application.blog.visitors.getTopCountries(sinceDays = (listFind("7,30,90", arguments.days) ? arguments.days : 3650), max = 15);
+			} catch (any countryError) {
+				response["countries"] = [];
+			}
+			response["geoCredit"] = application.blog.plugins.geoCredit();
+		}
 		if (application.serverProduct eq 'Lucee') { return response; } else { return serializeJSON(response); }
 	}
 
@@ -682,6 +703,9 @@ component displayName="Visitors" extends="ApiBase" output="false" hint="The visi
 			{ field: "Resolved", title: "Resolved", type: "boolean" },
 			{ field: "ResolutionNotes", title: "Resolution notes", width: 40 },
 			{ field: "IpAddress", title: "IP address", width: 18 },
+			{ field: "Country", title: "Country", width: 18 },
+			{ field: "Region", title: "Region", width: 18 },
+			{ field: "City", title: "City", width: 18 },
 			{ field: "IsBot", title: "Bot", type: "boolean" },
 			{ field: "FullName", title: "Signed-in user", width: 20 },
 			{ field: "HttpUserAgent", title: "Browser (user agent)", width: 50 }
@@ -700,7 +724,8 @@ component displayName="Visitors" extends="ApiBase" output="false" hint="The visi
 		fixedPostId="",
 		peopleOnly="",
 		sinceDays="",
-		referrerHost=""
+		referrerHost="",
+		countryCode=""
 	) returnformat="plain" output="false"
 			hint="The Visitor Log as an Excel file (2026-10-31, owner): the newest 10,000 visits, within the same limits as the grid it is opened from (a visitor, an IP address, a post, people this week, or visits from one site). Takes either grid's names for them. ExcelExport.cfc." {
 		var page = {};
@@ -719,7 +744,8 @@ component displayName="Visitors" extends="ApiBase" output="false" hint="The visi
 			postId = listFirst(len(arguments.fixedPostId) ? arguments.fixedPostId : arguments.postId),
 			peopleOnly = isBoolean(arguments.peopleOnly) and arguments.peopleOnly,
 			sinceDays = isNumeric(arguments.sinceDays) ? min(int(arguments.sinceDays), 366) : 0,
-			referrerHost = lCase(trim(arguments.referrerHost))
+			referrerHost = lCase(trim(arguments.referrerHost)),
+			countryCode = uCase(trim(arguments.countryCode))
 		);
 		// A visit with no post is the home page (or another page that is not a post).
 		for (local.row in page.rows) {
@@ -730,6 +756,9 @@ component displayName="Visitors" extends="ApiBase" output="false" hint="The visi
 			{ field: "Date", title: "Date", type: "date" },
 			{ field: "PostTitle", title: "Page", width: 50 },
 			{ field: "IpAddress", title: "IP address", width: 18 },
+			{ field: "Country", title: "Country", width: 18 },
+			{ field: "Region", title: "Region", width: 18 },
+			{ field: "City", title: "City", width: 18 },
 			{ field: "FullName", title: "Signed-in user", width: 20 },
 			{ field: "IsBot", title: "Bot", type: "boolean" },
 			{ field: "HitCount", title: "Visitor's hits", type: "number" },

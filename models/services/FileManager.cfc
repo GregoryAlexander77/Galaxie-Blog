@@ -22,6 +22,10 @@
 		           The owner sets the level in the window. Raising it also needs a click on a link emailed to the owner's address
 		           (admin/fileManagerConfirm.cfm), so a stolen session can't raise it. Lowering it is instant. codeUploads in
 		           galaxie.ini (off, plugins or everywhere) caps the level for hosts who want that; nobody has to set it.
+		Data       a plugin's data file (2026-12-16: .mmdb and .mmdb.gz, the Visitor locations database), only straight in a plugin's
+		           data folder (plugins/<name>/data/), and only by someone who may manage plugins (Plugins.cfc canManage()). It
+		           isn't code, so the code level doesn't matter: it works with code uploads off. The plugin picks it up from there (Plugins.cfc inboxFolder). Up to 300 MB; no backup
+		           is kept of a data file it replaces, since it can be downloaded again.
 		Never      config/, .git, WEB-INF, cache/, the backups folder, galaxie.ini and other settings and key files, anything
 		           outside the blog folder, and server-side types other than CFML (.jsp, .class, .jar, .exe, .php, web.config...).
 		           They aren't shown, written or sent. Every path is resolved with getCanonicalPath() and must stay in the blog
@@ -45,6 +49,10 @@ component displayName="FileManager" output="false" hint="The file manager (Tools
 	// The themes' own folders, also those inside a media folder: Manage Themes. images/footer is made by the theme editor.
 	variables.themeRoots = "assets/css,assets/fonts,images/background,images/bg,images/borders,images/corner,images/divider,images/footer,images/header,images/logo,images/separator";
 	variables.maxFileBytes = 100 * 1024 * 1024;
+	// A plugin's data file (2026-12-16): a database such as dbip-city-lite-2026-12.mmdb(.gz), straight in plugins/<name>/data/.
+	variables.dataNamePattern = "\.mmdb(\.gz)?$";
+	variables.dataFolderPattern = "^plugins/[A-Za-z][A-Za-z0-9_-]{0,49}/data/[^/]+$";
+	variables.maxDataBytes = 300 * 1024 * 1024;
 	variables.maxZipFiles = 3000;
 	variables.maxZipBytes = 300 * 1024 * 1024;
 	variables.maxDownloadBytes = 500 * 1024 * 1024;
@@ -137,11 +145,14 @@ component displayName="FileManager" output="false" hint="The file manager (Tools
 	}
 
 	public string function uploadExtensions() output="false" hint="What cffile may take into the temp folder. The engines refuse .cfm, .cfc, .js and others by default, so the kinds that Files knows are named. Adobe ColdFusion takes * for any; Lucee doesn't." {
-		return templateCache().engine() eq "adobe" ? "*" : listRemoveDuplicates(variables.mediaExtensions & "," & variables.codeExtensions);
+		return templateCache().engine() eq "adobe" ? "*" : listRemoveDuplicates(variables.mediaExtensions & "," & variables.codeExtensions & ",mmdb,gz");
 	}
 
-	public string function kindOf(required string name) output="false" hint="media, code or refused." {
+	public string function kindOf(required string name) output="false" hint="media, code, data or refused." {
 		var e = extOf(arguments.name);
+		if (reFindNoCase(variables.dataNamePattern, listLast(arguments.name, "/"))) {
+			return "data";
+		}
 		if (not len(e) or listFindNoCase(variables.neverExtensions, e) or listFindNoCase(variables.neverNames, lCase(listLast(arguments.name, "/")))) {
 			return "refused";
 		}
@@ -254,6 +265,12 @@ component displayName="FileManager" output="false" hint="The file manager (Tools
 			return codeProblem(p, c);
 		}
 		kind = kindOf(p);
+		if (kind eq "data") {
+			if (not reFind(variables.dataFolderPattern, p)) {
+				return "A data file (.mmdb) goes straight in a plugin's data folder, such as plugins/geolocation/data.";
+			}
+			return c.plugins ? "" : roleProblem(p);
+		}
 		if (kind eq "refused") {
 			return "That kind of file (." & extOf(p) & ") can't be put on the blog with Files.";
 		}
@@ -361,16 +378,22 @@ component displayName="FileManager" output="false" hint="The file manager (Tools
 		// What may be added here: media in a media folder; code where the code level reaches.
 		codeHere = codeProblem(p & "/x", c);
 		out.canAddCode = not len(codeHere) or codeHere eq "fresh";
-		out.canAdd = inMediaFolder(p) or out.canAddCode;
+		// A plugin's data folder takes a data file whatever the code level is (2026-12-16).
+		out["canAddData"] = c.plugins and reFind(variables.dataFolderPattern, p & "/x.mmdb") gt 0;
+		out.canAdd = inMediaFolder(p) or out.canAddCode or out.canAddData;
+		out["canAddFolder"] = inMediaFolder(p) or out.canAddCode;
 		out["needsFresh"] = codeHere eq "fresh";
 		// Why something is missing here, for the window to say: only when it matters.
 		out["hint"] = "";
 		if (not c.owner) {
-			if (areaOf(p) eq "plugins" and not out.canAddCode) {
+			if (areaOf(p) eq "plugins" and not out.canAddCode and not out.canAddData) {
 				out["hint"] = codeHere;
 			} else if (leftOut and not arrayLen(out.folders) and not arrayLen(out.files)) {
 				out["hint"] = "What is in this folder isn't included in your role. An administrator can change that in Roles.";
 			}
+		}
+		if (out.canAddData and not out.canAddCode) {
+			out["hint"] = "Only a data file (.mmdb or .mmdb.gz) can be uploaded here while code uploads are off.";
 		}
 		return out;
 	}
@@ -418,7 +441,11 @@ component displayName="FileManager" output="false" hint="The file manager (Tools
 				return { "success": false, "message": "That folder isn't there." };
 			}
 			bytes = getFileInfo(arguments.tempPath).size;
-			if (bytes gt variables.maxFileBytes) {
+			if (kindOf(rel) eq "data") {
+				if (bytes gt variables.maxDataBytes) {
+					return { "success": false, "message": "That file is larger than 300 MB." };
+				}
+			} else if (bytes gt variables.maxFileBytes) {
 				return { "success": false, "message": "That file is larger than 100 MB." };
 			}
 			if (kindOf(rel) eq "media" and not looksRight(arguments.tempPath, rel)) {
@@ -428,7 +455,8 @@ component displayName="FileManager" output="false" hint="The file manager (Tools
 				return { "success": false, "message": "There is a folder with that name." };
 			}
 			replaced = fileExists(full);
-			if (replaced) {
+			// A data file isn't backed up: it's large, and the plugin can download it again.
+			if (replaced and kindOf(rel) neq "data") {
 				set = newBackupSet("upload", rel);
 				addToBackupSet(set, rel);
 				finishBackupSet(set);
@@ -489,7 +517,8 @@ component displayName="FileManager" output="false" hint="The file manager (Tools
 				arrayAppend(rows, { "path": name, "size": javaCast("long", val(local.entry.size)), "status": "refused", "message": "Its name has characters Files doesn't use." });
 				continue;
 			}
-			problem = writeProblem(rel, false, c);
+			// Only by itself: it's larger than a file in a zip may be, and no backup is kept of one.
+			problem = kindOf(rel) eq "data" ? "Upload a data file (.mmdb) by itself, not in a zip." : writeProblem(rel, false, c);
 			if (problem eq "fresh") {
 				anyFresh = true;
 				problem = "";
@@ -549,7 +578,7 @@ component displayName="FileManager" output="false" hint="The file manager (Tools
 					arrayAppend(refused, { "path": name, "message": "It would land outside this folder." });
 					continue;
 				}
-				problem = writeProblem(rel, false, c);
+				problem = kindOf(rel) eq "data" ? "Upload a data file (.mmdb) by itself, not in a zip." : writeProblem(rel, false, c);
 				if (problem eq "fresh") {
 					return { "success": false, "fresh": true, "message": "Confirm it's you first: a code from your authenticator app, or a passkey." };
 				}
@@ -1438,8 +1467,9 @@ component displayName="FileManager" output="false" hint="The file manager (Tools
 		return true;
 	}
 
-	public string function iso(required date d, string between = "T") output="false" hint="2026-12-16T21:05:00. dateFormat and timeFormat read their masks the same way on every engine." {
-		return dateFormat(arguments.d, "yyyy-mm-dd") & arguments.between & timeFormat(arguments.d, "HH:mm:ss");
+	public string function iso(required date d, string between = "T") output="false" hint="2026-12-16T21:05:00, built by hand so every engine gives the same text (BoxLang reads date masks differently)." {
+		var w = arguments.d;
+		return year(w) & "-" & right("0" & month(w), 2) & "-" & right("0" & day(w), 2) & arguments.between & right("0" & hour(w), 2) & ":" & right("0" & minute(w), 2) & ":" & right("0" & second(w), 2);
 	}
 
 	private string function hashOf(required string full) output="false" {

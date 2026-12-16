@@ -29,6 +29,13 @@
 		plugin.getCategories()                      the blog's categories: [{ id, name }], by name
 		plugin.getTags()                            the blog's tags: [{ id, name }], by name
 		postEditor.cfm in the plugin's folder       a section of its own in the post editor (see plugins/README.md)
+
+	2026-12-16 (Visitor locations plugin):
+		plugin.download({ url, toFile, maxBytes })   a large file straight to its data folder, only from hosts in plugin.json "downloads"
+		plugin.dataFolder()                         where it keeps large data files: outside the blog's folder when the server allows it
+		plugin.inboxFolder()                        plugins/<name>/data/: where Files may put a data file for it with code uploads off
+		plugin.javaClass(name) / newJava(name, [])  a Java class from the jars in its lib folder, with a class loader of its own
+		plugin.json "provides": ["geo"]              its geoLookup(ip, plugin) answers application.blog.plugins.geo(ip)
 */
 component displayName="PluginContext" output="false" hint="What a plugin gets from Galaxie (2026-11-23): events, settings, its log and a few facts about the blog." {
 
@@ -200,6 +207,30 @@ component displayName="PluginContext" output="false" hint="What a plugin gets fr
 
 	public struct function http(required struct args) output="false" {
 		return variables.plugins.http(arguments.args);
+	}
+
+	/**
+	 * @hint Downloads a large file to the plugin's data folder (2026-12-16): { url, toFile (a file name), maxBytes (300 MB), timeout
+	 * (600 seconds) }. Only https, and only from the hosts in its plugin.json "downloads". Returns { status, bytes, file, error }.
+	 */
+	public struct function download(required struct args) output="false" {
+		return variables.plugins.download(variables.name, arguments.args);
+	}
+
+	public string function dataFolder() output="false" hint="Where the plugin keeps large data files, with a slash at the end (see Plugins.cfc dataFolder)." {
+		return variables.plugins.dataFolder(variables.name);
+	}
+
+	public string function inboxFolder() output="false" hint="plugins/<name>/data/, where Files may put a data file for the plugin." {
+		return variables.plugins.inboxFolder(variables.name);
+	}
+
+	public any function javaClass(required string className) output="false" hint="A class from the jars in the plugin's lib folder." {
+		return variables.plugins.javaClass(variables.name, arguments.className);
+	}
+
+	public any function newJava(required string className, array args = []) output="false" hint="A new object of a class from the plugin's lib folder." {
+		return variables.plugins.newJava(variables.name, arguments.className, arguments.args);
 	}
 
 	/**

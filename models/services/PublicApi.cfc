@@ -100,7 +100,8 @@ component displayName="PublicApi" output="false" hint="The public API, v1 (2026-
 					{ "name": "bot", "about": "true: only bots; false: only people." },
 					{ "name": "post", "about": "Only views of this post or page (id or alias); home for the home page." },
 					{ "name": "ip", "about": "Only this IP address, or the start of one (eg. 203.0.113.). Needs the visitors:ip part." },
-					{ "name": "visitor", "about": "Only this visitor (the visitor id in the answers)." }
+					{ "name": "visitor", "about": "Only this visitor (the visitor id in the answers)." },
+					{ "name": "country", "about": "Only visitors from this country: a two-letter code, eg. DE. While the Visitor locations plugin is on, each view has a location: the country, and the region, city and coordinates with the visitors:ip part." }
 				]) },
 			{ "path": "/stats", "handler": "routeStats", "scope": "stats", "about": "The most read posts and pages over a period: reads by people (not bots), totals only. Nothing about who read them.",
 				"options": [
@@ -1336,6 +1337,11 @@ component displayName="PublicApi" output="false" hint="The public API, v1 (2026-
 		var postWanted = trim(queryValue(arguments.query, "post"));
 		var ip = trim(queryValue(arguments.query, "ip"));
 		var visitor = trim(queryValue(arguments.query, "visitor"));
+		// Where visitors are (2026-12-16, the Visitor locations plugin): the country with visitors, the region, city and coordinates
+		// with visitors:ip too, since with the whole address they say more. Only while a plugin provides locations.
+		var geoOn = application.blog.plugins.hasGeo();
+		var country = uCase(trim(queryValue(arguments.query, "country")));
+		var place = {};
 		// The visitor log keeps the blog's clock; since and until are on the server's.
 		var offset = dateDiff("s", now(), application.blog.blogNow());
 		var total = 0;
@@ -1386,6 +1392,13 @@ component displayName="PublicApi" output="false" hint="The public API, v1 (2026-
 			// A whole IPv4 address matches only itself; anything shorter is the start of one.
 			hqlParams.ip = (listLen(ip, ".") eq 4 and right(ip, 1) neq ".") ? ip : ip & "%";
 		}
+		if (len(country)) {
+			if (not reFind("^[A-Z]{2}$", country)) {
+				return problem(arguments.response, 400, "bad_request", "country is a two-letter country code, eg. DE.");
+			}
+			where &= " AND i.CountryCode = :countryCode";
+			hqlParams.countryCode = country;
+		}
 		if (len(visitor)) {
 			if (not reFind("^[0-9]{1,9}$", visitor)) {
 				return problem(arguments.response, 400, "bad_request", "visitor is the visitor id from an earlier answer.");
@@ -1395,10 +1408,23 @@ component displayName="PublicApi" output="false" hint="The public API, v1 (2026-
 		}
 		local.from = " FROM VisitorLog v LEFT JOIN v.AnonymousUserRef a LEFT JOIN a.IpAddressRef i LEFT JOIN a.HttpUserAgentRef ua LEFT JOIN v.PostRef p LEFT JOIN v.HttpReferrerRef r WHERE " & where;
 		total = val(ormExecuteQuery("SELECT COUNT(v.VisitorLogId)" & local.from, hqlParams, true));
-		rows = ormExecuteQuery("SELECT v.VisitorLogId, v.Date, v.VisitingHomePage, p.PostId, p.Title, p.PostAlias, p.IsPage, r.HttpReferrer, a.AnonymousUserId, a.IsBot, i.IpAddress, ua.HttpUserAgent" & local.from & " ORDER BY v.Date DESC, v.VisitorLogId DESC",
+		rows = ormExecuteQuery("SELECT v.VisitorLogId, v.Date, v.VisitingHomePage, p.PostId, p.Title, p.PostAlias, p.IsPage, r.HttpReferrer, a.AnonymousUserId, a.IsBot, i.IpAddress, ua.HttpUserAgent, i.CountryCode, i.Country, i.Region, i.City, i.Latitude, i.Longitude" & local.from & " ORDER BY v.Date DESC, v.VisitorLogId DESC",
 			hqlParams, false, { offset: (paging.page - 1) * paging.perPage, maxresults: paging.perPage });
 		for (row in rows) {
+			place = {};
+			if (geoOn and arrayIsDefined(row, 13) and len(toString(row[13]))) {
+				place = { "code": toString(row[13]), "name": arrayIsDefined(row, 14) ? toString(row[14]) : "" };
+				if (whole) {
+					place["region"] = arrayIsDefined(row, 15) ? toString(row[15]) : "";
+					place["city"] = arrayIsDefined(row, 16) ? toString(row[16]) : "";
+					if (arrayIsDefined(row, 17) and len(toString(row[17]))) {
+						place["latitude"] = val(row[17]);
+						place["longitude"] = arrayIsDefined(row, 18) ? val(row[18]) : javaCast("null", "");
+					}
+				}
+			}
 			arrayAppend(items, {
+				"location": structIsEmpty(place) ? javaCast("null", "") : place,
 				"id": javaCast("int", row[1]),
 				"time": arrayIsDefined(row, 2) ? isoDate(row[2], false) : "",
 				"page": arrayIsDefined(row, 4) ? { "id": javaCast("int", row[4]), "title": arrayIsDefined(row, 5) ? toString(row[5]) : "", "alias": arrayIsDefined(row, 6) ? toString(row[6]) : "", "type": (arrayIsDefined(row, 7) and isBoolean(row[7]) and row[7]) ? "page" : "post" }
@@ -1411,6 +1437,10 @@ component displayName="PublicApi" output="false" hint="The public API, v1 (2026-
 			});
 		}
 		arguments.response.body = { "data": items, "paging": { "page": paging.page, "perPage": paging.perPage, "total": total, "hasMore": javaCast("boolean", paging.page * paging.perPage lt total) } };
+		// The credit the location data needs where it's shown (DB-IP Lite, CC BY 4.0).
+		if (geoOn and not structIsEmpty(application.blog.plugins.geoCredit())) {
+			arguments.response.body["meta"] = { "attribution": application.blog.plugins.geoCredit() };
+		}
 		return arguments.response;
 	}
 

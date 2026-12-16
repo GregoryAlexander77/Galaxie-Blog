@@ -1,4 +1,4 @@
-<!--- description: The new file manager (Tools, Files) replaces the old one from BlogCFC, which is removed: any signed-in user could upload, download and delete any file with it. --->
+<!--- description: The new file manager (Tools, Files) replaces the old one from BlogCFC, which is removed: any signed-in user could upload, download and delete any file with it. Visitor locations: the IP address table gets columns for the country, region and city, and holds IPv6 addresses. --->
 <!--- RELEASE: rename this file to the version number (eg. 5.3.cfm) when the version is set. The updater only runs files named
 	by a version number, so this one doesn't run until then (2026-12-16). Fold it into the release's own update file if there
 	is one by then. --->
@@ -7,4 +7,20 @@
 	// download paths for .., and deleted by a plain link with no CSRF token. Files (window 137) replaces it. The FileLog table
 	// is made the first time Files writes to it (models/services/FileManager.cfc ensureTable).
 	removeFiles(["admin/filemanager.cfm"]);
+
+	// Visitor locations (2026-12-16, the plugin plugins/geolocation): where each IP address is, filled in when the plugin is on.
+	// ORM adds these when the blog restarts with the new IpAddress.cfc; this makes the update certain.
+	ensureColumns("IpAddress", [
+		{ name: "CountryCode", length: 2 },
+		{ name: "Country", length: 80 },
+		{ name: "Region", length: 100 },
+		{ name: "City", length: 100 },
+		{ name: "Latitude", length: 20 },
+		{ name: "Longitude", length: 20 },
+		{ name: "GeoSource", length: 40 }
+	]);
+	// IPv6 addresses are up to 45 characters; the column was 25, so long ones couldn't be logged. SQL Server has to drop the index
+	// on the column to change it; ensureLogIndexes() makes it again.
+	widenColumn("IpAddress", "IpAddress", 45, "IX_IpAddress_IpAddress");
+	ensureLogIndexes();
 </cfscript>

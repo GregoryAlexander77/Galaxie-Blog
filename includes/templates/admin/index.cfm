@@ -1156,7 +1156,10 @@ for the passkey prompt above. --->
 							var line = points.map(function (v, i) { return (i * (300 / Math.max(1, points.length - 1))).toFixed(1) + "," + (56 - v / max * 50).toFixed(1); }).join(" ");
 							$("#trafficVisitors").html('<div class="adminTrafficBig">' + n(t.peopleThisWeek) + '</div><div class="adminTrafficNote">' + esc(change || "people this week") + '</div>'
 								+ '<svg class="adminTrafficLine" viewBox="0 0 300 60" preserveAspectRatio="none" aria-label="Visitors a day, the last 30 days"><polyline points="' + line + '" fill="none" stroke="currentColor" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>'
-								+ '<div class="adminTrafficNote">Last 30 days' + (n(t.botsThisWeek) ? ', plus ' + n(t.botsThisWeek) + ' bots this week (not counted)' : '') + '</div>');
+								+ '<div class="adminTrafficNote">Last 30 days' + (n(t.botsThisWeek) ? ', plus ' + n(t.botsThisWeek) + ' bots this week (not counted)' : '') + '</div>'
+								// The top countries this week (2026-12-16), while the Visitor locations plugin is on.
+								+ ((t.countries || []).length ? '<div class="adminTrafficNote">Most from ' + esc(t.countries.map(function (c) { return (c.country || c.countryCode) + " (" + n(c.people) + ")"; }).join(", "))
+									+ (t.geoCredit && t.geoCredit.text ? ' &middot; <a href="' + esc(t.geoCredit.url) + '" target="_blank" rel="noopener">' + esc(t.geoCredit.text) + '</a>' : '') + '</div>' : ''));
 							// Most read.
 							var top = t.topPosts || [], most = top.length ? Math.max.apply(null, top.map(function (p) { return n(p.reads); })) : 1;
 							$("#trafficTop").html(top.length ? top.map(function (p) {
