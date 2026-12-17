@@ -74,7 +74,7 @@ Note: the following logic should not be cached as each theme may return a differ
 			<cfelse>
 				<p>I have over 23 years of web development experience. After serving in the Navy- I went to college in the mid-90s and obtained several degrees in computer graphics and multimedia authoring. My timing was terrific; as soon as I had graduated, the web exploded onto the scene.</p>
 
-				<p>I started developing with ColdFusion 2.5, which was the original middle-ware tool to drive database-driven websites. Later, I also learned classic ASP. Soon, I became the lead web developer at Boeing’s Everett site and helped to build the largest intranet site in the world at the time.</p>
+				<p>I started developing with ColdFusion 2.5, which was the original middle-ware tool to drive database-driven websites. Later, I also learned classic ASP. Soon, I became the lead web developer at Boeing&rsquo;s Everett site and helped to build the largest intranet site in the world at the time.</p>
 
 				<p>I moved on to the University of Washington Genome Center, where I worked in Bioinformatics and built collaborative web applications for the Human Genome Project. After completing the Human Genome Project in the mid-2000s, I started developing critical web applications for Harborview Medical Center.</p>
 

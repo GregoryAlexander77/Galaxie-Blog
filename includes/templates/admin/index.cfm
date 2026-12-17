@@ -1018,7 +1018,7 @@ for the passkey prompt above. --->
 							Users: "user admins authors", Roles: "role roles permissions capabilities rights access administrator editor author", SignInOptions: "sign in login logon google microsoft passkey two step 2fa",
 							Members: "member members-only accounts", MemberGroups: "groups member groups", TrustedCommenters: "trusted commenters approve approved automatically auto-approve straight away moderation", Subscriber: "subscribers email newsletter mailing list",
 							BannedUsers: "ban block", BanVisitors: "ban block ip address", SiteSetup: "wizard set up setup start",
-							BlogSettings: "server settings database email smtp mail address url", BlogOptions: "options share sharing buttons comments captcha profiles your profiles follow social icons rel me",
+							BlogSettings: "server settings database email smtp mail address url", BlogOptions: "options share sharing buttons comments captcha profiles your profiles site social accounts follow social icons rel me",
 							Integrations: "extensions connections services api tokens webhooks ai claude social media autopost auto-post facebook mastodon bluesky linkedin twitter threads instagram zapier slack fediverse activitypub followers rss feed feeds custom atom", Plugins: "plugin plugins extensions add-ons addons fediverse autopost",
 							BlogUpdate: "update upgrade version database", ImportData: "backup export import download restore wordpress",
 							RefreshSite: "refresh cache clear reinit reload", Files: "files file manager upload uploads download folders folder ftp drag drop zip unzip plugin code cfm cfc template cache clear trusted backup restore pictures images", ReloadOrm: "orm reload database",

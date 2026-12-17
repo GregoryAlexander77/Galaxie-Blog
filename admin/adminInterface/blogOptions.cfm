@@ -313,6 +313,7 @@
 			<cfif structKeyExists(URL, "optArgs") and reFind("^[A-Za-z]+$", URL.optArgs)>
 			(function() {
 				var wanted = <cfoutput>#serializeJson(lCase(URL.optArgs))#</cfoutput>;
+				if (wanted === "yourprofiles") { wanted = "sitessocialaccounts"; } // its name until 2026-12-17
 				var section = $("#blogOptionsPanelBar > li").filter(function() {
 					var title = $(this).children(".k-link, .k-panelbar-link, span").first().text();
 					return $.trim(title).replace(/[^A-Za-z]/g, "").toLowerCase() === wanted;
@@ -1043,7 +1044,7 @@
 	</li>
 
 	<!---//***********************************************************************************************
-						Your profiles (2026-12-14: moved here from Integrations, owner)
+						Site's social accounts (2026-12-14: moved here from Integrations, owner; Your profiles until 2026-12-17)
 	//************************************************************************************************--->
 	<cfinclude template="yourProfiles.cfm">
 
