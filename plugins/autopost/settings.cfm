@@ -23,13 +23,13 @@ networks the chosen post would go to: its own picks from the post editor (postEd
 	apNeeds = {
 		"bluesky": "Your handle and an app password (not your own password).",
 		"mastodon": "Your server and an access token with write:statuses and read:accounts.",
-		"linkedin": "An access token with openid, profile and w_member_social. It lasts 60 days.",
+		"linkedin": "Your LinkedIn app's Client ID and Client Secret, then Connect LinkedIn. LinkedIn ends a connection after 60 days; you get a notice before, and Reconnect takes one click.",
 		"x": "The four keys of an X developer app with Read and write. X may charge for its API.",
 		"facebook": "Your Page's id and the Page's own access token. Facebook doesn't let apps post to a person's timeline.",
 		"threads": "A long-lived access token with threads_basic and threads_content_publish. It lasts 60 days.",
 		"instagram": "A business or creator account's token, from Instagram login or Facebook login (Unified login). A post needs a JPEG cover picture."
 	};
-	apLabels = { "handle": "Handle", "service": "Server", "server": "Server", "author": "Post as", "pageId": "Page id", "accountId": "Account id",
+	apLabels = { "clientId": "Client ID", "clientSecret": "Client Secret", "handle": "Handle", "service": "Server", "server": "Server", "author": "Post as", "pageId": "Page id", "accountId": "Account id",
 	"appPassword": "App password", "token": "Access token", "apiKey": "API key", "apiSecret": "API key secret", "accessToken": "Access token", "accessSecret": "Access token secret" };
 	// The Mastodon card is the owner's own account, posted to with a token; the blog's own fediverse account (the Fediverse plugin)
 	// sends by itself. Owner, 2026-12-13, who took one for the other: relabel it, and say so on the card when Fediverse is on.
@@ -66,7 +66,7 @@ networks the chosen post would go to: its own picks from the post editor (postEd
 		apTagRules[apNet.key] = listToArray(apNet.tags ?: "");
 	}
 	apHints = { "handle": "eg. yourname.bsky.social", "service": "Leave it empty for bsky.social.", "server": "eg. mastodon.social",
-	"author": "Leave it empty to post as yourself, or urn:li:organization: and a number for a company page.", "pageId": "Only digits.",
+	"author": "Empty: your profile. Or your Page's number, from its admin address.", "clientId": "From your LinkedIn app's Auth tab", "pageId": "Only digits.",
 	"accountId": "Optional: found from your Page" };
 </cfscript>
 </cfsilent>
@@ -94,6 +94,10 @@ networks the chosen post would go to: its own picks from the post editor (postEd
 	#apSettings .apRow { margin: 0 0 8px; }
 	#apSettings .apRow label { display: block; margin-bottom: 2px; }
 	#apSettings .apRow input { width: 100%; box-sizing: border-box; }
+	/* LinkedIn's redirect URL (2026-12-17): the address and its Copy button on one line. */
+	#apSettings .apCopyRow { display: flex; gap: 6px; }
+	#apSettings .apCopyRow input { flex: 1; min-width: 0; }
+	#apSettings .apConnectState { margin-top: 4px; }
 	#apSettings .apButtons { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
 	#apSettings .apResult blockquote { margin: 10px 0 0; }
 	#apSettings .apResult a { word-break: break-all; }
@@ -145,20 +149,32 @@ networks the chosen post would go to: its own picks from the post editor (postEd
 				</div>
 				<p class="k-form-hint apNeeds">#encodeForHtml(apNeeds[apNet.key])# <a href="#apHelpUrl####apNet.key#" target="_blank" rel="noopener">How to get this</a></p>
 				<cfif apNet.key eq "mastodon" and apFediverseOn><p class="k-form-hint apNeeds apFediNote">The blog's own fediverse account is set up under Fediverse below, and needs no token.</p></cfif>
-				<cfloop array="#apNet.fields#" index="apField">
+				<!--- LinkedIn's Connect (2026-12-17): the address to give the LinkedIn app, and how long the connection lasts. --->
+				<cfif structKeyExists(apNet, "connect")>
+					<div class="apRow apRedirect">
+						<label for="apRedirect_#apNet.key#">Redirect URL for your app's Auth tab</label>
+						<span class="apCopyRow"><input type="text" class="k-textbox" id="apRedirect_#apNet.key#" value="#encodeForHtmlAttribute(apNet.connect.redirectUri)#" readonly spellcheck="false"><button type="button" class="k-button normalFontWeight apCopy" data-for="apRedirect_#apNet.key#" title="Copy the address">Copy</button></span>
+					</div>
+				</cfif>
+				<!--- The boxes, in the network's order when it has one (LinkedIn: Client ID, Client Secret, Post as, then a token instead). --->
+				<cfif structKeyExists(apNet, "order")><cfset apOrder = apNet.order><cfelse><cfset apOrder = duplicate(apNet.fields)><cfset arrayAppend(apOrder, apNet.secrets, true)></cfif>
+				<cfloop array="#apOrder#" index="apField">
 					<div class="apRow">
+					<cfif arrayFind(apNet.secrets, apField)>
+						<label for="ap_#apNet.key#_#apField#">#(apNet.key eq "linkedin" and apField eq "token") ? "Or paste an access token instead" : apLabels[apField]#</label>
+						<input type="password" class="k-textbox apField apSecret apTrack" id="ap_#apNet.key#_#apField#" data-net="#apNet.key#" data-field="#apField#" maxlength="2000" autocomplete="new-password" spellcheck="false" placeholder="#apNet.saved[apField] ? "Saved. Type a new one to change it." : ""#">
+					<cfelse>
 						<label for="ap_#apNet.key#_#apField#">#apLabels[apField]#</label>
 						<input type="text" class="k-textbox apField apTrack" id="ap_#apNet.key#_#apField#" data-net="#apNet.key#" data-field="#apField#" maxlength="200" autocomplete="off" spellcheck="false" value="#encodeForHtmlAttribute(apNet.values[apField])#"<cfif structKeyExists(apHints, apField)> placeholder="#encodeForHtmlAttribute(apHints[apField])#"</cfif>>
+					</cfif>
 					</div>
 				</cfloop>
-				<cfloop array="#apNet.secrets#" index="apField">
-					<div class="apRow">
-						<label for="ap_#apNet.key#_#apField#">#apLabels[apField]#</label>
-						<input type="password" class="k-textbox apField apSecret apTrack" id="ap_#apNet.key#_#apField#" data-net="#apNet.key#" data-field="#apField#" maxlength="2000" autocomplete="new-password" spellcheck="false" placeholder="#apNet.saved[apField] ? "Saved. Type a new one to change it." : ""#">
-					</div>
-				</cfloop>
+				<cfif structKeyExists(apNet, "connect")>
+					<div class="k-form-hint apConnectState" id="apConnectState_#apNet.key#"><cfif apNet.connect.connected and apNet.connect.ended>The connection ended on #encodeForHtml(apNet.connect.expires)#: press Reconnect LinkedIn.<cfelseif apNet.connect.connected and apNet.connect.renews>Connected until #encodeForHtml(apNet.connect.expires)#. It renews itself.<cfelseif apNet.connect.connected>Connected until #encodeForHtml(apNet.connect.expires)#. You'll get a notice 10 days before.</cfif></div>
+				</cfif>
 				<div class="k-form-hint apAccount" id="apAccount_#apNet.key#"><cfif len(apNet.account)>Connected: #encodeForHtml(apNet.account)#</cfif></div>
 				<div class="apButtons">
+					<cfif structKeyExists(apNet, "connect")><button type="button" class="k-button k-primary normalFontWeight apConnect" data-net="#apNet.key#" title="Sign in to LinkedIn in a new tab and let the blog post for you">#apNet.connect.connected ? "Reconnect LinkedIn" : "Connect LinkedIn"#</button></cfif>
 					<button type="button" class="k-button normalFontWeight apCheck" data-net="#apNet.key#" title="Sign in to #encodeForHtmlAttribute(apNet.label)# with what is typed here, without posting">Test connection</button>
 					<button type="button" class="k-button normalFontWeight apTest" data-net="#apNet.key#" title="Post a short test to #encodeForHtmlAttribute(apNet.label)# with what is typed here">Send a test post</button>
 					<button type="button" class="k-button normalFontWeight apForget" data-net="#apNet.key#" title="Remove the saved password or keys">Forget the keys</button>
@@ -525,6 +541,51 @@ networks the chosen post would go to: its own picks from the post editor (postEd
 				if (!r.typed) { var accounts = {}; accounts[net] = r.account; askFollow([net], accounts, true); }
 			}
 		});
+	});
+
+	// Connect LinkedIn (2026-12-17): the tab opens at once (a browser blocks one opened after waiting for the server), then goes to
+	// LinkedIn's sign-in. LinkedIn sends it back to admin/oauthReturn.cfm, which tells this page how it went and closes itself.
+	box.on("click", ".apConnect", function () {
+		var button = $(this);
+		var net = button.data("net");
+		var tab = window.open("", "galaxieConnect_" + net, "width=620,height=760");
+		if (tab) { try { tab.document.title = "Connecting..."; tab.document.body.innerHTML = '<p style="font-family: Arial, sans-serif; margin: 40px">Opening LinkedIn...</p>'; } catch (e) {} }
+		busy(button, true, "Opening LinkedIn...");
+		send("connect", { network: net, fields: fieldsOf(net) }, function (r) {
+			busy(button, false);
+			if (!r.success || !r.url) {
+				if (tab) { tab.close(); }
+				show("#apResult_" + net, false, r.message);
+				return;
+			}
+			if (tab && !tab.closed) { tab.location.href = r.url; } else { window.location.href = r.url; }
+			show("#apResult_" + net, true, "Sign in on LinkedIn's page in the new tab and allow it. This card updates when you come back.");
+		});
+	});
+	$(window).off("message.apConnect").on("message.apConnect", function (e) {
+		var ev = e.originalEvent || e;
+		var note = ev.data && ev.data.galaxieSignIn;
+		if (ev.origin !== window.location.origin || !note || !note.network || !$("#apCard_" + note.network).length) { return; }
+		show("#apResult_" + note.network, note.success, note.message);
+		if (note.success) {
+			$("#apAccount_" + note.network).text("Connected: " + note.account);
+			$("#apConnectState_" + note.network).text(note.expires ? "Connected until " + note.expires + "." : "");
+			box.find('.apConnect[data-net="' + note.network + '"]').text("Reconnect LinkedIn");
+			box.find('.apSecret[data-net="' + note.network + '"]').each(function () { if (!$(this).val()) { $(this).attr("placeholder", "Saved. Type a new one to change it."); } });
+			// Connect saved it and turned it on: tick Enabled without calling it a change to save.
+			$("#apOn_" + note.network).prop("checked", true);
+			$("#apCard_" + note.network).addClass("apIsOn");
+			lockRule(note.network, true);
+			sendDefaults();
+		}
+	});
+	box.on("click", ".apCopy", function () {
+		var input = document.getElementById($(this).data("for"));
+		var button = $(this);
+		input.select();
+		(navigator.clipboard ? navigator.clipboard.writeText(input.value) : Promise.reject()).catch(function () { document.execCommand("copy"); });
+		button.text("Copied");
+		setTimeout(function () { button.text("Copy"); }, 1500);
 	});
 
 	box.on("click", ".apTest", function () {

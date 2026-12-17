@@ -75,6 +75,7 @@ All are optional.
 | `adminAction(action, data, plugin)` | What its settings page sends (see below). |
 | `onRequest(req)` | A request to one of the addresses in its `routes` (see Addresses of its own, 5.3). |
 | `headTags(page, plugin)` | Tags for the `<head>` of each blog page (see Tags in the page head, 5.3). |
+| `onSignInReturn(answer, plugin)` | A service sent the owner back after the plugin's own Connect button (see `plugin.expectSignIn`, 5.3). `answer` is `{ code, error, errorDescription, data }`; return `{ success, message, network, account }`. |
 
 ## The `plugin` object
 
@@ -97,6 +98,8 @@ Every function above gets a `PluginContext` for this plugin only (`models/servic
 | `plugin.getProfile()` | `{ name, description, url, owner, ownerUserName, version }`, for a profile of the blog on another site (5.3). |
 | `plugin.routeUrl(path)` | The full web address of one of your routes, eg. `routeUrl("/myplugin/feed")` (5.3). |
 | `plugin.every(minutes, functionName)` | Calls your function about every so many minutes, with `{ plugin }` (see Timers, 5.3). |
+| `plugin.signInReturnUrl()` | `admin/oauthReturn.cfm`: the one address to register with a service for an OAuth Connect button (5.3). |
+| `plugin.expectSignIn(data)` | Starts an OAuth sign-in: a random state to send to the service, kept in the person's session for 30 minutes with `data`. When the service sends them back to `signInReturnUrl()`, Galaxie checks the state and that they may manage plugins, then calls your `onSignInReturn` (5.3). |
 | `plugin.http({ url, method, headers, body, timeout, maxBytes })` | Calls another site. Returns `{ status, headers, body, error }`; addresses on the blog's own private network are refused (5.3). |
 | `plugin.saveRecord(kind, key, body, options)` and the other record functions | Your own rows in the blog's database (see Records, 5.3). |
 | `plugin.addComment({ postId, parentCommentId, name, website, text, sourceKey, approved })` | Adds a comment from somewhere else. It waits for approval unless `approved` is true. Returns the comment's id (5.3). |

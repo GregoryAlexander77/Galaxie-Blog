@@ -10,7 +10,10 @@
 	The networks, and what each needs (the settings page says where to get them):
 		Bluesky        handle + an app password (Settings, Privacy and security, App passwords); a link card with the cover picture
 		Mastodon       server + an access token (Preferences, Development, New application, write:statuses)
-		LinkedIn       an access token with w_member_social (LinkedIn's token generator); posts as the person, or a company page
+		LinkedIn       Connect LinkedIn (2026-12-17), with the Client ID and Client Secret of the owner's own LinkedIn app (products
+		               Share on LinkedIn and Sign In with LinkedIn using OpenID Connect), or an access token pasted in (openid, profile,
+		               w_member_social); posts as the person, or as a company Page (urn:li:organization:..., which needs the app's
+		               Community Management API product and w_organization_social), with the cover picture (Images API)
 		X              the four keys of an X developer app (OAuth 1.0a, read and write); X may charge for its API
 		Facebook       a Page id + a Page access token; Facebook doesn't let apps post to a person's own timeline
 		Threads        an access token (Threads API, threads_basic + threads_content_publish)
@@ -19,6 +22,15 @@
 		               owner, whose Meta app offered only "API setup with Unified login") a Facebook-login token (EAA..., eg. a
 		               system user's, instagram_basic + instagram_content_publish): it posts through graph.facebook.com, to the
 		               Instagram account linked to the token's Facebook Page, or to the "Instagram account id" typed on the card
+
+	LinkedIn's Connect (2026-12-17, owner: "The token expires in two months unfortunately"). Connect saves what is typed in the card,
+	opens LinkedIn's sign-in in a new tab (plugin.expectSignIn keeps the state in the session) and LinkedIn sends the owner back to
+	admin/oauthReturn.cfm, which calls onSignInReturn: the code is traded for a token, server to server, with the Client Secret. Kept:
+	the secrets "linkedin.token" and "linkedin.refreshToken" (only some apps get one: Community Management API apps do), and the settings
+	"linkedin.expires" and "linkedin.refreshExpires" (yyyy-mm-dd HH:nn:ss, the server's time), "linkedin.scope", "linkedin.person" (the
+	person's urn, for posting as themselves) and "linkedin.warned" (the last notice sent). A token lasts 60 days. With a refresh token
+	it is renewed by itself in its last week (onTick, hourly, or just before a post); without, the administrators get a notice 10 days
+	before and 2 days before it ends, and when it has ended, and Reconnect on the card is one click (and a LinkedIn sign-in).
 
 	Passwords and tokens are kept with plugin.setSecret (encrypted with the blog's key) and never sent back to the browser.
 	Test connection, Send a test post and Send now use what is typed in a network's card, saved or not (5.3 beta 2, 2026-12-10):
@@ -48,7 +60,7 @@ component output="false" {
 	variables.networks = [
 		{ "key": "bluesky", "label": "Bluesky", "fields": ["handle", "service"], "secrets": ["appPassword"], "limit": 300, "icon": "fa-brands fa-bluesky" },
 		{ "key": "mastodon", "label": "Mastodon", "fields": ["server"], "secrets": ["token"], "limit": 500, "icon": "fa-brands fa-mastodon" },
-		{ "key": "linkedin", "label": "LinkedIn", "fields": ["author"], "secrets": ["token"], "limit": 3000, "icon": "fa-brands fa-linkedin-in" },
+		{ "key": "linkedin", "label": "LinkedIn", "fields": ["clientId", "author"], "secrets": ["clientSecret", "token"], "order": ["clientId", "clientSecret", "author", "token"], "limit": 3000, "icon": "fa-brands fa-linkedin-in" },
 		{ "key": "x", "label": "X", "fields": [], "secrets": ["apiKey", "apiSecret", "accessToken", "accessSecret"], "limit": 280, "icon": "fa-brands fa-x-twitter" },
 		{ "key": "facebook", "label": "Facebook", "fields": ["pageId"], "secrets": ["token"], "limit": 5000, "icon": "fa-brands fa-facebook-f" },
 		{ "key": "threads", "label": "Threads", "fields": [], "secrets": ["token"], "limit": 500, "icon": "fa-brands fa-threads" },
@@ -73,6 +85,119 @@ component output="false" {
 	public void function onLoad(required any plugin) {
 		variables.plugin = arguments.plugin;
 		arguments.plugin.listen("post.published", "onPublished");
+		// LinkedIn's connection: renewed, or the administrators told, before it ends (2026-12-17).
+		arguments.plugin.every(60, "onTick");
+	}
+
+	/**
+	 * @hint Hourly (2026-12-17): a LinkedIn connection that ends within a week is renewed when LinkedIn gave a refresh token; without
+	 * one, the administrators get a notice 10 days before, 2 days before, and when it has ended (once each).
+	 */
+	public void function onTick(required any plugin) {
+		var ends = "";
+		var hoursLeft = 0;
+		var stage = "";
+		var words = "";
+		variables.plugin = arguments.plugin;
+		if (variables.plugin.getSetting("linkedin.on", "0") neq "1" or not len(variables.plugin.getSecret("linkedin.token"))) {
+			return;
+		}
+		ends = linkedInEnds();
+		if (not isDate(ends)) {
+			return;
+		}
+		hoursLeft = dateDiff("h", now(), ends);
+		if (hoursLeft lt 7 * 24 and canRenewLinkedIn()) {
+			try {
+				renewLinkedIn();
+				return;
+			} catch (any renewError) {
+				variables.plugin.log("Couldn't renew the LinkedIn connection: " & renewError.message, "error");
+			}
+		}
+		stage = hoursLeft le 0 ? "ended" : (hoursLeft le 48 ? "2" : (hoursLeft le 240 ? "10" : ""));
+		if (not len(stage) or variables.plugin.getSetting("linkedin.warned", "") eq stage & "@" & dateTimeFormat(ends, "yyyy-mm-dd HH:nn:ss")) {
+			return;
+		}
+		variables.plugin.setSetting("linkedin.warned", stage & "@" & dateTimeFormat(ends, "yyyy-mm-dd HH:nn:ss"));
+		words = "Open Integrations, Post to social media, and press Reconnect LinkedIn on the LinkedIn card. It takes one click and a LinkedIn sign-in.";
+		if (stage eq "ended") {
+			variables.plugin.notify("LinkedIn connection ended", "LinkedIn's connection ended on " & dateWords(ends) & ", so new posts aren't going to LinkedIn. " & words);
+		} else {
+			variables.plugin.notify("LinkedIn connection ends " & dateWords(ends), "Galaxie can post to LinkedIn until " & dateWords(ends) & ". LinkedIn ends every connection after 60 days. To keep it going: " & words);
+		}
+	}
+
+	/**
+	 * @hint Where LinkedIn's sign-in comes back (admin/oauthReturn.cfm, 2026-12-17): trades the code for a token, with the Client
+	 * Secret, and keeps it. { success, message, network, account, expires }.
+	 */
+	public struct function onSignInReturn(required struct answer, required any plugin) {
+		var data = isStruct(arguments.answer.data ?: "") ? arguments.answer.data : {};
+		var out = { "success": false, "message": "", "network": "linkedin", "account": "", "expires": "" };
+		var json = {};
+		var who = {};
+		var scope = "";
+		var author = "";
+		variables.plugin = arguments.plugin;
+		if ((data.network ?: "") neq "linkedin") {
+			out.message = "This sign-in wasn't for LinkedIn.";
+			return out;
+		}
+		scope = toString(data.scope ?: "");
+		if (len(arguments.answer.error)) {
+			switch (arguments.answer.error) {
+				case "user_cancelled_login":
+				case "user_cancelled_authorize":
+					out.message = "You didn't allow it on LinkedIn, so nothing changed.";
+					break;
+				case "unauthorized_scope_error":
+					out.message = find("w_organization_social", scope)
+						? "LinkedIn says your app may not post to a Page yet: that needs its Community Management API product. Until LinkedIn approves it, empty Post as (to post to your own profile) and press Connect LinkedIn again."
+						: "LinkedIn says your app doesn't have what it needs. On the app's Products tab, add Share on LinkedIn and Sign In with LinkedIn using OpenID Connect, then press Connect LinkedIn again.";
+					break;
+				default:
+					out.message = "LinkedIn said no (" & arguments.answer.error & ")" & (len(arguments.answer.errorDescription) ? ": " & left(arguments.answer.errorDescription, 300) : "") & ".";
+			}
+			variables.plugin.log("LinkedIn's Connect came back with " & arguments.answer.error & ".", "warning");
+			return out;
+		}
+		if (not len(arguments.answer.code)) {
+			out.message = "LinkedIn didn't send a code back. Press Connect LinkedIn again.";
+			return out;
+		}
+		try {
+			json = linkedInTokenRequest({
+				"grant_type": "authorization_code",
+				"code": arguments.answer.code,
+				"redirect_uri": variables.plugin.signInReturnUrl(),
+				"client_id": variables.plugin.getSetting("linkedin.clientId", ""),
+				"client_secret": variables.plugin.getSecret("linkedin.clientSecret")
+			});
+			who = call("GET", base("linkedin", "https://api.linkedin.com") & "/v2/userinfo", { "Authorization": "Bearer " & json.access_token });
+			need(who, "sub");
+		} catch (any connectError) {
+			out.message = "LinkedIn: " & connectError.message;
+			variables.plugin.log("Couldn't connect LinkedIn: " & connectError.message, "error");
+			return out;
+		}
+		keepLinkedInTokens(json, true);
+		variables.plugin.setSetting("linkedin.person", "urn:li:person:" & who.json.sub);
+		out.account = left(who.json.name ?: "your LinkedIn account", 200);
+		variables.plugin.setSetting("linkedin.account", out.account);
+		variables.plugin.setSetting("linkedin.on", "1");
+		out.success = true;
+		out.expires = dateWords(linkedInEnds());
+		out.message = "Connected as " & out.account & ". LinkedIn is enabled: new posts go there. ";
+		author = variables.plugin.getSetting("linkedin.author", "");
+		if (find("urn:li:organization:", author) and not linkedInMay("w_organization_social")) {
+			out.message &= "LinkedIn didn't allow posting to the Page, so empty Post as to post to your profile. ";
+		}
+		out.message &= canRenewLinkedIn()
+			? "The connection renews itself."
+			: "LinkedIn ends the connection on " & out.expires & ": you'll get a notice before then, and Reconnect LinkedIn takes one click.";
+		variables.plugin.log("Connected LinkedIn as " & out.account & ", until " & out.expires & (canRenewLinkedIn() ? ", renewing itself." : "."));
+		return out;
 	}
 
 	/**
@@ -146,6 +271,8 @@ component output="false" {
 		switch (arguments.action) {
 			case "save":
 				return saveSettings(arguments.data);
+			case "connect":
+				return connectStart(toString(arguments.data.network ?: ""), givenFor(arguments.data));
 			case "check":
 				return checkNetwork(toString(arguments.data.network ?: ""), arguments.data);
 			case "test":
@@ -184,6 +311,9 @@ component output="false" {
 			item["saved"] = {};
 			for (field in network.secrets) {
 				item.saved[field] = len(variables.plugin.getSecret(network.key & "." & field)) gt 0;
+			}
+			if (network.key eq "linkedin") {
+				item["connect"] = linkedInState();
 			}
 			arrayAppend(out, item);
 		}
@@ -428,6 +558,9 @@ component output="false" {
 					variables.plugin.setSecret(network.key & "." & field, "");
 				}
 				variables.plugin.setSetting(network.key & ".account", "");
+				if (network.key eq "linkedin") {
+					forgetLinkedInConnection();
+				}
 			}
 			for (field in network.fields) {
 				value = cleanField(network.key, field, toString(given[field] ?: ""));
@@ -448,7 +581,13 @@ component output="false" {
 				}
 				if (len(value)) {
 					variables.plugin.setSecret(network.key & "." & field, left(value, 2000));
-					variables.plugin.setSetting(network.key & ".account", "");
+					if (field neq "clientSecret") {
+						variables.plugin.setSetting(network.key & ".account", "");
+					}
+					// A LinkedIn token pasted in replaces the connection: its end and renewal aren't known.
+					if (network.key eq "linkedin" and field eq "token") {
+						forgetLinkedInConnection();
+					}
 				}
 			}
 			variables.plugin.setSetting(network.key & ".on", isTrue(given.on ?: "") ? "1" : "0");
@@ -496,7 +635,16 @@ component output="false" {
 				clean = lCase(reReplace(reReplace(clean, "^https?://", "", "one"), "/.*$", ""));
 				return isPublicHostName(clean) ? clean : "";
 			case "author":
+				// 2026-12-17: a Page's number, or its admin address (linkedin.com/company/12345/admin/), is the Page's urn too.
+				if (reFind("^[0-9]{1,20}$", clean)) {
+					return "urn:li:organization:" & clean;
+				}
+				if (reFindNoCase("^(https?://)?([a-z]+\.)?linkedin\.com/company/[0-9]{1,20}(/.*)?$", clean)) {
+					return "urn:li:organization:" & reReplaceNoCase(clean, "^.*/company/([0-9]+).*$", "\1");
+				}
 				return reFind("^urn:li:(person|organization):[A-Za-z0-9_-]{1,100}$", clean) ? clean : "";
+			case "clientId":
+				return reFind("^[A-Za-z0-9_-]{6,60}$", clean) ? clean : "";
 			case "pageId":
 			case "accountId":
 				return reFind("^[0-9]{5,30}$", clean) ? clean : "";
@@ -505,7 +653,7 @@ component output="false" {
 	}
 
 	private string function fieldWords(required string field) {
-		var words = { "handle": "handle", "service": "server", "server": "server", "author": "author", "pageId": "Page id", "accountId": "Instagram account id" };
+		var words = { "handle": "handle", "service": "server", "server": "server", "author": "Post as (a Page's number, or empty for you)", "clientId": "Client ID", "pageId": "Page id", "accountId": "Instagram account id" };
 		return words[arguments.field] ?: arguments.field;
 	}
 
@@ -860,25 +1008,30 @@ component output="false" {
 	}
 
 	private struct function sendLinkedIn(required struct post, required struct c) {
-		var token = arguments.c.token;
+		var token = linkedInToken(arguments.c);
 		var author = arguments.c.author;
 		var answer = {};
 		var urn = "";
-		if (not len(token)) {
-			throw(message="Add a LinkedIn access token.");
-		}
+		var article = {};
+		var thumb = "";
 		if (not len(author)) {
-			author = linkedInPerson(token);
-			if (not arguments.c.typed) {
-				variables.plugin.setSetting("linkedin.author", author);
-			}
+			author = linkedInSelf(token, arguments.c);
+		}
+		if (find("urn:li:organization:", author) and not linkedInTokenTyped(arguments.c) and len(variables.plugin.getSetting("linkedin.scope", "")) and not linkedInMay("w_organization_social")) {
+			throw(message="LinkedIn hasn't allowed your app to post to a Page: that needs its Community Management API product. Until then, empty Post as on the LinkedIn card to post to your profile; once LinkedIn approves it, press Reconnect LinkedIn.");
+		}
+		article = { "source": arguments.post.url, "title": left(arguments.post.title, 400), "description": left(arguments.post.description, 4000) };
+		// The cover picture (2026-12-17): LinkedIn doesn't fetch it from the post's page, so it is uploaded first. Without it, the post still goes.
+		thumb = linkedInThumb(token, author, toString(arguments.post.image ?: ""));
+		if (len(thumb)) {
+			article["thumbnail"] = thumb;
 		}
 		answer = call("POST", base("linkedin", "https://api.linkedin.com") & "/rest/posts", linkedInHeaders(token), toJson({
 			"author": author,
 			"commentary": linkedInText(textFor(arguments.post, "linkedin")),
 			"visibility": "PUBLIC",
 			"distribution": { "feedDistribution": "MAIN_FEED", "targetEntities": [], "thirdPartyDistributionChannels": [] },
-			"content": { "article": { "source": arguments.post.url, "title": left(arguments.post.title, 400), "description": left(arguments.post.description, 4000) } },
+			"content": { "article": article },
 			"lifecycleState": "PUBLISHED",
 			"isReshareDisabledByAuthor": javaCast("boolean", false)
 		}));
@@ -890,6 +1043,266 @@ component output="false" {
 		var answer = call("GET", base("linkedin", "https://api.linkedin.com") & "/v2/userinfo", { "Authorization": "Bearer " & arguments.token });
 		need(answer, "sub");
 		return "urn:li:person:" & answer.json.sub;
+	}
+
+	/**
+	 * @hint The person the token belongs to, as an author: the one Connect found, else asked of LinkedIn (and kept, for the saved token).
+	 */
+	private string function linkedInSelf(required string token, required struct c) {
+		var person = "";
+		if (not linkedInTokenTyped(arguments.c)) {
+			person = variables.plugin.getSetting("linkedin.person", "");
+			if (len(person)) {
+				return person;
+			}
+		}
+		person = linkedInPerson(arguments.token);
+		if (not linkedInTokenTyped(arguments.c)) {
+			variables.plugin.setSetting("linkedin.person", person);
+		}
+		return person;
+	}
+
+	// ********************************************************************************************
+	//	LinkedIn's Connect (2026-12-17)
+	// ********************************************************************************************
+
+	/**
+	 * @hint Connect LinkedIn: keeps what is typed in the card (the answer comes back in another request) and answers { success, url },
+	 * the address of LinkedIn's sign-in, which the card opens in a new tab.
+	 */
+	private struct function connectStart(required string key, required struct given) {
+		var c = {};
+		var scope = "openid profile w_member_social";
+		var state = "";
+		if (arguments.key neq "linkedin") {
+			return { "success": false, "message": "Only LinkedIn connects this way." };
+		}
+		try {
+			c = credsFor("linkedin", arguments.given);
+		} catch (any typedError) {
+			return { "success": false, "message": "LinkedIn: " & typedError.message };
+		}
+		// An emptied Post as means the person themselves (credsFor would keep the saved one).
+		if (structKeyExists(arguments.given, "author") and not len(trim(toString(arguments.given.author)))) {
+			c.author = "";
+		}
+		if (not len(c.clientId) or not len(c.clientSecret)) {
+			return { "success": false, "message": "LinkedIn: add the Client ID and Client Secret from your LinkedIn app's Auth tab first." };
+		}
+		variables.plugin.setSetting("linkedin.clientId", c.clientId);
+		if (c.clientSecret neq variables.plugin.getSecret("linkedin.clientSecret")) {
+			variables.plugin.setSecret("linkedin.clientSecret", left(c.clientSecret, 2000));
+		}
+		if (c.author neq variables.plugin.getSetting("linkedin.author", "")) {
+			variables.plugin.setSetting("linkedin.author", c.author);
+		}
+		if (find("urn:li:organization:", c.author)) {
+			scope &= " w_organization_social";
+		}
+		state = variables.plugin.expectSignIn({ "network": "linkedin", "scope": scope });
+		return { "success": true, "message": "Sign in on LinkedIn's page.", "redirectUri": variables.plugin.signInReturnUrl(),
+			"url": base("linkedin-oauth", "https://www.linkedin.com") & "/oauth/v2/authorization?response_type=code&client_id=" & pct(c.clientId)
+				& "&redirect_uri=" & pct(variables.plugin.signInReturnUrl()) & "&state=" & state & "&scope=" & pct(scope) };
+	}
+
+	/**
+	 * @hint For the LinkedIn card: { redirectUri, expires (words), ended, renews, page (whether Page posting was allowed), connected }.
+	 */
+	private struct function linkedInState() {
+		var ends = linkedInEnds();
+		return {
+			"redirectUri": variables.plugin.signInReturnUrl(),
+			"connected": isDate(ends) and len(variables.plugin.getSecret("linkedin.token")) gt 0,
+			"expires": isDate(ends) ? dateWords(ends) : "",
+			"ended": isDate(ends) and ends lt now(),
+			"renews": canRenewLinkedIn(),
+			"page": linkedInMay("w_organization_social")
+		};
+	}
+
+	/**
+	 * @hint The token to send with: a typed one as it is; the saved one, renewed first when it ends within a week and LinkedIn gave a
+	 * refresh token. Throws, saying what to do, when the saved one has ended.
+	 */
+	private string function linkedInToken(required struct c) {
+		var ends = "";
+		if (not len(arguments.c.token)) {
+			throw(message="Press Connect LinkedIn on the LinkedIn card, or add an access token.");
+		}
+		if (linkedInTokenTyped(arguments.c)) {
+			return arguments.c.token;
+		}
+		ends = linkedInEnds();
+		if (not isDate(ends)) {
+			return arguments.c.token;
+		}
+		if (dateDiff("h", now(), ends) lt 7 * 24 and canRenewLinkedIn()) {
+			try {
+				return renewLinkedIn();
+			} catch (any renewError) {
+				variables.plugin.log("Couldn't renew the LinkedIn connection: " & renewError.message, "error");
+			}
+		}
+		if (ends lt now()) {
+			throw(message="the connection ended on " & dateWords(ends) & " (LinkedIn ends them after 60 days). Press Reconnect LinkedIn on the LinkedIn card in Integrations, Post to social media.");
+		}
+		return arguments.c.token;
+	}
+
+	private boolean function linkedInTokenTyped(required struct c) {
+		return arguments.c.token neq cleanToken(variables.plugin.getSecret("linkedin.token"));
+	}
+
+	private any function linkedInEnds() {
+		var ends = variables.plugin.getSetting("linkedin.expires", "");
+		return isDate(ends) ? parseDateTime(ends) : "";
+	}
+
+	private boolean function canRenewLinkedIn() {
+		var ends = variables.plugin.getSetting("linkedin.refreshExpires", "");
+		return len(variables.plugin.getSecret("linkedin.refreshToken")) gt 0 and len(variables.plugin.getSetting("linkedin.clientId", "")) gt 0
+			and (not isDate(ends) or parseDateTime(ends) gt now());
+	}
+
+	/**
+	 * @hint Whether LinkedIn allowed this scope when the token was made (its answer lists them, with commas or spaces).
+	 */
+	private boolean function linkedInMay(required string scope) {
+		return listFindNoCase(variables.plugin.getSetting("linkedin.scope", ""), arguments.scope, ", ") gt 0;
+	}
+
+	/**
+	 * @hint Renews the saved token with the refresh token (only apps LinkedIn gives one to). Returns the new token.
+	 */
+	private string function renewLinkedIn() {
+		var json = {};
+		lock name="galaxieAutopostLinkedIn_#application.applicationName#" type="exclusive" timeout="30" {
+			// Another request may have just renewed it.
+			if (isDate(linkedInEnds()) and dateDiff("h", now(), linkedInEnds()) ge 7 * 24) {
+				return cleanToken(variables.plugin.getSecret("linkedin.token"));
+			}
+			json = linkedInTokenRequest({
+				"grant_type": "refresh_token",
+				"refresh_token": variables.plugin.getSecret("linkedin.refreshToken"),
+				"client_id": variables.plugin.getSetting("linkedin.clientId", ""),
+				"client_secret": variables.plugin.getSecret("linkedin.clientSecret")
+			});
+			keepLinkedInTokens(json);
+		}
+		variables.plugin.log("Renewed the LinkedIn connection, until " & dateWords(linkedInEnds()) & ".");
+		return json.access_token;
+	}
+
+	/**
+	 * @hint Keeps a token LinkedIn just gave. fresh: from Connect, where an answer without a refresh token means the app gets none
+	 * (any refresh token from before is dropped, so the card doesn't promise a renewal); a renewal without one keeps the old one.
+	 */
+	private void function keepLinkedInTokens(required struct json, boolean fresh = false) {
+		variables.plugin.setSecret("linkedin.token", left(cleanToken(arguments.json.access_token), 2000));
+		variables.plugin.setSetting("linkedin.expires", dateTimeFormat(dateAdd("s", max(60, val(arguments.json.expires_in ?: 5184000)), now()), "yyyy-mm-dd HH:nn:ss"));
+		variables.plugin.setSetting("linkedin.scope", left(toString(arguments.json.scope ?: ""), 500));
+		if (len(arguments.json.refresh_token ?: "")) {
+			variables.plugin.setSecret("linkedin.refreshToken", left(toString(arguments.json.refresh_token), 2000));
+			if (val(arguments.json.refresh_token_expires_in ?: 0) gt 0) {
+				variables.plugin.setSetting("linkedin.refreshExpires", dateTimeFormat(dateAdd("s", val(arguments.json.refresh_token_expires_in), now()), "yyyy-mm-dd HH:nn:ss"));
+			} else {
+				// No end date with it: an old one mustn't block the new refresh token.
+				variables.plugin.setSetting("linkedin.refreshExpires", "");
+			}
+		} else if (arguments.fresh) {
+			variables.plugin.setSecret("linkedin.refreshToken", "");
+			variables.plugin.setSetting("linkedin.refreshExpires", "");
+		}
+		variables.plugin.setSetting("linkedin.warned", "");
+	}
+
+	private void function forgetLinkedInConnection() {
+		variables.plugin.setSecret("linkedin.refreshToken", "");
+		variables.plugin.setSetting("linkedin.refreshExpires", "");
+		variables.plugin.setSetting("linkedin.expires", "");
+		variables.plugin.setSetting("linkedin.scope", "");
+		variables.plugin.setSetting("linkedin.person", "");
+		variables.plugin.setSetting("linkedin.warned", "");
+	}
+
+	/**
+	 * @hint LinkedIn's token address, server to server (a form, with the Client Secret). Returns its answer, with access_token; throws
+	 * with words for the owner (never the secret) when LinkedIn says no.
+	 */
+	private struct function linkedInTokenRequest(required struct fields) {
+		var answer = {};
+		var json = {};
+		var name = "";
+		var code = "";
+		cfhttp(method="post", url=base("linkedin-oauth", "https://www.linkedin.com") & "/oauth/v2/accessToken", timeout=variables.timeoutSeconds, redirect=false, throwOnError=false, charset="utf-8", result="answer") {
+			cfhttpparam(type="header", name="User-Agent", value=userAgent());
+			cfhttpparam(type="header", name="Accept", value="application/json");
+			for (name in arguments.fields) {
+				cfhttpparam(type="formfield", name=name, value=arguments.fields[name]);
+			}
+		}
+		json = isJSON(answer.fileContent ?: "") ? deserializeJSON(answer.fileContent) : {};
+		json = isStruct(json) ? json : {};
+		if (val(listFirst(answer.statusCode ?: "0", " ")) eq 200 and len(json.access_token ?: "")) {
+			return json;
+		}
+		code = toString(json.error ?: "");
+		if (code eq "invalid_client" or findNoCase("client", json.error_description ?: "") and findNoCase("authentication", json.error_description ?: "")) {
+			throw(message="LinkedIn didn't take the Client ID and Client Secret. Copy them again from your app's Auth tab, then press Connect LinkedIn.");
+		}
+		if (findNoCase("redirect_uri", json.error_description ?: "")) {
+			throw(message="LinkedIn says the redirect URL doesn't match. On your app's Auth tab, the redirect URL must be exactly " & variables.plugin.signInReturnUrl());
+		}
+		if (code eq "invalid_grant" or code eq "invalid_request") {
+			throw(message=(arguments.fields.grant_type eq "refresh_token" ? "LinkedIn wouldn't renew the connection (" : "the sign-in code ran out or was already used (") & code & ")" & (len(json.error_description ?: "") ? ": " & left(json.error_description, 200) : "") & ". Press Connect LinkedIn again.");
+		}
+		if (val(listFirst(answer.statusCode ?: "0", " ")) eq 0) {
+			throw(message="No answer from LinkedIn" & (len(answer.errorDetail ?: "") ? " (" & answer.errorDetail & ")" : "") & ".");
+		}
+		throw(message="it answered " & listFirst(answer.statusCode ?: "0", " ") & (len(code) ? " (" & code & (len(json.error_description ?: "") ? ": " & left(json.error_description, 200) : "") & ")" : "") & ".");
+	}
+
+	/**
+	 * @hint The cover picture as a LinkedIn image (Images API: initializeUpload, then the picture is PUT to the address it gives), for the
+	 * link card. An empty string when there's no picture or anything goes wrong: the post goes without it.
+	 */
+	private string function linkedInThumb(required string token, required string author, required string imageUrl) {
+		var picture = {};
+		var mime = "";
+		var answer = {};
+		var uploadUrl = "";
+		var image = "";
+		var api = base("linkedin", "https://api.linkedin.com");
+		if (not reFindNoCase("^https?://", arguments.imageUrl)) {
+			return "";
+		}
+		try {
+			cfhttp(method="get", url=arguments.imageUrl, timeout=10, redirect=true, throwOnError=false, getAsBinary="yes", result="picture") {
+				cfhttpparam(type="header", name="User-Agent", value=userAgent());
+			}
+			mime = lCase(listFirst(picture.mimeType ?: (picture.responseHeader["Content-Type"] ?: ""), ";"));
+			if (val(listFirst(picture.statusCode ?: "0", " ")) neq 200 or not listFind("image/jpeg,image/png,image/gif", mime) or not isBinary(picture.fileContent) or arrayLen(picture.fileContent) gt 8000000) {
+				variables.plugin.log("LinkedIn: the cover picture wasn't sent (" & (len(mime) ? mime : "no picture") & "); the post goes without it.");
+				return "";
+			}
+			answer = call("POST", api & "/rest/images?action=initializeUpload", linkedInHeaders(arguments.token), toJson({ "initializeUploadRequest": { "owner": arguments.author } }));
+			uploadUrl = toString(answer.json.value.uploadUrl ?: "");
+			image = toString(answer.json.value.image ?: "");
+			if (not len(image) or not (reFindNoCase("^https://[a-z0-9.-]+\.linkedin\.com/", uploadUrl) or (api neq "https://api.linkedin.com" and left(uploadUrl, len(api)) eq api))) {
+				variables.plugin.log("LinkedIn: its answer for the cover picture wasn't one Galaxie knows; the post goes without it.", "warning");
+				return "";
+			}
+			call("PUT", uploadUrl, { "Authorization": "Bearer " & arguments.token, "Content-Type": mime }, picture.fileContent);
+			return image;
+		} catch (any pictureError) {
+			variables.plugin.log("LinkedIn: the cover picture wasn't sent (" & left(pictureError.message, 200) & "); the post goes without it.", "warning");
+			return "";
+		}
+	}
+
+	private string function dateWords(required any value) {
+		return isDate(arguments.value) ? dateFormat(arguments.value, "mmmm d, yyyy") : "";
 	}
 
 	private struct function linkedInHeaders(required string token) {
@@ -1112,12 +1525,11 @@ component output="false" {
 					account = "@" & answer.json.acct & "@" & c.server;
 					break;
 				case "linkedin":
-					if (not len(c.token)) { throw(message="Add a LinkedIn access token."); }
-					answer = call("GET", base("linkedin", "https://api.linkedin.com") & "/v2/userinfo", { "Authorization": "Bearer " & c.token });
+					answer = call("GET", base("linkedin", "https://api.linkedin.com") & "/v2/userinfo", { "Authorization": "Bearer " & linkedInToken(c) });
 					need(answer, "sub");
 					account = answer.json.name ?: "your LinkedIn account";
-					if (not c.typed and not len(c.author)) {
-						variables.plugin.setSetting("linkedin.author", "urn:li:person:" & answer.json.sub);
+					if (not linkedInTokenTyped(c)) {
+						variables.plugin.setSetting("linkedin.person", "urn:li:person:" & answer.json.sub);
 					}
 					break;
 				case "x":

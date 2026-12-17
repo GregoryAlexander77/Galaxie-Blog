@@ -36,6 +36,12 @@
 		plugin.inboxFolder()                        plugins/<name>/data/: where Files may put a data file for it with code uploads off
 		plugin.javaClass(name) / newJava(name, [])  a Java class from the jars in its lib folder, with a class loader of its own
 		plugin.json "provides": ["geo"]              its geoLookup(ip, plugin) answers application.blog.plugins.geo(ip)
+
+	2026-12-17 (owner: LinkedIn's Connect button in Post to social media):
+		plugin.signInReturnUrl()                    admin/oauthReturn.cfm: the one address to register with a service for "Connect"
+		plugin.expectSignIn({ ... })                a new state for an OAuth sign-in, kept in this session for 30 minutes; the
+		                                            service sends the person back to signInReturnUrl(), which calls the plugin's
+		                                            onSignInReturn({ code, error, errorDescription, data }, plugin)
 */
 component displayName="PluginContext" output="false" hint="What a plugin gets from Galaxie (2026-11-23): events, settings, its log and a few facts about the blog." {
 
@@ -198,6 +204,49 @@ component displayName="PluginContext" output="false" hint="What a plugin gets fr
 	 * @hint Calls another site: { url, method, headers, body, timeout, maxBytes }. Returns { status, headers, body, error }. Never
 	 * follows a redirect, and never reaches this server's own network. Never throws.
 	 */
+	/**
+	 * @hint The address a service sends the blog's owner back to after a plugin's "Connect" (2026-12-17): admin/oauthReturn.cfm. It never
+	 * changes with the request, since it is registered with the service. A service that ignores the query string (LinkedIn) needs a real
+	 * page, so it is one page for every plugin: expectSignIn says which plugin the answer is for.
+	 */
+	public string function signInReturnUrl() output="false" {
+		return application.blogHostUrl & "/admin/oauthReturn.cfm";
+	}
+
+	/**
+	 * @hint Starts an OAuth sign-in for this plugin: returns a new state (64 hex characters) to send to the service. The state, the plugin
+	 * and data are kept in this person's session for 30 minutes (at most 5 at once); admin/oauthReturn.cfm takes them back once, checks
+	 * that the person may manage plugins and calls onSignInReturn({ code, error, errorDescription, data }, plugin).
+	 */
+	public string function expectSignIn(struct data = {}) output="false" {
+		var state = lCase(hash(createUUID() & randRange(1, 2147483647, "SHA1PRNG") & getTickCount(), "SHA-256"));
+		var waiting = {};
+		var key = "";
+		var oldest = "";
+		lock scope="session" type="exclusive" timeout="10" {
+			if (not structKeyExists(session, "galaxiePluginSignIns") or not isStruct(session.galaxiePluginSignIns)) {
+				session.galaxiePluginSignIns = {};
+			}
+			waiting = session.galaxiePluginSignIns;
+			for (key in structKeyArray(waiting)) {
+				if (not isStruct(waiting[key]) or dateDiff("n", waiting[key].at, now()) gt 30) {
+					structDelete(waiting, key);
+				}
+			}
+			while (structCount(waiting) ge 5) {
+				oldest = "";
+				for (key in waiting) {
+					if (not len(oldest) or waiting[key].at lt waiting[oldest].at) {
+						oldest = key;
+					}
+				}
+				structDelete(waiting, oldest);
+			}
+			waiting[state] = { "plugin": variables.name, "at": now(), "data": duplicate(arguments.data) };
+		}
+		return state;
+	}
+
 	/**
 	 * @hint Whether the timers ran in the last 3 minutes (the minute task, or page views when there's no scheduler).
 	 */

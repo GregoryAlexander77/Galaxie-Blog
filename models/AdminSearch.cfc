@@ -488,7 +488,7 @@ variables.integrationWords = {
 variables.autopostNetworks = [
 	{ name: "Bluesky", words: "bsky app password handle" },
 	{ name: "Mastodon (your account)", words: "fediverse server access token" },
-	{ name: "LinkedIn", words: "linked in access token" },
+	{ name: "LinkedIn", words: "linked in access token connect reconnect client id client secret redirect url oauth company page" },
 	{ name: "X", words: "twitter api keys" },
 	{ name: "Facebook", words: "page id page access token meta" },
 	{ name: "Threads", words: "meta access token" },
