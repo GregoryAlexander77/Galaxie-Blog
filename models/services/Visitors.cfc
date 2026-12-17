@@ -1424,6 +1424,10 @@ component displayName="Visitors" output="true" hint="Visitors: the visitor, admi
 		if (not variables.blog.plugins.hasGeo()) {
 			return 0;
 		}
+		// A database that can't be read just now knows no address at all. Stop, or they'd all be marked as looked up; the next minute tries again.
+		if (structIsEmpty(variables.blog.plugins.geo("8.8.8.8"))) {
+			throw(message="The location database can't be read right now. Trying again in a minute.");
+		}
 		rows = ormExecuteQuery("FROM IpAddress WHERE GeoSource IS NULL ORDER BY IpAddressId DESC", {}, false, { maxresults: int(arguments.max) });
 		transaction {
 			for (row in rows) {

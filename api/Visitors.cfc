@@ -328,6 +328,7 @@ component displayName="Visitors" extends="ApiBase" output="false" hint="The visi
 		isBot="",
 		dateVisited="",
 		httpReferrer="",
+		city="" hint="2026-12-16: the City column's filter (Visitor locations).",
 		country="" hint="2026-12-16: the Country column's filter (Visitor locations).",
 		// The window's limits (a visitor, an IP address, a post, or the admin home's people-this-week).
 		fixedAnonymousUserId="",
@@ -360,6 +361,7 @@ component displayName="Visitors" extends="ApiBase" output="false" hint="The visi
 		if (isBoolean(arguments.isBot)) { arrayAppend(filters, { field: "IsBot", operator: "eq", value: arguments.isBot }); }
 		if (isDate(arguments.dateVisited)) { arrayAppend(filters, { field: "Date", operator: "eq", value: arguments.dateVisited }); }
 		if (len(trim(arguments.httpReferrer))) { arrayAppend(filters, { field: "HttpReferrer", operator: "contains", value: trim(arguments.httpReferrer) }); }
+		if (len(trim(arguments.city))) { arrayAppend(filters, { field: "City", operator: "contains", value: trim(arguments.city) }); }
 		if (len(trim(arguments.country))) { arrayAppend(filters, { field: "Country", operator: "contains", value: trim(arguments.country) }); }
 		page = application.blog.visitors.getVisitorLogPage(
 			skip = (pageNumber - 1) * size,
@@ -703,9 +705,9 @@ component displayName="Visitors" extends="ApiBase" output="false" hint="The visi
 			{ field: "Resolved", title: "Resolved", type: "boolean" },
 			{ field: "ResolutionNotes", title: "Resolution notes", width: 40 },
 			{ field: "IpAddress", title: "IP address", width: 18 },
-			{ field: "Country", title: "Country", width: 18 },
-			{ field: "Region", title: "Region", width: 18 },
 			{ field: "City", title: "City", width: 18 },
+			{ field: "Region", title: "Region", width: 18 },
+			{ field: "Country", title: "Country", width: 18 },
 			{ field: "IsBot", title: "Bot", type: "boolean" },
 			{ field: "FullName", title: "Signed-in user", width: 20 },
 			{ field: "HttpUserAgent", title: "Browser (user agent)", width: 50 }
@@ -756,9 +758,9 @@ component displayName="Visitors" extends="ApiBase" output="false" hint="The visi
 			{ field: "Date", title: "Date", type: "date" },
 			{ field: "PostTitle", title: "Page", width: 50 },
 			{ field: "IpAddress", title: "IP address", width: 18 },
-			{ field: "Country", title: "Country", width: 18 },
-			{ field: "Region", title: "Region", width: 18 },
 			{ field: "City", title: "City", width: 18 },
+			{ field: "Region", title: "Region", width: 18 },
+			{ field: "Country", title: "Country", width: 18 },
 			{ field: "FullName", title: "Signed-in user", width: 20 },
 			{ field: "IsBot", title: "Bot", type: "boolean" },
 			{ field: "HitCount", title: "Visitor's hits", type: "number" },

@@ -271,12 +271,20 @@
 				},
 				<cfif showGeo>
 				{
+					name: "City",
+					type: "text",
+					title: "City",
+					editing: false,
+					width: (pageWidth*(10/100)),
+					itemTemplate: function(value, item) { return $("<div/>").text([value, item.Region].filter(function (v) { return v; }).join(", ")).html(); }
+				},
+				{
 					name: "Country",
 					type: "text",
 					title: "Country",
 					editing: false,
-					width: (pageWidth*(12/100)),
-					itemTemplate: function(value, item) { return $("<div/>").text([item.City, value].filter(function (v) { return v; }).join(", ")).html(); }
+					width: (pageWidth*(8/100)),
+					itemTemplate: function(value, item) { return $("<div/>").text(value || "").html(); }
 				},
 				</cfif>
 				{ 

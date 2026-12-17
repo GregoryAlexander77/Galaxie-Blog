@@ -188,17 +188,17 @@
 				width: "<cfif session.isMobile>25<cfelse>12</cfif>%",
 				template: kendo.template($("#ipAddressTemplate").html())
 			<cfif showGeo>}, {
-				field: "Country",
-				title: "Country",
-				filterable: true,
-				width: "7%",
-				template: function(item) { return $("<div/>").text(item.Country || "").html(); }
-			}, {
 				field: "City",
 				title: "City",
 				filterable: true,
 				width: "7%",
 				template: function(item) { return $("<div/>").text([item.City, item.Region].filter(function (v) { return v; }).join(", ")).attr("title", "").html(); }
+			}, {
+				field: "Country",
+				title: "Country",
+				filterable: true,
+				width: "7%",
+				template: function(item) { return $("<div/>").text(item.Country || "").html(); }
 			</cfif>}, {
 				field: "FullName",
 				title: "Signed in as",
