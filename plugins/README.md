@@ -242,7 +242,7 @@ plugin.dataFolder()        where to keep it, with a slash at the end: outside th
                            (pluginDataFolder in galaxie.ini, else galaxie-data/<the blog's folder>/<plugin> beside it)
 plugin.inboxFolder()       plugins/<name>/data/: Files lets whoever may manage plugins upload a data file (.mmdb,
                            .mmdb.gz) there, even with code uploads off, and the web server is told not to send what's in it
-plugin.download({ url, toFile, maxBytes, timeout })   streams a file to dataFolder() & toFile: https only, from the hosts listed
+plugin.download({ url, toFile, maxBytes, timeout, progress })   streams a file to dataFolder() & toFile: https only, from the hosts listed
                            in plugin.json "downloads", 300 MB and 600 seconds at most by default. { status, bytes, file, error }
 plugin.javaClass("com.example.Thing") / plugin.newJava("com.example.Thing", [args])   classes from the .jar files in lib/,
                            with a class loader of the plugin's own (no change to Application.cfc, no restart)

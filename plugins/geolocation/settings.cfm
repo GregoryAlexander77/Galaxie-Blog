@@ -14,13 +14,27 @@ plugin (this plugin's PluginContext) and csrfToken, and talks to Plugin.cfc admi
 </cfscript>
 </cfsilent>
 <style>
-	#geoSettings .geoRow { margin: 0 0 12px; max-width: 95%; }
+	/* What to keep (owner, 2026-12-16: "alternating colors and dividers"): one row a choice, with the tint and line of Integrations' lists. */
+	#geoSettings .geoRow { max-width: 95%; padding: 8px; border-top: 1px solid rgba(128,128,128,.25); }
+	#geoSettings .geoRow:first-child { border-top: none; }
+	#geoSettings .geoRow:nth-child(odd) { background-image: linear-gradient(rgba(128,128,128,.07), rgba(128,128,128,.07)); }
+	/* From the text's color where the browser can: gray on a dark theme's gray hardly shows. */
+	@supports (color: color-mix(in srgb, currentColor 6%, transparent)) {
+		#geoSettings .geoRow { border-top-color: color-mix(in srgb, currentColor 22%, transparent); }
+		#geoSettings .geoRow:nth-child(odd) { background-image: linear-gradient(color-mix(in srgb, currentColor 6%, transparent), color-mix(in srgb, currentColor 6%, transparent)); }
+	}
 	#geoSettings .geoChoice { display: grid; grid-template-columns: auto 1fr; column-gap: 8px; row-gap: 2px; align-items: start; margin: 4px 0; }
 	#geoSettings .geoChoice .k-form-hint { grid-column: 2; margin: 0; }
 	#geoSettings .geoButtons { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 	#geoSettings .geoFacts { margin: 6px 0 0; padding-left: 18px; }
 	#geoSettings .geoFacts li { margin: 3px 0; word-break: break-word; }
 	#geoSettings .geoError { color: #c0392b; }
+	/* The download's progress (owner, 2026-12-16). Kendo's ProgressBar is in Kendo Core but not in the admin's small bundle, so this is its
+	   look only: its classes take the theme's colors, without another script to load. */
+	#geoSettings .geoProgress { display: none; margin: 12px 0 4px; max-width: 95%; }
+	#geoSettings .geoBar { display: block; position: relative; width: 100%; height: 14px; box-sizing: border-box; overflow: hidden; border: 1px solid rgba(128,128,128,.5); border-radius: 4px; }
+	#geoSettings .geoBar > div { position: absolute; left: 0; top: 0; bottom: 0; width: 0; height: 100%; border: 0; border-radius: 0; transition: width .4s; }
+	#geoSettings .geoProgressText { margin-top: 6px; }
 </style>
 <cfoutput>
 <tbody id="geoSettings">
@@ -30,21 +44,22 @@ plugin (this plugin's PluginContext) and csrfToken, and talks to Plugin.cfc admi
 		address is sent anywhere, and each address is looked up once, so pages don't get slower. <a href="#geoStatus.helpUrl#" target="_blank" rel="noopener">Learn more</a></p>
 		<ul class="geoFacts">
 			<cfif len(geoStatus.file)>
-			<li>In use: <strong>#encodeForHtml(geoStatus.file)#</strong><cfif len(geoSize)> (#geoSize#)</cfif></li>
-			<cfelseif geoStatus.updating>
-			<li>Downloading the first file. It's about 120 MB for cities, so it can take a few minutes.</li>
+			<li id="geoInUse">In use: <strong>#encodeForHtml(geoStatus.file)#</strong><cfif len(geoSize)> (#geoSize#)</cfif></li>
 			<cfelse>
-			<li><strong>No database yet.</strong> Press Update now<cfif geoFiles>, or upload the file in Files</cfif>.</li>
+			<li id="geoInUse"><strong>No database yet.</strong><cfif not geoStatus.updating> Press Update now<cfif geoFiles>, or upload the file in Files</cfif>.</cfif></li>
 			</cfif>
-			<cfif len(geoStatus.lastResult)><li>#encodeForHtml(geoStatus.lastResult)#</li></cfif>
-			<cfif len(geoStatus.lastError)><li class="geoError">#encodeForHtml(geoStatus.lastError)#</li></cfif>
-			<cfif geoStatus.updating and len(geoStatus.file)><li>Checking for a newer file now.</li></cfif>
+			<cfif len(geoStatus.lastResult)><li class="geoLast">#encodeForHtml(geoStatus.lastResult)#</li></cfif>
+			<cfif len(geoStatus.lastError) and not geoStatus.updating><li class="geoLast geoError">#encodeForHtml(geoStatus.lastError)#</li></cfif>
 			<li>Kept in #encodeForHtml(geoStatus.folder)#</li>
 			<cfif not geoStatus.inboxReady><li class="geoError">The server can't make the folder #encodeForHtml(geoStatus.inbox)#, so a file can't be uploaded there. Downloads don't need it.</li></cfif>
-			<cfif not geoStatus.timersRunning><li>The blog's timers aren't running on a schedule, so downloads start with the next page view.</li></cfif>
+			<cfif not geoStatus.timersRunning><li>The blog's timers aren't running on a schedule, so the daily check waits for the next page view.</li></cfif>
 		</ul>
+		<div class="geoProgress" id="geoProgress">
+			<div class="k-progressbar k-progressbar-horizontal geoBar" role="progressbar" aria-label="Download" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="k-state-selected k-selected"></div></div>
+			<div class="geoProgressText" role="status"></div>
+		</div>
 		<div class="geoButtons igEndButtons">
-			<button type="button" class="k-button normalFontWeight" id="geoUpdate" title="Download this month's file from DB-IP"<cfif geoStatus.updating> disabled</cfif>>Update now</button>
+			<button type="button" class="k-button normalFontWeight" id="geoUpdate" title="Download this month's file from DB-IP">Update now</button>
 			<cfif geoFiles><button type="button" class="k-button normalFontWeight" id="geoFiles" title="Open Files at #encodeForHtmlAttribute(geoStatus.inbox)#">Upload it in Files</button></cfif>
 			<button type="button" class="k-button normalFontWeight" id="geoCheck" title="Use a file you uploaded in Files now">Check the file</button>
 		</div>
@@ -58,6 +73,7 @@ plugin (this plugin's PluginContext) and csrfToken, and talks to Plugin.cfc admi
 	<cfset geoClass = HtmlUtilsObj.getKendoClass(geoClass)>
 	<tr data-ig="geoopts"><td colspan="2" class="#geoClass#">
 		<h4 class="adminBlockHeading">What to keep</h4>
+		<div class="geoRows">
 		<div class="geoRow">
 			<label class="geoChoice"><input type="radio" class="k-radio" name="geoEdition" value="city"<cfif geoStatus.edition eq "city"> checked</cfif>><span>City Lite database</span><span class="k-form-hint">About 120 MB on disk. Country, region and city.</span></label>
 			<label class="geoChoice"><input type="radio" class="k-radio" name="geoEdition" value="country"<cfif geoStatus.edition eq "country"> checked</cfif>><span>Country Lite database</span><span class="k-form-hint">Under 10 MB. The country only.</span></label>
@@ -65,8 +81,13 @@ plugin (this plugin's PluginContext) and csrfToken, and talks to Plugin.cfc admi
 		<div class="geoRow">
 			<label class="geoChoice"><input type="radio" class="k-radio" name="geoKeep" value="city"<cfif geoStatus.keep eq "city"> checked</cfif>><span>Keep the country, region and city</span></label>
 			<label class="geoChoice"><input type="radio" class="k-radio" name="geoKeep" value="country"<cfif geoStatus.keep eq "country"> checked</cfif>><span>Keep the country only</span></label>
+		</div>
+		<div class="geoRow">
 			<label class="geoChoice"><input type="checkbox" class="k-checkbox" id="geoCoordinates"<cfif geoStatus.coordinates> checked</cfif>><span>Save coordinates too</span><span class="k-form-hint">The approximate centre of the city or region, for maps. Not where the visitor is. Turning it off removes the saved ones.</span></label>
+		</div>
+		<div class="geoRow">
 			<label class="geoChoice"><input type="checkbox" class="k-checkbox" id="geoAutoUpdate"<cfif geoStatus.autoUpdate> checked</cfif>><span>Check for a new month's file every day</span><span class="k-form-hint">DB-IP puts out a new file each month. Only a new file is downloaded.</span></label>
+		</div>
 		</div>
 		<div class="geoButtons igEndButtons">
 			<button type="button" class="k-button k-primary normalFontWeight" id="geoSave">Save</button>
@@ -79,7 +100,7 @@ plugin (this plugin's PluginContext) and csrfToken, and talks to Plugin.cfc admi
 		<p>#numberFormat(geoStatus.withLocation)# address<cfif geoStatus.withLocation neq 1>es</cfif> with a location &middot;
 		#numberFormat(geoStatus.withoutLocation)# never looked up<cfif geoStatus.backfill> (being looked up now, #numberFormat(500)# a minute)</cfif>.</p>
 		<div class="geoButtons igEndButtons">
-			<button type="button" class="k-button normalFontWeight" id="geoBackfill"<cfif geoStatus.backfill or not geoStatus.withoutLocation or not len(geoStatus.file)> disabled</cfif>>Look up past visitors</button>
+			<button type="button" class="k-button normalFontWeight" id="geoBackfill" data-none="#(geoStatus.withoutLocation and not geoStatus.backfill) ? 0 : 1#"<cfif geoStatus.backfill or not geoStatus.withoutLocation or not len(geoStatus.file)> disabled</cfif>>Look up past visitors</button>
 			<button type="button" class="k-button normalFontWeight" id="geoClear"<cfif not geoStatus.withLocation> disabled</cfif>>Remove all locations</button>
 		</div>
 		<div id="geoPastResult"></div>
@@ -105,11 +126,61 @@ plugin (this plugin's PluginContext) and csrfToken, and talks to Plugin.cfc admi
 		if (on) { button.data("words", button.text()).text(text || button.text()); } else if (button.data("words")) { button.text(button.data("words")); }
 		button.prop("disabled", on);
 	}
+	// The download's progress (2026-12-16): asked for every second while one runs, until it's done, has failed or looks stuck.
+	var watching = false, misses = 0;
+	function mb(bytes) { return (bytes / 1048576).toFixed(1); }
+	function watch() {
+		if (watching) { return; }
+		watching = true; misses = 0;
+		$("#geoUpdate").prop("disabled", true); $("#geoResult").empty();
+		ask("progress");
+	}
+	function ask(action) {
+		send(action, {}, function (r) {
+			if (!document.getElementById("geoProgress")) { watching = false; return; }	// the window was closed
+			if (!r.progress) {
+				// The plugin's own answer (it's off, signed out), or no answer: a few tries, then say so.
+				if (++misses < 5) { setTimeout(function () { ask("progress"); }, 2000); return; }
+				finish(false, r.message);
+				return;
+			}
+			misses = 0;
+			paint(r.progress);
+		});
+	}
+	function paint(p) {
+		var percent = p.total > 0 ? Math.min(100, Math.floor(p.bytes * 100 / p.total)) : 0, words = "Connecting to DB-IP...";
+		if (p.stage === "stuck") { finish(false, p.message); return; }
+		if (p.stage === "failed") { finish(false, p.message); return; }
+		if (!p.running) {
+			if (p.file) {
+				$("#geoInUse").empty().append(document.createTextNode("In use: "), $("<strong></strong>").text(p.file), document.createTextNode(" (" + mb(p.size) + " MB)"));
+				$("#geoBackfill").prop("disabled", $("#geoBackfill").attr("data-none") === "1");
+			}
+			$("#geoSettings .geoLast").remove();
+			finish(true, p.message);
+			return;
+		}
+		if (p.stage === "downloading") { words = p.total > 0 ? "Downloading: " + percent + "% (" + mb(p.bytes) + " of " + mb(p.total) + " MB)" : "Downloading: " + mb(p.bytes) + " MB so far"; }
+		if (p.stage === "unpacking") { words = "Downloaded. Unpacking..."; percent = 100; }
+		if (p.stage === "testing") { words = "Unpacked. Testing the new file..."; percent = 100; }
+		$("#geoProgress").show().find(".geoBar").attr("aria-valuenow", percent).children().css("width", percent + "%");
+		$("#geoProgress .geoProgressText").text(words);
+		setTimeout(function () { ask("progress"); }, 1000);
+	}
+	function finish(ok, message) {
+		watching = false;
+		$("#geoProgress").hide();
+		$("#geoUpdate").prop("disabled", false);
+		show("#geoResult", ok, message);
+	}
 	$("#geoUpdate").on("click", function () {
-		var button = $(this);
-		busy(button, true, "Starting...");
-		send("update", {}, function (r) { button.text(button.data("words")); button.prop("disabled", r.success); show("#geoResult", r.success, r.message); });
+		if (watching) { return; }
+		watching = true; misses = 0;
+		$(this).prop("disabled", true); $("#geoResult").empty(); $("#geoSettings .geoLast.geoError").remove();
+		ask("update");
 	});
+	<cfif geoStatus.updating>watch();</cfif>
 	$("#geoFiles").on("click", function () {
 		try { createAdminInterfaceWindow(137, "plugins/geolocation/data"); } catch (e) { show("#geoResult", false, "Open Tools, Files, and go to plugins/geolocation/data."); }
 	});
@@ -128,6 +199,7 @@ plugin (this plugin's PluginContext) and csrfToken, and talks to Plugin.cfc admi
 			busy(button, false);
 			show("#geoSaveResult", r.success, r.message);
 			if (r.success) { galaxieNotify("Visitor locations", r.message || "Saved.", "info"); }
+			if (r.downloading) { watch(); }
 		});
 	});
 	$("#geoBackfill").on("click", function () {

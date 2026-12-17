@@ -753,9 +753,11 @@ component displayName="Plugins" output="false" hint="Plugins (2026-11-23): finds
 
 	/**
 	 * @hint Downloads a large file straight to disk, for the plugin named. args: url (https, on a host in its plugin.json
-	 * "downloads"), toFile (a file name: it is saved in the plugin's data folder), maxBytes (300 MB), timeout (seconds, 600). Follows
-	 * up to three redirects, each to an allowed host. Returns { status, bytes, file (its full path), error }. Never throws; a
-	 * download that fails or is too large leaves no file.
+	 * "downloads"), toFile (a file name: it is saved in the plugin's data folder), maxBytes (300 MB), timeout (seconds, 600),
+	 * progress (a struct it keeps up to date, 2026-12-16: bytes so far, total when the server says, moved, the time anything last
+	 * arrived; set its cancelled to true to stop). Follows up to three redirects, each to an allowed host. Gives up when nothing
+	 * arrives for 45 seconds. Returns { status, bytes, file (its full path), error }. Never throws; a download that fails or is too
+	 * large leaves no file.
 	 */
 	public struct function download(required string pluginName, required struct args) output="false" {
 		var out = { "status": 0, "bytes": 0, "file": "", "error": "" };
@@ -769,6 +771,8 @@ component displayName="Plugins" output="false" hint="Plugins (2026-11-23): finds
 		var answer = {};
 		var hops = 0;
 		var problem = "";
+		var started = getTickCount();
+		var progress = isStruct(arguments.args.progress ?: "") ? arguments.args.progress : {};
 		if (not reFind("^[A-Za-z0-9][A-Za-z0-9._-]{0,150}$", fileName) or find("..", fileName)) {
 			out.error = "That file name can't be used.";
 			return out;
@@ -793,19 +797,20 @@ component displayName="Plugins" output="false" hint="Plugins (2026-11-23): finds
 				if (fileExists(target)) {
 					fileDelete(target);
 				}
-				cfhttp(method="GET", url=address, timeout=timeout, redirect=false, throwOnError=false, getAsBinary="yes", result="answer", path=folder, file=fileName) {
-					cfhttpparam(type="header", name="User-Agent", value="Galaxie-Blog/" & application.blog.getVersion());
-				}
-				out.status = val(listFirst(answer.statusCode ?: "0", " "));
+				progress.moved = now();
+				answer = fetchToFile(address, target, maxBytes, timeout - int((getTickCount() - started) / 1000), progress);
+				out.status = answer.status;
 				if (listFind("301,302,303,307,308", out.status) and hops lt 3) {
 					hops++;
-					address = toString(answer.responseHeader.location ?: "");
+					address = answer.location;
 					continue;
 				}
 				break;
 			}
-			if (out.status neq 200) {
-				out.error = out.status eq 0 ? (len(answer.errorDetail ?: "") ? answer.errorDetail : "No answer from " & hostOf(address) & ".") : hostOf(address) & " answered " & (answer.statusCode ?: out.status) & ".";
+			if (len(answer.error)) {
+				out.error = answer.error;
+			} else if (out.status neq 200) {
+				out.error = hostOf(address) & " answered " & out.status & ".";
 			} else if (not fileExists(target)) {
 				out.error = "The file wasn't saved in " & folder & ".";
 			} else {
@@ -821,6 +826,128 @@ component displayName="Plugins" output="false" hint="Plugins (2026-11-23): finds
 			try { fileDelete(target); } catch (any cleanError) {}
 		}
 		return out;
+	}
+
+	/**
+	 * @hint One request of download(), read a part at a time so its progress can be shown (cfhttp says nothing until it's done).
+	 * Returns { status, location, error }.
+	 */
+	private struct function fetchToFile(required string address, required string target, required numeric maxBytes, required numeric seconds, required struct progress) output="false" {
+		var out = { "status": 0, "location": "", "error": "" };
+		var ends = getTickCount() + max(1, arguments.seconds) * 1000;
+		var connection = "";
+		var input = "";
+		var output = "";
+		var part = "";
+		var bytes = 0;
+		var total = 0;
+		try {
+			connection = createObject("java", "java.net.URL").init(arguments.address).openConnection();
+			callConnection(connection, "setConnectTimeout", ["int"], [javaCast("int", 20000)]);
+			callConnection(connection, "setReadTimeout", ["int"], [javaCast("int", 45000)]);
+			callConnection(connection, "setInstanceFollowRedirects", ["boolean"], [javaCast("boolean", false)]);
+			callConnection(connection, "setRequestProperty", ["java.lang.String", "java.lang.String"], ["User-Agent", "Galaxie-Blog/" & application.blog.getVersion()]);
+			out.status = callConnection(connection, "getResponseCode");
+			out.location = callConnection(connection, "getHeaderField", ["java.lang.String"], ["Location"]) ?: "";
+			if (out.status neq 200) {
+				return out;
+			}
+			total = max(0, val(callConnection(connection, "getContentLengthLong")));
+			if (total gt arguments.maxBytes) {
+				out.error = "The file is larger than " & numberFormat(arguments.maxBytes / 1048576) & " MB.";
+				return out;
+			}
+			arguments.progress.bytes = 0;
+			arguments.progress.total = total;
+			arguments.progress.moved = now();
+			input = createObject("java", "java.io.BufferedInputStream").init(callConnection(connection, "getInputStream"), javaCast("int", 65536));
+			output = createObject("java", "java.io.FileOutputStream").init(createObject("java", "java.io.File").init(arguments.target));
+			while (true) {
+				part = input.readNBytes(javaCast("int", 262144));
+				if (arrayLen(part) eq 0) {
+					break;
+				}
+				if (structKeyExists(arguments.progress, "cancelled")) {
+					out.error = "It was stopped.";
+					break;
+				}
+				output.write(part);
+				bytes += arrayLen(part);
+				arguments.progress.bytes = bytes;
+				arguments.progress.moved = now();
+				if (bytes gt arguments.maxBytes) {
+					out.error = "The file is larger than " & numberFormat(arguments.maxBytes / 1048576) & " MB.";
+					break;
+				}
+				if (getTickCount() gt ends) {
+					out.error = "It took too long.";
+					break;
+				}
+			}
+			if (not len(out.error) and total and bytes neq total) {
+				out.error = "Only " & numberFormat(bytes / 1048576, "0.0") & " of " & numberFormat(total / 1048576, "0.0") & " MB arrived.";
+			}
+		} catch (any fetchError) {
+			out.error = fetchProblem(fetchError, hostOf(arguments.address), bytes);
+		} finally {
+			if (isObject(output)) { try { output.close(); } catch (any closeError) {} }
+			if (isObject(input)) { try { input.close(); } catch (any closeError) {} }
+			if (isObject(connection)) { try { callConnection(connection, "disconnect"); } catch (any closeError) {} }
+		}
+		return out;
+	}
+
+	private string function fetchProblem(required any error, required string host, required numeric bytes) output="false" hint="Why a download stopped, in plain words." {
+		var kind = toString(arguments.error.type ?: "");
+		var message = toString(arguments.error.message ?: "");
+		// ColdFusion gives the reflection error, with Java's own one inside it.
+		if (findNoCase("InvocationTargetException", kind)) {
+			try {
+				kind = arguments.error.getCause().getClass().getName();
+				message = arguments.error.getCause().getMessage() ?: "";
+			} catch (any noCause) {}
+		}
+		if (findNoCase("UnknownHost", kind)) {
+			return "The server name " & arguments.host & " couldn't be found.";
+		}
+		if (findNoCase("SocketTimeout", kind)) {
+			return arguments.bytes ? arguments.host & " stopped sending." : arguments.host & " didn't answer. A firewall on this server may be blocking it.";
+		}
+		if (findNoCase("ConnectException", kind) or findNoCase("NoRouteToHost", kind)) {
+			return "This server couldn't connect to " & arguments.host & " (" & message & ").";
+		}
+		return len(message) ? message : kind;
+	}
+
+	/**
+	 * @hint Calls a method of a Java connection through its public class: ColdFusion can't call methods on the class Java really
+	 * uses for https, which Java keeps to itself. types: the Java names of the method's parameters.
+	 */
+	private any function callConnection(required any connection, required string method, array types = [], array values = []) output="false" {
+		var arrays = createObject("java", "java.lang.reflect.Array");
+		var classes = createObject("java", "java.lang.Class");
+		var args = arrays.newInstance(classes.forName("java.lang.Object"), javaCast("int", arrayLen(arguments.values)));
+		var candidate = "";
+		var wanted = "";
+		var same = false;
+		var i = 0;
+		for (i = 1; i lte arrayLen(arguments.values); i++) {
+			arrays.set(args, javaCast("int", i - 1), arguments.values[i]);
+		}
+		for (candidate in classes.forName("java.net.HttpURLConnection").getMethods()) {
+			if (candidate.getName() neq arguments.method) {
+				continue;
+			}
+			wanted = candidate.getParameterTypes();
+			same = arrayLen(wanted) eq arrayLen(arguments.types);
+			for (i = 1; same and i lte arrayLen(arguments.types); i++) {
+				same = wanted[i].getName() eq arguments.types[i];
+			}
+			if (same) {
+				return candidate.invoke(arguments.connection, args);
+			}
+		}
+		throw(message="java.net.HttpURLConnection has no " & arguments.method & ".");
 	}
 
 	/**

@@ -138,10 +138,15 @@ component output="false" {
 			case "save":
 				return saveSettings(arguments.data);
 			case "update":
-				variables.plugin.setSetting("updateRequested", "1");
-				return { "success": true, "message": variables.plugin.timersRunning()
-					? "The download starts within a minute. This card shows how it went when you open it again."
-					: "The download starts with the next page view of the blog (its timers aren't running on a schedule)." };
+				// At once (2026-12-16), not with the next minute's timer: the card shows how it goes.
+				startUpdate();
+				return { "success": true, "progress": getProgress() };
+			case "progress":
+				// Asked for and not started yet (the plugin was just turned on, or City/Country was changed): start it now.
+				if (variables.plugin.getSetting("updateRequested", "") eq "1") {
+					startUpdate();
+				}
+				return { "success": true, "progress": getProgress() };
 			case "check":
 				request.galaxieGeoCheckNow = true;
 				try {
@@ -195,7 +200,7 @@ component output="false" {
 			"lastCheck": variables.plugin.getSetting("lastCheck", ""),
 			"lastResult": variables.plugin.getSetting("lastResult", ""),
 			"lastError": variables.plugin.getSetting("lastError", ""),
-			"updating": variables.plugin.getSetting("updateRequested", "") eq "1" or isRunning(),
+			"updating": variables.plugin.getSetting("updateRequested", "") eq "1" or isUnfinished(),
 			"backfill": variables.plugin.getSetting("backfill", "") eq "1",
 			"withoutLocation": withoutLocation,
 			"withLocation": withLocation,
@@ -220,7 +225,7 @@ component output="false" {
 		forgetSettings();
 		if (changedEdition) {
 			variables.plugin.setSetting("updateRequested", "1");
-			return { "success": true, "message": "Saved. The " & (wanted eq "city" ? "City" : "Country") & " Lite file downloads within a minute." };
+			return { "success": true, "message": "Saved. The " & (wanted eq "city" ? "City" : "Country") & " Lite file is downloading now.", "downloading": true };
 		}
 		return { "success": true, "message": "Saved. It applies to addresses logged from now on." };
 	}
@@ -237,29 +242,79 @@ component output="false" {
 		return not isDate(last) or dateDiff("h", parseDateTime(last), now()) ge 24;
 	}
 
+	/**
+	 * @hint How the download is going (2026-12-16, owner: "a status indicator showing the download completion"): kept in memory by
+	 * runUpdate(), read every second by the card. { id, stage: connecting, downloading, unpacking, testing, done or failed, bytes,
+	 * total, moved: when it last got further, message }.
+	 */
+	private struct function progressNow() {
+		return isStruct(application.galaxieGeoProgress ?: "") ? application.galaxieGeoProgress : { "id": "", "stage": "", "bytes": 0, "total": 0, "moved": now(), "message": "" };
+	}
+
+	// Not ended, whether it still gets further or not.
+	private boolean function isUnfinished() {
+		return listFind("connecting,downloading,unpacking,testing", progressNow().stage) gt 0;
+	}
+
+	// Nothing has happened for a minute (a server that blocks downloads is noticed sooner: Plugins.cfc download gives up by itself).
+	private boolean function isStuck() {
+		return isUnfinished() and dateDiff("s", progressNow().moved, now()) ge 60;
+	}
+
 	private boolean function isRunning() {
-		return isDate(application.galaxieGeoDownloading ?: "") and dateDiff("n", application.galaxieGeoDownloading, now()) lt 60;
+		return isUnfinished() and not isStuck();
+	}
+
+	public struct function getProgress() {
+		var progress = progressNow();
+		var stuck = isStuck();
+		var file = currentFile(variables.plugin);
+		var why = { "connecting": "The server hasn't reached download.db-ip.com. A firewall may be blocking it.", "downloading": "DB-IP stopped sending the file.",
+			"unpacking": "The file can't be unpacked in " & variables.plugin.dataFolder() & ". The disk may be full.", "testing": "The new file is taking too long to open." };
+		return {
+			"stage": stuck ? "stuck" : progress.stage,
+			"running": isRunning(),
+			"bytes": progress.bytes,
+			"total": progress.total,
+			"message": stuck ? "It looks stuck: nothing has happened for " & dateDiff("n", progress.moved, now()) & " min. " & why[progress.stage] & " You can press Update now to try again." : progress.message,
+			"file": file,
+			"size": len(file) and fileExists(variables.plugin.dataFolder() & file) ? getFileInfo(variables.plugin.dataFolder() & file).size : 0
+		};
+	}
+
+	private void function step(required struct progress, required string stage, string message = "") {
+		arguments.progress.message = arguments.message;
+		arguments.progress.moved = now();
+		arguments.progress.stage = arguments.stage;
 	}
 
 	/**
 	 * @hint Starts the update in a thread of its own, so a download of a few minutes doesn't hold up the other plugins' timers.
 	 */
 	private void function startUpdate() {
-		if (isRunning()) {
-			return;
+		lock name="galaxieGeoUpdate_#application.applicationName#" type="exclusive" timeout="10" {
+			if (isRunning()) {
+				// What was asked for while one runs (the other edition) is started when this one has ended.
+				return;
+			}
+			// One that got stuck stops by itself if it ever wakes up.
+			if (isUnfinished()) {
+				application.galaxieGeoProgress.cancelled = true;
+			}
+			application.galaxieGeoProgress = { "id": lCase(left(replace(createUUID(), "-", "", "all"), 8)), "stage": "connecting", "bytes": 0, "total": 0, "moved": now(), "message": "" };
 		}
-		application.galaxieGeoDownloading = now();
 		variables.plugin.setSetting("updateRequested", "");
 		variables.plugin.setSetting("lastCheck", isoStamp(now()));
 		// The thread shares this component's variables (variables.plugin); nothing is passed as an attribute, which some engines copy.
-		thread name="galaxieGeoUpdate_#replace(createUUID(), '-', '', 'all')#" action="run" {
-			try {
+		try {
+			thread name="galaxieGeoUpdate_#replace(createUUID(), '-', '', 'all')#" action="run" {
 				runUpdate();
-			} catch (any updateError) {
-				try { fail("The update failed: " & updateError.message); } catch (any ignore) {}
-			} finally {
-				structDelete(application, "galaxieGeoDownloading");
 			}
+		} catch (any threadError) {
+			// Adobe ColdFusion can't start a thread from a thread, and the minute's work runs in one when a page view starts it
+			// (Plugins.cfc runTicksIfLate): the first download on GA never started (2026-12-16). That is in the background already,
+			// so the download runs right here. The next minute's work of this plugin is skipped until it's done; the others' isn't.
+			runUpdate();
 		}
 	}
 
@@ -267,36 +322,70 @@ component output="false" {
 	 * @hint Finds this month's file (or last month's, early in a month), and downloads it when it's newer than the one in use.
 	 */
 	public void function runUpdate() {
+		var progress = progressNow();
+		var problem = "";
+		setting requesttimeout="1800";
+		try {
+			problem = getNewest(progress);
+		} catch (any updateError) {
+			problem = "The update failed: " & updateError.message;
+		}
+		if (structKeyExists(progress, "cancelled")) {
+			return;
+		}
+		if (len(problem)) {
+			try { fail(problem); } catch (any ignore) {}
+			step(progress, "failed", problem);
+		} else {
+			step(progress, "done", variables.plugin.getSetting("lastResult", ""));
+		}
+	}
+
+	private string function getNewest(required struct progress) hint="runUpdate()'s work. Returns what went wrong, or nothing." {
 		var file = "";
 		var candidate = "";
 		var check = {};
 		var got = {};
 		var months = [now(), dateAdd("m", -1, now())];
 		var when = "";
-		setting requesttimeout="1800";
 		for (when in months) {
 			candidate = "dbip-" & edition() & "-lite-" & year(when) & "-" & two(month(when)) & ".mmdb";
 			check = variables.plugin.http({ url: variables.downloadHost & candidate & ".gz", method: "HEAD", timeout: 20 });
+			arguments.progress.moved = now();
 			if (check.status eq 200) {
 				file = candidate;
 				break;
 			}
+			// No answer at all (ColdFusion calls a time-out 408): last month's address won't answer either.
+			if (noAnswer(check.status)) {
+				break;
+			}
 		}
 		if (not len(file)) {
-			fail(len(check.error ?: "") ? "DB-IP couldn't be reached: " & check.error : "DB-IP's file for this month isn't out yet (it answered " & check.status & ").");
-			return;
+			return noAnswer(check.status) ? "DB-IP (download.db-ip.com) couldn't be reached" & (len(check.error ?: "") ? ": " & reReplace(check.error, "\.+$", "") : "") & ". If the server can't download, upload the file in Files instead."
+				: "DB-IP's file for this month isn't out yet (it answered " & check.status & ").";
 		}
 		// The same month under a second name (install) is the same file: without this it was downloaded again every day.
 		if (file eq reReplace(currentFile(variables.plugin), "-[0-9a-f]{6}\.mmdb$", ".mmdb")) {
 			done("Checked " & stamp(now()) & ": " & file & " is the newest.");
-			return;
+			return "";
 		}
-		got = variables.plugin.download({ url: variables.downloadHost & file & ".gz", toFile: file & ".gz.part", maxBytes: 300 * 1024 * 1024, timeout: 1500 });
+		step(arguments.progress, "downloading");
+		// A name of its own for each try, so one that got stuck can't write in it.
+		got = variables.plugin.download({ url: variables.downloadHost & file & ".gz", toFile: file & "-" & arguments.progress.id & ".gz.part", maxBytes: 300 * 1024 * 1024, timeout: 1500, progress: arguments.progress });
 		if (len(got.error)) {
-			fail("The download didn't finish: " & got.error & " If the server can't download, upload the file in Files instead.");
-			return;
+			return "The download didn't finish: " & got.error & " If the server can't download, upload the file in Files instead.";
 		}
-		install(got.file, file);
+		if (structKeyExists(arguments.progress, "cancelled")) {
+			try { fileDelete(got.file); } catch (any cleanError) {}
+			return "";
+		}
+		install(got.file, file, arguments.progress);
+		return "";
+	}
+
+	private boolean function noAnswer(required numeric status) {
+		return listFind("0,408", arguments.status) gt 0;
 	}
 
 	/**
@@ -338,14 +427,15 @@ component output="false" {
 	/**
 	 * @hint Unpacks (when it's .gz) and tests a new file, then puts it in use under its final name. The old one is deleted later.
 	 */
-	private void function install(required string source, required string finalName) {
+	private void function install(required string source, required string finalName, struct progress = {}) {
 		var folder = variables.plugin.dataFolder();
 		var temp = folder & "incoming-" & replace(createUUID(), "-", "", "all") & ".mmdb.part";
 		var test = "";
 		var meta = "";
 		try {
 			if (reFindNoCase("\.gz(\.part)?$", arguments.source)) {
-				gunzip(arguments.source, temp);
+				step(arguments.progress, "unpacking");
+				gunzip(arguments.source, temp, arguments.progress);
 			} else {
 				moveFile(arguments.source, temp);
 			}
@@ -355,6 +445,7 @@ component output="false" {
 			}
 			// Its final name before it is opened (2026-12-16): Windows keeps a file that was opened locked for a while, also after
 			// it is closed, so it couldn't be renamed after the test. It isn't in use until currentFile names it, below.
+			step(arguments.progress, "testing");
 			application.galaxieGeoInstalling = arguments.finalName;
 			moveFile(temp, folder & arguments.finalName);
 			test = openFile(folder & arguments.finalName);
@@ -399,9 +490,10 @@ component output="false" {
 		return false;
 	}
 
-	private void function gunzip(required string source, required string target) {
+	private void function gunzip(required string source, required string target, struct progress = {}) {
 		var input = createObject("java", "java.util.zip.GZIPInputStream").init(createObject("java", "java.io.FileInputStream").init(createObject("java", "java.io.File").init(arguments.source)), javaCast("int", 65536));
 		var output = "";
+		var part = "";
 		if (fileExists(arguments.target)) {
 			fileDelete(arguments.target);
 		}
@@ -409,7 +501,14 @@ component output="false" {
 			// A File, not a path: BoxLang can't tell FileOutputStream(String) from FileOutputStream(File) apart.
 			output = createObject("java", "java.io.FileOutputStream").init(createObject("java", "java.io.File").init(arguments.target));
 			try {
-				input.transferTo(output);
+				while (true) {
+					part = input.readNBytes(javaCast("int", 1048576));
+					if (arrayLen(part) eq 0) {
+						break;
+					}
+					output.write(part);
+					arguments.progress.moved = now();
+				}
 			} finally {
 				output.close();
 			}
@@ -432,11 +531,8 @@ component output="false" {
 		var folder = variables.plugin.dataFolder();
 		var keep = currentFile(variables.plugin);
 		var row = "";
-		if (not len(keep)) {
-			return;
-		}
 		for (row in directoryList(folder, false, "query", "", "name asc", "file")) {
-			if (row.name neq keep and row.name neq (application.galaxieGeoInstalling ?: "") and (reFindNoCase("\.mmdb$", row.name) or (reFindNoCase("\.part$", row.name) and dateDiff("h", row.dateLastModified, now()) ge 2 and not isRunning()))) {
+			if (row.name neq keep and row.name neq (application.galaxieGeoInstalling ?: "") and ((len(keep) and reFindNoCase("\.mmdb$", row.name)) or (reFindNoCase("\.part$", row.name) and dateDiff("h", row.dateLastModified, now()) ge 2 and not isRunning()))) {
 				try { fileDelete(folder & row.name); } catch (any lockedError) {}
 			}
 		}
