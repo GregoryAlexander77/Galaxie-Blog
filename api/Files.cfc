@@ -122,9 +122,10 @@ component displayName="Files" extends="ApiBase" output="false" hint="The file ma
 		return answer(files().reloadPlugins());
 	}
 
-	remote string function downloadTicket(string csrfToken = "", string paths = "[]") returnformat="plain" output="false" hint="A one-time link for a download, good for a minute." {
+	remote string function downloadTicket(string csrfToken = "", string paths = "[]") returnformat="plain" output="false" hint="Makes the download (a zip for folders or several files) and a one-time link for it, good for a minute." {
 		var stop = gate(arguments.csrfToken);
 		if (len(stop)) { return stop; }
+		setting requesttimeout="600";
 		return answer(files().downloadTicket(pathsOf(arguments.paths)));
 	}
 

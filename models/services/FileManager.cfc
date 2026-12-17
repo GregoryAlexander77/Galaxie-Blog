@@ -840,11 +840,13 @@ component displayName="FileManager" output="false" hint="The file manager (Tools
 	}
 
 	/* ****************************************************************************************************************
-		Downloads: a one-time ticket, made by a POST with the CSRF token, good for a minute.
+		Downloads: a one-time ticket, made by a POST with the CSRF token, good for a minute. The POST makes the zip too
+		(2026-12-16), so the window can say what went wrong; the browser's own download couldn't.
 	***************************************************************************************************************** */
 
-	public struct function downloadTicket(required array rels) output="false" hint="{ success, ticket, message }" {
+	public struct function downloadTicket(required array rels) output="false" hint="{ success, ticket, fileName, size, message }. An empty path is the whole blog." {
 		var c = context();
+		var ready = {};
 		var picked = [];
 		var p = "";
 		var ticket = lCase(replace(createUUID(), "-", "", "all")) & lCase(replace(createUUID(), "-", "", "all"));
@@ -878,13 +880,34 @@ component displayName="FileManager" output="false" hint="The file manager (Tools
 		if (not structKeyExists(session, "fileManagerTickets")) {
 			session.fileManagerTickets = {};
 		}
-		session.fileManagerTickets[ticket] = { "paths": picked, "until": dateAdd("n", 1, now()) };
-		return { "success": true, "ticket": ticket, "message": "" };
+		ready = makeDownload(picked, ticket, c);
+		if (not ready.success) {
+			return ready;
+		}
+		session.fileManagerTickets[ticket] = { "ready": ready, "until": dateAdd("n", 1, now()) };
+		return { "success": true, "ticket": ticket, "fileName": ready.fileName, "size": javaCast("long", getFileInfo(ready.path).size), "message": "" };
 	}
 
-	public struct function takeTicket(required string ticket) output="false" hint="The download a ticket stands for, made ready: { success, path, fileName, temporary, message }. The ticket is used up." {
+	public struct function takeTicket(required string ticket) output="false" hint="The download a ticket stands for: { success, path, fileName, temporary, message }. The ticket is used up." {
 		var t = {};
-		var c = context();
+		if (not structKeyExists(session, "fileManagerTickets") or not structKeyExists(session.fileManagerTickets, arguments.ticket)) {
+			return { "success": false, "message": "That download link has been used or has run out. Press Download again." };
+		}
+		t = session.fileManagerTickets[arguments.ticket];
+		structDelete(session.fileManagerTickets, arguments.ticket);
+		if (dateCompare(now(), t.until) gt 0) {
+			if (t.ready.temporary and fileExists(t.ready.path)) {
+				fileDelete(t.ready.path);
+			}
+			return { "success": false, "message": "That download link has run out. Press Download again." };
+		}
+		if (not fileExists(t.ready.path)) {
+			return { "success": false, "message": "That file isn't there any more. Press Download again." };
+		}
+		return t.ready;
+	}
+
+	private struct function makeDownload(required array paths, required string ticket, required struct c) output="false" hint="One file as it is, or a zip in the temp folder: { success, path, fileName, temporary, message }." {
 		var work = "";
 		var zipPath = "";
 		var p = "";
@@ -892,24 +915,25 @@ component displayName="FileManager" output="false" hint="The file manager (Tools
 		var copied = 0;
 		var f = "";
 		var found = [];
-		if (not structKeyExists(session, "fileManagerTickets") or not structKeyExists(session.fileManagerTickets, arguments.ticket)) {
-			return { "success": false, "message": "That download link has been used or has run out. Press Download again." };
-		}
-		t = session.fileManagerTickets[arguments.ticket];
-		structDelete(session.fileManagerTickets, arguments.ticket);
-		if (dateCompare(now(), t.until) gt 0) {
-			return { "success": false, "message": "That download link has run out. Press Download again." };
-		}
+		var old = "";
+		var inZip = "";
 		// One file: sent as it is.
-		if (arrayLen(t.paths) eq 1 and left(t.paths[1], 9) neq "@backups/" and fileExists(fullPath(t.paths[1]))) {
-			logAction("download", t.paths[1], getFileInfo(fullPath(t.paths[1])).size, "", "");
-			return { "success": true, "path": fullPath(t.paths[1]), "fileName": listLast(t.paths[1], "/"), "temporary": false };
+		if (arrayLen(arguments.paths) eq 1 and left(arguments.paths[1], 9) neq "@backups/" and fileExists(fullPath(arguments.paths[1]))) {
+			logAction("download", arguments.paths[1], getFileInfo(fullPath(arguments.paths[1])).size, "", "");
+			return { "success": true, "path": fullPath(arguments.paths[1]), "fileName": listLast(arguments.paths[1], "/"), "temporary": false };
+		}
+		// Zips that were made and never fetched.
+		old = directoryList(getTempDirectory(), false, "query", "galaxie-files-*.zip");
+		cfloop(query="old") {
+			if (reFind("^galaxie-files-[a-f0-9]{64}\.zip$", old.name) and dateDiff("n", old.dateLastModified, now()) gt 60) {
+				try { fileDelete(getTempDirectory() & old.name); } catch (any inUse) {}
+			}
 		}
 		// Anything else: a zip, made in the temp folder and deleted after it is sent. Hidden files are left out of folders.
 		work = getTempDirectory() & "galaxie-files-download-" & arguments.ticket;
 		cfdirectory(action="create", directory=work, recurse="true");
 		try {
-			for (p in t.paths) {
+			for (p in arguments.paths) {
 				if (left(p, 9) eq "@backups/") {
 					copyFolder(backupSetPath(mid(p, 10, 100)), work & "/backup-" & mid(p, 10, 100));
 					continue;
@@ -923,23 +947,27 @@ component displayName="FileManager" output="false" hint="The file manager (Tools
 				found = directoryList(fullPath(p), true, "path", "", "", "file");
 				for (f in found) {
 					local.rel = relOf(f);
-					if (canDownload(local.rel, c)) {
+					if (canDownload(local.rel, arguments.c)) {
 						total += getFileInfo(f).size;
 						if (total gt variables.maxDownloadBytes) {
 							return { "success": false, "message": "That is more than 500 MB. Download a smaller folder or fewer files." };
 						}
-						copyOne(f, work & "/" & listLast(p, "/") & "/" & mid(local.rel, len(p) + 2, len(local.rel)));
+						inZip = len(p) ? listLast(p, "/") & "/" & mid(local.rel, len(p) + 2, len(local.rel)) : "blog/" & local.rel;
+						copyOne(f, work & "/" & inZip);
 						copied++;
 					}
 				}
+			}
+			if (not copied and not reFind("@backups/", arrayToList(arguments.paths))) {
+				return { "success": false, "message": "There are no files in it to download." };
 			}
 			zipPath = getTempDirectory() & "galaxie-files-" & arguments.ticket & ".zip";
 			zipFolder(work, zipPath);
 		} finally {
 			try { directoryDelete(work, true); } catch (any cleanError) {}
 		}
-		logAction("download-zip", arrayToList(t.paths, ", "), total, "", copied & " files");
-		return { "success": true, "path": zipPath, "fileName": (arrayLen(t.paths) eq 1 ? reReplace(listLast(t.paths[1], "/"), "^@backups/", "backup-") : "galaxie-files") & "-" & dateFormat(now(), "yyyy-mm-dd") & ".zip", "temporary": true };
+		logAction("download-zip", arrayLen(arguments.paths) eq 1 and not len(arguments.paths[1]) ? "(the whole blog)" : arrayToList(arguments.paths, ", "), total, "", copied & " files");
+		return { "success": true, "path": zipPath, "fileName": (arrayLen(arguments.paths) eq 1 ? (len(arguments.paths[1]) ? reReplace(listLast(arguments.paths[1], "/"), "^@backups/", "backup-") : "blog") : "galaxie-files") & "-" & dateFormat(now(), "yyyy-mm-dd") & ".zip", "temporary": true };
 	}
 
 	/* Zips are read and written with java.util.zip, the same on Adobe ColdFusion, Lucee and BoxLang. */

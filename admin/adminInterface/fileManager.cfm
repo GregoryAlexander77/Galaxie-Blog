@@ -20,7 +20,14 @@ callout (the blog's own, blockquote.k-notification-info) when a view would be em
 	#fm { display: flex; flex-direction: column; height: 100%; min-height: 420px; font-size: 14px; }
 	#fm .fmBar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 8px 10px; border-bottom: 1px solid rgba(128,128,128,.35); }
 	#fm .fmBar .k-button { padding: 4px 10px; }
-	#fm .fmBar .k-button .fontAwesomeIcon { margin-right: 5px; }
+	/* An icon or a file type, then its name: one rule for every such pair (2026-12-16, owner), so the gap never depends on a space in
+	   the markup. In a list, the folder's icon is as wide as a file type, so all names start in one column. */
+	#fm .fmPair { display: inline-flex; align-items: center; gap: 7px; }
+	#fm .fmPair > .fontAwesomeIcon, #fm .fmPair > .fmExt { flex: 0 0 auto; margin: 0; }
+	#fm .fmPair > .fmText { min-width: 0; }
+	#fm .fmName .fmPair { display: flex; }
+	#fm .fmName .fmPair > .fontAwesomeIcon, #fm .fmName .fmPair > .fmExt { box-sizing: border-box; width: 48px; text-align: center; }
+	#fm .fmName .fmPair > .fmExt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 	#fm .fmBar .fmGap { flex: 1 1 auto; }
 	#fm .fmBar input.fmSearch { width: 170px; max-width: 40vw; }
 	#fm .fmGroup { display: inline-flex; }
@@ -41,7 +48,7 @@ callout (the blog's own, blockquote.k-notification-info) when a view would be em
 	#fm .fmTree li > div.k-state-selected { font-weight: 600; }
 	#fm .fmTree li > div.fmDropHere { outline: 2px dashed currentColor; }
 	#fm .fmTree .fmToggle { display: inline-block; width: 14px; opacity: .7; }
-	#fm .fmTree .fmFolderIcon, #fm .fmTile .fmFolderIcon { color: #e3a21a; margin-right: 5px; }
+	#fm .fmFolderIcon { color: #e3a21a; }
 	#fm .fmTree .fmLocked { opacity: .6; }
 	#fm .fmFiles { position: relative; height: 100%; }
 	#fm table.fmTable { width: 100%; border-collapse: collapse; }
@@ -49,7 +56,7 @@ callout (the blog's own, blockquote.k-notification-info) when a view would be em
 	#fm table.fmTable td { padding: 5px 8px; border-bottom: 1px solid rgba(128,128,128,.18); white-space: nowrap; }
 	#fm table.fmTable td.fmName { white-space: normal; word-break: break-all; }
 	#fm table.fmTable tr.fmRow { cursor: default; }
-	#fm .fmExt { display: inline-block; min-width: 34px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 3px; padding: 1px 4px; color: #fff; background: #6c757d; margin-right: 6px; }
+	#fm .fmExt { display: inline-block; min-width: 34px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 3px; padding: 1px 4px; color: #fff; background: #6c757d; }
 	#fm .fmExt.code { background: #c41a10; } #fm .fmExt.media { background: #1d6fa8; } #fm .fmExt.refused { background: #555; }
 	#fm .fmTiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 10px; padding: 10px; }
 	#fm .fmTile { border: 1px solid rgba(128,128,128,.3); border-radius: 4px; padding: 8px; text-align: center; word-break: break-all; font-size: 12px; cursor: default; }
@@ -70,6 +77,10 @@ callout (the blog's own, blockquote.k-notification-info) when a view would be em
 	#fm .fmDetails ul { margin: 0; padding-left: 1.1em; }
 	#fm .fmStatus { padding: 6px 12px; border-top: 1px solid rgba(128,128,128,.35); font-size: 13px; min-height: 30px; }
 	#fm .fmStatus.fmOk { border-left: 4px solid #37b400; } #fm .fmStatus.fmBad { border-left: 4px solid #c41a10; }
+	#fm .fmStatus.fmOk { background: rgba(55,180,0,.14); } #fm .fmStatus.fmBad { background: rgba(196,26,16,.14); }
+	#fm .fmStatus.fmBusy { border-left: 4px solid #1d6fa8; background: rgba(29,111,168,.14); }
+	#fm .fmStatus.fmBusy::before { content: ""; display: inline-block; width: 11px; height: 11px; margin-right: 8px; vertical-align: -1px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: fmSpin .8s linear infinite; }
+	@keyframes fmSpin { to { transform: rotate(360deg); } }
 	#fm .fmProgress { height: 4px; background: #1d6fa8; width: 0; transition: width .2s; }
 	/* The window's own panels (a code, a zip's preview, settings, backups, the log): over the files, inside the window. */
 	#fm .fmModal { display: none; position: absolute; inset: 0; z-index: 20; background: rgba(0,0,0,.35); }
@@ -89,21 +100,21 @@ callout (the blog's own, blockquote.k-notification-info) when a view would be em
 <cfoutput>
 <div id="fm">
 	<div class="fmBar">
-		<button type="button" class="k-button" data-act="newFolder" title="A new folder here"><i class="fontAwesomeIcon fas fa-folder-plus"></i><span class="fmLabel">New Folder</span></button>
-		<button type="button" class="k-button k-primary" data-act="upload" title="Upload files here (or drop them on the files)"><i class="fontAwesomeIcon fas fa-upload"></i><span class="fmLabel">Upload</span></button>
-		<button type="button" class="k-button" data-act="download" title="Download the files or folders picked (several come as a zip)"><i class="fontAwesomeIcon fas fa-download"></i><span class="fmLabel">Download</span></button>
-		<button type="button" class="k-button" data-act="rename" title="Rename the file or folder picked"><i class="fontAwesomeIcon fas fa-i-cursor"></i><span class="fmLabel">Rename</span></button>
-		<button type="button" class="k-button" data-act="delete" title="Delete what is picked (files are backed up first)"><i class="fontAwesomeIcon fas fa-trash-alt"></i><span class="fmLabel">Delete</span></button>
-		<button type="button" class="k-button" data-act="clearCache" title="Clear ColdFusion's template cache for the files or folders picked"><i class="fontAwesomeIcon fas fa-broom"></i><span class="fmLabel">Clear Cache</span></button>
+		<button type="button" class="k-button fmPair" data-act="newFolder" title="A new folder here"><i class="fontAwesomeIcon fas fa-folder-plus"></i><span class="fmText fmLabel">New Folder</span></button>
+		<button type="button" class="k-button k-primary fmPair" data-act="upload" title="Upload files here (or drop them on the files)"><i class="fontAwesomeIcon fas fa-upload"></i><span class="fmText fmLabel">Upload</span></button>
+		<button type="button" class="k-button fmPair" data-act="download" title="Download what is picked, or this whole folder when nothing is picked. Folders and several files come as a zip."><i class="fontAwesomeIcon fas fa-download"></i><span class="fmText fmLabel">Download</span></button>
+		<button type="button" class="k-button fmPair" data-act="rename" title="Rename the file or folder picked"><i class="fontAwesomeIcon fas fa-i-cursor"></i><span class="fmText fmLabel">Rename</span></button>
+		<button type="button" class="k-button fmPair" data-act="delete" title="Delete what is picked (files are backed up first)"><i class="fontAwesomeIcon fas fa-trash-alt"></i><span class="fmText fmLabel">Delete</span></button>
+		<button type="button" class="k-button fmPair" data-act="clearCache" title="Clear ColdFusion's template cache for the files or folders picked"><i class="fontAwesomeIcon fas fa-broom"></i><span class="fmText fmLabel">Clear Cache</span></button>
 		<span class="fmGroup">
 			<button type="button" class="k-button" data-act="viewTiles" title="Tiles"><i class="fontAwesomeIcon fas fa-th-large"></i></button>
 			<button type="button" class="k-button" data-act="viewList" title="List"><i class="fontAwesomeIcon fas fa-list"></i></button>
 		</span>
 		<span class="fmGap"></span>
 		<input type="search" class="k-textbox fmSearch" placeholder="Search this folder" aria-label="Search this folder">
-		<button type="button" class="k-button" data-act="backups" data-owner="1" title="Backups and content exports"><i class="fontAwesomeIcon fas fa-history"></i><span class="fmLabel">Backups</span></button>
-		<button type="button" class="k-button" data-act="log" title="Who changed what"><i class="fontAwesomeIcon fas fa-clipboard-list"></i><span class="fmLabel">Log</span></button>
-		<button type="button" class="k-button" data-act="settings" data-owner="1" title="Code uploads: off, the plugins folder, or the whole site"><i class="fontAwesomeIcon fas fa-shield-alt"></i><span class="fmLabel">Settings</span></button>
+		<button type="button" class="k-button fmPair" data-act="backups" data-owner="1" title="Backups and content exports"><i class="fontAwesomeIcon fas fa-history"></i><span class="fmText fmLabel">Backups</span></button>
+		<button type="button" class="k-button fmPair" data-act="log" title="Who changed what"><i class="fontAwesomeIcon fas fa-clipboard-list"></i><span class="fmText fmLabel">Log</span></button>
+		<button type="button" class="k-button fmPair" data-act="settings" data-owner="1" title="Code uploads: off, the plugins folder, or the whole site"><i class="fontAwesomeIcon fas fa-shield-alt"></i><span class="fmText fmLabel">Settings</span></button>
 		<input type="file" class="fmFileInput" multiple style="display:none">
 	</div>
 	<div class="fmLevel"></div>
@@ -113,7 +124,7 @@ callout (the blog's own, blockquote.k-notification-info) when a view would be em
 		<div id="fmSplit">
 			<div class="fmPane fmTree"><ul></ul></div>
 			<div class="fmPane fmFiles"><div class="fmDrop">Drop to upload here</div><div class="fmView"></div></div>
-			<div class="fmPane fmDetails"><div class="fmEmpty">Pick a file to see its details.</div></div>
+			<div class="fmPane"><div class="fmDetails"><div class="fmEmpty">Pick a file to see its details.</div></div></div>
 		</div>
 		<div class="fmModal"><div class="fmPanel k-content"></div></div>
 	</div>
@@ -139,7 +150,7 @@ callout (the blog's own, blockquote.k-notification-info) when a view would be em
 	function esc(s) { return $("<div>").text(s == null ? "" : String(s)).html(); }
 	function size(n) { n = Number(n) || 0; if (n < 1024) { return n + " B"; } if (n < 1048576) { return (n / 1024).toFixed(n < 10240 ? 1 : 0) + " KB"; } return (n / 1048576).toFixed(1) + " MB"; }
 	function when(s) { if (!s) { return ""; } var d = new Date(s); return isNaN(d) ? s : d.toLocaleString(); }
-	function status(text, ok) { root.find(".fmStatus").text(text || "").toggleClass("fmOk", ok === true).toggleClass("fmBad", ok === false); }
+	function status(text, ok) { root.find(".fmStatus").text(text || "").toggleClass("fmOk", ok === true).toggleClass("fmBad", ok === false).removeClass("fmBusy"); }
 	function progress(pct) { root.find(".fmProgress").css("width", pct ? pct + "%" : 0); }
 
 	function call(method, data, done) {
@@ -158,6 +169,8 @@ callout (the blog's own, blockquote.k-notification-info) when a view would be em
 		done(r || { success: false, message: "No answer." });
 	}
 
+	function pair(icon, text) { return "<span class='fmPair'>" + icon + "<span class='fmText'>" + text + "</span></span>"; }   // text: already escaped
+	function icon(name, more) { return "<i class='fontAwesomeIcon fas fa-" + name + (more ? " " + more : "") + "'></i>"; }
 	/* ---------- The panels inside the window ---------- */
 	function openPanel(html) { root.find(".fmPanel").html(html); root.find(".fmModal").addClass("fmOpen"); return root.find(".fmPanel"); }
 	function closePanel() { root.find(".fmModal").removeClass("fmOpen"); root.find(".fmPanel").empty(); }
@@ -188,7 +201,7 @@ callout (the blog's own, blockquote.k-notification-info) when a view would be em
 		var p = openPanel("<h4>Confirm it's you</h4><p>Changing code files and the code level needs a fresh second step. It lasts 15 minutes. A remembered device doesn't count.</p>"
 			+ (state.hasCode ? "<p><label>Code from your authenticator app<br><input type='text' inputmode='numeric' autocomplete='one-time-code' class='k-textbox fmCode' maxlength='12'></label></p>" : "")
 			+ "<p class='fmFreshNote' style='color:##c41a10'></p><div class='fmButtons'><button type='button' class='k-button fmNo'>Cancel</button>"
-			+ (state.hasPasskey && window.PublicKeyCredential ? "<button type='button' class='k-button fmKey'><i class='fontAwesomeIcon fas fa-fingerprint'></i> Use a passkey</button>" : "")
+			+ (state.hasPasskey && window.PublicKeyCredential ? "<button type='button' class='k-button fmKey'>" + pair(icon("fingerprint"), "Use a passkey") + "</button>" : "")
 			+ (state.hasCode ? "<button type='button' class='k-button k-primary fmYes'>Confirm</button>" : "") + "</div>");
 		function passed() { closePanel(); state.fresh = true; status("Confirmed. Code changes are open to you for 15 minutes.", true); then(); }
 		function failed(m) { p.find(".fmFreshNote").text(m); }
@@ -264,7 +277,7 @@ callout (the blog's own, blockquote.k-notification-info) when a view would be em
 	/* ---------- Folders on the left ---------- */
 	function treeNode(f) {
 		var li = $("<li>").attr("data-path", f.path);
-		var div = $("<div>").html("<span class='fmToggle'>&##9656;</span><i class='fontAwesomeIcon fas fa-folder fmFolderIcon'></i>" + esc(f.name)).appendTo(li);
+		var div = $("<div>").html("<span class='fmToggle'>&##9656;</span>" + pair(icon("folder", "fmFolderIcon"), esc(f.name))).appendTo(li);
 		// Only the owner sees folders that can't be changed now: the code switch is theirs.
 		if (!f.writable && state.owner) { div.addClass("fmLocked").attr("title", "Code uploads (Settings) don't reach this folder now"); }
 		div.on("click", function (e) { e.stopPropagation(); if ($(e.target).hasClass("fmToggle")) { toggle(li); } else { load(f.path); } });
@@ -320,7 +333,7 @@ callout (the blog's own, blockquote.k-notification-info) when a view would be em
 		show("clearCache", every(function (x) { return isCode(x) && canClear(x); }));
 	}
 	function drawCrumb() {
-		var parts = state.path ? state.path.split("/") : [], html = "<a data-p=''><i class='fontAwesomeIcon fas fa-home'></i> blog</a>", acc = "";
+		var parts = state.path ? state.path.split("/") : [], html = "<a data-p=''>" + pair(icon("home"), "blog") + "</a>", acc = "";
 		$.each(parts, function (i, p) { acc += (acc ? "/" : "") + p; html += " &rsaquo; <a data-p='" + esc(acc) + "'>" + esc(p) + "</a>"; });
 		root.find(".fmCrumb").html(html).find("a").on("click", function () { load($(this).attr("data-p")); });
 	}
@@ -353,7 +366,7 @@ callout (the blog's own, blockquote.k-notification-info) when a view would be em
 			var t = $("<table class='fmTable'><thead><tr class='k-grid-header'><th class='k-header' data-s='name'>Name</th><th class='k-header' data-s='modified'>Date modified</th><th class='k-header' data-s='size'>Size</th></tr></thead><tbody></tbody></table>").appendTo(view);
 			t.find("th").on("click", function () { var s = $(this).attr("data-s"); state.asc = state.sort === s ? !state.asc : true; state.sort = s; drawFiles(); });
 			$.each(list, function (i, x) {
-				var name = x.folder ? "<i class='fontAwesomeIcon fas fa-folder fmFolderIcon'></i>" + esc(x.name) : "<span class='fmExt " + esc(x.kind) + "'>" + esc((x.ext || "-").toUpperCase()) + "</span>" + esc(x.name);
+				var name = pair(x.folder ? icon("folder", "fmFolderIcon") : "<span class='fmExt " + esc(x.kind) + "' title='" + esc(x.ext || "") + "'>" + esc((x.ext || "-").toUpperCase()) + "</span>", esc(x.name));
 				t.find("tbody").append(row($("<tr class='fmRow" + (i % 2 ? " k-alt" : "") + "'>").html("<td class='fmName'>" + name + "</td><td>" + (x.folder ? "" : esc(when(x.modified))) + "</td><td>" + (x.folder ? "" : size(x.size)) + "</td>"), x));
 			});
 		}
@@ -398,8 +411,8 @@ callout (the blog's own, blockquote.k-notification-info) when a view would be em
 		pane.html("<div class='fmBig'>" + (isPicture(x) && x.download ? "<img alt='' src='" + esc(fileUrl(x)) + "'>" : "<span class='fmExt " + esc(x.kind) + "' style='font-size:20px;padding:6px 10px'>." + esc(x.ext) + "</span>") + "</div>"
 			+ "<dl><dt>Name</dt><dd>" + esc(x.name) + "</dd><dt>Size</dt><dd>" + size(x.size) + "</dd><dt>Modified</dt><dd>" + esc(when(x.modified)) + "</dd><dt>Path</dt><dd>" + esc(x.path) + "</dd>"
 			+ (x.writable && x.needsFresh ? "<dt>To change it</dt><dd>Confirm it's you first</dd>" : "") + "</dl>"
-			+ (x.download ? "<button type='button' class='k-button' data-d='download'><i class='fontAwesomeIcon fas fa-download'></i> Download</button>" : "")
-			+ (isCode(x) && canClear(x) ? "<button type='button' class='k-button' data-d='clearCache'><i class='fontAwesomeIcon fas fa-broom'></i> Clear cache</button>" : "")
+			+ (x.download ? "<button type='button' class='k-button' data-d='download'>" + pair(icon("download"), "Download") + "</button>" : "")
+			+ (isCode(x) && canClear(x) ? "<button type='button' class='k-button' data-d='clearCache'>" + pair(icon("broom"), "Clear cache") + "</button>" : "")
 			+ "<div class='fmBackups'></div>");
 		pane.find("[data-d]").on("click", function () { act($(this).attr("data-d")); });
 		if (state.owner) {
@@ -513,7 +526,11 @@ callout (the blog's own, blockquote.k-notification-info) when a view would be em
 		switch (what) {
 			case "upload": root.find(".fmFileInput").trigger("click"); break;
 			case "newFolder": promptPanel("New folder in " + (state.path || "blog"), "Name", "", "Make it", function (n) { call("makeFolder", { path: state.path, name: n }, function (r) { status(r.success ? "Folder made." : r.message, r.success); load(state.path); drawTreeRoot(); }); }); break;
-			case "download": if (!sel.length) { status("Pick files or folders to download.", false); return; } download(state.picked); break;
+			case "download": 
+				if (sel.length) { download(state.picked); }
+				else if (state.path) { download([state.path]); }
+				else { confirmPanel("Download the whole blog?", "Nothing is picked, so this makes a zip of every folder listed. It can take a few minutes. To download less, pick files or folders first, or open a folder.", "Download", function () { download([""]); }); }
+				break;
 			case "rename":
 				if (sel.length !== 1) { status("Pick one file or folder to rename.", false); return; }
 				promptPanel("Rename " + sel[0].name, "New name", sel[0].name, "Rename", function (n) {
@@ -558,11 +575,18 @@ callout (the blog's own, blockquote.k-notification-info) when a view would be em
 		})();
 	}
 	function download(paths) {
+		var button = root.find(".fmBar [data-act='download']").prop("disabled", true);
+		status("Preparing the download..."); root.find(".fmStatus").addClass("fmBusy");
 		call("downloadTicket", { paths: JSON.stringify(paths) }, function (r) {
+			button.prop("disabled", false);
 			if (!r.success) { status(r.message, false); return; }
-			var frame = $("<iframe style='display:none'>").attr("src", API + "download&ticket=" + encodeURIComponent(r.ticket)).appendTo(document.body);
-			setTimeout(function () { frame.remove(); }, 120000);
-			status("Your download is starting.", true);
+			// A file doesn't load in the frame. If a page does, it is the server saying why there is no file.
+			var frame = $("<iframe style='display:none'>").on("load", function () {
+				var said = ""; try { said = $.trim($(this.contentDocument.body).text()); } catch (e) {}
+				if (said) { status("The download didn't start: " + said.substring(0, 200), false); }
+			}).attr("src", API + "download&ticket=" + encodeURIComponent(r.ticket)).appendTo(document.body);
+			setTimeout(function () { frame.remove(); }, 600000);
+			status("Downloading " + r.fileName + " (" + size(r.size) + "). Your browser saves it.", true);
 		});
 	}
 	function restore(setId, path) {
@@ -584,7 +608,7 @@ callout (the blog's own, blockquote.k-notification-info) when a view would be em
 					+ (s.action === "content-export" ? "" : "<button type='button' class='k-button' data-restore='" + esc(s.id) + "'>Restore</button> ") + "<button type='button' class='k-button' data-dl='" + esc(s.id) + "'>Download</button></td></tr>";
 			});
 			var p = openPanel("<h4>Backups</h4><p>Every file the File Manager replaces, moves or deletes is copied here first, one set for each change. The newest " + r.sets.length + " are listed. They are kept in <code>" + esc(r.folder) + "</code>.</p>"
-				+ "<p><button type='button' class='k-button k-primary fmExport'><i class='fontAwesomeIcon fas fa-file-export'></i> Export the blog's content</button> <button type='button' class='k-button fmImport'>Import content</button></p>"
+				+ "<p><button type='button' class='k-button k-primary fmExport'>" + pair(icon("file-export"), "Export the blog's content") + "</button> <button type='button' class='k-button fmImport'>Import content</button></p>"
 				+ (rows ? "<table><thead><tr><th>When</th><th>What</th><th>Files</th><th></th></tr></thead><tbody>" + rows + "</tbody></table>" : "<p>No backups yet.</p>")
 				+ "<div class='fmButtons'><button type='button' class='k-button fmNo'>Close</button></div>");
 			p.find(".fmNo").on("click", closePanel);
@@ -605,10 +629,26 @@ callout (the blog's own, blockquote.k-notification-info) when a view would be em
 	}
 
 	/* ---------- Start ---------- */
+	// The files get the room (2026-12-16, owner): the folders and the details have a set width, and on a narrow screen they start
+	// closed (the arrow on the bar opens them). Sized again when the window is, until someone drags a bar or closes a pane.
+	var splitter = null, ownSizes = false, lastWidth = 0;
+	function widths() {
+		var w = root.find("##fmSplit").width() || 1000;
+		return { tree: Math.round(Math.max(170, Math.min(250, w * .2))), details: Math.round(Math.max(220, Math.min(300, w * .24))), showTree: w >= 560, showDetails: w >= 760 };
+	}
+	function arrange() {
+		var w = widths(), panes = root.find("##fmSplit > .fmPane"), now = root.find("##fmSplit").width();
+		if (!splitter || ownSizes || !now || now === lastWidth) { return; }
+		lastWidth = now;
+		splitter.size(panes.eq(0), w.tree + "px"); splitter.size(panes.eq(2), w.details + "px");
+		splitter[w.showTree ? "expand" : "collapse"](panes.eq(0)); splitter[w.showDetails ? "expand" : "collapse"](panes.eq(2));
+	}
 	try {
-		root.find("##fmSplit").kendoSplitter({ orientation: "horizontal", panes: [ { size: "22%", collapsible: true, min: "120px" }, {}, { size: "24%", collapsible: true, min: "150px" } ] });
-	} catch (splitError) { root.find("##fmSplit").css({ display: "grid", gridTemplateColumns: "22% 1fr 24%" }); }
-	function fit() { try { var s = root.find("##fmSplit"); s.height(root.find(".fmWrap").height()); s.data("kendoSplitter") && s.data("kendoSplitter").resize(true); } catch (e) {} }
+		var start = widths();
+		splitter = root.find("##fmSplit").kendoSplitter({ orientation: "horizontal", panes: [ { size: start.tree + "px", collapsible: true, collapsed: !start.showTree, min: "120px" }, { min: "240px" }, { size: start.details + "px", collapsible: true, collapsed: !start.showDetails, min: "180px" } ] }).data("kendoSplitter");
+		root.find("##fmSplit").on("mousedown touchstart keydown", "> .k-splitbar", function () { ownSizes = true; });
+	} catch (splitError) { root.find("##fmSplit").css({ display: "grid", gridTemplateColumns: "minmax(0,220px) 1fr minmax(0,300px)" }); }
+	function fit() { try { root.find("##fmSplit").height(root.find(".fmWrap").height()); arrange(); splitter && splitter.resize(true); } catch (e) {} }
 	$(window).on("resize", fit);
 	$("##fileManagerWindow").closest(".k-window").on("resize", fit);
 	loadState(function () { drawTreeRoot(); load(#serializeJSON(fmStart)#); setTimeout(fit, 50); });
