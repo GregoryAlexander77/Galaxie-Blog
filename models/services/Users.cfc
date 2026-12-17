@@ -1304,7 +1304,7 @@ component displayName="Users" output="true" hint="Blog users, signing in, passwo
 			[ "125", "EditComment" ],
 			[ "26,27", "EditSubscriber" ],
 			// Users, members, bans and the logs.
-			[ "10,28,48,58,59,60,61,63,64,66,67,97,98,103,105,117,118,128,132", "EditUser" ],
+			[ "10,28,48,58,59,60,61,63,64,66,67,97,98,103,105,117,118,128,132,138", "EditUser" ],
 			[ "124", "AddPost,EditCategory,EditPost,EditUser,ReleasePost" ],
 			[ "29,30,31,32,33,34,36,37,52,53,54,82,110", "EditTheme" ],
 			[ "70", "EditPost,EditServerSetting,ReleasePost" ],

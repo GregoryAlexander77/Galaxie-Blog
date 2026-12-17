@@ -1335,6 +1335,12 @@
 				var windowHeight = "<cfif session.isMobile>90%<cfelse>70%</cfif>";
 				var windowWidth = "<cfif session.isMobile>95%<cfelse>55%</cfif>";
 				var windowTitle = "Trusted Commenters";
+			} else if (Id == 138){
+				// Statistics (2026-12-17, owner): charts of visits, reads, sources, posts, countries and engagement. See admin/adminInterface/statistics.cfm.
+				var windowName = "statisticsWindow";
+				var windowHeight = "<cfif session.isMobile>92%<cfelse>90%</cfif>";
+				var windowWidth = "<cfif session.isMobile>98%<cfelse>85%</cfif>";
+				var windowTitle = "Statistics";
 			} else if (Id == 124){
 				// Most read (11-07, owner): every post read this week. See admin/adminInterface/mostRead.cfm.
 				var windowName = "mostReadWindow";

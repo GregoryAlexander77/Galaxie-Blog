@@ -1035,10 +1035,23 @@ component displayName="Visitors" output="true" hint="Visitors: the visitor, admi
 	public numeric function cleanUpLogs(numeric secondsBudget="20" hint="Stop starting new batches after this many seconds.", numeric batchSize="500") output="false" hint="Deletes log records that fall outside of the log retention periods (Blog Options). 2026-10-23 rewrite: it deletes in small batches, each its own short statement, oldest-dependent first, and stops after a time budget, so it never holds the database for long (the old version deleted everything in one statement each, and on a large log every page of every blog on the server waited behind it). What is left over is deleted on the next run. Returns the number of rows deleted." {
 		var deadline = dateAdd("s", arguments.secondsBudget, now());
 		var deleted = 0;
+		var summarizedBefore = "";
 		// The first of the month, as before: the visitor log keeps whole months.
 		var visitorLogRetentionDate = dateAdd("m", -application.monthsToRetainVisitorLog, now());
 		var adminLogRetentionDate = dateAdd("m", -application.monthsToRetainAdminLog, now());
 		visitorLogRetentionDate = createDateTime(year(visitorLogRetentionDate), month(visitorLogRetentionDate), 1, 0, 0, 0);
+		/* Statistics (2026-12-17): the days about to go are added up into the daily summary first (StatDaily, models/services/Statistics.cfc),
+		so the charts keep them. A day that isn't added up yet (the first run has the whole log to do) is kept until it is. */
+		try {
+			application.blog.getStatistics().rollUp(min(30, arguments.secondsBudget));
+			summarizedBefore = application.blog.getStatistics().summarizedBefore();
+			if (isDate(summarizedBefore) and dateCompare(summarizedBefore, visitorLogRetentionDate) lte 0) {
+				visitorLogRetentionDate = dateAdd("s", -1, summarizedBefore);
+			}
+		} catch (any statisticsError) {
+			// The log tidy goes on as before: a visitor log that grows without end slowed every page (2026-10-27).
+			cflog(file="galaxieBlogErrors", type="warning", text="Statistics: the daily summary could not be added up before the log tidy: #statisticsError.message#");
+		}
 		adminLogRetentionDate = createDateTime(year(adminLogRetentionDate), month(adminLogRetentionDate), 1, 0, 0, 0);
 		// 1. Old visits. Nothing points at a visit, so these can go first; then the referrers, visitors, addresses and browsers
 		// they pointed at may be free.

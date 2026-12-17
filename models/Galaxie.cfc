@@ -263,6 +263,17 @@ component displayName="Galaxie" output="true" hint="Galaxie Blog's main cfc. Han
 		return variables.adminHomeObj;
 	}
 
+	public any function getStatistics() output="false" hint="The Statistics window's numbers and the visitor log's daily summary (models/services/Statistics.cfc, 2026-12-17), created on first use like getAdminHome." {
+		if (not structKeyExists(variables, "statisticsObj")) {
+			lock name="galaxieStatisticsCreate_#application.applicationName#" type="exclusive" timeout="10" {
+				if (not structKeyExists(variables, "statisticsObj")) {
+					variables.statisticsObj = createObject("component", application.modelsComponentPath & ".services.Statistics").init();
+				}
+			}
+		}
+		return variables.statisticsObj;
+	}
+
 	public boolean function isProductionSite() output="false" hint="Blog Settings, Is Production (2026-11-18). Unchecked means a development site: no IndexNow, empty feeds and sitemap, no Google Analytics, no hello to galaxieblog.org, and a post's email goes only to the blog's own address." {
 		var isProd = application.BlogDbObj.getIsProd();
 		return isNull(isProd) or not isBoolean(isProd) or isProd;

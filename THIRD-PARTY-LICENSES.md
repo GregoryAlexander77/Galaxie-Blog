@@ -32,6 +32,7 @@ None. FancyBox 2, which previously restricted commercial use, has been replaced 
 | like-dislike (`assets/libs/likeDislike`) | Reaction buttons | MIT | License file included in the folder. |
 | p5.js (`assets/libs/p5`) | Included library | LGPL 2.1 | |
 | qrcode-generator 1.4.4 (`assets/libs/qrcode-generator`) | The QR code for two-step sign-in | MIT | License in the header of `qrcode.js`. |
+| Chart.js 4.6.3 and chartjs-plugin-zoom 3.0.2 (`assets/libs/chartjs`) | The Statistics window's charts when Kendo UI Professional isn't used | MIT | License files included in the folder. |
 
 ## Pictures
 

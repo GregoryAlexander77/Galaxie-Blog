@@ -330,6 +330,13 @@ at most once a day, one at a time, in the background. --->
 		linkList = listAppend(linkList, "javascript:createAdminInterfaceWindow(117);");
 		imageList = listAppend(imageList, "/images/icons/trafficSources.gif");
 	}
+	// Statistics (2026-12-17, owner): charts of visits, reads, sources, posts, countries and engagement over a period. The Visitor Log's rights (EditUser).
+	if (application.blog.users.windowOpens(138)) {
+		iconList = listAppend(iconList, 'Statistics');
+		titleList = listAppend(titleList, 'Statistics');
+		linkList = listAppend(linkList, "javascript:createAdminInterfaceWindow(138);");
+		imageList = listAppend(imageList, "/images/icons/statistics.png");
+	}
 	// Email Log (2026-10-31, owner): what the blog sent. The same rights as the Error Log (EditUser).
 	if (application.blog.users.windowOpens(118)) {
 		iconList = listAppend(iconList, 'EmailLog');
@@ -733,8 +740,9 @@ for the passkey prompt above. --->
 						{ key: "extensions", name: "Extensions", image: fileExists(expandPath(application.baseUrl & "/images/icons/extensions.gif")) ? "/images/icons/extensions.gif" : "/images/icons/plugin.gif", what: "Plugins, and connections to other services", icons: "Plugins,Integrations" },
 						/* Tools (owner, 2026-10-20): the upkeep that isn't a setting, out of Posts and Settings. */
 						{ key: "tools", name: "Tools", image: "/images/icons/tools.gif", what: "File Manager, reload, refresh, import and export", icons: "Files,ReloadOrm,RefreshSite,ImportData" },
-						/* Logs last (owner, 2026-10-20): Up next brings forward new errors and This week the visitors, so it is opened least. */
-						{ key: "logs", name: "Logs", image: "/images/icons/adminLog.gif", what: "What happened on the site", icons: "ErrorLog,EmailLog,NotificationLog,AdminLog,MemberLog,VisitorLog,TrafficSources,reactionLog,SearchQuery" }
+						/* Logs last (owner, 2026-10-20): Up next brings forward new errors and This week the visitors, so it is opened least.
+						Statistics (2026-12-17) first in it: the charts of what the logs hold. */
+						{ key: "logs", name: "Logs", image: "/images/icons/adminLog.gif", what: "What happened on the site", icons: "Statistics,ErrorLog,EmailLog,NotificationLog,AdminLog,MemberLog,VisitorLog,TrafficSources,reactionLog,SearchQuery" }
 					];
 						// A role that has only a few of a group's icons (2026-12-16): the card says which, instead of naming things the person
 						// doesn't have. Only one: the card takes its name. Not Tools, whose icons are few and say what they are.
@@ -1159,6 +1167,8 @@ for the passkey prompt above. --->
 							$("#trafficVisitors").html('<div class="adminTrafficBig">' + n(t.peopleThisWeek) + '</div><div class="adminTrafficNote">' + esc(change || "people this week") + '</div>'
 								+ '<svg class="adminTrafficLine" viewBox="0 0 300 60" preserveAspectRatio="none" aria-label="Visitors a day, the last 30 days"><polyline points="' + line + '" fill="none" stroke="currentColor" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>'
 								+ '<div class="adminTrafficNote">Last 30 days' + (n(t.botsThisWeek) ? ', plus ' + n(t.botsThisWeek) + ' bots this week (not counted)' : '') + '</div>'
+								// Statistics (2026-12-17): the charts behind this line.
+								+ '<div class="adminTrafficNote"><a href="javascript:void(0)" onclick="event.stopPropagation(); createAdminInterfaceWindow(138, 30);" onkeydown="event.stopPropagation();">See the charts</a></div>'
 								// The top countries this week (2026-12-16), while the Visitor locations plugin is on.
 								+ ((t.countries || []).length ? '<div class="adminTrafficNote">Most from ' + esc(t.countries.map(function (c) { return (c.country || c.countryCode) + " (" + n(c.people) + ")"; }).join(", "))
 									+ (t.geoCredit && t.geoCredit.text ? ' &middot; <a href="' + esc(t.geoCredit.url) + '" target="_blank" rel="noopener">' + esc(t.geoCredit.text) + '</a>' : '') + '</div>' : ''));

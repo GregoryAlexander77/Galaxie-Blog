@@ -676,10 +676,11 @@ public string function sourceType(required string host) output="false"
 	return "Other site";
 }
 
-public struct function getTrafficSources(numeric days="30", numeric anonymousUserId="0") output="false"
+public struct function getTrafficSources(numeric days="30", numeric anonymousUserId="0", any fromDate="" hint="With toDate: from this time up to (not including) toDate, not kept (the Statistics daily summary, 2026-12-17).", any toDate="", boolean withTopPost="true" hint="false leaves out the post each site sent people to most (a second query).") output="false"
 		hint="The sites people came from, one row per site: its type, people (each visitor once), visits, first and last seen, the post it sent people to most, and its newest full address. Bots are left out. With an anonymousUserId it is that one visitor (bot or not, every day kept in the log). days 0 is everything still in the log. Returns { rows, types, days }, types being the people per type. Kept for five minutes (not the one-visitor version)." {
 	var nowTime = application.blog.blogNow();
-	var oneVisitor = arguments.anonymousUserId gt 0;
+	// One visitor, or one day for the Statistics summary: worked out each time, never kept.
+	var oneVisitor = arguments.anonymousUserId gt 0 or (isDate(arguments.fromDate) and isDate(arguments.toDate));
 	var cacheKey = "galaxieTrafficSources" & application.BlogDbObj.getBlogId() & "_" & int(arguments.days);
 	var where = "v.Date >= :since AND (a.IsBot = 0 OR a.IsBot IS NULL)";
 	var params = { since = { value = arguments.days gt 0 ? dateAdd("d", -int(arguments.days), nowTime) : createDate(1990, 1, 1), cfsqltype = "cf_sql_timestamp" } };
@@ -703,7 +704,10 @@ public struct function getTrafficSources(numeric days="30", numeric anonymousUse
 	if (not oneVisitor and structKeyExists(application, cacheKey) and dateDiff("n", application[cacheKey].made, now()) lt 5) {
 		return application[cacheKey].data;
 	}
-	if (oneVisitor) {
+	if (isDate(arguments.fromDate) and isDate(arguments.toDate)) {
+		where = "v.Date >= :since AND v.Date < :until AND (a.IsBot = 0 OR a.IsBot IS NULL)";
+		params = { since = { value = arguments.fromDate, cfsqltype = "cf_sql_timestamp" }, until = { value = arguments.toDate, cfsqltype = "cf_sql_timestamp" } };
+	} else if (oneVisitor) {
 		where = "v.AnonymousUserRef = :visitor";
 		params = { visitor = { value = int(arguments.anonymousUserId), cfsqltype = "cf_sql_integer" } };
 	}
@@ -778,7 +782,7 @@ public struct function getTrafficSources(numeric days="30", numeric anonymousUse
 	}
 
 	// Where each site sent people: the post (or the home page) it sent them to most.
-	q = queryExecute("
+	q = not arguments.withTopPost ? queryNew("Referrer,Title,Visits") : queryExecute("
 		SELECT h.HttpReferrer AS Referrer, p.Title, g.Visits
 		FROM (SELECT v.HttpReferrerRef, v.PostRef, COUNT(*) AS Visits
 			FROM VisitorLog v LEFT JOIN AnonymousUser a ON a.AnonymousUserId = v.AnonymousUserRef

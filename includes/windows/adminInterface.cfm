@@ -1273,6 +1273,11 @@ for everything in the log). A site opens the Visitor Log (48) with its visits. -
 		<cfinclude template="../grids/jsGrid/trafficSources.cfm">
 	</cfif>
 </cfcase>
+<!--- 138 Statistics (2026-12-17, owner): charts of the visitor log's daily summary and engagement, with a period and zoom. Kendo's
+charts with Kendo UI Professional, Chart.js otherwise. optArgs is the days to open with (7, 30, 90 or 365; 30 when empty). --->
+<cfcase value=138>
+	<cfinclude template="../../admin/adminInterface/statistics.cfm">
+</cfcase>
 <!--- 119 Moving hero wizard (11-04, owner): the post's moving hero, one step at a time. optArgs is the postId. Opened from the Hero
 window (enclosureImageEditor.cfm galaxieOpenMovingHero). --->
 <cfcase value=119>
