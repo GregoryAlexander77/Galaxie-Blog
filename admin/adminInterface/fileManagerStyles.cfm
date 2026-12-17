@@ -8,12 +8,14 @@ fmRootId is the id of the window's own box and fmWindowName the window's name; t
 	#fm .fmBar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 8px 10px; border-bottom: 1px solid rgba(128,128,128,.35); }
 	#fm .fmBar .k-button { padding: 4px 10px; }
 	/* An icon or a file type, then its name: one rule for every such pair (2026-12-16, owner), so the gap never depends on a space in
-	   the markup. In a list, the folder's icon is as wide as a file type, so all names start in one column. */
-	#fm .fmPair { display: inline-flex; align-items: center; gap: 7px; }
+	   the markup. In a list, the folder's icon is as wide as a file type, so all names start in one column; it stands at the right
+	   of that width, next to its name. The gap is about one space (2026-12-17, owner). */
+	#fm .fmPair { display: inline-flex; align-items: center; gap: .3em; }
 	#fm .fmPair > .fontAwesomeIcon, #fm .fmPair > .fmExt { flex: 0 0 auto; margin: 0; }
 	#fm .fmPair > .fmText { min-width: 0; }
 	#fm .fmName .fmPair { display: flex; }
 	#fm .fmName .fmPair > .fontAwesomeIcon, #fm .fmName .fmPair > .fmExt { box-sizing: border-box; width: 48px; text-align: center; }
+	#fm .fmName .fmPair > .fontAwesomeIcon { text-align: right; }
 	#fm .fmName .fmPair > .fmExt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 	#fm .fmBar .fmGap { flex: 1 1 auto; }
 	/* The address row (2026-12-16, owner), as in Windows Explorer: back, forward, up, refresh, the path, the search box. */
