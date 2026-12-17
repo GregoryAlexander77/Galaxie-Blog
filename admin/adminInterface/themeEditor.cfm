@@ -762,7 +762,7 @@ $(function () {
 		navigationMenu: ["Menu", "The links in the top menu. Their order is in Configure Menu."],
 		subscribePod: ["Sidebar: Subscribe", ""], recentPostsPod: ["Sidebar: Recent posts", ""], recentCommentsPod: ["Sidebar: Recent comments", ""],
 		categoriesPod: ["Sidebar: Categories", ""], monthlyArchivesPod: ["Sidebar: Monthly archives", ""], blogPostCalendarPod: ["Sidebar: Calendar", "Nothing to edit; show or hide it."],
-		upcomingEventsPod: ["Sidebar: Upcoming events", ""], downloadPod: ["Sidebar: Download", ""], cfblogsFeedPod: ["Sidebar: CfBlogs feed", "Posts from other ColdFusion blogs."], followPod: ["Sidebar: Follow", "Your profiles on other sites, from Integrations, Your profiles."]
+		upcomingEventsPod: ["Sidebar: Upcoming events", ""], downloadPod: ["Sidebar: Download", ""], cfblogsFeedPod: ["Sidebar: CfBlogs feed", "Posts from other ColdFusion blogs."], followPod: ["Sidebar: Follow", "The site's accounts on other sites, from Blog Options, Site's social accounts."]
 	};
 	function drawContent() {
 		var box = $("#contentGallery").empty(), themeForEdit = (inUse() || THEMES[0]).ThemeId;
@@ -778,8 +778,8 @@ $(function () {
 			});
 			var buttons = $('<div class="brandCardButtons" style="align-items: center;"></div>').append(shown, $('<label class="k-checkbox-label"></label>').attr("for", id).text(" Show"));
 			if (c.name === "followPod") {
-				// Its links are set in Your profiles (2026-12-13), in Blog Options since 2026-12-14.
-				<cfif application.blog.users.windowOpens(38)>buttons.append($('<button type="button" class="k-button" title="Your profiles on other sites, and their order">Your profiles</button>').on("click", function () { createAdminInterfaceWindow(38, 'yourprofiles'); }));</cfif>
+				// Its links are set in Blog Options, Site's social accounts (2026-12-13).
+				<cfif application.blog.users.windowOpens(38)>buttons.append($('<button type="button" class="k-button" title="The site\'s accounts on other sites, and their order">Site\'s social accounts</button>').on("click", function () { createAdminInterfaceWindow(38, 'sitessocialaccounts'); }));</cfif>
 			} else if (c.name !== "blogPostCalendarPod") {
 				buttons.append($('<button type="button" class="k-button" title="Change its text in the theme in use">Edit</button>').on("click", function () { createAdminInterfaceWindow(53, themeForEdit, c.name + 'Desktop', false); }));
 				buttons.append($('<button type="button" class="k-button" title="Change the text shown on phones">Mobile version</button>').on("click", function () { createAdminInterfaceWindow(53, themeForEdit, c.name + 'Mobile', true); }));

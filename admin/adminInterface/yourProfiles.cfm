@@ -1,9 +1,10 @@
-<!--- Your profiles (2026-12-13; in Blog Options since 2026-12-14, owner: "why is this in integrations? I initially looked in the blog
+<!--- Site's social accounts (Your profiles until 2026-12-17; owner: the site's accounts and a person's own are two different things; a
+person's own are on their user profile and show in the bio). (2026-12-13; in Blog Options since 2026-12-14, owner: "why is this in integrations? I initially looked in the blog
 settings ... Profile is more generic"). A section of Blog Options (admin/adminInterface/blogOptions.cfm includes it after Sharing): the
 blog's own accounts on other sites, for the menu, the Follow box, rel="me" and sameAs (models/services/SocialProfiles.cfc).
 The same rows, order, suggestions and checks as it had in Integrations, through the same api/Integrations.cfc getProfiles and
 saveProfiles, so nothing saved changes. It has its own Save; Blog Options' Submit saves it too when it was changed.
-createAdminInterfaceWindow(38, 'yourprofiles') opens Blog Options here. --->
+createAdminInterfaceWindow(38, 'sitessocialaccounts') opens Blog Options here. --->
 <!--- Your profiles (2026-12-13, owner): the blog's own accounts on other sites, for the menu, the Follow box in the sidebar, rel="me"
 and the structured data (models/services/SocialProfiles.cfc). The networks' rows are drawn by the script below, in the owner's order. --->
 <cfscript>
@@ -19,7 +20,7 @@ and the structured data (models/services/SocialProfiles.cfc). The networks' rows
 </cfscript>
 <cfoutput>
 	<li>
-		Your profiles
+		Site's social accounts
 	<div class="k-content">
 	<div style="padding: 15px;" id="yourProfiles">
 </cfoutput>
@@ -43,6 +44,8 @@ and the structured data (models/services/SocialProfiles.cfc). The networks' rows
 	#yourProfiles .pfLine .k-button .fontAwesomeIcon { margin-right: 0; }
 	#yourProfiles .pfHelp { display: block; max-width: 95%; margin-top: 4px; }
 	#yourProfiles .pfSuggestion { display: block; max-width: 95%; margin-top: 4px; }
+	#yourProfiles .pfSuggestionText { opacity: .7; }
+	#yourProfiles tr[data-ig="pfintro"] .k-form-hint { margin-left: 0; margin-right: 0; }
 	/* Past the first five (owner, 2026-12-13: "only put 5 in the sidebar"): not in the Follow box. */
 	#yourProfiles tr.pfBeyond .pfName { opacity: .55; }
 	#yourProfiles .pfBeyondHint { display: block; max-width: 95%; margin-top: 4px; font-style: italic; }
@@ -68,8 +71,8 @@ and the structured data (models/services/SocialProfiles.cfc). The networks' rows
 	<colgroup><col style="width: 20%"><col></colgroup>
 	<cfset igPfClass = HtmlUtilsObj.getKendoClass('')>
 	<tr data-ig="pfintro"><td colspan="2" class="#igPfClass#">
-		Your accounts on other sites. Galaxie links to them from the menu and a Follow box in the sidebar, and tells
-		Mastodon and search engines that they're yours. Type the address, or just the name: <em>@you@mastodon.social</em>, <em>you.bsky.social</em> or a
+		<span class="k-form-hint" style="display: block; margin-bottom: 6px;">The blog's own accounts, shown in the header, the sidebar Follow box and the menu's #encodeForHtml(pfFollowLabel)#. People's own profiles go on their user profile and show in their bio.</span>
+		Galaxie also tells Mastodon and search engines that these accounts are the blog's. Type the address, or just the name: <em>@you@mastodon.social</em>, <em>you.bsky.social</em> or a
 		GitHub name each become the full address when you save. Leave a site empty to skip it. The arrows set the order they're shown in.
 		<span class="k-form-hint" style="display: block; margin-top: 6px;">The first #pfPodMax# you fill in show in the Follow box; the menu's #encodeForHtml(pfFollowLabel)# submenu has them all.</span>
 	</td></tr>
@@ -91,14 +94,14 @@ and the structured data (models/services/SocialProfiles.cfc). The networks' rows
 	<tr data-ig="pfshow" class="blockSpacer"><td colspan="2" class="#igPfShowClass# border"></td></tr>
 	<tr data-ig="pfshow" class="igButtonRow">
 		<td class="#igPfShowClass#"></td>
-		<td class="#igPfShowClass#"><button type="button" class="k-button k-primary normalFontWeight" id="pfSave" title="Save your profiles"><i class="fontAwesomeIcon fas fa-check"></i>Save</button></td>
+		<td class="#igPfShowClass#"><button type="button" class="k-button k-primary normalFontWeight" id="pfSave" title="Save the site's social accounts"><i class="fontAwesomeIcon fas fa-check"></i>Save</button></td>
 	</tr>
 	<cfset igPfMeClass = HtmlUtilsObj.getKendoClass(igPfShowClass)>
 	<tr data-ig="pfme" class="blockSpacer"><td colspan="2" class="#igPfMeClass# border"></td></tr>
 	<tr data-ig="pfme"><td colspan="2" class="#igPfMeClass#">
 		<h4 class="adminBlockHeading">The green check on Mastodon</h4>
-		Every page links to your profiles with rel="me", whether or not they're shown. To have Mastodon show your blog's address with a green
-		check on your profile, also put your blog's address, <em>#encodeForHtml(reReplace(application.blogHostUrl, "/$", "") & "/")#</em>, in one of your
+		Every page links to these accounts with rel="me", whether or not they're shown. To have Mastodon show your blog's address with a green
+		check on its profile, also put your blog's address, <em>#encodeForHtml(reReplace(application.blogHostUrl, "/$", "") & "/")#</em>, in one of your
 		Mastodon profile's extra fields (Edit profile, Extra fields), and save it there after you save here.
 	</td></tr>
 	</table>
@@ -132,9 +135,9 @@ and the structured data (models/services/SocialProfiles.cfc). The networks' rows
 		});
 	}
 	// ---------- Your profiles (2026-12-13) ----------
-	// One row a network, in the owner's order: its icon and name, the address, Up and Down, and Open to try the address. What
-	// Galaxie already knows is a suggestion under an empty row, with a Use button. Never filled in by itself (owner, 2026-12-17: "I did
-	// not enable X or linked in and they are here": they were filled in before the first save, and saved with the rest).
+	// One row a network, in the owner's order: its icon and name, the address, Up and Down, and Open to try the address. What Galaxie
+	// already knows is only a hint under an empty box, with a Use this button: nothing is filled in, saved or shown on the site until it's
+	// clicked (owner, 2026-12-17; before that, the first Save kept every suggestion).
 	var pfNetworks = [], pfPodMax = 5;
 	function pfRowsOf(key) { return $('#yourProfiles tr[data-ig="pf-' + key + '"]'); }
 	function pfIsUrl(v) { return /^https:\/\/[^\s<>"']+$/i.test(v); }
@@ -160,8 +163,8 @@ and the structured data (models/services/SocialProfiles.cfc). The networks' rows
 				$('<button type="button" class="k-button pfOpen" title="Open this address in a new tab"><i class="fontAwesomeIcon fas fa-arrow-up-right-from-square"></i></button>').attr("aria-label", "Open the " + n.label + " address"));
 			var cell = $('<td></td>').append(line, $('<span class="k-form-hint pfHelp"></span>').text(n.hint));
 			if (n.suggestion && !n.url) {
-				cell.append($('<span class="k-form-hint pfSuggestion"></span>').text("Suggestion: " + n.suggestion + " (" + n.suggestedBy + ")")
-					.append($('<button type="button" class="k-button pfUse" title="Put the suggestion in the box">Use</button>').data("url", n.suggestion)));
+				cell.append($('<span class="k-form-hint pfSuggestion"></span>').append($('<span class="pfSuggestionText"></span>').text("Suggestion: " + n.suggestion + " (" + n.suggestedBy + ")"))
+					.append($('<button type="button" class="k-button pfUse" title="Put this address in the box. Save keeps it.">Use this</button>').data("url", n.suggestion)));
 			}
 			row.append(name, cell);
 			after.after(spacer, row);
@@ -224,6 +227,7 @@ and the structured data (models/services/SocialProfiles.cfc). The networks' rows
 	pfTable.on("click", ".pfUse", function () {
 		var row = $(this).closest("tr");
 		row.find(".pfUrl").val($(this).data("url")).focus();
+		pfDirty = true;
 		pfSyncOpen(row);
 		pfSyncArrows();
 	});
@@ -254,7 +258,7 @@ and the structured data (models/services/SocialProfiles.cfc). The networks' rows
 				return;
 			}
 			if (!r.success) { alert2("Not saved", r.message || "Please try again."); return; }
-			galaxieNotify("Saved", "Your profiles were saved. The menu and the sidebar show them now.", "info");
+			galaxieNotify("Saved", "The site's social accounts were saved. The site shows them now.", "info");
 		});
 	}
 

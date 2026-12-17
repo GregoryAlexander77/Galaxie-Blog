@@ -477,7 +477,7 @@ Webhooks, API and tokens, and a card for each plugin that has one, eg. Post to s
 fields inside a plugin's card, read from its settings.cfm, so a part added there is found without a change here. A result opens
 Integrations (window 133) at that section. A plugin that is installed but off says so: it is turned on in Plugins. */
 variables.integrationWords = {
-	"profiles": "your profiles accounts follow us on social links rel me sameas mastodon bluesky facebook x twitter linkedin github youtube instagram threads nextdoor",
+	"profiles": "your profiles site's social accounts follow us on social links rel me sameas mastodon bluesky facebook x twitter linkedin github youtube instagram threads nextdoor",
 	"feeds": "custom feeds rss feed atom subscribe reader category tag photography",
 	"webhooks": "webhooks webhook zapier make slack discord notify outgoing",
 	"api": "api tokens token keys ai claude assistant mcp programs approvals",
@@ -513,8 +513,8 @@ private array function getIntegrationsIndex() output="false" {
 		return application.galaxieAdminSearchIntegrations.items;
 	}
 	var items = [];
-	// Your profiles moved to Blog Options (2026-12-14, owner); it's still found here, by the same words, and opens there.
-	arrayAppend(items, { name: "Your profiles", detail: "Blog Options", section: "yourprofiles", win: 38, words: lCase("Your profiles blog options " & variables.integrationWords.profiles) });
+	// Site's social accounts (Your profiles until 2026-12-17) moved to Blog Options (2026-12-14, owner); it's still found here, by the same words, and opens there.
+	arrayAppend(items, { name: "Site's social accounts", detail: "Blog Options", section: "sitessocialaccounts", win: 38, words: lCase("Site's social accounts blog options " & variables.integrationWords.profiles) });
 	for (var core in [ { key: "feeds", title: "Custom feeds" }, { key: "webhooks", title: "Webhooks" }, { key: "api", title: "API and tokens" } ]) {
 		arrayAppend(items, { name: core.title, detail: "Integrations", section: core.key, words: lCase(core.title & " integrations " & variables.integrationWords[core.key]) });
 	}

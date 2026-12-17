@@ -268,6 +268,9 @@ JavaScript the link still goes to their posts or website. --->
 <script type="<cfoutput>#scriptTypeString#</cfoutput>">
 	// Show the topMenu
 	$('#topMenu').css('visibility', 'visible');	
+	// The follow icons in the header only show beside a menu that shows (placeFollow in topMenu.cfm), so they're placed again now: on a
+	// page with slow scripts (the admin pages) the menu shows after the last time they were placed, and they stayed hidden (owner, 2026-12-17).
+	if (window.galaxieCompactMenus) { galaxieCompactMenus(); }
 	
 	// Keep the footer as wide as the main flex container ('mainBlog'). This used to be set once, when the page loaded: when the
 	// window was resized or the main container changed width afterwards (for example around a sign-in window), the footer kept

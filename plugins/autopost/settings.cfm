@@ -467,7 +467,7 @@ networks the chosen post would go to: its own picks from the post editor (postEd
 		if (!one) { return; }
 		var name = one.key === "facebook" ? "Facebook Page" : one.label;
 		var body = $('<div class="apFollowAsk"></div>');
-		$('<p></p>').text("Also show a Follow icon for your " + name + "? Visitors then find it in the menu's Follow us on (Blog Options, Your profiles).").appendTo(body);
+		$('<p></p>').text("Also show a Follow icon for your " + name + "? Visitors then find it in the menu's Follow us on (Blog Options, Site's social accounts).").appendTo(body);
 		var row = $('<div class="apFollowRow"></div>').appendTo(body);
 		$('<label for="apFollowUrl"></label>').append($('<i aria-hidden="true"></i>').addClass(one.icon), " Address").appendTo(row);
 		var input = $('<input type="text" id="apFollowUrl" class="k-textbox" maxlength="300" autocomplete="off">').attr("placeholder", one.hint || "").val(one.url || "").appendTo(row);
@@ -481,7 +481,7 @@ networks the chosen post would go to: its own picks from the post editor (postEd
 				if (typeof a === "string") { try { a = JSON.parse(a); } catch (e) { a = {}; } }
 				buttons.find("button").prop("disabled", false);
 				if (add && !(a && a.success) && !/already/.test((a && a.message) || "")) { problem.text((a && a.message) || "Please try again."); return; }
-				if (add && a && a.message) { galaxieNotify("Your profiles", a.message, a.success ? "info" : "warning"); }
+				if (add && a && a.message) { galaxieNotify("Site's social accounts", a.message, a.success ? "info" : "warning"); }
 				if (add && typeof window.galaxieReloadProfiles === "function") { window.galaxieReloadProfiles(); }
 				answered = true;
 				followWin.close();

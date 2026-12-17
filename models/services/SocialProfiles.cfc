@@ -1,10 +1,10 @@
 /*
-	Your profiles (2026-12-13, owner: "a new ui to fill out the various social media sites ... to automatically create links to them
+	Site's social accounts (Your profiles until 2026-12-17) (2026-12-13, owner: "a new ui to fill out the various social media sites ... to automatically create links to them
 	in the menu", and "menu and sidebar"; then, having seen it: "if it's 3 or less we can put them in the header, and only put 5 in
 	the sidebar. Additionally, put them all in either menu or about > follow us on", "on desktop").
 
 	The blog's own accounts elsewhere: Mastodon or another fediverse server, Bluesky, Facebook, Nextdoor, X, LinkedIn, GitHub, YouTube and so on.
-	The owner fills them in under Integrations > Your profiles (admin/adminInterface/integrations.cfm, api/Integrations.cfc), in the
+	The owner fills them in under Blog Options > Site's social accounts (admin/adminInterface/yourProfiles.cfm, api/Integrations.cfc), in the
 	order they want them shown. Galaxie then shows them:
 	- as round icons in each network's color (as on CfBlogs; owner, 2026-12-17) at the right side of the header, and of the bar that shows when scrolling, when "Show icons in the menu" is ticked, on
 	  computers only, the first two (variables.menuIconMax, getMenuIcons; includes/templates/topMenuHtml.cfm);
@@ -25,11 +25,9 @@
 	for each network, profileOrder (the keys in the owner's order), profilesInMenu and profilesFollowNames (1 or 0), profilesFollowMenu (about, menu or off) and profilesFollowLabel. Read once into
 	application.galaxieProfiles and kept until they are saved. Reached as application.blog.socialProfiles.
 
-	Suggestions: what Galaxie already knows, offered (not saved) until the owner saves: the blog's own fediverse account (the
-	Fediverse plugin), the accounts Post to social media is connected to (the Auto-post plugin: the Facebook Page, Bluesky,
-	Mastodon, X, Threads, Instagram), the X name for share buttons (Blog Options, Sharing) and the owner's own Facebook, LinkedIn,
-	Instagram and X links (their user profile, also asked by the Site Wizard). Those stay where they are: they are the author's,
-	shown in the Bio window.
+	Suggestions: what the blog's own settings know, shown as a hint with a Use this button and never saved by themselves (owner,
+	2026-12-17): the blog's own fediverse account (the Fediverse plugin), the Facebook Page Post to social media posts to and the X
+	name for share buttons (Blog Options, Sharing). Not the links on anyone's user profile: those are the person's, shown in their bio.
 */
 component displayName="SocialProfiles" output="false" hint="Your profiles (2026-12-13): the blog's own accounts on other sites, for the menu, the Follow pod, rel=me and sameAs. Reached as application.blog.socialProfiles." {
 
@@ -278,7 +276,7 @@ component displayName="SocialProfiles" output="false" hint="Your profiles (2026-
 		var filled = "";
 		var item = "";
 		if (structIsEmpty(network)) {
-			return { "success": false, "message": "That network isn't one of Your profiles.", "url": "" };
+			return { "success": false, "message": "That network isn't one of the site's social accounts.", "url": "" };
 		}
 		if (not arguments.add) {
 			application.events.setSetting(0, "profilePromptAnswered_" & network.key, arguments.offered ? "1" : "noaddress");
@@ -286,7 +284,7 @@ component displayName="SocialProfiles" output="false" hint="Your profiles (2026-
 		}
 		if (len(application.events.getSetting(0, "profileUrl_" & network.key, ""))) {
 			application.events.setSetting(0, "profilePromptAnswered_" & network.key, "1");
-			return { "success": false, "message": "Your profiles has a " & network.label & " address already, so it was left as it is.", "url": "" };
+			return { "success": false, "message": "The site's social accounts have a " & network.label & " address already, so it was left as it is.", "url": "" };
 		}
 		clean = normalize(network.key, trim(arguments.typed));
 		if (not len(clean)) {
@@ -311,7 +309,7 @@ component displayName="SocialProfiles" output="false" hint="Your profiles (2026-
 			application.blog.flushGalaxieCache(type = "all");
 		} catch (any flushError) {}
 		structDelete(application, "galaxieCache");
-		return { "success": true, "message": network.label & " was added to Your profiles.", "url": clean };
+		return { "success": true, "message": network.label & " was added to the site's social accounts.", "url": clean };
 	}
 
 	private string function autopostAddress(required string key) output="false" {
@@ -331,7 +329,7 @@ component displayName="SocialProfiles" output="false" hint="Your profiles (2026-
 		return "";
 	}
 
-	public boolean function hasSaved() output="false" hint="Whether the owner has saved this section at least once (until then, the suggestions are offered)." {
+	public boolean function hasSaved() output="false" hint="Whether the owner has saved this section at least once (kept for older windows)." {
 		return application.events.getSetting(0, "profilesSaved", "0") eq "1";
 	}
 
@@ -461,16 +459,14 @@ component displayName="SocialProfiles" output="false" hint="Your profiles (2026-
 	// ********************************************************************************************
 
 	/**
-	 * @hint What Galaxie already knows, by network key: { url, from }. Only for networks that have no saved address.
+	 * @hint What the blog's own settings know, by network key: { url, from }. Only for networks that have no saved address. Never a person's
+	 * own links from their user profile: those show in the bio (owner, 2026-12-17).
 	 */
 	public struct function getSuggestions() output="false" {
 		var out = {};
 		var fedi = {};
-		var owner = [];
 		var account = "";
 		var value = "";
-		var userLinks = { "facebook": "FacebookUrl", "linkedin": "LinkedInUrl", "instagram": "InstagramUrl", "x": "TwitterUrl" };
-		var key = "";
 		var suggest = function (required string key, required string url, required string from) {
 			if (len(arguments.url) and not structKeyExists(out, arguments.key) and not len(application.events.getSetting(0, "profileUrl_" & arguments.key, ""))) {
 				out[arguments.key] = { "url": arguments.url, "from": arguments.from };
@@ -479,25 +475,15 @@ component displayName="SocialProfiles" output="false" hint="Your profiles (2026-
 		// The blog's own fediverse account.
 		fedi = ownFediverse();
 		if (len(fedi.url)) {
-			suggest("mastodon", fedi.url, "The blog's own fediverse account, " & fedi.handle & " (Fediverse)");
+			suggest("mastodon", fedi.url, "The blog's own fediverse account, " & fedi.handle & ". A browser that opens it gets the blog's home page");
 		}
-		// The accounts Post to social media posts to.
+		// The Facebook Page Post to social media posts to. Its other networks are offered by its own window (getFollowPrompts).
 		try {
 			if (application.blog.plugins.isPluginName("autopost")) {
 				value = trim(application.blog.plugins.getSetting("autopost", "facebook.pageId", ""));
 				if (reFind("^[0-9]{5,30}$", value)) {
 					account = trim(application.blog.plugins.getSetting("autopost", "facebook.account", ""));
 					suggest("facebook", "https://www.facebook.com/" & value, "The Facebook Page" & (len(account) ? ", " & account & "," : "") & " that Post to social media posts to");
-				}
-				value = reReplace(trim(application.blog.plugins.getSetting("autopost", "bluesky.handle", "")), "^@", "");
-				if (len(value)) {
-					suggest("bluesky", normalize("bluesky", value), "Post to social media's Bluesky account");
-				}
-				for (key in ["mastodon", "x", "threads", "instagram"]) {
-					value = trim(application.blog.plugins.getSetting("autopost", key & ".account", ""));
-					if (reFind("^@", value)) {
-						suggest(key, normalize(key, value), "Post to social media's " & networkFor(key).label & " account, " & value);
-					}
 				}
 			}
 		} catch (any autopostError) {}
@@ -508,18 +494,6 @@ component displayName="SocialProfiles" output="false" hint="Your profiles (2026-
 				suggest("x", "https://x.com/" & value, "The X name in Blog Options, Sharing");
 			}
 		} catch (any sharingError) {}
-		// The owner's own links (their user profile).
-		try {
-			owner = application.blog.users.getBlogOwner();
-			if (arrayLen(owner)) {
-				for (key in userLinks) {
-					value = trim(toString(owner[1][userLinks[key]] ?: ""));
-					if (len(value)) {
-						suggest(key, normalize(key, value), "Your own profile (the Bio window)");
-					}
-				}
-			}
-		} catch (any ownerError) {}
 		return out;
 	}
 
