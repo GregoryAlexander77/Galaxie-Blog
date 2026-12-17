@@ -163,18 +163,28 @@ $(document).ready(function () {
 		series: [{ name, data, color, dash }]
 	************************************************************************************************ */
 	var draw = {};
-	function labelStep(n) { return Math.max(1, Math.ceil(n / (cfg.mobile ? 6 : 12))); }
 
 	if (cfg.kendo) {
-		var kendoBase = function (labels) {
-			return {
+		// As many date labels as fit side by side (Kendo would tilt them, or draw them over each other).
+		var labelStep = function (id, n) { return Math.max(1, Math.ceil(n / Math.max(2, Math.min(12, Math.floor(($("#" + id).width() || 900) / 85))))); };
+		// Small numbers count in ones: Kendo would step by halves and round them (3, 3, 4, 4).
+		var wholeSteps = function (series, stacked) {
+			var sums = [];
+			series.forEach(function (s) { s.data.forEach(function (v, i) { sums[i] = stacked ? (sums[i] || 0) + Number(v || 0) : Math.max(sums[i] || 0, Number(v || 0)); }); });
+			return Math.max.apply(null, sums.concat([0])) <= 6 ? 1 : undefined;
+		};
+		var kendoBase = function (id, labels, series, stacked) {
+			var whole = wholeSteps(series, stacked);
+			var o = {
 				chartArea: { background: "transparent" },
 				legend: { position: "bottom", labels: { color: ink } },
-				categoryAxis: { categories: labels, labels: { color: ink, step: labelStep(labels.length), rotation: "auto" }, majorGridLines: { visible: false }, line: { color: grid } },
+				categoryAxis: { categories: labels, labels: { color: ink, step: labelStep(id, labels.length), rotation: 0 }, majorGridLines: { visible: false }, line: { color: grid } },
 				valueAxis: { labels: { color: ink, format: "n0" }, line: { visible: false }, majorGridLines: { color: grid }, min: 0 },
 				tooltip: { visible: true, shared: true, format: "n0" },
 				transitions: false
 			};
+			if (whole) { o.valueAxis.majorUnit = whole; }
+			return o;
 		};
 		var kendoMake = function (id, options) {
 			var el = $("#" + id);
@@ -183,7 +193,7 @@ $(document).ready(function () {
 			charts[id] = el.data("kendoChart");
 		};
 		draw.line = function (id, labels, series) {
-			var o = kendoBase(labels);
+			var o = kendoBase(id, labels, series, false);
 			o.seriesDefaults = { type: "line", width: 2, markers: { visible: labels.length <= 40, size: 6 } };
 			o.series = series.map(function (s) { return { name: s.name, data: s.data, color: s.color, dashType: s.dash ? "dash" : "solid" }; });
 			o.pannable = { lock: "y" };
@@ -192,18 +202,18 @@ $(document).ready(function () {
 			kendoMake(id, o);
 		};
 		draw.columns = function (id, labels, series, stacked) {
-			var o = kendoBase(labels);
-			o.seriesDefaults = { type: "column", stack: !!stacked, gap: 0.4, spacing: 0.1, border: { width: 0 } };
+			var o = kendoBase(id, labels, series, stacked);
+			o.seriesDefaults = { type: "column", overlay: { gradient: "none" }, stack: !!stacked, gap: 0.4, spacing: 0.1, border: { width: 0 } };
 			o.series = series.map(function (s) { return { name: s.name, data: s.data, color: s.color }; });
 			o.pannable = { lock: "y" };
 			o.zoomable = { mousewheel: { lock: "y" }, selection: { lock: "y", key: "shift" } };
 			kendoMake(id, o);
 		};
 		draw.bars = function (id, labels, values, barColor, onClick) {
-			var o = kendoBase(labels);
+			var o = kendoBase(id, labels, [{ data: values }], false);
 			o.categoryAxis.labels.step = 1;
 			o.categoryAxis.labels.template = function (e) { var t = String(e.value); return t.length > 38 ? t.slice(0, 36) + "\u2026" : t; };
-			o.seriesDefaults = { type: "bar", gap: 0.5, border: { width: 0 } };
+			o.seriesDefaults = { type: "bar", overlay: { gradient: "none" }, gap: 0.5, border: { width: 0 } };
 			o.series = [{ name: "Reads", data: values, color: barColor, labels: { visible: true, color: ink, format: "n0", position: "outsideEnd", background: "transparent" } }];
 			o.legend.visible = false;
 			o.tooltip = { visible: true, template: "#= kendo.htmlEncode(category) #: #= kendo.toString(value, 'n0') #" };
@@ -225,7 +235,7 @@ $(document).ready(function () {
 				maintainAspectRatio: false,
 				animation: false,
 				interaction: { mode: "index", intersect: false },
-				plugins: { legend: { position: "bottom", labels: { color: ink, usePointStyle: true, boxWidth: 8 } }, tooltip: { callbacks: { label: function (c) { return " " + c.dataset.label + ": " + num(c.parsed.y); } } } },
+				plugins: { legend: { position: "bottom", labels: { color: ink, usePointStyle: true, boxWidth: 7, boxHeight: 7, padding: 14 } }, tooltip: { callbacks: { label: function (c) { return " " + c.dataset.label + ": " + num(c.parsed.y); } } } },
 				scales: {
 					x: { ticks: { color: ink, autoSkip: true, maxTicksLimit: cfg.mobile ? 6 : 12, maxRotation: 0 }, grid: { display: false }, border: { color: grid } },
 					y: { beginAtZero: true, ticks: { color: ink, precision: 0 }, grid: { color: grid }, border: { display: false } }
@@ -240,7 +250,7 @@ $(document).ready(function () {
 			var o = chartJsOptions(labels, true);
 			o.plugins.legend.display = series.length > 1;
 			chartJsMake(id, { type: "line", data: { labels: labels, datasets: series.map(function (s) {
-				return { label: s.name, data: s.data, borderColor: s.color, backgroundColor: s.color, borderDash: s.dash ? [6, 4] : [], borderWidth: 2, pointRadius: labels.length <= 40 ? 3 : 0, pointHoverRadius: 5, tension: 0.25 };
+				return { label: s.name, data: s.data, borderColor: s.color, backgroundColor: s.color, borderDash: s.dash ? [6, 4] : [], borderWidth: 2, pointRadius: labels.length <= 40 ? 3 : 0, pointHoverRadius: 5 };
 			}) }, options: o });
 		};
 		draw.columns = function (id, labels, series, stacked) {
@@ -471,10 +481,10 @@ $(document).ready(function () {
 		load();
 	});
 	$("#statsResetZoom").on("click", function () { draw.resetZoom(); });
-	// Kendo charts draw at their size when made: draw them again when the window is resized.
+	// Kendo charts draw at their size when made: draw them again when the window's width changes.
 	if (cfg.kendo) {
-		var resizeTimer = 0;
-		$(window).on("resize.statsWindow", function () { clearTimeout(resizeTimer); resizeTimer = setTimeout(function () { if ($("#statsRoot").length) { kendo.resize($("#statsRoot")); } else { $(window).off("resize.statsWindow"); } }, 200); });
+		var resizeTimer = 0, drawnWidth = root.width();
+		$(window).on("resize.statsWindow", function () { clearTimeout(resizeTimer); resizeTimer = setTimeout(function () { if ($("#statsRoot").length) { if (state.data && root.width() && root.width() !== drawnWidth) { drawnWidth = root.width(); render(state.data); } } else { $(window).off("resize.statsWindow"); } }, 200); });
 	}
 	draw.ready(function () { period(cfg.days); });
 });
