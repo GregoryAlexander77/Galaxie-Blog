@@ -74,6 +74,12 @@ fmRootId is the id of the window's own box and fmWindowName the window's name; t
 	#fm .fmDetails { padding: 12px; font-size: 13px; }
 	#fm .fmDetails .fmBig { display: grid; place-items: center; height: 110px; border: 1px solid rgba(128,128,128,.25); border-radius: 4px; margin-bottom: 10px; overflow: hidden; }
 	#fm .fmDetails .fmBig img { max-width: 100%; max-height: 110px; }
+	#fm .fmDetails .fmBig.fmFontBox { height: auto; min-height: 110px; place-items: stretch; }
+	#fm .fmFontSample { padding: 10px 12px; overflow: hidden; word-break: normal; overflow-wrap: anywhere; }
+	#fm .fmFontSample > div { margin: 2px 0; }
+	#fm .fmFontNote { font-size: 12px; opacity: .75; margin-top: 6px; text-align: center; }
+	#fm .fmFontBox:not(:has(.fmFontSample)) { display: flex; flex-direction: column; align-items: center; justify-content: center; }
+	#fm .fmTile .fmFontTile { font-size: 34px; line-height: 1; }
 	#fm .fmDetails dl { display: grid; grid-template-columns: auto minmax(0,1fr); gap: 4px 10px; margin: 0 0 10px; }
 	#fm .fmDetails dt { opacity: .7; } #fm .fmDetails dd { margin: 0; word-break: break-all; }
 	#fm .fmDetails .k-button { margin: 3px 4px 3px 0; }
