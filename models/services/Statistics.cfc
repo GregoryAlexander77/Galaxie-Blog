@@ -250,7 +250,7 @@ component output="false" hint="The Statistics window's numbers: the daily summar
 		}
 	}
 
-	private struct function today() output="false" hint="Today so far, from the log (kept for five minutes)." {
+	private struct function todaySoFar() output="false" hint="Today so far, from the log (kept for five minutes). Not named today(): the toDay arguments would hide it (names ignore case)." {
 		var cacheKey = "galaxieStatToday" & blogId();
 		var start = dayOf(application.blog.blogNow());
 		if (structKeyExists(application, cacheKey) and dateDiff("n", application[cacheKey].made, now()) lt 5 and application[cacheKey].day eq ymd(start)) {
@@ -270,7 +270,7 @@ component output="false" hint="The Statistics window's numbers: the daily summar
 		var prev = makeRange(ymd(dateAdd("d", -range.days, range.from)), ymd(dateAdd("d", -1, range.from)), range.grain);
 		var status = rollUpStatus();
 		var withToday = dateCompare(range.to, dayOf(application.blog.blogNow()), "d") gte 0;
-		var live = withToday ? today() : {};
+		var live = withToday ? todaySoFar() : {};
 		var result = {};
 		var buckets = bucketList(range);
 		var index = bucketIndex(buckets);
@@ -481,7 +481,7 @@ component output="false" hint="The Statistics window's numbers: the daily summar
 			b.reads += val(q.ReadCount);
 		}
 		if (dateCompare(range.to, dayOf(application.blog.blogNow()), "d") gte 0) {
-			live = today();
+			live = todaySoFar();
 			if (structKeyExists(live.posts, key)) {
 				b = buckets[index[bucketKey(dayOf(application.blog.blogNow()), range.grain)]];
 				b.people += live.posts[key].people;
@@ -587,8 +587,8 @@ component output="false" hint="The Statistics window's numbers: the daily summar
 
 	private struct function makeRange(required string fromDay, required string toDay, string grain = "") output="false" {
 		var todayDay = dayOf(application.blog.blogNow());
-		var fromDate = reFind("^\d{4}-\d{2}-\d{2}$", arguments.fromDay) ? parseYmd(arguments.fromDay) : dateAdd("d", -29, todayDay);
-		var toDate = reFind("^\d{4}-\d{2}-\d{2}$", arguments.toDay) ? parseYmd(arguments.toDay) : todayDay;
+		var fromDate = isYmd(arguments.fromDay) ? parseYmd(arguments.fromDay) : dateAdd("d", -29, todayDay);
+		var toDate = isYmd(arguments.toDay) ? parseYmd(arguments.toDay) : todayDay;
 		var days = 0;
 		var grainName = lCase(arguments.grain);
 		if (dateCompare(toDate, todayDay, "d") gt 0) {
@@ -663,6 +663,17 @@ component output="false" hint="The Statistics window's numbers: the daily summar
 
 	private date function yesterday() output="false" {
 		return dateAdd("d", -1, dayOf(application.blog.blogNow()));
+	}
+
+	private boolean function isYmd(required string s) output="false" hint="A yyyy-mm-dd day that exists (2026-13-99 and 2026-02-31 don't)." {
+		var m = 0;
+		var d = 0;
+		if (not reFind("^\d{4}-\d{2}-\d{2}$", arguments.s)) {
+			return false;
+		}
+		m = val(listGetAt(arguments.s, 2, "-"));
+		d = val(listGetAt(arguments.s, 3, "-"));
+		return val(left(arguments.s, 4)) gte 1900 and m gte 1 and m lte 12 and d gte 1 and d lte daysInMonth(createDate(val(left(arguments.s, 4)), m, 1));
 	}
 
 	private date function parseYmd(required string s) output="false" {
