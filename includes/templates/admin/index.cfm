@@ -1443,6 +1443,17 @@ for the passkey prompt above. --->
 		</style>
 
 		</span><!---<span id="iconNavMenu" class="postContent">	--->
+		<!--- Build stamp (2026-12-17, owner: "beta version names shown somewhere, at least for admins, so we can easily determine where we are"):
+		which deploy package this site is at, for whoever may open Blog Updates, which has the whole list. Visitors never see it. --->
+		<cfif application.blog.users.windowOpens(40)>
+			<cftry>
+				<cfset buildStampLine = createObject("component", application.modelsComponentPath & ".services.BuildStamps").init().getLine()>
+				<cfcatch type="any"><cfset buildStampLine = ""></cfcatch>
+			</cftry>
+			<cfif len(buildStampLine)>
+				<cfoutput><span id="buildStamp" style="display: block; text-align: center; font-size: .8em; opacity: .7; padding: 0 0 10px;"><a href="javascript:createAdminInterfaceWindow(40);" title="This site's build: the last deploy package applied. Blog Updates lists them all.">Galaxie #encodeForHTML(buildStampLine)#</a></span></cfoutput>
+			</cfif>
+		</cfif>
 
 	</p><!---<p class="bottomContent">--->
 

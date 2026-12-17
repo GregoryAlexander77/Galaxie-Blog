@@ -14,6 +14,8 @@
 		dbBlogVersion = databaseUpdateStatus.databaseVersion;
 		fileSystemBlogVersion = application.blog.getVersion();
 		csrfToken = csrfGenerateToken("admin", false);
+		// Build stamps (2026-12-17): the deploy packages on this site, newest first. See models/services/BuildStamps.cfc.
+		try { buildStamps = createObject("component", application.modelsComponentPath & ".services.BuildStamps").init().getAll(); } catch (any e) { buildStamps = []; }
 	</cfscript>
 </cfsilent>
 
@@ -58,6 +60,23 @@
 			<p><button type="button" id="runDatabaseUpdateButton" class="k-button k-primary" title="Bring the database up to the version of the files; asks first">Update Galaxie Blog's database</button></p>
 			</div><!---<div id="databaseUpdateIntro">--->
 			<div id="databaseUpdateResult"></div>
+		</cfif>
+	</div>
+	<!--- Build stamps (2026-12-17): which deploy packages are on this site, so the owner and Claude can tell where it is. --->
+	<div id="buildStamps">
+		<h4 style="margin: 10px 0 5px;">This site's build</h4>
+		<cfif arrayLen(buildStamps)>
+			<cfset currentStamp = buildStamps[arrayLen(buildStamps)]>
+			<p><b>#encodeForHTML(currentStamp.version)# build #encodeForHTML(currentStamp.build)#</b> (#encodeForHTML(currentStamp.package)#<cfif len(currentStamp.label)>: #encodeForHTML(currentStamp.label)#</cfif>)<cfif len(currentStamp.commit)> <span style="opacity: .7;">commit #encodeForHTML(currentStamp.commit)#</span></cfif></p>
+			<p>The packages on this site, newest first:</p>
+			<ul id="buildStampList">
+			<cfloop from="#arrayLen(buildStamps)#" to="1" step="-1" index="stampIndex">
+				<cfset stamp = buildStamps[stampIndex]>
+				<li><b>#encodeForHTML(stamp.build)#</b> #encodeForHTML(stamp.package)#<cfif len(stamp.label)>: #encodeForHTML(stamp.label)#</cfif><cfif stamp.seeded> <span style="opacity: .7;">(applied before build stamps)</span></cfif><cfif len(stamp.includes)><br/><span style="opacity: .7;">holds #encodeForHTML(stamp.includes)#</span></cfif></li>
+			</cfloop>
+			</ul>
+		<cfelse>
+			<p>No build stamp yet. Each deploy package from 2026-12-17 on adds one, in config/builds.</p>
 		</cfif>
 	</div>
 	</cfoutput>
