@@ -313,6 +313,31 @@ createAdminInterfaceWindow(127, 'google') opens at a panel: the key is the panel
 	</li>
 
 	<!---//***********************************************************************************************
+						How long a work account's groups count (2026-12-17, models/Members.cfc accessHours)
+	//************************************************************************************************--->
+	<li data-key="groups">
+		Groups from Work Accounts
+	<div class="k-content">
+	<div style="padding: 15px;">
+	<cfset blockClass = HtmlUtilsObj.getKendoClass('')>
+	<table align="center" class="k-content adminBlocks" width="100%" cellpadding="5" cellspacing="0" border="0" style="table-layout: fixed">
+	<colgroup><col style="width: 20%"><col></colgroup>
+	<tr><td colspan="2" class="#blockClass#">
+		Microsoft, Windows and the other services say which groups and roles someone has when they sign in, and
+		<a href="javascript:createAdminInterfaceWindow(132);">Member Groups</a> rules use that to decide what they can open. When someone
+		leaves a group there, this is how long they can still open what it gave them here.
+	</td></tr>
+	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+	<tr>
+		<td class="#blockClass#" align="right"><label for="sioAccessHours">Check again after:</label></td>
+		<td class="#blockClass#"><input type="text" id="sioAccessHours" class="k-textbox" maxlength="4" style="width: 80px;"> hours
+			<div class="k-form-hint" style="margin-top: 6px;">After that, their groups stop counting until they sign in with that service again. It usually answers without asking them anything. 0 means until their next sign-in, however long that is. Groups you put people in by hand aren't affected.</div></td>
+	</tr>
+	</table>
+	</div>
+	</div>
+	</li>
+	<!---//***********************************************************************************************
 						Windows sign-in for intranets (2026-11-13). Last: few blogs are on an intranet (owner 11-15).
 	Each section is its own tbody.sioSection; recolor() alternates the ones that show in the chosen mode.
 	//************************************************************************************************--->
@@ -599,6 +624,7 @@ createAdminInterfaceWindow(127, 'google') opens at a panel: the key is the panel
 				$(id + "ClearSecret").prop("checked", false);
 				$(id + "Redirect").val(one.redirectUri || "");
 			});
+			$("#sioAccessHours").val((d.members || {}).accessHours == null ? 8 : d.members.accessHours);
 			// Microsoft's accounts: common, consumers, organizations, or one organization's domain or id.
 			var tenant = ((d.members || {}).microsoft || {}).tenant || "common";
 			var shared = $.inArray(tenant, ["common", "consumers", "organizations"]) > -1;
@@ -648,6 +674,7 @@ createAdminInterfaceWindow(127, 'google') opens at a panel: the key is the panel
 		all.microsoft.tenant = accounts === "one" ? $.trim($("#sioMicrosoftTenant").val()) : accounts;
 		all.oidc.label = $.trim($("#sioOidcLabel").val());
 		all.oidc.discovery = $.trim($("#sioOidcDiscovery").val());
+		all.accessHours = $.trim($("#sioAccessHours").val());
 		return all;
 	}
 	// Keys saved but Turn on not checked: say so next to Turn on, so it isn't missed (owner 11-15). Gone once it's checked.

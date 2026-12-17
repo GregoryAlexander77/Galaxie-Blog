@@ -173,14 +173,30 @@ public array function getMemberGroups(
 
 public string function getCurrentGroupIds(
 	required numeric memberId
-) output="false" hint="The groups a member is in now, as a list of ids. Cached for the request." {
+) output="false" hint="The groups a member is in now, as a list of ids. A group given by a rule on their work account (groups, roles, department...) doesn't count once their service last confirmed it longer ago than the limit (Members.cfc accessHours). Cached for the request." {
 	var key = "galaxieMemberGroupIds" & arguments.memberId;
 	var rows = "";
 	if (structKeyExists(request, key)) { return request[key]; }
 	ensureTables();
-	rows = queryExecute("SELECT DISTINCT GroupRef FROM MemberGroupMember WHERE BlogRef = :blogId AND MemberRef = :memberId AND (Until IS NULL OR Until > :now)",
+	rows = queryExecute("SELECT DISTINCT GroupRef, Source FROM MemberGroupMember WHERE BlogRef = :blogId AND MemberRef = :memberId AND (Until IS NULL OR Until > :now)",
 		{ blogId: blogParam(), memberId: { value: arguments.memberId, cfsqltype: "cf_sql_integer" }, now: { value: now(), cfsqltype: "cf_sql_timestamp" } });
-	request[key] = valueList(rows.GroupRef);
+	// A group someone is in by a rule counts only while a rule still matches what their sign-in service said lately (2026-12-17).
+	local.ids = "";
+	local.byRule = "";
+	cfloop(query="rows") {
+		if (rows.Source neq "rule") {
+			if (not listFind(local.ids, rows.GroupRef)) { local.ids = listAppend(local.ids, rows.GroupRef); }
+		} else {
+			local.byRule = listAppend(local.byRule, rows.GroupRef);
+		}
+	}
+	if (len(local.byRule)) {
+		local.matches = matchedGroups(application.members.currentDetails(arguments.memberId));
+		for (local.groupId in listToArray(local.byRule)) {
+			if (structKeyExists(local.matches, local.groupId) and not listFind(local.ids, local.groupId)) { local.ids = listAppend(local.ids, local.groupId); }
+		}
+	}
+	request[key] = local.ids;
 	return request[key];
 }
 
@@ -393,12 +409,31 @@ public boolean function conditionMatches(
 		case "endsWith": return len(have) gte len(want) and compareNoCase(right(have, len(want)), want) eq 0;
 		case "contains": return findNoCase(want, have) gt 0;
 		case "includes":
+			// A comma in one name is kept as a semicolon (MemberSignIn.cfc listOf).
+			want = replace(want, ",", ";", "all");
 			for (item in listToArray(have)) {
 				if (compareNoCase(trim(item), want) eq 0) { return true; }
 			}
 			return false;
 	}
 	return false;
+}
+
+public struct function matchedGroups(
+	required struct details hint="name -> value"
+) output="false" hint="The groups whose rules match these member details: { groupId: the rule in words }." {
+	var matched = {};
+	var thisRule = "";
+	var c = "";
+	var all = true;
+	for (thisRule in getRules()) {
+		all = true;
+		for (c in thisRule.conditions) {
+			if (not conditionMatches(c, arguments.details)) { all = false; break; }
+		}
+		if (all and not structKeyExists(matched, thisRule.groupId)) { matched[thisRule.groupId] = thisRule.text; }
+	}
+	return matched;
 }
 
 public void function applyRules(
@@ -410,8 +445,6 @@ public void function applyRules(
 	var matched = {};
 	var groupsWithRules = {};
 	var thisRule = "";
-	var c = "";
-	var all = true;
 	var groupId = "";
 	if (not arrayLen(rules)) {
 		// No rules: nobody should be in a group by a rule any more.
@@ -423,12 +456,8 @@ public void function applyRules(
 	}
 	for (thisRule in rules) {
 		groupsWithRules[thisRule.groupId] = true;
-		all = true;
-		for (c in thisRule.conditions) {
-			if (not conditionMatches(c, details)) { all = false; break; }
-		}
-		if (all and not structKeyExists(matched, thisRule.groupId)) { matched[thisRule.groupId] = thisRule.text; }
 	}
+	matched = matchedGroups(details);
 	for (groupId in groupsWithRules) {
 		if (structKeyExists(matched, groupId)) {
 			addMember(groupId = groupId, memberId = arguments.memberId, source = "rule", sourceDetail = left(matched[groupId], 255));

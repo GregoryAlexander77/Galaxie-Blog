@@ -60,7 +60,7 @@ public struct function getProvider(required string providerId) output="false" hi
 			}
 			return { "id": "microsoft", "label": "Microsoft", "settingName": "Microsoft", "protocol": "oidc",
 				"discoveryUrl": "https://login.microsoftonline.com/" & tenant & "/v2.0/.well-known/openid-configuration",
-				"scope": "openid email profile" & (rulesUse("department,jobTitle,office") ? " User.Read" : ""), "trustsVerifiedEmail": false };
+				"scope": "openid email profile" & (rulesUse("department,jobTitle,office,groups") ? " User.Read" : ""), "trustsVerifiedEmail": false };
 		case "github":
 			// GitHub marks each email as verified or not, and its word is trusted.
 			return { "id": "github", "label": "GitHub", "settingName": "Github", "protocol": "oauth2", "discoveryUrl": "",
@@ -122,7 +122,7 @@ public string function redirectUri(required string providerId) output="false" hi
 
 public struct function getSettings() output="false" hint="{ membersOn, google: { enabled, clientId, secretSaved, redirectUri }, microsoft: {... tenant}, oidc: {... label, discovery} }. Secrets are never sent back: only whether one is saved." {
 	var si = signInService();
-	var result = { "membersOn": false };
+	var result = { "membersOn": false, "accessHours": application.members.accessHours() };
 	var id = "";
 	var p = {};
 	try {
@@ -151,6 +151,9 @@ public string function saveSettings(required struct settings) output="false" hin
 	var clientId = "";
 	var secretWillBeSaved = false;
 	// Check everything first, so a bad value never leaves half the settings saved.
+	if (structKeyExists(arguments.settings, "accessHours") and not reFind("^[0-9]{1,4}$", trim(arguments.settings.accessHours))) {
+		return "How long a work account's groups count should be a whole number of hours (0 = until the next sign-in).";
+	}
 	for (id in listToArray(providerIds())) {
 		if (structKeyExists(arguments.settings, id) and isStruct(arguments.settings[id])) {
 			p = getProvider(id);
@@ -199,6 +202,10 @@ public string function saveSettings(required struct settings) output="false" hin
 			}
 		}
 	}
+	// How long a work account's groups count (2026-12-17, Members.cfc accessHours).
+	if (structKeyExists(arguments.settings, "accessHours")) {
+		si.setSetting("memberAccessHours", toString(int(arguments.settings.accessHours)));
+	}
 	// A changed address (Microsoft organization, discovery) is read again on the next sign-in.
 	application.memberSignInDiscovery = {};
 	return "";
@@ -208,7 +215,7 @@ public string function saveSettings(required struct settings) output="false" hin
 	Step 1: send the person to the service
 ********************************************************************************************************************* */
 
-public struct function startUrl(required string providerId, string returnUrl="", boolean remember="false") output="false" hint="{ success, url, message }: where to send the person to sign in." {
+public struct function startUrl(required string providerId, string returnUrl="", boolean remember="false", boolean again="false" hint="Someone already signed in here whose groups need checking again (2026-12-17): the service isn't told to ask which account, so it usually answers without a question.") output="false" hint="{ success, url, message }: where to send the person to sign in." {
 	var result = { "success": false, "url": "", "message": "" };
 	var p = getProvider(arguments.providerId);
 	var doc = "";
@@ -238,7 +245,7 @@ public struct function startUrl(required string providerId, string returnUrl="",
 		& (p.protocol eq "oidc" ? "&nonce=" & nonce : "")
 		& "&code_challenge=" & pkceChallenge(verifier)
 		& "&code_challenge_method=S256"
-		& (p.protocol eq "oidc" ? "&prompt=select_account" : "");
+		& (p.protocol eq "oidc" and not arguments.again ? "&prompt=select_account" : "");
 	result.success = true;
 	result.url = target;
 	return result;
@@ -328,6 +335,22 @@ public struct function finish(required string providerId, required struct answer
 			"picture": isSimpleValue(claims.picture ?: "") ? (claims.picture ?: "") : ""
 		};
 		person.details = memberDetailsFromClaims(p.id, claims);
+		/* Groups Microsoft left out of the token (2026-12-17). It does that for someone in more than about 200 groups, and when the app
+		registration isn't set to send them. Only when a group rule looks at them, Microsoft Graph is asked instead; that works when the
+		organization gave the app GroupMember.Read.All. When the list was left out for its length and Graph can't give it, nothing is said
+		about their groups: the last known list stays, and stops counting once it's older than the limit (Members.cfc accessHours). */
+		if (p.id eq "microsoft" and not len(person.details.groups)) {
+			local.leftOut = groupsLeftOut(claims);
+			local.asked = rulesUse("groups") and len(tokens.access_token ?: "") ? microsoftGroups(tokens.access_token) : { "known": false, "groups": "", "why": "" };
+			if (local.asked.known) {
+				person.details.groups = local.asked.groups;
+			} else if (local.leftOut) {
+				structDelete(person.details, "groups");
+				if (rulesUse("groups")) {
+					cflog(file="galaxieMembers", type="warning", text="Microsoft left out someone's groups because they are in very many, and Microsoft Graph didn't give them (#local.asked.why#). Give the app the GroupMember.Read.All permission, or use app roles.");
+				}
+			}
+		}
 		// Department, job title and office (step 4): from Microsoft Graph, only when a group rule looks at them.
 		if (p.id eq "microsoft" and len(tokens.access_token ?: "") and rulesUse("department,jobTitle,office")) {
 			structAppend(person.details, microsoftProfile(tokens.access_token), true);
@@ -366,8 +389,47 @@ private boolean function rulesUse(required string detailList) output="false" hin
 	return structKeyExists(application, "memberGroups") and application.memberGroups.rulesUse(arguments.detailList);
 }
 
-private struct function githubMemberships(required string accessToken) output="false" hint="{ githubOrgs, githubTeams (org/team) } from GitHub's API. Empty on any trouble: the sign-in goes on without them." {
-	var found = { "githubOrgs": "", "githubTeams": "" };
+public boolean function groupsLeftOut(required struct claims) output="false" hint="Whether Microsoft says this person has groups but left the list out of the token (2026-12-17): _claim_names with groups in it, or hasgroups." {
+	var names = arguments.claims["_claim_names"] ?: "";
+	var has = arguments.claims["hasgroups"] ?: false;
+	return (isStruct(names) and structKeyExists(names, "groups")) or (isSimpleValue(has) and isBoolean(has) and has);
+}
+
+private struct function microsoftGroups(required string accessToken) output="false" hint="{ known, groups, why }: the IDs of the Microsoft groups the person is in, also through other groups (Microsoft Graph getMemberGroups, up to 11,000). known is false when Graph refuses or can't be reached." {
+	var found = { "known": false, "groups": "", "why": "" };
+	var answer = "";
+	var list = "";
+	try {
+		cfhttp(url="https://graph.microsoft.com/v1.0/me/getMemberGroups", method="post", timeout="15", result="answer", redirect="false") {
+			cfhttpparam(type="header", name="Authorization", value="Bearer #arguments.accessToken#");
+			cfhttpparam(type="header", name="Content-Type", value="application/json");
+			cfhttpparam(type="body", value='{"securityEnabledOnly": true}');
+		}
+		found.why = "status " & answer.statusCode;
+		if (left(answer.statusCode, 3) eq "200" and isJSON(answer.fileContent)) {
+			list = deserializeJSON(answer.fileContent);
+			if (isStruct(list) and isArray(list.value ?: "")) {
+				found.groups = listOf(list.value);
+				found.known = true;
+			}
+		}
+	} catch (any cfcatch) { found.why = cfcatch.message; }
+	return found;
+}
+
+private string function listOf(required array values) output="false" hint="A list of names as one text, name, name. A comma in a name becomes a semicolon, so one group named 'Sales, Staff' can't pass for a group named Staff (MemberGroups.cfc conditionMatches reads it the same way)." {
+	var names = [];
+	var one = "";
+	for (one in arguments.values) {
+		if (not isNull(one) and isSimpleValue(one) and len(trim(toString(one)))) {
+			arrayAppend(names, replace(trim(toString(one)), ",", ";", "all"));
+		}
+	}
+	return arrayToList(names, ", ");
+}
+
+private struct function githubMemberships(required string accessToken) output="false" hint="{ githubOrgs, githubTeams (org/team) } from GitHub's API. One that GitHub didn't answer is left out, so the last known value stays (2026-12-17); one that came back empty clears it." {
+	var found = {};
 	var answer = "";
 	var list = [];
 	var item = "";
@@ -381,7 +443,7 @@ private struct function githubMemberships(required string accessToken) output="f
 			for (item in deserializeJSON(answer.fileContent)) {
 				if (isStruct(item) and isSimpleValue(item.login ?: "")) { arrayAppend(list, item.login); }
 			}
-			found.githubOrgs = arrayToList(list, ", ");
+			found["githubOrgs"] = listOf(list);
 		}
 		list = [];
 		cfhttp(url="https://api.github.com/user/teams?per_page=100", method="get", timeout="10", result="answer", redirect="false") {
@@ -393,14 +455,14 @@ private struct function githubMemberships(required string accessToken) output="f
 			for (item in deserializeJSON(answer.fileContent)) {
 				if (isStruct(item) and isSimpleValue(item.slug ?: "") and isStruct(item.organization ?: "")) { arrayAppend(list, (item.organization.login ?: "") & "/" & item.slug); }
 			}
-			found.githubTeams = arrayToList(list, ", ");
+			found["githubTeams"] = listOf(list);
 		}
 	} catch (any cfcatch) { cflog(file="galaxieMembers", type="warning", text="GitHub organizations couldn't be read: #cfcatch.message#"); }
 	return found;
 }
 
-private struct function microsoftProfile(required string accessToken) output="false" hint="{ department, jobTitle, office } from Microsoft Graph /me. Empty on any trouble (a personal account has none)." {
-	var found = { "department": "", "jobTitle": "", "office": "" };
+private struct function microsoftProfile(required string accessToken) output="false" hint="{ department, jobTitle, office } from Microsoft Graph /me. An empty struct when Graph didn't answer, so the last known values stay (2026-12-17)." {
+	var found = {};
 	var answer = "";
 	var me = "";
 	try {
@@ -409,9 +471,9 @@ private struct function microsoftProfile(required string accessToken) output="fa
 		}
 		if (left(answer.statusCode, 3) eq "200" and isJSON(answer.fileContent)) {
 			me = deserializeJSON(answer.fileContent);
-			found.department = isSimpleValue(me.department ?: "") ? (me.department ?: "") : "";
-			found.jobTitle = isSimpleValue(me.jobTitle ?: "") ? (me.jobTitle ?: "") : "";
-			found.office = isSimpleValue(me.officeLocation ?: "") ? (me.officeLocation ?: "") : "";
+			found["department"] = isSimpleValue(me.department ?: "") ? (me.department ?: "") : "";
+			found["jobTitle"] = isSimpleValue(me.jobTitle ?: "") ? (me.jobTitle ?: "") : "";
+			found["office"] = isSimpleValue(me.officeLocation ?: "") ? (me.officeLocation ?: "") : "";
 		}
 	} catch (any cfcatch) { cflog(file="galaxieMembers", type="warning", text="The Microsoft profile couldn't be read: #cfcatch.message#"); }
 	return found;
@@ -424,7 +486,7 @@ private struct function memberDetailsFromClaims(required string providerId, requ
 	var textOf = function (value) {
 		if (isNull(value)) { return ""; }
 		if (isSimpleValue(value)) { return trim(toString(value)); }
-		if (isArray(value)) { return arrayToList(arrayFilter(value, function (v) { return !isNull(v) && isSimpleValue(v); }), ", "); }
+		if (isArray(value)) { return listOf(value); }
 		return "";
 	};
 	details["firstName"] = textOf(c.given_name ?: "");

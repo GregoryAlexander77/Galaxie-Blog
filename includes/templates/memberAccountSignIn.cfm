@@ -25,7 +25,7 @@
 <cfif structKeyExists(url, "start")>
 	<!--- The returnUrl is checked in MemberSignIn.cfc: only a page on this blog. --->
 	<cfscript>
-		started = memberSignIn.startUrl(provider.id, url.returnUrl ?: "", (url.remember ?: "") eq "1");
+		started = memberSignIn.startUrl(provider.id, url.returnUrl ?: "", (url.remember ?: "") eq "1", (url.again ?: "") eq "1");
 		if (started.success) {
 			location(url=started.url, addToken="false");
 		}

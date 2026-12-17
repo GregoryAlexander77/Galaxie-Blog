@@ -76,7 +76,8 @@ component displayName="SignIn" output="false" hint="Starts a signed-in administr
 			local.loaded = {};
 			rows = queryExecute("SELECT SettingName, SettingValue FROM SignInSetting WHERE BlogRef = :blogId", { blogId = { value = blogId(), cfsqltype = "cf_sql_integer" } });
 			cfloop(query="rows") {
-				local.loaded[rows.SettingName] = rows.SettingValue ?: "";
+				// Not ?: here: on Adobe ColdFusion "0" ?: "" is "", so a setting of 0 came back as not set (2026-12-17).
+				local.loaded[rows.SettingName] = isNull(rows.SettingValue) ? "" : rows.SettingValue;
 			}
 			variables.settings = local.loaded;
 		}

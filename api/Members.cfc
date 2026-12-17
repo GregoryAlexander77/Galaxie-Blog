@@ -28,6 +28,14 @@ component displayName="Members" extends="ApiBase" output="false" hint="Member ac
 					response.details[ "firstName" ] = listFirst(trim(member.name), " ");
 				}
 				response[ "csrf" ] = application.members.getCsrfToken();
+				// Their work account's groups need checking again (2026-12-17): the members-only card offers it. The page's own address goes on
+				// the end of url; path says whether as a path (Windows) or in full.
+				try {
+					local.again = application.members.signInAgain();
+					if (local.again.needed) {
+						response[ "signInAgain" ] = { "label": local.again.label, "url": local.again.url, "path": find("/signin/windows/", local.again.url) gt 0 };
+					}
+				} catch (any cfcatch) {}
 				// Their own notifications channel (2026-11-16): members.js listens on it while Live Updates is on. Only they can read it (Pulse.cfc).
 				response[ "channel" ] = "member:" & member.memberId;
 				// Once, right after a sign-in with Google, Microsoft... (Members.cfc signInWithAccount, 2026-11-16): members.js shows it.

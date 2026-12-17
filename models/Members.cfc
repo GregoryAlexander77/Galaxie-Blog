@@ -216,7 +216,7 @@ public struct function signInWithAccount(required string provider hint="google, 
 		linked = queryExecute("SELECT MemberRef FROM MemberIdentity WHERE BlogRef = :blogId AND Provider = :provider AND Subject = :subject", params);
 		alreadyLinked = linked.recordCount and not isNull(entityLoadByPK("BlogMember", javacast("int", linked.MemberRef)));
 		if (not alreadyLinked and len(address) and len(address) lte 255 and isValid("email", address)) {
-			return requestAccountLink(arguments.provider, arguments.providerLabel, arguments.subject, address, arguments.returnUrl, arguments.ipAddress, arguments.name);
+			return requestAccountLink(arguments.provider, arguments.providerLabel, arguments.subject, address, arguments.returnUrl, arguments.ipAddress, arguments.name, arguments.details);
 		}
 	}
 	transaction {
@@ -334,10 +334,13 @@ private void function ensureWaitingTable() output="false" hint="Creates the Memb
 		mySql: "CREATE TABLE MemberIdentityWaiting (MemberIdentityWaitingId INT NOT NULL AUTO_INCREMENT PRIMARY KEY, BlogRef INT NOT NULL, TokenHash VARCHAR(64) NOT NULL, Provider VARCHAR(30) NOT NULL, Subject VARCHAR(255) NOT NULL, Email VARCHAR(255) NOT NULL, Name VARCHAR(125) NULL, Created DATETIME NOT NULL) DEFAULT CHARSET=utf8mb4",
 		postgre: "CREATE TABLE MemberIdentityWaiting (MemberIdentityWaitingId SERIAL PRIMARY KEY, BlogRef INT NOT NULL, TokenHash VARCHAR(64) NOT NULL, Provider VARCHAR(30) NOT NULL, Subject VARCHAR(255) NOT NULL, Email VARCHAR(255) NOT NULL, Name VARCHAR(125) NULL, Created TIMESTAMP NOT NULL)"
 	});
+	// What the service said about them, so a work account's groups count from the first time (2026-12-17). Forgotten with the row.
+	updater.ensureColumns("MemberIdentityWaiting", [ { name: "Details", length: 4000 } ]);
+	variables.waitingDetails = updater.unlimitColumn("MemberIdentityWaiting", "Details");
 	variables.waitingTableReady = true;
 }
 
-private struct function requestAccountLink(required string provider, required string providerLabel, required string subject, required string email hint="Lower case, already checked to look like an address.", string returnUrl="", string ipAddress="", string name="" hint="Their name at the service, for a new member.") output="false" hint="Emails a one-time link to the address a service gave, to prove it before the account is linked. Returns { success: false, pending: true, message }: nobody is signed in yet." {
+private struct function requestAccountLink(required string provider, required string providerLabel, required string subject, required string email hint="Lower case, already checked to look like an address.", string returnUrl="", string ipAddress="", string name="" hint="Their name at the service, for a new member.", struct details={} hint="What the service said about them, for when the link is used.") output="false" hint="Emails a one-time link to the address a service gave, to prove it before the account is linked. Returns { success: false, pending: true, message }: nobody is signed in yet." {
 	var result = { success: false, pending: true, message: "To finish signing in with #arguments.providerLabel#, click the link we've just emailed to #arguments.email#. You only need to do this once. The link works once, for #variables.linkMinutes# minutes." };
 	var member = findMemberByEmail(arguments.email);
 	var token = "";
@@ -365,10 +368,11 @@ private struct function requestAccountLink(required string provider, required st
 		entity.setRequestIp(left(arguments.ipAddress, 64));
 		entity.setCreated(now());
 		entitySave(entity);
-		queryExecute("INSERT INTO MemberIdentityWaiting (BlogRef, TokenHash, Provider, Subject, Email, Name, Created) VALUES (:blogId, :tokenHash, :provider, :subject, :email, :name, :now)",
+		queryExecute("INSERT INTO MemberIdentityWaiting (BlogRef, TokenHash, Provider, Subject, Email, Name, Details, Created) VALUES (:blogId, :tokenHash, :provider, :subject, :email, :name, :details, :now)",
 			{ blogId = { value = application.BlogDbObj.getBlogId(), cfsqltype = "cf_sql_integer" }, tokenHash = { value = hashToken(token), cfsqltype = "cf_sql_varchar" },
 			  provider = { value = lCase(arguments.provider), cfsqltype = "cf_sql_varchar" }, subject = { value = arguments.subject, cfsqltype = "cf_sql_varchar" },
 			  email = { value = arguments.email, cfsqltype = "cf_sql_varchar" }, name = { value = left(arguments.name, 125), cfsqltype = "cf_sql_varchar" },
+			  details = { value = variables.waitingDetails ? serializeJSON({ "label": arguments.providerLabel, "details": arguments.details }) : "", cfsqltype = "cf_sql_longvarchar" },
 			  now = { value = now(), cfsqltype = "cf_sql_timestamp" } });
 	}
 	try {
@@ -402,7 +406,7 @@ private void function linkWaitingAccount(required string tokenHash, required num
 		ensureWaitingTable();
 		ensureIdentityTable();
 		params = { blogId = { value = application.BlogDbObj.getBlogId(), cfsqltype = "cf_sql_integer" }, tokenHash = { value = arguments.tokenHash, cfsqltype = "cf_sql_varchar" } };
-		waiting = queryExecute("SELECT Provider, Subject, Email, Name FROM MemberIdentityWaiting WHERE BlogRef = :blogId AND TokenHash = :tokenHash", params);
+		waiting = queryExecute("SELECT Provider, Subject, Email, Name, Details FROM MemberIdentityWaiting WHERE BlogRef = :blogId AND TokenHash = :tokenHash", params);
 		if (not waiting.recordCount) {
 			return;
 		}
@@ -418,6 +422,14 @@ private void function linkWaitingAccount(required string tokenHash, required num
 		// Already linked (eg. the link was asked for twice): the first one stands.
 		if (not queryExecute("SELECT MemberIdentityId FROM MemberIdentity WHERE BlogRef = :blogId AND Provider = :provider AND Subject = :subject", params).recordCount) {
 			queryExecute("INSERT INTO MemberIdentity (BlogRef, MemberRef, Provider, Subject, Email, Created, LastUsed) VALUES (:blogId, :memberId, :provider, :subject, :email, :now, :now)", params);
+		}
+		// Their groups and the rest, and the group rules, as at any other sign-in with the account.
+		if (isJSON(waiting.Details ?: "")) {
+			local.said = deserializeJSON(waiting.Details);
+			if (isStruct(local.said) and isStruct(local.said.details ?: "") and len(local.said.label ?: "")) {
+				saveDetails(arguments.memberId, local.said.label, local.said.details);
+				if (structKeyExists(application, "memberGroups")) {application.memberGroups.applyRules(arguments.memberId);}
+			}
 		}
 		// A new member gets their name from the service, as a sign-in that didn't need the email does.
 		if (len(trim(waiting.Name ?: ""))) {
@@ -546,10 +558,12 @@ private void function ensureDetailTable() output="false" hint="Creates the Membe
 		mySql: "CREATE TABLE MemberDetail (MemberDetailId INT NOT NULL AUTO_INCREMENT PRIMARY KEY, BlogRef INT NOT NULL, MemberRef INT NOT NULL, DetailName VARCHAR(64) NOT NULL, DetailValue VARCHAR(2000) NULL, Source VARCHAR(60) NULL, Updated DATETIME NULL, INDEX (MemberRef)) DEFAULT CHARSET=utf8mb4",
 		postgre: "CREATE TABLE MemberDetail (MemberDetailId SERIAL PRIMARY KEY, BlogRef INT NOT NULL, MemberRef INT NOT NULL, DetailName VARCHAR(64) NOT NULL, DetailValue VARCHAR(2000) NULL, Source VARCHAR(60) NULL, Updated TIMESTAMP NULL)"
 	});
+	// A long list of groups was cut off at 2,000 characters (2026-12-17). Where the column can't be changed, whole names are kept up to there.
+	variables.detailLimit = updater.unlimitColumn("MemberDetail", "DetailValue") ? 1000000 : 2000;
 	variables.detailTableReady = true;
 }
 
-public void function saveDetails(required numeric memberId, required string source hint="Where it came from, eg. Google, Microsoft, Emailed link.", required struct details) output="false" hint="Keeps what a sign-in said about a member: each known, non-empty detail replaces the one before, with its source and the time. A detail the service didn't send this time stays as it was." {
+public void function saveDetails(required numeric memberId, required string source hint="Where it came from, eg. Google, Microsoft, Emailed link.", required struct details) output="false" hint="Keeps what a sign-in said about a member: each known, non-empty detail replaces the one before, with its source and the time. A detail that isn't named stays as it was. One that decides access (accessDetails) and is named but empty is removed when the same service gave it before (2026-12-17): someone taken out of their last group has no groups any more." {
 	var labels = detailLabels();
 	var name = "";
 	var value = "";
@@ -563,7 +577,7 @@ public void function saveDetails(required numeric memberId, required string sour
 					blogId: { value: application.BlogDbObj.getBlogId(), cfsqltype: "cf_sql_integer" },
 					memberId: { value: arguments.memberId, cfsqltype: "cf_sql_integer" },
 					name: { value: name, cfsqltype: "cf_sql_varchar" },
-					value: { value: left(value, 2000), cfsqltype: "cf_sql_varchar" },
+					value: { value: len(value) gt variables.detailLimit ? reReplace(left(value, variables.detailLimit), ",[^,]*$", "") : value, cfsqltype: "cf_sql_longvarchar" },
 					source: { value: left(arguments.source, 60), cfsqltype: "cf_sql_varchar" },
 					now: { value: now(), cfsqltype: "cf_sql_timestamp" }
 				};
@@ -571,9 +585,92 @@ public void function saveDetails(required numeric memberId, required string sour
 					queryExecute("DELETE FROM MemberDetail WHERE BlogRef = :blogId AND MemberRef = :memberId AND DetailName = :name", params);
 					queryExecute("INSERT INTO MemberDetail (BlogRef, MemberRef, DetailName, DetailValue, Source, Updated) VALUES (:blogId, :memberId, :name, :value, :source, :now)", params);
 				}
+			} else if (listFind(accessDetails(), name)) {
+				queryExecute("DELETE FROM MemberDetail WHERE BlogRef = :blogId AND MemberRef = :memberId AND DetailName = :name AND Source = :source", {
+					blogId: { value: application.BlogDbObj.getBlogId(), cfsqltype: "cf_sql_integer" },
+					memberId: { value: arguments.memberId, cfsqltype: "cf_sql_integer" },
+					name: { value: name, cfsqltype: "cf_sql_varchar" },
+					source: { value: left(arguments.source, 60), cfsqltype: "cf_sql_varchar" }
+				});
 			}
 		}
 	}
+	structDelete(request, "galaxieMemberGroupIds" & arguments.memberId);
+}
+
+//  ********************************************************************************************************************
+// 	How long a work account's word counts (2026-12-17, owner: Documents, also for use at work). Groups, roles, department and the like
+// 	come from Windows, Microsoft and the others only when someone signs in, so a change there would wait until the next time, up to the
+// 	weeks of Keep me signed in. A group that a rule gives on one of these details therefore counts for accessHours() after the service
+// 	last said it (8 by default, Sign-in Options); then the member signs in with that service again, which it usually answers without a
+// 	question. Groups by hand, bookings and purchases aren't affected, nor is being signed in.
+// *********************************************************************************************************************
+
+public string function accessDetails() output="false" hint="The details that only the sign-in service knows and that group rules give access by." {
+	return "organization,roles,groups,department,jobTitle,office,githubOrgs,githubTeams";
+}
+
+public numeric function accessHours() output="false" hint="For how many hours what a service said about someone counts. 0 = until they sign in again, however long that is." {
+	var hours = structKeyExists(application, "signIn") ? application.signIn.getSetting("memberAccessHours", "8") : 8;
+	return isNumeric(hours) and hours gte 0 ? int(hours) : 8;
+}
+
+public struct function currentDetails(required numeric memberId) output="false" hint="A member's details (name -> value), without the access details their service said longer ago than accessHours()." {
+	var details = {};
+	var hours = accessHours();
+	for (var d in getDetails(arguments.memberId)) {
+		if (hours gt 0 and listFind(accessDetails(), d.name) and (not isDate(d.updated) or dateDiff("n", d.updated, now()) gte hours * 60)) {
+			continue;
+		}
+		details[d.name] = d.value;
+	}
+	return details;
+}
+
+public struct function signInAgain(string returnUrl="", boolean auto="false" hint="Only an address to send them to by itself: at most once every two minutes, so a service that can't help never sends someone round in circles.") output="false"
+		hint="Where a signed-in member goes to have their work account checked again: { needed, url, label }. Needed when a group rule looks at access details, and the account that gave them theirs (or the one they last used) was checked longer ago than accessHours()." {
+	var result = { "needed": false, "url": "", "label": "" };
+	var member = getCurrentMember();
+	var hours = accessHours();
+	var used = "";
+	var gave = "";
+	var first = true;
+	var memberSignIn = "";
+	if (structIsEmpty(member) or not hours or not structKeyExists(application, "memberGroups") or not application.memberGroups.rulesUse(accessDetails())) {
+		return result;
+	}
+	ensureIdentityTable();
+	used = queryExecute("SELECT Provider, LastUsed FROM MemberIdentity WHERE BlogRef = :blogId AND MemberRef = :memberId ORDER BY LastUsed DESC",
+		{ blogId: { value: application.BlogDbObj.getBlogId(), cfsqltype: "cf_sql_integer" }, memberId: { value: member.memberId, cfsqltype: "cf_sql_integer" } });
+	// The services that gave the details rules go by.
+	for (var d in getDetails(member.memberId)) {
+		if (listFind(accessDetails(), d.name) and not listFindNoCase(gave, d.source ?: "", "|")) { gave = listAppend(gave, d.source ?: "", "|"); }
+	}
+	memberSignIn = createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".models.MemberSignIn" : "models.MemberSignIn").init();
+	cfloop(query="used") {
+		local.label = used.Provider eq "windows" ? "Windows" : (memberSignIn.getProvider(used.Provider).label ?: "");
+		if (not result.needed and (first or listFindNoCase(gave, local.label, "|")) and not (isDate(used.LastUsed) and dateDiff("n", used.LastUsed, now()) lt hours * 60)) {
+			if (used.Provider eq "windows") {
+				if (createObject("component", len(application.baseProxyUrl) ? application.baseComponentPath & ".models.WindowsSignIn" : "models.WindowsSignIn").init(application.signIn).isMembersOn()) {
+					// A path on this site: member.cfm takes nothing else.
+					result.url = application.baseUrl & "/signin/windows/member.cfm?returnUrl=" & encodeForURL(reReplace(arguments.returnUrl, "^https?://[^/]+", ""));
+				}
+			} else if (memberSignIn.isOn(used.Provider)) {
+				result.url = application.baseUrl & "/signin/" & used.Provider & "/?start=1&again=1&returnUrl=" & encodeForURL(arguments.returnUrl);
+			}
+			result.label = local.label;
+			result.needed = len(result.url) gt 0;
+		}
+		first = false;
+	}
+	if (arguments.auto and result.needed) {
+		if (structKeyExists(session, "galaxieSignInAgainAt") and dateDiff("s", session.galaxieSignInAgainAt, now()) lt 120) {
+			result.needed = false;
+		} else {
+			session.galaxieSignInAgainAt = now();
+		}
+	}
+	return result;
 }
 
 public array function getDetails(required numeric memberId) output="false" hint="A member's details in the order of detailLabels(): [{ name, label, value, source, updated }]. Empty when there are none yet." {

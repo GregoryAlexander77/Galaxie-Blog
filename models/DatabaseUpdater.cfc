@@ -393,6 +393,48 @@ component displayname="DatabaseUpdater" output="false" hint="Brings an existing 
 
 	}
 
+	public boolean function unlimitColumn(
+		required string tableName,
+		required string columnName
+	) output="false" hint="Makes a text column hold text of any length (2026-12-17: MemberDetail.DetailValue, since a long list of Microsoft groups was cut off at 2,000 characters). True when the column is that now. Never fails the caller." {
+
+		var flavorName = "";
+		var current = "";
+		var schemaWhere = { sqlServer: "", mySql: " AND TABLE_SCHEMA = DATABASE()", postgre: " AND table_schema = current_schema()" };
+		try {
+			if (not reFind("^[A-Za-z][A-Za-z0-9_]*$", arguments.tableName) or not reFind("^[A-Za-z][A-Za-z0-9_]*$", arguments.columnName)) {
+				return false;
+			}
+			if (not len(application.databaseType ?: "")) {
+				application.databaseType = getProfileString(variables.iniPath, "default", "databaseType");
+			}
+			flavorName = createObject("component", replace(application.databaseUpdaterComponentPath, "DatabaseUpdater", "DatabaseOrmTypes")).getFlavorName(application.databaseType);
+			if (not structKeyExists(schemaWhere, flavorName)) {
+				return false;
+			}
+			// LOWER: PostgreSQL keeps the plain names these tables were made with in lower case.
+			current = queryExecute("SELECT DATA_TYPE AS ColumnKind, CHARACTER_MAXIMUM_LENGTH AS ColumnLength FROM INFORMATION_SCHEMA.COLUMNS WHERE LOWER(TABLE_NAME) = :t AND LOWER(COLUMN_NAME) = :c" & schemaWhere[flavorName],
+				{ t: lCase(arguments.tableName), c: lCase(arguments.columnName) }, { datasource: application.dsn });
+			if (not current.recordCount) {
+				return false;
+			}
+			if (not listFindNoCase("varchar,nvarchar,character varying", current.ColumnKind) or not isNumeric(current.ColumnLength) or current.ColumnLength lt 0) {
+				return true;
+			}
+			switch (flavorName) {
+				case "sqlServer": queryExecute("ALTER TABLE #arguments.tableName# ALTER COLUMN #arguments.columnName# NVARCHAR(MAX) NULL", {}, { datasource: application.dsn }); break;
+				case "mySql": queryExecute("ALTER TABLE #arguments.tableName# MODIFY COLUMN #arguments.columnName# MEDIUMTEXT NULL", {}, { datasource: application.dsn }); break;
+				case "postgre": queryExecute("ALTER TABLE #arguments.tableName# ALTER COLUMN #arguments.columnName# TYPE TEXT", {}, { datasource: application.dsn }); break;
+			}
+			addToLog("#arguments.tableName#.#arguments.columnName# holds text of any length now.");
+			return true;
+		} catch (any unlimitError) {
+			addToLog("Couldn't make #arguments.tableName#.#arguments.columnName# longer: #unlimitError.message#");
+			return false;
+		}
+
+	}
+
 	public void function widenColumn(
 		required string tableName,
 		required string columnName,

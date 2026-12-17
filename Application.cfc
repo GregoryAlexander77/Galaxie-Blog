@@ -393,6 +393,7 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 		var base = application.baseUrl ?: "";
 		var open = "";
 		var back = "";
+		var again = {};
 		try {
 			if (not structKeyExists(application, "signIn") or application.signIn.getSetting("windowsIntranet", "0") neq "1") {
 				return;
@@ -406,13 +407,19 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 				if (left(path, len(open)) eq open) { return; }
 			}
 			if (structKeyExists(session, "loggedIn") and isBoolean(session.loggedIn) and session.loggedIn) { return; }
-			if (structKeyExists(application, "members") and not structIsEmpty(application.members.getCurrentMember())) { return; }
+			// Back to the very page: a post's address goes on after index.cfm (path_info), which IIS sometimes repeats in full.
+			back = cgi.script_name & ((len(cgi.path_info) and cgi.path_info neq cgi.script_name) ? cgi.path_info : "") & (len(cgi.query_string) ? "?" & cgi.query_string : "");
+			if (structKeyExists(application, "members") and not structIsEmpty(application.members.getCurrentMember())) {
+				// Signed in, but Windows last confirmed their groups too long ago (2026-12-17, Members.cfc signInAgain): check again, which a PC in the domain does without asking.
+				again = cgi.request_method eq "GET" ? application.members.signInAgain(returnUrl = back) : { "needed": false, "url": "" };
+				if (not again.needed or not find("/signin/windows/", again.url)) { return; }
+				again = application.members.signInAgain(returnUrl = back, auto = true);
+				if (not again.needed) { return; }
+			}
 		} catch (any cfcatch) {
 			// Anything unexpected while checking: let the page decide (members-only posts still check for themselves).
 			return;
 		}
-		// Back to the very page: a post's address goes on after index.cfm (path_info), which IIS sometimes repeats in full.
-		back = cgi.script_name & ((len(cgi.path_info) and cgi.path_info neq cgi.script_name) ? cgi.path_info : "") & (len(cgi.query_string) ? "?" & cgi.query_string : "");
 		location(url="#base#/signin/windows/member.cfm?returnUrl=#encodeForUrl(back)#", addToken=false);
 	}
 

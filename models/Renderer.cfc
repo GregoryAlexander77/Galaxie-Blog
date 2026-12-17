@@ -882,6 +882,21 @@ component displayname="Renderer" hint="Functions to render client side code." na
 				writeOutput('
 		$(document).on("galaxieMemberChanged", function (e, state) { if (state && state.signedIn) { window.location.reload(); } });
 		');
+				// Their work account's groups are checked again after some hours (2026-12-17, Members.cfc signInAgain): signing in with it may be all they need.
+				if (arguments.signedIn and len(groupIds)) {
+					writeOutput('
+		galaxieLoader.members(function () {
+			galaxieMembers.whenKnown(function (state) {
+				var again = state.signInAgain;
+				if (!again || !again.url) { return; }
+				var page = window.location.href.split("##")[0];
+				if (again.path) { page = page.replace(/^https?:\/\/[^\/]+/, ""); }
+				$(".galaxieMembersOnlyText").text("It has been a while since " + again.label + " confirmed your groups. Sign in with it again to open this.");
+				$(".galaxieMembersOnlyAsk").replaceWith($("<a class=\"k-button k-primary\"></a>").attr("href", again.url + encodeURIComponent(page)).text("Sign in with " + again.label));
+			});
+		});
+		');
+				}
 				// Ask for access (step 3): tells the site's admins, who can add them in Member Groups.
 				writeOutput('
 		$(document).on("click", ".galaxieMembersOnlyAsk", function () {
