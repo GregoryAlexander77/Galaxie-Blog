@@ -1233,14 +1233,14 @@ public string function replacePlaceholders(required string html, required string
 	var title = "";
 	var replacement = "";
 	var position = 1;
-	if (not findNoCase("galaxieWebForm", result) and not findNoCase("galaxieBooking", result) and not findNoCase("galaxieProduct", result) and not findNoCase("galaxieScene", result)) {
+	if (not findNoCase("galaxieWebForm", result) and not findNoCase("galaxieBooking", result) and not findNoCase("galaxieProduct", result) and not findNoCase("galaxieScene", result) and not findNoCase("galaxieDocuments", result)) {
 		return result;
 	}
 	while (true) {
 		// Our own markup, written by the Insert Form window; the class may sit anywhere among the attributes.
 		// Both kinds: the form (galaxieWebForm) and its sign-up list (galaxieWebFormList).
 		// And a scene placed in the text (Insert, Scene; 11-07): it can't play in a feed or an email either.
-		match = reFindNoCase('<div[^>]*class="[^"]*\bgalaxie(WebForm|WebFormList|Booking|Product|Scene)\b[^"]*"[^>]*>(.*?)</div>', result, position, true);
+		match = reFindNoCase('<div[^>]*class="[^"]*\bgalaxie(WebForm|WebFormList|Booking|Product|Scene|Documents)\b[^"]*"[^>]*>(.*?)</div>', result, position, true);
 		if (not match.pos[1]) {
 			break;
 		}
@@ -1253,6 +1253,9 @@ public string function replacePlaceholders(required string html, required string
 		} else if (mid(result, match.pos[2], match.len[2]) eq "Booking") {
 			// A booking widget (Bookings, 2026-10-14).
 			replacement = '<p><a href="' & encodeForHtmlAttribute(arguments.linkUrl) & '">' & (len(title) and title neq "All bookings" ? 'Book "' & title & '" on the website' : 'Book a time on the website') & '</a></p>';
+		} else if (mid(result, match.pos[2], match.len[2]) eq "Documents") {
+			// The Documents block (2026-12-17): never what is in it, since a feed or an email goes to everyone.
+			replacement = '<p><a href="' & encodeForHtmlAttribute(arguments.linkUrl) & '">See the documents on the website</a></p>';
 		} else if (mid(result, match.pos[2], match.len[2]) eq "Product") {
 			// A product card (the shop, 2026-10-21).
 			replacement = '<p><a href="' & encodeForHtmlAttribute(arguments.linkUrl) & '">' & (len(title) and title neq "All products" ? 'Buy "' & title & '" on the website' : 'See what''s for sale on the website') & '</a></p>';

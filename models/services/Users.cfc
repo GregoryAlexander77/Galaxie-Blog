@@ -1299,7 +1299,7 @@ component displayName="Users" output="true" hint="Blog users, signing in, passwo
 			[ "25,50", "EditCategory,EditPost,ReleasePost" ],
 			[ "55", "EditPage,EditPost,EditTheme,ReleasePost" ],
 			// The editor's own windows: pictures, video, maps, galleries, scenes, inserts. Every screen with an editor opens them.
-			[ "3,4,13,14,16,17,18,19,20,21,45,51,73,74,75,76,77,78,79,80,81,86,93,115,122", "AddPost,AssetEditor,EditCategory,EditComment,EditPage,EditPost,EditServerSetting,EditTemplate,EditTheme,EditUser,ReleasePost" ],
+			[ "3,4,13,14,16,17,18,19,20,21,45,51,73,74,75,76,77,78,79,80,81,86,93,115,122,140", "AddPost,AssetEditor,EditCategory,EditComment,EditPage,EditPost,EditServerSetting,EditTemplate,EditTheme,EditUser,ReleasePost" ],
 			[ "1,2,62,65,126", "EditComment,EditPost,ReleasePost" ],
 			[ "125", "EditComment" ],
 			[ "26,27", "EditSubscriber" ],
@@ -1314,6 +1314,8 @@ component displayName="Users" output="true" hint="Blog users, signing in, passwo
 			[ "134,135", "plugins" ],
 			// Files. Which folders, and what may be done there: FileManager.cfc.
 			[ "137", "EditFile" ],
+			// Documents (2026-12-17): Manage Documents, made by Documents.cfc ensureCapability.
+			[ "139", "ManageDocuments" ],
 			[ "8,127,136", "Administrator" ]
 		];
 		var windows = {};
@@ -1492,6 +1494,8 @@ component displayName="Users" output="true" hint="Blog users, signing in, passwo
 	public array function getRolesForWindow() output="false" hint="Every role of this blog: [{ id, name, description, builtIn, locked, capabilities (ids), users (names), groups (count) }], by name." {
 		// Manage plugins (2026-12-10) is made here and in Plugins.cfc canManage(), the first time it is needed.
 		application.blog.plugins.ensureManageCapability();
+		// And Manage Documents (2026-12-17).
+		application.blog.getDocuments().ensureCapability();
 		var blogId = application.BlogDbObj.getBlogId();
 		var roles = ormExecuteQuery("FROM Role WHERE BlogRef.BlogId = :blogId ORDER BY RoleName", { blogId: javaCast("int", blogId) });
 		var caps = queryExecute("SELECT RoleRef, CapabilityRef FROM RoleCapability WHERE BlogRef = :blogId", { blogId: { value: blogId, cfsqltype: "cf_sql_integer" } });

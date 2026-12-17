@@ -94,6 +94,7 @@
 		param name="includeWebForm" default="false";
 		param name="includeBooking" default="false";
 		param name="includeProduct" default="false";
+		param name="includeDocuments" default="false";
 		param name="includeVideoUpload" default="false";
 		param name="includeGradient" default="false";
 	</cfscript>
@@ -332,7 +333,7 @@
 				edit: { title: 'Edit', items: 'undo redo | cut copy paste | selectall | searchreplace' },
 				view: { title: 'View', items: 'code | visualaid visualchars visualblocks | spellchecker | preview fullscreen' },
 				<!--- Same order as the toolbar buttons (owner, 10-16): link, pictures, video and art, maps, interactive, writing extras, small bits, page structure. --->
-				insert: { title: 'Insert', items: 'link | image fancyBoxGallery carousel insertScene | media gradient heroAnimation | map mapRouting | webForm booking product customWindow | codesample galaxieTabs inserttable callout galaxieMemberDetail galaxieShowTo template | hr emoticons charmap | toc anchor pagebreak nonbreaking insertdatetime' },
+				insert: { title: 'Insert', items: 'link | image fancyBoxGallery carousel insertScene | media gradient heroAnimation | map mapRouting | webForm booking product documents customWindow | codesample galaxieTabs inserttable callout galaxieMemberDetail galaxieShowTo template | hr emoticons charmap | toc anchor pagebreak nonbreaking insertdatetime' },
 				format: { title: 'Format', items: 'bold italic underline strikethrough superscript subscript codeformat | formats blockformats fontformats fontsizes align lineheight | forecolor backcolor | removeformat' },
 				table: { title: 'Table', items: 'inserttable | cell row column | tableprops deletetable' }
 			},
@@ -1503,6 +1504,28 @@
 					}
 				});
 			</cfif>				
+			<cfif includeDocuments>
+				<!--- Documents (2026-12-17): places the list of documents each reader may open. Opens the Insert Documents window (140), which
+				inserts <div class="galaxieDocuments" data-documents="* or a folder's id">[Documents]</div>; assets/js/documents.js fills it. --->
+				editor.ui.registry.addIcon(
+					'documents',
+					'<svg><span data-fa-symbol="documents" class="fontAwesomeIcon fa-solid fa-file-arrow-down">&nbsp;</span></svg>'
+				);
+				editor.ui.registry.addButton('documents', {
+					text: '<i class="fontAwesomeIcon fa-solid fa-file-arrow-down"></i>',
+					tooltip: 'Insert Documents',
+					onAction: function (_) {
+						createAdminInterfaceWindow(140);
+					}
+				});
+				editor.ui.registry.addMenuItem('documents', {
+					text: 'Documents',
+					icon: 'documents',
+					onAction: function () {
+						createAdminInterfaceWindow(140);
+					}
+				});
+			</cfif>
 			<cfif includeProduct>
 				<!--- The shop (2026-10-21): places a product card in the post. Opens the Insert Product window (115), which inserts
 				<div class="galaxieProduct" data-product="alias or *">[Product: Name]</div>; assets/js/shop.js shows it there. --->

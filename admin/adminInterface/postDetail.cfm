@@ -171,7 +171,7 @@
 		if (smallScreen) {
 			toolbarString = "undo redo | bold italic | link | image media fancyBoxGallery";
 		} else {
-			toolbarString = "insertfile undo redo | styleselect | bold italic | alignleft aligncenter alignright alignjustify | bullist numlist outdent indent | link | image editimage fancyBoxGallery insertScene | media | map mapRouting | webForm booking product customWindow | hr emoticons";
+			toolbarString = "insertfile undo redo | styleselect | bold italic | alignleft aligncenter alignright alignjustify | bullist numlist outdent indent | link | image editimage fancyBoxGallery insertScene | media | map mapRouting | webForm booking product documents customWindow | hr emoticons";
 		}
 		includeGallery = true;
 		includeCustomWindow = true;
@@ -182,6 +182,8 @@
 		includeBooking = arrayLen(getPost) and getPost[1]['IsPage'] and not postIsBooking;
 		// The shop (2026-10-21): a product card goes in a post or a page.
 		includeProduct = true;
+		// Documents (2026-12-17): the list of documents a reader may open goes in a post or a page.
+		includeDocuments = true;
 	</cfscript>
 	</cfsilent>
 	<!--- Include the tinymce js template --->

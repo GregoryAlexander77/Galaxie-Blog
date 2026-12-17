@@ -253,6 +253,12 @@ JavaScript the link still goes to their posts or website. --->
 			}
 		});
 	})();
+	// The Documents block (2026-12-17): only downloaded when the page has one. It lists what this visitor may open. See assets/js/documents.js.
+	if ($('.galaxieDocuments[data-documents]').length) {
+		galaxieLoader.documents(function() {
+			galaxieDocuments.init({ baseUrl: '<cfoutput>#application.baseUrl#</cfoutput>' });
+		});
+	}
 	// A visitor's "Cancel or change this booking" link (?manageBooking=<token>) opens their booking on whatever page it lands.
 	(function() {
 		var match = /[?&]manageBooking=([a-f0-9]{64})/.exec(window.location.search);

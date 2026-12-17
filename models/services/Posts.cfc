@@ -1757,27 +1757,24 @@ component displayName="Posts" output="true" hint="Posts and pages: reading, savi
 					variables.blog.visitors.logSearch(arguments.params.searchTerms);
 				}
 				local.searchAccess = structKeyExists(application, "members") ? application.members.searchAccess() : { all: false, members: false, groupIds: "" };
-				writeOutput(" AND (
-					Post.Title LIKE ");
-				cfqueryparam(value="%#arguments.params.searchTerms#%", cfsqltype="cf_sql_varchar");
-				writeOutput(" OR ( ");
+				// A members-only post is found only by someone who can read it, by its title too (2026-12-17): the results name it.
 				if (not local.searchAccess.all) {
-					writeOutput(" (Post.ReadAccess IS NULL OR Post.ReadAccess = '' ");
+					writeOutput(" AND (Post.ReadAccess IS NULL OR Post.ReadAccess = '' ");
 					if (local.searchAccess.members) {
 						writeOutput(" OR Post.ReadAccess = 'members' ");
 						cfloop(list=local.searchAccess.groupIds, index="local.searchGroupId") {
 							writeOutput(" OR Post.ReadAccess LIKE '%,#replace(int(local.searchGroupId), "'", "''", "all")#,%' ");
 						}
 					}
-					writeOutput(" ) AND ");
+					writeOutput(" ) ");
 				}
-				writeOutput(" (Post.Body LIKE ");
+				writeOutput(" AND ( Post.Title LIKE ");
+				cfqueryparam(value="%#arguments.params.searchTerms#%", cfsqltype="cf_sql_varchar");
+				writeOutput(" OR Post.Body LIKE ");
 				cfqueryparam(value="%#arguments.params.searchTerms#%", cfsqltype="cf_sql_varchar");
 				writeOutput(" OR Post.MoreBody LIKE ");
 				cfqueryparam(value="%#arguments.params.searchTerms#%", cfsqltype="cf_sql_varchar");
-				writeOutput(" )
-					)
-					) ");
+				writeOutput(" ) ");
 			}
 			if (structKeyExists(arguments.params,"byEntry")) {
 				writeOutput(" AND Post.PostId = ");

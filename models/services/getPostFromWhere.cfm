@@ -83,17 +83,15 @@
 					if (not structKeyExists(arguments.params, "don'tlogsearch")) {
 						variables.blog.visitors.logSearch(arguments.params.searchTerms);
 					}
-					// A members-only post (2026-11-19) is found by the words of its text only by someone who can read it; anyone else finds it by its title.
+					// A members-only post (2026-11-19) is found only by someone who can read it, by its title too (2026-12-17): the results name it.
 					local.searchAccess = structKeyExists(application, "members") ? application.members.searchAccess() : { all: false, members: false, groupIds: "" };
 				</cfscript>
+				<cfif not local.searchAccess.all>AND (Post.ReadAccess IS NULL OR Post.ReadAccess = ''<cfif local.searchAccess.members> OR Post.ReadAccess = 'members'<cfloop list="#local.searchAccess.groupIds#" index="local.searchGroupId"> OR Post.ReadAccess LIKE '%,#int(local.searchGroupId)#,%'</cfloop></cfif>)</cfif>
 				AND (
-						Post.Title LIKE <cfqueryparam value="%#arguments.params.searchTerms#%" cfsqltype="cf_sql_varchar">
-						OR (
-							<cfif not local.searchAccess.all>(Post.ReadAccess IS NULL OR Post.ReadAccess = ''<cfif local.searchAccess.members> OR Post.ReadAccess = 'members'<cfloop list="#local.searchAccess.groupIds#" index="local.searchGroupId"> OR Post.ReadAccess LIKE '%,#int(local.searchGroupId)#,%'</cfloop></cfif>) AND </cfif>
-							(Post.Body LIKE <cfqueryparam value="%#arguments.params.searchTerms#%" cfsqltype="cf_sql_varchar">
-							OR Post.MoreBody LIKE <cfqueryparam value="%#arguments.params.searchTerms#%" cfsqltype="cf_sql_varchar">)
-						)
-					)
+					Post.Title LIKE <cfqueryparam value="%#arguments.params.searchTerms#%" cfsqltype="cf_sql_varchar">
+					OR Post.Body LIKE <cfqueryparam value="%#arguments.params.searchTerms#%" cfsqltype="cf_sql_varchar">
+					OR Post.MoreBody LIKE <cfqueryparam value="%#arguments.params.searchTerms#%" cfsqltype="cf_sql_varchar">
+				)
 			</cfif>
 			<!--- By entry passes a single postId in the URL --->
 			<cfif structKeyExists(arguments.params,"byEntry")>

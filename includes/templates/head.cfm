@@ -794,6 +794,19 @@ var galaxieLoader = (function() {
 				getScript('#application.baseUrl#/assets/js/shop.js?v=#encodeForUrl(application.shopJsVersion)#').done(ready);
 			}, callback);
 		},
+		<!--- Documents (2026-12-17) - see assets/js/documents.js. Versioned by the file's date, like the shop above. --->
+		<cfscript>
+			try {
+				application.documentsJsVersion = dateTimeFormat(getFileInfo(expandPath(application.baseUrl & "/assets/js/documents.js")).lastModified, "yyyymmddHHnnss");
+			} catch (any cfcatch) {
+				application.documentsJsVersion = application.blog.getVersion();
+			}
+		</cfscript>
+		documents: function(callback) {
+			whenReady('documents', function(ready) {
+				getScript('#application.baseUrl#/assets/js/documents.js?v=#encodeForUrl(application.documentsJsVersion)#').done(ready);
+			}, callback);
+		},
 		<!--- Member accounts (2026-10-15) - see assets/js/members.js. Only downloaded when the owner has turned member accounts on. --->
 		<cfscript>
 			try {

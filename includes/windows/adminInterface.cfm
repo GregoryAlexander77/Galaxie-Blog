@@ -1295,6 +1295,14 @@ window (enclosureImageEditor.cfm galaxieOpenMovingHero). --->
 <cfcase value=137>
 	<cfinclude template="../../admin/adminInterface/fileManager.cfm">
 </cfcase>
+<!--- 139 Documents (2026-12-17, owner): files for readers to download, in folders, and who can open each. Manage Documents; see models/services/Documents.cfc. --->
+<cfcase value=139>
+	<cfinclude template="../../admin/adminInterface/documents.cfm">
+</cfcase>
+<!--- 140 Insert Documents, from the post editor. See admin/adminInterface/insertDocuments.cfm. --->
+<cfcase value=140>
+	<cfinclude template="../../admin/adminInterface/insertDocuments.cfm">
+</cfcase>
 <!--- 134 Plugins (2026-11-23, public API design step 4): the plugins in the plugins folder, on and off. Administrators see it; only the
 blog's owner and the roles with the Manage plugins capability turn them on and off (Plugins.cfc canManage). 135: a plugin's own settings page. --->
 <cfcase value=134>

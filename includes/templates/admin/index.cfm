@@ -34,6 +34,8 @@ at most once a day, one at a time, in the background. --->
 <!--- Get the list of roles (a user should only be one role at in V2). We can either extract a roleId list, or a role list. Here, we want to get the actual role name (roleList) --->
 <cfscript>
 	currentUserRole = application.blog.users.getUserBlogRoles(session.userName, 'roleList');
+	// Manage Documents (2026-12-17): made, and given to Administrators, the first time anyone opens the admin home.
+	application.blog.getDocuments().ensureCapability();
 	// Return a list of capabilities. We need this to determine whether to show the log button that displays all of the user logins (by looking at the editUser capability)
 	currentUserCapabilityList = application.blog.users.getCapabilitiesByRole(currentUserRole, 'capabilityList');
 	// The privacy page (2026-10-31, Privacy.cfc): made once, the first time someone who may change the site's pages opens the admin
@@ -440,6 +442,14 @@ at most once a day, one at a time, in the background. --->
 		linkList = listAppend(linkList, "javascript:reloadOrmObjects();");
 		imageList = listAppend(imageList, "/images/icons/refreshOrm.gif");
 	}
+	// Documents (2026-12-17, owner): files for readers to download and who can open them (window 139, admin/adminInterface/documents.cfm), with
+	// the posts and pages since it is content. Manage Documents (ManageDocuments). Icon: an owner's documents.gif when there is one, until then resources.gif.
+	if (application.blog.users.windowOpens(139)) {
+		iconList = listAppend(iconList, 'Documents');
+		titleList = listAppend(titleList, 'Documents');
+		linkList = listAppend(linkList, "javascript:createAdminInterfaceWindow(139);");
+		imageList = listAppend(imageList, fileExists(expandPath(application.baseUrl & "/images/icons/documents.gif")) ? "/images/icons/documents.gif" : "/images/icons/resources.gif");
+	}
 	// Files (2026-12-16, owner): the file manager (window 137, admin/adminInterface/fileManager.cfm), in Tools. Manage Files (EditFile);
 	// the other roles and the owner's switch say which folders (models/services/FileManager.cfc). Icon: fileManager.gif, which was already in images/icons.
 	if (application.blog.users.windowOpens(137)) {
@@ -727,7 +737,7 @@ for the passkey prompt above. --->
 				<cfsilent>
 					<cfscript>
 						homeGroups = [
-						{ key: "posts", name: "Posts, Pages and Comments", image: "/images/icons/posts.png", what: "Write and organize", icons: "addPost,Posts,CreatePage,Pages,Comments,Scenes,CreatePageCollection,ConfigurePageCollections,Categories,Tags" },
+						{ key: "posts", name: "Posts, Pages and Comments", image: "/images/icons/posts.png", what: "Write and organize", icons: "addPost,Posts,CreatePage,Pages,Comments,Documents,Scenes,CreatePageCollection,ConfigurePageCollections,Categories,Tags" },
 						/* Look and Layout split in two (owner, 2026-12-09: the home page and menu were hard to find): Look is how the site looks,
 						Home Page and Menu is what is on it. Page Collections show in Posts too. The tile's picture is the owner's homePage.gif. Renamed Themes (owner, 2026-12-10); its key stays "look". */
 						{ key: "look", name: "Themes", image: "/images/icons/themes.png", what: "Themes and fonts", icons: "Themes,Fonts" },
@@ -764,7 +774,7 @@ for the passkey prompt above. --->
 							}
 						}
 						// Hover popups on the group pages' icons whose names are upkeep terms (owner, 2026-11-20): plain title attributes.
-						homeIconHints = { Files: "Upload, download and back up the blog's files", ImportData: "Download a backup, or bring in posts from another blog", RefreshSite: "Reload the settings and clear stored pages so changes show", ReloadOrm: "Reload how the blog reads its database; useful after an update" };
+						homeIconHints = { Documents: "Files for your readers to download, and who can open them", Files: "Upload, download and back up the blog's files", ImportData: "Download a backup, or bring in posts from another blog", RefreshSite: "Reload the settings and clear stored pages so changes show", ReloadOrm: "Reload how the blog reads its database; useful after an update" };
 						// Up next (owner, 2026-10-20): three tiles. What goes in each spot is chosen in Blog Options, Admin Home (2026-11-11,
 						// owner): Create Post, Edit Posts, Create Page, or a suggestion (AdminHome.cfc getSuggestions, most important first, each
 						// with an x to hide it until something new happens, which brings up the next one). The default is Create Post, Edit Posts,
@@ -1029,7 +1039,7 @@ for the passkey prompt above. --->
 							BlogSettings: "server settings database email smtp mail address url", BlogOptions: "options share sharing buttons comments captcha profiles your profiles site social accounts follow social icons rel me",
 							Integrations: "extensions connections services api tokens webhooks ai claude social media autopost auto-post facebook mastodon bluesky linkedin twitter threads instagram zapier slack fediverse activitypub followers rss feed feeds custom atom", Plugins: "plugin plugins extensions add-ons addons fediverse autopost",
 							BlogUpdate: "update upgrade version database", ImportData: "backup export import download restore wordpress",
-							RefreshSite: "refresh cache clear reinit reload", Files: "files file manager upload uploads download folders folder ftp drag drop zip unzip plugin code cfm cfc template cache clear trusted backup restore pictures images", ReloadOrm: "orm reload database",
+							RefreshSite: "refresh cache clear reinit reload", Documents: "documents document files downloads download pdf word excel share shared private groups members access who downloaded", Files: "files file manager upload uploads download folders folder ftp drag drop zip unzip plugin code cfm cfc template cache clear trusted backup restore pictures images", ReloadOrm: "orm reload database",
 							ErrorLog: "errors error log problems", EmailLog: "email log mail sent", NotificationLog: "notifications",
 							AdminLog: "admin log sign ins", MemberLog: "member log", VisitorLog: "visitors visits traffic",
 							TrafficSources: "referrers where from sources", reactionLog: "likes reactions", SearchQuery: "searches search terms"

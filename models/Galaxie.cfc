@@ -263,6 +263,17 @@ component displayName="Galaxie" output="true" hint="Galaxie Blog's main cfc. Han
 		return variables.adminHomeObj;
 	}
 
+	public any function getDocuments() output="false" hint="Documents (2026-12-17, models/services/Documents.cfc): files in folders and who can open them, created on first use like getAdminHome." {
+		if (not structKeyExists(variables, "documentsObj")) {
+			lock name="galaxieDocumentsCreate_#application.applicationName#" type="exclusive" timeout="10" {
+				if (not structKeyExists(variables, "documentsObj")) {
+					variables.documentsObj = createObject("component", application.modelsComponentPath & ".services.Documents").init();
+				}
+			}
+		}
+		return variables.documentsObj;
+	}
+
 	public any function getStatistics() output="false" hint="The Statistics window's numbers and the visitor log's daily summary (models/services/Statistics.cfc, 2026-12-17), created on first use like getAdminHome." {
 		if (not structKeyExists(variables, "statisticsObj")) {
 			lock name="galaxieStatisticsCreate_#application.applicationName#" type="exclusive" timeout="10" {

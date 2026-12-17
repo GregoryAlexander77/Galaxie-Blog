@@ -893,6 +893,18 @@
 				var windowHeight = "<cfif session.isMobile>92%<cfelse>85%</cfif>";
 				var windowWidth = "<cfif session.isMobile>98%<cfelse>88%</cfif>";
 				var windowTitle = "File Manager";
+			} else if (Id == 139){
+				// Documents (2026-12-17, owner): see admin/adminInterface/documents.cfm.
+				var windowName = "documentsWindow";
+				var windowHeight = "<cfif session.isMobile>92%<cfelse>85%</cfif>";
+				var windowWidth = "<cfif session.isMobile>98%<cfelse>88%</cfif>";
+				var windowTitle = "Documents";
+			} else if (Id == 140){
+				// Insert Documents (2026-12-17), from the post editor's Insert Documents button - see admin/adminInterface/insertDocuments.cfm.
+				var windowName = "insertDocumentsWindow";
+				var windowHeight = "<cfif session.isMobile>50%<cfelse>35%</cfif>";
+				var windowWidth = "<cfif session.isMobile>95%<cfelse>40%</cfif>";
+				var windowTitle = "Insert Documents";
 			} else if (Id == 136){
 				// Roles (2026-12-10, owner): see admin/adminInterface/roles.cfm.
 				var windowName = "rolesWindow";
