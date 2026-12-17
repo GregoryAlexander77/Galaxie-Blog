@@ -4,8 +4,8 @@ against the period before, where people came from, the most read posts (click on
 likes, subscribers and followers, and when people read (weekday by hour).
 Kendo UI Professional's charts when the blog has the commercial license (owner: "If the users are using Kendo Pro, use the Kendo
 charting widgets"); Kendo Core has no charts, so otherwise Chart.js 4 and its zoom plugin (assets/libs/chartjs, MIT), loaded only
-here. Both draw the same numbers from api/Statistics.cfc. Zoom: drag across a time chart (Chart.js) or drag with Shift / the
-mouse wheel (Kendo); Reset zoom draws it again.
+here. Both draw the same numbers from api/Statistics.cfc. Zoom: drag across a time chart (Chart.js) or drag with Shift
+(Kendo; the mouse wheel scrolls the window, it doesn't zoom); Reset zoom draws it again.
 optArgs: the days to open with (7, 30, 90 or 365); 30 otherwise. Opened with createAdminInterfaceWindow(138, days). --->
 <cfsilent>
 <cfscript>
@@ -58,7 +58,7 @@ optArgs: the days to open with (7, 30, 90 or 365); 30 otherwise. Opened with cre
 </style>
 <cfoutput>
 <table class="k-content adminBlocks" width="100%" cellpadding="5" cellspacing="0" border="0">
-	<tr><td class="#blockClass#">People are visitors who aren't bots, each counted once a day. Drag across a time chart to zoom in<cfif application.kendoCommercial> (hold Shift, or use the mouse wheel)</cfif>; Reset zoom shows the whole period again.</td></tr>
+	<tr><td class="#blockClass#">People are visitors who aren't bots, each counted once a day. Drag across a time chart to zoom in<cfif application.kendoCommercial> (hold Shift)</cfif>; Reset zoom shows the whole period again.</td></tr>
 </table>
 </cfoutput>
 <div id="statsRoot">
@@ -197,7 +197,7 @@ $(document).ready(function () {
 			o.seriesDefaults = { type: "line", width: 2, markers: { visible: labels.length <= 40, size: 6 } };
 			o.series = series.map(function (s) { return { name: s.name, data: s.data, color: s.color, dashType: s.dash ? "dash" : "solid" }; });
 			o.pannable = { lock: "y" };
-			o.zoomable = { mousewheel: { lock: "y" }, selection: { lock: "y", key: "shift" } };
+			o.zoomable = { mousewheel: false, selection: { lock: "y", key: "shift" } };
 			o.legend.visible = series.length > 1;
 			kendoMake(id, o);
 		};
@@ -206,7 +206,7 @@ $(document).ready(function () {
 			o.seriesDefaults = { type: "column", overlay: { gradient: "none" }, stack: !!stacked, gap: 0.4, spacing: 0.1, border: { width: 0 } };
 			o.series = series.map(function (s) { return { name: s.name, data: s.data, color: s.color }; });
 			o.pannable = { lock: "y" };
-			o.zoomable = { mousewheel: { lock: "y" }, selection: { lock: "y", key: "shift" } };
+			o.zoomable = { mousewheel: false, selection: { lock: "y", key: "shift" } };
 			kendoMake(id, o);
 		};
 		draw.bars = function (id, labels, values, barColor, onClick) {
@@ -302,11 +302,12 @@ $(document).ready(function () {
 
 	function tiles(d) {
 		var words = "the " + d.days + (d.days === 1 ? " day" : " days") + " before";
+		var change = function (now, before) { return d.previousPartial ? "Not enough history before this period to compare" : changeText(now, before, words); };
 		var people = d.totals.uniquePeople !== "" && d.totals.uniquePeople !== null && d.totals.uniquePeople !== undefined;
 		var list = [
 			{ label: "People", value: people ? d.totals.uniquePeople : d.totals.people, note: people ? "each visitor once" : "visitors a day, added up" },
-			{ label: "Visits", value: d.totals.visits, note: changeText(d.totals.visits, d.previousTotals.visits, words) },
-			{ label: "Post reads", value: d.totals.reads, note: changeText(d.totals.reads, d.previousTotals.reads, words) },
+			{ label: "Visits", value: d.totals.visits, note: change(d.totals.visits, d.previousTotals.visits) },
+			{ label: "Post reads", value: d.totals.reads, note: change(d.totals.reads, d.previousTotals.reads) },
 			{ label: "Bots (not counted)", value: d.totals.bots, note: "bot visitors a day, added up" },
 			{ label: "Comments", value: d.totals.comments, note: "approved" },
 			{ label: "Likes", value: d.totals.likes, note: "on posts" },

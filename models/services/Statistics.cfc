@@ -272,6 +272,7 @@ component output="false" hint="The Statistics window's numbers: the daily summar
 		var withToday = dateCompare(range.to, dayOf(application.blog.blogNow()), "d") gte 0;
 		var live = withToday ? todaySoFar() : {};
 		var result = {};
+		var firstDay = "";
 		var buckets = bucketList(range);
 		var index = bucketIndex(buckets);
 		var prevBuckets = bucketList(prev);
@@ -423,6 +424,7 @@ component output="false" hint="The Statistics window's numbers: the daily summar
 			"days": range.days,
 			"previousFrom": ymd(prev.from),
 			"previousTo": ymd(prev.to),
+			"previousPartial": false,
 			"summary": status,
 			"logFrom": logFrom(),
 			"buckets": [],
@@ -454,6 +456,12 @@ component output="false" hint="The Statistics window's numbers: the daily summar
 			result.previousTotals.reads += b.reads;
 		}
 		result.hasFediverse = fediverseOn();
+		// The period before starts before the first day with any numbers (yyyy-mm-dd, so the text compares as dates): no fair comparison.
+		firstDay = result.logFrom;
+		if (len(status.firstDay) and (not len(firstDay) or compare(status.firstDay, firstDay) lt 0)) {
+			firstDay = status.firstDay;
+		}
+		result.previousPartial = (not len(firstDay) or compare(result.previousFrom, firstDay) lt 0);
 		return result;
 	}
 
