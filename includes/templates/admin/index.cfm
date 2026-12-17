@@ -437,7 +437,7 @@ at most once a day, one at a time, in the background. --->
 	// the other roles and the owner's switch say which folders (models/services/FileManager.cfc). Icon: fileManager.gif, which was already in images/icons.
 	if (application.blog.users.windowOpens(137)) {
 		iconList = listAppend(iconList, 'Files');
-		titleList = listAppend(titleList, 'Files');
+		titleList = listAppend(titleList, 'File Manager');
 		linkList = listAppend(linkList, "javascript:createAdminInterfaceWindow(137);");
 		imageList = listAppend(imageList, "/images/icons/fileManager.gif");
 	}
@@ -730,7 +730,7 @@ for the passkey prompt above. --->
 						{ key: "settings", name: "Settings", image: "/images/icons/settings.gif", what: "Set-up, settings and updates", icons: "SiteSetup,BlogSettings,BlogOptions,Integrations,Plugins,BlogUpdate" },
 						/* Integrations and Plugins (2026-12-09): they were in no group, so the grouped home page never showed them. */
 						/* Tools (owner, 2026-10-20): the upkeep that isn't a setting, out of Posts and Settings. */
-						{ key: "tools", name: "Tools", image: "/images/icons/tools.gif", what: "Files, import, refresh and other upkeep", icons: "Files,ImportData,RefreshSite,ReloadOrm" },
+						{ key: "tools", name: "Tools", image: "/images/icons/tools.gif", what: "File Manager, import, refresh and other upkeep", icons: "Files,ImportData,RefreshSite,ReloadOrm" },
 						/* Logs last (owner, 2026-10-20): Up next brings forward new errors and This week the visitors, so it is opened least. */
 						{ key: "logs", name: "Logs", image: "/images/icons/adminLog.gif", what: "What happened on the site", icons: "ErrorLog,EmailLog,NotificationLog,AdminLog,MemberLog,VisitorLog,TrafficSources,reactionLog,SearchQuery" }
 					];

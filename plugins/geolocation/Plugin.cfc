@@ -114,7 +114,7 @@ component output="false" {
 		try {
 			takeUploadedFile();
 		} catch (any uploadError) {
-			fail("The file uploaded in Files couldn't be used: " & uploadError.message);
+			fail("The file uploaded in the File Manager couldn't be used: " & uploadError.message);
 		}
 		if (variables.plugin.getSetting("updateRequested", "") eq "1" or dailyCheckDue()) {
 			startUpdate();
@@ -154,7 +154,7 @@ component output="false" {
 						return { "success": true, "message": "The uploaded file is in use: " & currentFile(variables.plugin) & "." };
 					}
 				} catch (any checkError) {
-					fail("The file uploaded in Files couldn't be used: " & checkError.message);
+					fail("The file uploaded in the File Manager couldn't be used: " & checkError.message);
 					return { "success": false, "message": checkError.message };
 				}
 				return { "success": false, "message": "There's no .mmdb or .mmdb.gz file in plugins/geolocation/data/ yet." };
@@ -362,7 +362,7 @@ component output="false" {
 			}
 		}
 		if (not len(file)) {
-			return noAnswer(check.status) ? "DB-IP (download.db-ip.com) couldn't be reached" & (len(check.error ?: "") ? ": " & reReplace(check.error, "\.+$", "") : "") & ". If the server can't download, upload the file in Files instead."
+			return noAnswer(check.status) ? "DB-IP (download.db-ip.com) couldn't be reached" & (len(check.error ?: "") ? ": " & reReplace(check.error, "\.+$", "") : "") & ". If the server can't download, upload the file in the File Manager instead."
 				: "DB-IP's file for this month isn't out yet (it answered " & check.status & ").";
 		}
 		// The same month under a second name (install) is the same file: without this it was downloaded again every day.
@@ -374,7 +374,7 @@ component output="false" {
 		// A name of its own for each try, so one that got stuck can't write in it.
 		got = variables.plugin.download({ url: variables.downloadHost & file & ".gz", toFile: file & "-" & arguments.progress.id & ".gz.part", maxBytes: 300 * 1024 * 1024, timeout: 1500, progress: arguments.progress });
 		if (len(got.error)) {
-			return "The download didn't finish: " & got.error & " If the server can't download, upload the file in Files instead.";
+			return "The download didn't finish: " & got.error & " If the server can't download, upload the file in the File Manager instead.";
 		}
 		if (structKeyExists(arguments.progress, "cancelled")) {
 			try { fileDelete(got.file); } catch (any cleanError) {}

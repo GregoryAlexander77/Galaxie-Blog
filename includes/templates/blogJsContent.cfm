@@ -892,7 +892,7 @@
 				var windowName = "fileManagerWindow";
 				var windowHeight = "<cfif session.isMobile>92%<cfelse>85%</cfif>";
 				var windowWidth = "<cfif session.isMobile>98%<cfelse>88%</cfif>";
-				var windowTitle = "Files";
+				var windowTitle = "File Manager";
 			} else if (Id == 136){
 				// Roles (2026-12-10, owner): see admin/adminInterface/roles.cfm.
 				var windowName = "rolesWindow";

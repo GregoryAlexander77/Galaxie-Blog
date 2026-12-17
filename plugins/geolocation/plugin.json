@@ -8,7 +8,7 @@
 	"does": [
 		"Looks up the country, region and city of each new IP address in the visitor log, once, when it's first seen.",
 		"Downloads the free DB-IP Lite database (about 120 MB for cities, under 10 MB for countries only) and checks each day for the new month's file.",
-		"Lets you upload the database with Files instead, when your server can't download it.",
+		"Lets you upload the database with the File Manager instead, when your server can't download it.",
 		"Looks up the visitors you already have, 500 addresses a minute, when you ask.",
 		"Saves the approximate coordinates too, only if you turn that on."
 	],

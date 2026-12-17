@@ -1,5 +1,5 @@
 /*
-	Files (2026-12-16): what the file manager window (Tools > Files, window 137, admin/adminInterface/fileManager.cfm) calls. Every
+	Files (2026-12-16): what the file manager window (Tools > File Manager, window 137, admin/adminInterface/fileManager.cfm) calls. Every
 	call needs a signed-in user with the Manage Files capability (EditFile), the window's CSRF token, and two-step sign-in
 	set up (an authenticator app or a passkey). Who may write where, the code level, backups and the log are in
 	models/services/FileManager.cfc; the template cache in models/services/TemplateCache.cfc.
@@ -20,7 +20,7 @@ component displayName="Files" extends="ApiBase" output="false" hint="The file ma
 			return answer({ "success": false, "message": "Your session ran out. Sign in again and try once more." });
 		}
 		if (not files().twoStep().hasSecondStep()) {
-			return answer({ "success": false, "needsTwoStep": true, "message": "Files needs two-step sign-in. Set up an authenticator app or a passkey in your profile first." });
+			return answer({ "success": false, "needsTwoStep": true, "message": "The File Manager needs two-step sign-in. Set up an authenticator app or a passkey in your profile first." });
 		}
 		return "";
 	}
@@ -67,7 +67,7 @@ component displayName="Files" extends="ApiBase" output="false" hint="The file ma
 			cffile(action="upload", filefield="file", destination=getTempDirectory(), nameconflict="makeunique", mode="600", allowedextensions=files().uploadExtensions(), result="filesUploaded");
 		} catch (any uploadError) {
 			if (findNoCase("extension", uploadError.message)) {
-				return answer({ "success": false, "message": "That kind of file can't be put on the blog with Files." });
+				return answer({ "success": false, "message": "That kind of file can't be put on the blog with the File Manager." });
 			}
 			return answer({ "success": false, "message": "The file didn't arrive: " & uploadError.message });
 		}

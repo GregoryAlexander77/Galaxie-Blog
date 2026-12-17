@@ -1,5 +1,5 @@
 /*
-	File manager (2026-12-16, owner; the proposal "Galaxie file manager", Tools > Files, window 137). Browse the blog's folders,
+	File manager (2026-12-16, owner; the proposal "Galaxie file manager", Tools > File Manager, window 137). Browse the blog's folders,
 	upload by drag and drop, unzip a zip after a preview, download files, folders and backups, rename, move and delete, and clear
 	the template cache for files. It replaces Raymond Camden's admin/filemanager.cfm from BlogCFC (removed in 5.3).
 
@@ -36,7 +36,7 @@
 	write and download is in the FileLog table and the galaxieFiles log. After .cfm and .cfc files are written, their compiled
 	copies are cleared (TemplateCache.cfc) and the plugins are made again when one of them was in plugins/.
 */
-component displayName="FileManager" output="false" hint="The file manager (Tools > Files, 2026-12-16): folders, uploads, zips, downloads, backups and the code level." {
+component displayName="FileManager" output="false" hint="The file manager (Tools > File Manager, 2026-12-16): folders, uploads, zips, downloads, backups and the code level." {
 
 	variables.mediaExtensions = "jpg,jpeg,png,gif,webp,avif,ico,bmp,mp4,webm,mov,m4v,mp3,wav,ogg,oga,m4a,vtt,srt,pdf,txt,csv,woff,woff2,ttf,otf,eot,zip";
 	variables.codeExtensions = "cfm,cfc,cfml,bx,bxs,bxm,js,mjs,css,json,html,htm,xml,md,svg,map,txt";
@@ -253,7 +253,7 @@ component displayName="FileManager" output="false" hint="The file manager (Tools
 			return "That path isn't in the blog's folder.";
 		}
 		if (isHidden(p)) {
-			return "Files can't change anything in that folder.";
+			return "The File Manager can't change anything in that folder.";
 		}
 		if (not canSee(p, arguments.isFolder, c)) {
 			return roleProblem(p);
@@ -272,7 +272,7 @@ component displayName="FileManager" output="false" hint="The file manager (Tools
 			return c.plugins ? "" : roleProblem(p);
 		}
 		if (kind eq "refused") {
-			return "That kind of file (." & extOf(p) & ") can't be put on the blog with Files.";
+			return "That kind of file (." & extOf(p) & ") can't be put on the blog with the File Manager.";
 		}
 		if (kind eq "media" and inMediaFolder(p)) {
 			return "";
@@ -302,14 +302,14 @@ component displayName="FileManager" output="false" hint="The file manager (Tools
 				return "Only the blog's owner can put .cfm and .cfc files in the theme folders.";
 			}
 			if (area eq "theme" and arguments.ctx.level neq "everywhere") {
-				return "Style and script files in the theme folders can be changed only while the blog's owner has Whole site on (Files, Settings).";
+				return "Style and script files in the theme folders can be changed only while the blog's owner has Whole site on (File Manager, Settings).";
 			}
 		}
 		if (arguments.ctx.level eq "off") {
-			return area eq "plugins" and not arguments.ctx.owner ? "Plugin uploads are off. The blog's owner can turn them on in Files, Settings." : "Code uploads are off. The owner can turn them on in Files, Settings.";
+			return area eq "plugins" and not arguments.ctx.owner ? "Plugin uploads are off. The blog's owner can turn them on in the File Manager, under Settings." : "Code uploads are off. The owner can turn them on in the File Manager, under Settings.";
 		}
 		if (arguments.ctx.level eq "plugins" and not inPlugins(arguments.rel)) {
-			return "Code uploads reach the plugins folder only. Turn on Whole site in Files, Settings, to change other folders.";
+			return "Code uploads reach the plugins folder only. In the File Manager, under Settings, turn on Whole site to change other folders.";
 		}
 		if (not arguments.ctx.fresh) {
 			return "fresh";
@@ -514,7 +514,7 @@ component displayName="FileManager" output="false" hint="The file manager (Tools
 				continue;
 			}
 			if (clean(rel) neq rel or safeName(listLast(name, "/")) neq listLast(name, "/")) {
-				arrayAppend(rows, { "path": name, "size": javaCast("long", val(local.entry.size)), "status": "refused", "message": "Its name has characters Files doesn't use." });
+				arrayAppend(rows, { "path": name, "size": javaCast("long", val(local.entry.size)), "status": "refused", "message": "Its name has characters the File Manager doesn't use." });
 				continue;
 			}
 			// Only by itself: it's larger than a file in a zip may be, and no backup is kept of one.
@@ -1305,7 +1305,7 @@ component displayName="FileManager" output="false" hint="The file manager (Tools
 		signIn().setSetting("fileManagerWholeSiteUntil", "");
 		signIn().setSetting("fileManagerPending", "{}");
 		logAction("level", arguments.newLevel, 0, "", "lowered from " & before.effective);
-		notifyOwner("Code uploads are now " & labelOf(arguments.newLevel), "The code-upload level in Files was set to " & labelOf(arguments.newLevel) & " by " & (session.userName ?: "?") & " from " & cgi.remote_addr & ".");
+		notifyOwner("Code uploads are now " & labelOf(arguments.newLevel), "The code-upload level in the File Manager was set to " & labelOf(arguments.newLevel) & " by " & (session.userName ?: "?") & " from " & cgi.remote_addr & ".");
 		return { "success": true, "level": level(), "message": "Code uploads are now " & labelOf(arguments.newLevel) & "." };
 	}
 
@@ -1329,8 +1329,8 @@ component displayName="FileManager" output="false" hint="The file manager (Tools
 		link = (application.blogHostUrl ?: "") & "/admin/fileManagerConfirm.cfm?token=" & token;
 		createObject("component", application.utilsComponentPath).mail(
 			to = owner[1]["Email"],
-			subject = "Confirm: " & labelOf(arguments.newLevel) & " code uploads in Files",
-			body = "<p>Someone signed in as <b>" & encodeForHtml(session.userName ?: "") & "</b> from " & encodeForHtml(cgi.remote_addr) & " asked to turn code uploads up to <b>" & labelOf(arguments.newLevel) & "</b> in Files.</p>"
+			subject = "Confirm: " & labelOf(arguments.newLevel) & " code uploads in the File Manager",
+			body = "<p>Someone signed in as <b>" & encodeForHtml(session.userName ?: "") & "</b> from " & encodeForHtml(cgi.remote_addr) & " asked to turn code uploads up to <b>" & labelOf(arguments.newLevel) & "</b> in the File Manager.</p>"
 				& (arguments.newLevel eq "everywhere" ? "<p>Whole site lets the owner change any file of the blog, and turns itself off after " & variables.wholeSiteMinutes & " minutes.</p>" : "")
 				& "<p><a href=""" & link & """>Confirm it</a> within " & variables.confirmMinutes & " minutes, signed in as the owner. The page asks once more before anything changes.</p>"
 				& "<p>If this wasn't you, don't open the link: nothing changes. Then change your password.</p>",
@@ -1346,10 +1346,10 @@ component displayName="FileManager" output="false" hint="The file manager (Tools
 		try { pending = deserializeJSON(signIn().getSetting("fileManagerPending", "{}")); } catch (any readError) { pending = {}; }
 		if (not isStruct(pending) or not structKeyExists(pending, "hash") or not len(arguments.token)
 			or compare(pending.hash, hash(arguments.token, "SHA-256")) neq 0) {
-			return { "success": false, "message": "This link isn't valid any more. Ask for a new one in Files, Settings." };
+			return { "success": false, "message": "This link isn't valid any more. Ask for a new one in the File Manager, under Settings." };
 		}
 		if (dateCompare(now(), parseDateTime(pending.until)) gt 0) {
-			return { "success": false, "message": "This link has run out. Ask for a new one in Files, Settings." };
+			return { "success": false, "message": "This link has run out. Ask for a new one in the File Manager, under Settings." };
 		}
 		return { "success": true, "level": pending.level, "label": labelOf(pending.level), "message": "" };
 	}
@@ -1374,7 +1374,7 @@ component displayName="FileManager" output="false" hint="The file manager (Tools
 			signIn().setSetting("fileManagerWholeSiteUntil", "");
 		}
 		logAction("level", pending.level, 0, "", "raised with the emailed link");
-		notifyOwner("Code uploads are now " & pending.label, "Code uploads in Files were turned up to " & pending.label & " by " & (session.userName ?: "?") & " from " & cgi.remote_addr & (pending.level eq "everywhere" ? ". Whole site turns itself off after " & variables.wholeSiteMinutes & " minutes." : "."));
+		notifyOwner("Code uploads are now " & pending.label, "Code uploads in the File Manager were turned up to " & pending.label & " by " & (session.userName ?: "?") & " from " & cgi.remote_addr & (pending.level eq "everywhere" ? ". Whole site turns itself off after " & variables.wholeSiteMinutes & " minutes." : "."));
 		return { "success": true, "level": pending.level, "label": pending.label, "message": "Code uploads are now " & pending.label & (pending.level eq "everywhere" ? ", for " & variables.wholeSiteMinutes & " minutes." : ".") };
 	}
 
@@ -1391,7 +1391,7 @@ component displayName="FileManager" output="false" hint="The file manager (Tools
 		try {
 			owner = application.blog.users.getBlogOwner();
 			if (arrayLen(owner) and isValid("email", owner[1]["Email"] ?: "")) {
-				createObject("component", application.utilsComponentPath).mail(to = owner[1]["Email"], subject = arguments.subject, body = "<p>" & encodeForHtml(arguments.text) & "</p><p>Files keeps a log of every change (Tools, Files, Log).</p>", cc = "", kind = "File manager");
+				createObject("component", application.utilsComponentPath).mail(to = owner[1]["Email"], subject = arguments.subject, body = "<p>" & encodeForHtml(arguments.text) & "</p><p>The File Manager keeps a log of every change (Tools, File Manager, Log).</p>", cc = "", kind = "File manager");
 			}
 		} catch (any mailError) {
 			cflog(file="galaxieFiles", type="warning", text="The owner couldn't be emailed: #mailError.message#");

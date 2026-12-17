@@ -2,17 +2,17 @@
 breadcrumb, folders on the left, files in the middle as a list or tiles, details on the right), built from Kendo Core's Splitter,
 ContextMenu and buttons, since the FileManager widget itself is in the paid Kendo UI. Drop files from your computer on the files to
 upload them; a zip shows what it would add and replace before it is unzipped. Everything is done by api/Files.cfc; who may change
-what, backups and the log are in models/services/FileManager.cfc. Opened from Tools > Files.
+what, backups and the log are in models/services/FileManager.cfc. Opened from Tools > File Manager.
 What a person's role doesn't include isn't shown (2026-12-16, owner): no locked folders, no buttons that only refuse. A hint, or a
 callout (the blog's own, blockquote.k-notification-info) when a view would be empty, says what would open it. --->
 <cfsilent>
 <cfset fmCanAccess = createObject("component", application.modelsComponentPath & ".services.FileManager").init(application.rootDirectoryPath).context().files>
-<!--- Where it opens (2026-12-16): a plugin's data folder, when a plugin's card asks (eg. Visitor locations' "Upload it in Files"). --->
+<!--- Where it opens (2026-12-16): a plugin's data folder, when a plugin's card asks (eg. Visitor locations' "Upload it in File Manager"). --->
 <cfset fmStart = (structKeyExists(URL, "optArgs") and reFind("^plugins/[A-Za-z][A-Za-z0-9_-]{0,49}/data$", URL.optArgs)) ? URL.optArgs : "">
 </cfsilent>
 <cfif not fmCanAccess>
 <div style="padding: 16px 20px">
-	<blockquote class="k-notification-info"><p><b>Files isn't part of your role.</b></p><p>An administrator can add <b>Manage Files</b> to it in Roles.</p></blockquote>
+	<blockquote class="k-notification-info"><p><b>The File Manager isn't part of your role.</b></p><p>An administrator can add <b>Manage Files</b> to it in Roles.</p></blockquote>
 </div>
 <cfelse>
 <style>
@@ -247,7 +247,7 @@ callout (the blog's own, blockquote.k-notification-info) when a view would be em
 		var cur = l.effective || "off";
 		var choice = function (v, title, text) { return "<label class='fmChoice'><input type='radio' name='fmLevel' value='" + v + "'" + (cur === v ? " checked" : "") + (l.cap && ["off","plugins","everywhere"].indexOf(v) > ["off","plugins","everywhere"].indexOf(l.cap) ? " disabled" : "") + "><b>" + title + "</b><br><span>" + text + "</span></label>"; };
 		var p = openPanel("<h4>Code uploads</h4><p>Who changes code: you, the blog's owner. People whose role has Manage Plugins can also change the plugins folder when this is on, and with Whole site on, people with Manage Themes can change styles and scripts in the theme folders. They need a fresh code or passkey too. Pictures, fonts and other media can always be uploaded to the media folders.</p>"
-			+ choice("off", "Off", "No .cfm, .cfc, .js or .css files can be changed with Files.")
+			+ choice("off", "Off", "No .cfm, .cfc, .js or .css files can be changed with the File Manager.")
 			+ choice("plugins", "Plugins folder", "Upload and change plugins. The template cache is cleared and the plugins are made again after each upload.")
 			+ choice("everywhere", "Whole site", "Change any file of the blog, for a quick fix. It turns itself off after 60 minutes.")
 			+ (l.cap && l.cap !== "everywhere" ? "<p>This server's galaxie.ini allows at most: " + esc(l.cap) + ".</p>" : "")
@@ -583,7 +583,7 @@ callout (the blog's own, blockquote.k-notification-info) when a view would be em
 				rows += "<tr><td>" + esc(when(s.created)) + "</td><td>" + esc(s.action) + "<br><small>" + esc(s.user) + "</small></td><td>" + esc(names.slice(0, 4).join(", ")) + (names.length > 4 ? " and " + (names.length - 4) + " more" : "") + "</td><td style='white-space:nowrap'>"
 					+ (s.action === "content-export" ? "" : "<button type='button' class='k-button' data-restore='" + esc(s.id) + "'>Restore</button> ") + "<button type='button' class='k-button' data-dl='" + esc(s.id) + "'>Download</button></td></tr>";
 			});
-			var p = openPanel("<h4>Backups</h4><p>Every file Files replaces, moves or deletes is copied here first, one set for each change. The newest " + r.sets.length + " are listed. They are kept in <code>" + esc(r.folder) + "</code>.</p>"
+			var p = openPanel("<h4>Backups</h4><p>Every file the File Manager replaces, moves or deletes is copied here first, one set for each change. The newest " + r.sets.length + " are listed. They are kept in <code>" + esc(r.folder) + "</code>.</p>"
 				+ "<p><button type='button' class='k-button k-primary fmExport'><i class='fontAwesomeIcon fas fa-file-export'></i> Export the blog's content</button> <button type='button' class='k-button fmImport'>Import content</button></p>"
 				+ (rows ? "<table><thead><tr><th>When</th><th>What</th><th>Files</th><th></th></tr></thead><tbody>" + rows + "</tbody></table>" : "<p>No backups yet.</p>")
 				+ "<div class='fmButtons'><button type='button' class='k-button fmNo'>Close</button></div>");

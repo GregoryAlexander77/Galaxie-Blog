@@ -33,9 +33,9 @@ to check them, so the owner presses Confirm, which posts to api/Files.cfc confir
 	<cfelseif not fmIsOwner>
 		<p class="note">Only the blog's owner can confirm this. Sign out, then open the link again signed in as the owner.</p>
 	<cfelse>
-		<p>Turn code uploads in Files up to <b>#encodeForHtml(fmPending.label)#</b>?</p>
+		<p>Turn code uploads in the File Manager up to <b>#encodeForHtml(fmPending.label)#</b>?</p>
 		<cfif fmPending.level eq "everywhere">
-			<p>Whole site lets you change any file of the blog with Files. People whose role has Manage Plugins can change plugins, and those with Manage Themes can change styles and scripts in the theme folders. It turns itself off after 60 minutes, and you can turn it off sooner in Files.</p>
+			<p>Whole site lets you change any file of the blog with the File Manager. People whose role has Manage Plugins can change plugins, and those with Manage Themes can change styles and scripts in the theme folders. It turns itself off after 60 minutes, and you can turn it off sooner in the File Manager.</p>
 		<cfelse>
 			<p>You, and people whose role has Manage Plugins, will be able to upload and change files in the plugins folder. The template cache is cleared and the plugins are made again after each upload.</p>
 		</cfif>

@@ -46,7 +46,7 @@ plugin (this plugin's PluginContext) and csrfToken, and talks to Plugin.cfc admi
 			<cfif len(geoStatus.file)>
 			<li id="geoInUse">In use: <strong>#encodeForHtml(geoStatus.file)#</strong><cfif len(geoSize)> (#geoSize#)</cfif></li>
 			<cfelse>
-			<li id="geoInUse"><strong>No database yet.</strong><cfif not geoStatus.updating> Press Update now<cfif geoFiles>, or upload the file in Files</cfif>.</cfif></li>
+			<li id="geoInUse"><strong>No database yet.</strong><cfif not geoStatus.updating> Press Update now<cfif geoFiles>, or upload the file in the File Manager</cfif>.</cfif></li>
 			</cfif>
 			<cfif len(geoStatus.lastResult)><li class="geoLast">#encodeForHtml(geoStatus.lastResult)#</li></cfif>
 			<cfif len(geoStatus.lastError) and not geoStatus.updating><li class="geoLast geoError">#encodeForHtml(geoStatus.lastError)#</li></cfif>
@@ -60,12 +60,12 @@ plugin (this plugin's PluginContext) and csrfToken, and talks to Plugin.cfc admi
 		</div>
 		<div class="geoButtons igEndButtons">
 			<button type="button" class="k-button normalFontWeight" id="geoUpdate" title="Download this month's file from DB-IP">Update now</button>
-			<cfif geoFiles><button type="button" class="k-button normalFontWeight" id="geoFiles" title="Open Files at #encodeForHtmlAttribute(geoStatus.inbox)#">Upload it in Files</button></cfif>
-			<button type="button" class="k-button normalFontWeight" id="geoCheck" title="Use a file you uploaded in Files now">Check the file</button>
+			<cfif geoFiles><button type="button" class="k-button normalFontWeight" id="geoFiles" title="Open the File Manager at #encodeForHtmlAttribute(geoStatus.inbox)#">Upload it in File Manager</button></cfif>
+			<button type="button" class="k-button normalFontWeight" id="geoCheck" title="Use a file you uploaded in the File Manager now">Check the file</button>
 		</div>
 		<p class="k-form-hint">Can't download from your server? Get the MMDB file of <a href="https://db-ip.com/db/download/ip-to-city-lite" target="_blank" rel="noopener">IP to City Lite</a>
-		(or IP to Country Lite) from DB-IP, then <cfif geoFiles>upload the .mmdb.gz or .mmdb file to #encodeForHtml(geoStatus.inbox)# with Files. It's a data
-		file, so it works with code uploads off.<cfelse>ask someone who can open Files to upload the .mmdb.gz or .mmdb file to
+		(or IP to Country Lite) from DB-IP, then <cfif geoFiles>upload the .mmdb.gz or .mmdb file to #encodeForHtml(geoStatus.inbox)# with the File Manager. It's a data
+		file, so it works with code uploads off.<cfelse>ask someone who can open the File Manager to upload the .mmdb.gz or .mmdb file to
 		#encodeForHtml(geoStatus.inbox)#.</cfif> If your server won't take a file that large (the City file is about 60 MB), copy it to that folder
 		over FTP or Remote Desktop, then press Check the file.</p>
 		<div id="geoResult"></div>
@@ -182,7 +182,7 @@ plugin (this plugin's PluginContext) and csrfToken, and talks to Plugin.cfc admi
 	});
 	<cfif geoStatus.updating>watch();</cfif>
 	$("#geoFiles").on("click", function () {
-		try { createAdminInterfaceWindow(137, "plugins/geolocation/data"); } catch (e) { show("#geoResult", false, "Open Tools, Files, and go to plugins/geolocation/data."); }
+		try { createAdminInterfaceWindow(137, "plugins/geolocation/data"); } catch (e) { show("#geoResult", false, "Open Tools, File Manager, and go to plugins/geolocation/data."); }
 	});
 	$("#geoCheck").on("click", function () {
 		var button = $(this);
