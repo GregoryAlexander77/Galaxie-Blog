@@ -58,10 +58,10 @@
 												logo.rowSpan = below ? 1 : 2;
 												holder.colSpan = below ? 2 : 1;
 											}
-											<!--- The follow icons at the right side of the header (topMenuHtml.cfm, 2026-12-16): level with the menu and in its
-											color, or not shown when the menu needs the room. The scrolling bar is measured while it is still hidden;
+											<!--- The follow icons at the right side of the header (topMenuHtml.cfm, 2026-12-16): level with the menu, or with
+											the blog's name above it when the menu needs the room (2026-12-17), or not shown when neither row has room. The scrolling bar is measured while it is still hidden;
 											its icons show once its menu does, which is at the first scroll (tailEndScripts.cfm). --->
-											function placeFollow(menu, list) {
+											function placeFollow(menu, list, name) {
 												if (!menu.length || !list.length) { return; }
 												var bar = document.getElementById("fixedNavHeader"), inBar = list.parent()[0] === bar, kept = null;
 												if (inBar && getComputedStyle(bar).display === "none") { kept = bar.style.cssText; bar.style.display = "block"; bar.style.opacity = "0"; }
@@ -69,8 +69,16 @@
 												if (items.length) {
 													var row = items[0].getBoundingClientRect(), right = 0;
 													items.each(function() { right = Math.max(right, this.getBoundingClientRect().right); });
-													list.css({ top: (row.top + row.height / 2 - holder.top - icons.height / 2) + "px", color: getComputedStyle(items.children(".k-link")[0] || items[0]).color,
-														visibility: right + 10 <= icons.left && menu.css("visibility") === "visible" ? "visible" : "hidden" });
+													var top = row.top + row.height / 2 - icons.height / 2;
+													if (right + 10 > icons.left && name) {
+														var text = document.createRange(), cell = name.getBoundingClientRect(), words;
+														text.selectNodeContents(name);
+														words = text.getBoundingClientRect();
+														right = words.width ? words.right : cell.left;
+														if (!words.width) { words = cell; }
+														top = Math.max(cell.top + 4, Math.min(words.top + words.height / 2 - icons.height / 2, row.top - icons.height - 2));
+													}
+													list.css({ top: (top - holder.top) + "px", visibility: right + 10 <= icons.left && menu.css("visibility") === "visible" ? "visible" : "hidden" });
 												}
 												if (kept !== null) { bar.style.cssText = kept; }
 											}
@@ -89,7 +97,7 @@
 												}
 												if (isTop && wraps(menu)) { menuBelowLogo(true); }
 											});
-											placeFollow($("#topMenu"), $(".galaxieHeaderEnd > .galaxieHeaderFollow"));
+											placeFollow($("#topMenu"), $(".galaxieHeaderEnd > .galaxieHeaderFollow"), document.getElementById("blogNameContainer"));
 											placeFollow($("#fixedNavMenu"), $("#fixedNavHeader > .galaxieHeaderFollow"));
 										};
 										var galaxieCompactTimer = null;

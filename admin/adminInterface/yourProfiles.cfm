@@ -81,7 +81,7 @@ and the structured data (models/services/SocialProfiles.cfc). The networks' rows
 		<td class="#igPfShowClass#" align="right" valign="top">Show them:</td>
 		<td class="#igPfShowClass#">
 			<div class="igOption"><input type="checkbox" class="k-checkbox" id="pfInMenu"><label for="pfInMenu">Show icons in the menu</label>
-				<span class="k-form-hint">Small icons at the right side of the header, on computers, only while you have #pfMenuIconMax# or fewer. With more, and on phones, they're under About, #encodeForHtml(pfFollowLabel)#.</span></div>
+				<span class="k-form-hint">Round icons for your first #pfMenuIconMax#, at the right side of the header, on computers. All of them, also on phones, are in the menu's #encodeForHtml(pfFollowLabel)#.</span></div>
 			<div class="igOption"><input type="checkbox" class="k-checkbox" id="pfFollowPod"><label for="pfFollowPod">In a Follow box in the sidebar</label>
 				<span class="k-form-hint">The first #pfPodMax#. The same switch as Sidebar: Follow in Themes, Content. It shows near the top of the sidebar, under Subscribe.</span></div>
 			<div class="igOption"><input type="checkbox" class="k-checkbox" id="pfFollowNames"><label for="pfFollowNames">With their names in the Follow box</label>

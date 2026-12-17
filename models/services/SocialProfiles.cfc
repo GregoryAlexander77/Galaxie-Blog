@@ -6,8 +6,8 @@
 	The blog's own accounts elsewhere: Mastodon or another fediverse server, Bluesky, Facebook, Nextdoor, X, LinkedIn, GitHub, YouTube and so on.
 	The owner fills them in under Integrations > Your profiles (admin/adminInterface/integrations.cfm, api/Integrations.cfc), in the
 	order they want them shown. Galaxie then shows them:
-	- as icons at the right side of the header, and of the bar that shows when scrolling, when "Show icons in the menu" is ticked, on
-	  computers only and only while there are two or fewer (variables.menuIconMax, getMenuIcons; includes/templates/topMenuHtml.cfm);
+	- as round icons in each network's color (as on CfBlogs; owner, 2026-12-17) at the right side of the header, and of the bar that shows when scrolling, when "Show icons in the menu" is ticked, on
+	  computers only, the first two (variables.menuIconMax, getMenuIcons; includes/templates/topMenuHtml.cfm);
 	- all of them, with their names, in a "Follow us on" submenu under About (or under Menu, or not at all: Configure Menu sets it,
 	  getFollowMenu, saveFollowMenu), on computers and phones;
 	- in a Follow box in the sidebar, a pod like the others, the first five (variables.podMax, getPodProfiles;
@@ -33,28 +33,28 @@
 */
 component displayName="SocialProfiles" output="false" hint="Your profiles (2026-12-13): the blog's own accounts on other sites, for the menu, the Follow pod, rel=me and sameAs. Reached as application.blog.socialProfiles." {
 
-	// Every network, in the order a new blog lists them. key: setting name; label: shown to people; icon: Font Awesome 6.7 classes;
+	// Every network, in the order a new blog lists them. key: setting name; label: shown to people; icon: Font Awesome 6.7 classes; color: its round icon's in the header;
 	// hint: what to type; base: the address a bare name is added to (see normalize).
 	variables.networks = [
-		{ "key": "mastodon", "label": "Mastodon", "icon": "fa-brands fa-mastodon", "hint": "@you@mastodon.social, or your profile's address. Any fediverse server works." },
-		{ "key": "bluesky", "label": "Bluesky", "icon": "fa-brands fa-bluesky", "hint": "Your handle, like you.bsky.social" },
-		{ "key": "facebook", "label": "Facebook", "icon": "fa-brands fa-facebook-f", "hint": "Your Page's or profile's name, or its address" },
+		{ "key": "mastodon", "label": "Mastodon", "icon": "fa-brands fa-mastodon", "color": "6364FF", "hint": "@you@mastodon.social, or your profile's address. Any fediverse server works." },
+		{ "key": "bluesky", "label": "Bluesky", "icon": "fa-brands fa-bluesky", "color": "1185FE", "hint": "Your handle, like you.bsky.social" },
+		{ "key": "facebook", "label": "Facebook", "icon": "fa-brands fa-facebook-f", "color": "1877F2", "hint": "Your Page's or profile's name, or its address" },
 		// Nextdoor (owner, 2026-12-13, from the "Find us on" menu of a site he made): Font Awesome has no Nextdoor mark, so a house.
-		{ "key": "nextdoor", "label": "Nextdoor", "icon": "fa-solid fa-house-chimney", "hint": "Your business page's address, like nextdoor.com/pages/yourbusiness" },
-		{ "key": "x", "label": "X", "icon": "fa-brands fa-x-twitter", "hint": "@yourname" },
-		{ "key": "linkedin", "label": "LinkedIn", "icon": "fa-brands fa-linkedin-in", "hint": "Your profile's address, or in/yourname or company/yourcompany" },
-		{ "key": "github", "label": "GitHub", "icon": "fa-brands fa-github", "hint": "Your user or organization name" },
-		{ "key": "youtube", "label": "YouTube", "icon": "fa-brands fa-youtube", "hint": "@yourchannel, or its address" },
-		{ "key": "instagram", "label": "Instagram", "icon": "fa-brands fa-instagram", "hint": "@yourname" },
-		{ "key": "threads", "label": "Threads", "icon": "fa-brands fa-threads", "hint": "@yourname" },
-		{ "key": "tiktok", "label": "TikTok", "icon": "fa-brands fa-tiktok", "hint": "@yourname" },
-		{ "key": "pinterest", "label": "Pinterest", "icon": "fa-brands fa-pinterest-p", "hint": "Your user name" },
-		{ "key": "reddit", "label": "Reddit", "icon": "fa-brands fa-reddit-alien", "hint": "u/yourname, or r/yoursubreddit" },
-		{ "key": "twitch", "label": "Twitch", "icon": "fa-brands fa-twitch", "hint": "Your channel name" },
-		{ "key": "discord", "label": "Discord", "icon": "fa-brands fa-discord", "hint": "Your server's invite link, like discord.gg/abc123" }
+		{ "key": "nextdoor", "label": "Nextdoor", "icon": "fa-solid fa-house-chimney", "color": "1B8751", "hint": "Your business page's address, like nextdoor.com/pages/yourbusiness" },
+		{ "key": "x", "label": "X", "icon": "fa-brands fa-x-twitter", "color": "000000", "hint": "@yourname" },
+		{ "key": "linkedin", "label": "LinkedIn", "icon": "fa-brands fa-linkedin-in", "color": "0A66C2", "hint": "Your profile's address, or in/yourname or company/yourcompany" },
+		{ "key": "github", "label": "GitHub", "icon": "fa-brands fa-github", "color": "24292F", "hint": "Your user or organization name" },
+		{ "key": "youtube", "label": "YouTube", "icon": "fa-brands fa-youtube", "color": "FF0000", "hint": "@yourchannel, or its address" },
+		{ "key": "instagram", "label": "Instagram", "icon": "fa-brands fa-instagram", "color": "D62976", "hint": "@yourname" },
+		{ "key": "threads", "label": "Threads", "icon": "fa-brands fa-threads", "color": "000000", "hint": "@yourname" },
+		{ "key": "tiktok", "label": "TikTok", "icon": "fa-brands fa-tiktok", "color": "000000", "hint": "@yourname" },
+		{ "key": "pinterest", "label": "Pinterest", "icon": "fa-brands fa-pinterest-p", "color": "BD081C", "hint": "Your user name" },
+		{ "key": "reddit", "label": "Reddit", "icon": "fa-brands fa-reddit-alien", "color": "FF4500", "hint": "u/yourname, or r/yoursubreddit" },
+		{ "key": "twitch", "label": "Twitch", "icon": "fa-brands fa-twitch", "color": "9146FF", "hint": "Your channel name" },
+		{ "key": "discord", "label": "Discord", "icon": "fa-brands fa-discord", "color": "5865F2", "hint": "Your server's invite link, like discord.gg/abc123" }
 	];
 
-	// Owner, 2026-12-16: icons at the right side of the header with two or fewer (it was three); 2026-12-13: "only put 5 in the sidebar". rel="me" and sameAs keep
+	// Owner, 2026-12-16: icons at the right side of the header, two at most (it was three); 2026-12-13: "only put 5 in the sidebar". rel="me" and sameAs keep
 	// every profile: nobody sees them, and each one verified is worth having.
 	variables.menuIconMax = 2;
 	variables.podMax = 5;
@@ -71,7 +71,7 @@ component displayName="SocialProfiles" output="false" hint="Your profiles (2026-
 	// ********************************************************************************************
 
 	/**
-	 * @hint { profiles: the filled-in ones in the owner's order [{ key, label, icon, url }], inMenu, followNames }. Read once and kept until they are saved.
+	 * @hint { profiles: the filled-in ones in the owner's order [{ key, label, icon, color, url }], inMenu, followNames }. Read once and kept until they are saved.
 	 */
 	public struct function getSettings() output="false" {
 		var settings = {};
@@ -89,7 +89,7 @@ component displayName="SocialProfiles" output="false" hint="Your profiles (2026-
 			for (key in listToArray(cleanOrder(application.events.getSetting(0, "profileOrder", "")))) {
 				if (len(urls[key])) {
 					network = networkFor(key);
-					arrayAppend(settings.profiles, { "key": key, "label": network.label, "icon": network.icon, "url": urls[key] });
+					arrayAppend(settings.profiles, { "key": key, "label": network.label, "icon": network.icon, "color": network.color, "url": urls[key] });
 				}
 			}
 			settings.inMenu = application.events.getSetting(0, "profilesInMenu", "0") eq "1";
@@ -101,7 +101,7 @@ component displayName="SocialProfiles" output="false" hint="Your profiles (2026-
 		return settings;
 	}
 
-	public array function getProfiles() output="false" hint="The filled-in profiles in the owner's order: [{ key, label, icon, url }]." {
+	public array function getProfiles() output="false" hint="The filled-in profiles in the owner's order: [{ key, label, icon, color, url }]." {
 		return getSettings().profiles;
 	}
 
@@ -109,9 +109,12 @@ component displayName="SocialProfiles" output="false" hint="Your profiles (2026-
 		return getSettings().inMenu and arrayLen(getSettings().profiles) gt 0;
 	}
 
-	public array function getMenuIcons() output="false" hint="The icons at the right side of the header: every profile while there are two or fewer and the owner ticked Show icons in the menu; none otherwise (About > Follow us on has them). The menu leaves them out on phones." {
+	public array function getMenuIcons() output="false" hint="The icons at the right side of the header: the first two profiles in the owner's order, when Show icons in the menu is ticked. About > Follow us on has them all. The header leaves them out on phones." {
 		var all = getProfiles();
-		return (getSettings().inMenu and arrayLen(all) and arrayLen(all) lte variables.menuIconMax) ? all : [];
+		if (not getSettings().inMenu) {
+			return [];
+		}
+		return arrayLen(all) gt variables.menuIconMax ? arraySlice(all, 1, variables.menuIconMax) : all;
 	}
 
 	public array function getPodProfiles() output="false" hint="The profiles for the Follow box: the first five, in the owner's order." {

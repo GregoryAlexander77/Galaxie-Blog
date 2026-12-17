@@ -1,9 +1,10 @@
 	<cfset menuDivName = "fixedNavMenu">
 	<!--- Follow icons at the right side of the header (owner, 2026-12-16: "on the right side of the header if there [are] two or less"):
-	the blog's profiles on other sites, with "Show icons in the menu" ticked in Your profiles and two or fewer filled in
+	the blog's profiles on other sites, with "Show icons in the menu" ticked in Your profiles: the first two
 	(models/services/SocialProfiles.cfc getMenuIcons), on computers only. Once in the bar that shows when scrolling, once in the header.
-	The script in topMenu.cfm lines them up with the menu, in its color, and leaves them out when there's no room beside it: About,
-	Follow us on always has every profile. --->
+	Round, in each network's color, as on CfBlogs (owner, 2026-12-17: "the icons are not on the header, like cfblogs"). The script in
+	topMenu.cfm puts them level with the menu, or with the blog's name when the menu needs the room, or leaves them out when neither has
+	room: About, Follow us on always has every profile. --->
 	<cfsilent>
 	<cfscript>
 		headerFollow = [];
@@ -15,7 +16,7 @@
 			headerFollow = [];
 		}
 	</cfscript>
-	<cfsavecontent variable="headerFollowHtml"><cfif arrayLen(headerFollow)><ul class="galaxieHeaderFollow" aria-label="Follow"><cfloop array="#headerFollow#" index="headerProfile"><cfoutput><li><a href="#encodeForHtmlAttribute(headerProfile.url)#" target="_blank" rel="me noopener" title="#encodeForHtmlAttribute(headerProfile.label)#" aria-label="#encodeForHtmlAttribute(headerProfile.label)#"><i class="#headerProfile.icon#" aria-hidden="true"></i></a></li></cfoutput></cfloop></ul></cfif></cfsavecontent>
+	<cfsavecontent variable="headerFollowHtml"><cfif arrayLen(headerFollow)><ul class="galaxieHeaderFollow" aria-label="Follow"><cfloop array="#headerFollow#" index="headerProfile"><cfoutput><li><a href="#encodeForHtmlAttribute(headerProfile.url)#" target="_blank" rel="me noopener"<cfif structKeyExists(headerProfile, "color")> style="background-color: ###headerProfile.color#"</cfif> title="#encodeForHtmlAttribute(headerProfile.label)#" aria-label="#encodeForHtmlAttribute(headerProfile.label)#"><i class="#headerProfile.icon#" aria-hidden="true"></i></a></li></cfoutput></cfloop></ul></cfif></cfsavecontent>
 	</cfsilent>
 	<header>
 	<!--- This container will be displayed when the user scrolls down past the header. It is intended to allow for navigation when the user is down the page.--->
