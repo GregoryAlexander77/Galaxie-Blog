@@ -29,7 +29,25 @@ callout (the blog's own, blockquote.k-notification-info) when a view would be em
 	#fm .fmName .fmPair > .fontAwesomeIcon, #fm .fmName .fmPair > .fmExt { box-sizing: border-box; width: 48px; text-align: center; }
 	#fm .fmName .fmPair > .fmExt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 	#fm .fmBar .fmGap { flex: 1 1 auto; }
-	#fm .fmBar input.fmSearch { width: 170px; max-width: 40vw; }
+	/* The address row (2026-12-16, owner), as in Windows Explorer: back, forward, up, refresh, the path, the search box. */
+	#fm:focus { outline: none; }
+	#fm .fmNav { position: relative; z-index: 6; display: flex; gap: 4px; align-items: center; padding: 8px 10px; border-bottom: 1px solid rgba(128,128,128,.35); }
+	#fm .fmNav .k-button { flex: 0 0 auto; width: 32px; padding: 4px 0; text-align: center; justify-content: center; }
+	#fm .fmNav .k-button.fmOff { opacity: .35; cursor: default; }
+	#fm .fmNav .fmCrumb { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; overflow: hidden; white-space: nowrap; margin: 0 4px; padding: 0 6px; min-height: 30px; border: 1px solid rgba(128,128,128,.35); border-radius: 4px; font-size: 13px; }
+	#fm .fmCrumb a { flex: 0 0 auto; cursor: pointer; text-decoration: none; padding: 3px 6px; border-radius: 3px; }
+	#fm .fmCrumb a:last-of-type { flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
+	#fm .fmCrumb a:hover { background: rgba(128,128,128,.2); }
+	#fm .fmCrumb .fmSep { flex: 0 0 auto; opacity: .6; }
+	#fm .fmNav input.fmSearch { flex: 0 1 300px; min-width: 200px; height: 32px; box-sizing: border-box; }
+	#fm .fmNav .fmFind { display: none; }
+	#fm.fmNarrow .fmNav .fmFind { display: inline-block; }
+	#fm.fmNarrow .fmNav input.fmSearch { display: none; }
+	#fm.fmNarrow.fmSearching .fmNav input.fmSearch { display: block; flex: 1 1 auto; min-width: 0; }
+	#fm.fmNarrow.fmSearching .fmNav .fmCrumb { display: none; }
+	#fm .fmMore { display: none; position: absolute; top: 100%; min-width: 160px; max-width: 90%; margin: 0; padding: 4px; list-style: none; border: 1px solid rgba(128,128,128,.5); border-radius: 4px; box-shadow: 0 6px 18px rgba(0,0,0,.3); }
+	#fm .fmMore li { padding: 6px 10px; border-radius: 3px; cursor: pointer; overflow: hidden; text-overflow: ellipsis; }
+	#fm .fmMore li:hover { background: rgba(128,128,128,.25); }
 	#fm .fmGroup { display: inline-flex; }
 	#fm .fmGroup .k-button { border-radius: 0; }
 	#fm .fmGroup .k-button:first-child { border-radius: 4px 0 0 4px; }
@@ -37,9 +55,6 @@ callout (the blog's own, blockquote.k-notification-info) when a view would be em
 	#fm .fmLevel { padding: 6px 12px; font-size: 13px; border-bottom: 1px solid rgba(128,128,128,.35); display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 	#fm .fmLevel.fmWhole { background: #c41a10; color: #fff; font-weight: 600; }
 	#fm .fmLevel.fmWhole a { color: #fff; }
-	#fm .fmCrumb { padding: 6px 12px; font-size: 13px; border-bottom: 1px solid rgba(128,128,128,.35); }
-	#fm .fmCrumb a { cursor: pointer; text-decoration: none; }
-	#fm .fmCrumb a:hover { text-decoration: underline; }
 	#fm #fmSplit { flex: 1 1 auto; min-height: 300px; border: 0; isolation: isolate; }
 	#fm .fmPane { overflow: auto; height: 100%; }
 	#fm .fmTree ul { list-style: none; margin: 0; padding: 0 0 0 14px; }
@@ -98,7 +113,17 @@ callout (the blog's own, blockquote.k-notification-info) when a view would be em
 	@media (max-width: 700px) { #fm .fmBar .fmLabel { display: none; } }
 </style>
 <cfoutput>
-<div id="fm">
+<div id="fm" tabindex="-1">
+	<div class="fmNav">
+		<button type="button" class="k-button" data-nav="back" title="Back (Alt+Left)" aria-label="Back (Alt+Left)"><i class="fontAwesomeIcon fas fa-arrow-left"></i></button>
+		<button type="button" class="k-button" data-nav="forward" title="Forward (Alt+Right)" aria-label="Forward (Alt+Right)"><i class="fontAwesomeIcon fas fa-arrow-right"></i></button>
+		<button type="button" class="k-button" data-nav="up" title="Up to the folder above (Alt+Up)" aria-label="Up to the folder above (Alt+Up)"><i class="fontAwesomeIcon fas fa-arrow-up"></i></button>
+		<button type="button" class="k-button" data-nav="refresh" title="Refresh this folder (F5)" aria-label="Refresh this folder (F5)"><i class="fontAwesomeIcon fas fa-sync-alt"></i></button>
+		<div class="fmCrumb" role="navigation" aria-label="Folder path"></div>
+		<input type="search" class="k-textbox fmSearch" placeholder="Search this folder" aria-label="Search this folder">
+		<button type="button" class="k-button fmFind" title="Search this folder" aria-label="Search this folder"><i class="fontAwesomeIcon fas fa-search"></i></button>
+		<ul class="fmMore k-content"></ul>
+	</div>
 	<div class="fmBar">
 		<button type="button" class="k-button fmPair" data-act="newFolder" title="A new folder here"><i class="fontAwesomeIcon fas fa-folder-plus"></i><span class="fmText fmLabel">New Folder</span></button>
 		<button type="button" class="k-button k-primary fmPair" data-act="upload" title="Upload files here (or drop them on the files)"><i class="fontAwesomeIcon fas fa-upload"></i><span class="fmText fmLabel">Upload</span></button>
@@ -111,19 +136,17 @@ callout (the blog's own, blockquote.k-notification-info) when a view would be em
 			<button type="button" class="k-button" data-act="viewList" title="List"><i class="fontAwesomeIcon fas fa-list"></i></button>
 		</span>
 		<span class="fmGap"></span>
-		<input type="search" class="k-textbox fmSearch" placeholder="Search this folder" aria-label="Search this folder">
 		<button type="button" class="k-button fmPair" data-act="backups" data-owner="1" title="Backups and content exports"><i class="fontAwesomeIcon fas fa-history"></i><span class="fmText fmLabel">Backups</span></button>
 		<button type="button" class="k-button fmPair" data-act="log" title="Who changed what"><i class="fontAwesomeIcon fas fa-clipboard-list"></i><span class="fmText fmLabel">Log</span></button>
 		<button type="button" class="k-button fmPair" data-act="settings" data-owner="1" title="Code uploads: off, the plugins folder, or the whole site"><i class="fontAwesomeIcon fas fa-shield-alt"></i><span class="fmText fmLabel">Settings</span></button>
 		<input type="file" class="fmFileInput" multiple style="display:none">
 	</div>
 	<div class="fmLevel"></div>
-	<div class="fmCrumb"></div>
 	<div class="fmProgress"></div>
 	<div class="fmWrap">
 		<div id="fmSplit">
 			<div class="fmPane fmTree"><ul></ul></div>
-			<div class="fmPane fmFiles"><div class="fmDrop">Drop to upload here</div><div class="fmView"></div></div>
+			<div class="fmPane fmFiles"><div class="fmDrop"></div><div class="fmView"></div></div>
 			<div class="fmPane"><div class="fmDetails"><div class="fmEmpty">Pick a file to see its details.</div></div></div>
 		</div>
 		<div class="fmModal"><div class="fmPanel k-content"></div></div>
@@ -144,7 +167,7 @@ callout (the blog's own, blockquote.k-notification-info) when a view would be em
 	var CSRF = "#csrfToken#";
 	var API = BASE + "/api/Files.cfc?method=";
 	var root = $("##fm");
-	var state = { path: "", files: [], folders: [], picked: [], view: "list", sort: "name", asc: true, owner: false, fresh: false, level: {}, search: "", hint: "" };
+	var state = { path: "", files: [], folders: [], picked: [], view: "list", back: [], forward: [], loaded: false, uploadFolders: [], sort: "name", asc: true, owner: false, fresh: false, level: {}, search: "", hint: "" };
 	try { state.view = localStorage.getItem("galaxieFilesView") || "list"; } catch (e) {}
 
 	function esc(s) { return $("<div>").text(s == null ? "" : String(s)).html(); }
@@ -225,15 +248,18 @@ callout (the blog's own, blockquote.k-notification-info) when a view would be em
 		});
 	}
 
+	/* ---------- Where this person can upload, as links ---------- */
+	function folderLinks() { return $.map(state.uploadFolders || [], function (f) { return "<a href='##' data-go='" + esc(f) + "'>" + esc(f) + "</a>"; }).join(", "); }
+	function folderClicks(el) { el.find("[data-go]").on("click", function (e) { e.preventDefault(); load($(this).attr("data-go")); }); }
 	/* ---------- The code level bar ---------- */
 	function drawLevel() {
-		var l = state.level || {}, bar = root.find(".fmLevel"), text;
+		var l = state.level || {}, bar = root.find(".fmLevel"), text, where = "";
 		if (l.effective === "everywhere") {
 			text = "Whole site is on: code can be changed anywhere in the blog until " + (l.wholeSiteUntil ? new Date(l.wholeSiteUntil.replace(" ", "T")).toLocaleTimeString() : "it is turned off") + ".";
 		} else if (l.effective === "plugins") {
-			text = "Code uploads: the plugins folder only.";
+			text = "Code uploads: the plugins folder only. You can upload to"; where = folderLinks();
 		} else {
-			text = "Code uploads are off. Pictures, fonts and other media can be uploaded to the media folders.";
+			text = "Code uploads are off. Pictures, fonts and other media can be uploaded to"; where = folderLinks();
 		}
 		// Anyone but the owner: only when the level is about something their role includes.
 		if (!state.owner) {
@@ -242,15 +268,16 @@ callout (the blog's own, blockquote.k-notification-info) when a view would be em
 			if (state.plugins && l.effective !== "off") { text = "You can upload and change plugins."; }
 			if (state.themes && l.effective === "everywhere") { text += (text ? " " : "") + "Styles and scripts in the theme folders can be changed while the owner has Whole site on."; }
 		}
-		bar.toggle(!!text).toggleClass("fmWhole", state.owner && l.effective === "everywhere").html(esc(text) + (state.owner ? " <a href='##' class='fmLevelLink'>" + (l.effective === "everywhere" ? "Turn it off now" : "Settings") + "</a>" : ""));
+		bar.toggle(!!text).toggleClass("fmWhole", state.owner && l.effective === "everywhere").html("<span>" + esc(text) + (where ? " " + where + "." : "") + "</span>" + (state.owner ? " <a href='##' class='fmLevelLink'>" + (l.effective === "everywhere" ? "Turn it off now" : l.effective === "plugins" ? "Settings" : "Turn on code uploads") + "</a>" : ""));
 		bar.find(".fmLevelLink").on("click", function (e) { e.preventDefault(); if (l.effective === "everywhere") { setLevel(l.base === "plugins" ? "plugins" : "off"); } else { openSettings(); } });
+		folderClicks(bar);
 		root.find("[data-owner]").toggle(state.owner);
 		fit();
 	}
 	function loadState(then) {
 		call("getState", {}, function (r) {
 			if (!r.success) { status(r.message, false); return; }
-			state.owner = r.owner; state.themes = r.themes; state.plugins = r.plugins; state.fresh = r.fresh; state.level = r.level; state.hasCode = r.hasCode; state.hasPasskey = r.hasPasskey; state.engine = r.engine; state.backupFolder = r.backupFolder;
+			state.uploadFolders = r.uploadFolders || []; state.owner = r.owner; state.themes = r.themes; state.plugins = r.plugins; state.fresh = r.fresh; state.level = r.level; state.hasCode = r.hasCode; state.hasPasskey = r.hasPasskey; state.engine = r.engine; state.backupFolder = r.backupFolder;
 			drawLevel();
 			if (then) { then(); }
 		});
@@ -278,8 +305,9 @@ callout (the blog's own, blockquote.k-notification-info) when a view would be em
 	function treeNode(f) {
 		var li = $("<li>").attr("data-path", f.path);
 		var div = $("<div>").html("<span class='fmToggle'>&##9656;</span>" + pair(icon("folder", "fmFolderIcon"), esc(f.name))).appendTo(li);
-		// Only the owner sees folders that can't be changed now: the code switch is theirs.
-		if (!f.writable && state.owner) { div.addClass("fmLocked").attr("title", "Code uploads (Settings) don't reach this folder now"); }
+		// Only the owner sees folders that can't be changed now: the code switch is theirs. Not dimmed: where files can be uploaded.
+		var takes = $.grep(state.uploadFolders || [], function (u) { return u === f.path || u.indexOf(f.path + "/") === 0; }).length > 0;
+		if (!f.writable && !takes && state.owner) { div.addClass("fmLocked").attr("title", "Code uploads (Settings) don't reach this folder now"); }
 		div.on("click", function (e) { e.stopPropagation(); if ($(e.target).hasClass("fmToggle")) { toggle(li); } else { load(f.path); } });
 		dropTarget(div, f.path);
 		return li;
@@ -306,9 +334,19 @@ callout (the blog's own, blockquote.k-notification-info) when a view would be em
 	}
 
 	/* ---------- Files in the middle ---------- */
-	function load(path) {
+	// how: "back" or "forward" when it comes from the history; anything else is a new step in it.
+	function load(path, how) {
+		var from = state.path, first = !state.loaded;
 		call("list", { path: path }, function (r) {
-			if (!r.success) { status(r.message, false); return; }
+			if (!r.success) {
+				// A folder in the history that is gone now: out of it.
+				if (how === "back") { state.back.pop(); } else if (how === "forward") { state.forward.pop(); }
+				drawNav(); status(r.message, false); return;
+			}
+			state.loaded = true;
+			if (how === "back") { state.back.pop(); state.forward.push(from); }
+			else if (how === "forward") { state.forward.pop(); state.back.push(from); }
+			else if (!first && r.path !== from) { state.back.push(from); state.forward = []; }
 			state.path = r.path; state.files = r.files; state.folders = r.folders; state.picked = []; state.canAdd = r.canAdd; state.canAddFolder = r.canAddFolder; state.needsFresh = r.needsFresh; state.hint = r.hint || "";
 			drawCrumb(); drawFiles(); drawDetails(); markTree();
 		});
@@ -334,9 +372,50 @@ callout (the blog's own, blockquote.k-notification-info) when a view would be em
 	}
 	function drawCrumb() {
 		var parts = state.path ? state.path.split("/") : [], html = "<a data-p=''>" + pair(icon("home"), "blog") + "</a>", acc = "";
-		$.each(parts, function (i, p) { acc += (acc ? "/" : "") + p; html += " &rsaquo; <a data-p='" + esc(acc) + "'>" + esc(p) + "</a>"; });
-		root.find(".fmCrumb").html(html).find("a").on("click", function () { load($(this).attr("data-p")); });
+		$.each(parts, function (i, p) { acc += (acc ? "/" : "") + p; html += (i === 0 ? "<a class='fmDots' title='The folders in between'>&hellip;</a>" : "") + "<span class='fmSep'>&rsaquo;</span><a data-p='" + esc(acc) + "'>" + esc(p) + "</a>"; });
+		root.find(".fmCrumb").html(html).find("a[data-p]").on("click", function () { load($(this).attr("data-p")); });
+		root.find(".fmDots").on("click", function () { root.find(".fmMore").css("left", this.offsetLeft).toggle(); });
+		drawNav(); fitCrumb();
 	}
+	// A path that doesn't fit: the middle goes into a list behind "...", then the top folder, so the folder you are in always shows.
+	function fitCrumb() {
+		var bar = root.find(".fmCrumb"), links = bar.find("a[data-p]"), more = bar.find(".fmDots"), hidden = [];
+		root.find(".fmMore").hide(); links.show(); bar.find(".fmSep").show(); more.hide();
+		if (!bar.is(":visible") || links.length < 2) { return; }
+		function tooWide() { var w = 0; bar.children(":visible").each(function () { w += this === links[links.length - 1] ? Math.min(this.scrollWidth + 12, bar.width()) : $(this).outerWidth(true); }); return w > bar.width() + 1; }
+		var order = links.slice(1, -1).get().concat(links[0]);
+		while (order.length && tooWide()) {
+			var a = $(order.shift()); a.hide().next(".fmSep").hide(); hidden.push(a[0]); more.show();
+		}
+		root.find(".fmMore").empty().append($.map(links.get(), function (a) {
+			return hidden.indexOf(a) < 0 ? null : $("<li>").text($(a).text()).on("click", function () { root.find(".fmMore").hide(); load($(a).attr("data-p")); })[0];
+		}));
+	}
+	// Back, forward and up stay where they are and dim when there is nowhere to go.
+	function drawNav() {
+		var can = { back: state.back.length, forward: state.forward.length, up: !!state.path, refresh: true };
+		root.find("[data-nav]").each(function () { var on = !!can[$(this).attr("data-nav")]; $(this).toggleClass("fmOff", !on).attr("aria-disabled", on ? "false" : "true"); });
+	}
+	function nav(what) {
+		if (what === "back" && state.back.length) { load(state.back[state.back.length - 1], "back"); }
+		else if (what === "forward" && state.forward.length) { load(state.forward[state.forward.length - 1], "forward"); }
+		else if (what === "up" && state.path) { load(state.path.indexOf("/") < 0 ? "" : state.path.substring(0, state.path.lastIndexOf("/"))); }
+		else if (what === "refresh") { load(state.path); }
+	}
+	root.find("[data-nav]").on("click", function () { nav($(this).attr("data-nav")); });
+	root.on("keydown", function (e) {
+		var typing = $(e.target).is("input, textarea, select"), what = "";
+		if (root.find(".fmModal").hasClass("fmOpen")) { return; }
+		if (e.altKey && !e.ctrlKey && !e.shiftKey) { what = { ArrowLeft: "back", ArrowRight: "forward", ArrowUp: "up" }[e.key]; }
+		else if (e.key === "F5" && !e.ctrlKey && !e.shiftKey) { what = "refresh"; }
+		else if (e.key === "Backspace" && !typing && !e.ctrlKey) { what = "back"; }
+		if (what) { e.preventDefault(); e.stopPropagation(); nav(what); }
+	});
+	root.on("click", function (e) { if (!$(e.target).closest(".fmDots, .fmMore").length) { root.find(".fmMore").hide(); } });
+	root.find(".fmFind").on("click", function () {
+		var on = !root.hasClass("fmSearching"); root.toggleClass("fmSearching", on);
+		if (on) { root.find(".fmSearch").trigger("focus"); } else { root.find(".fmSearch").val("").trigger("input"); fitCrumb(); }
+	});
 	function items() {
 		var q = state.search.toLowerCase();
 		var list = $.map(state.folders, function (f) { return $.extend({ folder: true }, f); }).concat(state.files);
@@ -352,7 +431,7 @@ callout (the blog's own, blockquote.k-notification-info) when a view would be em
 	function fileUrl(x) { return BASE + "/" + x.path.split("/").map(encodeURIComponent).join("/"); }
 	function drawFiles() {
 		var view = root.find(".fmView").empty(), list = items();
-		drawButtons();
+		drawButtons(); root.find(".fmDrop").text(state.canAdd ? "Drop to upload here" : "You can't upload to this folder");
 		if (state.hint) { view.append(callout(state.hint)); }
 		if (!list.length && state.hint && !state.search) { return; }
 		if (!list.length) { view.html("<div class='fmEmpty'>" + (state.search ? "Nothing here matches." : "This folder is empty." + (state.canAdd ? " Drop files here to upload them." : "")) + "</div>"); return; }
@@ -446,6 +525,11 @@ callout (the blog's own, blockquote.k-notification-info) when a view would be em
 	function uploadAll(list, folder) {
 		var queue = $.makeArray(list), done = 0, ok = 0, problems = [], zips = [];
 		if (!queue.length) { return; }
+		if (folder === state.path && !state.canAdd) {
+			status("You can't upload to " + (folder || "the top folder") + ".", false);
+			if (state.uploadFolders && state.uploadFolders.length) { folderClicks(root.find(".fmStatus").append(" You can upload to " + folderLinks() + ".")); }
+			return;
+		}
 		// A zip is never unzipped straight away: it is listed first (zipPreview), unless you choose to keep it as a zip.
 		function next() {
 			if (!queue.length) {
@@ -490,7 +574,7 @@ callout (the blog's own, blockquote.k-notification-info) when a view would be em
 		function after() { if (zips.length) { askUnzip(zips); } }
 		p.find(".fmNo").on("click", function () { closePanel(); after(); });
 		p.find(".fmKeep").on("click", function () { closePanel(); send(z.file, z.folder, false, function (r) { status(r.success ? z.file.name + " uploaded." : r.message, r.success); load(state.path); after(); }); });
-		p.find(".fmYes").on("click", function () { closePanel(); send(z.file, z.folder, true, function (r) { progress(0); if (!r.success) { status(r.message, false); after(); return; } zipPreview(z.file.name, r, after); }); });
+		p.find(".fmYes").on("click", function () { closePanel(); send(z.file, z.folder, true, function (r) { progress(0); if (!r.success) { status(r.message, false); after(); return; } status(""); zipPreview(z.file.name, r, after); }); });
 	}
 	function zipPreview(name, r, after) {
 		var counts = { "new": 0, replaces: 0, refused: 0 }, rows = "";
@@ -648,10 +732,10 @@ callout (the blog's own, blockquote.k-notification-info) when a view would be em
 		splitter = root.find("##fmSplit").kendoSplitter({ orientation: "horizontal", panes: [ { size: start.tree + "px", collapsible: true, collapsed: !start.showTree, min: "120px" }, { min: "240px" }, { size: start.details + "px", collapsible: true, collapsed: !start.showDetails, min: "180px" } ] }).data("kendoSplitter");
 		root.find("##fmSplit").on("mousedown touchstart keydown", "> .k-splitbar", function () { ownSizes = true; });
 	} catch (splitError) { root.find("##fmSplit").css({ display: "grid", gridTemplateColumns: "minmax(0,220px) 1fr minmax(0,300px)" }); }
-	function fit() { try { root.find("##fmSplit").height(root.find(".fmWrap").height()); arrange(); splitter && splitter.resize(true); } catch (e) {} }
+	function fit() { try { root.toggleClass("fmNarrow", root.width() < 620); fitCrumb(); root.find("##fmSplit").height(root.find(".fmWrap").height()); arrange(); splitter && splitter.resize(true); } catch (e) {} }
 	$(window).on("resize", fit);
 	$("##fileManagerWindow").closest(".k-window").on("resize", fit);
-	loadState(function () { drawTreeRoot(); load(#serializeJSON(fmStart)#); setTimeout(fit, 50); });
+	loadState(function () { drawTreeRoot(); load(#serializeJSON(fmStart)#); setTimeout(fit, 50); if (!$(document.activeElement).is("input, textarea")) { root[0].focus({ preventScroll: true }); } });
 })();
 </script>
 </cfoutput>

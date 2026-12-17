@@ -280,6 +280,21 @@ component displayName="FileManager" output="false" hint="The file manager (Tools
 		return codeProblem(p, c);
 	}
 
+	public array function uploadFolders(struct ctx = {}) output="false" hint="Where this person can upload now, for the window's links: the media folders, and plugins when the code level reaches it." {
+		var c = structIsEmpty(arguments.ctx) ? context() : arguments.ctx;
+		var out = [];
+		var r = "";
+		for (r in listToArray(variables.mediaRoots & ",assets/fonts")) {
+			if (directoryExists(fullPath(r)) and canSee(r, true, c)) {
+				arrayAppend(out, r);
+			}
+		}
+		if (c.plugins and listFind(",fresh", codeProblem("plugins/x.cfm", c), ",", true)) {
+			arrayAppend(out, "plugins");
+		}
+		return out;
+	}
+
 	private string function rootOf(required string rel) output="false" hint="The media or theme folder that a path is in (the deepest one), or empty." {
 		var r = "";
 		var best = "";

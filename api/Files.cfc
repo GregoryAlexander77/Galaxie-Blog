@@ -39,7 +39,7 @@ component displayName="Files" extends="ApiBase" output="false" hint="The file ma
 		fm = files();
 		ctx = fm.context();
 		return answer({
-			"success": true, "owner": ctx.owner, "themes": ctx.themes, "plugins": ctx.plugins, "fresh": ctx.fresh, "level": fm.level(),
+			"success": true, "owner": ctx.owner, "themes": ctx.themes, "plugins": ctx.plugins, "fresh": ctx.fresh, "level": fm.level(), "uploadFolders": fm.uploadFolders(ctx),
 			"hasCode": fm.twoStep().isOn(val(session.userId ?: 0)), "hasPasskey": fm.twoStep().hasPasskeys(val(session.userId ?: 0)),
 			"engine": fm.templateCache().engine(), "backupFolder": ctx.owner ? fm.backupRoot() : ""
 		});
