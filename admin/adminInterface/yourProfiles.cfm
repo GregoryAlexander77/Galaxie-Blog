@@ -41,7 +41,6 @@ and the structured data (models/services/SocialProfiles.cfc). The networks' rows
 	#yourProfiles .pfLine .k-textbox { flex: 1 1 auto; min-width: 0; width: auto; }
 	#yourProfiles .pfLine .k-button { flex: none; padding-left: 8px; padding-right: 8px; }
 	#yourProfiles .pfLine .k-button .fontAwesomeIcon { margin-right: 0; }
-	#yourProfiles .pfLine .k-textbox.pfSuggested { font-style: italic; }
 	#yourProfiles .pfHelp { display: block; max-width: 95%; margin-top: 4px; }
 	#yourProfiles .pfSuggestion { display: block; max-width: 95%; margin-top: 4px; }
 	/* Past the first five (owner, 2026-12-13: "only put 5 in the sidebar"): not in the Follow box. */
@@ -133,9 +132,9 @@ and the structured data (models/services/SocialProfiles.cfc). The networks' rows
 		});
 	}
 	// ---------- Your profiles (2026-12-13) ----------
-	// One row a network, in the owner's order: its icon and name, the address, Up and Down, and Open to try the address. Before the
-	// first save, what Galaxie already knows is filled in, in italics and marked as a suggestion; after that, a suggestion for an empty
-	// row has a Use button instead, so a profile the owner cleared on purpose doesn't come back.
+	// One row a network, in the owner's order: its icon and name, the address, Up and Down, and Open to try the address. What
+	// Galaxie already knows is a suggestion under an empty row, with a Use button. Never filled in by itself (owner, 2026-12-17: "I did
+	// not enable X or linked in and they are here": they were filled in before the first save, and saved with the rest).
 	var pfNetworks = [], pfPodMax = 5;
 	function pfRowsOf(key) { return $('#yourProfiles tr[data-ig="pf-' + key + '"]'); }
 	function pfIsUrl(v) { return /^https:\/\/[^\s<>"']+$/i.test(v); }
@@ -161,13 +160,8 @@ and the structured data (models/services/SocialProfiles.cfc). The networks' rows
 				$('<button type="button" class="k-button pfOpen" title="Open this address in a new tab"><i class="fontAwesomeIcon fas fa-arrow-up-right-from-square"></i></button>').attr("aria-label", "Open the " + n.label + " address"));
 			var cell = $('<td></td>').append(line, $('<span class="k-form-hint pfHelp"></span>').text(n.hint));
 			if (n.suggestion && !n.url) {
-				if (!settings.saved) {
-					input.val(n.suggestion).addClass("pfSuggested");
-					cell.append($('<span class="k-form-hint pfSuggestion"></span>').text("Suggested: " + n.suggestedBy + ". Save to keep it, or clear it."));
-				} else {
-					cell.append($('<span class="k-form-hint pfSuggestion"></span>').text("Suggestion: " + n.suggestion + " (" + n.suggestedBy + ")")
-						.append($('<button type="button" class="k-button pfUse" title="Put the suggestion in the box">Use</button>').data("url", n.suggestion)));
-				}
+				cell.append($('<span class="k-form-hint pfSuggestion"></span>').text("Suggestion: " + n.suggestion + " (" + n.suggestedBy + ")")
+					.append($('<button type="button" class="k-button pfUse" title="Put the suggestion in the box">Use</button>').data("url", n.suggestion)));
 			}
 			row.append(name, cell);
 			after.after(spacer, row);
@@ -235,7 +229,6 @@ and the structured data (models/services/SocialProfiles.cfc). The networks' rows
 	});
 	pfTable.on("input", ".pfUrl", function () {
 		var row = $(this).closest("tr");
-		$(this).removeClass("pfSuggested");
 		row.find(".pfProblem").remove();
 		pfSyncOpen(row);
 		pfSyncArrows();

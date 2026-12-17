@@ -294,17 +294,17 @@ at most once a day, one at a time, in the background. --->
 		linkList = listAppend(linkList, application.baseUrl & "/admin/setup.cfm");
 		imageList = listAppend(imageList, "/images/icons/siteWizard.gif");
 	}
-	if (application.blog.users.windowOpens(39)) {
-		iconList = listAppend(iconList, 'BlogSettings');
-		titleList = listAppend(titleList, 'Blog Settings');
-		linkList = listAppend(linkList, "javascript:createAdminInterfaceWindow(39);");
-		imageList = listAppend(imageList, "/images/icons/serverSettings.gif");
-	}
 	if (application.blog.users.windowOpens(38)) {
 		iconList = listAppend(iconList, 'BlogOptions');
 		titleList = listAppend(titleList, 'Blog Options');
 		linkList = listAppend(linkList, "javascript:createAdminInterfaceWindow(38);");
 		imageList = listAppend(imageList, "/images/icons/settings.gif");
+	}
+	if (application.blog.users.windowOpens(39)) {
+		iconList = listAppend(iconList, 'BlogSettings');
+		titleList = listAppend(titleList, 'Blog Settings');
+		linkList = listAppend(linkList, "javascript:createAdminInterfaceWindow(39);");
+		imageList = listAppend(imageList, "/images/icons/serverSettings.gif");
 	}
 	if (application.blog.users.windowOpens(110)) {
 		iconList = listAppend(iconList, 'Themes');
@@ -727,7 +727,7 @@ for the passkey prompt above. --->
 						{ key: "layout", name: "Home Page and Menu", image: "/images/icons/homePage.gif", what: "The home page, the menu and page collections", icons: "ConfigureHomepage,ConfigureMenu,ConfigurePageCollections" },
 						{ key: "forms", name: "Forms, Bookings and Shop", image: "/images/icons/forms.gif", what: "Forms, bookings, events and the shop", icons: "Forms,Bookings,Events,Shop,Orders" },
 						{ key: "people", name: "People", image: "/images/icons/users.png", what: "Users, members, groups, trusted commenters and subscribers", icons: "userProfile,Users,Roles,SignInOptions,Members,MemberGroups,TrustedCommenters,Subscriber,BannedUsers,BanVisitors" },
-						{ key: "settings", name: "Settings", image: "/images/icons/settings.gif", what: "Set-up, settings and updates", icons: "SiteSetup,BlogSettings,BlogOptions,BlogUpdate" },
+						{ key: "settings", name: "Settings", image: "/images/icons/settings.gif", what: "Set-up, options, settings and updates", icons: "SiteSetup,BlogOptions,BlogSettings,BlogUpdate" },
 						/* Extensions (owner, 2026-12-16): Plugins and Integrations add to the blog, they aren't settings. The picture is the
 						owner's extensions.gif; until it is there, the Plugins icon. */
 						{ key: "extensions", name: "Extensions", image: fileExists(expandPath(application.baseUrl & "/images/icons/extensions.gif")) ? "/images/icons/extensions.gif" : "/images/icons/plugin.gif", what: "Plugins, and connections to other services", icons: "Plugins,Integrations" },
