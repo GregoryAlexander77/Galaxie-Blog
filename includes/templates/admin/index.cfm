@@ -727,8 +727,10 @@ for the passkey prompt above. --->
 						{ key: "layout", name: "Home Page and Menu", image: "/images/icons/homePage.gif", what: "The home page, the menu and page collections", icons: "ConfigureHomepage,ConfigureMenu,ConfigurePageCollections" },
 						{ key: "forms", name: "Forms, Bookings and Shop", image: "/images/icons/forms.gif", what: "Forms, bookings, events and the shop", icons: "Forms,Bookings,Events,Shop,Orders" },
 						{ key: "people", name: "People", image: "/images/icons/users.png", what: "Users, members, groups, trusted commenters and subscribers", icons: "userProfile,Users,Roles,SignInOptions,Members,MemberGroups,TrustedCommenters,Subscriber,BannedUsers,BanVisitors" },
-						{ key: "settings", name: "Settings", image: "/images/icons/settings.gif", what: "Set-up, settings and updates", icons: "SiteSetup,BlogSettings,BlogOptions,Integrations,Plugins,BlogUpdate" },
-						/* Integrations and Plugins (2026-12-09): they were in no group, so the grouped home page never showed them. */
+						{ key: "settings", name: "Settings", image: "/images/icons/settings.gif", what: "Set-up, settings and updates", icons: "SiteSetup,BlogSettings,BlogOptions,BlogUpdate" },
+						/* Extensions (owner, 2026-12-16): Plugins and Integrations add to the blog, they aren't settings. The picture is the
+						owner's extensions.gif; until it is there, the Plugins icon. */
+						{ key: "extensions", name: "Extensions", image: fileExists(expandPath(application.baseUrl & "/images/icons/extensions.gif")) ? "/images/icons/extensions.gif" : "/images/icons/plugin.gif", what: "Plugins, and connections to other services", icons: "Plugins,Integrations" },
 						/* Tools (owner, 2026-10-20): the upkeep that isn't a setting, out of Posts and Settings. */
 						{ key: "tools", name: "Tools", image: "/images/icons/tools.gif", what: "File Manager, reload, refresh, import and export", icons: "Files,ReloadOrm,RefreshSite,ImportData" },
 						/* Logs last (owner, 2026-10-20): Up next brings forward new errors and This week the visitors, so it is opened least. */
@@ -1017,7 +1019,7 @@ for the passkey prompt above. --->
 							Members: "member members-only accounts", MemberGroups: "groups member groups", TrustedCommenters: "trusted commenters approve approved automatically auto-approve straight away moderation", Subscriber: "subscribers email newsletter mailing list",
 							BannedUsers: "ban block", BanVisitors: "ban block ip address", SiteSetup: "wizard set up setup start",
 							BlogSettings: "server settings database email smtp mail address url", BlogOptions: "options share sharing buttons comments captcha profiles your profiles follow social icons rel me",
-							Integrations: "api tokens webhooks ai claude social media autopost auto-post facebook mastodon bluesky linkedin twitter threads instagram zapier slack fediverse activitypub followers rss feed feeds custom atom", Plugins: "plugin plugins extensions add-ons addons fediverse autopost",
+							Integrations: "extensions connections services api tokens webhooks ai claude social media autopost auto-post facebook mastodon bluesky linkedin twitter threads instagram zapier slack fediverse activitypub followers rss feed feeds custom atom", Plugins: "plugin plugins extensions add-ons addons fediverse autopost",
 							BlogUpdate: "update upgrade version database", ImportData: "backup export import download restore wordpress",
 							RefreshSite: "refresh cache clear reinit reload", Files: "files file manager upload uploads download folders folder ftp drag drop zip unzip plugin code cfm cfc template cache clear trusted backup restore pictures images", ReloadOrm: "orm reload database",
 							ErrorLog: "errors error log problems", EmailLog: "email log mail sent", NotificationLog: "notifications",
