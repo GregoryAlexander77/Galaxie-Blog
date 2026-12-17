@@ -97,8 +97,14 @@ plugin (this plugin's PluginContext) and csrfToken, and talks to Plugin.cfc admi
 	<cfset geoClass = HtmlUtilsObj.getKendoClass(geoClass)>
 	<tr data-ig="geopast"><td colspan="2" class="#geoClass#">
 		<h4 class="adminBlockHeading">Visitors you already have</h4>
-		<p>#numberFormat(geoStatus.withLocation)# address<cfif geoStatus.withLocation neq 1>es</cfif> with a location &middot;
-		#numberFormat(geoStatus.withoutLocation)# never looked up<cfif geoStatus.backfill> (being looked up now, #numberFormat(500)# a minute)</cfif>.</p>
+		<p id="geoCounts">#numberFormat(geoStatus.withLocation)# address<cfif geoStatus.withLocation neq 1>es</cfif> with a location &middot;
+		#numberFormat(geoStatus.withoutLocation)# never looked up.</p>
+		<!--- Look up past visitors' progress (2026-12-17), with the download's look. --->
+		<div class="geoProgress" id="geoPastProgress">
+			<div class="k-progressbar k-progressbar-horizontal geoBar" role="progressbar" aria-label="Past visitors looked up" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="k-state-selected k-selected"></div></div>
+			<div class="geoProgressText" role="status"></div>
+			<div class="k-form-hint geoPastNote"></div>
+		</div>
 		<div class="geoButtons igEndButtons">
 			<button type="button" class="k-button normalFontWeight" id="geoBackfill" data-none="#(geoStatus.withoutLocation and not geoStatus.backfill) ? 0 : 1#"<cfif geoStatus.backfill or not geoStatus.withoutLocation or not len(geoStatus.file)> disabled</cfif>>Look up past visitors</button>
 			<button type="button" class="k-button normalFontWeight" id="geoClear"<cfif not geoStatus.withLocation> disabled</cfif>>Remove all locations</button>
@@ -205,13 +211,61 @@ plugin (this plugin's PluginContext) and csrfToken, and talks to Plugin.cfc admi
 	$("#geoBackfill").on("click", function () {
 		var button = $(this);
 		busy(button, true, "Starting...");
-		send("backfill", {}, function (r) { button.text(button.data("words")); button.prop("disabled", r.success); show("#geoPastResult", r.success, r.message); });
+		$("#geoPastResult").empty();
+		send("backfill", {}, function (r) {
+			busy(button, false);
+			if (!r.past) { show("#geoPastResult", false, r.message); return; }
+			pastMisses = 0;
+			paintPast(r.past);
+		});
 	});
+	// Look up past visitors' progress (2026-12-17): the minute timer does a batch at a time, and this asks every 3 seconds how far it is.
+	var pastTimer = 0, pastMisses = 0;
+	function count(n) { return Number(n || 0).toLocaleString("en-US"); }
+	function about(seconds) {
+		var minutes = Math.ceil(seconds / 60);
+		if (minutes <= 1) { return "about a minute left"; }
+		return minutes < 90 ? "about " + minutes + " minutes left" : "about " + (minutes / 60).toFixed(1).replace(".0", "") + " hours left";
+	}
+	function askPast() {
+		send("past", {}, function (r) {
+			if (!document.getElementById("geoPastProgress")) { return; }	// the window was closed
+			if (!r.past) {
+				if (++pastMisses < 5) { pastTimer = setTimeout(askPast, 3000); return; }
+				$("#geoPastProgress").hide();
+				show("#geoPastResult", false, r.message);
+				return;
+			}
+			pastMisses = 0;
+			paintPast(r.past, true);
+		});
+	}
+	function paintPast(p, watched) {
+		var percent = p.total > 0 ? Math.min(100, Math.floor(p.done * 100 / p.total)) : 0, note = "";
+		clearTimeout(pastTimer);
+		$("#geoCounts").text(count(p.withLocation) + (p.withLocation === 1 ? " address" : " addresses") + " with a location \u00b7 " + count(p.remaining) + " never looked up.");
+		$("#geoBackfill").attr("data-none", p.remaining > 0 && !p.running ? "0" : "1").prop("disabled", p.running || !(p.remaining > 0));
+		$("#geoClear").prop("disabled", !(p.withLocation > 0));
+		if (!p.running || !(p.remaining > 0)) {
+			$("#geoPastProgress").hide();
+			if (p.remaining > 0) { if (watched) { show("#geoPastResult", false, "Stopped. " + count(p.remaining) + " were never looked up."); } }
+			else { show("#geoPastResult", true, "Done. Every past visitor has been looked up."); }
+			return;
+		}
+		if (p.error) { note = "The last try didn't work: " + p.error; }
+		else if (p.late) { note = "The blog's minute timer isn't running, so the next " + count(Math.min(p.batch, p.remaining)) + " start when a page is viewed, about every 3 minutes."; }
+		else { note = "The next " + count(Math.min(p.batch, p.remaining)) + " start " + (p.nextIn > 5 ? "in about " + Math.ceil(p.nextIn / 5) * 5 + " seconds" : "in a moment") + ". You can close this window: it goes on by itself."; }
+		$("#geoPastProgress").show().find(".geoBar").attr("aria-valuenow", percent).children().css("width", percent + "%");
+		$("#geoPastProgress .geoProgressText").text("Looked up " + count(p.done) + " of " + count(p.total) + " (" + percent + "%), " + about(p.secondsLeft));
+		$("#geoPastProgress .geoPastNote").text(note);
+		pastTimer = setTimeout(askPast, 3000);
+	}
+	<cfif geoStatus.backfill>askPast();</cfif>
 	$("#geoClear").on("click", function () {
 		var button = $(this);
 		if (button.data("sure") !== true) { button.data("sure", true).text("Press again to remove them all"); return; }
 		busy(button, true, "Removing...");
-		send("clear", {}, function (r) { busy(button, false); button.data("sure", false).text("Remove all locations"); show("#geoPastResult", r.success, r.message); });
+		send("clear", {}, function (r) { busy(button, false); button.data("sure", false).text("Remove all locations"); if (r.past) { paintPast(r.past); } show("#geoPastResult", r.success, r.message); });
 	});
 })();
 </script>

@@ -121,11 +121,14 @@ component output="false" {
 		}
 		if (variables.plugin.getSetting("backfill", "") eq "1") {
 			try {
-				if (not application.blog.visitors.fillLocations(variables.backfillBatch)) {
+				application.blog.visitors.fillLocations(variables.backfillBatch);
+				pastBatchRan();
+				if (not application.blog.visitors.countWithoutLocation()) {
 					variables.plugin.setSetting("backfill", "");
 					variables.plugin.log("Looked up every past visitor.");
 				}
 			} catch (any backfillError) {
+				pastBatchRan(backfillError.message);
 				variables.plugin.log("Looking up past visitors: " & backfillError.message, "error");
 			}
 		}
@@ -159,12 +162,16 @@ component output="false" {
 				}
 				return { "success": false, "message": "There's no .mmdb or .mmdb.gz file in plugins/geolocation/data/ yet." };
 			case "backfill":
+				application.galaxieGeoPast = { "since": now(), "last": "", "gap": 0, "error": "" };
+				variables.plugin.setSetting("backfillTotal", application.blog.visitors.countWithoutLocation());
 				variables.plugin.setSetting("backfill", "1");
-				return { "success": true, "message": "Started: " & variables.backfillBatch & " addresses a minute." };
+				return { "success": true, "past": getPast() };
+			case "past":
+				return { "success": true, "past": getPast() };
 			case "clear":
 				application.blog.visitors.clearLocations();
 				variables.plugin.setSetting("backfill", "");
-				return { "success": true, "message": "Removed every location." };
+				return { "success": true, "message": "Removed every location.", "past": getPast() };
 			case "status":
 				return { "success": true, "status": getStatus() };
 		}
@@ -280,6 +287,53 @@ component output="false" {
 			"file": file,
 			"size": len(file) and fileExists(variables.plugin.dataFolder() & file) ? getFileInfo(variables.plugin.dataFolder() & file).size : 0
 		};
+	}
+
+	/**
+	 * @hint How far Look up past visitors is (2026-12-17, owner: "a progress bar here too"). The minute timer does a batch at a time, so
+	 * secondsLeft is the batches left times the time between the last two (a minute until that's known), and late is true when they
+	 * come slower than the timer should: then the blog's recurring task isn't running, and page views start the batches.
+	 */
+	public struct function getPast() {
+		var past = pastState();
+		var running = variables.plugin.getSetting("backfill", "") eq "1";
+		var remaining = application.blog.visitors.countWithoutLocation();
+		var total = val(variables.plugin.getSetting("backfillTotal", "0"));
+		var waited = dateDiff("s", isDate(past.last) ? past.last : past.since, now());
+		var late = past.gap gt 100 or waited gt 100;
+		// Until two batches have run: a minute, or the three minutes page views wait for the timer.
+		var gap = max(past.gap gt 0 ? past.gap : 60, late ? 180 : 0);
+		// Started before this was counted, or more were added than there were.
+		if (running and total lt remaining) {
+			total = remaining;
+			variables.plugin.setSetting("backfillTotal", total);
+		}
+		return {
+			"running": running,
+			"total": total,
+			"remaining": remaining,
+			"done": max(0, total - remaining),
+			"withLocation": application.blog.visitors.countWithLocation(),
+			"batch": variables.backfillBatch,
+			"nextIn": max(0, gap - waited),
+			"secondsLeft": max(0, ceiling(remaining / variables.backfillBatch) * gap - min(waited, gap)),
+			"late": late,
+			"error": past.error
+		};
+	}
+
+	private struct function pastState() {
+		if (not structKeyExists(application, "galaxieGeoPast")) {
+			application.galaxieGeoPast = { "since": now(), "last": "", "gap": 0, "error": "" };
+		}
+		return application.galaxieGeoPast;
+	}
+
+	private void function pastBatchRan(string error = "") {
+		var past = pastState();
+		past.gap = isDate(past.last) ? dateDiff("s", past.last, now()) : 0;
+		past.last = now();
+		past.error = arguments.error;
 	}
 
 	private void function step(required struct progress, required string stage, string message = "") {
