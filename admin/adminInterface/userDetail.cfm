@@ -1137,7 +1137,13 @@
 	<div class="k-content">
 	<div style="padding: 15px;">
 	<cfset twoStepClass = HtmlUtilsObj.getKendoClass('')>
+	<!--- Setting it up and the code boxes: a narrower column, with each code box and its button on a row below the words (owner 2026-12-17). --->
 	<cfoutput>
+	<style>
+		##twoStepPanel .twoStepNarrow { max-width: 440px; }
+		##twoStepPanel .twoStepCodeLine { margin-top: 8px; white-space: nowrap; }
+		##twoStepPanel .twoStepCodeLine .k-button { margin-left: 6px; }
+	</style>
 	<table align="center" class="k-content adminBlocks" width="100%" cellpadding="5" cellspacing="0" border="0" style="table-layout: fixed">
 	<colgroup><col style="width: 20%"><col></colgroup>
 	  <tr><td colspan="2" class="#twoStepClass#">
@@ -1182,22 +1188,26 @@
 	  <tr><td colspan="2" class="#twoStepClass#" style="height: 12px;"></td></tr>
 	  <tr class="twoStepSetupRow" style="display: none;">
 		<td class="#twoStepClass#" align="right" valign="top">1.</td>
-		<td class="#twoStepClass#">
+		<td class="#twoStepClass#"><div class="twoStepNarrow">
 			On your authenticator app, add an account, then scan this code from inside the app.
 			Don't use your phone's camera: it may open a different app, such as a password manager.
 			<div><div id="twoStepQr" style="background: ##fff; display: inline-block; padding: 8px; margin: 8px 0; line-height: 0;"></div></div>
-			<div>Can't scan it? Type in this key instead: <strong id="twoStepKey" style="letter-spacing: 1px;"></strong></div>
-		</td>
+			<div>Can't scan it? Type in this key instead:</div>
+			<div><strong id="twoStepKey" style="letter-spacing: 1px;"></strong></div>
+		</div></td>
 	  </tr>
 	  <tr class="blockSpacer twoStepSetupRow" style="display: none;"><td colspan="2" class="border #twoStepClass#"></td></tr>
 	  <tr class="twoStepSetupRow" style="display: none;">
-		<td class="#twoStepClass#" align="right">2.</td>
-		<td class="#twoStepClass#">
-			Type in the 6-digit code your authenticator app shows:
-			<input type="text" id="twoStepSetupCode" class="k-textbox" style="width: 120px; letter-spacing: 2px;" inputmode="numeric" autocomplete="one-time-code" maxlength="10">
-			<button type="button" id="twoStepTurnOn" class="k-button k-primary" title="Check the code and turn on two-step sign-in">Turn on</button>
+		<td class="#twoStepClass#" align="right" valign="top">2.</td>
+		<td class="#twoStepClass#"><div class="twoStepNarrow">
+			<!--- The words on their own row and the code box and button on the row below, not off to the right (owner 2026-12-17). --->
+			<div><label for="twoStepSetupCode">Type in the 6-digit code your authenticator app shows:</label></div>
+			<div class="twoStepCodeLine">
+				<input type="text" id="twoStepSetupCode" class="k-textbox" style="width: 120px; letter-spacing: 2px;" inputmode="numeric" autocomplete="one-time-code" maxlength="10">
+				<button type="button" id="twoStepTurnOn" class="k-button k-primary" title="Check the code and turn on two-step sign-in">Turn on</button>
+			</div>
 			<div id="twoStepSetupMessage" style="margin-top: 6px; font-weight: bold;"></div>
-		</td>
+		</div></td>
 	  </tr>
 	  <!--- The recovery codes, shown once: right after turning it on, or after making new ones. --->
 	  <tr class="twoStepCodesRow" style="display: none;">
@@ -1215,12 +1225,14 @@
 	  <!--- One code box for the two things that ask for a code first: Turn off, and Make new recovery codes. --->
 	  <tr class="twoStepCheckRow" style="display: none;">
 		<td class="#twoStepClass#" align="right"></td>
-		<td class="#twoStepClass#">
-			<span id="twoStepCheckLabel"></span>
-			<input type="text" id="twoStepCheckCode" class="k-textbox" style="width: 140px; letter-spacing: 2px;" inputmode="numeric" autocomplete="one-time-code" maxlength="12">
-			<button type="button" id="twoStepCheckButton" class="k-button"></button>
+		<td class="#twoStepClass#"><div class="twoStepNarrow">
+			<div><label id="twoStepCheckLabel" for="twoStepCheckCode"></label></div>
+			<div class="twoStepCodeLine">
+				<input type="text" id="twoStepCheckCode" class="k-textbox" style="width: 140px; letter-spacing: 2px;" inputmode="numeric" autocomplete="one-time-code" maxlength="12">
+				<button type="button" id="twoStepCheckButton" class="k-button"></button>
+			</div>
 			<div id="twoStepCheckMessage" style="margin-top: 6px; font-weight: bold;"></div>
-		</td>
+		</div></td>
 	  </tr>
 	</table>
 	</cfoutput>
