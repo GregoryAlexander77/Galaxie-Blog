@@ -302,8 +302,8 @@ component displayName="WindowsSignIn" output="false" hint="Windows sign-in (2026
 		var dn = "";
 		var cn = "";
 		for (dn in arguments.groups) {
-			// A comma in the name is written \, in a DN. It becomes a semicolon, as in MemberSignIn.cfc listOf (2026-12-17).
-			cn = reReplaceNoCase(listFirst(replace(dn, "\,", ";", "all"), ","), "^\s*cn=", "");
+			// A comma in the name is written \, (Active Directory) or \2C (OpenLDAP) in a DN. It becomes a semicolon, as in MemberSignIn.cfc listOf (2026-12-17).
+			cn = reReplaceNoCase(listFirst(reReplaceNoCase(dn, "\\(,|2C)", ";", "all"), ","), "^\s*cn=", "");
 			if (len(trim(cn)) and not arrayFindNoCase(names, trim(cn))) {
 				arrayAppend(names, trim(cn));
 			}

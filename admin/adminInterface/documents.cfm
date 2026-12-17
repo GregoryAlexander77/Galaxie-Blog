@@ -27,6 +27,7 @@ Opened from Posts, Pages and Comments > Documents. What can't be done isn't show
 	#docs .dcProblem { color: #c41a10; font-weight: 600; min-height: 1.3em; margin: 8px 0 0; }
 	#docs .fmDetails table { width: 100%; border-collapse: collapse; } #docs .fmDetails td { padding: 5px 4px; border-bottom: 1px solid rgba(128,128,128,.2); vertical-align: top; }
 	#docs .fmDetails td a { white-space: nowrap; margin-right: 8px; }
+	#docs .fmPanel:focus { outline: none; }
 	#docs .fmPanel.dcWide { width: min(1000px, 96%); }
 </style>
 <div id="docs" tabindex="-1">
@@ -64,7 +65,7 @@ Opened from Posts, Pages and Comments > Documents. What can't be done isn't show
 			<div class="fmPane fmFiles"><div class="fmDrop"></div><div class="fmView"></div></div>
 			<div class="fmPane"><div class="fmDetails"></div></div>
 		</div>
-		<div class="fmModal"><div class="fmPanel k-content" role="dialog" aria-modal="true"></div></div>
+		<div class="fmModal"><div class="fmPanel k-content" role="dialog" aria-modal="true" tabindex="-1"></div></div>
 	</div>
 	<div class="fmStatus" role="status"></div>
 	<ul class="fmMenu" style="display:none">
@@ -108,8 +109,8 @@ Opened from Posts, Pages and Comments > Documents. What can't be done isn't show
 	function whoIcon(w) { return icon(w === "Everyone" ? "globe" : w === "Admin users only" ? "lock" : w === "Signed-in members" ? "user-check" : "users"); }
 
 	/* ---------- The panels inside the window ---------- */
-	function openPanel(html, wide) { root.find(".fmPanel").toggleClass("dcWide", !!wide).html(html).find(".fmNo").on("click", closePanel); root.find(".fmModal").addClass("fmOpen"); return root.find(".fmPanel"); }
-	function closePanel() { root.find(".fmModal").removeClass("fmOpen"); root.find(".fmPanel").empty(); }
+	function openPanel(html, wide) { root.find(".fmPanel").toggleClass("dcWide", !!wide).html(html).find(".fmNo").on("click", closePanel); root.find(".fmModal").addClass("fmOpen"); return root.find(".fmPanel").trigger("focus"); }   // in focus, so Escape closes the panel and not the window
+	function closePanel() { root.find(".fmModal").removeClass("fmOpen"); root.find(".fmPanel").empty(); root[0].focus({ preventScroll: true }); }
 	function buttons(yes, no) { return "<div class='fmButtons'><button type='button' class='k-button fmNo'>" + (no || "Cancel") + "</button>" + (yes ? "<button type='button' class='k-button k-primary fmYes'>" + esc(yes) + "</button>" : "") + "</div>"; }
 	function confirmPanel(title, html, yes, onYes) {
 		var p = openPanel("<h4>" + esc(title) + "</h4><p>" + html + "</p>" + buttons(yes));
@@ -594,14 +595,14 @@ Opened from Posts, Pages and Comments > Documents. What can't be done isn't show
 		if (s.iisMb) { limits.push("IIS: " + s.iisMb + " MB"); }
 		var p = openPanel("<h4>Settings</h4><label class='dcField'>Largest file, in MB<input type='number' class='k-textbox dcMax' min='1' max='2000' style='width:120px;display:block'></label>"
 			+ "<p>Files are sent in pieces of " + size(s.partSize) + ", so the server's own limit for one request" + (limits.length ? " (" + esc(limits.join(", ")) + ")" : "") + " doesn't need to change.</p>"
-			+ "<p>Kinds of files: " + esc(state.kinds.join(", ")) + ".</p><p class='dcRest'>Stored in " + esc(state.storage || "(the folder couldn't be made)") + ", which the web can't reach. Include it in your server's backups.</p><p class='dcProblem' role='alert'></p>" + buttons("Save"));
+			+ "<p>Kinds of files: " + esc(state.kinds.join(", ")) + ".</p><p class='dcRest'>Stored in " + esc(state.storage || "(the folder couldn't be made)") + (state.insideSite ? ". The blog couldn't make a folder beside the website, so this one is inside it. It has files that tell Apache and IIS to keep it closed, and the stored names can't be guessed, but outside is better: let the web server's account make a folder named galaxieDocuments beside the website's folder." : ", outside the website.") + " Include it in your server's backups.</p><p class='dcProblem' role='alert'></p>" + buttons("Save"));
 		p.find(".dcMax").val(state.maxMb);
 		p.find(".fmYes").on("click", function () { call("saveSettings", { maxMb: p.find(".dcMax").val() }, function (r) { if (!r.success) { p.find(".dcProblem").text(r.message); return; } closePanel(); status(r.message, true); loadState(function () { drawFiles(); }); }); });
 	}
 	function loadState(then) {
 		call("getState", {}, function (r) {
 			if (!r.success) { status(r.message, false); return; }
-			state.maxMb = r.maxMb; state.kinds = r.kinds; state.server = r.server; state.storage = r.folder;
+			state.maxMb = r.maxMb; state.kinds = r.kinds; state.server = r.server; state.storage = r.folder; state.insideSite = r.insideSite;
 			root.find(".fmFileInput").attr("accept", "." + r.kinds.join(",."));
 			root.find(".fmBar [data-act='upload']").attr("title", "Upload files here, up to " + r.maxMb + " MB each (or drop them on the files)");
 			then();

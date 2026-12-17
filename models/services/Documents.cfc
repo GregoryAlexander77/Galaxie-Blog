@@ -150,6 +150,10 @@ component output="false" hint="Documents: files in folders, who can open them, v
 		while (len(webRoot) gt 3 and listFind('\,/', right(webRoot, 1))) {
 			webRoot = left(webRoot, len(webRoot) - 1);
 		}
+		// Tomcat on its own (Lucee's installer, for one) gives every folder in webapps an address, so beside the website isn't private there: one folder up is.
+		if (listLast(getDirectoryFromPath(webRoot), "\/") eq "webapps") {
+			webRoot = left(getDirectoryFromPath(webRoot), len(getDirectoryFromPath(webRoot)) - 1);
+		}
 		for (folder in [ getDirectoryFromPath(webRoot) & "galaxieDocuments/" & application.BlogDbObj.getBlogId() & "/", blogRoot & "tools/data/documents/" ]) {
 			try {
 				if (not directoryExists(folder & "parts")) {

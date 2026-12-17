@@ -67,7 +67,7 @@ component displayName="Documents" extends="ApiBase" output="false" hint="Documen
 	remote string function getState(string csrfToken = "") returnformat="plain" output="false" {
 		var stop = gate(arguments.csrfToken);
 		if (len(stop)) { return stop; }
-		return answer({ "success": true, "maxMb": docs().maxMb(), "kinds": listToArray(docs().kindList()), "server": docs().serverLimit(), "folder": docs().getFileFolder() });
+		return answer({ "success": true, "maxMb": docs().maxMb(), "kinds": listToArray(docs().kindList()), "server": docs().serverLimit(), "folder": docs().getFileFolder(), "insideSite": findNoCase("/tools/data/documents/", docs().getFileFolder()) gt 0 });
 	}
 
 	remote string function list(string csrfToken = "", string folder = "0") returnformat="plain" output="false" {
