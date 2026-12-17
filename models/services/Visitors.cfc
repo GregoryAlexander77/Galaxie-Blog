@@ -515,6 +515,8 @@ component displayName="Visitors" output="true" hint="Visitors: the visitor, admi
 	// ************************** Error Logs **************************
 
 	public array function getErrorLog(string errorLogId="", string errorUrl="", string errorType="", string errorEvent="", string errorMessage="", string errorDetail="", string errorLine="", string errorTemplate="", string diagnosticsSent="", string errorStacktrace="", string errorResolved="", string ipAddressId="", string ipAddress="", string isBot="", string httpUserAgent="", string errorDate="", string errorDateLte="" hint="Allows you to get records less than a certain date/time", string errorDateGte="" hint="Allows you to get records greater than a certain date/time") output="false" hint="Gets the error log by a variety of args. This returns a ColdFusion HQL object." {
+		// IpAddressId (2026-12-17, owner: clicking an IP address in the Error Log "just refreshes the grid"): the grids link each IP to the
+		// Error Log of that IP alone, createAdminInterfaceWindow(59, IpAddressId); without it in the rows they passed undefined.
 		// This needs to be limited to the first 10000 rows
 		cfquery(name="Data", dbtype="hql", ormoptions={maxresults=10000}) {
 			writeOutput(" SELECT
@@ -524,6 +526,7 @@ component displayName="Visitors" output="true" hint="Visitors: the visitor, admi
 				Users.FullName as FullName,
 				HttpUserAgent.HttpUserAgent as HttpUserAgent,
 				IpAddress.IpAddress as IpAddress,
+				IpAddress.IpAddressId as IpAddressId,
 				AnonymousUser.HitCount as HitCount,
 				AnonymousUser.IsBot as IsBot,
 				ErrorLog.ErrorURL as ErrorURL,
