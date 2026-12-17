@@ -306,10 +306,12 @@ customPageTemplate: path allows to use a custom template using a hardcoded cfinc
 		
 <!--- galaxieCache will read content between the cfmodule tags (or a normal tag) and save the content to the file system. The module or tag can't be in a cfsilent block --->
 <cfscript>
+	// A new name (2026-12-17, owner: "remove the follow buttons in the footer"): a footer saved before the icons were taken out never
+	// expires, so its old name isn't read any more. It still has "footer" in it: saving a page or ?reinit=1 clears it as before.
 	if (session.isMobile) {
-		cachename = 'footerHtmlMobile';
+		cachename = 'plainfooterHtmlMobile';
 	} else {
-		cachename = 'footerHtml';
+		cachename = 'plainfooterHtml';
 	}
 </cfscript>
 </cfsilent>

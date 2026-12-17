@@ -555,7 +555,8 @@ customPageTemplate: path allows to use a custom template using a hardcoded cfinc
 //**************************************************************************************************************--->
 		
 <!--- galaxieCache will read content between the cfmodule tags (or a normal tag) and save the content to the file system. The module or tag can't be in a cfsilent block. Bug fix: this cache key previously omitted themeId entirely ('footerHtml'/'footerHtmlMobile'), so every theme after the first served a stale, wrong-theme footer from cache. Now theme-aware like the header and font cache keys. --->
-<cfset cacheName = buildCacheKey("footer", themeId)>
+<!--- plainfooter (2026-12-17, owner: "remove the follow buttons in the footer"): a footer saved before the icons were taken out never expires, so its old name (footerThemeId=) isn't read any more. The new name ends the same, so saving the Composite Footer still clears it. --->
+<cfset cacheName = buildCacheKey("plainfooter", themeId)>
 </cfsilent>
 <!--- galaxieCache will read content between the cfmodule tags (or a normal tag) and save the content to the file system. This can't be in a cfsilent block --->
 <cfmodule template="#application.baseUrl#/includes/helpers/galaxieCache.cfm" cachename="#cacheName#" scope="html" file="#application.baseUrl#/cache/footer/#cacheName#.cfm" debug="false" disabled="#disableCache#">
