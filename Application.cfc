@@ -666,6 +666,8 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 			structDelete(application, "contentIndexesChecked");
 			// And page collection addresses that a page also has (PageCollections.cfc fixPageCollectionAliasClashes).
 			structDelete(application, "pageCollectionAliasesChecked");
+			// And the database steps a new build brings (DatabaseUpdater.cfc runSteps).
+			structDelete(application, "databaseStepsChecked");
 			// The error summary and the developer copy setting are kept in memory: made again after a reinit, so uploaded changes to
 			// ErrorDigest.cfc are used at once (2026-11-04), not only after the server restarts.
 			structDelete(application, "errorDigest");
@@ -1271,6 +1273,19 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 					}
 				}
 			} catch (any cfcatch) {}
+		}
+		/* Database steps (2026-12-18, DatabaseUpdater.cfc runSteps): the database changes a build needs, from
+		installer/updates/steps/, each run once for this blog and written in the DatabaseStep table. Once per start or reinit,
+		before this request's page, so the page already has the columns it reads. Never stops the start: a step that fails is
+		written to the galaxieBlog log, shown on Blog Updates, and run again on the next start or reinit. */
+		if (not structKeyExists(application, "databaseStepsChecked") and isBoolean(application.installed ?: "") and application.installed) {
+			application.databaseStepsChecked = true;
+			try {
+				application.databaseStepsResult = application.databaseUpdater.runSteps();
+			} catch (any cfcatch) {
+				application.databaseStepsResult = { "success": false, "message": "The database steps could not be run: #cfcatch.message#", "ran": [], "failed": "", "log": [], "time": now() };
+				cflog(file="galaxieBlogErrors", type="error", text="runSteps: #cfcatch.message#");
+			}
 		}
 		/* A page collection with the same address as a page could not be reached: the page won and its menu link opened
 		the page (2026-12-08). Move any such collection to a free address, once per application start, like the check above.

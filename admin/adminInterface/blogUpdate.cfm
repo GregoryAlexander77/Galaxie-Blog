@@ -16,6 +16,9 @@
 		csrfToken = csrfGenerateToken("admin", false);
 		// Build stamps (2026-12-17): the deploy packages on this site, newest first. See models/services/BuildStamps.cfc.
 		try { buildStamps = createObject("component", application.modelsComponentPath & ".services.BuildStamps").init().getAll(); } catch (any e) { buildStamps = []; }
+		// Database steps (2026-12-18, DatabaseUpdater.cfc runSteps): the database changes builds bring, run on a start or reinit.
+		try { databaseSteps = application.databaseUpdater.getSteps(); } catch (any e) { databaseSteps = []; }
+		databaseStepsResult = application.databaseStepsResult ?: {};
 	</cfscript>
 </cfsilent>
 
@@ -62,6 +65,22 @@
 			<div id="databaseUpdateResult"></div>
 		</cfif>
 	</div>
+	<!--- Database steps (2026-12-18): what each build changed in the database, and whether it ran here. --->
+	<cfif arrayLen(databaseSteps)>
+	<div id="databaseSteps">
+		<h4 style="margin: 10px 0 5px;">Database steps</h4>
+		<cfif structKeyExists(databaseStepsResult, "success") and not databaseStepsResult.success>
+			<blockquote class="k-notification-error"><p>#encodeForHTML(databaseStepsResult.message)#<br/>It runs again the next time the blog starts, or when you reinitialize it.</p></blockquote>
+		</cfif>
+		<p>Changes to the database that a build brings. Each runs once, by itself, when the blog starts or is reinitialized.</p>
+		<ul id="databaseStepList">
+		<cfloop from="#arrayLen(databaseSteps)#" to="1" step="-1" index="stepIndex">
+			<cfset databaseStep = databaseSteps[stepIndex]>
+			<li><b>#encodeForHTML(databaseStep.name)#</b>: #encodeForHTML(databaseStep.description)#<br/><span style="opacity: .7;"><cfif databaseStep.done>ran<cfif isDate(databaseStep.ran)> #dateFormat(databaseStep.ran, "yyyy-mm-dd")# #timeFormat(databaseStep.ran, "HH:mm")#</cfif><cfelse>not run yet: it runs when the blog is next reinitialized</cfif></span></li>
+		</cfloop>
+		</ul>
+	</div>
+	</cfif>
 	<!--- Build stamps (2026-12-17): which deploy packages are on this site, so the owner and Claude can tell where it is. --->
 	<div id="buildStamps">
 		<h4 style="margin: 10px 0 5px;">This site's build</h4>

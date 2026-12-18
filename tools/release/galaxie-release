@@ -143,6 +143,9 @@ check() {   # check <from commit> <to commit> ; fills PLAN_W (write) PLAN_D (del
   done < <(g diff-tree -r --no-renames --name-status "$from" "$to")
   echo "----"
   echo "new: $nnew   old-ok: $nold   to-add: $nadd   to-delete: $ndel   gone: $ngone   kept: $nskip   DIFFERENT or MISSING: $BAD"
+  # database steps the release brings (installer/updates/steps, 2026-12-18): the blog runs them itself on the reinit
+  local steps; steps=$(g diff-tree -r --no-renames --diff-filter=A --name-only "$from" "$to" -- installer/updates/steps/ | grep '\.cfm$')
+  if [ -n "$steps" ]; then echo "database steps the blog runs on its reinit:"; echo "$steps" | sed 's#.*/#  #; s#\.cfm$##'; fi
 }
 
 write_files() {   # write_files <commit>

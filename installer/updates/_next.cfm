@@ -3,26 +3,9 @@
 	by a version number, so this one doesn't run until then (2026-12-16). Fold it into the release's own update file if there
 	is one by then. --->
 <cfscript>
-	// The old BlogCFC file manager (admin/filemanager.cfm, 2026-12-16): it checked only that someone was signed in, didn't check
-	// download paths for .., and deleted by a plain link with no CSRF token. Files (window 137) replaces it. The FileLog table
-	// is made the first time Files writes to it (models/services/FileManager.cfc ensureTable).
-	removeFiles(["admin/filemanager.cfm"]);
-
-	// Visitor locations (2026-12-16, the plugin plugins/geolocation): where each IP address is, filled in when the plugin is on.
-	// ORM adds these when the blog restarts with the new IpAddress.cfc; this makes the update certain.
-	ensureColumns("IpAddress", [
-		{ name: "CountryCode", length: 2 },
-		{ name: "Country", length: 80 },
-		{ name: "Region", length: 100 },
-		{ name: "City", length: 100 },
-		{ name: "Latitude", length: 20 },
-		{ name: "Longitude", length: 20 },
-		{ name: "GeoSource", length: 40 }
-	]);
-	// IPv6 addresses are up to 45 characters; the column was 25, so long ones couldn't be logged. SQL Server has to drop the index
-	// on the column to change it; ensureLogIndexes() makes it again.
-	widenColumn("IpAddress", "IpAddress", 45, "IX_IpAddress_IpAddress");
-	ensureLogIndexes();
+	// The visitor locations columns, the longer IpAddress column and the removal of the old BlogCFC file manager are the database
+	// step installer/updates/steps/20261216-1-visitor-locations.cfm now (2026-12-18), which every blog runs on its next start or
+	// reinit. Nothing more is needed for them here.
 
 	// Statistics (2026-12-17): the StatDaily table (the visitor log's daily summary) is made the first time it's needed
 	// (models/services/Statistics.cfc ensureTable), and filled from what the log still has. Nothing to do here.

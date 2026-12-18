@@ -196,6 +196,193 @@ component displayname="DatabaseUpdater" output="false" hint="Brings an existing 
 	}
 
 	//****************************************************************************************
+	//	Database steps (2026-12-18)
+	//*****************************************************************************************
+	/*
+	A database step is a change to the database that one build needs, between versions. Before, these were .sql files that had to be
+	pasted into each blog's database by hand, before its files were uploaded. Now each one is a file in /installer/updates/steps/,
+	and the blog runs it by itself.
+	- The name is the date, a number and a few words: 20261216-1-visitor-locations.cfm. Steps run in that order (date, then number).
+	- Each step runs once for each blog, the next time the blog starts or is reinitialized (?reinit=1), before that request's page.
+	  It is then written in the DatabaseStep table, so it isn't run again. A step that fails is not written down and stops the steps
+	  after it: the next start or reinit runs it again. Blog Updates shows what ran and what failed.
+	- A step only adds: tables, columns, longer columns, rows, values for new columns. It never renames, drops or shortens anything,
+	  so the build before it still works on the database, and going back a release (galaxie-release rollback) stays safe.
+	- A step must be safe to run again, and must never change what the owner set. The helpers in this component check before they
+	  change anything; for anything else use runSql() with a statement for each database.
+	- Steps run on every blog, whatever its database, and a new install runs them too.
+	- The version scripts (/installer/updates/<version>.cfm, run from Blog Updates) are unchanged. A step already ran on every blog
+	  that has the build, so a version script doesn't need to do it again.
+	*/
+
+	public void function ensureStepsTable() output="false" hint="The DatabaseStep table: the steps that ran on this blog." {
+		createTableIfMissing("DatabaseStep", {
+			"sqlServer": "CREATE TABLE DatabaseStep (DatabaseStepId INT NOT NULL IDENTITY(1,1) PRIMARY KEY, StepName NVARCHAR(100) NOT NULL UNIQUE, Ran DATETIME2 NULL, Seconds INT NULL, CodeVersion NVARCHAR(20) NULL)",
+			"mySql": "CREATE TABLE DatabaseStep (DatabaseStepId INT NOT NULL AUTO_INCREMENT PRIMARY KEY, StepName VARCHAR(100) NOT NULL UNIQUE, Ran DATETIME NULL, Seconds INT NULL, CodeVersion VARCHAR(20) NULL)",
+			"postgre": "CREATE TABLE DatabaseStep (DatabaseStepId SERIAL PRIMARY KEY, StepName VARCHAR(100) NOT NULL UNIQUE, Ran TIMESTAMP NULL, Seconds INT NULL, CodeVersion VARCHAR(20) NULL)"
+		});
+	}
+
+	public array function getSteps() output="false" hint="Every step in /installer/updates/steps/, in the order they run, each with its name, file, description, and whether and when it ran on this blog (done, ran)." {
+
+		var steps = [];
+		var files = "";
+		var source = "";
+		var found = "";
+		var ranRows = "";
+		var ranByName = {};
+		var name = "";
+		var step = "";
+		var stepsDirectory = variables.updatesDirectory & "steps/";
+
+		if (not directoryExists(stepsDirectory)) {
+			return steps;
+		}
+		try {
+			ranRows = queryExecute("SELECT StepName, Ran FROM DatabaseStep", {}, { datasource: application.dsn });
+			cfloop(query="ranRows") {
+				ranByName[lCase(ranRows.StepName)] = ranRows.Ran;
+			}
+		} catch (database cfcatch) {
+			// No DatabaseStep table yet: nothing has run.
+		}
+
+		cfdirectory(action="list", directory=stepsDirectory, name="files", filter="*.cfm");
+		cfloop(query="files") {
+			name = reReplaceNoCase(files.name, "\.cfm$", "");
+			// 20261216-1-visitor-locations. Anything else in the folder is left alone.
+			if (not reFindNoCase("^[0-9]{8}-[0-9]{1,3}-[a-z0-9-]+$", name)) {
+				continue;
+			}
+			cffile(action="read", file="#stepsDirectory##files.name#", variable="source", charset="utf-8");
+			found = reFindNoCase("<" & "!---\s*description:\s*(.*?)\s*--->", source, 1, true);
+			step = {
+				name: name,
+				file: files.name,
+				date: listGetAt(name, 1, "-"),
+				number: val(listGetAt(name, 2, "-")),
+				description: found.pos[1] gt 0 ? mid(source, found.pos[2], found.len[2]) : "",
+				done: structKeyExists(ranByName, lCase(name)),
+				ran: structKeyExists(ranByName, lCase(name)) ? ranByName[lCase(name)] : ""
+			};
+			arrayAppend(steps, step);
+		}
+
+		arraySort(steps, function(a, b) {
+			if (a.date neq b.date) { return compare(a.date, b.date); }
+			if (a.number neq b.number) { return a.number lt b.number ? -1 : 1; }
+			return compare(a.name, b.name);
+		});
+
+		return steps;
+
+	}
+
+	public struct function runSteps() output="false" hint="Runs the steps that haven't run on this blog yet, in order, and writes each one down. Stops at the first that fails. Application.cfc calls this once per start or reinit." {
+
+		var result = { "success": true, "message": "", "ran": [], "failed": "", "log": [], "time": now() };
+		var step = "";
+		var started = 0;
+		var gotLock = false;
+
+		lock name="galaxieBlog.databaseUpdate" type="exclusive" timeout="10" throwOnTimeout="false" {
+
+			gotLock = true;
+			variables.runLog = [];
+			ensureStepsTable();
+
+			for (step in getSteps()) {
+				if (step.done) {
+					continue;
+				}
+				addToLog("Running the database step #step.name#. #step.description#");
+				started = getTickCount();
+				try {
+					// The steps run here, so they can call the helpers of this component (as the version scripts do).
+					include "../installer/updates/steps/#step.file#";
+					// Write any entity changes the step made (see run()).
+					ormFlush();
+					recordStep(step.name, int((getTickCount() - started) / 1000));
+					arrayAppend(result.ran, step.name);
+					addToLog("Finished the database step #step.name#.");
+				} catch (any cfcatch) {
+					result.success = false;
+					result.failed = step.name;
+					result.message = "The database step #step.name# failed, and the steps after it were not run: #cfcatch.message#";
+					if (len(cfcatch.detail ?: "")) {
+						result.message = result.message & " " & cfcatch.detail;
+					}
+					addToLog("FAILED: " & result.message);
+					break;
+				}
+			}
+
+			if (result.success) {
+				result.message = arrayLen(result.ran) ? "Ran #arrayLen(result.ran)# database step(s): #arrayToList(result.ran, ', ')#." : "No database steps to run.";
+			}
+
+		}
+
+		if (not gotLock) {
+			result.success = false;
+			result.message = "A database update was already running; the steps run on the next start or reinit.";
+		}
+
+		result.log = variables.runLog;
+		try {
+			if (arrayLen(result.ran) or not result.success) {
+				cflog(file="galaxieBlog", type=result.success ? "information" : "error", text="Database steps: #result.message#");
+			}
+		} catch (any cfcatch) {}
+
+		return result;
+
+	}
+
+	private void function recordStep(required string name, required numeric seconds) output="false" {
+		try {
+			queryExecute("INSERT INTO DatabaseStep (StepName, Ran, Seconds, CodeVersion) VALUES (:n, :r, :s, :v)", {
+				n: { value: arguments.name, cfsqltype: "cf_sql_varchar" },
+				r: { value: now(), cfsqltype: "cf_sql_timestamp" },
+				s: { value: arguments.seconds, cfsqltype: "cf_sql_integer" },
+				v: { value: application.blog.getVersion(), cfsqltype: "cf_sql_varchar" }
+			}, { datasource: application.dsn });
+		} catch (database cfcatch) {
+			// Another request or server wrote it down first (StepName is unique): that is fine.
+			var again = queryExecute("SELECT StepName FROM DatabaseStep WHERE StepName = :n", { n: { value: arguments.name, cfsqltype: "cf_sql_varchar" } }, { datasource: application.dsn });
+			if (not again.recordCount) {
+				rethrow;
+			}
+		}
+	}
+
+	public void function runSql(
+		required struct sqlByFlavor hint="Keys are the flavor names (sqlServer, mySql, postgre), as in createTableIfMissing; each value is one statement, or an array of statements run in order."
+	) output="false" hint="Runs hand-written SQL for this blog's database, for a step the helpers don't cover. A database with no entry fails the step, so it is run again once the step has one. Write each statement so that it does nothing when its change is already there." {
+
+		var flavorName = "";
+		var statements = "";
+		var statement = "";
+
+		if (not len(application.databaseType ?: "")) {
+			application.databaseType = getProfileString(variables.iniPath, "default", "databaseType");
+		}
+		flavorName = createObject("component", replace(application.databaseUpdaterComponentPath, "DatabaseUpdater", "DatabaseOrmTypes")).getFlavorName(application.databaseType);
+		if (not len(flavorName) or not structKeyExists(arguments.sqlByFlavor, flavorName)) {
+			throw(message="This step has no SQL for this database (#application.databaseType#).");
+		}
+		statements = arguments.sqlByFlavor[flavorName];
+		if (not isArray(statements)) {
+			statements = [ statements ];
+		}
+		for (statement in statements) {
+			queryExecute(statement, {}, { datasource: application.dsn });
+		}
+		addToLog("Ran #arrayLen(statements)# SQL statement(s) for #flavorName#.");
+
+	}
+
+	//****************************************************************************************
 	//	Helpers for the update scripts in /installer/updates/
 	//*****************************************************************************************
 

@@ -195,6 +195,12 @@ function Invoke-Check([string]$from, [string]$to) {
 	}
 	Write-Host '----'
 	Write-Host ("new: {0}   old-ok: {1}   to-add: {2}   to-delete: {3}   gone: {4}   kept: {5}   DIFFERENT or MISSING: {6}" -f $n.new, $n.old, $n.add, $n.del, $n.gone, $n.kept, $script:Bad)
+	# database steps the release brings (installer/updates/steps, 2026-12-18): the blog runs them itself on the reinit
+	$steps = @(Get-Lines (Invoke-Git @('diff-tree', '-r', '--no-renames', '--diff-filter=A', '--name-only', $from, $to, '--', 'installer/updates/steps/')) | Where-Object { $_ -like '*.cfm' })
+	if ($steps.Count -gt 0) {
+		Write-Host 'database steps the blog runs on its reinit:'
+		foreach ($s in $steps) { Write-Host ('  ' + [System.IO.Path]::GetFileNameWithoutExtension($s)) }
+	}
 }
 
 # ---------- backup, write, stamp
