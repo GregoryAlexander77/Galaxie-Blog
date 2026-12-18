@@ -6,7 +6,8 @@ Kendo UI Professional's charts when the blog has the commercial license (owner: 
 charting widgets"); Kendo Core has no charts, so otherwise Chart.js 4 and its zoom plugin (assets/libs/chartjs, MIT), loaded only
 here. Both draw the same numbers from api/Statistics.cfc. Zoom: drag across a time chart, Shift + drag moves along it (the mouse
 wheel scrolls the window, it doesn't zoom); Reset zoom draws it again. Enlarge (2026-12-18, owner: "can we zoom into the charts? I
-am trying to see the fine details but can't get a larger view") shows one card over the whole screen; Esc or Close puts it back.
+am trying to see the fine details but can't get a larger view") shows one card over the whole screen; Esc or Close puts it back, and
+its own Reset zoom sits beside Close.
 optArgs: the days to open with (7, 30, 90 or 365); 30 otherwise. Opened with createAdminInterfaceWindow(138, days). --->
 <cfsilent>
 <cfscript>
@@ -42,7 +43,9 @@ optArgs: the days to open with (7, 30, 90 or 365); 30 otherwise. Opened with cre
 	#statsRoot .statsCard h3 { font-size: 15px; margin: 0 0 4px; }
 	#statsRoot .statsChart { position: relative; height: 280px; }
 	#statsRoot .statsChart.statsTall { height: 320px; }
-	#statsRoot .statsCard h3 .statsEnlarge { float: right; font-size: 12px; padding: 2px 8px; margin: -2px 0 0 8px; }
+	#statsRoot .statsCard h3 .statsEnlarge, #statsRoot .statsCard h3 .statsCardReset { float: right; font-size: 12px; padding: 2px 8px; margin: -2px 0 0 8px; }
+	#statsRoot .statsCard h3 .statsCardReset { display: none; }
+	#statsRoot .statsCard.statsBig h3 .statsCardReset { display: inline-block; }
 	#statsRoot .statsCard.statsBig { position: fixed; top: 0; left: 0; right: 0; bottom: 0; z-index: 30000; overflow: auto; border-radius: 0; padding: 14px 20px; background: var(--statsSurface, #ffffff); }
 	#statsRoot .statsCard.statsBig h3 { font-size: 18px; }
 	#statsRoot .statsCard.statsBig .statsChart { height: calc(100vh - 150px); min-height: 320px; }
@@ -65,7 +68,7 @@ optArgs: the days to open with (7, 30, 90 or 365); 30 otherwise. Opened with cre
 </style>
 <cfoutput>
 <table class="k-content adminBlocks" width="100%" cellpadding="5" cellspacing="0" border="0">
-	<tr><td class="#blockClass#">People are visitors who aren't bots, each counted once a day. Drag across a time chart to zoom in, and hold Shift and drag to move along it; Reset zoom shows the whole period again. Enlarge shows a chart over the whole screen (Esc to close).</td></tr>
+	<tr><td class="#blockClass#">People are visitors who aren't bots, each counted once a day. Drag across a time chart to zoom in, and hold Shift and drag to move along it; Reset zoom shows the whole period again. Enlarge shows a chart over the whole screen, with its own Reset zoom (Esc to close).</td></tr>
 </table>
 </cfoutput>
 <div id="statsRoot">
@@ -489,12 +492,15 @@ $(document).ready(function () {
 		load();
 	});
 	$("#statsResetZoom").on("click", function () { draw.resetZoom(); });
+	root.on("click", ".statsCardReset", function (e) { e.preventDefault(); draw.resetZoom(); });
 
 	// Enlarge (2026-12-18): one card over the whole screen, its chart as tall as the screen. Kendo draws at its size, so it is drawn again.
 	var surface = (function () { var el = root[0], bg = ""; while (el && el.nodeType === 1) { bg = getComputedStyle(el).backgroundColor; if (bg && !/rgba?\(0, 0, 0, 0\)|transparent/.test(bg)) { return bg; } el = el.parentNode; } return "#ffffff"; })();
 	root[0].style.setProperty("--statsSurface", surface);
 	root.find(".statsCard > h3:first-child").each(function () {
 		$(this).prepend('<button type="button" class="k-button statsEnlarge" title="Show this chart over the whole screen">Enlarge</button>');
+		// The toolbar's Reset zoom is under the enlarged card (owner, 2026-12-18: "how do i reset the zoom?"): the card has its own, shown only while enlarged.
+		if ($(this).parent().find(".statsChart").length) { $(this).find(".statsEnlarge").after('<button type="button" class="k-button statsCardReset" title="Show the whole period again">Reset zoom</button>'); }
 	});
 	function enlarge(card, big) {
 		root.find(".statsCard.statsBig").not(card).removeClass("statsBig").find(".statsEnlarge").text("Enlarge");
