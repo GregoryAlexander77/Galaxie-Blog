@@ -85,7 +85,7 @@ and the structured data (models/services/SocialProfiles.cfc). The networks' rows
 		<span class="k-form-hint" style="display: block; margin-bottom: 6px;">The blog's own accounts, shown in the header, the sidebar Follow box and the menu's #encodeForHtml(pfFollowLabel)#. People's own profiles go on their user profile and show in their bio.</span>
 		Galaxie also tells Mastodon and search engines that these accounts are the blog's. Type the address, or just the name: <em>@you@mastodon.social</em>, <em>you.bsky.social</em> or a
 		GitHub name each become the full address when you save. Leave a site empty to skip it. Drag a row by its handle, or use the arrows, to set the order they're shown in.
-		<span class="k-form-hint" style="display: block; margin-top: 6px;">The first #pfPodMax# you fill in show in the Follow box; the menu's #encodeForHtml(pfFollowLabel)# submenu has them all. Choose where they show under the list.</span>
+		<span class="k-form-hint" style="display: block; margin-top: 6px;">The first #pfPodMax# you fill in show in the Follow box; the menu's #encodeForHtml(pfFollowLabel)# submenu has them all. Under the list, choose where they show.</span>
 	</td></tr>
 	<tr data-ig="pfloading"><td colspan="2" class="#igPfClass#"><div class="igEmpty" id="pfLoading">Loading...</div></td></tr>
 	<cfset igPfShowClass = HtmlUtilsObj.getKendoClass(igPfClass)>
@@ -204,10 +204,9 @@ and the structured data (models/services/SocialProfiles.cfc). The networks' rows
 			var beyond = false;
 			if ($.trim(row.find(".pfUrl").val()).length) { filled++; beyond = filled > pfPodMax; }
 			row.toggleClass("pfBeyond", beyond);
-			if (beyond && !row.find(".pfBeyondHint").length) {
-				row.find(".pfHelp").after($('<span class="k-form-hint pfBeyondHint"></span>').text("Not in the Follow box: only the first " + pfPodMax + " are. It's still in the menu's submenu. Move it up to show it."));
-			} else if (!beyond) {
-				row.find(".pfBeyondHint").remove();
+			row.find(".pfBeyondHint").remove();
+			if (beyond) {
+				row.find(".pfHelp").after($('<span class="k-form-hint pfBeyondHint"></span>').text("Not in the Follow box: only the first " + pfPodMax + " are." + ($("#pfFollowMenu").prop("checked") ? " It's still in the menu's submenu." : "") + " Move it up to show it."));
 			}
 		});
 	}
@@ -285,6 +284,7 @@ and the structured data (models/services/SocialProfiles.cfc). The networks' rows
 		pfSyncOpen(row);
 		pfSyncArrows();
 	});
+	$("#pfFollowMenu").on("change", pfSyncArrows);
 	$("#pfSave").on("click", function () { pfSave($(this)); });
 	// Blog Options' Submit saves them too when they were changed (they're saved on their own, with their own checks).
 	$(document).off("click.yourProfiles").on("click.yourProfiles", "#optionsSubmit", function () { if (pfDirty) { pfSave($("#pfSave")); } });
