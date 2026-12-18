@@ -49,7 +49,7 @@ optArgs: the days to open with (7, 30, 90 or 365); 30 otherwise. Opened with cre
 	#statsRoot .statsCard.statsBig { position: fixed; top: 0; left: 0; right: 0; bottom: 0; z-index: 30000; overflow: auto; border-radius: 0; padding: 14px 20px; background: var(--statsSurface, #ffffff); }
 	#statsRoot .statsCard.statsBig h3 { font-size: 18px; }
 	#statsRoot .statsCard.statsBig .statsChart { height: calc(100vh - 150px); min-height: 320px; }
-	#statsRoot .statsCard.statsBig .statsHeat td { height: 5vh; }
+	#statsRoot .statsCard.statsBig .statsHeat td { height: calc((100vh - 190px) / 7); }
 	#statsRoot .statsCard.statsBig .statsRow { font-size: 15px; margin: 6px 0; }
 	#statsRoot .statsRow { display: grid; grid-template-columns: minmax(90px, 200px) 1fr auto; gap: 8px; align-items: center; margin: 3px 0; font-size: 13px; }
 	#statsRoot .statsRow .statsRowBar { height: 10px; border-radius: 0 4px 4px 0; min-width: 2px; }
