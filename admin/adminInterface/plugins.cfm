@@ -51,6 +51,15 @@ models/services/Plugins.cfc; this window calls api/Plugins.cfc. A plugin's own s
 	</td></tr>
 	<cfset plHelpClass = HtmlUtilsObj.getKendoClass(plBlockClass)>
 	<tr data-pl="help" class="blockSpacer"><td colspan="2" class="#plHelpClass# border"></td></tr>
+	<!--- Plugin or Blog Options (2026-12-18, owner): how a plugin differs from a feature turned on in Blog Options, such as GreenSock. --->
+	<tr data-pl="help"><td colspan="2" class="#plHelpClass#">
+		<h4 class="adminBlockHeading">A plugin, or a setting in Blog Options?</h4>
+		A feature you turn on in Blog Options, such as the GreenSock animation library, is part of Galaxie itself: it comes with every
+		blog, and the setting only turns it on or off. A plugin is a folder of its own, with its own settings, records and timed jobs.
+		It can be added, updated, turned off or removed without changing Galaxie, and anyone can write one. Features most blogs use
+		stay in Galaxie; optional ones, and the ones that connect your blog to another service, are plugins.
+		<a href="https://galaxieblog.org/writing-a-plugin##plugin-or-option" target="_blank" rel="noopener">Learn more</a>
+	</td></tr>
 	<tr data-pl="help"><td colspan="2" class="#plHelpClass#">
 		<h4 class="adminBlockHeading">Before you turn one on</h4>
 		A plugin runs with all of your blog's rights: it can read and change anything the blog can. Only turn on plugins you trust,
