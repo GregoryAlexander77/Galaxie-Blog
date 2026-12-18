@@ -112,7 +112,7 @@ at most once a day, one at a time, in the background. --->
 		iconList = listAppend(iconList, 'Pages');
 		titleList = listAppend(titleList, 'Pages');
 		linkList = listAppend(linkList, adminHomeCounts.pages eq 0 and adminHomeMayCreate ? "javascript:createAdminInterfaceWindow(24&##44;'newPage');" : "javascript:createAdminInterfaceWindow(57);");
-		imageList = listAppend(imageList, "/images/icons/contentEditor.png");
+		imageList = listAppend(imageList, "/images/icons/pages2.gif");   // the owner's Pages icon (2026-12-18)
 	}
 	// A third shortcut into the same 3-way New chooser used by "Create Post"/"Create Page" above, pre-selecting the
 	// Page Collection radio - completes the Create Post/Posts, Create Page/Pages, Create Page Collection/Page Collections
