@@ -90,8 +90,8 @@ Blog Option table
 		  ,0 as DisableCache
 		  ,1 as SendDiagnostics
 		  ,1 as LogVisitors
-		  ,12 as MonthsToRetainVisitorLog
-		  ,6 as MonthsToRetainAdminLog
+		  ,1 as MonthsToRetainVisitorLog
+		  ,12 as MonthsToRetainAdminLog
 		  ,12 as EntriesPerBlogPage
 		  ,1 as BlogModerated
 		  ,1 as UseCaptcha
