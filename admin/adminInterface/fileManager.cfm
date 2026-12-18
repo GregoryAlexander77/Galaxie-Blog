@@ -333,6 +333,83 @@ callout (the blog's own, blockquote.k-notification-info) when a view would be em
 	}
 	function isPicture(x) { return /^(jpg|jpeg|png|gif|webp|avif|bmp|ico)$/i.test(x.ext || ""); }
 	function fileUrl(x) { return BASE + "/" + x.path.split("/").map(encodeURIComponent).join("/"); }
+	/* ---------- Start: font previews (2026-12-17, owner) ---------- */
+	// A font file is loaded with the browser's FontFace and shown in a sample. From its address when the web server serves it (as pictures
+	// are), otherwise through the same one-time download as the Download button, so nothing is opened up that wasn't already.
+	function isFont(x) { return /^(woff2?|ttf|otf)$/i.test(x.ext || ""); }
+	var fonts = {}, fontCount = 0;
+	function fontBytes(x, ticketToo) {
+		return fetch(fileUrl(x), { credentials: "same-origin", cache: "no-cache" }).then(function (r) {
+			if (r.ok && !/html|json/i.test(r.headers.get("Content-Type") || "")) { return r.arrayBuffer(); }
+			throw new Error("not served");
+		}).catch(function () {
+			if (!ticketToo) { throw new Error("not served"); }
+			return new Promise(function (ok, no) {
+				call("downloadTicket", { paths: JSON.stringify([x.path]) }, function (r) {
+					if (!r.success) { no(new Error(r.message)); return; }
+					fetch(API + "download&ticket=" + encodeURIComponent(r.ticket), { credentials: "same-origin" }).then(function (d) { if (!d.ok) { throw new Error("no file"); } return d.arrayBuffer(); }).then(ok, no);
+				});
+			});
+		});
+	}
+	// { family, name }: family is the name the page knows the loaded font by. Each file is loaded once (until it changes).
+	function loadFont(x, ticketToo) {
+		var key = x.path + "|" + (x.modified || "") + "|" + (x.size || "");
+		if (fonts[key] && (fonts[key].ticketToo || !ticketToo)) { return fonts[key].promise; }
+		var promise = fontBytes(x, ticketToo).then(function (bytes) {
+			var face = new FontFace("galaxieFmFont" + (++fontCount), bytes);
+			return face.load().then(function (f) { document.fonts.add(f); return { family: f.family, name: fontName(bytes) }; });
+		});
+		fonts[key] = { promise: promise, ticketToo: ticketToo };
+		promise.catch(function () { if (fonts[key] && fonts[key].promise === promise) { delete fonts[key]; } });
+		return promise;
+	}
+	// The font's own name, from the name table of a TrueType or OpenType file. WOFF and WOFF2 files are compressed, so they don't say.
+	function fontName(buf) {
+		try {
+			var d = new DataView(buf), tables = d.getUint16(4), at = -1, i, best = "", rank = 9;
+			for (i = 0; i < tables; i++) { if (d.getUint32(12 + i * 16) === 0x6E616D65) { at = d.getUint32(12 + i * 16 + 8); break; } }
+			if (at < 0) { return ""; }
+			var count = d.getUint16(at + 2), strings = at + d.getUint16(at + 4);
+			for (i = 0; i < count; i++) {
+				var r = at + 6 + i * 12, platform = d.getUint16(r), id = d.getUint16(r + 6), length = d.getUint16(r + 8), from = strings + d.getUint16(r + 10), s = "", k;
+				var want = id === 4 ? 0 : (id === 1 ? 1 : 9);   // the full name, else the family
+				if (want >= rank) { continue; }
+				if (platform === 0 || platform === 3) { for (k = 0; k + 1 < length; k += 2) { s += String.fromCharCode(d.getUint16(from + k)); } }
+				else if (platform === 1) { for (k = 0; k < length; k++) { s += String.fromCharCode(d.getUint8(from + k)); } }
+				if ($.trim(s)) { best = $.trim(s); rank = want; }
+			}
+			return best.substring(0, 120);
+		} catch (e) { return ""; }
+	}
+	function fontSample(family) {
+		var f = "font-family:'" + family + "',sans-serif;";
+		return "<div class='fmFontSample' style=\"" + f + "\"><div style='font-size:30px;line-height:1.2'>Aa Bb Cc</div><div style='font-size:17px'>The quick brown fox jumps over the lazy dog</div><div style='font-size:13px'>AaBbCc 0123456789 ?!&amp;@</div></div>";
+	}
+	var detailsFor = "";
+	function showFont(x, pane) {
+		var big = pane.find(".fmBig").addClass("fmFontBox"), note = $("<div class='fmFontNote'>Loading a preview...</div>").appendTo(big);
+		loadFont(x, true).then(function (f) {
+			if (detailsFor !== x.path) { return; }
+			big.html(fontSample(f.family));
+			if (f.name) { pane.find("dl").first().prepend("<dt>Font</dt><dd>" + esc(f.name) + "</dd>"); }
+		}, function () { if (detailsFor === x.path) { note.text("No preview: the browser couldn't read this font."); } });
+	}
+	// In tiles, only fonts the web server serves get a sample: no one-time downloads for a whole folder. Each loads as it scrolls into view.
+	function tileFonts(grid) {
+		var thumbs = grid.find(".fmThumb[data-font]");
+		if (!thumbs.length || !window.IntersectionObserver) { return; }
+		var watch = new IntersectionObserver(function (seen) {
+			$.each(seen, function (i, e) {
+				if (!e.isIntersecting) { return; }
+				watch.unobserve(e.target);
+				var thumb = $(e.target), x = thumb.closest(".fmRow").data("item");
+				if (x) { loadFont(x, false).then(function (f) { thumb.html("<span class='fmFontTile' style=\"font-family:'" + f.family + "',sans-serif\">Aa</span>"); }, function () {}); }
+			});
+		}, { root: grid.closest(".fmPane")[0] || null, rootMargin: "300px" });
+		thumbs.each(function () { watch.observe(this); });
+	}
+	/* ---------- End: font previews ---------- */
 	function drawFiles() {
 		var view = root.find(".fmView").empty(), list = items();
 		drawButtons(); root.find(".fmDrop").text(state.canAdd ? "Drop to upload here" : "You can't upload to this folder");
@@ -343,8 +420,9 @@ callout (the blog's own, blockquote.k-notification-info) when a view would be em
 			var grid = $("<div class='fmTiles'>").appendTo(view);
 			$.each(list, function (i, x) {
 				var thumb = x.folder ? "<i class='fontAwesomeIcon fas fa-folder fmFolderIcon'></i>" : (isPicture(x) && x.download ? "<img loading='lazy' alt='' src='" + esc(fileUrl(x)) + "'>" : "<span class='fmExt " + esc(x.kind) + "'>" + esc((x.ext || "").toUpperCase()) + "</span>");
-				grid.append(row($("<div class='fmTile fmRow'>").html("<div class='fmThumb'>" + thumb + "</div>" + esc(x.name)), x));
+				grid.append(row($("<div class='fmTile fmRow'>").html("<div class='fmThumb'" + (isFont(x) && x.download ? " data-font='1'" : "") + ">" + thumb + "</div>" + esc(x.name)), x));
 			});
+			tileFonts(grid);
 		} else {
 			var t = $("<table class='fmTable'><thead><tr class='k-grid-header'><th class='k-header' data-s='name'>Name</th><th class='k-header' data-s='modified'>Date modified</th><th class='k-header' data-s='size'>Size</th></tr></thead><tbody></tbody></table>").appendTo(view);
 			t.find("th").on("click", function () { var s = $(this).attr("data-s"); state.asc = state.sort === s ? !state.asc : true; state.sort = s; drawFiles(); });
@@ -390,6 +468,7 @@ callout (the blog's own, blockquote.k-notification-info) when a view would be em
 		if (!sel.length) { pane.html("<div class='fmEmpty'>Pick a file to see its details.<br><br>" + (state.canAdd ? "Drop files on the middle to upload them to <b>" + esc(state.path || "blog") + "</b>." : "") + "</div>"); return; }
 		if (sel.length > 1) { pane.html("<p><b>" + sel.length + " picked</b></p><p>The toolbar and the right-click menu work on all of them.</p>"); return; }
 		var x = sel[0];
+		detailsFor = x.folder ? "" : x.path;
 		if (x.folder) { pane.html("<div class='fmBig'><i class='fontAwesomeIcon fas fa-folder fmFolderIcon' style='font-size:48px'></i></div><dl><dt>Folder</dt><dd>" + esc(x.path) + "</dd></dl><button type='button' class='k-button fmOpen'>Open</button>"); pane.find(".fmOpen").on("click", function () { load(x.path); }); return; }
 		pane.html("<div class='fmBig'>" + (isPicture(x) && x.download ? "<img alt='' src='" + esc(fileUrl(x)) + "'>" : "<span class='fmExt " + esc(x.kind) + "' style='font-size:20px;padding:6px 10px'>." + esc(x.ext) + "</span>") + "</div>"
 			+ "<dl><dt>Name</dt><dd>" + esc(x.name) + "</dd><dt>Size</dt><dd>" + size(x.size) + "</dd><dt>Modified</dt><dd>" + esc(when(x.modified)) + "</dd><dt>Path</dt><dd>" + esc(x.path) + "</dd>"
@@ -398,6 +477,7 @@ callout (the blog's own, blockquote.k-notification-info) when a view would be em
 			+ (isCode(x) && canClear(x) ? "<button type='button' class='k-button' data-d='clearCache'>" + pair(icon("broom"), "Clear cache") + "</button>" : "")
 			+ "<div class='fmBackups'></div>");
 		pane.find("[data-d]").on("click", function () { act($(this).attr("data-d")); });
+		if (isFont(x) && x.download) { showFont(x, pane); }
 		if (state.owner) {
 			call("details", { path: x.path }, function (r) {
 				if (!r.success || !r.backups.length) { return; }
