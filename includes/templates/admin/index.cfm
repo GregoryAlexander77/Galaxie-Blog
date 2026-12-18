@@ -747,12 +747,14 @@ for the passkey prompt above. --->
 						{ key: "layout", name: "Home Page and Menu", image: "/images/icons/homePage.gif", what: "The home page, the menu and page collections", icons: "ConfigureHomepage,ConfigureMenu,ConfigurePageCollections" },
 						{ key: "forms", name: "Forms, Bookings and Shop", image: "/images/icons/forms.gif", what: "Forms, bookings, events and the shop", icons: "Forms,Bookings,Events,Shop,Orders" },
 						{ key: "people", name: "People", image: "/images/icons/users.png", what: "Users, members, groups, trusted commenters and subscribers", icons: "userProfile,Users,Roles,SignInOptions,Members,MemberGroups,TrustedCommenters,Subscriber,BannedUsers,BanVisitors" },
-						{ key: "settings", name: "Settings", image: "/images/icons/settings.gif", what: "Set-up, options, settings and updates", icons: "SiteSetup,BlogOptions,BlogSettings,BlogUpdate" },
+						{ key: "settings", name: "Settings", image: "/images/icons/settings.gif", what: "Set-up, options and settings", icons: "SiteSetup,BlogOptions,BlogSettings" },
 						/* Extensions (owner, 2026-12-16): Plugins and Integrations add to the blog, they aren't settings. The picture is the
 						owner's extensions.gif; until it is there, the Plugins icon. */
 						{ key: "extensions", name: "Extensions", image: fileExists(expandPath(application.baseUrl & "/images/icons/extensions.gif")) ? "/images/icons/extensions.gif" : "/images/icons/plugin.gif", what: "Plugins, and connections to other services", icons: "Plugins,Integrations" },
 						/* Tools (owner, 2026-10-20): the upkeep that isn't a setting, out of Posts and Settings. */
-						{ key: "tools", name: "Tools", image: "/images/icons/tools.gif", what: "File Manager, reload, refresh, import and export", icons: "Files,ReloadOrm,RefreshSite,ImportData" },
+						/* Blog Updates moved here from Settings (owner, 2026-12-18: "Is blog updates really a setting?"): it is upkeep. Up next still
+						brings it forward when the database needs an update. */
+						{ key: "tools", name: "Tools", image: "/images/icons/tools.gif", what: "File Manager, reload, refresh, import, export and updates", icons: "Files,ReloadOrm,RefreshSite,ImportData,BlogUpdate" },
 						/* Logs last (owner, 2026-10-20): Up next brings forward new errors and This week the visitors, so it is opened least.
 						Statistics (2026-12-17) first in it: the charts of what the logs hold. */
 						{ key: "logs", name: "Logs", image: "/images/icons/adminLog.gif", what: "What happened on the site", icons: "Statistics,ErrorLog,EmailLog,NotificationLog,AdminLog,MemberLog,VisitorLog,TrafficSources,reactionLog,SearchQuery" }
@@ -843,7 +845,7 @@ for the passkey prompt above. --->
 						homeGroupStatus = {
 						forms: homeStatus.signUps and (listFindNoCase(iconList, "Forms") or listFindNoCase(iconList, "Bookings")) ? homeStatus.signUps & " new this week" : "",
 						logs: homeStatus.errors and listFindNoCase(iconList, "ErrorLog") ? homeStatus.errors & (homeStatus.errors eq 1 ? " new error" : " new errors") : "",
-						settings: listFindNoCase(titleList, "Blog Updates (update needed)") ? "Update needed" : "",
+						tools: listFindNoCase(titleList, "Blog Updates (update needed)") ? "Update needed" : "",
 						posts: homeStatus.comments and listFindNoCase(iconList, "Comments") ? homeStatus.comments & (homeStatus.comments eq 1 ? " comment waiting" : " comments waiting") : ""
 					};
 					</cfscript>
