@@ -56,4 +56,18 @@ A release with a database change still needs its SQL step until those steps move
 
 ## Windows
 
-The PowerShell version for gregoryalexander.com follows once this one has run on galaxieblog.org.
+`galaxie-release.ps1` does the same on Windows (IIS, Adobe ColdFusion), with the same commands and checks. It needs Git for
+Windows. Its defaults are gregoryalexander.com's; `-Site`, `-Url` and `-HomeDir` set them for another blog. Instead of Lucee's
+cache page, it asks for the ColdFusion Administrator password and clears only the changed files from the template cache, as
+`apply-files-to-server.ps1` does.
+
+## What counts as the same file
+
+Windows line ends (CRLF) don't count, and neither do the long text column types the blog writes into nine of its ORM entities
+for its own database (`models/DatabaseOrmTypes.cfc`): the release has SQL Server's.
+
+## The first time
+
+`adopt` lists every file that isn't the release's. `adopt <tag> --repair` (`-Repair` on Windows) backs those files up and
+writes the release's versions, then records the release. Folders a blog keeps as its own go in `exclude.local` first, one
+per line, such as `/images/background/themes/`.

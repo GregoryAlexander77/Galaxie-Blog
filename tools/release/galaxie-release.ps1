@@ -1,0 +1,386 @@
+<#
+galaxie-release.ps1: updates a Galaxie Blog on Windows (IIS, Adobe ColdFusion) to a release tag from Git. The Windows twin of
+tools/release/galaxie-release (bash); tools/release/README.md says how it works.
+
+    galaxie-release.ps1 setup                  once: makes the Git folder (outside the website) and points it at GitHub
+    galaxie-release.ps1 adopt <tag>            once: checks every file of the blog against <tag> and records it as the blog's release
+    galaxie-release.ps1 adopt <tag> -Repair    the same, but first writes <tag>'s version of every file that differs or is missing
+    galaxie-release.ps1 verify <tag>           compares every file of the blog with <tag>; changes nothing
+    galaxie-release.ps1 check <tag>            what an update to <tag> would change, and whether it is safe; changes nothing
+    galaxie-release.ps1 apply <tag>            back up, update the files, stamp the build, clear the files from the template cache, smoke test
+    galaxie-release.ps1 rollback               go back to the release before the current one (the same checks, backwards)
+    galaxie-release.ps1 status                 the blog's release and its history
+
+Settings (parameters; the defaults are gregoryalexander.com's):
+    -Site        the blog's folder         C:\inetpub\wwwroot\gregoryalexander.com\blog
+    -Url         the blog's address        https://www.gregoryalexander.com/blog
+    -HomeDir     where the Git folder, backups and state live (never inside -Site)   C:\galaxie-release
+    -Remote      where releases come from  https://github.com/GregoryAlexander77/Galaxie-Blog.git
+    -CfAdminUser if the ColdFusion Administrator asks for a user name as well as a password
+Options: -NoWeb (no cache clearing or smoke test), -Yes (don't ask), -Repair (adopt only).
+Needs Git for Windows (git.exe on the PATH). Run it in PowerShell as an administrator:
+    powershell -ExecutionPolicy Bypass -File C:\galaxie-release\galaxie-release.ps1 check build-20261219a
+#>
+param(
+	[Parameter(Position = 0)][string]$Command = 'help',
+	[Parameter(Position = 1)][string]$Tag = '',
+	[string]$Site = 'C:\inetpub\wwwroot\gregoryalexander.com\blog',
+	[string]$Url = 'https://www.gregoryalexander.com/blog',
+	[string]$HomeDir = 'C:\galaxie-release',
+	[string]$Remote = 'https://github.com/GregoryAlexander77/Galaxie-Blog.git',
+	[string]$CfAdminUser = '',
+	[switch]$NoWeb,
+	[switch]$Yes,
+	[switch]$Repair
+)
+$ErrorActionPreference = 'Stop'
+$Site = $Site.TrimEnd('\', '/')
+$GitDir = Join-Path $HomeDir 'galaxie.git'
+$State = Join-Path $HomeDir 'state'
+$Backups = Join-Path $HomeDir 'backups'
+Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
+
+function To-Native([string]$p) { return $p.Replace('/', [IO.Path]::DirectorySeparatorChar) }
+function Stop-Release([string]$why) { Write-Host "STOP: $why" -ForegroundColor Red; exit 1 }
+
+# ---------- git
+function Invoke-Git([string[]]$GitArgs, [switch]$Bytes, [switch]$Quiet) {
+	# Runs git with its output read as bytes, so a picture's bytes are never changed on the way.
+	$psi = New-Object Diagnostics.ProcessStartInfo
+	$psi.FileName = 'git'
+	$psi.Arguments = (@("--git-dir=`"$GitDir`"") + ($GitArgs | ForEach-Object { if ($_ -match '[\s"]') { '"' + ($_ -replace '"', '\"') + '"' } else { $_ } })) -join ' '
+	$psi.UseShellExecute = $false; $psi.RedirectStandardOutput = $true; $psi.RedirectStandardError = $true
+	try { $p = [Diagnostics.Process]::Start($psi) } catch { Stop-Release 'git.exe was not found. Install Git for Windows (https://git-scm.com/download/win), then open a new PowerShell window.' }
+	$err = $p.StandardError.ReadToEndAsync()
+	$ms = New-Object IO.MemoryStream
+	$p.StandardOutput.BaseStream.CopyTo($ms)
+	$p.WaitForExit()
+	$script:GitExit = $p.ExitCode
+	if ($p.ExitCode -ne 0 -and -not $Quiet) { Write-Host $err.Result.Trim() -ForegroundColor DarkGray }
+	if ($Bytes) { return , $ms.ToArray() }
+	return [Text.Encoding]::UTF8.GetString($ms.ToArray())
+}
+function Get-Lines([string]$text) { return @($text -split "`n" | Where-Object { $_ -ne '' }) }
+
+function Get-Release([string]$t) {
+	# Fetches one tag (only that commit) and refuses a tag that has moved since it was first seen. Returns its commit.
+	$c = (Invoke-Git @('rev-parse', '-q', '--verify', "refs/tags/$t^{commit}") -Quiet).Trim()
+	if (-not $c) {
+		Invoke-Git @('fetch', '-q', '--depth', '1', '--no-tags', $Remote, "refs/tags/${t}:refs/tags/$t") | Out-Null
+		if ($script:GitExit -ne 0) { Stop-Release "could not fetch $t from $Remote" }
+		$c = (Invoke-Git @('rev-parse', "refs/tags/$t^{commit}")).Trim()
+	}
+	if (-not $c) { Stop-Release "$t is not a release" }
+	$tagsFile = Join-Path $State 'tags'
+	$known = ''
+	if (Test-Path -LiteralPath $tagsFile) { foreach ($l in Get-Content -LiteralPath $tagsFile) { $f = $l -split ' '; if ($f[0] -eq $t) { $known = $f[1] } } }
+	if ($known -and $known -ne $c) { Stop-Release "$t was $known when first fetched and is $c now: a moved tag is never applied" }
+	if (-not $known) { Add-Content -LiteralPath $tagsFile -Value "$t $c $((Get-Date).ToUniversalTime().ToString('s'))Z" }
+	return $c
+}
+function Get-Tree([string]$c) {
+	# path -> blob id, for every file of a commit
+	$map = @{}
+	foreach ($l in Get-Lines (Invoke-Git @('-c', 'core.quotePath=false', 'ls-tree', '-r', $c))) {
+		$tab = $l.IndexOf("`t"); $meta = $l.Substring(0, $tab) -split ' '
+		if ($meta[1] -eq 'blob') { $map[$l.Substring($tab + 1)] = $meta[2] }
+	}
+	return $map
+}
+function Get-Current { $f = Join-Path $State 'current'; if (Test-Path -LiteralPath $f) { return ((Get-Content -LiteralPath $f -TotalCount 1) -split ' ')[0] } return '' }
+
+# ---------- excludes (tools/release/exclude.txt of the release, plus HomeDir\exclude.local)
+function Read-Excludes([string]$c) {
+	$lines = @(Get-Lines (Invoke-Git @('show', "${c}:tools/release/exclude.txt") -Quiet))
+	$local = Join-Path $HomeDir 'exclude.local'
+	if (Test-Path -LiteralPath $local) { $lines += @(Get-Content -LiteralPath $local) }
+	$script:Excl = @($lines | ForEach-Object { ($_ -replace '#.*$', '').Trim() } | Where-Object { $_ })
+}
+function Test-Excluded([string]$p) {
+	foreach ($pat in $script:Excl) {
+		if ($pat.EndsWith('/')) { if ($p.StartsWith($pat.TrimStart('/'))) { return $true } }
+		elseif ($pat.Contains('/')) {
+			$r = $pat.TrimStart('/')
+			if (($p -like $r) -and (($p.Split('/').Count) -eq ($r.Split('/').Count))) { return $true }
+		}
+		elseif ($p.Split('/')[-1] -like $pat) { return $true }
+	}
+	return $false
+}
+
+# ---------- hashing (git's blob ids, worked out here: no git process per file)
+$sha1 = [Security.Cryptography.SHA1]::Create()
+function Get-BlobId([byte[]]$b) {
+	$head = [Text.Encoding]::ASCII.GetBytes("blob $($b.Length)" + [char]0)
+	$all = New-Object byte[] ($head.Length + $b.Length)
+	[Array]::Copy($head, $all, $head.Length); [Array]::Copy($b, 0, $all, $head.Length, $b.Length)
+	return (-join ($sha1.ComputeHash($all) | ForEach-Object { $_.ToString('x2') }))
+}
+# The blog rewrites the long text columns of these entities for its database (models/DatabaseOrmTypes.cfc); the release has SQL
+# Server's types. For comparing, the blog's copy is put back to SQL Server's types.
+$LongText = @{
+	'Comment' = 'Comment'; 'Container' = 'ContainerContent'; 'ContentOutput' = 'ContentOutput|ContentOutputMobile'
+	'CustomWindowContent' = 'Content'; 'ErrorLog' = 'Stacktrace'; 'Post' = 'JsonLd|PostHeader|CSS|JavaScript|Body|MoreBody'
+	'Product' = 'Description'; 'Users' = 'Biography'; 'WebFormSubmission' = 'ValuesJson'
+}
+$latin1 = [Text.Encoding]::GetEncoding(28591)
+$BinaryExt = '\.(jpe?g|png|gif|webp|ico|bmp|tiff?|woff2?|ttf|otf|eot|pdf|zip|gz|mp4|mp3|wav|webm|mmdb|swf|psd)$'
+function Get-FileState([string]$p, [string[]]$want) {
+	# "-" when there's no file; one of the wanted blob ids when the file is that version, also with Windows line ends or the
+	# blog's own long text types; otherwise the file's own id
+	$f = Join-Path $Site (To-Native $p)
+	if (-not [IO.File]::Exists($f)) { return '-' }
+	$b = [IO.File]::ReadAllBytes($f)
+	$h = Get-BlobId $b
+	if ($want -contains $h) { return $h }
+	$isEntity = $p -match '^models/entities/([^/]+)\.cfc$'
+	$entity = if ($isEntity) { $Matches[1] } else { '' }
+	if ($isEntity -or (($p -notmatch $BinaryExt) -and ([Array]::IndexOf($b, [byte]13) -ge 0))) {
+		# Latin-1 turns each byte into one character and back, so nothing but the CRs changes.
+		$text = $latin1.GetString($b).Replace("`r", '')
+		if ($isEntity -and $LongText.ContainsKey($entity)) {
+			$rx = '(property\s+name="(?:' + $LongText[$entity] + ')"\s+)ormtype="[^"]*"(\s+sqltype="[^"]*")?'
+			$text = [regex]::Replace($text, $rx, '${1}ormtype="string" sqltype="varchar(max)"')
+		}
+		$n = $latin1.GetBytes($text)
+		$h2 = Get-BlobId $n
+		if ($want -contains $h2) { return $h2 }
+	}
+	return $h
+}
+
+# ---------- verify, check
+function Invoke-Verify([string]$t, [string]$c) {
+	Read-Excludes $c
+	New-Item -ItemType Directory -Force -Path $Backups | Out-Null
+	$report = Join-Path $Backups ("verify-$t-" + (Get-Date -Format 'yyyyMMdd-HHmmss') + '.txt')
+	Write-Host "Comparing $Site with $t ($c)"
+	$tree = Get-Tree $c; $same = 0; $skip = 0; $script:BadPaths = @(); $lines = @(); $nd = 0; $nm = 0
+	foreach ($p in ($tree.Keys | Sort-Object)) {
+		if (Test-Excluded $p) { $skip++; continue }
+		$h = Get-FileState $p @($tree[$p])
+		if ($h -eq $tree[$p]) { $same++ }
+		elseif ($h -eq '-') { $nm++; $script:BadPaths += $p; $lines += "MISSING   $p" }
+		else { $nd++; $script:BadPaths += $p; $lines += "DIFFERENT $p" }
+	}
+	$lines | ForEach-Object { Write-Host $_ }
+	[IO.File]::WriteAllLines($report, [string[]]$lines)
+	Write-Host '----'
+	Write-Host "same: $same   DIFFERENT: $nd   MISSING: $nm   (not checked, kept or for developers: $skip)"
+	Write-Host "The list is in $report"
+	$script:VerifyBad = $nd + $nm
+}
+function Invoke-Check([string]$from, [string]$to) {
+	Read-Excludes $to
+	$old = Get-Tree $from; $new = Get-Tree $to
+	$script:PlanW = @(); $script:PlanD = @(); $script:Bad = 0
+	$n = @{ new = 0; old = 0; add = 0; del = 0; gone = 0; kept = 0 }
+	foreach ($l in Get-Lines (Invoke-Git @('-c', 'core.quotePath=false', 'diff-tree', '-r', '--no-renames', '--name-status', $from, $to))) {
+		$p = $l.Substring($l.IndexOf("`t") + 1)
+		if (Test-Excluded $p) { $n.kept++; Write-Host "kept      $p (changed in the release, not written: it's the blog's own)"; continue }
+		$o = if ($old.ContainsKey($p)) { $old[$p] } else { '-' }
+		$w = if ($new.ContainsKey($p)) { $new[$p] } else { '-' }
+		$h = Get-FileState $p @($o, $w)
+		if ($w -eq '-') {
+			if ($h -eq '-') { $n.gone++; Write-Host "gone      $p" }
+			elseif ($h -eq $o) { $n.del++; $script:PlanD += $p; Write-Host "to-delete $p" }
+			else { $script:Bad++; Write-Host "DIFFERENT $p (the release deletes it, but it was changed on the server)" -ForegroundColor Red }
+		}
+		elseif ($h -eq $w) { $n.new++; Write-Host "new       $p" }
+		elseif ($h -eq '-' -and $o -eq '-') { $n.add++; $script:PlanW += $p; Write-Host "to-add    $p" }
+		elseif ($h -eq $o) { $n.old++; $script:PlanW += $p; Write-Host "old-ok    $p" }
+		elseif ($h -eq '-') { $script:Bad++; Write-Host "MISSING   $p (the release changes it, but the server has none)" -ForegroundColor Red }
+		elseif ($o -eq '-') { $script:Bad++; Write-Host "DIFFERENT $p (a new file in the release, but the server already has another one)" -ForegroundColor Red }
+		else { $script:Bad++; Write-Host "DIFFERENT $p" -ForegroundColor Red }
+	}
+	Write-Host '----'
+	Write-Host ("new: {0}   old-ok: {1}   to-add: {2}   to-delete: {3}   gone: {4}   kept: {5}   DIFFERENT or MISSING: {6}" -f $n.new, $n.old, $n.add, $n.del, $n.gone, $n.kept, $script:Bad)
+}
+
+# ---------- backup, write, stamp
+function New-Backup([string]$name, [string[]]$paths) {
+	New-Item -ItemType Directory -Force -Path $Backups | Out-Null
+	$zip = Join-Path $Backups ($name + '-' + (Get-Date -Format 'yyyyMMdd-HHmmss') + '.zip')
+	$z = [IO.Compression.ZipFile]::Open($zip, 'Create')
+	try {
+		foreach ($p in $paths) {
+			$f = Join-Path $Site (To-Native $p)
+			if ([IO.File]::Exists($f)) { [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($z, $f, $p) | Out-Null }
+		}
+	} finally { $z.Dispose() }
+	[IO.File]::WriteAllLines("$zip.written.txt", [string[]]$paths)
+	Write-Host "backup: $zip"
+	return $zip
+}
+function Write-Release([string]$c) {
+	$tree = Get-Tree $c
+	foreach ($p in $script:PlanW) {
+		$f = Join-Path $Site (To-Native $p)
+		New-Item -ItemType Directory -Force -Path (Split-Path $f) | Out-Null
+		$bytes = Invoke-Git @('cat-file', 'blob', $tree[$p]) -Bytes
+		if ($script:GitExit -ne 0) { Stop-Release "could not read $p from the release (the backup has the old files)" }
+		[IO.File]::WriteAllBytes("$f.galaxie-new", $bytes)
+		Move-Item -LiteralPath "$f.galaxie-new" -Destination $f -Force
+	}
+	foreach ($p in $script:PlanD) { Remove-Item -LiteralPath (Join-Path $Site (To-Native $p)) -Force }
+}
+function Write-Stamp([string]$t) {
+	# build-20261219a -> config\builds\20261219a-build-20261219a.ini.cfm (what the admin home and Blog Updates read)
+	if ($t -notmatch '^build-(\d{8}[a-z]?)$') { return }
+	$b = $Matches[1]; $dir = Join-Path $Site (To-Native 'config/builds')
+	New-Item -ItemType Directory -Force -Path $dir | Out-Null
+	foreach ($f in Get-ChildItem -LiteralPath $dir -Filter '*-build-*.ini.cfm' -File) {   # after a rollback, the later releases' stamps go (only ours)
+		$txt = Get-Content -LiteralPath $f.FullName
+		if (($txt -contains 'from=git') -and (($txt | Where-Object { $_ -like 'build=*' } | Select-Object -First 1) -replace '^build=', '') -gt $b) { Remove-Item -LiteralPath $f.FullName }
+	}
+	$c = (Invoke-Git @('rev-parse', "refs/tags/$t^{commit}")).Trim()
+	$label = (Invoke-Git @('tag', '-l', '--format=%(contents:subject)', $t)).Trim()
+	$version = ''
+	if ((Invoke-Git @('show', "${c}:models/Galaxie.cfc") -Quiet) -match '(?m)^\s*version = "([^"]*)";') { $version = $Matches[1] }
+	$stamp = @('<!--- Galaxie build stamp, written by galaxie-release from a Git tag. config/Application.cfc answers 404 to any request here. --->',
+		"build=$b", "package=$t", "version=$version", "label=$(if ($label) { $label } else { $t })", "commit=$($c.Substring(0, 8))", 'from=git')
+	[IO.File]::WriteAllLines((Join-Path $dir "$b-$t.ini.cfm"), [string[]]$stamp)
+}
+
+# ---------- the template cache and the smoke test
+function Clear-TemplateCache([string[]]$paths) {
+	$cf = @($paths | Where-Object { $_ -match '\.(cfm|cfc|cfml)$' })
+	if ($cf.Count -eq 0) { Write-Host 'template cache: no ColdFusion files changed, nothing to clear'; return }
+	$secure = Read-Host 'ColdFusion Administrator password, to clear these files from the template cache (Enter to skip)' -AsSecureString
+	$bstr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secure)
+	$password = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($bstr); [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($bstr)
+	if (-not $password) { Write-Host 'template cache: NOT cleared (skipped). If Trusted cache is on, click Clear Template Cache Now in the ColdFusion Administrator.' -ForegroundColor Yellow; return }
+	# The same one-time page as apply-files-to-server.ps1: answers only a POST with this run's key, signs in to the Administrator
+	# API, clears the listed templates and the component cache, and is deleted straight after.
+	$pageName = '_galaxieClearCache_' + [guid]::NewGuid().ToString('N') + '.cfm'
+	$pagePath = Join-Path $Site $pageName
+	$key = [guid]::NewGuid().ToString('N') + [guid]::NewGuid().ToString('N')
+	$page = @'
+<cfsetting enablecfoutputonly="true" showdebugoutput="false" requesttimeout="600">
+<cfif cgi.request_method neq "POST" or not structKeyExists(form, "k") or form.k neq "@@KEY@@"><cfheader statuscode="404"><cfabort></cfif>
+<cftry>
+	<cfset galaxieCcAdmin = createObject("component", "cfide.adminapi.administrator")>
+	<cfif len(form.u ?: "")><cfset galaxieCcIn = galaxieCcAdmin.login(form.p, form.u)><cfelse><cfset galaxieCcIn = galaxieCcAdmin.login(form.p)></cfif>
+	<cfif not galaxieCcIn><cfoutput>LOGIN-FAILED</cfoutput><cfabort></cfif>
+	<cfset galaxieCcRuntime = createObject("component", "cfide.adminapi.runtime")>
+	<cfset galaxieCcBatch = "">
+	<cfloop list="#form.t#" index="galaxieCcOne">
+		<cfif len(galaxieCcBatch) and len(galaxieCcBatch) + len(galaxieCcOne) + 1 gt 3900>
+			<cfset galaxieCcRuntime.clearTrustedCache(templateList = galaxieCcBatch)>
+			<cfset galaxieCcBatch = "">
+		</cfif>
+		<cfset galaxieCcBatch = listAppend(galaxieCcBatch, galaxieCcOne)>
+	</cfloop>
+	<cfif len(galaxieCcBatch)><cfset galaxieCcRuntime.clearTrustedCache(templateList = galaxieCcBatch)></cfif>
+	<cftry><cfset galaxieCcRuntime.clearComponentCache()><cfcatch type="any"></cfcatch></cftry>
+	<cfoutput>CLEARED #listLen(form.t)#</cfoutput>
+	<cfcatch type="any"><cfoutput>ERROR #cfcatch.message#</cfoutput></cfcatch>
+</cftry>
+'@
+	try {
+		[IO.File]::WriteAllText($pagePath, $page.Replace('@@KEY@@', $key))
+		[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+		$list = ($cf | ForEach-Object { Join-Path $Site (To-Native $_) }) -join ','
+		$answer = Invoke-WebRequest -Uri ($Url.TrimEnd('/') + '/' + $pageName) -Method Post -UseBasicParsing -MaximumRedirection 0 -TimeoutSec 660 -Body @{ k = $key; p = $password; u = $CfAdminUser; t = $list }
+		$text = ([string]$answer.Content).Trim()
+		if ($text -like 'CLEARED*') { Write-Host "template cache: cleared $($cf.Count) file(s)" -ForegroundColor Green }
+		elseif ($text -like 'LOGIN-FAILED*') { Write-Host 'template cache: NOT cleared, the password was not accepted. Clear Template Cache Now in the ColdFusion Administrator.' -ForegroundColor Red }
+		else { Write-Host "template cache: NOT cleared ($text)" -ForegroundColor Red }
+	} catch {
+		Write-Host "template cache: NOT cleared, the one-time page didn't answer ($($_.Exception.Message)). Check -Url, or Clear Template Cache Now in the ColdFusion Administrator." -ForegroundColor Red
+	} finally {
+		if (Test-Path -LiteralPath $pagePath) { Remove-Item -LiteralPath $pagePath -Force }
+		$password = $null
+	}
+}
+function Test-Smoke {
+	$bad = $false
+	foreach ($u in @('/', '/rss.cfm', '/admin/')) {
+		try { $code = [int](Invoke-WebRequest -Uri ($Url.TrimEnd('/') + $u) -UseBasicParsing -TimeoutSec 60).StatusCode } catch { $code = 0; try { $code = [int]$_.Exception.Response.StatusCode } catch {} }
+		if ($code -ge 200 -and $code -lt 400) { Write-Host "smoke test: $u $code" } else { Write-Host "smoke test: $u $code  <- look at this" -ForegroundColor Red; $bad = $true }
+	}
+	if ($bad) { Write-Host "smoke test: a page failed. Open $Url/?startupDebug=1, or go back with: galaxie-release.ps1 rollback" -ForegroundColor Red } else { Write-Host 'smoke test: OK' -ForegroundColor Green }
+}
+function Finish-Web([string[]]$paths) { if (-not $NoWeb) { [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12; Clear-TemplateCache $paths; Test-Smoke } }
+function Confirm-Step([string]$q) { if ($Yes) { return }; $a = Read-Host "$q [y/N]"; if ($a -ne 'y') { Stop-Release 'not done; nothing was changed' } }
+
+function Move-Release([string]$ft, [string]$tt, [string]$why) {
+	$fc = Get-Release $ft; $tc = Get-Release $tt
+	Write-Host "${why}: $ft -> $tt"
+	Invoke-Check $fc $tc
+	if ($script:Bad -gt 0) { Stop-Release "$($script:Bad) file(s) are not what $ft has. Paste this output to Claude; nothing was changed." }
+	$all = @($script:PlanW) + @($script:PlanD)
+	if ($all.Count -eq 0) { Write-Host "Nothing to write: the files are already $tt." }
+	else {
+		Confirm-Step "Update $($script:PlanW.Count) file(s) and delete $($script:PlanD.Count)?"
+		New-Backup "before-$tt" $all | Out-Null
+		Write-Release $tc
+		Write-Host "written: $($script:PlanW.Count)   deleted: $($script:PlanD.Count)"
+	}
+	Add-Content -LiteralPath (Join-Path $State 'history') -Value "$tt $tc $((Get-Date).ToUniversalTime().ToString('s'))Z $why from $ft"
+	Set-Content -LiteralPath (Join-Path $State 'current') -Value "$tt $tc"
+	Write-Stamp $tt
+	Finish-Web $all
+	Write-Host "The blog is at $tt. Sign in and open $Url/index.cfm?reinit=1 once." -ForegroundColor Cyan
+}
+function Assert-Setup { if (-not (Test-Path -LiteralPath $GitDir)) { Stop-Release 'no Git folder yet: run  galaxie-release.ps1 setup  first' } }
+function Assert-Tag { if (-not $Tag) { Stop-Release "which release? for example: galaxie-release.ps1 $Command build-20261219a" } }
+
+switch ($Command) {
+	'setup' {
+		if (Test-Path -LiteralPath $GitDir) { Write-Host "Already set up: $GitDir"; break }
+		$sep = [IO.Path]::DirectorySeparatorChar
+		if (([IO.Path]::GetFullPath($HomeDir) + $sep).StartsWith([IO.Path]::GetFullPath($Site) + $sep, [StringComparison]::OrdinalIgnoreCase)) { Stop-Release '-HomeDir must be outside the website folder' }
+		New-Item -ItemType Directory -Force -Path $State, $Backups | Out-Null
+		$out = & git init -q --bare $GitDir 2>&1
+		if ($LASTEXITCODE -ne 0) { Stop-Release "git init failed: $out (is Git for Windows installed?)" }
+		Write-Host "Set up $GitDir (releases from $Remote). Next: galaxie-release.ps1 adopt <the tag that matches this blog>"
+	}
+	'verify' { Assert-Setup; Assert-Tag; $c = Get-Release $Tag; Invoke-Verify $Tag $c }
+	'adopt' {
+		Assert-Setup; Assert-Tag; $c = Get-Release $Tag; Invoke-Verify $Tag $c
+		$repaired = @()
+		if ($script:VerifyBad -gt 0 -and -not $Repair) { Stop-Release "the blog's files are not exactly $Tag. Paste the output to Claude; nothing was recorded." }
+		if ($script:VerifyBad -gt 0) {
+			Confirm-Step "Write $Tag's version of these $($script:VerifyBad) file(s), after a backup?"
+			$repaired = @($script:BadPaths)
+			New-Backup "before-repair-$Tag" $repaired | Out-Null
+			$script:PlanW = $repaired; $script:PlanD = @(); Write-Release $c
+			Write-Host "repaired: $($repaired.Count)"
+			Invoke-Verify $Tag $c | Out-Null
+			if ($script:VerifyBad -gt 0) { Stop-Release "$($script:VerifyBad) file(s) still differ after the repair (see the newest verify list in $Backups)" }
+		}
+		Add-Content -LiteralPath (Join-Path $State 'history') -Value "$Tag $c $((Get-Date).ToUniversalTime().ToString('s'))Z adopted"
+		Set-Content -LiteralPath (Join-Path $State 'current') -Value "$Tag $c"
+		Write-Stamp $Tag
+		Write-Host "Recorded: this blog is at $Tag. From now on:  galaxie-release.ps1 check <next tag>" -ForegroundColor Cyan
+		if ($repaired.Count -gt 0) { Finish-Web $repaired; Write-Host "Sign in and open $Url/index.cfm?reinit=1 once." }
+	}
+	'check' {
+		Assert-Setup; Assert-Tag; $cur = Get-Current; if (-not $cur) { Stop-Release 'no release recorded yet: run  galaxie-release.ps1 adopt <tag>' }
+		$fc = Get-Release $cur; $tc = Get-Release $Tag
+		Write-Host "The blog is at $cur. Checking an update to $Tag (changes nothing)"
+		Invoke-Check $fc $tc
+		if ($script:Bad -gt 0) { Write-Host 'STOP: paste this output to Claude' -ForegroundColor Red } else { Write-Host "OK to apply:  galaxie-release.ps1 apply $Tag" -ForegroundColor Green }
+	}
+	'apply' {
+		Assert-Setup; Assert-Tag; $cur = Get-Current; if (-not $cur) { Stop-Release 'no release recorded yet: run  galaxie-release.ps1 adopt <tag>' }
+		if ($cur -eq $Tag) { Write-Host "Already at $Tag."; break }
+		Move-Release $cur $Tag 'apply'
+	}
+	'rollback' {
+		Assert-Setup; $cur = Get-Current; if (-not $cur) { Stop-Release 'no release recorded yet' }
+		$prev = ''
+		foreach ($l in Get-Content -LiteralPath (Join-Path $State 'history')) { $t = ($l -split ' ')[0]; if ($t -ne $cur) { $prev = $t } }
+		if ($Tag) { $prev = $Tag }
+		if (-not $prev) { Stop-Release "there is no release before $cur in the history" }
+		Move-Release $cur $prev 'rollback'
+	}
+	'status' {
+		$cur = Get-Current
+		Write-Host "Blog: $Site ($Url)"; Write-Host "Release: $(if ($cur) { $cur } else { 'none recorded' })"
+		$h = Join-Path $State 'history'
+		if (Test-Path -LiteralPath $h) { Write-Host 'History (newest last):'; Get-Content -LiteralPath $h -Tail 10 | ForEach-Object { Write-Host "  $_" } }
+	}
+	default { Get-Content -LiteralPath $PSCommandPath -TotalCount 22 | Select-Object -Skip 1 | ForEach-Object { Write-Host $_ } }
+}
