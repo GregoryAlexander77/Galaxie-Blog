@@ -4,8 +4,9 @@ against the period before, where people came from, the most read posts (click on
 likes, subscribers and followers, and when people read (weekday by hour).
 Kendo UI Professional's charts when the blog has the commercial license (owner: "If the users are using Kendo Pro, use the Kendo
 charting widgets"); Kendo Core has no charts, so otherwise Chart.js 4 and its zoom plugin (assets/libs/chartjs, MIT), loaded only
-here. Both draw the same numbers from api/Statistics.cfc. Zoom: drag across a time chart (Chart.js) or drag with Shift
-(Kendo; the mouse wheel scrolls the window, it doesn't zoom); Reset zoom draws it again.
+here. Both draw the same numbers from api/Statistics.cfc. Zoom: drag across a time chart, Shift + drag moves along it (the mouse
+wheel scrolls the window, it doesn't zoom); Reset zoom draws it again. Enlarge (2026-12-18, owner: "can we zoom into the charts? I
+am trying to see the fine details but can't get a larger view") shows one card over the whole screen; Esc or Close puts it back.
 optArgs: the days to open with (7, 30, 90 or 365); 30 otherwise. Opened with createAdminInterfaceWindow(138, days). --->
 <cfsilent>
 <cfscript>
@@ -41,6 +42,12 @@ optArgs: the days to open with (7, 30, 90 or 365); 30 otherwise. Opened with cre
 	#statsRoot .statsCard h3 { font-size: 15px; margin: 0 0 4px; }
 	#statsRoot .statsChart { position: relative; height: 280px; }
 	#statsRoot .statsChart.statsTall { height: 320px; }
+	#statsRoot .statsCard h3 .statsEnlarge { float: right; font-size: 12px; padding: 2px 8px; margin: -2px 0 0 8px; }
+	#statsRoot .statsCard.statsBig { position: fixed; top: 0; left: 0; right: 0; bottom: 0; z-index: 30000; overflow: auto; border-radius: 0; padding: 14px 20px; background: var(--statsSurface, #ffffff); }
+	#statsRoot .statsCard.statsBig h3 { font-size: 18px; }
+	#statsRoot .statsCard.statsBig .statsChart { height: calc(100vh - 150px); min-height: 320px; }
+	#statsRoot .statsCard.statsBig .statsHeat td { height: 5vh; }
+	#statsRoot .statsCard.statsBig .statsRow { font-size: 15px; margin: 6px 0; }
 	#statsRoot .statsRow { display: grid; grid-template-columns: minmax(90px, 200px) 1fr auto; gap: 8px; align-items: center; margin: 3px 0; font-size: 13px; }
 	#statsRoot .statsRow .statsRowBar { height: 10px; border-radius: 0 4px 4px 0; min-width: 2px; }
 	#statsRoot .statsRow .statsRowName { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -58,7 +65,7 @@ optArgs: the days to open with (7, 30, 90 or 365); 30 otherwise. Opened with cre
 </style>
 <cfoutput>
 <table class="k-content adminBlocks" width="100%" cellpadding="5" cellspacing="0" border="0">
-	<tr><td class="#blockClass#">People are visitors who aren't bots, each counted once a day. Drag across a time chart to zoom in<cfif application.kendoCommercial> (hold Shift)</cfif>; Reset zoom shows the whole period again.</td></tr>
+	<tr><td class="#blockClass#">People are visitors who aren't bots, each counted once a day. Drag across a time chart to zoom in, and hold Shift and drag to move along it; Reset zoom shows the whole period again. Enlarge shows a chart over the whole screen (Esc to close).</td></tr>
 </table>
 </cfoutput>
 <div id="statsRoot">
@@ -196,8 +203,8 @@ $(document).ready(function () {
 			var o = kendoBase(id, labels, series, false);
 			o.seriesDefaults = { type: "line", width: 2, markers: { visible: labels.length <= 40, size: 6 } };
 			o.series = series.map(function (s) { return { name: s.name, data: s.data, color: s.color, dashType: s.dash ? "dash" : "solid" }; });
-			o.pannable = { lock: "y" };
-			o.zoomable = { mousewheel: false, selection: { lock: "y", key: "shift" } };
+			o.pannable = { lock: "y", key: "shift" };
+			o.zoomable = { mousewheel: false, selection: { lock: "y", key: "none" } };
 			o.legend.visible = series.length > 1;
 			kendoMake(id, o);
 		};
@@ -205,8 +212,8 @@ $(document).ready(function () {
 			var o = kendoBase(id, labels, series, stacked);
 			o.seriesDefaults = { type: "column", overlay: { gradient: "none" }, stack: !!stacked, gap: 0.4, spacing: 0.1, border: { width: 0 } };
 			o.series = series.map(function (s) { return { name: s.name, data: s.data, color: s.color }; });
-			o.pannable = { lock: "y" };
-			o.zoomable = { mousewheel: false, selection: { lock: "y", key: "shift" } };
+			o.pannable = { lock: "y", key: "shift" };
+			o.zoomable = { mousewheel: false, selection: { lock: "y", key: "none" } };
 			kendoMake(id, o);
 		};
 		draw.bars = function (id, labels, values, barColor, onClick) {
@@ -482,6 +489,25 @@ $(document).ready(function () {
 		load();
 	});
 	$("#statsResetZoom").on("click", function () { draw.resetZoom(); });
+
+	// Enlarge (2026-12-18): one card over the whole screen, its chart as tall as the screen. Kendo draws at its size, so it is drawn again.
+	var surface = (function () { var el = root[0], bg = ""; while (el && el.nodeType === 1) { bg = getComputedStyle(el).backgroundColor; if (bg && !/rgba?\(0, 0, 0, 0\)|transparent/.test(bg)) { return bg; } el = el.parentNode; } return "#ffffff"; })();
+	root[0].style.setProperty("--statsSurface", surface);
+	root.find(".statsCard > h3:first-child").each(function () {
+		$(this).prepend('<button type="button" class="k-button statsEnlarge" title="Show this chart over the whole screen">Enlarge</button>');
+	});
+	function enlarge(card, big) {
+		root.find(".statsCard.statsBig").not(card).removeClass("statsBig").find(".statsEnlarge").text("Enlarge");
+		card.toggleClass("statsBig", big);
+		card.find(".statsEnlarge").text(big ? "Close" : "Enlarge").attr("title", big ? "Back to the window (Esc)" : "Show this chart over the whole screen");
+		if (cfg.kendo && state.data) { render(state.data); }
+		if (big) { card.scrollTop(0); }
+	}
+	root.on("click", ".statsEnlarge", function (e) { e.preventDefault(); var card = $(this).closest(".statsCard"); enlarge(card, !card.hasClass("statsBig")); });
+	document.addEventListener("keydown", function (e) {
+		var big = root.find(".statsCard.statsBig");
+		if (e.key === "Escape" && big.length && document.body.contains(root[0])) { e.stopPropagation(); e.preventDefault(); enlarge(big, false); }
+	}, true);
 	// Kendo charts draw at their size when made: draw them again when the window's width changes.
 	if (cfg.kendo) {
 		var resizeTimer = 0, drawnWidth = root.width();
