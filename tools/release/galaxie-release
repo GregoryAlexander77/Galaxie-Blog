@@ -3,6 +3,7 @@
 #
 #   galaxie-release setup                 once: makes the Git folder (outside the website) and points it at GitHub
 #   galaxie-release adopt <tag>           once: checks every file of the blog against <tag> and records it as the blog's release
+#   galaxie-release adopt <tag> --repair  the same, but first writes <tag>'s version of every file that differs or is missing (after a backup)
 #   galaxie-release verify <tag>          compares every file of the blog with <tag>; changes nothing
 #   galaxie-release check <tag>           what an update to <tag> would change, and whether it is safe; changes nothing
 #   galaxie-release apply <tag>           back up, update the files, stamp the build, clear the template cache, smoke test
@@ -27,8 +28,8 @@ REMOTE=${REMOTE:-https://github.com/GregoryAlexander77/Galaxie-Blog.git}
 GITDIR=$HOME_DIR/galaxie.git
 STATE=$HOME_DIR/state
 BACKUPS=$HOME_DIR/backups
-WEB=1; YES=0; ARGS=()
-for a in "$@"; do case "$a" in --no-web) WEB=0;; --yes) YES=1;; *) ARGS+=("$a");; esac; done
+WEB=1; YES=0; REPAIR=0; PLAN_W=(); PLAN_D=(); ARGS=()
+for a in "$@"; do case "$a" in --no-web) WEB=0;; --yes) YES=1;; --repair) REPAIR=1;; *) ARGS+=("$a");; esac; done
 CMD=${ARGS[0]:-help}; TAG=${ARGS[1]:-}
 
 die() { echo "STOP: $*" >&2; exit 1; }
@@ -68,7 +69,31 @@ excluded() {
   return 1
 }
 
-hash_of() { if [ -f "$SITE/$1" ]; then g hash-object --no-filters "$SITE/$1"; else echo -; fi; }
+# The blog rewrites the long text columns of these entities for its database (models/DatabaseOrmTypes.cfc); the release has
+# SQL Server's types. For comparing, the blog's copy is put back to SQL Server's types.
+normalize() {
+  local props
+  case "$1" in
+    models/entities/Comment.cfc) props=Comment;; models/entities/Container.cfc) props=ContainerContent;;
+    models/entities/ContentOutput.cfc) props='ContentOutput|ContentOutputMobile';; models/entities/CustomWindowContent.cfc) props=Content;;
+    models/entities/ErrorLog.cfc) props=Stacktrace;; models/entities/Post.cfc) props='JsonLd|PostHeader|CSS|JavaScript|Body|MoreBody';;
+    models/entities/Product.cfc) props=Description;; models/entities/Users.cfc) props=Biography;;
+    models/entities/WebFormSubmission.cfc) props=ValuesJson;; *) cat; return;;
+  esac
+  sed -E "/property[[:space:]]+name=\"($props)\"[[:space:]]/ s/ormtype=\"[^\"]*\"([[:space:]]+sqltype=\"[^\"]*\")?/ormtype=\"string\" sqltype=\"varchar(max)\"/"
+}
+hash_of() {   # hash_of <path> [blob...]: "-" when there's no file; one of the blobs when the file is that version, also with Windows
+              # line ends or the blog's own long text types; otherwise the file's own hash
+  local p=$1 f="$SITE/$1" h n b; shift
+  [ -f "$f" ] || { echo -; return; }
+  h=$(g hash-object --no-filters "$f")
+  for b in "$@"; do [ "$h" = "$b" ] && { echo "$h"; return; }; done
+  if [[ "$p" == models/entities/*.cfc ]] || grep -q $'\r' "$f" 2>/dev/null; then
+    n=$(tr -d '\r' < "$f" | normalize "$p" | g hash-object --stdin)
+    for b in "$@"; do [ "$n" = "$b" ] && { echo "$b"; return; }; done
+  fi
+  echo "$h"
+}
 
 # ---------- verify: every file of a release against the blog
 verify() {
@@ -82,12 +107,12 @@ verify() {
     if excluded "$path"; then skip=$((skip+1)); continue; fi
     paths+=("$path"); blobs+=("${meta##* }")
   done < <(g ls-tree -r "$c")
-  local i h; : > "$report"
+  local i h; : > "$report"; BADPATHS=()
   for i in "${!paths[@]}"; do
-    h=$(hash_of "${paths[$i]}")
+    h=$(hash_of "${paths[$i]}" "${blobs[$i]}")
     if [ "$h" = "${blobs[$i]}" ]; then same=$((same+1))
-    elif [ "$h" = - ]; then miss=$((miss+1)); echo "MISSING   ${paths[$i]}" | tee -a "$report"
-    else diff=$((diff+1)); echo "DIFFERENT ${paths[$i]}" | tee -a "$report"; fi
+    elif [ "$h" = - ]; then miss=$((miss+1)); BADPATHS+=("${paths[$i]}"); echo "MISSING   ${paths[$i]}" | tee -a "$report"
+    else diff=$((diff+1)); BADPATHS+=("${paths[$i]}"); echo "DIFFERENT ${paths[$i]}" | tee -a "$report"; fi
   done
   echo "----"
   echo "same: $same   DIFFERENT: $diff   MISSING: $miss   (not checked, kept or for developers: $skip)"
@@ -104,7 +129,7 @@ check() {   # check <from commit> <to commit> ; fills PLAN_W (write) PLAN_D (del
     if excluded "$p"; then nskip=$((nskip+1)); echo "kept      $p (changed in the release, not written: it's the blog's own)"; continue; fi
     old=$(g rev-parse -q --verify "$from:$p" 2>/dev/null || echo -)
     new=$(g rev-parse -q --verify "$to:$p" 2>/dev/null || echo -)
-    h=$(hash_of "$p")
+    h=$(hash_of "$p" "$old" "$new")
     if [ "$new" = - ]; then   # the release deletes it
       if [ "$h" = - ]; then ngone=$((ngone+1)); echo "gone      $p"
       elif [ "$h" = "$old" ]; then ndel=$((ndel+1)); PLAN_D+=("$p"); echo "to-delete $p"
@@ -197,9 +222,20 @@ case "$CMD" in
   verify) need_setup; need_tag; c=$(fetch "$TAG") || exit 1; verify "$TAG" "$c";;
   adopt)
     need_setup; need_tag; c=$(fetch "$TAG") || exit 1; verify "$TAG" "$c"
-    if [ "$VERIFY_BAD" -gt 0 ]; then die "the blog's files are not exactly $TAG. Paste the output to Claude; nothing was recorded."; fi
+    if [ "$VERIFY_BAD" -gt 0 ] && [ $REPAIR = 0 ]; then die "the blog's files are not exactly $TAG. Paste the output to Claude; nothing was recorded."; fi
+    if [ "$VERIFY_BAD" -gt 0 ]; then   # --repair: make the blog exactly the release, after a backup
+      if [ $YES = 0 ]; then read -r -p "Write $TAG's version of these $VERIFY_BAD file(s), after a backup? [y/N] " ok; [ "$ok" = y ] || die "not repaired; nothing was recorded"; fi
+      mkdir -p "$BACKUPS"; BACKUP="$BACKUPS/before-repair-$TAG-$(date +%Y%m%d-%H%M%S).tgz"; keep=()
+      for p in "${BADPATHS[@]}"; do [ -f "$SITE/$p" ] && keep+=("$p"); done
+      printf '%s\n' "${BADPATHS[@]}" > "$BACKUP.written.txt"
+      (cd "$SITE" && tar czf "$BACKUP" -T <(printf '%s\n' "${keep[@]}") 2>/dev/null) || tar czf "$BACKUP" -T /dev/null
+      echo "backup: $BACKUP (the files that were there; the list of all written is next to it)"
+      PLAN_W=("${BADPATHS[@]}"); PLAN_D=(); write_files "$c"; echo "repaired: ${#PLAN_W[@]}"
+      verify "$TAG" "$c" >/dev/null; [ "$VERIFY_BAD" -gt 0 ] && die "$VERIFY_BAD file(s) still differ after the repair (see the newest verify list in $BACKUPS)"
+    fi
     echo "$TAG $c $(date -u +%FT%TZ) adopted" >> "$STATE/history"; echo "$TAG $c" > "$STATE/current"; stamp "$TAG"
-    echo "Recorded: this blog is at $TAG. From now on:  galaxie-release check <next tag>";;
+    echo "Recorded: this blog is at $TAG. From now on:  galaxie-release check <next tag>"
+    if [ "$VERIFY_BAD" -gt 0 ] || [ ${#PLAN_W[@]} -gt 0 ]; then [ $WEB = 1 ] && { clearcache; smoke; }; echo "Sign in and open $URL/index.cfm?reinit=1 once."; fi;;
   check)
     need_setup; need_tag; cur=$(current); [ -n "$cur" ] || die "no release recorded yet: run  galaxie-release adopt <tag>"
     fc=$(fetch "$cur") || exit 1; tc=$(fetch "$TAG") || exit 1
