@@ -38,14 +38,14 @@ and the structured data (models/services/SocialProfiles.cfc). The networks' rows
 	#yourProfiles tr[data-key] > td, #yourProfiles tr[data-ig="pfshow"]:not(.blockSpacer):not(.igButtonRow) > td { padding: 8px 6px !important; }
 	#yourProfiles .pfName { white-space: nowrap; }
 	/* Drag a row by its handle (2026-12-18, owner); the arrows do the same. touch-action: a finger on the handle drags instead of scrolling. */
-	#yourProfiles .pfGrip { display: inline-block; padding: 6px 8px; margin: -6px 4px -6px 0; cursor: grab; opacity: .55; touch-action: none; -webkit-user-select: none; user-select: none; }
+	#yourProfiles .pfGrip { float: left; padding: 6px 8px; margin: -6px 4px -6px 0; cursor: grab; opacity: .55; touch-action: none; -webkit-user-select: none; user-select: none; }
 	#yourProfiles .pfGrip:hover { opacity: 1; }
 	#yourProfiles .pfName .pfGrip i { width: auto; margin: 0; }
 	/* Where the row will land: a line in the theme's primary color. */
 	#yourProfiles tr.pfDrop > td { padding: 0 !important; }
 	#yourProfiles .pfDropLine { display: block; box-sizing: border-box; width: 100%; height: 6px; min-height: 0; padding: 0; margin: 2px 0; border: 0; border-radius: 3px; }
 	/* What follows the pointer. Outside #yourProfiles: Kendo puts it on the body. */
-	.pfDragHint { display: flex; align-items: center; gap: 8px; padding: 8px 14px; max-width: 420px; border-radius: 4px; box-shadow: 0 4px 14px rgba(0,0,0,.35); cursor: grabbing; }
+	.pfDragHint { display: flex; align-items: center; gap: 8px; padding: 8px 14px; max-width: min(420px, 60vw); box-sizing: border-box; border-radius: 4px; box-shadow: 0 4px 14px rgba(0,0,0,.35); cursor: grabbing; }
 	.pfDragHint span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 	#yourProfiles .pfName i { width: 1.25em; text-align: center; margin-right: 4px; }
 	#yourProfiles .pfLine { display: flex; align-items: center; gap: 6px; max-width: 95%; }
@@ -63,6 +63,7 @@ and the structured data (models/services/SocialProfiles.cfc). The networks' rows
 	#yourProfiles .pfProblem { display: block; max-width: 95%; margin-top: 4px; color: #c0392b; }
 	@media (max-width: 640px) {
 		#yourProfiles .pfName span.pfLabel { display: none; }
+		.pfDragHint span { display: none; }
 	}
 	/* Custom feeds (2026-12-14): one row a feed, its name on the left; on the right its name, address, categories and tags, whole posts
 	   or summaries and Show on the site, then how many posts it has and its buttons. The same padding on every row, as for Your profiles. */
