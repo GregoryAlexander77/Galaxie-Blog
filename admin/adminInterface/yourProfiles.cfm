@@ -85,7 +85,7 @@ and the structured data (models/services/SocialProfiles.cfc). The networks' rows
 		<span class="k-form-hint" style="display: block; margin-bottom: 6px;">The blog's own accounts, shown in the header, the sidebar Follow box and the menu's #encodeForHtml(pfFollowLabel)#. People's own profiles go on their user profile and show in their bio.</span>
 		Galaxie also tells Mastodon and search engines that these accounts are the blog's. Type the address, or just the name: <em>@you@mastodon.social</em>, <em>you.bsky.social</em> or a
 		GitHub name each become the full address when you save. Leave a site empty to skip it. Drag a row by its handle, or use the arrows, to set the order they're shown in.
-		<span class="k-form-hint" style="display: block; margin-top: 6px;">The first #pfPodMax# you fill in show in the Follow box; the menu's #encodeForHtml(pfFollowLabel)# submenu has them all.</span>
+		<span class="k-form-hint" style="display: block; margin-top: 6px;">The first #pfPodMax# you fill in show in the Follow box; the menu's #encodeForHtml(pfFollowLabel)# submenu has them all. Under the list, choose where they show.</span>
 	</td></tr>
 	<tr data-ig="pfloading"><td colspan="2" class="#igPfClass#"><div class="igEmpty" id="pfLoading">Loading...</div></td></tr>
 	<cfset igPfShowClass = HtmlUtilsObj.getKendoClass(igPfClass)>
@@ -93,13 +93,15 @@ and the structured data (models/services/SocialProfiles.cfc). The networks' rows
 	<tr data-ig="pfshow">
 		<td class="#igPfShowClass#" align="right" valign="top">Show them:</td>
 		<td class="#igPfShowClass#">
-			<div class="igOption"><input type="checkbox" class="k-checkbox" id="pfInMenu"><label for="pfInMenu">Show icons in the menu</label>
-				<span class="k-form-hint">Round icons for your first #pfMenuIconMax#, at the right side of the header, on computers. All of them, also on phones, are in the menu's #encodeForHtml(pfFollowLabel)#.</span></div>
+			<div class="igOption"><input type="checkbox" class="k-checkbox" id="pfInMenu"><label for="pfInMenu">Icons in the header</label>
+				<span class="k-form-hint">Round icons for your first #pfMenuIconMax#, at the right side of the header, on computers.</span></div>
+			<!--- Its own choice since 2026-12-18 (owner: "allow users to choose social media icons in the menu and or header"). The same setting as Put it in Configure Menu. --->
+			<div class="igOption"><input type="checkbox" class="k-checkbox" id="pfFollowMenu"><label for="pfFollowMenu">"#encodeForHtml(pfFollowLabel)#" in the menu</label>
+				<span class="k-form-hint" id="pfFollowMenuHint">A submenu with all of them, on computers and phones. Configure Menu moves or renames it.</span></div>
 			<div class="igOption"><input type="checkbox" class="k-checkbox" id="pfFollowPod"><label for="pfFollowPod">In a Follow box in the sidebar</label>
 				<span class="k-form-hint">The first #pfPodMax#. The same switch as Sidebar: Follow in Themes, Content. It shows near the top of the sidebar, under Subscribe.</span></div>
 			<div class="igOption"><input type="checkbox" class="k-checkbox" id="pfFollowNames"><label for="pfFollowNames">With their names in the Follow box</label>
 				<span class="k-form-hint">A list with each site's name beside its icon, instead of a row of icons.</span></div>
-			<div class="igOption" style="margin-top: 8px;"><span class="k-form-hint" id="pfFollowMenuHint" style="display: block;"></span></div>
 		</td>
 	</tr>
 	<tr data-ig="pfshow" class="blockSpacer"><td colspan="2" class="#igPfShowClass# border"></td></tr>
@@ -186,8 +188,8 @@ and the structured data (models/services/SocialProfiles.cfc). The networks' rows
 		$("#pfFollowPod").prop("checked", !!settings.followPod);
 		$("#pfFollowNames").prop("checked", !!settings.followNames);
 		pfPodMax = settings.podMax || 5;
-		var where = { about: "under About", menu: "under Menu" }[settings.followMenu];
-		$("#pfFollowMenuHint").text(where ? "All of them are in the menu " + where + ", in a submenu named " + settings.followLabel + ". Configure Menu moves it or takes it out." : "The " + settings.followLabel + " submenu is off. Configure Menu puts it back.");
+		$("#pfFollowMenu").prop("checked", settings.followMenu !== "off");
+		$("#pfFollowMenuHint").text("A submenu with all of them, under " + (settings.followMenuPlace === "menu" ? "Menu" : "About") + ", on computers and phones. Configure Menu moves or renames it.");
 		pfSyncArrows();
 		pfRecolor();
 		pfSortable();
@@ -202,10 +204,9 @@ and the structured data (models/services/SocialProfiles.cfc). The networks' rows
 			var beyond = false;
 			if ($.trim(row.find(".pfUrl").val()).length) { filled++; beyond = filled > pfPodMax; }
 			row.toggleClass("pfBeyond", beyond);
-			if (beyond && !row.find(".pfBeyondHint").length) {
-				row.find(".pfHelp").after($('<span class="k-form-hint pfBeyondHint"></span>').text("Not in the Follow box: only the first " + pfPodMax + " are. It's still in the menu's submenu. Move it up to show it."));
-			} else if (!beyond) {
-				row.find(".pfBeyondHint").remove();
+			row.find(".pfBeyondHint").remove();
+			if (beyond) {
+				row.find(".pfHelp").after($('<span class="k-form-hint pfBeyondHint"></span>').text("Not in the Follow box: only the first " + pfPodMax + " are." + ($("#pfFollowMenu").prop("checked") ? " It's still in the menu's submenu." : "") + " Move it up to show it."));
 			}
 		});
 	}
@@ -283,6 +284,7 @@ and the structured data (models/services/SocialProfiles.cfc). The networks' rows
 		pfSyncOpen(row);
 		pfSyncArrows();
 	});
+	$("#pfFollowMenu").on("change", pfSyncArrows);
 	$("#pfSave").on("click", function () { pfSave($(this)); });
 	// Blog Options' Submit saves them too when they were changed (they're saved on their own, with their own checks).
 	$(document).off("click.yourProfiles").on("click.yourProfiles", "#optionsSubmit", function () { if (pfDirty) { pfSave($("#pfSave")); } });
@@ -291,7 +293,7 @@ and the structured data (models/services/SocialProfiles.cfc). The networks' rows
 		var btn = button.prop("disabled", true), urls = {};
 		pfDirty = false;
 		$('#yourProfiles tr[data-key]').each(function () { urls[$(this).attr("data-key")] = $.trim($(this).find(".pfUrl").val()); });
-		pfCall("saveProfiles", { urls: JSON.stringify(urls), order: pfOrder().join(","), inMenu: $("#pfInMenu").prop("checked"), followPod: $("#pfFollowPod").prop("checked"), followNames: $("#pfFollowNames").prop("checked") }, function (r) {
+		pfCall("saveProfiles", { urls: JSON.stringify(urls), order: pfOrder().join(","), inMenu: $("#pfInMenu").prop("checked"), followMenu: $("#pfFollowMenu").prop("checked"), followPod: $("#pfFollowPod").prop("checked"), followNames: $("#pfFollowNames").prop("checked") }, function (r) {
 			btn.prop("disabled", false);
 			if (r.settings) { pfDraw(r.settings); }
 			if (r.problems && r.problems.length) {

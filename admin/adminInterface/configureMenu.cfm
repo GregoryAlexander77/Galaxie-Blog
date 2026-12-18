@@ -208,7 +208,7 @@ stays automatic. Saved by ProxyController.cfc's saveMenuSettings; drawn by inclu
 	<tr><td colspan="2" class="#blockClass#"><h4 class="adminBlockHeading">Follow us on</h4></td></tr>
 	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
 	<tr>
-		<td colspan="2" class="#blockClass#">A submenu with all of the site's accounts on other sites, each with its icon and name<cfif followMenuCount> (#followMenuCount# now)<cfelse> (none yet - add them in Blog Options, Site's social accounts)</cfif>. It's made from Blog Options, Site's social accounts, in that order; here you choose where it goes and what it's called.</td>
+		<td colspan="2" class="#blockClass#">A submenu with all of the site's accounts on other sites, each with its icon and name<cfif followMenuCount> (#followMenuCount# now)<cfelse> (none yet - add them in Blog Options, Site's social accounts)</cfif>. It's made from Blog Options, Site's social accounts, in that order; here you choose where it goes and what it's called. Not in the menu is the same as unticking it there.</td>
 	</tr>
 	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
 	<tr>
