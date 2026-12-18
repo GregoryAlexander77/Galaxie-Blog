@@ -1841,7 +1841,9 @@
 		  </tr>
 		  <tr valign="middle" height="30px">
 			<td valign="bottom" align="left" class="<cfoutput>#thisContentClass#</cfoutput>" colspan="<cfoutput>#thisColSpan#</cfoutput>">
-				Visitor logs will fill up pretty quickly and and it is recommended that you only retain the logs several months. Setting this too high may impact blog performance as it floods your database with records; be careful when changing this setting.
+				<!--- 2026-12-18 (owner): the Statistics summary outlives the log; 12 months is the default now. --->
+				How long each visit is kept in the Visitor Log. 12 months suits most blogs; lower it if the database grows too large or the Visitor Log gets slow.
+				The Statistics charts aren't affected: each day's numbers (people, visits, reads, sources, countries) are added up before old visits are deleted, and are kept for good.
 			</td>
 		  </tr>
 		  <tr height="1px">
@@ -1866,6 +1868,10 @@
 					<option value="4" <cfif application.monthsToRetainVisitorLog eq 4>selected</cfif>>4</option>
 					<option value="5" <cfif application.monthsToRetainVisitorLog eq 5>selected</cfif>>5</option>
 					<option value="6" <cfif application.monthsToRetainVisitorLog eq 6>selected</cfif>>6</option>
+					<option value="9" <cfif application.monthsToRetainVisitorLog eq 9>selected</cfif>>9</option>
+					<option value="12" <cfif application.monthsToRetainVisitorLog eq 12>selected</cfif>>12</option>
+					<option value="18" <cfif application.monthsToRetainVisitorLog eq 18>selected</cfif>>18</option>
+					<option value="24" <cfif application.monthsToRetainVisitorLog eq 24>selected</cfif>>24</option>
 				</select>
 			</td>
 		  </tr>
@@ -1886,6 +1892,10 @@
 					<option value="4" <cfif application.monthsToRetainVisitorLog eq 4>selected</cfif>>4</option>
 					<option value="5" <cfif application.monthsToRetainVisitorLog eq 5>selected</cfif>>5</option>
 					<option value="6" <cfif application.monthsToRetainVisitorLog eq 6>selected</cfif>>6</option>
+					<option value="9" <cfif application.monthsToRetainVisitorLog eq 9>selected</cfif>>9</option>
+					<option value="12" <cfif application.monthsToRetainVisitorLog eq 12>selected</cfif>>12</option>
+					<option value="18" <cfif application.monthsToRetainVisitorLog eq 18>selected</cfif>>18</option>
+					<option value="24" <cfif application.monthsToRetainVisitorLog eq 24>selected</cfif>>24</option>
 				</select>
 			</td>
 		  </tr>
