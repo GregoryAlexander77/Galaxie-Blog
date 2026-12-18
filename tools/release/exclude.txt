@@ -1,0 +1,24 @@
+# Paths galaxie-release never writes, deletes or checks on a live blog (tools/release/README.md).
+# A pattern ending in / is a folder (from the blog's root). A pattern with a / in it is a path from the root, where * stays
+# inside one folder. A pattern with no / matches a file name in any folder.
+
+# The owner's own copies: kept as they are, whatever a release has.
+/robots.txt
+/server.json
+/.cfconfig.json
+/.env
+/config/galaxie.ini.cfm
+/org/camden/blog/blog.ini.cfm
+
+# For developers, Docker and CommandBox: not part of a blog on a server.
+/.github/
+/docker/
+/docker-compose.yml
+/.dockerignore
+/.env.example
+/.gitattributes
+/.gitignore
+/commandbox/
+/tools/release/
+/*.md
+.gitkeep

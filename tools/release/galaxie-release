@@ -1,0 +1,223 @@
+#!/bin/bash
+# galaxie-release: updates a Galaxie Blog on Linux to a release tag from Git (tools/release/README.md).
+#
+#   galaxie-release setup                 once: makes the Git folder (outside the website) and points it at GitHub
+#   galaxie-release adopt <tag>           once: checks every file of the blog against <tag> and records it as the blog's release
+#   galaxie-release verify <tag>          compares every file of the blog with <tag>; changes nothing
+#   galaxie-release check <tag>           what an update to <tag> would change, and whether it is safe; changes nothing
+#   galaxie-release apply <tag>           back up, update the files, stamp the build, clear the template cache, smoke test
+#   galaxie-release rollback              go back to the release before the current one (the same checks, backwards)
+#   galaxie-release status                the blog's release and its history
+#   galaxie-release clear                 only clear Lucee's template cache
+#
+# Settings (environment variables, or a file /root/galaxie-release/settings that sets them):
+#   SITE     the blog's folder                 /home/galaxieblog/public_html
+#   URL      the blog's address                https://galaxieblog.org
+#   OWNER    the user that owns the files      galaxieblog
+#   HOME_DIR where the Git folder, backups and state live (never inside SITE)   /root/galaxie-release
+#   REMOTE   where releases come from          https://github.com/GregoryAlexander77/Galaxie-Blog.git
+# Options: --no-web (no cache clear or smoke test), --yes (apply without asking).
+set -u
+HOME_DIR=${HOME_DIR:-/root/galaxie-release}
+[ -f "$HOME_DIR/settings" ] && . "$HOME_DIR/settings"
+SITE=${SITE:-/home/galaxieblog/public_html}
+URL=${URL:-https://galaxieblog.org}
+OWNER=${OWNER:-galaxieblog}
+REMOTE=${REMOTE:-https://github.com/GregoryAlexander77/Galaxie-Blog.git}
+GITDIR=$HOME_DIR/galaxie.git
+STATE=$HOME_DIR/state
+BACKUPS=$HOME_DIR/backups
+WEB=1; YES=0; ARGS=()
+for a in "$@"; do case "$a" in --no-web) WEB=0;; --yes) YES=1;; *) ARGS+=("$a");; esac; done
+CMD=${ARGS[0]:-help}; TAG=${ARGS[1]:-}
+
+die() { echo "STOP: $*" >&2; exit 1; }
+g() { git --git-dir="$GITDIR" "$@"; }
+need_setup() { [ -d "$GITDIR" ] || die "no Git folder yet: run  galaxie-release setup  first"; }
+need_tag() { [ -n "$TAG" ] || die "which release? for example: galaxie-release $CMD build-20261218a"; }
+current() { [ -f "$STATE/current" ] && cut -d' ' -f1 "$STATE/current"; }
+
+# ---------- releases
+fetch() {   # fetch one tag (only that commit), and refuse a tag that has moved since it was first seen
+  local t=$1 c known
+  if ! g rev-parse -q --verify "refs/tags/$t^{commit}" >/dev/null; then
+    g fetch -q --depth 1 --no-tags "$REMOTE" "refs/tags/$t:refs/tags/$t" || die "could not fetch $t from $REMOTE"
+  fi
+  c=$(g rev-parse "refs/tags/$t^{commit}") || die "$t is not a release"
+  known=$(awk -v t="$t" '$1==t {print $2}' "$STATE/tags" 2>/dev/null | tail -1)
+  if [ -n "$known" ] && [ "$known" != "$c" ]; then die "$t was $known when first fetched and is $c now: a moved tag is never applied"; fi
+  [ -z "$known" ] && echo "$t $c $(date -u +%FT%TZ)" >> "$STATE/tags"
+  echo "$c"
+}
+
+# ---------- excludes (tools/release/exclude.txt of the release, plus $HOME_DIR/exclude.local)
+load_excludes() {
+  EXCL=()
+  while IFS= read -r l; do
+    l=${l%%#*}; l=$(echo "$l" | sed 's/[[:space:]]*$//; s/^[[:space:]]*//'); [ -n "$l" ] && EXCL+=("$l")
+  done < <(g show "$1:tools/release/exclude.txt" 2>/dev/null; cat "$HOME_DIR/exclude.local" 2>/dev/null)
+}
+excluded() {
+  local p=$1 pat r
+  for pat in "${EXCL[@]}"; do
+    if [[ "$pat" == */ ]]; then r=${pat#/}; [[ "$p" == "$r"* ]] && return 0
+    elif [[ "$pat" == */* ]]; then r=${pat#/}
+      [[ "$p" == $r ]] && [ "$(tr -cd / <<< "$p" | wc -c)" = "$(tr -cd / <<< "$r" | wc -c)" ] && return 0
+    else [[ "${p##*/}" == $pat ]] && return 0; fi
+  done
+  return 1
+}
+
+hash_of() { if [ -f "$SITE/$1" ]; then g hash-object --no-filters "$SITE/$1"; else echo -; fi; }
+
+# ---------- verify: every file of a release against the blog
+verify() {
+  local t=$1 c=$2 same=0 diff=0 miss=0 skip=0 report
+  load_excludes "$c"
+  mkdir -p "$BACKUPS"; report="$BACKUPS/verify-$t-$(date +%Y%m%d-%H%M%S).txt"
+  echo "Comparing $SITE with $t ($c)"
+  local paths=() blobs=()
+  while IFS=$'\t' read -r meta path; do
+    [[ "$meta" == 160000* ]] && continue
+    if excluded "$path"; then skip=$((skip+1)); continue; fi
+    paths+=("$path"); blobs+=("${meta##* }")
+  done < <(g ls-tree -r "$c")
+  local i h; : > "$report"
+  for i in "${!paths[@]}"; do
+    h=$(hash_of "${paths[$i]}")
+    if [ "$h" = "${blobs[$i]}" ]; then same=$((same+1))
+    elif [ "$h" = - ]; then miss=$((miss+1)); echo "MISSING   ${paths[$i]}" | tee -a "$report"
+    else diff=$((diff+1)); echo "DIFFERENT ${paths[$i]}" | tee -a "$report"; fi
+  done
+  echo "----"
+  echo "same: $same   DIFFERENT: $diff   MISSING: $miss   (not checked, kept or for developers: $skip)"
+  echo "The list is in $report"
+  VERIFY_BAD=$((diff+miss))
+}
+
+# ---------- check: what going from the current release to <tag> changes
+check() {   # check <from commit> <to commit> ; fills PLAN_W (write) PLAN_D (delete) and BAD
+  local from=$1 to=$2 st p h old new
+  load_excludes "$to"
+  PLAN_W=(); PLAN_D=(); BAD=0; local nnew=0 nold=0 nadd=0 ndel=0 ngone=0 nskip=0
+  while IFS=$'\t' read -r st p; do
+    if excluded "$p"; then nskip=$((nskip+1)); echo "kept      $p (changed in the release, not written: it's the blog's own)"; continue; fi
+    old=$(g rev-parse -q --verify "$from:$p" 2>/dev/null || echo -)
+    new=$(g rev-parse -q --verify "$to:$p" 2>/dev/null || echo -)
+    h=$(hash_of "$p")
+    if [ "$new" = - ]; then   # the release deletes it
+      if [ "$h" = - ]; then ngone=$((ngone+1)); echo "gone      $p"
+      elif [ "$h" = "$old" ]; then ndel=$((ndel+1)); PLAN_D+=("$p"); echo "to-delete $p"
+      else BAD=$((BAD+1)); echo "DIFFERENT $p (the release deletes it, but it was changed on the server)"; fi
+    elif [ "$h" = "$new" ]; then nnew=$((nnew+1)); echo "new       $p"
+    elif [ "$h" = - ] && [ "$old" = - ]; then nadd=$((nadd+1)); PLAN_W+=("$p"); echo "to-add    $p"
+    elif [ "$h" = "$old" ]; then nold=$((nold+1)); PLAN_W+=("$p"); echo "old-ok    $p"
+    elif [ "$h" = - ]; then BAD=$((BAD+1)); echo "MISSING   $p (the release changes it, but the server has none)"
+    elif [ "$old" = - ]; then BAD=$((BAD+1)); echo "DIFFERENT $p (a new file in the release, but the server already has another one)"
+    else BAD=$((BAD+1)); echo "DIFFERENT $p"; fi
+  done < <(g diff-tree -r --no-renames --name-status "$from" "$to")
+  echo "----"
+  echo "new: $nnew   old-ok: $nold   to-add: $nadd   to-delete: $ndel   gone: $ngone   kept: $nskip   DIFFERENT or MISSING: $BAD"
+}
+
+write_files() {   # write_files <commit>
+  local c=$1 p
+  for p in "${PLAN_W[@]}"; do
+    mkdir -p "$SITE/$(dirname "$p")"
+    g cat-file blob "$c:$p" > "$SITE/$p.galaxie-new" && mv -f "$SITE/$p.galaxie-new" "$SITE/$p" || die "could not write $p (the backup is $BACKUP)"
+    chmod 644 "$SITE/$p"; chown "$OWNER:$OWNER" "$SITE/$p" 2>/dev/null
+  done
+  for p in "${PLAN_D[@]}"; do rm -f "$SITE/$p"; done
+}
+
+stamp() {   # build-20261218a -> config/builds/20261218a-build-20261218a.ini.cfm (what the admin home and Blog Updates read)
+  local t=$1 b f fb
+  [[ "$t" =~ ^build-([0-9]{8}[a-z]?)$ ]] || return 0
+  b=${BASH_REMATCH[1]}; mkdir -p "$SITE/config/builds"
+  for f in "$SITE"/config/builds/*-build-*.ini.cfm; do   # after a rollback, the stamps of the later releases go (only ours: from=git)
+    [ -f "$f" ] && grep -q '^from=git' "$f" || continue
+    fb=$(sed -n 's/^build=//p' "$f" | head -1); [[ "$fb" > "$b" ]] && rm -f "$f"
+  done
+  local c label
+  c=$(g rev-parse "refs/tags/$t^{commit}"); label=$(g tag -l --format='%(contents:subject)' "$t" | head -1)
+  { echo '<!--- Galaxie build stamp, written by galaxie-release from a Git tag. config/Application.cfc answers 404 to any request here. --->'
+    echo "build=$b"; echo "package=$t"; echo "version=$(g show "$c:models/Galaxie.cfc" 2>/dev/null | sed -n 's/^[[:space:]]*version = "\([^"]*\)";.*/\1/p' | head -1)"; echo "label=${label:-$t}"; echo "commit=${c:0:8}"; echo "from=git"; } > "$SITE/config/builds/$b-$t.ini.cfm"
+  chown -R "$OWNER:$OWNER" "$SITE/config/builds" 2>/dev/null
+}
+
+clearcache() {   # the same as the package scripts: a one-time page that clears Lucee's caches, then is deleted
+  local name out
+  name="zz-clear-$(head -c 12 /dev/urandom | od -An -tx1 | tr -d ' \n').cfm"
+  printf '%s\n' '<cfscript>try { pagePoolClear(); } catch (any e) {} try { componentCacheClear(); } catch (any e) {} try { inspectTemplates(); } catch (any e) {} writeOutput("template cache cleared");</cfscript>' > "$SITE/$name"
+  chown "$OWNER:$OWNER" "$SITE/$name" 2>/dev/null
+  out=$(curl -s -L --max-time 120 "$URL/$name"); rm -f "$SITE/$name"
+  if [[ "$out" == *"template cache cleared"* ]]; then echo "template cache: cleared"
+  else echo "template cache: NOT cleared (the page answered: $(echo "$out" | head -c 200))"; echo "  Restart Lucee instead."; fi
+}
+
+smoke() {
+  local u code bad=0
+  for u in "/" "/rss.cfm" "/admin/"; do
+    code=$(curl -s -o /dev/null -w '%{http_code}' -L --max-time 60 "$URL$u")
+    if [ "$code" -ge 200 ] && [ "$code" -lt 400 ]; then echo "smoke test: $u $code"; else echo "smoke test: $u $code  <- look at this"; bad=1; fi
+  done
+  [ $bad = 0 ] && echo "smoke test: OK" || echo "smoke test: a page failed. Open $URL/?startupDebug=1, or roll back with  galaxie-release rollback"
+}
+
+go() {   # go <from tag> <to tag> <what>
+  local ft=$1 tt=$2 why=$3 fc tc
+  fc=$(fetch "$ft") || exit 1; tc=$(fetch "$tt") || exit 1
+  echo "$why: $ft -> $tt"
+  check "$fc" "$tc"
+  [ "$BAD" -gt 0 ] && die "$BAD file(s) are not what $ft has. Paste this output to Claude; nothing was changed."
+  if [ ${#PLAN_W[@]} -eq 0 ] && [ ${#PLAN_D[@]} -eq 0 ]; then echo "Nothing to write: the files are already $tt."
+  else
+    if [ $YES = 0 ]; then read -r -p "Update ${#PLAN_W[@]} file(s) and delete ${#PLAN_D[@]}? [y/N] " ok; [ "$ok" = y ] || die "not applied"; fi
+    mkdir -p "$BACKUPS"; BACKUP="$BACKUPS/before-$tt-$(date +%Y%m%d-%H%M%S).tgz"
+    local keep=(); for p in "${PLAN_W[@]}" "${PLAN_D[@]}"; do [ -f "$SITE/$p" ] && keep+=("$p"); done
+    printf '%s\n' "${PLAN_W[@]}" > "$BACKUP.written.txt"
+    (cd "$SITE" && tar czf "$BACKUP" -T <(printf '%s\n' "${keep[@]}") 2>/dev/null) || tar czf "$BACKUP" -T /dev/null
+    echo "backup: $BACKUP"
+    write_files "$tc"
+    echo "written: ${#PLAN_W[@]}   deleted: ${#PLAN_D[@]}"
+  fi
+  echo "$tt $tc $(date -u +%FT%TZ) $why from $ft" >> "$STATE/history"
+  echo "$tt $tc" > "$STATE/current"
+  stamp "$tt"
+  if [ $WEB = 1 ]; then clearcache; smoke; fi
+  echo "The blog is at $tt. Sign in and open $URL/index.cfm?reinit=1 once."
+}
+
+case "$CMD" in
+  setup)
+    [ -d "$GITDIR" ] && { echo "Already set up: $GITDIR"; exit 0; }
+    case "$HOME_DIR/" in "$SITE"/*) die "HOME_DIR must be outside the website folder";; esac
+    mkdir -p "$STATE" "$BACKUPS"; git init -q --bare "$GITDIR" || die "git init failed (is git installed?)"
+    echo "Set up $GITDIR (releases from $REMOTE). Next: galaxie-release adopt <the tag that matches this blog>";;
+  verify) need_setup; need_tag; c=$(fetch "$TAG") || exit 1; verify "$TAG" "$c";;
+  adopt)
+    need_setup; need_tag; c=$(fetch "$TAG") || exit 1; verify "$TAG" "$c"
+    if [ "$VERIFY_BAD" -gt 0 ]; then die "the blog's files are not exactly $TAG. Paste the output to Claude; nothing was recorded."; fi
+    echo "$TAG $c $(date -u +%FT%TZ) adopted" >> "$STATE/history"; echo "$TAG $c" > "$STATE/current"; stamp "$TAG"
+    echo "Recorded: this blog is at $TAG. From now on:  galaxie-release check <next tag>";;
+  check)
+    need_setup; need_tag; cur=$(current); [ -n "$cur" ] || die "no release recorded yet: run  galaxie-release adopt <tag>"
+    fc=$(fetch "$cur") || exit 1; tc=$(fetch "$TAG") || exit 1
+    echo "The blog is at $cur. Checking an update to $TAG (changes nothing)"; check "$fc" "$tc"
+    [ "$BAD" -gt 0 ] && echo "STOP: paste this output to Claude" || echo "OK to apply:  galaxie-release apply $TAG";;
+  apply)
+    need_setup; need_tag; cur=$(current); [ -n "$cur" ] || die "no release recorded yet: run  galaxie-release adopt <tag>"
+    [ "$cur" = "$TAG" ] && { echo "Already at $TAG."; exit 0; }
+    go "$cur" "$TAG" "apply";;
+  rollback)
+    need_setup; cur=$(current); [ -n "$cur" ] || die "no release recorded yet"
+    prev=$(awk -v c="$cur" '$1!=c {p=$1} END {print p}' "$STATE/history")
+    [ -n "$TAG" ] && prev=$TAG
+    [ -n "$prev" ] || die "there is no release before $cur in the history"
+    go "$cur" "$prev" "rollback";;
+  status)
+    cur=$(current); echo "Blog: $SITE ($URL)"; echo "Release: ${cur:-none recorded}"
+    [ -f "$STATE/history" ] && { echo "History (newest last):"; tail -n 10 "$STATE/history" | sed 's/^/  /'; };;
+  clear) clearcache;;
+  *) sed -n '2,20p' "$0";;
+esac
