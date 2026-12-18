@@ -1333,14 +1333,16 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 		if (len(application.BlogOptionDbObj.getMonthsToRetainVisitorLog())) {
 			application.monthsToRetainVisitorLog = application.BlogOptionDbObj.getMonthsToRetainVisitorLog();
 		} else {
-			application.monthsToRetainVisitorLog = 1;
+			// 12 months unless set (owner, 2026-12-18; it was 1): the indexes keep a year of visits fast, and the Statistics summary keeps the charts' history anyway.
+			application.monthsToRetainVisitorLog = 12;
 		}
 
 		// The admin log saves all logins. This table should not have a lot of records compared to the visitor logs and can be set higher
 		if (len(application.BlogOptionDbObj.getMonthsToRetainAdminLog())) {
 			application.monthsToRetainAdminLog = application.BlogOptionDbObj.getMonthsToRetainAdminLog();
 		} else {
-			application.monthsToRetainAdminLog = 12;
+			// 6 months unless set (owner, 2026-12-18; it was 12).
+			application.monthsToRetainAdminLog = 6;
 		}
 
 

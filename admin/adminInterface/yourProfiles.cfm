@@ -37,6 +37,16 @@ and the structured data (models/services/SocialProfiles.cfc). The networks' rows
 	/* The same padding on every row: the theme pads a k-alt cell and not a k-content one, which made every other row's box start further right. */
 	#yourProfiles tr[data-key] > td, #yourProfiles tr[data-ig="pfshow"]:not(.blockSpacer):not(.igButtonRow) > td { padding: 8px 6px !important; }
 	#yourProfiles .pfName { white-space: nowrap; }
+	/* Drag a row by its handle (2026-12-18, owner); the arrows do the same. touch-action: a finger on the handle drags instead of scrolling. */
+	#yourProfiles .pfGrip { float: left; padding: 6px 8px; margin: -6px 4px -6px 0; cursor: grab; opacity: .55; touch-action: none; -webkit-user-select: none; user-select: none; }
+	#yourProfiles .pfGrip:hover { opacity: 1; }
+	#yourProfiles .pfName .pfGrip i { width: auto; margin: 0; }
+	/* Where the row will land: a line in the theme's primary color. */
+	#yourProfiles tr.pfDrop > td { padding: 0 !important; }
+	#yourProfiles .pfDropLine { display: block; box-sizing: border-box; width: 100%; height: 6px; min-height: 0; padding: 0; margin: 2px 0; border: 0; border-radius: 3px; }
+	/* What follows the pointer. Outside #yourProfiles: Kendo puts it on the body. */
+	.pfDragHint { display: flex; align-items: center; gap: 8px; padding: 8px 14px; max-width: min(420px, 60vw); box-sizing: border-box; border-radius: 4px; box-shadow: 0 4px 14px rgba(0,0,0,.35); cursor: grabbing; }
+	.pfDragHint span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 	#yourProfiles .pfName i { width: 1.25em; text-align: center; margin-right: 4px; }
 	#yourProfiles .pfLine { display: flex; align-items: center; gap: 6px; max-width: 95%; }
 	#yourProfiles .pfLine .k-textbox { flex: 1 1 auto; min-width: 0; width: auto; }
@@ -53,6 +63,7 @@ and the structured data (models/services/SocialProfiles.cfc). The networks' rows
 	#yourProfiles .pfProblem { display: block; max-width: 95%; margin-top: 4px; color: #c0392b; }
 	@media (max-width: 640px) {
 		#yourProfiles .pfName span.pfLabel { display: none; }
+		.pfDragHint span { display: none; }
 	}
 	/* Custom feeds (2026-12-14): one row a feed, its name on the left; on the right its name, address, categories and tags, whole posts
 	   or summaries and Show on the site, then how many posts it has and its buttons. The same padding on every row, as for Your profiles. */
@@ -73,7 +84,7 @@ and the structured data (models/services/SocialProfiles.cfc). The networks' rows
 	<tr data-ig="pfintro"><td colspan="2" class="#igPfClass#">
 		<span class="k-form-hint" style="display: block; margin-bottom: 6px;">The blog's own accounts, shown in the header, the sidebar Follow box and the menu's #encodeForHtml(pfFollowLabel)#. People's own profiles go on their user profile and show in their bio.</span>
 		Galaxie also tells Mastodon and search engines that these accounts are the blog's. Type the address, or just the name: <em>@you@mastodon.social</em>, <em>you.bsky.social</em> or a
-		GitHub name each become the full address when you save. Leave a site empty to skip it. The arrows set the order they're shown in.
+		GitHub name each become the full address when you save. Leave a site empty to skip it. Drag a row by its handle, or use the arrows, to set the order they're shown in.
 		<span class="k-form-hint" style="display: block; margin-top: 6px;">The first #pfPodMax# you fill in show in the Follow box; the menu's #encodeForHtml(pfFollowLabel)# submenu has them all.</span>
 	</td></tr>
 	<tr data-ig="pfloading"><td colspan="2" class="#igPfClass#"><div class="igEmpty" id="pfLoading">Loading...</div></td></tr>
@@ -154,7 +165,7 @@ and the structured data (models/services/SocialProfiles.cfc). The networks' rows
 			var id = "pfUrl_" + n.key;
 			var spacer = $('<tr class="blockSpacer"><td colspan="2" class="border"></td></tr>').attr("data-ig", "pf-" + n.key);
 			var row = $("<tr></tr>").attr({ "data-ig": "pf-" + n.key, "data-key": n.key });
-			var name = $('<td align="right" valign="top" class="pfName"></td>').append($('<label></label>').attr({ "for": id, "title": n.label })
+			var name = $('<td align="right" valign="top" class="pfName"></td>').append($('<span class="pfGrip" aria-hidden="true" title="Drag to change the order"><i class="fas fa-grip-vertical"></i></span>'), $('<label></label>').attr({ "for": id, "title": n.label })
 				.append($('<i aria-hidden="true"></i>').addClass(n.icon), $('<span class="pfLabel"></span>').text(n.label)));
 			var input = $('<input type="text" class="k-textbox pfUrl" maxlength="300" autocomplete="off" spellcheck="false">').attr({ id: id, placeholder: "https://", "aria-label": n.label + " profile" }).val(n.url);
 			var line = $('<div class="pfLine"></div>').append(input,
@@ -179,6 +190,7 @@ and the structured data (models/services/SocialProfiles.cfc). The networks' rows
 		$("#pfFollowMenuHint").text(where ? "All of them are in the menu " + where + ", in a submenu named " + settings.followLabel + ". Configure Menu moves it or takes it out." : "The " + settings.followLabel + " submenu is off. Configure Menu puts it back.");
 		pfSyncArrows();
 		pfRecolor();
+		pfSortable();
 	}
 	// The first row has no Up, the last no Down. A filled-in row past the first five is marked: it isn't in the Follow box.
 	function pfSyncArrows() {
@@ -207,7 +219,41 @@ and the structured data (models/services/SocialProfiles.cfc). The networks' rows
 		if (step < 0) { other.first().before(rows); } else { other.last().after(rows); }
 		pfSyncArrows();
 		pfRecolor();
+		pfDirty = true;
 		rows.not(".blockSpacer").find(step < 0 ? ".pfUp" : ".pfDown").filter(":enabled").focus();
+	}
+	// Dragging a row by its handle (2026-12-18, owner). Only the networks' rows are sorted; the line above each one is put back with
+	// it here. No axis: that setting of Kendo's needs the rows right next to each other. The order is read from the rows, as with the arrows (pfOrder), so Save stores the same thing.
+	// Esc while dragging puts the row back (Kendo, when the key comes up); without this it closed the Blog Options window too.
+	function pfEsc(e) { if (e.key === "Escape") { e.stopImmediatePropagation(); e.preventDefault(); } }
+	function pfSettle() {
+		document.removeEventListener("keydown", pfEsc, true);
+		$('#yourProfiles tr[data-key]').each(function () {
+			var row = $(this);
+			row.before(pfRowsOf(row.attr("data-key")).filter(".blockSpacer").show());
+		});
+		pfSyncArrows();
+		pfRecolor();
+	}
+	function pfSortable() {
+		var body = $('#yourProfiles table.pfTable > tbody');
+		if (!$.fn.kendoSortable || body.data("kendoSortable")) { return; }
+		body.kendoSortable({
+			filter: "tr[data-key]", handler: ".pfGrip, .pfGrip i", cursor: "grabbing", autoScroll: true,
+			placeholder: function () { return $('<tr class="pfDrop"><td colspan="2"><div class="pfDropLine k-button k-primary"></div></td></tr>'); },
+			hint: function (row) {
+				return $('<div class="pfDragHint k-content"></div>').append($('<i class="fas fa-grip-vertical" aria-hidden="true"></i>'), row.find(".pfName label i").clone(),
+					$("<b></b>").text(row.find(".pfLabel").text()), $("<span></span>").text(row.find(".pfUrl").val()));
+			},
+			start: function (e) {
+				document.addEventListener("keydown", pfEsc, true);
+				pfRowsOf(e.item.attr("data-key")).filter(".blockSpacer").hide();
+			},
+			change: function () { pfDirty = true; },
+			// Kendo moves the row after these two.
+			end: function () { setTimeout(pfSettle, 0); },
+			cancel: function () { setTimeout(pfSettle, 0); }
+		});
 	}
 	// Post to social media's follow prompt adds a profile (2026-12-14): it draws this section again.
 	window.galaxieReloadProfiles = function () { pfLoad(); };
