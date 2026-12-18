@@ -737,6 +737,9 @@ for the passkey prompt above. --->
 				<cfsilent>
 					<cfscript>
 						homeGroups = [
+						/* Statistics first (owner, 2026-12-18: "the statistics icon should be the very first icon on the page"). A card of its own
+						that opens the window straight away (window), not a group page with one icon. It stays in Logs too. */
+						{ key: "statistics", name: "Statistics", image: "/images/icons/statistics.png", what: "Visits, reads and where people came from", icons: "Statistics", window: 138 },
 						{ key: "posts", name: "Posts, Pages and Comments", image: "/images/icons/posts.png", what: "Write and organize", icons: "addPost,Posts,CreatePage,Pages,Comments,Documents,Scenes,CreatePageCollection,ConfigurePageCollections,Categories,Tags" },
 						/* Look and Layout split in two (owner, 2026-12-09: the home page and menu were hard to find): Look is how the site looks,
 						Home Page and Menu is what is on it. Page Collections show in Posts too. The tile's picture is the owner's homePage.gif. Renamed Themes (owner, 2026-12-10); its key stays "look". */
@@ -980,7 +983,7 @@ for the passkey prompt above. --->
 								}
 							</cfscript>
 							<cfif groupCount>
-							<button type="button" class="adminHomeTile adminHomeGroup k-content" data-group="#group.key#">
+							<button type="button" class="adminHomeTile adminHomeGroup k-content" data-group="#group.key#"<cfif structKeyExists(group, "window")> data-window="#group.window#"</cfif>>
 								<img src="#application.baseUrl##group.image#" alt="">
 								<span class="adminHomeName">#group.name#</span>
 								<cfif len(group.what)><span class="adminHomeWhat">#group.what#</span></cfif>
@@ -1271,7 +1274,11 @@ for the passkey prompt above. --->
 						<!--- No page loads: a group is shown in place, and the address changes only after the #, so the browser's Back
 						button returns to the home view and a refresh keeps the group open. --->
 						Array.prototype.forEach.call(document.querySelectorAll(".adminHomeGroup"), function (b) {
-							b.addEventListener("click", function () { window.history.pushState(null, "", "#group-" + b.getAttribute("data-group")); show(); window.scrollTo(0, 0); });
+							b.addEventListener("click", function () {
+								// A card that is one window (Statistics, 2026-12-18) opens it.
+								if (b.getAttribute("data-window")) { createAdminInterfaceWindow(Number(b.getAttribute("data-window"))); return; }
+								window.history.pushState(null, "", "#group-" + b.getAttribute("data-group")); show(); window.scrollTo(0, 0);
+							});
 						});
 						Array.prototype.forEach.call(document.querySelectorAll(".adminHomeBack"), function (a) {
 							a.addEventListener("click", function (e) { e.preventDefault(); window.history.replaceState(null, "", window.location.pathname + window.location.search); show(); });
