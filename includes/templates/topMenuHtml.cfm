@@ -1,10 +1,10 @@
 	<cfset menuDivName = "fixedNavMenu">
 	<!--- Follow icons at the right side of the header (owner, 2026-12-16: "on the right side of the header if there [are] two or less"):
-	the blog's profiles on other sites, with "Show icons in the menu" ticked in Your profiles: the first two
+	the blog's profiles on other sites, with "Icons in the header" ticked in Blog Options, Site's social accounts: the first two
 	(models/services/SocialProfiles.cfc getMenuIcons), on computers only. Once in the bar that shows when scrolling, once in the header.
 	Round, in each network's color, as on CfBlogs (owner, 2026-12-17: "the icons are not on the header, like cfblogs"). The script in
 	topMenu.cfm puts them level with the menu, or with the blog's name when the menu needs the room, or leaves them out when neither has
-	room: About, Follow us on always has every profile. --->
+	room: the menu's Follow us on, its own choice, has every profile. --->
 	<cfsilent>
 	<cfscript>
 		headerFollow = [];

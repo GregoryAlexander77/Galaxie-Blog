@@ -179,7 +179,7 @@ component displayName="Integrations" extends="ApiBase" output="false" hint="Outg
 		return answer(application.blog.socialProfiles.answerFollowPrompt(arguments.key, arguments.add, left(arguments.url, 500), arguments.offered));
 	}
 
-	remote string function saveProfiles(string csrfToken = "", string urls = "{}", string order = "", boolean inMenu = false, boolean followNames = false, boolean followPod = false) returnformat="plain" output="false" hint="Saves the profiles (urls: JSON, { key: what was typed }), their order (a list of keys) and the switches. { success, message, problems, settings }." {
+	remote string function saveProfiles(string csrfToken = "", string urls = "{}", string order = "", boolean inMenu = false, boolean followNames = false, boolean followPod = false, string followMenu = "") returnformat="plain" output="false" hint="Saves the profiles (urls: JSON, { key: what was typed }), their order (a list of keys) and the switches (inMenu: icons in the header; followMenu: the Follow us on submenu, true or false, blank leaves it as it is). { success, message, problems, settings }." {
 		var typed = {};
 		var result = {};
 		if (not allowed(arguments.csrfToken)) {
@@ -196,7 +196,7 @@ component displayName="Integrations" extends="ApiBase" output="false" hint="Outg
 		if (not isStruct(typed)) {
 			typed = {};
 		}
-		result = application.blog.socialProfiles.save(typed, arguments.order, arguments.inMenu, arguments.followNames, arguments.followPod);
+		result = application.blog.socialProfiles.save(typed, arguments.order, arguments.inMenu, arguments.followNames, arguments.followPod, arguments.followMenu);
 		result[ "settings" ] = application.blog.socialProfiles.getForAdmin();
 		return answer(result);
 	}

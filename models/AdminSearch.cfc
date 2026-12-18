@@ -477,7 +477,7 @@ Webhooks, API and tokens, and a card for each plugin that has one, eg. Post to s
 fields inside a plugin's card, read from its settings.cfm, so a part added there is found without a change here. A result opens
 Integrations (window 133) at that section. A plugin that is installed but off says so: it is turned on in Plugins. */
 variables.integrationWords = {
-	"profiles": "your profiles site's social accounts follow us on social links rel me sameas mastodon bluesky facebook x twitter linkedin github youtube instagram threads nextdoor",
+	"profiles": "your profiles site's social accounts follow us on social links icons in the header menu submenu rel me sameas mastodon bluesky facebook x twitter linkedin github youtube instagram threads nextdoor",
 	"feeds": "custom feeds rss feed atom subscribe reader category tag photography",
 	"webhooks": "webhooks webhook zapier make slack discord notify outgoing",
 	"api": "api tokens token keys ai claude assistant mcp programs approvals",

@@ -6,10 +6,11 @@
 	The blog's own accounts elsewhere: Mastodon or another fediverse server, Bluesky, Facebook, Nextdoor, X, LinkedIn, GitHub, YouTube and so on.
 	The owner fills them in under Blog Options > Site's social accounts (admin/adminInterface/yourProfiles.cfm, api/Integrations.cfc), in the
 	order they want them shown. Galaxie then shows them:
-	- as round icons in each network's color (as on CfBlogs; owner, 2026-12-17) at the right side of the header, and of the bar that shows when scrolling, when "Show icons in the menu" is ticked, on
+	- as round icons in each network's color (as on CfBlogs; owner, 2026-12-17) at the right side of the header, and of the bar that shows when scrolling, when "Icons in the header" is ticked, on
 	  computers only, the first two (variables.menuIconMax, getMenuIcons; includes/templates/topMenuHtml.cfm);
-	- all of them, with their names, in a "Follow us on" submenu under About (or under Menu, or not at all: Configure Menu sets it,
-	  getFollowMenu, saveFollowMenu), on computers and phones;
+	- all of them, with their names, in a "Follow us on" submenu under About (or under Menu: Configure Menu sets it,
+	  getFollowMenu, saveFollowMenu), on computers and phones. Turned on and off on its own, apart from the header's icons (owner,
+	  2026-12-18): "Follow us on" in the menu, here, or Not in the menu in Configure Menu; both are the one setting profilesFollowMenu;
 	- in a Follow box in the sidebar, a pod like the others, the first five (variables.podMax, getPodProfiles;
 	  includes/templates/content/pods/index.cfm, content template followPod, shown or hidden here or in Themes > Content);
 	- not in the footer: the row of icons there was taken out (owner, 2026-12-16: "they seem awkward and a bit lonely there");
@@ -22,7 +23,7 @@
 	becomes https://mastodon.social/@user, a Bluesky handle https://bsky.app/profile/handle, a GitHub name https://github.com/name.
 
 	Settings in BlogEventSetting (post 0), like Blog Options' Sharing and Live Updates, so there's no table to add: profileUrl_<key>
-	for each network, profileOrder (the keys in the owner's order), profilesInMenu and profilesFollowNames (1 or 0), profilesFollowMenu (about, menu or off) and profilesFollowLabel. Read once into
+	for each network, profileOrder (the keys in the owner's order), profilesInMenu (the icons in the header) and profilesFollowNames (1 or 0), profilesFollowMenu (about, menu or off), profilesFollowMenuPlace (where it was before it was turned off) and profilesFollowLabel. Read once into
 	application.galaxieProfiles and kept until they are saved. Reached as application.blog.socialProfiles.
 
 	Suggestions: what the blog's own settings know, shown as a hint with a Use this button and never saved by themselves (owner,
@@ -107,7 +108,7 @@ component displayName="SocialProfiles" output="false" hint="Your profiles (2026-
 		return getSettings().inMenu and arrayLen(getSettings().profiles) gt 0;
 	}
 
-	public array function getMenuIcons() output="false" hint="The icons at the right side of the header: the first two profiles in the owner's order, when Show icons in the menu is ticked. About > Follow us on has them all. The header leaves them out on phones." {
+	public array function getMenuIcons() output="false" hint="The icons at the right side of the header: the first two profiles in the owner's order, when Icons in the header is ticked. The header leaves them out on phones." {
 		var all = getProfiles();
 		if (not getSettings().inMenu) {
 			return [];
@@ -136,8 +137,23 @@ component displayName="SocialProfiles" output="false" hint="Your profiles (2026-
 		return variables.podMax;
 	}
 
+	public string function getFollowMenuPlace() output="false" hint="about or menu: where the Follow us on submenu is, or, when it's off, where it goes when it's turned on again." {
+		var place = getSettings().followMenu;
+		if (place eq "off") {
+			place = application.events.getSetting(0, "profilesFollowMenuPlace", "about") eq "menu" ? "menu" : "about";
+		}
+		return place;
+	}
+
+	private void function saveFollowMenuPlace(required string place) output="false" hint="about, menu or off. Off remembers where it was." {
+		if (arguments.place eq "off") {
+			application.events.setSetting(0, "profilesFollowMenuPlace", getFollowMenuPlace());
+		}
+		application.events.setSetting(0, "profilesFollowMenu", arguments.place);
+	}
+
 	public void function saveFollowMenu(required string place, string label = "") output="false" hint="From Configure Menu: where the Follow us on submenu goes (about, menu or off) and its name (blank for Follow us on). The caller clears the menu cache." {
-		application.events.setSetting(0, "profilesFollowMenu", listFindNoCase("about,menu,off", arguments.place) ? lCase(arguments.place) : "about");
+		saveFollowMenuPlace(listFindNoCase("about,menu,off", arguments.place) ? lCase(arguments.place) : "about");
 		application.events.setSetting(0, "profilesFollowLabel", left(trim(arguments.label), 50));
 		structDelete(application, "galaxieProfiles");
 	}
@@ -146,7 +162,7 @@ component displayName="SocialProfiles" output="false" hint="Your profiles (2026-
 	 * @hint For the Integrations window: every network in the owner's order, each with its saved address and a suggestion, and the switches.
 	 */
 	public struct function getForAdmin() output="false" {
-		var out = { "networks": [], "inMenu": javaCast("boolean", getSettings().inMenu), "followNames": javaCast("boolean", getSettings().followNames), "followPod": javaCast("boolean", isFollowPodShown()), "menuIconMax": javaCast("int", variables.menuIconMax), "podMax": javaCast("int", variables.podMax), "followMenu": getSettings().followMenu, "followLabel": getSettings().followLabel, "saved": javaCast("boolean", hasSaved()) };
+		var out = { "networks": [], "inMenu": javaCast("boolean", getSettings().inMenu), "followNames": javaCast("boolean", getSettings().followNames), "followPod": javaCast("boolean", isFollowPodShown()), "menuIconMax": javaCast("int", variables.menuIconMax), "podMax": javaCast("int", variables.podMax), "followMenu": getSettings().followMenu, "followMenuPlace": getFollowMenuPlace(), "followLabel": getSettings().followLabel, "saved": javaCast("boolean", hasSaved()) };
 		var suggestions = getSuggestions();
 		var key = "";
 		var network = "";
@@ -188,9 +204,9 @@ component displayName="SocialProfiles" output="false" hint="Your profiles (2026-
 	// ********************************************************************************************
 
 	/**
-	 * @hint Saves every network's address (urls: { key: what was typed }), their order (a list of keys), and the switches. Answers { success, message, problems: [{ key, message }], profiles: the saved addresses by key }.
+	 * @hint Saves every network's address (urls: { key: what was typed }), their order (a list of keys), and the switches (followMenu: true or false, or blank to leave the submenu as it is). Answers { success, message, problems: [{ key, message }], profiles: the saved addresses by key }.
 	 */
-	public struct function save(required struct urls, required string order, required boolean inMenu, required boolean followNames, required boolean followPod) output="false" {
+	public struct function save(required struct urls, required string order, required boolean inMenu, required boolean followNames, required boolean followPod, string followMenu = "") output="false" {
 		var result = { "success": true, "message": "Saved.", "problems": [], "profiles": {} };
 		var network = "";
 		var typed = "";
@@ -208,6 +224,9 @@ component displayName="SocialProfiles" output="false" hint="Your profiles (2026-
 		}
 		application.events.setSetting(0, "profileOrder", cleanOrder(arguments.order));
 		application.events.setSetting(0, "profilesInMenu", arguments.inMenu ? "1" : "0");
+		if (isBoolean(arguments.followMenu)) {
+			saveFollowMenuPlace(arguments.followMenu ? getFollowMenuPlace() : "off");
+		}
 		application.events.setSetting(0, "profilesFollowNames", arguments.followNames ? "1" : "0");
 		application.events.setSetting(0, "profilesSaved", "1");
 		structDelete(application, "galaxieProfiles");
