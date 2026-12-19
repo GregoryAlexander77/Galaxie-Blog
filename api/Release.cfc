@@ -1,8 +1,8 @@
 /*
 	Release approval (2026-12-19): what admin window 141 (admin/adminInterface/releaseApproval.cfm) and the admin home call, and the
 	one call the release updater makes. Only when releaseUpdater=yes is in config/galaxie.ini.cfm. See
-	models/services/ReleaseApproval.cfc. Every call but announce needs a signed-in user with Edit Server Settings and the page's CSRF
-	token; approving and lifting a hold also need a fresh second step (TwoStep.cfc, purpose "release").
+	models/services/ReleaseApproval.cfc. Every call but announce needs a signed-in user with Approve Releases (ApproveReleases, 2026-12-19c) and the page's CSRF
+	token; approving and lifting a hold also need a fresh second step (TwoStep.cfc, purpose "release"), unless releaseApprovalRelaxedUntil is in force.
 */
 component displayName="Release" extends="ApiBase" output="false" hint="Approving a release from the blog's admin (2026-12-19)." {
 
@@ -15,7 +15,7 @@ component displayName="Release" extends="ApiBase" output="false" hint="Approving
 	}
 
 	private string function gate(required string csrfToken) output="false" hint="Empty when the call may go on, otherwise the answer to send." {
-		secureFunction("EditServerSetting");
+		secureFunction("ApproveReleases");
 		if (not approval().enabled()) {
 			return answer({ "success": false, "message": "Release approval isn't switched on for this blog." });
 		}
@@ -31,7 +31,7 @@ component displayName="Release" extends="ApiBase" output="false" hint="Approving
 		if (len(stop)) { return stop; }
 		ra = approval();
 		return answer({
-			"success": true, "request": ra.pending(), "hold": ra.hold(), "fresh": ra.twoStep().isFresh("release"),
+			"success": true, "request": ra.pending(), "hold": ra.hold(), "fresh": ra.relaxed() or ra.twoStep().isFresh("release"), "relaxedUntil": ra.relaxedUntil(),
 			"hasCode": ra.twoStep().isOn(val(session.userId ?: 0)), "hasPasskey": ra.twoStep().hasPasskeys(val(session.userId ?: 0))
 		});
 	}

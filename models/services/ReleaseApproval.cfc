@@ -12,6 +12,13 @@
 	A hold (config/releaseHold.ini.cfm) makes the updater refuse every apply until it is lifted here; a rollback is never held.
 	Off unless switched on (owner, 2026-12-19: "can we put the setting in the blog ini so it's not seen at all?"): releaseUpdater=yes in
 	config/galaxie.ini.cfm. Without it nothing of this shows anywhere, the api refuses, and the updater doesn't ask.
+	Who answers (2026-12-19c, owner: "What should we call this approval?" ... "releases it is"): the Approve Releases capability
+	(ApproveReleases), made by ensureCapability() the first time the admin home opens with the switch on, and given to the Administrator
+	role once. It can be given to or taken from other roles in Roles like any other.
+	In a hurry (2026-12-19c, owner: "temporarily disable the need to use a two step auth and email by changing the ini"):
+	releaseApprovalRelaxedUntil=YYYY-MM-DD in config/galaxie.ini.cfm. Until the end of that day (UTC) Approve and lifting a hold need no
+	code or passkey, and no email is sent; the window says so in red. A date more than 31 days ahead is ignored, so it can't be left on
+	for good by mistake. With the site down, the updater's --no-approval (-NoApproval) skips the blog altogether and logs who used it.
 
 	config/Application.cfc answers 404 to every request in config, and the File Manager never shows or writes .ini.cfm files, so only
 	the server's own administrator and this page can write these files.
@@ -36,6 +43,78 @@ component output="false" hint="Approving a release from the blog's admin before 
 			return lCase(trim(getProfileString(variables.folder & "galaxie.ini.cfm", "default", "releaseUpdater"))) eq "yes";
 		} catch (any iniError) {
 			return false;
+		}
+	}
+
+	public string function relaxedUntil() output="false" hint="The date (yyyy-mm-dd) releaseApprovalRelaxedUntil names while it is in force: today or later (UTC), at most 31 days ahead. Empty otherwise." {
+		var text = "";
+		var until = "";
+		var today = "";
+		try {
+			text = trim(getProfileString(variables.folder & "galaxie.ini.cfm", "default", "releaseApprovalRelaxedUntil"));
+			if (not reFind("^\d{4}-\d{2}-\d{2}$", text)) {
+				return "";
+			}
+			until = createDate(listGetAt(text, 1, "-"), listGetAt(text, 2, "-"), listGetAt(text, 3, "-"));
+			today = utcNow();
+			today = createDate(year(today), month(today), day(today));
+			if (dateCompare(until, today, "d") lt 0 or dateDiff("d", today, until) gt 31) {
+				return "";
+			}
+			return dateFormat(until, "yyyy-mm-dd");
+		} catch (any iniError) {
+			return "";
+		}
+	}
+
+	public boolean function relaxed() output="false" hint="releaseApprovalRelaxedUntil is in force: no code or passkey, no email." {
+		return len(relaxedUntil()) gt 0;
+	}
+
+	public void function ensureCapability() output="false" hint="Makes the Approve Releases capability when the blog doesn't have it yet and gives it to the Administrator role, once, as Documents.cfc ensureCapability does. The admin home calls it while the switch is on. Never throws." {
+		var capability = "";
+		var admins = [];
+		var blogId = 0;
+		if (structKeyExists(application, "galaxieApproveReleasesChecked") or not enabled()) {
+			return;
+		}
+		try {
+			blogId = javaCast("int", application.BlogDbObj.getBlogId());
+			lock name="galaxieApproveReleases_#application.applicationName#" type="exclusive" timeout="20" {
+				capability = ormExecuteQuery("FROM Capability WHERE CapabilityName = :name", { name: "ApproveReleases" });
+				if (arrayLen(capability)) {
+					capability = capability[1];
+				} else {
+					transaction {
+						capability = entityNew("Capability");
+						capability.setCapabilityUuid(createUUID());
+						capability.setCapabilityName("ApproveReleases");
+						capability.setCapabilityUiLabel("Approve Releases");
+						capability.setCapabilityDescription("May approve or cancel an update the release updater is about to make on the server, and hold updates.");
+						capability.setDate(now());
+						entitySave(capability);
+					}
+				}
+				if (application.events.getSetting(0, "approveReleasesGiven", "") neq "yes") {
+					admins = ormExecuteQuery("FROM Role WHERE BlogRef.BlogId = :blogId AND RoleName = :name", { blogId: blogId, name: "Administrator" });
+					if (arrayLen(admins)) {
+						if (not arrayLen(ormExecuteQuery("FROM RoleCapability WHERE RoleRef = :role AND CapabilityRef = :capability", { role: admins[1], capability: capability }))) {
+							queryExecute("INSERT INTO RoleCapability (BlogRef, RoleRef, CapabilityRef, Date) VALUES (:blogId, :roleId, :capId, :now)", {
+								blogId: { value: blogId, cfsqltype: "integer" }, roleId: { value: admins[1].getRoleId(), cfsqltype: "integer" },
+								capId: { value: capability.getCapabilityId(), cfsqltype: "integer" }, now: { value: now(), cfsqltype: "timestamp" } });
+						}
+						application.events.setSetting(0, "approveReleasesGiven", "yes");
+					}
+					// The person who is signed in has it now, not only after signing in again.
+					if (structKeyExists(session, "roles") and structKeyExists(session, "capabilityList")) {
+						session.capabilityList = application.blog.users.getCapabilitiesByRole(session.roles, "capabilityList");
+						session.capabilityIdList = application.blog.users.getCapabilitiesByRole(session.roles, "capabilityIdList");
+					}
+				}
+				application.galaxieApproveReleasesChecked = now();
+			}
+		} catch (any capabilityError) {
+			cflog(file="galaxieBlogErrors", type="error", text="The Approve Releases capability couldn't be made: #capabilityError.message#");
 		}
 	}
 
@@ -122,9 +201,9 @@ component output="false" hint="Approving a release from the blog's admin before 
 
 	/* ---------- Who may ---------- */
 
-	public boolean function mayApprove() output="false" hint="Signed in, with Edit Server Settings (the owner and Administrators)." {
+	public boolean function mayApprove() output="false" hint="Signed in, with Approve Releases (ApproveReleases; Administrators get it when it is made)." {
 		try {
-			return enabled() and application.Udf.isLoggedIn() and application.blog.users.sessionMay("EditServerSetting");
+			return enabled() and application.Udf.isLoggedIn() and application.blog.users.sessionMay("ApproveReleases");
 		} catch (any checkError) {
 			return false;
 		}
@@ -145,7 +224,7 @@ component output="false" hint="Approving a release from the blog's admin before 
 	public struct function decide(required string id, required string decision) output="false" hint="Approve or cancel the waiting request. Approve needs a fresh second step. { success, message }" {
 		var req = pending();
 		if (not mayApprove()) {
-			return { "success": false, "message": "Only someone who may change the blog's server settings can answer this." };
+			return { "success": false, "message": "Only someone with Approve Releases can answer this." };
 		}
 		if (not listFind("approved,cancelled", arguments.decision)) {
 			return { "success": false, "message": "That isn't an answer." };
@@ -162,7 +241,7 @@ component output="false" hint="Approving a release from the blog's admin before 
 		if (arguments.decision eq "approved" and req.action eq "apply" and hold().on) {
 			return { "success": false, "message": "Updates are on hold. Lift the hold first." };
 		}
-		if (arguments.decision eq "approved" and not twoStep().isFresh("release")) {
+		if (arguments.decision eq "approved" and not relaxed() and not twoStep().isFresh("release")) {
 			return { "success": false, "fresh": true, "message": "Confirm it's you first: a code from your authenticator app, or a passkey." };
 		}
 		fileWrite(variables.answerFile, ";<cfabort>" & chr(10) & "[release]" & chr(10)
@@ -172,8 +251,8 @@ component output="false" hint="Approving a release from the blog's admin before 
 			& "user=" & reReplace(session.userName ?: "", "[\r\n=]", "", "all") & chr(10)
 			& "ip=" & reReplace(cgi.remote_addr, "[^0-9a-fA-F:.]", "", "all") & chr(10)
 			& "at=" & utcText(utcNow()) & chr(10), "utf-8");
-		cflog(file="galaxieRelease", type="information", text="#session.userName ?: '?'# #cgi.remote_addr# #arguments.decision# #req.action# #req.from# -> #req.to# (#req.commit#, request #req.id#)");
-		if (arguments.decision eq "approved") {
+		cflog(file="galaxieRelease", type="information", text="#session.userName ?: '?'# #cgi.remote_addr# #arguments.decision##relaxed() ? ' (relaxed, no second step)' : ''# #req.action# #req.from# -> #req.to# (#req.commit#, request #req.id#)");
+		if (arguments.decision eq "approved" and not relaxed()) {
 			twoStep().forgetFresh("release");
 		}
 		notifyOwner("Update " & arguments.decision & ": " & req.to,
@@ -183,14 +262,14 @@ component output="false" hint="Approving a release from the blog's admin before 
 
 	public struct function setHold(required boolean on) output="false" hint="Holds every update (apply) until lifted. Holding needs only the right; lifting needs a fresh second step. { success, message }" {
 		if (not mayApprove()) {
-			return { "success": false, "message": "Only someone who may change the blog's server settings can do this." };
+			return { "success": false, "message": "Only someone with Approve Releases can do this." };
 		}
 		if (arguments.on) {
 			fileWrite(variables.holdFile, ";<cfabort>" & chr(10) & "[release]" & chr(10) & "user=" & reReplace(session.userName ?: "", "[\r\n=]", "", "all") & chr(10) & "at=" & utcText(utcNow()) & chr(10), "utf-8");
 			cflog(file="galaxieRelease", type="information", text="#session.userName ?: '?'# #cgi.remote_addr# hold on");
 			return { "success": true, "message": "Updates are on hold. The updater refuses to apply anything until you lift the hold. A rollback still works." };
 		}
-		if (not twoStep().isFresh("release")) {
+		if (not relaxed() and not twoStep().isFresh("release")) {
 			return { "success": false, "fresh": true, "message": "Confirm it's you first: a code from your authenticator app, or a passkey." };
 		}
 		if (fileExists(variables.holdFile)) {
@@ -205,7 +284,7 @@ component output="false" hint="Approving a release from the blog's admin before 
 	public struct function announce(required string id) output="false" hint="Called by the updater (any visitor can call it, so it says nothing back): emails the owner a link to the waiting request, once per request." {
 		var req = pending();
 		var sentFor = "";
-		if (not req.waiting or req.id neq arguments.id) {
+		if (not req.waiting or req.id neq arguments.id or relaxed()) {
 			return { "success": true };
 		}
 		lock name="galaxieReleaseAnnounce" type="exclusive" timeout="5" throwOnTimeout="false" {
@@ -244,6 +323,9 @@ component output="false" hint="Approving a release from the blog's admin before 
 
 	private void function notifyOwner(required string subject, required string text) output="false" {
 		var owner = [];
+		if (relaxed()) {
+			return;
+		}
 		try {
 			owner = application.blog.users.getBlogOwner();
 			if (arrayLen(owner) and isValid("email", owner[1]["Email"] ?: "")) {

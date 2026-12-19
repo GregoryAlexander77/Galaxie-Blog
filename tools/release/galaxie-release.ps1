@@ -19,7 +19,8 @@ Settings (parameters; the defaults are gregoryalexander.com's):
     -CfAdminUser if the ColdFusion Administrator asks for a user name as well as a password
     -ApprovalMinutes how long apply and rollback wait for approval in the blog   15
 Options: -NoWeb (no cache clearing or smoke test), -Yes (don't ask; only with -NoApproval), -Repair (adopt only),
-    -NoApproval (don't wait for approval in the blog: for an emergency rollback when the blog is down).
+    -NoApproval (don't wait for approval in the blog: when the blog is down or a fix must go out now; for apply and rollback.
+    Who used it goes in the history and state\no-approval.log).
 Approval (2026-12-19): before apply or rollback writes a file, it asks the blog. It writes config\releaseRequest.ini.cfm, the blog
 emails the owner, and someone with Edit Server Settings approves or cancels it in the admin's approval window, after a code or a
 passkey. Only when the blog has releaseUpdater=yes in config\galaxie.ini.cfm; otherwise apply asks y/N here as before. Cancelled, or no answer in time: nothing is changed. A hold set there (config\releaseHold.ini.cfm) refuses every apply.
@@ -321,7 +322,7 @@ function Confirm-Step([string]$q) { if ($Yes) { return }; $a = Read-Host "$q [y/
 # ---------- approval in the blog (2026-12-19; models/services/ReleaseApproval.cfc)
 $ConfigDir = Join-Path $Site 'config'
 $ReqFile = Join-Path $ConfigDir 'releaseRequest.ini.cfm'; $AnsFile = Join-Path $ConfigDir 'releaseAnswer.ini.cfm'; $HoldFile = Join-Path $ConfigDir 'releaseHold.ini.cfm'
-$script:Approver = ''
+$script:Approver = ''; $script:Skipped = ''
 function Test-ApprovalOn {
 	$ini = Join-Path $ConfigDir 'galaxie.ini.cfm'
 	if (-not (Test-Path -LiteralPath $ini)) { return $false }
@@ -336,7 +337,12 @@ function Read-Ini([string]$path) {
 }
 function Remove-Approval { foreach ($f in @($ReqFile, $AnsFile)) { if (Test-Path -LiteralPath $f) { Remove-Item -LiteralPath $f -Force } } }
 function Wait-Approval([string]$what, [string]$ft, [string]$tt, [string]$tc) {
-	if ($NoApproval) { Write-Host 'approval: not asked (-NoApproval)'; return }
+	if ($NoApproval) {
+		$script:Skipped = "$([Environment]::UserDomainName)\$([Environment]::UserName)"
+		Write-Host "approval: not asked (-NoApproval, by $($script:Skipped); written to the history and state\no-approval.log)" -ForegroundColor Yellow
+		Add-Content -LiteralPath (Join-Path $State 'no-approval.log') -Value "$((Get-Date).ToUniversalTime().ToString('s'))Z $what $ft -> $tt by $($script:Skipped)"
+		return
+	}
 	if (-not (Test-Path -LiteralPath (Join-Path (Join-Path (Join-Path $Site 'models') 'services') 'ReleaseApproval.cfc'))) { Write-Host "approval: this blog has no approval window yet, so it isn't asked (it comes with the release that brings it)"; return }
 	if (-not (Test-ApprovalOn)) { Write-Host "approval: not switched on in this blog (releaseUpdater=yes in config\galaxie.ini.cfm), so it isn't asked"; return }
 	$old = Read-Ini $ReqFile
@@ -376,7 +382,7 @@ function Move-Release([string]$ft, [string]$tt, [string]$why) {
 	Write-Host "${why}: $ft -> $tt"
 	Invoke-Check $fc $tc
 	if ($script:Bad -gt 0) { Stop-Release "$($script:Bad) file(s) are not what $ft has. Paste this output to Claude; nothing was changed." }
-	if ($why -eq 'apply' -and (Test-Held)) { Stop-Release "updates are on hold in the blog (Blog Updates). Lift the hold at $($Url.TrimEnd('/'))/admin/?approveRelease=1; nothing was changed." }
+	if ($why -eq 'apply' -and (Test-Held)) { Stop-Release "updates are on hold in the blog (Blog Updates). Lift the hold at $($Url.TrimEnd('/'))/admin/?approveRelease=1 (or, with the blog down, remove $HoldFile); nothing was changed." }
 	$all = @($script:PlanW) + @($script:PlanD)
 	if ($all.Count -eq 0) { Write-Host "Nothing to write: the files are already $tt." }
 	else {
@@ -386,7 +392,7 @@ function Move-Release([string]$ft, [string]$tt, [string]$why) {
 		Write-Release $tc
 		Write-Host "written: $($script:PlanW.Count)   deleted: $($script:PlanD.Count)"
 	}
-	Add-Content -LiteralPath (Join-Path $State 'history') -Value ("$tt $tc $((Get-Date).ToUniversalTime().ToString('s'))Z $why from $ft" + $(if ($script:Approver) { " approved by $($script:Approver)" } else { '' }))
+	Add-Content -LiteralPath (Join-Path $State 'history') -Value ("$tt $tc $((Get-Date).ToUniversalTime().ToString('s'))Z $why from $ft" + $(if ($script:Approver) { " approved by $($script:Approver)" } else { '' }) + $(if ($script:Skipped) { " NO APPROVAL (-NoApproval) by $($script:Skipped)" } else { '' }))
 	Set-Content -LiteralPath (Join-Path $State 'current') -Value "$tt $tc"
 	Write-Stamp $tt
 	Finish-Web $all

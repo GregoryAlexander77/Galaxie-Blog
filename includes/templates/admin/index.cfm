@@ -36,6 +36,8 @@ at most once a day, one at a time, in the background. --->
 	currentUserRole = application.blog.users.getUserBlogRoles(session.userName, 'roleList');
 	// Manage Documents (2026-12-17): made, and given to Administrators, the first time anyone opens the admin home.
 	application.blog.getDocuments().ensureCapability();
+	// Approve Releases (2026-12-19c): made, and given to Administrators, the first time the admin home opens with releaseUpdater=yes.
+	try { createObject("component", application.modelsComponentPath & ".services.ReleaseApproval").init().ensureCapability(); } catch (any releaseCapabilityError) {}
 	// Return a list of capabilities. We need this to determine whether to show the log button that displays all of the user logins (by looking at the editUser capability)
 	currentUserCapabilityList = application.blog.users.getCapabilitiesByRole(currentUserRole, 'capabilityList');
 	// The privacy page (2026-10-31, Privacy.cfc): made once, the first time someone who may change the site's pages opens the admin
@@ -1494,7 +1496,7 @@ for the passkey prompt above. --->
 <!--- Approve an update (2026-12-19, owner: "I would prefer a popup window in a kendo window"): while the release updater on the server
 waits for an answer, window 141 opens by itself, here and from the emailed link (?approveRelease=1). The page asks every 15 seconds
 while it is in view, and opens the window once for each update; closed, it stays closed until the next one. Only with
-releaseUpdater=yes in config/galaxie.ini.cfm, for those who may change server settings (models/services/ReleaseApproval.cfc). --->
+releaseUpdater=yes in config/galaxie.ini.cfm, for those with Approve Releases (models/services/ReleaseApproval.cfc). --->
 <cfif application.blog.users.windowOpens(141)>
 	<cftry>
 		<cfset releaseHome = createObject("component", application.modelsComponentPath & ".services.ReleaseApproval").init()>

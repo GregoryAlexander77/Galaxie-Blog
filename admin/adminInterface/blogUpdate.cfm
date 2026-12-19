@@ -23,9 +23,11 @@
 		try {
 			releaseApproval = createObject("component", application.modelsComponentPath & ".services.ReleaseApproval").init();
 			releaseApprovalOn = releaseApproval.enabled();
+			releaseApproval.ensureCapability();
+			releaseRelaxedUntil = releaseApproval.relaxedUntil();
 			releaseRequest = releaseApproval.pending();
 			releaseHold = releaseApproval.hold();
-		} catch (any e) { releaseApprovalOn = false; releaseRequest = { waiting: false }; releaseHold = { on: false }; }
+		} catch (any e) { releaseApprovalOn = false; releaseRelaxedUntil = ""; releaseRequest = { waiting: false }; releaseHold = { on: false }; }
 	</cfscript>
 </cfsilent>
 
@@ -78,7 +80,7 @@
 		<cfif releaseRequest.waiting>
 			<blockquote class="k-notification-warning"><p><b>An update is waiting for your approval:</b> #encodeForHTML(releaseRequest.action eq "rollback" ? "roll back" : "update")# from #encodeForHTML(releaseRequest.from)# to #encodeForHTML(releaseRequest.to)#.</p></blockquote>
 		</cfif>
-		<p>Updates from the server's release updater wait for approval. <cfif releaseHold.on><b>Updates are on hold.</b></cfif></p>
+		<p>Updates from the server's release updater wait for approval (Approve Releases). <cfif releaseHold.on><b>Updates are on hold.</b></cfif><cfif len(releaseRelaxedUntil)> <b style="color: ##c00;">Relaxed until #encodeForHTML(releaseRelaxedUntil)#: no code or passkey, no email.</b></cfif></p>
 		<p><button type="button" class="k-button<cfif releaseRequest.waiting> k-primary</cfif>" onclick="createAdminInterfaceWindow(141);"><cfif releaseRequest.waiting>Approve or cancel it<cfelse>Approval and hold</cfif></button></p>
 	</div>
 	</cfif>

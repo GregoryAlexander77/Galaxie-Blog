@@ -19,7 +19,8 @@
 #   REMOTE   where releases come from          https://github.com/GregoryAlexander77/Galaxie-Blog.git
 #   APPROVAL_MINUTES  how long apply and rollback wait for approval in the blog   15
 # Options: --no-web (no cache clear or smoke test), --yes (apply without asking; only with --no-approval),
-#          --no-approval (don't wait for approval in the blog: for an emergency rollback when the blog is down).
+#          --no-approval (don't wait for approval in the blog: when the blog is down or a fix must go out now; for apply and rollback.
+#          Who used it goes in the history and state/no-approval.log).
 #
 # Approval (2026-12-19): before apply or rollback writes a file, it asks the blog. It writes config/releaseRequest.ini.cfm, the blog
 # emails the owner, and someone with Edit Server Settings approves or cancels it in the admin's approval window, after a code or a
@@ -35,7 +36,7 @@ APPROVAL_MINUTES=${APPROVAL_MINUTES:-15}
 GITDIR=$HOME_DIR/galaxie.git
 STATE=$HOME_DIR/state
 BACKUPS=$HOME_DIR/backups
-WEB=1; YES=0; REPAIR=0; APPROVAL=1; APPROVER=""; STEPS=""; PLAN_W=(); PLAN_D=(); ARGS=()
+WEB=1; YES=0; REPAIR=0; APPROVAL=1; APPROVER=""; SKIPPED=""; STEPS=""; PLAN_W=(); PLAN_D=(); ARGS=()
 for a in "$@"; do case "$a" in --no-web) WEB=0;; --yes) YES=1;; --repair) REPAIR=1;; --no-approval) APPROVAL=0;; *) ARGS+=("$a");; esac; done
 CMD=${ARGS[0]:-help}; TAG=${ARGS[1]:-}
 
@@ -208,7 +209,7 @@ asks_blog() { [ $APPROVAL = 1 ] && [ -f "$SITE/models/services/ReleaseApproval.c
 ini_get() { sed -n "s/^$2=//p" "$1" 2>/dev/null | head -n1 | tr -d '\r'; }
 approve() {   # approve <apply|rollback> <from tag> <to tag> <to commit> : returns when approved; stops the script otherwise
   local what=$1 ft=$2 tt=$3 tc=$4 id until ans who
-  if [ $APPROVAL = 0 ]; then echo "approval: not asked (--no-approval)"; return 0; fi
+  if [ $APPROVAL = 0 ]; then SKIPPED="${SUDO_USER:-$(id -un)}"; echo "approval: not asked (--no-approval, by $SKIPPED; written to the history and $STATE/no-approval.log)"; echo "$(date -u +%FT%TZ) $what $ft -> $tt by $SKIPPED" >> "$STATE/no-approval.log"; return 0; fi
   if [ ! -f "$SITE/models/services/ReleaseApproval.cfc" ]; then echo "approval: this blog has no approval window yet, so it isn't asked (it comes with the release that brings it)"; return 0; fi
   if ! approval_on; then echo "approval: not switched on in this blog (releaseUpdater=yes in config/galaxie.ini.cfm), so it isn't asked"; return 0; fi
   if [ -f "$REQ" ] && [ ! "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \> "$(ini_get "$REQ" until)" ]; then die "another update is already waiting for approval (until $(ini_get "$REQ" until)); answer or stop that one first"; fi
@@ -241,7 +242,7 @@ go() {   # go <from tag> <to tag> <what>
   echo "$why: $ft -> $tt"
   check "$fc" "$tc"
   [ "$BAD" -gt 0 ] && die "$BAD file(s) are not what $ft has. Paste this output to Claude; nothing was changed."
-  [ "$why" = apply ] && held && die "updates are on hold in the blog (Blog Updates). Lift the hold at $URL/admin/?approveRelease=1; nothing was changed."
+  [ "$why" = apply ] && held && die "updates are on hold in the blog (Blog Updates). Lift the hold at $URL/admin/?approveRelease=1 (or, with the blog down, remove $HOLD); nothing was changed."
   if [ ${#PLAN_W[@]} -eq 0 ] && [ ${#PLAN_D[@]} -eq 0 ]; then echo "Nothing to write: the files are already $tt."
   else
     if [ $YES = 0 ] && ! asks_blog; then read -r -p "Update ${#PLAN_W[@]} file(s) and delete ${#PLAN_D[@]}? [y/N] " ok; [ "$ok" = y ] || die "not applied"; fi
@@ -254,7 +255,7 @@ go() {   # go <from tag> <to tag> <what>
     write_files "$tc"
     echo "written: ${#PLAN_W[@]}   deleted: ${#PLAN_D[@]}"
   fi
-  echo "$tt $tc $(date -u +%FT%TZ) $why from $ft${APPROVER:+ approved by $APPROVER}" >> "$STATE/history"
+  echo "$tt $tc $(date -u +%FT%TZ) $why from $ft${APPROVER:+ approved by $APPROVER}${SKIPPED:+ NO APPROVAL (--no-approval) by $SKIPPED}" >> "$STATE/history"
   echo "$tt $tc" > "$STATE/current"
   stamp "$tt"
   if [ $WEB = 1 ]; then clearcache; smoke; fi
