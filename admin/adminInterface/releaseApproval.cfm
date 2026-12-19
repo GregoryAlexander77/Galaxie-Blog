@@ -32,7 +32,7 @@ config/galaxie.ini.cfm, to those with Approve Releases (ApproveReleases, 2026-12
 	<blockquote class="k-notification-info"><p>Approving updates is for those with Approve Releases (Administrators have it; it can be given to other roles in Roles).</p></blockquote>
 <cfelse>
 	<cfif len(raRelaxedUntil)>
-		<blockquote class="k-notification-error"><p><b>Relaxed until #encodeForHtml(raRelaxedUntil)#:</b> approving and lifting a hold need no code or passkey. Remove releaseApprovalRelaxedUntil from config/galaxie.ini.cfm to end it sooner.</p></blockquote>
+		<blockquote class="k-notification-error"><p><b>Relaxed until #encodeForHtml(raRelaxedUntil)#:</b> the next approval (or lift of the hold) needs no code or passkey. It is good once. End it sooner on the server with  galaxie-release quick off.</p></blockquote>
 	</cfif>
 	<cfif not len(raRequest.id)>
 		<blockquote class="k-notification-info"><p>No update is waiting for approval.</p></blockquote>

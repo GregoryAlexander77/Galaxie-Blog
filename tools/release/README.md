@@ -61,9 +61,11 @@ this shows in the blog, and `apply` asks y/N on the server as before.
 
 In a hurry:
 
-- `releaseApprovalRelaxedUntil=2026-12-19 18:00` (UTC, under `[default]` in `config/galaxie.ini.cfm`) keeps the Approve/Cancel
-  click but drops the code or passkey until then. A date alone means the end of that day (UTC). At most 24
-  hours ahead: a later time is ignored. The window shows it in red. Delete the line to end it sooner.
+- Quick mode: `galaxie-release quick [hours]` (`.\galaxie-release.ps1 quick [hours]`; 1 hour unless told, 24 at most) writes
+  `releaseApprovalRelaxedUntil=<UTC time>` under `[default]` in `config/galaxie.ini.cfm`. Until then the next Approve (or lift of
+  a hold) needs no code or passkey. It is good once: the blog marks that value used (`config/releaseRelaxedUsed.ini.cfm`), and
+  the updater takes the line out of the ini after the approval (a copy goes to `backups`). The window shows quick mode in red.
+  `quick off` ends it sooner. The line can also be typed by hand; a time more than 24 hours ahead is ignored.
 - `--no-approval` (`-NoApproval`) skips the blog altogether, for `apply` and `rollback`: when the blog is down or a fix must go
   out now. Who ran it goes in `state/history` and `state/no-approval.log`. A hold still refuses `apply`; with the blog down,
   remove `config/releaseHold.ini.cfm` on the server to lift it.

@@ -10,6 +10,8 @@ tools/release/galaxie-release (bash); tools/release/README.md says how it works.
     galaxie-release.ps1 apply <tag>            back up, update the files, stamp the build, clear the files from the template cache, smoke test
     galaxie-release.ps1 rollback               go back to the release before the current one (the same checks, backwards)
     galaxie-release.ps1 status                 the blog's release and its history
+    galaxie-release.ps1 quick [hours]          quick mode: the next approval needs no code or passkey, for 1 hour (or up to 24); good once
+    galaxie-release.ps1 quick off              quick mode off now
 
 Settings (parameters; the defaults are gregoryalexander.com's):
     -Site        the blog's folder         C:\inetpub\wwwroot\gregoryalexander.com\blog
@@ -336,6 +338,21 @@ function Read-Ini([string]$path) {
 	return $h
 }
 function Remove-Approval { foreach ($f in @($ReqFile, $AnsFile)) { if (Test-Path -LiteralPath $f) { Remove-Item -LiteralPath $f -Force } } }
+function Clear-QuickMode {
+	# A quick-mode approval is good once: take releaseApprovalRelaxedUntil out of galaxie.ini.cfm (owner, 2026-12-19: "and clear the date").
+	# Read and written as Latin-1, so every other byte of the file stays as it was.
+	$ini = Join-Path $ConfigDir 'galaxie.ini.cfm'
+	if (-not (Test-Path -LiteralPath $ini)) { return }
+	$enc = [Text.Encoding]::GetEncoding(28591)
+	$text = [IO.File]::ReadAllText($ini, $enc)
+	$new = [regex]::Replace($text, '(?im)^[ \t]*releaseApprovalRelaxedUntil[ \t]*=[^\r\n]*(\r?\n|$)', '')
+	if ($new -eq $text) { return }
+	New-Item -ItemType Directory -Force -Path $Backups | Out-Null
+	$copy = Join-Path $Backups ('galaxie.ini.cfm-' + (Get-Date).ToString('yyyyMMdd-HHmmss'))
+	Copy-Item -LiteralPath $ini -Destination $copy
+	[IO.File]::WriteAllText($ini, $new, $enc)
+	Write-Host "quick mode: used, so releaseApprovalRelaxedUntil is taken out of config\galaxie.ini.cfm (a copy is in $copy)"
+}
 function Wait-Approval([string]$what, [string]$ft, [string]$tt, [string]$tc) {
 	if ($NoApproval) {
 		$script:Skipped = "$([Environment]::UserDomainName)\$([Environment]::UserName)"
@@ -364,7 +381,7 @@ function Wait-Approval([string]$what, [string]$ft, [string]$tt, [string]$tc) {
 			$a = Read-Ini $AnsFile
 			if ($a['id'] -eq $id) {
 				$answered = $true
-				if ($a['answer'] -eq 'approved' -and $a['commit'] -eq $tc) { $script:Approver = $a['user']; Write-Host "approved by $($a['user']) at $($a['at'])" -ForegroundColor Green; return }
+				if ($a['answer'] -eq 'approved' -and $a['commit'] -eq $tc) { $script:Approver = $a['user']; Write-Host "approved by $($a['user']) at $($a['at'])" -ForegroundColor Green; if ($a['quick'] -eq 'yes') { Clear-QuickMode }; return }
 				Stop-Release "cancelled in the blog by $($a['user']); nothing was changed"
 			}
 			Start-Sleep -Seconds 2
@@ -459,5 +476,29 @@ switch ($Command) {
 		$h = Join-Path $State 'history'
 		if (Test-Path -LiteralPath $h) { Write-Host 'History (newest last):'; Get-Content -LiteralPath $h -Tail 10 | ForEach-Object { Write-Host "  $_" } }
 	}
-	default { Get-Content -LiteralPath $PSCommandPath -TotalCount 22 | Select-Object -Skip 1 | ForEach-Object { Write-Host $_ } }
+	'quick' {
+		# Quick mode (owner, 2026-12-19: "we probably can turn quick approval mode on via powershell too, right?"). Read and written
+		# as Latin-1, so every other byte of galaxie.ini.cfm stays as it was.
+		$h = if ($Tag) { $Tag } else { '1' }
+		if ($h -ne 'off' -and -not ($h -match '^\d+$' -and [int]$h -ge 1 -and [int]$h -le 24)) { Stop-Release 'quick takes a number of hours from 1 to 24, or off' }
+		$ini = Join-Path $ConfigDir 'galaxie.ini.cfm'
+		if (-not (Test-Path -LiteralPath $ini)) { Stop-Release "no $ini" }
+		if (-not (Test-ApprovalOn)) { Write-Host "NOTE: releaseUpdater=yes isn't in $ini, so the blog doesn't ask for approval and quick mode changes nothing" -ForegroundColor Yellow }
+		$enc = [Text.Encoding]::GetEncoding(28591)
+		$text = [IO.File]::ReadAllText($ini, $enc)
+		New-Item -ItemType Directory -Force -Path $Backups | Out-Null
+		Copy-Item -LiteralPath $ini -Destination (Join-Path $Backups ('galaxie.ini.cfm-' + (Get-Date).ToString('yyyyMMdd-HHmmss')))
+		$text = [regex]::Replace($text, '(?im)^[ \t]*releaseApprovalRelaxedUntil[ \t]*=[^\r\n]*(\r?\n|$)', '')
+		if ($h -eq 'off') { [IO.File]::WriteAllText($ini, $text, $enc); Write-Host 'quick mode: off'; break }
+		$until = (Get-Date).ToUniversalTime().AddHours([int]$h).ToString('yyyy-MM-dd HH:mm')
+		$nl = if ($text -match "`r`n") { "`r`n" } else { "`n" }
+		$m = [regex]::Match($text, '(?im)^[ \t]*\[default\][ \t]*(\r?\n|$)')
+		if ($m.Success) { $text = $text.Insert($m.Index + $m.Length, "releaseApprovalRelaxedUntil=$until$nl") }
+		else { $text = $text + $nl + "[default]$nl" + "releaseApprovalRelaxedUntil=$until$nl" }
+		[IO.File]::WriteAllText($ini, $text, $enc)
+		$used = Join-Path $ConfigDir 'releaseRelaxedUsed.ini.cfm'
+		if (Test-Path -LiteralPath $used) { Remove-Item -LiteralPath $used -Force }
+		Write-Host "quick mode: on until $until UTC, for one approval (no code or passkey). Turn it off sooner:  .\galaxie-release.ps1 quick off"
+	}
+	default { Get-Content -LiteralPath $PSCommandPath -TotalCount 24 | Select-Object -Skip 1 | ForEach-Object { Write-Host $_ } }
 }

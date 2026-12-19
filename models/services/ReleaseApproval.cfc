@@ -18,7 +18,12 @@
 	In a hurry (2026-12-19c, owner: "temporarily disable the need to use a two step auth and email by changing the ini"):
 	releaseApprovalRelaxedUntil=YYYY-MM-DD HH:mm (UTC; a date alone means the end of that day) in config/galaxie.ini.cfm. Until then
 	Approve and lifting a hold need no code or passkey; the window says so in red. At most 24 hours ahead
-	(owner: "max 1 day"); a later time is ignored, so it can't be left on by mistake. With the site down, the updater's --no-approval (-NoApproval) skips the blog altogether and logs who used it.
+	(owner: "max 1 day"); a later time is ignored, so it can't be left on by mistake. One use (2026-12-19g, owner: "once the approval
+	is made, can it turn the ini quick approve off?"): the first Approve or lift of a hold made without a second step writes the
+	setting's value to config/releaseRelaxedUsed.ini.cfm, and that value is ignored from then on. The blog never rewrites
+	galaxie.ini.cfm (it holds the database settings): the answer says quick=yes, and the updater, which runs as the server's
+	administrator, takes the releaseApprovalRelaxedUntil line out of galaxie.ini.cfm itself (owner: "and clear the date"). A new
+	time in the ini turns quick mode on again. With the site down, the updater's --no-approval (-NoApproval) skips the blog altogether and logs who used it.
 
 	config/Application.cfc answers 404 to every request in config, and the File Manager never shows or writes .ini.cfm files, so only
 	the server's own administrator and this page can write these files.
@@ -35,6 +40,7 @@ component output="false" hint="Approving a release from the blog's admin before 
 		variables.requestFile = variables.folder & "releaseRequest.ini.cfm";
 		variables.answerFile = variables.folder & "releaseAnswer.ini.cfm";
 		variables.holdFile = variables.folder & "releaseHold.ini.cfm";
+		variables.relaxedUsedFile = variables.folder & "releaseRelaxedUsed.ini.cfm";
 		return this;
 	}
 
@@ -66,10 +72,20 @@ component output="false" hint="Approving a release from the blog's admin before 
 			if (dateCompare(until, nowUtc) lte 0 or dateDiff("n", nowUtc, until) gt 24 * 60) {
 				return "";
 			}
+			// Used once already.
+			if (fileExists(variables.relaxedUsedFile) and (readIni(variables.relaxedUsedFile).value ?: "") eq text) {
+				return "";
+			}
 			return dateFormat(until, "yyyy-mm-dd") & " " & timeFormat(until, "HH:mm") & " UTC";
 		} catch (any iniError) {
 			return "";
 		}
+	}
+
+	private void function useRelaxed() output="false" hint="Quick mode is good for one approval: this value of releaseApprovalRelaxedUntil is ignored from now on." {
+		var text = trim(getProfileString(variables.folder & "galaxie.ini.cfm", "default", "releaseApprovalRelaxedUntil"));
+		fileWrite(variables.relaxedUsedFile, ";<cfabort>" & chr(10) & "[release]" & chr(10) & "value=" & reReplace(text, "[\r\n]", "", "all") & chr(10)
+			& "user=" & reReplace(session.userName ?: "", "[\r\n=]", "", "all") & chr(10) & "at=" & utcText(utcNow()) & chr(10), "utf-8");
 	}
 
 	public boolean function relaxed() output="false" hint="releaseApprovalRelaxedUntil is in force: no code or passkey." {
@@ -228,6 +244,7 @@ component output="false" hint="Approving a release from the blog's admin before 
 
 	public struct function decide(required string id, required string decision) output="false" hint="Approve or cancel the waiting request. Approve needs a fresh second step. { success, message }" {
 		var req = pending();
+		var quick = false;
 		if (not mayApprove()) {
 			return { "success": false, "message": "Only someone with Approve Releases can answer this." };
 		}
@@ -246,7 +263,8 @@ component output="false" hint="Approving a release from the blog's admin before 
 		if (arguments.decision eq "approved" and req.action eq "apply" and hold().on) {
 			return { "success": false, "message": "Updates are on hold. Lift the hold first." };
 		}
-		if (arguments.decision eq "approved" and not relaxed() and not twoStep().isFresh("release")) {
+		quick = arguments.decision eq "approved" and relaxed();
+		if (arguments.decision eq "approved" and not quick and not twoStep().isFresh("release")) {
 			return { "success": false, "fresh": true, "message": "Confirm it's you first: a code from your authenticator app, or a passkey." };
 		}
 		fileWrite(variables.answerFile, ";<cfabort>" & chr(10) & "[release]" & chr(10)
@@ -255,15 +273,19 @@ component output="false" hint="Approving a release from the blog's admin before 
 			& "answer=" & arguments.decision & chr(10)
 			& "user=" & reReplace(session.userName ?: "", "[\r\n=]", "", "all") & chr(10)
 			& "ip=" & reReplace(cgi.remote_addr, "[^0-9a-fA-F:.]", "", "all") & chr(10)
-			& "at=" & utcText(utcNow()) & chr(10), "utf-8");
-		cflog(file="galaxieRelease", type="information", text="#session.userName ?: '?'# #cgi.remote_addr# #arguments.decision##relaxed() ? ' (relaxed, no second step)' : ''# #req.action# #req.from# -> #req.to# (#req.commit#, request #req.id#)");
-		if (arguments.decision eq "approved" and not relaxed()) {
+			& "at=" & utcText(utcNow()) & chr(10)
+			& (quick ? "quick=yes" & chr(10) : ""), "utf-8");
+		cflog(file="galaxieRelease", type="information", text="#session.userName ?: '?'# #cgi.remote_addr# #arguments.decision##quick ? ' (quick mode, no second step; quick mode now used)' : ''# #req.action# #req.from# -> #req.to# (#req.commit#, request #req.id#)");
+		if (quick) {
+			useRelaxed();
+		} else if (arguments.decision eq "approved") {
 			twoStep().forgetFresh("release");
 		}
 		return { "success": true, "message": arguments.decision eq "approved" ? "Approved. The updater goes on within a few seconds; then open the blog with ?reinit=1 as usual." : "Cancelled. The updater stops without changing anything." };
 	}
 
-	public struct function setHold(required boolean on) output="false" hint="Holds every update (apply) until lifted. Holding needs only the right; lifting needs a fresh second step. { success, message }" {
+	public struct function setHold(required boolean on) output="false" hint="Holds every update (apply) until lifted. Holding needs only the right; lifting needs a fresh second step. {
+		var quick = false; success, message }" {
 		if (not mayApprove()) {
 			return { "success": false, "message": "Only someone with Approve Releases can do this." };
 		}
@@ -272,13 +294,17 @@ component output="false" hint="Approving a release from the blog's admin before 
 			cflog(file="galaxieRelease", type="information", text="#session.userName ?: '?'# #cgi.remote_addr# hold on");
 			return { "success": true, "message": "Updates are on hold. The updater refuses to apply anything until you lift the hold. A rollback still works." };
 		}
-		if (not relaxed() and not twoStep().isFresh("release")) {
+		quick = relaxed();
+		if (not quick and not twoStep().isFresh("release")) {
 			return { "success": false, "fresh": true, "message": "Confirm it's you first: a code from your authenticator app, or a passkey." };
 		}
 		if (fileExists(variables.holdFile)) {
 			fileDelete(variables.holdFile);
 		}
-		cflog(file="galaxieRelease", type="information", text="#session.userName ?: '?'# #cgi.remote_addr# hold off");
+		if (quick) {
+			useRelaxed();
+		}
+		cflog(file="galaxieRelease", type="information", text="#session.userName ?: '?'# #cgi.remote_addr# hold off#quick ? ' (quick mode, now used)' : ''#");
 		return { "success": true, "message": "The hold is lifted." };
 	}
 

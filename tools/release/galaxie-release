@@ -9,6 +9,8 @@
 #   galaxie-release apply <tag>           back up, update the files, stamp the build, clear the template cache, smoke test
 #   galaxie-release rollback              go back to the release before the current one (the same checks, backwards)
 #   galaxie-release status                the blog's release and its history
+#   galaxie-release quick [hours]         quick mode: the next approval needs no code or passkey, for 1 hour (or up to 24); good once
+#   galaxie-release quick off             quick mode off now
 #   galaxie-release clear                 only clear Lucee's template cache
 #
 # Settings (environment variables, or a file /root/galaxie-release/settings that sets them):
@@ -207,6 +209,13 @@ approval_on() { grep -qiE '^[[:space:]]*releaseUpdater[[:space:]]*=[[:space:]]*y
 held() { approval_on && [ -f "$HOLD" ]; }
 asks_blog() { [ $APPROVAL = 1 ] && [ -f "$SITE/models/services/ReleaseApproval.cfc" ] && approval_on; }
 ini_get() { sed -n "s/^$2=//p" "$1" 2>/dev/null | head -n1 | tr -d '\r'; }
+quick_off() {   # a quick-mode approval is good once: take releaseApprovalRelaxedUntil out of galaxie.ini.cfm (owner, 2026-12-19: "and clear the date")
+  local ini=$SITE/config/galaxie.ini.cfm tmp
+  grep -qiE '^[[:space:]]*releaseApprovalRelaxedUntil[[:space:]]*=' "$ini" 2>/dev/null || return 0
+  mkdir -p "$BACKUPS"; cp -p "$ini" "$BACKUPS/galaxie.ini.cfm-$(date +%Y%m%d-%H%M%S)"
+  tmp=$(mktemp); grep -viE '^[[:space:]]*releaseApprovalRelaxedUntil[[:space:]]*=' "$ini" > "$tmp"; cat "$tmp" > "$ini"; rm -f "$tmp"   # cat keeps the file's owner and rights
+  echo "quick mode: used, so releaseApprovalRelaxedUntil is taken out of config/galaxie.ini.cfm (a copy is in $BACKUPS)"
+}
 approve() {   # approve <apply|rollback> <from tag> <to tag> <to commit> : returns when approved; stops the script otherwise
   local what=$1 ft=$2 tt=$3 tc=$4 id until ans who
   if [ $APPROVAL = 0 ]; then SKIPPED="${SUDO_USER:-$(id -un)}"; echo "approval: not asked (--no-approval, by $SKIPPED; written to the history and $STATE/no-approval.log)"; echo "$(date -u +%FT%TZ) $what $ft -> $tt by $SKIPPED" >> "$STATE/no-approval.log"; return 0; fi
@@ -227,7 +236,9 @@ approve() {   # approve <apply|rollback> <from tag> <to tag> <to commit> : retur
     if [ -f "$ANS" ] && [ "$(ini_get "$ANS" id)" = "$id" ]; then
       ans=$(ini_get "$ANS" answer)
       if [ "$ans" = approved ] && [ "$(ini_get "$ANS" commit)" = "$tc" ]; then
-        APPROVER="$(ini_get "$ANS" user)"; echo "approved by $APPROVER at $(ini_get "$ANS" at)"; rm -f "$REQ" "$ANS"; trap - INT TERM; return 0
+        APPROVER="$(ini_get "$ANS" user)"; echo "approved by $APPROVER at $(ini_get "$ANS" at)"
+        [ "$(ini_get "$ANS" quick)" = yes ] && quick_off
+        rm -f "$REQ" "$ANS"; trap - INT TERM; return 0
       fi
       who=$(ini_get "$ANS" user); rm -f "$REQ" "$ANS"; trap - INT TERM; die "cancelled in the blog by $who; nothing was changed"
     fi
@@ -306,5 +317,17 @@ case "$CMD" in
     held && echo "Updates: on hold in the blog"
     [ -f "$STATE/history" ] && { echo "History (newest last):"; tail -n 10 "$STATE/history" | sed 's/^/  /'; };;
   clear) clearcache;;
-  *) sed -n '2,20p' "$0";;
+  quick)   # quick mode (owner, 2026-12-19: "we probably can turn quick approval mode on via powershell too, right?")
+    ini=$SITE/config/galaxie.ini.cfm; [ -f "$ini" ] || die "no $ini"
+    h=${TAG:-1}
+    if [ "$h" != off ]; then [[ "$h" =~ ^[0-9]+$ ]] && [ "$h" -ge 1 ] && [ "$h" -le 24 ] || die "quick takes a number of hours from 1 to 24, or off"; fi
+    approval_on || echo "NOTE: releaseUpdater=yes isn't in $ini, so the blog doesn't ask for approval and quick mode changes nothing"
+    mkdir -p "$BACKUPS"; cp -p "$ini" "$BACKUPS/galaxie.ini.cfm-$(date +%Y%m%d-%H%M%S)"
+    tmp=$(mktemp); grep -viE '^[[:space:]]*releaseApprovalRelaxedUntil[[:space:]]*=' "$ini" > "$tmp"
+    if [ "$h" = off ]; then cat "$tmp" > "$ini"; rm -f "$tmp"; echo "quick mode: off"; exit 0; fi
+    until=$(date -u -d "+$h hours" '+%Y-%m-%d %H:%M')
+    if grep -qiE '^\[default\]' "$tmp"; then sed -i "0,/^\[default\]/I s//&\nreleaseApprovalRelaxedUntil=$until/" "$tmp"; else printf '[default]\nreleaseApprovalRelaxedUntil=%s\n' "$until" >> "$tmp"; fi
+    cat "$tmp" > "$ini"; rm -f "$tmp" "$SITE/config/releaseRelaxedUsed.ini.cfm"   # cat keeps the file's owner and rights
+    echo "quick mode: on until $until UTC, for one approval (no code or passkey). Turn it off sooner:  galaxie-release quick off";;
+  *) sed -n '2,22p' "$0";;
 esac
