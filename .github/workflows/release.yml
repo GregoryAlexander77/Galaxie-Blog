@@ -1,0 +1,145 @@
+# Checks a release and packages it (2026-12-19; tools/release/README.md, "The standard pipeline").
+#
+# On every tag (build-YYYYMMDDx and vX.Y):
+#   1. every CFML file is compiled on Lucee (a syntax error fails the run);
+#   2. Galaxie starts in Docker as DOCKER.md describes (Lucee, MariaDB, Mailpit) and its first pages answer;
+#   3. the release zip (git archive) and a SHA-256 list of its files are kept with the run for 30 days.
+# On a v tag it also publishes the GitHub release, with the zip and the list attached. That is the release `galaxie update`
+# (CommandBox) reads. A tag with a dash (v5.3-beta1) becomes a pre-release, which `galaxie update` doesn't take.
+# Run it by hand for any tag from the Actions tab (Run workflow).
+name: Release
+
+on:
+  push:
+    tags: [ "build-*", "v*" ]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "The tag to check and package"
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.event.inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+env:
+  TAG: ${{ github.event.inputs.tag || github.ref_name }}
+
+jobs:
+  check:
+    name: Compile and start
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.TAG }}
+
+      - name: Compile every CFML file on Lucee
+        run: |
+          mkdir zzci && cp .github/ci/compile/* zzci/
+          docker run -d --name compile -p 8899:8888 -v "$PWD:/var/www" lucee/lucee:7.1
+          for i in $(seq 1 90); do
+            [ "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8899/robots.txt || true)" = 200 ] && break
+            sleep 2
+          done
+          curl -s -m 900 http://localhost:8899/zzci/index.cfm | tr -d '\r\n' | sed 's/^[^{]*//' > compile.json
+          python3 - <<'PY'
+          import json, sys
+          d = json.load(open("compile.json"))
+          print(f"{d['files']} files compiled, {len(d['failures'])} failed")
+          for f in d["failures"]:
+              print(f"::error file={f['file']},line={f['line']}::{f['message']}")
+          sys.exit(1 if d["failures"] or d["files"] < 100 else 0)
+          PY
+          docker rm -f compile >/dev/null
+          rm -rf zzci compile.json
+
+      - name: Start Galaxie in Docker
+        run: |
+          printf 'DB_PASSWORD=ci-%s\nDB_ROOT_PASSWORD=ci-%s\n' "$RANDOM$RANDOM" "$RANDOM$RANDOM" > .env
+          docker compose up -d --build
+          for i in $(seq 1 120); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8888/ || true)
+            if [ "$code" = 200 ] || [ "$code" = 302 ]; then echo "The blog answers ($code) after about $((i * 5)) seconds"; break; fi
+            sleep 5
+          done
+
+      - name: Smoke test
+        run: |
+          fail=0
+          if docker compose logs lucee 2>&1 | grep -q "Failed to install the following extensions"; then
+            echo "::error::Lucee couldn't install its extensions (MariaDB driver, ORM)"; fail=1
+          fi
+          # Not installed yet, so the blog sends every page to its installer: that page has to come up.
+          page=$(curl -sL -m 120 -w '\n%{http_code}' http://localhost:8888/)
+          code=$(echo "$page" | tail -n 1)
+          echo "/ -> $code"
+          [ "$code" = 200 ] || { echo "::error::/ answered $code"; fail=1; }
+          echo "$page" | grep -qi "galaxie" || { echo "::error::/ doesn't look like Galaxie's installer"; fail=1; }
+          for u in /robots.txt /installer/initial/index.cfm?notInstalled; do
+            code=$(curl -s -o /dev/null -m 120 -w '%{http_code}' "http://localhost:8888$u")
+            echo "$u -> $code"
+            [ "$code" = 200 ] || { echo "::error::$u answered $code"; fail=1; }
+          done
+          exit $fail
+
+      - name: Logs
+        if: failure()
+        run: docker compose logs --tail 300 lucee || true
+
+  package:
+    name: Package
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.TAG }}
+
+      - name: Build the zip and the SHA-256 list
+        run: |
+          mkdir dist
+          git archive --format=zip --prefix="Galaxie-Blog-$TAG/" -o "dist/Galaxie-Blog-$TAG.zip" HEAD
+          # One line per file in the zip, as sha256sum writes it: "hash  path". Check a blog folder with  sha256sum -c --quiet
+          git archive --format=tar HEAD | tar -t | grep -v '/$' | while IFS= read -r f; do sha256sum "$f"; done > "dist/Galaxie-Blog-$TAG.sha256"
+          ( cd dist && sha256sum "Galaxie-Blog-$TAG.zip" > "Galaxie-Blog-$TAG.zip.sha256" )
+          ls -l dist
+          echo "commit: $(git rev-parse HEAD)" >> "$GITHUB_STEP_SUMMARY"
+          echo "zip: $(cut -d' ' -f1 "dist/Galaxie-Blog-$TAG.zip.sha256")" >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Galaxie-Blog-${{ env.TAG }}
+          path: dist/
+          retention-days: 30
+
+  publish:
+    name: Publish the GitHub release
+    needs: package
+    if: startsWith(github.event.inputs.tag || github.ref_name, 'v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: Galaxie-Blog-${{ env.TAG }}
+          path: dist
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          pre=""; case "$TAG" in *-*) pre="--prerelease";; esac
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/* --clobber
+          else
+            gh release create "$TAG" dist/* --title "Galaxie Blog $TAG" --generate-notes --verify-tag $pre
+          fi
