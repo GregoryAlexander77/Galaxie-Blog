@@ -66,6 +66,9 @@ In a hurry:
   a hold) needs no code or passkey. It is good once: the blog marks that value used (`config/releaseRelaxedUsed.ini.cfm`), and
   the updater takes the line out of the ini after the approval (a copy goes to `backups`). The window shows quick mode in red.
   `quick off` ends it sooner. The line can also be typed by hand; a time more than 24 hours ahead is ignored.
+  Quick mode on, off and used go in `state/history` (lines starting `quick`; `status` shows them, `rollback` skips them), and
+  the blog raises a "Release approval" admin notification when quick mode is on and for every approve, cancel and hold
+  (Notification Log; can be turned off in Notification Preferences).
 - `--no-approval` (`-NoApproval`) skips the blog altogether, for `apply` and `rollback`: when the blog is down or a fix must go
   out now. Who ran it goes in `state/history` and `state/no-approval.log`. A hold still refuses `apply`; with the blog down,
   remove `config/releaseHold.ini.cfm` on the server to lift it.

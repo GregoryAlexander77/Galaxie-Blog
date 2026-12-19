@@ -21,6 +21,7 @@ component displayName="NotificationSettings" output="false" hint="Which notifica
 		{ key: "webhookFailing", label: "A webhook has failed for a day (Integrations)", needs: "EditServerSetting" },
 		{ key: "pluginOff", label: "A plugin was turned off because it failed (Plugins)", needs: "EditServerSetting,ManagePlugins" },
 		{ key: "pluginNotice", label: "Notices from plugins, such as a post that couldn't be sent (Plugins)", needs: "EditServerSetting,ManagePlugins" },
+		{ key: "release", label: "Release approvals and quick mode (Blog Updates)", needs: "ApproveReleases" },
 		{ key: "errors", label: "Errors on the site", needs: "", administratorOnly: true }
 	];
 

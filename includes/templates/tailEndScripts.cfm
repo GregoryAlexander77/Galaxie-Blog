@@ -149,6 +149,9 @@ page a signed-in admin has open. They come on the admin:activity channel (blog.c
 					galaxieNotify("A plugin was turned off", "The plugin \u201c" + (e.name || "") + "\u201d failed when the blog started, so it was turned off. See Plugins.", "info");
 				} else if (e.kind === "pluginNotice") {
 					galaxieNotify(e.title || "A notice from a plugin", e.message || "", "info");
+				} else if (e.kind === "release") {
+					// Release approval and quick mode (2026-12-19h, models/services/ReleaseApproval.cfc): the words come with the event.
+					galaxieNotify(e.title || "Release approval", e.message || "", e.what === "quickOn" ? "warning" : "info");
 				} else if (e.kind === "cfblogs") {
 					galaxieNotify("On cfblogs", "Your post" + on + " is on cfblogs.org.", "info");
 				} else if (e.kind === "booking") {

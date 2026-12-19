@@ -214,6 +214,7 @@ quick_off() {   # a quick-mode approval is good once: take releaseApprovalRelaxe
   grep -qiE '^[[:space:]]*releaseApprovalRelaxedUntil[[:space:]]*=' "$ini" 2>/dev/null || return 0
   mkdir -p "$BACKUPS"; cp -p "$ini" "$BACKUPS/galaxie.ini.cfm-$(date +%Y%m%d-%H%M%S)"
   tmp=$(mktemp); grep -viE '^[[:space:]]*releaseApprovalRelaxedUntil[[:space:]]*=' "$ini" > "$tmp"; cat "$tmp" > "$ini"; rm -f "$tmp"   # cat keeps the file's owner and rights
+  echo "quick - $(date -u +%FT%TZ) quick mode used by ${APPROVER:-?} and taken out of galaxie.ini.cfm" >> "$STATE/history"
   echo "quick mode: used, so releaseApprovalRelaxedUntil is taken out of config/galaxie.ini.cfm (a copy is in $BACKUPS)"
 }
 approve() {   # approve <apply|rollback> <from tag> <to tag> <to commit> : returns when approved; stops the script otherwise
@@ -308,7 +309,7 @@ case "$CMD" in
     go "$cur" "$TAG" "apply";;
   rollback)
     need_setup; cur=$(current); [ -n "$cur" ] || die "no release recorded yet"
-    prev=$(awk -v c="$cur" '$1!=c {p=$1} END {print p}' "$STATE/history")
+    prev=$(awk -v c="$cur" '$1!=c && $1!="quick" {p=$1} END {print p}' "$STATE/history")   # quick-mode lines aren't releases
     [ -n "$TAG" ] && prev=$TAG
     [ -n "$prev" ] || die "there is no release before $cur in the history"
     go "$cur" "$prev" "rollback";;
@@ -324,10 +325,11 @@ case "$CMD" in
     approval_on || echo "NOTE: releaseUpdater=yes isn't in $ini, so the blog doesn't ask for approval and quick mode changes nothing"
     mkdir -p "$BACKUPS"; cp -p "$ini" "$BACKUPS/galaxie.ini.cfm-$(date +%Y%m%d-%H%M%S)"
     tmp=$(mktemp); grep -viE '^[[:space:]]*releaseApprovalRelaxedUntil[[:space:]]*=' "$ini" > "$tmp"
-    if [ "$h" = off ]; then cat "$tmp" > "$ini"; rm -f "$tmp"; echo "quick mode: off"; exit 0; fi
+    if [ "$h" = off ]; then cat "$tmp" > "$ini"; rm -f "$tmp"; echo "quick - $(date -u +%FT%TZ) quick mode off by ${SUDO_USER:-$(id -un)}" >> "$STATE/history"; echo "quick mode: off"; exit 0; fi
     until=$(date -u -d "+$h hours" '+%Y-%m-%d %H:%M')
     if grep -qiE '^\[default\]' "$tmp"; then sed -i "0,/^\[default\]/I s//&\nreleaseApprovalRelaxedUntil=$until/" "$tmp"; else printf '[default]\nreleaseApprovalRelaxedUntil=%s\n' "$until" >> "$tmp"; fi
     cat "$tmp" > "$ini"; rm -f "$tmp" "$SITE/config/releaseRelaxedUsed.ini.cfm"   # cat keeps the file's owner and rights
+    echo "quick - $(date -u +%FT%TZ) quick mode on until $until UTC by ${SUDO_USER:-$(id -un)}" >> "$STATE/history"
     echo "quick mode: on until $until UTC, for one approval (no code or passkey). Turn it off sooner:  galaxie-release quick off";;
   *) sed -n '2,22p' "$0";;
 esac

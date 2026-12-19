@@ -338,6 +338,10 @@ function Read-Ini([string]$path) {
 	return $h
 }
 function Remove-Approval { foreach ($f in @($ReqFile, $AnsFile)) { if (Test-Path -LiteralPath $f) { Remove-Item -LiteralPath $f -Force } } }
+function Add-QuickHistory([string]$text) {
+	New-Item -ItemType Directory -Force -Path $State | Out-Null
+	Add-Content -LiteralPath (Join-Path $State 'history') -Value "quick - $((Get-Date).ToUniversalTime().ToString('s'))Z $text"
+}
 function Clear-QuickMode {
 	# A quick-mode approval is good once: take releaseApprovalRelaxedUntil out of galaxie.ini.cfm (owner, 2026-12-19: "and clear the date").
 	# Read and written as Latin-1, so every other byte of the file stays as it was.
@@ -351,6 +355,7 @@ function Clear-QuickMode {
 	$copy = Join-Path $Backups ('galaxie.ini.cfm-' + (Get-Date).ToString('yyyyMMdd-HHmmss'))
 	Copy-Item -LiteralPath $ini -Destination $copy
 	[IO.File]::WriteAllText($ini, $new, $enc)
+	Add-QuickHistory "quick mode used by $(if ($script:Approver) { $script:Approver } else { '?' }) and taken out of galaxie.ini.cfm"
 	Write-Host "quick mode: used, so releaseApprovalRelaxedUntil is taken out of config\galaxie.ini.cfm (a copy is in $copy)"
 }
 function Wait-Approval([string]$what, [string]$ft, [string]$tt, [string]$tc) {
@@ -464,7 +469,7 @@ switch ($Command) {
 	'rollback' {
 		Assert-Setup; $cur = Get-Current; if (-not $cur) { Stop-Release 'no release recorded yet' }
 		$prev = ''
-		foreach ($l in Get-Content -LiteralPath (Join-Path $State 'history')) { $t = ($l -split ' ')[0]; if ($t -ne $cur) { $prev = $t } }
+		foreach ($l in Get-Content -LiteralPath (Join-Path $State 'history')) { $t = ($l -split ' ')[0]; if ($t -ne $cur -and $t -ne 'quick') { $prev = $t } }   # quick-mode lines aren't releases
 		if ($Tag) { $prev = $Tag }
 		if (-not $prev) { Stop-Release "there is no release before $cur in the history" }
 		Move-Release $cur $prev 'rollback'
@@ -489,7 +494,8 @@ switch ($Command) {
 		New-Item -ItemType Directory -Force -Path $Backups | Out-Null
 		Copy-Item -LiteralPath $ini -Destination (Join-Path $Backups ('galaxie.ini.cfm-' + (Get-Date).ToString('yyyyMMdd-HHmmss')))
 		$text = [regex]::Replace($text, '(?im)^[ \t]*releaseApprovalRelaxedUntil[ \t]*=[^\r\n]*(\r?\n|$)', '')
-		if ($h -eq 'off') { [IO.File]::WriteAllText($ini, $text, $enc); Write-Host 'quick mode: off'; break }
+		$who = "$([Environment]::UserDomainName)\$([Environment]::UserName)"
+		if ($h -eq 'off') { [IO.File]::WriteAllText($ini, $text, $enc); Add-QuickHistory "quick mode off by $who"; Write-Host 'quick mode: off'; break }
 		$until = (Get-Date).ToUniversalTime().AddHours([int]$h).ToString('yyyy-MM-dd HH:mm')
 		$nl = if ($text -match "`r`n") { "`r`n" } else { "`n" }
 		$m = [regex]::Match($text, '(?im)^[ \t]*\[default\][ \t]*(\r?\n|$)')
@@ -498,6 +504,7 @@ switch ($Command) {
 		[IO.File]::WriteAllText($ini, $text, $enc)
 		$used = Join-Path $ConfigDir 'releaseRelaxedUsed.ini.cfm'
 		if (Test-Path -LiteralPath $used) { Remove-Item -LiteralPath $used -Force }
+		Add-QuickHistory "quick mode on until $until UTC by $who"
 		Write-Host "quick mode: on until $until UTC, for one approval (no code or passkey). Turn it off sooner:  .\galaxie-release.ps1 quick off"
 	}
 	default { Get-Content -LiteralPath $PSCommandPath -TotalCount 24 | Select-Object -Skip 1 | ForEach-Object { Write-Host $_ } }
