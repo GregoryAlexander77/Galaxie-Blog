@@ -261,7 +261,46 @@ public any function init() output="false" {
 		return reFindNoCase("^(thumbnails|cards|facebook|twitter|pinterest|classic|google|instagram|linkedin|lowres|mediumres|preview|temp)/", arguments.inner) gt 0;
 	}
 
-	public struct function exportPackage(numeric postId="0") output="false" hint="Writes this blog's content to a zip in the server's temp folder. Returns { path, fileName, counts }. The caller sends it and the zip is deleted. postId: only that post or page (2026-11-18)." {
+	// Backup progress (2026-12-19, owner): Backup, Import and Export shows a bar while the backup is made. The download is one request,
+	// so the export notes how far it is under the download's token, and the window asks for it every second (exportProgress).
+	private void function noteExportProgress(required string token, required numeric percent, required string label) output="false" {
+		var key = "";
+		if (not reFind("^[A-Za-z0-9]{1,32}$", arguments.token)) {
+			return;
+		}
+		lock name="galaxieBackupProgress_#application.applicationName#" type="exclusive" timeout="5" {
+			if (not structKeyExists(application, "galaxieBackupProgress") or not isStruct(application.galaxieBackupProgress)) {
+				application.galaxieBackupProgress = {};
+			}
+			// Old entries (a download that stopped, or one nobody asked about) go after an hour.
+			for (key in structKeyArray(application.galaxieBackupProgress)) {
+				if (dateDiff("n", application.galaxieBackupProgress[key].at, now()) gt 60) {
+					structDelete(application.galaxieBackupProgress, key);
+				}
+			}
+			application.galaxieBackupProgress[arguments.token] = { "percent": int(arguments.percent), "label": arguments.label, "at": now() };
+		}
+	}
+
+	public struct function exportProgress(required string token) output="false" hint="How far the backup with this download token is: { percent, label }; percent 0 and no label when it hasn't started (or isn't known)." {
+		var out = { "percent": 0, "label": "" };
+		if (not reFind("^[A-Za-z0-9]{1,32}$", arguments.token)) {
+			return out;
+		}
+		lock name="galaxieBackupProgress_#application.applicationName#" type="readonly" timeout="5" {
+			if (structKeyExists(application, "galaxieBackupProgress") and isStruct(application.galaxieBackupProgress) and structKeyExists(application.galaxieBackupProgress, arguments.token)) {
+				out[ "percent" ] = application.galaxieBackupProgress[arguments.token].percent;
+				out[ "label" ] = application.galaxieBackupProgress[arguments.token].label;
+			}
+		}
+		return out;
+	}
+
+	public struct function exportPackage(numeric postId="0", string progressToken="" hint="Backup, Import and Export's download token: the export notes its progress under it (2026-12-19).") output="false" hint="Writes this blog's content to a zip in the server's temp folder. Returns { path, fileName, counts }. The caller sends it and the zip is deleted. postId: only that post or page (2026-11-18)." {
+		var tracked = len(arguments.progressToken) gt 0;
+		if (tracked) {
+			noteExportProgress(arguments.progressToken, 2, "Reading your posts, pages and comments");
+		}
 		var built = buildPackage(arguments.postId);
 		var pkg = built.pkg;
 		var work = getTempDirectory() & "galaxie-export-" & createUUID();
@@ -277,7 +316,18 @@ public any function init() output="false" {
 		cffile(action="write", file="#work#/content.json", output=serializeJSON(pkg), charset="utf-8");
 		var enclosureRoot = enclosureFolder();
 		var copied = 0;
-		for (rel in listForStep(pkg, 'files')) {
+		var fileList = listForStep(pkg, 'files');
+		var fileCount = arrayLen(fileList);
+		var fileAt = 0;
+		if (tracked) {
+			noteExportProgress(arguments.progressToken, 20, "Copying the pictures");
+		}
+		for (rel in fileList) {
+			fileAt++;
+			// Pictures are 20 to 80 of the bar; noted every 20 pictures, and at the last.
+			if (tracked and (fileAt mod 20 eq 0 or fileAt eq fileCount)) {
+				noteExportProgress(arguments.progressToken, 20 + fileAt * 60 / fileCount, "Copying the pictures: " & fileAt & " of " & fileCount);
+			}
 			local.from = enclosureRoot & "/" & mid(rel, len("enclosures/") + 1, len(rel));
 			if (fileExists(local.from)) {
 				local.to = work & "/files/" & rel;
@@ -291,8 +341,14 @@ public any function init() output="false" {
 			}
 		}
 		zipPath = getTempDirectory() & "galaxie-export-" & createUUID() & ".zip";
+		if (tracked) {
+			noteExportProgress(arguments.progressToken, 82, "Making the .zip file");
+		}
 		cfzip(action="zip", file=zipPath, source=work, recurse="true", overwrite="true");
 		cfdirectory(action="delete", directory=work, recurse="true");
+		if (tracked) {
+			noteExportProgress(arguments.progressToken, 95, "Sending it to your browser");
+		}
 		return { path: zipPath, fileName: fileName, counts: countsOf(pkg, copied) };
 	}
 

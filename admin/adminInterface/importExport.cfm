@@ -29,6 +29,8 @@ importBlogPackageStep, discardBlogPackage. The older two-step BlogCFC import is 
 		<td class="#blockClass#">
 			<a id="packageExportLink" class="k-button k-primary" href="#exportUrl#" download title="Download your posts, pages, comments and pictures as one .zip file"><i class="fas fa-file-archive"></i>&nbsp; Download a backup</a>
 			<span id="packageExportStatus" class="k-form-hint"></span>
+			<!--- The backup's progress (2026-12-19, owner): the same plain bar as the import's, while the server makes the zip. --->
+			<div id="packageExportProgressBox" style="display: none; margin-top: 8px; width: 95%; height: 14px; border: 1px solid rgba(128,128,128,.5); border-radius: 7px; overflow: hidden;" role="progressbar" aria-label="Making your backup" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="packageExportProgress" class="k-state-selected" style="width: 0; height: 100%; transition: width .4s ease-out;"></div></div>
 		</td>
 	</tr>
 	<tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
@@ -266,25 +268,57 @@ importBlogPackageStep, discardBlogPackage. The older two-step BlogCFC import is 
 		<!--- The download is a plain link; say it's being made, since a big blog takes a moment before the browser shows it.
 		When the zip arrives, the server sends back the token as a cookie, and the button turns into a disabled "Download complete"
 		(owner, 2026-12-09). Reopening this window gives a fresh button. If nothing arrives in 15 minutes, the button comes back. --->
+		<!--- The progress bar (2026-12-19, owner): while the zip is made, the window asks the server how far it is every second
+		(exportBlogPackageProgress) and moves the bar, with the step beside the button. Between the server's notes the bar creeps a
+		little, so a long step (reading a big blog, making the zip) doesn't look stuck. --->
 		$("#packageExportLink").on("click", function(e) {
 			var link = $(this);
 			if (link.hasClass("k-disabled")) { e.preventDefault(); return; }
-			var token = String(Date.now()) + String(Math.floor(Math.random() * 1000000));
-			var href = link.attr("href").replace(/&downloadToken=[^&]*/, "") + "&downloadToken=" + token;
+			var downloadToken = String(Date.now()) + String(Math.floor(Math.random() * 1000000));
+			var href = link.attr("href").replace(/&downloadToken=[^&]*/, "") + "&downloadToken=" + downloadToken;
 			link.attr("href", href);
 			link.addClass("k-disabled").attr("aria-disabled", "true");
 			$("#packageExportStatus").text("Making your backup. Your browser will ask where to save it.");
+			var shown = 0, server = 0, asking = false;
+			function showProgress(pct) {
+				shown = Math.max(shown, Math.min(100, pct));
+				$("#packageExportProgress").css("width", shown + "%");
+				$("#packageExportProgressBox").attr("aria-valuenow", Math.round(shown));
+			}
+			$("#packageExportProgress").css("width", 0);
+			$("#packageExportProgressBox").show();
+			showProgress(1);
 			var started = Date.now();
 			var timer = setInterval(function() {
-				if (document.cookie.indexOf("galaxieBackupDone=" + token) !== -1) {
+				if (document.cookie.indexOf("galaxieBackupDone=" + downloadToken) !== -1) {
 					clearInterval(timer);
 					document.cookie = "galaxieBackupDone=; Path=/; Max-Age=0";
+					showProgress(100);
+					setTimeout(function() { $("#packageExportProgressBox").hide(); }, 1500);
 					link.html('<i class="fas fa-check"></i>&nbsp; Download complete').attr("title", "The backup was downloaded. Open this window again to make another.");
 					$("#packageExportStatus").text("Your browser has the file: look in its downloads.");
 				} else if (Date.now() - started > 15 * 60 * 1000) {
 					clearInterval(timer);
+					$("#packageExportProgressBox").hide();
 					link.removeClass("k-disabled").removeAttr("aria-disabled");
 					$("#packageExportStatus").text("");
+				} else {
+					<!--- Creep toward the next step's start, never past it. --->
+					var next = server < 20 ? 19 : server < 80 ? Math.min(80, server + 5) : server < 95 ? 94 : 99;
+					if (shown < next) { showProgress(shown + (next - shown) * 0.05); }
+					if (!asking) {
+						asking = true;
+						$.ajax({ type: "post", url: proxy + "?method=exportBlogPackageProgress", data: { csrfToken: token, downloadToken: downloadToken }, dataType: "json" })
+							.done(function(r) {
+								r = asObject(r);
+								if (r && r.success && r.percent > 0) {
+									server = r.percent;
+									showProgress(server);
+									if (r.label && document.cookie.indexOf("galaxieBackupDone=" + downloadToken) === -1) { $("#packageExportStatus").text(r.label + "..."); }
+								}
+							})
+							.always(function() { asking = false; });
+					}
 				}
 			}, 1000);
 		});

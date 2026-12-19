@@ -94,7 +94,7 @@ component displayName="Settings" extends="ApiBase" output="false" hint="Blog opt
 		}
 		secureFunction('EditServerSetting');
 		cfsetting(requesttimeout="900");
-		made = createObject("component", application.modelsComponentPath & ".BlogPackage").init().exportPackage();
+		made = createObject("component", application.modelsComponentPath & ".BlogPackage").init().exportPackage(progressToken=arguments.downloadToken);
 		cfheader(name="Content-Disposition", value='attachment; filename="#made.fileName#"');
 		// Tells Backup, Import and Export that the zip has arrived (owner, 2026-12-09: the button now says Download complete).
 		// Letters and digits only, so nothing else can be put in the header.
@@ -102,6 +102,19 @@ component displayName="Settings" extends="ApiBase" output="false" hint="Blog opt
 			cfheader(name="Set-Cookie", value="galaxieBackupDone=#arguments.downloadToken#; Path=/; Max-Age=600; SameSite=Lax#(cgi.https eq 'on' ? '; Secure' : '')#");
 		}
 		cfcontent(type="application/zip", file=made.path, deletefile="true");
+	}
+
+	remote function exportBlogPackageProgress(required any csrfToken = "", required string downloadToken) returnformat="json" output="false"
+			hint="How far the backup being made for this download token is (2026-12-19): { success, percent, label }. Backup, Import and Export asks every second for its progress bar." {
+		var response = { "success": false, "percent": 0, "label": "" };
+		if ((not isdefined("arguments.csrfToken")) or (not verifyCsrfToken(arguments.csrfToken))) {
+			response = "Invalid token";
+			if (application.serverProduct eq 'Lucee') { return response; } else { return serializeJSON(response); }
+		}
+		secureFunction('EditServerSetting');
+		structAppend(response, createObject("component", application.modelsComponentPath & ".BlogPackage").init().exportProgress(arguments.downloadToken), true);
+		response[ "success" ] = true;
+		if (application.serverProduct eq 'Lucee') { return response; } else { return serializeJSON(response); }
 	}
 
 	remote function uploadImportPart(
