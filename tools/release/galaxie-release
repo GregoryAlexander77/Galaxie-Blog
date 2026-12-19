@@ -23,7 +23,7 @@
 #          Who used it goes in the history and state/no-approval.log).
 #
 # Approval (2026-12-19): before apply or rollback writes a file, it asks the blog. It writes config/releaseRequest.ini.cfm, the blog
-# emails the owner, and someone with Edit Server Settings approves or cancels it in the admin's approval window, after a code or a
+# shows it in the admin, and someone with Approve Releases approves or cancels it in the admin's approval window, after a code or a
 # passkey. Only when the blog has releaseUpdater=yes in config/galaxie.ini.cfm; otherwise apply asks y/N here as before. Cancelled, or no answer in time: nothing is changed. A hold set there (config/releaseHold.ini.cfm) refuses every apply.
 set -u
 HOME_DIR=${HOME_DIR:-/root/galaxie-release}
@@ -221,7 +221,7 @@ approve() {   # approve <apply|rollback> <from tag> <to tag> <to commit> : retur
   chown "$OWNER:" "$REQ" 2>/dev/null; chmod 644 "$REQ"
   trap 'rm -f "$REQ" "$ANS"; echo; echo "STOP: stopped while waiting for approval; nothing was changed"; exit 1' INT TERM
   echo "Waiting for approval in the blog, until $(echo "$until" | sed 's/T/ /; s/Z/ UTC/'): $URL/admin/?approveRelease=1"
-  if [ $WEB = 1 ]; then curl -s -m 15 -o /dev/null "$URL/api/Release.cfc?method=announce&id=$id"; echo "  The blog emails the owner a link."; fi
+  echo "  The window opens by itself in the blog's admin home (within 15 seconds)."
   echo "  Ctrl+C stops with nothing changed."
   while :; do
     if [ -f "$ANS" ] && [ "$(ini_get "$ANS" id)" = "$id" ]; then

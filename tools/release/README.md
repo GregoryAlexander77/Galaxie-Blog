@@ -52,7 +52,7 @@ on: safe to replace), `to-add`, `to-delete`, `gone` (already deleted), `kept` (t
 ## Approval in the blog
 
 When the blog has `releaseUpdater=yes` in `config/galaxie.ini.cfm`, `apply` and `rollback` wait for an answer in the blog before
-they write a file (2026-12-19). The updater writes `config/releaseRequest.ini.cfm`, the blog emails the owner a link, and the
+they write a file (2026-12-19). The updater writes `config/releaseRequest.ini.cfm`, and the
 approval window (admin window 141) opens by itself in the admin for those with **Approve Releases** (`ApproveReleases`, given to
 Administrators when it is made; other roles can have it in Roles). Blog Updates has a button for it too. Approve asks for a code
 or a passkey; Cancel doesn't. Cancelled, or no answer in 15 minutes (`APPROVAL_MINUTES`, `-ApprovalMinutes`): nothing is
@@ -62,7 +62,7 @@ this shows in the blog, and `apply` asks y/N on the server as before.
 In a hurry:
 
 - `releaseApprovalRelaxedUntil=2026-12-19 18:00` (UTC, under `[default]` in `config/galaxie.ini.cfm`) keeps the Approve/Cancel
-  click but drops the code or passkey and the emails until then. A date alone means the end of that day (UTC). At most 24
+  click but drops the code or passkey until then. A date alone means the end of that day (UTC). At most 24
   hours ahead: a later time is ignored. The window shows it in red. Delete the line to end it sooner.
 - `--no-approval` (`-NoApproval`) skips the blog altogether, for `apply` and `rollback`: when the blog is down or a fix must go
   out now. Who ran it goes in `state/history` and `state/no-approval.log`. A hold still refuses `apply`; with the blog down,

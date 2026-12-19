@@ -1,7 +1,6 @@
 /*
-	Release approval (2026-12-19): what admin window 141 (admin/adminInterface/releaseApproval.cfm) and the admin home call, and the
-	one call the release updater makes. Only when releaseUpdater=yes is in config/galaxie.ini.cfm. See
-	models/services/ReleaseApproval.cfc. Every call but announce needs a signed-in user with Approve Releases (ApproveReleases, 2026-12-19c) and the page's CSRF
+	Release approval (2026-12-19): what admin window 141 (admin/adminInterface/releaseApproval.cfm) and the admin home call (2026-12-19d: no email, so the updater makes no call here). Only when releaseUpdater=yes is in config/galaxie.ini.cfm. See
+	models/services/ReleaseApproval.cfc. Every call needs a signed-in user with Approve Releases (ApproveReleases, 2026-12-19c) and the page's CSRF
 	token; approving and lifting a hold also need a fresh second step (TwoStep.cfc, purpose "release"), unless releaseApprovalRelaxedUntil is in force.
 */
 component displayName="Release" extends="ApiBase" output="false" hint="Approving a release from the blog's admin (2026-12-19)." {
@@ -68,15 +67,6 @@ component displayName="Release" extends="ApiBase" output="false" hint="Approving
 		var stop = gate(arguments.csrfToken);
 		if (len(stop)) { return stop; }
 		return answer(approval().setHold(isBoolean(arguments.on) and arguments.on));
-	}
-
-	remote string function announce(string id = "") returnformat="plain" output="false" hint="The updater asks the blog to email the owner about its waiting request. Open to anyone: it only emails the owner, once per request, about a request the server wrote." {
-		try {
-			approval().announce(reReplace(arguments.id, "[^a-f0-9]", "", "all"));
-		} catch (any announceError) {
-			cflog(file="galaxieRelease", type="warning", text="announce: #announceError.message#");
-		}
-		return answer({ "success": true });
 	}
 
 }

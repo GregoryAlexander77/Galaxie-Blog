@@ -1,9 +1,9 @@
 <!--- Approve an update (window 141, 2026-12-19, owner: "I would prefer a popup window in a kendo window"). The release updater on the
 server waits for an answer here before it changes any file: models/services/ReleaseApproval.cfc. The admin home opens this window by
-itself while an update waits (and from the emailed link, ?approveRelease=1); Blog Updates has a button for it. Approve asks for a
+itself while an update waits (and with ?approveRelease=1); Blog Updates has a button for it. Approve asks for a
 fresh second step (a code from the authenticator app or a passkey); Cancel doesn't. Shown only when releaseUpdater=yes is in
 config/galaxie.ini.cfm, to those with Approve Releases (ApproveReleases, 2026-12-19c). While releaseApprovalRelaxedUntil is in force
-(ReleaseApproval.cfc relaxedUntil) Approve and lifting a hold need no second step, no email goes out, and this window says so. --->
+(ReleaseApproval.cfc relaxedUntil) Approve and lifting a hold need no second step, and this window says so. --->
 <cfsilent>
 <cfset raService = createObject("component", application.modelsComponentPath & ".services.ReleaseApproval").init()>
 <cfset raMay = raService.mayApprove()>
@@ -31,7 +31,7 @@ config/galaxie.ini.cfm, to those with Approve Releases (ApproveReleases, 2026-12
 	<blockquote class="k-notification-info"><p>Approving updates is for those with Approve Releases (Administrators have it; it can be given to other roles in Roles).</p></blockquote>
 <cfelse>
 	<cfif len(raRelaxedUntil)>
-		<blockquote class="k-notification-error"><p><b>Relaxed until #encodeForHtml(raRelaxedUntil)#:</b> approving and lifting a hold need no code or passkey, and no email is sent. Remove releaseApprovalRelaxedUntil from config/galaxie.ini.cfm to end it sooner.</p></blockquote>
+		<blockquote class="k-notification-error"><p><b>Relaxed until #encodeForHtml(raRelaxedUntil)#:</b> approving and lifting a hold need no code or passkey. Remove releaseApprovalRelaxedUntil from config/galaxie.ini.cfm to end it sooner.</p></blockquote>
 	</cfif>
 	<cfif not len(raRequest.id)>
 		<blockquote class="k-notification-info"><p>No update is waiting for approval.</p></blockquote>

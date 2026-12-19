@@ -3,12 +3,12 @@
 	approvals").
 
 	The release updater (tools/release/galaxie-release, galaxie-release.ps1) runs on the server, outside the blog. Before it writes a
-	single file it asks the blog: it writes config/releaseRequest.ini.cfm and waits (15 minutes unless told otherwise). Someone who may
-	change the blog's server settings (EditServerSetting: the owner and Administrators) opens the approval window, from the email
-	the blog sends or from Blog Updates, proves it's them again (a code from their authenticator app or a passkey: TwoStep.cfc's fresh
+	single file it asks the blog: it writes config/releaseRequest.ini.cfm and waits (15 minutes unless told otherwise). Someone with
+	Approve Releases opens the approval window (the admin home opens it by itself; Blog Updates has a button), proves it's them again (a code from their authenticator app or a passkey: TwoStep.cfc's fresh
 	second step, purpose "release"), and presses Approve or Cancel. That is admin window 141 (admin/adminInterface/releaseApproval.cfm,
 	owner: "I would prefer a popup window in a kendo window"), which the admin home opens by itself while a request waits. The answer goes in config/releaseAnswer.ini.cfm, tied to the
 	request's id and commit, so it can't be used for another release. The updater goes on, or stops with nothing changed.
+	No email (2026-12-19d, owner: "Skip email too- it's wonky"): the window in the admin is the only way to answer.
 	A hold (config/releaseHold.ini.cfm) makes the updater refuse every apply until it is lifted here; a rollback is never held.
 	Off unless switched on (owner, 2026-12-19: "can we put the setting in the blog ini so it's not seen at all?"): releaseUpdater=yes in
 	config/galaxie.ini.cfm. Without it nothing of this shows anywhere, the api refuses, and the updater doesn't ask.
@@ -17,7 +17,7 @@
 	role once. It can be given to or taken from other roles in Roles like any other.
 	In a hurry (2026-12-19c, owner: "temporarily disable the need to use a two step auth and email by changing the ini"):
 	releaseApprovalRelaxedUntil=YYYY-MM-DD HH:mm (UTC; a date alone means the end of that day) in config/galaxie.ini.cfm. Until then
-	Approve and lifting a hold need no code or passkey, and no email is sent; the window says so in red. At most 24 hours ahead
+	Approve and lifting a hold need no code or passkey; the window says so in red. At most 24 hours ahead
 	(owner: "max 1 day"); a later time is ignored, so it can't be left on by mistake. With the site down, the updater's --no-approval (-NoApproval) skips the blog altogether and logs who used it.
 
 	config/Application.cfc answers 404 to every request in config, and the File Manager never shows or writes .ini.cfm files, so only
@@ -72,7 +72,7 @@ component output="false" hint="Approving a release from the blog's admin before 
 		}
 	}
 
-	public boolean function relaxed() output="false" hint="releaseApprovalRelaxedUntil is in force: no code or passkey, no email." {
+	public boolean function relaxed() output="false" hint="releaseApprovalRelaxedUntil is in force: no code or passkey." {
 		return len(relaxedUntil()) gt 0;
 	}
 
@@ -260,8 +260,6 @@ component output="false" hint="Approving a release from the blog's admin before 
 		if (arguments.decision eq "approved" and not relaxed()) {
 			twoStep().forgetFresh("release");
 		}
-		notifyOwner("Update " & arguments.decision & ": " & req.to,
-			"The " & req.action & " from " & req.from & " to " & req.to & " was " & arguments.decision & " by " & (session.userName ?: "?") & " from " & cgi.remote_addr & ".");
 		return { "success": true, "message": arguments.decision eq "approved" ? "Approved. The updater goes on within a few seconds; then open the blog with ?reinit=1 as usual." : "Cancelled. The updater stops without changing anything." };
 	}
 
@@ -282,63 +280,6 @@ component output="false" hint="Approving a release from the blog's admin before 
 		}
 		cflog(file="galaxieRelease", type="information", text="#session.userName ?: '?'# #cgi.remote_addr# hold off");
 		return { "success": true, "message": "The hold is lifted." };
-	}
-
-	/* ---------- The email ---------- */
-
-	public struct function announce(required string id) output="false" hint="Called by the updater (any visitor can call it, so it says nothing back): emails the owner a link to the waiting request, once per request." {
-		var req = pending();
-		var sentFor = "";
-		if (not req.waiting or req.id neq arguments.id or relaxed()) {
-			return { "success": true };
-		}
-		lock name="galaxieReleaseAnnounce" type="exclusive" timeout="5" throwOnTimeout="false" {
-			try { sentFor = application.signIn.getSetting("releaseAnnounced", ""); } catch (any settingError) { sentFor = ""; }
-			if (sentFor neq req.id) {
-				try { application.signIn.setSetting("releaseAnnounced", req.id); } catch (any settingError) {}
-				sendAnnouncement(req);
-			}
-		}
-		return { "success": true };
-	}
-
-	private void function sendAnnouncement(required struct req) output="false" {
-		var owner = [];
-		var link = (application.blogHostUrl ?: "") & "/admin/?approveRelease=1";
-		var r = arguments.req;
-		try {
-			owner = application.blog.users.getBlogOwner();
-			if (arrayLen(owner) and isValid("email", owner[1]["Email"] ?: "")) {
-				createObject("component", application.utilsComponentPath).mail(
-					to = owner[1]["Email"],
-					subject = "Approve: " & (r.action eq "rollback" ? "roll back to " : "update to ") & r.to,
-					body = "<p>The release updater on the server is waiting for your answer before it changes any file.</p>"
-						& "<p><b>" & encodeForHtml(r.action eq "rollback" ? "Roll back" : "Update") & "</b> from " & encodeForHtml(r.from) & " to <b>" & encodeForHtml(r.to) & "</b>: "
-						& r.written & " file(s) written, " & r.deleted & " deleted" & (arrayLen(r.steps) ? ", database steps " & encodeForHtml(arrayToList(r.steps, ", ")) : "") & ".</p>"
-						& "<p><a href=""" & link & """>Approve or cancel it</a> before " & encodeForHtml(replace(replace(r.until, "T", " "), "Z", " UTC")) & ", signed in. The administration opens a window for it; approving asks for your authenticator code or passkey.</p>"
-						& "<p>If you didn't start an update, press Cancel, and check who has access to the server.</p>",
-					cc = "",
-					kind = "Release approval"
-				);
-			}
-		} catch (any mailError) {
-			cflog(file="galaxieRelease", type="warning", text="The owner couldn't be emailed about request #r.id#: #mailError.message#");
-		}
-	}
-
-	private void function notifyOwner(required string subject, required string text) output="false" {
-		var owner = [];
-		if (relaxed()) {
-			return;
-		}
-		try {
-			owner = application.blog.users.getBlogOwner();
-			if (arrayLen(owner) and isValid("email", owner[1]["Email"] ?: "")) {
-				createObject("component", application.utilsComponentPath).mail(to = owner[1]["Email"], subject = arguments.subject, body = "<p>" & encodeForHtml(arguments.text) & "</p>", cc = "", kind = "Release approval");
-			}
-		} catch (any mailError) {
-			cflog(file="galaxieRelease", type="warning", text="The owner couldn't be emailed: #mailError.message#");
-		}
 	}
 
 }

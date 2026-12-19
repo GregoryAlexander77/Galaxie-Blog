@@ -1494,7 +1494,7 @@ for the passkey prompt above. --->
 	<script>$(function () { setTimeout(function () { createAdminInterfaceWindow(6, <cfoutput>#int(url.editPost)#</cfoutput>); }, 300); });</script>
 </cfif>
 <!--- Approve an update (2026-12-19, owner: "I would prefer a popup window in a kendo window"): while the release updater on the server
-waits for an answer, window 141 opens by itself, here and from the emailed link (?approveRelease=1). The page asks every 15 seconds
+waits for an answer, window 141 opens by itself, here and with ?approveRelease=1. The page asks every 15 seconds
 while it is in view, and opens the window once for each update; closed, it stays closed until the next one. Only with
 releaseUpdater=yes in config/galaxie.ini.cfm, for those with Approve Releases (models/services/ReleaseApproval.cfc). --->
 <cfif application.blog.users.windowOpens(141)>

@@ -22,7 +22,7 @@ Options: -NoWeb (no cache clearing or smoke test), -Yes (don't ask; only with -N
     -NoApproval (don't wait for approval in the blog: when the blog is down or a fix must go out now; for apply and rollback.
     Who used it goes in the history and state\no-approval.log).
 Approval (2026-12-19): before apply or rollback writes a file, it asks the blog. It writes config\releaseRequest.ini.cfm, the blog
-emails the owner, and someone with Edit Server Settings approves or cancels it in the admin's approval window, after a code or a
+shows it in the admin, and someone with Approve Releases approves or cancels it in the admin's approval window, after a code or a
 passkey. Only when the blog has releaseUpdater=yes in config\galaxie.ini.cfm; otherwise apply asks y/N here as before. Cancelled, or no answer in time: nothing is changed. A hold set there (config\releaseHold.ini.cfm) refuses every apply.
 Needs Git for Windows (git.exe on the PATH). Run it in PowerShell as an administrator:
     powershell -ExecutionPolicy Bypass -File C:\galaxie-release\galaxie-release.ps1 check build-20261219a
@@ -356,7 +356,7 @@ function Wait-Approval([string]$what, [string]$ft, [string]$tt, [string]$tc) {
 		"steps=$($script:Steps -join ',')", "requested=$((Get-Date).ToUniversalTime().ToString('yyyy-MM-dd"T"HH:mm:ss"Z"'))", "until=$until")
 	[IO.File]::WriteAllText($ReqFile, (($lines -join "`n") + "`n"), (New-Object Text.UTF8Encoding $false))
 	Write-Host "Waiting for approval in the blog, until $($untilUtc.ToString('yyyy-MM-dd HH:mm:ss')) UTC: $($Url.TrimEnd('/'))/admin/?approveRelease=1" -ForegroundColor Cyan
-	if (-not $NoWeb) { try { Invoke-WebRequest -Uri ($Url.TrimEnd('/') + "/api/Release.cfc?method=announce&id=$id") -UseBasicParsing -TimeoutSec 15 | Out-Null } catch {}; Write-Host '  The blog emails the owner a link.' }
+	Write-Host "  The window opens by itself in the blog's admin home (within 15 seconds)."
 	Write-Host '  Ctrl+C stops with nothing changed.'
 	$answered = $false
 	try {
