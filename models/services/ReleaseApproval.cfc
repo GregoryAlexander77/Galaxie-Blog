@@ -16,9 +16,9 @@
 	(ApproveReleases), made by ensureCapability() the first time the admin home opens with the switch on, and given to the Administrator
 	role once. It can be given to or taken from other roles in Roles like any other.
 	In a hurry (2026-12-19c, owner: "temporarily disable the need to use a two step auth and email by changing the ini"):
-	releaseApprovalRelaxedUntil=YYYY-MM-DD in config/galaxie.ini.cfm. Until the end of that day (UTC) Approve and lifting a hold need no
-	code or passkey, and no email is sent; the window says so in red. A date more than 31 days ahead is ignored, so it can't be left on
-	for good by mistake. With the site down, the updater's --no-approval (-NoApproval) skips the blog altogether and logs who used it.
+	releaseApprovalRelaxedUntil=YYYY-MM-DD HH:mm (UTC; a date alone means the end of that day) in config/galaxie.ini.cfm. Until then
+	Approve and lifting a hold need no code or passkey, and no email is sent; the window says so in red. At most 24 hours ahead
+	(owner: "max 1 day"); a later time is ignored, so it can't be left on by mistake. With the site down, the updater's --no-approval (-NoApproval) skips the blog altogether and logs who used it.
 
 	config/Application.cfc answers 404 to every request in config, and the File Manager never shows or writes .ini.cfm files, so only
 	the server's own administrator and this page can write these files.
@@ -46,22 +46,27 @@ component output="false" hint="Approving a release from the blog's admin before 
 		}
 	}
 
-	public string function relaxedUntil() output="false" hint="The date (yyyy-mm-dd) releaseApprovalRelaxedUntil names while it is in force: today or later (UTC), at most 31 days ahead. Empty otherwise." {
+	public string function relaxedUntil() output="false" hint="When releaseApprovalRelaxedUntil ends, as 'yyyy-mm-dd HH:mm UTC', while it is in force: in the future and at most 24 hours ahead. Empty otherwise." {
 		var text = "";
+		var parts = [];
 		var until = "";
-		var today = "";
+		var nowUtc = utcNow();
 		try {
+			// yyyy-mm-dd HH:mm (or with a T) is that moment, UTC; yyyy-mm-dd alone is the end of that day, UTC.
 			text = trim(getProfileString(variables.folder & "galaxie.ini.cfm", "default", "releaseApprovalRelaxedUntil"));
-			if (not reFind("^\d{4}-\d{2}-\d{2}$", text)) {
+			if (reFind("^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}$", text)) {
+				parts = reMatch("\d+", text);
+				until = createDateTime(parts[1], parts[2], parts[3], parts[4], parts[5], 0);
+			} else if (reFind("^\d{4}-\d{2}-\d{2}$", text)) {
+				parts = reMatch("\d+", text);
+				until = createDateTime(parts[1], parts[2], parts[3], 23, 59, 59);
+			} else {
 				return "";
 			}
-			until = createDate(listGetAt(text, 1, "-"), listGetAt(text, 2, "-"), listGetAt(text, 3, "-"));
-			today = utcNow();
-			today = createDate(year(today), month(today), day(today));
-			if (dateCompare(until, today, "d") lt 0 or dateDiff("d", today, until) gt 31) {
+			if (dateCompare(until, nowUtc) lte 0 or dateDiff("n", nowUtc, until) gt 24 * 60) {
 				return "";
 			}
-			return dateFormat(until, "yyyy-mm-dd");
+			return dateFormat(until, "yyyy-mm-dd") & " " & timeFormat(until, "HH:mm") & " UTC";
 		} catch (any iniError) {
 			return "";
 		}
