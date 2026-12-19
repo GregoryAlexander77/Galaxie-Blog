@@ -367,7 +367,7 @@ function Wait-Approval([string]$what, [string]$ft, [string]$tt, [string]$tc) {
 				if ($a['answer'] -eq 'approved' -and $a['commit'] -eq $tc) { $script:Approver = $a['user']; Write-Host "approved by $($a['user']) at $($a['at'])" -ForegroundColor Green; return }
 				Stop-Release "cancelled in the blog by $($a['user']); nothing was changed"
 			}
-			Start-Sleep -Seconds 5
+			Start-Sleep -Seconds 2
 		}
 		$answered = $true
 		Stop-Release "no answer in $ApprovalMinutes minutes; nothing was changed"

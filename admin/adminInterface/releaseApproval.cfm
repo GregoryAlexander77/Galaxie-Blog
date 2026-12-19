@@ -21,6 +21,7 @@ config/galaxie.ini.cfm, to those with Approve Releases (ApproveReleases, 2026-12
 	#ra td { padding: 3px 16px 3px 0; vertical-align: top; }
 	#ra td:first-child { opacity: .7; white-space: nowrap; }
 	#ra .raButtons .k-button { margin: 0 8px 8px 0; }
+	#ra .k-button i.fontAwesomeIcon { margin-right: 6px; }
 	#ra .raCode { font-size: 1.2em; letter-spacing: 2px; width: 10em; }
 	#ra .raResult { display: none; }
 	#ra h4 { margin: 18px 0 6px; }
@@ -87,15 +88,21 @@ config/galaxie.ini.cfm, to those with Approve Releases (ApproveReleases, 2026-12
 	(function () {
 		var root = $("##ra"), API = "#application.baseUrl#/api/Release.cfc?method=", CSRF = "#csrfToken#", ID = "#encodeForJavaScript(raRequest.id)#", after = null;
 		function show(text, good) { root.find(".raResult").attr("class", "raResult " + (good ? "k-notification-success" : "k-notification-error")).show().find("p").text(text); }
+		// A please-wait dialog while the server checks a code or a passkey and writes the answer (owner, 2026-12-19: "a long delay
+		// after entering the code ... a please wait window"). The blog's own ExtWaitDialog, as the other admin windows use.
+		function busy(message) { try { kendo.ui.ExtWaitDialog.show({ title: "Please wait...", message: message, icon: "k-ext-information" }); } catch (e) {} }
+		function idle() { try { kendo.ui.ExtWaitDialog.hide(); } catch (e) {} }
 		function post(method, data) { return $.ajax({ type: "post", url: API + method, dataType: "json", data: $.extend({ csrfToken: CSRF }, data) }); }
 		function fromB64url(v) { var s = String(v).replace(/-/g, "+").replace(/_/g, "/"); while (s.length % 4) { s += "="; } var b = atob(s), a = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) { a[i] = b.charCodeAt(i); } return a.buffer; }
 		function toB64url(buf) { var a = new Uint8Array(buf), b = ""; for (var i = 0; i < a.length; i++) { b += String.fromCharCode(a[i]); } return btoa(b).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); }
 		function askFresh(then) { after = then; root.find(".raFresh").show(); root.find(".raCode").trigger("focus"); }
-		function passed(r) { if (r && r.success) { root.find(".raFresh").hide(); if (after) { after(); } } else { show((r && r.message) || "That didn't work.", false); } }
-		function failed() { show("The server could not be reached.", false); }
+		function passed(r) { idle(); if (r && r.success) { root.find(".raFresh").hide(); if (after) { after(); } } else { show((r && r.message) || "That didn't work.", false); } }
+		function failed() { idle(); show("The server could not be reached.", false); }
 		function decide(decision, button) {
 			button.prop("disabled", true);
+			busy(decision === "approved" ? "Approving the update..." : "Cancelling the update...");
 			post("decide", { id: ID, decision: decision }).then(function (r) {
+				idle();
 				if (r && r.fresh) { button.prop("disabled", false); askFresh(function () { decide(decision, button); }); return; }
 				show(r.message, r.success);
 				if (r.success) { root.find(".raDecide").prop("disabled", true); root.find(".raFresh").hide(); } else { button.prop("disabled", false); }
@@ -103,7 +110,9 @@ config/galaxie.ini.cfm, to those with Approve Releases (ApproveReleases, 2026-12
 		}
 		function hold(on, button) {
 			button.prop("disabled", true);
+			busy(on ? "Holding updates..." : "Lifting the hold...");
 			post("setHold", { on: on ? "true" : "false" }).then(function (r) {
+				idle();
 				if (r && r.fresh) { button.prop("disabled", false); askFresh(function () { hold(on, button); }); return; }
 				show(r.message, r.success);
 				if (r.success) { button.text(on ? "Lift the hold" : "Hold updates").attr("data-on", on ? "false" : "true"); }
@@ -112,7 +121,7 @@ config/galaxie.ini.cfm, to those with Approve Releases (ApproveReleases, 2026-12
 		}
 		root.find(".raDecide").on("click", function () { decide($(this).attr("data-decision"), $(this)); });
 		root.find(".raHold").on("click", function () { hold($(this).attr("data-on") === "true", $(this)); });
-		root.find(".raCodeButton").on("click", function () { post("freshCode", { code: root.find(".raCode").val() }).then(passed, failed); });
+		root.find(".raCodeButton").on("click", function () { busy("Checking the code..."); post("freshCode", { code: root.find(".raCode").val() }).then(passed, failed); });
 		root.find(".raCode").on("keydown", function (e) { if (e.key === "Enter") { root.find(".raCodeButton").trigger("click"); } });
 		if (!window.PublicKeyCredential) { root.find(".raKeyButton").hide(); }
 		root.find(".raKeyButton").on("click", function () {
@@ -122,9 +131,10 @@ config/galaxie.ini.cfm, to those with Approve Releases (ApproveReleases, 2026-12
 				return navigator.credentials.get({ publicKey: { challenge: fromB64url(o.challenge), rpId: o.rpId, timeout: o.timeout, userVerification: "preferred",
 					allowCredentials: (o.allowCredentials || []).map(function (id) { return { type: "public-key", id: fromB64url(id) }; }) } });
 			}).then(function (cred) {
+				busy("Checking the passkey...");
 				return post("freshPasskey", { credential: JSON.stringify({ id: cred.id, clientDataJSON: toB64url(cred.response.clientDataJSON),
 					authenticatorData: toB64url(cred.response.authenticatorData), signature: toB64url(cred.response.signature) }) });
-			}).then(passed, function (e) { show(e && e.name === "NotAllowedError" ? "The passkey wasn't used." : ((e && e.message) || "The passkey didn't work."), false); });
+			}).then(passed, function (e) { idle(); show(e && e.name === "NotAllowedError" ? "The passkey wasn't used." : ((e && e.message) || "The passkey didn't work."), false); });
 		});
 	})();
 </script>

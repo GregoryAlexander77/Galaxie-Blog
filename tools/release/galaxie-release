@@ -232,7 +232,7 @@ approve() {   # approve <apply|rollback> <from tag> <to tag> <to commit> : retur
       who=$(ini_get "$ANS" user); rm -f "$REQ" "$ANS"; trap - INT TERM; die "cancelled in the blog by $who; nothing was changed"
     fi
     if [ "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \> "$until" ]; then rm -f "$REQ" "$ANS"; trap - INT TERM; die "no answer in $APPROVAL_MINUTES minutes; nothing was changed"; fi
-    sleep 5
+    sleep 2
   done
 }
 
