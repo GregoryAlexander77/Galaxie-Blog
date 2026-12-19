@@ -258,6 +258,8 @@ and the structured data (models/services/SocialProfiles.cfc). The networks' rows
 			end: function () { setTimeout(pfSettle, 0); },
 			cancel: function () { setTimeout(pfSettle, 0); }
 		});
+		// Kendo also turns off scrolling by touch on every row; only the handle needs that (its own CSS).
+		body.add(body.find("tr[data-key]")).css("touch-action", "");
 	}
 	// Post to social media's follow prompt adds a profile (2026-12-14): it draws this section again.
 	window.galaxieReloadProfiles = function () { pfLoad(); };
