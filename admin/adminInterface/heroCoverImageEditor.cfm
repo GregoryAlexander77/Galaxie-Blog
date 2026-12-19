@@ -171,6 +171,9 @@ upload already has. The slider itself moved to the top of the Upload Image windo
 			<button id="hcStillButton" class="k-button normalFontWeight" type="button" title="Make the cover from a frame of the hero"><i class="fontAwesomeIcon fas fa-camera-retro" style="margin-right: 6px;"></i>Use a still of the hero</button>
 			<span class="k-form-hint" id="hcStillStatus" style="margin-left: 8px;"></span>
 		</div>
+		<!--- A progress bar while the still is made (2026-12-19, owner): a plain bar in the theme's highlight color, as in Import (Kendo's
+		progress bar isn't in the libraries the admin loads). --->
+		<div id="hcStillProgress" style="display: none; margin-top: 8px; width: 95%; max-width: 420px; height: 14px; border: 1px solid rgba(128,128,128,.5); border-radius: 7px; overflow: hidden;" role="progressbar" aria-label="Making the picture" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="hcStillProgressBar" class="k-state-selected" style="width: 0; height: 100%; transition: width .25s ease-out;"></div></div>
 		<!--- The hero's words on the still (2026-11-18, owner): off by default, since Facebook, X and the cards show the title too. --->
 		<div style="margin-top: 8px;">
 			<input class="k-checkbox" type="checkbox" id="hcStillWords"><label class="k-checkbox-label" for="hcStillWords">Put the hero's words on the picture</label>
@@ -255,19 +258,49 @@ upload already has. The slider itself moved to the top of the Upload Image windo
 		});
 	}
 
+	<!--- The progress bar (2026-12-19): each step has its share of the bar. A step that can't say how far along it is (the hero
+	starting to play, the picture being drawn) creeps toward the end of its share; the upload moves with the bytes sent. --->
+	var progress = (function () {
+		var at = 0, timer = null;
+		function show(pct) {
+			at = Math.max(at, Math.min(100, pct));
+			$("#hcStillProgressBar").css("width", at + "%");
+			$("#hcStillProgress").attr("aria-valuenow", Math.round(at));
+		}
+		function stop() { if (timer) { clearInterval(timer); timer = null; } }
+		return {
+			start: function () { stop(); at = 0; $("#hcStillProgressBar").css("width", 0); $("#hcStillProgress").show(); show(3); },
+			step: function (from, to) {
+				stop(); show(from);
+				timer = setInterval(function () { show(at + (to - at) * 0.06); }, 200);
+			},
+			to: function (pct) { stop(); show(pct); },
+			done: function () { stop(); show(100); setTimeout(function () { $("#hcStillProgress").hide(); }, 700); },
+			fail: function () { stop(); $("#hcStillProgress").hide(); }
+		};
+	})();
+
 	$("#hcStillButton").on("click", function () {
 		var button = $(this).prop("disabled", true);
 		var frame = null;
-		$("#hcStillStatus").text("Making the picture...");
+		$("#hcStillStatus").text(LIVE ? "Starting the hero..." : "Making the picture...");
+		progress.start();
+		if (LIVE) { progress.step(3, 45); }
 		(LIVE ? liveFrame() : Promise.resolve(null)).then(function (f) {
 			frame = f;
+			$("#hcStillStatus").text("Making the picture...");
+			progress.step(LIVE ? 45 : 5, 60);
 			return galaxieHeroStill.make(hero, { resolve: withBase, frame: f ? f[0] : null, words: $("#hcStillWords").is(":checked"), title: POST_TITLE });
 		}).then(function (blob) {
 			if (frame) { frame.remove(); frame = null; }
-			return galaxieHeroStill.saveAsCover({ base: BASE, csrf: CSRF, postId: POST_ID, ownerArg: OWNER_ARG, blob: blob, name: scene.name || "hero" });
+			$("#hcStillStatus").text("Saving the cover...");
+			progress.to(60);
+			return galaxieHeroStill.saveAsCover({ base: BASE, csrf: CSRF, postId: POST_ID, ownerArg: OWNER_ARG, blob: blob, name: scene.name || "hero", onProgress: function (share) { progress.to(60 + share * 30); } });
 		}).then(function () {
+			progress.step(90, 99);
 			return jQuery.getJSON(BASE + "/admin/loadPreview.cfm", { previewId: 4, optArgs: POST_ID, entityType: OWNER_TYPE });
 		}).then(function (r) {
+			progress.done();
 			<!--- The new cover in the picture box, so it can be seen (and cropped) before Submit closes the window. --->
 			var url = (r && r.coverUrl) || "";
 			var editor = window.tinymce && tinymce.get($("#heroCoverImageWindow textarea").first().attr("id"));
@@ -279,6 +312,7 @@ upload already has. The slider itself moved to the top of the Upload Image windo
 			button.prop("disabled", false);
 		}, function (err) {
 			if (frame) { frame.remove(); }
+			progress.fail();
 			button.prop("disabled", false);
 			if (err && err.status === 403) { createLoginWindow(); return; }
 			$("#hcStillStatus").text("");

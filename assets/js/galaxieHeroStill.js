@@ -228,7 +228,13 @@
 			// ownerArg (2026-12-09): "pageCollectionId=3" for a Page Collection's cover; a post's is postId.
 			url: o.base + "/api/Media.cfc?method=uploadImage&mediaProcessType=heroCoverImage&mediaType=image&" + (o.ownerArg || ("postId=" + o.postId)) +
 				"&selectorId=heroCoverImageEditor&csrfToken=" + encodeURIComponent(o.csrf),
-			data: form, processData: false, contentType: false
+			data: form, processData: false, contentType: false,
+			// onProgress (2026-12-19): the share of the upload sent, 0 to 1, for the Hero Cover Image window's progress bar.
+			xhr: function () {
+				var x = $.ajaxSettings.xhr();
+				if (o.onProgress && x.upload) { x.upload.addEventListener("progress", function (e) { if (e.lengthComputable && e.total) { o.onProgress(e.loaded / e.total); } }); }
+				return x;
+			}
 		});
 	}
 
