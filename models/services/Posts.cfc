@@ -119,7 +119,7 @@ component displayName="Posts" output="true" hint="Posts and pages: reading, savi
 		promptToEmailToSubscribers = true;
 		// Error checking
 		// Get the post ( getPostByPostId(postId, showPendingPosts, showRemovedPosts) )
-		getPost = application.blog.posts.getPostByPostId(arguments.postId,true,false);
+		local.getPost = application.blog.posts.getPostByPostId(arguments.postId,true,false);
 		// A deleted post isn't there, and is never emailed (2026-12-02).
 		if (not arrayLen(getPost)) {
 			return false;
@@ -150,7 +150,7 @@ component displayName="Posts" output="true" hint="Posts and pages: reading, savi
 		response = {};
 		// Error checking
 		// Get the post ( getPostByPostId(postId, showPendingPosts, showRemovedPosts) )
-		getPost = application.blog.posts.getPostByPostId(arguments.postId,true,false);
+		local.getPost = application.blog.posts.getPostByPostId(arguments.postId,true,false);
 		// Is the post released?
 		if (not getPost[1]["Released"]) {
 			error = true;
@@ -1883,7 +1883,7 @@ component displayName="Posts" output="true" hint="Posts and pages: reading, savi
 
 	public numeric function insertNewPost(required string postType hint="Pass in the post type- either blogPost or page", required string author hint="Pass in the userId of the post author", required string title, required string description, any datePosted="", any timePosted="", string postUuid="" hint="Used when importing data from previous versions of BlogCfc") output="false" hint="Saves an entry." {
 		// See if the post exists by the title
-		getPost = getPostByTitle(title);
+		local.getPost = getPostByTitle(title);
 		if (arrayLen(getPost)) {
 			// If the title exists, return the current postId and don't  insert. The postId is required for the import tasks
 			return getPost[1]["PostId"];
@@ -1954,7 +1954,7 @@ component displayName="Posts" output="true" hint="Posts and pages: reading, savi
 			variables.utils.throw("The post, '#arguments.postid#', does not exist.");
 		}
 		// We need to inspect this post to determine if it had been released ( getPostByPostId(postId, showPendingPosts, showRemovedPosts) ).
-		getPost = application.blog.posts.getPostByPostId(arguments.postId,true,true);
+		local.getPost = application.blog.posts.getPostByPostId(arguments.postId,true,true);
 		// IndexNow (2026-11-11): whether it was live, and where, before this save.
 		var indexNowState = variables.blog.indexNowBefore(arguments.postId);
 		// For the events (2026-11-22): was it live before this save?

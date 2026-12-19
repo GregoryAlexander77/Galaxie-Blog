@@ -454,7 +454,7 @@ component displayName="Tags" output="true" hint="Tags and which posts have them.
 			}
 		}
 		// See if the record exists
-		getTag = this.getTag(tag=arguments.tag);
+		local.getTag = this.getTag(tag=arguments.tag);
 		if (arrayLen(getTag) and isNumeric(getTag[1]["TagId"])) {
 			// Set the TagId
 			arguments.tagId = getTag[1]["TagId"];

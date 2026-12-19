@@ -345,7 +345,7 @@ component displayName="Comments" output="true" hint="Comments, replies, moderati
 			variables.utils.throw("#arguments.postId# is not a valid entry.");
 		}
 		// Get the entry so we can check for allowcomments ( variables.blog.posts.getPostByPostId(postId, showPendingPosts, showRemovedPosts) )
-		getPost = variables.blog.posts.getPostByPostId(arguments.postId,arguments.showPendingPosts,false);
+		local.getPost = variables.blog.posts.getPostByPostId(arguments.postId,arguments.showPendingPosts,false);
 		if (arrayLen(getPost)) {
 			// Validation
 			if (structKeyExists(getPost[1], "AllowComment") and not getPost[1]["AllowComment"]) {
@@ -378,7 +378,7 @@ component displayName="Comments" output="true" hint="Comments, replies, moderati
 				approved = 1;
 			}
 			// See if the comment exists. This gets the comment to the millisecond.
-			getComment = this.getCommentByDate(datePosted=arguments.datePosted);
+			local.getComment = this.getCommentByDate(datePosted=arguments.datePosted);
 			if (not arrayLen(getComment)) {
 				// Wrap the db code with a transaction tag.
 				transaction {

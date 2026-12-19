@@ -587,7 +587,7 @@ component displayName="Categories" output="true" hint="Categories and which post
 			}
 		}
 		// See if the record exists
-		getCategory = this.getCategory(category=arguments.category);
+		local.getCategory = this.getCategory(category=arguments.category);
 		if (arrayLen(getCategory) and isNumeric(getCategory[1]["CategoryId"])) {
 			// Set the categoryId
 			arguments.categoryId = getCategory[1]["CategoryId"];
