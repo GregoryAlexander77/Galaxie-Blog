@@ -22,9 +22,10 @@
 		// Release approval (2026-12-19, models/services/ReleaseApproval.cfc): an update the release updater is waiting on, and the hold.
 		try {
 			releaseApproval = createObject("component", application.modelsComponentPath & ".services.ReleaseApproval").init();
+			releaseApprovalOn = releaseApproval.enabled();
 			releaseRequest = releaseApproval.pending();
 			releaseHold = releaseApproval.hold();
-		} catch (any e) { releaseRequest = { waiting: false }; releaseHold = { on: false }; }
+		} catch (any e) { releaseApprovalOn = false; releaseRequest = { waiting: false }; releaseHold = { on: false }; }
 	</cfscript>
 </cfsilent>
 
@@ -71,14 +72,16 @@
 			<div id="databaseUpdateResult"></div>
 		</cfif>
 	</div>
-	<!--- Release approval (2026-12-19): the update the updater is waiting on, and the hold. --->
+	<!--- Release approval (2026-12-19): the update the updater is waiting on, and the hold. Only with releaseUpdater=yes in galaxie.ini.cfm. --->
+	<cfif releaseApprovalOn>
 	<div id="releaseApproval">
 		<cfif releaseRequest.waiting>
-			<blockquote class="k-notification-warning"><p><b>An update is waiting for your approval:</b> #encodeForHTML(releaseRequest.action eq "rollback" ? "roll back" : "update")# from #encodeForHTML(releaseRequest.from)# to #encodeForHTML(releaseRequest.to)#.
-			<a href="#application.baseUrl#/admin/releaseApprove.cfm?id=#encodeForURL(releaseRequest.id)#" target="_blank" rel="noopener">Approve or cancel it</a>.</p></blockquote>
+			<blockquote class="k-notification-warning"><p><b>An update is waiting for your approval:</b> #encodeForHTML(releaseRequest.action eq "rollback" ? "roll back" : "update")# from #encodeForHTML(releaseRequest.from)# to #encodeForHTML(releaseRequest.to)#.</p></blockquote>
 		</cfif>
-		<p>Updates from the server's release updater wait for approval here. <cfif releaseHold.on><b>Updates are on hold.</b> </cfif><a href="#application.baseUrl#/admin/releaseApprove.cfm" target="_blank" rel="noopener"><cfif releaseHold.on>Lift the hold<cfelse>Hold updates</cfif></a></p>
+		<p>Updates from the server's release updater wait for approval. <cfif releaseHold.on><b>Updates are on hold.</b></cfif></p>
+		<p><button type="button" class="k-button<cfif releaseRequest.waiting> k-primary</cfif>" onclick="createAdminInterfaceWindow(141);"><cfif releaseRequest.waiting>Approve or cancel it<cfelse>Approval and hold</cfif></button></p>
 	</div>
+	</cfif>
 	<!--- Database steps (2026-12-18): what each build changed in the database, and whether it ran here. --->
 	<cfif arrayLen(databaseSteps)>
 	<div id="databaseSteps">

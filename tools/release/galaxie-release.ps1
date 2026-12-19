@@ -21,8 +21,8 @@ Settings (parameters; the defaults are gregoryalexander.com's):
 Options: -NoWeb (no cache clearing or smoke test), -Yes (don't ask; only with -NoApproval), -Repair (adopt only),
     -NoApproval (don't wait for approval in the blog: for an emergency rollback when the blog is down).
 Approval (2026-12-19): before apply or rollback writes a file, it asks the blog. It writes config\releaseRequest.ini.cfm, the blog
-emails the owner, and someone with Edit Server Settings approves or cancels it at <Url>/admin/releaseApprove.cfm, after a code or a
-passkey. Cancelled, or no answer in time: nothing is changed. A hold set there (config\releaseHold.ini.cfm) refuses every apply.
+emails the owner, and someone with Edit Server Settings approves or cancels it in the admin's approval window, after a code or a
+passkey. Only when the blog has releaseUpdater=yes in config\galaxie.ini.cfm; otherwise apply asks y/N here as before. Cancelled, or no answer in time: nothing is changed. A hold set there (config\releaseHold.ini.cfm) refuses every apply.
 Needs Git for Windows (git.exe on the PATH). Run it in PowerShell as an administrator:
     powershell -ExecutionPolicy Bypass -File C:\galaxie-release\galaxie-release.ps1 check build-20261219a
 #>
@@ -322,7 +322,13 @@ function Confirm-Step([string]$q) { if ($Yes) { return }; $a = Read-Host "$q [y/
 $ConfigDir = Join-Path $Site 'config'
 $ReqFile = Join-Path $ConfigDir 'releaseRequest.ini.cfm'; $AnsFile = Join-Path $ConfigDir 'releaseAnswer.ini.cfm'; $HoldFile = Join-Path $ConfigDir 'releaseHold.ini.cfm'
 $script:Approver = ''
-function Test-Held { return (Test-Path -LiteralPath $HoldFile) }
+function Test-ApprovalOn {
+	$ini = Join-Path $ConfigDir 'galaxie.ini.cfm'
+	if (-not (Test-Path -LiteralPath $ini)) { return $false }
+	return [bool](Select-String -LiteralPath $ini -Pattern '^\s*releaseUpdater\s*=\s*yes' -Quiet)
+}
+function Test-AsksBlog { return ((-not $NoApproval) -and (Test-Path -LiteralPath (Join-Path (Join-Path (Join-Path $Site 'models') 'services') 'ReleaseApproval.cfc')) -and (Test-ApprovalOn)) }
+function Test-Held { return ((Test-ApprovalOn) -and (Test-Path -LiteralPath $HoldFile)) }
 function Read-Ini([string]$path) {
 	$h = @{}
 	if (Test-Path -LiteralPath $path) { foreach ($l in [IO.File]::ReadAllLines($path)) { if ($l -match '^([a-z]+)=(.*)$') { if (-not $h.ContainsKey($Matches[1])) { $h[$Matches[1]] = $Matches[2].Trim() } } } }
@@ -331,7 +337,8 @@ function Read-Ini([string]$path) {
 function Remove-Approval { foreach ($f in @($ReqFile, $AnsFile)) { if (Test-Path -LiteralPath $f) { Remove-Item -LiteralPath $f -Force } } }
 function Wait-Approval([string]$what, [string]$ft, [string]$tt, [string]$tc) {
 	if ($NoApproval) { Write-Host 'approval: not asked (-NoApproval)'; return }
-	if (-not (Test-Path -LiteralPath (Join-Path (Join-Path (Join-Path $Site 'models') 'services') 'ReleaseApproval.cfc'))) { Write-Host "approval: this blog has no approval page yet, so it isn't asked (it comes with the release that brings it)"; return }
+	if (-not (Test-Path -LiteralPath (Join-Path (Join-Path (Join-Path $Site 'models') 'services') 'ReleaseApproval.cfc'))) { Write-Host "approval: this blog has no approval window yet, so it isn't asked (it comes with the release that brings it)"; return }
+	if (-not (Test-ApprovalOn)) { Write-Host "approval: not switched on in this blog (releaseUpdater=yes in config\galaxie.ini.cfm), so it isn't asked"; return }
 	$old = Read-Ini $ReqFile
 	if ($old['until'] -and ((Get-Date).ToUniversalTime().ToString('yyyy-MM-dd"T"HH:mm:ss"Z"') -le $old['until'])) { Stop-Release "another update is already waiting for approval (until $($old['until'])); answer or stop that one first" }
 	$bytes = New-Object byte[] 16; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
@@ -342,7 +349,7 @@ function Wait-Approval([string]$what, [string]$ft, [string]$tt, [string]$tc) {
 	$lines = @(';<cfabort>', '[release]', "id=$id", "action=$what", "from=$ft", "to=$tt", "commit=$tc", "written=$($script:PlanW.Count)", "deleted=$($script:PlanD.Count)",
 		"steps=$($script:Steps -join ',')", "requested=$((Get-Date).ToUniversalTime().ToString('yyyy-MM-dd"T"HH:mm:ss"Z"'))", "until=$until")
 	[IO.File]::WriteAllText($ReqFile, (($lines -join "`n") + "`n"), (New-Object Text.UTF8Encoding $false))
-	Write-Host "Waiting for approval in the blog, until $($untilUtc.ToString('yyyy-MM-dd HH:mm:ss')) UTC: $($Url.TrimEnd('/'))/admin/releaseApprove.cfm" -ForegroundColor Cyan
+	Write-Host "Waiting for approval in the blog, until $($untilUtc.ToString('yyyy-MM-dd HH:mm:ss')) UTC: $($Url.TrimEnd('/'))/admin/?approveRelease=1" -ForegroundColor Cyan
 	if (-not $NoWeb) { try { Invoke-WebRequest -Uri ($Url.TrimEnd('/') + "/api/Release.cfc?method=announce&id=$id") -UseBasicParsing -TimeoutSec 15 | Out-Null } catch {}; Write-Host '  The blog emails the owner a link.' }
 	Write-Host '  Ctrl+C stops with nothing changed.'
 	$answered = $false
@@ -369,11 +376,11 @@ function Move-Release([string]$ft, [string]$tt, [string]$why) {
 	Write-Host "${why}: $ft -> $tt"
 	Invoke-Check $fc $tc
 	if ($script:Bad -gt 0) { Stop-Release "$($script:Bad) file(s) are not what $ft has. Paste this output to Claude; nothing was changed." }
-	if ($why -eq 'apply' -and (Test-Held)) { Stop-Release "updates are on hold in the blog (Blog Updates). Lift the hold at $($Url.TrimEnd('/'))/admin/releaseApprove.cfm; nothing was changed." }
+	if ($why -eq 'apply' -and (Test-Held)) { Stop-Release "updates are on hold in the blog (Blog Updates). Lift the hold at $($Url.TrimEnd('/'))/admin/?approveRelease=1; nothing was changed." }
 	$all = @($script:PlanW) + @($script:PlanD)
 	if ($all.Count -eq 0) { Write-Host "Nothing to write: the files are already $tt." }
 	else {
-		if ($NoApproval) { Confirm-Step "Update $($script:PlanW.Count) file(s) and delete $($script:PlanD.Count)?" }
+		if (-not (Test-AsksBlog)) { Confirm-Step "Update $($script:PlanW.Count) file(s) and delete $($script:PlanD.Count)?" }
 		Wait-Approval $why $ft $tt $tc
 		New-Backup "before-$tt" $all | Out-Null
 		Write-Release $tc
@@ -423,7 +430,7 @@ switch ($Command) {
 		$fc = Get-Release $cur; $tc = Get-Release $Tag
 		Write-Host "The blog is at $cur. Checking an update to $Tag (changes nothing)"
 		Invoke-Check $fc $tc
-		if (Test-Held) { Write-Host "NOTE: updates are on hold in the blog; apply refuses until the hold is lifted at $($Url.TrimEnd('/'))/admin/releaseApprove.cfm" }
+		if (Test-Held) { Write-Host "NOTE: updates are on hold in the blog; apply refuses until the hold is lifted at $($Url.TrimEnd('/'))/admin/?approveRelease=1" }
 		if ($script:Bad -gt 0) { Write-Host 'STOP: paste this output to Claude' -ForegroundColor Red } else { Write-Host "OK to apply:  galaxie-release.ps1 apply $Tag" -ForegroundColor Green }
 	}
 	'apply' {

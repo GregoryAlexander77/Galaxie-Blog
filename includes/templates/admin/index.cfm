@@ -1491,3 +1491,35 @@ for the passkey prompt above. --->
 <cfif structKeyExists(url, "editPost") and isValid("integer", url.editPost) and url.editPost gt 0>
 	<script>$(function () { setTimeout(function () { createAdminInterfaceWindow(6, <cfoutput>#int(url.editPost)#</cfoutput>); }, 300); });</script>
 </cfif>
+<!--- Approve an update (2026-12-19, owner: "I would prefer a popup window in a kendo window"): while the release updater on the server
+waits for an answer, window 141 opens by itself, here and from the emailed link (?approveRelease=1). The page asks every 15 seconds
+while it is in view, and opens the window once for each update; closed, it stays closed until the next one. Only with
+releaseUpdater=yes in config/galaxie.ini.cfm, for those who may change server settings (models/services/ReleaseApproval.cfc). --->
+<cfif application.blog.users.windowOpens(141)>
+	<cftry>
+		<cfset releaseHome = createObject("component", application.modelsComponentPath & ".services.ReleaseApproval").init()>
+		<cfset releaseHomeOn = releaseHome.enabled()>
+		<cfset releaseHomeRequest = releaseHomeOn ? releaseHome.pending() : { waiting: false, id: "" }>
+		<cfcatch type="any"><cfset releaseHomeOn = false></cfcatch>
+	</cftry>
+	<cfif releaseHomeOn>
+		<cfoutput>
+		<script>
+			$(function () {
+				var shownFor = "";
+				function openApproval(id) {
+					shownFor = id;
+					if (!$("##releaseApprovalWindow").data("kendoWindow")) { createAdminInterfaceWindow(141); }
+				}
+				<cfif releaseHomeRequest.waiting or structKeyExists(url, "approveRelease")>setTimeout(function () { openApproval("#encodeForJavaScript(releaseHomeRequest.id)#"); }, 400);</cfif>
+				setInterval(function () {
+					if (document.hidden) { return; }
+					$.ajax({ type: "post", url: "#application.baseUrl#/api/Release.cfc?method=getState", dataType: "json", data: { csrfToken: "#csrfToken#" } }).then(function (r) {
+						if (r && r.success && r.request && r.request.waiting && r.request.id !== shownFor) { openApproval(r.request.id); }
+					});
+				}, 15000);
+			});
+		</script>
+		</cfoutput>
+	</cfif>
+</cfif>

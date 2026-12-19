@@ -22,8 +22,8 @@
 #          --no-approval (don't wait for approval in the blog: for an emergency rollback when the blog is down).
 #
 # Approval (2026-12-19): before apply or rollback writes a file, it asks the blog. It writes config/releaseRequest.ini.cfm, the blog
-# emails the owner, and someone with Edit Server Settings approves or cancels it at <URL>/admin/releaseApprove.cfm, after a code or a
-# passkey. Cancelled, or no answer in time: nothing is changed. A hold set there (config/releaseHold.ini.cfm) refuses every apply.
+# emails the owner, and someone with Edit Server Settings approves or cancels it in the admin's approval window, after a code or a
+# passkey. Only when the blog has releaseUpdater=yes in config/galaxie.ini.cfm; otherwise apply asks y/N here as before. Cancelled, or no answer in time: nothing is changed. A hold set there (config/releaseHold.ini.cfm) refuses every apply.
 set -u
 HOME_DIR=${HOME_DIR:-/root/galaxie-release}
 [ -f "$HOME_DIR/settings" ] && . "$HOME_DIR/settings"
@@ -202,12 +202,15 @@ smoke() {
 
 # ---------- approval in the blog (2026-12-19; models/services/ReleaseApproval.cfc)
 REQ=$SITE/config/releaseRequest.ini.cfm; ANS=$SITE/config/releaseAnswer.ini.cfm; HOLD=$SITE/config/releaseHold.ini.cfm
-held() { [ -f "$HOLD" ]; }
+approval_on() { grep -qiE '^[[:space:]]*releaseUpdater[[:space:]]*=[[:space:]]*yes' "$SITE/config/galaxie.ini.cfm" 2>/dev/null; }
+held() { approval_on && [ -f "$HOLD" ]; }
+asks_blog() { [ $APPROVAL = 1 ] && [ -f "$SITE/models/services/ReleaseApproval.cfc" ] && approval_on; }
 ini_get() { sed -n "s/^$2=//p" "$1" 2>/dev/null | head -n1 | tr -d '\r'; }
 approve() {   # approve <apply|rollback> <from tag> <to tag> <to commit> : returns when approved; stops the script otherwise
   local what=$1 ft=$2 tt=$3 tc=$4 id until ans who
   if [ $APPROVAL = 0 ]; then echo "approval: not asked (--no-approval)"; return 0; fi
-  if [ ! -f "$SITE/models/services/ReleaseApproval.cfc" ]; then echo "approval: this blog has no approval page yet, so it isn't asked (it comes with the release that brings it)"; return 0; fi
+  if [ ! -f "$SITE/models/services/ReleaseApproval.cfc" ]; then echo "approval: this blog has no approval window yet, so it isn't asked (it comes with the release that brings it)"; return 0; fi
+  if ! approval_on; then echo "approval: not switched on in this blog (releaseUpdater=yes in config/galaxie.ini.cfm), so it isn't asked"; return 0; fi
   if [ -f "$REQ" ] && [ ! "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \> "$(ini_get "$REQ" until)" ]; then die "another update is already waiting for approval (until $(ini_get "$REQ" until)); answer or stop that one first"; fi
   id=$(head -c 16 /dev/urandom | od -An -tx1 | tr -d ' \n')
   until=$(date -u -d "+$APPROVAL_MINUTES minutes" +%Y-%m-%dT%H:%M:%SZ)
@@ -216,7 +219,7 @@ approve() {   # approve <apply|rollback> <from tag> <to tag> <to commit> : retur
     "$id" "$what" "$ft" "$tt" "$tc" "${#PLAN_W[@]}" "${#PLAN_D[@]}" "$STEPS" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$until" > "$REQ"
   chown "$OWNER:" "$REQ" 2>/dev/null; chmod 644 "$REQ"
   trap 'rm -f "$REQ" "$ANS"; echo; echo "STOP: stopped while waiting for approval; nothing was changed"; exit 1' INT TERM
-  echo "Waiting for approval in the blog, until $(echo "$until" | sed 's/T/ /; s/Z/ UTC/'): $URL/admin/releaseApprove.cfm"
+  echo "Waiting for approval in the blog, until $(echo "$until" | sed 's/T/ /; s/Z/ UTC/'): $URL/admin/?approveRelease=1"
   if [ $WEB = 1 ]; then curl -s -m 15 -o /dev/null "$URL/api/Release.cfc?method=announce&id=$id"; echo "  The blog emails the owner a link."; fi
   echo "  Ctrl+C stops with nothing changed."
   while :; do
@@ -238,10 +241,10 @@ go() {   # go <from tag> <to tag> <what>
   echo "$why: $ft -> $tt"
   check "$fc" "$tc"
   [ "$BAD" -gt 0 ] && die "$BAD file(s) are not what $ft has. Paste this output to Claude; nothing was changed."
-  [ "$why" = apply ] && held && die "updates are on hold in the blog (Blog Updates). Lift the hold at $URL/admin/releaseApprove.cfm; nothing was changed."
+  [ "$why" = apply ] && held && die "updates are on hold in the blog (Blog Updates). Lift the hold at $URL/admin/?approveRelease=1; nothing was changed."
   if [ ${#PLAN_W[@]} -eq 0 ] && [ ${#PLAN_D[@]} -eq 0 ]; then echo "Nothing to write: the files are already $tt."
   else
-    if [ $YES = 0 ] && [ $APPROVAL = 0 ]; then read -r -p "Update ${#PLAN_W[@]} file(s) and delete ${#PLAN_D[@]}? [y/N] " ok; [ "$ok" = y ] || die "not applied"; fi
+    if [ $YES = 0 ] && ! asks_blog; then read -r -p "Update ${#PLAN_W[@]} file(s) and delete ${#PLAN_D[@]}? [y/N] " ok; [ "$ok" = y ] || die "not applied"; fi
     approve "$why" "$ft" "$tt" "$tc"
     mkdir -p "$BACKUPS"; BACKUP="$BACKUPS/before-$tt-$(date +%Y%m%d-%H%M%S).tgz"
     local keep=(); for p in "${PLAN_W[@]}" "${PLAN_D[@]}"; do [ -f "$SITE/$p" ] && keep+=("$p"); done
@@ -285,7 +288,7 @@ case "$CMD" in
     need_setup; need_tag; cur=$(current); [ -n "$cur" ] || die "no release recorded yet: run  galaxie-release adopt <tag>"
     fc=$(fetch "$cur") || exit 1; tc=$(fetch "$TAG") || exit 1
     echo "The blog is at $cur. Checking an update to $TAG (changes nothing)"; check "$fc" "$tc"
-    held && echo "NOTE: updates are on hold in the blog; apply refuses until the hold is lifted at $URL/admin/releaseApprove.cfm"
+    held && echo "NOTE: updates are on hold in the blog; apply refuses until the hold is lifted at $URL/admin/?approveRelease=1"
     [ "$BAD" -gt 0 ] && echo "STOP: paste this output to Claude" || echo "OK to apply:  galaxie-release apply $TAG";;
   apply)
     need_setup; need_tag; cur=$(current); [ -n "$cur" ] || die "no release recorded yet: run  galaxie-release adopt <tag>"

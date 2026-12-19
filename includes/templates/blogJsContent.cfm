@@ -905,6 +905,12 @@
 				var windowHeight = "<cfif session.isMobile>50%<cfelse>35%</cfif>";
 				var windowWidth = "<cfif session.isMobile>95%<cfelse>40%</cfif>";
 				var windowTitle = "Insert Documents";
+			} else if (Id == 141){
+				// Approve an update (2026-12-19, owner): the release updater waits for an answer here. See admin/adminInterface/releaseApproval.cfm.
+				var windowName = "releaseApprovalWindow";
+				var windowHeight = "<cfif session.isMobile>90%<cfelse>70%</cfif>";
+				var windowWidth = "<cfif session.isMobile>95%<cfelse>45%</cfif>";
+				var windowTitle = "Approve an update";
 			} else if (Id == 136){
 				// Roles (2026-12-10, owner): see admin/adminInterface/roles.cfm.
 				var windowName = "rolesWindow";

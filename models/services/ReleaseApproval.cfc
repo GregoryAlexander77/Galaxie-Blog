@@ -4,11 +4,14 @@
 
 	The release updater (tools/release/galaxie-release, galaxie-release.ps1) runs on the server, outside the blog. Before it writes a
 	single file it asks the blog: it writes config/releaseRequest.ini.cfm and waits (15 minutes unless told otherwise). Someone who may
-	change the blog's server settings (EditServerSetting: the owner and Administrators) opens admin/releaseApprove.cfm, from the email
+	change the blog's server settings (EditServerSetting: the owner and Administrators) opens the approval window, from the email
 	the blog sends or from Blog Updates, proves it's them again (a code from their authenticator app or a passkey: TwoStep.cfc's fresh
-	second step, purpose "release"), and presses Approve or Cancel. The answer goes in config/releaseAnswer.ini.cfm, tied to the
+	second step, purpose "release"), and presses Approve or Cancel. That is admin window 141 (admin/adminInterface/releaseApproval.cfm,
+	owner: "I would prefer a popup window in a kendo window"), which the admin home opens by itself while a request waits. The answer goes in config/releaseAnswer.ini.cfm, tied to the
 	request's id and commit, so it can't be used for another release. The updater goes on, or stops with nothing changed.
 	A hold (config/releaseHold.ini.cfm) makes the updater refuse every apply until it is lifted here; a rollback is never held.
+	Off unless switched on (owner, 2026-12-19: "can we put the setting in the blog ini so it's not seen at all?"): releaseUpdater=yes in
+	config/galaxie.ini.cfm. Without it nothing of this shows anywhere, the api refuses, and the updater doesn't ask.
 
 	config/Application.cfc answers 404 to every request in config, and the File Manager never shows or writes .ini.cfm files, so only
 	the server's own administrator and this page can write these files.
@@ -26,6 +29,14 @@ component output="false" hint="Approving a release from the blog's admin before 
 		variables.answerFile = variables.folder & "releaseAnswer.ini.cfm";
 		variables.holdFile = variables.folder & "releaseHold.ini.cfm";
 		return this;
+	}
+
+	public boolean function enabled() output="false" hint="releaseUpdater=yes in config/galaxie.ini.cfm: this blog is updated by the release updater, so the approval shows." {
+		try {
+			return lCase(trim(getProfileString(variables.folder & "galaxie.ini.cfm", "default", "releaseUpdater"))) eq "yes";
+		} catch (any iniError) {
+			return false;
+		}
 	}
 
 	/* ---------- Reading ---------- */
@@ -51,6 +62,9 @@ component output="false" hint="Approving a release from the blog's admin before 
 		var req = {};
 		var ans = {};
 		var out = { "waiting": false, "id": "", "action": "", "from": "", "to": "", "commit": "", "written": 0, "deleted": 0, "steps": [], "requested": "", "until": "", "answered": false, "answer": "" };
+		if (not enabled()) {
+			return out;
+		}
 		try {
 			req = readIni(variables.requestFile);
 		} catch (any readError) {
@@ -110,7 +124,7 @@ component output="false" hint="Approving a release from the blog's admin before 
 
 	public boolean function mayApprove() output="false" hint="Signed in, with Edit Server Settings (the owner and Administrators)." {
 		try {
-			return application.Udf.isLoggedIn() and application.blog.users.sessionMay("EditServerSetting");
+			return enabled() and application.Udf.isLoggedIn() and application.blog.users.sessionMay("EditServerSetting");
 		} catch (any checkError) {
 			return false;
 		}
@@ -206,7 +220,7 @@ component output="false" hint="Approving a release from the blog's admin before 
 
 	private void function sendAnnouncement(required struct req) output="false" {
 		var owner = [];
-		var link = (application.blogHostUrl ?: "") & "/admin/releaseApprove.cfm?id=" & arguments.req.id;
+		var link = (application.blogHostUrl ?: "") & "/admin/?approveRelease=1";
 		var r = arguments.req;
 		try {
 			owner = application.blog.users.getBlogOwner();
@@ -217,7 +231,7 @@ component output="false" hint="Approving a release from the blog's admin before 
 					body = "<p>The release updater on the server is waiting for your answer before it changes any file.</p>"
 						& "<p><b>" & encodeForHtml(r.action eq "rollback" ? "Roll back" : "Update") & "</b> from " & encodeForHtml(r.from) & " to <b>" & encodeForHtml(r.to) & "</b>: "
 						& r.written & " file(s) written, " & r.deleted & " deleted" & (arrayLen(r.steps) ? ", database steps " & encodeForHtml(arrayToList(r.steps, ", ")) : "") & ".</p>"
-						& "<p><a href=""" & link & """>Approve or cancel it</a> before " & encodeForHtml(replace(replace(r.until, "T", " "), "Z", " UTC")) & ", signed in. Approving asks for your authenticator code or passkey.</p>"
+						& "<p><a href=""" & link & """>Approve or cancel it</a> before " & encodeForHtml(replace(replace(r.until, "T", " "), "Z", " UTC")) & ", signed in. The administration opens a window for it; approving asks for your authenticator code or passkey.</p>"
 						& "<p>If you didn't start an update, press Cancel, and check who has access to the server.</p>",
 					cc = "",
 					kind = "Release approval"

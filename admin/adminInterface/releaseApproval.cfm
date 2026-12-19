@@ -1,0 +1,127 @@
+<!--- Approve an update (window 141, 2026-12-19, owner: "I would prefer a popup window in a kendo window"). The release updater on the
+server waits for an answer here before it changes any file: models/services/ReleaseApproval.cfc. The admin home opens this window by
+itself while an update waits (and from the emailed link, ?approveRelease=1); Blog Updates has a button for it. Approve asks for a
+fresh second step (a code from the authenticator app or a passkey); Cancel doesn't. Shown only when releaseUpdater=yes is in
+config/galaxie.ini.cfm, to those who may change server settings. --->
+<cfsilent>
+<cfset raService = createObject("component", application.modelsComponentPath & ".services.ReleaseApproval").init()>
+<cfset raMay = raService.mayApprove()>
+<cfif raMay>
+	<cfset raRequest = raService.pending()>
+	<cfset raHold = raService.hold()>
+	<cfset raHasCode = raService.twoStep().isOn(val(session.userId ?: 0))>
+	<cfset raHasPasskey = raService.twoStep().hasPasskeys(val(session.userId ?: 0))>
+</cfif>
+</cfsilent>
+<style>
+	#ra { padding: 14px 20px; line-height: 1.5; }
+	#ra table { border-collapse: collapse; margin: 6px 0 12px; }
+	#ra td { padding: 3px 16px 3px 0; vertical-align: top; }
+	#ra td:first-child { opacity: .7; white-space: nowrap; }
+	#ra .raButtons .k-button { margin: 0 8px 8px 0; }
+	#ra .raCode { font-size: 1.2em; letter-spacing: 2px; width: 10em; }
+	#ra .raResult { display: none; }
+	#ra h4 { margin: 18px 0 6px; }
+</style>
+<cfoutput>
+<div id="ra">
+<cfif not raMay>
+	<blockquote class="k-notification-info"><p>Approving updates is for those who may change the blog's server settings (the owner and Administrators).</p></blockquote>
+<cfelse>
+	<cfif not len(raRequest.id)>
+		<blockquote class="k-notification-info"><p>No update is waiting for approval.</p></blockquote>
+	<cfelseif raRequest.answered>
+		<blockquote class="k-notification-info"><p>The last update was #encodeForHtml(raRequest.answer)#.</p></blockquote>
+	<cfelseif not raRequest.waiting>
+		<blockquote class="k-notification-warning"><p>The time to answer ran out, so the updater stopped without changing anything. Run it again on the server to ask once more.</p></blockquote>
+	<cfelse>
+		<div class="raAsk">
+			<blockquote class="k-notification-warning"><p><b>The release updater is waiting for your answer.</b> Nothing has been changed yet.</p></blockquote>
+			<table>
+				<tr><td>#raRequest.action eq "rollback" ? "Roll back" : "Update"#</td><td>from #encodeForHtml(raRequest.from)# to <b>#encodeForHtml(raRequest.to)#</b></td></tr>
+				<tr><td>Commit</td><td>#encodeForHtml(left(raRequest.commit, 12))#</td></tr>
+				<tr><td>Files</td><td>#raRequest.written# written, #raRequest.deleted# deleted (what they replace is backed up first)</td></tr>
+				<tr><td>Database steps</td><td><cfif arrayLen(raRequest.steps)>#encodeForHtml(arrayToList(raRequest.steps, ", "))#, run on the next reinit<cfelse>none</cfif></td></tr>
+				<tr><td>Answer by</td><td class="raUntil" data-until="#encodeForHtmlAttribute(raRequest.until)#">#encodeForHtml(replace(replace(raRequest.until, "T", " "), "Z", " UTC"))#</td></tr>
+			</table>
+			<cfif raRequest.action eq "apply" and raHold.on>
+				<blockquote class="k-notification-error"><p>Updates are on hold, so this one can't be approved until the hold is lifted (below).</p></blockquote>
+			</cfif>
+			<div class="raFresh" style="display:none">
+				<p><b>Confirm it's you.</b> Approving needs a fresh second step; a remembered device doesn't count.</p>
+				<cfif raHasCode><p><label>Code from your authenticator app<br><input type="text" class="k-textbox raCode" inputmode="numeric" autocomplete="one-time-code" maxlength="12"></label></p></cfif>
+				<p class="raButtons">
+					<cfif raHasCode><button type="button" class="k-button raCodeButton">Confirm with the code</button></cfif>
+					<cfif raHasPasskey><button type="button" class="k-button raKeyButton"><i class="fontAwesomeIcon fas fa-fingerprint"></i> Use a passkey</button></cfif>
+				</p>
+				<cfif not raHasCode and not raHasPasskey>
+					<blockquote class="k-notification-error"><p>Approving needs two-step sign-in: set up an authenticator app or a passkey in your profile first. You can still cancel.</p></blockquote>
+				</cfif>
+			</div>
+			<p class="raButtons">
+				<button type="button" class="k-button k-primary raDecide" data-decision="approved"><i class="fontAwesomeIcon fas fa-check"></i> Approve</button>
+				<button type="button" class="k-button raDecide" data-decision="cancelled"><i class="fontAwesomeIcon fas fa-times"></i> Cancel the update</button>
+			</p>
+			<p style="opacity: .8">If you didn't start an update, press Cancel, and check who has access to the server.</p>
+		</div>
+	</cfif>
+	<blockquote class="raResult"><p></p></blockquote>
+
+	<h4>Hold updates</h4>
+	<cfif raHold.on>
+		<p>Updates are on hold<cfif len(raHold.user)> (#encodeForHtml(raHold.user)#, #encodeForHtml(replace(replace(raHold.at, "T", " "), "Z", " UTC"))#)</cfif>: the updater refuses to apply anything. A rollback still works.</p>
+		<p class="raButtons"><button type="button" class="k-button raHold" data-on="false">Lift the hold</button></p>
+	<cfelse>
+		<p>Holding stops every update until you lift it here, for example while you're away. A rollback still works.</p>
+		<p class="raButtons"><button type="button" class="k-button raHold" data-on="true">Hold updates</button></p>
+	</cfif>
+</cfif>
+</div>
+<cfif raMay>
+<script>
+	(function () {
+		var root = $("##ra"), API = "#application.baseUrl#/api/Release.cfc?method=", CSRF = "#csrfToken#", ID = "#encodeForJavaScript(raRequest.id)#", after = null;
+		function show(text, good) { root.find(".raResult").attr("class", "raResult " + (good ? "k-notification-success" : "k-notification-error")).show().find("p").text(text); }
+		function post(method, data) { return $.ajax({ type: "post", url: API + method, dataType: "json", data: $.extend({ csrfToken: CSRF }, data) }); }
+		function fromB64url(v) { var s = String(v).replace(/-/g, "+").replace(/_/g, "/"); while (s.length % 4) { s += "="; } var b = atob(s), a = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) { a[i] = b.charCodeAt(i); } return a.buffer; }
+		function toB64url(buf) { var a = new Uint8Array(buf), b = ""; for (var i = 0; i < a.length; i++) { b += String.fromCharCode(a[i]); } return btoa(b).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); }
+		function askFresh(then) { after = then; root.find(".raFresh").show(); root.find(".raCode").trigger("focus"); }
+		function passed(r) { if (r && r.success) { root.find(".raFresh").hide(); if (after) { after(); } } else { show((r && r.message) || "That didn't work.", false); } }
+		function failed() { show("The server could not be reached.", false); }
+		function decide(decision, button) {
+			button.prop("disabled", true);
+			post("decide", { id: ID, decision: decision }).then(function (r) {
+				if (r && r.fresh) { button.prop("disabled", false); askFresh(function () { decide(decision, button); }); return; }
+				show(r.message, r.success);
+				if (r.success) { root.find(".raDecide").prop("disabled", true); root.find(".raFresh").hide(); } else { button.prop("disabled", false); }
+			}, function () { failed(); button.prop("disabled", false); });
+		}
+		function hold(on, button) {
+			button.prop("disabled", true);
+			post("setHold", { on: on ? "true" : "false" }).then(function (r) {
+				if (r && r.fresh) { button.prop("disabled", false); askFresh(function () { hold(on, button); }); return; }
+				show(r.message, r.success);
+				if (r.success) { button.text(on ? "Lift the hold" : "Hold updates").attr("data-on", on ? "false" : "true"); }
+				button.prop("disabled", false);
+			}, function () { failed(); button.prop("disabled", false); });
+		}
+		root.find(".raDecide").on("click", function () { decide($(this).attr("data-decision"), $(this)); });
+		root.find(".raHold").on("click", function () { hold($(this).attr("data-on") === "true", $(this)); });
+		root.find(".raCodeButton").on("click", function () { post("freshCode", { code: root.find(".raCode").val() }).then(passed, failed); });
+		root.find(".raCode").on("keydown", function (e) { if (e.key === "Enter") { root.find(".raCodeButton").trigger("click"); } });
+		if (!window.PublicKeyCredential) { root.find(".raKeyButton").hide(); }
+		root.find(".raKeyButton").on("click", function () {
+			post("freshPasskeyOptions", {}).then(function (r) {
+				if (!r || !r.success) { throw new Error((r && r.message) || "No passkey."); }
+				var o = r.options;
+				return navigator.credentials.get({ publicKey: { challenge: fromB64url(o.challenge), rpId: o.rpId, timeout: o.timeout, userVerification: "preferred",
+					allowCredentials: (o.allowCredentials || []).map(function (id) { return { type: "public-key", id: fromB64url(id) }; }) } });
+			}).then(function (cred) {
+				return post("freshPasskey", { credential: JSON.stringify({ id: cred.id, clientDataJSON: toB64url(cred.response.clientDataJSON),
+					authenticatorData: toB64url(cred.response.authenticatorData), signature: toB64url(cred.response.signature) }) });
+			}).then(passed, function (e) { show(e && e.name === "NotAllowedError" ? "The passkey wasn't used." : ((e && e.message) || "The passkey didn't work."), false); });
+		});
+	})();
+</script>
+</cfif>
+</cfoutput>

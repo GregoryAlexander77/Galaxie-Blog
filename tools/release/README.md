@@ -51,12 +51,13 @@ on: safe to replace), `to-add`, `to-delete`, `gone` (already deleted), `kept` (t
 
 ## Approval in the blog
 
-Before `apply` or `rollback` writes a file, it waits for an answer in the blog (2026-12-19). It writes
-`config/releaseRequest.ini.cfm`, the blog emails the owner a link, and someone with Edit Server Settings opens
-`admin/releaseApprove.cfm` (also linked from Blog Updates), confirms it's them with a code or a passkey, and presses Approve or
-Cancel. Cancelled, or no answer in 15 minutes (`APPROVAL_MINUTES`, `-ApprovalMinutes`): nothing is changed. The same page holds
-updates: while held, `apply` refuses; a rollback still works. `--no-approval` (`-NoApproval`) skips the wait, for a rollback when
-the blog itself is down. A blog from before this release has no approval page, so its first update isn't asked.
+When the blog has `releaseUpdater=yes` in `config/galaxie.ini.cfm`, `apply` and `rollback` wait for an answer in the blog before
+they write a file (2026-12-19). The updater writes `config/releaseRequest.ini.cfm`, the blog emails the owner a link, and the
+approval window (admin window 141) opens by itself in the admin for those with Edit Server Settings; Blog Updates has a button for
+it too. Approve asks for a code or a passkey; Cancel doesn't. Cancelled, or no answer in 15 minutes (`APPROVAL_MINUTES`,
+`-ApprovalMinutes`): nothing is changed. The same window holds updates: while held, `apply` refuses; a rollback still works.
+`--no-approval` (`-NoApproval`) skips the wait, for a rollback when the blog itself is down. Without the ini line nothing of this
+shows in the blog, and `apply` asks y/N on the server as before.
 
 ## Database changes
 

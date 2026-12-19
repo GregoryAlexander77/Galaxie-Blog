@@ -1310,7 +1310,7 @@ component displayName="Users" output="true" hint="Blog users, signing in, passwo
 			[ "70", "EditPost,EditServerSetting,ReleasePost" ],
 			[ "99,100,101,104,116", "EditPost,ReleasePost" ],
 			// Settings, import, forms, bookings, the shop, integrations.
-			[ "38,39,40,41,83,84,85,87,88,89,90,91,92,94,95,96,111,112,113,114,123,129,133", "EditServerSetting" ],
+			[ "38,39,40,41,83,84,85,87,88,89,90,91,92,94,95,96,111,112,113,114,123,129,133,141", "EditServerSetting" ],
 			[ "134,135", "plugins" ],
 			// Files. Which folders, and what may be done there: FileManager.cfc.
 			[ "137", "EditFile" ],

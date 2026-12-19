@@ -1,5 +1,6 @@
 /*
-	Release approval (2026-12-19): what admin/releaseApprove.cfm calls, and the one call the release updater makes. See
+	Release approval (2026-12-19): what admin window 141 (admin/adminInterface/releaseApproval.cfm) and the admin home call, and the
+	one call the release updater makes. Only when releaseUpdater=yes is in config/galaxie.ini.cfm. See
 	models/services/ReleaseApproval.cfc. Every call but announce needs a signed-in user with Edit Server Settings and the page's CSRF
 	token; approving and lifting a hold also need a fresh second step (TwoStep.cfc, purpose "release").
 */
@@ -15,6 +16,9 @@ component displayName="Release" extends="ApiBase" output="false" hint="Approving
 
 	private string function gate(required string csrfToken) output="false" hint="Empty when the call may go on, otherwise the answer to send." {
 		secureFunction("EditServerSetting");
+		if (not approval().enabled()) {
+			return answer({ "success": false, "message": "Release approval isn't switched on for this blog." });
+		}
 		if (not len(arguments.csrfToken) or not verifyCsrfToken(arguments.csrfToken)) {
 			return answer({ "success": false, "message": "Your session ran out. Sign in again and try once more." });
 		}
