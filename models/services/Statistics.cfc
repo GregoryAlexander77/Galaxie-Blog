@@ -284,6 +284,8 @@ component output="false" hint="The Statistics window's numbers: the daily summar
 		var type = "";
 		var sites = {};
 		var siteRows = [];
+		var engines = {};
+		var engineRows = [];
 		var posts = {};
 		var postRows = [];
 		var countries = {};
@@ -304,6 +306,7 @@ component output="false" hint="The Statistics window's numbers: the daily summar
 		for (b in buckets) {
 			b.people = 0; b.visits = 0; b.reads = 0; b.bots = 0;
 			b.sources = { "Search": 0, "Social": 0, "Other site": 0, "Straight in": 0 };
+			b.engines = {};
 			b.comments = 0; b.likes = 0; b.subscribers = 0; b.followers = 0;
 		}
 		for (b in prevBuckets) {
@@ -388,6 +391,19 @@ component output="false" hint="The Statistics window's numbers: the daily summar
 		}
 		arraySort(siteRows, function (a, b) { return b.people neq a.people ? b.people - a.people : b.visits - a.visits; });
 		siteRows = firstOf(siteRows, 15);
+		// Each search engine, its country sites together (google.com and google.co.uk are Google), for the Search engines chart (2026-12-19).
+		for (site in sites) {
+			if (sites[site].type eq "Search") {
+				key = engineName(site);
+				if (not structKeyExists(engines, key)) { engines[key] = { "name": key, "people": 0, "visits": 0 }; }
+				engines[key].people += sites[site].people;
+				engines[key].visits += sites[site].visits;
+			}
+		}
+		for (key in engines) {
+			arrayAppend(engineRows, engines[key]);
+		}
+		arraySort(engineRows, function (a, b) { return b.people neq a.people ? b.people - a.people : b.visits - a.visits; });
 		for (key in posts) {
 			arrayAppend(postRows, { "postId": val(key), "title": "", "isPage": false, "people": posts[key].people, "reads": posts[key].reads });
 		}
@@ -430,6 +446,7 @@ component output="false" hint="The Statistics window's numbers: the daily summar
 			"buckets": [],
 			"previous": [],
 			"sites": siteRows,
+			"engines": engineRows,
 			"posts": postRows,
 			"countries": countryRows,
 			"hours": hours,
@@ -441,7 +458,7 @@ component output="false" hint="The Statistics window's numbers: the daily summar
 		};
 		for (b in buckets) {
 			arrayAppend(result.buckets, { "key": b.key, "label": b.label, "from": ymd(b.from), "people": b.people, "visits": b.visits, "reads": b.reads, "bots": b.bots,
-				"sources": b.sources, "comments": b.comments, "likes": b.likes, "subscribers": b.subscribers, "followers": b.followers });
+				"sources": b.sources, "engines": b.engines, "comments": b.comments, "likes": b.likes, "subscribers": b.subscribers, "followers": b.followers });
 			for (key in [ "people", "visits", "reads", "bots", "comments", "likes", "subscribers", "followers" ]) {
 				result.totals[key] += b[key];
 			}
@@ -510,6 +527,25 @@ component output="false" hint="The Statistics window's numbers: the daily summar
 		arguments.sites[arguments.site].people += arguments.people;
 		arguments.sites[arguments.site].visits += arguments.visits;
 		arguments.bucket.sources[type] += arguments.people;
+		if (type eq "Search") {
+			var engine = engineName(arguments.site);
+			arguments.bucket.engines[engine] = (structKeyExists(arguments.bucket.engines, engine) ? arguments.bucket.engines[engine] : 0) + arguments.people;
+		}
+	}
+
+	public string function engineName(required string site) output="false"
+			hint="The search engine's name for a Search site (AdminHome.cfc sourceType): google.co.uk and news.google.com are Google, cn.bing.com is Bing." {
+		var names = { "google": "Google", "bing": "Bing", "duckduckgo": "DuckDuckGo", "yahoo": "Yahoo", "baidu": "Baidu", "yandex": "Yandex",
+			"ecosia": "Ecosia", "startpage": "Startpage", "brave": "Brave", "qwant": "Qwant" };
+		var found = reMatchNoCase("(^|\.)(google|bing|duckduckgo|yahoo|baidu|yandex|ecosia|startpage|brave|qwant)\.", arguments.site);
+		var word = "";
+		if (arrayLen(found)) {
+			word = lCase(reReplace(found[1], "[^a-zA-Z]", "", "all"));
+			if (structKeyExists(names, word)) {
+				return names[word];
+			}
+		}
+		return arguments.site;
 	}
 
 	private void function addEngagement(required array buckets, required struct index, required struct range) output="false" hint="Comments (approved), likes on posts, new subscribers (confirmed) and new fediverse followers (still following), in each bucket." {

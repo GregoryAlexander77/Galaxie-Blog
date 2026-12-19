@@ -110,6 +110,13 @@ optArgs: the days to open with (7, 30, 90 or 365); 30 otherwise. Opened with cre
 			<div class="statsNote">People from each kind of site, counted once a day. <a href="javascript:createAdminInterfaceWindow(117);">Traffic Sources</a> lists every site.</div>
 			<div class="statsChart" id="statsSources"></div>
 		</div>
+		<!--- Search engines (owner, 2026-12-19: "a new chart showing the clicks by each search engine"): people who came from each one. --->
+		<div class="statsCard statsWide">
+			<h3>Search engines</h3>
+			<div class="statsNote" id="statsEnginesNote"></div>
+			<div class="statsChart" id="statsEngines"></div>
+			<div id="statsEngineList" style="margin-top: 8px;"></div>
+		</div>
 		<div class="statsCard">
 			<h3>Top sites</h3>
 			<div id="statsSites"></div>
@@ -383,6 +390,7 @@ $(document).ready(function () {
 			{ name: "Other sites (" + num(d.sourceTotals["Other site"]) + ")", data: d.buckets.map(function (b) { return b.sources["Other site"]; }), color: color("--s3") },
 			{ name: "Straight in (" + num(d.sourceTotals["Straight in"]) + ")", data: d.buckets.map(function (b) { return b.sources["Straight in"]; }), color: color("--s4") }
 		], true);
+		engines(d, labels, grainWord);
 		var typeColor = { "Search": "--s1", "Social": "--s2", "Other site": "--s3", "Straight in": "--s4" };
 		rows("statsSites", d.sites, color("--s1"),
 			function (s) { return '<span class="statsDot" style="background:' + color(typeColor[s.type] || "--s3") + '" title="' + esc(s.type) + '"></span>' + (s.site ? esc(s.site) : "<i>Straight in</i>"); },
@@ -415,6 +423,38 @@ $(document).ready(function () {
 			var again = d.posts.filter(function (p) { return p.postId === state.postId; })[0];
 			if (again) { showPost(again); } else { $("#statsPostDetail").hide(); state.postId = 0; }
 		}
+	}
+
+	/* Search engines (2026-12-19). Color follows the engine, never its rank: Google, Bing, DuckDuckGo and Yahoo keep their own colors,
+	and every other engine is one gray line, "Other engines". The list under the chart names each engine. */
+	function engines(d, labels, grainWord) {
+		var own = [["Google", "--s1"], ["Bing", "--s2"], ["DuckDuckGo", "--s3"], ["Yahoo", "--s4"]];
+		var list = d.engines || [];
+		var named = own.map(function (o) { return o[0]; });
+		var total = function (name) { var e = list.filter(function (x) { return x.name === name; })[0]; return e ? e.people : 0; };
+		var others = list.filter(function (e) { return named.indexOf(e.name) < 0; });
+		var otherTotal = others.reduce(function (s, e) { return s + e.people; }, 0);
+		var series = own.filter(function (o) { return total(o[0]) > 0; }).map(function (o) {
+			return { name: o[0] + " (" + num(total(o[0])) + ")", data: d.buckets.map(function (b) { return (b.engines || {})[o[0]] || 0; }), color: color(o[1]) };
+		});
+		if (otherTotal > 0) {
+			series.push({ name: "Other engines (" + num(otherTotal) + ")", data: d.buckets.map(function (b) {
+				var s = 0, e = b.engines || {}; for (var k in e) { if (named.indexOf(k) < 0) { s += e[k]; } } return s;
+			}), color: color("--sPrev") });
+		}
+		$("#statsEnginesNote").text("People who came from each search engine, each " + grainWord + ". A visit counts when the search engine passed its address along; some browsers and private modes hide it, so this runs a little under the engines' own numbers.");
+		if (!series.length) {
+			if (charts.statsEngines && charts.statsEngines.destroy) { charts.statsEngines.destroy(); delete charts.statsEngines; }
+			$("#statsEngines").html('<div class="statsNote">Nobody came from a search engine in this period.</div>');
+			$("#statsEngineList").empty();
+			return;
+		}
+		draw.line("statsEngines", labels, series);
+		var colorOf = function (name) { var o = own.filter(function (x) { return x[0] === name; })[0]; return color(o ? o[1] : "--sPrev"); };
+		rows("statsEngineList", list, color("--s1"),
+			function (e) { return '<span class="statsDot" style="background:' + colorOf(e.name) + '"></span>' + esc(e.name); },
+			function (e) { return e.people; },
+			function (e) { return e.name + ": " + e.people + " people, " + e.visits + " visits"; });
 	}
 
 	function showPost(post) {
