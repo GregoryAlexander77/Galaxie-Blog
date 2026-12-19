@@ -17,7 +17,12 @@ Settings (parameters; the defaults are gregoryalexander.com's):
     -HomeDir     where the Git folder, backups and state live (never inside -Site)   C:\galaxie-release
     -Remote      where releases come from  https://github.com/GregoryAlexander77/Galaxie-Blog.git
     -CfAdminUser if the ColdFusion Administrator asks for a user name as well as a password
-Options: -NoWeb (no cache clearing or smoke test), -Yes (don't ask), -Repair (adopt only).
+    -ApprovalMinutes how long apply and rollback wait for approval in the blog   15
+Options: -NoWeb (no cache clearing or smoke test), -Yes (don't ask; only with -NoApproval), -Repair (adopt only),
+    -NoApproval (don't wait for approval in the blog: for an emergency rollback when the blog is down).
+Approval (2026-12-19): before apply or rollback writes a file, it asks the blog. It writes config\releaseRequest.ini.cfm, the blog
+emails the owner, and someone with Edit Server Settings approves or cancels it at <Url>/admin/releaseApprove.cfm, after a code or a
+passkey. Cancelled, or no answer in time: nothing is changed. A hold set there (config\releaseHold.ini.cfm) refuses every apply.
 Needs Git for Windows (git.exe on the PATH). Run it in PowerShell as an administrator:
     powershell -ExecutionPolicy Bypass -File C:\galaxie-release\galaxie-release.ps1 check build-20261219a
 #>
@@ -31,7 +36,9 @@ param(
 	[string]$CfAdminUser = '',
 	[switch]$NoWeb,
 	[switch]$Yes,
-	[switch]$Repair
+	[switch]$Repair,
+	[switch]$NoApproval,
+	[int]$ApprovalMinutes = 15
 )
 $ErrorActionPreference = 'Stop'
 $Site = $Site.TrimEnd('\', '/')
@@ -197,6 +204,7 @@ function Invoke-Check([string]$from, [string]$to) {
 	Write-Host ("new: {0}   old-ok: {1}   to-add: {2}   to-delete: {3}   gone: {4}   kept: {5}   DIFFERENT or MISSING: {6}" -f $n.new, $n.old, $n.add, $n.del, $n.gone, $n.kept, $script:Bad)
 	# database steps the release brings (installer/updates/steps, 2026-12-18): the blog runs them itself on the reinit
 	$steps = @(Get-Lines (Invoke-Git @('diff-tree', '-r', '--no-renames', '--diff-filter=A', '--name-only', $from, $to, '--', 'installer/updates/steps/')) | Where-Object { $_ -like '*.cfm' })
+	$script:Steps = @($steps | ForEach-Object { [System.IO.Path]::GetFileNameWithoutExtension($_) })
 	if ($steps.Count -gt 0) {
 		Write-Host 'database steps the blog runs on its reinit:'
 		foreach ($s in $steps) { Write-Host ('  ' + [System.IO.Path]::GetFileNameWithoutExtension($s)) }
@@ -310,20 +318,68 @@ function Test-Smoke {
 function Finish-Web([string[]]$paths) { if (-not $NoWeb) { [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12; Clear-TemplateCache $paths; Test-Smoke } }
 function Confirm-Step([string]$q) { if ($Yes) { return }; $a = Read-Host "$q [y/N]"; if ($a -ne 'y') { Stop-Release 'not done; nothing was changed' } }
 
+# ---------- approval in the blog (2026-12-19; models/services/ReleaseApproval.cfc)
+$ConfigDir = Join-Path $Site 'config'
+$ReqFile = Join-Path $ConfigDir 'releaseRequest.ini.cfm'; $AnsFile = Join-Path $ConfigDir 'releaseAnswer.ini.cfm'; $HoldFile = Join-Path $ConfigDir 'releaseHold.ini.cfm'
+$script:Approver = ''
+function Test-Held { return (Test-Path -LiteralPath $HoldFile) }
+function Read-Ini([string]$path) {
+	$h = @{}
+	if (Test-Path -LiteralPath $path) { foreach ($l in [IO.File]::ReadAllLines($path)) { if ($l -match '^([a-z]+)=(.*)$') { if (-not $h.ContainsKey($Matches[1])) { $h[$Matches[1]] = $Matches[2].Trim() } } } }
+	return $h
+}
+function Remove-Approval { foreach ($f in @($ReqFile, $AnsFile)) { if (Test-Path -LiteralPath $f) { Remove-Item -LiteralPath $f -Force } } }
+function Wait-Approval([string]$what, [string]$ft, [string]$tt, [string]$tc) {
+	if ($NoApproval) { Write-Host 'approval: not asked (-NoApproval)'; return }
+	if (-not (Test-Path -LiteralPath (Join-Path (Join-Path (Join-Path $Site 'models') 'services') 'ReleaseApproval.cfc'))) { Write-Host "approval: this blog has no approval page yet, so it isn't asked (it comes with the release that brings it)"; return }
+	$old = Read-Ini $ReqFile
+	if ($old['until'] -and ((Get-Date).ToUniversalTime().ToString('yyyy-MM-dd"T"HH:mm:ss"Z"') -le $old['until'])) { Stop-Release "another update is already waiting for approval (until $($old['until'])); answer or stop that one first" }
+	$bytes = New-Object byte[] 16; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
+	$id = -join ($bytes | ForEach-Object { $_.ToString('x2') })
+	$untilUtc = (Get-Date).ToUniversalTime().AddMinutes($ApprovalMinutes)
+	$until = $untilUtc.ToString('yyyy-MM-dd"T"HH:mm:ss"Z"')
+	if (Test-Path -LiteralPath $AnsFile) { Remove-Item -LiteralPath $AnsFile -Force }
+	$lines = @(';<cfabort>', '[release]', "id=$id", "action=$what", "from=$ft", "to=$tt", "commit=$tc", "written=$($script:PlanW.Count)", "deleted=$($script:PlanD.Count)",
+		"steps=$($script:Steps -join ',')", "requested=$((Get-Date).ToUniversalTime().ToString('yyyy-MM-dd"T"HH:mm:ss"Z"'))", "until=$until")
+	[IO.File]::WriteAllText($ReqFile, (($lines -join "`n") + "`n"), (New-Object Text.UTF8Encoding $false))
+	Write-Host "Waiting for approval in the blog, until $($untilUtc.ToString('yyyy-MM-dd HH:mm:ss')) UTC: $($Url.TrimEnd('/'))/admin/releaseApprove.cfm" -ForegroundColor Cyan
+	if (-not $NoWeb) { try { Invoke-WebRequest -Uri ($Url.TrimEnd('/') + "/api/Release.cfc?method=announce&id=$id") -UseBasicParsing -TimeoutSec 15 | Out-Null } catch {}; Write-Host '  The blog emails the owner a link.' }
+	Write-Host '  Ctrl+C stops with nothing changed.'
+	$answered = $false
+	try {
+		while ((Get-Date).ToUniversalTime() -lt $untilUtc) {
+			$a = Read-Ini $AnsFile
+			if ($a['id'] -eq $id) {
+				$answered = $true
+				if ($a['answer'] -eq 'approved' -and $a['commit'] -eq $tc) { $script:Approver = $a['user']; Write-Host "approved by $($a['user']) at $($a['at'])" -ForegroundColor Green; return }
+				Stop-Release "cancelled in the blog by $($a['user']); nothing was changed"
+			}
+			Start-Sleep -Seconds 5
+		}
+		$answered = $true
+		Stop-Release "no answer in $ApprovalMinutes minutes; nothing was changed"
+	} finally {
+		Remove-Approval
+		if (-not $answered) { Write-Host 'STOP: stopped while waiting for approval; nothing was changed' -ForegroundColor Red }
+	}
+}
+
 function Move-Release([string]$ft, [string]$tt, [string]$why) {
 	$fc = Get-Release $ft; $tc = Get-Release $tt
 	Write-Host "${why}: $ft -> $tt"
 	Invoke-Check $fc $tc
 	if ($script:Bad -gt 0) { Stop-Release "$($script:Bad) file(s) are not what $ft has. Paste this output to Claude; nothing was changed." }
+	if ($why -eq 'apply' -and (Test-Held)) { Stop-Release "updates are on hold in the blog (Blog Updates). Lift the hold at $($Url.TrimEnd('/'))/admin/releaseApprove.cfm; nothing was changed." }
 	$all = @($script:PlanW) + @($script:PlanD)
 	if ($all.Count -eq 0) { Write-Host "Nothing to write: the files are already $tt." }
 	else {
-		Confirm-Step "Update $($script:PlanW.Count) file(s) and delete $($script:PlanD.Count)?"
+		if ($NoApproval) { Confirm-Step "Update $($script:PlanW.Count) file(s) and delete $($script:PlanD.Count)?" }
+		Wait-Approval $why $ft $tt $tc
 		New-Backup "before-$tt" $all | Out-Null
 		Write-Release $tc
 		Write-Host "written: $($script:PlanW.Count)   deleted: $($script:PlanD.Count)"
 	}
-	Add-Content -LiteralPath (Join-Path $State 'history') -Value "$tt $tc $((Get-Date).ToUniversalTime().ToString('s'))Z $why from $ft"
+	Add-Content -LiteralPath (Join-Path $State 'history') -Value ("$tt $tc $((Get-Date).ToUniversalTime().ToString('s'))Z $why from $ft" + $(if ($script:Approver) { " approved by $($script:Approver)" } else { '' }))
 	Set-Content -LiteralPath (Join-Path $State 'current') -Value "$tt $tc"
 	Write-Stamp $tt
 	Finish-Web $all
@@ -367,6 +423,7 @@ switch ($Command) {
 		$fc = Get-Release $cur; $tc = Get-Release $Tag
 		Write-Host "The blog is at $cur. Checking an update to $Tag (changes nothing)"
 		Invoke-Check $fc $tc
+		if (Test-Held) { Write-Host "NOTE: updates are on hold in the blog; apply refuses until the hold is lifted at $($Url.TrimEnd('/'))/admin/releaseApprove.cfm" }
 		if ($script:Bad -gt 0) { Write-Host 'STOP: paste this output to Claude' -ForegroundColor Red } else { Write-Host "OK to apply:  galaxie-release.ps1 apply $Tag" -ForegroundColor Green }
 	}
 	'apply' {
@@ -385,6 +442,7 @@ switch ($Command) {
 	'status' {
 		$cur = Get-Current
 		Write-Host "Blog: $Site ($Url)"; Write-Host "Release: $(if ($cur) { $cur } else { 'none recorded' })"
+		if (Test-Held) { Write-Host 'Updates: on hold in the blog' }
 		$h = Join-Path $State 'history'
 		if (Test-Path -LiteralPath $h) { Write-Host 'History (newest last):'; Get-Content -LiteralPath $h -Tail 10 | ForEach-Object { Write-Host "  $_" } }
 	}

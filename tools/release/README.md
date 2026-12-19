@@ -39,7 +39,7 @@ and records nothing.
 
 ```
 galaxie-release check build-20261219a     # changes nothing; ends with "OK to apply" or "STOP"
-galaxie-release apply build-20261219a     # asks, then backs up, updates, stamps, clears the cache, smoke tests
+galaxie-release apply build-20261219a     # waits for Approve in the blog, then backs up, updates, stamps, clears the cache, smoke tests
 ```
 
 Then sign in and open `?reinit=1` once. `galaxie-release status` shows the release and its history, and `galaxie-release
@@ -49,10 +49,19 @@ The check says, for every file the release changes: `new` (already the release's
 on: safe to replace), `to-add`, `to-delete`, `gone` (already deleted), `kept` (the owner's own file), and `DIFFERENT` or
 `MISSING` when the server has something else. Any DIFFERENT or MISSING stops the update, as with the packages.
 
+## Approval in the blog
+
+Before `apply` or `rollback` writes a file, it waits for an answer in the blog (2026-12-19). It writes
+`config/releaseRequest.ini.cfm`, the blog emails the owner a link, and someone with Edit Server Settings opens
+`admin/releaseApprove.cfm` (also linked from Blog Updates), confirms it's them with a code or a passkey, and presses Approve or
+Cancel. Cancelled, or no answer in 15 minutes (`APPROVAL_MINUTES`, `-ApprovalMinutes`): nothing is changed. The same page holds
+updates: while held, `apply` refuses; a rollback still works. `--no-approval` (`-NoApproval`) skips the wait, for a rollback when
+the blog itself is down. A blog from before this release has no approval page, so its first update isn't asked.
+
 ## Database changes
 
-A release with a database change still needs its SQL step until those steps move into the blog's own database updater
-(step 4 of the proposal). Until then, its notes say so, and the SQL goes on before `apply`, as today.
+A database change ships as a step in `installer/updates/steps/` (see the README there): the blog runs each step once, on its
+next start or `?reinit=1`, and `check` lists the steps a release brings. No SQL is pasted by hand.
 
 ## Windows
 
