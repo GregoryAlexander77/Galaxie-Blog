@@ -241,6 +241,9 @@ and the structured data (models/services/SocialProfiles.cfc). The networks' rows
 		if (!$.fn.kendoSortable || body.data("kendoSortable")) { return; }
 		body.kendoSortable({
 			filter: "tr[data-key]", handler: ".pfGrip, .pfGrip i", cursor: "grabbing", autoScroll: true,
+			// Everything but the handle (2026-12-19): handler alone isn't enough. Kendo cancels the mouse press on the whole row, so the
+			// address boxes got no focus when clicked and no text could be selected.
+			ignore: ":not(.pfGrip, .pfGrip i)",
 			placeholder: function () { return $('<tr class="pfDrop"><td colspan="2"><div class="pfDropLine k-button k-primary"></div></td></tr>'); },
 			hint: function (row) {
 				return $('<div class="pfDragHint k-content"></div>').append($('<i class="fas fa-grip-vertical" aria-hidden="true"></i>'), row.find(".pfName label i").clone(),
