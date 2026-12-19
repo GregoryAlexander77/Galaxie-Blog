@@ -6,3 +6,7 @@ assets/libs/** linguist-vendored
 
 # Shell scripts run inside Linux containers: always Unix line endings, even when checked out on Windows (2026-11-01).
 *.sh text eol=lf
+
+# Developer files stay out of the release zips (2026-12-19): .github/ci/compile is a CI page that compiles every file, and a blog
+# uploaded by hand from a zip must not have it.
+.github export-ignore

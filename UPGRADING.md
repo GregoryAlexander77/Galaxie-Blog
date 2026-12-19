@@ -12,6 +12,12 @@ You do not need to run the installer again, and your posts, comments, users, set
 4. **Save your footer first (new in 4.8).** The footer that was built into the blog is now a neutral default. If your blog shows your own text in the footer, copy it into the administrative site under **Themes, Composite Footer** and save it *before* you upload the new files. The Composite Footer is shown instead of the default.
 5. **On Adobe ColdFusion 2023 Update 26, ColdFusion 2025 Update 14, or later:** if your blog's own domain points to the server itself (for example in the server's hosts file), the new outbound network policy of these updates blocks the blog's scheduled tasks (scheduled post releases and booking reminders) without an error. Add the blog's `/common/services` address to `outboundNetwork.allowList` in `cfusion/lib/security-settings.json` and restart ColdFusion. See [ColdFusion's October Update Quietly Stopped My Scheduled Tasks](https://www.gregoryalexander.com/blog/2026/10/18/coldfusions-october-update-quietly-stopped-my-scheduled-tasks).
 
+## A blog on a server you run
+
+If your blog runs on your own Linux or Windows server, the release updater in `tools/release` updates it from Git: it shows what
+a release changes, backs up, updates, and can roll back. See [tools/release/README.md](tools/release/README.md). With CommandBox,
+`galaxie update` takes the newest release from GitHub. The steps below are for updating by hand.
+
 ## Updating
 
 1. **Upload the new files** over the old ones, all of them, and keep your `blog.ini.cfm`. Do not upload only some of the folders, 4.8, 4.9, 5.0 and 5.2 changed files in many places.

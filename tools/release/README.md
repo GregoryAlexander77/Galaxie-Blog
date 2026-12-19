@@ -49,6 +49,28 @@ The check says, for every file the release changes: `new` (already the release's
 on: safe to replace), `to-add`, `to-delete`, `gone` (already deleted), `kept` (the owner's own file), and `DIFFERENT` or
 `MISSING` when the server has something else. Any DIFFERENT or MISSING stops the update, as with the packages.
 
+## Checked and packaged by GitHub
+
+Every tag pushed to GitHub runs `.github/workflows/release.yml`: it compiles every CFML file on Lucee, starts Galaxie in Docker as
+DOCKER.md describes and checks that its first pages answer, then builds the release zip and a SHA-256 list of its files (kept
+with the run for 30 days, under Actions). A `v` tag also publishes the GitHub release with them, which `galaxie update`
+(CommandBox) reads; a tag with a dash, such as `v5.3-beta1`, becomes a pre-release. A red run means: don't apply that tag.
+The run can be started by hand for any tag (Actions, Release, Run workflow).
+
+## Releases for customer blogs
+
+galaxieblog.org decides which releases other blogs may take. Once a release has run on its own blogs:
+
+```
+galaxie-release promote build-20261219i      # adds it to releases.txt on updates.galaxieblog.org (PROMOTE_FILE)
+galaxie-release unpromote build-20261219i    # takes it back, for blogs that haven't taken it yet
+```
+
+`promote` refuses a tag this blog hasn't run (`--force` to promote it anyway). A customer blog's settings have
+`CHANNEL=https://updates.galaxieblog.org/releases.txt` (`-Channel` on Windows): its updater then takes only a listed release,
+with the commit the list names, and `galaxie-release latest` shows them; `apply latest` takes the newest. The files still come
+from GitHub. A blog without `CHANNEL` (galaxieblog.org, gregoryalexander.com) may take any tag.
+
 ## Approval in the blog
 
 When the blog has `releaseUpdater=yes` in `config/galaxie.ini.cfm`, `apply` and `rollback` wait for an answer in the blog before

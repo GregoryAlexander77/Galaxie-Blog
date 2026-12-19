@@ -12,6 +12,7 @@ tools/release/galaxie-release (bash); tools/release/README.md says how it works.
     galaxie-release.ps1 status                 the blog's release and its history
     galaxie-release.ps1 quick [hours]          quick mode: the next approval needs no code or passkey, for 1 hour (or up to 24); good once
     galaxie-release.ps1 quick off              quick mode off now
+    galaxie-release.ps1 latest                 the releases this blog may take (with -Channel) and the newest; apply latest takes it
 
 Settings (parameters; the defaults are gregoryalexander.com's):
     -Site        the blog's folder         C:\inetpub\wwwroot\gregoryalexander.com\blog
@@ -20,6 +21,7 @@ Settings (parameters; the defaults are gregoryalexander.com's):
     -Remote      where releases come from  https://github.com/GregoryAlexander77/Galaxie-Blog.git
     -CfAdminUser if the ColdFusion Administrator asks for a user name as well as a password
     -ApprovalMinutes how long apply and rollback wait for approval in the blog   15
+    -Channel     a customer blog: the list of releases it may take, eg https://updates.galaxieblog.org/releases.txt (empty: any tag)
 Options: -NoWeb (no cache clearing or smoke test), -Yes (don't ask; only with -NoApproval), -Repair (adopt only),
     -NoApproval (don't wait for approval in the blog: when the blog is down or a fix must go out now; for apply and rollback.
     Who used it goes in the history and state\no-approval.log).
@@ -41,7 +43,8 @@ param(
 	[switch]$Yes,
 	[switch]$Repair,
 	[switch]$NoApproval,
-	[int]$ApprovalMinutes = 15
+	[int]$ApprovalMinutes = 15,
+	[string]$Channel = ''
 )
 $ErrorActionPreference = 'Stop'
 $Site = $Site.TrimEnd('\', '/')
@@ -421,6 +424,29 @@ function Move-Release([string]$ft, [string]$tt, [string]$why) {
 	Write-Host "The blog is at $tt. Sign in and open $Url/index.cfm?reinit=1 once." -ForegroundColor Cyan
 }
 function Assert-Setup { if (-not (Test-Path -LiteralPath $GitDir)) { Stop-Release 'no Git folder yet: run  galaxie-release.ps1 setup  first' } }
+# The release list (2026-12-19, owner chose "Release list only"): galaxieblog.org promotes a release once it has run on its own
+# blogs (galaxie-release promote, on that server), by adding it to releases.txt on updates.galaxieblog.org. A customer blog with
+# -Channel only takes a listed release; the files still come from GitHub. A line: <tag> <commit> <when promoted, UTC>.
+function Get-ChannelList {
+	try { $text = (Invoke-WebRequest -Uri $Channel -UseBasicParsing -TimeoutSec 30).Content } catch { Stop-Release "could not read the release list $Channel" }
+	if ($text -is [byte[]]) { $text = [Text.Encoding]::UTF8.GetString($text) }
+	return @($text -split "`r?`n" | Where-Object { $_ -match '^[A-Za-z0-9._-]+ [0-9a-f]{40}( |$)' })
+}
+function Assert-Channel([string]$t, [string]$c) {
+	if (-not $Channel) { return }
+	$listed = ''
+	foreach ($l in Get-ChannelList) { $f = $l -split ' '; if ($f[0] -eq $t) { $listed = $f[1] } }
+	if (-not $listed) { Stop-Release "$t isn't released to this blog yet (not in $Channel). See  galaxie-release.ps1 latest" }
+	if ($listed -ne $c) { Stop-Release "$t is $c here but $listed in ${Channel}: nothing was changed" }
+}
+function Resolve-Latest {
+	if ($script:Tag -ne 'latest') { return }
+	if (-not $Channel) { Stop-Release 'latest needs -Channel (the release list)' }
+	$list = @(Get-ChannelList)
+	if ($list.Count -eq 0) { Stop-Release "the release list $Channel is empty" }
+	$script:Tag = ($list[-1] -split ' ')[0]
+	Write-Host "latest: $($script:Tag)"
+}
 function Assert-Tag { if (-not $Tag) { Stop-Release "which release? for example: galaxie-release.ps1 $Command build-20261219a" } }
 
 switch ($Command) {
@@ -454,22 +480,23 @@ switch ($Command) {
 		if ($repaired.Count -gt 0) { Finish-Web $repaired; Write-Host "Sign in and open $Url/index.cfm?reinit=1 once." }
 	}
 	'check' {
-		Assert-Setup; Assert-Tag; $cur = Get-Current; if (-not $cur) { Stop-Release 'no release recorded yet: run  galaxie-release.ps1 adopt <tag>' }
-		$fc = Get-Release $cur; $tc = Get-Release $Tag
+		Assert-Setup; Assert-Tag; Resolve-Latest; $cur = Get-Current; if (-not $cur) { Stop-Release 'no release recorded yet: run  galaxie-release.ps1 adopt <tag>' }
+		$fc = Get-Release $cur; $tc = Get-Release $Tag; Assert-Channel $Tag $tc
 		Write-Host "The blog is at $cur. Checking an update to $Tag (changes nothing)"
 		Invoke-Check $fc $tc
 		if (Test-Held) { Write-Host "NOTE: updates are on hold in the blog; apply refuses until the hold is lifted at $($Url.TrimEnd('/'))/admin/?approveRelease=1" }
 		if ($script:Bad -gt 0) { Write-Host 'STOP: paste this output to Claude' -ForegroundColor Red } else { Write-Host "OK to apply:  galaxie-release.ps1 apply $Tag" -ForegroundColor Green }
 	}
 	'apply' {
-		Assert-Setup; Assert-Tag; $cur = Get-Current; if (-not $cur) { Stop-Release 'no release recorded yet: run  galaxie-release.ps1 adopt <tag>' }
+		Assert-Setup; Assert-Tag; Resolve-Latest; $cur = Get-Current; if (-not $cur) { Stop-Release 'no release recorded yet: run  galaxie-release.ps1 adopt <tag>' }
 		if ($cur -eq $Tag) { Write-Host "Already at $Tag."; break }
+		Assert-Channel $Tag (Get-Release $Tag)
 		Move-Release $cur $Tag 'apply'
 	}
 	'rollback' {
 		Assert-Setup; $cur = Get-Current; if (-not $cur) { Stop-Release 'no release recorded yet' }
 		$prev = ''
-		foreach ($l in Get-Content -LiteralPath (Join-Path $State 'history')) { $t = ($l -split ' ')[0]; if ($t -ne $cur -and $t -ne 'quick') { $prev = $t } }   # quick-mode lines aren't releases
+		foreach ($l in Get-Content -LiteralPath (Join-Path $State 'history')) { $t = ($l -split ' ')[0]; if ($t -ne $cur -and $t -ne 'quick' -and $t -ne 'promote') { $prev = $t } }   # quick-mode and promote lines aren't releases
 		if ($Tag) { $prev = $Tag }
 		if (-not $prev) { Stop-Release "there is no release before $cur in the history" }
 		Move-Release $cur $prev 'rollback'
@@ -480,6 +507,12 @@ switch ($Command) {
 		if (Test-Held) { Write-Host 'Updates: on hold in the blog' }
 		$h = Join-Path $State 'history'
 		if (Test-Path -LiteralPath $h) { Write-Host 'History (newest last):'; Get-Content -LiteralPath $h -Tail 10 | ForEach-Object { Write-Host "  $_" } }
+	}
+	'latest' {
+		if (-not $Channel) { Stop-Release 'no -Channel (release list): this blog may take any tag' }
+		$list = @(Get-ChannelList)
+		Write-Host "Releases this blog may take ($Channel), newest last:"; $list | ForEach-Object { Write-Host "  $_" }
+		Write-Host "This blog is at: $(Get-Current)"
 	}
 	'quick' {
 		# Quick mode (owner, 2026-12-19: "we probably can turn quick approval mode on via powershell too, right?"). Read and written
@@ -507,5 +540,5 @@ switch ($Command) {
 		Add-QuickHistory "quick mode on until $until UTC by $who"
 		Write-Host "quick mode: on until $until UTC, for one approval (no code or passkey). Turn it off sooner:  .\galaxie-release.ps1 quick off"
 	}
-	default { Get-Content -LiteralPath $PSCommandPath -TotalCount 24 | Select-Object -Skip 1 | ForEach-Object { Write-Host $_ } }
+	default { Get-Content -LiteralPath $PSCommandPath -TotalCount 32 | Select-Object -Skip 1 | ForEach-Object { Write-Host $_ } }
 }

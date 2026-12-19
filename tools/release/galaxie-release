@@ -11,6 +11,8 @@
 #   galaxie-release status                the blog's release and its history
 #   galaxie-release quick [hours]         quick mode: the next approval needs no code or passkey, for 1 hour (or up to 24); good once
 #   galaxie-release quick off             quick mode off now
+#   galaxie-release latest                the releases this blog may take (with CHANNEL set) and the newest; apply latest takes it
+#   galaxie-release promote <tag>         galaxieblog.org only: lets customer blogs take <tag> (PROMOTE_FILE); unpromote <tag> takes it back
 #   galaxie-release clear                 only clear Lucee's template cache
 #
 # Settings (environment variables, or a file /root/galaxie-release/settings that sets them):
@@ -20,6 +22,8 @@
 #   HOME_DIR where the Git folder, backups and state live (never inside SITE)   /root/galaxie-release
 #   REMOTE   where releases come from          https://github.com/GregoryAlexander77/Galaxie-Blog.git
 #   APPROVAL_MINUTES  how long apply and rollback wait for approval in the blog   15
+#   CHANNEL  a customer blog: the list of releases it may take, eg https://updates.galaxieblog.org/releases.txt (empty: any tag)
+#   PROMOTE_FILE  galaxieblog.org: where promote writes that list (the updates site's releases.txt)
 # Options: --no-web (no cache clear or smoke test), --yes (apply without asking; only with --no-approval),
 #          --no-approval (don't wait for approval in the blog: when the blog is down or a fix must go out now; for apply and rollback.
 #          Who used it goes in the history and state/no-approval.log).
@@ -35,11 +39,13 @@ URL=${URL:-https://galaxieblog.org}
 OWNER=${OWNER:-galaxieblog}
 REMOTE=${REMOTE:-https://github.com/GregoryAlexander77/Galaxie-Blog.git}
 APPROVAL_MINUTES=${APPROVAL_MINUTES:-15}
+CHANNEL=${CHANNEL:-}
+PROMOTE_FILE=${PROMOTE_FILE:-}
 GITDIR=$HOME_DIR/galaxie.git
 STATE=$HOME_DIR/state
 BACKUPS=$HOME_DIR/backups
-WEB=1; YES=0; REPAIR=0; APPROVAL=1; APPROVER=""; SKIPPED=""; STEPS=""; PLAN_W=(); PLAN_D=(); ARGS=()
-for a in "$@"; do case "$a" in --no-web) WEB=0;; --yes) YES=1;; --repair) REPAIR=1;; --no-approval) APPROVAL=0;; *) ARGS+=("$a");; esac; done
+FORCE=0; WEB=1; YES=0; REPAIR=0; APPROVAL=1; APPROVER=""; SKIPPED=""; STEPS=""; PLAN_W=(); PLAN_D=(); ARGS=()
+for a in "$@"; do case "$a" in --no-web) WEB=0;; --yes) YES=1;; --repair) REPAIR=1;; --no-approval) APPROVAL=0;; --force) FORCE=1;; *) ARGS+=("$a");; esac; done
 CMD=${ARGS[0]:-help}; TAG=${ARGS[1]:-}
 
 die() { echo "STOP: $*" >&2; exit 1; }
@@ -47,6 +53,18 @@ g() { git --git-dir="$GITDIR" "$@"; }
 need_setup() { [ -d "$GITDIR" ] || die "no Git folder yet: run  galaxie-release setup  first"; }
 need_tag() { [ -n "$TAG" ] || die "which release? for example: galaxie-release $CMD build-20261218a"; }
 current() { [ -f "$STATE/current" ] && cut -d' ' -f1 "$STATE/current"; }
+
+# ---------- the release list (2026-12-19, owner chose "Release list only"): galaxieblog.org promotes a release once it has run on
+# its own blogs, by adding it to releases.txt on updates.galaxieblog.org; customer blogs (CHANNEL set) only take a listed release.
+# The files still come from GitHub. A line: <tag> <commit> <when promoted, UTC>. Lines starting with # are comments.
+channel_list() { curl -fsS -m 30 "$CHANNEL" 2>/dev/null | tr -d '\r' | grep -E '^[A-Za-z0-9._-]+ [0-9a-f]{40}( |$)' || die "could not read the release list $CHANNEL"; }
+channel_ok() {   # channel_ok <tag> <commit>: refuses a tag the list doesn't have, or has with another commit
+  [ -n "$CHANNEL" ] || return 0
+  local list listed; list=$(channel_list) || exit 1; listed=$(echo "$list" | awk -v t="$1" '$1==t {print $2}' | tail -1)
+  [ -n "$listed" ] || die "$1 isn't released to this blog yet (not in $CHANNEL). See  galaxie-release latest"
+  [ "$listed" = "$2" ] || die "$1 is $2 here but $listed in $CHANNEL: nothing was changed"
+}
+resolve_latest() { if [ "$TAG" = latest ]; then [ -n "$CHANNEL" ] || die "latest needs CHANNEL (the release list) in the settings"; local list; list=$(channel_list) || exit 1; TAG=$(echo "$list" | tail -1 | cut -d' ' -f1); [ -n "$TAG" ] || die "the release list $CHANNEL is empty"; echo "latest: $TAG"; fi; }
 
 # ---------- releases
 fetch() {   # fetch one tag (only that commit), and refuse a tag that has moved since it was first seen
@@ -298,18 +316,19 @@ case "$CMD" in
     echo "Recorded: this blog is at $TAG. From now on:  galaxie-release check <next tag>"
     if [ "$VERIFY_BAD" -gt 0 ] || [ ${#PLAN_W[@]} -gt 0 ]; then [ $WEB = 1 ] && { clearcache; smoke; }; echo "Sign in and open $URL/index.cfm?reinit=1 once."; fi;;
   check)
-    need_setup; need_tag; cur=$(current); [ -n "$cur" ] || die "no release recorded yet: run  galaxie-release adopt <tag>"
-    fc=$(fetch "$cur") || exit 1; tc=$(fetch "$TAG") || exit 1
+    need_setup; need_tag; resolve_latest; cur=$(current); [ -n "$cur" ] || die "no release recorded yet: run  galaxie-release adopt <tag>"
+    fc=$(fetch "$cur") || exit 1; tc=$(fetch "$TAG") || exit 1; channel_ok "$TAG" "$tc"
     echo "The blog is at $cur. Checking an update to $TAG (changes nothing)"; check "$fc" "$tc"
     held && echo "NOTE: updates are on hold in the blog; apply refuses until the hold is lifted at $URL/admin/?approveRelease=1"
     [ "$BAD" -gt 0 ] && echo "STOP: paste this output to Claude" || echo "OK to apply:  galaxie-release apply $TAG";;
   apply)
-    need_setup; need_tag; cur=$(current); [ -n "$cur" ] || die "no release recorded yet: run  galaxie-release adopt <tag>"
+    need_setup; need_tag; resolve_latest; cur=$(current); [ -n "$cur" ] || die "no release recorded yet: run  galaxie-release adopt <tag>"
     [ "$cur" = "$TAG" ] && { echo "Already at $TAG."; exit 0; }
+    tc=$(fetch "$TAG") || exit 1; channel_ok "$TAG" "$tc"
     go "$cur" "$TAG" "apply";;
   rollback)
     need_setup; cur=$(current); [ -n "$cur" ] || die "no release recorded yet"
-    prev=$(awk -v c="$cur" '$1!=c && $1!="quick" {p=$1} END {print p}' "$STATE/history")   # quick-mode lines aren't releases
+    prev=$(awk -v c="$cur" '$1!=c && $1!="quick" && $1!="promote" {p=$1} END {print p}' "$STATE/history")   # quick-mode and promote lines aren't releases
     [ -n "$TAG" ] && prev=$TAG
     [ -n "$prev" ] || die "there is no release before $cur in the history"
     go "$cur" "$prev" "rollback";;
@@ -318,6 +337,27 @@ case "$CMD" in
     held && echo "Updates: on hold in the blog"
     [ -f "$STATE/history" ] && { echo "History (newest last):"; tail -n 10 "$STATE/history" | sed 's/^/  /'; };;
   clear) clearcache;;
+  latest)
+    [ -n "$CHANNEL" ] || die "no CHANNEL (release list) in the settings: this blog may take any tag"
+    list=$(channel_list) || exit 1; echo "Releases this blog may take ($CHANNEL), newest last:"; echo "$list" | sed 's/^/  /'
+    echo "This blog is at: $(current)";;
+  promote)
+    need_setup; need_tag; [ -n "$PROMOTE_FILE" ] || die "no PROMOTE_FILE in the settings: promote runs on galaxieblog.org only"
+    c=$(fetch "$TAG") || exit 1
+    if [ $FORCE = 0 ] && ! awk -v t="$TAG" -v c="$c" '$1==t && $2==c && ($4=="apply" || $4=="adopted" || $4=="rollback") {f=1} END {exit !f}' "$STATE/history"; then
+      die "this blog hasn't run $TAG yet. Apply it here first (or promote it anyway with --force)"
+    fi
+    [ -f "$PROMOTE_FILE" ] || printf '# Galaxie Blog releases that customer blogs may take, newest last (galaxie-release promote). <tag> <commit> <promoted, UTC>\n' > "$PROMOTE_FILE"
+    awk -v t="$TAG" '$1==t {f=1} END {exit !f}' "$PROMOTE_FILE" && die "$TAG is already in $PROMOTE_FILE"
+    echo "$TAG $c $(date -u +%FT%TZ)" >> "$PROMOTE_FILE"; chmod 644 "$PROMOTE_FILE"
+    echo "promote - $(date -u +%FT%TZ) $TAG $c promoted by ${SUDO_USER:-$(id -un)}" >> "$STATE/history"
+    echo "Promoted: customer blogs can take $TAG now ($PROMOTE_FILE)";;
+  unpromote)
+    need_tag; [ -n "$PROMOTE_FILE" ] && [ -f "$PROMOTE_FILE" ] || die "no PROMOTE_FILE (or it doesn't exist yet)"
+    awk -v t="$TAG" '$1==t {f=1} END {exit !f}' "$PROMOTE_FILE" || die "$TAG isn't in $PROMOTE_FILE"
+    tmp=$(mktemp); awk -v t="$TAG" '$1!=t' "$PROMOTE_FILE" > "$tmp"; cat "$tmp" > "$PROMOTE_FILE"; rm -f "$tmp"
+    echo "promote - $(date -u +%FT%TZ) $TAG taken back by ${SUDO_USER:-$(id -un)}" >> "$STATE/history"
+    echo "Taken back: customer blogs that haven't taken $TAG yet won't (blogs that have keep it; they can roll back)";;
   quick)   # quick mode (owner, 2026-12-19: "we probably can turn quick approval mode on via powershell too, right?")
     ini=$SITE/config/galaxie.ini.cfm; [ -f "$ini" ] || die "no $ini"
     h=${TAG:-1}
@@ -331,5 +371,5 @@ case "$CMD" in
     cat "$tmp" > "$ini"; rm -f "$tmp" "$SITE/config/releaseRelaxedUsed.ini.cfm"   # cat keeps the file's owner and rights
     echo "quick - $(date -u +%FT%TZ) quick mode on until $until UTC by ${SUDO_USER:-$(id -un)}" >> "$STATE/history"
     echo "quick mode: on until $until UTC, for one approval (no code or passkey). Turn it off sooner:  galaxie-release quick off";;
-  *) sed -n '2,22p' "$0";;
+  *) sed -n '2,33p' "$0";;
 esac
