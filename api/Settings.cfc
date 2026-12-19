@@ -123,7 +123,7 @@ component displayName="Settings" extends="ApiBase" output="false" hint="Blog opt
 			cffile(action="upload", fileField="part", destination=getTempDirectory(), nameConflict="makeUnique", result="uploaded");
 			response[ "size" ] = createObject("component", application.modelsComponentPath & ".BlogPackage").init().savePart(arguments.uploadId, arguments.offset, uploaded.serverDirectory & "/" & uploaded.serverFile);
 			response[ "success" ] = true;
-		} catch (any cfcatch) { response[ "errorMessage" ] = cfcatch.message; }
+		} catch (any cfcatch) { response[ "errorMessage" ] = errorText(cfcatch.message); }
 		if (isStruct(uploaded) and fileExists(uploaded.serverDirectory & "/" & uploaded.serverFile)) {
 			try { cffile(action="delete", file="#uploaded.serverDirectory#/#uploaded.serverFile#"); } catch (any cfcatch) {}
 		}
@@ -150,8 +150,8 @@ component displayName="Settings" extends="ApiBase" output="false" hint="Blog opt
 			response[ "success" ] = true;
 			response[ "jobId" ] = opened.jobId;
 			response[ "preview" ] = opened.preview;
-		} catch (GalaxiePackage cfcatch) { response[ "errorMessage" ] = cfcatch.message;
-		} catch (any cfcatch) { response[ "errorMessage" ] = "The package could not be read: " & cfcatch.message; }
+		} catch (GalaxiePackage cfcatch) { response[ "errorMessage" ] = errorText(cfcatch.message);
+		} catch (any cfcatch) { response[ "errorMessage" ] = "The package could not be read: " & errorText(cfcatch.message); }
 		if (len(uploaded) and fileExists(uploaded)) {
 			try { cffile(action="delete", file=uploaded); } catch (any cfcatch) {}
 		}
@@ -179,8 +179,8 @@ component displayName="Settings" extends="ApiBase" output="false" hint="Blog opt
 				response[ "success" ] = true;
 				response[ "jobId" ] = opened.jobId;
 				response[ "preview" ] = opened.preview;
-			} catch (GalaxiePackage cfcatch) { response[ "errorMessage" ] = cfcatch.message;
-			} catch (any cfcatch) { response[ "errorMessage" ] = "BlogCFC could not be read: " & cfcatch.message; }
+			} catch (GalaxiePackage cfcatch) { response[ "errorMessage" ] = errorText(cfcatch.message);
+			} catch (any cfcatch) { response[ "errorMessage" ] = "BlogCFC could not be read: " & errorText(cfcatch.message); }
 		}
 		if (application.serverProduct eq 'Lucee') { return response; } else { return serializeJSON(response); }
 	}
@@ -206,8 +206,8 @@ component displayName="Settings" extends="ApiBase" output="false" hint="Blog opt
 			response[ "success" ] = true;
 			response[ "jobId" ] = opened.jobId;
 			response[ "preview" ] = opened.preview;
-		} catch (GalaxiePackage cfcatch) { response[ "errorMessage" ] = cfcatch.message;
-		} catch (any cfcatch) { response[ "errorMessage" ] = "The WordPress file could not be read: " & cfcatch.message; }
+		} catch (GalaxiePackage cfcatch) { response[ "errorMessage" ] = errorText(cfcatch.message);
+		} catch (any cfcatch) { response[ "errorMessage" ] = "The WordPress file could not be read: " & errorText(cfcatch.message); }
 		if (len(uploaded) and fileExists(uploaded)) {
 			try { cffile(action="delete", file=uploaded); } catch (any cfcatch) {}
 		}
@@ -232,8 +232,8 @@ component displayName="Settings" extends="ApiBase" output="false" hint="Blog opt
 				response[ "success" ] = true;
 				response[ "jobId" ] = opened.jobId;
 				response[ "preview" ] = opened.preview;
-			} catch (GalaxiePackage cfcatch) { response[ "errorMessage" ] = cfcatch.message;
-			} catch (any cfcatch) { response[ "errorMessage" ] = "Wix could not be read: " & cfcatch.message; }
+			} catch (GalaxiePackage cfcatch) { response[ "errorMessage" ] = errorText(cfcatch.message);
+			} catch (any cfcatch) { response[ "errorMessage" ] = "Wix could not be read: " & errorText(cfcatch.message); }
 		}
 		if (application.serverProduct eq 'Lucee') { return response; } else { return serializeJSON(response); }
 	}
@@ -257,8 +257,8 @@ component displayName="Settings" extends="ApiBase" output="false" hint="Blog opt
 				response[ "success" ] = true;
 				response[ "jobId" ] = opened.jobId;
 				response[ "preview" ] = opened.preview;
-			} catch (GalaxiePackage cfcatch) { response[ "errorMessage" ] = cfcatch.message;
-			} catch (any cfcatch) { response[ "errorMessage" ] = "The feed could not be read: " & cfcatch.message; }
+			} catch (GalaxiePackage cfcatch) { response[ "errorMessage" ] = errorText(cfcatch.message);
+			} catch (any cfcatch) { response[ "errorMessage" ] = "The feed could not be read: " & errorText(cfcatch.message); }
 		}
 		if (application.serverProduct eq 'Lucee') { return response; } else { return serializeJSON(response); }
 	}
@@ -275,9 +275,9 @@ component displayName="Settings" extends="ApiBase" output="false" hint="Blog opt
 			response = createObject("component", application.modelsComponentPath & ".BlogPackage").init().importStep(arguments.jobId, arguments.makeWebp, arguments.webpDone);
 			response[ "success" ] = true;
 			response[ "errorMessage" ] = "";
-		} catch (GalaxiePackage cfcatch) { response[ "errorMessage" ] = cfcatch.message;
+		} catch (GalaxiePackage cfcatch) { response[ "errorMessage" ] = errorText(cfcatch.message);
 		} catch (any cfcatch) {
-			response[ "errorMessage" ] = "The import stopped: " & cfcatch.message & (len(cfcatch.detail) ? " " & cfcatch.detail : "") & " Press Import again to carry on from here.";
+			response[ "errorMessage" ] = "The import stopped: " & errorText(cfcatch.message) & (len(cfcatch.detail) ? " " & errorText(cfcatch.detail) : "") & " Press Import again to carry on from here.";
 			// Where it happened, for whoever has to look into it.
 			if (isArray(cfcatch.tagContext ?: "") and arrayLen(cfcatch.tagContext)) {
 				response[ "errorMessage" ] &= " (" & listLast(cfcatch.tagContext[1].template, "/\") & ", line " & cfcatch.tagContext[1].line & ")";
@@ -309,7 +309,7 @@ component displayName="Settings" extends="ApiBase" output="false" hint="Blog opt
 				copyPath = uploaded.serverDirectory & "/" & uploaded.serverFile;
 			}
 			response[ "success" ] = createObject("component", application.modelsComponentPath & ".BlogPackage").init().saveWebpCopy(arguments.jobId, arguments.rel, copyPath, isBoolean(arguments.hero) and arguments.hero);
-		} catch (any cfcatch) { response[ "errorMessage" ] = cfcatch.message; }
+		} catch (any cfcatch) { response[ "errorMessage" ] = errorText(cfcatch.message); }
 		if (len(copyPath) and fileExists(copyPath)) {
 			try { cffile(action="delete", file=copyPath); } catch (any cfcatch) {}
 		}
@@ -1380,7 +1380,7 @@ component displayName="Settings" extends="ApiBase" output="false" hint="Blog opt
 				application.blog.posts.saveBlogOptionAnimation(blogOptionId=val(arguments.blogOptionId), animationEffect=arguments.animationEffect, animationOptions=arguments.animationOptions);
 				response[ "success" ] = true;
 			} catch (any cfcatch) {
-				response[ "errorMessage" ] = cfcatch.message;
+				response[ "errorMessage" ] = errorText(cfcatch.message);
 			}
 		}
 
@@ -1499,7 +1499,7 @@ component displayName="Settings" extends="ApiBase" output="false" hint="Blog opt
 				response[ "success" ] = true;
 				response[ "stepsDone" ] = application.BlogOptionDbObj.getSetupStepsDone() ?: "";
 			} catch (any cfcatch) {
-				response[ "errorMessage" ] = cfcatch.type eq "GalaxieBlog.Setup" ? cfcatch.message : "This step could not be saved: " & cfcatch.message;
+				response[ "errorMessage" ] = cfcatch.type eq "GalaxieBlog.Setup" ? errorText(cfcatch.message) : "This step could not be saved: " & errorText(cfcatch.message);
 			}
 		}
 

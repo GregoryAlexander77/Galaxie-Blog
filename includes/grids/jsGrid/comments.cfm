@@ -237,7 +237,7 @@
 					editing: false,
 					width: (pageWidth*(<cfif session.isMobile>21<cfelse>18</cfif>/100)),
 					itemTemplate: function(value, item) {
-					  return '<a href="javascript:createAdminInterfaceWindow(6, ' + item.PostId + ');">' + value + '</a>';
+					  return $('<a></a>').attr("href", "javascript:createAdminInterfaceWindow(6, " + parseInt(item.PostId, 10) + ");").text(value || "");
 					}
 				},
 				</cfif>
@@ -248,8 +248,8 @@
 					editing: false,
 					width: (pageWidth*(<cfif session.isMobile>24<cfelse>26</cfif>/100)),
 					itemTemplate: function(value, item) {
-						<!--- This does not work to strip out the HTML ($(value).text()) --->
-					  	return '<a href="javascript:createAdminInterfaceWindow(2, ' + item.CommentId + ');">' + cleanCommentString(value) + '</a>';
+						<!--- Shown as plain text (2026-12-19): it used to be inserted as HTML, so markup in an edited comment ran for every admin who opened this grid. --->
+					  	return $('<a></a>').attr("href", "javascript:createAdminInterfaceWindow(2, " + parseInt(item.CommentId, 10) + ");").text(cleanCommentString(value || ""));
 					}
 				},
 				<cfif not session.isMobile>
@@ -311,8 +311,10 @@
 			<!--- Images... --->
 			var str = removeStrBetween(str, "img");
 			<!--- and galleries --->
-			var str = truncateWithEllipses(removeStrBetween(str, "gallery"), 125);
-			return str;
+			var str = removeStrBetween(str, "gallery");
+			<!--- The text without its markup. DOMParser builds a document that is never shown, so nothing in the comment runs or loads, and a visitor's encoded comment (&lt;b&gt;) comes back as the characters they typed. --->
+			var doc = new DOMParser().parseFromString(str, "text/html");
+			return truncateWithEllipses($.trim(doc.body.textContent || ""), 125);
 		}
 		
    	</script>

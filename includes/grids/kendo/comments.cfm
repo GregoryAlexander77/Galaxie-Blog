@@ -32,9 +32,9 @@
 </cfif>
 </script>
 
-<cfsilent><!--- Note: #= var # (as opposed to #: var #) does not HTML-encode the output, which is needed here since truncateWithEllipses(Comment,...) may contain markup we want rendered rather than shown as escaped tags. ---></cfsilent>
+<cfsilent><!--- The comment is shown as plain text, HTML-encoded by #: # (2026-12-19). It used to be rendered as HTML with #= #, so markup in an edited comment (such as an image with an onerror handler) ran for every admin who opened this grid. ---></cfsilent>
 <script type="text/x-kendo-template" id="commentTemplate">
-	<a href="javascript:createAdminInterfaceWindow(2, #: CommentId #);" rel="noopener noreferrer">#= truncateWithEllipses(cleanCommentString(Comment), <cfif session.isMobile>25<cfelse>200</cfif>) #</a>
+	<a href="javascript:createAdminInterfaceWindow(2, #: CommentId #);" rel="noopener noreferrer">#: truncateWithEllipses(commentPreviewText(Comment), <cfif session.isMobile>25<cfelse>200</cfif>) #</a>
 </script>
 
 <script>
@@ -43,6 +43,12 @@
 		var str = removeStrBetween(str, 'iframe');
 		var str = removeStrBetween(str, "img");
 		return removeStrBetween(str, "gallery");
+	}
+
+	<!--- The comment's text without its markup. DOMParser builds a document that is never shown, so nothing in the comment runs or loads, and a visitor's encoded comment (&lt;b&gt;) comes back as the characters they typed. --->
+	function commentPreviewText(str) {
+		var doc = new DOMParser().parseFromString(cleanCommentString(str || ""), "text/html");
+		return $.trim(doc.body.textContent || "");
 	}
 
 	$(document).ready(function() {

@@ -1763,7 +1763,7 @@ component displayName="Posts" extends="ApiBase" output="false" hint="Posts and p
 					response[ "success" ] = true;
 					response[ "pageCollectionId" ] = newId;
 				} catch (any cfcatch) {
-					response[ "errorMessage" ] = cfcatch.message;
+					response[ "errorMessage" ] = errorText(cfcatch.message);
 				}
 			}
 		}
@@ -1804,7 +1804,7 @@ component displayName="Posts" extends="ApiBase" output="false" hint="Posts and p
 				application.blog.pageCollections.savePageCollectionHeroGradient(pageCollectionId=val(arguments.pageCollectionId), heroGradient=arguments.heroGradient, heroOverlayText=arguments.heroOverlayText, heroOverlayTextColor=arguments.heroOverlayTextColor);
 				response[ "success" ] = true;
 			} catch (any cfcatch) {
-				response[ "errorMessage" ] = cfcatch.message;
+				response[ "errorMessage" ] = errorText(cfcatch.message);
 			}
 		}
 
@@ -1849,7 +1849,7 @@ component displayName="Posts" extends="ApiBase" output="false" hint="Posts and p
 				application.blog.heroes.saveGradient(owner=heroOwner, heroGradient=arguments.heroGradient, keepHeroText=not structKeyExists(form, "heroOverlayText"), heroText={ heading: arguments.heroOverlayText, colour: arguments.heroOverlayTextColor, font: arguments.heroOverlayFont, size: arguments.heroOverlayFontSize });
 				response[ "success" ] = true;
 			} catch (any cfcatch) {
-				response[ "errorMessage" ] = cfcatch.message;
+				response[ "errorMessage" ] = errorText(cfcatch.message);
 			}
 		}
 
@@ -1895,7 +1895,7 @@ component displayName="Posts" extends="ApiBase" output="false" hint="Posts and p
 				application.blog.heroes.saveAnimation(owner=heroOwner, animationEffect=arguments.animationEffect, animationOptions=arguments.animationOptions, keepHeroText=not structKeyExists(form, "heroOverlayText"), heroText={ heading: arguments.heroOverlayText, colour: arguments.heroOverlayTextColor, font: arguments.heroOverlayFont, size: arguments.heroOverlayFontSize });
 				response[ "success" ] = true;
 			} catch (any cfcatch) {
-				response[ "errorMessage" ] = cfcatch.message;
+				response[ "errorMessage" ] = errorText(cfcatch.message);
 			}
 		}
 
@@ -2219,7 +2219,7 @@ component displayName="Posts" extends="ApiBase" output="false" hint="Posts and p
 				response[ "success" ] = saveResult.success;
 				response[ "errorMessage" ] = saveResult.errorMessage;
 			} catch (any cfcatch) {
-				response[ "errorMessage" ] = "The menu could not be saved: " & cfcatch.message;
+				response[ "errorMessage" ] = "The menu could not be saved: " & errorText(cfcatch.message);
 			}
 		}
 
@@ -2428,7 +2428,7 @@ component displayName="Posts" extends="ApiBase" output="false" hint="Posts and p
 				application.blog.heroes.flush(application.blog.heroes.getOwner("pageCollection", 0));
 				response[ "success" ] = true;
 			} catch (any cfcatch) {
-				response[ "errorMessage" ] = "The scene could not be saved: " & cfcatch.message;
+				response[ "errorMessage" ] = "The scene could not be saved: " & errorText(cfcatch.message);
 			}
 		}
 
@@ -2457,7 +2457,7 @@ component displayName="Posts" extends="ApiBase" output="false" hint="Posts and p
 				response[ "phoneLocation" ] = saved.phoneLocation;
 				response[ "success" ] = true;
 			} catch (any cfcatch) {
-				response[ "errorMessage" ] = cfcatch.type eq "GalaxieBlog.Scenes" ? cfcatch.message : "The picture could not be saved: " & cfcatch.message;
+				response[ "errorMessage" ] = cfcatch.type eq "GalaxieBlog.Scenes" ? errorText(cfcatch.message) : "The picture could not be saved: " & errorText(cfcatch.message);
 			}
 		}
 
@@ -2589,7 +2589,7 @@ component displayName="Posts" extends="ApiBase" output="false" hint="Posts and p
 				flushWebFormPosts([val(arguments.postId)]);
 				response[ "success" ] = true;
 			} catch (any cfcatch) {
-				response[ "errorMessage" ] = cfcatch.type eq "GalaxieBlog.Scenes" ? cfcatch.message : "The scene could not be set: " & cfcatch.message;
+				response[ "errorMessage" ] = cfcatch.type eq "GalaxieBlog.Scenes" ? errorText(cfcatch.message) : "The scene could not be set: " & errorText(cfcatch.message);
 			}
 		}
 
@@ -2648,7 +2648,7 @@ component displayName="Posts" extends="ApiBase" output="false" hint="Posts and p
 				}
 				response[ "success" ] = true;
 			} catch (any cfcatch) {
-				response[ "errorMessage" ] = cfcatch.type eq "GalaxieBlog.Scenes" ? cfcatch.message : "The moving hero could not be saved: " & cfcatch.message;
+				response[ "errorMessage" ] = cfcatch.type eq "GalaxieBlog.Scenes" ? errorText(cfcatch.message) : "The moving hero could not be saved: " & errorText(cfcatch.message);
 			}
 		}
 		if (application.serverProduct eq 'Lucee') { return response; } else { return serializeJSON(response); }
@@ -2705,7 +2705,7 @@ component displayName="Posts" extends="ApiBase" output="false" hint="Posts and p
 				application.blog.heroes.saveCover(heroOwner, "");
 				response[ "success" ] = true;
 			} catch (any cfcatch) {
-				response[ "errorMessage" ] = "The cover could not be removed: " & cfcatch.message;
+				response[ "errorMessage" ] = "The cover could not be removed: " & errorText(cfcatch.message);
 			}
 		}
 		if (application.serverProduct eq 'Lucee') { return response; } else { return serializeJSON(response); }
@@ -2730,7 +2730,7 @@ component displayName="Posts" extends="ApiBase" output="false" hint="Posts and p
 				application.blog.heroes.removeHero(heroOwner);
 				response[ "success" ] = true;
 			} catch (any cfcatch) {
-				response[ "errorMessage" ] = cfcatch.type eq "GalaxieBlog.Hero" ? cfcatch.message : "The hero could not be removed: " & cfcatch.message;
+				response[ "errorMessage" ] = cfcatch.type eq "GalaxieBlog.Hero" ? errorText(cfcatch.message) : "The hero could not be removed: " & errorText(cfcatch.message);
 			}
 		}
 		if (application.serverProduct eq 'Lucee') { return response; } else { return serializeJSON(response); }
@@ -2784,7 +2784,7 @@ component displayName="Posts" extends="ApiBase" output="false" hint="Posts and p
 				application.blog.heroes.saveHeroText(heroOwner, heroText);
 				response[ "success" ] = true;
 			} catch (any cfcatch) {
-				response[ "errorMessage" ] = listFind("GalaxieBlog.HeroText,GalaxieBlog.Hero", cfcatch.type) ? cfcatch.message : "The hero text could not be saved: " & cfcatch.message;
+				response[ "errorMessage" ] = listFind("GalaxieBlog.HeroText,GalaxieBlog.Hero", cfcatch.type) ? errorText(cfcatch.message) : "The hero text could not be saved: " & errorText(cfcatch.message);
 			}
 		}
 
@@ -2810,7 +2810,7 @@ component displayName="Posts" extends="ApiBase" output="false" hint="Posts and p
 				application.blog.heroes.saveHeroStyle(heroOwner, listFind("classic,held,band,magazine,parallax", arguments.heroStyle) ? arguments.heroStyle : "");
 				response[ "success" ] = true;
 			} catch (any cfcatch) {
-				response[ "errorMessage" ] = listFind("GalaxieBlog.HeroText,GalaxieBlog.Hero", cfcatch.type) ? cfcatch.message : "The hero style could not be saved: " & cfcatch.message;
+				response[ "errorMessage" ] = listFind("GalaxieBlog.HeroText,GalaxieBlog.Hero", cfcatch.type) ? errorText(cfcatch.message) : "The hero style could not be saved: " & errorText(cfcatch.message);
 			}
 		}
 		if (application.serverProduct eq 'Lucee') { return response; } else { return serializeJSON(response); }
@@ -2835,7 +2835,7 @@ component displayName="Posts" extends="ApiBase" output="false" hint="Posts and p
 				application.blog.heroes.saveHeroTextMotion(heroOwner, listFind("slideIn,slideInStay,slideInOut,words,letters,still", arguments.textMotion) ? arguments.textMotion : "");
 				response[ "success" ] = true;
 			} catch (any cfcatch) {
-				response[ "errorMessage" ] = listFind("GalaxieBlog.HeroText,GalaxieBlog.Hero", cfcatch.type) ? cfcatch.message : "How the heading moves could not be saved: " & cfcatch.message;
+				response[ "errorMessage" ] = listFind("GalaxieBlog.HeroText,GalaxieBlog.Hero", cfcatch.type) ? errorText(cfcatch.message) : "How the heading moves could not be saved: " & errorText(cfcatch.message);
 			}
 		}
 		if (application.serverProduct eq 'Lucee') { return response; } else { return serializeJSON(response); }
@@ -2869,7 +2869,7 @@ component displayName="Posts" extends="ApiBase" output="false" hint="Posts and p
 				application.blog.heroes.flush(application.blog.heroes.getOwner("pageCollection", 0));
 				response[ "success" ] = true;
 			} catch (any cfcatch) {
-				response[ "errorMessage" ] = "The setting could not be saved: " & cfcatch.message;
+				response[ "errorMessage" ] = "The setting could not be saved: " & errorText(cfcatch.message);
 			}
 		}
 
@@ -2902,7 +2902,7 @@ component displayName="Posts" extends="ApiBase" output="false" hint="Posts and p
 				response[ "templateId" ] = application.blog.getScenes().saveTemplate(arguments.name, arguments.description, arguments.sceneJson, val(arguments.templateId));
 				response[ "success" ] = true;
 			} catch (any cfcatch) {
-				response[ "errorMessage" ] = cfcatch.type eq "GalaxieBlog.Scenes" ? cfcatch.message : "The ready-made scene could not be saved: " & cfcatch.message;
+				response[ "errorMessage" ] = cfcatch.type eq "GalaxieBlog.Scenes" ? errorText(cfcatch.message) : "The ready-made scene could not be saved: " & errorText(cfcatch.message);
 			}
 		}
 
@@ -2927,7 +2927,7 @@ component displayName="Posts" extends="ApiBase" output="false" hint="Posts and p
 				application.blog.getScenes().deleteTemplate(val(arguments.templateId));
 				response[ "success" ] = true;
 			} catch (any cfcatch) {
-				response[ "errorMessage" ] = "The ready-made scene could not be removed: " & cfcatch.message;
+				response[ "errorMessage" ] = "The ready-made scene could not be removed: " & errorText(cfcatch.message);
 			}
 		}
 
@@ -2958,7 +2958,7 @@ component displayName="Posts" extends="ApiBase" output="false" hint="Posts and p
 				}
 				response[ "success" ] = true;
 			} catch (any cfcatch) {
-				response[ "errorMessage" ] = "The scene could not be deleted: " & cfcatch.message;
+				response[ "errorMessage" ] = "The scene could not be deleted: " & errorText(cfcatch.message);
 			}
 		}
 
@@ -3178,7 +3178,7 @@ component displayName="Posts" extends="ApiBase" output="false" hint="Posts and p
 				response[ "success" ] = true;
 				response[ "updatedBy" ] = saved.updatedBy;
 				response[ "updated" ] = saved.updated;
-			} catch (any cfcatch) { response[ "errorMessage" ] = "The note could not be saved: " & cfcatch.message; }
+			} catch (any cfcatch) { response[ "errorMessage" ] = "The note could not be saved: " & errorText(cfcatch.message); }
 		}
 		if (application.serverProduct eq 'Lucee') { return response; } else { return serializeJSON(response); }
 	}

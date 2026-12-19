@@ -1111,8 +1111,8 @@ component displayName="Comments" output="true" hint="Comments, replies, moderati
 	}
 
 	public function saveComment(required numeric commentId, required string name, required string email, required string website, required string ipAddress, required string userAgent, required string comments, required boolean approved="false", boolean remove="false", boolean spam="false", boolean subscribe="false", boolean moderated="false", boolean promote="false") output="false" hint="Saves a comment." {
-		// Note: comments are encoded on the proxyController page if they need to be
-		arguments.comments = arguments.comments;
+		// The comment comes from the Comment Detail window's editor as HTML, and it is shown as HTML on the post and in the Comments grid. Clean it so that a script or an event handler (such as onerror) can't be saved with it (2026-12-19). A visitor's comment is encoded by addComment instead.
+		arguments.comments = createObject("component", application.jsoupComponentPath).sanitizeCommentHtml(arguments.comments);
 		arguments.name = left(arguments.name,125);
 		arguments.email = left(arguments.email,125);
 		arguments.website = left(arguments.website,255);

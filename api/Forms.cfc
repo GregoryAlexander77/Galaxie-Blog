@@ -65,7 +65,7 @@ component displayName="Forms" extends="ApiBase" output="false" hint="Forms the b
 				response[ "success" ] = saveResult.success;
 				response[ "errorMessage" ] = arrayToList(saveResult.errors, " ");
 			} catch (any cfcatch) {
-				response[ "errorMessage" ] = "The form could not be saved: " & cfcatch.message;
+				response[ "errorMessage" ] = "The form could not be saved: " & errorText(cfcatch.message);
 			}
 		}
 		if (application.serverProduct eq 'Lucee') { return response; } else { return serializeJSON(response); }
@@ -228,7 +228,7 @@ component displayName="Forms" extends="ApiBase" output="false" hint="Forms the b
 				response[ "webFormId" ] = saveResult.webFormId;
 				response[ "errorMessage" ] = arrayToList(saveResult.errors, "<br/>");
 			} catch (any cfcatch) {
-				response[ "errorMessage" ] = "The form could not be saved: " & cfcatch.message;
+				response[ "errorMessage" ] = "The form could not be saved: " & errorText(cfcatch.message);
 			}
 		}
 
@@ -266,7 +266,7 @@ component displayName="Forms" extends="ApiBase" output="false" hint="Forms the b
 					application.events.flushEventPosts(local.eventPosts);
 				}
 			} catch (any cfcatch) {
-				response[ "errorMessage" ] = "The form could not be deleted: " & cfcatch.message;
+				response[ "errorMessage" ] = "The form could not be deleted: " & errorText(cfcatch.message);
 			}
 		}
 
@@ -293,7 +293,7 @@ component displayName="Forms" extends="ApiBase" output="false" hint="Forms the b
 					response[ "errorMessage" ] = "That submission no longer exists.";
 				}
 			} catch (any cfcatch) {
-				response[ "errorMessage" ] = "The submission could not be deleted: " & cfcatch.message;
+				response[ "errorMessage" ] = "The submission could not be deleted: " & errorText(cfcatch.message);
 			}
 		}
 
@@ -321,7 +321,7 @@ component displayName="Forms" extends="ApiBase" output="false" hint="Forms the b
 					response[ "errorMessage" ] = "That submission no longer exists.";
 				}
 			} catch (any cfcatch) {
-				response[ "errorMessage" ] = "The submission could not be changed: " & cfcatch.message;
+				response[ "errorMessage" ] = "The submission could not be changed: " & errorText(cfcatch.message);
 			}
 		}
 
@@ -360,7 +360,7 @@ component displayName="Forms" extends="ApiBase" output="false" hint="Forms the b
 					response[ "title" ] = pageTitle;
 					response[ "success" ] = true;
 				} catch (any cfcatch) {
-					response[ "errorMessage" ] = "The page could not be created: " & cfcatch.message;
+					response[ "errorMessage" ] = "The page could not be created: " & errorText(cfcatch.message);
 				}
 			}
 		}

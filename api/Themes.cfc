@@ -888,7 +888,7 @@ component displayName="Themes" extends="ApiBase" output="false" hint="Themes, fo
 				// Catch all other errors
 				} else {
 					error = true;
-					errorMessage = errorMessage & "<li>Unhandled File Upload Error: #cfcatch.message#</li>";
+					errorMessage = errorMessage & "<li>Unhandled File Upload Error: #errorText(cfcatch.message)#</li>";
 				}
 			}
 
@@ -1284,7 +1284,7 @@ component displayName="Themes" extends="ApiBase" output="false" hint="Themes, fo
 				// Catch all other errors
 				} else {
 					error = true;
-					errorMessage = errorMessage & "<li>Unhandled File Upload Error: #cfcatch.message#</li>";
+					errorMessage = errorMessage & "<li>Unhandled File Upload Error: #errorText(cfcatch.message)#</li>";
 				}
 			}
 
@@ -1397,7 +1397,7 @@ component displayName="Themes" extends="ApiBase" output="false" hint="Themes, fo
 				}
 				response[ "success" ] = true;
 			} catch (any cfcatch) {
-				response[ "errorMessage" ] = cfcatch.type eq "GalaxieBlog.ThemeEditor" ? cfcatch.message : "This could not be saved: " & cfcatch.message;
+				response[ "errorMessage" ] = cfcatch.type eq "GalaxieBlog.ThemeEditor" ? errorText(cfcatch.message) : "This could not be saved: " & errorText(cfcatch.message);
 			}
 		}
 

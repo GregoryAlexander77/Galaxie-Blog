@@ -120,7 +120,7 @@ component displayName="Shop" extends="ApiBase" output="false" hint="The shop: se
 					response[ "errorMessage" ] = saved.message;
 				}
 				// The server itself refuses some files (eg. .cfm) before Shop.cfc sees them.
-			} catch (any cfcatch) { response[ "errorMessage" ] = cfcatch.message contains "not accepted" ? "Please choose a picture (jpg, png, webp or gif)." : "The picture could not be saved: " & cfcatch.message; }
+			} catch (any cfcatch) { response[ "errorMessage" ] = errorText(cfcatch.message) contains "not accepted" ? "Please choose a picture (jpg, png, webp or gif)." : "The picture could not be saved: " & errorText(cfcatch.message); }
 		}
 		if (application.serverProduct eq 'Lucee') { return response; } else { return serializeJSON(response); }
 	}
@@ -148,7 +148,7 @@ component displayName="Shop" extends="ApiBase" output="false" hint="The shop: se
 				response[ "success" ] = saved.success;
 				response[ "displayName" ] = saved.displayName;
 				response[ "errorMessage" ] = saved.message;
-			} catch (any cfcatch) { response[ "errorMessage" ] = cfcatch.message contains "not accepted" ? "This kind of file can't be sold as a download. Zip it first." : "The file could not be saved: " & cfcatch.message; }
+			} catch (any cfcatch) { response[ "errorMessage" ] = errorText(cfcatch.message) contains "not accepted" ? "This kind of file can't be sold as a download. Zip it first." : "The file could not be saved: " & errorText(cfcatch.message); }
 		}
 		if (application.serverProduct eq 'Lucee') { return response; } else { return serializeJSON(response); }
 	}

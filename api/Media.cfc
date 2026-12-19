@@ -827,7 +827,7 @@ component displayName="Media" extends="ApiBase" output="false" hint="Galleries, 
 				// Catch all other errors
 				} else {
 					error = true;
-					errorMessage = errorMessage & "<li>Unhandled File Upload Error: #cfcatch.message#</li>";
+					errorMessage = errorMessage & "<li>Unhandled File Upload Error: #errorText(cfcatch.message)#</li>";
 				}
 
 				// If there is an error when using the bundled option, dump it into the result query
@@ -1078,7 +1078,7 @@ component displayName="Media" extends="ApiBase" output="false" hint="Galleries, 
 				// Catch all other errors
 				} else {
 					error = true;
-					errorMessage = errorMessage & "<li>Unhandled File Upload Error: #cfcatch.message#</li>";
+					errorMessage = errorMessage & "<li>Unhandled File Upload Error: #errorText(cfcatch.message)#</li>";
 				}
 			}
 
@@ -1660,7 +1660,7 @@ component displayName="Media" extends="ApiBase" output="false" hint="Galleries, 
 				// Catch all other errors
 				} else {
 					error = true;
-					errorMessage = errorMessage & "<li>Unhandled File Upload Error: #cfcatch.message#</li>";
+					errorMessage = errorMessage & "<li>Unhandled File Upload Error: #errorText(cfcatch.message)#</li>";
 				}
 			}
 
@@ -1870,7 +1870,7 @@ component displayName="Media" extends="ApiBase" output="false" hint="Galleries, 
 				for (frameIndex = 1; frameIndex <= min(3, arrayLen(cfcatch.tagContext)); frameIndex++) {
 					errorLocation = errorLocation & "<li>" & cfcatch.tagContext[frameIndex].template & " line " & cfcatch.tagContext[frameIndex].line & "</li>";
 				}
-				response[ "errorMessage" ] = "<ul><li>Type: " & cfcatch.type & "</li><li>Message: " & cfcatch.message & "</li><li>Detail: " & cfcatch.detail & "</li>" & errorLocation & "</ul>";
+				response[ "errorMessage" ] = "<ul><li>Type: " & cfcatch.type & "</li><li>Message: " & errorText(cfcatch.message) & "</li><li>Detail: " & errorText(cfcatch.detail) & "</li>" & errorLocation & "</ul>";
 				// Also write the details to the Galaxie error log so they can be read from the server, not only from the popup.
 				cflog(file="galaxieBlogErrors", type="error", text="saveMap failed: #cfcatch.type# | #cfcatch.message# | #cfcatch.detail# | #errorLocation#");
 			}

@@ -84,7 +84,7 @@ component displayName="Bookings" extends="ApiBase" output="false" hint="Bookings
 				}
 				response[ "errorMessage" ] = arrayToList(saveResult.errors, "<br/>");
 			} catch (any cfcatch) {
-				response[ "errorMessage" ] = "The location could not be saved: " & cfcatch.message;
+				response[ "errorMessage" ] = "The location could not be saved: " & errorText(cfcatch.message);
 			}
 		}
 
@@ -123,7 +123,7 @@ component displayName="Bookings" extends="ApiBase" output="false" hint="Bookings
 					}
 				}
 			} catch (any cfcatch) {
-				response[ "errorMessage" ] = "The location could not be deleted: " & cfcatch.message;
+				response[ "errorMessage" ] = "The location could not be deleted: " & errorText(cfcatch.message);
 			}
 		}
 
@@ -539,7 +539,7 @@ component displayName="Bookings" extends="ApiBase" output="false" hint="Bookings
 			}
 			response[ "success" ] = refund.success;
 			response[ "refunded" ] = refund.refunded;
-			response[ "errorMessage" ] = refund.message;
+			response[ "errorMessage" ] = errorText(refund.message);
 		}
 		if (application.serverProduct eq 'Lucee') { return response; } else { return serializeJSON(response); }
 	}
@@ -801,7 +801,7 @@ component displayName="Bookings" extends="ApiBase" output="false" hint="Bookings
 						if (local.refund.success) {
 							application.bookings.refreshPaymentStatus(b.bookingId);
 						} else if (len(local.refund.message) and local.refund.message neq "There's nothing left to refund.") {
-							response[ "errorMessage" ] = "The booking is cancelled, but the refund didn't go through: " & local.refund.message;
+							response[ "errorMessage" ] = "The booking is cancelled, but the refund didn't go through: " & errorText(local.refund.message);
 						}
 					}
 					application.bookings.sendBookingEmails(b.bookingId, "cancelledByOwner", left(arguments.message, 2000));
@@ -931,7 +931,7 @@ component displayName="Bookings" extends="ApiBase" output="false" hint="Bookings
 				response[ "bookingTypeId" ] = saveResult.bookingTypeId;
 				response[ "errorMessage" ] = arrayToList(saveResult.errors, "<br/>");
 			} catch (any cfcatch) {
-				response[ "errorMessage" ] = "The booking type could not be saved: " & cfcatch.message;
+				response[ "errorMessage" ] = "The booking type could not be saved: " & errorText(cfcatch.message);
 			}
 		}
 
@@ -961,7 +961,7 @@ component displayName="Bookings" extends="ApiBase" output="false" hint="Bookings
 					response[ "errorMessage" ] = "That booking type no longer exists.";
 				}
 			} catch (any cfcatch) {
-				response[ "errorMessage" ] = "The booking type could not be deleted: " & cfcatch.message;
+				response[ "errorMessage" ] = "The booking type could not be deleted: " & errorText(cfcatch.message);
 			}
 		}
 
@@ -994,7 +994,7 @@ component displayName="Bookings" extends="ApiBase" output="false" hint="Bookings
 				response[ "success" ] = saveResult.success;
 				response[ "errorMessage" ] = arrayToList(saveResult.errors, "<br/>");
 			} catch (any cfcatch) {
-				response[ "errorMessage" ] = "The hours could not be saved: " & cfcatch.message;
+				response[ "errorMessage" ] = "The hours could not be saved: " & errorText(cfcatch.message);
 			}
 		}
 
@@ -1024,7 +1024,7 @@ component displayName="Bookings" extends="ApiBase" output="false" hint="Bookings
 				response[ "success" ] = saveResult.success;
 				response[ "errorMessage" ] = arrayToList(saveResult.errors, "<br/>");
 			} catch (any cfcatch) {
-				response[ "errorMessage" ] = "The day could not be saved: " & cfcatch.message;
+				response[ "errorMessage" ] = "The day could not be saved: " & errorText(cfcatch.message);
 			}
 		}
 

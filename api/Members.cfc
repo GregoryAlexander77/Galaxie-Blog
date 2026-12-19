@@ -598,7 +598,7 @@ component displayName="Members" extends="ApiBase" output="false" hint="Member ac
 				// A card's name shows on cached event pages: the posts it hosts, and the listings.
 				if (result.success) { application.events.flushEventPosts(len(result.ref) ? application.events.getPostIdsForPerson(result.ref) : []); }
 			} catch (any cfcatch) {
-				response[ "errorMessage" ] = "The card could not be saved: " & cfcatch.message;
+				response[ "errorMessage" ] = "The card could not be saved: " & errorText(cfcatch.message);
 			}
 		}
 		if (application.serverProduct eq 'Lucee') { return response; } else { return serializeJSON(response); }
@@ -645,7 +645,7 @@ component displayName="Members" extends="ApiBase" output="false" hint="Member ac
 				}
 				if (fileExists(tempFile)) { fileDelete(tempFile); }
 			} catch (any cfcatch) {
-				response[ "errorMessage" ] = "The picture could not be uploaded: " & cfcatch.message;
+				response[ "errorMessage" ] = "The picture could not be uploaded: " & errorText(cfcatch.message);
 			}
 		}
 		if (application.serverProduct eq 'Lucee') { return response; } else { return serializeJSON(response); }

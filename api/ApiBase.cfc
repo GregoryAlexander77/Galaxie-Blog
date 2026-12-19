@@ -52,6 +52,11 @@ component displayName="ApiBase" output="false" hint="What the api/ components sh
 
 	}
 
+	package string function errorText(any str="") output="false"
+			hint="Makes text that goes into an errorMessage safe to show as HTML (2026-12-19). The admin shows errorMessage in kendo.ui.ExtAlertDialog, which inserts it as HTML, and an error's message can repeat what was sent, such as an uploaded file's name. Only &, < and > are encoded, so that no tag can be made from the text, while the apostrophes and quotes that error messages often have still read normally where errorMessage is shown as text." {
+		return replace(replace(replace(toString(arguments.str), "&", "&amp;", "all"), "<", "&lt;", "all"), ">", "&gt;", "all");
+	}
+
 	package boolean function secureFunction(
 		any capabilities="" hint="What capabilities are authorized for this function?",
 		any pkey="" hint="A temporary password as a string. We need a way to temporary bypass the isLogged in when a new user has been setup and they need to change the password that was assigned to them. This key will be authenticated against the database to determine if they whould be allowed in.",

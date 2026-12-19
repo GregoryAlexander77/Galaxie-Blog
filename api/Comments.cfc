@@ -424,7 +424,7 @@ component displayName="Comments" extends="ApiBase" output="false" hint="Comments
 					if (cfcatch.message eq "Comment blocked for spam.") {
 						response[ "errorMessage" ] = "Your comment has been flagged as spam.";
 					} else {
-						response[ "errorMessage" ] = cfcatch.message & ',' & cfcatch.detail;
+						response[ "errorMessage" ] = errorText(cfcatch.message) & ',' & errorText(cfcatch.detail);
 					}
 				}
 

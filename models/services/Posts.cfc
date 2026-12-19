@@ -3323,7 +3323,8 @@ component displayName="Posts" output="true" hint="Posts and pages: reading, savi
 			response[ "success" ] = scheduleResult.success;
 			response[ "errorMessage" ] = scheduleResult.errorMessage;
 		} catch (any cfcatch) {
-			response[ "errorMessage" ] = "<ul><li>" & cfcatch.message & "</li></ul>";
+			// The message is encoded (&, < and >) as the admin shows errorMessage as HTML (2026-12-19).
+			response[ "errorMessage" ] = "<ul><li>" & replace(replace(replace(cfcatch.message, "&", "&amp;", "all"), "<", "&lt;", "all"), ">", "&gt;", "all") & "</li></ul>";
 		}
 		return response;
 	}

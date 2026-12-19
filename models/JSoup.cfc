@@ -370,6 +370,21 @@ component displayname="JSoup" hint="Manipulate the DOM with ColdFusion" name="JS
 
 	}
 
+	public string function sanitizeCommentHtml(
+		required string str hint="The comment HTML from the editor"
+	) output="false"
+			hint="Cleans the HTML of a comment that was edited in the Comment Detail window (2026-12-19). The formatting stays (JSoup's relaxed safelist), and scripts, event handlers such as onerror, iframes and javascript: links are dropped, as the comment is shown as HTML on the post and in the Comments grid." {
+
+		// jsoupSanitize notes that the clean method does not work with Lucee. Where it can't be used (or fails), the comment is kept as encoded text instead, the way addComment stores a visitor's comment, so nothing in it can run.
+		if (application.serverProduct neq 'Lucee') {
+			try {
+				return loadJSoup().clean(arguments.str, createObject("java", "org.jsoup.safety.Safelist").relaxed());
+			} catch (any cleanError) {}
+		}
+		return encodeForHTML(jsoupConvertHtmlToText(arguments.str));
+
+	}
+
 	public any function jsoupConvertHtmlToText(
 		required string html hint="provide the html to convert"
 	) output="false"
