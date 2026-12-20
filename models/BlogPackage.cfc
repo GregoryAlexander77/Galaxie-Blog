@@ -713,6 +713,10 @@ public void function discard(required string jobId) output="false" hint="Deletes
 
 private void function finishImport(required struct state) output="false" hint="After the last row: the cached pages are cleared so the imported posts show." {
 	try {cfcache(action="flush");} catch (any cfcatch) {}
+	// Galaxie's own saved pages too (2026-12-19): an imported post that already had a saved page showed its old text until the
+	// page expired or someone pressed Refresh Site. The same clearing Refresh Site does; a folder that can't be cleared is rebuilt
+	// when it expires, so it mustn't fail the import.
+	try {application.blog.flushGalaxieCache(type="all");} catch (any cfcatch) {}
 	// The old addresses are read again on the next request (Application.cfc moveOldAddress).
 	structDelete(application, "galaxieOldUrls");
 	structDelete(application, "galaxiePackageHelper");
