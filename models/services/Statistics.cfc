@@ -802,7 +802,7 @@ component output="false" hint="The Statistics window's numbers: the daily summar
 		try {
 			switch (arguments.field) {
 				case "comments":
-					rows = ormExecuteQuery("SELECT c.DatePosted, c.Comment, p.Title, p.PostId, cm.FullName FROM Comment c JOIN c.PostRef p LEFT JOIN c.CommenterRef cm WHERE c.DatePosted >= :since AND c.DatePosted < :until AND c.Approved = :yes ORDER BY c.DatePosted DESC", { since = since, until = until, yes = yes }, false, { maxresults = 200 });
+					rows = ormExecuteQuery("SELECT c.DatePosted, c.CommentString, p.Title, p.PostId, cm.FullName FROM Comment c JOIN c.PostRef p LEFT JOIN c.CommenterRef cm WHERE c.DatePosted >= :since AND c.DatePosted < :until AND c.Approved = :yes ORDER BY c.DatePosted DESC", { since = since, until = until, yes = yes }, false, { maxresults = 200 });
 					for (r in rows) {
 						arrayAppend(list, { "date": isDate(r[1]) ? dateTimeText(r[1]) : "", "text": left(trim(reReplace(toString(r[2] ?: ""), "<[^>]*>", " ", "all")), 160), "post": toString(r[3] ?: ""), "postId": val(r[4] ?: 0), "who": toString(r[5] ?: "") });
 					}
