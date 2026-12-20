@@ -22,7 +22,8 @@
 			// Render the LD JSON
 			RendererObj = createObject("component", application.rendererComponentPath);
 			// The false argument will get the actual JSON string.
-			jsonLd = RendererObj.renderLdJson(URL.optArgs, false);
+			// The post, not its id (2026-12-20): the window stopped with an error for a post with no JSON-LD of its own.
+			jsonLd = RendererObj.renderLdJson(getPost, false);
 		}
 	</cfscript>
 	<!---<cfdump var="#jsonLd#">--->
