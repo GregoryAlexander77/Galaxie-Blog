@@ -50,6 +50,10 @@
 		.error { background: #fdecea; border-color: #f31700; }
 		button { font-size: 16px; padding: 8px 18px; cursor: pointer; }
 		li { margin: 3px 0; }
+		/* The progress bar (2026-12-20, owner). */
+		#updateProgressBox { margin: 12px 0 4px 0; height: 14px; border: 1px solid rgba(128,128,128,.5); border-radius: 7px; overflow: hidden; }
+		#updateProgress { width: 0; height: 100%; background: #f0b400; transition: width .4s ease-out; }
+		#updateProgressLabel { font-size: 14px; } #updateProgressDetail { font-size: 13px; color: #666; overflow-wrap: anywhere; }
 	</style>
 </head>
 <body>
@@ -86,6 +90,11 @@
 		<div class="box warning"><p>Make a backup of your database first. Your posts, settings and users are not changed by the update, and it is safe to run more than once.</p></div>
 		<p><button type="button" id="runUpdateButton">Update Galaxie Blog's database</button></p>
 		</div>
+		<div id="updateProgressArea" style="display: none;">
+			<div id="updateProgressBox" role="progressbar" aria-label="Updating the database" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="updateProgress"></div></div>
+			<div id="updateProgressLabel">Updating the database. Please wait, this can take a few minutes on an older blog.</div>
+			<div id="updateProgressDetail"></div>
+		</div>
 		<div id="updateResult"></div>
 
 		<script>
@@ -94,9 +103,44 @@
 				var button = this;
 				var result = document.getElementById("updateResult");
 				button.disabled = true;
-				result.textContent = "Updating the database. Please wait, this can take a minute.";
+				result.textContent = "";
+
+				<!--- The progress bar (2026-12-20, owner): the update is one request, so the page asks the server how far it is every second
+				and moves the bar, creeping a little toward the end of the running update between answers. --->
+				var area = document.getElementById("updateProgressArea");
+				var bar = document.getElementById("updateProgress");
+				var shown = 1, reported = 1, next = 5, polling = true;
+				area.style.display = "";
+				function setBar(percent) {
+					shown = Math.max(shown, Math.min(percent, 100));
+					bar.style.width = shown + "%";
+					document.getElementById("updateProgressBox").setAttribute("aria-valuenow", Math.round(shown));
+				}
+				var creep = setInterval(function () { setBar(shown + Math.max(0, (Math.max(next - 1, reported) - shown) * 0.04)); }, 500);
+				function poll() {
+					if (!polling) { return; }
+					fetch("#encodeForJavaScript(blogBaseUrl)#/api/Settings.cfc?method=databaseUpdateProgress", {
+						method: "POST",
+						credentials: "same-origin",
+						headers: { "Content-Type": "application/x-www-form-urlencoded" },
+						body: "csrfToken=" + encodeURIComponent("#encodeForJavaScript(csrfToken)#")
+					}).then(function (r) { return r.json(); }).then(function (p) {
+						if (polling && p && p.running) {
+							reported = p.percent; next = p.next; setBar(p.percent);
+							if (p.label) { document.getElementById("updateProgressLabel").textContent = p.label; }
+							document.getElementById("updateProgressDetail").textContent = p.detail || "";
+						}
+					}).catch(function () {}).then(function () { if (polling) { setTimeout(poll, 1000); } });
+				}
+				setTimeout(poll, 700);
+				function stopProgress(done) {
+					polling = false;
+					clearInterval(creep);
+					if (done) { setBar(100); setTimeout(function () { area.style.display = "none"; }, 600); } else { area.style.display = "none"; }
+				}
 
 				function show(kind, text, log) {
+					stopProgress(kind === "success");
 					result.textContent = "";
 					var box = document.createElement("div");
 					box.className = "box " + kind;

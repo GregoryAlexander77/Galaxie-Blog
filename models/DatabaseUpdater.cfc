@@ -107,13 +107,18 @@ component displayname="DatabaseUpdater" output="false" hint="Brings an existing 
 		var status = "";
 		var migration = "";
 		var ranUpdate = false;
+		var migrationAt = 0;
+		var migrationCount = 0;
 
 		lock name="galaxieBlog.databaseUpdate" type="exclusive" timeout="5" throwOnTimeout="false" {
 
 			ranUpdate = true;
 			variables.runLog = [];
+			noteProgress(1, 2, "Reading what needs to be updated");
 
+			try {
 			status = getStatus();
+			migrationCount = max(arrayLen(status.pending), 1);
 			result.fromVersion = status.databaseVersion;
 			result.toVersion = status.databaseVersion;
 
@@ -123,6 +128,8 @@ component displayname="DatabaseUpdater" output="false" hint="Brings an existing 
 
 				for (migration in status.pending) {
 
+					migrationAt++;
+					noteProgress(2 + (migrationAt - 1) * 96 / migrationCount, 2 + migrationAt * 96 / migrationCount, "Running the #migration.version# update (#migrationAt# of #migrationCount#): #migration.description#");
 					addToLog("Running the #migration.version# update. #migration.description#");
 
 					try {
@@ -162,6 +169,10 @@ component displayname="DatabaseUpdater" output="false" hint="Brings an existing 
 					addToLog(result.message);
 				}
 
+			}
+			} finally {
+				// The bar stops here, whatever happened: the page shows the result.
+				noteProgress(100, 100, result.success ? "Finished" : "Stopped", false);
 			}
 
 		}
@@ -399,7 +410,45 @@ component displayname="DatabaseUpdater" output="false" hint="Brings an existing 
 	) output="false" hint="Adds a line to the log that is shown to the administrator when the update finishes." {
 
 		arrayAppend(variables.runLog, arguments.message);
+		// The line under the progress bar (2026-12-20): what the running update is doing now.
+		try {
+			if (structKeyExists(application, "databaseUpdateProgress") and application.databaseUpdateProgress.running) {
+				application.databaseUpdateProgress.detail = left(arguments.message, 300);
+			}
+		} catch (any progressError) {}
 
+	}
+
+	//****************************************************************************************
+	//	Progress (2026-12-20, owner: "can you add a progress bar here too")
+	//*****************************************************************************************
+	/*
+	The database update is one request that can take minutes on an old blog. run() notes how far it is in the application scope:
+	the update that is running (n of total), its share of the bar, and the last line it logged. update.cfm and Blog Updates ask
+	every second (Settings.cfc databaseUpdateProgress) and move a bar. A note older than an hour is ignored.
+	*/
+	private void function noteProgress(
+		required numeric percent,
+		required numeric nextPercent,
+		required string label,
+		boolean running = true
+	) output="false" {
+		application.databaseUpdateProgress = {
+			"running": arguments.running,
+			"percent": min(round(arguments.percent), 100),
+			"next": min(round(arguments.nextPercent), 100),
+			"label": arguments.label,
+			"detail": "",
+			"at": now()
+		};
+	}
+
+	public struct function progress() output="false" hint="How far the database update is: { running, percent, next (where the running update ends), label, detail (its last log line) }." {
+		var p = application.databaseUpdateProgress ?: {};
+		if (not structKeyExists(p, "at") or dateDiff("n", p.at, now()) gt 60) {
+			return { "running": false, "percent": 0, "next": 0, "label": "", "detail": "" };
+		}
+		return { "running": p.running, "percent": p.percent, "next": p.next, "label": p.label, "detail": p.detail };
 	}
 
 	public void function createTableIfMissing(

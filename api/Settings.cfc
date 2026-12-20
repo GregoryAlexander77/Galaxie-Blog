@@ -1313,6 +1313,19 @@ component displayName="Settings" extends="ApiBase" output="false" hint="Blog opt
 
 	}
 
+	remote function databaseUpdateProgress(required any csrfToken = "") returnformat="json" output="false"
+			hint="How far the database update is (2026-12-20): { success, running, percent, next, label, detail }. update.cfm and Blog Updates ask every second for their progress bar." {
+		var response = { "success": false, "running": false, "percent": 0, "next": 0, "label": "", "detail": "" };
+		if ((not isdefined("arguments.csrfToken")) or (not verifyCsrfToken(arguments.csrfToken))) {
+			response = "Invalid token";
+			if (application.serverProduct eq 'Lucee') { return response; } else { return serializeJSON(response); }
+		}
+		secureFunction('EditServerSetting');
+		structAppend(response, getDatabaseUpdater().progress(), true);
+		response[ "success" ] = true;
+		if (application.serverProduct eq 'Lucee') { return response; } else { return serializeJSON(response); }
+	}
+
 	remote function runDatabaseUpdate(required any csrfToken) output="false" returnFormat="json"
 			hint="Brings the database up to the version of the code that was uploaded. See DatabaseUpdater.cfc and the scripts in /installer/updates/. This is run from the Blog Updates window on the administrative site." {
 

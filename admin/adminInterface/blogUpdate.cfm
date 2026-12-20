@@ -71,6 +71,12 @@
 			<blockquote class="k-notification-warning"><p>Make a backup of your database first. Your posts, settings and users are not changed by the update, and it is safe to run more than once.</p></blockquote>
 			<p><button type="button" id="runDatabaseUpdateButton" class="k-button k-primary" title="Bring the database up to the version of the files; asks first">Update Galaxie Blog's database</button></p>
 			</div><!---<div id="databaseUpdateIntro">--->
+			<!--- The progress bar (2026-12-20, owner): the same plain bar as Backup, Import and Export's. --->
+			<div id="databaseUpdateProgressArea" style="display: none;">
+				<div id="databaseUpdateProgressBox" style="margin-top: 8px; width: 95%; height: 14px; border: 1px solid rgba(128,128,128,.5); border-radius: 7px; overflow: hidden;" role="progressbar" aria-label="Updating the database" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="databaseUpdateProgress" class="k-state-selected" style="width: 0; height: 100%; transition: width .4s ease-out;"></div></div>
+				<p id="databaseUpdateProgressLabel" style="margin: 4px 0 0 0;"></p>
+				<p id="databaseUpdateProgressDetail" style="margin: 2px 0 0 0; opacity: .75; font-size: smaller;"></p>
+			</div>
 			<div id="databaseUpdateResult"></div>
 		</cfif>
 	</div>
@@ -132,7 +138,8 @@
 			})).done(function(response) {
 				if (response['button'] == 'Yes') {
 					$("#runDatabaseUpdateButton").prop("disabled", true);
-					$("#databaseUpdateResult").html("<p>Updating the database. Please wait, this can take a minute.</p>");
+					$("#databaseUpdateResult").empty();
+					startDatabaseUpdateProgress();
 					$.ajax({
 						type: 'post',
 						<!--- This posts to the proxy controller as it needs to have session vars. --->
@@ -143,6 +150,7 @@
 					}).done(function(data) {
 						showDatabaseUpdateResult(data);
 					}).fail(function() {
+						stopDatabaseUpdateProgress(false);
 						$("#runDatabaseUpdateButton").prop("disabled", false);
 						$("#databaseUpdateResult").html("<blockquote class='k-notification-error'><p>The update could not be run. Please make sure that you are still logged in and try again.</p></blockquote>");
 					});
@@ -150,7 +158,49 @@
 			});
 		});
 
+		<!--- The progress bar (2026-12-20, owner): the update is one request, so the window asks the server how far it is every second
+		(Settings.cfc databaseUpdateProgress) and moves the bar, creeping a little toward the end of the running update between answers. --->
+		var databaseUpdateProgressState = null;
+		function startDatabaseUpdateProgress() {
+			var st = databaseUpdateProgressState = { shown: 1, reported: 1, next: 5, polling: true };
+			$("#databaseUpdateProgressLabel").text("Updating the database. Please wait, this can take a few minutes on an older blog.");
+			$("#databaseUpdateProgressDetail").text("");
+			$("#databaseUpdateProgressArea").show();
+			function setBar(percent) {
+				st.shown = Math.max(st.shown, Math.min(percent, 100));
+				$("#databaseUpdateProgress").css("width", st.shown + "%");
+				$("#databaseUpdateProgressBox").attr("aria-valuenow", Math.round(st.shown));
+			}
+			st.setBar = setBar;
+			st.creep = setInterval(function() { setBar(st.shown + Math.max(0, (Math.max(st.next - 1, st.reported) - st.shown) * 0.04)); }, 500);
+			function poll() {
+				if (!st.polling) { return; }
+				$.ajax({
+					type: "post",
+					url: "<cfoutput>#application.apiUrl#</cfoutput>/Settings.cfc?method=databaseUpdateProgress",
+					data: { csrfToken: "<cfoutput>#csrfToken#</cfoutput>" },
+					dataType: "json",
+					cache: false
+				}).done(function(p) {
+					if (st.polling && p && p.running) {
+						st.reported = p.percent; st.next = p.next; setBar(p.percent);
+						if (p.label) { $("#databaseUpdateProgressLabel").text(p.label); }
+						$("#databaseUpdateProgressDetail").text(p.detail || "");
+					}
+				}).always(function() { if (st.polling) { setTimeout(poll, 1000); } });
+			}
+			setTimeout(poll, 700);
+		}
+		function stopDatabaseUpdateProgress(done) {
+			var st = databaseUpdateProgressState;
+			if (!st) { return; }
+			st.polling = false;
+			clearInterval(st.creep);
+			if (done) { st.setBar(100); setTimeout(function() { $("#databaseUpdateProgressArea").hide(); }, 600); } else { $("#databaseUpdateProgressArea").hide(); }
+		}
+
 		function showDatabaseUpdateResult(data) {
+			stopDatabaseUpdateProgress(typeof data === 'object' && data !== null && data.success);
 			var $result = $("#databaseUpdateResult").empty();
 			<!--- A failed token check returns a string, not an object. --->
 			if (typeof data !== 'object' || data === null) {
