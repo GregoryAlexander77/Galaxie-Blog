@@ -317,7 +317,7 @@ Populate the Font table.
 			<cfscript>
 				// The alias makes Hibernate 6 (BoxLang) read Font as the property, not the entity (2026-12-10).
 				cfquery(name="getData", dbtype="hql") {
-					writeOutput(" SELECT f.FontId FROM Font f WHERE f.Font = ");
+					writeOutput(" SELECT f.FontId FROM Font f WHERE f.FontName = ");
 					cfqueryparam(value=font, cfsqltype="varchar");
 				}
 				if (arrayLen(getData) eq 0) {
@@ -326,7 +326,7 @@ Populate the Font table.
 					FontDbObj = EntityLoadByPk("Font", getData[1]);
 				}
 				// Set the values.
-				FontDbObj.setFont(Font);
+				FontDbObj.setFontName(Font);
 				FontDbObj.setFontWeight(fontWeight);
 				FontDbObj.setItalic(italic);
 				FontDbObj.setFontType(fontType);
@@ -377,7 +377,7 @@ Populate the Kendo Theme table.
 			transaction {
 				// The alias makes Hibernate 6 (BoxLang) read KendoTheme as the property, not the entity (2026-12-10).
 				cfquery(name="getData", dbtype="hql") {
-					writeOutput(" SELECT kt.KendoThemeId FROM KendoTheme kt WHERE kt.KendoTheme = ");
+					writeOutput(" SELECT kt.KendoThemeId FROM KendoTheme kt WHERE kt.KendoThemeName = ");
 					cfqueryparam(value=kendoTheme, cfsqltype="varchar");
 				}
 				if (arrayLen(getData) eq 0) {
@@ -386,7 +386,7 @@ Populate the Kendo Theme table.
 					KendoThemeDbObj = EntityLoadByPk("KendoTheme", getData[1]);
 				}
 				// Set the values.
-				KendoThemeDbObj.setKendoTheme(kendoTheme);
+				KendoThemeDbObj.setKendoThemeName(kendoTheme);
 				KendoThemeDbObj.setKendoCommonCssFileLocation(kendoCommonCssFileLocation);
 				KendoThemeDbObj.setKendoThemeCssFileLocation(kendoThemeCssFileLocation);
 				KendoThemeDbObj.setKendoThemeMobileCssFileLocation(kendoThemeMobileCssFileLocation);
@@ -429,7 +429,7 @@ Populate the Map Provider table.
 			transaction {
 				// The alias makes Hibernate 6 (BoxLang) read MapProvider as the property, not the entity (2026-12-10).
 				cfquery(name="getData", dbtype="hql") {
-					writeOutput(" SELECT mp.MapProviderId FROM MapProvider mp WHERE mp.MapProvider = ");
+					writeOutput(" SELECT mp.MapProviderId FROM MapProvider mp WHERE mp.MapProviderName = ");
 					cfqueryparam(value=mapProvider, cfsqltype="varchar");
 				}
 				if (arrayLen(getData) eq 0) {
@@ -438,7 +438,7 @@ Populate the Map Provider table.
 					MapProviderDbObj = EntityLoadByPk("MapProvider", getData[1]);
 				}
 				// Set the values.
-				MapProviderDbObj.setMapProvider(mapProvider);
+				MapProviderDbObj.setMapProviderName(mapProvider);
 				MapProviderDbObj.setDate(now());
 				// Save it
 				EntitySave(MapProviderDbObj);
@@ -477,7 +477,7 @@ Populate the Map Type table.
 			transaction {
 				// The alias makes Hibernate 6 (BoxLang) read MapType as the property, not the entity (2026-12-10).
 				cfquery(name="getData", dbtype="hql") {
-					writeOutput(" SELECT mt.MapTypeId FROM MapType mt WHERE mt.MapType = ");
+					writeOutput(" SELECT mt.MapTypeId FROM MapType mt WHERE mt.MapTypeName = ");
 					cfqueryparam(value=trim(mapType), cfsqltype="varchar");
 				}
 				if (arrayLen(getData) eq 0) {
@@ -486,10 +486,10 @@ Populate the Map Type table.
 					MapTypeDbObj = EntityLoadByPk("MapType", getData[1]);
 				}
 				// Load the MapProvider object
-				MapProviderObj = entityLoad("MapProvider", { MapProvider = mapProvider }, "true" );
+				MapProviderObj = entityLoad("MapProvider", { MapProviderName = mapProvider }, "true" );
 				// Set the values.
 				// Trimmed: getMapType.txt once had a line break in front of satellite_road_labels, so the lookup above never matched it and every install added a duplicate map type (found 2026-10-12).
-				MapTypeDbObj.setMapType(trim(mapType));
+				MapTypeDbObj.setMapTypeName(trim(mapType));
 				// MapProviderRef is a plain int column, not a many-to-one relation - pass the id, not the object
 				MapTypeDbObj.setMapProviderRef(MapProviderObj.getMapProviderId());
 				MapTypeDbObj.setDate(now());
@@ -530,7 +530,7 @@ Populate the Media Type table.
 			transaction {
 				// The alias makes Hibernate 6 (BoxLang) read MediaType as the property, not the entity (2026-12-10).
 				cfquery(name="getData", dbtype="hql") {
-					writeOutput(" SELECT mdt.MediaTypeId FROM MediaType mdt WHERE mdt.MediaType = ");
+					writeOutput(" SELECT mdt.MediaTypeId FROM MediaType mdt WHERE mdt.MediaTypeName = ");
 					cfqueryparam(value=mediaType, cfsqltype="varchar");
 				}
 				if (arrayLen(getData) eq 0) {
@@ -540,7 +540,7 @@ Populate the Media Type table.
 				}
 				// Set the values.
 				MediaTypeDbObj.setMediaTypeStrId(mediaTypeStrId);
-				MediaTypeDbObj.setMediaType(mediaType);
+				MediaTypeDbObj.setMediaTypeName(mediaType);
 				MediaTypeDbObj.setDescription(description);
 				MediaTypeDbObj.setDate(now());
 				// Save it
@@ -580,7 +580,7 @@ Populate the Mime Type table.
 			transaction {
 				// The alias makes Hibernate 6 (BoxLang) read MimeType as the property, not the entity (2026-12-10).
 				cfquery(name="getData", dbtype="hql") {
-					writeOutput(" SELECT mmt.MimeTypeId FROM MimeType mmt WHERE mmt.MimeType = ");
+					writeOutput(" SELECT mmt.MimeTypeId FROM MimeType mmt WHERE mmt.MimeTypeName = ");
 					cfqueryparam(value=mimeType, cfsqltype="varchar");
 				}
 				if (arrayLen(getData) eq 0) {
@@ -589,7 +589,7 @@ Populate the Mime Type table.
 					MimeTypeDbObj = EntityLoadByPk("MimeType", getData[1]);
 				}
 				// Set the values.
-				MimeTypeDbObj.setMimeType(mimeType);
+				MimeTypeDbObj.setMimeTypeName(mimeType);
 				MimeTypeDbObj.setExtension(extension);
 				MimeTypeDbObj.setDescription(description);
 				MimeTypeDbObj.setDate(now());
@@ -772,14 +772,14 @@ Populate the Theme and Theme Setting tables at the same time. This one is tricky
 				// The alias makes Hibernate 6 (BoxLang) read Font as the property, not the entity (2026-12-10).
 				cfquery(name="getMenuFontId", dbtype="hql") {
 					writeOutput(" SELECT f.FontId FROM Font f
-						WHERE f.Font = ");
+						WHERE f.FontName = ");
 					cfqueryparam(value=getThemeSettingByTheme.MenuFont, cfsqltype="varchar");
 				}
 				// Get the new blog name FontId from the current database
 				// The alias makes Hibernate 6 (BoxLang) read Font as the property, not the entity (2026-12-10).
 				cfquery(name="getBlogNameFontId", dbtype="hql") {
 					writeOutput(" SELECT f.FontId FROM Font f
-						WHERE f.Font = ");
+						WHERE f.FontName = ");
 					cfqueryparam(value=getThemeSettingByTheme.BlogNameFont, cfsqltype="varchar");
 				}
 				// Try to get the themeId.
@@ -805,7 +805,7 @@ Populate the Theme and Theme Setting tables at the same time. This one is tricky
 				}
 				// Populate the Theme table
 				// Load the Kendo Theme object
-				KendoThemeDbObj = entityLoad("KendoTheme", { KendoTheme = kendoTheme }, "true" );
+				KendoThemeDbObj = entityLoad("KendoTheme", { KendoThemeName = kendoTheme }, "true" );
 				// Set the values.
 				ThemeDbObj.setBlogRef(BlogDbObj);
 				ThemeDbObj.setKendoThemeRef(KendoThemeDbObj);
@@ -869,7 +869,7 @@ Populate the Theme and Theme Setting tables at the same time. This one is tricky
 					footerImage = getThemeSettingByTheme.FooterImage;
 				}
 				// Load the Font object
-				FontDbObj = entityLoad("Font", { Font = getThemeSettingByTheme.BodyFont }, "true" );
+				FontDbObj = entityLoad("Font", { FontName = getThemeSettingByTheme.BodyFont }, "true" );
 				// Set the values.
 				ThemeSettingDbObj.setFontRef(FontDbObj);
 				ThemeSettingDbObj.setFontSize(getThemeSettingByTheme.FontSize);
@@ -1071,7 +1071,7 @@ Populate the Content Template Type table.
 				// The alias makes Hibernate 6 (BoxLang) read ContentTemplateType as the property, not the entity (2026-12-10).
 				cfquery(name="getData", dbtype="hql") {
 					writeOutput(" SELECT ctt.ContentTemplateTypeId FROM ContentTemplateType ctt
-						WHERE ctt.ContentTemplateType = ");
+						WHERE ctt.ContentTemplateTypeName = ");
 					cfqueryparam(value=contentTemplateType, cfsqltype="varchar");
 				}
 				// cfdump var="#getData#"
@@ -1083,7 +1083,7 @@ Populate the Content Template Type table.
 				}
 				// cfdump var="#DbObj#"
 				// Set the values.
-				DbObj.setContentTemplateType(contentTemplateType);
+				DbObj.setContentTemplateTypeName(contentTemplateType);
 				DbObj.setContentTemplateTypeDesc(contentTemplateTypeDesc);
 				DbObj.setDate(now());
 				// Save it

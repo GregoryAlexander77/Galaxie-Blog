@@ -1783,7 +1783,7 @@ component displayname="Renderer" hint="Functions to render client side code." na
 		required string heroGradient,
 		string heroOverlayText="",
 		string heroOverlayTextColor="",
-		string heroOverlayFont="" hint="A font NAME matching a Font.Font value (see application.blog.themes.getThemeFonts()), not a file path - 2026-10-01. Empty is fine and falls through to whatever font-family the surrounding CSS already specifies, same as every post before this existed.",
+		string heroOverlayFont="" hint="A font NAME matching a Font.FontName value (see application.blog.themes.getThemeFonts()), not a file path - 2026-10-01. Empty is fine and falls through to whatever font-family the surrounding CSS already specifies, same as every post before this existed.",
 		string heroOverlayFontSize="" hint="Pixel size, digits only (eg. '26') - 2026-10-03. Empty keeps the original fixed 16px every post before this existed already rendered at, so no pre-existing post changes size just from this argument existing.",
 		string heroOverlaySubText="" hint="5.0: the second line under the heading.",
 		string heroOverlayFontSizePhone="" hint="5.0: the heading size on phones, digits only; empty scales the heading down.",
@@ -2477,9 +2477,9 @@ component displayname="Renderer" hint="Functions to render client side code." na
 		// Get the theme related font
 		getTheme = ormExecuteQuery("
 			SELECT new Map (
-				Theme.KendoThemeRef.KendoTheme as KendoTheme,
+				Theme.KendoThemeRef.KendoThemeName as KendoTheme,
 				Theme.ThemeSettingRef.BlogNameFontRef as BlogNameFontRef,
-				Theme.ThemeSettingRef.FontRef.Font as Font
+				Theme.ThemeSettingRef.FontRef.FontName as Font
 			)
 			FROM 
 				Theme as Theme
@@ -4219,8 +4219,8 @@ component displayname="Renderer" hint="Functions to render client side code." na
 
 		getTheme = ormExecuteQuery("
 			SELECT new Map (
-				Theme.KendoThemeRef.KendoTheme as KendoTheme,
-				Theme.ThemeSettingRef.FontRef.Font as Font,
+				Theme.KendoThemeRef.KendoThemeName as KendoTheme,
+				Theme.ThemeSettingRef.FontRef.FontName as Font,
 				Theme.ThemeSettingRef.FontSize as FontSize,
 				Theme.ThemeSettingRef.TopMenuAlign as TopMenuAlign,
 				Theme.ThemeSettingRef.BlogNameFontRef as BlogNameFontId, 

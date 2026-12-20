@@ -492,7 +492,7 @@ component displayName="ThemeEditor" output="false" hint="The Themes window's sav
 		}
 		if (structKeyExists(draft, "KendoThemeId")) {
 			kendoObj = entityLoadByPK("KendoTheme", draft.KendoThemeId);
-			row["KendoTheme"] = kendoObj.getKendoTheme();
+			row["KendoTheme"] = kendoObj.getKendoThemeName();
 			row["DarkTheme"] = kendoObj.getDarkTheme();
 			row["KendoCommonCssFileLocation"] = kendoObj.getKendoCommonCssFileLocation();
 			row["KendoThemeCssFileLocation"] = kendoObj.getKendoThemeCssFileLocation();

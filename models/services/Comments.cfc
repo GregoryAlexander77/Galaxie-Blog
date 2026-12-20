@@ -18,7 +18,7 @@ component displayName="Comments" output="true" hint="Comments, replies, moderati
 					Post.Title as PostTitle,
 					Post.PostAlias as PostAlias,
 					Comment.CommentUuid as CommentUuid,
-					Comment.Comment as Comment,
+					Comment.CommentString as Comment,
 					User.UserName as UserName,
 					Commenter.FullName as CommenterFullName,
 					Commenter.Email as CommenterEmail,
@@ -56,7 +56,7 @@ component displayName="Comments" output="true" hint="Comments, replies, moderati
 					Post.Title as PostTitle,
 					Post.PostAlias as PostAlias,
 					Comment.CommentUuid as CommentUuid,
-					Comment.Comment as Comment,
+					Comment.CommentString as Comment,
 					User.UserName as UserName,
 					Commenter.FullName as CommenterFullName,
 					Commenter.Email as CommenterEmail,
@@ -108,7 +108,7 @@ component displayName="Comments" output="true" hint="Comments, replies, moderati
 				Post.AllowComment as AllowComment,
 				Post.PostAlias as PostAlias,
 				Comment.CommentUuid as CommentUuid,
-				Comment.Comment as Comment,
+				Comment.CommentString as Comment,
 				User.UserName as UserName,
 				Commenter.FullName as CommenterFullName,
 				Commenter.Email as CommenterEmail,
@@ -191,7 +191,7 @@ component displayName="Comments" output="true" hint="Comments, replies, moderati
 				writeOutput(" OR Comment.Hide IS NULL) ");
 			}
 			if (structKeyExists(arguments, "commentLike") and len(arguments.commentLike)) {
-				writeOutput(" AND Comment.Comment LIKE ");
+				writeOutput(" AND Comment.CommentString LIKE ");
 				cfqueryparam(value="%#arguments.commentLike#%", cfsqltype="cf_sql_varchar");
 			}
 			writeOutput(" AND Comment.BlogRef = #application.BlogDbObj.getBlogId()#
@@ -295,7 +295,7 @@ component displayName="Comments" output="true" hint="Comments, replies, moderati
 				Post.PostUuid as PostUuid,
 				Post.Title as Title,
 				Comment.CommentUuid as CommentUuid,
-				Comment.Comment as Comment,
+				Comment.CommentString as Comment,
 				User.UserName as UserName,
 				Commenter.FullName as CommenterFullName,
 				Commenter.Website as Website,
@@ -401,8 +401,8 @@ component displayName="Comments" output="true" hint="Comments, replies, moderati
 						CommenterRefDbObj = entityNew("Commenter");
 					}
 					// I could store the following user data from the anonymous table, but the records in the anonymous table have a set retention period and want to store the IP and user agent permenently
-					CommenterRefDbObj.setIpAddress(application.blog.getIpAddress());
-					CommenterRefDbObj.setHttpUserAgent(CGI.Http_User_Agent);
+					CommenterRefDbObj.setIpAddressString(application.blog.getIpAddress());
+					CommenterRefDbObj.setHttpUserAgentString(CGI.Http_User_Agent);
 					// And save the fullname, email, and website of the person whom made the comment or the person subscribing to the post.
 					CommenterRefDbObj.setFullName(arguments.name);
 					CommenterRefDbObj.setEmail(arguments.email);
@@ -431,7 +431,7 @@ component displayName="Comments" output="true" hint="Comments, replies, moderati
 							CommentDbObj.setUserRef(local.commentUser);
 						}
 					}
-					CommentDbObj.setComment(arguments.comments);
+					CommentDbObj.setCommentString(arguments.comments);
 					// A reply (2026-10-22): the thread's first comment, on the same post. Replies are one level deep, so a reply to a reply
 					// is filed under the comment that started the thread.
 					if (arguments.parentCommentId gt 0) {
@@ -444,7 +444,7 @@ component displayName="Comments" output="true" hint="Comments, replies, moderati
 						}
 					}
 					CommentDbObj.setCommentUuid(newUuid);
-					CommentDbObj.setComment(arguments.comments);
+					CommentDbObj.setCommentString(arguments.comments);
 					if (len(arguments.datePosted)) {
 						CommentDbObj.setDatePosted(arguments.datePosted);
 					} else {
@@ -546,7 +546,7 @@ component displayName="Comments" output="true" hint="Comments, replies, moderati
 			link = variables.blog.makeLink(post.getPostId()) & "##c" & reply.getCommentId();
 			savecontent variable="body" {
 				writeOutput("<p>#encodeForHtml(fromName)# replied to your comment on <a href=""#link#"">#encodeForHtml(post.getTitle())#</a>:</p>
-<blockquote style=""margin: 0 0 1em 0; padding: 8px 14px; border-left: 4px solid ##cccccc;"">#application.Udf.formatComment(reply.getComment())#</blockquote>
+<blockquote style=""margin: 0 0 1em 0; padding: 8px 14px; border-left: 4px solid ##cccccc;"">#application.Udf.formatComment(reply.getCommentString())#</blockquote>
 <p><a href=""#link#"">Read the reply and join the conversation</a></p>");
 			}
 			body = createObject("component", application.rendererComponentPath).renderEmail(email = toEmail, emailTitle = fromName & " replied to your comment", emailTitleLink = link, emailDesc = post.getTitle(), emailBody = body, callToActionText = "Read the reply", callToActionLink = link);
@@ -734,9 +734,9 @@ component displayName="Comments" output="true" hint="Comments, replies, moderati
 				SubscriberPosts.Title as PostTitle,
 				AnonymousUser.AnonymousUserId as AnonymousUserId,
 				HttpUserAgent.HttpUserAgentId as HttpUserAgentId,
-				HttpUserAgent.HttpUserAgent as HttpUserAgent,
+				HttpUserAgent.HttpUserAgentString as HttpUserAgent,
 				IpAddress.IpAddressId as IpAddressId,
-				IpAddress.IpAddress as IpAddress
+				IpAddress.IpAddressString as IpAddress
 				)
 				FROM Subscriber as Subscriber
 				LEFT JOIN Subscriber.SubscriberPosts as SubscriberPosts
@@ -1054,7 +1054,7 @@ component displayName="Comments" output="true" hint="Comments, replies, moderati
 			writeOutput(" SELECT new Map (
 				Comment.CommentId as CommentId,
 				Comment.CommentUuid as CommentUuid,
-				Comment.Comment as Comment,
+				Comment.CommentString as Comment,
 				Post.PostId as PostId,
 				Post.PostUuid as PostUuid,
 				Post.PostAlias as PostAlias,
@@ -1160,8 +1160,8 @@ component displayName="Comments" output="true" hint="Comments, replies, moderati
 				CommenterDbObj.setFullName(arguments.name);
 				CommenterDbObj.setEmail(arguments.email);
 				CommenterDbObj.setWebsite(arguments.website);
-				CommenterDbObj.setIpAddress(arguments.ipAddress);
-				CommenterDbObj.setHttpUserAgent(arguments.userAgent);
+				CommenterDbObj.setIpAddressString(arguments.ipAddress);
+				CommenterDbObj.setHttpUserAgentString(arguments.userAgent);
 				// Ban the user if this is spam
 				if (arguments.spam) {
 					CommenterDbObj.setBanned(true);
@@ -1183,7 +1183,7 @@ component displayName="Comments" output="true" hint="Comments, replies, moderati
 			} else {
 				CommentDbObj.setCommenterRef(CommenterDbObj);
 			}
-			CommentDbObj.setComment(arguments.comments);
+			CommentDbObj.setCommentString(arguments.comments);
 			// don't  update the date posted if we are editing an existing comment
 			if (not len(arguments.commentId)) {
 				CommentDbObj.setDatePosted(variables.blog.blogNow());
@@ -1361,9 +1361,9 @@ component displayName="Comments" output="true" hint="Comments, replies, moderati
 				Post.Title as Title,
 				AnonymousUser.AnonymousUserId as AnonymousUserId,
 				HttpUserAgent.HttpUserAgentId as HttpUserAgentId,
-				HttpUserAgent.HttpUserAgent as HttpUserAgent,
+				HttpUserAgent.HttpUserAgentString as HttpUserAgent,
 				IpAddress.IpAddressId as IpAddressId,
-				IpAddress.IpAddress as IpAddress,
+				IpAddress.IpAddressString as IpAddress,
 				PostRating.Helpful as Helpful,
 				PostRating.Unhelpful as Unhelpful,
 				PostRating.Date as Date
@@ -1388,7 +1388,7 @@ component displayName="Comments" output="true" hint="Comments, replies, moderati
 				cfqueryparam(value=arguments.postTitle, cfsqltype="varchar");
 			}
 			if (len(arguments.httpUserAgent)) {
-				writeOutput(" AND HttpUserAgent.HttpUserAgent LIKE ");
+				writeOutput(" AND HttpUserAgent.HttpUserAgentString LIKE ");
 				cfqueryparam(value="%#arguments.httpUserAgent#%", cfsqltype="varchar");
 			}
 			if (len(arguments.ipAddressId) and isNumeric(arguments.ipAddressId)) {
@@ -1396,7 +1396,7 @@ component displayName="Comments" output="true" hint="Comments, replies, moderati
 				cfqueryparam(value=arguments.ipAddressId, cfsqltype="integer");
 			}
 			if (len(arguments.ipAddress)) {
-				writeOutput(" AND IpAddress.IpAddress = ");
+				writeOutput(" AND IpAddress.IpAddressString = ");
 				cfqueryparam(value=arguments.ipAddress, cfsqltype="varchar");
 			}
 			if (len(arguments.helpful)) {

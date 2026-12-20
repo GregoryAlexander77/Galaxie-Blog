@@ -1232,7 +1232,7 @@ component displayName="Posts" extends="ApiBase" output="false" hint="Posts and p
 				// Load the category entity.
 				CategoryDbObj = entityLoad("Category", { CategoryId = arguments.categoryId }, "true" );
 				// Set the category and alias
-				CategoryDbObj.setCategory( arguments.category );
+				CategoryDbObj.setCategoryName( arguments.category );
 				CategoryDbObj.setCategoryAlias( arguments.categoryAlias );
 				// Save it
 				EntitySave(CategoryDbObj);
@@ -1539,7 +1539,7 @@ component displayName="Posts" extends="ApiBase" output="false" hint="Posts and p
 				// Load the tag entity.
 				TagDbObj = entityLoad("Tag", { TagId = arguments.tagId }, "true" );
 				// Set the tag and alias
-				TagDbObj.setTag( arguments.tag );
+				TagDbObj.setTagName( arguments.tag );
 				TagDbObj.setTagAlias( arguments.tagAlias );
 				// Save it
 				EntitySave(TagDbObj);

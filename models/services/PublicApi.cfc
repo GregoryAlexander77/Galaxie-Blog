@@ -452,7 +452,7 @@ component displayName="PublicApi" output="false" hint="The public API, v1 (2026-
 			SELECT new Map (
 				Comment.CommentId as CommentId,
 				Comment.ParentCommentRef as ParentCommentRef,
-				Comment.Comment as Comment,
+				Comment.CommentString as Comment,
 				Comment.DatePosted as DatePosted,
 				Commenter.FullName as CommenterName,
 				Commenter.Website as Website,
@@ -1388,7 +1388,7 @@ component displayName="PublicApi" output="false" hint="The public API, v1 (2026-
 			if (not reFind("^[0-9A-Fa-f.:]{2,45}$", ip)) {
 				return problem(arguments.response, 400, "bad_request", "ip is an IP address or the start of one.");
 			}
-			where &= " AND i.IpAddress LIKE :ip";
+			where &= " AND i.IpAddressString LIKE :ip";
 			// A whole IPv4 address matches only itself; anything shorter is the start of one.
 			hqlParams.ip = (listLen(ip, ".") eq 4 and right(ip, 1) neq ".") ? ip : ip & "%";
 		}
@@ -1408,7 +1408,7 @@ component displayName="PublicApi" output="false" hint="The public API, v1 (2026-
 		}
 		local.from = " FROM VisitorLog v LEFT JOIN v.AnonymousUserRef a LEFT JOIN a.IpAddressRef i LEFT JOIN a.HttpUserAgentRef ua LEFT JOIN v.PostRef p LEFT JOIN v.HttpReferrerRef r WHERE " & where;
 		total = val(ormExecuteQuery("SELECT COUNT(v.VisitorLogId)" & local.from, hqlParams, true));
-		rows = ormExecuteQuery("SELECT v.VisitorLogId, v.Date, v.VisitingHomePage, p.PostId, p.Title, p.PostAlias, p.IsPage, r.HttpReferrer, a.AnonymousUserId, a.IsBot, i.IpAddress, ua.HttpUserAgent, i.CountryCode, i.Country, i.Region, i.City, i.Latitude, i.Longitude" & local.from & " ORDER BY v.Date DESC, v.VisitorLogId DESC",
+		rows = ormExecuteQuery("SELECT v.VisitorLogId, v.Date, v.VisitingHomePage, p.PostId, p.Title, p.PostAlias, p.IsPage, r.HttpReferrerUrl, a.AnonymousUserId, a.IsBot, i.IpAddressString, ua.HttpUserAgentString, i.CountryCode, i.Country, i.Region, i.City, i.Latitude, i.Longitude" & local.from & " ORDER BY v.Date DESC, v.VisitorLogId DESC",
 			hqlParams, false, { offset: (paging.page - 1) * paging.perPage, maxresults: paging.perPage });
 		for (row in rows) {
 			place = {};
@@ -2043,7 +2043,7 @@ component displayName="PublicApi" output="false" hint="The public API, v1 (2026-
 	private array function termsOf(required numeric postId, required string kind hint="Category or Tag") output="false" {
 		var out = [];
 		var row = "";
-		var rows = ormExecuteQuery("SELECT t.#arguments.kind#Id, t.#arguments.kind#, t.#arguments.kind#Alias FROM Post#arguments.kind#Lookup l JOIN l.#arguments.kind#Ref t WHERE l.PostRef.PostId = :postId ORDER BY t.#arguments.kind#", { postId: javaCast("int", arguments.postId) });
+		var rows = ormExecuteQuery("SELECT t.#arguments.kind#Id, t.#arguments.kind#Name, t.#arguments.kind#Alias FROM Post#arguments.kind#Lookup l JOIN l.#arguments.kind#Ref t WHERE l.PostRef.PostId = :postId ORDER BY t.#arguments.kind#Name", { postId: javaCast("int", arguments.postId) });
 		for (row in rows) {
 			arrayAppend(out, { "id": javaCast("int", row[1]), "name": toString(row[2] ?: ""), "alias": toString(row[3] ?: "") });
 		}
@@ -2407,14 +2407,14 @@ component displayName="PublicApi" output="false" hint="The public API, v1 (2026-
 			return out;
 		}
 		// The ids are whole numbers read from the database, so they can go in the query as they are.
-		for (row in ormExecuteQuery("SELECT new Map (Lookup.PostRef.PostId as PostId, Term.CategoryId as Id, Term.Category as Name, Term.CategoryAlias as Alias)
-				FROM PostCategoryLookup as Lookup JOIN Lookup.CategoryRef as Term WHERE Lookup.PostRef.PostId IN (#arrayToList(ids)#) ORDER BY Term.Category")) {
+		for (row in ormExecuteQuery("SELECT new Map (Lookup.PostRef.PostId as PostId, Term.CategoryId as Id, Term.CategoryName as Name, Term.CategoryAlias as Alias)
+				FROM PostCategoryLookup as Lookup JOIN Lookup.CategoryRef as Term WHERE Lookup.PostRef.PostId IN (#arrayToList(ids)#) ORDER BY Term.CategoryName")) {
 			key = toString(row["PostId"]);
 			if (not structKeyExists(out.categories, key)) { out.categories[key] = []; }
 			arrayAppend(out.categories[key], { "id": javaCast("int", row["Id"]), "name": toString(row["Name"] ?: ""), "alias": toString(row["Alias"] ?: "") });
 		}
-		for (row in ormExecuteQuery("SELECT new Map (Lookup.PostRef.PostId as PostId, Term.TagId as Id, Term.Tag as Name, Term.TagAlias as Alias)
-				FROM PostTagLookup as Lookup JOIN Lookup.TagRef as Term WHERE Lookup.PostRef.PostId IN (#arrayToList(ids)#) ORDER BY Term.Tag")) {
+		for (row in ormExecuteQuery("SELECT new Map (Lookup.PostRef.PostId as PostId, Term.TagId as Id, Term.TagName as Name, Term.TagAlias as Alias)
+				FROM PostTagLookup as Lookup JOIN Lookup.TagRef as Term WHERE Lookup.PostRef.PostId IN (#arrayToList(ids)#) ORDER BY Term.TagName")) {
 			key = toString(row["PostId"]);
 			if (not structKeyExists(out.tags, key)) { out.tags[key] = []; }
 			arrayAppend(out.tags[key], { "id": javaCast("int", row["Id"]), "name": toString(row["Name"] ?: ""), "alias": toString(row["Alias"] ?: "") });
@@ -2433,8 +2433,8 @@ component displayName="PublicApi" output="false" hint="The public API, v1 (2026-
 				GROUP BY Lookup.#refName#.#arguments.kind#Id", { yes: true, no: false })) {
 			counts[toString(row["Id"])] = val(row["PostCount"]);
 		}
-		for (row in ormExecuteQuery("SELECT new Map (Term.#arguments.kind#Id as Id, Term.#arguments.kind# as Name, Term.#arguments.kind#Alias as Alias) FROM #arguments.kind# as Term
-				WHERE Term.BlogRef = #int(blogId())# ORDER BY Term.#arguments.kind#")) {
+		for (row in ormExecuteQuery("SELECT new Map (Term.#arguments.kind#Id as Id, Term.#arguments.kind#Name as Name, Term.#arguments.kind#Alias as Alias) FROM #arguments.kind# as Term
+				WHERE Term.BlogRef = #int(blogId())# ORDER BY Term.#arguments.kind#Name")) {
 			arrayAppend(out, {
 				"id": javaCast("int", row["Id"]),
 				"name": toString(row["Name"] ?: ""),

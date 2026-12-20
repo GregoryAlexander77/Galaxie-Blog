@@ -17,7 +17,7 @@
 	// 2. The old addresses saved in the database. Only these folders moved; /images/ and /enclosures/ keep their addresses.
 	replaceSavedText(
 	[ "Post.Body", "Post.MoreBody", "Post.PostHeader", "Post.CSS", "Post.JavaScript", "CarouselItem.CarouselItemBody",
-	  "Container.ContainerContent", "ContentOutput.ContentOutput", "ContentOutput.ContentOutputMobile", "CustomWindowContent.Content",
+	  "Container.ContainerContent", "ContentOutput.ContentOutputHtml", "ContentOutput.ContentOutputMobile", "CustomWindowContent.Content",
 	  "ThemeSetting.CustomHeaderHtml", "ThemeSetting.FavIconHtml", "ThemeSetting.TailEndScripts", "BlogOption.KendoFolderPath", "BlogOption.JQueryCDNPath", "BlogOption.GoogleAnalyticsString",
 	  "ThemeSetting.BlogBackgroundImage", "ThemeSetting.BlogBackgroundImageMobile", "ThemeSetting.HeaderBackgroundImage", "ThemeSetting.HeaderBodyDividerImage",
 	  "ThemeSetting.MenuBackgroundImage", "ThemeSetting.LogoImage", "ThemeSetting.LogoImageMobile", "ThemeSetting.DefaultLogoImageForSocialMediaShare", "ThemeSetting.FooterImage",

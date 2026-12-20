@@ -10,9 +10,9 @@ component displayname="DatabaseOrmTypes" output="false" hint="Sets the long text
 
 	// The long text properties in each entity.
 	variables.longTextProperties = {
-		"Comment": ["Comment"],
+		"Comment": ["CommentString"],
 		"Container": ["ContainerContent"],
-		"ContentOutput": ["ContentOutput", "ContentOutputMobile"],
+		"ContentOutput": ["ContentOutputHtml", "ContentOutputMobile"],
 		"CustomWindowContent": ["Content"],
 		"ErrorLog": ["Stacktrace"],
 		"Post": ["JsonLd", "PostHeader", "CSS", "JavaScript", "Body", "MoreBody"],
@@ -35,7 +35,7 @@ component displayname="DatabaseOrmTypes" output="false" hint="Sets the long text
 	// Individual columns that do not follow their database's usual type.
 	variables.overrides = {
 		"mySql": {
-			"ContentOutput.ContentOutput": { ormtype: "string", sqltype: "longtext" },
+			"ContentOutput.ContentOutputHtml": { ormtype: "string", sqltype: "longtext" },
 			"ContentOutput.ContentOutputMobile": { ormtype: "string", sqltype: "longtext" },
 			"ErrorLog.Stacktrace": { ormtype: "text", sqltype: "" }
 		},

@@ -543,7 +543,7 @@ component displayName="Galaxie" output="true" hint="Galaxie Blog's main cfc. Han
 				cfquery(name="azureMapIds", dbtype="hql") {
 					writeOutput(" SELECT new Map (Map.MapId as MapId)
 						FROM Map as Map
-						WHERE Map.MapProviderRef.MapProvider = ");
+						WHERE Map.MapProviderRef.MapProviderName = ");
 					cfqueryparam(value="Azure Maps", cfsqltype="cf_sql_varchar");
 				}
 				cfloop(from="1", to=arrayLen(azureMapIds), index="azureIndex") {
@@ -1604,7 +1604,7 @@ component displayName="Galaxie" output="true" hint="Galaxie Blog's main cfc. Han
 				cfloop(query="Data") {
 					// The alias makes Hibernate 6 (BoxLang) read Font as the property, not the entity (2026-12-10).
 					cfquery(name="getData", dbtype="hql") {
-						writeOutput(" SELECT f.FontId FROM Font f WHERE f.Font = ");
+						writeOutput(" SELECT f.FontId FROM Font f WHERE f.FontName = ");
 						cfqueryparam(value=font, cfsqltype="varchar");
 					}
 					if (arrayLen(getData) eq 0) {
@@ -1615,7 +1615,7 @@ component displayName="Galaxie" output="true" hint="Galaxie Blog's main cfc. Han
 					// Only update records when the updateRecords flag is set or there are no existing records
 					if (not arrayLen(getData) or updateRecords) {
 						// Set the values.
-						FontDbObj.setFont(Font);
+						FontDbObj.setFontName(Font);
 						FontDbObj.setFontWeight(fontWeight);
 						FontDbObj.setItalic(italic);
 						FontDbObj.setFontType(fontType);
@@ -1657,7 +1657,7 @@ component displayName="Galaxie" output="true" hint="Galaxie Blog's main cfc. Han
 				transaction {
 					// The alias makes Hibernate 6 (BoxLang) read KendoTheme as the property, not the entity (2026-12-10).
 					cfquery(name="getData", dbtype="hql") {
-						writeOutput(" SELECT kt.KendoThemeId FROM KendoTheme kt WHERE kt.KendoTheme = ");
+						writeOutput(" SELECT kt.KendoThemeId FROM KendoTheme kt WHERE kt.KendoThemeName = ");
 						cfqueryparam(value=kendoTheme, cfsqltype="varchar");
 					}
 					if (arrayLen(getData) eq 0) {
@@ -1668,7 +1668,7 @@ component displayName="Galaxie" output="true" hint="Galaxie Blog's main cfc. Han
 					// Only update records when the updateRecords flag is set or there are no existing records
 					if (not arrayLen(getData) or updateRecords) {
 						// Set the values.
-						KendoThemeDbObj.setKendoTheme(kendoTheme);
+						KendoThemeDbObj.setKendoThemeName(kendoTheme);
 						KendoThemeDbObj.setKendoCommonCssFileLocation(kendoCommonCssFileLocation);
 						KendoThemeDbObj.setKendoThemeCssFileLocation(kendoThemeCssFileLocation);
 						KendoThemeDbObj.setKendoThemeMobileCssFileLocation(kendoThemeMobileCssFileLocation);
@@ -1703,7 +1703,7 @@ component displayName="Galaxie" output="true" hint="Galaxie Blog's main cfc. Han
 				transaction {
 					// The alias makes Hibernate 6 (BoxLang) read MapProvider as the property, not the entity (2026-12-10).
 					cfquery(name="getData", dbtype="hql") {
-						writeOutput(" SELECT mp.MapProviderId FROM MapProvider mp WHERE mp.MapProvider = ");
+						writeOutput(" SELECT mp.MapProviderId FROM MapProvider mp WHERE mp.MapProviderName = ");
 						cfqueryparam(value=mapProvider, cfsqltype="varchar");
 					}
 					if (arrayLen(getData) eq 0) {
@@ -1712,7 +1712,7 @@ component displayName="Galaxie" output="true" hint="Galaxie Blog's main cfc. Han
 						MapProviderDbObj = EntityLoadByPk("MapProvider", getData[1]);
 					}
 					// Set the values. We don't need to worry about updating existing records here
-					MapProviderDbObj.setMapProvider(mapProvider);
+					MapProviderDbObj.setMapProviderName(mapProvider);
 					MapProviderDbObj.setDate(now());
 					// Save it
 					EntitySave(MapProviderDbObj);
@@ -1742,7 +1742,7 @@ component displayName="Galaxie" output="true" hint="Galaxie Blog's main cfc. Han
 				transaction {
 					// The alias makes Hibernate 6 (BoxLang) read MapType as the property, not the entity (2026-12-10).
 					cfquery(name="getData", dbtype="hql") {
-						writeOutput(" SELECT mt.MapTypeId FROM MapType mt WHERE mt.MapType = ");
+						writeOutput(" SELECT mt.MapTypeId FROM MapType mt WHERE mt.MapTypeName = ");
 						cfqueryparam(value=mapType, cfsqltype="varchar");
 					}
 					if (arrayLen(getData) eq 0) {
@@ -1751,9 +1751,9 @@ component displayName="Galaxie" output="true" hint="Galaxie Blog's main cfc. Han
 						MapTypeDbObj = EntityLoadByPk("MapType", getData[1]);
 					}
 					// Load the MapProvider object
-					MapProviderObj = entityLoad("MapProvider", { MapProvider = mapProvider }, "true" );
+					MapProviderObj = entityLoad("MapProvider", { MapProviderName = mapProvider }, "true" );
 					// Set the values.
-					MapTypeDbObj.setMapType(mapType);
+					MapTypeDbObj.setMapTypeName(mapType);
 					// MapProviderRef is a plain int column, not a many-to-one relation - pass the id, not the object (same as installer/insertData.cfm)
 					MapTypeDbObj.setMapProviderRef(MapProviderObj.getMapProviderId());
 					MapTypeDbObj.setDate(now());
@@ -1785,7 +1785,7 @@ component displayName="Galaxie" output="true" hint="Galaxie Blog's main cfc. Han
 				transaction {
 					// The alias makes Hibernate 6 (BoxLang) read MediaType as the property, not the entity (2026-12-10).
 					cfquery(name="getData", dbtype="hql") {
-						writeOutput(" SELECT mdt.MediaTypeId FROM MediaType mdt WHERE mdt.MediaType = ");
+						writeOutput(" SELECT mdt.MediaTypeId FROM MediaType mdt WHERE mdt.MediaTypeName = ");
 						cfqueryparam(value=mediaType, cfsqltype="varchar");
 					}
 					if (arrayLen(getData) eq 0) {
@@ -1795,7 +1795,7 @@ component displayName="Galaxie" output="true" hint="Galaxie Blog's main cfc. Han
 					}
 					// Set the values.
 					MediaTypeDbObj.setMediaTypeStrId(mediaTypeStrId);
-					MediaTypeDbObj.setMediaType(mediaType);
+					MediaTypeDbObj.setMediaTypeName(mediaType);
 					MediaTypeDbObj.setDescription(description);
 					MediaTypeDbObj.setDate(now());
 					// Save it
@@ -1826,7 +1826,7 @@ component displayName="Galaxie" output="true" hint="Galaxie Blog's main cfc. Han
 				transaction {
 					// The alias makes Hibernate 6 (BoxLang) read MimeType as the property, not the entity (2026-12-10).
 					cfquery(name="getData", dbtype="hql") {
-						writeOutput(" SELECT mmt.MimeTypeId FROM MimeType mmt WHERE mmt.MimeType = ");
+						writeOutput(" SELECT mmt.MimeTypeId FROM MimeType mmt WHERE mmt.MimeTypeName = ");
 						cfqueryparam(value=mimeType, cfsqltype="varchar");
 					}
 					if (arrayLen(getData) eq 0) {
@@ -1835,7 +1835,7 @@ component displayName="Galaxie" output="true" hint="Galaxie Blog's main cfc. Han
 						MimeTypeDbObj = EntityLoadByPk("MimeType", getData[1]);
 					}
 					// Set the values.
-					MimeTypeDbObj.setMimeType(mimeType);
+					MimeTypeDbObj.setMimeTypeName(mimeType);
 					MimeTypeDbObj.setExtension(extension);
 					MimeTypeDbObj.setDescription(description);
 					MimeTypeDbObj.setDate(now());
@@ -1990,14 +1990,14 @@ component displayName="Galaxie" output="true" hint="Galaxie Blog's main cfc. Han
 					// The alias makes Hibernate 6 (BoxLang) read Font as the property, not the entity (2026-12-10).
 					cfquery(name="getMenuFontId", dbtype="hql") {
 						writeOutput(" SELECT f.FontId FROM Font f
-							WHERE f.Font = ");
+							WHERE f.FontName = ");
 						cfqueryparam(value=getThemeSettingByTheme.MenuFont, cfsqltype="varchar");
 					}
 					// Get the new blog name FontId from the current database
 					// The alias makes Hibernate 6 (BoxLang) read Font as the property, not the entity (2026-12-10).
 					cfquery(name="getBlogNameFontId", dbtype="hql") {
 						writeOutput(" SELECT f.FontId FROM Font f
-							WHERE f.Font = ");
+							WHERE f.FontName = ");
 						cfqueryparam(value=getThemeSettingByTheme.BlogNameFont, cfsqltype="varchar");
 					}
 					// Try to get the themeId.
@@ -2023,7 +2023,7 @@ component displayName="Galaxie" output="true" hint="Galaxie Blog's main cfc. Han
 					}
 					// Populate the Theme table
 					// Load the Kendo Theme object
-					KendoThemeDbObj = entityLoad("KendoTheme", { KendoTheme = kendoTheme }, "true" );
+					KendoThemeDbObj = entityLoad("KendoTheme", { KendoThemeName = kendoTheme }, "true" );
 					// Only update records when the updateRecords flag is set or there are no existing records. Note: the query name here is getThemeId.
 					if (not arrayLen(getThemeId) or updateRecords) {
 						// Set the values.
@@ -2042,7 +2042,7 @@ component displayName="Galaxie" output="true" hint="Galaxie Blog's main cfc. Han
 						ThemeDbObj.setDate(now());
 						// Now set the values for the Theme Setting table.
 						// Load the Font object
-						FontDbObj = entityLoad("Font", { Font = getThemeSettingByTheme.BodyFont }, "true" );
+						FontDbObj = entityLoad("Font", { FontName = getThemeSettingByTheme.BodyFont }, "true" );
 						// Set the values.
 						ThemeSettingDbObj.setFontRef(FontDbObj);
 						ThemeSettingDbObj.setFontSize(getThemeSettingByTheme.FontSize);

@@ -167,8 +167,8 @@ component displayName="Media" output="true" hint="Media, enclosures, videos, map
 			writeOutput(" SELECT new Map ( ");
 			writeOutput(" PostAssets.MediaRef.MediaId as MediaId,
 				PostAssets.MediaRef.MediaHeight as MediaHeight,
-				PostAssets.MediaRef.MediaTypeRef.MediaType as MediaType,
-				PostAssets.MediaRef.MimeTypeRef.MimeType as MimeType,
+				PostAssets.MediaRef.MediaTypeRef.MediaTypeName as MediaType,
+				PostAssets.MediaRef.MimeTypeRef.MimeTypeName as MimeType,
 				PostAssets.MediaRef.MediaTitle as MediaTitle,
 				PostAssets.MediaRef.MediaWidth as MediaWidth,
 				PostAssets.MediaRef.MediaHeight as MediaHeight,
@@ -196,7 +196,7 @@ component displayName="Media" output="true" hint="Media, enclosures, videos, map
 			}
 			// Load the mime type
 			if (len(arguments.mimeType)) {
-				MimeTypeDbObj = entityLoad("MimeType", { MimeType = arguments.mimeType }, "true" );
+				MimeTypeDbObj = entityLoad("MimeType", { MimeTypeName = arguments.mimeType }, "true" );
 			}
 			// If this is an enclosure, load the post or page collection object
 			if (arguments.enclosure and arguments.postId neq '') {
@@ -299,7 +299,7 @@ component displayName="Media" output="true" hint="Media, enclosures, videos, map
 			}
 			// Load the mime type
 			if (len(arguments.mimeType) gt 0) {
-				MimeTypeDbObj = entityLoad("MimeType", { MimeType = arguments.mimeType }, "true" );
+				MimeTypeDbObj = entityLoad("MimeType", { MimeTypeName = arguments.mimeType }, "true" );
 			}
 			// If this is an enclosure, load the post or page collection object
 			if (arguments.enclosure and arguments.postId neq '') {
@@ -436,7 +436,7 @@ component displayName="Media" output="true" hint="Media, enclosures, videos, map
 				)
 				FROM MapProvider as MapProvider
 				WHERE 0=0
-				AND MapProvider.MapProvider = ");
+				AND MapProvider.MapProviderName = ");
 			cfqueryparam(value=arguments.provider);
 		}
 		return Data[1]["MapProviderId"];
@@ -453,7 +453,7 @@ component displayName="Media" output="true" hint="Media, enclosures, videos, map
 			writeOutput(" SELECT new Map (
 				MapRoute.MapRef.MapId as MapId,
 				MapRoute.MapRef.MapProviderRef.MapProviderId as MapProviderId,
-				MapRoute.MapRef.MapProviderRef.MapProvider as MapProvider,
+				MapRoute.MapRef.MapProviderRef.MapProviderName as MapProvider,
 				MapRoute.MapRouteId as MapRouteId,
 				MapRoute.Location as Location,
 				MapRoute.MapRef.Zoom as Zoom,
@@ -488,7 +488,7 @@ component displayName="Media" output="true" hint="Media, enclosures, videos, map
 		cfquery(name="Data", dbtype="hql") {
 			writeOutput(" SELECT new Map (
 				Map.MapId as MapId,
-				Map.MapProviderRef.MapProvider as MapProvider, ");
+				Map.MapProviderRef.MapProviderName as MapProvider, ");
 			writeOutput(" 'satellite_road_labels' as MapType,
 				Map.PostRef.PostId as PostId,
 				Map.HasMapRoutes as HasMapRoutes,
@@ -591,10 +591,10 @@ component displayName="Media" output="true" hint="Media, enclosures, videos, map
 		// Optional args
 		transaction {
 			// Get the provider. We are using Azure Maps right now
-			ProviderDbObj = entityLoad("MapProvider", { MapProvider = 'Azure Maps' }, "true" );
+			ProviderDbObj = entityLoad("MapProvider", { MapProviderName = 'Azure Maps' }, "true" );
 			// And the map type. Our default is aerial
 			// MapType.MapProviderRef is a plain int column, not a relation, so filter on the provider's id. Passing the entity itself throws a ClassCastException.
-			MapTypeDbObj = entityLoad("MapType", { MapType = arguments.mapType, MapProviderRef = ProviderDbObj.getMapProviderId() }, "true" );
+			MapTypeDbObj = entityLoad("MapType", { MapTypeName = arguments.mapType, MapProviderRef = ProviderDbObj.getMapProviderId() }, "true" );
 			if (arguments.mapId neq '') {
 				// Load the Map entity
 				MapDbObj = entityLoadByPK("Map", arguments.mapId);
@@ -651,7 +651,7 @@ component displayName="Media" output="true" hint="Media, enclosures, videos, map
 	public string function saveMapRoute(string mapId="" hint="Pass in the mapId if present", string mapRouteId="" hint="Pass in the mapRouteId if present", string postId="" hint="Pass in the postId - mutually exclusive with pageCollectionId", string pageCollectionId="" hint="Pass in the pageCollectionId when this map route is a Page Collection's hero enclosure instead of a Post's", required string provider="Azure Maps" hint="Pass in the provider", required boolean isEnclosure="true" hint="We need to determine if this is an enclosure in order to create the proper relationships in the database.", string locationGeoCoordinates="" hint="Pass in the address, and latitude and longitude separated by a comma. The locationGeoCoordinates should be a CF list object. The data should be formatted like so: address_geoCoordinates_address1_geoCoordinates1_address2_geoCoordinates2_ etc", string mapType="" hint="Pass in the map type (i.e. 'road'", string mapZoom="" hint="Pass in selected zoom") output="false" hint="Saves a map into the database" {
 		transaction {
 			// Get the provider. We are using Azure Maps right now
-			ProviderDbObj = entityLoad("MapProvider", { MapProvider = 'Azure Maps' }, "true" );
+			ProviderDbObj = entityLoad("MapProvider", { MapProviderName = 'Azure Maps' }, "true" );
 			// And the map type. This used to be a hard-coded entityLoadByPK("MapType", 11) ("our default is
 			// satellite_road_labels") - but MapType ids differ between installs, and on galaxieblog.org there is no id 11, so
 			// the lookup returned null and every route save failed with "variable [MAPTYPEDBOBJ] doesn't exist" (Lucee
@@ -659,7 +659,7 @@ component displayName="Media" output="true" hint="Media, enclosures, videos, map
 			// and the provider - then fall back to id 11, then to any type for this provider.
 			MapTypeDbObj = "";
 			if (len(arguments.mapType) and isObject(ProviderDbObj)) {
-				MapTypeDbObj = entityLoad("MapType", { MapType = arguments.mapType, MapProviderRef = ProviderDbObj.getMapProviderId() }, "true" );
+				MapTypeDbObj = entityLoad("MapType", { MapTypeName = arguments.mapType, MapProviderRef = ProviderDbObj.getMapProviderId() }, "true" );
 			}
 			if (isNull(MapTypeDbObj) or not isObject(MapTypeDbObj)) {
 				MapTypeDbObj = entityLoadByPK("MapType", 11 );
@@ -791,7 +791,7 @@ component displayName="Media" output="true" hint="Media, enclosures, videos, map
 				CarouselItem.MediaRef.MediaUrl as MediaUrl,
 				CarouselItem.MediaRef.MediaThumbnailUrl as MediaThumbnailUrl,
 				Font.FontId as FontId,
-				Font.Font as Font
+				Font.FontName as Font
 				)
 				FROM
 				Carousel as Carousel
@@ -1201,7 +1201,7 @@ component displayName="Media" output="true" hint="Media, enclosures, videos, map
 			"alt": arguments.media.getMediaTitle() ?: "",
 			"caption": arguments.media.getMediaCaption() ?: "",
 			"type": isNull(mediaTypeRow) ? "" : mediaTypeRow.getMediaTypeStrId(),
-			"mimeType": isNull(mimeTypeRow) ? "" : mimeTypeRow.getMimeType(),
+			"mimeType": isNull(mimeTypeRow) ? "" : mimeTypeRow.getMimeTypeName(),
 			"width": val(arguments.media.getMediaWidth() ?: 0),
 			"height": val(arguments.media.getMediaHeight() ?: 0),
 			"bytes": val(arguments.media.getMediaSize() ?: 0),

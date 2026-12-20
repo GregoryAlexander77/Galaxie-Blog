@@ -135,7 +135,7 @@ component displayName="Heroes" output="false" hint="The hero's write side for ev
 			kind = "picture";
 			media = p.getEnclosureMedia();
 			if (not isNull(media) and not isNull(media.getMediaTypeRef())) {
-				mediaTypeName = media.getMediaTypeRef().getMediaType() ?: "";
+				mediaTypeName = media.getMediaTypeRef().getMediaTypeName() ?: "";
 				if (left(mediaTypeName, 5) eq "Video") {
 					kind = "video";
 				}

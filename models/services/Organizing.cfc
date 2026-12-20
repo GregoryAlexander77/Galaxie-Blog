@@ -53,12 +53,12 @@ component displayName="Organizing" output="false" hint="Categories, tags, page c
 			if (arguments.kind eq "category") {
 				row.setCategoryUuid(createUUID());
 				row.setParentCategoryRef(0);
-				row.setCategory(cleanName);
+				row.setCategoryName(cleanName);
 				row.setCategoryAlias(uniqueTermAlias("category", cleanName));
 				row.setCategoryDesc(cleanDescription);
 			} else {
 				row.setTagUuid(createUUID());
-				row.setTag(cleanName);
+				row.setTagName(cleanName);
 				row.setTagAlias(uniqueTermAlias("tag", cleanName));
 				row.setTagDesc(cleanDescription);
 			}
@@ -634,14 +634,14 @@ component displayName="Organizing" output="false" hint="Categories, tags, page c
 
 	private struct function termStruct(required string kind, required any row) output="false" {
 		if (arguments.kind eq "category") {
-			return { "id": javaCast("int", arguments.row.getCategoryId()), "name": toString(arguments.row.getCategory() ?: ""), "alias": toString(arguments.row.getCategoryAlias() ?: ""), "description": toString(arguments.row.getCategoryDesc() ?: "") };
+			return { "id": javaCast("int", arguments.row.getCategoryId()), "name": toString(arguments.row.getCategoryName() ?: ""), "alias": toString(arguments.row.getCategoryAlias() ?: ""), "description": toString(arguments.row.getCategoryDesc() ?: "") };
 		}
-		return { "id": javaCast("int", arguments.row.getTagId()), "name": toString(arguments.row.getTag() ?: ""), "alias": toString(arguments.row.getTagAlias() ?: ""), "description": toString(arguments.row.getTagDesc() ?: "") };
+		return { "id": javaCast("int", arguments.row.getTagId()), "name": toString(arguments.row.getTagName() ?: ""), "alias": toString(arguments.row.getTagAlias() ?: ""), "description": toString(arguments.row.getTagDesc() ?: "") };
 	}
 
 	private numeric function termByName(required string kind, required string name) output="false" hint="The id of the category or tag with this name (any case), or 0." {
 		var field = arguments.kind eq "category" ? "Category" : "Tag";
-		var rows = ormExecuteQuery("SELECT t.#field#Id FROM #field# t WHERE t.BlogRef.BlogId = :blogId AND lower(t.#field#) = :name", { blogId: javaCast("int", blogId()), name: lCase(arguments.name) });
+		var rows = ormExecuteQuery("SELECT t.#field#Id FROM #field# t WHERE t.BlogRef.BlogId = :blogId AND lower(t.#field#Name) = :name", { blogId: javaCast("int", blogId()), name: lCase(arguments.name) });
 		return arrayLen(rows) ? val(rows[1]) : 0;
 	}
 
@@ -666,10 +666,10 @@ component displayName="Organizing" output="false" hint="Categories, tags, page c
 		transaction {
 			row = entityLoadByPK(entityName(arguments.kind), javaCast("int", arguments.id));
 			if (arguments.kind eq "category") {
-				row.setCategory(arguments.name);
+				row.setCategoryName(arguments.name);
 				row.setCategoryDesc(arguments.description);
 			} else {
-				row.setTag(arguments.name);
+				row.setTagName(arguments.name);
 				row.setTagDesc(arguments.description);
 			}
 			entitySave(row);

@@ -12,7 +12,7 @@ component displayName="Tags" output="true" hint="Tags and which posts have them.
 		cfquery(name="Data", dbtype="hql") {
 			writeOutput(" SELECT new Map (
 				t.TagId as TagId,
-				t.Tag as Tag,
+				t.TagName as Tag,
 				
 				t.TagDesc as TagDesc,
 				t.TagAlias as TagAlias
@@ -73,8 +73,8 @@ component displayName="Tags" output="true" hint="Tags and which posts have them.
 		cfquery(name="Data", dbtype="hql") {
 			writeOutput(" SELECT new Map (
 				Tag.TagId as TagId,
-				Tag.Tag as Tag,
-				Tag.Tag as TagDesc,
+				Tag.TagName as Tag,
+				Tag.TagName as TagDesc,
 				Tag.TagAlias as TagAlias,
 				Tag.TagUuid as TagUuid
 				)
@@ -89,7 +89,7 @@ component displayName="Tags" output="true" hint="Tags and which posts have them.
 				cfqueryparam(value=arguments.tagUuid, cfsqltype="cf_sql_varchar", maxlength="75");
 			}
 			if (len(arguments.tag)) {
-				writeOutput(" AND Tag.Tag = ");
+				writeOutput(" AND Tag.TagName = ");
 				cfqueryparam(value=arguments.tag, cfsqltype="cf_sql_varchar", maxlength="125");
 			}
 			if (len(arguments.tagAlias)) {
@@ -108,7 +108,7 @@ component displayName="Tags" output="true" hint="Tags and which posts have them.
 			writeOutput(" SELECT DISTINCT new Map (
 				Tag.TagId as TagId,
 				Tag.TagUuid as TagUuid,
-				Tag.Tag as Tag,
+				Tag.TagName as Tag,
 				Tag.TagAlias as TagAlias,
 				'' as PostCount
 				)
@@ -117,7 +117,7 @@ component displayName="Tags" output="true" hint="Tags and which posts have them.
 				WHERE
 				0=0
 				AND Tag.BlogRef = #application.BlogDbObj.getBlogId()#
-				ORDER BY Tag ");
+				ORDER BY Tag.TagName ");
 		}
 		// cfdump var="#getCategories#"
 		// Get the post count for every tag in a single query instead of running one query per tag in a loop. Same N+1 pattern (and same fix) as variables.blog.categories.getCategories()/variables.blog.categories.getCategoriesForGrid() above - this is called from blogContentHtml.cfm on essentially every post view, so the per-tag queries contributed to the same production SQL Server deadlocks under concurrent traffic.
@@ -173,7 +173,7 @@ component displayName="Tags" output="true" hint="Tags and which posts have them.
 			writeOutput(" SELECT new Map (
 				Tag.TagId as TagId,
 				Tag.TagUuid as TagUuid,
-				Tag.Tag as Tag,
+				Tag.TagName as Tag,
 				Tag.TagAlias as TagAlias,
 				
 				'' as PostCount,
@@ -184,7 +184,7 @@ component displayName="Tags" output="true" hint="Tags and which posts have them.
 				WHERE
 				0=0 ");
 			if (arguments.tag neq '') {
-				writeOutput(" AND Tag.Tag LIKE ");
+				writeOutput(" AND Tag.TagName LIKE ");
 				cfqueryparam(value="%#arguments.tag#%");
 			}
 			if (arguments.alias neq '') {
@@ -196,7 +196,7 @@ component displayName="Tags" output="true" hint="Tags and which posts have them.
 				cfqueryparam(value="%#arguments.date#%");
 			}
 			writeOutput(" AND Tag.BlogRef = #application.BlogDbObj.getBlogId()# ");
-			writeOutput(" ORDER BY Tag.Tag ");
+			writeOutput(" ORDER BY Tag.TagName ");
 		}
 		// cfdump var="#getCategories#"
 		// Get the post count for every tag in a single query instead of running one query per tag in a loop (see getTags() above - identical N+1 pattern, fixed the same way, for the same production-deadlock reason).
@@ -249,7 +249,7 @@ component displayName="Tags" output="true" hint="Tags and which posts have them.
 			writeOutput(" SELECT new Map (
 				Tag.TagId as TagId,
 				Tag.TagUuid as TagUuid,
-				Tag.Tag as Tag
+				Tag.TagName as Tag
 				)
 				FROM
 				PostTagLookup as PostTagLookup,
@@ -269,7 +269,7 @@ component displayName="Tags" output="true" hint="Tags and which posts have them.
 			writeOutput(" SELECT new Map (
 				Tag.TagId as TagId,
 				Tag.TagUuid as TagUuid,
-				Tag.Tag as Tag
+				Tag.TagName as Tag
 				)
 				FROM
 				PostTagLookup as PostTagLookup,
@@ -298,7 +298,7 @@ component displayName="Tags" output="true" hint="Tags and which posts have them.
 				cfqueryparam(value=arguments.id, cfsqltype="cf_sql_varchar", maxlength="35");
 			}
 			if (isDefined("arguments.name")) {
-				writeOutput(" AND t.Tag = ");
+				writeOutput(" AND t.TagName = ");
 				cfqueryparam(value=arguments.name, cfsqltype="cf_sql_varchar", maxlength="100");
 			}
 			writeOutput(" AND BlogRef = #application.BlogDbObj.getBlogId()# ");
@@ -318,7 +318,7 @@ component displayName="Tags" output="true" hint="Tags and which posts have them.
 			TagRefObj = entityLoadByPK("Tag", arguments.tagId);
 		} else if (len(arguments.tag)) {
 			// Load the tag object by the tag
-			TagRefObj = entityLoad("Tag", { Tag = arguments.tag }, "true" );
+			TagRefObj = entityLoad("Tag", { TagName = arguments.tag }, "true" );
 		} else if (len(arguments.tagUuid)) {
 			// Load the tag object with the tag UUID
 			TagRefObj = entityLoad("Tag", { TagUuid = arguments.tagUuid }, "true" );
@@ -354,7 +354,7 @@ component displayName="Tags" output="true" hint="Tags and which posts have them.
 			TagRefObj = entityLoadByPK("Tag", arguments.TagId);
 		} else if (len(arguments.tag)) {
 			// Load the tag object by the tag
-			TagRefObj = entityLoad("Tag", { Tag = arguments.tag }, "true" );
+			TagRefObj = entityLoad("Tag", { TagName = arguments.tag }, "true" );
 		} else if (len(arguments.tagUuid)) {
 			// Load the tag object with the tag UUID
 			TagRefObj = entityLoad("Tag", { TagUuid = arguments.tagUuid }, "true" );
@@ -427,7 +427,7 @@ component displayName="Tags" output="true" hint="Tags and which posts have them.
 			TagDbObj.setBlogRef(blogRef);
 			TagDbObj.setTagUuid(uuid);
 			TagDbObj.setTagAlias(arguments.alias);
-			TagDbObj.setTag(arguments.name);
+			TagDbObj.setTagName(arguments.name);
 			TagDbObj.setDate(variables.blog.blogNow());
 			// Save it. Note: updates will automatically occur on persisted objects if the object notices any change. We don't  have to use entity save after the Entity has been loaded and saved.
 			EntitySave(TagDbObj);
@@ -476,7 +476,7 @@ component displayName="Tags" output="true" hint="Tags and which posts have them.
 						cfqueryparam(value=arguments.tagAlias, cfsqltype="cf_sql_varchar", maxlength="75");
 						writeOutput(" , ");
 					}
-					writeOutput(" Tag = ");
+					writeOutput(" TagName = ");
 					cfqueryparam(value=arguments.tag, cfsqltype="cf_sql_varchar", maxlength="50");
 					writeOutput(" WHERE 0=0
 						AND TagId = ");
@@ -496,7 +496,7 @@ component displayName="Tags" output="true" hint="Tags and which posts have them.
 				// Create a new tag entity
 				TagDbObj = entityNew("Tag");
 				TagDbObj.setTagUuid(TagUuid);
-				TagDbObj.setTag(arguments.tag);
+				TagDbObj.setTagName(arguments.tag);
 				TagDbObj.setTagAlias(newAlias);
 				TagDbObj.setDate(variables.blog.blogNow());
 				TagDbObj.setBlogRef(application.BlogDbObj);

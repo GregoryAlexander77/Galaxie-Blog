@@ -10,7 +10,7 @@ component displayName="Notification" persistent="true" table="Notification" outp
 	// Many notifications for one post
 	property name="PostRef" ormtype="int" fieldtype="many-to-one" cfc="Post" fkcolumn="PostRef" cascade="all";
 	property name="NotificationTitle" ormtype="string" default="" length="240" hint="The title shown on the notification";
-	property name="Notification" ormtype="string" default="" length="500" hint="The notification body";
+	property name="NotificationString" ormtype="string" column="Notification" default="" length="500" hint="The notification body";
 	property name="NotificationAction" ormtype="string" default="" length="240" hint="";
 	property name="NotificationLink" ormtype="string" default="" length="240" hint="Optional link that occurs when the user clicks on a link";
 	property name="Date" ormtype="timestamp";

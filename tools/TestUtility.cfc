@@ -490,7 +490,7 @@ remote void function reportNonWebpEnclosures() output="yes" hint="Lists every po
 		INNER JOIN Post.EnclosureMedia as Enclosure
 		INNER JOIN Enclosure.MediaTypeRef as MediaType
 		WHERE Post.Remove = 0
-			AND MediaType.MediaType = 'Image'
+			AND MediaType.MediaTypeName = 'Image'
 			AND Enclosure.MediaUrl NOT LIKE '%.webp'
 		ORDER BY Post.IsPage, Post.Title
 	");

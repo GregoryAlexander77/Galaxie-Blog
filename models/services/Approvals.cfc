@@ -411,10 +411,10 @@ component displayName="Approvals" output="false" hint="Approval requests (2026-1
 					released: isBoolean(row.getReleased() ?: "") and row.getReleased(), isPage: isBoolean(row.getIsPage() ?: "") and row.getIsPage(), alias: toString(row.getPostAlias() ?: "") };
 			case "category":
 				row = entityLoadByPK("Category", javaCast("int", arguments.id));
-				return isNull(row) ? {} : { kind: "category", id: arguments.id, title: toString(row.getCategory() ?: ""), authorId: 0 };
+				return isNull(row) ? {} : { kind: "category", id: arguments.id, title: toString(row.getCategoryName() ?: ""), authorId: 0 };
 			case "tag":
 				row = entityLoadByPK("Tag", javaCast("int", arguments.id));
-				return isNull(row) ? {} : { kind: "tag", id: arguments.id, title: toString(row.getTag() ?: ""), authorId: 0 };
+				return isNull(row) ? {} : { kind: "tag", id: arguments.id, title: toString(row.getTagName() ?: ""), authorId: 0 };
 			case "collection":
 				row = entityLoadByPK("PageCollection", javaCast("int", arguments.id));
 				return isNull(row) ? {} : { kind: "collection", id: arguments.id, title: toString(row.getTitle() ?: ""), authorId: 0 };

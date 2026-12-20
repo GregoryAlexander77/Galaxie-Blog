@@ -5,7 +5,7 @@ component displayName="IpAddress" persistent="true" table="IpAddress" output="no
 	property name="BlogRef" ormtype="int" fieldtype="many-to-one" cfc="Blog" fkcolumn="BlogRef" cascade="all";
 	// 45 (2026-12-16): the longest written IPv6 address (with an IPv4 tail) is 45 characters. It was 25, so long IPv6 addresses
 	// couldn't be logged. The update script widens the column on existing blogs (DatabaseUpdater.cfc widenColumn).
-	property name="IpAddress" ormtype="string" length="45" default="";
+	property name="IpAddressString" ormtype="string" column="IpAddress" length="45" default="";
 	// Added for the Ban Visitors admin interface (createAdminInterfaceWindow(66)). When true, any anonymous visitor using this IP is blocked. See application.blog.visitors.isVisitorBanned().
 	property name="Ban" ormtype="boolean" default="false";
 	property name="Note" ormtype="string" default="" length="255" hint="Optional reason/notes entered by the admin when banning this IP.";

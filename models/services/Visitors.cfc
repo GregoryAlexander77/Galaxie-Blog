@@ -62,9 +62,9 @@ component displayName="Visitors" output="true" hint="Visitors: the visitor, admi
 			writeOutput(" SELECT new Map (
 				AdminLog.AdminLogId as AdminLogId,
 				IpAddress.IpAddressId as IpAddressId,
-				IpAddress.IpAddress as IpAddress,
+				IpAddress.IpAddressString as IpAddress,
 				HttpUserAgent.HttpUserAgentId as HttpUserAgentId,
-				HttpUserAgent.HttpUserAgent as HttpUserAgent,
+				HttpUserAgent.HttpUserAgentString as HttpUserAgent,
 				AnonymousUser.AnonymousUserId as AnonymousUserId,
 				AnonymousUser.HitCount as HitCount,
 				AnonymousUser.ScreenHeight as ScreenHeight,
@@ -89,11 +89,11 @@ component displayName="Visitors" output="true" hint="Visitors: the visitor, admi
 				cfqueryparam(value=arguments.fullName, cfsqltype="varchar");
 			}
 			if (len(arguments.ipAddress)) {
-				writeOutput(" AND IpAddress.IpAddress = ");
+				writeOutput(" AND IpAddress.IpAddressString = ");
 				cfqueryparam(value=arguments.ipAddress, cfsqltype="varchar");
 			}
 			if (len(arguments.httpUserAgent)) {
-				writeOutput(" AND HttpUserAgent.HttpUserAgent LIKE ");
+				writeOutput(" AND HttpUserAgent.HttpUserAgentString LIKE ");
 				cfqueryparam(value="%#arguments.httpUserAgent#%", cfsqltype="varchar");
 			}
 			writeOutput(" ORDER BY AdminLog.Date DESC ");
@@ -117,11 +117,11 @@ component displayName="Visitors" output="true" hint="Visitors: the visitor, admi
 			writeOutput(" SELECT new Map (
 				VisitorLog.VisitorLogId as VisitorLogId,
 				IpAddress.IpAddressId as IpAddressId,
-				IpAddress.IpAddress as IpAddress,
+				IpAddress.IpAddressString as IpAddress,
 				HttpUserAgent.HttpUserAgentId as HttpUserAgentId,
-				HttpUserAgent.HttpUserAgent as HttpUserAgent,
+				HttpUserAgent.HttpUserAgentString as HttpUserAgent,
 				AnonymousUser.IsBot as IsBot,
-				HttpReferrer.HttpReferrer as HttpReferrer,
+				HttpReferrer.HttpReferrerUrl as HttpReferrer,
 				AnonymousUser.AnonymousUserId as AnonymousUserId,
 				AnonymousUser.HitCount as HitCount,
 				AnonymousUser.ScreenHeight as ScreenHeight,
@@ -163,11 +163,11 @@ component displayName="Visitors" output="true" hint="Visitors: the visitor, admi
 				cfqueryparam(value=arguments.ipAddressId, cfsqltype="integer");
 			}
 			if (len(arguments.ipAddress)) {
-				writeOutput(" AND IpAddress.IpAddress = ");
+				writeOutput(" AND IpAddress.IpAddressString = ");
 				cfqueryparam(value=arguments.ipAddress, cfsqltype="varchar");
 			}
 			if (len(arguments.httpUserAgent)) {
-				writeOutput(" AND AnonymousUser.HttpUserAgentRef.HttpUserAgent LIKE ");
+				writeOutput(" AND AnonymousUser.HttpUserAgentRef.HttpUserAgentString LIKE ");
 				cfqueryparam(value="%#arguments.httpUserAgent#%", cfsqltype="varchar");
 			}
 			if (len(arguments.isBot)) {
@@ -214,7 +214,7 @@ component displayName="Visitors" output="true" hint="Visitors: the visitor, admi
 		// The most rows one call returns: 500 for the grid's pages, up to 10,000 for the Excel export (2026-10-31).
 		var columns = {
 			AnonymousUserId: { path: "AnonymousUser.AnonymousUserId", type: "int" },
-			IpAddress: { path: "IpAddress.IpAddress", type: "string" },
+			IpAddress: { path: "IpAddress.IpAddressString", type: "string" },
 			// Where the address is (2026-12-16, the Visitor locations plugin).
 			Country: { path: "IpAddress.Country", type: "string" },
 			City: { path: "IpAddress.City", type: "string" },
@@ -223,8 +223,8 @@ component displayName="Visitors" output="true" hint="Visitors: the visitor, admi
 			VisitingHomePage: { path: "VisitorLog.VisitingHomePage", type: "boolean" },
 			IsBot: { path: "AnonymousUser.IsBot", type: "boolean" },
 			HitCount: { path: "AnonymousUser.HitCount", type: "int" },
-			HttpUserAgent: { path: "HttpUserAgent.HttpUserAgent", type: "string" },
-			HttpReferrer: { path: "HttpReferrer.HttpReferrer", type: "string" },
+			HttpUserAgent: { path: "HttpUserAgent.HttpUserAgentString", type: "string" },
+			HttpReferrer: { path: "HttpReferrer.HttpReferrerUrl", type: "string" },
 			Date: { path: "VisitorLog.Date", type: "date" }
 		};
 		var params = {};
@@ -259,7 +259,7 @@ component displayName="Visitors" output="true" hint="Visitors: the visitor, admi
 			params.notBot = false;
 		}
 		if (reFind("^[a-z0-9][a-z0-9.-]*$", arguments.referrerHost)) {
-			arrayAppend(where, "(lower(HttpReferrer.HttpReferrer) LIKE :fromHostA OR lower(HttpReferrer.HttpReferrer) LIKE :fromHostB)");
+			arrayAppend(where, "(lower(HttpReferrer.HttpReferrerUrl) LIKE :fromHostA OR lower(HttpReferrer.HttpReferrerUrl) LIKE :fromHostB)");
 			params.fromHostA = "%://" & arguments.referrerHost & "%";
 			params.fromHostB = "%://www." & arguments.referrerHost & "%";
 		}
@@ -295,9 +295,9 @@ component displayName="Visitors" output="true" hint="Visitors: the visitor, admi
 		arrayAppend(orderBy, "VisitorLog.VisitorLogId DESC");
 		total = ormExecuteQuery("SELECT count(VisitorLog.VisitorLogId)" & fromClause & whereSql, params, true);
 		rows = ormExecuteQuery("SELECT new Map (
-				VisitorLog.VisitorLogId as VisitorLogId, IpAddress.IpAddressId as IpAddressId, IpAddress.IpAddress as IpAddress,
-				HttpUserAgent.HttpUserAgentId as HttpUserAgentId, HttpUserAgent.HttpUserAgent as HttpUserAgent, AnonymousUser.IsBot as IsBot,
-				HttpReferrer.HttpReferrer as HttpReferrer, AnonymousUser.AnonymousUserId as AnonymousUserId, AnonymousUser.HitCount as HitCount,
+				VisitorLog.VisitorLogId as VisitorLogId, IpAddress.IpAddressId as IpAddressId, IpAddress.IpAddressString as IpAddress,
+				HttpUserAgent.HttpUserAgentId as HttpUserAgentId, HttpUserAgent.HttpUserAgentString as HttpUserAgent, AnonymousUser.IsBot as IsBot,
+				HttpReferrer.HttpReferrerUrl as HttpReferrer, AnonymousUser.AnonymousUserId as AnonymousUserId, AnonymousUser.HitCount as HitCount,
 				Users.UserId as UserId, Users.FullName as FullName, Post.PostId as PostId, Post.Title as PostTitle,
 				VisitorLog.VisitingHomePage as VisitingHomePage, VisitorLog.Date as Date,
 				IpAddress.CountryCode as CountryCode, IpAddress.Country as Country, IpAddress.Region as Region, IpAddress.City as City
@@ -524,8 +524,8 @@ component displayName="Visitors" output="true" hint="Visitors: the visitor, admi
 				ErrorLog.ErrorLogId as ErrorLogId,
 				AnonymousUser.AnonymousUserId as AnonymousUserId,
 				Users.FullName as FullName,
-				HttpUserAgent.HttpUserAgent as HttpUserAgent,
-				IpAddress.IpAddress as IpAddress,
+				HttpUserAgent.HttpUserAgentString as HttpUserAgent,
+				IpAddress.IpAddressString as IpAddress,
 				IpAddress.IpAddressId as IpAddressId,
 				AnonymousUser.HitCount as HitCount,
 				AnonymousUser.IsBot as IsBot,
@@ -595,11 +595,11 @@ component displayName="Visitors" output="true" hint="Visitors: the visitor, admi
 				cfqueryparam(value=arguments.ipAddressId, cfsqltype="integer");
 			}
 			if (len(arguments.ipAddress)) {
-				writeOutput(" AND IpAddress.IpAddress = ");
+				writeOutput(" AND IpAddress.IpAddressString = ");
 				cfqueryparam(value=arguments.ipAddress, cfsqltype="varchar");
 			}
 			if (len(arguments.httpUserAgent)) {
-				writeOutput(" AND HttpUserAgent.HttpUserAgent = ");
+				writeOutput(" AND HttpUserAgent.HttpUserAgentString = ");
 				cfqueryparam(value=arguments.httpUserAgent, cfsqltype="varchar");
 			}
 			if (len(arguments.isBot)) {
@@ -991,9 +991,9 @@ component displayName="Visitors" output="true" hint="Visitors: the visitor, admi
 				AnonymousUser.AnonymousUserId as AnonymousUserId,
 				SearchQuery.SearchQueryId as SearchQueryId,
 				Users.FullName as FullName,
-				SearchQuery.SearchQuery as SearchQuery,
-				HttpUserAgent.HttpUserAgent as HttpUserAgent,
-				IpAddress.IpAddress as IpAddress,
+				SearchQuery.SearchQueryString as SearchQuery,
+				HttpUserAgent.HttpUserAgentString as HttpUserAgent,
+				IpAddress.IpAddressString as IpAddress,
 				SearchQuery.Date as Date
 				)
 				FROM
@@ -1012,7 +1012,7 @@ component displayName="Visitors" output="true" hint="Visitors: the visitor, admi
 				cfqueryparam(value=arguments.searchQueryId, cfsqltype="integer");
 			}
 			if (len(arguments.searchQuery)) {
-				writeOutput(" AND SearchQuery.SearchQuery = ");
+				writeOutput(" AND SearchQuery.SearchQueryString = ");
 				cfqueryparam(value=arguments.searchQuery, cfsqltype="varchar");
 			}
 			if (len(arguments.fullName)) {
@@ -1020,11 +1020,11 @@ component displayName="Visitors" output="true" hint="Visitors: the visitor, admi
 				cfqueryparam(value=arguments.fullName, cfsqltype="varchar");
 			}
 			if (len(arguments.ipAddress)) {
-				writeOutput(" AND IpAddress.IpAddress = ");
+				writeOutput(" AND IpAddress.IpAddressString = ");
 				cfqueryparam(value=arguments.ipAddress, cfsqltype="varchar");
 			}
 			if (len(arguments.httpUserAgent)) {
-				writeOutput(" AND HttpUserAgent.HttpUserAgent = ");
+				writeOutput(" AND HttpUserAgent.HttpUserAgentString = ");
 				cfqueryparam(value=arguments.httpUserAgent, cfsqltype="varchar");
 			}
 			writeOutput(" ORDER BY SearchQuery.Date DESC ");
@@ -1124,10 +1124,10 @@ component displayName="Visitors" output="true" hint="Visitors: the visitor, admi
 					Users.UserId as UserId,
 					Users.FullName as FullName,
 					IpAddress.IpAddressId as IpAddressId,
-					IpAddress.IpAddress as IpAddress,
+					IpAddress.IpAddressString as IpAddress,
 					IpAddress.Ban as IpBanned,
 					HttpUserAgent.HttpUserAgentId as HttpUserAgentId,
-					HttpUserAgent.HttpUserAgent as HttpUserAgent,
+					HttpUserAgent.HttpUserAgentString as HttpUserAgent,
 					HttpUserAgent.Ban as UserAgentBanned,
 					AnonymousUser.IsBot as IsBot,
 					AnonymousUser.HitCount as HitCount,
@@ -1138,9 +1138,9 @@ component displayName="Visitors" output="true" hint="Visitors: the visitor, admi
 					JOIN AnonymousUser.IpAddressRef as IpAddress
 					JOIN AnonymousUser.HttpUserAgentRef as HttpUserAgent
 					LEFT OUTER JOIN AnonymousUser.UserRef as Users
-					WHERE IpAddress.IpAddress = ");
+					WHERE IpAddress.IpAddressString = ");
 				cfqueryparam(value=arguments.ipAddress, cfsqltype="varchar");
-				writeOutput(" AND HttpUserAgent.HttpUserAgent = ");
+				writeOutput(" AND HttpUserAgent.HttpUserAgentString = ");
 				cfqueryparam(value=left(arguments.httpUserAgent, 500), cfsqltype="varchar");
 				writeOutput(" ORDER BY AnonymousUser.AnonymousUserId DESC ");
 			}
@@ -1153,10 +1153,10 @@ component displayName="Visitors" output="true" hint="Visitors: the visitor, admi
 				Users.UserId as UserId,
 				Users.FullName as FullName,
 				IpAddress.IpAddressId as IpAddressId,
-				IpAddress.IpAddress as IpAddress,
+				IpAddress.IpAddressString as IpAddress,
 				IpAddress.Ban as IpBanned,
 				HttpUserAgent.HttpUserAgentId as HttpUserAgentId,
-				HttpUserAgent.HttpUserAgent as HttpUserAgent,
+				HttpUserAgent.HttpUserAgentString as HttpUserAgent,
 				HttpUserAgent.Ban as UserAgentBanned,
 				AnonymousUser.IsBot as IsBot,
 				Users.UserId as UserId,
@@ -1182,14 +1182,14 @@ component displayName="Visitors" output="true" hint="Visitors: the visitor, admi
 				writeOutput(" AND IpAddress.IpAddressId = #arguments.ipAddressId# ");
 			}
 			if (len(arguments.ipAddress)) {
-				writeOutput(" AND IpAddress.IpAddress = ");
+				writeOutput(" AND IpAddress.IpAddressString = ");
 				cfqueryparam(value=arguments.ipAddress, cfsqltype="varchar");
 			}
 			if (len(arguments.httpUserAgentId) and isNumeric(arguments.httpUserAgentId)) {
 				writeOutput(" AND HttpUserAgent.HttpUserAgentId = #arguments.httpUserAgentId# ");
 			}
 			if (len(arguments.httpUserAgent)) {
-				writeOutput(" AND HttpUserAgent.HttpUserAgent = ");
+				writeOutput(" AND HttpUserAgent.HttpUserAgentString = ");
 				cfqueryparam(value=arguments.HttpUserAgent, cfsqltype="varchar");
 			}
 			if (len(arguments.isBot)) {
@@ -1229,11 +1229,11 @@ component displayName="Visitors" output="true" hint="Visitors: the visitor, admi
 				writeOutput(" AND VisitorLog.AnonymousUserRef.HttpUserAgentRef = #arguments.httpUserAgentId# ");
 			}
 			if (len(arguments.ipAddress)) {
-				writeOutput(" AND AnonymousUser.IpAddressRef.IpAddress = ");
+				writeOutput(" AND AnonymousUser.IpAddressRef.IpAddressString = ");
 				cfqueryparam(value=arguments.ipAddress, cfsqltype="varchar");
 			}
 			if (len(arguments.httpUserAgent)) {
-				writeOutput(" AND AnonymousUser.HttpUserAgentRef.HttpUserAgent LIKE ");
+				writeOutput(" AND AnonymousUser.HttpUserAgentRef.HttpUserAgentString LIKE ");
 				cfqueryparam(value="%#arguments.httpUserAgent#%", cfsqltype="varchar");
 			}
 			writeOutput(" AND (VisitorLog.PostRef is not null or VisitorLog.VisitingHomePage IS NOT NULL)
@@ -1372,7 +1372,7 @@ component displayName="Visitors" output="true" hint="Visitors: the visitor, admi
 			writeOutput(" SELECT new Map (
 				IpAddressId as IpAddressId) ");
 			writeOutput(" FROM IpAddress as tblIpAddress
-				WHERE IpAddress = ");
+				WHERE IpAddressString = ");
 			cfqueryparam(value=arguments.ipAddress, cfsqltype="varchar");
 		}
 		// Return the first item in the query array
@@ -1399,7 +1399,7 @@ component displayName="Visitors" output="true" hint="Visitors: the visitor, admi
 				IpAddressDbObj = entityNew("IpAddress");
 				// Save it
 				IpAddressDbObj.setBlogRef(BlogDbObj);
-				IpAddressDbObj.setIpAddress(arguments.ipAddress);
+				IpAddressDbObj.setIpAddressString(arguments.ipAddress);
 				IpAddressDbObj.setDate(variables.blog.blogNow());
 				// Where it is (2026-12-16): once, now, from the Visitor locations plugin when it's on. Never per page view.
 				setLocation(IpAddressDbObj, arguments.ipAddress);
@@ -1453,7 +1453,7 @@ component displayName="Visitors" output="true" hint="Visitors: the visitor, admi
 		rows = ormExecuteQuery("FROM IpAddress WHERE GeoSource IS NULL ORDER BY IpAddressId DESC", {}, false, { maxresults: int(arguments.max) });
 		transaction {
 			for (row in rows) {
-				setLocation(row, toString(row.getIpAddress() ?: ""));
+				setLocation(row, toString(row.getIpAddressString() ?: ""));
 				if (not len(row.getGeoSource() ?: "")) {
 					row.setGeoSource("none");
 				}
@@ -1516,7 +1516,7 @@ component displayName="Visitors" output="true" hint="Visitors: the visitor, admi
 			writeOutput(" SELECT new Map (
 				HttpUserAgentId as HttpUserAgentId) ");
 			writeOutput(" FROM HttpUserAgent as tblHttpUserAgent
-				WHERE HttpUserAgent = ");
+				WHERE HttpUserAgentString = ");
 			cfqueryparam(value=arguments.httpUserAgent, cfsqltype="varchar");
 		}
 		// Return the first item in the query array
@@ -1544,7 +1544,7 @@ component displayName="Visitors" output="true" hint="Visitors: the visitor, admi
 			HttpUserAgentObj = entityNew("HttpUserAgent");
 			// Save it
 			HttpUserAgentObj.setBlogRef(BlogDbObj);
-			HttpUserAgentObj.setHttpUserAgent(arguments.httpUserAgent);
+			HttpUserAgentObj.setHttpUserAgentString(arguments.httpUserAgent);
 			HttpUserAgentObj.setDate(variables.blog.blogNow());
 			EntitySave(HttpUserAgentObj);
 			// Get the new ID
@@ -1566,13 +1566,13 @@ component displayName="Visitors" output="true" hint="Visitors: the visitor, admi
 		cfquery(name="Data", dbtype="hql") {
 			writeOutput(" SELECT new Map (
 				IpAddressId as IpAddressId,
-				ip.IpAddress as IpAddress,
+				ip.IpAddressString as IpAddress,
 				Ban as Ban,
 				Note as Note
 				)
 				FROM IpAddress ip
 				WHERE ip.BlogRef = #application.BlogDbObj.getBlogId()#
-				ORDER BY ip.IpAddress ASC ");
+				ORDER BY ip.IpAddressString ASC ");
 		}
 		return Data;
 	}
@@ -1582,13 +1582,13 @@ component displayName="Visitors" output="true" hint="Visitors: the visitor, admi
 		cfquery(name="Data", dbtype="hql") {
 			writeOutput(" SELECT new Map (
 				HttpUserAgentId as HttpUserAgentId,
-				ua.HttpUserAgent as HttpUserAgent,
+				ua.HttpUserAgentString as HttpUserAgent,
 				Ban as Ban,
 				Note as Note
 				)
 				FROM HttpUserAgent ua
 				WHERE ua.BlogRef = #application.BlogDbObj.getBlogId()#
-				ORDER BY ua.HttpUserAgent ASC ");
+				ORDER BY ua.HttpUserAgentString ASC ");
 		}
 		return Data;
 	}
@@ -1616,7 +1616,7 @@ component displayName="Visitors" output="true" hint="Visitors: the visitor, admi
 									writeOutput(" BanDate = NULL ");
 								}
 								writeOutput(" WHERE	BlogRef = #application.BlogDbObj.getBlogId()#
-									AND		IpAddress = ");
+									AND		IpAddressString = ");
 								cfqueryparam(value=thisIp, cfsqltype="cf_sql_varchar", maxlength="25");
 							}
 						}
@@ -1660,7 +1660,7 @@ component displayName="Visitors" output="true" hint="Visitors: the visitor, admi
 									writeOutput(" BanDate = NULL ");
 								}
 								writeOutput(" WHERE	BlogRef = #application.BlogDbObj.getBlogId()#
-									AND		HttpUserAgent = ");
+									AND		HttpUserAgentString = ");
 								cfqueryparam(value=thisUserAgent, cfsqltype="cf_sql_varchar", maxlength="500");
 							}
 						}
@@ -1702,13 +1702,13 @@ component displayName="Visitors" output="true" hint="Visitors: the visitor, admi
 		}
 		lists = { ips = {}, userAgents = {} };
 		// The alias makes Hibernate 6 (BoxLang) read IpAddress as the property, not the entity (2026-12-10).
-		for (row in ormExecuteQuery('SELECT ip.IpAddress FROM IpAddress ip WHERE ip.Ban = :yes', { yes = true })) {
+		for (row in ormExecuteQuery('SELECT ip.IpAddressString FROM IpAddress ip WHERE ip.Ban = :yes', { yes = true })) {
 			if (not isNull(row) and len(trim(row))) {
 				lists.ips[lCase(trim(row))] = true;
 			}
 		}
 		// The alias makes Hibernate 6 (BoxLang) read HttpUserAgent as the property, not the entity (2026-12-10).
-		for (row in ormExecuteQuery('SELECT ua.HttpUserAgent FROM HttpUserAgent ua WHERE ua.Ban = :yes', { yes = true })) {
+		for (row in ormExecuteQuery('SELECT ua.HttpUserAgentString FROM HttpUserAgent ua WHERE ua.Ban = :yes', { yes = true })) {
 			if (not isNull(row) and len(trim(row))) {
 				lists.userAgents[lCase(trim(row))] = true;
 			}
@@ -1729,10 +1729,10 @@ component displayName="Visitors" output="true" hint="Visitors: the visitor, admi
 				local.sortColumn = "AnonymousUser.AnonymousUserId";
 				break;
 			case "IpAddress":
-				local.sortColumn = "IpAddress.IpAddress";
+				local.sortColumn = "IpAddress.IpAddressString";
 				break;
 			case "HttpUserAgent":
-				local.sortColumn = "HttpUserAgent.HttpUserAgent";
+				local.sortColumn = "HttpUserAgent.HttpUserAgentString";
 				break;
 			case "FullName":
 				local.sortColumn = "Users.FullName";
@@ -1755,12 +1755,12 @@ component displayName="Visitors" output="true" hint="Visitors: the visitor, admi
 			writeOutput(" SELECT new Map (
 				AnonymousUser.AnonymousUserId as AnonymousUserId,
 				IpAddress.IpAddressId as IpAddressId,
-				IpAddress.IpAddress as IpAddress,
+				IpAddress.IpAddressString as IpAddress,
 				IpAddress.Ban as IpBanned,
 				IpAddress.BanDate as IpBanDate,
 				IpAddress.Note as IpNote,
 				HttpUserAgent.HttpUserAgentId as HttpUserAgentId,
-				HttpUserAgent.HttpUserAgent as HttpUserAgent,
+				HttpUserAgent.HttpUserAgentString as HttpUserAgent,
 				HttpUserAgent.Ban as UserAgentBanned,
 				HttpUserAgent.BanDate as UserAgentBanDate,
 				HttpUserAgent.Note as UserAgentNote,
@@ -1786,11 +1786,11 @@ component displayName="Visitors" output="true" hint="Visitors: the visitor, admi
 				cfqueryparam(value=arguments.anonymousUserId, cfsqltype="cf_sql_integer");
 			}
 			if (len(arguments.ipAddress)) {
-				writeOutput(" AND IpAddress.IpAddress LIKE ");
+				writeOutput(" AND IpAddress.IpAddressString LIKE ");
 				cfqueryparam(value="%#arguments.ipAddress#%", cfsqltype="cf_sql_varchar");
 			}
 			if (len(arguments.httpUserAgent)) {
-				writeOutput(" AND HttpUserAgent.HttpUserAgent LIKE ");
+				writeOutput(" AND HttpUserAgent.HttpUserAgentString LIKE ");
 				cfqueryparam(value="%#arguments.httpUserAgent#%", cfsqltype="cf_sql_varchar");
 			}
 			if (len(arguments.fullName)) {
@@ -1970,7 +1970,7 @@ component displayName="Visitors" output="true" hint="Visitors: the visitor, admi
 			writeOutput(" SELECT new Map (
 				HttpReferrerId as HttpReferrerId) ");
 			writeOutput(" FROM HttpReferrer as tblHttpReferrer
-				WHERE HttpReferrer = ");
+				WHERE HttpReferrerUrl = ");
 			cfqueryparam(value=arguments.httpReferrer);
 		}
 		// Return the first item in the query array
@@ -2003,7 +2003,7 @@ component displayName="Visitors" output="true" hint="Visitors: the visitor, admi
 				transaction {
 					HttpReferrerObj = entityNew("HttpReferrer");
 					HttpReferrerObj.setBlogRef(BlogDbObj);
-					HttpReferrerObj.setHttpReferrer(arguments.httpReferrer);
+					HttpReferrerObj.setHttpReferrerUrl(arguments.httpReferrer);
 					HttpReferrerObj.setDate(variables.blog.blogNow());
 					EntitySave(HttpReferrerObj);
 				}
@@ -2046,7 +2046,7 @@ component displayName="Visitors" output="true" hint="Visitors: the visitor, admi
 		if (arrayLen(getAnonymousUser) and isDefined("AnonymousUserDbObj")) {
 			SearchQueryObj.setAnonymousUserRef(AnonymousUserDbObj);
 		}
-		SearchQueryObj.setSearchQuery(sanitizedSearchTerm);
+		SearchQueryObj.setSearchQueryString(sanitizedSearchTerm);
 		SearchQueryObj.setDate(variables.blog.blogNow());
 		// Save it.
 		EntitySave(SearchQueryObj);

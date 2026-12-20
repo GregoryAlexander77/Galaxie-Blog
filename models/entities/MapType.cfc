@@ -3,6 +3,6 @@ component displayName="MapType" persistent="true" table="MapType" output="no" hi
 	property name="MapTypeId" fieldtype="id" generator="native" setter="false";
 	// I don't want a relationship here. I only have this column in order to limit records to a map provider
 	property name="MapProviderRef" ormtype="int";
-	property name="MapType" ormtype="string" default="" length="255";
+	property name="MapTypeName" ormtype="string" column="MapType" default="" length="255";
 	property name="Date" ormtype="timestamp";
 }

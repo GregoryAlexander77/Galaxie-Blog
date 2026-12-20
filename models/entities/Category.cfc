@@ -9,7 +9,7 @@ component displayName="Category" persistent="true" table="Category" output="no" 
 	property name="Posts" singularname="Post" ormtype="int" fieldtype="many-to-many" cfc="Post" fkcolumn="CategoryRef" inversejoincolumn="PostRef" linktable="PostCategoryLookup" type="array" cascade="all" inverse="true" missingRowIgnored="true";
 	property name="CategoryUuid" ormtype="string" length="75" default="";
 	property name="CategoryAlias" ormtype="string" length="75" default="";
-	property name="Category" ormtype="string" length="125" default="";
+	property name="CategoryName" ormtype="string" column="Category" length="125" default="";
 	property name="CategoryDesc" ormtype="string" length="1250" default="";
 	property name="CategoryIcon" ormtype="string" length="220" default="A category may have an optional associated icon image. This is generally used when creating category icons on a landing page.";
 	property name="CategoryThumbnail" ormtype="string" length="220" default="A category may have an optional associated thumbnail image. This is generally used when creating category thumbnail images on a landing page.";

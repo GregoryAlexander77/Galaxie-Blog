@@ -1208,7 +1208,7 @@
 				<cfscript>
 					currentVisitorUserAgent = "";
 					if (isDefined("AnonymousUserDbObj") and isObject(AnonymousUserDbObj) and isObject(AnonymousUserDbObj.getHttpUserAgentRef())) {
-						currentVisitorUserAgent = AnonymousUserDbObj.getHttpUserAgentRef().getHttpUserAgent();
+						currentVisitorUserAgent = AnonymousUserDbObj.getHttpUserAgentRef().getHttpUserAgentString();
 					}
 				</cfscript>
 				<cfif len(currentVisitorUserAgent)>

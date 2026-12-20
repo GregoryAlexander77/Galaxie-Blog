@@ -1457,7 +1457,7 @@ private struct function entityDefaults(required string table) output="false" hin
 		meta = getComponentMetadata((len(application.baseProxyUrl) ? application.baseComponentPath & "." : "") & "models.entities." & arguments.table);
 		for (prop in meta.properties ?: []) {
 			if (structKeyExists(prop, "default") and not structKeyExists(prop, "fieldtype")) {
-				defaults[prop.name] = prop.default;
+				defaults[prop.column ?: prop.name] = prop.default;
 			}
 		}
 	} catch (any cfcatch) {}

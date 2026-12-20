@@ -399,20 +399,20 @@ component displayName="Users" output="true" hint="Blog users, signing in, passwo
 				AdminLog.UserRef.UserId as UserId,
 				AdminLog.UserRef.FullName as FullName,
 				AdminLog.AnonymousUserRef.IpAddressRef.IpAddressId as IpAddressId,
-				AdminLog.AnonymousUserRef.IpAddressRef.IpAddress as IpAddress,
+				AdminLog.AnonymousUserRef.IpAddressRef.IpAddressString as IpAddress,
 				AdminLog.AnonymousUserRef.HttpUserAgentRef.HttpUserAgentId as HttpUserAgentIdId,
-				AdminLog.AnonymousUserRef.HttpUserAgentRef.HttpUserAgent as HttpUserAgent,
+				AdminLog.AnonymousUserRef.HttpUserAgentRef.HttpUserAgentString as HttpUserAgent,
 				AdminLog.Date as Date
 				)
 				FROM   AdminLog as AdminLog
 				WHERE 0=0
 				AND AdminLog.UserRef.UserId = #UserDbObj.getUserId()# ");
 			if (arguments.ipAddress neq '') {
-				writeOutput(" AND AdminLog.AnonymousUserRef.IpAddressRef.IpAddress = ");
+				writeOutput(" AND AdminLog.AnonymousUserRef.IpAddressRef.IpAddressString = ");
 				cfqueryparam(value=arguments.ipAddress, cfsqltype="varchar");
 			}
 			if (arguments.userAgent neq '') {
-				writeOutput(" AND AdminLog.AnonymousUserRef.HttpUserAgentRef.HttpUserAgent = ");
+				writeOutput(" AND AdminLog.AnonymousUserRef.HttpUserAgentRef.HttpUserAgentString = ");
 				cfqueryparam(value=arguments.userAgent, cfsqltype="varchar");
 			}
 			if (arguments.loginDate neq '') {

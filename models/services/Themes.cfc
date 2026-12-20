@@ -76,7 +76,7 @@ component displayName="Themes" output="true" hint="Themes, fonts and the content
 				ContentTemplate.CustomOutput as CustomOutput,
 				ContentOutput.ContentOutputId as ContentOutputId,
 				ContentOutput.ContentOutputMobile as ContentOutputMobile,
-				ContentOutput.ContentOutput as ContentOutput,
+				ContentOutput.ContentOutputHtml as ContentOutput,
 				ContentOutput.ThemeRef as ContentOutputThemeId,
 				ContentOutput.Active as ContentOutputActive
 				)
@@ -277,11 +277,11 @@ component displayName="Themes" output="true" hint="Themes, fonts and the content
 					if (arguments.device eq 'Mobile') {
 						writeOutput(" ContentOutput.ContentOutputMobile as ContentOutputMobile, ");
 					} else {
-						writeOutput(" ContentOutput.ContentOutput as ContentOutput, ");
+						writeOutput(" ContentOutput.ContentOutputHtml as ContentOutput, ");
 					}
 				} else {
 					writeOutput(" ContentOutput.ContentOutputMobile as ContentOutputMobile,
-						ContentOutput.ContentOutput as ContentOutput, ");
+						ContentOutput.ContentOutputHtml as ContentOutput, ");
 				}
 				writeOutput(" ContentOutput.ThemeRef as ContentOutputThemeId,
 					ContentTemplate.Active as Active
@@ -359,7 +359,7 @@ component displayName="Themes" output="true" hint="Themes, fonts and the content
 					writeOutput(" UPDATE ContentOutput
 						SET ");
 					if (arguments.revertDesktop) {
-						writeOutput(" ContentOutput = '', ");
+						writeOutput(" ContentOutputHtml = '', ");
 					} else if (arguments.revertMobile) {
 						writeOutput(" ContentOutputMobile = '', ");
 					}
@@ -406,7 +406,7 @@ component displayName="Themes" output="true" hint="Themes, fonts and the content
 						ContentOutputDbObj.setThemeRef(arguments.themeId);
 					}
 					if (len(arguments.contentOutputDesktop)) {
-						ContentOutputDbObj.setContentOutput(arguments.contentOutputDesktop);
+						ContentOutputDbObj.setContentOutputHtml(arguments.contentOutputDesktop);
 					}
 					if (len(arguments.contentOutputMobile)) {
 						ContentOutputDbObj.setContentOutputMobile(arguments.contentOutputMobile);
@@ -442,7 +442,7 @@ component displayName="Themes" output="true" hint="Themes, fonts and the content
 				ThemeAlias as ThemeAlias,
 				ThemeName as ThemeName,
 				Theme.KendoThemeRef.KendoThemeId as KendoThemeId,
-				Theme.KendoThemeRef.KendoTheme as KendoTheme,
+				Theme.KendoThemeRef.KendoThemeName as KendoTheme,
 				Theme.ThemeSettingRef.ContentWidth as ContentWidth,
 				Theme.ThemeSettingRef.Breakpoint as Breakpoint,
 				0 as ModernThemeStyle,
@@ -472,7 +472,7 @@ component displayName="Themes" output="true" hint="Themes, fonts and the content
 				cfqueryparam(value=arguments.themeGenre, cfsqltype="cf_sql_varchar");
 			}
 			if (arguments.kendoTheme neq '') {
-				writeOutput(" AND Theme.KendoThemeRef.KendoTheme = ");
+				writeOutput(" AND Theme.KendoThemeRef.KendoThemeName = ");
 				cfqueryparam(value=arguments.kendoTheme, cfsqltype="cf_sql_bit");
 			}
 			if (arguments.kendoTheme neq '') {
@@ -528,7 +528,7 @@ component displayName="Themes" output="true" hint="Themes, fonts and the content
 				cfqueryparam(value="%#arguments.themeName#%", cfsqltype="cf_sql_varchar");
 			}
 			if (arguments.kendoTheme neq '') {
-				writeOutput(" AND Theme.KendoThemeRef.KendoTheme = ");
+				writeOutput(" AND Theme.KendoThemeRef.KendoThemeName = ");
 				cfqueryparam(value=arguments.kendoTheme, cfsqltype="cf_sql_varchar");
 			}
 			if (arguments.themeGenre neq '') {
@@ -583,7 +583,7 @@ component displayName="Themes" output="true" hint="Themes, fonts and the content
 				ThemeId as ThemeId,
 				ThemeAlias as ThemeAlias,
 				ThemeName as ThemeName,
-				Theme.KendoThemeRef.KendoTheme as KendoTheme
+				Theme.KendoThemeRef.KendoThemeName as KendoTheme
 				)
 				FROM
 				Theme as Theme
@@ -696,7 +696,7 @@ component displayName="Themes" output="true" hint="Themes, fonts and the content
 		// See if the user has selected a theme from the database.
 		cfquery(name="Data", dbtype="hql") {
 			writeOutput(" SELECT new Map (
-				Theme.KendoThemeRef.KendoTheme as KendoTheme
+				Theme.KendoThemeRef.KendoThemeName as KendoTheme
 				)
 				FROM
 				Theme as Theme
@@ -721,7 +721,7 @@ component displayName="Themes" output="true" hint="Themes, fonts and the content
 				UseTheme as UseTheme,
 				SelectedTheme as SelectedTheme,
 				Theme.KendoThemeRef.KendoThemeId as KendoThemeId,
-				Theme.KendoThemeRef.KendoTheme as KendoTheme,
+				Theme.KendoThemeRef.KendoThemeName as KendoTheme,
 				Theme.KendoThemeRef.KendoCommonCssFileLocation as KendoCommonCssFileLocation,
 				Theme.KendoThemeRef.KendoThemeCssFileLocation as KendoThemeCssFileLocation,
 				Theme.KendoThemeRef.KendoThemeMobileCssFileLocation as KendoThemeMobileCssFileLocation,
@@ -730,7 +730,7 @@ component displayName="Themes" output="true" hint="Themes, fonts and the content
 				Theme.ThemeSettingRef.Breakpoint as Breakpoint,
 				0 as ModernThemeStyle,
 				Theme.ThemeSettingRef.FontRef.FontId as FontId,
-				Theme.ThemeSettingRef.FontRef.Font as Font,
+				Theme.ThemeSettingRef.FontRef.FontName as Font,
 				Theme.ThemeSettingRef.FontRef.FontType as FontType,
 				Theme.ThemeSettingRef.FontSize as FontSize,
 				Theme.ThemeSettingRef.FontSizeMobile as FontSizeMobile,
@@ -799,7 +799,7 @@ component displayName="Themes" output="true" hint="Themes, fonts and the content
 					UseTheme as UseTheme,
 					SelectedTheme as SelectedTheme,
 					Theme.KendoThemeRef.KendoThemeId as KendoThemeId,
-					Theme.KendoThemeRef.KendoTheme as KendoTheme,
+					Theme.KendoThemeRef.KendoThemeName as KendoTheme,
 					Theme.KendoThemeRef.KendoCommonCssFileLocation as KendoCommonCssFileLocation,
 					Theme.KendoThemeRef.KendoThemeCssFileLocation as KendoThemeCssFileLocation,
 					Theme.KendoThemeRef.KendoThemeMobileCssFileLocation as KendoThemeMobileCssFileLocation,
@@ -808,7 +808,7 @@ component displayName="Themes" output="true" hint="Themes, fonts and the content
 					Theme.ThemeSettingRef.Breakpoint as Breakpoint,
 					0 as ModernThemeStyle,
 					Theme.ThemeSettingRef.FontRef.FontId as FontId,
-					Theme.ThemeSettingRef.FontRef.Font as Font,
+					Theme.ThemeSettingRef.FontRef.FontName as Font,
 					Theme.ThemeSettingRef.FontRef.FontType as FontType,
 					Theme.ThemeSettingRef.FontSize as FontSize,
 					Theme.ThemeSettingRef.FontSizeMobile as FontSizeMobile,
@@ -919,7 +919,7 @@ component displayName="Themes" output="true" hint="Themes, fonts and the content
 		cfquery(name="Data", dbtype="hql") {
 			writeOutput(" SELECT new Map (
 				KendoThemeId as KendoThemeId,
-				KendoTheme.KendoTheme as KendoTheme,
+				KendoTheme.KendoThemeName as KendoTheme,
 				KendoCommonCssFileLocation as KendoCommonCssFileLocation,
 				KendoThemeCssFileLocation as KendoThemeCssFileLocation,
 				KendoThemeMobileCssFileLocation as KendoThemeMobileCssFileLocation,
@@ -931,10 +931,10 @@ component displayName="Themes" output="true" hint="Themes, fonts and the content
 			if (arguments.kendoThemeId neq '' and isNumeric(arguments.kendoThemeId) and len(arguments.kendoThemeId) lt 5) {
 				writeOutput(" AND KendoTheme.KendoThemeId = #arguments.kendoThemeId# ");
 			} else if (arguments.kendoTheme neq '') {
-				writeOutput(" AND KendoTheme.KendoTheme = ");
+				writeOutput(" AND KendoTheme.KendoThemeName = ");
 				cfqueryparam(value=arguments.kendoTheme, cfsqltype="cf_sql_varchar");
 			}
-			writeOutput(" ORDER BY KendoTheme.KendoTheme ");
+			writeOutput(" ORDER BY KendoTheme.KendoThemeName ");
 		}
 		return Data;
 	}
@@ -1537,7 +1537,7 @@ component displayName="Themes" output="true" hint="Themes, fonts and the content
 				FROM
 				Font as Font
 				WHERE
-				Font.Font = ");
+				Font.FontName = ");
 			cfqueryparam(value="Arial", cfsqltype="cf_sql_varchar");
 		}
 		if (arrayLen(getDefaultFont)) {
@@ -1555,7 +1555,7 @@ component displayName="Themes" output="true" hint="Themes, fonts and the content
 				FROM
 				Font as Font
 				WHERE
-				Font.Font = ");
+				Font.FontName = ");
 			cfqueryparam(value=trim(font), cfsqltype="cf_sql_varchar");
 			writeOutput(" OR Font.FileName = ");
 			cfqueryparam(value=trim(arguments.fileName), cfsqltype="cf_sql_varchar");
@@ -1627,10 +1627,10 @@ component displayName="Themes" output="true" hint="Themes, fonts and the content
 				cfquery(name="Data", dbtype="hql") {
 					writeOutput(" SELECT new Map (
 						FontId as FontId,
-						Font.Font as Font,
+						Font.FontName as Font,
 						FontAlias as FontAlias,
 						FontWeight as FontWeight,
-						Font.Font as FontFace,
+						Font.FontName as FontFace,
 						Italic as Italic,
 						FileName as FileName,
 						SelfHosted as SelfHosted,
@@ -1658,7 +1658,7 @@ component displayName="Themes" output="true" hint="Themes, fonts and the content
 						writeOutput(" OR WebSafeFont = ");
 						cfqueryparam(value="1", cfsqltype="bit");
 					}
-					writeOutput(" ORDER BY Font.Font ");
+					writeOutput(" ORDER BY Font.FontName ");
 				}
 			}
 			// cfif arrayLen(getThemeFonts)
@@ -1674,7 +1674,7 @@ component displayName="Themes" output="true" hint="Themes, fonts and the content
 		cfquery(name="Data", dbtype="hql") {
 			writeOutput(" SELECT DISTINCT new Map (
 				FontId as FontId,
-				Font.Font as Font,
+				Font.FontName as Font,
 				'' as FontFace,
 				FontAlias as FontAlias,
 				FontWeight as FontWeight,
@@ -1697,7 +1697,7 @@ component displayName="Themes" output="true" hint="Themes, fonts and the content
 				cfqueryparam(value=arguments.fontId, cfsqltype="cf_sql_integer");
 			}
 			if (arguments.font neq '') {
-				writeOutput(" AND Font.Font LIKE ");
+				writeOutput(" AND Font.FontName LIKE ");
 				cfqueryparam(value="%#arguments.font#%", cfsqltype="cf_sql_varchar");
 			}
 			if (arguments.fontAlias neq '') {
@@ -1736,7 +1736,7 @@ component displayName="Themes" output="true" hint="Themes, fonts and the content
 				writeOutput(" AND UseFont = ");
 				cfqueryparam(value=arguments.useFont, cfsqltype="cf_sql_bit");
 			}
-			writeOutput(" ORDER BY Font.Font ");
+			writeOutput(" ORDER BY Font.FontName ");
 		}
 		// Loop through this again and set the font face. This is determined if the font is self hosted and if it is a websafe font.
 		cfloop(from="1", to=arrayLen(Data), index="i") {
@@ -1827,7 +1827,7 @@ component displayName="Themes" output="true" hint="Themes, fonts and the content
 				// Set the values
 				// Only what was sent (2026-12-02): the Fonts grid doesn't send the name, and saving a row there emptied it.
 				if (arguments.font neq '') {
-					FontDbObj.setFont(arguments.font);
+					FontDbObj.setFontName(arguments.font);
 				}
 				if (arguments.fileName neq '') {
 					FontDbObj.setFileName(arguments.fileName);

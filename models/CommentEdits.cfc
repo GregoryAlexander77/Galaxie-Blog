@@ -179,7 +179,7 @@ component displayName="CommentEdits" output="false" hint="Comment editing by mem
 				wasApproved = { value = wasApproved ? 1 : 0, cfsqltype = "cf_sql_integer" },
 				previous = { value = found.comment, cfsqltype = "cf_sql_longvarchar" }
 			});
-			entity.setComment(encoded);
+			entity.setCommentString(encoded);
 			if (moderated) {
 				entity.setApproved(false);
 			}
@@ -222,7 +222,7 @@ component displayName="CommentEdits" output="false" hint="Comment editing by mem
 			answer.message = "That comment wasn't found.";
 			return answer;
 		}
-		if (find("<", entity.getComment() ?: "")) {
+		if (find("<", entity.getCommentString() ?: "")) {
 			answer.message = "This comment has HTML in it, so it opens in the comment window.";
 			answer.htmlComment = true;
 			return answer;
@@ -230,7 +230,7 @@ component displayName="CommentEdits" output="false" hint="Comment editing by mem
 		answer.ok = true;
 		answer.commentId = entity.getCommentId();
 		answer.postId = entity.getPostRef().getPostId();
-		answer.comment = entity.getComment() ?: "";
+		answer.comment = entity.getCommentString() ?: "";
 		return answer;
 	}
 
@@ -267,7 +267,7 @@ component displayName="CommentEdits" output="false" hint="Comment editing by mem
 				wasApproved = { value = (not isNull(entity.getApproved()) and isBoolean(entity.getApproved()) and entity.getApproved()) ? 1 : 0, cfsqltype = "cf_sql_integer" },
 				previous = { value = found.comment, cfsqltype = "cf_sql_longvarchar" }
 			});
-			entity.setComment(encoded);
+			entity.setCommentString(encoded);
 			entitySave(entity);
 		}
 		ormFlush();

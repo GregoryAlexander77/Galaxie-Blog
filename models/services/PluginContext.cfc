@@ -111,8 +111,8 @@ component displayName="PluginContext" output="false" hint="What a plugin gets fr
 	public array function getCategories() output="false" {
 		var out = [];
 		var row = "";
-		for (row in ormExecuteQuery("SELECT new Map (Category.CategoryId as Id, Category.Category as Name) FROM Category as Category
-				WHERE Category.BlogRef = #int(application.BlogDbObj.getBlogId())# ORDER BY Category.Category")) {
+		for (row in ormExecuteQuery("SELECT new Map (Category.CategoryId as Id, Category.CategoryName as Name) FROM Category as Category
+				WHERE Category.BlogRef = #int(application.BlogDbObj.getBlogId())# ORDER BY Category.CategoryName")) {
 			arrayAppend(out, { "id": javaCast("int", row["Id"]), "name": toString(row["Name"] ?: "") });
 		}
 		return out;
@@ -124,8 +124,8 @@ component displayName="PluginContext" output="false" hint="What a plugin gets fr
 	public array function getTags() output="false" {
 		var out = [];
 		var row = "";
-		for (row in ormExecuteQuery("SELECT new Map (Tag.TagId as Id, Tag.Tag as Name) FROM Tag as Tag
-				WHERE Tag.BlogRef = #int(application.BlogDbObj.getBlogId())# ORDER BY Tag.Tag")) {
+		for (row in ormExecuteQuery("SELECT new Map (Tag.TagId as Id, Tag.TagName as Name) FROM Tag as Tag
+				WHERE Tag.BlogRef = #int(application.BlogDbObj.getBlogId())# ORDER BY Tag.TagName")) {
 			arrayAppend(out, { "id": javaCast("int", row["Id"]), "name": toString(row["Name"] ?: "") });
 		}
 		return out;
@@ -347,8 +347,8 @@ component displayName="PluginContext" output="false" hint="What a plugin gets fr
 			"id": comment.getCommentId(),
 			"postId": isNull(comment.getPostRef()) ? 0 : comment.getPostRef().getPostId(),
 			"parentCommentId": val(comment.getParentCommentRef() ?: 0),
-			"text": toString(comment.getComment() ?: ""),
-			"html": application.Udf.formatComment(toString(comment.getComment() ?: "")),
+			"text": toString(comment.getCommentString() ?: ""),
+			"html": application.Udf.formatComment(toString(comment.getCommentString() ?: "")),
 			"name": isNull(commenter) ? "" : toString(commenter.getFullName() ?: ""),
 			"website": isNull(commenter) ? "" : toString(commenter.getWebsite() ?: ""),
 			"approved": isBoolean(comment.getApproved() ?: "") and comment.getApproved(),
@@ -367,7 +367,7 @@ component displayName="PluginContext" output="false" hint="What a plugin gets fr
 			return false;
 		}
 		transaction {
-			comment.setComment(encodeForHTML(arguments.text));
+			comment.setCommentString(encodeForHTML(arguments.text));
 			if (arguments.backToModeration) {
 				comment.setApproved(false);
 			}

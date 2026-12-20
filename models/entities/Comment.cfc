@@ -16,7 +16,7 @@ component displayName="Comment" persistent="true" table="Comment" output="no" hi
 	property name="CommentAssets" singularname="CommentAsset" ormtype="int" fieldtype="one-to-many" cfc="CommentMedia" fkcolumn="CommentRef" inversejoincolumn="MediaRef" cascade="all" inverse="true" missingRowIgnored="true";
 	property name="CommentUuid" ormtype="string" default="";
 	// Long text column. The type of this column is different for each database, so Application.cfc rewrites it to match the database that the blog was installed on (see /models/DatabaseOrmTypes.cfc). This file is shipped set up for SQL Server.
-	property name="Comment" ormtype="string" sqltype="varchar(max)" default="";
+	property name="CommentString" ormtype="string" sqltype="varchar(max)" column="Comment" default="";
 	property name="DatePosted" ormtype="timestamp";
 	property name="Subscribe" ormtype="boolean" default="false";
 	property name="Moderated" ormtype="boolean" default="false";

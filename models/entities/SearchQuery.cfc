@@ -5,6 +5,6 @@ component displayName="SearchQuery" persistent="true" table="SearchQuery" output
 	property name="BlogRef" ormtype="int" fieldtype="many-to-one" cfc="Blog" fkcolumn="BlogRef" cascade="all";
 	// Store the IP address and other user information
 	property name="AnonymousUserRef" ormtype="int" fieldtype="many-to-one" cfc="AnonymousUser" fkcolumn="AnonymousUserRef" cascade="all";
-	property name="SearchQuery" ormtype="string" default="" length="255" hint="The search query";
+	property name="SearchQueryString" ormtype="string" column="SearchQuery" default="" length="255" hint="The search query";
 	property name="Date" ormtype="timestamp";
 }

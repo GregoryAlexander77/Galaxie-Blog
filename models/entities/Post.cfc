@@ -22,7 +22,7 @@ component displayName="Post" persistent="true" table="Post" output="no" hint="OR
 	// HeroOverlayFont are shared with HeroAnimation below, not duplicated per hero type - only one hero type is
 	// ever active on a post at a time (see savePostHeroGradient()/savePostHeroAnimation() in
 	// org/camden/blog/blog.cfc), so whichever one is
-	// currently picked owns these three columns. HeroOverlayFont is a font NAME (matches a Font.Font value from
+	// currently picked owns these three columns. HeroOverlayFont is a font NAME (matches a Font.FontName value from
 	// application.blog.themes.getThemeFonts()), not a file path - the actual @font-face CSS comes from
 	// includes/templates/font.cfm, same font-serving mechanism tinyMce.cfm's own font picker already uses.
 	property name="HeroGradient" ormtype="string" length="1000" default="";

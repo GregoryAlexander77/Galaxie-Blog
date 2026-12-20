@@ -15,8 +15,8 @@ component displayName="Categories" output="true" hint="Categories and which post
 				Category.CategoryId as CategoryId,
 				Category.ParentCategoryRef as ParentCategoryRef,
 				Category.CategorySubLevel as CategorySubLevel,
-				Category.Category as Category,
-				Category.Category as CategoryDesc,
+				Category.CategoryName as Category,
+				Category.CategoryName as CategoryDesc,
 				Category.CategoryAlias as CategoryAlias,
 				Category.CategoryUuid as CategoryUuid
 				)
@@ -31,7 +31,7 @@ component displayName="Categories" output="true" hint="Categories and which post
 				cfqueryparam(value=arguments.categoryUuid, cfsqltype="cf_sql_varchar", maxlength="75");
 			}
 			if (len(arguments.category)) {
-				writeOutput(" AND Category.Category = ");
+				writeOutput(" AND Category.CategoryName = ");
 				cfqueryparam(value=arguments.category, cfsqltype="cf_sql_varchar", maxlength="125");
 			}
 			if (len(arguments.categoryAlias)) {
@@ -61,7 +61,7 @@ component displayName="Categories" output="true" hint="Categories and which post
 				Category.CategoryId as CategoryId,
 				Category.ParentCategoryRef as ParentCategoryRef,
 				Category.CategoryUuid as CategoryUuid,
-				Category.Category as Category,
+				Category.CategoryName as Category,
 				Category.CategoryAlias as CategoryAlias,
 				'' as PostCount
 				)
@@ -76,7 +76,7 @@ component displayName="Categories" output="true" hint="Categories and which post
 				writeOutput(" AND ParentCategoryRef > 0 ");
 			}
 			writeOutput(" AND Category.BlogRef = #application.BlogDbObj.getBlogId()#
-				ORDER BY Category.Category ");
+				ORDER BY Category.CategoryName ");
 		}
 		// cfdump var="#getCategories#"
 		// Get the post count for every category in a single query instead of running one query per category in a loop. Originally this ran a separate HQL query per category (an N+1 pattern) from within a loop - since this function is called on essentially every page view (via topMenuHtml.cfm), that meant many small queries per request hammering the Post/PostCategoryLookup/Category tables, which showed up in production as SQL Server deadlocks (org.hibernate.exception.LockAcquisitionException) under concurrent traffic. Getting every count in one round trip removes that contention.
@@ -131,7 +131,7 @@ component displayName="Categories" output="true" hint="Categories and which post
 			writeOutput(" SELECT new Map (
 				Category.CategoryId as CategoryId,
 				Category.CategoryUuid as CategoryUuid,
-				Category.Category as Category,
+				Category.CategoryName as Category,
 				Category.CategoryAlias as CategoryAlias,
 				'' as PostCount,
 				Category.Date as Date
@@ -141,7 +141,7 @@ component displayName="Categories" output="true" hint="Categories and which post
 				WHERE
 				0=0 ");
 			if (arguments.category neq '') {
-				writeOutput(" AND Category.Category LIKE ");
+				writeOutput(" AND Category.CategoryName LIKE ");
 				cfqueryparam(value="%#arguments.category#%");
 			}
 			if (arguments.alias neq '') {
@@ -153,7 +153,7 @@ component displayName="Categories" output="true" hint="Categories and which post
 				cfqueryparam(value="%#arguments.date#%");
 			}
 			writeOutput(" AND Category.BlogRef = #application.BlogDbObj.getBlogId()#
-				ORDER BY Category.Category ");
+				ORDER BY Category.CategoryName ");
 		}
 		// cfdump var="#getCategories#"
 		// Get the post count for every category in a single query instead of running one query per category in a loop (see getCategories() above, which had the identical N+1 pattern and was fixed for the same reason - production SQL Server deadlocks under concurrent traffic). This grid is admin-only/lower-traffic than getCategories(), but it's the same defect so it's fixed the same way.
@@ -206,7 +206,7 @@ component displayName="Categories" output="true" hint="Categories and which post
 				Category.CategoryId as CategoryId,
 				Category.ParentCategoryRef as ParentCategoryRef,
 				Category.CategoryUuid as CategoryUuid,
-				Category.Category as Category
+				Category.CategoryName as Category
 				)
 				FROM
 				PostCategoryLookup as PostCategoryLookup,
@@ -228,7 +228,7 @@ component displayName="Categories" output="true" hint="Categories and which post
 					Category.ParentCategoryRef as ParentCategoryRef,
 					Category.CategorySubLevel as CategorySubLevel,
 					Category.CategoryUuid as CategoryUuid,
-					Category.Category as Category
+					Category.CategoryName as Category
 					)
 					FROM
 					PostCategoryLookup as PostCategoryLookup,
@@ -267,7 +267,7 @@ component displayName="Categories" output="true" hint="Categories and which post
 		cfquery(name="Data", dbtype="hql") {
 			writeOutput(" SELECT new Map (
 				c.CategoryId as CategoryId,
-				c.Category as Category,
+				c.CategoryName as Category,
 				c.CategoryDesc as CategoryDesc,
 				c.CategoryAlias as CategoryAlias
 				
@@ -383,7 +383,7 @@ component displayName="Categories" output="true" hint="Categories and which post
 			writeOutput(" SELECT new Map (
 				Category.CategoryId as CategoryId,
 				Category.CategorySubLevel as CategorySubLevel,
-				Category.Category as Category,
+				Category.CategoryName as Category,
 				Category.CategoryDesc as CategoryDesc,
 				Category.CategoryThumbnail as CategoryThumbnail,
 				Category.CategoryLink as CategoryLink
@@ -404,7 +404,7 @@ component displayName="Categories" output="true" hint="Categories and which post
 				writeOutput(" AND Post.PostId = ");
 				cfqueryparam(value=arguments.postId, cfsqltype="integer");
 			}
-			writeOutput(" ORDER BY Category.Category ");
+			writeOutput(" ORDER BY Category.CategoryName ");
 		}
 		return Data;
 	}
@@ -417,7 +417,7 @@ component displayName="Categories" output="true" hint="Categories and which post
 			CategoryRefObj = entityLoadByPK("Category", arguments.categoryId);
 		} else if (len(arguments.category)) {
 			// Load the category object by the category
-			CategoryRefObj = entityLoad("Category", { Category = arguments.category }, "true" );
+			CategoryRefObj = entityLoad("Category", { CategoryName = arguments.category }, "true" );
 		} else if (len(arguments.categoryUuid)) {
 			// Load the category object with the category UUID
 			CategoryRefObj = entityLoad("Category", { CategoryUuid = arguments.categoryUuid }, "true" );
@@ -475,7 +475,7 @@ component displayName="Categories" output="true" hint="Categories and which post
 				cfqueryparam(value=arguments.categoryId, cfsqltype="cf_sql_varchar", maxlength="35");
 			}
 			if (isDefined("arguments.categoryName")) {
-				writeOutput(" AND c.Category = ");
+				writeOutput(" AND c.CategoryName = ");
 				cfqueryparam(value=arguments.categoryName, cfsqltype="cf_sql_varchar", maxlength="100");
 			}
 			if (isDefined("arguments.categoryAlias")) {
@@ -501,7 +501,7 @@ component displayName="Categories" output="true" hint="Categories and which post
 			CategoryRefObj = entityLoadByPK("Category", arguments.categoryId);
 		} else if (len(arguments.category)) {
 			// Load the category object by the category
-			CategoryRefObj = entityLoad("Category", { Category = arguments.category }, "true" );
+			CategoryRefObj = entityLoad("Category", { CategoryName = arguments.category }, "true" );
 		} else if (len(arguments.categoryUuid)) {
 			// Load the category object with the category UUID
 			CategoryRefObj = entityLoad("Category", { CategoryUuid = arguments.categoryUuid }, "true" );
@@ -559,7 +559,7 @@ component displayName="Categories" output="true" hint="Categories and which post
 			CategoryDbObj.setBlogRef(blogRef);
 			CategoryDbObj.setCategoryUuid(uuid);
 			CategoryDbObj.setCategoryAlias(arguments.alias);
-			CategoryDbObj.setCategory(arguments.name);
+			CategoryDbObj.setCategoryName(arguments.name);
 			CategoryDbObj.setDate(variables.blog.blogNow());
 			// Save it. Note: updates will automatically occur on persisted objects if the object notices any change. We don't  have to use entity save after the Entity has been loaded and saved.
 			EntitySave(CategoryDbObj);
@@ -612,7 +612,7 @@ component displayName="Categories" output="true" hint="Categories and which post
 					writeOutput(" ParentCategoryRef = ");
 					cfqueryparam(value=arguments.parentCategoryId, cfsqltype="cf_sql_integer");
 					writeOutput(" ,
-						Category = ");
+						CategoryName = ");
 					cfqueryparam(value=arguments.category, cfsqltype="cf_sql_varchar", maxlength="50");
 					writeOutput(" WHERE 0=0
 						AND CategoryId = ");
@@ -633,7 +633,7 @@ component displayName="Categories" output="true" hint="Categories and which post
 				CategoryDbObj = entityNew("Category");
 				CategoryDbObj.setCategoryUuid(categoryUuid);
 				CategoryDbObj.setParentCategoryRef(arguments.parentCategoryId);
-				CategoryDbObj.setCategory(arguments.category);
+				CategoryDbObj.setCategoryName(arguments.category);
 				CategoryDbObj.setCategoryAlias(newAlias);
 				CategoryDbObj.setDate(variables.blog.blogNow());
 				CategoryDbObj.setBlogRef(application.BlogDbObj);
@@ -759,7 +759,7 @@ component displayName="Categories" output="true" hint="Categories and which post
 					writeOutput(" SELECT new Map (
 						PostCategoryLookup.PostCategoryLookupId as PostCategoryLookupId,
 						PostCategoryLookup.CategoryRef.CategoryId as CategoryId,
-						PostCategoryLookup.CategoryRef.Category as Category
+						PostCategoryLookup.CategoryRef.CategoryName as Category
 						)
 						FROM
 						PostCategoryLookup as PostCategoryLookup
