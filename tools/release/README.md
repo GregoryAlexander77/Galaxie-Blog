@@ -23,6 +23,13 @@ files, and the folders that are only for developers (Docker, CommandBox, `tools/
 anything else the blog writes are not in Git, so they are never checked or changed. A server can add its own lines in
 `HOME_DIR/exclude.local`.
 
+## Files an older version left behind
+
+A release writes and deletes only the files Git knows about, so a blog upgraded from an old version can keep files that the
+new version no longer has. Most are harmless, but an old `Application.cfc` or `Application.cfm` takes over its folder (on
+savewoodcreek.org, 2026-12-20, the old `admin/Application.cfc` broke the sign-in). After `adopt` and `apply`, the updater
+lists any Application file the release doesn't have and offers to move them to `backups/leftovers-<date>/`.
+
 ## Once, on each server
 
 ```

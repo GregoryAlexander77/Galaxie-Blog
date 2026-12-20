@@ -266,6 +266,25 @@ approve() {   # approve <apply|rollback> <from tag> <to tag> <to commit> : retur
   done
 }
 
+leftovers() {   # leftovers <commit>: Application.cfc/.cfm files on the site that the release doesn't have (2026-12-20, savewoodcreek.org:
+  # an older version's admin/Application.cfc stayed after an upgrade and took over /admin/). Offers to move them to the backups.
+  local c=$1 list f rel low dest; LEFT=()
+  list=$(g ls-tree -r --name-only "$c" | tr 'A-Z' 'a-z')
+  while IFS= read -r f; do
+    rel=${f#"$SITE"/}; low=$(tr 'A-Z' 'a-z' <<< "$rel")
+    excluded "$rel" && continue
+    [ "$low" = org/camden/blog/application.cfm ] && continue   # the old settings folder's guard: harmless, and the blog keeps it
+    grep -qxF "$low" <<< "$list" || LEFT+=("$rel")
+  done < <(find "$SITE" -type f \( -iname application.cfc -o -iname application.cfm \) 2>/dev/null)
+  [ ${#LEFT[@]} -eq 0 ] && return 0
+  echo "LEFTOVERS: ${#LEFT[@]} Application file(s) from an older version are still on the site. Each one takes over its folder:"
+  printf '  %s\n' "${LEFT[@]}"
+  dest="$BACKUPS/leftovers-$(date +%Y%m%d-%H%M%S)"
+  if [ $YES = 0 ]; then read -r -p "Move them to $dest? [y/N] " ok; [ "$ok" = y ] || { echo "left where they are"; return 0; }; fi
+  for rel in "${LEFT[@]}"; do mkdir -p "$dest/$(dirname "$rel")"; mv "$SITE/$rel" "$dest/$rel"; done
+  echo "moved to $dest"
+}
+
 go() {   # go <from tag> <to tag> <what>
   local ft=$1 tt=$2 why=$3 fc tc
   fc=$(fetch "$ft") || exit 1; tc=$(fetch "$tt") || exit 1
@@ -288,6 +307,7 @@ go() {   # go <from tag> <to tag> <what>
   echo "$tt $tc $(date -u +%FT%TZ) $why from $ft${APPROVER:+ approved by $APPROVER}${SKIPPED:+ NO APPROVAL (--no-approval) by $SKIPPED}" >> "$STATE/history"
   echo "$tt $tc" > "$STATE/current"
   stamp "$tt"
+  leftovers "$tc"
   if [ $WEB = 1 ]; then clearcache; smoke; fi
   echo "The blog is at $tt. Sign in and open $URL/index.cfm?reinit=1 once."
 }
@@ -314,6 +334,7 @@ case "$CMD" in
     fi
     echo "$TAG $c $(date -u +%FT%TZ) adopted" >> "$STATE/history"; echo "$TAG $c" > "$STATE/current"; stamp "$TAG"
     echo "Recorded: this blog is at $TAG. From now on:  galaxie-release check <next tag>"
+    leftovers "$c"
     if [ "$VERIFY_BAD" -gt 0 ] || [ ${#PLAN_W[@]} -gt 0 ]; then [ $WEB = 1 ] && { clearcache; smoke; }; echo "Sign in and open $URL/index.cfm?reinit=1 once."; fi;;
   check)
     need_setup; need_tag; resolve_latest; cur=$(current); [ -n "$cur" ] || die "no release recorded yet: run  galaxie-release adopt <tag>"

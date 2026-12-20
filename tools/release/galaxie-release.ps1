@@ -402,6 +402,31 @@ function Wait-Approval([string]$what, [string]$ft, [string]$tt, [string]$tc) {
 	}
 }
 
+function Move-Leftovers([string]$c) {
+	# Application.cfc/.cfm files on the site that the release doesn't have (2026-12-20, savewoodcreek.org: an older version's
+	# admin\Application.cfc stayed after an upgrade and took over /admin/). Offers to move them to the backups.
+	$tree = Get-Tree $c; $names = @{}
+	foreach ($k in $tree.Keys) { $names[$k.ToLowerInvariant()] = $true }
+	$left = @()
+	foreach ($f in @(Get-ChildItem -LiteralPath $Site -Recurse -File -Force -ErrorAction SilentlyContinue | Where-Object { $_.Name -match '^application\.cf[cm]$' })) {
+		$rel = $f.FullName.Substring($Site.TrimEnd('\', '/').Length + 1).Replace('\', '/')
+		if (Test-Excluded $rel) { continue }
+		if ($rel.ToLowerInvariant() -eq 'org/camden/blog/application.cfm') { continue }   # the old settings folder's guard: harmless, and the blog keeps it
+		if (-not $names.ContainsKey($rel.ToLowerInvariant())) { $left += $rel }
+	}
+	if ($left.Count -eq 0) { return }
+	Write-Host "LEFTOVERS: $($left.Count) Application file(s) from an older version are still on the site. Each one takes over its folder:" -ForegroundColor Yellow
+	$left | ForEach-Object { Write-Host "  $_" }
+	$dest = Join-Path $Backups ('leftovers-' + (Get-Date -Format 'yyyyMMdd-HHmmss'))
+	if (-not $Yes) { if ((Read-Host "Move them to ${dest}? [y/N]") -ne 'y') { Write-Host 'left where they are'; return } }
+	foreach ($rel in $left) {
+		$to = Join-Path $dest ($rel.Replace('/', '\'))
+		New-Item -ItemType Directory -Force -Path (Split-Path $to) | Out-Null
+		Move-Item -LiteralPath (Join-Path $Site ($rel.Replace('/', '\'))) -Destination $to
+	}
+	Write-Host "moved to $dest"
+}
+
 function Move-Release([string]$ft, [string]$tt, [string]$why) {
 	$fc = Get-Release $ft; $tc = Get-Release $tt
 	Write-Host "${why}: $ft -> $tt"
@@ -420,6 +445,7 @@ function Move-Release([string]$ft, [string]$tt, [string]$why) {
 	Add-Content -LiteralPath (Join-Path $State 'history') -Value ("$tt $tc $((Get-Date).ToUniversalTime().ToString('s'))Z $why from $ft" + $(if ($script:Approver) { " approved by $($script:Approver)" } else { '' }) + $(if ($script:Skipped) { " NO APPROVAL (-NoApproval) by $($script:Skipped)" } else { '' }))
 	Set-Content -LiteralPath (Join-Path $State 'current') -Value "$tt $tc"
 	Write-Stamp $tt
+	Move-Leftovers $tc
 	Finish-Web $all
 	Write-Host "The blog is at $tt. Sign in and open $Url/index.cfm?reinit=1 once." -ForegroundColor Cyan
 }
@@ -477,6 +503,7 @@ switch ($Command) {
 		Set-Content -LiteralPath (Join-Path $State 'current') -Value "$Tag $c"
 		Write-Stamp $Tag
 		Write-Host "Recorded: this blog is at $Tag. From now on:  galaxie-release.ps1 check <next tag>" -ForegroundColor Cyan
+		Move-Leftovers $c
 		if ($repaired.Count -gt 0) { Finish-Web $repaired; Write-Host "Sign in and open $Url/index.cfm?reinit=1 once." }
 	}
 	'check' {
