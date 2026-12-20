@@ -496,6 +496,11 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 		// The code in plugins/ is never a page (2026-11-23): only a plugin's assets/ folder may be read from the web.
 		stopPluginCode();
 
+		// How plain SQL says yes and no on this database (an admin page doesn't always run prepareBlog, which sets them).
+		if (not structKeyExists(application, "sqlTrue") or (len(application.databaseType ?: "") and (application.sqlBooleansFor ?: "") neq application.databaseType)) {
+			setSqlBooleans();
+		}
+
 		// Requests for templates in the /admin/ folder are handled by the admin logic (logon, session flags, etc.) instead of the site logic below.
 		if (isAdminRequest()) {
 			/* The first page opened after a restart can be an admin page (2026-12-16). Nothing had been set up yet then, so the admin
@@ -635,6 +640,7 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 			application.baseUrl = getBaseUrl(true);
 			application.dsn = getDsn(true);
 			application.databaseType = getDatabaseType(true);
+			setSqlBooleans();
 			application.installed = getInstalled(true);
 			// Ini file. Lucee change from application.blogIniPath to getIniPath()
 			application.iniFile = expandPath(getBlogIniPath());
@@ -704,6 +710,16 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 		// on every page view. A missing column shows up right after new files are uploaded, which is when the blog starts again.
 		if (len(variables.dsn) and not structKeyExists(application, "ormHealthChecked")) {
 			application.ormHealthChecked = true;
+			/* 2026-12-20, PostgreSQL: the ids and keyword names in the entities are changed for it (DatabaseOrmTypes.cfc). If new
+			files were copied over them since this server last checked (an update, a restore), ORM has just read the entities as
+			shipped, and would number the rows from one counter that all tables share: check them on each start and read them again. */
+			try {
+				if (arrayLen(applyDatabaseOrmTypes(true))) {
+					ORMReload();
+				}
+			} catch (any cfcatch) {
+				writeLog(file = "application", type = "error", text = "Galaxie Blog: the entities could not be checked for the database: #cfcatch.message#");
+			}
 			try {
 				Data = ormExecuteQuery("
 					SELECT new Map (
@@ -757,6 +773,7 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 		// Get the database vars.
 		application.dsn = getDsn();
 		application.databaseType = getDatabaseType();
+		setSqlBooleans();
 		// Was the blog installed
 		application.installed = getInstalled();
 
@@ -1634,23 +1651,34 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 
 	}
 
-	private void function applyDatabaseOrmTypes() output="false"
+	private void function setSqlBooleans() output="false"
+			hint="application.sqlTrue and application.sqlFalse: how a query written in plain SQL says yes and no to a true/false column that ORM made (Post.Remove, Comment.Approved...). 1 and 0 on SQL Server (bit), MySQL and MariaDB (bit and tinyint) and Oracle (number); TRUE and FALSE on PostgreSQL, whose boolean columns can't be compared with a number (2026-12-20). The tables Galaxie makes itself with SQL keep 0 and 1 (SMALLINT on PostgreSQL)." {
+		// Read from the ini file when the application doesn't know it yet (the first pages after an installation).
+		var databaseType = len(trim(application.databaseType ?: "")) ? trim(application.databaseType) : getIniValue("databaseType");
+		var isPostgre = listFindNoCase("postgre,postgres,postgresql", databaseType) gt 0;
+		application.sqlTrue = isPostgre ? "TRUE" : "1";
+		application.sqlFalse = isPostgre ? "FALSE" : "0";
+		application.sqlBooleansFor = databaseType;
+	}
+
+	private array function applyDatabaseOrmTypes(boolean always = false hint="Check the entity files even when this server has already done it for this blog (once per start of the blog, see the ORM check in onRequestStart).") output="false"
 			hint="Sets the long text columns in the ORM entities to the type that the blog's database uses. The database is the databaseType that the installer saved in the ini file. This runs once for each database type that the application sees, so it costs nothing on normal requests, and it will not write to the file system when the entities are already correct. This also means that copying a new version of the entities over the old ones is not a problem, the columns will be corrected the next time the application starts." {
 
 		// Read the type from the ini file in this folder and not from the application scope, see getIniValue().
 		var databaseType = getIniValue("databaseType");
 		var databaseOrmTypes = "";
 		var baseComponentPath = "";
+		var changedFiles = [];
 
 		// The database type is not known until the installer gets to that step
 		if (not len(databaseType)) {
-			return;
+			return changedFiles;
 		}
 
 		/* 2026-12-09 (profiled on Adobe ColdFusion 2025): this runs in the constructor, before the application scope is bound, so
 		a flag in the application scope was never seen here and the entity files were read and checked on every request (about 9 ms).
 		The flag is kept in the server scope, by folder, so two blogs on one server each keep their own. ?reloadOrm clears it. */
-		if (not (structKeyExists(server, "galaxieOrmTypesAppliedFor") and isStruct(server.galaxieOrmTypesAppliedFor) and (server.galaxieOrmTypesAppliedFor[this.rootDirectoryPath] ?: "") eq databaseType)) {
+		if (arguments.always or not (structKeyExists(server, "galaxieOrmTypesAppliedFor") and isStruct(server.galaxieOrmTypesAppliedFor) and (server.galaxieOrmTypesAppliedFor[this.rootDirectoryPath] ?: "") eq databaseType)) {
 			// Build the component path from the blog's location, like the other components (application.blogComponentPath and so on). A bare 'models' path is looked up from the web root, and a site that has its own common folder (ie gregoryalexander.com/common) will not find it.
 			baseComponentPath = getBaseComponentPath(true);
 			if (len(baseComponentPath)) {
@@ -1658,7 +1686,7 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 			} else {
 				databaseOrmTypes = createObject("component", "models.DatabaseOrmTypes");
 			}
-			databaseOrmTypes.apply(databaseType, this.rootDirectoryPath & "models/entities/");
+			changedFiles = databaseOrmTypes.apply(databaseType, this.rootDirectoryPath & "models/entities/");
 			lock scope="server" type="exclusive" timeout="5" throwontimeout="false" {
 				if (not structKeyExists(server, "galaxieOrmTypesAppliedFor") or not isStruct(server.galaxieOrmTypesAppliedFor)) {
 					server.galaxieOrmTypesAppliedFor = {};
@@ -1666,6 +1694,8 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 				server.galaxieOrmTypesAppliedFor[this.rootDirectoryPath] = databaseType;
 			}
 		}
+
+		return changedFiles;
 
 	}
 

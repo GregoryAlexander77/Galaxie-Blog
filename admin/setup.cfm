@@ -15,7 +15,7 @@ takes the same options and events. --->
 	rendererObj = createObject("component", application.rendererComponentPath);
 	themes = queryExecute("SELECT t.ThemeAlias, t.ThemeName, t.DarkTheme, ts.BlogBackgroundImage, ts.HeaderBackgroundImage
 	FROM Theme t JOIN ThemeSetting ts ON ts.ThemeSettingId = t.ThemeSettingRef
-	WHERE t.UseTheme = 1
+	WHERE t.UseTheme = #application.sqlTrue#
 	ORDER BY t.ThemeName", {}, { datasource = application.dsn });
 	// The name-logo type styles: blog fonts. Each font's file is embedded in the saved SVG logo, so it shows everywhere.
 	logoFonts = [

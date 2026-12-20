@@ -114,7 +114,7 @@ component output="false" hint="Visitor paths: one visitor's or one IP address's 
 	}
 
 	public numeric function maskOld(required date before) output="false" hint="Masks the stored addresses whose visitors haven't been seen since before (at most 2,000 at a time). Banned addresses keep theirs." {
-		var q = queryExecute("SELECT i.IpAddressId, i.IpAddress FROM IpAddress i WHERE (i.Ban = 0 OR i.Ban IS NULL) AND i.IpAddress NOT LIKE '%x'
+		var q = queryExecute("SELECT i.IpAddressId, i.IpAddress FROM IpAddress i WHERE (i.Ban = #application.sqlFalse# OR i.Ban IS NULL) AND i.IpAddress NOT LIKE '%x'
 			AND NOT EXISTS (SELECT 1 FROM AnonymousUser a JOIN VisitorLog v ON v.AnonymousUserRef = a.AnonymousUserId WHERE a.IpAddressRef = i.IpAddressId AND v.Date > :before)
 			AND (i.Date IS NULL OR i.Date <= :before)", { before = { value = arguments.before, cfsqltype = "cf_sql_timestamp" } }, { datasource = application.dsn, maxrows = 2000 });
 		var n = 0;

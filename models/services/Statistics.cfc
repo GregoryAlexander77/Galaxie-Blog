@@ -141,7 +141,7 @@ component output="false" hint="The Statistics window's numbers: the daily summar
 
 	public struct function computeDay(required date fromTime, required date toTime) output="false"
 			hint="Adds up the visitor log from fromTime up to (not including) toTime: { total: { people, visits, reads, bots }, posts: { id: { people, reads } }, sources: { site: { people, visits } }, countries: { 'CC|Name': { people, visits } }, hours: [24 visits] }." {
-		var people = "(a.IsBot = 0 OR a.IsBot IS NULL)";
+		var people = "(a.IsBot = #application.sqlFalse# OR a.IsBot IS NULL)";
 		var params = { since = { value = arguments.fromTime, cfsqltype = "cf_sql_timestamp" }, until = { value = arguments.toTime, cfsqltype = "cf_sql_timestamp" } };
 		var where = "v.Date >= :since AND v.Date < :until";
 		var result = { "total": { "people": 0, "visits": 0, "reads": 0, "bots": 0 }, "posts": {}, "sources": {}, "countries": {}, "hours": [], "regions": {}, "cities": {} };
@@ -157,7 +157,7 @@ component output="false" hint="The Statistics window's numbers: the daily summar
 				COUNT(DISTINCT CASE WHEN #people# THEN v.AnonymousUserRef END) AS People,
 				SUM(CASE WHEN #people# THEN 1 ELSE 0 END) AS Visits,
 				SUM(CASE WHEN #people# AND v.PostRef IS NOT NULL THEN 1 ELSE 0 END) AS ReadCount,
-				COUNT(DISTINCT CASE WHEN a.IsBot = 1 THEN v.AnonymousUserRef END) AS Bots
+				COUNT(DISTINCT CASE WHEN a.IsBot = #application.sqlTrue# THEN v.AnonymousUserRef END) AS Bots
 			FROM VisitorLog v LEFT JOIN AnonymousUser a ON a.AnonymousUserId = v.AnonymousUserRef
 			WHERE #where#", params, { datasource = application.dsn });
 		result.total = { "people": val(q.People), "visits": val(q.Visits), "reads": val(q.ReadCount), "bots": val(q.Bots) };
@@ -269,7 +269,7 @@ component output="false" hint="The Statistics window's numbers: the daily summar
 
 	public struct function computeGeo(required date fromTime, required date toTime) output="false"
 			hint="Regions ('CC|Region') and cities ('CC|Region|City', the 200 with the most people) from fromTime up to toTime: { regions: { key: { people, visits } }, cities: {...} }. Empty before the Visitor locations columns are there." {
-		var people = "(a.IsBot = 0 OR a.IsBot IS NULL)";
+		var people = "(a.IsBot = #application.sqlFalse# OR a.IsBot IS NULL)";
 		var params = { since = { value = arguments.fromTime, cfsqltype = "cf_sql_timestamp" }, until = { value = arguments.toTime, cfsqltype = "cf_sql_timestamp" } };
 		var fromSql = "FROM VisitorLog v JOIN AnonymousUser a ON a.AnonymousUserId = v.AnonymousUserRef JOIN IpAddress i ON i.IpAddressId = a.IpAddressRef
 				WHERE v.Date >= :since AND v.Date < :until AND #people# AND i.CountryCode IS NOT NULL AND i.CountryCode <> ''";
@@ -880,13 +880,13 @@ component output="false" hint="The Statistics window's numbers: the daily summar
 			q = queryExecute("SELECT v.Date, v.AnonymousUserRef, v.PostRef, h.HttpReferrer, i.CountryCode, i.Country, p.Title
 				FROM VisitorLog v LEFT JOIN AnonymousUser a ON a.AnonymousUserId = v.AnonymousUserRef LEFT JOIN HttpReferrer h ON h.HttpReferrerId = v.HttpReferrerRef
 				LEFT JOIN IpAddress i ON i.IpAddressId = a.IpAddressRef LEFT JOIN Post p ON p.PostId = v.PostRef
-				WHERE v.Date >= :since AND v.Date < :until AND (a.IsBot = 0 OR a.IsBot IS NULL)#arguments.andSql#", params, { datasource = application.dsn });
+				WHERE v.Date >= :since AND v.Date < :until AND (a.IsBot = #application.sqlFalse# OR a.IsBot IS NULL)#arguments.andSql#", params, { datasource = application.dsn });
 		} catch (database noGeo) {
 			geo = false;
 			q = queryExecute("SELECT v.Date, v.AnonymousUserRef, v.PostRef, h.HttpReferrer, '' AS CountryCode, '' AS Country, p.Title
 				FROM VisitorLog v LEFT JOIN AnonymousUser a ON a.AnonymousUserId = v.AnonymousUserRef LEFT JOIN HttpReferrer h ON h.HttpReferrerId = v.HttpReferrerRef
 				LEFT JOIN Post p ON p.PostId = v.PostRef
-				WHERE v.Date >= :since AND v.Date < :until AND (a.IsBot = 0 OR a.IsBot IS NULL)#arguments.andSql#", params, { datasource = application.dsn });
+				WHERE v.Date >= :since AND v.Date < :until AND (a.IsBot = #application.sqlFalse# OR a.IsBot IS NULL)#arguments.andSql#", params, { datasource = application.dsn });
 		}
 		cfloop(query="q") {
 			visits++;
@@ -1033,7 +1033,7 @@ component output="false" hint="The Statistics window's numbers: the daily summar
 		q = queryExecute("
 			SELECT COUNT(DISTINCT v.AnonymousUserRef) AS People
 			FROM VisitorLog v LEFT JOIN AnonymousUser a ON a.AnonymousUserId = v.AnonymousUserRef
-			WHERE v.Date >= :since AND v.Date < :until AND (a.IsBot = 0 OR a.IsBot IS NULL)", {
+			WHERE v.Date >= :since AND v.Date < :until AND (a.IsBot = #application.sqlFalse# OR a.IsBot IS NULL)", {
 				since = { value = arguments.range.from, cfsqltype = "cf_sql_timestamp" }, until = { value = dateAdd("d", 1, arguments.range.to), cfsqltype = "cf_sql_timestamp" }
 			}, { datasource = application.dsn });
 		application[cacheKey] = { made = now(), value = val(q.People) };

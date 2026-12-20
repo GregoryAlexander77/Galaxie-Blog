@@ -820,7 +820,7 @@ public array function getPublicEvents(string which="upcoming" hint="upcoming or 
 	var rows = queryExecute("
 		SELECT e.PostRef, e.EndUtc, p.Title, p.IsPage, p.PostAlias, p.DatePosted
 		FROM BlogEvent e INNER JOIN Post p ON p.PostId = e.PostRef
-		WHERE e.BlogRef = :blogId AND p.Released = 1 AND p.Remove = 0
+		WHERE e.BlogRef = :blogId AND p.Released = #application.sqlTrue# AND p.Remove = #application.sqlFalse#
 		ORDER BY e.StartUtc", { blogId = { value = application.BlogDbObj.getBlogId(), cfsqltype = "cf_sql_integer" } });
 	var list = [];
 	var nowInstant = createObject("java", "java.time.Instant").now();

@@ -345,7 +345,7 @@ component displayName="CommentEdits" output="false" hint="Comment editing by mem
 			SELECT c.CommentId, c.PostRef, c.Comment, c.DatePosted
 			FROM CommentMember cm INNER JOIN Comment c ON c.CommentId = cm.CommentRef
 			WHERE cm.BlogRef = :blogId AND cm.MemberRef = :memberId
-				AND (c.Remove IS NULL OR c.Remove = 0)" &
+				AND (c.Remove IS NULL OR c.Remove = #application.sqlFalse#)" &
 				(arguments.postId gt 0 ? " AND c.PostRef = :postId" : "") &
 				(arguments.commentId gt 0 ? " AND c.CommentId = :commentId" : ""), params);
 	}

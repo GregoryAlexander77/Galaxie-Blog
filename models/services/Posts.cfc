@@ -888,7 +888,7 @@ component displayName="Posts" output="true" hint="Posts and pages: reading, savi
 			q = queryExecute("
 				SELECT v.PostRef AS PostId, COUNT(*) AS ReadCount
 				FROM VisitorLog v JOIN Post p ON p.PostId = v.PostRef LEFT JOIN AnonymousUser a ON a.AnonymousUserId = v.AnonymousUserRef
-				WHERE v.Date >= :since AND p.BlogRef = :blogId AND (a.IsBot = 0 OR a.IsBot IS NULL)
+				WHERE v.Date >= :since AND p.BlogRef = :blogId AND (a.IsBot = #application.sqlFalse# OR a.IsBot IS NULL)
 				GROUP BY v.PostRef",
 				{ since = { value = dateAdd("d", -int(arguments.days), variables.blog.blogNow()), cfsqltype = "cf_sql_timestamp" }, blogId = { value = application.BlogDbObj.getBlogId(), cfsqltype = "cf_sql_integer" } },
 				{ datasource = application.dsn });

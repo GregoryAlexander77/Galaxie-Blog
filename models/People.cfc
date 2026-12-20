@@ -40,13 +40,13 @@ public array function getCards(boolean includeInactiveGuests = false) output="fa
 	var cards = [];
 	var rows = "";
 	rows = queryExecute("
-		SELECT UserId FROM Users WHERE BlogRef = :blogId AND Active = 1 ORDER BY FullName",
+		SELECT UserId FROM Users WHERE BlogRef = :blogId AND Active = #application.sqlTrue# ORDER BY FullName",
 		{ blogId = { value = application.BlogDbObj.getBlogId(), cfsqltype = "cf_sql_integer" } }, { datasource = application.dsn });
 	cfloop(query = "rows") {
 		arrayAppend(cards, getCard("user:" & rows.UserId));
 	}
 	rows = queryExecute("
-		SELECT PersonCardId FROM PersonCard WHERE BlogRef = :blogId" & (arguments.includeInactiveGuests ? "" : " AND Active = 1") & " ORDER BY DisplayName",
+		SELECT PersonCardId FROM PersonCard WHERE BlogRef = :blogId" & (arguments.includeInactiveGuests ? "" : " AND Active = #application.sqlTrue#") & " ORDER BY DisplayName",
 		{ blogId = { value = application.BlogDbObj.getBlogId(), cfsqltype = "cf_sql_integer" } }, { datasource = application.dsn });
 	cfloop(query = "rows") {
 		arrayAppend(cards, getCard("guest:" & rows.PersonCardId));
@@ -73,7 +73,7 @@ public struct function getCard(required string ref, boolean includeEmail = false
 			return {};
 		}
 		posts = queryExecute("
-			SELECT COUNT(*) AS PostCount FROM Post WHERE UserRef = :id AND Released = 1 AND Remove = 0 AND IsPage = 0",
+			SELECT COUNT(*) AS PostCount FROM Post WHERE UserRef = :id AND Released = #application.sqlTrue# AND Remove = #application.sqlFalse# AND IsPage = #application.sqlFalse#",
 			{ id = { value = id, cfsqltype = "cf_sql_integer" } }, { datasource = application.dsn });
 		card = {
 			ref: arguments.ref, kind: "user", id: id,

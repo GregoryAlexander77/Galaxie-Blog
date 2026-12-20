@@ -126,8 +126,8 @@ private array function findPosts(required struct like, required struct blogId, r
 	var q = runQuery("
 		SELECT PostId, Title, PostAlias, Released, DatePosted
 		FROM Post
-		WHERE BlogRef = :blogId AND (Remove = 0 OR Remove IS NULL)
-			AND " & (arguments.pages ? "IsPage = 1" : "(IsPage = 0 OR IsPage IS NULL)") & (arguments.ownOnly ? " AND UserRef = :userId" : "") & "
+		WHERE BlogRef = :blogId AND (Remove = #application.sqlFalse# OR Remove IS NULL)
+			AND " & (arguments.pages ? "IsPage = #application.sqlTrue#" : "(IsPage = #application.sqlFalse# OR IsPage IS NULL)") & (arguments.ownOnly ? " AND UserRef = :userId" : "") & "
 			AND (Title LIKE :term ESCAPE '!' OR PostAlias LIKE :term ESCAPE '!' OR Description LIKE :term ESCAPE '!')
 		ORDER BY DatePosted DESC", params);
 	for (var r = 1; r lte q.recordCount; r++) {
@@ -158,7 +158,7 @@ private array function findComments(required struct like, required struct blogId
 		FROM Comment c
 		LEFT JOIN Commenter cm ON cm.CommenterId = c.CommenterRef
 		LEFT JOIN Post p ON p.PostId = c.PostRef
-		WHERE c.BlogRef = :blogId AND (c.Remove = 0 OR c.Remove IS NULL)
+		WHERE c.BlogRef = :blogId AND (c.Remove = #application.sqlFalse# OR c.Remove IS NULL)
 			AND (c.Comment LIKE :term ESCAPE '!' OR cm.FullName LIKE :term ESCAPE '!' OR cm.Email LIKE :term ESCAPE '!')
 		ORDER BY c.CommentId DESC", { blogId = arguments.blogId, term = arguments.like });
 	for (var r = 1; r lte q.recordCount; r++) {
@@ -202,7 +202,7 @@ private array function findMedia(required struct like) output="false" {
 	var out = [];
 	var q = runQuery("
 		SELECT m.MediaId, m.MediaFileName, m.MediaTitle, m.MediaUrl, m.MediaThumbnailUrl,
-			(SELECT MAX(p.PostId) FROM Post p WHERE p.EnclosureMediaRef = m.MediaId AND (p.Remove = 0 OR p.Remove IS NULL)) AS CoverPostId,
+			(SELECT MAX(p.PostId) FROM Post p WHERE p.EnclosureMediaRef = m.MediaId AND (p.Remove = #application.sqlFalse# OR p.Remove IS NULL)) AS CoverPostId,
 			(SELECT MAX(pm.PostRef) FROM PostMedia pm WHERE pm.MediaRef = m.MediaId) AS UsedPostId
 		FROM Media m
 		WHERE m.MediaFileName LIKE :term ESCAPE '!' OR m.MediaTitle LIKE :term ESCAPE '!' OR m.MediaCaption LIKE :term ESCAPE '!'
@@ -258,7 +258,7 @@ private array function findMembers(required struct like, required struct blogId,
 	if (arguments.subscribers and arrayLen(out) lt variables.perGroup) {
 		var s = runQuery("
 			SELECT SubscriberEmail, Verified
-			FROM (SELECT SubscriberEmail, MAX(CASE WHEN SubscriberVerified = 1 THEN 1 ELSE 0 END) AS Verified FROM Subscriber WHERE BlogRef = :blogId AND SubscriberEmail LIKE :term ESCAPE '!' GROUP BY SubscriberEmail) x
+			FROM (SELECT SubscriberEmail, MAX(CASE WHEN SubscriberVerified = #application.sqlTrue# THEN 1 ELSE 0 END) AS Verified FROM Subscriber WHERE BlogRef = :blogId AND SubscriberEmail LIKE :term ESCAPE '!' GROUP BY SubscriberEmail) x
 			ORDER BY SubscriberEmail", { blogId = arguments.blogId, term = arguments.like });
 		for (var r = 1; r lte s.recordCount and arrayLen(out) lt variables.perGroup; r++) {
 			var email = trim(s.SubscriberEmail[r]);

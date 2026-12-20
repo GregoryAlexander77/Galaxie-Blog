@@ -521,11 +521,14 @@ component displayname="DatabaseUpdater" output="false" hint="Brings an existing 
 
 		createTableIfMissing("PageCollectionMemberLookup", {
 			"sqlServer": "CREATE TABLE PageCollectionMemberLookup (PageCollectionMemberLookupId INT NOT NULL IDENTITY(1,1) PRIMARY KEY, [Date] DATETIME2 NULL, PostRef INT NULL, PageCollectionRef INT NULL, SortOrder INT NULL)",
-			"mySql": "CREATE TABLE PageCollectionMemberLookup (PageCollectionMemberLookupId INT NOT NULL AUTO_INCREMENT PRIMARY KEY, Date DATETIME NULL, PostRef INT NULL, PageCollectionRef INT NULL, SortOrder INT NULL)"
+			"mySql": "CREATE TABLE PageCollectionMemberLookup (PageCollectionMemberLookupId INT NOT NULL AUTO_INCREMENT PRIMARY KEY, Date DATETIME NULL, PostRef INT NULL, PageCollectionRef INT NULL, SortOrder INT NULL)",
+			"postgre": "CREATE TABLE PageCollectionMemberLookup (PageCollectionMemberLookupId SERIAL PRIMARY KEY, Date TIMESTAMP NULL, PostRef INT NULL, PageCollectionRef INT NULL, SortOrder INT NULL)"
 		});
 		createTableIfMissing("PageCollectionDissolveNotice", {
 			"sqlServer": "CREATE TABLE PageCollectionDissolveNotice (PageCollectionDissolveNoticeId INT NOT NULL IDENTITY(1,1) PRIMARY KEY, BlogRef INT NULL, Message NVARCHAR(500) NULL, Created DATETIME2 NULL, Dismissed BIT NOT NULL DEFAULT 0)",
-			"mySql": "CREATE TABLE PageCollectionDissolveNotice (PageCollectionDissolveNoticeId INT NOT NULL AUTO_INCREMENT PRIMARY KEY, BlogRef INT NULL, Message VARCHAR(500) NULL, Created DATETIME NULL, Dismissed TINYINT(1) NOT NULL DEFAULT 0)"
+			"mySql": "CREATE TABLE PageCollectionDissolveNotice (PageCollectionDissolveNoticeId INT NOT NULL AUTO_INCREMENT PRIMARY KEY, BlogRef INT NULL, Message VARCHAR(500) NULL, Created DATETIME NULL, Dismissed TINYINT(1) NOT NULL DEFAULT 0)",
+			// SMALLINT, not BOOLEAN, as the code compares Dismissed with 0 and 1 (2026-12-20).
+			"postgre": "CREATE TABLE PageCollectionDissolveNotice (PageCollectionDissolveNoticeId SERIAL PRIMARY KEY, BlogRef INT NULL, Message VARCHAR(500) NULL, Created TIMESTAMP NULL, Dismissed SMALLINT NOT NULL DEFAULT 0)"
 		});
 
 	}
@@ -596,8 +599,9 @@ component displayname="DatabaseUpdater" output="false" hint="Brings an existing 
 			databaseOrmTypesObj = createObject("component", "models.DatabaseOrmTypes");
 		}
 		flavorName = databaseOrmTypesObj.getFlavorName(application.databaseType);
-		// PostgreSQL keeps the mixed-case names ORM made only inside double quotes (globally_quoted_identifiers).
-		quote = flavorName eq "postgre" ? '"' : "";
+		// 2026-12-20: no quotes on PostgreSQL either. The names there are all lower case (DatabaseOrmTypes.cfc makes the ORM's
+		// keyword names lower case too), and a name without quotes is read in lower case, so ALTER TABLE Post finds post.
+		quote = "";
 
 		for (column in arguments.columns) {
 			if (not reFind("^[A-Za-z][A-Za-z0-9_]*$", column.name) or not ((column.type ?: "") eq "int" or isNumeric(column.length ?: ""))) {
@@ -611,7 +615,7 @@ component displayname="DatabaseUpdater" output="false" hint="Brings an existing 
 			switch (flavorName) {
 				case "sqlServer": alterSql = "ALTER TABLE #arguments.tableName# ADD #column.name# #columnType# NULL"; break;
 				case "mySql": alterSql = "ALTER TABLE #arguments.tableName# ADD COLUMN #column.name# #columnType# NULL"; break;
-				case "postgre": alterSql = 'ALTER TABLE "#arguments.tableName#" ADD COLUMN "#column.name#" #columnType# NULL'; break;
+				case "postgre": alterSql = "ALTER TABLE #arguments.tableName# ADD COLUMN #column.name# #columnType# NULL"; break;
 				default:
 					addToLog("Could not add #arguments.tableName#.#column.name# on this database (#application.databaseType#); restarting the blog lets ORM add it.");
 					continue;
@@ -700,7 +704,7 @@ component displayname="DatabaseUpdater" output="false" hint="Brings an existing 
 					break;
 				case "postgre":
 					current = queryExecute("SELECT data_type AS DATA_TYPE, character_maximum_length AS Len FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = :t AND column_name = :c",
-						{ t: arguments.tableName, c: arguments.columnName }, { datasource: application.dsn });
+						{ t: lCase(arguments.tableName), c: lCase(arguments.columnName) }, { datasource: application.dsn });
 					break;
 				default:
 					addToLog("Left #arguments.tableName#.#arguments.columnName# as it is on this database (#application.databaseType#).");
@@ -722,7 +726,7 @@ component displayname="DatabaseUpdater" output="false" hint="Brings an existing 
 					queryExecute("ALTER TABLE #arguments.tableName# MODIFY COLUMN #arguments.columnName# VARCHAR(#int(arguments.length)#) NULL", {}, { datasource: application.dsn });
 					break;
 				case "postgre":
-					queryExecute('ALTER TABLE "#arguments.tableName#" ALTER COLUMN "#arguments.columnName#" TYPE VARCHAR(#int(arguments.length)#)', {}, { datasource: application.dsn });
+					queryExecute("ALTER TABLE #arguments.tableName# ALTER COLUMN #arguments.columnName# TYPE VARCHAR(#int(arguments.length)#)", {}, { datasource: application.dsn });
 					break;
 			}
 			addToLog("Made #arguments.tableName#.#arguments.columnName# #int(arguments.length)# characters long (it was #current.Len#).");
@@ -827,7 +831,7 @@ component displayname="DatabaseUpdater" output="false" hint="Brings an existing 
 				if (not valid and reFind("^[A-Za-z][A-Za-z0-9_]*$", ix.name)) { tablesMissing++; }
 				if (valid) {
 					for (col in ix.columns) {
-						if (not reFind("^[A-Za-z][A-Za-z0-9_]*$", col.name) or not columnExists(ix.table, col.name, flavorName eq "postgre" ? '"' : "")) { valid = false; }
+						if (not reFind("^[A-Za-z][A-Za-z0-9_]*$", col.name) or not columnExists(ix.table, col.name)) { valid = false; }
 					}
 				}
 				if (not valid) {
@@ -875,13 +879,14 @@ component displayname="DatabaseUpdater" output="false" hint="Brings an existing 
 							}
 							colList = listAppend(colList, "`#col.name#`" & (structKeyExists(col, "prefix") and (not isNumeric(found.len) or found.len gt col.prefix) ? "(#int(col.prefix)#)" : ""));
 							break;
-						case "postgre": colList = listAppend(colList, '"#col.name#"'); break;
+						// 2026-12-20: without quotes, so PostgreSQL reads the names in lower case, as they are there.
+						case "postgre": colList = listAppend(colList, col.name); break;
 					}
 				}
 				switch (flavorName) {
 					case "sqlServer": createSql = "CREATE NONCLUSTERED INDEX [#ix.name#] ON [#ix.table#] (#colList#)"; break;
 					case "mySql": createSql = "CREATE INDEX `#ix.name#` ON `#ix.table#` (#colList#)"; break;
-					case "postgre": createSql = 'CREATE INDEX IF NOT EXISTS "#ix.name#" ON "#ix.table#" (#colList#)'; break;
+					case "postgre": createSql = "CREATE INDEX IF NOT EXISTS #ix.name# ON #ix.table# (#colList#)"; break;
 				}
 				queryExecute(createSql, {}, { datasource: application.dsn });
 				addToLog("Added the index #ix.name#.");

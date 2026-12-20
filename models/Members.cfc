@@ -972,19 +972,19 @@ public array function getAccountSignups(required struct member) output="false" h
 
 public struct function getAccountSubscriptions(required struct member) output="false" hint="{ newPosts: on|off|unconfirmed, posts: [{ postId, title, url }] } - new-post emails, and the posts whose new comments they're emailed about (from following a post, or ticking 'notify me' on their own comment)." {
 	var params = { blogId = { value = application.BlogDbObj.getBlogId(), cfsqltype = "cf_sql_integer" }, email = { value = lCase(arguments.member.email), cfsqltype = "cf_sql_varchar" } };
-	var all = queryExecute("SELECT SubscriberVerified, Active FROM Subscriber WHERE BlogRef = :blogId AND LOWER(SubscriberEmail) = :email AND SubscribeAll = 1", params);
+	var all = queryExecute("SELECT SubscriberVerified, Active FROM Subscriber WHERE BlogRef = :blogId AND LOWER(SubscriberEmail) = :email AND SubscribeAll = #application.sqlTrue#", params);
 	var followed = queryExecute("
 		SELECT DISTINCT p.PostId, p.Title
 		FROM PostSubscriber ps
 			INNER JOIN Subscriber s ON s.SubscriberId = ps.SubscriberRef
 			INNER JOIN Post p ON p.PostId = ps.PostRef
-		WHERE s.BlogRef = :blogId AND LOWER(s.SubscriberEmail) = :email AND (s.Active = 1 OR s.Active IS NULL)
+		WHERE s.BlogRef = :blogId AND LOWER(s.SubscriberEmail) = :email AND (s.Active = #application.sqlTrue# OR s.Active IS NULL)
 		UNION
 		SELECT DISTINCT p.PostId, p.Title
 		FROM Comment c
 			INNER JOIN Commenter m ON m.CommenterId = c.CommenterRef
 			INNER JOIN Post p ON p.PostId = c.PostRef
-		WHERE c.BlogRef = :blogId AND LOWER(m.Email) = :email AND c.Subscribe = 1", params);
+		WHERE c.BlogRef = :blogId AND LOWER(m.Email) = :email AND c.Subscribe = #application.sqlTrue#", params);
 	var result = { "newPosts": "off", "posts": [] };
 	cfloop(query="all") {
 		if (isTrue(all.Active, true)) {
@@ -1010,7 +1010,7 @@ public boolean function setNewPostEmails(required boolean on) output="false" hin
 		rows = queryExecute("SELECT SubscriberId FROM Subscriber WHERE BlogRef = :blogId AND LOWER(SubscriberEmail) = :email ORDER BY SubscribeAll DESC, SubscriberId", params);
 		if (arguments.on) {
 			if (rows.recordCount) {
-				queryExecute("UPDATE Subscriber SET SubscribeAll = 1, SubscriberVerified = 1, Active = 1 WHERE SubscriberId = :id", { id = { value = rows.SubscriberId[1], cfsqltype = "cf_sql_integer" } });
+				queryExecute("UPDATE Subscriber SET SubscribeAll = #application.sqlTrue#, SubscriberVerified = #application.sqlTrue#, Active = #application.sqlTrue# WHERE SubscriberId = :id", { id = { value = rows.SubscriberId[1], cfsqltype = "cf_sql_integer" } });
 			} else {
 				entity = entityNew("Subscriber");
 				// The row from this request, not the copy Application.cfc keeps between requests (2026-12-09).
@@ -1025,7 +1025,7 @@ public boolean function setNewPostEmails(required boolean on) output="false" hin
 			}
 		} else {
 			// Off: posts they follow keep coming (they're stopped one by one below).
-			queryExecute("UPDATE Subscriber SET SubscribeAll = 0 WHERE BlogRef = :blogId AND LOWER(SubscriberEmail) = :email", params);
+			queryExecute("UPDATE Subscriber SET SubscribeAll = #application.sqlFalse# WHERE BlogRef = :blogId AND LOWER(SubscriberEmail) = :email", params);
 		}
 	}
 	return true;
@@ -1040,7 +1040,7 @@ public boolean function stopFollowingPost(required numeric postId) output="false
 	params = { blogId = { value = application.BlogDbObj.getBlogId(), cfsqltype = "cf_sql_integer" }, email = { value = lCase(member.email), cfsqltype = "cf_sql_varchar" }, postId = { value = arguments.postId, cfsqltype = "cf_sql_integer" } };
 	transaction {
 		queryExecute("DELETE FROM PostSubscriber WHERE PostRef = :postId AND SubscriberRef IN (SELECT SubscriberId FROM Subscriber WHERE BlogRef = :blogId AND LOWER(SubscriberEmail) = :email)", params);
-		queryExecute("UPDATE Comment SET Subscribe = 0 WHERE BlogRef = :blogId AND PostRef = :postId AND CommenterRef IN (SELECT CommenterId FROM Commenter WHERE LOWER(Email) = :email)", params);
+		queryExecute("UPDATE Comment SET Subscribe = #application.sqlFalse# WHERE BlogRef = :blogId AND PostRef = :postId AND CommenterRef IN (SELECT CommenterId FROM Commenter WHERE LOWER(Email) = :email)", params);
 	}
 	return true;
 }
@@ -1277,7 +1277,7 @@ private void function removeMember(required numeric memberId, required string em
 		if (arguments.stopEmails) {
 			queryExecute("DELETE FROM PostSubscriber WHERE SubscriberRef IN (SELECT SubscriberId FROM Subscriber WHERE BlogRef = :blogId AND LOWER(SubscriberEmail) = :email)", params);
 			queryExecute("DELETE FROM Subscriber WHERE BlogRef = :blogId AND LOWER(SubscriberEmail) = :email", params);
-			queryExecute("UPDATE Comment SET Subscribe = 0 WHERE BlogRef = :blogId AND CommenterRef IN (SELECT CommenterId FROM Commenter WHERE LOWER(Email) = :email)", params);
+			queryExecute("UPDATE Comment SET Subscribe = #application.sqlFalse# WHERE BlogRef = :blogId AND CommenterRef IN (SELECT CommenterId FROM Commenter WHERE LOWER(Email) = :email)", params);
 		}
 		queryExecute("DELETE FROM BlogMember WHERE BlogRef = :blogId AND MemberId = :memberId", params);
 	}
@@ -1552,7 +1552,7 @@ public struct function adminDeletePerson(required string email) output="false" h
 			WHERE LOWER(Email) = :email AND WebFormRef IN (SELECT WebFormId FROM WebForm WHERE BlogRef = :blogId)", params);
 		queryExecute("DELETE FROM PostSubscriber WHERE SubscriberRef IN (SELECT SubscriberId FROM Subscriber WHERE BlogRef = :blogId AND LOWER(SubscriberEmail) = :email)", params);
 		queryExecute("DELETE FROM Subscriber WHERE BlogRef = :blogId AND LOWER(SubscriberEmail) = :email", params);
-		queryExecute("UPDATE Comment SET Subscribe = 0 WHERE BlogRef = :blogId AND CommenterRef IN (SELECT CommenterId FROM Commenter WHERE LOWER(Email) = :email)", params);
+		queryExecute("UPDATE Comment SET Subscribe = #application.sqlFalse# WHERE BlogRef = :blogId AND CommenterRef IN (SELECT CommenterId FROM Commenter WHERE LOWER(Email) = :email)", params);
 		queryExecute("DELETE FROM MemberLoginToken WHERE BlogRef = :blogId AND LOWER(Email) = :email", params);
 		try {
 			queryExecute("DELETE FROM PersonCard WHERE BlogRef = :blogId AND LOWER(Email) = :email", params);
@@ -1941,7 +1941,7 @@ public array function getTrustedCommenters() output="false" hint="The Trusted Co
 		rows = queryExecute("
 			SELECT t.MemberRef, t.Added, t.AddedBy, m.Name, m.Email, m.Status,
 				(SELECT COUNT(*) FROM Comment c INNER JOIN Commenter r ON r.CommenterId = c.CommenterRef
-				 WHERE c.BlogRef = t.BlogRef AND LOWER(r.Email) = LOWER(m.Email) AND c.DatePosted >= t.Added AND c.Approved = 1) AS CommentCount
+				 WHERE c.BlogRef = t.BlogRef AND LOWER(r.Email) = LOWER(m.Email) AND c.DatePosted >= t.Added AND c.Approved = #application.sqlTrue#) AS CommentCount
 			FROM TrustedCommenter t INNER JOIN BlogMember m ON m.MemberId = t.MemberRef
 			WHERE t.BlogRef = :blogId
 			ORDER BY t.Added DESC", params);

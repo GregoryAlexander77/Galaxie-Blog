@@ -75,8 +75,8 @@ component displayName="CommentReactions" output="false" hint="Comment reactions 
 		var memberRef = { value = arguments.memberId, cfsqltype = "cf_sql_integer", null = arguments.memberId lte 0 };
 		var userRef = { value = arguments.userId, cfsqltype = "cf_sql_integer", null = arguments.userId lte 0 };
 		ensureTable();
-		comment = queryExecute("SELECT CommentId FROM Comment WHERE CommentId = :id AND BlogRef = :blogId AND Approved = 1
-			AND (Remove = 0 OR Remove IS NULL) AND (Spam = 0 OR Spam IS NULL)",
+		comment = queryExecute("SELECT CommentId FROM Comment WHERE CommentId = :id AND BlogRef = :blogId AND Approved = #application.sqlTrue#
+			AND (Remove = #application.sqlFalse# OR Remove IS NULL) AND (Spam = #application.sqlFalse# OR Spam IS NULL)",
 			{ id = { value = arguments.commentId, cfsqltype = "cf_sql_integer" }, blogId = { value = blogId(), cfsqltype = "cf_sql_integer" } });
 		if (not comment.recordCount) { return result; }
 		lock name="galaxieCommentReaction_#arguments.commentId#_#arguments.visitorId#" type="exclusive" timeout="5" {
@@ -118,8 +118,8 @@ component displayName="CommentReactions" output="false" hint="Comment reactions 
 		rows = queryExecute("SELECT r.CommentRef, r.Date, c.PostRef, c.Comment, p.Title, cm.FullName AS CommenterName
 			FROM CommentRating r JOIN Comment c ON c.CommentId = r.CommentRef JOIN Post p ON p.PostId = c.PostRef
 			LEFT JOIN Commenter cm ON cm.CommenterId = c.CommenterRef
-			WHERE r.BlogRef = :blogId AND r.MemberRef = :memberId AND r.Vote > 0 AND c.Approved = 1
-				AND (c.Remove = 0 OR c.Remove IS NULL) AND (c.Spam = 0 OR c.Spam IS NULL) AND (p.Remove = 0 OR p.Remove IS NULL)
+			WHERE r.BlogRef = :blogId AND r.MemberRef = :memberId AND r.Vote > 0 AND c.Approved = #application.sqlTrue#
+				AND (c.Remove = #application.sqlFalse# OR c.Remove IS NULL) AND (c.Spam = #application.sqlFalse# OR c.Spam IS NULL) AND (p.Remove = #application.sqlFalse# OR p.Remove IS NULL)
 			ORDER BY r.Date DESC",
 			{ blogId = { value = blogId(), cfsqltype = "cf_sql_integer" }, memberId = { value = arguments.memberId, cfsqltype = "cf_sql_integer" } });
 		cfloop(query="rows") {
@@ -140,7 +140,7 @@ component displayName="CommentReactions" output="false" hint="Comment reactions 
 		}
 		if (isNumeric(arguments.visitorId)) {
 			rows = queryExecute("SELECT r.PostRef, r.Date, p.Title FROM PostRating r JOIN Post p ON p.PostId = r.PostRef
-				WHERE r.AnonymousUserRef = :visitor AND r.Helpful = 1 AND p.BlogRef = :blogId AND (p.Remove = 0 OR p.Remove IS NULL)
+				WHERE r.AnonymousUserRef = :visitor AND r.Helpful = #application.sqlTrue# AND p.BlogRef = :blogId AND (p.Remove = #application.sqlFalse# OR p.Remove IS NULL)
 				ORDER BY r.Date DESC",
 				{ visitor = { value = arguments.visitorId, cfsqltype = "cf_sql_integer" }, blogId = { value = blogId(), cfsqltype = "cf_sql_integer" } });
 			seen = {};
@@ -169,7 +169,7 @@ component displayName="CommentReactions" output="false" hint="Comment reactions 
 				  memberId = { value = arguments.memberId, cfsqltype = "cf_sql_integer" }, visitor = visitor });
 			return true;
 		} else if (arguments.kind eq "post" and isNumeric(arguments.visitorId)) {
-			queryExecute("DELETE FROM PostRating WHERE PostRef = :id AND AnonymousUserRef = :visitor AND Helpful = 1",
+			queryExecute("DELETE FROM PostRating WHERE PostRef = :id AND AnonymousUserRef = :visitor AND Helpful = #application.sqlTrue#",
 				{ id = { value = arguments.id, cfsqltype = "cf_sql_integer" }, visitor = visitor });
 			return true;
 		}

@@ -344,7 +344,7 @@ public array function getShopPages() output="false" hint="This blog's shop pages
 		rows = queryExecute("
 			SELECT s.PostRef, s.SettingValue, p.Title, p.PostAlias, p.DatePosted, p.Released
 			FROM BlogEventSetting s INNER JOIN Post p ON p.PostId = s.PostRef
-			WHERE s.BlogRef = :blogId AND s.SettingName = 'shopOffer' AND p.Remove = 0
+			WHERE s.BlogRef = :blogId AND s.SettingName = 'shopOffer' AND p.Remove = #application.sqlFalse#
 			ORDER BY p.Title", { blogId = { value = blogId(), cfsqltype = "cf_sql_integer" } });
 	} catch (any cfcatch) {return pages;}
 	cfloop(query="rows") {

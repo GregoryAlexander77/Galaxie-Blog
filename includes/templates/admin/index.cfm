@@ -56,8 +56,8 @@ at most once a day, one at a time, in the background. --->
 	try {
 		adminHomeCountQuery = queryExecute("
 		SELECT
-			(SELECT COUNT(*) FROM Post WHERE BlogRef = :blogId AND IsPage = 0 AND Remove = 0) AS PostCount,
-			(SELECT COUNT(*) FROM Post WHERE BlogRef = :blogId AND IsPage = 1 AND Remove = 0) AS PageCount,
+			(SELECT COUNT(*) FROM Post WHERE BlogRef = :blogId AND IsPage = #application.sqlFalse# AND Remove = #application.sqlFalse#) AS PostCount,
+			(SELECT COUNT(*) FROM Post WHERE BlogRef = :blogId AND IsPage = #application.sqlTrue# AND Remove = #application.sqlFalse#) AS PageCount,
 			(SELECT COUNT(*) FROM PageCollection WHERE BlogRef = :blogId) AS CollectionCount,
 			(SELECT COUNT(*) FROM WebForm WHERE BlogRef = :blogId) AS FormCount,
 			(SELECT COUNT(*) FROM BlogEvent WHERE BlogRef = :blogId) AS EventCount,
@@ -826,8 +826,8 @@ for the passkey prompt above. --->
 						try {
 							homeStatusQuery = queryExecute("
 							SELECT
-								(SELECT COUNT(*) FROM Comment WHERE BlogRef = :blogId AND Approved = 0 AND (Remove = 0 OR Remove IS NULL) AND (Spam = 0 OR Spam IS NULL)) AS CommentCount,
-								(SELECT COUNT(*) FROM ErrorLog WHERE Date >= :dayAgo AND (Resolved = 0 OR Resolved IS NULL)) AS ErrorCount,
+								(SELECT COUNT(*) FROM Comment WHERE BlogRef = :blogId AND Approved = #application.sqlFalse# AND (Remove = #application.sqlFalse# OR Remove IS NULL) AND (Spam = #application.sqlFalse# OR Spam IS NULL)) AS CommentCount,
+								(SELECT COUNT(*) FROM ErrorLog WHERE Date >= :dayAgo AND (Resolved = #application.sqlFalse# OR Resolved IS NULL)) AS ErrorCount,
 								(SELECT COUNT(*) FROM WebFormSubmission s JOIN WebForm f ON f.WebFormId = s.WebFormRef WHERE f.BlogRef = :blogId AND s.Created >= :weekAgo) AS SubmissionCount,
 								(SELECT COUNT(*) FROM Booking WHERE BlogRef = :blogId AND Created >= :weekAgo) AS BookingCount",
 							{ blogId = { value = application.BlogDbObj.getBlogId(), cfsqltype = "cf_sql_integer" },

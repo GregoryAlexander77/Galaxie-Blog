@@ -392,7 +392,7 @@ public array function getSuggestions(required string iconList, required string l
 	// 3. Comments waiting
 	if (listFindNoCase(arguments.iconList, "Comments")) {
 		try {
-			q = queryExecute("SELECT COUNT(*) AS N, MAX(CommentId) AS Newest FROM Comment WHERE BlogRef = :blogId AND Approved = 0 AND (Remove = 0 OR Remove IS NULL) AND (Spam = 0 OR Spam IS NULL)",
+			q = queryExecute("SELECT COUNT(*) AS N, MAX(CommentId) AS Newest FROM Comment WHERE BlogRef = :blogId AND Approved = #application.sqlFalse# AND (Remove = #application.sqlFalse# OR Remove IS NULL) AND (Spam = #application.sqlFalse# OR Spam IS NULL)",
 				{ blogId = { value = blogId, cfsqltype = "cf_sql_integer" } }, { datasource = application.dsn });
 			if (val(q.N)) {
 				arrayAppend(list, { kind: "comments", label: "Approve " & q.N & (q.N eq 1 ? " comment" : " comments"), detail: "Readers are waiting",
@@ -441,7 +441,7 @@ public array function getSuggestions(required string iconList, required string l
 			seen = isDate(seen) ? parseDateTime(seen) : dateAdd("d", -1, now());
 			q = queryExecute("
 				SELECT COUNT(DISTINCT e.ErrorMessage) AS N, MAX(e.ErrorLogId) AS Newest FROM ErrorLog e
-				WHERE e.Date > :seen AND (e.Resolved = 0 OR e.Resolved IS NULL)
+				WHERE e.Date > :seen AND (e.Resolved = #application.sqlFalse# OR e.Resolved IS NULL)
 				AND NOT EXISTS (SELECT 1 FROM ErrorLog o WHERE o.ErrorMessage = e.ErrorMessage AND o.Date <= :seen AND o.Date > :since)",
 				{ seen = { value = seen, cfsqltype = "cf_sql_timestamp" }, since = { value = dateAdd("d", -90, seen), cfsqltype = "cf_sql_timestamp" } }, { datasource = application.dsn });
 			broken = queryExecute("SELECT COUNT(*) AS N FROM ErrorLog WHERE Date > :hourAgo GROUP BY ErrorMessage HAVING COUNT(*) >= 20",
@@ -465,7 +465,7 @@ public array function getSuggestions(required string iconList, required string l
 			var ownOnly = application.blog.users.sessionPostRights().ownOnly;
 			q = queryExecute("
 				SELECT PostId, Title, DatePosted, Date FROM Post
-				WHERE " & (ownOnly ? "UserRef = " & val(session.userId ?: 0) & " AND " : "") & "BlogRef = :blogId AND (Released = 0 OR Released IS NULL) AND (Remove = 0 OR Remove IS NULL) AND Date >= :monthAgo
+				WHERE " & (ownOnly ? "UserRef = " & val(session.userId ?: 0) & " AND " : "") & "BlogRef = :blogId AND (Released = #application.sqlFalse# OR Released IS NULL) AND (Remove = #application.sqlFalse# OR Remove IS NULL) AND Date >= :monthAgo
 				ORDER BY Date DESC",
 				{ blogId = { value = blogId, cfsqltype = "cf_sql_integer" }, monthAgo = { value = dateAdd("d", -30, blogTime), cfsqltype = "cf_sql_timestamp" } }, { datasource = application.dsn });
 			cfloop(query="q") {
@@ -556,7 +556,7 @@ public struct function getReadingNow() output="false"
 	q = queryExecute("
 		SELECT v.AnonymousUserRef, v.Date, p.Title, v.VisitingHomePage
 		FROM VisitorLog v LEFT JOIN Post p ON p.PostId = v.PostRef LEFT JOIN AnonymousUser a ON a.AnonymousUserId = v.AnonymousUserRef
-		WHERE v.Date >= :since AND (a.IsBot = 0 OR a.IsBot IS NULL)
+		WHERE v.Date >= :since AND (a.IsBot = #application.sqlFalse# OR a.IsBot IS NULL)
 		ORDER BY v.Date DESC",
 		{ since = { value = dateAdd("n", -15, nowTime), cfsqltype = "cf_sql_timestamp" } }, { datasource = application.dsn, maxrows = 200 });
 	cfloop(query="q") {
@@ -582,7 +582,7 @@ private struct function buildTraffic() output="false"
 	var i = 0;
 	var sources = { "search": 0, "social": 0, "sites": 0, "direct": 0 };
 	var weekAgo = dateAdd("d", -7, nowTime);
-	var people = "(a.IsBot = 0 OR a.IsBot IS NULL)";
+	var people = "(a.IsBot = #application.sqlFalse# OR a.IsBot IS NULL)";
 	result = { "peopleThisWeek": 0, "peopleLastWeek": 0, "botsThisWeek": 0, "days": [], "topPosts": [], "sources": sources };
 
 	// This week and last week: each visitor counted once.
@@ -590,7 +590,7 @@ private struct function buildTraffic() output="false"
 		SELECT
 			COUNT(DISTINCT CASE WHEN v.Date >= :weekAgo AND #people# THEN v.AnonymousUserRef END) AS PeopleThisWeek,
 			COUNT(DISTINCT CASE WHEN v.Date < :weekAgo AND #people# THEN v.AnonymousUserRef END) AS PeopleLastWeek,
-			COUNT(DISTINCT CASE WHEN v.Date >= :weekAgo AND a.IsBot = 1 THEN v.AnonymousUserRef END) AS BotsThisWeek
+			COUNT(DISTINCT CASE WHEN v.Date >= :weekAgo AND a.IsBot = #application.sqlTrue# THEN v.AnonymousUserRef END) AS BotsThisWeek
 		FROM VisitorLog v LEFT JOIN AnonymousUser a ON a.AnonymousUserId = v.AnonymousUserRef
 		WHERE v.Date >= :twoWeeksAgo",
 		{ weekAgo = { value = weekAgo, cfsqltype = "cf_sql_timestamp" }, twoWeeksAgo = { value = dateAdd("d", -14, nowTime), cfsqltype = "cf_sql_timestamp" } }, { datasource = application.dsn });
@@ -682,7 +682,7 @@ public struct function getTrafficSources(numeric days="30", numeric anonymousUse
 	// One visitor, or one day for the Statistics summary: worked out each time, never kept.
 	var oneVisitor = arguments.anonymousUserId gt 0 or (isDate(arguments.fromDate) and isDate(arguments.toDate));
 	var cacheKey = "galaxieTrafficSources" & application.BlogDbObj.getBlogId() & "_" & int(arguments.days);
-	var where = "v.Date >= :since AND (a.IsBot = 0 OR a.IsBot IS NULL)";
+	var where = "v.Date >= :since AND (a.IsBot = #application.sqlFalse# OR a.IsBot IS NULL)";
 	var params = { since = { value = arguments.days gt 0 ? dateAdd("d", -int(arguments.days), nowTime) : createDate(1990, 1, 1), cfsqltype = "cf_sql_timestamp" } };
 	var sites = {};
 	var typePeople = { "Search": {}, "Social": {}, "Other site": {}, "Straight in": {} };
@@ -705,7 +705,7 @@ public struct function getTrafficSources(numeric days="30", numeric anonymousUse
 		return application[cacheKey].data;
 	}
 	if (isDate(arguments.fromDate) and isDate(arguments.toDate)) {
-		where = "v.Date >= :since AND v.Date < :until AND (a.IsBot = 0 OR a.IsBot IS NULL)";
+		where = "v.Date >= :since AND v.Date < :until AND (a.IsBot = #application.sqlFalse# OR a.IsBot IS NULL)";
 		params = { since = { value = arguments.fromDate, cfsqltype = "cf_sql_timestamp" }, until = { value = arguments.toDate, cfsqltype = "cf_sql_timestamp" } };
 	} else if (oneVisitor) {
 		where = "v.AnonymousUserRef = :visitor";
@@ -843,7 +843,7 @@ public array function getMostRead() output="false"
 				SUM(CASE WHEN v.Date >= :weekAgo THEN 1 ELSE 0 END) AS WeekCount,
 				COUNT(*) AS MonthCount
 			FROM VisitorLog v LEFT JOIN AnonymousUser a ON a.AnonymousUserId = v.AnonymousUserRef
-			WHERE v.Date >= :monthAgo AND v.PostRef IS NOT NULL AND (a.IsBot = 0 OR a.IsBot IS NULL)
+			WHERE v.Date >= :monthAgo AND v.PostRef IS NOT NULL AND (a.IsBot = #application.sqlFalse# OR a.IsBot IS NULL)
 			GROUP BY v.PostRef) g
 		JOIN Post p ON p.PostId = g.PostRef
 		WHERE g.WeekCount > 0

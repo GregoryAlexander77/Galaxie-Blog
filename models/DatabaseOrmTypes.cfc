@@ -44,6 +44,22 @@ component displayname="DatabaseOrmTypes" output="false" hint="Sets the long text
 		}
 	};
 
+	/* 2026-12-20, PostgreSQL. Two things the entities say that only work on SQL Server and MySQL/MariaDB:
+	- generator="native": there it is the table's own counter (IDENTITY, AUTO_INCREMENT), but on PostgreSQL Hibernate makes one
+	  hibernate_sequence that every table shares, so the first rows of a new blog weren't 1, 2, 3 in each table (the installer
+	  needs them to be), and an INSERT written in plain SQL got no id at all. "identity" gives every table its own counter there.
+	- Names that are SQL keywords (Date, Comment, Map, Role, Alias...): Hibernate puts them in double quotes, and PostgreSQL then
+	  keeps their capitals, so a query written in plain SQL (Date, Comment) didn't find them; PostgreSQL makes every other name
+	  lower case. Those names are made lower case here, so plain SQL finds every table and column. (Oracle, later, makes them
+	  upper case: foldCase "upper".) */
+	variables.identifierRules = {
+		"postgre": { generator: "identity", foldCase: "lower" }
+	};
+
+	// SQL keywords that Hibernate quotes (the SQL standard's reserved words and PostgreSQL's own), as table or column names.
+	// More here than the entities use today, so a new column named like one is still found.
+	variables.keywords = "ABSOLUTE,ACTION,ADD,ADMIN,AFTER,AGGREGATE,ALIAS,ALL,ALLOCATE,ALTER,ANALYSE,ANALYZE,AND,ANY,ARE,ARRAY,AS,ASC,ASSERTION,ASYMMETRIC,AT,ATOMIC,AUTHORIZATION,BEFORE,BEGIN,BETWEEN,BIGINT,BINARY,BIT,BLOB,BOOLEAN,BOTH,BREADTH,BY,CACHE,CALL,CALLED,CASCADE,CASCADED,CASE,CAST,CATALOG,CHAR,CHARACTER,CHECK,CLASS,CLOB,CLOSE,COLLATE,COLLATION,COLLECT,COLUMN,COMMENT,COMMIT,COMPLETION,CONDITION,CONNECT,CONNECTION,CONSTRAINT,CONSTRAINTS,CONSTRUCTOR,CONTINUE,CORRESPONDING,CREATE,CROSS,CUBE,CURRENT,CURSOR,CYCLE,DATA,DATE,DAY,DEALLOCATE,DEC,DECIMAL,DECLARE,DEFAULT,DEFERRABLE,DEFERRED,DELETE,DEPTH,DEREF,DESC,DESCRIBE,DESCRIPTOR,DESTROY,DESTRUCTOR,DETERMINISTIC,DIAGNOSTICS,DICTIONARY,DISCONNECT,DISTINCT,DO,DOMAIN,DOUBLE,DROP,DYNAMIC,EACH,ELEMENT,ELSE,END,EQUALS,ESCAPE,EVERY,EXCEPT,EXCEPTION,EXEC,EXECUTE,EXISTS,EXTERNAL,FALSE,FETCH,FILTER,FIRST,FLOAT,FOR,FOREIGN,FOUND,FREE,FREEZE,FROM,FULL,FUNCTION,FUSION,GENERAL,GET,GLOBAL,GO,GOTO,GRANT,GROUP,GROUPING,HAVING,HOLD,HOST,HOUR,IDENTITY,IGNORE,ILIKE,IMMEDIATE,IN,INDICATOR,INITIALIZE,INITIALLY,INNER,INOUT,INPUT,INSENSITIVE,INSERT,INT,INTEGER,INTERSECT,INTERSECTION,INTERVAL,INTO,IS,ISNULL,ISOLATION,ITERATE,JOIN,KEY,LANGUAGE,LARGE,LAST,LATERAL,LEADING,LEFT,LESS,LEVEL,LIKE,LIMIT,LOCAL,LOCALTIME,LOCALTIMESTAMP,LOCATOR,MAP,MATCH,MEMBER,MERGE,METHOD,MINUTE,MODIFIES,MODIFY,MODULE,MONTH,MULTISET,NAMES,NATIONAL,NATURAL,NCHAR,NCLOB,NEW,NEXT,NO,NONE,NORMALIZE,NOT,NOTNULL,NULL,NUMERIC,OBJECT,OF,OFF,OFFSET,OLD,ON,ONLY,OPEN,OPERATION,OPTION,OR,ORDER,ORDINALITY,OUT,OUTER,OUTPUT,OVER,OVERLAPS,PAD,PARAMETER,PARAMETERS,PARTIAL,PARTITION,PATH,PLACING,POSTFIX,PRECISION,PREFIX,PREORDER,PREPARE,PRESERVE,PRIMARY,PRIOR,PRIVILEGES,PROCEDURE,PUBLIC,RANGE,READ,READS,REAL,RECURSIVE,REF,REFERENCES,REFERENCING,RELATIVE,RELEASE,RESTRICT,RESULT,RETURN,RETURNING,RETURNS,REVOKE,RIGHT,ROLE,ROLLBACK,ROLLUP,ROUTINE,ROW,ROWS,SAVEPOINT,SCHEMA,SCOPE,SCROLL,SEARCH,SECOND,SECTION,SELECT,SENSITIVE,SEQUENCE,SESSION,SET,SETS,SIMILAR,SIZE,SMALLINT,SOME,SPACE,SPECIFIC,SPECIFICTYPE,SQL,SQLEXCEPTION,SQLSTATE,SQLWARNING,START,STATE,STATEMENT,STATIC,STRUCTURE,SUBMULTISET,SYMMETRIC,SYSTEM,TABLE,TABLESAMPLE,TEMPORARY,TERMINATE,THAN,THEN,TIME,TIMESTAMP,TIMEZONE_HOUR,TIMEZONE_MINUTE,TO,TRAILING,TRANSACTION,TRANSLATION,TREAT,TRIGGER,TRUE,UNDER,UNION,UNIQUE,UNKNOWN,UNNEST,UPDATE,USAGE,USER,USING,VALUE,VALUES,VARCHAR,VARIABLE,VARYING,VERBOSE,VIEW,WHEN,WHENEVER,WHERE,WINDOW,WITH,WITHIN,WITHOUT,WORK,WRITE,YEAR,ZONE";
+
 	// Every value that the installer (or an older installer) may have saved as the databaseType, in lower case, and the flavor that it maps to.
 	variables.aliases = {
 		"sqlserver": "sqlServer",
@@ -104,19 +120,29 @@ component displayname="DatabaseOrmTypes" output="false" hint="Sets the long text
 		var original = "";
 		var updated = "";
 		var propertyPattern = "";
+		var entityNames = "";
 
 		// Leave the entities alone if we don't know the database.
 		if (not len(flavorName)) {
 			return changedFiles;
 		}
 
-		for (entityName in variables.longTextProperties) {
+		// The long text columns are in a few entities; the ids and the keyword names (PostgreSQL) are in all of them.
+		entityNames = structKeyList(variables.longTextProperties);
+		if (structKeyExists(variables.identifierRules, flavorName)) {
+			entityNames = "";
+			for (filePath in directoryList(arguments.entityDirectory, false, "name", "*.cfc")) {
+				entityNames = listAppend(entityNames, reReplaceNoCase(filePath, "\.cfc$", ""));
+			}
+		}
+
+		for (entityName in entityNames) {
 
 			filePath = arguments.entityDirectory & entityName & ".cfc";
 			cffile(action = "read", file = filePath, variable = "original", charset = "utf-8");
 			updated = original;
 
-			for (propertyName in variables.longTextProperties[entityName]) {
+			for (propertyName in variables.longTextProperties[entityName] ?: []) {
 
 				// The property starts with the name, followed by the ormtype and an optional sqltype. It is a script
 				// property (2026-12-09: the entities are in cfscript) or, in a copy changed by hand, a cfproperty tag.
@@ -131,11 +157,15 @@ component displayname="DatabaseOrmTypes" output="false" hint="Sets the long text
 
 			}
 
+			if (structKeyExists(variables.identifierRules, flavorName)) {
+				updated = applyIdentifierRules(updated, variables.identifierRules[flavorName]);
+			}
+
 			if (compare(original, updated) neq 0) {
 				try {
 					cffile(action = "write", file = filePath, output = updated, charset = "utf-8", addNewLine = false);
 				} catch (any cfcatch) {
-					throw(type = "GalaxieBlog.DatabaseOrmTypes", message = "Galaxie Blog needs to change the long text columns in #filePath# to work with your #flavorName# database, but the file could not be updated (#cfcatch.message#). Give the account that runs ColdFusion or Lucee permission to write to the #arguments.entityDirectory# folder.");
+					throw(type = "GalaxieBlog.DatabaseOrmTypes", message = "Galaxie Blog needs to change the entities in #filePath# to work with your #flavorName# database, but the file could not be updated (#cfcatch.message#). Give the account that runs ColdFusion or Lucee permission to write to the #arguments.entityDirectory# folder.");
 				}
 				arrayAppend(changedFiles, entityName & ".cfc");
 			}
@@ -144,6 +174,73 @@ component displayname="DatabaseOrmTypes" output="false" hint="Sets the long text
 
 		return changedFiles;
 
+	}
+
+	public string function applyIdentifierRules(required string source, required struct rules) output="false"
+			hint="One entity's source with its ids and its keyword names written for the database (see variables.identifierRules). Changes nothing that is already right, so it can run on every start." {
+
+		var result = arguments.source;
+		var statements = [];
+		var statement = "";
+		var changed = "";
+		var attributeName = "";
+		var value = "";
+		var name = "";
+		var fieldType = "";
+
+		// The table, on the component line.
+		value = reMatchNoCase('\btable="[^"]*"', result);
+		if (arrayLen(value)) {
+			changed = foldName(value[1], "table", arguments.rules.foldCase);
+			result = replace(result, value[1], changed, "one");
+		}
+
+		// Each property statement (the entities are in cfscript): its attributes, up to the semicolon after the last one.
+		statements = reMatchNoCase('\bproperty\s+name="[^"]*"(?:\s+[A-Za-z]+="[^"]*")*\s*;', result);
+		for (statement in statements) {
+			changed = statement;
+			if (reFindNoCase('\bfieldtype="id"', changed) and len(arguments.rules.generator)) {
+				changed = reReplaceNoCase(changed, '\bgenerator="native"', 'generator="#arguments.rules.generator#"');
+			}
+			for (attributeName in ["column", "fkcolumn", "inversejoincolumn", "linktable"]) {
+				value = reMatchNoCase('\b#attributeName#="[^"]*"', changed);
+				if (arrayLen(value)) {
+					changed = replace(changed, value[1], foldName(value[1], attributeName, arguments.rules.foldCase), "one");
+				}
+			}
+			// A plain column without a column attribute is named after the property.
+			name = reReplaceNoCase(statement, '^.*?\bname="([^"]*)".*$', "\1");
+			fieldType = reFindNoCase('\bfieldtype="', changed) ? lCase(reReplaceNoCase(changed, '^.*?\bfieldtype="([^"]*)".*$', "\1")) : "column";
+			if (not reFindNoCase('\bcolumn="', changed) and listFindNoCase("id,column", fieldType) and isKeyword(name)) {
+				changed = reReplace(changed, '\s*;$', ' column="#foldIdentifier(name, arguments.rules.foldCase)#";');
+			}
+			if (compare(changed, statement) neq 0) {
+				result = replace(result, statement, changed, "one");
+			}
+		}
+
+		return result;
+
+	}
+
+	private string function foldName(required string attribute, required string attributeName, required string foldCase) output="false" {
+		var value = reReplaceNoCase(arguments.attribute, '^[^"]*"([^"]*)"$', "\1");
+		if (not isKeyword(value)) {
+			return arguments.attribute;
+		}
+		return arguments.attributeName & '="' & foldIdentifier(value, arguments.foldCase) & '"';
+	}
+
+	private string function foldIdentifier(required string value, required string foldCase) output="false" {
+		return arguments.foldCase eq "upper" ? uCase(arguments.value) : lCase(arguments.value);
+	}
+
+	public boolean function isKeyword(required string name) output="false" hint="Whether Hibernate puts this table or column name in quotes." {
+		return listFindNoCase(variables.keywords, arguments.name) gt 0;
+	}
+
+	public boolean function hasIdentifierRules(required string flavorName) output="false" hint="Whether the entities are changed for this database beyond their long text columns (PostgreSQL)." {
+		return structKeyExists(variables.identifierRules, arguments.flavorName);
 	}
 
 }

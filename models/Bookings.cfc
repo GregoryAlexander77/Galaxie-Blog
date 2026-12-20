@@ -1507,7 +1507,7 @@ public numeric function sendDueReminders() output="false" hint="Emails a reminde
 	var nowInstant = createObject("java", "java.time.Instant").now();
 	var rows = queryExecute("
 		SELECT b.BookingId, b.StartUtc, t.ReminderHours FROM Booking b INNER JOIN BookingType t ON t.BookingTypeId = b.BookingTypeRef
-		WHERE b.BlogRef = :blogId AND b.Status = 'confirmed' AND (b.ReminderSent IS NULL OR b.ReminderSent = 0) AND t.ReminderHours > 0
+		WHERE b.BlogRef = :blogId AND b.Status = 'confirmed' AND (b.ReminderSent IS NULL OR b.ReminderSent = #application.sqlFalse#) AND t.ReminderHours > 0
 	", { blogId = { value = application.BlogDbObj.getBlogId(), cfsqltype = "cf_sql_integer" } });
 	var startInstant = "";
 	var entity = "";
@@ -1704,7 +1704,7 @@ public array function getBookingPages() output="false" hint="This blog's booking
 		rows = queryExecute("
 			SELECT s.PostRef, s.SettingValue, p.Title, p.PostAlias, p.DatePosted, p.Released
 			FROM BlogEventSetting s INNER JOIN Post p ON p.PostId = s.PostRef
-			WHERE s.BlogRef = :blogId AND s.SettingName = 'bookingOffer' AND p.Remove = 0
+			WHERE s.BlogRef = :blogId AND s.SettingName = 'bookingOffer' AND p.Remove = #application.sqlFalse#
 			ORDER BY p.Title", { blogId = { value = application.BlogDbObj.getBlogId(), cfsqltype = "cf_sql_integer" } });
 	} catch (any cfcatch) {
 		// No settings table yet (it is made the first time a setting is saved): no booking pages.

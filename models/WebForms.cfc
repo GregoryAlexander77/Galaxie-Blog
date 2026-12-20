@@ -387,8 +387,8 @@ private struct function starterField(required string label, required string fiel
 
 public array function getForms() output="false" hint="Every form of this blog, newest first, with its number of fields and submissions." {
 	var data = queryExecute("
-		SELECT f.WebFormId, f.Title, f.Alias, CASE WHEN f.Active = 1 THEN 1 ELSE 0 END AS Active,
-			CASE WHEN f.PublicList = 1 THEN 1 ELSE 0 END AS PublicList, f.Created,
+		SELECT f.WebFormId, f.Title, f.Alias, CASE WHEN f.Active = #application.sqlTrue# THEN 1 ELSE 0 END AS Active,
+			CASE WHEN f.PublicList = #application.sqlTrue# THEN 1 ELSE 0 END AS PublicList, f.Created,
 			(SELECT COUNT(*) FROM WebFormField ff WHERE ff.WebFormRef = f.WebFormId) AS FieldCount,
 			(SELECT COUNT(*) FROM WebFormSubmission fs WHERE fs.WebFormRef = f.WebFormId) AS SubmissionCount,
 			(SELECT MAX(fs.Created) FROM WebFormSubmission fs WHERE fs.WebFormRef = f.WebFormId) AS LastSubmission
@@ -1007,7 +1007,7 @@ private array function existingPostIds(required array postIds) output="false" hi
 	if (not arrayLen(wanted)) {
 		return kept;
 	}
-	rows = queryExecute("SELECT PostId FROM Post WHERE PostId IN (:ids) AND BlogRef = :blogId AND (Remove IS NULL OR Remove = 0)", {
+	rows = queryExecute("SELECT PostId FROM Post WHERE PostId IN (:ids) AND BlogRef = :blogId AND (Remove IS NULL OR Remove = #application.sqlFalse#)", {
 		ids = { value = arrayToList(wanted), cfsqltype = "cf_sql_integer", list = true },
 		blogId = { value = application.BlogDbObj.getBlogId(), cfsqltype = "cf_sql_integer" } });
 	cfloop(query="rows") {
@@ -1025,7 +1025,7 @@ public array function getPostChoices() output="false" hint="Every post and page 
 	var posts = [];
 	var rows = queryExecute("
 		SELECT PostId, Title, Released FROM Post
-		WHERE BlogRef = :blogId AND (Remove IS NULL OR Remove = 0)
+		WHERE BlogRef = :blogId AND (Remove IS NULL OR Remove = #application.sqlFalse#)
 		ORDER BY Title
 	", { blogId = { value = application.BlogDbObj.getBlogId(), cfsqltype = "cf_sql_integer" } });
 	cfloop(query="rows") {
@@ -1039,7 +1039,7 @@ public array function getShowOnPosts(required numeric webFormId) output="false" 
 	var rows = queryExecute("
 		SELECT p.PostId, p.Title, p.Released
 		FROM WebFormPost wp INNER JOIN Post p ON p.PostId = wp.PostRef
-		WHERE wp.WebFormRef = :id AND p.BlogRef = :blogId AND (p.Remove IS NULL OR p.Remove = 0)
+		WHERE wp.WebFormRef = :id AND p.BlogRef = :blogId AND (p.Remove IS NULL OR p.Remove = #application.sqlFalse#)
 		ORDER BY wp.WebFormPostId
 	", { id = { value = arguments.webFormId, cfsqltype = "cf_sql_integer" }, blogId = { value = application.BlogDbObj.getBlogId(), cfsqltype = "cf_sql_integer" } });
 	cfloop(query="rows") {
@@ -1054,7 +1054,7 @@ public array function getPlacementsForPost(required numeric postId) output="fals
 	var rows = queryExecute("
 		SELECT f.Alias, f.Title, f.ShowOnMode, f.PublicList
 		FROM WebFormPost wp INNER JOIN WebForm f ON f.WebFormId = wp.WebFormRef
-		WHERE wp.PostRef = :postId AND f.BlogRef = :blogId AND f.Active = 1
+		WHERE wp.PostRef = :postId AND f.BlogRef = :blogId AND f.Active = #application.sqlTrue#
 		ORDER BY wp.WebFormPostId
 	", { postId = { value = arguments.postId, cfsqltype = "cf_sql_integer" }, blogId = { value = application.BlogDbObj.getBlogId(), cfsqltype = "cf_sql_integer" } });
 	cfloop(query="rows") {
