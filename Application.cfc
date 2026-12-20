@@ -1177,7 +1177,6 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 		if (structKeyExists(application, "blogSettingsCopied") and not request.blogRowsJustLoaded and not (isDefined("request.blogJustInstalled") and request.blogJustInstalled) and not isDefined("URL.init") and not isDefined("URL.reinit")) {
 			return;
 		}
-		application.blogSettingsCopied = now();
 
 		//****************************************************************************************
 		//		JQuery CDN
@@ -1422,6 +1421,9 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 		application.parentSiteLink = application.BlogDbObj.getBlogParentSiteUrl();
 		// application.parentSiteLink = urlParts[1] & urlParts[2];
 
+		// Last (2026-12-20): set first, a first request that stopped halfway, or another visitor during the start, left pages without
+		// these settings until a reinit.
+		application.blogSettingsCopied = now();
 	}
 
 	private void function detectDevice() {
