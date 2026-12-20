@@ -7,6 +7,9 @@
 
 /* Built: a tab row, then the chosen tab. The title is in the tab row now, so not repeated in the tab. */
 .galaxieTabs.galaxieTabsReady { display: block; padding: 0; border-width: 0; background: none; }
+/* Its own layer (2026-12-19): Kendo lifts the chosen tab (.k-tab-on-top, z-index 1), which drew it over the fixed menu at the top of
+   the page (also z-index 1) when scrolling. Inside a layer of z-index 0, the tab still sits on its own panel but under the menu. */
+.galaxieTabs.galaxieTabsReady { position: relative; z-index: 0; }
 .galaxieTabs.galaxieTabsReady > .galaxieTabsList { display: flex; flex-wrap: wrap; margin: 0; padding: 0; list-style: none; }
 .galaxieTabs.galaxieTabsReady > .galaxieTabsList > .k-item { cursor: pointer; list-style: none; }
 .galaxieTabs.galaxieTabsReady > .galaxieTabsList > .k-item > .k-link { display: block; padding: .5em 1em; }
