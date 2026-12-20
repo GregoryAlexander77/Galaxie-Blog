@@ -106,6 +106,10 @@
 							cfinvokeargument(name="postId", value=postId);
 						}
 					}
+					// Visitor paths (2026-12-20): while they are on, the page's address too (a category, a tag, a search, a page).
+					if (isNumeric(visitorLog ?: "") and visitorLog gt 0) {
+						application.blog.getVisitorPaths().recordPage(visitorLog, application.blog.currentRequestUri() & (len(cgi.query_string) ? "?" & cgi.query_string : ""));
+					}
 				</cfscript>
 				<cfcatch type="any">
 					Error saving visitor log

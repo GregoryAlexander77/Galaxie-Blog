@@ -6,7 +6,8 @@ component displayName="Visitors" extends="ApiBase" output="false" hint="The visi
 		home="false",
 		referrer="" hint="document.referrer: where the visitor came from.",
 		screenWidth="",
-		screenHeight=""
+		screenHeight="",
+		page="" hint="location.pathname + location.search: the page's address, kept while Visitor paths are on (2026-12-20)."
 	) returnformat="json" output="false"
 			hint="A first visit, sent by the visitor's browser once the page has loaded (2026-11-19, includes/templates/core/visitorTracking.cfm and tailEndScripts.cfm): saves the visitor, sets the gauid cookie and logs the visit. A request without the cookie writes nothing on the server any more, so bots that don't run JavaScript leave no rows. Returns { recorded }." {
 		var response = { "recorded": false };
@@ -49,6 +50,9 @@ component displayName="Visitors" extends="ApiBase" output="false" hint="The visi
 			local.visitorLogArgs.visitingHomePage = isBoolean(arguments.home) and arguments.home;
 			if (isNumeric(arguments.postId) and arguments.postId gt 0) { local.visitorLogArgs.postId = int(arguments.postId); }
 			local.visitorLogId = application.blog.visitors.saveVisitorLog(argumentCollection = local.visitorLogArgs);
+			if (len(arguments.page) and left(arguments.page, 1) eq "/") {
+				application.blog.getVisitorPaths().recordPage(val(local.visitorLogId), left(arguments.page, 500));
+			}
 			response[ "recorded" ] = len(anonymousUserId) gt 0;
 		} catch (any cfcatch) {
 			cflog(file="galaxieBlogErrors", type="warning", text="recordFirstVisit: #cfcatch.message#");

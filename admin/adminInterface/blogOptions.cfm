@@ -64,6 +64,8 @@
 		}
 		// Live Updates (2026-11-07) - see blog.cfc getLiveUpdates.
 		liveUpdateSettings = application.blog.visitors.getLiveUpdates();
+		// Visitor paths (2026-12-20) - see models/services/VisitorPaths.cfc.
+		visitorPathSettings = application.blog.getVisitorPaths().getSettings();
 		paymentCurrencies = application.payments.getCurrencies();
 		paymentStatus = application.payments.getStatus();
 		// The azureMapsApiKey is a new variable and it may be null.
@@ -655,7 +657,7 @@
 	<!--- Section order (2026-10-15): set-up first (Kendo, media, email, payments), then optional services, retired ones last.
 	2026-11-11 (owner): Say Hello and cfblogs.org first, so a blog that was updated rather than installed sees it; Admin Home next.
 	2026-12-14 (owner): the rest in this order: Search and Analytics, Sharing, Your profiles (yourProfiles.cfm), Subscriber Email, Member Accounts, Payments, Media
-	Uploads, Live Updates, Logging, Jquery Location and Kendo UI, then the libraries. Sections are found by their titles, not their place. --->
+	Uploads, Live Updates, Logging, Visitor Paths (2026-12-20), Jquery Location and Kendo UI, then the libraries. Sections are found by their titles, not their place. --->
 	<ul id="blogOptionsPanelBar">
 	<!---//***********************************************************************************************
 						Say hello (2026-11-04, owner)
@@ -1990,6 +1992,46 @@
 		</table>
 	</div>
 	</div>		
+	</li>
+
+	<!--- Visitor paths (2026-12-20, owner: "track the paths of an individual user by ip ... we could have a flag to turn it off too").
+	Saved with the rest of Blog Options (saveBlogOptions, visitorPathsPosted); see models/services/VisitorPaths.cfc. --->
+	<li>
+		Visitor Paths
+	<div class="k-content">
+	<div style="padding: 15px;">
+		<input type="hidden" name="visitorPathsPosted" value="1">
+		<cfset blockClass = HtmlUtilsObj.getKendoClass('')>
+		<table id="visitorPathsTable" align="center" class="k-content adminBlocks" width="100%" cellpadding="5" cellspacing="0" style="table-layout: fixed">
+		<colgroup><col style="width: 20%"><col></colgroup>
+		<cfoutput>
+		  <tr>
+			<td colspan="2" class="#blockClass#">Follow one visitor through the site: their visits split into sessions, each page in order with its time, where they came from and where they left. Find them from their details in the Visitor Log, or by IP address (Logs, Visitor Paths). While this is on, the address of every page is kept with each visit too (a category, a tag, a search, a page), for as long as the visitor log keeps the visit. Only people who may open the Visitor Log see paths, and IP addresses are shown masked until asked for.</td>
+		  </tr>
+		  <tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+		  <tr>
+			<td class="#blockClass#" align="right"><label for="visitorPaths">Visitor paths:</label></td>
+			<td class="#blockClass#"><input type="checkbox" class="k-checkbox" id="visitorPaths" name="visitorPaths" value="1"<cfif visitorPathSettings.on> checked</cfif>> <label for="visitorPaths">Keep and show visitor paths</label><span class="k-form-hint"> Off: nothing more is kept than the visitor log keeps now, and the paths are hidden. Turning it off deletes nothing.</span></td>
+		  </tr>
+		  <cfset blockClass = HtmlUtilsObj.getKendoClass(blockClass)>
+		  <tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+		  <tr>
+			<td colspan="2" class="#blockClass#">IP addresses are personal data (the GDPR, for example). The blog can mask the stored address of a visitor who hasn't been back for a while: 203.0.113.45 becomes 203.0.113.x. Their path still shows; the address can't be searched for any more. Banned addresses are never masked.</td>
+		  </tr>
+		  <tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+		  <tr>
+			<td class="#blockClass#" align="right"><label for="visitorPathsMaskDays">Mask IP addresses after:</label></td>
+			<td class="#blockClass#"><select id="visitorPathsMaskDays" name="visitorPathsMaskDays"><cfloop list="0,7,30,90,180,365" index="maskChoice"><option value="#maskChoice#"<cfif visitorPathSettings.maskDays eq maskChoice> selected</cfif>>#maskChoice eq 0 ? "Never" : maskChoice & " days"#</option></cfloop></select><span class="k-form-hint"> without a visit</span></td>
+		  </tr>
+		  <cfset blockClass = HtmlUtilsObj.getKendoClass(blockClass)>
+		  <tr class="blockSpacer"><td colspan="2" class="border #blockClass#"></td></tr>
+		  <tr>
+			<td colspan="2" class="#blockClass#"><strong>For your privacy policy</strong> (while this is on), for example: "When you visit this site we keep your IP address, your browser, the pages you open and the site that sent you, for #application.monthsToRetainVisitorLog# months, to keep the site secure and to see how it is read. Only the site's administrators can see them<cfif visitorPathSettings.maskDays gt 0>, and the address is shortened after #visitorPathSettings.maskDays# days without a visit</cfif>. Write to us to ask what we keep about you or to have it deleted."</td>
+		  </tr>
+		</cfoutput>
+		</table>
+	</div>
+	</div>
 	</li>
 
 	<li>

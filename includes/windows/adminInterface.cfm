@@ -1278,6 +1278,11 @@ charts with Kendo UI Professional, Chart.js otherwise. optArgs is the days to op
 <cfcase value=138>
 	<cfinclude template="../../admin/adminInterface/statistics.cfm">
 </cfcase>
+<!--- 150 Visitor paths (2026-12-20, owner): one visitor's visits, or everyone's on an IP address, as sessions. optArgs is the visitor's
+AnonymousUserId (empty: search by IP). Only while Visitor paths are on (Blog Options). See models/services/VisitorPaths.cfc. --->
+<cfcase value=150>
+	<cfinclude template="../../admin/adminInterface/visitorPaths.cfm">
+</cfcase>
 <!--- 119 Moving hero wizard (11-04, owner): the post's moving hero, one step at a time. optArgs is the postId. Opened from the Hero
 window (enclosureImageEditor.cfm galaxieOpenMovingHero). --->
 <cfcase value=119>

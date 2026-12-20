@@ -447,6 +447,8 @@
 				<button id="errorLog" name="errorLog" class="k-button k-alt" type="button" title="Errors from this visitor's IP address" onClick="javascript:createAdminInterfaceWindow(59,#ipAddressId#)">Error Logs</button>
 			</cfif>
 			<button id="trafficSourcesButton" name="trafficSourcesButton" class="k-button k-alt" type="button" title="Show or hide the sites this visitor came from" onClick="javascript:showVisitorTrafficSources(this, #anonymousUserId#)">Traffic Sources</button>
+			<!--- Visitor paths (2026-12-20, owner): this visitor's visits as sessions, while they are on (Blog Options, Logging). --->
+			<cfif application.blog.getVisitorPaths().isOn()><button id="visitorPathButton" name="visitorPathButton" class="k-button k-alt" type="button" title="This visitor's visits as sessions, page by page" onClick="javascript:createAdminInterfaceWindow(150,#anonymousUserId#)">Path</button></cfif>
 			</cfoutput>
 			<!--- Traffic Sources (2026-10-25, owner): the sites this visitor came from (AdminHome.cfc getTrafficSources), shown here. --->
 			<div class="visitorTrafficSources" style="display: none; margin-top: 8px;"></div>
@@ -469,6 +471,8 @@
 				<button id="subscribedPages" name="subscribedPages" class="k-button k-alt" type="button" title="Subscriptions made from this visitor's IP address" onClick="javascript:createAdminInterfaceWindow(26,#ipAddressId#)">Subscribed Pages</button>
 			</cfif>
 			<button id="trafficSourcesButton" name="trafficSourcesButton" class="k-button k-alt" type="button" title="Show or hide the sites this visitor came from" onClick="javascript:showVisitorTrafficSources(this, #anonymousUserId#)">Traffic Sources</button>
+			<!--- Visitor paths (2026-12-20, owner): this visitor's visits as sessions, while they are on (Blog Options, Logging). --->
+			<cfif application.blog.getVisitorPaths().isOn()><button id="visitorPathButton" name="visitorPathButton" class="k-button k-alt" type="button" title="This visitor's visits as sessions, page by page" onClick="javascript:createAdminInterfaceWindow(150,#anonymousUserId#)">Path</button></cfif>
 			</cfoutput>
 			<!--- Traffic Sources (2026-10-25, owner): the sites this visitor came from (AdminHome.cfc getTrafficSources), shown here. --->
 			<div class="visitorTrafficSources" style="display: none; margin-top: 8px;"></div>

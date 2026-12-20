@@ -757,6 +757,9 @@ component displayName="Settings" extends="ApiBase" output="false" hint="Blog opt
 		any upNextCard2 = "",
 		any upNextCard3 = "",
 		any liveUpdatesPosted = "",
+		any visitorPathsPosted = "",
+		any visitorPaths = "",
+		any visitorPathsMaskDays = "0",
 		any liveUpdates = "",
 		any liveUpdatesSeconds = "30",
 		any sharePosted = "",
@@ -1008,6 +1011,10 @@ component displayName="Settings" extends="ApiBase" output="false" hint="Blog opt
 				application.events.setSetting(0, "liveUpdates", arguments.liveUpdates eq "1" ? "1" : "0");
 				application.events.setSetting(0, "liveUpdatesSeconds", isNumeric(arguments.liveUpdatesSeconds) ? max(10, min(600, int(arguments.liveUpdatesSeconds))) : 30);
 				structDelete(application, "galaxieLiveUpdates");
+			}
+			// Visitor paths (2026-12-20): on or off, and after how many days without a visit an IP address is masked (0 never).
+			if (len(arguments.visitorPathsPosted)) {
+				application.blog.getVisitorPaths().saveSettings(arguments.visitorPaths eq "1", isNumeric(arguments.visitorPathsMaskDays) ? int(arguments.visitorPathsMaskDays) : 0);
 			}
 			// Sharing (2026-11-23): the share buttons under posts (Sharing.cfc cleans each value).
 			if (len(arguments.sharePosted)) {

@@ -274,6 +274,17 @@ component displayName="Galaxie" output="true" hint="Galaxie Blog's main cfc. Han
 		return variables.documentsObj;
 	}
 
+	public any function getVisitorPaths() output="false" hint="Visitor paths (models/services/VisitorPaths.cfc, 2026-12-20), created on first use like getStatistics." {
+		if (not structKeyExists(variables, "visitorPathsObj")) {
+			lock name="galaxieVisitorPathsCreate_#application.applicationName#" type="exclusive" timeout="10" {
+				if (not structKeyExists(variables, "visitorPathsObj")) {
+					variables.visitorPathsObj = createObject("component", application.modelsComponentPath & ".services.VisitorPaths").init();
+				}
+			}
+		}
+		return variables.visitorPathsObj;
+	}
+
 	public any function getStatistics() output="false" hint="The Statistics window's numbers and the visitor log's daily summary (models/services/Statistics.cfc, 2026-12-17), created on first use like getAdminHome." {
 		if (not structKeyExists(variables, "statisticsObj")) {
 			lock name="galaxieStatisticsCreate_#application.applicationName#" type="exclusive" timeout="10" {

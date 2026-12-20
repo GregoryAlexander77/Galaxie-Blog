@@ -341,6 +341,13 @@ at most once a day, one at a time, in the background. --->
 		linkList = listAppend(linkList, "javascript:createAdminInterfaceWindow(138);");
 		imageList = listAppend(imageList, "/images/icons/statistics.png");
 	}
+	// Visitor paths (2026-12-20, owner): only while they are on (Blog Options, Logging). The Visitor Log's rights (EditUser).
+	if (application.blog.users.windowOpens(150) and application.blog.getVisitorPaths().isOn()) {
+		iconList = listAppend(iconList, 'VisitorPaths');
+		titleList = listAppend(titleList, 'Visitor Paths');
+		linkList = listAppend(linkList, "javascript:createAdminInterfaceWindow(150);");
+		imageList = listAppend(imageList, "/images/icons/visitorLog.gif");
+	}
 	// Email Log (2026-10-31, owner): what the blog sent. The same rights as the Error Log (EditUser).
 	if (application.blog.users.windowOpens(118)) {
 		iconList = listAppend(iconList, 'EmailLog');
@@ -759,7 +766,7 @@ for the passkey prompt above. --->
 						{ key: "tools", name: "Tools", image: "/images/icons/tools.gif", what: "File Manager, reload, refresh, import, export and updates", icons: "Files,ReloadOrm,RefreshSite,ImportData,BlogUpdate" },
 						/* Logs last (owner, 2026-10-20): Up next brings forward new errors and This week the visitors, so it is opened least.
 						Statistics (2026-12-17) first in it: the charts of what the logs hold. */
-						{ key: "logs", name: "Logs", image: "/images/icons/adminLog.gif", what: "What happened on the site", icons: "Statistics,ErrorLog,EmailLog,NotificationLog,AdminLog,MemberLog,VisitorLog,TrafficSources,reactionLog,SearchQuery" }
+						{ key: "logs", name: "Logs", image: "/images/icons/adminLog.gif", what: "What happened on the site", icons: "Statistics,ErrorLog,EmailLog,NotificationLog,AdminLog,MemberLog,VisitorLog,VisitorPaths,TrafficSources,reactionLog,SearchQuery" }
 					];
 						// A role that has only a few of a group's icons (2026-12-16): the card says which, instead of naming things the person
 						// doesn't have. Only one: the card takes its name. Not Tools, whose icons are few and say what they are.
