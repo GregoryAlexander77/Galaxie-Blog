@@ -1110,9 +1110,10 @@ component displayName="Comments" output="true" hint="Comments, replies, moderati
 		arguments.name = left(arguments.name,125);
 		arguments.email = left(arguments.email,125);
 		arguments.website = left(arguments.website,255);
-		// Automatically approve the comment if moderation is not turned on or if the user is logged in
-		if (not arguments.moderated or application.Udf.isLoggedIn()) {
-			approved = 1;
+		// Automatically approve a new comment if moderation is not turned on or if the user is logged in. Only a new one (2026-12-20):
+		// it also ran when the comment window saved, so unticking Approved there did nothing.
+		if (not len(arguments.commentId) and (not arguments.moderated or application.Udf.isLoggedIn())) {
+			arguments.approved = 1;
 		}
 		transaction {
 			// **********************************************************************************************
@@ -1188,7 +1189,8 @@ component displayName="Comments" output="true" hint="Comments, replies, moderati
 			local.wasApproved = not isNull(CommentDbObj.getApproved()) and isBoolean(CommentDbObj.getApproved()) and CommentDbObj.getApproved();
 			CommentDbObj.setApproved(arguments.approved);
 			CommentDbObj.setSpam(arguments.spam);
-			CommentDbObj.setRemove(arguments.remove);
+			// Spam is removed too (2026-12-20): the update below does it for all of the person's comments, but on Lucee this comment's own save came after it.
+			CommentDbObj.setRemove(arguments.remove or arguments.spam);
 			// Hide is not yet used. It is intended to allow the post to be seen by someone that is under a temporary ban without showing it to the general public. I am not yet there in my code.
 			CommentDbObj.setHide(0);
 			// Promote is not yet used.
@@ -1225,7 +1227,12 @@ component displayName="Comments" output="true" hint="Comments, replies, moderati
 				CommentDbObj = entityLoad("Comment", { CommentId = trim(arguments.commentId) }, "true" );
 				// Get all of the records for this user or commenter and set them to spam
 				// The object itself, not its id (2026-12-20): CommenterRef is mapped missingRowIgnored, so Hibernate 5 adds a join for its id, which an UPDATE can't have.
-				ormExecuteQuery("UPDATE Comment as Comment SET Comment.Spam = true, Comment.Remove = true WHERE Comment.CommenterRef = :commenter", { commenter = CommenterDbObj });
+				// A comment by one of the blog's users has no commenter (2026-12-20: marking it as spam stopped with an error).
+				if (isDefined("UserDbObj")) {
+					ormExecuteQuery("UPDATE Comment as Comment SET Comment.Spam = true, Comment.Remove = true WHERE Comment.UserRef = :user", { user = UserDbObj });
+				} else {
+					ormExecuteQuery("UPDATE Comment as Comment SET Comment.Spam = true, Comment.Remove = true WHERE Comment.CommenterRef = :commenter", { commenter = CommenterDbObj });
+				}
 			}
 			// cfif arguments.spam
 		}

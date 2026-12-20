@@ -802,7 +802,7 @@ component output="false" hint="The Statistics window's numbers: the daily summar
 		try {
 			switch (arguments.field) {
 				case "comments":
-					rows = ormExecuteQuery("SELECT c.DatePosted, c.CommentString, p.Title, p.PostId, cm.FullName FROM Comment c JOIN c.PostRef p LEFT JOIN c.CommenterRef cm WHERE c.DatePosted >= :since AND c.DatePosted < :until AND c.Approved = :yes ORDER BY c.DatePosted DESC", { since = since, until = until, yes = yes }, false, { maxresults = 200 });
+					rows = ormExecuteQuery("SELECT c.DatePosted, c.CommentString, p.Title, p.PostId, cm.FullName FROM Comment c JOIN c.PostRef p LEFT JOIN c.CommenterRef cm WHERE c.DatePosted >= :since AND c.DatePosted < :until AND c.Approved = :yes AND (c.Spam = :no OR c.Spam IS NULL) AND (c.Remove = :no OR c.Remove IS NULL) ORDER BY c.DatePosted DESC", { since = since, until = until, yes = yes, no = javaCast("boolean", false) }, false, { maxresults = 200 });
 					for (r in rows) {
 						arrayAppend(list, { "date": isDate(r[1]) ? dateTimeText(r[1]) : "", "text": left(trim(reReplace(toString(r[2] ?: ""), "<[^>]*>", " ", "all")), 160), "post": toString(r[3] ?: ""), "postId": val(r[4] ?: 0), "who": toString(r[5] ?: "") });
 					}
@@ -971,14 +971,14 @@ component output="false" hint="The Statistics window's numbers: the daily summar
 		return arguments.site;
 	}
 
-	private void function addEngagement(required array buckets, required struct index, required struct range) output="false" hint="Comments (approved), likes on posts, new subscribers (confirmed) and new fediverse followers (still following), in each bucket." {
+	private void function addEngagement(required array buckets, required struct index, required struct range) output="false" hint="Comments (approved, and not spam or removed), likes on posts, new subscribers (confirmed) and new fediverse followers (still following), in each bucket." {
 		var since = arguments.range.from;
 		var until = dateAdd("d", 1, arguments.range.to);
 		var yes = javaCast("boolean", true);
 		var d = "";
 		var q = "";
 		try {
-			countInto(arguments.buckets, arguments.index, arguments.range.grain, ormExecuteQuery("SELECT c.DatePosted FROM Comment c WHERE c.DatePosted >= :since AND c.DatePosted < :until AND c.Approved = :yes", { since = since, until = until, yes = yes }), "comments");
+			countInto(arguments.buckets, arguments.index, arguments.range.grain, ormExecuteQuery("SELECT c.DatePosted FROM Comment c WHERE c.DatePosted >= :since AND c.DatePosted < :until AND c.Approved = :yes AND (c.Spam = :no OR c.Spam IS NULL) AND (c.Remove = :no OR c.Remove IS NULL)", { since = since, until = until, yes = yes, no = javaCast("boolean", false) }), "comments");
 		} catch (any e) {}
 		try {
 			countInto(arguments.buckets, arguments.index, arguments.range.grain, ormExecuteQuery("SELECT r.Date FROM PostRating r WHERE r.Date >= :since AND r.Date < :until AND r.Helpful = :yes", { since = since, until = until, yes = yes }), "likes");
