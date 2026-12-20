@@ -78,6 +78,9 @@ component output="false" hint="The Statistics window's numbers: the daily summar
 				saveDay(theDay, computeDay(theDay, dateAdd("d", 1, theDay)));
 				theDay = dateAdd("d", 1, theDay);
 			}
+			if (dateCompare(now(), deadline) lt 0) {
+				backfillGeo(deadline);
+			}
 		}
 		status = rollUpStatus();
 		return status;
@@ -86,7 +89,7 @@ component output="false" hint="The Statistics window's numbers: the daily summar
 	public struct function rollUpStatus() output="false" hint="{ doneThrough: the last day added up (yyyy-mm-dd, or empty), pending: how many days up to yesterday are still to do, firstDay: the first day added up }." {
 		var theDay = "";
 		var q = "";
-		var result = { "doneThrough": "", "pending": 0, "firstDay": "" };
+		var result = { "doneThrough": "", "pending": 0, "firstDay": "", "geoPending": 0 };
 		ensureTable();
 		q = queryExecute("SELECT MIN(StatDay) AS FirstDay, MAX(StatDay) AS LastDay FROM StatDaily WHERE BlogRef = :blogId AND StatKind = 'total'",
 			{ blogId = { value = blogId(), cfsqltype = "cf_sql_integer" } }, { datasource = application.dsn });
@@ -98,6 +101,7 @@ component output="false" hint="The Statistics window's numbers: the daily summar
 		if (isDate(theDay) and dateCompare(theDay, yesterday(), "d") lte 0) {
 			result.pending = dateDiff("d", theDay, yesterday()) + 1;
 		}
+		result.geoPending = geoPending();
 		return result;
 	}
 
@@ -140,7 +144,7 @@ component output="false" hint="The Statistics window's numbers: the daily summar
 		var people = "(a.IsBot = 0 OR a.IsBot IS NULL)";
 		var params = { since = { value = arguments.fromTime, cfsqltype = "cf_sql_timestamp" }, until = { value = arguments.toTime, cfsqltype = "cf_sql_timestamp" } };
 		var where = "v.Date >= :since AND v.Date < :until";
-		var result = { "total": { "people": 0, "visits": 0, "reads": 0, "bots": 0 }, "posts": {}, "sources": {}, "countries": {}, "hours": [] };
+		var result = { "total": { "people": 0, "visits": 0, "reads": 0, "bots": 0 }, "posts": {}, "sources": {}, "countries": {}, "hours": [], "regions": {}, "cities": {} };
 		var q = "";
 		var row = {};
 		var h = 0;
@@ -187,6 +191,9 @@ component output="false" hint="The Statistics window's numbers: the daily summar
 			}
 		} catch (database countryError) {}
 
+		// Regions and cities (2026-12-20, owner: "add states and cities to the charts"), for the Countries drill-down.
+		structAppend(result, computeGeo(arguments.fromTime, arguments.toTime), true);
+
 		// Visits by hour (the blog's time, as VisitorLog.Date is). Only the times come back, so this works on every database.
 		q = queryExecute("
 			SELECT v.Date AS VisitTime
@@ -225,13 +232,24 @@ component output="false" hint="The Statistics window's numbers: the daily summar
 				arrayAppend(rows, [ "hour", toString(h - 1), 0, arguments.data.hours[h], 0, 0 ]);
 			}
 		}
+		arrayAppend(rows, geoRows(arguments.data), true);
 		transaction {
 			queryExecute("DELETE FROM StatDaily WHERE BlogRef = :blogId AND StatDay = :statDay", {
 				blogId = { value = blogId(), cfsqltype = "cf_sql_integer" }, statDay = { value = arguments.statDay, cfsqltype = "cf_sql_date" }
 			}, { datasource = application.dsn });
+			insertRows(arguments.statDay, rows);
+		}
+	}
+
+	private void function insertRows(required date statDay, required array rows) output="false" {
+		var batch = [];
+		var sql = "";
+		var params = [];
+		var row = [];
+		var i = 0;
 			// 150 rows a statement: 1,200 parameters, under SQL Server's 2,100.
-			for (i = 1; i lte arrayLen(rows); i += 150) {
-				batch = arraySlice(rows, i, min(150, arrayLen(rows) - i + 1));
+			for (i = 1; i lte arrayLen(arguments.rows); i += 150) {
+				batch = arraySlice(arguments.rows, i, min(150, arrayLen(arguments.rows) - i + 1));
 				sql = "INSERT INTO StatDaily (BlogRef, StatDay, StatKind, StatKey, People, Visits, ReadCount, Bots) VALUES ";
 				params = [];
 				for (row in batch) {
@@ -247,7 +265,91 @@ component output="false" hint="The Statistics window's numbers: the daily summar
 				}
 				queryExecute(sql, params, { datasource = application.dsn });
 			}
+	}
+
+	public struct function computeGeo(required date fromTime, required date toTime) output="false"
+			hint="Regions ('CC|Region') and cities ('CC|Region|City', the 200 with the most people) from fromTime up to toTime: { regions: { key: { people, visits } }, cities: {...} }. Empty before the Visitor locations columns are there." {
+		var people = "(a.IsBot = 0 OR a.IsBot IS NULL)";
+		var params = { since = { value = arguments.fromTime, cfsqltype = "cf_sql_timestamp" }, until = { value = arguments.toTime, cfsqltype = "cf_sql_timestamp" } };
+		var fromSql = "FROM VisitorLog v JOIN AnonymousUser a ON a.AnonymousUserId = v.AnonymousUserRef JOIN IpAddress i ON i.IpAddressId = a.IpAddressRef
+				WHERE v.Date >= :since AND v.Date < :until AND #people# AND i.CountryCode IS NOT NULL AND i.CountryCode <> ''";
+		var result = { "regions": {}, "cities": {} };
+		var q = "";
+		var n = 0;
+		try {
+			q = queryExecute("SELECT i.CountryCode, i.Region, COUNT(DISTINCT v.AnonymousUserRef) AS People, COUNT(*) AS Visits #fromSql# GROUP BY i.CountryCode, i.Region", params, { datasource = application.dsn });
+			cfloop(query="q") {
+				result.regions[left(uCase(q.CountryCode) & "|" & trim(toString(q.Region ?: "")), 255)] = { "people": val(q.People), "visits": val(q.Visits) };
+			}
+			q = queryExecute("SELECT i.CountryCode, i.Region, i.City, COUNT(DISTINCT v.AnonymousUserRef) AS People, COUNT(*) AS Visits #fromSql# GROUP BY i.CountryCode, i.Region, i.City ORDER BY People DESC, Visits DESC", params, { datasource = application.dsn });
+			cfloop(query="q") {
+				n++;
+				if (n gt 200) {
+					break;
+				}
+				result.cities[left(uCase(q.CountryCode) & "|" & trim(toString(q.Region ?: "")) & "|" & trim(toString(q.City ?: "")), 255)] = { "people": val(q.People), "visits": val(q.Visits) };
+			}
+		} catch (database geoError) {}
+		return result;
+	}
+
+	private numeric function backfillGeo(required date deadline) output="false"
+			hint="Adds regions and cities to the days added up before they were kept (2026-12-20), while the visitor log still has the day. Returns how many such days are left." {
+		var logStart = logFrom();
+		var q = "";
+		var data = {};
+		var rows = [];
+		var key = "";
+		var remaining = 0;
+		if (not len(logStart)) {
+			return 0;
 		}
+		q = queryExecute("SELECT t.StatDay FROM StatDaily t WHERE t.BlogRef = :blogId AND t.StatKind = 'total' AND t.StatDay >= :logStart
+			AND NOT EXISTS (SELECT 1 FROM StatDaily g WHERE g.BlogRef = t.BlogRef AND g.StatDay = t.StatDay AND g.StatKind = 'geodone') ORDER BY t.StatDay", {
+			blogId = { value = blogId(), cfsqltype = "cf_sql_integer" }, logStart = { value = parseYmd(logStart), cfsqltype = "cf_sql_date" }
+		}, { datasource = application.dsn });
+		remaining = q.recordCount;
+		cfloop(query="q") {
+			if (dateCompare(now(), arguments.deadline) gte 0) {
+				break;
+			}
+			data = computeGeo(dayOf(q.StatDay), dateAdd("d", 1, dayOf(q.StatDay)));
+			rows = geoRows(data);
+			transaction {
+				queryExecute("DELETE FROM StatDaily WHERE BlogRef = :blogId AND StatDay = :statDay AND StatKind IN ('region', 'city', 'geodone')", {
+					blogId = { value = blogId(), cfsqltype = "cf_sql_integer" }, statDay = { value = dayOf(q.StatDay), cfsqltype = "cf_sql_date" }
+				}, { datasource = application.dsn });
+				insertRows(dayOf(q.StatDay), rows);
+			}
+			remaining--;
+		}
+		return remaining;
+	}
+
+	private numeric function geoPending() output="false" hint="Days added up without regions and cities that the visitor log still has (backfillGeo does them)." {
+		var logStart = logFrom();
+		var q = "";
+		if (not len(logStart)) {
+			return 0;
+		}
+		q = queryExecute("SELECT COUNT(*) AS Days FROM StatDaily t WHERE t.BlogRef = :blogId AND t.StatKind = 'total' AND t.StatDay >= :logStart
+			AND NOT EXISTS (SELECT 1 FROM StatDaily g WHERE g.BlogRef = t.BlogRef AND g.StatDay = t.StatDay AND g.StatKind = 'geodone')", {
+			blogId = { value = blogId(), cfsqltype = "cf_sql_integer" }, logStart = { value = parseYmd(logStart), cfsqltype = "cf_sql_date" }
+		}, { datasource = application.dsn });
+		return val(q.Days);
+	}
+
+	private array function geoRows(required struct data) output="false" hint="The region and city rows of a day, and its geodone mark (written even when there are none, so the day isn't done again)." {
+		var rows = [];
+		var key = "";
+		for (key in arguments.data.regions ?: {}) {
+			arrayAppend(rows, [ "region", key, arguments.data.regions[key].people, arguments.data.regions[key].visits, 0, 0 ]);
+		}
+		for (key in arguments.data.cities ?: {}) {
+			arrayAppend(rows, [ "city", key, arguments.data.cities[key].people, arguments.data.cities[key].visits, 0, 0 ]);
+		}
+		arrayAppend(rows, [ "geodone", "", 0, 0, 0, 0 ]);
+		return rows;
 	}
 
 	private struct function todaySoFar() output="false" hint="Today so far, from the log (kept for five minutes). Not named today(): the toDay arguments would hide it (names ignore case)." {
@@ -300,7 +402,7 @@ component output="false" hint="The Statistics window's numbers: the daily summar
 		var types = [ "Search", "Social", "Other site", "Straight in" ];
 		var params = { blogId = { value = blogId(), cfsqltype = "cf_sql_integer" }, since = { value = range.from, cfsqltype = "cf_sql_date" }, until = { value = range.to, cfsqltype = "cf_sql_date" } };
 
-		if (status.pending gt 0) {
+		if (status.pending gt 0 or status.geoPending gt 0) {
 			rollUpInBackground();
 		}
 		for (b in buckets) {
@@ -517,6 +619,325 @@ component output="false" hint="The Statistics window's numbers: the daily summar
 			arrayAppend(result.buckets, { "label": b.label, "from": ymd(b.from), "people": b.people, "reads": b.reads });
 		}
 		return result;
+	}
+
+	/* ****************************************************************************************************************
+		Drill-downs (2026-12-20, owner: "a drill down from the countries chart to the details ... drill down charts on the other
+		charts as well"). getDrill answers the Statistics window when something on a chart is clicked.
+	***************************************************************************************************************** */
+
+	public struct function getDrill(required string kind, required string key, required string fromDay, required string toDay, string grain = "") output="false"
+			hint="kind: country (key CC), region (CC|Region), city (CC|Region|City), site (a sourceHost; empty is straight in), engine (Google), type (Search, Social, Other site, Straight in), engagement (comments, likes, subscribers, followers), hour (weekday 1-7|hour 0-23), post (its id). Returns { kind, key, title, grain, buckets: [{ label, from, people, visits }], items: [{ key, name, people, visits, next }], list: [...], note }." {
+		var range = makeRange(arguments.fromDay, arguments.toDay, arguments.grain);
+		var result = { "kind": lCase(arguments.kind), "key": arguments.key, "title": "", "grain": range.grain, "from": ymd(range.from), "to": ymd(range.to), "buckets": [], "items": [], "list": [], "note": "" };
+		var a = {};
+		var b = {};
+		var k = "";
+		var cc = "";
+		var parts = [];
+		var titles = {};
+		switch (result.kind) {
+			case "country":
+				cc = uCase(left(trim(arguments.key), 2));
+				result.key = cc;
+				a = aggregate(range, "country", "prefix", cc & "|");
+				result.buckets = a.buckets;
+				for (k in a.keys) {
+					result.title = listLen(k, "|") gt 1 ? listRest(k, "|") : cc;
+				}
+				if (not len(result.title)) {
+					result.title = cc;
+				}
+				a = aggregate(range, "region", "prefix", cc & "|");
+				result.items = itemRows(a.keys, "region", 2);
+				result.note = "Regions come from the Visitor locations plugin, from the day they were kept: " & (arrayLen(result.items) ? "click one to see its cities." : "none in this period.");
+				break;
+			case "region":
+				a = aggregate(range, "region", "exact", arguments.key);
+				result.buckets = a.buckets;
+				parts = listToArray(arguments.key, "|", true);
+				result.title = (arrayLen(parts) gt 1 and len(parts[2]) ? parts[2] : "Region not known") & ", " & (arrayLen(parts) ? parts[1] : "");
+				a = aggregate(range, "city", "prefix", arguments.key & "|");
+				result.items = itemRows(a.keys, "city", 3);
+				result.note = "The 200 cities with the most people are kept each day.";
+				break;
+			case "city":
+				a = aggregate(range, "city", "exact", arguments.key);
+				result.buckets = a.buckets;
+				parts = listToArray(arguments.key, "|", true);
+				result.title = (arrayLen(parts) gt 2 and len(parts[3]) ? parts[3] : "City not known") & (arrayLen(parts) gt 1 and len(parts[2]) ? ", " & parts[2] : "") & ", " & parts[1];
+				break;
+			case "site":
+				a = aggregate(range, "source", "exact", arguments.key);
+				result.buckets = a.buckets;
+				result.title = len(arguments.key) ? arguments.key : "Straight in";
+				break;
+			case "engine":
+				a = aggregate(range, "source", "engine", arguments.key);
+				result.buckets = a.buckets;
+				result.title = arguments.key;
+				result.items = itemRows(a.keys, "site", 0);
+				break;
+			case "type":
+				a = aggregate(range, "source", "type", arguments.key);
+				result.buckets = a.buckets;
+				result.title = arguments.key;
+				result.items = itemRows(a.keys, "site", 0);
+				break;
+			case "engagement":
+				result.list = engagementList(range, lCase(arguments.key));
+				titles = { "comments": "Comments", "likes": "Likes", "subscribers": "New subscribers", "followers": "New followers" };
+				result.title = structKeyExists(titles, lCase(arguments.key)) ? titles[lCase(arguments.key)] : "";
+				break;
+			case "hour":
+				structAppend(result, slotDetail(range, arguments.key), true);
+				break;
+			case "post":
+				structAppend(result, postDetail(range, isNumeric(arguments.key) ? int(arguments.key) : 0), true);
+				break;
+			default:
+				result.note = "Nothing to show for this.";
+		}
+		return result;
+	}
+
+	private struct function aggregate(required struct range, required string statKind, required string how, required string value) output="false"
+			hint="The People and Visits of the StatDaily rows of one kind whose key matches (how: exact, prefix, engine or type), in each bucket and for each key, today from the log. { buckets, keys: { key: { people, visits } } }." {
+		var buckets = bucketList(arguments.range);
+		var index = bucketIndex(buckets);
+		var keys = {};
+		var b = {};
+		var q = "";
+		var key = "";
+		var live = {};
+		var liveName = { "country": "countries", "region": "regions", "city": "cities", "source": "sources" }[arguments.statKind];
+		var params = { blogId = { value = blogId(), cfsqltype = "cf_sql_integer" }, statKind = { value = arguments.statKind, cfsqltype = "cf_sql_varchar" },
+			since = { value = arguments.range.from, cfsqltype = "cf_sql_date" }, until = { value = arguments.range.to, cfsqltype = "cf_sql_date" } };
+		var narrow = "";
+		var adminHome = application.blog.getAdminHome();
+		var out = [];
+		for (b in buckets) {
+			b.people = 0; b.visits = 0;
+		}
+		// Only the country code narrows the query (it has no LIKE wildcards); the rest is matched here.
+		if (arguments.how eq "exact" or arguments.how eq "prefix") {
+			if (arguments.statKind eq "source") {
+				narrow = " AND StatKey = :exactKey";
+				params.exactKey = { value = arguments.value, cfsqltype = "cf_sql_varchar" };
+			} else if (reFind("^[A-Za-z0-9]{2}\|", arguments.value)) {
+				narrow = " AND StatKey LIKE :likeKey";
+				params.likeKey = { value = left(arguments.value, 3) & "%", cfsqltype = "cf_sql_varchar" };
+			}
+		}
+		q = queryExecute("SELECT StatDay, StatKey, People, Visits FROM StatDaily WHERE BlogRef = :blogId AND StatKind = :statKind AND StatDay >= :since AND StatDay <= :until" & narrow,
+			params, { datasource = application.dsn });
+		cfloop(query="q") {
+			key = toString(q.StatKey);
+			if (keyMatches(key, arguments.how, arguments.value, adminHome)) {
+				b = buckets[index[bucketKey(q.StatDay, arguments.range.grain)]];
+				b.people += val(q.People);
+				b.visits += val(q.Visits);
+				if (not structKeyExists(keys, key)) { keys[key] = { "people": 0, "visits": 0 }; }
+				keys[key].people += val(q.People);
+				keys[key].visits += val(q.Visits);
+			}
+		}
+		if (dateCompare(arguments.range.to, dayOf(application.blog.blogNow()), "d") gte 0) {
+			live = todaySoFar();
+			b = buckets[index[bucketKey(dayOf(application.blog.blogNow()), arguments.range.grain)]];
+			for (key in live[liveName] ?: {}) {
+				if (keyMatches(key, arguments.how, arguments.value, adminHome)) {
+					b.people += live[liveName][key].people;
+					b.visits += live[liveName][key].visits;
+					if (not structKeyExists(keys, key)) { keys[key] = { "people": 0, "visits": 0 }; }
+					keys[key].people += live[liveName][key].people;
+					keys[key].visits += live[liveName][key].visits;
+				}
+			}
+		}
+		for (b in buckets) {
+			arrayAppend(out, { "label": b.label, "from": ymd(b.from), "people": b.people, "visits": b.visits });
+		}
+		return { buckets = out, keys = keys };
+	}
+
+	private boolean function keyMatches(required string key, required string how, required string value, required any adminHome) output="false" {
+		switch (arguments.how) {
+			case "exact": return arguments.key eq arguments.value;
+			case "prefix": return len(arguments.key) gt len(arguments.value) and left(arguments.key, len(arguments.value)) eq arguments.value;
+			case "engine": return arguments.adminHome.sourceType(arguments.key) eq "Search" and engineName(arguments.key) eq arguments.value;
+			case "type": return arguments.adminHome.sourceType(arguments.key) eq arguments.value;
+		}
+		return false;
+	}
+
+	private array function itemRows(required struct keys, required string next, required numeric namePart) output="false"
+			hint="The keys as rows, most people first: { key, name (that part of the key, or the key), people, visits, next (the drill-down a click opens) }." {
+		var rows = [];
+		var key = "";
+		var parts = [];
+		var name = "";
+		for (key in arguments.keys) {
+			parts = listToArray(key, "|", true);
+			name = arguments.namePart gt 0 ? (arrayLen(parts) ge arguments.namePart ? parts[arguments.namePart] : "") : key;
+			if (not len(name)) {
+				name = arguments.namePart eq 2 ? "(region not known)" : (arguments.namePart eq 3 ? "(city not known)" : "Straight in");
+			}
+			arrayAppend(rows, { "key": key, "name": name, "people": arguments.keys[key].people, "visits": arguments.keys[key].visits, "next": arguments.next });
+		}
+		arraySort(rows, function (a, b) { return b.people neq a.people ? b.people - a.people : b.visits - a.visits; });
+		return firstOf(rows, 100);
+	}
+
+	private array function engagementList(required struct range, required string field) output="false" hint="What's behind an engagement column: [{ date, text, post, postId }], newest first, at most 200." {
+		var since = arguments.range.from;
+		var until = dateAdd("d", 1, arguments.range.to);
+		var yes = javaCast("boolean", true);
+		var list = [];
+		var rows = [];
+		var r = [];
+		var q = "";
+		try {
+			switch (arguments.field) {
+				case "comments":
+					rows = ormExecuteQuery("SELECT c.DatePosted, c.Comment, p.Title, p.PostId, cm.FullName FROM Comment c JOIN c.PostRef p LEFT JOIN c.CommenterRef cm WHERE c.DatePosted >= :since AND c.DatePosted < :until AND c.Approved = :yes ORDER BY c.DatePosted DESC", { since = since, until = until, yes = yes }, false, { maxresults = 200 });
+					for (r in rows) {
+						arrayAppend(list, { "date": isDate(r[1]) ? dateTimeText(r[1]) : "", "text": left(trim(reReplace(toString(r[2] ?: ""), "<[^>]*>", " ", "all")), 160), "post": toString(r[3] ?: ""), "postId": val(r[4] ?: 0), "who": toString(r[5] ?: "") });
+					}
+					break;
+				case "likes":
+					rows = ormExecuteQuery("SELECT r.Date, p.Title, p.PostId FROM PostRating r JOIN r.PostRef p WHERE r.Date >= :since AND r.Date < :until AND r.Helpful = :yes ORDER BY r.Date DESC", { since = since, until = until, yes = yes }, false, { maxresults = 200 });
+					for (r in rows) {
+						arrayAppend(list, { "date": isDate(r[1]) ? dateTimeText(r[1]) : "", "text": "", "post": toString(r[2] ?: ""), "postId": val(r[3] ?: 0), "who": "" });
+					}
+					break;
+				case "subscribers":
+					rows = ormExecuteQuery("SELECT s.Date, s.SubscriberEmail FROM Subscriber s WHERE s.Date >= :since AND s.Date < :until AND s.SubscriberVerified = :yes ORDER BY s.Date DESC", { since = since, until = until, yes = yes }, false, { maxresults = 200 });
+					for (r in rows) {
+						arrayAppend(list, { "date": isDate(r[1]) ? dateTimeText(r[1]) : "", "text": "", "post": "", "postId": 0, "who": toString(r[2] ?: "") });
+					}
+					break;
+				case "followers":
+					q = queryExecute("SELECT Created, RecordKey FROM PluginRecord WHERE BlogRef = :blogId AND PluginName = 'fediverse' AND Kind = 'follower' AND Created >= :since AND Created < :until ORDER BY Created DESC", {
+						blogId = { value = blogId(), cfsqltype = "cf_sql_integer" }, since = { value = since, cfsqltype = "cf_sql_timestamp" }, until = { value = until, cfsqltype = "cf_sql_timestamp" }
+					}, { datasource = application.dsn, maxrows = 200 });
+					cfloop(query="q") {
+						arrayAppend(list, { "date": isDate(q.Created) ? dateTimeText(q.Created) : "", "text": "", "post": "", "postId": 0, "who": toString(q.RecordKey ?: "") });
+					}
+					break;
+			}
+		} catch (any e) {
+			cflog(file="galaxieBlogErrors", type="warning", text="Statistics: the #arguments.field# list could not be read: #e.message#");
+		}
+		return list;
+	}
+
+	private struct function slotDetail(required struct range, required string key) output="false"
+			hint="The visits in one weekday and hour of the period (key 1-7|0-23, Monday is 1), from the visitor log: the posts read, the sites people came from and their countries." {
+		var w = val(listFirst(arguments.key, "|"));
+		var h = listLen(arguments.key, "|") gt 1 ? val(listLast(arguments.key, "|")) : -1;
+		var flavor = flavorName();
+		var weekday = { "sqlServer": "((DATEDIFF(day, '19000101', v.Date) % 7) + 1)", "mySql": "(WEEKDAY(v.Date) + 1)", "postgre": "CAST(EXTRACT(ISODOW FROM v.Date) AS INT)" };
+		var hourSql = { "sqlServer": "DATEPART(hour, v.Date)", "mySql": "HOUR(v.Date)", "postgre": "CAST(EXTRACT(HOUR FROM v.Date) AS INT)" };
+		var days = [ "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday" ];
+		var result = { "title": "", "note": "" };
+		if (w lt 1 or w gt 7 or h lt 0 or h gt 23 or not structKeyExists(weekday, flavor)) {
+			result.note = "Nothing to show for this.";
+			return result;
+		}
+		result.title = days[w] & "s, " & (h eq 0 ? "12" : (h gt 12 ? h - 12 : h)) & (h lt 12 ? " am" : " pm") & " to " & ((h + 1) mod 24 eq 0 ? "12" : ((h + 1) gt 12 ? h + 1 - 12 : h + 1)) & ((h + 1) lt 12 or (h + 1) eq 24 ? " am" : " pm");
+		structAppend(result, logDetail(arguments.range, " AND #weekday[flavor]# = :w AND #hourSql[flavor]# = :h", { w = { value = w, cfsqltype = "cf_sql_integer" }, h = { value = h, cfsqltype = "cf_sql_integer" } }), true);
+		return result;
+	}
+
+	private struct function postDetail(required struct range, required numeric postId) output="false" hint="Where one post's readers came from and their countries, from the visitor log." {
+		var result = logDetail(arguments.range, " AND v.PostRef = :postId", { postId = { value = arguments.postId, cfsqltype = "cf_sql_integer" } });
+		var post = ormExecuteQuery("SELECT Post.Title FROM Post as Post WHERE Post.PostId = :id", { id = javaCast("int", arguments.postId) });
+		result["title"] = arrayLen(post) ? toString(post[1] ?: "") : "";
+		return result;
+	}
+
+	private struct function logDetail(required struct range, required string andSql, required struct extraParams) output="false"
+			hint="The visits of the period that match andSql, from the visitor log (bots left out): { visits, posts, sites, countries: [{ key, name, people, visits, next }], note }. Each visitor counts once a day, as the charts count." {
+		var params = { since = { value = arguments.range.from, cfsqltype = "cf_sql_timestamp" }, until = { value = dateAdd("d", 1, arguments.range.to), cfsqltype = "cf_sql_timestamp" } };
+		var adminHome = application.blog.getAdminHome();
+		var logStart = logFrom();
+		var q = "";
+		var seen = {};
+		var posts = {};
+		var sites = {};
+		var countries = {};
+		var titles = {};
+		var visits = 0;
+		var theDay = "";
+		var host = "";
+		var key = "";
+		var geo = true;
+		structAppend(params, arguments.extraParams, true);
+		try {
+			q = queryExecute("SELECT v.Date, v.AnonymousUserRef, v.PostRef, h.HttpReferrer, i.CountryCode, i.Country, p.Title
+				FROM VisitorLog v LEFT JOIN AnonymousUser a ON a.AnonymousUserId = v.AnonymousUserRef LEFT JOIN HttpReferrer h ON h.HttpReferrerId = v.HttpReferrerRef
+				LEFT JOIN IpAddress i ON i.IpAddressId = a.IpAddressRef LEFT JOIN Post p ON p.PostId = v.PostRef
+				WHERE v.Date >= :since AND v.Date < :until AND (a.IsBot = 0 OR a.IsBot IS NULL)#arguments.andSql#", params, { datasource = application.dsn });
+		} catch (database noGeo) {
+			geo = false;
+			q = queryExecute("SELECT v.Date, v.AnonymousUserRef, v.PostRef, h.HttpReferrer, '' AS CountryCode, '' AS Country, p.Title
+				FROM VisitorLog v LEFT JOIN AnonymousUser a ON a.AnonymousUserId = v.AnonymousUserRef LEFT JOIN HttpReferrer h ON h.HttpReferrerId = v.HttpReferrerRef
+				LEFT JOIN Post p ON p.PostId = v.PostRef
+				WHERE v.Date >= :since AND v.Date < :until AND (a.IsBot = 0 OR a.IsBot IS NULL)#arguments.andSql#", params, { datasource = application.dsn });
+		}
+		cfloop(query="q") {
+			visits++;
+			theDay = isDate(q.Date) ? ymd(q.Date) : "";
+			host = adminHome.sourceHost(q.HttpReferrer ?: "");
+			if (len(trim(q.PostRef ?: ""))) {
+				countPerson(posts, toString(q.PostRef), q.AnonymousUserRef & "|" & theDay, seen, "p");
+				titles[toString(q.PostRef)] = toString(q.Title ?: "");
+			}
+			// A page of this blog isn't where they came from (as Traffic Sources counts).
+			if (len(host) or not len(trim(q.HttpReferrer ?: ""))) {
+				countPerson(sites, host, q.AnonymousUserRef & "|" & theDay, seen, "s");
+			}
+			if (len(trim(q.CountryCode ?: ""))) {
+				countPerson(countries, uCase(q.CountryCode) & "|" & toString(q.Country ?: ""), q.AnonymousUserRef & "|" & theDay, seen, "c");
+			}
+		}
+		var result = { "visits": visits, "posts": [], "sites": itemRows(sites, "site", 0), "countries": itemRows(countries, "country", 2), "note": "" };
+		for (key in posts) {
+			arrayAppend(result.posts, { "key": key, "name": len(titles[key]) ? titles[key] : "(a post that was deleted)", "people": posts[key].people, "visits": posts[key].visits, "next": "post" });
+		}
+		arraySort(result.posts, function (a, b) { return b.people neq a.people ? b.people - a.people : b.visits - a.visits; });
+		result.posts = firstOf(result.posts, 15);
+		result.sites = firstOf(result.sites, 15);
+		result.countries = firstOf(result.countries, 15);
+		for (key in result.countries) {
+			key.key = listFirst(key.key, "|");
+		}
+		if (len(logStart) and compare(ymd(arguments.range.from), logStart) lt 0) {
+			result.note = "From the visitor log, which starts on " & logStart & ": earlier days of the period aren't in it.";
+		}
+		return result;
+	}
+
+	private void function countPerson(required struct into, required string key, required string person, required struct seen, required string tag) output="false" hint="Adds a visit, and the person once a day." {
+		var seenKey = arguments.tag & "|" & arguments.key & "|" & arguments.person;
+		if (not structKeyExists(arguments.into, arguments.key)) { arguments.into[arguments.key] = { "people": 0, "visits": 0 }; }
+		arguments.into[arguments.key].visits++;
+		if (not structKeyExists(arguments.seen, seenKey)) {
+			arguments.seen[seenKey] = true;
+			arguments.into[arguments.key].people++;
+		}
+	}
+
+	private string function flavorName() output="false" {
+		if (not len(application.databaseType ?: "")) {
+			application.databaseType = getProfileString(application.blogIniPath, "default", "databaseType");
+		}
+		return createObject("component", replace(application.databaseUpdaterComponentPath, "DatabaseUpdater", "DatabaseOrmTypes")).getFlavorName(application.databaseType);
+	}
+
+	private string function dateTimeText(required date d) output="false" {
+		return ymd(arguments.d) & " " & right("0" & hour(arguments.d), 2) & ":" & right("0" & minute(arguments.d), 2);
 	}
 
 	private void function addSource(required struct sites, required struct bucket, required string site, required numeric people, required numeric visits, required any adminHome) output="false" {

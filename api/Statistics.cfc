@@ -45,4 +45,27 @@ component displayName="Statistics" extends="ApiBase" output="false" hint="The St
 		}
 		if (application.serverProduct eq 'Lucee') { return response; } else { return serializeJSON(response); }
 	}
+
+	remote function getDrill(
+		required csrfToken="",
+		kind="" hint="country, region, city, site, engine, type, engagement, hour or post",
+		key="",
+		fromDay="",
+		toDay="",
+		grain=""
+	) returnformat="json" output="false" hint="What's behind something clicked on a Statistics chart (2026-12-20): see models/services/Statistics.cfc getDrill." {
+		var response = {};
+		if ((not isdefined("arguments.csrfToken")) or (not verifyCsrfToken(arguments.csrfToken))) {
+			response = "Invalid token";
+			if (application.serverProduct eq 'Lucee') { return response; } else { return serializeJSON(response); }
+		}
+		secureFunction('EditUser');
+		try {
+			response = application.blog.getStatistics().getDrill(kind = left(toString(arguments.kind), 20), key = left(toString(arguments.key), 255), fromDay = toString(arguments.fromDay), toDay = toString(arguments.toDay), grain = toString(arguments.grain));
+		} catch (any cfcatch) {
+			cflog(file="galaxieBlogErrors", type="error", text="Statistics: a drill-down could not be worked out: #cfcatch.message# #cfcatch.detail#");
+			response = { "error": "This could not be worked out. The error is in the galaxieBlogErrors log." };
+		}
+		if (application.serverProduct eq 'Lucee') { return response; } else { return serializeJSON(response); }
+	}
 }

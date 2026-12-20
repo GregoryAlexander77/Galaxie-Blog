@@ -8,6 +8,9 @@ here. Both draw the same numbers from api/Statistics.cfc. Zoom: drag across a ti
 wheel scrolls the window, it doesn't zoom); Reset zoom draws it again. Enlarge (2026-12-18, owner: "can we zoom into the charts? I
 am trying to see the fine details but can't get a larger view") shows one card over the whole screen; Esc or Close puts it back, and
 its own Reset zoom sits beside Close.
+Drill-downs (2026-12-20, owner): click a country for its regions and cities, a site, a search engine, a kind of site in a column,
+an engagement column, a weekday-hour square or a post for what's behind it; a month on the people chart opens its weeks, a week its
+days (Back in the toolbar goes up again). A tile scrolls to its chart.
 optArgs: the days to open with (7, 30, 90 or 365); 30 otherwise. Opened with createAdminInterfaceWindow(138, days). --->
 <cfsilent>
 <cfscript>
@@ -15,6 +18,7 @@ optArgs: the days to open with (7, 30, 90 or 365); 30 otherwise. Opened with cre
 	statsConfig = {
 		"dataUrl": application.baseUrl & "/api/Statistics.cfc?method=getStatistics&csrfToken=" & csrfToken,
 		"postUrl": application.baseUrl & "/api/Statistics.cfc?method=getPostSeries&csrfToken=" & csrfToken,
+		"drillUrl": application.baseUrl & "/api/Statistics.cfc?method=getDrill&csrfToken=" & csrfToken,
 		"chartJs": application.baseUrl & "/assets/libs/chartjs/chart.umd.min.js",
 		"zoomJs": application.baseUrl & "/assets/libs/chartjs/chartjs-plugin-zoom.min.js",
 		"kendo": javaCast("boolean", application.kendoCommercial),
@@ -63,6 +67,17 @@ optArgs: the days to open with (7, 30, 90 or 365); 30 otherwise. Opened with cre
 	#statsRoot .statsTable th, #statsRoot .statsTable td { padding: 3px 10px 3px 0; text-align: right; }
 	#statsRoot .statsTable th:first-child, #statsRoot .statsTable td:first-child { text-align: left; }
 	#statsRoot .statsLoading { opacity: .5; pointer-events: none; }
+	#statsRoot .statsLink { cursor: pointer; }
+	#statsRoot .statsLink:hover .statsRowName { text-decoration: underline; }
+	#statsRoot .statsHeat td.statsLink:hover { outline: 2px solid var(--s2); }
+	#statsRoot .statsTile.statsLink:hover { border-color: var(--s1); }
+	#statsRoot .statsDrill { display: none; margin-top: 12px; padding-top: 10px; border-top: 1px solid rgba(128,128,128,.3); }
+	#statsRoot .statsDrillHead { margin-bottom: 4px; }
+	#statsRoot .statsDrillHead .k-button { font-size: 12px; padding: 2px 8px; margin-right: 6px; }
+	#statsRoot .statsDrillHeading { font-size: 13px; margin: 10px 0 2px; }
+	#statsRoot .statsDrillTable td { text-align: left; vertical-align: top; }
+	#statsRoot .statsDrillText { max-width: 420px; }
+	#statsRoot .statsCard.statsBig .statsDrill .statsChart { height: 40vh; }
 	#statsRoot .statsError { color: #d1242f; font-weight: bold; }
 	@media (max-width: 900px) { #statsRoot .statsGrid { grid-template-columns: 1fr; } }
 </style>
@@ -92,6 +107,7 @@ optArgs: the days to open with (7, 30, 90 or 365); 30 otherwise. Opened with cre
 			<button type="button" class="k-button" data-grain="month">Month</button>
 		</div>
 		<button type="button" class="k-button" id="statsResetZoom">Reset zoom</button>
+		<button type="button" class="k-button" id="statsBack" style="display: none;" title="Back to the period before you clicked into it">Back</button>
 	</div>
 	<div class="statsNote" id="statsStatus"></div>
 	<div class="statsTiles" id="statsTiles"></div>
@@ -150,7 +166,7 @@ optArgs: the days to open with (7, 30, 90 or 365); 30 otherwise. Opened with cre
 $(document).ready(function () {
 	var cfg = <cfoutput>#serializeJson(statsConfig)#</cfoutput>;
 	var root = $("#statsRoot");
-	var state = { from: "", to: "", grain: "", data: null, postId: 0 };
+	var state = { from: "", to: "", grain: "", data: null, postId: 0, history: [] };
 	var charts = {};
 
 	function esc(value) { return $("<div></div>").text(value === null || value === undefined ? "" : String(value)).html(); }
@@ -209,8 +225,9 @@ $(document).ready(function () {
 			el.kendoChart(options);
 			charts[id] = el.data("kendoChart");
 		};
-		draw.line = function (id, labels, series) {
+		draw.line = function (id, labels, series, onClick) {
 			var o = kendoBase(id, labels, series, false);
+			if (onClick) { o.plotAreaClick = function (e) { if (!dragged()) { onClick(labels.indexOf(e.category), -1); } }; }
 			o.seriesDefaults = { type: "line", width: 2, markers: { visible: labels.length <= 40, size: 6 } };
 			o.series = series.map(function (s) { return { name: s.name, data: s.data, color: s.color, dashType: s.dash ? "dash" : "solid" }; });
 			o.pannable = { lock: "y", key: "shift" };
@@ -218,8 +235,9 @@ $(document).ready(function () {
 			o.legend.visible = series.length > 1;
 			kendoMake(id, o);
 		};
-		draw.columns = function (id, labels, series, stacked) {
+		draw.columns = function (id, labels, series, stacked, onClick) {
 			var o = kendoBase(id, labels, series, stacked);
+			if (onClick) { o.seriesClick = function (e) { if (!dragged()) { onClick(labels.indexOf(e.category), series.map(function (s) { return s.name; }).indexOf(e.series.name)); } }; }
 			o.seriesDefaults = { type: "column", overlay: { gradient: "none" }, stack: !!stacked, gap: 0.4, spacing: 0.1, border: { width: 0 } };
 			o.series = series.map(function (s) { return { name: s.name, data: s.data, color: s.color }; });
 			o.pannable = { lock: "y", key: "shift" };
@@ -263,15 +281,26 @@ $(document).ready(function () {
 			}
 			return o;
 		};
-		draw.line = function (id, labels, series) {
+		var chartJsClick = function (o, mode, onClick) {
+			if (!onClick) { return; }
+			o.onClick = function (evt, els, chart) {
+				if (dragged()) { return; }
+				var hit = chart.getElementsAtEventForMode(evt, mode, { intersect: mode === "nearest" }, false);
+				if (hit.length) { onClick(hit[0].index, mode === "nearest" ? hit[0].datasetIndex : -1); }
+			};
+			o.onHover = function (evt, els) { evt.native.target.style.cursor = els.length ? "pointer" : "default"; };
+		};
+		draw.line = function (id, labels, series, onClick) {
 			var o = chartJsOptions(labels, true);
+			chartJsClick(o, "index", onClick);
 			o.plugins.legend.display = series.length > 1;
 			chartJsMake(id, { type: "line", data: { labels: labels, datasets: series.map(function (s) {
 				return { label: s.name, data: s.data, borderColor: s.color, backgroundColor: s.color, borderDash: s.dash ? [6, 4] : [], borderWidth: 2, pointRadius: labels.length <= 40 ? 3 : 0, pointHoverRadius: 5 };
 			}) }, options: o });
 		};
-		draw.columns = function (id, labels, series, stacked) {
+		draw.columns = function (id, labels, series, stacked, onClick) {
 			var o = chartJsOptions(labels, true);
+			chartJsClick(o, "nearest", onClick);
 			o.scales.x.stacked = !!stacked;
 			o.scales.y.stacked = !!stacked;
 			chartJsMake(id, { type: "bar", data: { labels: labels, datasets: series.map(function (s) {
@@ -309,6 +338,129 @@ $(document).ready(function () {
 	}
 
 	/* ************************************************************************************************
+		Drill-downs (2026-12-20, owner: "a drill down from the countries chart to the details, I would like drill down charts on
+		the other charts as well"). Clicking something opens a panel at the foot of its card, from api/Statistics.cfc getDrill;
+		each step inside it can be clicked too, and Back goes up one. A new period closes them.
+	************************************************************************************************ */
+	var drillSeq = 0;
+	function cardOf(id) { return $("#" + id).closest(".statsCard"); }
+	function rangeOf(d, i) {
+		var b = d.buckets[i];
+		return { from: b.from, to: i + 1 < d.buckets.length ? daysBefore(d.buckets[i + 1].from, 1) : d.to, label: b.label };
+	}
+	function panel(card) {
+		var p = card.children(".statsDrill");
+		if (!p.length) {
+			drillSeq++;
+			p = $('<div class="statsDrill"><div class="statsDrillHead"><button type="button" class="k-button statsDrillBack">Back</button> <button type="button" class="k-button statsDrillClose">Close</button> <strong class="statsDrillTitle"></strong></div>'
+				+ '<div class="statsNote statsDrillNote"></div><div class="statsChart statsDrillChart" id="statsDrillChart' + drillSeq + '"></div><div class="statsDrillBody"></div></div>').appendTo(card);
+			p.data("stack", []);
+		}
+		return p;
+	}
+	function drill(card, kind, key, from, to, label) {
+		var p = panel(card);
+		p.data("stack").push({ kind: kind, key: key, from: from || state.from, to: to || state.to, label: label || "" });
+		openDrill(card);
+	}
+	function openDrill(card) {
+		var p = panel(card), stack = p.data("stack"), e = stack[stack.length - 1];
+		if (!e) { closeDrill(card); return; }
+		p.show().addClass("statsLoading");
+		p.find(".statsDrillBack").toggle(stack.length > 1);
+		$.getJSON(cfg.drillUrl + "&kind=" + encodeURIComponent(e.kind) + "&key=" + encodeURIComponent(e.key) + "&fromDay=" + e.from + "&toDay=" + e.to + "&grain=" + (e.from === state.from && e.to === state.to ? state.grain : "")).done(function (r) {
+			p.removeClass("statsLoading");
+			if (!r || typeof r !== "object" || r.error) { p.find(".statsDrillNote").html('<span class="statsError">' + esc(r && r.error ? r.error : "This could not be loaded.") + "</span>"); return; }
+			p.data("result", r);
+			showDrill(card, e, r);
+			p[0].scrollIntoView({ block: "nearest" });
+		}).fail(function () { p.removeClass("statsLoading"); p.find(".statsDrillNote").html('<span class="statsError">This could not be loaded.</span>'); });
+	}
+	function closeDrill(card) {
+		var p = card.children(".statsDrill");
+		if (!p.length) { return; }
+		var id = p.find(".statsDrillChart").attr("id");
+		if (charts[id] && charts[id].destroy) { charts[id].destroy(); delete charts[id]; }
+		p.find(".statsDrillChart").empty();
+		p.data("stack", []).removeData("result").hide();
+	}
+	function closeDrills() { root.find(".statsCard").each(function () { closeDrill($(this)); }); }
+	function redrawDrills() {
+		root.find(".statsDrill:visible").each(function () {
+			var p = $(this), r = p.data("result"), stack = p.data("stack");
+			if (r && stack.length) { showDrill(p.closest(".statsCard"), stack[stack.length - 1], r); }
+		});
+	}
+	var kindWords = { country: "Country", region: "Region", city: "City", site: "Site", engine: "Search engine", type: "Kind of site", engagement: "", hour: "", post: "Post" };
+	function showDrill(card, e, r) {
+		var p = panel(card), body = p.find(".statsDrillBody").empty(), chartEl = p.find(".statsDrillChart"), id = chartEl.attr("id");
+		var period = e.from === e.to ? shortDate(e.from) : shortDate(e.from) + " to " + shortDate(e.to);
+		p.find(".statsDrillTitle").text((kindWords[r.kind] ? kindWords[r.kind] + ": " : "") + (r.title || e.key || "Straight in") + " \u00B7 " + (e.label || period));
+		p.find(".statsDrillNote").text(r.note || "");
+		var buckets = r.buckets || [];
+		if (buckets.length > 1 && buckets.some(function (b) { return b.people > 0; })) {
+			chartEl.show();
+			draw.line(id, buckets.map(function (b) { return b.label; }), [{ name: "People", data: buckets.map(function (b) { return b.people; }), color: color("--s1") }]);
+		} else {
+			if (charts[id] && charts[id].destroy) { charts[id].destroy(); delete charts[id]; }
+			chartEl.empty().hide();
+		}
+		var section = function (heading, items, next) {
+			if (!items || !items.length) { return; }
+			var box = $("<div></div>").appendTo(body);
+			if (heading) { box.append('<h4 class="statsDrillHeading">' + esc(heading) + "</h4>"); }
+			var list = $("<div></div>").appendTo(box);
+			rows(list, items, color("--s1"), function (i) { return esc(i.name); }, function (i) { return i.people; },
+				function (i) { return i.name + ": " + i.people + " people, " + i.visits + " visits"; },
+				function (i) { drill(card, next || i.next, String(i.key), e.from, e.to, e.label); });
+		};
+		if (r.kind === "hour" || r.kind === "post") {
+			body.append('<div class="statsNote">' + num(r.visits) + (r.visits === 1 ? " visit" : " visits") + ". People are each visitor once a day.</div>");
+			if (r.kind === "hour") { section("Posts read", r.posts, "post"); }
+			section("Where they came from", r.sites, "site");
+			section("Countries", r.countries, "country");
+			if (!r.visits) { body.append('<div class="statsNote">Nothing in the visitor log for this.</div>'); }
+		} else if (r.kind === "engagement") {
+			var links = { comments: 1, subscribers: 26 };
+			if (r.list.length) {
+				body.append('<table class="statsTable statsDrillTable"><thead><tr><th>When</th><th>Who</th><th>Post</th><th></th></tr></thead><tbody>' + r.list.map(function (x) {
+					return "<tr><td>" + esc(x.date) + "</td><td>" + esc(x.who) + "</td><td>" + esc(x.post) + '</td><td class="statsDrillText">' + esc(x.text) + "</td></tr>";
+				}).join("") + "</tbody></table>");
+			} else {
+				body.append('<div class="statsNote">None in this period.</div>');
+			}
+			if (links[e.key]) { body.append('<div class="statsNote"><a href="javascript:createAdminInterfaceWindow(' + links[e.key] + ');">Open them in the admin</a></div>'); }
+		} else {
+			section(r.kind === "country" ? "Regions" : r.kind === "region" ? "Cities" : r.kind === "type" || r.kind === "engine" ? "Sites" : "", r.items);
+		}
+	}
+	root.on("click", ".statsDrillBack", function () { var card = $(this).closest(".statsCard"), s = panel(card).data("stack"); s.pop(); openDrill(card); });
+	root.on("click", ".statsDrillClose", function () { closeDrill($(this).closest(".statsCard")); });
+
+	// A drag zooms: the click at its end isn't a click on the chart.
+	var downAt = null, upAt = null;
+	root.on("mousedown", ".statsChart", function (ev) { downAt = { x: ev.pageX, y: ev.pageY }; upAt = null; });
+	root.on("mouseup", ".statsChart", function (ev) { upAt = { x: ev.pageX, y: ev.pageY }; });
+	function dragged() { return !!(downAt && upAt && Math.abs(downAt.x - upAt.x) + Math.abs(downAt.y - upAt.y) > 6); }
+
+	// The people chart: a month opens its weeks, a week its days. Back (in the toolbar) goes back up.
+	function narrowTo(i) {
+		var d = state.data;
+		if (!d || d.grain === "day" || !d.buckets[i]) { return; }
+		var r = rangeOf(d, i);
+		state.history.push({ from: state.from, to: state.to, grain: state.grain });
+		state.from = r.from; state.to = r.to; state.grain = d.grain === "month" ? "week" : "day";
+		root.find(".statsPeriods .k-button").removeClass("k-primary");
+		load();
+	}
+	$("#statsBack").on("click", function () {
+		var h = state.history.pop();
+		if (!h) { return; }
+		state.from = h.from; state.to = h.to; state.grain = h.grain;
+		load();
+	});
+
+	/* ************************************************************************************************
 		The window
 	************************************************************************************************ */
 	function changeText(now, before, words) {
@@ -322,27 +474,31 @@ $(document).ready(function () {
 		var change = function (now, before) { return d.previousPartial ? "Not enough history before this period to compare" : changeText(now, before, words); };
 		var people = d.totals.uniquePeople !== "" && d.totals.uniquePeople !== null && d.totals.uniquePeople !== undefined;
 		var list = [
-			{ label: "People", value: people ? d.totals.uniquePeople : d.totals.people, note: people ? "each visitor once" : "visitors a day, added up" },
-			{ label: "Visits", value: d.totals.visits, note: change(d.totals.visits, d.previousTotals.visits) },
-			{ label: "Post reads", value: d.totals.reads, note: change(d.totals.reads, d.previousTotals.reads) },
-			{ label: "Bots (not counted)", value: d.totals.bots, note: "bot visitors a day, added up" },
-			{ label: "Comments", value: d.totals.comments, note: "approved" },
-			{ label: "Likes", value: d.totals.likes, note: "on posts" },
-			{ label: "New subscribers", value: d.totals.subscribers, note: "confirmed" }
+			{ go: "statsVisitors", label: "People", value: people ? d.totals.uniquePeople : d.totals.people, note: people ? "each visitor once" : "visitors a day, added up" },
+			{ go: "statsVisitors", label: "Visits", value: d.totals.visits, note: change(d.totals.visits, d.previousTotals.visits) },
+			{ go: "statsPosts", label: "Post reads", value: d.totals.reads, note: change(d.totals.reads, d.previousTotals.reads) },
+			{ go: "statsVisitors", label: "Bots (not counted)", value: d.totals.bots, note: "bot visitors a day, added up" },
+			{ go: "statsEngagement", label: "Comments", value: d.totals.comments, note: "approved" },
+			{ go: "statsEngagement", label: "Likes", value: d.totals.likes, note: "on posts" },
+			{ go: "statsEngagement", label: "New subscribers", value: d.totals.subscribers, note: "confirmed" }
 		];
-		if (d.hasFediverse) { list.push({ label: "New followers", value: d.totals.followers, note: "in the fediverse, still following" }); }
+		if (d.hasFediverse) { list.push({ go: "statsEngagement", label: "New followers", value: d.totals.followers, note: "in the fediverse, still following" }); }
 		$("#statsTiles").html(list.map(function (t) {
-			return '<div class="statsTile k-content"><div class="statsTileLabel">' + esc(t.label) + '</div><div class="statsTileValue">' + num(t.value) + '</div><div class="statsTileNote">' + esc(t.note) + "</div></div>";
+			return '<div class="statsTile k-content statsLink" data-go="' + t.go + '" title="Show its chart"><div class="statsTileLabel">' + esc(t.label) + '</div><div class="statsTileValue">' + num(t.value) + '</div><div class="statsTileNote">' + esc(t.note) + "</div></div>";
 		}).join(""));
 	}
 
-	function rows(id, items, barColor, nameOf, valueOf, titleOf) {
+	function rows(id, items, barColor, nameOf, valueOf, titleOf, onClick) {
 		var max = Math.max.apply(null, items.map(valueOf).concat([1]));
-		$("#" + id).html(items.length ? items.map(function (item) {
+		var target = typeof id === "string" ? $("#" + id) : id;
+		target.html(items.length ? items.map(function (item) {
 			return '<div class="statsRow"><span class="statsRowName" title="' + esc(titleOf ? titleOf(item) : nameOf(item)) + '">' + nameOf(item) + '</span>'
 				+ '<span><span class="statsRowBar" style="display:block; width:' + Math.max(1, valueOf(item) / max * 100) + "%; background:" + barColor + '"></span></span>'
 				+ "<span>" + num(valueOf(item)) + "</span></div>";
 		}).join("") : '<div class="statsNote">Nothing in this period.</div>');
+		if (onClick) {
+			target.children(".statsRow").each(function (i) { $(this).addClass("statsLink").attr("title", "Click to see more").on("click", function () { onClick(items[i]); }); });
+		}
 	}
 
 	function heat(d) {
@@ -358,7 +514,7 @@ $(document).ready(function () {
 			for (h = 0; h < 24; h++) {
 				var v = d.hours[w][h];
 				var bg = v ? ramp[Math.min(ramp.length - 1, Math.floor(v / max * ramp.length))] : "rgba(128,128,128,0.12)";
-				html += '<td style="background:' + bg + '" title="' + days[w] + " " + (h < 10 ? "0" : "") + h + ":00 " + num(v) + (v === 1 ? " visit" : " visits") + '"></td>';
+				html += '<td class="statsLink" data-slot="' + (w + 1) + "|" + h + '" style="background:' + bg + '" title="' + days[w] + " " + (h < 10 ? "0" : "") + h + ":00 " + num(v) + (v === 1 ? " visit" : " visits") + ': click to see what was read"></td>';
 			}
 			html += "</tr>";
 		}
@@ -378,26 +534,33 @@ $(document).ready(function () {
 		var grainWord = { day: "day", week: "week", month: "month" }[d.grain];
 		tiles(d);
 		$("#statsVisitorsNote").text("Each point is a " + grainWord + ". The dashed line is people in the " + d.days + " days before (" + shortDate(d.previousFrom) + " to " + shortDate(d.previousTo) + ").");
+		$("#statsBack").toggle(state.history.length > 0);
+		$("#statsVisitorsNote").append(d.grain === "day" ? "" : " Click a " + grainWord + " to see its " + (d.grain === "month" ? "weeks" : "days") + ".");
 		draw.line("statsVisitors", labels, [
 			{ name: "People", data: d.buckets.map(function (b) { return b.people; }), color: color("--s1") },
 			{ name: "Post reads", data: d.buckets.map(function (b) { return b.reads; }), color: color("--s2") },
 			{ name: "People, the period before", data: d.buckets.map(function (b, i) { return d.previous[i] ? d.previous[i].people : null; }), color: color("--sPrev"), dash: true }
-		]);
+		], d.grain === "day" ? null : function (i) { narrowTo(i); });
 		table(d);
 		draw.columns("statsSources", labels, [
 			{ name: "Search (" + num(d.sourceTotals["Search"]) + ")", data: d.buckets.map(function (b) { return b.sources["Search"]; }), color: color("--s1") },
 			{ name: "Social (" + num(d.sourceTotals["Social"]) + ")", data: d.buckets.map(function (b) { return b.sources["Social"]; }), color: color("--s2") },
 			{ name: "Other sites (" + num(d.sourceTotals["Other site"]) + ")", data: d.buckets.map(function (b) { return b.sources["Other site"]; }), color: color("--s3") },
 			{ name: "Straight in (" + num(d.sourceTotals["Straight in"]) + ")", data: d.buckets.map(function (b) { return b.sources["Straight in"]; }), color: color("--s4") }
-		], true);
+		], true, function (i, s) {
+			var types = ["Search", "Social", "Other site", "Straight in"], r = rangeOf(d, i);
+			if (s >= 0 && r) { drill(cardOf("statsSources"), "type", types[s], r.from, r.to, r.label); }
+		});
 		engines(d, labels, grainWord);
 		var typeColor = { "Search": "--s1", "Social": "--s2", "Other site": "--s3", "Straight in": "--s4" };
 		rows("statsSites", d.sites, color("--s1"),
 			function (s) { return '<span class="statsDot" style="background:' + color(typeColor[s.type] || "--s3") + '" title="' + esc(s.type) + '"></span>' + (s.site ? esc(s.site) : "<i>Straight in</i>"); },
 			function (s) { return s.people; },
-			function (s) { return (s.site || "Straight in") + " (" + s.type + "): " + s.people + " people, " + s.visits + " visits"; });
+			function (s) { return (s.site || "Straight in") + " (" + s.type + "): " + s.people + " people, " + s.visits + " visits"; },
+			function (s) { drill(cardOf("statsSites"), "site", s.site || ""); });
 		if (d.countries.length) {
-			rows("statsCountries", d.countries, color("--s1"), function (c) { return esc(c.country || c.countryCode); }, function (c) { return c.people; });
+			rows("statsCountries", d.countries, color("--s1"), function (c) { return esc(c.country || c.countryCode); }, function (c) { return c.people; }, null,
+				function (c) { drill(cardOf("statsCountries"), "country", c.countryCode); });
 			if (d.geoCredit && d.geoCredit.text) {
 				$("#statsCountries").append('<div class="statsNote"><a href="' + esc(d.geoCredit.url) + '" target="_blank" rel="noopener">' + esc(d.geoCredit.text) + "</a></div>");
 			}
@@ -417,8 +580,12 @@ $(document).ready(function () {
 			{ name: "Subscribers", data: d.buckets.map(function (b) { return b.subscribers; }), color: color("--s3") }
 		];
 		if (d.hasFediverse) { engagement.push({ name: "Followers", data: d.buckets.map(function (b) { return b.followers; }), color: color("--s4") }); }
-		draw.columns("statsEngagement", labels, engagement, false);
+		draw.columns("statsEngagement", labels, engagement, false, function (i, s) {
+			var fields = ["comments", "likes", "subscribers", "followers"], r = rangeOf(d, i);
+			if (s >= 0 && r) { drill(cardOf("statsEngagement"), "engagement", fields[s], r.from, r.to, r.label); }
+		});
 		heat(d);
+		redrawDrills();
 		if (state.postId) {
 			var again = d.posts.filter(function (p) { return p.postId === state.postId; })[0];
 			if (again) { showPost(again); } else { $("#statsPostDetail").hide(); state.postId = 0; }
@@ -454,7 +621,8 @@ $(document).ready(function () {
 		rows("statsEngineList", list, color("--s1"),
 			function (e) { return '<span class="statsDot" style="background:' + colorOf(e.name) + '"></span>' + esc(e.name); },
 			function (e) { return e.people; },
-			function (e) { return e.name + ": " + e.people + " people, " + e.visits + " visits"; });
+			function (e) { return e.name + ": " + e.people + " people, " + e.visits + " visits"; },
+			function (e) { drill(cardOf("statsEngines"), "engine", e.name); });
 	}
 
 	function showPost(post) {
@@ -463,6 +631,11 @@ $(document).ready(function () {
 			if (!s || s.error) { return; }
 			$("#statsPostTitle").html(esc(s.title || post.title) + ' <span class="statsNote">&middot; <a href="javascript:createAdminInterfaceWindow(48, 0, 0, ' + Number(post.postId) + ');">its visits in the Visitor Log</a></span>');
 			$("#statsPostDetail").show();
+			var pc = cardOf("statsPosts");
+			if (!(panel(pc).data("stack").length && panel(pc).data("stack")[0].kind === "post" && panel(pc).data("stack")[0].key === String(post.postId))) {
+				panel(pc).data("stack", []);
+				drill(pc, "post", String(post.postId));
+			}
 			draw.line("statsPostChart", s.buckets.map(function (b) { return b.label; }), [
 				{ name: "Reads", data: s.buckets.map(function (b) { return b.reads; }), color: color("--s2") },
 				{ name: "People", data: s.buckets.map(function (b) { return b.people; }), color: color("--s1") }
@@ -491,6 +664,7 @@ $(document).ready(function () {
 				$("#statsStatus").html('<span class="statsError">' + esc(d && d.error ? d.error : "The statistics could not be loaded.") + "</span>");
 				return;
 			}
+			if (!state.data || state.data.from !== d.from || state.data.to !== d.to || state.data.grain !== d.grain) { closeDrills(); }
 			state.data = d;
 			state.from = d.from;
 			state.to = d.to;
@@ -509,6 +683,7 @@ $(document).ready(function () {
 		var today = ymd(new Date());
 		root.find(".statsPeriods .k-button").each(function () { $(this).toggleClass("k-primary", String($(this).data("days")) === String(days)); });
 		state.grain = "";
+		state.history = [];
 		state.to = today;
 		if (days === "all") {
 			var d = state.data;
@@ -529,7 +704,13 @@ $(document).ready(function () {
 		state.from = f < t ? f : t;
 		state.to = f < t ? t : f;
 		state.grain = "";
+		state.history = [];
 		load();
+	});
+	root.on("click", ".statsHeat td.statsLink", function () { drill(cardOf("statsHours"), "hour", String($(this).data("slot")), "", "", $(this).attr("title").split(":")[0] + ":00"); });
+	root.on("click", ".statsTile.statsLink", function () {
+		var el = document.getElementById($(this).data("go"));
+		if (el) { el.closest(".statsCard").scrollIntoView({ behavior: "smooth", block: "start" }); }
 	});
 	$("#statsResetZoom").on("click", function () { draw.resetZoom(); });
 	root.on("click", ".statsCardReset", function (e) { e.preventDefault(); draw.resetZoom(); });
