@@ -438,15 +438,15 @@ component displayName="Themes" output="true" hint="Themes, fonts and the content
 		cfquery(name="Data", dbtype="hql") {
 			writeOutput(" SELECT new Map (
 				ThemeId as ThemeId,
-				ThemeSettingRef.ThemeSettingId as ThemeSettingId,
+				Theme.ThemeSettingRef.ThemeSettingId as ThemeSettingId,
 				ThemeAlias as ThemeAlias,
 				ThemeName as ThemeName,
-				KendoThemeRef.KendoThemeId as KendoThemeId,
-				KendoThemeRef.KendoTheme as KendoTheme,
-				ThemeSettingRef.ContentWidth as ContentWidth,
-				ThemeSettingRef.Breakpoint as Breakpoint,
+				Theme.KendoThemeRef.KendoThemeId as KendoThemeId,
+				Theme.KendoThemeRef.KendoTheme as KendoTheme,
+				Theme.ThemeSettingRef.ContentWidth as ContentWidth,
+				Theme.ThemeSettingRef.Breakpoint as Breakpoint,
 				0 as ModernThemeStyle,
-				KendoThemeRef.DarkTheme as DarkTheme,
+				Theme.KendoThemeRef.DarkTheme as DarkTheme,
 				UseTheme as UseTheme,
 				SelectedTheme as SelectedTheme
 				)
@@ -472,7 +472,7 @@ component displayName="Themes" output="true" hint="Themes, fonts and the content
 				cfqueryparam(value=arguments.themeGenre, cfsqltype="cf_sql_varchar");
 			}
 			if (arguments.kendoTheme neq '') {
-				writeOutput(" AND KendoTheme.KendoTheme = ");
+				writeOutput(" AND Theme.KendoThemeRef.KendoTheme = ");
 				cfqueryparam(value=arguments.kendoTheme, cfsqltype="cf_sql_bit");
 			}
 			if (arguments.kendoTheme neq '') {
@@ -528,7 +528,7 @@ component displayName="Themes" output="true" hint="Themes, fonts and the content
 				cfqueryparam(value="%#arguments.themeName#%", cfsqltype="cf_sql_varchar");
 			}
 			if (arguments.kendoTheme neq '') {
-				writeOutput(" AND KendoThemeRef.KendoTheme = ");
+				writeOutput(" AND Theme.KendoThemeRef.KendoTheme = ");
 				cfqueryparam(value=arguments.kendoTheme, cfsqltype="cf_sql_varchar");
 			}
 			if (arguments.themeGenre neq '') {
@@ -583,7 +583,7 @@ component displayName="Themes" output="true" hint="Themes, fonts and the content
 				ThemeId as ThemeId,
 				ThemeAlias as ThemeAlias,
 				ThemeName as ThemeName,
-				KendoThemeRef.KendoTheme as KendoTheme
+				Theme.KendoThemeRef.KendoTheme as KendoTheme
 				)
 				FROM
 				Theme as Theme
@@ -696,7 +696,7 @@ component displayName="Themes" output="true" hint="Themes, fonts and the content
 		// See if the user has selected a theme from the database.
 		cfquery(name="Data", dbtype="hql") {
 			writeOutput(" SELECT new Map (
-				KendoThemeRef.KendoTheme as KendoTheme
+				Theme.KendoThemeRef.KendoTheme as KendoTheme
 				)
 				FROM
 				Theme as Theme
@@ -720,64 +720,64 @@ component displayName="Themes" output="true" hint="Themes, fonts and the content
 				ThemeGenre as ThemeGenre,
 				UseTheme as UseTheme,
 				SelectedTheme as SelectedTheme,
-				KendoThemeRef.KendoThemeId as KendoThemeId,
-				KendoThemeRef.KendoTheme as KendoTheme,
-				KendoThemeRef.KendoCommonCssFileLocation as KendoCommonCssFileLocation,
-				KendoThemeRef.KendoThemeCssFileLocation as KendoThemeCssFileLocation,
-				KendoThemeRef.KendoThemeMobileCssFileLocation as KendoThemeMobileCssFileLocation,
-				KendoThemeRef.DarkTheme as DarkTheme,
-				ThemeSettingRef.ThemeSettingId as ThemeSettingId,
-				ThemeSettingRef.Breakpoint as Breakpoint,
+				Theme.KendoThemeRef.KendoThemeId as KendoThemeId,
+				Theme.KendoThemeRef.KendoTheme as KendoTheme,
+				Theme.KendoThemeRef.KendoCommonCssFileLocation as KendoCommonCssFileLocation,
+				Theme.KendoThemeRef.KendoThemeCssFileLocation as KendoThemeCssFileLocation,
+				Theme.KendoThemeRef.KendoThemeMobileCssFileLocation as KendoThemeMobileCssFileLocation,
+				Theme.KendoThemeRef.DarkTheme as DarkTheme,
+				Theme.ThemeSettingRef.ThemeSettingId as ThemeSettingId,
+				Theme.ThemeSettingRef.Breakpoint as Breakpoint,
 				0 as ModernThemeStyle,
-				ThemeSettingRef.FontRef.FontId as FontId,
-				ThemeSettingRef.FontRef.Font as Font,
-				ThemeSettingRef.FontRef.FontType as FontType,
-				ThemeSettingRef.FontSize as FontSize,
-				ThemeSettingRef.FontSizeMobile as FontSizeMobile,
-				ThemeSettingRef.ContentWidth as ContentWidth,
-				ThemeSettingRef.MainContainerWidth as MainContainerWidth,
-				ThemeSettingRef.SideBarContainerWidth as SideBarContainerWidth,
-				ThemeSettingRef.SiteOpacity as SiteOpacity,
-				ThemeSettingRef.WebPImagesIncluded as WebPImagesIncluded,
-				ThemeSettingRef.CustomHeaderHtml as CustomHeaderHtml,
-				ThemeSettingRef.CustomHeaderHtmlApplyAcrossThemes as CustomHeaderHtmlApplyAcrossThemes,
-				ThemeSettingRef.FavIconHtml as FavIconHtml,
-				ThemeSettingRef.FavIconHtmlApplyAcrossThemes as FavIconHtmlApplyAcrossThemes,
-				ThemeSettingRef.IncludeBackgroundImages as IncludeBackgroundImages,
-				ThemeSettingRef.BlogBackgroundImage as BlogBackgroundImage,
-				ThemeSettingRef.BlogBackgroundImageMobile as BlogBackgroundImageMobile,
-				ThemeSettingRef.BlogBackgroundImageRepeat as BlogBackgroundImageRepeat,
-				ThemeSettingRef.BlogBackgroundImagePosition as BlogBackgroundImagePosition,
-				ThemeSettingRef.BlogBackgroundColor as BlogBackgroundColor,
-				ThemeSettingRef.HeaderBackgroundColor as HeaderBackgroundColor,
-				ThemeSettingRef.HeaderBackgroundImage as HeaderBackgroundImage,
-				ThemeSettingRef.HeaderBodyDividerImage as HeaderBodyDividerImage,
-				ThemeSettingRef.StretchHeaderAcrossPage as StretchHeaderAcrossPage,
-				ThemeSettingRef.AlignBlogMenuWithBlogContent as AlignBlogMenuWithBlogContent,
-				ThemeSettingRef.TopMenuAlign as TopMenuAlign,
-				ThemeSettingRef.MenuFontRef as MenuFontId,
+				Theme.ThemeSettingRef.FontRef.FontId as FontId,
+				Theme.ThemeSettingRef.FontRef.Font as Font,
+				Theme.ThemeSettingRef.FontRef.FontType as FontType,
+				Theme.ThemeSettingRef.FontSize as FontSize,
+				Theme.ThemeSettingRef.FontSizeMobile as FontSizeMobile,
+				Theme.ThemeSettingRef.ContentWidth as ContentWidth,
+				Theme.ThemeSettingRef.MainContainerWidth as MainContainerWidth,
+				Theme.ThemeSettingRef.SideBarContainerWidth as SideBarContainerWidth,
+				Theme.ThemeSettingRef.SiteOpacity as SiteOpacity,
+				Theme.ThemeSettingRef.WebPImagesIncluded as WebPImagesIncluded,
+				Theme.ThemeSettingRef.CustomHeaderHtml as CustomHeaderHtml,
+				Theme.ThemeSettingRef.CustomHeaderHtmlApplyAcrossThemes as CustomHeaderHtmlApplyAcrossThemes,
+				Theme.ThemeSettingRef.FavIconHtml as FavIconHtml,
+				Theme.ThemeSettingRef.FavIconHtmlApplyAcrossThemes as FavIconHtmlApplyAcrossThemes,
+				Theme.ThemeSettingRef.IncludeBackgroundImages as IncludeBackgroundImages,
+				Theme.ThemeSettingRef.BlogBackgroundImage as BlogBackgroundImage,
+				Theme.ThemeSettingRef.BlogBackgroundImageMobile as BlogBackgroundImageMobile,
+				Theme.ThemeSettingRef.BlogBackgroundImageRepeat as BlogBackgroundImageRepeat,
+				Theme.ThemeSettingRef.BlogBackgroundImagePosition as BlogBackgroundImagePosition,
+				Theme.ThemeSettingRef.BlogBackgroundColor as BlogBackgroundColor,
+				Theme.ThemeSettingRef.HeaderBackgroundColor as HeaderBackgroundColor,
+				Theme.ThemeSettingRef.HeaderBackgroundImage as HeaderBackgroundImage,
+				Theme.ThemeSettingRef.HeaderBodyDividerImage as HeaderBodyDividerImage,
+				Theme.ThemeSettingRef.StretchHeaderAcrossPage as StretchHeaderAcrossPage,
+				Theme.ThemeSettingRef.AlignBlogMenuWithBlogContent as AlignBlogMenuWithBlogContent,
+				Theme.ThemeSettingRef.TopMenuAlign as TopMenuAlign,
+				Theme.ThemeSettingRef.MenuFontRef as MenuFontId,
 				'' as MenuFont,
 				'' as MenuFontType,
-				ThemeSettingRef.MenuBackgroundImage as MenuBackgroundImage,
-				ThemeSettingRef.CoverKendoMenuWithMenuBackgroundImage as CoverKendoMenuWithMenuBackgroundImage,
-				ThemeSettingRef.LogoImageMobile as LogoImageMobile,
-				ThemeSettingRef.LogoMobileWidth as LogoMobileWidth,
-				ThemeSettingRef.LogoImage as LogoImage,
-				ThemeSettingRef.LogoPaddingTop as LogoPaddingTop,
-				ThemeSettingRef.LogoPaddingRight as LogoPaddingRight,
-				ThemeSettingRef.LogoPaddingLeft as LogoPaddingLeft,
-				ThemeSettingRef.LogoPaddingBottom as LogoPaddingBottom,
-				ThemeSettingRef.DefaultLogoImageForSocialMediaShare as DefaultLogoImageForSocialMediaShare,
-				ThemeSettingRef.BlogNameFontRef as BlogNameFontId,
+				Theme.ThemeSettingRef.MenuBackgroundImage as MenuBackgroundImage,
+				Theme.ThemeSettingRef.CoverKendoMenuWithMenuBackgroundImage as CoverKendoMenuWithMenuBackgroundImage,
+				Theme.ThemeSettingRef.LogoImageMobile as LogoImageMobile,
+				Theme.ThemeSettingRef.LogoMobileWidth as LogoMobileWidth,
+				Theme.ThemeSettingRef.LogoImage as LogoImage,
+				Theme.ThemeSettingRef.LogoPaddingTop as LogoPaddingTop,
+				Theme.ThemeSettingRef.LogoPaddingRight as LogoPaddingRight,
+				Theme.ThemeSettingRef.LogoPaddingLeft as LogoPaddingLeft,
+				Theme.ThemeSettingRef.LogoPaddingBottom as LogoPaddingBottom,
+				Theme.ThemeSettingRef.DefaultLogoImageForSocialMediaShare as DefaultLogoImageForSocialMediaShare,
+				Theme.ThemeSettingRef.BlogNameFontRef as BlogNameFontId,
 				'' as BlogNameFont,
 				'' as BlogNameFontType,
-				ThemeSettingRef.DisplayBlogName as DisplayBlogName,
-				ThemeSettingRef.BlogNameTextColor as BlogNameTextColor,
-				ThemeSettingRef.BlogNameFontSize as BlogNameFontSize,
-				ThemeSettingRef.BlogNameFontSizeMobile as BlogNameFontSizeMobile,
-				ThemeSettingRef.FooterImage as FooterImage,
-				ThemeSettingRef.TailEndScripts as TailEndScripts,
-				ThemeSettingRef.TailEndScriptsApplyAcrossThemes as TailEndScriptsApplyAcrossThemes
+				Theme.ThemeSettingRef.DisplayBlogName as DisplayBlogName,
+				Theme.ThemeSettingRef.BlogNameTextColor as BlogNameTextColor,
+				Theme.ThemeSettingRef.BlogNameFontSize as BlogNameFontSize,
+				Theme.ThemeSettingRef.BlogNameFontSizeMobile as BlogNameFontSizeMobile,
+				Theme.ThemeSettingRef.FooterImage as FooterImage,
+				Theme.ThemeSettingRef.TailEndScripts as TailEndScripts,
+				Theme.ThemeSettingRef.TailEndScriptsApplyAcrossThemes as TailEndScriptsApplyAcrossThemes
 				)
 				FROM
 				Theme as Theme
@@ -798,59 +798,59 @@ component displayName="Themes" output="true" hint="Themes, fonts and the content
 					ThemeGenre as ThemeGenre,
 					UseTheme as UseTheme,
 					SelectedTheme as SelectedTheme,
-					KendoThemeRef.KendoThemeId as KendoThemeId,
-					KendoThemeRef.KendoTheme as KendoTheme,
-					KendoThemeRef.KendoCommonCssFileLocation as KendoCommonCssFileLocation,
-					KendoThemeRef.KendoThemeCssFileLocation as KendoThemeCssFileLocation,
-					KendoThemeRef.KendoThemeMobileCssFileLocation as KendoThemeMobileCssFileLocation,
-					KendoThemeRef.DarkTheme as DarkTheme,
-					ThemeSettingRef.ThemeSettingId as ThemeSettingId,
-					ThemeSettingRef.Breakpoint as Breakpoint,
+					Theme.KendoThemeRef.KendoThemeId as KendoThemeId,
+					Theme.KendoThemeRef.KendoTheme as KendoTheme,
+					Theme.KendoThemeRef.KendoCommonCssFileLocation as KendoCommonCssFileLocation,
+					Theme.KendoThemeRef.KendoThemeCssFileLocation as KendoThemeCssFileLocation,
+					Theme.KendoThemeRef.KendoThemeMobileCssFileLocation as KendoThemeMobileCssFileLocation,
+					Theme.KendoThemeRef.DarkTheme as DarkTheme,
+					Theme.ThemeSettingRef.ThemeSettingId as ThemeSettingId,
+					Theme.ThemeSettingRef.Breakpoint as Breakpoint,
 					0 as ModernThemeStyle,
-					ThemeSettingRef.FontRef.FontId as FontId,
-					ThemeSettingRef.FontRef.Font as Font,
-					ThemeSettingRef.FontRef.FontType as FontType,
-					ThemeSettingRef.FontSize as FontSize,
-					ThemeSettingRef.FontSizeMobile as FontSizeMobile,
-					ThemeSettingRef.ContentWidth as ContentWidth,
-					ThemeSettingRef.MainContainerWidth as MainContainerWidth,
-					ThemeSettingRef.SideBarContainerWidth as SideBarContainerWidth,
-					ThemeSettingRef.SiteOpacity as SiteOpacity,
-					ThemeSettingRef.WebPImagesIncluded as WebPImagesIncluded,
-					ThemeSettingRef.FavIconHtml as FavIconHtml,
-					ThemeSettingRef.IncludeBackgroundImages as IncludeBackgroundImages,
-					ThemeSettingRef.BlogBackgroundImage as BlogBackgroundImage,
-					ThemeSettingRef.BlogBackgroundImageMobile as BlogBackgroundImageMobile,
-					ThemeSettingRef.BlogBackgroundImageRepeat as BlogBackgroundImageRepeat,
-					ThemeSettingRef.BlogBackgroundImagePosition as BlogBackgroundImagePosition,
-					ThemeSettingRef.BlogBackgroundColor as BlogBackgroundColor, ");
+					Theme.ThemeSettingRef.FontRef.FontId as FontId,
+					Theme.ThemeSettingRef.FontRef.Font as Font,
+					Theme.ThemeSettingRef.FontRef.FontType as FontType,
+					Theme.ThemeSettingRef.FontSize as FontSize,
+					Theme.ThemeSettingRef.FontSizeMobile as FontSizeMobile,
+					Theme.ThemeSettingRef.ContentWidth as ContentWidth,
+					Theme.ThemeSettingRef.MainContainerWidth as MainContainerWidth,
+					Theme.ThemeSettingRef.SideBarContainerWidth as SideBarContainerWidth,
+					Theme.ThemeSettingRef.SiteOpacity as SiteOpacity,
+					Theme.ThemeSettingRef.WebPImagesIncluded as WebPImagesIncluded,
+					Theme.ThemeSettingRef.FavIconHtml as FavIconHtml,
+					Theme.ThemeSettingRef.IncludeBackgroundImages as IncludeBackgroundImages,
+					Theme.ThemeSettingRef.BlogBackgroundImage as BlogBackgroundImage,
+					Theme.ThemeSettingRef.BlogBackgroundImageMobile as BlogBackgroundImageMobile,
+					Theme.ThemeSettingRef.BlogBackgroundImageRepeat as BlogBackgroundImageRepeat,
+					Theme.ThemeSettingRef.BlogBackgroundImagePosition as BlogBackgroundImagePosition,
+					Theme.ThemeSettingRef.BlogBackgroundColor as BlogBackgroundColor, ");
 				writeOutput(" '' as HeaderBackgroundColor,
-					ThemeSettingRef.HeaderBackgroundImage as HeaderBackgroundImage,
-					ThemeSettingRef.HeaderBodyDividerImage as HeaderBodyDividerImage,
-					ThemeSettingRef.StretchHeaderAcrossPage as StretchHeaderAcrossPage,
-					ThemeSettingRef.AlignBlogMenuWithBlogContent as AlignBlogMenuWithBlogContent,
-					ThemeSettingRef.TopMenuAlign as TopMenuAlign,
-					ThemeSettingRef.MenuFontRef as MenuFontId,
+					Theme.ThemeSettingRef.HeaderBackgroundImage as HeaderBackgroundImage,
+					Theme.ThemeSettingRef.HeaderBodyDividerImage as HeaderBodyDividerImage,
+					Theme.ThemeSettingRef.StretchHeaderAcrossPage as StretchHeaderAcrossPage,
+					Theme.ThemeSettingRef.AlignBlogMenuWithBlogContent as AlignBlogMenuWithBlogContent,
+					Theme.ThemeSettingRef.TopMenuAlign as TopMenuAlign,
+					Theme.ThemeSettingRef.MenuFontRef as MenuFontId,
 					'' as MenuFont,
 					'' as MenuFontType,
-					ThemeSettingRef.MenuBackgroundImage as MenuBackgroundImage,
-					ThemeSettingRef.CoverKendoMenuWithMenuBackgroundImage as CoverKendoMenuWithMenuBackgroundImage,
-					ThemeSettingRef.LogoImageMobile as LogoImageMobile,
-					ThemeSettingRef.LogoMobileWidth as LogoMobileWidth,
-					ThemeSettingRef.LogoImage as LogoImage,
-					ThemeSettingRef.LogoPaddingTop as LogoPaddingTop,
-					ThemeSettingRef.LogoPaddingRight as LogoPaddingRight,
-					ThemeSettingRef.LogoPaddingLeft as LogoPaddingLeft,
-					ThemeSettingRef.LogoPaddingBottom as LogoPaddingBottom,
-					ThemeSettingRef.DefaultLogoImageForSocialMediaShare as DefaultLogoImageForSocialMediaShare,
-					ThemeSettingRef.BlogNameFontRef as BlogNameFontId,
+					Theme.ThemeSettingRef.MenuBackgroundImage as MenuBackgroundImage,
+					Theme.ThemeSettingRef.CoverKendoMenuWithMenuBackgroundImage as CoverKendoMenuWithMenuBackgroundImage,
+					Theme.ThemeSettingRef.LogoImageMobile as LogoImageMobile,
+					Theme.ThemeSettingRef.LogoMobileWidth as LogoMobileWidth,
+					Theme.ThemeSettingRef.LogoImage as LogoImage,
+					Theme.ThemeSettingRef.LogoPaddingTop as LogoPaddingTop,
+					Theme.ThemeSettingRef.LogoPaddingRight as LogoPaddingRight,
+					Theme.ThemeSettingRef.LogoPaddingLeft as LogoPaddingLeft,
+					Theme.ThemeSettingRef.LogoPaddingBottom as LogoPaddingBottom,
+					Theme.ThemeSettingRef.DefaultLogoImageForSocialMediaShare as DefaultLogoImageForSocialMediaShare,
+					Theme.ThemeSettingRef.BlogNameFontRef as BlogNameFontId,
 					'' as BlogNameFont,
 					'' as BlogNameFontType,
-					ThemeSettingRef.DisplayBlogName as DisplayBlogName,
-					ThemeSettingRef.BlogNameTextColor as BlogNameTextColor,
-					ThemeSettingRef.BlogNameFontSize as BlogNameFontSize,
-					ThemeSettingRef.BlogNameFontSizeMobile as BlogNameFontSizeMobile,
-					ThemeSettingRef.FooterImage as FooterImage
+					Theme.ThemeSettingRef.DisplayBlogName as DisplayBlogName,
+					Theme.ThemeSettingRef.BlogNameTextColor as BlogNameTextColor,
+					Theme.ThemeSettingRef.BlogNameFontSize as BlogNameFontSize,
+					Theme.ThemeSettingRef.BlogNameFontSizeMobile as BlogNameFontSizeMobile,
+					Theme.ThemeSettingRef.FooterImage as FooterImage
 					)
 					FROM
 					Theme as Theme
@@ -950,7 +950,7 @@ component displayName="Themes" output="true" hint="Themes, fonts and the content
 		}
 		cfquery(name="Data", dbtype="hql") {
 			writeOutput(" SELECT new Map (
-				ThemeSettingRef.LogoImage as LogoImage
+				Theme.ThemeSettingRef.LogoImage as LogoImage
 				)
 				FROM
 				Theme as Theme
@@ -1579,9 +1579,9 @@ component displayName="Themes" output="true" hint="Themes, fonts and the content
 		if (isNumeric(arguments.themeId)) {
 			cfquery(name="getThemeFonts", dbtype="hql") {
 				writeOutput(" SELECT new Map (
-					ThemeSettingRef.FontRef.FontId as FontId,
-					ThemeSettingRef.MenuFontRef as MenuFontId,
-					ThemeSettingRef.BlogNameFontRef as BlogNameFontId
+					Theme.ThemeSettingRef.FontRef.FontId as FontId,
+					Theme.ThemeSettingRef.MenuFontRef as MenuFontId,
+					Theme.ThemeSettingRef.BlogNameFontRef as BlogNameFontId
 					)
 					FROM
 					Theme as Theme

@@ -209,9 +209,9 @@ component displayName="Comments" output="true" hint="Comments, replies, moderati
 		var commentCount = "";
 		cfquery(name="Data", dbtype="hql") {
 			writeOutput(" SELECT new Map (
-				count(CommentId) as CommentCount
+				count(Comment.CommentId) as CommentCount
 				)
-				FROM Comment
+				FROM Comment as Comment
 				WHERE ");
 			writeOutput(" Comment.Approved = ");
 			cfqueryparam(value="0", cfsqltype="cf_sql_bit");
@@ -899,9 +899,9 @@ component displayName="Comments" output="true" hint="Comments, replies, moderati
 
 	public void function removePostSubscription(required string email, required numeric postId) output="false" hint="Stops one address's new-comment emails for one post (2026-12-10): its PostSubscriber row, whichever of their subscriber rows has it. A site-wide subscription stays." {
 		cfquery(name="local.removed", dbtype="hql") {
-			writeOutput(" DELETE FROM PostSubscriber
-				WHERE PostRef.PostId = "); cfqueryparam(value=arguments.postId, cfsqltype="integer"); writeOutput("
-				AND SubscriberRef.SubscriberId IN (
+			writeOutput(" DELETE FROM PostSubscriber as PostSubscriber
+				WHERE PostSubscriber.PostRef.PostId = "); cfqueryparam(value=arguments.postId, cfsqltype="integer"); writeOutput("
+				AND PostSubscriber.SubscriberRef.SubscriberId IN (
 					SELECT Subscriber.SubscriberId FROM Subscriber as Subscriber
 					WHERE Subscriber.SubscriberEmail = "); cfqueryparam(value=trim(arguments.email), cfsqltype="cf_sql_varchar", maxlength="255"); writeOutput("
 					AND Subscriber.BlogRef.BlogId = "); cfqueryparam(value=application.BlogDbObj.getBlogId(), cfsqltype="integer"); writeOutput("
@@ -911,11 +911,11 @@ component displayName="Comments" output="true" hint="Comments, replies, moderati
 
 	public void function deleteSubscriberById(required numeric subscriberId) output="false" hint="Deletes a subscriber and their PostSubscriber rows, the posts they follow (2026-12-10). With HQL, not entityDelete: Subscriber's SubscriberPosts is cascade=all, so deleting the entity would try to delete the posts it follows too." {
 		cfquery(name="local.removedLinks", dbtype="hql") {
-			writeOutput(" DELETE FROM PostSubscriber WHERE SubscriberRef.SubscriberId = "); cfqueryparam(value=arguments.subscriberId, cfsqltype="integer"); writeOutput(" ");
+			writeOutput(" DELETE FROM PostSubscriber as PostSubscriber WHERE PostSubscriber.SubscriberRef.SubscriberId = "); cfqueryparam(value=arguments.subscriberId, cfsqltype="integer"); writeOutput(" ");
 		}
 		cfquery(name="local.removedSubscriber", dbtype="hql") {
-			writeOutput(" DELETE FROM Subscriber WHERE SubscriberId = "); cfqueryparam(value=arguments.subscriberId, cfsqltype="integer"); writeOutput("
-				AND BlogRef.BlogId = "); cfqueryparam(value=application.BlogDbObj.getBlogId(), cfsqltype="integer"); writeOutput(" ");
+			writeOutput(" DELETE FROM Subscriber as Subscriber WHERE Subscriber.SubscriberId = "); cfqueryparam(value=arguments.subscriberId, cfsqltype="integer"); writeOutput("
+				AND Subscriber.BlogRef.BlogId = "); cfqueryparam(value=application.BlogDbObj.getBlogId(), cfsqltype="integer"); writeOutput(" ");
 		}
 	}
 

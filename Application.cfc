@@ -707,7 +707,7 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 			try {
 				Data = ormExecuteQuery("
 					SELECT new Map (
-						ThemeSettingRef.DisplayBlogName as DisplayBlogName
+						Theme.ThemeSettingRef.DisplayBlogName as DisplayBlogName
 					)
 					FROM
 						Theme as Theme

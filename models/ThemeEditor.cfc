@@ -189,7 +189,7 @@ component displayName="ThemeEditor" output="false" hint="The Themes window's sav
 	public struct function getCustomCode() output="false"
 			hint="The site's custom code: what goes in the page header and at the end of every page. Taken from the theme in use (or the first theme), and whether every theme has the same." {
 		var settings = entityLoad("ThemeSetting");
-		var selected = ormExecuteQuery("SELECT ThemeSettingRef.ThemeSettingId FROM Theme WHERE SelectedTheme = 1");
+		var selected = ormExecuteQuery("SELECT Theme.ThemeSettingRef.ThemeSettingId FROM Theme as Theme WHERE Theme.SelectedTheme = 1");
 		var source = "";
 		var setting = "";
 		var heads = {};

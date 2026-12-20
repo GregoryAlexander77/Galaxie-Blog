@@ -131,7 +131,7 @@ component displayName="Galaxie" output="true" hint="Galaxie Blog's main cfc. Han
 		try {
 			cfquery(name="Data", dbtype="hql") {
 				writeOutput(" SELECT new Map (
-					ThemeSettingRef.DisplayBlogName as DisplayBlogName
+					Theme.ThemeSettingRef.DisplayBlogName as DisplayBlogName
 					)
 					FROM
 					Theme as Theme ");

@@ -488,9 +488,9 @@ component displayName="Media" output="true" hint="Media, enclosures, videos, map
 		cfquery(name="Data", dbtype="hql") {
 			writeOutput(" SELECT new Map (
 				Map.MapId as MapId,
-				MapProviderRef.MapProvider as MapProvider, ");
+				Map.MapProviderRef.MapProvider as MapProvider, ");
 			writeOutput(" 'satellite_road_labels' as MapType,
-				PostRef.PostId as PostId,
+				Map.PostRef.PostId as PostId,
 				Map.HasMapRoutes as HasMapRoutes,
 				Map.MapName as MapName,
 				Map.MapTitle as MapTitle,

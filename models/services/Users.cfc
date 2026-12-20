@@ -396,23 +396,23 @@ component displayName="Users" output="true" hint="Blog users, signing in, passwo
 		cfquery(name="Data", dbtype="hql") {
 			writeOutput(" SELECT new Map (
 				AdminLogId as AdminLogId,
-				UserRef.UserId as UserId,
-				UserRef.FullName as FullName,
-				IpAddressRef.IpAddressId as IpAddressId,
-				IpAddressRef.IpAddress as IpAddress,
-				HttpUserAgentRef.HttpUserAgentId as HttpUserAgentIdId,
-				HttpUserAgentRef.HttpUserAgent as HttpUserAgent,
+				AdminLog.UserRef.UserId as UserId,
+				AdminLog.UserRef.FullName as FullName,
+				AdminLog.AnonymousUserRef.IpAddressRef.IpAddressId as IpAddressId,
+				AdminLog.AnonymousUserRef.IpAddressRef.IpAddress as IpAddress,
+				AdminLog.AnonymousUserRef.HttpUserAgentRef.HttpUserAgentId as HttpUserAgentIdId,
+				AdminLog.AnonymousUserRef.HttpUserAgentRef.HttpUserAgent as HttpUserAgent,
 				AdminLog.Date as Date
 				)
 				FROM   AdminLog as AdminLog
 				WHERE 0=0
-				AND UserRef.UserId = #UserDbObj.getUserId()# ");
+				AND AdminLog.UserRef.UserId = #UserDbObj.getUserId()# ");
 			if (arguments.ipAddress neq '') {
-				writeOutput(" AND IpAddressRef.IpAddress = ");
+				writeOutput(" AND AdminLog.AnonymousUserRef.IpAddressRef.IpAddress = ");
 				cfqueryparam(value=arguments.ipAddress, cfsqltype="varchar");
 			}
 			if (arguments.userAgent neq '') {
-				writeOutput(" AND HttpUserAgentRef.HttpUserAgent = ");
+				writeOutput(" AND AdminLog.AnonymousUserRef.HttpUserAgentRef.HttpUserAgent = ");
 				cfqueryparam(value=arguments.userAgent, cfsqltype="varchar");
 			}
 			if (arguments.loginDate neq '') {
@@ -1499,7 +1499,7 @@ component displayName="Users" output="true" hint="Blog users, signing in, passwo
 		// And Manage Documents (2026-12-17).
 		application.blog.getDocuments().ensureCapability();
 		var blogId = application.BlogDbObj.getBlogId();
-		var roles = ormExecuteQuery("FROM Role WHERE BlogRef.BlogId = :blogId ORDER BY RoleName", { blogId: javaCast("int", blogId) });
+		var roles = ormExecuteQuery("FROM Role as Role WHERE Role.BlogRef.BlogId = :blogId ORDER BY Role.RoleName", { blogId: javaCast("int", blogId) });
 		var caps = queryExecute("SELECT RoleRef, CapabilityRef FROM RoleCapability WHERE BlogRef = :blogId", { blogId: { value: blogId, cfsqltype: "cf_sql_integer" } });
 		var people = queryExecute("SELECT ur.RoleRef, u.UserName, u.FullName FROM UserRole ur JOIN Users u ON u.UserId = ur.UserRef WHERE ur.BlogRef = :blogId ORDER BY u.UserName", { blogId: { value: blogId, cfsqltype: "cf_sql_integer" } });
 		var groups = rolesGivenToGroups();
@@ -1568,7 +1568,7 @@ component displayName="Users" output="true" hint="Blog users, signing in, passwo
 		if (len(name) gt 50 or reFind("[,<>""]", name)) {
 			return { "success": false, "message": "A role's name can have up to 50 letters, digits and spaces, and no commas." };
 		}
-		same = ormExecuteQuery("SELECT RoleId FROM Role WHERE BlogRef.BlogId = :blogId AND lower(RoleName) = :name", { blogId: javaCast("int", blogId), name: lCase(name) });
+		same = ormExecuteQuery("SELECT Role.RoleId FROM Role as Role WHERE Role.BlogRef.BlogId = :blogId AND lower(Role.RoleName) = :name", { blogId: javaCast("int", blogId), name: lCase(name) });
 		if (arrayLen(same) and (not arguments.roleId or same[1] neq arguments.roleId)) {
 			return { "success": false, "message": "There's already a role called " & name & "." };
 		}

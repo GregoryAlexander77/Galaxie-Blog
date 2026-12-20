@@ -72,7 +72,7 @@ component output="false" hint="Documents: files in folders, who can open them, v
 					}
 				}
 				if (application.events.getSetting(0, "documentsCapabilityGiven", "") neq "yes") {
-					admins = ormExecuteQuery("FROM Role WHERE BlogRef.BlogId = :blogId AND RoleName = :name", { blogId: blogId, name: "Administrator" });
+					admins = ormExecuteQuery("FROM Role as Role WHERE Role.BlogRef.BlogId = :blogId AND Role.RoleName = :name", { blogId: blogId, name: "Administrator" });
 					if (arrayLen(admins)) {
 						if (not arrayLen(ormExecuteQuery("FROM RoleCapability WHERE RoleRef = :role AND CapabilityRef = :capability", { role: admins[1], capability: capability }))) {
 							queryExecute("INSERT INTO RoleCapability (BlogRef, RoleRef, CapabilityRef, Date) VALUES (:blogId, :roleId, :capId, :now)", {

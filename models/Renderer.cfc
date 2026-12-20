@@ -2477,9 +2477,9 @@ component displayname="Renderer" hint="Functions to render client side code." na
 		// Get the theme related font
 		getTheme = ormExecuteQuery("
 			SELECT new Map (
-				KendoThemeRef.KendoTheme as KendoTheme,
-				ThemeSettingRef.BlogNameFontRef as BlogNameFontRef,
-				ThemeSettingRef.FontRef.Font as Font
+				Theme.KendoThemeRef.KendoTheme as KendoTheme,
+				Theme.ThemeSettingRef.BlogNameFontRef as BlogNameFontRef,
+				Theme.ThemeSettingRef.FontRef.Font as Font
 			)
 			FROM 
 				Theme as Theme
@@ -4219,18 +4219,18 @@ component displayname="Renderer" hint="Functions to render client side code." na
 
 		getTheme = ormExecuteQuery("
 			SELECT new Map (
-				KendoThemeRef.KendoTheme as KendoTheme,
-				ThemeSettingRef.FontRef.Font as Font,
-				ThemeSettingRef.FontSize as FontSize,
-				ThemeSettingRef.TopMenuAlign as TopMenuAlign,
-				ThemeSettingRef.BlogNameFontRef as BlogNameFontId, 
-				ThemeSettingRef.BlogNameTextColor as BlogNameTextColor,
-				ThemeSettingRef.BlogNameFontSize as BlogNameFontSize,
-				ThemeSettingRef.HeaderBackgroundColor as HeaderBackgroundColor,
-				ThemeSettingRef.HeaderBackgroundImage as HeaderBackgroundImage,
-				ThemeSettingRef.BlogBackgroundImage as BlogBackgroundImage,
-				ThemeSettingRef.MenuBackgroundImage as MenuBackgroundImage,
-				ThemeSettingRef.LogoPaddingLeft as LogoPaddingLeft
+				Theme.KendoThemeRef.KendoTheme as KendoTheme,
+				Theme.ThemeSettingRef.FontRef.Font as Font,
+				Theme.ThemeSettingRef.FontSize as FontSize,
+				Theme.ThemeSettingRef.TopMenuAlign as TopMenuAlign,
+				Theme.ThemeSettingRef.BlogNameFontRef as BlogNameFontId, 
+				Theme.ThemeSettingRef.BlogNameTextColor as BlogNameTextColor,
+				Theme.ThemeSettingRef.BlogNameFontSize as BlogNameFontSize,
+				Theme.ThemeSettingRef.HeaderBackgroundColor as HeaderBackgroundColor,
+				Theme.ThemeSettingRef.HeaderBackgroundImage as HeaderBackgroundImage,
+				Theme.ThemeSettingRef.BlogBackgroundImage as BlogBackgroundImage,
+				Theme.ThemeSettingRef.MenuBackgroundImage as MenuBackgroundImage,
+				Theme.ThemeSettingRef.LogoPaddingLeft as LogoPaddingLeft
 			)
 			FROM 
 				Theme as Theme

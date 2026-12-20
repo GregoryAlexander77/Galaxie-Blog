@@ -153,7 +153,7 @@ component displayName="Organizing" output="false" hint="Categories, tags, page c
 	public array function listCollections(boolean all = false) output="false" hint="The collections, by title: every one with all, else the ones that have enough pages to be shown." {
 		var out = [];
 		var row = "";
-		for (row in ormExecuteQuery("FROM PageCollection WHERE BlogRef.BlogId = :blogId ORDER BY Title", { blogId: javaCast("int", blogId()) })) {
+		for (row in ormExecuteQuery("FROM PageCollection as PageCollection WHERE PageCollection.BlogRef.BlogId = :blogId ORDER BY PageCollection.Title", { blogId: javaCast("int", blogId()) })) {
 			if (arguments.all or variables.blog.pageCollections.isPageCollectionVisible(row.getPageCollectionId())) {
 				arrayAppend(out, collectionStruct(row));
 			}
@@ -180,7 +180,7 @@ component displayName="Organizing" output="false" hint="Categories, tags, page c
 		if (len(cleanDescription) gt 1250) {
 			return refuse(out, 400, "bad_request", "A description has up to 1250 characters.");
 		}
-		if (arrayLen(ormExecuteQuery("FROM PageCollection WHERE BlogRef.BlogId = :blogId AND lower(Title) = :title", { blogId: javaCast("int", blogId()), title: lCase(cleanTitle) }))) {
+		if (arrayLen(ormExecuteQuery("FROM PageCollection as PageCollection WHERE PageCollection.BlogRef.BlogId = :blogId AND lower(PageCollection.Title) = :title", { blogId: javaCast("int", blogId()), title: lCase(cleanTitle) }))) {
 			return refuse(out, 409, "name_used", "There's already a collection called '" & cleanTitle & "'.");
 		}
 		// Not in the top menu: showing it there waits for a person (collectionMenu).
