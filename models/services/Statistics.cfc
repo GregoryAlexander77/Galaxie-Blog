@@ -710,7 +710,9 @@ component output="false" hint="The Statistics window's numbers: the daily summar
 		var q = "";
 		var key = "";
 		var live = {};
-		var liveName = { "country": "countries", "region": "regions", "city": "cities", "source": "sources" }[arguments.statKind];
+		// Two steps: ColdFusion can't see the arguments inside the brackets after a struct literal.
+		var liveNames = { "country": "countries", "region": "regions", "city": "cities", "source": "sources" };
+		var liveName = liveNames[arguments.statKind];
 		var params = { blogId = { value = blogId(), cfsqltype = "cf_sql_integer" }, statKind = { value = arguments.statKind, cfsqltype = "cf_sql_varchar" },
 			since = { value = arguments.range.from, cfsqltype = "cf_sql_date" }, until = { value = arguments.range.to, cfsqltype = "cf_sql_date" } };
 		var narrow = "";
