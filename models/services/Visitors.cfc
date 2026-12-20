@@ -718,13 +718,13 @@ component displayName="Visitors" output="true" hint="Visitors: the visitor, admi
 			if (not isNewError and saveCountNow and isStruct(knownError) and len(knownError.errorLogId)) {
 				try {
 					cfquery(name="updateErrorCount", dbtype="hql") {
-						writeOutput(" UPDATE ErrorLog
-							SET NumErrors = ");
+						writeOutput(" UPDATE ErrorLog as ErrorLog
+							SET ErrorLog.NumErrors = ");
 						cfqueryparam(value=knownError.count, cfsqltype="integer");
 						writeOutput(" ,
-							Date = ");
+							ErrorLog.Date = ");
 						cfqueryparam(value=blogNow(), cfsqltype="cf_sql_timestamp");
-						writeOutput(" WHERE ErrorLogId = ");
+						writeOutput(" WHERE ErrorLog.ErrorLogId = ");
 						cfqueryparam(value=knownError.errorLogId, cfsqltype="integer");
 					}
 				} catch (any cfcatch) {
