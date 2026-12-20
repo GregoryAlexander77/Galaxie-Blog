@@ -355,10 +355,14 @@
 			.on("keydown.twoStep", "#twoStepCode", function (e) { if (e.key === "Enter") { e.preventDefault(); postCode(); } });
 
 		function credentailsResponse(response){
+			<!--- The answer (2026-12-20): Lucee sends serializeJSON's text as a JSON string, Adobe ColdFusion sends it as it is, so jQuery
+			hands over '"code"' on Lucee and 'code' on ColdFusion. JSON.parse('code') threw, so on ColdFusion the window did nothing after
+			a right password whenever a second step was needed. Read both. --->
+			if (typeof response === "string") { try { response = JSON.parse(response); } catch (e) {} }
 			<!--- The password was right and two-step sign-in is on: ask for the code. --->
-			if (JSON.parse(response) === "code") { showCodeStep(); return; }
+			if (response === "code") { showCodeStep(); return; }
 			<!--- Required (Sign-in Options) but not set up yet (2026-11-16): that's done on the sign-in page, which has room for the QR code. --->
-			if (JSON.parse(response) === "setup") {
+			if (response === "setup") {
 				$.when(kendo.ui.ExtYesNoDialog.show({ title: "Set up two-step sign-in",
 					message: "This blog now requires two-step sign-in for you. It's set up on the sign-in page, which takes a minute. Go there now? Anything not saved on this page will be lost.",
 					icon: "k-ext-question", width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>" })).done(function (answer) {
@@ -367,7 +371,7 @@
 				return;
 			}
 			<!--- Are the credentials correct? --->
-			if (JSON.parse(response) == true){
+			if (response === true || response === "true"){
 				<!--- Close the login window --->
 				jQuery('#loginWindow').kendoWindow('destroy');	
 				<!--- Signed back in on a page that was already open (2026-10-31): it takes the new session's token and reloads
