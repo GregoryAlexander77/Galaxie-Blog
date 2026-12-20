@@ -401,8 +401,8 @@ component displayName="Comments" output="true" hint="Comments, replies, moderati
 						CommenterRefDbObj = entityNew("Commenter");
 					}
 					// I could store the following user data from the anonymous table, but the records in the anonymous table have a set retention period and want to store the IP and user agent permenently
-					CommenterRefDbObj.setIpAddressString(application.blog.getIpAddress());
-					CommenterRefDbObj.setHttpUserAgentString(CGI.Http_User_Agent);
+					CommenterRefDbObj.setIpAddress(application.blog.getIpAddress());
+					CommenterRefDbObj.setHttpUserAgent(CGI.Http_User_Agent);
 					// And save the fullname, email, and website of the person whom made the comment or the person subscribing to the post.
 					CommenterRefDbObj.setFullName(arguments.name);
 					CommenterRefDbObj.setEmail(arguments.email);
@@ -1154,8 +1154,8 @@ component displayName="Comments" output="true" hint="Comments, replies, moderati
 				CommenterDbObj.setFullName(arguments.name);
 				CommenterDbObj.setEmail(arguments.email);
 				CommenterDbObj.setWebsite(arguments.website);
-				CommenterDbObj.setIpAddressString(arguments.ipAddress);
-				CommenterDbObj.setHttpUserAgentString(arguments.userAgent);
+				CommenterDbObj.setIpAddress(arguments.ipAddress);
+				CommenterDbObj.setHttpUserAgent(arguments.userAgent);
 				// Ban the user if this is spam
 				if (arguments.spam) {
 					CommenterDbObj.setBanned(true);
