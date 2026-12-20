@@ -178,8 +178,11 @@ check() {   # check <from commit> <to commit> ; fills PLAN_W (write) PLAN_D (del
 }
 
 write_files() {   # write_files <commit>
-  local c=$1 p
-  for p in "${PLAN_W[@]}"; do
+  local c=$1 p order=() last=()
+  # The blog's own Application.cfc goes last (2026-12-20): a new date in its application name starts a fresh application with a
+  # fresh ORM mapping, and a visitor in between would start it on the old entity files.
+  for p in "${PLAN_W[@]}"; do if [ "$p" = Application.cfc ]; then last+=("$p"); else order+=("$p"); fi; done
+  for p in "${order[@]}" "${last[@]}"; do
     mkdir -p "$SITE/$(dirname "$p")"
     g cat-file blob "$c:$p" > "$SITE/$p.galaxie-new" && mv -f "$SITE/$p.galaxie-new" "$SITE/$p" || die "could not write $p (the backup is $BACKUP)"
     chmod 644 "$SITE/$p"; chown "$OWNER:$OWNER" "$SITE/$p" 2>/dev/null

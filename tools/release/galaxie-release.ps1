@@ -234,7 +234,9 @@ function New-Backup([string]$name, [string[]]$paths) {
 }
 function Write-Release([string]$c) {
 	$tree = Get-Tree $c
-	foreach ($p in $script:PlanW) {
+	# The blog's own Application.cfc goes last (2026-12-20): a new date in its application name starts a fresh application with a
+	# fresh ORM mapping, and a visitor in between would start it on the old entity files.
+	foreach ($p in (@($script:PlanW | Where-Object { $_ -ne 'Application.cfc' }) + @($script:PlanW | Where-Object { $_ -eq 'Application.cfc' }))) {
 		$f = Join-Path $Site (To-Native $p)
 		New-Item -ItemType Directory -Force -Path (Split-Path $f) | Out-Null
 		$bytes = Invoke-Git @('cat-file', 'blob', $tree[$p]) -Bytes
