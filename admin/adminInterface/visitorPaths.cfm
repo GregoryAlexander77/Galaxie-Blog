@@ -94,7 +94,7 @@ $(document).ready(function () {
 		$("#pathsStatus").text((r.sessions.length ? r.sessions.length + (r.sessions.length === 1 ? " session" : " sessions") + ", newest first." : "No visits in this time.") + (r.note ? " " + r.note : ""));
 		$("#pathsSessions").html(r.sessions.map(function (s) {
 			var many = r.visitors.length > 1 ? "Visitor " + s.visitorId + " \u00B7 " : "";
-			return '<div class="pathsSession k-content"><h4>' + esc(many + s.start.slice(0, 16)) + " \u00B7 " + (s.minutes ? s.minutes + " min" : "under a minute") + " \u00B7 " + s.pages.length + (s.pages.length === 1 ? " page" : " pages") + "</h4>"
+			return '<div class="pathsSession k-content"><h4>' + esc(many + s.start.slice(0, 16)) + " \u00B7 " + (Number(s.minutes) ? s.minutes + " min" : "under a minute") + " \u00B7 " + s.pages.length + (s.pages.length === 1 ? " page" : " pages") + "</h4>"
 				+ '<div class="pathsNote">Came from <strong>' + esc(s.from) + "</strong>" + (s.fromUrl ? ' <span class="pathsUrl">' + esc(s.fromUrl) + "</span>" : "") + "</div><ol>"
 				+ s.pages.map(function (p) {
 					return '<li><span class="pathsTime">' + esc(p.time.slice(11, 19)) + "</span>" + esc(p.title) + (p.url && p.kind === "page" ? "" : (p.url ? '<span class="pathsUrl">' + esc(p.url) + "</span>" : "")) + (p.secondsToNext !== "" ? '<span class="pathsStay">' + stay(p.secondsToNext) + " before the next</span>" : "") + "</li>";

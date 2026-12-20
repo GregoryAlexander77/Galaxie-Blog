@@ -157,6 +157,7 @@ component output="false" hint="Visitor paths: one visitor's or one IP address's 
 		var s = {};
 		var pagesTable = structKeyExists(application, "visitorPageTableReady") or tableThere();
 		var pageAddress = "";
+		var isHome = false;
 		var host = "";
 		// Whose visits.
 		if (arguments.anonymousUserId gt 0) {
@@ -222,9 +223,11 @@ component output="false" hint="Visitor paths: one visitor's or one IP address's 
 				current.pages[arrayLen(current.pages)].secondsToNext = dateDiff("s", lastTime, q.Date);
 			}
 			pageAddress = toString(q.PageUrl ?: "");
+			// The log calls index.cfm?mode=category&categoryId=5 the home page too: the address that was kept says otherwise.
+			isHome = isBoolean(q.VisitingHomePage) and q.VisitingHomePage and not reFindNoCase("[?&]mode=", pageAddress);
 			page = { "time": textTime(q.Date), "secondsToNext": "", "url": pageAddress, "postId": val(q.PostRef ?: 0),
-				"title": len(trim(q.PostRef ?: "")) ? (len(toString(q.Title ?: "")) ? toString(q.Title) : "(a post that was deleted)") : ((isBoolean(q.VisitingHomePage) and q.VisitingHomePage) ? "Home page" : (len(pageAddress) ? pageName(pageAddress) : "Another page (its address is kept while Visitor paths are on)")),
-				"kind": len(trim(q.PostRef ?: "")) ? "post" : ((isBoolean(q.VisitingHomePage) and q.VisitingHomePage) ? "home" : "page") };
+				"title": len(trim(q.PostRef ?: "")) ? (len(toString(q.Title ?: "")) ? toString(q.Title) : "(a post that was deleted)") : (isHome ? "Home page" : (len(pageAddress) ? pageName(pageAddress) : "Another page (its address is kept while Visitor paths are on)")),
+				"kind": len(trim(q.PostRef ?: "")) ? "post" : (isHome ? "home" : "page") };
 			arrayAppend(current.pages, page);
 			current.end = textTime(q.Date);
 			current.minutes = dateDiff("n", parseTextTime(current.start), q.Date);
