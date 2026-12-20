@@ -47,6 +47,10 @@ component displayName="Comments" output="true" hint="Comments, replies, moderati
 
 	public array function getCommentByDate(required string datePosted) output="false" hint="Gets a specific comment by the date including milliseconds." {
 		var Data = "[]";
+		// No date, no comment (2026-12-20). An empty date matched nothing on SQL Server and MySQL; PostgreSQL rejects it.
+		if (not (isSimpleValue(arguments.datePosted) and len(arguments.datePosted) lt 125 and isDate(arguments.datePosted))) {
+			return [];
+		}
 		transaction {
 			cfquery(name="Data", dbtype="hql") {
 				writeOutput(" SELECT new Map (
@@ -76,13 +80,14 @@ component displayName="Comments" output="true" hint="Comments, replies, moderati
 					LEFT OUTER JOIN Comment.CommenterRef as Commenter
 					JOIN Comment.PostRef as Post
 					WHERE 0 = 0 ");
-				if (len(arguments.datePosted) lt 125 and isSimpleValue(arguments.datePosted)) {
-					if (application.serverProduct eq 'Lucee') {
-						writeOutput(" AND Comment.DatePosted = ");
-						cfqueryparam(value=dateTimeFormat(now()), cfsqltype="timestamp");
-					} else {
-						writeOutput(" AND Comment.DatePosted = '#replace(dateTimeFormat(arguments.datePosted, "medium"), "'", "''", "all")#' ");
-					}
+				if (application.databaseType eq 'postgre') {
+					writeOutput(" AND Comment.DatePosted = ");
+					cfqueryparam(value=parseDateTime(arguments.datePosted), cfsqltype="timestamp");
+				} else if (application.serverProduct eq 'Lucee') {
+					writeOutput(" AND Comment.DatePosted = ");
+					cfqueryparam(value=dateTimeFormat(now()), cfsqltype="timestamp");
+				} else {
+					writeOutput(" AND Comment.DatePosted = '#replace(dateTimeFormat(arguments.datePosted, "medium"), "'", "''", "all")#' ");
 				}
 			}
 		}
@@ -155,7 +160,11 @@ component displayName="Comments" output="true" hint="Comments, replies, moderati
 			}
 			if (structKeyExists(arguments, "datePosted") and len(arguments.datePosted)) {
 				writeOutput(" AND Comment.DatePosted = ");
-				cfqueryparam(value=arguments.datePosted, cfsqltype="cf_sql_varchar", maxlength="210");
+				if (application.databaseType eq 'postgre' and isDate(arguments.datePosted)) {
+					cfqueryparam(value=parseDateTime(arguments.datePosted), cfsqltype="timestamp");
+				} else {
+					cfqueryparam(value=arguments.datePosted, cfsqltype="cf_sql_varchar", maxlength="210");
+				}
 			}
 			if (structKeyExists(arguments, "approved") and len(arguments.approved)) {
 				writeOutput(" AND Comment.Approved = ");
