@@ -240,7 +240,7 @@ component displayName="CustomFeeds" output="false" hint="Custom feeds (2026-12-1
 		var catList = arrayToList(idArray(arguments.cats));
 		var tagList = arrayToList(idArray(arguments.tags));
 		var picks = feedPicks(arguments.feedId);
-		var hql = "SELECT count(Post.PostId) FROM Post as Post WHERE Post.BlogRef = #int(application.BlogDbObj.getBlogId())#
+		var hql = "SELECT count(Post.PostId) FROM Post as Post WHERE Post.BlogRef.BlogId = #int(application.BlogDbObj.getBlogId())#
 			AND Post.Remove = :no AND Post.Released = :yes AND (Post.IsPage = :no OR Post.IsPage IS NULL) AND Post.IsBlogPost = :yes
 			AND Post.Title IS NOT NULL AND Post.DatePosted IS NOT NULL";
 		var rule = "(Post.DisplayOnRss IS NULL OR Post.DisplayOnRss = :yes)";
@@ -248,10 +248,10 @@ component displayName="CustomFeeds" output="false" hint="Custom feeds (2026-12-1
 		if (len(catList) or len(tagList)) {
 			rule &= " AND (1 = 0";
 			if (len(catList)) {
-				rule &= " OR Post.PostId IN (SELECT PostRef FROM PostCategoryLookup WHERE CategoryRef IN (#catList#))";
+				rule &= " OR Post.PostId IN (SELECT PostCategoryLookup.PostRef.PostId FROM PostCategoryLookup as PostCategoryLookup WHERE PostCategoryLookup.CategoryRef.CategoryId IN (#catList#))";
 			}
 			if (len(tagList)) {
-				rule &= " OR Post.PostId IN (SELECT PostRef FROM PostTagLookup WHERE TagRef IN (#tagList#))";
+				rule &= " OR Post.PostId IN (SELECT PostTagLookup.PostRef.PostId FROM PostTagLookup as PostTagLookup WHERE PostTagLookup.TagRef.TagId IN (#tagList#))";
 			}
 			rule &= ")";
 		}

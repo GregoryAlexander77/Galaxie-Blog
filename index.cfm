@@ -101,7 +101,7 @@ request that finished the install has this flag (Application.cfc), so every othe
 	livePageOwnsAlias = false;
 	if (len(urlAfterIndexCfm) and not find("/", urlAfterIndexCfm) and isDefined("application.blog")) {
 		livePageOwnsAlias = arrayLen(ormExecuteQuery(
-			"SELECT PostId FROM Post WHERE BlogRef = #application.BlogDbObj.getBlogId()# AND IsPage = 1 AND PostAlias = :alias AND Remove = 0 AND Released = 1",
+			"SELECT PostId FROM Post as Post WHERE Post.BlogRef.BlogId = #application.BlogDbObj.getBlogId()# AND IsPage = true AND PostAlias = :alias AND Remove = false AND Released = true",
 			{ alias = urlAfterIndexCfm }
 		)) gt 0;
 	}

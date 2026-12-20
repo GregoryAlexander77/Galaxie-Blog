@@ -169,7 +169,7 @@ component displayName="Users" output="true" hint="Blog users, signing in, passwo
 			}
 			writeOutput(" AND Active = ");
 			cfqueryparam(cfsqltype="cf_sql_bit", value="1");
-			writeOutput(" AND BlogRef = #application.BlogDbObj.getBlogId()# ");
+			writeOutput(" AND User.BlogRef.BlogId = #application.BlogDbObj.getBlogId()# ");
 		}
 		// **********************************************************************************************
 		// 	Create the UserStruct structure
@@ -255,7 +255,6 @@ component displayName="Users" output="true" hint="Blog users, signing in, passwo
 				User.Website as Website,
 				User.LinkedInUrl as LinkedInUrl,
 				User.FacebookUrl as FacebookUrl,
-				User.LinkedInUrl as LinkedInUrl,
 				User.InstagramUrl as InstagramUrl
 				)
 				FROM
@@ -275,7 +274,7 @@ component displayName="Users" output="true" hint="Blog users, signing in, passwo
 			}
 			writeOutput(" AND Active = ");
 			cfqueryparam(value="1");
-			writeOutput(" AND BlogRef = #application.BlogDbObj.getBlogId()# ");
+			writeOutput(" AND User.BlogRef.BlogId = #application.BlogDbObj.getBlogId()# ");
 			writeOutput(" ORDER BY User.FullName ");
 		}
 		return Data;
@@ -290,13 +289,13 @@ component displayName="Users" output="true" hint="Blog users, signing in, passwo
 				Password as Password,
 				FullName as FullName
 				)
-				FROM Users
+				FROM Users as Users
 				WHERE
 				UserName = ");
 			cfqueryparam(value=arguments.username, cfsqltype="cf_sql_varchar", maxlength="35");
 			writeOutput(" AND Active = ");
 			cfqueryparam(cfsqltype="cf_sql_bit", value="1");
-			writeOutput(" AND BlogRef = #application.BlogDbObj.getBlogId()# ");
+			writeOutput(" AND Users.BlogRef.BlogId = #application.BlogDbObj.getBlogId()# ");
 		}
 		// Create our struct
 		if (arrayLen(Data)) {
@@ -337,13 +336,13 @@ component displayName="Users" output="true" hint="Blog users, signing in, passwo
 				UserName as UserName
 				)
 				
-				FROM Users
+				FROM Users as Users
 				WHERE
 				FullName = ");
 			cfqueryparam(cfsqltype="cf_sql_varchar", value=replace(arguments.name,"_"," ","all"), maxlength="50");
 			writeOutput(" AND Active = ");
 			cfqueryparam(cfsqltype="cf_sql_bit", value="1");
-			writeOutput(" AND BlogRef = #application.BlogDbObj.getBlogId()# ");
+			writeOutput(" AND Users.BlogRef.BlogId = #application.BlogDbObj.getBlogId()# ");
 		}
 		if (arrayLen(Data)) {
 			userName = Data[1]["UserName"];
@@ -433,13 +432,13 @@ component displayName="Users" output="true" hint="Blog users, signing in, passwo
 				writeOutput(" SELECT new Map (
 					UserName as UserName
 					)
-					FROM Users
+					FROM Users as Users
 					WHERE
 					UserName = ");
 				cfqueryparam(cfsqltype="cf_sql_varchar", value=arguments.username, maxlength="50");
 				writeOutput(" AND Active = ");
 				cfqueryparam(cfsqltype="cf_sql_bit", value="1");
-				writeOutput(" AND BlogRef = #application.BlogDbObj.getBlogId()# ");
+				writeOutput(" AND Users.BlogRef.BlogId = #application.BlogDbObj.getBlogId()# ");
 			}
 			if (arrayLen(Data) gt 0) {
 				variables.utils.throw("#arguments.name# already exists as a user.");
@@ -666,11 +665,11 @@ component displayName="Users" output="true" hint="Blog users, signing in, passwo
 	public void function deleteUser(required string username) output="false" hint="Deletes a user." {
 		// Delete the user.
 		cfquery(dbtype="hql") {
-			writeOutput(" DELETE FROM Users
+			writeOutput(" DELETE FROM Users as Users
 				WHERE
 				UserName = ");
 			cfqueryparam(value=arguments.username, cfsqltype="CF_SQL_VARCHAR", maxlength="50");
-			writeOutput(" AND BlogRef = #application.BlogDbObj.getBlogId()# ");
+			writeOutput(" AND Users.BlogRef.BlogId = #application.BlogDbObj.getBlogId()# ");
 		}
 		// Delete the PostDbObj variable to ensure that the record doesn't stick around and is deleted from ORM memory.
 		void = structDelete( variables, "Data" );
@@ -689,13 +688,13 @@ component displayName="Users" output="true" hint="Blog users, signing in, passwo
 				Password as Password,
 				Salt as Salt
 				)
-				FROM Users
+				FROM Users as Users
 				WHERE
 				UserName = ");
 			cfqueryparam(cfsqltype="cf_sql_varchar", value=userName, maxlength="50");
 			writeOutput(" AND Active = ");
 			cfqueryparam(cfsqltype="cf_sql_bit", value="1");
-			writeOutput(" AND BlogRef = #application.BlogDbObj.getBlogId()# ");
+			writeOutput(" AND Users.BlogRef.BlogId = #application.BlogDbObj.getBlogId()# ");
 		}
 		// Update the database.
 		if (arrayLen(Data)) {
@@ -733,7 +732,7 @@ component displayName="Users" output="true" hint="Blog users, signing in, passwo
 				WHERE 0=0
 				AND RoleName = ");
 			cfqueryparam(cfsqltype="cf_sql_varchar", value=arguments.roleName, maxlength="50");
-			writeOutput(" AND BlogRef = #application.BlogDbObj.getBlogId()# ");
+			writeOutput(" AND Role.BlogRef.BlogId = #application.BlogDbObj.getBlogId()# ");
 		}
 		// Return the HQL array
 		return Data;
@@ -791,7 +790,7 @@ component displayName="Users" output="true" hint="Blog users, signing in, passwo
 			cfqueryparam(value=arguments.username);
 			writeOutput(" AND User.Active = ");
 			cfqueryparam(cfsqltype="cf_sql_bit", value="1");
-			writeOutput(" AND User.BlogRef = #application.BlogDbObj.getBlogId()# ");
+			writeOutput(" AND User.BlogRef.BlogId = #application.BlogDbObj.getBlogId()# ");
 		}
 		if (returnType eq 'roleIdList') {
 			if (arrayLen(Data)) {
@@ -856,7 +855,7 @@ component displayName="Users" output="true" hint="Blog users, signing in, passwo
 			cfqueryparam(cfsqltype="cf_sql_varchar", value=arguments.username, maxlength="50");
 			writeOutput(" AND User.Active = ");
 			cfqueryparam(cfsqltype="cf_sql_bit", value="1");
-			writeOutput(" AND User.BlogRef = #application.BlogDbObj.getBlogId()# ");
+			writeOutput(" AND User.BlogRef.BlogId = #application.BlogDbObj.getBlogId()# ");
 		}
 		// If user roles exist in the db, loop through the current db records.
 		if (arrayLen(getUserRole)) {
@@ -902,7 +901,7 @@ component displayName="Users" output="true" hint="Blog users, signing in, passwo
 				cfqueryparam(cfsqltype="cf_sql_varchar", value=arguments.username, maxlength="50");
 				writeOutput(" AND User.Active = ");
 				cfqueryparam(cfsqltype="cf_sql_bit", value="1");
-				writeOutput(" AND User.BlogRef = #application.BlogDbObj.getBlogId()# ");
+				writeOutput(" AND User.BlogRef.BlogId = #application.BlogDbObj.getBlogId()# ");
 			}
 			// If it does not exist, insert it.
 			if (not arrayLen(getUserRole)) {
@@ -950,7 +949,7 @@ component displayName="Users" output="true" hint="Blog users, signing in, passwo
 				AND Role.RoleName IN ( ");
 			cfqueryparam(cfsqltype="varchar", value=arguments.roles, list="yes");
 			writeOutput(" )
-				AND Role.BlogRef = #application.BlogDbObj.getBlogId()# ");
+				AND Role.BlogRef.BlogId = #application.BlogDbObj.getBlogId()# ");
 		}
 		if (returnType eq 'capabilityIdList') {
 			if (arrayLen(Data)) {

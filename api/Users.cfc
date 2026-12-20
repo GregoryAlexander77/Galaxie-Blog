@@ -64,7 +64,7 @@ component displayName="Users" extends="ApiBase" output="false" hint="Blog users 
 				UserId as UserId,
 				FullName as FullName
 			)
-			FROM Users
+			FROM Users as Users
 			WHERE 0=0
 		";
 		if (arguments.userId neq "") {
@@ -79,7 +79,7 @@ component displayName="Users" extends="ApiBase" output="false" hint="Blog users 
 		local.hqlParams["active"] = javaCast("boolean", 1);
 		if (isSimpleValue(application.BlogDbObj.getBlogId())) {
 			local.hql &= "
-				AND BlogRef = #application.BlogDbObj.getBlogId()#
+				AND Users.BlogRef.BlogId = #application.BlogDbObj.getBlogId()#
 			";
 		}
 		Data = ormExecuteQuery(local.hql, local.hqlParams);
@@ -182,7 +182,7 @@ component displayName="Users" extends="ApiBase" output="false" hint="Blog users 
 		";
 		if (isSimpleValue(application.BlogDbObj.getBlogId())) {
 			local.hql &= "
-				AND Role.BlogRef = #application.BlogDbObj.getBlogId()#
+				AND Role.BlogRef.BlogId = #application.BlogDbObj.getBlogId()#
 			";
 		}
 		Data = ormExecuteQuery(local.hql, { role: listToArray(arguments.role) });
@@ -525,14 +525,14 @@ component displayName="Users" extends="ApiBase" output="false" hint="Blog users 
 					UserName as UserName,
 					Password as Password
 				)
-				FROM Users
+				FROM Users as Users
 				WHERE 0=0
 					AND Password = :password
 					AND Active = :active
 			";
 			if (isSimpleValue(application.BlogDbObj.getBlogId())) {
 				local.hql &= "
-					AND BlogRef = #application.BlogDbObj.getBlogId()#
+					AND Users.BlogRef.BlogId = #application.BlogDbObj.getBlogId()#
 				";
 			}
 			Data = ormExecuteQuery(local.hql, { password: StringUtilsObj.trimStr(arguments.pkey), active: javaCast("boolean", 1) });

@@ -196,10 +196,10 @@ component displayName="PageCollections" output="true" hint="Page collections, th
 					ThemeRef as ThemeRef,
 					ExternalUrl as ExternalUrl,
 					COALESCE(MenuOrder, 0) as MenuOrder, ");
-				writeOutput(" CASE WHEN ShowInMenu = 1 THEN 1 ELSE 0 END as ShowInMenu
+				writeOutput(" CASE WHEN ShowInMenu = true THEN 1 ELSE 0 END as ShowInMenu
 					)
-					FROM PageCollection
-					WHERE BlogRef = #application.BlogDbObj.getBlogId()#
+					FROM PageCollection as PageCollection
+					WHERE PageCollection.BlogRef.BlogId = #application.BlogDbObj.getBlogId()#
 					ORDER BY COALESCE(MenuOrder, 0) ASC, Title ASC ");
 			}
 		} catch (any cfcatch) {
@@ -217,8 +217,8 @@ component displayName="PageCollections" output="true" hint="Page collections, th
 					ExternalUrl as ExternalUrl,
 					COALESCE(MenuOrder, 0) as MenuOrder
 					)
-					FROM PageCollection
-					WHERE BlogRef = #application.BlogDbObj.getBlogId()#
+					FROM PageCollection as PageCollection
+					WHERE PageCollection.BlogRef.BlogId = #application.BlogDbObj.getBlogId()#
 					ORDER BY COALESCE(MenuOrder, 0) ASC, Title ASC ");
 			}
 		}
@@ -449,7 +449,7 @@ component displayName="PageCollections" output="true" hint="Page collections, th
 			cfqueryparam(value="1", cfsqltype="cf_sql_bit");
 			writeOutput(" AND Post.Remove = ");
 			cfqueryparam(value="0", cfsqltype="cf_sql_bit");
-			writeOutput(" AND Post.BlogRef = #application.BlogDbObj.getBlogId()#
+			writeOutput(" AND Post.BlogRef.BlogId = #application.BlogDbObj.getBlogId()#
 				ORDER BY Post.Title ASC ");
 		}
 		cfloop(from="1", to=arrayLen(Data), index="i") {
@@ -462,10 +462,10 @@ component displayName="PageCollections" output="true" hint="Page collections, th
 		var Data = [];
 		cfquery(name="Data", dbtype="hql") {
 			writeOutput(" SELECT new Map (PageCollectionId as PageCollectionId)
-				FROM PageCollection
+				FROM PageCollection as PageCollection
 				WHERE CollectionAlias = ");
 			cfqueryparam(value=arguments.alias, cfsqltype="cf_sql_varchar", maxlength="100");
-			writeOutput(" AND BlogRef = #application.BlogDbObj.getBlogId()# ");
+			writeOutput(" AND PageCollection.BlogRef.BlogId = #application.BlogDbObj.getBlogId()# ");
 		}
 		if (arrayLen(Data) and isPageCollectionVisible(Data[1]["PageCollectionId"])) {
 			return Data[1]["PageCollectionId"];
@@ -765,8 +765,8 @@ component displayName="PageCollections" output="true" hint="Page collections, th
 				ExternalUrl as ExternalUrl,
 				Created as Created
 				)
-				FROM PageCollection
-				WHERE BlogRef = #application.BlogDbObj.getBlogId()#
+				FROM PageCollection as PageCollection
+				WHERE PageCollection.BlogRef.BlogId = #application.BlogDbObj.getBlogId()#
 				ORDER BY Title ASC ");
 		}
 		// Explicit bracket-notation keys, not {PascalCase: ...} struct-literal syntax - Lucee uppercases bare
@@ -904,7 +904,7 @@ component displayName="PageCollections" output="true" hint="Page collections, th
 
 	public array function fixPageCollectionAliasClashes() output="false" hint="Gives a new alias to every Page Collection that shares its alias with a page that isn't removed, or with an older collection, and tells the admin once (the same one-time notice a dissolved collection uses). The page keeps its address, which is the one that worked. Returns what changed: an array of {title, oldAlias, newAlias}. Run once at each application start." {
 		var changes = [];
-		var collections = ormExecuteQuery("FROM PageCollection WHERE BlogRef = #application.BlogDbObj.getBlogId()# ORDER BY PageCollectionId ASC");
+		var collections = ormExecuteQuery("FROM PageCollection as PageCollection WHERE PageCollection.BlogRef.BlogId = #application.BlogDbObj.getBlogId()# ORDER BY PageCollectionId ASC");
 		var pc = "";
 		var oldAlias = "";
 		var newAlias = "";

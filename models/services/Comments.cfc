@@ -194,7 +194,7 @@ component displayName="Comments" output="true" hint="Comments, replies, moderati
 				writeOutput(" AND Comment.CommentString LIKE ");
 				cfqueryparam(value="%#arguments.commentLike#%", cfsqltype="cf_sql_varchar");
 			}
-			writeOutput(" AND Comment.BlogRef = #application.BlogDbObj.getBlogId()#
+			writeOutput(" AND Comment.BlogRef.BlogId = #application.BlogDbObj.getBlogId()#
 				ORDER BY
 				Comment.DatePosted #arguments.sortDir#,
 				Post.Title ASC,
@@ -264,13 +264,13 @@ component displayName="Comments" output="true" hint="Comments, replies, moderati
 			writeOutput(" SELECT  new Map (
 				count(CommentId) as CommentCount
 				)
-				FROM Comment
+				FROM Comment as Comment
 				WHERE
-				PostRef = #arguments.id# ");
+				Comment.PostRef.PostId = #arguments.id# ");
 			if (instance.moderate) {
-				writeOutput(" AND Moderated = 1 ");
+				writeOutput(" AND Moderated = true ");
 			}
-			writeOutput(" AND Subscribe = 0 OR Subscribe IS NULL ");
+			writeOutput(" AND Subscribe = false OR Subscribe IS NULL ");
 		}
 		if (arrayLen(Data)) {
 			CommentCount =  Data[1]["CommentCount"];
@@ -320,7 +320,7 @@ component displayName="Comments" output="true" hint="Comments, replies, moderati
 			}
 			writeOutput(" AND Comment.Moderated = ");
 			cfqueryparam(value="1", cfsqltype="bit");
-			writeOutput(" AND Comment.BlogRef = #application.BlogDbObj.getBlogId()#
+			writeOutput(" AND Comment.BlogRef.BlogId = #application.BlogDbObj.getBlogId()#
 				ORDER BY Post.DatePosted #arguments.sortdir# ");
 		}
 		return Data;
@@ -461,14 +461,8 @@ component displayName="Comments" output="true" hint="Comments, replies, moderati
 					// 	If the commenter unsubscribes from one comment, unsubscribe the commenter from all comments in this particular post.
 					// //******************************************************************************************
 					if (not arguments.subscribe and len(CommenterRefDbObj.getCommenterId())) {
-						cfquery(name="Data", dbtype="hql") {
-							writeOutput(" UPDATE Comment
-								SET
-								Subscribe = false
-								WHERE
-								PostRef = #PostRefDbObj.getPostId()#
-								AND CommenterRef = #CommenterRefDbObj.getCommenterId()# ");
-						}
+						// The object itself, not its id (2026-12-20): CommenterRef is mapped missingRowIgnored, so Hibernate 5 adds a join for its id, which an UPDATE can't have.
+						ormExecuteQuery("UPDATE Comment as Comment SET Comment.Subscribe = false WHERE Comment.PostRef = :post AND Comment.CommenterRef = :commenter", { post = PostRefDbObj, commenter = CommenterRefDbObj });
 						// And their follow of this post, if they had one (2026-12-10): the Subscribe box on the comment form adds one.
 						removePostSubscription(email = arguments.email, postId = PostRefDbObj.getPostId());
 					}
@@ -932,11 +926,11 @@ component displayName="Comments" output="true" hint="Comments, replies, moderati
 		SubscriberDbObj.setSubscribeAll(1);
 		SubscriberDbObj.setDate(variables.blog.blogNow());
 		cfquery(name="Data", dbtype="hql") {
-			writeOutput(" UPDATE Subscriber
+			writeOutput(" UPDATE Subscriber as Subscriber
 				SET
-				SubscriberVerified = 1
+				SubscriberVerified = true
 				WHERE
-				BlogRef = #application.BlogDbObj.getBlogId()# ");
+				Subscriber.BlogRef.BlogId = #application.BlogDbObj.getBlogId()# ");
 			if (structKeyExists(arguments, "token")) {
 				writeOutput(" AND SubscriberToken = ");
 				cfqueryparam(cfsqltype="cf_sql_varchar", maxlength="35", value=arguments.token);
@@ -966,7 +960,7 @@ component displayName="Comments" output="true" hint="Comments, replies, moderati
 			if (arrayLen(Data)) {
 				cfquery(name="updateSubscriber", dbtype="hql") {
 					writeOutput(" UPDATE	Subscriber
-						SET		SubscriberVerified = 1
+						SET		SubscriberVerified = true
 						WHERE	SubscriberEmail = ");
 					cfqueryparam(value=Data[1]["SubscriberEmail"], cfsqltype="cf_sql_varchar", maxlength="125");
 				}
@@ -1086,7 +1080,7 @@ component displayName="Comments" output="true" hint="Comments, replies, moderati
 			writeOutput(" AND (Comment.Approved = ");
 			cfqueryparam(value="1", cfsqltype="cf_sql_bit");
 			writeOutput(" OR Comment.Approved IS NULL) ");
-			writeOutput(" AND Post.BlogRef = #application.BlogDbObj.getBlogId()#
+			writeOutput(" AND Post.BlogRef.BlogId = #application.BlogDbObj.getBlogId()#
 				ORDER BY Comment.DatePosted DESC ");
 		}
 		return Data;
@@ -1099,8 +1093,8 @@ component displayName="Comments" output="true" hint="Comments, replies, moderati
 				count(Comment.Moderated )as NumModeratedPosts
 				)
 				FROM Comment as Comment
-				WHERE Comment.BlogRef = ");
-			cfqueryparam(cfsqltype="cf_sql_integer", value=application.BlogDbObj);
+				WHERE Comment.BlogRef.BlogId = ");
+			cfqueryparam(cfsqltype="cf_sql_integer", value=application.BlogDbObj.getBlogId());
 		}
 		if (arrayLen(Data)) {
 			numModeratedPosts = Data[1]["NumModeratedPosts"];
@@ -1230,17 +1224,8 @@ component displayName="Comments" output="true" hint="Comments, replies, moderati
 				// Load the commenter object that was just saved.
 				CommentDbObj = entityLoad("Comment", { CommentId = trim(arguments.commentId) }, "true" );
 				// Get all of the records for this user or commenter and set them to spam
-				cfquery(name="updateComment", dbtype="hql") {
-					writeOutput(" UPDATE Comment
-						SET
-						Spam = ");
-					cfqueryparam(value="1", cfsqltype="bit");
-					writeOutput(" ,
-						Remove = ");
-					cfqueryparam(value="1", cfsqltype="bit");
-					writeOutput(" WHERE 0=0
-						AND CommenterRef = #CommenterDbObj.getCommenterId()# ");
-				}
+				// The object itself, not its id (2026-12-20): CommenterRef is mapped missingRowIgnored, so Hibernate 5 adds a join for its id, which an UPDATE can't have.
+				ormExecuteQuery("UPDATE Comment as Comment SET Comment.Spam = true, Comment.Remove = true WHERE Comment.CommenterRef = :commenter", { commenter = CommenterDbObj });
 			}
 			// cfif arguments.spam
 		}
@@ -1285,10 +1270,10 @@ component displayName="Comments" output="true" hint="Comments, replies, moderati
 			writeOutput(" SELECT new Map (
 				COUNT(PostRatingId) as LikeCount
 				)
-				FROM PostRating
+				FROM PostRating as PostRating
 				WHERE 0=0
-				AND Helpful = 1
-				AND PostRef = #arguments.postId# ");
+				AND Helpful = true
+				AND PostRating.PostRef.PostId = #arguments.postId# ");
 		}
 		// Insert a record if it does not exist
 		if (arrayLen(getPostLikes)) {
@@ -1308,10 +1293,10 @@ component displayName="Comments" output="true" hint="Comments, replies, moderati
 			writeOutput(" SELECT new Map (
 				COUNT(PostRatingId) as DislikeCount
 				)
-				FROM PostRating
+				FROM PostRating as PostRating
 				WHERE 0=0
-				AND Unhelpful = 1
-				AND PostRef = #arguments.postId# ");
+				AND Unhelpful = true
+				AND PostRating.PostRef.PostId = #arguments.postId# ");
 		}
 		// Insert a record if it does not exist
 		if (arrayLen(getPostDislikes)) {
@@ -1333,21 +1318,21 @@ component displayName="Comments" output="true" hint="Comments, replies, moderati
 			writeOutput(" SELECT new Map (
 				COUNT(Helpful) as HelpfulCount
 				)
-				FROM PostRating
+				FROM PostRating as PostRating
 				WHERE 0=0
-				AND Helpful > 0
-				AND PostRef = #arguments.postId#
-				AND AnonymousUserRef = #arguments.anonymousUserId# ");
+				AND Helpful = true
+				AND PostRating.PostRef.PostId = #arguments.postId#
+				AND PostRating.AnonymousUserRef.AnonymousUserId = #arguments.anonymousUserId# ");
 		}
 		cfquery(name="MyDislikes", dbtype="hql") {
 			writeOutput(" SELECT new Map (
 				COUNT(Unhelpful) as UnhelpfulCount
 				)
-				FROM PostRating
+				FROM PostRating as PostRating
 				WHERE 0=0
-				AND Unhelpful > 0
-				AND PostRef = #arguments.postId#
-				AND AnonymousUserRef = #arguments.anonymousUserId# ");
+				AND Unhelpful = true
+				AND PostRating.PostRef.PostId = #arguments.postId#
+				AND PostRating.AnonymousUserRef.AnonymousUserId = #arguments.anonymousUserId# ");
 		}
 		myVotesStr = MyLikes[1]["HelpfulCount"] & "_" & MyDislikes[1]["UnhelpfulCount"];
 		return myVotesStr;
@@ -1370,17 +1355,17 @@ component displayName="Comments" output="true" hint="Comments, replies, moderati
 				)
 				FROM
 				Post as Post INNER JOIN
-				PostRating as PostRating ON Post.PostId = PostRating.PostRef INNER JOIN
-				AnonymousUser as AnonymousUser ON PostRating.AnonymousUserRef = AnonymousUser.AnonymousUserId INNER JOIN
-				IpAddress as IpAddress ON AnonymousUser.IpAddressRef = IpAddress.IpAddressId INNER JOIN
-				HttpUserAgent as HttpUserAgent ON AnonymousUser.HttpUserAgentRef = HttpUserAgent.HttpUserAgentId
+				PostRating as PostRating ON Post.PostId = PostRating.PostRef.PostId INNER JOIN
+				AnonymousUser as AnonymousUser ON PostRating.AnonymousUserRef.AnonymousUserId = AnonymousUser.AnonymousUserId INNER JOIN
+				IpAddress as IpAddress ON AnonymousUser.IpAddressRef.IpAddressId = IpAddress.IpAddressId INNER JOIN
+				HttpUserAgent as HttpUserAgent ON AnonymousUser.HttpUserAgentRef.HttpUserAgentId = HttpUserAgent.HttpUserAgentId
 				WHERE 0=0 ");
 			if (isSimpleValue(arguments.postId) and len(arguments.postId) and isNumeric(arguments.postId)) {
-				writeOutput(" AND PostRating.PostRef = ");
+				writeOutput(" AND PostRating.PostRef.PostId = ");
 				cfqueryparam(value=arguments.postId, cfsqltype="integer");
 			}
 			if (isSimpleValue(arguments.anonymousUserId) and len(arguments.anonymousUserId) and isNumeric(arguments.anonymousUserId)) {
-				writeOutput(" AND PostRating.AnonymousUserRef = ");
+				writeOutput(" AND PostRating.AnonymousUserRef.AnonymousUserId = ");
 				cfqueryparam(value=arguments.anonymousUserId, cfsqltype="integer");
 			}
 			if (len(arguments.postTitle)) {
@@ -1422,10 +1407,10 @@ component displayName="Comments" output="true" hint="Comments, replies, moderati
 			writeOutput(" SELECT new Map (
 				PostRatingId  as PostRatingId
 				)
-				FROM PostRating
+				FROM PostRating as PostRating
 				WHERE 0=0
-				AND PostRef = #PostDbObj.getPostId()#
-				AND AnonymousUserRef = #AnonymousUserDbObj.getAnonymousUserId()# ");
+				AND PostRating.PostRef.PostId = #PostDbObj.getPostId()#
+				AND PostRating.AnonymousUserRef.AnonymousUserId = #AnonymousUserDbObj.getAnonymousUserId()# ");
 		}
 		transaction {
 			// Insert a record if it does not exist

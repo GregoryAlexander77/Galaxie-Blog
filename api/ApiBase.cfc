@@ -74,13 +74,13 @@ component displayName="ApiBase" output="false" hint="What the api/ components sh
 				SELECT new Map (
 					UserName as UserName
 				)
-				FROM Users
+				FROM Users as Users
 				WHERE
 					UserName = :pkeyUserName
 					AND Password = :pkey
 					AND Active = :active
 				" & (isSimpleValue(application.BlogDbObj.getBlogId()) ? "
-					AND BlogRef = #application.BlogDbObj.getBlogId()#
+					AND Users.BlogRef.BlogId = #application.BlogDbObj.getBlogId()#
 				" : "") & "
 			", { pkeyUserName: arguments.pkeyUserName, pkey: arguments.pkey, active: javaCast("boolean", 1) });
 
@@ -573,8 +573,8 @@ component displayName="ApiBase" output="false" hint="What the api/ components sh
 			if (selectedTheme) {
 				deselectAllThemes = ormExecuteQuery("
 					UPDATE Theme
-					SET SelectedTheme = ''
-					WHERE SelectedTheme = 1
+					SET SelectedTheme = false
+					WHERE SelectedTheme = true
 				");
 			}
 
@@ -589,13 +589,13 @@ component displayName="ApiBase" output="false" hint="What the api/ components sh
 				updateTheme = ormExecuteQuery("
 					UPDATE ThemeSetting
 					SET FavIconHtml = :favIconHtml,
-					FavIconHtmlApplyAcrossThemes = 1
+					FavIconHtmlApplyAcrossThemes = true
 				", { favIconHtml: sanitizedFavIconHtml });
 			}
 			if (not applyFavIconToAllThemes) {
 				updateTheme = ormExecuteQuery("
 					UPDATE ThemeSetting
-					SET FavIconHtmlApplyAcrossThemes = 0
+					SET FavIconHtmlApplyAcrossThemes = false
 				");
 			}
 			if (len(arguments.customHeaderHtmlCode)) {
@@ -608,13 +608,13 @@ component displayName="ApiBase" output="false" hint="What the api/ components sh
 				updateTheme = ormExecuteQuery("
 					UPDATE ThemeSetting
 					SET CustomHeaderHtml = :customHeaderHtml,
-					CustomHeaderHtmlApplyAcrossThemes = 1
+					CustomHeaderHtmlApplyAcrossThemes = true
 				", { customHeaderHtml: sanitizedCustomHeaderHtml });
 			}
 			if (not applyCustomHeaderHtmlAcrossThemes) {
 				updateTheme = ormExecuteQuery("
 					UPDATE ThemeSetting
-					SET CustomHeaderHtmlApplyAcrossThemes = 0
+					SET CustomHeaderHtmlApplyAcrossThemes = false
 				");
 			}
 			if (len(arguments.customFooterHtmlCode)) {
@@ -627,14 +627,14 @@ component displayName="ApiBase" output="false" hint="What the api/ components sh
 				updateTheme = ormExecuteQuery("
 					UPDATE ThemeSetting
 					SET TailEndScripts = :tailEndScripts,
-					TailEndScriptsApplyAcrossThemes = 1
+					TailEndScriptsApplyAcrossThemes = true
 				", { tailEndScripts: sanitizedCustomFooterHtmlCode });
 			}
 			if (not applyCustomFooterHtmlToAllThemes) {
 				updateTheme = ormExecuteQuery("
 					UPDATE ThemeSetting
 					SET TailEndScripts = '',
-					TailEndScriptsApplyAcrossThemes = 0
+					TailEndScriptsApplyAcrossThemes = false
 				");
 			}
 

@@ -694,9 +694,9 @@ Populate the Role Capability table.
 				// cfdump var="#getCapability#"
 				// Note: using cfqueryparam will not work here due to an ORM expecting an object.
 				cfquery(name="getData", dbtype="hql") {
-					writeOutput(" SELECT RoleCapabilityId FROM RoleCapability
-						WHERE CapabilityRef = #getCapability[1]#
-						AND RoleRef = #getRole[1]# ");
+					writeOutput(" SELECT RoleCapabilityId FROM RoleCapability as RoleCapability
+						WHERE RoleCapability.CapabilityRef.CapabilityId = #getCapability[1]#
+						AND RoleCapability.RoleRef.RoleId = #getRole[1]# ");
 				}
 				// Load the RoleCapability object
 				if (arrayLen(getData) eq 0) {
@@ -1243,9 +1243,9 @@ Populate the Content Template Content Zone table.
 					ContentTemplateDbObj = entityLoadByPK('ContentTemplate', contentTemplateRef);
 					ContentZoneDbObj = entityLoadByPK('ContentZone', contentZoneRef);
 					cfquery(name="getData", dbtype="hql") {
-						writeOutput(" SELECT ContentTemplateContentZoneId FROM ContentTemplateContentZone
-							WHERE ContentTemplateRef = #contentTemplateRef#
-							AND ContentZoneRef = #contentZoneRef# ");
+						writeOutput(" SELECT ContentTemplateContentZoneId FROM ContentTemplateContentZone as ContentTemplateContentZone
+							WHERE ContentTemplateContentZone.ContentTemplateRef.ContentTemplateId = #contentTemplateRef#
+							AND ContentTemplateContentZone.ContentZoneRef.ContentZoneId = #contentZoneRef# ");
 					}
 					// cfdump var="#getData#"
 					// Load the object

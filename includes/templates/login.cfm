@@ -377,13 +377,13 @@
 				UserName as UserName,
 				Password as Password
 				)
-				FROM Users
+				FROM Users as Users
 				WHERE 0=0
 				AND Password = ");
 			cfqueryparam(cfsqltype="cf_sql_varchar", value=StringUtilsObj.trimStr(URL.pkey), maxlength="175");
 			writeOutput(" AND Active = ");
 			cfqueryparam(cfsqltype="cf_sql_bit", value="1");
-			writeOutput(" AND BlogRef = #application.BlogDbObj.getBlogId()# ");
+			writeOutput(" AND Users.BlogRef.BlogId = #application.BlogDbObj.getBlogId()# ");
 		}
 	</cfscript>
 	<!---<cfdump var="#Data#">--->

@@ -97,15 +97,15 @@ component displayName="Posts" output="true" hint="Posts and pages: reading, savi
 				year(DatePosted) as PreviousYears,
 				count(PostId) as EntryCount
 				)
-				FROM Post
+				FROM Post as Post
 				WHERE 0=0
-				AND Released = 1
-				AND Remove = 0 ");
+				AND Released = true
+				AND Remove = false ");
 			writeOutput(" AND (IsPage = ");
 			cfqueryparam(value="0", cfsqltype="cf_sql_bit");
 			writeOutput(" OR IsPage IS NULL)
 				AND YEAR(DatePosted) >= #fromYear#
-				AND BlogRef = #application.BlogDbObj.getBlogId()#
+				AND Post.BlogRef.BlogId = #application.BlogDbObj.getBlogId()#
 				GROUP BY
 				YEAR(DatePosted), MONTH(DatePosted)
 				ORDER BY
@@ -396,8 +396,8 @@ component displayName="Posts" output="true" hint="Posts and pages: reading, savi
 		cfquery(name="Data", dbtype="hql") {
 			writeOutput(" SELECT
 				new Map (PostId as PostId)
-				FROM Post
-				WHERE BlogRef = #application.BlogDbObj.getBlogId()#
+				FROM Post as Post
+				WHERE Post.BlogRef.BlogId = #application.BlogDbObj.getBlogId()#
 				AND PostId = ");
 			cfqueryparam(value=arguments.id, cfsqltype="cf_sql_varchar", maxlength="35");
 		}
@@ -419,9 +419,9 @@ component displayName="Posts" output="true" hint="Posts and pages: reading, savi
 		cfquery(name="Data", dbtype="hql") {
 			writeOutput(" SELECT
 				new Map (PostId as PostId)
-				FROM Post
-				WHERE BlogRef = #application.BlogDbObj.getBlogId()#
-				AND IsPage = 1 ");
+				FROM Post as Post
+				WHERE Post.BlogRef.BlogId = #application.BlogDbObj.getBlogId()#
+				AND IsPage = true ");
 			if (len(arguments.postId)) {
 				writeOutput(" AND PostId = ");
 				cfqueryparam(value=arguments.postId, cfsqltype="cf_sql_integer");
@@ -449,8 +449,8 @@ component displayName="Posts" output="true" hint="Posts and pages: reading, savi
 		cfquery(name="Data", dbtype="hql") {
 			writeOutput(" SELECT
 				new Map (IsPage as IsPage)
-				FROM Post
-				WHERE BlogRef = #application.BlogDbObj.getBlogId()#
+				FROM Post as Post
+				WHERE Post.BlogRef.BlogId = #application.BlogDbObj.getBlogId()#
 				AND PostId = ");
 			cfqueryparam(value=arguments.id, cfsqltype="cf_sql_varchar", maxlength="35");
 		}
@@ -469,8 +469,8 @@ component displayName="Posts" output="true" hint="Posts and pages: reading, savi
 		cfquery(name="Data", dbtype="hql") {
 			writeOutput(" SELECT
 				new Map (IsBlogPost as IsBlogPost)
-				FROM Post
-				WHERE BlogRef = #application.BlogDbObj.getBlogId()#
+				FROM Post as Post
+				WHERE Post.BlogRef.BlogId = #application.BlogDbObj.getBlogId()#
 				AND PostId = ");
 			cfqueryparam(value=arguments.id, cfsqltype="cf_sql_varchar", maxlength="35");
 		}
@@ -502,7 +502,7 @@ component displayName="Posts" output="true" hint="Posts and pages: reading, savi
 				writeOutput(" AND Post.Released = ");
 				cfqueryparam(value="1", cfsqltype="bit");
 			}
-			writeOutput(" AND Post.BlogRef = #application.BlogDbObj.getBlogId()#
+			writeOutput(" AND Post.BlogRef.BlogId = #application.BlogDbObj.getBlogId()#
 				ORDER BY
 				Post.DatePosted DESC,
 				Post.Title ASC ");
@@ -518,13 +518,13 @@ component displayName="Posts" output="true" hint="Posts and pages: reading, savi
 			writeOutput(" SELECT new Map (
 				PostAlias as PostAlias
 				)
-				FROM Post
+				FROM Post as Post
 				WHERE
 				PostAlias = ");
 			cfqueryparam(value=arguments.postAlias, cfsqltype="cf_sql_varchar");
 			writeOutput(" AND Remove = ");
 			cfqueryparam(value="0", cfsqltype="cf_sql_bit");
-			writeOutput(" AND BlogRef = #application.BlogDbObj.getBlogId()# ");
+			writeOutput(" AND Post.BlogRef.BlogId = #application.BlogDbObj.getBlogId()# ");
 		}
 		if (arrayLen(Data)) {
 			return Data[1]["PostAlias"];
@@ -539,13 +539,13 @@ component displayName="Posts" output="true" hint="Posts and pages: reading, savi
 			writeOutput(" SELECT new Map (
 				Title as Title
 				)
-				FROM Post
+				FROM Post as Post
 				WHERE
 				Title = ");
 			cfqueryparam(value=arguments.postTitle, cfsqltype="cf_sql_varchar");
 			writeOutput(" AND Remove = ");
 			cfqueryparam(value="0", cfsqltype="cf_sql_bit");
-			writeOutput(" AND BlogRef = #application.BlogDbObj.getBlogId()# ");
+			writeOutput(" AND Post.BlogRef.BlogId = #application.BlogDbObj.getBlogId()# ");
 		}
 		if (arrayLen(Data)) {
 			return Data[1]["Title"];
@@ -562,13 +562,13 @@ component displayName="Posts" output="true" hint="Posts and pages: reading, savi
 				Title as Title,
 				PostAlias as PostAlias
 				)
-				FROM Post
+				FROM Post as Post
 				WHERE
 				Title = ");
 			cfqueryparam(value=arguments.postTitle, cfsqltype="cf_sql_varchar");
 			writeOutput(" AND Remove = ");
 			cfqueryparam(value="0", cfsqltype="cf_sql_bit");
-			writeOutput(" AND BlogRef = #application.BlogDbObj.getBlogId()# ");
+			writeOutput(" AND Post.BlogRef.BlogId = #application.BlogDbObj.getBlogId()# ");
 		}
 		return Data;
 	}
@@ -598,11 +598,11 @@ component displayName="Posts" output="true" hint="Posts and pages: reading, savi
 				Title as Title,
 				PostAlias as PostAlias
 				)
-				FROM Post
+				FROM Post as Post
 				WHERE
 				Remove = ");
 			cfqueryparam(value="0", cfsqltype="cf_sql_bit");
-			writeOutput(" AND BlogRef = #application.BlogDbObj.getBlogId()# ");
+			writeOutput(" AND Post.BlogRef.BlogId = #application.BlogDbObj.getBlogId()# ");
 		}
 		if (arguments.listType eq 'postIdList') {
 			param name="local.postIdList" default="";
@@ -657,13 +657,13 @@ component displayName="Posts" output="true" hint="Posts and pages: reading, savi
 				Title as Title,
 				PostAlias as PostAlias
 				)
-				FROM Post
+				FROM Post as Post
 				WHERE
 				PostUuid = ");
 			cfqueryparam(value=arguments.postUuid, cfsqltype="cf_sql_varchar");
 			writeOutput(" AND Remove = ");
 			cfqueryparam(value="0", cfsqltype="cf_sql_bit");
-			writeOutput(" AND BlogRef = #application.BlogDbObj.getBlogId()# ");
+			writeOutput(" AND Post.BlogRef.BlogId = #application.BlogDbObj.getBlogId()# ");
 		}
 		return Data;
 	}
@@ -817,7 +817,7 @@ component displayName="Posts" output="true" hint="Posts and pages: reading, savi
 			}
 			writeOutput(" AND Post.Remove = ");
 			cfqueryparam(value="0", cfsqltype="cf_sql_bit");
-			writeOutput(" AND Post.BlogRef = #application.BlogDbObj.getBlogId()# ");
+			writeOutput(" AND Post.BlogRef.BlogId = #application.BlogDbObj.getBlogId()# ");
 		}
 		// cfdump var="#getRelatedPost#"
 		// Collect the related post ID's
@@ -839,7 +839,7 @@ component displayName="Posts" output="true" hint="Posts and pages: reading, savi
 			}
 			writeOutput(" AND Post.Remove = ");
 			cfqueryparam(value="0", cfsqltype="cf_sql_bit");
-			writeOutput(" AND Post.BlogRef = #application.BlogDbObj.getBlogId()# ");
+			writeOutput(" AND Post.BlogRef.BlogId = #application.BlogDbObj.getBlogId()# ");
 		}
 		// cfdump var="#getBackwardRelatedPost#"
 		// Collect the backward post ID's
@@ -1702,16 +1702,16 @@ component displayName="Posts" output="true" hint="Posts and pages: reading, savi
 			}
 			if (structKeyExists(arguments.params,"byCat")) {
 				writeOutput(" AND Post.PostId IN (
-					SELECT PostRef
-					FROM PostCategoryLookup
-					WHERE CategoryRef IN (#arguments.params.byCat#)
+					SELECT PostCategoryLookup.PostRef.PostId
+					FROM PostCategoryLookup as PostCategoryLookup
+					WHERE PostCategoryLookup.CategoryRef.CategoryId IN (#arguments.params.byCat#)
 					) ");
 			}
 			if (structKeyExists(arguments.params,"byTag")) {
 				writeOutput(" AND Post.PostId IN (
-					SELECT PostRef
-					FROM PostTagLookup
-					WHERE TagRef IN (#arguments.params.byTag#)
+					SELECT PostTagLookup.PostRef.PostId
+					FROM PostTagLookup as PostTagLookup
+					WHERE PostTagLookup.TagRef.TagId IN (#arguments.params.byTag#)
 					) ");
 			}
 			// A custom feed (2026-12-14): any of these categories or tags and in the main feed, or picked into it in Edit Post, never one
@@ -1732,10 +1732,10 @@ component displayName="Posts" output="true" hint="Posts and pages: reading, savi
 				if (len(local.anyCatList) or len(local.anyTagList)) {
 					writeOutput(" AND (1 = 0 ");
 					if (len(local.anyCatList)) {
-						writeOutput(" OR Post.PostId IN (SELECT PostRef FROM PostCategoryLookup WHERE CategoryRef IN (#local.anyCatList#)) ");
+						writeOutput(" OR Post.PostId IN (SELECT PostCategoryLookup.PostRef.PostId FROM PostCategoryLookup as PostCategoryLookup WHERE PostCategoryLookup.CategoryRef.CategoryId IN (#local.anyCatList#)) ");
 					}
 					if (len(local.anyTagList)) {
-						writeOutput(" OR Post.PostId IN (SELECT PostRef FROM PostTagLookup WHERE TagRef IN (#local.anyTagList#)) ");
+						writeOutput(" OR Post.PostId IN (SELECT PostTagLookup.PostRef.PostId FROM PostTagLookup as PostTagLookup WHERE PostTagLookup.TagRef.TagId IN (#local.anyTagList#)) ");
 					}
 					writeOutput(" ) ");
 				}
@@ -1812,7 +1812,7 @@ component displayName="Posts" output="true" hint="Posts and pages: reading, savi
 			}
 			writeOutput(" AND Post.Remove = ");
 			cfqueryparam(value="0", cfsqltype="cf_sql_bit");
-			writeOutput(" AND Post.BlogRef = #application.BlogDbObj.getBlogId()# ");
+			writeOutput(" AND Post.BlogRef.BlogId = #application.BlogDbObj.getBlogId()# ");
 		}
 		return Data[1]["PostCount"];
 	}
@@ -1833,7 +1833,7 @@ component displayName="Posts" output="true" hint="Posts and pages: reading, savi
 			cfqueryparam(value="1", cfsqltype="cf_sql_bit");
 			writeOutput(" AND Post.Title IS NOT NULL
 				AND Post.DatePosted IS NOT NULL
-				AND Post.BlogRef = #application.BlogDbObj.getBlogId()# ");
+				AND Post.BlogRef.BlogId = #application.BlogDbObj.getBlogId()# ");
 		}
 		return Data[1]["PostCount"];
 	}
@@ -2406,46 +2406,46 @@ component displayName="Posts" output="true" hint="Posts and pages: reading, savi
 			}
 			// Delete the post media
 			cfquery(name="Data", dbtype="hql") {
-				writeOutput(" DELETE FROM PostMedia
+				writeOutput(" DELETE FROM PostMedia as PostMedia
 					WHERE
-					PostRef = #PostDbObj.getPostId()# ");
+					PostMedia.PostRef.PostId = #PostDbObj.getPostId()# ");
 			}
 			// Delete the associated post categories
 			cfquery(name="Data", dbtype="hql") {
-				writeOutput(" DELETE FROM PostCategoryLookup
+				writeOutput(" DELETE FROM PostCategoryLookup as PostCategoryLookup
 					WHERE
-					PostRef = #PostDbObj.getPostId()# ");
+					PostCategoryLookup.PostRef.PostId = #PostDbObj.getPostId()# ");
 			}
 			// Delete the associated post categories
 			cfquery(name="Data", dbtype="hql") {
-				writeOutput(" DELETE FROM PostCategoryLookup
+				writeOutput(" DELETE FROM PostCategoryLookup as PostCategoryLookup
 					WHERE
-					PostRef = #PostDbObj.getPostId()# ");
+					PostCategoryLookup.PostRef.PostId = #PostDbObj.getPostId()# ");
 			}
 			// Delete the rows that reference this post and were not handled above. Each one is a foreign key to Post, so the Post delete below fails with a constraint error while any of them still exist (this is what blocked the delete on a live post with reads). The read rows of this post's comments must go before the comments do.
 			cfquery(name="Data", dbtype="hql") {
-				writeOutput(" DELETE FROM CommentRead
-					WHERE CommentRef IN (SELECT CommentId FROM Comment WHERE PostRef = #PostDbObj.getPostId()#) ");
+				writeOutput(" DELETE FROM CommentRead as CommentRead
+					WHERE CommentRead.CommentRef.CommentId IN (SELECT Comment.CommentId FROM Comment as Comment WHERE Comment.PostRef.PostId = #PostDbObj.getPostId()#) ");
 			}
 			cfquery(name="Data", dbtype="hql") {
-				writeOutput(" DELETE FROM PostRead
-					WHERE PostRef = #PostDbObj.getPostId()# ");
+				writeOutput(" DELETE FROM PostRead as PostRead
+					WHERE PostRead.PostRef.PostId = #PostDbObj.getPostId()# ");
 			}
 			cfquery(name="Data", dbtype="hql") {
-				writeOutput(" DELETE FROM PostRating
-					WHERE PostRef = #PostDbObj.getPostId()# ");
+				writeOutput(" DELETE FROM PostRating as PostRating
+					WHERE PostRating.PostRef.PostId = #PostDbObj.getPostId()# ");
 			}
 			cfquery(name="Data", dbtype="hql") {
-				writeOutput(" DELETE FROM PostRssFeed
-					WHERE PostRef = #PostDbObj.getPostId()# ");
+				writeOutput(" DELETE FROM PostRssFeed as PostRssFeed
+					WHERE PostRssFeed.PostRef.PostId = #PostDbObj.getPostId()# ");
 			}
 			cfquery(name="Data", dbtype="hql") {
-				writeOutput(" DELETE FROM PostSubscriber
-					WHERE PostRef = #PostDbObj.getPostId()# ");
+				writeOutput(" DELETE FROM PostSubscriber as PostSubscriber
+					WHERE PostSubscriber.PostRef.PostId = #PostDbObj.getPostId()# ");
 			}
 			cfquery(name="Data", dbtype="hql") {
-				writeOutput(" DELETE FROM PostTagLookup
-					WHERE PostRef = #PostDbObj.getPostId()# ");
+				writeOutput(" DELETE FROM PostTagLookup as PostTagLookup
+					WHERE PostTagLookup.PostRef.PostId = #PostDbObj.getPostId()# ");
 			}
 			// Delete related posts.
 			cfquery(name="Data", dbtype="hql") {
@@ -2456,16 +2456,13 @@ component displayName="Posts" output="true" hint="Posts and pages: reading, savi
 			}
 			// Delete the comments.
 			cfquery(name="Data", dbtype="hql") {
-				writeOutput(" DELETE FROM Comment
+				writeOutput(" DELETE FROM Comment as Comment
 					WHERE
-					PostRef = #PostDbObj.getPostId()# ");
+					Comment.PostRef.PostId = #PostDbObj.getPostId()# ");
 			}
 			// Delete the visitor logs.
-			cfquery(name="Data", dbtype="hql") {
-				writeOutput(" DELETE FROM VisitorLog
-					WHERE
-					PostRef = #PostDbObj.getPostId()# ");
-			}
+			// The object itself, not its id (2026-12-20): PostRef is mapped missingRowIgnored, so Hibernate 5 adds a join for its id, which a DELETE can't have.
+			ormExecuteQuery("DELETE FROM VisitorLog as VisitorLog WHERE VisitorLog.PostRef = :post", { post = PostDbObj });
 			// Remove the post's docs/page collection memberships. PageCollectionMemberLookup is managed with raw SQL (not an ORM entity), so the HQL deletes above don't reach it. Without this, deleted pages leave orphan rows that still count toward a collection. The table may be missing on a database that has never had page collections, so a failure here is ignored.
 			try {
 				Data = queryExecute("DELETE FROM PageCollectionMemberLookup

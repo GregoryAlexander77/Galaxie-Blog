@@ -37,7 +37,7 @@ public struct function getState() output="false" hint="What the wizard shows on 
 	blogObj = application.BlogDbObj;
 	var optionObj = application.BlogOptionDbObj;
 	var owner = getOwner();
-	var selected = ormExecuteQuery("SELECT ThemeAlias FROM Theme WHERE SelectedTheme = 1");
+	var selected = ormExecuteQuery("SELECT ThemeAlias FROM Theme WHERE SelectedTheme = true");
 	var state = {
 		title = blogObj.getBlogTitle() ?: "",
 		description = blogObj.getBlogDescription() ?: "",

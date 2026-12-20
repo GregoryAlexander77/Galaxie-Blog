@@ -20,7 +20,7 @@ component displayName="Tags" output="true" hint="Tags and which posts have them.
 				)
 				FROM Tag t
 				WHERE
-				t.BlogRef = #application.BlogDbObj.getBlogId()# ");
+				t.BlogRef.BlogId = #application.BlogDbObj.getBlogId()# ");
 		}
 		if (arguments.listType eq 'tagIdList') {
 			param name="local.tagIdList" default="";
@@ -96,7 +96,7 @@ component displayName="Tags" output="true" hint="Tags and which posts have them.
 				writeOutput(" AND TagAlias = ");
 				cfqueryparam(value=arguments.tagAlias, cfsqltype="cf_sql_varchar", maxlength="75");
 			}
-			writeOutput(" AND BlogRef = #application.BlogDbObj.getBlogId()# ");
+			writeOutput(" AND Tag.BlogRef.BlogId = #application.BlogDbObj.getBlogId()# ");
 		}
 		return Data;
 	}
@@ -116,7 +116,7 @@ component displayName="Tags" output="true" hint="Tags and which posts have them.
 				Tag as Tag
 				WHERE
 				0=0
-				AND Tag.BlogRef = #application.BlogDbObj.getBlogId()#
+				AND Tag.BlogRef.BlogId = #application.BlogDbObj.getBlogId()#
 				ORDER BY Tag.TagName ");
 		}
 		// cfdump var="#getCategories#"
@@ -132,11 +132,11 @@ component displayName="Tags" output="true" hint="Tags and which posts have them.
 					JOIN PostTagLookup.TagRef as Tag
 					JOIN PostTagLookup.PostRef as Post
 					WHERE
-					Released = 1
+					Post.Released = true
 					AND Post.Remove = ");
 				cfqueryparam(value="0", cfsqltype="cf_sql_bit");
-				writeOutput(" AND Post.BlogRef = #application.BlogDbObj.getBlogId()#
-					AND Tag.BlogRef = #application.BlogDbObj.getBlogId()#
+				writeOutput(" AND Post.BlogRef.BlogId = #application.BlogDbObj.getBlogId()#
+					AND Tag.BlogRef.BlogId = #application.BlogDbObj.getBlogId()#
 					GROUP BY
 					Tag.TagId ");
 			}
@@ -195,7 +195,7 @@ component displayName="Tags" output="true" hint="Tags and which posts have them.
 				writeOutput(" AND Tag.Date LIKE ");
 				cfqueryparam(value="%#arguments.date#%");
 			}
-			writeOutput(" AND Tag.BlogRef = #application.BlogDbObj.getBlogId()# ");
+			writeOutput(" AND Tag.BlogRef.BlogId = #application.BlogDbObj.getBlogId()# ");
 			writeOutput(" ORDER BY Tag.TagName ");
 		}
 		// cfdump var="#getCategories#"
@@ -211,10 +211,10 @@ component displayName="Tags" output="true" hint="Tags and which posts have them.
 					JOIN PostTagLookup.TagRef as Tag
 					JOIN PostTagLookup.PostRef as Post
 					WHERE
-					Released = 1
+					Post.Released = true
 					AND Post.Remove = ");
 				cfqueryparam(value="0", cfsqltype="cf_sql_bit");
-				writeOutput(" AND Tag.BlogRef = #application.BlogDbObj.getBlogId()#
+				writeOutput(" AND Tag.BlogRef.BlogId = #application.BlogDbObj.getBlogId()#
 					GROUP BY
 					Tag.TagId ");
 			}
@@ -255,8 +255,8 @@ component displayName="Tags" output="true" hint="Tags and which posts have them.
 				PostTagLookup as PostTagLookup,
 				Tag as Tag
 				WHERE
-				PostTagLookup.TagRef = Tag.TagId
-				AND PostTagLookup.PostRef = #arguments.postId# ");
+				PostTagLookup.TagRef.TagId = Tag.TagId
+				AND PostTagLookup.PostRef.PostId = #arguments.postId# ");
 		}
 		return Data;
 	}
@@ -275,8 +275,8 @@ component displayName="Tags" output="true" hint="Tags and which posts have them.
 				PostTagLookup as PostTagLookup,
 				Tag as Tag
 				WHERE
-				PostTagLookup.TagRef = Tag.TagId ");
-			writeOutput(" AND PostTagLookup.PostRef = #arguments.postId# ");
+				PostTagLookup.TagRef.TagId = Tag.TagId ");
+			writeOutput(" AND PostTagLookup.PostRef.PostId = #arguments.postId# ");
 		}
 		return Data;
 	}
@@ -301,7 +301,7 @@ component displayName="Tags" output="true" hint="Tags and which posts have them.
 				writeOutput(" AND t.TagName = ");
 				cfqueryparam(value=arguments.name, cfsqltype="cf_sql_varchar", maxlength="100");
 			}
-			writeOutput(" AND BlogRef = #application.BlogDbObj.getBlogId()# ");
+			writeOutput(" AND t.BlogRef.BlogId = #application.BlogDbObj.getBlogId()# ");
 		}
 		if (arrayLen(Data)) {
 			TagFound = true;
@@ -330,10 +330,10 @@ component displayName="Tags" output="true" hint="Tags and which posts have them.
 				writeOutput(" SELECT new Map(
 					PostTagLookupId as PostTagLookupId
 					)
-					FROM PostTagLookup
+					FROM PostTagLookup as PostTagLookup
 					WHERE 0=0
-					AND TagRef = #TagRefObj.getTagId()#
-					AND PostRef = #arguments.postId# ");
+					AND PostTagLookup.TagRef.TagId = #TagRefObj.getTagId()#
+					AND PostTagLookup.PostRef.PostId = #arguments.postId# ");
 			}
 			if (arrayLen(Data)) {
 				postTagExists = true;
@@ -368,10 +368,10 @@ component displayName="Tags" output="true" hint="Tags and which posts have them.
 				writeOutput(" SELECT new Map(
 					PostTagLookupId as PostTagLookupId
 					)
-					FROM PostTagLookup
+					FROM PostTagLookup as PostTagLookup
 					WHERE 0=0
-					AND TagRef = #TagRefObj.getTagId()#
-					AND PostRef = #arguments.postId# ");
+					AND PostTagLookup.TagRef.TagId = #TagRefObj.getTagId()#
+					AND PostTagLookup.PostRef.PostId = #arguments.postId# ");
 			}
 			if (arrayLen(Data)) {
 				return Data[1]["PostTagLookupId"];
@@ -531,9 +531,9 @@ component displayName="Tags" output="true" hint="Tags and which posts have them.
 				JOIN PostTagLookup.TagRef as Tag
 				JOIN PostTagLookup.PostRef as Post
 				WHERE
-				PostTagLookup.PostRef = #thisPostId#
-				AND PostTagLookup.TagRef NOT IN (#thisTagIdList#)
-				AND Post.BlogRef = #thisBlogId# ");
+				PostTagLookup.PostRef.PostId = #thisPostId#
+				AND PostTagLookup.TagRef.TagId NOT IN (#thisTagIdList#)
+				AND Post.BlogRef.BlogId = #thisBlogId# ");
 		}
 		// Loop through the recordset and delete these records in the PostTagLookup table. Unfortunately there is no clean way that I know of to get a value list from an Orm query, so we will do this one by one.
 		if (arrayLen(getTagsNotInList)) {
@@ -551,8 +551,8 @@ component displayName="Tags" output="true" hint="Tags and which posts have them.
 						FROM
 						PostTagLookup as PostTagLookup
 						WHERE
-						PostTagLookup.PostRef = #thisPostId#
-						AND PostTagLookup.TagRef = #tagId# ");
+						PostTagLookup.PostRef.PostId = #thisPostId#
+						AND PostTagLookup.TagRef.TagId = #tagId# ");
 				}
 			}
 		}
@@ -578,9 +578,9 @@ component displayName="Tags" output="true" hint="Tags and which posts have them.
 					JOIN PostTagLookup.TagRef as Tag
 					JOIN PostTagLookup.PostRef as Post
 					WHERE
-					PostTagLookup.PostRef = #thisPostId#
-					AND PostTagLookup.TagRef = #i#
-					AND Post.BlogRef = #thisBlogId# ");
+					PostTagLookup.PostRef.PostId = #thisPostId#
+					AND PostTagLookup.TagRef.TagId = #i#
+					AND Post.BlogRef.BlogId = #thisBlogId# ");
 			}
 			if (debug) {
 				writeDump(var=getPostTag);
@@ -616,9 +616,9 @@ component displayName="Tags" output="true" hint="Tags and which posts have them.
 		TagDbObj = entityLoad("Tag", { TagUuid = arguments.tagId }, "true" );
 		// Delete the record in the lookup table.
 		cfquery(name="Data", dbtype="hql") {
-			writeOutput(" DELETE FROM PostTagLookup
-				WHERE PostRef = #PostDbObj#
-				AND TagRef = #TagDbObj# ");
+			writeOutput(" DELETE FROM PostTagLookup as PostTagLookup
+				WHERE PostTagLookup.PostRef.PostId = #PostDbObj.getPostId()#
+				AND PostTagLookup.TagRef.TagId = #TagDbObj.getTagId()# ");
 		}
 		// Tags don't have a pod, there is nothing to flush in the cache
 	}
@@ -628,8 +628,8 @@ component displayName="Tags" output="true" hint="Tags and which posts have them.
 		PostDbObj = entityLoad("Post", { PostId = arguments.postId }, "true" );
 		// Delete the record in the lookup table.
 		cfquery(name="Data", dbtype="hql") {
-			writeOutput(" DELETE FROM PostTagLookup
-				WHERE PostRef = #PostDbObj# ");
+			writeOutput(" DELETE FROM PostTagLookup as PostTagLookup
+				WHERE PostTagLookup.PostRef.PostId = #PostDbObj.getPostId()# ");
 		}
 		// Tags don't have a pod, there is nothing to flush in the cache
 	}

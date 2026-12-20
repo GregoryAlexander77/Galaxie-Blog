@@ -347,29 +347,20 @@ component displayName="Themes" output="true" hint="Themes, fonts and the content
 			}
 			// There can be one or more themes. Records with null indicate that the output belongs to all themes. If this is the case, we need to delete the other records that have a theme assigned to it.
 			if (!len(themeId) or arguments.themeId eq 0) {
-				cfquery(name="deleteAssignedContentOutputThemes", dbtype="hql") {
-					writeOutput(" DELETE FROM ContentOutput
-						WHERE ContentTemplateRef = #ContentTemplateDbObj.getContentTemplateId()#
-						AND ThemeRef IS NOT NULL ");
-				}
+				// The object itself, not its id (2026-12-20): ContentTemplateRef is mapped missingRowIgnored, so Hibernate 5 adds a join for its id, which a DELETE can't have.
+				ormExecuteQuery("DELETE FROM ContentOutput as ContentOutput WHERE ContentOutput.ContentTemplateRef = :template AND ContentOutput.ThemeRef IS NOT NULL", { template = ContentTemplateDbObj });
 			}
 			// Allow the users to revert back to the default content by deleting the current records in the db
 			if (arguments.revertDesktop or arguments.revertMobile) {
-				cfquery(name="revertContentOutputDesktop", dbtype="hql") {
-					writeOutput(" UPDATE ContentOutput
-						SET ");
-					if (arguments.revertDesktop) {
-						writeOutput(" ContentOutputHtml = '', ");
-					} else if (arguments.revertMobile) {
-						writeOutput(" ContentOutputMobile = '', ");
-					}
-					writeOutput(" Active = 0
-						WHERE ContentTemplateRef = #ContentTemplateDbObj.getContentTemplateId()# ");
-					if (len(arguments.themeId) and arguments.themeId neq 0) {
-						writeOutput(" AND ThemeRef = ");
-						cfqueryparam(value=arguments.themeId);
-					}
+				// The template itself, not its id (as above: an UPDATE can't have the join).
+				var revertColumn = arguments.revertDesktop ? "ContentOutput.ContentOutputHtml = ''" : "ContentOutput.ContentOutputMobile = ''";
+				var revertTheme = len(arguments.themeId) and arguments.themeId neq 0;
+				var revertParams = { template = ContentTemplateDbObj };
+				if (revertTheme) {
+					revertParams["themeId"] = javacast("int", arguments.themeId);
 				}
+				ormExecuteQuery("UPDATE ContentOutput as ContentOutput SET #revertColumn#, ContentOutput.Active = false
+					WHERE ContentOutput.ContentTemplateRef = :template" & (revertTheme ? " AND ContentOutput.ThemeRef = :themeId" : ""), revertParams);
 				// Set a status flag for debugging
 				status ="Reverted Content";
 			} else {
@@ -1330,8 +1321,8 @@ component displayName="Themes" output="true" hint="Themes, fonts and the content
 			if (len(arguments.selectedTheme)) {
 				cfquery(name="selectNoTheme", dbtype="hql") {
 					writeOutput(" UPDATE Theme
-						SET SelectedTheme = ''
-						WHERE SelectedTheme = 1 ");
+						SET SelectedTheme = false
+						WHERE SelectedTheme = true ");
 				}
 			}
 			// Updating current theme records

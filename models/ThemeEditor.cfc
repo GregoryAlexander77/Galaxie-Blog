@@ -189,7 +189,7 @@ component displayName="ThemeEditor" output="false" hint="The Themes window's sav
 	public struct function getCustomCode() output="false"
 			hint="The site's custom code: what goes in the page header and at the end of every page. Taken from the theme in use (or the first theme), and whether every theme has the same." {
 		var settings = entityLoad("ThemeSetting");
-		var selected = ormExecuteQuery("SELECT Theme.ThemeSettingRef.ThemeSettingId FROM Theme as Theme WHERE Theme.SelectedTheme = 1");
+		var selected = ormExecuteQuery("SELECT Theme.ThemeSettingRef.ThemeSettingId FROM Theme as Theme WHERE Theme.SelectedTheme = true");
 		var source = "";
 		var setting = "";
 		var heads = {};
@@ -230,9 +230,9 @@ component displayName="ThemeEditor" output="false" hint="The Themes window's sav
 			}
 		}
 		transaction {
-			ormExecuteQuery("UPDATE Theme SET SelectedTheme = 0 WHERE SelectedTheme = 1");
+			ormExecuteQuery("UPDATE Theme SET SelectedTheme = false WHERE SelectedTheme = true");
 			if (arguments.themeId gt 0) {
-				ormExecuteQuery("UPDATE Theme SET SelectedTheme = 1, UseTheme = 1 WHERE ThemeId = :themeId", { themeId = javacast("int", arguments.themeId) });
+				ormExecuteQuery("UPDATE Theme SET SelectedTheme = true, UseTheme = true WHERE ThemeId = :themeId", { themeId = javacast("int", arguments.themeId) });
 			}
 		}
 		application.blog.flushGalaxieCache(type = "all");
@@ -274,7 +274,7 @@ component displayName="ThemeEditor" output="false" hint="The Themes window's sav
 			if (themeObj.getSelectedTheme() eq true) {
 				fail("This is your site's theme, so visitors always get it. Pick another theme first.");
 			}
-			if (ormExecuteQuery("SELECT count(ThemeId) FROM Theme WHERE UseTheme = 1 AND ThemeId <> :themeId", { themeId = javacast("int", arguments.themeId) }, true) eq 0) {
+			if (ormExecuteQuery("SELECT count(ThemeId) FROM Theme WHERE UseTheme = true AND ThemeId <> :themeId", { themeId = javacast("int", arguments.themeId) }, true) eq 0) {
 				fail("At least one theme has to be offered.");
 			}
 		}
@@ -649,11 +649,11 @@ component displayName="ThemeEditor" output="false" hint="The Themes window's sav
 			ormExecuteQuery("
 				UPDATE ThemeSetting
 				SET CustomHeaderHtml = :headCode,
-					CustomHeaderHtmlApplyAcrossThemes = 1,
+					CustomHeaderHtmlApplyAcrossThemes = true,
 					TailEndScripts = :tailCode,
-					TailEndScriptsApplyAcrossThemes = 1,
+					TailEndScriptsApplyAcrossThemes = true,
 					FavIconHtml = :faviconCode,
-					FavIconHtmlApplyAcrossThemes = 1
+					FavIconHtmlApplyAcrossThemes = true
 			", { headCode = toString(headCode), tailCode = toString(tailCode), faviconCode = toString(faviconCode) });
 		}
 		application.blog.flushGalaxieCache(type = "all");

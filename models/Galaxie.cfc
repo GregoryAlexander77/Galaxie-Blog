@@ -948,11 +948,11 @@ component displayName="Galaxie" output="true" hint="Galaxie Blog's main cfc. Han
 				CategoryAlias as CategoryAlias
 				)
 				FROM
-				Category
+				Category as Category
 				WHERE 0=0
 				AND CategoryId = ");
 			cfqueryparam(cfsqltype="cf_sql_integer", value=arguments.categoryId, maxlength="35");
-			writeOutput(" AND BlogRef = #application.BlogDbObj.getBlogId()# ");
+			writeOutput(" AND Category.BlogRef.BlogId = #application.BlogDbObj.getBlogId()# ");
 		}
 		if (arrayLen(Data)) {
 			categoryLink = instance.blogUrl & '/' & Data[1]["CategoryAlias"];
@@ -981,11 +981,11 @@ component displayName="Galaxie" output="true" hint="Galaxie Blog's main cfc. Han
 				TagAlias as TagAlias
 				)
 				FROM
-				Tag
+				Tag as Tag
 				WHERE 0=0
 				AND TagId = ");
 			cfqueryparam(cfsqltype="cf_sql_integer", value=arguments.tagId, maxlength="35");
-			writeOutput(" AND BlogRef = #application.BlogDbObj.getBlogId()# ");
+			writeOutput(" AND Tag.BlogRef.BlogId = #application.BlogDbObj.getBlogId()# ");
 		}
 		if (arrayLen(Data)) {
 			tagLink = instance.blogUrl & '/tag/' & Data[1]["TagAlias"];
@@ -1038,7 +1038,7 @@ component displayName="Galaxie" output="true" hint="Galaxie Blog's main cfc. Han
 					AND DatePosted IS NOT NULL
 					AND PostId = ");
 				cfqueryparam(cfsqltype="cf_sql_integer", value=arguments.postId, maxlength="35");
-				writeOutput(" AND Post.BlogRef = #application.BlogDbObj.getBlogId()# ");
+				writeOutput(" AND Post.BlogRef.BlogId = #application.BlogDbObj.getBlogId()# ");
 			}
 			// cfdump var="#Data#"
 			// Set required vars
@@ -1131,14 +1131,14 @@ component displayName="Galaxie" output="true" hint="Galaxie Blog's main cfc. Han
 
 	public boolean function isAliasUsedByPage(required string alias, numeric excludePostId="0") output="false" hint="True when a page that isn't removed (draft or released) has this alias." {
 		return arrayLen(ormExecuteQuery(
-			"SELECT PostId FROM Post WHERE BlogRef = #application.BlogDbObj.getBlogId()# AND IsPage = 1 AND Remove = 0 AND PostAlias = :alias AND PostId != :excludeId",
+			"SELECT PostId FROM Post as Post WHERE Post.BlogRef.BlogId = #application.BlogDbObj.getBlogId()# AND IsPage = true AND Remove = false AND PostAlias = :alias AND PostId != :excludeId",
 			{ alias = arguments.alias, excludeId = javaCast("int", arguments.excludePostId) }
 		)) gt 0;
 	}
 
 	public boolean function isAliasUsedByPageCollection(required string alias, numeric excludePageCollectionId="0") output="false" hint="True when a Page Collection has this alias." {
 		return arrayLen(ormExecuteQuery(
-			"SELECT PageCollectionId FROM PageCollection WHERE BlogRef = #application.BlogDbObj.getBlogId()# AND CollectionAlias = :alias AND PageCollectionId != :excludeId",
+			"SELECT PageCollectionId FROM PageCollection as PageCollection WHERE PageCollection.BlogRef.BlogId = #application.BlogDbObj.getBlogId()# AND CollectionAlias = :alias AND PageCollectionId != :excludeId",
 			{ alias = arguments.alias, excludeId = javaCast("int", arguments.excludePageCollectionId) }
 		)) gt 0;
 	}
@@ -1321,11 +1321,11 @@ component displayName="Galaxie" output="true" hint="Galaxie Blog's main cfc. Han
 		}
 		cfquery(name="Data", dbtype="hql") {
 			writeOutput(" SELECT new Map ( CollectionAlias as CollectionAlias, ExternalUrl as ExternalUrl )
-				FROM PageCollection
+				FROM PageCollection as PageCollection
 				WHERE 0=0
 				AND PageCollectionId = ");
 			cfqueryparam(cfsqltype="cf_sql_integer", value=arguments.pageCollectionId, maxlength="35");
-			writeOutput(" AND BlogRef = #application.BlogDbObj.getBlogId()# ");
+			writeOutput(" AND PageCollection.BlogRef.BlogId = #application.BlogDbObj.getBlogId()# ");
 		}
 		if (arrayLen(Data) and len(Data[1]["ExternalUrl"])) {
 			// A cross-link Collection's link IS the external URL, unmodified - not run through makeRewriteRuleSafeLink, which only makes sense for this site's own internal links.
@@ -1923,9 +1923,9 @@ component displayName="Galaxie" output="true" hint="Galaxie Blog's main cfc. Han
 					// cfdump var="#getCapability#"
 					// Note: using cfqueryparam will not work here due to an ORM expecting an object.
 					cfquery(name="getData", dbtype="hql") {
-						writeOutput(" SELECT RoleCapabilityId FROM RoleCapability
-							WHERE CapabilityRef = #getCapability[1]#
-							AND RoleRef = #getRole[1]# ");
+						writeOutput(" SELECT RoleCapabilityId FROM RoleCapability as RoleCapability
+							WHERE RoleCapability.CapabilityRef.CapabilityId = #getCapability[1]#
+							AND RoleCapability.RoleRef.RoleId = #getRole[1]# ");
 					}
 					// Load the RoleCapability object
 					if (arrayLen(getData) eq 0) {
@@ -2376,7 +2376,7 @@ component displayName="Galaxie" output="true" hint="Galaxie Blog's main cfc. Han
 			writeOutput(" AND (Post.IsPage = ");
 			cfqueryparam(value="0", cfsqltype="cf_sql_bit");
 			writeOutput(" OR Post.IsPage IS NULL)
-				AND BlogRef = #application.BlogDbObj.getBlogId()# ");
+				AND Post.BlogRef.BlogId = #application.BlogDbObj.getBlogId()# ");
 		}
 		// Return the query object.
 		return data;

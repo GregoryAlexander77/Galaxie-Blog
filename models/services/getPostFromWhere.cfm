@@ -44,16 +44,16 @@
 			</cfif>
 			<cfif structKeyExists(arguments.params,"byCat") and arguments.params.byCat neq 'all'>
 				AND Post.PostId IN (
-					SELECT PostRef
-					FROM PostCategoryLookup
-					WHERE CategoryRef IN (#replaceNoCase(arguments.params.byCat,'all,','')#)
+					SELECT PostCategoryLookup.PostRef.PostId
+					FROM PostCategoryLookup as PostCategoryLookup
+					WHERE PostCategoryLookup.CategoryRef.CategoryId IN (#replaceNoCase(arguments.params.byCat,'all,','')#)
 				)
 			</cfif>
 			<cfif structKeyExists(arguments.params,"byTag") and arguments.params.byTag neq 'all'>
 				AND Post.PostId IN (
-					SELECT PostRef
-					FROM PostTagLookup
-					WHERE TagRef IN (#replaceNoCase(arguments.params.byTag,'all,','')#)
+					SELECT PostTagLookup.PostRef.PostId
+					FROM PostTagLookup as PostTagLookup
+					WHERE PostTagLookup.TagRef.TagId IN (#replaceNoCase(arguments.params.byTag,'all,','')#)
 				)
 			</cfif>
 			<!--- A custom feed (2026-12-14, CustomFeeds.cfc): a post with ANY of these categories OR ANY of these tags (byCat and byTag
@@ -68,8 +68,8 @@
 					<cfif structKeyExists(arguments.params,"customFeed")>(Post.DisplayOnRss IS NULL OR Post.DisplayOnRss = <cfqueryparam value="1" cfsqltype="cf_sql_bit">)<cfelse>1 = 1</cfif>
 					<cfif len(anyCatList) or len(anyTagList)>
 					AND (1 = 0
-						<cfif len(anyCatList)>OR Post.PostId IN (SELECT PostRef FROM PostCategoryLookup WHERE CategoryRef IN (#anyCatList#))</cfif>
-						<cfif len(anyTagList)>OR Post.PostId IN (SELECT PostRef FROM PostTagLookup WHERE TagRef IN (#anyTagList#))</cfif>
+						<cfif len(anyCatList)>OR Post.PostId IN (SELECT PostCategoryLookup.PostRef.PostId FROM PostCategoryLookup as PostCategoryLookup WHERE PostCategoryLookup.CategoryRef.CategoryId IN (#anyCatList#))</cfif>
+						<cfif len(anyTagList)>OR Post.PostId IN (SELECT PostTagLookup.PostRef.PostId FROM PostTagLookup as PostTagLookup WHERE PostTagLookup.TagRef.TagId IN (#anyTagList#))</cfif>
 					)
 					</cfif>
 				)<cfif len(feedAddList)> OR Post.PostId IN (#feedAddList#)</cfif>)
@@ -120,5 +120,5 @@
 				<!--- Make sure we get posts with complete data --->
 				AND Post.Title IS NOT NULL
 				AND Post.DatePosted IS NOT NULL
-				AND Post.BlogRef = #application.BlogDbObj.getBlogId()#
+				AND Post.BlogRef.BlogId = #application.BlogDbObj.getBlogId()#
 </cfoutput>

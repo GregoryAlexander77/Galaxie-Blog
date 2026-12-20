@@ -489,7 +489,7 @@ remote void function reportNonWebpEnclosures() output="yes" hint="Lists every po
 		FROM Post as Post
 		INNER JOIN Post.EnclosureMedia as Enclosure
 		INNER JOIN Enclosure.MediaTypeRef as MediaType
-		WHERE Post.Remove = 0
+		WHERE Post.Remove = false
 			AND MediaType.MediaTypeName = 'Image'
 			AND Enclosure.MediaUrl NOT LIKE '%.webp'
 		ORDER BY Post.IsPage, Post.Title
@@ -895,7 +895,7 @@ remote void function importPostsFromRss(string feedUrl="https://www.gregoryalexa
 				SELECT new Map(Post.PostId as PostId)
 				FROM Post as Post
 				WHERE Post.Title = :title
-				AND Post.BlogRef = #application.BlogDbObj.getBlogId()#
+				AND Post.BlogRef.BlogId = #application.BlogDbObj.getBlogId()#
 			", { title = oneItem.title });
 			if (arrayLen(existingCheck)) {
 				// HQL "new Map(...)" results are real java.util.HashMaps - case-sensitive, so bracket
@@ -1246,7 +1246,7 @@ remote void function fixDocsLinks(boolean confirm="false") output="yes" {
 	var lettersOnly = "";
 	var targetAlias = "";
 
-	posts = ormExecuteQuery("FROM Post WHERE BlogRef = :blogId AND Remove = 0 AND Body LIKE :pattern", { blogId = application.BlogDbObj, pattern = "%docs-%" });
+	posts = ormExecuteQuery("FROM Post WHERE BlogRef = :blogId AND Remove = false AND Body LIKE :pattern", { blogId = application.BlogDbObj, pattern = "%docs-%" });
 	for (post in posts) {
 		body = post.getBody();
 		if (isNull(body) or not len(body)) { continue; }
@@ -1738,7 +1738,7 @@ remote void function applyDocsEdits(boolean confirm="false") output="yes" {
 
 	// Page edits
 	for (pageEntry in (structKeyExists(docsEditList, 'PAGES') ? docsEditList.PAGES : [])) {
-		found = ormExecuteQuery("FROM Post WHERE BlogRef = :blog AND PostAlias = :alias AND Remove = 0", { blog = application.BlogDbObj, alias = pageEntry.POSTALIAS });
+		found = ormExecuteQuery("FROM Post WHERE BlogRef = :blog AND PostAlias = :alias AND Remove = false", { blog = application.BlogDbObj, alias = pageEntry.POSTALIAS });
 		if (not arrayLen(found)) {
 			arrayAppend(warnings, "/" & pageEntry.POSTALIAS & ": no page with this address - all of its edits skipped");
 			continue;
@@ -1772,7 +1772,7 @@ remote void function applyDocsEdits(boolean confirm="false") output="yes" {
 
 	// Edits for every page that contains the text
 	for (edit in (structKeyExists(docsEditList, 'ALLPAGES') ? docsEditList.ALLPAGES : [])) {
-		found = ormExecuteQuery("FROM Post WHERE BlogRef = :blog AND Remove = 0 AND Body LIKE :pattern", { blog = application.BlogDbObj, pattern = "%" & edit.FIND & "%" });
+		found = ormExecuteQuery("FROM Post WHERE BlogRef = :blog AND Remove = false AND Body LIKE :pattern", { blog = application.BlogDbObj, pattern = "%" & edit.FIND & "%" });
 		for (post in found) {
 			item = docsEditsWorkItem(work, post);
 			docsEditsApplyOne(item, edit, false);

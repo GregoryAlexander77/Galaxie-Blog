@@ -545,10 +545,10 @@ component displayName="Visitors" output="true" hint="Visitors: the visitor, admi
 				)
 				FROM
 				AnonymousUser as AnonymousUser LEFT OUTER JOIN
-				Users as Users ON AnonymousUser.UserRef = Users.UserId LEFT OUTER JOIN
-				IpAddress as IpAddress ON AnonymousUser.IpAddressRef = IpAddress.IpAddressId LEFT OUTER JOIN
-				HttpUserAgent as HttpUserAgent ON AnonymousUser.HttpUserAgentRef = HttpUserAgent.HttpUserAgentId RIGHT OUTER JOIN
-				ErrorLog as ErrorLog ON AnonymousUser.AnonymousUserId = ErrorLog.AnonymousUserRef
+				Users as Users ON AnonymousUser.UserRef.UserId = Users.UserId LEFT OUTER JOIN
+				IpAddress as IpAddress ON AnonymousUser.IpAddressRef.IpAddressId = IpAddress.IpAddressId LEFT OUTER JOIN
+				HttpUserAgent as HttpUserAgent ON AnonymousUser.HttpUserAgentRef.HttpUserAgentId = HttpUserAgent.HttpUserAgentId RIGHT OUTER JOIN
+				ErrorLog as ErrorLog ON AnonymousUser.AnonymousUserId = ErrorLog.AnonymousUserRef.AnonymousUserId
 				WHERE 0=0 ");
 			if (len(arguments.errorLogId)) {
 				writeOutput(" AND ErrorLog.ErrorLogId = ");
@@ -998,10 +998,10 @@ component displayName="Visitors" output="true" hint="Visitors: the visitor, admi
 				)
 				FROM
 				AnonymousUser as AnonymousUser LEFT OUTER JOIN
-				HttpUserAgent as HttpUserAgent ON AnonymousUser.HttpUserAgentRef = HttpUserAgent.HttpUserAgentId LEFT OUTER JOIN
-				IpAddress as IpAddress ON AnonymousUser.IpAddressRef = IpAddress.IpAddressId LEFT OUTER JOIN
-				Users as Users ON AnonymousUser.UserRef = Users.UserId RIGHT OUTER JOIN
-				SearchQuery as SearchQuery ON AnonymousUser.AnonymousUserId = SearchQuery.AnonymousUserRef
+				HttpUserAgent as HttpUserAgent ON AnonymousUser.HttpUserAgentRef.HttpUserAgentId = HttpUserAgent.HttpUserAgentId LEFT OUTER JOIN
+				IpAddress as IpAddress ON AnonymousUser.IpAddressRef.IpAddressId = IpAddress.IpAddressId LEFT OUTER JOIN
+				Users as Users ON AnonymousUser.UserRef.UserId = Users.UserId RIGHT OUTER JOIN
+				SearchQuery as SearchQuery ON AnonymousUser.AnonymousUserId = SearchQuery.AnonymousUserRef.AnonymousUserId
 				WHERE 0=0 ");
 			if (len(arguments.anonymousUserId)) {
 				writeOutput(" AND AnonymousUser.AnonymousUserId = ");
@@ -1223,10 +1223,10 @@ component displayName="Visitors" output="true" hint="Visitors: the visitor, admi
 				writeOutput(" AND AnonymousUser.AnonymousUserId = #arguments.anonymousUserId# ");
 			}
 			if (len(arguments.ipAddressId) and isNumeric(arguments.ipAddressId)) {
-				writeOutput(" AND VisitorLog.AnonymousUserRef = #arguments.ipAddressId# ");
+				writeOutput(" AND VisitorLog.AnonymousUserRef.AnonymousUserId = #arguments.ipAddressId# ");
 			}
 			if (len(arguments.httpUserAgentId) and isNumeric(arguments.httpUserAgentId)) {
-				writeOutput(" AND VisitorLog.AnonymousUserRef.HttpUserAgentRef = #arguments.httpUserAgentId# ");
+				writeOutput(" AND VisitorLog.AnonymousUserRef.HttpUserAgentRef.HttpUserAgentId = #arguments.httpUserAgentId# ");
 			}
 			if (len(arguments.ipAddress)) {
 				writeOutput(" AND AnonymousUser.IpAddressRef.IpAddressString = ");
@@ -1571,7 +1571,7 @@ component displayName="Visitors" output="true" hint="Visitors: the visitor, admi
 				Note as Note
 				)
 				FROM IpAddress ip
-				WHERE ip.BlogRef = #application.BlogDbObj.getBlogId()#
+				WHERE ip.BlogRef.BlogId = #application.BlogDbObj.getBlogId()#
 				ORDER BY ip.IpAddressString ASC ");
 		}
 		return Data;
@@ -1587,7 +1587,7 @@ component displayName="Visitors" output="true" hint="Visitors: the visitor, admi
 				Note as Note
 				)
 				FROM HttpUserAgent ua
-				WHERE ua.BlogRef = #application.BlogDbObj.getBlogId()#
+				WHERE ua.BlogRef.BlogId = #application.BlogDbObj.getBlogId()#
 				ORDER BY ua.HttpUserAgentString ASC ");
 		}
 		return Data;
@@ -1602,7 +1602,7 @@ component displayName="Visitors" output="true" hint="Visitors: the visitor, admi
 					for (thisIp in arguments.ipAddresses) {
 						if (len(trim(thisIp))) {
 							cfquery(name="updateIpAddressBan", dbtype="hql") {
-								writeOutput(" UPDATE IpAddress
+								writeOutput(" UPDATE IpAddress as IpAddress
 									SET		Ban = ");
 								cfqueryparam(value=arguments.banned, cfsqltype="cf_sql_bit");
 								writeOutput(" ,
@@ -1615,7 +1615,7 @@ component displayName="Visitors" output="true" hint="Visitors: the visitor, admi
 								} else {
 									writeOutput(" BanDate = NULL ");
 								}
-								writeOutput(" WHERE	BlogRef = #application.BlogDbObj.getBlogId()#
+								writeOutput(" WHERE	IpAddress.BlogRef.BlogId = #application.BlogDbObj.getBlogId()#
 									AND		IpAddressString = ");
 								cfqueryparam(value=thisIp, cfsqltype="cf_sql_varchar", maxlength="25");
 							}
@@ -1646,7 +1646,7 @@ component displayName="Visitors" output="true" hint="Visitors: the visitor, admi
 					for (thisUserAgent in arguments.httpUserAgents) {
 						if (len(trim(thisUserAgent))) {
 							cfquery(name="updateHttpUserAgentBan", dbtype="hql") {
-								writeOutput(" UPDATE HttpUserAgent
+								writeOutput(" UPDATE HttpUserAgent as HttpUserAgent
 									SET		Ban = ");
 								cfqueryparam(value=arguments.banned, cfsqltype="cf_sql_bit");
 								writeOutput(" ,
@@ -1659,7 +1659,7 @@ component displayName="Visitors" output="true" hint="Visitors: the visitor, admi
 								} else {
 									writeOutput(" BanDate = NULL ");
 								}
-								writeOutput(" WHERE	BlogRef = #application.BlogDbObj.getBlogId()#
+								writeOutput(" WHERE	HttpUserAgent.BlogRef.BlogId = #application.BlogDbObj.getBlogId()#
 									AND		HttpUserAgentString = ");
 								cfqueryparam(value=thisUserAgent, cfsqltype="cf_sql_varchar", maxlength="500");
 							}

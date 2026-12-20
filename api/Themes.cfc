@@ -172,8 +172,8 @@ component displayName="Themes" extends="ApiBase" output="false" hint="Themes, fo
 			if (isSelectedTheme) {
 				deselectAllThemes = ormExecuteQuery("
 					UPDATE Theme
-					SET SelectedTheme = ''
-					WHERE SelectedTheme = 1
+					SET SelectedTheme = false
+					WHERE SelectedTheme = true
 				");
 			}
 			// Load the theme entity.

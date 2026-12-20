@@ -42,7 +42,7 @@ component displayName="Categories" output="true" hint="Categories and which post
 				writeOutput(" AND ParentCategoryRef = ");
 				cfqueryparam(value=arguments.parentCategoryId, cfsqltype="cf_sql_integer");
 			}
-			writeOutput(" AND BlogRef = #application.BlogDbObj.getBlogId()# ");
+			writeOutput(" AND Category.BlogRef.BlogId = #application.BlogDbObj.getBlogId()# ");
 		}
 		return Data;
 	}
@@ -75,7 +75,7 @@ component displayName="Categories" output="true" hint="Categories and which post
 			if (arguments.childCategory) {
 				writeOutput(" AND ParentCategoryRef > 0 ");
 			}
-			writeOutput(" AND Category.BlogRef = #application.BlogDbObj.getBlogId()#
+			writeOutput(" AND Category.BlogRef.BlogId = #application.BlogDbObj.getBlogId()#
 				ORDER BY Category.CategoryName ");
 		}
 		// cfdump var="#getCategories#"
@@ -91,11 +91,11 @@ component displayName="Categories" output="true" hint="Categories and which post
 					JOIN PostCategoryLookup.CategoryRef as Category
 					JOIN PostCategoryLookup.PostRef as Post
 					WHERE
-					Released = 1
+					Post.Released = true
 					AND Post.Remove = ");
 				cfqueryparam(value="0", cfsqltype="cf_sql_bit");
-				writeOutput(" AND Post.BlogRef = #application.BlogDbObj.getBlogId()#
-					AND Category.BlogRef = #application.BlogDbObj.getBlogId()#
+				writeOutput(" AND Post.BlogRef.BlogId = #application.BlogDbObj.getBlogId()#
+					AND Category.BlogRef.BlogId = #application.BlogDbObj.getBlogId()#
 					GROUP BY
 					Category.CategoryId ");
 			}
@@ -152,7 +152,7 @@ component displayName="Categories" output="true" hint="Categories and which post
 				writeOutput(" AND Category.Date LIKE ");
 				cfqueryparam(value="%#arguments.date#%");
 			}
-			writeOutput(" AND Category.BlogRef = #application.BlogDbObj.getBlogId()#
+			writeOutput(" AND Category.BlogRef.BlogId = #application.BlogDbObj.getBlogId()#
 				ORDER BY Category.CategoryName ");
 		}
 		// cfdump var="#getCategories#"
@@ -168,9 +168,9 @@ component displayName="Categories" output="true" hint="Categories and which post
 					JOIN PostCategoryLookup.CategoryRef as Category
 					JOIN PostCategoryLookup.PostRef as Post
 					WHERE
-					Released = 1
-					AND Post.BlogRef = #application.BlogDbObj.getBlogId()#
-					AND Category.BlogRef = #application.BlogDbObj.getBlogId()#
+					Post.Released = true
+					AND Post.BlogRef.BlogId = #application.BlogDbObj.getBlogId()#
+					AND Category.BlogRef.BlogId = #application.BlogDbObj.getBlogId()#
 					GROUP BY
 					Category.CategoryId ");
 			}
@@ -212,8 +212,8 @@ component displayName="Categories" output="true" hint="Categories and which post
 				PostCategoryLookup as PostCategoryLookup,
 				Category as Category
 				WHERE
-				PostCategoryLookup.CategoryRef = Category.CategoryId
-				AND PostCategoryLookup.PostRef = #arguments.postId# ");
+				PostCategoryLookup.CategoryRef.CategoryId = Category.CategoryId
+				AND PostCategoryLookup.PostRef.PostId = #arguments.postId# ");
 		}
 		return Data;
 	}
@@ -234,8 +234,8 @@ component displayName="Categories" output="true" hint="Categories and which post
 					PostCategoryLookup as PostCategoryLookup,
 					Category as Category
 					WHERE
-					PostCategoryLookup.CategoryRef = Category.CategoryId ");
-				writeOutput(" AND PostCategoryLookup.PostRef = #arguments.postId# ");
+					PostCategoryLookup.CategoryRef.CategoryId = Category.CategoryId ");
+				writeOutput(" AND PostCategoryLookup.PostRef.PostId = #arguments.postId# ");
 			}
 		}
 		// cfif isNumeric(postId)
@@ -253,7 +253,7 @@ component displayName="Categories" output="true" hint="Categories and which post
 				WHERE 0=0
 				AND CategoryAlias = ");
 			cfqueryparam(value=arguments.categoryAlias, cfsqltype="cf_sql_varchar", maxlength="75");
-			writeOutput(" AND BlogRef = #application.BlogDbObj.getBlogId()# ");
+			writeOutput(" AND Category.BlogRef.BlogId = #application.BlogDbObj.getBlogId()# ");
 		}
 		if (arrayLen(Data)) {
 			return Data[1]["CategoryId"];
@@ -274,7 +274,7 @@ component displayName="Categories" output="true" hint="Categories and which post
 				)
 				FROM Category c
 				WHERE
-				c.BlogRef = #application.BlogDbObj.getBlogId()# ");
+				c.BlogRef.BlogId = #application.BlogDbObj.getBlogId()# ");
 		}
 		if (arguments.listType eq 'categoryIdList') {
 			param name="local.categoryIdList" default="";
@@ -389,11 +389,11 @@ component displayName="Categories" output="true" hint="Categories and which post
 				Category.CategoryLink as CategoryLink
 				)
 				FROM Category as Category INNER JOIN
-				PostCategoryLookup as PostCategoryLookup ON Category.CategoryId = PostCategoryLookup.CategoryRef INNER JOIN
-				Post as Post ON PostCategoryLookup.PostRef = Post.PostId
-				WHERE Post.IsPage = 1 ");
+				PostCategoryLookup as PostCategoryLookup ON Category.CategoryId = PostCategoryLookup.CategoryRef.CategoryId INNER JOIN
+				Post as Post ON PostCategoryLookup.PostRef.PostId = Post.PostId
+				WHERE Post.IsPage = true ");
 			if (arguments.released) {
-				writeOutput(" AND Post.Released = 1 ");
+				writeOutput(" AND Post.Released = true ");
 			}
 			if (arguments.pageCategoryType eq 'parent') {
 				writeOutput(" AND CategorySubLevel = 1 ");
@@ -432,10 +432,10 @@ component displayName="Categories" output="true" hint="Categories and which post
 					writeOutput(" SELECT new Map(
 						PostCategoryLookupId as PostCategoryLookupId
 						)
-						FROM PostCategoryLookup
+						FROM PostCategoryLookup as PostCategoryLookup
 						WHERE 0=0
-						AND CategoryRef = #CategoryRefObj.getCategoryId()#
-						AND PostRef = #arguments.postId# ");
+						AND PostCategoryLookup.CategoryRef.CategoryId = #CategoryRefObj.getCategoryId()#
+						AND PostCategoryLookup.PostRef.PostId = #arguments.postId# ");
 				}
 				if (arrayLen(Data)) {
 					return Data[1]["PostCategoryLookupId"];
@@ -482,7 +482,7 @@ component displayName="Categories" output="true" hint="Categories and which post
 				writeOutput(" AND CategoryAlias = ");
 				cfqueryparam(value=arguments.categoryAlias, cfsqltype="cf_sql_varchar", maxlength="75");
 			}
-			writeOutput(" AND BlogRef = #application.BlogDbObj.getBlogId()# ");
+			writeOutput(" AND c.BlogRef.BlogId = #application.BlogDbObj.getBlogId()# ");
 		}
 		if (arrayLen(Data)) {
 			categoryFound = true;
@@ -514,10 +514,10 @@ component displayName="Categories" output="true" hint="Categories and which post
 				writeOutput(" SELECT new Map(
 					PostCategoryLookupId as PostCategoryLookupId
 					)
-					FROM PostCategoryLookup
+					FROM PostCategoryLookup as PostCategoryLookup
 					WHERE 0=0
-					AND CategoryRef = #CategoryRefObj.getCategoryId()#
-					AND PostRef = #arguments.postId# ");
+					AND PostCategoryLookup.CategoryRef.CategoryId = #CategoryRefObj.getCategoryId()#
+					AND PostCategoryLookup.PostRef.PostId = #arguments.postId# ");
 			}
 			if (arrayLen(Data)) {
 				postCategoryExists = true;
@@ -676,9 +676,9 @@ component displayName="Categories" output="true" hint="Categories and which post
 				JOIN PostCategoryLookup.CategoryRef as Category
 				JOIN PostCategoryLookup.PostRef as Post
 				WHERE
-				PostCategoryLookup.PostRef = #thisPostId#
-				AND PostCategoryLookup.CategoryRef NOT IN (#thisCategoryIdList#)
-				AND Post.BlogRef = #thisBlogId# ");
+				PostCategoryLookup.PostRef.PostId = #thisPostId#
+				AND PostCategoryLookup.CategoryRef.CategoryId NOT IN (#thisCategoryIdList#)
+				AND Post.BlogRef.BlogId = #thisBlogId# ");
 		}
 		// Loop through the recordset and delete these records in the PostCategoryLookup table. Unfortunately there is no clean way that I know of to get a value list from an Orm query, so we will do this one by one.
 		if (arrayLen(getCategoriesNotInList)) {
@@ -701,8 +701,8 @@ component displayName="Categories" output="true" hint="Categories and which post
 						FROM
 						PostCategoryLookup as PostCategoryLookup
 						WHERE
-						PostCategoryLookup.PostRef = #thisPostId#
-						AND PostCategoryLookup.CategoryRef = #categoryId# ");
+						PostCategoryLookup.PostRef.PostId = #thisPostId#
+						AND PostCategoryLookup.CategoryRef.CategoryId = #categoryId# ");
 				}
 			}
 		}
@@ -740,8 +740,8 @@ component displayName="Categories" output="true" hint="Categories and which post
 					JOIN PostCategoryLookup.CategoryRef as Category
 					JOIN PostCategoryLookup.PostRef as Post
 					WHERE
-					PostCategoryLookup.PostRef = #thisPostId#
-					AND Post.BlogRef = #thisBlogId# ");
+					PostCategoryLookup.PostRef.PostId = #thisPostId#
+					AND Post.BlogRef.BlogId = #thisBlogId# ");
 			}
 			if (debug) {
 				writeDump(var=getPostCategoryAndSubLevel);
@@ -766,9 +766,9 @@ component displayName="Categories" output="true" hint="Categories and which post
 						JOIN PostCategoryLookup.CategoryRef as Category
 						JOIN PostCategoryLookup.PostRef as Post
 						WHERE
-						PostCategoryLookup.PostRef = #thisPostId#
+						PostCategoryLookup.PostRef.PostId = #thisPostId#
 						AND PostCategoryLookup.PostCategoryLookupId = #thisPostCategoryId#
-						AND Post.BlogRef = #thisBlogId# ");
+						AND Post.BlogRef.BlogId = #thisBlogId# ");
 				}
 				// Test query
 				// SELECT
@@ -865,9 +865,9 @@ component displayName="Categories" output="true" hint="Categories and which post
 		CategoryDbObj = entityLoad("Category", { CategoryUuid = arguments.categoryid }, "true" );
 		// Delete the record in the lookup table.
 		cfquery(name="Data", dbtype="hql") {
-			writeOutput(" DELETE FROM PostCategoryLookup
-				WHERE PostRef = #PostDbObj#
-				AND CategoryRef = #CategoryDbObj# ");
+			writeOutput(" DELETE FROM PostCategoryLookup as PostCategoryLookup
+				WHERE PostCategoryLookup.PostRef.PostId = #PostDbObj.getPostId()#
+				AND PostCategoryLookup.CategoryRef.CategoryId = #CategoryDbObj.getCategoryId()# ");
 		}
 		// flush the cache by deleting the cached archives pods
 		variables.blog.flushGalaxieCache(type='category');
@@ -878,8 +878,8 @@ component displayName="Categories" output="true" hint="Categories and which post
 		PostDbObj = entityLoad("Post", { PostId = arguments.postId }, "true" );
 		// Delete the record in the lookup table.
 		cfquery(name="Data", dbtype="hql") {
-			writeOutput(" DELETE FROM PostCategoryLookup
-				WHERE PostRef = #PostDbObj# ");
+			writeOutput(" DELETE FROM PostCategoryLookup as PostCategoryLookup
+				WHERE PostCategoryLookup.PostRef.PostId = #PostDbObj.getPostId()# ");
 		}
 		// flush the cache by deleting the cached archives pods
 		variables.blog.flushGalaxieCache(type='category');
@@ -911,9 +911,9 @@ component displayName="Categories" output="true" hint="Categories and which post
 				)
 				FROM
 				Post as Post INNER JOIN
-				PostCategoryLookup as PostCategoryLookup ON Post.PostId = PostCategoryLookup.PostRef INNER JOIN
-				Category as Category ON PostCategoryLookup.CategoryRef = Category.CategoryId
-				WHERE        (Post.IsPage = 1)
+				PostCategoryLookup as PostCategoryLookup ON Post.PostId = PostCategoryLookup.PostRef.PostId INNER JOIN
+				Category as Category ON PostCategoryLookup.CategoryRef.CategoryId = Category.CategoryId
+				WHERE        (Post.IsPage = true)
 				AND (Category.CategoryId = ");
 			cfqueryparam(value=arguments.categoryId, cfsqltype="integer");
 			writeOutput(" ) ");

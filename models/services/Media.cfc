@@ -470,7 +470,7 @@ component displayName="Media" output="true" hint="Media, enclosures, videos, map
 				)
 				FROM MapRoute as MapRoute
 				WHERE
-				MapRoute.MapRef = #MapDbObj.getMapId()# ");
+				MapRoute.MapRef.MapId = #MapDbObj.getMapId()# ");
 		}
 		return Data;
 	}

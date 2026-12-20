@@ -112,7 +112,7 @@ component displayName="PluginContext" output="false" hint="What a plugin gets fr
 		var out = [];
 		var row = "";
 		for (row in ormExecuteQuery("SELECT new Map (Category.CategoryId as Id, Category.CategoryName as Name) FROM Category as Category
-				WHERE Category.BlogRef = #int(application.BlogDbObj.getBlogId())# ORDER BY Category.CategoryName")) {
+				WHERE Category.BlogRef.BlogId = #int(application.BlogDbObj.getBlogId())# ORDER BY Category.CategoryName")) {
 			arrayAppend(out, { "id": javaCast("int", row["Id"]), "name": toString(row["Name"] ?: "") });
 		}
 		return out;
@@ -125,7 +125,7 @@ component displayName="PluginContext" output="false" hint="What a plugin gets fr
 		var out = [];
 		var row = "";
 		for (row in ormExecuteQuery("SELECT new Map (Tag.TagId as Id, Tag.TagName as Name) FROM Tag as Tag
-				WHERE Tag.BlogRef = #int(application.BlogDbObj.getBlogId())# ORDER BY Tag.TagName")) {
+				WHERE Tag.BlogRef.BlogId = #int(application.BlogDbObj.getBlogId())# ORDER BY Tag.TagName")) {
 			arrayAppend(out, { "id": javaCast("int", row["Id"]), "name": toString(row["Name"] ?: "") });
 		}
 		return out;
