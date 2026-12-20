@@ -1248,6 +1248,23 @@ component displayName="Posts" output="true" hint="Posts and pages: reading, savi
 				writeOutput(" Post.Remove as Remove,
 					Post.RedirectUrl as RedirectUrl,
 					Post.RedirectType as RedirectType,
+					COALESCE(Post.HeroGradient, '') as HeroGradient,
+					COALESCE(Post.HeroOverlayText, '') as HeroOverlayText,
+					COALESCE(Post.HeroOverlayTextColor, '') as HeroOverlayTextColor,
+					COALESCE(Post.HeroOverlayFont, '') as HeroOverlayFont,
+					COALESCE(Post.HeroOverlayFontSize, '') as HeroOverlayFontSize,
+					COALESCE(Post.HeroOverlaySubText, '') as HeroOverlaySubText,
+					COALESCE(Post.HeroOverlayFontSizePhone, '') as HeroOverlayFontSizePhone,
+					COALESCE(Post.HeroOverlayShadow, '') as HeroOverlayShadow,
+					COALESCE(Post.HeroOverlayShadowColor, '') as HeroOverlayShadowColor,
+					COALESCE(Post.HeroOverlayGlowColor, '') as HeroOverlayGlowColor,
+					COALESCE(Post.HeroOverlayGlowOpacity, '') as HeroOverlayGlowOpacity,
+					COALESCE(Post.HeroOverlayGlowSoftness, '') as HeroOverlayGlowSoftness,
+					COALESCE(Post.HeroStyle, '') as HeroStyle,
+					COALESCE(Post.HeroTextMotion, '') as HeroTextMotion,
+					COALESCE(Post.HeroAnimationEffect, '') as HeroAnimationEffect,
+					COALESCE(Post.HeroAnimationOptions, '') as HeroAnimationOptions,
+					COALESCE(Post.HeroCoverImageUrl, '') as HeroCoverImageUrl,
 					Enclosure.MediaId as MediaId,
 					Enclosure.MediaTitle as MediaTitle,
 					Enclosure.MediaPath as MediaPath,
@@ -1281,59 +1298,6 @@ component displayName="Posts" output="true" hint="Posts and pages: reading, savi
 					writeOutput(" ) ");
 				}
 				cfinclude(template="getPostOrderBy.cfm");
-			}
-		}
-		// The hero's values come from a second, short query for the posts just found (2026-12-20): BoxLang's ORM (bx-orm 2.1) only
-		// handles 33 of an entity's properties in one query, and with them the query above used 49. They go into the same rows, so the
-		// rest of this function doesn't know the difference. One query per call, not per post.
-		if (arrayLen(Data)) {
-			var heroPostIds = [];
-			var heroRows = [];
-			var heroById = {};
-			var heroRow = "";
-			var heroKey = "";
-			var heroIndex = 0;
-			for (heroIndex = 1; heroIndex lte arrayLen(Data); heroIndex++) {
-				arrayAppend(heroPostIds, Data[heroIndex]["PostId"]);
-			}
-			cfquery(name="heroRows", dbtype="hql") {
-				writeOutput(" SELECT new Map (
-					Post.PostId as PostId,
-					COALESCE(Post.HeroGradient, '') as HeroGradient,
-					COALESCE(Post.HeroOverlayText, '') as HeroOverlayText,
-					COALESCE(Post.HeroOverlayTextColor, '') as HeroOverlayTextColor,
-					COALESCE(Post.HeroOverlayFont, '') as HeroOverlayFont,
-					COALESCE(Post.HeroOverlayFontSize, '') as HeroOverlayFontSize,
-					COALESCE(Post.HeroOverlaySubText, '') as HeroOverlaySubText,
-					COALESCE(Post.HeroOverlayFontSizePhone, '') as HeroOverlayFontSizePhone,
-					COALESCE(Post.HeroOverlayShadow, '') as HeroOverlayShadow,
-					COALESCE(Post.HeroOverlayShadowColor, '') as HeroOverlayShadowColor,
-					COALESCE(Post.HeroOverlayGlowColor, '') as HeroOverlayGlowColor,
-					COALESCE(Post.HeroOverlayGlowOpacity, '') as HeroOverlayGlowOpacity,
-					COALESCE(Post.HeroOverlayGlowSoftness, '') as HeroOverlayGlowSoftness,
-					COALESCE(Post.HeroStyle, '') as HeroStyle,
-					COALESCE(Post.HeroTextMotion, '') as HeroTextMotion,
-					COALESCE(Post.HeroAnimationEffect, '') as HeroAnimationEffect,
-					COALESCE(Post.HeroAnimationOptions, '') as HeroAnimationOptions,
-					COALESCE(Post.HeroCoverImageUrl, '') as HeroCoverImageUrl
-					)
-					FROM Post as Post
-					WHERE Post.PostId IN ( ");
-				cfqueryparam(value=arrayToList(heroPostIds), cfsqltype="cf_sql_integer", list="yes");
-				writeOutput(" ) ");
-			}
-			for (heroRow in heroRows) {
-				heroById["post" & heroRow["PostId"]] = heroRow;
-			}
-			for (heroIndex = 1; heroIndex lte arrayLen(Data); heroIndex++) {
-				if (structKeyExists(heroById, "post" & Data[heroIndex]["PostId"])) {
-					heroRow = heroById["post" & Data[heroIndex]["PostId"]];
-					cfloop(list="HeroGradient,HeroOverlayText,HeroOverlayTextColor,HeroOverlayFont,HeroOverlayFontSize,HeroOverlaySubText,HeroOverlayFontSizePhone,HeroOverlayShadow,HeroOverlayShadowColor,HeroOverlayGlowColor,HeroOverlayGlowOpacity,HeroOverlayGlowSoftness,HeroStyle,HeroTextMotion,HeroAnimationEffect,HeroAnimationOptions,HeroCoverImageUrl", index="heroKey") {
-						if (structKeyExists(heroRow, heroKey)) {
-							Data[heroIndex][heroKey] = heroRow[heroKey];
-						}
-					}
-				}
 			}
 		}
 		// cfdump var="#Data#"
