@@ -707,7 +707,7 @@ $(document).ready(function () {
 		state.history = [];
 		load();
 	});
-	root.on("click", ".statsHeat td.statsLink", function () { drill(cardOf("statsHours"), "hour", String($(this).data("slot")), "", "", $(this).attr("title").split(":")[0] + ":00"); });
+	root.on("click", ".statsHeat td.statsLink", function () { drill(cardOf("statsHours"), "hour", String($(this).data("slot")), "", "", ""); });
 	root.on("click", ".statsTile.statsLink", function () {
 		var el = document.getElementById($(this).data("go"));
 		if (el) { el.closest(".statsCard").scrollIntoView({ behavior: "smooth", block: "start" }); }
