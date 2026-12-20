@@ -166,7 +166,6 @@ component displayName="Media" output="true" hint="Media, enclosures, videos, map
 		cfquery(name="Data", dbtype="hql") {
 			writeOutput(" SELECT new Map ( ");
 			writeOutput(" PostAssets.MediaRef.MediaId as MediaId,
-				PostAssets.MediaRef.MediaHeight as MediaHeight,
 				PostAssets.MediaRef.MediaTypeRef.MediaTypeName as MediaType,
 				PostAssets.MediaRef.MimeTypeRef.MimeTypeName as MimeType,
 				PostAssets.MediaRef.MediaTitle as MediaTitle,

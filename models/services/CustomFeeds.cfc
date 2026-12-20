@@ -441,7 +441,7 @@ component displayName="CustomFeeds" output="false" hint="Custom feeds (2026-12-1
 		var nameField = arguments.entity eq "Tag" ? "Tag" : "Category";
 		var idField = arguments.entity eq "Tag" ? "TagId" : "CategoryId";
 		for (row in ormExecuteQuery("SELECT new Map (E.#idField# as Id, E.#nameField#Name as Name) FROM #nameField# as E
-				WHERE E.BlogRef = #int(application.BlogDbObj.getBlogId())# ORDER BY E.#nameField#Name")) {
+				WHERE E.BlogRef.BlogId = #int(application.BlogDbObj.getBlogId())# ORDER BY E.#nameField#Name")) {
 			arrayAppend(out, { "id": javaCast("int", row["Id"]), "name": toString(row["Name"] ?: "") });
 		}
 		return out;

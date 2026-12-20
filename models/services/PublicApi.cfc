@@ -2434,7 +2434,7 @@ component displayName="PublicApi" output="false" hint="The public API, v1 (2026-
 			counts[toString(row["Id"])] = val(row["PostCount"]);
 		}
 		for (row in ormExecuteQuery("SELECT new Map (Term.#arguments.kind#Id as Id, Term.#arguments.kind#Name as Name, Term.#arguments.kind#Alias as Alias) FROM #arguments.kind# as Term
-				WHERE Term.BlogRef = #int(blogId())# ORDER BY Term.#arguments.kind#Name")) {
+				WHERE Term.BlogRef.BlogId = #int(blogId())# ORDER BY Term.#arguments.kind#Name")) {
 			arrayAppend(out, {
 				"id": javaCast("int", row["Id"]),
 				"name": toString(row["Name"] ?: ""),
@@ -2448,9 +2448,9 @@ component displayName="PublicApi" output="false" hint="The public API, v1 (2026-
 	private numeric function lookupId(required string kind hint="Category or Tag", required string value) output="false" hint="The id of a category or tag given by its id or its alias, or 0." {
 		var rows = [];
 		if (reFind("^[0-9]{1,9}$", arguments.value)) {
-			rows = ormExecuteQuery("SELECT Term.#arguments.kind#Id FROM #arguments.kind# as Term WHERE Term.#arguments.kind#Id = :id AND Term.BlogRef = #int(blogId())#", { id: javaCast("int", arguments.value) });
+			rows = ormExecuteQuery("SELECT Term.#arguments.kind#Id FROM #arguments.kind# as Term WHERE Term.#arguments.kind#Id = :id AND Term.BlogRef.BlogId = #int(blogId())#", { id: javaCast("int", arguments.value) });
 		} else if (reFind("^[A-Za-z0-9_-]{1,100}$", arguments.value)) {
-			rows = ormExecuteQuery("SELECT Term.#arguments.kind#Id FROM #arguments.kind# as Term WHERE Term.#arguments.kind#Alias = :alias AND Term.BlogRef = #int(blogId())#", { alias: arguments.value });
+			rows = ormExecuteQuery("SELECT Term.#arguments.kind#Id FROM #arguments.kind# as Term WHERE Term.#arguments.kind#Alias = :alias AND Term.BlogRef.BlogId = #int(blogId())#", { alias: arguments.value });
 		}
 		return arrayLen(rows) ? int(val(rows[1])) : 0;
 	}

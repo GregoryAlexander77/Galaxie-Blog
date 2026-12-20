@@ -1159,8 +1159,6 @@ component displayName="Visitors" output="true" hint="Visitors: the visitor, admi
 				HttpUserAgent.HttpUserAgentString as HttpUserAgent,
 				HttpUserAgent.Ban as UserAgentBanned,
 				AnonymousUser.IsBot as IsBot,
-				Users.UserId as UserId,
-				Users.FullName as FullName,
 				AnonymousUser.HitCount as HitCount,
 				AnonymousUser.ScreenHeight as ScreenHeight,
 				AnonymousUser.ScreenWidth as ScreenWidth
