@@ -1063,7 +1063,7 @@ component displayName="Visitors" output="true" hint="Visitors: the visitor, admi
 		deleted += deleteLogBatches("VisitorLog", "VisitorLogId", "e.Date <= :before", { before = visitorLogRetentionDate }, arguments.batchSize, deadline);
 		// Visitor paths (2026-12-20): the page addresses of those visits, and the masking of old IP addresses when it is set.
 		try {
-			deleted += application.blog.getVisitorPaths().tidy(visitorLogRetentionDate);
+			deleted += application.blog.getVisitorPaths().tidy(visitorLogRetentionDate, arguments.batchSize, deadline);
 		} catch (any pathsError) {
 			cflog(file="galaxieBlogErrors", type="warning", text="Visitor paths: the tidy did not run: #pathsError.message#");
 		}

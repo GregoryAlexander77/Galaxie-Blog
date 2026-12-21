@@ -88,12 +88,12 @@ component output="false" hint="Visitor paths: one visitor's or one IP address's 
 		}
 	}
 
-	public numeric function tidy(required date before) output="false" hint="The log tidy (Visitors.cfc cleanUpLogs): page addresses of visits that are gone, and the masking of old addresses. Returns the rows changed." {
+	public numeric function tidy(required date before, numeric batchSize = 500, date deadline = dateAdd("s", 20, now())) output="false" hint="The log tidy (Visitors.cfc cleanUpLogs): page addresses of visits that are gone, a batch at a time until the deadline (the rest goes on the next run), and the masking of old addresses. Returns the rows changed." {
 		var changed = 0;
 		var days = getSettings().maskDays;
 		try {
 			if (structKeyExists(application, "visitorPageTableReady") or tableThere()) {
-				queryExecute("DELETE FROM VisitorPage WHERE PageDate <= :before", { before = { value = arguments.before, cfsqltype = "cf_sql_timestamp" } }, { datasource = application.dsn });
+				changed += deletePages(arguments.before, arguments.batchSize, arguments.deadline);
 			}
 		} catch (any e) {
 			cflog(file="galaxieBlogErrors", type="warning", text="Visitor paths: old page addresses were not tidied: #e.message#");
@@ -102,6 +102,26 @@ component output="false" hint="Visitor paths: one visitor's or one IP address's 
 			changed += maskOld(dateAdd("d", -days, application.blog.blogNow()));
 		}
 		return changed;
+	}
+
+	private numeric function deletePages(required date before, required numeric batchSize, required date deadline) output="false"
+			hint="Deletes the page addresses up to before in small batches, as Visitors.cfc deleteLogBatches does for the other logs (2026-12-21): one statement for them all could hold the table, and every page being logged, for long. Returns the rows deleted." {
+		// At most 500 ids a statement: Oracle allows 1,000 in a list, SQL Server 2,100 parameters.
+		var size = max(1, min(500, int(arguments.batchSize)));
+		var total = 0;
+		var q = "";
+		while (dateCompare(now(), arguments.deadline) lt 0) {
+			q = queryExecute("SELECT VisitorPageId FROM VisitorPage WHERE PageDate <= :before", { before = { value = arguments.before, cfsqltype = "cf_sql_timestamp" } }, { datasource = application.dsn, maxrows = size });
+			if (not q.recordCount) {
+				break;
+			}
+			queryExecute("DELETE FROM VisitorPage WHERE VisitorPageId IN (:ids)", { ids = { value = valueList(q.VisitorPageId), cfsqltype = "cf_sql_integer", list = true } }, { datasource = application.dsn });
+			total += q.recordCount;
+			if (q.recordCount lt size) {
+				break;
+			}
+		}
+		return total;
 	}
 
 	private boolean function tableThere() output="false" {
