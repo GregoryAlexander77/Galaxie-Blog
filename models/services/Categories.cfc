@@ -44,6 +44,7 @@ component displayName="Categories" output="true" hint="Categories and which post
 			}
 			writeOutput(" AND Category.BlogRef.BlogId = #application.BlogDbObj.getBlogId()# ");
 		}
+		if (application.oracleEmptyText ?: false) { Data = application.emptyTextObj.fix(Data); }
 		return Data;
 	}
 
@@ -78,6 +79,7 @@ component displayName="Categories" output="true" hint="Categories and which post
 			writeOutput(" AND Category.BlogRef.BlogId = #application.BlogDbObj.getBlogId()#
 				ORDER BY Category.CategoryName ");
 		}
+		if (application.oracleEmptyText ?: false) { getCategories = application.emptyTextObj.fix(getCategories); }
 		// cfdump var="#getCategories#"
 		// Get the post count for every category in a single query instead of running one query per category in a loop. Originally this ran a separate HQL query per category (an N+1 pattern) from within a loop - since this function is called on essentially every page view (via topMenuHtml.cfm), that meant many small queries per request hammering the Post/PostCategoryLookup/Category tables, which showed up in production as SQL Server deadlocks (org.hibernate.exception.LockAcquisitionException) under concurrent traffic. Getting every count in one round trip removes that contention.
 		if (arrayLen(getCategories)) {
@@ -99,6 +101,7 @@ component displayName="Categories" output="true" hint="Categories and which post
 					GROUP BY
 					Category.CategoryId ");
 			}
+			if (application.oracleEmptyText ?: false) { getAllCategoryPostCounts = application.emptyTextObj.fix(getAllCategoryPostCounts); }
 			// Build a CategoryId -> PostCount lookup so every category can be populated in a single pass.
 			postCountByCategoryId = structNew();
 			cfloop(from="1", to=arrayLen(getAllCategoryPostCounts), index="i") {
@@ -155,6 +158,7 @@ component displayName="Categories" output="true" hint="Categories and which post
 			writeOutput(" AND Category.BlogRef.BlogId = #application.BlogDbObj.getBlogId()#
 				ORDER BY Category.CategoryName ");
 		}
+		if (application.oracleEmptyText ?: false) { getCategories = application.emptyTextObj.fix(getCategories); }
 		// cfdump var="#getCategories#"
 		// Get the post count for every category in a single query instead of running one query per category in a loop (see getCategories() above, which had the identical N+1 pattern and was fixed for the same reason - production SQL Server deadlocks under concurrent traffic). This grid is admin-only/lower-traffic than getCategories(), but it's the same defect so it's fixed the same way.
 		if (arrayLen(getCategories)) {
@@ -174,6 +178,7 @@ component displayName="Categories" output="true" hint="Categories and which post
 					GROUP BY
 					Category.CategoryId ");
 			}
+			if (application.oracleEmptyText ?: false) { getAllCategoryPostCounts = application.emptyTextObj.fix(getAllCategoryPostCounts); }
 			// Build a CategoryId -> PostCount lookup so every category can be populated in a single pass.
 			postCountByCategoryId = structNew();
 			cfloop(from="1", to=arrayLen(getAllCategoryPostCounts), index="i") {
@@ -215,6 +220,7 @@ component displayName="Categories" output="true" hint="Categories and which post
 				PostCategoryLookup.CategoryRef.CategoryId = Category.CategoryId
 				AND PostCategoryLookup.PostRef.PostId = #arguments.postId# ");
 		}
+		if (application.oracleEmptyText ?: false) { Data = application.emptyTextObj.fix(Data); }
 		return Data;
 	}
 
@@ -237,6 +243,7 @@ component displayName="Categories" output="true" hint="Categories and which post
 					PostCategoryLookup.CategoryRef.CategoryId = Category.CategoryId ");
 				writeOutput(" AND PostCategoryLookup.PostRef.PostId = #arguments.postId# ");
 			}
+			if (application.oracleEmptyText ?: false) { Data = application.emptyTextObj.fix(Data); }
 		}
 		// cfif isNumeric(postId)
 		return Data;
@@ -255,6 +262,7 @@ component displayName="Categories" output="true" hint="Categories and which post
 			cfqueryparam(value=arguments.categoryAlias, cfsqltype="cf_sql_varchar", maxlength="75");
 			writeOutput(" AND Category.BlogRef.BlogId = #application.BlogDbObj.getBlogId()# ");
 		}
+		if (application.oracleEmptyText ?: false) { Data = application.emptyTextObj.fix(Data); }
 		if (arrayLen(Data)) {
 			return Data[1]["CategoryId"];
 		} else {
@@ -276,6 +284,7 @@ component displayName="Categories" output="true" hint="Categories and which post
 				WHERE
 				c.BlogRef.BlogId = #application.BlogDbObj.getBlogId()# ");
 		}
+		if (application.oracleEmptyText ?: false) { Data = application.emptyTextObj.fix(Data); }
 		if (arguments.listType eq 'categoryIdList') {
 			param name="local.categoryIdList" default="";
 			if (arrayLen(Data)) {
@@ -406,6 +415,7 @@ component displayName="Categories" output="true" hint="Categories and which post
 			}
 			writeOutput(" ORDER BY Category.CategoryName ");
 		}
+		if (application.oracleEmptyText ?: false) { Data = application.emptyTextObj.fix(Data); }
 		return Data;
 	}
 
@@ -437,6 +447,7 @@ component displayName="Categories" output="true" hint="Categories and which post
 						AND PostCategoryLookup.CategoryRef.CategoryId = #CategoryRefObj.getCategoryId()#
 						AND PostCategoryLookup.PostRef.PostId = #arguments.postId# ");
 				}
+				if (application.oracleEmptyText ?: false) { Data = application.emptyTextObj.fix(Data); }
 				if (arrayLen(Data)) {
 					return Data[1]["PostCategoryLookupId"];
 				} else {
@@ -484,6 +495,7 @@ component displayName="Categories" output="true" hint="Categories and which post
 			}
 			writeOutput(" AND c.BlogRef.BlogId = #application.BlogDbObj.getBlogId()# ");
 		}
+		if (application.oracleEmptyText ?: false) { Data = application.emptyTextObj.fix(Data); }
 		if (arrayLen(Data)) {
 			categoryFound = true;
 		} else {
@@ -519,6 +531,7 @@ component displayName="Categories" output="true" hint="Categories and which post
 					AND PostCategoryLookup.CategoryRef.CategoryId = #CategoryRefObj.getCategoryId()#
 					AND PostCategoryLookup.PostRef.PostId = #arguments.postId# ");
 			}
+			if (application.oracleEmptyText ?: false) { Data = application.emptyTextObj.fix(Data); }
 			if (arrayLen(Data)) {
 				postCategoryExists = true;
 			} else {
@@ -680,6 +693,7 @@ component displayName="Categories" output="true" hint="Categories and which post
 				AND PostCategoryLookup.CategoryRef.CategoryId NOT IN (#thisCategoryIdList#)
 				AND Post.BlogRef.BlogId = #thisBlogId# ");
 		}
+		if (application.oracleEmptyText ?: false) { getCategoriesNotInList = application.emptyTextObj.fix(getCategoriesNotInList); }
 		// Loop through the recordset and delete these records in the PostCategoryLookup table. Unfortunately there is no clean way that I know of to get a value list from an Orm query, so we will do this one by one.
 		if (arrayLen(getCategoriesNotInList)) {
 			cfloop(from="1", to=arrayLen(getCategoriesNotInList), index="i") {
@@ -743,6 +757,7 @@ component displayName="Categories" output="true" hint="Categories and which post
 					PostCategoryLookup.PostRef.PostId = #thisPostId#
 					AND Post.BlogRef.BlogId = #thisBlogId# ");
 			}
+			if (application.oracleEmptyText ?: false) { getPostCategoryAndSubLevel = application.emptyTextObj.fix(getPostCategoryAndSubLevel); }
 			if (debug) {
 				writeDump(var=getPostCategoryAndSubLevel);
 			}
@@ -770,6 +785,7 @@ component displayName="Categories" output="true" hint="Categories and which post
 						AND PostCategoryLookup.PostCategoryLookupId = #thisPostCategoryId#
 						AND Post.BlogRef.BlogId = #thisBlogId# ");
 				}
+				if (application.oracleEmptyText ?: false) { getPostCategory = application.emptyTextObj.fix(getPostCategory); }
 				// Test query
 				// SELECT
 				// 	PostCategoryLookup.PostCategoryLookupId,
@@ -927,6 +943,7 @@ component displayName="Categories" output="true" hint="Categories and which post
 			writeOutput(" )
 				ORDER BY Post.Title ");
 		}
+		if (application.oracleEmptyText ?: false) { Data = application.emptyTextObj.fix(Data); }
 		return Data;
 	}
 

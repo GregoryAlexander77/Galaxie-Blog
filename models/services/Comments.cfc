@@ -41,6 +41,7 @@ component displayName="Comments" output="true" hint="Comments, replies, moderati
 					AND Comment.CommentId = ");
 				cfqueryparam(value=arguments.commentId, cfsqltype="integer");
 			}
+			if (application.oracleEmptyText ?: false) { Data = application.emptyTextObj.fix(Data); }
 		}
 		return Data;
 	}
@@ -90,6 +91,7 @@ component displayName="Comments" output="true" hint="Comments, replies, moderati
 					writeOutput(" AND Comment.DatePosted = '#replace(dateTimeFormat(arguments.datePosted, "medium"), "'", "''", "all")#' ");
 				}
 			}
+			if (application.oracleEmptyText ?: false) { Data = application.emptyTextObj.fix(Data); }
 		}
 		return Data;
 	}
@@ -209,6 +211,7 @@ component displayName="Comments" output="true" hint="Comments, replies, moderati
 				Post.Title ASC,
 				Commenter.FullName ASC ");
 		}
+		if (application.oracleEmptyText ?: false) { Data = application.emptyTextObj.fix(Data); }
 		return Data;
 	}
 
@@ -230,6 +233,7 @@ component displayName="Comments" output="true" hint="Comments, replies, moderati
 			cfqueryparam(value="0", cfsqltype="cf_sql_bit");
 			writeOutput(" OR Comment.Spam IS NULL) ");
 		}
+		if (application.oracleEmptyText ?: false) { Data = application.emptyTextObj.fix(Data); }
 		if (arrayLen(Data)) {
 			commentCount =  Data[1]["CommentCount"];
 		} else {
@@ -264,6 +268,7 @@ component displayName="Comments" output="true" hint="Comments, replies, moderati
 			writeOutput(" OR Comment.Hide IS NULL)
 				AND Post.PostId = #arguments.postId# ");
 		}
+		if (application.oracleEmptyText ?: false) { Data = application.emptyTextObj.fix(Data); }
 		return Data[1]["CommentCount"];
 	}
 
@@ -281,6 +286,7 @@ component displayName="Comments" output="true" hint="Comments, replies, moderati
 			}
 			writeOutput(" AND Subscribe = false OR Subscribe IS NULL ");
 		}
+		if (application.oracleEmptyText ?: false) { Data = application.emptyTextObj.fix(Data); }
 		if (arrayLen(Data)) {
 			CommentCount =  Data[1]["CommentCount"];
 		} else {
@@ -332,6 +338,7 @@ component displayName="Comments" output="true" hint="Comments, replies, moderati
 			writeOutput(" AND Comment.BlogRef.BlogId = #application.BlogDbObj.getBlogId()#
 				ORDER BY Post.DatePosted #arguments.sortdir# ");
 		}
+		if (application.oracleEmptyText ?: false) { Data = application.emptyTextObj.fix(Data); }
 		return Data;
 	}
 
@@ -402,6 +409,7 @@ component displayName="Comments" output="true" hint="Comments, replies, moderati
 							WHERE Email = ");
 						cfqueryparam(value=arguments.email);
 					}
+					if (application.oracleEmptyText ?: false) { getCommenter = application.emptyTextObj.fix(getCommenter); }
 					// Load the commenter entity. If there are existing records, load the Comment object by the primary key.
 					if (arrayLen(getCommenter)) {
 						CommenterRefDbObj = EntityLoadByPK("Commenter", getCommenter[1]["CommenterId"]);
@@ -692,6 +700,7 @@ component displayName="Comments" output="true" hint="Comments, replies, moderati
 			writeOutput(" AND SubscriberVerified = ");
 			cfqueryparam(value="1", cfsqltype="cf_sql_bit");
 		}
+		if (application.oracleEmptyText ?: false) { Data = application.emptyTextObj.fix(Data); }
 		if (arrayLen(Data)) {
 			subscriberVerified = true;
 		} else {
@@ -786,6 +795,7 @@ component displayName="Comments" output="true" hint="Comments, replies, moderati
 			writeOutput(" AND Subscriber.BlogRef.BlogId = "); cfqueryparam(value=application.BlogDbObj.getBlogId(), cfsqltype="integer"); writeOutput(" ");
 			writeOutput(" ORDER BY Subscriber.Date DESC, Subscriber.SubscriberId DESC ");
 		}
+		if (application.oracleEmptyText ?: false) { Data = application.emptyTextObj.fix(Data); }
 		if (len(arguments.postId)) {
 			return Data;
 		}
@@ -843,6 +853,7 @@ component displayName="Comments" output="true" hint="Comments, replies, moderati
 			writeOutput(" AND Subscriber.BlogRef.BlogId = "); cfqueryparam(value=application.BlogDbObj.getBlogId(), cfsqltype="integer"); writeOutput("
 				ORDER BY Subscriber.SubscribeAll DESC, Subscriber.SubscriberId ");
 		}
+		if (application.oracleEmptyText ?: false) { subscribers = application.emptyTextObj.fix(subscribers); }
 		transaction {
 			if (arrayLen(subscribers)) {
 				// Already a subscriber: the most current anonymousUserId and date.
@@ -881,6 +892,7 @@ component displayName="Comments" output="true" hint="Comments, replies, moderati
 						WHERE PostSubscriber.SubscriberRef.SubscriberId = "); cfqueryparam(value=SubscriberDbObj.getSubscriberId(), cfsqltype="integer"); writeOutput("
 						AND PostSubscriber.PostRef.PostId = "); cfqueryparam(value=PostDbObj.getPostId(), cfsqltype="integer"); writeOutput(" ");
 				}
+				if (application.oracleEmptyText ?: false) { links = application.emptyTextObj.fix(links); }
 				if (not arrayLen(links)) {
 					local.PostSubscriberDbObj = entityNew("PostSubscriber");
 					local.PostSubscriberDbObj.setPostRef(PostDbObj);
@@ -966,6 +978,7 @@ component displayName="Comments" output="true" hint="Comments, replies, moderati
 					WHERE SubscriberToken = ");
 				cfqueryparam(value=arguments.token, cfsqltype="cf_sql_varchar", maxlength="35");
 			}
+			if (application.oracleEmptyText ?: false) { Data = application.emptyTextObj.fix(Data); }
 			if (arrayLen(Data)) {
 				cfquery(name="updateSubscriber", dbtype="hql") {
 					writeOutput(" UPDATE	Subscriber
@@ -1006,6 +1019,7 @@ component displayName="Comments" output="true" hint="Comments, replies, moderati
 			writeOutput(" AND SubscriberToken = ");
 			cfqueryparam(value=arguments.token, cfsqltype="cf_sql_varchar", maxlength="75");
 		}
+		if (application.oracleEmptyText ?: false) { Data = application.emptyTextObj.fix(Data); }
 		if (arrayLen(Data)) {
 			/* Every row for the address on this blog, and the posts it follows (2026-12-10): with HQL in deleteSubscriberById, as
 			entityDelete would cascade to the posts. entityLoad with unique stopped with an error when an address had two rows. */
@@ -1016,6 +1030,7 @@ component displayName="Comments" output="true" hint="Comments, replies, moderati
 				cfqueryparam(value=arguments.email, cfsqltype="cf_sql_varchar", maxlength="255");
 				writeOutput(" AND Subscriber.BlogRef.BlogId = "); cfqueryparam(value=application.BlogDbObj.getBlogId(), cfsqltype="integer"); writeOutput(" ");
 			}
+			if (application.oracleEmptyText ?: false) { local.rows = application.emptyTextObj.fix(local.rows); }
 			transaction {
 				for (local.row in local.rows) {
 					deleteSubscriberById(local.row["SubscriberId"]);
@@ -1040,6 +1055,7 @@ component displayName="Comments" output="true" hint="Comments, replies, moderati
 				WHERE (Subscriber.SubscriberVerified = false OR Subscriber.SubscriberVerified IS NULL)
 				AND Subscriber.BlogRef.BlogId = "); cfqueryparam(value=application.BlogDbObj.getBlogId(), cfsqltype="integer"); writeOutput(" ");
 		}
+		if (application.oracleEmptyText ?: false) { local.rows = application.emptyTextObj.fix(local.rows); }
 		transaction {
 			for (local.row in local.rows) {
 				deleteSubscriberById(local.row["SubscriberId"]);
@@ -1092,6 +1108,7 @@ component displayName="Comments" output="true" hint="Comments, replies, moderati
 			writeOutput(" AND Post.BlogRef.BlogId = #application.BlogDbObj.getBlogId()#
 				ORDER BY Comment.DatePosted DESC ");
 		}
+		if (application.oracleEmptyText ?: false) { Data = application.emptyTextObj.fix(Data); }
 		return Data;
 	}
 
@@ -1105,6 +1122,7 @@ component displayName="Comments" output="true" hint="Comments, replies, moderati
 				WHERE Comment.BlogRef.BlogId = ");
 			cfqueryparam(cfsqltype="cf_sql_integer", value=application.BlogDbObj.getBlogId());
 		}
+		if (application.oracleEmptyText ?: false) { Data = application.emptyTextObj.fix(Data); }
 		if (arrayLen(Data)) {
 			numModeratedPosts = Data[1]["NumModeratedPosts"];
 		} else {
@@ -1291,6 +1309,7 @@ component displayName="Comments" output="true" hint="Comments, replies, moderati
 				AND Helpful = true
 				AND PostRating.PostRef.PostId = #arguments.postId# ");
 		}
+		if (application.oracleEmptyText ?: false) { getPostLikes = application.emptyTextObj.fix(getPostLikes); }
 		// Insert a record if it does not exist
 		if (arrayLen(getPostLikes)) {
 			likeCount = getPostLikes[1]["LikeCount"];
@@ -1314,6 +1333,7 @@ component displayName="Comments" output="true" hint="Comments, replies, moderati
 				AND Unhelpful = true
 				AND PostRating.PostRef.PostId = #arguments.postId# ");
 		}
+		if (application.oracleEmptyText ?: false) { getPostDislikes = application.emptyTextObj.fix(getPostDislikes); }
 		// Insert a record if it does not exist
 		if (arrayLen(getPostDislikes)) {
 			dislikeCount = getPostDislikes[1]["DislikeCount"];
@@ -1340,6 +1360,7 @@ component displayName="Comments" output="true" hint="Comments, replies, moderati
 				AND PostRating.PostRef.PostId = #arguments.postId#
 				AND PostRating.AnonymousUserRef.AnonymousUserId = #arguments.anonymousUserId# ");
 		}
+		if (application.oracleEmptyText ?: false) { MyLikes = application.emptyTextObj.fix(MyLikes); }
 		cfquery(name="MyDislikes", dbtype="hql") {
 			writeOutput(" SELECT new Map (
 				COUNT(Unhelpful) as UnhelpfulCount
@@ -1350,6 +1371,7 @@ component displayName="Comments" output="true" hint="Comments, replies, moderati
 				AND PostRating.PostRef.PostId = #arguments.postId#
 				AND PostRating.AnonymousUserRef.AnonymousUserId = #arguments.anonymousUserId# ");
 		}
+		if (application.oracleEmptyText ?: false) { MyDislikes = application.emptyTextObj.fix(MyDislikes); }
 		myVotesStr = MyLikes[1]["HelpfulCount"] & "_" & MyDislikes[1]["UnhelpfulCount"];
 		return myVotesStr;
 	}
@@ -1410,6 +1432,7 @@ component displayName="Comments" output="true" hint="Comments, replies, moderati
 			}
 			writeOutput(" ORDER BY PostRating.Date DESC, PostRating.PostRatingId DESC ");
 		}
+		if (application.oracleEmptyText ?: false) { Data = application.emptyTextObj.fix(Data); }
 		return Data;
 	}
 
@@ -1428,6 +1451,7 @@ component displayName="Comments" output="true" hint="Comments, replies, moderati
 				AND PostRating.PostRef.PostId = #PostDbObj.getPostId()#
 				AND PostRating.AnonymousUserRef.AnonymousUserId = #AnonymousUserDbObj.getAnonymousUserId()# ");
 		}
+		if (application.oracleEmptyText ?: false) { Data = application.emptyTextObj.fix(Data); }
 		transaction {
 			// Insert a record if it does not exist
 			if (arrayLen(Data)) {

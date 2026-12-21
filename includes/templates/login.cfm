@@ -385,6 +385,7 @@
 			cfqueryparam(cfsqltype="cf_sql_bit", value="1");
 			writeOutput(" AND Users.BlogRef.BlogId = #application.BlogDbObj.getBlogId()# ");
 		}
+		if (application.oracleEmptyText ?: false) { Data = application.emptyTextObj.fix(Data); }
 	</cfscript>
 	<!---<cfdump var="#Data#">--->
 		

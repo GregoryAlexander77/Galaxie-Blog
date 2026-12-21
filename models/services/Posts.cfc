@@ -33,6 +33,7 @@ component displayName="Posts" output="true" hint="Posts and pages: reading, savi
 				WHERE RelatedPost.PostRef = #arguments.postId#
 				OR RelatedPost.RelatedPostRef = #arguments.postId# ");
 		}
+		if (application.oracleEmptyText ?: false) { getRelated = application.emptyTextObj.fix(getRelated); }
 		cfloop(from="1", to=arrayLen(getRelated), index="i") {
 			// Add the post on the other side of the relation
 			if (getRelated[i]["PostRef"] eq arguments.postId) {
@@ -67,6 +68,7 @@ component displayName="Posts" output="true" hint="Posts and pages: reading, savi
 			cfqueryparam(value="0", cfsqltype="cf_sql_bit");
 			writeOutput(" OR IsPage IS NULL) ");
 		}
+		if (application.oracleEmptyText ?: false) { Data = application.emptyTextObj.fix(Data); }
 		// Prepare the list.
 		param name="local.daysThatHavePosts" default="" type="string";
 		// Loop through the data
@@ -111,6 +113,7 @@ component displayName="Posts" output="true" hint="Posts and pages: reading, savi
 				ORDER BY
 				year(DatePosted) desc, month(DatePosted) desc ");
 		}
+		if (application.oracleEmptyText ?: false) { Data = application.emptyTextObj.fix(Data); }
 		return Data;
 	}
 
@@ -401,6 +404,7 @@ component displayName="Posts" output="true" hint="Posts and pages: reading, savi
 				AND PostId = ");
 			cfqueryparam(value=arguments.id, cfsqltype="cf_sql_varchar", maxlength="35");
 		}
+		if (application.oracleEmptyText ?: false) { Data = application.emptyTextObj.fix(Data); }
 		if (arrayLen(Data)) {
 			postFound = true;
 		} else {
@@ -431,6 +435,7 @@ component displayName="Posts" output="true" hint="Posts and pages: reading, savi
 				cfqueryparam(value=arguments.postAlias, cfsqltype="cf_sql_varchar");
 			}
 		}
+		if (application.oracleEmptyText ?: false) { Data = application.emptyTextObj.fix(Data); }
 		if (arrayLen(Data)) {
 			postFound = true;
 		} else {
@@ -454,6 +459,7 @@ component displayName="Posts" output="true" hint="Posts and pages: reading, savi
 				AND PostId = ");
 			cfqueryparam(value=arguments.id, cfsqltype="cf_sql_varchar", maxlength="35");
 		}
+		if (application.oracleEmptyText ?: false) { Data = application.emptyTextObj.fix(Data); }
 		writeDump(var=Data);
 		if (arrayLen(Data)) {
 			isPage = Data[1]["IsPage"];
@@ -474,6 +480,7 @@ component displayName="Posts" output="true" hint="Posts and pages: reading, savi
 				AND PostId = ");
 			cfqueryparam(value=arguments.id, cfsqltype="cf_sql_varchar", maxlength="35");
 		}
+		if (application.oracleEmptyText ?: false) { Data = application.emptyTextObj.fix(Data); }
 		if (arrayLen(Data)) {
 			isBlogPost = Data[1]["IsBlogPost"];
 		} else {
@@ -507,6 +514,7 @@ component displayName="Posts" output="true" hint="Posts and pages: reading, savi
 				Post.DatePosted DESC,
 				Post.Title ASC ");
 		}
+		if (application.oracleEmptyText ?: false) { Data = application.emptyTextObj.fix(Data); }
 		// Return the data.
 		return Data;
 		// Debugging (change the return type when testing)
@@ -526,6 +534,7 @@ component displayName="Posts" output="true" hint="Posts and pages: reading, savi
 			cfqueryparam(value="0", cfsqltype="cf_sql_bit");
 			writeOutput(" AND Post.BlogRef.BlogId = #application.BlogDbObj.getBlogId()# ");
 		}
+		if (application.oracleEmptyText ?: false) { Data = application.emptyTextObj.fix(Data); }
 		if (arrayLen(Data)) {
 			return Data[1]["PostAlias"];
 		} else {
@@ -547,6 +556,7 @@ component displayName="Posts" output="true" hint="Posts and pages: reading, savi
 			cfqueryparam(value="0", cfsqltype="cf_sql_bit");
 			writeOutput(" AND Post.BlogRef.BlogId = #application.BlogDbObj.getBlogId()# ");
 		}
+		if (application.oracleEmptyText ?: false) { Data = application.emptyTextObj.fix(Data); }
 		if (arrayLen(Data)) {
 			return Data[1]["Title"];
 		} else {
@@ -570,6 +580,7 @@ component displayName="Posts" output="true" hint="Posts and pages: reading, savi
 			cfqueryparam(value="0", cfsqltype="cf_sql_bit");
 			writeOutput(" AND Post.BlogRef.BlogId = #application.BlogDbObj.getBlogId()# ");
 		}
+		if (application.oracleEmptyText ?: false) { Data = application.emptyTextObj.fix(Data); }
 		return Data;
 	}
 
@@ -587,6 +598,7 @@ component displayName="Posts" output="true" hint="Posts and pages: reading, savi
 				PostAlias = ");
 			cfqueryparam(value=arguments.postAlias, cfsqltype="cf_sql_varchar");
 		}
+		if (application.oracleEmptyText ?: false) { Data = application.emptyTextObj.fix(Data); }
 		// Return it
 		return Data;
 	}
@@ -604,6 +616,7 @@ component displayName="Posts" output="true" hint="Posts and pages: reading, savi
 			cfqueryparam(value="0", cfsqltype="cf_sql_bit");
 			writeOutput(" AND Post.BlogRef.BlogId = #application.BlogDbObj.getBlogId()# ");
 		}
+		if (application.oracleEmptyText ?: false) { Data = application.emptyTextObj.fix(Data); }
 		if (arguments.listType eq 'postIdList') {
 			param name="local.postIdList" default="";
 			if (arrayLen(Data)) {
@@ -665,6 +678,7 @@ component displayName="Posts" output="true" hint="Posts and pages: reading, savi
 			cfqueryparam(value="0", cfsqltype="cf_sql_bit");
 			writeOutput(" AND Post.BlogRef.BlogId = #application.BlogDbObj.getBlogId()# ");
 		}
+		if (application.oracleEmptyText ?: false) { Data = application.emptyTextObj.fix(Data); }
 		return Data;
 	}
 
@@ -718,6 +732,7 @@ component displayName="Posts" output="true" hint="Posts and pages: reading, savi
 			writeOutput(" AND Post.PostId = ");
 			cfqueryparam(cfsqltype="cf_sql_integer", value=arguments.postId);
 		}
+		if (application.oracleEmptyText ?: false) { Data = application.emptyTextObj.fix(Data); }
 		return Data[1]["DatePosted"];
 	}
 
@@ -732,6 +747,7 @@ component displayName="Posts" output="true" hint="Posts and pages: reading, savi
 			writeOutput(" AND Post.Remove = ");
 			cfqueryparam(value="0", cfsqltype="cf_sql_bit");
 		}
+		if (application.oracleEmptyText ?: false) { Data = application.emptyTextObj.fix(Data); }
 		return Data[1]["PostCount"];
 	}
 
@@ -762,6 +778,7 @@ component displayName="Posts" output="true" hint="Posts and pages: reading, savi
 			writeOutput(" OR Post.IsPage IS NULL)
 				ORDER BY Post.DatePosted DESC ");
 		}
+		if (application.oracleEmptyText ?: false) { Data = application.emptyTextObj.fix(Data); }
 		return Data;
 	}
 
@@ -787,6 +804,7 @@ component displayName="Posts" output="true" hint="Posts and pages: reading, savi
 			cfqueryparam(value="0", cfsqltype="cf_sql_bit");
 			writeOutput(" ORDER BY Post.Title ASC ");
 		}
+		if (application.oracleEmptyText ?: false) { Data = application.emptyTextObj.fix(Data); }
 		return Data;
 	}
 
@@ -819,6 +837,7 @@ component displayName="Posts" output="true" hint="Posts and pages: reading, savi
 			cfqueryparam(value="0", cfsqltype="cf_sql_bit");
 			writeOutput(" AND Post.BlogRef.BlogId = #application.BlogDbObj.getBlogId()# ");
 		}
+		if (application.oracleEmptyText ?: false) { getRelatedPost = application.emptyTextObj.fix(getRelatedPost); }
 		// cfdump var="#getRelatedPost#"
 		// Collect the related post ID's
 		cfloop(from="1", to=arrayLen(getRelatedPost), index="i") {
@@ -841,6 +860,7 @@ component displayName="Posts" output="true" hint="Posts and pages: reading, savi
 			cfqueryparam(value="0", cfsqltype="cf_sql_bit");
 			writeOutput(" AND Post.BlogRef.BlogId = #application.BlogDbObj.getBlogId()# ");
 		}
+		if (application.oracleEmptyText ?: false) { getBackwardRelatedPost = application.emptyTextObj.fix(getBackwardRelatedPost); }
 		// cfdump var="#getBackwardRelatedPost#"
 		// Collect the backward post ID's
 		cfloop(from="1", to=arrayLen(getBackwardRelatedPost), index="i") {
@@ -866,6 +886,7 @@ component displayName="Posts" output="true" hint="Posts and pages: reading, savi
 				cfqueryparam(value="0", cfsqltype="cf_sql_bit");
 				writeOutput(" ORDER BY Post.DatePosted ASC ");
 			}
+			if (application.oracleEmptyText ?: false) { Data = application.emptyTextObj.fix(Data); }
 			// cfdump var="#Data#"
 		}
 		// Return the array
@@ -1022,6 +1043,7 @@ component displayName="Posts" output="true" hint="Posts and pages: reading, savi
 				Post.DatePosted DESC,
 				Post.Title ASC ");
 		}
+		if (application.oracleEmptyText ?: false) { Data = application.emptyTextObj.fix(Data); }
 		// Reads in the last 30 days by people (not bots), from the visitor log (2026-10-24, owner): the posts grids' "Reads (30 days)"
 		// column, the same count as the admin home's Most read card over a longer window. One query for all the posts.
 		var recentReads = getRecentPostReads(30);
@@ -1215,6 +1237,7 @@ component displayName="Posts" output="true" hint="Posts and pages: reading, savi
 				cfinclude(template="getPostFromWhere.cfm");
 				cfinclude(template="getPostOrderBy.cfm");
 			}
+			if (application.oracleEmptyText ?: false) { pageIds = application.emptyTextObj.fix(pageIds); }
 			listOptions = {};
 		}
 		if (twoStep and not arrayLen(pageIds)) {
@@ -1299,6 +1322,7 @@ component displayName="Posts" output="true" hint="Posts and pages: reading, savi
 				}
 				cfinclude(template="getPostOrderBy.cfm");
 			}
+			if (application.oracleEmptyText ?: false) { Data = application.emptyTextObj.fix(Data); }
 		}
 		// cfdump var="#Data#"
 		// **********************************************************************************************
@@ -1814,6 +1838,7 @@ component displayName="Posts" output="true" hint="Posts and pages: reading, savi
 			cfqueryparam(value="0", cfsqltype="cf_sql_bit");
 			writeOutput(" AND Post.BlogRef.BlogId = #application.BlogDbObj.getBlogId()# ");
 		}
+		if (application.oracleEmptyText ?: false) { Data = application.emptyTextObj.fix(Data); }
 		return Data[1]["PostCount"];
 	}
 
@@ -1835,6 +1860,7 @@ component displayName="Posts" output="true" hint="Posts and pages: reading, savi
 				AND Post.DatePosted IS NOT NULL
 				AND Post.BlogRef.BlogId = #application.BlogDbObj.getBlogId()# ");
 		}
+		if (application.oracleEmptyText ?: false) { Data = application.emptyTextObj.fix(Data); }
 		return Data[1]["PostCount"];
 	}
 
@@ -2957,6 +2983,7 @@ component displayName="Posts" output="true" hint="Posts and pages: reading, savi
 			writeOutput(" AND RelatedPost.PostId = ");
 			cfqueryparam(value=arguments.relatedPostId, cfsqltype="cf_sql_integer", maxlength="35");
 		}
+		if (application.oracleEmptyText ?: false) { getRelatedPost = application.emptyTextObj.fix(getRelatedPost); }
 		if (debug) {
 			writeOutput("
 			getRelatedPost: ");

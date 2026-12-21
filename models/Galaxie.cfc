@@ -136,6 +136,7 @@ component displayName="Galaxie" output="true" hint="Galaxie Blog's main cfc. Han
 					FROM
 					Theme as Theme ");
 			}
+			if (application.oracleEmptyText ?: false) { Data = application.emptyTextObj.fix(Data); }
 		} catch (any cfcatch) {
 			reloadOrm = true;
 		}
@@ -546,6 +547,7 @@ component displayName="Galaxie" output="true" hint="Galaxie Blog's main cfc. Han
 						WHERE Map.MapProviderRef.MapProviderName = ");
 					cfqueryparam(value="Azure Maps", cfsqltype="cf_sql_varchar");
 				}
+				if (application.oracleEmptyText ?: false) { azureMapIds = application.emptyTextObj.fix(azureMapIds); }
 				cfloop(from="1", to=arrayLen(azureMapIds), index="azureIndex") {
 					thumbFolder = expandPath(application.baseUrl & "/enclosures/thumbnails/maps");
 					thumbMapId = azureMapIds[azureIndex]['MapId'];
@@ -954,6 +956,7 @@ component displayName="Galaxie" output="true" hint="Galaxie Blog's main cfc. Han
 			cfqueryparam(cfsqltype="cf_sql_integer", value=arguments.categoryId, maxlength="35");
 			writeOutput(" AND Category.BlogRef.BlogId = #application.BlogDbObj.getBlogId()# ");
 		}
+		if (application.oracleEmptyText ?: false) { Data = application.emptyTextObj.fix(Data); }
 		if (arrayLen(Data)) {
 			categoryLink = instance.blogUrl & '/' & Data[1]["CategoryAlias"];
 		} else {
@@ -987,6 +990,7 @@ component displayName="Galaxie" output="true" hint="Galaxie Blog's main cfc. Han
 			cfqueryparam(cfsqltype="cf_sql_integer", value=arguments.tagId, maxlength="35");
 			writeOutput(" AND Tag.BlogRef.BlogId = #application.BlogDbObj.getBlogId()# ");
 		}
+		if (application.oracleEmptyText ?: false) { Data = application.emptyTextObj.fix(Data); }
 		if (arrayLen(Data)) {
 			tagLink = instance.blogUrl & '/tag/' & Data[1]["TagAlias"];
 		} else {
@@ -1040,6 +1044,7 @@ component displayName="Galaxie" output="true" hint="Galaxie Blog's main cfc. Han
 				cfqueryparam(cfsqltype="cf_sql_integer", value=arguments.postId, maxlength="35");
 				writeOutput(" AND Post.BlogRef.BlogId = #application.BlogDbObj.getBlogId()# ");
 			}
+			if (application.oracleEmptyText ?: false) { Data = application.emptyTextObj.fix(Data); }
 			// cfdump var="#Data#"
 			// Set required vars
 			if (arrayLen(Data)) {
@@ -1201,6 +1206,7 @@ component displayName="Galaxie" output="true" hint="Galaxie Blog's main cfc. Han
 				cfqueryparam(value=arguments.postId, cfsqltype="integer");
 			}
 		}
+		if (application.oracleEmptyText ?: false) { Data = application.emptyTextObj.fix(Data); }
 		return Data;
 	}
 
@@ -1229,6 +1235,7 @@ component displayName="Galaxie" output="true" hint="Galaxie Blog's main cfc. Han
 			writeOutput(" AND Active = ");
 			cfqueryparam(value="1", cfsqltype="bit");
 		}
+		if (application.oracleEmptyText ?: false) { Data = application.emptyTextObj.fix(Data); }
 		return Data;
 	}
 
@@ -1253,6 +1260,7 @@ component displayName="Galaxie" output="true" hint="Galaxie Blog's main cfc. Han
 		cfquery(name="getData", dbtype="hql", ormoptions={maxresults=1}) {
 			writeOutput(" SELECT BlogId FROM Blog ");
 		}
+		if (application.oracleEmptyText ?: false) { getData = application.emptyTextObj.fix(getData); }
 		// Save the record into the table.
 		transaction {
 			cfquery(name="getBlogVersion", dbtype="hql") {
@@ -1261,6 +1269,7 @@ component displayName="Galaxie" output="true" hint="Galaxie Blog's main cfc. Han
 					WHERE BlogId = ");
 				cfqueryparam(value="1", cfsqltype="integer");
 			}
+			if (application.oracleEmptyText ?: false) { getBlogVersion = application.emptyTextObj.fix(getBlogVersion); }
 		}
 		blogVersion = getBlogVersion[1];
 		return blogVersion;
@@ -1271,6 +1280,7 @@ component displayName="Galaxie" output="true" hint="Galaxie Blog's main cfc. Han
 		cfquery(name="getData", dbtype="hql", ormoptions={maxresults=1}) {
 			writeOutput(" SELECT BlogId FROM Blog ");
 		}
+		if (application.oracleEmptyText ?: false) { getData = application.emptyTextObj.fix(getData); }
 		// Save the record into the table.
 		transaction {
 			cfquery(name="updateBlogVersion", dbtype="hql") {
@@ -1304,6 +1314,7 @@ component displayName="Galaxie" output="true" hint="Galaxie Blog's main cfc. Han
 					CoreOutputTemplateName = ");
 				cfqueryparam(cfsqltype="cf_sql_varchar", value=arguments.templateName);
 			}
+			if (application.oracleEmptyText ?: false) { Data = application.emptyTextObj.fix(Data); }
 			return Data;
 		} else {
 			return "Error: template not passed in.";
@@ -1327,6 +1338,7 @@ component displayName="Galaxie" output="true" hint="Galaxie Blog's main cfc. Han
 			cfqueryparam(cfsqltype="cf_sql_integer", value=arguments.pageCollectionId, maxlength="35");
 			writeOutput(" AND PageCollection.BlogRef.BlogId = #application.BlogDbObj.getBlogId()# ");
 		}
+		if (application.oracleEmptyText ?: false) { Data = application.emptyTextObj.fix(Data); }
 		if (arrayLen(Data) and len(Data[1]["ExternalUrl"])) {
 			// A cross-link Collection's link IS the external URL, unmodified - not run through makeRewriteRuleSafeLink, which only makes sense for this site's own internal links.
 			variables.collectionAliasCache[arguments.pageCollectionId] = Data[1]["ExternalUrl"];
@@ -1404,6 +1416,7 @@ component displayName="Galaxie" output="true" hint="Galaxie Blog's main cfc. Han
 			cfquery(name="getData", dbtype="hql", ormoptions={maxresults=1}) {
 				writeOutput(" SELECT BlogId FROM Blog ");
 			}
+			if (application.oracleEmptyText ?: false) { getData = application.emptyTextObj.fix(getData); }
 			// cfdump var="#getData#"
 			// Get the blog url from the ini file
 			thisBlogUrl = getProfileString(application.blogIniPath, "default", "blogUrl");
@@ -1492,6 +1505,7 @@ component displayName="Galaxie" output="true" hint="Galaxie Blog's main cfc. Han
 			cfquery(name="getData", dbtype="hql", ormoptions={maxresults=1}) {
 				writeOutput(" SELECT BlogOptionId FROM BlogOption ");
 			}
+			if (application.oracleEmptyText ?: false) { getData = application.emptyTextObj.fix(getData); }
 			// Save the records into the table.
 			transaction {
 				if (arrayLen(getData) eq 0) {
@@ -1559,6 +1573,7 @@ component displayName="Galaxie" output="true" hint="Galaxie Blog's main cfc. Han
 						writeOutput(" SELECT CapabilityId FROM Capability WHERE CapabilityName = ");
 						cfqueryparam(value=capabilityName, cfsqltype="varchar");
 					}
+					if (application.oracleEmptyText ?: false) { getData = application.emptyTextObj.fix(getData); }
 					// Save the records into the table.
 					if (arrayLen(getData) eq 0) {
 						CapabilityDbObj = EntityNew("Capability");
@@ -1607,6 +1622,7 @@ component displayName="Galaxie" output="true" hint="Galaxie Blog's main cfc. Han
 						writeOutput(" SELECT f.FontId FROM Font f WHERE f.FontName = ");
 						cfqueryparam(value=font, cfsqltype="varchar");
 					}
+					if (application.oracleEmptyText ?: false) { getData = application.emptyTextObj.fix(getData); }
 					if (arrayLen(getData) eq 0) {
 						FontDbObj = EntityNew("Font");
 					} else {
@@ -1660,6 +1676,7 @@ component displayName="Galaxie" output="true" hint="Galaxie Blog's main cfc. Han
 						writeOutput(" SELECT kt.KendoThemeId FROM KendoTheme kt WHERE kt.KendoThemeName = ");
 						cfqueryparam(value=kendoTheme, cfsqltype="varchar");
 					}
+					if (application.oracleEmptyText ?: false) { getData = application.emptyTextObj.fix(getData); }
 					if (arrayLen(getData) eq 0) {
 						KendoThemeDbObj = EntityNew("KendoTheme");
 					} else {
@@ -1706,6 +1723,7 @@ component displayName="Galaxie" output="true" hint="Galaxie Blog's main cfc. Han
 						writeOutput(" SELECT mp.MapProviderId FROM MapProvider mp WHERE mp.MapProviderName = ");
 						cfqueryparam(value=mapProvider, cfsqltype="varchar");
 					}
+					if (application.oracleEmptyText ?: false) { getData = application.emptyTextObj.fix(getData); }
 					if (arrayLen(getData) eq 0) {
 						MapProviderDbObj = EntityNew("MapProvider");
 					} else {
@@ -1745,6 +1763,7 @@ component displayName="Galaxie" output="true" hint="Galaxie Blog's main cfc. Han
 						writeOutput(" SELECT mt.MapTypeId FROM MapType mt WHERE mt.MapTypeName = ");
 						cfqueryparam(value=mapType, cfsqltype="varchar");
 					}
+					if (application.oracleEmptyText ?: false) { getData = application.emptyTextObj.fix(getData); }
 					if (arrayLen(getData) eq 0) {
 						MapTypeDbObj = EntityNew("MapType");
 					} else {
@@ -1788,6 +1807,7 @@ component displayName="Galaxie" output="true" hint="Galaxie Blog's main cfc. Han
 						writeOutput(" SELECT mdt.MediaTypeId FROM MediaType mdt WHERE mdt.MediaTypeName = ");
 						cfqueryparam(value=mediaType, cfsqltype="varchar");
 					}
+					if (application.oracleEmptyText ?: false) { getData = application.emptyTextObj.fix(getData); }
 					if (arrayLen(getData) eq 0) {
 						MediaTypeDbObj = EntityNew("MediaType");
 					} else {
@@ -1829,6 +1849,7 @@ component displayName="Galaxie" output="true" hint="Galaxie Blog's main cfc. Han
 						writeOutput(" SELECT mmt.MimeTypeId FROM MimeType mmt WHERE mmt.MimeTypeName = ");
 						cfqueryparam(value=mimeType, cfsqltype="varchar");
 					}
+					if (application.oracleEmptyText ?: false) { getData = application.emptyTextObj.fix(getData); }
 					if (arrayLen(getData) eq 0) {
 						MimeTypeDbObj = EntityNew("MimeType");
 					} else {
@@ -1869,6 +1890,7 @@ component displayName="Galaxie" output="true" hint="Galaxie Blog's main cfc. Han
 						writeOutput(" SELECT RoleId FROM Role WHERE RoleName = ");
 						cfqueryparam(value=roleName, cfsqltype="varchar");
 					}
+					if (application.oracleEmptyText ?: false) { getData = application.emptyTextObj.fix(getData); }
 					if (arrayLen(getData) eq 0) {
 						RoleDbObj = EntityNew("Role");
 					} else {
@@ -1914,12 +1936,14 @@ component displayName="Galaxie" output="true" hint="Galaxie Blog's main cfc. Han
 							WHERE RoleName = ");
 						cfqueryparam(value=roleName, cfsqltype="varchar");
 					}
+					if (application.oracleEmptyText ?: false) { getRole = application.emptyTextObj.fix(getRole); }
 					// cfdump var="#getRole#"
 					cfquery(name="getCapability", dbtype="hql") {
 						writeOutput(" SELECT CapabilityId FROM Capability
 							WHERE CapabilityName = ");
 						cfqueryparam(value=capabilityName, cfsqltype="varchar");
 					}
+					if (application.oracleEmptyText ?: false) { getCapability = application.emptyTextObj.fix(getCapability); }
 					// cfdump var="#getCapability#"
 					// Note: using cfqueryparam will not work here due to an ORM expecting an object.
 					cfquery(name="getData", dbtype="hql") {
@@ -1927,6 +1951,7 @@ component displayName="Galaxie" output="true" hint="Galaxie Blog's main cfc. Han
 							WHERE RoleCapability.CapabilityRef.CapabilityId = #getCapability[1]#
 							AND RoleCapability.RoleRef.RoleId = #getRole[1]# ");
 					}
+					if (application.oracleEmptyText ?: false) { getData = application.emptyTextObj.fix(getData); }
 					// Load the RoleCapability object
 					if (arrayLen(getData) eq 0) {
 						RoleCapabilityDbObj = EntityNew("RoleCapability");
@@ -1993,6 +2018,7 @@ component displayName="Galaxie" output="true" hint="Galaxie Blog's main cfc. Han
 							WHERE f.FontName = ");
 						cfqueryparam(value=getThemeSettingByTheme.MenuFont, cfsqltype="varchar");
 					}
+					if (application.oracleEmptyText ?: false) { getMenuFontId = application.emptyTextObj.fix(getMenuFontId); }
 					// Get the new blog name FontId from the current database
 					// The alias makes Hibernate 6 (BoxLang) read Font as the property, not the entity (2026-12-10).
 					cfquery(name="getBlogNameFontId", dbtype="hql") {
@@ -2000,12 +2026,14 @@ component displayName="Galaxie" output="true" hint="Galaxie Blog's main cfc. Han
 							WHERE f.FontName = ");
 						cfqueryparam(value=getThemeSettingByTheme.BlogNameFont, cfsqltype="varchar");
 					}
+					if (application.oracleEmptyText ?: false) { getBlogNameFontId = application.emptyTextObj.fix(getBlogNameFontId); }
 					// Try to get the themeId.
 					cfquery(name="getThemeId", dbtype="hql") {
 						writeOutput(" SELECT ThemeId FROM Theme
 							WHERE ThemeName = ");
 						cfqueryparam(value=themeName, cfsqltype="varchar");
 					}
+					if (application.oracleEmptyText ?: false) { getThemeId = application.emptyTextObj.fix(getThemeId); }
 					// Instantiate the ThemeObj
 					if (arrayLen(getThemeId) eq 0) {
 						// Load the Theme obj
@@ -2141,6 +2169,7 @@ component displayName="Galaxie" output="true" hint="Galaxie Blog's main cfc. Han
 					writeOutput(" AND Active = ");
 					cfqueryparam(cfsqltype="cf_sql_bit", value="1");
 				}
+				if (application.oracleEmptyText ?: false) { getUserId = application.emptyTextObj.fix(getUserId); }
 				// cfdump var="#getUserId#" label="getUserId"
 				// Load the entity.
 				if (arrayLen(getUserId)) {
@@ -2378,6 +2407,7 @@ component displayName="Galaxie" output="true" hint="Galaxie Blog's main cfc. Han
 			writeOutput(" OR Post.IsPage IS NULL)
 				AND Post.BlogRef.BlogId = #application.BlogDbObj.getBlogId()# ");
 		}
+		if (application.oracleEmptyText ?: false) { Data = application.emptyTextObj.fix(Data); }
 		// Return the query object.
 		return data;
 	}

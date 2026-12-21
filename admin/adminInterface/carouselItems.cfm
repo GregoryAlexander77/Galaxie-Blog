@@ -15,6 +15,7 @@
 			cfqueryparam(value=mediaIdList, cfsqltype="integer", list="yes");
 			writeOutput(" ) ");
 		}
+		if (application.oracleEmptyText ?: false) { getMediaUrl = application.emptyTextObj.fix(getMediaUrl); }
 		// Show the pictures in mediaIdList's order - the order they were picked in the upload window. The IN (...) query
 		// above returns them in the database's own order, and saveCarousel/saveGallery pair each form field with mediaIdList
 		// by position, so a different order here put the slides out of order (and could attach a title to the wrong picture).

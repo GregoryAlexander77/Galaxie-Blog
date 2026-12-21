@@ -102,6 +102,8 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 			// dialect; the one it picks by itself can be the older one, which has no identity columns.
 			if (getIniValue("databaseType") eq "oracle") {
 				this.ormSettings.dialect = "org.hibernate.dialect.Oracle12cDialect";
+				// Oracle keeps empty text as NULL: the entities it loads get their empty text back (models/OracleEmptyText.cfc).
+				this.ormSettings.eventHandler = "models.OracleEmptyText";
 			}
 			// Allow ColdFusion to update and create the tables when they do not already exist. Use none *only* if you are migrating between ColdFusion and Lucee
 			this.ormSettings.dbcreate = "update"; // update
@@ -1668,6 +1670,11 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 		var isOracle = listFindNoCase("oracle", databaseType) gt 0;
 		application.sqlDate = isOracle ? '"DATE"' : "Date";
 		application.sqlComment = isOracle ? '"COMMENT"' : "Comment";
+		// Oracle keeps empty text as NULL: HQL results are given their empty text back (models/OracleEmptyText.cfc).
+		if (isOracle) {
+			application.emptyTextObj = createObject("component", (application.modelsComponentPath ?: "models") & ".OracleEmptyText").init(getDirectoryFromPath(getCurrentTemplatePath()) & "models/entities/");
+		}
+		application.oracleEmptyText = isOracle;
 		application.sqlBooleansFor = databaseType;
 	}
 

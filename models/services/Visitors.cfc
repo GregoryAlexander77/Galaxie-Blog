@@ -98,6 +98,7 @@ component displayName="Visitors" output="true" hint="Visitors: the visitor, admi
 			}
 			writeOutput(" ORDER BY AdminLog.Date DESC ");
 		}
+		if (application.oracleEmptyText ?: false) { Data = application.emptyTextObj.fix(Data); }
 		return Data;
 	}
 
@@ -205,6 +206,7 @@ component displayName="Visitors" output="true" hint="Visitors: the visitor, admi
 			}
 			writeOutput(" ORDER BY VisitorLog.Date DESC ");
 		}
+		if (application.oracleEmptyText ?: false) { Data = application.emptyTextObj.fix(Data); }
 		return Data;
 	}
 
@@ -616,6 +618,7 @@ component displayName="Visitors" output="true" hint="Visitors: the visitor, admi
 			}
 			writeOutput(" ORDER BY ErrorLog.Date DESC ");
 		}
+		if (application.oracleEmptyText ?: false) { Data = application.emptyTextObj.fix(Data); }
 		return Data;
 	}
 
@@ -698,6 +701,7 @@ component displayName="Visitors" output="true" hint="Visitors: the visitor, admi
 						writeOutput(" OR ErrorLog.Resolved IS NULL)
 							ORDER BY ErrorLog.Date DESC ");
 					}
+					if (application.oracleEmptyText ?: false) { matchingErrors = application.emptyTextObj.fix(matchingErrors); }
 					for (matchingError in matchingErrors) {
 						matchingMessage = reReplace(matchingError["ErrorMessage"], "[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}", "<id>", "all");
 						matchingMessage = reReplace(matchingMessage, "[0-9]+", "<n>", "all");
@@ -1029,6 +1033,7 @@ component displayName="Visitors" output="true" hint="Visitors: the visitor, admi
 			}
 			writeOutput(" ORDER BY SearchQuery.Date DESC ");
 		}
+		if (application.oracleEmptyText ?: false) { Data = application.emptyTextObj.fix(Data); }
 		return Data;
 	}
 
@@ -1144,6 +1149,7 @@ component displayName="Visitors" output="true" hint="Visitors: the visitor, admi
 				cfqueryparam(value=left(arguments.httpUserAgent, 500), cfsqltype="varchar");
 				writeOutput(" ORDER BY AnonymousUser.AnonymousUserId DESC ");
 			}
+			if (application.oracleEmptyText ?: false) { Data = application.emptyTextObj.fix(Data); }
 			return Data;
 		}
 		// Note: the following query does not work with cfqueryparam. I get an invalid integer message no matter what I do (and this is typical of some ORM queries). It is not a security issue here as I am checking to see if it is a siple numeric value
@@ -1195,6 +1201,7 @@ component displayName="Visitors" output="true" hint="Visitors: the visitor, admi
 				cfqueryparam(value=arguments.isBot, cfsqltype="bit");
 			}
 		}
+		if (application.oracleEmptyText ?: false) { Data = application.emptyTextObj.fix(Data); }
 		return Data;
 	}
 
@@ -1237,6 +1244,7 @@ component displayName="Visitors" output="true" hint="Visitors: the visitor, admi
 			writeOutput(" AND (VisitorLog.PostRef is not null or VisitorLog.VisitingHomePage IS NOT NULL)
 				ORDER BY VisitorLog.Date DESC ");
 		}
+		if (application.oracleEmptyText ?: false) { Data = application.emptyTextObj.fix(Data); }
 		return Data;
 	}
 
@@ -1373,6 +1381,7 @@ component displayName="Visitors" output="true" hint="Visitors: the visitor, admi
 				WHERE IpAddressString = ");
 			cfqueryparam(value=arguments.ipAddress, cfsqltype="varchar");
 		}
+		if (application.oracleEmptyText ?: false) { getIpAddressId = application.emptyTextObj.fix(getIpAddressId); }
 		// Return the first item in the query array
 		if (arrayLen(getIpAddressId)) {
 			ipAddressId = getIpAddressId[1]["IpAddressId"];
@@ -1517,6 +1526,7 @@ component displayName="Visitors" output="true" hint="Visitors: the visitor, admi
 				WHERE HttpUserAgentString = ");
 			cfqueryparam(value=arguments.httpUserAgent, cfsqltype="varchar");
 		}
+		if (application.oracleEmptyText ?: false) { getHttpUserAgent = application.emptyTextObj.fix(getHttpUserAgent); }
 		// Return the first item in the query array
 		if (arrayLen(getHttpUserAgent)) {
 			httpUserAgentId = getHttpUserAgent[1]["HttpUserAgentId"];
@@ -1572,6 +1582,7 @@ component displayName="Visitors" output="true" hint="Visitors: the visitor, admi
 				WHERE ip.BlogRef.BlogId = #application.BlogDbObj.getBlogId()#
 				ORDER BY ip.IpAddressString ASC ");
 		}
+		if (application.oracleEmptyText ?: false) { Data = application.emptyTextObj.fix(Data); }
 		return Data;
 	}
 
@@ -1588,6 +1599,7 @@ component displayName="Visitors" output="true" hint="Visitors: the visitor, admi
 				WHERE ua.BlogRef.BlogId = #application.BlogDbObj.getBlogId()#
 				ORDER BY ua.HttpUserAgentString ASC ");
 		}
+		if (application.oracleEmptyText ?: false) { Data = application.emptyTextObj.fix(Data); }
 		return Data;
 	}
 
@@ -1830,6 +1842,7 @@ component displayName="Visitors" output="true" hint="Visitors: the visitor, admi
 			}
 			writeOutput(" ORDER BY #local.sortColumn# #local.sortDirection#, AnonymousUser.AnonymousUserId DESC ");
 		}
+		if (application.oracleEmptyText ?: false) { Data = application.emptyTextObj.fix(Data); }
 		return Data;
 	}
 
@@ -1971,6 +1984,7 @@ component displayName="Visitors" output="true" hint="Visitors: the visitor, admi
 				WHERE HttpReferrerUrl = ");
 			cfqueryparam(value=arguments.httpReferrer);
 		}
+		if (application.oracleEmptyText ?: false) { getHttpReferrer = application.emptyTextObj.fix(getHttpReferrer); }
 		// Return the first item in the query array
 		if (arrayLen(getHttpReferrer)) {
 			httpReferrerId = getHttpReferrer[1]["HttpReferrerId"];

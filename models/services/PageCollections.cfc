@@ -202,6 +202,7 @@ component displayName="PageCollections" output="true" hint="Page collections, th
 					WHERE PageCollection.BlogRef.BlogId = #application.BlogDbObj.getBlogId()#
 					ORDER BY COALESCE(MenuOrder, 0) ASC, Title ASC ");
 			}
+			if (application.oracleEmptyText ?: false) { Data = application.emptyTextObj.fix(Data); }
 		} catch (any cfcatch) {
 			cfquery(name="Data", dbtype="hql") {
 				writeOutput(" SELECT new Map (
@@ -221,6 +222,7 @@ component displayName="PageCollections" output="true" hint="Page collections, th
 					WHERE PageCollection.BlogRef.BlogId = #application.BlogDbObj.getBlogId()#
 					ORDER BY COALESCE(MenuOrder, 0) ASC, Title ASC ");
 			}
+			if (application.oracleEmptyText ?: false) { Data = application.emptyTextObj.fix(Data); }
 		}
 		cfloop(from="1", to=arrayLen(Data), index="i") {
 			oneMemberCount = getPageCollectionMemberCount(Data[i]["PageCollectionId"]);
@@ -452,6 +454,7 @@ component displayName="PageCollections" output="true" hint="Page collections, th
 			writeOutput(" AND Post.BlogRef.BlogId = #application.BlogDbObj.getBlogId()#
 				ORDER BY Post.Title ASC ");
 		}
+		if (application.oracleEmptyText ?: false) { Data = application.emptyTextObj.fix(Data); }
 		cfloop(from="1", to=arrayLen(Data), index="i") {
 			arrayAppend(result, {postId: Data[i]["PostId"], title: Data[i]["Title"]});
 		}
@@ -467,6 +470,7 @@ component displayName="PageCollections" output="true" hint="Page collections, th
 			cfqueryparam(value=arguments.alias, cfsqltype="cf_sql_varchar", maxlength="100");
 			writeOutput(" AND PageCollection.BlogRef.BlogId = #application.BlogDbObj.getBlogId()# ");
 		}
+		if (application.oracleEmptyText ?: false) { Data = application.emptyTextObj.fix(Data); }
 		if (arrayLen(Data) and isPageCollectionVisible(Data[1]["PageCollectionId"])) {
 			return Data[1]["PageCollectionId"];
 		}
@@ -769,6 +773,7 @@ component displayName="PageCollections" output="true" hint="Page collections, th
 				WHERE PageCollection.BlogRef.BlogId = #application.BlogDbObj.getBlogId()#
 				ORDER BY Title ASC ");
 		}
+		if (application.oracleEmptyText ?: false) { Data = application.emptyTextObj.fix(Data); }
 		// Explicit bracket-notation keys, not {PascalCase: ...} struct-literal syntax - Lucee uppercases bare
 		// struct-literal keys when serializing to JSON, which breaks the grids' case-sensitive JS field access
 		// (same lesson as getAndDismissPendingDissolveNotices/getHomepageSettings, confirmed the hard way here via
@@ -844,6 +849,7 @@ component displayName="PageCollections" output="true" hint="Page collections, th
 				WHERE pc.PageCollectionId = ");
 			cfqueryparam(value=arguments.pageCollectionId, cfsqltype="cf_sql_integer");
 		}
+		if (application.oracleEmptyText ?: false) { Data = application.emptyTextObj.fix(Data); }
 		// Every LEFT JOINed column above is a true SQL/Java null when this Page Collection has no
 		// Enclosure/Map/Carousel row yet (the common case - a fresh collection). Adobe ColdFusion's
 		// cfset x = nullValue does not create the variable "x" at all (unlike Lucee), so a caller doing

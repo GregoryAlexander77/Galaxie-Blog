@@ -60,6 +60,7 @@ Populate the blog table.
 		cfquery(name="getData", dbtype="hql", ormoptions={maxresults=1}) {
 			writeOutput(" SELECT BlogId FROM Blog ");
 		}
+		if (application.oracleEmptyText ?: false) { getData = application.emptyTextObj.fix(getData); }
 		// cfdump var="#getData#"
 		// Get the blog url from the ini file
 		thisBlogUrl = getProfileString(application.blogIniPath, "default", "blogUrl");
@@ -181,6 +182,7 @@ Populate the blog option table.
 		cfquery(name="getData", dbtype="hql", ormoptions={maxresults=1}) {
 			writeOutput(" SELECT BlogOptionId FROM BlogOption ");
 		}
+		if (application.oracleEmptyText ?: false) { getData = application.emptyTextObj.fix(getData); }
 	</cfscript>
 
 	<!--- Save the records into the table. --->
@@ -266,6 +268,7 @@ Populate the capability table.
 					writeOutput(" SELECT CapabilityId FROM Capability WHERE CapabilityName = ");
 					cfqueryparam(value=capabilityName, cfsqltype="varchar");
 				}
+				if (application.oracleEmptyText ?: false) { getData = application.emptyTextObj.fix(getData); }
 				// Save the records into the table.
 				if (arrayLen(getData) eq 0) {
 					CapabilityDbObj = EntityNew("Capability");
@@ -320,6 +323,7 @@ Populate the Font table.
 					writeOutput(" SELECT f.FontId FROM Font f WHERE f.FontName = ");
 					cfqueryparam(value=font, cfsqltype="varchar");
 				}
+				if (application.oracleEmptyText ?: false) { getData = application.emptyTextObj.fix(getData); }
 				if (arrayLen(getData) eq 0) {
 					FontDbObj = EntityNew("Font");
 				} else {
@@ -380,6 +384,7 @@ Populate the Kendo Theme table.
 					writeOutput(" SELECT kt.KendoThemeId FROM KendoTheme kt WHERE kt.KendoThemeName = ");
 					cfqueryparam(value=kendoTheme, cfsqltype="varchar");
 				}
+				if (application.oracleEmptyText ?: false) { getData = application.emptyTextObj.fix(getData); }
 				if (arrayLen(getData) eq 0) {
 					KendoThemeDbObj = EntityNew("KendoTheme");
 				} else {
@@ -432,6 +437,7 @@ Populate the Map Provider table.
 					writeOutput(" SELECT mp.MapProviderId FROM MapProvider mp WHERE mp.MapProviderName = ");
 					cfqueryparam(value=mapProvider, cfsqltype="varchar");
 				}
+				if (application.oracleEmptyText ?: false) { getData = application.emptyTextObj.fix(getData); }
 				if (arrayLen(getData) eq 0) {
 					MapProviderDbObj = EntityNew("MapProvider");
 				} else {
@@ -480,6 +486,7 @@ Populate the Map Type table.
 					writeOutput(" SELECT mt.MapTypeId FROM MapType mt WHERE mt.MapTypeName = ");
 					cfqueryparam(value=trim(mapType), cfsqltype="varchar");
 				}
+				if (application.oracleEmptyText ?: false) { getData = application.emptyTextObj.fix(getData); }
 				if (arrayLen(getData) eq 0) {
 					MapTypeDbObj = EntityNew("MapType");
 				} else {
@@ -533,6 +540,7 @@ Populate the Media Type table.
 					writeOutput(" SELECT mdt.MediaTypeId FROM MediaType mdt WHERE mdt.MediaTypeName = ");
 					cfqueryparam(value=mediaType, cfsqltype="varchar");
 				}
+				if (application.oracleEmptyText ?: false) { getData = application.emptyTextObj.fix(getData); }
 				if (arrayLen(getData) eq 0) {
 					MediaTypeDbObj = EntityNew("MediaType");
 				} else {
@@ -583,6 +591,7 @@ Populate the Mime Type table.
 					writeOutput(" SELECT mmt.MimeTypeId FROM MimeType mmt WHERE mmt.MimeTypeName = ");
 					cfqueryparam(value=mimeType, cfsqltype="varchar");
 				}
+				if (application.oracleEmptyText ?: false) { getData = application.emptyTextObj.fix(getData); }
 				if (arrayLen(getData) eq 0) {
 					MimeTypeDbObj = EntityNew("MimeType");
 				} else {
@@ -633,6 +642,7 @@ Populate the Role table.
 					writeOutput(" SELECT RoleId FROM Role WHERE RoleName = ");
 					cfqueryparam(value=roleName, cfsqltype="varchar");
 				}
+				if (application.oracleEmptyText ?: false) { getData = application.emptyTextObj.fix(getData); }
 				if (arrayLen(getData) eq 0) {
 					RoleDbObj = EntityNew("Role");
 				} else {
@@ -685,12 +695,14 @@ Populate the Role Capability table.
 						WHERE RoleName = ");
 					cfqueryparam(value=roleName, cfsqltype="varchar");
 				}
+				if (application.oracleEmptyText ?: false) { getRole = application.emptyTextObj.fix(getRole); }
 				// cfdump var="#getRole#"
 				cfquery(name="getCapability", dbtype="hql") {
 					writeOutput(" SELECT CapabilityId FROM Capability
 						WHERE CapabilityName = ");
 					cfqueryparam(value=capabilityName, cfsqltype="varchar");
 				}
+				if (application.oracleEmptyText ?: false) { getCapability = application.emptyTextObj.fix(getCapability); }
 				// cfdump var="#getCapability#"
 				// Note: using cfqueryparam will not work here due to an ORM expecting an object.
 				cfquery(name="getData", dbtype="hql") {
@@ -698,6 +710,7 @@ Populate the Role Capability table.
 						WHERE RoleCapability.CapabilityRef.CapabilityId = #getCapability[1]#
 						AND RoleCapability.RoleRef.RoleId = #getRole[1]# ");
 				}
+				if (application.oracleEmptyText ?: false) { getData = application.emptyTextObj.fix(getData); }
 				// Load the RoleCapability object
 				if (arrayLen(getData) eq 0) {
 					RoleCapabilityDbObj = EntityNew("RoleCapability");
@@ -775,6 +788,7 @@ Populate the Theme and Theme Setting tables at the same time. This one is tricky
 						WHERE f.FontName = ");
 					cfqueryparam(value=getThemeSettingByTheme.MenuFont, cfsqltype="varchar");
 				}
+				if (application.oracleEmptyText ?: false) { getMenuFontId = application.emptyTextObj.fix(getMenuFontId); }
 				// Get the new blog name FontId from the current database
 				// The alias makes Hibernate 6 (BoxLang) read Font as the property, not the entity (2026-12-10).
 				cfquery(name="getBlogNameFontId", dbtype="hql") {
@@ -782,12 +796,14 @@ Populate the Theme and Theme Setting tables at the same time. This one is tricky
 						WHERE f.FontName = ");
 					cfqueryparam(value=getThemeSettingByTheme.BlogNameFont, cfsqltype="varchar");
 				}
+				if (application.oracleEmptyText ?: false) { getBlogNameFontId = application.emptyTextObj.fix(getBlogNameFontId); }
 				// Try to get the themeId.
 				cfquery(name="getThemeId", dbtype="hql") {
 					writeOutput(" SELECT ThemeId FROM Theme
 						WHERE ThemeName = ");
 					cfqueryparam(value=themeName, cfsqltype="varchar");
 				}
+				if (application.oracleEmptyText ?: false) { getThemeId = application.emptyTextObj.fix(getThemeId); }
 				// Instantiate the ThemeObj
 				if (arrayLen(getThemeId) eq 0) {
 					// Load the Theme obj
@@ -978,6 +994,7 @@ Populate the User table using the form values sent in
 				writeOutput(" AND Active = ");
 				cfqueryparam(cfsqltype="cf_sql_bit", value="1");
 			}
+			if (application.oracleEmptyText ?: false) { getUserId = application.emptyTextObj.fix(getUserId); }
 			// cfdump var="#getUserId#" label="getUserId"
 			// Load the entity.
 			if (arrayLen(getUserId)) {
@@ -1074,6 +1091,7 @@ Populate the Content Template Type table.
 						WHERE ctt.ContentTemplateTypeName = ");
 					cfqueryparam(value=contentTemplateType, cfsqltype="varchar");
 				}
+				if (application.oracleEmptyText ?: false) { getData = application.emptyTextObj.fix(getData); }
 				// cfdump var="#getData#"
 				// Load the object
 				if (arrayLen(getData) eq 0) {
@@ -1126,6 +1144,7 @@ Populate the Content Template table.
 						WHERE ContentTemplateName = ");
 					cfqueryparam(value=contentTemplateName, cfsqltype="varchar");
 				}
+				if (application.oracleEmptyText ?: false) { getData = application.emptyTextObj.fix(getData); }
 				// cfdump var="#getData#"
 				// Load the object
 				if (arrayLen(getData) eq 0) {
@@ -1189,6 +1208,7 @@ Populate the Content Zone table.
 						WHERE ContentZoneName = ");
 					cfqueryparam(value=ContentZoneName, cfsqltype="varchar");
 				}
+				if (application.oracleEmptyText ?: false) { getData = application.emptyTextObj.fix(getData); }
 				// cfdump var="#getData#"
 				// Load the object
 				if (arrayLen(getData) eq 0) {
@@ -1247,6 +1267,7 @@ Populate the Content Template Content Zone table.
 							WHERE ContentTemplateContentZone.ContentTemplateRef.ContentTemplateId = #contentTemplateRef#
 							AND ContentTemplateContentZone.ContentZoneRef.ContentZoneId = #contentZoneRef# ");
 					}
+					if (application.oracleEmptyText ?: false) { getData = application.emptyTextObj.fix(getData); }
 					// cfdump var="#getData#"
 					// Load the object
 					if (arrayLen(getData) eq 0) {
@@ -1304,6 +1325,7 @@ Populate the Page Type table.
 						WHERE PageTypeName = ");
 					cfqueryparam(value=pageTypeName, cfsqltype="varchar");
 				}
+				if (application.oracleEmptyText ?: false) { getData = application.emptyTextObj.fix(getData); }
 				// cfdump var="#getData#"
 				// Load the object
 				if (arrayLen(getData) eq 0) {
@@ -1361,6 +1383,7 @@ Populate the Page table.
 						WHERE PageName = ");
 					cfqueryparam(value=pageName, cfsqltype="varchar");
 				}
+				if (application.oracleEmptyText ?: false) { getData = application.emptyTextObj.fix(getData); }
 				// cfdump var="#getData#"
 				// Load the object
 				if (arrayLen(getData) eq 0) {

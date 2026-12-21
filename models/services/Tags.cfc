@@ -22,6 +22,7 @@ component displayName="Tags" output="true" hint="Tags and which posts have them.
 				WHERE
 				t.BlogRef.BlogId = #application.BlogDbObj.getBlogId()# ");
 		}
+		if (application.oracleEmptyText ?: false) { Data = application.emptyTextObj.fix(Data); }
 		if (arguments.listType eq 'tagIdList') {
 			param name="local.tagIdList" default="";
 			if (arrayLen(Data)) {
@@ -98,6 +99,7 @@ component displayName="Tags" output="true" hint="Tags and which posts have them.
 			}
 			writeOutput(" AND Tag.BlogRef.BlogId = #application.BlogDbObj.getBlogId()# ");
 		}
+		if (application.oracleEmptyText ?: false) { Data = application.emptyTextObj.fix(Data); }
 		return Data;
 	}
 
@@ -119,6 +121,7 @@ component displayName="Tags" output="true" hint="Tags and which posts have them.
 				AND Tag.BlogRef.BlogId = #application.BlogDbObj.getBlogId()#
 				ORDER BY Tag.TagName ");
 		}
+		if (application.oracleEmptyText ?: false) { getTags = application.emptyTextObj.fix(getTags); }
 		// cfdump var="#getCategories#"
 		// Get the post count for every tag in a single query instead of running one query per tag in a loop. Same N+1 pattern (and same fix) as variables.blog.categories.getCategories()/variables.blog.categories.getCategoriesForGrid() above - this is called from blogContentHtml.cfm on essentially every post view, so the per-tag queries contributed to the same production SQL Server deadlocks under concurrent traffic.
 		if (arrayLen(getTags)) {
@@ -140,6 +143,7 @@ component displayName="Tags" output="true" hint="Tags and which posts have them.
 					GROUP BY
 					Tag.TagId ");
 			}
+			if (application.oracleEmptyText ?: false) { getAllTagPostCounts = application.emptyTextObj.fix(getAllTagPostCounts); }
 			// Build a TagId -> PostCount lookup so every tag can be populated in a single pass.
 			postCountByTagId = structNew();
 			cfloop(from="1", to=arrayLen(getAllTagPostCounts), index="i") {
@@ -198,6 +202,7 @@ component displayName="Tags" output="true" hint="Tags and which posts have them.
 			writeOutput(" AND Tag.BlogRef.BlogId = #application.BlogDbObj.getBlogId()# ");
 			writeOutput(" ORDER BY Tag.TagName ");
 		}
+		if (application.oracleEmptyText ?: false) { getTags = application.emptyTextObj.fix(getTags); }
 		// cfdump var="#getCategories#"
 		// Get the post count for every tag in a single query instead of running one query per tag in a loop (see getTags() above - identical N+1 pattern, fixed the same way, for the same production-deadlock reason).
 		if (arrayLen(getTags)) {
@@ -218,6 +223,7 @@ component displayName="Tags" output="true" hint="Tags and which posts have them.
 					GROUP BY
 					Tag.TagId ");
 			}
+			if (application.oracleEmptyText ?: false) { getAllTagPostCounts = application.emptyTextObj.fix(getAllTagPostCounts); }
 			// Build a TagId -> PostCount lookup so every tag can be populated in a single pass.
 			postCountByTagId = structNew();
 			cfloop(from="1", to=arrayLen(getAllTagPostCounts), index="i") {
@@ -258,6 +264,7 @@ component displayName="Tags" output="true" hint="Tags and which posts have them.
 				PostTagLookup.TagRef.TagId = Tag.TagId
 				AND PostTagLookup.PostRef.PostId = #arguments.postId# ");
 		}
+		if (application.oracleEmptyText ?: false) { Data = application.emptyTextObj.fix(Data); }
 		return Data;
 	}
 
@@ -278,6 +285,7 @@ component displayName="Tags" output="true" hint="Tags and which posts have them.
 				PostTagLookup.TagRef.TagId = Tag.TagId ");
 			writeOutput(" AND PostTagLookup.PostRef.PostId = #arguments.postId# ");
 		}
+		if (application.oracleEmptyText ?: false) { Data = application.emptyTextObj.fix(Data); }
 		return Data;
 	}
 
@@ -303,6 +311,7 @@ component displayName="Tags" output="true" hint="Tags and which posts have them.
 			}
 			writeOutput(" AND t.BlogRef.BlogId = #application.BlogDbObj.getBlogId()# ");
 		}
+		if (application.oracleEmptyText ?: false) { Data = application.emptyTextObj.fix(Data); }
 		if (arrayLen(Data)) {
 			TagFound = true;
 		} else {
@@ -335,6 +344,7 @@ component displayName="Tags" output="true" hint="Tags and which posts have them.
 					AND PostTagLookup.TagRef.TagId = #TagRefObj.getTagId()#
 					AND PostTagLookup.PostRef.PostId = #arguments.postId# ");
 			}
+			if (application.oracleEmptyText ?: false) { Data = application.emptyTextObj.fix(Data); }
 			if (arrayLen(Data)) {
 				postTagExists = true;
 			} else {
@@ -373,6 +383,7 @@ component displayName="Tags" output="true" hint="Tags and which posts have them.
 					AND PostTagLookup.TagRef.TagId = #TagRefObj.getTagId()#
 					AND PostTagLookup.PostRef.PostId = #arguments.postId# ");
 			}
+			if (application.oracleEmptyText ?: false) { Data = application.emptyTextObj.fix(Data); }
 			if (arrayLen(Data)) {
 				return Data[1]["PostTagLookupId"];
 			} else {
@@ -535,6 +546,7 @@ component displayName="Tags" output="true" hint="Tags and which posts have them.
 				AND PostTagLookup.TagRef.TagId NOT IN (#thisTagIdList#)
 				AND Post.BlogRef.BlogId = #thisBlogId# ");
 		}
+		if (application.oracleEmptyText ?: false) { getTagsNotInList = application.emptyTextObj.fix(getTagsNotInList); }
 		// Loop through the recordset and delete these records in the PostTagLookup table. Unfortunately there is no clean way that I know of to get a value list from an Orm query, so we will do this one by one.
 		if (arrayLen(getTagsNotInList)) {
 			cfloop(from="1", to=arrayLen(getTagsNotInList), index="i") {
@@ -582,6 +594,7 @@ component displayName="Tags" output="true" hint="Tags and which posts have them.
 					AND PostTagLookup.TagRef.TagId = #i#
 					AND Post.BlogRef.BlogId = #thisBlogId# ");
 			}
+			if (application.oracleEmptyText ?: false) { getPostTag = application.emptyTextObj.fix(getPostTag); }
 			if (debug) {
 				writeDump(var=getPostTag);
 			}

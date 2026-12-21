@@ -895,7 +895,7 @@ public void function addContentTemplateRow(required string name, required string
 		no = { value = 0, cfsqltype = "bit" },
 		now = { value = now(), cfsqltype = "timestamp" }
 	};
-	var columns = "ContentTemplateTypeRef, ParentTemplatePath, ContentTemplateName, ContentTemplateDesc, ContentTemplatePath, ContentTemplateUrl, EnableContentTemplate, CustomOutput, Cache, Active, Date";
+	var columns = "ContentTemplateTypeRef, ParentTemplatePath, ContentTemplateName, ContentTemplateDesc, ContentTemplatePath, ContentTemplateUrl, EnableContentTemplate, CustomOutput, Cache, Active, #application.sqlDate#";
 	var values = ":typeRef, :parentPath, :name, :description, :path, '', :yes, :no, :yes, :yes, :now";
 	var nextId = "";
 	try {

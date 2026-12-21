@@ -13,6 +13,7 @@
 				cfqueryparam(value=fontIdList, cfsqltype="integer", list="yes");
 				writeOutput(" ) ");
 			}
+			if (application.oracleEmptyText ?: false) { getUploadedFont = application.emptyTextObj.fix(getUploadedFont); }
 			// Make a new fontIdList from the query
 			param name="newFontIdList" default="" type="string";
 			if (arrayLen(getUploadedFont)) {

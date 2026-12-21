@@ -26,7 +26,8 @@ component displayname="DatabaseOrmTypes" output="false" hint="Sets the long text
 		"sqlServer": { ormtype: "string", sqltype: "varchar(max)" },
 		"mySql": { ormtype: "text", sqltype: "longtext" },
 		"postgre": { ormtype: "text", sqltype: "" },
-		"oracle": { ormtype: "clob", sqltype: "" },
+		// 2026-12-21: sqltype clob, or Hibernate makes the column LONG, and Oracle allows only one LONG column in a table.
+		"oracle": { ormtype: "clob", sqltype: "clob" },
 		"db2": { ormtype: "string", sqltype: "varchar(32764)" },
 		"apacheDerby": { ormtype: "clob", sqltype: "" },
 		"sybase": { ormtype: "long", sqltype: "" }
@@ -56,7 +57,7 @@ component displayname="DatabaseOrmTypes" output="false" hint="Sets the long text
 		"postgre": { generator: "identity", foldCase: "lower" },
 		// 2026-12-21: Oracle 12c and later have identity columns too, and fold names to upper case. Date and Comment stay reserved
 		// words there, so plain SQL names them "DATE" and "COMMENT" in quotes (application.sqlDate, application.sqlComment).
-		"oracle": { generator: "identity", foldCase: "upper" }
+		"oracle": { generator: "identity", foldCase: "upper", longText: 4000 }
 	};
 
 	// SQL keywords that Hibernate quotes (the SQL standard's reserved words and PostgreSQL's own), as table or column names.
@@ -216,6 +217,11 @@ component displayname="DatabaseOrmTypes" output="false" hint="Sets the long text
 			fieldType = reFindNoCase('\bfieldtype="', changed) ? lCase(reReplaceNoCase(changed, '^.*?\bfieldtype="([^"]*)".*$', "\1")) : "column";
 			if (not reFindNoCase('\bcolumn="', changed) and listFindNoCase("id,column", fieldType) and isKeyword(name)) {
 				changed = reReplace(changed, '\s*;$', ' column="#foldIdentifier(name, arguments.rules.foldCase)#";');
+			}
+			// Oracle: a text column longer than 4000 characters is a CLOB (Hibernate would make it LONG, see variables.flavors).
+			if (structKeyExists(arguments.rules, "longText") and not reFindNoCase('\bsqltype="', changed) and reFindNoCase('\bormtype="string"', changed)
+				and reFindNoCase('\blength="[0-9]+"', changed) and val(reReplaceNoCase(changed, '^.*?\blength="([0-9]+)".*$', "\1")) gt arguments.rules.longText) {
+				changed = reReplace(changed, '\s*;$', ' sqltype="clob";');
 			}
 			if (compare(changed, statement) neq 0) {
 				result = replace(result, statement, changed, "one");

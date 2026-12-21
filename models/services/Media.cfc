@@ -56,6 +56,7 @@ component displayName="Media" output="true" hint="Media, enclosures, videos, map
 			cfqueryparam(value=arguments.mediaUrl);
 			writeOutput(" AND Enclosure.MediaId <> '' ");
 		}
+		if (application.oracleEmptyText ?: false) { Data = application.emptyTextObj.fix(Data); }
 		if (arrayLen(Data)) {
 			mediaId = Data[1]["MediaId"];
 		} else {
@@ -80,6 +81,7 @@ component displayName="Media" output="true" hint="Media, enclosures, videos, map
 			cfqueryparam(value=arguments.mediaUrl);
 			writeOutput(" AND Enclosure.MediaId <> '' ");
 		}
+		if (application.oracleEmptyText ?: false) { Data = application.emptyTextObj.fix(Data); }
 		if (arrayLen(Data)) {
 			mediaId = Data[1]["MediaId"];
 		} else {
@@ -101,6 +103,7 @@ component displayName="Media" output="true" hint="Media, enclosures, videos, map
 			cfqueryparam(value=arguments.postId);
 			writeOutput(" AND Enclosure.MediaId <> '' ");
 		}
+		if (application.oracleEmptyText ?: false) { Data = application.emptyTextObj.fix(Data); }
 		if (arrayLen(Data)) {
 			mediaId = Data[1]["MediaId"];
 		} else {
@@ -122,6 +125,7 @@ component displayName="Media" output="true" hint="Media, enclosures, videos, map
 				WHERE MediaId = ");
 			cfqueryparam(value=arguments.mediaId, cfsqltype="integer");
 		}
+		if (application.oracleEmptyText ?: false) { Data = application.emptyTextObj.fix(Data); }
 		// Return it
 		if (arrayLen(Data)) {
 			mediaUrl = Data[1]["MediaUrl"];
@@ -142,6 +146,7 @@ component displayName="Media" output="true" hint="Media, enclosures, videos, map
 				WHERE MediaUrl = ");
 			cfqueryparam(value=arguments.mediaUrl, cfsqltype="integer");
 		}
+		if (application.oracleEmptyText ?: false) { Data = application.emptyTextObj.fix(Data); }
 		// Return it
 		if (arrayLen(Data)) {
 			mediaId = Data[1]["MediaId"];
@@ -180,6 +185,7 @@ component displayName="Media" output="true" hint="Media, enclosures, videos, map
 			cfqueryparam(value=arguments.postId);
 			writeOutput(" AND MediaId <> '' ");
 		}
+		if (application.oracleEmptyText ?: false) { Data = application.emptyTextObj.fix(Data); }
 		return Data;
 	}
 
@@ -438,6 +444,7 @@ component displayName="Media" output="true" hint="Media, enclosures, videos, map
 				AND MapProvider.MapProviderName = ");
 			cfqueryparam(value=arguments.provider);
 		}
+		if (application.oracleEmptyText ?: false) { Data = application.emptyTextObj.fix(Data); }
 		return Data[1]["MapProviderId"];
 	}
 
@@ -471,6 +478,7 @@ component displayName="Media" output="true" hint="Media, enclosures, videos, map
 				WHERE
 				MapRoute.MapRef.MapId = #MapDbObj.getMapId()# ");
 		}
+		if (application.oracleEmptyText ?: false) { Data = application.emptyTextObj.fix(Data); }
 		return Data;
 	}
 
@@ -509,6 +517,7 @@ component displayName="Media" output="true" hint="Media, enclosures, videos, map
 				WHERE 0=0
 				AND Map.MapId = #MapDbObj.getMapId()# ");
 		}
+		if (application.oracleEmptyText ?: false) { Data = application.emptyTextObj.fix(Data); }
 		// **********************************************************************************************
 		// 	Create the MapStruct structure. This logic is similiar to the getPost function that returns an array of structures
 		// *************************************************************************************************
@@ -805,6 +814,7 @@ component displayName="Media" output="true" hint="Media, enclosures, videos, map
 			}
 			writeOutput(" ORDER BY CarouselItem.CarouselItemId ");
 		}
+		if (application.oracleEmptyText ?: false) { Data = application.emptyTextObj.fix(Data); }
 		// Return the array.
 		return Data;
 	}
@@ -819,6 +829,7 @@ component displayName="Media" output="true" hint="Media, enclosures, videos, map
 				BlogOption as BlogOption
 				WHERE BlogOption.BlogOptionId = 1 ");
 		}
+		if (application.oracleEmptyText ?: false) { Data = application.emptyTextObj.fix(Data); }
 		if (arrayLen(Data) and len(Data[1]["CarouselId"])) {
 			return Data[1]["CarouselId"];
 		} else {

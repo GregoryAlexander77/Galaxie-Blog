@@ -61,6 +61,7 @@ component displayName="Users" output="true" hint="Blog users, signing in, passwo
 			writeOutput(" AND Active = ");
 			cfqueryparam(cfsqltype="cf_sql_bit", value="1");
 		}
+		if (application.oracleEmptyText ?: false) { Data = application.emptyTextObj.fix(Data); }
 		// If the user name was found, see if the user passed in the proper credentials.
 		if (arrayLen(Data)) {
 			thisPassword = Data[1]["Password"];
@@ -171,6 +172,7 @@ component displayName="Users" output="true" hint="Blog users, signing in, passwo
 			cfqueryparam(cfsqltype="cf_sql_bit", value="1");
 			writeOutput(" AND User.BlogRef.BlogId = #application.BlogDbObj.getBlogId()# ");
 		}
+		if (application.oracleEmptyText ?: false) { Data = application.emptyTextObj.fix(Data); }
 		// **********************************************************************************************
 		// 	Create the UserStruct structure
 		// *************************************************************************************************
@@ -277,6 +279,7 @@ component displayName="Users" output="true" hint="Blog users, signing in, passwo
 			writeOutput(" AND User.BlogRef.BlogId = #application.BlogDbObj.getBlogId()# ");
 			writeOutput(" ORDER BY User.FullName ");
 		}
+		if (application.oracleEmptyText ?: false) { Data = application.emptyTextObj.fix(Data); }
 		return Data;
 	}
 
@@ -297,6 +300,7 @@ component displayName="Users" output="true" hint="Blog users, signing in, passwo
 			cfqueryparam(cfsqltype="cf_sql_bit", value="1");
 			writeOutput(" AND Users.BlogRef.BlogId = #application.BlogDbObj.getBlogId()# ");
 		}
+		if (application.oracleEmptyText ?: false) { Data = application.emptyTextObj.fix(Data); }
 		// Create our struct
 		if (arrayLen(Data)) {
 			userStruct.UserName = Data[1]["UserName"];
@@ -319,6 +323,7 @@ component displayName="Users" output="true" hint="Blog users, signing in, passwo
 			writeOutput(" AND Active = ");
 			cfqueryparam(cfsqltype="cf_sql_bit", value="1");
 		}
+		if (application.oracleEmptyText ?: false) { Data = application.emptyTextObj.fix(Data); }
 		if (arrayLen(Data)) {
 			userId = Data[1]["UserId"];
 		} else {
@@ -344,6 +349,7 @@ component displayName="Users" output="true" hint="Blog users, signing in, passwo
 			cfqueryparam(cfsqltype="cf_sql_bit", value="1");
 			writeOutput(" AND Users.BlogRef.BlogId = #application.BlogDbObj.getBlogId()# ");
 		}
+		if (application.oracleEmptyText ?: false) { Data = application.emptyTextObj.fix(Data); }
 		if (arrayLen(Data)) {
 			userName = Data[1]["UserName"];
 		}
@@ -362,6 +368,7 @@ component displayName="Users" output="true" hint="Blog users, signing in, passwo
 			writeOutput(" AND Active = ");
 			cfqueryparam(cfsqltype="cf_sql_bit", value="1");
 		}
+		if (application.oracleEmptyText ?: false) { Data = application.emptyTextObj.fix(Data); }
 		return Data[1]["FullName"];
 	}
 
@@ -420,6 +427,7 @@ component displayName="Users" output="true" hint="Blog users, signing in, passwo
 			}
 			writeOutput(" ORDER BY AdminLog.Date DESC ");
 		}
+		if (application.oracleEmptyText ?: false) { Data = application.emptyTextObj.fix(Data); }
 		return Data;
 	}
 
@@ -440,6 +448,7 @@ component displayName="Users" output="true" hint="Blog users, signing in, passwo
 				cfqueryparam(cfsqltype="cf_sql_bit", value="1");
 				writeOutput(" AND Users.BlogRef.BlogId = #application.BlogDbObj.getBlogId()# ");
 			}
+			if (application.oracleEmptyText ?: false) { Data = application.emptyTextObj.fix(Data); }
 			if (arrayLen(Data) gt 0) {
 				variables.utils.throw("#arguments.name# already exists as a user.");
 			} else {
@@ -495,6 +504,7 @@ component displayName="Users" output="true" hint="Blog users, signing in, passwo
 				writeOutput(" AND Active = ");
 				cfqueryparam(cfsqltype="cf_sql_bit", value="1");
 			}
+			if (application.oracleEmptyText ?: false) { getUserIdAndPassword = application.emptyTextObj.fix(getUserIdAndPassword); }
 			// cfdump var="#getUserIdAndPassword#" label="getUserId"
 			// Load the entity.
 			if (arrayLen(getUserIdAndPassword)) {
@@ -696,6 +706,7 @@ component displayName="Users" output="true" hint="Blog users, signing in, passwo
 			cfqueryparam(cfsqltype="cf_sql_bit", value="1");
 			writeOutput(" AND Users.BlogRef.BlogId = #application.BlogDbObj.getBlogId()# ");
 		}
+		if (application.oracleEmptyText ?: false) { Data = application.emptyTextObj.fix(Data); }
 		// Update the database.
 		if (arrayLen(Data)) {
 			// Wrap the ORM code with a transaction.
@@ -734,6 +745,7 @@ component displayName="Users" output="true" hint="Blog users, signing in, passwo
 			cfqueryparam(cfsqltype="cf_sql_varchar", value=arguments.roleName, maxlength="50");
 			writeOutput(" AND Role.BlogRef.BlogId = #application.BlogDbObj.getBlogId()# ");
 		}
+		if (application.oracleEmptyText ?: false) { Data = application.emptyTextObj.fix(Data); }
 		// Return the HQL array
 		return Data;
 	}
@@ -748,6 +760,7 @@ component displayName="Users" output="true" hint="Blog users, signing in, passwo
 				)
 				FROM Role ");
 		}
+		if (application.oracleEmptyText ?: false) { Data = application.emptyTextObj.fix(Data); }
 		return Data;
 	}
 
@@ -792,6 +805,7 @@ component displayName="Users" output="true" hint="Blog users, signing in, passwo
 			cfqueryparam(cfsqltype="cf_sql_bit", value="1");
 			writeOutput(" AND User.BlogRef.BlogId = #application.BlogDbObj.getBlogId()# ");
 		}
+		if (application.oracleEmptyText ?: false) { Data = application.emptyTextObj.fix(Data); }
 		if (returnType eq 'roleIdList') {
 			if (arrayLen(Data)) {
 				// Loop through the array and get the roles
@@ -857,6 +871,7 @@ component displayName="Users" output="true" hint="Blog users, signing in, passwo
 			cfqueryparam(cfsqltype="cf_sql_bit", value="1");
 			writeOutput(" AND User.BlogRef.BlogId = #application.BlogDbObj.getBlogId()# ");
 		}
+		if (application.oracleEmptyText ?: false) { getUserRole = application.emptyTextObj.fix(getUserRole); }
 		// If user roles exist in the db, loop through the current db records.
 		if (arrayLen(getUserRole)) {
 			cfloop(from="1", to=arrayLen(getUserRole), index="i") {
@@ -903,6 +918,7 @@ component displayName="Users" output="true" hint="Blog users, signing in, passwo
 				cfqueryparam(cfsqltype="cf_sql_bit", value="1");
 				writeOutput(" AND User.BlogRef.BlogId = #application.BlogDbObj.getBlogId()# ");
 			}
+			if (application.oracleEmptyText ?: false) { getUserRole = application.emptyTextObj.fix(getUserRole); }
 			// If it does not exist, insert it.
 			if (not arrayLen(getUserRole)) {
 				transaction {
@@ -951,6 +967,7 @@ component displayName="Users" output="true" hint="Blog users, signing in, passwo
 			writeOutput(" )
 				AND Role.BlogRef.BlogId = #application.BlogDbObj.getBlogId()# ");
 		}
+		if (application.oracleEmptyText ?: false) { Data = application.emptyTextObj.fix(Data); }
 		if (returnType eq 'capabilityIdList') {
 			if (arrayLen(Data)) {
 				// Loop through the array and get the roles

@@ -48,6 +48,7 @@ component displayName="Themes" output="true" hint="Themes, fonts and the content
 					cfqueryparam(value=arguments.contentTemplate);
 				}
 			}
+			if (application.oracleEmptyText ?: false) { Data = application.emptyTextObj.fix(Data); }
 			// 2026-10-13: a template is enabled unless it was explicitly turned off. An empty (NULL) Active, or a key the HQL map
 			// left out because the value was NULL (Lucee), counts as enabled, matching the entity's default and what the installer
 			// saves. Previously a NULL showed the Enable checkbox unchecked.
@@ -120,6 +121,7 @@ component displayName="Themes" output="true" hint="Themes, fonts and the content
 			writeOutput(" ORDER BY
 				ContentTemplateId ");
 		}
+		if (application.oracleEmptyText ?: false) { Data = application.emptyTextObj.fix(Data); }
 		return Data;
 	}
 
@@ -322,6 +324,7 @@ component displayName="Themes" output="true" hint="Themes, fonts and the content
 				}
 				writeOutput(" ContentOutput.ContentOutputId ");
 			}
+			if (application.oracleEmptyText ?: false) { Data = application.emptyTextObj.fix(Data); }
 		}
 		// cfif len(arguments.contentTemplateId) or len(arguments.contentTemplate)
 		return Data;
@@ -480,6 +483,7 @@ component displayName="Themes" output="true" hint="Themes, fonts and the content
 			}
 			writeOutput(" ORDER BY Theme.ThemeName ");
 		}
+		if (application.oracleEmptyText ?: false) { Data = application.emptyTextObj.fix(Data); }
 		// Loop through the data and set the modern theme style. ORM does not have reliable case statements.
 		cfloop(from="1", to=arrayLen(Data), index="i") {
 			// A modern theme has 0 as the breakpoint.
@@ -528,6 +532,7 @@ component displayName="Themes" output="true" hint="Themes, fonts and the content
 			}
 			writeOutput(" ORDER BY Theme.ThemeName ");
 		}
+		if (application.oracleEmptyText ?: false) { Data = application.emptyTextObj.fix(Data); }
 		if (arguments.includeAllLabel) {
 			// Create a new struct
 			ThemeStruct = structNew();
@@ -583,6 +588,7 @@ component displayName="Themes" output="true" hint="Themes, fonts and the content
 			cfqueryparam(value="1", cfsqltype="cf_sql_bit");
 			writeOutput(" ORDER BY ThemeName ");
 		}
+		if (application.oracleEmptyText ?: false) { Data = application.emptyTextObj.fix(Data); }
 		return Data;
 	}
 
@@ -604,6 +610,7 @@ component displayName="Themes" output="true" hint="Themes, fonts and the content
 				WHERE SelectedTheme = ");
 			cfqueryparam(value="1", cfsqltype="cf_sql_integer");
 		}
+		if (application.oracleEmptyText ?: false) { getSelectedThemeAlias = application.emptyTextObj.fix(getSelectedThemeAlias); }
 		// Is a theme selected?
 		if (arrayLen(getSelectedThemeAlias)) {
 			theme = getSelectedThemeAlias[1]["ThemeAlias"];
@@ -694,6 +701,7 @@ component displayName="Themes" output="true" hint="Themes, fonts and the content
 				WHERE ThemeAlias = ");
 			cfqueryparam(value=arguments.themeAlias, cfsqltype="cf_sql_varchar");
 		}
+		if (application.oracleEmptyText ?: false) { Data = application.emptyTextObj.fix(Data); }
 		// Return it
 		return Data[1]["KendoTheme"];
 	}
@@ -780,6 +788,7 @@ component displayName="Themes" output="true" hint="Themes, fonts and the content
 				cfqueryparam(value=arguments.themeAlias, cfsqltype="cf_sql_varchar");
 			}
 		}
+		if (application.oracleEmptyText ?: false) { Data = application.emptyTextObj.fix(Data); }
 		// Error handling. Use the delicate arch theme if there is no data
 		if (not arrayLen(Data)) {
 			cfquery(name="Data", dbtype="hql") {
@@ -848,6 +857,7 @@ component displayName="Themes" output="true" hint="Themes, fonts and the content
 					WHERE 0 = 0
 					AND Theme.ThemeId = 11 ");
 			}
+			if (application.oracleEmptyText ?: false) { Data = application.emptyTextObj.fix(Data); }
 		}
 		// We need to extract font information for the blog name and menu fonts. Only do this if there are theme records.
 		if (arrayLen(Data)) {
@@ -895,6 +905,7 @@ component displayName="Themes" output="true" hint="Themes, fonts and the content
 				Theme as Theme
 				ORDER BY ThemeName ");
 		}
+		if (application.oracleEmptyText ?: false) { Data = application.emptyTextObj.fix(Data); }
 		// Loop through the data and build the list
 		if (arrayLen(Data)) {
 			// Loop through the array and set the subscribe flag to false.
@@ -927,6 +938,7 @@ component displayName="Themes" output="true" hint="Themes, fonts and the content
 			}
 			writeOutput(" ORDER BY KendoTheme.KendoThemeName ");
 		}
+		if (application.oracleEmptyText ?: false) { Data = application.emptyTextObj.fix(Data); }
 		return Data;
 	}
 
@@ -957,6 +969,7 @@ component displayName="Themes" output="true" hint="Themes, fonts and the content
 				cfqueryparam(value=themeAlias, cfsqltype="cf_sql_varchar");
 			}
 		}
+		if (application.oracleEmptyText ?: false) { Data = application.emptyTextObj.fix(Data); }
 		if (arrayLen(Data)) {
 			logoImage = Data[1]["LogoImage"];
 		} else {
@@ -1531,6 +1544,7 @@ component displayName="Themes" output="true" hint="Themes, fonts and the content
 				Font.FontName = ");
 			cfqueryparam(value="Arial", cfsqltype="cf_sql_varchar");
 		}
+		if (application.oracleEmptyText ?: false) { getDefaultFont = application.emptyTextObj.fix(getDefaultFont); }
 		if (arrayLen(getDefaultFont)) {
 			return getDefaultFont[1]["FontId"];
 		} else {
@@ -1551,6 +1565,7 @@ component displayName="Themes" output="true" hint="Themes, fonts and the content
 			writeOutput(" OR Font.FileName = ");
 			cfqueryparam(value=trim(arguments.fileName), cfsqltype="cf_sql_varchar");
 		}
+		if (application.oracleEmptyText ?: false) { getFontId = application.emptyTextObj.fix(getFontId); }
 		if (arrayLen(getFontId)) {
 			return getFontId[1]["FontId"];
 		} else {
@@ -1579,6 +1594,7 @@ component displayName="Themes" output="true" hint="Themes, fonts and the content
 					WHERE 0 = 0
 					AND Theme.ThemeId = #arguments.themeId# ");
 			}
+			if (application.oracleEmptyText ?: false) { getThemeFonts = application.emptyTextObj.fix(getThemeFonts); }
 			param name="fontIdList" default="";
 			// Loop through the dataset and build a list of fontIds
 			if (arrayLen(getThemeFonts)) {
@@ -1651,6 +1667,7 @@ component displayName="Themes" output="true" hint="Themes, fonts and the content
 					}
 					writeOutput(" ORDER BY Font.FontName ");
 				}
+				if (application.oracleEmptyText ?: false) { Data = application.emptyTextObj.fix(Data); }
 			}
 			// cfif arrayLen(getThemeFonts)
 		}
@@ -1729,6 +1746,7 @@ component displayName="Themes" output="true" hint="Themes, fonts and the content
 			}
 			writeOutput(" ORDER BY Font.FontName ");
 		}
+		if (application.oracleEmptyText ?: false) { Data = application.emptyTextObj.fix(Data); }
 		// Loop through this again and set the font face. This is determined if the font is self hosted and if it is a websafe font.
 		cfloop(from="1", to=arrayLen(Data), index="i") {
 			try {
@@ -1759,6 +1777,7 @@ component displayName="Themes" output="true" hint="Themes, fonts and the content
 				WHERE FileName = ");
 			cfqueryparam(value=fileNameWithoutExtension, cfsqltype="cf_sql_varchar");
 		}
+		if (application.oracleEmptyText ?: false) { Data = application.emptyTextObj.fix(Data); }
 		// Instantiate the font object
 		if (not arrayLen(Data)) {
 			transaction {
