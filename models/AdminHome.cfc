@@ -600,10 +600,10 @@ private struct function buildTraffic() output="false"
 
 	// The last 30 days, a point a day (days with no visits are 0).
 	q = queryExecute("
-		SELECT CAST(v.#application.sqlDate# AS DATE) AS VisitDay, COUNT(DISTINCT v.AnonymousUserRef) AS People
+		SELECT #application.sqlDayStart#v.#application.sqlDate##application.sqlDayEnd# AS VisitDay, COUNT(DISTINCT v.AnonymousUserRef) AS People
 		FROM VisitorLog v LEFT JOIN AnonymousUser a ON a.AnonymousUserId = v.AnonymousUserRef
 		WHERE v.#application.sqlDate# >= :since AND #people#
-		GROUP BY CAST(v.#application.sqlDate# AS DATE)",
+		GROUP BY #application.sqlDayStart#v.#application.sqlDate##application.sqlDayEnd#",
 		{ since = { value = dateAdd("d", -29, dateFormat(nowTime, "yyyy-mm-dd")), cfsqltype = "cf_sql_timestamp" } }, { datasource = application.dsn });
 	cfloop(query="q") {
 		days[dateFormat(q.VisitDay, "yyyy-mm-dd")] = val(q.People);

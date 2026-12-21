@@ -504,7 +504,7 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 		stopPluginCode();
 
 		// How plain SQL says yes and no on this database (an admin page doesn't always run prepareBlog, which sets them).
-		if (not structKeyExists(application, "sqlTrue") or not structKeyExists(application, "sqlDate") or (len(application.databaseType ?: "") and (application.sqlBooleansFor ?: "") neq application.databaseType)) {
+		if (not structKeyExists(application, "sqlTrue") or not structKeyExists(application, "sqlDayStart") or not structKeyExists(application, "sqlNotBlank") or (len(application.databaseType ?: "") and (application.sqlBooleansFor ?: "") neq application.databaseType)) {
 			setSqlBooleans();
 		}
 
@@ -1672,6 +1672,9 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 		application.sqlComment = isOracle ? '"COMMENT"' : "Comment";
 		// "X <> ''" is never true on Oracle, where empty text is NULL: there it is "X IS NOT NULL" (application.sqlNotBlank).
 		application.sqlNotBlank = isOracle ? "IS NOT NULL" : "<> ''";
+		// The day of a timestamp, as "#application.sqlDayStart#x#application.sqlDayEnd#": CAST(x AS DATE), but TRUNC(x) on Oracle, whose DATE keeps the time.
+		application.sqlDayStart = isOracle ? "TRUNC(" : "CAST(";
+		application.sqlDayEnd = isOracle ? ")" : " AS DATE)";
 		// Oracle keeps empty text as NULL: HQL results are given their empty text back (models/OracleEmptyText.cfc).
 		if (isOracle) {
 			application.emptyTextObj = createObject("component", (application.modelsComponentPath ?: "models") & ".OracleEmptyText").init(getDirectoryFromPath(getCurrentTemplatePath()) & "models/entities/");

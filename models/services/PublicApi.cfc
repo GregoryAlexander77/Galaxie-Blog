@@ -1055,11 +1055,11 @@ component displayName="PublicApi" output="false" hint="The public API, v1 (2026-
 		}
 		try {
 			data = queryExecute("
-				SELECT CAST(v.#application.sqlDate# AS DATE) AS ReadDay, COUNT(*) AS ReadCount
+				SELECT #application.sqlDayStart#v.#application.sqlDate##application.sqlDayEnd# AS ReadDay, COUNT(*) AS ReadCount
 				FROM VisitorLog v LEFT JOIN AnonymousUser a ON a.AnonymousUserId = v.AnonymousUserRef
 				WHERE v.PostRef = :postId AND v.#application.sqlDate# >= :since AND (a.IsBot = #application.sqlFalse# OR a.IsBot IS NULL)
-				GROUP BY CAST(v.#application.sqlDate# AS DATE)
-				ORDER BY CAST(v.#application.sqlDate# AS DATE)",
+				GROUP BY #application.sqlDayStart#v.#application.sqlDate##application.sqlDayEnd#
+				ORDER BY #application.sqlDayStart#v.#application.sqlDate##application.sqlDayEnd#",
 				{ postId: { value: post.getPostId(), cfsqltype: "cf_sql_integer" }, since: { value: dateAdd("d", -days, application.blog.blogNow()), cfsqltype: "cf_sql_timestamp" } },
 				{ datasource: application.dsn });
 		} catch (any statsError) {

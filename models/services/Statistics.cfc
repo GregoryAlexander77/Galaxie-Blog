@@ -724,8 +724,13 @@ component output="false" hint="The Statistics window's numbers: the daily summar
 		// Only the country code narrows the query (it has no LIKE wildcards); the rest is matched here.
 		if (arguments.how eq "exact" or arguments.how eq "prefix") {
 			if (arguments.statKind eq "source") {
-				narrow = " AND StatKey = :exactKey";
-				params.exactKey = { value = arguments.value, cfsqltype = "cf_sql_varchar" };
+				if (application.databaseType eq "oracle" and not len(arguments.value)) {
+					// Straight in (no site): Oracle keeps the empty key as NULL.
+					narrow = " AND StatKey IS NULL";
+				} else {
+					narrow = " AND StatKey = :exactKey";
+					params.exactKey = { value = arguments.value, cfsqltype = "cf_sql_varchar" };
+				}
 			} else if (reFind("^[A-Za-z0-9]{2}\|", arguments.value)) {
 				narrow = " AND StatKey LIKE :likeKey";
 				params.likeKey = { value = left(arguments.value, 3) & "%", cfsqltype = "cf_sql_varchar" };
