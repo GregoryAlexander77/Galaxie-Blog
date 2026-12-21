@@ -755,20 +755,20 @@ private void function finishImport(required struct state) output="false" hint="A
 			var sets = [];
 			var n = 0;
 			cfloop(from="1", to=arrayLen(names), index="n") {
-				arrayAppend(sets, names[n] & " = :v" & n);
+				arrayAppend(sets, sqlName(names[n]) & " = :v" & n);
 			}
 			// An existing row keeps what it has; only an empty (NULL) column gets the default.
 			n = 0;
 			for (name in defaults) {
 				if (structKeyExists(cols, name) and not arrayFindNoCase(names, cols[name].name) and not listFindNoCase(skip, name) and name neq arguments.idColumn) {
 					n++;
-					arrayAppend(sets, cols[name].name & " = COALESCE(" & cols[name].name & ", :d" & n & ")");
+					arrayAppend(sets, sqlName(cols[name].name) & " = COALESCE(" & sqlName(cols[name].name) & ", :d" & n & ")");
 					params["d" & n] = typedParam(defaults[name], cols[name]);
 				}
 			}
 			if (arrayLen(sets)) {
 				params["rowId"] = intParam(arguments.id);
-				queryExecute("UPDATE " & arguments.table & " SET " & arrayToList(sets, ", ") & " WHERE " & arguments.idColumn & " = :rowId", params);
+				queryExecute("UPDATE " & sqlName(arguments.table) & " SET " & arrayToList(sets, ", ") & " WHERE " & arguments.idColumn & " = :rowId", params);
 			}
 			return arguments.id;
 		}
@@ -780,7 +780,7 @@ private void function finishImport(required struct state) output="false" hint="A
 			}
 		}
 		cfquery(result="local.added") {
-			writeOutput(" INSERT INTO #arguments.table# (#arrayToList(names, ", ")#)
+			writeOutput(" INSERT INTO #sqlName(arguments.table)# (#sqlNames(names)#)
 				VALUES ( ");
 			cfloop(from="1", to=arrayLen(names), index="p") {
 				if (p gt 1) {
@@ -798,7 +798,7 @@ private void function finishImport(required struct state) output="false" hint="A
 				return val(local.added.identitycol);
 			}
 		}
-		return scalar("SELECT MAX(" & arguments.idColumn & ") AS v FROM " & arguments.table, {});
+		return scalar("SELECT MAX(" & arguments.idColumn & ") AS v FROM " & sqlName(arguments.table), {});
 	}
 
 private void function relink(required string table, required string refColumn, required numeric postId, required array keys, required struct map) output="false" hint="Makes a post's links in one lookup table exactly the package's (the ones this import knows; links to things the package doesn't have are left alone)." {
@@ -809,22 +809,22 @@ private void function relink(required string table, required string refColumn, r
 	for (key in arguments.keys) {
 		if (structKeyExists(arguments.map, key)) {wanted[arguments.map[key]] = true;}
 	}
-	have = queryExecute("SELECT " & arguments.refColumn & " AS v FROM " & arguments.table & " WHERE PostRef = :postId", { postId: intParam(arguments.postId) });
+	have = queryExecute("SELECT " & arguments.refColumn & " AS v FROM " & sqlName(arguments.table) & " WHERE PostRef = :postId", { postId: intParam(arguments.postId) });
 	cfloop(query="have") {
 		if (structKeyExists(wanted, have.v)) {structDelete(wanted, have.v);}
 	}
 	cfloop(collection=wanted, item="key") {
 		if (hasDate) {
-			queryExecute("INSERT INTO " & arguments.table & " (PostRef, " & arguments.refColumn & ", #application.sqlDate#) VALUES (:postId, :ref, :d)", { postId: intParam(arguments.postId), ref: intParam(key), d: { value: now(), cfsqltype: "cf_sql_timestamp" } });
+			queryExecute("INSERT INTO " & sqlName(arguments.table) & " (PostRef, " & arguments.refColumn & ", #application.sqlDate#) VALUES (:postId, :ref, :d)", { postId: intParam(arguments.postId), ref: intParam(key), d: { value: now(), cfsqltype: "cf_sql_timestamp" } });
 		} else {
-			queryExecute("INSERT INTO " & arguments.table & " (PostRef, " & arguments.refColumn & ") VALUES (:postId, :ref)", { postId: intParam(arguments.postId), ref: intParam(key) });
+			queryExecute("INSERT INTO " & sqlName(arguments.table) & " (PostRef, " & arguments.refColumn & ") VALUES (:postId, :ref)", { postId: intParam(arguments.postId), ref: intParam(key) });
 		}
 	}
 }
 
 private numeric function findId(required string table, required string idColumn, required string uuidColumn, required string key) output="false" hint="The row with this UUID in this blog, or 0." {
 	var uuid = reFindNoCase("^[A-F0-9-]{35,36}$", arguments.key) ? arguments.key : uuidFromKey(arguments.key);
-	return scalar("SELECT MIN(" & arguments.idColumn & ") AS v FROM " & arguments.table & " WHERE " & arguments.uuidColumn & " = :uuid AND BlogRef = :blogId",
+	return scalar("SELECT MIN(" & arguments.idColumn & ") AS v FROM " & sqlName(arguments.table) & " WHERE " & arguments.uuidColumn & " = :uuid AND BlogRef = :blogId",
 		{ uuid: textParam(uuid), blogId: intParam(application.BlogDbObj.getBlogId()) });
 }
 
@@ -1431,6 +1431,19 @@ private void function note(required struct state, required string text) output="
 //	Small helpers
 //************************************************************************************************
 
+private string function sqlName(required string name) output="false" hint="A table or column name for plain SQL: Date and Comment are reserved words on Oracle, so there they are quoted (in upper case)." {
+	if ((application.databaseType ?: "") eq "oracle" and listFindNoCase("Date,Comment", arguments.name)) {
+		return '"' & uCase(arguments.name) & '"';
+	}
+	return arguments.name;
+}
+
+private string function sqlNames(required array names) output="false" {
+	var out = [];
+	for (var n in arguments.names) {arrayAppend(out, sqlName(n));}
+	return arrayToList(out, ", ");
+}
+
 private struct function tableColumns(required string table) output="false" hint="This blog's columns for a table: { name: { name, type } }, read once per request from an empty select." {
 	var q = "";
 	var meta = "";
@@ -1438,10 +1451,21 @@ private struct function tableColumns(required string table) output="false" hint=
 	var cols = {};
 	if (not structKeyExists(request, "galaxiePackageColumns")) {request.galaxiePackageColumns = {};}
 	if (structKeyExists(request.galaxiePackageColumns, arguments.table)) {return request.galaxiePackageColumns[arguments.table];}
-	q = queryExecute("SELECT * FROM " & arguments.table & " WHERE 1 = 0");
+	q = queryExecute("SELECT * FROM " & sqlName(arguments.table) & " WHERE 1 = 0");
 	meta = getMetadata(q);
+	// Oracle gives every name in upper case: the package keeps Galaxie's own spelling (from the entity), as the other databases give it.
+	var spelled = {};
+	if ((application.databaseType ?: "") eq "oracle") {
+		try {
+			for (var prop in getComponentMetadata((len(application.baseProxyUrl) ? application.baseComponentPath & "." : "") & "models.entities." & arguments.table).properties ?: []) {
+				var spelling = prop.fkcolumn ?: (prop.column ?: prop.name);
+				spelled[uCase(spelling)] = spelling;
+			}
+		} catch (any cfcatch) {}
+	}
 	for (col in meta) {
-		cols[col.name] = { name: col.name, type: lCase(col.typeName ?: "") };
+		var colName = spelled[uCase(col.name)] ?: col.name;
+		cols[colName] = { name: colName, type: lCase(col.typeName ?: "") };
 	}
 	request.galaxiePackageColumns[arguments.table] = cols;
 	return cols;
