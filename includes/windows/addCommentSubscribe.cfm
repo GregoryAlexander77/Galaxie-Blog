@@ -20,9 +20,20 @@
 	// Set params
 	// Stop quietly when the window is requested without its arguments or with an id that is not a number (a bot, for example)
 	param name="URL.uiElement" default="";
-	if (isDefined("URL.Id") and URL.Id neq '' and not isNumeric(URL.Id)) {
+	param name="URL.Id" default="";
+	if (not listFindNoCase("addComment,subscribe,contact", URL.uiElement)) {
 		abort;
 	}
+	if (URL.Id neq '' and not reFind("^[0-9]{1,9}$", URL.Id)) {
+		abort;
+	}
+	// A comment always belongs to a post. The contact form never does, and neither does subscribing to the whole blog (the ?subscribe link).
+	if (URL.uiElement eq 'addComment' and URL.Id eq '') {
+		abort;
+	}
+	postId = "";
+	title = "";
+	allowComment = true;
 	if (isDefined("cookie.blog_name")) {
 		commenterName = cookie.blog_name;
 		rememberMe = true;
@@ -67,9 +78,13 @@
 			commenterName = cmtTrustedMember.name;
 		}
 	}
-	if (isDefined("URL.Id") and URL.id neq '') {
+	if (URL.uiElement neq 'contact' and URL.Id neq '') {
 		// Get the individual post ( getPostByPostId(postId, showPendingPosts, showRemovedPosts) )
 		getPost = application.blog.posts.getPostByPostId(URL.Id,false,false);
+		// The post may be removed or not released yet
+		if (not arrayLen(getPost)) {
+			abort;
+		}
 		// Set the values that we will need. Note: there should only be one element in the getPost array.
 		postId = getPost[1]["PostId"];
 		title = getPost[1]["Title"];
