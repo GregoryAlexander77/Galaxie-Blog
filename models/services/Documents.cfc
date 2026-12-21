@@ -75,7 +75,7 @@ component output="false" hint="Documents: files in folders, who can open them, v
 					admins = ormExecuteQuery("FROM Role as Role WHERE Role.BlogRef.BlogId = :blogId AND Role.RoleName = :name", { blogId: blogId, name: "Administrator" });
 					if (arrayLen(admins)) {
 						if (not arrayLen(ormExecuteQuery("FROM RoleCapability WHERE RoleRef = :role AND CapabilityRef = :capability", { role: admins[1], capability: capability }))) {
-							queryExecute("INSERT INTO RoleCapability (BlogRef, RoleRef, CapabilityRef, Date) VALUES (:blogId, :roleId, :capId, :now)", {
+							queryExecute("INSERT INTO RoleCapability (BlogRef, RoleRef, CapabilityRef, #application.sqlDate#) VALUES (:blogId, :roleId, :capId, :now)", {
 								blogId: num(blogId), roleId: num(admins[1].getRoleId()), capId: num(capability.getCapabilityId()), now: stampParam() });
 						}
 						application.events.setSetting(0, "documentsCapabilityGiven", "yes");

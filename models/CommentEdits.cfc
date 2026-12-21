@@ -342,8 +342,8 @@ component displayName="CommentEdits" output="false" hint="Comment editing by mem
 			params.commentId = { value = arguments.commentId, cfsqltype = "cf_sql_integer" };
 		}
 		return queryExecute("
-			SELECT c.CommentId, c.PostRef, c.Comment, c.DatePosted
-			FROM CommentMember cm INNER JOIN Comment c ON c.CommentId = cm.CommentRef
+			SELECT c.CommentId, c.PostRef, c.#application.sqlComment#, c.DatePosted
+			FROM CommentMember cm INNER JOIN #application.sqlComment# c ON c.CommentId = cm.CommentRef
 			WHERE cm.BlogRef = :blogId AND cm.MemberRef = :memberId
 				AND (c.Remove IS NULL OR c.Remove = #application.sqlFalse#)" &
 				(arguments.postId gt 0 ? " AND c.PostRef = :postId" : "") &

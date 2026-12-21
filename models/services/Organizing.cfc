@@ -730,7 +730,7 @@ component displayName="Organizing" output="false" hint="Categories, tags, page c
 			}
 			for (id in listToArray(arguments.ids)) {
 				if (not listFind(current, id)) {
-					queryExecute("INSERT INTO #lookupTable(arguments.kind)# (PostRef, #lookupColumn(arguments.kind)#, Date) VALUES (:postId, :termId, :now)",
+					queryExecute("INSERT INTO #lookupTable(arguments.kind)# (PostRef, #lookupColumn(arguments.kind)#, #application.sqlDate#) VALUES (:postId, :termId, :now)",
 						{ postId: { value: arguments.postId, cfsqltype: "cf_sql_integer" }, termId: { value: id, cfsqltype: "cf_sql_integer" }, now: { value: now(), cfsqltype: "cf_sql_timestamp" } }, { datasource: application.dsn });
 				}
 			}
@@ -773,7 +773,7 @@ component displayName="Organizing" output="false" hint="Categories, tags, page c
 		var postId = 0;
 		for (postId in postTermPosts(arguments.kind, arguments.fromId)) {
 			if (not listFind(postTermIds(postId, arguments.kind), arguments.intoId)) {
-				queryExecute("INSERT INTO #lookupTable(arguments.kind)# (PostRef, #lookupColumn(arguments.kind)#, Date) VALUES (:postId, :termId, :now)",
+				queryExecute("INSERT INTO #lookupTable(arguments.kind)# (PostRef, #lookupColumn(arguments.kind)#, #application.sqlDate#) VALUES (:postId, :termId, :now)",
 					{ postId: { value: postId, cfsqltype: "cf_sql_integer" }, termId: { value: arguments.intoId, cfsqltype: "cf_sql_integer" }, now: { value: now(), cfsqltype: "cf_sql_timestamp" } }, { datasource: application.dsn });
 			}
 		}

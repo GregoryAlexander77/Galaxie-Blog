@@ -141,7 +141,7 @@ component displayName="PostRevisions" output="false" hint="Revision history for 
 						}
 					}
 				}
-				queryExecute("INSERT INTO PostRevision (BlogRef, PostRef, UserRef, Kind, Title, Snapshot, ContentHash, Date)
+				queryExecute("INSERT INTO PostRevision (BlogRef, PostRef, UserRef, Kind, Title, Snapshot, ContentHash, #application.sqlDate#)
 					VALUES (:blogId, :postId, :userId, :kind, :title, :snap, :h, :d)", {
 						blogId: intParam(blogId()), postId: intParam(arguments.postId), userId: intParam(arguments.userId),
 						kind: { value: kindNow, cfsqltype: "cf_sql_varchar" },
@@ -178,7 +178,7 @@ component displayName="PostRevisions" output="false" hint="Revision history for 
 		var snap = {};
 		var text = "";
 		ensureTable();
-		q = queryExecute("SELECT r.PostRevisionId, r.Kind, r.Title, r.Snapshot, r.Date, u.FullName, u.DisplayName, u.UserName
+		q = queryExecute("SELECT r.PostRevisionId, r.Kind, r.Title, r.Snapshot, r.#application.sqlDate#, u.FullName, u.DisplayName, u.UserName
 			FROM PostRevision r LEFT OUTER JOIN Users u ON u.UserId = r.UserRef
 			WHERE r.BlogRef = :blogId AND r.PostRef = :postId ORDER BY r.PostRevisionId DESC",
 			{ blogId: intParam(blogId()), postId: intParam(arguments.postId) }, { datasource: application.dsn });
@@ -197,7 +197,7 @@ component displayName="PostRevisions" output="false" hint="Revision history for 
 		var q = "";
 		var snap = {};
 		ensureTable();
-		q = queryExecute("SELECT PostRevisionId, Kind, Snapshot, Date FROM PostRevision WHERE BlogRef = :blogId AND PostRef = :postId AND PostRevisionId = :id",
+		q = queryExecute("SELECT PostRevisionId, Kind, Snapshot, #application.sqlDate# FROM PostRevision WHERE BlogRef = :blogId AND PostRef = :postId AND PostRevisionId = :id",
 			{ blogId: intParam(blogId()), postId: intParam(arguments.postId), id: intParam(arguments.revisionId) }, { datasource: application.dsn });
 		if (not q.recordCount) { return {}; }
 		try { snap = deserializeJSON(q.Snapshot); } catch (any cfcatch) { return {}; }
@@ -227,7 +227,7 @@ component displayName="PostRevisions" output="false" hint="Revision history for 
 	}
 
 	private query function deletedIds() output="false" hint="Deleted posts: the PostRef and newest Deleted copy of each post that's no longer there." {
-		return queryExecute("SELECT r.PostRef, MAX(r.PostRevisionId) AS RevisionId, MAX(r.Date) AS DeletedOn FROM PostRevision r
+		return queryExecute("SELECT r.PostRef, MAX(r.PostRevisionId) AS RevisionId, MAX(r.#application.sqlDate#) AS DeletedOn FROM PostRevision r
 			WHERE r.BlogRef = :blogId AND r.Kind = 'Deleted' AND NOT EXISTS (SELECT 1 FROM Post p WHERE p.PostId = r.PostRef)
 			GROUP BY r.PostRef", { blogId: intParam(blogId()) }, { datasource: application.dsn });
 	}
@@ -257,7 +257,7 @@ component displayName="PostRevisions" output="false" hint="Revision history for 
 		purgeDeleted();
 		q = deletedIds();
 		cfloop(query="q") {
-			r = queryExecute("SELECT r.Title, r.Snapshot, r.Date, u.FullName, u.DisplayName, u.UserName FROM PostRevision r LEFT OUTER JOIN Users u ON u.UserId = r.UserRef WHERE r.PostRevisionId = :id",
+			r = queryExecute("SELECT r.Title, r.Snapshot, r.#application.sqlDate#, u.FullName, u.DisplayName, u.UserName FROM PostRevision r LEFT OUTER JOIN Users u ON u.UserId = r.UserRef WHERE r.PostRevisionId = :id",
 				{ id: intParam(q.RevisionId) }, { datasource: application.dsn });
 			if (r.recordCount) {
 				try { snap = deserializeJSON(r.Snapshot); } catch (any cfcatch) { snap = { columns: {} }; }

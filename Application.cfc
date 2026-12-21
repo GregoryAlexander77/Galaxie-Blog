@@ -98,6 +98,11 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 			this.datasource = ormDsn;
 			// At this time, the dialect is always 'auto'.
 			this.dialect = 'auto';
+			// 2026-12-21: Oracle's ids are identity columns (DatabaseOrmTypes.cfc), which Hibernate only makes with its Oracle 12c
+			// dialect; the one it picks by itself can be the older one, which has no identity columns.
+			if (getIniValue("databaseType") eq "oracle") {
+				this.ormSettings.dialect = "org.hibernate.dialect.Oracle12cDialect";
+			}
 			// Allow ColdFusion to update and create the tables when they do not already exist. Use none *only* if you are migrating between ColdFusion and Lucee
 			this.ormSettings.dbcreate = "update"; // update
 			// Seven of the entities (Post, Comment, etc.) have long text columns, which each database vendor declares differently (varchar(max), longtext, clob...). Set them to the type of the database that was chosen when the blog was installed. This must happen before ORM reads the entities.
@@ -497,7 +502,7 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 		stopPluginCode();
 
 		// How plain SQL says yes and no on this database (an admin page doesn't always run prepareBlog, which sets them).
-		if (not structKeyExists(application, "sqlTrue") or (len(application.databaseType ?: "") and (application.sqlBooleansFor ?: "") neq application.databaseType)) {
+		if (not structKeyExists(application, "sqlTrue") or not structKeyExists(application, "sqlDate") or (len(application.databaseType ?: "") and (application.sqlBooleansFor ?: "") neq application.databaseType)) {
 			setSqlBooleans();
 		}
 
@@ -1658,6 +1663,11 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 		var isPostgre = listFindNoCase("postgre,postgres,postgresql", databaseType) gt 0;
 		application.sqlTrue = isPostgre ? "TRUE" : "1";
 		application.sqlFalse = isPostgre ? "FALSE" : "0";
+		// Date and Comment are reserved words on Oracle: there the ORM's columns (and the Comment table) are "DATE" and "COMMENT",
+		// in quotes, and a query in plain SQL writes #application.sqlDate# and #application.sqlComment# for them (2026-12-21).
+		var isOracle = listFindNoCase("oracle", databaseType) gt 0;
+		application.sqlDate = isOracle ? '"DATE"' : "Date";
+		application.sqlComment = isOracle ? '"COMMENT"' : "Comment";
 		application.sqlBooleansFor = databaseType;
 	}
 

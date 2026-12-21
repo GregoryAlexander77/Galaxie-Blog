@@ -1621,7 +1621,7 @@ component displayName="Users" output="true" hint="Blog users, signing in, passwo
 				roleId: { value: roleKey, cfsqltype: "cf_sql_integer" } });
 			queryExecute("DELETE FROM RoleCapability WHERE RoleRef = :roleId", { roleId: { value: roleKey, cfsqltype: "cf_sql_integer" } });
 			for (capId in wanted) {
-				queryExecute("INSERT INTO RoleCapability (BlogRef, RoleRef, CapabilityRef, Date) VALUES (:blogId, :roleId, :capId, :now)", {
+				queryExecute("INSERT INTO RoleCapability (BlogRef, RoleRef, CapabilityRef, #application.sqlDate#) VALUES (:blogId, :roleId, :capId, :now)", {
 					blogId: { value: blogId, cfsqltype: "cf_sql_integer" }, roleId: { value: roleKey, cfsqltype: "cf_sql_integer" },
 					capId: { value: capId, cfsqltype: "cf_sql_integer" }, now: { value: variables.blog.blogNow(), cfsqltype: "cf_sql_timestamp" } });
 			}

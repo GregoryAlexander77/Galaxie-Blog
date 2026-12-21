@@ -127,7 +127,7 @@ component output="false" hint="The Statistics window's numbers: the daily summar
 	private any function firstDayToDo() output="false" hint="The first day to add up: the day after the last one done, or the first day in the visitor log. Never before the log's first day (days the log no longer has are not made up as zeros). Empty when the log is empty." {
 		var q = queryExecute("SELECT MAX(StatDay) AS LastDay FROM StatDaily WHERE BlogRef = :blogId AND StatKind = 'total'",
 			{ blogId = { value = blogId(), cfsqltype = "cf_sql_integer" } }, { datasource = application.dsn });
-		var first = queryExecute("SELECT MIN(Date) AS FirstVisit FROM VisitorLog", {}, { datasource = application.dsn });
+		var first = queryExecute("SELECT MIN(#application.sqlDate#) AS FirstVisit FROM VisitorLog", {}, { datasource = application.dsn });
 		var theDay = "";
 		if (not isDate(first.FirstVisit)) {
 			return isDate(q.LastDay) ? dateAdd("d", 1, dayOf(q.LastDay)) : "";
@@ -196,7 +196,7 @@ component output="false" hint="The Statistics window's numbers: the daily summar
 
 		// Visits by hour (the blog's time, as VisitorLog.Date is). Only the times come back, so this works on every database.
 		q = queryExecute("
-			SELECT v.Date AS VisitTime
+			SELECT v.#application.sqlDate# AS VisitTime
 			FROM VisitorLog v LEFT JOIN AnonymousUser a ON a.AnonymousUserId = v.AnonymousUserRef
 			WHERE #where# AND #people#", params, { datasource = application.dsn });
 		cfloop(query="q") {
@@ -839,8 +839,8 @@ component output="false" hint="The Statistics window's numbers: the daily summar
 		var w = val(listFirst(arguments.key, "|"));
 		var h = listLen(arguments.key, "|") gt 1 ? val(listLast(arguments.key, "|")) : -1;
 		var flavor = flavorName();
-		var weekday = { "sqlServer": "((DATEDIFF(day, '19000101', v.Date) % 7) + 1)", "mySql": "(WEEKDAY(v.Date) + 1)", "postgre": "CAST(EXTRACT(ISODOW FROM v.Date) AS INT)" };
-		var hourSql = { "sqlServer": "DATEPART(hour, v.Date)", "mySql": "HOUR(v.Date)", "postgre": "CAST(EXTRACT(HOUR FROM v.Date) AS INT)" };
+		var weekday = { "sqlServer": "((DATEDIFF(day, '19000101', v.Date) % 7) + 1)", "mySql": "(WEEKDAY(v.Date) + 1)", "postgre": "CAST(EXTRACT(ISODOW FROM v.Date) AS INT)", "oracle": "(TRUNC(v.#application.sqlDate#) - TRUNC(v.#application.sqlDate#, 'IW') + 1)" };
+		var hourSql = { "sqlServer": "DATEPART(hour, v.Date)", "mySql": "HOUR(v.Date)", "postgre": "CAST(EXTRACT(HOUR FROM v.Date) AS INT)", "oracle": "EXTRACT(HOUR FROM v.#application.sqlDate#)" };
 		var days = [ "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday" ];
 		var result = { "title": "", "note": "" };
 		if (w lt 1 or w gt 7 or h lt 0 or h gt 23 or not structKeyExists(weekday, flavor)) {
@@ -877,16 +877,16 @@ component output="false" hint="The Statistics window's numbers: the daily summar
 		var geo = true;
 		structAppend(params, arguments.extraParams, true);
 		try {
-			q = queryExecute("SELECT v.Date, v.AnonymousUserRef, v.PostRef, h.HttpReferrer, i.CountryCode, i.Country, p.Title
+			q = queryExecute("SELECT v.#application.sqlDate#, v.AnonymousUserRef, v.PostRef, h.HttpReferrer, i.CountryCode, i.Country, p.Title
 				FROM VisitorLog v LEFT JOIN AnonymousUser a ON a.AnonymousUserId = v.AnonymousUserRef LEFT JOIN HttpReferrer h ON h.HttpReferrerId = v.HttpReferrerRef
 				LEFT JOIN IpAddress i ON i.IpAddressId = a.IpAddressRef LEFT JOIN Post p ON p.PostId = v.PostRef
-				WHERE v.Date >= :since AND v.Date < :until AND (a.IsBot = #application.sqlFalse# OR a.IsBot IS NULL)#arguments.andSql#", params, { datasource = application.dsn });
+				WHERE v.#application.sqlDate# >= :since AND v.#application.sqlDate# < :until AND (a.IsBot = #application.sqlFalse# OR a.IsBot IS NULL)#arguments.andSql#", params, { datasource = application.dsn });
 		} catch (database noGeo) {
 			geo = false;
-			q = queryExecute("SELECT v.Date, v.AnonymousUserRef, v.PostRef, h.HttpReferrer, '' AS CountryCode, '' AS Country, p.Title
+			q = queryExecute("SELECT v.#application.sqlDate#, v.AnonymousUserRef, v.PostRef, h.HttpReferrer, '' AS CountryCode, '' AS Country, p.Title
 				FROM VisitorLog v LEFT JOIN AnonymousUser a ON a.AnonymousUserId = v.AnonymousUserRef LEFT JOIN HttpReferrer h ON h.HttpReferrerId = v.HttpReferrerRef
 				LEFT JOIN Post p ON p.PostId = v.PostRef
-				WHERE v.Date >= :since AND v.Date < :until AND (a.IsBot = #application.sqlFalse# OR a.IsBot IS NULL)#arguments.andSql#", params, { datasource = application.dsn });
+				WHERE v.#application.sqlDate# >= :since AND v.#application.sqlDate# < :until AND (a.IsBot = #application.sqlFalse# OR a.IsBot IS NULL)#arguments.andSql#", params, { datasource = application.dsn });
 		}
 		cfloop(query="q") {
 			visits++;
@@ -1033,7 +1033,7 @@ component output="false" hint="The Statistics window's numbers: the daily summar
 		q = queryExecute("
 			SELECT COUNT(DISTINCT v.AnonymousUserRef) AS People
 			FROM VisitorLog v LEFT JOIN AnonymousUser a ON a.AnonymousUserId = v.AnonymousUserRef
-			WHERE v.Date >= :since AND v.Date < :until AND (a.IsBot = #application.sqlFalse# OR a.IsBot IS NULL)", {
+			WHERE v.#application.sqlDate# >= :since AND v.#application.sqlDate# < :until AND (a.IsBot = #application.sqlFalse# OR a.IsBot IS NULL)", {
 				since = { value = arguments.range.from, cfsqltype = "cf_sql_timestamp" }, until = { value = dateAdd("d", 1, arguments.range.to), cfsqltype = "cf_sql_timestamp" }
 			}, { datasource = application.dsn });
 		application[cacheKey] = { made = now(), value = val(q.People) };
@@ -1041,7 +1041,7 @@ component output="false" hint="The Statistics window's numbers: the daily summar
 	}
 
 	private string function logFrom() output="false" hint="The day of the oldest visit still in the visitor log, yyyy-mm-dd; empty when the log is empty." {
-		var q = queryExecute("SELECT MIN(Date) AS FirstVisit FROM VisitorLog", {}, { datasource = application.dsn });
+		var q = queryExecute("SELECT MIN(#application.sqlDate#) AS FirstVisit FROM VisitorLog", {}, { datasource = application.dsn });
 		if (not isDate(q.FirstVisit)) {
 			return "";
 		}

@@ -53,7 +53,10 @@ component displayname="DatabaseOrmTypes" output="false" hint="Sets the long text
 	  lower case. Those names are made lower case here, so plain SQL finds every table and column. (Oracle, later, makes them
 	  upper case: foldCase "upper".) */
 	variables.identifierRules = {
-		"postgre": { generator: "identity", foldCase: "lower" }
+		"postgre": { generator: "identity", foldCase: "lower" },
+		// 2026-12-21: Oracle 12c and later have identity columns too, and fold names to upper case. Date and Comment stay reserved
+		// words there, so plain SQL names them "DATE" and "COMMENT" in quotes (application.sqlDate, application.sqlComment).
+		"oracle": { generator: "identity", foldCase: "upper" }
 	};
 
 	// SQL keywords that Hibernate quotes (the SQL standard's reserved words and PostgreSQL's own), as table or column names.

@@ -56,10 +56,10 @@ component displayName="PostAutosave" output="false" hint="Autosave for Edit Post
 		p.d = { value: now(), cfsqltype: "cf_sql_timestamp" };
 		lock name="galaxiePostAutosave_#application.applicationName#_#arguments.postId#_#arguments.userId#" type="exclusive" timeout="10" {
 			if (queryExecute("SELECT COUNT(*) AS N FROM PostAutosave WHERE BlogRef = :blogId AND PostRef = :postId AND UserRef = :userId", p, { datasource: application.dsn }).N) {
-				queryExecute("UPDATE PostAutosave SET Title = :title, Description = :description, Body = :body, ClientStamp = :stamp, Date = :d
+				queryExecute("UPDATE PostAutosave SET Title = :title, Description = :description, Body = :body, ClientStamp = :stamp, #application.sqlDate# = :d
 					WHERE BlogRef = :blogId AND PostRef = :postId AND UserRef = :userId", p, { datasource: application.dsn });
 			} else {
-				queryExecute("INSERT INTO PostAutosave (BlogRef, PostRef, UserRef, Title, Description, Body, ClientStamp, Date)
+				queryExecute("INSERT INTO PostAutosave (BlogRef, PostRef, UserRef, Title, Description, Body, ClientStamp, #application.sqlDate#)
 					VALUES (:blogId, :postId, :userId, :title, :description, :body, :stamp, :d)", p, { datasource: application.dsn });
 			}
 		}
@@ -69,7 +69,7 @@ component displayName="PostAutosave" output="false" hint="Autosave for Edit Post
 		var q = "";
 		var out = {};
 		ensureTable();
-		q = queryExecute("SELECT Title, Description, Body, ClientStamp, Date FROM PostAutosave WHERE BlogRef = :blogId AND PostRef = :postId AND UserRef = :userId",
+		q = queryExecute("SELECT Title, Description, Body, ClientStamp, #application.sqlDate# FROM PostAutosave WHERE BlogRef = :blogId AND PostRef = :postId AND UserRef = :userId",
 			keys(arguments.postId, arguments.userId), { datasource: application.dsn });
 		if (not q.recordCount) {
 			return out;

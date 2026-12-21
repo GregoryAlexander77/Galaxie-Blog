@@ -115,8 +115,8 @@ component output="false" hint="Visitor paths: one visitor's or one IP address's 
 
 	public numeric function maskOld(required date before) output="false" hint="Masks the stored addresses whose visitors haven't been seen since before (at most 2,000 at a time). Banned addresses keep theirs." {
 		var q = queryExecute("SELECT i.IpAddressId, i.IpAddress FROM IpAddress i WHERE (i.Ban = #application.sqlFalse# OR i.Ban IS NULL) AND i.IpAddress NOT LIKE '%x'
-			AND NOT EXISTS (SELECT 1 FROM AnonymousUser a JOIN VisitorLog v ON v.AnonymousUserRef = a.AnonymousUserId WHERE a.IpAddressRef = i.IpAddressId AND v.Date > :before)
-			AND (i.Date IS NULL OR i.Date <= :before)", { before = { value = arguments.before, cfsqltype = "cf_sql_timestamp" } }, { datasource = application.dsn, maxrows = 2000 });
+			AND NOT EXISTS (SELECT 1 FROM AnonymousUser a JOIN VisitorLog v ON v.AnonymousUserRef = a.AnonymousUserId WHERE a.IpAddressRef = i.IpAddressId AND v.#application.sqlDate# > :before)
+			AND (i.#application.sqlDate# IS NULL OR i.#application.sqlDate# <= :before)", { before = { value = arguments.before, cfsqltype = "cf_sql_timestamp" } }, { datasource = application.dsn, maxrows = 2000 });
 		var n = 0;
 		cfloop(query="q") {
 			if (maskIp(q.IpAddress) neq q.IpAddress) {
@@ -195,7 +195,7 @@ component output="false" hint="Visitor paths: one visitor's or one IP address's 
 			return result;
 		}
 		// The visitors.
-		q = queryExecute("SELECT a.AnonymousUserId, a.IsBot, a.ScreenWidth, a.ScreenHeight, a.Date, u.HttpUserAgent, i.IpAddress, i.Country, i.Region, i.City
+		q = queryExecute("SELECT a.AnonymousUserId, a.IsBot, a.ScreenWidth, a.ScreenHeight, a.#application.sqlDate#, u.HttpUserAgent, i.IpAddress, i.Country, i.Region, i.City
 			FROM AnonymousUser a LEFT JOIN HttpUserAgent u ON u.HttpUserAgentId = a.HttpUserAgentRef LEFT JOIN IpAddress i ON i.IpAddressId = a.IpAddressRef
 			WHERE a.AnonymousUserId IN (:ids)", { ids = { value = arrayToList(ids), cfsqltype = "cf_sql_integer", list = true } }, { datasource = application.dsn });
 		cfloop(query="q") {
@@ -205,7 +205,7 @@ component output="false" hint="Visitor paths: one visitor's or one IP address's 
 				"firstSeen": isDate(q.Date) ? textTime(q.Date) : "", "isBot": isBoolean(q.IsBot) and q.IsBot });
 		}
 		// The visits, oldest first, with the page address where it was kept.
-		q = queryExecute("SELECT v.VisitorLogId, v.AnonymousUserRef, v.Date, v.PostRef, v.VisitingHomePage, p.Title, h.HttpReferrer" & (pagesTable ? ", vp.PageUrl" : ", '' AS PageUrl") & "
+		q = queryExecute("SELECT v.VisitorLogId, v.AnonymousUserRef, v.#application.sqlDate#, v.PostRef, v.VisitingHomePage, p.Title, h.HttpReferrer" & (pagesTable ? ", vp.PageUrl" : ", '' AS PageUrl") & "
 			FROM VisitorLog v LEFT JOIN Post p ON p.PostId = v.PostRef LEFT JOIN HttpReferrer h ON h.HttpReferrerId = v.HttpReferrerRef" & (pagesTable ? " LEFT JOIN VisitorPage vp ON vp.VisitorLogRef = v.VisitorLogId" : "") & "
 			WHERE v.AnonymousUserRef IN (:ids) AND v.Date >= :since ORDER BY v.AnonymousUserRef, v.Date", {
 			ids = { value = arrayToList(ids), cfsqltype = "cf_sql_integer", list = true }, since = { value = since, cfsqltype = "cf_sql_timestamp" }

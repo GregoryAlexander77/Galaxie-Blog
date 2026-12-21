@@ -298,7 +298,7 @@ component displayName="PageCollections" output="true" hint="Page collections, th
 				maxOrderQuery = queryExecute("SELECT MAX(SortOrder) AS MaxSortOrder FROM PageCollectionMemberLookup
 					WHERE PageCollectionRef = :oneNewCollectionId", { oneNewCollectionId = { value = oneNewCollectionId, cfsqltype = "cf_sql_integer" } }, { datasource = application.dsn });
 				maxSortOrder = isNull(maxOrderQuery.MaxSortOrder) ? -1 : val(maxOrderQuery.MaxSortOrder);
-				queryExecute("INSERT INTO PageCollectionMemberLookup (Date, PostRef, PageCollectionRef, SortOrder)
+				queryExecute("INSERT INTO PageCollectionMemberLookup (#application.sqlDate#, PostRef, PageCollectionRef, SortOrder)
 					VALUES (
 						:now,
 						:postId,
@@ -339,7 +339,7 @@ component displayName="PageCollections" output="true" hint="Page collections, th
 					maxOrderQuery = queryExecute("SELECT MAX(SortOrder) AS MaxSortOrder FROM PageCollectionMemberLookup
 						WHERE PageCollectionRef = :pageCollectionId", { pageCollectionId = { value = arguments.pageCollectionId, cfsqltype = "cf_sql_integer" } }, { datasource = application.dsn });
 					maxSortOrder = isNull(maxOrderQuery.MaxSortOrder) ? -1 : val(maxOrderQuery.MaxSortOrder);
-					queryExecute("INSERT INTO PageCollectionMemberLookup (Date, PostRef, PageCollectionRef, SortOrder)
+					queryExecute("INSERT INTO PageCollectionMemberLookup (#application.sqlDate#, PostRef, PageCollectionRef, SortOrder)
 						VALUES (
 							:now,
 							:onePostId,

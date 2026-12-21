@@ -1419,7 +1419,7 @@ Populate the Page Content Template table.
 					val2 = { value = val(contentTemplateRef), cfsqltype = "cf_sql_integer" }
 				}, { datasource = application.dsn });
 				if (not getPageContentTemplate.recordCount) {
-					queryExecute("INSERT INTO PageContentTemplate (PageRef, ContentTemplateRef, Date)
+					queryExecute("INSERT INTO PageContentTemplate (PageRef, ContentTemplateRef, #application.sqlDate#)
 					VALUES (
 						:val,
 						:val2,

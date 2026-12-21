@@ -178,7 +178,7 @@ public any function init() output="false" {
 		// Commenters and comments
 		pkg["commenters"] = [];
 		pkg["comments"] = [];
-		var comments = queryExecute("SELECT c.* FROM Comment c WHERE c.BlogRef = :blogId ORDER BY c.CommentId", { blogId: intParam(blogId) });
+		var comments = queryExecute("SELECT c.* FROM #application.sqlComment# c WHERE c.BlogRef = :blogId ORDER BY c.CommentId", { blogId: intParam(blogId) });
 		var commentKeys = {};
 		var commenterIds = {};
 		cfloop(query="comments") {
@@ -702,7 +702,7 @@ public void function discard(required string jobId) output="false" hint="Deletes
 				// Replies point at their parent comment, and child categories at their parent, once all of them exist.
 				if (structKeyExists(item, "postKey")) {
 					if (len(item.parentKey ?: "") and structKeyExists(maps.comments, item.key) and structKeyExists(maps.comments, item.parentKey)) {
-						queryExecute("UPDATE Comment SET ParentCommentRef = :p WHERE CommentId = :id", { p: intParam(maps.comments[item.parentKey]), id: intParam(maps.comments[item.key]) });
+						queryExecute("UPDATE #application.sqlComment# SET ParentCommentRef = :p WHERE CommentId = :id", { p: intParam(maps.comments[item.parentKey]), id: intParam(maps.comments[item.key]) });
 					}
 				} else if (len(item.parentKey ?: "") and structKeyExists(maps.categories, item.key) and structKeyExists(maps.categories, item.parentKey)) {
 					queryExecute("UPDATE Category SET ParentCategoryRef = :p WHERE CategoryId = :id", { p: intParam(maps.categories[item.parentKey]), id: intParam(maps.categories[item.key]) });
@@ -954,7 +954,7 @@ private numeric function authorId(required string authorKey, required struct sta
 		queryExecute("DELETE FROM PostOldUrl WHERE BlogRef = :blogId AND OldPath = :newPath", params);
 		// Another post used to have this address: it now belongs to this post's old address, the newer meaning.
 		queryExecute("DELETE FROM PostOldUrl WHERE BlogRef = :blogId AND OldPath = :oldPath", params);
-		queryExecute("INSERT INTO PostOldUrl (BlogRef, PostRef, OldPath, Date) VALUES (:blogId, :postId, :oldPath, :d)",
+		queryExecute("INSERT INTO PostOldUrl (BlogRef, PostRef, OldPath, #application.sqlDate#) VALUES (:blogId, :postId, :oldPath, :d)",
 			{ blogId: params.blogId, postId: params.postId, oldPath: params.oldPath, d: { value: now(), cfsqltype: "cf_sql_timestamp" } });
 		// Read again on the next request.
 		structDelete(application, "galaxieOldUrls");
@@ -969,7 +969,7 @@ private numeric function authorId(required string authorKey, required struct sta
 		var q = "";
 		var out = [];
 		try {
-			q = queryExecute("SELECT OldPath, Date FROM PostOldUrl WHERE BlogRef = :blogId AND PostRef = :postId ORDER BY Date DESC",
+			q = queryExecute("SELECT OldPath, #application.sqlDate# FROM PostOldUrl WHERE BlogRef = :blogId AND PostRef = :postId ORDER BY #application.sqlDate# DESC",
 				{ blogId: intParam(application.BlogDbObj.getBlogId()), postId: intParam(arguments.postId) });
 			for (var row in q) { arrayAppend(out, { path: row.OldPath, date: row.Date }); }
 		} catch (any cfcatch) {
@@ -1220,7 +1220,7 @@ public string function normalizeOldPath(required string address hint="A full add
 		for (a in arguments.addresses) {
 			path = left(normalizeOldPath(a), 500);
 			if (len(path) and not oldUrlExists(path)) {
-				queryExecute("INSERT INTO PostOldUrl (BlogRef, PostRef, OldPath, Date) VALUES (:blogId, :postId, :path, :d)",
+				queryExecute("INSERT INTO PostOldUrl (BlogRef, PostRef, OldPath, #application.sqlDate#) VALUES (:blogId, :postId, :path, :d)",
 				{ blogId: intParam(application.BlogDbObj.getBlogId()), postId: intParam(arguments.postId), path: textParam(path), d: { value: now(), cfsqltype: "cf_sql_timestamp" } });
 		}
 	}

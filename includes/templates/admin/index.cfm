@@ -826,8 +826,8 @@ for the passkey prompt above. --->
 						try {
 							homeStatusQuery = queryExecute("
 							SELECT
-								(SELECT COUNT(*) FROM Comment WHERE BlogRef = :blogId AND Approved = #application.sqlFalse# AND (Remove = #application.sqlFalse# OR Remove IS NULL) AND (Spam = #application.sqlFalse# OR Spam IS NULL)) AS CommentCount,
-								(SELECT COUNT(*) FROM ErrorLog WHERE Date >= :dayAgo AND (Resolved = #application.sqlFalse# OR Resolved IS NULL)) AS ErrorCount,
+								(SELECT COUNT(*) FROM #application.sqlComment# WHERE BlogRef = :blogId AND Approved = #application.sqlFalse# AND (Remove = #application.sqlFalse# OR Remove IS NULL) AND (Spam = #application.sqlFalse# OR Spam IS NULL)) AS CommentCount,
+								(SELECT COUNT(*) FROM ErrorLog WHERE #application.sqlDate# >= :dayAgo AND (Resolved = #application.sqlFalse# OR Resolved IS NULL)) AS ErrorCount,
 								(SELECT COUNT(*) FROM WebFormSubmission s JOIN WebForm f ON f.WebFormId = s.WebFormRef WHERE f.BlogRef = :blogId AND s.Created >= :weekAgo) AS SubmissionCount,
 								(SELECT COUNT(*) FROM Booking WHERE BlogRef = :blogId AND Created >= :weekAgo) AS BookingCount",
 							{ blogId = { value = application.BlogDbObj.getBlogId(), cfsqltype = "cf_sql_integer" },

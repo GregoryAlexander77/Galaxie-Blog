@@ -1021,7 +1021,7 @@ component displayName="PublicApi" output="false" hint="The public API, v1 (2026-
 			data = queryExecute("
 				SELECT p.PostId, p.Title, p.PostAlias, p.IsPage, COUNT(*) AS ReadCount
 				FROM VisitorLog v JOIN Post p ON p.PostId = v.PostRef LEFT JOIN AnonymousUser a ON a.AnonymousUserId = v.AnonymousUserRef
-				WHERE v.Date >= :since AND p.BlogRef = :blogId AND p.Released = :yes AND p.Remove = :no AND (a.IsBot = #application.sqlFalse# OR a.IsBot IS NULL)" & (len(type) ? " AND p.IsPage = :isPage" : "") & "
+				WHERE v.#application.sqlDate# >= :since AND p.BlogRef = :blogId AND p.Released = :yes AND p.Remove = :no AND (a.IsBot = #application.sqlFalse# OR a.IsBot IS NULL)" & (len(type) ? " AND p.IsPage = :isPage" : "") & "
 				GROUP BY p.PostId, p.Title, p.PostAlias, p.IsPage
 				ORDER BY COUNT(*) DESC, p.PostId DESC",
 				{ since: { value: dateAdd("d", -days, application.blog.blogNow()), cfsqltype: "cf_sql_timestamp" }, blogId: { value: blogId(), cfsqltype: "cf_sql_integer" },
@@ -1055,11 +1055,11 @@ component displayName="PublicApi" output="false" hint="The public API, v1 (2026-
 		}
 		try {
 			data = queryExecute("
-				SELECT CAST(v.Date AS DATE) AS ReadDay, COUNT(*) AS ReadCount
+				SELECT CAST(v.#application.sqlDate# AS DATE) AS ReadDay, COUNT(*) AS ReadCount
 				FROM VisitorLog v LEFT JOIN AnonymousUser a ON a.AnonymousUserId = v.AnonymousUserRef
-				WHERE v.PostRef = :postId AND v.Date >= :since AND (a.IsBot = #application.sqlFalse# OR a.IsBot IS NULL)
-				GROUP BY CAST(v.Date AS DATE)
-				ORDER BY CAST(v.Date AS DATE)",
+				WHERE v.PostRef = :postId AND v.#application.sqlDate# >= :since AND (a.IsBot = #application.sqlFalse# OR a.IsBot IS NULL)
+				GROUP BY CAST(v.#application.sqlDate# AS DATE)
+				ORDER BY CAST(v.#application.sqlDate# AS DATE)",
 				{ postId: { value: post.getPostId(), cfsqltype: "cf_sql_integer" }, since: { value: dateAdd("d", -days, application.blog.blogNow()), cfsqltype: "cf_sql_timestamp" } },
 				{ datasource: application.dsn });
 		} catch (any statsError) {

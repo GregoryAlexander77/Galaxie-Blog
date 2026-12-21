@@ -289,7 +289,7 @@ component displayName="Plugins" output="false" hint="Plugins (2026-11-23): finds
 			if (not given) {
 				admins = ormExecuteQuery("FROM Role as Role WHERE Role.BlogRef.BlogId = :blogId AND Role.RoleName = :name", { blogId: javaCast("int", blogId()), name: "Administrator" });
 				if (arrayLen(admins) and not arrayLen(ormExecuteQuery("FROM RoleCapability WHERE RoleRef = :role AND CapabilityRef = :capability", { role: admins[1], capability: capability }))) {
-					queryExecute("INSERT INTO RoleCapability (BlogRef, RoleRef, CapabilityRef, Date) VALUES (:blogId, :roleId, :capId, :now)", {
+					queryExecute("INSERT INTO RoleCapability (BlogRef, RoleRef, CapabilityRef, #application.sqlDate#) VALUES (:blogId, :roleId, :capId, :now)", {
 						blogId: { value: blogId(), cfsqltype: "cf_sql_integer" }, roleId: { value: admins[1].getRoleId(), cfsqltype: "cf_sql_integer" },
 						capId: { value: capability.getCapabilityId(), cfsqltype: "cf_sql_integer" }, now: { value: now(), cfsqltype: "cf_sql_timestamp" } });
 				}

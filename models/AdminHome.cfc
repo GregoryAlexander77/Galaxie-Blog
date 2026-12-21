@@ -392,7 +392,7 @@ public array function getSuggestions(required string iconList, required string l
 	// 3. Comments waiting
 	if (listFindNoCase(arguments.iconList, "Comments")) {
 		try {
-			q = queryExecute("SELECT COUNT(*) AS N, MAX(CommentId) AS Newest FROM Comment WHERE BlogRef = :blogId AND Approved = #application.sqlFalse# AND (Remove = #application.sqlFalse# OR Remove IS NULL) AND (Spam = #application.sqlFalse# OR Spam IS NULL)",
+			q = queryExecute("SELECT COUNT(*) AS N, MAX(CommentId) AS Newest FROM #application.sqlComment# WHERE BlogRef = :blogId AND Approved = #application.sqlFalse# AND (Remove = #application.sqlFalse# OR Remove IS NULL) AND (Spam = #application.sqlFalse# OR Spam IS NULL)",
 				{ blogId = { value = blogId, cfsqltype = "cf_sql_integer" } }, { datasource = application.dsn });
 			if (val(q.N)) {
 				arrayAppend(list, { kind: "comments", label: "Approve " & q.N & (q.N eq 1 ? " comment" : " comments"), detail: "Readers are waiting",
@@ -441,10 +441,10 @@ public array function getSuggestions(required string iconList, required string l
 			seen = isDate(seen) ? parseDateTime(seen) : dateAdd("d", -1, now());
 			q = queryExecute("
 				SELECT COUNT(DISTINCT e.ErrorMessage) AS N, MAX(e.ErrorLogId) AS Newest FROM ErrorLog e
-				WHERE e.Date > :seen AND (e.Resolved = #application.sqlFalse# OR e.Resolved IS NULL)
-				AND NOT EXISTS (SELECT 1 FROM ErrorLog o WHERE o.ErrorMessage = e.ErrorMessage AND o.Date <= :seen AND o.Date > :since)",
+				WHERE e.#application.sqlDate# > :seen AND (e.Resolved = #application.sqlFalse# OR e.Resolved IS NULL)
+				AND NOT EXISTS (SELECT 1 FROM ErrorLog o WHERE o.ErrorMessage = e.ErrorMessage AND o.#application.sqlDate# <= :seen AND o.#application.sqlDate# > :since)",
 				{ seen = { value = seen, cfsqltype = "cf_sql_timestamp" }, since = { value = dateAdd("d", -90, seen), cfsqltype = "cf_sql_timestamp" } }, { datasource = application.dsn });
-			broken = queryExecute("SELECT COUNT(*) AS N FROM ErrorLog WHERE Date > :hourAgo GROUP BY ErrorMessage HAVING COUNT(*) >= 20",
+			broken = queryExecute("SELECT COUNT(*) AS N FROM ErrorLog WHERE #application.sqlDate# > :hourAgo GROUP BY ErrorMessage HAVING COUNT(*) >= 20",
 				{ hourAgo = { value = dateAdd("h", -1, now()), cfsqltype = "cf_sql_timestamp" } }, { datasource = application.dsn }).recordCount gt 0;
 			if (val(q.N) or broken) {
 				item = { kind: "errors", label: broken ? "Your site may have a problem" : "Check " & q.N & (q.N eq 1 ? " new error" : " new kinds of errors"),
@@ -464,7 +464,7 @@ public array function getSuggestions(required string iconList, required string l
 			// An Author's own drafts only (2026-12-16).
 			var ownOnly = application.blog.users.sessionPostRights().ownOnly;
 			q = queryExecute("
-				SELECT PostId, Title, DatePosted, Date FROM Post
+				SELECT PostId, Title, DatePosted, #application.sqlDate# FROM Post
 				WHERE " & (ownOnly ? "UserRef = " & val(session.userId ?: 0) & " AND " : "") & "BlogRef = :blogId AND (Released = #application.sqlFalse# OR Released IS NULL) AND (Remove = #application.sqlFalse# OR Remove IS NULL) AND Date >= :monthAgo
 				ORDER BY Date DESC",
 				{ blogId = { value = blogId, cfsqltype = "cf_sql_integer" }, monthAgo = { value = dateAdd("d", -30, blogTime), cfsqltype = "cf_sql_timestamp" } }, { datasource = application.dsn });
@@ -554,10 +554,10 @@ public struct function getReadingNow() output="false"
 		return application[cacheKey].data;
 	}
 	q = queryExecute("
-		SELECT v.AnonymousUserRef, v.Date, p.Title, v.VisitingHomePage
+		SELECT v.AnonymousUserRef, v.#application.sqlDate#, p.Title, v.VisitingHomePage
 		FROM VisitorLog v LEFT JOIN Post p ON p.PostId = v.PostRef LEFT JOIN AnonymousUser a ON a.AnonymousUserId = v.AnonymousUserRef
-		WHERE v.Date >= :since AND (a.IsBot = #application.sqlFalse# OR a.IsBot IS NULL)
-		ORDER BY v.Date DESC",
+		WHERE v.#application.sqlDate# >= :since AND (a.IsBot = #application.sqlFalse# OR a.IsBot IS NULL)
+		ORDER BY v.#application.sqlDate# DESC",
 		{ since = { value = dateAdd("n", -15, nowTime), cfsqltype = "cf_sql_timestamp" } }, { datasource = application.dsn, maxrows = 200 });
 	cfloop(query="q") {
 		if (not structKeyExists(seen, q.AnonymousUserRef)) {
@@ -588,11 +588,11 @@ private struct function buildTraffic() output="false"
 	// This week and last week: each visitor counted once.
 	q = queryExecute("
 		SELECT
-			COUNT(DISTINCT CASE WHEN v.Date >= :weekAgo AND #people# THEN v.AnonymousUserRef END) AS PeopleThisWeek,
-			COUNT(DISTINCT CASE WHEN v.Date < :weekAgo AND #people# THEN v.AnonymousUserRef END) AS PeopleLastWeek,
-			COUNT(DISTINCT CASE WHEN v.Date >= :weekAgo AND a.IsBot = #application.sqlTrue# THEN v.AnonymousUserRef END) AS BotsThisWeek
+			COUNT(DISTINCT CASE WHEN v.#application.sqlDate# >= :weekAgo AND #people# THEN v.AnonymousUserRef END) AS PeopleThisWeek,
+			COUNT(DISTINCT CASE WHEN v.#application.sqlDate# < :weekAgo AND #people# THEN v.AnonymousUserRef END) AS PeopleLastWeek,
+			COUNT(DISTINCT CASE WHEN v.#application.sqlDate# >= :weekAgo AND a.IsBot = #application.sqlTrue# THEN v.AnonymousUserRef END) AS BotsThisWeek
 		FROM VisitorLog v LEFT JOIN AnonymousUser a ON a.AnonymousUserId = v.AnonymousUserRef
-		WHERE v.Date >= :twoWeeksAgo",
+		WHERE v.#application.sqlDate# >= :twoWeeksAgo",
 		{ weekAgo = { value = weekAgo, cfsqltype = "cf_sql_timestamp" }, twoWeeksAgo = { value = dateAdd("d", -14, nowTime), cfsqltype = "cf_sql_timestamp" } }, { datasource = application.dsn });
 	result.peopleThisWeek = val(q.PeopleThisWeek);
 	result.peopleLastWeek = val(q.PeopleLastWeek);
@@ -600,10 +600,10 @@ private struct function buildTraffic() output="false"
 
 	// The last 30 days, a point a day (days with no visits are 0).
 	q = queryExecute("
-		SELECT CAST(v.Date AS DATE) AS VisitDay, COUNT(DISTINCT v.AnonymousUserRef) AS People
+		SELECT CAST(v.#application.sqlDate# AS DATE) AS VisitDay, COUNT(DISTINCT v.AnonymousUserRef) AS People
 		FROM VisitorLog v LEFT JOIN AnonymousUser a ON a.AnonymousUserId = v.AnonymousUserRef
-		WHERE v.Date >= :since AND #people#
-		GROUP BY CAST(v.Date AS DATE)",
+		WHERE v.#application.sqlDate# >= :since AND #people#
+		GROUP BY CAST(v.#application.sqlDate# AS DATE)",
 		{ since = { value = dateAdd("d", -29, dateFormat(nowTime, "yyyy-mm-dd")), cfsqltype = "cf_sql_timestamp" } }, { datasource = application.dsn });
 	cfloop(query="q") {
 		days[dateFormat(q.VisitDay, "yyyy-mm-dd")] = val(q.People);
@@ -618,7 +618,7 @@ private struct function buildTraffic() output="false"
 		SELECT p.PostId, p.Title, g.ReadCount
 		FROM (SELECT v.PostRef, COUNT(*) AS ReadCount
 			FROM VisitorLog v LEFT JOIN AnonymousUser a ON a.AnonymousUserId = v.AnonymousUserRef
-			WHERE v.Date >= :weekAgo AND v.PostRef IS NOT NULL AND #people#
+			WHERE v.#application.sqlDate# >= :weekAgo AND v.PostRef IS NOT NULL AND #people#
 			GROUP BY v.PostRef) g
 		JOIN Post p ON p.PostId = g.PostRef
 		ORDER BY g.ReadCount DESC",
@@ -716,7 +716,7 @@ public struct function getTrafficSources(numeric days="30", numeric anonymousUse
 	// 2026-10-30: grouped by the referrer's id and the address joined after; grouping on the 500-character address asked SQL Server for far more query memory.
 	q = queryExecute("
 		SELECT h.HttpReferrer AS Referrer, g.Visitor, g.Visits, g.FirstVisit, g.LastVisit
-		FROM (SELECT v.HttpReferrerRef, v.AnonymousUserRef AS Visitor, COUNT(*) AS Visits, MIN(v.Date) AS FirstVisit, MAX(v.Date) AS LastVisit
+		FROM (SELECT v.HttpReferrerRef, v.AnonymousUserRef AS Visitor, COUNT(*) AS Visits, MIN(v.#application.sqlDate#) AS FirstVisit, MAX(v.#application.sqlDate#) AS LastVisit
 			FROM VisitorLog v LEFT JOIN AnonymousUser a ON a.AnonymousUserId = v.AnonymousUserRef
 			WHERE #where#
 			GROUP BY v.HttpReferrerRef, v.AnonymousUserRef) g
@@ -840,10 +840,10 @@ public array function getMostRead() output="false"
 	var q = queryExecute("
 		SELECT p.PostId, p.Title, p.IsPage, g.WeekCount, g.MonthCount
 		FROM (SELECT v.PostRef,
-				SUM(CASE WHEN v.Date >= :weekAgo THEN 1 ELSE 0 END) AS WeekCount,
+				SUM(CASE WHEN v.#application.sqlDate# >= :weekAgo THEN 1 ELSE 0 END) AS WeekCount,
 				COUNT(*) AS MonthCount
 			FROM VisitorLog v LEFT JOIN AnonymousUser a ON a.AnonymousUserId = v.AnonymousUserRef
-			WHERE v.Date >= :monthAgo AND v.PostRef IS NOT NULL AND (a.IsBot = #application.sqlFalse# OR a.IsBot IS NULL)
+			WHERE v.#application.sqlDate# >= :monthAgo AND v.PostRef IS NOT NULL AND (a.IsBot = #application.sqlFalse# OR a.IsBot IS NULL)
 			GROUP BY v.PostRef) g
 		JOIN Post p ON p.PostId = g.PostRef
 		WHERE g.WeekCount > 0

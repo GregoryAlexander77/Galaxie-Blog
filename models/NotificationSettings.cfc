@@ -91,7 +91,7 @@ component displayName="NotificationSettings" output="false" hint="Which notifica
 				/* Only the kinds this person can get (the ones the panel shows): one they can't get isn't stored as off, so it
 				starts on if their role later opens that window. */
 				if (mayGet(kind, arguments.capabilities, arguments.roles) and not listFindNoCase(arguments.onKeys, kind.key)) {
-					queryExecute("INSERT INTO UserNotificationSetting (BlogRef, UserRef, Kind, IsOn, Date) VALUES (:blogId, :userId, :kind, :off, :now)",
+					queryExecute("INSERT INTO UserNotificationSetting (BlogRef, UserRef, Kind, IsOn, #application.sqlDate#) VALUES (:blogId, :userId, :kind, :off, :now)",
 						{ blogId = { value = blogId(), cfsqltype = "cf_sql_integer" }, userId = { value = arguments.userId, cfsqltype = "cf_sql_integer" },
 						  kind = { value = kind.key, cfsqltype = "cf_sql_varchar" }, off = { value = 0, cfsqltype = "cf_sql_bit" }, now = { value = now(), cfsqltype = "cf_sql_timestamp" } });
 				}

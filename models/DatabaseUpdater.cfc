@@ -487,6 +487,10 @@ component displayname="DatabaseUpdater" output="false" hint="Brings an existing 
 		}
 		flavorName = databaseOrmTypesObj.getFlavorName(application.databaseType);
 
+		// 2026-12-21: Oracle takes the PostgreSQL statement, put into its words (oracleFromPostgre), unless it has its own.
+		if (flavorName eq "oracle" and not structKeyExists(arguments.createSqlByFlavor, "oracle") and structKeyExists(arguments.createSqlByFlavor, "postgre")) {
+			arguments.createSqlByFlavor["oracle"] = oracleFromPostgre(arguments.createSqlByFlavor["postgre"]);
+		}
 		if (not len(flavorName) or not structKeyExists(arguments.createSqlByFlavor, flavorName)) {
 			addToLog("Could not create the #arguments.tableName# table - no CREATE TABLE statement is defined for this database (#application.databaseType#). Create it by hand; see the pagecollectionmemberlookup-missing-table-lucee memory for the SQL Server/MySQL versions.");
 			return;
@@ -616,6 +620,7 @@ component displayname="DatabaseUpdater" output="false" hint="Brings an existing 
 				case "sqlServer": alterSql = "ALTER TABLE #arguments.tableName# ADD #column.name# #columnType# NULL"; break;
 				case "mySql": alterSql = "ALTER TABLE #arguments.tableName# ADD COLUMN #column.name# #columnType# NULL"; break;
 				case "postgre": alterSql = "ALTER TABLE #arguments.tableName# ADD COLUMN #column.name# #columnType# NULL"; break;
+				case "oracle": alterSql = "ALTER TABLE #sqlName(arguments.tableName)# ADD (#sqlName(column.name)# #replace(columnType, 'VARCHAR(', 'VARCHAR2(')# NULL)"; break;
 				default:
 					addToLog("Could not add #arguments.tableName#.#column.name# on this database (#application.databaseType#); restarting the blog lets ORM add it.");
 					continue;
@@ -706,6 +711,10 @@ component displayname="DatabaseUpdater" output="false" hint="Brings an existing 
 					current = queryExecute("SELECT data_type AS DATA_TYPE, character_maximum_length AS Len FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = :t AND column_name = :c",
 						{ t: lCase(arguments.tableName), c: lCase(arguments.columnName) }, { datasource: application.dsn });
 					break;
+				case "oracle":
+					current = queryExecute("SELECT DATA_TYPE, CHAR_LENGTH AS Len FROM USER_TAB_COLUMNS WHERE TABLE_NAME = :t AND COLUMN_NAME = :c",
+						{ t: uCase(arguments.tableName), c: uCase(arguments.columnName) }, { datasource: application.dsn });
+					break;
 				default:
 					addToLog("Left #arguments.tableName#.#arguments.columnName# as it is on this database (#application.databaseType#).");
 					return;
@@ -727,6 +736,9 @@ component displayname="DatabaseUpdater" output="false" hint="Brings an existing 
 					break;
 				case "postgre":
 					queryExecute("ALTER TABLE #arguments.tableName# ALTER COLUMN #arguments.columnName# TYPE VARCHAR(#int(arguments.length)#)", {}, { datasource: application.dsn });
+					break;
+				case "oracle":
+					queryExecute("ALTER TABLE #sqlName(arguments.tableName)# MODIFY (#sqlName(arguments.columnName)# VARCHAR2(#int(arguments.length)# CHAR))", {}, { datasource: application.dsn });
 					break;
 			}
 			addToLog("Made #arguments.tableName#.#arguments.columnName# #int(arguments.length)# characters long (it was #current.Len#).");
@@ -858,6 +870,12 @@ component displayname="DatabaseUpdater" output="false" hint="Brings an existing 
 							SELECT COUNT(*) AS n FROM pg_indexes WHERE indexname IN (:lowerName, :indexName)
 						", { lowerName: { value: lCase(ix.name), cfsqltype: "cf_sql_varchar" }, indexName: { value: ix.name, cfsqltype: "cf_sql_varchar" } }, { datasource: application.dsn });
 						break;
+					// 2026-12-21: Oracle keeps its names in upper case, and refuses a second index on the same columns.
+					case "oracle":
+						found = queryExecute("
+							SELECT COUNT(*) AS n FROM USER_IND_COLUMNS WHERE TABLE_NAME = :tableName AND COLUMN_NAME = :columnName AND COLUMN_POSITION = 1
+						", { tableName: { value: uCase(ix.table), cfsqltype: "cf_sql_varchar" }, columnName: { value: uCase(ix.columns[1].name), cfsqltype: "cf_sql_varchar" } }, { datasource: application.dsn });
+						break;
 					default:
 						addToLog("Index #ix.name# not added: no index statement for this database (#application.databaseType#).");
 						continue;
@@ -881,12 +899,14 @@ component displayname="DatabaseUpdater" output="false" hint="Brings an existing 
 							break;
 						// 2026-12-20: without quotes, so PostgreSQL reads the names in lower case, as they are there.
 						case "postgre": colList = listAppend(colList, col.name); break;
+						case "oracle": colList = listAppend(colList, sqlName(col.name)); break;
 					}
 				}
 				switch (flavorName) {
 					case "sqlServer": createSql = "CREATE NONCLUSTERED INDEX [#ix.name#] ON [#ix.table#] (#colList#)"; break;
 					case "mySql": createSql = "CREATE INDEX `#ix.name#` ON `#ix.table#` (#colList#)"; break;
 					case "postgre": createSql = "CREATE INDEX IF NOT EXISTS #ix.name# ON #ix.table# (#colList#)"; break;
+					case "oracle": createSql = "CREATE INDEX #ix.name# ON #sqlName(ix.table)# (#colList#)"; break;
 				}
 				queryExecute(createSql, {}, { datasource: application.dsn });
 				addToLog("Added the index #ix.name#.");
@@ -897,13 +917,38 @@ component displayname="DatabaseUpdater" output="false" hint="Brings an existing 
 		return tablesMissing;
 	}
 
+	public string function sqlName(required string name) output="false" hint="A table or column name as plain SQL writes it: Date and Comment are reserved words on Oracle, so there they are in quotes and upper case, as the ORM made them (2026-12-21). Elsewhere the name as it is." {
+		if (listFindNoCase("oracle", application.databaseType ?: "") and listFindNoCase("Date,Comment", arguments.name)) {
+			return '"' & uCase(arguments.name) & '"';
+		}
+		return arguments.name;
+	}
+
+	public string function oracleFromPostgre(required string createSql) output="false" hint="A CREATE TABLE written for PostgreSQL, in Oracle's words (2026-12-21): its own counter for SERIAL, VARCHAR2, CLOB for TEXT, NUMBER(1) for BOOLEAN, DEFAULT before NOT NULL, and Date and Comment in quotes." {
+		var out = arguments.createSql;
+		out = reReplace(out, "\bSERIAL PRIMARY KEY\b", "NUMBER(10) GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY", "all");
+		out = reReplace(out, "\bBIGSERIAL PRIMARY KEY\b", "NUMBER(19) GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY", "all");
+		out = reReplace(out, "\bVARCHAR\(([0-9]+)\)", "VARCHAR2(\1 CHAR)", "all");
+		out = reReplace(out, "\bTEXT\b", "CLOB", "all");
+		out = reReplace(out, "\bBOOLEAN\b", "NUMBER(1)", "all");
+		out = reReplace(out, "\bBIGINT\b", "NUMBER(19)", "all");
+		out = reReplace(out, "\bDOUBLE PRECISION\b", "BINARY_DOUBLE", "all");
+		out = reReplace(out, "\bBYTEA\b", "BLOB", "all");
+		out = reReplace(out, "\bNOT NULL DEFAULT ([^,)]+)", "DEFAULT \1 NOT NULL", "all");
+		out = reReplace(out, "\bNULL DEFAULT ([^,)]+)", "DEFAULT \1 NULL", "all");
+		// Names: case-sensitive, so the DATE type stays as it is.
+		out = reReplace(out, "([(,]\s*)Date(\s)", '\1"DATE"\2', "all");
+		out = reReplace(out, "([(,]\s*)Comment(\s)", '\1"COMMENT"\2', "all");
+		return out;
+	}
+
 	private boolean function columnExists(
 		required string tableName,
 		required string columnName,
 		string quote=""
 	) output="false" hint="Whether a column exists: selecting it from no rows succeeds if it does." {
 		try {
-			queryExecute("SELECT #arguments.quote##arguments.columnName##arguments.quote# FROM #arguments.quote##arguments.tableName##arguments.quote# WHERE 1 = 0", {}, { datasource: application.dsn });
+			queryExecute("SELECT #arguments.quote##sqlName(arguments.columnName)##arguments.quote# FROM #arguments.quote##sqlName(arguments.tableName)##arguments.quote# WHERE 1 = 0", {}, { datasource: application.dsn });
 			return true;
 		} catch (database cfcatch) {
 			return false;
@@ -918,7 +963,7 @@ component displayname="DatabaseUpdater" output="false" hint="Brings an existing 
 			return false;
 		}
 		try {
-			queryExecute("SELECT 1 FROM #arguments.tableName# WHERE 1 = 0", {}, { datasource: application.dsn });
+			queryExecute("SELECT 1 FROM #sqlName(arguments.tableName)# WHERE 1 = 0", {}, { datasource: application.dsn });
 			return true;
 		} catch (database cfcatch) {
 			return false;

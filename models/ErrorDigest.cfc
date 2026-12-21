@@ -138,7 +138,7 @@ component displayName="ErrorDigest" output="false" hint="Error emails (2026-10-1
 		var result = { errors: 0, distinct: 0, sent: false };
 
 		ensureCountTable();
-		rows = queryExecute("SELECT ErrorLogId, ErrorType, ErrorMessage, ErrorTemplate, ErrorLine, ErrorURL, NumErrors, Date FROM ErrorLog WHERE Date >= :since ORDER BY ErrorLogId",
+		rows = queryExecute("SELECT ErrorLogId, ErrorType, ErrorMessage, ErrorTemplate, ErrorLine, ErrorURL, NumErrors, #application.sqlDate# FROM ErrorLog WHERE #application.sqlDate# >= :since ORDER BY ErrorLogId",
 			{ since = { value = fromDate, cfsqltype = "cf_sql_timestamp" } });
 		if (rows.recordCount) {
 			previous = queryExecute("SELECT ErrorLogRef, NumErrors FROM ErrorDigestCount WHERE ErrorLogRef >= :firstId", { firstId = { value = rows.ErrorLogId[1], cfsqltype = "cf_sql_integer" } });
