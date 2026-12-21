@@ -874,7 +874,7 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 					request.blogJustInstalled = true;
 					if (application.databaseType eq "oracle") {
 						// Oracle: the ids number themselves before the starter data goes in (DatabaseUpdater.cfc ensureOracleIds).
-						createObject("component", application.databaseUpdaterComponentPath).init(this.rootDirectoryPath, getBlogIniPath()).ensureOracleIds();
+						createObject("component", len(application.baseProxyUrl ?: "") ? application.baseComponentPath & ".models.DatabaseUpdater" : "models.DatabaseUpdater").init(this.rootDirectoryPath, getBlogIniPath()).ensureOracleIds();
 					}
 					include "#getBaseUrl()#/installer/insertData.cfm";
 					application.starterDataInserted = true;
