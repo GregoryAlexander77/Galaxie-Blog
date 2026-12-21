@@ -76,7 +76,7 @@ component displayName="OracleEmptyText" output="false" hint="Oracle only (2026-1
 			}
 			row = arguments.data[i];
 			if (isInstanceOf(row, "java.util.Map")) {
-				for (key in row.keySet()) {
+				for (key in row.keySet().toArray()) {
 					if (isNull(row.get(key)) and structKeyExists(variables.textNames, key)) {
 						row.put(key, "");
 					}
