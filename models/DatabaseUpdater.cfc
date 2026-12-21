@@ -936,6 +936,8 @@ component displayname="DatabaseUpdater" output="false" hint="Brings an existing 
 		out = reReplace(out, "\bBYTEA\b", "BLOB", "all");
 		out = reReplace(out, "\bNOT NULL DEFAULT ([^,)]+)", "DEFAULT \1 NOT NULL", "all");
 		out = reReplace(out, "\bNULL DEFAULT ([^,)]+)", "DEFAULT \1 NULL", "all");
+		// Oracle keeps empty text as NULL, so a text column can't be NOT NULL: Galaxie writes '' to many of them (StatDaily's StatKey for the totals).
+		out = reReplace(out, "(VARCHAR2\([0-9]+ CHAR\)|CLOB)((?: DEFAULT (?:'[^']*'|[^,)\s]+))?) NOT NULL", "\1\2 NULL", "all");
 		// Names: case-sensitive, so the DATE type stays as it is.
 		out = reReplace(out, "([(,]\s*)Date(\s)", '\1"DATE"\2', "all");
 		out = reReplace(out, "([(,]\s*)Comment(\s)", '\1"COMMENT"\2', "all");
