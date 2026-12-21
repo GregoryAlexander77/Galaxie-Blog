@@ -98,7 +98,7 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 			this.datasource = ormDsn;
 			// At this time, the dialect is always 'auto'.
 			this.dialect = 'auto';
-			// 2026-12-21: Oracle's ids are identity columns (DatabaseOrmTypes.cfc), which Hibernate only makes with its Oracle 12c
+			// 2026-12-21: Oracle's ids are identity columns on Lucee (DatabaseOrmTypes.cfc), which Hibernate only makes with its Oracle 12c
 			// dialect; the one it picks by itself can be the older one, which has no identity columns.
 			if (getIniValue("databaseType") eq "oracle") {
 				this.ormSettings.dialect = "org.hibernate.dialect.Oracle12cDialect";
@@ -117,6 +117,11 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 			this.ormSettings.cfclocation = this.rootDirectoryPath & "models/entities/";
 			// Note: without this argument, you will have a 'Session is closed!' error everytime you hit a function that processes a database transaction simultaneously. Use a transaction tag to commit the data instead.
 			this.ormsettings.flushAtRequestEnd = false;
+			// Oracle on Adobe ColdFusion: ids come from a sequence (DatabaseOrmTypes.cfc), so Hibernate holds a new row until it flushes,
+			// where an identity column made it insert at once. Rows saved outside a transaction are written at the end of the request.
+			if (getIniValue("databaseType") eq "oracle" and not structKeyExists(server, "lucee")) {
+				this.ormsettings.flushAtRequestEnd = true;
+			}
 			// Unfortunately, on occasion, there are database deadlocks. I want to set a quick timeout in order to convserve server resources.
 			this.ormSettings.queryTimeout = 5;
 			// Escape reserved database keywords (such as 'Role') which cause generic errors.

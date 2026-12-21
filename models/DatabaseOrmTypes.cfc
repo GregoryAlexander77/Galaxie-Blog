@@ -61,7 +61,8 @@ component displayname="DatabaseOrmTypes" output="false" hint="Sets the long text
 		// (DatabaseUpdater.cfc ensureOracleIds): Adobe ColdFusion's connection can't hand back an Oracle identity column's new value to
 		// Hibernate. One table's ids start at 1, as on the other databases (the starter data points at rows by their ids). The ids are
 		// numbers (ormtype int): without it, ColdFusion makes a sequence id a VARCHAR2.
-		"oracle": { generator: "sequence", intIds: true, foldCase: "upper", longText: 4000 }
+		"oracle": { generator: "sequence", intIds: true, foldCase: "upper", longText: 4000 },
+		"oracleLucee": { generator: "identity", foldCase: "upper", longText: 4000 }
 	};
 
 	// SQL keywords that Hibernate quotes (the SQL standard's reserved words and PostgreSQL's own), as table or column names.
@@ -166,7 +167,8 @@ component displayname="DatabaseOrmTypes" output="false" hint="Sets the long text
 			}
 
 			if (structKeyExists(variables.identifierRules, flavorName)) {
-				updated = applyIdentifierRules(updated, variables.identifierRules[flavorName]);
+				// Oracle on Lucee keeps identity ids (its Hibernate reads them back); Adobe ColdFusion's connection can't, so there a sequence.
+				updated = applyIdentifierRules(updated, variables.identifierRules[flavorName eq "oracle" and structKeyExists(server, "lucee") ? "oracleLucee" : flavorName]);
 			}
 
 			if (compare(original, updated) neq 0) {
