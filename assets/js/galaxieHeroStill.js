@@ -6,7 +6,7 @@
 	galaxieHeroStill.make(hero, options) returns a Promise of a 1600x900 JPEG Blob. hero is a scene section (or anything shaped like one):
 		layeredHero   its layers (layers: [{ src }]), drawn on top of each other, each centered and covering the picture
 		photoHero     its picture (image)
-		gradientHero  its colors (gradient: a CSS linear-gradient)
+		gradientHero  its colors (gradient: any CSS gradient the hero can show: linear, radial, sweep, or a pasted one)
 		vantaHero     the animation as it is in the live preview at that moment (options.frame: the preview's iframe)
 		videoHero     the video's frame showing in the live preview (options.frame)
 	options.resolve(src) turns a stored address ({baseUrl}/...) into one the browser can load.
@@ -77,6 +77,27 @@
 		ctx.fillStyle = g;
 		ctx.fillRect(0, 0, W, H);
 		return true;
+	}
+
+	// Any CSS gradient, drawn by the browser itself (2026-12-21, owner: a radial or sweep gradient never made a still). The canvas
+	// can't paint CSS, but it can paint an SVG picture with a styled box in it, so the still looks the way the hero does. Where
+	// a browser won't do that, a linear gradient is still drawn by drawGradient() above.
+	function drawCssGradient(ctx, css) {
+		var box = document.createElement("div");
+		box.setAttribute("style", "background:" + $.trim(css || ""));
+		if (!/gradient\(/i.test(box.style.backgroundImage)) { return Promise.resolve(drawGradient(ctx, css)); }
+		box.style.width = W + "px"; box.style.height = H + "px";
+		var svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + W + '" height="' + H + '"><foreignObject width="100%" height="100%">' +
+			new XMLSerializer().serializeToString(box) + "</foreignObject></svg>";
+		return loadImage("data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg)).then(function (img) {
+			// Tried on a canvas of its own first: a browser that locks a canvas with such a picture on it would spoil the real one.
+			var trial = document.createElement("canvas"); trial.width = W; trial.height = H;
+			var trialCtx = trial.getContext("2d");
+			trialCtx.drawImage(img, 0, 0, W, H);
+			trialCtx.getImageData(0, 0, 1, 1);
+			ctx.drawImage(trial, 0, 0);
+			return true;
+		}).catch(function () { return drawGradient(ctx, css); });
 	}
 
 	function frameDocument(frame) {
@@ -202,7 +223,7 @@
 			return loadImage(resolve(hero.image)).then(function (img) { drawCovering(ctx, img, img.naturalWidth, img.naturalHeight); return finish(); });
 		}
 		if (kind === "gradientHero") {
-			return drawGradient(ctx, hero.gradient) ? finish() : fail("These colors couldn't be drawn as a picture.");
+			return drawCssGradient(ctx, hero.gradient).then(function (drawn) { return drawn ? finish() : fail("These colors couldn't be drawn as a picture."); });
 		}
 		if (kind === "vantaHero") {
 			return drawVanta(ctx, options.frame) ? finish() : fail("The animation isn't playing in the preview. Scroll the preview back to the top and wait for it to start, then try again.");
