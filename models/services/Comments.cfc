@@ -51,7 +51,7 @@ component displayName="Comments" output="true" hint="Comments, replies, moderati
 		return Data;
 	}
 
-	public string function getShownLink(required any comment hint="A row from getComment or getComments") output="false" hint="The address of a comment on its post (the post's link and #chr(35)#c50), for the admin's 'On the post' buttons (2026-12-21, owner). Empty when visitors can't see it: not approved, hidden, spam or removed, or its post or page doesn't show it." {
+	public string function getShownLink(required any comment hint="A row from getComment or getComments") output="false" hint="The address of a comment on its post (the post's link, then the number sign, c and the comment's id), for the admin's 'On the post' buttons (2026-12-21, owner). Empty when visitors can't see it: not approved, hidden, spam or removed, or its post or page doesn't show it." {
 		var row = arguments.comment;
 		// A value that was never saved is missing or empty. Old comments with no Approved value are shown on the post (publicOnly in getComments).
 		var isOn = function(name, whenEmpty) {
