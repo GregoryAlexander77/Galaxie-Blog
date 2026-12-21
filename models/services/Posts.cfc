@@ -91,10 +91,11 @@ component displayName="Posts" output="true" hint="Posts and pages: reading, savi
 
 	private string function hqlDate(required string part hint="year, month or day", required string expression hint="An HQL date expression, or now for today's date") output="false" hint="An HQL year(), month() or day() (2026-12-21). SQLite has no such functions, and Hibernate's SQLite dialect doesn't put them into its words: there the number comes from strftime, and today's from ColdFusion (current_date isn't known to its HQL either)." {
 		var formats = { "year": "%Y", "month": "%m", "day": "%d" };
+		// Apache Derby has year(), month() and day(), but its HQL doesn't know current_date() either.
+		if (arguments.expression eq "now" and listFindNoCase("sqlite,apacheDerby", application.databaseType ?: "")) {
+			return arguments.part eq "year" ? year(now()) : (arguments.part eq "month" ? month(now()) : day(now()));
+		}
 		if ((application.databaseType ?: "") eq "sqlite") {
-			if (arguments.expression eq "now") {
-				return arguments.part eq "year" ? year(now()) : (arguments.part eq "month" ? month(now()) : day(now()));
-			}
 			return "cast(strftime('#formats[arguments.part]#', #arguments.expression#) as integer)";
 		}
 		return arguments.part & "(" & (arguments.expression eq "now" ? "current_date()" : arguments.expression) & ")";

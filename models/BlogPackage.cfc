@@ -1432,7 +1432,7 @@ private void function note(required struct state, required string text) output="
 //************************************************************************************************
 
 private string function sqlName(required string name) output="false" hint="A table or column name for plain SQL: Date and Comment are reserved words on Oracle, so there they are quoted (in upper case)." {
-	if ((application.databaseType ?: "") eq "oracle" and listFindNoCase("Date,Comment", arguments.name)) {
+	if (listFindNoCase("oracle,apacheDerby", application.databaseType ?: "") and listFindNoCase("Date,Comment", arguments.name)) {
 		return '"' & uCase(arguments.name) & '"';
 	}
 	return arguments.name;
@@ -1455,7 +1455,7 @@ private struct function tableColumns(required string table) output="false" hint=
 	meta = getMetadata(q);
 	// Oracle gives every name in upper case: the package keeps Galaxie's own spelling (from the entity), as the other databases give it.
 	var spelled = {};
-	if ((application.databaseType ?: "") eq "oracle") {
+	if (listFindNoCase("oracle,apacheDerby", application.databaseType ?: "")) {
 		try {
 			for (var prop in getComponentMetadata((len(application.baseProxyUrl) ? application.baseComponentPath & "." : "") & "models.entities." & arguments.table).properties ?: []) {
 				var spelling = reReplace(prop.fkcolumn ?: (prop.column ?: prop.name), "[`""]", "", "all");

@@ -66,7 +66,10 @@ component displayname="DatabaseOrmTypes" output="false" hint="Sets the long text
 		"oracle": { generator: "sequence", intIds: true, foldCase: "upper", longText: 4000 },
 		"oracleLucee": { generator: "identity", foldCase: "upper", longText: 4000 },
 		// 2026-12-21: SQLite numbers each table's rows itself (INTEGER PRIMARY KEY), and finds a name in any case, quoted or not.
-		"sqlite": { generator: "identity", foldCase: "none" }
+		"sqlite": { generator: "identity", foldCase: "none" },
+		// 2026-12-21: Apache Derby has identity columns and folds names to upper case, as Oracle does (DATE is a reserved word there
+		// too, so plain SQL writes it "DATE"). Its VARCHAR holds up to 32,672 characters; a longer text column is a CLOB.
+		"apacheDerby": { generator: "identity", foldCase: "upper", longText: 32672 }
 	};
 
 	// SQL keywords that Hibernate quotes (the SQL standard's reserved words and PostgreSQL's own), as table or column names.

@@ -844,8 +844,8 @@ component output="false" hint="The Statistics window's numbers: the daily summar
 		var w = val(listFirst(arguments.key, "|"));
 		var h = listLen(arguments.key, "|") gt 1 ? val(listLast(arguments.key, "|")) : -1;
 		var flavor = flavorName();
-		var weekday = { "sqlServer": "((DATEDIFF(day, '19000101', v.Date) % 7) + 1)", "mySql": "(WEEKDAY(v.Date) + 1)", "postgre": "CAST(EXTRACT(ISODOW FROM v.Date) AS INT)", "oracle": "(TRUNC(v.#application.sqlDate#) - TRUNC(v.#application.sqlDate#, 'IW') + 1)", "sqlite": "(((CAST(STRFTIME('%w', v.Date) AS INTEGER) + 6) % 7) + 1)" };
-		var hourSql = { "sqlServer": "DATEPART(hour, v.Date)", "mySql": "HOUR(v.Date)", "postgre": "CAST(EXTRACT(HOUR FROM v.Date) AS INT)", "oracle": "EXTRACT(HOUR FROM v.#application.sqlDate#)", "sqlite": "CAST(STRFTIME('%H', v.Date) AS INTEGER)" };
+		var weekday = { "sqlServer": "((DATEDIFF(day, '19000101', v.Date) % 7) + 1)", "mySql": "(WEEKDAY(v.Date) + 1)", "postgre": "CAST(EXTRACT(ISODOW FROM v.Date) AS INT)", "oracle": "(TRUNC(v.#application.sqlDate#) - TRUNC(v.#application.sqlDate#, 'IW') + 1)", "sqlite": "(((CAST(STRFTIME('%w', v.Date) AS INTEGER) + 6) % 7) + 1)", "apacheDerby": "(MOD({fn TIMESTAMPDIFF(SQL_TSI_DAY, TIMESTAMP('1900-01-01 00:00:00'), v.#application.sqlDate#)}, 7) + 1)" };
+		var hourSql = { "sqlServer": "DATEPART(hour, v.Date)", "mySql": "HOUR(v.Date)", "postgre": "CAST(EXTRACT(HOUR FROM v.Date) AS INT)", "oracle": "EXTRACT(HOUR FROM v.#application.sqlDate#)", "sqlite": "CAST(STRFTIME('%H', v.Date) AS INTEGER)", "apacheDerby": "HOUR(v.#application.sqlDate#)" };
 		var days = [ "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday" ];
 		var result = { "title": "", "note": "" };
 		if (w lt 1 or w gt 7 or h lt 0 or h gt 23 or not structKeyExists(weekday, flavor)) {

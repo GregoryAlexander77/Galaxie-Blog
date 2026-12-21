@@ -496,6 +496,10 @@ component displayname="DatabaseUpdater" output="false" hint="Brings an existing 
 			arguments.createSqlByFlavor["oracle"] = oracleFromPostgre(arguments.createSqlByFlavor["postgre"]);
 			ensureOracleSequence(arguments.tableName);
 		}
+		// 2026-12-21: Apache Derby too (derbyFromPostgre).
+		if (flavorName eq "apacheDerby" and not structKeyExists(arguments.createSqlByFlavor, "apacheDerby") and structKeyExists(arguments.createSqlByFlavor, "postgre")) {
+			arguments.createSqlByFlavor["apacheDerby"] = derbyFromPostgre(arguments.createSqlByFlavor["postgre"]);
+		}
 		// 2026-12-21: SQLite takes it too (sqliteFromPostgre).
 		if (flavorName eq "sqlite" and not structKeyExists(arguments.createSqlByFlavor, "sqlite") and structKeyExists(arguments.createSqlByFlavor, "postgre")) {
 			arguments.createSqlByFlavor["sqlite"] = sqliteFromPostgre(arguments.createSqlByFlavor["postgre"]);
@@ -631,6 +635,8 @@ component displayname="DatabaseUpdater" output="false" hint="Brings an existing 
 				case "postgre": alterSql = "ALTER TABLE #arguments.tableName# ADD COLUMN #column.name# #columnType# NULL"; break;
 				case "oracle": alterSql = "ALTER TABLE #sqlName(arguments.tableName)# ADD (#sqlName(column.name)# #replace(columnType, 'VARCHAR(', 'VARCHAR2(')# NULL)"; break;
 				case "sqlite": alterSql = "ALTER TABLE #arguments.tableName# ADD COLUMN #column.name# #columnType# NULL"; break;
+				// Derby has no NULL constraint word: a column may be NULL unless it says NOT NULL.
+				case "apacheDerby": alterSql = "ALTER TABLE #sqlName(arguments.tableName)# ADD COLUMN #sqlName(column.name)# #columnType#"; break;
 				default:
 					addToLog("Could not add #arguments.tableName#.#column.name# on this database (#application.databaseType#); restarting the blog lets ORM add it.");
 					continue;
@@ -732,6 +738,9 @@ component displayname="DatabaseUpdater" output="false" hint="Brings an existing 
 				// SQLite doesn't hold a text column to its length (2026-12-21): nothing to do.
 				case "sqlite":
 					return;
+				case "apacheDerby":
+					current = queryExecute("SELECT 'VARCHAR' AS DATA_TYPE, 0 AS Len FROM SYSIBM.SYSDUMMY1 WHERE 1 = 0", {}, { datasource: application.dsn });
+					break;
 				default:
 					addToLog("Left #arguments.tableName#.#arguments.columnName# as it is on this database (#application.databaseType#).");
 					return;
@@ -899,6 +908,12 @@ component displayname="DatabaseUpdater" output="false" hint="Brings an existing 
 							SELECT COUNT(*) AS n FROM sqlite_master WHERE type = 'index' AND LOWER(name) = :indexName
 						", { indexName: { value: lCase(ix.name), cfsqltype: "cf_sql_varchar" } }, { datasource: application.dsn });
 						break;
+					// 2026-12-21: Apache Derby, by the index's name (in upper case, as Derby keeps it).
+					case "apacheDerby":
+						found = queryExecute("
+							SELECT COUNT(*) AS n FROM SYS.SYSCONGLOMERATES WHERE ISINDEX = TRUE AND CONGLOMERATENAME = :indexName
+						", { indexName: { value: uCase(ix.name), cfsqltype: "cf_sql_varchar" } }, { datasource: application.dsn });
+						break;
 					default:
 						addToLog("Index #ix.name# not added: no index statement for this database (#application.databaseType#).");
 						continue;
@@ -924,6 +939,7 @@ component displayname="DatabaseUpdater" output="false" hint="Brings an existing 
 						case "postgre": colList = listAppend(colList, col.name); break;
 						case "oracle": colList = listAppend(colList, sqlName(col.name)); break;
 						case "sqlite": colList = listAppend(colList, col.name); break;
+						case "apacheDerby": colList = listAppend(colList, sqlName(col.name)); break;
 					}
 				}
 				switch (flavorName) {
@@ -932,6 +948,7 @@ component displayname="DatabaseUpdater" output="false" hint="Brings an existing 
 					case "postgre": createSql = "CREATE INDEX IF NOT EXISTS #ix.name# ON #ix.table# (#colList#)"; break;
 					case "oracle": createSql = "CREATE INDEX #ix.name# ON #sqlName(ix.table)# (#colList#)"; break;
 					case "sqlite": createSql = "CREATE INDEX IF NOT EXISTS #ix.name# ON #ix.table# (#colList#)"; break;
+					case "apacheDerby": createSql = "CREATE INDEX #ix.name# ON #sqlName(ix.table)# (#colList#)"; break;
 				}
 				queryExecute(createSql, {}, { datasource: application.dsn });
 				addToLog("Added the index #ix.name#.");
@@ -943,7 +960,7 @@ component displayname="DatabaseUpdater" output="false" hint="Brings an existing 
 	}
 
 	public string function sqlName(required string name) output="false" hint="A table or column name as plain SQL writes it: Date and Comment are reserved words on Oracle, so there they are in quotes and upper case, as the ORM made them (2026-12-21). Elsewhere the name as it is." {
-		if (listFindNoCase("oracle", application.databaseType ?: "") and listFindNoCase("Date,Comment", arguments.name)) {
+		if (listFindNoCase("oracle,apacheDerby", application.databaseType ?: "") and listFindNoCase("Date,Comment", arguments.name)) {
 			return '"' & uCase(arguments.name) & '"';
 		}
 		return arguments.name;
@@ -1021,6 +1038,23 @@ component displayname="DatabaseUpdater" output="false" hint="Brings an existing 
 		// Oracle keeps empty text as NULL, so a text column can't be NOT NULL: Galaxie writes '' to many of them (StatDaily's StatKey for the totals).
 		out = reReplace(out, "(VARCHAR2\([0-9]+ CHAR\)|CLOB)((?: DEFAULT (?:'[^']*'|[^,)\s]+))?) NOT NULL", "\1\2 NULL", "all");
 		// Names: case-sensitive, so the DATE type stays as it is.
+		out = reReplace(out, "([(,]\s*)Date(\s)", '\1"DATE"\2', "all");
+		out = reReplace(out, "([(,]\s*)Comment(\s)", '\1"COMMENT"\2', "all");
+		return out;
+	}
+
+	public string function derbyFromPostgre(required string createSql) output="false" hint="A CREATE TABLE written for PostgreSQL, in Apache Derby's words (2026-12-21): identity columns for SERIAL, CLOB for TEXT, BLOB for BYTEA, DOUBLE for DOUBLE PRECISION, no NULL word (a column is NULL unless it says NOT NULL), and Date and Comment in quotes." {
+		var out = arguments.createSql;
+		out = reReplace(out, "\bBIGSERIAL PRIMARY KEY\b", "BIGINT GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY", "all");
+		out = reReplace(out, "\bSERIAL PRIMARY KEY\b", "INTEGER GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY", "all");
+		out = reReplace(out, "\bTEXT\b", "CLOB", "all");
+		out = reReplace(out, "\bBYTEA\b", "BLOB", "all");
+		out = reReplace(out, "\bDOUBLE PRECISION\b", "DOUBLE", "all");
+		out = reReplace(out, "\bNOT NULL\b", "NOT_NULL_KEEP", "all");
+		out = reReplace(out, "\bDEFAULT NULL\b", "DEFAULT_NULL_KEEP", "all");
+		out = reReplace(out, "\s+NULL\b", "", "all");
+		out = replace(out, "NOT_NULL_KEEP", "NOT NULL", "all");
+		out = replace(out, "DEFAULT_NULL_KEEP", "DEFAULT NULL", "all");
 		out = reReplace(out, "([(,]\s*)Date(\s)", '\1"DATE"\2', "all");
 		out = reReplace(out, "([(,]\s*)Comment(\s)", '\1"COMMENT"\2', "all");
 		return out;
