@@ -143,7 +143,7 @@ component output="false" hint="The Statistics window's numbers: the daily summar
 			hint="Adds up the visitor log from fromTime up to (not including) toTime: { total: { people, visits, reads, bots }, posts: { id: { people, reads } }, sources: { site: { people, visits } }, countries: { 'CC|Name': { people, visits } }, hours: [24 visits] }." {
 		var people = "(a.IsBot = #application.sqlFalse# OR a.IsBot IS NULL)";
 		var params = { since = { value = arguments.fromTime, cfsqltype = "cf_sql_timestamp" }, until = { value = arguments.toTime, cfsqltype = "cf_sql_timestamp" } };
-		var where = "v.Date >= :since AND v.Date < :until";
+		var where = "v.#application.sqlDate# >= :since AND v.#application.sqlDate# < :until";
 		var result = { "total": { "people": 0, "visits": 0, "reads": 0, "bots": 0 }, "posts": {}, "sources": {}, "countries": {}, "hours": [], "regions": {}, "cities": {} };
 		var q = "";
 		var row = {};
@@ -184,7 +184,7 @@ component output="false" hint="The Statistics window's numbers: the daily summar
 			q = queryExecute("
 				SELECT i.CountryCode, MAX(i.Country) AS Country, COUNT(DISTINCT v.AnonymousUserRef) AS People, COUNT(*) AS Visits
 				FROM VisitorLog v JOIN AnonymousUser a ON a.AnonymousUserId = v.AnonymousUserRef JOIN IpAddress i ON i.IpAddressId = a.IpAddressRef
-				WHERE #where# AND #people# AND i.CountryCode IS NOT NULL AND i.CountryCode <> ''
+				WHERE #where# AND #people# AND i.CountryCode IS NOT NULL AND i.CountryCode #application.sqlNotBlank#
 				GROUP BY i.CountryCode", params, { datasource = application.dsn });
 			cfloop(query="q") {
 				result.countries[left(uCase(q.CountryCode) & "|" & toString(q.Country ?: ""), 255)] = { "people": val(q.People), "visits": val(q.Visits) };
@@ -272,7 +272,7 @@ component output="false" hint="The Statistics window's numbers: the daily summar
 		var people = "(a.IsBot = #application.sqlFalse# OR a.IsBot IS NULL)";
 		var params = { since = { value = arguments.fromTime, cfsqltype = "cf_sql_timestamp" }, until = { value = arguments.toTime, cfsqltype = "cf_sql_timestamp" } };
 		var fromSql = "FROM VisitorLog v JOIN AnonymousUser a ON a.AnonymousUserId = v.AnonymousUserRef JOIN IpAddress i ON i.IpAddressId = a.IpAddressRef
-				WHERE v.Date >= :since AND v.Date < :until AND #people# AND i.CountryCode IS NOT NULL AND i.CountryCode <> ''";
+				WHERE v.#application.sqlDate# >= :since AND v.#application.sqlDate# < :until AND #people# AND i.CountryCode IS NOT NULL AND i.CountryCode #application.sqlNotBlank#";
 		var result = { "regions": {}, "cities": {} };
 		var q = "";
 		var n = 0;

@@ -2611,7 +2611,7 @@ component displayName="PublicApi" output="false" hint="The public API, v1 (2026-
 
 	private boolean function originAllowedByAnyToken(required string origin) output="false" {
 		var row = "";
-		for (row in ormExecuteQuery("SELECT AllowedOrigins FROM ApiToken WHERE BlogRef = :blogId AND RevokedAt IS NULL AND AllowedOrigins <> ''", { blogId: javaCast("int", blogId()) })) {
+		for (row in ormExecuteQuery("SELECT AllowedOrigins FROM ApiToken WHERE BlogRef = :blogId AND RevokedAt IS NULL AND AllowedOrigins #application.sqlNotBlank#", { blogId: javaCast("int", blogId()) })) {
 			if (listFindNoCase(row, arguments.origin)) {
 				return true;
 			}

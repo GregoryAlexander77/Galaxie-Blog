@@ -54,7 +54,7 @@ component displayName="Media" output="true" hint="Media, enclosures, videos, map
 			cfqueryparam(value=arguments.postId);
 			writeOutput(" AND Enclosure.MediaUrl = ");
 			cfqueryparam(value=arguments.mediaUrl);
-			writeOutput(" AND Enclosure.MediaId <> '' ");
+			writeOutput(" AND Enclosure.MediaId #application.sqlNotBlank# ");
 		}
 		if (application.oracleEmptyText ?: false) { Data = application.emptyTextObj.fix(Data); }
 		if (arrayLen(Data)) {
@@ -79,7 +79,7 @@ component displayName="Media" output="true" hint="Media, enclosures, videos, map
 			cfqueryparam(value=arguments.pageCollectionId);
 			writeOutput(" AND Enclosure.MediaUrl = ");
 			cfqueryparam(value=arguments.mediaUrl);
-			writeOutput(" AND Enclosure.MediaId <> '' ");
+			writeOutput(" AND Enclosure.MediaId #application.sqlNotBlank# ");
 		}
 		if (application.oracleEmptyText ?: false) { Data = application.emptyTextObj.fix(Data); }
 		if (arrayLen(Data)) {
@@ -101,7 +101,7 @@ component displayName="Media" output="true" hint="Media, enclosures, videos, map
 				WHERE 0=0
 				AND Post.PostId = ");
 			cfqueryparam(value=arguments.postId);
-			writeOutput(" AND Enclosure.MediaId <> '' ");
+			writeOutput(" AND Enclosure.MediaId #application.sqlNotBlank# ");
 		}
 		if (application.oracleEmptyText ?: false) { Data = application.emptyTextObj.fix(Data); }
 		if (arrayLen(Data)) {
@@ -183,7 +183,7 @@ component displayName="Media" output="true" hint="Media, enclosures, videos, map
 				WHERE 0=0
 				AND Post.PostId = ");
 			cfqueryparam(value=arguments.postId);
-			writeOutput(" AND MediaId <> '' ");
+			writeOutput(" AND MediaId #application.sqlNotBlank# ");
 		}
 		if (application.oracleEmptyText ?: false) { Data = application.emptyTextObj.fix(Data); }
 		return Data;

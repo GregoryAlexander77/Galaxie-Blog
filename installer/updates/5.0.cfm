@@ -110,9 +110,9 @@ added them when the blog restarted with the new files). --->
 	</cfcatch>
 </cftry>
 <cfscript>
-	backgroundsOff = ormExecuteQuery("SELECT count(*) FROM ThemeSetting WHERE IncludeBackgroundImages = :off AND BlogBackgroundImage IS NOT NULL AND BlogBackgroundImage <> ''", { off = false }, true);
+	backgroundsOff = ormExecuteQuery("SELECT count(*) FROM ThemeSetting WHERE IncludeBackgroundImages = :off AND BlogBackgroundImage IS NOT NULL AND BlogBackgroundImage #application.sqlNotBlank#", { off = false }, true);
 	if (backgroundsOff gt 0) {
-		ormExecuteQuery("UPDATE ThemeSetting SET IncludeBackgroundImages = :on WHERE IncludeBackgroundImages = :off AND BlogBackgroundImage IS NOT NULL AND BlogBackgroundImage <> ''", { on = true, off = false });
+		ormExecuteQuery("UPDATE ThemeSetting SET IncludeBackgroundImages = :on WHERE IncludeBackgroundImages = :off AND BlogBackgroundImage IS NOT NULL AND BlogBackgroundImage #application.sqlNotBlank#", { on = true, off = false });
 	}
 	if (backgroundsRestored or backgroundsOff) {
 		application.blog.flushGalaxieCache(type = "all");

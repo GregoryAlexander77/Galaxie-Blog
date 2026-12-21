@@ -47,7 +47,7 @@ public struct function getBookingType(bookingTypeId="", string alias="") output=
 
 public array function getCategories() output="false" hint="The categories already used by this blog's booking types, for the editor's list." {
 	var categories = [];
-	var rows = queryExecute("SELECT DISTINCT Category FROM BookingType WHERE BlogRef = :blogId AND Category IS NOT NULL AND Category <> '' ORDER BY Category",
+	var rows = queryExecute("SELECT DISTINCT Category FROM BookingType WHERE BlogRef = :blogId AND Category IS NOT NULL AND Category #application.sqlNotBlank# ORDER BY Category",
 		{ blogId = { value = application.BlogDbObj.getBlogId(), cfsqltype = "cf_sql_integer" } });
 	cfloop(query="rows") {
 		arrayAppend(categories, rows.Category);

@@ -154,12 +154,12 @@ private array function findPageCollections(required struct like, required struct
 private array function findComments(required struct like, required struct blogId) output="false" {
 	var out = [];
 	var q = runQuery("
-		SELECT c.CommentId, c.Comment, c.DatePosted, c.Approved, cm.FullName, cm.Email, p.Title
-		FROM Comment c
+		SELECT c.CommentId, c.#application.sqlComment#, c.DatePosted, c.Approved, cm.FullName, cm.Email, p.Title
+		FROM #application.sqlComment# c
 		LEFT JOIN Commenter cm ON cm.CommenterId = c.CommenterRef
 		LEFT JOIN Post p ON p.PostId = c.PostRef
 		WHERE c.BlogRef = :blogId AND (c.Remove = #application.sqlFalse# OR c.Remove IS NULL)
-			AND (c.Comment LIKE :term ESCAPE '!' OR cm.FullName LIKE :term ESCAPE '!' OR cm.Email LIKE :term ESCAPE '!')
+			AND (c.#application.sqlComment# LIKE :term ESCAPE '!' OR cm.FullName LIKE :term ESCAPE '!' OR cm.Email LIKE :term ESCAPE '!')
 		ORDER BY c.CommentId DESC", { blogId = arguments.blogId, term = arguments.like });
 	for (var r = 1; r lte q.recordCount; r++) {
 		var who = len(trim(q.FullName[r])) ? trim(q.FullName[r]) : trim(q.Email[r]);
@@ -272,7 +272,7 @@ private array function findMembers(required struct like, required struct blogId,
 private array function findIpAddresses(required struct like, required struct blogId) output="false" {
 	var out = [];
 	var q = runQuery("
-		SELECT IpAddressId, IpAddress, Ban, Date
+		SELECT IpAddressId, IpAddress, Ban, #application.sqlDate#
 		FROM IpAddress
 		WHERE BlogRef = :blogId AND IpAddress LIKE :term ESCAPE '!'
 		ORDER BY IpAddressId DESC", { blogId = arguments.blogId, term = arguments.like });

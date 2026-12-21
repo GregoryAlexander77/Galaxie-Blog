@@ -548,7 +548,7 @@ public void function syncBookingGroups(
 		// Bookings that count: confirmed, and the ones that have happened (completed, no-show). Not held, pending, expired or cancelled.
 		try {
 			rows = queryExecute("SELECT b.EndLocal, bt.Name, bt.MemberGroupAccess FROM Booking b JOIN BookingType bt ON bt.BookingTypeId = b.BookingTypeRef
-				WHERE b.BlogRef = :blogId AND LOWER(b.Email) = :email AND b.Status IN ('confirmed', 'completed', 'noShow') AND bt.MemberGroupAccess IS NOT NULL AND bt.MemberGroupAccess <> ''",
+				WHERE b.BlogRef = :blogId AND LOWER(b.Email) = :email AND b.Status IN ('confirmed', 'completed', 'noShow') AND bt.MemberGroupAccess IS NOT NULL AND bt.MemberGroupAccess #application.sqlNotBlank#",
 				{ blogId: blogParam(), email: { value: address, cfsqltype: "cf_sql_varchar" } });
 			cfloop(query="rows") {
 				access = parseGroupAccess(rows.MemberGroupAccess);
@@ -574,7 +574,7 @@ public void function syncBookingGroups(
 		local.wantPurchase = {};
 		try {
 			rows = queryExecute("SELECT o.PaidAt, o.Created, p.Name, p.MemberGroupAccess FROM ShopOrder o JOIN ShopOrderItem i ON i.ShopOrderRef = o.ShopOrderId JOIN Product p ON p.ProductId = i.ProductRef
-				WHERE o.BlogRef = :blogId AND LOWER(o.Email) = :email AND o.Status IN ('paid', 'shipped', 'partlyRefunded') AND p.MemberGroupAccess IS NOT NULL AND p.MemberGroupAccess <> ''",
+				WHERE o.BlogRef = :blogId AND LOWER(o.Email) = :email AND o.Status IN ('paid', 'shipped', 'partlyRefunded') AND p.MemberGroupAccess IS NOT NULL AND p.MemberGroupAccess #application.sqlNotBlank#",
 				{ blogId: blogParam(), email: { value: address, cfsqltype: "cf_sql_varchar" } });
 			cfloop(query="rows") {
 				access = parseGroupAccess(rows.MemberGroupAccess);

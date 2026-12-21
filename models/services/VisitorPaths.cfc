@@ -207,7 +207,7 @@ component output="false" hint="Visitor paths: one visitor's or one IP address's 
 		// The visits, oldest first, with the page address where it was kept.
 		q = queryExecute("SELECT v.VisitorLogId, v.AnonymousUserRef, v.#application.sqlDate#, v.PostRef, v.VisitingHomePage, p.Title, h.HttpReferrer" & (pagesTable ? ", vp.PageUrl" : ", '' AS PageUrl") & "
 			FROM VisitorLog v LEFT JOIN Post p ON p.PostId = v.PostRef LEFT JOIN HttpReferrer h ON h.HttpReferrerId = v.HttpReferrerRef" & (pagesTable ? " LEFT JOIN VisitorPage vp ON vp.VisitorLogRef = v.VisitorLogId" : "") & "
-			WHERE v.AnonymousUserRef IN (:ids) AND v.Date >= :since ORDER BY v.AnonymousUserRef, v.Date", {
+			WHERE v.AnonymousUserRef IN (:ids) AND v.#application.sqlDate# >= :since ORDER BY v.AnonymousUserRef, v.#application.sqlDate#", {
 			ids = { value = arrayToList(ids), cfsqltype = "cf_sql_integer", list = true }, since = { value = since, cfsqltype = "cf_sql_timestamp" }
 		}, { datasource = application.dsn, maxrows = 3000 });
 		if (q.recordCount eq 3000) {

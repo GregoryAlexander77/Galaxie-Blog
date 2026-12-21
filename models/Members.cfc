@@ -1708,7 +1708,7 @@ public string function getProfilePicture(required numeric memberId) output="fals
 		rows = queryExecute("
 			SELECT u.ProfilePicture
 			FROM BlogMember m INNER JOIN Users u ON LOWER(u.Email) = LOWER(m.Email) AND u.BlogRef = m.BlogRef
-			WHERE m.MemberId = :memberId AND m.BlogRef = :blogId AND u.ProfilePicture IS NOT NULL AND u.ProfilePicture <> ''",
+			WHERE m.MemberId = :memberId AND m.BlogRef = :blogId AND u.ProfilePicture IS NOT NULL AND u.ProfilePicture #application.sqlNotBlank#",
 			{ blogId = { value = application.BlogDbObj.getBlogId(), cfsqltype = "cf_sql_integer" }, memberId = { value = arguments.memberId, cfsqltype = "cf_sql_integer" } });
 		return rows.recordCount ? trim(rows.ProfilePicture) : "";
 		// A picture must never break a page.

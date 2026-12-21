@@ -815,7 +815,7 @@ private void function relink(required string table, required string refColumn, r
 	}
 	cfloop(collection=wanted, item="key") {
 		if (hasDate) {
-			queryExecute("INSERT INTO " & arguments.table & " (PostRef, " & arguments.refColumn & ", Date) VALUES (:postId, :ref, :d)", { postId: intParam(arguments.postId), ref: intParam(key), d: { value: now(), cfsqltype: "cf_sql_timestamp" } });
+			queryExecute("INSERT INTO " & arguments.table & " (PostRef, " & arguments.refColumn & ", #application.sqlDate#) VALUES (:postId, :ref, :d)", { postId: intParam(arguments.postId), ref: intParam(key), d: { value: now(), cfsqltype: "cf_sql_timestamp" } });
 		} else {
 			queryExecute("INSERT INTO " & arguments.table & " (PostRef, " & arguments.refColumn & ") VALUES (:postId, :ref)", { postId: intParam(arguments.postId), ref: intParam(key) });
 		}

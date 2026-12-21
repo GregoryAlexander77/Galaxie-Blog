@@ -465,8 +465,8 @@ public array function getSuggestions(required string iconList, required string l
 			var ownOnly = application.blog.users.sessionPostRights().ownOnly;
 			q = queryExecute("
 				SELECT PostId, Title, DatePosted, #application.sqlDate# FROM Post
-				WHERE " & (ownOnly ? "UserRef = " & val(session.userId ?: 0) & " AND " : "") & "BlogRef = :blogId AND (Released = #application.sqlFalse# OR Released IS NULL) AND (Remove = #application.sqlFalse# OR Remove IS NULL) AND Date >= :monthAgo
-				ORDER BY Date DESC",
+				WHERE " & (ownOnly ? "UserRef = " & val(session.userId ?: 0) & " AND " : "") & "BlogRef = :blogId AND (Released = #application.sqlFalse# OR Released IS NULL) AND (Remove = #application.sqlFalse# OR Remove IS NULL) AND #application.sqlDate# >= :monthAgo
+				ORDER BY #application.sqlDate# DESC",
 				{ blogId = { value = blogId, cfsqltype = "cf_sql_integer" }, monthAgo = { value = dateAdd("d", -30, blogTime), cfsqltype = "cf_sql_timestamp" } }, { datasource = application.dsn });
 			cfloop(query="q") {
 				if (isDate(q.DatePosted) and q.DatePosted gt blogTime) {
@@ -682,7 +682,7 @@ public struct function getTrafficSources(numeric days="30", numeric anonymousUse
 	// One visitor, or one day for the Statistics summary: worked out each time, never kept.
 	var oneVisitor = arguments.anonymousUserId gt 0 or (isDate(arguments.fromDate) and isDate(arguments.toDate));
 	var cacheKey = "galaxieTrafficSources" & application.BlogDbObj.getBlogId() & "_" & int(arguments.days);
-	var where = "v.Date >= :since AND (a.IsBot = #application.sqlFalse# OR a.IsBot IS NULL)";
+	var where = "v.#application.sqlDate# >= :since AND (a.IsBot = #application.sqlFalse# OR a.IsBot IS NULL)";
 	var params = { since = { value = arguments.days gt 0 ? dateAdd("d", -int(arguments.days), nowTime) : createDate(1990, 1, 1), cfsqltype = "cf_sql_timestamp" } };
 	var sites = {};
 	var typePeople = { "Search": {}, "Social": {}, "Other site": {}, "Straight in": {} };
@@ -705,7 +705,7 @@ public struct function getTrafficSources(numeric days="30", numeric anonymousUse
 		return application[cacheKey].data;
 	}
 	if (isDate(arguments.fromDate) and isDate(arguments.toDate)) {
-		where = "v.Date >= :since AND v.Date < :until AND (a.IsBot = #application.sqlFalse# OR a.IsBot IS NULL)";
+		where = "v.#application.sqlDate# >= :since AND v.#application.sqlDate# < :until AND (a.IsBot = #application.sqlFalse# OR a.IsBot IS NULL)";
 		params = { since = { value = arguments.fromDate, cfsqltype = "cf_sql_timestamp" }, until = { value = arguments.toDate, cfsqltype = "cf_sql_timestamp" } };
 	} else if (oneVisitor) {
 		where = "v.AnonymousUserRef = :visitor";

@@ -1657,7 +1657,7 @@ component displayName="Themes" output="true" hint="Themes, fonts and the content
 						writeOutput(" ))
 							AND SelfHosted = ");
 						cfqueryparam(value="1", cfsqltype="bit");
-						writeOutput(" AND FileName <> '' ");
+						writeOutput(" AND FileName #application.sqlNotBlank# ");
 					} else {
 						writeOutput(" WHERE (FontId IN (#fontIdList#)) ");
 					}

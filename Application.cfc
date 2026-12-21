@@ -1670,6 +1670,8 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 		var isOracle = listFindNoCase("oracle", databaseType) gt 0;
 		application.sqlDate = isOracle ? '"DATE"' : "Date";
 		application.sqlComment = isOracle ? '"COMMENT"' : "Comment";
+		// "X <> ''" is never true on Oracle, where empty text is NULL: there it is "X IS NOT NULL" (application.sqlNotBlank).
+		application.sqlNotBlank = isOracle ? "IS NOT NULL" : "<> ''";
 		// Oracle keeps empty text as NULL: HQL results are given their empty text back (models/OracleEmptyText.cfc).
 		if (isOracle) {
 			application.emptyTextObj = createObject("component", (application.modelsComponentPath ?: "models") & ".OracleEmptyText").init(getDirectoryFromPath(getCurrentTemplatePath()) & "models/entities/");

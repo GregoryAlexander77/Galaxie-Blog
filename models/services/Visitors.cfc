@@ -382,7 +382,7 @@ component displayName="Visitors" output="true" hint="Visitors: the visitor, admi
 							arrayAppend(parts, "(" & column.path & " = '' OR " & column.path & " IS NULL)");
 							break;
 						case "isnotempty":
-							arrayAppend(parts, "(" & column.path & " <> '' AND " & column.path & " IS NOT NULL)");
+							arrayAppend(parts, "(" & column.path & " #application.sqlNotBlank# AND " & column.path & " IS NOT NULL)");
 							break;
 					}
 					break;
@@ -1477,7 +1477,7 @@ component displayName="Visitors" output="true" hint="Visitors: the visitor, admi
 	}
 
 	public numeric function countWithLocation() output="false" hint="How many logged addresses have a country." {
-		var rows = ormExecuteQuery("SELECT COUNT(*) FROM IpAddress WHERE CountryCode IS NOT NULL AND CountryCode <> ''");
+		var rows = ormExecuteQuery("SELECT COUNT(*) FROM IpAddress WHERE CountryCode IS NOT NULL AND CountryCode #application.sqlNotBlank#");
 		return arrayLen(rows) ? val(rows[1]) : 0;
 	}
 
@@ -1503,7 +1503,7 @@ component displayName="Visitors" output="true" hint="Visitors: the visitor, admi
 		var rows = ormExecuteQuery("SELECT IpAddress.CountryCode, MAX(IpAddress.Country), COUNT(DISTINCT AnonymousUser.AnonymousUserId), COUNT(VisitorLog.VisitorLogId)
 			FROM VisitorLog as VisitorLog JOIN VisitorLog.AnonymousUserRef as AnonymousUser JOIN AnonymousUser.IpAddressRef as IpAddress
 			WHERE VisitorLog.Date >= :since AND (AnonymousUser.IsBot = :no OR AnonymousUser.IsBot IS NULL)
-				AND IpAddress.CountryCode IS NOT NULL AND IpAddress.CountryCode <> ''
+				AND IpAddress.CountryCode IS NOT NULL AND IpAddress.CountryCode #application.sqlNotBlank#
 			GROUP BY IpAddress.CountryCode
 			ORDER BY COUNT(DISTINCT AnonymousUser.AnonymousUserId) DESC",
 			{ since: dateAdd("d", -int(arguments.sinceDays), variables.blog.blogNow()), no: false }, false, { maxresults: int(arguments.max) });
