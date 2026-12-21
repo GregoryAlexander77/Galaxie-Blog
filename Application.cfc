@@ -121,6 +121,17 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 					this.ormSettings.ormConfig = this.rootDirectoryPath & "config/hibernate-oracle.cfg.xml";
 				}
 			}
+			// 2026-12-21: IBM Db2 (11.5 and later): Hibernate's Db2 9.7 dialect (identity columns; booleans are SMALLINT 1 and 0).
+			if (getIniValue("databaseType") eq "db2") {
+				this.ormSettings.dialect = "org.hibernate.dialect.DB297Dialect";
+				// Lucee's ORM leaves an empty CLOB NULL there too, as on Derby.
+				if (structKeyExists(server, "lucee")) {
+					this.ormSettings.eventHandler = "models.OracleEmptyText";
+				}
+				if (not structKeyExists(server, "lucee")) {
+					this.ormSettings.ormConfig = this.rootDirectoryPath & "config/hibernate-oracle.cfg.xml";
+				}
+			}
 			// 2026-12-21: SQLite. Hibernate has no SQLite dialect of its own: it is the public domain one by gwenn (sqlite-dialect 0.2.0,
 			// for Hibernate 5.6). Adobe ColdFusion reads it from cfusion/lib; on Lucee it must be part of the ORM extension, which the
 			// blog does itself (ensureSqliteDialectOnLucee).
@@ -1757,15 +1768,17 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 		application.sqlComment = isOracle or isDerby ? '"COMMENT"' : "Comment";
 		// "X <> ''" is never true on Oracle, where empty text is NULL: there it is "X IS NOT NULL" (application.sqlNotBlank).
 		// Derby too: it refuses to compare a number with '' (Enclosure.MediaId).
-		application.sqlNotBlank = isOracle or isDerby ? "IS NOT NULL" : "<> ''";
+		// And Db2 (2026-12-21), for the same reason.
+		var isDb2 = listFindNoCase("db2", databaseType) gt 0;
+		application.sqlNotBlank = isOracle or isDerby or isDb2 ? "IS NOT NULL" : "<> ''";
 		// The day of a timestamp, as "#application.sqlDayStart#x#application.sqlDayEnd#": CAST(x AS DATE), but TRUNC(x) on Oracle, whose DATE keeps the time,
 		// and DATE(x) on SQLite, which keeps dates as text (CAST AS DATE would make a number of it).
 		var isSqlite = listFindNoCase("sqlite", databaseType) gt 0;
 		application.sqlDayStart = isOracle ? "TRUNC(" : (isSqlite ? "DATE(" : "CAST(");
 		application.sqlDayEnd = isOracle or isSqlite ? ")" : " AS DATE)";
 		// Oracle keeps empty text as NULL: HQL results are given their empty text back (models/OracleEmptyText.cfc).
-		// And on Apache Derby with Lucee, whose ORM writes an empty CLOB as NULL (2026-12-21).
-		var emptyTextIsNull = isOracle or (isDerby and structKeyExists(server, "lucee"));
+		// And on Apache Derby and IBM Db2 with Lucee, whose ORM writes an empty CLOB as NULL (2026-12-21).
+		var emptyTextIsNull = isOracle or ((isDerby or isDb2) and structKeyExists(server, "lucee"));
 		if (emptyTextIsNull) {
 			application.emptyTextObj = createObject("component", (application.modelsComponentPath ?: "models") & ".OracleEmptyText").init(getDirectoryFromPath(getCurrentTemplatePath()) & "models/entities/");
 		}

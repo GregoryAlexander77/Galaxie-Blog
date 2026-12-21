@@ -1455,7 +1455,7 @@ private struct function tableColumns(required string table) output="false" hint=
 	meta = getMetadata(q);
 	// Oracle gives every name in upper case: the package keeps Galaxie's own spelling (from the entity), as the other databases give it.
 	var spelled = {};
-	if (listFindNoCase("oracle,apacheDerby", application.databaseType ?: "")) {
+	if (listFindNoCase("oracle,apacheDerby,db2", application.databaseType ?: "")) {
 		try {
 			for (var prop in getComponentMetadata((len(application.baseProxyUrl) ? application.baseComponentPath & "." : "") & "models.entities." & arguments.table).properties ?: []) {
 				var spelling = reReplace(prop.fkcolumn ?: (prop.column ?: prop.name), "[`""]", "", "all");

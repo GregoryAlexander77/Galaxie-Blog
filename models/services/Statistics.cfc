@@ -152,6 +152,16 @@ component output="false" hint="The Statistics window's numbers: the daily summar
 			arrayAppend(result.hours, 0);
 		}
 
+		var fromWhere = "FROM VisitorLog v LEFT JOIN AnonymousUser a ON a.AnonymousUserId = v.AnonymousUserRef WHERE #where#";
+		if ((application.databaseType ?: "") eq "apacheDerby") {
+			// Apache Derby allows one COUNT(DISTINCT) in a query (2026-12-21): the bots are counted in a second one-row query, joined in.
+			q = queryExecute("
+				SELECT t.People, t.Visits, t.ReadCount, b.Bots FROM (
+					SELECT COUNT(DISTINCT CASE WHEN #people# THEN v.AnonymousUserRef END) AS People,
+					SUM(CASE WHEN #people# THEN 1 ELSE 0 END) AS Visits,
+					SUM(CASE WHEN #people# AND v.PostRef IS NOT NULL THEN 1 ELSE 0 END) AS ReadCount #fromWhere#) t,
+					(SELECT COUNT(DISTINCT CASE WHEN a.IsBot = #application.sqlTrue# THEN v.AnonymousUserRef END) AS Bots #fromWhere#) b", params, { datasource = application.dsn });
+		} else {
 		q = queryExecute("
 			SELECT
 				COUNT(DISTINCT CASE WHEN #people# THEN v.AnonymousUserRef END) AS People,
@@ -160,6 +170,7 @@ component output="false" hint="The Statistics window's numbers: the daily summar
 				COUNT(DISTINCT CASE WHEN a.IsBot = #application.sqlTrue# THEN v.AnonymousUserRef END) AS Bots
 			FROM VisitorLog v LEFT JOIN AnonymousUser a ON a.AnonymousUserId = v.AnonymousUserRef
 			WHERE #where#", params, { datasource = application.dsn });
+		}
 		result.total = { "people": val(q.People), "visits": val(q.Visits), "reads": val(q.ReadCount), "bots": val(q.Bots) };
 		if (result.total.visits eq 0) {
 			return result;
@@ -844,8 +855,8 @@ component output="false" hint="The Statistics window's numbers: the daily summar
 		var w = val(listFirst(arguments.key, "|"));
 		var h = listLen(arguments.key, "|") gt 1 ? val(listLast(arguments.key, "|")) : -1;
 		var flavor = flavorName();
-		var weekday = { "sqlServer": "((DATEDIFF(day, '19000101', v.Date) % 7) + 1)", "mySql": "(WEEKDAY(v.Date) + 1)", "postgre": "CAST(EXTRACT(ISODOW FROM v.Date) AS INT)", "oracle": "(TRUNC(v.#application.sqlDate#) - TRUNC(v.#application.sqlDate#, 'IW') + 1)", "sqlite": "(((CAST(STRFTIME('%w', v.Date) AS INTEGER) + 6) % 7) + 1)", "apacheDerby": "(MOD({fn TIMESTAMPDIFF(SQL_TSI_DAY, TIMESTAMP('1900-01-01 00:00:00'), v.#application.sqlDate#)}, 7) + 1)" };
-		var hourSql = { "sqlServer": "DATEPART(hour, v.Date)", "mySql": "HOUR(v.Date)", "postgre": "CAST(EXTRACT(HOUR FROM v.Date) AS INT)", "oracle": "EXTRACT(HOUR FROM v.#application.sqlDate#)", "sqlite": "CAST(STRFTIME('%H', v.Date) AS INTEGER)", "apacheDerby": "HOUR(v.#application.sqlDate#)" };
+		var weekday = { "sqlServer": "((DATEDIFF(day, '19000101', v.Date) % 7) + 1)", "mySql": "(WEEKDAY(v.Date) + 1)", "postgre": "CAST(EXTRACT(ISODOW FROM v.Date) AS INT)", "oracle": "(TRUNC(v.#application.sqlDate#) - TRUNC(v.#application.sqlDate#, 'IW') + 1)", "sqlite": "(((CAST(STRFTIME('%w', v.Date) AS INTEGER) + 6) % 7) + 1)", "apacheDerby": "(MOD({fn TIMESTAMPDIFF(SQL_TSI_DAY, TIMESTAMP('1900-01-01 00:00:00'), v.#application.sqlDate#)}, 7) + 1)", "db2": "DAYOFWEEK_ISO(v.Date)" };
+		var hourSql = { "sqlServer": "DATEPART(hour, v.Date)", "mySql": "HOUR(v.Date)", "postgre": "CAST(EXTRACT(HOUR FROM v.Date) AS INT)", "oracle": "EXTRACT(HOUR FROM v.#application.sqlDate#)", "sqlite": "CAST(STRFTIME('%H', v.Date) AS INTEGER)", "apacheDerby": "HOUR(v.#application.sqlDate#)", "db2": "HOUR(v.Date)" };
 		var days = [ "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday" ];
 		var result = { "title": "", "note": "" };
 		if (w lt 1 or w gt 7 or h lt 0 or h gt 23 or not structKeyExists(weekday, flavor)) {
