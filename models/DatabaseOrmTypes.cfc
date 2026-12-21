@@ -57,7 +57,9 @@ component displayname="DatabaseOrmTypes" output="false" hint="Sets the long text
 		"postgre": { generator: "identity", foldCase: "lower" },
 		// 2026-12-21: Oracle 12c and later have identity columns too, and fold names to upper case. Date and Comment stay reserved
 		// words there, so plain SQL names them "DATE" and "COMMENT" in quotes (application.sqlDate, application.sqlComment).
-		"oracle": { generator: "identity", foldCase: "upper", longText: 4000 }
+		// Oracle's ids come from one sequence, GALAXIE_SEQ, which is also each id column's default for plain SQL inserts (DatabaseUpdater.cfc
+		// ensureOracleIds): Adobe ColdFusion's connection can't hand back an Oracle identity column's new value to Hibernate.
+		"oracle": { generator: "sequence", sequence: "GALAXIE_SEQ", foldCase: "upper", longText: 4000 }
 	};
 
 	// SQL keywords that Hibernate quotes (the SQL standard's reserved words and PostgreSQL's own), as table or column names.
@@ -205,6 +207,11 @@ component displayname="DatabaseOrmTypes" output="false" hint="Sets the long text
 			changed = statement;
 			if (reFindNoCase('\bfieldtype="id"', changed) and len(arguments.rules.generator)) {
 				changed = reReplaceNoCase(changed, '\bgenerator="native"', 'generator="#arguments.rules.generator#"');
+				if (structKeyExists(arguments.rules, "sequence") and not reFindNoCase('\bsequence="', changed)) {
+					// (an entity written for identity before, on a test blog, gets the sequence too)
+					changed = reReplaceNoCase(changed, '\bgenerator="identity"', 'generator="#arguments.rules.generator#"');
+					changed = reReplace(changed, '\s*;$', ' sequence="#arguments.rules.sequence#";');
+				}
 			}
 			for (attributeName in ["column", "fkcolumn", "inversejoincolumn", "linktable"]) {
 				value = reMatchNoCase('\b#attributeName#="(?:[^"]|"")*"', changed);

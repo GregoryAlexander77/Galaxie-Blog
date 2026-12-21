@@ -872,6 +872,10 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 				installedNow = getProfileString(application.blogIniPath, "default", "installed");
 				if (variables.reinstallDb or not ((structKeyExists(application, "starterDataInserted") and application.starterDataInserted) or (isBoolean(installedNow) and installedNow))) {
 					request.blogJustInstalled = true;
+					if (application.databaseType eq "oracle") {
+						// Oracle: the ids number themselves before the starter data goes in (DatabaseUpdater.cfc ensureOracleIds).
+						createObject("component", application.databaseUpdaterComponentPath).init(this.rootDirectoryPath, getBlogIniPath()).ensureOracleIds();
+					}
 					include "#getBaseUrl()#/installer/insertData.cfm";
 					application.starterDataInserted = true;
 				} else {
@@ -1293,6 +1297,10 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 		once per application start (application.contentIndexesChecked), not on every page. */
 		if (not structKeyExists(application, "contentIndexesChecked") and isBoolean(application.installed ?: "") and application.installed) {
 			application.contentIndexesChecked = true;
+			// Oracle: the id columns of tables made since the last start number themselves too (DatabaseUpdater.cfc ensureOracleIds).
+			if (application.databaseType eq "oracle") {
+				application.databaseUpdater.ensureOracleIds();
+			}
 			try {
 				if (application.events.getSetting(0, "contentIndexes", "") neq "1") {
 					if (application.databaseUpdater.ensureContentIndexes() eq 0) {
