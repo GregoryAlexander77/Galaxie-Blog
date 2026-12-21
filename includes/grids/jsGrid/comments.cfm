@@ -299,7 +299,7 @@
 							createAdminInterfaceWindow(126, item.CommentId);
 						});
 						<!--- Open (2026-12-21, owner: a way to get to the comment itself): the comment on its post, in a new tab. Only when visitors can see it (models/services/Comments.cfc getShownLink). --->
-						var buttons = $('<span style="white-space: nowrap;"></span>').append(edit, " ", reply);
+						var buttons = $('<span style="<cfif session.isMobile>display: block; line-height: 2.6;<cfelse>white-space: nowrap;</cfif>"></span>').append(edit, " ", reply);
 						if (item.CommentLink) {
 							buttons.append(" ", $('<a class="k-button normalFontWeight" target="_blank" rel="noopener" title="See this comment on its post, in a new tab"><i class="fas fa-external-link-alt"<cfif not session.isMobile> style="margin-right: 7px"</cfif>></i><cfif not session.isMobile>Open</cfif></a>').attr("href", item.CommentLink).on("click", function(e) { e.stopPropagation(); }));
 						}
