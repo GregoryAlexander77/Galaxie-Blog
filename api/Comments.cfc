@@ -1606,7 +1606,10 @@ remote function getCommentReactions(any postId="0") returnformat="json" output="
 
 				// Update the database.
 				// Load the comment entity.
+				// An old comment with no Approved value counts as approved. Saving it would write false (2026-12-21), so it stayed off the post when it was brought back.
+				local.noApprovedValue = application.blog.comments.hasNoApprovedValue(val(commentId));
 				CommentDbObj = entityLoad("Comment", { CommentId = commentId }, "true" );
+				if (local.noApprovedValue) { CommentDbObj.setApproved(true); }
 				// Set the remove column to true
 				CommentDbObj.setRemove(1);
 				// Save it
@@ -1662,7 +1665,10 @@ remote function getCommentReactions(any postId="0") returnformat="json" output="
 
 			// Update the database.
 			// Load the comment entity.
+			// An old comment with no Approved value counts as approved. Saving it would write false (2026-12-21), so it stayed off the post when it was brought back.
+			local.noApprovedValue = application.blog.comments.hasNoApprovedValue(val(arguments.commentId));
 			CommentDbObj = entityLoad("Comment", { CommentId = arguments.commentId }, "true" );
+			if (local.noApprovedValue) { CommentDbObj.setApproved(true); }
 			// Set the remove column to true
 			CommentDbObj.setRemove(1);
 			// Save it

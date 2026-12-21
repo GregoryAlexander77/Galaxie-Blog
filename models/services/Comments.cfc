@@ -56,8 +56,11 @@ component displayName="Comments" output="true" hint="Comments, replies, moderati
 	}
 
 	public boolean function countsAsApproved(required any comment hint="A row from getComment or getComments") output="false" hint="Approved, or an old comment with no Approved value, which is on the page like an approved one (publicOnly in getComments; 2026-12-21, owner)." {
-		var value = structKeyExists(arguments.comment, "Approved") ? (arguments.comment["Approved"] ?: "") : "";
-		return isBoolean(value) ? (value ? true : false) : true;
+		// Not with ?: here: on Adobe ColdFusion that takes a false for no value, and a waiting comment would count as approved.
+		if (not structKeyExists(arguments.comment, "Approved") or isNull(arguments.comment["Approved"]) or not isBoolean(arguments.comment["Approved"])) {
+			return true;
+		}
+		return arguments.comment["Approved"] ? true : false;
 	}
 
 	public boolean function hasNoApprovedValue(required numeric commentId) output="false" hint="Whether it's an old comment with no Approved value (2026-12-21). Asked of the database: on Adobe ColdFusion the entity's getApproved() says false for it. Ask before loading or changing the entity, as this can flush it." {

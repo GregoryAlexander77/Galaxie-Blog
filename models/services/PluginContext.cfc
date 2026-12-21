@@ -337,6 +337,9 @@ component displayName="PluginContext" output="false" hint="What a plugin gets fr
 	 * name, website, approved, removed, byAdmin (written by someone signed in to the admin site), date }, or {} when there is none.
 	 */
 	public struct function getComment(required numeric commentId) output="false" {
+		// An old comment with no Approved value is on the page, so it counts as approved (2026-12-21). Asked first: on Adobe ColdFusion
+		// reading getApproved() makes it false, and the next save in the request would write that.
+		var noApprovedValue = application.blog.comments.hasNoApprovedValue(int(val(arguments.commentId)));
 		var comment = entityLoadByPK("Comment", javaCast("int", int(val(arguments.commentId))));
 		var commenter = "";
 		if (isNull(comment)) {
@@ -351,7 +354,7 @@ component displayName="PluginContext" output="false" hint="What a plugin gets fr
 			"html": application.Udf.formatComment(toString(comment.getCommentString() ?: "")),
 			"name": isNull(commenter) ? "" : toString(commenter.getFullName() ?: ""),
 			"website": isNull(commenter) ? "" : toString(commenter.getWebsite() ?: ""),
-			"approved": isBoolean(comment.getApproved() ?: "") and comment.getApproved(),
+			"approved": noApprovedValue or (isBoolean(comment.getApproved() ?: "") and comment.getApproved()),
 			"removed": isBoolean(comment.getRemove() ?: "") and comment.getRemove(),
 			"byAdmin": not isNull(comment.getUserRef()),
 			"date": comment.getDatePosted()
@@ -362,6 +365,8 @@ component displayName="PluginContext" output="false" hint="What a plugin gets fr
 	 * @hint Changes a comment's text (plain text, as for addComment). backToModeration: it stops showing until it's approved again.
 	 */
 	public boolean function changeComment(required numeric commentId, required string text, boolean backToModeration = false) output="false" {
+		// Saving an old comment with no Approved value would write false and take it off the page (2026-12-21).
+		var noApprovedValue = application.blog.comments.hasNoApprovedValue(int(val(arguments.commentId)));
 		var comment = entityLoadByPK("Comment", javaCast("int", int(val(arguments.commentId))));
 		if (isNull(comment)) {
 			return false;
@@ -370,6 +375,8 @@ component displayName="PluginContext" output="false" hint="What a plugin gets fr
 			comment.setCommentString(encodeForHTML(arguments.text));
 			if (arguments.backToModeration) {
 				comment.setApproved(false);
+			} else if (noApprovedValue) {
+				comment.setApproved(true);
 			}
 			entitySave(comment);
 		}
@@ -383,12 +390,17 @@ component displayName="PluginContext" output="false" hint="What a plugin gets fr
 	 * @hint Takes a comment off the page (it is marked removed, as the comment window does).
 	 */
 	public boolean function removeComment(required numeric commentId) output="false" {
+		// Saving an old comment with no Approved value would write false, and it stayed off the page when it was brought back (2026-12-21).
+		var noApprovedValue = application.blog.comments.hasNoApprovedValue(int(val(arguments.commentId)));
 		var comment = entityLoadByPK("Comment", javaCast("int", int(val(arguments.commentId))));
 		if (isNull(comment)) {
 			return false;
 		}
 		transaction {
 			comment.setRemove(true);
+			if (noApprovedValue) {
+				comment.setApproved(true);
+			}
 			entitySave(comment);
 		}
 		try {
