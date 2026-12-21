@@ -115,6 +115,10 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 			if (getIniValue("databaseType") eq "sqlite") {
 				this.ormSettings.dialect = "org.sqlite.hibernate.dialect.SQLiteDialect";
 				this.ormSettings.ormConfig = this.rootDirectoryPath & "config/hibernate-sqlite.cfg.xml";
+				// Adobe ColdFusion doesn't pass that file's setting on to Hibernate, which also reads it from the Java system properties.
+				if (not structKeyExists(server, "lucee") and isNull(createObject("java", "java.lang.System").getProperty("hibernate.hbm2ddl.jdbc_metadata_extraction_strategy"))) {
+					createObject("java", "java.lang.System").setProperty("hibernate.hbm2ddl.jdbc_metadata_extraction_strategy", "individually");
+				}
 				if (structKeyExists(server, "lucee")) {
 					ensureSqliteDialectOnLucee();
 				}
