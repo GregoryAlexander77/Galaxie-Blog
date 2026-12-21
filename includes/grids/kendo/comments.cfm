@@ -37,9 +37,9 @@
 	<a href="javascript:createAdminInterfaceWindow(2, #: CommentId #);" rel="noopener noreferrer">#: truncateWithEllipses(commentPreviewText(Comment), <cfif session.isMobile>25<cfelse>200</cfif>) #</a>
 </script>
 
-<!--- Open (2026-12-21, owner: a way to get to the comment itself): the comment on its post, in a new tab. CommentLink is empty when visitors can't see the comment (models/services/Comments.cfc getShownLink). --->
+<!--- Open (2026-12-21, owner: a way to get to the comment itself): the comment on its post, in a new tab. CommentLink is empty when visitors can't see the comment (models/services/Comments.cfc getShownLink). The mousedown stays out of the grid: the grid scrolls a row that is partly out of view, and the click then missed the button. --->
 <script type="text/x-kendo-template" id="commentLinkTemplate">
-	# if (CommentLink) { #<a class="k-button normalFontWeight" href="#: CommentLink #" target="_blank" rel="noopener" title="See this comment on its post, in a new tab"><i class="fas fa-external-link-alt" style="margin-right: 7px"></i>Open</a># } else { #<span title="Visitors can't see this comment: it isn't approved, or its post isn't showing it">Not showing</span># } #
+	# if (CommentLink) { #<a class="k-button normalFontWeight" href="#: CommentLink #" target="_blank" rel="noopener" onmousedown="event.stopPropagation()" title="See this comment on its post, in a new tab"><i class="fas fa-external-link-alt" style="margin-right: 7px"></i>Open</a># } else { #<span title="Visitors can't see this comment: it isn't approved, or its post isn't showing it">Not showing</span># } #
 </script>
 
 <script>
@@ -151,7 +151,7 @@
 				field: "Comment",
 				title: "Comment",
 				filterable: true,
-				width: "<cfif session.isMobile>45<cfelse>30</cfif>%",
+				width: "<cfif session.isMobile>45<cfelse>28</cfif>%",
 				template: kendo.template($("#commentTemplate").html())
 			}, {
 				field: "Approved",
@@ -164,7 +164,7 @@
 				filterable: false,
 				sortable: false,
 				groupable: false,
-				width: "115px",
+				width: "145px",
 				template: kendo.template($("#commentLinkTemplate").html())</cfif>
 			}, {
 				command: [

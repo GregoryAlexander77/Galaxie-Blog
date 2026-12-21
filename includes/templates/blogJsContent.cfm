@@ -2544,8 +2544,10 @@
 			var offsetDiff = Math.abs(toObj.top - fromObj.top);
 
 			var speed = (offsetDiff * animateSpeed) / 1000;
+			// Below the menu bar that stays at the top (#fixedNavHeader), which used to cover the comment's first line (2026-12-21).
+			var barHeight = $("#fixedNavHeader").outerHeight() || 0;
 			$("html,body").animate({
-				scrollTop: toOffset.top
+				scrollTop: Math.max(toOffset.top - barHeight - 10, 0)
 			}, animateSpeed);
 		}//..function anchorScroll(fromObj, toObj, animateSpeed) {
 

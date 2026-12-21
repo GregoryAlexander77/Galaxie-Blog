@@ -287,7 +287,8 @@
 					filtering: false,
 					editing: false,
 					inserting: false,
-					width: (pageWidth*(<cfif session.isMobile>14<cfelse>22</cfif>/100)),
+					<!--- Never narrower than its three buttons (2026-12-21). --->
+					width: <cfif session.isMobile>(pageWidth*(14/100))<cfelse>Math.max(pageWidth*(24/100), 250)</cfif>,
 					itemTemplate: function(value, item) {
 						var edit = $('<button type="button" class="k-button normalFontWeight" title="Change what this comment says (a typo, a code block, a link)"><i class="fas fa-pen"<cfif not session.isMobile> style="margin-right: 7px"</cfif>></i><cfif not session.isMobile>Edit</cfif></button>').on("click", function(e) {
 							e.stopPropagation();
@@ -307,7 +308,7 @@
 				},
 				{
 					type: "control",
-					width: (pageWidth*(14/100)),
+					width: (pageWidth*(<cfif session.isMobile>14<cfelse>11</cfif>/100)),
 				}
 
 				]
