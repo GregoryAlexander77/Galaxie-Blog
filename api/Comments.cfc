@@ -1443,6 +1443,8 @@ remote function getCommentReactions(any postId="0") returnformat="json" output="
 		Data = application.blog.comments.getComments(argumentCollection = local.getCommentsArgs);
 		// Where each comment is on the blog, for the grids' Open button (2026-12-21). Empty when visitors can't see it.
 		for (local.commentRow in Data) {
+			// An old comment with no Approved value is on the post, so it shows as approved.
+			local.commentRow["Approved"] = application.blog.comments.countsAsApproved(local.commentRow);
 			local.commentRow["CommentLink"] = application.blog.comments.getShownLink(local.commentRow);
 		}
 
@@ -1506,8 +1508,10 @@ remote function getCommentReactions(any postId="0") returnformat="json" output="
 
 			// Update the database.
 			// Load the comment entity.
+			// An old comment with no Approved value was on the page already (2026-12-21).
+			local.wasApproved = application.blog.comments.hasNoApprovedValue(arguments.commentId);
 			CommentDbObj = entityLoad("Comment", { CommentId = arguments.commentId }, "true" );
-			local.wasApproved = CommentDbObj.getApproved() eq true;
+			local.wasApproved = local.wasApproved or CommentDbObj.getApproved() eq true;
 			// Set the approved column
 			CommentDbObj.setApproved( "#arguments.approved#" );
 			// Save it
@@ -1882,9 +1886,11 @@ remote function getCommentReactions(any postId="0") returnformat="json" output="
 		transaction {
 			for (local.row in thisStruct) {
 				if (isStruct(local.row) and structKeyExists(local.row, "CommentId") and isNumeric(local.row["CommentId"]) and structKeyExists(local.row, "Approved") and isBoolean(local.row["Approved"])) {
+					// An old comment with no Approved value was on the page already (2026-12-21).
+					local.wasApproved = application.blog.comments.hasNoApprovedValue(val(local.row["CommentId"]));
 					local.commentEntity = entityLoad("Comment", { CommentId = local.row["CommentId"] }, true);
 					if (not isNull(local.commentEntity)) {
-						local.wasApproved = local.commentEntity.getApproved() eq true;
+						local.wasApproved = local.wasApproved or local.commentEntity.getApproved() eq true;
 						local.commentEntity.setApproved(local.row["Approved"] ? true : false);
 						entitySave(local.commentEntity);
 						if (local.row["Approved"] and not local.wasApproved) { arrayAppend(local.justApproved, val(local.row["CommentId"])); }
@@ -1956,6 +1962,9 @@ remote function getCommentReactions(any postId="0") returnformat="json" output="
 			rows = application.blog.comments.getComments(new = "1");
 		} else {
 			rows = application.blog.comments.getComments();
+		}
+		for (local.exportRow in rows) {
+			local.exportRow["Approved"] = application.blog.comments.countsAsApproved(local.exportRow);
 		}
 		exporter = createObject("component", application.modelsComponentPath & ".ExcelExport");
 		exporter.send(exporter.build(rows, [

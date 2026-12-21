@@ -48,7 +48,20 @@ component displayName="Comments" output="true" hint="Comments, replies, moderati
 			}
 			if (application.oracleEmptyText ?: false) { Data = application.emptyTextObj.fix(Data); }
 		}
+		// An old comment with no Approved value is on the page, so it counts as approved (2026-12-21, owner).
+		for (var row in Data) {
+			row["Approved"] = countsAsApproved(row);
+		}
 		return Data;
+	}
+
+	public boolean function countsAsApproved(required any comment hint="A row from getComment or getComments") output="false" hint="Approved, or an old comment with no Approved value, which is on the page like an approved one (publicOnly in getComments; 2026-12-21, owner)." {
+		var value = structKeyExists(arguments.comment, "Approved") ? (arguments.comment["Approved"] ?: "") : "";
+		return isBoolean(value) ? (value ? true : false) : true;
+	}
+
+	public boolean function hasNoApprovedValue(required numeric commentId) output="false" hint="Whether it's an old comment with no Approved value (2026-12-21). Asked of the database: on Adobe ColdFusion the entity's getApproved() says false for it. Ask before loading or changing the entity, as this can flush it." {
+		return val(ormExecuteQuery("SELECT count(c.CommentId) FROM Comment c WHERE c.CommentId = :commentId AND c.Approved IS NULL", { commentId: javacast("int", arguments.commentId) }, true)) gt 0;
 	}
 
 	public string function getShownLink(required any comment hint="A row from getComment or getComments") output="false" hint="The address of a comment on its post (the post's link, then the number sign, c and the comment's id), for the admin's 'On the post' buttons (2026-12-21, owner). Empty when visitors can't see it: not approved, hidden, spam or removed, or its post or page doesn't show it." {
@@ -197,8 +210,10 @@ component displayName="Comments" output="true" hint="Comments, replies, moderati
 				}
 			}
 			if (structKeyExists(arguments, "approved") and len(arguments.approved)) {
-				writeOutput(" AND Comment.Approved = ");
+				writeOutput(" AND (Comment.Approved = ");
 				cfqueryparam(value=arguments.approved, cfsqltype="cf_sql_bit", maxlength="35");
+				// Old comments with no value count as approved (2026-12-21).
+				writeOutput((isBoolean(arguments.approved) and arguments.approved) ? " OR Comment.Approved IS NULL)" : ")");
 			}
 			if (structKeyExists(arguments, "moderated") and len(arguments.moderated)) {
 				writeOutput(" AND Comment.Moderated = ");
@@ -1170,6 +1185,8 @@ component displayName="Comments" output="true" hint="Comments, replies, moderati
 		if (not len(arguments.commentId) and (not arguments.moderated or application.Udf.isLoggedIn())) {
 			arguments.approved = 1;
 		}
+		// An old comment with no Approved value is on the page: saving it isn't approving it, so no emails (2026-12-21).
+		local.noApprovedValue = isNumeric(arguments.commentId) and hasNoApprovedValue(val(arguments.commentId));
 		transaction {
 			// **********************************************************************************************
 			// Save the user or commenter
@@ -1241,7 +1258,7 @@ component displayName="Comments" output="true" hint="Comments, replies, moderati
 			CommentDbObj.setSubscribe(arguments.subscribe);
 			CommentDbObj.setModerated(arguments.moderated);
 			// Whether it was approved before this save (2026-11-22), so the post's subscribers are only emailed when it is just approved.
-			local.wasApproved = not isNull(CommentDbObj.getApproved()) and isBoolean(CommentDbObj.getApproved()) and CommentDbObj.getApproved();
+			local.wasApproved = local.noApprovedValue or (not isNull(CommentDbObj.getApproved()) and isBoolean(CommentDbObj.getApproved()) and CommentDbObj.getApproved());
 			CommentDbObj.setApproved(arguments.approved);
 			CommentDbObj.setSpam(arguments.spam);
 			// Spam is removed too (2026-12-20): the update below does it for all of the person's comments, but on Lucee this comment's own save came after it.
