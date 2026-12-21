@@ -32,6 +32,34 @@ component displayName="OracleEmptyText" output="false" hint="Oracle only (2026-1
 		for (name in nonText) {
 			structDelete(variables.textNames, name);
 		}
+		// The names HQL gives text values in "select new Map(...)" ("Commenter.Website as CommenterWebsite"), read from Galaxie's code.
+		var aliases = {};
+		var aliasNonText = {};
+		var match = "";
+		var root = reReplace(replace(arguments.entityDirectory, "\", "/", "all"), "/models/entities/?$", "/");
+		for (filePath in directoryList(root, true, "path", "*.cf*")) {
+			if (reFindNoCase("[\\/](tools|node_modules|common[\\/]libs)[\\/]", filePath)) {
+				continue;
+			}
+			source = fileRead(filePath, "utf-8");
+			if (not findNoCase(" as ", source)) {
+				continue;
+			}
+			for (match in reMatchNoCase("\b\w+\.\w+\s+as\s+\w+", source)) {
+				name = reReplaceNoCase(match, "^\w+\.(\w+)\s+as\s+(\w+)$", "\1");
+				column = reReplaceNoCase(match, "^\w+\.(\w+)\s+as\s+(\w+)$", "\2");
+				if (structKeyExists(variables.textNames, name)) {
+					aliases[column] = true;
+				} else if (structKeyExists(nonText, name)) {
+					aliasNonText[column] = true;
+				}
+			}
+		}
+		for (name in aliases) {
+			if (not structKeyExists(aliasNonText, name) and not structKeyExists(nonText, name)) {
+				variables.textNames[name] = true;
+			}
+		}
 		return this;
 	}
 
