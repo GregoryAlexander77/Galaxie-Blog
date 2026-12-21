@@ -932,7 +932,7 @@ component displayname="DatabaseUpdater" output="false" hint="Brings an existing 
 		}
 		if (queryExecute("SELECT COUNT(*) AS Found FROM USER_SEQUENCES WHERE SEQUENCE_NAME = :name", { name: { value: sequenceName, cfsqltype: "cf_sql_varchar" } }, { datasource: application.dsn }).Found eq 0) {
 			try {
-				queryExecute("CREATE SEQUENCE #sequenceName# START WITH #int(max(1, arguments.startWith))# INCREMENT BY 1", {}, { datasource: application.dsn });
+				queryExecute("CREATE SEQUENCE #sequenceName# START WITH #int(max(1, arguments.startWith))# INCREMENT BY 1 NOCACHE", {}, { datasource: application.dsn });
 			} catch (database cfcatch) {
 				// Made at the same moment by the ORM or another request.
 			}
@@ -965,10 +965,10 @@ component displayname="DatabaseUpdater" output="false" hint="Brings an existing 
 					top = val(queryExecute('SELECT MAX("#q.COLUMN_NAME#") AS Top FROM "#q.TABLE_NAME#"', {}, { datasource: application.dsn }).Top);
 					ensureOracleSequence(q.TABLE_NAME, top + 1);
 					queryExecute('ALTER TABLE "#q.TABLE_NAME#" MODIFY ("#q.COLUMN_NAME#" DEFAULT #sequenceName#.NEXTVAL)', {}, { datasource: application.dsn });
-					// A sequence the ORM made before its table had rows put in with their own ids is moved past them.
-					if (top gt 0 and val(queryExecute("SELECT #sequenceName#.NEXTVAL AS Nxt FROM DUAL", {}, { datasource: application.dsn }).Nxt) lte top) {
-						queryExecute("ALTER SEQUENCE #sequenceName# RESTART START WITH #int(top) + 1#", {}, { datasource: application.dsn });
-					}
+					// The sequence starts just past the table's ids (at 1 for an empty table: the starter data points at rows by their ids), and
+					// keeps no cache, whose unused numbers Oracle drops (the ORM's sequences had jumped to 21 by the time the starter data went in).
+					queryExecute("ALTER SEQUENCE #sequenceName# RESTART START WITH #int(top) + 1#", {}, { datasource: application.dsn });
+					queryExecute("ALTER SEQUENCE #sequenceName# NOCACHE", {}, { datasource: application.dsn });
 					changed++;
 				} catch (database cfcatch) {
 					addToLog("Oracle: the id of #q.TABLE_NAME# could not number itself: #cfcatch.message#");
