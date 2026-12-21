@@ -103,7 +103,7 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 			if (getIniValue("databaseType") eq "oracle") {
 				this.ormSettings.dialect = "org.hibernate.dialect.Oracle12cDialect";
 				// Oracle keeps empty text as NULL: the entities it loads get their empty text back (models/OracleEmptyText.cfc).
-				this.ormSettings.eventHandler = "models.OracleEmptyText";
+				this.ormSettings.eventHandler = structKeyExists(server, "lucee") ? "models.OracleEmptyText" : "models.OracleEmptyTextAcf";
 			}
 			// Allow ColdFusion to update and create the tables when they do not already exist. Use none *only* if you are migrating between ColdFusion and Lucee
 			this.ormSettings.dbcreate = "update"; // update
