@@ -22,7 +22,11 @@ under a comment visitors can't see would answer nothing on the page. --->
 	if (arrayLen(crComment)) {
 		crRow = crComment[1];
 		crApproved = crRow["Approved"] eq true;
-		crPostUrl = application.blog.makeLink(crRow["PostId"]);
+		// The comment itself on the post when visitors can see it (2026-12-21), otherwise the post.
+		crPostUrl = application.blog.comments.getShownLink(crRow);
+		if (not len(crPostUrl)) {
+			crPostUrl = application.blog.makeLink(crRow["PostId"]);
+		}
 	}
 </cfscript>
 </cfsilent>

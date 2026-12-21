@@ -14,7 +14,7 @@
 	<script type="text/javascript" src="#application.baseUrl#/assets/libs/dayjs/dayjs.min.js"></script>
 	</cfoutput><!--- Font Awesome: the admin page already loads 6.7.2 (head.cfm), and 6 still answers to the 4.x name "FontAwesome" used by the buttons below, so the old 4.7 link from stackpath.bootstrapcdn.com is gone (2026-11-11). --->
 	
-	<p>All columns are sortable and most are searchable. To search, enter the search term on top of the column and click the search link at the right of the page. You can also approve a comment by clicking the edit icon, selecting the comment that you wish to approve, and click on the update checkmark on the right of the page. Additionally, you can view or edit the comment or post details by clicking on one of the links, change what a comment says with its Edit button (a typo, a code block or a link), or answer a comment with its Reply button. Comments from people on your <a href="javascript:createAdminInterfaceWindow(125);">Trusted Commenters</a> list appear without waiting for approval.</p>
+	<p>All columns are sortable and most are searchable. To search, enter the search term on top of the column and click the search link at the right of the page. You can also approve a comment by clicking the edit icon, selecting the comment that you wish to approve, and click on the update checkmark on the right of the page. Additionally, you can view or edit the comment or post details by clicking on one of the links, change what a comment says with its Edit button (a typo, a code block or a link), answer a comment with its Reply button, or see it on its post with its Open button. Comments from people on your <a href="javascript:createAdminInterfaceWindow(125);">Trusted Commenters</a> list appear without waiting for approval.</p>
 	
 	<style>
 		body {
@@ -221,6 +221,10 @@
 					}
 				},
 			},
+			<!--- After approving or unapproving a comment, the fresh rows, so its Open button follows (2026-12-21). --->
+			onItemUpdated: function(args) {
+				args.grid.loadData();
+			},
 			<!--- Fields --->
 			fields: [
 				{ 
@@ -246,7 +250,7 @@
 					type: "textarea",
 					title: "Comment",
 					editing: false,
-					width: (pageWidth*(<cfif session.isMobile>24<cfelse>26</cfif>/100)),
+					width: (pageWidth*(<cfif session.isMobile>24<cfelse>20</cfif>/100)),
 					itemTemplate: function(value, item) {
 						<!--- Shown as plain text (2026-12-19): it used to be inserted as HTML, so markup in an edited comment ran for every admin who opened this grid. --->
 					  	return $('<a></a>').attr("href", "javascript:createAdminInterfaceWindow(2, " + parseInt(item.CommentId, 10) + ");").text(cleanCommentString(value || ""));
@@ -283,7 +287,7 @@
 					filtering: false,
 					editing: false,
 					inserting: false,
-					width: (pageWidth*(<cfif session.isMobile>10<cfelse>16</cfif>/100)),
+					width: (pageWidth*(<cfif session.isMobile>14<cfelse>22</cfif>/100)),
 					itemTemplate: function(value, item) {
 						var edit = $('<button type="button" class="k-button normalFontWeight" title="Change what this comment says (a typo, a code block, a link)"><i class="fas fa-pen"<cfif not session.isMobile> style="margin-right: 7px"</cfif>></i><cfif not session.isMobile>Edit</cfif></button>').on("click", function(e) {
 							e.stopPropagation();
@@ -293,7 +297,12 @@
 							e.stopPropagation();
 							createAdminInterfaceWindow(126, item.CommentId);
 						});
-						return $('<span style="white-space: nowrap;"></span>').append(edit, " ", reply);
+						<!--- Open (2026-12-21, owner: a way to get to the comment itself): the comment on its post, in a new tab. Only when visitors can see it (models/services/Comments.cfc getShownLink). --->
+						var buttons = $('<span style="white-space: nowrap;"></span>').append(edit, " ", reply);
+						if (item.CommentLink) {
+							buttons.append(" ", $('<a class="k-button normalFontWeight" target="_blank" rel="noopener" title="See this comment on its post, in a new tab"><i class="fas fa-external-link-alt"<cfif not session.isMobile> style="margin-right: 7px"</cfif>></i><cfif not session.isMobile>Open</cfif></a>').attr("href", item.CommentLink).on("click", function(e) { e.stopPropagation(); }));
+						}
+						return buttons;
 					}
 				},
 				{

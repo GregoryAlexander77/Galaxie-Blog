@@ -1434,6 +1434,10 @@ remote function getCommentReactions(any postId="0") returnformat="json" output="
 			local.getCommentsArgs.approved = arguments.approved;
 		}
 		Data = application.blog.comments.getComments(argumentCollection = local.getCommentsArgs);
+		// Where each comment is on the blog, for the grids' Open button (2026-12-21). Empty when visitors can't see it.
+		for (local.commentRow in Data) {
+			local.commentRow["CommentLink"] = application.blog.comments.getShownLink(local.commentRow);
+		}
 
 		// Return the data as a json object.
 		local.jsonArgs = {

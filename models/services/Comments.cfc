@@ -17,6 +17,11 @@ component displayName="Comments" output="true" hint="Comments, replies, moderati
 					Post.PostUuid as PostUuid,
 					Post.Title as PostTitle,
 					Post.PostAlias as PostAlias,
+					Post.IsPage as IsPage,
+					Post.AllowComment as AllowComment,
+					Post.DatePosted as PostDatePosted,
+					Post.Released as PostReleased,
+					Post.Remove as PostRemoved,
 					Comment.CommentUuid as CommentUuid,
 					Comment.CommentString as Comment,
 					User.UserName as UserName,
@@ -44,6 +49,26 @@ component displayName="Comments" output="true" hint="Comments, replies, moderati
 			if (application.oracleEmptyText ?: false) { Data = application.emptyTextObj.fix(Data); }
 		}
 		return Data;
+	}
+
+	public string function getShownLink(required any comment hint="A row from getComment or getComments") output="false" hint="The address of a comment on its post (the post's link and #chr(35)#c50), for the admin's 'On the post' buttons (2026-12-21, owner). Empty when visitors can't see it: not approved, hidden, spam or removed, or its post or page doesn't show it." {
+		var row = arguments.comment;
+		// A value that was never saved is missing or empty. Old comments with no Approved value are shown on the post (publicOnly in getComments).
+		var isOn = function(name, whenEmpty) {
+			var value = structKeyExists(row, name) ? row[name] : "";
+			return isBoolean(value) ? (value ? true : false) : whenEmpty;
+		};
+		if (not isOn("Approved", true) or isOn("Hide", false) or isOn("Spam", false) or isOn("Remove", false)) {
+			return "";
+		}
+		if (not isOn("PostReleased", false) or isOn("PostRemoved", false) or not structKeyExists(row, "PostDatePosted") or not isDate(row["PostDatePosted"])) {
+			return "";
+		}
+		// A page only lists its comments while commenting is on (blogContentHtml.cfm).
+		if (isOn("IsPage", false) and not isOn("AllowComment", false)) {
+			return "";
+		}
+		return variables.blog.makeLink(isPage = isOn("IsPage", false), postAlias = row["PostAlias"] ?: "", datePosted = row["PostDatePosted"], commentId = row["CommentId"]);
 	}
 
 	public array function getCommentByDate(required string datePosted) output="false" hint="Gets a specific comment by the date including milliseconds." {
@@ -114,6 +139,9 @@ component displayName="Comments" output="true" hint="Comments, replies, moderati
 				Post.Title as PostTitle,
 				Post.AllowComment as AllowComment,
 				Post.PostAlias as PostAlias,
+				Post.DatePosted as PostDatePosted,
+				Post.Released as PostReleased,
+				Post.Remove as PostRemoved,
 				Comment.CommentUuid as CommentUuid,
 				Comment.CommentString as Comment,
 				User.UserName as UserName,

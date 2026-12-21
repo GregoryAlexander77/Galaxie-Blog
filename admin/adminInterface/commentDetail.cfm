@@ -1,5 +1,7 @@
 	<!--- Get the comment --->
 	<cfset getComment = application.blog.comments.getComment(URL.optArgs)>
+	<!--- Where the comment is on its post; empty when visitors can't see it (2026-12-21). --->
+	<cfset commentShownLink = application.blog.comments.getShownLink(getComment[1])>
 	<!---<cfdump var="#getComment#">--->		
 	
 	<!---********************* Comment Detail editor *********************--->
@@ -195,6 +197,8 @@
 				<button id="commentDetailSubmit" class="k-button k-primary" type="button">Submit</button>
 				<!--- Reply (2026-11-07): answer this comment in its own window (126). --->
 				<button class="k-button" type="button" onclick="createAdminInterfaceWindow(126, <cfoutput>#val(URL.optArgs)#</cfoutput>);">Reply</button>
+				<!--- The comment itself, on its post (2026-12-21, owner). --->
+				<cfif len(commentShownLink)><a class="k-button" href="#encodeForHtmlAttribute(commentShownLink)#" target="_blank" rel="noopener" title="See this comment on its post, in a new tab"><i class="fas fa-external-link-alt" style="margin-right: 7px"></i>Open on the post</a><cfelse><span class="k-form-hint">Not showing on the post: it isn't approved, or its post isn't showing it.</span></cfif>
 			</td>
 		  </tr>
 		</table>
@@ -365,6 +369,8 @@
 				<button id="commentDetailSubmit" class="k-button k-primary" type="button">Submit</button>
 				<!--- Reply (2026-11-07): answer this comment in its own window (126). --->
 				<button class="k-button" type="button" onclick="createAdminInterfaceWindow(126, <cfoutput>#val(URL.optArgs)#</cfoutput>);">Reply</button>
+				<!--- The comment itself, on its post (2026-12-21, owner). --->
+				<cfif len(commentShownLink)><a class="k-button" href="#encodeForHtmlAttribute(commentShownLink)#" target="_blank" rel="noopener" title="See this comment on its post, in a new tab"><i class="fas fa-external-link-alt" style="margin-right: 7px"></i>Open on the post</a><cfelse><span class="k-form-hint">Not showing on the post: it isn't approved, or its post isn't showing it.</span></cfif>
 			</td>
 		  </tr>
 		</table>

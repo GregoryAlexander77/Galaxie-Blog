@@ -16,7 +16,7 @@
 <head><cfoutput>
 	<script type="text/javascript" src="#application.baseUrl#/assets/libs/dayjs/dayjs.min.js"></script>
 	</cfoutput>
-	<p>All columns are sortable and searchable/filterable. Check/uncheck Approved and click Save on the toolbar to approve or unapprove comments (in bulk if you like). Click View to see the full comment and post details, Edit to fix a typo, a code block or a link in it, Delete to remove a comment right away, or Reply to answer it. Comments from people on your <a href="javascript:createAdminInterfaceWindow(125);">Trusted Commenters</a> list appear without waiting for approval.</p>
+	<p>All columns are sortable and searchable/filterable. Check/uncheck Approved and click Save on the toolbar to approve or unapprove comments (in bulk if you like). Click View to see the full comment and post details, Edit to fix a typo, a code block or a link in it, Delete to remove a comment right away, or Reply to answer it.<cfif not session.isMobile> Open shows the comment on its post, in a new tab.</cfif> Comments from people on your <a href="javascript:createAdminInterfaceWindow(125);">Trusted Commenters</a> list appear without waiting for approval.</p>
 </head>
 <body>
 
@@ -35,6 +35,11 @@
 <cfsilent><!--- The comment is shown as plain text, HTML-encoded by #: # (2026-12-19). It used to be rendered as HTML with #= #, so markup in an edited comment (such as an image with an onerror handler) ran for every admin who opened this grid. ---></cfsilent>
 <script type="text/x-kendo-template" id="commentTemplate">
 	<a href="javascript:createAdminInterfaceWindow(2, #: CommentId #);" rel="noopener noreferrer">#: truncateWithEllipses(commentPreviewText(Comment), <cfif session.isMobile>25<cfelse>200</cfif>) #</a>
+</script>
+
+<!--- Open (2026-12-21, owner: a way to get to the comment itself): the comment on its post, in a new tab. CommentLink is empty when visitors can't see the comment (models/services/Comments.cfc getShownLink). --->
+<script type="text/x-kendo-template" id="commentLinkTemplate">
+	# if (CommentLink) { #<a class="k-button normalFontWeight" href="#: CommentLink #" target="_blank" rel="noopener" title="See this comment on its post, in a new tab"><i class="fas fa-external-link-alt" style="margin-right: 7px"></i>Open</a># } else { #<span title="Visitors can't see this comment: it isn't approved, or its post isn't showing it">Not showing</span># } #
 </script>
 
 <script>
@@ -90,10 +95,13 @@
 						<!--- Note: the date coming from the ColdFusion HQL query (hibernate) is not an actual date, it's a string. --->
 						DatePosted: { type: "string", editable: false, nullable: false },
 						Comment: { type: "string", editable: false, nullable: false },
+						CommentLink: { type: "string", editable: false, nullable: false },
 						Approved: { type: "boolean", editable: true, nullable: false }
 					}
 				}
-			}
+			},
+			<!--- After Save, so Open follows what was approved or unapproved. --->
+			sync: function() { this.read(); }
 		});
 
 		$("#<cfoutput>#gridName#</cfoutput>").kendoGrid({
@@ -143,13 +151,21 @@
 				field: "Comment",
 				title: "Comment",
 				filterable: true,
-				width: "<cfif session.isMobile>45<cfelse>37</cfif>%",
+				width: "<cfif session.isMobile>45<cfelse>30</cfif>%",
 				template: kendo.template($("#commentTemplate").html())
 			}, {
 				field: "Approved",
 				<cfif session.isMobile>headerTemplate: '<i class="far fa-thumbs-up"></i>',<cfelse>title: "Approved",</cfif>
 				filterable: true,
 				width: "<cfif session.isMobile>15<cfelse>9</cfif>%"
+			<cfif not session.isMobile>}, {
+				field: "CommentLink",
+				title: "On the post",
+				filterable: false,
+				sortable: false,
+				groupable: false,
+				width: "115px",
+				template: kendo.template($("#commentLinkTemplate").html())</cfif>
 			}, {
 				command: [
 					{ name: "edit", iconClass: "k-icon k-i-edit", text: "View", attr: 'title="Read, approve or edit this comment"', click: showCommentDetails },
