@@ -17,7 +17,7 @@ component displayName="Users" persistent="true" table="Users" output="no" hint="
 	// The ProfileBody can be HTML that creates a page.
 	property name="ProfilePicture" ormtype="string" default="" length="255";
 	// Long text column. The type of this column is different for each database, so Application.cfc rewrites it to match the database that the blog was installed on (see /models/DatabaseOrmTypes.cfc). This file is shipped set up for SQL Server.
-	property name="Biography" ormtype="string" sqltype="varchar(max)" default="";
+	property name="Biography" ormtype="string" sqltype="nvarchar(max)" default="";
 	// Social Media
 	property name="FacebookUrl" ormtype="string" default="" length="255";
 	property name="LinkedInUrl" ormtype="string" default="" length="255";

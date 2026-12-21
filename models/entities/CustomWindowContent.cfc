@@ -15,7 +15,7 @@ component displayName="CustomWindowContent" persistent="true" table="CustomWindo
 	property name="WindowWidth" ormtype="string" length="15" default="";
 	// The content is either an include or content.
 	property name="CfincludePath" ormtype="string" length="225" default="";
-	property name="Content" ormtype="string" sqltype="varchar(max)" default="";
+	property name="Content" ormtype="string" sqltype="nvarchar(max)" default="";
 	property name="Active" ormtype="boolean" default="true";
 	property name="Date" ormtype="timestamp";
 }

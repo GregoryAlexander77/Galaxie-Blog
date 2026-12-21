@@ -88,9 +88,15 @@
 				</cfscript>
 				<cfif not local.searchAccess.all>AND (Post.ReadAccess IS NULL OR Post.ReadAccess = ''<cfif local.searchAccess.members> OR Post.ReadAccess = 'members'<cfloop list="#local.searchAccess.groupIds#" index="local.searchGroupId"> OR Post.ReadAccess LIKE '%,#int(local.searchGroupId)#,%'</cfloop></cfif>)</cfif>
 				AND (
-					Post.Title LIKE <cfqueryparam value="%#arguments.params.searchTerms#%" cfsqltype="cf_sql_varchar">
-					OR Post.Body LIKE <cfqueryparam value="%#arguments.params.searchTerms#%" cfsqltype="cf_sql_varchar">
-					OR Post.MoreBody LIKE <cfqueryparam value="%#arguments.params.searchTerms#%" cfsqltype="cf_sql_varchar">
+					<!--- SQL Server (2026-12-21): the text columns are Unicode, and LIKE on Unicode text is slow there, so the posts that
+					match are found first (Posts.cfc searchPostIdsSqlServer) and the query keeps those. --->
+					<cfif (application.databaseType ?: "") eq "sqlServer">
+						Post.PostId IN (#searchPostIdsSqlServer(arguments.params.searchTerms)#)
+					<cfelse>
+						Post.Title LIKE <cfqueryparam value="%#arguments.params.searchTerms#%" cfsqltype="cf_sql_varchar">
+						OR Post.Body LIKE <cfqueryparam value="%#arguments.params.searchTerms#%" cfsqltype="cf_sql_varchar">
+						OR Post.MoreBody LIKE <cfqueryparam value="%#arguments.params.searchTerms#%" cfsqltype="cf_sql_varchar">
+					</cfif>
 				)
 			</cfif>
 			<!--- By entry passes a single postId in the URL --->

@@ -767,6 +767,8 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 			structDelete(application, "pageCollectionAliasesChecked");
 			// And the database steps a new build brings (DatabaseUpdater.cfc runSteps).
 			structDelete(application, "databaseStepsChecked");
+			// And the SQL Server text columns (DatabaseUpdater.cfc ensureSqlServerUnicode).
+			structDelete(application, "sqlServerUnicodeChecked");
 			// The error summary and the developer copy setting are kept in memory: made again after a reinit, so uploaded changes to
 			// ErrorDigest.cfc are used at once (2026-11-04), not only after the server restarts.
 			structDelete(application, "errorDigest");
@@ -1402,6 +1404,16 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 			} catch (any cfcatch) {
 				application.databaseStepsResult = { "success": false, "message": "The database steps could not be run: #cfcatch.message#", "ran": [], "failed": "", "log": [], "time": now() };
 				cflog(file="galaxieBlogErrors", type="error", text="runSteps: #cfcatch.message#");
+			}
+		}
+		/* SQL Server: Unicode text columns (2026-12-21, DatabaseUpdater.cfc ensureSqlServerUnicode). Once per start or reinit: only
+		does something while a text column is still varchar, at most two minutes a start. Never stops the start. */
+		if (not structKeyExists(application, "sqlServerUnicodeChecked") and isBoolean(application.installed ?: "") and application.installed) {
+			application.sqlServerUnicodeChecked = true;
+			try {
+				application.sqlServerUnicodeResult = application.databaseUpdater.ensureSqlServerUnicode();
+			} catch (any cfcatch) {
+				cflog(file="galaxieBlogErrors", type="warning", text="ensureSqlServerUnicode: #cfcatch.message#");
 			}
 		}
 		/* A page collection with the same address as a page could not be reached: the page won and its menu link opened

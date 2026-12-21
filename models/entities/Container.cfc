@@ -6,7 +6,7 @@ component displayName="Container" persistent="true" table="Container" output="no
 	// A psuedo column to determine the templates for each page.
 	property name="ContainerName" ormtype="string" missingRowIgnored="true";
 	// Long text column. The type of this column is different for each database, so Application.cfc rewrites it to match the database that the blog was installed on (see /models/DatabaseOrmTypes.cfc). This file is shipped set up for SQL Server.
-	property name="ContainerContent" ormtype="string" sqltype="varchar(max)" default="";
+	property name="ContainerContent" ormtype="string" sqltype="nvarchar(max)" default="";
 	property name="ContainerPath" ormtype="string" length="250" default="";
 	property name="ContainerUrl" ormtype="string" length="250" default="";
 	property name="LastCached" ormtype="date";

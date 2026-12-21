@@ -107,12 +107,12 @@ component displayName="Post" persistent="true" table="Post" output="no" hint="OR
 	property name="ReadAccess" ormtype="string" length="255" default="";
 	property name="CanonicalURL" ormtype="string" length="1000" default="";
 	// Long text column. The type of this column is different for each database, so Application.cfc rewrites it to match the database that the blog was installed on (see /models/DatabaseOrmTypes.cfc). This file is shipped set up for SQL Server.
-	property name="JsonLd" ormtype="string" sqltype="varchar(max)" default="";
-	property name="PostHeader" ormtype="string" sqltype="varchar(max)" default="";
-	property name="CSS" ormtype="string" sqltype="varchar(max)" default="";
-	property name="JavaScript" ormtype="string" sqltype="varchar(max)" default="";
-	property name="Body" ormtype="string" sqltype="varchar(max)" default="";
-	property name="MoreBody" ormtype="string" sqltype="varchar(max)" default="";
+	property name="JsonLd" ormtype="string" sqltype="nvarchar(max)" default="";
+	property name="PostHeader" ormtype="string" sqltype="nvarchar(max)" default="";
+	property name="CSS" ormtype="string" sqltype="nvarchar(max)" default="";
+	property name="JavaScript" ormtype="string" sqltype="nvarchar(max)" default="";
+	property name="Body" ormtype="string" sqltype="nvarchar(max)" default="";
+	property name="MoreBody" ormtype="string" sqltype="nvarchar(max)" default="";
 	property name="Released" ormtype="boolean" default="false";
 	property name="Promote" ormtype="boolean" default="false";
 	property name="AllowComment" ormtype="boolean" default="true";

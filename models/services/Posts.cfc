@@ -101,6 +101,18 @@ component displayName="Posts" output="true" hint="Posts and pages: reading, savi
 		return arguments.part & "(" & (arguments.expression eq "now" ? "current_date()" : arguments.expression) & ")";
 	}
 
+	private string function searchPostIdsSqlServer(required string searchTerms) output="false"
+			hint="SQL Server (2026-12-21): the ids of the posts whose title, body or more body has the words, as a list for IN (0 when none). The text columns are Unicode (DatabaseUpdater.cfc ensureSqlServerUnicode), and SQL Server's LIKE on Unicode text with the usual collation is about five times slower than on varchar; comparing the lower-case text by its code points (BIN2) is as fast as before, and finds the same posts (case is ignored, accents count, as with the usual collation)." {
+		var term = "%" & lCase(arguments.searchTerms) & "%";
+		var found = queryExecute("
+			SELECT PostId FROM Post
+			WHERE LOWER(Title) COLLATE Latin1_General_100_BIN2 LIKE :term
+				OR LOWER(Body) COLLATE Latin1_General_100_BIN2 LIKE :term
+				OR LOWER(MoreBody) COLLATE Latin1_General_100_BIN2 LIKE :term",
+			{ term: { value: term, cfsqltype: "cf_sql_varchar" } }, { datasource: application.dsn });
+		return found.recordCount ? valueList(found.PostId) : "0";
+	}
+
 	public array function getArchives(numeric archiveYears="0" hint="Number of years back to pull archives for. This helps limit the result set that can be returned") output="false" hint="I return a query containing all of the past months/years that have entries along with the entry count" {
 		var Data = "[]";
 		var getMonthlyArchives = "";
@@ -1883,13 +1895,18 @@ component displayName="Posts" output="true" hint="Posts and pages: reading, savi
 					}
 					writeOutput(" ) ");
 				}
-				writeOutput(" AND ( Post.Title LIKE ");
-				cfqueryparam(value="%#arguments.params.searchTerms#%", cfsqltype="cf_sql_varchar");
-				writeOutput(" OR Post.Body LIKE ");
-				cfqueryparam(value="%#arguments.params.searchTerms#%", cfsqltype="cf_sql_varchar");
-				writeOutput(" OR Post.MoreBody LIKE ");
-				cfqueryparam(value="%#arguments.params.searchTerms#%", cfsqltype="cf_sql_varchar");
-				writeOutput(" ) ");
+				if ((application.databaseType ?: "") eq "sqlServer") {
+					// SQL Server (2026-12-21): see searchPostIdsSqlServer.
+					writeOutput(" AND Post.PostId IN (#searchPostIdsSqlServer(arguments.params.searchTerms)#) ");
+				} else {
+					writeOutput(" AND ( Post.Title LIKE ");
+					cfqueryparam(value="%#arguments.params.searchTerms#%", cfsqltype="cf_sql_varchar");
+					writeOutput(" OR Post.Body LIKE ");
+					cfqueryparam(value="%#arguments.params.searchTerms#%", cfsqltype="cf_sql_varchar");
+					writeOutput(" OR Post.MoreBody LIKE ");
+					cfqueryparam(value="%#arguments.params.searchTerms#%", cfsqltype="cf_sql_varchar");
+					writeOutput(" ) ");
+				}
 			}
 			if (structKeyExists(arguments.params,"byEntry")) {
 				writeOutput(" AND Post.PostId = ");

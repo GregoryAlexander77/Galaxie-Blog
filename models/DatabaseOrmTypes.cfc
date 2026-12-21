@@ -23,7 +23,8 @@ component displayname="DatabaseOrmTypes" output="false" hint="Sets the long text
 
 	// How each database declares a long text column.
 	variables.flavors = {
-		"sqlServer": { ormtype: "string", sqltype: "varchar(max)" },
+		// 2026-12-21: nvarchar(max), Unicode (DatabaseUpdater.cfc ensureSqlServerUnicode makes the other text columns Unicode too).
+		"sqlServer": { ormtype: "string", sqltype: "nvarchar(max)" },
 		"mySql": { ormtype: "text", sqltype: "longtext" },
 		"postgre": { ormtype: "text", sqltype: "" },
 		// 2026-12-21: sqltype clob, or Hibernate makes the column LONG, and Oracle allows only one LONG column in a table.
