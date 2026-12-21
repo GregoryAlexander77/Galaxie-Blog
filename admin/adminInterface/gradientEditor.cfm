@@ -130,6 +130,10 @@ are gone. heroOwner.cfm says whose hero it is. --->
 	.gradientCenter { display: grid; grid-template-columns: repeat(3, 30px); gap: 4px; }
 	.gradientCenter button { width: 30px; height: 30px; min-width: 0; padding: 0; }
 	.gradientCenter .fontAwesomeIcon { font-size: .55em; }
+	<!--- Ready-made sweeps (2026-12-21): small pictures of the gradients themselves. --->
+	.gradientPresets { display: flex; flex-wrap: wrap; gap: 6px; }
+	.gradientPresets button { width: 72px; height: 41px; padding: 0; border: 1px solid #999; border-radius: 3px; cursor: pointer; }
+	.gradientPresets button:hover, .gradientPresets button:focus { outline: 2px solid #999; outline-offset: 1px; }
 	.gradientChoices { display: flex; flex-wrap: wrap; gap: 4px; }
 	.gradientChoices .fontAwesomeIcon, .gradientCenter .fontAwesomeIcon { width: 1.25em; text-align: center; }
 	<!--- Kendo buttons are flex boxes, which drop the space between the icon and the word. --->
@@ -253,6 +257,16 @@ are gone. heroOwner.cfm says whose hero it is. --->
 						</select>
 					</td>
 				</tr>
+				<!--- Ready-made sweeps (2026-12-21, owner: a sweep looked bad out of the box). --->
+				<cfset blockClass = HtmlUtilsObj.getKendoClass(blockClass)>
+				<tr class="blockSpacer gradientPresetRow" style="display: none;"><td colspan="2" class="border #blockClass#"></td></tr>
+				<tr class="gradientPresetRow" style="display: none;">
+					<td class="#blockClass#" align="right"><label>Presets:</label></td>
+					<td class="#blockClass#">
+						<div class="gradientPresets" id="gradientPresets" role="group" aria-label="Sweep presets"></div>
+						<div class="k-form-hint" style="display: block;">Pick one to start from, then change its colors, angle or center.</div>
+					</td>
+				</tr>
 				<cfset blockClass = HtmlUtilsObj.getKendoClass(blockClass)>
 				<tr class="blockSpacer gradientAngleRow"><td colspan="2" class="border #blockClass#"></td></tr>
 				<tr class="gradientAngleRow">
@@ -334,16 +348,45 @@ are gone. heroOwner.cfm says whose hero it is. --->
 	this replaced (see the big comment on #gradientPickerContainer .grp-handler-cp-c in the <style> block above). --->
 	var stopColorPickr = null;
 	var selectedHandler = null;
+	<!--- gradientCenter is a name from GRADIENT_CENTERS, or a preset's own position outside the picture (2026-12-21). --->
 	<!--- The new choices (11-02). Grapick writes "<type>-gradient(<direction>, <stops>)", so the center and shape (radial: "ellipse at
 	top left") and the sweep's start angle and center (conic: "from 90deg at 20% 20%") are given to it as the direction. --->
 	var gradientCenter = "center", gradientShape = "ellipse";
 	var gradientMotion = "<cfoutput>#encodeForJavaScript(existingMotion.motion)#</cfoutput>", gradientSpeed = "<cfoutput>#encodeForJavaScript(existingMotion.speed)#</cfoutput>";
 	var GRADIENT_CENTERS = [["top left", "20% 20%"], ["top", "50% 15%"], ["top right", "80% 20%"], ["left", "15% 50%"], ["center", "50% 50%"], ["right", "85% 50%"], ["bottom left", "20% 80%"], ["bottom", "50% 85%"], ["bottom right", "80% 80%"]];
+	<!--- Sweep presets (2026-12-21, owner). A plain sweep shows a pinched point in the middle and a hard line where its last color meets its
+	first. These have their center just outside the picture, close colors over the part that shows (up to "span", in percent of the turn),
+	and the first color again at the end, so there is no line even when the angle is changed. --->
+	var SWEEP_PRESETS = [
+		{ name: "Dusk", center: "-10% -10%", angle: 90, span: 25, colors: ["#1f2a5c", "#5b3f8c", "#b0588f"] },
+		{ name: "Ocean", center: "-10% 110%", angle: 0, span: 25, colors: ["#0b3c5d", "#1c7293", "#3fa7b5"] },
+		{ name: "Forest", center: "110% -10%", angle: 180, span: 25, colors: ["#123c33", "#2a6b4f", "#74a66a"] },
+		{ name: "Ember", center: "110% 110%", angle: 270, span: 25, colors: ["#5a1a2b", "#a63d40", "#e08e45"] },
+		{ name: "Slate", center: "50% -40%", angle: 110, span: 38, colors: ["#1f2933", "#3e4c59", "#7b8794"] },
+		{ name: "Rose", center: "-10% 110%", angle: 0, span: 25, colors: ["#7a3b5e", "#c06c84", "#f0a8a0"] },
+		{ name: "Sky", center: "110% -10%", angle: 180, span: 25, colors: ["#2b5fa8", "#5b9bd5", "#a9d2f3"] },
+		{ name: "Sand", center: "-10% -10%", angle: 90, span: 25, colors: ["#b08968", "#ddb892", "#f3dfc1"] }
+	];
+	function sweepPresetStops(p) { return [[0, p.colors[0]], [Math.round(p.span / 2), p.colors[1]], [p.span, p.colors[2]], [100, p.colors[0]]]; }
+	function sweepPresetCss(p) {
+		return 'conic-gradient(from ' + p.angle + 'deg at ' + p.center + ', ' + $.map(sweepPresetStops(p), function (s) { return s[1] + ' ' + s[0] + '%'; }).join(', ') + ')';
+	}
+	function applySweepPreset(p) {
+		if (!gradientPicker) { return; }
+		gradientPicker.getHandlers().slice().forEach(function (h) { h.remove(); });
+		$.each(sweepPresetStops(p), function (i, s) { gradientPicker.addHandler(s[0], s[1], 1); });
+		selectedHandler = gradientPicker.getSelected() || gradientPicker.getHandlers()[gradientPicker.getHandlers().length - 1];
+		if (stopColorPickr && selectedHandler) { stopColorPickr.setColor(selectedHandler.getColor()); }
+		$('#gradientAngle').val(p.angle);
+		gradientCenter = p.center;
+		pickChoice('#gradientCenter', gradientCenter);
+		applyGradientDirection();
+	}
 	function gradientType() { var w = getGradientTypeWidget(); return w ? w.value() : $('#gradientType').val(); }
 	function gradientDirection() {
 		var type = gradientType(), angle = $('#gradientAngle').val();
 		if (type === 'radial') { return gradientShape + ' at ' + gradientCenter; }
-		if (type === 'conic') { var c = $.grep(GRADIENT_CENTERS, function (x) { return x[0] === gradientCenter; })[0]; return 'from ' + angle + 'deg at ' + (c ? c[1] : '50% 50%'); }
+		if (type === 'conic') { var c = $.grep(GRADIENT_CENTERS, function (x) { return x[0] === gradientCenter; })[0]; return 'from ' + angle + 'deg at ' + (c ? c[1] : gradientCenter); }
 		return angle + 'deg';
 	}
 	function applyGradientDirection() {
@@ -352,6 +395,7 @@ are gone. heroOwner.cfm says whose hero it is. --->
 		$('.gradientAngleRow').toggle(type !== 'radial');
 		stripeGradientRows();
 		$('.gradientCenterRow').toggle(type !== 'linear');
+		$('.gradientPresetRow').toggle(type === 'conic');
 		$('.gradientShapeRow').toggle(type === 'radial');
 		refreshGradientPreview();
 	}
@@ -396,7 +440,7 @@ are gone. heroOwner.cfm says whose hero it is. --->
 		var typeWidget = getGradientTypeWidget();
 		if (typeWidget) { typeWidget.enable(false); }
 		$('#gradientAngle').prop('disabled', true);
-		$('.gradientCenterRow, .gradientShapeRow').hide();
+		$('.gradientCenterRow, .gradientShapeRow, .gradientPresetRow').hide();
 		stripeGradientRows();
 		$('#gradientCustomModeNotice').show();
 	}
@@ -428,7 +472,7 @@ are gone. heroOwner.cfm says whose hero it is. --->
 		$('.gradientAngleRow').show();
 		gradientCenter = 'center'; gradientShape = 'ellipse';
 		pickChoice('#gradientCenter', gradientCenter); pickChoice('#gradientShape', gradientShape);
-		$('.gradientCenterRow, .gradientShapeRow').hide();
+		$('.gradientCenterRow, .gradientShapeRow, .gradientPresetRow').hide();
 		stripeGradientRows();
 		refreshGradientPreview();
 	}
@@ -498,6 +542,10 @@ are gone. heroOwner.cfm says whose hero it is. --->
 		$.each(GRADIENT_CENTERS, function (i, c) {
 			$('#gradientCenter').append($('<button type="button" class="k-button" role="radio"></button>').attr({ 'data-value': c[0], title: c[0], 'aria-label': 'Center: ' + c[0] })
 				.append('<i class="fontAwesomeIcon fas fa-circle"></i>'));
+		});
+		$.each(SWEEP_PRESETS, function (i, p) {
+			$('#gradientPresets').append($('<button type="button"></button>').attr({ title: p.name, 'aria-label': 'Preset: ' + p.name }).css('background', sweepPresetCss(p))
+				.on('click', function () { applySweepPreset(p); }));
 		});
 		$('#gradientCenter').on('click', 'button', function () { gradientCenter = String($(this).data('value')); pickChoice('#gradientCenter', gradientCenter); applyGradientDirection(); });
 		$('#gradientShape').on('click', 'button', function () { gradientShape = String($(this).data('value')); pickChoice('#gradientShape', gradientShape); applyGradientDirection(); });
