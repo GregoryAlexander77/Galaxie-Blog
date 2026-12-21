@@ -925,20 +925,20 @@ component displayname="DatabaseUpdater" output="false" hint="Brings an existing 
 		return arguments.name;
 	}
 
-	public void function ensureOracleSequence() output="false" hint="Oracle (2026-12-21): the sequence every id comes from, GALAXIE_SEQ, made if it is missing (the ORM makes it too, on its first start)." {
+	public void function ensureOracleSequence() output="false" hint="Oracle (2026-12-21): the sequence every id comes from, HIBERNATE_SEQUENCE, made if it is missing (the ORM makes it too, on its first start)." {
 		if ((application.databaseType ?: "") neq "oracle") {
 			return;
 		}
-		if (queryExecute("SELECT COUNT(*) AS Found FROM USER_SEQUENCES WHERE SEQUENCE_NAME = 'GALAXIE_SEQ'", {}, { datasource: application.dsn }).Found eq 0) {
+		if (queryExecute("SELECT COUNT(*) AS Found FROM USER_SEQUENCES WHERE SEQUENCE_NAME = 'HIBERNATE_SEQUENCE'", {}, { datasource: application.dsn }).Found eq 0) {
 			try {
-				queryExecute("CREATE SEQUENCE GALAXIE_SEQ START WITH 1 INCREMENT BY 1", {}, { datasource: application.dsn });
+				queryExecute("CREATE SEQUENCE HIBERNATE_SEQUENCE START WITH 1 INCREMENT BY 1", {}, { datasource: application.dsn });
 			} catch (database cfcatch) {
 				// Made at the same moment by the ORM or another request.
 			}
 		}
 	}
 
-	public numeric function ensureOracleIds() output="false" hint="Oracle (2026-12-21): each table's id column numbers itself from GALAXIE_SEQ (its default), so plain SQL inserts without an id work as on the other databases, and the sequence is past every id already in a table. Returns how many columns were changed. Run before the starter data and once per start; never fails the caller." {
+	public numeric function ensureOracleIds() output="false" hint="Oracle (2026-12-21): each table's id column numbers itself from HIBERNATE_SEQUENCE (its default), so plain SQL inserts without an id work as on the other databases, and the sequence is past every id already in a table. Returns how many columns were changed. Run before the starter data and once per start; never fails the caller." {
 		var changed = 0;
 		var q = "";
 		var top = 0;
@@ -957,7 +957,7 @@ component displayname="DatabaseUpdater" output="false" hint="Brings an existing 
 					AND (SELECT COUNT(*) FROM USER_CONS_COLUMNS c2 WHERE c2.CONSTRAINT_NAME = k.CONSTRAINT_NAME) = 1", {}, { datasource: application.dsn });
 			cfloop(query="q") {
 				try {
-					queryExecute('ALTER TABLE "#q.TABLE_NAME#" MODIFY ("#q.COLUMN_NAME#" DEFAULT GALAXIE_SEQ.NEXTVAL)', {}, { datasource: application.dsn });
+					queryExecute('ALTER TABLE "#q.TABLE_NAME#" MODIFY ("#q.COLUMN_NAME#" DEFAULT HIBERNATE_SEQUENCE.NEXTVAL)', {}, { datasource: application.dsn });
 					changed++;
 					top = max(top, val(queryExecute('SELECT MAX("#q.COLUMN_NAME#") AS Top FROM "#q.TABLE_NAME#"', {}, { datasource: application.dsn }).Top));
 				} catch (database cfcatch) {
@@ -965,8 +965,8 @@ component displayname="DatabaseUpdater" output="false" hint="Brings an existing 
 				}
 			}
 			// Rows put in with their own ids (a blog package, a copy of another blog) are passed by the sequence.
-			if (top gt 0 and val(queryExecute("SELECT GALAXIE_SEQ.NEXTVAL AS Nxt FROM DUAL", {}, { datasource: application.dsn }).Nxt) lte top) {
-				queryExecute("ALTER SEQUENCE GALAXIE_SEQ RESTART START WITH #int(top) + 1#", {}, { datasource: application.dsn });
+			if (top gt 0 and val(queryExecute("SELECT HIBERNATE_SEQUENCE.NEXTVAL AS Nxt FROM DUAL", {}, { datasource: application.dsn }).Nxt) lte top) {
+				queryExecute("ALTER SEQUENCE HIBERNATE_SEQUENCE RESTART START WITH #int(top) + 1#", {}, { datasource: application.dsn });
 			}
 		} catch (any cfcatch) {
 			addToLog("Oracle: the ids could not be checked: #cfcatch.message#");
@@ -977,8 +977,8 @@ component displayname="DatabaseUpdater" output="false" hint="Brings an existing 
 	public string function oracleFromPostgre(required string createSql) output="false" hint="A CREATE TABLE written for PostgreSQL, in Oracle's words (2026-12-21): its own counter for SERIAL, VARCHAR2, CLOB for TEXT, NUMBER(1) for BOOLEAN, DEFAULT before NOT NULL, and Date and Comment in quotes." {
 		var out = arguments.createSql;
 		// Ids from the blog's one sequence, as the ORM's tables have them (ensureOracleIds).
-		out = reReplace(out, "\bSERIAL PRIMARY KEY\b", "NUMBER(10) DEFAULT GALAXIE_SEQ.NEXTVAL PRIMARY KEY", "all");
-		out = reReplace(out, "\bBIGSERIAL PRIMARY KEY\b", "NUMBER(19) DEFAULT GALAXIE_SEQ.NEXTVAL PRIMARY KEY", "all");
+		out = reReplace(out, "\bSERIAL PRIMARY KEY\b", "NUMBER(10) DEFAULT HIBERNATE_SEQUENCE.NEXTVAL PRIMARY KEY", "all");
+		out = reReplace(out, "\bBIGSERIAL PRIMARY KEY\b", "NUMBER(19) DEFAULT HIBERNATE_SEQUENCE.NEXTVAL PRIMARY KEY", "all");
 		out = reReplace(out, "\bVARCHAR\(([0-9]+)\)", "VARCHAR2(\1 CHAR)", "all");
 		out = reReplace(out, "\bTEXT\b", "CLOB", "all");
 		out = reReplace(out, "\bBOOLEAN\b", "NUMBER(1)", "all");

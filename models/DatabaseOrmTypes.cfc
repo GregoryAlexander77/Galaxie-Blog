@@ -57,9 +57,10 @@ component displayname="DatabaseOrmTypes" output="false" hint="Sets the long text
 		"postgre": { generator: "identity", foldCase: "lower" },
 		// 2026-12-21: Oracle 12c and later have identity columns too, and fold names to upper case. Date and Comment stay reserved
 		// words there, so plain SQL names them "DATE" and "COMMENT" in quotes (application.sqlDate, application.sqlComment).
-		// Oracle's ids come from one sequence, GALAXIE_SEQ, which is also each id column's default for plain SQL inserts (DatabaseUpdater.cfc
-		// ensureOracleIds): Adobe ColdFusion's connection can't hand back an Oracle identity column's new value to Hibernate.
-		"oracle": { generator: "sequence", sequence: "GALAXIE_SEQ", foldCase: "upper", longText: 4000 }
+		// Oracle's ids come from one sequence, Hibernate's own HIBERNATE_SEQUENCE, which is also each id column's default for plain SQL
+		// inserts (DatabaseUpdater.cfc ensureOracleIds): Adobe ColdFusion's connection can't hand back an Oracle identity column's new value
+		// to Hibernate. The ids are numbers (ormtype int): without it, ColdFusion makes a sequence id a VARCHAR2.
+		"oracle": { generator: "sequence", intIds: true, foldCase: "upper", longText: 4000 }
 	};
 
 	// SQL keywords that Hibernate quotes (the SQL standard's reserved words and PostgreSQL's own), as table or column names.
@@ -207,10 +208,12 @@ component displayname="DatabaseOrmTypes" output="false" hint="Sets the long text
 			changed = statement;
 			if (reFindNoCase('\bfieldtype="id"', changed) and len(arguments.rules.generator)) {
 				changed = reReplaceNoCase(changed, '\bgenerator="native"', 'generator="#arguments.rules.generator#"');
-				if (structKeyExists(arguments.rules, "sequence") and not reFindNoCase('\bsequence="', changed)) {
+				if (structKeyExists(arguments.rules, "intIds")) {
 					// (an entity written for identity before, on a test blog, gets the sequence too)
 					changed = reReplaceNoCase(changed, '\bgenerator="identity"', 'generator="#arguments.rules.generator#"');
-					changed = reReplace(changed, '\s*;$', ' sequence="#arguments.rules.sequence#";');
+					if (not reFindNoCase('\bormtype="', changed)) {
+						changed = reReplace(changed, '\s*;$', ' ormtype="int";');
+					}
 				}
 			}
 			for (attributeName in ["column", "fkcolumn", "inversejoincolumn", "linktable"]) {
