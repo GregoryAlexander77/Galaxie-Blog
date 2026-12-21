@@ -214,6 +214,10 @@ component displayname="DatabaseOrmTypes" output="false" hint="Sets the long text
 					if (not reFindNoCase('\bormtype="', changed)) {
 						changed = reReplace(changed, '\s*;$', ' ormtype="int";');
 					}
+					// ColdFusion asks for the sequence's name; Hibernate 5 goes by its own name whatever it is given, so it is that one.
+					if (not reFindNoCase('\bsequence="', changed)) {
+						changed = reReplace(changed, '\s*;$', ' sequence="HIBERNATE_SEQUENCE";');
+					}
 				}
 			}
 			for (attributeName in ["column", "fkcolumn", "inversejoincolumn", "linktable"]) {
