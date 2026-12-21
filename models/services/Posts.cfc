@@ -128,14 +128,14 @@ component displayName="Posts" output="true" hint="Posts and pages: reading, savi
 		return Data;
 	}
 
-	public struct function findCheckNotes(required string text) output="false" hint="The writer's own [CHECK: ...] notes left in a text (2026-12-21, owner): { count, message }. A post with one isn't published or emailed. Also finds [CHECK], [CHECK BEFORE PUBLISHING] and one in a link, where the editor may have encoded the bracket. Capitals only, so code like list[check] isn't one." {
+	public struct function findCheckNotes(required string text) output="false" hint="The writer's own [CHECK: ...] and [PICTURE: ...] notes left in a text (2026-12-21, owner): { count, message }. A post with one isn't published or emailed. Also finds [CHECK], [PICTURE], [CHECK BEFORE PUBLISHING] and one in a link, where the editor may have encoded the bracket. Capitals only, so code like list[check] isn't one." {
 		var found = { "count": 0, "message": "" };
-		var pattern = "(\[|%5B|&##0*91;|&##x0*5B;|&lbrack;|&lsqb;)CHECK(:|%3A|&##0*58;|&colon;|\]|%5D|&##0*93;|&rbrack;|&rsqb;|(\s|%20|&nbsp;)+BEFORE)";
+		var pattern = "(\[|%5B|&##0*91;|&##x0*5B;|&lbrack;|&lsqb;)(CHECK|PICTURE)(:|%3A|&##0*58;|&colon;|\]|%5D|&##0*93;|&rbrack;|&rsqb;|(\s|%20|&nbsp;)+BEFORE)";
 		var notes = [];
 		var match = {};
 		var start = 1;
 		var note = "";
-		if (not find("CHECK", arguments.text)) {
+		if (not find("CHECK", arguments.text) and not find("PICTURE", arguments.text)) {
 			return found;
 		}
 		while (true) {
@@ -159,7 +159,7 @@ component displayName="Posts" output="true" hint="Posts and pages: reading, savi
 			start = match.pos[1] + match.len[1];
 		}
 		if (found.count) {
-			found.message = (found.count eq 1 ? "There's still a note to check in it: " : "There are still #found.count# notes to check in it: ") & arrayToList(notes, ", ") & (found.count gt arrayLen(notes) ? " and #found.count - arrayLen(notes)# more." : "");
+			found.message = (found.count eq 1 ? "There's still a note in it: " : "There are still #found.count# notes in it: ") & arrayToList(notes, ", ") & (found.count gt arrayLen(notes) ? " and #found.count - arrayLen(notes)# more." : "");
 		}
 		return found;
 	}
