@@ -241,8 +241,7 @@ component displayname="DatabaseOrmTypes" output="false" hint="Sets the long text
 	}
 
 	private string function foldIdentifier(required string value, required string foldCase) output="false" {
-		// Oracle: in backticks too, so Hibernate quotes it on Adobe ColdFusion as well (Lucee's Hibernate quotes keywords by itself; ColdFusion's stops on CREATE TABLE COMMENT).
-		return arguments.foldCase eq "upper" ? "`" & uCase(arguments.value) & "`" : lCase(arguments.value);
+		return arguments.foldCase eq "upper" ? uCase(arguments.value) : lCase(arguments.value);
 	}
 
 	public boolean function isKeyword(required string name) output="false" hint="Whether Hibernate puts this table or column name in quotes." {

@@ -104,6 +104,10 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 				this.ormSettings.dialect = "org.hibernate.dialect.Oracle12cDialect";
 				// Oracle keeps empty text as NULL: the entities it loads get their empty text back (models/OracleEmptyText.cfc).
 				this.ormSettings.eventHandler = structKeyExists(server, "lucee") ? "models.OracleEmptyText" : "models.OracleEmptyTextAcf";
+				if (not structKeyExists(server, "lucee")) {
+					// Adobe ColdFusion's Hibernate quotes SQL keywords only when told to (CREATE TABLE COMMENT fails otherwise).
+					this.ormSettings.ormConfig = this.rootDirectoryPath & "config/hibernate-oracle.cfg.xml";
+				}
 			}
 			// Allow ColdFusion to update and create the tables when they do not already exist. Use none *only* if you are migrating between ColdFusion and Lucee
 			this.ormSettings.dbcreate = "update"; // update
