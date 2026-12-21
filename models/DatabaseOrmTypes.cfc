@@ -193,21 +193,21 @@ component displayname="DatabaseOrmTypes" output="false" hint="Sets the long text
 		var fieldType = "";
 
 		// The table, on the component line.
-		value = reMatchNoCase('\btable="[^"]*"', result);
+		value = reMatchNoCase('\btable="(?:[^"]|"")*"', result);
 		if (arrayLen(value)) {
 			changed = foldName(value[1], "table", arguments.rules.foldCase);
 			result = replace(result, value[1], changed, "one");
 		}
 
 		// Each property statement (the entities are in cfscript): its attributes, up to the semicolon after the last one.
-		statements = reMatchNoCase('\bproperty\s+name="[^"]*"(?:\s+[A-Za-z]+="[^"]*")*\s*;', result);
+		statements = reMatchNoCase('\bproperty\s+name="[^"]*"(?:\s+[A-Za-z]+="(?:[^"]|"")*")*\s*;', result);
 		for (statement in statements) {
 			changed = statement;
 			if (reFindNoCase('\bfieldtype="id"', changed) and len(arguments.rules.generator)) {
 				changed = reReplaceNoCase(changed, '\bgenerator="native"', 'generator="#arguments.rules.generator#"');
 			}
 			for (attributeName in ["column", "fkcolumn", "inversejoincolumn", "linktable"]) {
-				value = reMatchNoCase('\b#attributeName#="[^"]*"', changed);
+				value = reMatchNoCase('\b#attributeName#="(?:[^"]|"")*"', changed);
 				if (arrayLen(value)) {
 					changed = replace(changed, value[1], foldName(value[1], attributeName, arguments.rules.foldCase), "one");
 				}
@@ -221,6 +221,8 @@ component displayname="DatabaseOrmTypes" output="false" hint="Sets the long text
 			// Oracle: a text column longer than 4000 characters is a CLOB (Hibernate would make it LONG, see variables.flavors).
 			if (structKeyExists(arguments.rules, "longText") and not reFindNoCase('\bsqltype="', changed) and reFindNoCase('\bormtype="string"', changed)
 				and reFindNoCase('\blength="[0-9]+"', changed) and val(reReplaceNoCase(changed, '^.*?\blength="([0-9]+)".*$', "\1")) gt arguments.rules.longText) {
+				changed = reReplaceNoCase(changed, '\s+length="[0-9]+"', "");
+				changed = reReplaceNoCase(changed, '\bormtype="string"', 'ormtype="clob"');
 				changed = reReplace(changed, '\s*;$', ' sqltype="clob";');
 			}
 			if (compare(changed, statement) neq 0) {
@@ -233,15 +235,17 @@ component displayname="DatabaseOrmTypes" output="false" hint="Sets the long text
 	}
 
 	private string function foldName(required string attribute, required string attributeName, required string foldCase) output="false" {
-		var value = reReplaceNoCase(arguments.attribute, '^[^"]*"([^"]*)"$', "\1");
-		if (not isKeyword(value)) {
+		var value = reReplaceNoCase(arguments.attribute, '^[^"]*"(.*)"$', "\1");
+		if (left(value, 1) eq '"' or not isKeyword(value)) {
 			return arguments.attribute;
 		}
 		return arguments.attributeName & '="' & foldIdentifier(value, arguments.foldCase) & '"';
 	}
 
 	private string function foldIdentifier(required string value, required string foldCase) output="false" {
-		return arguments.foldCase eq "upper" ? uCase(arguments.value) : lCase(arguments.value);
+		// Oracle: in quotes too (written doubled in the entity file, so "COMMENT" to Hibernate), which Hibernate keeps in its SQL:
+		// Adobe ColdFusion's Hibernate does not quote the keyword COMMENT by itself (Lucee's does), and CREATE TABLE COMMENT fails.
+		return arguments.foldCase eq "upper" ? '""' & uCase(arguments.value) & '""' : lCase(arguments.value);
 	}
 
 	public boolean function isKeyword(required string name) output="false" hint="Whether Hibernate puts this table or column name in quotes." {

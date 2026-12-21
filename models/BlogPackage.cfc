@@ -1458,7 +1458,7 @@ private struct function tableColumns(required string table) output="false" hint=
 	if ((application.databaseType ?: "") eq "oracle") {
 		try {
 			for (var prop in getComponentMetadata((len(application.baseProxyUrl) ? application.baseComponentPath & "." : "") & "models.entities." & arguments.table).properties ?: []) {
-				var spelling = replace(prop.fkcolumn ?: (prop.column ?: prop.name), "`", "", "all");
+				var spelling = reReplace(prop.fkcolumn ?: (prop.column ?: prop.name), "[`""]", "", "all");
 				spelled[uCase(spelling)] = spelling;
 			}
 		} catch (any cfcatch) {}
@@ -1481,7 +1481,7 @@ private struct function entityDefaults(required string table) output="false" hin
 		meta = getComponentMetadata((len(application.baseProxyUrl) ? application.baseComponentPath & "." : "") & "models.entities." & arguments.table);
 		for (prop in meta.properties ?: []) {
 			if (structKeyExists(prop, "default") and not structKeyExists(prop, "fieldtype")) {
-				defaults[replace(prop.column ?: prop.name, "`", "", "all")] = prop.default;
+				defaults[reReplace(prop.column ?: prop.name, "[`""]", "", "all")] = prop.default;
 			}
 		}
 	} catch (any cfcatch) {}
