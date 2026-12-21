@@ -231,18 +231,13 @@ component displayName="CommentEdits" output="false" hint="Comment editing by mem
 		answer.commentId = entity.getCommentId();
 		answer.postId = entity.getPostRef().getPostId();
 		answer.comment = entity.getCommentString() ?: "";
-		answer.waiting = isWaiting(entity);
+		answer.waiting = isWaiting(answer.commentId);
 		return answer;
 	}
 
-	public boolean function isWaiting(required any comment hint="The Comment entity.") output="false" hint="Whether the comment is waiting for approval (2026-12-21). An old comment with no Approved value is on the page; a spam or removed one is for the comment window." {
-		var approved = arguments.comment.getApproved();
-		var spam = arguments.comment.getSpam();
-		var removed = arguments.comment.getRemove();
-		if (isNull(approved) or not isBoolean(approved) or approved) {
-			return false;
-		}
-		return not (not isNull(spam) and isBoolean(spam) and spam) and not (not isNull(removed) and isBoolean(removed) and removed);
+	public boolean function isWaiting(required numeric commentId) output="false" hint="Whether the comment is waiting for approval (2026-12-21). An old comment with no Approved value is on the page; a spam or removed one is for the comment window. Asked of the database, like getRecentCommentCount: on Adobe ColdFusion the entity's getApproved() says false for a comment with no value." {
+		return val(ormExecuteQuery("SELECT count(c.CommentId) FROM Comment c WHERE c.CommentId = :commentId AND c.Approved = :no AND (c.Remove = :no OR c.Remove IS NULL) AND (c.Spam = :no OR c.Spam IS NULL)",
+			{ commentId: javacast("int", arguments.commentId), no: javacast("boolean", false) }, true)) gt 0;
 	}
 
 	public struct function saveAdminEdit(required numeric commentId, required string text hint="What they typed (Markdown), not encoded yet.") output="false" hint="An admin changes a comment's text. It stays approved or waiting as it was, and doesn't say 'edited'. { success, message, html, postId }." {
@@ -251,6 +246,7 @@ component displayName="CommentEdits" output="false" hint="Comment editing by mem
 		var newText = trim(replace(arguments.text, chr(13) & chr(10), chr(10), "all"));
 		var encoded = "";
 		var entity = "";
+		var noApprovedValue = false;
 		if (not found.ok) {
 			answer.message = found.message;
 			return answer;
@@ -268,8 +264,13 @@ component displayName="CommentEdits" output="false" hint="Comment editing by mem
 			return answer;
 		}
 		ensureTable();
+		noApprovedValue = val(ormExecuteQuery("SELECT count(c.CommentId) FROM Comment c WHERE c.CommentId = :commentId AND c.Approved IS NULL", { commentId: javacast("int", found.commentId) }, true)) gt 0;
 		transaction {
 			entity = entityLoadByPK("Comment", javacast("int", found.commentId));
+			// An old comment with no Approved value is on the page. Saving it would write the property's default, false, and take it off (2026-12-21).
+			if (noApprovedValue) {
+				entity.setApproved(true);
+			}
 			queryExecute("INSERT INTO CommentEdit (BlogRef, CommentRef, MemberRef, EditedBy, Edited, WasApproved, PreviousComment) VALUES (:blogId, :commentId, 0, :editedBy, :edited, :wasApproved, :previous)", {
 				blogId = { value = blogId(), cfsqltype = "cf_sql_integer" },
 				commentId = { value = found.commentId, cfsqltype = "cf_sql_integer" },

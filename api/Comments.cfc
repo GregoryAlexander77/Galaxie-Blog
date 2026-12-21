@@ -1032,7 +1032,7 @@ remote function getCommentReactions(any postId="0") returnformat="json" output="
 				saved = commentEdits().saveAdminEdit(val(arguments.commentId), application.Udf.unpackFromBrowser(arguments.comment));
 				response = { "success": saved.success, "message": saved.message, "moderated": false, "html": saved.html, "edited": "", "approved": false };
 				// Save and Approve (2026-12-21, owner): the same way the grid's Save does it, with its emails and the post's cached list.
-				if (saved.success and isBoolean(arguments.approve) and arguments.approve and commentEdits().isWaiting(entityLoadByPK("Comment", javacast("int", val(arguments.commentId))))) {
+				if (saved.success and isBoolean(arguments.approve) and arguments.approve and commentEdits().isWaiting(val(arguments.commentId))) {
 					updateCommentViaKendoGrid(csrfToken = arguments.csrfToken, models = serializeJSON([ { "CommentId": val(arguments.commentId), "Approved": true } ]));
 					response["approved"] = entityLoadByPK("Comment", javacast("int", val(arguments.commentId))).getApproved() eq true;
 					response["success"] = response["approved"];
