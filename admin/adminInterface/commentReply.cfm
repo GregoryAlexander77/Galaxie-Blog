@@ -32,10 +32,10 @@ under a comment visitors can't see would answer nothing on the page. --->
 </cfsilent>
 <style>
 	#commentReplyWindow .k-button .fontAwesomeIcon { margin-right: 6px; }
-	.crQuote { border-left: 4px solid rgba(128,128,128,.45); padding: 6px 12px; margin: 8px 0 0; max-height: 220px; overflow: auto; }
+	.crQuote { border-left: 4px solid rgba(128,128,128,.45); padding: 6px 12px; margin: 8px 0 2px; max-height: 220px; overflow: auto; }
 	.crQuote p:first-child { margin-top: 0; }
 	.crQuote p:last-child { margin-bottom: 0; }
-	#crReply { width: 100%; box-sizing: border-box; min-height: 170px; font-family: inherit; }
+	#crReply { width: 100%; box-sizing: border-box; margin-top: 10px; min-height: 170px; font-family: inherit; }
 	.crButtons { display: flex; gap: 8px; justify-content: flex-end; margin-top: 10px; }
 </style>
 <cfoutput>
