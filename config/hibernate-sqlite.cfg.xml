@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE hibernate-configuration PUBLIC "-//Hibernate/Hibernate Configuration DTD 3.0//EN" "http://www.hibernate.org/dtd/hibernate-configuration-3.0.dtd">
+<!-- SQLite (2026-12-21, this.ormSettings.ormConfig): Hibernate reads each table's columns on its own when it checks the tables at start.
+     Read all at once, the SQLite driver asks one query with a part for every table, and SQLite refuses more than 500 parts
+     ("too many terms in compound SELECT"): the blog didn't start again once its tables were made. -->
+<hibernate-configuration>
+	<session-factory>
+		<property name="hibernate.hbm2ddl.jdbc_metadata_extraction_strategy">individually</property>
+	</session-factory>
+</hibernate-configuration>

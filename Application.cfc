@@ -114,6 +114,7 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 			// blog does itself (ensureSqliteDialectOnLucee).
 			if (getIniValue("databaseType") eq "sqlite") {
 				this.ormSettings.dialect = "org.sqlite.hibernate.dialect.SQLiteDialect";
+				this.ormSettings.ormConfig = this.rootDirectoryPath & "config/hibernate-sqlite.cfg.xml";
 				if (structKeyExists(server, "lucee")) {
 					ensureSqliteDialectOnLucee();
 				}
