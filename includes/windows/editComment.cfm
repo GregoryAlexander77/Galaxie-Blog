@@ -71,7 +71,7 @@
 	</cfoutput>
 		<cfinclude template="../templates/commentFormatting.cfm">
 	<cfoutput>
-		<div style="margin-top: 12px;">
+		<div style="display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px;">
 			<button type="button" id="editCommentSave" class="k-button k-primary" style="min-width: 125px;" onclick="window.galaxieCommentEdit && galaxieCommentEdit.save(#val(editState.commentId)#);">Save</button>
 			<cfif editAdmin and editState.waiting>
 			<button type="button" id="editCommentApprove" class="k-button" style="min-width: 125px;" title="Save the comment and show it on the post" onclick="window.galaxieCommentEdit && galaxieCommentEdit.save(#val(editState.commentId)#, true);">Save and Approve</button>
