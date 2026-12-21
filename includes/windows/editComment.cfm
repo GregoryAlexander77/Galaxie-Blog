@@ -4,8 +4,8 @@
 	Edit Comment (2026-12-12, owner: "We need to add a way to edit the comments ... both").
 	- A signed-in member changes their own comment, for as long as Blog Options > Member Accounts > Edit comments allows (one hour
 	  unless the owner changes it). mode=member (the default).
-	- An admin changes any comment's text (mode=admin): the post page's Edit button, or Edit in the Comments grid. The comment stays
-	  approved or waiting as it was. Comments with HTML in them (from before 5.03, or saved in the comment window) open in the comment
+	- An admin changes any comment's text (mode=admin): the post page's Edit button, or Edit in the Comments grid. Save keeps the
+	  comment approved or waiting as it was; a waiting one also has Save and Approve (2026-12-21, owner). Comments with HTML in them (from before 5.03, or saved in the comment window) open in the comment
 	  window instead.
 	Opened and saved by assets/js/galaxieCommentEdit.js (api/Comments.cfc memberEditComment, adminEditComment). The rules are in
 	models/CommentEdits.cfc and are checked again when it's saved. The same Markdown comment editor as the comment form
@@ -59,7 +59,8 @@
 		<input type="hidden" id="editCommentMode" value="#editAdmin ? 'admin' : 'member'#" />
 		<p class="k-form-hint" style="margin-top: 0;">
 		<cfif editAdmin>
-			Fix a typo, a code block or a link. The comment stays approved or waiting as it is now.
+			Fix a typo, a code block or a link.
+			<cfif editState.waiting>This comment is waiting for approval, so visitors can't see it yet. Save keeps it waiting.<cfelse>The comment stays on the post as it is now.</cfif>
 		<cfelse>
 			You can change this comment for #editMinutesLeft eq 1 ? "1 more minute" : editMinutesLeft & " more minutes"#. It will say "edited".
 			<cfif editModerated>After you save, it is hidden until the site owner approves it again.</cfif>
@@ -72,6 +73,9 @@
 	<cfoutput>
 		<div style="margin-top: 12px;">
 			<button type="button" id="editCommentSave" class="k-button k-primary" style="min-width: 125px;" onclick="window.galaxieCommentEdit && galaxieCommentEdit.save(#val(editState.commentId)#);">Save</button>
+			<cfif editAdmin and editState.waiting>
+			<button type="button" id="editCommentApprove" class="k-button" style="min-width: 125px;" title="Save the comment and show it on the post" onclick="window.galaxieCommentEdit && galaxieCommentEdit.save(#val(editState.commentId)#, true);">Save and Approve</button>
+			</cfif>
 			<button type="button" class="k-button" style="min-width: 125px;" onclick="window.galaxieCommentEdit && galaxieCommentEdit.close();">Cancel</button>
 		</div>
 	</form>

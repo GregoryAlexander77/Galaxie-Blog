@@ -205,7 +205,7 @@
 		};
 		if (window.galaxieCommentEdit) { open(); return; }
 		var script = document.createElement("script");
-		script.src = "<cfoutput>#application.baseUrl#</cfoutput>/assets/js/galaxieCommentEdit.js?v=<cfoutput>#encodeForUrl(application.blog.getVersion())#</cfoutput>";
+		script.src = "<cfoutput>#application.baseUrl#</cfoutput>/assets/js/galaxieCommentEdit.js?v=<cfoutput>#dateTimeFormat(getFileInfo(expandPath(application.baseUrl & "/assets/js/galaxieCommentEdit.js")).lastModified, "yyyymmddHHnnss")#</cfoutput>";
 		script.setAttribute("data-url", "<cfoutput>#encodeForJavaScript(application.apiUrl & '/Comments.cfc')#</cfoutput>");
 		script.setAttribute("data-base", "<cfoutput>#encodeForJavaScript(application.baseUrl)#</cfoutput>");
 		script.onload = open;
