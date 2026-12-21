@@ -490,7 +490,7 @@ component displayname="DatabaseUpdater" output="false" hint="Brings an existing 
 		// 2026-12-21: Oracle takes the PostgreSQL statement, put into its words (oracleFromPostgre), unless it has its own.
 		if (flavorName eq "oracle" and not structKeyExists(arguments.createSqlByFlavor, "oracle") and structKeyExists(arguments.createSqlByFlavor, "postgre")) {
 			arguments.createSqlByFlavor["oracle"] = oracleFromPostgre(arguments.createSqlByFlavor["postgre"]);
-			ensureOracleSequence();
+			ensureOracleSequence(arguments.tableName);
 		}
 		if (not len(flavorName) or not structKeyExists(arguments.createSqlByFlavor, flavorName)) {
 			addToLog("Could not create the #arguments.tableName# table - no CREATE TABLE statement is defined for this database (#application.databaseType#). Create it by hand; see the pagecollectionmemberlookup-missing-table-lucee memory for the SQL Server/MySQL versions.");
@@ -925,28 +925,29 @@ component displayname="DatabaseUpdater" output="false" hint="Brings an existing 
 		return arguments.name;
 	}
 
-	public void function ensureOracleSequence() output="false" hint="Oracle (2026-12-21): the sequence every id comes from, HIBERNATE_SEQUENCE, made if it is missing (the ORM makes it too, on its first start)." {
-		if ((application.databaseType ?: "") neq "oracle") {
+	public void function ensureOracleSequence(required string tableName, numeric startWith="1") output="false" hint="Oracle (2026-12-21): a table's own id sequence, <TABLE>_SEQ, made if it is missing (the ORM makes those of its tables too)." {
+		var sequenceName = uCase(arguments.tableName) & "_SEQ";
+		if ((application.databaseType ?: "") neq "oracle" or not reFind("^[A-Za-z][A-Za-z0-9_$]*$", sequenceName)) {
 			return;
 		}
-		if (queryExecute("SELECT COUNT(*) AS Found FROM USER_SEQUENCES WHERE SEQUENCE_NAME = 'HIBERNATE_SEQUENCE'", {}, { datasource: application.dsn }).Found eq 0) {
+		if (queryExecute("SELECT COUNT(*) AS Found FROM USER_SEQUENCES WHERE SEQUENCE_NAME = :name", { name: { value: sequenceName, cfsqltype: "cf_sql_varchar" } }, { datasource: application.dsn }).Found eq 0) {
 			try {
-				queryExecute("CREATE SEQUENCE HIBERNATE_SEQUENCE START WITH 1 INCREMENT BY 1", {}, { datasource: application.dsn });
+				queryExecute("CREATE SEQUENCE #sequenceName# START WITH #int(max(1, arguments.startWith))# INCREMENT BY 1", {}, { datasource: application.dsn });
 			} catch (database cfcatch) {
 				// Made at the same moment by the ORM or another request.
 			}
 		}
 	}
 
-	public numeric function ensureOracleIds() output="false" hint="Oracle (2026-12-21): each table's id column numbers itself from HIBERNATE_SEQUENCE (its default), so plain SQL inserts without an id work as on the other databases, and the sequence is past every id already in a table. Returns how many columns were changed. Run before the starter data and once per start; never fails the caller." {
+	public numeric function ensureOracleIds() output="false" hint="Oracle (2026-12-21): each table's id column numbers itself from its own sequence, <TABLE>_SEQ (its default), so plain SQL inserts without an id work as on the other databases; a sequence made here starts past the ids already in its table. Returns how many columns were changed. Run before the starter data and once per start; never fails the caller." {
 		var changed = 0;
 		var q = "";
 		var top = 0;
+		var sequenceName = "";
 		if ((application.databaseType ?: "") neq "oracle") {
 			return 0;
 		}
 		try {
-			ensureOracleSequence();
 			// The single-column, numeric primary keys that have no default yet.
 			q = queryExecute("
 				SELECT c.TABLE_NAME, c.COLUMN_NAME
@@ -957,16 +958,21 @@ component displayname="DatabaseUpdater" output="false" hint="Brings an existing 
 					AND (SELECT COUNT(*) FROM USER_CONS_COLUMNS c2 WHERE c2.CONSTRAINT_NAME = k.CONSTRAINT_NAME) = 1", {}, { datasource: application.dsn });
 			cfloop(query="q") {
 				try {
-					queryExecute('ALTER TABLE "#q.TABLE_NAME#" MODIFY ("#q.COLUMN_NAME#" DEFAULT HIBERNATE_SEQUENCE.NEXTVAL)', {}, { datasource: application.dsn });
+					sequenceName = uCase(q.TABLE_NAME) & "_SEQ";
+					if (not reFind("^[A-Z][A-Z0-9_$]*$", sequenceName)) {
+						continue;
+					}
+					top = val(queryExecute('SELECT MAX("#q.COLUMN_NAME#") AS Top FROM "#q.TABLE_NAME#"', {}, { datasource: application.dsn }).Top);
+					ensureOracleSequence(q.TABLE_NAME, top + 1);
+					queryExecute('ALTER TABLE "#q.TABLE_NAME#" MODIFY ("#q.COLUMN_NAME#" DEFAULT #sequenceName#.NEXTVAL)', {}, { datasource: application.dsn });
+					// A sequence the ORM made before its table had rows put in with their own ids is moved past them.
+					if (top gt 0 and val(queryExecute("SELECT #sequenceName#.NEXTVAL AS Nxt FROM DUAL", {}, { datasource: application.dsn }).Nxt) lte top) {
+						queryExecute("ALTER SEQUENCE #sequenceName# RESTART START WITH #int(top) + 1#", {}, { datasource: application.dsn });
+					}
 					changed++;
-					top = max(top, val(queryExecute('SELECT MAX("#q.COLUMN_NAME#") AS Top FROM "#q.TABLE_NAME#"', {}, { datasource: application.dsn }).Top));
 				} catch (database cfcatch) {
 					addToLog("Oracle: the id of #q.TABLE_NAME# could not number itself: #cfcatch.message#");
 				}
-			}
-			// Rows put in with their own ids (a blog package, a copy of another blog) are passed by the sequence.
-			if (top gt 0 and val(queryExecute("SELECT HIBERNATE_SEQUENCE.NEXTVAL AS Nxt FROM DUAL", {}, { datasource: application.dsn }).Nxt) lte top) {
-				queryExecute("ALTER SEQUENCE HIBERNATE_SEQUENCE RESTART START WITH #int(top) + 1#", {}, { datasource: application.dsn });
 			}
 		} catch (any cfcatch) {
 			addToLog("Oracle: the ids could not be checked: #cfcatch.message#");
@@ -976,9 +982,10 @@ component displayname="DatabaseUpdater" output="false" hint="Brings an existing 
 
 	public string function oracleFromPostgre(required string createSql) output="false" hint="A CREATE TABLE written for PostgreSQL, in Oracle's words (2026-12-21): its own counter for SERIAL, VARCHAR2, CLOB for TEXT, NUMBER(1) for BOOLEAN, DEFAULT before NOT NULL, and Date and Comment in quotes." {
 		var out = arguments.createSql;
-		// Ids from the blog's one sequence, as the ORM's tables have them (ensureOracleIds).
-		out = reReplace(out, "\bSERIAL PRIMARY KEY\b", "NUMBER(10) DEFAULT HIBERNATE_SEQUENCE.NEXTVAL PRIMARY KEY", "all");
-		out = reReplace(out, "\bBIGSERIAL PRIMARY KEY\b", "NUMBER(19) DEFAULT HIBERNATE_SEQUENCE.NEXTVAL PRIMARY KEY", "all");
+		// Ids from the table's own sequence, as the ORM's tables have them (ensureOracleIds).
+		var seq = uCase(reReplaceNoCase(out, "^\s*CREATE\s+TABLE\s+([A-Za-z0-9_]+).*$", "\1")) & "_SEQ";
+		out = reReplace(out, "\bSERIAL PRIMARY KEY\b", "NUMBER(10) DEFAULT #seq#.NEXTVAL PRIMARY KEY", "all");
+		out = reReplace(out, "\bBIGSERIAL PRIMARY KEY\b", "NUMBER(19) DEFAULT #seq#.NEXTVAL PRIMARY KEY", "all");
 		out = reReplace(out, "\bVARCHAR\(([0-9]+)\)", "VARCHAR2(\1 CHAR)", "all");
 		out = reReplace(out, "\bTEXT\b", "CLOB", "all");
 		out = reReplace(out, "\bBOOLEAN\b", "NUMBER(1)", "all");

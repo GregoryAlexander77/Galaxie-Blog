@@ -57,9 +57,10 @@ component displayname="DatabaseOrmTypes" output="false" hint="Sets the long text
 		"postgre": { generator: "identity", foldCase: "lower" },
 		// 2026-12-21: Oracle 12c and later have identity columns too, and fold names to upper case. Date and Comment stay reserved
 		// words there, so plain SQL names them "DATE" and "COMMENT" in quotes (application.sqlDate, application.sqlComment).
-		// Oracle's ids come from one sequence, Hibernate's own HIBERNATE_SEQUENCE, which is also each id column's default for plain SQL
-		// inserts (DatabaseUpdater.cfc ensureOracleIds): Adobe ColdFusion's connection can't hand back an Oracle identity column's new value
-		// to Hibernate. The ids are numbers (ormtype int): without it, ColdFusion makes a sequence id a VARCHAR2.
+		// Oracle's ids come from a sequence for each table, <TABLE>_SEQ, which is also the id column's default for plain SQL inserts
+		// (DatabaseUpdater.cfc ensureOracleIds): Adobe ColdFusion's connection can't hand back an Oracle identity column's new value to
+		// Hibernate. One table's ids start at 1, as on the other databases (the starter data points at rows by their ids). The ids are
+		// numbers (ormtype int): without it, ColdFusion makes a sequence id a VARCHAR2.
 		"oracle": { generator: "sequence", intIds: true, foldCase: "upper", longText: 4000 }
 	};
 
@@ -197,6 +198,7 @@ component displayname="DatabaseOrmTypes" output="false" hint="Sets the long text
 
 		// The table, on the component line.
 		value = reMatchNoCase('\btable="(?:[^"]|"")*"', result);
+		var tableName = arrayLen(value) ? uCase(reReplace(reReplaceNoCase(value[1], '^table="(.*)"$', "\1"), '[`"]', "", "all")) : "";
 		if (arrayLen(value)) {
 			changed = foldName(value[1], "table", arguments.rules.foldCase);
 			result = replace(result, value[1], changed, "one");
@@ -214,9 +216,9 @@ component displayname="DatabaseOrmTypes" output="false" hint="Sets the long text
 					if (not reFindNoCase('\bormtype="', changed)) {
 						changed = reReplace(changed, '\s*;$', ' ormtype="int";');
 					}
-					// ColdFusion asks for the sequence's name; Hibernate 5 goes by its own name whatever it is given, so it is that one.
-					if (not reFindNoCase('\bsequence="', changed)) {
-						changed = reReplace(changed, '\s*;$', ' sequence="HIBERNATE_SEQUENCE";');
+					// The table's own sequence: ColdFusion asks for it as sequence, and Hibernate 5 reads it from params (sequence_name).
+					if (not reFindNoCase('\bsequence="', changed) and len(tableName)) {
+						changed = reReplace(changed, '\s*;$', ' sequence="#tableName#_SEQ" params="{sequence_name=''#tableName#_SEQ''}";');
 					}
 				}
 			}
