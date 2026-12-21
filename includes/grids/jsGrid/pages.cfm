@@ -219,8 +219,14 @@ New Errors in June 2025: CF update 14 tightened down strict argument matching an
 						cache: false,
 					<!--- Note: you can't simply use the xhr done, complete or success methods here. If you do, the 'please wait' dialog will stay up indefinately as jsGrid does not think that the ajax is done. Instead, we must use a promise, ie the 'then' statement like we are doing here. --->
 					}).then(function(response) {
+						<!--- Not released: a [CHECK: ...] note is still in it (2026-12-21). The row stays open, with nothing saved. --->
+						if (response.errorMessage){
+							kendo.ui.ExtAlertDialog.show({ title: "Not published", message: response.errorMessage, icon: "k-ext-warning", width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>" });
+							return $.Deferred().reject({ alreadyShown: true });
+						}
 						<!--- Suscriber emails are not sent when using pages Extract any errors. This is a new jQuery promise based function as of jQuery 1.8. --->
 					}).fail(function (jqXHR, textStatus, error) {
+						if (jqXHR.alreadyShown) { return; }
 	
 						<!--- This is a secured function. Display the login screen if there is a 403 response header. --->
 						if (jqXHR.status === 403) { 

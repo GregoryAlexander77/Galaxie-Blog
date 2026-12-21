@@ -76,6 +76,8 @@
 			batch: true,
 			pageSize: <cfif session.isMobile>7<cfelse>15</cfif>,
 			schema: {
+				<!--- Not released: a [CHECK: ...] note is still in it (2026-12-21). Kendo raises its error event for this answer. --->
+				errors: function(response) { return response && response.errorMessage; },
 				model: {
 					id: "PostId",
 					fields: {
@@ -92,6 +94,13 @@
 			}
 		});
 		<!--- Note: pages never prompt to email subscribers on release (emailSubscriber=false above), same as the jsGrid version. --->
+
+		pagesDs.bind("error", function(e) {
+			if (e.errors) {
+				pagesDs.cancelChanges();
+				kendo.ui.ExtAlertDialog.show({ title: "Not published", message: e.errors, icon: "k-ext-warning", width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>" });
+			}
+		});
 
 		galaxieGridKeepRow(pagesDs);
 		$("#<cfoutput>#gridName#</cfoutput>").kendoGrid({

@@ -828,7 +828,7 @@
 				}
 			} else {
 				<!--- Alert the user that the process has failed. --->
-				$.when(kendo.ui.ExtAlertDialog.show({ title: "Error saving post", message: response.errorMessage, icon: "k-ext-warning", width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>", height: "125px" }) // or k-ext-error, k-ext-question
+				$.when(kendo.ui.ExtAlertDialog.show({ title: response.checkNotes ? "Not published" : "Error saving post", message: response.errorMessage, icon: "k-ext-warning", width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>", height: response.checkNotes ? "260px" : "125px" }) // or k-ext-error, k-ext-question
 				).done(function () {
 					<!--- Do nothing --->
 				});

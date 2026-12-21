@@ -80,6 +80,8 @@
 			batch: true,
 			pageSize: <cfif session.isMobile>7<cfelse>15</cfif>,
 			schema: {
+				<!--- Not released: a [CHECK: ...] note is still in it (2026-12-21). Kendo raises its error event for this answer. --->
+				errors: function(response) { return response && response.errorMessage; },
 				model: {
 					id: "PostId",
 					fields: {
@@ -114,6 +116,13 @@
 			} else if (e.type === "update" && e.response && e.response.emailSent) {
 				<!--- Blog Options, Subscriber Email is set to send automatically: the server already emailed it. --->
 				kendo.ui.ExtAlertDialog.show({ title: "Post Emailed", message: "This post was emailed to the subscribers.", icon: "k-ext-information", width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>" });
+			}
+		});
+
+		postsDs.bind("error", function(e) {
+			if (e.errors) {
+				postsDs.cancelChanges();
+				kendo.ui.ExtAlertDialog.show({ title: "Not published", message: e.errors, icon: "k-ext-warning", width: "<cfoutput>#application.kendoExtendedUiWindowWidth#</cfoutput>" });
 			}
 		});
 

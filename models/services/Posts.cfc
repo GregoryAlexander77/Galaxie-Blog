@@ -128,6 +128,76 @@ component displayName="Posts" output="true" hint="Posts and pages: reading, savi
 		return Data;
 	}
 
+	public struct function findCheckNotes(required string text) output="false" hint="The writer's own [CHECK: ...] notes left in a text (2026-12-21, owner): { count, message }. A post with one isn't published or emailed. Also finds [CHECK], [CHECK BEFORE PUBLISHING] and one in a link, where the editor may have encoded the bracket. Capitals only, so code like list[check] isn't one." {
+		var found = { "count": 0, "message": "" };
+		var pattern = "(\[|%5B|&##0*91;|&##x0*5B;|&lbrack;|&lsqb;)CHECK(:|%3A|&##0*58;|&colon;|\]|%5D|&##0*93;|&rbrack;|&rsqb;|(\s|%20|&nbsp;)+BEFORE)";
+		var notes = [];
+		var match = {};
+		var start = 1;
+		var note = "";
+		if (not find("CHECK", arguments.text)) {
+			return found;
+		}
+		while (true) {
+			match = reFind(pattern, arguments.text, start, true);
+			if (not match.pos[1]) {
+				break;
+			}
+			found.count++;
+			if (arrayLen(notes) lt 3) {
+				// The note itself, as plain text: up to its closing bracket, or the first 80 characters.
+				note = mid(arguments.text, match.pos[1], 300);
+				note = reReplace(note, "&(##0*91|##x0*5B|lbrack|lsqb);|%5B", "[", "all");
+				note = reReplace(note, "&(##0*93|rbrack|rsqb);|%5D", "]", "all");
+				note = reReplace(note, "%20|&nbsp;", " ", "all");
+				note = trim(reReplace(reReplace(note, "<[^>]*>?", "", "all"), "\s+", " ", "all"));
+				if (find("]", note)) {
+					note = left(note, find("]", note));
+				}
+				arrayAppend(notes, len(note) gt 80 ? left(note, 77) & "..." : note);
+			}
+			start = match.pos[1] + match.len[1];
+		}
+		if (found.count) {
+			found.message = (found.count eq 1 ? "There's still a note to check in it: " : "There are still #found.count# notes to check in it: ") & arrayToList(notes, ", ") & (found.count gt arrayLen(notes) ? " and #found.count - arrayLen(notes)# more." : "");
+		}
+		return found;
+	}
+
+	public struct function getPostCheckNotes(required numeric postId) output="false" hint="findCheckNotes for a post as it is saved: its title, description and text. { count, message, released, title }." {
+		var found = { "count": 0, "message": "" };
+		var row = ormExecuteQuery("SELECT new map(Title as Title, Description as Description, Body as Body, MoreBody as MoreBody, Released as Released) FROM Post WHERE PostId = :postId", { postId: javaCast("int", arguments.postId) });
+		if (arrayLen(row)) {
+			found = findCheckNotes((row[1]["Title"] ?: "") & chr(10) & (row[1]["Description"] ?: "") & chr(10) & (row[1]["Body"] ?: "") & chr(10) & (row[1]["MoreBody"] ?: ""));
+		}
+		found[ "title" ] = arrayLen(row) ? (row[1]["Title"] ?: "") : "";
+		found[ "released" ] = arrayLen(row) and isBoolean(row[1]["Released"] ?: "") and row[1]["Released"];
+		return found;
+	}
+
+	public string function getReleaseRefusal(required numeric postId) output="false" hint="Why the Posts and Pages grids can't release this post (2026-12-21), as HTML. Empty when they can, or when it's released already." {
+		var notes = getPostCheckNotes(arguments.postId);
+		if (not notes.count or notes.released) {
+			return "";
+		}
+		return "<p><b>#encodeForHtml(notes.title)#</b> wasn't published, and nobody was emailed.</p><p>#encodeForHtml(notes.message)#</p>";
+	}
+
+	private void function emailHeldPost(required numeric postId, required string title, required string message) output="false" hint="Tells the blog's owner that a scheduled post wasn't published (2026-12-21). Never throws." {
+		try {
+			cflog(file="galaxieBlogErrors", type="warning", text="Post #arguments.postId# was due but wasn't published: #arguments.message#");
+			if (isValid("email", application.BlogDbObj.getBlogEmail() ?: "")) {
+				utils.mail(
+					to=application.BlogDbObj.getBlogEmail(),
+					subject="Not published: #arguments.title#",
+					body="<p>Your scheduled post <b>#encodeForHtml(arguments.title)#</b> wasn't published, and your subscribers weren't emailed.</p><p>#encodeForHtml(arguments.message)#</p><p>It's still a draft. Take the notes out in Edit Post, then check Released or schedule it again.</p>",
+					kind="Post not published");
+			}
+		} catch (any cfcatch) {
+			cflog(file="galaxieBlogErrors", type="error", text="emailHeldPost: post #arguments.postId#: #cfcatch.message#");
+		}
+	}
+
 	public boolean function promptToEmailToSubscribers(required string postId) output="false" hint="Determines if the client should prompt the user to see if they want to send an email out to the subscribers. This is used to check to see when we should raise the prompt." {
 		// Set this to true and overwrite it if necessary
 		promptToEmailToSubscribers = true;
@@ -152,6 +222,10 @@ component displayName="Posts" output="true" hint="Posts and pages: reading, savi
 		}
 		// Is posted less than now?
 		if (dateCompare(getPost[1]["DatePosted"], application.blog.blogNow()) is 1) {
+			promptToEmailToSubscribers = false;
+		}
+		// Notes to check are still in it: it wouldn't be sent (2026-12-21).
+		if (promptToEmailToSubscribers and getPostCheckNotes(arguments.postId).count) {
 			promptToEmailToSubscribers = false;
 		}
 		// Return it
@@ -185,6 +259,11 @@ component displayName="Posts" output="true" hint="Posts and pages: reading, savi
 		// for a later date was emailed to every subscriber the moment it went live.
 		if (not postIsBlogPost(arguments.postId)) {
 			response[ "notBlogPost" ] = true;
+			return serializeJson(response);
+		}
+		// A post with a [CHECK: ...] note still in it is never emailed, and byPassErrors doesn't skip this one either (2026-12-21, owner).
+		if (getPostCheckNotes(arguments.postId).count) {
+			response[ "checkNotes" ] = true;
 			return serializeJson(response);
 		}
 		// Send the email if there are no errors. The byPassErrors can be used to send the email anyway if the post has been revised and should be sent again.
@@ -2215,6 +2294,12 @@ component displayName="Posts" output="true" hint="Posts and pages: reading, savi
 		if (not postExists(arguments.postId)) {
 			variables.utils.throw("The post, '#arguments.postId#', does not exist.");
 		}
+		// Notes to check are still in it: it stays a draft, and the owner is told (2026-12-21).
+		local.checkNotes = getPostCheckNotes(arguments.postId);
+		if (local.checkNotes.count) {
+			emailHeldPost(arguments.postId, local.checkNotes.title, local.checkNotes.message);
+			return 0;
+		}
 		// **********************************************************************************************
 		// Release the post.
 		// *************************************************************************************************
@@ -2246,12 +2331,19 @@ component displayName="Posts" output="true" hint="Posts and pages: reading, savi
 		var response = { success = false, errorMessage = "" };
 		var PostDbObj = "";
 		var serverDateTime = "";
+		var checkNotes = {};
 		if (not postExists(arguments.postId)) {
 			response.errorMessage = "The post, '#arguments.postId#', does not exist.";
 			return response;
 		}
 		if (dateCompare(arguments.releaseDateTime, variables.blog.blogNow()) is not 1) {
 			response.errorMessage = "Pick a date and time in the future.";
+			return response;
+		}
+		// Notes to check are still in the saved post (2026-12-21). The window shows this as HTML.
+		checkNotes = getPostCheckNotes(arguments.postId);
+		if (checkNotes.count) {
+			response.errorMessage = "The post wasn't scheduled. #encodeForHtml(checkNotes.message)# Take them out and save the post, then schedule it.";
 			return response;
 		}
 		// A live post that's scheduled again comes down until then (IndexNow, 2026-11-11).
@@ -3215,6 +3307,7 @@ component displayName="Posts" output="true" hint="Posts and pages: reading, savi
 		var savedPostId = 0;
 		var onlyOwn = variables.blog.users.onlyOwnPosts(arguments.actor);
 		var scriptRefusal = "";
+		var checkNotes = {};
 		requirePost(arguments.actor, arguments.postId);
 		// An Author's post stays their own (2026-12-16).
 		if (onlyOwn) { arguments.author = arguments.actor.userId; }
@@ -3249,6 +3342,15 @@ component displayName="Posts" output="true" hint="Posts and pages: reading, savi
 		}
 		if (len(scriptRefusal)) {
 			errorMessage &= "<li>" & encodeForHtml(scriptRefusal) & "</li>";
+		}
+		// The writer's own [CHECK: ...] notes (2026-12-21, owner): a post with one isn't released, and a live one isn't saved with one.
+		// A draft is saved as always, and so is a post being removed or one this person can't release (it stays a draft).
+		if (arguments.released and not arguments.remove and (getPost[1]["Released"] or onlyOwn or variables.blog.users.isCapabilityAuthorized(arguments.actor.capabilities, "ReleasePost"))) {
+			checkNotes = findCheckNotes(arguments.title & chr(10) & arguments.description & chr(10) & postContent);
+			if (checkNotes.count) {
+				errorMessage &= "<li>" & encodeForHtml(checkNotes.message) & "</li><li>Nothing was saved, published or emailed. Take the notes out, or uncheck Released to save it as a draft</li>";
+				response[ "checkNotes" ] = true;
+			}
 		}
 		if (len(errorMessage)) {
 			response[ "errorMessage" ] = "<ul>" & errorMessage & "</ul>";
@@ -3376,6 +3478,7 @@ component displayName="Posts" output="true" hint="Posts and pages: reading, savi
 		var post = "";
 		var before = {};
 		var state = {};
+		var checkNotes = {};
 		requireCapability(arguments.actor, "ReleasePost");
 		post = entityLoadByPK("Post", javaCast("int", val(arguments.postId)));
 		if (isNull(post) or post.getBlogRef().getBlogId() neq application.BlogDbObj.getBlogId() or (isBoolean(post.getRemove() ?: "") and post.getRemove())) {
@@ -3387,6 +3490,15 @@ component displayName="Posts" output="true" hint="Posts and pages: reading, savi
 			response.code = arguments.released ? "live" : "not_live";
 			response.errorMessage = arguments.released ? "It's already published." : "It isn't published.";
 			return response;
+		}
+		if (arguments.released) {
+			// Notes to check are still in it (2026-12-21).
+			checkNotes = getPostCheckNotes(val(arguments.postId));
+			if (checkNotes.count) {
+				response.code = "check_notes";
+				response.errorMessage = "It wasn't published. " & checkNotes.message;
+				return response;
+			}
 		}
 		before = variables.blog.indexNowBefore(val(arguments.postId));
 		variables.blog.getPostRevisions().keepOriginal(val(arguments.postId));

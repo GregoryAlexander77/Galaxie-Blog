@@ -324,6 +324,14 @@ component displayName="Posts" extends="ApiBase" output="false" hint="Posts and p
 		for (local.row in thisStruct) {
 			securePost(local.row['postId'] ?: 0, 'ReleasePost');
 		}
+		// A post with a [CHECK: ...] note still in it isn't released (2026-12-21, owner). Nothing is saved then, and the grid says why.
+		for (local.row in thisStruct) {
+			local.refusal = isBoolean(local.row['released'] ?: "") and local.row['released'] ? application.blog.posts.getReleaseRefusal(val(local.row['postId'] ?: 0)) : "";
+			if (len(local.refusal)) {
+				response[ "errorMessage" ] = local.refusal & (arrayLen(thisStruct) gt 1 ? "<p>The other changes weren't saved either.</p>" : "");
+				return application.serverProduct eq 'Lucee' ? response : serializeJSON(response);
+			}
+		}
 		/* Now that we have a clean array of structures, loop thru the array and get to the underlying values that were sent in the grid. */ 
 
 		transaction {
@@ -423,6 +431,14 @@ component displayName="Posts" extends="ApiBase" output="false" hint="Posts and p
 			
 		// Secure this function. This will abort the page and set a 403 status code if the user is not logged in
 		securePost(arguments.postId, 'ReleasePost');
+
+		// A post with a [CHECK: ...] note still in it isn't released (2026-12-21, owner).
+		local.refusal = arguments.released ? application.blog.posts.getReleaseRefusal(arguments.postId) : "";
+		if (len(local.refusal)) {
+			response[ "errorMessage" ] = local.refusal;
+			response[ "postId" ] = arguments.postId;
+			return application.serverProduct eq 'Lucee' ? response : serializeJSON(response);
+		}
 
 		// IndexNow (2026-12-09): the state before the change, so a release or unrelease from the grid is sent too.
 		local.indexNowState = application.blog.getIndexNow().isOn() ? application.blog.getIndexNow().snapshot(arguments.postId) : {};
