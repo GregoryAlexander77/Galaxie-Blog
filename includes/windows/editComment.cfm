@@ -60,7 +60,7 @@
 		<p class="k-form-hint" style="margin-top: 0;">
 		<cfif editAdmin>
 			Fix a typo, a code block or a link.
-			<cfif editState.waiting>This comment is waiting for approval, so visitors can't see it yet. Save keeps it waiting.<cfelse>The comment stays on the post as it is now.</cfif>
+			<cfif editState.waiting>This comment is waiting for approval, so visitors can't see it yet. Save keeps it waiting.<cfelse>Saving doesn't change whether it's on the post.</cfif>
 		<cfelse>
 			You can change this comment for #editMinutesLeft eq 1 ? "1 more minute" : editMinutesLeft & " more minutes"#. It will say "edited".
 			<cfif editModerated>After you save, it is hidden until the site owner approves it again.</cfif>
