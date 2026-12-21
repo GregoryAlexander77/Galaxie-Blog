@@ -109,6 +109,15 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 					this.ormSettings.ormConfig = this.rootDirectoryPath & "config/hibernate-oracle.cfg.xml";
 				}
 			}
+			// 2026-12-21: SQLite. Hibernate has no SQLite dialect of its own: it is the public domain one by gwenn (sqlite-dialect 0.2.0,
+			// for Hibernate 5.6). Adobe ColdFusion reads it from cfusion/lib; on Lucee it must be part of the ORM extension, which the
+			// blog does itself (ensureSqliteDialectOnLucee).
+			if (getIniValue("databaseType") eq "sqlite") {
+				this.ormSettings.dialect = "org.sqlite.hibernate.dialect.SQLiteDialect";
+				if (structKeyExists(server, "lucee")) {
+					ensureSqliteDialectOnLucee();
+				}
+			}
 			// Allow ColdFusion to update and create the tables when they do not already exist. Use none *only* if you are migrating between ColdFusion and Lucee
 			this.ormSettings.dbcreate = "update"; // update
 			// Seven of the entities (Post, Comment, etc.) have long text columns, which each database vendor declares differently (varchar(max), longtext, clob...). Set them to the type of the database that was chosen when the blog was installed. This must happen before ORM reads the entities.
@@ -145,6 +154,46 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 
 		} // if (len(ormDsn))
 
+	}
+
+	/* 2026-12-21, SQLite on Lucee. Lucee's ORM extension is an OSGi bundle with Hibernate inside it, so Hibernate can't see a
+	dialect in a jar of the server's own (tomcat/lib): the SQLite dialect is installed as a fragment of that bundle,
+	lib/sqlite/sqlite-dialect-orm-fragment-0.2.0.jar (gwenn's sqlite-dialect 0.2.0, public domain, with a fragment manifest).
+	Lucee keeps it installed across restarts; this only looks once per server start, and never stops the blog from starting. */
+	private void function ensureSqliteDialectOnLucee() output="false" {
+		var bundleContext = "";
+		var bundle = "";
+		var hosts = [];
+		var fragmentFound = false;
+		var jarPath = getDirectoryFromPath(getCurrentTemplatePath()) & "lib/sqlite/sqlite-dialect-orm-fragment-0.2.0.jar";
+		var toRefresh = "";
+		if (structKeyExists(server, "galaxieSqliteDialect")) {
+			return;
+		}
+		try {
+			bundleContext = createObject("java", "lucee.loader.engine.CFMLEngineFactory").getInstance().getBundleContext();
+			for (bundle in bundleContext.getBundles()) {
+				if ((bundle.getSymbolicName() ?: "") eq "org.sqlite.hibernate.dialect.fragment") {
+					fragmentFound = true;
+				} else if ((bundle.getSymbolicName() ?: "") eq "orm-extension") {
+					arrayAppend(hosts, bundle);
+				}
+			}
+			if (not fragmentFound and fileExists(jarPath)) {
+				bundleContext.installBundle("file:" & replace(jarPath, "\", "/", "all"));
+				// The ORM extension takes the fragment in when it is resolved again.
+				toRefresh = createObject("java", "java.util.ArrayList");
+				for (bundle in hosts) {
+					toRefresh.add(bundle);
+				}
+				bundleContext.getBundle(0).adapt(createObject("java", "org.osgi.framework.wiring.FrameworkWiring").getClass()).refreshBundles(toRefresh, javaCast("null", ""));
+				sleep(3000);
+				writeLog(file = "application", type = "information", text = "Galaxie Blog: the SQLite dialect was added to Lucee's ORM extension.");
+			}
+			server.galaxieSqliteDialect = true;
+		} catch (any cfcatch) {
+			writeLog(file = "application", type = "error", text = "Galaxie Blog: the SQLite dialect could not be added to Lucee's ORM extension: #cfcatch.message#");
+		}
 	}
 
 	// One host only: send www.example.com to example.com (or the reverse - whichever the blog's own URL uses) with
@@ -1689,9 +1738,11 @@ component displayname="GalaxieBlog4_65" sessionmanagement="yes" clientmanagement
 		application.sqlComment = isOracle ? '"COMMENT"' : "Comment";
 		// "X <> ''" is never true on Oracle, where empty text is NULL: there it is "X IS NOT NULL" (application.sqlNotBlank).
 		application.sqlNotBlank = isOracle ? "IS NOT NULL" : "<> ''";
-		// The day of a timestamp, as "#application.sqlDayStart#x#application.sqlDayEnd#": CAST(x AS DATE), but TRUNC(x) on Oracle, whose DATE keeps the time.
-		application.sqlDayStart = isOracle ? "TRUNC(" : "CAST(";
-		application.sqlDayEnd = isOracle ? ")" : " AS DATE)";
+		// The day of a timestamp, as "#application.sqlDayStart#x#application.sqlDayEnd#": CAST(x AS DATE), but TRUNC(x) on Oracle, whose DATE keeps the time,
+		// and DATE(x) on SQLite, which keeps dates as text (CAST AS DATE would make a number of it).
+		var isSqlite = listFindNoCase("sqlite", databaseType) gt 0;
+		application.sqlDayStart = isOracle ? "TRUNC(" : (isSqlite ? "DATE(" : "CAST(");
+		application.sqlDayEnd = isOracle or isSqlite ? ")" : " AS DATE)";
 		// Oracle keeps empty text as NULL: HQL results are given their empty text back (models/OracleEmptyText.cfc).
 		if (isOracle) {
 			application.emptyTextObj = createObject("component", (application.modelsComponentPath ?: "models") & ".OracleEmptyText").init(getDirectoryFromPath(getCurrentTemplatePath()) & "models/entities/");

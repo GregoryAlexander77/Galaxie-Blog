@@ -28,6 +28,8 @@ component displayname="DatabaseOrmTypes" output="false" hint="Sets the long text
 		"postgre": { ormtype: "text", sqltype: "" },
 		// 2026-12-21: sqltype clob, or Hibernate makes the column LONG, and Oracle allows only one LONG column in a table.
 		"oracle": { ormtype: "clob", sqltype: "clob" },
+		// 2026-12-21: SQLite keeps text of any length in a TEXT column.
+		"sqlite": { ormtype: "text", sqltype: "" },
 		"db2": { ormtype: "string", sqltype: "varchar(32764)" },
 		"apacheDerby": { ormtype: "clob", sqltype: "" },
 		"sybase": { ormtype: "long", sqltype: "" }
@@ -62,7 +64,9 @@ component displayname="DatabaseOrmTypes" output="false" hint="Sets the long text
 		// Hibernate. One table's ids start at 1, as on the other databases (the starter data points at rows by their ids). The ids are
 		// numbers (ormtype int): without it, ColdFusion makes a sequence id a VARCHAR2.
 		"oracle": { generator: "sequence", intIds: true, foldCase: "upper", longText: 4000 },
-		"oracleLucee": { generator: "identity", foldCase: "upper", longText: 4000 }
+		"oracleLucee": { generator: "identity", foldCase: "upper", longText: 4000 },
+		// 2026-12-21: SQLite numbers each table's rows itself (INTEGER PRIMARY KEY), and finds a name in any case, quoted or not.
+		"sqlite": { generator: "identity", foldCase: "none" }
 	};
 
 	// SQL keywords that Hibernate quotes (the SQL standard's reserved words and PostgreSQL's own), as table or column names.
@@ -78,6 +82,7 @@ component displayname="DatabaseOrmTypes" output="false" hint="Sets the long text
 		"postgres": "postgre",
 		"postgresql": "postgre",
 		"oracle": "oracle",
+		"sqlite": "sqlite",
 		"db2": "db2",
 		"sybase": "sybase",
 		"apachederby": "apacheDerby",
@@ -85,7 +90,7 @@ component displayname="DatabaseOrmTypes" output="false" hint="Sets the long text
 	};
 
 	public string function getFlavorName(required string databaseType) output="false"
-			hint="Returns the name of the flavor (sqlServer, mySql, postgre, oracle, db2, apacheDerby or sybase) for the databaseType that the installer saved, or an empty string if the database type is not one that we know." {
+			hint="Returns the name of the flavor (sqlServer, mySql, postgre, oracle, sqlite, db2, apacheDerby or sybase) for the databaseType that the installer saved, or an empty string if the database type is not one that we know." {
 
 		var key = lcase(trim(arguments.databaseType));
 
@@ -233,7 +238,7 @@ component displayname="DatabaseOrmTypes" output="false" hint="Sets the long text
 			// A plain column without a column attribute is named after the property.
 			name = reReplaceNoCase(statement, '^.*?\bname="([^"]*)".*$', "\1");
 			fieldType = reFindNoCase('\bfieldtype="', changed) ? lCase(reReplaceNoCase(changed, '^.*?\bfieldtype="([^"]*)".*$', "\1")) : "column";
-			if (not reFindNoCase('\bcolumn="', changed) and listFindNoCase("id,column", fieldType) and isKeyword(name)) {
+			if (not reFindNoCase('\bcolumn="', changed) and listFindNoCase("id,column", fieldType) and isKeyword(name) and arguments.rules.foldCase neq "none") {
 				changed = reReplace(changed, '\s*;$', ' column="#foldIdentifier(name, arguments.rules.foldCase)#";');
 			}
 			// Oracle: a text column longer than 4000 characters is a CLOB (Hibernate would make it LONG, see variables.flavors).
@@ -254,7 +259,7 @@ component displayname="DatabaseOrmTypes" output="false" hint="Sets the long text
 
 	private string function foldName(required string attribute, required string attributeName, required string foldCase) output="false" {
 		var value = reReplaceNoCase(arguments.attribute, '^[^"]*"(.*)"$', "\1");
-		if (left(value, 1) eq '"' or not isKeyword(value)) {
+		if (left(value, 1) eq '"' or not isKeyword(value) or arguments.foldCase eq "none") {
 			return arguments.attribute;
 		}
 		return arguments.attributeName & '="' & foldIdentifier(value, arguments.foldCase) & '"';

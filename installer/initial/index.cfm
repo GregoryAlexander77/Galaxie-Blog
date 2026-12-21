@@ -139,7 +139,7 @@
 			<h4>Database</h4>
 			<div class="fieldRow"><label for="dsn">Datasource</label><div class="control"><input id="dsn" class="k-textbox" maxlength="100" value="#encodeForHtmlAttribute(values.dsn)#"></div></div>
 			<div class="fieldRow"><label for="databaseType">Database</label><div class="control"><select id="databaseType" style="width: 100%;">
-				<cfloop list="sqlServer|Microsoft SQL Server,mySql|MySQL or MariaDB,postgre|PostgreSQL,oracle|Oracle,db2|DB2,apacheDerby|Apache Derby,sybase|Sybase" index="dbChoice">
+				<cfloop list="sqlServer|Microsoft SQL Server,mySql|MySQL or MariaDB,postgre|PostgreSQL,oracle|Oracle,sqlite|SQLite,db2|DB2,apacheDerby|Apache Derby,sybase|Sybase" index="dbChoice">
 					<option value="#listFirst(dbChoice, '|')#"<cfif listFirst(dbChoice, '|') eq values.databaseType> selected</cfif>>#listLast(dbChoice, '|')#</option>
 				</cfloop>
 			</select></div></div>

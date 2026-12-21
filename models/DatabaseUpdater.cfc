@@ -379,10 +379,14 @@ component displayname="DatabaseUpdater" output="false" hint="Brings an existing 
 			application.databaseType = getProfileString(variables.iniPath, "default", "databaseType");
 		}
 		flavorName = createObject("component", replace(application.databaseUpdaterComponentPath, "DatabaseUpdater", "DatabaseOrmTypes")).getFlavorName(application.databaseType);
-		if (not len(flavorName) or not structKeyExists(arguments.sqlByFlavor, flavorName)) {
+		if (not len(flavorName) or not (structKeyExists(arguments.sqlByFlavor, flavorName) or (flavorName eq "sqlite" and structKeyExists(arguments.sqlByFlavor, "postgre")))) {
 			throw(message="This step has no SQL for this database (#application.databaseType#).");
 		}
 		statements = arguments.sqlByFlavor[flavorName];
+		// SQLite takes a step's PostgreSQL statements, put into its words, when the step has none of its own (2026-12-21).
+		if (flavorName eq "sqlite" and not structKeyExists(arguments.sqlByFlavor, "sqlite")) {
+			statements = arguments.sqlByFlavor["postgre"];
+		}
 		if (not isArray(statements)) {
 			statements = [ statements ];
 		}
@@ -491,6 +495,10 @@ component displayname="DatabaseUpdater" output="false" hint="Brings an existing 
 		if (flavorName eq "oracle" and not structKeyExists(arguments.createSqlByFlavor, "oracle") and structKeyExists(arguments.createSqlByFlavor, "postgre")) {
 			arguments.createSqlByFlavor["oracle"] = oracleFromPostgre(arguments.createSqlByFlavor["postgre"]);
 			ensureOracleSequence(arguments.tableName);
+		}
+		// 2026-12-21: SQLite takes it too (sqliteFromPostgre).
+		if (flavorName eq "sqlite" and not structKeyExists(arguments.createSqlByFlavor, "sqlite") and structKeyExists(arguments.createSqlByFlavor, "postgre")) {
+			arguments.createSqlByFlavor["sqlite"] = sqliteFromPostgre(arguments.createSqlByFlavor["postgre"]);
 		}
 		if (not len(flavorName) or not structKeyExists(arguments.createSqlByFlavor, flavorName)) {
 			addToLog("Could not create the #arguments.tableName# table - no CREATE TABLE statement is defined for this database (#application.databaseType#). Create it by hand; see the pagecollectionmemberlookup-missing-table-lucee memory for the SQL Server/MySQL versions.");
@@ -622,6 +630,7 @@ component displayname="DatabaseUpdater" output="false" hint="Brings an existing 
 				case "mySql": alterSql = "ALTER TABLE #arguments.tableName# ADD COLUMN #column.name# #columnType# NULL"; break;
 				case "postgre": alterSql = "ALTER TABLE #arguments.tableName# ADD COLUMN #column.name# #columnType# NULL"; break;
 				case "oracle": alterSql = "ALTER TABLE #sqlName(arguments.tableName)# ADD (#sqlName(column.name)# #replace(columnType, 'VARCHAR(', 'VARCHAR2(')# NULL)"; break;
+				case "sqlite": alterSql = "ALTER TABLE #arguments.tableName# ADD COLUMN #column.name# #columnType# NULL"; break;
 				default:
 					addToLog("Could not add #arguments.tableName#.#column.name# on this database (#application.databaseType#); restarting the blog lets ORM add it.");
 					continue;
@@ -655,6 +664,10 @@ component displayname="DatabaseUpdater" output="false" hint="Brings an existing 
 				application.databaseType = getProfileString(variables.iniPath, "default", "databaseType");
 			}
 			flavorName = createObject("component", replace(application.databaseUpdaterComponentPath, "DatabaseUpdater", "DatabaseOrmTypes")).getFlavorName(application.databaseType);
+			// SQLite holds text of any length in any text column (2026-12-21).
+			if (flavorName eq "sqlite") {
+				return true;
+			}
 			if (not structKeyExists(schemaWhere, flavorName)) {
 				return false;
 			}
@@ -716,6 +729,9 @@ component displayname="DatabaseUpdater" output="false" hint="Brings an existing 
 					current = queryExecute("SELECT DATA_TYPE, CHAR_LENGTH AS Len FROM USER_TAB_COLUMNS WHERE TABLE_NAME = :t AND COLUMN_NAME = :c",
 						{ t: uCase(arguments.tableName), c: uCase(arguments.columnName) }, { datasource: application.dsn });
 					break;
+				// SQLite doesn't hold a text column to its length (2026-12-21): nothing to do.
+				case "sqlite":
+					return;
 				default:
 					addToLog("Left #arguments.tableName#.#arguments.columnName# as it is on this database (#application.databaseType#).");
 					return;
@@ -877,6 +893,12 @@ component displayname="DatabaseUpdater" output="false" hint="Brings an existing 
 							SELECT COUNT(*) AS n FROM USER_IND_COLUMNS WHERE TABLE_NAME = :tableName AND COLUMN_NAME = :columnName AND COLUMN_POSITION = 1
 						", { tableName: { value: uCase(ix.table), cfsqltype: "cf_sql_varchar" }, columnName: { value: uCase(ix.columns[1].name), cfsqltype: "cf_sql_varchar" } }, { datasource: application.dsn });
 						break;
+					// 2026-12-21: SQLite, by the index's name (CREATE INDEX IF NOT EXISTS below makes it safe either way).
+					case "sqlite":
+						found = queryExecute("
+							SELECT COUNT(*) AS n FROM sqlite_master WHERE type = 'index' AND LOWER(name) = :indexName
+						", { indexName: { value: lCase(ix.name), cfsqltype: "cf_sql_varchar" } }, { datasource: application.dsn });
+						break;
 					default:
 						addToLog("Index #ix.name# not added: no index statement for this database (#application.databaseType#).");
 						continue;
@@ -901,6 +923,7 @@ component displayname="DatabaseUpdater" output="false" hint="Brings an existing 
 						// 2026-12-20: without quotes, so PostgreSQL reads the names in lower case, as they are there.
 						case "postgre": colList = listAppend(colList, col.name); break;
 						case "oracle": colList = listAppend(colList, sqlName(col.name)); break;
+						case "sqlite": colList = listAppend(colList, col.name); break;
 					}
 				}
 				switch (flavorName) {
@@ -908,6 +931,7 @@ component displayname="DatabaseUpdater" output="false" hint="Brings an existing 
 					case "mySql": createSql = "CREATE INDEX `#ix.name#` ON `#ix.table#` (#colList#)"; break;
 					case "postgre": createSql = "CREATE INDEX IF NOT EXISTS #ix.name# ON #ix.table# (#colList#)"; break;
 					case "oracle": createSql = "CREATE INDEX #ix.name# ON #sqlName(ix.table)# (#colList#)"; break;
+					case "sqlite": createSql = "CREATE INDEX IF NOT EXISTS #ix.name# ON #ix.table# (#colList#)"; break;
 				}
 				queryExecute(createSql, {}, { datasource: application.dsn });
 				addToLog("Added the index #ix.name#.");
@@ -999,6 +1023,13 @@ component displayname="DatabaseUpdater" output="false" hint="Brings an existing 
 		// Names: case-sensitive, so the DATE type stays as it is.
 		out = reReplace(out, "([(,]\s*)Date(\s)", '\1"DATE"\2', "all");
 		out = reReplace(out, "([(,]\s*)Comment(\s)", '\1"COMMENT"\2', "all");
+		return out;
+	}
+
+	public string function sqliteFromPostgre(required string createSql) output="false" hint="A CREATE TABLE written for PostgreSQL, in SQLite's words (2026-12-21): INTEGER PRIMARY KEY AUTOINCREMENT for SERIAL (the row's own number, as the ORM's tables have it) and BLOB for BYTEA. The other types SQLite takes as they are." {
+		var out = arguments.createSql;
+		out = reReplace(out, "\b(BIG)?SERIAL PRIMARY KEY\b", "INTEGER PRIMARY KEY AUTOINCREMENT", "all");
+		out = reReplace(out, "\bBYTEA\b", "BLOB", "all");
 		return out;
 	}
 

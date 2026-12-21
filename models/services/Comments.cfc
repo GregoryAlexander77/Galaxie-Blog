@@ -81,7 +81,7 @@ component displayName="Comments" output="true" hint="Comments, replies, moderati
 					LEFT OUTER JOIN Comment.CommenterRef as Commenter
 					JOIN Comment.PostRef as Post
 					WHERE 0 = 0 ");
-				if (listFindNoCase('postgre,oracle', application.databaseType)) {
+				if (listFindNoCase('postgre,oracle,sqlite', application.databaseType)) {
 					writeOutput(" AND Comment.DatePosted = ");
 					cfqueryparam(value=parseDateTime(arguments.datePosted), cfsqltype="timestamp");
 				} else if (application.serverProduct eq 'Lucee') {
@@ -162,7 +162,7 @@ component displayName="Comments" output="true" hint="Comments, replies, moderati
 			}
 			if (structKeyExists(arguments, "datePosted") and len(arguments.datePosted)) {
 				writeOutput(" AND Comment.DatePosted = ");
-				if (listFindNoCase('postgre,oracle', application.databaseType) and isDate(arguments.datePosted)) {
+				if (listFindNoCase('postgre,oracle,sqlite', application.databaseType) and isDate(arguments.datePosted)) {
 					cfqueryparam(value=parseDateTime(arguments.datePosted), cfsqltype="timestamp");
 				} else {
 					cfqueryparam(value=arguments.datePosted, cfsqltype="cf_sql_varchar", maxlength="210");

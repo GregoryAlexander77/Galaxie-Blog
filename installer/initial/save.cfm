@@ -53,7 +53,7 @@
 			dsn = formValue("dsn", 100);
 			databaseType = formValue("databaseType", 30);
 			problem = getInstallDsnProblem(dsn);
-			if (not listFindNoCase("sqlServer,mySql,postgre,oracle,db2,apacheDerby,sybase", databaseType)) {
+			if (not listFindNoCase("sqlServer,mySql,postgre,oracle,sqlite,db2,apacheDerby,sybase", databaseType)) {
 				response.message = "Please choose your database.";
 				response.field = "databaseType";
 			} else if (len(problem)) {

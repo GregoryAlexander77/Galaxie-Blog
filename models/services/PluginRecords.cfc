@@ -246,7 +246,7 @@ component displayName="PluginRecords" output="false" hint="The plugin record sto
 					if (not findNoCase("mysql", application.databaseType) and not findNoCase("maria", application.databaseType)) {
 						try {
 							// PostgreSQL logs every failed statement and spoils the transaction it is in, so it is only asked once (2026-12-20).
-							if (application.databaseType eq "postgre") {
+							if (listFindNoCase("postgre,sqlite", application.databaseType)) {
 								local.indexSql = replace(local.indexSql, "CREATE INDEX ", "CREATE INDEX IF NOT EXISTS ");
 							}
 							queryExecute(local.indexSql, {}, { datasource: application.dsn });
