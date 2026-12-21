@@ -106,13 +106,13 @@
 			</cfif>
 			<!--- Date operations --->
 			<cfif structKeyExists(arguments.params,"byDay")>
-				AND day(Post.DatePosted) = <cfqueryparam value="#arguments.params.byDay#" cfsqltype="integer">
+				AND #hqlDate("day", "Post.DatePosted")# = <cfqueryparam value="#arguments.params.byDay#" cfsqltype="integer">
 			</cfif>
 			<cfif structKeyExists(arguments.params,"byMonth")>
-				AND month(Post.DatePosted) = <cfqueryparam value="#arguments.params.byMonth#" cfsqltype="integer">
+				AND #hqlDate("month", "Post.DatePosted")# = <cfqueryparam value="#arguments.params.byMonth#" cfsqltype="integer">
 			</cfif>
 			<cfif structKeyExists(arguments.params,"byYear")>
-				AND year(Post.DatePosted) = <cfqueryparam value="#arguments.params.byYear#" cfsqltype="integer">
+				AND #hqlDate("year", "Post.DatePosted")# = <cfqueryparam value="#arguments.params.byYear#" cfsqltype="integer">
 			</cfif>
 			<cfif not arguments.showPendingPosts>
 				AND Post.Released = <cfqueryparam cfsqltype="cf_sql_bit" value="1">

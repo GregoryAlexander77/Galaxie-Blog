@@ -7,7 +7,7 @@
 		<cfif structKeyExists(arguments.params, "newestFirst") and arguments.params.newestFirst eq true>
 				ORDER BY Post.DatePosted DESC, Post.PostId DESC
 		<cfelseif arguments.showPopularPosts>
-				ORDER BY NumViews/(CASE WHEN (month(current_date())-month(DatePosted)+12*(year(current_date())-year(DatePosted))+1) < 1 THEN 1 ELSE (month(current_date())-month(DatePosted)+12*(year(current_date())-year(DatePosted))+1) END) #arguments.params.orderByDir#
+				ORDER BY NumViews/(CASE WHEN (#hqlDate("month", "now")#-#hqlDate("month", "DatePosted")#+12*(#hqlDate("year", "now")#-#hqlDate("year", "DatePosted")#)+1) < 1 THEN 1 ELSE (#hqlDate("month", "now")#-#hqlDate("month", "DatePosted")#+12*(#hqlDate("year", "now")#-#hqlDate("year", "DatePosted")#)+1) END) #arguments.params.orderByDir#
 		<cfelse>
 			<cfif arguments.showPromoteAtTopOfQuery>
 				ORDER BY Post.Promote DESC, Post.BlogSortDate DESC, Post.DatePosted #arguments.params.orderByDir#

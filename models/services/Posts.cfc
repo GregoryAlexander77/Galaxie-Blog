@@ -89,14 +89,25 @@ component displayName="Posts" output="true" hint="Posts and pages: reading, savi
 		return daysThatHavePosts;
 	}
 
+	private string function hqlDate(required string part hint="year, month or day", required string expression hint="An HQL date expression, or now for today's date") output="false" hint="An HQL year(), month() or day() (2026-12-21). SQLite has no such functions, and Hibernate's SQLite dialect doesn't put them into its words: there the number comes from strftime, and today's from ColdFusion (current_date isn't known to its HQL either)." {
+		var formats = { "year": "%Y", "month": "%m", "day": "%d" };
+		if ((application.databaseType ?: "") eq "sqlite") {
+			if (arguments.expression eq "now") {
+				return arguments.part eq "year" ? year(now()) : (arguments.part eq "month" ? month(now()) : day(now()));
+			}
+			return "cast(strftime('#formats[arguments.part]#', #arguments.expression#) as integer)";
+		}
+		return arguments.part & "(" & (arguments.expression eq "now" ? "current_date()" : arguments.expression) & ")";
+	}
+
 	public array function getArchives(numeric archiveYears="0" hint="Number of years back to pull archives for. This helps limit the result set that can be returned") output="false" hint="I return a query containing all of the past months/years that have entries along with the entry count" {
 		var Data = "[]";
 		var getMonthlyArchives = "";
 		var fromYear = year(variables.blog.blogNow()) - arguments.archiveYears;
 		cfquery(name="Data", dbtype="hql") {
 			writeOutput(" SELECT new Map (
-				month(DatePosted) as PreviousMonths,
-				year(DatePosted) as PreviousYears,
+				#hqlDate("month", "DatePosted")# as PreviousMonths,
+				#hqlDate("year", "DatePosted")# as PreviousYears,
 				count(PostId) as EntryCount
 				)
 				FROM Post as Post
@@ -106,12 +117,12 @@ component displayName="Posts" output="true" hint="Posts and pages: reading, savi
 			writeOutput(" AND (IsPage = ");
 			cfqueryparam(value="0", cfsqltype="cf_sql_bit");
 			writeOutput(" OR IsPage IS NULL)
-				AND YEAR(DatePosted) >= #fromYear#
+				AND #hqlDate("year", "DatePosted")# >= #fromYear#
 				AND Post.BlogRef.BlogId = #application.BlogDbObj.getBlogId()#
 				GROUP BY
-				YEAR(DatePosted), MONTH(DatePosted)
+				#hqlDate("year", "DatePosted")#, #hqlDate("month", "DatePosted")#
 				ORDER BY
-				year(DatePosted) desc, month(DatePosted) desc ");
+				#hqlDate("year", "DatePosted")# desc, #hqlDate("month", "DatePosted")# desc ");
 		}
 		if (application.oracleEmptyText ?: false) { Data = application.emptyTextObj.fix(Data); }
 		return Data;
@@ -951,7 +962,7 @@ component displayName="Posts" output="true" hint="Posts and pages: reading, savi
 		}
 		if (arrayLen(ids) lt arguments.count) {
 			older = ormExecuteQuery("SELECT Post.PostId FROM Post as Post WHERE Post.Released = :yes AND Post.Remove = :no AND (Post.IsPage = :no OR Post.IsPage IS NULL) AND Post.BlogRef.BlogId = :blogId AND Post.DatePosted IS NOT NULL
-				ORDER BY Post.NumViews/(month(current_date())-month(Post.DatePosted)+12*(year(current_date())-year(Post.DatePosted))+1) DESC",
+				ORDER BY Post.NumViews/(#hqlDate("month", "now")#-#hqlDate("month", "Post.DatePosted")#+12*(#hqlDate("year", "now")#-#hqlDate("year", "Post.DatePosted")#)+1) DESC",
 				{ yes = true, no = false, blogId = application.BlogDbObj.getBlogId() }, false, { maxresults = arguments.count * 2 });
 			for (postId in older) {
 				if (arrayLen(ids) lt arguments.count and not arrayFind(ids, postId)) {
@@ -993,7 +1004,7 @@ component displayName="Posts" output="true" hint="Posts and pages: reading, savi
 				MimeType.MimeTypeName as MimeType,
 				Post.AllowComment as AllowComment,
 				Post.NumViews as NumViews,
-				Post.NumViews/(CASE WHEN (month(current_date())-month(DatePosted)+12*(year(current_date())-year(DatePosted))+1) < 1 THEN 1 ELSE (month(current_date())-month(DatePosted)+12*(year(current_date())-year(DatePosted))+1) END) as ViewsPerDay,
+				Post.NumViews/(CASE WHEN (#hqlDate("month", "now")#-#hqlDate("month", "DatePosted")#+12*(#hqlDate("year", "now")#-#hqlDate("year", "DatePosted")#)+1) < 1 THEN 1 ELSE (#hqlDate("month", "now")#-#hqlDate("month", "DatePosted")#+12*(#hqlDate("year", "now")#-#hqlDate("year", "DatePosted")#)+1) END) as ViewsPerDay,
 				Post.Mailed as Mailed,
 				Post.Released as Released, ");
 			writeOutput(" COALESCE(Post.ReadAccess, '') as ReadAccess,
@@ -1306,7 +1317,7 @@ component displayName="Posts" output="true" hint="Posts and pages: reading, savi
 					Post.AllowComment as AllowComment,
 					Post.Promote as Promote,
 					Post.NumViews as NumViews,
-					Post.NumViews/(CASE WHEN (month(current_date())-month(DatePosted)+12*(year(current_date())-year(DatePosted))+1) < 1 THEN 1 ELSE (month(current_date())-month(DatePosted)+12*(year(current_date())-year(DatePosted))+1) END) as ViewsPerDay,
+					Post.NumViews/(CASE WHEN (#hqlDate("month", "now")#-#hqlDate("month", "DatePosted")#+12*(#hqlDate("year", "now")#-#hqlDate("year", "DatePosted")#)+1) < 1 THEN 1 ELSE (#hqlDate("month", "now")#-#hqlDate("month", "DatePosted")#+12*(#hqlDate("year", "now")#-#hqlDate("year", "DatePosted")#)+1) END) as ViewsPerDay,
 					Post.Mailed as Mailed,
 					Post.Released as Released,
 					COALESCE(Post.ReadAccess, '') as ReadAccess,
@@ -1809,15 +1820,15 @@ component displayName="Posts" output="true" hint="Posts and pages: reading, savi
 				cfqueryparam(value=left(arguments.params.byAlias,100), cfsqltype="cf_sql_varchar", maxlength="100");
 			}
 			if (structKeyExists(arguments.params,"byDay")) {
-				writeOutput(" AND day(Post.DatePosted) = ");
+				writeOutput(" AND #hqlDate("day", "Post.DatePosted")# = ");
 				cfqueryparam(value=arguments.params.byDay, cfsqltype="integer");
 			}
 			if (structKeyExists(arguments.params,"byMonth")) {
-				writeOutput(" AND month(Post.DatePosted) = ");
+				writeOutput(" AND #hqlDate("month", "Post.DatePosted")# = ");
 				cfqueryparam(value=arguments.params.byMonth, cfsqltype="integer");
 			}
 			if (structKeyExists(arguments.params,"byYear")) {
-				writeOutput(" AND year(Post.DatePosted) = ");
+				writeOutput(" AND #hqlDate("year", "Post.DatePosted")# = ");
 				cfqueryparam(value=arguments.params.byYear, cfsqltype="integer");
 			}
 			if (not application.Udf.isLoggedIn() or (structKeyExists(arguments.params, "releasedOnly") and arguments.params.releasedonly)) {
