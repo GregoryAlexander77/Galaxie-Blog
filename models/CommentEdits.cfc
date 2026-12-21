@@ -210,7 +210,7 @@ component displayName="CommentEdits" output="false" hint="Comment editing by mem
 	// 	An admin's edit (the post page's Edit button, and Edit in the Comments grid)
 	// ********************************************************************************************************************
 
-	public struct function getAdminComment(required numeric commentId) output="false" hint="Any comment, for an admin: { ok, message, commentId, postId, comment (as stored) }. ok false for a comment with HTML in it (from before 5.03, or saved in the comment window), which only the comment window can change." {
+	public struct function getAdminComment(required numeric commentId) output="false" hint="Any comment, for an admin: { ok, message, commentId, postId, comment (as stored), waiting (for approval) }. ok false for a comment with HTML in it (from before 5.03, or saved in the comment window), which only the comment window can change." {
 		var answer = { "ok": false, "message": "" };
 		var entity = "";
 		if (not isAdmin()) {
@@ -231,7 +231,18 @@ component displayName="CommentEdits" output="false" hint="Comment editing by mem
 		answer.commentId = entity.getCommentId();
 		answer.postId = entity.getPostRef().getPostId();
 		answer.comment = entity.getCommentString() ?: "";
+		answer.waiting = isWaiting(entity);
 		return answer;
+	}
+
+	public boolean function isWaiting(required any comment hint="The Comment entity.") output="false" hint="Whether the comment is waiting for approval (2026-12-21). An old comment with no Approved value is on the page; a spam or removed one is for the comment window." {
+		var approved = arguments.comment.getApproved();
+		var spam = arguments.comment.getSpam();
+		var removed = arguments.comment.getRemove();
+		if (isNull(approved) or not isBoolean(approved) or approved) {
+			return false;
+		}
+		return not (not isNull(spam) and isBoolean(spam) and spam) and not (not isNull(removed) and isBoolean(removed) and removed);
 	}
 
 	public struct function saveAdminEdit(required numeric commentId, required string text hint="What they typed (Markdown), not encoded yet.") output="false" hint="An admin changes a comment's text. It stays approved or waiting as it was, and doesn't say 'edited'. { success, message, html, postId }." {

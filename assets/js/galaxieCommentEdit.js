@@ -127,18 +127,20 @@
 		cell.insertBefore(mark, after);
 	}
 
-	// The Save button of the Edit Comment window.
-	function save(commentId) {
+	// The Save button of the Edit Comment window, and an admin's Save and Approve (approve = true).
+	function save(commentId, approve) {
 		var box = document.getElementById("comments");
 		var csrf = document.getElementById("editCommentCsrf");
 		var modeField = document.getElementById("editCommentMode");
 		var admin = modeField && modeField.value === "admin";
-		var button = document.getElementById("editCommentSave");
+		var buttons = [document.getElementById("editCommentSave"), document.getElementById("editCommentApprove")];
+		function disable(on) { buttons.forEach(function (button) { if (button) { button.disabled = on; } }); }
 		var text = box ? box.value : "";
 		if (!$.trim(text)) { say("Your comment is empty", "Type your comment, or close this window to keep it as it was."); return; }
-		if (button) { button.disabled = true; }
+		disable(true);
 		var body = new URLSearchParams({ commentId: commentId, comment: pack(text) });
 		body.append(admin ? "csrfToken" : "csrf", csrf ? csrf.value : "");
+		if (admin && approve) { body.append("approve", "true"); }
 		fetch(url + "?method=" + (admin ? "adminEditComment" : "memberEditComment"), { method: "POST", credentials: "same-origin", body: body })
 			.then(function (r) { return r.ok ? r.json() : null; })
 			.then(function (answer) {
@@ -168,7 +170,7 @@
 				if (afterSave) { try { afterSave(answer); } catch (e) {} }
 			})
 			.catch(function () { say("Your change wasn't saved", "Your change couldn't be saved. Please try again."); })
-			.then(function () { if (button) { button.disabled = false; } });
+			.then(function () { disable(false); });
 	}
 
 	document.addEventListener("click", function (e) {

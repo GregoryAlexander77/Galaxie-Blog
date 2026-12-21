@@ -1019,7 +1019,7 @@ remote function getCommentReactions(any postId="0") returnformat="json" output="
 		return reactionAnswer(response);
 	}
 
-	remote function adminEditComment(any csrfToken="", any commentId="0", any comment="") returnformat="json" output="false" hint="An admin changes a comment's text in the Edit Comment window (the post page's Edit button, or Edit in the Comments grid). The text comes past Global Script Protection (bypassScriptProtection) and is kept as Markdown, like a new comment. { success, message, html }." {
+	remote function adminEditComment(any csrfToken="", any commentId="0", any comment="", any approve="false" hint="Save and Approve: approve the comment too, if it is waiting.") returnformat="json" output="false" hint="An admin changes a comment's text in the Edit Comment window (the post page's Edit button, or Edit in the Comments grid). The text comes past Global Script Protection (bypassScriptProtection) and is kept as Markdown, like a new comment. { success, message, html, approved }." {
 		var response = { "success": false, "message": "Your change couldn't be saved. Please try again." };
 		var saved = {};
 		secureFunction('EditComment,EditPost');
@@ -1030,7 +1030,14 @@ remote function getCommentReactions(any postId="0") returnformat="json" output="
 				response.message = "That comment wasn't found.";
 			} else {
 				saved = commentEdits().saveAdminEdit(val(arguments.commentId), application.Udf.unpackFromBrowser(arguments.comment));
-				response = { "success": saved.success, "message": saved.message, "moderated": false, "html": saved.html, "edited": "" };
+				response = { "success": saved.success, "message": saved.message, "moderated": false, "html": saved.html, "edited": "", "approved": false };
+				// Save and Approve (2026-12-21, owner): the same way the grid's Save does it, with its emails and the post's cached list.
+				if (saved.success and isBoolean(arguments.approve) and arguments.approve and commentEdits().isWaiting(entityLoadByPK("Comment", javacast("int", val(arguments.commentId))))) {
+					updateCommentViaKendoGrid(csrfToken = arguments.csrfToken, models = serializeJSON([ { "CommentId": val(arguments.commentId), "Approved": true } ]));
+					response["approved"] = entityLoadByPK("Comment", javacast("int", val(arguments.commentId))).getApproved() eq true;
+					response["success"] = response["approved"];
+					response["message"] = response["approved"] ? "The comment is approved." : "Your text is saved, but the comment couldn't be approved. Try Approved in the Comments grid.";
+				}
 			}
 		} catch (any cfcatch) {
 			cflog(file="galaxieBlogErrors", type="error", text="Comments.adminEditComment: #cfcatch.message# #cfcatch.detail#");
