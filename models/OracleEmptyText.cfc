@@ -18,7 +18,7 @@ component displayName="OracleEmptyText" output="false" hint="Oracle only (2026-1
 				name = reReplaceNoCase(statement, '^.*?\bname="([^"]*)".*$', "\1");
 				ormType = reFindNoCase('\bormtype="', statement) ? lCase(reReplaceNoCase(statement, '^.*?\bormtype="([^"]*)".*$', "\1")) : "string";
 				fieldType = reFindNoCase('\bfieldtype="', statement) ? lCase(reReplaceNoCase(statement, '^.*?\bfieldtype="([^"]*)".*$', "\1")) : "column";
-				column = reFindNoCase('\bcolumn="', statement) ? reReplaceNoCase(statement, '^.*?\bcolumn="([^"]*)".*$', "\1") : name;
+				column = replace(reFindNoCase('\bcolumn="', statement) ? reReplaceNoCase(statement, '^.*?\bcolumn="([^"]*)".*$', "\1") : name, "`", "", "all");
 				if (fieldType eq "column" and listFindNoCase("string,clob,text", ormType)) {
 					variables.textNames[name] = true;
 					variables.textNames[column] = true;
