@@ -12,7 +12,7 @@
 --->
 <cfscript>
 	cfsetting(showdebugoutput="false");
-	string function remembered(required string name, string default="") output="false" hint="A value from this install: the session first, then galaxie.ini.cfm." {
+	string function remembered(required string name, string fallback="") output="false" hint="A value from this install: the session first, then galaxie.ini.cfm." {
 		var fromIni = "";
 		if (structKeyExists(session, arguments.name) and isSimpleValue(session[arguments.name]) and len(trim(session[arguments.name]))) {
 			return trim(session[arguments.name]);
@@ -24,7 +24,7 @@
 			}
 		} catch (any cfcatch) {
 		}
-		return arguments.default;
+		return arguments.fallback;
 	}
 
 	// The address this page was opened at, without /installer/initial/..., as the site's address to start from.
