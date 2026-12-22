@@ -497,14 +497,14 @@ postcheck() {   # postcheck <tag>: the blog really works after an update. Prints
       if [ "$code" != 200 ]; then pfail "the site's front page ($root/) answers $code"; rm -f "$PAGE"
       else
         refs=$({ grep -oiE '<script[^>]+src=["'"'"'][^"'"'"']+' "$PAGE"; grep -oiE '<link[^>]*rel=["'"'"']?stylesheet[^>]*>' "$PAGE" | grep -oiE 'href=["'"'"'][^"'"'"']+'; } | sed -E 's#.*(src|href)=["'"'"']##I' | sort -u | head -60)
-        rm -f "$PAGE"; n=0
+        rm -f "$PAGE"; n=0; local f0=$fails
         for ref in $refs; do
           case "$ref" in //*) ref="${host%%:*}:$ref";; /*) ref="$host$ref";; http*) ;; *) ref="$root/$ref";; esac
           case "$ref" in "$host"/*) ;; *) continue;; esac   # another site's file: not ours to check
           fetch_url "$ref"; rm -f "$PAGE"; n=$((n+1))
           [ "$code" = 200 ] || pfail "the site's front page loads ${ref#"$host"}, which answers $code"
         done
-        echo "POSTCHECK ok: the site's front page answers 200 ($n of its scripts and stylesheets checked)"
+        [ $fails = "$f0" ] && echo "POSTCHECK ok: the site's front page answers 200 ($n of its scripts and stylesheets checked)"
       fi
     fi
   fi

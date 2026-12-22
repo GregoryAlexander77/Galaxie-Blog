@@ -688,14 +688,14 @@ function Invoke-Postcheck([string]$t) {
 		else {
 			$refs = @([regex]::Matches($front.text, '(?i)<script[^>]+src=["'']([^"'']+)') | ForEach-Object { $_.Groups[1].Value })
 			$refs += @([regex]::Matches($front.text, '(?i)<link[^>]*rel=["'']?stylesheet[^>]*>') | ForEach-Object { [regex]::Match($_.Value, '(?i)href=["'']([^"'']+)').Groups[1].Value } | Where-Object { $_ })
-			$n = 0
+			$n = 0; $f0 = $script:PFails
 			foreach ($ref in @($refs | Select-Object -Unique | Select-Object -First 60)) {
 				if ($ref.StartsWith('//')) { $ref = $hostUrl.Split(':')[0] + ':' + $ref } elseif ($ref.StartsWith('/')) { $ref = $hostUrl + $ref } elseif ($ref -notmatch '^https?://') { $ref = "$rootUrl/$ref" }
 				if (-not $ref.StartsWith($hostUrl + '/', [StringComparison]::OrdinalIgnoreCase)) { continue }   # another site's file: not ours to check
 				$n++; $c = (Get-Page $ref).code
 				if ($c -ne 200) { PFail "the site's front page loads $($ref.Substring($hostUrl.Length)), which answers $c" }
 			}
-			Write-Host "POSTCHECK ok: the site's front page answers 200 ($n of its scripts and stylesheets checked)"
+			if ($script:PFails -eq $f0) { Write-Host "POSTCHECK ok: the site's front page answers 200 ($n of its scripts and stylesheets checked)" }
 		}
 	}
 	# The blog's own report: the new build, and no new errors
