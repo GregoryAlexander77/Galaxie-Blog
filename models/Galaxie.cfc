@@ -18,7 +18,7 @@ component displayName="Galaxie" output="true" hint="Galaxie Blog's main cfc. Han
 
 	// Current blog version (This is hardcoded, for now...)
 	version = "5.35";
-	versionName = "5.35";
+	versionName = "5.35 (Sled Dog)";
 	versionDate =  "December 2026";
 
 	// Require version 9 or higher as we are using ORM
