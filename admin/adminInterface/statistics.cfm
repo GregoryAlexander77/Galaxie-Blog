@@ -8,7 +8,7 @@ here. Both draw the same numbers from api/Statistics.cfc. Zoom: drag across a ti
 wheel scrolls the window, it doesn't zoom); Reset zoom draws it again. Enlarge (2026-12-18, owner: "can we zoom into the charts? I
 am trying to see the fine details but can't get a larger view") shows one card over the whole screen; Esc or Close puts it back, and
 its own Reset zoom sits beside Close. The hover popup (2026-12-22) is the window's own: above the plot with an arrow, never over the bars.
-Drill-downs (2026-12-20, owner): click a country for its regions and cities, a site, a search engine, a kind of site in a column,
+Drill-downs (2026-12-20, owner; in one window since 2026-12-22): click a country for its regions and cities, a site, a search engine, a kind of site in a column,
 an engagement column, a weekday-hour square or a post for what's behind it; a month on the people chart opens its weeks, a week its
 days (Back in the toolbar goes up again). A tile scrolls to its chart.
 optArgs: the days to open with (7, 30, 90 or 365); 30 otherwise. Opened with createAdminInterfaceWindow(138, days). --->
@@ -89,6 +89,28 @@ optArgs: the days to open with (7, 30, 90 or 365); 30 otherwise. Opened with cre
 	#statsRoot .statsDrillText { max-width: 420px; }
 	#statsRoot .statsCard.statsBig .statsDrill .statsChart { height: 40vh; }
 	#statsRoot .statsError { color: #d1242f; font-weight: bold; }
+	/* The drill-down window (2026-12-22) lives outside #statsRoot (Kendo puts windows in the body): the same looks. */
+	#statsDrillWin .statsNote { font-size: 12px; opacity: .8; margin: 2px 0 8px; }
+	#statsDrillWin .statsChart { position: relative; height: 280px; }
+	#statsDrillWin .statsRow { display: grid; grid-template-columns: minmax(90px, 200px) 1fr auto; gap: 8px; align-items: center; margin: 3px 0; font-size: 13px; }
+	#statsDrillWin .statsRow .statsRowBar { height: 10px; border-radius: 0 4px 4px 0; min-width: 2px; }
+	#statsDrillWin .statsRow .statsRowName { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+	#statsDrillWin .statsDot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 4px; vertical-align: middle; }
+	#statsDrillWin .statsTable { border-collapse: collapse; font-size: 13px; margin-top: 6px; }
+	#statsDrillWin .statsTable th, #statsDrillWin .statsTable td { padding: 3px 10px 3px 0; text-align: right; }
+	#statsDrillWin .statsTable th:first-child, #statsDrillWin .statsTable td:first-child { text-align: left; }
+	#statsDrillWin .statsLoading { opacity: .5; pointer-events: none; }
+	#statsDrillWin .statsLink { cursor: pointer; }
+	#statsDrillWin .statsLink:hover .statsRowName { text-decoration: underline; }
+	#statsDrillWin .statsDrillHead { margin-bottom: 4px; }
+	#statsDrillWin .statsDrillHead .k-button { font-size: 12px; padding: 2px 8px; margin-right: 6px; }
+	#statsDrillWin .statsDrillHeading { font-size: 13px; margin: 10px 0 2px; }
+	#statsDrillWin .statsDrillTable td { text-align: left; vertical-align: top; }
+	#statsDrillWin .statsDrillText { max-width: 420px; }
+	#statsDrillWin .statsError { color: #d1242f; font-weight: bold; }
+	#statsDrillWin { font-size: 14px; }
+	#statsDrillWin .statsDrill { display: block; margin: 0; padding: 0; border: 0; }
+	#statsDrillWin .statsDrillChart { height: 240px; }
 	@media (max-width: 900px) { #statsRoot .statsGrid { grid-template-columns: 1fr; } }
 </style>
 <cfoutput>
@@ -440,54 +462,74 @@ $(document).ready(function () {
 		var b = d.buckets[i];
 		return { from: b.from, to: i + 1 < d.buckets.length ? daysBefore(d.buckets[i + 1].from, 1) : d.to, label: b.label };
 	}
-	function panel(card) {
-		var p = card.children(".statsDrill");
-		if (!p.length) {
-			drillSeq++;
-			p = $('<div class="statsDrill"><div class="statsDrillHead"><button type="button" class="k-button statsDrillBack">Back</button> <button type="button" class="k-button statsDrillClose">Close</button> <strong class="statsDrillTitle"></strong></div>'
-				+ '<div class="statsNote statsDrillNote"></div><div class="statsChart statsDrillChart" id="statsDrillChart' + drillSeq + '"></div><div class="statsDrillBody"></div></div>').appendTo(card);
-			p.data("stack", []);
+	/* Drill-downs in one window (2026-12-22, owner: "It may make it easier for the drill down to be a kendo window that refreshes
+	each time a new point is clicked. It is a bit akward on some of the charts to sroll up and down"). A Kendo window, not modal, so
+	the charts stay clickable: a click on a chart starts it again with what was clicked; a click inside it goes one step deeper, and
+	Back goes up. It opens beside the chart that was clicked and stays where it is dragged to; on a phone it fills most of the screen.
+	(Before, each card had its own panel at its foot.) */
+	var drillWin = null, drillMoved = false, drillAt = null;
+	function panel() {
+		if (!drillWin) {
+			var el = $('<div id="statsDrillWin"><div class="statsDrill"><div class="statsDrillHead"><button type="button" class="k-button statsDrillBack">Back</button></div>'
+				+ '<div class="statsNote statsDrillNote"></div><div class="statsChart statsDrillChart" id="statsDrillChart"></div><div class="statsDrillBody"></div></div></div>').appendTo(document.body);
+			el.kendoWindow({
+				title: "Details", modal: false, visible: false, resizable: true, actions: ["Maximize", "Close"],
+				width: cfg.mobile ? "96%" : Math.min(620, Math.round(window.innerWidth * 0.45)), height: cfg.mobile ? "85%" : Math.round(window.innerHeight * 0.7),
+				dragend: function () { drillMoved = true; },
+				resize: function () { redrawDrills(); }, maximize: function () { setTimeout(redrawDrills, 50); }, restore: function () { setTimeout(redrawDrills, 50); },
+				close: function () { var p = el.find(".statsDrill"); p.data("stack", []).removeData("result"); if (charts.statsDrillChart && charts.statsDrillChart.destroy) { charts.statsDrillChart.destroy(); delete charts.statsDrillChart; } p.find(".statsDrillChart").empty(); }
+			});
+			drillWin = el.data("kendoWindow");
+			el.find(".statsDrill").data("stack", []);
+			el.on("click", ".statsDrillBack", function () { var s = panel().data("stack"); s.pop(); openDrill(); });
+			// The window goes with the Statistics window.
+			var watch = setInterval(function () { if (!document.body.contains(root[0])) { clearInterval(watch); drillWin.destroy(); drillWin = null; } }, 1500);
 		}
-		return p;
+		return drillWin.element.find(".statsDrill");
 	}
-	function drill(card, kind, key, from, to, label) {
-		var p = panel(card);
+	function placeDrill() {
+		if (cfg.mobile) { drillWin.center(); return; }
+		if (drillMoved && drillWin.wrapper.is(":visible")) { return; }
+		var w = drillWin.wrapper.outerWidth() || 620, h = drillWin.wrapper.outerHeight() || 500, vw = window.innerWidth, vh = window.innerHeight;
+		var r = drillAt && drillAt.length ? drillAt[0].getBoundingClientRect() : { left: 0, right: vw / 2, top: 80 };
+		var left = r.right + 12 + w <= vw - 8 ? r.right + 12 : (r.left - 12 - w >= 8 ? r.left - 12 - w : vw - w - 16);
+		var top = Math.max(8, Math.min(vh - h - 8, r.top));
+		drillWin.setOptions({ position: { top: top + window.pageYOffset, left: left + window.pageXOffset } });
+	}
+	// card: the chart's card (where the window opens beside); keep: a click inside the window, one step deeper.
+	function drill(card, kind, key, from, to, label, keep) {
+		var p = panel();
+		if (!keep) { p.data("stack", []); drillAt = card; }
 		p.data("stack").push({ kind: kind, key: key, from: from || state.from, to: to || state.to, label: label || "" });
-		openDrill(card);
+		openDrill();
 	}
-	function openDrill(card) {
-		var p = panel(card), stack = p.data("stack"), e = stack[stack.length - 1];
-		if (!e) { closeDrill(card); return; }
-		p.show().addClass("statsLoading");
+	function openDrill() {
+		var p = panel(), stack = p.data("stack"), e = stack[stack.length - 1];
+		if (!e) { closeDrills(); return; }
+		if (!drillWin.wrapper.is(":visible")) { placeDrill(); drillWin.open(); } else if (!drillMoved) { placeDrill(); }
+		drillWin.toFront();
+		p.addClass("statsLoading");
 		p.find(".statsDrillBack").toggle(stack.length > 1);
 		$.getJSON(cfg.drillUrl + "&kind=" + encodeURIComponent(e.kind) + "&key=" + encodeURIComponent(e.key) + "&fromDay=" + e.from + "&toDay=" + e.to + "&grain=" + (e.from === state.from && e.to === state.to ? state.grain : "")).done(function (r) {
 			p.removeClass("statsLoading");
 			if (!r || typeof r !== "object" || r.error) { p.find(".statsDrillNote").html('<span class="statsError">' + esc(r && r.error ? r.error : "This could not be loaded.") + "</span>"); return; }
 			p.data("result", r);
-			showDrill(card, e, r);
-			p[0].scrollIntoView({ block: "nearest" });
+			showDrill(null, e, r);
+			drillWin.element.scrollTop(0);
 		}).fail(function () { p.removeClass("statsLoading"); p.find(".statsDrillNote").html('<span class="statsError">This could not be loaded.</span>'); });
 	}
-	function closeDrill(card) {
-		var p = card.children(".statsDrill");
-		if (!p.length) { return; }
-		var id = p.find(".statsDrillChart").attr("id");
-		if (charts[id] && charts[id].destroy) { charts[id].destroy(); delete charts[id]; }
-		p.find(".statsDrillChart").empty();
-		p.data("stack", []).removeData("result").hide();
-	}
-	function closeDrills() { root.find(".statsCard").each(function () { closeDrill($(this)); }); }
+	function closeDrill() { if (drillWin) { drillWin.close(); } }
+	function closeDrills() { closeDrill(); }
 	function redrawDrills() {
-		root.find(".statsDrill:visible").each(function () {
-			var p = $(this), r = p.data("result"), stack = p.data("stack");
-			if (r && stack.length) { showDrill(p.closest(".statsCard"), stack[stack.length - 1], r); }
-		});
+		if (!drillWin || !drillWin.wrapper.is(":visible")) { return; }
+		var p = panel(), r = p.data("result"), stack = p.data("stack");
+		if (r && stack.length) { showDrill(null, stack[stack.length - 1], r); }
 	}
 	var kindWords = { country: "Country", region: "Region", city: "City", site: "Site", engine: "Search engine", type: "Kind of site", engagement: "", hour: "", post: "Post" };
 	function showDrill(card, e, r) {
-		var p = panel(card), body = p.find(".statsDrillBody").empty(), chartEl = p.find(".statsDrillChart"), id = chartEl.attr("id");
+		var p = panel(), body = p.find(".statsDrillBody").empty(), chartEl = p.find(".statsDrillChart"), id = chartEl.attr("id");
 		var period = e.from === e.to ? shortDate(e.from) : shortDate(e.from) + " to " + shortDate(e.to);
-		p.find(".statsDrillTitle").text((kindWords[r.kind] ? kindWords[r.kind] + ": " : "") + (r.title || e.key || "Straight in") + " \u00B7 " + (e.label || period));
+		drillWin.title((kindWords[r.kind] ? kindWords[r.kind] + ": " : "") + (r.title || e.key || "Straight in") + " \u00B7 " + (e.label || period));
 		p.find(".statsDrillNote").text(r.note || "");
 		var buckets = r.buckets || [];
 		if (buckets.length > 1 && buckets.some(function (b) { return b.people > 0; })) {
@@ -504,7 +546,7 @@ $(document).ready(function () {
 			var list = $("<div></div>").appendTo(box);
 			rows(list, items, color("--s1"), function (i) { return esc(i.name); }, function (i) { return i.people; },
 				function (i) { return i.name + ": " + i.people + " people, " + i.visits + " visits"; },
-				function (i) { drill(card, next || i.next, String(i.key), e.from, e.to, e.label); });
+				function (i) { drill(null, next || i.next, String(i.key), e.from, e.to, e.label, true); });
 		};
 		if (r.kind === "hour" || r.kind === "post") {
 			body.append('<div class="statsNote">' + num(r.visits) + (r.visits === 1 ? " visit" : " visits") + ". People are each visitor once a day.</div>");
@@ -526,8 +568,6 @@ $(document).ready(function () {
 			section(r.kind === "country" ? "Regions" : r.kind === "region" ? "Cities" : r.kind === "type" || r.kind === "engine" ? "Sites" : "", r.items);
 		}
 	}
-	root.on("click", ".statsDrillBack", function () { var card = $(this).closest(".statsCard"), s = panel(card).data("stack"); s.pop(); openDrill(card); });
-	root.on("click", ".statsDrillClose", function () { closeDrill($(this).closest(".statsCard")); });
 
 	// A drag zooms: the click at its end isn't a click on the chart.
 	var downAt = null, upAt = null;
@@ -724,10 +764,9 @@ $(document).ready(function () {
 			if (!s || s.error) { return; }
 			$("#statsPostTitle").html(esc(s.title || post.title) + ' <span class="statsNote">&middot; <a href="javascript:createAdminInterfaceWindow(48, 0, 0, ' + Number(post.postId) + ');">its visits in the Visitor Log</a></span>');
 			$("#statsPostDetail").show();
-			var pc = cardOf("statsPosts");
-			if (!(panel(pc).data("stack").length && panel(pc).data("stack")[0].kind === "post" && panel(pc).data("stack")[0].key === String(post.postId))) {
-				panel(pc).data("stack", []);
-				drill(pc, "post", String(post.postId));
+			var st = panel().data("stack");
+			if (!(drillWin.wrapper.is(":visible") && st.length && st[0].kind === "post" && st[0].key === String(post.postId))) {
+				drill(cardOf("statsPosts"), "post", String(post.postId));
 			}
 			draw.line("statsPostChart", s.buckets.map(function (b) { return b.label; }), [
 				{ name: "Reads", data: s.buckets.map(function (b) { return b.reads; }), color: color("--s2") },
